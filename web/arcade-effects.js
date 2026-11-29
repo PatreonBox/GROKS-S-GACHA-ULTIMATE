@@ -43,6 +43,35 @@ export function drawFlightTrail(ctx,points,{skin,scroll,length,width,tip,fadeLen
 }
 
 export const arcadeDeathDuration=.48;
+export const arcadeClearDuration=1.04;
+const fraction=n=>Math.max(0,Math.min(1,n));
+const smooth=n=>n*n*(3-2*n);
+
+export function arcadeExitPose(state,portalX,portalY,age,reduced){
+ const entry=smooth(fraction(age/.24));
+ const flight=fraction((age-.24)/(arcadeClearDuration-.24));
+ const center=Math.max(state.x,portalX)+8;
+ const opacity=reduced?0:1-smooth(fraction((flight-.45)/.55));
+ return {...state,
+  x:state.x+(center-state.x)*entry+172*flight**1.35,
+  y:state.y+(portalY-state.y)*entry-26*flight,
+  angle:state.angle*(1-entry)-.16*flight,opacity};
+}
+
+export function drawArcadeClear(ctx,x,y,age,color,reduced){
+ const time=age-(reduced?0:.18);
+ if(time<0||time>.71)return;
+ const progress=time/.71,reach=1-(1-progress)**2;
+ ctx.save();
+ for(let i=0;i<3;i++){
+  const radius=14+reach*(reduced?9:60)+i*10;
+  ctx.beginPath();ctx.ellipse(x,y,radius*.74,radius,0,0,Math.PI*2);
+  ctx.globalAlpha=(1-progress)**2*(i===0?.88:.42);
+  ctx.strokeStyle=i===1?color:'#fff5da';ctx.lineWidth=i===0?3.8:1.5;ctx.stroke();
+ }
+ ctx.restore();
+}
+
 const motes=Array.from({length:30},(_,i)=>{
  const angle=i*2.39996,reach=28+i*29%63;
  return {x:Math.cos(angle)*reach,y:Math.sin(angle)*reach,radius:1.4+i*13%14*.25,accent:i%5===0};

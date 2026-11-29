@@ -282,7 +282,7 @@ body:has(#battleRoom:not([hidden]) .live-arena)>:is(header,footer){display:none}
 .gym-kicker.training-tier{display:inline-flex;align-items:center;gap:7px}.training-tier img{width:22px;height:22px;object-fit:contain}
 
 .limbo-finale{
- position:absolute;z-index:3;inset:12% 2.8% 11% auto;width:clamp(138px,39%,410px);
+ position:absolute;z-index:3;inset:6% 2.8% 17% auto;width:clamp(138px,39%,410px);
  display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px;padding:7px clamp(7px,1.2vw,16px);
  color:#fff2f1;background:linear-gradient(90deg,#120809e8,#07050bdc 30% 70%,#120809e8);
  border:1px solid #ad3a4bc9;border-radius:8px;pointer-events:none;
@@ -304,8 +304,8 @@ body:has(#battleRoom:not([hidden]) .live-arena)>:is(header,footer){display:none}
 .limbo-key{z-index:2;pointer-events:none;--key-glow:#ff52398c;--key-tone:0deg}
 .limbo-key[data-moving="1"]{z-index:4}
 .limbo-key[data-moving="2"]{z-index:3}
-.limbo-key canvas{
- display:block;width:min(74%,110px);height:auto;max-height:83%;object-fit:contain;
+.limbo-finale .limbo-key > canvas{
+ position:static;display:block;width:100%;height:83%;object-fit:contain;scale:.833333;
  filter:hue-rotate(var(--key-tone)) drop-shadow(0 0 5px var(--key-glow));
 }
 .limbo-finale:is([data-phase="watch"],[data-phase="answer"]) .limbo-key[data-target-key]{--key-tone:111deg;--key-glow:#8bff5d}

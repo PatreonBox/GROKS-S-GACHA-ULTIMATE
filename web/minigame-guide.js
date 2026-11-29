@@ -29,7 +29,7 @@ const modes={
 };
 const remixTips={
  SURF:['Follow the surf','Look ahead to the next narrow bend. Stay inside the channel until the cut.'],
- DRAIN:['Clear the spike pairs','Jump just before the first spike in each pair. Land safely before the next jump.'],
+ DRAIN:['Line up early','Set your height before each block gap. Give the ship time to settle before reaching the spike teeth.'],
  KEY:['Track the green key','Enter the pink portal and keep flying the mini-wave while eight keys swap places. At the end, tap the green key’s final slot or press 1–8.'],
  RINGS:['Thread all nine rings','Use the numbered rings to line up the middle of each opening. Look ahead to the next slope.'],
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],

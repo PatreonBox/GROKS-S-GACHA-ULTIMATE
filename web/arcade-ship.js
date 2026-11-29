@@ -1,7 +1,7 @@
 import {flightPalette} from './arcade-effects.js';
 
 const width=38,height=width*88/149,left=-width/2,top=-8;
-const cockpit={x:-2.8,y:3.8,size:18.7};
+const cockpit={x:0,y:3.8,size:18.7};
 const exhaust={x:left+1,y:top+height*.64};
 const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
 const outline=[8,12,20];

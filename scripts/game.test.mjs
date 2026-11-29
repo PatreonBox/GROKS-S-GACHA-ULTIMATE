@@ -15,7 +15,7 @@ import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
 import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
 import {drillStep,activeDrillGate,makeDrill,stepDrill} from '../web/drill-physics.js';
 import {seededRandom,drillInput,replayEndlessRemix} from '../web/game-replay.js';
-import {findRemix} from '../web/remixes.js';
+import {findRemix,remixes} from '../web/remixes.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
@@ -1850,7 +1850,9 @@ test('LIMBO verifies the mini-wave during the eight-key shuffle and pays the fir
  assert.equal(course.miniAt/course.speed,limboMiniAt);
  assert.ok(limboMiniAt<limboShuffleAt);
  assert.ok(Math.abs(course.end/course.speed-limboTrackSeconds)<STEP);
- assert.ok(limboTrackSeconds-(limboShuffleAt+limboShuffleMs.reduce((sum,ms)=>sum+ms,0)/1000)<.1);
+ assert.equal(limboShuffleAt,5.8);
+ assert.equal(limboShuffleMs.reduce((sum,ms)=>sum+ms,0),8640);
+ assert.ok(limboShuffleAt+8.64<limboTrackSeconds);
  let ticks=0,outcome;
  do{
   const {top,bottom}=tunnelAt(course,runner.x+9);
@@ -1902,6 +1904,44 @@ test('The Nightmare ball flips between surfaces and clears its original arcade c
  }while(outcome==='running');
  assert.equal(outcome,'clear');
  assert.equal(flips,course.gates.length);
+});
+
+test('Bloodbath is a clearable ship course with block-and-spike gaps and eight extra seconds',()=>{
+ const remix=findRemix(10565740),course=makeCourse(remix),old=makeCourse(remix,{version:4});
+ assert.equal(course.mode,'ship');
+ assert.equal(old.mode,'cube');
+ assert.equal(course.end/course.speed-old.end/old.speed,8);
+ assert.ok(course.hazards.some(hazard=>hazard.kind==='block'));
+ assert.ok(course.hazards.some(hazard=>hazard.kind==='spike'));
+ assert.ok(course.gates.every(gate=>gate.gap===1.2*30));
+ assert.equal(createEndlessCourse(remix,42).mode,'ship');
+ assert.equal(createEndlessCourse(remix,42,4).mode,'cube');
+ const first=course.gates[0],crash=newAttempt(course,first.x-15);
+ crash.y=first.y-first.gap/2-12;
+ assert.equal(advanceRunner(crash,course,remix,STEP),'crash');
+ const ship=newAttempt(course);
+ let outcome,ticks=0;
+ do{
+  if(ticks%5===0){
+   const gate=course.gates.find(gate=>ship.x<gate.x+39);
+   ship.held=ship.y+ship.vy*.15>(gate?.y??130)+(ship.held?-4.5:4.5);
+  }
+  outcome=advanceRunner(ship,course,remix,STEP);ticks++;
+ }while(outcome==='running');
+ assert.equal(outcome,'clear');
+ assert.ok(Math.abs(ship.time-course.end/course.speed)<STEP);
+});
+
+test('Retired arcade courses stay out of the list without erasing their saved completion',async()=>{
+ const f=fixture(),player=await f.open(),ids=[61079355,75867791];
+ assert.equal(remixes.length,12);
+ assert.equal(findRemix(37456092).name,'Quantuese Processing');
+ f.store(player.id,w=>{w.playerXp=playerXpAt(4);w.remixBest=Object.fromEntries(ids.map(id=>[id,100]));});
+ for(const id of ids){
+  assert(!remixes.some(remix=>remix.id===id));
+  assert.equal((await f.command(player,'remix.begin',{id,mode:'normal'})).status,400);
+ }
+ assert.deepEqual((await f.wallet(player)).remixBest,Object.fromEntries(ids.map(id=>[id,100])));
 });
 
 test('Future Funk clears when all three pink orbs are tapped along the finale route',()=>{

@@ -6,7 +6,7 @@ import {campaignStages,medalCount,stageCleared} from './campaign.js';
 import {cubeCatalog,ownsCube,starterCube} from './cube-catalog.js';
 import {awardPlayerXp} from './player-progression.js';
 import {keyLimit,releaseAchievementKeys} from './demon-keys.js';
-import {remixes} from './remixes.js';
+import {remixCatalog} from './remixes.js';
 import {difficulties} from './drop-access.js';
 import {discoveryTotals} from './data/discovery-index.js';
 
@@ -221,9 +221,10 @@ export function achievementProgress(wallet,now=Date.now()){
  const training=Object.values(wallet.training||{});
  const campaign=campaignStages.map(stage=>wallet.campaign?.[stage.id]);
  const gemMines=Boolean(kingdom?.gemMines?.length||storage.some(building=>building.kind==='gem-mine'));
- const arcadeModes=new Set(remixes.filter(remix=>wallet.remixBest?.[remix.id]===100&&
+ const arcadeModes=new Set(remixCatalog.filter(remix=>wallet.remixBest?.[remix.id]===100&&
   (remix.id!==86084399||wallet.limboKeysCleared)).map(remix=>
-   remix.id===86084399?wallet.limboClearMode||'ship':remix.mode==='ball'?'cube':remix.mode));
+   remix.id===86084399?wallet.limboClearMode||'ship':
+    remix.mark==='DRAIN'?wallet.bloodbathClearMode||'cube':remix.mode==='ball'?'cube':remix.mode));
  return {...progress,mine:Math.max(progress.mine||0,mineRate(wallet.mine)),
   battle:progress.battle||0,army:armyClears(wallet),training:progress.training||0,
   houses:homes.length,tower:towerPlan(wallet,now).level,land:landPlan(wallet).level,

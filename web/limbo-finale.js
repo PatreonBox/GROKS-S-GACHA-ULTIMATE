@@ -66,14 +66,15 @@ export function openLimboFinale(viewport,seed,submit){
   }
   setPhase('shuffle','Keep flying. Follow the key.');
   const progress=Math.min(1,(now-started)/limboShuffleMs[step]);
-  const eased=progress**2*(3-2*progress),curve=.19*Math.sin(Math.PI*progress);
+  const eased=progress**2*(3-2*progress),curve=.12*Math.sin(Math.PI*progress);
   swaps[step].forEach(([a,b],pair)=>{
    for(const [from,to] of [[a,b],[b,a]]){
     const key=keys[slots[from]];
     key.dataset.moving=pair+1;
     if(reduced)continue;
     const x=column(from),y=row(from),dx=column(to)-x,dy=row(to)-y;
-    place(key,x+dx*eased+Math.sign(dy)*curve,y+dy*eased-Math.sign(dx)*curve);
+    const height=Math.max(0,Math.min(3,y+dy*eased-Math.sign(dx)*curve));
+    place(key,x+dx*eased+Math.sign(dy)*curve,height);
    }
   });
  }

@@ -1,6 +1,6 @@
 import {breakwaterColor,breakwaterCourse,breakwaterRadius,breakwaterSawY} from './breakwater-course.js';
 import {drawWave,drawWaveTrail} from './remix-wave.js';
-import {drawArcadeDeath} from './arcade-effects.js';
+import {arcadeExitPose,drawArcadeClear,drawArcadeDeath} from './arcade-effects.js';
 
 const amber='#ffd18e';
 const hitboxInk='#fffaa4';
@@ -105,7 +105,7 @@ export function createBreakwaterArt(ctx,skin,playerLimit){
   ctx.fillStyle='#ffdd7819';ctx.fill();ctx.strokeStyle=amber;ctx.lineWidth=3;ctx.stroke();
  }
 
- return (s,{phase,particles,reduced,width,height:tall,hitboxes=false,deathAge})=>{
+ return (s,{phase,particles,reduced,width,height:tall,hitboxes=false,deathAge,clearAge})=>{
   const player=Math.min(playerLimit,width*.22),left=s.x-player,top=(tall-height)/2;
   backdrop(width,tall,top,left,reduced?0:s.time);
   ctx.save();ctx.translate(0,top);ctx.lineJoin='bevel';
@@ -119,14 +119,21 @@ export function createBreakwaterArt(ctx,skin,playerLimit){
   exit(width,left);
   if(phase==='lost')drawArcadeDeath(ctx,{x:player,y:s.y,age:deathAge,skin,scale:.74,reduced});
   else{
-   drawWaveTrail(ctx,s.trace,{skin,scroll:left,tip:[s.x,s.y]});
-   drawWave(ctx,{x:player,y:s.y,angle:s.angle,skin});
+   const cleared=phase==='won',portalY=(ceiling+floor)/2;
+   const pose=cleared?arcadeExitPose(s,end,portalY,clearAge,reduced):s;
+   if((pose.opacity??1)>0){
+    ctx.save();ctx.globalAlpha=pose.opacity??1;
+    drawWaveTrail(ctx,s.trace,{skin,scroll:left,tip:[pose.x,pose.y]});
+    drawWave(ctx,{x:pose.x-left,y:pose.y,angle:pose.angle,skin});
+    ctx.restore();
+   }
+   if(cleared)drawArcadeClear(ctx,end-left,portalY,clearAge,breakwaterColor,reduced);
   }
   if(hitboxes){
    ctx.strokeStyle=hitboxInk;
    ctx.lineWidth=1.2;
    line(ctx,0,ceiling,width,ceiling);line(ctx,0,floor,width,floor);
-   if(phase!=='lost'){disk(ctx,player,s.y,breakwaterRadius);ctx.stroke();}
+   if(phase==='running'||phase==='paused'||phase==='ready'){disk(ctx,player,s.y,breakwaterRadius);ctx.stroke();}
   }
   for(const particle of particles){
    ctx.globalAlpha=particle.life/particle.max;ctx.fillStyle=particle.color;

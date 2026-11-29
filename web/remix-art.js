@@ -4,7 +4,7 @@ import {arcadeCutout,arcadeSprites} from './arcade-sprites.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {drawWave,drawWaveTrail} from './remix-wave.js';
-import {drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
+import {arcadeExitPose,drawArcadeClear,drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
 import {createShipPaint,drawArcadeShip,shipTrailPoint} from './arcade-ship.js';
 
 export const maxRunnerPlayerX=154;
@@ -97,6 +97,7 @@ function tilePattern(ctx,theme,tint){
 export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  const theme=styles[remix.mark],tint=remix.color;
  const funk=remix.mark==='99%',hive=remix.mark==='HIVE';
+ const limboScenery=remix.mark==='KEY'&&course.musicSync;
  const scene=remix.mark==='KEY'?null:image(funk?arcadeSprites.funk:remix.art||(theme.image?'/assets/remix/'+theme.image+'.webp':'/assets/shots/'+remix.id+'.webp'),onReady);
  const ship=course.mode==='ship',ball=course.mode==='ball';
  const icon=ball?image(arcadeSprites.ball,onReady):course.mode==='wave'?null:arcadeCubePortrait(skin,onReady,{glow:!ship});
@@ -113,6 +114,11 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  let drawX=0,W=0,viewHeight=0,top=0,player=0,sky,shade,tileShift=0;
 
  function backdrop(s,reduced){
+  if(limboScenery){
+   ctx.clearRect(0,0,W,viewHeight);
+   ctx.fillStyle='#0d06106e';ctx.fillRect(0,0,W,viewHeight);
+   return;
+  }
   if(funk){
    ctx.fillStyle='#050508';ctx.fillRect(0,0,W,viewHeight);
    if(scene?.naturalWidth){
@@ -156,7 +162,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   }
  }
  function atmosphere(s,reduced){
-  if(remix.mark==='KEY')keyObservatory(s,reduced);
+  if(remix.mark==='KEY'&&!limboScenery)keyObservatory(s,reduced);
   if(remix.mark==='SURF'){
    for(let j=0;j<3;j++){
     const line=[];for(let x=0;x<=W+17;x+=17)line.push([x,156+j*18+Math.sin(x*.016+(reduced?0:s.time*3)+j*.7)*9]);
@@ -261,6 +267,16 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    ctx.drawImage(bee,px-width*.56,y-height*.58,width,height);
   }else circle(ctx,px,y,radius,'#ffc63b','#251608',2);
  }
+ function drawBlock({minX,minY,maxX,maxY}){
+  const left=drawX(minX),right=drawX(maxX),w=right-left,h=maxY-minY;
+  ctx.fillStyle='#351325';ctx.fillRect(left,minY,w,h);
+  ctx.fillStyle='#87293e';ctx.fillRect(left+3,minY+3,w-6,h-6);
+  for(let y=minY+19;y<maxY-3;y+=24){
+   path(ctx,[[left+3,y],[right-3,y]],null,'#d85d6a',1.25);
+   path(ctx,[[left+w*.51,y],[left+w*.51,Math.min(y+23,maxY-2)]],null,'#4b172a',1.4);
+  }
+  ctx.strokeStyle='#ffd1ca';ctx.lineWidth=1.8;ctx.strokeRect(left,minY,w,h);
+ }
  function portal(x,y,palette,clock,sprite,wide=21){
   if(x<-64||x>W+64)return;
   ctx.save();ctx.translate(x,y);
@@ -336,24 +352,24 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    }
   }
  }
- function actor(s,crashed,deathAge,reduced){
+ function actor(s,crashed,deathAge,reduced,at=player){
   if(crashed){
    drawArcadeDeath(ctx,{x:player,y:s.y,age:deathAge,skin,scale:s.mini?.48:.74,reduced});
    return;
   }
   if(course.mode==='wave'){
-   drawWaveTrail(ctx,s.trace,{skin,mini:s.mini,scroll:s.x-player,tip:[s.x,s.y]});
-   drawWave(ctx,{x:player,y:s.y,angle:s.angle,mini:s.mini,skin});
+   drawWaveTrail(ctx,s.trace,{skin,mini:s.mini,scroll:s.x-at,tip:[s.x,s.y]});
+   drawWave(ctx,{x:at,y:s.y,angle:s.angle,mini:s.mini,skin});
    return;
   }
   if(ship){
-   drawFlightTrail(ctx,s.trace,{skin,scroll:s.x-player,tip:shipTrailPoint(s),length:65,width:s.mini?2.8:4.5});
-   ctx.save();ctx.translate(player,s.y);ctx.rotate(s.angle);const scale=s.mini?.66:1;ctx.scale(scale,scale);
+   drawFlightTrail(ctx,s.trace,{skin,scroll:s.x-at,tip:shipTrailPoint(s),length:65,width:s.mini?2.8:4.5});
+   ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);const scale=s.mini?.66:1;ctx.scale(scale,scale);
    drawArcadeShip(ctx,paintedShip,icon,skin);
    ctx.restore();return;
   }
   if(ball){
-   ctx.save();ctx.translate(player,s.y);ctx.rotate(s.angle);
+   ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);
    const r=s.radius*1.12;
    if(icon?.naturalWidth)ctx.drawImage(icon,-r,-r,2*r,2*r);
    else circle(ctx,0,0,r,'#f4f1ff','#1c254d',2);
@@ -364,14 +380,14 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   for(let i=1;i<trail.length;i++){
    const [ax,ay]=trail[i-1],[bx,by]=trail[i];
    const age=i/trail.length,size=5*age;
-   ctx.globalAlpha=age**1.45;
+   ctx.globalAlpha=(s.opacity??1)*age**1.45;
    const line=[[drawX(ax),ay],[drawX(bx),by]];
    path(ctx,line,null,skin.color+'54',size+5);
    path(ctx,line,null,skin.color,size);
    path(ctx,line,null,'#fefeffe0',Math.max(.8,size*.29));
   }
-  ctx.globalAlpha=1;
-  ctx.save();ctx.translate(player,s.y);ctx.rotate(s.angle);
+  ctx.globalAlpha=s.opacity??1;
+  ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);
   const scale=s.mini?.66:1;
   ctx.scale(scale,scale);ctx.shadowColor=skin.color;ctx.shadowBlur=11;
   if(icon?.naturalWidth){
@@ -384,7 +400,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   }
   ctx.restore();
  }
- return function draw(s,{phase,particles,reduced,width,height,deathAge}){
+ return function draw(s,{phase,particles,reduced,width,height,deathAge,clearAge}){
   if(width!==W||height!==viewHeight){
    W=width;viewHeight=height;top=(height-H)*.49;player=Math.min(maxRunnerPlayerX,width*.23);
    sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,'#0b1021');sky.addColorStop(.73,'#181b32');sky.addColorStop(1,tint+'66');
@@ -398,13 +414,23 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   for(const obstacle of hazardsBetween(course,s.x-player-30,s.x-player+W+30)){
    if(obstacle.kind==='bank'||obstacle.kind==='roof')ledge(obstacle);
    else if(obstacle.kind==='bee')drawBee(obstacle);
+   else if(obstacle.kind==='block')drawBlock(obstacle);
    else shard(obstacle);
   }
   const clock=reduced?0:s.time;
   if(course.miniAt)portal(drawX(course.miniAt),126,'#ffa0fc',clock,miniPortal,16);
-  if(!course.endless)portal(drawX(course.end),course.mode==='cube'?FLOOR-46:127,'#ffd58c',clock,exitPortal,19);
+  const portalY=course.mode==='cube'?FLOOR-46:127;
+  if(!course.endless)portal(drawX(course.end),portalY,'#ffd58c',clock,exitPortal,19);
   orbs(s,reduced);
-  actor(s,phase==='lost',deathAge,reduced);
+  if(phase==='won'){
+   const pose=arcadeExitPose(s,course.end,portalY,clearAge,reduced);
+   if(pose.opacity>0){
+    ctx.save();ctx.globalAlpha=pose.opacity;
+    actor(pose,false,deathAge,reduced,drawX(pose.x));
+    ctx.restore();
+   }
+   drawArcadeClear(ctx,drawX(course.end),portalY,clearAge,tint,reduced);
+  }else actor(s,phase==='lost',deathAge,reduced);
   for(const p of particles){
    const a=clamp(p.life/p.max,0,1),x=drawX(p.x);ctx.globalAlpha=a;
    ctx.fillStyle=p.color;ctx.fillRect(x,p.y,p.size,p.size);

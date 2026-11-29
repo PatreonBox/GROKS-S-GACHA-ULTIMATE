@@ -1,9 +1,10 @@
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
+import {mountLimboBackdrop} from './limbo-backdrop.js';
 import {arcadeSprites} from './arcade-sprites.js';
 import {keepWavePoint,waveAngle} from './remix-wave.js';
 import {createRemixArt,maxRunnerPlayerX} from './remix-art.js';
-import {arcadeDeathDuration} from './arcade-effects.js';
+import {arcadeClearDuration,arcadeDeathDuration} from './arcade-effects.js';
 import {shipTrailPoint} from './arcade-ship.js';
 import {helpButton,installMinigameGuide,remixGuide} from './minigame-guide.js';
 import {starterCube} from './cube-catalog.js';
@@ -34,19 +35,20 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   (musicTrack?'<button type="button" class="runner-music" data-music aria-label="Level music"></button>':'')+
   (breakwater?'<button type="button" class="runner-hitboxes" data-hitboxes aria-pressed="false">Hitboxes</button>':'')+
   helpButton+'<button type="button" data-close aria-label="Close level">×</button></div></div>'+
-  '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div></div>'+
+  '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div><div class="runner-clear" aria-hidden="true" hidden><strong>LEVEL COMPLETE</strong></div></div>'+
   '<div class="runner-controls"><div class="runner-message" aria-live="polite"></div><button type="button" class="runner-touch game-touch" hidden>'+(ball?'Flip gravity':course.mode==='cube'?'Tap to jump':'Hold to climb')+'</button><div class="runner-buttons"></div></div>';
  document.body.append(dialog);dialog.showModal();
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),message=dialog.querySelector('.runner-message'),buttons=dialog.querySelector('.runner-buttons');
  const pad=dialog.querySelector('.runner-touch');
  const readout=dialog.querySelector('.runner-progress'),attemptLabel=dialog.querySelector('.runner-attempt');
  const viewport=dialog.querySelector('.runner-frame');
+ const banner=viewport.querySelector('.runner-clear'),limboBackdrop=limbo?mountLimboBackdrop(viewport):null;
  const courseHeight=course.height??HEIGHT;
  let viewWidth=WIDTH,viewHeight=courseHeight,hitboxes=false;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const particles=[];
  let s=newAttempt(course),phase='ready',frame=0,last=0,carry=0,attempt=0,closed=false,lastPercent=-1,highWater=0,practice=false;
- let deathAt=-Infinity;
+ let deathAt=-Infinity,clearAt=-Infinity;
  let launch=0,ticks=0,trace=[],traceStart=0,token=null,keyFinale,finalSave;
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0;
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
@@ -86,8 +88,11 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   }
   const progress=endless?(interval?(ticks*STEP%interval)/interval:0):s.x/course.end;
   canvas.parentElement.style.setProperty('--runner-progress',Math.min(1,progress));
-  paint(state,{phase,particles,reduced,width:viewWidth,height:viewHeight,hitboxes,deathAge:(now-deathAt)/1000});
-  keyFinale?.update(s.time+(phase==='running'?carry:0));
+  const presentationTime=s.time+(phase==='running'?carry:0);
+  limboBackdrop?.update(presentationTime,phase==='running');
+  paint(state,{phase,particles,reduced,width:viewWidth,height:viewHeight,hitboxes,deathAge:(now-deathAt)/1000,
+   clearAge:(now-clearAt)/1000});
+  keyFinale?.update(presentationTime);
  }
  function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;buttons.append(b);return b}
  function displayed(){return Math.min(finishPercent-1,Math.floor(finishPercent*s.x/course.end))}
@@ -164,6 +169,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   const died=!won&&phase!=='paused';
   music?.pause();keyFinale?.close();keyFinale=null;
   phase=won?'won':'lost';pad.hidden=true;resetInput();buttons.replaceChildren();
+  if(won){clearAt=performance.now();banner.hidden=false;}
   if(died){
    s.trace.length=0;deathAt=performance.now();
   }
@@ -177,12 +183,12 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    sendEndlessResult();
    if(won)burst(s.x,s.y,26,color);
   }else if(won){
-   persist(100,key);readout.textContent=breakwater||!remix.finish?'100%':remix.finish+'% · CUT!';
+   finalSave=persist(100,key);readout.textContent=breakwater||!remix.finish?'100%':remix.finish+'% · CUT!';
    message.textContent=breakwater?'Breakwater cleared.':practice?'Finale cleared in practice.':remix.quote;
    burst(s.x,s.y,26,color);
   }else{
    const n=displayed(),wrong=remix.mark==='KEY'&&s.x>=course.end;
-   readout.textContent=n+'%';persist(n,key);
+   readout.textContent=n+'%';finalSave=persist(n,key);
    const retryHint=breakwater?'Hit '+(s.contact==='ramp'?'a ramp.':s.contact==='saw'?'a saw.':'the '+s.contact+'.'):
     wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'Try again.';
    message.textContent=(practice?'Practice':'Attempt '+attempt)+' · '+n+'%. '+retryHint;
@@ -190,7 +196,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice)).focus({preventScroll:true});
   if(course.finale)action(practice?'Start full level':'Practice finale',()=>start(!practice));
   action('Back to levels',()=>dialog.close());
-  const animateResults=now=>particles.length||now-deathAt<arcadeDeathDuration*1000;
+  const animateResults=now=>particles.length||now-deathAt<arcadeDeathDuration*1000||now-clearAt<arcadeClearDuration*1000;
   let at=performance.now();
   function settle(now){
    if(closed||phase==='running'||phase==='starting')return;
@@ -262,6 +268,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  async function start(isPractice=false){
   if(!['ready','lost','won'].includes(phase))return;
   cancelAnimationFrame(frame);keyFinale?.close();keyFinale=null;
+  banner.hidden=true;
   if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
   phase='starting';message.textContent='Preparing attempt…';buttons.replaceChildren();
@@ -275,7 +282,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(closed)return;
    if(limbo&&!Number.isInteger(session?.keySeed))throw Error('Refresh the page to play the updated LIMBO.');
    token=session?.token||null;
-   ticks=0;trace=[];traceStart=0;particles.length=0;deathAt=-Infinity;
+   ticks=0;trace=[];traceStart=0;particles.length=0;deathAt=clearAt=-Infinity;
    finalSave=null;keysEarned=0;xpEarned=0;highWater=0;
    if(endless){
     course=createEndlessCourse(remix,session.seed);paint=makeArt();
@@ -297,6 +304,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(phase!=='running')return;
   music?.pause();
   phase='paused';pad.hidden=true;resetInput();cancelAnimationFrame(frame);message.textContent='Paused · '+instruction;
+  limboBackdrop?.update(s.time,false);
   buttons.replaceChildren();action('Resume',()=>running()).focus({preventScroll:true});
   if(endless)action('Finish and save',()=>finish(false));
  }
@@ -324,7 +332,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  dialog.addEventListener('close',()=>{
   closed=true;
   if(endless)sendEndlessResult();
-  keyFinale?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop();
+  keyFinale?.close();limboBackdrop?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop();
   sound.playGameReady('gdQuit',{level:.65},()=>document.body.dataset.account!=='locked');
   document.removeEventListener('visibilitychange',hidden);dialog.remove();
  },{once:true});

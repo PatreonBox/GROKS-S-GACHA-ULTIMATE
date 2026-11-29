@@ -98,7 +98,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    knownBattle=w.battle?.id||'';target=0;
    Object.assign(camera,{flat:true,yaw:undefined,pitch:undefined,zoom:1});
    if(w.battle?.campaign)campaignTier=w.battle.campaign;
-   else if(w.battle?.remix)selection=findRemix(w.battle.remix);
+   else if(w.battle?.remix){
+    const featured=findRemix(w.battle.remix);
+    if(featured&&!featured.retired)selection=featured;
+   }
    else if(w.battle)tier=w.battle.tier;
   }
   const stamp=[w.battle?.id,w.battle?.seq,w.battle?.status,JSON.stringify(w.battle?.techniques||{}),...(w.squad||[]),JSON.stringify(w.injuries||{}),w.trainingRevision||0,playerLevel].join('|');
@@ -249,7 +252,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const cards=remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(level.id===r.id)+'" style="--course-color:'+level.color+'">'+
    '<img class="scene-shot" data-id="'+level.id+'" src="'+artwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join('');
   return '<section class="remix-browser mini-game-browser" style="--remix:'+r.color+'"><div class="remix-preview"><img class="scene-shot" data-id="'+r.id+'" src="'+artwork(r)+'" alt="">'+
-   '<div class="remix-poster-copy"><small>'+r.mode.toUpperCase()+' · '+difficulties[r.tier]+'</small><h2>'+enc(r.name)+'</h2><p>'+enc(r.hint)+'</p><small>Based on '+enc(r.level)+' by '+enc(r.creator)+'</small></div></div>'+
+   '<div class="remix-poster-copy"><small>'+r.mode.toUpperCase()+' · '+difficulties[r.tier]+'</small><h2>'+enc(r.name)+'</h2><p>'+enc(r.hint)+'</p><small>Based on '+enc(r.originalLevel||r.level)+' by '+enc(r.creator)+'</small></div></div>'+
    '<div class="mini-mode-grid"><article><h3>Normal</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+saved+'%</p><button type="button" class="bt-primary remix-play" data-runner="normal">Play Normal'+newBadge(remixGuideId(r))+'</button></article>'+
    '<article><h3>Endless</h3><p>'+ico('demonKey')+' 1 key every '+interval+'s · Best '+clock(bestTime*1000)+'</p><button type="button" class="outline remix-play" data-runner="endless">Play Endless</button></article>'+
    (r.id===tidalVideoId?'<article class="breakwater-option"><h3>Breakwater</h3><p>Original practice course with ramps and moving saws</p><button type="button" class="outline remix-play" data-runner="'+breakwaterMode+'">Play Breakwater</button></article>':'')+'</div>'+

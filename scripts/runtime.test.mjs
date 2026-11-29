@@ -26,7 +26,7 @@ import {createTidalRunClock,recordTidalHold} from '../web/tidal-video-runner.js'
 import {replayTidalVideo} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
-import {arcadeDeathDuration,drawArcadeDeath} from '../web/arcade-effects.js';
+import {arcadeClearDuration,arcadeDeathDuration,arcadeExitPose,drawArcadeDeath} from '../web/arcade-effects.js';
 import {drawArcadeShip,shipTrailPoint} from '../web/arcade-ship.js';
 import {breakwaterCourse,breakwaterRadius,breakwaterSawY,stepBreakwaterWave,sweepBreakwaterPolygon} from '../web/breakwater-course.js';
 import worker from '../dist/server/index.js';
@@ -96,6 +96,7 @@ test('The ship covers the bottom of its rider and the death burst expands into r
  assert.equal(draws[0][0],cube);
  assert.equal(draws[1][0],hull);
  assert(draws[0][3]/draws[1][3]>.47&&draws[0][3]/draws[1][3]<.51);
+ assert.equal(draws[0][1]+draws[0][3]/2,draws[1][1]+draws[1][3]/2);
  assert(draws[0][2]<draws[1][2]&&draws[0][2]+draws[0][4]>draws[1][2]);
  const [x,y]=shipTrailPoint({x:50,y:120,angle:0});
  assert.ok(x>31&&x<34&&y>124&&y<128);
@@ -108,6 +109,17 @@ test('The ship covers the bottom of its rider and the death burst expands into r
  circles.length=0;
  drawArcadeDeath(ctx,{x,y,age:arcadeDeathDuration});
  assert.equal(circles.length,0);
+});
+
+test('The finish animation takes the ship through the portal without changing its gameplay position',()=>{
+ const ship={x:401.2,y:171,angle:.48},portalX=400,portalY=127;
+ const start=arcadeExitPose(ship,portalX,portalY,0,false);
+ assert.equal(start.x,ship.x);assert.equal(start.y,ship.y);
+ const through=arcadeExitPose(ship,portalX,portalY,.24,false);
+ assert.equal(through.y,portalY);assert(through.x>portalX);
+ const end=arcadeExitPose(ship,portalX,portalY,arcadeClearDuration,false);
+ assert(end.x>through.x+140);assert.equal(end.opacity,0);
+ assert.deepEqual(ship,{x:401.2,y:171,angle:.48});
 });
 
 test('Tidal Wave input uses the original event time and the flight clock excludes pauses',()=>{
@@ -529,6 +541,13 @@ test('Campaign backgrounds and combat audio are served as seekable media',async(
 });
 
 test('Arcade songs resolve locally and LIMBO plays continuously from the start of the flight',async t=>{
+ const clip=await worker.fetch(new Request(publicOrigin+'/arcade-video/limbo-shuffle.mp4',{headers:{Range:'bytes=0-31'}}));
+ assert.equal(clip.status,206);
+ assert.equal(clip.headers.get('Content-Type'),'video/mp4');
+ assert.deepEqual(Buffer.from(await clip.arrayBuffer()),readFileSync(new URL('../web/arcade-video/limbo-shuffle.mp4',import.meta.url)).subarray(0,32));
+ const background=await worker.fetch(new Request(publicOrigin+'/arcade-art/limbo-approach.png'));
+ assert.equal(background.status,200);
+ assert.equal(background.headers.get('Content-Type'),'image/png');
  for(const track of Object.keys(remixTracks)){
   const path=remixTrackSource(track),response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=0-31'}}));
   assert.equal(response.status,206,path);

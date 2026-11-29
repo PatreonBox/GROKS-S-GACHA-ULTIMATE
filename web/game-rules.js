@@ -404,7 +404,7 @@ const rules={
   const remix=levelId(id)&&findRemix(id);
   const video=id===tidalVideoId?tidalAttemptVersions.get(requestedMode):null;
   const mode=video?'normal':requestedMode??'normal';
-  requireRule(remix,'Choose a featured level.');
+  requireRule(remix&&!remix.retired,'Choose a featured level.');
   requireRule(id!==tidalVideoId||!['video','video-sync','video-orbs','video-overlay','video-rhythm'].includes(requestedMode),'Refresh the page to play the updated Tidal Wave.');
   requireRule(video||requestedMode===undefined||requestedMode==='normal'||requestedMode==='endless','Choose Normal or Endless mode.');
   const token=crypto.randomUUID();
@@ -472,6 +472,7 @@ const rules={
    if(!w.limboKeysCleared)w.limboClearMode=run.version>=3?'wave':'ship';
    w.limboKeysCleared=true;
   }
+  if(remix.mark==='DRAIN'&&cleared&&prior<100&&run.version>=5)w.bloodbathClearMode='ship';
   let demonKeys=0;
   if(cleared&&!w.remixKeyRewards?.[run.id]){
    demonKeys=rewardDemonKeys(w,remixKeyReward(remix),now);
