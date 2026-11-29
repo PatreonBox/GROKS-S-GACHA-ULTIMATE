@@ -10,6 +10,10 @@ function polar(r,a,x=0,y=0){return [x+Math.cos(a)*r,y+Math.sin(a)*r]}
 function polygon(n,r,angle=0,x=0,y=0){
  return Array.from({length:n},(_,i)=>polar(r,angle+turn*i/n,x,y));
 }
+function rotateFace(points,angle){
+ const c=Math.cos(angle),s=Math.sin(angle);
+ return points.map(([x,y])=>[x*c-y*s,x*s+y*c]);
+}
 function path(points,type=THREE.Shape){
  const outline=new type(points.map(([x,y])=>new THREE.Vector2(x,y)));
  outline.closePath();return outline;
@@ -291,36 +295,108 @@ const recipes={
   box(-.035,-.358,.456,.16,.072,.052,'dark',.031,-.27);
  },
  // Tempest Core
- '305'({band,disc,box,ring,form}){
-  disc(0,0,0,.469,.65,'deep',12);
-  ring(0,0,.29,.513,.36,.155,'trim');
+ '305'({box,form}){
+  const body=cornered(1.03,1.03,.072);
+  form(body,0,.62,'#253957',{bevel:.046});
+  form(cornered(.988,.988,.078),.317,.080,'dark',{bevel:.021});
+  const vane=[[-.43,.432],[-.075,.432],[.112,.258],[.024,.168],[-.144,.321],[-.322,.321],[-.366,.260],[-.45,.31]];
+  const channel=[[.081,.458],[.355,.458],[.448,.365],[.448,.234],[.375,.267],[.327,.351],[.175,.351]];
+  const stripe=[[-.409,.406],[-.10,.406],[-.053,.365],[-.381,.365]];
   for(let i=0;i<4;i++){
-   const a=.15+i*turn/4;
-   band(.381,.527,.432,a,1.12,.091,'bright');
-   band(.411,.337,.272,a+.46,1.02,.056,'mid');
-   const [x,y]=polar(.435,a+.12);
-   box(x,y,0,.198,.18,.67,'dark',.024,a+Math.PI/4);
-   box(x,y,.389,.134,.112,.061,'edge',.014,a+Math.PI/4);
+   const angle=i*turn/4;
+   form(rotateFace(vane,angle),.389,.101,'bright',{bevel:.013});
+   form(rotateFace(stripe,angle),.45,.016,'edge',tinyRim);
+   form(rotateFace(channel,angle),.369,.082,'#506883',tinyRim);
+   const [x,y]=polar(.482,angle);
+   box(x,y,-.07,.064,.298,.35,'#506883',.015,angle);
   }
-  form(polygon(4,.218,Math.PI/4),.405,.118,'dark',{holes:[polygon(4,.115,Math.PI/4)]});
-  disc(0,0,.445,.084,.103,'glow',4);
+  form(polygon(4,.218),.38,.075,'#5c6f8c');
+  form(polygon(4,.167),.435,.064,'dark',tinyRim);
+  form(polygon(4,.091),.478,.044,'glow',tinyRim);
  },
  // Solar Orrery
- '402'({band,disc,box,ring,orb}){
-  disc(0,0,0,.49,.51,'deep',18);
-  ring(0,0,.22,.509,.41,.083,'dark');
-  ring(0,0,.294,.43,.376,.085,'mid');
+ '402'({form,box}){
+  form(cornered(1.04,1.04,.11),0,.61,'#5c4335',{bevel:.047});
+  form(cornered(.981,.981,.111),.317,.09,'bright',{bevel:.022});
+  form(cornered(.827,.827,.103),.374,.055,'dark',tinyRim);
+  const bracket=[[.264,.424],[.383,.424],[.455,.352],[.455,.243],[.412,.243],[.367,.326],[.264,.356]];
+  const ray=[[-.072,.292],[0,.427],[.072,.292],[0,.256]];
   for(let i=0;i<4;i++){
-   const a=i*turn/4+.135;
-   band(.375,.511,.457,a,1.21,.065,'bright');
-   band(.365,.351,.3,a+.24,1.08,.046,'edge');
+   const angle=i*turn/4;
+   form(rotateFace(bracket,angle),.405,.043,'edge',tinyRim);
+   form(rotateFace(ray,angle),.409,.047,'#ffe3af',tinyRim);
+   const [x,y]=polar(.499,angle);
+   box(x,y,-.08,.061,.35,.35,'#ad7950',.015,angle);
   }
-  for(const y of [-.48,.48])box(0,y,0,.64,.077,.53,'mid',.021);
-  for(const x of [-.386,.386])box(x,0,0,.075,.74,.425,'trim',.019);
-  orb(0,0,.347,.455,.407,.217,'bright');
-  ring(0,0,.399,.258,.208,.064,'edge',18);
-  box(0,0,.477,.386,.063,.11,'dark',.019,.20);
-  disc(0,0,.554,.074,.043,'glow',9);
+  const orbit=polygon(8,.338,Math.PI/8).map(([x,y])=>[x,y*.69]);
+  const gap=polygon(8,.269,Math.PI/8).map(([x,y])=>[x,y*.69]);
+  form(rotateFace(orbit,-.48),.410,.048,'#e99143',{holes:[rotateFace(gap,-.48)],bevel:.009});
+  form(polygon(8,.213,Math.PI/8),.445,.079,'edge');
+  form(polygon(8,.143,Math.PI/8),.497,.049,'bright',tinyRim);
+  form([[0,.099],[.087,.018],[.018,-.074],[-.07,-.014]],.533,.024,'glow',tinyRim);
+ },
+ 'beacon-key'({box,form}){
+  form(cornered(.99,.99,.11),0,.64,'deep',{bevel:.048});
+  form(cornered(.92,.92,.086),.342,.10,'bright',{bevel:.018});
+  form(cornered(.69,.68,.07),.396,.041,'dark',tinyRim);
+  const keyHead=cornered(.38,.31,.05).map(([x,y])=>[x,y+.124]);
+  form(keyHead,.416,.079,'edge',{holes:[rect(0,.124,.136,.108)],bevel:.012});
+  form([[-.052,.034],[.064,.034],[.064,-.119],[.136,-.119],[.136,-.202],[.064,-.202],[.064,-.253],[-.052,-.253]],.429,.063,'edge',tinyRim);
+  for(const x of [-.374,.374])for(const y of [-.376,.376])
+   box(x,y,.414,.071,.068,.038,'#2f745f',.007);
+ },
+ 'riveted-grin'({box,disc,form}){
+  form(cornered(1.0,1.0,.083),0,.65,'#663b37',{bevel:.046});
+  form(cornered(.968,.968,.084),.345,.106,'bright',{bevel:.019});
+  form([[-.373,.259],[-.111,.217],[-.134,.053],[-.329,.066]],.408,.065,'dark',tinyRim);
+  form([[.118,.208],[.362,.270],[.332,.067],[.151,.056]],.408,.065,'dark',tinyRim);
+  box(-.235,.146,.453,.073,.06,.029,'edge',.006,-.10);
+  box(.24,.147,.453,.074,.06,.029,'edge',.006,.10);
+  const smile=[[-.365,-.126],[-.21,-.21],[-.055,-.208],[.10,-.164],[.365,-.093],[.273,-.329],[.112,-.363],[-.176,-.352],[-.309,-.281]];
+  form(smile,.408,.066,'dark',tinyRim);
+  for(const [x,y] of [[-.161,-.244],[-.039,-.238],[.09,-.215],[.221,-.18]])
+   box(x,y,.45,.089,.072,.036,'edge',.01,.11);
+  for(const x of [-.386,.386])for(const y of [-.379,.371])
+   disc(x,y,.408,.036,.036,'#805046',8);
+ },
+ 'prism-switch'({box,form}){
+  form(cornered(1.02,1.02,.091),0,.67,'#483961',{bevel:.04});
+  form(cornered(.92,.92,.086),.354,.10,'bright',{bevel:.022});
+  form(cornered(.744,.744,.067),.415,.057,'dark',tinyRim);
+  form([[-.216,-.261],[.139,-.261],[.238,-.147],[.238,.204],[.125,.254],[-.147,.254],[-.216,.156]],.441,.068,'#6459a1',tinyRim);
+  form([[-.181,-.202],[-.181,.129],[.132,.208]],.496,.042,'#73f3dc',tinyRim);
+  form([[-.115,-.225],[.141,.136],[.184,.157],[.184,-.127],[.112,-.225]],.489,.047,'edge',tinyRim);
+  for(const y of [-.21,0,.21]){
+   box(-.416,y,-.032,.067,.084,.42,'#7e67b9',.009);
+   box(.416,y,-.032,.067,.084,.42,'#7e67b9',.009);
+  }
+  box(-.32,.32,.46,.059,.059,.032,'glow',.008);
+  box(.32,-.32,.46,.059,.059,.032,'#73f3dc',.008);
+ },
+ 'cinder-lock'({box,form}){
+  form(cornered(1.04,1.04,.084),0,.686,'#493139',{bevel:.048});
+  form(cornered(.976,.976,.069),.351,.087,'#8c4b47');
+  form(cornered(.794,.794,.11),.402,.052,'#281d2c',tinyRim);
+  form([[-.338,.379],[-.093,.379],[-.093,.283],[-.241,.283],[-.296,.222],[-.296,-.23],[-.243,-.29],[-.086,-.29],[-.086,-.38],[-.345,-.38],[-.428,-.279],[-.428,.28]],.412,.083,'bright',tinyRim);
+  form([[.338,.379],[.093,.379],[.093,.283],[.241,.283],[.296,.222],[.296,-.23],[.243,-.29],[.086,-.29],[.086,-.38],[.345,-.38],[.428,-.279],[.428,.28]],.412,.083,'bright',tinyRim);
+  const lock=[[-.19,.052],[0,.308],[.19,.052],[.096,-.088],[.102,-.275],[-.102,-.275],[-.096,-.088]];
+  form(lock,.437,.091,'#f6a64e',tinyRim);
+  form([[-.094,.057],[0,.181],[.091,.057],[.033,-.034],[.037,-.181],[-.037,-.181],[-.033,-.034]],.502,.038,'dark',tinyRim);
+  box(0,.05,.53,.055,.10,.025,'glow',.006);
+ },
+ 'aurora-gate'({box,form}){
+  const portal=[[-.39,-.51],[-.52,-.36],[-.52,.34],[-.39,.51],[.39,.51],[.52,.34],[.52,-.36],[.39,-.51]];
+  form(portal,0,.69,'#303253',{bevel:.047});
+  const opening=[[-.333,-.29],[-.333,.174],[-.193,.324],[.201,.324],[.33,.184],[.33,-.29],[.21,-.37],[-.216,-.37]];
+  form(cornered(.977,.952,.104),.359,.122,'bright',{holes:[opening],bevel:.016});
+  form(opening,.368,.062,'dark',tinyRim);
+  const current=[[-.3,.214],[-.197,.327],[.201,.327],[.298,.21],[.157,.217],[.063,.068],[-.043,-.028],[-.178,-.085],[-.303,-.099],[-.303,.008],[-.145,.081],[-.037,.184],[-.152,.213]];
+  form(current,.435,.057,'#b2b6ff',tinyRim);
+  form(rotateFace(current,Math.PI),.453,.053,'#53c8b7',tinyRim);
+  const star=[[0,.126],[.048,.041],[.135,0],[.048,-.041],[0,-.126],[-.048,-.041],[-.135,0],[-.048,.041]];
+  form(star,.503,.048,'glow',tinyRim);
+  for(const x of [-.393,.393])for(const y of [-.392,.392])
+   box(x,y,.437,.077,.063,.038,'edge',.009,x*y>0?-.38:.38);
  },
  // Void Maw
  '170'({form,box,ribbon}){

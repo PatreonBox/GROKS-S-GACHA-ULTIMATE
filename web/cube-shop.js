@@ -3,6 +3,7 @@ import {cubeCatalog,cubeRarities,equippedCube,ownsCube} from './cube-catalog.js'
 import {gameCommand} from './game-client.js';
 import {stat} from './card-economy.js';
 import {formatCoins} from './coin-economy.js';
+import {cubePortraitSource} from './arcade-cube-art.js';
 
 const coin='<img src="/assets/packs/coin.png" alt="">';
 const cubeById=new Map(cubeCatalog.map(cube=>[cube.id,cube]));
@@ -49,7 +50,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
  }
  function preview(cube,lazy=false){
   const src=portraits.get(cube.id);
-  return '<img src="'+(src||cube.icon)+'" alt="" data-cube-preview="'+cube.id+'"'+(src?' data-sculpt':'')+
+  return '<img src="'+(src||cubePortraitSource(cube))+'" alt="" data-cube-preview="'+cube.id+'"'+(src?' data-sculpt':'')+
    (lazy?' loading="lazy"':'')+' decoding="async">';
  }
  function paint(){

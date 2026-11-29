@@ -11,7 +11,8 @@ import {armyOrbit} from '../web/army-world.js';
 import {arenaPlayerXp,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
 import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
-import {skillsFor} from '../web/card-skills.js';
+import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
+import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
 import {drillStep,activeDrillGate,makeDrill,stepDrill} from '../web/drill-physics.js';
 import {seededRandom,drillInput,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix} from '../web/remixes.js';
@@ -1242,7 +1243,7 @@ test('named signature moves cast in both engines and draw finite 3D geometry',as
   assert.ok(battle.events.some(e=>e.kind==='pulse'&&e.visual===visual&&e.name===name),name);
   if(visual==='bloodWard'){
    assert.ok(battle.events.some(e=>e.name==='Damage nullified'&&e.side==='allies'));
-   assert.ok(battle.events.some(e=>e.kind==='retaliate'&&e.side==='allies'&&e.amount===0));
+   assert.ok(battle.events.some(e=>e.kind==='retaliate'&&e.side==='allies'&&e.amount===0&&e.evasion==='Damage nullified'));
   }
   if(visual==='obsidianChomp')assert.equal(battle.enemies[0].shield,0);
 
@@ -1263,6 +1264,45 @@ test('named signature moves cast in both engines and draw finite 3D geometry',as
  const run={players,rivals:rivals.map(row=>({row})),map:'harbor',chapter:0,tier:10,seed:485};
  assert.deepEqual(beginArmyRun(run).teams[0].map(u=>u.kit.signatureName),previousBossMoves.map(row=>row[2]));
  assert.deepEqual(beginArmyRun({...run,signatureVersion:armySignatureVersion}).teams[0].map(u=>u.kit.signatureName),profiles.map(row=>row[1]));
+});
+
+test('each Extreme Demon can equip two card-specific signatures without changing existing moves',async()=>{
+ const extremes=await pool('Extreme Demon'),rivals=(await pool('Easy')).slice(0,4);
+ const [strike,reserve]=personalSignatureChoices;
+ for(const card of extremes){
+  const first=skillsFor(card,strike),second=skillsFor(card,reserve);
+  assert.ok(validTechnique(card,strike)&&validTechnique(card,reserve),card[1]);
+  assert.equal(first.group,personalSignatureGroup);
+  assert.equal(second.group,personalSignatureGroup);
+  assert.notEqual(first.signatureName,second.signatureName);
+  assert.notDeepEqual(first.native.effects,second.native.effects);
+  assert.ok(![first.detail,second.detail].some(detail=>detail.includes('undefined')),card[1]);
+ }
+ assert.ok(personalSignatureChoices.every(choice=>!validTechnique(rivals[0],choice)));
+
+ const tidal=extremes.find(card=>card[0]===86407629);
+ assert.equal(skillsFor(tidal).signatureName,'Shorebreak');
+ assert.equal(skillsFor(tidal,1).signatureName,'Undertow');
+ assert.deepEqual(techniquesFor(tidal).filter(option=>option.group===personalSignatureGroup).map(option=>option.signatureName),
+  ['Rip Current','Breakwater Shelter']);
+ const random=()=>.5,battle=makeBattle([tidal,...rivals.slice(1)],rivals,10,random);
+ battle.charge=3;battle.techniques={[tidal[0]]:strike};
+ for(const [i,enemy] of battle.enemies.entries())enemy.hp=enemy.maxHp=10_000_000_000+i;
+ playTurn({battle,coins:0},battle.id,battle.seq,'pulse',0,0,random);
+ assert.ok(battle.events.some(event=>event.kind==='pulse'&&event.name==='Rip Current'&&event.index===0));
+ assert.ok(battle.events.some(event=>event.kind==='follow'&&event.name==='Rip Current'&&event.index===3));
+ assert.ok(battle.events.some(event=>event.kind==='status'&&event.name==='Weakened'&&event.index===0));
+
+ const f=fixture(),player=await f.open(),squad=[tidal,...rivals.slice(1)];
+ f.addCards(player.id,squad);
+ const game=await f.command(player,'arena.begin',{ids:squad.map(row=>row[0]),tier:1,remixId:null,campaign:true});
+ assert.equal(game.status,200);
+ const {wallet:{battle:{id,seq}}}=await game.json();
+ const equip=await f.command(player,'arena.technique',{id,seq,actor:0,choice:reserve});
+ assert.equal(equip.status,200);
+ assert.equal((await equip.json()).wallet.battle.techniques[tidal[0]],reserve);
+ const invalid=await f.command(player,'arena.technique',{id,seq,actor:1,choice:reserve});
+ assert.notEqual(invalid.status,200);
 });
 
 test('campaign first clears and replays award different bounties once',async()=>{

@@ -2,6 +2,7 @@ import {cardGrowth} from './card-growth.js';
 import {schoolArt} from './combat-arts.js';
 import {levelMoves} from './level-moves.js';
 import {levelSignatures,bonusSignatures} from './signature-rules.js';
+import {hasPersonalSignatures,personalSignature,personalSignatureChoices,personalSignatureGroup} from './extreme-signatures.js';
 import {drillSprites} from './drill-sprites.js';
 
 export const schools={
@@ -104,6 +105,7 @@ const bonusStart=formCount*styles.length+2;
 export const execution={id:138781722,threshold:20,name:'Kill Steal',rule:'After your squad leaves a target below 20% HP, KILLSTEALER finishes it and takes kill credit.'};
 
 export function validTechnique(unit,choice){
+ if(personalSignatureChoices.includes(choice))return hasPersonalSignatures(unit);
  if(!Number.isInteger(choice)||choice<0||choice>=bonusStart+bonusSignatures.length)return false;
  return choice!==1||levelMoves.has(Number(unit.id??unit[0]));
 }
@@ -131,6 +133,8 @@ export function skillsFor(u,choice=0,signatures=levelSignatures){
   power:tuning+(cost===2?1.46:1.11)+((h>>>21)%25)/100,
   detail:detail||(riders[rider]||artDetails[rider])+(trigger?' +20% damage '+triggers[trigger]+'.':''),seed:h};
  if(!choice||!validTechnique(u,choice))return withLevelSignature(kit,signatures.get(id));
+ const slot=personalSignatureChoices.indexOf(choice);
+ if(slot>=0)return {...withLevelSignature(kit,personalSignature(id,level,h,slot,signatures.get(id)?.art||art)),group:personalSignatureGroup};
  if(choice>=bonusStart)return {...withLevelSignature(kit,bonusSignatures[choice-bonusStart]),group:'Bonus moves'};
  if(choice===1){
   const [school,extra]=alternateEditions.get(id)||[second,riderKeys[(h>>>24)%8]];
@@ -150,6 +154,7 @@ export function skillsFor(u,choice=0,signatures=levelSignatures){
 
 export function techniquesFor(u){
  const choices=Array.from({length:bonusStart+bonusSignatures.length},(_,i)=>i).filter(i=>validTechnique(u,i));
+ if(hasPersonalSignatures(u))choices.push(...personalSignatureChoices);
  return choices.map(choice=>({choice,...skillsFor(u,choice)}));
 }
 

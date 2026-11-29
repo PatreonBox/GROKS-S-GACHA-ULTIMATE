@@ -319,7 +319,7 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
 
 test('Campaign backgrounds and combat audio are served as seekable media',async()=>{
  const clips=['retray','dream-signal','rage-quit','spooky-light','through-time','infernal-arena'].map(name=>['/campaign-media/'+name+'.mp4','video/mp4']);
- for(const [path,type] of [...clips,['/campaign-sfx/campaign-attacks.mp3','audio/mpeg'],['/campaign-sfx/support.mp3','audio/mpeg']]){
+ for(const [path,type] of [...clips,['/campaign-sfx/campaign-attacks.mp3','audio/mpeg'],['/campaign-sfx/support.mp3','audio/mpeg'],['/campaign-sfx/reactions.mp3','audio/mpeg']]){
   const response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=0-31'}}));
   assert.equal(response.status,206,path);
   assert.equal(response.headers.get('content-type'),type);

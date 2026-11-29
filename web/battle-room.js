@@ -4,14 +4,14 @@ import {stat} from './card-economy.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {bestFinish,finishClass} from './card-finishes.js';
 import {difficulties,cardCategories,readCollection,feedLevelCard} from './pack-engine.js';
-import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,startLimboFinale,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,tacticDescription,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
+import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,startLimboFinale,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
 import {campaignStages,campaignStageLabel,stageFor,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
 import {createCampaignBackdrop} from './campaign-backdrop.js';
 import {ico,ratingLabel} from './icons.js';
-import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './arena-console.js';
+import {consoleView,intentView,lockCommands,namedTechniqueForms,ordersView,techniqueView} from './arena-console.js';
 
 import {remixes,findRemix,keyTarget,remixKeyReward} from './remixes.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
@@ -21,7 +21,6 @@ import {tidalVideoId} from './tidal-video-rules.js';
 import {breakwaterMode} from './breakwater-course.js';
 import {griefPoster,watchGrief} from './remix-media.js';
 import {playCardTurn} from './card-combat.js';
-import {cardMoveDetails} from './card-move-details.js';
 
 import {skillsFor,drillTypes,trainingOf,trainingCapacity,trainingLabel} from './card-skills.js';
 import {openDrill} from './training-games.js';
@@ -42,12 +41,11 @@ const arenaArt=[
 ];
 const face=d=>d===impossibleCategory?'/assets/impossible/mark.webp':'/assets/faces/'+(d.includes(' Demon')?'demon-'+d.split(' ')[0].toLowerCase():d.toLowerCase())+'.webp';
 const payoutRange=t=>arenas[t-1].map(short).join('–');
-const nameplate=t=>'<img class="bt-face" src="'+face(difficulties[t])+'" alt="">'+difficulties[t];
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
  let gym=false,arcadePage=false,trainee=0,trainQuery='',trainingGame=null,relay=null,seqSeen=-1;
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',draft=[],picker=false,search='',page=0;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
- let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,inspection=null,playback=null,stopPlayback=null;
+ let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
  let playerLevel=0;
  const bountyTickets=new Map(),camera={flat:true};
  let clearTicket=null,turnReward=null,arenaViewport;
@@ -125,8 +123,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(on&&['campaign','arena'].includes(next)){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
   if(on&&gym)markGuide(newAreas.training);
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
-  if(on&&visible&&changed){trainingGame?.close();inspection?.close();runner?.close();if(playback)finishPlayback();picker=false;feedback='';render()}
-  if(visible===on)return;visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();inspection?.close();if(playback)finishPlayback()}
+  if(on&&visible&&changed){trainingGame?.close();runner?.close();if(playback)finishPlayback();picker=false;feedback='';render()}
+  if(visible===on)return;visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();if(playback)finishPlayback()}
   if(!on){campaignBackdrop.detach();campaignBackdrop.cancelPreparation();arenaViewport?.detach();root.querySelector(':is(.orders-sheet,.battle-retreat)[open]')?.close();picker=false;feedback='';lastScreen='';return}
   picker=false;draft=[...(wallet?.squad||[])];loaded=false;collectionError=false;clockVersion='';lastInjured=Object.values(wallet?.injuries||{}).filter(n=>n>Date.now()).length;
   sound.preload();render();refreshCollection();loop=setInterval(timer,1000);
@@ -284,18 +282,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    Array.from({length:4},(_,i)=>slot(byId(team[i]),i)).join('')+'</div><div class="bt-commit"><span>'+squadStatus+'</span>'+
    (campaign?'':action)+'</div></section>'+recovery();
  }
- function placementButton(u,index,side,b){
-  if(b.status!=='active'||!u.hp)return '';
-  const enemy=side==='enemies',selected=enemy&&index===target;
-  if(!enemy&&index===activeActor(b))return '';
-  const relayDelay=enemy?0:Math.max(0,(b.relayAt||0)-b.seq);
-  return '<button type="button" class="arena-card-action outline" '+(enemy?'data-target="'+index+'" aria-pressed="'+selected+'"':'data-ally="'+index+'"')+
-   (playback||relayDelay?' disabled':'')+' aria-label="'+enc((enemy?'Target ':'Relay to ')+u.name+(relayDelay?', ready in '+relayDelay+' turns':''))+'">'+
-   (enemy?(selected?'Targeted':'Target'):(relayDelay?'Relay · '+relayDelay+'T':'Relay'))+'</button>';
- }
  function tile(u,index,side,b){
-  const enemy=side==='enemies',picked=enemy&&index===target&&u.hp>0&&b.status==='active',turn=!enemy&&index===activeActor(b)&&b.status==='active',incoming=enemy&&index===b.enemyTurn&&b.status==='active';
-  const label='Inspect '+u.name+', '+stat(u.hp)+' of '+stat(u.maxHp)+' HP';
+  const enemy=side==='enemies',live=b.status==='active',picked=enemy&&index===target&&u.hp>0&&live;
+  const turn=!enemy&&index===activeActor(b)&&live,incoming=enemy&&index===b.enemyTurn&&live;
+  const locked=playback||!live||!u.hp||(!enemy&&(b.relayAt||0)>b.seq);
+  const label=(live&&u.hp?(enemy?'Target ':'Fight with '):'')+u.name+', '+stat(u.hp)+' of '+stat(u.maxHp)+' HP';
   const key=enemy&&b.remix===86084399&&index===keyTarget(b),boss=enemy&&b.remix===u.id;
   const badge=!u.hp?(enemy?'DEFEATED':'INJURED'):key?'GREEN KEY':turn?'YOUR TURN':incoming?'UP NEXT':boss?'REMIX BOSS':u.captain?'CAPTAIN':'';
   const primed=enemy&&liveOrb(u,b.seq),orb=primed&&linkOrbs[primed.role];
@@ -311,32 +302,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    (flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
    (riposte?'<span class="riposte-flag" title="Riposte · +'+Math.round(riposte.boost*100)+'% attack · '+(riposte.expires-b.seq)+' turns">↶ +'+Math.round(riposte.boost*100)+'%</span>':'')+
    (badge?'<b class="combat-badge">'+badge+'</b>':'');
-  return shell+'<button class="fighter full-card '+(finishClass(finish)+' ')+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':'')+'" data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp:'+(100*u.hp/u.maxHp)+'%" '+(playback?'disabled ':'')+'aria-haspopup="dialog" aria-label="'+enc(label+(riposte?', riposte ready':''))+'"><div class="battle-card-top"><img src="'+face(u.difficulty)+'" alt=""><span>'+enc(u.difficulty)+'</span></div><div class="combat-art">'+art(u.id,u.difficulty,true)+'<small>'+rank+'</small></div><div class="fighter-data"><strong title="'+enc(u.name)+'">'+enc(u.name)+'</strong>'+(u.creator?'<span class="fighter-by">by '+enc(u.creator)+'</span>':'')+'<div class="hp"><i></i></div><span class="fighter-numbers"><small data-vital>'+stat(u.hp)+' / '+stat(u.maxHp)+' HP</small><small class="fighter-atk">'+stat(u.attack)+' ATK</small></span></div><span class="fighter-state">'+state+'</span></button></div>'+placementButton(u,index,side,b)+'</div>';
+  return shell+'<button type="button" class="fighter full-card '+(finishClass(finish)+' ')+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':'')+'" data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp:'+(100*u.hp/u.maxHp)+'%" '+(locked?'disabled ':'')+'aria-pressed="'+(picked||turn)+'" aria-label="'+enc(label+(riposte?', riposte ready':''))+'"><div class="battle-card-top"><img src="'+face(u.difficulty)+'" alt=""><span>'+enc(u.difficulty)+'</span></div><div class="combat-art">'+art(u.id,u.difficulty,true)+'<small>'+rank+'</small></div><div class="fighter-data"><strong title="'+enc(u.name)+'">'+enc(u.name)+'</strong>'+(u.creator?'<span class="fighter-by">by '+enc(u.creator)+'</span>':'')+'<div class="hp"><i></i></div><span class="fighter-numbers"><small data-vital>'+stat(u.hp)+' / '+stat(u.maxHp)+' HP</small><small class="fighter-atk">'+stat(u.attack)+' ATK</small></span></div><span class="fighter-state">'+state+'</span></button></div></div>';
 
- }
- function inspect(u,side,i){
-  if(!u||inspection?.open)return;
-  const el=root.querySelector('[data-unit="'+side+'-'+i+'"] .unit-cover');
-  const modal=document.createElement('dialog');inspection=modal;modal.className='battle-inspector';
-  modal.style.setProperty('--unit',colors[u.tier]);modal.setAttribute('aria-label',u.name+' battle card');
-  const img=el?.currentSrc||coverSource(u.id);
-  const rank=u.difficulty===impossibleCategory?'ILL #'+fmt(u.rank):u.rank?(u.stage?enc(u.stage)+' · ':'')+'AREDL #'+fmt(u.rank):u.stars?ratingLabel(u.stars,u.platformer):'';
-  const b=wallet.battle,ally=side==='allies',tactics=tacticDescription(b,u);
-  const kit=ally?tactics.kit:skillsFor(u),train=trainingOf(u.training,trainingCapacity(u));
-  const credited=side==='allies'?(b?.takedowns?.[u.id]||0):0;
-  modal.innerHTML='<header class="card-inspector-head"><div><h2>'+enc(u.name)+'</h2>'+ (u.creator?'<p>by '+enc(u.creator)+'</p>':'')+
-   '</div><button type="button" class="outline" data-close-card>Close</button></header>'+
-   '<article><div class="inspect-title">'+nameplate(u.tier)+'<b>'+rank+'</b></div><img class="inspect-cover" src="'+enc(img)+'" alt="">'+
-   '<div class="inspect-stats"><span>Health <b>'+stat(u.hp)+' / '+stat(u.maxHp)+'</b></span><span>Attack <b>'+stat(u.attack)+'</b></span>'+
-   '<span>Role <b>'+enc(u.role)+'</b></span><span>Level <b>'+(u.level||1)+'</b></span></div>'+
-   (u.shield?'<p class="inspect-training">Active shield · '+stat(u.shield)+'</p>':'')+
-   '<p class="inspect-training">Training bonus +'+stat(u.hpGain||0)+' HP · +'+stat(u.attackGain||0)+' ATK · '+trainingLabel(train)+
-   (credited?' · '+credited+(credited===1?' takedown':' takedowns'):'')+'</p>'+
-   cardMoveDetails(u,enc,{kit,cost:ally?tactics.cost:kit.cost,wait:tactics.wait})+'</article>';
-  document.body.append(modal);const cover=modal.querySelector('.inspect-cover');
-  cover.onerror=()=>{cover.onerror=null;cover.classList.add('placeholder');cover.src=face(u.difficulty)};
-  modal.querySelector('[data-close-card]').onclick=()=>modal.close();
-  modal.addEventListener('close',()=>{inspection=null;modal.remove()},{once:true});modal.showModal();sound.play('inspect');
  }
  function arena(b){
   if(!b.enemies[target]?.hp)target=b.enemies.findIndex(e=>e.hp>0);
@@ -347,7 +314,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const side=(units,key,title,tip)=>'<div class="battle-side"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
-  const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+arenaDeck+side(b.enemies,'enemies','Opposing squad',done?'':b.kills+' / 4 defeated · Select a target')+center+side(b.allies,'allies','Your squad',done?'':relayWait?'Relay in '+relayWait+' turns':'Click any card to inspect')+'</div></div></div>';
+  const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+arenaDeck+side(b.enemies,'enemies','Opposing squad',done?'':'Click a card to target')+center+side(b.allies,'allies','Your squad',done?'':relayWait?'Relay ready in '+relayWait+(relayWait===1?' turn':' turns'):'Click a teammate to relay')+'</div></div></div>';
   const earnings='<div class="arena-earnings" aria-label="Battle earnings" aria-live="polite">'+
    '<span class="arena-coins"><img src="/assets/packs/coin.png" alt=""><b>'+fmt(b.earned)+'</b> <span>coins earned</span></span>'+
    '<span class="arena-xp">'+ico('spark')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP earned</span></span></div>';
@@ -381,15 +348,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(card.className!==classes)card.className=classes;
    card.style.setProperty('--hp',state.style.getPropertyValue('--hp'));
    card.setAttribute('aria-label',state.getAttribute('aria-label'));
+   card.setAttribute('aria-pressed',state.getAttribute('aria-pressed'));
    card.disabled=state.disabled;
    card.querySelector('[data-vital]').textContent=state.querySelector('[data-vital]').textContent;
    card.querySelector('.fighter-state').replaceWith(state.querySelector('.fighter-state'));
    card.closest('.arena-card-body').toggleAttribute('data-fallen',card.classList.contains('down'));
-   const slot=card.closest('.arena-slot'),oldAction=slot.querySelector('.arena-card-action');
-   const action=state.closest('.arena-slot').querySelector('.arena-card-action');
-   if(!action)oldAction?.remove();
-   else if(!oldAction)slot.append(action);
-   else if(oldAction.outerHTML!==action.outerHTML)oldAction.replaceWith(action);
   }
   arenaViewport?.refresh();
  }
@@ -452,7 +415,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   live.insertAdjacentHTML('beforeend',techniqueView(b,actor,enc));
   const sheet=live.querySelector('.signature-library');
   const style=sheet.querySelector('[data-technique-style]'),form=sheet.querySelector('[data-technique-filter]');
-  const namedForms=Array.from(form.options).filter(option=>['Level moves','Bonus moves'].includes(option.value));
+  const namedForms=Array.from(form.options).filter(option=>namedTechniqueForms.includes(option.value));
   sheet.addEventListener('change',()=>{
    for(const option of namedForms)option.disabled=style.value!=='0';
    if(form.selectedOptions[0]?.disabled)form.value='';
@@ -463,6 +426,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  async function commit(job,kind){
   if(busy)return;busy=true;feedback='';
   const before=kind==='turn'?wallet.battle:null;
+  if(before){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
   try{
    const data=await job(),{wallet:w,reward}=kind==='turn'?data:{wallet:data};
    if(kind==='save')picker=false;
@@ -480,7 +444,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     if(!root.querySelector('.command'))render();
     root.querySelector('.arena-view').classList.add('camera-locked');
     lockCommands(root.querySelector('.command'));
-    root.querySelectorAll('.fighter,.arena-card-action,[data-retreat],[data-aim-caster]').forEach(control=>control.disabled=true);
+    root.querySelectorAll('.fighter,[data-retreat]').forEach(control=>control.disabled=true);
     stopPlayback=playCardTurn(root,before,w.battle,sound,finishPlayback,(index,element)=>{
      const ticket=bountyTickets.get(index);
      if(!bountyTickets.delete(index))return;
@@ -508,6 +472,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('retryCollection'in d){feedback='';refreshCollection();render();return}
   if('bsound'in d){sound.toggle();el.setAttribute('aria-pressed',sound.enabled);el.title=sound.enabled?'Mute battle audio':'Enable battle audio';el.innerHTML=ico(sound.enabled?'volume':'muted');return}
   if('fast'in d&&playback){sound.stop();finishPlayback();return}
+  if('closeOrders'in d){el.closest('dialog').close();return}
+  if('orders'in d){const b=playback||wallet?.battle;if(b)showOrders(b);return}
   if(busy||!wallet)return;
   if(d.drill){drillsGame(d.drill);return}
   if(d.stage&&stageUnlocked(wallet,Number(d.stage))){
@@ -560,10 +526,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    commit(async()=>{const w=await enterArena([...(wallet.squad||[])],difficulty,remix?.id,{campaign});if(fromArcade&&location.hash==='#battle/arcade')location.hash='#battle/arena';return w},'start');return;
   }
   const b=wallet.battle;if(!b)return;
-  if('aimCaster'in d){target=enemyIntent(b).index;sound.play('telegraph');render();return}
-  if('orders'in d){showOrders(playback||b);return}
   if('moveLibrary'in d){showMoveLibrary(b);return}
-  if('closeOrders'in d){el.closest('dialog').close();return}
   if('techniqueChoice'in d){
    const chosen=Number(d.techniqueChoice),actor=activeActor(b);
    el.closest('dialog').close();sound.play('select');
@@ -571,19 +534,16 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    return;
   }
   if('unit'in d){
-   const [side,index]=d.unit.split('-');
-   inspect(b[side][Number(index)],side,Number(index));return;
-  }
-  if('ally'in d){
-   const i=Number(d.ally);
-   if(busy||b.status!=='active'||!b.allies[i]?.hp||(b.relayAt||0)>b.seq)return;
-   relay=i;sound.play('select');render();
-   root.querySelector('[data-unit="allies-'+i+'"]')?.focus({preventScroll:true});return;
-  }
-  if('target'in d){
-   const i=Number(d.target);if(busy||b.status!=='active'||!b.enemies[i]?.hp)return;
-   target=i;sound.play('select');render();
-   root.querySelector('[data-target="'+i+'"]')?.focus({preventScroll:true});return;
+   const [side,slot]=d.unit.split('-'),index=Number(slot);
+   if(b.status!=='active'||!b[side][index]?.hp)return;
+   if(side==='enemies'){
+    if(target===index)return;
+    target=index;
+   }else{
+    if((b.relayAt||0)>b.seq||activeActor(b)===index)return;
+    relay=index===b.turn?null:index;
+   }
+   sound.play('select');render();return;
   }
   if('retreat'in d){showRetreat();return}
   if('stay'in d){el.closest('dialog').close();return}

@@ -3,6 +3,7 @@ import {technique,hasOpening,techniquesFor,techniqueStyles,signatureCost,signatu
 import {moveArt,moveArts} from './combat-arts.js';
 import {stat} from './card-economy.js';
 import {ico} from './icons.js';
+import {personalSignatureGroup} from './extreme-signatures.js';
 
 function commands(b,actor,target){
  const a=b.allies[actor],intent=enemyIntent(b),victim=b.enemies[target];
@@ -54,7 +55,7 @@ export function intentView(b,actor,target,enc){
  const reply=intent.staggered?'Misses this attack':f.stopsCast?'Attack stops this cast':f.injuries?'Ally at risk on attack':'After attack ~'+stat(f.incoming)+' squad damage';
  const brief=intent.staggered?'Misses attack':f.stopsCast?'Attack stops cast':f.injuries?'Ally at risk':'Reply ~'+stat(f.incoming);
  const name=intent.name.startsWith(from.name+' · ')?intent.name.slice(from.name.length+3):intent.name;
- return '<div class="live-intent '+(intent.charged?'is-charged':'')+'"><div class="intent-glyph">'+moveArt(intent.art)+'</div><div class="intent-copy"><small>'+(intent.charged?'Charged enemy cast':'Enemy intent')+'</small><strong>'+enc(name)+'</strong><span>'+enc(from.name)+(intent.staggered?' is recovering':' targets <b>'+enc(to.name)+'</b>')+'</span></div><div class="intent-answer"><span data-brief="'+enc(brief)+'">'+enc(reply)+'</span><button class="outline" data-aim-caster '+(target===intent.index?'disabled':'')+'>'+(target===intent.index?'Caster targeted':'Target caster')+'</button></div></div>';
+ return '<div class="live-intent '+(intent.charged?'is-charged':'')+'"><div class="intent-glyph">'+moveArt(intent.art)+'</div><div class="intent-copy"><small>'+(intent.charged?'Charged enemy cast':'Enemy intent')+'</small><strong>'+enc(name)+'</strong><span>'+enc(from.name)+(intent.staggered?' is recovering':' targets <b>'+enc(to.name)+'</b>')+'</span></div><div class="intent-answer"><span data-brief="'+enc(brief)+'">'+enc(reply)+'</span></div></div>';
 }
 
 export function ordersView(b,actor,target,enc,objectives=[]){
@@ -73,7 +74,7 @@ export function ordersView(b,actor,target,enc,objectives=[]){
   (objectives.length?'<p class="order-objectives"><b>Stage objectives</b> · '+enc(objectives.join(' · '))+'</p>':'')+
   '<h3>'+enc(ally.name)+' → '+enc(victim.name)+'</h3><ul class="move-details">'+forecast+'</ul>'+passive+warned+
   '<h3>Jump orb links</h3><p>Attack to prime an enemy for two turns. Land a different teammate’s signature on that enemy to add 35% ATK damage and trigger the orb. Another basic attack replaces the orb.</p>'+
-  '<ul class="orb-rules">'+rules+'</ul><p>'+(orb?'The selected target holds the '+linkOrbs[orb.role].name.toLowerCase()+'. ':'')+'Relay to a standing teammate before committing. Relays take three turns to recharge.</p></section>':'';
+  '<ul class="orb-rules">'+rules+'</ul><p>'+(orb?'The selected target holds the '+linkOrbs[orb.role].name.toLowerCase()+'. ':'')+'Click an ally card to choose who takes the turn. Relays recharge in three turns.</p></section>':'';
  return '<dialog class="orders-sheet battle-orders" aria-labelledby="battleOrdersTitle">'+
   '<header class="orders-head"><h2 id="battleOrdersTitle">'+(active?'Tactics &amp; log':'Battle log')+'</h2><button type="button" class="outline" data-close-orders>Close</button></header>'+
   (active?'<nav class="order-tabs" aria-label="Battle notes">'+
@@ -82,17 +83,25 @@ export function ordersView(b,actor,target,enc,objectives=[]){
   '<div class="orders-body"><section data-orders-panel="log" id="ordersLog"><p>'+b.seq+' '+(b.seq===1?'turn':'turns')+' played</p>'+log+'</section>'+tactics+'</div></dialog>';
 }
 
+export const namedTechniqueForms=['Level moves',personalSignatureGroup,'Bonus moves'];
+
 export function techniqueView(b,actor,enc){
  const card=b.allies[actor],options=techniquesFor(card),base=options[0];
  const equipped=b.techniques?.[card.id]||0,activeStyle=options.find(m=>m.choice===equipped)?.style||0;
- const groupList=[...new Set(options.map(m=>m.group||'Level moves'))];
- const ordered=[...options.filter(m=>!m.group),...options.filter(m=>m.group==='Bonus moves'),...options.filter(m=>m.group&&m.group!=='Bonus moves')];
+ const groups=new Map(namedTechniqueForms.map(name=>[name,[]]));
+ for(const option of options){
+  const name=option.group||'Level moves';
+  if(!groups.has(name))groups.set(name,[]);
+  groups.get(name).push(option);
+ }
+ const groupList=[...groups.keys()].filter(n=>groups.get(n).length);
+ const ordered=[...groups.values()].flat();
  const entries=ordered.map(m=>{
   const group=m.group||'Level moves',active=equipped===m.choice,style=m.style||0;
   const prefix=card.name+' · ',name=m.signatureName.startsWith(prefix)?m.signatureName.slice(prefix.length):m.signatureName;
   const ranked=!m.choice&&m.native?.rank;
-  return '<article class="technique-card'+(ranked?' list-signature':'')+'" data-form="'+group+'" data-style="'+style+'" '+(style===activeStyle?'':'hidden ')+'style="--move:'+moveArts[m.signatureArt].color+'">'+
-   moveArt(m.signatureArt)+'<div><small>'+enc(ranked?'Main List #'+ranked:m.group||(!m.choice?'Signature':'Alternate signature'))+' · '+signatureCost(b,m)+' charge</small>'+
+  return '<article class="technique-card'+(ranked||group===personalSignatureGroup?' list-signature':'')+'" data-form="'+group+'" data-style="'+style+'" '+(style===activeStyle?'':'hidden ')+'style="--move:'+moveArts[m.signatureArt].color+'">'+
+   moveArt(m.signatureArt)+'<div><small>'+enc(ranked?'Main List #'+ranked:group===personalSignatureGroup?'Personal signature':m.group||(!m.choice?'Signature':'Alternate signature'))+' · '+signatureCost(b,m)+' charge</small>'+
    '<strong>'+enc(name)+'</strong><p>'+enc(signatureDetail(m))+'</p></div>'+
    '<button type="button" class="outline" data-technique-choice="'+m.choice+'" '+(active?'disabled':'')+' aria-label="'+enc((active?'Equipped ':'Equip ')+name)+'">'+(active?'Equipped':'Equip')+'</button></article>';
  }).join('');
@@ -103,6 +112,6 @@ export function techniqueView(b,actor,enc){
   '<div class="technique-filters"><label>Style <select data-technique-style>'+
   techniqueStyles.map((n,i)=>'<option value="'+i+'" '+(i===activeStyle?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
   '<label>Signature form <select data-technique-filter><option value="">All forms</option>'+
-  groupList.map(n=>'<option '+(activeStyle&&['Level moves','Bonus moves'].includes(n)?'disabled':'')+'>'+n+'</option>').join('')+'</select></label></div></div>'+passive+
+  groupList.map(n=>'<option '+(activeStyle&&namedTechniqueForms.includes(n)?'disabled':'')+'>'+n+'</option>').join('')+'</select></label></div></div>'+passive+
   '<div class="technique-grid">'+entries+'</div></dialog>';
 }

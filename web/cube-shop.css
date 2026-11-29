@@ -58,11 +58,10 @@
 }
 .cube-art img{
  position:absolute;inset:0;margin:auto;
- width:auto;max-width:89%;height:min(84%,108px);aspect-ratio:1;object-fit:contain;
+ width:auto;max-width:89%;height:min(94%,138px);aspect-ratio:1;object-fit:contain;
  filter:drop-shadow(0 8px 5px #070a16a6) drop-shadow(0 0 8px color-mix(in srgb,var(--cube) 19%,transparent));
  transition:transform .25s cubic-bezier(.18,.78,.26,1),filter .25s;
 }
-.cube-art img[data-sculpt]{height:min(94%,138px)}
 .cube-art img[data-sculpt],.cube-equipped img[data-sculpt]{animation:cube-preview-in .23s ease-out}
 @keyframes cube-preview-in{from{opacity:.55;transform:translateY(3px)}}
 .cube-card:focus-within .cube-art img{transform:translateY(-4px)}

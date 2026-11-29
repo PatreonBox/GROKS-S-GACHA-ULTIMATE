@@ -5,6 +5,7 @@ import {difficulties,readCollection,pool} from './pack-engine.js';
 import {armyLimit,armySpeed,armyMaps,armyBackdrops,backdropSource,armyFrame,armyStats,mixedSquad,makeArmyBattle,stepArmy} from './army-battle.js';
 import {armyCameraPitch,createArmyWorld} from './army-world.js';
 import {combatWindup} from './combat-scene.js';
+import {isCombatSpell} from './combat-reaction-sounds.js';
 import {skillsFor} from './card-skills.js';
 import {ico} from './icons.js';
 import {battleNavigation} from './battle-navigation.js';
@@ -290,11 +291,15 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   chapterControls();lootPreview();patchControl();updateHud(true);
  }
  let startingBattle=false;
+ function countdownCue(number){
+  if(!sound.playCombatSupport('countdown'+number,{level:.56}))sound.play('telegraph',{level:.49});
+ }
  async function start(){
   if(startingBattle||!world||!battle||!ready||!loaded||!deployment.length||!unlocked(getWallet(),chapter))return;
   const valid=deployment.filter(c=>active(c.row[0]));
   if(valid.length!==deployment.length){deployment=valid;refreshSetup();message('An injured card was removed from deployment.');return}
   startingBattle=true;
+  sound.preloadCombatSupport();
   const selected={map:arena,chapter,tier,seriesKey:trilogy?.key,ids:deployment.map(c=>c.row[0])};
   let run;
   try {run=await startArmyBattle(selected);}
@@ -305,7 +310,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   buildBattle();battle=beginArmyRun(run);world.prepare(battle.teams);
   payoutState='';receipt=null;accumulator=0;countdown=2.65;message('');
   const count=el('count');count.textContent='3';setPhase('countdown');
-  sound.play('telegraph',{level:.7});
+  countdownCue(3);
   el('field').scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
  }
  function drawReceipt(){
@@ -344,19 +349,22 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   else sound.play(status==='won'?'victory':status==='lost'?'loss':'guard',{level:.85});
   credit(battle);
  }
- function play(cue,unit,level,duration=.10,fallback=null){
+ function play(cue,unit,level,duration=.10,fallback=null,rate=1){
+  if(!cue)return;
   const time=battle.time;
   if(time-(cueTime.get(cue)??-1)<duration)return;
   cueTime.set(cue,time);
-  const options={level,pan:unit?Math.max(-.6,Math.min(.6,unit.x/740)):0,seed:unit?.kit.seed};
-  if(!fallback||!sound.playCombatSupport(cue,options))sound.play(fallback||cue,options);
+  const options={level,rate,pan:unit?Math.max(-.6,Math.min(.6,unit.x/740)):0,seed:unit?.kit.seed};
+  if(!sound.playCombatSupport(cue,options))sound.play(fallback||cue,options);
  }
  function collect(events){
   for(const event of events){
    const {kind,unit,target,cast}=event,at=battle.time;
    if(kind==='cast'){
     casts.push(cast);
-    play(combatWindup(cast.event,cast.length*cast.timing.at*1000),cast.unit,cast.event.signature?.57:.40,.17,'sweep');
+    const delay=cast.length*cast.timing.at*1000/armySpeed,windup=combatWindup(cast.event,delay);
+    if(cast.event.signature&&delay>=890&&isCombatSpell(cast.event.art))play('spellCast',cast.unit,.25,.23,'sweep',Math.max(1,1670/delay));
+    else play(windup,cast.unit,cast.event.signature?.57:.40,.17,'sweep');
     if(cast.event.signature){
      if(at>=nextMove){
       recentMove=cast.unit.name+' · '+cast.event.name.replace(cast.unit.name+' · ','');
@@ -365,11 +373,15 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     }
    }else if(kind==='hit'){
     const close=event.impact==='strike'||event.impact==='slam';
-    if(event.shield>0)play('armyBlock',target,.56,.12);
-    if(close||event.impact==='shot'){
-     play(close?(event.impact==='slam'?'armySlam':'armyStrike'):event.cue,unit,
-      event.impact==='slam'?.83:close?.61:.37,.15);
-     if(event.impact==='slam'&&event.cue)play(event.cue,unit,.46,.22);
+    if(event.shield&&!event.amount)play('block',target,.57,.12,'armyBlock');
+    else if(event.amount&&close){
+     const heavy=event.impact==='slam';
+     play(heavy?'heavyPunch':unit.index%2?'punch':'punchImpact',target,heavy?.72:.53,.15,heavy?'armySlam':'armyStrike');
+    }else if(event.amount&&event.impact==='shot'){
+     if(isCombatSpell(event.art))play('spellImpact',target,.43,.23,event.cue);
+     else play(event.cue,target,.37,.15);
+    }
+    if((close||event.impact==='shot')&&(event.amount||event.shield)){
      bursts.push({unit:target,x:event.x,y:event.y,kind:close?'contact':'hit',art:event.art,force:event.force,at,life:close?.42:.31});
      addCallout(event);
      if(close&&at>=nextMove){
@@ -380,18 +392,22 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    }else if(kind==='shield'||kind==='heal'){
     play(kind,unit,.69,.16,kind==='shield'?'guard':'heal');
    }else if(kind==='miss'){
-    play('armyEvade',target,.44,.19);
+    play('softDodge',target,.20,.19,'sweep');
    }else if(kind==='tactic'){
-    addCallout({...event,target:unit});play(event.cue,unit,.47,.19);
+    addCallout({...event,target:unit});
+    if(event.cue==='armyEvade'||event.name==='Damage nullified'||event.name==='Nullify ready')play('softDodge',unit,.18,.19,'sweep');
+    else if(event.cue==='armySlam')play('heavyPunch',unit,.39,.19,'armySlam');
+    else if(event.cue==='stealCut')play('block',unit,.35,.19,'guard');
+    else play(event.cue,unit,.47,.19);
     if(unit.scaredUntil>at&&at>=nextMove){recentMove=unit.name+' · '+event.name;nextMove=at+1.2;}
    }else if(kind==='result')summary(event.status);
    else {
     const actor=target||unit;
     if(kind==='ko')addCallout(event);
     bursts.push({unit:actor,kind,at,life:kind==='ko'?.78:.46});
-    const cue={ko:'knockout',shield:'guard',heal:'heal',execute:'stealCut'}[kind];
-    if(cue)play(cue,actor,kind==='execute'?.72:.42,.18);
+    if(kind==='ko')play('retry',actor,.34,.45,'knockout');
     if(kind==='execute'){
+     play('slash',actor,.72,.18,'stealCut');
      casts.push({unit,target,started:at-.17,length:.62,timing:{at:.26},
       event:{art:'scythe',school:'rupture',signature:true,seed:unit.kit.seed,cinematic:'execute'}});
      recentMove=unit.name+' · '+event.name;nextMove=at+.9;
@@ -489,7 +505,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     setPhase('live');sound.play('charged',{level:.82});
     recentMove='Fight!';
    }else if(count.textContent!==String(number)){
-    count.textContent=number;sound.play('telegraph',{level:.58,rate:1.08+(.2*(3-number))});
+    count.textContent=number;countdownCue(number);
    }
   }
   if(phase==='live'){

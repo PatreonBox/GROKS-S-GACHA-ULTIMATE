@@ -146,10 +146,11 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  function damage(side,index,raw,extra){
   const u=b[side][index];if(!u?.hp)return 0;
   const attackingSide=side==='enemies'?'allies':'enemies';
+  let evasion;
   if(u.evade&&directHits.has(extra.kind)){
-   const blocked=u.evade===1;
+   evasion=u.evade===1?'Damage nullified':'Dodged';
    raw*=1-u.evade;delete u.evade;
-   emit('status',side,index,0,{name:blocked?'Damage nullified':'Dodged',cue:blocked?'ward':'dodge'});
+   emit('status',side,index,0,{name:evasion,atContact:true});
   }
   const incoming=Math.max(0,Math.round(raw)),shieldable=Math.round(incoming*(1-(extra.pierce||0)));
   const absorbed=Math.min(u.shield||0,shieldable);
@@ -157,7 +158,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const rawDamage=incoming-absorbed,amount=Math.min(u.hp,rawDamage);u.hp-=amount;
   // Campaign impact sounds can distinguish an overkill from a normal finishing blow.
   const overflow=b.campaign&&rawDamage>amount?{rawDamage}:{};
-  emit(extra.kind,side,index,amount,{...extra,...overflow,absorbed,shield:u.shield});
+  emit(extra.kind,side,index,amount,{...extra,...overflow,absorbed,shield:u.shield,...(evasion?{evasion}:{})});
   const source=b[attackingSide][extra.from],credit=source?{sourceId:source.id,sourceName:source.name}:{};
   if(!u.hp){
    if(side==='enemies'){

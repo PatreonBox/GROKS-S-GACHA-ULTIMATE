@@ -68,12 +68,12 @@ export const sectionGuides={
  ]},
  'battle-campaign':{title:'Battle campaign',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Build a squad of four','Choose four different cards from your collection. Start at the earliest unlocked campaign stage.'],
-  ['Plan your moves','Select a card to inspect its stats and attacks. Use Target or Relay beneath it, and check Tactics & log for damage estimates and enemy intent.'],
+  ['Plan your moves','Click an enemy card to target it or an ally card to choose who takes the turn. Check Tactics & log for damage estimates and enemy intent.'],
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
  'battle-arenas':{title:'Battle arenas',art:'/assets/faces/demon-hard.webp',steps:[
   ['Choose a difficulty','Equip four cards and choose an arena. Stronger opponents award more coins.'],
-  ['Watch enemy intent','Use Target beneath a rival or select the card to inspect it. Build charge with attacks and use signatures, interrupts, and cover at the right moment.']
+  ['Watch enemy intent','Click a rival card to target it. Use an ally card to relay the turn, then pick your move from Turn controls.']
  ]},
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Deploy up to ten units','Pick a map, difficulty, and squad. You can deploy duplicate levels when you own enough copies.'],

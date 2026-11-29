@@ -40,7 +40,7 @@ function effectText([kind,target,amount,condition]){
  if(!condition)return label+'.';
  return 'If '+conditionLabels[condition]+', '+label[0].toLowerCase()+label.slice(1)+'.';
 }
-function profile([rank,id,name,art,pose,power,effects,opts={}]) {
+export function signatureProfile([rank,id,name,art,pose,power,effects,opts={}]) {
  const fallback=' The mirror fallback hits for '+percent(power)+' ATK and marks all other enemies.';
  const detail=opts.copy?'Copies the target’s default signature at GRIEF’s ATK.'+fallback:
   'Hits the target for '+percent(power)+' ATK.'+
@@ -49,11 +49,11 @@ function profile([rank,id,name,art,pose,power,effects,opts={}]) {
   (effects.some(([type])=>type==='lock')?' Locking an announced caster cancels its signature.':'');
  return {rank,id,name,art,pose,power,effects,detail,...opts};
 }
-export const levelSignatures=new Map([...mainListMoves,...extraLevelMoves].map(row=>[row[1],profile(row)]));
+export const levelSignatures=new Map([...mainListMoves,...extraLevelMoves].map(row=>[row[1],signatureProfile(row)]));
 export const previousLevelSignatures=new Map(levelSignatures);
 for(const [,id] of classicCampaignMoves)previousLevelSignatures.delete(id);
-for(const row of previousBossMoves)previousLevelSignatures.set(row[1],profile(row));
-export const bonusSignatures=bonusMoves.map(profile);
+for(const row of previousBossMoves)previousLevelSignatures.set(row[1],signatureProfile(row));
+export const bonusSignatures=bonusMoves.map(signatureProfile);
 
 function leading(list,metric){
  let best=-1,score=-Infinity;

@@ -107,7 +107,6 @@
  .pack-reveal .hand-grid{gap:6px}
  .pack-reveal .hand-grid>.level-card{flex-basis:calc((100% - 12px)/3)}
  .rare-controls{bottom:max(6px,env(safe-area-inset-bottom));gap:5px}
- .battle-inspector{max-height:87dvh;overflow:auto}
  .bt-heading .combat-links{flex-wrap:wrap}
  .bt-heading .combat-links :is(a,button){min-height:38px}
  .live-arena .arena-mast{grid-template-columns:auto minmax(0,1fr) auto}
