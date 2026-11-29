@@ -7,9 +7,9 @@ import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 
 // Compose the actor's rigid pose with the playfield camera. Its detailed mesh stays on the GPU.
-function drillActor(mesh){
+function drillActor(mesh,faceCanvas){
  const matrix=new Float32Array(16),c=Math.cos(.22),s=Math.sin(.22);
- return {mesh,matrix,place(x,y,z,roll,scale){
+ return {mesh,matrix,faceCanvas,place(x,y,z,roll,scale){
   const camera=this.camera,cr=Math.cos(roll),sr=Math.sin(roll);
   for(let i=0;i<4;i++){
    const u=camera[i],v=camera[4+i],w=camera[8+i],right=cr*u-sr*w;
@@ -44,11 +44,11 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  paintDrillDeck(deck,kind);
 
  if(renderer.kind==='webgl'){
-  import('/drill-avatar.js').then(({buildDrillAvatar})=>{
+  import('/drill-avatar.js').then(({buildDrillAvatar})=>buildDrillAvatar(avatar,createGeometry())).then(({mesh,faceCanvas})=>{
    if(closed)return;
-   actor=drillActor(buildDrillAvatar(avatar,createGeometry()));
+   actor=drillActor(mesh,faceCanvas);
    if(current)draw(current,true);
-  }).catch(()=>{/* The single-face 3D hull also works without the detailed model bundle. */});
+  }).catch(()=>{/* The painted portrait also works without the detailed model bundle. */});
  }
  function resize(){
   width=stage.clientWidth;height=stage.clientHeight;
@@ -78,7 +78,9 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   const sprites=art.portals?{portals:art.portals.map(img=>renderer.imageTexture(img))}:{[kind]:renderer.imageTexture(art[kind])};
   sprites.portrait=renderer.imageTexture(cubePortrait);
   sprites.cubeColor=avatar.color;
-  const software=renderer.kind==='software',model=software?null:actor;
+  const software=renderer.kind==='software';
+  if(actor?.faceCanvas&&!software)actor.texture=renderer.imageTexture(actor.faceCanvas);
+  const model=software||actor?.faceCanvas&&!actor.texture?null:actor;
   if(model)model.camera=matrix;
   const bg=paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,software,hasDeck:true});
   const tint=rgba(bg);

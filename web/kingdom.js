@@ -1,5 +1,6 @@
 import {updateGraphicsNotice} from './graphics-view.js';
-import {cubeCatalog,cubeRarities,equippedCube} from './cube-catalog.js';
+import {cubeAppearanceKey,cubeRarities,equippedCube,visitorCube} from './cube-catalog.js';
+import {applyCubeFace} from './cube-appearance.js';
 import {campaignStages} from './campaign.js';
 import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
 import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
@@ -30,10 +31,9 @@ const upgradeControl='<div class="kingdom-upgrade"><strong data-upgrade-name></s
  '<small data-upgrade-status></small><progress aria-label="Upgrade progress" hidden></progress>'+
  '<button type="button" class="outline" data-skip-construction hidden></button></div>';
 const cameraButton=(action,icon,label)=>'<button type="button" data-camera="'+action+'" title="'+label+'" aria-label="'+label+'">'+ico(icon)+'</button>';
-const skins=new Map(cubeCatalog.map(cube=>[cube.id,cube]));
 const rarities=[...new Set(visitorSlots.map(slot=>slot.rarity))];
 const computerSpec={name:'Computer',price:computerCost.coins};
-const visitorsFrom=wallet=>(wallet.discoveredVisitors||[]).map(guest=>({...guest,...visitorSlots[guest.slot],skin:skins.get(guest.cube)}));
+const visitorsFrom=wallet=>(wallet.discoveredVisitors||[]).map(guest=>({...guest,...visitorSlots[guest.slot],skin:visitorCube(guest)}));
 
 function visitorCard(slot,guest){
  const gate=slot.stars+' rating'+(slot.earnedStars?' + '+slot.earnedStars+' lifetime Stars':'');
@@ -42,12 +42,13 @@ function visitorCard(slot,guest){
    '<div class="visitor-name"><strong>???</strong><small>Undiscovered</small></div>'+
    '<span class="visitor-locked">'+ico('lock')+gate+'</span></article>';
  }
- const channel='https://www.youtube.com/@'+encodeURIComponent(guest.channel);
+ const name=escape(guest.name),channel=guest.channel?'https://www.youtube.com/@'+encodeURIComponent(guest.channel):null;
+ const creator=channel?'<a href="'+channel+'" target="_blank" rel="noopener">'+name+' '+ico('external')+'</a>':'<strong>'+name+'</strong>';
  const feat=guest.feat?(guest.video?'<a href="'+escape(guest.video)+'" target="_blank" rel="noopener">'+escape(guest.feat)+'</a>':escape(guest.feat)):
-  escape(guest.audience)+' subscribers';
- return '<article class="visitor-card"><img class="visitor-skin" src="'+guest.skin.icon+'" alt="" title="Preview cube">'+
-  '<div class="visitor-name"><a href="'+channel+'" target="_blank" rel="noopener">'+escape(guest.name)+' '+ico('external')+'</a>'+
-  '<small>'+feat+' · +'+guest.skillBonus+'% Stars</small></div>'+
+  guest.audience?escape(guest.audience)+' subscribers':'';
+ const cubeHint=guest.skin.kit?'Cube #'+guest.skin.kit.split('-')[0]:'Preview cube';
+ return '<article class="visitor-card"><img class="visitor-skin" data-visitor-face="'+slot.slot+'" src="'+guest.skin.icon+'" alt="" title="'+cubeHint+'">'+
+  '<div class="visitor-name">'+creator+'<small>'+(feat?feat+' · ':'')+'+'+guest.skillBonus+'% Stars</small></div>'+
   (guest.visiting?'<button type="button" class="outline" data-visit="'+escape(guest.id)+'" aria-label="Inspect '+escape(guest.name)+'">Staying</button>':
    '<span class="visitor-locked">'+(guest.eligible?'Waiting for housing':ico('lock')+gate)+'</span>')+'</article>';
 }
@@ -338,7 +339,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const arrived=visitors.filter(guest=>guest.arrivedAt>0&&clock()-guest.arrivedAt<visitorWelcomeMs&&!welcomed.has(guest.id));
   if(!arrived.length||document.hidden)return;
   for(const guest of arrived)welcomed.add(guest.id);
-  ui.welcomeIcon.src=arrived[0].skin.icon;
+  applyCubeFace(ui.welcomeIcon,arrived[0].skin);
   ui.welcomeName.textContent=arrived.length===1?arrived[0].name+' moved in':arrived.length+' visitors moved in';
   ui.welcome.hidden=false;
   welcomeUntil=clock()+7200;
@@ -366,6 +367,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    return '<section class="visitor-tier" style="--rarity:'+cubeRarities[rarity]+'"><h3>'+rarity+
     '<small>'+found+' / '+slots.length+'</small></h3>'+slots.map(slot=>visitorCard(slot,discovered.get(slot.slot))).join('')+'</section>';
   }).join('');
+  for(const img of ui.guestRows.querySelectorAll('[data-visitor-face]'))applyCubeFace(img,discovered.get(Number(img.dataset.visitorFace)).skin);
   if(focused)[...ui.guestRows.querySelectorAll('[data-visit]')].find(node=>node.dataset.visit===focused)?.focus({preventScroll:true});
   world?.setPlot(buildings,visitors,plot.tower.level,plot.land.level,plot.tower.construction,plot.removedTrees,plot.trail);
   welcomeVisitors();
@@ -382,7 +384,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const pendingDefences=new Set(plot.defences.filter(defence=>defence.upgrade).map(defence=>defence.id));
   const serverTime=next.kingdomClock??next.towerClock;
   if(Number.isFinite(serverTime))clockOffset=serverTime-Date.now();
-  const equipped=equippedCube(wallet),changed=cube?.id!==equipped.id;
+  const equipped=equippedCube(wallet),changed=cubeAppearanceKey(cube)!==cubeAppearanceKey(equipped);
   cube=equipped;
   if(changed&&ui){
    world?.setCube(cube);
@@ -392,7 +394,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   discoveries=visitorsFrom(wallet);visitors=discoveries.filter(guest=>guest.visiting);visitorDue=wallet.visitorRefreshAt;
   const signature=[plot.tower.level,plot.tower.construction?.endsAt,plot.land.level,JSON.stringify(plot.trail),
    ...plot.buildings.map(building=>[building.id,building.x,building.z,building.rotation,building.level,building.upgrade?.endsAt,building.collectedAt,building.storedMana,building.storedGems,building.productionMs,building.resident,building.roommate,JSON.stringify(building.computer)].join('@')),
-   ...plot.storage.map(item=>item.id),...plot.removedTrees,...discoveries.map(guest=>[guest.id,guest.visiting,guest.eligible].join('@'))].join('/');
+   ...plot.storage.map(item=>item.id),...plot.removedTrees,...discoveries.map(guest=>[guest.id,guest.visiting,guest.eligible,cubeAppearanceKey(guest.skin)].join('@'))].join('/');
   if(signature!==plotSignature){
    plotSignature=signature;
    if(Object.hasOwn(buildingSpecs,selection.split(':')[0])&&!buildingFor(selection))selection='tower';

@@ -2,7 +2,7 @@ const database='gd-lvl-battles-packs';
 const transferKey='online-transfer-id';
 const receiptKey='online-transfer-receipt';
 const walletFields=['coins','gems','luck','bonus','redeemedCodes','mine','cubeCatalogVersion','ownedCubes',
- 'equippedCube','training','drillBest','campaign','armyTrilogy','armySeries','remixBest','remixWins','squad'];
+ 'equippedCube','cubeColors','training','drillBest','campaign','armyTrilogy','armySeries','remixBest','remixWins','squad'];
 
 function openOldDatabase(){
  if(!globalThis.indexedDB)return Promise.resolve(null);

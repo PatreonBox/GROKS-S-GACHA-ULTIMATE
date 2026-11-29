@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {cubeAppearanceKey,neutralCubeColors} from '../web/cube-catalog.js';
+import {cubeFaceCanvas} from '../web/cube-appearance.js';
+import {iconKitShapes} from '../web/icon-kit-data.js';
 
 const turn=Math.PI*2;
 const rect=(x,y,w,h)=>[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x-w/2,y+h/2]];
@@ -25,11 +28,24 @@ function features(cube){
   edge:accent.clone().lerp(new THREE.Color('#edf7ff'),.37),glow:accent.clone().lerp(new THREE.Color('#ffffff'),.16),
   dark:new THREE.Color('#0e172b'),trim:new THREE.Color('#30425c'),silver:new THREE.Color('#9bb1d0')
  };
+ const secondary=cube.palette?new THREE.Color(cube.palette.secondary):null;
+ if(secondary)Object.assign(colors,{
+  edge:secondary.clone(),glow:secondary.clone(),dark:new THREE.Color('#17171c'),
+  trim:secondary.clone().multiplyScalar(.32),silver:secondary.clone().multiplyScalar(.79)
+ });
  // Faces and emblems are layered outward along +Z. The hull supplies the other sides.
  const batches=[[],[]];
  function add(geometry,paint,z){
   if(geometry.index){const flat=geometry.toNonIndexed();geometry.dispose();geometry=flat}
-  const tint=colors[paint]||new THREE.Color(paint);
+  let tint=colors[paint];
+  if(!tint){
+   tint=new THREE.Color(paint);
+   const peak=Math.max(tint.r,tint.g,tint.b),range=peak-Math.min(tint.r,tint.g,tint.b);
+   if(secondary){
+    if(peak>.045)tint=(range>.13?accent:secondary).clone().multiplyScalar(peak);
+    else tint.setRGB(peak*.72,peak*.72,peak*.72);
+   }
+  }
   const positions=geometry.getAttribute('position'),rgb=new Float32Array(positions.count*3);
   for(let i=0;i<positions.count;i++)tint.toArray(rgb,i*3);
   geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
@@ -447,18 +463,76 @@ const recipes={
  }
 };
 
-export function makeKingdomCube(cube){
+function colorFace(material,cube,painted){
+ let live=true;
+ material.addEventListener('dispose',()=>{live=false});
+ function apply(canvas){
+  if(!live)return;
+  material.map?.dispose();
+  material.map=new THREE.CanvasTexture(canvas);
+  material.map.colorSpace=THREE.SRGBColorSpace;
+  material.color.set('#ffffff');
+  material.needsUpdate=true;
+ }
+ if(painted)apply(painted);
+ else cubeFaceCanvas(cube).then(apply).catch(()=>{
+  if(!live||material.map)return;
+  material.map=new THREE.TextureLoader().load(cube.icon);
+  material.map.colorSpace=THREE.SRGBColorSpace;
+  material.color.set('#ffffff');material.needsUpdate=true;
+ });
+}
+
+function kitCube(cube,shape,painted){
+ const group=new THREE.Group(),width=shape.width*1.16,height=shape.height*1.16,depth=.63;
+ const centerY=height/2-.53;
+ const points=loop=>loop.map(([u,v])=>[(u-.5)*width,(v-.5)*height+centerY]);
+ const outlines=shape.paths.map(({outer,holes})=>{
+  const outline=path(points(outer));
+  for(const hole of holes)outline.holes.push(path(points(hole),THREE.Path));
+  return outline;
+ });
+ const shell=new THREE.ExtrudeGeometry(outlines,{depth,bevelEnabled:true,bevelSegments:1,bevelThickness:.012,bevelSize:.009});
+ shell.translate(0,0,-depth/2);
+ // Keep the painted face on the cap triangles so the depth buffer and the
+ // compatibility renderer both see the same surface and cutouts.
+ const {position,uv}=shell.attributes;
+ for(const {start,count,materialIndex} of shell.groups){
+  if(materialIndex!==0)continue;
+  for(let i=start;i<start+count;i++){
+   const u=position.getX(i)/width+.5;
+   uv.setXY(i,position.getZ(i)<0?1-u:u,(position.getY(i)-centerY)/height+.5);
+  }
+ }
+ const palette=cube.palette||neutralCubeColors;
+ const side=new THREE.Color(palette.primary).lerp(new THREE.Color(palette.secondary),.24).multiplyScalar(.39);
+ side.lerp(new THREE.Color('#2c303a'),.10);
+ const material=new THREE.MeshBasicMaterial({color:side,transparent:true,alphaTest:.10,toneMapped:false});
+ material.userData.cpuTexture=true;
+ const body=new THREE.Mesh(shell,[material,new THREE.MeshStandardMaterial({color:side,roughness:.77,metalness:.05})]);
+ body.castShadow=true;body.receiveShadow=true;
+ group.name=cube.name;group.add(body);
+ colorFace(material,cube,painted);
+ return group;
+}
+
+export function makeKingdomCube(cube,painted){
+ const shape=iconKitShapes[cube.kit];
+ if(shape)return kitCube(cube,shape,painted);
  const build=features(cube);
  (recipes[cube.id]||recipes['01'])(build);
  return build.finish();
 }
 
 function makeMapCube(cube){
+ if(iconKitShapes[cube.kit])return makeKingdomCube(cube);
  const group=new THREE.Group(),loader=new THREE.TextureLoader();
  const body=new THREE.Mesh(new THREE.BoxGeometry(.99,.99,.99),new THREE.MeshStandardMaterial({color:cube.color}));
  const face=new THREE.Mesh(new THREE.PlaneGeometry(.96,.96),new THREE.MeshBasicMaterial({map:loader.load(cube.icon),transparent:true}));
+ face.material.map.colorSpace=THREE.SRGBColorSpace;
  face.position.z=.5;face.material.side=THREE.FrontSide;face.material.userData.cpuTexture=true;group.add(body,face);
- group.userData.cubeId=cube.id;return group;
+ if(cube.palette)colorFace(face.material,cube);
+ return group;
 }
 
 export function makeResident(software=false){
@@ -466,12 +540,15 @@ export function makeResident(software=false){
  resident.add(body);
  let active;
  function setCube(cube){
-  if(active?.userData.cubeId===cube.id)return;
+  const key=cubeAppearanceKey(cube);
+  if(active?.userData.appearance===key)return;
   if(active){
    active.removeFromParent();
-   for(const mesh of active.children){mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose()}
+   const resources=new Set(active.children.flatMap(mesh=>[mesh.geometry,...[mesh.material].flat().flatMap(material=>[material,material.map])]));
+   for(const resource of resources)resource?.dispose();
   }
   active=software?makeMapCube(cube):makeKingdomCube(cube);
+  active.userData.appearance=key;
   // Measure the unposed icon before attaching it to a possibly rotated walker or chair.
   body.userData.restBounds=new THREE.Box3().setFromObject(active,true);
   body.add(active);

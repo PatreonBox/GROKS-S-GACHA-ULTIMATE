@@ -1,5 +1,4 @@
-// These transparent portraits are baked from the same one-sided sculptures used in the Kingdom.
-export const cubePortraitSource=cube=>'/arcade-cubes/'+encodeURIComponent(cube.id)+'.webp';
+import {cubePortraitSource,paintedCubePortrait} from './cube-appearance.js';
 
 export function arcadeCubePortrait(cube,onReady){
  const image=new Image();
@@ -10,5 +9,6 @@ export function arcadeCubePortrait(cube,onReady){
   image.src=cube.icon;
  };
  image.src=cubePortraitSource(cube);
+ if(cube.kit||cube.palette)paintedCubePortrait(cube).then(url=>{image.src=url}).catch(()=>{});
  return image;
 }

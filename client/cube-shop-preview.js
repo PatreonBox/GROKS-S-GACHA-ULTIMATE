@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {makeKingdomCube} from './kingdom-cubes.js';
+import {cubeFaceCanvas} from '../web/cube-appearance.js';
 
 const portraitSize=224;
 const cameraAngle=new THREE.Vector3(1.45,1.12,3.55).normalize();
@@ -17,7 +18,7 @@ function releaseModel(model){
   if(part.material)for(const material of [part.material].flat())materials.add(material);
  });
  for(const geometry of geometries)geometry.dispose();
- for(const material of materials)material.dispose();
+ for(const material of materials){material.map?.dispose();material.dispose();}
 }
 
 export function createCubePortraitRenderer(){
@@ -29,11 +30,12 @@ export function createCubePortraitRenderer(){
  renderer.setClearColor(0x000000,0);
  renderer.setSize(portraitSize,portraitSize,false);
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(31,1,.1,12);
- scene.add(new THREE.HemisphereLight('#f2f8ff','#5a4681',2.15));
- placeLight(scene,'#fff5e4',2.6,-2,3,4);
- placeLight(scene,'#83e6ff',2.25,3,2,-3);
- placeLight(scene,'#e3b7ff',.85,4,-1,2);
+ scene.add(new THREE.HemisphereLight('#ffffff','#67676a',1.8));
+ placeLight(scene,'#ffffff',2.55,-2,3,4);
+ placeLight(scene,'#ffffff',1.95,3,2,-3);
+ placeLight(scene,'#ffffff',.68,4,-1,2);
  const bounds=new THREE.Box3(),center=new THREE.Vector3(),corner=new THREE.Vector3();
+ let disposed=false;
 
  function frame(model){
   bounds.setFromObject(model);
@@ -53,9 +55,10 @@ export function createCubePortraitRenderer(){
  }
 
  return {
-  draw(cube){
-   if(renderer.getContext().isContextLost())return null;
-   const model=makeKingdomCube(cube);
+  async draw(cube){
+   const face=cube.kit?await cubeFaceCanvas(cube):undefined;
+   if(disposed||renderer.getContext().isContextLost())return null;
+   const model=makeKingdomCube(cube,face);
    scene.add(model);
    try{
     frame(model);
@@ -68,6 +71,7 @@ export function createCubePortraitRenderer(){
    }
   },
   dispose(){
+   disposed=true;
    renderer.dispose();
    renderer.forceContextLoss();
   }

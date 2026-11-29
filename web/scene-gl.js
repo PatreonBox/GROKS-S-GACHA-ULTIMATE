@@ -64,8 +64,8 @@ function createStream(){
 
 export function createGeometry(){
  const opaque=createStream(),translucent=createStream(),pictures=[];
- let revision=0;
- function reset(){opaque.clear();translucent.clear();pictures.length=0;revision++}
+ let revision=0,textured;
+ function reset(){opaque.clear();translucent.clear();textured?.clear();pictures.length=0;revision++}
  function surface(points,color,options={}){
   if(points.length<3)return;
   const rgbaColor=rgba(color),a=clamp((options.alpha??1)*rgbaColor[3]);
@@ -122,7 +122,13 @@ export function createGeometry(){
  function picture(projection,points,color='#ffffff',uv=fullUV){
   if(projection)pictures.push({projection,points,color:rgba(color),uv});
  }
- return {reset,box,pyramid,ring,beam,surface,picture,opaque,translucent,pictures,get revision(){return revision}};
+ function textureTriangle(points,uv){
+  textured??=createStream();
+  const white=[1,1,1,1];
+  for(let i=0;i<3;i++)textured.vertex(points[i],white,uv[i][0],uv[i][1]);
+ }
+ return {reset,box,pyramid,ring,beam,surface,picture,textureTriangle,opaque,translucent,pictures,
+  get textured(){return textured},get revision(){return revision}};
 }
 
 export function orientation(pitch=0,yaw=0,zoom=1){
@@ -259,6 +265,10 @@ function webGLRendererFor(canvas){
   if(actor){
    gl.uniformMatrix4fv(perspective,false,actor.matrix);
    geometryStream(actor.mesh,'opaque');
+   if(actor.texture){
+    gl.uniform1i(hasPhoto,1);gl.bindTexture(gl.TEXTURE_2D,actor.texture);
+    geometryStream(actor.mesh,'textured');
+   }
    gl.uniformMatrix4fv(perspective,false,matrix);
   }
   gl.uniform1i(hasPhoto,1);bind(pictureBuffer);

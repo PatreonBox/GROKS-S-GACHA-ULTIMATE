@@ -1,7 +1,7 @@
 import {cardCategories,normalizeWallet,upgrades} from '../web/pack-engine.js';
 import {armySeries} from '../web/army-trilogy.js';
 import {campaignRewardVersion,campaignStages} from '../web/campaign.js';
-import {cubeCatalog,ownsCube,starterCube} from '../web/cube-catalog.js';
+import {cubeCatalog,ownsCube,readCubeColors,starterCube} from '../web/cube-catalog.js';
 import {drillTypes,trainingCapacity,trainingOf} from '../web/card-skills.js';
 import {mineLevelCap,mineMachines,mineSkills,mineSkillLock,settleMine} from '../web/mine-economy.js';
 import {findRemix} from '../web/remixes.js';
@@ -142,6 +142,10 @@ export function applySaveTransfer(wallet,records,{old,cards,skipped},now){
  const owned=cubeCatalog.filter(({id})=>id!==starterCube.id&&(ownsCube(wallet,id)||ownsCube(cubes,id))).map(({id})=>id);
  if(owned.length)wallet.ownedCubes=owned;
  if((!wallet.equippedCube||wallet.equippedCube===starterCube.id)&&owned.includes(cubes.equippedCube))wallet.equippedCube=cubes.equippedCube;
+ for(const {id} of cubeCatalog){
+  const palette=readCubeColors(old.cubeColors?.[id]);
+  if(palette&&ownsCube(cubes,id)&&!wallet.cubeColors?.[id])(wallet.cubeColors??={})[id]=palette;
+ }
  transferTraining(wallet,old,cards);
  transferCampaign(wallet,old);
  const existing=new Map(records.map(card=>[card.id,card]));

@@ -17,9 +17,11 @@ const slots=[
  ['Legendary', 1.74, 180, 120],
  ['Legendary', 1.75, 230, 135],
  ['Legendary', 1.76, 270, 180],
- ['Mythic',    1.77, 340, 195],
+ ['Legendary', 1.77, 340, 195],
  ['Mythic',    1.78, 440, 200],
- ['Mythic',    1.80, 560, 200]
+ ['Mythic',    1.80, 560, 200],
+ ['Legendary', 1.75, 245, 145],
+ ['Mythic',    1.79, 500, 195]
 ];
 
 export const visitorSlots=slots.map(([rarity,stars,earnedStars,skillBonus],slot)=>({slot,rarity,stars,earnedStars,skillBonus}));

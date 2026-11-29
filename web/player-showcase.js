@@ -2,7 +2,7 @@ import {bindTurntable,cardFace,cardBackMark} from './pack-model.js';
 import {finishLabels} from './card-finishes.js';
 import {impossibleCover} from './impossible-cards.js';
 import {moveArt} from './combat-arts.js';
-import {cubeCatalog,equippedCube} from './cube-catalog.js';
+import {cubeCatalog,cubeWithColors,starterCube,visitorCube} from './cube-catalog.js';
 import {ico} from './icons.js';
 import {buildingSpecs,campfireKind,forgePlan,gemMine,houseStars,kingdomDaylight} from './kingdom-rules.js';
 import {spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
@@ -60,7 +60,8 @@ export async function visitKingdom(root,plot,alias){
  root.replaceChildren(scene);
  const canvas=scene.querySelector('canvas'),tooltip=scene.querySelector('.kingdom-hover'),daylight=scene.querySelector('.kingdom-daylight');
  const rating=scene.querySelector('[data-visit-stars]'),selection=scene.querySelector('.profile-visit-selection');
- const cube=skins.get(plot.cube)||equippedCube(),visitors=plot.visitors.map(guest=>({...guest,skin:skins.get(guest.cube)})).filter(guest=>guest.skin);
+ const cube=cubeWithColors(skins.get(plot.cube)||starterCube,plot.cubeColors);
+ const visitors=plot.visitors.map(guest=>({...guest,skin:visitorCube(guest)}));
  const items=new Map(plot.buildings.map(building=>[building.kind+':'+building.id,{...building}]));
  const offset=plot.clock-Date.now(),clock=()=>Date.now()+offset;
  let towerLevel=plot.towerLevel,construction=plot.construction,stars=plot.stars,selected='tower',pan=false;

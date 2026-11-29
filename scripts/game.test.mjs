@@ -43,6 +43,12 @@ import {kingdomNavigation} from '../client/kingdom-navigation.js';
 import {createKingdomWalker,kingdomCubeAnimations} from '../client/kingdom-walkers.js';
 import {routeKingdomTrail} from '../client/kingdom-trail.js';
 import {rareTiers,revealTier} from '../web/rare-reveal-tiers.js';
+import {cubeCatalog,cubeWithColors,neutralCubeColors,visitorCube} from '../web/cube-catalog.js';
+import {paintIconPixels} from '../web/cube-appearance.js';
+import {iconKitShapes} from '../web/icon-kit-data.js';
+import {kingdomCreators} from '../server/kingdom-creator-catalog.mjs';
+import {buildDrillAvatar} from '../client/drill-avatar.js';
+import {createGeometry} from '../web/scene-gl.js';
 
 const origin='https://game.example';
 const pool=createCardPool(path=>JSON.parse(fs.readFileSync(new URL('../web'+path,import.meta.url),'utf8')));
@@ -213,6 +219,58 @@ test('mine and cube purchases charge the rounded coin prices without changing ea
  f.store(player.id,w=>{w.coins=84.7;});
  assert.equal((await buy('cube.equip',{id:'02'})).wallet.coins,.7);
  assert.equal((await buy('cube.equip',{id:'02'})).wallet.coins,.7);
+});
+
+test('cube colors are account-owned, retained per cube, and shown on public Kingdoms',async()=>{
+ const f=fixture(),owner=await f.open('cube-painter'),viewer=await f.open('cube-viewer');
+ const starterPalette={primary:'#813AE8',secondary:'#52f0cc'},savedPalette={...starterPalette,primary:'#813ae8'};
+ const otherPalette={primary:'#22ccdd',secondary:'#f05080'};
+ f.store(owner.id,w=>{w.playerXp=playerXpAt(8);w.coins=5_000_000});
+ const paint=(id,colors)=>f.command(owner,'cube.colors',{id,...colors});
+ assert.equal((await paint('459',otherPalette)).status,400);
+ assert.equal((await paint('01',{...starterPalette,secondary:'rgb(12, 0, 0)'})).status,400);
+ assert.equal((await paint('01',{primary:starterPalette.primary})).status,400);
+ const saved=await (await paint('01',starterPalette)).json();
+ assert.deepEqual(saved.result.cube.palette,savedPalette);
+ assert.deepEqual(saved.wallet.cubeColors,{'01':savedPalette});
+ assert.equal(saved.wallet.coins,5_000_000);
+ const purchase=await (await f.command(owner,'cube.equip',{id:'459'})).json();
+ assert.deepEqual(purchase.result.cube.palette,neutralCubeColors);
+ assert.equal(purchase.result.purchased,true);
+ assert.equal((await paint('459',otherPalette)).status,200);
+ const receipt=await (await f.command(owner,'cube.equip',{id:'01'})).json();
+ assert.deepEqual(receipt.result.cube.palette,savedPalette);
+ assert.equal(receipt.wallet.coins,purchase.wallet.coins);
+ assert.deepEqual((await f.wallet(owner)).cubeColors,{'01':savedPalette,'459':otherPalette});
+ const {kingdom}=await (await f.call('/api/players?view=kingdom&player='+owner.id,viewer)).json();
+ assert.equal(kingdom.cube,'01');
+ assert.deepEqual(kingdom.cubeColors,savedPalette);
+});
+
+test('the supplied cube kit has complete geometry and independent palette channels',async()=>{
+ const stock=cubeCatalog.filter(cube=>cube.kit);
+ assert.equal(stock.length,27);
+ assert.equal(new Set(cubeCatalog.map(cube=>cube.id)).size,cubeCatalog.length);
+ const guests=kingdomCreators.filter(guest=>guest.palette).map(visitorCube);
+ const usedKits=new Set([...stock,...guests].map(cube=>cube.kit));
+ assert.deepEqual([...usedKits].sort(),Object.keys(iconKitShapes).sort());
+ for(const kit of usedKits){
+  assert(iconKitShapes[kit].paths.every(({outer})=>outer.length>=3));
+  assert(fs.existsSync(new URL('../web/icon-kit/'+kit+'.png',import.meta.url)));
+  assert(fs.existsSync(new URL('../web/cube-faces/kit-'+kit+'.webp',import.meta.url)));
+ }
+ for(const cube of [...stock.map(cube=>cubeWithColors(cube)),...guests]){
+  const {mesh}=await buildDrillAvatar(cube,createGeometry(),{width:120,height:120});
+  assert(mesh.opaque.data.length>0&&mesh.textured.data.length>0,cube.kit);
+  assert(mesh.textured.data.every(Number.isFinite),cube.kit);
+ }
+ assert.deepEqual(cubeWithColors(stock[0]).palette,neutralCubeColors);
+ const mask=Uint8ClampedArray.of(255,0,0,255,0,255,0,255,0,0,17,188);
+ assert.deepEqual([...paintIconPixels(mask,{primary:'#ff0000',secondary:'#00ddff'})],
+  [255,0,0,255,0,221,255,255,17,17,17,188]);
+ assert.deepEqual(kingdomCreators.map(guest=>visitorCube(guest).kit||null),
+  ['111','409','30','133','1','35','139','459-bgram','84','123','35','30','459-sunix',null,'232','371','30','1','90','483']);
+ for(const [slot,rarity] of [[15,'Legendary'],[18,'Legendary'],[19,'Mythic']])assert.equal(visitorSlots[slot].rarity,rarity);
 });
 
 test('legacy coin balances, building costs and current battle payouts rebase once across requests',async t=>{
@@ -748,17 +806,17 @@ function topResidentPlot(now,houses){
   towerLevel:4,earnedStars:560,
   houses:positions.map(([x,z],i)=>({id:'home'+i,x,z,rotation:0,builtAt:now-600_000,...houses[i],level:4})),
   defences:[[-10,0],[10,0],[0,7],[0,-7]].map(([x,z],i)=>({id:'shooter'+i,kind:spikeKind,x,z,rotation:0,level:5})),
-  visitorSchedule:Array.from({length:18},()=>now-60_000)
+  visitorSchedule:Array.from({length:visitorSlots.length},()=>now-60_000)
  };
 }
 
-test('all eighteen visitor slots are attainable and admission requires the rating and lifetime Stars',()=>{
+test('all visitor slots are attainable and admission requires the rating and lifetime Stars',()=>{
  const houses=[];
  for(let z=-9;z<=10;z++)for(let x=-10;x<=10;x++){
   const spot={x,z,rotation:0};
   if(!housePlacementError(houses,spot))houses.push(spot);
  }
- assert.equal(visitorSlots.length,18);
+ assert.equal(visitorSlots.length,kingdomCreators.length);
  const kingdom=topResidentPlot(Date.now(),[]);
  const top=kingdomStats({kingdom});
  assert.equal(top.stars,1.80);
@@ -837,7 +895,7 @@ test('Housing reconciles crowded legacy plots and Tower Level 3 allows a second 
  });
  const clean=await f.wallet(owner);
  assert.equal(kingdomStats(clean).stars,1.65);
- assert.equal(clean.discoveredVisitors.length,18);
+ assert.equal(clean.discoveredVisitors.length,visitorSlots.length);
  assert.equal(clean.discoveredVisitors.filter(guest=>guest.visiting).length,7);
  for(const name of ['Sunix','Riot'])assert.equal(clean.discoveredVisitors.find(guest=>guest.name===name).visiting,false);
  assert.equal(clean.kingdom.houses[0].resident,undefined);

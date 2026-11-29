@@ -1,7 +1,7 @@
 import {cardCategories,difficulties,packs,rollPacks,upgrades,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
 import {createMergePlanner,extremeTable,gemTenths,levelRewardTenths} from './card-economy.js';
-import {starterCube,cubeCatalogVersion,claimCube,ownsCube} from './cube-catalog.js';
+import {starterCube,cubeCatalogVersion,claimCube,ownsCube,saveCubeColors} from './cube-catalog.js';
 import {settleMine,creditMineTaps,mineTapBatch,buyMineMachine,buyMineSkill,mineMachines} from './mine-economy.js';
 import {changeCoins,coinEconomyVersion,startingCoins} from './coin-economy.js';
 import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining} from './battle-engine.js';
@@ -39,7 +39,7 @@ function requireLevel(wallet,level,name){
 }
 const gatedActions={
  'mine.tap':'mine','mine.machine':'mine','mine.skill':'mine','mine.code':'mine',
- 'cube.equip':'cubes','kingdom.house':'kingdom','kingdom.tower':'kingdom','kingdom.tower.finish':'kingdom',
+ 'cube.equip':'cubes','cube.colors':'cubes','kingdom.house':'kingdom','kingdom.tower':'kingdom','kingdom.tower.finish':'kingdom',
  'kingdom.forge':'kingdom','kingdom.collect':'kingdom','kingdom.expand':'kingdom','kingdom.campfire':'kingdom','kingdom.trail':'kingdom',
  'kingdom.computer.place':'kingdom','kingdom.house.assign':'kingdom','kingdom.house.enter':'kingdom','kingdom.computer.repair':'kingdom','kingdom.campfire.upgrade':'kingdom','kingdom.building.skip':'kingdom','kingdom.computer.play':'kingdom',
  'kingdom.computer.upgrade':'kingdom','kingdom.computer.collect':'kingdom',
@@ -206,6 +206,7 @@ const rules={
   if(buying)awardPlayerXp(w,cube.purchaseXp);
   return {cube,purchased:buying};
  }},
+ 'cube.colors':{run:({w,args})=>({cube:saveCubeColors(w,args.id,args)})},
  'kingdom.house':{run:({w,args,now})=>{
   const house=buildHouse(w,args,now);
   awardPlayerXp(w,55);

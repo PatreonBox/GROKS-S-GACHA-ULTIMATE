@@ -12,10 +12,11 @@ import {combatPower} from './player-rankings.mjs';
 
 export function kingdomShowcase(wallet,clock=Date.now()){
  const plot=kingdomStats(wallet,clock);
+ const cube=equippedCube(wallet);
  const visitors=discoveredVisitors(wallet,clock).filter(guest=>guest.visiting);
  const residents=new Set(['cube',...visitors.map(guest=>visitorResident(guest.slot))]);
  return {
-  clock,cube:equippedCube(wallet).id,stars:plot.stars,landLevel:plot.land.level,
+  clock,cube:cube.id,cubeColors:cube.palette,stars:plot.stars,landLevel:plot.land.level,
   towerLevel:plot.tower.level,construction:plot.tower.construction,removedTrees:plot.removedTrees,trail:plot.trail,
   buildings:plot.buildings.map(({id,x,z,rotation,kind='house',...details})=>{
    const level=kind==='house'?housePlan(details,clock).level:
@@ -29,7 +30,7 @@ export function kingdomShowcase(wallet,clock=Date.now()){
     ...(details.upgrade?.endsAt>clock?{upgrade:{startedAt:details.upgrade.startedAt,endsAt:details.upgrade.endsAt,level:details.upgrade.level??2},upgradeEndsAt:details.upgrade.endsAt,upgradeLevel:details.upgrade.level??2}:{})
    };
   }),
-  visitors:visitors.map(({id,slot,cube,name,arrivedAt})=>({id,slot,cube,name,arrivedAt}))
+  visitors:visitors.map(({id,slot,cube,kit,palette,name,arrivedAt})=>({id,slot,cube,kit,palette,name,arrivedAt}))
  };
 }
 

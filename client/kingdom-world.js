@@ -83,9 +83,9 @@ function release(root){
  const parts=new Set();
  root.traverse(item=>{
   if(item.geometry)parts.add(item.geometry);
-  if(item.material){
-   parts.add(item.material);
-   if(item.material.map)parts.add(item.material.map);
+  if(item.material)for(const material of [item.material].flat()){
+   parts.add(material);
+   if(material.map)parts.add(material.map);
   }
  });
  parts.forEach(item=>item.dispose());
@@ -337,7 +337,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   const existingResidents=[residentWalk,...Array.from(guests.values(),guest=>guest.walk)]
    .map(walker=>walker.position).filter(position=>!position.hidden);
   for(const visitor of visitors){
-   if(guests.has(visitor.id))continue;
+   const current=guests.get(visitor.id);
+   if(current){current.setCube(visitor.skin);current.walk.setSkin(visitor.skin.id);continue;}
    const walker=makeResident(renderer.software);
    walker.resident.scale.setScalar(.81);walker.setCube(visitor.skin);
    walker.hit=hitBox('visitor:'+visitor.id,1.25,1.25,1.25,.86);

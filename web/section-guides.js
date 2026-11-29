@@ -54,8 +54,9 @@ export const sectionGuides={
   ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card increases the chance of receiving a sixth card in a draw.'],
   ['Choose a purchase size','Check the cost before buying one level, ten levels, or the most you can afford.']
  ]},
- 'cube-shop':{title:'Cube shop',art:'/assets/cubes/01.webp',steps:[
+ 'cube-shop':{title:'Cube shop',art:'/cube-faces/kit-1.webp',steps:[
   ['Pick a cube','Browse the catalog or filter to Owned. Purchase a cube with coins to unlock it.'],
+  ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors.'],
   ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Mini Games.']
  ]},
  'kingdom':{title:'Your Kingdom',art:'/assets/gd-kingdom-castle-icon.png',steps:[
