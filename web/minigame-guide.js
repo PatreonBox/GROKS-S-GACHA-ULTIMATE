@@ -2,7 +2,7 @@ import {seenGuide,markGuide} from './guide-progress.js';
 import {drillSprites} from './drill-sprites.js';
 import {orbSprites} from './combat-arts.js';
 
-export const arcadeSprites={wave:'/assets/arcade/wave.webp',ship:'/assets/arcade/ship.webp'};
+export const arcadeSprites={wave:'/assets/arcade/wave.webp',ship:'/arcade-art/ship.png'};
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-haspopup="dialog"><b aria-hidden="true">?</b><span>How to Play</span></button>';
 export const drillGuideId=kind=>'drill-'+kind+'-1';
 export const remixGuideId=remix=>'remix-'+remix.id;

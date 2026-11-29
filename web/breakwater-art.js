@@ -1,5 +1,6 @@
 import {breakwaterColor,breakwaterCourse,breakwaterRadius,breakwaterSawY} from './breakwater-course.js';
-import {drawWave,drawWaveTrail,drawWaveBurst} from './remix-wave.js';
+import {drawWave,drawWaveTrail} from './remix-wave.js';
+import {drawArcadeDeath} from './arcade-effects.js';
 
 const amber='#ffd18e';
 const hitboxInk='#fffaa4';
@@ -104,7 +105,7 @@ export function createBreakwaterArt(ctx,skin,playerLimit){
   ctx.fillStyle='#ffdd7819';ctx.fill();ctx.strokeStyle=amber;ctx.lineWidth=3;ctx.stroke();
  }
 
- return (s,{phase,particles,reduced,width,height:tall,hitboxes=false,wavePop})=>{
+ return (s,{phase,particles,reduced,width,height:tall,hitboxes=false,deathAge})=>{
   const player=Math.min(playerLimit,width*.22),left=s.x-player,top=(tall-height)/2;
   backdrop(width,tall,top,left,reduced?0:s.time);
   ctx.save();ctx.translate(0,top);ctx.lineJoin='bevel';
@@ -116,7 +117,7 @@ export function createBreakwaterArt(ctx,skin,playerLimit){
    else ramp(hazard,left,hitboxes);
   }
   exit(width,left);
-  if(phase==='lost')drawWaveBurst(ctx,{x:player,y:s.y,age:wavePop,skin,reduced});
+  if(phase==='lost')drawArcadeDeath(ctx,{x:player,y:s.y,age:deathAge,skin,scale:.74,reduced});
   else{
    drawWaveTrail(ctx,s.trace,{skin,scroll:left,tip:[s.x,s.y]});
    drawWave(ctx,{x:player,y:s.y,angle:s.angle,skin});

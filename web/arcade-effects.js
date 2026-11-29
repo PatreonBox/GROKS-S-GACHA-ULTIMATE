@@ -1,0 +1,70 @@
+const defaultColor='#65f6e1';
+const accents=new Map();
+
+function accent(color){
+ if(!accents.has(color)){
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+  const light=rgb[0]*.21+rgb[1]*.72+rgb[2]*.07>198?24:255;
+  accents.set(color,'#'+rgb.map(channel=>Math.round(channel*.58+light*.42).toString(16).padStart(2,'0')).join(''));
+ }
+ return accents.get(color);
+}
+
+export function flightPalette(skin){
+ const palette=skin?.palette;
+ const primary=palette?.primary??skin?.color??defaultColor;
+ return {primary,secondary:palette?.secondary??accent(primary),glow:palette?.glowEnabled?palette.glow:null};
+}
+
+export function drawFlightTrail(ctx,points,{skin,scroll,length,width,tip,sharp=false,opacity=1}){
+ if(!points.length||tip[0]<=points[0][0])return;
+ const [headX]=tip,tailX=Math.max(points[0][0],headX-length);
+ let i=points.length-1;
+ while(i>0&&points[i][0]>tailX)i--;
+ const [ax,ay]=points[i],next=points[i+1]??tip;
+ const tailY=ay+(next[1]-ay)*(tailX-ax)/(next[0]-ax||1);
+ const {primary,secondary,glow}=flightPalette(skin);
+ const ink=color=>{
+  const fade=ctx.createLinearGradient(tailX,0,headX,0);
+  fade.addColorStop(0,color+'00');fade.addColorStop(.42,color+'56');fade.addColorStop(1,color);
+  return fade;
+ };
+ ctx.save();ctx.translate(-scroll,0);ctx.globalAlpha*=opacity;
+ ctx.lineCap=sharp?'butt':'round';ctx.lineJoin=sharp?'miter':'round';ctx.miterLimit=3;
+ ctx.beginPath();ctx.moveTo(tailX,tailY);
+ for(let j=i+1;j<points.length;j++)ctx.lineTo(...points[j]);
+ ctx.lineTo(...tip);
+ if(glow){ctx.shadowColor=glow;ctx.shadowBlur=width*2.3;}
+ ctx.strokeStyle=ink(primary);ctx.lineWidth=width;ctx.stroke();
+ ctx.shadowBlur=0;
+ ctx.strokeStyle=ink(secondary);ctx.lineWidth=width*.46;ctx.stroke();
+ ctx.restore();
+}
+
+export const arcadeDeathDuration=.48;
+const motes=Array.from({length:30},(_,i)=>{
+ const angle=i*2.39996,reach=28+i*29%63;
+ return {x:Math.cos(angle)*reach,y:Math.sin(angle)*reach,radius:1.4+i*13%14*.25,accent:i%5===0};
+});
+
+export function drawArcadeDeath(ctx,{x,y,age,skin,scale=1,reduced=false}){
+ if(age<0||age>=arcadeDeathDuration)return;
+ const progress=age/arcadeDeathDuration,reach=1-(1-progress)**2,fade=1-progress;
+ const {primary,secondary}=flightPalette(skin),opacity=ctx.globalAlpha;
+ function dot(x,y,radius,color){
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+ }
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ const radius=reduced?14:10+48*reach;
+ ctx.globalAlpha=opacity*fade*.48;
+ dot(0,0,radius,'#ffffff');
+ ctx.globalAlpha=opacity*fade*.27;
+ dot(0,0,radius,secondary);
+ ctx.globalAlpha=opacity*fade**3*.84;
+ dot(0,0,9+reach*7,primary);
+ if(!reduced){
+  ctx.globalAlpha=opacity*fade**.68;
+  for(const mote of motes)dot(mote.x*reach,mote.y*reach+8*progress**2,mote.radius*(.45+.55*fade),mote.accent?secondary:'#fff');
+ }
+ ctx.restore();
+}

@@ -12,7 +12,7 @@ import {findRemix} from './remixes.js';
 import {createArmyRoom} from './army-room.js';
 import {createBattleRoom} from './battle-room.js';
 import {packArt,cardFace,wrapper,bindTurntable} from './pack-model.js';
-import {revealSpacing} from './pack-sound.js';
+import {gachaResultSound,revealSpacing} from './pack-sound.js';
 
 import {skillsFor,trainingLabel} from './card-skills.js';
 import {statsFor} from './battle-engine.js';
@@ -63,7 +63,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  let playerLevel=0,routeLocked=false,routeOptions;
  let cards=[],filter='',category='all',collectionPage=0,collectionSort='recent';
  let rarityPack='all',rankedPool=null,rarityLoading=null,rarityFailure=false;
- let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null;
+ let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null,lastSoundedPull;
  let chestRun=null,chestScene=null;
  let walletError='',refreshId=0,displayedCoins=-1,savingMine=null;
  let serverClockOffset=0,stockStamp='',stockSync=null;
@@ -305,7 +305,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    if(view==='banner-test'&&owner)banners.openTest(options.testCategory);
   }
   if(['index','merge','vault'].includes(view))stations.show(view,wallet);
-  if(view==='results'){root.innerHTML='<div id="arcBody"></div>';resultsPage();window.scrollTo(0,0);sound.play('results')}
+  if(view==='results'){root.innerHTML='<div id="arcBody"></div>';resultsPage();window.scrollTo(0,0)}
   if(view==='shop'){
    if(options.pack)selected=packs.find(item=>item.id===options.pack)||selected;
    shop();
@@ -595,6 +595,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  function begin(pending){
   if(!pending)return;
   sound.prepareCardFaces(pending.rows.map(row=>row[6]));
+  sound.prepareGachaResult(pullCards(pending)[0]?.percent);
   if(pending.banner){beginChest(pending);return}
   run=pending;packIndex=pending.opened;stage='sealed';stopTimers();
   preparePullOdds(pending).then(()=>{
@@ -681,10 +682,11 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  function landPull(item,index,pan){
   sound.land(item.row[6],item.tier,index,pan,item.bonus,item.row[10],item.difficultyPercent,item.row[0],item.finish);
  }
- function bestSound(){
-  const last=wallet?.lastPull;if(!last)return;
-  const best=pullCards(last)[0];
-  if(best)landPull(best,0,0);
+ function playResultSound(last,best){
+  if(!best)return;
+  const epoch=sound.generation;
+  sound.playGameReady(gachaResultSound(best.percent),{level:.47},()=>
+   view==='results'&&wallet?.lastPull?.id===last.id&&sound.generation===epoch);
  }
  const automaticRevealTier=item=>revealTier(item.percent,wallet?.rareRevealMinimum);
  function rarestHighlight(pull){
@@ -725,10 +727,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const bestRank=best.tier===10&&best.row[10]?'#'+number(best.row[10])+' ':best.tier>10?'ILL #'+best.row[10]+' ':'';
   const rare=entries.map((item,i)=>({item,i})).filter(x=>revealTier(x.item.percent));
   prepareRareReveal(rare.map(({item})=>item),sound,wallet?.rareRevealMinimum);
+  const replaySound='<button class="sound-replay" data-encore>'+ico('volume')+' Replay result sound</button>';
   const replay=rare.length?'<div class="rare-replay">'+(rare.length>1?'<select id="rareReplayPick" aria-label="Choose a rare pull to replay">'+
    rare.map(({item,i})=>'<option value="'+i+'">'+enc(item.row[1]+' · '+rarityLabel(item)+' · '+rarityValue(item))+'</option>').join('')+'</select>':'')+
-   '<button class="outline" data-rare-replay>'+ico('spark')+' Replay rare reveal</button></div>':
-   '<button class="sound-replay" data-encore>'+ico('volume')+' Replay best pull sound</button>';
+   '<button class="outline" data-rare-replay>'+ico('spark')+' Replay rare reveal</button></div>'+replaySound:replaySound;
   body.innerHTML='<section class="result-sheet" style="'+colors(p)+'"><div class="result-hero"><div class="result-emblem">'+(banner?demonKeyIcon:'<img src="'+packArt(p)+'" alt="">')+'</div><div><div class="pack-meta">'+openingName+'</div><h1>Opened '+packCount+'</h1><p>Rarest pull <b>'+bestRank+enc(best.row[1])+'</b> · '+enc(best.row[6])+' '+rarityBadge(cardRarity(best.row))+'</p>'+replay+'</div><div class="result-metrics"><b>'+last.rows.length+'</b><span>cards collected</span></div></div>'+
    '<div class="result-rewards">'+(Array.isArray(last.newIds)?'<strong>✦ '+last.newIds.length+' new levels</strong>':'')+(last.playerXpEarned?'<span>'+ico('spark')+' +'+number(last.playerXpEarned)+' player XP</span>':'')+
    (last.playerXpCappedPacks?'<span class="capped-pack-xp">'+last.playerXpCappedPacks+' '+plural(last.playerXpCappedPacks)+' over the hourly XP limit</span>':'')+
@@ -754,6 +756,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    next.onclick=()=>{page++;showPage()};
   }
   showPage();
+  if(lastSoundedPull!==last.id){lastSoundedPull=last.id;playResultSound(last,best);}
  }
  function lastHandShown(){return stage==='shown'&&packIndex+1===run.quantity}
  function revealActions(){
@@ -908,7 +911,9 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  };
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-encore')){sound.stop();bestSound();return}
+  if(b.hasAttribute('data-encore')&&view==='results'&&wallet?.lastPull){
+   sound.stop();playResultSound(wallet.lastPull,pullCards(wallet.lastPull)[0]);return;
+  }
   if(b.dataset.upgrade){upgrade(b.dataset.upgrade,b.dataset.upgradeMode==='max'?'max':Number(b.dataset.upgradeMode));return}
   if(b.dataset.choose){if(selected.id!==b.dataset.choose){selected=packs.find(p=>p.id===b.dataset.choose);shop();}return}
   if(b.dataset.qty){

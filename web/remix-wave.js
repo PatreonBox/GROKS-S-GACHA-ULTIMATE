@@ -1,27 +1,10 @@
-const defaultColor='#65f6e1';
-const accents=new Map();
+import {drawFlightTrail,flightPalette} from './arcade-effects.js';
+
 const outerTail=[[-5,-10],[-21,-12],[-16,0],[-21,12],[-5,10],[1,0]];
 const outerBody=[[23,0],[-12,17],[-17,16],[-10,0],[-17,-16],[-12,-17]];
 const outerPoints=[...outerTail,...outerBody];
 const miniScale=.62;
 export const waveIconScale=.59;
-export const waveBurstDuration=.32;
-
-function accent(color){
- if(!accents.has(color)){
-  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
-  const light=rgb[0]*.21+rgb[1]*.72+rgb[2]*.07>198?24:255;
-  const value=rgb.map(channel=>Math.round(channel*.58+light*.42).toString(16).padStart(2,'0'));
-  accents.set(color,'#'+value.join(''));
- }
- return accents.get(color);
-}
-
-export function wavePalette(skin){
- const palette=skin?.palette;
- const primary=palette?.primary??skin?.color??defaultColor;
- return {primary,secondary:palette?.secondary??skin?.secondaryColor??accent(primary),glow:palette?.glowEnabled?palette.glow:null};
-}
 
 export const waveRise=(speed,held,mini=false)=>(held?-1:1)*speed*(mini?2:1);
 export const waveAngle=(held,mini)=>Math.atan(waveRise(1,held,mini));
@@ -53,7 +36,7 @@ function polygon(ctx,points,color){
 }
 
 export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=waveIconScale,sprite}){
- const {primary,secondary,glow}=wavePalette(skin);
+ const {primary,secondary,glow}=flightPalette(skin);
  const size=scale*(mini?miniScale:1);
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);
  if(glow){ctx.shadowColor=glow;ctx.shadowBlur=10*size;}
@@ -69,53 +52,6 @@ export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=waveIconScale,sp
  ctx.restore();
 }
 
-export function drawWaveTrail(ctx,points,{skin,mini=false,faded=false,scale=waveIconScale,scroll=0,tip}={}){
- if(points.length<2&&(!points.length||!tip))return;
- const {primary,secondary,glow}=wavePalette(skin);
- const width=scale*(mini?4.2:7.4);
- const start=points[0][0],length=(tip||points.at(-1))[0]-start;
- function ink(color){
-  if(start<scroll||length<=0)return color;
-  const fade=ctx.createLinearGradient(start,0,start+Math.min(52*scale,length*.62),0);
-  fade.addColorStop(0,'transparent');fade.addColorStop(1,color);
-  return fade;
- }
- ctx.save();if(scroll)ctx.translate(-scroll,0);
- ctx.globalAlpha*=faded?.42:1;
- ctx.lineCap='square';ctx.lineJoin='miter';ctx.miterLimit=3;
- ctx.beginPath();ctx.moveTo(...points[0]);
- for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
- if(tip)ctx.lineTo(...tip);
- if(glow){ctx.shadowColor=glow;ctx.shadowBlur=9*scale;}
- ctx.strokeStyle=ink(primary);ctx.lineWidth=width;ctx.stroke();
- ctx.shadowBlur=0;
- ctx.strokeStyle=ink(secondary);ctx.lineWidth=width*.45;ctx.stroke();
- ctx.restore();
-}
-
-export function drawWaveBurst(ctx,{x,y,age,mini=false,skin,scale=waveIconScale,reduced=false,duration=waveBurstDuration}){
- if(age<0||age>=duration)return;
- const progress=age/duration,alpha=1-progress,size=scale*(mini?miniScale:1);
- const {primary,secondary}=wavePalette(skin);
- ctx.save();
- ctx.translate(x,y);
- ctx.scale(size,size);
- ctx.globalAlpha*=alpha*alpha;
- ctx.lineWidth=3.8-2.4*progress;
- ctx.strokeStyle=primary;
- ctx.beginPath();
- ctx.arc(0,0,8+(reduced?9:37)*progress,0,Math.PI*2);
- ctx.stroke();
- if(!reduced){
-  for(let i=0;i<8;i++){
-   const angle=2.39996*i+.29,reach=(18+i%3*9)*progress+8;
-   ctx.save();
-   ctx.rotate(angle);
-   ctx.translate(reach,0);
-   const fragment=(5+i%4)*alpha;
-   polygon(ctx,[[fragment,0],[-fragment*.6,fragment*.64],[-fragment*.6,-fragment*.64]],i%3?primary:secondary);
-   ctx.restore();
-  }
- }
- ctx.restore();
+export function drawWaveTrail(ctx,points,{skin,mini=false,scale=waveIconScale,scroll=0,tip}){
+ drawFlightTrail(ctx,points,{skin,scroll,tip,sharp:true,width:scale*(mini?4.2:7.4),length:(mini?76:106)*Math.sqrt(scale)});
 }

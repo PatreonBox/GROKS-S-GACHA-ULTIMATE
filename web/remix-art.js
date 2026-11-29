@@ -4,7 +4,9 @@ import {drillSprites} from './drill-sprites.js';
 import {arcadeSprites} from './minigame-guide.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
-import {drawWave,drawWaveTrail,drawWaveBurst} from './remix-wave.js';
+import {drawWave,drawWaveTrail} from './remix-wave.js';
+import {drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
+import {createShipPaint,drawArcadeShip,shipTrailPoint} from './arcade-ship.js';
 
 export const maxRunnerPlayerX=154;
 
@@ -92,25 +94,17 @@ function tilePattern(ctx,theme,tint){
 export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  const theme=styles[remix.mark],tint=remix.color;
  const scene=remix.mark==='KEY'?null:image(remix.art||(theme.image?'/assets/remix/'+theme.image+'.webp':'/assets/shots/'+remix.id+'.webp'),onReady);
- const icon=course.mode==='wave'?null:arcadeCubePortrait(skin,onReady);
- const vehicle=course.mode==='ship'?image(arcadeSprites.ship,onReady):null;
+ const ship=course.mode==='ship';
+ const icon=course.mode==='wave'?null:arcadeCubePortrait(skin,onReady,{glow:!ship});
+ let paintedShip;
+ if(ship)image(arcadeSprites.ship,({currentTarget})=>{
+  paintedShip=createShipPaint(currentTarget,skin);onReady?.();
+ });
  const pinkOrb=image(orbSprites[0],onReady),spikeSprite=image(drillSprites.spike,onReady);
  const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt?image(drillSprites.mini,onReady):null;
  const tiles=tilePattern(ctx,theme,tint),wall=ctx.createLinearGradient(0,0,0,H);
  wall.addColorStop(0,'#0c1327');wall.addColorStop(.34,theme.wall);wall.addColorStop(.63,theme.wall);wall.addColorStop(1,'#091222');
- let drawX=0,W=0,viewHeight=0,top=0,player=0,sky,shade,paintedVehicle,tileShift=0;
-
- function vehiclePaint(){
-  if(paintedVehicle||!vehicle?.naturalWidth)return paintedVehicle;
-  const sprite=document.createElement('canvas');
-  sprite.width=vehicle.naturalWidth;sprite.height=vehicle.naturalHeight;
-  const paint=sprite.getContext('2d');
-  paint.drawImage(vehicle,0,0);
-  paint.globalCompositeOperation='source-atop';paint.globalAlpha=.54;paint.fillStyle=skin.color;
-  paint.fillRect(0,0,sprite.width,sprite.height);
-  paintedVehicle=sprite;
-  return sprite;
- }
+ let drawX=0,W=0,viewHeight=0,top=0,player=0,sky,shade,tileShift=0;
 
  function backdrop(s,reduced){
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,viewHeight);
@@ -306,50 +300,48 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    else{circle(ctx,x,o.y,14,'#401334','#ffc8eb',3);path(ctx,[[x-7,o.y+3],[x,o.y-5],[x+7,o.y+3]],null,'#fff6fa',2)}
   }
  }
- function actor(s,faded,wavePop,reduced){
-  if(course.mode==='wave'){
-   if(faded)drawWaveBurst(ctx,{x:player,y:s.y,age:wavePop,mini:s.mini,skin,reduced});
-   else{
-    drawWaveTrail(ctx,s.trace,{skin,mini:s.mini,scroll:s.x-player,tip:[s.x,s.y]});
-    drawWave(ctx,{x:player,y:s.y,angle:s.angle,mini:s.mini,skin});
-   }
+ function actor(s,crashed,deathAge,reduced){
+  if(crashed){
+   drawArcadeDeath(ctx,{x:player,y:s.y,age:deathAge,skin,scale:s.mini?.48:.74,reduced});
    return;
   }
-  const trail=faded?s.trace:[...s.trace,[s.x,s.y]];
+  if(course.mode==='wave'){
+   drawWaveTrail(ctx,s.trace,{skin,mini:s.mini,scroll:s.x-player,tip:[s.x,s.y]});
+   drawWave(ctx,{x:player,y:s.y,angle:s.angle,mini:s.mini,skin});
+   return;
+  }
+  if(ship){
+   drawFlightTrail(ctx,s.trace,{skin,scroll:s.x-player,tip:shipTrailPoint(s),length:65,width:s.mini?2.8:4.5});
+   ctx.save();ctx.translate(player,s.y);ctx.rotate(s.angle);const scale=s.mini?.66:1;ctx.scale(scale,scale);
+   drawArcadeShip(ctx,paintedShip,icon,skin);
+   ctx.restore();return;
+  }
+  const trail=[...s.trace,[s.x,s.y]];
   ctx.lineJoin='round';ctx.lineCap='round';
   for(let i=1;i<trail.length;i++){
    const [ax,ay]=trail[i-1],[bx,by]=trail[i];
    const age=i/trail.length,size=5*age;
-   ctx.globalAlpha=age**1.45*(faded?.42:1);
+   ctx.globalAlpha=age**1.45;
    const line=[[drawX(ax),ay],[drawX(bx),by]];
    path(ctx,line,null,skin.color+'54',size+5);
    path(ctx,line,null,skin.color,size);
    path(ctx,line,null,'#fefeffe0',Math.max(.8,size*.29));
   }
   ctx.globalAlpha=1;
-  if(faded)return;
   ctx.save();ctx.translate(player,s.y);ctx.rotate(s.angle);
-  const scale=s.mini?.66:1,appearance=vehicle?vehiclePaint():icon;
+  const scale=s.mini?.66:1;
   ctx.scale(scale,scale);ctx.shadowColor=skin.color;ctx.shadowBlur=11;
-  if(appearance&&(appearance.naturalWidth||appearance===paintedVehicle)){
-   const width=course.mode==='cube'?22:37,height=course.mode==='cube'?22:19;
-   const fit=Math.min(width/appearance.width,height/appearance.height);
-   const w=appearance.width*fit,h=appearance.height*fit;
-   ctx.drawImage(appearance,-w/2,-h/2,w,h);
-   if(vehicle&&icon.naturalWidth){
-    const size=11;
-    ctx.shadowBlur=0;ctx.drawImage(icon,-size*.63,-size*.55,size,size);
-   }
-  }else if(course.mode==='cube'){
+  if(icon?.naturalWidth){
+   const fit=22/Math.max(icon.naturalWidth,icon.naturalHeight);
+   const w=icon.naturalWidth*fit,h=icon.naturalHeight*fit;
+   ctx.drawImage(icon,-w/2,-h/2,w,h);
+  }else{
    ctx.fillStyle=skin.color;ctx.fillRect(-10,-10,20,20);
    ctx.strokeStyle='#eff5ff';ctx.lineWidth=1.5;ctx.strokeRect(-10,-10,20,20);
-  }else{
-   path(ctx,[[-16,-4],[-3,-7],[16,0],[-3,8],[-15,3]],skin.color,'#fff',1.45);
-   path(ctx,[[-8,-3],[4,-3],[9,0],[2,3],[-8,2]],'#f0f7ff');
   }
   ctx.restore();
  }
- return function draw(s,{phase,particles,reduced,width,height,wavePop}){
+ return function draw(s,{phase,particles,reduced,width,height,deathAge}){
   if(width!==W||height!==viewHeight){
    W=width;viewHeight=height;top=(height-H)*.49;player=Math.min(maxRunnerPlayerX,width*.23);
    sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,'#0b1021');sky.addColorStop(.73,'#181b32');sky.addColorStop(1,tint+'66');
@@ -367,7 +359,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   const clock=reduced?0:s.time;
   if(course.miniAt)portal(drawX(course.miniAt),126,'#ffa0fc',clock,miniPortal,16);
   if(!course.endless)portal(drawX(course.end),course.mode==='cube'?FLOOR-46:127,'#ffd58c',clock,exitPortal,19);
-  actor(s,phase==='lost',wavePop,reduced);
+  actor(s,phase==='lost',deathAge,reduced);
   for(const p of particles){
    const a=clamp(p.life/p.max,0,1),x=drawX(p.x);ctx.globalAlpha=a;
    ctx.fillStyle=p.color;ctx.fillRect(x,p.y,p.size,p.size);

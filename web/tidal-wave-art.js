@@ -1,9 +1,9 @@
-import {wavePalette} from './remix-wave.js';
+import {flightPalette} from './arcade-effects.js';
 
 const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
 
 export function createTidalWaveSprite(skin){
- const {primary,secondary}=wavePalette(skin),body=rgb(primary),tail=rgb(secondary);
+ const {primary,secondary}=flightPalette(skin),body=rgb(primary),tail=rgb(secondary);
  const sprite=document.createElement('canvas');
  sprite.width=0;
  const source=new Image();

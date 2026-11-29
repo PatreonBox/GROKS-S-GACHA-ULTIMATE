@@ -17,15 +17,17 @@ import {playerXpAtLevel} from '../web/player-progression.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
 import {readRoute} from '../web/demon-tiers.js';
 import {chestDropMotion,chestKeyMotion,chestTimeline} from '../web/chest-motion.js';
-import {chestOpeningSound,createPackSound} from '../web/pack-sound.js';
+import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-sound.js';
 import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoFps,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
-import {createTidalPlaybackClock} from '../web/tidal-video-runner.js';
+import {createTidalPlaybackClock,queueTidalHold} from '../web/tidal-video-runner.js';
 import {replayTidalVideo} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
+import {arcadeDeathDuration,drawArcadeDeath} from '../web/arcade-effects.js';
+import {drawArcadeShip,shipTrailPoint} from '../web/arcade-ship.js';
 import {breakwaterCourse,breakwaterRadius,breakwaterSawY,stepBreakwaterWave,sweepBreakwaterPolygon} from '../web/breakwater-course.js';
 import worker from '../dist/server/index.js';
 
@@ -68,15 +70,43 @@ test('The flat wave uses its sprite and the equipped cube colors carry through t
  const skin={color:'#ffffff',palette:{primary:'#ec5a94',secondary:'#5cf2d0',glow:'#a88bff',glowEnabled:true}};
  const drawn=[],path=[],strokes=[];
  const ctx={save(){},restore(){},translate(){},rotate(){},scale(){},beginPath(){},
+  createLinearGradient(x,_y,end){return {x,end,stops:[],addColorStop(...stop){this.stops.push(stop)}}},
   drawImage(...args){drawn.push(args)},moveTo(...point){path.push(point)},lineTo(...point){path.push(point)},
   stroke(){strokes.push([this.strokeStyle,this.shadowBlur])},globalAlpha:1};
  drawWave(ctx,{x:304,y:250,angle:-Math.PI/4,skin,scale:1,sprite});
  assert.equal(drawn[0][0],sprite);
  assert.equal(drawn[0][3],46);
  assert.equal(ctx.shadowColor,skin.palette.glow);
- drawWaveTrail(ctx,[[0,30],[15,45]],{skin,scale:1,scroll:5,tip:[30,30]});
- assert.deepEqual(path,[[0,30],[15,45],[30,30]]);
- assert.deepEqual(strokes,[[skin.palette.primary,9],[skin.palette.secondary,0]]);
+ drawWaveTrail(ctx,[[-200,230],[0,30],[15,45]],{skin,scale:1,scroll:5,tip:[30,30]});
+ assert.deepEqual(path,[[-76,106],[0,30],[15,45],[30,30]]);
+ assert.deepEqual(strokes.map(([gradient])=>[gradient.x,gradient.end]),[[-76,30],[-76,30]]);
+ for(const [i,color] of [skin.palette.primary,skin.palette.secondary].entries()){
+  assert.deepEqual(strokes[i][0].stops,[[0,color+'00'],[.42,color+'56'],[1,color]]);
+ }
+ assert(strokes[0][1]>0);
+ assert.equal(strokes[1][1],0);
+});
+
+test('The ship covers the bottom of its rider and the death burst expands into round particles',()=>{
+ const hull={},cube={naturalWidth:120,naturalHeight:120},draws=[],circles=[];
+ const ctx={globalAlpha:1,drawImage(...args){draws.push(args)},
+  save(){},restore(){},translate(){},scale(){},beginPath(){},fill(){},arc(...args){circles.push(args)}};
+ drawArcadeShip(ctx,hull,cube);
+ assert.equal(draws[0][0],cube);
+ assert.equal(draws[1][0],hull);
+ assert(draws[0][3]/draws[1][3]>.47&&draws[0][3]/draws[1][3]<.51);
+ assert(draws[0][2]<draws[1][2]&&draws[0][2]+draws[0][4]>draws[1][2]);
+ const [x,y]=shipTrailPoint({x:50,y:120,angle:0});
+ assert.ok(x>31&&x<34&&y>124&&y<128);
+ drawArcadeDeath(ctx,{x,y,age:.04});
+ const startRadius=circles[0][2];
+ assert.equal(circles.length,33);
+ circles.length=0;
+ drawArcadeDeath(ctx,{x,y,age:.18});
+ assert(circles[0][2]>startRadius);
+ circles.length=0;
+ drawArcadeDeath(ctx,{x,y,age:arcadeDeathDuration});
+ assert.equal(circles.length,0);
 });
 
 test('Tidal Wave advances between video clock updates without running ahead of a stalled video',()=>{
@@ -88,6 +118,23 @@ test('Tidal Wave advances between video clock updates without running ahead of a
  assert.equal(clock(5.06,528,true),5.06);
  assert.equal(clock(5.06,545,true),5.077);
  assert.equal(createTidalPlaybackClock()(0,548,false),0);
+});
+
+test('Releasing Tidal Wave in the same frame clears the hold while quick cube orb taps survive',()=>{
+ for(const mini of [false,true]){
+  const run=newTidalWave(),trace=[];
+  Object.assign(run,{form:'wave',tick:702,y:230,mini,held:true});
+  for(const held of [false,true,false,true,false])queueTidalHold(run,trace,held);
+  assert.deepEqual(trace,[[702,'held',false]]);
+  tidalInput(run,trace[0][1],trace[0][2]);
+  assert.equal(stepTidalWave(run),null);
+  assert(run.y>230);
+ }
+ const cube=newTidalWave(),trace=[];
+ queueTidalHold(cube,trace,true);queueTidalHold(cube,trace,false);
+ trace.forEach(([,kind,value])=>tidalInput(cube,kind,value));
+ assert(cube.pressed);
+ assert.equal(cube.held,false);
 });
 
 test('Wave controls work from the HUD and release only after every held input ends',t=>{
@@ -117,6 +164,9 @@ test('Wave controls work from the HUD and release only after every held input en
  assert.deepEqual(actions,['press','press','press']);
  event(keyboard,'pointerup',{pointerId:2});
  assert.deepEqual(actions,['press','press','press',false]);
+ event(pad,'pointerdown',{button:0,pointerId:3});
+ event(keyboard,'pointermove',{pointerType:'mouse',pointerId:3,buttons:0});
+ assert.deepEqual(actions.slice(-2),['press',false]);
 });
 
 test('Recorded wave follows the measured speed transition and replays through the ending',()=>{
@@ -335,23 +385,24 @@ test('An enemy knockout plays the short GD death cue even with the combat bank l
  }finally{Object.assign(globalThis,globals);}
 });
 
-test('Each uploaded Gacha face sound follows the card difficulty and the sequence stops when closed',async t=>{
+test('Gacha face and result audio uses the correct samples and reduced reveal volumes',async t=>{
  const difficulties=cardCategories.slice(1,-1);
  const paths=difficulties.map(difficulty=>'/reveal-media/faces/'+difficulty.toLowerCase().replace(' ','-')+'.mp3');
- for(const path of paths){
+ const resultPaths=['/reveal-media/results/very-rare.mp3','/reveal-media/results/good.mp3','/reveal-media/results/okay.mp3','/arcade-audio/level-complete.mp3'];
+ for(const path of [...paths,...resultPaths]){
   const media=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(media.status,200,path);
   assert.equal(media.headers.get('content-type'),'audio/mpeg');
   assert.deepEqual(Buffer.from(await media.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
  }
- const previous={window:globalThis.window,document:globalThis.document},clips=[];
+ const previous={window:globalThis.window,document:globalThis.document},clips=[],levels=[];
  globalThis.document=Object.assign(new EventTarget(),{hidden:false});
  globalThis.window=Object.assign(new EventTarget(),{AudioContext:class {
   state='running';currentTime=0;
   createDynamicsCompressor(){return {connect(){},threshold:{},knee:{},ratio:{},attack:{},release:{}}}
   createGain(){return {connect(){},disconnect(){},gain:{cancelAndHoldAtTime(){},linearRampToValueAtTime(){}}}}
-  createBufferSource(){return {connect(){},disconnect(){},playbackRate:{},stop(){},
-   start(){clips.push(this.buffer.url);queueMicrotask(()=>this.onended?.());}}}
+  createBufferSource(){return {connect(output){this.output=output},disconnect(){},playbackRate:{},stop(){},
+   start(){clips.push(this.buffer.url);levels.push(this.output.gain.value);queueMicrotask(()=>this.onended?.());}}}
   async decodeAudioData(data){return {url:new TextDecoder().decode(data)}}
  }});
  t.mock.method(globalThis,'fetch',async path=>new Response(path));
@@ -364,6 +415,7 @@ test('Each uploaded Gacha face sound follows the card difficulty and the sequenc
    await Promise.resolve();
   }
   assert.deepEqual(clips,paths);
+  assert.deepEqual(levels,[.95*.60,...[1,.72,.58,.72,1,.84,.80,.72,.70].map(level=>level*.30)]);
   sound.play('harder');
   await Promise.resolve();
   assert.equal(clips.at(-1),'/assets/audio/arcade-v3.mp3');
@@ -371,6 +423,23 @@ test('Each uploaded Gacha face sound follows the card difficulty and the sequenc
   sound.stopCardFaces();
   t.mock.timers.tick(2500);
   assert.deepEqual(clips.slice(paths.length),['/assets/audio/arcade-v3.mp3',paths[1]]);
+  assert.equal(gachaResultSound(Infinity),'gachaRegular');
+  assert.equal(gachaResultSound(0),'gachaRegular');
+  assert.equal(gachaResultSound(.02000001),'gachaGood');
+  assert.equal(gachaResultSound(1.000001),'gachaOkay');
+  const from=clips.length;
+  for(const percent of [.02,1,10,10.001]){
+   await sound.prepareGachaResult(percent);
+   sound.playGameReady(gachaResultSound(percent));
+   await Promise.resolve();
+  }
+  assert.deepEqual(clips.slice(from),resultPaths);
+  await sound.prepareGame('gdComplete');
+  await sound.prepareGame('gdDeath');
+  sound.playGameReady('gdComplete');
+  await Promise.resolve();
+  sound.playGameReady('gdDeath');
+  assert.deepEqual(clips.slice(-2),[resultPaths[3],'/assets/audio/gd-death.mp3?v=2']);
  }finally{Object.assign(globalThis,previous);}
 });
 

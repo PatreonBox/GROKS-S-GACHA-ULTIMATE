@@ -34,6 +34,9 @@ export function bindRunnerControls({surface,pad,dialog,isRunning,onPress,onHeld,
  }
  window.addEventListener('pointerup',release,{capture:true,signal});
  window.addEventListener('pointercancel',release,{capture:true,signal});
+ window.addEventListener('pointermove',event=>{
+  if(event.buttons===0&&(event.pointerType==='mouse'||event.pointerType==='pen'))release(event);
+ },{capture:true,passive:true,signal});
  dialog.addEventListener('keydown',event=>{
   if(!isRunning()||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
   if(event.code==='KeyP'&&onPause){event.preventDefault();onPause();return;}
@@ -47,7 +50,7 @@ export function bindRunnerControls({surface,pad,dialog,isRunning,onPress,onHeld,
  },{signal});
  window.addEventListener('keyup',event=>{
   if(keys.delete(keyOf(event))&&!hasInput())onHeld(false);
- },{signal});
+ },{capture:true,signal});
  if(onPause)window.addEventListener('blur',onPause,{signal});
  return {reset,dispose(){reset();listeners.abort();}};
 }

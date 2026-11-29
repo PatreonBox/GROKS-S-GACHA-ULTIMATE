@@ -1,8 +1,10 @@
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
 import {limboApproachSeconds} from './limbo-keys.js';
-import {keepWavePoint,waveAngle,waveBurstDuration} from './remix-wave.js';
+import {keepWavePoint,waveAngle} from './remix-wave.js';
 import {createRemixArt,maxRunnerPlayerX} from './remix-art.js';
+import {arcadeDeathDuration} from './arcade-effects.js';
+import {shipTrailPoint} from './arcade-ship.js';
 import {helpButton,installMinigameGuide,remixGuide} from './minigame-guide.js';
 import {starterCube} from './cube-catalog.js';
 import {remixMusic,remixMusicCredit} from './remix-media.js';
@@ -42,7 +44,7 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const particles=[];
  let s=newAttempt(course),phase='ready',frame=0,last=0,carry=0,attempt=0,closed=false,lastPercent=-1,highWater=0,practice=false;
- let heldIntent=false,pressedAt=-1,releaseAt=Infinity,wavePoppedAt=-Infinity;
+ let deathAt=-Infinity;
  let launch=0,ticks=0,trace=[],traceStart=0,token=null,closeFinale,finalSave;
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0;
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running'||limbo&&phase==='key',
@@ -72,16 +74,17 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
    state={...s};
    if(breakwater){
     if(carry)stepBreakwaterWave(state,carry);
-    state.angle=waveAngle(heldIntent,false);
-   }else{
+    else state.angle=waveAngle(state.held,false);
+   }
+   else{
     state.x+=carry*course.speed;
     state.y+=carry*(course.mode==='wave'?runnerWaveVelocity(course,s.held,s.mini):s.vy);
-    if(course.mode==='wave')state.angle=Math.atan2(runnerWaveVelocity(course,heldIntent,s.mini),course.speed);
+    if(course.mode==='wave')state.angle=Math.atan2(runnerWaveVelocity(course,s.held,s.mini),course.speed);
    }
   }
   const progress=endless?(interval?(ticks*STEP%interval)/interval:0):s.x/course.end;
   canvas.parentElement.style.setProperty('--runner-progress',Math.min(1,progress));
-  paint(state,{phase,particles,reduced,width:viewWidth,height:viewHeight,hitboxes,wavePop:(now-wavePoppedAt)/1000});
+  paint(state,{phase,particles,reduced,width:viewWidth,height:viewHeight,hitboxes,deathAge:(now-deathAt)/1000});
  }
  function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;buttons.append(b);return b}
  function displayed(){return Math.min(finishPercent-1,Math.floor(finishPercent*s.x/course.end))}
@@ -151,43 +154,32 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
   runnerInput(s,kind,value);
   if(token&&!practice)trace.push([ticks,kind,value]);
  }
- function setWaveHeld(next){
-  if(next===heldIntent)return;
-  heldIntent=next;
-  if(next){
-   releaseAt=Infinity;
-   if(!s.held){pressedAt=ticks;control('press');}
-  }else if(pressedAt===ticks){
-   // Even a click and release between paints gets one deterministic flight step.
-   releaseAt=ticks+1;
-  }else control('held',false);
- }
  function resetInput(){
-  input.reset();heldIntent=false;pressedAt=-1;releaseAt=Infinity;control('reset');
+  input.reset();control('reset');
  }
  function finish(won,key=null){
   const died=!won&&phase!=='paused';
   music?.pause();closeFinale?.();closeFinale=null;
   phase=won?'won':'lost';pad.hidden=true;resetInput();buttons.replaceChildren();
-  const waveDeath=died&&course.mode==='wave';
-  if(waveDeath){s.trace.length=0;wavePoppedAt=performance.now();}
   if(died){
-   const lostAttempt=s;
-   sound.playGameReady('gdDeath',{level:.76},()=>!closed&&phase==='lost'&&s===lostAttempt);
+   s.trace.length=0;deathAt=performance.now();
+  }
+  if(won||died){
+   const endedAttempt=s,outcome=phase;
+   sound.playGameReady(won?'gdComplete':'gdDeath',{level:won ? .80 : .76},()=>!closed&&phase===outcome&&s===endedAttempt);
   }
   if(endless){
    readout.textContent=clock(ticks*STEP);
    message.textContent='Saving your endless run…';
    sendEndlessResult();
-   if(!waveDeath)burst(s.x,s.y,won?26:18,remix.color);
-   if(won)sound.play(remix.cue);
+   if(won)burst(s.x,s.y,26,color);
   }else if(won){
    persist(100,key);readout.textContent=breakwater||!remix.finish?'100%':remix.finish+'% · CUT!';
    message.textContent=breakwater?'Breakwater cleared.':practice?'Finale cleared in practice.':remix.quote;
-   burst(s.x,s.y,26,color);sound.play(breakwater?'victory':remix.cue);
+   burst(s.x,s.y,26,color);
   }else{
    const n=displayed(),wrong=remix.mark==='KEY'&&s.x>=course.end;
-   readout.textContent=n+'%';persist(n,key);if(!waveDeath)burst(s.x,s.y,24,color);
+   readout.textContent=n+'%';persist(n,key);
    const retryHint=breakwater?'Hit '+(s.contact==='ramp'?'a ramp.':s.contact==='saw'?'a saw.':'the '+s.contact+'.'):
     wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'Try again.';
    message.textContent=(practice?'Practice':'Attempt '+attempt)+' · '+n+'%. '+retryHint;
@@ -195,7 +187,7 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
   action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice)).focus({preventScroll:true});
   if(course.finale)action(practice?'Start full level':'Practice finale',()=>start(!practice));
   action('Back to levels',()=>dialog.close());
-  const animateResults=now=>particles.length||now-wavePoppedAt<waveBurstDuration*1000;
+  const animateResults=now=>particles.length||now-deathAt<arcadeDeathDuration*1000;
   let at=performance.now();
   function settle(now){
    if(closed||phase==='running'||phase==='starting')return;
@@ -240,7 +232,6 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
   }
   carry+=elapsed;
   while(carry>=STEP&&phase==='running'){
-   if(releaseAt<=ticks){releaseAt=Infinity;control('held',false);}
    const {passed,x,y}=s,status=breakwater?stepBreakwaterWave(s,STEP):advanceRunner(s,course,remix,STEP);
    ticks++;carry-=STEP;stepParticles(STEP);
    if(s.passed!==passed){
@@ -257,7 +248,9 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
    if(course.mode==='wave'){
     if(!s.trace.length)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
     keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
-   }else if(Math.floor(s.time*64)!==Math.floor((s.time-STEP)*64))noteTrail(s.x,s.y);
+   }else if(Math.floor(s.time*64)!==Math.floor((s.time-STEP)*64)){
+    if(course.mode==='ship')noteTrail(...shipTrailPoint(s));else noteTrail(s.x,s.y);
+   }
    if(status==='crash'){finish(false);return}
    if(status==='clear'){onClear();return}
    collectCheckpoint();
@@ -275,16 +268,18 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
  async function start(isPractice=false){
   if(!['ready','lost','won'].includes(phase))return;
   cancelAnimationFrame(frame);closeFinale?.();closeFinale=null;
+  if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
   phase='starting';message.textContent='Preparing attempt…';buttons.replaceChildren();
   sound.prepareGame('gdDeath');
+  sound.prepareGame('gdComplete');
   music?.prime();
   try {
    if(finalSave)await finalSave;
    const session=breakwater||isPractice?null:await onStart(mode);
    if(closed)return;
    token=session?.token||null;
-   ticks=0;trace=[];traceStart=0;particles.length=0;wavePoppedAt=-Infinity;
+   ticks=0;trace=[];traceStart=0;particles.length=0;deathAt=-Infinity;
    finalSave=null;keysEarned=0;xpEarned=0;highWater=0;
    if(endless){
     course=createEndlessCourse(remix,session.seed);paint=makeArt();
@@ -316,8 +311,12 @@ export function openRunner(remix,{sound,onStart,onFinale,onResult,onCheckpoint,m
   }
  }
  const input=bindRunnerControls({surface:canvas,pad,dialog,isRunning:()=>phase==='running',
-  onPress:()=>{sound.unlock();if(course.mode==='wave')setWaveHeld(true);else control('press');},
-  onHeld:held=>{if(course.mode==='wave')setWaveHeld(held);else control('held',held);},onPause:pause});
+  onPress:()=>{
+   sound.unlock();
+   if(course.mode!=='wave')control('press');
+   else if(!s.held){control('held',true);draw();}
+  },
+  onHeld:held=>{control('held',held);if(course.mode==='wave'&&phase==='running')draw();},onPause:pause});
  document.addEventListener('visibilitychange',hidden);
  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
  const hitboxButton=dialog.querySelector('[data-hitboxes]');
