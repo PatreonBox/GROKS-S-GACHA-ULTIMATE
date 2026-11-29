@@ -1,6 +1,6 @@
 import {loadingMarkup} from './loading.js';
 import {cubeAppearanceKey,cubeCatalog,cubeRarities,cubeWithColors,equippedCube,neutralCubeColors,ownsCube,playerCube,readCubeColors} from './cube-catalog.js';
-import {applyCubeFace,cubeFaceUrl} from './cube-appearance.js';
+import {cubeFaceUrl} from './cube-appearance.js';
 import {gameCommand} from './game-client.js';
 import {stat} from './card-economy.js';
 import {formatCoins} from './coin-economy.js';
@@ -9,6 +9,7 @@ import {ico} from './icons.js';
 const coin='<img src="/assets/packs/coin.png" alt="">';
 const tiers=Object.keys(cubeRarities);
 const catalog=cubeCatalog.toSorted((a,b)=>tiers.indexOf(a.rarity)-tiers.indexOf(b.rarity)||a.price-b.price);
+const definitions=new Map(catalog.map(cube=>[cube.id,cube]));
 const channels={primary:'Primary',secondary:'Secondary',glow:'Glow'};
 const colorNames=Object.keys(channels);
 const colorField=name=>'<div class="cube-color-field"><label for="cube-'+name+'">'+channels[name]+' color</label><div>'+
@@ -17,17 +18,44 @@ const colorField=name=>'<div class="cube-color-field"><label for="cube-'+name+'"
 
 export function createCubeShop({root,applyWallet,sound,announce}){
  let wallet,shown=false,ownedOnly=false,busy=false,signature,editor;
- function paintIcon(img){if(root.contains(img))applyCubeFace(img,playerCube(wallet,img.dataset.cubePreview));}
+ let renderer,loading,frame=0,drawing=false;
+ const portraits=new Map(),pending=new Set();
+ const displayCube=cube=>ownsCube(wallet,cube.id)?playerCube(wallet,cube.id):cubeWithColors(cube);
+ function getRenderer(){
+  loading??=import('/cube-preview.js').then(({createCubePortraitRenderer})=>renderer=createCubePortraitRenderer()).catch(()=>null);
+  return loading;
+ }
  const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
   for(const {isIntersecting,target} of entries)if(isIntersecting){
-   viewport.unobserve(target);paintIcon(target);
+   viewport.unobserve(target);if(root.contains(target))pending.add(target);
   }
- },{rootMargin:'100px'}):null;
+  drawSoon();
+ },{rootMargin:'190px'}):null;
+
+ function drawSoon(){
+  if(shown&&!frame&&!drawing&&pending.size)frame=requestAnimationFrame(drawNext);
+ }
+ async function drawNext(){
+  frame=0;if(!shown||!pending.size)return;
+  const image=pending.values().next().value;
+  pending.delete(image);drawing=true;
+  try{
+   const previewRenderer=renderer||await getRenderer();
+   if(!shown||!root.contains(image))return;
+   const cube=displayCube(definitions.get(image.dataset.cubePreview)),key=cubeAppearanceKey(cube);
+   if(!previewRenderer){image.src=await cubeFaceUrl(cube);return;}
+   if(!portraits.has(key)){
+    if(portraits.size>=96)portraits.delete(portraits.keys().next().value);
+    portraits.set(key,previewRenderer.portrait(cube));
+   }
+   image.src=portraits.get(key);image.dataset.sculpted='';
+  }catch{/* Leave the catalog art in place if the preview surface is unavailable. */}
+  finally{drawing=false;drawSoon();}
+ }
 
  function preview(cube,lazy=false){
-  const {primary,secondary,glow,glowEnabled}=cube.palette;
-  const painted=primary!==neutralCubeColors.primary||secondary!==neutralCubeColors.secondary;
-  return '<img src="'+cube.icon+'" alt=""'+(painted?' data-cube-preview="'+cube.id+'"':'')+(glowEnabled?' style="--icon-glow:'+glow+'"':'')+
+  const {glow,glowEnabled}=cube.palette,src=portraits.get(cubeAppearanceKey(cube));
+  return '<img src="'+(src||cube.icon)+'" alt=""'+(src?' data-sculpted':' data-cube-preview="'+cube.id+'"')+(glowEnabled?' style="--icon-glow:'+glow+'"':'')+
    (lazy?' loading="lazy"':'')+' decoding="async">';
  }
  const customizeButton=cube=>'<button type="button" class="cube-customize" data-customize="'+cube.id+'" aria-haspopup="dialog" aria-label="Customize '+cube.name+'">'+ico('paintbrush')+'<span>Customize</span></button>';
@@ -39,7 +67,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   const nextSignature=[cubeAppearanceKey(equipped),owned.map(cube=>cubeAppearanceKey(playerCube(wallet,cube.id))).join(','),wallet.coins,ownedOnly,busy].join('/');
   if(signature===nextSignature)return;
   signature=nextSignature;
-  viewport?.disconnect();
+  viewport?.disconnect();pending.clear();
   root.setAttribute('aria-busy',String(busy));
   const focused=root.contains(document.activeElement)?document.activeElement.dataset:null;
   root.innerHTML='<section class="cube-shop-hero" style="--cube:'+equipped.color+'">'+
@@ -49,7 +77,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    '<div class="cube-catalog-head"><h2>Cube catalog</h2><div class="cube-filters" role="group" aria-label="Filter cubes"><button type="button" data-cube-filter="all" aria-pressed="'+!ownedOnly+'">All cubes</button><button type="button" data-cube-filter="owned" aria-pressed="'+ownedOnly+'">Owned</button></div></div>'+
    '<div class="cube-cards">'+list.map(definition=>{
     const {id}=definition,active=equipped.id===id,has=ownsCube(wallet,id),affordable=wallet.coins>=definition.price;
-    const cube=has?playerCube(wallet,id):cubeWithColors(definition);
+    const cube=displayCube(definition);
     const action=active?'Equipped '+cube.name:has?'Equip '+cube.name:'Buy and equip '+cube.name+' for '+cube.price.toLocaleString('en-US')+' coins';
     return '<article class="cube-card"'+(active?' data-equipped':'')+' style="--cube:'+cube.color+';--rarity:'+cubeRarities[cube.rarity]+'"><div class="cube-art">'+preview(cube,true)+'</div><div class="cube-card-copy"><span>'+cube.rarity+'</span><h3 tabindex="-1">'+cube.name+'</h3>'+
      '<div class="cube-card-actions"><button type="button" data-cube="'+id+'" aria-label="'+action+'" '+(busy||active||!has&&!affordable?'disabled':'')+'>'+
@@ -57,8 +85,9 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    }).join('')+'</div>';
   for(const img of root.querySelectorAll('[data-cube-preview]')){
    if(viewport&&img.loading==='lazy')viewport.observe(img);
-   else paintIcon(img);
+   else pending.add(img);
   }
+  drawSoon();
   if(focused?.cubeFilter)root.querySelector('[data-cube-filter="'+focused.cubeFilter+'"]')?.focus({preventScroll:true});
   else if(focused?.cube&&!busy)focusCube(focused.cube);
  }
@@ -72,36 +101,62 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   const cube=playerCube(wallet,id),dialog=document.createElement('dialog');
   dialog.className='cube-color-dialog';dialog.setAttribute('aria-labelledby','cubeColorTitle');
   dialog.innerHTML='<form><div class="cube-color-heading"><h2 id="cubeColorTitle">Customize '+cube.name+'</h2><button type="button" class="outline" data-close-colors>Close</button></div>'+
-   '<figure class="cube-color-preview"><img alt="'+cube.name+' color preview" decoding="async"></figure>'+
+   '<figure class="cube-color-preview"><div class="cube-color-view"><img alt="'+cube.name+' color preview" decoding="async">'+
+   '<canvas hidden tabindex="0" role="img" aria-label="3D model of '+cube.name+'" aria-describedby="cubeOrbitHelp"></canvas></div>'+
+   '<figcaption id="cubeOrbitHelp" hidden>Drag or use the arrow keys to turn the cube.</figcaption></figure>'+
    '<div class="cube-color-fields">'+colorField('primary')+colorField('secondary')+'</div>'+
    '<section class="cube-glow-settings"><label class="cube-glow-toggle">'+ico('spark')+'<span>Glow</span><input type="checkbox" name="glowEnabled" role="switch"></label>'+
    '<fieldset class="cube-glow-color" data-glow-color aria-label="Glow color" hidden disabled>'+colorField('glow')+'</fieldset></section>'+
    '<p role="status" data-color-status hidden></p><div class="cube-color-actions"><button type="button" class="outline" data-reset-colors>Reset colors</button><button type="submit" data-save-colors>Save colors</button></div></form>';
-  const form=dialog.querySelector('form'),preview=dialog.querySelector('figure'),image=preview.querySelector('img');
+  const form=dialog.querySelector('form'),preview=dialog.querySelector('figure'),image=preview.querySelector('img'),canvas=preview.querySelector('canvas');
   const status=dialog.querySelector('[data-color-status]'),save=dialog.querySelector('[data-save-colors]');
   const fields=colorNames.map(channel=>({channel,text:form.elements.namedItem(channel),picker:form.querySelector('[data-channel="'+channel+'"]')}));
   const glowToggle=form.elements.glowEnabled,glowColor=form.querySelector('[data-glow-color]'),glowField=fields.find(field=>field.channel==='glow');
-  let timer,revision=0,saving=false;
+  let previewFrame=0,saving=false,posed=cube,yaw=.45,pitch=.29,drag;
   const draftColors=()=>readCubeColors({...Object.fromEntries(fields.map(({channel,text})=>[channel,text.value])),glowEnabled:glowToggle.checked});
   const changed=colors=>colors&&(colors.glowEnabled!==cube.palette.glowEnabled||colorNames.some(channel=>colors[channel]!==cube.palette[channel]));
-  function refresh(colors){
-   const appearance=cubeWithColors(cube,colors),stamp=++revision;
-   preview.style.setProperty('--primary',colors.primary);preview.style.setProperty('--secondary',colors.secondary);
-   timer=setTimeout(async()=>{
+  function previewSoon(){
+   if(previewFrame)return;
+   previewFrame=requestAnimationFrame(async()=>{
     try{
-     const url=await cubeFaceUrl(appearance);
-     if(stamp===revision&&dialog.open&&image.getAttribute('src')!==url)image.src=url;
+     const previewRenderer=renderer||await getRenderer();
+     if(!dialog.open)return;
+     if(previewRenderer){
+      previewRenderer.view(canvas,posed,yaw,pitch);
+      canvas.hidden=false;image.hidden=true;preview.querySelector('figcaption').hidden=false;
+     }else{
+      const url=await cubeFaceUrl(posed);if(dialog.open)image.src=url;
+     }
     }catch{/* Keep the previous preview visible. */}
-   },35);
+    finally{previewFrame=0;}
+   });
   }
   function update(){
-   clearTimeout(timer);revision++;
    const colors=draftColors();
    glowColor.hidden=!glowToggle.checked;glowColor.disabled=saving||!glowToggle.checked;
-   image.style.setProperty('--icon-glow',glowToggle.checked?glowField.picker.value:'transparent');
+   preview.style.setProperty('--icon-glow',glowToggle.checked?glowField.picker.value:'transparent');
    save.disabled=saving||!changed(colors);
-   if(colors)refresh(colors);
+   if(colors){
+    posed=cubeWithColors(cube,colors);
+    preview.style.setProperty('--primary',colors.primary);preview.style.setProperty('--secondary',colors.secondary);
+    previewSoon();
+   }
   }
+  function turn(dx,dy){yaw-=dx;pitch=Math.max(-1.08,Math.min(1.08,pitch+dy));previewSoon();}
+  canvas.onpointerdown=event=>{
+   if(event.button!==0)return;
+   canvas.setPointerCapture(event.pointerId);drag={x:event.clientX,y:event.clientY,id:event.pointerId};
+  };
+  canvas.onpointermove=event=>{
+   if(drag?.id!==event.pointerId)return;
+   turn((event.clientX-drag.x)*.013,(event.clientY-drag.y)*.010);
+   drag.x=event.clientX;drag.y=event.clientY;
+  };
+  canvas.onlostpointercapture=()=>{drag=null;};
+  canvas.onkeydown=event=>{
+   const direction={ArrowLeft:[.22,0],ArrowRight:[-.22,0],ArrowUp:[0,.17],ArrowDown:[0,-.17]}[event.key];
+   if(direction){event.preventDefault();turn(...direction);}
+  };
   function fill(colors){
    for(const {channel,text,picker} of fields)text.value=picker.value=colors[channel];
    glowToggle.checked=colors.glowEnabled;
@@ -124,7 +179,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   close.onclick=()=>dialog.close();
   dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()});
   dialog.addEventListener('close',()=>{
-   clearTimeout(timer);dialog.remove();editor=undefined;
+   cancelAnimationFrame(previewFrame);dialog.remove();editor=undefined;
    if(shown)(trigger.isConnected?trigger:root.querySelector('[data-customize="'+id+'"]'))?.focus({preventScroll:true});
   },{once:true});
   form.onsubmit=async event=>{
@@ -173,6 +228,6 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   shown=on;
   if(on){paint();return}
   editor?.close();
-  viewport?.disconnect();signature=undefined;
+  viewport?.disconnect();pending.clear();cancelAnimationFrame(frame);frame=0;signature=undefined;
  },setWallet(next){wallet=next;paint()}};
 }

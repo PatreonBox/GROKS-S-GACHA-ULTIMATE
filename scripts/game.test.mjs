@@ -48,6 +48,7 @@ import {paintIconPixels} from '../web/cube-appearance.js';
 import {iconKitShapes} from '../web/icon-kit-data.js';
 import {kingdomCreators} from '../server/kingdom-creator-catalog.mjs';
 import {buildDrillAvatar} from '../client/drill-avatar.js';
+import {cubeSculpture} from '../client/cube-sculptures.js';
 import {createGeometry} from '../web/scene-gl.js';
 
 const origin='https://game.example';
@@ -262,7 +263,7 @@ test('cube colors and the optional glow are saved per cube and shown on public K
  assert.deepEqual((await showcase()).cubeColors,{...savedPalette,...otherPalette,glowEnabled:false});
 });
 
-test('the supplied cube kit has complete geometry and independent palette channels',async()=>{
+test('the supplied cube kit has carved reliefs and independent palette channels',async()=>{
  const stock=cubeCatalog;
  assert.equal(stock.length,53);
  assert.equal(new Set(stock.map(cube=>cube.id)).size,stock.length);
@@ -276,14 +277,24 @@ test('the supplied cube kit has complete geometry and independent palette channe
   assert(fs.existsSync(new URL('../web/icon-kit/'+kit+'.png',import.meta.url)));
   assert(fs.existsSync(new URL('../web/cube-faces/kit-'+kit+'.webp',import.meta.url)));
  }
+ const thickness=new Set();
  for(const cube of [...stock.map(cube=>cubeWithColors(cube)),...guests]){
-  const {mesh}=await buildDrillAvatar(cube,createGeometry(),{width:120,height:120});
-  assert(mesh.opaque.data.length>0&&mesh.textured.data.length>0,cube.kit);
-  assert(mesh.textured.data.every(Number.isFinite),cube.kit);
+  const sculpted=cubeSculpture(cube),{position,normal,color}=sculpted.geometry.attributes;
+  const frontLevels=new Set();
+  for(let vertex=0;vertex<position.count;vertex++){
+   const z=position.getZ(vertex);
+   if(z>sculpted.depth/2+.02)frontLevels.add(Math.round(z*1000));
+  }
+  assert(frontLevels.size>=2&&normal.array.every(Number.isFinite)&&color.array.every(Number.isFinite),cube.kit);
+  thickness.add(sculpted.depth);
+  sculpted.geometry.dispose();sculpted.material.dispose();
+  const {mesh}=await buildDrillAvatar(cube,createGeometry());
+  assert(mesh.opaque.data.length>0&&mesh.opaque.data.every(Number.isFinite),cube.kit);
   assert.equal(mesh.glow,undefined);
  }
+ assert.ok(thickness.size>=5);
  const glowing=cubeWithColors(stock[0],{...neutralCubeColors,glowEnabled:true});
- const {mesh}=await buildDrillAvatar(glowing,createGeometry(),{width:120,height:120},{width:148,height:148});
+ const {mesh}=await buildDrillAvatar(glowing,createGeometry(),{width:148,height:148});
  assert(mesh.glow.data.length>0&&mesh.glow.data.every(Number.isFinite));
  assert.deepEqual(cubeWithColors(stock[0]).palette,neutralCubeColors);
  const mask=Uint8ClampedArray.of(255,0,0,255,0,255,0,255,0,0,17,188);
