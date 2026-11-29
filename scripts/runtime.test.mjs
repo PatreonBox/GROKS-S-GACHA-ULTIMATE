@@ -23,7 +23,7 @@ import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
 import {replayTidalVideo} from '../web/game-replay.js';
-import {keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
+import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
 import {breakwaterCourse,breakwaterRadius,breakwaterSawY,stepBreakwaterWave,sweepBreakwaterPolygon} from '../web/breakwater-course.js';
 import worker from '../dist/server/index.js';
@@ -60,6 +60,22 @@ test('Wave trail retains corners from beyond the left edge to the current positi
  assert.deepEqual(points.filter(([x])=>x>=left),[
   [1700,0],[1750,50],[1800,0],[1850,50],[1900,0],[1950,50],[2000,0]
  ]);
+});
+
+test('The flat wave uses its sprite and the equipped cube colors carry through the trail',()=>{
+ const sprite={width:102,height:82};
+ const skin={color:'#ffffff',palette:{primary:'#ec5a94',secondary:'#5cf2d0',glow:'#a88bff',glowEnabled:true}};
+ const drawn=[],path=[],strokes=[];
+ const ctx={save(){},restore(){},translate(){},rotate(){},scale(){},beginPath(){},
+  drawImage(...args){drawn.push(args)},moveTo(...point){path.push(point)},lineTo(...point){path.push(point)},
+  stroke(){strokes.push([this.strokeStyle,this.shadowBlur])},globalAlpha:1};
+ drawWave(ctx,{x:304,y:250,angle:-Math.PI/4,skin,scale:1,sprite});
+ assert.equal(drawn[0][0],sprite);
+ assert.equal(drawn[0][3],46);
+ assert.equal(ctx.shadowColor,skin.palette.glow);
+ drawWaveTrail(ctx,[[0,30],[15,45]],{skin,scale:1,scroll:5,tip:[30,30]});
+ assert.deepEqual(path,[[0,30],[15,45],[30,30]]);
+ assert.deepEqual(strokes,[[skin.palette.primary,9],[skin.palette.secondary,0]]);
 });
 
 test('Wave controls work from the HUD and release only after every held input ends',t=>{
@@ -931,14 +947,15 @@ test('owner-only access and hidden player rankings can be lifted without changin
   assert.equal(opened.headers.get('Cache-Control'),'private, no-store');
   assert.match(await opened.text(),/id="gameMain"/);
   assert.equal((await read('/app.js',ownerSession)).status,200);
-  assert.equal((await (await read('/api/game',ownerSession)).json()).playerLeaderboardHidden,true);
-  assert.equal((await read('/api/players',ownerSession)).status,404);
+  const board=await read('/api/players',ownerSession);
+  assert.equal(board.status,200);
+  assert.deepEqual(await board.json(),{rows:[],playerLeaderboardHidden:true,canPost:false});
   assert.equal((await read('/api/players?player='+playerId,ownerSession)).status,404);
 
   await stop(child);
   child=await launch(port,volume,clientId,{...variables,GAME_OWNER_ONLY:'0'});
   assert.equal((await (await read('/api/game',memberSession)).json()).wallet.coins,432);
-  assert.equal((await read('/api/players',memberSession)).status,404);
+  assert.deepEqual((await (await read('/api/players',memberSession)).json()).rows,[]);
   const {profile}=await (await read('/api/game?view=profile',memberSession)).json();
   assert.equal(profile.rank,null);
   assert.equal(profile.rankHidden,true);

@@ -9,6 +9,7 @@ const power=row=>'<strong title="'+full(row.power)+' power">'+stat(row.power)+'<
 const player=row=>esc(row.alias)+(row.mine?' <small class="rank-you">You</small>':'');
 const entry=row=>' type="button" data-ranked-profile="'+esc(row.id)+'" aria-haspopup="dialog" aria-label="View '+esc(row.alias)+'’s profile"';
 const emptyRanks='<p class="rank-empty">Player rankings will appear here as players start collecting cards.</p>';
+const emptyBoard='<p class="rank-empty">No players to show.</p>';
 function table(rows){
  return '<table><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Level</th><th scope="col">Power</th></tr></thead><tbody>'+
   rows.map(row=>'<tr'+(row.mine?' class="mine"':'')+'><td class="rank-place" data-place="'+row.place+'">#'+full(row.place)+
@@ -40,7 +41,12 @@ export function playerBoard(spotlight,standings,localCover){
  }
  function paintRanks(){
   if(!rankings||dialog.open)return;
-  const {rows,privateProfile,legacyProgress}=rankings;
+  const {rows,privateProfile,legacyProgress,playerLeaderboardHidden}=rankings;
+  if(playerLeaderboardHidden){
+   render(spotlight,emptyBoard);
+   render(panel,table([])+emptyBoard);
+   return;
+  }
   render(spotlight,rows.length?rows.slice(0,3).map(row=>'<button class="podrow rank-row ranked-entry"'+entry(row)+'><span class="rank-place" data-place="'+row.place+'">#'+row.place+'</span>'+avatar(row)+
    '<span class="podname"><strong>'+player(row)+'</strong><small>Level '+row.level+'</small></span>'+
    '<span class="rank-power">'+power(row)+'<small>Power</small></span></button>').join(''):emptyRanks);
@@ -50,12 +56,13 @@ export function playerBoard(spotlight,standings,localCover){
  async function load(){
   if(!rankings)for(const slot of [panel,spotlight])slot.setAttribute('aria-busy','true');
   reload.setAttribute('aria-busy','true');
-  let message='Updates every 30 seconds';
+  let message;
   try{
    const data=await getPlayers();
    if(!Array.isArray(data.rows))throw Error('Rankings unavailable');
    rankings=data;
    paintRanks();
+   message=data.playerLeaderboardHidden?'':'Updates every 30 seconds';
    status.title='Last checked '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
   }catch{
    if(!rankings)for(const slot of [panel,spotlight])render(slot,'<p class="rank-empty">Player rankings could not load.</p>');

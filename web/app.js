@@ -30,7 +30,7 @@ const author=r=>r[2]||(+r[3]>0?'Player '+r[3]:'Creator unlisted');
 function stored(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const raw=stored('gdlb.bookmarks',[]),saved=new Map((Array.isArray(raw)?raw:[]).filter(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])).map(r=>[r[0],r]));
-let activeTier='extreme',playerLeaderboardHidden=false;
+let activeTier='extreme';
 const playerRanks=()=>section==='leaderboard'&&activeTier==='players';
 const isStarList=()=>section==='stars';
 const isExtremeList=()=>section==='demons'&&activeTier==='extreme';
@@ -115,17 +115,13 @@ function drawTierNav() {
 }
 const baseSorts=[['downloads','Most downloaded'],['likes','Most liked'],['newest','Newest ID'],['tier','Difficulty tier']];
 function setSection(route){
- let selected=readRoute(route);
- if(playerLeaderboardHidden&&selected.section==='leaderboard'&&selected.tier==='players'){
-  history.replaceState(history.state,'','#leaderboard');
-  selected=readRoute('leaderboard');
- }
+ const selected=readRoute(route);
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
  section=selected.section;activeTier=selected.tier;
  clearTimeout(timer);
  document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===section);if(b.dataset.tab===section)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  $('showcase').hidden=section!=='leaderboard'||playerRanks();drawTierNav();
- ranks.show(!playerLeaderboardHidden&&section==='leaderboard'?(playerRanks()?'full':'spotlight'):null);
+ ranks.show(section==='leaderboard'?(playerRanks()?'full':'spotlight'):null);
  archiveRefresh.schedule();demonRefresh.schedule();
  const inArcade=['gacha','battle','kingdom','trading','progression'].includes(section);
  document.querySelector('.board').hidden=inArcade||playerRanks();
@@ -394,8 +390,6 @@ async function start(){
  try{
   const session=await gameSession();
   if(session.banned||session.requiresSignIn&&!session.signedIn)return;
-  playerLeaderboardHidden=Boolean(session.playerLeaderboardHidden);
-  $('playerPodium').hidden=playerLeaderboardHidden;
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
   setGuideProgress(session.wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
   guides=createSectionGuides($('gameGuide'));

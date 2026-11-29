@@ -5,7 +5,6 @@ const outerBody=[[23,0],[-12,17],[-17,16],[-10,0],[-17,-16],[-12,-17]];
 const outerPoints=[...outerTail,...outerBody];
 const miniScale=.62;
 export const waveIconScale=.59;
-export const tidalIconScale=.72;
 export const waveBurstDuration=.32;
 
 function accent(color){
@@ -16,6 +15,12 @@ function accent(color){
   accents.set(color,'#'+value.join(''));
  }
  return accents.get(color);
+}
+
+export function wavePalette(skin){
+ const palette=skin?.palette;
+ const primary=palette?.primary??skin?.color??defaultColor;
+ return {primary,secondary:palette?.secondary??skin?.secondaryColor??accent(primary),glow:palette?.glowEnabled?palette.glow:null};
 }
 
 export const waveRise=(speed,held,mini=false)=>(held?-1:1)*speed*(mini?2:1);
@@ -47,21 +52,26 @@ function polygon(ctx,points,color){
  ctx.closePath();ctx.fillStyle=color;ctx.fill();
 }
 
-export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=waveIconScale}){
- const primary=skin?.color??defaultColor,secondary=skin?.secondaryColor??accent(primary);
+export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=waveIconScale,sprite}){
+ const {primary,secondary,glow}=wavePalette(skin);
  const size=scale*(mini?miniScale:1);
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);
- polygon(ctx,outerTail,'#071120');
- polygon(ctx,[[-7,-7],[-17,-8],[-13,0],[-17,8],[-7,7],[-2,0]],secondary);
- polygon(ctx,outerBody,'#071120');
- polygon(ctx,[[18,0],[-11,13],[-6,0],[-11,-13]],primary);
- polygon(ctx,[[18,0],[-11,-13],[-8,-7],[1,-3]],secondary);
+ if(glow){ctx.shadowColor=glow;ctx.shadowBlur=10*size;}
+ if(sprite?.width){
+  const width=46,height=width*sprite.height/sprite.width;
+  ctx.drawImage(sprite,-width/2,-height/2,width,height);
+ }else{
+  polygon(ctx,outerTail,'#071120');
+  polygon(ctx,[[-7,-7],[-17,-8],[-13,0],[-17,8],[-7,7],[-2,0]],secondary);
+  polygon(ctx,outerBody,'#071120');
+  polygon(ctx,[[18,0],[-11,13],[-6,0],[-11,-13]],primary);
+ }
  ctx.restore();
 }
 
 export function drawWaveTrail(ctx,points,{skin,mini=false,faded=false,scale=waveIconScale,scroll=0,tip}={}){
  if(points.length<2&&(!points.length||!tip))return;
- const primary=skin?.color??defaultColor,secondary=skin?.secondaryColor??accent(primary);
+ const {primary,secondary,glow}=wavePalette(skin);
  const width=scale*(mini?4.2:7.4);
  const start=points[0][0],length=(tip||points.at(-1))[0]-start;
  function ink(color){
@@ -76,15 +86,17 @@ export function drawWaveTrail(ctx,points,{skin,mini=false,faded=false,scale=wave
  ctx.beginPath();ctx.moveTo(...points[0]);
  for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
  if(tip)ctx.lineTo(...tip);
+ if(glow){ctx.shadowColor=glow;ctx.shadowBlur=9*scale;}
  ctx.strokeStyle=ink(primary);ctx.lineWidth=width;ctx.stroke();
+ ctx.shadowBlur=0;
  ctx.strokeStyle=ink(secondary);ctx.lineWidth=width*.45;ctx.stroke();
  ctx.restore();
 }
 
-export function drawWaveBurst(ctx,{x,y,age,mini=false,skin,scale=waveIconScale,reduced=false}){
- if(age<0||age>=waveBurstDuration)return;
- const progress=age/waveBurstDuration,alpha=1-progress,size=scale*(mini?miniScale:1);
- const primary=skin?.color??defaultColor,secondary=skin?.secondaryColor??accent(primary);
+export function drawWaveBurst(ctx,{x,y,age,mini=false,skin,scale=waveIconScale,reduced=false,duration=waveBurstDuration}){
+ if(age<0||age>=duration)return;
+ const progress=age/duration,alpha=1-progress,size=scale*(mini?miniScale:1);
+ const {primary,secondary}=wavePalette(skin);
  ctx.save();
  ctx.translate(x,y);
  ctx.scale(size,size);

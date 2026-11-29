@@ -443,7 +443,6 @@ export function gameRoutes(readJson,hasArt){
    const admin=Boolean(adminOwner&&owner===adminOwner);
    const account={signedIn:Boolean(owner),accountSignIn:Boolean(accountProvider),accountProvider,requiresSignIn};
    if(admin)account.admin=true;
-   if(env.playerLeaderboardHidden)account.playerLeaderboardHidden=true;
    if(env.discordProfile)account.playerProfile=env.discordProfile;
    if(requiresSignIn&&!env.discordUser){
     if(initial)return json(account);
@@ -453,7 +452,10 @@ export function gameRoutes(readJson,hasArt){
     if(initial)return json({...account,banned:true,error:banMessage});
     reject(banMessage,403,{banned:true});
    }
-   if(env.playerLeaderboardHidden&&url.pathname==='/api/players')reject('Player rankings are temporarily hidden.',404);
+   if(env.playerLeaderboardHidden&&url.pathname==='/api/players'){
+    if(request.method==='GET'&&!url.searchParams.has('player'))return json({rows:[],playerLeaderboardHidden:true,canPost:false});
+    reject('Player rankings are temporarily hidden.',404);
+   }
    if(isReport){
     if(!env.discordUser)reject('Sign in to report a bug.',401);
     if(!env.submitBugReport)reject('Bug reports are temporarily unavailable.',503);
