@@ -3,12 +3,13 @@ import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
 export const endlessDuration=300;
-export const remixPhysicsVersion=5;
+export const remixPhysicsVersion=6;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
 const BALL_RADIUS=12,BALL_GRAVITY=1600;
 const bTrackSeconds=23.952;
-const bloodbathBlock=30,bloodbathGap=bloodbathBlock*1.2;
+const bloodbathBlock=30,bloodbathGateGap=bloodbathBlock*1.2;
 const bloodbathCenters=[139,104,147,91,133,171,128,158,108,146,95,130,168,119,153];
+const bloodbathTerraces=[134,122,104,96,112,139,160,170,150,124,105,94,114,136,127];
 const limboShip={mode:'ship',pattern:[.39,.61,.43,.65,.39,.61],duration:undefined};
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 
@@ -103,7 +104,7 @@ function bloodbathChamber(course,gates,from,to){
  course.hazards=tunnelWalls(course.tunnel);
  course.gates=gates.map(gate=>{
   const {x,index}=gate,y=bloodbathCenters[index%bloodbathCenters.length];
-  const half=bloodbathBlock,top=y-bloodbathGap/2,bottom=y+bloodbathGap/2;
+  const half=bloodbathBlock,top=y-bloodbathGateGap/2,bottom=y+bloodbathGateGap/2;
   const topTeeth=index%3!==1,bottomTeeth=index%3!==0, toothHeight=bloodbathBlock*.5;
   const roof=top-(topTeeth?toothHeight:0),floor=bottom+(bottomTeeth?toothHeight:0);
   course.hazards.push(
@@ -113,15 +114,29 @@ function bloodbathChamber(course,gates,from,to){
    if(topTeeth)course.hazards.push(spike(edge,roof,toothHeight,bloodbathBlock,true));
    if(bottomTeeth)course.hazards.push(spike(edge,floor,toothHeight,bloodbathBlock));
   }
-  return {...gate,y,gap:bloodbathGap};
+  return {...gate,y,gap:bloodbathGateGap};
  });
 }
 
-function bloodbathFlight(seconds){
+function bloodbathLayout(course,gates,from,to,version){
+ if(version<6){bloodbathChamber(course,gates,from,to);return;}
+ const node=(x,y)=>({x,top:y-bloodbathBlock,bottom:y+bloodbathBlock});
+ course.gates=gates.map(gate=>({...gate,y:bloodbathTerraces[gate.index%bloodbathTerraces.length]}));
+ // Matching floor and ceiling bends keep two blocks of space even between terraces.
+ course.tunnel=[
+  node(from,course.gates[0].y),
+  ...course.gates.flatMap(({x,y})=>[node(x-60,y),node(x+60,y)]),
+  node(to,course.gates.at(-1).y)
+ ];
+ course.hazards=tunnelWalls(course.tunnel);
+}
+
+function bloodbathFlight(seconds,version){
  const speed=266,end=speed*seconds;
  const course={mode:'ship',speed,end,orbs:[],gaps:[]};
- const gates=bloodbathCenters.map((_,index)=>({x:416+index*275,index}));
- bloodbathChamber(course,gates,0,end+VIEW_WIDTH);
+ const centers=version<6?bloodbathCenters:bloodbathTerraces;
+ const gates=centers.map((_,index)=>({x:416+index*275,index}));
+ bloodbathLayout(course,gates,0,end+VIEW_WIDTH,version);
  return course;
 }
 
@@ -210,7 +225,7 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
   course=version>=4?limboFlight(remix):tunnelCourse(version<3?{...remix,...limboShip}:{...remix,duration:legacyLimboApproachSeconds},legacy);
  }else if(remix.mark==='DRAIN'){
   const previous=cubeCourse({...remix,mode:'cube'},legacy);
-  course=version<5?previous:bloodbathFlight(previous.end/previous.speed+8);
+  course=version<5?previous:bloodbathFlight(previous.end/previous.speed+8,version);
  }else if(remix.mark==='HIVE'&&version>=4)course=beeFlight(remix);
  else if(remix.mode==='ball')course=version>=4?ballCourse(remix):cubeCourse({...remix,mode:'cube'},legacy);
  else if(remix.mark==='99%')course=funkCourse();
@@ -245,7 +260,7 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
   const gates=Array.from({length:last-first+1},(_,i)=>gate(first+i));
   course.hazards=[];course.firstGate=first;
   if(bloodbath){
-   bloodbathChamber(course,gates,begin,tail);
+   bloodbathLayout(course,gates,begin,tail,version);
   }else if(ball){
    course.gates=gates;
    ballChamber(course,gates,begin,tail);

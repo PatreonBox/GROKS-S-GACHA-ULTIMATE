@@ -14,7 +14,7 @@ import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js'
 import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
 import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
 import {drillStep,activeDrillGate,makeDrill,stepDrill} from '../web/drill-physics.js';
-import {seededRandom,drillInput,replayEndlessRemix} from '../web/game-replay.js';
+import {seededRandom,drillInput,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix,remixes} from '../web/remixes.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
@@ -1906,30 +1906,53 @@ test('The Nightmare ball flips between surfaces and clears its original arcade c
  assert.equal(flips,course.gates.length);
 });
 
-test('Bloodbath is a clearable ship course with block-and-spike gaps and eight extra seconds',()=>{
- const remix=findRemix(10565740),course=makeCourse(remix),old=makeCourse(remix,{version:4});
+test('Bloodbath keeps two blocks of clearance through every turn and replays a full ship clear',()=>{
+ const remix=findRemix(10565740),course=makeCourse(remix),old=makeCourse(remix,{version:4}),gated=makeCourse(remix,{version:5});
  assert.equal(course.mode,'ship');
  assert.equal(old.mode,'cube');
  assert.equal(course.end/course.speed-old.end/old.speed,8);
- assert.ok(course.hazards.some(hazard=>hazard.kind==='block'));
- assert.ok(course.hazards.some(hazard=>hazard.kind==='spike'));
- assert.ok(course.gates.every(gate=>gate.gap===1.2*30));
- assert.equal(createEndlessCourse(remix,42).mode,'ship');
+ assert.equal(course.end,gated.end);
+ assert.ok(gated.hazards.some(hazard=>hazard.kind==='block'));
+ assert.ok(gated.hazards.some(hazard=>hazard.kind==='spike'));
+ assert.ok(gated.gates.every(gate=>gate.gap===1.2*30));
+ function checkClearance(route){
+  const begin=route.tunnel[0].x,end=route.tunnel.at(-1).x;
+  for(let x=begin;x<end;x+=11){
+   const {top,bottom}=tunnelAt(route,x);
+   assert.ok(Math.abs(bottom-top-60)<1e-10,`Passage changes width at ${x}`);
+  }
+  assert.ok(route.hazards.every(({kind})=>kind==='roof'||kind==='bank'));
+ }
+ checkClearance(course);
+ assert.ok(Math.max(...course.tunnel.map(node=>node.top))>Math.min(...course.tunnel.map(node=>node.bottom)));
+ const between=(course.gates[0].x+course.gates[1].x)/2,{top,bottom}=tunnelAt(course,between);
+ for(const y of [top+1,bottom-1]){
+  const crash=newAttempt(course,between);crash.y=y;
+  assert.equal(advanceRunner(crash,course,remix,STEP),'crash');
+ }
+ const endless=createEndlessCourse(remix,42),boundary=endless.gates[10].x;
+ assert.equal(endless.mode,'ship');
  assert.equal(createEndlessCourse(remix,42,4).mode,'cube');
- const first=course.gates[0],crash=newAttempt(course,first.x-15);
- crash.y=first.y-first.gap/2-12;
- assert.equal(advanceRunner(crash,course,remix,STEP),'crash');
- const ship=newAttempt(course);
+ assert.ok(createEndlessCourse(remix,42,5).gates.every(gate=>gate.gap===1.2*30));
+ const shared=tunnelAt(endless,boundary+130);
+ checkClearance(endless);
+ endless.ensure(boundary);
+ assert.ok(endless.firstGate>0);
+ assert.deepEqual(tunnelAt(endless,boundary+130),shared);
+ checkClearance(endless);
+ const ship=newAttempt(course),trace=[];
  let outcome,ticks=0;
  do{
-  if(ticks%5===0){
-   const gate=course.gates.find(gate=>ship.x<gate.x+39);
-   ship.held=ship.y+ship.vy*.15>(gate?.y??130)+(ship.held?-4.5:4.5);
+  if(ticks%20===0){
+   const {top,bottom}=tunnelAt(course,ship.x+70);
+   const held=ship.y+ship.vy*.22>(top+bottom)/2+(ship.held?-2:2);
+   if(held!==ship.held){ship.held=held;trace.push([ticks,'held',held]);}
   }
   outcome=advanceRunner(ship,course,remix,STEP);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
  assert.ok(Math.abs(ship.time-course.end/course.speed)<STEP);
+ assert.equal(replayRemix(remix,{version:6,start:0},{ticks,trace},19000),100);
 });
 
 test('Retired arcade courses stay out of the list without erasing their saved completion',async()=>{
