@@ -57,7 +57,8 @@ export function softwareRendererFor(input){
   const {matrix,width,height}=view,{projection,points,color,uv:sourceUV}=item;
   const p=points.map(point=>project(matrix,width,height,...point));
   if(p.some(q=>!q))return;
-  for(const indices of [[0,1,2],[0,2,3]]){
+  const pieces=p.length===3?[[0,1,2]]:[[0,1,2],[0,2,3]];
+  for(const indices of pieces){
    const pts=indices.map(n=>p[n]);
    const uv=indices.map(n=>sourceUV[n].map(value=>value*p[n][3]));
    batch.push({p:pts,uv,texture:projection,r:color[0],g:color[1],b:color[2],alpha:color[3],depth:areaKey(pts)});

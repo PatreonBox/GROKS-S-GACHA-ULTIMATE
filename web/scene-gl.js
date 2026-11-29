@@ -64,8 +64,8 @@ function createStream(){
 
 export function createGeometry(){
  const opaque=createStream(),translucent=createStream(),pictures=[];
- let revision=0,glow;
- function reset(){opaque.clear();translucent.clear();glow?.clear();pictures.length=0;revision++}
+ let revision=0,glow,face;
+ function reset(){opaque.clear();translucent.clear();glow?.clear();face?.clear();pictures.length=0;revision++}
  function surface(points,color,options={}){
   if(points.length<3)return;
   const rgbaColor=rgba(color),a=clamp((options.alpha??1)*rgbaColor[3]);
@@ -122,13 +122,13 @@ export function createGeometry(){
  function picture(projection,points,color='#ffffff',uv=fullUV){
   if(projection)pictures.push({projection,points,color:rgba(color),uv});
  }
- function glowTriangle(points,uv){
-  glow??=createStream();
+ function textureTriangle(points,uv,isGlow=false){
+  const stream=isGlow?(glow??=createStream()):(face??=createStream());
   const white=[1,1,1,1];
-  for(let i=0;i<3;i++)glow.vertex(points[i],white,uv[i][0],uv[i][1]);
+  for(let i=0;i<3;i++)stream.vertex(points[i],white,uv[i][0],uv[i][1]);
  }
- return {reset,box,pyramid,ring,beam,surface,picture,glowTriangle,opaque,translucent,pictures,
-  get glow(){return glow},get revision(){return revision}};
+ return {reset,box,pyramid,ring,beam,surface,picture,textureTriangle,opaque,translucent,pictures,
+  get face(){return face},get glow(){return glow},get revision(){return revision}};
 }
 
 export function orientation(pitch=0,yaw=0,zoom=1){
@@ -247,12 +247,12 @@ function webGLRendererFor(canvas){
  }
  function textureFace(item){
   const {projection,points,color,uv}=item;
-  const ids=[0,1,2,0,2,3];
-  for(let i=0;i<6;i++){
+  const ids=points.length===3?[0,1,2]:[0,1,2,0,2,3];
+  for(let i=0;i<ids.length;i++){
    const at=i*stride,k=ids[i];quad.set(points[k],at);quad.set(color,at+3);quad.set(uv[k],at+7);
   }
   gl.bindTexture(gl.TEXTURE_2D,projection);
-  gl.bufferData(gl.ARRAY_BUFFER,quad,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,6);
+  gl.bufferData(gl.ARRAY_BUFFER,quad,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,ids.length);
  }
  function render(matrix,meshes,clear=[0,0,0,0],floor,actor){
   if(disposed||gl.isContextLost())return false;
@@ -265,6 +265,10 @@ function webGLRendererFor(canvas){
   if(actor){
    gl.uniformMatrix4fv(perspective,false,actor.matrix);
    geometryStream(actor.mesh,'opaque');
+   if(actor.faceTexture){
+    gl.uniform1i(hasPhoto,1);gl.bindTexture(gl.TEXTURE_2D,actor.faceTexture);
+    geometryStream(actor.mesh,'face');
+   }
    if(actor.glowTexture){
     gl.uniform1i(hasPhoto,1);gl.bindTexture(gl.TEXTURE_2D,actor.glowTexture);gl.depthMask(false);
     geometryStream(actor.mesh,'glow');gl.depthMask(true);

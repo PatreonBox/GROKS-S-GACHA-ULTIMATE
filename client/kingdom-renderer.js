@@ -90,7 +90,7 @@ function drawingContext(canvas,mode,attributes){
  try{return canvas.getContext(mode,attributes);}catch{return null;}
 }
 
-function mappedTriangle(ctx,img,uv,a,b,c){
+function mappedTriangle(ctx,img,uv,a,b,c,joinEdges){
  if(!img?.width||!img.height||img.complete===false)return;
  const x0=uv[0].x*img.width,y0=(1-uv[0].y)*img.height;
  const s=uv[1].x*img.width-x0,t=(1-uv[1].y)*img.height-y0;
@@ -98,6 +98,16 @@ function mappedTriangle(ctx,img,uv,a,b,c){
  if(Math.abs(det)<.001)return;
  const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
  const xx=(dx*v-ex*t)/det,yx=(dy*v-ey*t)/det,xy=(ex*s-dx*u)/det,yy=(ey*s-dy*u)/det;
+ if(joinEdges){
+  // A narrow overlap prevents the antialiased Canvas clips from showing the
+  // backdrop through shared edges. Keep the UV transform tied to the vertices.
+  const side=Math.sign(dx*ey-dy*ex)*.65;
+  const ab=side/(Math.hypot(dx,dy)||1),bc=side/(Math.hypot(ex-dx,ey-dy)||1),ca=side/(Math.hypot(ex,ey)||1);
+  const abX=dy*ab,abY=-dx*ab,bcX=(ey-dy)*bc,bcY=(dx-ex)*bc,caX=-ey*ca,caY=ex*ca;
+  ctx.beginPath();ctx.moveTo(a.x+abX,a.y+abY);ctx.lineTo(b.x+abX,b.y+abY);
+  ctx.lineTo(b.x+bcX,b.y+bcY);ctx.lineTo(c.x+bcX,c.y+bcY);
+  ctx.lineTo(c.x+caX,c.y+caY);ctx.lineTo(a.x+caX,a.y+caY);ctx.closePath();
+ }
  ctx.save();ctx.clip();ctx.transform(xx,yx,xy,yy,a.x-xx*x0-xy*y0,a.y-yx*x0-yy*y0);
  ctx.drawImage(img,0,0);ctx.restore();
 }
@@ -161,7 +171,7 @@ function canvasRenderer(canvas,ctx){
    if(!m.isMeshBasicMaterial)paint.multiplyScalar(.61+.55*Math.max(0,face.normalModel.dot(sun)));
    const map=m.uniforms?.colorDisplay?tube(m):m.userData.cpuTexture?m.map?.image:null;
    if(!map||!m.transparent){ctx.fillStyle=paint.getStyle();ctx.fill();}
-   if(map)mappedTriangle(ctx,map,face.uvs,a,b,c);
+   if(map)mappedTriangle(ctx,map,face.uvs,a,b,c,m.userData.cubeFace);
   }
   ctx.globalAlpha=1;
  }

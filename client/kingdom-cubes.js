@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {cubeAppearanceKey} from '../web/cube-catalog.js';
-import {cubeGlowCanvas,cubeGlowPadding} from '../web/cube-appearance.js';
+import {cubeFaceCanvas,cubeGlowCanvas,cubeGlowPadding} from '../web/cube-appearance.js';
+import {cubeFaceProfile} from './cube-face-surface.js';
 import {cubeSculpture} from './cube-sculptures.js';
 
 function setMap(material,canvas){
@@ -24,18 +25,34 @@ function addGlow(model,canvas,width,height,centerY,depth){
  model.add(new THREE.Mesh(front,halo),new THREE.Mesh(back,halo));
 }
 
-export function makeKingdomCube(cube,glowing){
- const model=new THREE.Group(),{geometry,material,width,height,centerY,depth}=cubeSculpture(cube);
+export function makeKingdomCube(cube,{glowCanvas,faceCanvas}={}){
+ const model=new THREE.Group(),{geometry,material,faceGeometry,width,height,centerY,depth}=cubeSculpture(cube);
  const body=new THREE.Mesh(geometry,material);
  body.castShadow=true;body.receiveShadow=true;
  model.name=cube.name;model.add(body);
+ if(faceGeometry){
+  const finish=new THREE.MeshStandardMaterial({color:cube.color,roughness:.75,metalness:.01,transparent:true,alphaTest:.27});
+  finish.userData.cpuTexture=true;
+  finish.userData.cubeFace=true;
+  const face=new THREE.Mesh(faceGeometry,finish);
+  face.castShadow=true;model.add(face);
+  let live=true;
+  finish.addEventListener('dispose',()=>{live=false;});
+  if(faceCanvas)setMap(finish,faceCanvas);
+  else cubeFaceCanvas(cube).then(canvas=>{if(live)setMap(finish,canvas);}).catch(()=>{});
+ }
  if(cube.palette?.glowEnabled){
   let live=true;
   material.addEventListener('dispose',()=>{live=false;});
-  if(glowing)addGlow(model,glowing,width,height,centerY,depth);
+  if(glowCanvas)addGlow(model,glowCanvas,width,height,centerY,depth);
   else cubeGlowCanvas(cube).then(canvas=>{if(live&&canvas)addGlow(model,canvas,width,height,centerY,depth);}).catch(()=>{});
  }
  return model;
+}
+
+export async function cubeSurfaceCanvases(cube){
+ const [faceCanvas,glowCanvas]=await Promise.all([cubeFaceProfile(cube.kit)?cubeFaceCanvas(cube):null,cubeGlowCanvas(cube)]);
+ return {faceCanvas,glowCanvas};
 }
 
 export function disposeCubeModel(model){

@@ -46,8 +46,9 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    if(!previewRenderer){image.src=await cubeFaceUrl(cube);return;}
    if(!portraits.has(key)){
     if(portraits.size>=96)portraits.delete(portraits.keys().next().value);
-    portraits.set(key,previewRenderer.portrait(cube));
+    portraits.set(key,await previewRenderer.portrait(cube));
    }
+   if(!shown||!root.contains(image))return;
    image.src=portraits.get(key);image.dataset.sculpted='';
   }catch{/* Leave the catalog art in place if the preview surface is unavailable. */}
   finally{drawing=false;drawSoon();}
@@ -118,17 +119,23 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   function previewSoon(){
    if(previewFrame)return;
    previewFrame=requestAnimationFrame(async()=>{
+    let pose,looking;
     try{
      const previewRenderer=renderer||await getRenderer();
      if(!dialog.open)return;
+     pose=posed;looking=[yaw,pitch];
      if(previewRenderer){
-      previewRenderer.view(canvas,posed,yaw,pitch);
+      await previewRenderer.view(canvas,pose,...looking);
+      if(!dialog.open)return;
       canvas.hidden=false;image.hidden=true;preview.querySelector('figcaption').hidden=false;
      }else{
       const url=await cubeFaceUrl(posed);if(dialog.open)image.src=url;
      }
     }catch{/* Keep the previous preview visible. */}
-    finally{previewFrame=0;}
+    finally{
+     previewFrame=0;
+     if(dialog.open&&pose&&(pose!==posed||looking[0]!==yaw||looking[1]!==pitch))previewSoon();
+    }
    });
   }
   function update(){

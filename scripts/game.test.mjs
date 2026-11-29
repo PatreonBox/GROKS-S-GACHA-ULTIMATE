@@ -263,7 +263,7 @@ test('cube colors and the optional glow are saved per cube and shown on public K
  assert.deepEqual((await showcase()).cubeColors,{...savedPalette,...otherPalette,glowEnabled:false});
 });
 
-test('the supplied cube kit has carved reliefs and independent palette channels',async()=>{
+test('the supplied cube kit has sculpted faces, painted details and independent palette channels',async()=>{
  const stock=cubeCatalog;
  assert.equal(stock.length,53);
  assert.equal(new Set(stock.map(cube=>cube.id)).size,stock.length);
@@ -278,23 +278,35 @@ test('the supplied cube kit has carved reliefs and independent palette channels'
   assert(fs.existsSync(new URL('../web/cube-faces/kit-'+kit+'.webp',import.meta.url)));
  }
  const thickness=new Set();
+ const illustratedKits=new Set(['98','107','109','115','127','159','240','268','296','371','458']);
  for(const cube of [...stock.map(cube=>cubeWithColors(cube)),...guests]){
-  const sculpted=cubeSculpture(cube),{position,normal,color}=sculpted.geometry.attributes;
+  const {geometry,faceGeometry,material,depth,width,height,centerY}=cubeSculpture(cube);
+  const {position,normal,uv}=(faceGeometry||geometry).attributes;
   const frontLevels=new Set();
+  if(illustratedKits.has(cube.kit))assert(faceGeometry,cube.kit);
   for(let vertex=0;vertex<position.count;vertex++){
    const z=position.getZ(vertex);
-   if(z>sculpted.depth/2+.02)frontLevels.add(Math.round(z*1000));
+   if(z>(faceGeometry?0:depth/2+.02))frontLevels.add(Math.round(z*1000));
+   if(uv){
+    assert(Math.abs(uv.getX(vertex)-(position.getX(vertex)/width+.5))<.000005,cube.kit);
+    assert(Math.abs(uv.getY(vertex)-((position.getY(vertex)-centerY)/height+.5))<.000005,cube.kit);
+   }
   }
-  assert(frontLevels.size>=2&&normal.array.every(Number.isFinite)&&color.array.every(Number.isFinite),cube.kit);
-  thickness.add(sculpted.depth);
-  sculpted.geometry.dispose();sculpted.material.dispose();
-  const {mesh}=await buildDrillAvatar(cube,createGeometry());
+  assert(frontLevels.size>=2&&normal.array.every(Number.isFinite)&&geometry.attributes.color.array.every(Number.isFinite),cube.kit);
+  if(cube.kit==='98')assert(Math.max(...frontLevels)/1000-depth/2<.06,'the cat markings stay close to the body');
+  thickness.add(depth);
+  geometry.dispose();material.dispose();faceGeometry?.dispose();
+  const faceCanvas=faceGeometry?{width:120,height:120}:null;
+  const {mesh}=await buildDrillAvatar(cube,createGeometry(),{faceCanvas,glowCanvas:null});
   assert(mesh.opaque.data.length>0&&mesh.opaque.data.every(Number.isFinite),cube.kit);
+  assert.equal(Boolean(mesh.face),Boolean(faceGeometry),cube.kit);
+  if(mesh.face)assert(mesh.face.data.length>0&&mesh.face.data.every(Number.isFinite),cube.kit);
   assert.equal(mesh.glow,undefined);
  }
  assert.ok(thickness.size>=5);
- const glowing=cubeWithColors(stock[0],{...neutralCubeColors,glowEnabled:true});
- const {mesh}=await buildDrillAvatar(glowing,createGeometry(),{width:148,height:148});
+ const glowing=cubeWithColors(stock.find(cube=>cube.kit==='98'),{...neutralCubeColors,glowEnabled:true});
+ const {mesh}=await buildDrillAvatar(glowing,createGeometry(),{faceCanvas:{width:120,height:120},glowCanvas:{width:148,height:148}});
+ assert(mesh.face.data.length>0);
  assert(mesh.glow.data.length>0&&mesh.glow.data.every(Number.isFinite));
  assert.deepEqual(cubeWithColors(stock[0]).palette,neutralCubeColors);
  const mask=Uint8ClampedArray.of(255,0,0,255,0,255,0,255,0,0,17,188);
