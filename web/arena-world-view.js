@@ -94,7 +94,7 @@ export function createArenaViewport(){
   gateY=arenaPoint(world.querySelector('.versus'),world).y;
   slots=[...world.querySelectorAll('.arena-slot')].map(element=>{
    const button=element.querySelector('.fighter'),body=element.querySelector('.arena-card-body');
-   const center=arenaPoint(element,world);
+   const center=arenaPoint(body,world);
    return {...center,body,button,w:body.offsetWidth,h:body.offsetHeight,
     tint:getComputedStyle(element).getPropertyValue('--unit').trim(),team:button.dataset.unit.split('-')[0],
     selected:button.classList.contains('acting')||button.classList.contains('targeted'),down:button.classList.contains('down')};

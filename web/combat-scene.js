@@ -63,6 +63,12 @@ export function attackTiming(event,reduced){
  return {duration:Math.round(duration*tempo),at,windup,impact};
 }
 
+export function combatWindup(event,impactMs){
+ if(event.signature&&impactMs>=1360&&(event.cinematic||event.visual))return 'windupCinematic';
+ if(event.signature&&impactMs>=560)return 'windupSignature';
+ return moveArts[event.art]?.shape==='projectile'?'windupProjectile':'windupMelee';
+}
+
 function arenaProjection(field,world){
  const css=getComputedStyle(field),transform=getComputedStyle(world).transform;
  const model=new DOMMatrixReadOnly(transform==='none'?undefined:transform);

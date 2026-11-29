@@ -3,7 +3,8 @@ import {armyChapters,armySeries,findArmySeries,seriesCleared,seriesUnlocked,seri
 import {stat} from './card-economy.js';
 import {difficulties,readCollection,pool} from './pack-engine.js';
 import {armyLimit,armySpeed,armyMaps,armyBackdrops,backdropSource,armyFrame,armyStats,mixedSquad,makeArmyBattle,stepArmy} from './army-battle.js';
-import {createArmyWorld} from './army-world.js';
+import {armyCameraPitch,createArmyWorld} from './army-world.js';
+import {combatWindup} from './combat-scene.js';
 import {skillsFor} from './card-skills.js';
 import {ico} from './icons.js';
 import {battleNavigation} from './battle-navigation.js';
@@ -20,8 +21,8 @@ const money=(kind,n)=>{
 };
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 const timeText=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
-const defaultPitch=.94,turn=Math.PI*2;
-const wrapYaw=angle=>((angle+Math.PI)%turn+turn)%turn-Math.PI;
+const panKeys={KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+const panDirections={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
 
 export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet,rewards}){
  let open=false,world=null,frame=0,readId=0,poolId=0;
@@ -29,11 +30,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  let trilogy=armySeries[0],lastTrilogy=trilogy,seriesQuery='',starterOnly=false,seriesBackdrop=null,skirmishTier=1;
  let battle=null,phase='setup',countdown=0,accumulator=0,clock=0,renderAt=-1,previous=0,drag=null;
  let casts=[],bursts=[],recentMove='',nextMove=0,lastStats=-1,slotsStamp='',cueTime=new Map();
- let payoutState='',receipt=null,hovered=null,pinned=null,cursor=null,callouts=[],skyX,skyY;
- const view={zoom:1,x:0,y:0,yaw:0,pitch:defaultPitch};
+ let payoutState='',receipt=null,hovered=null,pinned=null,cursor=null,callouts=[];
+ const view={zoom:1,x:0,y:0};
  const camera={...view};
- const cameraDrift={yaw:0,pitch:0};
- const pointers=new Map();
+ const pointers=new Map(),heldKeys=new Set();
  let pinch=null;
  const currentChapter=()=>trilogy?.stages[chapter]||armyChapters[chapter];
  const progress=(wallet,i)=>trilogy?seriesCleared(wallet,trilogy.key,i):chapterCleared(wallet,tier,i);
@@ -62,17 +62,18 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<label>Choose a trilogy<select data-army-series-select></select></label><button class="outline" data-army-act="starters" aria-pressed="false" title="Show runs through Easy Demon">Starter trilogies</button></div>'+
   '<div class="army-series-info" data-army-series-info></div><div class="army-chapters" data-army-chapters role="group" aria-label="Trilogy levels"></div></section>'+
   '<div class="army-layout"><section class="army-stage" aria-label="Army battlefield">'+
-  '<div class="army-field" data-army-field tabindex="0" aria-label="3D battlefield. Drag or use the arrow keys to orbit. Pinch, scroll, or use plus and minus to zoom."><div class="army-field-head"><div><small data-army-chapter-name></small><h2 data-army-mapname></h2></div><span class="army-timer" data-army-time>0:00</span></div>'+
+  '<div class="army-field" data-army-field tabindex="0" aria-label="3D battlefield. Drag or use WASD or the arrow keys to pan. Pinch or use plus and minus to zoom."><div class="army-field-head"><div><small data-army-chapter-name></small><h2 data-army-mapname></h2></div><span class="army-timer" data-army-time>0:00</span></div>'+
   '<div class="army-floaters" data-army-floaters aria-hidden="true"></div>'+
   '<div class="army-inspect" data-army-inspect hidden></div>'+
   '<div class="army-score" data-army-score></div><div class="army-countdown" data-army-count aria-live="polite" hidden></div>'+
   '<div class="army-outcome" data-army-result role="status" hidden></div></div>'+
   '<div class="army-strip"><div class="army-feed" data-army-feed></div><div class="army-camera" role="group" aria-label="Army camera">'+
-  '<button class="iconbtn" type="button" data-army-act="left" title="Orbit left" aria-label="Orbit left">'+ico('left')+'</button>'+
-  '<button class="iconbtn" type="button" data-army-act="up" title="Tilt higher" aria-label="Tilt higher">'+ico('down')+'</button>'+
-  '<button class="iconbtn" type="button" data-army-act="reset" title="Reset camera" aria-label="Reset camera">'+ico('camera')+'</button>'+
-  '<button class="iconbtn" type="button" data-army-act="down" title="Tilt lower" aria-label="Tilt lower">'+ico('down')+'</button>'+
-  '<button class="iconbtn" type="button" data-army-act="right" title="Orbit right" aria-label="Orbit right">'+ico('right')+'</button>'+
+  '<small class="army-camera-hint">Drag or use WASD to pan</small>'+
+  '<button class="iconbtn" type="button" data-army-act="left" title="Pan left" aria-label="Pan left">'+ico('left')+'</button>'+
+  '<button class="iconbtn" type="button" data-army-act="up" title="Pan up" aria-label="Pan up">'+ico('down')+'</button>'+
+  '<button class="iconbtn" type="button" data-army-act="down" title="Pan down" aria-label="Pan down">'+ico('down')+'</button>'+
+  '<button class="iconbtn" type="button" data-army-act="right" title="Pan right" aria-label="Pan right">'+ico('right')+'</button>'+
+  '<button class="iconbtn" type="button" data-army-act="reset" title="Center camera" aria-label="Center camera">'+ico('camera')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="zoom-out" title="Zoom out" aria-label="Zoom out">'+ico('zoomOut')+'</button>'+
   '<output data-army-zoom aria-label="Camera zoom">100%</output>'+
   '<button class="iconbtn" type="button" data-army-act="zoom-in" title="Zoom in" aria-label="Zoom in">'+ico('zoomIn')+'</button></div></div>'+
@@ -269,7 +270,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const left=battle?.teams[0]||[],right=battle?.teams[1]||[];
   el('time').textContent=timeText(time/armySpeed);
   el('score').innerHTML=tally(left,0)+tally(right,1);
-  const feed=recentMove||(phase==='setup'?(ready&&loaded?(currentChapter().tactic?.name||currentChapter().count+' rivals')+' · Drag to orbit':'Preparing the arena…'):'Armies advancing');
+  const feed=recentMove||(phase==='setup'?(ready&&loaded?(currentChapter().tactic?.name||currentChapter().count+' rivals'):'Preparing the arena…'):'Armies advancing');
   const feedEl=el('feed');if(feedEl.textContent!==feed)feedEl.textContent=feed;
   if(phase!=='setup'){
    const lists=[left,right].map((units,side)=>
@@ -343,20 +344,20 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   else sound.play(status==='won'?'victory':status==='lost'?'loss':'guard',{level:.85});
   credit(battle);
  }
- function play(cue,unit,level,duration=.10){
+ function play(cue,unit,level,duration=.10,fallback=null){
   const time=battle.time;
   if(time-(cueTime.get(cue)??-1)<duration)return;
   cueTime.set(cue,time);
-  sound.play(cue,{level,pan:unit?Math.max(-.6,Math.min(.6,unit.x/740)):0,seed:unit?.kit.seed});
+  const options={level,pan:unit?Math.max(-.6,Math.min(.6,unit.x/740)):0,seed:unit?.kit.seed};
+  if(!fallback||!sound.playCombatSupport(cue,options))sound.play(fallback||cue,options);
  }
  function collect(events){
   for(const event of events){
    const {kind,unit,target,cast}=event,at=battle.time;
    if(kind==='cast'){
     casts.push(cast);
-    if(cast.event.melee)play('armyRush',cast.unit,cast.event.signature?.61:.41,.17);
+    play(combatWindup(cast.event,cast.length*cast.timing.at*1000),cast.unit,cast.event.signature?.57:.40,.17,'sweep');
     if(cast.event.signature){
-     play(cast.timing.windup||'battleWind',cast.unit,.53,.24);
      if(at>=nextMove){
       recentMove=cast.unit.name+' · '+cast.event.name.replace(cast.unit.name+' · ','');
       nextMove=at+.75;
@@ -376,6 +377,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
       nextMove=at+.72;
      }
     }
+   }else if(kind==='shield'||kind==='heal'){
+    play(kind,unit,.69,.16,kind==='shield'?'guard':'heal');
    }else if(kind==='miss'){
     play('armyEvade',target,.44,.19);
    }else if(kind==='tactic'){
@@ -425,42 +428,22 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   hovered=unit;
   el('field').classList.toggle('has-card-hover',Boolean(unit));
  }
- function zoomTo(level,subject=null){
+ function zoomTo(level){
   view.zoom=clamp(level,.82,2.6);
-  if(view.zoom<=1){
-   view.x=view.y=0;
-  }else if(subject?.hp){
-   const share=1-1/view.zoom;
-   view.x=subject.x*share;view.y=subject.y*share;
-  }
   el('zoom').textContent=Math.round(view.zoom*100)+'%';
   root.querySelector('[data-army-act="zoom-out"]').disabled=view.zoom<=.82;
   root.querySelector('[data-army-act="zoom-in"]').disabled=view.zoom>=2.6;
   renderAt=-1;
  }
- function orbit(yaw,pitch){
-  view.yaw=wrapYaw(yaw);view.pitch=clamp(pitch,.31,1.37);
-  renderAt=-1;
+ function panTo(x,y){
+  view.x=clamp(x,-500,500);
+  view.y=clamp(y,-armyMaps[arena].depth,armyMaps[arena].depth);
  }
- function resetCamera(){orbit(0,defaultPitch);zoomTo(1)}
- function moveCamera(x,y,heading=view.yaw){
-  const c=Math.cos(heading),s=Math.sin(heading);
-  return [x*c+y*s,y*c-x*s];
- }
- function paintCamera(field,dt){
+ function panBy(x,y,distance){panTo(view.x+x*distance/view.zoom,view.y+y*distance/(view.zoom*Math.cos(armyCameraPitch)));}
+ function paintCamera(dt){
   const blend=reduced.matches?1:1-Math.exp(-Math.max(dt,1/60)*14);
   const approach=(value,destination)=>Math.abs(value-destination)<.0001?destination:value+(destination-value)*blend;
-  const canDrift=cursor&&!drag&&!pinch&&!reduced.matches;
-  const targetYaw=canDrift?cursor.driftX*.14:0,targetPitch=canDrift?-cursor.driftY*.10:0;
-  cameraDrift.yaw=approach(cameraDrift.yaw,targetYaw);
-  cameraDrift.pitch=approach(cameraDrift.pitch,targetPitch);
-  const yawTarget=wrapYaw(view.yaw+cameraDrift.yaw),deltaYaw=wrapYaw(yawTarget-camera.yaw);
-  camera.yaw=Math.abs(deltaYaw)<.0001?yawTarget:wrapYaw(camera.yaw+deltaYaw*blend);
-  camera.pitch=approach(camera.pitch,clamp(view.pitch+cameraDrift.pitch,.31,1.37));
   for(const axis of ['zoom','x','y'])camera[axis]=approach(camera[axis],view[axis]);
-  const x=(Math.sin(camera.yaw)*6).toFixed(1)+'%',y=((camera.pitch-defaultPitch)*13).toFixed(1)+'%';
-  if(skyX!==x){skyX=x;field.style.setProperty('--army-sky-x',x)}
-  if(skyY!==y){skyY=y;field.style.setProperty('--army-sky-y',y)}
  }
  function addCallout(event){
   if(reduced.matches)return;
@@ -493,6 +476,11 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   frame=requestAnimationFrame(tick);
   const dt=previous?Math.min(.24,(now-previous)/1000):0;previous=now;
   if(document.hidden)return;
+  if(heldKeys.size){
+   const directions=new Set([...heldKeys].map(key=>panKeys[key]));
+   const x=Number(directions.has('right'))-Number(directions.has('left')),y=Number(directions.has('down'))-Number(directions.has('up'));
+   panBy(x,y,275*Math.min(dt,.05)/Math.max(1,Math.hypot(x,y)));
+  }
   if(phase!=='paused')clock+=dt;
   if(phase==='countdown'){
    countdown-=dt;
@@ -515,7 +503,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const refresh=world?.software?phase==='live'?1/24:1/15:phase==='live'?1/60:1/27;
   if(world&&now/1000-renderAt>=refresh){
    const field=el('field');
-   paintCamera(field,renderAt<0?dt:Math.min(.24,now/1000-renderAt));
+   paintCamera(renderAt<0?dt:Math.min(.24,now/1000-renderAt));
    renderAt=now/1000;
    world.render({key:arena,map:armyMaps[arena],backdrop:field.dataset.backdrop,teams:battle?.teams||[[],[]],time:clock,casts,bursts,view:camera,
     selected:pinned||hovered,reduced:reduced.matches});
@@ -534,39 +522,33 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y);
   };
   field.addEventListener('wheel',e=>{
+   if(document.activeElement!==field&&!e.ctrlKey)return;
    const next=clamp(view.zoom*Math.exp(-e.deltaY*.002),.82,2.6);
    if(next===view.zoom)return;
    e.preventDefault();
-   zoomTo(next,pinned||pickAt(e.clientX,e.clientY,2));
+   zoomTo(next);
   },{passive:false});
   field.addEventListener('pointerdown',e=>{
    if(e.button!==0)return;
+   field.focus({preventScroll:true});
    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
    field.setPointerCapture(e.pointerId);
    if(pointers.size===2){pinch={distance:span(),zoom:view.zoom};drag=null;return}
    if(pointers.size>2)return;
-   drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch,viewX:view.x,viewY:view.y,moved:false,pan:e.shiftKey};
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,viewX:view.x,viewY:view.y,moved:false};
   });
   field.addEventListener('pointermove',e=>{
-   if(e.pointerType==='mouse'){
-    const bounds=field.getBoundingClientRect();
-    cursor={x:e.clientX,y:e.clientY,driftX:clamp((e.clientX-bounds.left)/bounds.width*2-1,-1,1),
-     driftY:clamp((e.clientY-bounds.top)/bounds.height*2-1,-1,1)};
-   }
+   if(e.pointerType==='mouse')cursor={x:e.clientX,y:e.clientY};
    if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
    if(pinch&&pointers.size>=2){
-    zoomTo(pinch.zoom*span()/Math.max(12,pinch.distance),pinned);return;
+    zoomTo(pinch.zoom*span()/Math.max(12,pinch.distance));return;
    }
    if(e.pointerId!==drag?.id){peekAtCursor();return}
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
    if(!drag.moved&&Math.hypot(dx,dy)<6)return;
    drag.moved=true;
-   if(drag.pan&&view.zoom>1){
-    const speed=1240/Math.max(1,field.clientWidth*view.zoom);
-    const [x,y]=moveCamera(-dx*speed,-dy*speed*1.3,drag.yaw);
-    view.x=clamp(drag.viewX+x,-500,500);view.y=clamp(drag.viewY+y,-200,200);
-   }else orbit(drag.yaw+dx*.009,drag.pitch+dy*.004);
-   renderAt=-1;
+   const speed=1240/Math.max(1,field.clientWidth*view.zoom);
+   panTo(drag.viewX-dx*speed,drag.viewY-dy*speed/Math.cos(armyCameraPitch));
   });
   function lift(e){
    const wasPinch=pinch;
@@ -582,10 +564,15 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   for(const event of ['pointerup','pointercancel','lostpointercapture'])field.addEventListener(event,lift);
   field.addEventListener('pointerleave',()=>{cursor=null;hovered=null;showInspector(pinned)});
   field.addEventListener('keydown',e=>{
-   const controls={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Home:'reset','+':'zoom-in','=':'zoom-in','-':'zoom-out'};
-   const control=controls[e.key];if(!control||e.altKey||e.ctrlKey||e.metaKey)return;
-   e.preventDefault();cameraAction(control);
+   if(e.altKey||e.ctrlKey||e.metaKey)return;
+   const control=panKeys[e.code]||{Home:'reset','+':'zoom-in','=':'zoom-in','-':'zoom-out'}[e.key];
+   if(!control)return;
+   e.preventDefault();
+   if(panKeys[e.code])heldKeys.add(e.code);
+   if(!e.repeat)cameraAction(control);
   });
+  field.addEventListener('keyup',e=>heldKeys.delete(e.code));
+  field.addEventListener('blur',()=>heldKeys.clear());
   root.addEventListener('click',e=>{
    const button=e.target.closest('button');if(!button||!open)return;
    sound.unlock();
@@ -653,16 +640,13 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    }
    sound.play('select');mapControls();
   }});
-  document.addEventListener('visibilitychange',()=>{previous=0});
+  document.addEventListener('visibilitychange',()=>{previous=0;heldKeys.clear()});
  }
  function cameraAction(control){
+  if(panDirections[control]){panBy(...panDirections[control],62);return;}
   switch(control){
-   case 'left':orbit(view.yaw-.28,view.pitch);break;
-   case 'right':orbit(view.yaw+.28,view.pitch);break;
-   case 'up':orbit(view.yaw,view.pitch-.15);break;
-   case 'down':orbit(view.yaw,view.pitch+.15);break;
-   case 'reset':resetCamera();break;
-   case 'zoom-in':zoomTo(view.zoom*1.23,pinned||hovered);break;
+   case 'reset':panTo(0,0);zoomTo(1);break;
+   case 'zoom-in':zoomTo(view.zoom*1.23);break;
    case 'zoom-out':zoomTo(view.zoom/1.23);break;
   }
  }
@@ -671,11 +655,11 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(open===on)return;
   open=on;root.hidden=!on;
   if(!on){
-   cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop();return;
+   cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop();return;
   }
   if(!built){root.innerHTML=markup();bind();listSeries();built=true}
   el('mode-links').innerHTML=battleNavigation('army',playerProgress(getWallet()?.playerXp).level);
-  sound.preload();speaker();world=createArmyWorld(el('field'),coverSource);
+  sound.preload();sound.preloadCombatSupport();speaker();world=createArmyWorld(el('field'),coverSource);
   if(world){
    previous=0;renderAt=-1;frame=requestAnimationFrame(tick);
   }else message('The 3D renderer could not start in this browser.');

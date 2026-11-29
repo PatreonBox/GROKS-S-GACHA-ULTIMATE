@@ -10,6 +10,7 @@ const levels=['#b3dddb','#8ddfff','#a8ee9e','#f8d472','#ff966b','#ff89c6','#b6a0
 const limit=(n,a=0,b=1)=>Math.max(a,Math.min(n,b));
 const mix=(a,b,q)=>a+(b-a)*q;
 const bright={light:1};
+export const armyCameraPitch=.94;
 
 const themes={
  'ultraviolet-shoals':['#101d46','#263657','#465d9e','#226e97','#59d7ed','#6f76f5','crystal'],
@@ -294,22 +295,22 @@ export function createArmyWorld(container,coverSource){
   const width=container.clientWidth,height=container.clientHeight;
   if(!width||!height)return;
   const software=draw.kind==='software';
-  const {yaw,pitch,zoom}=view,stamp=[width,height,yaw,pitch,zoom,view.x,view.y,draw.kind].join('|');
+  const {zoom,x,y}=view,stamp=[key,width,height,zoom,x,y,draw.kind].join('|');
   if(cameraStamp!==stamp){
    viewWidth=width;viewHeight=height;cameraStamp=stamp;
    const dpr=software?Math.min(.94,680/width):Math.min(1.75,window.devicePixelRatio||1);
    const w=width<525?1160:1240,h=w*height/width;
    const pixelsX=Math.round(width*dpr),pixelsY=Math.round(height*dpr);
    if(draw.canvas.width!==pixelsX||draw.canvas.height!==pixelsY){draw.canvas.width=pixelsX;draw.canvas.height=pixelsY}
-   const widthAlongView=Math.abs(Math.sin(yaw))*1160+Math.abs(Math.cos(yaw))*(map.depth+68)*2;
-   const framing=Math.min(1,h*.81/(widthAlongView*Math.cos(pitch)+92));
-   rotation=armyOrbit(pitch,yaw,zoom*framing);
-   projection=viewMatrix({width:w,height:h,origin:[view.x,view.y,18],center:[w*.5,h*.57],vanish:[w*.5,h*.42],lens:1760,rot:rotation});
+   const projectedDepth=(map.depth+68)*2*Math.cos(armyCameraPitch);
+   const framing=Math.min(1,h*.81/(projectedDepth+92));
+   rotation=armyOrbit(armyCameraPitch,0,zoom*framing);
+   projection=viewMatrix({width:w,height:h,origin:[x,y,18],center:[w*.5,h*.57],vanish:[w*.5,h*.42],lens:1760,rot:rotation});
   }
   cards.reset();effects.reset();targets.clear();
   const scale=width<525?1.25:1.08;
   for(const unit of teams.flat().sort((a,b)=>a.y-b.y)){
-   const quad=standingCard(cards,unit,reduced?Math.max(unit.downAt+.72,time):time,texture,labelTexture,scale,unit===selected,yaw);
+   const quad=standingCard(cards,unit,reduced?Math.max(unit.downAt+.72,time):time,texture,labelTexture,scale,unit===selected,0);
    if(!quad)continue;
    const projected=quad.map(project);
    if(projected.every(Boolean))targets.set(unit,{quad:projected,depth:projected[0].depth,

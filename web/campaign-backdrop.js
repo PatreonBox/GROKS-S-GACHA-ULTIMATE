@@ -1,7 +1,6 @@
 const clipsByCaptain=new Map([
  [6508283,'retray'],
- // The supplied Crystal clip is alternate scenery for Dark Paradise.
- [11280109,'crystal'],
+ [11280109,'dream-signal'],
  [110044659,'rage-quit'],
  [26949498,'spooky-light'],
  [27319926,'through-time'],

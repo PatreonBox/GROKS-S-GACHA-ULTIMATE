@@ -57,18 +57,29 @@ export function intentView(b,actor,target,enc){
  return '<div class="live-intent '+(intent.charged?'is-charged':'')+'"><div class="intent-glyph">'+moveArt(intent.art)+'</div><div class="intent-copy"><small>'+(intent.charged?'Charged enemy cast':'Enemy intent')+'</small><strong>'+enc(name)+'</strong><span>'+enc(from.name)+(intent.staggered?' is recovering':' targets <b>'+enc(to.name)+'</b>')+'</span></div><div class="intent-answer"><span data-brief="'+enc(brief)+'">'+enc(reply)+'</span><button class="outline" data-aim-caster '+(target===intent.index?'disabled':'')+'>'+(target===intent.index?'Caster targeted':'Target caster')+'</button></div></div>';
 }
 
-export function ordersView(b,actor,target,enc){
- const moves=commands(b,actor,target),victim=b.enemies[target],ally=b.allies[actor],orb=liveOrb(victim,b.seq);
+export function ordersView(b,actor,target,enc,objectives=[]){
+ const active=b.status==='active',moves=active?commands(b,actor,target):[],victim=b.enemies[target],ally=b.allies[actor],orb=liveOrb(victim,b.seq);
  const forecast=moves.map(m=>{
   const f=m.preview;
-  const outcome=f?(f.stopsCast?'Enemy cast prevented.':'Enemy reply deals about '+stat(f.incoming)+' total HP damage.')+(f.injuries?' An ally may fall.':''):m.reason+'.';
+  const response=f?.stopsCast?'Cast stopped':f?.incoming?'Enemy reply ≈ '+stat(f.incoming)+' damage':'No enemy damage';
+  const outcome=f?[(f.dealt?'Deals ≈ '+stat(f.dealt)+' damage':''),response,f.injuries?'Ally at risk':''].filter(Boolean).join(' · '):m.reason;
   return '<li><b>'+m.label+' · '+enc(m.name)+'</b><span>'+enc(m.detail)+'</span><small>'+enc(outcome)+'</small></li>';
  }).join('');
  const rules=Object.values(linkOrbs).map(o=>'<li style="--orb:'+o.color+'"><i class="mini-orb"></i><b>'+o.name+'</b> '+o.rule+'.</li>').join('');
  const log=b.log.length?'<ol class="turn-history">'+b.log.map(x=>'<li>'+enc(x)+'</li>').join('')+'</ol>':'<p>No turns played yet.</p>';
  const passive=b.allies.some(u=>u.hp&&u.id===execution.id)?'<p class="steal-rule"><b>'+execution.name+'</b> '+enc(execution.rule)+'</p>':'';
  const warned=b.enemies.some(u=>u.hp&&u.id===execution.id)?'<p class="steal-rule"><b>Enemy Kill Steal</b> KILLSTEALER executes an ally left below 20% HP.</p>':'';
- return '<dialog class="orders-sheet" aria-label="Battle tactics"><div class="orders-head"><h2>Battle tactics</h2><button class="outline" data-close-orders>Close</button></div><p><b>'+enc(ally.name)+'</b> against <b>'+enc(victim.name)+'</b></p><ul class="move-details">'+forecast+'</ul>'+passive+warned+'<h3>Jump orb links</h3><p>Attack to prime an enemy for two turns. Land a different teammate’s signature on that enemy to add 35% ATK damage and trigger the orb. Another basic attack replaces the orb.</p><ul class="orb-rules">'+rules+'</ul><p>'+(orb?'Selected target holds the '+linkOrbs[orb.role].name.toLowerCase()+'. ':'')+'Tap a standing teammate to relay before committing. A relay takes three turns to recharge.</p><details><summary>Battle log · '+b.seq+' turns</summary>'+log+'</details><div class="orders-tools"><button class="outline" data-inspect-actor>Inspect ally</button><button class="outline" data-inspect-target>Inspect target</button><button class="outline" data-retreat>Retreat</button></div></dialog>';
+ const tactics=active?'<section data-orders-panel="tactics" id="ordersTactics" hidden>'+
+  (objectives.length?'<p class="order-objectives"><b>Stage objectives</b> · '+enc(objectives.join(' · '))+'</p>':'')+
+  '<h3>'+enc(ally.name)+' → '+enc(victim.name)+'</h3><ul class="move-details">'+forecast+'</ul>'+passive+warned+
+  '<h3>Jump orb links</h3><p>Attack to prime an enemy for two turns. Land a different teammate’s signature on that enemy to add 35% ATK damage and trigger the orb. Another basic attack replaces the orb.</p>'+
+  '<ul class="orb-rules">'+rules+'</ul><p>'+(orb?'The selected target holds the '+linkOrbs[orb.role].name.toLowerCase()+'. ':'')+'Relay to a standing teammate before committing. Relays take three turns to recharge.</p></section>':'';
+ return '<dialog class="orders-sheet battle-orders" aria-labelledby="battleOrdersTitle">'+
+  '<header class="orders-head"><h2 id="battleOrdersTitle">'+(active?'Tactics &amp; log':'Battle log')+'</h2><button type="button" class="outline" data-close-orders>Close</button></header>'+
+  (active?'<nav class="order-tabs" aria-label="Battle notes">'+
+   '<button type="button" class="outline" data-orders-pane="log" aria-controls="ordersLog" aria-pressed="true">Battle log · '+b.seq+'</button>'+
+   '<button type="button" class="outline" data-orders-pane="tactics" aria-controls="ordersTactics" aria-pressed="false">Tactics</button></nav>':'')+
+  '<div class="orders-body"><section data-orders-panel="log" id="ordersLog"><p>'+b.seq+' '+(b.seq===1?'turn':'turns')+' played</p>'+log+'</section>'+tactics+'</div></dialog>';
 }
 
 export function techniqueView(b,actor,enc){

@@ -68,15 +68,16 @@ export const sectionGuides={
  ]},
  'battle-campaign':{title:'Battle campaign',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Build a squad of four','Choose four different cards from your collection. Start at the earliest unlocked campaign stage.'],
-  ['Plan your moves','Read enemy intent. Basic attacks build charge. Spend it on signature moves or interrupt a dangerous cast.'],
+  ['Plan your moves','Select a card to inspect its stats and attacks. Use Target or Relay beneath it, and check Tactics & log for damage estimates and enemy intent.'],
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
  'battle-arenas':{title:'Battle arenas',art:'/assets/faces/demon-hard.webp',steps:[
   ['Choose a difficulty','Equip four cards and choose an arena. Stronger opponents award more coins.'],
-  ['Watch enemy intent','Tap a rival to target it. Build charge with attacks and use signatures, interrupts, and cover at the right moment.']
+  ['Watch enemy intent','Use Target beneath a rival or select the card to inspect it. Build charge with attacks and use signatures, interrupts, and cover at the right moment.']
  ]},
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Deploy up to ten units','Pick a map, difficulty, and squad. You can deploy duplicate levels when you own enough copies.'],
+  ['Move the camera','Drag the battlefield or use WASD to pan. Use the on-screen buttons to zoom or center the view.'],
   ['Fight in real time','Units move and use their own skills after you start. Pick a trilogy and clear its stages to earn rewards.']
  ]},
  'training-zone':{title:'Training zone',art:'/assets/training/portal-cyan.webp',steps:[
