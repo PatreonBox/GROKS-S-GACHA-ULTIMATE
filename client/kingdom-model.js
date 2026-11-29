@@ -130,6 +130,7 @@ export function makeKingdomTrail(){
  });
  texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=4;
  const finish=material('#ffffff',{map:texture,vertexColors:true,side:THREE.DoubleSide,transparent:true,depthWrite:false});
+ finish.userData.cpuColor=new THREE.Color('#c6b88e');
  const mesh=new THREE.Mesh(new THREE.BufferGeometry(),finish);
  mesh.receiveShadow=true;
  function render(legs,preview=false){

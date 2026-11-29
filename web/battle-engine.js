@@ -154,8 +154,10 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const incoming=Math.max(0,Math.round(raw)),shieldable=Math.round(incoming*(1-(extra.pierce||0)));
   const absorbed=Math.min(u.shield||0,shieldable);
   u.shield=(u.shield||0)-absorbed;
-  const amount=Math.min(u.hp,incoming-absorbed);u.hp-=amount;
-  emit(extra.kind,side,index,amount,{...extra,absorbed,shield:u.shield});
+  const rawDamage=incoming-absorbed,amount=Math.min(u.hp,rawDamage);u.hp-=amount;
+  // Campaign impact sounds can distinguish an overkill from a normal finishing blow.
+  const overflow=b.campaign&&rawDamage>amount?{rawDamage}:{};
+  emit(extra.kind,side,index,amount,{...extra,...overflow,absorbed,shield:u.shield});
   const source=b[attackingSide][extra.from],credit=source?{sourceId:source.id,sourceName:source.name}:{};
   if(!u.hp){
    if(side==='enemies'){

@@ -73,6 +73,9 @@ export const campaignStages=chapters.flatMap((chapter,index)=>{
    turns:chapter.turns-slot};
  });
 });
+const chapterKeyRewards=[2,2,2,3,4,5,5,5,6,10];
+export const campaignKeyReward=stage=>stage?.number===30?30:(chapterKeyRewards[stage?.tier-1]??0);
+export const campaignStageLabel=stage=>({Easy:'Part I',Medium:'Part II',Hard:'Part III'})[stage.variant];
 const stagesById=new Map(campaignStages.map(stage=>[stage.id,stage]));
 
 // Keep each battle's original rates. Integer ratios avoid losing whole coins to rounding.
@@ -144,6 +147,7 @@ export function settleCampaignClear(w,b,survivors){
  const clearPrize=first?campaignFirstCoins(stage,version):0;
  const masteryPrize=mastered?campaignMasterCoins(stage,first,version):0;
  record.clearPrize=first?clearPrize:prior.clearPrize??campaignFirstCoins(stage,record.firstVersion);
+ if(prior?.demonKeys!==undefined)record.demonKeys=prior.demonKeys;
  if(masteryPrize)record.masteryPrize=masteryPrize;
  else if(prior?.masteryPrize!==undefined)record.masteryPrize=prior.masteryPrize;
  w.campaign[b.campaign]=record;

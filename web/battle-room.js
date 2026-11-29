@@ -5,10 +5,11 @@ import {impossibleCategory} from './impossible-cards.js';
 import {bestFinish,finishClass} from './card-finishes.js';
 import {difficulties,cardCategories,readCollection,feedLevelCard} from './pack-engine.js';
 import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,startLimboFinale,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,tacticDescription,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
-import {campaignStages,stageFor,stageCleared,stageUnlocked,stageRules} from './campaign.js';
+import {campaignStages,campaignStageLabel,stageFor,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
+import {createCampaignBackdrop} from './campaign-backdrop.js';
 import {ico,ratingLabel} from './icons.js';
 import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './arena-console.js';
 
@@ -50,6 +51,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let playerLevel=0;
  const bountyTickets=new Map(),camera={flat:true};
  let clearTicket=null,arenaViewport;
+ const campaignBackdrop=createCampaignBackdrop({sound,coverSource});
  const mutedBtn=()=>'<button type="button" data-bsound aria-label="Battle audio" title="'+(sound.enabled?'Mute battle audio':'Enable battle audio')+'" aria-pressed="'+sound.enabled+'" class="iconbtn">'+ico(sound.enabled?'volume':'muted')+'</button>';
  const until=id=>wallet?.injuries?.[id]||0;
  const healthy=id=>until(id)<=Date.now();
@@ -111,11 +113,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function show(on,next='campaign'){
   const changed=battleView!==next;
   battleView=next;gym=next==='training';arcadePage=next==='arcade';
+  if(on&&next==='campaign')sound.preloadCampaignAttacks();
   if(on&&gym)markGuide(newAreas.training);
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
   if(on&&visible&&changed){trainingGame?.close();inspection?.close();runner?.close();if(playback)finishPlayback();picker=false;feedback='';render()}
   if(visible===on)return;visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();inspection?.close();if(playback)finishPlayback()}
-  if(!on){arenaViewport?.detach();root.querySelector('.orders-sheet[open]')?.close();picker=false;feedback='';lastScreen='';return}
+  if(!on){campaignBackdrop.detach();campaignBackdrop.cancelPreparation();arenaViewport?.detach();root.querySelector('.orders-sheet[open]')?.close();picker=false;feedback='';lastScreen='';return}
   picker=false;draft=[...(wallet?.squad||[])];loaded=false;collectionError=false;clockVersion='';lastInjured=Object.values(wallet?.injuries||{}).filter(n=>n>Date.now()).length;
   sound.preload();render();refreshCollection();loop=setInterval(timer,1000);
  }
@@ -321,7 +324,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const done=b.status!=='active',actor=activeActor(b),remix=findRemix(b.remix);
   const stage=stageFor(b.campaign);
   const title=stage?.name||remix?.name||difficulties[b.tier]+' arena';
-  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+stage.variant:remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">?</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">Packs</a></div></div>';
+  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">?</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">Packs</a></div></div>';
   const side=(units,key,title,tip)=>'<div class="battle-side"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
@@ -373,10 +376,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const match=live&&(playback||wallet.battle),current=root.querySelector('.live-arena');
   if(!gym&&!arcadePage)onGuide?.((match?match.campaign:battleView==='campaign')?'battle-campaign':'battle-arenas');
   if(match&&current?.dataset.encounter===match.id){
+   campaignBackdrop.setPlaying(match.status==='active');
    syncArena(current,arena(match));
    root.querySelector('.bt-feedback').textContent=feedback;
    return;
   }
+  campaignBackdrop.detach();
   const screen=live?'arena':picker?'squad':loaded?battleView:'';
   const activeLink=root.contains(document.activeElement)?document.activeElement?.closest('.battle-navigation [data-battle-link]')?.dataset.battleLink:null;
   const heading=live?'':'<div class="bt-heading"><h1>'+(gym?'Training zone':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1>'+mutedBtn()+'</div>'+
@@ -390,7 +395,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(live){
    bindArenaCamera(root,camera);
    if(arenaViewport===undefined)arenaViewport=createArenaViewport();
-   arenaViewport?.attach(root.querySelector('.arena-view'));
+   const liveArena=root.querySelector('.live-arena');
+   campaignBackdrop.attach(liveArena,stageFor(match.campaign),match.status==='active');
+   arenaViewport?.attach(liveArena.querySelector('.arena-view'));
   }
  }
  function showOrders(b){
@@ -443,6 +450,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    }else{busy=false;render()}
    if(visible&&(kind==='start'||kind==='save'))sound.play(kind==='start'?'charged':'select');
   }catch(e){feedback=e.message;finishPlayback();announce(e.message)}
+  finally{if(kind==='start')campaignBackdrop.cancelPreparation();}
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playback)finishPlayback()});
  root.oninput=e=>{if(e.target.matches('[data-trainee-search]')){trainQuery=e.target.value;const box=root.querySelector('#trainee');box.innerHTML=trainingOptions();if(box.value){trainee=Number(box.value);render();const input=root.querySelector('[data-trainee-search]');input.focus();input.setSelectionRange(input.value.length,input.value.length)}else{box.innerHTML='<option disabled>No matches</option>';root.querySelectorAll('[data-drill]').forEach(el=>el.disabled=true)};return}if(e.target.matches('[data-search]')){search=e.target.value;page=0;root.querySelector('#rosterList').innerHTML=rosterList()}};
@@ -504,6 +512,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const campaign=battleView==='campaign',remix=arcadePage?selection:null;
    const difficulty=campaign?campaignTier:remix?.tier||tier;
    const fromArcade=arcadePage;
+   if(campaign)campaignBackdrop.prepare(stageFor(difficulty));
    commit(async()=>{const w=await enterArena([...(wallet.squad||[])],difficulty,remix?.id,{campaign});if(fromArcade&&location.hash==='#battle/arcade')location.hash='#battle/arena';return w},'start');return;
   }
   const b=wallet.battle;if(!b)return;

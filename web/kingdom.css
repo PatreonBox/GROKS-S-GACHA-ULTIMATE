@@ -349,6 +349,8 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .kingdom-room-panel h3{margin:12px 0 2px;font-size:1rem}
 .room-heading,.kingdom-room-chooser header{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-bottom:14px}
 .kingdom-room-panel label{display:grid;gap:5px;color:#c5d5e1;font-size:.87rem}
+.kingdom-room-panel label[hidden]{display:none}
+.kingdom-room-panel label+label{margin-top:8px}
 .kingdom-room-panel select{width:100%;padding:7px;background:#142032;color:#f5fbff;border:1px solid #4e687d;border-radius:6px}
 .kingdom-room-panel progress,.kingdom-detail .gem-production{width:100%;height:9px;accent-color:#77dbc8}
 .kingdom-room-panel [data-room-time]{display:block;margin-top:5px;color:#abc8d3;font-variant-numeric:tabular-nums}

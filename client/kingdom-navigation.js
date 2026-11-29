@@ -25,14 +25,18 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
   const column=Math.round((x-left)/gridSize),row=Math.round((z-back)/gridSize);
   return column>=0&&column<width&&row>=0&&row<depth?row*width+column:-1;
  }
- function nearest({x,z},owned=false){
+ function nearest({x,z},owned=false,available){
   const tied=index(x,z);
-  if(tied>=0&&!blocked[tied]&&(!owned||within(position(tied),bounds)))return tied;
+  const usable=cell=>{
+   if(cell<0||blocked[cell])return false;
+   const point=position(cell);
+   return (!owned||within(point,bounds))&&(!available||available(point));
+  };
+  if(usable(tied))return tied;
   let closest=-1,distance=Infinity;
   for(let dz=-8;dz<=8;dz++)for(let dx=-8;dx<=8;dx++){
    const cell=index(x+dx*gridSize,z+dz*gridSize);
-   if(cell<0||blocked[cell]||dx*dx+dz*dz>=distance)continue;
-   if(owned&&!within(position(cell),bounds))continue;
+   if(dx*dx+dz*dz>=distance||!usable(cell))continue;
    closest=cell;distance=dx*dx+dz*dz;
   }
   return closest;
@@ -82,7 +86,8 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
  }
  const targets={
   trail:[],
-  meadow:[{x:bounds.left*.63,z:bounds.front*.73},{x:bounds.right*.73,z:bounds.back*.54},{x:bounds.right*.7,z:bounds.front*.72}],
+  meadow:[{x:bounds.left*.63,z:bounds.front*.73},{x:bounds.right*.73,z:bounds.back*.54},{x:bounds.right*.7,z:bounds.front*.72},
+   {x:bounds.left*.72,z:bounds.back*.55},{x:bounds.right*.21,z:bounds.back*.82},{x:bounds.left*.18,z:bounds.front*.84}],
   tower:[{x:towerPlot.x-2.8,z:2.6,look:towerPlot},{x:towerPlot.x+2.8,z:-1.6,look:towerPlot}],
   tree:treeSpots.map(([x,z])=>{
    const inward=Math.max(1,Math.hypot(x,z));
@@ -126,9 +131,13 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
   path.points.push(approach);
   return path;
  }
- function spawnPoint(point){
-  const index=nearest(point,true);
+ function spawnPoint(point,available){
+  const index=nearest(point,true,available);
   if(index>=0)return position(index);
+  if(available){
+   const free=blocked.findIndex((cell,i)=>!cell&&within(position(i),bounds)&&available(position(i)));
+   if(free>=0)return position(free);
+  }
   const open=blocked.indexOf(0);
   return open>=0?position(open):point;
  }

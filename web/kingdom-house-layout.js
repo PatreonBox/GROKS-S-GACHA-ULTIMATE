@@ -18,6 +18,9 @@ export function houseGeometry(level){
  return geometry[level-1]??geometry[0];
 }
 
+export const houseResidentCapacity=level=>houseGeometry(level).level>=3?2:1;
+export const houseResidents=house=>[house.resident,house.roommate].filter(Boolean);
+
 // Saves use the first six cells for the back and front rows. Keep those IDs
 // and put the newly unlocked positions between the existing rows.
 const columns=['Left','Center','Right'];

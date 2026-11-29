@@ -17,7 +17,7 @@ import {seededRandom,drillInput,replayEndlessRemix} from '../web/game-replay.js'
 import {findRemix} from '../web/remixes.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
-import {campaignStages,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
+import {campaignStages,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {extremeOdds,extremeStage,extremeTable,levelRewardTenths} from '../web/card-economy.js';
 import {mineEarnings,mineMachineRate,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
 import {coinEconomyVersion,startingCoins} from '../web/coin-economy.js';
@@ -26,7 +26,7 @@ import {dropAccess,dropEligible,dropAccessSummary} from '../web/drop-access.js';
 import {featureLevel,levelCue,packLevels,unlockedBetween} from '../web/level-access.js';
 import {buildingFootprint,buildingPlacementError,campfirePrice,collectForge,forgePlan,gemMine,gemMinePlan,housePlacementError,housePlan,insideFootprint,kingdomBounds,kingdomDaylight,kingdomStats,kingdomTrail,visitorSlots} from '../web/kingdom-rules.js';
 import {computerPlan} from '../web/kingdom-computer.js';
-import {houseGeometry,houseRoomCells} from '../web/kingdom-house-layout.js';
+import {houseGeometry,houseResidentCapacity,houseRoomCells} from '../web/kingdom-house-layout.js';
 import {visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {spikeDamage,spikeKind,spikePlan,spikePrice} from '../web/kingdom-defences.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from '../web/kingdom-suggestions.js';
@@ -741,16 +741,32 @@ test('forge caps and carries over storage and produces three Mana per second aft
  assert.equal(live.result.earned,6);
 });
 
-test('all eighteen anonymous visitor slots are attainable and original rating unlocks still apply',()=>{
+function topResidentPlot(now,houses){
+ const positions=[[7,7],[8,-7],[-8,7],[-8,-7]];
+ return {
+  towerLevel:4,earnedStars:560,
+  houses:positions.map(([x,z],i)=>({id:'home'+i,x,z,rotation:0,builtAt:now-600_000,...houses[i],level:4})),
+  defences:[[-10,0],[10,0],[0,7],[0,-7]].map(([x,z],i)=>({id:'shooter'+i,kind:spikeKind,x,z,rotation:0,level:5})),
+  visitorSchedule:Array.from({length:18},()=>now-60_000)
+ };
+}
+
+test('all eighteen visitor slots are attainable and admission requires the rating and lifetime Stars',()=>{
  const houses=[];
  for(let z=-9;z<=10;z++)for(let x=-10;x<=10;x++){
   const spot={x,z,rotation:0};
   if(!housePlacementError(houses,spot))houses.push(spot);
  }
  assert.equal(visitorSlots.length,18);
- assert.ok(visitorSlots.every(slot=>visitorEligible(slot,1.4,560)));
+ const kingdom=topResidentPlot(Date.now(),[]);
+ const top=kingdomStats({kingdom});
+ assert.equal(top.stars,1.80);
+ assert.deepEqual([1,2,3,4].map(houseResidentCapacity),[1,1,2,2]);
+ assert.equal(top.housingCapacity,8);
+ assert.ok(visitorSlots.every(slot=>visitorEligible(slot,top.stars,560)));
+ assert.equal(visitorEligible(visitorSlots[17],top.stars,559),false);
+ for(const slot of [10,12])assert.equal(visitorEligible(visitorSlots[slot],1.65,560),false);
  assert.deepEqual(visitorSlots.slice(0,10).map(slot=>slot.rarity),['Common','Common','Uncommon','Uncommon','Uncommon','Rare','Rare','Epic','Epic','Legendary']);
- assert.deepEqual(visitorSlots.filter(slot=>slot.rarity==='Rare').map(slot=>slot.legacyStars),[1.8,2.4]);
  assert(kingdomStats({kingdom:{houses:houses.slice(0,17),towerLevel:5}}).stars===5);
 });
 
@@ -778,6 +794,7 @@ test('house computers charge once, track the assigned player, and keep partial S
  t.mock.timers.setTime(start+40_000);
  let saved=await f.wallet(player),plan=computerPlan(saved.kingdom.houses[0]);
  assert.equal(plan.remainingMs,30_000);assert.equal(plan.stored,0);
+ f.store(player.id,w=>Object.assign(w.kingdom,topResidentPlot(start,w.kingdom.houses)));
  assert.equal((await act('house.assign',{resident:'visitor:17'})).status,200);
  plan=computerPlan((await f.wallet(player)).kingdom.houses[0]);assert.equal(plan.playing,false);assert.equal(plan.bonus,200);
  assert.equal((await act('computer.play',{resident:'visitor:17',playing:true})).status,200);
@@ -791,7 +808,7 @@ test('house computers charge once, track the assigned player, and keep partial S
  assert.equal(saved.coins,25_000);assert.equal(saved.kingdom.mana,50);assert.equal(plan.rate,6);assert.equal(plan.remainingMs,2500);
  t.mock.timers.setTime(start+67_500);
  const claimKey=crypto.randomUUID(),claims=await Promise.all([send('computer.collect',{houseId:'one'},claimKey),send('computer.collect',{houseId:'one'},claimKey)]);
- for(const res of claims){const {wallet,result}=await res.json();assert.equal(result.earned,1);assert.equal(wallet.kingdom.stars,1);assert.equal(wallet.kingdom.earnedStars,1);}
+ for(const res of claims){const {wallet,result}=await res.json();assert.equal(result.earned,1);assert.equal(wallet.kingdom.stars,1);assert.equal(wallet.kingdom.earnedStars,561);}
  assert.equal((await act('computer.collect')).status,400);
  t.mock.timers.setTime(start+72_500);
  const moved=await send('computer.place',{houseId:'two',sourceHouseId:'one',cell:5,rotation:1});
@@ -801,9 +818,46 @@ test('house computers charge once, track the assigned player, and keep partial S
  assert.equal(computerPlan(saved.kingdom.houses[1]).progress,.5);assert.equal(saved.kingdom.houses[1].computer.playing,false);
  assert.equal((await send('building.store',{id:'two'})).status,200);
  t.mock.timers.setTime(start+242_500);
- assert.equal((await act('computer.place',{cell:1})).status,400);
  saved=await f.wallet(player);assert.equal(computerPlan(saved.kingdom.storage[0]).progress,.5);
  assert.equal(saved.kingdom.stars,1);
+ assert.equal((await act('computer.place',{cell:1})).status,400); // Only 25,000 coins and 50 Mana left.
+});
+
+test('Housing reconciles crowded legacy plots and Tower Level 3 allows a second active computer',async t=>{
+ const start=Date.now();
+ t.mock.timers.enable({apis:['Date'],now:start});
+ const f=fixture(),owner=await f.open();
+ const cmd=(name,args)=>f.command(owner,'kingdom.'+name,args);
+ f.store(owner.id,w=>{
+  w.playerXp=playerXpAt(20);w.coins=100_000;
+  const kingdom=topResidentPlot(start,[{resident:'visitor:10',roommate:'visitor:7'},{resident:'visitor:12'}]);
+  w.kingdom={...kingdom,mana:200};
+  w.kingdom.defences=kingdom.defences.slice(0,3).map((building,i)=>({...building,level:i<2?1:4}));
+ });
+ const clean=await f.wallet(owner);
+ assert.equal(kingdomStats(clean).stars,1.65);
+ assert.equal(clean.discoveredVisitors.length,18);
+ assert.equal(clean.discoveredVisitors.filter(guest=>guest.visiting).length,7);
+ for(const name of ['Sunix','Riot'])assert.equal(clean.discoveredVisitors.find(guest=>guest.name===name).visiting,false);
+ assert.equal(clean.kingdom.houses[0].resident,undefined);
+ assert.equal(clean.kingdom.houses[0].roommate,'visitor:7');
+ assert.equal(clean.kingdom.houses[1].resident,undefined);
+ const first=await cmd('house.enter',{houseId:'home0',resident:'cube'});
+ assert.equal((await first.json()).result.slot,'resident');
+ const crowded=await cmd('house.enter',{houseId:'home0',resident:'visitor:8'});
+ assert.equal((await crowded.json()).result.claimed,false);
+ assert.equal((await cmd('house.assign',{houseId:'home1',resident:'visitor:12'})).status,400);
+ assert.equal((await cmd('house.enter',{houseId:'home1',resident:'visitor:8'})).status,200);
+ f.store(owner.id,w=>{w.kingdom.towerLevel=3;});
+ for(const houseId of ['home0','home1'])assert.equal((await cmd('computer.place',{houseId,cell:1})).status,200);
+ assert.equal((await cmd('computer.place',{houseId:'home2',cell:1})).status,400);
+ t.mock.timers.setTime(start+10_000);
+ for(const [houseId,resident] of [['home0','visitor:7'],['home1','visitor:8']])
+  assert.equal((await cmd('computer.play',{houseId,resident,playing:true})).status,200);
+ const active=(await f.wallet(owner)).kingdom.houses;
+ assert.equal(computerPlan(active[0]).rate,2.5);
+ assert.equal(computerPlan(active[1]).rate,1.95);
+ assert.equal(active[0].computer.resident,'visitor:7');
 });
 
 test('feature and pack gates derive from player XP and cannot be opened early',async()=>{
@@ -1234,7 +1288,7 @@ test('campaign first clears and replays award different bounties once',async()=>
  assert.equal(first.battle.earned,first.base*13+780+390);
  assert.equal(first.battle.campaignReceipt.clearPrize,780);
  assert.equal(first.battle.campaignRewardVersion,4);
- assert.equal(first.battle.campaignReceipt.demonKeys,10);
+ assert.equal(first.battle.campaignReceipt.demonKeys,2);
  assert.equal(arenaPlayerXp(first.battle),120);
  assert.equal(second.battle.earned,Math.floor(second.base*13/15));
  assert.equal(second.battle.campaignReceipt.clearPrize,0);
@@ -1252,6 +1306,10 @@ test('campaign first clears and replays award different bounties once',async()=>
  assert.equal(hard.battle.enemies.at(-1).name,stageFor(21).captain);
 });
 test('the final campaign stage pays its scaled prize once and preserves active legacy battles',()=>{
+ const keys=[2,2,2,3,4,5,5,5,6,10];
+ assert.equal(campaignStages.length,30);
+ for(const stage of campaignStages)assert.equal(campaignKeyReward(stage),stage.number===30?30:keys[stage.tier-1]);
+ assert.match(stageFor(30).captain,/grief/i);
  const w={coins:80};
  const battle={campaign:10,campaignRewardVersion:2,seq:15,earned:80,enemies:[{hp:0,bounty:100}]};
  settleCampaignClear(w,battle,2);
@@ -1425,7 +1483,8 @@ test('Old Kingdom visiting windows become permanent arrivals',()=>{
  const arrival=kingdomVisitors(first,start).visitorRefreshAt;
  assert.ok(arrival>=start+60_000&&arrival<=start+180_000);
  const arrived=kingdomVisitors(first,arrival);
- assert.equal(arrived.discoveredVisitors[0].visiting,true);
+ assert.equal(arrived.discoveredVisitors[0].eligible,true);
+ assert.equal(arrived.discoveredVisitors[0].visiting,false);
  assert.equal(arrived.discoveredVisitors[0].arrivedAt,arrival);
  assert.equal(arrived.visitorRefreshAt,null);
  assert.deepEqual(kingdomVisitors(first,arrival+120_000),arrived);
@@ -1463,10 +1522,10 @@ test('A visitor stays across saves and a restored house starts a fresh wait befo
  assert.equal(discoveredVisitors[0].arrivedAt,arrival);
  assert.equal((await command('building.store',{id})).status,200);
  t.mock.timers.setTime(arrival+2*86_400_000);
- assert.deepEqual((await f.wallet(owner)).discoveredVisitors,discoveredVisitors);
+ assert.deepEqual((await f.wallet(owner)).discoveredVisitors,discoveredVisitors.map(guest=>({...guest,eligible:false})));
  const {kingdom}=await (await f.call('/api/players?player='+owner.id+'&view=kingdom',viewer)).json();
  assert.equal(kingdom.stars,0);
- assert.equal(kingdom.visitors[0].id,discoveredVisitors[0].id);
+ assert.deepEqual(kingdom.visitors,[]);
 });
 
 test('An arriving cube walks in from the plot edge and waves on the trail',()=>{
@@ -1535,9 +1594,8 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
  assert.equal((await command(spikeKind+'.upgrade',{id,level:3})).status,200);
  t.mock.timers.setTime(start+60_000);
  const final=await (await command('construction.finish',{})).json(),max=spikePlan(final.wallet.kingdom.defences[0]);
- assert.deepEqual([max.level,max.hp,max.damage,max.next],[4,410,28,null]);
- assert.equal(spikeDamage[4],36);
- assert.equal((await command(spikeKind+'.upgrade',{id,level:4})).status,400);
+ assert.deepEqual([max.level,max.hp,max.damage,max.next.towerLevel],[4,410,28,4]);
+ assert.match((await (await command(spikeKind+'.upgrade',{id,level:4})).json()).error,/Tower Level 4/);
  assert.equal(kingdomStats(final.wallet).tower.hp,2200);
  assert.equal(kingdomStats(final.wallet).tower.defenceLimit,3);
  assert.deepEqual([1,2,3].map(level=>housePlan({level}).hp),[150,220,310]);
@@ -1546,6 +1604,12 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
  assert.deepEqual(publicShooter,{id,x:8,z:7,rotation:.5,kind:spikeKind,level:4});
  assert.equal(kingdom.stars,.07);
  assert.equal(Object.hasOwn(kingdom,'hp'),false);
+ f.store(owner.id,w=>{w.kingdom.towerLevel=4;w.coins=120_000;});
+ assert.equal((await command(spikeKind+'.upgrade',{id,level:4})).status,200);
+ t.mock.timers.setTime(start+105_000);
+ const upgraded=await (await command('construction.finish',{})).json(),top=spikePlan(upgraded.wallet.kingdom.defences[0]);
+ assert.deepEqual([top.level,top.hp,top.damage,top.next],[5,520,spikeDamage[4],null]);
+ assert.equal(kingdomStats(upgraded.wallet).stars,.08);
 });
 
 test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps and collects exactly once',async t=>{
@@ -2254,9 +2318,9 @@ test('Computers bank three hours of Stars, stop, and return to play after collec
  const f=fixture(),p=await f.open(),houseId='pc-house';
  f.store(p.id,w=>{
   w.playerXp=playerXpAt(8);
-  w.kingdom={mana:200,houses:[{id:houseId,x:7,z:7,rotation:0,resident:'visitor:17',computer:{
+  w.kingdom={mana:200,...topResidentPlot(start,[{id:houseId,resident:'visitor:17',computer:{
    level:2,cell:1,rotation:0,stored:0,work:0,since:start,safeMs:period+60_000
-  }}],visitorSchedule:Array.from({length:18},(_,i)=>i===17?start-1000:null)};
+  }}])};
  });
  const act=(action,args={},receipt)=>f.command(p,'kingdom.computer.'+action,{houseId,...args},receipt);
  assert.equal((await act('play',{resident:'visitor:17',playing:true})).status,200);

@@ -118,7 +118,10 @@ export function createArenaViewport(){
   const clip=viewMatrix({width,height,origin:[...center,0],center:[world.offsetLeft+center[0],world.offsetTop+center[1]],
    vanish:style.perspectiveOrigin.split(' ').map(Number.parseFloat),lens:Number.parseFloat(style.perspective)||1200,rot});
   if(measure||now-lastDeck>(reduced?2000:180)){
-   deck.reset();paintArenaWorld(deck,{width:worldW,height:worldH,tint,clock:reduced?0:now/1000,slots,gateY});lastDeck=now;
+   deck.reset();
+   paintArenaWorld(deck,{width:worldW,height:worldH,tint,clock:reduced?0:now/1000,slots,gateY,
+    scenery:!!field.closest('.has-campaign-scenery')});
+   lastDeck=now;
   }
   // Body transforms come from the same animated elements that handle keyboard and pointer input.
   if(dimensionsChanged||animating||now-lastFrame>=85){

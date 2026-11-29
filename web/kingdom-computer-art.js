@@ -280,6 +280,14 @@ function makeEmotion(type){
  mesh.castShadow=mesh.receiveShadow=false;mesh.visible=false;return mesh;
 }
 
+function makeRageSparks(){
+ const sparks=new THREE.Group(),geometry=new THREE.OctahedronGeometry(.02);
+ const hot=new THREE.MeshBasicMaterial({color:'#ffeb85'}),warm=new THREE.MeshBasicMaterial({color:'#ff7d47'});
+ sparks.name='computer-rage-sparks';sparks.visible=false;
+ for(let i=0;i<6;i++)sparks.add(new THREE.Mesh(geometry,i%2?hot:warm));
+ return sparks;
+}
+
 export function makeKingdomComputer(level=1){
  const upgraded=level>=2,station=new THREE.Group(),parts=furnitureParts();
  const seatX=makeDesk(parts,upgraded);
@@ -293,7 +301,7 @@ export function makeKingdomComputer(level=1){
  station.name=upgraded?'Tower PC workstation':'Brick PC workstation';
  station.userData.level=upgraded?2:1;
  station.add(parts.finish('computer-furniture'),chair.finish('computer-chair'),keys.finish('computer-keyboard'),
-  monitor.finish('computer-unit'),screen,seat);
+  monitor.finish('computer-unit'),screen,seat,makeRageSparks());
  for(const type of ['anger','joy','stress']){
   const emotion=makeEmotion(type);
   emotion.position.set(seatX+.19,.73,.352);station.add(emotion);
@@ -317,27 +325,30 @@ function reactionForAttempt(index,offset,rage){
  random=Math.imul(random^(random>>>13),0xc2b2ae35)>>>0;
  random=(random^(random>>>16))>>>0;
  const pick=(random&65535)/65536,temper=clamp01((Number(rage)||0)/100);
- const anger=.22+.43*temper,restraint=.25+.035*temper;
+ const anger=.26+.54*temper,restraint=.26-.09*temper;
  const choices=pick<anger?angryReactions:pick<anger+restraint?heldReactions:reliefReactions;
  return choices[(random>>>16)%choices.length];
 }
 const events={
- deskSlam(p,pose){
+ deskSlam(p,pose,force){
   const lift=bump(p,.03,.33),slam=bump(p,.34,.19)+.67*bump(p,.64,.17);
-  pose.y+=.27*lift-.06*slam;pose.pitch+=.44*lift-.53*slam;pose.w+=.16*slam;pose.h-=.19*slam;
+  pose.y+=.34*lift*force-.09*slam;pose.pitch+=(.50*lift-.65*slam)*force;
+  pose.w+=.19*slam*force;pose.h-=.25*slam*force;
  },
- chairRattle(p,pose){
+ chairRattle(p,pose,force){
   const envelope=gate(p,.03,.72),rattle=Math.sin(p*turn*5.2)*envelope;
-  pose.x+=.09*rattle;pose.roll+=.30*rattle;pose.y+=.06*Math.abs(rattle);pose.pitch-=.16*envelope;
+  pose.x+=.12*rattle*force;pose.roll+=.39*rattle*force;
+  pose.y+=.085*Math.abs(rattle*force);pose.pitch-=.21*envelope*force;
  },
- deathStare(p,pose){
+ deathStare(p,pose,force){
   const stare=gate(p,.03,.77,.21),snap=bump(p,.60,.19);
-  pose.yaw+=2.85*stare;pose.pitch-=.27*stare;pose.z-=.12*stare+.15*snap;
-  pose.h-=.09*stare;pose.w+=.10*stare;pose.roll+=.065*stare;
+  pose.yaw+=(2.84+.20*force)*stare;pose.pitch-=.34*stare*force;pose.z-=.14*stare+.17*snap;
+  pose.h-=.13*stare;pose.w+=.13*stare;pose.roll+=.10*stare*force;
  },
- tilt(p,pose){
+ tilt(p,pose,force){
   const lean=gate(p,.05,.69,.18);
-  pose.pitch+=.57*lean;pose.roll+=.24*Math.sin(p*turn*1.7)*lean;pose.yaw-=.82*lean;pose.z-=.16*lean;
+  pose.pitch+=.63*lean*force;pose.roll+=.34*Math.sin(p*turn*1.7)*lean*force;
+  pose.yaw-=1.05*lean;pose.z-=.19*lean;
  },
  doubleHop(p,pose){
   const hop=bump(p,.04,.35)+.86*bump(p,.47,.35),land=bump(p,.38,.10)+bump(p,.80,.13);
@@ -376,13 +387,14 @@ const posedBounds=new THREE.Box3();
 function sit(body,seat,pose){
  const bounds=body.userData.restBounds||defaultBodyBounds;
  const height=bounds.max.y-bounds.min.y,width=bounds.max.x-bounds.min.x,depth=bounds.max.z-bounds.min.z;
- const scale=Math.min(.30/height,.30/width,.273/depth,.382/Math.hypot(height,width,depth));
- seat.scale.setScalar(scale);
  body.position.set(pose.x,0,pose.z);body.rotation.set(pose.pitch,pose.yaw,pose.roll);
  body.scale.set(pose.w,pose.h,pose.w);
  body.updateMatrix();posedBounds.copy(bounds).applyMatrix4(body.matrix);
  body.position.y=-posedBounds.min.y+Math.max(0,pose.y);
  // The seat faces -Z. The back rail starts at .55 and the desktop ends at .152.
+ const posedDepth=posedBounds.max.z-posedBounds.min.z;
+ const scale=Math.min(.30/height,.30/width,.273/depth,.382/Math.hypot(height,width,depth),.387/posedDepth);
+ seat.scale.setScalar(scale);
  const rear=(seat.position.z-.544)/scale,front=(seat.position.z-.157)/scale;
  body.position.z+=Math.max(0,rear-posedBounds.min.z)-Math.max(0,posedBounds.max.z-front);
 }
@@ -476,7 +488,8 @@ function animateDamage(station,rig,body,t,event,reduced){
  }
  rig.anger.visible=!reduced&&show&&t>.21&&t<impactAt;
  rig.anger.position.set(rig.seat.position.x+.16,.71,.35);
- rig.anger.scale.setScalar(.85);rig.joy.visible=rig.stress.visible=false;
+ rig.anger.scale.setScalar(1.25);rig.joy.visible=rig.stress.visible=false;
+ animateRageSparks(rig,!reduced&&t>=impactAt&&t<impactAt+.32,(t-impactAt)/.32,1,true);
  const raise=ease((t-.21)/.76),strike=ease((t-1)/.18),release=ease((t-impactAt-.12)/.49);
  for(let i=0;i<art.hands.length;i++){
   const hand=art.hands[i];hand.visible=Boolean(body)&&show&&!reduced&&t>.15&&t<1.88;
@@ -499,13 +512,27 @@ function animateDamage(station,rig,body,t,event,reduced){
   sit(body,rig.seat,pose);
  }
 }
+function animateRageSparks(rig,visible,phase,temper,impact=false){
+ const {sparks,seat}=rig;
+ sparks.visible=visible;
+ if(!visible)return;
+ const drift=phase*(impact?.37:.25),size=(.75+.65*temper)*Math.sin(Math.PI*phase);
+ for(let i=0;i<sparks.children.length;i++){
+  const spark=sparks.children[i],a=i*turn/sparks.children.length+.12;
+  const x=Math.cos(a),y=Math.sin(a);
+  spark.position.set(seat.position.x+x*(.13+drift),.70+phase*.13+y*(.08+drift),impact?.08:.36+i*.014);
+  spark.scale.set(size,size*(1.9+.22*i),size);
+  spark.rotation.z=a-Math.PI/2;
+ }
+}
+
 const rigs=new WeakMap();
 function rigFor(station){
  let rig=rigs.get(station);
  if(!rig){
   const find=suffix=>station.getObjectByName('computer-'+suffix);
   rig={screen:find('glass'),seat:find('seat'),unit:find('unit'),keyboard:find('keyboard'),
-   anger:find('anger'),joy:find('joy'),stress:find('stress'),pose:{},seed:null,offset:0};
+   anger:find('anger'),joy:find('joy'),stress:find('stress'),sparks:find('rage-sparks'),pose:{},seed:null,offset:0};
   rigs.set(station,rig);
  }
  return rig;
@@ -515,6 +542,7 @@ function rigFor(station){
 // are elapsed gameplay time. Seeds consistently vary reactions between residents.
 export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion=false,state={}){
  const rig=rigFor(station),screen=rig.screen.userData;
+ rig.keyboard.position.y=0;rig.keyboard.rotation.z=0;
  if(state.damage){
   animateDamage(station,rig,body,state.smashTime??Infinity,state.damage,reducedMotion);
   return 'broken';
@@ -527,7 +555,7 @@ export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion
  rig.unit.visible=progress>=.32;rig.screen.visible=progress>=.72;rig.keyboard.visible=progress>=.52;
  screen.playing=Boolean(body);
  if(!body){
-  screen.gameClock=screen.outcome=0;rig.anger.visible=rig.joy.visible=rig.stress.visible=false;return 'idle';
+  screen.gameClock=screen.outcome=0;rig.anger.visible=rig.joy.visible=rig.stress.visible=rig.sparks.visible=false;return 'idle';
  }
  if(seed!==rig.seed){
   rig.seed=seed;
@@ -547,10 +575,15 @@ export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion
  }
  const p=clamp01((local-playLength)/(attemptLength-playLength));
  const pose=rig.pose,breathe=reducedMotion?0:Math.sin(t*2.45);
+ const temper=clamp01((Number(state.rage)||0)/100),force=.86+.49*temper;
  pose.x=0;pose.y=.006*breathe;pose.z=0;pose.yaw=0;pose.roll=0;pose.w=1;pose.h=1;
  const taps=reducedMotion||reaction?0:Math.max(0,Math.sin(t*10.1))**3;
  pose.pitch=-.075-.035*taps+.012*breathe;
- if(reaction&&!reducedMotion)events[reaction](p,pose);
+ if(reaction&&!reducedMotion)events[reaction](p,pose,force);
+ if(reaction==='deskSlam'&&!reducedMotion){
+  const knock=bump(p,.43,.15)+.7*bump(p,.73,.15);
+  rig.keyboard.position.y=.03*knock*force;rig.keyboard.rotation.z=.09*knock;
+ }
  sit(body,rig.seat,pose);
  const won=positive.has(reaction),quiet=restrained.has(reaction);
  const refresh=station.userData.level===1?30:60;
@@ -558,10 +591,13 @@ export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion
  screen.outcome=reaction&&!reducedMotion?gate(p,0,.78)*(won?1:-1):0;
  const show=Boolean(reaction)&&!reducedMotion&&p>.11&&p<.86;
  rig.anger.visible=show&&!won&&!quiet;rig.joy.visible=show&&won;rig.stress.visible=show&&quiet;
+ const sparkPhase=reaction==='deskSlam'?(p-.43)/.49:(p-.18)/.53;
+ animateRageSparks(rig,rig.anger.visible&&temper>.27&&sparkPhase>0&&sparkPhase<1,sparkPhase,temper);
  if(show){
   const effect=won?rig.joy:quiet?rig.stress:rig.anger;
   effect.position.set(rig.seat.position.x+.19,.694+.065*p+pose.y*rig.seat.scale.y,.352);
-  effect.scale.setScalar(gate(p,.10,.72));effect.rotation.z=.14*Math.sin(p*turn);
+  effect.scale.setScalar(gate(p,.10,.72)*(effect===rig.anger?1.12+.60*temper:1));
+  effect.rotation.z=(effect===rig.anger?.25:.14)*Math.sin(p*turn);
  }
  return reaction||'playing';
 }

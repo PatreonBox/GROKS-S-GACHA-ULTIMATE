@@ -1,5 +1,5 @@
-import {houseRoomCells,validHouseRoomCell} from './kingdom-house-layout.js';
-import {computerCost,computerUpgradeCost,computerBuildMs,computerHouse,computerPlan,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
+import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
+import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
 import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
 import {cubeCatalog} from './cube-catalog.js';
 import {gameCommand} from './game-client.js';
@@ -11,14 +11,15 @@ const rageLabel=value=>value<25?'Calm':value<50?'Focused':value<75?'Frustrated':
 export const interiorControls='<section class="kingdom-room-panel" aria-label="House interior" hidden>'+
  '<div class="room-heading"><h2 data-room-title></h2>'+button('exit','Leave house')+'</div>'+
  '<nav class="room-inspectors" aria-label="Inspect">'+button('house','House')+button('resident','Resident')+button('computer','Computer')+'</nav>'+
- '<section data-pane="house"><p data-room-occupancy></p><p data-room-house-stats></p><label>Assigned resident<select data-room-resident></select></label>'+
- '<div class="room-actions">'+button('buy','Place computer')+'</div></section>'+
- '<section data-pane="resident" hidden><h3 data-resident-name></h3><p data-resident-stats></p><label><span data-mood-label></span>'+
+ '<section data-pane="house"><p data-room-occupancy></p><p data-room-house-stats></p><label>Resident 1<select data-room-resident="resident"></select></label>'+
+ '<label data-room-roommate>Resident 2<select data-room-resident="roommate"></select></label></section>'+
+ '<section data-pane="resident" hidden><label>Inspect resident<select data-room-inspect-resident></select></label><h3 data-resident-name></h3><p data-resident-stats></p><label><span data-mood-label></span>'+
  '<progress data-mood max="100" aria-label="Resident rage"></progress></label><div class="room-actions">'+button('resident-play','Play GD')+'</div></section>'+
- '<section data-pane="computer" hidden><h3 data-pc-name></h3><p data-pc-condition></p><p data-room-rate></p>'+
+ '<section data-pane="computer" hidden><div data-pc-empty><p></p><div class="room-actions">'+button('buy','Place computer')+'</div></div>'+
+ '<div data-pc-installed><h3 data-pc-name></h3><p data-pc-condition></p><label>Player<select data-room-pc-player></select></label><p data-room-rate></p>'+
  '<progress data-room-meter max="1" aria-label="Production progress"></progress><small data-room-time></small>'+
  '<div class="room-actions">'+button('play','Play GD')+button('collect','Collect Stars')+button('skip','Finish now')+button('replay','Watch the smash')+
- button('repair','Repair computer')+button('position','Move desk')+button('upgrade','Upgrade computer')+button('relocate','Move to another house')+'</div></section>'+
+ button('repair','Repair computer')+button('position','Move desk')+button('upgrade','Upgrade computer')+button('relocate','Move to another house')+'</div></div></section>'+
  '<section data-pane="placement" hidden><p>Choose a spot on the floor.</p><div class="room-cells" role="group" aria-label="Desk position"></div><div class="room-actions">'+button('rotate','Rotate 90°')+button('cancel','Cancel')+button('place','Place computer')+'</div></section>'+
  '<p class="room-feedback" role="status" data-room-message></p></section>'+
  '<div class="room-camera" aria-label="Room camera">'+button('pan','Pan')+button('in','＋')+button('out','−')+button('reset','Reset view')+'</div>';
@@ -28,23 +29,35 @@ export const interiorChooser='<dialog class="kingdom-room-chooser" aria-label="C
 export function createRoomControls(root,{getState,applyWallet,select,clock,sound}){
  const get=selector=>root.querySelector(selector),panel=get('.kingdom-room-panel'),dialog=get('.kingdom-room-chooser');
  const action=id=>root.querySelector('[data-furnish="'+id+'"]');
- const residentInput=get('[data-room-resident]'),message=get('[data-room-message]'),frame=get('.kingdom-frame');
- let houseId=null,pane='house',draft=null,moveSource,working=false,disposed=false,pan=false,replay=null,lastDamage,lastDrawnRage;
+ const residentInputs=[...panel.querySelectorAll('[data-room-resident]')],inspector=get('[data-room-inspect-resident]'),playerInput=get('[data-room-pc-player]');
+ const message=get('[data-room-message]'),frame=get('.kingdom-frame');
+ let houseId=null,pane='house',draft=null,moveSource,working=false,disposed=false,pan=false,replay=null,lastDamage,lastDrawnRage,inspected,preferredPlayer;
  const state=()=>getState();
  const activeHouse=()=>state().plot.houses.find(h=>h.id===houseId);
  const label=house=>'GD House '+(state().plot.houses.findIndex(h=>h.id===house.id)+1);
- function residents(){
-  const {cube,visitors}=state();
-  return [{id:'cube',name:cube.name,skin:cube,rarity:cube.rarity},...visitors.map(g=>({id:visitorResident(g.slot),name:g.name,skin:g.skin,rarity:g.rarity}))];
+ function residents(history=false){
+  const {cube,visitors,discoveries}=state();
+  const guests=history?discoveries:visitors;
+  return [{id:'cube',name:cube.name,skin:cube,rarity:cube.rarity},...guests.map(g=>({id:visitorResident(g.slot),name:g.name,skin:g.skin,rarity:g.rarity}))];
  }
- const findResident=id=>residents().find(r=>r.id===id);
+ const findResident=(id,history)=>id?residents(history).find(r=>r.id===id):undefined;
  function present(house){
-  if(house.computer?.playing)return house.resident;
-  return state().world?.insideHouse(house.id)||null;
+  const inside=state().world?.insideResidents(house.id)||[];
+  if(house.computer?.playing)return [...new Set([computerResident(house),...inside])].filter(Boolean);
+  return inside;
+ }
+ function playerFor(house){
+  if(house.computer?.playing||house.computer?.waitingForClaim||!houseResidents(house).includes(preferredPlayer))return computerResident(house);
+  return preferredPlayer;
+ }
+ function options(input,list,value,disabled=working){
+  const signature=JSON.stringify(list.map(opt=>[opt.value,opt.text,opt.disabled]));
+  if(input.dataset.list!==signature){input.replaceChildren(...list);input.dataset.list=signature;}
+  input.value=value||'';input.disabled=disabled;
  }
  function replayActor(event){
   if(event?.actor?.startsWith('cube:'))return cubeCatalog.find(s=>s.id===event.actor.slice(5));
-  return findResident(event?.resident)?.skin;
+  return findResident(event?.resident,true)?.skin;
  }
  function startReplay(event){
   if(!event)return;
@@ -53,24 +66,25 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  function preview(){
   const house=activeHouse();if(!house)return;
   const pc=house.computer,plan=computerPlan(house,clock()),source=draft?.source&&state().plot.houses.find(h=>h.id===draft.source);
-  const who=present(house),skin=findResident(who)?.skin;
-  lastDrawnRage=residentRage(state().wallet,who,clock());
+  const occupants=present(house).map(id=>findResident(id)).filter(Boolean);
+  const actor=computerResident(house),player=findResident(actor);
+  lastDrawnRage=residentRage(state().wallet,actor,clock());
   state().world?.setInterior({house:{...house,level:housePlan(house,clock()).level},cell:draft?.cell??pc?.cell??null,rotation:draft?.rotation??pc?.rotation??0,
-   level:source?.computer?.level??pc?.construction?.level??pc?.level??1,skin:replay?.skin??skin,
-   inside:Boolean(who),playing:!draft&&Boolean(plan?.playing),placing:Boolean(draft),construction:!draft&&pc?.construction,
+   level:source?.computer?.level??pc?.construction?.level??pc?.level??1,occupants,player,
+   playing:!draft&&Boolean(plan?.playing),placing:Boolean(draft),construction:!draft&&pc?.construction,
    broken:!draft&&pc?.broken,replay:!draft&&replay,rage:lastDrawnRage});
  }
  function tick(){
   const house=activeHouse();if(!house)return;
-  const pc=house.computer,now=clock(),id=present(house)||house.resident,resident=findResident(id);
-  if(pc?.playing&&residentRage(state().wallet,house.resident,now)!==lastDrawnRage)preview();
+  const pc=house.computer,now=clock(),id=playerFor(house),resident=findResident(inspected);
+  if(pc?.playing&&residentRage(state().wallet,computerResident(house),now)!==lastDrawnRage)preview();
   if(replay&&Date.now()-replay.startedAt>=3800){replay=null;preview();}
   if(pane==='resident'&&resident){
-   const rage=residentRage(state().wallet,id,now);
+   const rage=residentRage(state().wallet,resident.id,now);
    get('[data-mood-label]').textContent='Rage '+rage+'% · '+rageLabel(rage);get('[data-mood]').value=rage;
   }
   if(pane!=='computer'||!pc||draft)return;
-  const plan=computerPlan(house,now),who=findResident(house.resident),site=pc.construction;
+  const plan=computerPlan(house,now,id),who=findResident(id),site=pc.construction;
   const rage=who?residentRage(state().wallet,who.id,now):0;
   get('[data-room-rate]').textContent=number(plan.rate)+(plan.rate===1?' Star/min':' Stars/min')+(who?' · '+who.name+' · Rage '+rage+'%':' · Unassigned');
   const meter=get('[data-room-meter]'),time=get('[data-room-time]');
@@ -83,10 +97,9 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   }else{
    meter.value=plan.full?1:plan.progress;
    const status=pc.broken?'Production stopped':plan.full?'Storage full. Collect Stars to resume.':
-    plan.playing?'Next Star in '+Math.ceil(plan.remainingMs/1000)+'s':house.resident?'Paused':'Assign a resident to play GD';
+    plan.playing?'Next Star in '+Math.ceil(plan.remainingMs/1000)+'s':id?'Paused':'Assign a resident to play GD';
    time.textContent=status+' · '+number(plan.stored)+' / '+number(Math.max(plan.capacity,plan.stored))+' Stars';
-   action('play').disabled=working||!house.resident||plan.full;
-   action('resident-play').disabled=working||Boolean(pc.broken)||plan.full;
+   action('play').disabled=working||!id||plan.full;
   }
   action('collect').textContent='Collect '+number(plan.stored)+(plan.stored===1?' Star':' Stars');
   action('collect').disabled=working||!plan.stored;
@@ -94,44 +107,58 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  function refresh(){
   if(!houseId)return;
   const house=activeHouse();if(!house){close();return;}
-  const {wallet,plot}=state(),pc=house.computer,owned=computerHouse(wallet),who=present(house),resident=findResident(who||house.resident);
+  const {wallet,plot}=state(),pc=house.computer,assigned=houseResidents(house),inside=present(house);
+  const owned=computerHouses(wallet).length,capacity=computerLimit(plot.tower.level),player=playerFor(house);
+  const hp=housePlan(house,clock()),slots=houseResidentCapacity(hp.level),cells=houseRoomCells(hp.level);
+  const people=[...new Set([...inside,...assigned])].map(id=>findResident(id)).filter(Boolean);
+  if(!people.some(r=>r.id===inspected))inspected=people[0]?.id;
+  const resident=findResident(inspected);
   if(pc?.broken&&pc.broken.at!==lastDamage&&clock()-pc.broken.at<8000)startReplay(pc.broken);
   lastDamage=pc?.broken?.at;
-  if(pane==='computer'&&!pc||pane==='resident'&&!resident)pane='house';
-  get('[data-room-title]').textContent=label(house)+' · Level '+housePlan(house,clock()).level;
+  if(pane==='resident'&&!resident)pane='house';
+  get('[data-room-title]').textContent=label(house)+' · Level '+hp.level;
   for(const area of panel.querySelectorAll('[data-pane]'))area.hidden=area.dataset.pane!==(draft?'placement':pane);
   panel.querySelector('nav').hidden=Boolean(draft);
   for(const id of ['house','resident','computer'])action(id).setAttribute('aria-pressed',String(id===pane));
-  action('resident').disabled=!resident;action('computer').disabled=!pc;
-  const options=[new Option('Unassigned',''),...residents().map(r=>{
-   const taken=plot.houses.find(other=>other.id!==houseId&&other.resident===r.id);
-   const opt=new Option(r.name+' · +'+residentBonus(r.id)+'%'+(taken?' · '+label(taken):''),r.id);
-   opt.disabled=Boolean(taken);return opt;
-  })];
-  const list=options.map(o=>o.text+' '+o.disabled).join('|');
-  if(residentInput.dataset.list!==list){residentInput.replaceChildren(...options);residentInput.dataset.list=list;}
-  residentInput.value=house.resident||'';residentInput.disabled=working;
-  const inside=findResident(who);
-  get('[data-room-occupancy]').textContent=inside?inside.name+(pc?.playing?' is playing GD.':' is inside.'):house.resident?(findResident(house.resident)?.name||'Your resident')+' is out in the Kingdom.':'Empty. The first cube to come inside moves in.';
-  const hp=housePlan(house,clock()),cells=houseRoomCells(hp.level);
-  get('[data-room-house-stats]').textContent=hp.hp+' HP · +'+houseStars(hp.level)+' Kingdom rating · '+cells.length+' floor slots';
-  action('buy').hidden=Boolean(owned);action('buy').textContent='Place computer · '+costText(computerCost);
+  action('resident').disabled=!resident;
+  get('[data-room-roommate]').hidden=slots<2;
+  for(const input of residentInputs){
+   const slot=input.dataset.roomResident,otherSlot=slot==='resident'?'roommate':'resident';
+   options(input,[new Option('Unassigned',''),...residents().map(r=>{
+    const taken=plot.houses.find(other=>other.id!==houseId&&houseResidents(other).includes(r.id));
+    const opt=new Option(r.name+' · +'+residentBonus(r.id)+'%'+(taken?' · '+label(taken):''),r.id);
+    opt.disabled=Boolean(taken||house[otherSlot]===r.id);return opt;
+   })],house[slot]);
+  }
+  const names=ids=>ids.map(id=>findResident(id)?.name).filter(Boolean).join(' and ');
+  get('[data-room-occupancy]').textContent=inside.length?'Inside: '+names(inside):assigned.length?'Out in the Kingdom: '+names(assigned):'Vacant. The first eligible cube to enter moves in.';
+  get('[data-room-house-stats]').textContent=assigned.length+' / '+slots+' residents · '+hp.hp+' HP · +'+houseStars(hp.level)+' Kingdom rating · '+cells.length+' floor slots';
+  const empty=get('[data-pc-empty]');
+  empty.hidden=Boolean(pc);get('[data-pc-installed]').hidden=!pc;
+  empty.firstElementChild.textContent=owned<capacity?'No computer installed in this house.':
+   plot.tower.level<3?'Computer slot filled. Tower Level 3 unlocks another.':'Both Kingdom computer slots are filled.';
+  action('buy').hidden=owned>=capacity;action('buy').textContent='Place computer · '+costText(computerCost);
   const canPay=cost=>wallet.coins>=cost.coins&&plot.mana>=cost.mana;
   action('buy').disabled=working||Boolean(house.upgrade)||!canPay(computerCost);
   if(resident){
+   options(inspector,people.map(r=>new Option(r.name,r.id)),resident.id);
+   inspector.closest('label').hidden=people.length<2;
+   const isPlaying=pc?.playing&&computerResident(house)===resident.id;
    get('[data-resident-name]').textContent=resident.name;
-   get('[data-resident-stats]').textContent=resident.rarity+' · +'+residentBonus(resident.id)+'% Stars · '+(pc?.playing?'Playing GD':who?'At home':'Out in the Kingdom');
-   action('resident-play').hidden=!pc||resident.id!==house.resident;
-   action('resident-play').textContent=pc?.playing?'Stop playing':'Play GD';
-   action('resident-play').disabled=working||Boolean(pc?.broken||pc?.construction);
+   get('[data-resident-stats]').textContent=resident.rarity+' · +'+residentBonus(resident.id)+'% Stars · '+(isPlaying?'Playing GD':inside.includes(resident.id)?'At home':'Out in the Kingdom');
+   action('resident-play').hidden=!pc||!assigned.includes(resident.id)||Boolean(pc.playing&&!isPlaying);
+   action('resident-play').textContent=isPlaying?'Stop playing':'Play GD';
+   action('resident-play').disabled=working||Boolean(pc?.broken||pc?.construction||pc?.waitingForClaim)||Boolean(computerPlan(house,clock(),resident.id)?.full);
   }
   if(pc){
    const busy=Boolean(pc.construction),broken=pc.broken,price=repairCost(pc.level);
+   options(playerInput,assigned.map(id=>findResident(id)).filter(Boolean).map(r=>new Option(r.name,r.id)),player,working||pc.playing||pc.waitingForClaim||busy);
+   playerInput.closest('label').hidden=assigned.length<2;
    get('[data-pc-name]').textContent='Computer · Level '+pc.level+' ('+(pc.level===2?60:30)+' Hz)';
    get('[data-pc-condition]').textContent=busy?(pc.construction.level===1?'Installing the workstation':'Upgrading the workstation'):broken?
-    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident)?.name)||'Resident'):'Working · 0.1% smash chance per minute played';
+    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):'Working · 0.1% smash chance per minute played';
    action('play').hidden=busy||Boolean(broken);action('play').textContent=pc.playing?'Stop playing':'Play GD';
-   action('play').disabled=working||!house.resident;action('skip').hidden=!busy;
+   action('play').disabled=working||!player;action('skip').hidden=!busy;
    action('replay').hidden=action('repair').hidden=!broken;
    action('repair').textContent='Repair · '+costText(price);action('repair').disabled=working||!canPay(price);
    action('upgrade').hidden=busy||Boolean(broken)||pc.level===2;
@@ -147,7 +174,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
     return tile;
    }));
    action('place').textContent=draft.source?'Save position':'Build · '+costText(computerCost)+' · '+computerBuildMs[0]/1000+'s';
-   action('place').disabled=working||!draft.source&&!canPay(computerCost);
+   action('place').disabled=working||!draft.source&&(owned>=capacity||!canPay(computerCost));
    for(const cell of panel.querySelectorAll('[data-room-cell]'))cell.setAttribute('aria-pressed',String(+cell.dataset.roomCell===draft.cell));
   }
   for(const id of ['exit','cancel','rotate','position','relocate'])action(id).disabled=working;
@@ -155,7 +182,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  }
  function open(id,placing=false,source,focus='house'){
   const house=state().plot.houses.find(h=>h.id===id);if(!house)return;
-  if(houseId!==id){pan=false;replay=null;lastDamage=house.computer?.broken?.at;}
+  if(houseId!==id){pan=false;replay=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
   houseId=id;pane=focus;draft=placing?{source,cell:house.computer?.cell??1,rotation:house.computer?.rotation??0}:null;
   message.textContent='';panel.hidden=false;frame.classList.add('inside-house');
   action('pan').setAttribute('aria-pressed',String(pan));refresh();state().world?.panMode(pan);
@@ -171,8 +198,8 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const buttons=plot.houses.map(h=>{
    const el=document.createElement('button');el.type='button';el.className='outline';el.dataset.roomHouse=h.id;
    el.disabled=Boolean(h.computer||h.upgrade);
-   const guest=findResident(h.resident);
-   el.textContent=label(h)+' · '+(h.computer?'Computer installed':h.upgrade?'Under construction':'Space for a computer')+(guest?' · '+guest.name:'');
+   const names=houseResidents(h).map(id=>findResident(id)?.name).filter(Boolean).join(', ');
+   el.textContent=label(h)+' · '+(h.computer?'Computer installed':h.upgrade?'Under construction':'Space for a computer')+(names?' · '+names:'');
    return el;
   });
   rows.replaceChildren(...buttons);if(!buttons.length)rows.textContent='Build a GD House to place a computer.';
@@ -211,7 +238,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    const args={houseId,cell:draft.cell,rotation:draft.rotation,...(draft.source?{sourceHouseId:draft.source}:{})};
    command('kingdom.computer.place',args,draft.source?'Desk moved.':'The builders are installing your computer.',()=>{draft=null;pane='computer';});
   }
-  if(key==='play'||key==='resident-play')togglePlay(house);
+  if(key==='play'||key==='resident-play')togglePlay(house,key==='resident-play'?inspected:playerFor(house));
   if(key==='upgrade')command('kingdom.computer.upgrade',{houseId},'Computer upgrade started.');
   if(key==='repair')command('kingdom.computer.repair',{houseId,at:house.computer.broken.at},'Computer repaired.',()=>{replay=null;});
   if(key==='replay'){startReplay(house.computer.broken);preview();}
@@ -222,15 +249,18 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(key==='collect')command('kingdom.computer.collect',{houseId},r=>'Collected '+number(r.earned)+(r.earned===1?' Star.':' Stars.'));
   return true;
  }
- function togglePlay(house){
+ function togglePlay(house,resident=playerFor(house)){
   const playing=!house.computer?.playing;
-  command('kingdom.computer.play',{houseId:house.id,resident:house.resident,playing},playing?'Playing GD.':'Session paused.');
+  command('kingdom.computer.play',{houseId:house.id,resident,playing},playing?'Playing GD.':'Session paused.');
  }
  function pick(hit){
   if(working)return;
   if(draft){if(hit?.kind==='cell'&&validHouseRoomCell(activeHouse()?.level,hit.cell)){draft.cell=hit.cell;refresh();}return;}
+  if(hit?.kind==='resident'&&hit.id)inspected=hit.id;
   pane=hit?.kind==='resident'?'resident':hit?.kind==='computer'?'computer':'house';message.textContent='';refresh();
  }
- residentInput.onchange=()=>command('kingdom.house.assign',{houseId,resident:residentInput.value||null},'House assignment saved.');
+ for(const input of residentInputs)input.onchange=()=>command('kingdom.house.assign',{houseId,slot:input.dataset.roomResident,resident:input.value||null},'House assignment saved.');
+ inspector.onchange=()=>{inspected=inspector.value;refresh();};
+ playerInput.onchange=()=>{preferredPlayer=playerInput.value;refresh();};
  return {open,close,choose,refresh,tick,handleClick,pick,togglePlay,get active(){return Boolean(houseId);},dispose(){disposed=true;if(dialog.open)dialog.close();}};
 }

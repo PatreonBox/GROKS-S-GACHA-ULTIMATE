@@ -155,7 +155,9 @@ function canvasRenderer(canvas,ctx){
    if(m.isShaderMaterial&&!m.uniforms?.colorDisplay)continue;
    xy(face.v3,c);ctx.lineTo(c.x,c.y);ctx.closePath();
    paint.copy(m.color||white);
-   if(m.vertexColors)paint.multiply(face.color);
+   // The software projector reads RGB triples. The trail uses RGBA to fade its edges in WebGL.
+   if(m.userData.cpuColor)paint.multiply(m.userData.cpuColor);
+   else if(m.vertexColors)paint.multiply(face.color);
    if(!m.isMeshBasicMaterial)paint.multiplyScalar(.61+.55*Math.max(0,face.normalModel.dot(sun)));
    const map=m.uniforms?.colorDisplay?tube(m):m.userData.cpuTexture?m.map?.image:null;
    if(!map||!m.transparent){ctx.fillStyle=paint.getStyle();ctx.fill();}

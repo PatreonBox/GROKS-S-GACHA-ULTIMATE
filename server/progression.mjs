@@ -2,7 +2,7 @@ import {achievementById,achievementVersion,bannerAchievementStat,updateAchieveme
 import {normalizeWallet} from '../web/pack-engine.js';
 import {needsCoinNormalization} from '../web/coin-economy.js';
 import {settleKingdomHouseLife} from '../web/kingdom-rules.js';
-import {discoveredVisitors} from './kingdom-visitors.mjs';
+import {discoveredVisitors,settleKingdomVisitors} from './kingdom-visitors.mjs';
 import {one,reject} from './game-http.mjs';
 import {initDemonKeys,releaseAchievementKeys} from '../web/demon-keys.js';
 import {discoveryDifficulties,discoveryIndexVersion} from '../dist/discovery-index.mjs';
@@ -81,7 +81,8 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
   const wallet=normalizeWallet(prior),seed=needsAchievementSeed(wallet);
   const keyMigration=initDemonKeys(wallet,now);
   const construction=settleKingdomHouseLife(wallet,now);
-  const kingdomChanged=construction.computers.length>0||construction.stored.length>0;
+  const residentsChanged=settleKingdomVisitors(wallet,now);
+  const kingdomChanged=residentsChanged||construction.computers.length>0||construction.stored.length>0;
   const originalXp=wallet.achievementRewardXp||0;
   const priorKeys=wallet.achievementKeysPaid||0;
   let visitors=0;

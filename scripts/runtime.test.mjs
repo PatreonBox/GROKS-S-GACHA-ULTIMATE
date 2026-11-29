@@ -275,27 +275,36 @@ test('The versioned death cue serves the uploaded MP3 through the game media rou
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),file);
 });
 
-test('Reward receipts distinguish a fresh payout, a combined key drop and an Army receipt replay',()=>{
+test('Reward cues distinguish single pickups, the 11-coin cutoff, combined rewards and receipt replays',()=>{
  const wallet={achievementKeysPaid:3},before=beforeReward(wallet);
  const star=()=>commandReward('kingdom.computer.collect',{}, {earned:1},wallet,before);
- assert.deepEqual(star(),{bonus:true,keys:false});
+ assert.deepEqual(star(),{bonus:false,keys:false,stars:true});
  wallet.achievementKeysPaid++;
- assert.deepEqual(star(),{bonus:true,keys:true});
+ assert.deepEqual(star(),{bonus:true,keys:true,stars:true});
  const army={id:'battle-1'},prize={coins:28,gems:1,demonKeys:2};
- assert.deepEqual(commandReward('army.finish',army,prize,wallet,beforeReward(wallet)),{bonus:true,keys:true});
+ assert.deepEqual(commandReward('army.finish',army,prize,wallet,beforeReward(wallet)),{bonus:true,keys:true,coin:true});
+ const battle={battle:{id:'arena-1',seq:3},playerXp:5},beforeTurn=beforeReward(battle);
+ battle.battle.seq++;battle.playerXp+=5;
+ battle.battle.events=[{kind:'knockout',amount:11}];
+ const turn=()=>commandReward('arena.move',{},undefined,battle,beforeTurn);
+ assert.deepEqual(turn(),{bonus:false,keys:false,coin:true});
+ battle.battle.events[0].amount=12;
+ assert.deepEqual(turn(),{bonus:true,keys:false,coin:true});
+ battle.battle.campaignReceipt={coins:100,demonKeys:2};
+ assert.deepEqual(turn(),{bonus:true,keys:true,coin:true});
  wallet.armyReceipt={id:army.id};
  assert.equal(commandReward('army.finish',army,prize,wallet,beforeReward(wallet)),undefined);
  assert.equal(commandReward('kingdom.computer.collect',{}, {earned:0},wallet,beforeReward(wallet)),undefined);
  assert.equal(commandReward('mine.tap',{}, {gain:100},wallet,beforeReward(wallet)),undefined);
  const away={receipt:{elapsed:30000,coins:85}};
  assert.equal(commandReward('mine.collect',{returning:false},away,wallet,beforeReward(wallet)),undefined);
- assert.deepEqual(commandReward('mine.collect',{returning:true},away,wallet,beforeReward(wallet)),{bonus:true,keys:false});
+ assert.deepEqual(commandReward('mine.collect',{returning:true},away,wallet,beforeReward(wallet)),{bonus:false,keys:false,coin:true});
  assert.equal(commandReward('remix.finish',{}, {cleared:false,playerXpEarned:5},wallet,beforeReward(wallet)),undefined);
  const kingdom={kingdom:{mana:12},achievementKeysPaid:3},beforeMana=beforeReward(kingdom);
  kingdom.kingdom.mana+=100;
  assert.deepEqual(commandReward('kingdom.forge',{}, {forge:{}},kingdom,beforeMana),{bonus:false,keys:false,mana:true});
  kingdom.achievementKeysPaid++;
- assert.deepEqual(commandReward('kingdom.collect',{}, {earned:100},kingdom,beforeMana),{bonus:false,keys:true,mana:true});
+ assert.deepEqual(commandReward('kingdom.collect',{}, {earned:100},kingdom,beforeMana),{bonus:true,keys:true,mana:true});
  assert.equal(commandReward('kingdom.collect',{}, {earned:0},kingdom,beforeReward(kingdom)),undefined);
 });
 
@@ -305,6 +314,16 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
   assert.equal(response.status,200,name);
   assert.equal(response.headers.get('content-type'),name.endsWith('.mp3')?'audio/mpeg':'image/webp');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
+ }
+});
+
+test('The six campaign backgrounds and attack audio are served as seekable media',async()=>{
+ const clips=['retray','crystal','rage-quit','spooky-light','through-time','infernal-arena'].map(name=>['/campaign-media/'+name+'.mp4','video/mp4']);
+ for(const [path,type] of [...clips,['/campaign-sfx/campaign-attacks.mp3','audio/mpeg']]){
+  const response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=0-31'}}));
+  assert.equal(response.status,206,path);
+  assert.equal(response.headers.get('content-type'),type);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)).subarray(0,32));
  }
 });
 

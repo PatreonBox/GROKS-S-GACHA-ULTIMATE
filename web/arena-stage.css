@@ -485,3 +485,34 @@
  .live-arena .command-foot button{min-height:24px}
  .live-arena .command-foot .link-readout{display:flex;font-size:10px}
 }
+
+/* Keep the campaign scenery behind the arena deck and its interactive cards. */
+.live-arena.has-campaign-scenery :is(.arena-board,.live-field,.arena-view){background:transparent}
+.campaign-scenery{
+ position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0b1321;
+}
+.campaign-scenery :is(img,video){
+ display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
+}
+.campaign-scenery img{filter:saturate(.85) brightness(.8)}
+.campaign-scenery video{opacity:0}
+.campaign-scenery.footage-ready video{opacity:1}
+.campaign-scenery::after{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(180deg,#081120da 0%,#08112046 18%,#08112038 67%,#081120c8 100%),
+  radial-gradient(ellipse at center,transparent 48%,#07101b5c 100%);
+}
+.has-campaign-scenery .arena-deck{
+ background:linear-gradient(154deg,#2b203864 0%,#18253a38 48%,#111d3270 100%);
+}
+.has-campaign-scenery .live-console{
+ background:radial-gradient(ellipse at 0% 0%,#213746d7,transparent 62%),linear-gradient(165deg,#152234ec,#111725ec 86%);
+}
+.live-arena .campaign-scene-audio{
+ margin-inline-start:auto;min-height:30px;padding:4px 8px;
+ background:#141e2ee8;color:#ebf5fd;border-color:#7890a7;
+}
+.live-arena .campaign-scene-audio[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){
+ .campaign-scenery.footage-ready video{opacity:0}
+}

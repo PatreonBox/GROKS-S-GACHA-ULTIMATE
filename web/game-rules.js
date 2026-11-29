@@ -5,7 +5,7 @@ import {starterCube,cubeCatalogVersion,claimCube,ownsCube} from './cube-catalog.
 import {settleMine,creditMineTaps,mineTapBatch,buyMineMachine,buyMineSkill,mineMachines} from './mine-economy.js';
 import {changeCoins,coinEconomyVersion,startingCoins} from './coin-economy.js';
 import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining} from './battle-engine.js';
-import {stageFor,stageUnlocked,configureCampaignBattle} from './campaign.js';
+import {campaignKeyReward,stageFor,stageUnlocked,configureCampaignBattle} from './campaign.js';
 import {trainingCapacity,drillTypes,validTechnique} from './card-skills.js';
 import {limboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findRemix,remixKeyReward} from './remixes.js';
@@ -18,11 +18,11 @@ import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix
 import {awardPackXp,awardPlayerXp,minePlayerXp,playerProgress} from './player-progression.js';
 import {featureLevel,features,packLevels,towerPlayerLevel} from './level-access.js';
 import {buildCampfire,buildForge,buildGemMine,buildHouse,buildSpikeShooter,clearKingdomTree,collectForge,collectGemMine,expandLand,placeKingdomBuilding,settleKingdomConstruction,skipBuilding,upgradeCampfire,skipTower,storeKingdomBuilding,towerExperience,towerPlan,updateKingdomTrail,upgradeForge,upgradeHouse,upgradeSpikeShooter,upgradeTower} from './kingdom-rules.js';
-import {computerHouse,stopHouseSession,enterHouse,repairHouseComputer,placeHouseComputer,assignHouseResident,playHouseComputer,upgradeHouseComputer,collectHouseStars} from './kingdom-computer.js';
+import {computerHouses,computerResident,stopHouseSession,enterHouse,repairHouseComputer,placeHouseComputer,assignHouseResident,playHouseComputer,upgradeHouseComputer,collectHouseStars} from './kingdom-computer.js';
 import {validTradeMinimum} from './trade-rules.js';
 import {achievementBoost} from './achievement-boosts.js';
 import {bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,rollDemonBanner} from './demon-banner.js';
-import {buyDemonKeys,campaignKeyReward,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
+import {buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
 import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from './pack-stock.js';
 import {validRevealMinimum} from './rare-reveal-tiers.js';
 
@@ -199,8 +199,9 @@ const rules={
  'mine.code':{run:({w,args})=>{requireRule(key(args.code),'Enter a valid code.');return {amount:grantCoinCode(w,args.code)};}},
  'cube.equip':{run:({w,args,now})=>{
   requireRule(key(args.id),'Choose a cube.');
-  const home=computerHouse(w);
-  if(home?.resident==='cube'&&w.equippedCube!==args.id)stopHouseSession(home,now,w);
+  if(w.equippedCube!==args.id)for(const home of computerHouses(w)){
+   if(computerResident(home)==='cube')stopHouseSession(home,now,w);
+  }
   const buying=!ownsCube(w,args.id),cube=claimCube(w,args.id);
   if(buying)awardPlayerXp(w,cube.purchaseXp);
   return {cube,purchased:buying};
@@ -353,7 +354,11 @@ const rules={
   requireRule(key(id)&&within(seq,0,100000)&&(within(target,0,3)||move==='retreat')&&(actor==null||within(actor,0,3)),'Choose a valid arena move.');
   const previousXp=arenaPlayerXp(w.battle);
   const battle=playTurn(w,id,seq,move,target,now,randomUnit,actor);
-  if(battle.campaignReceipt?.first)battle.campaignReceipt.demonKeys=rewardDemonKeys(w,campaignKeyReward,now);
+  if(battle.campaignReceipt?.first){
+   const keys=rewardDemonKeys(w,campaignKeyReward(stageFor(battle.campaign)),now);
+   battle.campaignReceipt.demonKeys=keys;
+   w.campaign[battle.campaign].demonKeys=keys;
+  }
   awardPlayerXp(w,arenaPlayerXp(battle)-previousXp);
  }},
  'arena.technique':{run:({w,args:{id,seq,actor,choice}})=>{

@@ -63,8 +63,8 @@ export const sectionGuides={
    ['Place a building','Open Build Mode to preview a building and check its cost. Choose a clear spot, then press E or Place. Press R to rotate and Q to cancel.'],
    ['Draw a trail','In Build Mode, choose Draw trail and drag across the ground. Save it to replace the existing pavement. Follow trail controls how residents roam.'],
    ['Collect mana','Build a Mana Forge and wait for the blue bubble. Click the bubble to add its stored mana to your Kingdom.'],
-  ['Furnish a house','Choose Computer under Production in Build Mode. Pick a GD House and a floor tile for the desk. Assign a resident and press Play GD to start earning Stars.'],
-  ['Attract visitors','The Visitor index shows the house rating and lifetime Stars each creator needs to move in.']
+  ['Furnish a house','Choose Computer under Production in Build Mode. Pick an available GD House and a floor tile for the desk. Assign a resident and press Play GD to earn Stars. Tower Level 3 unlocks a second computer.'],
+  ['Attract visitors','Each creator needs the Kingdom rating and lifetime Stars shown in the Visitor index, plus a free housing slot. Level 1 and 2 houses hold one resident. Level 3 and 4 houses hold two.']
  ]},
  'battle-campaign':{title:'Battle campaign',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Build a squad of four','Choose four different cards from your collection. Start at the earliest unlocked campaign stage.'],

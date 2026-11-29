@@ -2,7 +2,8 @@ import {ico} from './icons.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {bindRunnerControls} from './remix-controls.js';
-import {drawWave,drawWaveTrail,drawWaveBurst,keepWavePoint,waveAngle,waveRise,waveBurstDuration,tidalIconScale} from './remix-wave.js';
+import {drawWaveBurst,keepWavePoint,waveAngle,waveRise,waveBurstDuration,tidalIconScale} from './remix-wave.js';
+import {createTidalWaveArt,tidalWavePopDuration} from './tidal-wave-art.js';
 import {tidalCubeRadius,tidalPortalApproachX} from './tidal-cube-intro.js';
 import {newTidalWave,stepTidalWave,tidalInput,tidalScrollSpeed,tidalLength,tidalStep,tidalWidth,tidalHeight,tidalX,tidalVideoFps,tidalVideoMode} from './tidal-video-rules.js';
 
@@ -18,7 +19,7 @@ const cubeInstructions=[
  'Tap the last pink orb.',
  transitionInstruction
 ];
-const waveInstructions='Hold to climb. Release to dive. Fly through the spray and keep clear of the dark floor and ceiling.';
+const waveInstructions='Hold to climb. Release to dive. Keep the bright core clear of the dark floor and ceiling.';
 
 function paintCube(ctx,cube,avatar,icon){
  const r=tidalCubeRadius;
@@ -53,7 +54,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  const pad=dialog.querySelector('.runner-touch');
  const touch=matchMedia('(pointer:coarse)');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const icon=arcadeCubePortrait(avatar);
+ const icon=arcadeCubePortrait(avatar),waveArt=createTidalWaveArt(avatar,reduced);
  let phase='ready',run=newTidalWave(),trace=[],trail=[],token,frame=null,lastPortal=-Infinity;
  let quiet=false,closed=false,terminal=false,held=false,applied=0;
  let burstAt=-Infinity,lastPaintedTime=-1;
@@ -67,24 +68,21 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   const mediaTime=video.currentTime;
   lastPaintedTime=mediaTime;
   // Clear just the overlay, leaving the video and its clock under the player.
-  ctx.clearRect(0,0,tidalX+72,tidalHeight);
+  ctx.clearRect(0,0,tidalWidth,tidalHeight);
   const isWave=run.form==='wave';
   if(phase==='crash'){
-   drawWaveBurst(ctx,{x:tidalX,y:isWave?run.y:run.cube.y,age:(now-burstAt)/1000,mini:run.mini,skin:avatar,scale:tidalIconScale,reduced});
+   const age=(now-burstAt)/1000;
+   if(isWave){
+    const contact=run.crashReason==='floor'?1:-1;
+    waveArt.pop(ctx,{x:tidalX,y:run.y,age,mini:run.mini,angle:waveAngle(run.held,run.mini),contact});
+   }else drawWaveBurst(ctx,{x:tidalX,y:run.cube.y,age,skin:avatar,scale:tidalIconScale,reduced});
   }else if(isWave){
    // Interpolate less than one tick for display. The saved run still uses whole ticks.
    const fraction=phase==='running'&&!terminal?Math.max(0,Math.min(tidalStep,mediaTime-time)):0;
    const stride=tidalScrollSpeed(time)*fraction;
    const x=run.distance+stride,y=run.y+waveRise(stride,held,run.mini);
-   drawWaveTrail(ctx,trail,{skin:avatar,mini:run.mini,scroll:x-tidalX,tip:[x,y],scale:tidalIconScale});
-   ctx.save();
-   const age=time-lastPortal;
-   if(!reduced&&age<.28){
-    ctx.shadowBlur=14*(1-age/.28);
-    ctx.shadowColor=run.mini?'#ff82e5':'#97ffc5';
-   }
-   drawWave(ctx,{x:tidalX,y,angle:waveAngle(held,run.mini),mini:run.mini,skin:avatar,scale:tidalIconScale});
-   ctx.restore();
+   waveArt.wake(ctx,trail,{scroll:x-tidalX,tip:[x,y],time,mini:run.mini});
+   waveArt.ship(ctx,{x:tidalX,y,time,angle:waveAngle(held,run.mini),mini:run.mini,portalAge:time-lastPortal});
   }else if(run.form==='cube'||run.form==='transition'&&run.cube.x>=tidalPortalApproachX)paintCube(ctx,run.cube,avatar,icon);
   const formLabel=run.form==='cube'?'CUBE':run.form==='transition'?'GET READY':run.mini?'MINI WAVE':'WAVE';
   const percentLabel=(phase==='clear'?100:Math.min(99,Math.floor(time/tidalLength*100)))+'%';
@@ -152,14 +150,15 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
     output.textContent=instructions();
     if(run.form==='wave'&&!video.muted)sound.playGame?.('portal',{level:.55});
    }
-   if(run.portal!==before)lastPortal=run.tick*tidalStep;
+   if(run.portal!==before||run.form==='wave'&&form!=='wave')lastPortal=run.tick*tidalStep;
    if(run.form==='wave')keepWavePoint(trail,run.distance,run.y,tidalX);
    if(status==='crash')finish(status);
    if(status==='clear')terminal=true;
   }
  }
  function scheduleFrame(){
-  const animatingCrash=phase==='crash'&&performance.now()-burstAt<waveBurstDuration*1000;
+  const popDuration=run.form==='wave'?tidalWavePopDuration:waveBurstDuration;
+  const animatingCrash=phase==='crash'&&performance.now()-burstAt<popDuration*1000;
   if(closed||frame!==null||phase!=='running'&&!animatingCrash)return;
   frame=requestAnimationFrame(draw);
  }

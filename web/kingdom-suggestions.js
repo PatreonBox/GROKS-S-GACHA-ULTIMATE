@@ -1,4 +1,4 @@
-import {computerCost} from './kingdom-computer.js';
+import {computerCost,computerLimit} from './kingdom-computer.js';
 import {campfirePlan,forgeLimit,towerRequirements,buildingSpecs,forgePlan,forgeUpgrade,gemMine,housePlan} from './kingdom-rules.js';
 import {towerPlayerLevel} from './level-access.js';
 import {spikeKind,spikePlan,spikePrice} from './kingdom-defences.js';
@@ -36,7 +36,7 @@ export function kingdomSuggestions(plot,coins,playerLevel,now){
  }
  if(tower.level>=gemMine.towerLevel&&!gemMines.length)build('gem-mine',gemMine.coins,gemMine.mana);
  if(tower.level>=2&&!plot.campfires.length)build('campfire',buildingSpecs.campfire.price);
- if(tower.level>=2&&houses.some(h=>!h.upgrade)&&![...houses,...storage].some(h=>h.computer))
+ if(houses.some(h=>!h.upgrade&&!h.computer)&&[...houses,...storage].filter(h=>h.computer).length<computerLimit(tower.level))
   add('build:computer','Build a Computer',{kind:'computer',mode:'new'},budget(computerCost.coins,computerCost.mana));
  const fire=plot.campfires[0];
  if(fire){

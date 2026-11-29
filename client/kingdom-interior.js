@@ -8,7 +8,11 @@ import {houseGeometry,houseRoomCells} from '../web/kingdom-house-layout.js';
 
 const baseHouse=houseGeometry(1);
 const floor=baseHouse.entry.floor+.038;
-const computerPartNames=new Set(['computer-furniture','computer-chair','computer-keyboard','computer-unit','computer-glass']);
+const computerHitPadding=new Map([
+ ['computer-furniture',0],['computer-chair',.035],['computer-keyboard',.078],
+ ['computer-unit',.09],['computer-glass',.10],
+ ['computer-cracked-glass',.10],['computer-broken-keyboard',.078]
+]);
 
 function releaseObject(object){
  const owned=new Set();
@@ -95,13 +99,17 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),intersection=new THREE.Vector3();
  const gridPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-positionGrid.grid.position.y);
  const hitRay=new THREE.Ray(),inverse=new THREE.Matrix4(),hitBox=new THREE.Box3(),hitPoint=new THREE.Vector3();
- const occupant=makeResident(renderer.software),standing=new THREE.Group();
- scene.add(standing);standing.add(occupant.resident);occupant.resident.visible=false;
- const standingSpot=new THREE.Vector3(),departure=new THREE.Vector3(),seatSize=new THREE.Vector3();
+ const actors=Array.from({length:2},()=>{
+  const actor={...makeResident(renderer.software),standing:new THREE.Group(),id:null};
+  scene.add(actor.standing);actor.standing.add(actor.resident);actor.resident.visible=false;
+  return actor;
+ });
+ const standingSpots=actors.map(()=>new THREE.Vector3());
+ const departure=new THREE.Vector3(),seatSize=new THREE.Vector3();
  const standingScale=.267,standingAngle=.44,up=new THREE.Vector3(0,1,0),offset=new THREE.Vector3();
  let shell,leftWall,backWall,houseLevel=0,station,stationLevel=0,worksite,placing=false,playing=false;
  let roomScale=1,cells=houseRoomCells(1),stationParts=[];
- let assignedSkin=null,inside=false,replay=null,broken=null,construction=null,seed='';
+ let occupants=[],player=null,replay=null,broken=null,construction=null;
  let active=true,houseId=null,lastWidth=0,lastHeight=0,dirty=true,lastReducedMotion,lastDraw=-Infinity;
  let focusedReplay=null,viewBeforeReplay=null;
  const visual={damage:null,smashTime:Infinity,constructionProgress:null,rage:0};
@@ -165,21 +173,23 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   const deskCell=cells[cell];
   placing=Boolean(state.placing);positionGrid.grid.visible=placing;
   if(placing)positionGrid.mark(cells,deskCell?.id);
-  assignedSkin=skin;inside=Boolean(state.inside??skin);
+  const formerOccupant=skin?.id?{id:house.resident||skin.id,skin}:null;
+  occupants=state.occupants??(formerOccupant&&(state.inside??skin)?[formerOccupant]:[]);
+  player=state.player??formerOccupant;
   replay=state.replay||null;broken=state.broken||null;construction=state.construction||null;
   if(!replay&&viewBeforeReplay){
    controls.target.copy(viewBeforeReplay.target);camera.position.copy(viewBeforeReplay.position);
    camera.zoom=viewBeforeReplay.zoom;camera.updateProjectionMatrix();controls.update();viewBeforeReplay=null;
   }
-  playing=Boolean(state.playing&&skin?.id);visual.rage=Number(state.rage)||0;
-  seed=String(houseId||'')+'/'+String(skin?.id||'');
+  playing=Boolean(state.playing&&player?.skin?.id);visual.rage=Number(state.rage)||0;
   const hasComputer=Boolean(deskCell),nextComputer=level===2?2:1;
   if(hasComputer&&stationLevel!==nextComputer){
-   standing.add(occupant.resident);removeWorksite();
+   for(const actor of actors)actor.standing.add(actor.resident);
+   removeWorksite();
    if(station)releaseObject(station);
    station=makeKingdomComputer(nextComputer);station.scale.setScalar(.70);
    scene.add(station);stationLevel=nextComputer;
-   stationParts=station.children.filter(part=>part.isMesh&&computerPartNames.has(part.name));
+   stationParts=station.children.filter(part=>part.isMesh&&computerHitPadding.has(part.name));
   }
   if(station)station.visible=hasComputer;
   if(!hasComputer||!construction)removeWorksite();
@@ -199,12 +209,13 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
     worksite=makeComputerConstruction({software:Boolean(renderer.software)});station.add(worksite.site);
    }
   }
-  // A resident can be in an entirely unfurnished house. Choose a clear tile
-  // near the front door, or a neighbouring tile if that spot has a desk.
-  const standby=[cells[4],cells[5],cells[3]].find(candidate=>!deskCell||Math.hypot(candidate.x-deskCell.x,candidate.z-deskCell.z)>.65);
-  standingSpot.set(standby.x+.045,floor,standby.z+.065);
+  // Give occupants separate clear spots near the entrance, including when
+  // there is no workstation. Make room for the desk and the chair behind it.
+  const standby=[...cells].sort((a,b)=>b.z-a.z||Math.abs(a.x)-Math.abs(b.x))
+   .filter(candidate=>!deskCell||Math.hypot(candidate.x-deskCell.x,candidate.z-deskCell.z)>.67);
+  standingSpots.forEach((spot,index)=>spot.set(standby[index].x+.035,floor,standby[index].z+.035));
  }
- function leaveSeat(seat,time,reducedMotion){
+ function leaveSeat(standing,standingSpot,seat,time,reducedMotion){
   // Hop sideways off the cushion before walking to the clear floor tile.
   const p=THREE.MathUtils.clamp((time-computerDismountAt)/1.25,0,1);
   const blend=p*p*(3-2*p);
@@ -215,6 +226,28 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   standing.rotation.y=angle+Math.atan2(Math.sin(standingAngle-angle),Math.cos(standingAngle-angle))*blend;
   standing.scale.setScalar(THREE.MathUtils.lerp(seatSize.x,standingScale,blend));
  }
+ function positionResident(actor,entry,spot,seat,dismountTime,seconds,reducedMotion){
+  const visible=Boolean(entry?.skin?.id);
+  actor.id=visible?entry.id:null;
+  actor.resident.visible=visible;
+  if(!visible){
+   if(actor.resident.parent!==actor.standing)actor.standing.add(actor.resident);
+   return;
+  }
+  actor.setCube(entry.skin);
+  const parent=seat&&dismountTime===null?seat:actor.standing;
+  if(actor.resident.parent!==parent)parent.add(actor.resident);
+  if(parent===seat)return;
+  if(seat)leaveSeat(parent,spot,seat,dismountTime,reducedMotion);
+  else{
+   parent.position.copy(spot);parent.scale.setScalar(standingScale);parent.rotation.y=standingAngle;
+  }
+  const {body}=actor;
+  const breath=reducedMotion?0:Math.sin(seconds*2.5+spot.x);
+  body.scale.set(1-breath*.007,1+breath*.009,1-breath*.007);
+  body.rotation.set(0,reducedMotion?0:.115*Math.sin(seconds*.75),0);
+  body.position.set(0,-(body.userData.restBounds?.min.y??-.5)*body.scale.y,0);
+ }
  function updateRoom(seconds,reducedMotion){
   const now=clock(),replayTime=replay?(Date.now()-replay.startedAt)/1000:Infinity;
   const replaying=replayTime>=0&&replayTime<computerSmashSeconds;
@@ -223,35 +256,26 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   const breaking=Boolean(damage&&time<computerSmashSeconds&&station?.visible);
   const progress=construction?THREE.MathUtils.clamp((now-construction.startedAt)/Math.max(1,construction.endsAt-construction.startedAt),0,1):null;
   const building=progress!==null&&progress<1;
-  const skin=breaking?(damage.skin||assignedSkin):assignedSkin;
-  const seated=Boolean(skin?.id&&station?.visible&&!building&&((playing&&!damage)||(breaking&&time<computerDismountAt)));
-  const gettingOff=breaking&&!seated;
-  const visible=Boolean(skin?.id&&(inside||seated||gettingOff));
-  occupant.resident.visible=visible;
-  if(visible)occupant.setCube(skin);
-  const seat=station?.getObjectByName('computer-seat');
-  const parent=seated?seat:standing;
-  if(occupant.resident.parent!==parent)parent.add(occupant.resident);
-  if(!seated&&visible){
-   if(gettingOff)leaveSeat(seat,time,reducedMotion);
-   else{
-    standing.position.copy(standingSpot);standing.scale.setScalar(standingScale);standing.rotation.y=standingAngle;
-   }
-   const body=occupant.body;
-   const breath=reducedMotion?0:Math.sin(seconds*2.5);
-   body.scale.set(1-breath*.007,1+breath*.009,1-breath*.007);
-   body.rotation.set(0,reducedMotion?0:.115*Math.sin(seconds*.75),0);
-   body.position.set(0,-(body.userData.restBounds?.min.y??-.5)*body.scale.y,0);
-  }
+  const action=breaking?{id:damage.resident||player?.id,
+   skin:damage.skin??occupants.find(entry=>entry.id===damage.resident)?.skin??player?.skin}:player;
+  const usingDesk=Boolean(action?.skin?.id&&station?.visible&&!building&&((playing&&!damage)||breaking));
+  const seated=usingDesk&&(!breaking||time<computerDismountAt);
+  const seat=usingDesk?station.getObjectByName('computer-seat'):null;
+  const entries=usingDesk?[action,...occupants.filter(entry=>entry.id!==action.id)]:occupants;
+  actors.forEach((actor,index)=>positionResident(actor,entries[index],standingSpots[index],
+   index===0?seat:null,seated?null:time,seconds,reducedMotion));
   if(station?.visible){
    visual.damage=damage;visual.smashTime=time;visual.constructionProgress=building?progress:null;
-   animateKingdomComputer(station,seated?occupant.body:null,seconds,seed,reducedMotion,visual);
+   animateKingdomComputer(station,seated?actors[0].body:null,seconds,houseId+'/'+(action?.id||''),reducedMotion,visual);
+   if(damage&&stationParts.length<computerHitPadding.size){
+    stationParts=station.children.filter(part=>part.isMesh&&computerHitPadding.has(part.name));
+   }
    if(worksite){
     worksite.site.visible=building;
     if(building)worksite.animate(seconds,progress,reducedMotion);
    }
   }
-  return Boolean(breaking||building||visible&&!reducedMotion);
+  return Boolean(breaking||building||!reducedMotion&&actors.some(actor=>actor.resident.visible));
  }
  function render(width,height,seconds,reducedMotion=false){
   if(!active||!width||!height)return;
@@ -289,29 +313,37 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
    const cell=cells.find(cell=>Math.abs(intersection.x-cell.x)<cell.width/2&&Math.abs(intersection.z-cell.z)<cell.depth/2);
    return cell?{kind:'cell',cell:cell.id}:null;
   }
-  const resident=occupant.resident.visible;
-  const bodyParts=[];
-  if(resident)occupant.body.traverseVisible(part=>{if(part.isMesh)bodyParts.push(part);});
+  const residents=actors.filter(actor=>actor.resident.visible);
   const computer=station?.visible===true;
   const physical=computer?stationParts.filter(part=>part.visible):[];
-  const cube=ray.intersectObjects(bodyParts,false)[0];
-  const desk=ray.intersectObjects(physical,false)[0];
-  const kind=part=>part.name==='computer-chair'&&resident&&occupant.resident.parent!==standing?'resident':'computer';
-  if(cube&&cube.distance<blockedAt&&(!desk||cube.distance<desk.distance))return {kind:'resident'};
-  if(desk&&desk.distance<blockedAt)return {kind:kind(desk.object)};
-  // Broaden the thin model edges while preserving the foreground wall and chair.
+  const seated=residents.find(actor=>actor.resident.parent!==actor.standing);
+  const physicalHit=part=>part.name==='computer-chair'&&seated?
+   {kind:'resident',id:seated.id}:{kind:'computer'};
   let best=blockedAt,hit=null;
-  if(resident&&occupant.body.userData.restBounds){
-   const distance=nearbyHit(occupant.body,occupant.body.userData.restBounds,.10);
-   if(distance<best){best=distance;hit='resident';}
+  const desk=ray.intersectObjects(physical,false)[0];
+  if(desk?.distance<best){best=desk.distance;hit=physicalHit(desk.object);}
+  for(const actor of residents){
+   const parts=[];
+   actor.body.traverseVisible(part=>{if(part.isMesh)parts.push(part);});
+   const cube=ray.intersectObjects(parts,false)[0];
+   if(cube?.distance<best){best=cube.distance;hit={kind:'resident',id:actor.id};}
+  }
+  if(hit)return hit;
+  // Broaden the thin model edges while preserving the foreground wall and
+  // exact clicks on the cube, screen, tower, keys or general furniture.
+  for(const actor of residents){
+   if(!actor.body.userData.restBounds)continue;
+   const distance=nearbyHit(actor.body,actor.body.userData.restBounds,.10);
+   if(distance<best){best=distance;hit={kind:'resident',id:actor.id};}
   }
   for(const part of physical){
-   if(part.name==='computer-furniture')continue;
+   const padding=computerHitPadding.get(part.name);
+   if(!padding)continue;
    if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
-   const distance=nearbyHit(part,part.geometry.boundingBox,.042);
-   if(distance<best){best=distance;hit=kind(part);}
+   const distance=nearbyHit(part,part.geometry.boundingBox,padding);
+   if(distance<best){best=distance;hit=physicalHit(part);}
   }
-  return hit?{kind:hit}:null;
+  return hit;
  }
  function dispose(){
   controls.removeEventListener('change',invalidate);

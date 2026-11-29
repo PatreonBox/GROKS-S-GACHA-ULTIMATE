@@ -1,31 +1,29 @@
-// Slot numbers are permanent save IDs. The server reveals a slot's creator after arrival.
-// skillBonus is a Kingdom balancing value, expressed as a percentage of the base Stars per minute.
-const slots = [
- // Rarity, house rating, lifetime Stars, playing bonus, former rating-only threshold.
- ['Common',     0.30,   0,   0],
- ['Common',     0.60,   0,   5],
- ['Uncommon',   0.90,   0,  10],
- ['Uncommon',   1.20,   0,  15],
- ['Uncommon',   0.96,  12,  20, 1.5],
- ['Rare',       0.96,  24,  25, 1.8],
- ['Rare',       1.05,  48, 130, 2.4],
- ['Epic',       1.20,  75, 150, 3.0],
- ['Epic',       1.22, 110,  95, 3.6],
- ['Legendary',  1.24, 160,  65, 4.5],
- ['Epic',       1.20, 100,  90],
- ['Epic',       1.22, 140, 110],
- ['Legendary',  1.24, 180, 120],
- ['Legendary',  1.27, 230, 135],
- ['Legendary',  1.28, 270, 180],
- ['Mythic',     1.32, 340, 195],
- ['Mythic',     1.36, 440, 200],
- ['Mythic',     1.40, 560, 200]
+// Slot numbers are permanent save IDs. The server reveals the creator at discovery.
+// The top rating available with four Level 4 houses and four Level 5 shooters is 1.80.
+const slots=[
+ // Rarity, Kingdom rating, lifetime Stars, playing bonus.
+ ['Common',     .30,   0,   0],
+ ['Common',     .60,   0,   5],
+ ['Uncommon',   .90,   0,  10],
+ ['Uncommon',  1.04,   0,  15],
+ ['Uncommon',  1.10,  12,  20],
+ ['Rare',      1.20,  24,  25],
+ ['Rare',      1.40,  48, 130],
+ ['Epic',      1.60,  75, 150],
+ ['Epic',      1.63, 110,  95],
+ ['Legendary', 1.72, 160,  65],
+ ['Epic',      1.70, 100,  90],
+ ['Epic',      1.71, 140, 110],
+ ['Legendary', 1.74, 180, 120],
+ ['Legendary', 1.75, 230, 135],
+ ['Legendary', 1.76, 270, 180],
+ ['Mythic',    1.77, 340, 195],
+ ['Mythic',    1.78, 440, 200],
+ ['Mythic',    1.80, 560, 200]
 ];
 
-export const visitorSlots = slots.map(([rarity, stars, earnedStars, skillBonus, legacyStars], slot) =>
- ({slot, rarity, stars, earnedStars, skillBonus, ...(legacyStars ? {legacyStars} : {})}));
+export const visitorSlots=slots.map(([rarity,stars,earnedStars,skillBonus],slot)=>({slot,rarity,stars,earnedStars,skillBonus}));
 
-export function visitorEligible(slot, rating, lifetimeStars = 0) {
- return (slot.legacyStars !== undefined && rating >= slot.legacyStars) ||
-  (rating >= slot.stars && lifetimeStars >= slot.earnedStars);
+export function visitorEligible(slot,rating,lifetimeStars=0){
+ return rating>=slot.stars&&lifetimeStars>=slot.earnedStars;
 }

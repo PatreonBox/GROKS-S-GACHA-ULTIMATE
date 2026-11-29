@@ -1,3 +1,4 @@
+import {campaignImpactCue} from './campaign-attack-sound.js';
 import {stat} from './card-economy.js';
 import {arenaPoint} from './arena-stage.js';
 import {combatEffects} from './combat-fx.js';
@@ -18,7 +19,8 @@ const reactions={
 
 // The wallet has already committed. Each impact advances the visible board to that saved turn.
 export function playCardTurn(root,before,after,sound,onFinish,onBounty){
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,campaign=Boolean(before.campaign);
+ if(campaign)sound.preloadCampaignAttacks();
  const timers=[],animations=[],particles=[];
  let ended=false,offset=0;
  const later=(time,fn)=>timers.push(setTimeout(()=>{if(!ended)fn()},time));
@@ -56,6 +58,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   ],{duration:timing.duration,easing:'ease-out',fill:'both'});animations.push(anim);
  }
  function center(el){const r=el.getBoundingClientRect(),p=field.getBoundingClientRect();return {x:r.left+r.width/2-p.left,y:r.top+r.height/2-p.top}}
+ function panAt(el){return Math.max(-.55,Math.min(.55,(center(el).x/Math.max(1,field.clientWidth)-.5)*1.4));}
  function react(el,mood,seed){
   const {face,text,color,cue}=reactions[mood],point=center(el);
   const tag=particle('card-reaction'+(mood==='knockdown'?' is-tumbling':''),field);
@@ -98,7 +101,12 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const {kind,side,index,amount:damage}=evt,defend=kind==='guard'||kind==='heal',u=before[side][index];
   const value=Math.max(0,Math.min(u.maxHp,values[side][index]+(defend?damage:-damage)));
   values[side][index]=value;hp(to,value,u.maxHp);
-  sound.play(impactSound||evt.school||(defend?'guard':'attack'),{level:evt.signature?.97:.74,seed:evt.seed});
+  const fallback=()=>sound.play(impactSound||evt.school||(defend?'guard':'attack'),{level:evt.signature?.97:.74,seed:evt.seed});
+  if(!campaign||defend)fallback();
+  else{
+   const cue=campaignImpactCue(evt,u.maxHp);
+   if(cue&&!sound.playCampaignAttack(cue,{pan:panAt(to),level:kind==='follow'?.49:evt.signature?.91:.76}))fallback();
+  }
   const pop=particle('damage-tag '+(defend?'repair':kind==='execute'?'execution-tag':''),to);
   pop.textContent=kind==='execute'?'FINISHED · −'+amount(damage):defend?(damage?'+'+amount(damage)+' HP':'GUARD'):damage?'−'+amount(damage):evt.absorbed?'BLOCK':'MISS';
   burst(to,kind);
@@ -170,6 +178,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     const caster=before[team][from].name;
     say(evt.name||caster);
     origin.classList.add('casting');
+    const newWindup=campaign&&sound.playCampaignAttack('whoosh',{pan:panAt(origin),rate:evt.signature?1:1.15,level:evt.signature?.65:.48});
     if(!reduce){
      const start=arenaPoint(origin,world),end=arenaPoint(dest,world);
      const arrivals=evt.native?[end,...after.events
@@ -207,7 +216,9 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
      }[evt.pose];
      if(personal&&!evt.cinematic)poses.splice(0,3,...personal);
      if(evt.cinematic==='execute')poses.splice(0,3,[-.06,-13,-23,1.05,42],[.77,17,27,1.12,104],[.53,-11,-16,1.02,38]);
-     sound.play(windup||'sweep',{rate:evt.cinematic?1:evt.signature?1.06:1.08,level:windup?.76:.36,seed:evt.seed});
+     if(windup||!newWindup)sound.play(windup||'sweep',{
+      rate:evt.cinematic?1:evt.signature?1.06:1.08,level:windup?(newWindup?.37:.76):.36,seed:evt.seed
+     });
      const frames=[{transform:rest},...poses.map(([p,n,a,s,lift],i)=>({
       offset:[.24,timing.at-.045,Math.min(.88,timing.at+.13)][i],transform:step(p,n*big,a*big,1+(s-1)*big,lift*big)
      })),{transform:rest}];

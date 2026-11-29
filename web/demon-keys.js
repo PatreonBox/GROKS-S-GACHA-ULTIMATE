@@ -6,13 +6,13 @@ export const bannerUnlockDelay=24*60*60*1000;
 export const demonKeyPrice=10;
 export const demonKeyOffer={keys:50,gems:20};
 export const keyLimit=Number.MAX_SAFE_INTEGER;
-export const campaignKeyReward=10;
+export const legacyCampaignKeyReward=10;
 export const demonKeyDiscordBonus=15;
 
 export function initDemonKeys(wallet,now=Date.now()){
  if(wallet.demonBanner)return false;
  const cleared=campaignStages.filter(stage=>stageCleared(wallet,stage.id)).length;
- wallet.demonKeys=starterDemonKeys+cleared*campaignKeyReward;
+ wallet.demonKeys=starterDemonKeys+cleared*legacyCampaignKeyReward;
  wallet.demonBanner={offerEndsAt:now+bannerUnlockDelay};
  return true;
 }

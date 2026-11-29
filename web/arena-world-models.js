@@ -6,15 +6,20 @@ const enemy = {panel:'#30223d', cobalt:'#49284a', seam:'#6e3a5a', lit:'#ff9369'}
 const ally = {panel:'#192f41', cobalt:'#20465e', seam:'#326581', lit:'#63ede8'};
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(n,hi));
 
-function paintFrame(g,w,h,m,accent){
+function paintFrame(g,w,h,m,accent,scenery){
  const cx=w/2,cy=h/2;
- g.box(cx,cy,-75,w+2*m,h+2*m,13,'#0b1427');
- g.box(cx,cy,-62,w+1.6*m,h+1.5*m,18,chassis);
- // The illuminated inset catches the light between the hull and its upper shell.
- g.box(cx,cy,-51,w+2*m,h+2*m,3,'#42557b');
- g.box(cx,cy,-45,w+2.2*m,h+2*m,10,metal);
- g.box(cx,cy,-38,w+2*m,h+2*m,8,plate);
- g.box(cx,cy,-34,w+1.2*m,h+1.3*m,1,'#63728e');
+ if(scenery){
+  for(const y of [-m,h+m])g.box(cx,y,-46,w+2*m,4,12,metal);
+  for(const x of [-m,w+m])g.box(x,cy,-46,4,h+2*m,12,metal);
+ }else{
+  g.box(cx,cy,-75,w+2*m,h+2*m,13,'#0b1427');
+  g.box(cx,cy,-62,w+1.6*m,h+1.5*m,18,chassis);
+  // The illuminated inset catches the light between the hull and its upper shell.
+  g.box(cx,cy,-51,w+2*m,h+2*m,3,'#42557b');
+  g.box(cx,cy,-45,w+2.2*m,h+2*m,10,metal);
+  g.box(cx,cy,-38,w+2*m,h+2*m,8,plate);
+  g.box(cx,cy,-34,w+1.2*m,h+1.3*m,1,'#63728e');
+ }
  for(const y of [-m,h+m]){
   const trim=y<0?'#ab5775':'#49becd';
   g.beam([m,y,-46],[w-m,y,-46],2.4,trim,{light:1});
@@ -78,10 +83,15 @@ function paintTowers(g,w,h,m){
  }
 }
 
-function paintGate(g,w,y,half,accent,time){
+function deckSurface(g,w,first,last,color,alpha){
+ g.surface([[-1,first,-30],[w+1,first,-30],[w+1,last,-30],[-1,last,-30]],color,{alpha,light:1});
+}
+
+function paintGate(g,w,y,half,accent,time,scenery){
  const cx=w/2,radius=Math.min(45,w*.105,half*.94);
  const cold=ally.lit,hot=enemy.lit;
- g.box(cx,y,-29.7,w+3,half*2-3,4,'#1c2541');
+ if(scenery)deckSurface(g,w,y-half,y+half,'#1c2541',.48);
+ else g.box(cx,y,-29.7,w+3,half*2-3,4,'#1c2541');
  for(const dy of [-half,half]){
   const tone=dy<0?'#653b65':'#285776';
   g.beam([6,y+dy,-29],[w-6,y+dy,-29],1.8,tone,{light:.95});
@@ -101,7 +111,7 @@ function paintGate(g,w,y,half,accent,time){
  }
 }
 
-export function paintArenaWorld(g,{width,height,tint='#a8c9ff',clock=0,slots=[],gateY}){
+export function paintArenaWorld(g,{width,height,tint='#a8c9ff',clock=0,slots=[],gateY,scenery=false}){
  if(!(width>0&&height>0))return;
  const m=clamp(width*.012,4,11),columns=width>=620?8:6;
  const back=slots.filter(s=>s.team==='enemies');
@@ -111,10 +121,15 @@ export function paintArenaWorld(g,{width,height,tint='#a8c9ff',clock=0,slots=[],
  const center=gateY??(start+end)*.5;
  const half=clamp(Math.min(center-start,end-center),Math.min(12,height*.10),Math.min(42,height*.16));
  const time=Number.isFinite(clock)?clock:0;
- paintFrame(g,width,height,m,tint);
- floorZone(g,width,-2,center-half,enemy,columns);
- floorZone(g,width,center+half,height+2,ally,columns);
- paintGate(g,width,center,half,tint,time);
+ paintFrame(g,width,height,m,tint,scenery);
+ if(scenery){
+  deckSurface(g,width,-2,center-half,enemy.panel,.30);
+  deckSurface(g,width,center+half,height+2,ally.panel,.30);
+ }else{
+  floorZone(g,width,-2,center-half,enemy,columns);
+  floorZone(g,width,center+half,height+2,ally,columns);
+ }
+ paintGate(g,width,center,half,tint,time,scenery);
  for(const slot of slots)pod(g,slot,m*.66);
  paintTowers(g,width,height,m);
 }

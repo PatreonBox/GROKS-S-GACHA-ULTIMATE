@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {batchStaticParts} from './building-geometry.js';
 
-const lights=['#4fe1ff','#64f2bf','#bb8bff','#ffb963'];
+const lights=['#4fe1ff','#64f2bf','#bb8bff','#ffb963','#ff76ac'];
 
 export function makeSpikeShooter(level=1,icon){
  const model=new THREE.Group(),barrel=new THREE.Group(),accent=lights[level-1];
@@ -57,7 +57,7 @@ export function makeSpikeShooter(level=1,icon){
   }
  }
  if(level>=4){
-  // A triangulated rangefinder and heatsinks distinguish the final turret from the rail upgrade.
+  // A triangulated rangefinder and heatsinks distinguish the rangefinder turret from the rail upgrade.
   for(const side of [-1,1]){
    block(barrel,dark,side*.25,.50,-.63,.09,.27,.16).rotation.z=-side*.17;
    for(let i=0;i<3;i++)block(model,rim,side*.84,.55,-.42+i*.17,.28,.26,.065);
@@ -65,6 +65,18 @@ export function makeSpikeShooter(level=1,icon){
   block(barrel,steel,0,.629,-.63,.75,.20,.29);
   block(barrel,bright,0,.637,-.476,.48,.09,.018);
   block(barrel,bright,0,-.31,.99,.88,.08,.28);
+ }
+ if(level===5){
+  const core=finish('#ffda9a',{emissive:'#ff8768',emissiveIntensity:.68,roughness:.35});
+  for(const side of [-1,1]){
+   block(model,dark,side*.86,.65,-.37,.24,.42,.74);
+   block(model,bright,side*1.00,.66,-.37,.052,.16,.49);
+   block(barrel,steel,side*.59,.12,.67,.18,.42,.83);
+   block(barrel,core,side*.64,.28,.75,.07,.08,.48);
+  }
+  block(barrel,rim,0,.58,-.24,.48,.17,.48);
+  part(barrel,core,new THREE.OctahedronGeometry(.22),0,.75,-.24).scale.set(.9,1,.8);
+  block(barrel,bright,0,-.36,1.035,.92,.066,.22);
  }
  batchStaticParts(model);
  batchStaticParts(barrel);

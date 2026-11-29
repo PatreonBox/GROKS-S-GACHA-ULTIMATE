@@ -1,5 +1,5 @@
-import {houseGeometry} from './kingdom-house-layout.js';
-import {settleHouseComputers,stopHouseSession,computerCost,computerUpgradeCost} from './kingdom-computer.js';
+import {houseGeometry,houseResidentCapacity} from './kingdom-house-layout.js';
+import {settleHouseComputers,stopHouseSession,computerCost,computerLimit,computerUpgradeCost} from './kingdom-computer.js';
 export {visitorSlots} from './kingdom-visitor-catalog.js';
 import {kingdomForest,treeWithin} from './kingdom-forest.js';
 import {achievementBoost} from './achievement-boosts.js';
@@ -164,6 +164,8 @@ function promoteForge(forge,at){
  delete upgraded.upgrade;
  return upgraded;
 }
+export const kingdomHousingCapacity=(houses,now)=>houses.reduce((sum,home)=>sum+houseResidentCapacity(housePlan(home,now).level),0);
+
 export function kingdomRating(houses,now,defences=[]){
  const residential=houses.reduce((sum,house)=>sum+Math.round(houseStars(housePlan(house,now).level)*100),0);
  const military=defences.reduce((sum,building)=>sum+Math.round(spikeStars(spikePlan(building,now).level)*100),0);
@@ -188,7 +190,7 @@ export function kingdomStats(wallet,now=Date.now()){
   const furniture=building.computer?computerCost.coins+((building.computer.level===2||building.computer.construction?.level===2)?computerUpgradeCost.coins:0):0;
   return sum+base+upgrade+furniture;
  },0)+towerInvestment(wallet?.kingdom,tower.construction?.level??tower.level)+landInvestment(wallet?.kingdom,land.level);
- return {houses,forges,gemMines,defences,campfires,storage,buildings,tower,land,stars,value,houseLots,defenceLots,removedTrees,trail:kingdomTrail(wallet),
+ return {houses,forges,gemMines,defences,campfires,storage,buildings,tower,land,stars,value,houseLots,defenceLots,housingCapacity:kingdomHousingCapacity(houses,now),removedTrees,trail:kingdomTrail(wallet),
   trees:plotTrees(buildings,removedTrees,land.bounds),mana:wallet?.kingdom?.mana||0,houseCost:housePrice*2**houseLots};
 }
 
@@ -517,7 +519,11 @@ export function storeKingdomBuilding(wallet,id,now){
  if(!item)throw Error('Choose a building on your plot.');
  if(item.upgrade||item.computer?.construction)throw Error('Finish construction before storing this building.');
  const kind=item.kind||'house';
- if(kind==='house'){stopHouseSession(item,now,wallet);delete item.resident;}
+ if(kind==='house'){
+  stopHouseSession(item,now,wallet);
+  delete item.resident;delete item.roommate;
+  if(item.computer)delete item.computer.resident;
+ }
  const stored={...item,kind};
  if(kind==='forge')Object.assign(stored,{storedMana:forgeStored(item,now),collectedAt:now});
  if(kind==='gem-mine'){
@@ -537,7 +543,11 @@ export function placeKingdomBuilding(wallet,args,now){
  if(!item)throw Error('This building is no longer available.');
  if(item.upgrade||item.computer?.construction)throw Error('Finish construction before moving this building.');
  const kind=item.kind||'house',spot={x:Math.round(x*100)/100,z:Math.round(z*100)/100,rotation,kind};
- if(mode==='restore'){const blocked=buildingLimitError(kind,plot,true);if(blocked)throw Error(blocked);}
+ if(mode==='restore'){
+  const blocked=buildingLimitError(kind,plot,true);if(blocked)throw Error(blocked);
+  if(item.computer&&plot.houses.filter(house=>house.computer).length>=computerLimit(plot.tower.level))
+   throw Error('This house has a computer. Upgrade the tower or store another furnished house first.');
+ }
  if(typeof x!=='number'||typeof z!=='number')throw Error('Choose a position on your plot.');
  const problem=buildingPlacementError(plot.buildings.filter(entry=>entry.id!==id),{...spot,level:item.level},plot.land.bounds,plot.trees);
  if(problem)throw Error(problem);

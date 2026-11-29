@@ -1,4 +1,4 @@
-import {houseGeometry} from '../web/kingdom-house-layout.js';
+import {houseGeometry,houseResidentCapacity,houseResidents} from '../web/kingdom-house-layout.js';
 import * as THREE from 'three';
 import {kingdomRenderer} from './kingdom-renderer.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -22,6 +22,8 @@ import {kingdomCameraMotion} from './kingdom-camera.js';
 
 const clamp=THREE.MathUtils.clamp;
 const frameColor='#c3e5e8';
+const residentSpawn={x:3.1,z:4.3};
+const squaredGap=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 
 function gridGeometry(lines){
  const vertices=[];
@@ -117,7 +119,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  const loader=new THREE.TextureLoader();
  const tower=makeTower(),owner=makeResident(renderer.software),trailMesh=makeKingdomTrail();
  const spikeTexture=loader.load(spikeIcon);spikeTexture.colorSpace=THREE.SRGBColorSpace;
- const defences=[1,2,3,4].map(level=>makeSpikeShooter(level,spikeTexture));
+ const defences=[1,2,3,4,5].map(level=>makeSpikeShooter(level,spikeTexture));
  const fireModels=[1,2,3,4].map(level=>makeCampfire(level));
  const houseModels=[1,2,3,4].map(level=>makeHouse(level));
  const models={house:houseModels[0],forge:makeManaForge(),'gem-mine':makeGemMine(),[spikeKind]:defences[0],[campfireKind]:fireModels[0]};
@@ -149,8 +151,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  let nav,navKey='',worksite;
  let savedTrail=[],trailMode=false,trailDraft=[],trailPointer=null,trailDirty=false;
  const foundationMaterial=new THREE.MeshStandardMaterial({color:'#475761',roughness:.95,side:THREE.DoubleSide});
- const occupiedHomes=new Set(),openDoors=new Set();
- const residentWalk=createKingdomWalker(owner,{x:3.1,z:4.3},0,1,occupiedHomes);
+ const occupiedHomes=new Map(),openDoors=new Set();
+ const residentWalk=createKingdomWalker(owner,residentSpawn,0,1,occupiedHomes);
  function setCube(skin){owner.setCube(skin);residentWalk.setSkin(skin?.id);}
  setCube(cube);scene.add(landscape.ground,grid.grid,tower,owner.resident,trailMesh.mesh);
  const ghostFinish=new THREE.MeshStandardMaterial({
@@ -253,8 +255,11 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   setLand(landLevel,plotTrees(buildings,removedTrees));
   setWorksite(construction,towerLevel);
   playingResidents.clear();
-  for(const house of buildings)if(house.resident&&house.computer?.playing)playingResidents.set(house.resident,house.id);
-  const key=[landLevel,Boolean(construction),forestKey,JSON.stringify(trail),...buildings.map(item=>[item.id,item.x,item.z,item.rotation,item.level,item.resident].join(':'))].join('/');
+  for(const house of buildings){
+   const player=house.computer?.resident||house.resident;
+   if(player&&house.computer?.playing)playingResidents.set(player,house.id);
+  }
+  const key=[landLevel,Boolean(construction),forestKey,JSON.stringify(trail),...buildings.map(item=>[item.id,item.x,item.z,item.rotation,item.level,item.resident,item.roommate].join(':'))].join('/');
   if(navKey!==key){
    const current=buildings.map(item=>(item.kind||'house')==='house'?{...item,level:housePlan(item,clock()).level}:item);
    nav=kingdomNavigation(bounds,current,forest.map(tree=>[tree.x,tree.z]),construction);navKey=key;
@@ -329,6 +334,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
    removePicker('visitor:'+id);guests.delete(id);
   }
   const waypoints=trailPatrol(savedTrail)?.points??[];
+  const existingResidents=[residentWalk,...Array.from(guests.values(),guest=>guest.walk)]
+   .map(walker=>walker.position).filter(position=>!position.hidden);
   for(const visitor of visitors){
    if(guests.has(visitor.id))continue;
    const walker=makeResident(renderer.software);
@@ -336,11 +343,13 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
    walker.hit=hitBox('visitor:'+visitor.id,1.25,1.25,1.25,.86);
    const recent=visitor.arrivedAt>0&&clock()-visitor.arrivedAt<visitorWelcomeMs;
    const entranceX=bounds.left+(visitor.slot+1)/(visitorSlots.length+1)*(bounds.right-bounds.left);
-   const trailFraction=(.21+(visitor.slot+1)/(visitorSlots.length+1))%1;
+   const trailFraction=(.21+(visitor.slot+1)*.61803398875)%1;
+   const clearSpawn=point=>existingResidents.every(resident=>squaredGap(point,resident)>=1.40**2);
    const spawn=recent?{x:entranceX,z:bounds.front+1.8}:
-    waypoints[Math.floor(trailFraction*waypoints.length)]??nav.spawnPoint({x:entranceX,z:bounds.front*.7});
-   const trailX=(visitor.slot%5-2)*1.25;
-   const entrance=recent?{x:trailX,z:4.25,look:{x:trailX,z:bounds.front}}:null;
+    nav.spawnPoint(waypoints[Math.floor(trailFraction*waypoints.length)]??{x:entranceX,z:bounds.front*.7},clearSpawn);
+   const landing=recent?nav.spawnPoint({x:entranceX*.91,z:bounds.front-3.15},clearSpawn):null;
+   const entrance=landing&&{...landing,look:{x:entranceX,z:bounds.front}};
+   existingResidents.push(spawn);
    walker.walk=createKingdomWalker(walker,spawn,visitor.slot+1,.81,occupiedHomes,entrance);
    walker.slot=visitor.slot;walker.walk.setSkin(visitor.skin?.id);
    scene.add(walker.resident);guests.set(visitor.id,walker);
@@ -359,7 +368,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  const offset=new THREE.Vector3(),pointer=new THREE.Vector2(),ray=new THREE.Raycaster();
  const motion=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let selected='tower',hovered=null,build=null,preview=null,previewOpen=false;
- let frame=0,last=0,elapsed=0,inView=true,disposed=false,candidate=null;
+ let frame=0,last=0,elapsed=0,inView=true,disposed=false,candidate=null,roomHoverAt=0;
  const roomClickDistance=7;
  const fingers=new Set(),listeners=new AbortController(),signal=listeners.signal;
  const cameraMotion=kingdomCameraMotion(camera,controls,canvas,signal);
@@ -439,6 +448,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  }
  function pickInterior(event){
   const box=canvas.getBoundingClientRect();
+  if(!box.width||!box.height)return null;
   return interior.pick((event.clientX-box.left)/box.width*2-1,1-(event.clientY-box.top)/box.height*2);
  }
  function pick(event){
@@ -480,7 +490,11 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  }
  canvas.addEventListener('pointerdown',event=>{
   if(interiorActive){
-   canvas.focus({preventScroll:true});candidate=!fingers.size&&event.button===0?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;
+   canvas.focus({preventScroll:true});
+   // A mouse may be released outside the window. Its next press must always
+   // be able to select the desk again.
+   if(event.pointerType==='mouse')fingers.clear();
+   candidate=!fingers.size&&event.button===0?{id:event.pointerId,x:event.clientX,y:event.clientY,hit:pickInterior(event)}:null;
    fingers.add(event.pointerId);return;
   }
   if(trailMode){
@@ -497,6 +511,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  canvas.addEventListener('pointermove',event=>{
   if(interiorActive){
    if(candidate&&Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)>roomClickDistance)candidate=null;
+   if(event.pointerType==='mouse'&&!fingers.size&&event.timeStamp-roomHoverAt>=45){
+    roomHoverAt=event.timeStamp;
+    canvas.dataset.pointing=String(Boolean(pickInterior(event)));
+   }
    return;
   }
   if(trailMode){if(trailPointer===event.pointerId)recordTrail(event);return;}
@@ -513,8 +531,11 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  canvas.addEventListener('pointerleave',()=>{if(trailMode)return;if(build)plot(null,false);else hover(null)},{signal});
  canvas.addEventListener('pointerup',event=>{
   if(interiorActive){
-   if(candidate?.id===event.pointerId&&Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)<=roomClickDistance)onInteriorPick?.(pickInterior(event));
-   fingers.delete(event.pointerId);candidate=null;return;
+   const tap=candidate?.id===event.pointerId&&Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)<=roomClickDistance;
+   const hit=tap?(candidate.hit||pickInterior(event)):null;
+   fingers.delete(event.pointerId);candidate=null;
+   if(tap)onInteriorPick?.(hit);
+   return;
   }
   if(trailMode){
    if(trailPointer!==event.pointerId)return;
@@ -543,6 +564,12 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   }
   fingers.delete(event.pointerId);candidate=null;canvas.dataset.dragging='false';hover(null);
  },{signal});
+ canvas.addEventListener('lostpointercapture',event=>{
+  fingers.delete(event.pointerId);
+  if(candidate?.id===event.pointerId)candidate=null;
+  if(!fingers.size)canvas.dataset.dragging='false';
+ },{signal});
+ window.addEventListener('blur',()=>{fingers.clear();candidate=null;canvas.dataset.dragging='false';},{signal});
  canvas.addEventListener('keydown',event=>{
   if(interiorActive)return;
   if(event.key==='+'||event.key==='='){event.preventDefault();zoom(.79)}
@@ -704,8 +731,11 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   const previous=occupants.get(actor);
   if((previous||null)===(home||null))return;
   if(home)occupants.set(actor,home);else occupants.delete(actor);
-  const arrived=home&&structures.get(home)?.building;
-  if(arrived&&!arrived.resident)onHouseEntry?.(home,actor);
+  const housing=home&&structures.get(home);
+  if(housing){
+   const residents=houseResidents(housing.building);
+   if(!residents.includes(actor)&&residents.length<houseResidentCapacity(housing.level))onHouseEntry?.(home,actor);
+  }
   onOccupancy?.();
  }
  function animateCubes(delta,night,nightAge){
@@ -722,14 +752,17 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   });
   for(const actor of actors){
    const stay=actor.walk.position;
-   const canStep=point=>actors.every(other=>{
-    if(actor===other)return true;
-    const spot=other.walk.position;
-    if(spot.hidden)return true;
-    const gap=Math.hypot(spot.x-point.x,spot.z-point.z);
-    return gap>=actor.radius+other.radius||gap>=Math.hypot(spot.x-stay.x,spot.z-stay.z)+.001;
+   const neighbours=actors.filter(other=>other!==actor).map(other=>{
+    const spot=other.walk.position,spacing=actor.radius+other.radius;
+    return {spot,spacing,start:squaredGap(spot,stay)};
+   }).filter(other=>!other.spot.hidden&&other.start<8);
+   const canStep=point=>neighbours.every(({spot,spacing,start})=>{
+    const gap=squaredGap(spot,point);
+    // Cubes that overlap due to a loaded plot can always walk apart.
+    return gap>=spacing**2||gap>start+.00001;
    });
-   const home=actor.walk.update(nav,delta,groundHeight,motion,actor.hit,night,canStep,nightAge);
+   const nearby=neighbours.some(({spacing,start})=>start<(spacing+.43)**2);
+   const home=actor.walk.update(nav,delta,groundHeight,motion,actor.hit,night,canStep,nightAge,nearby);
    if(home)openDoors.add(home);
    noteOccupant(actor.id,actor.walk.insideHouse);
   }
@@ -825,7 +858,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   sun.shadow.dispose();
   renderer.dispose();renderer.forceContextLoss?.();
  }
- return {insideHouse:id=>[...occupants].find(([,home])=>home===id)?.[0]??null,select,setCube,setPlot,setInterior,setBuild,setTrailMode,setBuildingPreview,productionOrigin,popProduction,fireSpike,panMode,zoom,reset,dispose};
+ const insideResidents=id=>[...occupants].filter(([,home])=>home===id).map(([resident])=>resident);
+ return {insideResidents,insideHouse:id=>insideResidents(id)[0]??null,select,setCube,setPlot,setInterior,setBuild,setTrailMode,setBuildingPreview,productionOrigin,popProduction,fireSpike,panMode,zoom,reset,dispose};
 }
 
 export {createCubePortraitRenderer} from './cube-shop-preview.js';

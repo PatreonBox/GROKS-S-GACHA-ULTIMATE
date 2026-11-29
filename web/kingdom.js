@@ -1,7 +1,8 @@
 import {updateGraphicsNotice} from './graphics-view.js';
 import {cubeCatalog,cubeRarities,equippedCube} from './cube-catalog.js';
 import {campaignStages} from './campaign.js';
-import {computerCost,computerHouse,computerPlan,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
+import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
+import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
 import {createRoomControls,interiorChooser,interiorControls} from './kingdom-room.js';
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
@@ -35,8 +36,8 @@ const computerSpec={name:'Computer',price:computerCost.coins};
 const visitorsFrom=wallet=>(wallet.discoveredVisitors||[]).map(guest=>({...guest,...visitorSlots[guest.slot],skin:skins.get(guest.cube)}));
 
 function visitorCard(slot,guest){
+ const gate=slot.stars+' rating'+(slot.earnedStars?' + '+slot.earnedStars+' lifetime Stars':'');
  if(!guest){
-  const gate=slot.stars+' rating'+(slot.earnedStars?' + '+slot.earnedStars+' lifetime Stars':'');
   return '<article class="visitor-card visitor-mystery"><div class="visitor-unknown" aria-hidden="true">?</div>'+
    '<div class="visitor-name"><strong>???</strong><small>Undiscovered</small></div>'+
    '<span class="visitor-locked">'+ico('lock')+gate+'</span></article>';
@@ -47,12 +48,13 @@ function visitorCard(slot,guest){
  return '<article class="visitor-card"><img class="visitor-skin" src="'+guest.skin.icon+'" alt="" title="Preview cube">'+
   '<div class="visitor-name"><a href="'+channel+'" target="_blank" rel="noopener">'+escape(guest.name)+' '+ico('external')+'</a>'+
   '<small>'+feat+' · +'+guest.skillBonus+'% Stars</small></div>'+
-  '<button type="button" class="outline" data-visit="'+escape(guest.id)+'" aria-label="Inspect '+escape(guest.name)+'">Staying</button></article>';
+  (guest.visiting?'<button type="button" class="outline" data-visit="'+escape(guest.id)+'" aria-label="Inspect '+escape(guest.name)+'">Staying</button>':
+   '<span class="visitor-locked">'+(guest.eligible?'Waiting for housing':ico('lock')+gate)+'</span>')+'</article>';
 }
 
 export function createKingdom(root,sound,applyWallet,rewards){
  let room,wallet,world,ui,coins=0,cube,selection='tower',visit=0,pan=false,keys;
- let plot=kingdomStats(),visitors=[],plotSignature='',snap=true,build=null,placing=false,upgrading=false;
+ let plot=kingdomStats(),visitors=[],discoveries=[],plotSignature='',snap=true,build=null,placing=false,upgrading=false;
  let buildingKind='house',productionKind='forge',expanding=false,editing=false,ambience,visitorDue,refreshingVisitors=false;
  let clockOffset=0,finishing=false,finishRetryAt=0;
  let welcomeUntil=0,trackedUpgrade,inspectOpen=false,shotReport;
@@ -86,13 +88,15 @@ export function createKingdom(root,sound,applyWallet,rewards){
   return building?buildingSpecs[building.kind||'house'].name:guestFor(id)?.name;
  }
  const pcHome=id=>id?.startsWith('computer:')?plot.houses.find(h=>h.computer&&h.id===id.slice(9)):null;
+ const residentFor=id=>id==='cube'?'cube':guestFor(id)?visitorResident(guestFor(id).slot):null;
  const housingForResident=id=>{
-  const token=id==='cube'?'cube':guestFor(id)?visitorResident(guestFor(id).slot):null;
-  return token?plot.houses.find(h=>h.resident===token):null;
+  const token=residentFor(id);
+  return token?plot.houses.find(h=>houseResidents(h).includes(token)):null;
  };
  const priceFor=kind=>kind==='computer'?computerCost.coins:kind==='house'?plot.houseCost:buildingSpecs[kind].price;
  const purchaseProblem=kind=>kind==='computer'?
-  (computerHouse(wallet)?'Your Kingdom already owns its one computer.':!plot.houses.some(h=>!h.upgrade)?'Build an available GD House first.':
+  (computerHouses(wallet).length>=computerLimit(plot.tower.level)?(plot.tower.level<3?'Computer slots full. Tower Level 3 unlocks a second computer.':'Both computer slots are filled.'):
+   !plot.houses.some(h=>!h.upgrade&&!h.computer)?'Build an available GD House first.':
    plot.mana<computerCost.mana?'Need '+(computerCost.mana-plot.mana)+' more Mana.':''):kind===mineKind?gemMineBuildError(plot)||(plot.mana<gemMine.mana?
   'Need '+readout.format(gemMine.mana-plot.mana)+' more Mana.':''):
   kind===spikeKind&&plot.defenceLots>=plot.tower.defenceLimit?'All defence slots are claimed.':
@@ -248,7 +252,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
    defence?option.damage+' damage per shot · +'+readout.format(spikeStars(option.level))+' Kingdom rating':fire?'Lights the grass at night and gives awake cubes a spot to warm up.':
    building?'':guest?'Moved in after your Kingdom reached '+guest.stars+' rating.':tree?'Clear this tree to free up its space.':'Your equipped cube roams the grounds.';
   const computer=pcHome(selection),assigned=housingForResident(selection),context=house?building:computer||assigned;
-  ui.editRoom.hidden=!context;ui.playResident.hidden=!(assigned?.computer||computer?.resident)||Boolean(context?.computer?.broken||context?.computer?.construction);
+  const pc=computer||assigned,player=pc&&computerResident(pc),target=residentFor(selection)||player;
+  ui.editRoom.hidden=!context;ui.playResident.hidden=!pc?.computer||!target||Boolean(pc.computer.broken||pc.computer.construction||pc.computer.playing&&player!==target);
   if(context){
    ui.editRoom.dataset.house=context.id;
    ui.editRoom.textContent='Edit GD House '+(plot.houses.indexOf(context)+1);
@@ -261,7 +266,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const resident=guest?visitorResident(guest.slot):'cube',rage=residentRage(wallet,resident,clock());
    ui.description.textContent+=(ui.description.textContent?' · ':'')+'Rage '+rage+'%'+(assigned?' · GD House '+(plot.houses.indexOf(assigned)+1):' · No home assigned');
   }
-  if(house)ui.description.textContent='+'+readout.format(houseStars(option.level))+' Kingdom rating · '+(building.computer?'Computer installed':'No computer');
+  if(house)ui.description.textContent='+'+readout.format(houseStars(option.level))+' Kingdom rating · '+houseResidents(building).length+' / '+houseResidentCapacity(option.level)+' residents';
   ui.spikeTest.hidden=!defence;
   ui.fire.disabled=!world||Boolean(building?.upgrade);
   ui.shotResult.textContent=defence&&shotReport?.id===building.id?shotReport.message:'';
@@ -327,7 +332,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const remaining=visitorDue-clock();
   ui.guestHint.textContent=!plot.houses.length?'Build a home to attract a visitor.':visitorDue&&remaining<=180_000?
    (remaining<=0?'A visitor is arriving…':'Next visitor in '+duration(Math.ceil(remaining/1000))+'.'):
-   'House rating and lifetime Stars attract rarer residents. Lifetime Stars: '+readout.format(wallet?.kingdom?.earnedStars||0)+'.';
+   'Residents need rating, lifetime Stars, and a housing slot. Your cube uses one slot. Lifetime Stars earned: '+readout.format(wallet?.kingdom?.earnedStars||0)+'.';
  }
  function welcomeVisitors(){
   const arrived=visitors.filter(guest=>guest.arrivedAt>0&&clock()-guest.arrivedAt<visitorWelcomeMs&&!welcomed.has(guest.id));
@@ -348,12 +353,12 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.stars.setAttribute('aria-label','Kingdom rating '+stars+' out of 5');
   ui.starFills.forEach((fill,i)=>fill.style.width=Math.max(0,Math.min(100,Math.round((stars-i)*100)))+'%');
   ui.buildings.textContent=(buildings.length+1+plot.houses.filter(h=>h.computer).length)+' '+(buildings.length?'buildings':'building');
-  ui.residents.textContent=(1+visitors.length)+(visitors.length?' residents':' resident');
+  ui.residents.textContent=plot.housingCapacity?(1+visitors.length)+' / '+plot.housingCapacity+' residents':'1 resident';
   ui.visitors.setAttribute('aria-label','Visitor index · '+visitors.length+' staying');
   paintVisitorHint();
-  ui.discoveries.textContent=visitors.length+' / '+visitorSlots.length+' discovered';
-  ui.indexProgress.value=visitors.length;
-  const discovered=new Map(visitors.map(guest=>[guest.slot,guest]));
+  ui.discoveries.textContent=discoveries.length+' / '+visitorSlots.length+' discovered';
+  ui.indexProgress.value=discoveries.length;
+  const discovered=new Map(discoveries.map(guest=>[guest.slot,guest]));
   const focused=document.activeElement?.dataset?.visit;
   ui.guestRows.innerHTML=rarities.map(rarity=>{
    const slots=visitorSlots.filter(slot=>slot.rarity===rarity);
@@ -384,10 +389,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
    paintSelection();
   }
   plot=kingdomStats(wallet,clock());
-  visitors=visitorsFrom(wallet);visitorDue=wallet.visitorRefreshAt;
+  discoveries=visitorsFrom(wallet);visitors=discoveries.filter(guest=>guest.visiting);visitorDue=wallet.visitorRefreshAt;
   const signature=[plot.tower.level,plot.tower.construction?.endsAt,plot.land.level,JSON.stringify(plot.trail),
-   ...plot.buildings.map(building=>[building.id,building.x,building.z,building.rotation,building.level,building.upgrade?.endsAt,building.collectedAt,building.storedMana,building.storedGems,building.productionMs,building.resident,JSON.stringify(building.computer)].join('@')),
-   ...plot.storage.map(item=>item.id),...plot.removedTrees,...visitors.map(guest=>guest.id)].join('/');
+   ...plot.buildings.map(building=>[building.id,building.x,building.z,building.rotation,building.level,building.upgrade?.endsAt,building.collectedAt,building.storedMana,building.storedGems,building.productionMs,building.resident,building.roommate,JSON.stringify(building.computer)].join('@')),
+   ...plot.storage.map(item=>item.id),...plot.removedTrees,...discoveries.map(guest=>[guest.id,guest.visiting,guest.eligible].join('@'))].join('/');
   if(signature!==plotSignature){
    plotSignature=signature;
    if(Object.hasOwn(buildingSpecs,selection.split(':')[0])&&!buildingFor(selection))selection='tower';
@@ -447,8 +452,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
   refreshingVisitors=true;
   const epoch=visit,prior=wallet;
   try{
-   const {clock:serverTime,discoveredVisitors,visitorRefreshAt}=await gameRead('kingdom-visitors');
-   if(epoch===visit&&prior===wallet)setWallet({...wallet,kingdomClock:serverTime,discoveredVisitors,visitorRefreshAt});
+   const next=await gameRead('wallet');
+   if(epoch===visit&&prior===wallet)applyWallet(next);
   }catch{visitorDue=clock()+6000;}
   finally{refreshingVisitors=false;}
  }
@@ -463,10 +468,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(ui.buildDialog.open)paintBuildMenu();
   const now=clock(),tower=wallet?.kingdom?.towerConstruction;
   if(!ui.welcome.hidden&&welcomeUntil<=now)ui.welcome.hidden=true;
-  for(const [id,pending] of retryEntry){
+  for(const [key,pending] of retryEntry){
    if(pending.at>Date.now())continue;
-   retryEntry.delete(id);
-   if(world?.insideHouse(id)===pending.resident)claimOnEntry(id,pending.resident,pending.delay);
+   retryEntry.delete(key);
+   if(world?.insideResidents(pending.houseId).includes(pending.resident))claimOnEntry(pending.houseId,pending.resident,pending.delay);
   }
   if(visitorDue&&visitorDue<=now&&!refreshingVisitors)refreshVisitors();
   if(finishing||Date.now()<finishRetryAt)return;
@@ -498,17 +503,16 @@ export function createKingdom(root,sound,applyWallet,rewards){
  }
  const entering=new Set(),retryEntry=new Map();
  async function claimOnEntry(houseId,resident,delay=1500){
-  const epoch=visit,house=plot.houses.find(h=>h.id===houseId);
-  if(!house||house.resident||entering.has(houseId)||plot.houses.some(h=>h.resident===resident))return;
-  entering.add(houseId);
+  const epoch=visit,house=plot.houses.find(h=>h.id===houseId),key=houseId+'|'+resident;
+  if(!house||houseResidents(house).length>=houseResidentCapacity(housePlan(house,clock()).level)||entering.has(key)||plot.houses.some(h=>houseResidents(h).includes(resident)))return;
+  entering.add(key);
   try{
    const {wallet:next}=await gameCommand('kingdom.house.enter',{houseId,resident});
    if(epoch===visit)applyWallet(next);
   }catch(error){if(epoch===visit){
-   retryEntry.set(houseId,{resident,at:Date.now()+delay,delay:Math.min(delay*2,30_000)});
-   announce(error.message);
+   retryEntry.set(key,{houseId,resident,at:Date.now()+delay,delay:Math.min(delay*2,30_000)});
   }}
-  finally{entering.delete(houseId);}
+  finally{entering.delete(key);}
  }
  function reset(){
   world?.reset();
@@ -618,8 +622,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ui.lotMeter.setAttribute('aria-label',ui.capacityLabel.textContent);
   }
   if(pc){
-   const used=Number(Boolean(computerHouse(wallet)));ui.capacityLabel.textContent='Computer slots';
-   ui.limits.textContent=used+' / 1 claimed';ui.available.textContent=(1-used)+' available';ui.lotMeter.max=1;ui.lotMeter.value=used;
+   const used=computerHouses(wallet).length,cap=computerLimit(tower.level);ui.capacityLabel.textContent='Computer slots';
+   ui.limits.textContent=used+' / '+cap+' claimed';ui.available.textContent=Math.max(0,cap-used)+' available';ui.lotMeter.max=cap;ui.lotMeter.value=used;
    ui.lotMeter.setAttribute('aria-label','Computer slots claimed');
   }
   ui.productionCount.textContent=(forges.length+gemMines.length+houses.filter(h=>h.computer).length)+' built';
@@ -1005,7 +1009,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    visitors:get('[data-visitor-index]'),guestDialog:get('.kingdom-guest-index'),guestRows:get('[data-visitor-rows]'),
    discoveries:get('[data-visitor-count]'),indexProgress:get('.visitor-collection progress')
   };
-  room=createRoomControls(root,{getState:()=>({wallet,plot,world,cube,visitors}),applyWallet,select,clock,sound});
+  room=createRoomControls(root,{getState:()=>({wallet,plot,world,cube,visitors,discoveries}),applyWallet,select,clock,sound});
   ui.objects.addEventListener('change',()=>select(ui.objects.value));
   ambience=kingdomAmbience(sound,ui.canvas);ui.ambient.setAttribute('aria-pressed',String(!ambience.muted));
   const buildMenu=ui.buildDialog;
@@ -1023,7 +1027,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(!button)return;
    if(room.handleClick(button))return;
    if(button===ui.editRoom){room.open(button.dataset.house,false,null,pcHome(selection)?'computer':housingForResident(selection)?'resident':'house');return;}
-   if(button===ui.playResident){const house=plot.houses.find(h=>h.id===button.dataset.house);if(house){room.open(house.id);room.togglePlay(house);}return;}
+   if(button===ui.playResident){const house=plot.houses.find(h=>h.id===button.dataset.house);if(house){room.open(house.id,false,null,'computer');room.togglePlay(house,residentFor(selection)||computerResident(house));}return;}
    if(button===ui.collectStars){const house=pcHome(selection);if(house){room.open(house.id);room.handleClick(root.querySelector('[data-furnish="collect"]'));}return;}
    if(button===ui.detailToggle){inspectOpen=!inspectOpen;paintPicker();return}
    if(button===ui.fire){testSpike();return}
