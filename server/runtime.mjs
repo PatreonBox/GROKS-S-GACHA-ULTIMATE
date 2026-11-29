@@ -26,11 +26,35 @@ if((railway&&publicUrl.protocol!=='https:')||!['http:','https:'].includes(public
  throw Error('GAME_PUBLIC_ORIGIN must be a valid origin.');
 }
 const {DB,sqlite}=openGameDatabase(join(directory,'gd-lvl-battles.sqlite'));
-const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId});
+const adminDiscordId=process.env.GAME_ADMIN_DISCORD_ID||'';
+const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
+const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
+const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
+ ownerOnlyDiscordId:ownerOnly?adminDiscordId:null});
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
 const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
+const privateMessage='GD Kingdom is temporarily private.';
+const privatePage=`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GD Kingdom · Private</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101019;color:#f2eaff;font:1rem/1.5 system-ui,sans-serif}
+main{width:min(25rem,calc(100% - 5rem));padding:2rem;border:1px solid #3e3452;border-radius:1rem;background:#1c1828}
+h1{margin:0;font-size:1.6rem}p{margin:0 0 1.25rem;color:#d9cbe9}a{display:inline-block;padding:.65rem 1rem;border-radius:.45rem;background:#c4a2ff;color:#170e26;font-weight:700}a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style></head><body><main><h1>GD Kingdom</h1><p>${privateMessage}</p><a href="/signin-with-discord">Owner sign-in with Discord</a></main></body></html>`;
+
+function privateResponse(request,url,account){
+ const status=account?403:401;
+ const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
+ if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html')){
+  return new Response(request.method==='GET'?privatePage:null,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+ }
+ return new Response(request.method==='HEAD'?null:JSON.stringify({error:privateMessage}),{
+  status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}
+ });
+}
+
 const server=http.createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,publicUrl);
@@ -42,26 +66,29 @@ const server=http.createServer(async(req,res)=>{
   }
   const headers=new Headers(req.headers);
   headers.delete('oai-authenticated-user-id');
+  const hasBody=!['GET','HEAD'].includes(req.method);
+  const request=new Request(url,{method:req.method,headers,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
+  const account=discord?.account(request);
+  const discordEntry=discord&&request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname);
+  const denied=ownerOnly&&!discordEntry&&(!account||account.id!==adminDiscordId);
   const botProfile=url.pathname==='/api/discord/profile';
-  if(botProfile){
-   const authorization=Buffer.from(headers.get('authorization')||'');
+  if(botProfile&&!denied){
+   const authorization=Buffer.from(request.headers.get('authorization')||'');
    if(!botAuthorization||authorization.length!==botAuthorization.length||!timingSafeEqual(authorization,botAuthorization)){
     const status=botAuthorization?401:503;
     res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'});
     res.end(JSON.stringify({error:status===401?'Bot authorization required.':'The bot profile connection is unavailable.'}));
     return;
    }
-   headers.delete('authorization');
+   request.headers.delete('authorization');
   }
-  const hasBody=!['GET','HEAD'].includes(req.method);
-  const request=new Request(url,{method:req.method,headers,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
-  const account=discord?.account(request);
-  const response=await discord?.handle(request,url)??await worker.fetch(request,{
+  const response=denied?privateResponse(request,url,account):await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
-   adminDiscordId:process.env.GAME_ADMIN_DISCORD_ID,discordBotProfileAuthorized:botProfile,
+   adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });
   const outputHeaders=Object.fromEntries(response.headers);
+  if(ownerOnly)outputHeaders['cache-control']='private, no-store';
   const cookies=response.headers.getSetCookie();
   if(cookies.length)outputHeaders['set-cookie']=cookies;
   res.writeHead(response.status,outputHeaders);

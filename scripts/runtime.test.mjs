@@ -522,6 +522,33 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
  }finally{sqlite.close();}
 });
 
+test('private Discord sign-in accepts the configured owner only',async()=>{
+ const {sqlite}=openGameDatabase(':memory:');
+ const ownerId='1580000000000000001';
+ let discordId='1580000000000000002';
+ const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId:'1570000000000000000',ownerOnlyDiscordId:ownerId},async url=>
+  Response.json(url.endsWith('/oauth2/token')?{access_token:'fixture-token'}:{id:discordId,username:'fixture'}));
+ const request=(path,cookie)=>new Request(new URL(path,publicOrigin),{headers:cookie?{Cookie:cookie}:undefined});
+ const run=req=>auth.handle(req,new URL(req.url));
+ async function signIn(){
+  const begin=run(request('/signin-with-discord'));
+  const state=new URL(begin.headers.get('Location')).searchParams.get('state');
+  const flow=begin.headers.get('Set-Cookie').split(';')[0];
+  return run(request('/api/auth/discord/callback?'+new URLSearchParams({state,code:'fixture-code'}),flow));
+ }
+ try{
+  const denied=await signIn();
+  assert.equal(new URL(denied.headers.get('Location')).searchParams.get('discord'),'restricted');
+  assert.equal(denied.headers.getSetCookie().length,1);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_discord_sessions').get().count,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_discord_profiles').get().count,0);
+  discordId=ownerId;
+  const allowed=await signIn();
+  const session=allowed.headers.getSetCookie()[1].split(';')[0];
+  assert.equal(auth.account(request('/',session)).id,ownerId);
+ }finally{sqlite.close();}
+});
+
 test('legacy Discord profiles refresh without signing the game session out or switching accounts',async()=>{
  const {sqlite}=openGameDatabase(':memory:');
  const clientId='1570000000000000000',userId='1580000000000000000';
@@ -863,6 +890,63 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   assert.equal(authorize.origin,'https://discord.com');
   assert.equal(authorize.searchParams.get('client_id'),clientId);
   assert.equal(authorize.searchParams.get('redirect_uri'),publicOrigin+'/api/auth/discord/callback');
+ }finally{
+  await stop(child);
+  await rm(volume,{recursive:true,force:true});
+ }
+});
+
+test('owner-only access and hidden player rankings can be lifted without changing saves',async()=>{
+ const volume=await mkdtemp(join(tmpdir(),'gd-private-mode-'));
+ const {sqlite}=openGameDatabase(join(volume,'gd-lvl-battles.sqlite'));
+ const ownerId='1580000000000000001',memberId='1580000000000000002',clientId='1570000000000000000';
+ const playerId=crypto.randomUUID(),now=Date.now(),port=await unusedPort(),base='http://127.0.0.1:'+port;
+ const variables={GAME_ADMIN_DISCORD_ID:ownerId,GDK_PROFILE_API_KEY:'ab'.repeat(32),GAME_PLAYER_LEADERBOARD_HIDDEN:'1'};
+ const session=(id,token)=>{
+  sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)')
+   .run(createHash('sha256').update(token).digest('hex'),id,now+600_000);
+  return '__Host-gdlb-discord-session='+token;
+ };
+ const ownerSession=session(ownerId,'a'.repeat(64)),memberSession=session(memberId,'b'.repeat(64));
+ sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
+  .run(playerId,'discord:'+memberId,JSON.stringify({...newWallet(),coins:432}),now);
+ sqlite.prepare('INSERT INTO game_scores(player_id,alias,tier,survivors,turns,score,posted_at) VALUES(?,?,?,?,?,?,?)')
+  .run(playerId,'Saved player',2,3,1,25,now);
+ sqlite.close();
+ const read=(path,cookie,headers={})=>fetch(base+path,{headers:{...headers,...(cookie?{Cookie:cookie}:{})},redirect:'manual'});
+ let child;
+ try{
+  child=await launch(port,volume,clientId,{...variables,GAME_OWNER_ONLY:'1'});
+  const gate=await read('/');
+  assert.equal(gate.status,401);
+  assert.match(await gate.text(),/GD Kingdom is temporarily private.[\s\S]*Owner sign-in with Discord/);
+  assert.equal((await read('/health')).status,200);
+  assert.equal((await read('/signin-with-discord')).status,303);
+  assert.equal((await read('/index.html',memberSession)).status,403);
+  assert.equal((await read('/data/start.json',memberSession)).status,403);
+  assert.equal((await read('/api/game',null,{'oai-authenticated-user-id':ownerId})).status,401);
+  assert.equal((await read('/api/discord/profile?member='+memberId,null,{Authorization:'Bearer '+variables.GDK_PROFILE_API_KEY})).status,401);
+  const opened=await read('/',ownerSession);
+  assert.equal(opened.status,200);
+  assert.equal(opened.headers.get('Cache-Control'),'private, no-store');
+  assert.match(await opened.text(),/id="gameMain"/);
+  assert.equal((await read('/app.js',ownerSession)).status,200);
+  assert.equal((await (await read('/api/game',ownerSession)).json()).playerLeaderboardHidden,true);
+  assert.equal((await read('/api/players',ownerSession)).status,404);
+  assert.equal((await read('/api/players?player='+playerId,ownerSession)).status,404);
+
+  await stop(child);
+  child=await launch(port,volume,clientId,{...variables,GAME_OWNER_ONLY:'0'});
+  assert.equal((await (await read('/api/game',memberSession)).json()).wallet.coins,432);
+  assert.equal((await read('/api/players',memberSession)).status,404);
+  const {profile}=await (await read('/api/game?view=profile',memberSession)).json();
+  assert.equal(profile.rank,null);
+  assert.equal(profile.rankHidden,true);
+
+  await stop(child);
+  child=await launch(port,volume,clientId,{...variables,GAME_OWNER_ONLY:'0',GAME_PLAYER_LEADERBOARD_HIDDEN:'0'});
+  const {rows}=await (await read('/api/players',memberSession)).json();
+  assert.deepEqual(rows.map(row=>[row.id,row.alias,row.place]),[[playerId,'Saved player',1]]);
  }finally{
   await stop(child);
   await rm(volume,{recursive:true,force:true});

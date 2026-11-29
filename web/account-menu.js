@@ -83,7 +83,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    collectionProgress.value=values.unique;
    globalRank.querySelector('b').textContent=values.rank?'#'+numberFormat.format(values.rank):values.privateRank?'Private':'Unranked';
    globalRank.dataset.place=values.rank??'';
-   globalRank.hidden=false;
+   globalRank.hidden=Boolean(values.rankHidden);
    stats.hidden=false;
    statsStatus.textContent='';
   }catch(error){if(request===statsRequest)statsStatus.textContent=error.message;}

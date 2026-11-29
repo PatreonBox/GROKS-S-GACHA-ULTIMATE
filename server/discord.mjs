@@ -26,7 +26,7 @@ function redirect(location,cookies=[]){
  return new Response(null,{status:303,headers});
 }
 
-export function createDiscordAuth(sqlite,{origin,clientId,guildId},send=fetch){
+export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDiscordId=null},send=fetch){
  if(!clientId)return null;
  if(!snowflake(clientId))throw Error('DISCORD_CLIENT_ID must be a Discord application ID.');
  if(guildId&&!snowflake(guildId))throw Error('The official Discord server must have a valid ID.');
@@ -120,6 +120,7 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId},send=fetch){
    const {id,username,global_name,avatar,discriminator}=await profile.json();
    const handle=displayText(username);
    if(!snowflake(id)||!handle)return failed('failed');
+   if(ownerOnlyDiscordId!==null&&id!==ownerOnlyDiscordId)return failed('restricted');
    if(boundAccount&&boundAccount.id!==id)return failed('mismatch');
    const membership=guildId&&flow.membership_check?await checkMembership(id,access_token):null;
    if(profileSession&&!account(request))return failed('failed');

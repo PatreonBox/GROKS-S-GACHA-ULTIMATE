@@ -144,13 +144,13 @@ function canShowProfile(record,saved,adminOwner){
  return saved&&!record.banned_at&&!record.leaderboard_excluded&&record.owner!==adminOwner&&!saved.legacyTransfer;
 }
 
-async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownRank}){
+async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownRank,rankHidden}){
  const wallet=normalizeWallet(JSON.parse(record.wallet));
  const counts=await collectionCounts(db,record.player_id,collectibleIds);
  const privateRank=Boolean(admin||record.leaderboard_excluded||wallet.legacyTransfer);
- const rank=privateRank?null:knownRank??await playerRank(db,{adminOwner,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
+ const rank=rankHidden||privateRank?null:knownRank??await playerRank(db,{adminOwner,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  return {coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,
-  level:playerProgress(wallet.playerXp).level,rank,privateRank,
+  level:playerProgress(wallet.playerXp).level,rank,privateRank,...(rankHidden?{rankHidden:true}:{}),
   power:powerIsCurrent(record)?record.collection_power:collectionPower(await inventory(db,record.player_id),wallet),
   campaignTotal:campaignStages.length,
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
@@ -443,6 +443,7 @@ export function gameRoutes(readJson,hasArt){
    const admin=Boolean(adminOwner&&owner===adminOwner);
    const account={signedIn:Boolean(owner),accountSignIn:Boolean(accountProvider),accountProvider,requiresSignIn};
    if(admin)account.admin=true;
+   if(env.playerLeaderboardHidden)account.playerLeaderboardHidden=true;
    if(env.discordProfile)account.playerProfile=env.discordProfile;
    if(requiresSignIn&&!env.discordUser){
     if(initial)return json(account);
@@ -452,6 +453,7 @@ export function gameRoutes(readJson,hasArt){
     if(initial)return json({...account,banned:true,error:banMessage});
     reject(banMessage,403,{banned:true});
    }
+   if(env.playerLeaderboardHidden&&url.pathname==='/api/players')reject('Player rankings are temporarily hidden.',404);
    if(isReport){
     if(!env.discordUser)reject('Sign in to report a bug.',401);
     if(!env.submitBugReport)reject('Bug reports are temporarily unavailable.',503);
@@ -541,7 +543,9 @@ export function gameRoutes(readJson,hasArt){
     })});
    }
    if(view==='gacha-activity')return json({activity:await gachaActivity(db,record)});
-   if(view==='profile')return json({profile:await profileStats(db,record,await getCollectibleIds(),{adminOwner,discordOnly:requiresSignIn,admin})});
+   if(view==='profile')return json({profile:await profileStats(db,record,await getCollectibleIds(),{
+    adminOwner,discordOnly:requiresSignIn,admin,rankHidden:env.playerLeaderboardHidden
+   })});
    reject('Unknown save view.');
   }catch(error){
    if(error instanceof GameRequestError)return json({error:error.message,...error.details},error.status);
