@@ -50,7 +50,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,inspection=null,playback=null,stopPlayback=null;
  let playerLevel=0;
  const bountyTickets=new Map(),camera={flat:true};
- let clearTicket=null,arenaViewport;
+ let clearTicket=null,turnReward=null,arenaViewport;
  const campaignBackdrop=createCampaignBackdrop({sound,coverSource});
  const mutedBtn=()=>'<button type="button" data-bsound aria-label="Battle audio" title="'+(sound.enabled?'Mute battle audio':'Enable battle audio')+'" aria-pressed="'+sound.enabled+'" class="iconbtn">'+ico(sound.enabled?'volume':'muted')+'</button>';
  const until=id=>wallet?.injuries?.[id]||0;
@@ -62,6 +62,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  };
  for(const event of ['click','keydown','pointerdown'])root.addEventListener(event,sound.unlock,true);
  function finishPlayback(){
+  const match=wallet?.battle,receipt=turnReward;
+  turnReward=null;
+  const presenting=visible&&!gym&&!arcadePage&&!document.hidden&&playback&&match?.id===playback.id&&match.seq===playback.seq+1;
+  const coin=Boolean(receipt?.coin&&(bountyTickets.size||match?.campaignReceipt?.coins>0));
   for(const t of bountyTickets.values())rewards.settle(t);bountyTickets.clear();
   stopPlayback?.();stopPlayback=null;playback=null;busy=false;
   root.querySelector('.arena-view')?.classList.remove('camera-locked');
@@ -69,8 +73,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const ticket=clearTicket;clearTicket=null;
   if(ticket){
    const reward=root.querySelector('.campaign-clear-reward');
-   if(visible&&!gym&&!arcadePage&&reward){rewards.launch(ticket,reward,{front:true})}
+   if(presenting&&reward){rewards.launch(ticket,reward,{front:true})}
    else rewards.settle(ticket);
+  }
+  if(presenting){
+   if(match.status==='lost')sound.play('loss');
+   if(match.status==='won'&&!coin)sound.play('victory');
+   if(receipt)sound.claimReward({...receipt,coin});
   }
  }
  function timer(){
@@ -376,7 +385,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const match=live&&(playback||wallet.battle),current=root.querySelector('.live-arena');
   if(!gym&&!arcadePage)onGuide?.((match?match.campaign:battleView==='campaign')?'battle-campaign':'battle-arenas');
   if(match&&current?.dataset.encounter===match.id){
-   campaignBackdrop.setPlaying(match.status==='active');
    syncArena(current,arena(match));
    root.querySelector('.bt-feedback').textContent=feedback;
    return;
@@ -396,7 +404,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    bindArenaCamera(root,camera);
    if(arenaViewport===undefined)arenaViewport=createArenaViewport();
    const liveArena=root.querySelector('.live-arena');
-   campaignBackdrop.attach(liveArena,stageFor(match.campaign),match.status==='active');
+   campaignBackdrop.attach(liveArena,stageFor(match.campaign));
    arenaViewport?.attach(liveArena.querySelector('.arena-view'));
   }
  }
@@ -427,12 +435,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(busy)return;busy=true;feedback='';
   const before=kind==='turn'?wallet.battle:null;
   try{
-   const w=await job();
+   const data=await job(),{wallet:w,reward}=kind==='turn'?data:{wallet:data};
    if(kind==='save')picker=false;
    if(kind==='start'||kind==='save')draft=[...w.squad];
    const animate=visible&&!gym&&!arcadePage&&before&&w.battle?.id===before.id&&w.battle.seq===before.seq+1&&w.battle.events.length&&w.battle.status!=='retreated'&&!document.hidden;
    if(animate){
     playback=before;
+    turnReward=reward;
     if(w.battle.campaignReceipt?.coins)clearTicket=rewards.reserve('coins',w.battle.campaignReceipt.coins);
     for(const evt of w.battle.events)if(evt.kind==='knockout'&&evt.amount>0)bountyTickets.set(evt.index,rewards.reserve('coins',evt.amount));
    }
@@ -444,10 +453,15 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     lockCommands(root.querySelector('.command'));
     root.querySelectorAll('.fighter,[data-orders],[data-aim-caster]').forEach(control=>control.disabled=true);
     stopPlayback=playCardTurn(root,before,w.battle,sound,finishPlayback,(index,element)=>{
-     const ticket=bountyTickets.get(index);if(!ticket)return;
-     bountyTickets.delete(index);rewards.launch(ticket,element,{front:true});
+     const ticket=bountyTickets.get(index);
+     if(!bountyTickets.delete(index))return;
+     if(turnReward?.coin)sound.claimReward({coin:true});
+     rewards.launch(ticket,element,{front:true});
     });
-   }else{busy=false;render()}
+   }else{
+    busy=false;render();
+    if(reward&&visible&&!gym&&!arcadePage)sound.claimReward(reward);
+   }
    if(visible&&(kind==='start'||kind==='save'))sound.play(kind==='start'?'charged':'select');
   }catch(e){feedback=e.message;finishPlayback();announce(e.message)}
   finally{if(kind==='start')campaignBackdrop.cancelPreparation();}
@@ -509,6 +523,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('page'in d){page+=Number(d.page);render();return}
   if('saveTeam'in d){commit(()=>saveSquad([...draft]),'save');return}
   if('start'in d){
+   if(busy)return;
    const campaign=battleView==='campaign',remix=arcadePage?selection:null;
    const difficulty=campaign?campaignTier:remix?.tier||tier;
    const fromArcade=arcadePage;

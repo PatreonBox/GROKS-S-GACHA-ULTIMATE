@@ -1,7 +1,7 @@
 import {campaignImpactCue} from './campaign-attack-sound.js';
 import {stat} from './card-economy.js';
 import {arenaPoint} from './arena-stage.js';
-import {combatEffects} from './combat-fx.js';
+import {combatEffects,combatTraceContact} from './combat-fx.js';
 import {moveArt,moveArts,schoolArt} from './combat-arts.js';
 import {attackTiming,combatScene} from './combat-scene.js';
 import {impactImpulse,recoilFrames,tumbleFrames} from './card-motion.js';
@@ -126,9 +126,15 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(!dest)continue;
   const team=side==='enemies'?'allies':'enemies',origin=from===undefined?null:unit(team,from);
   const unitName=before[side][index].name;
+  if(kind==='follow'&&!reduce&&origin){
+   const duration=226;
+   later(offset,()=>effects?.launch(center(origin),center(dest),evt,duration));
+   later(offset+Math.round(duration*combatTraceContact),()=>hit(evt,dest,origin));
+   offset+=duration;continue;
+  }
   if(['shield','heal','follow','interrupt','link','status'].includes(kind)){
    later(offset,()=>{
-    if(kind==='heal'||kind==='follow'){hit(evt,dest,origin);if(kind==='follow'&&origin)effects?.launch(center(origin),center(dest),evt,226);return}
+    if(kind==='heal'||kind==='follow'){hit(evt,dest,origin);return}
     if(kind==='link'){
      const tag=particle('damage-tag payout',dest);tag.textContent=evt.name+' link';
      say(evt.name+' activated');sound.play('charged',{level:.72});
@@ -149,14 +155,16 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   }
   if(kind==='injury'||kind==='knockout'){
    later(offset,()=>{
-    sound.play(kind);dest.classList.add('finishing');
+    if(kind==='knockout')sound.playGame('gdDeath');
+    else sound.play('injury');
+    dest.classList.add('finishing');
     dest.closest('.arena-card-body').classList.remove('is-reeling');
-    if(kind==='knockout')onBounty?.(index,dest);
     if(kind==='knockout'&&before[side][index].id===before.remix){
      if(before.remix===86407629)sound.play('waveCut');
      if(before.remix===10565740)sound.play('bloodDrip');
     }
     const tag=particle('damage-tag payout',dest);tag.textContent=kind==='knockout'?'+'+amount(evt.amount)+' ◉':'INJURED';
+    if(kind==='knockout')onBounty?.(index,dest);
     say(kind==='knockout'&&evt.sourceName?evt.sourceName+' defeated '+unitName:unitName+(kind==='knockout'?' defeated':' entered recovery'));
     react(dest,'knockdown',before[side][index].id);
     if(!reduce){
@@ -235,6 +243,6 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   field.classList.remove('cinematic-active');
   world.querySelectorAll('.is-reeling,.casting,.finishing').forEach(el=>el.classList.remove('is-reeling','casting','finishing'));
  }
- later(offset+50,()=>{stop();if(after.status==='won'||after.status==='lost')sound.play(after.status==='won'?'victory':'loss');onFinish()});
+ later(offset+50,()=>{stop();onFinish()});
  return stop;
 }

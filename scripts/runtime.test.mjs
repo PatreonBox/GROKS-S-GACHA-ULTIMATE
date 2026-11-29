@@ -275,23 +275,23 @@ test('The versioned death cue serves the uploaded MP3 through the game media rou
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),file);
 });
 
-test('Reward cues distinguish single pickups, the 11-coin cutoff, combined rewards and receipt replays',()=>{
+test('Coin payouts use the pickup cue even when they include XP or keys',()=>{
  const wallet={achievementKeysPaid:3},before=beforeReward(wallet);
  const star=()=>commandReward('kingdom.computer.collect',{}, {earned:1},wallet,before);
  assert.deepEqual(star(),{bonus:false,keys:false,stars:true});
  wallet.achievementKeysPaid++;
  assert.deepEqual(star(),{bonus:true,keys:true,stars:true});
  const army={id:'battle-1'},prize={coins:28,gems:1,demonKeys:2};
- assert.deepEqual(commandReward('army.finish',army,prize,wallet,beforeReward(wallet)),{bonus:true,keys:true,coin:true});
+ assert.deepEqual(commandReward('army.finish',army,prize,wallet,beforeReward(wallet)),{bonus:false,keys:true,coin:true});
  const battle={battle:{id:'arena-1',seq:3},playerXp:5},beforeTurn=beforeReward(battle);
  battle.battle.seq++;battle.playerXp+=5;
  battle.battle.events=[{kind:'knockout',amount:11}];
  const turn=()=>commandReward('arena.move',{},undefined,battle,beforeTurn);
  assert.deepEqual(turn(),{bonus:false,keys:false,coin:true});
  battle.battle.events[0].amount=12;
- assert.deepEqual(turn(),{bonus:true,keys:false,coin:true});
+ assert.deepEqual(turn(),{bonus:false,keys:false,coin:true});
  battle.battle.campaignReceipt={coins:100,demonKeys:2};
- assert.deepEqual(turn(),{bonus:true,keys:true,coin:true});
+ assert.deepEqual(turn(),{bonus:false,keys:true,coin:true});
  wallet.armyReceipt={id:army.id};
  assert.equal(commandReward('army.finish',army,prize,wallet,beforeReward(wallet)),undefined);
  assert.equal(commandReward('kingdom.computer.collect',{}, {earned:0},wallet,beforeReward(wallet)),undefined);
@@ -309,7 +309,7 @@ test('Reward cues distinguish single pickups, the 11-coin cutoff, combined rewar
 });
 
 test('Reward sounds and Gacha upgrade icons survive the production asset build',async()=>{
- for(const name of ['bonus-sound-effect.mp3','quit-sound-effect.mp3','unlocked-sfx.mp3','shards-sfx.mp3','gacha-luck.webp','extra-card.webp']){
+ for(const name of ['bonus-sound-effect.mp3','coin-collect.mp3','quit-sound-effect.mp3','unlocked-sfx.mp3','shards-sfx.mp3','gacha-luck.webp','extra-card.webp']){
   const path='/reward-media/'+name,response=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(response.status,200,name);
   assert.equal(response.headers.get('content-type'),name.endsWith('.mp3')?'audio/mpeg':'image/webp');

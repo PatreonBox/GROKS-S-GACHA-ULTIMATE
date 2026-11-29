@@ -1,6 +1,7 @@
 const schoolSprites=new Map(['shatter','lance','siphon','chain','ward','rupture','surge','vortex'].map((name,i)=>[name,i]));
 let atlas;
 import {schools} from './card-skills.js';
+export const combatTraceContact=.62;
 
 // Coordinates are in CSS pixels so impacts stay on the selected card at every viewport size.
 export function combatEffects(field){
@@ -18,7 +19,7 @@ export function combatEffects(field){
  function paint(t,now){
   const q=(now-t.start)/t.ms;if(q<0||q>1)return;
   const {a,b,type,color}=t,dx=b.x-a.x,dy=b.y-a.y,len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len,ny=dx/len;
-  const phase=Math.min(1,q/.62),f=phase*phase*(3-2*phase),x=a.x+dx*f,y=a.y+dy*f;
+  const phase=Math.min(1,q/combatTraceContact),f=phase*phase*(3-2*phase),x=a.x+dx*f,y=a.y+dy*f;
   const strength=t.big?1.4:1;
   ctx.globalAlpha=Math.min(1,q*10,(1-q)*6);ctx.lineJoin='bevel';ctx.lineCap='round';ctx.shadowColor=color;ctx.shadowBlur=6;
   if(type==='chain'){

@@ -109,7 +109,7 @@ function queue(run) {
  return pending;
 }
 
-export function gameCommand(action, args = {}, notice = 'changed') {
+export function gameCommand(action, args = {}, notice = 'changed', {deferReward=false} = {}) {
  return queue(async()=>{
   const session=await gameSession();
   if(session.banned)throw Error(session.error);
@@ -117,7 +117,7 @@ export function gameCommand(action, args = {}, notice = 'changed') {
   const input=action==='pack.buy'&&!document.hidden?{...args,presence:packTab}:args;
   const data=await submit('/api/game',{action,args:input,requestId:crypto.randomUUID()});
   renderAccount(data);
-  showAward(data);
+  if(!deferReward)showAward(data);
   if(notice)updates?.postMessage(notice);
   return data;
  });

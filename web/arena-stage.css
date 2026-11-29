@@ -486,24 +486,21 @@
  .live-arena .command-foot .link-readout{display:flex;font-size:10px}
 }
 
-/* Keep the campaign scenery behind the arena deck and its interactive cards. */
-.live-arena.has-campaign-scenery :is(.arena-board,.live-field,.arena-view){background:transparent}
+/* Frame the campaign scenery inside the board, behind the interactive cards. */
+.has-campaign-scenery :is(.arena-board,.live-field){background:#0b1321}
+.has-campaign-scenery .live-field .arena-view{background:transparent}
 .campaign-scenery{
- position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0b1321;
+ position:absolute;inset:clamp(5px,1vw,12px);z-index:-1;overflow:hidden;pointer-events:none;
+ border:1px solid color-mix(in srgb,var(--arena) 40%,transparent);border-radius:10px;
+ background:#101927;
 }
 .campaign-scenery :is(img,video){
- display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
+ display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.4;
 }
-.campaign-scenery img{filter:saturate(.85) brightness(.8)}
-.campaign-scenery video{opacity:0}
-.campaign-scenery.footage-ready video{opacity:1}
-.campaign-scenery::after{
- content:"";position:absolute;inset:0;
- background:linear-gradient(180deg,#081120da 0%,#08112046 18%,#08112038 67%,#081120c8 100%),
-  radial-gradient(ellipse at center,transparent 48%,#07101b5c 100%);
-}
+.campaign-scenery video,.campaign-scenery.footage-ready img{visibility:hidden}
+.campaign-scenery.footage-ready video{visibility:visible}
 .has-campaign-scenery .arena-deck{
- background:linear-gradient(154deg,#2b203864 0%,#18253a38 48%,#111d3270 100%);
+ background:rgb(25 31 50 / .4);
 }
 .has-campaign-scenery .live-console{
  background:radial-gradient(ellipse at 0% 0%,#213746d7,transparent 62%),linear-gradient(165deg,#152234ec,#111725ec 86%);
@@ -514,5 +511,6 @@
 }
 .live-arena .campaign-scene-audio[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){
- .campaign-scenery.footage-ready video{opacity:0}
+ .campaign-scenery.footage-ready video{visibility:hidden}
+ .campaign-scenery.footage-ready img{visibility:visible}
 }

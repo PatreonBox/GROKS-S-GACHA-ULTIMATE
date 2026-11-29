@@ -23,7 +23,7 @@ export function revealSpacing(tier,rank,odds,id){
 }
 const asset='/assets/audio/arcade-v3.mp3';
 const gameSamples={gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-death.mp3?v=2',gdAchievement:'/assets/audio/gd-achievement.mp3',arcade:'/assets/audio/gd-minigames.mp3',mint:'/assets/audio/gd-mint.mp3',ui:'/assets/audio/soft-ui-tap.mp3',
- coin:'/assets/audio/mine-coin.mp3',coinDrop:'/assets/audio/coin-drop.mp3',
+ coin:'/assets/audio/mine-coin.mp3',coinDrop:'/assets/audio/coin-drop.mp3',coinCollect:'/reward-media/coin-collect.mp3',
  keys:'/reveal-media/demon-key-pickup.mp3',gdBonus:'/reward-media/bonus-sound-effect.mp3',
  gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',
  shards:'/reward-media/shards-sfx.mp3',campaignAttacks:'/campaign-sfx/campaign-attacks.mp3',
@@ -33,6 +33,7 @@ const gameCues={
  gdDeath:[[.04,1.26],'injury','impact','gdDeath'],
  gdAchievement:[[0,1.82],'victory','achievement','gdAchievement'],
  gdBonus:[[.13,1.57],'bonus','claim','gdBonus'],
+ gdCoinCollect:[[0,1.42],'mine','coinTap','coinCollect'],
  gdDemonKey:[[.112,1.388],'extraAccent','keys','keys'],
  gdShards:[[.116,.57],'bonus','mana','shards'],
  gdQuit:[[.27,1.13],'select','quit','gdQuit'],
@@ -320,18 +321,15 @@ export function createPackSound(){
   else playReady();
  }
  function claimReward({bonus=false,keys=false,mana=false,coin=false,stars=false}={}){
-  if(!enabled||document.hidden||(!bonus&&!keys&&!mana&&!coin&&!stars))return;
-  const epoch=audioEpoch;
-  const tracks=[bonus&&prepareGame('gdBonus'),keys&&prepareGame('keys'),mana&&prepareGame('shards'),coin&&prepareGame('coin'),resuming];
-  // Reward clips start in the same audio quantum after decoding.
-  Promise.all(tracks).then(()=>{
-   if(epoch!==audioEpoch||!enabled||document.hidden||ctx?.state!=='running')return;
-   if(bonus)playGame('gdBonus',{level:.7});
-   if(keys)playGame('gdDemonKey',{level:.82});
-   if(mana)playGame('gdShards',{level:.76});
-   if(coin)playGame('coin',{level:.66});
-   if(stars)play('star',{level:.92,rate:.89});
-  });
+  if(!enabled||document.hidden)return;
+  const epoch=audioEpoch,limit=performance.now()+150;
+  // Give an uncached cue a short window to decode without holding up the other cues.
+  const current=()=>epoch===audioEpoch&&!document.hidden&&performance.now()<=limit;
+  if(coin)playGameReady('gdCoinCollect',{level:.74},current);
+  else if(bonus)playGameReady('gdBonus',{level:.7},current);
+  if(keys)playGameReady('gdDemonKey',{level:.82},current);
+  if(mana)playGameReady('gdShards',{level:.76},current);
+  if(stars)play('star',{level:.92,rate:.89});
  }
  function keyReward(){claimReward({keys:true})}
  function coinReward(large,pans=[0]){
@@ -407,25 +405,23 @@ export function createPackSound(){
  function listenForUiTaps(){
   const controls='button:not(:disabled),a[href],summary,select:not(:disabled),input[type=checkbox]:not(:disabled),input[type=radio]:not(:disabled)';
   const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,[data-tear]');
-  const primeAchievement=()=>{
-   if(!gameBuffers.has('gdAchievement'))prepareGame('gdAchievement');
+  const rewardBanks=['gdAchievement','keys','gdBonus','coinCollect','shards','gdDeath'];
+  const primeRewards=()=>{
+   for(const bank of rewardBanks)if(!gameBuffers.has(bank))prepareGame(bank);
   };
-  preloadGame('gdAchievement');
-  preloadGame('keys');
-  preloadGame('gdBonus');
+  for(const bank of rewardBanks)preloadGame(bank);
   preloadGame('gdPlay');
-  preloadGame('shards');
-  document.addEventListener('keydown',()=>{primeAchievement();prepareGame('gdPlay');},true);
-  document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse')primeAchievement();},true);
+  document.addEventListener('keydown',()=>{primeRewards();prepareGame('gdPlay');},true);
+  document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse')primeRewards();},true);
   document.addEventListener('pointerdown',event=>{
    if(event.button!==0)return;
    if(uiControl(event.target))prepareGame('ui');
    if(!gameBuffers.has('coinDrop'))prepareGame('coinDrop');
    if(!gameBuffers.has('gdPlay'))prepareGame('gdPlay');
-   primeAchievement();
+   primeRewards();
   },true);
   document.addEventListener('click',event=>{
-   primeAchievement();
+   primeRewards();
    if(!enabled||!uiControl(event.target))return;
    const navigation=event.target.closest('nav button[data-tab], nav a[href], .arc-nav a[href], .wallet-add');
    if(navigation){

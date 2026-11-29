@@ -416,7 +416,7 @@ export function forecastMove(b,move,target,actor){
 const walletFrom = async (action,args) => (await gameCommand(action,args)).wallet;
 export const saveSquad = ids => walletFrom('arena.squad',{ids});
 export const enterArena = (ids,tier,remixId=null,{campaign=false}={}) => walletFrom('arena.begin',{ids,tier,remixId,campaign});
-export const battleAction = (id,seq,move,target,actor) => walletFrom('arena.move',{id,seq,move,target,actor});
+export const battleAction = (id,seq,move,target,actor) => gameCommand('arena.move',{id,seq,move,target,actor},undefined,{deferReward:true});
 export const equipTechnique = (id,seq,actor,choice) => walletFrom('arena.technique',{id,seq,actor,choice});
 export const leaveResults = id => walletFrom('arena.leave',{id});
 export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{id,kind},null)).result;

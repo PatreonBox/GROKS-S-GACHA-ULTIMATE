@@ -57,7 +57,6 @@ export function commandReward(action,args,result,wallet,before) {
    break;
  }
  const coin=coins>0;
- const kinds=[coin,gems,stars,xp,training,keys,mana].filter(Boolean).length;
- const bonus=kinds>=2&&(!coin||coins>11);
+ const bonus=!coin&&[gems,stars,xp,training,keys,mana].filter(Boolean).length>=2;
  return bonus||keys||mana||coin||stars?{bonus,keys:Boolean(keys),...(mana?{mana:true}:{}),...(coin?{coin:true}:{}),...(stars?{stars:true}:{})}:undefined;
 }
