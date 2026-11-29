@@ -16,7 +16,7 @@ export function flightPalette(skin){
  return {primary,secondary:palette?.secondary??accent(primary),glow:palette?.glowEnabled?palette.glow:null};
 }
 
-export function drawFlightTrail(ctx,points,{skin,scroll,length,width,tip,sharp=false,opacity=1}){
+export function drawFlightTrail(ctx,points,{skin,scroll,length,width,tip,fadeLength=length,sharp=false,opacity=1}){
  if(!points.length||tip[0]<=points[0][0])return;
  const [headX]=tip,tailX=Math.max(points[0][0],headX-length);
  let i=points.length-1;
@@ -25,7 +25,7 @@ export function drawFlightTrail(ctx,points,{skin,scroll,length,width,tip,sharp=f
  const tailY=ay+(next[1]-ay)*(tailX-ax)/(next[0]-ax||1);
  const {primary,secondary,glow}=flightPalette(skin);
  const ink=color=>{
-  const fade=ctx.createLinearGradient(tailX,0,headX,0);
+  const fade=ctx.createLinearGradient(tailX,0,Math.min(headX,tailX+fadeLength),0);
   fade.addColorStop(0,color+'00');fade.addColorStop(.42,color+'56');fade.addColorStop(1,color);
   return fade;
  };
@@ -33,7 +33,8 @@ export function drawFlightTrail(ctx,points,{skin,scroll,length,width,tip,sharp=f
  ctx.lineCap=sharp?'butt':'round';ctx.lineJoin=sharp?'miter':'round';ctx.miterLimit=3;
  ctx.beginPath();ctx.moveTo(tailX,tailY);
  for(let j=i+1;j<points.length;j++)ctx.lineTo(...points[j]);
- ctx.lineTo(...tip);
+ const last=points.at(-1);
+ if(last[0]!==tip[0]||last[1]!==tip[1])ctx.lineTo(...tip);
  if(glow){ctx.shadowColor=glow;ctx.shadowBlur=width*2.3;}
  ctx.strokeStyle=ink(primary);ctx.lineWidth=width;ctx.stroke();
  ctx.shadowBlur=0;

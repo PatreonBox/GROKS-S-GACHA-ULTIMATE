@@ -21,8 +21,8 @@ import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-so
 import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
-import {newTidalWave,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoFps,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
-import {createTidalPlaybackClock,queueTidalHold} from '../web/tidal-video-runner.js';
+import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoFps,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
+import {createTidalPlaybackClock,recordTidalHold} from '../web/tidal-video-runner.js';
 import {replayTidalVideo} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
@@ -77,9 +77,10 @@ test('The flat wave uses its sprite and the equipped cube colors carry through t
  assert.equal(drawn[0][0],sprite);
  assert.equal(drawn[0][3],46);
  assert.equal(ctx.shadowColor,skin.palette.glow);
- drawWaveTrail(ctx,[[-200,230],[0,30],[15,45]],{skin,scale:1,scroll:5,tip:[30,30]});
- assert.deepEqual(path,[[-76,106],[0,30],[15,45],[30,30]]);
- assert.deepEqual(strokes.map(([gradient])=>[gradient.x,gradient.end]),[[-76,30],[-76,30]]);
+ drawWaveTrail(ctx,[[-400,430],[0,30],[15,45],[30,30]],{skin,scale:1,scroll:-274,tip:[30,30]});
+ assert.deepEqual(path,[[-274,304],[0,30],[15,45],[30,30]]);
+ assert.deepEqual(strokes.map(([gradient])=>[gradient.x,gradient.end]),[[-274,-216],[-274,-216]]);
+ assert.equal(ctx.lineJoin,'miter');
  for(const [i,color] of [skin.palette.primary,skin.palette.secondary].entries()){
   assert.deepEqual(strokes[i][0].stops,[[0,color+'00'],[.42,color+'56'],[1,color]]);
  }
@@ -109,32 +110,65 @@ test('The ship covers the bottom of its rider and the death burst expands into r
  assert.equal(circles.length,0);
 });
 
-test('Tidal Wave advances between video clock updates without running ahead of a stalled video',()=>{
+test('Tidal Wave moves between video samples and keeps its clock through a stall and resume',()=>{
  const clock=createTidalPlaybackClock();
  assert.equal(clock(5,100,true),5);
  assert.equal(clock(5,116,true),5.016);
- assert.equal(clock(5,500,true),5+1/tidalVideoFps);
- assert.equal(clock(5,520,false),5+1/tidalVideoFps);
- assert.equal(clock(5.06,528,true),5.06);
- assert.equal(clock(5.06,545,true),5.077);
+ const next=clock(5.030,125,true);
+ assert.ok(Math.abs(next-5.025)<1e-9);
+ assert.equal(clock(5.030,124,true),next);
+ assert.equal(clock(5.030,500,true),5.030+1/tidalVideoFps);
+ assert.equal(clock(5.030,520,false),5.030+1/tidalVideoFps);
+ assert.equal(clock(5.070,1000,true),5.070);
+ assert.ok(Math.abs(clock(5.070,1006,true)-5.076)<1e-9);
+ const stalled=createTidalPlaybackClock();
+ stalled(5,100,true);
+ assert.equal(stalled(5,500,true),5+1/tidalVideoFps);
  assert.equal(createTidalPlaybackClock()(0,548,false),0);
 });
 
-test('Releasing Tidal Wave in the same frame clears the hold while quick cube orb taps survive',()=>{
+test('A same-tick Tidal Wave tap flies up and then down, with a continuous trail at both turns',()=>{
  for(const mini of [false,true]){
   const run=newTidalWave(),trace=[];
-  Object.assign(run,{form:'wave',tick:702,y:230,mini,held:true});
-  for(const held of [false,true,false,true,false])queueTidalHold(run,trace,held);
-  assert.deepEqual(trace,[[702,'held',false]]);
-  tidalInput(run,trace[0][1],trace[0][2]);
+  Object.assign(run,{form:'wave',tick:702,y:230,mini});
+  const start=sampleTidalFlight(run,.25,()=>{});
+  recordTidalHold(run,trace,true,(run.tick+.25)*tidalStep);
+  const press=sampleTidalFlight(run,.25,()=>{});
+  assert.deepEqual(press,{...start,held:true});
+  const turning=sampleTidalFlight(run,.75,()=>{});
+  recordTidalHold(run,trace,false,(run.tick+.75)*tidalStep);
+  const release=sampleTidalFlight(run,.75,()=>{});
+  assert.deepEqual(release,{...turning,held:false});
+  assert(trace.every(([tick,kind])=>tick===702&&kind==='wave'));
+  const prediction=[],points=[];
+  const flight=sampleTidalFlight(run,1,(x,y)=>prediction.push([x,y]));
+  assert.equal(stepTidalWave(run,(x,y)=>points.push([x,y])),null);
+  assert.deepEqual(prediction,points);
+  assert.equal(points.length,3);
+  assert(points[0][1]>230&&points[1][1]<230);
+  assert.equal(run.y,flight.y);
+  assert.ok(Math.abs(run.y-230)<1e-9);
+  assert.equal(run.held,false);
+  assert.equal(run.turns.length,0);
   assert.equal(stepTidalWave(run),null);
   assert(run.y>230);
  }
  const cube=newTidalWave(),trace=[];
- queueTidalHold(cube,trace,true);queueTidalHold(cube,trace,false);
- trace.forEach(([,kind,value])=>tidalInput(cube,kind,value));
+ recordTidalHold(cube,trace,true,.001);recordTidalHold(cube,trace,false,.002);
+ assert.deepEqual(trace,[[0,'held',true],[0,'held',false]]);
  assert(cube.pressed);
  assert.equal(cube.held,false);
+});
+
+test('Tidal Wave collides at the first contact inside a tick, even if the player releases before its end',()=>{
+ const run=newTidalWave(),edge=tidalShoreY(702,true),reach=waveVerticalOffsets(false,false)[1];
+ Object.assign(run,{form:'wave',tick:702,y:edge+reach+.5});
+ tidalInput(run,'wave',[0,true]);
+ tidalInput(run,'wave',[.5,false]);
+ assert.equal(stepTidalWave(run),'crash');
+ assert.equal(run.crashReason,'ceiling');
+ assert.ok(run.impactTime>702*tidalStep&&run.impactTime<702.5*tidalStep);
+ assert.ok(Math.abs(run.y-reach-tidalShoreY(run.impactTime/tidalStep,true))<1e-8);
 });
 
 test('Wave controls work from the HUD and release only after every held input ends',t=>{
@@ -328,7 +362,7 @@ test('Updated Tidal Wave replays to the end and still verifies earlier overlay a
   if(run.form==='wave'){
    const center=(tidalWaveCeiling+tidalWaveFloor)/2;
    const held=run.y>center+(run.held?-95:95);
-   if(run.held!==held)tidalTraceInput(run,trace,held);
+   if(run.held!==held)recordTidalHold(run,trace,held,(run.tick+.25)*tidalStep);
   }
   result=stepTidalWave(run);
  }
@@ -339,11 +373,13 @@ test('Updated Tidal Wave replays to the end and still verifies earlier overlay a
  const legacyTrace=[53,83].flatMap(tick=>[[tick,'held',true],[tick,'held',false]]);
  assert.equal(replayTidalVideo({start:0,video:4},{ticks:512,trace:legacyTrace},5000),15);
  assert.equal(replayTidalVideo({start:0,video:5},{ticks:113,trace:[]},5000),3);
- const earlier=newTidalWave(6),inputs=[];
- do{if(earlier.form==='cube'&&introTaps.includes(earlier.tick))tapTidalOrb(earlier,inputs);}
- while(!stepTidalWave(earlier));
- assert.equal(earlier.crashReason,'floor');
- assert.equal(replayTidalVideo({start:0,video:6},{ticks:earlier.tick,trace:inputs},30000),Math.floor(earlier.tick*tidalStep/tidalLength*100));
+ for(const version of [6,7]){
+  const earlier=newTidalWave(version),inputs=[];
+  do{if(earlier.form==='cube'&&introTaps.includes(earlier.tick))tapTidalOrb(earlier,inputs);}
+  while(!stepTidalWave(earlier));
+  assert.equal(earlier.crashReason,'floor');
+  assert.equal(replayTidalVideo({start:0,video:version},{ticks:earlier.tick,trace:inputs},30000),Math.floor(earlier.tick*tidalStep/tidalLength*100));
+ }
 });
 
 test('The versioned death cue serves the uploaded MP3 through the game media route',async()=>{
@@ -389,7 +425,8 @@ test('Gacha face and result audio uses the correct samples and reduced reveal vo
  const difficulties=cardCategories.slice(1,-1);
  const paths=difficulties.map(difficulty=>'/reveal-media/faces/'+difficulty.toLowerCase().replace(' ','-')+'.mp3');
  const resultPaths=['/reveal-media/results/very-rare.mp3','/reveal-media/results/good.mp3','/reveal-media/results/okay.mp3','/arcade-audio/level-complete.mp3'];
- for(const path of [...paths,...resultPaths]){
+ const completion='/arcade-audio/gd-level-complete.mp3';
+ for(const path of [...paths,...resultPaths,completion]){
   const media=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(media.status,200,path);
   assert.equal(media.headers.get('content-type'),'audio/mpeg');
@@ -439,7 +476,7 @@ test('Gacha face and result audio uses the correct samples and reduced reveal vo
   sound.playGameReady('gdComplete');
   await Promise.resolve();
   sound.playGameReady('gdDeath');
-  assert.deepEqual(clips.slice(-2),[resultPaths[3],'/assets/audio/gd-death.mp3?v=2']);
+  assert.deepEqual(clips.slice(-2),[completion,'/assets/audio/gd-death.mp3?v=2']);
  }finally{Object.assign(globalThis,previous);}
 });
 

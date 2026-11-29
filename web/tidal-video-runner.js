@@ -2,11 +2,11 @@ import {ico} from './icons.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {bindRunnerControls} from './remix-controls.js';
-import {drawWave,drawWaveTrail,keepWavePoint,waveAngle,waveRise} from './remix-wave.js';
+import {drawWave,drawWaveTrail,keepWavePoint,waveAngle} from './remix-wave.js';
 import {arcadeDeathDuration,drawArcadeDeath} from './arcade-effects.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {tidalCubeRadius,tidalPortalApproachX} from './tidal-cube-intro.js';
-import {newTidalWave,stepTidalWave,tidalInput,tidalScrollSpeed,tidalLength,tidalStep,tidalWidth,tidalHeight,tidalX,tidalVideoFps,tidalVideoMode} from './tidal-video-rules.js';
+import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalLength,tidalStep,tidalWidth,tidalHeight,tidalX,tidalVideoFps,tidalVideoMode} from './tidal-video-rules.js';
 
 const source='/arcade-video/tidal-wave.mp4';
 const waveDuration=Math.ceil(tidalLength/tidalStep);
@@ -23,23 +23,30 @@ const cubeInstructions=[
 const waveInstructions='Hold to climb. Release to dive. Keep the wave clear of the dark floor and ceiling.';
 
 export function createTidalPlaybackClock(){
- let sample,observedAt=0,time=0;
+ const frameTime=1/tidalVideoFps;
+ let lastWall,time=0;
  return (mediaTime,now,playing)=>{
-  if(!playing||sample!==mediaTime){sample=mediaTime;observedAt=now;}
-  // Keep drawing and accepting input between media clock samples. Stop at one
-  // frame of lead so a stalled video cannot send the wave farther ahead.
-  const fraction=playing?Math.min(1/tidalVideoFps,Math.max(0,(now-observedAt)/1000)):0;
-  time=Math.max(time,mediaTime+fraction);
+  if(!playing){lastWall=undefined;return time;}
+  if(lastWall===undefined){lastWall=now;time=Math.max(time,mediaTime);return time;}
+  const elapsed=Math.max(0,(now-lastWall)/1000);
+  lastWall=Math.max(now,lastWall);
+  const predicted=time+elapsed;
+  // Use a steady clock between video samples and correct drift gradually.
+  // The overlay stays within one video frame of the moving shoreline.
+  const drift=mediaTime-predicted;
+  const correction=Math.sign(drift)*Math.max(0,Math.min(elapsed*.2,Math.abs(drift)-frameTime/2));
+  time=Math.max(time,mediaTime-frameTime,Math.min(mediaTime+frameTime,predicted+correction));
   return time;
  };
 }
 
-export function queueTidalHold(run,trace,held){
- // The wave uses the latest input for the next tick. The cube keeps every
- // press in that tick so a fast orb tap still registers after release.
- const last=trace.at(-1);
- if(run.form==='wave'&&last?.[0]===run.tick)last[2]=held;
- else trace.push([run.tick,'held',held]);
+const tickPortion=(run,time)=>Math.max(0,Math.min(1,time/tidalStep-run.tick));
+
+export function recordTidalHold(run,trace,held,time){
+ const kind=run.form==='wave'?'wave':'held';
+ const value=kind==='wave'?[tickPortion(run,time),held]:held;
+ tidalInput(run,kind,value);
+ trace.push([run.tick,kind,value]);
 }
 
 function paintCube(ctx,cube,avatar,icon){
@@ -77,10 +84,11 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const icon=arcadeCubePortrait(avatar),sprite=createTidalWaveSprite(avatar),waveStyle={skin:avatar,scale:1};
  let phase='ready',run=newTidalWave(),trace=[],trail=[],token,frame=null;
- let quiet=false,closed=false,terminal=false,held=false,applied=0;
- let burstAt=-Infinity,lastPaintedTime=-1;
+ let quiet=false,closed=false,terminal=false,held=false;
+ let burstAt=-Infinity,lastPaintedTime=0,lastInputTime=0;
  let playClock=createTidalPlaybackClock();
  const playbackTime=now=>playClock(video.currentTime,now,!video.paused&&!video.seeking&&video.readyState>=3);
+ const trailPoint=(x,y)=>keepWavePoint(trail,x,y,tidalX);
  function syncAudio(){
   video.muted=quiet||!sound.enabled;
   audio.innerHTML=ico(video.muted?'muted':'volume');
@@ -95,12 +103,11 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   if(phase==='crash'){
    drawArcadeDeath(ctx,{x:tidalX,y:isWave?run.y:run.cube.y,age:(now-burstAt)/1000,skin:avatar,scale:run.mini?.62:1,reduced});
   }else if(isWave){
-   // Interpolate less than one tick for display. The saved run still uses whole ticks.
-   const fraction=phase==='running'&&!terminal?Math.max(0,Math.min(tidalStep,mediaTime-time)):0;
-   const stride=tidalScrollSpeed(time)*fraction;
-   const x=run.distance+stride,y=run.y+waveRise(stride,held,run.mini);
-   drawWaveTrail(ctx,trail,{...waveStyle,scroll:x-tidalX,tip:[x,y],mini:run.mini});
-   drawWave(ctx,{...waveStyle,x:tidalX,y,angle:waveAngle(held,run.mini),mini:run.mini,sprite});
+   const portion=!terminal?tickPortion(run,mediaTime):0;
+   const points=trail.slice();
+   const flight=sampleTidalFlight(run,portion,(x,y)=>points.push([x,y]));
+   drawWaveTrail(ctx,points,{...waveStyle,scroll:flight.x-tidalX,tip:[flight.x,flight.y],mini:flight.mini});
+   drawWave(ctx,{...waveStyle,x:tidalX,y:flight.y,angle:waveAngle(flight.held,flight.mini),mini:flight.mini,sprite});
   }else if(run.form==='cube'||run.form==='transition'&&run.cube.x>=tidalPortalApproachX)paintCube(ctx,run.cube,avatar,icon);
   const formLabel=run.form==='cube'?'CUBE':run.form==='transition'?'GET READY':run.mini?'MINI WAVE':'WAVE';
   const percentLabel=(phase==='clear'?100:Math.min(99,Math.floor(time/tidalLength*100)))+'%';
@@ -123,7 +130,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   updateControls();
   action.disabled=next==='loading';
   action.textContent=next==='loading'?'Loading…':next==='paused'?'Resume':next==='ready'?'Start':'Retry';
-  paint();
+  paint(performance.now(),Math.max(lastPaintedTime,run.tick*tidalStep));
  }
  function finish(result){
   if(phase!=='running')return;
@@ -142,7 +149,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   sound.playGameReady?.(result==='clear'?'gdComplete':'gdDeath',{level:result==='clear' ? .80 : .76},()=>!closed&&phase===result&&token===attempt);
   scheduleFrame();
   action.focus({preventScroll:true});
-  onResult(attempt,{ticks:run.tick,trace:trace.slice(0,applied)}).then(receipt=>{
+  onResult(attempt,{ticks:run.tick,trace:trace.slice()}).then(receipt=>{
    if(closed||token!==attempt||!receipt?.cleared)return;
    const prizes=[];
    if(receipt.demonKeys)prizes.push('+'+receipt.demonKeys+' Demon Keys');
@@ -152,12 +159,8 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  }
  function advance(target){
   while(phase==='running'&&!terminal&&run.tick<target){
-   while(trace[applied]?.[0]===run.tick){
-    const [,kind,value]=trace[applied++];
-    tidalInput(run,kind,value);
-   }
    const form=run.form,orb=run.cube.nextOrb,missed=run.cube.missedOrb;
-   const status=stepTidalWave(run);
+   const status=stepTidalWave(run,trailPoint);
    if(run.cube.nextOrb!==orb){
     output.textContent=instructions();
     if(!video.muted)sound.playGame?.('orb',{level:.55});
@@ -166,9 +169,11 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    if(run.form!==form){
     updateControls();
     output.textContent=instructions();
-    if(run.form==='wave'&&!video.muted)sound.playGame?.('portal',{level:.55});
+    if(run.form==='wave'){
+     trailPoint(run.distance,run.y);
+     if(!video.muted)sound.playGame?.('portal',{level:.55});
+    }
    }
-   if(run.form==='wave')keepWavePoint(trail,run.distance,run.y,tidalX);
    if(status==='crash')finish(status);
    if(status==='clear')terminal=true;
   }
@@ -197,15 +202,18 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   if(phase==='running'&&mediaTime!==lastPaintedTime)paint(now,mediaTime);
   scheduleFrame();
  }
- function changeHeld(next){
+ function changeHeld(next,eventTime){
   if(phase!=='running'||terminal||next===held)return;
-  // Account for the elapsed media first, so a slow paint cannot shift an orb tap.
-  const now=performance.now(),mediaTime=playbackTime(now),target=ticksAt(mediaTime);
+  const now=performance.now(),mediaTime=playbackTime(now);
+  const inputAge=eventTime>0&&eventTime<=now?(now-eventTime)/1000:0;
+  const when=Math.max(lastInputTime,lastPaintedTime,mediaTime-inputAge);
+  const target=ticksAt(when);
   if(target>run.tick)advance(target);
   if(phase!=='running'||terminal)return;
+  lastInputTime=when;
   held=next;
-  queueTidalHold(run,trace,next);
-  if(run.form==='wave')paint(now,mediaTime);
+  recordTidalHold(run,trace,next,when);
+  if(run.form==='wave')paint(now,when);
  }
  function pause(){
   if(phase!=='running')return;
@@ -221,7 +229,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    if(phase==='running')show('paused','Press Resume to play the recording.');
   });
  }
- const input=bindRunnerControls({surface:canvas,pad,dialog,isRunning:()=>phase==='running',onPress:()=>changeHeld(true),onHeld:changeHeld,onPause:pause});
+ const input=bindRunnerControls({surface:canvas,pad,dialog,isRunning:()=>phase==='running',onPress:time=>changeHeld(true,time),onHeld:changeHeld,onPause:pause});
  async function start(){
   if(phase==='paused'){play();return;}
   if(!['ready','crash','clear','error'].includes(phase))return;
@@ -232,7 +240,8 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   sound.prepareGame?.('gdComplete');
   stopFrame();input.reset();
   playClock=createTidalPlaybackClock();
-  run=newTidalWave();trace=[];trail=[];token=undefined;burstAt=-Infinity;terminal=false;held=false;applied=0;
+  run=newTidalWave();trace=[];trail=[];token=undefined;burstAt=-Infinity;terminal=false;held=false;
+  lastPaintedTime=0;lastInputTime=0;
   show('loading','Preparing the recorded flight…');
   if(video.error)video.load();
   video.currentTime=0;

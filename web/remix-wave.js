@@ -53,5 +53,7 @@ export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=waveIconScale,sp
 }
 
 export function drawWaveTrail(ctx,points,{skin,mini=false,scale=waveIconScale,scroll=0,tip}){
- drawFlightTrail(ctx,points,{skin,scroll,tip,sharp:true,width:scale*(mini?4.2:7.4),length:(mini?76:106)*Math.sqrt(scale)});
+ const length=tip[0]-scroll;
+ drawFlightTrail(ctx,points,{skin,scroll,tip,sharp:true,width:scale*(mini?4.2:7.4),
+  length,fadeLength:Math.min(58*scale,length*.4)});
 }

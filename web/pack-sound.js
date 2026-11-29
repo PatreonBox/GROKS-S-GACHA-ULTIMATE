@@ -48,7 +48,8 @@ export function revealSpacing(difficulty,tier,rank,odds,id,audioEnabled=true){
 }
 const asset='/assets/audio/arcade-v3.mp3';
 const gameSamples={gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-death.mp3?v=2',gdAchievement:'/assets/audio/gd-achievement.mp3',arcade:'/assets/audio/gd-minigames.mp3',mint:'/assets/audio/gd-mint.mp3',ui:'/assets/audio/soft-ui-tap.mp3',
- gdComplete:'/arcade-audio/level-complete.mp3',gachaVeryRare:'/reveal-media/results/very-rare.mp3',
+ gdComplete:'/arcade-audio/gd-level-complete.mp3',gachaRegular:'/arcade-audio/level-complete.mp3',
+ gachaVeryRare:'/reveal-media/results/very-rare.mp3',
  gachaGood:'/reveal-media/results/good.mp3',gachaOkay:'/reveal-media/results/okay.mp3',
  coin:'/assets/audio/mine-coin.mp3',coinDrop:'/assets/audio/coin-drop.mp3',coinCollect:'/reward-media/coin-collect.mp3',
  keys:'/reveal-media/demon-key-pickup.mp3',gdBonus:'/reward-media/bonus-sound-effect.mp3',
@@ -58,12 +59,12 @@ const gameSamples={gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-
 const gameCues={
  gdPlay:[[.233,.83],'telegraph','gameStart','gdPlay'],
  gdDeath:[[.045,.94],'injury','gameOutcome','gdDeath'],
- gdComplete:[[0,1.40],'victory','gameOutcome','gdComplete'],
+ gdComplete:[[.16,3.65],'victory','gameOutcome','gdComplete'],
  battleDeath:[[.04,.82],'injury','impact','gdDeath'],
  gachaVeryRare:[[.12,.77],'results','gachaResult','gachaVeryRare'],
  gachaGood:[[0,.80],'results','gachaResult','gachaGood'],
  gachaOkay:[[0,4.50],'results','gachaResult','gachaOkay'],
- gachaRegular:[[0,1.40],'results','gachaResult','gdComplete'],
+ gachaRegular:[[0,1.40],'results','gachaResult','gachaRegular'],
  gdAchievement:[[0,1.82],'victory','achievement','gdAchievement'],
  gdBonus:[[.13,1.57],'bonus','claim','gdBonus'],
  gdCoinCollect:[[0,1.42],'mine','coinTap','coinCollect'],

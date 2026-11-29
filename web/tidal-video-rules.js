@@ -9,8 +9,8 @@ export const tidalLength=27.067;
 export const tidalStart=tidalPortalContactAt;
 export const tidalWidth=800,tidalHeight=500,tidalX=304;
 export const tidalWaveCeiling=40,tidalWaveFloor=422; // Fixed boundaries used by older replays.
-export const tidalVideoMode='video-shoreline';
-export const tidalVideoVersion=7;
+export const tidalVideoMode='video-timed-wave';
+export const tidalVideoVersion=8;
 const legacyWaveStart=3.67,speedBoostAt=4.60,flightInsetDuration=.30;
 const waveOffsets=[false,true].map(mini=>[false,true].map(held=>waveVerticalOffsets(held,mini)));
 export const tidalPortals=[
@@ -25,10 +25,17 @@ export function tidalScrollSpeed(time,version=tidalVideoVersion){
 }
 
 export function newTidalWave(version=tidalVideoVersion){
- return {version,tick:0,distance:0,y:tidalHeight/2,mini:false,held:false,pressed:false,portal:0,
+ return {version,tick:0,distance:0,y:tidalHeight/2,mini:false,held:false,pressed:false,portal:0,turns:[],
   form:version===2?'wave':'cube',cube:version===2?null:version>=6?newTidalContactCube():newTidalCube(),crashReason:null};
 }
 export function tidalInput(run,kind,value){
+ if(kind==='wave'&&run.version>=8&&run.form==='wave'&&Array.isArray(value)&&value.length===2){
+  const [fraction,held]=value;
+  if(typeof held==='boolean'&&Number.isFinite(fraction)&&fraction>=(run.turns.at(-1)?.[0]??0)&&fraction<=1){
+   run.turns.push(value);
+   return;
+  }
+ }
  if(kind!=='held'||typeof value!=='boolean')throw Error('Invalid Tidal Wave controls.');
  if(value&&!run.held)run.pressed=true;
  run.held=value;
@@ -50,23 +57,50 @@ function firstContact(previousGap,nextGap){
  return previousGap>0?previousGap/(previousGap-nextGap):0;
 }
 
-function hitShore(run,beforeY,stride){
+function hitShore(run,beforeY,stride,from,to){
  // The forward tip is solid. Decorative rear fins can rotate when the player
  // presses or releases without expanding the hitbox on the very same tick.
  const reach=waveOffsets[Number(run.mini)][0][1];
- const from=run.tick-1,to=run.tick;
  const ceiling=firstContact(beforeY-reach-tidalShoreY(from,true),run.y-reach-tidalShoreY(to,true));
  const floor=firstContact(tidalShoreY(from,false)-beforeY-reach,tidalShoreY(to,false)-run.y-reach);
  const fraction=Math.min(ceiling,floor);
  if(!Number.isFinite(fraction))return false;
  run.y=beforeY+(run.y-beforeY)*fraction;
  run.distance-=stride*(1-fraction);
- run.impactTime=(from+fraction)*tidalStep;
+ run.impactTime=(from+(to-from)*fraction)*tidalStep;
  run.crashReason=ceiling<=floor?'ceiling':'floor';
  return true;
 }
 
-export function stepTidalWave(run){
+function followTurns(run,portion,move){
+ let from=0,held=run.held;
+ for(const [to,next] of run.turns){
+  if(to>portion)break;
+  if(next===held)continue;
+  if(to>from&&move(from,to,held))return held;
+  from=to;
+  held=next;
+ }
+ if(portion>from)move(from,portion,held);
+ return held;
+}
+
+export function sampleTidalFlight(run,portion,notePoint){
+ const time=(run.tick+1)*tidalStep;
+ const portal=tidalPortals[run.portal];
+ const mini=portion>0&&portal&&time>=portal[0]?portal[1]:run.mini;
+ const stride=tidalScrollSpeed(time,run.version)*tidalStep;
+ let x=run.distance,y=run.y;
+ const held=followTurns(run,portion,(from,to,climbing)=>{
+  const span=stride*(to-from);
+  x+=span;
+  y+=waveRise(span,climbing,mini);
+  notePoint(x,y);
+ });
+ return {x,y,held,mini};
+}
+
+export function stepTidalWave(run,notePoint){
  const time=++run.tick*tidalStep;
  const pressed=run.pressed;
  run.pressed=false;
@@ -105,12 +139,25 @@ export function stepTidalWave(run){
  const speed=tidalScrollSpeed(time,run.version);
  if(speed){
   const stride=speed*tidalStep;
+  if(run.version>=7){
+   const tick=run.tick-1;
+   let crashed=false;
+   run.held=followTurns(run,1,(from,to,held)=>{
+    const span=stride*(to-from),beforeY=run.y;
+    run.distance+=span;
+    run.y+=waveRise(span,held,run.mini);
+    crashed=hitShore(run,beforeY,span,tick+from,tick+to);
+    notePoint?.(run.distance,run.y);
+    return crashed;
+   });
+   run.turns.length=0;
+   if(crashed)return 'crash';
+   return time>=tidalLength?'clear':null;
+  }
   const beforeY=run.y;
   run.distance+=stride;
   run.y+=waveRise(stride,run.held,run.mini);
-  if(run.version>=7){
-   if(hitShore(run,beforeY,stride))return 'crash';
-  }else if(legacy){
+  if(legacy){
    const radius=run.mini?11:17;
    if(run.y-radius<0||run.y+radius>tidalHeight){
     run.crashReason='edge';
