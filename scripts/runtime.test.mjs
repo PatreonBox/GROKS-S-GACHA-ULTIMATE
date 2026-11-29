@@ -17,7 +17,8 @@ import {playerXpAtLevel} from '../web/player-progression.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
 import {readRoute} from '../web/demon-tiers.js';
 import {chestDropMotion,chestKeyMotion,chestTimeline} from '../web/chest-motion.js';
-import {chestOpeningSound} from '../web/pack-sound.js';
+import {chestOpeningSound,createPackSound} from '../web/pack-sound.js';
+import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
@@ -273,6 +274,37 @@ test('The versioned death cue serves the uploaded MP3 through the game media rou
  assert.equal(response.status,200);
  assert.equal(response.headers.get('Content-Type'),'audio/mpeg');
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),file);
+});
+
+test('An enemy knockout plays the short GD death cue even with the combat bank loaded',async t=>{
+ const clips=[],globals={document:globalThis.document,window:globalThis.window,matchMedia:globalThis.matchMedia,Image:globalThis.Image};
+ const node={classList:{add(){},remove(){}},style:{setProperty(){}},dataset:{},append(){},remove(){},setAttribute(){},
+  getBoundingClientRect:()=>({left:0,top:0,width:80,height:30}),querySelector:()=>({src:'/test.webp'}),closest:()=>node};
+ const field={...node,clientWidth:120,querySelector:()=>({querySelectorAll:()=>[]})};
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>({...node}),createTextNode:text=>text});
+ globalThis.matchMedia=()=>({matches:true});
+ globalThis.Image=class {};
+ globalThis.window=Object.assign(new EventTarget(),{AudioContext:class {
+  state='running';currentTime=0;
+  createDynamicsCompressor(){return {connect(){},threshold:{},knee:{},ratio:{},attack:{},release:{}}}
+  createGain(){return {connect(){},gain:{}}}
+  createBufferSource(){return {connect(){},playbackRate:{},start(_time,offset,length){clips.push({url:this.buffer.url,offset,length})}}}
+  async decodeAudioData(bytes){return {url:new TextDecoder().decode(bytes)}}
+ }});
+ t.mock.method(globalThis,'fetch',async url=>new Response(url));
+ t.mock.timers.enable({apis:['setTimeout']});
+ try{
+  const sound=createPackSound();
+  await Promise.all([sound.prepareGame('gdDeath'),sound.prepareGame('combatReactions')]);
+  const root={querySelector:selector=>selector==='.battle-lanes'?field:selector.includes('enemies-0')?node:null};
+  const before={allies:[],enemies:[{id:14,name:'Rival'}]},after={events:[{kind:'knockout',side:'enemies',index:0,amount:11}]};
+  const bounties=[];
+  const stop=playCardTurn(root,before,after,sound,()=>{},index=>bounties.push(index));
+  t.mock.timers.tick(1);
+  assert.deepEqual(clips,[{url:'/assets/audio/gd-death.mp3?v=2',offset:.04,length:.82}]);
+  assert.deepEqual(bounties,[0]);
+  stop();
+ }finally{Object.assign(globalThis,globals);}
 });
 
 test('Coin payouts use the pickup cue even when they include XP or keys',()=>{

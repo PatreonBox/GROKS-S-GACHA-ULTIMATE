@@ -1,7 +1,7 @@
 import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
 import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
 import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
-import {cubeCatalog} from './cube-catalog.js';
+import {playerCube} from './cube-catalog.js';
 import {gameCommand} from './game-client.js';
 
 const number=value=>value.toLocaleString('en-US',{maximumFractionDigits:2});
@@ -56,7 +56,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   input.value=value||'';input.disabled=disabled;
  }
  function replayActor(event){
-  if(event?.actor?.startsWith('cube:'))return cubeCatalog.find(s=>s.id===event.actor.slice(5));
+  if(event?.actor?.startsWith('cube:'))return playerCube(state().wallet,event.actor.slice(5));
   return findResident(event?.resident,true)?.skin;
  }
  function startReplay(event){

@@ -174,10 +174,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   }
   if(kind==='injury'||kind==='knockout'){
    later(offset,()=>{
-    if(!sound.playCombatSupport('retry',{pan:panAt(dest),level:.42})){
-     if(kind==='knockout')sound.playGame('gdDeath');
-     else sound.play('injury');
-    }
+    sound.play(kind,{pan:panAt(dest),level:kind==='knockout'?.73:.58});
     dest.classList.add('finishing');
     dest.closest('.arena-card-body').classList.remove('is-reeling');
     if(kind==='knockout'&&before[side][index].id===before.remix){

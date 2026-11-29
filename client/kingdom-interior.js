@@ -100,7 +100,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  const gridPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-positionGrid.grid.position.y);
  const hitRay=new THREE.Ray(),inverse=new THREE.Matrix4(),hitBox=new THREE.Box3(),hitPoint=new THREE.Vector3();
  const actors=Array.from({length:2},()=>{
-  const actor={...makeResident(renderer.software),standing:new THREE.Group(),id:null};
+  const actor={...makeResident(),standing:new THREE.Group(),id:null};
   scene.add(actor.standing);actor.standing.add(actor.resident);actor.resident.visible=false;
   return actor;
  });
@@ -206,7 +206,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
     camera.updateProjectionMatrix();controls.update();
    }
    if(construction&&!worksite){
-    worksite=makeComputerConstruction({software:Boolean(renderer.software)});station.add(worksite.site);
+    worksite=makeComputerConstruction();station.add(worksite.site);
    }
   }
   // Give occupants separate clear spots near the entrance, including when

@@ -1,7 +1,10 @@
-import {cubeAppearanceKey,neutralCubeColors} from './cube-catalog.js';
+import {neutralCubeColors} from './cube-catalog.js';
 
-const sources=new Map(),faces=new Map(),faceUrls=new Map(),portraits=new Map();
+export const cubeGlowPadding=14;
+const sources=new Map(),faces=new Map(),faceUrls=new Map(),glows=new Map(),spriteUrls=new Map();
 const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
+const paletteOf=cube=>cube.palette||neutralCubeColors;
+const faceKey=cube=>[cube.kit,paletteOf(cube).primary,paletteOf(cube).secondary].join(':');
 
 function remember(cache,key,load,limit=96){
  const previous=cache.get(key);
@@ -38,61 +41,56 @@ export function paintIconPixels(mask,colors){
  return result;
 }
 
-function paintLegacyPixels(source,colors){
- const result=new Uint8ClampedArray(source.length),primary=rgb(colors.primary),secondary=rgb(colors.secondary);
- for(let offset=0;offset<source.length;offset+=4){
-  const [r,g,b]=[source[offset],source[offset+1],source[offset+2]];
-  const peak=Math.max(r,g,b),low=Math.min(r,g,b);
-  const bright=.213*r+.715*g+.072*b,shade=bright/255;
-  const mix=Math.min(1,(peak-low)/40);
-  for(let c=0;c<3;c++)result[offset+c]=bright<30?bright:shade*(primary[c]*mix+secondary[c]*(1-mix));
-  result[offset+3]=source[offset+3];
- }
- return result;
-}
-
-export const cubePortraitSource=cube=>cube.kit?cube.icon:'/arcade-cubes/'+encodeURIComponent(cube.id)+'.webp';
-
 export function cubeFaceCanvas(cube){
- return remember(faces,cubeAppearanceKey(cube),async()=>{
-  const colors=cube.palette||neutralCubeColors;
-  const source=await sourcePixels(cube.kit?'/icon-kit/'+cube.kit+'.png':cube.icon);
+ return remember(faces,faceKey(cube),async()=>{
+  const source=await sourcePixels('/icon-kit/'+cube.kit+'.png');
   const canvas=canvasFor(source.width,source.height);
-  const pixels=cube.kit?paintIconPixels(source.data,colors):paintLegacyPixels(source.data,colors);
+  const pixels=paintIconPixels(source.data,paletteOf(cube));
   canvas.getContext('2d').putImageData(new ImageData(pixels,source.width,source.height),0,0);
   return canvas;
  });
 }
 
+export function cubeFaceUrl(cube){
+ const {primary,secondary}=paletteOf(cube);
+ if(primary===neutralCubeColors.primary&&secondary===neutralCubeColors.secondary)return Promise.resolve(cube.icon);
+ return remember(faceUrls,faceKey(cube),async()=>(await cubeFaceCanvas(cube)).toDataURL());
+}
+
 export function applyCubeFace(image,cube){
- const key=cubeAppearanceKey(cube);
+ const key=faceKey(cube);
  image.dataset.appearance=key;
  image.src=cube.icon;
- if(cube.kit||cube.palette)remember(faceUrls,key,async()=>(await cubeFaceCanvas(cube)).toDataURL()).then(url=>{
-  if(image.dataset.appearance===key)image.src=url;
+ cubeFaceUrl(cube).then(url=>{
+  if(image.dataset.appearance===key&&image.getAttribute('src')!==url)image.src=url;
  }).catch(()=>{/* Keep the catalog illustration when the mask is unavailable. */});
 }
 
-export function paintedCubePortrait(cube){
- return remember(portraits,cubeAppearanceKey(cube),async()=>{
-  const canvas=canvasFor(224,224),paint=canvas.getContext('2d');
-  if(!cube.kit){
-   const source=await sourcePixels(cubePortraitSource(cube));
-   const pixels=paintLegacyPixels(source.data,cube.palette||neutralCubeColors);
-   const model=canvasFor(source.width,source.height);
-   model.getContext('2d').putImageData(new ImageData(pixels,source.width,source.height),0,0);
-   paint.drawImage(model,0,0,224,224);
-  }else{
-   const face=await cubeFaceCanvas(cube),shadow=canvasFor(face.width,face.height),side=shadow.getContext('2d');
-   side.drawImage(face,0,0);side.globalCompositeOperation='source-in';
-   const body=rgb(cube.palette?.primary||neutralCubeColors.primary).map(channel=>Math.round(channel*.38+14));
-   side.fillStyle='rgb('+body.join(',')+')';side.fillRect(0,0,shadow.width,shadow.height);
-   const scale=160/Math.max(face.width,face.height),width=face.width*scale,height=face.height*scale;
-   const x=101-width/2,y=121-height/2;
-   paint.setTransform(.96,.055,-.045,1,7,-5);
-   for(let depth=24;depth>0;depth--)paint.drawImage(shadow,x+depth,y-depth*.65,width,height);
-   paint.drawImage(face,x,y,width,height);
-  }
-  return canvas.toDataURL('image/webp',.94);
+export function cubeGlowCanvas(cube){
+ const {glow,glowEnabled}=paletteOf(cube);
+ if(!glowEnabled)return Promise.resolve(null);
+ return remember(glows,cube.kit+':'+glow,async()=>{
+  const face=await cubeFaceCanvas(cube),p=cubeGlowPadding;
+  const silhouette=canvasFor(face.width,face.height),mask=silhouette.getContext('2d');
+  mask.drawImage(face,0,0);mask.globalCompositeOperation='source-in';
+  mask.fillStyle=glow;mask.fillRect(0,0,face.width,face.height);
+  const halo=canvasFor(face.width+2*p,face.height+2*p),paint=halo.getContext('2d');
+  paint.shadowBlur=p*.8;paint.shadowColor=glow;paint.drawImage(silhouette,p,p);
+  paint.shadowBlur=0;
+  for(const [x,y] of [[2,0],[-2,0],[0,2],[0,-2]])paint.drawImage(silhouette,p+x,p+y);
+  paint.globalCompositeOperation='destination-out';paint.drawImage(face,p,p);
+  return halo;
+ });
+}
+
+export function cubeSpriteUrl(cube){
+ const {glow,glowEnabled}=paletteOf(cube);
+ return remember(spriteUrls,faceKey(cube)+':'+(glowEnabled?glow:''),async()=>{
+  const [face,halo]=await Promise.all([cubeFaceCanvas(cube),cubeGlowCanvas(cube)]);
+  const size=Math.max(face.width,face.height)+2*cubeGlowPadding;
+  const sprite=canvasFor(size,size),paint=sprite.getContext('2d');
+  if(halo)paint.drawImage(halo,(size-halo.width)/2,(size-halo.height)/2);
+  paint.drawImage(face,(size-face.width)/2,(size-face.height)/2);
+  return sprite.toDataURL();
  });
 }

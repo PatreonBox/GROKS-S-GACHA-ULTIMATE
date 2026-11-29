@@ -16,13 +16,12 @@
 .cube-shop-count img,.cube-card button img{width:16px;height:16px;object-fit:contain}
 .cube-equipped{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0}
 .cube-equipped>img{
- width:clamp(70px,15vw,156px);aspect-ratio:1;object-fit:contain;
- filter:drop-shadow(0 9px 11px #101421b3) drop-shadow(0 0 14px color-mix(in srgb,var(--cube) 33%,transparent));
+ width:clamp(70px,13vw,133px);aspect-ratio:1;object-fit:contain;
 }
 .cube-equipped small,.cube-equipped strong{display:block}
 .cube-equipped strong{font:800 clamp(21px,4vw,38px)/1 Cond,sans-serif;overflow-wrap:anywhere}
 .cube-equipped small{margin-bottom:5px;color:color-mix(in srgb,var(--cube) 48%,#fff);font-size:11px;font-weight:800;text-transform:uppercase}
-.cube-equipped .cube-customize{margin-top:10px;min-height:40px;font-size:13px;padding:6px 10px}
+.cube-equipped .cube-customize{margin-top:12px;padding:10px 15px}
 
 .cube-catalog-head{
  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
@@ -48,26 +47,17 @@
 }
 .cube-card[data-equipped]{border-color:var(--cube);box-shadow:0 0 18px color-mix(in srgb,var(--cube) 16%,transparent)}
 .cube-art{
- position:relative;isolation:isolate;display:grid;place-items:center;aspect-ratio:1.36;min-height:104px;padding:5px;
- background:radial-gradient(ellipse at 50% 53%,color-mix(in srgb,var(--cube) 25%,#26304a),#101629 77%);
- border-bottom:1px solid #5d648356;perspective:420px;
-}
-.cube-art::before{
- content:'';position:absolute;z-index:-1;bottom:12%;width:65%;height:24%;border-radius:50%;
- border:1px solid color-mix(in srgb,var(--cube) 28%,transparent);
- background:radial-gradient(ellipse,#0c0f20cb,transparent 70%);transform:rotate(-7deg);
+ position:relative;display:grid;place-items:center;aspect-ratio:1.36;min-height:104px;padding:5px;
+ background:radial-gradient(ellipse at 50% 49%,color-mix(in srgb,var(--cube) 16%,#26304a),#101629 82%);
+ border-bottom:1px solid #5d648356;
 }
 .cube-art img{
  position:absolute;inset:0;margin:auto;
- width:auto;max-width:89%;height:min(94%,138px);aspect-ratio:1;object-fit:contain;
- filter:drop-shadow(0 8px 5px #070a16a6) drop-shadow(0 0 8px color-mix(in srgb,var(--cube) 19%,transparent));
- transition:transform .25s cubic-bezier(.18,.78,.26,1),filter .25s;
+ width:auto;max-width:75%;height:min(73%,105px);aspect-ratio:1;object-fit:contain;
 }
-.cube-art img[data-sculpt],.cube-equipped img[data-sculpt]{animation:cube-preview-in .23s ease-out}
-.cube-art img:not([data-sculpt]),.cube-equipped img:not([data-sculpt]){filter:grayscale(1) drop-shadow(0 8px 5px #070a16a6)}
-@keyframes cube-preview-in{from{opacity:.55;transform:translateY(3px)}}
-.cube-card:focus-within .cube-art img{transform:translateY(-4px)}
-@media(hover:hover){.cube-card:hover .cube-art img{transform:translateY(-4px) rotateY(-8deg)}}
+.cube-equipped>img,.cube-art img,.cube-color-preview img{
+ filter:drop-shadow(0 0 2px var(--icon-glow,transparent)) drop-shadow(0 0 10px var(--icon-glow,transparent)) drop-shadow(0 5px 6px #070a16a6);
+}
 
 .cube-card-copy{display:flex;align-items:flex-start;flex:1;flex-direction:column;gap:6px;padding:10px}
 .cube-card-copy>span{
@@ -76,7 +66,6 @@
 }
 .cube-card-copy>span::before{content:'';width:6px;height:6px;flex-shrink:0;border-radius:50%;background:currentColor}
 .cube-card-copy h3{margin:0 0 5px;font:800 clamp(19px,2.15vw,25px)/1.05 Cond,sans-serif;overflow-wrap:anywhere}
-.cube-kit-number{margin-top:-6px;color:#a8b3ca;font-size:12px}
 .cube-card-actions{display:grid;gap:6px;width:100%;margin-top:auto}
 .cube-card button{
  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;
@@ -88,11 +77,17 @@
 .cube-card button em{width:100%;color:inherit;font-size:11px;font-style:normal}
 .cube-card button:disabled{color:#c5c9da;background:#24273a;border-color:#494a61;cursor:default}
 .cube-card[data-equipped] button:disabled{color:color-mix(in srgb,var(--cube) 61%,#fff);background:color-mix(in srgb,var(--cube) 11%,#191f2d);border-color:color-mix(in srgb,var(--cube) 48%,#454858)}
-.cube-card .cube-customize{min-height:40px;background:#20243a;border-color:#434c64;color:#e1e9fa}
+.cube-equipped .cube-customize,.cube-card .cube-customize{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;
+ border:1px solid #d5c4ff;border-radius:9px;background:#bb9dff;color:#17102a;
+ font-size:clamp(13px,1.3vw,16px);font-weight:850;line-height:1.15;transition:background .16s;
+}
+.cube-equipped .cube-customize:hover,.cube-card .cube-customize:not(:disabled):hover{background:#d6beff;border-color:#e7d9ff;color:#17102a}
+.cube-customize svg{width:19px;height:19px;flex:none}
 .cube-card button:focus-visible,.cube-filters button:focus-visible,.cube-card-copy h3:focus-visible{outline:2px solid #e7d7ff;outline-offset:2px}
 
 .cube-color-dialog{
- width:min(490px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;overflow:auto;
+ width:min(548px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;overflow:auto;
  background:#171c2b;color:#f3f6ff;border:1px solid #596783;border-radius:15px;box-shadow:0 24px 82px #060810d4;
 }
 .cube-color-dialog::backdrop{background:#080b16be;backdrop-filter:blur(5px)}
@@ -106,7 +101,7 @@
  background:radial-gradient(ellipse at 43% 54%,color-mix(in srgb,var(--primary,#fff) 21%,#222d42),transparent 65%),
  radial-gradient(ellipse at 80% 72%,color-mix(in srgb,var(--secondary,#b0b0b0) 20%,#171e32),#101626 78%);
 }
-.cube-color-preview img{width:auto;max-width:83%;height:100%;max-height:210px;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 9px 11px #060912b8)}
+.cube-color-preview img{width:auto;max-width:76%;height:70%;max-height:155px;aspect-ratio:1;object-fit:contain}
 .cube-color-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cube-color-field label{display:block;margin-bottom:5px;color:#d7e2f8;font-weight:750;font-size:14px}
 .cube-color-field>div{display:flex;min-width:0;gap:6px}
@@ -115,6 +110,16 @@
 }
 .cube-color-field input[type=color]{flex:0 0 43px;padding:4px;cursor:pointer}
 .cube-color-field input[type=text]{flex:1;width:100%;padding:0 6px;font:600 14px ui-monospace,monospace}
+.cube-glow-settings{background:#111828;border:1px solid #424d68;border-radius:9px}
+.cube-glow-toggle{display:flex;align-items:center;gap:8px;padding:7px 10px;min-height:46px;color:#e3d8ff;font-weight:800;cursor:pointer}
+.cube-glow-toggle svg{width:18px;height:18px;color:#c7aaff}
+.cube-glow-toggle input{margin:0 0 0 auto;width:42px;height:24px;appearance:none;border:1px solid #67718d;border-radius:15px;background:#303b52;cursor:pointer}
+.cube-glow-toggle input::before{display:block;content:'';margin:3px;width:16px;height:16px;border-radius:50%;background:#fff;transform:translateX(0);transition:transform .15s}
+.cube-glow-toggle input:checked{background:#9a6bec;border-color:#d0b5fc}
+.cube-glow-toggle input:checked::before{transform:translateX(18px)}
+.cube-glow-toggle input:focus-visible{outline:2px solid #e7d7ff;outline-offset:3px}
+.cube-glow-color{min-width:0;border:0;border-top:1px solid #424d68;margin:0;padding:10px}
+.cube-glow-color .cube-color-field{max-width:250px}
 .cube-color-dialog [data-color-status]{margin:0;color:#d8e3fa;font-size:14px}
 .cube-color-dialog [data-save-colors]{background:#a882fb;color:#101222;border:1px solid #ba9dfd;border-radius:8px;font-weight:800}
 .cube-color-dialog [data-save-colors]:disabled{opacity:.57;cursor:default}
@@ -122,13 +127,12 @@
 @media(max-width:520px){
  .cube-shop-hero{min-height:0}
  .cube-shop-hero p{font-size:13px}
- .cube-equipped{flex:0 0 92px;flex-direction:column;gap:4px;text-align:center}
+ .cube-equipped{flex:0 0 116px;flex-direction:column;gap:4px;text-align:center}
  .cube-equipped small{margin-bottom:2px}
+ .cube-equipped .cube-customize{margin-top:7px;padding:8px}
  .cube-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:360px){.cube-card-copy{padding:8px}.cube-filters button{padding:0 8px}.cube-equipped{flex-basis:77px}.cube-color-field input[type=color]{flex-basis:35px}}
+@media(max-width:360px){.cube-card-copy{padding:8px}.cube-filters button{padding:0 8px}.cube-color-field input[type=color]{flex-basis:35px}}
 @media(prefers-reduced-motion:reduce){
- .cube-art img,.cube-equipped img,.cube-card,.cube-card button,.cube-filters button{transition:none}
- .cube-art img[data-sculpt],.cube-equipped img[data-sculpt]{animation:none}
- .cube-card:hover .cube-art img,.cube-card:focus-within .cube-art img{transform:none}
+ .cube-card,.cube-card button,.cube-filters button,.cube-glow-toggle input::before{transition:none}
 }

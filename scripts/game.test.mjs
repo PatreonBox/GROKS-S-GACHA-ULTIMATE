@@ -221,18 +221,28 @@ test('mine and cube purchases charge the rounded coin prices without changing ea
  assert.equal((await buy('cube.equip',{id:'02'})).wallet.coins,.7);
 });
 
-test('cube colors are account-owned, retained per cube, and shown on public Kingdoms',async()=>{
+test('cube colors and the optional glow are saved per cube and shown on public Kingdoms',async()=>{
  const f=fixture(),owner=await f.open('cube-painter'),viewer=await f.open('cube-viewer');
- const starterPalette={primary:'#813AE8',secondary:'#52f0cc'},savedPalette={...starterPalette,primary:'#813ae8'};
+ const starterPalette={primary:'#813AE8',secondary:'#52f0cc',glow:'#FE7AC1',glowEnabled:true};
+ const savedPalette={...starterPalette,primary:'#813ae8',glow:'#fe7ac1'};
  const otherPalette={primary:'#22ccdd',secondary:'#f05080'};
- f.store(owner.id,w=>{w.playerXp=playerXpAt(8);w.coins=5_000_000});
+ f.store(owner.id,w=>{
+  w.playerXp=playerXpAt(8);w.coins=5_000_000;
+  w.ownedCubes=['305'];w.equippedCube='305';w.cubeColors={'305':otherPalette};
+ });
  const paint=(id,colors)=>f.command(owner,'cube.colors',{id,...colors});
+ const carryover=await (await f.command(owner,'cube.equip',{id:'305'})).json();
+ assert.equal(carryover.result.cube.name,'Cube #289');
+ assert.deepEqual(carryover.result.cube.palette,{...neutralCubeColors,...otherPalette});
+ assert.equal(carryover.result.purchased,false);
  assert.equal((await paint('459',otherPalette)).status,400);
  assert.equal((await paint('01',{...starterPalette,secondary:'rgb(12, 0, 0)'})).status,400);
+ assert.equal((await paint('01',{...starterPalette,glowEnabled:'true'})).status,400);
+ assert.equal((await paint('01',{...starterPalette,glow:'yellow'})).status,400);
  assert.equal((await paint('01',{primary:starterPalette.primary})).status,400);
  const saved=await (await paint('01',starterPalette)).json();
  assert.deepEqual(saved.result.cube.palette,savedPalette);
- assert.deepEqual(saved.wallet.cubeColors,{'01':savedPalette});
+ assert.deepEqual(saved.wallet.cubeColors['01'],savedPalette);
  assert.equal(saved.wallet.coins,5_000_000);
  const purchase=await (await f.command(owner,'cube.equip',{id:'459'})).json();
  assert.deepEqual(purchase.result.cube.palette,neutralCubeColors);
@@ -241,16 +251,23 @@ test('cube colors are account-owned, retained per cube, and shown on public King
  const receipt=await (await f.command(owner,'cube.equip',{id:'01'})).json();
  assert.deepEqual(receipt.result.cube.palette,savedPalette);
  assert.equal(receipt.wallet.coins,purchase.wallet.coins);
- assert.deepEqual((await f.wallet(owner)).cubeColors,{'01':savedPalette,'459':otherPalette});
- const {kingdom}=await (await f.call('/api/players?view=kingdom&player='+owner.id,viewer)).json();
+ assert.deepEqual((await f.wallet(owner)).cubeColors,{'01':savedPalette,'459':{...neutralCubeColors,...otherPalette},'305':otherPalette});
+ const showcase=async()=>(await (await f.call('/api/players?view=kingdom&player='+owner.id,viewer)).json()).kingdom;
+ const kingdom=await showcase();
  assert.equal(kingdom.cube,'01');
  assert.deepEqual(kingdom.cubeColors,savedPalette);
+ const oldClient=await (await paint('01',otherPalette)).json();
+ assert.deepEqual(oldClient.result.cube.palette,{...savedPalette,...otherPalette});
+ await paint('01',{...otherPalette,glowEnabled:false});
+ assert.deepEqual((await showcase()).cubeColors,{...savedPalette,...otherPalette,glowEnabled:false});
 });
 
 test('the supplied cube kit has complete geometry and independent palette channels',async()=>{
- const stock=cubeCatalog.filter(cube=>cube.kit);
- assert.equal(stock.length,27);
- assert.equal(new Set(cubeCatalog.map(cube=>cube.id)).size,cubeCatalog.length);
+ const stock=cubeCatalog;
+ assert.equal(stock.length,53);
+ assert.equal(new Set(stock.map(cube=>cube.id)).size,stock.length);
+ assert.equal(new Set(stock.map(cube=>cube.kit)).size,stock.length);
+ assert(stock.every(cube=>cube.name==='Cube #'+cube.kit));
  const guests=kingdomCreators.filter(guest=>guest.palette).map(visitorCube);
  const usedKits=new Set([...stock,...guests].map(cube=>cube.kit));
  assert.deepEqual([...usedKits].sort(),Object.keys(iconKitShapes).sort());
@@ -263,13 +280,17 @@ test('the supplied cube kit has complete geometry and independent palette channe
   const {mesh}=await buildDrillAvatar(cube,createGeometry(),{width:120,height:120});
   assert(mesh.opaque.data.length>0&&mesh.textured.data.length>0,cube.kit);
   assert(mesh.textured.data.every(Number.isFinite),cube.kit);
+  assert.equal(mesh.glow,undefined);
  }
+ const glowing=cubeWithColors(stock[0],{...neutralCubeColors,glowEnabled:true});
+ const {mesh}=await buildDrillAvatar(glowing,createGeometry(),{width:120,height:120},{width:148,height:148});
+ assert(mesh.glow.data.length>0&&mesh.glow.data.every(Number.isFinite));
  assert.deepEqual(cubeWithColors(stock[0]).palette,neutralCubeColors);
  const mask=Uint8ClampedArray.of(255,0,0,255,0,255,0,255,0,0,17,188);
  assert.deepEqual([...paintIconPixels(mask,{primary:'#ff0000',secondary:'#00ddff'})],
   [255,0,0,255,0,221,255,255,17,17,17,188]);
  assert.deepEqual(kingdomCreators.map(guest=>visitorCube(guest).kit||null),
-  ['111','409','30','133','1','35','139','459-bgram','84','123','35','30','459-sunix',null,'232','371','30','1','90','483']);
+  ['111','409','30','133','1','35','139','459-bgram','84','123','35','30','459-sunix','151','232','371','30','1','90','483']);
  for(const [slot,rarity] of [[15,'Legendary'],[18,'Legendary'],[19,'Mythic']])assert.equal(visitorSlots[slot].rarity,rarity);
 });
 

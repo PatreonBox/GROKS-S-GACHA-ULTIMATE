@@ -1,11 +1,14 @@
 import * as THREE from 'three';
-import {cubeCatalog} from '../web/cube-catalog.js';
+import {cubeCatalog,cubeWithColors,neutralCubeColors} from '../web/cube-catalog.js';
 import {makeResident} from './kingdom-cubes.js';
 import {poseKingdomCube} from './kingdom-walkers.js';
 import {batchStaticParts} from './building-geometry.js';
 
 const turn=Math.PI*2;
-const crewSkins=['02','39','06'].map(id=>cubeCatalog.find(cube=>cube.id===id));
+const crewSkins=['02','39','06'].map(id=>{
+ const cube=cubeCatalog.find(item=>item.id===id);
+ return cubeWithColors(cube,{...neutralCubeColors,primary:cube.color});
+});
 
 const finish=(color,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness:metalness ? .58 : .85,metalness});
 function buildMaterials(){
@@ -17,8 +20,8 @@ function add(parent,geometry,material,x,y,z){
  part.position.set(x,y,z);part.castShadow=part.receiveShadow=true;parent.add(part);return part;
 }
 const block=(parent,mat,x,y,z,w,h,d)=>add(parent,new THREE.BoxGeometry(w,h,d),mat,x,y,z);
-function crewMember(parent,mat,index,size,software){
- const worker=makeResident(software);worker.setCube(crewSkins[index]);
+function crewMember(parent,mat,index,size){
+ const worker=makeResident();worker.setCube(crewSkins[index]);
  worker.resident.name='builder-'+crewSkins[index].id;worker.resident.scale.setScalar(size);
  add(worker.body,new THREE.CylinderGeometry(.47,.48,.066,12),mat.hat,0,.644,0);
  add(worker.body,new THREE.SphereGeometry(.36,12,6,0,turn,0,Math.PI/2),mat.hat,0,.665,0);
@@ -27,10 +30,10 @@ function crewMember(parent,mat,index,size,software){
 }
 // In this local frame the struck face is at (0,0,0). The hammer's leading face
 // meets that point at -PI/2, and the particles leave the very same point.
-function strikingWorker(parent,mat,{x,y,z,heading=0,size=1,standingY=0,metal=true,software=false}){
+function strikingWorker(parent,mat,{x,y,z,heading=0,size=1,standingY=0,metal=true}){
  const station=new THREE.Group();station.position.set(x,y,z);
  station.scale.setScalar(size);station.rotation.y=heading;parent.add(station);
- const worker=crewMember(station,mat,0,.48,software);
+ const worker=crewMember(station,mat,0,.48);
  worker.resident.position.set(-.29,(standingY-y)/size+.254,.56);
  worker.resident.rotation.y=Math.PI-.36;
  const hammer=new THREE.Group();hammer.name='builder-hammer';
@@ -69,7 +72,7 @@ function strikingWorker(parent,mat,{x,y,z,heading=0,size=1,standingY=0,metal=tru
  };
 }
 
-export function makeTowerConstruction({software=false}={}){
+export function makeTowerConstruction(){
  const site=new THREE.Group();
  const materials=buildMaterials(),{timber,ends,striped,pale,iron}=materials;
  function rung(from,to,width,finish=timber){
@@ -112,8 +115,8 @@ export function makeTowerConstruction({software=false}={}){
  block(site,ends,.64,2.49,1.63,.40,.35,.34);
  block(site,iron,.64,2.68,1.63,.43,.03,.35);
  batchStaticParts(site);
- const strike=strikingWorker(site,materials,{x:.64,y:2.695,z:1.63,size:.90,standingY:2.315,software});
- const carrier=crewMember(site,materials,1,.62,software),climber=crewMember(site,materials,2,.57,software);
+ const strike=strikingWorker(site,materials,{x:.64,y:2.695,z:1.63,size:.90,standingY:2.315});
+ const carrier=crewMember(site,materials,1,.62),climber=crewMember(site,materials,2,.57);
  const boards=block(site,timber,0,.75,2.20,.92,.14,.25);
  const repairs=Array.from({length:4},(_,i)=>block(site,ends,1.46,2.46+i*.11,-.18,.25,.08,.66));
 
@@ -147,9 +150,9 @@ const workplaces={
  campfire:{x:.65,z:.55,heading:.76,size:.66,front:1.01}
 };
 
-export function makeBuildingConstruction(kind,{software=false}={}){
- if(kind==='tower')return makeTowerConstruction({software});
- if(kind==='computer')return makeComputerConstruction({software});
+export function makeBuildingConstruction(kind){
+ if(kind==='tower')return makeTowerConstruction();
+ if(kind==='computer')return makeComputerConstruction();
  const plan=workplaces[kind];
  if(!plan)throw new Error('Unknown building for construction crew: '+kind);
  const site=new THREE.Group(),bench=new THREE.Group(),mat=buildMaterials();
@@ -173,8 +176,8 @@ export function makeBuildingConstruction(kind,{software=false}={}){
   if(metal)for(const side of [-1,1])block(bench,mat.brass,side*.19,.499,-.035,.038,.018,.038);
  }
  batchStaticParts(bench);
- const strike=strikingWorker(bench,mat,{x:0,y:workTop,z:0,metal,software});
- const carrier=crewMember(site,mat,1,.43*plan.size,software);
+ const strike=strikingWorker(bench,mat,{x:0,y:workTop,z:0,metal});
+ const carrier=crewMember(site,mat,1,.43*plan.size);
  const load=new THREE.Group();carrier.body.add(load);load.position.set(0,.06,.54);
  if(metal){
   block(load,mat.dark,0,0,0,.79,.30,.33);
@@ -197,7 +200,7 @@ export function makeBuildingConstruction(kind,{software=false}={}){
  animate(0,0,false);return {site,animate};
 }
 
-export function makeComputerConstruction({software=false}={}){
+export function makeComputerConstruction(){
  const site=new THREE.Group(),mat=buildMaterials();
  site.name='computer-construction';
  // Both builders stand on the visitor side of the desk, flanking the chair.
@@ -212,8 +215,8 @@ export function makeComputerConstruction({software=false}={}){
  }
  block(site,mat.timber,stepX,.107,stepZ+.113,.22,.021,.064);
  batchStaticParts(site);
- const strike=strikingWorker(site,mat,{x,y,z,size,standingY:stepY,software});
- const helper=crewMember(site,mat,2,.18,software);
+ const strike=strikingWorker(site,mat,{x,y,z,size,standingY:stepY});
+ const helper=crewMember(site,mat,2,.18);
  helper.resident.position.set(-.427,.096,.297);helper.resident.rotation.y=Math.PI-.21;
  // The second worker torques a bolt on the front-left desk leg. A collar on
  // the leg locates the wrench axle even while an upgrade swaps the equipment.

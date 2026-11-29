@@ -56,7 +56,7 @@ export const sectionGuides={
  ]},
  'cube-shop':{title:'Cube shop',art:'/cube-faces/kit-1.webp',steps:[
   ['Pick a cube','Browse the catalog or filter to Owned. Purchase a cube with coins to unlock it.'],
-  ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors.'],
+  ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors or add a colored glow.'],
   ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Mini Games.']
  ]},
  'kingdom':{title:'Your Kingdom',art:'/assets/gd-kingdom-castle-icon.png',steps:[

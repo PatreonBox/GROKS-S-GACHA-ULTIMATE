@@ -405,7 +405,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     const actor=target||unit;
     if(kind==='ko')addCallout(event);
     bursts.push({unit:actor,kind,at,life:kind==='ko'?.78:.46});
-    if(kind==='ko')play('retry',actor,.34,.45,'knockout');
+    if(kind==='ko')play('knockout',actor,.64,.33);
     if(kind==='execute'){
      play('slash',actor,.72,.18,'stealCut');
      casts.push({unit,target,started:at-.17,length:.62,timing:{at:.26},

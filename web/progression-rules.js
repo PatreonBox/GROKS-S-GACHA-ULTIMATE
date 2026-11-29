@@ -3,7 +3,7 @@ import {machineOwned,mineMachines,mineRate,mineSkills,settleMine,skillOwned} fro
 import {forgePlan,housePlan,kingdomDefences,kingdomForges,kingdomHouses,kingdomStorage,landPlan,towerPlan} from './kingdom-rules.js';
 import {spikeKind,spikePlan} from './kingdom-defences.js';
 import {campaignStages,medalCount,stageCleared} from './campaign.js';
-import {cubeCatalog,ownsCube} from './cube-catalog.js';
+import {cubeCatalog,ownsCube,starterCube} from './cube-catalog.js';
 import {awardPlayerXp} from './player-progression.js';
 import {keyLimit,releaseAchievementKeys} from './demon-keys.js';
 import {remixes} from './remixes.js';
@@ -129,7 +129,7 @@ export const achievements=[
  track('Cards','merged-pairs','Better Together','merges',[[3,'Normal'],[15,'Harder'],[60,'Easy Demon']],
   goal=>'Merge '+n(goal)+' pairs of duplicate cards.',{href:'#gacha/merge',symbol:'badgeFusion'}),
  track('Cards','cube-wardrobe','A Different Look','cubes',[[3,'Normal'],[8,'Hard'],[16,'Insane']],
-  goal=>'Own '+n(goal)+' different cubes.',{href:'#gacha/cubes',icon:'/assets/player-cube.png'}),
+  goal=>'Own '+n(goal)+' different cubes.',{href:'#gacha/cubes',icon:starterCube.icon}),
 
  track('Battle','campaign-clears','Road to the Crown','campaign',[[2,'Normal'],[6,'Harder'],[10,'Hard Demon']],
   goal=>'Clear '+n(goal)+' of the '+campaignStages.length+' campaign stages.',{symbol:'crown'}),

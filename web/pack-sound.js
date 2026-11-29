@@ -33,6 +33,7 @@ const gameSamples={gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-
 const gameCues={
  gdPlay:[[.233,.83],'telegraph','gameStart','gdPlay'],
  gdDeath:[[.04,1.26],'injury','impact','gdDeath'],
+ battleDeath:[[.04,.82],'injury','impact','gdDeath'],
  gdAchievement:[[0,1.82],'victory','achievement','gdAchievement'],
  gdBonus:[[.13,1.57],'bonus','claim','gdBonus'],
  gdCoinCollect:[[0,1.42],'mine','coinTap','coinCollect'],
@@ -203,7 +204,7 @@ export function createPackSound(){
   else preloadGame('campaignAttacks');
  }
  function preloadCombatSupport(){
-  for(const bank of ['combatSupport','combatReactions']){
+  for(const bank of ['combatSupport','combatReactions','gdDeath']){
    if(ctx)prepareGame(bank);
    else preloadGame(bank);
   }
@@ -224,7 +225,7 @@ export function createPackSound(){
   }
   if(!Object.hasOwn(combatReactionClips,name))return false;
   const lane=name.startsWith('countdown')?'combatCountdown':name==='spellCast'?'campaignMove':
-   ['rage','retry'].includes(name)?'combatReaction':'campaignImpact';
+   name==='rage'?'combatReaction':'campaignImpact';
   return playCombatClip('combatReactions',combatReactionClips[name],lane,options);
  }
  function preloadLevelMusic(src){preloadGame(src,src);}
@@ -370,8 +371,8 @@ export function createPackSound(){
  function play(name,{rate=1,pan=0,level=1,seed=0}={}){
   if(!enabled||!ctx||document.hidden)return;
   if(name==='knockout'){
-   const epoch=generation;
-   playGameReady('gdDeath',{rate,pan,level},()=>generation===epoch);
+   const epoch=generation,deadline=performance.now()+180;
+   playGameReady('battleDeath',{rate,pan,level},()=>generation===epoch&&performance.now()<=deadline);
    return;
   }
   cueSerial++;

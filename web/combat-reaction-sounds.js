@@ -1,7 +1,6 @@
 // Clip starts and lengths, in seconds, in /campaign-sfx/reactions.mp3.
 export const combatReactionClips={
  rage:[0.050,0.890],
- retry:[1.026,3.680],
  countdown:[4.792,1.850],
  slash:[6.728,0.850],
  spellCast:[7.664,1.670],

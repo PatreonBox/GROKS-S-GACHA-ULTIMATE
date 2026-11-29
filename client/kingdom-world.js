@@ -117,7 +117,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  const lightColors=[ambient.color,ambient.groundColor,sun.color,scene.fog.color];
  let lastLight=-1;
  const loader=new THREE.TextureLoader();
- const tower=makeTower(),owner=makeResident(renderer.software),trailMesh=makeKingdomTrail();
+ const tower=makeTower(),owner=makeResident(),trailMesh=makeKingdomTrail();
  const spikeTexture=loader.load(spikeIcon);spikeTexture.colorSpace=THREE.SRGBColorSpace;
  const defences=[1,2,3,4,5].map(level=>makeSpikeShooter(level,spikeTexture));
  const fireModels=[1,2,3,4].map(level=>makeCampfire(level));
@@ -217,7 +217,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   const finished=worksite&&towerLevel>=(worksite.schedule.level??2)&&!schedule;
   if(worksite){worksite.site.removeFromParent();release(worksite.site);worksite=null}
   if(schedule){
-   worksite={...makeTowerConstruction({software:renderer.software}),schedule};
+   worksite={...makeTowerConstruction(),schedule};
    worksite.site.position.copy(tower.position);
    scene.add(worksite.site);
   }else if(finished){
@@ -324,7 +324,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   }
   for(const [id,{building,model}] of structures){
    if(!building.upgrade||buildingSites.has(id))continue;
-   const work=makeBuildingConstruction(building.kind||'house',{software:renderer.software});
+   const work=makeBuildingConstruction(building.kind||'house');
    work.schedule=building.upgrade;work.site.position.copy(model.position);work.site.rotation.y=model.rotation.y;
    scene.add(work.site);buildingSites.set(id,work);
   }
@@ -339,7 +339,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   for(const visitor of visitors){
    const current=guests.get(visitor.id);
    if(current){current.setCube(visitor.skin);current.walk.setSkin(visitor.skin.id);continue;}
-   const walker=makeResident(renderer.software);
+   const walker=makeResident();
    walker.resident.scale.setScalar(.81);walker.setCube(visitor.skin);
    walker.hit=hitBox('visitor:'+visitor.id,1.25,1.25,1.25,.86);
    const recent=visitor.arrivedAt>0&&clock()-visitor.arrivedAt<visitorWelcomeMs;
@@ -862,5 +862,3 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  const insideResidents=id=>[...occupants].filter(([,home])=>home===id).map(([resident])=>resident);
  return {insideResidents,insideHouse:id=>insideResidents(id)[0]??null,select,setCube,setPlot,setInterior,setBuild,setTrailMode,setBuildingPreview,productionOrigin,popProduction,fireSpike,panMode,zoom,reset,dispose};
 }
-
-export {createCubePortraitRenderer} from './cube-shop-preview.js';
