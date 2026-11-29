@@ -4,7 +4,7 @@ import {stat} from './card-economy.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {bestFinish,finishClass} from './card-finishes.js';
 import {difficulties,cardCategories,readCollection,feedLevelCard} from './pack-engine.js';
-import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,startLimboFinale,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
+import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
 import {campaignStages,campaignStageLabel,stageFor,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
@@ -495,7 +495,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     const {wallet:next,result}=await command(token,proof);applyWallet(next);if(visible&&!playback)render();return result;
    };
    const open=stage.id===tidalVideoId&&d.runner==='normal'?openTidalVideo:openRunner;
-   runner=open(stage,{sound,avatar:equippedCube(wallet),mode:d.runner,onStart:mode=>startRemix(stage.id,mode),onFinale:startLimboFinale,
+   runner=open(stage,{sound,avatar:equippedCube(wallet),mode:d.runner,onStart:mode=>startRemix(stage.id,mode),
     onCheckpoint:settle(checkpointRemix),onResult:settle(recordRemix)});
    runner.addEventListener('close',()=>{runner=null;if(visible&&!playback)render()},{once:true});return;
   }

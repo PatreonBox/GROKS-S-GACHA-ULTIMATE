@@ -84,7 +84,7 @@ export function replayRemix(remix,session,proof,now,{finale=false}={}) {
   if(result!=='clear')throw Error('Reach the key chamber first.');
   return true;
  }
- if (result==='clear'&&(remix.mark!=='KEY'||proof.key===session.key&&session.keyVersion!==2)) return 100;
+ if (result==='clear'&&(remix.mark!=='KEY'||session.keyVersion===3||proof.key===session.key&&session.keyVersion!==2)) return 100;
  return Math.min(remix.finish?remix.finish-1:99,Math.floor((remix.finish||100)*runner.x/course.end));
 }
 
@@ -107,7 +107,7 @@ export function replayEndlessRemix(remix,session,proof,now){
  if(ticks===previous)return {ticks,status:session.checkedStatus};
  if(session.checkedStatus)throw Error('This attempt has already ended.');
  if(!Array.isArray(proof.trace)||proof.trace.length>18000)throw Error('This run could not be verified.');
- const course=createEndlessCourse(remix,session.seed),saved=session.checkedState;
+ const course=createEndlessCourse(remix,session.seed,session.version??2),saved=session.checkedState;
  const runner=saved?{...saved,orbs:new Set(saved.orbs),trace:[]}:newAttempt(course);
  // Previously verified controls cannot change the server checkpoint on a later request.
  const trace=previous?proof.trace.filter(event=>!(Array.isArray(event)&&Number.isInteger(event[0])&&event[0]>=0&&event[0]<previous)):proof.trace;

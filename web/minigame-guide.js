@@ -1,8 +1,7 @@
 import {seenGuide,markGuide} from './guide-progress.js';
 import {drillSprites} from './drill-sprites.js';
 import {orbSprites} from './combat-arts.js';
-
-export const arcadeSprites={wave:'/assets/arcade/wave.webp',ship:'/arcade-art/ship.png'};
+import {arcadeSprites} from './arcade-sprites.js';
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-haspopup="dialog"><b aria-hidden="true">?</b><span>How to Play</span></button>';
 export const drillGuideId=kind=>'drill-'+kind+'-1';
 export const remixGuideId=remix=>'remix-'+remix.id;
@@ -24,18 +23,19 @@ const drillGuides={
 
 const modes={
  cube:{touch:'Tap the playfield or Tap to jump.',basics:['Jump over spikes','Press to jump. Let go between jumps to control your timing.']},
+ ball:{touch:'Tap the playfield or Flip gravity.',basics:['Roll on either surface','Tap when the ball touches the floor or ceiling to flip gravity. Wait until it lands before flipping again.']},
  wave:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the wave','Hold to climb diagonally. Release to dive. Use short pulses to stay between the sloped walls.']},
  ship:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the ship','Hold for thrust and release to descend. Start changing height early to allow for momentum.']}
 };
 const remixTips={
  SURF:['Follow the surf','Look ahead to the next narrow bend. Stay inside the channel until the cut.'],
  DRAIN:['Clear the spike pairs','Jump just before the first spike in each pair. Land safely before the next jump.'],
- KEY:['Track the green key','Fly to the key chamber. Watch which of the eight keys lights green, follow it through the shuffle, then tap its final slot or press 1–8.'],
+ KEY:['Track the green key','Enter the pink portal and keep flying the mini-wave while eight keys swap places. At the end, tap the green key’s final slot or press 1–8.'],
  RINGS:['Thread all nine rings','Use the numbered rings to line up the middle of each opening. Look ahead to the next slope.'],
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
- HIVE:['Aim through the honeycomb','Follow the honeycomb markers into the gaps. Short holds make it easier to stay centered.'],
+ HIVE:['Steer around the bees','Aim for the open side of each bee. The bigger bees take up more room.'],
  BLINK:['Watch the ground','Keep your eyes on the spikes and raised platforms when the giant eye flashes.'],
- SNOOZE:['Time the alarm spikes','Wait until you’re close to each spike before jumping. Let the cube land before tapping again.'],
+ SNOOZE:['Read the next surface','Flip before spikes block the surface you’re rolling on. Give the ball time to reach the opposite side.'],
  '8 BIT':['Jump one spike at a time','Start with a single tap just before each spike. Take a moment to land and line up the next one.'],
  MINI:['Adjust after the pink portal','The mini wave is smaller and changes height faster. Shorten your taps after crossing the portal.',drillSprites.mini],
  GEO:['Read the crystal edges','The purple slopes are the tunnel walls. Use quick taps to change direction through tight bends.'],

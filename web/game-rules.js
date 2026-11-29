@@ -7,7 +7,7 @@ import {changeCoins,coinEconomyVersion,startingCoins} from './coin-economy.js';
 import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining} from './battle-engine.js';
 import {campaignKeyReward,stageFor,stageUnlocked,configureCampaignBattle} from './campaign.js';
 import {trainingCapacity,drillTypes,validTechnique} from './card-skills.js';
-import {limboChoiceAt,limboPattern} from './limbo-keys.js';
+import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
 import {armyTrialIds,armySignatureVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
@@ -408,13 +408,19 @@ const rules={
   requireRule(id!==tidalVideoId||!['video','video-sync','video-orbs','video-overlay','video-rhythm'].includes(requestedMode),'Refresh the page to play the updated Tidal Wave.');
   requireRule(video||requestedMode===undefined||requestedMode==='normal'||requestedMode==='endless','Choose Normal or Endless mode.');
   const token=crypto.randomUUID();
-  const version=requestedMode===undefined?1:mode==='endless'?2:remixPhysicsVersion;
-  w.remixRun={id,token,start:now,mode,version,keyVersion:id===86084399?2:0};
+  const version=requestedMode===undefined?1:remixPhysicsVersion;
+  const liveKeys=id===86084399&&mode==='normal'&&version>=4;
+  w.remixRun={id,token,start:now,mode,version,keyVersion:id===86084399?(liveKeys?3:2):0};
   if(video)w.remixRun.video=video;
   if(mode==='endless'){
    const seed=randomBelow(0x100000000);
    w.remixRun.seed=seed;
    return {token,mode,seed,interval:endlessKeyInterval(remix),...endlessKeyStatus(w,now)};
+  }
+  if(liveKeys){
+   const keySeed=randomBelow(0x100000000);
+   w.remixRun.keySeed=keySeed;
+   return {token,mode,keySeed};
   }
   return {token,mode};
  }},
@@ -429,7 +435,7 @@ const rules={
  }},
  'remix.finale':{run:({w,args:{token,proof},now})=>{
   const run=w.remixRun;
-  requireRule(run?.id===86084399&&run.token===token&&run.mode!=='endless','Start a new LIMBO attempt.');
+  requireRule(run?.id===86084399&&run.token===token&&run.mode!=='endless'&&run.keyVersion!==3,'Start a new LIMBO attempt.');
   if(!run.finale){
    replayRemix(findRemix(run.id),run,proof,now,{finale:true});
    run.keyVersion=2;
@@ -446,17 +452,23 @@ const rules={
    delete w.remixRun;
    return {...receipt,terminal:true};
   }
-  const limbo=remix.mark==='KEY',finale=limbo&&run.finale;
+  const limbo=remix.mark==='KEY',finale=limbo&&run.finale,liveKeys=limbo&&run.keyVersion===3;
   let percent;
   if(finale){
-   requireRule(within(proof?.key,0,7)&&now-finale.start>=limboChoiceAt-250,'Wait for the keys to finish shuffling.');
+   requireRule(within(proof?.key,0,7)&&now-finale.start>=legacyLimboChoiceAt-250,'Wait for the keys to finish shuffling.');
    percent=proof.key===limboPattern(finale.seed).answer?100:99;
-  }else percent=run.video?replayTidalVideo(run,proof,now):Math.min(limbo?99:100,replayRemix(remix,run,proof,now));
+  }else{
+   percent=run.video?replayTidalVideo(run,proof,now):replayRemix(remix,run,proof,now);
+   if(limbo&&percent===100){
+    if(liveKeys)requireRule(within(proof?.key,0,7),'Choose the key after finishing the mini-wave.');
+    percent=liveKeys&&proof.key===limboPattern(run.keySeed).answer?100:99;
+   }
+  }
   const cleared=percent===100;
   w.remixBest??={};
-  const prior=w.remixBest[run.id]||0,playerXpEarned=finale&&cleared?100:Math.max(0,Math.floor((percent-prior)*.3));
+  const prior=w.remixBest[run.id]||0,playerXpEarned=(finale||liveKeys)&&cleared?100:Math.max(0,Math.floor((percent-prior)*.3));
   w.remixBest[run.id]=Math.max(prior,percent);
-  if(finale&&cleared){
+  if(limbo&&cleared){
    if(!w.limboKeysCleared)w.limboClearMode=run.version>=3?'wave':'ship';
    w.limboKeysCleared=true;
   }

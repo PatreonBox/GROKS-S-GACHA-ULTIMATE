@@ -449,5 +449,4 @@ export async function finishDrill(token,proof){
 }
 export const startRemix = async(id,mode='normal') => (await gameCommand('remix.begin',{id,mode},null)).result;
 export const checkpointRemix = (token,proof) => gameCommand('remix.checkpoint',{token,proof});
-export const startLimboFinale = async(token,proof) => (await gameCommand('remix.finale',{token,proof},null)).result;
 export const recordRemix = (token,proof) => gameCommand('remix.finish',{token,proof});

@@ -16,7 +16,7 @@ import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-si
 import {drillStep,activeDrillGate,makeDrill,stepDrill} from '../web/drill-physics.js';
 import {seededRandom,drillInput,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix} from '../web/remixes.js';
-import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,tunnelAt} from '../web/remix-physics.js';
+import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {extremeOdds,extremeStage,extremeTable,levelRewardTenths} from '../web/card-economy.js';
@@ -31,7 +31,7 @@ import {houseGeometry,houseResidentCapacity,houseRoomCells} from '../web/kingdom
 import {visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {spikeDamage,spikeKind,spikePlan,spikePrice} from '../web/kingdom-defences.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from '../web/kingdom-suggestions.js';
-import {limboApproachSeconds,limboChoiceAt,limboPattern,limboTrackSeconds} from '../web/limbo-keys.js';
+import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds} from '../web/limbo-keys.js';
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
 import {bannerOdds,bannerPity,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
@@ -1840,33 +1840,35 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO verifies the eight-key shuffle and pays XP and first-clear Demon Keys',async t=>{
+test('LIMBO verifies the mini-wave during the eight-key shuffle and pays the first clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
  const remix=findRemix(86084399),course=makeCourse(remix),runner=newAttempt(course),trace=[];
  assert.equal(course.mode,'wave');
- assert.ok(Math.abs(course.end/course.speed-limboApproachSeconds)<STEP);
- assert.ok(Math.abs(course.end/course.speed+limboChoiceAt/1000-limboTrackSeconds)<STEP);
+ assert.equal(course.miniAt/course.speed,limboMiniAt);
+ assert.ok(limboMiniAt<limboShuffleAt);
+ assert.ok(Math.abs(course.end/course.speed-limboTrackSeconds)<STEP);
+ assert.ok(limboTrackSeconds-(limboShuffleAt+limboShuffleMs.reduce((sum,ms)=>sum+ms,0)/1000)<.1);
  let ticks=0,outcome;
  do{
   const {top,bottom}=tunnelAt(course,runner.x+9);
-  const held=runner.y>(top+bottom)/2;
+  const held=runner.y>(top+bottom)/2+(runner.held?-25:25);
   if(held!==runner.held){runner.held=held;trace.push([ticks,'held',held]);}
   outcome=advanceRunner(runner,course,remix,STEP);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
+ assert.equal(runner.mini,true);
  const {result:attempt}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal'}).then(r=>r.json());
  assert.equal((await f.command(player,'remix.finale',{token:attempt.token,proof:{ticks:0,trace:[]}})).status,400);
- t.mock.timers.setTime(start+15_000);
- const {result:finale}=await f.command(player,'remix.finale',{token:attempt.token,proof:{ticks,trace}}).then(r=>r.json());
- const {answer,starting,swaps}=limboPattern(finale.seed);
+ const {answer,starting,swaps}=limboPattern(attempt.keySeed);
  assert.equal(new Set(starting).size,8);
  assert.equal(swaps.length,16);
  assert.equal((await f.command(player,'remix.finish',{token:attempt.token,proof:{key:answer}})).status,400);
- t.mock.timers.setTime(start+15_000+limboChoiceAt);
- const requestId=crypto.randomUUID(),args={token:attempt.token,proof:{key:answer}};
+ t.mock.timers.setTime(start+Math.ceil(limboTrackSeconds*1000));
+ const requestId=crypto.randomUUID(),args={token:attempt.token,proof:{ticks,trace,key:answer}};
+ assert.equal((await f.command(player,'remix.finish',{token:attempt.token,proof:{ticks,trace}})).status,400);
  const wins=await Promise.all([f.command(player,'remix.finish',args,requestId),f.command(player,'remix.finish',args,requestId)]);
  for(const win of wins){
   const {wallet,result}=await win.json();
@@ -1879,6 +1881,70 @@ test('LIMBO verifies the eight-key shuffle and pays XP and first-clear Demon Key
   assert.ok(wallet.achievements.limbo);
  }
  assert.equal((await f.command(player,'remix.finish',args)).status,400);
+});
+
+test('The Nightmare ball flips between surfaces and clears its original arcade course',()=>{
+ const remix=findRemix(13519),course=makeCourse(remix),ball=newAttempt(course);
+ assert.equal(course.mode,'ball');
+ assert.equal(makeCourse(remix,{version:3}).mode,'cube');
+ assert.equal(createEndlessCourse(remix,25).mode,'ball');
+ assert.equal(createEndlessCourse(remix,25,2).mode,'cube');
+ const ground=ball.y;
+ advanceRunner(ball,course,remix,STEP);
+ assert.equal(ball.y,ground);
+ let outcome,flips=0;
+ do{
+  const gate=course.gates.find(gate=>gate.x+45>ball.x);
+  if(gate&&gate.x-ball.x<149&&gate.x-ball.x>125&&ball.ground&&ball.gravity===(gate.index%2?-1:1)){
+   pressRunner(ball);flips++;
+  }
+  outcome=advanceRunner(ball,course,remix,STEP);
+ }while(outcome==='running');
+ assert.equal(outcome,'clear');
+ assert.equal(flips,course.gates.length);
+});
+
+test('Future Funk clears when all three pink orbs are tapped along the finale route',()=>{
+ const remix=findRemix(44062068),course=makeCourse(remix);
+ assert.equal(course.orbs.length,3);
+ for(const missed of [false,true]){
+  const runner=newAttempt(course,course.finale);
+  const inputs=[2807,...course.orbs.slice(missed?1:0).map(orb=>orb.x-1)];
+  let next=0,result;
+  do{
+   if(runner.x>=inputs[next]){
+    pressRunner(runner);runner.held=false;next++;
+   }
+   result=advanceRunner(runner,course,remix,STEP);
+  }while(result==='running');
+  assert.equal(result,missed?'crash':'clear');
+  if(!missed)assert.deepEqual([...runner.orbs],[0,1,2]);
+ }
+});
+
+test('According to B has real bee collisions and a full soundtrack-length flight with a safe route',()=>{
+ const remix=findRemix(34085027),course=makeCourse(remix),ship=newAttempt(course);
+ const bees=course.hazards.filter(hazard=>hazard.kind==='bee');
+ assert.ok(new Set(bees.map(bee=>bee.radius)).size>4);
+ assert.equal(course.end/course.speed,23.952);
+ const first=bees[0],contact={...newAttempt(course,first.x-3),y:first.y};
+ assert.equal(advanceRunner(contact,course,remix,STEP),'crash');
+ let outcome;
+ do{
+  const {top,bottom}=tunnelAt(course,ship.x+58);
+  const bee=bees.find(b=>b.x-ship.x>=-43&&b.x-ship.x<124);
+  let target=(top+bottom)/2;
+  if(bee){
+   const passage=tunnelAt(course,bee.x);
+   target=bee.y<(passage.top+passage.bottom)/2?
+    (bee.y+bee.radius+passage.bottom)/2:(bee.y-bee.radius+passage.top)/2;
+   target=Math.max(top+19,Math.min(bottom-19,target));
+  }
+  ship.held=ship.y+ship.vy*.16>target;
+  outcome=advanceRunner(ship,course,remix,STEP);
+ }while(outcome==='running');
+ assert.equal(outcome,'clear');
+ assert.ok(Math.abs(ship.time-23.952)<STEP);
 });
 
 test('All 65 achievements use staged server progress including legacy collections, training and trilogies',async()=>{

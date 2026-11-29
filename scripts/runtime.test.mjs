@@ -21,8 +21,8 @@ import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-so
 import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
-import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoFps,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
-import {createTidalPlaybackClock,recordTidalHold} from '../web/tidal-video-runner.js';
+import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
+import {createTidalRunClock,recordTidalHold} from '../web/tidal-video-runner.js';
 import {replayTidalVideo} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
@@ -110,21 +110,17 @@ test('The ship covers the bottom of its rider and the death burst expands into r
  assert.equal(circles.length,0);
 });
 
-test('Tidal Wave moves between video samples and keeps its clock through a stall and resume',()=>{
- const clock=createTidalPlaybackClock();
- assert.equal(clock(5,100,true),5);
- assert.equal(clock(5,116,true),5.016);
- const next=clock(5.030,125,true);
- assert.ok(Math.abs(next-5.025)<1e-9);
- assert.equal(clock(5.030,124,true),next);
- assert.equal(clock(5.030,500,true),5.030+1/tidalVideoFps);
- assert.equal(clock(5.030,520,false),5.030+1/tidalVideoFps);
- assert.equal(clock(5.070,1000,true),5.070);
- assert.ok(Math.abs(clock(5.070,1006,true)-5.076)<1e-9);
- const stalled=createTidalPlaybackClock();
- stalled(5,100,true);
- assert.equal(stalled(5,500,true),5+1/tidalVideoFps);
- assert.equal(createTidalPlaybackClock()(0,548,false),0);
+test('Tidal Wave input uses the original event time and the flight clock excludes pauses',()=>{
+ const clock=createTidalRunClock();
+ assert.equal(clock.time(548),0);
+ clock.resume(1000);
+ assert.equal(clock.time(1125),.125);
+ assert.ok(Math.abs(clock.time(1129)-clock.time(1125)-.004)<1e-9);
+ assert.equal(clock.time(1125),.125);
+ clock.pause(1500);
+ assert.equal(clock.time(4200),.5);
+ clock.resume(4300);clock.resume(4400);
+ assert.equal(clock.time(4500),.7);
 });
 
 test('A same-tick Tidal Wave tap flies up and then down, with a continuous trail at both turns',()=>{
@@ -532,7 +528,7 @@ test('Campaign backgrounds and combat audio are served as seekable media',async(
  }
 });
 
-test('Arcade songs resolve locally and LIMBO waits for gameplay before playing the excerpt',async t=>{
+test('Arcade songs resolve locally and LIMBO plays continuously from the start of the flight',async t=>{
  for(const track of Object.keys(remixTracks)){
   const path=remixTrackSource(track),response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=0-31'}}));
   assert.equal(response.status,206,path);
@@ -548,7 +544,7 @@ test('Arcade songs resolve locally and LIMBO waits for gameplay before playing t
   let running=false,stops=0;
   const audio={
    enabled:true,preloadLevelMusic:src=>setups.push(src),
-   prepareLevelMusic:()=>18.18,playLevelMusic(src,at,settings){
+   prepareLevelMusic:()=>23.16,playLevelMusic(src,at,settings){
     record.push({src,at,settings});return ()=>stops++;
    }
   };
@@ -556,10 +552,12 @@ test('Arcade songs resolve locally and LIMBO waits for gameplay before playing t
   music.prime();assert.equal(record.length,0);
   running=true;music.start({rewind:true});
   assert.equal(record[0].src,setups[0]);assert.equal(record[0].at,0);
+  now+=5800;
+  assert.equal(record.length,1);
   music.pause();assert.equal(stops,1);
-  music.start({seek:6.4});assert.equal(record[1].at,6.4);
+  music.start();assert.equal(record[1].at,5.8);
   button.onclick();assert.equal(stops,2);
-  now+=500;button.onclick();assert.equal(record[2].at,6.9);
+  now+=500;button.onclick();assert.equal(record[2].at,6.3);
   music.close();assert.equal(stops,3);
  }finally{globalThis.document=oldDocument;}
 });

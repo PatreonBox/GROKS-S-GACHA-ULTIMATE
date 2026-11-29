@@ -1,10 +1,11 @@
 const keys=[0,1,2,3,4,5,6,7];
-export const limboTrackSeconds=18.18;
-export const limboApproachSeconds=6.4;
-export const limboShuffleMs=[950,890,835,790,740,710,665,620,585,545,510,475,445,420,410,390];
-export const limboRevealMs=Math.round((limboTrackSeconds-limboApproachSeconds)*1000)
- -limboShuffleMs.reduce((total,ms)=>total+ms,0);
-export const limboChoiceAt=limboRevealMs+limboShuffleMs.reduce((total,ms)=>total+ms,0);
+export const limboTrackSeconds=23.16;
+export const limboWatchAt=4.78;
+export const limboMiniAt=5.28;
+export const limboShuffleAt=5.8;
+export const legacyLimboApproachSeconds=6.4;
+export const legacyLimboChoiceAt=11780;
+export const limboShuffleMs=[1350,1310,1260,1230,1190,1160,1130,1090,1060,1030,990,960,930,900,865,825];
 
 export function limboPattern(seed){
  let state=seed>>>0;
