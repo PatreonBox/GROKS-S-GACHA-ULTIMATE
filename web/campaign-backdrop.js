@@ -118,7 +118,7 @@ export function createCampaignBackdrop({sound,coverSource}){
   const captain=stage.team.at(-1);
   poster.src=clipsByCaptain.get(captain)==='rage-quit'?'/campaign-media/rage-quit.webp':coverSource(captain);
   layer.append(poster);
-  arena.querySelector('.live-field').prepend(layer);
+  arena.prepend(layer);
   arena.classList.add('has-campaign-scenery');
   scene={arena,layer};
   const src=footageFor(stage);

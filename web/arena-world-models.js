@@ -4,7 +4,6 @@ const plate = '#222e49';
 const metal = '#354562';
 const enemy = {panel:'#30223d', cobalt:'#49284a', seam:'#6e3a5a', lit:'#ff9369'};
 const ally = {panel:'#192f41', cobalt:'#20465e', seam:'#326581', lit:'#63ede8'};
-const campaignDeckOpacity=.4;
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(n,hi));
 
 function paintFrame(g,w,h,m,accent,scenery){
@@ -84,15 +83,10 @@ function paintTowers(g,w,h,m){
  }
 }
 
-function deckSurface(g,w,first,last,color,alpha){
- g.surface([[-1,first,-30],[w+1,first,-30],[w+1,last,-30],[-1,last,-30]],color,{alpha,light:1});
-}
-
 function paintGate(g,w,y,half,accent,time,scenery){
  const cx=w/2,radius=Math.min(45,w*.105,half*.94);
  const cold=ally.lit,hot=enemy.lit;
- if(scenery)deckSurface(g,w,y-half,y+half,'#1c2541',campaignDeckOpacity);
- else g.box(cx,y,-29.7,w+3,half*2-3,4,'#1c2541');
+ if(!scenery)g.box(cx,y,-29.7,w+3,half*2-3,4,'#1c2541');
  for(const dy of [-half,half]){
   const tone=dy<0?'#653b65':'#285776';
   g.beam([6,y+dy,-29],[w-6,y+dy,-29],1.8,tone,{light:.95});
@@ -123,10 +117,7 @@ export function paintArenaWorld(g,{width,height,tint='#a8c9ff',clock=0,slots=[],
  const half=clamp(Math.min(center-start,end-center),Math.min(12,height*.10),Math.min(42,height*.16));
  const time=Number.isFinite(clock)?clock:0;
  paintFrame(g,width,height,m,tint,scenery);
- if(scenery){
-  deckSurface(g,width,-2,center-half,enemy.panel,campaignDeckOpacity);
-  deckSurface(g,width,center+half,height+2,ally.panel,campaignDeckOpacity);
- }else{
+ if(!scenery){
   floorZone(g,width,-2,center-half,enemy,columns);
   floorZone(g,width,center+half,height+2,ally,columns);
  }
