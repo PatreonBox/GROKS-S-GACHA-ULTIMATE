@@ -4,8 +4,8 @@ import {features} from './level-access.js';
 import {lockAttributes,lockBadge} from './level-lock.js';
 
 const modes={
- battle:{name:'Arenas',href:'#battle',icon:'battle'},
- campaign:{name:'Campaign',href:'#battle/campaign',icon:'crown'},
+ campaign:{name:'Campaign',href:'#battle',icon:'crown'},
+ battle:{name:'Arena',href:'#battle/arena',icon:'battle'},
  training:{...features.training,notice:newAreas.training},
  arcade:{...features.arcade,notice:newAreas.remix},
  army:{...features.army,icon:'grid'}

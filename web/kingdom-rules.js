@@ -1,3 +1,4 @@
+import {houseGeometry} from './kingdom-house-layout.js';
 import {settleHouseComputers,stopHouseSession,computerCost,computerUpgradeCost} from './kingdom-computer.js';
 export {visitorSlots} from './kingdom-visitor-catalog.js';
 import {kingdomForest,treeWithin} from './kingdom-forest.js';
@@ -6,18 +7,18 @@ import {changeCoins,coinPrice,previousCoinPrice} from './coin-economy.js';
 
 import {gemTenths} from './card-economy.js';
 import {awardPlayerXp} from './player-progression.js';
-import {spikeInvestment,spikeKind,spikePlan,spikePrice} from './kingdom-defences.js';
+import {spikeInvestment,spikeKind,spikePlan,spikePrice,spikeStars} from './kingdom-defences.js';
 
 export const housePrice=coinPrice(5_000);
-export const houseSize={width:3.15,depth:2.72};
-export const houseHeight=3.26,manorHeight=3.86;
-export const houseEntry={front:1.16,width:1.24,height:1.43,floor:.164};
+export const {size:houseSize,height:houseHeight,entry:houseEntry}=houseGeometry(1);
+export const manorHeight=houseGeometry(3).height;
 export const forgePrice=coinPrice(12_000),forgeWelcomeMana=100,forgeMinimum=5;
 export const gemMine={towerLevel:2,coins:coinPrice(15_000),mana:800,interval:300_000,capacity:20};
 export const visitorWelcomeMs=20_000;
 export const houseUpgrades=[{mana:30,buildMs:10_000,stars:.02},
- {coins:coinPrice(100_000),mana:200,buildMs:30_000,stars:.03,towerLevel:2}];
-const houseHp=[150,220,310];
+ {coins:coinPrice(100_000),mana:200,buildMs:30_000,stars:.03,towerLevel:2},
+ {coins:coinPrice(200_000),mana:400,buildMs:60_000,stars:.04,towerLevel:4}];
+const houseHp=[150,220,310,430];
 export const houseStars=level=>(30+houseUpgrades.slice(0,level-1).reduce((sum,tier)=>sum+Math.round(tier.stars*100),0))/100;
 export const forgeUpgrade={coins:coinPrice(100_000),mana:300,buildMs:30_000,towerLevel:2};
 export const towerUpgradeMana=500;
@@ -138,7 +139,7 @@ export function towerPlan(wallet,now=Date.now()){
  return {level,limit,hp,defenceLimit:Math.min(level,maxTowerLevel),next:level<maxTowerLevel?towerTiers[level]:null,construction};
 }
 export function housePlan(house,now=Date.now()){
- const built=house.level===3?3:house.level===2?2:1;
+ const built=houseGeometry(house.level).level;
  const site=house.upgrade,target=site?.level??2;
  const valid=site&&target===built+1&&houseUpgrades[built-1];
  const construction=valid&&now<site.endsAt?{...site,level:target}:null;
@@ -163,8 +164,10 @@ function promoteForge(forge,at){
  delete upgraded.upgrade;
  return upgraded;
 }
-export function kingdomRating(houses,now){
- return Math.min(500,houses.reduce((sum,house)=>sum+Math.round(houseStars(housePlan(house,now).level)*100),0))/100;
+export function kingdomRating(houses,now,defences=[]){
+ const residential=houses.reduce((sum,house)=>sum+Math.round(houseStars(housePlan(house,now).level)*100),0);
+ const military=defences.reduce((sum,building)=>sum+Math.round(spikeStars(spikePlan(building,now).level)*100),0);
+ return Math.min(500,residential+military)/100;
 }
 const towerInvestment=(kingdom,level)=>kingdom?.towerInvestment??towerTiers.slice(0,level).reduce((sum,tier)=>sum+previousCoinPrice(tier.price),0);
 const landInvestment=(kingdom,level)=>kingdom?.landInvestment??Array.from({length:level},(_,i)=>previousCoinPrice(landCost(i))).reduce((sum,price)=>sum+price,0);
@@ -175,13 +178,13 @@ export function kingdomStats(wallet,now=Date.now()){
  const tower=towerPlan(wallet,now),land=landPlan(wallet);
  const houseLots=houses.length+storage.filter(item=>(item.kind||'house')==='house').length;
  const defenceLots=defences.length+storage.filter(item=>item.kind===spikeKind).length;
- const stars=kingdomRating(houses,now);
+ const stars=kingdomRating(houses,now,defences);
  const value=[...buildings,...storage].reduce((sum,building)=>{
   const kind=building.kind||'house';
   const base=building.price??previousCoinPrice(buildingSpecs[kind].price);
   const upgrade=kind===spikeKind?spikeInvestment(building):building.upgradeCoinInvestment??(
    (kind==='forge'&&(building.level===2||building.upgrade)?previousCoinPrice(forgeUpgrade.coins):0)+
-   (kind==='house'&&(building.level===3||building.upgrade?.level===3)?previousCoinPrice(houseUpgrades[1].coins):0));
+   (kind==='house'?houseUpgradeInvestment(building):0));
   const furniture=building.computer?computerCost.coins+((building.computer.level===2||building.computer.construction?.level===2)?computerUpgradeCost.coins:0):0;
   return sum+base+upgrade+furniture;
  },0)+towerInvestment(wallet?.kingdom,tower.construction?.level??tower.level)+landInvestment(wallet?.kingdom,land.level);
@@ -309,6 +312,13 @@ export function upgradeTower(wallet,expectedLevel,now){
  return {level:level+1,limit:next.limit,price:next.price};
 }
 
+function houseUpgradeInvestment(house){
+ return house.upgradeCoinInvestment??houseUpgrades.slice(0,Math.max(house.level||1,house.upgrade?.level||1)-1)
+  .reduce((total,upgrade)=>total+previousCoinPrice(upgrade.coins||0),0);
+}
+export function houseExpansionError(plot,house,nextLevel){
+ return buildingPlacementError(plot.buildings.filter(item=>item.id!==house.id),{...house,level:nextLevel},plot.land.bounds,plot.trees);
+}
 export function upgradeHouse(wallet,id,expectedLevel,now){
  const house=kingdomHouses(wallet).find(item=>item.id===id);
  if(!house)throw Error('Choose one of your houses.');
@@ -317,14 +327,16 @@ export function upgradeHouse(wallet,id,expectedLevel,now){
  if(!next)throw Error('This house is at its highest level.');
  if(level!==expectedLevel)throw Error('Your house level changed. Check its new upgrade.');
  if(next.towerLevel&&towerPlan(wallet,now).level<next.towerLevel)throw Error('Requires Tower Level '+next.towerLevel+'.');
+ const problem=houseExpansionError(kingdomStats(wallet,now),house,level+1);
+ if(problem)throw Error('This upgrade needs more space. '+problem);
  payUpgrade(wallet,next.mana,next.coins);
- if(next.coins)house.upgradeCoinInvestment=next.coins;
+ if(next.coins)house.upgradeCoinInvestment=houseUpgradeInvestment(house)+next.coins;
  house.upgrade={level:level+1,startedAt:now,endsAt:now+next.buildMs};
  return {id,level:level+1,construction:house.upgrade};
 }
 
-export function buildingFootprint({x,z,rotation=0,kind='house'},margin=0){
- const {width,depth}=buildingSpecs[kind].size;
+export function buildingFootprint({x,z,rotation=0,kind='house',level},margin=0){
+ const {width,depth}=kind==='house'?houseGeometry(level).size:buildingSpecs[kind].size;
  const angle=rotation*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),w=width/2+margin,d=depth/2+margin;
  const dx=Math.abs(c)*w+Math.abs(s)*d,dz=Math.abs(s)*w+Math.abs(c)*d;
  return {x,z,c,s,w,d,left:x-dx,right:x+dx,back:z-dz,front:z+dz};
@@ -354,7 +366,7 @@ export function buildingPlacementError(buildings,proposal,bounds=plotBounds,tree
  const box=buildingFootprint(proposal,.02);
  if(box.left<bounds.left||box.right>bounds.right||box.back<bounds.back||box.front>bounds.front)return 'Keep the building inside your plot.';
  const space=buildingFootprint(proposal,.06);
- if(overlaps(space,towerArea)||buildings.some(building=>overlaps(space,buildingFootprint(building,.025))))return 'There’s already a building here.';
+ if(overlaps(space,towerArea)||buildings.some(building=>overlaps(space,buildingFootprint({...building,level:building.upgrade?.level??building.level},.025))))return 'There’s already a building here.';
  if(trees.some(tree=>insideFootprint(tree,buildingFootprint(proposal,tree.radius+.03))))return 'Clear the tree before placing here.';
  return '';
 }
@@ -527,7 +539,7 @@ export function placeKingdomBuilding(wallet,args,now){
  const kind=item.kind||'house',spot={x:Math.round(x*100)/100,z:Math.round(z*100)/100,rotation,kind};
  if(mode==='restore'){const blocked=buildingLimitError(kind,plot,true);if(blocked)throw Error(blocked);}
  if(typeof x!=='number'||typeof z!=='number')throw Error('Choose a position on your plot.');
- const problem=buildingPlacementError(plot.buildings.filter(entry=>entry.id!==id),spot,plot.land.bounds,plot.trees);
+ const problem=buildingPlacementError(plot.buildings.filter(entry=>entry.id!==id),{...spot,level:item.level},plot.land.bounds,plot.trees);
  if(problem)throw Error(problem);
  const building={...item,...spot};
  if(mode==='restore'&&(kind==='forge'||kind==='gem-mine'))building.collectedAt=now;

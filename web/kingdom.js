@@ -1,3 +1,4 @@
+import {updateGraphicsNotice} from './graphics-view.js';
 import {cubeCatalog,cubeRarities,equippedCube} from './cube-catalog.js';
 import {campaignStages} from './campaign.js';
 import {computerCost,computerHouse,computerPlan,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
@@ -5,9 +6,9 @@ import {createRoomControls,interiorChooser,interiorControls} from './kingdom-roo
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
 import {gameCommand,gameRead} from './game-client.js';
-import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorSlots,visitorWelcomeMs} from './kingdom-rules.js';
+import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorSlots,visitorWelcomeMs} from './kingdom-rules.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
-import {spikeIcon,spikeKind,spikePlan} from './kingdom-defences.js';
+import {spikeIcon,spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {playerProgress} from './player-progression.js';
 import {towerPlayerLevel} from './level-access.js';
 import {rewardOrigin} from './reward-flight.js';
@@ -114,13 +115,14 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(building.kind===spikeKind){
    const plan=spikePlan(building,clock()),{next}=plan;
    return {...plan,unmet:next?.towerLevel>plot.tower.level?'Requires Tower Level '+next.towerLevel+'.':'',
-    next:next&&{...next,benefit:next.damage+' damage per shot'}};
+    next:next&&{...next,benefit:next.damage+' damage per shot · +0.01 Kingdom rating'}};
   }
   const level=building.level===2?2:1;
   if(building.kind==='forge')return {level,construction:building.upgrade,unmet:plot.tower.level<forgeUpgrade.towerLevel?'Requires Tower Level 2.':'',next:level===1?{...forgeUpgrade,benefit:'3 Mana/s · 1,200 capacity'}:null};
   const plan=housePlan(building,clock());
-  return {...plan,unmet:plan.next?.towerLevel>plot.tower.level?'Requires Tower Level '+plan.next.towerLevel+'.':'',
-   next:plan.next&&{...plan.next,benefit:'+'+readout.format(plan.next.stars)+' Kingdom rating'}};
+  const unmet=plan.next?.towerLevel>plot.tower.level?'Requires Tower Level '+plan.next.towerLevel+'.':
+   plan.next&&!plan.construction?houseExpansionError(plot,building,plan.level+1):'';
+  return {...plan,unmet,next:plan.next&&{...plan.next,benefit:'+'+readout.format(plan.next.stars)+' Kingdom rating · Larger house'}};
  }
  function upgradeProblem(option){
   if(option.unmet)return option.unmet;
@@ -199,14 +201,14 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ui.collectGems.hidden=!plan.stored;ui.collectGems.disabled=collecting.has(building.id);
    ui.collectGems.textContent='Collect '+plan.stored+(plan.stored===1?' gem':' gems');ui.collectGems.dataset.building=building.id;
   }else{
-   unit='Star';progress=pc.progress;remaining=pc.remainingMs;
+   unit='Star';progress=pc.full?1:pc.progress;remaining=pc.remainingMs;full=pc.full;
    const machine=home.computer,condition=machine.broken?'Damaged · ':machine.construction?'Building · ':'';
    ui.description.textContent=condition+readout.format(pc.rate)+(pc.rate===1?' Star/min':' Stars/min')+' · '+readout.format(pc.stored)+' ready'+
     (home.resident?' · Rage '+residentRage(wallet,home.resident,clock())+'%':'');
    ui.collectStars.disabled=!pc.stored;ui.collectStars.textContent='Collect '+readout.format(pc.stored)+(pc.stored===1?' Star':' Stars');
   }
   bar.max=1;bar.value=progress;bar.setAttribute('aria-label',forge?'Mana storage':'Next '+unit+' progress');
-  note.textContent=full?'Storage full':remaining===null?'Paused':(forge?'Storage full in ':'Next '+unit+' in ')+Math.ceil(remaining/1000)+'s';
+  note.textContent=full?(pc?'Star storage full · Collect to resume':'Storage full'):remaining===null?'Paused':(forge?'Storage full in ':'Next '+unit+' in ')+Math.ceil(remaining/1000)+'s';
  }
  function numberStored(stored,capacity){return readout.format(stored)+' / '+readout.format(capacity);}
 
@@ -243,7 +245,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.state.textContent=option?'Level '+option.level:mine?'Production':fire?'Outdoor':guest?guest.rarity+' resident':tree?'Landscape':cube.rarity+' cube';
   ui.description.textContent=tower?houses.length+' / '+plot.tower.limit+' houses · '+plot.defenceLots+' / '+plot.tower.defenceLimit+' defences':
    house?'+'+readout.format(houseStars(option.level))+' Kingdom rating':
-   defence?option.damage+' damage per shot':fire?'Lights the grass at night and gives awake cubes a spot to warm up.':
+   defence?option.damage+' damage per shot · +'+readout.format(spikeStars(option.level))+' Kingdom rating':fire?'Lights the grass at night and gives awake cubes a spot to warm up.':
    building?'':guest?'Moved in after your Kingdom reached '+guest.stars+' rating.':tree?'Clear this tree to free up its space.':'Your equipped cube roams the grounds.';
   const computer=pcHome(selection),assigned=housingForResident(selection),context=house?building:computer||assigned;
   ui.editRoom.hidden=!context;ui.playResident.hidden=!(assigned?.computer||computer?.resident)||Boolean(context?.computer?.broken||context?.computer?.construction);
@@ -261,7 +263,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   }
   if(house)ui.description.textContent='+'+readout.format(houseStars(option.level))+' Kingdom rating · '+(building.computer?'Computer installed':'No computer');
   ui.spikeTest.hidden=!defence;
-  ui.fire.disabled=!world;
+  ui.fire.disabled=!world||Boolean(building?.upgrade);
   ui.shotResult.textContent=defence&&shotReport?.id===building.id?shotReport.message:'';
   ui.changeCube.hidden=selection!=='cube';
   ui.manage.hidden=!building;
@@ -468,8 +470,12 @@ export function createKingdom(root,sound,applyWallet,rewards){
   }
   if(visitorDue&&visitorDue<=now&&!refreshingVisitors)refreshVisitors();
   if(finishing||Date.now()<finishRetryAt)return;
-  if(tower?.endsAt<=now||plot.buildings.some(item=>item.upgrade?.endsAt<=now||item.computer?.construction?.endsAt<=now||
-   item.computer?.playing&&item.computer.since+item.computer.safeMs<=now))finishConstruction();
+  const plotEventDue=plot.buildings.some(item=>{
+   if(item.upgrade?.endsAt<=now||item.computer?.construction?.endsAt<=now)return true;
+   const stopAt=item.computer?.playing?computerPlan(item,now).stopAt:null;
+   return stopAt!==null&&stopAt<=now;
+  });
+  if(tower?.endsAt<=now||plotEventDue)finishConstruction();
  }
  async function collectProduction(kind,id,point){
   const forge=kind==='forge',currency=forge?'mana':'gems';
@@ -517,7 +523,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  function updatePreview(){
   if(!build?.point)return;
   const step=snap&&!build.locked?4:100,point=build.locked?build.spot:build.point;
-  const spot={x:Math.round(point.x*step)/step,z:Math.round(point.z*step)/step,rotation:build.rotation,kind:build.kind};
+  const spot={x:Math.round(point.x*step)/step,z:Math.round(point.z*step)/step,rotation:build.rotation,kind:build.kind,level:build.level};
   build.spot=spot;
   build.error=placementError(spot);
  }
@@ -655,7 +661,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.preview.setAttribute('aria-label',spec.name+' 3D preview');
   const house=buildingKind==='house',defence=buildingKind===spikeKind,fire=buildingKind===campfireKind;
   ui.buildEffect.innerHTML=buildingKind==='computer'?star+'Level 1 (30 Hz) · 1 Star/min while a resident plays GD':house?star+'+0.3 Kingdom rating':buildingKind==='forge'?mana+'1 mana/s · +'+forgeWelcomeMana+' on placement':
-   defence?spike+spikePlan({level:1}).damage+' damage per shot':fire?ico('flame')+' Warm light for your Kingdom at night':
+   defence?spike+spikePlan({level:1}).damage+' damage per shot · +0.02 Kingdom rating':fire?ico('flame')+' Warm light for your Kingdom at night':
    gem+'1 gem every '+gemMine.interval/60_000+' minutes · Stores '+gemMine.capacity;
   ui.choose.textContent=buildingKind==='computer'?'Choose a house':'Build '+(buildingKind==='forge'?'Mana Forge':spec.name);
   ui.productionPicker.hidden=house||defence||fire;
@@ -767,7 +773,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
     item?.computer?.construction||mode==='restore'&&buildingLimitError(kind,plot,true)||mode==='new'&&purchaseProblem(kind)||coins<cost)return;
   if(ui.buildDialog.open)ui.buildDialog.close();
   shotReport=null;
-  build={mode,id:item?.id,kind,cost,rotation:item?.rotation||0,point:null,spot:null,locked:false,error:''};
+  build={mode,id:item?.id,kind,cost,level:item?.level||1,rotation:item?.rotation||0,point:null,spot:null,locked:false,error:''};
   ui.placementName.textContent=(mode==='move'?'Move ':mode==='restore'?'Place ':'')+buildingSpecs[kind].name;
   pan=false;setPan();paintBuild();
   ui.canvas.scrollIntoView({block:'nearest'});ui.canvas.focus({preventScroll:true});
@@ -873,6 +879,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   cube=equippedCube(wallet);
   root.innerHTML='<div class="kingdom-frame" aria-label="Your 3D Kingdom"><canvas tabindex="0" aria-label="Kingdom plot" aria-describedby="kingdomControls"></canvas>'+
    '<div class="kingdom-loading">'+loadingMarkup('Loading your Kingdom…')+'</div>'+
+   '<p class="kingdom-graphics" role="status" hidden></p>'+
    '<div class="kingdom-heading"><h1>Your Kingdom</h1><div class="kingdom-summary">'+
    '<span class="kingdom-value">'+coin+'<span>Kingdom value <b data-plot-value>0</b></span></span>'+
    '<span class="kingdom-quality"><span class="kingdom-stars" role="img" aria-label="Kingdom rating 0 out of 5">'+
@@ -960,7 +967,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<div class="build-menu-footer"><p data-build-notice role="status"></p></div></dialog>';
   const get=selector=>root.querySelector(selector);
   ui={
-   canvas:get('.kingdom-frame canvas'),loading:get('.kingdom-loading'),hover:get('.kingdom-hover'),
+   canvas:get('.kingdom-frame canvas'),loading:get('.kingdom-loading'),graphics:get('.kingdom-graphics'),hover:get('.kingdom-hover'),
    controls:get('.kingdom-controls'),instructions:get('#kingdomControls'),
    towerProgress:get('[data-tower-progress]'),towerCountdown:get('[data-tower-countdown]'),towerMeter:get('[data-tower-progress] progress'),
    daylight:get('.kingdom-daylight'),daylightName:get('[data-daylight-name]'),daylightTime:get('.kingdom-daylight time'),
@@ -1097,12 +1104,14 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const {createKingdomWorld}=await import('/kingdom-world.js');
    if(visit!==route)return;
    world=createKingdomWorld({canvas:ui.canvas,cube,clock,onSelect:select,onHover:hover,onPlot:pointOnPlot,onTrailDraw,
+    onGraphicsChange:state=>{if(visit===route)updateGraphicsNotice(ui.graphics,state);},
     onCollect:collectProduction,onSpikeHit:recordSpikeHit,onInteriorPick:hit=>room?.pick(hit),onHouseEntry:claimOnEntry,onOccupancy:()=>room?.refresh()});
    world.select(selection);paintPlot();paintBuild();room?.refresh();
    ui.loading.hidden=true;
   }catch(error){
    if(visit!==route)return;
    console.error('Kingdom view initialization failed',error);world?.dispose();world=null;
+   ui.graphics.hidden=true;
    ui.loading.textContent='The 3D view could not start. You can still check your Kingdom and visitors below.';
    ui.controls.hidden=true;
    ui.canvas.tabIndex=-1;

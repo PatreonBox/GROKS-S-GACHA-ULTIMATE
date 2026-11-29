@@ -1,5 +1,6 @@
+import {houseGeometry} from '../web/kingdom-house-layout.js';
 import * as THREE from 'three';
-import {buildingFootprint,buildingSpecs,insideFootprint,manorHeight,towerFootprint} from '../web/kingdom-rules.js';
+import {buildingFootprint,buildingSpecs,insideFootprint,towerFootprint} from '../web/kingdom-rules.js';
 import {groundHeight} from './kingdom-model.js';
 
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD']);
@@ -68,7 +69,7 @@ export function kingdomCameraMotion(camera,controls,canvas,signal){
     back:towerFootprint.back-towerPad,front:towerFootprint.front+towerPad},bottom:-2,top:towerHeight+buffer},
    ...buildings.map(building=>{
     const {kind='house',level=1,x,z}=building;
-    const floor=groundHeight(x,z),height=kind==='house'&&level===3?manorHeight:buildingSpecs[kind].height;
+    const floor=groundHeight(x,z),height=kind==='house'?houseGeometry(level).height:buildingSpecs[kind].height;
     return {box:buildingFootprint(building,buffer),bottom:floor-.8,top:floor+height+buffer};
    })];
  }

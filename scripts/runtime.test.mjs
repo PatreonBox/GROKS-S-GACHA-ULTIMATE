@@ -19,9 +19,11 @@ import {readRoute} from '../web/demon-tiers.js';
 import {chestDropMotion,chestKeyMotion,chestTimeline} from '../web/chest-motion.js';
 import {chestOpeningSound} from '../web/pack-sound.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
+import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
 import {replayTidalVideo} from '../web/game-replay.js';
 import {keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
+import {bindRunnerControls} from '../web/remix-controls.js';
 import {breakwaterCourse,breakwaterRadius,breakwaterSawY,stepBreakwaterWave,sweepBreakwaterPolygon} from '../web/breakwater-course.js';
 import worker from '../dist/server/index.js';
 
@@ -57,6 +59,35 @@ test('Wave trail retains corners from beyond the left edge to the current positi
  assert.deepEqual(points.filter(([x])=>x>=left),[
   [1700,0],[1750,50],[1800,0],[1850,50],[1900,0],[1950,50],[2000,0]
  ]);
+});
+
+test('Wave controls work from the HUD and release only after every held input ends',t=>{
+ const keyboard=new EventTarget(),surface=new EventTarget(),pad=new EventTarget(),dialog=new EventTarget();
+ const previous=globalThis.window;
+ globalThis.window=keyboard;
+ t.after(()=>{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;});
+ surface.focus=()=>{};
+ pad.setPointerCapture=()=>{throw Error('Pointer capture unavailable');};
+ const actions=[],controls=bindRunnerControls({
+  surface,pad,dialog,isRunning:()=>true,
+  onPress:()=>actions.push('press'),onHeld:held=>actions.push(held)
+ });
+ t.after(()=>controls.dispose());
+ const event=(target,type,fields)=>{
+  const input=new Event(type,{cancelable:true});
+  for(const [key,value] of Object.entries(fields))Object.defineProperty(input,key,{value});
+  target.dispatchEvent(input);
+  return input;
+ };
+ const focusedHudButton={closest:selector=>selector.includes('button')?true:null};
+ assert.equal(event(dialog,'keydown',{code:'Space',target:focusedHudButton}).defaultPrevented,true);
+ event(pad,'pointerdown',{button:0,pointerId:1});
+ event(pad,'pointerdown',{button:0,pointerId:2});
+ event(keyboard,'keyup',{code:'Space'});
+ event(keyboard,'pointercancel',{pointerId:1});
+ assert.deepEqual(actions,['press','press','press']);
+ event(keyboard,'pointerup',{pointerId:2});
+ assert.deepEqual(actions,['press','press','press',false]);
 });
 
 test('Recorded wave follows the measured speed transition and replays through the ending',()=>{
@@ -260,15 +291,53 @@ test('Reward receipts distinguish a fresh payout, a combined key drop and an Arm
  assert.equal(commandReward('mine.collect',{returning:false},away,wallet,beforeReward(wallet)),undefined);
  assert.deepEqual(commandReward('mine.collect',{returning:true},away,wallet,beforeReward(wallet)),{bonus:true,keys:false});
  assert.equal(commandReward('remix.finish',{}, {cleared:false,playerXpEarned:5},wallet,beforeReward(wallet)),undefined);
+ const kingdom={kingdom:{mana:12},achievementKeysPaid:3},beforeMana=beforeReward(kingdom);
+ kingdom.kingdom.mana+=100;
+ assert.deepEqual(commandReward('kingdom.forge',{}, {forge:{}},kingdom,beforeMana),{bonus:false,keys:false,mana:true});
+ kingdom.achievementKeysPaid++;
+ assert.deepEqual(commandReward('kingdom.collect',{}, {earned:100},kingdom,beforeMana),{bonus:false,keys:true,mana:true});
+ assert.equal(commandReward('kingdom.collect',{}, {earned:0},kingdom,beforeReward(kingdom)),undefined);
 });
 
 test('Reward sounds and Gacha upgrade icons survive the production asset build',async()=>{
- for(const name of ['bonus-sound-effect.mp3','quit-sound-effect.mp3','unlocked-sfx.mp3','gacha-luck.webp','extra-card.webp']){
+ for(const name of ['bonus-sound-effect.mp3','quit-sound-effect.mp3','unlocked-sfx.mp3','shards-sfx.mp3','gacha-luck.webp','extra-card.webp']){
   const path='/reward-media/'+name,response=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(response.status,200,name);
   assert.equal(response.headers.get('content-type'),name.endsWith('.mp3')?'audio/mpeg':'image/webp');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
  }
+});
+
+test('Arcade songs resolve locally and LIMBO waits for gameplay before playing the excerpt',async t=>{
+ for(const track of Object.keys(remixTracks)){
+  const path=remixTrackSource(track),response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=0-31'}}));
+  assert.equal(response.status,206,path);
+  assert.equal(response.headers.get('Content-Type'),'audio/mpeg');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)).subarray(0,32));
+ }
+ let now=1000;
+ t.mock.method(performance,'now',()=>now);
+ const oldDocument=globalThis.document;
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false});
+ try{
+  const button={closest(){return null},setAttribute(){}},record=[],setups=[];
+  let running=false,stops=0;
+  const audio={
+   enabled:true,preloadLevelMusic:src=>setups.push(src),
+   prepareLevelMusic:()=>18.18,playLevelMusic(src,at,settings){
+    record.push({src,at,settings});return ()=>stops++;
+   }
+  };
+  const music=remixMusic('limbo',audio,button,()=>running,{loop:false,continuous:true});
+  music.prime();assert.equal(record.length,0);
+  running=true;music.start({rewind:true});
+  assert.equal(record[0].src,setups[0]);assert.equal(record[0].at,0);
+  music.pause();assert.equal(stops,1);
+  music.start({seek:6.4});assert.equal(record[1].at,6.4);
+  button.onclick();assert.equal(stops,2);
+  now+=500;button.onclick();assert.equal(record[2].at,6.9);
+  music.close();assert.equal(stops,3);
+ }finally{globalThis.document=oldDocument;}
 });
 
 test('Demon chest openings select the uploaded sound at the correct rarity boundaries',async()=>{

@@ -1,3 +1,4 @@
+import {recordPackPresence,validPackTab} from '../web/pack-stock.js';
 import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet} from '../web/pack-engine.js';
 import {coinEconomyVersion,coinLimit,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
 import {newWallet,prepareGameAction} from '../web/game-rules.js';
@@ -99,6 +100,23 @@ async function profile(db,owner,create){
   .bind(crypto.randomUUID(),owner,JSON.stringify(newWallet()),Date.now()).run();
  record=await one(db,query,owner);
  return record;
+}
+
+async function savePackPresence(db,owner,{tab,visible}){
+ if(!validPackTab(tab)||typeof visible!=='boolean')reject('Invalid pack presence.');
+ for(let attempt=0;attempt<4;attempt++){
+  const record=await profile(db,owner,false);
+  if(!record)reject('Open the game to start your save.',401);
+  if(record.banned_at!==null)reject(banMessage,403,{banned:true});
+  const now=Date.now(),wallet=JSON.parse(record.wallet);
+  if(!wallet.packStock)return {packStock:null,now};
+  const stock=recordPackPresence(wallet,tab,visible,now);
+  const {meta}=await db.prepare(`UPDATE game_profiles SET wallet=json_set(wallet,'$.packStock',json(?)),revision=revision+1
+   WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL`)
+   .bind(JSON.stringify(stock),record.player_id,owner,record.revision).run();
+  if(meta.changes)return {packStock:stock,now};
+ }
+ reject('The pack timer is syncing. It will retry automatically.',409);
 }
 
 function visibleWallet(wallet){
@@ -456,6 +474,10 @@ export function gameRoutes(readJson,hasArt){
     return json(body,status);
    }
    const session=await identity(request,db,initial,owner);
+   if(url.pathname==='/api/game'&&view==='pack-presence'){
+    if(request.method!=='POST')reject('Method not supported.',405);
+    return json(await savePackPresence(db,session.owner,await readBody(request,1024)));
+   }
    if(url.pathname==='/api/game'&&view==='notifications'){
     const record=owner&&await profile(db,session.owner,false);
     if(!record)reject('Sign in to open notifications.',401);

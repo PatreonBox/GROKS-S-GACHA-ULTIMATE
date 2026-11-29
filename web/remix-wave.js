@@ -4,6 +4,9 @@ const outerTail=[[-5,-10],[-21,-12],[-16,0],[-21,12],[-5,10],[1,0]];
 const outerBody=[[23,0],[-12,17],[-17,16],[-10,0],[-17,-16],[-12,-17]];
 const outerPoints=[...outerTail,...outerBody];
 const miniScale=.62;
+export const waveIconScale=.59;
+export const tidalIconScale=.72;
+export const waveBurstDuration=.32;
 
 function accent(color){
  if(!accents.has(color)){
@@ -44,7 +47,7 @@ function polygon(ctx,points,color){
  ctx.closePath();ctx.fillStyle=color;ctx.fill();
 }
 
-export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=1}){
+export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=waveIconScale}){
  const primary=skin?.color??defaultColor,secondary=skin?.secondaryColor??accent(primary);
  const size=scale*(mini?miniScale:1);
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);
@@ -56,11 +59,11 @@ export function drawWave(ctx,{x,y,angle=0,mini=false,skin,scale=1}){
  ctx.restore();
 }
 
-export function drawWaveTrail(ctx,points,{skin,mini=false,faded=false,scale=1,scroll=0}={}){
- if(points.length<2)return;
+export function drawWaveTrail(ctx,points,{skin,mini=false,faded=false,scale=waveIconScale,scroll=0,tip}={}){
+ if(points.length<2&&(!points.length||!tip))return;
  const primary=skin?.color??defaultColor,secondary=skin?.secondaryColor??accent(primary);
- const width=scale*(mini?6:10);
- const start=points[0][0],length=points.at(-1)[0]-start;
+ const width=scale*(mini?4.2:7.4);
+ const start=points[0][0],length=(tip||points.at(-1))[0]-start;
  function ink(color){
   if(start<scroll||length<=0)return color;
   const fade=ctx.createLinearGradient(start,0,start+Math.min(52*scale,length*.62),0);
@@ -72,7 +75,35 @@ export function drawWaveTrail(ctx,points,{skin,mini=false,faded=false,scale=1,sc
  ctx.lineCap='square';ctx.lineJoin='miter';ctx.miterLimit=3;
  ctx.beginPath();ctx.moveTo(...points[0]);
  for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
+ if(tip)ctx.lineTo(...tip);
  ctx.strokeStyle=ink(primary);ctx.lineWidth=width;ctx.stroke();
  ctx.strokeStyle=ink(secondary);ctx.lineWidth=width*.45;ctx.stroke();
+ ctx.restore();
+}
+
+export function drawWaveBurst(ctx,{x,y,age,mini=false,skin,scale=waveIconScale,reduced=false}){
+ if(age<0||age>=waveBurstDuration)return;
+ const progress=age/waveBurstDuration,alpha=1-progress,size=scale*(mini?miniScale:1);
+ const primary=skin?.color??defaultColor,secondary=skin?.secondaryColor??accent(primary);
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.scale(size,size);
+ ctx.globalAlpha*=alpha*alpha;
+ ctx.lineWidth=3.8-2.4*progress;
+ ctx.strokeStyle=primary;
+ ctx.beginPath();
+ ctx.arc(0,0,8+(reduced?9:37)*progress,0,Math.PI*2);
+ ctx.stroke();
+ if(!reduced){
+  for(let i=0;i<8;i++){
+   const angle=2.39996*i+.29,reach=(18+i%3*9)*progress+8;
+   ctx.save();
+   ctx.rotate(angle);
+   ctx.translate(reach,0);
+   const fragment=(5+i%4)*alpha;
+   polygon(ctx,[[fragment,0],[-fragment*.6,fragment*.64],[-fragment*.6,-fragment*.64]],i%3?primary:secondary);
+   ctx.restore();
+  }
+ }
  ctx.restore();
 }

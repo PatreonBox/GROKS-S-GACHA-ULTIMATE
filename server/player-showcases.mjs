@@ -1,3 +1,4 @@
+import {computerPlan} from '../web/kingdom-computer.js';
 import {statsFor} from '../web/battle-engine.js';
 import {bestFinish} from '../web/card-finishes.js';
 import {cardSerials} from '../web/card-serials.js';
@@ -16,7 +17,7 @@ export function kingdomShowcase(wallet,clock=Date.now()){
   buildings:plot.buildings.map(({id,x,z,rotation,kind='house',...details})=>({
    id,x,z,rotation,kind,level:kind==='house'?housePlan(details,clock).level:
     kind==='campfire'?campfirePlan(details,clock).level:kind==='forge'?forgePlan(details,clock).level:kind===spikeKind?spikePlan(details,clock).level:1,
-   ...(details.resident?{resident:details.resident,...(details.computer?.playing?{computer:{playing:true}}:{})}:{}),
+   ...(details.resident?{resident:details.resident,...(computerPlan(details,clock)?.playing?{computer:{playing:true}}:{})}:{}),
    ...(details.upgrade?.endsAt>clock?{upgrade:{startedAt:details.upgrade.startedAt,endsAt:details.upgrade.endsAt,level:details.upgrade.level??2},upgradeEndsAt:details.upgrade.endsAt,upgradeLevel:details.upgrade.level??2}:{})
   })),
   visitors:discoveredVisitors(wallet,clock).map(({id,slot,cube,name,arrivedAt})=>({id,slot,cube,name,arrivedAt}))

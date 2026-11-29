@@ -339,3 +339,8 @@ body:has(#battleRoom:not([hidden]) .live-arena)>:is(header,footer){display:none}
 .campaign-chapter h3 img{width:1.35rem;height:1.35rem;object-fit:contain}
 .campaign-chapter h3 small{margin-left:auto;color:#b0b6ca;font-size:.75rem}
 .campaign-map:has(.campaign-chapter){display:block;max-height:43rem;overflow:auto;scrollbar-width:thin}
+.arena-pvp{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:12px 0;padding:12px 16px;border:1px solid #41445a;border-radius:9px;background:#1b1e2c}
+.arena-pvp h3,.arena-pvp p{margin:0}
+.arena-pvp p{margin-top:3px;color:#c7bdcf;font-size:.9rem}
+.arena-pvp button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px}
+.arena-pvp svg{width:1em;height:1em}

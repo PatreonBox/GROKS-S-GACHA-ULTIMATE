@@ -32,6 +32,7 @@ dialog.chest-reveal{
 .chest-head{grid-row:1;align-self:start;padding:clamp(14px,3.5vw,38px);padding-top:max(env(safe-area-inset-top),clamp(14px,3.5vw,38px))}
 .chest-head h2{margin:0;color:var(--chest-plate);font:800 clamp(26px,4.6vw,54px)/1.04 Cond,Barlow,sans-serif;text-shadow:0 4px 18px #080a16}
 .chest-head p{margin:4px 0 0;font-weight:650;color:#c6cde0}
+.chest-head .chest-graphics-note{max-width:38ch;margin-top:7px;color:#ffe1a8;font-size:.8rem}
 .chest-close,.chest-buttons .outline,.chest-buttons .primary{
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
  border-radius:9px;border:1px solid #657591;background:#141c2c;color:#eaf3ff;font-weight:750;

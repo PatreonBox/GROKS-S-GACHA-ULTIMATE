@@ -2,6 +2,7 @@ import {coinPrice,previousCoinPrice} from './coin-economy.js';
 
 export const spikeKind='spike-shooter';
 export const spikeIcon='/assets/training/spike.webp';
+export const spikeStars=level=>(1+level)/100;
 export const spikePrice=coinPrice(8_000);
 export const spikeDamage=[10,15,22,28,36];
 const spikeHp=[200,250,320,410];

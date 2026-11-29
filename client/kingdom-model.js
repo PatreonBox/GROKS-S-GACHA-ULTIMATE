@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {houseEntry,houseSize,towerPlot} from '../web/kingdom-rules.js';
+import {towerPlot} from '../web/kingdom-rules.js';
+import {houseGeometry} from '../web/kingdom-house-layout.js';
 import {batchStaticParts} from './building-geometry.js';
 
 const vertex=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -476,15 +477,26 @@ export function makeTower(level=1){
   merlon.rotation.y=angle;
  }
  const turrets=addition(4,'flanking-turrets');
+ const slate=material('#495a8c',{map:roofTiles(),roughness:.75}),plum=material('#60457c');
  for(const side of [-1,1]){
-  const x=1.14*side,z=.37;
-  cylinder(turrets,.39,.10,.52,base,x,1.68,z);
-  cylinder(turrets,.37,.39,1.36,stone,x,2.61,z);
-  cylinder(turrets,.44,.40,.12,trim,x,3.33,z);
-  meshAt(turrets,new THREE.ConeGeometry(.50,.85,8),teal,x,3.81,z);
-  meshAt(turrets,new THREE.BoxGeometry(.11,.38,.06),iron,x,2.79,z+.35);
-  cylinder(turrets,.07,.055,.15,gold,x,4.24,z);
+  const x=1.13*side,z=.44;
+  cylinder(turrets,.41,.16,.68,base,x,1.70,z);
+  cylinder(turrets,.39,.42,1.91,stone,x,2.91,z);
+  cylinder(turrets,.46,.40,.16,trim,x,3.90,z);
+  cylinder(turrets,.49,.48,.09,gold,x,4.01,z);
+  meshAt(turrets,new THREE.ConeGeometry(.52,1.07,8),slate,x,4.56,z).rotation.y=Math.PI/8;
+  cylinder(turrets,.08,.045,.18,gold,x,5.11,z);
+  meshAt(turrets,new THREE.OctahedronGeometry(.10),gold,x,5.25,z);
+  const turretFront=new THREE.Group();turretFront.position.set(x,0,z);turrets.add(turretFront);
+  opening(turretFront,trim,pine,iron,glow,.19,.48,2.95,.36);
+  meshAt(turrets,new THREE.BoxGeometry(.18,.38,.036),plum,x,2.38,z+.39);
+  meshAt(turrets,new THREE.OctahedronGeometry(.064),gold,x,2.43,z+.415).scale.z=.29;
  }
+ cylinder(turrets,1.42,1.28,.085,gold,0,4.65,0);
+ const coat=meshAt(turrets,new THREE.BoxGeometry(.68,.57,.07),plum,0,2.69,1.15);
+ meshAt(coat,new THREE.OctahedronGeometry(.17),gold,0,.014,.059).scale.set(1,.95,.24);
+ for(const side of [-1,1])meshAt(coat,new THREE.BoxGeometry(.054,.56,.049),gold,side*.318,0,.042);
+
  const crown=addition(5,'lantern-crown');
  cylinder(crown,.77,.95,.15,gold,0,5.78,0);
  for(let i=0;i<4;i++){
@@ -523,32 +535,38 @@ function woodGrain(seed,light,shadow){
 }
 
 export function makeHouse(level=1,{cutaway=false}={}){
- const upgraded=level>=2,manor=level===3;
+ const geometry=houseGeometry(level),upgraded=geometry.level>=2,manor=geometry.level>=3,estate=geometry.level===4;
+ const {size:{width,depth},entry:houseEntry}=houseGeometry(1);
  const house=new THREE.Group(),positions=new Map(),cutawayBatches=new Map(),walls=new Map();
+ house.scale.set(geometry.scaleX,1,geometry.scaleZ);
+ let roomSection;
  const boards=woodGrain(851,'#dfb187','#83573d'),beams=woodGrain(817,'#bd8963','#64412a');
- const timber=material('#a0724c',{map:beams,bumpMap:beams,bumpScale:.018});
- const warm=material(upgraded?'#d3a16c':'#b79572',{map:boards,bumpMap:boards,bumpScale:.012});
+ const timber=material(estate?'#6b574d':'#a0724c',{map:beams,bumpMap:beams,bumpScale:.018});
+ const warm=material(estate?'#c89e76':upgraded?'#d3a16c':'#b79572',{map:boards,bumpMap:boards,bumpScale:.012});
  const pale=material(upgraded?'#fae5b9':'#d6be98',{map:boards});
- const stepStone=material('#9c9687',{flatShading:true}),mortar=material('#b4a894');
+ const stepStone=material(estate?'#8f8e93':'#9c9687',{flatShading:true}),mortar=material(estate?'#c4bdb4':'#b4a894');
  const dark=material('#43352e'),iron=material('#4f4b43',{metalness:.28});
- const roofColors=manor?['#258393','#36748f','#42a1b0','#285d78']:
+ const roofColors=estate?['#43586d','#516984','#5b6485','#374961']:manor?['#258393','#36748f','#42a1b0','#285d78']:
   upgraded?['#73472f','#9c6340','#af7647','#835d41']:['#594f3e','#6c5d47'];
  const roof=roofColors.map(color=>material(color,{map:boards,bumpMap:boards,bumpScale:.025}));
  const lit=material('#ffcf80',{emissive:'#dc7431',emissiveIntensity:.38});
  const glass=material('#ffdf9f',{emissive:'#de974c',emissiveIntensity:.18});
  glass.name=lit.name='Cottage lights';
- const sash=material('#65452f');
+ const sash=material(estate?'#3f4862':manor?'#35666c':'#65452f');
  const copper=material('#e1b662',{metalness:.44,roughness:.46});
+ const panels=material(estate?'#42506a':manor?'#2e666b':'#986144',{map:beams});
+ const skyGlass=material(estate?'#9ab7e6':manor?'#7ec6bd':'#acd4cf',{emissive:'#5f9397',emissiveIntensity:.18,roughness:.48});
  function add(finish,shape,x,y,z,angle=0){
+  if(!shape.index)shape.setIndex(Array.from({length:shape.attributes.position.count},(_,i)=>i));
   if(angle)shape.rotateZ(angle);
   shape.translate(x,y,z);
   let batch=positions;
   if(cutaway){
    // Retain the near wall as a removable group, including its window, trim
    // and medals. Relative depths also preserve the plank layers on Canvas2D.
-   const section=y<=houseEntry.floor?'foundation':y<houseEntry.floor+.024?'floor':z<-.82?'back':'left';
+   const section=roomSection??(y<=houseEntry.floor?'foundation':y<houseEntry.floor+.024?'floor':z<-.82?'back':'left');
    const depth=section==='back'?z:section==='left'?x:y;
-   const order=section==='foundation'?-15+y:section==='floor'?-9:-5+Math.round(depth*50)/50;
+   const order=section==='foundation'?-15+y:section==='floor'?-9+y:-5+Math.round(depth*50)/50;
    const key=section+'/'+order;
    let entry=cutawayBatches.get(key);
    if(!entry){
@@ -570,7 +588,6 @@ export function makeHouse(level=1,{cutaway=false}={}){
    pieces.forEach(piece=>piece.dispose());
   }
  }
- const {width,depth}=houseSize;
  const {front:doorZ,width:doorWidth,height:doorHeight,floor}=houseEntry;
  const doorTop=floor+doorHeight,wallTop=1.709,pierWidth=(2.77-doorWidth)/2;
  block(stepStone,0,-.10,0,width,.35,depth);
@@ -604,46 +621,98 @@ export function makeHouse(level=1,{cutaway=false}={}){
  }
  block(stepStone,0,.103,1.34,doorWidth+.19,.12,.43);
  block(mortar,0,.042,1.46,doorWidth+.32,.076,.40);
- if(cutaway){
-  // The room uses the outdoor house's foundation, porch, back wall and far side.
-  // Expose their inside faces and leave a clear sight line to every furniture cell.
-  block(timber,-1.30,.971,1.14,.20,1.68,.22);
-  for(const y of [.255,1.64]){
-   block(timber,.01,y,-1.023,2.66,.108,.058);
-   block(timber,-1.183,y,-.02,.059,.108,2.31);
+ function rearWindow(interior){
+  const x=manor?0:-.47,y=manor?1.15:1.10,w=estate?1.64:manor?1.50:upgraded?.96:.73;
+  const face=distance=>interior?-1.016+distance:-1.255-distance;
+  const pane=interior?skyGlass:glass;
+  if(estate){
+   for(const side of [-1,1]){
+    const center=x+side*.435,base=y-.26;
+    function archPane(finish,width,height,offset){
+     const shape=arch(width,height,.022);
+     if(!interior)shape.rotateY(Math.PI);
+     add(finish,shape,center,base,face(offset));
+    }
+    archPane(timber,.78,.72,0);archPane(sash,.68,.64,.036);archPane(pane,.57,.564,.062);
+    block(sash,center,base+.28,face(.104),.024,.51,.028);
+    block(copper,center,base+.25,face(.104),.54,.026,.024);
+   }
+   block(timber,x,y-.31,face(.075),w+.19,.07,.18);
+   return;
   }
-  const floorBoards=[0xa37854,0xac815d,0xb08761,0x9c7454,0xb58c67].map(color=>material(color,{map:boards}));
-  const grain=randomFor(777);
-  for(let row=0;row<12;row++){
-   const z=-1.0875+.195*row,joint=(row%2?.42:-.55)+(grain()-.5)*.30;
+  block(timber,x,y,face(0),w+.10,.62,.085);
+  block(pane,x,y,face(.056),w,.51,.025);
+  block(sash,x,y,face(.078),.03,.51,.024);
+  block(sash,x,y+.02,face(.079),w,.029,.026);
+  if(upgraded)for(const side of [-1,1])block(sash,x+side*w*.27,y,face(.079),.023,.51,.026);
+  block(manor?panels:warm,x,.792,face(.087),w+.15,.068,.16);
+ }
+ if(cutaway){
+  block(timber,-1.30,.971,1.14,.20,1.68,.22);
+  roomSection='floor';
+  const floorColors=estate?[0x826957,0x917563,0xa08571,0x796455]:
+   manor?[0x937352,0xa4835b,0xb18d6c,0x8f6c4e]:[0xa37854,0xac815d,0xb08761,0x9c7454,0xb58c67];
+  const floorBoards=floorColors.map(color=>material(color,{map:boards}));
+  const grain=randomFor(777),rowCount=geometry.level===1?10:12,rowDepth=2.34/rowCount;
+  for(let row=0;row<rowCount;row++){
+   const z=-1.185+(row+.5)*rowDepth,joint=(row%2?.42:-.55)+(grain()-.5)*.30;
    for(const [from,to] of [[-1.406,joint],[joint,1.406]]){
-    block(floorBoards[Math.floor(grain()*floorBoards.length)],(from+to)/2,floor+.019,z,to-from-.009,.038,.190);
+    block(floorBoards[Math.floor(grain()*floorBoards.length)],(from+to)/2,floor+.019,z,to-from-.009,.038,rowDepth-.005);
    }
   }
-  const skyGlass=material(manor?'#7ec6bd':'#acd4cf',{emissive:'#5f9397',emissiveIntensity:.18,roughness:.48});
-  const w=upgraded?.96:.73,x=-.45,y=1.10;
-  block(timber,x,y,-1.005,w+.10,.62,.085);
-  block(skyGlass,x,y,-.955,w,.51,.025);
-  block(sash,x,y,-.935,.030,.51,.024);
-  block(sash,x,y+.02,-.934,w,.029,.026);
-  block(warm,x,.792,-.927,w+.15,.068,.16);
-  if(upgraded)for(const side of [-1,1])block(sash,x+side*w*.27,y,-.933,.023,.51,.026);
-  // A framed eight-point level medal gives the back wall a GD detail at room scale.
-  block(timber,.66,1.13,-1.013,.427,.457,.076);
-  block(manor?skyGlass:dark,.66,1.13,-.966,.362,.391,.026);
-  const medal=upgraded?copper:pale;
-  block(medal,.66,1.14,-.943,.134,.134,.027,Math.PI/4);
-  block(medal,.66,1.14,-.94,.110,.110,.027);
-  block(sash,.66,1.005,-.947,.119,.016,.011);
+  if(manor){
+   // A narrow inlay ties the flooring to the roof palette without taking furniture space.
+   for(const x of [-1.06,1.06]){
+    block(panels,x,floor+.038,-.025,.038,.004,2.14);
+    if(estate)block(copper,x*.958,floor+.038,-.025,.015,.004,2.05);
+   }
+   for(const z of [-1.065,1.015])block(panels,0,floor+.038,z,2.15,.004,.032);
+  }
+  roomSection='back';
+  for(const y of [.255,1.64])block(timber,.01,y,-1.023,2.66,.108,.058);
+  rearWindow(true);
+  if(manor){
+   block(panels,0,.425,-1.021,2.34,.27,.048);
+   for(const x of [-.88,0,.88])block(timber,x,.426,-.986,.042,.27,.028);
+   block(timber,0,.595,-.985,2.45,.067,.071);
+   for(const x of [-1.003,1.003]){
+    block(timber,x,1.075,-.984,.125,.295,.079);
+    block(copper,x,.982,-.909,.088,.082,.118);
+    block(lit,x,1.057,-.907,.066,.099,.062);
+    block(iron,x,1.133,-.909,.105,.047,.120);
+   }
+  }else{
+   block(timber,.66,1.13,-1.013,.427,.457,.076);
+   block(dark,.66,1.13,-.966,.362,.391,.026);
+   const medal=upgraded?copper:pale;
+   block(medal,.66,1.14,-.943,.134,.134,.027,Math.PI/4);
+   block(medal,.66,1.14,-.94,.110,.110,.027);
+   block(sash,.66,1.005,-.947,.119,.016,.011);
+  }
+  roomSection='left';
+  for(const y of [.255,1.64])block(timber,-1.183,y,-.02,.059,.108,2.31);
   if(upgraded){
-   const rail=manor?material('#2b6869',{map:boards}):warm;
-   for(const z of [-.76,-.22,.32,.86])block(rail,-1.182,.55,z,.047,.40,.45);
-   block(timber,-1.147,.772,.005,.088,.057,2.26);
+   for(const z of [-.76,-.22,.32,.86])block(panels,-1.182,.53,z,.047,.36,.45);
+   block(timber,-1.147,.745,.005,.088,.057,2.26);
+   block(timber,-1.188,1.12,-.52,.079,.56,.61);
+   block(skyGlass,-1.139,1.12,-.52,.028,.416,.458);
+   block(sash,-1.116,1.12,-.52,.022,.421,.039);
+   block(sash,-1.116,1.12,-.52,.022,.026,.458);
+   block(timber,-1.153,.845,-.52,.151,.069,.68);
+  }
+  if(manor){
+   const tapestry=material(estate?'#69658f':'#448485',{roughness:1});
+   block(copper,-1.173,1.45,.29,.076,.044,.71);
+   block(tapestry,-1.142,1.178,.29,.025,.50,.52);
+   block(copper,-1.125,.949,.29,.018,.027,.52);
+   const badge=new THREE.BoxGeometry(.16,.16,.02);badge.rotateZ(Math.PI/4);badge.rotateY(Math.PI/2);
+   add(copper,badge,-1.115,1.212,.29);
   }
   finishWalls();
   return house;
  }
- const ridge=manor?3.06:upgraded?2.80:2.50,rise=ridge-1.66,slope=rise/1.53;
+ rearWindow(false);
+ const ridge=estate?3.22:manor?3.06:upgraded?2.80:2.50,rise=ridge-1.66,slope=rise/1.53;
  function gable(z,back){
   const vertices=[-1.39,0,0,1.39,0,0,0,rise,0];
   const geo=new THREE.BufferGeometry();
@@ -725,7 +794,23 @@ export function makeHouse(level=1,{cutaway=false}={}){
   block(teal,0,1.697,1.306,1.55,.09,.45);
   block(trim,0,1.66,1.52,1.58,.08,.075);
   block(trim,0,3.265,.14,.075,.39,.079);
-  block(copper,0,3.53,.14,.19,.19,.19,Math.PI/4);
+  block(copper,0,estate?3.73:3.53,.14,.19,.19,.19,Math.PI/4);
+  if(estate){
+   for(const side of [-1,1]){
+    const x=side*1.29;
+    block(mortar,x,.47,1.19,.31,.65,.21);
+    for(const y of [.36,.58,.78])block(stepStone,x,y,1.28,.326,.034,.170);
+    block(stepStone,x,.797,1.2,.37,.095,.25);
+    block(panels,side*1.22,1.364,1.31,.184,.29,.023);
+    block(copper,side*1.22,1.36,1.327,.081,.081,.027,Math.PI/4);
+   }
+   for(const z of [-.82,-.28,.26,.80])for(const side of [-1,1]){
+    block(stepStone,side*1.398,.38,z,.09,.33,.52);
+    block(mortar,side*1.43,.55,z,.09,.035,.52);
+   }
+   block(trim,0,3.5,.14,.075,.39,.079);
+   block(panels,0,1.73,1.41,1.58,.095,.38);
+  }
  }
  finishWalls();
  const door=new THREE.Group(),leafWidth=doorWidth-.052,leafHeight=doorHeight-.035;

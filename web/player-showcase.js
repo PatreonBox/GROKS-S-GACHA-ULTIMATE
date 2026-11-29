@@ -5,7 +5,7 @@ import {moveArt} from './combat-arts.js';
 import {cubeCatalog,equippedCube} from './cube-catalog.js';
 import {ico} from './icons.js';
 import {buildingSpecs,campfireKind,forgePlan,gemMine,houseStars,kingdomDaylight} from './kingdom-rules.js';
-import {spikeKind,spikePlan} from './kingdom-defences.js';
+import {spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
 import {serialBadge} from './card-serials.js';
 
@@ -78,7 +78,7 @@ export async function visitKingdom(root,plot,alias){
   const upgrading=tower?construction:building?.upgradeEndsAt;
   const mine=building?.kind==='gem-mine';
   const extras=building?.kind==='forge'?' · '+forgePlan(building,clock()).rate+' Mana/s':
-   mine?' · 1 gem every '+gemMine.interval/60_000+' min':building?.kind===spikeKind?' · '+spikePlan(building).damage+' damage per shot':'';
+   mine?' · 1 gem every '+gemMine.interval/60_000+' min':building?.kind===spikeKind?' · '+spikePlan(building).damage+' damage per shot · +'+number.format(spikeStars(building.level))+' Kingdom rating':'';
   const status=upgrading?' · Upgrading to Level '+(tower?(construction.level??2):(building.upgradeLevel??2)):'';
   selection.textContent=name(id)+(tower||building&&!mine?' · Level '+(tower?towerLevel:building.level):'')+extras+status;
   world.select(id);
@@ -109,7 +109,8 @@ export async function visitKingdom(root,plot,alias){
    building.level=building.upgradeLevel??2;
    delete building.upgrade;delete building.upgradeEndsAt;
    delete building.upgradeLevel;
-   if(building.kind==='house')stars=Math.min(5,Math.round((stars+houseStars(building.level)-houseStars(previous))*100)/100);
+   const ratingFor=building.kind==='house'?houseStars:building.kind===spikeKind?spikeStars:null;
+   if(ratingFor)stars=Math.min(5,Math.round((stars+ratingFor(building.level)-ratingFor(previous))*100)/100);
    changed=true;
   }
   if(changed)paint();

@@ -2,7 +2,7 @@ import {ico} from './icons.js';
 
 export const remixTracks={
  tidal:'Tidal Wave soundtrack excerpt',
- limbo:'LIMBO soundtrack excerpt',
+ limbo:'Isolation · NightHawk22',
  'speed-of-light':'At the Speed of Light · Dimrain47',
  'ricochet-love':'Ricochet Love · Waterflame',
  'golden-haze':'Golden Haze (Prev) · Detious',
@@ -29,79 +29,88 @@ export function remixMusicCredit(track,levelId){
  const title=remixTracks[track];
  const id=sourceIds[track];
  const link=(href,label)=>'<a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
- if(!title)return original?'<p class="runner-track">Original soundtrack · '+link(original[1],original[0])+'</p>':'';
+ if(!title)return original?'<p class="runner-track">Listen to the original soundtrack · '+link(original[1],original[0])+'</p>':'';
  const license=track==='golden-haze'||track==='ricochet-love'
   ?' · '+link('https://creativecommons.org/licenses/by-nc-sa/3.0/','CC BY-NC-SA 3.0'):
   ['speed-of-light','epilogue','carnivores'].includes(track)?' · '+link('https://creativecommons.org/licenses/by-nc/3.0/','CC BY-NC 3.0'):
    track==='reverie'?' · '+link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0'):'';
- const label=id?link(newgrounds(id),title)+' · Excerpt':track==='limbo'&&original?
-  title+' · '+link(original[1],'Original: '+original[0]):title;
- return '<p class="runner-track">♫ '+label+license+'</p>';
+ const credit=track==='limbo'&&original?link(original[1],title)+' · Finale excerpt':
+  id?link(newgrounds(id),title)+' · Excerpt':title;
+ return '<p class="runner-track">♫ '+credit+license+'<span data-track-status role="status"></span></p>';
 }
 
 export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=false}={}){
  if(!Object.hasOwn(remixTracks,track))return null;
- const player=new Audio(remixTrackSource(track));
- const volume=continuous?.56:.48;
- player.preload='auto';player.volume=volume;player.loop=loop;
- let enabled=true,retry=false,request=0;
+ const src=remixTrackSource(track),volume=continuous?.56:.48;
+ const status=button.closest('.runner-bar')?.querySelector('[data-track-status]');
+ let enabled=true,failed=false,pending=false,closed=false,request=0;
+ let startedAt=null,offset=0,stopCue=null;
  try{enabled=localStorage.getItem('gdlb.arcadeMusic')!=='off'}catch{}
  const audible=()=>enabled&&sound.enabled;
+ const position=()=>offset+(startedAt===null?0:Math.max(0,performance.now()-startedAt)/1000);
+ sound.preloadLevelMusic(src);
  function sync(){
-  const playing=audible()&&!retry;
+  const active=audible()&&!failed;
   button.disabled=!sound.enabled;
-  button.setAttribute('aria-pressed',String(playing));
-  button.title=!sound.enabled?'Enable game sound to hear the level music':retry?'Retry level music':
-   playing?'Mute level music':'Enable level music';
+  button.setAttribute('aria-pressed',String(active));
+  button.title=!sound.enabled?'Enable game audio to hear '+remixTracks[track]:
+   failed?'Retry level music':active?'Mute level music':'Enable level music';
   button.setAttribute('aria-label',button.title);
-  button.innerHTML=ico(playing?'volume':'muted');
+  button.innerHTML=ico(active?'volume':'muted');
+  if(status)status.textContent=failed?' · Audio unavailable. Use the music button to retry.':'';
+ }
+ function stopPlayback(){
+  request++;pending=false;
+  stopCue?.();stopCue=null;
  }
  function play(){
-  if(document.hidden||!player.paused||player.ended)return;
-  const playing=++request;
-  player.play().then(()=>{
-   if(playing===request&&retry){retry=false;sync();}
-  }).catch(error=>{
-   if(playing===request&&error.name!=='AbortError'){retry=true;sync();}
-  });
+  if(closed||document.hidden||!audible()||pending||stopCue||startedAt===null)return;
+  const active=++request;
+  const ready=duration=>{
+   if(active!==request)return;
+   pending=false;
+   if(closed||document.hidden||!audible()||startedAt===null)return;
+   const seconds=position();
+   if(!loop&&duration&&seconds>=duration)return;
+   stopCue=duration?sound.playLevelMusic(src,seconds,{loop,volume}):null;
+   failed=!stopCue;
+   sync();
+  };
+  const duration=sound.prepareLevelMusic(src);
+  if(typeof duration==='number')ready(duration);
+  else{pending=true;duration.then(ready);}
  }
- function prime(){
-  player.currentTime=0;
-  player.volume=0;
-  player.muted=!audible();
+ function prime(){sound.prepareLevelMusic(src);}
+ function pause(){
+  if(startedAt!==null)offset=position();
+  startedAt=null;
+  stopPlayback();
+ }
+ function start({rewind=false,seek}={}){
+  if(rewind||Number.isFinite(seek)){pause();offset=Number.isFinite(seek)?Math.max(0,seek):0;}
+  if(closed||document.hidden)return;
+  startedAt??=performance.now();
   play();
  }
- function start({rewind=false}={}){
-  if(rewind)player.currentTime=0;
-  player.volume=volume;
-  if(continuous||audible())play();
- }
- function pause(){request++;player.pause();}
  function applySound(){
-  if(continuous){
-   player.muted=!audible();
-   if(isRunning())start();
-  }else if(audible()&&isRunning())start();
-  else pause();
+  if(!audible())stopPlayback();
+  else if(isRunning())play();
   sync();
  }
  button.onclick=()=>{
-  if(retry){
-   retry=false;
-   if(player.error)player.load();
-   applySound();
-   return;
+  if(failed)failed=false;
+  else{
+   enabled=!enabled;
+   try{localStorage.setItem('gdlb.arcadeMusic',enabled?'on':'off')}catch{}
   }
-  enabled=!enabled;
-  try{localStorage.setItem('gdlb.arcadeMusic',enabled?'on':'off')}catch{}
   applySound();
  };
  document.addEventListener('gdlb-game-sound',applySound);
  sync();
  return {
   prime,start,pause,
-  reset(){pause();player.currentTime=0},
-  close(){document.removeEventListener('gdlb-game-sound',applySound);pause();player.removeAttribute('src');player.load()}
+  reset(){pause();offset=0;},
+  close(){closed=true;pause();document.removeEventListener('gdlb-game-sound',applySound);}
  };
 }
 

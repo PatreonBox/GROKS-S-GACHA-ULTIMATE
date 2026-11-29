@@ -4,7 +4,7 @@ import {drillSprites} from './drill-sprites.js';
 import {arcadeSprites} from './minigame-guide.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
-import {drawWave,drawWaveTrail} from './remix-wave.js';
+import {drawWave,drawWaveTrail,drawWaveBurst} from './remix-wave.js';
 
 export const maxRunnerPlayerX=154;
 
@@ -306,13 +306,16 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    else{circle(ctx,x,o.y,14,'#401334','#ffc8eb',3);path(ctx,[[x-7,o.y+3],[x,o.y-5],[x+7,o.y+3]],null,'#fff6fa',2)}
   }
  }
- function actor(s,faded){
-  const trail=faded?s.trace:[...s.trace,[s.x,s.y]];
+ function actor(s,faded,wavePop,reduced){
   if(course.mode==='wave'){
-   drawWaveTrail(ctx,trail.map(([x,y])=>[drawX(x),y]),{skin,mini:s.mini,faded});
-   if(!faded)drawWave(ctx,{x:player,y:s.y,angle:s.angle,mini:s.mini,skin});
+   if(faded)drawWaveBurst(ctx,{x:player,y:s.y,age:wavePop,mini:s.mini,skin,reduced});
+   else{
+    drawWaveTrail(ctx,s.trace,{skin,mini:s.mini,scroll:s.x-player,tip:[s.x,s.y]});
+    drawWave(ctx,{x:player,y:s.y,angle:s.angle,mini:s.mini,skin});
+   }
    return;
   }
+  const trail=faded?s.trace:[...s.trace,[s.x,s.y]];
   ctx.lineJoin='round';ctx.lineCap='round';
   for(let i=1;i<trail.length;i++){
    const [ax,ay]=trail[i-1],[bx,by]=trail[i];
@@ -346,7 +349,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   }
   ctx.restore();
  }
- return function draw(s,{phase,particles,reduced,width,height}){
+ return function draw(s,{phase,particles,reduced,width,height,wavePop}){
   if(width!==W||height!==viewHeight){
    W=width;viewHeight=height;top=(height-H)*.49;player=Math.min(maxRunnerPlayerX,width*.23);
    sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,'#0b1021');sky.addColorStop(.73,'#181b32');sky.addColorStop(1,tint+'66');
@@ -364,7 +367,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   const clock=reduced?0:s.time;
   if(course.miniAt)portal(drawX(course.miniAt),126,'#ffa0fc',clock,miniPortal,16);
   if(!course.endless)portal(drawX(course.end),course.mode==='cube'?FLOOR-46:127,'#ffd58c',clock,exitPortal,19);
-  actor(s,phase==='lost');
+  actor(s,phase==='lost',wavePop,reduced);
   for(const p of particles){
    const a=clamp(p.life/p.max,0,1),x=drawX(p.x);ctx.globalAlpha=a;
    ctx.fillStyle=p.color;ctx.fillRect(x,p.y,p.size,p.size);

@@ -1,3 +1,4 @@
+import {houseGeometry} from '../web/kingdom-house-layout.js';
 import * as THREE from 'three';
 import {kingdomRenderer} from './kingdom-renderer.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -9,7 +10,7 @@ import {createBuildingPreview} from './building-preview.js';
 import {makeResourceBubble,makeManaForge} from './mana-forge-model.js';
 import {makeGemMine} from './gem-mine-model.js';
 import {makeSpikeProjectile,makeSpikeShooter,makeSpikeTarget} from './spike-shooter-model.js';
-import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgeStored,gemMinePlan,housePlan,kingdomBounds,kingdomDaylight,kingdomPhaseDuration,kingdomTrail,manaIcon,manorHeight,maxTrailPoints,plotTrees,visitorSlots,visitorWelcomeMs} from '../web/kingdom-rules.js';
+import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgeStored,gemMinePlan,housePlan,kingdomBounds,kingdomDaylight,kingdomPhaseDuration,kingdomTrail,manaIcon,maxTrailPoints,plotTrees,visitorSlots,visitorWelcomeMs} from '../web/kingdom-rules.js';
 import {spikeIcon,spikeKind,spikePlan} from '../web/kingdom-defences.js';
 import {kingdomNavigation} from './kingdom-navigation.js';
 import {createKingdomWalker} from './kingdom-walkers.js';
@@ -88,8 +89,8 @@ function release(root){
  parts.forEach(item=>item.dispose());
 }
 
-export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,onPlot,onCollect,onSpikeHit,onTrailDraw,onInteriorPick,onHouseEntry,onOccupancy}){
- const renderer=kingdomRenderer(canvas);
+export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,onPlot,onCollect,onSpikeHit,onTrailDraw,onInteriorPick,onHouseEntry,onOccupancy,onGraphicsChange}){
+ const renderer=kingdomRenderer(canvas,{onGraphicsChange});
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -118,15 +119,16 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  const spikeTexture=loader.load(spikeIcon);spikeTexture.colorSpace=THREE.SRGBColorSpace;
  const defences=[1,2,3,4].map(level=>makeSpikeShooter(level,spikeTexture));
  const fireModels=[1,2,3,4].map(level=>makeCampfire(level));
- const models={house:makeHouse(),forge:makeManaForge(),'gem-mine':makeGemMine(),[spikeKind]:defences[0],[campfireKind]:fireModels[0]};
+ const houseModels=[1,2,3,4].map(level=>makeHouse(level));
+ const models={house:houseModels[0],forge:makeManaForge(),'gem-mine':makeGemMine(),[spikeKind]:defences[0],[campfireKind]:fireModels[0]};
  let workstationPreview,interior,interiorActive=false;
  const playingResidents=new Map(),occupants=new Map(),buildingSites=new Map();
  const fireLights=Array.from({length:3},()=>{
   const light=new THREE.PointLight('#ffab55',0,9,1.55);
   scene.add(light);return light;
  });
- const improvedModels={house:makeHouse(2),forge:makeManaForge(2)},manor=makeHouse(3),windows=new Set();
- for(const model of [models.house,improvedModels.house,manor]){
+ const improvedModels={forge:makeManaForge(2)},windows=new Set();
+ for(const model of houseModels){
   model.traverse(part=>{if(part.material?.name==='Cottage lights')windows.add(part.material)});
  }
  function bubbleFor(path){
@@ -156,8 +158,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  });
  const ghostOutline=new THREE.LineBasicMaterial({color:'#d7ffbc',transparent:true,opacity:.98});
  const ghosts={};
- for(const [kind,model] of Object.entries(models)){
-  const ghost=model.clone(),{width,depth}=buildingSpecs[kind].size;
+ const ghostModels={...models,...Object.fromEntries(houseModels.slice(1).map((model,index)=>['house:'+(index+2),model]))};
+ for(const [kind,model] of Object.entries(ghostModels)){
+  const size=kind.startsWith('house:')?houseGeometry(Number(kind.slice(6))).size:buildingSpecs[kind].size;
+  const ghost=model.clone(),{width,depth}=size;
   ghost.traverse(part=>{if(part.isMesh){part.material=ghostFinish;part.castShadow=false;part.receiveShadow=false;part.renderOrder=3}});
   const foundation=new THREE.BoxGeometry(width,.035,depth),edges=new THREE.EdgesGeometry(foundation);
   foundation.dispose();
@@ -250,9 +254,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   setWorksite(construction,towerLevel);
   playingResidents.clear();
   for(const house of buildings)if(house.resident&&house.computer?.playing)playingResidents.set(house.resident,house.id);
-  const key=[landLevel,Boolean(construction),forestKey,JSON.stringify(trail),...buildings.map(item=>[item.id,item.x,item.z,item.rotation,item.resident].join(':'))].join('/');
+  const key=[landLevel,Boolean(construction),forestKey,JSON.stringify(trail),...buildings.map(item=>[item.id,item.x,item.z,item.rotation,item.level,item.resident].join(':'))].join('/');
   if(navKey!==key){
-   nav=kingdomNavigation(bounds,buildings,forest.map(tree=>[tree.x,tree.z]),construction);navKey=key;
+   const current=buildings.map(item=>(item.kind||'house')==='house'?{...item,level:housePlan(item,clock()).level}:item);
+   nav=kingdomNavigation(bounds,current,forest.map(tree=>[tree.x,tree.z]),construction);navKey=key;
    savedTrail=routeKingdomTrail(trail,nav,bounds);
    nav.trail=trail.follow?trailPatrol(savedTrail):null;
    trailDirty=true;
@@ -270,15 +275,16 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
    removePicker(structure.key);structures.delete(id);
   }
   for(const building of buildings){
-   const {id,x,z,rotation,kind='house'}=building,{size,height}=buildingSpecs[kind],key=kind+':'+id;
+   const {id,x,z,rotation,kind='house'}=building,key=kind+':'+id;
    const level=kind===spikeKind?spikePlan(building,clock()).level:
     kind==='house'?housePlan(building,clock()).level:kind===campfireKind?campfirePlan(building,clock()).level:building.level===2?2:1,existing=structures.get(id);
-   const tall=kind==='house'&&level===3?manorHeight:kind===campfireKind&&level>=3?(level===3?1.6:1.8):height;
+   const {size,height}=kind==='house'?houseGeometry(level):buildingSpecs[kind];
+   const tall=kind===campfireKind&&level>=3?(level===3?1.6:1.8):height;
    if(existing?.level===level&&existing.building.x===x&&existing.building.z===z&&existing.building.rotation===rotation){
     existing.building=building;continue;
    }
    if(testShot?.id===id)endTestShot();
-   const template=kind===spikeKind?defences[level-1]:kind===campfireKind?fireModels[level-1]:kind==='house'&&level===3?manor:(level===2&&improvedModels[kind])||models[kind];
+   const template=kind===spikeKind?defences[level-1]:kind===campfireKind?fireModels[level-1]:kind==='house'?houseModels[level-1]:(level===2&&improvedModels[kind])||models[kind];
    const model=template.clone(),floor=floorAt(building);
    model.position.set(x,floor,z);model.rotation.y=rotation*Math.PI/2;
    scene.add(model);
@@ -286,7 +292,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
    const fire=kind===campfireKind?campfireMotion(model):null;
    const base=resource||kind===spikeKind?productionBase(building,floor):null;
    if(base)scene.add(base);
-   const hit=existing?picked.get(key).mesh:hitBox(key,size.width,height,size.depth,Math.max(size.width,size.depth)/2+.34);
+   if(existing?.level!==level&&picked.has(key))removePicker(key);
+   const hit=picked.get(key)?.mesh??hitBox(key,size.width,height,size.depth,Math.max(size.width,size.depth)/2+.34);
    hit.position.copy(model.position);hit.position.y+=tall/2;hit.scale.y=tall/height;hit.rotation.y=model.rotation.y;
    if(existing){
     if(door&&existing.door)door.rotation.y=existing.door.rotation.y;
@@ -353,6 +360,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  const motion=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let selected='tower',hovered=null,build=null,preview=null,previewOpen=false;
  let frame=0,last=0,elapsed=0,inView=true,disposed=false,candidate=null;
+ const roomClickDistance=7;
  const fingers=new Set(),listeners=new AbortController(),signal=listeners.signal;
  const cameraMotion=kingdomCameraMotion(camera,controls,canvas,signal);
 
@@ -380,12 +388,13 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   build=next;
   grid.boundaries.material.opacity=build||trailMode ? .79 : .32;
   grid.tiles.visible=Boolean(build?.snap);
-  for(const [kind,ghost] of Object.entries(ghosts))ghost.visible=Boolean(build?.kind===kind&&build.spot);
+  const ghostKey=build?.kind==='house'&&build.level>1?'house:'+build.level:build?.kind;
+  for(const [kind,ghost] of Object.entries(ghosts))ghost.visible=Boolean(ghostKey===kind&&build.spot);
   canvas.dataset.building=String(Boolean(build));
   if(starting){hover(null);reset()}
   if(starting&&testShot)endTestShot();
   if(!build?.spot)return;
-  const ghost=ghosts[build.kind];
+  const ghost=ghosts[ghostKey];
   const {x,z,rotation}=build.spot;
   ghost.position.set(x,floorAt(build.spot)+.04,z);
   ghost.rotation.y=rotation*Math.PI/2;
@@ -486,7 +495,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   fingers.add(event.pointerId);hover(null);
  },{signal});
  canvas.addEventListener('pointermove',event=>{
-  if(interiorActive){if(candidate&&Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)>5)candidate=null;return;}
+  if(interiorActive){
+   if(candidate&&Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)>roomClickDistance)candidate=null;
+   return;
+  }
   if(trailMode){if(trailPointer===event.pointerId)recordTrail(event);return;}
   if(fingers.size){
    if(!candidate||Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)>5){
@@ -501,7 +513,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  canvas.addEventListener('pointerleave',()=>{if(trailMode)return;if(build)plot(null,false);else hover(null)},{signal});
  canvas.addEventListener('pointerup',event=>{
   if(interiorActive){
-   if(candidate?.id===event.pointerId&&Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)<=6)onInteriorPick?.(pickInterior(event));
+   if(candidate?.id===event.pointerId&&Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)<=roomClickDistance)onInteriorPick?.(pickInterior(event));
    fingers.delete(event.pointerId);candidate=null;return;
   }
   if(trailMode){
@@ -568,16 +580,16 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   const view=canvas.getBoundingClientRect();
   return {x:view.left+(point.x+1)*view.width*.5,y:view.top+(1-point.y)*view.height*.5};
  }
- function burstAt(point,celebration=false){
+ function burstAt(point,celebration=false,impact=false){
   if(motion)return;
-  const group=new THREE.Group(),color=celebration?'#ffe286':'#87efff',reach=celebration?2.8:1.2;
+  const group=new THREE.Group(),color=celebration?'#ffe286':'#87efff',reach=celebration?2.8:impact?2.32:1.2;
   const ring=new THREE.Mesh(new THREE.RingGeometry(.91,1,32),
    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.94,depthWrite:false,side:THREE.DoubleSide}));
-  const geometry=new THREE.OctahedronGeometry(.084),bright=new THREE.MeshBasicMaterial({color});
+  const geometry=new THREE.OctahedronGeometry(impact?.125:.084),bright=new THREE.MeshBasicMaterial({color});
   const pale=new THREE.MeshBasicMaterial({color:celebration?'#f6b3ff':'#d9ffff'});
-  const sparks=Array.from({length:celebration?20:13},(_,i)=>new THREE.Mesh(geometry,i%2?bright:pale));
+  const sparks=Array.from({length:celebration||impact?20:13},(_,i)=>new THREE.Mesh(geometry,i%2?bright:pale));
   group.add(ring,...sparks);group.position.copy(point);scene.add(group);
-  bursts.push({group,ring,sparks,reach,duration:celebration ? .82 : .43,start:elapsed});
+  bursts.push({group,ring,sparks,reach,duration:celebration?.82:impact?.63:.43,start:elapsed});
  }
  function popProduction(id){
   const point=productionPoint(id);
@@ -607,15 +619,16 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
  }
  function fireSpike(id){
   const structure=structures.get(id),building=structure?.building;
-  if(building?.kind!==spikeKind||build||testShot)return false;
+  if(building?.kind!==spikeKind||build||testShot||building.upgrade)return false;
   const model=structure.model,barrel=model.getObjectByName('spike-barrel');
   const start=model.localToWorld(new THREE.Vector3(0,1.19,1.20));
-  const goal=model.localToWorld(new THREE.Vector3(0,1.19,4.1));
+  const goal=model.localToWorld(new THREE.Vector3(0,1.19,6.25));
   goal.y=Math.max(start.y,groundHeight(goal.x,goal.z)+1.08);
   const damage=spikePlan(building,clock()).damage,focus=shotFocus(start,goal),lead=focus&&!motion?.23:0;
   testShot={id,barrel,start,goal,damage,focus,lead,at:elapsed,hit:false};
-  projectile.position.copy(start);projectile.visible=!lead;
-  testTarget.position.copy(goal);testTarget.visible=true;
+  projectile.position.copy(start);projectile.scale.setScalar(1.5);projectile.visible=!lead;
+  if(!lead)burstAt(start,false,true);
+  testTarget.position.copy(goal);testTarget.scale.setScalar(1.35);testTarget.visible=true;
   return true;
  }
  function animateSpike(){
@@ -627,13 +640,14 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
    testTarget.quaternion.copy(camera.quaternion);
    if(ratio<1)return;
    testShot.focus=null;
+   if(lead)burstAt(start,false,true);
   }
   const time=Math.max(0,age-lead);
-  const progress=clamp(time/.34,0,1);
+  const flight=.45,progress=clamp(time/flight,0,1);
   const recoil=motion?0:Math.max(0,1-time/.29)**2;
   barrel.position.z=-.23*recoil;barrel.rotation.x=-.14*recoil;
   testTarget.quaternion.copy(camera.quaternion);
-  testTarget.scale.setScalar(time<.34?.85+progress*.15:Math.max(.02,1-(time-.34)/.46));
+  testTarget.scale.setScalar(time<flight?1.18+progress*.28:Math.max(.02,1.46-(time-flight)*3.25));
   if(!testShot.hit){
    projectile.visible=true;
    projectile.position.lerpVectors(start,goal,progress);
@@ -647,10 +661,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
    projectile.quaternion.setFromRotationMatrix(spikeBasis.makeBasis(spikeSide,spikeDirection,spikeFacing));
    if(progress===1){
     testShot.hit=true;projectile.visible=false;
-    burstAt(goal);onSpikeHit?.(id,damage);
+    burstAt(goal,false,true);onSpikeHit?.(id,damage);
    }
   }
-  if(time>=.8)endTestShot();
+  if(time>=1.0)endTestShot();
  }
  function animateProduction(now){
   for(const {bubble,building,model,resource} of structures.values()){
@@ -806,7 +820,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   cancelAnimationFrame(frame);
   size.disconnect();viewport.disconnect();listeners.abort();controls.dispose();
   preview?.dispose();interior?.dispose();if(workstationPreview)release(workstationPreview);
-  scene.add(...Object.values(models),...Object.values(improvedModels),manor,...fireModels,...defences,...Object.values(resources).map(resource=>resource.bubble));
+  scene.add(...Object.values(models),...Object.values(improvedModels),...houseModels,...fireModels,...defences,...Object.values(resources).map(resource=>resource.bubble));
   release(scene);foundationMaterial.dispose();
   sun.shadow.dispose();
   renderer.dispose();renderer.forceContextLoss?.();

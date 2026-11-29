@@ -1,4 +1,5 @@
 import {createGeometry,rendererFor,viewMatrix,rgba} from './scene-gl.js';
+import {updateGraphicsNotice} from './graphics-view.js';
 import {moveArts} from './combat-arts.js';
 import {paintArmyCast} from './combat-scene.js';
 
@@ -250,17 +251,19 @@ function burst(g,fx,time){
 
 export function createArmyWorld(container,coverSource){
  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
- const draw=rendererFor(canvas);
+ const graphicsNotice=document.createElement('p');
+ graphicsNotice.className='scene-graphics-note';graphicsNotice.setAttribute('role','status');
+ const draw=rendererFor(canvas,{onGraphicsChange(state){updateGraphicsNotice(graphicsNotice,state);}});
  if(!draw)return null;
- draw.canvas.className='army-canvas';container.prepend(draw.canvas);
+ draw.canvas.className='army-canvas';container.prepend(draw.canvas,graphicsNotice);
+ updateGraphicsNotice(graphicsNotice,draw.graphicsState);
  const floor=createGeometry(),cards=createGeometry(),effects=createGeometry(),images=new Map(),labels=new Map();
  let mapKey='',projection,viewWidth=0,viewHeight=0,cameraStamp='',rotation;
  const targets=new Map();
- const software=draw.kind==='software';
  const load=src=>{
   if(images.has(src))return images.get(src);
   const img=new Image();
-  if(!software&&new URL(src,location.href).origin!==location.origin)img.crossOrigin='anonymous';
+  if(new URL(src,location.href).origin!==location.origin)img.crossOrigin='anonymous';
   img.src=src;
   if(images.size>=72)images.delete(images.keys().next().value);
   images.set(src,img);return img;
@@ -290,7 +293,8 @@ export function createArmyWorld(container,coverSource){
   if(mapKey!==terrain){arenaGeometry(floor,map,backdrop);mapKey=terrain}
   const width=container.clientWidth,height=container.clientHeight;
   if(!width||!height)return;
-  const {yaw,pitch,zoom}=view,stamp=[width,height,yaw,pitch,zoom,view.x,view.y].join('|');
+  const software=draw.kind==='software';
+  const {yaw,pitch,zoom}=view,stamp=[width,height,yaw,pitch,zoom,view.x,view.y,draw.kind].join('|');
   if(cameraStamp!==stamp){
    viewWidth=width;viewHeight=height;cameraStamp=stamp;
    const dpr=software?Math.min(.94,680/width):Math.min(1.75,window.devicePixelRatio||1);
@@ -324,6 +328,6 @@ export function createArmyWorld(container,coverSource){
   for(const fx of bursts)burst(effects,fx,time);
   draw.render(projection,[floor,cards,effects],undefined,software?floor:null);
  }
- return {render,prepare,software,cardAt,locate:unit=>targets.get(unit),project,
-  dispose(){draw.dispose();draw.canvas.remove();images.clear();labels.clear();targets.clear()}};
+ return {render,prepare,get software(){return draw.kind==='software';},cardAt,locate:unit=>targets.get(unit),project,
+  dispose(){draw.dispose();draw.canvas.remove();graphicsNotice.remove();images.clear();labels.clear();targets.clear()}};
 }

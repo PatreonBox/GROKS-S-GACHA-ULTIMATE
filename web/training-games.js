@@ -152,13 +152,14 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  async function start(){
   if(!canvas||!['ready','done'].includes(phase))return;
-  phase='starting';actions.replaceChildren();sound.prepareGame();sound.prepareGame('gdDeath');
+  phase='starting';actions.replaceChildren();
+  sound.playGameStart({level:.62});sound.prepareGame();sound.prepareGame('gdDeath');
   try{
    const started=await onStart();
    token=started.token;
    if(!dialog.open){await onFinish(token,{ticks:0,trace:[]});return}
    ticks=0;trace=[];recordedAxis=0;verified=0;checkpoint=null;pendingProof=null;retryAt=0;
-   run=makeDrill(kind,seededRandom(started.seed));flashAt=-Infinity;render();sound.play('telegraph');play();
+   run=makeDrill(kind,seededRandom(started.seed));flashAt=-Infinity;render();play();
    if(guide.open)pause();
   }catch(e){if(dialog.open){phase='ready';label.textContent=e.message;button('Try again',start)}}
  }

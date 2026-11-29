@@ -215,6 +215,10 @@ function circleTouches(poly,x,y,r){
  }
  return inside;
 }
+export function runnerWaveVelocity(course,held,mini){
+ const oldMini=mini&&!(course.waveVersion>=remixPhysicsVersion);
+ return oldMini?waveRise(course.speed,held)*(course.legacy?1.19:1.37):waveRise(course.speed,held,mini);
+}
 export function advanceRunner(s,course,remix,dt){
  const beforeX=s.x,beforeY=s.y;
  s.time+=dt;s.x+=course.speed*dt;s.event=null;
@@ -240,10 +244,7 @@ export function advanceRunner(s,course,remix,dt){
   }else{s.ground=false;s.angle+=s.vy<0?dt*6.9:dt*5.4}
   s.radius=CUBE_RADIUS;
  }else{
-  if(course.mode==='wave'){
-   s.vy=s.mini&&!(course.waveVersion>=remixPhysicsVersion)?
-    waveRise(course.speed,s.held)*(course.legacy?1.19:1.37):waveRise(course.speed,s.held,s.mini);
-  }
+  if(course.mode==='wave')s.vy=runnerWaveVelocity(course,s.held,s.mini);
   else s.vy=clamp(s.vy+(s.held?(course.legacy?-920:-890):730)*dt,-225,235);
   s.y+=s.vy*dt;
   const angle=Math.atan2(s.vy,course.speed);

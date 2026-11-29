@@ -1,20 +1,93 @@
 import * as THREE from 'three';
 import {Projector} from 'three/addons/renderers/Projector.js';
+import {graphicsLayer} from '../web/graphics-view.js';
 
 // Both renderers use the same camera, transforms and raycast targets. Dropping
 // small scenery details on the CPU keeps placement and resident picks aligned.
 export function kingdomRenderer(canvas,options={}){
  const attributes={alpha:Boolean(options.alpha),antialias:true,depth:true,stencil:false,powerPreference:'low-power'};
- const context=canvas.getContext('webgl2',attributes);
- if(context){
-  const renderer=new THREE.WebGLRenderer({canvas,context,...attributes});
-  canvas.dataset.renderer='webgl';
-  return renderer;
+ let graphics;
+ function report(state,mode){
+  if(state===graphics)return;
+  graphics=state;
+  canvas.dataset.renderer=mode;
+  options.onGraphicsChange?.(state);
  }
- const ctx=canvas.getContext('2d',{alpha:attributes.alpha});
- if(!ctx)throw Error('This browser could not create a drawing surface for the Kingdom.');
- canvas.dataset.renderer='software';
- return canvasRenderer(canvas,ctx);
+ const context=drawingContext(canvas,'webgl2',attributes);
+ let hardware;
+ if(context&&!context.isContextLost()){
+  try{hardware=new THREE.WebGLRenderer({canvas,context,...attributes});}catch{/* A valid 2D surface still supports the same controls. */}
+ }
+ if(!hardware){
+  const direct=drawingContext(canvas,'2d',{alpha:attributes.alpha});
+  const layer=direct?null:graphicsLayer(canvas),surface=layer?.canvas||canvas;
+  const ctx=direct||drawingContext(surface,'2d',{alpha:attributes.alpha});
+  if(!ctx){report('unavailable','unavailable');throw Error('This browser could not create a drawing surface for the Kingdom.');}
+  const software=canvasRenderer(surface,ctx),dispose=software.dispose,draw=software.render;
+  software.render=(scene,camera)=>{layer?.show();draw(scene,camera);};
+  software.dispose=()=>{layer?.hide();dispose();};
+  report('software','software');
+  return software;
+ }
+
+ const draw=hardware.render.bind(hardware),setSize=hardware.setSize.bind(hardware);
+ const setRatio=hardware.setPixelRatio.bind(hardware),dispose=hardware.dispose.bind(hardware);
+ let layer,fallback,lastScene,lastCamera,width=canvas.width,height=canvas.height,ratio=1,closed=false;
+ function contextLost(event){
+  event?.preventDefault();
+  if(closed||graphics!=='webgl')return;
+  layer=graphicsLayer(canvas);
+  const ctx=drawingContext(layer.canvas,'2d',{alpha:attributes.alpha});
+  if(!ctx){layer=null;report('unavailable','unavailable');return;}
+  fallback=canvasRenderer(layer.canvas,ctx);
+  fallback.setPixelRatio(ratio);
+  fallback.setSize(width,height);
+  hardware.software=true;
+  report('recovering','software');
+  if(event&&lastScene&&!canvas.ownerDocument.hidden&&canvas.clientWidth&&canvas.clientHeight){
+   layer.show();fallback.render(lastScene,lastCamera);
+  }
+ }
+ function contextRestored(){
+  if(closed)return;
+  hardware.software=false;
+  if(lastScene&&!canvas.ownerDocument.hidden&&canvas.clientWidth&&canvas.clientHeight)hardware.render(lastScene,lastCamera);
+ }
+ canvas.addEventListener('webglcontextlost',contextLost);
+ canvas.addEventListener('webglcontextrestored',contextRestored);
+ hardware.setSize=(w,h,updateStyle)=>{
+  width=w;height=h;setSize(w,h,updateStyle);
+  fallback?.setSize(w,h);
+ };
+ hardware.setPixelRatio=value=>{
+  ratio=value;fallback?.setPixelRatio(value);setRatio(value);
+ };
+ hardware.render=(scene,camera)=>{
+  if(closed)return;
+  lastScene=scene;lastCamera=camera;
+  if(context.isContextLost()){
+   contextLost();
+   if(fallback){layer.show();fallback.render(scene,camera);}
+   return;
+  }
+  draw(scene,camera);
+  if(graphics!=='webgl'){
+   fallback?.dispose();fallback=null;layer?.hide();layer=null;
+   hardware.software=false;report('webgl','webgl');
+  }
+ };
+ hardware.dispose=()=>{
+  closed=true;lastScene=null;lastCamera=null;
+  canvas.removeEventListener('webglcontextlost',contextLost);
+  canvas.removeEventListener('webglcontextrestored',contextRestored);
+  fallback?.dispose();layer?.hide();dispose();
+ };
+ report('webgl','webgl');
+ return hardware;
+}
+
+function drawingContext(canvas,mode,attributes){
+ try{return canvas.getContext(mode,attributes);}catch{return null;}
 }
 
 function mappedTriangle(ctx,img,uv,a,b,c){
@@ -91,6 +164,10 @@ function canvasRenderer(canvas,ctx){
   ctx.globalAlpha=1;
  }
  return {software:true,shadowMap:{},render,setPixelRatio(n){ratio=Math.min(n,1);},
-  setSize(w,h){const scale=Math.min(ratio,1000/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));},
+  setSize(w,h){
+   const scale=Math.min(ratio,1000/Math.max(1,w,h)),width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+   if(canvas.width!==width)canvas.width=width;
+   if(canvas.height!==height)canvas.height=height;
+  },
   dispose(){clockScreen.width=clockScreen.height=0;}};
 }

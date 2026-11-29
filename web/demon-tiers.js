@@ -18,7 +18,10 @@ const orderByName = new Intl.Collator('en', {sensitivity: 'base', numeric: true}
 export function readRoute(hash) {
   const [page, slug, detail] = hash.replace(/^#/, '').toLowerCase().split('/');
   if ((page==='leaderboard'||page==='battle')&&slug==='players')return {section:'leaderboard',tier:'players'};
-  if (page === 'battle') return {section:'battle',tier:['campaign','training','army','arcade'].includes(slug)?slug:'easy'};
+  if (page === 'battle') {
+   const mode=slug==='easy'?'arena':slug;
+   return {section:'battle',tier:['arena','training','army','arcade'].includes(mode)?mode:'campaign'};
+  }
   if (page === 'kingdom') return {section:'kingdom',tier:'kingdom'};
   if (page === 'progression') return {section:'progression',tier:slug==='achievements'?'achievements':'progression'};
   if (page === 'trading') {

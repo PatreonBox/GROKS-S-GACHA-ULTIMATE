@@ -1,4 +1,5 @@
 import {softwareRendererFor} from './scene-software.js';
+import {graphicsLayer} from './graphics-view.js';
 
 /* Small WebGL triangle renderer for the arena and the training playfields. */
 const TAU=2*Math.PI,stride=9;
@@ -279,6 +280,62 @@ function webGLRendererFor(canvas){
  return {canvas,kind:'webgl',render,imageTexture,dispose};
 }
 
-export function rendererFor(canvas){
- return webGLRendererFor(canvas)||softwareRendererFor(canvas);
+export function rendererFor(canvas,{onGraphicsChange}={}){
+ let renderer=webGLRendererFor(canvas)||softwareRendererFor(canvas);
+ if(!renderer)return null;
+ const surface=renderer.canvas;
+ let layer,closed=false,state=renderer.kind;
+ function report(next){
+  if(state===next)return;
+  state=next;surface.dataset.renderer=renderer?.kind||'unavailable';
+  onGraphicsChange?.(state);
+ }
+ function lost(event){
+  event.preventDefault();
+  if(closed||renderer?.kind!=='webgl')return;
+  renderer.dispose();
+  layer?.hide();layer=graphicsLayer(surface);
+  renderer=softwareRendererFor(layer.canvas);
+  report(renderer?'recovering':'unavailable');
+ }
+ function restored(){
+  if(closed||state==='webgl')return;
+  const restored=webGLRendererFor(surface);
+  if(!restored){if(renderer)report('software');return;}
+  renderer?.dispose();
+  renderer=restored;
+  report('webgl');
+ }
+ if(renderer.kind==='webgl'){
+  surface.addEventListener('webglcontextlost',lost);
+  surface.addEventListener('webglcontextrestored',restored);
+ }
+ return {
+  canvas:surface,
+  get kind(){return renderer?.kind;},
+  get graphicsState(){return state;},
+  imageTexture(image){return renderer?.imageTexture(image);},
+  render(...args){
+   if(closed||!renderer)return false;
+   if(renderer.kind==='software'&&layer){
+    const {canvas}=renderer;
+    if(canvas.width!==surface.width)canvas.width=surface.width;
+    if(canvas.height!==surface.height)canvas.height=surface.height;
+    if(!renderer.render(...args))return false;
+    layer.show();
+    return true;
+   }
+   const drawn=renderer.render(...args);
+   if(drawn&&layer){layer.hide();layer=null;}
+   return drawn;
+  },
+  detach(){layer?.hide();surface.remove();},
+  dispose(releaseContext=false){
+   if(closed)return;
+   closed=true;
+   surface.removeEventListener('webglcontextlost',lost);
+   surface.removeEventListener('webglcontextrestored',restored);
+   layer?.hide();renderer?.dispose(releaseContext);
+  }
+ };
 }

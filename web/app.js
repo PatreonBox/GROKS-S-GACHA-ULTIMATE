@@ -124,7 +124,7 @@ function setSection(route){
  archiveRefresh.schedule();demonRefresh.schedule();
  const inArcade=['gacha','battle','kingdom','trading','progression'].includes(section);
  document.querySelector('.board').hidden=inArcade||playerRanks();
- const blocked=arcade.page(section==='battle'?(activeTier==='easy'?'battle':activeTier):inArcade?activeTier:null,selected);
+ const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,selected);
  guides.select(blocked||['trading','progression'].includes(section)?false:sectionGuideId(section,activeTier));
  if(inArcade||playerRanks()){serial++;queryAbort?.abort();return}
  $('sectiontag').textContent=isStarList()?'STAR LEVELS':section==='demons'?'DEMON LISTS':section==='saved'?'YOUR COLLECTION':'GEOMETRY DASH';

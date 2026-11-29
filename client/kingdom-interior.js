@@ -4,11 +4,11 @@ import {makeComputerConstruction} from './tower-construction.js';
 import {makeHouse} from './kingdom-model.js';
 import {makeResident} from './kingdom-cubes.js';
 import {makeKingdomComputer,animateKingdomComputer,computerSmashSeconds,computerDismountAt} from '../web/kingdom-computer-art.js';
-import {houseEntry} from '../web/kingdom-rules.js';
+import {houseGeometry,houseRoomCells} from '../web/kingdom-house-layout.js';
 
-const columns=3,rows=2,cellWidth=.80,cellDepth=.92;
-const floor=houseEntry.floor+.038;
-const floorWidth=columns*cellWidth,floorDepth=rows*cellDepth;
+const baseHouse=houseGeometry(1);
+const floor=baseHouse.entry.floor+.038;
+const computerPartNames=new Set(['computer-furniture','computer-chair','computer-keyboard','computer-unit','computer-glass']);
 
 function releaseObject(object){
  const owned=new Set();
@@ -26,31 +26,34 @@ function releaseObject(object){
 
 function makePlacementGrid(){
  const canvas=document.createElement('canvas');
- canvas.width=720;canvas.height=552;
+ canvas.width=720;canvas.height=720;
  const ctx=canvas.getContext('2d');
  const texture=new THREE.CanvasTexture(canvas);
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.anisotropy=4;
- const grid=new THREE.Mesh(new THREE.PlaneGeometry(floorWidth,floorDepth),
+ const grid=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
   new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
  grid.material.userData.cpuTexture=true;
- grid.rotation.x=-Math.PI/2;grid.position.y=floor+.003;grid.visible=false;
- let painted;
- function mark(cell){
-  if(cell===painted)return;
-  painted=cell;
+ grid.rotation.x=-Math.PI/2;grid.position.y=floor+.006;grid.visible=false;
+ let painted,layout;
+ function mark(cells,selected){
+  if(cells===layout&&selected===painted)return;
+  layout=cells;painted=selected;
+  const {width,depth}=cells[0];
+  const back=Math.min(...cells.map(cell=>cell.z))-depth/2,front=Math.max(...cells.map(cell=>cell.z))+depth/2;
+  grid.scale.set(width*3,front-back,1);grid.position.z=(front+back)/2;
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  const width=canvas.width/columns,depth=canvas.height/rows;
-  for(let i=0;i<columns*rows;i++){
-   const x=i%columns*width+4,y=Math.floor(i/columns)*depth+4;
-   const w=width-8,h=depth-8,active=i===cell;
+  const dx=canvas.width/3,dz=canvas.height*depth/(front-back);
+  for(const cell of cells){
+   const x=(cell.x/width+1)*dx+4,y=(cell.z-depth/2-back)/depth*dz+4;
+   const w=dx-8,h=dz-8,active=cell.id===selected;
    ctx.fillStyle=active?'rgba(88,236,199,.36)':'rgba(19,54,61,.23)';
    ctx.strokeStyle=active?'#afffec':'rgba(232,249,232,.68)';ctx.lineWidth=active?5:2;
    ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.fill();ctx.stroke();
    ctx.fillStyle=active?'#153e3d':'rgba(19,35,42,.85)';
-   ctx.beginPath();ctx.roundRect(x+8,y+h-45,34,35,5);ctx.fill();
+   ctx.beginPath();ctx.roundRect(x+8,y+h-45,42,35,5);ctx.fill();
    ctx.fillStyle=active?'#c4ffe9':'#f2f9ef';ctx.font='bold 24px system-ui, sans-serif';
-   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),x+25,y+h-27);
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(cell.id+1),x+29,y+h-27);
   }
   texture.needsUpdate=true;
  }
@@ -90,12 +93,14 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  const positionGrid=makePlacementGrid();
  scene.add(ground,daylight,sunlight,bounce,positionGrid.grid);
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2(),intersection=new THREE.Vector3();
- const gridPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-floor);
+ const gridPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-positionGrid.grid.position.y);
+ const hitRay=new THREE.Ray(),inverse=new THREE.Matrix4(),hitBox=new THREE.Box3(),hitPoint=new THREE.Vector3();
  const occupant=makeResident(renderer.software),standing=new THREE.Group();
  scene.add(standing);standing.add(occupant.resident);occupant.resident.visible=false;
  const standingSpot=new THREE.Vector3(),departure=new THREE.Vector3(),seatSize=new THREE.Vector3();
  const standingScale=.267,standingAngle=.44,up=new THREE.Vector3(0,1,0),offset=new THREE.Vector3();
- let shell,leftWall,backWall,houseLevel=0,station,stationLevel=0,worksite,selectedCell=null,placing=false,playing=false;
+ let shell,leftWall,backWall,houseLevel=0,station,stationLevel=0,worksite,placing=false,playing=false;
+ let roomScale=1,cells=houseRoomCells(1),stationParts=[];
  let assignedSkin=null,inside=false,replay=null,broken=null,construction=null,seed='';
  let active=true,houseId=null,lastWidth=0,lastHeight=0,dirty=true,lastReducedMotion,lastDraw=-Infinity;
  let focusedReplay=null,viewBeforeReplay=null;
@@ -142,19 +147,24 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   const {house,cell=null,rotation=0,level=1,skin=null}=state;
   if(!house)return;
   invalidate();
-  const nextLevel=THREE.MathUtils.clamp(Math.trunc(house.level)||1,1,3);
+  const geometry=houseGeometry(house.level),nextLevel=geometry.level;
   if(houseLevel!==nextLevel){
    if(shell)releaseObject(shell);
    shell=makeHouse(nextLevel,{cutaway:true});scene.add(shell);houseLevel=nextLevel;
+   roomScale=Math.sqrt(geometry.scaleX*geometry.scaleZ);cells=houseRoomCells(nextLevel);
+   controls.maxTargetRadius=1.42*roomScale;
+   const shadow=2.8*roomScale;
+   Object.assign(sunlight.shadow.camera,{left:-shadow,right:shadow,top:shadow,bottom:-shadow});
+   sunlight.shadow.camera.updateProjectionMatrix();lastWidth=0;
    leftWall=shell.getObjectByName('room-left');backWall=shell.getObjectByName('room-back');
    if(renderer.software)shell.traverse(panel=>{if(panel.isMesh)panel.renderOrder=panel.userData.roomOrder;});
   }
   if(house.id!==houseId){
    houseId=house.id;focusedReplay=null;viewBeforeReplay=null;reset();lastDraw=-Infinity;
   }
-  selectedCell=Number.isInteger(cell)&&cell>=0&&cell<columns*rows?cell:null;
+  const deskCell=cells[cell];
   placing=Boolean(state.placing);positionGrid.grid.visible=placing;
-  if(placing)positionGrid.mark(selectedCell);
+  if(placing)positionGrid.mark(cells,deskCell?.id);
   assignedSkin=skin;inside=Boolean(state.inside??skin);
   replay=state.replay||null;broken=state.broken||null;construction=state.construction||null;
   if(!replay&&viewBeforeReplay){
@@ -163,17 +173,18 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   }
   playing=Boolean(state.playing&&skin?.id);visual.rage=Number(state.rage)||0;
   seed=String(houseId||'')+'/'+String(skin?.id||'');
-  const hasComputer=selectedCell!==null,nextComputer=level===2?2:1;
+  const hasComputer=Boolean(deskCell),nextComputer=level===2?2:1;
   if(hasComputer&&stationLevel!==nextComputer){
    standing.add(occupant.resident);removeWorksite();
    if(station)releaseObject(station);
    station=makeKingdomComputer(nextComputer);station.scale.setScalar(.70);
    scene.add(station);stationLevel=nextComputer;
+   stationParts=station.children.filter(part=>part.isMesh&&computerPartNames.has(part.name));
   }
   if(station)station.visible=hasComputer;
   if(!hasComputer||!construction)removeWorksite();
   if(hasComputer){
-   station.position.set((selectedCell%columns-1)*cellWidth,floor,(Math.floor(selectedCell/columns)-.5)*cellDepth);
+   station.position.set(deskCell.x,floor,deskCell.z);
    station.rotation.y=(Number(rotation)||0)*Math.PI/2;
    if(replay&&focusedReplay!==replay.startedAt&&Date.now()-replay.startedAt<computerSmashSeconds*1000){
     // Stage the recorded impact from the side so both the cube and its CRT are visible.
@@ -181,7 +192,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
     viewBeforeReplay??={target:controls.target.clone(),position:camera.position.clone(),zoom:camera.zoom};
     controls.target.copy(station.position);controls.target.y+=.41;
     offset.set(4.98,3.18,2.56).applyAxisAngle(up,station.rotation.y);
-    camera.position.copy(controls.target).add(offset);camera.zoom=2.55;
+    camera.position.copy(controls.target).add(offset);camera.zoom=Math.min(controls.maxZoom,2.55*roomScale);
     camera.updateProjectionMatrix();controls.update();
    }
    if(construction&&!worksite){
@@ -190,8 +201,8 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   }
   // A resident can be in an entirely unfurnished house. Choose a clear tile
   // near the front door, or a neighbouring tile if that spot has a desk.
-  const idleCell=hasComputer&&selectedCell===4?5:4;
-  standingSpot.set((idleCell%columns-1)*cellWidth+.045,floor,(Math.floor(idleCell/columns)-.5)*cellDepth+.065);
+  const standby=[cells[4],cells[5],cells[3]].find(candidate=>!deskCell||Math.hypot(candidate.x-deskCell.x,candidate.z-deskCell.z)>.65);
+  standingSpot.set(standby.x+.045,floor,standby.z+.065);
  }
  function leaveSeat(seat,time,reducedMotion){
   // Hop sideways off the cushion before walking to the clear floor tile.
@@ -245,7 +256,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  function render(width,height,seconds,reducedMotion=false){
   if(!active||!width||!height)return;
   if(width!==lastWidth||height!==lastHeight){
-   const aspect=width/height,half=Math.max(1.70,2.23/aspect);
+   const aspect=width/height,half=Math.max(1.70,2.23/aspect)*roomScale;
    camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;
    camera.updateProjectionMatrix();lastWidth=width;lastHeight=height;invalidate();
   }
@@ -260,30 +271,47 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   renderer.render(scene,camera);
   dirty=false;lastReducedMotion=reducedMotion;lastDraw=seconds;
  }
+ function nearbyHit(part,bounds,padding){
+  hitBox.copy(bounds).expandByScalar(padding);
+  inverse.copy(part.matrixWorld).invert();
+  hitRay.copy(ray.ray).applyMatrix4(inverse);
+  if(!hitRay.intersectBox(hitBox,hitPoint))return Infinity;
+  return hitPoint.applyMatrix4(part.matrixWorld).distanceTo(ray.ray.origin);
+ }
  function pick(ndcX,ndcY){
   if(!active)return null;
   if(typeof ndcX==='object')pointer.copy(ndcX);else pointer.set(ndcX,ndcY);
   scene.updateMatrixWorld();camera.updateMatrixWorld();ray.setFromCamera(pointer,camera);
+  const walls=[leftWall,backWall].filter(wall=>wall?.visible);
+  const blockedAt=ray.intersectObjects(walls,true)[0]?.distance??Infinity;
   if(placing){
-   if(!ray.ray.intersectPlane(gridPlane,intersection))return null;
-   const col=Math.floor((intersection.x+floorWidth/2)/cellWidth),row=Math.floor((intersection.z+floorDepth/2)/cellDepth);
-   return col>=0&&col<columns&&row>=0&&row<rows?{kind:'cell',cell:row*columns+col}:null;
+   if(!ray.ray.intersectPlane(gridPlane,intersection)||ray.ray.origin.distanceTo(intersection)>blockedAt)return null;
+   const cell=cells.find(cell=>Math.abs(intersection.x-cell.x)<cell.width/2&&Math.abs(intersection.z-cell.z)<cell.depth/2);
+   return cell?{kind:'cell',cell:cell.id}:null;
   }
-  const parts=[];
-  const add=part=>{if(part.isMesh)parts.push(part);};
-  if(station?.visible)station.traverseVisible(add);
-  if(occupant.resident.visible&&occupant.resident.parent===standing)occupant.resident.traverseVisible(add);
-  const hits=ray.intersectObjects(parts,false);
-  const first=hits[0]?.object;
-  if(!first)return null;
-  const belongsToResident=object=>{
-   for(let node=object;node;node=node.parent)if(node===occupant.resident)return true;
-   return false;
-  };
-  // The back rail can cross a seated cube's silhouette from the doorway.
-  // A click through that rail onto the cube should select its resident.
-  if(belongsToResident(first)||first.name==='computer-chair'&&hits.some(hit=>belongsToResident(hit.object)))return {kind:'resident'};
-  return {kind:'computer'};
+  const resident=occupant.resident.visible;
+  const bodyParts=[];
+  if(resident)occupant.body.traverseVisible(part=>{if(part.isMesh)bodyParts.push(part);});
+  const computer=station?.visible===true;
+  const physical=computer?stationParts.filter(part=>part.visible):[];
+  const cube=ray.intersectObjects(bodyParts,false)[0];
+  const desk=ray.intersectObjects(physical,false)[0];
+  const kind=part=>part.name==='computer-chair'&&resident&&occupant.resident.parent!==standing?'resident':'computer';
+  if(cube&&cube.distance<blockedAt&&(!desk||cube.distance<desk.distance))return {kind:'resident'};
+  if(desk&&desk.distance<blockedAt)return {kind:kind(desk.object)};
+  // Broaden the thin model edges while preserving the foreground wall and chair.
+  let best=blockedAt,hit=null;
+  if(resident&&occupant.body.userData.restBounds){
+   const distance=nearbyHit(occupant.body,occupant.body.userData.restBounds,.10);
+   if(distance<best){best=distance;hit='resident';}
+  }
+  for(const part of physical){
+   if(part.name==='computer-furniture')continue;
+   if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
+   const distance=nearbyHit(part,part.geometry.boundingBox,.042);
+   if(distance<best){best=distance;hit=kind(part);}
+  }
+  return hit?{kind:hit}:null;
  }
  function dispose(){
   controls.removeEventListener('change',invalidate);

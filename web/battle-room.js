@@ -46,7 +46,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let gym=false,arcadePage=false,trainee=0,trainQuery='',trainingGame=null,relay=null,seqSeen=-1;
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',draft=[],picker=false,search='',page=0;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
- let battleView='battle',lastScreen='',campaignTier=0,selection=null,runner=null,inspection=null,playback=null,stopPlayback=null;
+ let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,inspection=null,playback=null,stopPlayback=null;
  let playerLevel=0;
  const bountyTickets=new Map(),camera={flat:true};
  let clearTicket=null,arenaViewport;
@@ -108,7 +108,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   owned=list.sort((a,b)=>{const x=ownedStats(a),y=ownedStats(b);return y.tier-x.tier||y.maxHp+y.attack-x.maxHp-x.attack||a.row[1].localeCompare(b.row[1])});
   loaded=true;if(!playback)render();
  }
- function show(on,next='battle'){
+ function show(on,next='campaign'){
   const changed=battleView!==next;
   battleView=next;gym=next==='training';arcadePage=next==='arcade';
   if(on&&gym)markGuide(newAreas.training);
@@ -246,7 +246,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<p class="mini-reward-window">'+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
    '<h3 class="mini-course-label">Choose a course</h3><div class="mini-course-grid" aria-label="Mini Games courses">'+cards+'</div>'+
    '<details class="mini-remix-arena"><summary>Remix Arena · '+win+' wins</summary><p>'+enc(r.rule)+' '+(saved===100?'Your normal clear gives +1 starting charge.':'Clear Normal for +1 starting charge.')+'</p>'+
-   (ready?'<button type="button" class="outline" data-start>Enter remix arena</button>':'<a class="outline" href="#battle">Set up your squad</a>')+' <button type="button" class="outline" data-preview-cue>Hear card sound</button></details></section>'+
+   (ready?'<button type="button" class="outline" data-start>Enter remix arena</button>':'<a class="outline" href="#battle/arena">Set up your squad</a>')+' <button type="button" class="outline" data-preview-cue>Hear card sound</button></details></section>'+
    '<button type="button" class="grief-clip" data-watch-grief><img src="'+griefPoster+'" alt="" loading="lazy"><span><strong>Grief</strong><small>Doggie’s verification finish</small></span><b>▶ <span>Watch clip</span></b></button>';
  }
  function lobby(){
@@ -262,7 +262,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const activeStage=campaignTier&&stageUnlocked(wallet,campaignTier)?campaignTier:
    (campaignStages.find(stage=>stageUnlocked(wallet,stage.id)&&!stageCleared(wallet,stage.id))||campaignStages.at(-1)).id;
   if(campaign)campaignTier=activeStage;
-  const front=campaign?campaignView(wallet,activeStage,{action,coverSource,face,enc,colors}):poster;
+  const pvp='<section class="arena-pvp" aria-labelledby="arenaPvpTitle"><div><h3 id="arenaPvpTitle">Arena PvP</h3>'+
+   '<p id="arenaPvpStatus">Player matchmaking coming later · Requires Player Level 12</p></div>'+
+   '<button type="button" class="outline" disabled aria-describedby="arenaPvpStatus">'+ico('lock')+' Find a match</button></section>';
+  const front=campaign?campaignView(wallet,activeStage,{action,coverSource,face,enc,colors}):poster+pvp;
   const squadStatus=ready?'4 / 4 ready':owned.length<4?'Collect four different cards to enter.':'Equip four cards that are ready to battle.';
   return front+'<section class="bt-panel"><div class="bt-title"><div><small>LOADOUT</small><h2>Your squad</h2></div>'+
    (owned.length?'<button class="outline" data-edit>Edit squad</button>':'')+'</div><div class="squad-grid">'+
@@ -329,7 +332,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const next=b.status==='won'&&stage&&campaignStages[stage.number];
   const controls=done?'<section class="live-console outcome"><div><small>'+b.kills+' / 4 DEFEATED</small><h2>'+(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated')+'</h2>'+campaignOutcome(b)+'</div><div class="outcome-actions">'+
    (next?'<button class="bt-primary" data-next-stage="'+(next.id)+'">Next stage</button>':'')+
-   '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+(stage?'Return to campaign':'Return to arenas')+'</button></div></section>':consoleView(b,actor,target,enc);
+   '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+(stage?'Return to campaign':'Return to Arena')+'</button></div></section>':consoleView(b,actor,target,enc);
   const intel=done?'<div class="arena-closed">Battle complete</div>':intentView(b,actor,target,enc);
   const tools='<div class="console-toolbar">'+cameraTools+(!done&&!playback?'<button class="outline" data-orders>'+ico('list')+' Tactics &amp; log</button>':'')+'</div>';
   return '<section class="live-arena" data-encounter="'+enc(b.id)+'" aria-label="Battle arena">'+mast+'<div class="arena-grid">'+intel+'<div class="arena-board">'+field+earnings+'</div>'+controls+tools+'</div></section>';
@@ -376,7 +379,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   const screen=live?'arena':picker?'squad':loaded?battleView:'';
   const activeLink=root.contains(document.activeElement)?document.activeElement?.closest('.battle-navigation [data-battle-link]')?.dataset.battleLink:null;
-  const heading=live?'':'<div class="bt-heading"><h1>'+(gym?'Training zone':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Battle mode')+'</h1>'+mutedBtn()+'</div>'+
+  const heading=live?'':'<div class="bt-heading"><h1>'+(gym?'Training zone':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1>'+mutedBtn()+'</div>'+
    battleNavigation(battleView,playerLevel);
   const content=collectionError&&!loaded?'<p>Your squad could not load. <button class="outline" data-retry-collection>Try again</button></p>':
    !wallet||!loaded?loadingMarkup('Loading your squad…'):gym?training():match?arena(match):lobby();
@@ -501,7 +504,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const campaign=battleView==='campaign',remix=arcadePage?selection:null;
    const difficulty=campaign?campaignTier:remix?.tier||tier;
    const fromArcade=arcadePage;
-   commit(async()=>{const w=await enterArena([...(wallet.squad||[])],difficulty,remix?.id,{campaign});if(fromArcade&&location.hash==='#battle/arcade')location.hash='#battle';return w},'start');return;
+   commit(async()=>{const w=await enterArena([...(wallet.squad||[])],difficulty,remix?.id,{campaign});if(fromArcade&&location.hash==='#battle/arcade')location.hash='#battle/arena';return w},'start');return;
   }
   const b=wallet.battle;if(!b)return;
   if('aimCaster'in d){target=enemyIntent(b).index;sound.play('telegraph');render();return}
@@ -531,7 +534,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(d.nextStage&&stageUnlocked(wallet,Number(d.nextStage)))campaignTier=Number(d.nextStage);
    commit(async()=>{
     const next=await leaveResults(b.id);
-    if(b.remix&&visible&&location.hash==='#battle')location.hash='#battle/arcade';
+    if(b.remix&&visible&&location.hash==='#battle/arena')location.hash='#battle/arcade';
     return next;
    },'leave');return;
   }

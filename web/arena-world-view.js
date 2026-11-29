@@ -1,4 +1,5 @@
 import {coverUV,createGeometry,rendererFor,viewMatrix,cssOrientation} from './scene-gl.js';
+import {updateGraphicsNotice} from './graphics-view.js';
 import {paintArenaWorld} from './arena-world-models.js';
 import {arenaPoint} from './arena-stage.js';
 
@@ -56,9 +57,15 @@ function stadiumCard(g,renderer,slot,logo){
 }
 
 export function createArenaViewport(){
- let canvas=document.createElement('canvas');canvas.className='arena-gpu';canvas.setAttribute('aria-hidden','true');
- let renderer=rendererFor(canvas);if(!renderer)return null;
- canvas=renderer.canvas;
+ const surface=document.createElement('canvas');surface.className='arena-gpu';surface.setAttribute('aria-hidden','true');
+ const graphicsNotice=document.createElement('p');
+ graphicsNotice.className='scene-graphics-note';graphicsNotice.setAttribute('role','status');
+ const renderer=rendererFor(surface,{onGraphicsChange(state){
+  updateGraphicsNotice(graphicsNotice,state);
+  measure=true;
+ }});
+ if(!renderer)return null;
+ const canvas=renderer.canvas;
  const deck=createGeometry(),cards=createGeometry(),effects=createGeometry();
  const logo=new Image();logo.src=cardLogo;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -70,13 +77,13 @@ export function createArenaViewport(){
    activeViews.delete(field);field.classList.remove('has-gpu-arena');
    field.querySelectorAll('.gpu-portrait').forEach(el=>el.classList.remove('gpu-portrait'));
   }
-  field=null;world=null;visual=null;canvas.remove();
+  field=null;world=null;visual=null;renderer.detach();graphicsNotice.remove();
  }
  function attach(host){
   if(field===host)return;
   detach();if(!host||!renderer)return;
   field=host;world=field.querySelector('.arena-world');if(!world){detach();return}
-  field.prepend(canvas);
+  field.prepend(canvas,graphicsNotice);updateGraphicsNotice(graphicsNotice,renderer.graphicsState);
   activeViews.set(field,{setEffect(draw){visual=draw}});
   tint=getComputedStyle(field.closest('.live-field')).getPropertyValue('--arena').trim()||'#79d7ec';
   previous='';lastDeck=lastFrame=-Infinity;measure=true;
@@ -121,20 +128,11 @@ export function createArenaViewport(){
   if(visual&&visual(now,effects,renderer,rot)===false)visual=null;
   if(renderer.render(clip,[deck,cards,effects])){
    field.classList.add('has-gpu-arena');lastFrame=now;previous=css;measure=false;
+  }else{
+   field.classList.remove('has-gpu-arena');
+   field.querySelectorAll('.gpu-portrait').forEach(el=>el.classList.remove('gpu-portrait'));
   }
   frame=requestAnimationFrame(render);
  }
- canvas.addEventListener('webglcontextlost',event=>{
-  event.preventDefault();cancelAnimationFrame(frame);frame=0;
-  if(field){
-   activeViews.delete(field);field.classList.remove('has-gpu-arena');
-   field.querySelectorAll('.gpu-portrait').forEach(el=>el.classList.remove('gpu-portrait'));
-  }
-  renderer=null;visual=null;
- });
- canvas.addEventListener('webglcontextrestored',()=>{
-  renderer=rendererFor(canvas);if(!renderer||!field)return;
-  const host=field;detach();canvas=renderer.canvas;attach(host);
- });
  return {attach,detach,refresh(){measure=true}};
 }

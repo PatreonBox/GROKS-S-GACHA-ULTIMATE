@@ -25,13 +25,15 @@ const gameSamples={gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-
  coin:'/assets/audio/mine-coin.mp3',coinDrop:'/assets/audio/coin-drop.mp3',
  keys:'/reveal-media/demon-key-pickup.mp3',gdBonus:'/reward-media/bonus-sound-effect.mp3',
  gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',
+ shards:'/reward-media/shards-sfx.mp3',
  levelSingle:'/assets/audio/player-level-up.mp3',levelMulti:'/assets/audio/player-level-multi.mp3',levelMilestone:'/assets/audio/player-level-milestone.mp3'};
 const gameCues={
- gdPlay:[[0,1.02],'stack','gamePortal','gdPlay'],
+ gdPlay:[[.233,.83],'telegraph','gameStart','gdPlay'],
  gdDeath:[[.04,1.26],'injury','impact','gdDeath'],
  gdAchievement:[[0,1.82],'victory','achievement','gdAchievement'],
  gdBonus:[[.13,1.57],'bonus','claim','gdBonus'],
  gdDemonKey:[[.112,1.388],'extraAccent','keys','keys'],
+ gdShards:[[.116,.57],'bonus','mana','shards'],
  gdQuit:[[.27,1.13],'select','quit','gdQuit'],
  gdUnlocked:[[.198,1.302],'victory','unlock','gdUnlocked'],
  jump:[[.05,.26],'sweep','gameMove'],
@@ -76,7 +78,7 @@ const channels={
  ...Object.fromEntries(Object.keys(memeCues).map(n=>[n,'meme'])),
  attack:'attack',charged:'attack',guard:'attack',enemyHit:'impact',knockout:'bonus',injury:'impact',victory:'reward',loss:'reward',heal:'reward',mineAccent:'coin',luckAccent:'bonus',extraAccent:'bonus'
 };
-const limits={menu:1,pack:1,paper:2,land:2,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,attack:2,impact:2,stinger:1,meme:1,gameMove:2,gamePortal:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3};
+const limits={menu:1,pack:1,paper:2,land:2,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,mana:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,attack:2,impact:2,stinger:1,meme:1,gameMove:2,gamePortal:1,gameStart:1,levelMusic:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3};
 
 export function createPackSound(){
  let enabled=true,ctx=null,master=null,buffer=null,bytes=null,decoding=null,resuming=null;
@@ -137,7 +139,7 @@ export function createPackSound(){
   chestVersion++;
   accents.forEach(clearTimeout);accents.clear();waiting.clear();
   for(const v of synths)v.stop();
-  synths.clear();for(const voice of voices)if(!keepPageCues||!['achievement','claim','keys','quit','unlock','navigation'].includes(voice.lane))fadeOut(voice);
+  synths.clear();for(const voice of voices)if(!keepPageCues||!['achievement','claim','keys','mana','quit','unlock','navigation','levelMusic'].includes(voice.lane))fadeOut(voice);
  }
  function stop(){generation++;silence(true)}
  function stopAll(){generation++;audioEpoch++;silence()}
@@ -167,6 +169,7 @@ export function createPackSound(){
   source.onended=()=>{voices.delete(voice);source.disconnect();gain.disconnect();duck?.disconnect();stereo?.disconnect()};
   if(loopLength){source.loop=true;source.loopEnd=loopLength;source.start(start,offset)}
   else source.start(start,offset,length);
+  return voice;
  }
  function emit(name,rate,pan,level){emitClip(buffer,cues[name],channels[name],rate,pan,level)}
  function preloadGame(bank,src=gameSamples[bank]){
@@ -190,6 +193,20 @@ export function createPackSound(){
    gameLoading.set(bank,loading);
   }
   return gameLoading.get(bank);
+ }
+ function preloadLevelMusic(src){preloadGame(src,src);}
+ function prepareLevelMusic(src){
+  const loading=prepareGame(src,src);
+  const duration=()=>gameBuffers.get(src)?.duration||0;
+  return loading||resuming?Promise.all([loading,resuming]).then(duration):duration();
+ }
+ function playLevelMusic(src,seconds,{loop,volume}){
+  const track=gameBuffers.get(src);
+  if(!enabled||document.hidden||ctx?.state!=='running'||!track)return null;
+  const offset=loop?seconds%track.duration:seconds;
+  if(offset>=track.duration)return null;
+  const voice=emitClip(track,[offset,track.duration-offset],'levelMusic',1,0,volume,loop?track.duration:0);
+  return ()=>fadeOut(voice);
  }
  function prepareRevealTrack(src){
   const loading=prepareGame(src,src);
@@ -269,6 +286,19 @@ export function createPackSound(){
   if(gameBuffer&&ctx.state==='running'){cueSerial++;emitClip(gameBuffer,clip,lane,rate,pan,level);}
   else play(fallback,{rate,pan,level});
  }
+ function playGameStart(options={}){
+  if(!enabled||document.hidden)return;
+  cueSerial++;
+  prepareGame('gdPlay');
+  if(!ctx)return;
+  const request=generation,pressed=performance.now();
+  const playNow=()=>{
+   if(request!==generation||ctx.state!=='running'||performance.now()-pressed>150)return;
+   playGame('gdPlay',options);
+  };
+  if(ctx.state==='running')playNow();
+  else resuming?.then(playNow);
+ }
  function playGameReady(name,options={},isCurrent=()=>true){
   if(!enabled)return;
   const epoch=audioEpoch,loading=prepareGame(gameCues[name][3]);
@@ -276,15 +306,16 @@ export function createPackSound(){
   if(loading||resuming)Promise.all([loading,resuming]).then(playReady);
   else playReady();
  }
- function claimReward({bonus=false,keys=false}={}){
-  if(!enabled||document.hidden||(!bonus&&!keys))return;
+ function claimReward({bonus=false,keys=false,mana=false}={}){
+  if(!enabled||document.hidden||(!bonus&&!keys&&!mana))return;
   const epoch=audioEpoch;
-  const tracks=[bonus&&prepareGame('gdBonus'),keys&&prepareGame('keys'),resuming];
-  // Both clips start in the same audio quantum, even on the first download.
+  const tracks=[bonus&&prepareGame('gdBonus'),keys&&prepareGame('keys'),mana&&prepareGame('shards'),resuming];
+  // Reward clips start in the same audio quantum after decoding.
   Promise.all(tracks).then(()=>{
    if(epoch!==audioEpoch||!enabled||document.hidden||ctx?.state!=='running')return;
    if(bonus)playGame('gdBonus',{level:.7});
    if(keys)playGame('gdDemonKey',{level:.82});
+   if(mana)playGame('gdShards',{level:.76});
   });
  }
  function keyReward(){claimReward({keys:true})}
@@ -367,7 +398,9 @@ export function createPackSound(){
   preloadGame('gdAchievement');
   preloadGame('keys');
   preloadGame('gdBonus');
-  document.addEventListener('keydown',primeAchievement,true);
+  preloadGame('gdPlay');
+  preloadGame('shards');
+  document.addEventListener('keydown',()=>{primeAchievement();prepareGame('gdPlay');},true);
   document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse')primeAchievement();},true);
   document.addEventListener('pointerdown',event=>{
    if(event.button!==0)return;
@@ -400,5 +433,5 @@ export function createPackSound(){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll()});
  window.addEventListener('pagehide',stopAll);
- return {get enabled(){return enabled},get generation(){return generation},preload,unlock,stop,toggle,play,prepareGame,playGame,playGameReady,coinReward,keyReward,claimReward,listenForUiTaps,sweep,land,score,stopScore,prepareRevealTrack,playRevealTrack,playRevealBed,preloadChestEffects,prepareChestEffects,playChestEffect,prepareChestRarity,playChestRarity,stopChestAudio};
+ return {get enabled(){return enabled},get generation(){return generation},preload,unlock,stop,toggle,play,prepareGame,playGame,playGameStart,playGameReady,preloadLevelMusic,prepareLevelMusic,playLevelMusic,coinReward,keyReward,claimReward,listenForUiTaps,sweep,land,score,stopScore,prepareRevealTrack,playRevealTrack,playRevealBed,preloadChestEffects,prepareChestEffects,playChestEffect,prepareChestRarity,playChestRarity,stopChestAudio};
 }

@@ -1,4 +1,4 @@
-import {kingdomHouses,kingdomRating,visitorSlots} from '../web/kingdom-rules.js';
+import {kingdomDefences,kingdomHouses,kingdomRating,visitorSlots} from '../web/kingdom-rules.js';
 
 import {kingdomCreators} from './kingdom-creator-catalog.mjs';
 import {visitorEligible} from '../web/kingdom-visitor-catalog.js';
@@ -20,7 +20,7 @@ function firstArrival(seed,slot,start){
 
 function arrivalSchedule(wallet,now,newEligibility){
  const houses=kingdomHouses(wallet),prior=wallet.kingdom?.visitorSchedule;
- const schedule=prior?.slice()??[],stars=kingdomRating(houses,now);
+ const schedule=prior?.slice()??[],stars=kingdomRating(houses,now,kingdomDefences(wallet));
  const residences=houses.toSorted((a,b)=>(a.builtAt||0)-(b.builtAt||0));
  const seed=residences[0]?.id||'kingdom';
  for(const spec of visitorSlots){

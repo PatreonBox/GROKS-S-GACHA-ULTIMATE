@@ -2,6 +2,7 @@ import {ico} from './icons.js';
 import {cardRarities} from './card-rarity.js';
 import {cardBackMark} from './pack-model.js';
 import {chestDropMotion,chestKeyColor,chestKeyMotion,chestTimeline,phaseProgress} from './chest-motion.js';
+import {updateGraphicsNotice} from './graphics-view.js';
 
 const trims={
  standard:{name:'Standard Chest',accent:'#92defd'},
@@ -42,6 +43,7 @@ function sceneMarkup(config,step,total,bulkCount,hasOpenAll){
   '<div class="chest-fallback-key"></div></div></div><div class="chest-shade"></div></div>'+
   '<header class="chest-head"><div><h2 id="chestRevealTitle">'+config.name+'</h2>'+
   (bulkCount>1?'<p>'+bulkCount+' chests opened together</p>':total>1?'<p>Draw '+step+' of '+total+'</p>':'')+
+  '<p class="chest-graphics-note" role="status" hidden></p>'+
   '</div><button class="chest-close" type="button" data-chest-close aria-label="Close chest opening">'+ico('x')+'</button></header>'+
   '<section class="chest-content" hidden inert aria-label="Cards in this opening"><p class="chest-hint">Flip each card to reveal it</p>'+
   '<div class="chest-cards"></div><nav class="chest-pages" aria-label="Opening pages" hidden>'+
@@ -81,6 +83,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  dialog.innerHTML=sceneMarkup(config,step,total,bulkCount,Boolean(onOpenAll));
  const get=selector=>dialog.querySelector(selector);
  const canvas=get('canvas'),closeButton=get('[data-chest-close]'),skipButton=get('[data-chest-skip]');
+ const graphicsNotice=get('.chest-graphics-note');
  const fallbackBox=get('.chest-fallback-box'),fallbackLid=fallbackBox.querySelector('i');
  const fallbackKey=get('.chest-fallback-key'),fallbackGlow=get('.chest-fallback-glow');
  const mute=get('[data-chest-mute]'),next=get('[data-chest-next]'),content=get('.chest-content'),live=get('.chest-live'),count=get('.chest-count');
@@ -90,7 +93,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  const flipped=new Set(initialFlipped);
  const tasks=new Set(),flights=[];
  let closed=false,flipping=false,submitting=false,world,frame=0,resize,resolve,rarityStarted,start,pausedAt;
- let nextBeat=0;
+ let nextBeat=0,lastDrawTime=0,interrupted=false;
  let page=0,buttons=[],slots=[];
  const done=new Promise(r=>{resolve=r});
  function schedule(fn,milliseconds){
@@ -102,16 +105,32 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   world?.dispose();world=null;
   delete dialog.dataset.worldReady;
  }
- function showFallback(){disposeWorld();dialog.dataset.fallback='';}
- function lostContext(){
-  showFallback();
-  if(!closed&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
+ function showFallback(state){
+  delete dialog.dataset.worldReady;dialog.dataset.fallback='';
+  updateGraphicsNotice(graphicsNotice,state);
+ }
+ function showWorld(){
+  if(dialog.hasAttribute('data-world-ready'))return;
+  delete dialog.dataset.fallback;dialog.dataset.worldReady='true';
+  updateGraphicsNotice(graphicsNotice,'webgl');
+ }
+ function wake(){
+  if(!closed&&start!==undefined&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
+ }
+ function lostContext(event){
+  event.preventDefault();
+  if(!world)return;
+  interrupted=true;drawFallback(lastDrawTime);showFallback('recovering');wake();
+ }
+ function restoredContext(){
+  interrupted=false;wake();
  }
  function close(){
   if(closed)return;closed=true;
   tasks.forEach(clearTimeout);tasks.clear();
   flights.forEach(animation=>animation.cancel());
   canvas.removeEventListener('webglcontextlost',lostContext);
+  canvas.removeEventListener('webglcontextrestored',restoredContext);
   document.removeEventListener('visibilitychange',visibilityChanged);
   window.removeEventListener('pagehide',close);
   cancelAnimationFrame(frame);disposeWorld();sound.stopChestAudio?.();
@@ -240,11 +259,12 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
    if(time-at>1/30){start+=(elapsed-at)*1000;time=at;}
    break;
   }
-  if(world){
-   try{if(!world.draw(time*1000,timePlan,dialog.dataset.phase))showFallback()}
-   catch{showFallback()}
+  lastDrawTime=time;
+  if(world&&!interrupted){
+   try{if(world.draw(time*1000,timePlan,dialog.dataset.phase))showWorld();}
+   catch{disposeWorld();showFallback('software');}
   }
-  if(!world)drawFallback(time);
+  if(!world||interrupted||dialog.hasAttribute('data-fallback'))drawFallback(time);
   // Run each cue after drawing its beat, so impact and lid sounds use the rendered timeline.
   while(nextBeat<beats.length&&time>=beats[nextBeat][0]){
    const [,stage,action]=beats[nextBeat++];
@@ -285,7 +305,8 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   }
   setMute();
  };
- canvas.addEventListener('webglcontextlost',lostContext,{once:true});
+ canvas.addEventListener('webglcontextlost',lostContext);
+ canvas.addEventListener('webglcontextrestored',restoredContext);
  dialog.addEventListener('cancel',event=>{event.preventDefault();abandon()});
  dialog.addEventListener('close',abandon);
  dialog.addEventListener('click',event=>{
@@ -333,27 +354,32 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  }
  sound.prepareChestRarity?.(rarity);
  document.addEventListener('visibilitychange',visibilityChanged);
- function startScene(module){
-  if(closed||start!==undefined)return;
-  dialog.dataset.stage=timePlan.descent?'descent':'drop';
+ function attachWorld(module){
+  if(!module)return;
   try{
-   world=module?.createChestRevealWorld(canvas,tier,rarity,bulkCount);
+   world=module.createChestRevealWorld(canvas,tier,rarity,bulkCount);
    if(world){
-    if(world.draw(0,timePlan,dialog.dataset.phase)){
-     dialog.dataset.worldReady='true';
-     resize=new ResizeObserver(()=>{if(!frame)draw()});
-     resize.observe(canvas);
-    }else showFallback();
+    resize=new ResizeObserver(wake);
+    resize.observe(canvas);
    }
-  }catch{showFallback()}
+  }catch{disposeWorld();}
+ }
+ function startScene(module,pending=false){
+  if(closed)return;
+  if(start!==undefined){
+   if(!world){attachWorld(module);if(!world)showFallback('software');else wake();}
+   return;
+  }
+  dialog.dataset.stage=timePlan.descent?'descent':'drop';
+  attachWorld(module);
   start=performance.now();
-  if(!world){drawFallback(0);dialog.dataset.fallback='';}
+  if(!world){drawFallback(0);showFallback(pending?'loading':'software');}
   if(document.hidden)pausedAt=start;
-  else frame=requestAnimationFrame(draw);
+  else wake();
   if(rarity==='impossible')playRarity();
  }
- // Pick the renderer once. A late WebGL import never replaces a running fallback.
- schedule(()=>startScene(null),sceneLoadLimit);
+ // Start on schedule while shaders load. A later GPU frame joins the same opening timeline.
+ schedule(()=>startScene(null,true),sceneLoadLimit);
  prepareChestReveal()?.then(startScene);
  return {close,done};
 }

@@ -1,5 +1,5 @@
 import {createGeometry,rendererFor,orientation,viewMatrix,rgba} from './scene-gl.js';
-import {softwareRendererFor} from './scene-software.js';
+import {updateGraphicsNotice} from './graphics-view.js';
 import {paintDrillDeck,paintDrillWorld,gravityRise} from './drill-world-models.js';
 import {forgeImpactAge,recordForgeStrike} from './drill-forge-effects.js';
 import {drillSprites} from './drill-sprites.js';
@@ -22,9 +22,14 @@ function drillActor(mesh){
 }
 
 export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeContact){
- let renderer=rendererFor(canvas);
+ const graphicsNotice=document.createElement('p');
+ graphicsNotice.className='scene-graphics-note';graphicsNotice.setAttribute('role','status');
+ const renderer=rendererFor(canvas,{onGraphicsChange(state){
+  updateGraphicsNotice(graphicsNotice,state);redraw();
+ }});
  if(!renderer)return null;
  if(renderer.canvas!==canvas)canvas.replaceWith(renderer.canvas);
+ stage.append(graphicsNotice);updateGraphicsNotice(graphicsNotice,renderer.graphicsState);
  const surface=renderer.canvas;
  surface.tabIndex=0;
  surface.setAttribute('aria-label',canvas.getAttribute('aria-label'));
@@ -54,28 +59,6 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   if(out.height!==h)out.height=h;
   last=-Infinity;
  }
- // A lost GPU context must not blank an active run or discard its existing pointer capture.
- function contextLost(event){
-  event.preventDefault();
-  if(closed||renderer.kind!=='webgl')return;
-  const layer=document.createElement('canvas'),fallback=softwareRendererFor(layer);
-  if(!fallback)return;
-  layer.setAttribute('aria-hidden','true');
-  Object.assign(layer.style,{position:'absolute',inset:'0',pointerEvents:'none'});
-  surface.before(layer);surface.style.opacity='0';
-  renderer.dispose();renderer=fallback;
-  if(current)draw(current,true);
- }
- function contextRestored(){
-  if(closed||renderer.canvas===surface)return;
-  const hardware=rendererFor(surface);
-  if(hardware?.kind!=='webgl'){hardware?.dispose();return}
-  const layer=renderer.canvas;renderer.dispose();layer.remove();
-  renderer=hardware;surface.style.opacity='';
-  if(current)draw(current,true);
- }
- surface.addEventListener('webglcontextlost',contextLost);
- surface.addEventListener('webglcontextrestored',contextRestored);
  function draw(run,force=false){
   if(closed)return;
   if(current!==run){strike=null;cancelAnimationFrame(tailFrame)}
@@ -124,10 +107,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  }
  function close(){
   closed=true;current=null;actor=null;cancelAnimationFrame(tailFrame);
-  surface.removeEventListener('webglcontextlost',contextLost);
-  surface.removeEventListener('webglcontextrestored',contextRestored);
-  if(renderer.canvas!==surface)renderer.canvas.remove();
-  renderer.dispose(true);
+  graphicsNotice.remove();renderer.dispose(true);
  }
  return {canvas:surface,draw,strike:strikeAt,worldX,close};
 }

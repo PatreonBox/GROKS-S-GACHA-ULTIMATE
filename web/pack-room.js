@@ -66,7 +66,8 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null;
  let chestRun=null,chestScene=null;
  let walletError='',refreshId=0,displayedCoins=-1,savingMine=null;
- let serverClockOffset=0,stockStamp='';
+ let serverClockOffset=0,stockStamp='',stockSync=null;
+ document.addEventListener('gdlb-pack-stock',event=>{stockSync=event.detail;updateStock(true);});
  let activity=null,activityKey='',activityRequest=0,activityRetryAt=0,acknowledging=0;
  const stopTimers=(keepRare=false)=>{
   animationId++;timers.forEach(clearTimeout);timers=[];
@@ -336,7 +337,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const quantityButtons=[1,10,'max'].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
   byId('arcBody').innerHTML='<div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
    '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile"></div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
-   '<div class="pack-info"><div class="pack-meta">'+ico('pack')+' COIN PACKS</div><h2>'+pack.name+' Gacha</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail"></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('spark')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+holoPercent+'% Holo · '+antimatterPercent+'% Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
+   '<div class="pack-info"><div class="pack-meta">'+ico('pack')+' COIN PACKS</div><h2>'+pack.name+' Gacha</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('spark')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+holoPercent+'% Holo · '+antimatterPercent+'% Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
    '<section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>Difficulty odds</h3>'+(pack.id==='godly'?'<span>Includes an exclusive ??? slot.</span>':pack.id==='mythic'?'<span>Extreme Demon chance caps at '+mythicExtremeCap+'%.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section>';
   stockStamp='';updatePurchase();bindTurntable(byId('foilStage'));
  }
@@ -435,7 +436,9 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  function updateStock(force=false){
   const buy=byId('buyPack');if(!buy)return;
-  const now=Date.now()+serverClockOffset,availability=packAvailability(wallet,now);
+  const now=Date.now()+serverClockOffset;
+  const stock=stockSync&&stockSync.now>=(wallet?.kingdomClock||0)?stockSync:wallet;
+  const availability=packAvailability(stock,now,!document.hidden&&navigator.onLine!==false);
   const time=Math.max(0,Math.ceil((availability.nextAt-now)/1000));
   const maximum=Math.min(availability.quantity,Math.floor(Math.max(0,displayedCoins)/selected.price));
   const count=quantity==='max'?maximum:quantity,bonus=bonusChance(wallet?.bonus||0)>0;
@@ -443,7 +446,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(!force&&stamp===stockStamp)return;
   stockStamp=stamp;
   const countdown=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
-  byId('packStockDetail').textContent=wallet?availability.quantity+' / '+packStockLimit+' shared packs · '+(time?'Next pack in '+countdown:'Refills 1 pack per minute'):'';
+  byId('packStockDetail').textContent=wallet?availability.quantity+' / '+packStockLimit+' shared packs · '+(time?'Next pack in '+countdown:'Stock full'):'';
   for(const label of root.querySelectorAll('[data-pack-size]')){
    const size=label.dataset.packSize==='max'?maximum:Number(label.dataset.packSize);
    label.textContent=5*size+(bonus?'–'+6*size:'')+' cards';
@@ -466,7 +469,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   buy.innerHTML=busy?'Preparing cards…':pending?'Resume opening':lockedPack?ico('lock')+' Unlocks at Level '+requirement:
    'Pull '+count+' '+plural(count)+'<span>'+coin+number(cost)+'</span>';
   byId('buyHint').innerHTML=walletError?enc(walletError):!wallet?'Loading wallet…':pending?'Your purchased cards are saved.':
-   lockedPack?'Reach Level '+requirement+' for '+selected.name+' packs.':!availability.quantity?'Shared stock is empty. It refills one pack per minute.':count>availability.quantity?'Wait for more stock or choose a smaller pull.':!count||cost>displayedCoins?'You need more coins. '+
+   lockedPack?'Reach Level '+requirement+' for '+selected.name+' packs.':!availability.quantity?'Refills 1 pack per minute online or every 10 minutes away.':count>availability.quantity?'Wait for more stock or choose a smaller pull.':!count||cost>displayedCoins?'You need more coins. '+
     (locked('mine')?'Earn coins in Battle mode.':'<a href="#gacha/mine">Visit the mine</a>'):'';
  }
  async function purchase(){

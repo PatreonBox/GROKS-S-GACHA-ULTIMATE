@@ -1,4 +1,5 @@
-import {buildingFootprint,campfireKind,houseEntry,insideFootprint,towerFootprint,towerPlot} from '../web/kingdom-rules.js';
+import {houseGeometry} from '../web/kingdom-house-layout.js';
+import {buildingFootprint,campfireKind,insideFootprint,towerFootprint,towerPlot} from '../web/kingdom-rules.js';
 
 const steps=[[1,0],[-1,0],[0,1],[0,-1]];
 const within=({x,z},box)=>x>=box.left&&x<=box.right&&z>=box.back&&z<=box.front;
@@ -100,18 +101,19 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
   const front=building.rotation*Math.PI/2,category=(building.kind||'house')==='house'?'housing':'production';
   const dx=Math.sin(front),dz=Math.cos(front);
   const at=distance=>({x:building.x+dx*distance,z:building.z+dz*distance});
-  const approach={...at(2.55),look:building};
-  if(category==='housing'){
-   approach.home={id:building.id,dx,dz,approach:at(2.55),threshold:at(houseEntry.front),inside:at(-.24),building};
+  const entry=category==='housing'?houseGeometry(building.level).entry:null;
+  const approach={...at(entry?.approach??2.55),look:building};
+  if(entry){
+   approach.home={id:building.id,dx,dz,approach:at(entry.approach),threshold:at(entry.front),inside:at(entry.inside),building,entry};
   }
   targets[category].push(approach);
  }
  function homeRoute(start,target){
   const path=route(start,target);
   if(!path)return null;
-  const {building,approach,inside,dx,dz}=target.home;
+  const {building,approach,inside,dx,dz,entry}=target.home;
   const end=path.points.at(-1);
-  if((end.x-building.x)*dx+(end.z-building.z)*dz<1.90)return null;
+  if((end.x-building.x)*dx+(end.z-building.z)*dz<entry.front+.74)return null;
   const extra=[padded(towerFootprint,construction?.97:.48),
    ...buildings.filter(item=>item!==building).map(item=>buildingFootprint(item,.52)),
    ...treeSpots.map(([x,z])=>boxAround(x,z,.64))];

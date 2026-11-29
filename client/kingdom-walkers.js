@@ -1,5 +1,3 @@
-import {houseEntry} from '../web/kingdom-rules.js';
-
 const turn=Math.PI*2;
 const moveCycle=['walk','trot','roll','vault','skip'];
 const destinations=['production','tree','housing','trail','tower','meadow'];
@@ -68,7 +66,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,occupied=new Set(),
  let route=[],goal,mode='look',time=0,waiting=.2+(seed%6)*.18,visit,heldHome,jammed=0,avoiding=false;
  let skinSeed=seed,sleeping=false,seekingRest=false,asleepAtHome=false,wasNight=false,patrolNext=null,patrolDirection=1;
  const residentId=seed?'visitor:'+(seed-1):'cube';
- let openStep=()=>true;
+ let openStep=()=>true,crowd=0,side=1;
  const face=target=>{
   const dx=target.x-x,dz=target.z-z;
   return Math.hypot(dx,dz)>.025?Math.atan2(dx,dz):heading;
@@ -82,8 +80,12 @@ export function createKingdomWalker(model,spawn,seed,scale=1,occupied=new Set(),
    ({x,z}=next);jammed=0;return fraction===1;
   }
   if(!nav||distance<.001)return false;
-  const sideways={x:x+dz*stride*.84/distance,z:z-dx*stride*.84/distance};
-  if(nav.clear({x,z},sideways)&&openStep(sideways)){({x,z}=sideways);jammed=0;}
+  for(const direction of [side,-side]){
+   const step=(direction*stride*.84)/distance;
+   const sideways={x:x+dz*step,z:z-dx*step};
+   if(!nav.clear({x,z},sideways)||!openStep(sideways))continue;
+   ({x,z}=sideways);side=direction;jammed=0;break;
+  }
   return false;
  }
  function releaseHome(){
@@ -206,9 +208,18 @@ export function createKingdomWalker(model,spawn,seed,scale=1,occupied=new Set(),
   if(seen!==nav){
    route=[];goal=null;seen=nav;patrolNext=null;
    if(sleeping&&!nav.passable({x,z})){sleeping=false;seekingRest=false;waiting=0;}
-   if(visit&&!nav.targets.housing.some(target=>target.home.id===visit.home.id&&target.home.building.x===visit.home.building.x&&
-      (!target.home.building.resident||target.home.building.resident===residentId)&&target.home.building.z===visit.home.building.z&&target.home.building.rotation===visit.home.building.rotation)){
-    visit=null;waiting=0;
+   if(visit){
+    const previous=visit.home.building;
+    const replacement=nav.targets.housing.find(({home:{building}})=>building.id===previous.id&&building.x===previous.x&&
+     building.z===previous.z&&building.rotation===previous.rotation&&(!building.resident||building.resident===residentId));
+    if(!replacement){visit=null;waiting=0;}
+    else if(replacement.home.entry.front!==visit.home.entry.front){
+     const home=replacement.home;
+     visit.home=home;
+     if(visit.phase==='rest')({x,z}=home.inside);
+     else if(visit.phase==='enter')visit.points=[home.threshold,home.inside];
+     else visit.points=[home.threshold,home.approach];
+    }
    }
    if(!visit)releaseHome();
   }
@@ -242,7 +253,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,occupied=new Set(),
      route.shift();
      if(!route.length)arrive(night,tired);
     }else if(avoiding&&(jammed+=dt)>1.05){
-     route=[];goal=null;releaseHome();jammed=0;mode='wobble';waiting=.23+seed%4*.16;
+     route=[];goal=null;releaseHome();jammed=0;mode='look';waiting=.29+seed%5*.15;
     }
    }
   }
@@ -250,15 +261,24 @@ export function createKingdomWalker(model,spawn,seed,scale=1,occupied=new Set(),
   heading+=Math.atan2(Math.sin(bend),Math.cos(bend))*Math.min(1,dt*8);
   let height=floor(x,z);
   if(visit){
-   const {building,dx,dz}=visit.home,forward=(x-building.x)*dx+(z-building.z)*dz;
-   const ramp=Math.max(0,Math.min(1,(1.69-forward)/.53));
-   height+=(floor(building.x,building.z)+houseEntry.floor-height)*ramp;
+   const {building,dx,dz,entry}=visit.home,forward=(x-building.x)*dx+(z-building.z)*dz;
+   const ramp=Math.max(0,Math.min(1,(entry.front+.53-forward)/.53));
+   height+=(floor(building.x,building.z)+entry.floor-height)*ramp;
   }
   model.resident.position.set(x,height+.55*scale,z);
   model.resident.rotation.y=heading;
   const hidden=visit?.phase==='rest';
   model.resident.visible=!hidden;hit.userData.inactive=hidden;
-  poseKingdomCube(model.body,avoiding&&!visit?'wobble':mode,time,reduced);
+  crowd+=(Number(avoiding&&!visit)-crowd)*(1-Math.exp(-dt*10));
+  if(crowd>.05&&!sleeping&&!visit){
+   const y=model.body.position.y,rotation=model.body.rotation.x,lean=model.body.rotation.z;
+   poseKingdomCube(model.body,mode,time,reduced);
+   const ease=1-Math.exp(-dt*(crowd>.36?11:16));
+   const dx=model.body.rotation.x-rotation;
+   model.body.position.y=y+(model.body.position.y*(1-crowd)-y)*ease;
+   model.body.rotation.x=rotation+Math.atan2(Math.sin(dx),Math.cos(dx))*ease*(1-crowd*.9);
+   model.body.rotation.z=lean+(model.body.rotation.z*(1-crowd)-lean)*ease;
+  }else poseKingdomCube(model.body,mode,time,reduced);
   hit.position.copy(model.resident.position);hit.position.y+=model.body.position.y*scale;
   return visit&&!hidden?visit.home.id:null;
  }

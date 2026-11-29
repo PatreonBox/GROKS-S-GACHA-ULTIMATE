@@ -1,3 +1,4 @@
+import {packPresenceMs} from './pack-stock.js';
 import {renderPlayerMenu,setupPlayerMenu} from './account-menu.js';
 import {setupAdminTools} from './admin-tools.js';
 import {renderPlayerProgress} from './player-progress-view.js';
@@ -11,6 +12,34 @@ let discordRequired=false;
 let canAdmin=false;
 let notifications;
 let ordered = Promise.resolve();
+
+const packPresenceRoute='/api/game?view=pack-presence';
+const packTab=typeof document!=='undefined'?crypto.randomUUID():null;
+let packStockKnown=null,packPresenceTimer,packPresenceVersion=0;
+function schedulePackPresence(delay=0){
+ clearTimeout(packPresenceTimer);
+ if(!packStockKnown||document.hidden||navigator.onLine===false)return;
+ packPresenceTimer=setTimeout(async()=>{
+  const version=packPresenceVersion;
+  try{
+   const body=JSON.stringify({tab:packTab,visible:true});
+   const data=await queue(()=>document.hidden||navigator.onLine===false?undefined:
+    exchange(packPresenceRoute,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(8000)}));
+   if(data&&version===packPresenceVersion){
+    packStockKnown=data.packStock;
+    document.dispatchEvent(new CustomEvent('gdlb-pack-stock',{detail:data}));
+   }
+  }catch{}
+  if(version===packPresenceVersion)schedulePackPresence(packPresenceMs);
+ },delay);
+}
+function closePackPresence(){
+ packPresenceVersion++;
+ clearTimeout(packPresenceTimer);
+ if(!packStockKnown)return;
+ const body=new Blob([JSON.stringify({tab:packTab,visible:false})],{type:'application/json'});
+ navigator.sendBeacon(packPresenceRoute,body);
+}
 
 async function exchange(url, options) {
  const response = await fetch(url, {cache:'no-store', credentials:'same-origin', ...options});
@@ -31,7 +60,8 @@ async function exchange(url, options) {
 function showAward(data) {
  const bonus=Boolean(data.reward?.bonus);
  const keys=Boolean(data.reward?.keys||data.keyBonus?.keys>0||data.achievementKeysReleased>0);
- if(bonus||keys)document.dispatchEvent(new CustomEvent('gdlb-reward-claimed',{detail:{bonus,keys}}));
+ const mana=Boolean(data.reward?.mana);
+ if(bonus||keys||mana)document.dispatchEvent(new CustomEvent('gdlb-reward-claimed',{detail:{bonus,keys,mana}}));
 }
 
 export function gameSession() {
@@ -83,7 +113,8 @@ export function gameCommand(action, args = {}, notice = 'changed') {
   const session=await gameSession();
   if(session.banned)throw Error(session.error);
   if(session.requiresSignIn&&!session.signedIn)throw Error('Sign in with Discord to play.');
-  const data=await submit('/api/game',{action,args,requestId:crypto.randomUUID()});
+  const input=action==='pack.buy'&&!document.hidden?{...args,presence:packTab}:args;
+  const data=await submit('/api/game',{action,args:input,requestId:crypto.randomUUID()});
   renderAccount(data);
   showAward(data);
   if(notice)updates?.postMessage(notice);
@@ -136,6 +167,12 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  document.getElementById('gameGateIntro').hidden=Boolean(banned);
  document.getElementById('gameSignInGuide').hidden=Boolean(banned);
  if(banned)document.getElementById('gameAuthError').textContent=error;
+ if(wallet||locked){
+  const hadStock=Boolean(packStockKnown);
+  packStockKnown=locked?null:wallet.packStock;
+  if(!packStockKnown){packPresenceVersion++;clearTimeout(packPresenceTimer);}
+  else if(!hadStock)schedulePackPresence();
+ }
  document.body.dataset.account=locked?'locked':'ready';
  notifications?.setAccount({signedIn:Boolean(signedIn&&!locked),discord:accountProvider==='discord'&&!locked,
   username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
@@ -173,6 +210,11 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
 }
 
 if (typeof document !== 'undefined') {
+ document.addEventListener('visibilitychange',()=>document.hidden?closePackPresence():schedulePackPresence());
+ window.addEventListener('pagehide',closePackPresence);
+ window.addEventListener('pageshow',()=>schedulePackPresence());
+ window.addEventListener('online',()=>schedulePackPresence());
+ window.addEventListener('offline',closePackPresence);
  setupPlayerMenu({loadStats:()=>gameRead('profile'),sendReport:body=>submit('/api/game/report',body),
   loadSettings:async()=>{
    const {profileHidden,shareKingdom,shareBestCard,rareRevealMinimum}=await gameRead('wallet');

@@ -23,7 +23,7 @@ import {validTradeMinimum} from './trade-rules.js';
 import {achievementBoost} from './achievement-boosts.js';
 import {bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,rollDemonBanner} from './demon-banner.js';
 import {buyDemonKeys,campaignKeyReward,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
-import {packAvailability,packStockLimit,spendPackStock} from './pack-stock.js';
+import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from './pack-stock.js';
 import {validRevealMinimum} from './rare-reveal-tiers.js';
 
 export function newWallet() {
@@ -68,18 +68,18 @@ function readySquad(wallet,ids,now) {
  requireRule(wallet.battle?.status!=='active','Finish the current battle first.');
  requireRule(ids.every(id=>(wallet.injuries?.[id]||0)<=now),'An equipped card is recovering.');
 }
-function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial) {
+function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,presence) {
  requireRule(!wallet.pending,'Finish your current opening first.');
  requireLevel(wallet,packLevels[pack.id],pack.name+' packs');
  if(quantity==='max'){
   const stock=packAvailability(wallet,now).quantity;
-  requireRule(stock>0,'Shared pack stock is empty. It refills one pack per minute.');
+  requireRule(stock>0,'Shared pack stock is empty.');
   quantity=Math.min(stock,Math.floor(wallet.coins/pack.price));
   requireRule(quantity>0,'You need more coins for this pull.');
  }
  const price=quantity*pack.price;
  requireRule(wallet.coins>=price,'You need more coins for this pull.');
- spendPackStock(wallet,quantity,now);
+ spendPackStock(wallet,quantity,now,presence);
  const pull=rollPacks(pack,quantity,wallet,pools);
  changeCoins(wallet,-price);
  saveOpening(wallet,records,changes,pull,now,mintSerial);
@@ -268,7 +268,7 @@ const rules={
   const pack=packs.find(item=>item.id===packId);
   requireRule(pack&&(quantity==='max'||within(quantity,1,packStockLimit)),'Choose between 1 and '+packStockLimit+' packs.');
   return {pack,pools:await allPools(getPool,pack.id==='godly'?cardCategories:difficulties)};
- },run:({w,records,changes,args,prepared,now,mintSerial})=>awardPack(w,records,changes,prepared.pack,args.quantity,prepared.pools,now,mintSerial)},
+ },run:({w,records,changes,args,prepared,now,mintSerial})=>awardPack(w,records,changes,prepared.pack,args.quantity,prepared.pools,now,mintSerial,args.presence)},
  'demon.keys.buy':{run:({w,args,now})=>buyDemonKeys(w,args,now)},
  'demon.keys.claim':{run:({w,now})=>claimDemonKeys(w,now)},
  'demon.pull':{cards:true,prepare:async (args,getPool)=>{
@@ -276,7 +276,7 @@ const rules={
   return prepareDemonPull(args,getPool);
  },run:({w,records,changes,args,prepared,now,mintSerial})=>awardDemonPull(w,records,changes,args,prepared,now,mintSerial)},
  'pack.advance':{run:({w,args,now})=>{
-  requireRule(key(args.id)&&within(args.opened,0,packStockLimit),'Choose a valid opening step.');
+  requireRule(key(args.id)&&within(args.opened,0,pendingPackLimit),'Choose a valid opening step.');
   const run=w.pending;
   if(!run||run.id!==args.id)return;
   const previous=run.opened;

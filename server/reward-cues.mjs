@@ -3,6 +3,7 @@ import {mineCheckpointMs} from '../web/mine-economy.js';
 export function beforeReward(wallet) {
  return {
   achievementKeys:wallet.achievementKeysPaid||0,
+  mana:wallet.kingdom?.mana||0,
   armyReceiptId:wallet.armyReceipt?.id,
   battleId:wallet.battle?.id,
   battleSeq:wallet.battle?.seq
@@ -13,9 +14,10 @@ export function beforeReward(wallet) {
 // report what this successful command actually awarded to the player.
 export function commandReward(action,args,result,wallet,before) {
  let bonus=false, keys=(wallet.achievementKeysPaid||0)>before.achievementKeys;
+ const gainedMana=(wallet.kingdom?.mana||0)>before.mana;
+ const mana=gainedMana&&(action==='kingdom.collect'||action==='kingdom.forge'||result?.mana>0);
  switch(action){
   case 'kingdom.computer.collect':
-  case 'kingdom.collect':
   case 'kingdom.gem-mine.collect':
    bonus=result?.earned>0;
    break;
@@ -48,5 +50,5 @@ export function commandReward(action,args,result,wallet,before) {
    break;
   case 'remix.checkpoint': keys ||= result?.demonKeys>0;break;
  }
- return bonus||keys?{bonus:Boolean(bonus),keys:Boolean(keys)}:undefined;
+ return bonus||keys||mana?{bonus:Boolean(bonus),keys:Boolean(keys),...(mana?{mana:true}:{})}:undefined;
 }

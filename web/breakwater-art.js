@@ -1,5 +1,5 @@
 import {breakwaterColor,breakwaterCourse,breakwaterRadius,breakwaterSawY} from './breakwater-course.js';
-import {drawWave,drawWaveTrail} from './remix-wave.js';
+import {drawWave,drawWaveTrail,drawWaveBurst} from './remix-wave.js';
 
 const amber='#ffd18e';
 const hitboxInk='#fffaa4';
@@ -104,7 +104,7 @@ export function createBreakwaterArt(ctx,skin,playerLimit){
   ctx.fillStyle='#ffdd7819';ctx.fill();ctx.strokeStyle=amber;ctx.lineWidth=3;ctx.stroke();
  }
 
- return (s,{phase,particles,reduced,width,height:tall,hitboxes=false})=>{
+ return (s,{phase,particles,reduced,width,height:tall,hitboxes=false,wavePop})=>{
   const player=Math.min(playerLimit,width*.22),left=s.x-player,top=(tall-height)/2;
   backdrop(width,tall,top,left,reduced?0:s.time);
   ctx.save();ctx.translate(0,top);ctx.lineJoin='bevel';
@@ -116,13 +116,16 @@ export function createBreakwaterArt(ctx,skin,playerLimit){
    else ramp(hazard,left,hitboxes);
   }
   exit(width,left);
-  drawWaveTrail(ctx,[...s.trace,[s.x,s.y]].map(([x,y])=>[x-left,y]),{skin,faded:phase==='lost'});
-  drawWave(ctx,{x:player,y:s.y,angle:s.angle,skin});
+  if(phase==='lost')drawWaveBurst(ctx,{x:player,y:s.y,age:wavePop,skin,reduced});
+  else{
+   drawWaveTrail(ctx,s.trace,{skin,scroll:left,tip:[s.x,s.y]});
+   drawWave(ctx,{x:player,y:s.y,angle:s.angle,skin});
+  }
   if(hitboxes){
    ctx.strokeStyle=hitboxInk;
    ctx.lineWidth=1.2;
    line(ctx,0,ceiling,width,ceiling);line(ctx,0,floor,width,floor);
-   disk(ctx,player,s.y,breakwaterRadius);ctx.stroke();
+   if(phase!=='lost'){disk(ctx,player,s.y,breakwaterRadius);ctx.stroke();}
   }
   for(const particle of particles){
    ctx.globalAlpha=particle.life/particle.max;ctx.fillStyle=particle.color;

@@ -1,10 +1,12 @@
+import {validHouseRoomCell} from './kingdom-house-layout.js';
 import {changeCoins} from './coin-economy.js';
 import {equippedCube} from './cube-catalog.js';
 import {visitorSlots} from './kingdom-visitor-catalog.js';
 
 export const computerCost={coins:30_000,mana:60};
 export const computerUpgradeCost={coins:45_000,mana:90};
-export const roomCells=6;
+export const computerStorageMinutes=180;
+const computerStorageMs=computerStorageMinutes*60_000;
 const workPerStar=60_000*100;
 const housesOf=wallet=>wallet?.kingdom?.houses??[];
 const allHouses=wallet=>[...housesOf(wallet),...(wallet?.kingdom?.storage??[]).filter(b=>(b.kind||'house')==='house')];
@@ -37,8 +39,8 @@ function pay(wallet,cost){
  changeCoins(wallet,-cost.coins);
  wallet.kingdom.mana-=cost.mana;
 }
-function cellPosition(cell,rotation){
- if(!Number.isInteger(cell)||cell<0||cell>=roomCells||!Number.isInteger(rotation)||rotation<0||rotation>3)
+function cellPosition(house,cell,rotation){
+ if(!validHouseRoomCell(house.level,cell)||!Number.isInteger(rotation)||rotation<0||rotation>3)
   throw Error('Choose a cell and a quarter-turn on the house floor.');
  return {cell,rotation};
 }
@@ -65,8 +67,11 @@ export function residentRage(wallet,resident,now=Date.now()){
  if(!resident)return 0;
  const key=actorKey(wallet,resident),house=computerHouse(wallet),pc=house?.computer;
  if(pc?.playing&&pc.actor===key&&Number.isFinite(pc.sessionStart)){
-  const brokenAt=pc.since+pc.safeMs;
-  if(now>=brokenAt)return Math.round(cool({value:100,at:brokenAt},now));
+  const plan=computerPlan(house,now);
+  if(plan.stopAt!==null&&now>=plan.stopAt){
+   const value=plan.stopAt===pc.since+pc.safeMs?100:sessionRage(pc,plan.stopAt);
+   return Math.round(cool({value,at:plan.stopAt},now));
+  }
   return sessionRage(pc,now);
  }
  return Math.round(cool(wallet?.kingdom?.residentMoods?.[key],now));
@@ -81,34 +86,51 @@ export function computerPlan(house,now=Date.now()){
  if(!pc)return null;
  const bonus=residentBonus(house.resident),base=pc.level===2?2:1,unitsPerMs=base*(100+bonus);
  const active=Boolean(house.resident&&pc.playing&&!pc.construction&&!pc.broken&&Number.isFinite(pc.since));
- const safe=pc.safeMs??Infinity,elapsed=active?Math.min(safe,Math.max(0,now-pc.since)):0;
- const playing=active&&elapsed<safe;
- const work=(pc.work||0)+elapsed*unitsPerMs;
- const remainder=work%workPerStar,stored=(pc.stored||0)+Math.floor(work/workPerStar);
+ const capacityWork=computerStorageMs*unitsPerMs;
+ const savedWork=(pc.stored||0)*workPerStar+(pc.work||0);
+ const limitMs=Math.max(0,Math.ceil((capacityWork-savedWork)/unitsPerMs));
+ const safeMs=pc.safeMs??Infinity;
+ const playableMs=Math.min(safeMs,limitMs);
+ const elapsed=active?Math.min(playableMs,Math.max(0,now-pc.since)):0;
+ // Preserve any Stars previously earned at a higher rate or before storage was limited.
+ const work=Math.min(Math.max(savedWork,capacityWork),savedWork+elapsed*unitsPerMs);
+ const full=work>=capacityWork,playing=active&&elapsed<playableMs;
+ const remainder=work%workPerStar,stored=Math.floor(work/workPerStar);
  return {level:base,bonus,rate:unitsPerMs/100,playing,stored,remainder,progress:remainder/workPerStar,
+  capacity:Math.floor(capacityWork/workPerStar),full,elapsed,
+  stopAt:active?pc.since+playableMs:null,
   remainingMs:playing?Math.ceil((workPerStar-remainder)/unitsPerMs):null};
 }
+function saveRage(wallet,pc,at,value=sessionRage(pc,at)){
+ if(pc.actor&&Number.isFinite(value))(wallet.kingdom.residentMoods??={})[pc.actor]={at,value};
+}
 function bank(wallet,house,now){
- const pc=house.computer;
- const {stored,remainder}=computerPlan(house,now);
+ const pc=house.computer,plan=computerPlan(house,now);
  if(pc.playing&&Number.isFinite(pc.safeMs)){
-  const at=pc.since+pc.safeMs;
-  pc.safeMs=Math.max(0,at-now);
-  if(!pc.safeMs){
+  const at=pc.since+plan.elapsed;
+  pc.safeMs=Math.max(0,pc.safeMs-plan.elapsed);
+  if(!pc.safeMs&&!pc.broken){
    const seed=Math.floor(random()*2**30);
    pc.broken={at,seed,damage:seed%2?'screen':'keyboard',resident:house.resident,actor:pc.actor,level:pc.level};
-   (wallet.kingdom.residentMoods??={})[pc.actor]={value:100,at};
-   pc.playing=false;
+   saveRage(wallet,pc,at,100);
+   pc.playing=false;delete pc.waitingForClaim;
   }
  }
- Object.assign(pc,{stored,work:remainder,since:now});
+ if(pc.playing&&plan.full){
+  saveRage(wallet,pc,pc.since+plan.elapsed);
+  pc.playing=false;pc.waitingForClaim=true;
+ }
+ Object.assign(pc,{stored:plan.stored,work:plan.remainder,since:now});
 }
 export function stopHouseSession(house,now,wallet){
- if(!house.computer?.playing)return;
- bank(wallet,house,now);
  const pc=house.computer;
- if(pc.playing&&pc.actor)(wallet.kingdom.residentMoods??={})[pc.actor]={at:now,value:sessionRage(pc,now)};
- pc.playing=false;
+ if(!pc)return;
+ if(pc.playing){
+  bank(wallet,house,now);
+  if(pc.playing)saveRage(wallet,pc,now);
+  pc.playing=false;
+ }
+ delete pc.waitingForClaim;
 }
 export function settleHouseComputers(wallet,now){
  const changed=[];
@@ -124,7 +146,8 @@ export function settleHouseComputers(wallet,now){
    pc.level=pc.construction.level;delete pc.construction;
    changed.push(house.id);
   }
-  if(pc.playing&&pc.since+pc.safeMs<=now){bank(wallet,house,now);changed.push(house.id);}
+  const stopAt=computerPlan(house,now).stopAt;
+  if(stopAt!==null&&stopAt<=now){bank(wallet,house,now);changed.push(house.id);}
  }
  return changed;
 }
@@ -133,7 +156,7 @@ function ready(pc){
  if(pc.broken)throw Error('Repair the damaged computer first.');
 }
 export function placeHouseComputer(wallet,{houseId,cell,rotation=0,sourceHouseId},now){
- const house=houseOnPlot(wallet,houseId),spot=cellPosition(cell,rotation);
+ const house=houseOnPlot(wallet,houseId),spot=cellPosition(house,cell,rotation);
  if(house.upgrade)throw Error('Finish the house upgrade before furnishing it.');
  const existing=computerHouse(wallet);
  if(sourceHouseId!==undefined){
@@ -181,6 +204,7 @@ export function playHouseComputer(wallet,{houseId,playing,resident},now){
   throw Error('Assign an available resident to this house first.');
  if(playing){
   ready(pc);
+  if(computerPlan(house,now).full)throw Error('Collect the stored Stars first.');
   if(!pc.playing)startSession(wallet,house,now);
  }else stopHouseSession(house,now,wallet);
  return {houseId,playing};
@@ -207,5 +231,8 @@ export function collectHouseStars(wallet,{houseId},now){
  const kingdom=wallet.kingdom,balance=(kingdom.stars||0)+earned,total=(kingdom.earnedStars||0)+earned;
  if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(total))throw Error('The Star balance is full.');
  bank(wallet,house,now);pc.stored=0;kingdom.stars=balance;kingdom.earnedStars=total;
+ if(pc.waitingForClaim&&house.resident&&!pc.broken&&!pc.construction){
+  delete pc.waitingForClaim;startSession(wallet,house,now);
+ }
  return {houseId,earned};
 }

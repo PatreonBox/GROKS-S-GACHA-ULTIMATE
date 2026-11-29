@@ -24,7 +24,7 @@ export const sectionGuides={
  ]},
  'pack-shop':{title:'Coin Packs',art:'/assets/packs/common.png',steps:[
   ['Open a Common pack','A Common pack costs '+packs[0].price+' coins and deals at least five cards. Difficulty odds vary by pack type.'],
-  ['Watch the stock','All coin pack types share up to '+packStockLimit+' packs. Stock refills by one pack per minute, even while you’re away.']
+  ['Watch the stock','All coin pack types share up to '+packStockLimit+' packs. Stock refills by one pack per minute online and every 10 minutes while you’re away.']
  ]},
  'pack-results':{title:'Pack results',art:'/assets/packs/common.png',steps:[
   ['Check your new cards','Each pull shows its difficulty and rarity. Holo and Antimatter finishes have their own odds.'],
@@ -99,7 +99,7 @@ export const sectionGuides={
 
 const gachaGuides={banners:'demon-banners',keys:'demon-key-shop',shop:'pack-shop',collection:'my-cards',index:'card-index',vault:'secret-vault',
  merge:'merge-station',mine:'coin-mine',upgrades:'gem-upgrades',results:'pack-results',cubes:'cube-shop'};
-const battleGuides={easy:'battle-arenas',campaign:'battle-campaign',army:'army-mode',training:'training-zone',arcade:'meme-levels'};
+const battleGuides={arena:'battle-arenas',campaign:'battle-campaign',army:'army-mode',training:'training-zone',arcade:'meme-levels'};
 const mainGuides={leaderboard:'level-leaderboard',stars:'star-levels',demons:'demon-lists',kingdom:'kingdom',saved:'saved-levels'};
 
 export function sectionGuideId(section,tier){

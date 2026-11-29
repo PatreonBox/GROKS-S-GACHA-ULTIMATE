@@ -26,6 +26,7 @@ import {dropAccess,dropEligible,dropAccessSummary} from '../web/drop-access.js';
 import {featureLevel,levelCue,packLevels,unlockedBetween} from '../web/level-access.js';
 import {buildingFootprint,buildingPlacementError,campfirePrice,collectForge,forgePlan,gemMine,gemMinePlan,housePlacementError,housePlan,insideFootprint,kingdomBounds,kingdomDaylight,kingdomStats,kingdomTrail,visitorSlots} from '../web/kingdom-rules.js';
 import {computerPlan} from '../web/kingdom-computer.js';
+import {houseGeometry,houseRoomCells} from '../web/kingdom-house-layout.js';
 import {visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {spikeDamage,spikeKind,spikePlan,spikePrice} from '../web/kingdom-defences.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from '../web/kingdom-suggestions.js';
@@ -34,7 +35,7 @@ import {achievements,achievementById,achievementChallenge,achievementMaterial,ac
 import {ico} from '../web/icons.js';
 import {bannerOdds,bannerPity,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
 import {bannerUnlockDelay,demonKeyOffer,demonKeyPrice,starterDemonKeys} from '../web/demon-keys.js';
-import {packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
+import {offlinePackRestockMs,packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
 import {cardRarity} from '../web/card-rarity.js';
 import {kingdomVisitors} from '../server/kingdom-visitors.mjs';
 import {kingdomNavigation} from '../client/kingdom-navigation.js';
@@ -1499,6 +1500,7 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
  const created=await orders.find(res=>res.ok).json(),id=created.result.building.id;
  assert.equal(created.wallet.coins,100_000-spikePrice);
  assert.equal(created.result.building.rotation,.5);
+ assert.equal(kingdomStats(created.wallet).stars,.02);
  const args={id,level:1},receipt=crypto.randomUUID();
  for(const response of await Promise.all([command(spikeKind+'.upgrade',args,receipt),command(spikeKind+'.upgrade',args,receipt)])){
   assert.equal(response.status,200);
@@ -1510,6 +1512,7 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
  t.mock.timers.setTime(start+10_000);
  const first=await (await command('construction.finish',{})).json();
  assert.deepEqual(first.result.defences,[id]);
+ assert.equal(kingdomStats(first.wallet).stars,.03);
  assert.deepEqual([spikePlan(first.wallet.kingdom.defences[0]).damage,spikePlan(first.wallet.kingdom.defences[0]).hp],[15,250]);
  const blocked=await command(spikeKind+'.upgrade',{id,level:2});
  assert.match((await blocked.json()).error,/Tower Level 2/);
@@ -1541,6 +1544,7 @@ test('Spike Shooter capacity, upgrades and hidden structure health follow server
  const {kingdom}=await (await f.call('/api/players?player='+owner.id+'&view=kingdom',viewer)).json();
  const publicShooter=kingdom.buildings.find(item=>item.id===id);
  assert.deepEqual(publicShooter,{id,x:8,z:7,rotation:.5,kind:spikeKind,level:4});
+ assert.equal(kingdom.stars,.07);
  assert.equal(Object.hasOwn(kingdom,'hp'),false);
 });
 
@@ -1932,62 +1936,66 @@ test('achievement keys from an existing wallet are added automatically on refres
  assert.deepEqual(data.map(result=>result.achievementKeysReleased||0).sort(),[0,9]);
 });
 
-test('All coin packs share 150 openings and refill one per minute using server time',async t=>{
+test('100 shared packs refill in one online minute or ten offline minutes without doubling across tabs',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
- const f=fixture(),player=await f.open(),another=await f.open();
- const startingBalance=10_000_000;
- f.store(player.id,w=>{w.coins=startingBalance;w.playerXp=playerXpAt(packLevels.uncommon);});
- const buy=(packId,quantity)=>f.command(player,'pack.buy',{packId,quantity});
- const open=async wallet=>{assert.equal((await f.command(player,'pack.advance',{id:wallet.pending.id,opened:wallet.pending.quantity})).status,200);};
+ const f=fixture(),player=await f.open(),another=await f.open(),tab=crypto.randomUUID(),otherTab=crypto.randomUUID();
+ const balance=10_000_000;
+ f.store(player.id,w=>{w.coins=balance;w.playerXp=playerXpAt(packLevels.uncommon);});
+ const buy=(packId,quantity)=>f.command(player,'pack.buy',{packId,quantity,presence:tab});
+ async function open(w){
+  assert.equal((await f.command(player,'pack.advance',{id:w.pending.id,opened:w.pending.quantity})).status,200);
+ }
+ async function presence(tab,visible,elapsed){
+  t.mock.timers.setTime(start+elapsed);
+  assert.equal((await f.call('/api/game?view=pack-presence',{...player,body:{tab,visible}})).status,200);
+ }
  const [common,uncommon]=packs;
- assert.equal(packStockLimit,150);
- assert.equal(packRestockMs,60_000);
- assert.equal((await buy('common',151)).status,400);
+ assert.equal(packStockLimit,100);
+ assert.equal((await buy('common',101)).status,400);
  const first=(await (await buy('common',25)).json()).wallet;
- assert.equal(first.pending.quantity,25);
- assert.equal(first.coins,startingBalance-25*common.price);
- assert.deepEqual(first.packStock,{quantity:125,nextAt:start+packRestockMs});
+ assert.equal(first.pending.quantity,25);assert.equal(first.packStock.quantity,75);
+ assert.equal(first.coins,balance-25*common.price);
  await open(first);
- assert.equal((await buy('uncommon',126)).status,400);
+ assert.equal((await buy('uncommon',76)).status,400);
  const second=(await (await buy('uncommon','max')).json()).wallet;
- assert.equal(second.pending.quantity,125);
- assert.equal(second.pending.rows.length,625);
- assert.equal(second.coins,first.coins-125*uncommon.price);
- assert.deepEqual(second.packStock,{quantity:0,nextAt:start+packRestockMs});
- assert.equal((await f.wallet(player)).pending.id,second.pending.id);
+ assert.equal(second.pending.quantity,75);assert.equal(second.pending.rows.length,375);
+ assert.equal(second.coins,first.coins-75*uncommon.price);
+ assert.equal(second.packStock.quantity,0);
  await open(second);
- const finished=await f.wallet(player);
- assert.equal(finished.lastPull.opened,125);
- assert.equal(finished.lastPull.playerXpCappedPacks,100);
- assert.equal(packAvailability(await f.wallet(another),start).quantity,150);
+ assert.equal((await f.wallet(player)).lastPull.playerXpCappedPacks,50);
+ assert.equal(packAvailability(await f.wallet(another),start).quantity,100);
+ await presence(tab,true,25_000);
+ await presence(otherTab,true,35_000);
+ await presence(tab,false,49_000);
  t.mock.timers.setTime(start+packRestockMs-1);
  assert.equal((await buy('common',1)).status,400);
- assert.equal((await buy('uncommon','max')).status,400);
- t.mock.timers.setTime(start+packRestockMs);
- const refill=(await (await buy('common',1)).json()).wallet;
- assert.equal(refill.pending.quantity,1);
- assert.deepEqual(refill.packStock,{quantity:0,nextAt:start+2*packRestockMs});
- await open(refill);
- t.mock.timers.setTime(start+91*packRestockMs);
- assert.equal(packAvailability(await f.wallet(player)).quantity,90);
- t.mock.timers.setTime(start+300*packRestockMs);
- assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:150,nextAt:0});
- const full=(await (await buy('common',150)).json()).wallet;
- assert.equal(full.pending.quantity,150);
- assert.equal(full.packStock.quantity,0);
+ assert.equal(packAvailability(await f.wallet(player)).quantity,0);
+ await presence(otherTab,false,packRestockMs);
+ assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:1,nextAt:start+packRestockMs+offlinePackRestockMs});
+ t.mock.timers.setTime(start+packRestockMs+offlinePackRestockMs-1);
+ assert.equal(packAvailability(await f.wallet(player)).quantity,1);
+ t.mock.timers.setTime(start+packRestockMs+offlinePackRestockMs);
+ assert.equal(packAvailability(await f.wallet(player)).quantity,2);
+ t.mock.timers.setTime(start+100*offlinePackRestockMs);
+ assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:100,nextAt:0});
+ const full=(await (await buy('common',100)).json()).wallet;
+ assert.equal(full.pending.quantity,100);
  await open(full);
 });
 
-test('Legacy coin pack stock combines deficits and refills without a login',()=>{
- const start=3_600_000,nextAt=start+10_000,wallet={packStock:{
-  common:{quantity:13,nextAt},
-  uncommon:{quantity:20,nextAt:start+100_000,interval:3*packRestockMs}
+test('Older shared and per-tier stock migrates to the current limit and keeps refill progress',()=>{
+ const start=3_600_000,rate=offlinePackRestockMs,wallet={packStock:{
+  common:{quantity:0,nextAt:start+3*packRestockMs,interval:3*packRestockMs},
+  uncommon:{quantity:0,nextAt:start+3*packRestockMs,interval:3*packRestockMs}
  }};
- assert.deepEqual(packAvailability(wallet,start),{quantity:123,nextAt});
- assert.deepEqual(packAvailability(wallet,nextAt-1),{quantity:123,nextAt});
- assert.deepEqual(packAvailability(wallet,nextAt),{quantity:124,nextAt:nextAt+packRestockMs});
- assert.deepEqual(packAvailability(wallet,nextAt+26*packRestockMs),{quantity:150,nextAt:0});
+ assert.deepEqual(packAvailability(wallet,start),{quantity:90,nextAt:start+rate});
+ assert.deepEqual(packAvailability(wallet,start+rate-1),{quantity:90,nextAt:start+rate});
+ assert.deepEqual(packAvailability(wallet,start+rate),{quantity:91,nextAt:start+2*rate});
+ assert.deepEqual(packAvailability(wallet,start+10*rate),{quantity:100,nextAt:0});
+ const shared={packStock:{quantity:4,nextAt:start+packRestockMs}};
+ assert.deepEqual(packAvailability(shared,start+2*rate),{quantity:6,nextAt:start+3*rate});
+ assert.deepEqual(packAvailability({packStock:{quantity:145,nextAt:start+packRestockMs}},start),{quantity:100,nextAt:0});
 });
 
 test('Special banner picker browses every eligible level without exposing hidden levels',async()=>{
@@ -2238,4 +2246,58 @@ test('extra legacy forges and campfires retain investment in storage and campfir
  saved=await f.wallet(p);assert.equal(saved.kingdom.campfires[0].level,4);
  assert.equal((await cmd('building.place',{id:'f2',mode:'restore',x:6,z:7,rotation:0})).status,200);
  assert.equal((await cmd('forge',{x:7,z:0,rotation:0})).status,400);
+});
+
+test('Computers bank three hours of Stars, stop, and return to play after collecting the full stash',async t=>{
+ const start=Date.now(),period=3*60*60_000;
+ t.mock.timers.enable({apis:['Date'],now:start});
+ const f=fixture(),p=await f.open(),houseId='pc-house';
+ f.store(p.id,w=>{
+  w.playerXp=playerXpAt(8);
+  w.kingdom={mana:200,houses:[{id:houseId,x:7,z:7,rotation:0,resident:'visitor:17',computer:{
+   level:2,cell:1,rotation:0,stored:0,work:0,since:start,safeMs:period+60_000
+  }}],visitorSchedule:Array.from({length:18},(_,i)=>i===17?start-1000:null)};
+ });
+ const act=(action,args={},receipt)=>f.command(p,'kingdom.computer.'+action,{houseId,...args},receipt);
+ assert.equal((await act('play',{resident:'visitor:17',playing:true})).status,200);
+ t.mock.timers.setTime(start+period-1);
+ const nearly=computerPlan((await f.wallet(p)).kingdom.houses[0]);
+ assert.equal(nearly.playing,true);assert.equal(nearly.stored,1079);
+ t.mock.timers.setTime(start+4*period);
+ const saved=(await f.wallet(p)).kingdom.houses[0];
+ assert.equal(saved.computer.playing,false);assert.equal(saved.computer.waitingForClaim,true);
+ assert.equal(saved.computer.safeMs,60_000);assert.equal(saved.computer.broken,undefined);
+ assert.equal(computerPlan(saved).stored,1080);assert.equal(computerPlan(saved).full,true);
+ assert.equal((await act('play',{resident:'visitor:17',playing:true})).status,400);
+ const receipt=crypto.randomUUID();
+ const responses=await Promise.all([act('collect',{},receipt),act('collect',{},receipt)]);
+ for(const response of responses){
+  const {wallet,result}=await response.json();
+  assert.equal(result.earned,1080);assert.equal(wallet.kingdom.stars,1080);
+  assert.equal(wallet.kingdom.houses[0].computer.playing,true);
+  assert.equal(wallet.kingdom.houses[0].computer.waitingForClaim,undefined);
+ }
+ t.mock.timers.setTime(start+4*period+30_000);
+ assert.equal(computerPlan((await f.wallet(p)).kingdom.houses[0]).stored,3);
+});
+
+test('Tower 4 houses have a larger footprint and twelve server-validated desk positions',async t=>{
+ const start=Date.now(),f=fixture(),p=await f.open(),id='manor';
+ t.mock.timers.enable({apis:['Date'],now:start});
+ const cmd=(name,args)=>f.command(p,'kingdom.'+name,args);
+ const old={id,level:3,x:8,z:7,rotation:0};
+ f.store(p.id,w=>{w.playerXp=playerXpAt(20);w.coins=600_000;w.gems=6;w.kingdom={mana:1000,towerLevel:3,houses:[old]};});
+ assert.equal((await cmd('house.upgrade',{id,level:3})).status,400);
+ f.store(p.id,w=>{w.kingdom.towerLevel=4;});
+ assert.equal((await cmd('computer.place',{houseId:id,cell:11})).status,400);
+ const started=await (await cmd('house.upgrade',{id,level:3})).json();
+ assert.equal(started.result.house.construction.level,4);
+ assert.equal((await cmd('building.skip',{id,kind:'house',startedAt:start,maxGems:4})).status,200);
+ const home=(await f.wallet(p)).kingdom.houses[0];
+ assert.equal(home.level,4);assert.equal(houseRoomCells(home.level).length,12);
+ assert.deepEqual([1,2,3,4].map(level=>houseRoomCells(level).length),[6,6,9,12]);
+ assert.ok(buildingFootprint(home).right>buildingFootprint(old).right);
+ const nav=kingdomNavigation(kingdomBounds(),[home],[],false);
+ assert.ok(nav.targets.housing[0].home.entry.front>houseGeometry(3).entry.front);
+ assert.equal((await cmd('computer.place',{houseId:id,cell:11})).status,200);
 });

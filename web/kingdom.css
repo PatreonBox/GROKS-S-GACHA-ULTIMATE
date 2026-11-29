@@ -378,3 +378,10 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .kingdom-room-panel [data-mood]{accent-color:#f6a04f}
 .kingdom-frame.inside-house canvas{touch-action:none;cursor:grab}
 .kingdom-frame.inside-house canvas:active{cursor:grabbing}
+.kingdom-upgrade [data-skip-construction]:not([hidden]){display:inline-flex;justify-self:start;align-items:center;gap:.4em}
+.kingdom-upgrade [data-skip-construction]>img{width:1.15em;height:1.15em;object-fit:contain}
+.spike-test button{min-height:38px;padding:6px 10px}
+.kingdom-graphics{position:absolute;z-index:7;inset-inline:12px;margin:0 auto;top:62px;width:max-content;max-width:calc(100% - 24px);padding:6px 10px;border:1px solid #a47b43;border-radius:7px;background:#27231de8;color:#ffe4aa;font-size:.82rem;pointer-events:none}
+.kingdom-frame.inside-house>.kingdom-graphics:not([hidden]){display:block!important;grid-area:1/1;top:12px}
+.kingdom-frame.inside-house>.kingdom-loading:not([hidden]){display:grid!important;grid-area:1/1}
+@media(max-width:560px){.kingdom-frame:not(.inside-house)>.kingdom-graphics{top:85px}}

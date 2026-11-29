@@ -63,6 +63,13 @@
 .drill-readout{inset:8px 9px auto;font-size:clamp(11px,1.55vw,14px);z-index:1}
 .drill-readout>*{padding:5px 8px;border:1px solid #6c83a676;border-radius:5px;background:#11182be3;white-space:nowrap}
 .drill-readout b{color:#f5fbff}.drill-readout [data-speed]{color:var(--drill)}
+.scene-graphics-note{
+ position:absolute;z-index:3;left:9px;bottom:9px;max-width:calc(100% - 18px);margin:0;
+ padding:5px 8px;color:#ffe1a8;background:#162131ed;border:1px solid #d7b77c80;
+ border-radius:6px;font-size:.75rem;line-height:1.35;pointer-events:none;
+}
+.scene-graphics-note[hidden]{display:none}
+.army-field>.scene-graphics-note{bottom:clamp(54px,9.4vh,72px)}
 .drill-banner{
  position:absolute;top:clamp(43px,8%,72px);left:50%;transform:translateX(-50%);pointer-events:none;
  padding:5px 12px;border-radius:5px;border:1px solid var(--drill);background:#10192be8;color:var(--drill);
