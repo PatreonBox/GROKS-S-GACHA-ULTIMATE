@@ -22,6 +22,18 @@ const cubeInstructions=[
 ];
 const waveInstructions='Hold to climb. Release to dive. Keep the wave clear of the dark floor and ceiling.';
 
+export function createTidalPlaybackClock(){
+ let sample,observedAt=0,time=0;
+ return (mediaTime,now,playing)=>{
+  if(!playing||sample!==mediaTime){sample=mediaTime;observedAt=now;}
+  // Keep drawing and accepting input between media clock samples. Stop at one
+  // frame of lead so a stalled video cannot send the wave farther ahead.
+  const fraction=playing?Math.min(1/tidalVideoFps,Math.max(0,(now-observedAt)/1000)):0;
+  time=Math.max(time,mediaTime+fraction);
+  return time;
+ };
+}
+
 function paintCube(ctx,cube,avatar,icon){
  const r=tidalCubeRadius;
  ctx.save();ctx.translate(tidalX,cube.y);ctx.rotate(cube.angle);
@@ -59,14 +71,15 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  let phase='ready',run=newTidalWave(),trace=[],trail=[],token,frame=null;
  let quiet=false,closed=false,terminal=false,held=false,applied=0;
  let burstAt=-Infinity,lastPaintedTime=-1;
+ let playClock=createTidalPlaybackClock();
+ const playbackTime=now=>playClock(video.currentTime,now,!video.paused&&!video.seeking&&video.readyState>=3);
  function syncAudio(){
   video.muted=quiet||!sound.enabled;
   audio.innerHTML=ico(video.muted?'muted':'volume');
   audio.setAttribute('aria-pressed',String(!video.muted));
  }
- function paint(now=performance.now()){
+ function paint(now=performance.now(),mediaTime=run.tick*tidalStep){
   const time=run.tick*tidalStep;
-  const mediaTime=video.currentTime;
   lastPaintedTime=mediaTime;
   // Clear just the overlay, leaving the video and its clock under the player.
   ctx.clearRect(0,0,tidalWidth,tidalHeight);
@@ -174,15 +187,15 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    return;
   }
   if(phase!=='running')return;
-  const mediaTime=video.currentTime,target=ticksAt(mediaTime);
+  const mediaTime=playbackTime(now),target=ticksAt(mediaTime);
   if(!terminal&&target>run.tick)advance(target);
-  if(phase==='running'&&mediaTime!==lastPaintedTime)paint(now);
+  if(phase==='running'&&mediaTime!==lastPaintedTime)paint(now,mediaTime);
   scheduleFrame();
  }
  function changeHeld(next){
   if(phase!=='running'||terminal||next===held)return;
   // Account for the elapsed media first, so a slow paint cannot shift an orb tap.
-  const target=ticksAt(video.currentTime);
+  const now=performance.now(),mediaTime=playbackTime(now),target=ticksAt(mediaTime);
   if(target>run.tick)advance(target);
   if(phase!=='running'||terminal)return;
   const prior=trace.at(-1);
@@ -190,7 +203,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   const sameTickTap=!next&&run.form==='wave'&&prior?.[0]===tick&&prior[2];
   held=next;
   trace.push([tick+Number(sameTickTap), 'held', next]);
-  if(run.form==='wave')paint();
+  if(run.form==='wave')paint(now,mediaTime);
  }
  function pause(){
   if(phase!=='running')return;
@@ -214,6 +227,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   sound.prepareGame?.();
   sound.prepareGame?.('gdDeath');
   stopFrame();input.reset();
+  playClock=createTidalPlaybackClock();
   run=newTidalWave();trace=[];trail=[];token=undefined;burstAt=-Infinity;terminal=false;held=false;applied=0;
   show('loading','Preparing the recorded flight…');
   if(video.error)video.load();

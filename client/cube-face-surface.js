@@ -28,25 +28,24 @@ export function sculptedFaceGeometry(raw,{width,height,centerY,depth,forms,paths
  const surface=(x,y,side)=>{
   const u=x/width+.5,v=(y-centerY)/height+.5;
   const taper=half*.14*MathUtils.smoothstep(v,.71,1);
-  const rise=sculptHeight(forms,u,v);
-  return side*(half-taper+rise*(side>0?1:.72));
+  return side*(half-taper)+(side>0?sculptHeight(forms,u,v):0);
  };
- function vertex(x,y,side,seam){
-  const z=surface(x,y,side),step=.001;
-  normal.set(side*(z-surface(x+step,y,side))/step,side*(z-surface(x,y+step,side))/step,side).normalize();
+ function vertex(x,y,seam){
+  const z=surface(x,y,1),step=.001;
+  normal.set((z-surface(x+step,y,1))/step,(z-surface(x,y+step,1))/step,1).normalize();
   skin.push(x,y,seam??z);normals.push(normal.x,normal.y,normal.z);
   uv.push(x/width+.5,(y-centerY)/height+.5);
  }
  function faceTriangle(at,n){
-  const x=source.getX(at),y=source.getY(at),side=Math.sign(source.getZ(at));
+  const x=source.getX(at),y=source.getY(at);
   const bx=source.getX(at+1),by=source.getY(at+1),cx=source.getX(at+2),cy=source.getY(at+2);
   const dx=(bx-x)/n,dy=(by-y)/n,ex=(cx-x)/n,ey=(cy-y)/n;
   const a=uvKey(x,y),b=uvKey(bx,by),c=uvKey(cx,cy);
   const ab=edges.has(edgeKey(a,b)),ac=edges.has(edgeKey(a,c)),bc=edges.has(edgeKey(b,c));
-  const z=surface(x,y,side),bz=surface(bx,by,side),cz=surface(cx,cy,side);
+  const z=surface(x,y,1),bz=surface(bx,by,1),cz=surface(cx,cy,1);
   const point=(i,j)=>{
    const seam=j===0&&ab?MathUtils.lerp(z,bz,i/n):i===0&&ac?MathUtils.lerp(z,cz,j/n):i+j===n&&bc?MathUtils.lerp(bz,cz,j/n):undefined;
-   vertex(x+i*dx+j*ex,y+i*dy+j*ey,side,seam);
+   vertex(x+i*dx+j*ex,y+i*dy+j*ey,seam);
   };
   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){
    point(i,j);point(i+1,j);point(i,j+1);
@@ -57,7 +56,8 @@ export function sculptedFaceGeometry(raw,{width,height,centerY,depth,forms,paths
  const cuts=caps>90?2:caps>30?3:4;
  for(const {start,count,materialIndex} of raw.groups){
   for(let at=start;at<start+count;at+=3){
-   if(materialIndex===0){faceTriangle(at,cuts);continue;}
+   // Paint the front cap. The rear cap closes the same casing as the side walls.
+   if(materialIndex===0&&source.getZ(at)>0){faceTriangle(at,cuts);continue;}
    for(let i=at;i<at+3;i++){
     const x=source.getX(i),y=source.getY(i),z=source.getZ(i),weight=Math.abs(z)/half;
     walls.push(x,y,z+(surface(x,y,Math.sign(z))-Math.sign(z)*half)*weight**2);

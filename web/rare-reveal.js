@@ -114,7 +114,7 @@ export function playRareReveal({tier,levelId,difficulty,cardHTML,source,title,od
  }
  function close(){
   if(closed)return;closed=true;musicRequest++;bedRequest++;
-  clearTimeout(impact);animation?.cancel();sound.stopScore();
+  clearTimeout(impact);animation?.cancel();sound.stopScore();sound.stopCardFaces();
   canvas.removeEventListener('webglcontextlost',disposeWorld);disposeWorld();
   document.removeEventListener('visibilitychange',visibilityChanged);window.removeEventListener('pagehide',close);
   if(dialog.open)dialog.close();
@@ -161,6 +161,7 @@ export function playRareReveal({tier,levelId,difficulty,cardHTML,source,title,od
   if(closed||shownAt!==undefined)return;
   shownAt=performance.now();
   dialog.dataset.revealed='true';button.textContent='Next';announce.textContent=tier.name+' · '+title+' · '+odds;
+  sound.playCardFace(difficulty);
   playTrack();
  }
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
@@ -187,6 +188,7 @@ export function playRareReveal({tier,levelId,difficulty,cardHTML,source,title,od
  document.addEventListener('visibilitychange',visibilityChanged);
  window.addEventListener('pagehide',close);
  document.body.append(dialog);dialog.showModal();button.focus({preventScroll:true});
+ sound.prepareCardFaces([difficulty]);
  if(src&&sound.enabled)sound.prepareRevealTrack(src);
  const start=performance.now();
  if(reduce){

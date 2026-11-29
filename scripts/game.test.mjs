@@ -50,6 +50,7 @@ import {kingdomCreators} from '../server/kingdom-creator-catalog.mjs';
 import {buildDrillAvatar} from '../client/drill-avatar.js';
 import {cubeSculpture} from '../client/cube-sculptures.js';
 import {createGeometry} from '../web/scene-gl.js';
+import {softwareRendererFor} from '../web/scene-software.js';
 
 const origin='https://game.example';
 const pool=createCardPool(path=>JSON.parse(fs.readFileSync(new URL('../web'+path,import.meta.url),'utf8')));
@@ -284,10 +285,15 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
   const {position,normal,uv}=(faceGeometry||geometry).attributes;
   const frontLevels=new Set();
   if(illustratedKits.has(cube.kit))assert(faceGeometry,cube.kit);
+  if(faceGeometry){
+   const {position:body,normal:bodyNormal}=geometry.attributes;
+   assert(Array.from({length:body.count},(_,i)=>i).some(i=>body.getZ(i)<-depth*.40&&bodyNormal.getZ(i)<-.9),cube.kit);
+  }
   for(let vertex=0;vertex<position.count;vertex++){
    const z=position.getZ(vertex);
    if(z>(faceGeometry?0:depth/2+.02))frontLevels.add(Math.round(z*1000));
    if(uv){
+    assert(z>0&&normal.getZ(vertex)>0,cube.kit);
     assert(Math.abs(uv.getX(vertex)-(position.getX(vertex)/width+.5))<.000005,cube.kit);
     assert(Math.abs(uv.getY(vertex)-((position.getY(vertex)-centerY)/height+.5))<.000005,cube.kit);
    }
@@ -315,6 +321,30 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
  assert.deepEqual(kingdomCreators.map(guest=>visitorCube(guest).kit||null),
   ['111','409','30','133','1','35','139','459-bgram','84','123','35','30','459-sunix','151','232','371','30','1','90','483']);
  for(const [slot,rarity] of [[15,'Legendary'],[18,'Legendary'],[19,'Mythic']])assert.equal(visitorSlots[slot].rarity,rarity);
+});
+
+test('Cube preview reprojects the solid mesh when the camera matrix changes in place',()=>{
+ const previous=globalThis.document,width=16,height=16;
+ let pixels;
+ const context={createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(data){pixels=data.data}};
+ const canvas={width,height,dataset:{},getContext:()=>context};
+ globalThis.document={createElement:()=>canvas};
+ try{
+  const renderer=softwareRendererFor(canvas),mesh=createGeometry();
+  const matrix=Float32Array.of(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1);
+  mesh.surface([[-.9,-.6,0],[-.3,-.6,0],[-.6,.6,0]],'#ffffff',{light:1});
+  const minX=()=>{
+   let left=width;
+   for(let i=3;i<pixels.length;i+=4)if(pixels[i])left=Math.min(left,Math.floor(i/4)%width);
+   return left;
+  };
+  renderer.render(matrix,[mesh]);
+  const before=minX();
+  matrix[12]=1;
+  renderer.render(matrix,[mesh]);
+  assert.equal(minX(),before+width/2);
+  renderer.dispose();
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
 
 test('legacy coin balances, building costs and current battle payouts rebase once across requests',async t=>{

@@ -290,9 +290,10 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  nextPage.onclick=()=>navigate(1);
  flipAll.onclick=()=>{
   if(flipping||submitting||dialog.dataset.phase!=='cards')return;
+  const revealed=buttons.map(button=>Number(button.dataset.chestCard)).filter(i=>!flipped.has(i));
   for(const i of cards.keys())flipped.add(i);
   for(const slot of slots)revealFront(slot);
-  playCue('sweep',.64);onFlipAll?.();status();
+  playCue('sweep',.64);onFlipAll?.(revealed);status();
   live.textContent=cards.length+' cards revealed.';next.focus({preventScroll:true});
  };
  mute.onclick=()=>{

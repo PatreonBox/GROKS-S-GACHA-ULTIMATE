@@ -305,7 +305,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    if(view==='banner-test'&&owner)banners.openTest(options.testCategory);
   }
   if(['index','merge','vault'].includes(view))stations.show(view,wallet);
-  if(view==='results'){root.innerHTML='<div id="arcBody"></div>';resultsPage();window.scrollTo(0,0);bestSound()}
+  if(view==='results'){root.innerHTML='<div id="arcBody"></div>';resultsPage();window.scrollTo(0,0);sound.play('results')}
   if(view==='shop'){
    if(options.pack)selected=packs.find(item=>item.id===options.pack)||selected;
    shop();
@@ -594,6 +594,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  function begin(pending){
   if(!pending)return;
+  sound.prepareCardFaces(pending.rows.map(row=>row[6]));
   if(pending.banner){beginChest(pending);return}
   run=pending;packIndex=pending.opened;stage='sealed';stopTimers();
   preparePullOdds(pending).then(()=>{
@@ -643,7 +644,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    onOpenAll:!bulk&&remaining>1?()=>{
     chestScene.close();opening.bulk=true;drawChest(opening);
    }:undefined,
-   onFlipAll:()=>{for(const item of hand)seenCards.add(item.drawIndex)},
+   onFlipAll:indices=>{
+    for(const item of hand)seenCards.add(item.drawIndex);
+    sound.playCardFaces(indices.map(i=>hand[i].row[6]));
+   },
    advance:()=>advanceChest(opening,false),
    onSkip:()=>advanceChest(opening,true)
   });
@@ -675,13 +679,12 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  function pullCards(pull,packIndex=null){return orderedPull(pull,packIndex,rankedPool)}
  function landPull(item,index,pan){
-  sound.land(item.tier,index,pan,item.bonus,item.row[10],item.difficultyPercent,item.row[0],item.finish);
+  sound.land(item.row[6],item.tier,index,pan,item.bonus,item.row[10],item.difficultyPercent,item.row[0],item.finish);
  }
  function bestSound(){
   const last=wallet?.lastPull;if(!last)return;
   const best=pullCards(last)[0];
-  if(best.finish!=='standard'||best.tier>=9||best.difficultyPercent<=1||findRemix(best.row[0]))landPull(best,0,0);
-  else sound.play('results');
+  if(best)landPull(best,0,0);
  }
  const automaticRevealTier=item=>revealTier(item.percent,wallet?.rareRevealMinimum);
  function rarestHighlight(pull){
@@ -812,13 +815,16 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    }
    if(quick){
     const featured=hand.findIndex(automaticRevealTier);
+    const finishQuick=()=>{
+     if(!current())return;
+     const played=sound.playCardFaces(hand.filter((_,i)=>i!==featured).map(item=>item.row[6]));
+     if(!played&&featured===-1&&hand[0])landPull(hand[0],0,0);
+     finishHand();
+    };
     if(featured!==-1){
      const scene=openRare(hand[featured],{source:cards[featured],skipAll:()=>progress(true)});
-     scene.done.then(()=>{if(current())finishHand()});
-    }else{
-     if(hand[0])landPull(hand[0],0,0);
-     finishHand();
-    }
+     scene.done.then(finishQuick);
+    }else finishQuick();
     return;
    }
    for(const el of cards){el.dataset.unseen='';el.disabled=true}
@@ -846,7 +852,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
      {transform:'none',opacity:1}
     ],{duration:540,easing:'cubic-bezier(.22,.7,.28,1)'});
     sound.sweep(i,pan);later(()=>landPull(item,i,pan),355);
-    later(()=>dealNext(i+1),Math.max(520,355+revealSpacing(item.tier,item.row[10],item.difficultyPercent,item.row[0])));
+    later(()=>dealNext(i+1),Math.max(520,355+revealSpacing(item.row[6],item.tier,item.row[10],item.difficultyPercent,item.row[0],sound.enabled)));
    }
    dealNext(0);
   },quick?20:550);

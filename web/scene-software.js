@@ -109,7 +109,7 @@ export function softwareRendererFor(input){
  function render(matrix,meshes,clear=[0,0,0,0],floor){
   if(disposed)return false;
   const width=canvas.width,height=canvas.height,old=oldView;
-  const view=old&&old.width===width&&old.height===height&&matrix.every((v,i)=>old.matrix[i]===v)?old:{width,height,matrix};
+  const view=old&&old.width===width&&old.height===height&&matrix.every((v,i)=>old.matrix[i]===v)?old:{width,height,matrix:matrix.slice()};
   oldView=view;
   if(!image||image.width!==width||image.height!==height){
    image=ctx.createImageData(width,height);zBuffer=new Float32Array(width*height);

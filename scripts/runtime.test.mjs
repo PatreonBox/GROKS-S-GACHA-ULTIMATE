@@ -21,7 +21,8 @@ import {chestOpeningSound,createPackSound} from '../web/pack-sound.js';
 import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
-import {newTidalWave,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
+import {newTidalWave,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoFps,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
+import {createTidalPlaybackClock} from '../web/tidal-video-runner.js';
 import {replayTidalVideo} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
@@ -76,6 +77,17 @@ test('The flat wave uses its sprite and the equipped cube colors carry through t
  drawWaveTrail(ctx,[[0,30],[15,45]],{skin,scale:1,scroll:5,tip:[30,30]});
  assert.deepEqual(path,[[0,30],[15,45],[30,30]]);
  assert.deepEqual(strokes,[[skin.palette.primary,9],[skin.palette.secondary,0]]);
+});
+
+test('Tidal Wave advances between video clock updates without running ahead of a stalled video',()=>{
+ const clock=createTidalPlaybackClock();
+ assert.equal(clock(5,100,true),5);
+ assert.equal(clock(5,116,true),5.016);
+ assert.equal(clock(5,500,true),5+1/tidalVideoFps);
+ assert.equal(clock(5,520,false),5+1/tidalVideoFps);
+ assert.equal(clock(5.06,528,true),5.06);
+ assert.equal(clock(5.06,545,true),5.077);
+ assert.equal(createTidalPlaybackClock()(0,548,false),0);
 });
 
 test('Wave controls work from the HUD and release only after every held input ends',t=>{
@@ -321,6 +333,45 @@ test('An enemy knockout plays the short GD death cue even with the combat bank l
   assert.deepEqual(bounties,[0]);
   stop();
  }finally{Object.assign(globalThis,globals);}
+});
+
+test('Each uploaded Gacha face sound follows the card difficulty and the sequence stops when closed',async t=>{
+ const difficulties=cardCategories.slice(1,-1);
+ const paths=difficulties.map(difficulty=>'/reveal-media/faces/'+difficulty.toLowerCase().replace(' ','-')+'.mp3');
+ for(const path of paths){
+  const media=await worker.fetch(new Request(publicOrigin+path));
+  assert.equal(media.status,200,path);
+  assert.equal(media.headers.get('content-type'),'audio/mpeg');
+  assert.deepEqual(Buffer.from(await media.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
+ }
+ const previous={window:globalThis.window,document:globalThis.document},clips=[];
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false});
+ globalThis.window=Object.assign(new EventTarget(),{AudioContext:class {
+  state='running';currentTime=0;
+  createDynamicsCompressor(){return {connect(){},threshold:{},knee:{},ratio:{},attack:{},release:{}}}
+  createGain(){return {connect(){},disconnect(){},gain:{cancelAndHoldAtTime(){},linearRampToValueAtTime(){}}}}
+  createBufferSource(){return {connect(){},disconnect(){},playbackRate:{},stop(){},
+   start(){clips.push(this.buffer.url);queueMicrotask(()=>this.onended?.());}}}
+  async decodeAudioData(data){return {url:new TextDecoder().decode(data)}}
+ }});
+ t.mock.method(globalThis,'fetch',async path=>new Response(path));
+ t.mock.timers.enable({apis:['setTimeout']});
+ try{
+  const sound=createPackSound();
+  await sound.prepareCardFaces(difficulties);
+  for(const [i,difficulty] of difficulties.entries()){
+   sound.land(difficulty,i+1,0,0,false);
+   await Promise.resolve();
+  }
+  assert.deepEqual(clips,paths);
+  sound.play('harder');
+  await Promise.resolve();
+  assert.equal(clips.at(-1),'/assets/audio/arcade-v3.mp3');
+  assert(sound.playCardFaces(['Normal','Easy Demon']));
+  sound.stopCardFaces();
+  t.mock.timers.tick(2500);
+  assert.deepEqual(clips.slice(paths.length),['/assets/audio/arcade-v3.mp3',paths[1]]);
+ }finally{Object.assign(globalThis,previous);}
 });
 
 test('Coin payouts use the pickup cue even when they include XP or keys',()=>{
