@@ -21,7 +21,7 @@ import {buildCampfire,buildForge,buildGemMine,buildHouse,buildSpikeShooter,clear
 import {computerHouses,computerResident,stopHouseSession,enterHouse,repairHouseComputer,placeHouseComputer,assignHouseResident,playHouseComputer,upgradeHouseComputer,collectHouseStars} from './kingdom-computer.js';
 import {validTradeMinimum} from './trade-rules.js';
 import {achievementBoost} from './achievement-boosts.js';
-import {bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,rollDemonBanner} from './demon-banner.js';
+import {bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTest,rollDemonBanner} from './demon-banner.js';
 import {buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
 import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from './pack-stock.js';
 import {validRevealMinimum} from './rare-reveal-tiers.js';
@@ -276,13 +276,18 @@ const rules={
   requireRule(args.quantity==='max'||[1,10,50].includes(args.quantity),'Choose 1, 10, 50, or Max draws.');
   return prepareDemonPull(args,getPool);
  },run:({w,records,changes,args,prepared,now,mintSerial})=>awardDemonPull(w,records,changes,args,prepared,now,mintSerial)},
+ 'admin.gacha.open':{cards:true,prepare:prepareDemonTest,run:({w,records,changes,args,prepared,now})=>{
+  requireRule(!w.pending,'Finish your current opening first.');
+  const {pity,...pull}=rollDemonBanner(args.banner,1,w,prepared);
+  saveOpening(w,records,changes,{...pull,adminTest:true,keyCost:0},now);
+ }},
  'pack.advance':{run:({w,args,now})=>{
   requireRule(key(args.id)&&within(args.opened,0,pendingPackLimit),'Choose a valid opening step.');
   const run=w.pending;
   if(!run||run.id!==args.id)return;
   const previous=run.opened;
   run.opened=Math.max(run.opened,Math.min(run.quantity,args.opened));
-  if(run.opened>previous){
+  if(run.opened>previous&&!run.adminTest){
    const {xp,capped}=awardPackXp(w,run.packId,run.opened-previous,now,demonBanners[run.banner]?.xp);
    run.playerXpEarned=(run.playerXpEarned||0)+xp;
    if(capped)run.playerXpCappedPacks=(run.playerXpCappedPacks||0)+capped;

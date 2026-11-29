@@ -8,6 +8,7 @@ import {featureLevel} from './level-access.js';
 import {lockBadge} from './level-lock.js';
 import {playerProgress} from './player-progression.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
+import {finishLabels} from './card-finishes.js';
 import {dropAccess,dropAccessSummary,dropEligible} from './drop-access.js';
 import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
 
@@ -38,7 +39,7 @@ function bindLevelShots(scope){
  }
 }
 
-export function createDemonBannerRoom({sound,applyWallet,begin,preview,coverSource,onError}){
+export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onError}){
  let body,wallet,banner='standard',page='',target,dialog,operation=false,clockOffset=0,admin=false;
  let status='';
  const carousel=createBannerCarousel({coverSource,load:()=>gameRead('banner-levels')});
@@ -165,48 +166,25 @@ export function createDemonBannerRoom({sound,applyWallet,begin,preview,coverSour
    '<table class="banner-odds"><thead><tr><th>Rarity</th><th>Per card</th></tr></thead><tbody>'+html+'</tbody></table>'+
    '<p>Legendary or better comes within '+format(demonPity.legendary)+' eligible draws from Level '+demonPityUnlock.legendary+'. Mythic or better comes within '+format(demonPity.mythic)+' eligible draws from Level '+demonPityUnlock.mythic+'.</p>');
  }
- function bindSearch({el,input,category,render}){
-  let timer,request=0,controller;
-  async function lookup(){
-   const ticket=++request;
-   controller?.abort();
-   const q=input.value.trim(),chosen=category?.value||'';
-   const impossible=chosen==='Impossible'&&admin;
-   if(!impossible&&!/^\d+$/.test(q)&&q.length<2){render([],q?'Type at least two letters.':'Search by level name or exact ID.');return}
-   controller=new AbortController();
-   const params=new URLSearchParams({view:'demon-targets',q});
-   if(chosen)params.set('category',chosen);
-   if(impossible)params.set('impossible','1');
-   render([], 'Searching…');
-   try{
-    const response=await fetch('/api/game?'+params,{signal:controller.signal,cache:'no-store'});
-    const result=await response.json();
-    if(!response.ok)throw new Error(result.error||'Could not search the level catalog.');
-    if(ticket===request&&el.open)render(result.rows??[], 'No matching levels.');
-   }catch(error){
-    if(error.name!=='AbortError'&&ticket===request&&el.open)render([],error.message);
-   }
-  }
-  function enqueue(){
-   ++request;controller?.abort();clearTimeout(timer);timer=setTimeout(lookup,180);
-  }
-  input.addEventListener('input',enqueue);category?.addEventListener('change',lookup);
-  el.addEventListener('close',()=>{clearTimeout(timer);controller?.abort()},{once:true});
-  lookup();
- }
- function chooseFeatured(){
-  const access=dropAccess(playerLevel());
-  const el=modal('Choose a featured level','<div class="featured-filters"><label>Level name<input type="search" maxlength="80" placeholder="Search levels" data-featured-search autofocus></label>'+
-   '<label>Difficulty<select data-featured-difficulty><option value="">All unlocked difficulties</option>'+difficulties.slice(0,access.tier+1).map(d=>'<option>'+esc(d)+'</option>').join('')+
+ function levelBrowserMarkup(categories,allLabel,exact=false){
+  return '<div class="featured-filters"><label>Find a level<input type="search" maxlength="80" placeholder="'+(exact?'Level name or ID':'Search levels')+'" data-featured-search autofocus></label>'+
+   '<label>Difficulty<select data-featured-difficulty><option value="">'+allLabel+'</option>'+categories.map(d=>'<option>'+esc(d)+'</option>').join('')+
    '</select></label></div><p class="featured-status" role="status"></p><div class="featured-results"></div>'+
    '<div class="featured-pagination" hidden><button class="outline" type="button" data-featured-previous>Previous</button>'+
-   '<span data-featured-page></span><button class="outline" type="button" data-featured-next>Next</button></div>'+
-   (target?'<button class="outline" type="button" data-remove-featured>Clear featured level</button>':''));
-  el.classList.add('featured-dialog');
+   '<span data-featured-page></span><button class="outline" type="button" data-featured-next>Next</button></div>';
+ }
+ function bindLevelBrowser(el,{view,initial='',selected,onPick,onCategory}){
   const results=el.querySelector('.featured-results'),search=el.querySelector('[data-featured-search]'),category=el.querySelector('[data-featured-difficulty]');
   const status=el.querySelector('.featured-status'),pagination=el.querySelector('.featured-pagination');
   const previous=el.querySelector('[data-featured-previous]'),next=el.querySelector('[data-featured-next]'),pageLabel=el.querySelector('[data-featured-page]');
   let found=[],currentPage=1,controller,timer;
+  category.value=initial;
+  const markSelected=()=>{
+   for(const button of results.querySelectorAll('[data-featured-index]')){
+    const current=selected()?.[0]===found[Number(button.dataset.featuredIndex)]?.[0];
+    if(current)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
+   }
+  };
   function clearResults(){
    found=[];results.innerHTML=loadingMarkup('Loading levels…');results.setAttribute('aria-busy','true');
    previous.disabled=next.disabled=true;status.textContent='';
@@ -214,7 +192,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,preview,coverSour
   async function load(page){
    clearTimeout(timer);controller?.abort();clearResults();
    const request=new AbortController();controller=request;
-   const params=new URLSearchParams({view:'demon-featured-levels',q:search.value.trim(),category:category.value,page});
+   const params=new URLSearchParams({view,q:search.value.trim(),category:category.value,page});
    try{
     const response=await fetch('/api/game?'+params,{signal:request.signal,cache:'no-store'});
     const data=await response.json();
@@ -222,11 +200,11 @@ export function createDemonBannerRoom({sound,applyWallet,begin,preview,coverSour
     if(request.signal.aborted||!el.open)return;
     found=data.rows;
     currentPage=data.page;
-    results.innerHTML=found.map((row,index)=>'<button type="button" data-featured-index="'+index+'"'+(target?.[0]===row[0]?' aria-current="true"':'')+'>'+
+    results.innerHTML=found.map((row,index)=>'<button type="button" data-featured-index="'+index+'">'+
      '<span class="featured-result-art">'+levelFace(row[6])+levelShot(coverSource(row[0]),'featured-result-shot',true)+'</span>'+
-     '<span class="featured-result-name"><strong>'+esc(row[1])+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+'</small></span>'+
+     '<span class="featured-result-name"><strong>'+esc(row[1])+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+(view==='admin-gacha-levels'?' · #'+row[0]:'')+'</small></span>'+
      rarityBadge(cardRarity(row))+'</button>').join('');
-    bindLevelShots(results);results.scrollTop=0;
+    markSelected();bindLevelShots(results);results.scrollTop=0;
     status.textContent=found.length?format(data.start+1)+'–'+format(data.start+found.length)+' of '+format(data.total)+' levels':'No matching levels.';
     pagination.hidden=data.pages<2;
     pageLabel.textContent='Page '+format(currentPage)+' of '+format(data.pages);
@@ -245,46 +223,78 @@ export function createDemonBannerRoom({sound,applyWallet,begin,preview,coverSour
    controller?.abort();clearTimeout(timer);clearResults();
    timer=setTimeout(()=>load(1),180);
   });
-  category.addEventListener('change',()=>load(1));
+  search.addEventListener('keydown',event=>{
+   if(event.key==='Enter'){event.preventDefault();load(1)}
+  });
+  category.addEventListener('change',()=>{onCategory?.(category.value);load(1)});
   previous.addEventListener('click',()=>load(currentPage-1));
   next.addEventListener('click',()=>load(currentPage+1));
   el.addEventListener('close',()=>{clearTimeout(timer);controller?.abort()},{once:true});
   results.addEventListener('click',e=>{
    const button=e.target.closest('[data-featured-index]');if(!button)return;
-   target=found[Number(button.dataset.featuredIndex)];
-   sound.play('select');
-   el.close();render();body.querySelector('[data-banner-action="featured"]')?.focus();
+   onPick(found[Number(button.dataset.featuredIndex)]);
+   sound.play('select');markSelected();
   });
-  el.querySelector('[data-remove-featured]')?.addEventListener('click',()=>{target=null;el.close();render();body.querySelector('[data-banner-action="featured"]')?.focus()});
   load(1);
+  return markSelected;
  }
- function testDialog(category){
-  const el=modal(category==='Impossible'?'Impossible list':'Test opening','<p>Choose a banner and a card. Test openings spend zero keys and give zero rewards.</p>'+
-   '<form class="banner-test-form"><label>Banner<select name="banner">'+orderedBanners.map(id=>'<option value="'+id+'" '+(id===banner?'selected':'')+'>'+displayName(id)+'</option>').join('')+
-   '</select></label><label>Card difficulty<select name="category"><option value="">Any</option>'+cardCategories.map(d=>'<option>'+esc(d)+'</option>').join('')+
-   '</select></label><label>Find exact level<input name="search" type="search" placeholder="Level name or ID"></label>'+
-   '<label>Exact level<select name="levelId"><option value="">Any matching card</option></select></label><button type="submit" class="primary">Run test</button>'+
-   '<p role="status" data-test-status></p></form>');
-  const form=el.querySelector('form'),select=form.elements.levelId;
-  if(category)form.elements.category.value=category;
-  bindSearch({el,input:form.elements.search,category:form.elements.category,render(rows,message){
-   const impossible=form.elements.category.value==='Impossible';
-   select.innerHTML='<option value="">'+(impossible?'Random Impossible level':'Any matching card')+'</option>'+rows.map(row=>
-    '<option value="'+row[0]+'">'+esc(row[1])+' · #'+row[0]+'</option>').join('');
-   form.querySelector('[data-test-status]').textContent=impossible&&rows.length?
-    format(rows.length)+' Impossible '+(rows.length===1?'level':'levels'):rows.length?'':message;
-  }});
+ function chooseFeatured(){
+  const access=dropAccess(playerLevel());
+  const el=modal('Choose a featured level',levelBrowserMarkup(difficulties.slice(0,access.tier+1),'All unlocked difficulties')+
+   (target?'<button class="outline" type="button" data-remove-featured>Clear featured level</button>':''));
+  el.classList.add('featured-dialog');
+  const done=()=>{el.close();render();body.querySelector('[data-banner-action="featured"]')?.focus()};
+  bindLevelBrowser(el,{view:'demon-featured-levels',selected:()=>target,onPick:row=>{target=row;done()}});
+  el.querySelector('[data-remove-featured]')?.addEventListener('click',()=>{target=null;done()});
+ }
+ function testDialog(initial){
+  if(wallet?.pending){begin(wallet.pending);return}
+  const el=modal(initial==='Impossible'?'Impossible list':'Gacha testing',
+   '<p>Pick the first card and finish. Open a full chest for free and keep the cards in My cards.</p>'+
+   '<form class="banner-test-form"><div class="banner-test-options"><label>Banner<select name="banner">'+
+   orderedBanners.map(id=>'<option value="'+id+'" '+(id===banner?'selected':'')+'>'+displayName(id)+'</option>').join('')+
+   '</select></label><label>Finish<select name="finish">'+Object.entries(finishLabels).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')+
+   '<option value="">Random finish</option></select></label></div>'+
+   levelBrowserMarkup(cardCategories,'All difficulties',true)+
+   '<div class="banner-test-selection"><div><small>First card</small><strong data-test-pick></strong></div>'+
+   '<button type="button" class="outline" data-test-clear hidden>Use random card</button></div>'+
+   '<button type="submit" class="primary">Open and save cards</button><p role="status" data-test-status hidden></p></form>');
+  el.classList.add('featured-dialog','banner-test-dialog');
+  const form=el.querySelector('form'),submit=form.querySelector('[type="submit"]'),search=form.querySelector('[data-featured-search]');
+  const summary=form.querySelector('[data-test-pick]'),clear=form.querySelector('[data-test-clear]'),message=form.querySelector('[data-test-status]');
+  let picked,category=initial||'';
+  const needsPick=()=>!picked&&Boolean(search.value.trim());
+  function updateSelection(){
+   summary.textContent=picked?picked[1]+' · #'+picked[0]:needsPick()?'Choose a search result':category?'Random '+category+' card':'Random card';
+   clear.hidden=!picked;
+   submit.disabled=operation||needsPick();
+   message.hidden=true;
+  }
+  const markSelected=bindLevelBrowser(el,{view:'admin-gacha-levels',initial:category,selected:()=>picked,
+   onPick:row=>{picked=row;updateSelection()},
+   onCategory:value=>{category=value;if(picked&&value&&picked[6]!==value)picked=null;updateSelection()}});
+  search.addEventListener('input',updateSelection);
+  clear.onclick=()=>{
+   picked=null;search.value='';search.dispatchEvent(new Event('input'));markSelected();search.focus();
+  };
+  updateSelection();
   form.onsubmit=async e=>{
    e.preventDefault();
-   const submit=form.querySelector('button');submit.disabled=true;
-   const id=Number(select.value),category=form.elements.category.value;
+   if(operation||needsPick())return;
+   operation=true;submit.disabled=true;message.hidden=true;
+   const selectedBanner=form.elements.banner.value,finish=form.elements.finish.value;
    try{
-    const {result}=await gameCommand('admin.demon.preview',{banner:form.elements.banner.value,quantity:1,...(id?{levelId:id}:category?{category}:{})},null);
+    const {wallet:next}=await gameCommand('admin.gacha.open',{banner:selectedBanner,
+     ...(selectedBanner==='special'&&target?{targetId:target[0]}:{}),
+     ...(category?{category}:{}),...(picked?{levelId:picked[0]}:{}),...(finish?{finish}:{})},'demon.pull');
+    applyWallet(next);
     if(!el.open)return;
-    el.close();preview(result.pull);
+    sound.play('buy',{level:.70});
+    el.close();begin(next.pending);
    }catch(error){
-    form.querySelector('[data-test-status]').textContent=error.message;
-    submit.disabled=false;
+    message.textContent=error.message;message.hidden=false;
+   }finally{
+    operation=false;submit.disabled=needsPick();renderControls();
    }
   };
  }

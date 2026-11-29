@@ -1986,8 +1986,8 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
  assert.equal(natural.rows[0][0],focused[0]);
  assert.ok(Math.abs(target.drawPercents[0]/natural.drawPercents[0]-15)<1e-10);
  const apex=catalogue.groups.at(-2)[0];
- const apexChance=rollDemonBanner('special',1,fullWallet,{catalogue,force:apex},()=>0).drawPercents[0];
- const featuredApex=rollDemonBanner('special',1,fullWallet,{catalogue,force:apex,target:apex},()=>0).drawPercents[0];
+ const apexChance=rollDemonBanner('special',1,fullWallet,{catalogue,selection:{card:apex}},()=>0).drawPercents[0];
+ const featuredApex=rollDemonBanner('special',1,fullWallet,{catalogue,selection:{card:apex},target:apex},()=>0).drawPercents[0];
  assert.ok(Math.abs(featuredApex/apexChance-15)<1e-10);
 
  const f=fixture(),player=await f.open(),pull=(banner,quantity,id=crypto.randomUUID())=>f.command(player,'demon.pull',{banner,quantity},id);
@@ -2207,27 +2207,75 @@ test('Rare cutscene preferences save per player and filter by the minimum reveal
  assert.equal((await f.wallet(other)).rareRevealMinimum,undefined);
 });
 
-test('Owner-only chest test can select all ten Impossible cards and leaves the save untouched',async()=>{
+test('Owner-only Gacha testing saves the chosen card and finish through the regular opening',async t=>{
  const regular=fixture(),member=await regular.open();
- const search=(f,user,query='')=>f.call('/api/game?view=demon-targets'+query,user);
- assert.equal((await search(regular,member,'&impossible=1')).status,403);
+ const search=(f,user,query='')=>f.call('/api/game?view=admin-gacha-levels'+query,user);
+ assert.equal((await search(regular,member)).status,403);
  const hidden=2100000001;
- assert.deepEqual(await (await search(regular,member,'&q='+hidden)).json(),{rows:[]});
- assert.equal((await regular.command(member,'admin.demon.preview',{banner:'pro',levelId:hidden})).status,403);
+ assert.deepEqual(await (await regular.call('/api/game?view=demon-targets&q='+hidden,member)).json(),{rows:[]});
+ assert.equal((await regular.command(member,'admin.gacha.open',{banner:'pro',levelId:hidden,finish:'antimatter'})).status,403);
  const discord='123456789012345678',f=fixture({discordUser:discord,adminDiscordId:discord}),owner=await f.open();
- const before=f.sqlite.prepare('SELECT wallet,revision,last_request FROM game_profiles WHERE player_id=?').get(owner.id);
- const {rows}=await (await search(f,owner,'&impossible=1')).json();
- assert.equal(rows.length,10);
- const payload={banner:'pro',category:'Impossible',levelId:rows.at(-1)[0]};
- const response=await f.command(owner,'admin.demon.preview',payload);
- assert.equal(response.status,200);
- const {result:{pull}}=await response.json();
- assert.equal(pull.preview,true);
- assert.equal(pull.banner,'pro');
- assert.equal(pull.rows[0][0],payload.levelId);
- assert(pull.drawPercents[0]<.021);
- assert.deepEqual(f.sqlite.prepare('SELECT wallet,revision,last_request FROM game_profiles WHERE player_id=?').get(owner.id),before);
- assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM game_cards WHERE player_id=?').get(owner.id).n,0);
+ const {rows,total}=await (await search(f,owner,'&category=Impossible')).json();
+ assert.equal(total,10);
+ const chosen=rows.at(-1),levelId=chosen[0];
+ assert.deepEqual((await (await search(f,owner,'&q='+levelId)).json()).rows,[chosen]);
+ const firstPage=await (await search(f,owner)).json();
+ const secondPage=await (await search(f,owner,'&page=2')).json();
+ assert.ok(firstPage.total>24&&firstPage.rows.every(row=>secondPage.rows.every(other=>row[0]!==other[0])));
+ const pity={standard:{legendary:17,mythic:53},pro:{legendary:7,mythic:13}};
+ f.store(owner.id,w=>{w.demonBanner.pity=pity;});
+ for(const invalid of [{levelId:999},{category:'Easy'},{finish:'rainbow'},{finish:['holo']}]){
+  assert.equal((await f.command(owner,'admin.gacha.open',{banner:'pro',levelId,...invalid})).status,400);
+ }
+ assert.equal((await f.wallet(owner)).pending,null);
+
+ // The base banner rolls Holo Auto cards. A selected card must replace just the first slot.
+ t.mock.method(crypto,'getRandomValues',array=>{array.fill(0);return array});
+ for(const [i,[banner,finish]] of [['standard','standard'],['special','holo'],['pro','antimatter']].entries()){
+  const before=await f.wallet(owner);
+  const payload={banner,levelId,finish},request=crypto.randomUUID();
+  const response=await f.command(owner,'admin.gacha.open',payload,request);
+  assert.equal(response.status,200);
+  const {wallet:{pending:pull,demonKeys,demonBanner}}=await response.json();
+  assert.equal(pull.banner,banner);
+  assert.equal(pull.adminTest,true);
+  assert.equal(pull.opened,0);
+  assert.equal(pull.keyCost,0);
+  assert.equal(pull.rows.length,5);
+  assert.deepEqual(pull.rows[0],chosen);
+  assert.ok(pull.rows.slice(1).every(row=>row[6]==='Auto'));
+  assert.ok(pull.drawPercents[0]>0&&pull.drawPercents[0]<.021);
+  assert.equal(pull.holos.includes(0),finish==='holo');
+  assert.equal(pull.antimatters.includes(0),finish==='antimatter');
+  assert.equal(demonKeys,before.demonKeys);
+  assert.deepEqual(demonBanner.pity,pity);
+  assert.equal((await f.wallet(owner)).pending.id,pull.id);
+  assert.equal((await f.command(owner,'admin.gacha.open',payload)).status,400);
+  const duplicate=await (await f.command(owner,'admin.gacha.open',payload,request)).json();
+  assert.equal(duplicate.wallet.pending.id,pull.id);
+  const {cards}=await (await f.call('/api/game?view=cards',owner)).json();
+  const card=cards.find(item=>item.id===levelId);
+  assert.deepEqual([card.copies,card.holoCopies,card.antimatterCopies],[i+1,Number(i>0),Number(i>1)]);
+  assert.equal(cards.reduce((sum,item)=>sum+item.copies,0),(i+1)*5);
+  const advance=await f.command(owner,'pack.advance',{id:pull.id,opened:1});
+  assert.equal(advance.status,200);
+  const {wallet:after}=await advance.json();
+  assert.equal(after.pending,null);
+  assert.equal(after.lastPull.id,pull.id);
+  assert.equal(after.lastPull.playerXpEarned,undefined);
+  assert.equal(after.packXpOpenings,undefined);
+  assert.equal(after.achievementProgress?.packs||0,0);
+  assert.deepEqual(after.demonBanner.pity,pity);
+ }
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM game_card_editions').get().n,0);
+ assert.equal(f.sqlite.prepare('SELECT leaderboard_excluded FROM game_profiles WHERE player_id=?').get(owner.id).leaderboard_excluded,1);
+ // The ordinary endpoint cannot set a result, even for the test owner.
+ const paid=await regular.command(member,'demon.pull',{banner:'standard',quantity:1,levelId,finish:'antimatter'});
+ assert.equal(paid.status,200);
+ const {wallet:{pending:regularPull}}=await paid.json();
+ assert.ok(regularPull.rows.every(row=>row[0]!==levelId));
+ assert.equal(regularPull.adminTest,undefined);
+ assert.deepEqual(regularPull.antimatters,[]);
 });
 
 test('Exotic and higher editions mint unique serials across simultaneous pulls, merges and retries',async t=>{

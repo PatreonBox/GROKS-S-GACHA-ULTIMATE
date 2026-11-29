@@ -37,7 +37,7 @@ export function achievementStatistics(db,{adminOwner,discordOnly},now=Date.now()
 }
 
 function revealedBannerChests(pull,from,to){
- if(!Object.hasOwn(bannerAchievementStat,pull?.banner)||to<=from)return {};
+ if(pull?.adminTest||!Object.hasOwn(bannerAchievementStat,pull?.banner)||to<=from)return {};
  return {[bannerAchievementStat[pull.banner]]:to-from,
   bannerGuarantees:(pull.guarantees||[]).filter(({draw})=>draw>=from&&draw<to).length};
 }
@@ -52,7 +52,8 @@ export async function seedAchievements(db,player,wallet,now,records,deferDemonKe
   if(progress.trades===undefined)progress.trades=(await one(db,"SELECT COUNT(*) AS count FROM game_trades WHERE status='completed' AND (sender_id=? OR recipient_id=?)",player,player)).count;
   progress.battle=Math.max(progress.battle||0,olderBattleWins(wallet),Number(Boolean(wallet.arenaBest)));
   progress.demonWins=Math.max(progress.demonWins||0,Number(wallet.arenaBest?.tier>=6));
-  progress.packs=Math.max(progress.packs||0,(wallet.lastPull?.opened||0)+(wallet.pending?.opened||0));
+  const opened=[wallet.lastPull,wallet.pending].reduce((count,run)=>count+(run&&!run.adminTest?run.opened||0:0),0);
+  progress.packs=Math.max(progress.packs||0,opened);
   progress.merges=Math.max(progress.merges||0,wallet.lastMerge?.count||0);
  }
  if(progress.foilTrades===undefined)progress.foilTrades=(await one(db,`SELECT COUNT(*) AS count FROM game_trades
@@ -116,6 +117,7 @@ export function achievementActionEvents(wallet,action,result,before){
   case 'pack.advance': {
    if(before.opened===undefined)return {};
    const pull=wallet.pending||wallet.lastPull;
+   if(pull.adminTest)return {};
    return {packs:pull.opened-before.opened,...revealedBannerChests(pull,before.opened,pull.opened)};
   }
   case 'card.merge': return {merges:wallet.lastMerge?.count||0,foilMerges:wallet.lastMerge?.foilCount||0};

@@ -101,7 +101,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  const coinMine=createCoinMine({sound,rewards,applyWallet,announce,onCode:openCode});
  const keyLink=byId('demonKeyLink');
  keyLink.insertAdjacentHTML('afterbegin',demonKeyIcon);
- const banners=createDemonBannerRoom({sound,applyWallet,begin,preview:pull=>beginChest(pull,true),coverSource,onError:e=>failure(e)});
+ const banners=createDemonBannerRoom({sound,applyWallet,begin,coverSource,onError:e=>failure(e)});
  const locked=id=>playerLevel<featureLevel(id);
  const kingdomTab=byId('kingdomNew').parentElement;
  const navLocks=[['kingdom',kingdomTab],['trading',byId('tradingTab')],['progression',byId('progressionTab')]];
@@ -607,11 +607,11 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   chestScene.close();chestScene=null;
   activeRare?.scene.close();activeRare=null;
  }
- function beginChest(pull,test=false){
+ function beginChest(pull){
   if(!pull?.rows.length)return;
   closeChest();stopTimers();prepareChestReveal();
   if(reveal.open)reveal.close();
-  const opening={pull,test,index:pull.opened||0,seenRare:new Set(),seenCards:new Set(),bulk:false};
+  const opening={pull,index:pull.opened||0,seenRare:new Set(),seenCards:new Set(),bulk:false};
   chestRun=opening;
   drawChest(opening);
  }
@@ -620,9 +620,9 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   return pullCards(pull).filter(item=>item.drawIndex>=offset);
  }
  function drawChest(opening){
-  const {pull,index,test,bulk,seenCards}=opening,remaining=pull.quantity-index;
+  const {pull,index,bulk,seenCards}=opening,remaining=pull.quantity-index;
   const hand=bulk?unopenedChestCards(pull,index):pullCards(pull,index);
-  const cards=hand.map(item=>({html:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:test?null:item}),
+  const cards=hand.map(item=>({html:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
    title:item.row[1],difficulty:item.row[6],rarity:cardRarity(item.row)}));
   prepareRareReveal(hand.slice(0,10),sound,wallet?.rareRevealMinimum);
   chestScene=openChestReveal({
@@ -635,7 +635,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
     if(view==='shop')updatePurchase();
    },
    onCard:async (i,source,cinematic)=>{
-    const item=hand[i],scene=cinematic&&openRare(item,{source,test});
+    const item=hand[i],scene=cinematic&&openRare(item,{source});
     if(scene){opening.seenRare.add(item.drawIndex);await scene.done}
     else landPull(item,i,0);
     seenCards.add(item.drawIndex);
@@ -650,15 +650,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  async function advanceChest(opening,skip){
   if(opening!==chestRun)return;
-  const {pull,index,test,bulk}=opening;
-  if(test){
-   if(skip){
-    const best=(pull.forcedLevelId?pullCards(pull).find(item=>item.drawIndex===0&&automaticRevealTier(item)):null)||rarestHighlight(pull);
-    if(best&&!opening.seenCards.has(best.drawIndex)&&!opening.seenRare.has(best.drawIndex))await openRare(best,{test})?.done;
-   }
-   if(opening===chestRun)closeChest();
-   return;
-  }
+  const {pull,index,bulk}=opening;
   try{
    const next=await advanceOpening(pull.id,skip||bulk?pull.quantity:index+1);
    applyWallet(next);
@@ -697,13 +689,13 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    return automaticRevealTier(item)&&(!best||item.percent<best.percent)?item:best;
   },null);
  }
- function openRare(item,{source,skipAll,replay=false,test=false}={}){
+ function openRare(item,{source,skipAll,replay=false}={}){
   const tier=replay?revealTier(item.percent):automaticRevealTier(item);
   if(!tier)return null;
   activeRare?.scene.close();sound.stop();
   const scene=playRareReveal({
    tier,levelId:item.row[0],difficulty:item.row[6],source,
-   cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:test?null:item}),
+   cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
    title:item.row[1],odds:oneIn(item.percent),oddsLabel:rarityLabel(item),sound,toggleSound,observeArt,skipAll
   });
   activeRare={scene,drawIndex:item.drawIndex};
@@ -739,7 +731,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    (last.playerXpCappedPacks?'<span class="capped-pack-xp">'+last.playerXpCappedPacks+' '+plural(last.playerXpCappedPacks)+' over the hourly XP limit</span>':'')+
    (last.gemsEarned?'<span>'+gem+' +'+last.gemsEarned+' gems</span>':'')+(last.holos?.length?'<span>✧ '+last.holos.length+' holo</span>':'')+(last.antimatters?.length?'<span class="antimatter-label">◈ '+last.antimatters.length+' Antimatter</span>':'')+(bonuses?'<span>+'+bonuses+' bonus '+(bonuses===1?'card':'cards')+'</span>':'')+'</div>'+
    '<div class="result-counts">'+[...counts].map(([d,n])=>'<span>'+faceIcon(d)+enc(d)+' <b>×'+n+'</b></span>').join('')+'</div>'+
-   '<p class="pull-odds-note">'+(banner?'Per card at player Level '+(last.playerLevelAtPurchase??0)+' with +'+(last.luckAtPurchase??0)+'% Luck. '+(last.guarantees?.length?last.guarantees.length+' pity guarantees applied. ':'')+'Foil odds include the finish roll.':
+   '<p class="pull-odds-note">'+(last.adminTest?'Card odds for this admin opening are shown for reference. ':banner?'Per card at player Level '+(last.playerLevelAtPurchase??0)+' with +'+(last.luckAtPurchase??0)+'% Luck. '+(last.guarantees?.length?last.guarantees.length+' pity guarantees applied. ':'')+'Foil odds include the finish roll.':
    'Per card at '+(Number.isInteger(last.playerLevelAtPurchase)?'player Level '+last.playerLevelAtPurchase+' with ':'')+'+'+(last.luckAtPurchase??0)+'% luck. Regular pulls use difficulty odds. Ranked Extremes and vault cards use individual odds. Holo and Antimatter also include the finish roll.')+'</p><div class="result-card-grid"></div>'+
    (entries.length>30?'<div class="paging" aria-label="Pull results pages"><button type="button" data-result-prev>Previous cards</button><span role="status"></span><button type="button" data-result-next>Next cards</button></div>':'')+
    '<div class="result-actions"><a class="outline" href="#gacha/collection">My cards</a><a class="primary" href="'+shopLink+'">Continue</a></div></section>';

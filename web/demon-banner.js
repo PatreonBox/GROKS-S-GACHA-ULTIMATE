@@ -1,5 +1,5 @@
 import {cardRarities,cardRarity} from './card-rarity.js';
-import {finishPercent,finishVersion,rollFinish} from './card-finishes.js';
+import {finishLabels,finishPercent,finishVersion,rollFinish} from './card-finishes.js';
 import {bonusChance,cardCategories,packOddsVersion,randomBelow} from './pack-engine.js';
 import {rankOddsVersion} from './card-economy.js';
 import {playerProgress} from './player-progression.js';
@@ -28,12 +28,12 @@ export const bannerLuckCap=500;
 export const bannerLuckBonus=luck=>Math.max(0,Math.min(bannerLuckCap,luck))*.001;
 export const demonPityUnlock={legendary:dropUnlocks.find(step=>step.rarity>=legendaryIndex).level,mythic:dropUnlocks.find(step=>step.rarity>=mythicIndex).level};
 
-export function bannerOdds(id,level=0,{luck=0,preview=false,groups}={}){
+export function bannerOdds(id,level=0,{luck=0,allRarities=false,groups}={}){
  if(!Object.hasOwn(demonBanners,id))throw Error('Choose a Demon banner.');
  const levelBonus=Math.max(0,Math.min(keyBannerLevelCap,level))*.006;
  const luckBonus=bannerLuckBonus(luck);
  const multiplier=(1+levelBonus)*(1+luckBonus);
- const maximum=preview?impossibleIndex:dropAccess(level).rarity;
+ const maximum=allRarities?impossibleIndex:dropAccess(level).rarity;
  const weights=baseWeights.map((weight,i)=>i>maximum||groups&&!groups[i].length?0:i<legendaryIndex?weight:Math.round(weight*multiplier)*(id==='pro'?proOddsMultiplier:1));
  if(id==='pro'||maximum<impossibleIndex||groups?.some(group=>!group.length)){
   const regular=weights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
@@ -71,9 +71,9 @@ export function demonCatalogue(getPool){
     groups[index].push(row);groupCounts[index][category]=(groupCounts[index][category]||0)+1;
    }
    if(groups.some(group=>!group.length))throw Error('The Demon banner catalog is incomplete.');
-   const featured=names.filter(({row})=>row[6]!==impossibleCategory)
-    .sort((a,b)=>levelNameOrder.compare(a.name,b.name)||a.row[0]-b.row[0]);
-   return {groups,groupCounts,levels,names,featured,filtered:new Map()};
+   const byName=[...names].sort((a,b)=>levelNameOrder.compare(a.name,b.name)||a.row[0]-b.row[0]);
+   const featured=byName.filter(({row})=>row[6]!==impossibleCategory);
+   return {groups,groupCounts,levels,names,byName,featured,filtered:new Map()};
   }).catch(error=>{catalogueCache.delete(getPool);throw error;});
   catalogueCache.set(getPool,load);
  }
@@ -102,35 +102,41 @@ export async function demonTargetSearch(getPool,query,{category,impossible=false
  return starts.concat(other).slice(0,18);
 }
 
-export async function browseDemonTargets(getPool,{query='',category,page=1,playerLevel}={}){
- const {featured}=await demonCatalogue(getPool);
+export async function browseDemonTargets(getPool,{query='',category,page=1,playerLevel,includeImpossible=false}={}){
+ const {featured,byName,levels}=await demonCatalogue(getPool);
  const term=query.trim().slice(0,80).toLowerCase();
  const access=playerLevel===undefined?null:dropAccess(playerLevel);
- const matches=featured.filter(({name,row})=>(!category||row[6]===category)&&name.includes(term)&&(!access||dropEligible(row,access)));
+ const options=includeImpossible?byName:featured;
+ const exact=includeImpossible&&/^\d+$/.test(term)&&levels.get(Number(term));
+ const matches=options.filter(({name,row})=>(!category||row[6]===category)&&
+  (exact?row===exact:name.includes(term))&&(!access||dropEligible(row,access)));
  const total=matches.length,pages=Math.max(1,Math.ceil(total/featuredPageSize));
  const current=Math.min(pages,Number.isSafeInteger(page)?Math.max(1,page):1);
  const start=(current-1)*featuredPageSize;
  return {rows:matches.slice(start,start+featuredPageSize).map(({row})=>row),page:current,pages,total,start};
 }
 
-export async function prepareDemonPull({banner,targetId,category,levelId},getPool,{preview=false}={}){
- if(!Object.hasOwn(demonBanners,banner))throw Error('Choose a Demon banner.');
+export async function prepareDemonPull({banner,targetId},getPool){
+ if(typeof banner!=='string'||!Object.hasOwn(demonBanners,banner))throw Error('Choose a Demon banner.');
  const catalogue=await demonCatalogue(getPool),{levels}=catalogue;
  let target;
  if(targetId!==undefined){
   target=Number.isSafeInteger(targetId)&&levels.get(targetId);
   if(banner!=='special'||!target||cardRarity(target).index===impossibleIndex)throw Error('Choose a valid Special focus card.');
  }
- let force;
- if(preview&&levelId!==undefined){
-  force=Number.isSafeInteger(levelId)&&levels.get(levelId);
-  if(!force||category&&force[6]!==category)throw Error('Choose an exact level in that category.');
- }else if(preview&&category!==undefined){
-  if(!cardCategories.includes(category))throw Error('Choose a card category.');
-  force=[...levels.values()].filter(row=>row[6]===category);
-  if(!force.length)throw Error('No cards in that category.');
- }
- return {catalogue,target,force,preview};
+ return {catalogue,target};
+}
+
+export async function prepareDemonTest(args,getPool){
+ const {category,levelId,finish}=args;
+ if(category!==undefined&&!cardCategories.includes(category))throw Error('Choose a card difficulty.');
+ if(finish!==undefined&&(typeof finish!=='string'||!Object.hasOwn(finishLabels,finish)))throw Error('Choose Standard, Holo, or Antimatter.');
+ const prepared=await prepareDemonPull(args,getPool),{levels}=prepared.catalogue;
+ const card=levelId===undefined?null:levels.get(levelId);
+ if(levelId!==undefined&&(!card||category&&card[6]!==category))throw Error('Choose a level in that difficulty.');
+ const candidates=!card&&category?[...levels.values()].filter(row=>row[6]===category):null;
+ if(candidates&&!candidates.length)throw Error('No cards in that difficulty.');
+ return {...prepared,selection:{card,candidates,finish}};
 }
 
 function availableBannerGroups(catalogue,access){
@@ -165,11 +171,11 @@ export async function bannerShowcaseLevels(getPool,hasArt,wallet){
  return [...slides.values()];
 }
 
-export function rollDemonBanner(id,quantity,wallet,{catalogue,target,force,preview=false},random=randomBelow){
+export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},random=randomBelow){
  const banner=demonBanners[id],level=playerProgress(wallet.playerXp).level,access=dropAccess(level);
- if(!preview&&target&&!dropEligible(target,access))throw Error('That featured level is locked. '+dropAccessSummary(level));
- const {groups,groupCounts}=preview?catalogue:availableBannerGroups(catalogue,access);
- const odds=bannerOdds(id,level,{luck:wallet.luck||0,preview,groups}),pity=bannerPity(wallet,id),focus=target&&cardRarity(target).index;
+ if(target&&!dropEligible(target,access))throw Error('That featured level is locked. '+dropAccessSummary(level));
+ const {groups,groupCounts}=availableBannerGroups(catalogue,access),luck=wallet.luck||0;
+ const odds=bannerOdds(id,level,{luck,groups}),pity=bannerPity(wallet,id),focus=target&&cardRarity(target).index;
  const focusIndex=target?groups[focus].indexOf(target):-1;
  const focusSize=target?groups[focus].length:0;
  // Tiny rarity pools need additional rarity tickets to give the selected card the full boost.
@@ -225,14 +231,8 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,force,previ
     const index=random(group.length-Number(focused));
     row=group[index+Number(focused&&index>=focusIndex)];
    }
-   let rarityPercent=weights[i]*100/total;
-   let chance=(row===target?targetShare(table):otherShare(table,i))*rarityPercent;
-   if(force&&draw===0&&first){
-    row=Array.isArray(force[0])?force[random(force.length)]:force;
-    const natural=cardRarity(row).index;
-    rarityPercent=base.weights[natural]*100/base.total;
-    chance=rarityPercent*(row===target?targetShare(base):otherShare(base,natural));
-   }
+   const rarityPercent=weights[i]*100/total;
+   const chance=(row===target?targetShare(table):otherShare(table,i))*rarityPercent;
    topIndex=Math.max(topIndex,cardRarity(row).index);
    const finish=rollFinish(random(10000));
    rows.push(row);
@@ -244,6 +244,34 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,force,previ
   }
   if(canLegendary)pity.legendary=topIndex>=legendaryIndex?0:pity.legendary+1;
   if(canMythic)pity.mythic=topIndex>=mythicIndex?0:pity.mythic+1;
+ }
+ if(selection?.card||selection?.candidates||selection?.finish){
+  const {card,candidates,finish}=selection;
+  const selected=card||(candidates&&candidates[random(candidates.length)]);
+  const rolledFinish=holos[0]===0?'holo':antimatters[0]===0?'antimatter':'standard';
+  const selectedFinish=finish||rolledFinish;
+  let chance=drawPercents[0]*100/finishPercent(rolledFinish);
+  if(selected){
+   const rarity=cardRarity(selected).index,category=selected[6];
+   if(base.weights[rarity]&&groups[rarity].includes(selected)){
+    drawRarityPercents[0]=base.weights[rarity]*100/base.total;
+    drawDifficultyPercents[0]=declaredWeights[category];
+    chance=drawRarityPercents[0]*(selected===target?targetShare(base):otherShare(base,rarity));
+   }else{
+    // A locked pick uses fully unlocked reference odds for its normal rarity reveal.
+    const full=bannerOdds(id,level,{luck,allRarities:true,groups:catalogue.groups});
+    drawRarityPercents[0]=full[rarity].percent;
+    drawDifficultyPercents[0]=full.reduce((sum,entry,i)=>sum+entry.percent*(catalogue.groupCounts[i][category]||0)/catalogue.groups[i].length,0);
+    chance=drawRarityPercents[0]/catalogue.groups[rarity].length;
+   }
+   rows[0]=selected;
+   if(guarantees[0]?.draw===0)guarantees.shift();
+  }
+  if(holos[0]===0)holos.shift();
+  if(antimatters[0]===0)antimatters.shift();
+  if(selectedFinish==='holo')holos.unshift(0);
+  if(selectedFinish==='antimatter')antimatters.unshift(0);
+  drawPercents[0]=chance*finishPercent(selectedFinish)/100;
  }
  return {packId:banner.packId,banner:id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,drawRarityPercents,
   finishVersion,packOddsVersion,oddsVersion:rankOddsVersion,luckAtPurchase:wallet.luck,

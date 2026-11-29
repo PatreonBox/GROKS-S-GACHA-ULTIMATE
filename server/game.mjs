@@ -21,7 +21,7 @@ import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
 import {grantDiscordKeyBonus,playerNotifications} from './game-notifications.mjs';
-import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
+import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 
@@ -242,25 +242,10 @@ function finishAdminConstruction(wallet,now){
  return settleKingdomConstruction(wallet,now);
 }
 
-async function previewDemonPull(db,session,args,getPool){
- const record=await profile(db,session.owner,false);
- if(!record)reject('Open the game to start your save.',401);
- if(record.banned_at!==null)reject(banMessage,403,{banned:true});
- const wallet=JSON.parse(record.wallet);
- try{
-  const {banner,quantity=1}=args;
-  if(![1,10,50].includes(quantity))throw Error('Choose 1, 10, or 50 test draws.');
-  const prepared=await prepareDemonPull(args,getPool,{preview:true});
-  const pull=rollDemonBanner(banner,quantity,wallet,prepared);
-  const forcedLevelId=prepared.force?pull.rows[0][0]:undefined;
-  return {wallet:visibleWallet(normalizeWallet(wallet)),saveRevision:record.revision,
-   result:{pull:{...pull,id:'preview-'+crypto.randomUUID(),opened:0,newIds:[],gemsEarned:0,preview:true,forcedLevelId}}};
- }catch(error){reject(error instanceof TypeError?'Choose a valid Demon banner preview.':error.message);}
-}
-
 async function play(db,session,{action,args,requestId},getPool,hasArt,administrator){
  const testing=action==='admin.kingdom.finish';
- const admin=action==='admin.adjust'||action==='admin.reset'||testing;
+ const testOpening=action==='admin.gacha.open';
+ const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening;
  const reset=action==='admin.reset';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
@@ -295,7 +280,7 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
     wallet.demonBanner={offerEndsAt:demonBanner.offerEndsAt,starterOfferBought:demonBanner.starterOfferBought};
    }else initDemonKeys(wallet,now);
    result={reset:true};
-  }else if(admin){
+  }else if(admin&&!testOpening){
    await seedAchievements(db,record.player_id,wallet,now);
    settleMine(wallet,now);
    settleKingdomVisitors(wallet,now);
@@ -311,7 +296,7 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
    try{prepared??=await prepareGameAction(action,args,getPool,hasArt);}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
    if(prepared.cards)records=await inventory(db,record.player_id);
-   const deferDemonKeys=Boolean(wallet.pending)||['pack.buy','pack.advance','demon.pull'].includes(action);
+   const deferDemonKeys=testOpening||Boolean(wallet.pending)||['pack.buy','pack.advance','demon.pull'].includes(action);
    await seedAchievements(db,record.player_id,wallet,now,records,deferDemonKeys);
    const lastTraining=trainingAction?trainingLevels(wallet):0;
    const kingdomAction=action.startsWith('kingdom.');
@@ -523,10 +508,6 @@ export function gameRoutes(readJson,hasArt){
    if(isTransfer)return json({...await transferSave(db,session,await readBody(request,maxTransferBody),getPool),...account});
    if(request.method==='POST'){
     const body=await readBody(request);
-    if(body.action==='admin.demon.preview'){
-     if(!admin)reject('Admin tools are unavailable for this account.',403);
-     return json({...await previewDemonPull(db,session,body.args,getPool),...account});
-    }
     return json({...await play(db,session,body,getPool,hasArt,admin),...account});
    }
    const record=await profile(db,session.owner,initial);
@@ -546,6 +527,11 @@ export function gameRoutes(readJson,hasArt){
     query:url.searchParams.get('q')||'',category:url.searchParams.get('category'),page:Number(url.searchParams.get('page')),
     playerLevel:playerProgress(JSON.parse(record.wallet).playerXp).level
    }));
+   if(view==='admin-gacha-levels'){
+    if(!admin)reject('Admin tools are unavailable for this account.',403);
+    return json(await browseDemonTargets(getPool,{query:url.searchParams.get('q')||'',
+     category:url.searchParams.get('category'),page:Number(url.searchParams.get('page')),includeImpossible:true}));
+   }
    if(view==='demon-targets'){
     const category=url.searchParams.get('category');
     const impossible=url.searchParams.get('impossible')==='1'||category==='Impossible';
