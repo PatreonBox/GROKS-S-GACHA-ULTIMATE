@@ -341,6 +341,7 @@ const rules={
  'arena.squad':{cards:true,run:({w,records,args:{ids},now})=>{ownedRows(records,ids);readySquad(w,ids,now);w.squad=[...ids];}},
  'arena.begin':{cards:true,prepare:arenaSetup,run:({w,records,args:{ids,tier,campaign},prepared:{enemies,remix},now})=>{
   if(remix)requireLevel(w,featureLevel('arcade'),features.arcade.name);
+  else if(!campaign)requireLevel(w,featureLevel('arena'),features.arena.name);
   const allies=ownedRows(records,ids);
   readySquad(w,ids,now);
   requireRule(!campaign||stageUnlocked(w,tier),'Clear the previous campaign stage first.');

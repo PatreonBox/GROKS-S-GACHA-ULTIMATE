@@ -114,7 +114,12 @@ function drawTierNav() {
  }).join('');
 }
 const baseSorts=[['downloads','Most downloaded'],['likes','Most liked'],['newest','Newest ID'],['tier','Difficulty tier']];
+let resumeArena=false;
 function setSection(route){
+ if((resumeArena||arcade?.pvpRouteLocked)&&route!=='battle/pvp'){
+  history.replaceState(history.state,'','#battle/pvp');
+  route='battle/pvp';
+ }
  const selected=readRoute(route);
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
  section=selected.section;activeTier=selected.tier;
@@ -125,7 +130,8 @@ function setSection(route){
  archiveRefresh.schedule();demonRefresh.schedule();
  const inArcade=['gacha','battle','kingdom','trading','progression'].includes(section);
  document.querySelector('.board').hidden=inArcade||playerRanks();
- const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,selected);
+ const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,{...selected,resumeArena});
+ resumeArena=false;
  guides.select(blocked||['trading','progression'].includes(section)?false:sectionGuideId(section,activeTier));
  if(inArcade||playerRanks()){serial++;queryAbort?.abort();return}
  $('sectiontag').textContent=isStarList()?'STAR LEVELS':section==='demons'?'DEMON LISTS':section==='saved'?'YOUR COLLECTION':'GEOMETRY DASH';
@@ -390,6 +396,7 @@ async function start(){
  try{
   const session=await gameSession();
   if(session.banned||session.requiresSignIn&&!session.signedIn)return;
+  resumeArena=Boolean(session.arenaMatchActive);
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
   setGuideProgress(session.wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
   guides=createSectionGuides($('gameGuide'));

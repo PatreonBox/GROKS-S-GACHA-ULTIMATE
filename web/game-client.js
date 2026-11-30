@@ -109,6 +109,11 @@ export async function arenaRequest(body){
   exchange('/api/pvp',{signal:AbortSignal.timeout(12000)});
 }
 
+export async function arenaRankDistribution(){
+ await gameSession();
+ return exchange('/api/pvp?view=ranks',{signal:AbortSignal.timeout(12000)});
+}
+
 function queue(run) {
  const pending=ordered.then(run);
  ordered=pending.catch(()=>{});

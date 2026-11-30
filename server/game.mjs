@@ -16,7 +16,7 @@ import {impossibleCover} from '../web/impossible-cards.js';
 import {bestCardShowcase,kingdomShowcase} from './player-showcases.mjs';
 import {GameRequestError,one,reject,uuid} from './game-http.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
-import {pvpArena,arenaStats} from './pvp-arena.mjs';
+import {pvpArena,arenaStats,arenaDistribution,hasArenaMatch} from './pvp-arena.mjs';
 import {trading} from './trading.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
@@ -482,6 +482,7 @@ export function gameRoutes(readJson,hasArt){
    if(url.pathname==='/api/pvp'){
     if(!owner)reject('Sign in to play multiplayer.',401);
     const record=await profile(db,owner,false);
+    if(request.method==='GET'&&view==='ranks')return json(await arenaDistribution(db,record,env.testRankingOwners));
     return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool}));
    }
    if(url.pathname==='/api/trades'){
@@ -527,6 +528,7 @@ export function gameRoutes(readJson,hasArt){
     const bonus=env.discordUser?await grantDiscordKeyBonus(db,record,env.discordUser):{record};
     const saved=await refreshAchievementWallet(db,bonus.record);
     return json({...saved,wallet:visibleWallet(saved.wallet),...account,
+     ...(initial&&owner&&await hasArenaMatch(db,record.player_id)?{arenaMatchActive:true}:{}),
      ...(env.discordUser?{discordMembershipVerified:bonus.verified,discordKeyBonusClaimed:bonus.claimed}:{}),
      ...(bonus.keyBonus?{keyBonus:bonus.keyBonus}:{})},200,session.cookie);
    }

@@ -4,13 +4,14 @@ import {features} from './level-access.js';
 import {lockAttributes,lockBadge} from './level-lock.js';
 
 const modes={
+ battle:{...features.arena},
  campaign:{name:'Campaign',href:'#battle',icon:'crown'},
- battle:{name:'Arena',href:'#battle/arena',icon:'battle'},
- pvp:{name:'Multiplayer',href:'#battle/pvp',icon:'battle'},
- training:{...features.training,notice:newAreas.training},
+ pvp:{...features.pvp,icon:'guard'},
+ training:{...features.training,icon:'badgeDumbbell',notice:newAreas.training},
  arcade:{...features.arcade,notice:newAreas.remix},
- army:{...features.army,icon:'grid'}
+ army:{...features.army,icon:'badgeFormation'}
 };
+const otherModes=['campaign','pvp','training','arcade','army'];
 
 function modeLink(key,level,current,compact){
  const {name,href,icon,level:required=0,notice}=modes[key],locked=level<required;
@@ -24,7 +25,8 @@ function modeLink(key,level,current,compact){
 
 export function battleNavigation(current,level){
  return '<nav class="battle-navigation" aria-label="Battle modes">'+
-  Object.keys(modes).map(key=>modeLink(key,level,current,false)).join('')+'</nav>';
+  modeLink('battle',level,current,false)+'<div class="battle-mode-group">'+
+  otherModes.map(key=>modeLink(key,level,current,false)).join('')+'</div></nav>';
 }
 
 export function arenaActivities(level){

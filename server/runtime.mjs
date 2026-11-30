@@ -4,7 +4,7 @@ import {statSync} from 'node:fs';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import worker from '../dist/server/index.js';
+import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {privateTesters} from './private-testers.mjs';
@@ -35,6 +35,9 @@ const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process
  ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
+const arenaTimer=setInterval(()=>settleInactivePvp(DB).catch(error=>{
+ console.error('Arena deadline update failed:',error.message);
+}),4000).unref();
 const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
@@ -86,7 +89,7 @@ const server=http.createServer(async(req,res)=>{
   }
   const response=denied?privateResponse(request,url,account):await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
-   ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
+   ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/pvp'&&url.searchParams.get('view')==='ranks'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });
@@ -106,5 +109,5 @@ const server=http.createServer(async(req,res)=>{
 });
 server.listen(port,'0.0.0.0',()=>console.log('GD Lvl battles is listening on port '+port));
 for(const signal of ['SIGTERM','SIGINT']){
- process.once(signal,()=>{clearInterval(reportTimer);server.close(()=>sqlite.close());});
+ process.once(signal,()=>{clearInterval(reportTimer);clearInterval(arenaTimer);server.close(()=>sqlite.close());});
 }

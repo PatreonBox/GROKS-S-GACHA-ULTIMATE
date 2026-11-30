@@ -9,6 +9,8 @@ export const features={
  demonSpecial:{level:5,name:'Special Demon banner',href:'#gacha/demon',icon:'spark',detail:'Choose a level to focus with Demon Keys.'},
  bulk:{level:7,name:'50-draw pulls',href:'#gacha/demon',icon:'pack',detail:'Open 50 Demon Key draws in one purchase.'},
  kingdom:{level:8,name:'Kingdom',href:'#kingdom',icon:'tower',detail:'Build a village and discover visiting creators.'},
+ arena:{level:8,name:'Arena',href:'#battle/arena',icon:'battle',detail:'Fight opposing squads for coins and XP.'},
+ pvp:{level:8,name:'Multiplayer',href:'#battle/pvp',icon:'exchange',detail:'Build a squad and battle players for Elo.'},
  army:{level:8,name:'Army mode',href:'#battle/army',icon:'battle',detail:'Deploy a squad in real-time battles.'},
  cubes:{level:8,name:'Cube shop',href:'#gacha/cubes',icon:'box',detail:'Equip a new cube to roam your Kingdom.'},
  upgrades:{level:10,name:'Gem Upgrades',href:'#gacha/upgrades',icon:'spark',detail:'Upgrade Gacha Luck and your chance to draw an extra card.'},

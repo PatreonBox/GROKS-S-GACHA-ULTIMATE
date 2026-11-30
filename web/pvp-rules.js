@@ -3,14 +3,15 @@ import {skillsFor} from './card-skills.js';
 import {ratingChange} from './pvp-ranks.js';
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-export const turnMs=45000;
+export const turnMs=180000;
 export function arenaCard(row,training,loan=false){
  const stats=statsFor(row,training),kit=skillsFor(row);
  const power=clamp(Math.log2(stats.maxHp/400),0,21);
  const hp=Math.round(118+power*3.5+(stats.role==='Sentinel'?10:0));
  const attack=Math.round(32+clamp(Math.log2(stats.attack/120),0,21)*.95+(stats.role==='Striker'?3:0));
- return {id:row[0],name:row[1],difficulty:row[6],hp,maxHp:hp,attack,shield:0,loan,
-  basic:kit.basicName,special:kit.signatureName,school:kit.signature};
+ return {id:row[0],name:row[1],creator:row[2],difficulty:row[6],stars:row[7],platformer:row[8]==='Platformer',
+  hp,maxHp:hp,attack,shield:0,loan,basic:kit.basicName,special:kit.signatureName,school:kit.signature,
+  basicSchool:kit.basic,basicArt:kit.basicArt,signatureArt:kit.signatureArt};
 }
 export const squadStrength=cards=>Math.round(cards.reduce((n,c)=>n+c.maxHp+3*c.attack,0)/cards.length);
 export function newDuel(sides,first){
@@ -39,6 +40,19 @@ function hit(card,amount){
  const damage=Math.min(card.hp,amount-absorbed);card.hp-=damage;
  return damage;
 }
+function strikePower(actor,target,special){
+ let power=actor.attack*(special?1.78:1);
+ if(actor.weakened)power*=.72;
+ if(target.marked)power*=special&&actor.school==='lance'?1.45:1.2;
+ if(special&&actor.school==='surge'&&target.hp>target.maxHp*.70)power*=1.16;
+ return Math.round(power);
+}
+function remainingShield(actor,target,special){
+ return special&&actor.school==='shatter'?Math.round(target.shield*.35):target.shield;
+}
+export function previewDuelStrike(actor,target,special){
+ return Math.max(0,strikePower(actor,target,special)-remainingShield(actor,target,special));
+}
 function nextCard(side,from){
  for(let i=1;i<=side.cards.length;i++){const index=(from+i)%side.cards.length;if(side.cards[index].hp>0)return index;}
  return 0;
@@ -46,18 +60,21 @@ function nextCard(side,from){
 export function applyMove(state,move){
  if(!legalMove(state,move))throw Error('Choose an available move and a surviving target.');
  const i=state.turn,side=state.sides[i],foe=state.sides[1-i],actor=side.cards[side.cursor];
+ const guard=move.kind==='guard',special=move.kind==='signature';
+ const event={side:i,from:side.cursor,to:guard?side.cursor:move.target,guard,signature:special,
+  school:guard?'ward':special?actor.school:actor.basicSchool,art:guard?'shield':special?actor.signatureArt:actor.basicArt,amount:0};
  let line;
- if(move.kind==='guard'){
+ if(guard){
   actor.shield=Math.min(55,actor.shield+Math.round(actor.attack*.95));
   side.energy=Math.min(4,side.energy+2);line=actor.name+' guarded and charged the squad.';
  }else{
-  const target=foe.cards[move.target],special=move.kind==='signature';
-  let power=actor.attack*(special?1.78:1);
-  if(actor.weakened){power*=.72;actor.weakened=false;}
-  if(target.marked){power*=special&&actor.school==='lance'?1.45:1.2;target.marked=false;}
-  if(special&&actor.school==='surge'&&target.hp>target.maxHp*.70)power*=1.16;
-  if(special&&actor.school==='shatter')target.shield=Math.round(target.shield*.35);
-  const damage=hit(target,Math.round(power));
+  const target=foe.cards[move.target],power=strikePower(actor,target,special);
+  if(actor.weakened)actor.weakened=false;
+  if(target.marked)target.marked=false;
+  target.shield=remainingShield(actor,target,special);
+  event.absorbed=Math.min(target.shield,power);
+  const damage=hit(target,power);
+  event.amount=damage;event.rawDamage=power;event.knockout=!target.hp;
   side.energy=clamp(side.energy+(special?-2:1),0,4);
   if(special){
    const weakest=survivors(side).reduce((a,b)=>a.hp/a.maxHp<=b.hp/b.maxHp?a:b);
@@ -71,7 +88,8 @@ export function applyMove(state,move){
   }
   line=actor.name+' used '+(special?actor.special:actor.basic)+' on '+target.name+' · '+damage+' damage'+(target.hp?'':', knockout')+'.';
  }
- state.turns++;state.log=[...state.log.slice(-3),line];side.cursor=nextCard(side,side.cursor);
+ state.turns++;state.lastAction={...event,turn:state.turns};
+ state.log=[...state.log.slice(-3),line];side.cursor=nextCard(side,side.cursor);
  if(!survivors(foe).length)return duelResult(state,i,'Squad defeated');
  if(state.turns>=100){
   const a=vitality(state.sides[0]),b=vitality(state.sides[1]);

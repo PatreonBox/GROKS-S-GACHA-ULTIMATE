@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {test} from 'node:test';
 import {Group} from 'three';
-import worker from '../dist/server/index.js';
+import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,oddsFor,packs,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
@@ -92,7 +92,7 @@ function fixture(account={}) {
   const add=sqlite.prepare('INSERT INTO game_cards(player_id,level_id,card) VALUES(?,?,?)');
   for(const row of rows)add.run(id,row[0],JSON.stringify({id:row[0],row,copies:2,holoCopies:0,antimatterCopies:0}));
  };
- return {call,open,command,wallet,store,addCards,sqlite};
+ return {call,open,command,wallet,store,addCards,sqlite,DB};
 }
 
 test('guest profiles stay isolated and actions require the game origin',async()=>{
@@ -1020,7 +1020,7 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
  const ready=await f.wallet(player);
  assert.equal((await command('pack.advance',{id:ready.pending.id,opened:1})).status,200);
  assert.deepEqual([2,4,5,7,8,10,14,20,30],[packLevels.rare,featureLevel('arcade'),featureLevel('merge'),featureLevel('bulk'),featureLevel('kingdom'),featureLevel('upgrades'),packLevels.legendary,packLevels.mythic,packLevels.godly]);
- assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Hard Demon','Kingdom','Army mode','Cube shop','Epic pack']);
+ assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Hard Demon','Kingdom','Arena','Multiplayer','Army mode','Cube shop','Epic pack']);
  assert.deepEqual([levelCue(1,2),levelCue(1,3),levelCue(4,5),levelCue(3,6),levelCue(9,11)],
   ['levelSingle','levelMulti','levelMilestone','levelMilestone','levelMilestone']);
 });
@@ -1044,6 +1044,8 @@ test('arena scores use server-owned turns and reject client-only records',async(
  const rows=(await pool('Extreme Demon')).slice(0,4),ids=rows.map(row=>row[0]);
  assert.equal((await f.command(player,'arena.begin',{ids,tier:1,remixId:null,campaign:false})).status,400);
  f.addCards(player.id,rows);
+ assert.equal((await f.command(player,'arena.begin',{ids,tier:1,remixId:null,campaign:false})).status,400);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);});
  let response=await f.command(player,'arena.begin',{ids,tier:1,remixId:null,campaign:false});
  assert.equal(response.status,200);
  let {battle}= (await response.json()).wallet;
@@ -1064,8 +1066,8 @@ test('arena scores use server-owned turns and reject client-only records',async(
  assert.equal(posted[0].power,power);
  const finalWallet=await f.wallet(player);
  assert.equal(posted[0].level,playerProgress(finalWallet.playerXp).level);
- assert.equal(nonAchievementXp(finalWallet),49);
- assert.equal(arenaPlayerXp(battle),nonAchievementXp(finalWallet));
+ assert.equal(nonAchievementXp(finalWallet)-playerXpAt(8),49);
+ assert.equal(arenaPlayerXp(battle),nonAchievementXp(finalWallet)-playerXpAt(8));
  assert.deepEqual(f.sqlite.prepare('SELECT tier,turns FROM game_scores WHERE player_id=?').get(player.id).turns,battle.seq);
 });
 
@@ -2759,6 +2761,7 @@ test('population trophies follow both tables and Elo starts and caps at the spec
 test('two independent authenticated players complete placements and play a live rated match through the API',async()=>{
  const f=fixture(),a=await f.open('tester-one'),b=await f.open('tester-two'),c=await f.open('outsider');
  const call=(p,body)=>f.call('/api/pvp',{...p,body});
+ for(const p of [a,b,c])f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
  const read=async(p,body)=>{const r=await call(p,body),d=await r.json();assert.equal(r.status,200,JSON.stringify(d).slice(0,250));return d;};
  const moveBody=(m,move)=>({action:'move',match:m.id,revision:m.revision,move});
  assert.equal((await call(await f.open())).status,401);
@@ -2807,6 +2810,7 @@ test('live matchmaking respects rating and squad strength, expires stale queues 
  const f=fixture(),a=await f.open('queue-a'),b=await f.open('queue-b'),c=await f.open('queue-c');
  const arena=(p,body)=>f.call('/api/pvp',{...p,body}).then(r=>r.json());
  for(const [p,elo] of [[a,300],[b,1250],[c,310]]){
+  f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
   await arena(p);f.sqlite.prepare('UPDATE game_pvp_players SET placements=3,elo=? WHERE player_id=?').run(elo,p.id);
  }
  assert.equal((await arena(a,{action:'join'})).status,'queued');assert.equal((await arena(b,{action:'join'})).status,'queued');
@@ -2815,10 +2819,47 @@ test('live matchmaking respects rating and squad strength, expires stale queues 
  f.sqlite.prepare('UPDATE game_pvp_players SET seen_at=1 WHERE player_id=?').run(c.id);
  assert.equal((await arena(c)).status,'idle');
  f.sqlite.prepare('UPDATE game_pvp_players SET strength=(SELECT strength FROM game_pvp_players WHERE player_id=?) WHERE player_id=?').run(c.id,a.id);
- const live=await arena(c,{action:'join'});assert.equal(live.status,'battle');assert.equal((await arena(b)).status,'queued');
+ const live=await arena(c,{action:'join'});assert.equal(live.status,'battle');
+ assert.equal(live.match.deadline-live.match.now,180000);
+ assert.equal(await f.call('/api/game',a).then(r=>r.json()).then(x=>x.arenaMatchActive),true);
+ assert.equal((await arena(c,{action:'leave'})).status,'battle');assert.equal((await arena(b)).status,'queued');
  f.sqlite.prepare('UPDATE game_pvp_matches SET deadline=0 WHERE id=?').run(live.match.id);
- const results=await Promise.all([arena(a),arena(c)]);assert.ok(results.every(d=>d.status==='finished'&&d.match.reason==='Turn timer expired'));
+ await Promise.all([settleInactivePvp(f.DB),settleInactivePvp(f.DB)]);
+ assert.equal(f.sqlite.prepare('SELECT finished FROM game_pvp_matches WHERE id=?').get(live.match.id).finished,1);
+ const results=await Promise.all([arena(a),arena(c)]);assert.ok(results.every(d=>d.status==='finished'&&d.match.reason==='Inactivity timeout'));
  assert.equal(results[0].stats.wins+results[1].stats.wins,1);
  assert.equal(results[0].stats.losses+results[1].stats.losses,1);
+ f.sqlite.close();
+});
+
+test('Multiplayer opens at Level 8, saves its own ordered squad and reports actual rank distribution',async()=>{
+ const f=fixture(),a=await f.open('pvp-squad-editor'),b=await f.open('pvp-rank-member');
+ const read=(p,body)=>f.call('/api/pvp',{...p,body});
+ f.store(a.id,w=>{w.playerXp=playerXpAt(8)-1;});
+ assert.equal((await read(a)).status,403);
+ assert.equal((await read(a,{action:'join'})).status,403);
+ assert.equal((await f.call('/api/pvp?view=ranks',a)).status,403);
+ const cards=(await pool('Easy')).slice(5,10),ids=cards.map(row=>row[0]);
+ f.addCards(a.id,cards);
+ f.store(a.id,w=>{w.playerXp=playerXpAt(8);w.squad=ids.slice(0,4);});
+ const selected=[ids[4],ids[1]];
+ const save=await read(a,{action:'squad',ids:selected});assert.equal(save.status,200);
+ const deck=(await save.json()).deck;
+ assert.deepEqual(deck.slice(0,2).map(card=>card.id),selected);
+ assert.ok(deck.slice(2).every(card=>card.loan));
+ assert.deepEqual((await f.wallet(a)).squad,ids.slice(0,4));
+ assert.equal((await read(a,{action:'squad',ids:[ids[0],ids[0]]})).status,400);
+ assert.equal((await read(a,{action:'squad',ids:[123456789]})).status,400);
+ assert.deepEqual((await (await read(a)).json()).deck,deck);
+ const placement=await read(a,{action:'join'}).then(r=>r.json());
+ assert.deepEqual(placement.match.sides[0].cards.map(card=>card.id),deck.map(card=>card.id));
+ assert.equal((await read(a,{action:'squad',ids:[]})).status,409);
+ assert.deepEqual((await f.call('/api/pvp?view=ranks',a).then(r=>r.json())).total,0);
+ f.store(b.id,w=>{w.playerXp=playerXpAt(8);});
+ await read(b);
+ const synced=f.sqlite.prepare('UPDATE game_pvp_players SET elo=?,placements=3 WHERE player_id=?');
+ synced.run(120,a.id);synced.run(12000,b.id);
+ const ranked=await f.call('/api/pvp?view=ranks',a).then(r=>r.json());
+ assert.equal(ranked.total,2);assert.equal(ranked.counts[100],1);assert.equal(ranked.counts[10000],1);
  f.sqlite.close();
 });

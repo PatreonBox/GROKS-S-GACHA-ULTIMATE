@@ -7,14 +7,15 @@ const full=n=>n.toLocaleString('en-US');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const avatar=row=>'<span class="rank-avatar">'+(row.avatar?'<img src="'+esc(row.avatar)+'" alt="" loading="lazy">':'')+'<b aria-hidden="true">'+esc(row.alias.slice(0,1).toUpperCase())+'</b></span>';
 const power=row=>'<strong title="'+full(row.power)+' power">'+stat(row.power)+'</strong>';
-const placeIcon=row=>trophyIcon(leaderboardTrophy(row.place,row.population));
+const placeMarker=row=>'<span class="rank-marker">'+trophyIcon(leaderboardTrophy(row.place,row.population))+
+ '<span class="rank-number">#'+full(row.place)+'</span></span>';
 const player=row=>esc(row.alias)+(row.mine?' <small class="rank-you">You</small>':'');
 const entry=row=>' type="button" data-ranked-profile="'+esc(row.id)+'" aria-haspopup="dialog" aria-label="View '+esc(row.alias)+'’s profile"';
 const emptyRanks='<p class="rank-empty">Player rankings will appear here as players start collecting cards.</p>';
 const emptyBoard='<p class="rank-empty">No players to show.</p>';
 function table(rows){
  return '<table><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Level</th><th scope="col">Power</th></tr></thead><tbody>'+
-  rows.map(row=>'<tr'+(row.mine?' class="mine"':'')+'><td class="rank-place" data-place="'+row.place+'">'+placeIcon(row)+'#'+full(row.place)+
+  rows.map(row=>'<tr'+(row.mine?' class="mine"':'')+'><td class="rank-place" data-place="'+row.place+'">'+placeMarker(row)+
    '</td><td><button class="rank-player ranked-entry"'+entry(row)+'>'+avatar(row)+'<b>'+player(row)+'</b></button></td><td>'+full(row.level)+'</td><td>'+power(row)+'</td></tr>').join('')+
   '</tbody></table>';
 }
@@ -54,7 +55,7 @@ export function playerBoard(spotlight,standings,localCover){
    return;
   }
   const invited=rankings.invited?.length?'<ul class="rank-invites">'+rankings.invited.map(name=>'<li><b>'+esc(name)+'</b><span>Invited · awaiting first sign-in</span></li>').join('')+'</ul>':'';
-  if(page===0)render(spotlight,(rows.length?rows.slice(0,3).map(row=>'<button class="podrow rank-row ranked-entry"'+entry(row)+'><span class="rank-place" data-place="'+row.place+'">'+placeIcon(row)+'#'+row.place+'</span>'+avatar(row)+
+  if(page===0)render(spotlight,(rows.length?rows.slice(0,3).map(row=>'<button class="podrow rank-row ranked-entry"'+entry(row)+'><span class="rank-place" data-place="'+row.place+'">'+placeMarker(row)+'</span>'+avatar(row)+
    '<span class="podname"><strong>'+player(row)+'</strong><small>Level '+row.level+'</small></span>'+
    '<span class="rank-power">'+power(row)+'<small>Power</small></span></button>').join(''):invited?'':emptyRanks)+invited);
   const message=privateProfile?'Your profile is private on player rankings.':legacyProgress?'Imported browser saves are private on player rankings.':'';
@@ -89,7 +90,7 @@ export function playerBoard(spotlight,standings,localCover){
   const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+full(elo)+' Elo'],['Level',full(stats.level)],['Collection power',full(stats.power)],['Total cards',full(stats.copies)],
    ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',full(stats.coins)],['Gems',full(stats.gems)]];
   profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<strong>'+esc(row.alias)+'</strong>'+
-   '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeIcon(row)+'#'+full(row.place)+'</b></span></div>'+
+   '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span></div>'+
    (tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+full(stats.unique)+' / '+full(stats.collectible)+

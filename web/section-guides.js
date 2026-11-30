@@ -73,8 +73,8 @@ export const sectionGuides={
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
  'arena-multiplayer':{title:'Multiplayer Arena',art:'/pvp-art/trophy-one.webp',onDemand:true,steps:[
-  ['Prepare your squad','Your four equipped cards enter together. Starter loans fill any open slots. After three placements, Find a player searches the live queue by Elo and squad strength.'],
-  ['Take your turn','Choose an enemy and strike for one charge, guard for two, or spend two on a signature. Your surviving cards take turns in squad order. Each turn lasts 45 seconds.'],
+  ['Prepare your squad','Use Edit squad to choose and order up to four cards. Starter loans fill open slots. After three placements, Find a player searches by Elo and squad strength.'],
+  ['Take your turn','Choose an enemy and strike for one charge, guard for two, or spend two on a signature. Your surviving cards take turns in squad order. You have three minutes to act on your turn.'],
   ['Earn Elo','Defeat the opposing squad to win. Your opponent’s rating and the health remaining on both sides affect the Elo shown after the match.']
  ]},
  'battle-arenas':{title:'Battle arenas',art:'/assets/faces/demon-hard.webp',steps:[

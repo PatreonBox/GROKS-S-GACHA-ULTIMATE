@@ -1,0 +1,232 @@
+import {arenaDeck,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
+import {createArenaViewport} from './arena-world-view.js';
+import {campaignImpactCue} from './campaign-attack-sound.js';
+import {moveArt,moveArts,schoolArt} from './combat-arts.js';
+import {combatEffects} from './combat-fx.js';
+import {ico} from './icons.js';
+import {arenaRank,trophyIcon} from './pvp-ranks.js';
+import {previewDuelStrike} from './pvp-rules.js';
+
+const count=new Intl.NumberFormat('en-US');
+const colors={Auto:'#88d9c8',Easy:'#68d4ff',Normal:'#a9e981',Hard:'#ffcb65',Harder:'#ff9166',Insane:'#ff87ad',
+ 'Easy Demon':'#b29bff','Medium Demon':'#f98fce','Hard Demon':'#ff8264','Insane Demon':'#f9669c',
+ 'Extreme Demon':'#ffb149',Impossible:'#fd6e95'};
+const face=difficulty=>difficulty==='Impossible'?'/assets/impossible/mark.webp':
+ '/assets/faces/'+(difficulty.endsWith(' Demon')?'demon-'+difficulty.split(' ')[0].toLowerCase():difficulty.toLowerCase())+'.webp';
+const signed=n=>(n>0?'+':'')+count.format(n);
+const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
+const signatureNotes={chain:'Damages other rivals',siphon:'Heals the weakest ally',ward:'Shields the weakest ally',
+ rupture:'Marks the target',vortex:'Weakens the target',surge:'Bonus vs. high health',shatter:'Cuts through shields',lance:'Bonus vs. marked cards'};
+const keys={1:'strike',2:'signature',3:'guard'};
+
+function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
+ const enemy=side==='enemies',down=unit.hp===0,tint=colors[unit.difficulty]||colors.Easy;
+ const tag=enemy?'button':'div';
+ const state=down?'KNOCKED OUT':active?(enemy?'RIVAL TURN':'YOUR TURN'):'';
+ const flags=[unit.shield?'Shield '+unit.shield:'',unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
+ const style='--unit:'+tint+';--hp:'+(100*unit.hp/unit.maxHp)+'%';
+ const target=enemy?'type="button" data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
+ return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
+  '<div class="arena-card-body"'+(down?' data-fallen':'')+'>'+cardChassis+
+  '<'+tag+' class="fighter full-card'+(selected?' targeted':'')+(active?' acting':'')+(down?' down':'')+
+  '" data-unit="'+side+'-'+index+'" style="'+style+'" '+target+'>'+
+  '<div class="battle-card-top"><img src="'+face(unit.difficulty)+'" alt=""><span>'+enc(unit.difficulty)+'</span></div>'+
+  '<div class="combat-art"><span class="unit-art"><img class="unit-symbol" src="'+face(unit.difficulty)+'" alt="">'+
+  '<img class="unit-cover scene-shot" data-id="'+unit.id+'" src="'+enc(coverSource(unit.id))+'" alt=""></span>'+
+  (unit.stars?'<small>'+unit.stars+(unit.platformer?' ☽':' ★')+'</small>':'')+'</div>'+
+  '<div class="fighter-data"><strong title="'+enc(unit.name)+'">'+enc(unit.name)+'</strong>'+
+  (unit.creator?'<span class="fighter-by">by '+enc(unit.creator)+'</span>':'')+
+  '<div class="hp" aria-hidden="true"><i></i></div><span class="fighter-numbers"><small data-vital>'+unit.hp+' / '+unit.maxHp+
+  ' HP</small><small class="fighter-atk">'+unit.attack+' ATK</small></span></div>'+
+  '<span class="fighter-state">'+(flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
+  (state?'<b class="combat-badge">'+state+'</b>':'')+'</span></'+tag+'></div></div>';
+}
+
+function chargeMeter(charge){
+ return '<span class="console-charge" aria-label="'+charge+' of 4 charge">'+
+  [0,1,2,3].map(i=>'<i class="'+(i<charge?'full':'')+'"></i>').join('')+'<b>'+charge+'/4</b></span>';
+}
+
+function moveButton({id,label,title,art,impact,note,key,disabled,enc}){
+ const color=moveArts[art]?.color||'#8ce6f2';
+ return '<button type="button" class="console-move" data-pvp="'+id+'" style="--move:'+color+'" '+
+  (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note)+'">'+moveArt(art)+
+  '<span class="move-key"><b>'+label+'</b><kbd>'+key+'</kbd></span><strong>'+enc(title)+'</strong>'+
+  '<span class="move-math">'+enc(impact)+'</span><small>'+enc(note)+'</small></button>';
+}
+
+function moves(match,target,disabled,enc){
+ const home=match.sides[match.seat],away=match.sides[1-match.seat],actor=home.cards[home.cursor],victim=away.cards[target];
+ const name=heading(actor),canAct=!disabled&&match.turn===match.seat;
+ const damage=(special)=>{
+  const amount=previewDuelStrike(actor,victim,special);
+  return amount?Math.min(amount,victim.hp)+' DMG'+(amount>=victim.hp?' · KO':''):'Shield absorbs hit';
+ };
+ const deck=[
+  {id:'strike',label:'Attack',title:name(actor.basic),art:actor.basicArt||'prism',impact:damage(false),note:'+1 charge',disabled:!canAct,key:1,enc},
+  {id:'signature',label:'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],impact:home.energy<2?'Needs 2 charge':damage(true),
+   note:signatureNotes[actor.school]||'2 charge',disabled:!canAct||home.energy<2,key:2,enc},
+  {id:'guard',label:'Defense',title:'Guard',art:'shield',impact:'+'+Math.min(55-actor.shield,Math.round(actor.attack*.95))+' shield',note:'+2 charge',
+   disabled:!canAct,key:3,enc}
+ ];
+ return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>Turn controls</h2>'+chargeMeter(home.energy)+'</div>'+
+  '<div class="command-matchup"><span class="cmd-names"><b title="'+enc(actor.name)+'">'+enc(actor.name)+'</b><span class="aim-symbol" aria-hidden="true">›</span>'+
+  '<strong title="'+enc(victim.name)+'">'+enc(victim.name)+'</strong></span></div>'+
+  '<div class="command-rack">'+deck.map(moveButton).join('')+'</div></section>';
+}
+
+function result(match,busy,enc){
+ const rating=match.ratings[match.seat],rank=arenaRank(rating.after),won=match.winner===match.seat;
+ return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Match result">'+
+  trophyIcon(rank)+'<h2>'+ (won?'Victory':'Defeat')+'</h2><p>'+enc(match.reason)+'</p>'+
+  '<strong class="pvp-result-elo">'+signed(rating.delta)+' Elo</strong>'+
+  '<p>'+count.format(rating.before)+' → '+count.format(rating.after)+' · '+rank.name+'</p>'+
+  '<dl><div><dt>Match result</dt><dd>'+signed(rating.result)+'</dd></div><div><dt>Fight performance</dt><dd>'+signed(rating.performance)+'</dd></div>'+
+  (rating.limit?'<div><dt>Rating limit</dt><dd>'+signed(rating.limit)+'</dd></div>':'')+'</dl>'+
+  '<button type="button" class="bt-primary" data-pvp="dismiss" '+(busy?'disabled':'')+'>Back to arena</button></section>';
+}
+
+function matchMarkup(match,{target,busy,sound,enc,coverSource}){
+ const {seat,turn,turns,placement}=match,home=match.sides[seat],away=match.sides[1-seat],finished=match.winner!==null;
+ const viewerTurn=turn===seat,side=(team,enemy)=>'<div class="battle-side"><h3><span>'+(enemy?'Opposing squad':'Your squad')+'</span>'+
+  '<small title="'+enc(team.alias)+'">'+enc(team.alias)+' · '+count.format(team.elo)+' Elo</small></h3>'+
+  '<div class="formation">'+team.cards.map((unit,index)=>unitTile(unit,index,enemy?'enemies':'allies',{
+   selected:enemy&&!finished&&index===target,active:!finished&&index===team.cursor&&viewerTurn!==enemy,
+   enabled:!finished&&!busy,enc,coverSource
+  })).join('')+'</div></div>';
+ return '<div class="live-arena pvp-live"><div class="arena-mast">'+
+  '<span class="arena-home"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></span>'+
+  '<div class="mast-title"><small>'+ (placement?'PLACEMENT MATCH':'RANKED MATCH')+'</small><h1 id="pvpMatchTitle">Multiplayer Arena</h1></div>'+
+  '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
+  '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+'">'+
+  '<span class="intent-glyph">'+ico(finished?'crown':viewerTurn?'battle':'aim')+'</span><div class="intent-copy">'+
+  '<small>'+ (finished?'MATCH RESULT':viewerTurn?'YOUR MOVE':'RIVAL MOVE')+'</small><strong>'+
+  (finished?'Match finished':viewerTurn?'Your turn':'Opponent’s turn')+'</strong>'+
+  '<span>'+enc((match.log.at(-1)||''))+'</span></div><div class="intent-answer">'+
+  (finished?'<b>Turn '+turns+'</b>':'<span class="pvp-clock"><b data-clock aria-label="Time remaining"></b> <small>to move</small></span>')+'</div></div>'+
+  '<div class="arena-board"><div class="battlefield live-field" style="--arena:#79cbdc"><div class="battle-lanes arena-view">'+
+  '<div class="arena-world">'+arenaDeck+side(away,true)+'<div class="versus"><span>TURN '+Math.max(1,turns+(finished?0:1))+
+  '</span></div>'+side(home,false)+'</div></div></div></div>'+
+  (finished?result(match,busy,enc):moves(match,target,busy,enc))+
+  '<div class="console-toolbar"><div class="arena-actions"><button type="button" class="outline" data-pvp-log data-orders>'+
+  ico('list')+' Battle log</button>'+(finished?'':'<button type="button" class="outline" data-pvp="confirm" data-retreat>Retreat</button>')+'</div>'+
+  '<p class="pvp-match-message" role="status"></p>'+cameraTools+'</div></div></div>';
+}
+
+function syncBoard(current,next){
+ for(const selector of ['.live-intent','.live-console']){
+  current.querySelector(selector).replaceWith(next.querySelector(selector));
+ }
+ for(const selector of ['.versus span','.arena-actions button[data-retreat]']){
+  const old=current.querySelector(selector),fresh=next.querySelector(selector);
+  if(old&&fresh)old.textContent=fresh.textContent;
+  else if(old&&!fresh)old.remove();
+ }
+ for(const fresh of next.querySelectorAll('[data-unit]')){
+  const old=current.querySelector('[data-unit="'+fresh.dataset.unit+'"]');
+  old.className=fresh.className+(old.classList.contains('gpu-portrait')?' gpu-portrait':'');
+  old.style.setProperty('--hp',fresh.style.getPropertyValue('--hp'));
+  if(old.tagName==='BUTTON'){
+   old.disabled=fresh.disabled;
+   old.setAttribute('aria-label',fresh.getAttribute('aria-label'));old.setAttribute('aria-pressed',fresh.getAttribute('aria-pressed'));
+  }
+  old.closest('.arena-card-body').toggleAttribute('data-fallen',old.classList.contains('down'));
+  old.querySelector('[data-vital]').textContent=fresh.querySelector('[data-vital]').textContent;
+  old.querySelector('.fighter-state').replaceWith(fresh.querySelector('.fighter-state'));
+ }
+}
+
+export function createPvpMatch(root,{enc,coverSource,sound}){
+ const dialog=document.createElement('dialog');
+ dialog.className='pvp-match-view';dialog.setAttribute('aria-labelledby','pvpMatchTitle');
+ const retreat=document.createElement('dialog');
+ retreat.className='battle-retreat';retreat.setAttribute('aria-labelledby','pvpRetreatTitle');
+ retreat.innerHTML='<h2 id="pvpRetreatTitle">Retreat from this match?</h2><p>Retreat counts as a loss and ends the match for both players.</p>'+
+  '<div><button type="button" class="outline" data-pvp="cancel" autofocus>Keep playing</button> '+
+  '<button type="button" class="outline" data-pvp="forfeit" data-withdraw>Retreat</button></div>';
+ const log=document.createElement('dialog');
+ log.className='orders-sheet battle-orders';log.setAttribute('aria-labelledby','pvpLogTitle');
+ log.innerHTML='<div class="orders-head"><h2 id="pvpLogTitle">Battle log</h2>'+
+  '<form method="dialog"><button type="submit" class="outline" aria-label="Close battle log">'+ico('x')+'</button></form></div>'+
+  '<div class="orders-body"></div>';
+ const camera={flat:true};
+ let viewport,fx,matchId,animatedTurn=0,impactTimer;
+ function paintAudio(){
+  const button=dialog.querySelector('[data-pvp-audio]');
+  if(!button)return;
+  button.innerHTML=ico(sound.enabled?'volume':'muted');button.setAttribute('aria-pressed',String(sound.enabled));
+ }
+ function playImpact(attack,viewer){
+  const defending=attack.guard?attack.side:1-attack.side;
+  const selector=(side,index)=>'[data-unit="'+(side===viewer?'allies':'enemies')+'-'+index+'"]';
+  const source=dialog.querySelector(selector(attack.side,attack.from)),victim=dialog.querySelector(selector(defending,attack.to));
+  if(!source||!victim)return;
+  const field=dialog.querySelector('.arena-view'),fieldBounds=field.getBoundingClientRect();
+  const point=element=>{const box=element.getBoundingClientRect();return {x:box.left+box.width/2-fieldBounds.left,y:box.top+box.height/2-fieldBounds.top};};
+  const ms=matchMedia('(prefers-reduced-motion: reduce)').matches?0:480;
+  fx?.stop();
+  if(ms){fx=combatEffects(field);fx.launch(point(source),point(victim),attack,ms);}
+  const impact=()=>{
+   const cue=campaignImpactCue(attack);
+   if(attack.guard)sound.play?.('guard');
+   else if(cue)sound.playCampaignAttack?.(cue,{level:.6});
+   if(!victim.isConnected)return;
+   const tag=document.createElement('i');
+   tag.className='damage-tag'+(attack.guard?' guard-tag':'');tag.setAttribute('aria-hidden','true');
+   tag.textContent=attack.guard?'GUARD':attack.amount?'−'+attack.amount:'BLOCKED';
+   victim.querySelector('.damage-tag')?.remove();victim.append(tag);
+   tag.addEventListener('animationend',()=>tag.remove(),{once:true});setTimeout(()=>tag.remove(),810);
+  };
+  clearTimeout(impactTimer);impactTimer=setTimeout(impact,ms*.6);
+ }
+ dialog.addEventListener('click',event=>{
+  if(event.target.closest('[data-pvp-audio]')){sound.toggle?.();paintAudio();}
+  if(event.target.closest('[data-pvp-log]')&&!log.open)log.showModal();
+ });
+ dialog.addEventListener('keydown',event=>{
+  const command=keys[event.key];
+  if(event.target.closest('.battle-retreat,.battle-orders')||!command||event.repeat||event.altKey||event.ctrlKey||event.metaKey)return;
+  event.preventDefault();dialog.querySelector('[data-pvp="'+command+'"]:enabled')?.click();
+ });
+ dialog.addEventListener('cancel',event=>{if(event.target===dialog)event.preventDefault();});
+ retreat.addEventListener('cancel',event=>{event.preventDefault();retreat.querySelector('[data-pvp=cancel]').click();});
+ dialog.addEventListener('error',event=>{
+  if(event.target.matches?.('.unit-cover'))event.target.hidden=true;
+ },true);
+ dialog.addEventListener('load',event=>{
+  if(event.target.matches?.('.unit-cover')){event.target.classList.add('ready');viewport?.refresh();}
+ },true);
+ document.addEventListener('gdlb-game-sound',paintAudio);
+ return {
+  render(match,{target,busy,confirm,message}){
+   const template=document.createElement('template');
+   template.innerHTML=matchMarkup(match,{target,busy,sound,enc,coverSource});
+   const next=template.content.firstElementChild;
+   const focus=dialog.contains(document.activeElement)?document.activeElement.dataset:null;
+   if(matchId!==match.id){
+    matchId=match.id;animatedTurn=match.turns;viewport?.detach();fx?.stop();fx=null;clearTimeout(impactTimer);
+    dialog.replaceChildren(next,retreat,log);
+    if(!dialog.isConnected)root.append(dialog);
+    if(!dialog.open)dialog.showModal();
+    bindArenaCamera(dialog,camera);
+    viewport??=createArenaViewport();
+    viewport?.attach(dialog.querySelector('.arena-view'));
+    for(const img of dialog.querySelectorAll('.unit-cover'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
+   }else syncBoard(dialog.firstElementChild,next);
+   dialog.querySelector('.pvp-match-message').textContent=message;
+   log.querySelector('.orders-body').innerHTML=match.log.length?'<ol class="turn-history" start="'+Math.max(1,match.turns-match.log.length+1)+'">'+
+    match.log.map(line=>'<li>'+enc(line)+'</li>').join('')+'</ol>':'<p>The first turn is underway.</p>';
+   retreat.querySelector('[data-pvp=forfeit]').disabled=busy;
+   if(confirm&&!retreat.open&&match.winner===null)retreat.showModal();
+   if((!confirm||match.winner!==null)&&retreat.open)retreat.close();
+   if(focus?.pvp&&!retreat.open)dialog.querySelector('[data-pvp="'+CSS.escape(focus.pvp)+'"]')?.focus({preventScroll:true});
+   if(focus?.target!==undefined)dialog.querySelector('[data-target="'+CSS.escape(focus.target)+'"]')?.focus({preventScroll:true});
+   const event=match.lastAction;
+   if(event?.turn>animatedTurn){animatedTurn=event.turn;playImpact(event,match.seat);}
+  },
+  close(){
+   if(!dialog.open)return;
+   retreat.close();log.close();dialog.close();viewport?.detach();fx?.stop();fx=null;clearTimeout(impactTimer);dialog.remove();matchId=null;
+  }
+ };
+}

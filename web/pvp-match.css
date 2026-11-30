@@ -1,0 +1,123 @@
+.pvp-match-view {
+ position:fixed;
+ inset:0;
+ width:100%;
+ height:100dvh;
+ max-width:none;
+ max-height:none;
+ margin:0;
+ padding:0;
+ border:0;
+ border-radius:0;
+ overflow:hidden;
+ background:#101420;
+}
+.pvp-match-view::backdrop { background:#101420 }
+body:has(.pvp-match-view[open]) { overflow:hidden }
+.pvp-match-view .pvp-live {
+ --tile-width:clamp(89px,min(13.4vw,20dvh),168px);
+ box-sizing:border-box;
+ position:relative;
+ background:
+  radial-gradient(ellipse at 49% 58%,#243d5b43,transparent 68%),
+  radial-gradient(ellipse at 17% 3%,#3a24574a,transparent 45%),
+  repeating-linear-gradient(90deg,transparent 0 69px,#6e87af09 70px 71px),
+  repeating-linear-gradient(0deg,transparent 0 69px,#6e87af09 70px 71px),
+  #0c101a;
+}
+.pvp-live .arena-board { grid-template-rows:minmax(0,1fr) }
+.pvp-live .arena-mast { grid-template-columns:1fr minmax(0,auto) 1fr }
+#pvpRoom .pvp-live .mast-title h1 { font-size:clamp(1.35rem,3.2vw,2.7rem);letter-spacing:-.02em }
+.pvp-live .arena-home { pointer-events:none }
+.pvp-live .pvp-turn.pvp-your-turn {
+ border-color:#548171;
+ background:linear-gradient(110deg,#1b4038,#1d2b37 59%,#222430);
+}
+.pvp-live .pvp-your-turn .intent-glyph { color:#a8f4d2;background:#7dffbd13;border-color:#a8f4d254 }
+.pvp-live .pvp-your-turn .intent-copy small { color:#a8f4d2 }
+.pvp-live .pvp-clock { color:#d9ebff;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums }
+.pvp-live .pvp-clock b { color:#f5f8ff;font:800 1.55rem/1 Cond,Barlow,sans-serif }
+.pvp-live .pvp-clock[data-urgent] b { color:#ffab95 }
+.pvp-live .command-rack { grid-template-rows:repeat(3,minmax(52px,1fr)) }
+.pvp-live .command .console-move[disabled] { cursor:default }
+.pvp-live .arena-actions [data-retreat] { color:#ffd4c7;border-color:#9f5e59;background:#40272f }
+.pvp-match-message { margin:0;color:#ffd5be;line-height:1.15;text-align:center;min-width:0 }
+.pvp-live .unit-cover[hidden] { display:none }
+.pvp-live .damage-tag.guard-tag { color:#cbffe7;background:#214339;border-color:#90ebc4 }
+.pvp-live .pvp-match-result {
+ justify-content:center;
+ align-items:start;
+ gap:.42rem;
+ background:radial-gradient(ellipse at 15% 0%,#63384955,#182335 70%);
+ border-color:#895a6e;
+}
+.pvp-live .pvp-match-result.pvp-victory {
+ background:radial-gradient(ellipse at 0 0,#39795c6b,#162936 71%);
+ border-color:#5a9e7e;
+}
+.pvp-match-result > .pvp-trophy { width:3.7rem;height:3.2rem }
+.pvp-match-result h2 { font:800 clamp(1.8rem,4vw,3.2rem)/1 Cond,Barlow,sans-serif;text-transform:uppercase }
+.pvp-match-result :is(p,dl,h2) { margin:0 }
+.pvp-result-elo { color:#d0f4ff;font:800 1.7rem/1 Cond,Barlow,sans-serif }
+.pvp-match-result dl { display:grid;gap:.25rem;width:100%;padding:.35rem 0 }
+.pvp-match-result dl div { display:flex;align-items:baseline;justify-content:space-between;gap:.5rem }
+.pvp-match-result dd { margin:0;font-weight:750 }
+.pvp-match-result dt { color:#c5c8d9 }
+.pvp-live .pvp-match-result .bt-primary { align-self:stretch;margin-top:.35rem }
+.pvp-match-view .orders-head button svg { width:1.1rem;height:1.1rem }
+@media(max-width:650px) and (orientation:portrait) {
+ .pvp-live.live-arena {
+  --tile-width:clamp(58px,21.5vw,130px);
+  --tile-gap:clamp(4px,1.35vw,9px);
+  padding-inline:max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right));
+ }
+ .pvp-live.live-arena .arena-grid {
+  grid-template:"intent" auto "field" minmax(0,1fr) "commands" auto "toolbar" auto / minmax(0,1fr);
+  gap:6px;
+  min-height:0;
+ }
+ .pvp-live.live-arena .live-intent { min-height:42px;height:auto;padding:5px 8px }
+ .pvp-live .intent-copy>span { display:none }
+ .pvp-live .intent-answer .pvp-clock { font-size:.7rem }
+ .pvp-live .pvp-clock b { font-size:1.3rem }
+ .pvp-live .live-field .arena-world { width:min(100%,calc(4 * var(--tile-width) + 3 * var(--tile-gap) + 8px)) }
+ .pvp-live .live-field .arena-world .formation { grid-template-columns:repeat(4,minmax(0,var(--tile-width)));gap:var(--tile-gap) }
+ .pvp-live .live-field .fighter-data strong { font-size:clamp(9px,2.85vw,15px) }
+ .pvp-live .live-field .status-ribbon { font-size:8px;padding:1px 2px }
+ .pvp-live .live-field .fighter-numbers small { font-size:clamp(8px,2vw,10px) }
+ .pvp-live .live-field .combat-badge { font-size:clamp(6px,1.7vw,9px) }
+ .pvp-live.live-arena .command-rack { grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto }
+ .pvp-live.live-arena .console-move { min-height:59px }
+ .pvp-live.live-arena .console-move strong { font-size:clamp(13px,3.6vw,17px);overflow-wrap:anywhere }
+ .pvp-live .console-toolbar { gap:4px }
+ .pvp-live.live-arena .console-toolbar .arena-actions .outline { min-height:35px }
+ .pvp-live .camera-tools { margin-left:auto }
+ .pvp-live .pvp-match-result h2 { grid-area:title }
+ .pvp-live .pvp-match-result>.pvp-trophy { width:2.5rem;height:2rem;grid-area:cup }
+ .pvp-live .pvp-match-result p { font-size:.8rem }
+ .pvp-live .pvp-result-elo { grid-area:rating;justify-self:end }
+ .pvp-live .pvp-match-result dl { font-size:.76rem;grid-area:breakdown;padding:0 }
+ .pvp-live .pvp-match-result .bt-primary { grid-column:1/-1 }
+ .pvp-live.live-arena .pvp-match-result {
+  display:grid;
+  grid-template:"cup title rating" auto "reason reason reason" auto "summary summary summary" auto "breakdown breakdown breakdown" auto / auto 1fr auto;
+  gap:3px 8px;
+  padding:8px 10px;
+  align-items:center;
+ }
+ .pvp-match-result p:first-of-type { grid-area:reason }
+ .pvp-match-result p:nth-of-type(2) { grid-area:summary }
+}
+@media(max-height:550px) and (orientation:landscape) {
+ .pvp-match-view .pvp-live { --tile-width:clamp(62px,18dvh,108px) }
+ .pvp-live.live-arena .command-rack { grid-template-rows:repeat(3,minmax(37px,1fr)) }
+ .pvp-live .pvp-match-result { gap:.25rem }
+ .pvp-match-result>.pvp-trophy { width:2.1rem;height:1.9rem }
+}
+@media(max-height:480px) and (orientation:landscape) {
+ .pvp-live .live-field .arena-view { padding-block:5px }
+ .pvp-live .live-field .arena-world .versus { height:19px;min-height:19px;margin-block:4px }
+ .pvp-live .live-field .battle-side h3 { margin-bottom:3px }
+ .pvp-live .live-field .full-card .combat-art { aspect-ratio:2.3 }
+ .pvp-live .live-field .fighter-data strong { font-size:11px }
+}

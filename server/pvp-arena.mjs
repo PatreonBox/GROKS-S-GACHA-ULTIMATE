@@ -1,6 +1,8 @@
 import {one,reject} from './game-http.mjs';
-import {placementCount} from '../web/pvp-ranks.js';
+import {arenaRank,arenaRanks,placementCount} from '../web/pvp-ranks.js';
 import {applyMove,arenaCard,duelResult,legalMove,newDuel,placementMove,squadStrength,turnMs} from '../web/pvp-rules.js';
+import {features} from '../web/level-access.js';
+import {playerXpAtLevel} from '../web/player-progression.js';
 
 const staleMs=30000;
 const stats=row=>({elo:row?.elo||0,wins:row?.wins||0,losses:row?.losses||0,placements:row?.placements||0});
@@ -9,14 +11,22 @@ export async function arenaStats(db,id){
 }
 const player=(db,id)=>one(db,'SELECT * FROM game_pvp_players WHERE player_id=?',id);
 const randomIndex=n=>Math.floor(Math.random()*n);
-async function deckFor(db,record,{inventory,getPool}){
- const wallet=JSON.parse(record.wallet),owned=new Map((await inventory(db,record.player_id))
-  .filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>[card.id,card.row]));
+const ownedCards=async(db,id,inventory)=>new Map((await inventory(db,id))
+ .filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>[card.id,card.row]));
+const arenaUnlockXp=playerXpAtLevel(features.pvp.level);
+const eligible=wallet=>wallet.playerXp>=arenaUnlockXp;
+const eligibleSql='COALESCE(json_extract(p.wallet,\'$.playerXp\'),0)>=?';
+function requireArena(wallet){
+ if(!eligible(wallet))reject('Multiplayer Arena unlocks at Level '+features.pvp.level+'.',403);
+}
+async function deckFor(db,record,row,{inventory,getPool}){
+ const wallet=JSON.parse(record.wallet),owned=await ownedCards(db,record.player_id,inventory);
  const chosen=new Map();
- for(const id of wallet.squad||[])if(owned.has(id))chosen.set(id,arenaCard(owned.get(id),wallet.training?.[id]));
- for(const [id,row] of owned){
-  if(chosen.size>=4)break;
-  if(!chosen.has(id))chosen.set(id,arenaCard(row,wallet.training?.[id]));
+ const saved=row.squad===null?null:JSON.parse(row.squad);
+ const ids=saved??[...new Set([...(wallet.squad||[]),...owned.keys()])];
+ for(const id of ids){
+  if(owned.has(id))chosen.set(id,arenaCard(owned.get(id),wallet.training?.[id]));
+  if(chosen.size===4)break;
  }
  if(chosen.size<4){
   for(const row of await getPool('Easy')){
@@ -26,6 +36,22 @@ async function deckFor(db,record,{inventory,getPool}){
  }
  if(chosen.size!==4)reject('The arena is still loading its starter squad.',503);
  return [...chosen.values()].slice(0,4);
+}
+export async function hasArenaMatch(db,id){
+ return Boolean(await one(db,`SELECT 1 FROM game_pvp_players q JOIN game_pvp_matches m ON m.id=q.match_id
+  WHERE q.player_id=? AND m.finished=0`,id));
+}
+export async function arenaDistribution(db,record,testOwners){
+ if(!record)reject('Open the game to start your save.',401);
+ requireArena(JSON.parse(record.wallet));
+ const scope=testOwners?' AND p.owner IN (SELECT value FROM json_each(?))':'';
+ const {results}=await db.prepare(`SELECT q.elo,COUNT(*) AS players FROM game_pvp_players q JOIN game_profiles p USING(player_id)
+  WHERE p.banned_at IS NULL AND q.placements>=? AND ${eligibleSql}${scope} GROUP BY q.elo`)
+  .bind(placementCount,arenaUnlockXp,...(testOwners?[JSON.stringify(testOwners)]:[])).all();
+ const counts=Object.fromEntries(arenaRanks.map(rank=>[rank.start,0]));
+ let total=0;
+ for(const {elo,players} of results){counts[arenaRank(elo).start]+=players;total+=players;}
+ return {total,counts};
 }
 async function practiceRival(cards,getPool,placement){
  const deck=[],used=new Set();
@@ -52,9 +78,10 @@ async function openMatch(db,a,b,sideB,now){
  const first=placement?0:randomIndex(2),state=newDuel([asSide(a),sideB],first);
  state.placement=placement;state.tiebreak=1-first;
  const eligible=matchesSql(placement),bound=placement?placementCount:now-staleMs;
- const guard='EXISTS(SELECT 1 FROM game_pvp_players WHERE player_id=? AND '+eligible+')';
+ const guard='EXISTS(SELECT 1 FROM game_pvp_players WHERE player_id=? AND deck=? AND squad IS ? AND '+eligible+')';
+ const participant=row=>[row.player_id,row.deck,row.squad,bound];
  const insert=db.prepare('INSERT INTO game_pvp_matches(id,player_a,player_b,state,deadline) SELECT ?,?,?,?,? WHERE '+guard+(b?' AND '+guard:''))
-  .bind(id,a.player_id,b?.player_id??null,JSON.stringify(state),now+turnMs,a.player_id,bound,...(b?[b.player_id,bound]:[]));
+  .bind(id,a.player_id,b?.player_id??null,JSON.stringify(state),now+turnMs,...participant(a),...(b?participant(b):[]));
  const bindParticipant=row=>db.prepare('UPDATE game_pvp_players SET match_id=?,queued_at=NULL WHERE player_id=? AND EXISTS(SELECT 1 FROM game_pvp_matches WHERE id=?)')
   .bind(id,row.player_id,id);
  await db.batch([insert,bindParticipant(a),...(b?[bindParticipant(b)]:[])]);
@@ -63,12 +90,13 @@ async function findOpponent(db,self,now){
  const since=now-staleMs;
  const {results}=await db.prepare(`SELECT q.* FROM game_pvp_players q JOIN game_profiles p USING(player_id)
   WHERE q.player_id<>? AND q.queued_at IS NOT NULL AND q.seen_at>=? AND q.match_id IS NULL
-  AND p.banned_at IS NULL AND abs(q.elo-?)<=800 ORDER BY abs(q.elo-?)+3*abs(q.strength-?),q.queued_at,q.player_id`)
-  .bind(self.player_id,since,self.elo,self.elo,self.strength).all();
+  AND p.banned_at IS NULL AND ${eligibleSql} AND abs(q.elo-?)<=800
+  ORDER BY abs(q.elo-?)+5*abs(q.strength-?),q.queued_at,q.player_id`)
+  .bind(self.player_id,since,arenaUnlockXp,self.elo,self.elo,self.strength).all();
  for(const other of results){
   const wait=Math.max(0,Math.floor((now-Math.max(self.queued_at,other.queued_at))/1000));
   if(Math.abs(other.elo-self.elo)>Math.min(800,130+wait*8)||
-     Math.abs(other.strength-self.strength)>Math.min(145,35+wait*1.5))continue;
+     Math.abs(other.strength-self.strength)>Math.min(95,35+wait*1.5))continue;
   await openMatch(db,self,other,asSide(other),now);break;
  }
 }
@@ -94,33 +122,57 @@ async function readMatch(db,row,now){
  let match=await one(db,'SELECT * FROM game_pvp_matches WHERE id=? AND (player_a=? OR player_b=?)',row.match_id,row.player_id,row.player_id);
  if(!match)reject('This match is unavailable.',404);
  if(!match.finished&&now>=match.deadline){
-  const state=JSON.parse(match.state);
-  if(state.placement&&state.turn===1)applyMove(state,placementMove(state));
-  else duelResult(state,1-state.turn,'Turn timer expired');
-  await commitMove(db,match,state,now);
+  await settleDeadline(db,match,now);
   match=await one(db,'SELECT * FROM game_pvp_matches WHERE id=?',match.id);
  }
  return match;
 }
+function settleDeadline(db,match,now){
+ const state=JSON.parse(match.state);
+ if(state.placement&&state.turn===1)applyMove(state,placementMove(state));
+ else duelResult(state,1-state.turn,'Inactivity timeout');
+ return commitMove(db,match,state,now);
+}
+export async function settleInactivePvp(db,now=Date.now()){
+ const {results}=await db.prepare(`SELECT * FROM game_pvp_matches WHERE finished=0 AND deadline<=?
+  ORDER BY deadline LIMIT 48`).bind(now).all();
+ for(const match of results)await settleDeadline(db,match,now);
+}
 export async function pvpArena(db,record,body,services){
  if(!record)reject('Open the game to start your save.',401);
  const id=record.player_id,now=Date.now(),command=body?.action||'status';
- if(!['status','join','leave','move','forfeit','dismiss'].includes(command))reject('Unknown arena action.');
+ if(!['status','join','leave','move','forfeit','dismiss','squad'].includes(command))reject('Unknown arena action.');
+ const wallet=JSON.parse(record.wallet);
+ if(!eligible(wallet)&&!await hasArenaMatch(db,id))requireArena(wallet);
  await db.prepare('INSERT OR IGNORE INTO game_pvp_players(player_id) VALUES(?)').bind(id).run();
  let row=await player(db,id);
  if(!row.match_id&&row.queued_at!==null&&row.seen_at<now-staleMs){
   await db.prepare('UPDATE game_pvp_players SET queued_at=NULL WHERE player_id=? AND match_id IS NULL AND seen_at<?').bind(id,now-staleMs).run();
   row=await player(db,id);
  }
+ if(command==='squad'){
+  if(row.match_id||row.queued_at!==null)reject('Finish your match or cancel matchmaking to edit your squad.',409);
+  const ids=body.ids;
+  if(!Array.isArray(ids)||ids.length>4||ids.some(id=>!Number.isSafeInteger(id))||new Set(ids).size!==ids.length)
+   reject('Choose up to four different owned cards.');
+  const owned=await ownedCards(db,id,services.inventory);
+  if(ids.some(id=>!owned.has(id)))reject('Every selected card must be in your collection.');
+  const saved=await db.prepare(`UPDATE game_pvp_players SET squad=?
+   WHERE player_id=? AND match_id IS NULL AND queued_at IS NULL`).bind(JSON.stringify(ids),id).run();
+  if(!saved.meta.changes)reject('Your squad is locked during matchmaking.',409);
+  row=await player(db,id);
+ }
  if(command==='join'&&!row.match_id&&row.queued_at===null){
-  const deck=await deckFor(db,record,services),placement=row.placements<placementCount;
+  const deck=await deckFor(db,record,row,services),placement=row.placements<placementCount;
   const account=await one(db,"SELECT username FROM game_discord_profiles WHERE 'discord:'||discord_id=?",record.owner);
   const alias=account?.username||(await one(db,'SELECT alias FROM game_scores WHERE player_id=?',id))?.alias||'Player '+id.slice(-4);
-  await db.prepare('UPDATE game_pvp_players SET deck=?,strength=?,alias=?,seen_at=?,queued_at=? WHERE player_id=? AND match_id IS NULL AND queued_at IS NULL')
-   .bind(JSON.stringify(deck),squadStrength(deck),alias,now,placement?null:now,id).run();
+  const queued=await db.prepare(`UPDATE game_pvp_players SET deck=?,strength=?,alias=?,seen_at=?,queued_at=?
+   WHERE player_id=? AND match_id IS NULL AND queued_at IS NULL AND squad IS ?`)
+   .bind(JSON.stringify(deck),squadStrength(deck),alias,now,placement?null:now,id,row.squad).run();
+  if(!queued.meta.changes)reject('Your arena setup changed. Try joining again.',409);
   row=await player(db,id);
   if(placement&&!row.match_id){
-   const rival=await practiceRival(deck,services.getPool,row.placements);
+   const rival=await practiceRival(JSON.parse(row.deck),services.getPool,row.placements);
    await openMatch(db,row,null,{...rival,elo:row.elo+15+row.placements*15},now);
   }
  }
@@ -143,7 +195,7 @@ export async function pvpArena(db,record,body,services){
       SELECT 1 FROM game_pvp_players WHERE player_id IN (?,?) AND match_id=?)`).bind(match.id,match.player_a,match.player_b,match.id)
     ]);
     row=await player(db,id);
-    return {status:'idle',stats:stats(row),deck:await deckFor(db,record,services)};
+    return {status:'idle',stats:stats(row),deck:await deckFor(db,record,row,services)};
    }
    if(match.finished||body.revision!==match.revision)reject('The match has advanced. Refreshing your turn.',409);
    if(command==='forfeit')duelResult(state,1-seat,'Concession');
@@ -159,5 +211,5 @@ export async function pvpArena(db,record,body,services){
  }
  if(['move','forfeit'].includes(command))reject('There is no active match.',409);
  if(row.queued_at!==null)return {status:'queued',stats:stats(row),since:row.queued_at,deck:JSON.parse(row.deck)};
- return {status:'idle',stats:stats(row),deck:await deckFor(db,record,services)};
+ return {status:'idle',stats:stats(row),deck:await deckFor(db,record,row,services)};
 }

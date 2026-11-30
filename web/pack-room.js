@@ -23,6 +23,7 @@ import {createKingdom} from './kingdom.js';
 import {createProgression} from './progression.js';
 import {createTrading} from './trading.js';
 import {packPlayerXp,packXpAllowance,packXpLimit,playerProgress} from './player-progression.js';
+import {battleNavigation} from './battle-navigation.js';
 import {featureLevel,features,packLevels} from './level-access.js';
 import {dropAccess,dropAccessSummary,dropEligible} from './drop-access.js';
 import {lockAttributes,lockBadge,lockedPage,setLevelLock} from './level-lock.js';
@@ -105,6 +106,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  keyLink.insertAdjacentHTML('afterbegin',demonKeyIcon);
  const banners=createDemonBannerRoom({sound,applyWallet,begin,coverSource,onError:e=>failure(e)});
  const locked=id=>playerLevel<featureLevel(id);
+ const battleFeature=view=>view==='achievements'?'progression':view==='battle'?'arena':view;
  const kingdomTab=byId('kingdomNew').parentElement;
  const navLocks=[['kingdom',kingdomTab],['trading',byId('tradingTab')],['progression',byId('progressionTab')]];
  for(const [feature,control] of navLocks)control.insertAdjacentHTML('beforeend',lockBadge(featureLevel(feature),false));
@@ -133,7 +135,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    markKingdomNav();
    setLevelLock(byId('walletLink'),featureLevel('mine'),playerLevel);
    setLevelLock(byId('gemLink'),featureLevel('upgrades'),playerLevel);
-   if(view&&routeLocked!==locked(view==='achievements'?'progression':view))page(view,routeOptions);
+   if(view&&routeLocked!==locked(battleFeature(view)))page(view,routeOptions);
   }
   progressionRoom.setWallet(w);
   cubes.setWallet(w);
@@ -273,12 +275,12 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  function page(next,options={}){
   if(view!==next){closeChest();stopTimers();rewards.clear({keepKeys:true})}
   banners.leave();stations.leave();coinMine.leave();trade.leave();progressionRoom.leave();version++;view=next;routeOptions=options;
-  const progression=['progression','achievements'].includes(next),feature=progression?'progression':next;
+  const progression=['progression','achievements'].includes(next),feature=battleFeature(next);
   routeLocked=locked(feature);
   const classic=['battle','campaign','training','arcade'].includes(next),combat=classic||next==='army'||next==='pvp',home=next==='kingdom',trading=next==='trading';
   root.hidden=!view||!routeLocked&&(combat||home);
   battle.show(classic&&!routeLocked,classic?next:undefined);
-  multiplayer.show(next==='pvp'&&!routeLocked);
+  multiplayer.show(next==='pvp'&&(!routeLocked||multiplayer.routeLocked||options.resumeArena));
   army.show(next==='army'&&!routeLocked);
   cubes.show(false);kingdom.show(home&&!routeLocked);
   if(home&&!routeLocked){markGuide(newAreas.kingdom);markKingdomNav()}
@@ -292,7 +294,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(routeLocked){
    const heading=combat?'Battle mode':home?'Kingdom':'Gacha';
    root.innerHTML='<div class="arc-heading"><h1>'+heading+'</h1>'+(!combat&&!home?'<div class="arc-nav-tools">'+sectionNav()+'</div>':'')+
-    '</div>'+lockedPage(features[next],playerLevel,combat?'#battle':'#gacha');
+    '</div>'+(combat?battleNavigation(next==='battle'?'battle':next,playerLevel):'')+lockedPage(features[feature],playerLevel,combat?'#battle':'#gacha');
    updateSectionAlerts();
    return true;
   }
@@ -934,5 +936,5 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  });
  if(initialWallet)applyWallet(initialWallet);
  if(document.hidden)sync();else checkpointMine(true);
- return {page};
+ return {page,get pvpRouteLocked(){return multiplayer.routeLocked;}};
 }

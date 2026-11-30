@@ -57,6 +57,7 @@ const entry=`
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
 import {gameRoutes} from './server/game.mjs';
+export {settleInactivePvp} from './server/pvp-arena.mjs';
 const assets=__GD_ASSETS__;
 function decode(value){
  if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(value);

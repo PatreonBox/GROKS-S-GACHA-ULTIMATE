@@ -32,7 +32,8 @@
 .pack-xp-allowance[data-depleted="true"],.result-rewards .capped-pack-xp{color:#ffd194}
 .players-podium .podrows{display:block}
 .players-podium .rank-row{
- display:grid;grid-template-columns:29px 39px minmax(0,1fr) auto;min-height:60px;gap:8px;align-items:center;text-align:left;
+ display:grid;grid-template-columns:max-content auto minmax(0,1fr) auto;
+ min-height:64px;gap:8px;align-items:center;text-align:left;
 }
 .rank-avatar{
  position:relative;display:grid;width:36px;height:36px;flex:none;place-items:center;overflow:hidden;
@@ -72,6 +73,13 @@
 .ranked-entry:hover,.ranked-entry:focus-visible{color:#adf0ff}
 .rank-player.ranked-entry{padding:2px 0;min-height:38px}
 .rank-place{color:var(--rank-metal,#d0d8ee);font-weight:800;font-variant-numeric:tabular-nums}
+.rank-marker,.profile-rank>b{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.rank-place .pvp-trophy,.profile-rank .pvp-trophy{
+ display:block;inline-size:24px;block-size:22px;object-fit:contain;margin:0;border:0;border-radius:0;
+}
+.players-podium .rank-marker{display:flex;flex-direction:column;gap:0;min-inline-size:35px}
+.players-podium .rank-place .pvp-trophy{inline-size:32px;block-size:27px}
+.players-podium .rank-number{font-size:.8rem;line-height:1.05}
 :is(.rank-place,.profile-rank):has(.trophy-gold){--rank-metal:#ffd475}
 :is(.rank-place,.profile-rank):has(.trophy-silver){--rank-metal:#d8e9ff}
 :is(.rank-place,.profile-rank):has(.trophy-bronze){--rank-metal:#f4ae88}
@@ -157,7 +165,7 @@
  .profile-visit .kingdom-frame{block-size:clamp(290px,54dvh,455px)}
 }
 @media(max-width:850px) and (min-width:681px){
- .players-podium .rank-row{grid-template-columns:24px 30px minmax(0,1fr) auto;gap:5px}
+ .players-podium .rank-row{gap:5px}
  .players-podium .rank-avatar{width:28px;height:28px}
 }
 @media(max-width:520px){
@@ -167,6 +175,7 @@
  .player-ranks-table :is(th,td){padding:8px 4px;font-size:.82rem}
  .rank-player{gap:5px}
  .rank-player .rank-avatar{width:27px;height:27px}
+ .player-ranks-table .rank-place .pvp-trophy{inline-size:20px;block-size:18px}
 }
 
 .rank-invites{display:grid;gap:.4rem;list-style:none;padding:0;margin:.65rem 0}.rank-invites li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.6rem .8rem;border:1px dashed #48485b;border-radius:.45rem}.rank-invites span{color:#b7b5c7;font-size:.84rem}
