@@ -14,6 +14,9 @@
  background:#141928;border:1px solid #666e8b85;border-radius:5px;font-size:12px;font-weight:750;
 }
 .cube-shop-count img,.cube-card button img{width:16px;height:16px;object-fit:contain}
+.cube-mana-help{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-top:8px;padding:4px 0;border:0;background:none;color:#92daf9;font-size:13px;font-weight:800;text-align:left}
+.cube-mana-help:hover{text-decoration:underline}
+.cube-mana-help svg{width:15px;height:15px;flex:none}
 .cube-equipped{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0}
 .cube-equipped>img{
  width:clamp(76px,14vw,153px);aspect-ratio:1;object-fit:contain;
@@ -29,7 +32,7 @@
 }
 .cube-catalog-head h2{font-size:clamp(26px,3.4vw,42px)}
 .cube-filters{
- display:flex;align-items:center;gap:4px;padding:3px;
+ display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:3px;
  border:1px solid #504767;border-radius:9px;background:#131725;
 }
 .cube-filters button{
@@ -67,14 +70,16 @@
 .cube-card-copy>span::before{content:'';width:6px;height:6px;flex-shrink:0;border-radius:50%;background:currentColor}
 .cube-card-copy h3{margin:0 0 5px;font:800 clamp(19px,2.15vw,25px)/1.05 Cond,sans-serif;overflow-wrap:anywhere}
 .cube-card-actions{display:grid;gap:6px;width:100%;margin-top:auto}
-.cube-card button{
+.cube-card :is(button,.cube-requirement){
  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;
  min-height:46px;width:100%;padding:6px;border:1px solid color-mix(in srgb,var(--cube) 54%,#454858);
  border-radius:8px;background:color-mix(in srgb,var(--cube) 18%,#22273c);
  color:#f5f8ff;font-size:14px;font-weight:800;line-height:1.1;transition:background .15s,border-color .15s;
 }
-.cube-card button:not(:disabled):hover{background:color-mix(in srgb,var(--cube) 34%,#212638);border-color:var(--cube)}
-.cube-card button em{width:100%;color:inherit;font-size:11px;font-style:normal}
+.cube-card :is(button:not(:disabled),.cube-requirement):hover{background:color-mix(in srgb,var(--cube) 34%,#212638);border-color:var(--cube)}
+.cube-card :is(button,.cube-requirement) em{width:100%;color:inherit;font-size:11px;font-style:normal;text-align:center;line-height:1.2}
+.cube-card .cube-requirement{background:#241e37;border-color:#5a4875;color:#e9d6ff}
+.cube-card .cube-requirement svg{width:14px;height:14px;flex:none}
 .cube-card button:disabled{color:#c5c9da;background:#24273a;border-color:#494a61;cursor:default}
 .cube-card[data-equipped] button:disabled{color:color-mix(in srgb,var(--cube) 61%,#fff);background:color-mix(in srgb,var(--cube) 11%,#191f2d);border-color:color-mix(in srgb,var(--cube) 48%,#454858)}
 .cube-equipped .cube-customize,.cube-card .cube-customize{
@@ -84,7 +89,26 @@
 }
 .cube-equipped .cube-customize:hover,.cube-card .cube-customize:not(:disabled):hover{background:#d6beff;border-color:#e7d9ff;color:#17102a}
 .cube-customize svg{width:19px;height:19px;flex:none}
-.cube-card button:focus-visible,.cube-filters button:focus-visible,.cube-card-copy h3:focus-visible{outline:2px solid #e7d7ff;outline-offset:2px}
+.cube-card :is(button,a):focus-visible,.cube-filters button:focus-visible,.cube-card-copy h3:focus-visible,
+.cube-mana-help:focus-visible,.cube-mana-dialog :is(a,button):focus-visible{outline:2px solid #e7d7ff;outline-offset:2px}
+
+.cube-mana-dialog{
+ width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:clamp(15px,4vw,24px);
+ background:radial-gradient(ellipse at 0 0,#244761,#141b2d 65%);color:#ecf7ff;border:1px solid #668aaa;
+ border-radius:14px;box-shadow:0 24px 82px #060810d4;
+}
+.cube-mana-dialog::backdrop{background:#080b16be;backdrop-filter:blur(4px)}
+.cube-mana-dialog-head{display:flex;align-items:center;gap:10px}
+.cube-mana-dialog-head>img{width:32px;height:32px;object-fit:contain;flex:none}
+.cube-mana-dialog-head h2{flex:1;margin:0;font:800 clamp(24px,6vw,34px)/1.05 Cond,sans-serif}
+.cube-mana-dialog-head button{flex:none;width:42px;height:42px}
+.cube-mana-dialog :is(p,ol){margin:14px 0 0;color:#d1dff0;font-size:14px;line-height:1.52}
+.cube-mana-dialog ol{padding-inline-start:20px}
+.cube-mana-dialog li+li{margin-top:7px}
+.cube-mana-dialog .cube-mana-shortage{padding:9px 11px;border:1px solid #537691;border-radius:8px;background:#12273b;color:#def5ff}
+.cube-mana-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:19px}
+.cube-mana-actions a{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 12px}
+.cube-mana-actions svg{width:16px;height:16px}
 
 .cube-color-dialog{
  width:min(548px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;overflow:auto;

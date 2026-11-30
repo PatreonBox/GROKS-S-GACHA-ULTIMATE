@@ -1,4 +1,5 @@
-import {changeCoins,coinDivisor,coinPrice} from './coin-economy.js';
+import {featureLevel} from './level-access.js';
+import {playerProgress} from './player-progression.js';
 
 export const cubeRarities={
  Common:'#b6c9dc',Uncommon:'#6ff4ae',Rare:'#71c2ff',Epic:'#c19aff',Legendary:'#ffcd6a',Mythic:'#ff7bc9'
@@ -7,54 +8,66 @@ export const cubeRarities={
 export const neutralCubeColors=Object.freeze({primary:'#ffffff',secondary:'#b0b0b0',glow:'#a88bff',glowEnabled:false});
 // The wallet ID stays stable when a shop cube gets a different icon number.
 const previousCubes=[
- ['01','1','Common',0,'#65f6e1'],
- ['02','107','Common',40,'#ffe683'],
- ['06','6','Common',65,'#b1ff86'],
- ['13','13','Common',85,'#cfebff'],
- ['27','83','Uncommon',160,'#64ffc4'],
+ ['01','1','Common',null,'#65f6e1'],
+ ['02','107','Common',100,'#ffe683'],
+ ['06','6','Common','card-auto:discovery:1','#b1ff86'],
+ ['13','13','Common',160,'#cfebff'],
+ ['27','83','Uncommon','card-hard:discovery:1','#64ffc4'],
  ['39','39','Uncommon',240,'#ffbb80'],
- ['beacon-key','89','Uncommon',320,'#8fffc4'],
- ['90','90','Uncommon',420,'#f993ef'],
- ['22','25','Rare',1200,'#bdb5ff'],
- ['31','31','Rare',1800,'#69ddff'],
- ['56','56','Rare',3200,'#ddff6e'],
- ['riveted-grin','95','Rare',4600,'#ff9d7c'],
- ['75','49','Rare',5500,'#ffd397'],
- ['199','199','Epic',13500,'#70b5ff'],
- ['217','151','Epic',28000,'#ff9774'],
- ['prism-switch','132','Epic',38000,'#b4a3ff'],
- ['134','109','Epic',45000,'#d3a2ff'],
- ['321','159','Epic',65000,'#81ffe3'],
- ['305','289','Legendary',220000,'#ffde76'],
- ['cinder-lock','467','Legendary',380000,'#ff8258'],
- ['402','296','Legendary',550000,'#ffbc5b'],
- ['170','240','Mythic',1800000,'#ff779c'],
- ['aurora-gate','394','Mythic',2900000,'#78ffe6'],
- ['462','115','Mythic',4200000,'#b9a3ff'],
- ['classic','268','Mythic',10000000,'#58edf6']
+ ['beacon-key','89','Uncommon','limbo:1','#8fffc4'],
+ ['90','90','Uncommon','holo-binder:1','#f993ef'],
+ ['22','25','Rare',400,'#bdb5ff'],
+ ['31','31','Rare',600,'#69ddff'],
+ ['56','56','Rare','card-harder:discovery:2','#ddff6e'],
+ ['riveted-grin','95','Rare','card-insane:discovery:2','#ff9d7c'],
+ ['75','49','Rare','mana-collection:2','#ffd397'],
+ ['199','199','Epic',1200,'#70b5ff'],
+ ['217','151','Epic','antimatter-binder:2','#ff9774'],
+ ['prism-switch','132','Epic','foil-fusion:2','#b4a3ff'],
+ ['134','109','Epic','spike-focus','#d3a2ff'],
+ ['321','159','Epic','endurance-focus','#81ffe3'],
+ ['305','289','Legendary','card-demon-hard:discovery:3','#ffde76'],
+ ['cinder-lock','467','Legendary','card-demon-insane:discovery:3','#ff8258'],
+ ['402','296','Legendary','demon-arena','#ffbc5b'],
+ ['170','240','Mythic','extreme-campaign-clear','#ff779c'],
+ ['aurora-gate','394','Mythic','extreme-elite-index','#78ffe6'],
+ ['462','115','Mythic','extreme-campaign-medals','#b9a3ff'],
+ ['classic','268','Mythic','extreme-arcade-tidal','#58edf6']
 ];
 const kitAdditions=[
- ['0','Common',55],['3','Common',90],['4','Common',100],['5','Common',120],['12','Common',140],['11','Common',150],
- ['16','Uncommon',280],['30','Uncommon',360],['46','Uncommon',480],['62','Uncommon',600],['84','Uncommon',800],
- ['35','Rare',1550],['98','Rare',2100],['111','Rare',2300],['121','Rare',2700],['123','Rare',3700],['127','Rare',4000],['100','Rare',5000],
- ['133','Epic',17000],['139','Epic',22000],['181','Epic',33000],['232','Epic',51000],
- ['291','Epic',73000],['371','Legendary',185000],['409','Legendary',260000],['458','Legendary',340000],['459','Legendary',470000],
- ['483','Mythic',2100000]
+ ['0','Common','battle-first'],['3','Common','mine-tap-count:1'],['4','Common','card-easy:discovery:1'],
+ ['5','Common','card-normal:discovery:1'],['12','Common','house-first'],['11','Common','opened-packs:1'],
+ ['16','Uncommon','mine-100'],['30','Uncommon','campaign-clears:2'],['46','Uncommon','training-25:2'],
+ ['62','Uncommon','arcade-clears:1'],['84','Uncommon','building-variety:1'],
+ ['35','Rare','machine-count:2'],['98','Rare','kingdom-visits:2'],['111','Rare','card-demon-easy:discovery:2'],
+ ['121','Rare','land-first:2'],['123','Rare','tree-removal'],['127','Rare','saw-focus:2'],['100','Rare','full-squad-wins:2'],
+ ['133','Epic','card-demon-medium:discovery:3'],['139','Epic','tower-3'],['181','Epic','trade-first:2'],
+ ['232','Epic','army-one:2'],['291','Epic','mine-1m'],['371','Legendary','gem-upgrade-pair:2'],
+ ['409','Legendary','three-drill-levels:2'],['458','Legendary','arena-knockouts'],['459','Legendary',2200],
+ ['483','Mythic','extreme-apex-index']
 ];
 const kitFace=kit=>'/cube-faces/kit-'+kit+'.webp';
 
 export const cubeCatalog=[
- ...previousCubes,...kitAdditions.map(([kit,rarity,price])=>[kit,kit,rarity,price])
-].map(([id,kit,rarity,price,color=neutralCubeColors.primary])=>({id,kit,name:'Cube #'+kit,rarity,price:Math.ceil(coinPrice(price)*14/10),color,
- purchaseXp:price>0?6+Math.floor(4*Math.log10(price*coinDivisor)):0,
- icon:kitFace(kit)}));
+ ...previousCubes,...kitAdditions.map(([kit,rarity,requirement])=>[kit,kit,rarity,requirement])
+].map(([id,kit,rarity,requirement,color=neutralCubeColors.primary])=>{
+ const price=typeof requirement==='number'?requirement:0;
+ const achievementId=typeof requirement==='string'?requirement:null;
+ return {id,kit,name:'Cube #'+kit,rarity,price,achievementId,
+  unlock:price?'mana':achievementId?'achievement':'starter',color,icon:kitFace(kit),
+  purchaseXp:price?6+Math.floor(4*Math.log10(price*10)):0};
+});
 
 const cubesById=new Map(cubeCatalog.map(cube=>[cube.id,cube]));
+const cubesByAchievement=new Map(cubeCatalog.filter(cube=>cube.achievementId).map(cube=>[cube.achievementId,cube]));
+export const cubeRewardForAchievement=id=>cubesByAchievement.get(id);
 export const starterCube=cubeCatalog[0];
 export const cubeCatalogVersion=1;
 export function ownsCube(wallet,id){
  const legacyStarter=id==='classic'&&wallet&&!wallet.cubeCatalogVersion;
- return id===starterCube.id||!!legacyStarter||!!wallet?.ownedCubes?.includes(id);
+ const achievementId=cubesById.get(id)?.achievementId;
+ return id===starterCube.id||Boolean(legacyStarter||wallet?.ownedCubes?.includes(id)||
+  achievementId&&Object.hasOwn(wallet?.achievements||{},achievementId));
 }
 
 const isHex=color=>typeof color==='string'&&/^#[\da-f]{6}$/i.test(color);
@@ -100,8 +113,14 @@ export function claimCube(wallet,id){
  const cube=cubesById.get(id);
  if(!cube)throw Error('Choose a cube in the catalog.');
  if(!ownsCube(wallet,id)){
-  if(wallet.coins<cube.price)throw Error('You need more coins for '+cube.name+'.');
- changeCoins(wallet,-cube.price);
+  if(cube.unlock!=='mana')throw Error('Earn this cube’s achievement to unlock '+cube.name+'.');
+  const kingdomLevel=featureLevel('kingdom');
+  if(playerProgress(wallet.playerXp).level<kingdomLevel){
+   throw Error('Reach Level '+kingdomLevel+' to unlock the Kingdom and earn Mana Orbs.');
+  }
+  const mana=wallet.kingdom?.mana||0;
+  if(mana<cube.price)throw Error('You need '+cube.price.toLocaleString('en-US')+' Mana Orbs for '+cube.name+'. Collect them from a Mana Forge in your Kingdom.');
+  wallet.kingdom={...wallet.kingdom,mana:mana-cube.price};
   wallet.ownedCubes=[...(wallet.ownedCubes||[]),id];
  }
  wallet.equippedCube=id;

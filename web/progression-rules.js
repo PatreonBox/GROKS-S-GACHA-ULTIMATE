@@ -7,11 +7,12 @@ import {cubeCatalog,ownsCube,starterCube} from './cube-catalog.js';
 import {awardPlayerXp} from './player-progression.js';
 import {keyLimit,releaseAchievementKeys} from './demon-keys.js';
 import {remixCatalog} from './remixes.js';
+import {tidalVideoId} from './tidal-video-rules.js';
 import {difficulties} from './drop-access.js';
 import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
-export const achievementVersion=6;
+export const achievementVersion=7;
 const medalMaterials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
 export const achievementMaterial=(stage,total)=>medalMaterials[Math.max(0,5-total)+stage-1];
 export const achievementChallenge=stage=>stage.challenge??stage.difficulty;
@@ -92,6 +93,11 @@ const training=goal=>'Gain '+n(goal)+' training levels across your cards.';
 const forgeGoals=goal=>goal===1?'Build a Mana Forge.':'Upgrade a Mana Forge to Level 2.';
 const land=goal=>'Purchase '+n(goal)+' Kingdom '+plural(goal,'land expansion')+'.';
 const drills=['spike','saw','endurance'];
+const extremeTier=difficulties.indexOf('Extreme Demon');
+const extremeCampaignStages=campaignStages.filter(stage=>stage.tier===extremeTier);
+const ownedCubeCount=wallet=>cubeCatalog.filter(cube=>ownsCube(wallet,cube.id)).length;
+const cubeWardrobe=track('Cards','cube-wardrobe','A Different Look','cubes',[[3,'Normal'],[8,'Hard'],[16,'Insane']],
+ goal=>'Own '+n(goal)+' different cubes.',{href:'#gacha/cubes',icon:starterCube.icon});
 export const bannerAchievementStat={standard:'standardChests',special:'specialChests',pro:'proChests'};
 
 export const achievements=[
@@ -131,8 +137,7 @@ export const achievements=[
   [1_000,'Medium Demon'],[2_500,'Hard Demon'],[5_000,'Insane Demon']],goal=>'Open '+n(goal)+' packs.',{href:'#gacha',legacyStage:3}),
  track('Cards','merged-pairs','Better Together','merges',[[3,'Normal'],[15,'Harder'],[60,'Easy Demon']],
   goal=>'Merge '+n(goal)+' pairs of duplicate cards.',{href:'#gacha/merge',symbol:'badgeFusion'}),
- track('Cards','cube-wardrobe','A Different Look','cubes',[[3,'Normal'],[8,'Hard'],[16,'Insane']],
-  goal=>'Own '+n(goal)+' different cubes.',{href:'#gacha/cubes',icon:starterCube.icon}),
+ cubeWardrobe,
 
  track('Battle','campaign-clears','Road to the Crown','campaign',[[2,'Normal'],[6,'Harder'],[10,'Hard Demon']],
   goal=>'Clear '+n(goal)+' of the '+campaignStages.length+' campaign stages.',{symbol:'crown'}),
@@ -195,6 +200,16 @@ export const achievements=[
   goal=>'Win '+n(goal)+' Arena battles with all four squad members still standing.',{symbol:'badgePartyShield',color:'#ffc283'}),
  track('Battle','arcade-modes','Portal Hopper','arcadeModes',[[2,'Hard'],[3,'Easy Demon']],
   goal=>goal===3?'Clear a Mini Game in each mode: Cube, Ship and Wave.':'Clear Mini Games in '+n(goal)+' different movement modes.',{href:'#battle/arcade',symbol:'badgePortals',color:'#aff1c9'}),
+ track('Battle','extreme-campaign-clear','Past the Red Line','extremeCampaign',[[extremeCampaignStages.length,'Extreme Demon','Diamond']],
+  ()=>'Clear all three stages of the Extreme Demon campaign chapter.',{symbol:'crown',href:'#battle'}),
+ track('Battle','extreme-campaign-medals','The Final Crown','extremeMasteries',[[extremeCampaignStages.length,'Extreme Demon','Radiant']],
+  ()=>'Earn all three medals on every stage of the Extreme Demon campaign chapter.',{icon:'/assets/gd-star.png',href:'#battle'}),
+ track('Battle','extreme-arcade-tidal','Tidal Conqueror','tidalWave',[[100,'Extreme Demon','Diamond']],
+  ()=>'Reach 100% in the Tidal Wave Mini Game.',{symbol:'badgePortals',href:'#battle/arcade'}),
+ track('Cards','extreme-elite-index','A Place Among Legends','extremeTop100',[[3,'Extreme Demon','Diamond']],
+  goal=>'Discover '+n(goal)+' different Extreme Demon cards ranked in the AREDL top 100.',{icon:'/assets/faces/demon-extreme.webp'}),
+ track('Cards','extreme-apex-index','The Sharp End','extremeTop25',[[1,'Extreme Demon','Radiant']],
+  ()=>'Discover an Extreme Demon card ranked in the AREDL top 25.',{icon:'/assets/faces/demon-extreme.webp'}),
  track('Training','three-drill-levels','Triple Threat','tripleDrill',[[3,'Hard'],[12,'Insane'],[24,'Insane Demon']],
   goal=>'Reach Level '+n(goal)+' in Spike, Saw and Endurance training on the same card.',{symbol:'badgeThreeDrills',color:'#f1affa'}),
  track('Coin mine','machine-variety','Clockwork Orchestra','machineVariety',[[2,'Normal'],[4,'Harder'],[5,'Insane']],
@@ -223,6 +238,7 @@ export function achievementProgress(wallet,now=Date.now()){
  const defences=[...kingdomDefences(wallet),...storage.filter(building=>building.kind===spikeKind)];
  const training=Object.values(wallet.training||{});
  const campaign=campaignStages.map(stage=>wallet.campaign?.[stage.id]);
+ const extremes=extremeCampaignStages.map(stage=>wallet.campaign?.[stage.id]);
  const gemMines=Boolean(kingdom?.gemMines?.length||storage.some(building=>building.kind==='gem-mine'));
  const arcadeModes=new Set(remixCatalog.filter(remix=>wallet.remixBest?.[remix.id]===100&&
   (remix.id!==86084399||wallet.limboKeysCleared)).map(remix=>
@@ -232,9 +248,11 @@ export function achievementProgress(wallet,now=Date.now()){
   battle:progress.battle||0,army:armyClears(wallet),training:progress.training||0,
   houses:homes.length,tower:towerPlan(wallet,now).level,land:landPlan(wallet).level,
   limbo:wallet.limboKeysCleared?100:Math.min(99,wallet.remixBest?.[86084399]||0),trades:progress.trades||0,
-  cubes:cubeCatalog.filter(cube=>ownsCube(wallet,cube.id)).length,
+  cubes:ownedCubeCount(wallet),
   campaign:campaignStages.filter(stage=>stageCleared(wallet,stage.id)).length,
   masteries:campaign.filter(record=>medalCount(record)===3).length,
+  extremeCampaign:extremes.filter(Boolean).length,extremeMasteries:extremes.filter(record=>medalCount(record)===3).length,
+  tidalWave:wallet.remixBest?.[tidalVideoId]||0,
   remixes:Object.values(wallet.remixBest||{}).filter(score=>score===100).length,
   trainedCards:training.filter(card=>cardGrowth(card).level>1||drills.some(key=>card[key]>0)).length,
   spike:Math.max(0,...training.map(card=>card.spike||0)),saw:Math.max(0,...training.map(card=>card.saw||0)),
@@ -262,18 +280,23 @@ export function achievementCount(definition,progress){
 
 function updateCollection(state,records,discoveryDifficulties){
  const byDifficulty=Array(firstCards.length).fill(0);
- let indexed=0,unique=0,demons=0,holos=0,antimatter=0,index=0;
+ let indexed=0,unique=0,demons=0,holos=0,antimatter=0,index=0,extremeTop100=0,extremeTop25=0;
  for(const card of records){
   if(!Array.isArray(card?.row))continue;
   const tier=discoveryDifficulties.get(card.id);
   unique++;
   if(tier!==undefined){indexed++;if(tier<byDifficulty.length)byDifficulty[tier]++;}
+  const rank=card.row[10];
+  if(tier===extremeTier&&Number.isSafeInteger(rank)&&rank>0){
+   if(rank<=100)extremeTop100++;
+   if(rank<=25)extremeTop25++;
+  }
   if(difficulties.indexOf(card.row[6])>=6)demons++;
   if(card.everHolo||card.holoCopies>0)holos++;
   if(card.everAntimatter||card.antimatterCopies>0)antimatter++;
   if(card.indexReward!==undefined)index++;
  }
- Object.assign(state,{byDifficulty,indexed,unique,demons,holos,antimatter,index});
+ Object.assign(state,{byDifficulty,indexed,unique,demons,holos,antimatter,index,extremeTop100,extremeTop25});
 }
 
 export function updateAchievements(wallet,{records,changes,discoveryDifficulties,wins=0,traded=0,train=false,trained=0,events={},visitors,deferDemonKeys=Boolean(wallet.pending)}={},now=Date.now()){
@@ -292,8 +315,7 @@ export function updateAchievements(wallet,{records,changes,discoveryDifficulties
  state.mine=Math.max(state.mine||0,mineRate(wallet.mine));
  const progress=achievementProgress(wallet,now),earned=wallet.achievements??={},rewards=wallet.achievementRewards??={};
  const awarded=[];
- for(const item of achievements){
-  const count=achievementCount(item,progress);
+ function collectStages(item,count){
   let known=count;
   for(const stage of item.stages)if(Object.hasOwn(earned,stage.id))known=Math.max(known,stage.goal);
   for(const stage of item.stages){
@@ -302,6 +324,9 @@ export function updateAchievements(wallet,{records,changes,discoveryDifficulties
    if(!Object.hasOwn(rewards,stage.id)&&!(stage.previousReward&&Object.hasOwn(rewards,stage.previousReward)))awarded.push(stage);
   }
  }
+ for(const item of achievements)if(item!==cubeWardrobe)collectStages(item,achievementCount(item,progress));
+ // A newly earned badge can grant a cube and complete the wardrobe in this action.
+ collectStages(cubeWardrobe,ownedCubeCount(wallet));
  if(!awarded.length)return awarded;
  // Settle time earned at the old rate before a new permanent income boost takes effect.
  if(awarded.some(stage=>stage.boost.key==='mine'))settleMine(wallet,now);

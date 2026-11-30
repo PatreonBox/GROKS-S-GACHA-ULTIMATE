@@ -119,6 +119,14 @@
 .achievement-rewards>b{color:#f8dfab;background:#493621}
 .achievement-rewards>span{color:#c0f4e2;background:#1c3c3a}
 .achievement-rewards>.achievement-keys{color:#f2c9ff;background:#452b59}
+.achievement-cube-reward,.achievement-rewards>.achievement-cube-reward{
+ display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 6px;border:1px solid #7e669c;border-radius:5px;
+ color:#f2dcff;background:#37264e;font-size:.73rem;font-weight:770;line-height:1.12;text-align:left;
+}
+.achievement-cube-reward img{width:23px;height:23px;flex:none;object-fit:contain}
+.achievement-cube-reward span{overflow-wrap:anywhere}
+.achievement-tile .achievement-cube-reward{font-size:.67rem}
+.achievement-tile .achievement-cube-reward img{width:18px;height:18px}
 .achievement-earned{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#a9efd1;font-size:.73rem;font-weight:780}
 .achievement-earned svg{width:13px;height:13px}
 .achievement-dialog{position:fixed;inset:0;margin:auto;width:min(706px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 26px);
@@ -150,6 +158,7 @@
  min-width:0;padding:8px 10px;border:1px solid #3d435b;border-inline-start:3px solid var(--badge-deep);border-radius:8px;background:#181d31}
 .achievement-stage[data-state=current]{border-color:color-mix(in srgb,var(--badge-mid) 55%,#3d435b);background:color-mix(in srgb,var(--badge-deep) 12%,#1c2035)}
 .achievement-stage[data-state=earned]{background:linear-gradient(125deg,color-mix(in srgb,var(--badge-deep) 14%,#1b2034),#1b2034);border-inline-start-color:var(--badge-mid)}
+.achievement-stage[data-linked-stage]{border-color:#ceb0fd}
 .achievement-stage .achievement-badge{--badge-size:44px}
 .achievement-stage-meta>strong{color:var(--badge-light);font-size:.94rem}
 .achievement-stage p{margin:4px 0;color:#e1ddef;font-size:.84rem;line-height:1.26}

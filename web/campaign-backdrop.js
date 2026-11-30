@@ -5,7 +5,14 @@ const clipsByCaptain=new Map([
  [110044659,'rage-quit'],
  [26949498,'spooky-light'],
  [27319926,'through-time'],
- [18533341,'infernal-arena']
+ [18533341,'infernal-arena'],
+ [27732941,'outerspace'],
+ [27973097,'ghost-town'],
+ [40638411,'mind-control'],
+ [27448202,'magmatic-sanctuary'],
+ [29394058,'payload'],
+ [4259126,'scarlet-surge'],
+ [12057578,'unity']
 ]);
 const volume=.36;
 

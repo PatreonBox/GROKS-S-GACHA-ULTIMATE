@@ -12,7 +12,7 @@ export const features={
  arena:{level:8,name:'Arena',href:'#battle/arena',icon:'battle',detail:'Fight opposing squads for coins and XP.'},
  pvp:{level:8,name:'PVP Arena',href:'#battle/pvp',icon:'exchange',detail:'Build a squad and battle players for Elo.'},
  army:{level:8,name:'Army mode',href:'#battle/army',icon:'battle',detail:'Deploy a squad in real-time battles.'},
- cubes:{level:8,name:'Cube shop',href:'#gacha/cubes',icon:'box',detail:'Equip a new cube to roam your Kingdom.'},
+ cubes:{level:8,name:'Cube shop',href:'#gacha/cubes',icon:'box',detail:'Buy cubes with Mana Orbs earned in your Kingdom.'},
  upgrades:{level:10,name:'Gem Upgrades',href:'#gacha/upgrades',icon:'spark',detail:'Upgrade Gacha Luck and your chance to draw an extra card.'},
  trading:{level:15,name:'Trading',href:'#trading',icon:'exchange',detail:'Find players and exchange cards at Level 15.'},
  towerExpansion:{level:15,name:'Tower Level 3',href:'#kingdom',icon:'tower',detail:'Complete the Tower Level 2 buildings and upgrade your three-lot Kingdom.'},

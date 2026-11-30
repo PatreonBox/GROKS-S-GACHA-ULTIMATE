@@ -67,9 +67,9 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   else update(banner,'');
  }
  function button(title,fn){const item=document.createElement('button');item.type='button';item.textContent=title;item.onclick=fn;actions.append(item);return item}
- function playPortalBloop(first,options){
+ function playPortalCue(cue,options){
   const attempt=run,at=performance.now();
-  sound.playGameReady(first?'portalBloop1':'portalBloop2',options,
+  sound.playGameReady(cue,options,
    ()=>phase==='running'&&run===attempt&&performance.now()-at<140);
  }
  function control(kind,value=null){
@@ -77,7 +77,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   drillInput(run,kind,value);
   if(run.lane!==previousLane){
    const left=run.lane<previousLane;
-   playPortalBloop(left,{level:.68,pan:left?-.24:.24});
+   playPortalCue(left?'portalBloop1':'portalBloop2',{level:.68,pan:left?-.24:.24});
   }
   if(!token)return;
   const last=trace.at(-1);
@@ -140,7 +140,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   carry+=last?Math.min(.25,(now-last)/1000):0;last=now;
   while(carry>=drillStep){
    if(axis!==recordedAxis){trace.push([ticks,'axis',axis]);recordedAxis=axis;}
-   const charge=run.charge,released=run.pressed,wasInverted=run.inverted;
+   const charge=run.charge,released=run.pressed;
    stepDrill(run,drillStep,axis);ticks++;carry-=drillStep;
    if(forge&&run.event)view?.strike(run,charge,released);
    if(run.event?.quality==='miss'){
@@ -151,10 +151,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    }
    if(run.event){
     flashAt=run.time;
-    if(run.event.portal){
-     if(run.inverted!==wasInverted)playPortalBloop(run.inverted,{level:.46});
-     else sound.playGame('portal',{rate:run.inverted?.92:1.13,level:.57});
-    }
+    if(run.event.portal)playPortalCue('drillPortal',{rate:1.32,level:.55});
     else if(!forge)sound.play(run.event.quality==='perfect'?'perfect':'spin',{level:.62,seed:run.score});
    }
   }
@@ -166,8 +163,10 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  async function start(){
   if(!canvas||!['ready','done'].includes(phase))return;
   phase='starting';actions.replaceChildren();
-  sound.playGameStart({level:.62});sound.prepareGame();sound.prepareGame('gdDeath');
-  if(portal){sound.prepareGame('portalBloop1');sound.prepareGame('portalBloop2');}
+  sound.playGameStart({level:.62});sound.prepareGame('gdDeath');
+  if(portal){
+   for(const clip of ['campaignAttacks','portalBloop1','portalBloop2'])sound.prepareGame(clip);
+  }else sound.prepareGame();
   try{
    const started=await onStart();
    token=started.token;

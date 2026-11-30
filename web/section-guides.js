@@ -56,7 +56,8 @@ export const sectionGuides={
   ['Choose a purchase size','Check the cost before buying one level, ten levels, or the most you can afford.']
  ]},
  'cube-shop':{title:'Cube shop',art:'/cube-faces/kit-1.webp',steps:[
-  ['Pick a cube','Browse the catalog or filter to Owned. Purchase a cube with coins to unlock it.'],
+  ['Pick a cube','Browse the catalog for Mana Orb prices and achievement rewards. Open the listed achievement to see exactly how to earn its cube.'],
+  ['Collect Mana Orbs at Level 8','Unlock the Kingdom, build a Mana Forge under Production in Build Mode, and select its blue bubble to collect Mana Orbs.'],
   ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors or add a colored glow.'],
   ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Mini Games.']
  ]},

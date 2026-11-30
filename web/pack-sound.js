@@ -77,6 +77,7 @@ const gameCues={
  jump:[[.05,.26],'sweep','gameMove'],
  orb:[[.55,.36],'charged','gameMove'],
  portal:[[1.05,.76],'miniPortal','gamePortal'],
+ drillPortal:[campaignAttackClips.whoosh,'portalWhoosh','gamePortal','campaignAttacks'],
  portalBloop1:[[.044,.185],'dodge','drillLane','portalBloop1'],
  portalBloop2:[[.032,.13],'dodge','drillLane','portalBloop2'],
  forge:[[2.05,.42],'forge','gameMove'],

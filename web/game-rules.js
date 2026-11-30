@@ -40,7 +40,7 @@ function requireLevel(wallet,level,name){
 }
 const gatedActions={
  'mine.tap':'mine','mine.machine':'mine','mine.skill':'mine','mine.code':'mine',
- 'cube.equip':'cubes','cube.colors':'cubes','kingdom.house':'kingdom','kingdom.tower':'kingdom','kingdom.tower.finish':'kingdom',
+ 'kingdom.house':'kingdom','kingdom.tower':'kingdom','kingdom.tower.finish':'kingdom',
  'kingdom.forge':'kingdom','kingdom.collect':'kingdom','kingdom.expand':'kingdom','kingdom.campfire':'kingdom','kingdom.trail':'kingdom',
  'kingdom.computer.place':'kingdom','kingdom.house.assign':'kingdom','kingdom.house.enter':'kingdom','kingdom.computer.repair':'kingdom','kingdom.campfire.upgrade':'kingdom','kingdom.building.skip':'kingdom','kingdom.computer.play':'kingdom',
  'kingdom.computer.upgrade':'kingdom','kingdom.computer.collect':'kingdom',

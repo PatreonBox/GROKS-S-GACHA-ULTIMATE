@@ -63,7 +63,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  const root=byId('arcade'),reveal=byId('packReveal'),code=byId('coinCode');
  let view=null,wallet=null,selected=packs[0],quantity=1,busy=false,version=0,upgrading=false;
  let playerLevel=0,routeLocked=false,routeOptions;
- let cards=[],filter='',category='all',collectionPage=0,collectionSort='recent';
+ let cards=[],filter='',category='all',collectionPage=0,collectionSort='difficulty';
  let rarityPack='all',rankedPool=null,rarityLoading=null,rarityFailure=false;
  let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null,lastSoundedPull;
  let chestRun=null,chestScene=null;
@@ -107,6 +107,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  const banners=createDemonBannerRoom({sound,applyWallet,begin,coverSource,onError:e=>failure(e)});
  const locked=id=>playerLevel<featureLevel(id);
  const battleFeature=view=>view==='achievements'?'progression':view==='battle'?'arena':view;
+ const routeIsLocked=view=>view!=='cubes'&&locked(battleFeature(view));
  const kingdomTab=byId('kingdomNew').parentElement;
  const navLocks=[['kingdom',kingdomTab],['trading',byId('tradingTab')],['progression',byId('progressionTab')]];
  for(const [feature,control] of navLocks)control.insertAdjacentHTML('beforeend',lockBadge(featureLevel(feature),false));
@@ -135,7 +136,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    markKingdomNav();
    setLevelLock(byId('walletLink'),featureLevel('mine'),playerLevel);
    setLevelLock(byId('gemLink'),featureLevel('upgrades'),playerLevel);
-   if(view&&routeLocked!==locked(battleFeature(view)))page(view,routeOptions);
+   if(view&&routeLocked!==routeIsLocked(view))page(view,routeOptions);
   }
   progressionRoom.setWallet(w);
   cubes.setWallet(w);
@@ -230,7 +231,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    merge:activity?.mergeReady?'Merge ready':'',
    mine:canBuyMachine||canBuySkill?'Unlock ready':'',
    upgrades:Object.keys(upgrades).some(id=>quoteUpgrade(id,wallet[id]||0,wallet.gems).affordable)?'Upgrade ready':'',
-   cubes:cubeCatalog.some(cube=>!ownsCube(wallet,cube.id)&&displayedCoins>=cube.price)?'Cube available':''
+   cubes:!locked('kingdom')&&cubeCatalog.some(cube=>cube.unlock==='mana'&&!ownsCube(wallet,cube.id)&&(wallet.kingdom?.mana||0)>=cube.price)?'Cube available':''
   };
  }
  function updateSectionAlerts(){
@@ -239,7 +240,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const alerts=sectionAlerts();
   for(const link of links){
    const key=link.dataset.gachaTab,unvisited=!seenGuide(tabVisit(key));
-   const required=featureLevel(key),lockedTab=locked(key);
+   const required=key==='cubes'?0:featureLevel(key),lockedTab=playerLevel<required;
    setLevelLock(link,required,playerLevel);
    const claims=key==='index'?(activity?.unclaimed||0):0;
    const notice=claims?indexClaimLabel(claims):unvisited?'New':alerts[key];
@@ -272,13 +273,13 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  function sectionNav(){
   return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'">'+ico(icon)+'<span class="nav-label">'+name+'</span><span class="nav-short" aria-hidden="true">'+short+'</span><small class="gacha-tab-alert" aria-hidden="true" hidden></small>'+
-   (featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
+   (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
  function page(next,options={}){
   if(view!==next){closeChest();stopTimers();rewards.clear({keepKeys:true})}
   banners.leave();stations.leave();coinMine.leave();trade.leave();progressionRoom.leave();version++;view=next;routeOptions=options;
   const progression=['progression','achievements'].includes(next),feature=battleFeature(next);
-  routeLocked=locked(feature);
+  routeLocked=routeIsLocked(next);
   const classic=['battle','campaign','training','arcade'].includes(next),combat=classic||next==='army'||next==='pvp',home=next==='kingdom',trading=next==='trading';
   root.hidden=!view||!routeLocked&&(combat||home);
   battle.show(classic&&!routeLocked,classic?next:undefined);
@@ -290,7 +291,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(trading){trade.show(routeLocked,options.trade);return routeLocked;}
   if(progression){
    if(routeLocked)root.innerHTML='<div class="arc-heading"><h1>Progression</h1></div>'+lockedPage(features.progression,playerLevel,'#gacha');
-   else progressionRoom.show(next==='achievements'?'achievements':'overview');
+   else progressionRoom.show(next==='achievements'?'achievements':'overview',options.achievement);
    return routeLocked;
   }
   if(routeLocked){

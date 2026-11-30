@@ -23,7 +23,10 @@ export function readRoute(hash) {
    return {section:'battle',tier:['arena','pvp','training','army','arcade'].includes(mode)?mode:'campaign'};
   }
   if (page === 'kingdom') return {section:'kingdom',tier:'kingdom'};
-  if (page === 'progression') return {section:'progression',tier:slug==='achievements'?'achievements':'progression'};
+  if (page === 'progression') {
+    const tier=slug==='achievements'?'achievements':'progression';
+    return {section:'progression',tier,...(tier==='achievements'&&/^[a-z0-9:-]{1,72}$/.test(detail||'')?{achievement:detail}:{})};
+  }
   if (page === 'trading') {
     const trade=slug==='trade'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(detail)?detail:undefined;
     return {section:'trading',tier:'trading',...(trade?{trade}:{})};

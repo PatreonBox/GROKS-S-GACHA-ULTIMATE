@@ -23,6 +23,7 @@ import {drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDril
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix,remixes} from '../web/remixes.js';
+import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
@@ -51,7 +52,7 @@ import {kingdomNavigation} from '../client/kingdom-navigation.js';
 import {createKingdomWalker,kingdomCubeAnimations} from '../client/kingdom-walkers.js';
 import {routeKingdomTrail} from '../client/kingdom-trail.js';
 import {rareTiers,revealTier} from '../web/rare-reveal-tiers.js';
-import {cubeCatalog,cubeWithColors,neutralCubeColors,visitorCube} from '../web/cube-catalog.js';
+import {cubeCatalog,cubeRewardForAchievement,cubeWithColors,neutralCubeColors,ownsCube,visitorCube} from '../web/cube-catalog.js';
 import {paintIconPixels} from '../web/cube-appearance.js';
 import {iconKitShapes} from '../web/icon-kit-data.js';
 import {kingdomCreators} from '../server/kingdom-creator-catalog.mjs';
@@ -234,7 +235,7 @@ test('server-clock mine earnings and idempotent credits',async()=>{
  assert.equal(receipt.coins,900);
 });
 
-test('mine and cube purchases charge the rounded coin prices without changing earning rates',async t=>{
+test('mine purchases charge the rounded coin prices without changing earning rates',async t=>{
  const now=Date.now();
  t.mock.timers.enable({apis:['Date'],now});
  const f=fixture(),player=await f.open();
@@ -248,10 +249,45 @@ test('mine and cube purchases charge the rounded coin prices without changing ea
  assert.equal(skill.wallet.coins,83.7);
  assert.deepEqual(quoteMachine({coins:70},'cursor',10),{count:10,cost:68,affordable:true});
  assert.deepEqual(quoteMachine({coins:70,mine:machine.wallet.mine},'cursor','max'),{count:9,cost:64,affordable:true});
- assert.equal((await f.command(player,'cube.equip',{id:'02'})).status,400);
- f.store(player.id,w=>{w.coins=84.7;});
- assert.equal((await buy('cube.equip',{id:'02'})).wallet.coins,.7);
- assert.equal((await buy('cube.equip',{id:'02'})).wallet.coins,.7);
+});
+
+test('Mana Orb cubes require Level 8 and charge once across concurrent equips',async()=>{
+ const f=fixture(),player=await f.open(),id='02';
+ const buy=()=>f.command(player,'cube.equip',{id});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(7);w.coins=10_000;w.kingdom={mana:200};});
+ const locked=await buy();
+ assert.equal(locked.status,400);
+ assert.match((await locked.json()).error,/Level 8.*Mana Orbs/);
+ assert.equal((await f.wallet(player)).kingdom.mana,200);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.kingdom.mana=99;});
+ const short=await buy();
+ assert.equal(short.status,400);
+ assert.match((await short.json()).error,/100 Mana Orbs.*Mana Forge/);
+ f.store(player.id,w=>{w.kingdom.mana=200;});
+ const attempts=await Promise.all([buy(),buy()]);
+ assert(attempts.every(attempt=>attempt.status===200));
+ const receipts=await Promise.all(attempts.map(attempt=>attempt.json()));
+ assert.equal(receipts.filter(({result})=>result.purchased).length,1);
+ const wallet=await f.wallet(player);
+ assert.equal(wallet.coins,10_000);
+ assert.equal(wallet.kingdom.mana,100);
+ assert.deepEqual(wallet.ownedCubes,[id]);
+ assert.equal(wallet.equippedCube,id);
+});
+
+test('achievement cubes equip when earned with no Level 8 gate or purchase',async()=>{
+ const f=fixture(),player=await f.open(),id='0';
+ const equip=()=>f.command(player,'cube.equip',{id});
+ assert.equal((await equip()).status,400);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(1);w.achievementProgress={battle:1};});
+ const result=await equip();
+ assert.equal(result.status,200);
+ const {wallet,result:{purchased}}=await result.json();
+ assert.equal(purchased,false);
+ assert(ownsCube(wallet,id));
+ assert.equal(wallet.equippedCube,id);
+ assert.equal(wallet.coins,150);
+ assert.equal((await f.command(player,'cube.colors',{id,primary:'#813ae8',secondary:'#52f0cc'})).status,200);
 });
 
 test('cube colors and the optional glow are saved per cube and shown on public Kingdoms',async()=>{
@@ -260,7 +296,7 @@ test('cube colors and the optional glow are saved per cube and shown on public K
  const savedPalette={...starterPalette,primary:'#813ae8',glow:'#fe7ac1'};
  const otherPalette={primary:'#22ccdd',secondary:'#f05080'};
  f.store(owner.id,w=>{
-  w.playerXp=playerXpAt(8);w.coins=5_000_000;
+  w.playerXp=playerXpAt(8);w.coins=5_000_000;w.kingdom={mana:2200};
   w.ownedCubes=['305'];w.equippedCube='305';w.cubeColors={'305':otherPalette};
  });
  const paint=(id,colors)=>f.command(owner,'cube.colors',{id,...colors});
@@ -280,6 +316,7 @@ test('cube colors and the optional glow are saved per cube and shown on public K
  const purchase=await (await f.command(owner,'cube.equip',{id:'459'})).json();
  assert.deepEqual(purchase.result.cube.palette,neutralCubeColors);
  assert.equal(purchase.result.purchased,true);
+ assert.equal(purchase.wallet.kingdom.mana,0);
  assert.equal((await paint('459',otherPalette)).status,200);
  const receipt=await (await f.command(owner,'cube.equip',{id:'01'})).json();
  assert.deepEqual(receipt.result.cube.palette,savedPalette);
@@ -352,6 +389,36 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
  assert.deepEqual(kingdomCreators.map(guest=>visitorCube(guest).kit||null),
   ['111','409','30','133','1','35','139','459-bgram','84','123','35','30','459-sunix','151','232','371','30','1','90','483']);
  for(const [slot,rarity] of [[15,'Legendary'],[18,'Legendary'],[19,'Mythic']])assert.equal(visitorSlots[slot].rarity,rarity);
+});
+
+test('the catalog awards each achievement at most one cube and reserves Mythics for Extreme Demon challenges',async()=>{
+ const paid=cubeCatalog.filter(cube=>cube.unlock==='mana');
+ const earned=cubeCatalog.filter(cube=>cube.unlock==='achievement');
+ assert.equal(paid.length,7);
+ assert.equal(earned.length,cubeCatalog.length-paid.length-1);
+ const badgeIds=new Set();
+ for(const cube of earned){
+  const stage=achievementById(cube.achievementId);
+  const badge=achievements.find(item=>item.stages.some(reward=>reward.id===stage?.id));
+  assert(badge,cube.name+' has an achievement');
+  assert(!badgeIds.has(badge.id),badge.name+' grants only one cube');
+  badgeIds.add(badge.id);
+  assert.equal(cubeRewardForAchievement(stage.id),cube);
+  if(cube.rarity==='Mythic')assert.equal(achievementChallenge(stage),'Extreme Demon');
+ }
+ const wallet=newWallet();
+ const firstChapter=campaignStages.filter(stage=>stage.tier===1);
+ wallet.campaign=Object.fromEntries(firstChapter.map(stage=>[stage.id,{tempo:true,squad:true}]));
+ const ids=['170','aurora-gate','462','classic','483'];
+ awardStages(wallet);
+ assert(ids.every(id=>!ownsCube(wallet,id)));
+ const harderStages=campaignStages.filter(stage=>stage.tier===10);
+ wallet.campaign=Object.fromEntries(harderStages.map(stage=>[stage.id,{tempo:true,squad:true}]));
+ wallet.remixBest={[tidalVideoId]:100};
+ const ranks=(await pool('Extreme Demon')).filter(row=>[20,40,80].includes(row[10]));
+ assert.equal(ranks.length,3);
+ awardStages(wallet,{records:ranks.map(row=>({id:row[0],row,copies:1})),discoveryDifficulties});
+ assert(ids.every(id=>ownsCube(wallet,id)));
 });
 
 test('Cube preview reprojects the solid mesh when the camera matrix changes in place',()=>{
@@ -1315,6 +1382,8 @@ test('Meme Arcade rewards a verified Tidal Wave cut once, including an older cle
   return {token:result.token,proof:{ticks,trace}};
  }
  const args=await start(),before=await f.wallet(player),requestId=crypto.randomUUID();
+ assert(ownsCube(before,'classic'));
+ assert(Object.hasOwn(before.achievementRewards,'cube-wardrobe:1'));
  const receipts=await Promise.all([f.command(player,'remix.finish',args,requestId),f.command(player,'remix.finish',args,requestId)]);
  for(const receipt of receipts){
   assert.equal(receipt.status,200);
@@ -2281,15 +2350,15 @@ test('According to B has real bee collisions and a full soundtrack-length flight
  assert.ok(Math.abs(ship.time-23.952)<STEP);
 });
 
-test('All 65 achievements use staged server progress including legacy collections, training and trilogies',async()=>{
- assert.equal(achievements.length,65);
- assert.equal(new Set(achievements.map(item=>item.id)).size,65);
+test('All 70 achievements use server progress including legacy collections, training and trilogies',async()=>{
+ assert.equal(achievements.length,70);
+ assert.equal(new Set(achievements.map(item=>item.id)).size,70);
  const stages=achievements.flatMap(item=>item.stages);
  assert(stages.length>150);
  assert.equal(new Set(stages.map(stage=>stage.id)).size,stages.length);
  assert.deepEqual(achievementXp,{Easy:20,Normal:45,Hard:70,Harder:85,Insane:100,Demon:150});
  for(const item of achievements){
-  assert(item.stages.length>=2);
+  assert(item.stages.length>=1);
   let previousRating=-1;
   for(const [i,stage] of item.stages.entries()){
    assert.equal(stage.stage,i+1);
@@ -2559,10 +2628,16 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
  assert.equal((await f.command(player,'demon.keys.claim')).status,400);
  const openRequest=crypto.randomUUID(),openArgs={id:results[0].wallet.pending.id,opened:12};
  const completions=await Promise.all([f.command(player,'pack.advance',openArgs,openRequest),f.command(player,'pack.advance',openArgs,openRequest)]);
- const earnedKeys=results[0].wallet.demonKeysToClaim+achievementById('opened-packs:1').keys;
+ const prior=results[0].wallet,openingStage='opened-packs:1',cubeReward=cubeRewardForAchievement(openingStage);
+ const cubesAfter=cubeCatalog.filter(cube=>cube.id===cubeReward.id||ownsCube(prior,cube.id)).length;
+ const wardrobeKeys=achievements.find(item=>item.stat==='cubes').stages
+  .filter(stage=>stage.goal<=cubesAfter&&!Object.hasOwn(prior.achievementRewards,stage.id))
+  .reduce((sum,stage)=>sum+stage.keys,0);
+ const earnedKeys=prior.demonKeysToClaim+achievementById(openingStage).keys+wardrobeKeys;
  for(const response of completions){
   assert.equal(response.status,200);
   const {wallet}=await response.json();
+  assert(ownsCube(wallet,cubeReward.id));
   assert.equal(wallet.demonKeys,4+earnedKeys);
   assert.equal(wallet.achievementKeysPaid,earnedKeys);
   assert.equal(wallet.demonKeysToClaim,undefined);

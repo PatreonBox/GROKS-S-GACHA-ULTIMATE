@@ -6,6 +6,7 @@ import {nextUnlocks} from './level-access.js';
 import {dropAccessSummary} from './drop-access.js';
 import {ico} from './icons.js';
 import {gameRead} from './game-client.js';
+import {cubeRewardForAchievement} from './cube-catalog.js';
 
 const number=new Intl.NumberFormat('en-US');
 const percent=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
@@ -36,9 +37,12 @@ function difficulty(stage){
 function boostLabel({key,percent:amount}){
  return '+'+percent.format(amount)+'% '+achievementBoostLabels[key];
 }
+function cubeReward(cube){
+ return cube?'<span class="achievement-cube-reward"><img src="'+cube.icon+'" alt="" loading="lazy"> <span>'+cube.name+'</span></span>':'';
+}
 function rewards(stage){
  return '<span class="achievement-rewards"><b>+'+number.format(stage.xp)+' XP</b><span>'+boostLabel(stage.boost)+'</span>'+
-  keyReward(stage.keys)+'</span>';
+  keyReward(stage.keys)+cubeReward(cubeRewardForAchievement(stage.id))+'</span>';
 }
 function keyReward(keys){
  return keys?'<span class="achievement-keys">+'+number.format(keys)+' Demon '+(keys===1?'Key':'Keys')+'</span>':'';
@@ -57,17 +61,20 @@ function achievementTile(item,stage,progress,earned){
  const earnedCount=item.stages.filter(entry=>isEarned(entry,earned)).length;
  const count=achievementCount(item,progress),value=isEarned(stage,earned)?stage.goal:Math.min(stage.goal,count);
  const complete=earnedCount===item.stages.length;
+ const cube=item.stages.map(entry=>cubeRewardForAchievement(entry.id)).find(Boolean);
  return '<button class="achievement-tile" type="button" data-achievement-badge="'+item.id+'"'+materialAttr(metal)+
-  ' data-complete="'+complete+'" aria-haspopup="dialog" aria-label="'+item.name+', '+earnedCount+' of '+item.stages.length+' stages earned">'+
-  badge(item,metal,Boolean(highest))+'<strong>'+item.name+'</strong><span class="achievement-tile-material">'+metal+'</span>'+
+  ' data-complete="'+complete+'" aria-haspopup="dialog" aria-label="'+item.name+', '+earnedCount+' of '+item.stages.length+' stages earned'+
+  (cube?', '+cube.name+' reward':'')+'">'+
+  badge(item,metal,Boolean(highest))+'<strong>'+item.name+'</strong><span class="achievement-tile-material">'+metal+'</span>'+cubeReward(cube)+
   '<span class="achievement-pips" aria-hidden="true">'+item.stages.map(entry=>'<i'+materialAttr(materialFor(item,entry))+
    ' data-earned="'+isEarned(entry,earned)+'"></i>').join('')+'</span>'+
   '<span class="achievement-tile-progress" style="--progress:'+(100*value/stage.goal)+'%" aria-hidden="true"></span></button>';
 }
-function achievementStage(item,stage,count,earned,next,stats){
+function achievementStage(item,stage,count,earned,next,stats,linkedStage){
  const complete=isEarned(stage,earned),metal=materialFor(item,stage);
  const state=complete?'earned':stage===next?'current':'upcoming';
- return '<li class="achievement-stage"'+materialAttr(metal)+' data-state="'+state+'">'+badge(item,metal,complete)+
+ return '<li class="achievement-stage"'+materialAttr(metal)+' data-state="'+state+'"'+
+  (linkedStage===stage.id?' data-linked-stage':'')+'>'+badge(item,metal,complete)+
   '<div><div class="achievement-stage-meta"><strong>'+metal+'</strong><span class="achievement-stage-number">Stage '+stage.stage+'</span>'+difficulty(stage)+'</div>'+
   '<p>'+stage.description+'</p>'+(stage.info?'<p class="radiant-prize">'+stage.info+'</p>'+(complete?'<small>Prize eligibility recorded.</small>':''):'')+stageProgress(item,stage,count,earned)+rewards(stage)+'</div>'+
   '<div class="achievement-stage-status"><span class="achievement-'+(complete?'earned':'unearned')+'">'+
@@ -84,7 +91,7 @@ function filterSelect(key,label,values,selected){
 export function createProgression(root){
  let wallet,active=null,rootPanel,summary,shell,board,filters,result;
  let selection={category:'all',difficulty:'all',status:'all'};
- let openedBadge,opener,statistics,statisticsRequest,statisticsError,statisticsUpdated=0;
+ let openedBadge,opener,linkedStage,statistics,statisticsRequest,statisticsError,statisticsUpdated=0;
  const renderCache=new WeakMap();
  const dialog=document.createElement('dialog');
  dialog.className='achievement-dialog';
@@ -119,7 +126,7 @@ export function createProgression(root){
    '<span>Loading player counts…</span>');
   badgeRange.textContent=item.stages.length>1?materialFor(item,item.stages[0])+' → '+materialFor(item,item.stages.at(-1)):'';
   badgeCount.textContent=won.length+' / '+item.stages.length+' earned';
-  fill(ladder,item.stages.map(stage=>achievementStage(item,stage,count,earned,next,statistics)).join(''));
+  fill(ladder,item.stages.map(stage=>achievementStage(item,stage,count,earned,next,statistics,linkedStage)).join(''));
  }
  function loadStatistics(){
   if(statisticsRequest||Date.now()-statisticsUpdated<30_000)return;
@@ -131,14 +138,17 @@ export function createProgression(root){
    if(dialog.open)renderBadge();
   });
  }
- root.addEventListener('click',event=>{
-  if(!active||!wallet)return;
-  const button=event.target.closest('[data-achievement-badge]');
-  if(!button)return;
-  const id=button.dataset.achievementBadge,item=achievements.find(badge=>badge.id===id)||achievementById(id);
+ function openBadge(id,button,stage){
+  if(!active||!wallet||dialog.open)return;
+  const item=achievements.find(badge=>badge.id===id||badge.stages.some(entry=>entry.id===id));
   if(!item)return;
-  openedBadge=item;opener=button;
+  openedBadge=item;opener=button;linkedStage=stage;
   loadStatistics();renderBadge();dialog.showModal();panel.scrollTop=0;
+  ladder.querySelector('[data-linked-stage]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+ }
+ root.addEventListener('click',event=>{
+  const button=event.target.closest('[data-achievement-badge]');
+  if(button)openBadge(button.dataset.achievementBadge,button);
  });
  closeBadge.onclick=()=>dialog.close();
  dialog.addEventListener('click',event=>{
@@ -146,13 +156,16 @@ export function createProgression(root){
   if(event.target.closest('[data-badge-retry]')){loadStatistics();renderBadge();closeBadge.focus({preventScroll:true});}
  });
  dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  const id=opener?.dataset.achievementBadge||openedBadge?.id;
   openedBadge=null;
-  const id=opener?.dataset.achievementBadge;
+  if(linkedStage&&location.hash==='#progression/achievements/'+linkedStage)history.replaceState(history.state,'','#progression/achievements');
+  linkedStage=null;
   if(opener?.isConnected)opener.focus({preventScroll:true});
   else if(id)root.querySelector('[data-achievement-badge="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
   opener=null;
  });
- function show(view){
+ function show(view,stage){
   if(!shell?.isConnected){
    root.innerHTML='<section class="progression-room"><div class="progression-title"><div><h1>Progression</h1></div><div data-achievement-overall></div></div>'+
     '<nav aria-label="Progression sections" class="progression-tabs">'+Object.entries(names).map(([key,name])=>'<a href="#progression'+(key==='overview'?'':'/'+key)+'" data-progress-view="'+key+'">'+name+'</a>').join('')+'</nav>'+
@@ -170,10 +183,11 @@ export function createProgression(root){
    if(link.dataset.progressView===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
   }
   render();
+  if(view==='achievements'&&stage)openBadge(stage,null,stage);
  }
  function buildAchievementPane(){
   rootPanel.innerHTML='<section class="achievement-library" aria-label="Achievements">'+
-   '<div class="achievement-tools"><div class="achievement-tools-copy"><h2>Achievement badges</h2><p>Earn XP, Demon Keys and permanent boosts at each stage.</p></div>'+
+   '<div class="achievement-tools"><div class="achievement-tools-copy"><h2>Achievement badges</h2><p>Earn XP, Demon Keys and permanent boosts. Some badges also unlock a cube.</p></div>'+
    '<div class="achievement-filters" role="group" aria-label="Filter achievements">'+
    filterSelect('category','Category',{all:'All categories',...Object.fromEntries(groups.map(group=>[group,group]))},selection.category)+
    filterSelect('difficulty','Challenge difficulty',{all:'All difficulties',...Object.fromEntries(Object.keys(difficultyFaces).map(label=>[label,label]))},selection.difficulty)+
