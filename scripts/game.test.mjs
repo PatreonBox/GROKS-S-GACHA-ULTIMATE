@@ -2751,7 +2751,16 @@ test('population trophies follow both tables and Elo starts and caps at the spec
   assert.equal(leaderboardTrophy(2,population).numbered,false);
  }
  assert.equal(leaderboardTrophy(2,2).color,'gold');
- for(const [score,rank] of [[0,'Gray'],[99,'Gray'],[100,'Gray I'],[199,'Gray I'],[200,'Silver'],[10000,'Champion'],[15000,'Champion']])assert.equal(arenaRank(score).name,rank);
+ const families=[['Gray',2],['Violet',2],['Pink',3],['Teal',3],['Coral',3],['Emerald',3],['Bronze',3],['Silver',3],['Gold',3],['Diamond',3]];
+ const names=families.flatMap(([family,count])=>Array.from({length:count},(_,i)=>family+' '+(i+1)));
+ assert.deepEqual(arenaRanks.map(rank=>rank.name),[...names,'Champion']);
+ for(const [score,rank] of [[0,'Gray 1'],[99,'Gray 1'],[100,'Gray 2'],[199,'Gray 2'],[200,'Violet 1'],[9999,'Diamond 3'],[10000,'Champion'],[15000,'Champion']])
+  assert.equal(arenaRank(score).name,rank);
+ arenaRanks.slice(1).forEach((rank,i)=>{
+  assert.ok(rank.start>arenaRanks[i].start);
+  assert.equal(arenaRank(rank.start-1),arenaRanks[i]);
+  assert.equal(arenaRank(rank.start),rank);
+ });
  assert.equal(arenaRanks.at(-1).start,10000);
  const close=ratingChange(800,800,true,.55,false),decisive=ratingChange(800,800,true,.93,false);
  assert.ok(decisive.delta>close.delta);

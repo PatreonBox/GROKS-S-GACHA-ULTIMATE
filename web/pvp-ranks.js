@@ -1,9 +1,23 @@
 export const placementCount=3,eloCap=15000;
-const colors=['gray','silver','bronze','coral','pink','violet','teal','green','diamond','gold'];
-const names=['Gray','Silver','Bronze','Coral','Pink','Violet','Teal','Emerald','Diamond','Gold'];
-const starts=[0,100,200,400,650,950,1350,1800,2300,2800,3400,4100,4800,5550,6300,7050,7800,8600,9300,10000];
-export const arenaRanks=starts.map((start,i)=>({start,color:colors[Math.floor(i/2)],numbered:i%2===1,
- name:i===starts.length-1?'Champion':names[Math.floor(i/2)]+(i%2?' I':'')}));
+const rankFamilies=[
+ ['Gray','gray',[0,100]],
+ ['Violet','violet',[200,350]],
+ ['Pink','pink',[500,700,900]],
+ ['Teal','teal',[1150,1400,1650]],
+ ['Coral','coral',[1950,2250,2550]],
+ ['Emerald','emerald',[2900,3250,3650]],
+ ['Bronze','bronze',[4050,4450,4850]],
+ ['Silver','silver',[5300,5750,6200]],
+ ['Gold','gold',[6700,7200,7700]],
+ ['Diamond','diamond',[8250,8800,9400]]
+];
+export const arenaRanks=[
+ ...rankFamilies.flatMap(([family,color,starts])=>starts.map((start,index)=>{
+  const division=index+1;
+  return {start,color,division,name:family+' '+division};
+ })),
+ {start:10000,color:'gold',champion:true,name:'Champion'}
+];
 export function arenaRank(elo){
  return arenaRanks.findLast(rank=>elo>=rank.start)||arenaRanks[0];
 }
@@ -22,7 +36,12 @@ export function leaderboardTrophy(place,population){
 }
 export function trophyIcon(rank){
  if(!rank)return '';
- return '<img class="pvp-trophy trophy-'+rank.color+'" src="/pvp-art/trophy'+(rank.numbered?'-one':'')+'.webp" alt="'+rank.name+' trophy" title="'+rank.name+'">';
+ const src='/pvp-art/trophy'+(rank.numbered?'-one':'')+'.webp';
+ if(!rank.division&&!rank.champion)
+  return '<img class="pvp-trophy trophy-'+rank.color+'" src="'+src+'" alt="'+rank.name+' trophy" title="'+rank.name+'">';
+ return '<span class="pvp-trophy pvp-rank-cup'+(rank.champion?' pvp-champion-cup':'')+'" title="'+rank.name+'">'+
+  '<img class="trophy-'+rank.color+'" src="'+src+'" alt="'+rank.name+' trophy">'+
+  (rank.division?'<span class="pvp-cup-division" aria-hidden="true">'+rank.division+'</span>':'')+'</span>';
 }
 export function ratingChange(before,opposing,won,performance,placement){
  const expected=1/(1+10**((opposing-before)/500)),k=placement?160:120;

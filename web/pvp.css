@@ -38,10 +38,29 @@
 .pvp-rank-table{padding:.15rem 1rem .9rem}
 .pvp-rank-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:left}
 .pvp-rank-table th,.pvp-rank-table td{padding:.5rem .65rem;border-bottom:1px solid #35415a}
+.pvp-rank-table tr[data-rank-family-start]:not(:first-child)>*{border-top:2px solid #53627d}
 .pvp-rank-table thead{color:#b9c9df}.pvp-rank-table tbody th{font-weight:750}
 .pvp-rank-table td:last-child,.pvp-rank-table thead th:last-child{text-align:right}
 .pvp-rank-table tr.is-current{background:#244657;box-shadow:inset 3px 0 #9cdfff}
 .pvp-rank-table td[data-rank-start]{background:linear-gradient(to left,#95d7f828 var(--rank-share,0%),transparent var(--rank-share,0%));min-width:5rem}
+.pvp-rank-table [data-arena-champion]{color:#ffebad;background:#7150123b}
+.pvp-rank-table [data-arena-champion].is-current{background:#71501270;box-shadow:inset 3px 0 #ffe39e}
+.pvp-rank-cup{position:relative;container-type:inline-size}
+.pvp-rank-cup>img{display:block;width:100%;height:100%;object-fit:contain}
+.pvp-cup-division{
+ position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);color:#171524;
+ font:900 28cqi/1 Barlow,sans-serif;pointer-events:none
+}
+.trophy-emerald{filter:url(#cup-emerald)}
+.pvp-champion-cup>img{filter:brightness(1.14) drop-shadow(0 0 .22em #ffcf62b3)}
+.pvp-champion-cup::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ mask:url('/pvp-art/trophy.webp') center / contain no-repeat;
+ background:linear-gradient(115deg,transparent 34%,#fff1a599 46%,#fffde9 51%,transparent 62%) 45% 0 / 250% 100% no-repeat;
+ animation:pvp-cup-sheen 4s ease-in-out infinite
+}
+@keyframes pvp-cup-sheen{0%,30%{background-position:100% 0}65%,100%{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){.pvp-champion-cup::before{animation:none}}
 .pvp-squad-selected{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin:.8rem 1.2rem}
 .pvp-squad-slot{display:grid;gap:.28rem;padding:.45rem .55rem;min-width:0;border:1px solid #52637e;border-radius:.48rem;background:#21314a}
 .pvp-squad-slot small{color:#a9c6e8}.pvp-squad-slot strong{overflow-wrap:anywhere}

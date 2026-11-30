@@ -16,6 +16,7 @@ export function createPvpLobbyTools({coverSource,enc,onSave}){
   const request=++generation;
   dialog.innerHTML='<header><h2 id="pvpDialogTitle">'+title+'</h2><button type="button" class="iconbtn" data-pvp-close aria-label="Close '+title+'">'+ico('x')+'</button></header>'+html;
   if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;
   return ()=>dialog.open&&generation===request;
  }
  function close(){
@@ -25,12 +26,14 @@ export function createPvpLobbyTools({coverSource,enc,onSave}){
  dialog.addEventListener('click',event=>{if(event.target.closest('[data-pvp-close]'))close();});
 
  async function openRanks(stats){
-  const current=show('Ranks and Elo','<p class="pvp-dialog-intro">Champion starts at <strong>10,000 Elo</strong>. The rating cap is <strong>'+number.format(eloCap)+' Elo</strong>.</p>'+
+  const currentRank=arenaRank(stats.elo),champion=arenaRanks.at(-1);
+  const current=show('Ranks and Elo','<p class="pvp-dialog-intro">Champion starts at <strong>'+number.format(champion.start)+' Elo</strong>. The rating cap is <strong>'+number.format(eloCap)+' Elo</strong>.</p>'+
    '<p data-rank-sample role="status">Loading ranked player distribution…</p>'+
    '<div class="pvp-rank-table"><table><thead><tr><th scope="col">Rank</th><th scope="col">Elo range</th><th scope="col">Players</th></tr></thead><tbody>'+
    arenaRanks.map((rank,i)=>{
     const high=arenaRanks[i+1]?arenaRanks[i+1].start-1:eloCap;
-    return '<tr'+(rank===arenaRank(stats.elo)?' class="is-current"':'')+'><th scope="row">'+trophyIcon(rank)+'<span>'+rank.name+'</span></th>'+
+    return '<tr'+(rank===currentRank?' class="is-current" aria-current="true"':'')+
+     (rank.division===1||rank.champion?' data-rank-family-start':'')+(rank.champion?' data-arena-champion':'')+'><th scope="row">'+trophyIcon(rank)+'<span>'+rank.name+'</span></th>'+
      '<td>'+number.format(rank.start)+'–'+number.format(high)+'</td><td data-rank-start="'+rank.start+'"><span>—</span></td></tr>';
    }).join('')+'</tbody></table></div>');
   const sample=dialog.querySelector('[data-rank-sample]');
