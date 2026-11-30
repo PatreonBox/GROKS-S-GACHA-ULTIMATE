@@ -47,7 +47,7 @@ function visitorCard(slot,guest){
  const creator=channel?'<a href="'+channel+'" target="_blank" rel="noopener">'+name+' '+ico('external')+'</a>':'<strong>'+name+'</strong>';
  const feat=guest.feat?(guest.video?'<a href="'+escape(guest.video)+'" target="_blank" rel="noopener">'+escape(guest.feat)+'</a>':escape(guest.feat)):
   guest.audience?escape(guest.audience)+' subscribers':'';
- const cubeHint=guest.skin.kit?'Cube #'+guest.skin.kit.split('-')[0]:'Preview cube';
+ const cubeHint=guest.skin.name;
  return '<article class="visitor-card"><img class="visitor-skin" data-visitor-face="'+slot.slot+'" src="'+guest.skin.icon+'" alt="" title="'+cubeHint+'">'+
   '<div class="visitor-name">'+creator+'<small>'+(feat?feat+' · ':'')+'+'+guest.skillBonus+'% Stars</small></div>'+
   (guest.visiting?'<button type="button" class="outline" data-visit="'+escape(guest.id)+'" aria-label="Inspect '+escape(guest.name)+'">Staying</button>':

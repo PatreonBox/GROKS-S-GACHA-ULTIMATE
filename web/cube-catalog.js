@@ -42,18 +42,21 @@ const kitAdditions=[
  ['35','Rare','machine-count:2'],['98','Rare','kingdom-visits:2'],['111','Rare','card-demon-easy:discovery:2'],
  ['121','Rare','land-first:2'],['123','Rare','tree-removal'],['127','Rare','saw-focus:2'],['100','Rare','full-squad-wins:2'],
  ['133','Epic','card-demon-medium:discovery:3'],['139','Epic','tower-3'],['181','Epic','trade-first:2'],
- ['232','Epic','army-one:2'],['291','Epic','mine-1m'],['371','Legendary','gem-upgrade-pair:2'],
- ['409','Legendary','three-drill-levels:2'],['458','Legendary','arena-knockouts'],['459','Legendary',2200],
+ ['232','Epic','trained-roster:2'],['291','Epic','mine-1m'],['371','Legendary','gem-upgrade-pair:2'],
+ ['409','Legendary','three-drill-levels:2'],['458','Legendary','arena-knockouts'],['459','Legendary','army-trilogy:30'],
  ['483','Mythic','extreme-apex-index']
 ];
 const kitFace=kit=>'/cube-faces/kit-'+kit+'.webp';
+const swappedArt={'240':'459','459':'240'};
+const previousAchievements={'232':'army-one:2'};
 
 export const cubeCatalog=[
  ...previousCubes,...kitAdditions.map(([kit,rarity,requirement])=>[kit,kit,rarity,requirement])
-].map(([id,kit,rarity,requirement,color=neutralCubeColors.primary])=>{
+].map(([id,number,rarity,requirement,color=neutralCubeColors.primary])=>{
  const price=typeof requirement==='number'?requirement:0;
  const achievementId=typeof requirement==='string'?requirement:null;
- return {id,kit,name:'Cube #'+kit,rarity,price,achievementId,
+ const kit=swappedArt[number]??number;
+ return {id,number,kit,name:'Cube #'+number,rarity,price,achievementId,
   unlock:price?'mana':achievementId?'achievement':'starter',color,icon:kitFace(kit),
   purchaseXp:price?6+Math.floor(4*Math.log10(price*10)):0};
 });
@@ -65,9 +68,9 @@ export const starterCube=cubeCatalog[0];
 export const cubeCatalogVersion=1;
 export function ownsCube(wallet,id){
  const legacyStarter=id==='classic'&&wallet&&!wallet.cubeCatalogVersion;
- const achievementId=cubesById.get(id)?.achievementId;
+ const achievementId=cubesById.get(id)?.achievementId,earned=wallet?.achievements||{};
  return id===starterCube.id||Boolean(legacyStarter||wallet?.ownedCubes?.includes(id)||
-  achievementId&&Object.hasOwn(wallet?.achievements||{},achievementId));
+  achievementId&&(Object.hasOwn(earned,achievementId)||Object.hasOwn(previousAchievements,id)&&Object.hasOwn(earned,previousAchievements[id])));
 }
 
 const isHex=color=>typeof color==='string'&&/^#[\da-f]{6}$/i.test(color);

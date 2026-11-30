@@ -119,6 +119,8 @@
 .achievement-rewards>b{color:#f8dfab;background:#493621}
 .achievement-rewards>span{color:#c0f4e2;background:#1c3c3a}
 .achievement-rewards>.achievement-keys{color:#f2c9ff;background:#452b59}
+.achievement-rewards>.achievement-gems{display:inline-flex;align-items:center;gap:4px;color:#c0f4ff;background:#173745}
+.achievement-gems img{width:.9em;height:.9em;object-fit:contain}
 .achievement-cube-reward,.achievement-rewards>.achievement-cube-reward{
  display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 6px;border:1px solid #7e669c;border-radius:5px;
  color:#f2dcff;background:#37264e;font-size:.73rem;font-weight:770;line-height:1.12;text-align:left;
@@ -235,11 +237,14 @@
 }
 
 [data-achievement-material=radiant]{--badge-mid:#39f8b2;--badge-light:#cefff0;--badge-deep:#047852}
-.achievement-badge.radiant-gem{background:none;border:0;box-shadow:none;overflow:visible;isolation:isolate}
-.achievement-badge.radiant-gem::before,.achievement-badge.radiant-gem::after{display:none}
-.achievement-badge.radiant-gem img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 .25rem #21ed9088)}
+.achievement-badge[data-achievement-material=radiant]::before{
+ clip-path:none;background:url('/pvp-art/radiant.webp') center/110% 105% no-repeat;filter:drop-shadow(0 0 4px #21ed907f);
+}
+.achievement-badge[data-achievement-material=radiant]::after{
+ inset:24% 23%;clip-path:polygon(15% 0,85% 0,100% 15%,100% 85%,85% 100%,15% 100%,0 85%,0 15%);
+ background:linear-gradient(145deg,#195341,#09201c 68%);
+}
+.achievement-badge[data-achievement-material=radiant] :is(.achievement-glyph,img){width:42%;filter:drop-shadow(0 1px 2px #010b08)}
+.achievement-badge[data-achievement-material=radiant][data-badge-earned=false]::before{filter:brightness(.82) saturate(.9)}
+.achievement-badge[data-achievement-material=radiant][data-badge-earned=false]>img{opacity:.88}
 .radiant-prize{color:#a3ffdc;font-weight:700}.achievement-stage[data-achievement-material=radiant]{border-color:#267c62;background:linear-gradient(115deg,#103a34,#17222d)}
-
-.achievement-badge.radiant-gem::after{content:"";position:absolute;display:block;inset:11% 15% auto auto;width:18%;height:18%;border:0;border-radius:0;background:#effff9;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:radiant-glint 3.8s ease-in-out infinite}
-@keyframes radiant-glint{0%,32%,100%{opacity:0;transform:scale(.3)}44%{opacity:1;transform:scale(1.2)}58%{opacity:0;transform:scale(.55)}}
-@media(prefers-reduced-motion:reduce){.achievement-badge.radiant-gem::after{animation:none;opacity:.8}}

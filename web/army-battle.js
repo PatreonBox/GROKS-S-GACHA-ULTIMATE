@@ -3,6 +3,7 @@ import {execution,hasOpening,mirroredSkill,skillsFor,technique} from './card-ski
 import {allyEffects,castConditions,effectTargets,previousLevelSignatures} from './signature-rules.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {attackTiming} from './combat-scene.js';
+import {encounterRange} from './army-encounters.js';
 
 export const armyLimit=10;
 export const armySpeed=.8;
@@ -196,6 +197,10 @@ function restore(unit,amount,shield,battle,events){
  unit[field]=Math.min(shield?Math.round(unit.maxHp*.40):unit.maxHp,before+Math.max(1,Math.round(amount)));
  if(unit[field]>before)events.push({kind:shield?'shield':'heal',unit,amount:unit[field]-before});
 }
+function nearby(units,center,max,range=encounterRange,includeCenter=false){
+ return units.filter(unit=>unit.hp&&(includeCenter||unit!==center)&&distance(unit,center)<=range)
+  .sort((a,b)=>distance(a,center)-distance(b,center)||a.index-b.index).slice(0,max);
+}
 function hit(unit,target,raw,pierce,battle,events,art,{impact='splash',cue,force=0}={}){
  if(!target.hp||raw<=0)return 0;
  if(target.evade&&openings.has(impact)){
@@ -246,8 +251,8 @@ function resolve(cast,battle,events){
  const impact=event.melee?(signature?'slam':'strike'):'shot';
  const force=event.cinematic==='tidal'?410:event.melee?(signature?390:250):signature?160:72;
  const dealt=hit(unit,target,power,pierce,battle,events,art,{impact,cue:cast.timing.impact||school,force});
- const targetIndex=target.index,allyTarget=key=>effectTargets(key,allies,unit.index).map(i=>allies[i]);
- const enemyTarget=key=>effectTargets(key,foes,targetIndex).map(i=>foes[i]);
+ const targetIndex=target.index,allyTarget=key=>key==='nearbyAllies'?nearby(allies,unit,3,native?.radius,true):effectTargets(key,allies,unit.index).map(i=>allies[i]);
+ const enemyTarget=key=>key==='nearbyEnemies'?nearby(foes,target,native?.nearbyEnemies??2,native?.radius):effectTargets(key,foes,targetIndex).map(i=>foes[i]);
  const splash=(other,mult)=>hit(unit,other,atk*mult,pierce,battle,events,art,{force:event.cinematic==='tidal'?270:signature?110:44});
  const help=allyTarget('hurtAlly')[0],heal=(friend,n)=>restore(friend,n,false,battle,events);
  const shield=(friend,n)=>restore(friend,n,true,battle,events);

@@ -6,7 +6,7 @@ import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
-import {armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
+import {armyEncounterVersion,armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
 import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
 import {placementMove,squadStrength} from '../web/pvp-rules.js';
@@ -313,14 +313,19 @@ test('cube colors and the optional glow are saved per cube and shown on public K
  assert.deepEqual(saved.result.cube.palette,savedPalette);
  assert.deepEqual(saved.wallet.cubeColors['01'],savedPalette);
  assert.equal(saved.wallet.coins,5_000_000);
- const purchase=await (await f.command(owner,'cube.equip',{id:'459'})).json();
- assert.deepEqual(purchase.result.cube.palette,neutralCubeColors);
- assert.equal(purchase.result.purchased,true);
- assert.equal(purchase.wallet.kingdom.mana,0);
+ assert.equal((await f.command(owner,'cube.equip',{id:'459'})).status,400);
+ f.store(owner.id,w=>{
+  w.armySeries=Object.fromEntries(armySeries.slice(0,30).map(({key})=>[key,7]));
+  w.achievementProgress.version=7;
+ });
+ const equipped=await (await f.command(owner,'cube.equip',{id:'459'})).json();
+ assert.deepEqual(equipped.result.cube.palette,neutralCubeColors);
+ assert.equal(equipped.result.purchased,false);
+ assert.equal(equipped.wallet.kingdom.mana,2200);
  assert.equal((await paint('459',otherPalette)).status,200);
  const receipt=await (await f.command(owner,'cube.equip',{id:'01'})).json();
  assert.deepEqual(receipt.result.cube.palette,savedPalette);
- assert.equal(receipt.wallet.coins,purchase.wallet.coins);
+ assert.equal(receipt.wallet.coins,equipped.wallet.coins);
  assert.deepEqual((await f.wallet(owner)).cubeColors,{'01':savedPalette,'459':{...neutralCubeColors,...otherPalette},'305':otherPalette});
  const showcase=async()=>(await (await f.call('/api/players?view=kingdom&player='+owner.id,viewer)).json()).kingdom;
  const kingdom=await showcase();
@@ -337,7 +342,11 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
  assert.equal(stock.length,53);
  assert.equal(new Set(stock.map(cube=>cube.id)).size,stock.length);
  assert.equal(new Set(stock.map(cube=>cube.kit)).size,stock.length);
- assert(stock.every(cube=>cube.name==='Cube #'+cube.kit));
+ assert(stock.every(cube=>cube.name==='Cube #'+cube.number));
+ const bunny=stock.find(cube=>cube.id==='170'),skull=stock.find(cube=>cube.id==='459');
+ assert.deepEqual([bunny.name,bunny.kit,bunny.icon],['Cube #240','459','/cube-faces/kit-459.webp']);
+ assert.deepEqual([skull.name,skull.kit,skull.icon],['Cube #459','240','/cube-faces/kit-240.webp']);
+ assert(ownsCube({ownedCubes:['459']},'459'));
  const guests=kingdomCreators.filter(guest=>guest.palette).map(visitorCube);
  const usedKits=new Set([...stock,...guests].map(cube=>cube.kit));
  assert.deepEqual([...usedKits].sort(),Object.keys(iconKitShapes).sort());
@@ -394,7 +403,7 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
 test('the catalog awards each achievement at most one cube and reserves Mythics for Extreme Demon challenges',async()=>{
  const paid=cubeCatalog.filter(cube=>cube.unlock==='mana');
  const earned=cubeCatalog.filter(cube=>cube.unlock==='achievement');
- assert.equal(paid.length,7);
+ assert.equal(paid.length,6);
  assert.equal(earned.length,cubeCatalog.length-paid.length-1);
  const badgeIds=new Set();
  for(const cube of earned){
@@ -419,6 +428,42 @@ test('the catalog awards each achievement at most one cube and reserves Mythics 
  assert.equal(ranks.length,3);
  awardStages(wallet,{records:ranks.map(row=>({id:row[0],row,copies:1})),discoveryDifficulties});
  assert(ids.every(id=>ownsCube(wallet,id)));
+});
+
+test('the Army medal ladder tracks distinct catalog trilogies and awards just Cube #459',()=>{
+ const badge=achievements.find(item=>item.id==='army-trilogy');
+ assert.deepEqual(achievements.filter(item=>item.stat==='army'),[badge]);
+ assert.deepEqual(badge.stages.map(stage=>stage.goal),[1,3,5,10,20,30,armySeries.length]);
+ const rewardCubes=badge.stages.map(stage=>cubeRewardForAchievement(stage.id)).filter(Boolean);
+ assert.deepEqual(rewardCubes.map(cube=>[cube.id,cube.name]),[['459','Cube #459']]);
+ const all=badge.stages.at(-1);
+ assert.equal(all.material,'Radiant');
+ const wallet={...newWallet(),armyTrilogy:{1:7,2:7,3:7},armySeries:{retired:7},
+  achievements:{'army-one':1,'army-one:2':1},achievementRewards:{'army-one':1,'army-one:2':1}};
+ const startingGems=wallet.gems;
+ assert.equal(achievementProgress(wallet).army,0);
+ assert.equal(awardStages(wallet).length,0);
+ assert(ownsCube(wallet,'232'),'keep the previously earned Cube #232');
+ for(const [i,{key}] of armySeries.entries()){
+  if(i>30)break;
+  wallet.armySeries[key]=i<29?7:3;
+ }
+ awardStages(wallet);
+ assert.equal(wallet.gems,startingGems+10);
+ assert.equal(achievementProgress(wallet).army,29);
+ assert(!ownsCube(wallet,'459'));
+ wallet.armySeries[armySeries[29].key]=7;
+ const unlocked=awardStages(wallet);
+ assert(unlocked.some(stage=>stage.id===rewardCubes[0].achievementId));
+ assert(ownsCube(wallet,'459'));
+ assert.equal(wallet.gems,startingGems+30);
+ assert(!Object.hasOwn(wallet.achievements,all.id));
+ for(const {key} of armySeries)wallet.armySeries[key]=7;
+ assert(awardStages(wallet).some(stage=>stage.id===all.id));
+ assert.equal(awardStages(wallet).length,0);
+ assert.equal(wallet.gems,startingGems+70);
+ assert.equal(wallet.achievementRewards['army-one'],1);
+ assert.equal(wallet.achievementRewards['army-one:2'],1);
 });
 
 test('Cube preview reprojects the solid mesh when the camera matrix changes in place',()=>{
@@ -1542,10 +1587,17 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
  f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
  f.addCards(player.id,rows);
  assert.ok(seriesFinaleReward(series).coins<seriesFinaleReward(series,1).coins);
+ const args={map:series.map,chapter:0,tier,seriesKey:series.key,ids:rows.map(row=>row[0])};
+ const stale=await f.command(player,'army.begin',args);
+ assert.equal(stale.status,400);
+ assert.match((await stale.json()).error,/Refresh the page/);
  const play=async()=>{
-  const response=await f.command(player,'army.begin',{map:series.map,chapter:0,tier,seriesKey:series.key,ids:rows.map(row=>row[0])});
+  const response=await f.command(player,'army.begin',{...args,encounterVersion:armyEncounterVersion});
   assert.equal(response.status,200);
-  const {result:run}=await response.json(),battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined});
+  const {result:run}=await response.json();
+  assert.equal(run.encounterVersion,armyEncounterVersion);
+  const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
+  assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
   while(battle.status==='fighting')stepArmy(battle,armyFrame);
   assert.equal(battle.status,'won');
@@ -1558,6 +1610,36 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
  assert.equal(first.result.demonKeys,trilogyStageKeys(tier,0));
  assert.ok(first.wallet.demonKeys>=before.demonKeys+first.result.demonKeys);
  assert.equal(repeat.result.demonKeys,0);
+});
+
+test('Each Army trilogy stage has a named encounter ability, including Cataclysm’s spatial wave',async()=>{
+ const stages=armySeries.flatMap(series=>series.stages);
+ const cards=new Map();
+ for(const {row,ability} of stages){
+  assert.ok(ability?.name&&ability.motif&&ability.description&&ability.counter,row[1]);
+  assert.equal(ability.name,cards.get(row[0])??ability.name);
+  cards.set(row[0],ability.name);
+ }
+ assert.equal(new Set(cards.values()).size,cards.size);
+ assert.equal(new Set(stages.map(stage=>stage.ability.kind)).size,10);
+
+ const series=armySeries.find(item=>item.key==='apocalyptic'),stage=series.stages[0];
+ const players=(await pool('Easy')).slice(0,5).map(row=>({row}));
+ const rivals=[...players.slice(0,3),{row:stage.row}];
+ const run={map:series.map,chapter:0,tier:stage.tier,seriesKey:series.key,seed:42,
+  encounterVersion:armyEncounterVersion,players,rivals};
+ const battle=beginArmyRun(run),legacy=beginArmyRun({...run,encounterVersion:undefined});
+ const [team,enemies]=battle.teams,captain=enemies.at(-1);
+ assert.notEqual(captain.kit.signatureName,legacy.teams[1].at(-1).kit.signatureName);
+ const positions=[[-120,0],[-145,65],[-190,-65],[-247,0],[-400,141]];
+ team.forEach((unit,i)=>Object.assign(unit,{x:positions[i][0],y:positions[i][1],speed:0,next:999,hp:10000,maxHp:10000}));
+ enemies.slice(0,-1).forEach((unit,i)=>Object.assign(unit,{x:420,y:-140+i*100,speed:0,next:999}));
+ Object.assign(captain,{x:-25,y:0,speed:0,ready:0,next:0});
+ const events=[];
+ for(let i=0;i<100;i++)events.push(...stepArmy(battle,armyFrame));
+ assert.ok(events.some(event=>event.kind==='cast'&&event.cast.event.name===stage.ability.name));
+ assert.deepEqual(events.filter(event=>event.kind==='hit'&&event.unit===captain).map(event=>event.target.index).sort(),[0,1,2,3]);
+ assert.equal(team[4].hp,10000);
 });
 
 test('Army orbit supports a complete turn and morale changes stay out of legacy replays',async()=>{
@@ -2350,9 +2432,9 @@ test('According to B has real bee collisions and a full soundtrack-length flight
  assert.ok(Math.abs(ship.time-23.952)<STEP);
 });
 
-test('All 70 achievements use server progress including legacy collections, training and trilogies',async()=>{
- assert.equal(achievements.length,70);
- assert.equal(new Set(achievements.map(item=>item.id)).size,70);
+test('Achievements use server progress including legacy collections, training and trilogies',async()=>{
+ assert.equal(achievements.length,68);
+ assert.equal(new Set(achievements.map(item=>item.id)).size,achievements.length);
  const stages=achievements.flatMap(item=>item.stages);
  assert(stages.length>150);
  assert.equal(new Set(stages.map(stage=>stage.id)).size,stages.length);
@@ -2379,7 +2461,7 @@ test('All 70 achievements use server progress including legacy collections, trai
  f.store(player.id,w=>{
   w.achievementProgress={};
   w.playerXp=playerXpAt(19);w.training={1:{xp:4750,spike:31,saw:28,endurance:22}};
-  w.armyTrilogy={1:7,2:3,3:7};w.armySeries={fixture:7};w.remixWins={6508283:20};
+  w.armyTrilogy={1:7,2:3,3:7};w.armySeries=Object.fromEntries(armySeries.slice(0,3).map(({key})=>[key,7]));w.remixWins={6508283:20};
  });
  const wallet=await f.wallet(player);
  assert.equal(Object.keys(wallet.achievements).filter(id=>id.startsWith('card-')).length,11);
@@ -2412,7 +2494,7 @@ test('Badge materials follow the stage count and added stages preserve earned mi
 });
 
 test('New badge tracks have distinct art and count only actual multi-mode progress',()=>{
- assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,65);
+ assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,63);
  for(const badge of achievements.filter(item=>!item.icon))assert.match(ico(badge.symbol),/<(?:path|ellipse|circle|rect) /);
  const cards={a:{spike:42,saw:11,endurance:5},b:{spike:1,saw:44,endurance:42}};
  const wallet={luck:21,bonus:11,remixBest:{6508283:100,86407629:100,86084399:100},training:cards,

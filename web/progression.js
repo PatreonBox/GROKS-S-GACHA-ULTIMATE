@@ -22,7 +22,6 @@ const materialAttr=material=>' data-achievement-material="'+material.toLowerCase
 const isEarned=(stage,earned)=>Object.hasOwn(earned,stage.id);
 
 function badge(item,material,earned){
- if(material==='Radiant')return '<span class="achievement-badge radiant-gem"'+materialAttr(material)+' aria-hidden="true"><img src="/pvp-art/radiant.webp" alt=""></span>';
  let art=item.icon?'<img src="'+item.icon+'" alt="">':ico(item.symbol||'crown');
  if(art.startsWith('<svg')){
   const source=encodeURIComponent(art.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
@@ -42,10 +41,13 @@ function cubeReward(cube){
 }
 function rewards(stage){
  return '<span class="achievement-rewards"><b>+'+number.format(stage.xp)+' XP</b><span>'+boostLabel(stage.boost)+'</span>'+
-  keyReward(stage.keys)+cubeReward(cubeRewardForAchievement(stage.id))+'</span>';
+  keyReward(stage.keys)+gemReward(stage.gems)+cubeReward(cubeRewardForAchievement(stage.id))+'</span>';
 }
 function keyReward(keys){
  return keys?'<span class="achievement-keys">+'+number.format(keys)+' Demon '+(keys===1?'Key':'Keys')+'</span>':'';
+}
+function gemReward(gems){
+ return gems?'<span class="achievement-gems"><img src="/assets/packs/gem.png" alt="">+'+number.format(gems)+' Gems</span>':'';
 }
 function stageProgress(item,stage,count,earned){
  const value=isEarned(stage,earned)?stage.goal:Math.min(stage.goal,count);
@@ -293,19 +295,20 @@ export function setupAchievementBanners(sound,flights){
   const unlocked=queue.splice(0,keyTickets.length||queue.length>3?queue.length:1);
   const item=unlocked.reduce((best,stage)=>!best||stage.xp>best.xp?stage:best,null);
   const xp=unlocked.reduce((total,stage)=>total+stage.xp,0);
+  const gems=unlocked.reduce((total,stage)=>total+(stage.gems||0),0);
   const tickets=keyTickets.splice(0),keys=tickets.reduce((sum,ticket)=>sum+ticket.units/10,0);
   const many=unlocked.length>1,label=many?unlocked.length+' achievement stages earned':item?'Achievement stage earned':'Achievement rewards';
   const showing=current={since:performance.now()};
   const boost=item?(many?'Permanent boosts earned':boostLabel(item.boost)):'';
   const payout='<span class="achievement-rewards">'+(xp?'<b>+'+number.format(xp)+' XP</b>':'')+
-   (boost?'<span>'+boost+'</span>':'')+keyReward(keys)+'</span>';
+   (boost?'<span>'+boost+'</span>':'')+keyReward(keys)+gemReward(gems)+'</span>';
   const metal=item?materialFor(item,item):'Platinum';
   const medal=badge(item||{symbol:'demonKey'},metal,true);
   banner.innerHTML=medal+'<div><small>'+label+'</small><strong>'+(item?item.name:'Keys received')+'</strong>'+
    (item?'<span class="achievement-stage-meta">'+difficulty(item)+'<span class="achievement-stage-number">'+metal+' · Stage '+item.stage+' of '+item.stageCount+'</span></span>':'')+
    payout+'</div>'+ico('right');
   announcement.textContent=label+'. '+(item?item.name+', stage '+item.stage+'. ':'')+
-   [xp?xp+' XP':'',keys?keys+' Demon '+(keys===1?'Key':'Keys'):''].filter(Boolean).join(' and ')+' earned.';
+   [xp?xp+' XP':'',keys?keys+' Demon '+(keys===1?'Key':'Keys'):'',gems?gems+' Gems':''].filter(Boolean).join(' and ')+' earned.';
   banner.toggleAttribute('data-key-payout',keys>0);
   banner.dataset.phase='enter';banner.hidden=false;
   if(banner.hasAttribute('popover'))banner.showPopover();

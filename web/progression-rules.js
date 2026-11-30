@@ -1,4 +1,5 @@
 import {cardGrowth} from './card-growth.js';
+import {gemTenths} from './card-economy.js';
 import {machineOwned,mineMachines,mineRate,mineSkills,settleMine,skillOwned} from './mine-economy.js';
 import {forgePlan,housePlan,kingdomDefences,kingdomForges,kingdomHouses,kingdomStorage,landPlan,towerPlan} from './kingdom-rules.js';
 import {spikeKind,spikePlan} from './kingdom-defences.js';
@@ -9,10 +10,11 @@ import {keyLimit,releaseAchievementKeys} from './demon-keys.js';
 import {remixCatalog} from './remixes.js';
 import {tidalVideoId} from './tidal-video-rules.js';
 import {difficulties} from './drop-access.js';
+import {seriesData} from './army-series-data.js';
 import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
-export const achievementVersion=7;
+export const achievementVersion=8;
 const medalMaterials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
 export const achievementMaterial=(stage,total)=>medalMaterials[Math.max(0,5-total)+stage-1];
 export const achievementChallenge=stage=>stage.challenge??stage.difficulty;
@@ -88,7 +90,21 @@ function track(group,id,name,stat,targets,describe,options={}){
 }
 const mineRateGoal=goal=>'Reach '+n(goal)+' base coins per second from coin mine machines and skills.';
 const battles=goal=>goal===1?'Win your first arena battle.':'Win '+n(goal)+' arena battles.';
-const trilogies=goal=>goal===1?'Complete your first Army trilogy.':'Complete '+n(goal)+' different Army trilogies.';
+const trilogyKeys=[...new Set(seriesData.map(([key])=>key))];
+const trilogyMilestones=[
+ ['army-one',1,'Normal','Brass'],['army-three',3,'Harder','Bronze'],['army-three:3',5,'Insane','Silver'],
+ ['army-mastery:2',10,'Insane','Gold'],['army-trilogy:20',20,'Hard Demon','Platinum',10],
+ ['army-trilogy:30',30,'Insane Demon','Diamond',20],['army-all',trilogyKeys.length,'Extreme Demon','Radiant',40]
+];
+const trilogyBadge=track('Battle','army-trilogy','Field Marshal','army',
+ trilogyMilestones.map(([,goal,challenge,material])=>[goal,challenge,material]),
+ goal=>goal===trilogyKeys.length?'Complete all '+n(goal)+' Army trilogies.':
+  goal===1?'Complete your first Army trilogy.':'Complete '+n(goal)+' different Army trilogies.',
+ {href:'#battle/army',symbol:'badgeFlags'});
+trilogyBadge.stages=trilogyBadge.stages.map((stage,i)=>{
+ const [id,,,,gems]=trilogyMilestones[i];
+ return {...stage,id,...(gems?{gems}:{})};
+});
 const training=goal=>'Gain '+n(goal)+' training levels across your cards.';
 const forgeGoals=goal=>goal===1?'Build a Mana Forge.':'Upgrade a Mana Forge to Level 2.';
 const land=goal=>'Purchase '+n(goal)+' Kingdom '+plural(goal,'land expansion')+'.';
@@ -107,8 +123,7 @@ export const achievements=[
  track('Coin mine','mine-1m','Six-Figure Mint','mine',[[5_000,'Hard'],[25_000,'Harder'],[100_000,'Insane']],mineRateGoal,{symbol:'badgeCoinStack'}),
  track('Battle','battle-first','First Victory','battle',[[1,'Easy'],[5,'Normal'],[10,'Normal']],battles,{legacyStage:1}),
  track('Battle','battle-20','Arena Regular','battle',[[15,'Hard'],[18,'Hard'],[20,'Harder']],battles,{symbol:'badgeCalendar'}),
- track('Battle','army-one','Three Acts','army',[[1,'Normal'],[2,'Hard']],trilogies,{legacyStage:1,href:'#battle/army',symbol:'badgeFlags'}),
- track('Battle','army-three','Commander of Three','army',[[3,'Harder'],[4,'Insane'],[5,'Insane']],trilogies,{legacyStage:1,href:'#battle/army',symbol:'badgeMarshal'}),
+ trilogyBadge,
  track('Training','training-25','Practice Pays','training',[[5,'Easy'],[15,'Normal'],[25,'Hard']],training,{symbol:'badgeDumbbell'}),
  track('Training','training-100','Century of Practice','training',[[45,'Hard'],[75,'Harder'],[100,'Insane']],training,{symbol:'badgeTrophy'}),
  track('Kingdom','house-first','A Place to Call Home','houses',[[1,'Easy'],[2,'Normal'],[4,'Harder']],
@@ -149,8 +164,6 @@ export const achievements=[
   goal=>'Win '+n(goal)+' arena '+plural(goal,'battle')+' at Easy Demon difficulty or higher.',{symbol:'badgeDemonGuard'}),
  track('Battle','arena-knockouts','Last One Standing','knockouts',[[20,'Normal'],[150,'Harder'],[600,'Insane']],
   goal=>'Knock out '+n(goal)+' enemies in arena battles.',{symbol:'badgeStrike'}),
- track('Battle','army-mastery','Field Marshal','army',[[6,'Harder'],[10,'Insane'],[15,'Extreme Demon']],
-  trilogies,{href:'#battle/army',symbol:'guard'}),
 
  track('Training','trained-roster','Coaching Bench','trainedCards',[[3,'Normal'],[10,'Harder'],[25,'Insane']],
   goal=>'Train '+n(goal)+' different cards.',{symbol:'badgeFormation'}),
@@ -228,7 +241,8 @@ export function trainingLevels(wallet){
 }
 
 function armyClears(wallet){
- return [...Object.values(wallet.armyTrilogy||{}),...Object.values(wallet.armySeries||{})].filter(mask=>(mask&7)===7).length;
+ const series=wallet.armySeries||{};
+ return trilogyKeys.filter(key=>(series[key]&7)===7).length;
 }
 
 export function achievementProgress(wallet,now=Date.now()){
@@ -331,13 +345,15 @@ export function updateAchievements(wallet,{records,changes,discoveryDifficulties
  // Settle time earned at the old rate before a new permanent income boost takes effect.
  if(awarded.some(stage=>stage.boost.key==='mine'))settleMine(wallet,now);
  const bonus=wallet.achievementBonusBp??={};
- let xp=0,keys=0;
+ let xp=0,keys=0,gems=0;
  for(const stage of awarded){
   rewards[stage.id]=now;
   bonus[stage.boost.key]=(bonus[stage.boost.key]||0)+Math.round(stage.boost.percent*100);
   xp+=stage.xp;
   keys+=stage.keys;
+  gems+=stage.gems||0;
  }
+ if(gems)wallet.gems=(gemTenths(wallet.gems||0)+gems*10)/10;
  wallet.achievementRewardXp=(wallet.achievementRewardXp||0)+xp;
  awardPlayerXp(wallet,xp);
  const balance=wallet.demonKeysToClaim||0;

@@ -1,5 +1,6 @@
 import {gameCommand} from './game-client.js';
 import {armyFrame,armySpeed,armyTacticsVersion,draftRivals,makeArmyBattle,stepArmy} from './army-battle.js';
+import {armyEncounterVersion,encounterAbility,equipEncounterAbility} from './army-encounters.js';
 import {seededRandom} from './game-replay.js';
 import {payout} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
@@ -10,6 +11,7 @@ import {rewardDemonKeys} from './demon-keys.js';
 
 export const armySignatureVersion=2;
 export const armyRewardVersion=1;
+export {armyEncounterVersion};
 const armyCoins=(coins,version)=>version>=armyRewardVersion?coinReward(coins):coins;
 export const armyChapters=[
  {name:'Vanguard',count:4,hp:.76,power:.64,coins:.72,bonus:1,gems:1},
@@ -42,8 +44,10 @@ const themed={apocalyptic:['rush','burst','captain'],technology:['volley','ward'
 export const armySeries=seriesData.map(([key,name,group,map,backdrop,rows],index)=>{
  const stages=rows.map(([id,title,creator,difficulty,stars,length,rank,grade,note],i)=>{
   const tier=Math.max(1,difficulties.indexOf(difficulty));
+  const legacyTactic=tactics[themed[key]?.[i]]||tacticCycle[(index*5+i)%tacticCycle.length];
+  const ability=encounterAbility(id);
   return {row:[id,title,creator,0,null,null,difficulty,stars,length,0,rank,grade],name:title,tier,note,
-   count:armyChapters[i].count,tactic:tactics[themed[key]?.[i]]||tacticCycle[(index*5+i)%tacticCycle.length]};
+   count:armyChapters[i].count,tactic:ability||legacyTactic,legacyTactic,ability};
  });
  return {key,name,group,map,backdrop,stages,tier:Math.max(...stages.map(s=>s.tier))};
 });
@@ -59,19 +63,21 @@ export function seriesFinaleReward(series,tacticsVersion=armyTacticsVersion,rewa
  return {coins,gems:2+Math.floor(tier*1.4),demonKeys:2+Math.floor(tier/3)};
 }
 
-export function configureTrilogy(battle,chapter,seriesKey,rewardVersion=armyRewardVersion){
+export function configureTrilogy(battle,chapter,seriesKey,rewardVersion=armyRewardVersion,encounterVersion=armyEncounterVersion){
  const stage=armyChapters[chapter],foes=battle.teams[1];
  const feature=findArmySeries(seriesKey)?.stages[chapter];
  if(foes.length!==stage.count||(seriesKey&&(!feature||foes.at(-1).id!==feature.row[0]||battle.tier!==feature.tier)))throw Error('The rival squad could not be prepared.');
  battle.chapter=chapter;
  battle.rewardVersion=rewardVersion;
  if(feature)battle.seriesKey=seriesKey;
+ const ability=encounterVersion>=armyEncounterVersion?feature?.ability:null;
  for(const unit of foes){
   const captain=(feature||chapter===2)&&unit.index===foes.length-1;
   unit.captain=captain;
   unit.maxHp=Math.round(unit.maxHp*stage.hp*(captain?1.13:1));
   unit.attack=Math.round(unit.attack*stage.power*(captain?1.10:1));
-  feature?.tactic.apply(unit);
+  if(!ability)feature?.legacyTactic.apply(unit);
+  else if(captain)equipEncounterAbility(unit,ability,chapter);
   unit.hp=unit.maxHp;
   const factor=feature&&battle.tacticsVersion>=armyTacticsVersion?.64+chapter*.04:1;
   unit.bounty=Math.max(1,Math.round(payout(battle.tier,unit,()=>.5)*stage.coins*factor));
@@ -140,7 +146,7 @@ export function beginArmyRun(run) {
  const statsVersion=run.statsVersion??1;
  const tacticsVersion=run.tacticsVersion??1;
  const battle=configureTrilogy(makeArmyBattle(run.players,run.rivals,run.map,run.tier,seededRandom(run.seed),{previousMoves,statsVersion,tacticsVersion}),
-  run.chapter,run.seriesKey,run.rewardVersion??0);
+  run.chapter,run.seriesKey,run.rewardVersion??0,run.encounterVersion??0);
  battle.id=run.id;
  battle.frames=0;
  return battle;
@@ -157,7 +163,7 @@ export function replayArmy(run,frames,withdrawn,now) {
 }
 
 export async function startArmyBattle(args) {
- return (await gameCommand('army.begin',args,null)).result;
+ return (await gameCommand('army.begin',{...args,encounterVersion:armyEncounterVersion},null)).result;
 }
 export async function settleArmyBattle(battle) {
  const {wallet,result} = await gameCommand('army.finish',{id:battle.id,frames:battle.frames,withdrawn:battle.status==='retreated'});

@@ -1,5 +1,6 @@
 import {loadingMarkup} from './loading.js';
-import {armyChapters,armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,trilogyStageKeys,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
+import {armyChapters,armySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,trilogyStageKeys,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
+import {armySeriesPickerMarkup,createArmySeriesPicker} from './army-series-picker.js';
 import {stat} from './card-economy.js';
 import {difficulties,readCollection,pool} from './pack-engine.js';
 import {armyLimit,armySpeed,armyMaps,armyBackdrops,backdropSource,armyFrame,armyStats,mixedSquad,makeArmyBattle,stepArmy} from './army-battle.js';
@@ -28,7 +29,7 @@ const panDirections={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
 export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet,rewards}){
  let open=false,world=null,frame=0,readId=0,poolId=0;
  let inventory=[],deployment=[],sample=[],arena='foundry',tier=1,chapter=0,query='',ready=false,loaded=false,poolError=false,collectionError=false;
- let trilogy=armySeries[0],lastTrilogy=trilogy,seriesQuery='',starterOnly=false,seriesBackdrop=null,skirmishTier=1;
+ let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,seriesBackdrop=null,skirmishTier=1;
  let battle=null,phase='setup',countdown=0,accumulator=0,clock=0,renderAt=-1,previous=0,drag=null;
  let casts=[],bursts=[],recentMove='',nextMove=0,lastStats=-1,slotsStamp='',cueTime=new Map();
  let payoutState='',receipt=null,hovered=null,pinned=null,cursor=null,callouts=[];
@@ -59,9 +60,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<div data-army-mode-links></div>'+
   '<section class="army-trilogy" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
   '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button class="outline" data-army-act="series">Trilogies</button><button class="outline" data-army-act="skirmish">Skirmish</button></div></div>'+
-  '<div class="army-series-controls" data-army-series-controls><label>Find a trilogy<input type="search" data-army-series-search placeholder="Try Bloodbath or CraZy" maxlength="80"></label>'+
-  '<label>Choose a trilogy<select data-army-series-select></select></label><button class="outline" data-army-act="starters" aria-pressed="false" title="Show runs through Easy Demon">Starter trilogies</button></div>'+
-  '<div class="army-series-info" data-army-series-info></div><div class="army-chapters" data-army-chapters role="group" aria-label="Trilogy levels"></div></section>'+
+  '<div class="army-series-summary" data-army-series-controls><div class="army-series-info" data-army-series-info></div>'+
+  '<button type="button" class="outline army-series-open" data-army-act="browse-series" aria-haspopup="dialog">'+ico('list')+'Select trilogy'+ico('right')+'</button></div>'+
+  '<div class="army-chapters" data-army-chapters role="group" aria-label="Trilogy levels"></div></section>'+
   '<div class="army-layout"><section class="army-stage" aria-label="Army battlefield">'+
   '<div class="army-field" data-army-field tabindex="0" aria-label="3D battlefield. Drag or use WASD or the arrow keys to pan. Pinch or use plus and minus to zoom."><div class="army-field-head"><div><small data-army-chapter-name></small><h2 data-army-mapname></h2></div><span class="army-timer" data-army-time>0:00</span></div>'+
   '<div class="army-floaters" data-army-floaters aria-hidden="true"></div>'+
@@ -90,7 +91,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<div class="army-picker"><div class="army-panel-head"><h3 data-army-library>Available cards</h3>'+action('clear','Clear')+'</div>'+
   '<input type="search" data-army-search aria-label="Search available cards" placeholder="Name, tier or style…" maxlength="80">'+
   '<div class="army-roster" data-army-roster></div></div></div>'+
-  '<div class="army-stats" data-army-stats hidden><div class="army-panel-head"><h2>Field report</h2></div><div data-army-standing></div></div></aside></div>';
+  '<div class="army-stats" data-army-stats hidden><div class="army-panel-head"><h2>Field report</h2></div><div data-army-standing></div></div></aside></div>'+
+  armySeriesPickerMarkup;
  }
  function speaker(){
   const button=root.querySelector('[data-army-act="sound"]');
@@ -147,13 +149,6 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     '</small></span><span class="army-copy-count">'+'×'+limit(c)+'</span></button>';
   }).join('')+(filtered.length>64?'<p>Search to find more of your cards.</p>':'');
  }
- function listSeries(){
-  const selector=el('series-select'),filter=seriesQuery.toLowerCase().trim();
-  const results=armySeries.filter(s=>(!starterOnly||s.tier<=6)&&(!filter||[s.name,...s.stages.map(t=>t.name)].join(' ').toLowerCase().includes(filter)));
-  selector.innerHTML='<option value="">'+(results.length?'Choose from '+results.length+' trilogies':'No matching trilogies')+'</option>'+
-   results.map(series=>'<option value="'+series.key+'">'+enc(series.name)+'</option>').join('');
-  selector.value=results.includes(trilogy)?trilogy.key:'';
- }
  function chooseSeries(next){
   trilogy=next;
   if(next)lastTrilogy=next;
@@ -161,7 +156,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   tier=next?.stages[0].tier||skirmishTier;
   chapter=[2,1,0].find(i=>unlocked(getWallet(),i)&&!progress(getWallet(),i))??2;
   if(next)tier=currentChapter().tier;
-  listSeries();sound.play('select');chooseRivals();
+  sound.play('select');chooseRivals();
  }
  function chapterControls(){
   const wallet=getWallet(),chips=el('chapters'),mark=trilogy?wallet?.armySeries?.[trilogy.key]||0:wallet?.armyTrilogy?.[tier]||0;
@@ -171,8 +166,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   el('mode-title').textContent=trilogy?'Army Trilogies':'Army Skirmish';
   el('tier').textContent=trilogy?armySeries.length+' trios · '+clears+'/3 cleared':difficulties[tier]+' · '+clears+'/3 cleared';
   el('series-controls').hidden=!trilogy;
-  el('series-search').disabled=el('series-select').disabled=!setup;
-  for(const key of ['series','skirmish','starters'])root.querySelector('[data-army-act="'+key+'"]').disabled=!setup;
+  for(const key of ['series','skirmish','browse-series'])root.querySelector('[data-army-act="'+key+'"]').disabled=!setup;
   root.querySelector('[data-army-act="series"]').setAttribute('aria-pressed',String(!!trilogy));
   root.querySelector('[data-army-act="skirmish"]').setAttribute('aria-pressed',String(!trilogy));
   const bonus=trilogy&&seriesFinaleReward(trilogy);
@@ -286,6 +280,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function setPhase(next){
   phase=next;root.dataset.phase=next;
+  if(next!=='setup')seriesPicker.close();
   el('config').hidden=next!=='setup';el('stats').hidden=next==='setup';el('count').hidden=next!=='countdown'&&next!=='paused';
   el('field').dataset.phase=next;el('result').hidden=next!=='done';
   chapterControls();lootPreview();patchControl();updateHud(true);
@@ -617,9 +612,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    switch(button.dataset.armyAct){
     case 'series':if(!trilogy&&phase==='setup')chooseSeries(lastTrilogy);break;
     case 'skirmish':if(trilogy&&phase==='setup')chooseSeries(null);break;
-    case 'starters':
-     starterOnly=!starterOnly;
-     button.setAttribute('aria-pressed',String(starterOnly));listSeries();break;
+    case 'browse-series':
+     if(trilogy&&phase==='setup')seriesPicker.show(trilogy,button);
+     break;
     case 'sound':sound.toggle();speaker();break;
     case 'left':case 'right':case 'up':case 'down':case 'reset':case 'zoom-in':case 'zoom-out':cameraAction(button.dataset.armyAct);break;
     case 'start':start();break;
@@ -639,12 +634,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     case 'retry':message('');refreshCollection();chooseRivals();break;
    }
   });
-  root.addEventListener('input',e=>{if(e.target===el('search')){query=e.target.value;roster()}
-   else if(e.target===el('series-search')){seriesQuery=e.target.value;listSeries()}});
-  root.addEventListener('change',e=>{if(e.target===el('series-select')&&phase==='setup'){
-   const next=findArmySeries(e.target.value);
-   if(next&&next!==trilogy)chooseSeries(next);
-  }else if(e.target.id==='armyDifficulty'&&!trilogy){
+  root.addEventListener('input',e=>{if(e.target===el('search')){query=e.target.value;roster()}});
+  root.addEventListener('change',e=>{if(e.target.id==='armyDifficulty'&&!trilogy){
    tier=skirmishTier=Number(e.target.value);
    chapter=chapterUnlocked(getWallet(),tier,2)?2:chapterUnlocked(getWallet(),tier,1)?1:0;
    sound.play('select');chooseRivals();
@@ -671,9 +662,13 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(open===on)return;
   open=on;root.hidden=!on;
   if(!on){
-   cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop();return;
+   seriesPicker.close();cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop();return;
   }
-  if(!built){root.innerHTML=markup();bind();listSeries();built=true}
+  if(!built){
+   root.innerHTML=markup();bind();
+   seriesPicker=createArmySeriesPicker(el('series-picker'),{getWallet,onSelect:chooseSeries,coverSource,enc,money});
+   built=true;
+  }
   el('mode-links').innerHTML=battleNavigation('army',playerProgress(getWallet()?.playerXp).level);
   sound.preload();sound.preloadCombatSupport();speaker();world=createArmyWorld(el('field'),coverSource);
   if(world){
@@ -685,5 +680,5 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(phase==='setup'){slotsStamp='!';chooseRivals()}else if(battle)world?.prepare(battle.teams);
   refreshCollection();
  }
- return {show,refreshCollection,setWallet(){if(open){chapterControls();lootPreview()}}};
+ return {show,refreshCollection,setWallet(){if(open){chapterControls();lootPreview();seriesPicker.setWallet()}}};
 }
