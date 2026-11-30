@@ -1,10 +1,11 @@
 const storageKey='gdlb.audioLevels';
+const defaultPercent=50;
 const changes=new EventTarget();
 const valid=value=>Number.isInteger(value)&&value>=0&&value<=100;
 function readLevels(){
  let saved;
  try{saved=JSON.parse(localStorage.getItem(storageKey));}catch{}
- return {sfx:valid(saved?.sfx)?saved.sfx:100,music:valid(saved?.music)?saved.music:100};
+ return {sfx:valid(saved?.sfx)?saved.sfx:defaultPercent,music:valid(saved?.music)?saved.music:defaultPercent};
 }
 let levels=readLevels();
 export const audioPercent=channel=>levels[channel];

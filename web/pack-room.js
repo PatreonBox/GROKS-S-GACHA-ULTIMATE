@@ -651,8 +651,8 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
     chestScene.close();opening.bulk=true;drawChest(opening);
    }:undefined,
    onFlipAll:indices=>{
-    for(const item of hand)seenCards.add(item.drawIndex);
-    sound.playCardFaces(indices.map(i=>hand[i].row[6]));
+    for(const i of indices)seenCards.add(hand[i].drawIndex);
+    landBatch(hand[indices[0]]);
    },
    advance:()=>advanceChest(opening,false),
    onSkip:()=>advanceChest(opening,true)
@@ -686,6 +686,9 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  function pullCards(pull,packIndex=null){return orderedPull(pull,packIndex,rankedPool)}
  function landPull(item,index,pan){
   sound.land(item.row[6],item.tier,index,pan,item.bonus,item.row[10],item.difficultyPercent,item.row[0],item.finish);
+ }
+ function landBatch(rarest){
+  if(rarest)sound.playBatchReveal(rarest.row[6],rarest.tier,rarest.row[10]);
  }
  function playResultSound(last,best){
   if(!best)return;
@@ -825,8 +828,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
     const featured=hand.findIndex(automaticRevealTier);
     const finishQuick=()=>{
      if(!current())return;
-     const played=sound.playCardFaces(hand.filter((_,i)=>i!==featured).map(item=>item.row[6]));
-     if(!played&&featured===-1&&hand[0])landPull(hand[0],0,0);
+     landBatch(hand.find((_,i)=>i!==featured));
      finishHand();
     };
     if(featured!==-1){

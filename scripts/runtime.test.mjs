@@ -466,10 +466,11 @@ test('Gacha face and result audio uses the correct samples and reduced reveal vo
   sound.play('harder');
   await Promise.resolve();
   assert.equal(clips.at(-1),'/assets/audio/arcade-v3.mp3');
-  assert(sound.playCardFaces(['Normal','Easy Demon']));
-  sound.stopCardFaces();
-  t.mock.timers.tick(2500);
-  assert.deepEqual(clips.slice(paths.length),['/assets/audio/arcade-v3.mp3',paths[1]]);
+  const batchStart=clips.length;
+  sound.playBatchReveal('Extreme Demon',10,42);
+  assert.deepEqual(clips.slice(batchStart),[paths.at(-1)]);
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(clips.slice(batchStart),[paths.at(-1)]);
   assert.equal(gachaResultSound(Infinity),'gachaRegular');
   assert.equal(gachaResultSound(0),'gachaRegular');
   assert.equal(gachaResultSound(.02000001),'gachaGood');
@@ -1529,8 +1530,9 @@ test('private tester seats bind to verified Discord identities and rankings show
  }finally{sqlite.close();}
 });
 
-test('music and sound effects can be adjusted independently all the way to silence',()=>{
+test('music and sound effects default to 50% and can be adjusted independently all the way to silence',()=>{
  const original=[audioPercent('music'),audioPercent('sfx')];let events=0;
+ assert.deepEqual(original,[50,50]);
  const stop=onAudioLevels(()=>events++);
  try{
   setAudioPercent('sfx',25);setAudioPercent('music',0);
