@@ -251,7 +251,7 @@
 /* The portraits and the command rail keep their measurements through an entire turn. */
 .live-arena {
  --rail-width:clamp(208px,23vw,284px);
- --tile-width:clamp(98px,min(13.6vw,22dvh),170px);
+ --tile-width:var(--game-card-width);
  --tile-gap:clamp(8px,1.2vw,18px);
 }
 .live-arena .arena-mast,.live-arena .arena-grid{width:min(1280px,100%)}
@@ -282,17 +282,13 @@
 .live-arena .console-toolbar{grid-area:toolbar}
 .live-field .arena-view{padding:clamp(10px,2dvh,21px) clamp(10px,2.1vw,29px);gap:0}
 .live-field .arena-world{width:min(100%,calc(4 * var(--tile-width) + 3 * var(--tile-gap) + 26px))}
-.live-field .arena-world .formation{grid-template-columns:repeat(4,minmax(0,var(--tile-width)));gap:var(--tile-gap)}
+.live-field .arena-world .formation{grid-template-columns:repeat(4,var(--tile-width));gap:var(--tile-gap)}
 .live-field .battle-side h3{
  min-height:15px;margin:0 0 clamp(6px,1.25dvh,11px);padding-inline:5px;white-space:nowrap;
 }
 .live-field .battle-side h3 small{overflow:hidden;text-overflow:ellipsis}
 .live-field .arena-world .versus{height:clamp(26px,4.6dvh,37px);margin:clamp(7px,1.45dvh,13px) 0}
 .live-field .fighter.full-card{padding:5px}
-.live-field .full-card .combat-art{
- width:100%;height:auto;max-height:none;aspect-ratio:1.59;flex:none;
- box-shadow:0 0 0 1px #e9e9ff23;
-}
 .live-field .unit-cover{object-fit:cover;object-position:center}
 .live-field .full-card .battle-card-top{min-height:17px;margin:0 1px 4px}
 .live-field .battle-card-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -425,11 +421,9 @@
  .live-field .arena-world .versus span{padding-inline:4px;max-width:88%}
  .card-reaction{font-size:11px;padding:2px 4px}
 }
-@media(max-width:640px) and (orientation:portrait){
- .live-arena{--tile-width:clamp(76px,min(28.2vw,16dvh),138px)}
+@media(max-width:650px) and (orientation:portrait){
  .live-field .arena-world{width:min(100%,calc(2 * var(--tile-width) + var(--tile-gap) + 8px))}
- .live-field .arena-world .formation{grid-template-columns:repeat(2,minmax(0,var(--tile-width)))}
- .live-field .full-card .combat-art{aspect-ratio:1.73}
+ .live-field .arena-world .formation{grid-template-columns:repeat(2,var(--tile-width))}
  .live-field .full-card .fighter-data{padding-top:3px}
  .live-field .fighter-numbers{display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
  .live-field .fighter-data strong{font-size:13px}
@@ -448,7 +442,7 @@
  .live-field .fighter-numbers small{font-size:8px}
 }
 @media(max-height:480px) and (orientation:landscape){
- .live-arena{--rail-width:clamp(144px,24vw,208px);--tile-width:clamp(75px,22.5dvh,108px)}
+ .live-arena{--rail-width:clamp(144px,24vw,208px)}
  .live-arena .arena-grid{gap:4px}
  .live-arena :is(.live-intent,.arena-closed){height:40px}
  .live-arena .arena-mast :is(a.outline,button),.live-arena .console-toolbar .outline{min-height:26px;padding-block:3px}
@@ -458,7 +452,6 @@
  .live-field .arena-world .versus span{padding-block:2px}
  .live-field .battle-side h3{min-height:12px;margin-bottom:5px;line-height:1}
  .live-field .fighter.full-card{padding:3px}
- .live-field .full-card .combat-art{aspect-ratio:1.8}
  .live-field .full-card .battle-card-top{min-height:12px;margin-bottom:2px}
  .live-field .full-card .fighter-data{padding:2px 1px 0}
  .live-field .fighter-data strong{margin-bottom:2px;font-size:12px}

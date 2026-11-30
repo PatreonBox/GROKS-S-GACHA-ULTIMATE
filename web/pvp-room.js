@@ -30,8 +30,8 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
    '<span class="game-card-rank">'+rank+'</span></span>'+
    '<span class="pvp-card-details game-card-copy"><strong class="game-card-name" title="'+enc(c.name)+'">'+enc(c.name)+'</strong>'+
    (c.creator?'<span class="game-card-byline">by '+enc(c.creator)+'</span>':'')+
-   '<small class="game-card-stats" title="'+number(c.maxHp)+' HP · '+number(c.attack)+' ATK">'+stat(c.maxHp)+' HP · '+stat(c.attack)+' ATK</small>'+
-   (c.loan?'<small class="pvp-loan">Starter loan</small>':'')+'</span></div>';
+   (c.loan?'<small class="pvp-loan">Starter loan</small>':'')+
+   '<span class="game-card-stats" title="'+number(c.maxHp)+' HP · '+number(c.attack)+' ATK"><span>'+stat(c.maxHp)+' HP</span><span>'+stat(c.attack)+' ATK</span></span></span></div>';
  }
  function standing(stats){
   const rank=arenaRank(stats.elo),next=arenaRanks[arenaRanks.indexOf(rank)+1],end=next?.start??eloCap;

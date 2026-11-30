@@ -168,7 +168,6 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  }
  function renderPage(){
   const offset=page*pageSize,visible=cards.slice(offset,offset+pageSize);
-  grid.style.setProperty('--cards',String(bulk?Math.min(5,visible.length):visible.length));
   grid.innerHTML=visible.map((item,i)=>cardMarkup(item,offset+i,flipped.has(offset+i))).join('');
   for(const preview of grid.querySelectorAll('.chest-card-front>button')){
    const art=document.createElement('article');

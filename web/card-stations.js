@@ -57,7 +57,7 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
    if(el.dataset.category!==undefined){category=+el.dataset.category;page=0;render();return}
    if(el.dataset.leaf){page+=+el.dataset.leaf;area.querySelector('.discovered-list').innerHTML=entries();return}
    if(el.dataset.card&&current==='vault'){
-    const owned=own.get(Number(el.dataset.card));if(owned)openLevel(owned.row);return;
+    const owned=own.get(Number(el.dataset.card));if(owned)openLevel(owned.row,{serials:owned.serials});return;
    }
    if(el.dataset.inspectLevel){
     const id=Number(el.dataset.inspectLevel),r=own.get(id)?.row||pools[category].find(x=>x[0]===id);

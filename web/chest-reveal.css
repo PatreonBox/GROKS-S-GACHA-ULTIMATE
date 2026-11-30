@@ -44,7 +44,16 @@ dialog.chest-reveal{
 .chest-hint{margin:0 0 clamp(12px,2.4vh,26px);font-size:clamp(.91rem,2.1vw,1.15rem);font-weight:750;text-shadow:0 2px 10px #01040d;opacity:0;transition:opacity .25s ease}
 .chest-reveal[data-phase="cards"] .chest-hint{opacity:1}
 .chest-reveal[data-complete] .chest-hint{min-height:1.4em}
-.chest-cards{display:grid;grid-template-columns:repeat(var(--cards),minmax(0,1fr));grid-auto-rows:1fr;gap:clamp(7px,1.36vw,18px);perspective:1100px}
+.chest-cards{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,var(--game-card-width));
+ grid-auto-rows:var(--game-card-height);
+ justify-content:center;
+ gap:var(--game-card-gap);
+ width:min(100%,calc(5 * var(--game-card-width) + 4 * var(--game-card-gap)));
+ margin-inline:auto;
+ perspective:1100px;
+}
 .chest-reveal[data-bulk] .chest-head{padding-bottom:10px}
 .chest-pages{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}
 .chest-pages button{min-height:35px;padding:5px 10px}
@@ -64,7 +73,7 @@ dialog.chest-reveal{
 .chest-card-back{
  --back-metal:color-mix(in srgb,var(--chest-plate) 75%,#414962);
  --back-halo:color-mix(in srgb,var(--chest-accent) 29%,var(--chest-wall));
- position:relative;align-self:stretch;aspect-ratio:var(--game-card-ratio);display:grid;place-items:center;padding:0;
+ position:relative;height:var(--game-card-height);display:grid;place-items:center;padding:0;
  cursor:pointer;color:#eaf3ff;border:1px solid var(--back-metal);
  transform:translateZ(.75px);box-shadow:0 15px 26px #05091296,inset 0 0 31px #111425;
  transition:filter .2s,box-shadow .2s;
@@ -84,7 +93,6 @@ dialog.chest-reveal{
 .chest-card-front{display:grid;transform:rotateY(180deg) translateZ(.75px)}
 .chest-card-front .level-card{width:100%;border-radius:inherit}
 .chest-card-front .level-card:hover{transform:none}
-.chest-card-front .level-card>strong{overflow-wrap:anywhere}
 .chest-actions{
  grid-row:3;align-items:center;align-self:end;gap:9px;padding:clamp(12px,3.1vw,32px);
  padding-bottom:max(clamp(12px,3.1vw,32px),env(safe-area-inset-bottom));
@@ -144,14 +152,8 @@ dialog.chest-reveal{
 }
 .chest-reveal[data-rarity="apex"] .chest-fallback-key::after{background:linear-gradient(128deg,#ffe994,#ff9abb,#ce9dff,#7cf5f3)}
 @keyframes chest-cave-transition{0%,20%,100%{background-color:transparent}55%{background-color:#05040bea}}
-@media(max-width:800px){
- .chest-cards{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,540px);margin-inline:auto}
-}
 @media(max-width:510px){
  .chest-card-back{--back-inner-radius:5px}
- :is(.chest-card-front,.rare-front[data-chest-layout]) .level-card{padding:3px 3px 6px}
- :is(.chest-card-front,.rare-front[data-chest-layout]) .level-card>strong{font-size:.75rem;line-height:1.06}
- :is(.chest-card-front,.rare-front[data-chest-layout]) :is(.level-card>small,.card-type){font-size:.61rem}
  .chest-count{font-size:.72rem}
 }
 @media(max-width:365px){.chest-buttons :is(.outline,.primary){padding-inline:7px;font-size:.78rem}.chest-buttons{gap:4px}}

@@ -8,14 +8,12 @@ import {frameRank,frameTint} from './card-frame.js';
 import {playRareReveal,prepareRareReveal,revealTier} from './rare-reveal.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {antimatterPercent,holoPercent,bestFinish,finishClass,finishLabels} from './card-finishes.js';
-import {serialBadge} from './card-serials.js';
 import {findRemix} from './remixes.js';
 import {createArmyRoom} from './army-room.js';
 import {createBattleRoom} from './battle-room.js';
 import {packArt,cardFace,wrapper,bindTurntable} from './pack-model.js';
 import {gachaResultSound,revealSpacing} from './pack-sound.js';
 
-import {skillsFor,trainingLabel} from './card-skills.js';
 import {statsFor} from './battle-engine.js';
 import {createCubeShop} from './cube-shop.js';
 import {cubeCatalog,ownsCube} from './cube-catalog.js';
@@ -512,26 +510,40 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials}={}){
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const art=coverSource(id),shownFinish=copies?bestFinish({holoCopies,antimatterCopies}):finish;
-  const special=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
-  const trained=wallet?.training?.[id],combat=copies?statsFor(row,trained):null;
-  const caption=copies?'<span class="binder-combat">'+enc(skillsFor(row).signatureName)+'<small>Lvl '+combat.level+' · '+stat(combat.maxHp)+' HP · '+stat(combat.attack)+' ATK</small>'+
-   (trained?'<small>+'+stat(combat.hpGain)+' HP · +'+stat(combat.attackGain)+' ATK</small><small>'+trainingLabel(combat.training)+'</small>':'')+'</span>':'';
+  const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
+  const combat=copies?statsFor(row,wallet?.training?.[id]):null;
+  const stats=combat?'<span class="game-card-stats" title="'+number(combat.maxHp)+' HP · '+number(combat.attack)+' ATK">'+
+   '<span>'+stat(combat.maxHp)+' HP</span><span>'+stat(combat.attack)+' ATK</span></span>':'';
   const rank=frameRank(diff,row[10],row[7],row[8]==='Platformer');
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
    (antimatter?'<span class="antimatter-label">◈ Antimatter'+(antimatterCopies?' ×'+antimatterCopies:'')+'</span>':'')+
    (holo?'<span class="holo-label">✧ Holo'+(holoCopies?' ×'+holoCopies:'')+'</span>':'')+'</span>':'';
+  const flags=(copies?'<span class="card-copies">×'+copies+'</span>':'')+
+   (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
+   (fresh?'<span class="new-chip">✦ New</span>':'')+
+   (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">♫</span>':'');
+  const oddsValue=drawChance?.percent>0?rarityValue(drawChance):drawChance?.percent===0?'Unavailable':'';
+  const oddsLabel=drawChance?.percent>0?rarityLabel(drawChance)+' · '+oddsValue:oddsValue?'Unavailable from this pack':'';
+  const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+enc(oddsValue)+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row);
-  const editions=serials?Object.entries(finishLabels).map(([key,label])=>serialBadge(serials[key],label)).join(''):serialBadge(serial);
-  return '<button class="level-card game-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+(bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'" data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
+  const edition=serial||serials?.[shownFinish]?.[0];
+  const cardLevel=combat?'<small class="game-card-level">Lv '+combat.level+'</small>':
+   edition?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':'';
+  return '<button type="button" class="level-card game-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
+   (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+
+   ' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
    '<span class="card-type game-card-type">'+faceIcon(diff)+'<span>'+enc(diff)+'</span></span>'+
    '<span class="card-art game-card-art"><img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" loading="'+(deal?'eager':'lazy')+'" src="'+enc(art)+'" data-id="'+id+'" alt="">'+
-   '<span class="card-stats game-card-rank">'+rank+'</span>'+finishes+(bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+(copies?'<span class="card-copies">×'+copies+'</span>':'')+'</span>'+
-   '<strong class="game-card-name" title="'+enc(title)+'">'+enc(title)+'</strong><small class="game-card-byline">'+enc(byline)+'</small>'+rarityBadge(rarity)+editions+caption+
-   (drawChance&&drawChance.percent!==null?'<small class="draw-chance">'+(drawChance.percent>0?
-    '<span>'+enc(rarityLabel(drawChance))+'</span> <b>'+rarityValue(drawChance)+'</b>':
-    drawChance.percent===0?'Unavailable from this pack':'')+'</small>':'')+
-   (special?'<span class="remix-stamp">♫ '+enc(special.mark)+'</span>':'')+(fresh?'<span class="new-chip">✦ NEW</span>':'')+'</button>';
+   '<span class="card-stats game-card-rank">'+rank+'</span>'+finishes+(flags?'<span class="game-card-flags">'+flags+'</span>':'')+'</span>'+
+   '<span class="game-card-copy"><strong class="game-card-name" title="'+enc(title)+'">'+enc(title)+'</strong>'+
+   (combat&&odds?odds:'<small class="game-card-byline" title="'+enc(byline)+'">'+enc(byline)+'</small>')+
+   '<span class="game-card-meta">'+rarityBadge(rarity)+cardLevel+'</span>'+
+   (stats||odds)+'</span></button>';
+ }
+ function inspectCard(button,row,serials){
+  sound.play('inspect');
+  openLevel(row,{serials,serial:Number(button.dataset.serial),odds:button.querySelector('.game-card-odds')?.title});
  }
  function observeArt(parent){
   for(const img of parent.querySelectorAll('img.scene-shot'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
@@ -919,7 +931,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(e.target.closest('[data-skip]')){progress(true);return}
   if(e.target.closest('[data-tear]')){peel();return}
   if(e.target.closest('[data-next]')){progress(false);return}
-  const btn=e.target.closest('[data-card]');if(btn&&stage!=='dealing'){const row=run?.rows.find(r=>r[0]===Number(btn.dataset.card));if(row){sound.play('inspect');openLevel(row)}}
+  const btn=e.target.closest('[data-card]');if(btn&&stage!=='dealing'){const row=run?.rows.find(r=>r[0]===Number(btn.dataset.card));if(row)inspectCard(btn,row)}
  };
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -939,7 +951,11 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    return;
   }
   if(b.dataset.binder){sound.play('select');collectionPage+=Number(b.dataset.binder);binder();return}
-  if(b.dataset.card&&view!=='vault'){const id=Number(b.dataset.card),row=view==='results'?wallet?.lastPull?.rows.find(r=>r[0]===id):cards.find(c=>c.id===id)?.row;if(row){sound.play('inspect');openLevel(row)}}
+  if(b.dataset.card&&view!=='vault'){
+   const id=Number(b.dataset.card),owned=view==='collection'?cards.find(c=>c.id===id):null;
+   const row=owned?.row||(view==='results'?wallet?.lastPull?.rows.find(r=>r[0]===id):null);
+   if(row)inspectCard(b,row,owned?.serials);
+  }
  });
  if(initialWallet)applyWallet(initialWallet);
  if(document.hidden)sync();else checkpointMine(true);

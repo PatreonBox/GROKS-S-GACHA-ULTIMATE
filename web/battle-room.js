@@ -229,9 +229,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   return '<button class="squad-slot game-card" data-edit style="--unit:'+colors[s.tier]+'">'+
    '<span class="game-card-type"><img src="'+face(r[6])+'" alt=""><span>'+enc(r[6])+'</span></span>'+
    '<span class="game-card-art">'+art(c.id,r[6])+'<small class="game-card-rank">'+rank+'</small></span>'+
-   '<strong class="game-card-name" title="'+enc(r[1])+'">'+enc(r[1])+'</strong>'+
+   '<span class="game-card-copy"><strong class="game-card-name" title="'+enc(r[1])+'">'+enc(r[1])+'</strong>'+
    (r[2]?'<span class="game-card-byline">by '+enc(r[2])+'</span>':'')+
-   '<b class="game-card-stats">'+(healthy(c.id)?stat(s.maxHp)+' HP · '+stat(s.attack)+' ATK':'Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span>')+'</b></button>';
+   '<span class="game-card-stats">'+(healthy(c.id)?'<span>'+stat(s.maxHp)+' HP</span><span>'+stat(s.attack)+' ATK</span>':
+    'Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span>')+'</span></span></button>';
  }
  function rosterList(){
   const needle=search.trim().toLowerCase(),matches=owned.filter(c=>!needle||[c.row[1],c.row[6],c.id].join(' ').toLowerCase().includes(needle));

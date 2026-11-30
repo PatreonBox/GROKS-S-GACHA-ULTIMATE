@@ -15,7 +15,6 @@
 .pvp-match-view::backdrop { background:#101420 }
 body:has(.pvp-match-view[open]) { overflow:hidden }
 .pvp-match-view .pvp-live {
- --tile-width:clamp(89px,min(13.4vw,20dvh),168px);
  box-sizing:border-box;
  position:relative;
  background:
@@ -82,27 +81,27 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
 .pvp-match-view .orders-head button svg { width:1.1rem;height:1.1rem }
 @media(max-width:650px) and (orientation:portrait) {
  .pvp-live.live-arena {
-  --tile-width:clamp(58px,21.5vw,130px);
+  --rail-width:clamp(100px,27vw,144px);
   --tile-gap:clamp(4px,1.35vw,9px);
   padding-inline:max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right));
  }
  .pvp-live.live-arena .arena-grid {
-  grid-template:"intent" auto "field" minmax(0,1fr) "commands" auto "toolbar" auto / minmax(0,1fr);
   gap:6px;
   min-height:0;
  }
+ .pvp-live.live-arena:has(.pvp-match-result) .arena-grid {
+  grid-template:"intent" auto "field" minmax(0,1fr) "commands" auto "toolbar" auto / minmax(0,1fr);
+ }
  .pvp-live.live-arena .live-intent { min-height:42px;height:auto;padding:5px 8px }
  .pvp-live .intent-copy>span { display:none }
- .pvp-live .pvp-command-status { font-size:.73rem }
+ .pvp-live .pvp-command-status { font-size:.73rem;margin:.3rem 0 }
  .pvp-live .intent-answer .pvp-clock { font-size:.7rem }
  .pvp-live .pvp-clock b { font-size:1.3rem }
- .pvp-live .live-field .arena-world { width:min(100%,calc(4 * var(--tile-width) + 3 * var(--tile-gap) + 8px)) }
- .pvp-live .live-field .arena-world .formation { grid-template-columns:repeat(4,minmax(0,var(--tile-width)));gap:var(--tile-gap) }
  .pvp-live .live-field .fighter-data strong { font-size:clamp(9px,2.85vw,15px) }
  .pvp-live .live-field .status-ribbon { font-size:8px;padding:1px 2px }
  .pvp-live .live-field .fighter-numbers small { font-size:clamp(8px,2vw,10px) }
  .pvp-live .live-field .combat-badge { font-size:clamp(6px,1.7vw,9px) }
- .pvp-live.live-arena .command-rack { grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto }
+ .pvp-live.live-arena .command-rack { grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(52px,1fr)) }
  .pvp-live.live-arena .console-move { min-height:59px }
  .pvp-live.live-arena .console-move strong { font-size:clamp(13px,3.6vw,17px);overflow-wrap:anywhere }
  .pvp-live .console-toolbar { gap:4px }
@@ -126,7 +125,6 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
 }
 @media(prefers-reduced-motion:reduce) { .pvp-sync-dots i { animation:none } }
 @media(max-height:550px) and (orientation:landscape) {
- .pvp-match-view .pvp-live { --tile-width:clamp(62px,18dvh,108px) }
  .pvp-live.live-arena .command-rack { grid-template-rows:repeat(3,minmax(37px,1fr)) }
  .pvp-live .pvp-match-result { gap:.25rem }
  .pvp-match-result>.pvp-trophy { width:2.1rem;height:1.9rem }
@@ -135,6 +133,5 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
  .pvp-live .live-field .arena-view { padding-block:5px }
  .pvp-live .live-field .arena-world .versus { height:19px;min-height:19px;margin-block:4px }
  .pvp-live .live-field .battle-side h3 { margin-bottom:3px }
- .pvp-live .live-field .full-card .combat-art { aspect-ratio:2.3 }
  .pvp-live .live-field .fighter-data strong { font-size:11px }
 }

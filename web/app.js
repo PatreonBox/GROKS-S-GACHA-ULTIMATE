@@ -2,6 +2,9 @@ import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {readWallet,pool as cardPool,difficulties as cardTiers} from './pack-engine.js';
 import {statsFor} from './battle-engine.js';
 import {cardMoveDetails} from './card-move-details.js';
+import {trainingLabel} from './card-skills.js';
+import {serialBadge} from './card-serials.js';
+import {finishLabels} from './card-finishes.js';
 import {stat as cardNum} from './card-economy.js';
 import {ico,ratingLabel,ratingIcon} from './icons.js';
 import {createPackRoom} from './pack-room.js';
@@ -299,10 +302,10 @@ async function loadPage(){
 }
 function navigate(section){const hash='#'+section;if(location.hash===hash){setSection(section)}else location.hash=hash}
 const dlg=$('dialog');function openModal(){if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
-function showDetails(id,uuid){
+function showDetails(id,uuid,cardInfo){
  const d=(uuid&&demonRecords.find(x=>x.uuid===uuid))||rankRows.get(id)||seed.podium.find(x=>x.id===id)||seed.featured.find(x=>x.row[0]===id)?.rank;
  const r=(isTierList()&&current.find(row=>row[0]===id&&row[15]))||rowMap.get(id)||saved.get(id)||(d&&fromDemon(d));if(!r)return;storeRows([r]);currentDetails=r;
- if(r[6]===impossibleCategory){showSecretDetails(r);return}
+ if(r[6]===impossibleCategory){showSecretDetails(r,cardInfo);return}
  const demonSlug=String(r[6]).toLowerCase().split(' ')[0];
  const tierLevel=r[6]===tierNames[demonSlug]+' Demon'&&demonSlug!=='extreme';
  const meta=r[15]?seed.demonTiers[r[15]]:tierLevel?seed.demonTiers[demonSlug]:null;
@@ -310,7 +313,7 @@ function showDetails(id,uuid){
   loadTier(demonSlug).then(rows=>{
    if(!dlg.open||currentDetails!==r)return;
    const match=rows.find(item=>item[0]===id);
-   if(match){rowMap.set(id,[...r.slice(0,11),...match.slice(11)]);showDetails(id,uuid)}
+   if(match){rowMap.set(id,[...r.slice(0,11),...match.slice(11)]);showDetails(id,uuid,cardInfo)}
   }).catch(()=>{});
  }
  const stats=[['Downloads',num(r[4])],['Likes',num(r[5])],[r[8]==='Platformer'?'Moons':'Stars',num(r[7])],['Length',r[8]||'—'],['Level ID',r[0]]];
@@ -322,20 +325,24 @@ function showDetails(id,uuid){
  else if(tierLevel||r[15])stats.push(['GDDL tier',r[11]!=null?formatRating(r[11]):'Unscored']);
  if(meta?.rankSource&&r[12]>0)stats.push([meta.rankSource+' rank','#'+num(r[12])]);
  $('detail').innerHTML='<div class="detail-cover">'+cover(id,true)+'</div><div class="modalbody"><div class="sectionline"><span></span>LEVEL DETAILS</div><h2 id="modalTitle">'+esc(r[1])+'</h2><div class="modalmeta">'+badge(r[6])+(cardTiers.includes(r[6])?rarityBadge(cardRarity(r)):'')+'<span>by '+esc(author(r))+'</span></div>'+(r[14]?'<p class="rank-note">'+esc(r[14])+'</p>':'')+'<div class="stats">'+stats.map(([k,v])=>'<div class="stat"><small>'+k+'</small><strong>'+(k==='Stars'||k==='Moons'?ratingLabel(r[7],k==='Moons'):esc(v))+'</strong></div>').join('')+'</div>'+(d?.tags?.length?'<div class="tags">'+d.tags.slice(0,8).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':'')+'<div class="detailactions"><button class="primary" id="copyId">'+ico('copy')+'Copy level ID</button><button class="outline" data-save="'+id+'"></button><a class="outline" href="https://history.geometrydash.eu/level/'+id+'" target="_blank" rel="noopener">GDHistory '+ico('external')+'</a>'+(meta?.rankUrl&&r[12]>0?'<a class="outline" href="'+esc(meta.rankUrl)+'" target="_blank" rel="noopener">'+esc(meta.rankSource)+' '+ico('external')+'</a>':'')+(r[13]?'<a class="outline" href="https://www.youtube.com/watch?v='+esc(r[13])+'" target="_blank" rel="noopener">Watch verification '+ico('external')+'</a>':'')+'</div></div>';refreshSaves();openModal();
- if(cardTiers.includes(r[6]))levelBattleDetails(r);
+ if(cardTiers.includes(r[6]))levelBattleDetails(r,cardInfo);
  $('copyId').onclick=async()=>{try{await navigator.clipboard.writeText(String(id));$('copyId').innerHTML=ico('check')+'Copied'}catch{$('copyId').textContent='Level ID '+id}}
 }
-function levelBattleDetails(row){
+function levelBattleDetails(row,{serials,serial,odds}={}){
  const id=row[0],detail=$('detail'),panel=document.createElement('div');
  detail.querySelector('.detailactions').before(panel);
  levelMarketDetails(detail,id);
+ const editions=serials?Object.entries(finishLabels).map(([key,label])=>serialBadge(serials[key],label)).join(''):serialBadge(serial);
  function draw(card,training){
   const base=statsFor(card),s=statsFor(card,training);
   const bonus=(base,gain,level)=>cardNum(base)+' base · +'+cardNum(gain)+' trained'+(level?' · +'+cardNum(level)+' leveled':'');
   panel.innerHTML='<section class="level-combat-stats"><h3>Battle stats'+(s.stage&&card[10]?' · '+esc(s.stage):'')+'</h3>'+
    '<p>'+esc(s.role)+' · Card Level '+s.level+'</p><div><span>HP <b>'+cardNum(s.maxHp)+'</b><small>'+bonus(base.maxHp,s.hpGain,s.levelHp)+
    '</small></span><span>Attack <b>'+cardNum(s.attack)+'</b><small>'+bonus(base.attack,s.attackGain,s.levelAttack)+'</small></span></div>'+
-   (s.stage?'<p class="stat-ceiling">Maximum · '+cardNum(s.hpCap)+' HP · '+cardNum(s.attackCap)+' ATK</p>':'')+'</section>'+
+   (s.stage?'<p class="stat-ceiling">Maximum · '+cardNum(s.hpCap)+' HP · '+cardNum(s.attackCap)+' ATK</p>':'')+
+   (training?'<p>'+trainingLabel(s.training)+'</p>':'')+
+   (odds?'<p class="card-detail-odds">'+esc(odds)+'</p>':'')+
+   (editions?'<div class="card-detail-editions">'+editions+'</div>':'')+'</section>'+
    cardMoveDetails({...s,id,name:card[1]},esc);
  }
  draw(row);
@@ -346,7 +353,7 @@ function levelBattleDetails(row){
   if(canonical!==row||training)draw(canonical,training);
  });
 }
-function showSecretDetails(row){
+function showSecretDetails(row,cardInfo){
  const id=row[0],gdId=row[16];
  $('detail').innerHTML='<div class="detail-cover"><img class="shot" src="'+impossibleCover(id)+'" alt=""></div><div class="modalbody secret-detail">'+
   '<div class="sectionline"><span></span>SECRET VAULT · ILL #'+row[10]+'</div><h2 id="modalTitle">'+esc(row[1])+'</h2>'+
@@ -354,7 +361,7 @@ function showSecretDetails(row){
   '<div class="detailactions"><a class="outline" href="https://impossiblelevels.com/" target="_blank" rel="noopener">Impossible Levels List '+ico('external')+'</a>'+
   (gdId?'<a class="outline" href="https://history.geometrydash.eu/level/'+gdId+'" target="_blank" rel="noopener">Level ID '+gdId+' '+ico('external')+'</a>':'')+'</div></div>';
  openModal();
- levelBattleDetails(row);
+ levelBattleDetails(row,cardInfo);
 }
 function about(){currentDetails=null;$('detail').innerHTML='<div class="modalbody aboutbody"><h2 id="modalTitle">About the rankings</h2><h3>Level leaderboard</h3><p>The live board searches GDHistory’s archive across all difficulties. Deleted entries are filtered out. A rank is the position in your current sort and filters. Downloads and likes are counts observed by the archive.</p><h3>Star levels</h3><p>The six lists collect classic rated levels from the archive. The default order uses play-tested tiers from the <a class="sourcelink" href="'+esc(seed.starSources.tiers)+'" target="_blank" rel="noopener">Underrated Non-Demons List</a>. Higher tiers come first. Levels in the same tier share a rank and appear alphabetically. Unranked levels follow. The selection prioritizes documented levels and includes popular levels at each star value.</p><p>The <a class="sourcelink" href="'+esc(seed.starSources.harder)+'" target="_blank" rel="noopener">Hardest Harders</a> and <a class="sourcelink" href="'+esc(seed.starSources.insane)+'" target="_blank" rel="noopener">Hardest Insanes</a> sorts show published positions for matching versions. Checked on '+seed.starDate+'.</p><h3>Demon lists</h3><p>Easy, Medium, Hard and Insane each have a full catalogue, including classic and platformer levels. The GDDL difficulty sort uses community average tiers, highest first. Entries awaiting a score follow the scored levels. Choose a community list under the sort menu for its top 150. A level’s in-game difficulty can differ from the list that ranks it. The four catalogues were checked on '+seed.demonTierDate+'.</p><h3>Extreme Demons</h3><p>AREDL ranks rated Extreme Demons by difficulty. Main-list ranks are preserved when filtering. Two-player variants have separate list entries.</p><h3>Thumbnails and availability</h3><p>Images come from the Level Thumbnails community, AREDL, and linked verification videos. A level without a submitted image shows “No thumbnail.”</p><h3>Gacha</h3><p>Each card rolls its difficulty first and draws a level within it. Higher-ranked Extreme Demons have lower individual odds. Each pack has its own difficulty odds, and your player level determines which difficulties are unlocked. The pack shop shows your odds with your current Luck. At maximum pack Luck each card gets the better of two difficulty rolls. The card index and merge station award gems. Every drawn card has an independent 2% holo chance. Online saves keep your coins, gems, upgrades and cards on the server. A browser with an older local save offers a one-time transfer. The pack room uses edited paper, coin and arcade recordings from <a class="sourcelink" href="https://mixkit.co/free-sound-effects/" target="_blank" rel="noopener">Mixkit</a> under its <a class="sourcelink" href="https://mixkit.co/license/modal/sfxFree/" target="_blank" rel="noopener">Sound Effects Free License</a>. Pack icons, the gem and the gold secret coin use Geometry Dash artwork from <a class="sourcelink" href="https://github.com/tzt345/GDBrowser" target="_blank" rel="noopener">GDBrowser</a>.</p><h3>Backup index</h3><p>If the archive is unavailable, you can browse '+num(seed.indexed)+' indexed levels. This collection combines 2024–2026 releases with records refreshed on '+sourceDate+'. Saved levels stay in this browser.</p><p><a class="sourcelink" target="_blank" rel="noopener" href="https://history.geometrydash.eu/">GDHistory</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://aredl.net/">AREDL</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://gdladder.com/">GD Demon Ladder</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://levelthumbs.prevter.me/">Level Thumbnails</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://huggingface.co/datasets/yusp48/geometry-dash-levels">Level dataset</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://github.com/jozsefsallai/GDBrowser">Difficulty icons</a></p></div>';openModal()}
 $('close').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}});
@@ -403,7 +410,7 @@ async function start(){
   arcade=createPackRoom({
    sound,rewards:rewardFlights,initialWallet:session.wallet,
    localCover:id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'',
-   openLevel:row=>{storeRows([row]);showDetails(row[0])},
+   openLevel:(row,cardInfo)=>{storeRows([row]);showDetails(row[0],undefined,cardInfo)},
    announce,onGuide:guides.select,
   });
   await Promise.race([cardRanks,new Promise(resolve=>setTimeout(resolve,1500))]);

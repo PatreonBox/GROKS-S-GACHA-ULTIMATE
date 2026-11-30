@@ -13,15 +13,14 @@
  content:"";position:absolute;top:50%;height:2px;width:65%;left:17.5%;z-index:-1;
  background:linear-gradient(90deg,transparent,#82ead68a 32% 68%,transparent);box-shadow:0 0 12px #7ce5c63d;
 }
-.fusion-pair-print{width:clamp(94px,19vw,144px);min-width:0;position:relative}
+.fusion-pair-print{min-width:0;position:relative}
 .fusion-pair-left{transform:rotateY(13deg) rotateZ(-7deg)}.fusion-pair-right{transform:rotateY(-13deg) rotateZ(7deg)}
 .fusion-pair-joint{
  width:29px;height:29px;display:grid;place-items:center;flex:none;border-radius:6px;color:#baf5e6;
  font:800 23px/1 Cond,sans-serif;background:#18312f;border:1px solid #85cabc;box-shadow:0 0 15px #8eeac233;
 }
-.fusion-pair-print>.level-card,.fusion-theatre .level-card{width:100%;height:100%;margin:0;cursor:default}
+.fusion-pair-print>.level-card,.fusion-theatre .level-card{margin:0;cursor:default}
 .fusion-pair-print>.level-card:hover,.fusion-theatre .level-card:hover{transform:none}
-.fusion-pair-print>.level-card{min-height:clamp(140px,21vw,190px)}
 .fusion-pair-print .card-type,.fusion-theatre .card-type{align-items:center}
 .fusion-pair-print .card-type .p-face,.fusion-theatre .card-type .p-face{position:static;width:17px;height:17px;margin:0;transform:none;filter:none}
 
