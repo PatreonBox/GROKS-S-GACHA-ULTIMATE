@@ -47,7 +47,6 @@ const kitAdditions=[
  ['483','Mythic','extreme-apex-index']
 ];
 const kitFace=kit=>'/cube-faces/kit-'+kit+'.webp';
-const swappedArt={'240':'459','459':'240'};
 const previousAchievements={'232':'army-one:2'};
 
 export const cubeCatalog=[
@@ -55,9 +54,8 @@ export const cubeCatalog=[
 ].map(([id,number,rarity,requirement,color=neutralCubeColors.primary])=>{
  const price=typeof requirement==='number'?requirement:0;
  const achievementId=typeof requirement==='string'?requirement:null;
- const kit=swappedArt[number]??number;
- return {id,number,kit,name:'Cube #'+number,rarity,price,achievementId,
-  unlock:price?'mana':achievementId?'achievement':'starter',color,icon:kitFace(kit),
+ return {id,number,kit:number,name:'Cube #'+number,rarity,price,achievementId,
+  unlock:price?'mana':achievementId?'achievement':'starter',color,icon:kitFace(number),
   purchaseXp:price?6+Math.floor(4*Math.log10(price*10)):0};
 });
 

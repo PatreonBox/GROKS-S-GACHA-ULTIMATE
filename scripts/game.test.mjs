@@ -342,10 +342,10 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
  assert.equal(stock.length,53);
  assert.equal(new Set(stock.map(cube=>cube.id)).size,stock.length);
  assert.equal(new Set(stock.map(cube=>cube.kit)).size,stock.length);
- assert(stock.every(cube=>cube.name==='Cube #'+cube.number));
- const bunny=stock.find(cube=>cube.id==='170'),skull=stock.find(cube=>cube.id==='459');
- assert.deepEqual([bunny.name,bunny.kit,bunny.icon],['Cube #240','459','/cube-faces/kit-459.webp']);
- assert.deepEqual([skull.name,skull.kit,skull.icon],['Cube #459','240','/cube-faces/kit-240.webp']);
+ assert(stock.every(cube=>cube.kit===cube.number&&cube.name==='Cube #'+cube.number));
+ const skull=cubeRewardForAchievement('extreme-campaign-clear'),bunny=cubeRewardForAchievement('army-trilogy:30');
+ assert.deepEqual([skull.id,skull.name,skull.icon],['170','Cube #240','/cube-faces/kit-240.webp']);
+ assert.deepEqual([bunny.id,bunny.name,bunny.icon],['459','Cube #459','/cube-faces/kit-459.webp']);
  assert(ownsCube({ownedCubes:['459']},'459'));
  const guests=kingdomCreators.filter(guest=>guest.palette).map(visitorCube);
  const usedKits=new Set([...stock,...guests].map(cube=>cube.kit));
@@ -397,6 +397,7 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
   [255,0,0,255,0,221,255,255,17,17,17,188]);
  assert.deepEqual(kingdomCreators.map(guest=>visitorCube(guest).kit||null),
   ['111','409','30','133','1','35','139','459-bgram','84','123','35','30','459-sunix','151','232','371','30','1','90','483']);
+ for(const guest of kingdomCreators.filter(guest=>guest.kit?.startsWith('459-')))assert.equal(visitorCube(guest).name,'Cube #459');
  for(const [slot,rarity] of [[15,'Legendary'],[18,'Legendary'],[19,'Mythic']])assert.equal(visitorSlots[slot].rarity,rarity);
 });
 
