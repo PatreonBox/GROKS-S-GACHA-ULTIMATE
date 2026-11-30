@@ -1,5 +1,5 @@
 import {ico} from './icons.js';
-import {demonKeyDiscordBonus} from './demon-keys.js';
+import {demonKeyDiscordBonus,demonKeyBugHunterReward} from './demon-keys.js';
 
 const kindContent={
  'trade-request':['New trade request','exchange',name=>(name||'A player')+' sent you a trade offer.'],
@@ -47,6 +47,7 @@ export function setupNotifications({load,mark,membershipResult}){
  const badge=document.getElementById('notificationUnread'),list=document.getElementById('notificationList');
  const readAll=document.getElementById('readNotifications'),status=document.getElementById('notificationsStatus');
  const check=document.getElementById('discordKeyCheck'),invite=document.getElementById('officialDiscord');
+ const checkNote=check.querySelector('p'),checkButton=check.querySelector('button');
  const joined=document.createElement('span');
  joined.className='discord-invite discord-joined';
  joined.setAttribute('role','status');
@@ -54,6 +55,7 @@ export function setupNotifications({load,mark,membershipResult}){
  invite.after(joined);
  let account=false,discordAccount=false,verified=false,claimed=false,changing=false,loading=false,serial=0,seenData=false,previous='',state=empty(),pollId;
  let confirmTimer,username='',checking=false,recheckInvite=false;
+ let hunterEnabled=false,hunterVerified=false,hunterClaimed=false;
  let result=membershipResult;
  const hide=()=>{if(panel.matches(':popover-open'))panel.hidePopover();};
  function membershipAction(automatic){
@@ -71,7 +73,11 @@ export function setupNotifications({load,mark,membershipResult}){
   check.submit();
  }
  function paintMembership(){
-  check.hidden=!discordAccount||verified;
+  check.hidden=!discordAccount||verified&&(!hunterEnabled||hunterVerified);
+  checkNote.textContent=verified?
+   'Have the Bug Hunter role? Verify it for the in-game badge and '+demonKeyBugHunterReward+' Demon Keys.':
+   'Already in the official Discord? Check your membership for '+demonKeyDiscordBonus+' Demon Keys.';
+  checkButton.textContent=verified?'Verify Bug Hunter role':'Verify Discord membership';
   invite.hidden=verified;
   const flag='gdk-discord-joined:'+username;
   if(!verified||tabFlag(flag)){
@@ -109,7 +115,9 @@ export function setupNotifications({load,mark,membershipResult}){
   if(focused)list.querySelector('[data-notice-id="'+focused+'"]')?.focus({preventScroll:true});
  }
  function showStatus(error){
-  status.textContent=error||result==='verified'&&(claimed?'Discord membership verified. Your 15 keys are in your wallet.':'Discord membership verified. You need space in your wallet for 15 keys.')||
+  status.textContent=error||result==='hunter'&&('Bug Hunter badge unlocked. '+demonKeyBugHunterReward+' Demon Keys were added to your wallet.')||
+   hunterVerified&&!hunterClaimed&&('Bug Hunter badge unlocked. Make room for '+demonKeyBugHunterReward+' Demon Keys to receive the reward.')||
+   result==='verified'&&(claimed?'Discord membership verified. Your 15 keys are in your wallet.':'Discord membership verified. You need space in your wallet for 15 keys.')||
    messages[result]||(!seenData?'Loading notifications…':state.list.length?'':'No notifications yet.');
  }
  async function refresh(){
@@ -162,16 +170,25 @@ export function setupNotifications({load,mark,membershipResult}){
  document.addEventListener('visibilitychange',()=>{refresh();checkAutomatically();});
  window.addEventListener('focus',()=>{refresh();checkAutomatically();});
  window.addEventListener('resize',()=>{if(panel.matches(':popover-open'))position();});
- return {refresh,setAccount({signedIn,discord,username:handle,membershipVerified,keyBonusClaimed}){
+ return {refresh,setAccount({signedIn,discord,username:handle,membershipVerified,keyBonusClaimed,hunterEnabled:enabled,
+  hunterVerified:qualified,hunterKeysClaimed,hunterKeysAwarded}){
   const nextDiscord=Boolean(signedIn&&discord);
   if(discordAccount!==nextDiscord||(handle&&handle!==username)){
    verified=claimed=false;
+   hunterEnabled=hunterVerified=hunterClaimed=false;
    checking=false;
    username=handle||'';
   }
   discordAccount=nextDiscord;
   if(typeof membershipVerified==='boolean')verified=membershipVerified;
   if(typeof keyBonusClaimed==='boolean')claimed=keyBonusClaimed;
+  if(typeof enabled==='boolean')hunterEnabled=enabled;
+  if(typeof qualified==='boolean')hunterVerified=qualified;
+  if(typeof hunterKeysClaimed==='boolean')hunterClaimed=hunterKeysClaimed;
+  if(hunterKeysAwarded){
+   result='hunter';showStatus();
+   queueMicrotask(()=>{if(account&&!panel.matches(':popover-open'))panel.showPopover();});
+  }
   paintMembership();
   if(membershipVerified===false)queueMicrotask(checkAutomatically);
   if(account===signedIn)return;

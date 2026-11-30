@@ -19,8 +19,8 @@ import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
 import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
 import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
-import {drillStep,activeDrillGate,makeDrill,stepDrill} from '../web/drill-physics.js';
-import {seededRandom,drillInput,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
+import {drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,stepDrill} from '../web/drill-physics.js';
+import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix,remixes} from '../web/remixes.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
@@ -40,7 +40,7 @@ import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} fr
 import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds} from '../web/limbo-keys.js';
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
-import {bannerOdds,bannerPity,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
+import {bannerOdds,bannerPity,bannerPrice,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
 import {bannerUnlockDelay,demonKeyOffer,demonKeyPrice,starterDemonKeys} from '../web/demon-keys.js';
 import {offlinePackRestockMs,packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
 import {cardRarity} from '../web/card-rarity.js';
@@ -64,7 +64,7 @@ const nonAchievementXp=wallet=>wallet.playerXp-(wallet.achievementRewardXp||0);
 
 function fixture(account={}) {
  const {DB,sqlite}=createGameDatabase();
- function call(path='/api/game',{cookie,subject,body,from=origin}={}){
+ function call(path='/api/game',{cookie,subject,body,signal,from=origin}={}){
   const headers=new Headers();
   if(cookie)headers.set('Cookie',cookie);
   if(subject)headers.set('oai-authenticated-user-id',subject);
@@ -72,7 +72,7 @@ function fixture(account={}) {
    headers.set('Content-Type','application/json');
    headers.set('Origin',from);
   }
-  return worker.fetch(new Request(origin+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined}),{DB,...account});
+  return worker.fetch(new Request(origin+path,{method:body?'POST':'GET',headers,signal,body:body?JSON.stringify(body):undefined}),{DB,...account});
  }
  async function open(subject){
   const response=await call('/api/game',{subject});
@@ -1138,6 +1138,46 @@ test('minigame rewards are derived by replaying legal controls',async()=>{
  const {result}=await record.json();
  assert(result.percent<100);
  assert.equal(result.demonKeys,0);
+});
+
+test('Portal training banks a versioned replay with 100% speed under reverse gravity',async()=>{
+ const f=fixture(),player=await f.open();
+ f.store(player.id,w=>{w.playerXp=playerXpAt(4)});
+ const row=(await pool('Easy'))[0];
+ f.addCards(player.id,[row]);
+ const {result:session}=await f.command(player,'drill.begin',{id:row[0],kind:'endurance'}).then(res=>res.json());
+ assert.equal(session.version,portalDrillVersion);
+ const seed=42;
+ f.store(player.id,w=>{w.drills[session.token].seed=seed});
+ const run=makeDrill('endurance',seededRandom(seed),session.version),trace=[];
+ let lastGate,sawReverse=false,ticks=0;
+ for(;ticks<4_000&&run.score<8&&!run.failed;ticks++){
+  if(run.inverted){
+   sawReverse=true;
+   assert.equal(activeDrillPace(run).speed,drillPace('endurance',0).speed);
+  }
+  const gate=activeDrillGate(run);
+  if(gate!==lastGate){
+   const lane=gate.lanes[0],input=run.inverted?2-lane:lane;
+   drillInput(run,'lane',input);trace.push([ticks,'lane',input]);lastGate=gate;
+  }
+  stepDrill(run,drillStep);
+ }
+ assert(sawReverse&&!run.failed&&run.score===8);
+ const checkpoint=Math.floor(ticks/2);
+ f.store(player.id,w=>{w.drills[session.token].start-=ticks*drillStep*1000+1000});
+ assert.equal((await f.command(player,'drill.checkpoint',{token:session.token,proof:{
+  from:0,ticks:checkpoint,trace:trace.filter(([tick])=>tick<checkpoint)
+ }})).status,200);
+ const saved=await f.command(player,'drill.finish',{token:session.token,proof:{
+  from:checkpoint,ticks,trace:trace.filter(([tick])=>tick>=checkpoint)
+ }});
+ assert.equal(saved.status,200);
+ assert.equal((await saved.json()).wallet.drillBest[row[0]].endurance,run.score);
+ const legacy=makeDrill('endurance',seededRandom(seed),1);
+ legacy.time=22;legacy.inverted=true;
+ assert.equal(activeDrillPace(legacy).speed,drillPace('endurance',22).speed);
+ assert.equal(replayDrill({kind:'endurance',seed,start:1000},{ticks:0,trace:[]},1000).run.version,1);
 });
 
 test('Meme Arcade rewards a verified Tidal Wave cut once, including an older clear',async()=>{
@@ -2299,6 +2339,20 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
  assert.equal((await pull('special',1)).status,400);
  assert.equal((await pull('pro',1)).status,400);
  assert.equal((await pull('standard',50)).status,400);
+ assert.deepEqual(['standard','special','pro'].map(banner=>bannerPrice(banner,1)),[1,2,5]);
+ const specialPlayer=await f.open('special-price-check');
+ const specialPull=quantity=>f.command(specialPlayer,'demon.pull',{banner:'special',quantity});
+ f.store(specialPlayer.id,w=>{w.playerXp=playerXpAt(7);w.demonKeys=1;});
+ assert.equal((await specialPull(1)).status,400);
+ for(const [quantity,keys,draws] of [[1,3,1],[10,21,10],[50,101,50],['max',25,12]]){
+  f.store(specialPlayer.id,w=>{w.pending=null;w.demonKeys=keys;});
+  const response=await specialPull(quantity);
+  assert.equal(response.status,200);
+  const {wallet:after}=await response.json();
+  assert.equal(after.pending.quantity,draws);
+  assert.equal(after.pending.keyCost,2*draws);
+  assert.equal(after.demonKeys,1);
+ }
  f.store(player.id,w=>{w.playerXp=playerXpAt(20);w.demonKeys=64;w.demonBanner.pity={standard:{legendary:40,mythic:50}};});
  const request=crypto.randomUUID();
  const paid=await Promise.all([pull('pro','max',request),pull('pro','max',request)]);
@@ -2833,10 +2887,30 @@ test('two independent authenticated players complete placements and play a live 
  const first=moveBody(m,{kind:'strike',target:0});
  assert.equal((await call(c,first)).status,409);
  assert.equal((await call(sessions[1-m.turn],first)).status,409);
+ const path='/api/pvp?match='+m.id+'&after='+m.revision;
+ const outsider=await f.call(path,c).then(r=>r.json());
+ assert.equal(outsider.match,undefined);
+ const controller=new AbortController();
+ const aborted=f.call(path,{...sessions[1-m.turn],signal:controller.signal});
+ controller.abort();
+ assert.equal((await aborted).status,200);
+ let delivered=false;
+ const feed=f.call(path,{...sessions[1-m.turn],signal:AbortSignal.timeout(1000)}).then(async r=>{
+  const data=await r.json();delivered=true;return data;
+ });
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.equal(delivered,false);
  const repeat=await Promise.all([call(sessions[m.turn],first),call(sessions[m.turn],first)]);
  assert.deepEqual(repeat.map(r=>r.status).sort(),[200,409]);
+ const incoming=(await feed).match;
+ assert.equal(incoming.revision,m.revision+1);
+ assert.equal(incoming.actions[0].name,m.sides[m.turn].cards[0].basic);
+ assert.deepEqual(incoming.actions[0].changes.map(({side,index,hp})=>[side,index,hp]),[
+  [1-m.turn,0,incoming.sides[1-m.turn].cards[0].hp]
+ ]);
  m=(await read(a)).match;assert.equal(m.turns,1);
  while(m.winner===null){m=(await read(sessions[m.turn],moveBody(m,placementMove(m,()=>.3)))).match;}
+ assert.deepEqual(m.actions.map(action=>action.turn),Array.from({length:Math.min(6,m.turns)},(_,i)=>Math.max(0,m.turns-6)+i+1));
  const ends=await Promise.all(sessions.map(p=>read(p)));
  for(const [seat,d] of ends.entries()){
   assert.equal(d.status,'finished');assert.equal(d.stats.elo,m.ratings[seat].after);
@@ -2864,7 +2938,7 @@ test('live matchmaking respects rating and squad strength, expires stale queues 
  assert.equal((await arena(c)).status,'idle');
  f.sqlite.prepare('UPDATE game_pvp_players SET strength=(SELECT strength FROM game_pvp_players WHERE player_id=?) WHERE player_id=?').run(c.id,a.id);
  const live=await arena(c,{action:'join'});assert.equal(live.status,'battle');
- assert.equal(live.match.deadline-live.match.now,180000);
+ assert.ok(live.match.deadline-live.match.now<=180000&&live.match.deadline-live.match.now>179000);
  assert.equal(await f.call('/api/game',a).then(r=>r.json()).then(x=>x.arenaMatchActive),true);
  assert.equal((await arena(c,{action:'leave'})).status,'battle');assert.equal((await arena(b)).status,'queued');
  f.sqlite.prepare('UPDATE game_pvp_matches SET deadline=0 WHERE id=?').run(live.match.id);

@@ -17,7 +17,7 @@ const drillGuides={
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','The lane hint tells you where the openings are. Press left or right once to move one lane.'],
-  ['Watch your gravity','While upside down, Right moves you left and Left moves you right. The gravity label shows when controls are swapped.']
+  ['Watch your gravity','Upside down, the track holds at 100% speed. Right moves you left and Left moves you right until you flip back.']
  ],portals:[['Yellow','Flip upside down'],['Green','Toggle gravity'],['Blue','Return upright']]}
 };
 

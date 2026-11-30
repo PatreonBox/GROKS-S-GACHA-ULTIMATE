@@ -15,7 +15,7 @@ export function arenaCard(row,training,loan=false){
 }
 export const squadStrength=cards=>Math.round(cards.reduce((n,c)=>n+c.maxHp+3*c.attack,0)/cards.length);
 export function newDuel(sides,first){
- return {sides:sides.map(side=>({...side,energy:1,cursor:0})),turn:first,turns:0,log:[],winner:null};
+ return {sides:sides.map(side=>({...side,energy:1,cursor:0})),turn:first,turns:0,log:[],actions:[],winner:null};
 }
 const survivors=side=>side.cards.filter(card=>card.hp>0);
 const vitality=side=>side.cards.reduce((n,c)=>n+c.hp/c.maxHp,0)/side.cards.length;
@@ -57,12 +57,17 @@ function nextCard(side,from){
  for(let i=1;i<=side.cards.length;i++){const index=(from+i)%side.cards.length;if(side.cards[index].hp>0)return index;}
  return 0;
 }
-export function applyMove(state,move){
+const cardStates=state=>state.sides.flatMap((side,i)=>side.cards.map((card,index)=>({
+ side:i,index,hp:card.hp,shield:card.shield,marked:Boolean(card.marked),weakened:Boolean(card.weakened)
+})));
+export function applyMove(state,move,record=true){
  if(!legalMove(state,move))throw Error('Choose an available move and a surviving target.');
  const i=state.turn,side=state.sides[i],foe=state.sides[1-i],actor=side.cards[side.cursor];
  const guard=move.kind==='guard',special=move.kind==='signature';
+ const before=record?cardStates(state):null;
+ const name=guard?'Guard':special?actor.special:actor.basic;
  const event={side:i,from:side.cursor,to:guard?side.cursor:move.target,guard,signature:special,
-  school:guard?'ward':special?actor.school:actor.basicSchool,art:guard?'shield':special?actor.signatureArt:actor.basicArt,amount:0};
+  school:guard?'ward':special?actor.school:actor.basicSchool,art:guard?'shield':special?actor.signatureArt:actor.basicArt,amount:0,name};
  let line;
  if(guard){
   actor.shield=Math.min(55,actor.shield+Math.round(actor.attack*.95));
@@ -86,10 +91,21 @@ export function applyMove(state,move){
     case 'vortex': target.weakened=true;break;
    }
   }
-  line=actor.name+' used '+(special?actor.special:actor.basic)+' on '+target.name+' · '+damage+' damage'+(target.hp?'':', knockout')+'.';
+  const moveName=name.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
+  line=actor.name+' used '+moveName+' on '+target.name+' · '+damage+' damage'+(target.hp?'':', knockout')+'.';
  }
- state.turns++;state.lastAction={...event,turn:state.turns};
- state.log=[...state.log.slice(-3),line];side.cursor=nextCard(side,side.cursor);
+ state.turns++;
+ if(record){
+  event.turn=state.turns;
+  event.changes=cardStates(state).filter((card,index)=>{
+   const previous=before[index];
+   return card.hp!==previous.hp||card.shield!==previous.shield||card.marked!==previous.marked||card.weakened!==previous.weakened;
+  });
+  const actions=state.actions??(state.lastAction?[state.lastAction]:[]);
+  state.actions=[...actions.slice(-5),event];
+  state.lastAction=event;state.log=[...state.log.slice(-3),line];
+ }
+ side.cursor=nextCard(side,side.cursor);
  if(!survivors(foe).length)return duelResult(state,i,'Squad defeated');
  if(state.turns>=100){
   const a=vitality(state.sides[0]),b=vitality(state.sides[1]);
@@ -115,9 +131,9 @@ export function placementMove(state,random=Math.random){
  const seat=state.turn;
  let best,highest=-Infinity;
  for(const move of choices(state)){
-  const next=applyMove(structuredClone(state),move);
+  const next=applyMove(structuredClone(state),move,false);
   const value=next.winner!==null?evaluate(next,seat):Math.min(...choices(next).map(reply=>
-   evaluate(applyMove(structuredClone(next),reply),seat)));
+   evaluate(applyMove(structuredClone(next),reply,false),seat)));
   const score=value+random()*1.3;
   if(score>highest){highest=score;best=move;}
  }

@@ -1,4 +1,4 @@
-import {drillDepth,drillLanes,drillPace,drillViewScale,portalSlot,sawPassage,sawRadius,sawTrackEdge} from './drill-physics.js';
+import {activeDrillPace,drillDepth,drillLanes,drillPace,drillViewScale,portalSlot,sawPassage,sawRadius,sawTrackEdge} from './drill-physics.js';
 
 import {forgeImpactAge,paintForgeFracture,paintForgeHammer} from './drill-forge-effects.js';
 
@@ -39,10 +39,7 @@ function runway(g,run,a,depthScale,software){
    stripe(g,x,y-54,8.5,4,91,a.rail);
    stripe(g,direction*213,y-56,1,3,41,a.rail);
   }
-  if(run.kind==='endurance'){
-   for(const x of [-76,76])stripe(g,x,y-61,.5,2,77,'#737796');
-   if(near)for(const x of [-235,-76,76,235])stripe(g,x,y-52,gravityRise+44.5,4,92,run.inverted?a.rail:'#655d80');
-  }
+  if(run.kind==='endurance')for(const x of [-76,76])stripe(g,x,y-61,.5,2,77,'#737796');
  }
 }
 function sprite(g,texture,x,y,z,width,height,rotation=0,tint='#ffffff'){
@@ -53,9 +50,9 @@ function sprite(g,texture,x,y,z,width,height,rotation=0,tint='#ffffff'){
  });
  g.picture(texture,corners,tint);
 }
-function playerCube(g,x,z,roll,color){
- g.box(x,0,z,40,37,39,color,{roll});
- g.box(x,19.5,z,27,2,17,'#152338',{roll,light:.92});
+function playerCube(g,x,z,roll,color,width=1,height=1){
+ g.box(x,0,z,40*width,37,39*height,color,{roll});
+ g.box(x,19.5,z,27*width,2,17*height,'#152338',{roll,light:.92});
 }
 function obstacle(g,x,y,w,h,skin,height=0,dir=1){
  g.box(x,y,height+h*.42*dir,w,26,h,skin);
@@ -80,11 +77,11 @@ function sawGate(g,gate,y,run,a,next,opening,texture){
  g.pyramid((x0+x1)/2,y,68,16,16,20,a.mark,{pitch:Math.PI,light:1});
 }
 const portalLight=['#ffe658','#62ff95','#5cecff'];
-function laneGate(g,gate,y,a,next,textures,inverted){
+function laneGate(g,gate,y,next,textures,inverted,clampedLane){
  for(const [i,x] of drillLanes.entries()){
+  if(i===clampedLane)continue;
   if(!gate.lanes.includes(i)){
-   obstacle(g,x,y,135,45,'#734066');
-   if(inverted)obstacle(g,x,y,135,45,'#734066',gravityRise+43,-1);
+   obstacle(g,x,y,135,45,'#734066',inverted?gravityRise+43:0,inverted?-1:1);
    continue;
   }
   const slot=portalSlot(gate,i),color=portalLight[slot];
@@ -94,7 +91,21 @@ function laneGate(g,gate,y,a,next,textures,inverted){
   }else g.ring(x,y,75,49,39,10,color,{pitch:Math.PI/2,segments:12,light:1});
   if(next)bar(g,x,y+3,0,134,58,2,'#3c8989');
   bar(g,x,y,2,113,6,2,color);
-  bar(g,x,y,gravityRise+43,113,6,2,color);
+ }
+}
+function paintPortalClamp(g,x,z,impact){
+ const closing=Math.min(1,impact/.16),ease=1-(1-closing)**3;
+ const rebound=Math.max(0,1-Math.abs(impact-.20)*18)*5;
+ const gap=35-24*ease+rebound;
+ for(const dir of [-1,1]){
+  g.box(x,1,z+dir*(gap+8),78,23,14,'#7a385c');
+  bar(g,x,13,z+dir*(gap+9),72,3,4,'#ffacd2');
+  for(let i=-1;i<=1;i++)
+   g.pyramid(x+i*22,2,z+dir*(gap+2),18,18,8,'#fc7ea6',{pitch:dir>0?Math.PI:0});
+ }
+ if(impact>.08&&impact<.32)for(const dir of [-1,1]){
+  const burst=(impact-.08)*88;
+  g.pyramid(x+dir*(42+burst),8,z+17+burst,9,9,12,'#ffe398',{yaw:Math.PI/4});
  }
 }
 function forgeGate(g,gate,y,run,a,next,pace,texture,strike,clock,reduce){
@@ -112,8 +123,11 @@ function forgeGate(g,gate,y,run,a,next,pace,texture,strike,clock,reduce){
  if(next)g.ring(0,y+5,83,12,6,5,burst?a.mark:'#f78a92',{pitch:Math.PI/2,segments:10});
 }
 export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
- const {kind,time,x}=run,a=tones[kind],pace=drillPace(kind,time),speed=pace.speed,depthScale=drillViewScale(speed);
- const {strike,actor}=visual,clock=visual.clock??time;
+ const {kind,time,x}=run,a=tones[kind],pace=activeDrillPace(run),speed=pace.speed;
+ const depthScale=drillViewScale(drillPace(kind,time).speed);
+ const {strike,actor,portalImpact}=visual,clock=visual.clock??time;
+ const clamped=kind==='endurance'&&portalImpact!==undefined&&run.inverted;
+ const clampLane=clamped?drillLanes.reduce((best,lane,i)=>Math.abs(x-lane)<Math.abs(x-drillLanes[best])?i:best,0):undefined;
  if(!visual.hasDeck)paintDrillDeck(g,kind);
  runway(g,run,a,depthScale,visual.software);
  let next=true;
@@ -121,7 +135,7 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
   const y=(run.dist-gate.distance)*depthScale;
   if(y>168||y<-drillDepth||gate.cleared&&kind!=='spike')continue;
   if(kind==='saw')sawGate(g,gate,y,run,a,next,pace.opening,sprites.saw);
-  if(kind==='endurance')laneGate(g,gate,y,a,next,sprites.portals,run.inverted);
+  if(kind==='endurance')laneGate(g,gate,y,next,sprites.portals,run.inverted,gate===run.event?.gate?clampLane:undefined);
   if(kind==='spike')forgeGate(g,gate,y,run,a,next,pace,sprites.spike,strike,clock,reduce);
   if(!gate.cleared)next=false;
  }
@@ -138,6 +152,19 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
   g.ring(x,13,z,sawRadius*.49,sawRadius*.40,2,skin,{pitch:Math.PI/2,segments:20,light:1});
   if(actor)actor.place(x,15,z,0,.42);
   else sprite(g,sprites.portrait,x,15,z,sawRadius*.62,sawRadius*.62,0,run.failed?HURT:'#ffffff');
+ }else if(kind==='endurance'){
+  const lift=run.lift||0,z=21+lift*gravityRise,roll=run.inverted?Math.PI:0;
+  const stride=reduce||run.failed?0:Math.min(1,Math.abs(run.v)/540);
+  const squish=portalImpact===undefined?0:Math.min(1,portalImpact/.16);
+  const width=1+stride*.09+squish*.23,height=1-stride*.09-squish*.42;
+  if(actor)actor.place(x,0,z,roll,1,{width,height,straight:true});
+  else if(sprites.portrait)sprite(g,sprites.portrait,x,3,z,44*width,44*height,roll,run.failed?HURT:'#ffffff');
+  else playerCube(g,x,z,roll,skin,width,height);
+  if(clamped)paintPortalClamp(g,x,z,portalImpact);
+  if(stride>.2)for(let i=0;i<3;i++){
+   const trail=x-Math.sign(run.v)*(26+i*12);
+   stripe(g,trail,-3-i*7,run.inverted?gravityRise+37:1,9-i*2,6,a.mark);
+  }
  }else{
   const lean=reduce?0:Math.max(-.28,Math.min(.28,run.v/700)),lift=run.lift||0;
   const z=21+bob+lift*gravityRise,flip=lift*Math.PI-lean;
@@ -146,7 +173,7 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
   else playerCube(g,x,z,flip,skin);
   if(kind==='spike')paintForgeHammer(g,run,depthScale,strike,clock,reduce);
  }
- if(!reduce&&!run.failed)for(let i=0;i<10;i++){
+ if(kind!=='endurance'&&!reduce&&!run.failed)for(let i=0;i<10;i++){
   const y=(time*speed*.29+i*79)%200+8,dx=Math.sin(i*3.55+time*4)*19;
   const sz=2.6*(1-y/250);
   bar(g,x+dx,y,5+i%5,sz,10+sz,sz,skin);

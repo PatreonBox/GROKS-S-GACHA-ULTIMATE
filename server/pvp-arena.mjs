@@ -5,11 +5,37 @@ import {features} from '../web/level-access.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 
 const staleMs=30000;
+const watchMs=8000;
+const practiceTurnMs=1250;
+const observers=new WeakMap();
 const stats=row=>({elo:row?.elo||0,wins:row?.wins||0,losses:row?.losses||0,placements:row?.placements||0});
 export async function arenaStats(db,id){
  return stats(await one(db,'SELECT elo,wins,losses,placements FROM game_pvp_players WHERE player_id=?',id));
 }
 const player=(db,id)=>one(db,'SELECT * FROM game_pvp_players WHERE player_id=?',id);
+function watchTurn(db,match,signal){
+ if(signal?.aborted)return Promise.resolve();
+ let matches=observers.get(db);
+ if(!matches)observers.set(db,matches=new Map());
+ let listeners=matches.get(match.id);
+ if(!listeners)matches.set(match.id,listeners=new Set());
+ return new Promise(resolve=>{
+  const wake=()=>{
+   clearTimeout(timer);
+   signal?.removeEventListener('abort',wake);
+   listeners.delete(wake);
+   if(!listeners.size)matches.delete(match.id);
+   resolve();
+  };
+  const timer=setTimeout(wake,Math.min(watchMs,Math.max(0,match.deadline-Date.now())));
+  listeners.add(wake);
+  signal?.addEventListener('abort',wake,{once:true});
+  // The revision may advance between the first read and registration.
+  one(db,'SELECT revision FROM game_pvp_matches WHERE id=?',match.id).then(row=>{
+   if(row?.revision!==match.revision)wake();
+  },wake);
+ });
+}
 const randomIndex=n=>Math.floor(Math.random()*n);
 const ownedCards=async(db,id,inventory)=>new Map((await inventory(db,id))
  .filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>[card.id,card.row]));
@@ -102,7 +128,7 @@ async function findOpponent(db,self,now){
 }
 async function commitMove(db,match,state,now){
  const token=crypto.randomUUID(),done=state.winner!==null;
- const deadline=now+(state.placement&&state.turn===1?850:turnMs);
+ const deadline=now+(state.placement&&state.turn===1?practiceTurnMs:turnMs);
  const update=db.prepare('UPDATE game_pvp_matches SET state=?,revision=revision+1,deadline=?,finished=?,write_token=? WHERE id=? AND revision=? AND finished=0')
   .bind(JSON.stringify(state),deadline,Number(done),token,match.id,match.revision);
  const statements=[update];
@@ -116,6 +142,9 @@ async function commitMove(db,match,state,now){
   }
  }
  const [saved]=await db.batch(statements);
+ if(saved.meta.changes){
+  for(const wake of observers.get(db)?.get(match.id)||[])wake();
+ }
  return Boolean(saved.meta.changes);
 }
 async function readMatch(db,row,now){
@@ -138,7 +167,7 @@ export async function settleInactivePvp(db,now=Date.now()){
   ORDER BY deadline LIMIT 48`).bind(now).all();
  for(const match of results)await settleDeadline(db,match,now);
 }
-export async function pvpArena(db,record,body,services){
+export async function pvpArena(db,record,body,services,watch){
  if(!record)reject('Open the game to start your save.',401);
  const id=record.player_id,now=Date.now(),command=body?.action||'status';
  if(!['status','join','leave','move','forfeit','dismiss','squad'].includes(command))reject('Unknown arena action.');
@@ -183,7 +212,16 @@ export async function pvpArena(db,record,body,services){
   await findOpponent(db,row,now);row=await player(db,id);
  }
  if(row.match_id){
-  let match=await readMatch(db,row,now),state=JSON.parse(match.state);
+  let match=await readMatch(db,row,now);
+  if(command==='status'&&!match.finished&&watch?.match===match.id&&watch.after===match.revision){
+   await watchTurn(db,match,watch.signal);
+   if(!watch.signal?.aborted){
+    const current=await player(db,id);
+    if(current?.match_id!==match.id)return pvpArena(db,record,null,services);
+    match=await readMatch(db,current,Date.now());
+   }
+  }
+  let state=JSON.parse(match.state);
   const seat=match.player_a===id?0:1;
   if(['move','forfeit','dismiss'].includes(command)){
    if(body.match!==match.id)reject('Your arena match has changed.',409);
@@ -207,7 +245,7 @@ export async function pvpArena(db,record,body,services){
    if(!await commitMove(db,match,state,now))reject('The match has advanced. Refreshing your turn.',409);
    match=await readMatch(db,row,now);state=JSON.parse(match.state);
   }
-  return {status:match.finished?'finished':'battle',stats:stats(await player(db,id)),match:{id:match.id,seat,revision:match.revision,deadline:match.deadline,now,...state}};
+  return {status:match.finished?'finished':'battle',stats:stats(await player(db,id)),match:{id:match.id,seat,revision:match.revision,deadline:match.deadline,now:Date.now(),...state}};
  }
  if(['move','forfeit'].includes(command))reject('There is no active match.',409);
  if(row.queued_at!==null)return {status:'queued',stats:stats(row),since:row.queued_at,deck:JSON.parse(row.deck)};

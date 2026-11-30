@@ -12,6 +12,7 @@ import {findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
 import {armyTrialIds,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
+import {portalDrillVersion} from './drill-physics.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
@@ -382,8 +383,9 @@ const rules={
   requireRule(levelId(id)&&Object.hasOwn(drillTypes,kind)&&card?.copies>0,'Choose an owned card and a drill.');
   requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');
   const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
-  w.drills={[token]:{id,kind,seed,start:now,endless:true,capacity:trainingCapacity(card.row)}};
-  return {token,seed};
+  const version=kind==='endurance'?portalDrillVersion:1;
+  w.drills={[token]:{id,kind,seed,version,start:now,endless:true,capacity:trainingCapacity(card.row)}};
+  return {token,seed,version};
  }},
  'drill.checkpoint':{run:({w,args:{token,proof},now})=>{
   const drill=key(token)&&Object.hasOwn(w.drills||{},token)&&w.drills[token];

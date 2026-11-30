@@ -855,6 +855,100 @@ test('the official Discord membership grants 15 keys once and adds an unread not
  }finally{sqlite.close();}
 });
 
+test('a verified Bug Hunter earns a profile badge and 20 keys only once',async()=>{
+ const {DB,sqlite}=openGameDatabase(':memory:');
+ const clientId='1570000000000000000',roleId='1580000000000000001';
+ const api='https://discord.com/api/v10',guild=api+'/guilds/'+officialGuildId;
+ let userId='1580000000000000000',roleChecks=0,botMemberChecks=0,roles=[],pending=false;
+ const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId,guildId:officialGuildId,roleLookupToken:'fixture-bot'},async(url,{headers}={})=>{
+  if(url.endsWith('/oauth2/token'))return Response.json({access_token:'fixture-user'});
+  if(url===api+'/users/@me'){
+   assert.equal(headers.Authorization,'Bearer fixture-user');
+   return Response.json({id:userId,username:'fixture-hunter'});
+  }
+  if(url===guild+'/roles'){
+   assert.equal(headers.Authorization,'Bot fixture-bot');
+   roleChecks++;
+   return Response.json([{id:roleId,name:'Bug Hunter'},{id:officialGuildId,name:'@everyone'}]);
+  }
+  if(url===guild+'/members/'+userId){
+   assert.equal(headers.Authorization,'Bot fixture-bot');
+   botMemberChecks++;
+  }else{
+   assert.equal(url,api+'/users/@me/guilds/'+officialGuildId+'/member');
+   assert.equal(headers.Authorization,'Bearer fixture-user');
+  }
+  return Response.json({pending,roles,user:{id:userId},joined_at:'2026-11-27T12:00:00Z'});
+ });
+ const request=(path,session,method='GET')=>new Request(new URL(path,publicOrigin),{
+  method,headers:{...(session?{Cookie:session}:{}),...(method==='POST'?{Origin:publicOrigin}:{})}
+ });
+ const authRequest=req=>auth.handle(req,new URL(req.url));
+ async function finish(opened,session){
+  const authorization=new URL(opened.headers.get('location'));
+  const path='/api/auth/discord/callback?state='+authorization.searchParams.get('state')+'&code=fixture-code';
+  const flow=opened.headers.get('set-cookie').split(';')[0];
+  return authRequest(request(path,session?session+'; '+flow:flow));
+ }
+ const read=async(session,path='/api/game')=>{
+  const req=request(path,session),account=auth.account(req);
+  const res=await worker.fetch(req,{DB,guestOnly:true,discordEnabled:true,discordUser:account?.id,
+   discordProfile:account?.profile,discordBugHunterEnabled:auth.bugHunterEnabled,verifyDiscordBugHunter:auth.refreshBugHunter});
+  assert.equal(res.status,200);
+  return res.json();
+ };
+ try{
+  assert.equal(await auth.bugHunterRoleReady(),true);
+  const login=await finish(authRequest(request('/signin-with-discord')));
+  const session=login.headers.getSetCookie()[1].split(';')[0];
+  const original=await read(session);
+  assert.equal(original.wallet.demonKeys,45);
+  assert.equal(original.discordBugHunterEnabled,true);
+  assert.equal(original.discordBugHunter,undefined);
+  roles=[roleId];pending=true;
+  sqlite.prepare('UPDATE game_discord_bug_hunters SET checked_at=0').run();
+  assert.equal((await read(session)).bugHunterReward,undefined);
+  assert.equal(botMemberChecks,1);
+  assert.equal((await read(session)).discordBugHunter,undefined);
+  assert.equal(botMemberChecks,1);
+  pending=false;
+  // An account already signed in can explicitly verify a newly assigned role.
+  const checked=await finish(authRequest(request('/api/auth/discord/membership',session,'POST')),session);
+  assert.equal(new URL(checked.headers.get('location')).searchParams.get('discord_membership'),'verified');
+  const awarded=await Promise.all([read(session),read(session)]);
+  assert.ok(awarded.every(data=>data.wallet.demonKeys===65&&data.discordBugHunter&&data.bugHunterKeysClaimed));
+  assert.deepEqual(awarded.flatMap(data=>data.bugHunterReward?[data.bugHunterReward]:[]),[{keys:20}]);
+  const profile=await read(session,'/api/game?view=profile');
+  assert.equal(profile.profile.bugHunter,true);
+  const players=await read(session,'/api/players');
+  const row=players.rows.find(item=>item.mine);
+  const ranked=await read(session,'/api/players?player='+row.id);
+  assert.equal(ranked.stats.bugHunter,true);
+  assert.equal((await read(session)).bugHunterReward,undefined);
+  // An already-signed-in account can also qualify from its next game load.
+  userId='1580000000000000002';roles=[];
+  const otherLogin=await finish(authRequest(request('/signin-with-discord')));
+  const other=otherLogin.headers.getSetCookie()[1].split(';')[0],owner='discord:'+userId;
+  assert.equal((await read(other)).discordBugHunter,undefined);
+  const changeKeys=sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.demonKeys',?) WHERE owner=?");
+  changeKeys.run(Number.MAX_SAFE_INTEGER-19,owner);
+  roles=[roleId];
+  sqlite.prepare('UPDATE game_discord_bug_hunters SET checked_at=0 WHERE discord_id=?').run(userId);
+  const full=await read(other);
+  assert.equal(full.discordBugHunter,true);
+  assert.equal(full.bugHunterKeysClaimed,false);
+  assert.equal(full.bugHunterReward,undefined);
+  assert.equal(botMemberChecks,2);
+  changeKeys.run(45,owner);
+  const available=await read(other);
+  assert.equal(available.wallet.demonKeys,65);
+  assert.deepEqual(available.bugHunterReward,{keys:20});
+  assert.equal((await read(other)).bugHunterReward,undefined);
+  assert.equal(botMemberChecks,2);
+  assert.equal(roleChecks,1);
+ }finally{sqlite.close();}
+});
+
 test('trade notifications persist, stay private, and count new events after marking read',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
  const buyer='1580000000000000001',seller='1580000000000000002';
@@ -1363,24 +1457,24 @@ test('Trading matches usernames, honors receive floors, and exchanges exact fini
 test('Trade values block lopsided requests and recheck saved offers before any transfer',async t=>{
  const f=tradeFixture(t),a=f.player('balance_a'),b=f.player('balance_b');
  const [give,get]=await tradePool('Easy'),[rare]=await tradePool('Extreme Demon');
- f.card(a,give,2);f.card(b,get,1);f.card(b,rare,1,0,1);
- assert.equal(tradeBalance(85,100).allowed,true);
- assert.equal(tradeBalance(1000,849).allowed,false);
+ f.card(a,give,2);f.card(b,get,3);f.card(b,rare,1,0,1);
+ assert.deepEqual(tradeBalance(60,100),{allowed:true,gap:40,shortfall:0});
+ assert.deepEqual(tradeBalance(100,59),{allowed:false,gap:41,shortfall:1});
  assert.equal(tradeSearchTerm(' balance_b '),'@balance_b');
  assert.equal(tradeSearchTerm(b.discord),b.discord);
  assert.equal(tradeSearchTerm('<@!'+b.discord+'>'),b.discord);
  assert.equal(tradeSearchTerm('Some Display Name'),'Some Display Name');
  assert.deepEqual((await f.read(a,'find',{q:'balance_b'})).players.map(player=>player.id),[b.id]);
- const args={player:b.id,offered:[tradeLine(give)],requested:[tradeLine(get)]};
+ const args={player:b.id,offered:[tradeLine(give,'standard',2)],requested:[tradeLine(get,'standard',3)]};
  const attempted=await f.send(a,'propose',{...args,requested:[{...tradeLine(rare,'antimatter'),basePower:0,market:{value:0}}]},409);
- assert.match(attempted.error,/within 15% in trade value/);
+ assert.match(attempted.error,/within 40% in trade value/);
  const {trade}=await f.send(a,'propose',args);
  assert.equal(trade.expiresAt-trade.createdAt,48*86_400_000);
  assert.deepEqual(readRoute('#trading/trade/'+trade.id),{section:'trading',tier:'trading',trade:trade.id});
- const stale=[{...trade.get[0],id:rare[0],finish:'antimatter'}];
+ const stale=[{...trade.get[0],id:rare[0],count:1,finish:'antimatter'}];
  f.sqlite.prepare('UPDATE game_trades SET requested=? WHERE trade_id=?').run(JSON.stringify(stale),trade.id);
  const rejected=await f.send(b,'accept',{id:trade.id},409);
- assert.match(rejected.error,/within 15% in trade value/);
+ assert.match(rejected.error,/within 40% in trade value/);
  assert.equal(f.owned(a,give[0]).copies,2);
  assert.equal(f.owned(b,rare[0]).antimatterCopies,1);
  assert.equal((await f.read(b,'detail',{id:trade.id})).trade.status,'pending');

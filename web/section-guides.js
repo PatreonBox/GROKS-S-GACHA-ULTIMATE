@@ -17,7 +17,7 @@ export const sectionGuides={
  ]},
  'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Achievement keys from pulls arrive automatically after the opening.'],
-  ['Unlock stronger banners','At Level 5, Special lets you browse and feature a level. At Level 20, Pro costs five keys and has twenty times the Legendary-and-higher odds.'],
+  ['Unlock stronger banners','At Level 5, Special costs two keys per draw and lets you feature a level. At Level 20, Pro costs five keys and has twenty times the Legendary-and-higher odds.'],
   ['Check the guarantees','Each banner tracks its own progress toward Legendary or better at 150 draws and Mythic or better at 600.']
  ]},
  'demon-key-shop':{title:'Demon Key Shop',art:'/assets/packs/gem.png',steps:[

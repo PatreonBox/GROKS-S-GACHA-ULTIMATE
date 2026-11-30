@@ -54,7 +54,8 @@ export function replayDrill(session,proof,now) {
  const offset=saved?.ticks||0;
  if((proof?.from??0)!==offset)throw Error('Your training checkpoint changed.');
  const random=seededRandom(saved?.seed??session.seed);
- const run=saved?{...saved.run,random}:makeDrill(session.kind,random);
+ const version=session.version??1;
+ const run=saved?{...saved.run,random,version}:makeDrill(session.kind,random,version);
  let axis=saved?.axis||0;
  replay(proof,{
   duration:now-session.start,step:drillStep,maxSeconds:180,offset,

@@ -1,4 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
+import {createBugHunterVerification} from './discord-bug-hunter.mjs';
 
 const issuer='https://discord.com';
 export const officialGuildId='1575128305231859732';
@@ -26,10 +27,11 @@ function redirect(location,cookies=[]){
  return new Response(null,{status:303,headers});
 }
 
-export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester},send=fetch){
+export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester,bugHunterRoleId,roleLookupToken},send=fetch){
  if(!clientId)return null;
  if(!snowflake(clientId))throw Error('DISCORD_CLIENT_ID must be a Discord application ID.');
  if(guildId&&!snowflake(guildId))throw Error('The official Discord server must have a valid ID.');
+ const bugHunter=createBugHunterVerification(sqlite,{guildId,bugHunterRoleId,roleLookupToken},send);
  const redirectUri=origin+callback;
  const clearFlow=()=>cookie(flowCookie,'',0);
  const accountToken=request=>cookieValue(request,sessionCookie);
@@ -71,17 +73,19 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
  }
 
  async function checkMembership(id,accessToken){
-  if(sqlite.prepare('SELECT 1 FROM game_discord_key_bonus WHERE discord_id=?').get(id))return 'verified';
+  const alreadyVerified=Boolean(sqlite.prepare('SELECT 1 FROM game_discord_key_bonus WHERE discord_id=?').get(id));
+  if(alreadyVerified&&(!bugHunter.enabled||bugHunter.verified(id)))return 'verified';
   try{
    const response=await send(issuer+'/api/v10/users/@me/guilds/'+guildId+'/member',{
     headers:{Authorization:'Bearer '+accessToken},redirect:'error',signal:AbortSignal.timeout(3500)
    });
    if(response.status===404)return 'not-member';
-   if(!response.ok)return 'unavailable';
+   if(!response.ok)return alreadyVerified?'verified':'unavailable';
    const member=await response.json();
    if(typeof member.joined_at!=='string'||(member.user&&member.user.id!==id))return 'unavailable';
    if(member.pending)return 'pending';
    sqlite.prepare('INSERT OR IGNORE INTO game_discord_key_bonus(discord_id,verified_at) VALUES(?,?)').run(id,Date.now());
+   await bugHunter.verifyMember(id,member);
    return 'verified';
   }catch{return 'unavailable';}
  }
@@ -160,6 +164,9 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
 
  return {
   account,
+  bugHunterEnabled:bugHunter.enabled,
+  bugHunterRoleReady:async()=>Boolean(await bugHunter.resolveRole()),
+  refreshBugHunter:bugHunter.refresh,
   user:request=>account(request)?.id??null,
   handle(request,url){
    if(url.pathname==='/signin-with-discord'&&request.method==='GET')return begin(request,url,null,false,Boolean(guildId));

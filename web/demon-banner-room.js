@@ -1,4 +1,4 @@
-import {demonBanners,bannerOdds,bannerPity,demonPity,demonPityUnlock,demonKeyPrice,demonKeyOffer,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
+import {demonBanners,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,demonPity,demonPityUnlock,demonKeyPrice,demonKeyOffer,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
 import {loadingMarkup} from './loading.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {cardCategories,difficulties} from './pack-engine.js';
@@ -18,7 +18,7 @@ const format=n=>(Number(n)||0).toLocaleString('en-US');
 const percentage=n=>n.toLocaleString('en-US',{maximumFractionDigits:6})+'%';
 const descriptions={
  standard:'Open for 1 key!',
- special:'Choose a featured level to make it '+featuredOddsMultiplier+'× more likely to appear.',
+ special:'Open for '+demonBanners.special.cost+' keys. Choose a featured level to make it '+featuredOddsMultiplier+'× more likely to appear.',
  pro:'Open for 5 keys!'
 };
 const orderedBanners=['standard','special','pro'];
@@ -50,13 +50,9 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
  const config=()=>demonBanners[banner];
  const controller=()=>body?.querySelector('.banner-pull-controls');
  const canPull=()=>playerLevel()>=config().level;
- function count(quantity){
-  const max=Math.floor(available()/config().cost);
-  return quantity==='max'?Math.min(49,max):Number(quantity);
- }
  function renderControls(){
   const controls=controller();if(!controls)return;
-  const pity=bannerPity(wallet,banner),level=playerLevel(),keys=available(),locked=!canPull(),max=Math.floor(keys/config().cost);
+  const pity=bannerPity(wallet,banner),level=playerLevel(),keys=available(),locked=!canPull(),max=wallet?maxBannerDraws(wallet,banner):0;
   const pending=Boolean(wallet?.pending);
   controls.querySelector('.banner-pity').innerHTML=[['legendary','Legendary+'],['mythic','Mythic+']].map(([key,label])=>{
    const used=Math.max(0,Number(pity[key])||0),limit=demonPity[key],next=Math.min(used,limit);
@@ -66,10 +62,11 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=pending?
    '<button type="button" class="primary banner-draw" data-banner-action="resume">Resume opening</button>':
    [1,10,50,...(max>=11&&max<=49?['max']:[])].map(value=>{
-   const total=count(value),bulk=value===50&&level<featureLevel('bulk'),unavailable=locked||bulk||keys<total*config().cost;
+   const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
+   const unavailable=locked||bulk||keys<cost;
     return '<button type="button" class="'+(value===1?'primary':'outline')+' banner-draw" data-banner-quantity="'+value+'" '+(operation||unavailable?'disabled':'')+'>'+
      '<span>'+(value==='max'?'Open Max · '+format(total):'Open '+value)+'</span>'+
-     (bulk?lockBadge(featureLevel('bulk')):currency(demonKeyIcon,format(total*config().cost)))+'</button>';
+     (bulk?lockBadge(featureLevel('bulk')):currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
   controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':pending?'Finish your current opening before starting another.':keys<config().cost?'Get Demon Keys in the Key Shop.':'Each draw reveals five cards, plus a possible bonus.');

@@ -1,6 +1,7 @@
 import {defaultRevealMinimum,rareTiers,validRevealMinimum} from './rare-reveal-tiers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
 import {audioPercent,onAudioLevels,setAudioPercent} from './audio-levels.js';
+import {bugHunterBadge} from './bug-hunter-badge.js';
 
 const numberFormat = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
 const receiptDate = new Intl.DateTimeFormat(undefined, {dateStyle:'medium',timeStyle:'short'});
@@ -27,6 +28,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  if(!menu)return;
  const summary=menu.querySelector('summary');
  const profile=document.getElementById('playerProfile');
+ const hunterBadge=profile.querySelector('[data-player-bug-hunter]');
  const stats=document.getElementById('playerStats');
  const collectionProgress=document.getElementById('playerCollectionProgress');
  const globalRank=document.getElementById('playerGlobalRank');
@@ -79,6 +81,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  document.getElementById('openPlayerProfile').addEventListener('click',async()=>{
   menu.open=false;
   stats.hidden=true;
+  hunterBadge.replaceChildren();
   globalRank.hidden=true;
   statsStatus.textContent='Loading your stats…';
   profile.showModal();
@@ -86,6 +89,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   try{
    const values=await loadStats();
    if(request!==statsRequest||!profile.open)return;
+   if(values.bugHunter)hunterBadge.innerHTML=bugHunterBadge();
    for(const entry of stats.querySelectorAll('[data-player-stat]')){
     const current=numberFormat.format(values[entry.dataset.playerStat]||0);
     const total=values[entry.dataset.playerTotal];

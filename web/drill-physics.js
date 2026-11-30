@@ -5,6 +5,7 @@ export const sawRadius=32;
 export const sawTrackEdge=235;
 export const sawMinHalfGap=sawRadius+25;
 export const gravityPortals=['yellow','green','blue'];
+export const portalDrillVersion=2;
 export const portalSlot=(gate,lane)=>(gate.index+lane-1)%gravityPortals.length;
 const spawns={spike:335,saw:390,endurance:365};
 const limit=(value,low,high)=>Math.min(high,Math.max(low,value));
@@ -18,6 +19,11 @@ export function drillPace(kind,elapsed){
   opening:kind==='saw'?Math.max(sawMinHalfGap,126-elapsed*.68):kind==='spike'?.142-seconds*.00087:69-seconds*.24,
   strike:.55-seconds*.0024
  };
+}
+export function activeDrillPace(run){
+ const pace=drillPace(run.kind,run.time);
+ if(run.kind==='endurance'&&run.inverted&&run.version>=portalDrillVersion)pace.speed=spawns.endurance;
+ return pace;
 }
 export function sawPassage(gate,opening){
  return [Math.max(-sawTrackEdge,gate.x-opening),Math.min(sawTrackEdge,gate.x+opening)];
@@ -38,9 +44,9 @@ function nextGate(run,distance){
  const options=serial<4||serial%6===4?[main,(main+1+Math.floor(random()*2))%3]:[main];
  return {index:serial,distance,lanes:options,cleared:false};
 }
-export function makeDrill(kind,random=Math.random){
+export function makeDrill(kind,random=Math.random,version=kind==='endurance'?portalDrillVersion:1){
  const run={kind,random,dist:0,time:0,x:0,aim:0,v:0,lane:1,score:0,perfect:0,charge:0,
-  held:false,pressed:false,failed:false,event:null,lastGate:null,serial:1,gates:[],inverted:false,lift:0};
+  held:false,pressed:false,failed:false,event:null,lastGate:null,serial:1,gates:[],inverted:false,lift:0,version};
  run.gates.push(nextGate(run,spawns[kind]*2.15));
  fillCourse(run);
  return run;
@@ -93,7 +99,7 @@ function stepForge(run,gate,dt,pace){
 export function stepDrill(run,dt,axis=0){
  run.event=null;
  if(run.failed)return;
- const pace=drillPace(run.kind,run.time),gate=activeDrillGate(run);
+ const pace=activeDrillPace(run),gate=activeDrillGate(run);
  run.time+=dt;
  const at=run.dist+pace.speed*dt;
  if(run.kind==='spike')stepForge(run,gate,dt,pace);

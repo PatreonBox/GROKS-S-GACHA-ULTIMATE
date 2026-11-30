@@ -89,7 +89,8 @@
 :is(.rank-place,.profile-rank):has(.trophy-coral){--rank-metal:#ff9d94}
 .profile-rank[data-place] b{color:var(--rank-metal,#e0eefc)}
 .ranked-profile-heading{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;margin-bottom:14px}
-.ranked-profile-heading>strong{overflow-wrap:anywhere;font-size:1.2rem}
+.ranked-profile-identity{display:grid;justify-items:start;gap:3px;min-width:0}
+.ranked-profile-identity>strong{overflow-wrap:anywhere;font-size:1.2rem}
 .ranked-profile-heading .rank-avatar{width:51px;height:51px}
 .ranked-profile-heading .profile-rank{
  display:grid;justify-items:center;gap:1px;min-width:72px;margin:0;padding:5px 8px;

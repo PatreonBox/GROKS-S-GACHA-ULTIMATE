@@ -21,7 +21,7 @@ import {trading} from './trading.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
-import {grantDiscordKeyBonus,playerNotifications} from './game-notifications.mjs';
+import {grantDiscordKeyBonus,grantBugHunterKeys,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
@@ -152,6 +152,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
  const privateRank=!testRankingOwners?.includes(record.owner)&&Boolean(admin||record.leaderboard_excluded||wallet.legacyTransfer);
  const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  return {coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,
+  ...(record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
   power:powerIsCurrent(record)?record.collection_power:collectionPower(await inventory(db,record.player_id),wallet),
   campaignTotal:campaignStages.length,
@@ -483,7 +484,10 @@ export function gameRoutes(readJson,hasArt){
     if(!owner)reject('Sign in to play in PVP Arena.',401);
     const record=await profile(db,owner,false);
     if(request.method==='GET'&&view==='ranks')return json(await arenaDistribution(db,record,env.testRankingOwners));
-    return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool}));
+    const match=url.searchParams.get('match'),after=url.searchParams.get('after');
+    const watch=request.method==='GET'&&uuid.test(match||'')&&/^\d{1,7}$/.test(after||'')?
+     {match,after:Number(after),signal:request.signal}:null;
+    return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool},watch));
    }
    if(url.pathname==='/api/trades'){
     const record=await profile(db,session.owner,false);
@@ -525,11 +529,16 @@ export function gameRoutes(readJson,hasArt){
    const record=await profile(db,session.owner,initial);
    if(!record)reject('Open the game to start your save.',401);
    if(view==='wallet'){
+    if(env.discordUser)await env.verifyDiscordBugHunter?.(env.discordUser);
     const bonus=env.discordUser?await grantDiscordKeyBonus(db,record,env.discordUser):{record};
-    const saved=await refreshAchievementWallet(db,bonus.record);
+    const hunter=env.discordUser?await grantBugHunterKeys(db,bonus.record,env.discordUser):{record:bonus.record};
+    const saved=await refreshAchievementWallet(db,hunter.record);
     return json({...saved,wallet:visibleWallet(saved.wallet),...account,
      ...(initial&&owner&&await hasArenaMatch(db,record.player_id)?{arenaMatchActive:true}:{}),
      ...(env.discordUser?{discordMembershipVerified:bonus.verified,discordKeyBonusClaimed:bonus.claimed}:{}),
+     ...(env.discordBugHunterEnabled?{discordBugHunterEnabled:true}:{}),
+     ...(hunter.verified?{discordBugHunter:true,bugHunterKeysClaimed:hunter.claimed}:{}),
+     ...(hunter.keyBonus?{bugHunterReward:hunter.keyBonus}:{}),
      ...(bonus.keyBonus?{keyBonus:bonus.keyBonus}:{})},200,session.cookie);
    }
    if(view==='kingdom-visitors'){const clock=Date.now();return json({'kingdom-visitors':{clock,...kingdomVisitors(JSON.parse(record.wallet),clock)}});}

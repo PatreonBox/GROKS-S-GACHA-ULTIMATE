@@ -2,7 +2,7 @@ import {createDrillViewport} from './drill-world-view.js';
 import {drillTypes} from './card-skills.js';
 import {starterCube} from './cube-catalog.js';
 import {helpButton,installMinigameGuide,drillGuide} from './minigame-guide.js';
-import {activeDrillGate,drillPace,drillStep,makeDrill,stepDrill,portalSlot} from './drill-physics.js';
+import {activeDrillGate,activeDrillPace,drillPace,drillStep,makeDrill,stepDrill,portalSlot} from './drill-physics.js';
 
 import {seededRandom,drillInput} from './game-replay.js';
 
@@ -48,7 +48,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const update=(el,value)=>{if(el.textContent!==value)el.textContent=value};
  function render(force=false){
   view?.draw(run,force);
-  const pace=drillPace(kind,run.time),gate=activeDrillGate(run);
+  const pace=activeDrillPace(run),gate=activeDrillGate(run);
   update(score,compact(run.score)+' cleared');
   update(speed,Math.round(pace.speed/drillPace(kind,0).speed*100)+'% speed');
   update(record,'Best '+compact(Math.max(best,run.score)));
@@ -61,7 +61,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    update(meterLabel,inRange?'STRIKE ZONE':'NEXT WALL');
   }
   const recent=run.time-flashAt<.45&&run.lastGate;
-  if(phase==='done'||phase==='saving')update(banner,bankReason==='crash'?'RUN ENDED':'RUN BANKED');
+  if(phase==='done'||phase==='saving')update(banner,bankReason==='crash'?(gravity&&run.inverted?'CLAMPED!':'RUN ENDED'):'RUN BANKED');
   else if(recent)update(banner,run.lastGate.portal?run.lastGate.portal.toUpperCase()+' · '+(run.inverted?'FLIPPED':'UPRIGHT'):run.lastGate.quality==='perfect'?'PERFECT':'CLEAR');
   else if(!forge&&!saw&&gate)update(banner,gate.lanes.map(i=>laneNames[i]+' · '+portalNames[portalSlot(gate,i)]).join(' / '));
   else update(banner,'');
@@ -136,7 +136,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    if(run.event?.quality==='miss'){
     const lostAttempt=run;
     bank('crash');
-    sound.playGameReady('gdDeath',{level:.76},()=>dialog.open&&run===lostAttempt&&phase!=='starting');
+    sound.playGameReady('gdDeath',{level:.76,rate:gravity&&run.inverted?.87:1},()=>dialog.open&&run===lostAttempt&&phase!=='starting');
     return;
    }
    if(run.event){
@@ -159,7 +159,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    token=started.token;
    if(!dialog.open){await onFinish(token,{ticks:0,trace:[]});return}
    ticks=0;trace=[];recordedAxis=0;verified=0;checkpoint=null;pendingProof=null;retryAt=0;
-   run=makeDrill(kind,seededRandom(started.seed));flashAt=-Infinity;render();play();
+   run=makeDrill(kind,seededRandom(started.seed),started.version??1);flashAt=-Infinity;render();play();
    if(guide.open)pause();
   }catch(e){if(dialog.open){phase='ready';label.textContent=e.message;button('Try again',start)}}
  }

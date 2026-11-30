@@ -2,6 +2,7 @@ import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
 import {stat} from './card-economy.js';
 import {showBestCard,visitKingdom} from './player-showcase.js';
 import {rankingRefresh} from './ranking-refresh.js';
+import {bugHunterBadge} from './bug-hunter-badge.js';
 
 const full=n=>n.toLocaleString('en-US');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -89,7 +90,8 @@ export function playerBoard(spotlight,standings,localCover){
   const elo=stats.arena?.elo||0,rank=arenaRank(elo);
   const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+full(elo)+' Elo'],['Level',full(stats.level)],['Collection power',full(stats.power)],['Total cards',full(stats.copies)],
    ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',full(stats.coins)],['Gems',full(stats.gems)]];
-  profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<strong>'+esc(row.alias)+'</strong>'+
+  profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+esc(row.alias)+'</strong>'+
+   (stats.bugHunter?bugHunterBadge():'')+'</div>'+
    '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span></div>'+
    (tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+

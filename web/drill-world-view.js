@@ -6,16 +6,17 @@ import {drillSprites} from './drill-sprites.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 
-// Compose the actor's rigid pose with the playfield camera. Its detailed mesh stays on the GPU.
+// Compose the actor pose with the playfield camera. Its detailed mesh stays on the GPU.
 function drillActor(mesh,faceCanvas,glowCanvas){
  const matrix=new Float32Array(16),c=Math.cos(.22),s=Math.sin(.22);
- return {mesh,matrix,faceCanvas,glowCanvas,place(x,y,z,roll,scale){
+ return {mesh,matrix,faceCanvas,glowCanvas,place(x,y,z,roll,scale,{width=1,height=1,straight=false}={}){
   const camera=this.camera,cr=Math.cos(roll),sr=Math.sin(roll);
+  const yawCos=straight?1:c,yawSin=straight?0:s;
   for(let i=0;i<4;i++){
    const u=camera[i],v=camera[4+i],w=camera[8+i],right=cr*u-sr*w;
-   matrix[i]=scale*(c*right+s*v);
-   matrix[4+i]=scale*(c*v-s*right);
-   matrix[8+i]=scale*(sr*u+cr*w);
+   matrix[i]=scale*width*(yawCos*right+yawSin*v);
+   matrix[4+i]=scale*(yawCos*v-yawSin*right);
+   matrix[8+i]=scale*height*(sr*u+cr*w);
    matrix[12+i]=x*u+y*v+z*w+camera[12+i];
   }
  }};
@@ -35,7 +36,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  surface.setAttribute('aria-label',canvas.getAttribute('aria-label'));
  const mesh=createGeometry(),deck=createGeometry(),reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let width=0,height=0,matrix=null,last=-Infinity,current=null,closed=false,actor=null;
- let strike=null,missAt=0,tailFrame=0,contactPlayed=false;
+ let strike=null,missAt=0,portalImpactAt=null,tailFrame=0,contactPlayed=false;
  let softwareBudget=150000,slowFrames=0,resizePending=false;
  const redraw=()=>{if(current)draw(current,true)};
  const load=url=>{const img=new Image();img.onload=redraw;img.src=url;return img};
@@ -61,11 +62,26 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  }
  function draw(run,force=false){
   if(closed)return;
-  if(current!==run){strike=null;cancelAnimationFrame(tailFrame)}
+  if(current!==run){strike=null;portalImpactAt=null;cancelAnimationFrame(tailFrame)}
   current=run;
   if(force||resizePending||width!==stage.clientWidth||height!==stage.clientHeight){resize();resizePending=false}
   if(!width||!height)return;
   const now=performance.now(),clock=run.time+(run.failed&&strike?(now-missAt)/1000:0);
+  let portalImpact;
+  if(kind==='endurance'&&run.failed){
+   if(portalImpactAt===null){
+    portalImpactAt=now;
+    if(!reduce.matches){
+     function animateImpact(t){
+      if(closed||current!==run)return;
+      draw(run,t-portalImpactAt>=420);
+      if(t-portalImpactAt<420)tailFrame=requestAnimationFrame(animateImpact);
+     }
+     tailFrame=requestAnimationFrame(animateImpact);
+    }
+   }
+   portalImpact=reduce.matches?.42:(now-portalImpactAt)/1000;
+  }
   if(strike&&!contactPlayed&&strike.quality!=='miss'&&forgeImpactAge(strike,clock,reduce.matches)>=0){
    contactPlayed=true;onForgeContact?.(strike.quality);
   }
@@ -85,7 +101,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   }
   const model=software?null:actor;
   if(model)model.camera=matrix;
-  const bg=paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,software,hasDeck:true});
+  const bg=paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,portalImpact,software,hasDeck:true});
   const tint=rgba(bg);
   renderer.render(matrix,[deck,mesh],[tint[0],tint[1],tint[2],.22],deck,model);
   if(software&&softwareBudget>70000){

@@ -59,7 +59,7 @@ async function exchange(url, options) {
 
 function showAward(data) {
  const bonus=Boolean(data.reward?.bonus);
- const keys=Boolean(data.reward?.keys||data.keyBonus?.keys>0||data.achievementKeysReleased>0);
+ const keys=Boolean(data.reward?.keys||data.keyBonus?.keys>0||data.bugHunterReward?.keys>0||data.achievementKeysReleased>0);
  const mana=Boolean(data.reward?.mana);
  const coin=Boolean(data.reward?.coin),stars=Boolean(data.reward?.stars);
  if(bonus||keys||mana||coin||stars)document.dispatchEvent(new CustomEvent('gdlb-reward-claimed',{detail:{bonus,keys,mana,coin,stars}}));
@@ -103,10 +103,13 @@ async function submit(url,body) {
  }
 }
 
-export async function arenaRequest(body){
+export async function arenaRequest(body,{match,after,signal}={}){
  await gameSession();
- return body?exchange('/api/pvp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)}):
-  exchange('/api/pvp',{signal:AbortSignal.timeout(12000)});
+ const timeout=AbortSignal.timeout(12000);
+ const requestSignal=signal?AbortSignal.any([signal,timeout]):timeout;
+ if(body)return exchange('/api/pvp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:requestSignal});
+ const query=match&&Number.isSafeInteger(after)?'?'+new URLSearchParams({match,after}):'';
+ return exchange('/api/pvp'+query,{signal:requestSignal});
 }
 
 export async function arenaRankDistribution(){
@@ -166,7 +169,8 @@ function refreshDiscordProfile(automatic=false) {
  form.submit();
 }
 
-function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerProfile,admin,saveRevision,banned,error,discordKeyBonusClaimed,discordMembershipVerified,achievementKeysReleased}) {
+function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerProfile,admin,saveRevision,banned,error,discordKeyBonusClaimed,
+ discordMembershipVerified,discordBugHunterEnabled,discordBugHunter,bugHunterKeysClaimed,bugHunterReward,achievementKeysReleased}) {
  const account=document.getElementById('gameAccount');
  const logout=document.getElementById('gameSignOut');
  const transfer=document.getElementById('gameTransfer');
@@ -187,7 +191,8 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  }
  document.body.dataset.account=locked?'locked':'ready';
  notifications?.setAccount({signedIn:Boolean(signedIn&&!locked),discord:accountProvider==='discord'&&!locked,
-  username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
+  username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed,
+  hunterEnabled:discordBugHunterEnabled,hunterVerified:discordBugHunter,hunterKeysClaimed:bugHunterKeysClaimed,hunterKeysAwarded:bugHunterReward?.keys});
  document.getElementById('accountGate').hidden=!locked;
  document.getElementById('gameMain').hidden=locked;
  document.getElementById('gameGateLoading').hidden=true;

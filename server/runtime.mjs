@@ -32,7 +32,12 @@ const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
- ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
+ ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify,
+ bugHunterRoleId:process.env.GAME_DISCORD_BUG_HUNTER_ROLE_ID?.trim(),roleLookupToken:process.env.GAME_DISCORD_ROLE_LOOKUP_TOKEN?.trim()});
+if(discord?.bugHunterEnabled)discord.bugHunterRoleReady().then(ready=>{
+ if(ready)console.info('Bug Hunter Discord role verification ready.');
+ else console.warn('Bug Hunter Discord role is unavailable. Role verification retries on sign-in.');
+}).catch(()=>console.warn('Bug Hunter Discord role verification could not initialize.'));
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
 const arenaTimer=setInterval(()=>settleInactivePvp(DB).catch(error=>{
@@ -72,7 +77,10 @@ const server=http.createServer(async(req,res)=>{
   const headers=new Headers(req.headers);
   headers.delete('oai-authenticated-user-id');
   const hasBody=!['GET','HEAD'].includes(req.method);
-  const request=new Request(url,{method:req.method,headers,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
+  const watchingArena=req.method==='GET'&&url.pathname==='/api/pvp'&&url.searchParams.has('after');
+  const watchController=watchingArena?new AbortController():null;
+  if(watchController)res.once('close',()=>watchController.abort());
+  const request=new Request(url,{method:req.method,headers,signal:watchController?.signal,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
   const account=discord?.account(request);
   const discordEntry=discord&&request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname);
   const denied=ownerOnly&&!discordEntry&&(!account||account.id!==adminDiscordId&&!testers.allowed(account.id));
@@ -89,10 +97,12 @@ const server=http.createServer(async(req,res)=>{
   }
   const response=denied?privateResponse(request,url,account):await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
+   discordBugHunterEnabled:discord?.bugHunterEnabled,verifyDiscordBugHunter:discord?.refreshBugHunter,
    ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/pvp'&&url.searchParams.get('view')==='ranks'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });
+  if(res.destroyed)return;
   const outputHeaders=Object.fromEntries(response.headers);
   if(ownerOnly)outputHeaders['cache-control']='private, no-store';
   const cookies=response.headers.getSetCookie();

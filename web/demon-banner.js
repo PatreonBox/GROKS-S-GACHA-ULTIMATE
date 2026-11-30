@@ -11,7 +11,7 @@ export {bannerUnlockDelay,demonKeyOffer,demonKeyPrice,keyLimit} from './demon-ke
 
 export const demonBanners={
  standard:{id:'standard',name:'Standard',level:0,cost:1,packId:'legendary',xp:12},
- special:{id:'special',name:'Special',level:featureLevel('demonSpecial'),cost:1,packId:'mythic',xp:22},
+ special:{id:'special',name:'Special',level:featureLevel('demonSpecial'),cost:2,packId:'mythic',xp:22},
  pro:{id:'pro',name:'Pro',level:featureLevel('demonPro'),cost:5,packId:'godly',xp:44}
 };
 export const demonPity={legendary:150,mythic:600};
