@@ -14,6 +14,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
  const warnBeforeLeaving=event=>{
   event.preventDefault();event.returnValue=true;
  };
+ window.addEventListener('gdlb-maintenance-reload',()=>window.removeEventListener('beforeunload',warnBeforeLeaving));
  const tools=createPvpLobbyTools({coverSource,enc,onSave:next=>{data=next;draw();}});
  const action=(key,label,primary=false,disabled=false)=>'<button type="button" class="'+(primary?'pvp-primary':'outline')+'" data-pvp="'+key+'" '+(disabled||pending?'disabled':'')+'>'+label+'</button>';
  function card(c){

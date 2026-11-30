@@ -49,6 +49,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
  let playerLevel=0;
  const bountyTickets=new Map(),camera={flat:true};
+ const lobbyPositions=new Map();
+ let revealCampaignStage=false;
  let clearTicket=null,turnReward=null,arenaViewport;
  const campaignBackdrop=createCampaignBackdrop({sound,coverSource});
  const mutedBtn=()=>'<button type="button" data-bsound aria-label="Battle audio" title="'+(sound.enabled?'Mute battle audio':'Enable battle audio')+'" aria-pressed="'+sound.enabled+'" class="iconbtn">'+ico(sound.enabled?'volume':'muted')+'</button>';
@@ -122,6 +124,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   loaded=true;if(!playback)render();
  }
  function show(on,next='campaign'){
+  if(visible&&!on)rememberLobby();
   const changed=battleView!==next;
   battleView=next;gym=next==='training';arcadePage=next==='arcade';
   if(on&&['campaign','arena'].includes(next)){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
@@ -322,7 +325,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const earnings='<div class="arena-earnings" aria-label="Battle earnings" aria-live="polite">'+
    '<span class="arena-coins"><img src="/assets/packs/coin.png" alt=""><b>'+fmt(b.earned)+'</b> <span>coins earned</span></span>'+
    '<span class="arena-xp">'+ico('spark')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP earned</span></span></div>';
-  const next=b.status==='won'&&stage&&campaignStages[stage.number];
+  const following=b.status==='won'&&stage&&campaignStages[stage.number];
+  const next=following&&stageUnlocked(wallet,following.id)?following:null;
   const controls=done?'<section class="live-console outcome"><div><small>'+b.kills+' / 4 DEFEATED</small><h2>'+(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated')+'</h2>'+campaignOutcome(b)+'</div><div class="outcome-actions">'+
    (next?'<button class="bt-primary" data-next-stage="'+(next.id)+'">Next stage</button>':'')+
    '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+(stage?'Return to campaign':'Return to Arena')+'</button></div></section>':consoleView(b,actor,target,enc);
@@ -360,8 +364,37 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   arenaViewport?.refresh();
  }
- function render(){
-  if(!visible)return;
+ function rememberLobby(){
+  const map=lastScreen==='campaign'&&root.querySelector('.campaign-map');
+  const remix=lastScreen==='arcade'&&root.querySelector('.mini-remix-arena');
+  if(map||remix)lobbyPositions.set(lastScreen,{top:window.scrollY,mapTop:map?map.scrollTop:0,remixOpen:remix?remix.open:false});
+ }
+ function restoreLobby(screen,anchor){
+  const map=screen==='campaign'&&root.querySelector('.campaign-map');
+  const remix=screen==='arcade'&&root.querySelector('.mini-remix-arena');
+  if(!map&&!remix)return;
+  const position=lobbyPositions.get(screen);
+  if(map){
+   map.scrollTop=position?.mapTop??0;
+   if(!position||revealCampaignStage){
+    const selected=map.querySelector('[aria-pressed="true"]');
+    if(selected){
+     const {top,bottom}=selected.getBoundingClientRect(),bounds=map.getBoundingClientRect();
+     if(top<bounds.top)map.scrollTop+=top-bounds.top;
+     else if(bottom>bounds.bottom)map.scrollTop+=bottom-bounds.bottom;
+    }
+    revealCampaignStage=false;
+   }
+  }
+  if(remix)remix.open=position?.remixOpen??false;
+  const control=anchor&&root.querySelector(anchor.selector);
+  // Selecting a different preview can change the list's position on the page.
+  const top=control?window.scrollY+control.getBoundingClientRect().top-anchor.top:position?.top;
+  if(top!==undefined&&Math.abs(window.scrollY-top)>.5)window.scrollTo({top,behavior:'instant'});
+  control?.focus({preventScroll:true});
+ }
+ function render(selectedControl){
+  if(!visible||arcadePage&&runner?.open)return;
   const live=!gym&&!arcadePage&&wallet?.battle&&loaded;
   if(!live)arenaViewport?.detach();
   const match=live&&(playback||wallet.battle),current=root.querySelector('.live-arena');
@@ -373,7 +406,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   campaignBackdrop.detach();
   const screen=live?'arena':picker?'squad':loaded?battleView:'';
-  const activeLink=root.contains(document.activeElement)?document.activeElement?.closest('.battle-navigation [data-battle-link]')?.dataset.battleLink:null;
+  const focused=root.contains(document.activeElement)?document.activeElement:null;
+  const activeLink=focused?.closest('.battle-navigation [data-battle-link]')?.dataset.battleLink;
+  const previous=selectedControl||focused;
+  const key=screen===lastScreen&&['stage','remix-id','runner'].find(attr=>previous?.hasAttribute('data-'+attr));
+  const anchor=key?{selector:'[data-'+key+'="'+CSS.escape(previous.getAttribute('data-'+key))+'"]',top:previous.getBoundingClientRect().top}:null;
+  rememberLobby();
   const heading=live?'':'<div class="bt-heading"><h1>'+(gym?'Training zone':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1>'+mutedBtn()+'</div>'+
    battleNavigation(battleView,playerLevel);
   const content=collectionError&&!loaded?'<p>Your squad could not load. <button class="outline" data-retry-collection>Try again</button></p>':
@@ -382,6 +420,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<div class="bt-feedback" role="status">'+enc(feedback)+'</div>';
   lastScreen=screen;
   if(activeLink)root.querySelector('.battle-navigation [data-battle-link="'+activeLink+'"]')?.focus({preventScroll:true});
+  restoreLobby(screen,anchor);
   if(live){
    bindArenaCamera(root,camera);
    if(arenaViewport===undefined)arenaViewport=createArenaViewport();
@@ -481,16 +520,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(busy||!wallet)return;
   if(d.drill){drillsGame(d.drill);return}
   if(d.stage&&stageUnlocked(wallet,Number(d.stage))){
-   campaignTier=Number(d.stage);sound.play('select');render();
-   root.querySelector('[data-stage="'+campaignTier+'"]')?.focus({preventScroll:true});return;
+   campaignTier=Number(d.stage);sound.play('select');render(el);return;
   }
   if('previewCue'in d&&selection){sound.stop();sound.play(selection.cue);return}
   if('watchGrief'in d){watchGrief(sound);return}
   if(d.remixId&&arcadePage){
-   selection=findRemix(Number(d.remixId));sound.play('select');render();
-   root.querySelector('[data-remix-id="'+selection.id+'"]')?.focus({preventScroll:true});
-   if(e.detail)root.querySelector('.remix-preview')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-   return;
+   selection=findRemix(Number(d.remixId));sound.play('select');render(el);return;
   }
   if('runner'in d&&selection){
    if(runner?.open)return;
@@ -501,7 +536,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const open=stage.id===tidalVideoId&&d.runner==='normal'?openTidalVideo:openRunner;
    runner=open(stage,{sound,avatar:equippedCube(wallet),mode:d.runner,onStart:mode=>startRemix(stage.id,mode),
     onCheckpoint:settle(checkpointRemix),onResult:settle(recordRemix)});
-   runner.addEventListener('close',()=>{runner=null;if(visible&&!playback)render()},{once:true});return;
+   runner.addEventListener('close',()=>{runner=null;if(visible&&!playback)render(arcadePage&&el.isConnected?el:undefined)},{once:true});return;
   }
   if('edit'in d){
    draft=[...(wallet.squad||[])];picker=true;search='';page=0;feedback='';render();
@@ -552,9 +587,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('retreat'in d){showRetreat();return}
   if('stay'in d){el.closest('dialog').close();return}
   if('finish'in d||d.nextStage){
-   if(d.nextStage&&stageUnlocked(wallet,Number(d.nextStage)))campaignTier=Number(d.nextStage);
    commit(async()=>{
     const next=await leaveResults(b.id);
+    if(d.nextStage&&stageUnlocked(next,Number(d.nextStage))){campaignTier=Number(d.nextStage);revealCampaignStage=true;}
     if(b.remix&&visible&&location.hash==='#battle/arena')location.hash='#battle/arcade';
     return next;
    },'leave');return;

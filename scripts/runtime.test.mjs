@@ -855,97 +855,55 @@ test('the official Discord membership grants 15 keys once and adds an unread not
  }finally{sqlite.close();}
 });
 
-test('a verified Bug Hunter earns a profile badge and 20 keys only once',async()=>{
+test('Discord membership ignores Bug Hunter roles and preserves historical badges and balances',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
- const clientId='1570000000000000000',roleId='1580000000000000001';
- const api='https://discord.com/api/v10',guild=api+'/guilds/'+officialGuildId;
- let userId='1580000000000000000',roleChecks=0,botMemberChecks=0,roles=[],pending=false;
- const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId,guildId:officialGuildId,roleLookupToken:'fixture-bot'},async(url,{headers}={})=>{
+ const userId='1580000000000000000',clientId='1570000000000000000',roleId='1580000000000000001';
+ const api='https://discord.com/api/v10';
+ let memberChecks=0;
+ const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId,guildId:officialGuildId},async(url,{headers}={})=>{
   if(url.endsWith('/oauth2/token'))return Response.json({access_token:'fixture-user'});
-  if(url===api+'/users/@me'){
-   assert.equal(headers.Authorization,'Bearer fixture-user');
-   return Response.json({id:userId,username:'fixture-hunter'});
-  }
-  if(url===guild+'/roles'){
-   assert.equal(headers.Authorization,'Bot fixture-bot');
-   roleChecks++;
-   return Response.json([{id:roleId,name:'Bug Hunter'},{id:officialGuildId,name:'@everyone'}]);
-  }
-  if(url===guild+'/members/'+userId){
-   assert.equal(headers.Authorization,'Bot fixture-bot');
-   botMemberChecks++;
-  }else{
-   assert.equal(url,api+'/users/@me/guilds/'+officialGuildId+'/member');
-   assert.equal(headers.Authorization,'Bearer fixture-user');
-  }
-  return Response.json({pending,roles,user:{id:userId},joined_at:'2026-11-27T12:00:00Z'});
+  if(url===api+'/users/@me')return Response.json({id:userId,username:'fixture-hunter'});
+  assert.equal(url,api+'/users/@me/guilds/'+officialGuildId+'/member');
+  assert.equal(headers.Authorization,'Bearer fixture-user');
+  memberChecks++;
+  return Response.json({pending:false,roles:[roleId],user:{id:userId},joined_at:'2026-11-27T12:00:00Z'});
  });
- const request=(path,session,method='GET')=>new Request(new URL(path,publicOrigin),{
-  method,headers:{...(session?{Cookie:session}:{}),...(method==='POST'?{Origin:publicOrigin}:{})}
- });
+ const request=(path,session)=>new Request(new URL(path,publicOrigin),{headers:session?{Cookie:session}:{}});
  const authRequest=req=>auth.handle(req,new URL(req.url));
- async function finish(opened,session){
-  const authorization=new URL(opened.headers.get('location'));
-  const path='/api/auth/discord/callback?state='+authorization.searchParams.get('state')+'&code=fixture-code';
-  const flow=opened.headers.get('set-cookie').split(';')[0];
-  return authRequest(request(path,session?session+'; '+flow:flow));
- }
  const read=async(session,path='/api/game')=>{
   const req=request(path,session),account=auth.account(req);
-  const res=await worker.fetch(req,{DB,guestOnly:true,discordEnabled:true,discordUser:account?.id,
-   discordProfile:account?.profile,discordBugHunterEnabled:auth.bugHunterEnabled,verifyDiscordBugHunter:auth.refreshBugHunter});
-  assert.equal(res.status,200);
-  return res.json();
+  const response=await worker.fetch(req,{DB,guestOnly:true,discordEnabled:true,discordUser:account?.id,discordProfile:account?.profile});
+  assert.equal(response.status,200);
+  return response.json();
  };
  try{
-  assert.equal(await auth.bugHunterRoleReady(),true);
-  const login=await finish(authRequest(request('/signin-with-discord')));
+  const opened=authRequest(request('/signin-with-discord'));
+  const state=new URL(opened.headers.get('location')).searchParams.get('state');
+  const flow=opened.headers.get('set-cookie').split(';')[0];
+  const login=await authRequest(request('/api/auth/discord/callback?state='+state+'&code=fixture-code',flow));
   const session=login.headers.getSetCookie()[1].split(';')[0];
   const original=await read(session);
+  assert.equal(memberChecks,1);
+  assert.deepEqual(original.keyBonus,{keys:15});
   assert.equal(original.wallet.demonKeys,45);
-  assert.equal(original.discordBugHunterEnabled,true);
-  assert.equal(original.discordBugHunter,undefined);
-  roles=[roleId];pending=true;
-  sqlite.prepare('UPDATE game_discord_bug_hunters SET checked_at=0').run();
-  assert.equal((await read(session)).bugHunterReward,undefined);
-  assert.equal(botMemberChecks,1);
-  assert.equal((await read(session)).discordBugHunter,undefined);
-  assert.equal(botMemberChecks,1);
-  pending=false;
-  // An account already signed in can explicitly verify a newly assigned role.
-  const checked=await finish(authRequest(request('/api/auth/discord/membership',session,'POST')),session);
-  assert.equal(new URL(checked.headers.get('location')).searchParams.get('discord_membership'),'verified');
-  const awarded=await Promise.all([read(session),read(session)]);
-  assert.ok(awarded.every(data=>data.wallet.demonKeys===65&&data.discordBugHunter&&data.bugHunterKeysClaimed));
-  assert.deepEqual(awarded.flatMap(data=>data.bugHunterReward?[data.bugHunterReward]:[]),[{keys:20}]);
-  const profile=await read(session,'/api/game?view=profile');
-  assert.equal(profile.profile.bugHunter,true);
+  assert.equal(original.discordBugHunterEnabled,undefined);
+  assert.equal((await read(session,'/api/game?view=profile')).profile.bugHunter,undefined);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_discord_bug_hunters').get().count,0);
+
+  sqlite.prepare('INSERT INTO game_discord_bug_hunters(discord_id,checked_at,verified_at) VALUES(?,?,?)').run(userId,1,1);
+  const parked=await read(session);
+  assert.equal(parked.wallet.demonKeys,45);
+  assert.equal(parked.bugHunterReward,undefined);
+  assert.equal(sqlite.prepare('SELECT redeemed_at FROM game_discord_bug_hunters WHERE discord_id=?').get(userId).redeemed_at,null);
+
+  sqlite.prepare('UPDATE game_discord_bug_hunters SET redeemed_at=? WHERE discord_id=?').run(1,userId);
+  sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.demonKeys',?) WHERE owner=?").run(65,'discord:'+userId);
+  assert.equal((await read(session)).wallet.demonKeys,65);
+  assert.equal((await read(session,'/api/game?view=profile')).profile.bugHunter,true);
   const players=await read(session,'/api/players');
   const row=players.rows.find(item=>item.mine);
-  const ranked=await read(session,'/api/players?player='+row.id);
-  assert.equal(ranked.stats.bugHunter,true);
-  assert.equal((await read(session)).bugHunterReward,undefined);
-  // An already-signed-in account can also qualify from its next game load.
-  userId='1580000000000000002';roles=[];
-  const otherLogin=await finish(authRequest(request('/signin-with-discord')));
-  const other=otherLogin.headers.getSetCookie()[1].split(';')[0],owner='discord:'+userId;
-  assert.equal((await read(other)).discordBugHunter,undefined);
-  const changeKeys=sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.demonKeys',?) WHERE owner=?");
-  changeKeys.run(Number.MAX_SAFE_INTEGER-19,owner);
-  roles=[roleId];
-  sqlite.prepare('UPDATE game_discord_bug_hunters SET checked_at=0 WHERE discord_id=?').run(userId);
-  const full=await read(other);
-  assert.equal(full.discordBugHunter,true);
-  assert.equal(full.bugHunterKeysClaimed,false);
-  assert.equal(full.bugHunterReward,undefined);
-  assert.equal(botMemberChecks,2);
-  changeKeys.run(45,owner);
-  const available=await read(other);
-  assert.equal(available.wallet.demonKeys,65);
-  assert.deepEqual(available.bugHunterReward,{keys:20});
-  assert.equal((await read(other)).bugHunterReward,undefined);
-  assert.equal(botMemberChecks,2);
-  assert.equal(roleChecks,1);
+  assert.equal((await read(session,'/api/players?player='+row.id)).stats.bugHunter,true);
+  assert.equal(memberChecks,1);
  }finally{sqlite.close();}
 });
 
@@ -1177,6 +1135,64 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   assert.equal(authorize.origin,'https://discord.com');
   assert.equal(authorize.searchParams.get('client_id'),clientId);
   assert.equal(authorize.searchParams.get('redirect_uri'),publicOrigin+'/api/auth/discord/callback');
+ }finally{
+  await stop(child);
+  await rm(volume,{recursive:true,force:true});
+ }
+});
+
+test('only the owner can lock play and issue refreshes, and the lock survives a restart',async()=>{
+ const volume=await mkdtemp(join(tmpdir(),'gd-maintenance-'));
+ const filename=join(volume,'gd-lvl-battles.sqlite');
+ const ownerId='1580000000000000001',memberId='1580000000000000002',clientId='1570000000000000000';
+ const port=await unusedPort(),base='http://127.0.0.1:'+port,variables={GAME_ADMIN_DISCORD_ID:ownerId,GAME_OWNER_ONLY:'0'};
+ const {sqlite}=openGameDatabase(filename);
+ const now=Date.now(),playerId=crypto.randomUUID();
+ function session(id,token){
+  sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)')
+   .run(createHash('sha256').update(token).digest('hex'),id,now+600_000);
+  return '__Host-gdlb-discord-session='+token;
+ }
+ const ownerCookie=session(ownerId,'a'.repeat(64)),memberCookie=session(memberId,'b'.repeat(64));
+ sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
+  .run(playerId,'discord:'+memberId,JSON.stringify({...newWallet(),coins:432}),now);
+ sqlite.close();
+ const admin='/api/admin/maintenance';
+ const get=(path,cookie)=>fetch(base+path,{headers:cookie?{Cookie:cookie}:{}});
+ const post=(action,cookie,origin=publicOrigin)=>fetch(base+admin+'?'+new URLSearchParams({action}),{
+  method:'POST',headers:{Cookie:cookie,Origin:origin}
+ });
+ let child;
+ try{
+  child=await launch(port,volume,clientId,variables);
+  assert.deepEqual(await (await get(admin,ownerCookie)).json(),{locked:false,generation:0});
+  assert.equal((await post('lock',memberCookie)).status,403);
+  assert.equal((await post('lock',ownerCookie,'https://elsewhere.example')).status,403);
+  assert.deepEqual(await (await post('lock',ownerCookie)).json(),{locked:true,generation:0});
+  const blocked=await get('/api/game',memberCookie);
+  assert.equal(blocked.status,503);
+  assert.equal((await blocked.json()).maintenance,true);
+  assert.equal((await get('/api/trades',memberCookie)).status,503);
+  assert.equal((await get('/api/players',memberCookie)).status,503);
+  assert.equal((await get('/api/pvp',ownerCookie)).status,503);
+  assert.equal((await get('/api/game',ownerCookie)).status,200);
+  assert.equal((await get('/health')).status,200);
+  assert.match(await (await get('/')).text(),/id="maintenanceGate"/);
+  assert.deepEqual(await (await get('/api/access',memberCookie)).json(),{locked:true,generation:0,owner:false,signedIn:true});
+  assert.deepEqual(await (await post('refresh',ownerCookie)).json(),{locked:true,generation:1});
+  await stop(child);
+  child=await launch(port,volume,clientId,variables);
+  assert.deepEqual(await (await get('/api/access',ownerCookie)).json(),{locked:false,generation:1,owner:true,signedIn:true});
+  assert.equal((await get('/api/game',memberCookie)).status,503);
+  const check=openGameDatabase(filename).sqlite;
+  try{
+   const deadline=Date.now()+60_000;
+   check.prepare('INSERT INTO game_pvp_matches(id,player_a,state,deadline) VALUES(?,?,?,?)')
+    .run('fixture',playerId,'{}',deadline);
+   assert.deepEqual(await (await post('open',ownerCookie)).json(),{locked:false,generation:1});
+   assert.ok(check.prepare("SELECT deadline FROM game_pvp_matches WHERE id='fixture'").get().deadline>deadline);
+   assert.equal((await (await get('/api/game',memberCookie)).json()).wallet.coins,432);
+  }finally{check.close();}
  }finally{
   await stop(child);
   await rm(volume,{recursive:true,force:true});

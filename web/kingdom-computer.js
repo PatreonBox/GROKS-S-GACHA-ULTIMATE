@@ -14,6 +14,13 @@ export const computerHouses=wallet=>allHouses(wallet).filter(house=>house.comput
 export const computerLimit=towerLevel=>towerLevel>=3?2:1;
 export const computerResident=house=>house?.computer?.resident??house?.resident??house?.roommate??null;
 export const visitorResident=slot=>'visitor:'+slot;
+export function computerRoomSummary(computer){
+ if(!computer)return 'No furniture installed';
+ const {level,construction,broken}=computer;
+ const condition=construction?(construction.level===level?'Installing':'Upgrading to Level '+construction.level):
+  broken?'Needs repair':'';
+ return 'Computer · Level '+level+' · '+(level===2?60:30)+' Hz'+(condition?' · '+condition:'');
+}
 
 function residentSlot(resident){
  return typeof resident==='string'&&resident.startsWith('visitor:')?

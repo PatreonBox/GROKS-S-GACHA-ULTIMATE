@@ -32,17 +32,47 @@ const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
- ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify,
- bugHunterRoleId:process.env.GAME_DISCORD_BUG_HUNTER_ROLE_ID?.trim(),roleLookupToken:process.env.GAME_DISCORD_ROLE_LOOKUP_TOKEN?.trim()});
-if(discord?.bugHunterEnabled)discord.bugHunterRoleReady().then(ready=>{
- if(ready)console.info('Bug Hunter Discord role verification ready.');
- else console.warn('Bug Hunter Discord role is unavailable. Role verification retries on sign-in.');
-}).catch(()=>console.warn('Bug Hunter Discord role verification could not initialize.'));
+ ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
-const arenaTimer=setInterval(()=>settleInactivePvp(DB).catch(error=>{
- console.error('Arena deadline update failed:',error.message);
-}),4000).unref();
+const maintenance=sqlite.prepare('SELECT locked_at, generation FROM game_maintenance WHERE id=1');
+const lockGame=sqlite.prepare('UPDATE game_maintenance SET locked_at=? WHERE id=1 AND locked_at IS NULL');
+const openGame=sqlite.prepare('UPDATE game_maintenance SET locked_at=NULL WHERE id=1');
+const refreshGame=sqlite.prepare('UPDATE game_maintenance SET generation=generation+1 WHERE id=1');
+const extendDeadlines=sqlite.prepare('UPDATE game_pvp_matches SET deadline=deadline+?, revision=revision+1 WHERE finished=0');
+let arenaAccess=new AbortController();
+const arenaTimer=setInterval(()=>{
+ if(maintenance.get().locked_at!==null)return;
+ settleInactivePvp(DB).catch(error=>console.error('Arena deadline update failed:',error.message));
+},4000).unref();
+const maintenanceResponse=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
+const maintenanceState=({locked_at,generation})=>({locked:locked_at!==null,generation});
+function manageMaintenance(request,url,owner){
+ if(!owner)return maintenanceResponse({error:'Owner access required.'},403);
+ if(request.method==='GET')return maintenanceResponse(maintenanceState(maintenance.get()));
+ if(request.method!=='POST')return maintenanceResponse({error:'Method not supported.'},405);
+ if(request.headers.get('origin')!==publicUrl.origin||request.headers.get('sec-fetch-site')==='cross-site'){
+  return maintenanceResponse({error:'Open the game on this site to use admin tools.'},403);
+ }
+ const action=url.searchParams.get('action'),now=Date.now();
+ if(action==='lock'){
+  if(lockGame.run(now).changes)arenaAccess.abort();
+ }
+ else if(action==='refresh')refreshGame.run();
+ else if(action==='open'){
+  const {locked_at:lockedAt}=maintenance.get();
+  if(lockedAt!==null){
+   sqlite.exec('BEGIN IMMEDIATE');
+   try{
+    extendDeadlines.run(Math.max(0,now-lockedAt));
+    openGame.run();
+    sqlite.exec('COMMIT');
+    arenaAccess=new AbortController();
+   }catch(error){sqlite.exec('ROLLBACK');throw error;}
+  }
+ }else return maintenanceResponse({error:'Unknown maintenance action.'},400);
+ return maintenanceResponse(maintenanceState(maintenance.get()));
+}
 const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
@@ -80,8 +110,10 @@ const server=http.createServer(async(req,res)=>{
   const watchingArena=req.method==='GET'&&url.pathname==='/api/pvp'&&url.searchParams.has('after');
   const watchController=watchingArena?new AbortController():null;
   if(watchController)res.once('close',()=>watchController.abort());
-  const request=new Request(url,{method:req.method,headers,signal:watchController?.signal,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
+  const signal=watchController?AbortSignal.any([watchController.signal,arenaAccess.signal]):undefined;
+  const request=new Request(url,{method:req.method,headers,signal,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
   const account=discord?.account(request);
+  const owner=Boolean(account&&/^\d{17,20}$/.test(adminDiscordId)&&account.id===adminDiscordId);
   const discordEntry=discord&&request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname);
   const denied=ownerOnly&&!discordEntry&&(!account||account.id!==adminDiscordId&&!testers.allowed(account.id));
   const botProfile=url.pathname==='/api/discord/profile';
@@ -95,13 +127,25 @@ const server=http.createServer(async(req,res)=>{
    }
    request.headers.delete('authorization');
   }
-  const response=denied?privateResponse(request,url,account):await discord?.handle(request,url)??await worker.fetch(request,{
+  const lockedApi=url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/auth/')&&(!owner||url.pathname==='/api/pvp');
+  const lockResponse=()=>{
+   const state=maintenanceState(maintenance.get());
+   if(state.locked)return maintenanceResponse({error:'GD Kingdom is temporarily locked for maintenance.',maintenance:true,...state},503);
+  };
+  let response;
+  if(url.pathname==='/api/access'&&request.method==='GET'){
+   const state=maintenanceState(maintenance.get());
+   response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account)});
+  }else if(denied)response=privateResponse(request,url,account);
+  else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
+  else if(lockedApi)response=lockResponse();
+  response??=await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
-   discordBugHunterEnabled:discord?.bugHunterEnabled,verifyDiscordBugHunter:discord?.refreshBugHunter,
    ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/pvp'&&url.searchParams.get('view')==='ranks'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });
+  if(watchingArena&&lockedApi&&!denied)response=lockResponse()??response;
   if(res.destroyed)return;
   const outputHeaders=Object.fromEntries(response.headers);
   if(ownerOnly)outputHeaders['cache-control']='private, no-store';

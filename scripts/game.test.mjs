@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {Group} from 'three';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
-import {createCardPool,difficulties,normalizeWallet,oddsFor,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
+import {createCardPool,difficulties,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
@@ -20,11 +20,13 @@ import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js'
 import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
 import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
 import {drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,stepDrill} from '../web/drill-physics.js';
+import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix,remixes} from '../web/remixes.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
-import {campaignStages,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
+import {campaignStages,campaignBounty,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
+import {campaignOutcome} from '../web/campaign-view.js';
 import {extremeOdds,extremeStage,extremeTable,levelRewardTenths} from '../web/card-economy.js';
 import {creditMineTaps,mineEarnings,mineMachineRate,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
@@ -1180,6 +1182,35 @@ test('Portal training banks a versioned replay with 100% speed under reverse gra
  assert.equal(replayDrill({kind:'endurance',seed,start:1000},{ticks:0,trace:[]},1000).run.version,1);
 });
 
+test('Portal lane changes draw a fading trail behind the upright or inverted cube',()=>{
+ const run=makeDrill('endurance',seededRandom(42));
+ run.gates=[];
+ function paint(reduce=false){
+  const g=createGeometry();
+  let pose;
+  paintDrillWorld(g,run,reduce,{},{
+   hasDeck:true,actor:{place(...args){pose=args;}}
+  });
+  const vertices=Array.from({length:g.translucent.data.length/9},(_,i)=>g.translucent.data.subarray(i*9,i*9+9));
+  return {vertices,pose};
+ }
+ for(const [inverted,direction] of [[false,1],[true,-1]]){
+  Object.assign(run,{x:direction*60,v:direction*640,inverted,lift:Number(inverted)});
+  const {vertices,pose}=paint(),z=portalCubeHeight+run.lift*gravityRise;
+  assert.equal(vertices.length,9);
+  assert.ok(vertices.every(([x,,height])=>(run.x-x)*direction>0&&Math.abs(height-z)<18));
+  assert.deepEqual(pose.slice(0,5),[run.x,0,z,inverted?Math.PI:0,1]);
+  assert.equal(pose[5].straight,true);
+  assert.ok(pose[5].width>1&&pose[5].height<1);
+  const fast=Math.max(...vertices.map(vertex=>vertex[6]));
+  run.v=direction*212;
+  assert.ok(Math.max(...paint().vertices.map(vertex=>vertex[6]))<fast);
+  assert.equal(paint(true).vertices.length,0);
+  run.v=0;
+  assert.equal(paint().vertices.length,0);
+ }
+});
+
 test('Meme Arcade rewards a verified Tidal Wave cut once, including an older clear',async()=>{
  const f=fixture(),player=await f.open();
  const remix=findRemix(86407629),course=makeCourse(remix),runner=newAttempt(course),trace=[];
@@ -1410,7 +1441,8 @@ test('the renamed campaign stages use four opponents from their own difficulty',
  assert.deepEqual([finale.number,finale.name,finale.variant,finale.captain,finale.team.at(-1)],[30,'Tacos','Hard','GRIEF',149992717]);
  assert.equal(new Set(campaignStages.map(s=>s.team.at(-1))).size,30);
  const fresh={campaign:{}},legacy={campaign:{1:{tempo:true,squad:false}}};
- assert.equal(stageUnlocked(legacy,2),true);
+ assert.equal(stageUnlocked(legacy,2),false);
+ assert.equal(stageUnlocked(legacy,11),true);
  for(const stage of campaignStages){
   assert.equal(stage.number,Object.keys(fresh.campaign).length+1);
   assert.equal(stageUnlocked(fresh,stage.id),true);
@@ -1424,19 +1456,56 @@ test('the renamed campaign stages use four opponents from their own difficulty',
  for(const [,id,name] of classicCampaignMoves)assert.equal(skillsFor({id,name}).signatureName,name);
 });
 
-test('Mythic rolls mostly Insane Demons and caps Extreme Demon odds with luck',async()=>{
+test('an old Insane clear cannot skip the rest of the chapter',async()=>{
+ const f=fixture(),player=await f.open();
+ const rows=(await pool('Extreme Demon')).slice(0,4);
+ f.addCards(player.id,rows);
+ f.store(player.id,w=>{w.campaign={5:{firstVersion:2,tempo:true,squad:true}}});
+ const begin=tier=>f.command(player,'arena.begin',{ids:rows.map(row=>row[0]),tier,remixId:null,campaign:true});
+ assert.equal((await begin(6)).status,400);
+ assert.equal((await begin(25)).status,400);
+ assert.equal((await begin(15)).status,200);
+ f.store(player.id,w=>{w.battle=null;w.campaign[15]={firstVersion:3};w.campaign[25]={firstVersion:3};});
+ assert.equal((await begin(6)).status,200);
+ f.store(player.id,w=>{w.battle=null;delete w.campaign[25];w.campaign[6]={firstVersion:2,tempo:true,squad:false};});
+ assert.equal((await begin(6)).status,200);
+ assert.deepEqual((await f.wallet(player)).campaign[6],{firstVersion:2,tempo:true,squad:false});
+});
+
+test('Mythic stays mostly Insane Demon as Luck grows and legacy odds stay available',async()=>{
  const mythic=packs.find(pack=>pack.id==='mythic');
- assert.deepEqual(oddsFor(mythic).slice(8).map(tier=>tier.percent),[2,88,10]);
+ assert.deepEqual(oddsFor(mythic).slice(7).map(tier=>tier.percent),[3,19,72,6]);
+ assert.deepEqual(oddsFor(mythic,0,{version:3}).slice(8).map(tier=>tier.percent),[2,88,10]);
  assert.deepEqual(oddsFor(mythic,0,{version:2}).slice(8).map(tier=>tier.percent),[0,40,60]);
  for(let luck=0;luck<=500;luck++){
   const odds=oddsFor(mythic,luck);
   assert.equal(odds.reduce((sum,tier)=>sum+tier.weight,0),1_000_000);
-  assert.ok(odds[10].percent<=15&&odds[9].percent>80&&odds[8].weight>0);
+  assert.ok(odds[10].percent<=11.64&&odds[9].percent>=72&&odds[8].weight>0);
  }
  const pools=await Promise.all(difficulties.map(pool));
  const run=rollPacks(mythic,1,{luck:500,bonus:0,playerXp:playerXpAt(20)},pools,n=>n===1_000_000?849_999:0);
  assert.equal(run.packOddsVersion,packOddsVersion);
  assert.ok(run.rows.every(row=>row[6]==='Insane Demon'));
+});
+
+test('Godly deals varied Demon difficulties, preserves the secret and keeps historical pull odds',async()=>{
+ const godly=packs.at(-1),wallet={playerXp:playerXpAt(30),bonus:0,luck:0};
+ const chance=luck=>oddsFor(godly,luck).slice(8).map(tier=>tier.percent);
+ assert.deepEqual(chance(0),[12,53,34.99,.01]);
+ assert.deepEqual(chance(250),[6.72,46.905,46.365,.01]);
+ assert.deepEqual(chance(500),[1.44,40.81,57.74,.01]);
+ assert.deepEqual(chance(10000),chance(500));
+ const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
+ const tickets=[119_999,120_000,649_999,650_000,999_900];
+ const run=rollPacks(godly,1,wallet,pools,n=>n===1_000_000?tickets.shift():n===10_000?9999:0);
+ assert.deepEqual(run.rows.map(row=>row[6]),['Hard Demon','Insane Demon','Insane Demon','Extreme Demon','Impossible']);
+ assert.deepEqual(run.drawDifficultyPercents,[12,53,53,34.99,.01]);
+ const extreme=run.rows[3],oldOdds=oddsFor(godly,0,{version:3})[10].percent;
+ const oldRun={...run,rows:[extreme],sizes:[1],holos:[],antimatters:[],packOddsVersion:3,drawDifficultyPercents:undefined,drawPercents:undefined};
+ const [old]=orderedPull(oldRun,null,pools[10]);
+ assert.equal(old.difficultyPercent,99.99);
+ assert.ok(Math.abs(old.percent-extremeOdds(extreme[10],extremeTable(pools[10]),oldOdds,999_900))<1e-12);
+ assert.ok(orderedPull(run,null,pools[10]).find(card=>card.row===extreme).percent<old.percent);
 });
 
 test('named signature moves cast in both engines and draw finite 3D geometry',async()=>{
@@ -1526,6 +1595,7 @@ test('campaign first clears and replays award different bounties once',async()=>
  f.addCards(player.id,rows);
  const args={ids:rows.map(row=>row[0]),tier:1,remixId:null,campaign:true};
  async function clear(){
+  const coinsBefore=(await f.wallet(player)).coins;
   const start=await f.command(player,'arena.begin',args);
   assert.equal(start.status,200);
   let {battle}=(await start.json()).wallet;
@@ -1537,6 +1607,7 @@ test('campaign first clears and replays award different bounties once',async()=>
    battle=(await move.json()).wallet.battle;
   }
   assert.equal(battle.status,'won');
+  assert.equal((await f.wallet(player)).coins-coinsBefore,battle.earned);
   return {base,battle};
  }
  const first=await clear(),second=await clear();
@@ -1560,6 +1631,19 @@ test('campaign first clears and replays award different bounties once',async()=>
  assert.equal(hard.battle.campaign,21);
  assert.equal(hard.battle.enemies.at(-1).name,stageFor(21).captain);
 });
+
+test('campaign replay victory reports the total after the final one-coin adjustment',()=>{
+ const enemies=[20_000,20_000,20_001,20_001].map(bounty=>({hp:0,bounty}));
+ const paid=enemies.reduce((sum,enemy)=>sum+campaignBounty(enemy.bounty,false),0);
+ const wallet={coins:150+paid,campaign:{7:{firstVersion:5,tempo:true,squad:true}}};
+ const battle={campaign:7,campaignRewardVersion:5,seq:4,kills:4,status:'won',earned:paid,enemies};
+ settleCampaignClear(wallet,battle,4);
+ assert.equal(battle.campaignReceipt.coins,1);
+ assert.equal(battle.earned,57_779);
+ assert.equal(wallet.coins-150,battle.earned);
+ assert.match(campaignOutcome(battle),/\+57,779 coins earned/);
+});
+
 test('the final campaign stage pays its scaled prize once and preserves active legacy battles',()=>{
  const keys=[2,2,2,3,4,5,5,5,6,10];
  assert.equal(campaignStages.length,30);
@@ -2641,7 +2725,11 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  const f=fixture(),a=await f.open('serial-player-a'),b=await f.open('serial-player-b');
  const godly=packs.find(pack=>pack.id==='godly');
  for(const {id} of [a,b])f.store(id,w=>{w.playerXp=playerXpAt(30);w.coins=godly.price;});
- t.mock.method(crypto,'getRandomValues',array=>{array.fill(0);return array});
+ let coinRolls=0;
+ t.mock.method(crypto,'getRandomValues',array=>{
+  array.fill(array instanceof Uint32Array&&coinRolls++%3===0?650_000:0);
+  return array;
+ });
  const action={packId:godly.id,quantity:1},requestId=crypto.randomUUID();
  const responses=await Promise.all([f.command(a,'pack.buy',action,requestId),f.command(b,'pack.buy',action)]);
  assert(responses.every(r=>r.status===200));
@@ -2668,6 +2756,7 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
 
  const discord='123456789012345678',admin=fixture({discordUser:discord,adminDiscordId:discord}),owner=await admin.open();
  admin.store(owner.id,w=>{w.playerXp=playerXpAt(30);w.coins=godly.price;});
+ coinRolls=0;
  const ownerPull=await admin.command(owner,'pack.buy',action);
  assert.equal(ownerPull.status,200);
  assert.equal((await ownerPull.json()).wallet.pending.serials,undefined);
@@ -2790,6 +2879,33 @@ test('Computers bank three hours of Stars, stop, and return to play after collec
  }
  t.mock.timers.setTime(start+4*period+30_000);
  assert.equal(computerPlan((await f.wallet(p)).kingdom.houses[0]).stored,3);
+});
+
+test('nearby houses can start close together and move before a larger upgrade',async t=>{
+ const start=Date.now(),f=fixture(),p=await f.open();
+ t.mock.timers.enable({apis:['Date'],now:start});
+ const cmd=(name,args)=>f.command(p,'kingdom.'+name,args);
+ f.store(p.id,w=>{w.playerXp=playerXpAt(20);w.coins=600_000;w.kingdom={mana:1000,towerLevel:2};});
+ const houses=[];
+ for(const x of [6,9.5]){
+  const response=await cmd('house',{x,z:7,rotation:0,expectedPrice:kingdomStats(await f.wallet(p)).houseCost});
+  assert.equal(response.status,200);
+  houses.push((await response.json()).result.house.id);
+ }
+ for(const id of houses)assert.equal((await cmd('house.upgrade',{id,level:1})).status,200);
+ t.mock.timers.setTime(start+10_001);
+ await cmd('construction.finish',{});
+ const before=await f.wallet(p);
+ assert.deepEqual(before.kingdom.houses.map(h=>h.level),[2,2]);
+ const blocked=await cmd('house.upgrade',{id:houses[0],level:2});
+ assert.equal(blocked.status,400);
+ assert.match((await blocked.json()).error,/needs more space.*already a building here/);
+ const after=await f.wallet(p);
+ assert.equal(after.coins,before.coins);
+ assert.equal(after.kingdom.mana,before.kingdom.mana);
+ assert.equal(after.kingdom.houses[0].upgrade,undefined);
+ assert.equal((await cmd('building.place',{id:houses[0],mode:'move',x:-7,z:7,rotation:0})).status,200);
+ assert.equal((await cmd('house.upgrade',{id:houses[0],level:2})).status,200);
 });
 
 test('Tower 4 houses have a larger footprint and twelve server-validated desk positions',async t=>{

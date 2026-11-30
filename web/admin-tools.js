@@ -12,7 +12,7 @@ const amountRules={luck:{min:0,max:Number.MAX_SAFE_INTEGER,step:1},coins:{min:0,
  level:{min:0,max:maxPlayerLevel,step:1},
  gems:{min:0,max:Math.floor(Number.MAX_SAFE_INTEGER/10),step:.1}};
 
-export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate}){
+export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,maintenance}){
  const panel=document.getElementById('adminTools');
  if(!panel)return;
  const status=document.getElementById('adminToolsStatus');
@@ -26,6 +26,11 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate})
  const kingdomEdit=document.getElementById('adminKingdomAdjustment'),kingdomFinish=document.getElementById('adminKingdomFinish');
  const kingdomProgress=document.getElementById('adminKingdomProgress');
  const kingdomStatsFields=[...panel.querySelectorAll('[data-admin-kingdom]')];
+ const access=panel.querySelector('[data-admin-pane="maintenance"]');
+ const accessControls=access.querySelector('fieldset');
+ const accessToggle=access.querySelector('[data-maintenance-toggle]');
+ const accessStatus=access.querySelector('[data-maintenance-status]');
+ let gameAccess;
  let digits='',lastKey=0,busy=false,selected,players=[],currentWallet,clockOffset=0;
 
  function paintKingdom(){
@@ -58,7 +63,7 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate})
   paintKingdom();
  }
  function showStatus(message,error=false){status.textContent=message;status.dataset.error=String(error);}
- function setBusy(value){busy=value;for(const button of buttons)button.disabled=value;paintKingdom();}
+ function setBusy(value){busy=value;for(const button of buttons)button.disabled=value;accessControls.disabled=value||!gameAccess;paintKingdom();}
  function selectPane(name){
   for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.adminTab===name));
   for(const pane of panel.querySelectorAll('[data-admin-pane]'))pane.hidden=pane.dataset.adminPane!==name;
@@ -136,6 +141,20 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate})
   catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
+ async function updateAccess(action){
+  setBusy(true);
+  showStatus('');
+  try{
+   gameAccess=await maintenance(action);
+   accessStatus.textContent=gameAccess.locked?'Game locked for maintenance':'Game open to players';
+   accessToggle.textContent=gameAccess.locked?'Reopen game':'Lock game';
+   if(action==='refresh')showStatus('Refresh sent to players.');
+  }catch(error){
+   showStatus(error.message,true);
+  }finally{setBusy(false);}
+ }
+ accessToggle.addEventListener('click',()=>updateAccess(gameAccess.locked?'open':'lock'));
+ access.querySelector('[data-maintenance-refresh]').addEventListener('click',()=>updateAccess('refresh'));
  const menuButton=document.getElementById('openAdminTools');
  menuButton.addEventListener('click',()=>{
   menuButton.closest('details').open=false;
@@ -145,7 +164,8 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate})
   if(busy)return;
   selectPane(tab.dataset.adminTab);
   showStatus('');
-  if(tab.dataset.adminTab!=='players')loadBalances();
+  if(tab.dataset.adminTab==='maintenance')updateAccess();
+  else if(tab.dataset.adminTab!=='players')loadBalances();
  });
  setInterval(()=>{if(panel.open&&!kingdomEdit.closest('section').hidden)paintKingdom();},1000);
  window.addEventListener('keydown',event=>{

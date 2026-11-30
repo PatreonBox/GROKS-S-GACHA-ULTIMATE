@@ -200,6 +200,7 @@
    <button type="button" class="outline" data-admin-tab="players" aria-pressed="true">Manage players</button>
    <button type="button" class="outline" data-admin-tab="mine" aria-pressed="false">My save</button>
    <button type="button" class="outline" data-admin-tab="kingdom" aria-pressed="false">Kingdom testing</button>
+   <button type="button" class="outline" data-admin-tab="maintenance" aria-pressed="false">Maintenance</button>
    <a href="#gacha/banner-test" class="outline" data-admin-open-gacha>Gacha testing</a>
    <a href="#gacha/banner-test/impossible" class="outline" data-admin-open-gacha>Impossible list</a>
   </div>
@@ -282,6 +283,14 @@
     <a class="outline" href="#kingdom" data-admin-open-kingdom>Open Kingdom</a>
    </div>
   </section>
+  <section data-admin-pane="maintenance" hidden>
+   <p data-maintenance-status role="status">Checking game access…</p>
+   <p>Lock play while you update the game. You can still use Admin tools.</p>
+   <fieldset class="admin-maintenance-actions" disabled>
+    <button type="button" class="outline admin-danger" data-maintenance-toggle>Lock game</button>
+    <button type="button" class="outline" data-maintenance-refresh>Force refresh</button>
+   </fieldset>
+  </section>
   <p id="adminToolsStatus" class="player-form-status" role="status"></p>
  </div>
 </dialog>
@@ -295,6 +304,16 @@
  </form>
 </section>
 <dialog id="levelUp" class="level-up" aria-labelledby="levelUpTitle"></dialog>
+<dialog id="maintenanceGate" class="player-dialog maintenance-gate" aria-labelledby="maintenanceTitle" aria-describedby="maintenanceDescription">
+ <div class="player-dialog-head"><h2 id="maintenanceTitle">GD Kingdom is updating</h2></div>
+ <div class="player-dialog-body">
+  <p id="maintenanceDescription">The game will reload automatically when it reopens.</p>
+  <div class="admin-maintenance-actions">
+   <button type="button" class="outline">Refresh</button>
+   <a class="outline" href="/signin-with-discord" hidden>Sign in with Discord</a>
+  </div>
+ </div>
+</dialog>
 <script type="module" src="/app.js"></script><svg class="trophy-palettes" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"><defs>
 <filter id="cup-gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues="0.000 0.072 0.260 0.465 0.604 0.846"/><feFuncG type="table" tableValues="0.000 0.072 0.260 0.465 0.604 0.846"/><feFuncB type="table" tableValues="0.000 0.072 0.260 0.465 0.604 0.846"/></feComponentTransfer></filter>
 <filter id="cup-silver" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues="0.000 0.114 0.408 0.731 0.949 0.980"/><feFuncG type="table" tableValues="0.000 0.114 0.408 0.731 0.949 0.980"/><feFuncB type="table" tableValues="0.000 0.114 0.408 0.731 0.949 0.980"/></feComponentTransfer></filter>

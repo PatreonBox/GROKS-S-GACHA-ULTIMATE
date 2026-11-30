@@ -21,7 +21,7 @@ import {trading} from './trading.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
-import {grantDiscordKeyBonus,grantBugHunterKeys,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
+import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
@@ -529,16 +529,11 @@ export function gameRoutes(readJson,hasArt){
    const record=await profile(db,session.owner,initial);
    if(!record)reject('Open the game to start your save.',401);
    if(view==='wallet'){
-    if(env.discordUser)await env.verifyDiscordBugHunter?.(env.discordUser);
     const bonus=env.discordUser?await grantDiscordKeyBonus(db,record,env.discordUser):{record};
-    const hunter=env.discordUser?await grantBugHunterKeys(db,bonus.record,env.discordUser):{record:bonus.record};
-    const saved=await refreshAchievementWallet(db,hunter.record);
+    const saved=await refreshAchievementWallet(db,bonus.record);
     return json({...saved,wallet:visibleWallet(saved.wallet),...account,
      ...(initial&&owner&&await hasArenaMatch(db,record.player_id)?{arenaMatchActive:true}:{}),
      ...(env.discordUser?{discordMembershipVerified:bonus.verified,discordKeyBonusClaimed:bonus.claimed}:{}),
-     ...(env.discordBugHunterEnabled?{discordBugHunterEnabled:true}:{}),
-     ...(hunter.verified?{discordBugHunter:true,bugHunterKeysClaimed:hunter.claimed}:{}),
-     ...(hunter.keyBonus?{bugHunterReward:hunter.keyBonus}:{}),
      ...(bonus.keyBonus?{keyBonus:bonus.keyBonus}:{})},200,session.cookie);
    }
    if(view==='kingdom-visitors'){const clock=Date.now();return json({'kingdom-visitors':{clock,...kingdomVisitors(JSON.parse(record.wallet),clock)}});}

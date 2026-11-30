@@ -1,38 +1,34 @@
-import {demonKeyDiscordBonus,demonKeyBugHunterReward,keyLimit,rewardDemonKeys,initDemonKeys} from '../web/demon-keys.js';
+import {demonKeyDiscordBonus,keyLimit,rewardDemonKeys,initDemonKeys} from '../web/demon-keys.js';
 import {one,reject} from './game-http.mjs';
 
 const pageSize=30;
-const memberReward={table:'game_discord_key_bonus',keys:demonKeyDiscordBonus};
-const hunterReward={table:'game_discord_bug_hunters',keys:demonKeyBugHunterReward};
-const bonusRecord=(db,id,table)=>one(db,`SELECT redeemed_at FROM ${table} WHERE discord_id=? AND verified_at IS NOT NULL`,id);
+const bonusRecord=(db,id)=>one(db,'SELECT redeemed_at FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL',id);
+export const hasBugHunterBadge=async(db,id)=>Boolean(await one(db,
+ 'SELECT 1 FROM game_discord_bug_hunters WHERE discord_id=? AND verified_at IS NOT NULL',id));
 
-export const grantDiscordKeyBonus=(db,record,id,now=Date.now())=>grantVerifiedKeys(db,record,id,memberReward,now);
-export const grantBugHunterKeys=(db,record,id,now=Date.now())=>grantVerifiedKeys(db,record,id,hunterReward,now);
-export const hasBugHunterBadge=async(db,id)=>Boolean(await bonusRecord(db,id,hunterReward.table));
-
-async function grantVerifiedKeys(db,record,id,{table,keys},now){
- const bonus=await bonusRecord(db,id,table);
+export async function grantDiscordKeyBonus(db,record,id,now=Date.now()){
+ const bonus=await bonusRecord(db,id);
  if(!bonus||bonus.redeemed_at!==null)return {record,verified:Boolean(bonus),claimed:Boolean(bonus)};
  const owner='discord:'+id;
  for(let attempt=0;attempt<4&&record?.banned_at===null;attempt++){
   const wallet=JSON.parse(record.wallet);
   initDemonKeys(wallet,now);
-  if(wallet.demonKeys>keyLimit-keys)return {record,verified:true,claimed:false};
-  rewardDemonKeys(wallet,keys,now);
+  if(wallet.demonKeys>keyLimit-demonKeyDiscordBonus)return {record,verified:true,claimed:false};
+  rewardDemonKeys(wallet,demonKeyDiscordBonus,now);
   const updated=JSON.stringify(wallet);
   const [credited]=await db.batch([
    db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?
     WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL
-     AND EXISTS(SELECT 1 FROM ${table} WHERE discord_id=? AND verified_at IS NOT NULL AND redeemed_at IS NULL)`)
+     AND EXISTS(SELECT 1 FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL AND redeemed_at IS NULL)`)
     .bind(updated,now,record.player_id,owner,record.revision,id),
-   db.prepare(`UPDATE ${table} SET redeemed_at=?
+   db.prepare(`UPDATE game_discord_key_bonus SET redeemed_at=?
     WHERE discord_id=? AND verified_at IS NOT NULL AND redeemed_at IS NULL AND changes()=1`).bind(now,id)
   ]);
   if(credited.meta.changes){
-   return {record:{...record,wallet:updated,revision:record.revision+1},verified:true,claimed:true,keyBonus:{keys}};
+   return {record:{...record,wallet:updated,revision:record.revision+1},verified:true,claimed:true,keyBonus:{keys:demonKeyDiscordBonus}};
   }
   const current=await one(db,'SELECT player_id,owner,wallet,revision,banned_at FROM game_profiles WHERE owner=?',owner);
-  const receipt=await bonusRecord(db,id,table);
+  const receipt=await bonusRecord(db,id);
   if(receipt?.redeemed_at!=null)return {record:current,verified:true,claimed:true};
   record=current;
  }

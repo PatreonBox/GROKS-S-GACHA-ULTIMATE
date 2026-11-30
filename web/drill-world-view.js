@@ -1,6 +1,6 @@
 import {createGeometry,rendererFor,orientation,viewMatrix,rgba} from './scene-gl.js';
 import {updateGraphicsNotice} from './graphics-view.js';
-import {paintDrillDeck,paintDrillWorld,gravityRise} from './drill-world-models.js';
+import {paintDrillDeck,paintDrillWorld,gravityRise,portalCubeHeight} from './drill-world-models.js';
 import {forgeImpactAge,recordForgeStrike} from './drill-forge-effects.js';
 import {drillSprites} from './drill-sprites.js';
 import {starterCube} from './cube-catalog.js';
@@ -88,7 +88,8 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   if(!force&&renderer.kind==='software'&&now-last<29)return;
   last=now;
   const scale=Math.min(width/540,height/280),portrait=width<height;
-  matrix=viewMatrix({width,height,origin:[run.x*(portrait?.24:.56),0,run.lift*gravityRise*.70],center:[width/2,height*(portrait?.72:.78)],
+  const cameraX=kind==='endurance'?0:run.x*(portrait?.24:.56);
+  matrix=viewMatrix({width,height,origin:[cameraX,0,run.lift*gravityRise*.70],center:[width/2,height*(portrait?.72:.78)],
    vanish:[width/2,height*(portrait?.295:.38)],lens:Math.min(width*.77,height*.86),rot:orientation(1.19,0,scale)});
   mesh.reset();
   const sprites=art.portals?{portals:art.portals.map(img=>renderer.imageTexture(img))}:{[kind]:renderer.imageTexture(art[kind])};
@@ -123,7 +124,8 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  }
  function worldX(clientX){
   if(!matrix)return 0;
-  const bounds=surface.getBoundingClientRect(),q=2*(clientX-bounds.left)/bounds.width-1,z=34+(current?.lift||0)*gravityRise;
+  const bounds=surface.getBoundingClientRect(),q=2*(clientX-bounds.left)/bounds.width-1;
+  const z=(kind==='endurance'?portalCubeHeight:34)+(current?.lift||0)*gravityRise;
   return (q*(matrix[11]*z+matrix[15])-matrix[8]*z-matrix[12])/(matrix[0]-q*matrix[3]);
  }
  function close(){

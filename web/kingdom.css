@@ -207,8 +207,21 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 }
 .gem-claim img{width:17px;height:17px;object-fit:contain}
 .gem-production{display:block;width:min(210px,100%);height:7px;margin:6px 0;accent-color:#65d5ff}
-.kingdom-detail .kingdom-notice{color:#91e6f7}
+.kingdom-notice{
+ flex:none;margin:0;padding:7px 9px;border:1px solid #6497ae;border-radius:6px;
+ color:#bdeeff;background:#1b3544;font-size:.79rem;line-height:1.4;
+}
+.kingdom-notice[data-error]{border-color:#ac674e;color:#ffe1c9;background:#3c2727}
+.kingdom-inspector>.kingdom-notice{margin:0 5px 5px}
+.kingdom-inspector:has(.kingdom-detail[hidden])>.kingdom-notice{display:none}
 .kingdom-notice:empty{display:none}
+.kingdom-build-menu>[data-build-error]{margin-bottom:9px}
+.kingdom-furnishings{
+ display:grid;gap:3px;padding:7px 9px;border:1px solid #436270;border-radius:6px;background:#1b2e3b;
+}
+.kingdom-furnishings[hidden]{display:none}
+.kingdom-furnishings b{color:#a7c8d8;font-size:.72rem}
+.kingdom-furnishings span{color:#f0f9fa}
 .kingdom-stats{
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:9px 0 0;padding:0;
  border:1px solid #3c4658;border-radius:9px;background:#161e2c;

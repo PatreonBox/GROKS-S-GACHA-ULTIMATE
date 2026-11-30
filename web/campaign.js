@@ -96,11 +96,7 @@ export const medalCount=record=>record?1+Number(Boolean(record.tempo))+Number(Bo
 export const stageCleared=(w,id)=>Boolean(w.campaign?.[id]);
 export function stageUnlocked(w,id){
  const stage=stageFor(id);
- if(!stage)return false;
- if(stage.number===1||stageCleared(w,id)||stageCleared(w,campaignStages[stage.number-2].id))return true;
- // Saves from before the 30-stage campaign (v3) unlocked a chapter per clear.
- const priorChapter=w.campaign?.[stage.tier-1];
- return stage.variant==='Easy'&&Boolean(priorChapter)&&(priorChapter.firstVersion??1)<3;
+ return Boolean(stage&&(stage.number===1||stageCleared(w,id)||stageCleared(w,campaignStages[stage.number-2].id)));
 }
 
 export function stageRules(stage){

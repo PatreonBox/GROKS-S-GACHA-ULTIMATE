@@ -2,7 +2,7 @@ import {updateGraphicsNotice} from './graphics-view.js';
 import {cubeAppearanceKey,cubeRarities,equippedCube,visitorCube} from './cube-catalog.js';
 import {applyCubeFace} from './cube-appearance.js';
 import {campaignStages} from './campaign.js';
-import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
+import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
 import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
 import {createRoomControls,interiorChooser,interiorControls} from './kingdom-room.js';
 import {ico} from './icons.js';
@@ -27,6 +27,7 @@ const mana='<img src="'+manaIcon+'" alt="">';
 const gem='<img src="/assets/packs/gem.png" alt="">';
 const spike='<img src="'+spikeIcon+'" alt="">';
 const upgradeControl='<div class="kingdom-upgrade"><strong data-upgrade-name></strong>'+
+ '<p class="kingdom-notice" data-upgrade-warning role="status" data-error></p>'+
  '<div><button type="button" class="outline" data-upgrade-object></button><small data-upgrade-cost></small></div>'+
  '<small data-upgrade-status></small><progress aria-label="Upgrade progress" hidden></progress>'+
  '<button type="button" class="outline" data-skip-construction hidden></button></div>';
@@ -58,7 +59,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  let plot=kingdomStats(),visitors=[],discoveries=[],plotSignature='',snap=true,build=null,placing=false,upgrading=false;
  let buildingKind='house',productionKind='forge',expanding=false,editing=false,ambience,visitorDue,refreshingVisitors=false;
  let clockOffset=0,finishing=false,finishRetryAt=0;
- let welcomeUntil=0,trackedUpgrade,inspectOpen=false,shotReport;
+ let welcomeUntil=0,trackedUpgrade,inspectOpen=false,shotReport,inspectorNotice;
  let trailDraft=null,trailBusy=false;
  const collecting=new Set(),welcomed=new Set();
  const clock=()=>Date.now()+clockOffset;
@@ -69,10 +70,11 @@ export function createKingdom(root,sound,applyWallet,rewards){
  const treeFor=id=>plot.trees.find(tree=>id===tree.id);
  const buildingKey=building=>(building.kind||'house')+':'+building.id;
  const buildingFor=id=>plot.buildings.find(building=>buildingKey(building)===id);
+ const houseLabel=house=>houseName+' '+(plot.houses.indexOf(house)+1);
  function nameOf(id){
   if(id==='tower')return towerName;
   if(id==='cube')return cube.name;
-  const roomHouse=pcHome(id);if(roomHouse)return 'Computer · GD House '+(plot.houses.indexOf(roomHouse)+1);
+  const roomHouse=pcHome(id);if(roomHouse)return 'Computer · '+houseLabel(roomHouse);
   if(id?.startsWith('mana:')){
    const forge=plot.forges.find(item=>item.id===id.slice(5));
    return forge?'Collect '+readout.format(forgeStored(forge,clock()))+' mana':null;
@@ -125,9 +127,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const level=building.level===2?2:1;
   if(building.kind==='forge')return {level,construction:building.upgrade,unmet:plot.tower.level<forgeUpgrade.towerLevel?'Requires Tower Level 2.':'',next:level===1?{...forgeUpgrade,benefit:'3 Mana/s · 1,200 capacity'}:null};
   const plan=housePlan(building,clock());
-  const unmet=plan.next?.towerLevel>plot.tower.level?'Requires Tower Level '+plan.next.towerLevel+'.':
-   plan.next&&!plan.construction?houseExpansionError(plot,building,plan.level+1):'';
-  return {...plan,unmet,next:plan.next&&{...plan.next,benefit:'+'+readout.format(plan.next.stars)+' Kingdom rating · Larger house'}};
+  const expansion=plan.next&&!plan.construction?houseExpansionError(plot,building,plan.level+1):'';
+  const unmet=building.computer?.construction?'Finish construction on the computer first.':
+   plan.next?.towerLevel>plot.tower.level?'Requires Tower Level '+plan.next.towerLevel+'.':expansion;
+  return {...plan,unmet,expansion,next:plan.next&&{...plan.next,benefit:'+'+readout.format(plan.next.stars)+' Kingdom rating · Larger house'}};
  }
  function upgradeProblem(option){
   if(option.unmet)return option.unmet;
@@ -136,14 +139,17 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(plot.mana<option.next.mana)short.push(readout.format(option.next.mana-plot.mana)+' Mana');
   return short.length?'Need '+short.join(' and ')+' more.':'';
  }
- function paintUpgrade(row,id,label=''){
-  const option=upgradeOption(id);
+ function expansionNotice(problem){return 'Upgrade needs more room. '+problem+' Move the house to make space.';}
+ function paintUpgrade(row,id,label='',option=upgradeOption(id)){
   row.hidden=!wallet||!option;
   if(row.hidden)return;
-  const {level,next,construction}=option,button=row.querySelector('button');
+  const {level,next,construction,expansion}=option,button=row.querySelector('button');
   const heading=row.querySelector('[data-upgrade-name]'),meter=row.querySelector('progress');
   heading.hidden=!label;
   heading.textContent=label&&label+' · Level '+level;
+  const warning=row.querySelector('[data-upgrade-warning]');
+  const warningText=label&&expansion?expansionNotice(expansion):'';
+  if(warning.textContent!==warningText)warning.textContent=warningText;
   button.hidden=!next||Boolean(construction);
   const cost=row.querySelector('[data-upgrade-cost]');
   cost.hidden=button.hidden;
@@ -174,11 +180,19 @@ export function createKingdom(root,sound,applyWallet,rewards){
     cost.innerHTML=(next.coins?'<span>'+coin+readout.format(next.coins)+' coins</span>':'')+
      '<span>'+mana+readout.format(next.mana)+' Mana</span>'+(next.buildMs?'<span>'+next.buildMs/1000+' s</span>':'');
    }
-   status=unmet?next.benefit+' · '+unmet:next.benefit;
+   status=unmet&&unmet!==expansion?next.benefit+' · '+unmet:next.benefit;
   }
   const note=row.querySelector('[data-upgrade-status]');
   note.textContent=status;
-  note.classList.toggle('upgrade-unmet',Boolean(unmet));
+  note.classList.toggle('upgrade-unmet',Boolean(unmet&&unmet!==expansion));
+ }
+ function paintInspectedUpgrade(option=upgradeOption(selection)){
+  paintUpgrade(ui.inspectUpgrade,selection,'',option);
+  const notice=inspectorNotice?.id===selection?inspectorNotice:null;
+  const expansion=option?.expansion;
+  const message=notice?.error?notice.message:expansion?expansionNotice(expansion):notice?.message??'';
+  if(ui.kingdomNotice.textContent!==message)ui.kingdomNotice.textContent=message;
+  ui.kingdomNotice.toggleAttribute('data-error',Boolean(notice?.error||expansion));
  }
  function paintProduction(){
   const building=buildingFor(selection),forge=building?.kind==='forge',mine=building?.kind===mineKind;
@@ -257,7 +271,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.editRoom.hidden=!context;ui.playResident.hidden=!pc?.computer||!target||Boolean(pc.computer.broken||pc.computer.construction||pc.computer.playing&&player!==target);
   if(context){
    ui.editRoom.dataset.house=context.id;
-   ui.editRoom.textContent='Edit GD House '+(plot.houses.indexOf(context)+1);
+   ui.editRoom.textContent='Edit '+houseLabel(context);
    ui.playResident.dataset.house=context.id;
    ui.playResident.textContent=context.computer?.playing?'Stop playing GD':'Play GD';
   }
@@ -267,7 +281,11 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const resident=guest?visitorResident(guest.slot):'cube',rage=residentRage(wallet,resident,clock());
    ui.description.textContent+=(ui.description.textContent?' · ':'')+'Rage '+rage+'%'+(assigned?' · GD House '+(plot.houses.indexOf(assigned)+1):' · No home assigned');
   }
-  if(house)ui.description.textContent='+'+readout.format(houseStars(option.level))+' Kingdom rating · '+houseResidents(building).length+' / '+houseResidentCapacity(option.level)+' residents';
+  ui.houseFurnishings.hidden=!house;
+  if(house){
+   ui.description.textContent='+'+readout.format(houseStars(option.level))+' Kingdom rating · '+houseResidents(building).length+' / '+houseResidentCapacity(option.level)+' residents';
+   ui.houseContents.textContent=computerRoomSummary(building.computer);
+  }
   ui.spikeTest.hidden=!defence;
   ui.fire.disabled=!world||Boolean(building?.upgrade);
   ui.shotResult.textContent=defence&&shotReport?.id===building.id?shotReport.message:'';
@@ -280,7 +298,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ui.clearTree.innerHTML=mana+'Remove tree · '+tree.price+' Mana';
   }
   paintProduction();
-  paintUpgrade(ui.inspectUpgrade,selection);
+  paintInspectedUpgrade(option);
  }
  function paintConstruction(){
   const site=plot.tower.construction;
@@ -293,7 +311,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  }
  function select(id){
   if(!nameOf(id))return;
-  if(id!==selection){sound.play('inspect',{level:.44});selection=id}
+  if(id!==selection){sound.play('inspect',{level:.44});inspectorNotice=null;selection=id}
   inspectOpen=true;
   world?.select(id);
   paintSelection();
@@ -406,21 +424,24 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(ui){
    const ready=plot.houses.filter(house=>!house.upgrade&&pendingHouses.has(house.id));
    if(wasBuilding&&!plot.tower.construction){
-    announce('Tower Level '+plot.tower.level+' complete · '+plot.tower.limit+' house lots · +'+towerExperience(plot.tower.level)+' XP');
+    announce('Tower Level '+plot.tower.level+' complete · '+plot.tower.limit+' house lots · +'+towerExperience(plot.tower.level)+' XP',{id:'tower'});
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }else if(plot.forges.some(forge=>forge.level===2&&pendingForges.has(forge.id))){
-    announce('Mana Forge Level 2 complete · 3 Mana/s');
+    const forge=plot.forges.find(item=>item.level===2&&pendingForges.has(item.id));
+    announce('Mana Forge Level 2 complete · 3 Mana/s',{id:buildingKey(forge)});
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }else if(plot.defences.some(defence=>!defence.upgrade&&pendingDefences.has(defence.id))){
     const completed=plot.defences.filter(defence=>!defence.upgrade&&pendingDefences.has(defence.id));
     const plan=spikePlan(completed[0]);
-    announce(completed.length===1?'Spike Shooter Level '+plan.level+' complete · '+plan.damage+' damage':completed.length+' defence upgrades complete');
+    announce(completed.length===1?'Spike Shooter Level '+plan.level+' complete · '+plan.damage+' damage':completed.length+' defence upgrades complete',
+     {id:completed.map(buildingKey).find(id=>id===selection)??buildingKey(completed[0])});
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }else if(plot.houses.some(h=>pendingFurniture.has(h.id)&&h.computer&&!h.computer.construction)||plot.campfires.some(f=>pendingFires.has(f.id)&&!f.upgrade)){
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }else if(ready.length){
     const level=ready[0].level;
-    announce(ready.length===1?'GD House Level '+level+' complete · +'+readout.format(houseUpgrades[level-2].stars)+' Kingdom rating':ready.length+' house upgrades complete');
+    announce(ready.length===1?houseLabel(ready[0])+' upgraded to Level '+level+' · +'+readout.format(houseUpgrades[level-2].stars)+' Kingdom rating':ready.length+' house upgrades complete',
+     {id:ready.map(buildingKey).find(id=>id===selection)??buildingKey(ready[0])});
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }
   }
@@ -430,9 +451,14 @@ export function createKingdom(root,sound,applyWallet,rewards){
   coins=amount;
   paintStats();paintBuild();
  }
- function announce(message){
-  ui.kingdomNotice.textContent=message;
-  ui.buildNotice.dataset.notice=message;
+ function announce(message,{id=selection,error=false}={}){
+  if(id===selection){
+   inspectorNotice={id,message,error};
+   paintInspectedUpgrade();
+  }
+  const buildError=error&&ui.buildDialog.open;
+  if(buildError)ui.buildError.textContent=message;
+  ui.buildNotice.dataset.notice=buildError?'':message;
  }
  async function finishConstruction(){
   finishing=true;
@@ -465,7 +491,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   paintProduction();room?.tick();
   if(ui.guestDialog.open)paintVisitorHint();
   paintConstruction();
-  paintUpgrade(ui.inspectUpgrade,selection);
+  paintInspectedUpgrade();
   paintSuggestions();
   if(ui.buildDialog.open)paintBuildMenu();
   const now=clock(),tower=wallet?.kingdom?.towerConstruction;
@@ -686,6 +712,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  function openBuildMenu(){
   if(!wallet||build||trailDraft)return;
   delete ui.buildNotice.dataset.notice;
+  ui.buildError.textContent='';
   if(!ui.buildDialog.open)ui.buildDialog.showModal();
   paintBuildMenu();previewBuilding();paintSuggestions();
  }
@@ -722,7 +749,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ui.status.classList.toggle('invalid',Boolean(problem||build.locked&&short));
   }
   if(ui.buildDialog.open)paintBuildMenu();
-  paintUpgrade(ui.inspectUpgrade,selection);
+  paintInspectedUpgrade();
   paintSuggestions();
   world?.setBuild(build?{...build,snap}:null);
  }
@@ -818,7 +845,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  }
  async function editPlot(action,id){
   if(!id||editing||build)return;
-  const epoch=visit;
+  const epoch=visit,object=selection;
   editing=true;paintSelection();
   try{
    const {wallet:next}=await gameCommand(action,{id});
@@ -827,7 +854,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    select('tower');
    announce(action==='kingdom.tree.clear'?'Tree cleared.':'Building stored. You can place it again in Build Mode.');
    sound.play('buy',{level:.62});
-  }catch(error){if(epoch===visit)announce(error.message);}
+  }catch(error){if(epoch===visit)announce(error.message,{id:object,error:true});}
   finally{if(epoch===visit){editing=false;paintSelection();}}
  }
  async function finishBuildingNow(id){
@@ -842,8 +869,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const {wallet:next,result}=await gameCommand(id==='tower'?'kingdom.tower.skip':'kingdom.building.skip',args);
    applyWallet(next);
    const gems=result.tower?.gems??result.gems??0;
-   if(epoch===visit)announce(nameOf(id)+' complete'+(gems?' · '+gems+(gems===1?' gem used':' gems used'):''));
-  }catch(error){if(epoch===visit)announce(error.message);}
+   if(epoch===visit)announce(nameOf(id)+' complete'+(gems?' · '+gems+(gems===1?' gem used':' gems used'):''),{id});
+  }catch(error){if(epoch===visit)announce(error.message,{id,error:true});}
   finally{if(epoch===visit){upgrading=false;paintBuild();}}
  }
  async function expand(){
@@ -865,18 +892,22 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(!wallet||upgrading||expanding||placing||!option?.next||option.construction||upgradeProblem(option))return;
   const kind=id==='tower'?'tower':buildingFor(id).kind||'house';
   const action=kind==='tower'?'kingdom.tower':'kingdom.'+kind+'.upgrade';
+  const previousSelection=selection;
   delete ui.buildNotice.dataset.notice;
+  inspectorNotice=null;ui.buildError.textContent='';
   upgrading=true;paintBuild();
   const epoch=visit;
   try{
    const {wallet:next,result}=await gameCommand(action,{id:buildingFor(id)?.id,level:option.level});
    applyWallet(next);
    if(epoch!==visit)return;
-   select(id);sound.play('buy',{level:.74});
+   if(selection===previousSelection)select(id);
+   sound.play('buy',{level:.74});
    const {level,construction}=result[kind];
-   announce(nameOf(id)+' Level '+level+(construction?' construction started':' complete · '+option.next.benefit));
+   const label=kind==='house'?houseLabel(buildingFor(id)):nameOf(id);
+   announce(label+' Level '+level+(construction?' construction started':' complete · '+option.next.benefit),{id});
   }catch(error){
-   if(epoch===visit)announce(error.message);
+   if(epoch===visit)announce(error.message,{id,error:true});
   }finally{
    if(epoch===visit){upgrading=false;paintBuild()}
   }
@@ -906,8 +937,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<section class="kingdom-inspector" aria-label="Inspect your plot"><div class="kingdom-objects">'+
    '<select aria-label="Select a Kingdom object" data-plot-objects></select>'+
    '<button class="outline" type="button" data-inspector-toggle aria-expanded="false" aria-controls="kingdomObjectDetail">Details</button></div>'+
+   '<p class="kingdom-notice" data-kingdom-notice role="status"></p>'+
    '<div class="kingdom-detail" id="kingdomObjectDetail" aria-labelledby="kingdomObjectName" hidden>'+
    '<div class="kingdom-detail-heading"><h2 id="kingdomObjectName"></h2><span data-plot-state></span></div><p data-object-description></p>'+
+   '<p class="kingdom-furnishings" data-house-furnishings hidden><b>Furnishings</b><span data-house-contents></span></p>'+
    '<a href="#gacha/cubes" data-change-cube hidden>Change cube '+ico('right')+'</a>'+
    '<div class="room-actions"><button type="button" class="outline" data-edit-room hidden>Edit house</button>'+
    '<button type="button" class="outline" data-resident-play hidden>Play GD</button></div>'+
@@ -919,8 +952,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<small data-spike-result role="status"></small></div>'+upgradeControl+
    '<div class="kingdom-manage" data-manage-building hidden><button class="outline" type="button" data-move-building aria-label="Move building">Move</button>'+
    '<button class="outline" type="button" data-store-building aria-label="Store building">Store</button></div>'+
-   '<button class="outline" type="button" data-clear-tree hidden></button>'+
-   '<p class="kingdom-notice" data-kingdom-notice role="status"></p></div></section>'+
+   '<button class="outline" type="button" data-clear-tree hidden></button></div></section>'+
    '<div class="kingdom-builder"><section class="kingdom-recommendation" aria-label="Tracked Kingdom upgrade" hidden>'+
    '<div><small>Suggested upgrade</small><strong data-tracker-title></strong><span data-tracker-status></span>'+
    '<progress max="1" aria-label="Suggested upgrade progress"></progress></div><button type="button" class="outline" data-tracker-action></button></section>'+
@@ -944,6 +976,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<p data-guest-hint></p><div class="visitor-list" data-visitor-rows></div></dialog>'+
    '<dialog class="kingdom-build-menu" aria-labelledby="buildModeTitle"><div class="build-menu-header">'+
    '<h2 id="buildModeTitle">Build Mode</h2><button type="button" class="iconbtn" data-build="close" aria-label="Close Build Mode">'+ico('x')+'</button></div>'+
+   '<p class="kingdom-notice" data-build-error role="status" data-error></p>'+
    '<div class="build-capacity"><div><b data-capacity-label>House lots</b><span data-house-lots></span></div><strong data-lots-available></strong>'+
    '<progress aria-label="House lots used" data-lot-meter max="2" value="0"></progress></div>'+
    '<div class="build-catalog" role="group" aria-label="Building categories"><button type="button" class="outline" data-build-kind="house" aria-pressed="true">Housing</button>'+
@@ -986,6 +1019,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    pan:get('[data-camera="pan"]'),inspect:get('.kingdom-inspector'),objects:get('[data-plot-objects]'),
    detail:get('.kingdom-detail'),detailToggle:get('[data-inspector-toggle]'),
    name:get('.kingdom-detail h2'),state:get('[data-plot-state]'),description:get('[data-object-description]'),changeCube:get('[data-change-cube]'),
+   houseFurnishings:get('[data-house-furnishings]'),houseContents:get('[data-house-contents]'),
    spikeTest:get('[data-spike-test]'),fire:get('[data-fire-spike]'),shotResult:get('[data-spike-result]'),
    coins:get('[data-plot-coins]'),gems:get('[data-plot-gems]'),clears:get('[data-plot-clears]'),
    starBalance:get('[data-earned-stars]'),editRoom:get('[data-edit-room]'),playResident:get('[data-resident-play]'),
@@ -997,7 +1031,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    trailTools:get('[data-trail-tools]'),trailStatus:get('[data-trail-status]'),cancelTrail:get('[data-trail-cancel]'),saveTrail:get('[data-trail-save]'),
    drawTrail:get('[data-trail-draw]'),followTrail:get('[data-trail-follow]'),resetTrail:get('[data-trail-reset]'),
    buildDialog:get('.kingdom-build-menu'),preview:get('.build-viewport canvas'),previewStatus:get('[data-preview-status]'),
-   buildNotice:get('[data-build-notice]'),choose:get('[data-build="choose"]'),
+   buildNotice:get('[data-build-notice]'),buildError:get('[data-build-error]'),choose:get('[data-build="choose"]'),
    optionName:get('[data-build-name]'),buildEffect:get('[data-build-effect]'),kindButtons:root.querySelectorAll('[data-build-kind]'),
    productionCount:get('[data-production-count]'),defenceCount:get('[data-defence-count]'),
    productionPicker:get('.build-production'),productionButtons:root.querySelectorAll('[data-production-kind]'),
@@ -1049,7 +1083,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
     if(button.dataset.productionKind)productionKind=button.dataset.productionKind;
     const kind=button.dataset.buildKind;
     buildingKind=kind&&kind!=='forge'?kind:productionKind;
-    delete ui.buildNotice.dataset.notice;paintBuildMenu();previewBuilding();return;
+    delete ui.buildNotice.dataset.notice;ui.buildError.textContent='';paintBuildMenu();previewBuilding();return;
    }
    if(button===ui.choose){if(buildingKind==='computer'){ui.buildDialog.close();room.choose();}else startBuild();return}
    if(button.dataset.restoreBuilding){startBuild('restore',plot.storage.find(item=>item.id===button.dataset.restoreBuilding));return}
@@ -1099,7 +1133,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(root.hidden)return;
    root.hidden=true;visit++;
    room?.dispose();room=null;retryEntry.clear();keys?.abort();ambience?.dispose();ambience=null;editing=false;world?.dispose();world=null;ui=null;build=null;
-   placing=false;upgrading=false;expanding=false;inspectOpen=false;shotReport=null;trailDraft=null;trailBusy=false;root.replaceChildren();
+   placing=false;upgrading=false;expanding=false;inspectOpen=false;shotReport=null;inspectorNotice=null;trailDraft=null;trailBusy=false;root.replaceChildren();
    return;
   }
   if(!root.hidden)return;

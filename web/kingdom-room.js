@@ -1,5 +1,5 @@
 import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
-import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
+import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
 import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
 import {playerCube} from './cube-catalog.js';
 import {gameCommand} from './game-client.js';
@@ -12,7 +12,8 @@ const rageLabel=value=>value<25?'Calm':value<50?'Focused':value<75?'Frustrated':
 export const interiorControls='<section class="kingdom-room-panel" aria-label="House interior" hidden>'+
  '<div class="room-heading"><h2 data-room-title></h2>'+button('exit','Leave house')+'</div>'+
  '<nav class="room-inspectors" aria-label="Inspect">'+button('house','House')+button('resident','Resident')+button('computer','Computer')+'</nav>'+
- '<section data-pane="house"><p data-room-occupancy></p><p data-room-house-stats></p><label>Resident 1<select data-room-resident="resident"></select></label>'+
+ '<section data-pane="house"><p data-room-occupancy></p><p data-room-house-stats></p>'+
+ '<p class="kingdom-furnishings"><b>Furnishings</b><span data-room-contents></span></p><label>Resident 1<select data-room-resident="resident"></select></label>'+
  '<label data-room-roommate>Resident 2<select data-room-resident="roommate"></select></label></section>'+
  '<section data-pane="resident" hidden><label>Inspect resident<select data-room-inspect-resident></select></label><h3 data-resident-name></h3><p data-resident-stats></p><label><span data-mood-label></span>'+
  '<progress data-mood max="100" aria-label="Resident rage"></progress></label><div class="room-actions">'+button('resident-play','Play GD')+'</div></section>'+
@@ -173,6 +174,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const names=ids=>ids.map(id=>findResident(id)?.name).filter(Boolean).join(' and ');
   get('[data-room-occupancy]').textContent=inside.length?'Inside: '+names(inside):assigned.length?'Out in the Kingdom: '+names(assigned):'Vacant. The first eligible cube to enter moves in.';
   get('[data-room-house-stats]').textContent=assigned.length+' / '+slots+' residents · '+hp.hp+' HP · +'+houseStars(hp.level)+' Kingdom rating · '+cells.length+' floor slots';
+  get('[data-room-contents]').textContent=computerRoomSummary(pc);
   const empty=get('[data-pc-empty]');
   empty.hidden=Boolean(pc);get('[data-pc-installed]').hidden=!pc;
   empty.firstElementChild.textContent=owned<capacity?'No computer installed in this house.':

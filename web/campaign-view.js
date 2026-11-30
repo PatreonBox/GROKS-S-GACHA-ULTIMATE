@@ -52,6 +52,7 @@ export function campaignOutcome(b){
  const awards=[receipt.first?'First clear':'',receipt.mastered?'3-star mastery':''].filter(Boolean).join(' · ');
  return '<div class="campaign-outcome"><span class="earned-stars" aria-label="'+receipt.medals+' of 3 stars">'+stars+'</span>'+
   '<span>'+b.seq+' / '+stage.turns+' turns · '+receipt.survivors+' / 4 standing</span>'+
-  (receipt.coins?'<strong class="campaign-clear-reward">'+coin+' +'+number(receipt.coins)+' · '+(awards||'Campaign reward')+'</strong>':'')+
+  '<strong class="campaign-clear-reward">'+coin+' +'+number(b.earned)+' coins earned</strong>'+
+  (awards?'<span>'+awards+'</span>':'')+
   (receipt.demonKeys?'<strong class="campaign-key-prize">'+ico('demonKey')+' +'+number(receipt.demonKeys)+' Demon Keys</strong>':'')+'</div>';
 }

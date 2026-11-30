@@ -1,6 +1,7 @@
 import {packPresenceMs} from './pack-stock.js';
 import {renderPlayerMenu,setupPlayerMenu} from './account-menu.js';
 import {setupAdminTools} from './admin-tools.js';
+import {monitorGameAccess} from './game-maintenance.js';
 import {renderPlayerProgress} from './player-progress-view.js';
 import {setupNotifications} from './notifications.js';
 
@@ -11,6 +12,7 @@ let legacy;
 let discordRequired=false;
 let canAdmin=false;
 let notifications;
+let checkGameAccess;
 let ordered = Promise.resolve();
 
 const packPresenceRoute='/api/game?view=pack-presence';
@@ -44,6 +46,7 @@ function closePackPresence(){
 async function exchange(url, options) {
  const response = await fetch(url, {cache:'no-store', credentials:'same-origin', ...options});
  const result = await response.json().catch(() => ({}));
+ if(result.maintenance)checkGameAccess?.();
  if(result.banned&&!response.ok){
   opening=null;
   renderAccount({signedIn:true,banned:true,error:result.error,accountProvider:discordRequired?'discord':null,requiresSignIn:discordRequired});
@@ -59,7 +62,7 @@ async function exchange(url, options) {
 
 function showAward(data) {
  const bonus=Boolean(data.reward?.bonus);
- const keys=Boolean(data.reward?.keys||data.keyBonus?.keys>0||data.bugHunterReward?.keys>0||data.achievementKeysReleased>0);
+ const keys=Boolean(data.reward?.keys||data.keyBonus?.keys>0||data.achievementKeysReleased>0);
  const mana=Boolean(data.reward?.mana);
  const coin=Boolean(data.reward?.coin),stars=Boolean(data.reward?.stars);
  if(bonus||keys||mana||coin||stars)document.dispatchEvent(new CustomEvent('gdlb-reward-claimed',{detail:{bonus,keys,mana,coin,stars}}));
@@ -170,7 +173,7 @@ function refreshDiscordProfile(automatic=false) {
 }
 
 function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerProfile,admin,saveRevision,banned,error,discordKeyBonusClaimed,
- discordMembershipVerified,discordBugHunterEnabled,discordBugHunter,bugHunterKeysClaimed,bugHunterReward,achievementKeysReleased}) {
+ discordMembershipVerified,achievementKeysReleased}) {
  const account=document.getElementById('gameAccount');
  const logout=document.getElementById('gameSignOut');
  const transfer=document.getElementById('gameTransfer');
@@ -191,13 +194,12 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  }
  document.body.dataset.account=locked?'locked':'ready';
  notifications?.setAccount({signedIn:Boolean(signedIn&&!locked),discord:accountProvider==='discord'&&!locked,
-  username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed,
-  hunterEnabled:discordBugHunterEnabled,hunterVerified:discordBugHunter,hunterKeysClaimed:bugHunterKeysClaimed,hunterKeysAwarded:bugHunterReward?.keys});
+  username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
  document.getElementById('accountGate').hidden=!locked;
  document.getElementById('gameMain').hidden=locked;
  document.getElementById('gameGateLoading').hidden=true;
  document.getElementById('gameAuthRetry').hidden=true;
- if(locked)for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+ if(locked)for(const dialog of document.querySelectorAll('dialog[open]:not(#maintenanceGate)'))dialog.close();
  renderPlayerProgress(locked?null:wallet,saveRevision);
  if(locked||wallet){
   const keys=locked?null:wallet.demonKeys||0,paid=wallet?.achievementKeysPaid||0;
@@ -227,6 +229,8 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
 }
 
 if (typeof document !== 'undefined') {
+ checkGameAccess=monitorGameAccess();
+ checkGameAccess();
  document.addEventListener('visibilitychange',()=>document.hidden?closePackPresence():schedulePackPresence());
  window.addEventListener('pagehide',closePackPresence);
  window.addEventListener('pageshow',()=>schedulePackPresence());
@@ -241,7 +245,10 @@ if (typeof document !== 'undefined') {
    const {wallet}=await gameCommand('settings.rare-reveal',{minimum},'settings');
    document.dispatchEvent(new CustomEvent('gdlb-settings-wallet',{detail:wallet}));
   }});
- setupAdminTools({canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,run:async(action,args)=>{
+ setupAdminTools({canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,
+  maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
+   method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
+  }),run:async(action,args)=>{
   const data=await gameCommand(action,args);
   if(action==='admin.adjust'||action==='admin.kingdom.finish')document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
   return data;

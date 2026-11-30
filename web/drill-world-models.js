@@ -3,6 +3,7 @@ import {activeDrillPace,drillDepth,drillLanes,drillPace,drillViewScale,portalSlo
 import {forgeImpactAge,paintForgeFracture,paintForgeHammer} from './drill-forge-effects.js';
 
 export const gravityRise=93;
+export const portalCubeHeight=21;
 
 const tones={
  spike:{bg:'#170e21',rail:'#f69264',floor:'#241729',mark:'#ffc478'},
@@ -108,6 +109,16 @@ function paintPortalClamp(g,x,z,impact){
   g.pyramid(x+dir*(42+burst),8,z+17+burst,9,9,12,'#ffe398',{yaw:Math.PI/4});
  }
 }
+function paintPortalSwoosh(g,x,z,velocity,stride){
+ const facing=Math.sign(velocity);
+ for(let i=0;i<3;i++){
+  const height=z+(i-1)*11,y=-7-i*2;
+  const start=x-facing*(16+i*3),end=start-facing*(18+(70-i*15)*stride);
+  const width=1.6+stride*(3-i*.55);
+  const color=i===0?'#72e5ff':i===1?'#ecfaff':'#c09cff';
+  g.surface([[start,y,height-width],[start,y,height+width],[end,y,height]],color,{light:1,alpha:stride*(.58-i*.07)});
+ }
+}
 function forgeGate(g,gate,y,run,a,next,pace,texture,strike,clock,reduce){
  const hit=strike?.gate===gate.index,age=hit?forgeImpactAge(strike,clock,reduce):Infinity;
  if(gate.cleared&&age>=0){
@@ -153,18 +164,15 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
   if(actor)actor.place(x,15,z,0,.42);
   else sprite(g,sprites.portrait,x,15,z,sawRadius*.62,sawRadius*.62,0,run.failed?HURT:'#ffffff');
  }else if(kind==='endurance'){
-  const lift=run.lift||0,z=21+lift*gravityRise,roll=run.inverted?Math.PI:0;
-  const stride=reduce||run.failed?0:Math.min(1,Math.abs(run.v)/540);
+  const lift=run.lift||0,z=portalCubeHeight+lift*gravityRise,roll=run.inverted?Math.PI:0;
+  const stride=reduce||run.failed?0:Math.min(1,Math.max(0,(Math.abs(run.v)-38)/670));
   const squish=portalImpact===undefined?0:Math.min(1,portalImpact/.16);
-  const width=1+stride*.09+squish*.23,height=1-stride*.09-squish*.42;
+  const width=1+stride*.16+squish*.23,height=1-stride*.08-squish*.42;
+  if(stride>0)paintPortalSwoosh(g,x,z,run.v,stride);
   if(actor)actor.place(x,0,z,roll,1,{width,height,straight:true});
   else if(sprites.portrait)sprite(g,sprites.portrait,x,3,z,44*width,44*height,roll,run.failed?HURT:'#ffffff');
   else playerCube(g,x,z,roll,skin,width,height);
   if(clamped)paintPortalClamp(g,x,z,portalImpact);
-  if(stride>.2)for(let i=0;i<3;i++){
-   const trail=x-Math.sign(run.v)*(26+i*12);
-   stripe(g,trail,-3-i*7,run.inverted?gravityRise+37:1,9-i*2,6,a.mark);
-  }
  }else{
   const lean=reduce?0:Math.max(-.28,Math.min(.28,run.v/700)),lift=run.lift||0;
   const z=21+bob+lift*gravityRise,flip=lift*Math.PI-lean;
