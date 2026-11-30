@@ -77,5 +77,7 @@
 @media(max-width:520px){
  .pvp-squad-selected{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pvp-squad-list{grid-template-columns:1fr}.pvp-rank-table th,.pvp-rank-table td{padding:.48rem .3rem}
+ .pvp-rank-table table{font-size:.875rem}
+ .pvp-rank-table tbody th,.pvp-rank-table td:nth-child(2){white-space:nowrap}
  .pvp-rank-table td[data-rank-start]{min-width:0}.pvp-rank-table{padding-inline:.65rem}
 }
