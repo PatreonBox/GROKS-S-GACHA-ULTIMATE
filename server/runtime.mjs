@@ -86,7 +86,7 @@ const server=http.createServer(async(req,res)=>{
   }
   const response=denied?privateResponse(request,url,account):await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
-   testRankingOwners:ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.owners(adminDiscordId):undefined,
+   ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });

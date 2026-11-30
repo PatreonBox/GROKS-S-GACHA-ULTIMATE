@@ -1507,13 +1507,17 @@ test('private tester seats bind to verified Discord identities and rankings show
   assert.equal(allowed.verify(tester,'bestofthanos'),true);
   assert.equal(allowed.verify(other,'bestofthanos'),false);
   assert.equal(allowed.verify(tester,'renamed'),true);
+  const requests={DB,adminDiscordId:owner,discordUser:tester,discordEnabled:true,guestOnly:true,playerLeaderboardHidden:true};
+  const before=await worker.fetch(new Request('https://game.example/api/players'),{...requests,...allowed.directory(owner)});
+  const pending=await before.json();assert.deepEqual(pending.invited,['bestofthanos']);assert.equal(pending.population,0);
   let number=0;
   for(const [id,name] of [[owner,'groksy'],[tester,'bestofthanos'],[other,'outside']]){
    sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name,default_avatar_index) VALUES(?,?,?,0)').run(id,name,'Display Name');
    sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at,leaderboard_excluded) VALUES(?,?,?,?,?)')
     .run(crypto.randomUUID(),'discord:'+id,JSON.stringify(newWallet()),1,Number(number++===0));
   }
-  const env={DB,adminDiscordId:owner,discordUser:tester,discordEnabled:true,guestOnly:true,playerLeaderboardHidden:true,testRankingOwners:allowed.owners(owner)};
+  const env={...requests,...allowed.directory(owner)};
+  assert.deepEqual(env.pendingTestInvites,[]);
   const get=path=>worker.fetch(new Request('https://game.example'+path),env);
   const {rows}=await (await get('/api/players')).json();
   assert.deepEqual(rows.map(row=>row.alias).sort(),['bestofthanos','groksy']);assert.ok(rows.every(row=>row.population===2));

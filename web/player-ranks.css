@@ -168,3 +168,5 @@
  .rank-player{gap:5px}
  .rank-player .rank-avatar{width:27px;height:27px}
 }
+
+.rank-invites{display:grid;gap:.4rem;list-style:none;padding:0;margin:.65rem 0}.rank-invites li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.6rem .8rem;border:1px dashed #48485b;border-radius:.45rem}.rank-invites span{color:#b7b5c7;font-size:.84rem}

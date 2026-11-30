@@ -53,11 +53,12 @@ export function playerBoard(spotlight,standings,localCover){
    render(panel,table([])+emptyBoard);
    return;
   }
-  if(page===0)render(spotlight,rows.length?rows.slice(0,3).map(row=>'<button class="podrow rank-row ranked-entry"'+entry(row)+'><span class="rank-place" data-place="'+row.place+'">'+placeIcon(row)+'#'+row.place+'</span>'+avatar(row)+
+  const invited=rankings.invited?.length?'<ul class="rank-invites">'+rankings.invited.map(name=>'<li><b>'+esc(name)+'</b><span>Invited · awaiting first sign-in</span></li>').join('')+'</ul>':'';
+  if(page===0)render(spotlight,(rows.length?rows.slice(0,3).map(row=>'<button class="podrow rank-row ranked-entry"'+entry(row)+'><span class="rank-place" data-place="'+row.place+'">'+placeIcon(row)+'#'+row.place+'</span>'+avatar(row)+
    '<span class="podname"><strong>'+player(row)+'</strong><small>Level '+row.level+'</small></span>'+
-   '<span class="rank-power">'+power(row)+'<small>Power</small></span></button>').join(''):emptyRanks);
+   '<span class="rank-power">'+power(row)+'<small>Power</small></span></button>').join(''):invited?'':emptyRanks)+invited);
   const message=privateProfile?'Your profile is private on player rankings.':legacyProgress?'Imported browser saves are private on player rankings.':'';
-  render(panel,(message?'<p class="rank-private">'+message+'</p>':'')+(rows.length?table(rows):emptyRanks));
+  render(panel,(message?'<p class="rank-private">'+message+'</p>':'')+(rows.length?table(rows):invited?'':emptyRanks)+invited);
  }
  async function load(){
   if(!rankings)for(const slot of [panel,spotlight])slot.setAttribute('aria-busy','true');

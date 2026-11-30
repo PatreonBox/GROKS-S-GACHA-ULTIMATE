@@ -514,7 +514,7 @@ export function gameRoutes(readJson,hasArt){
      const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player});
      return json({player,stats,showcases:{kingdom:shareKingdom,bestCard:shareBestCard&&stats.copies>0}});
     }
-    return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading',env.testRankingOwners);
+    return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading',env.testRankingOwners,env.pendingTestInvites);
    }
    if(isTransfer)return json({...await transferSave(db,session,await readBody(request,maxTransferBody),getPool),...account});
    if(request.method==='POST'){
@@ -564,7 +564,7 @@ export function gameRoutes(readJson,hasArt){
  };
 }
 
-async function standings(request,db,session,accountSignIn,adminOwner,discordOnly,trading,testRankingOwners){
+async function standings(request,db,session,accountSignIn,adminOwner,discordOnly,trading,testRankingOwners,invited){
  const record=await profile(db,session.owner,false);
  const wallet=record&&JSON.parse(record.wallet);
  const legacyProgress=!testRankingOwners&&Boolean(wallet?.legacyTransfer);
@@ -594,5 +594,5 @@ async function standings(request,db,session,accountSignIn,adminOwner,discordOnly
  const options={adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record?.player_id||'',inventory};
  let rows=await playerStandings(db,{...options,page});
  if(page&&!rows.length){page=0;rows=await playerStandings(db,options);}
- return json({rows,page,population:rows[0]?.population||0,signedIn:session.signedIn,canPost,legacyProgress,privateProfile});
+ return json({rows,page,...(testRankingOwners&&invited?.length?{invited}:{}),population:rows[0]?.population||0,signedIn:session.signedIn,canPost,legacyProgress,privateProfile});
 }
