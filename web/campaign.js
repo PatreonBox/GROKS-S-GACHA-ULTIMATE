@@ -79,8 +79,8 @@ export const campaignStageLabel=stage=>({Easy:'Part I',Medium:'Part II',Hard:'Pa
 const stagesById=new Map(campaignStages.map(stage=>[stage.id,stage]));
 
 // Keep each battle's original rates. Integer ratios avoid losing whole coins to rounding.
-export const campaignRewardVersion=4;
-const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30]};
+export const campaignRewardVersion=5;
+const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30],5:[13,36]};
 function scaledReward(coins,version=campaignRewardVersion){
  const [numerator,denominator]=rewardScales[version===true?1:version]||rewardScales[campaignRewardVersion];
  return coins*numerator/denominator;

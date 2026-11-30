@@ -10,7 +10,7 @@ import {trainingCapacity,drillTypes,validTechnique} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
-import {armyTrialIds,armySignatureVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
+import {armyTrialIds,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
@@ -487,7 +487,8 @@ const rules={
   const {series,rivals,starterRows}=prepared;
   requireRule(series?seriesUnlocked(w,series.key,chapter):chapterUnlocked(w,tier,chapter),'Clear the previous Army stage first.');
   const run={id:crypto.randomUUID(),map,chapter,tier,seriesKey:series?.key,started:now,seed:randomBelow(0x100000000),
-   signatureVersion:armySignatureVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,rivals,players:armyPlayers(w,records,ids,starterRows,now)};
+   signatureVersion:armySignatureVersion,rewardVersion:armyRewardVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,
+   rivals,players:armyPlayers(w,records,ids,starterRows,now)};
   w.armyRun=run;
   return run;
  }},

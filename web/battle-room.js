@@ -1,6 +1,7 @@
 import {loadingMarkup} from './loading.js';
 import {cardGrowth,cardLevelCap,feedXP,spareCopies,xpAt} from './card-growth.js';
 import {stat} from './card-economy.js';
+import {coinReward} from './coin-economy.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {bestFinish,finishClass} from './card-finishes.js';
 import {difficulties,cardCategories,readCollection,feedLevelCard} from './pack-engine.js';
@@ -40,7 +41,7 @@ const arenaArt=[
  ...[13519,118509879,4284013,4706930,10565740].map(id=>'/assets/shots/'+id+'.webp')
 ];
 const face=d=>d===impossibleCategory?'/assets/impossible/mark.webp':'/assets/faces/'+(d.includes(' Demon')?'demon-'+d.split(' ')[0].toLowerCase():d.toLowerCase())+'.webp';
-const payoutRange=t=>arenas[t-1].map(short).join('–');
+const payoutRange=t=>arenas[t-1].map(amount=>short(coinReward(amount))).join('–');
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
  let gym=false,arcadePage=false,trainee=0,trainQuery='',trainingGame=null,relay=null,seqSeen=-1;
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',draft=[],picker=false,search='',page=0;

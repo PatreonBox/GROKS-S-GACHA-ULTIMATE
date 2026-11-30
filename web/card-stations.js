@@ -10,6 +10,12 @@ import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
 import {serialBadge} from './card-serials.js';
 import {loadingMarkup} from './loading.js';
 
+export const indexClaimLabel=count=>count.toLocaleString('en-US')+' '+(count===1?'gem reward':'gem rewards')+' to claim';
+export function indexClaimBadge(count){
+ return '<span class="index-claim-pill" title="'+indexClaimLabel(count)+'" aria-hidden="true">'+
+  '<img src="/assets/packs/gem.png" alt=""><strong>'+(count>99?'99+':count)+'</strong></span>';
+}
+
 export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,openLevel,announce}){
  let current=null,all=[],pools=[],wallet=null,revision=0,category=0,filter='',status='all',page=0,selected=0,busy=false;
  const own=new Map();
@@ -113,18 +119,32 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
  }
  function index(){
   const t=category,d=difficulties[t],ready=pending(t),total=ready.reduce((sum,r)=>sum+valueFor(t,r),0);
-  const progress=pools.map(rows=>rows.reduce((acc,r)=>{if(own.has(r[0]))acc++;return acc},0));
+  const progress=pools.map((rows,i)=>{
+   let discovered=0,claimable=0;
+   for(const [id] of rows){
+    const card=own.get(id);
+    if(!card)continue;
+    discovered++;
+    if(i&&card.indexReward===undefined)claimable++;
+   }
+   return {discovered,claimable};
+  });
   const perLevel=t===10?gems(levelRewardTenths(10,0,0))+'–'+gems(levelRewardTenths(10,1,extremeTable(pools[t]).last))+
    ' gems per level by AREDL rank':gems(valueFor(t,pools[t][0]))+' gems per level';
   return '<section class="station-heading"><div><h2>Card index</h2><p>Each discovered level has its own one-time reward.</p></div><span>'+all.length.toLocaleString()+' discovered</span></section>'+vaultEntry()+'<div class="index-categories">'+difficulties.map((diff,i)=>{
-   const available=i>0&&pools[i].some(r=>own.has(r[0])&&own.get(r[0]).indexReward===undefined);
-   return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'">'+faceIcon(diff)+'<span>'+diff+'<small>'+progress[i]+' / '+pools[i].length+'</small></span>'+(available?'<i title="Unclaimed gems">◆</i>':'')+'</button>';
-  }).join('')+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+perLevel+' · '+progress[t]+' discovered</p><progress value="'+progress[t]+'" max="'+pools[t].length+'"></progress></div>'+(t?'<div class="index-payout"><small>'+ready.length+' unclaimed '+(ready.length===1?'level':'levels')+'</small><button class="primary" data-claim="category" '+(!total||busy?'disabled':'')+'>'+gem+'Claim all · '+gems(total)+'</button></div>':'')+'</div><div class="collection-tools"><input id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
+   const {discovered,claimable}=progress[i];
+   const label=diff+' · '+discovered+' of '+pools[i].length+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
+   return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'" aria-label="'+label+'">'+faceIcon(diff)+
+    '<span class="index-category-copy"><span>'+diff+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
+    (claimable?indexClaimBadge(claimable):'')+'</span></span></button>';
+  }).join('')+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+perLevel+' · '+progress[t].discovered+' discovered</p><progress value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+(t?'<div class="index-payout"><small>'+ready.length+' unclaimed '+(ready.length===1?'level':'levels')+'</small><button class="primary" data-claim="category" '+(!total||busy?'disabled':'')+'>'+gem+'Claim all · '+gems(total)+'</button></div>':'')+'</div><div class="collection-tools"><input id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
  }
  function vaultEntry(){
-  const found=all.filter(c=>c.row[6]===impossibleCategory).length;
-  return '<a class="vault-entry" href="#gacha/vault"><span class="vault-sigil" aria-hidden="true">?</span>'+
-   '<span><strong>??? Secret vault</strong><small>Godly pack exclusive · '+found+' / '+impossibleCount+' discovered</small></span></a>';
+  const found=all.filter(c=>c.row[6]===impossibleCategory).length,claimable=pending(impossibleTier).length;
+  const label='Secret vault · '+found+' of '+impossibleCount+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
+  return '<a class="vault-entry" href="#gacha/vault" aria-label="'+label+'"><span class="vault-sigil" aria-hidden="true">?</span>'+
+   '<span><strong>??? Secret vault</strong><small>Godly pack exclusive · '+found+' / '+impossibleCount+' discovered</small></span>'+
+   (claimable?indexClaimBadge(claimable):'')+'</a>';
  }
  function vault(){
   const discovered=all.filter(c=>c.row[6]===impossibleCategory),slots=new Map(discovered.map(c=>[c.row[10],c]));

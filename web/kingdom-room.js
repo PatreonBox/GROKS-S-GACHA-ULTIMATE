@@ -3,6 +3,7 @@ import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computer
 import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
 import {playerCube} from './cube-catalog.js';
 import {gameCommand} from './game-client.js';
+import {ico} from './icons.js';
 
 const number=value=>value.toLocaleString('en-US',{maximumFractionDigits:2});
 const button=(action,label)=>'<button type="button" class="outline" data-furnish="'+action+'">'+label+'</button>';
@@ -20,8 +21,15 @@ export const interiorControls='<section class="kingdom-room-panel" aria-label="H
  '<progress data-room-meter max="1" aria-label="Production progress"></progress><small data-room-time></small>'+
  '<div class="room-actions">'+button('play','Play GD')+button('collect','Collect Stars')+button('skip','Finish now')+button('replay','Watch the smash')+
  button('repair','Repair computer')+button('position','Move desk')+button('upgrade','Upgrade computer')+button('relocate','Move to another house')+'</div></div></section>'+
- '<section data-pane="placement" hidden><p>Choose a spot on the floor.</p><div class="room-cells" role="group" aria-label="Desk position"></div><div class="room-actions">'+button('rotate','Rotate 90°')+button('cancel','Cancel')+button('place','Place computer')+'</div></section>'+
+ '<section data-pane="placement" hidden><h3>Floor tiles</h3><div class="room-cells" role="group" aria-label="Desk position"></div></section>'+
  '<p class="room-feedback" role="status" data-room-message></p></section>'+
+ '<div class="room-placement-hud" aria-label="Indoor placement" hidden>'+
+ '<div class="room-placement-guide"><strong data-room-placement-title></strong><small data-room-placement-cost></small>'+
+ '<p data-room-placement-notice>Choose a floor tile, then confirm.</p></div>'+
+ '<div class="room-placement-actions" role="group" aria-label="Placement controls">'+
+ '<button type="button" data-furnish="cancel" aria-label="Cancel placement" title="Cancel placement">'+ico('x')+'<span>Cancel</span></button>'+
+ '<button type="button" data-furnish="rotate" aria-label="Rotate 90 degrees" title="Rotate 90°"><span class="room-turn" aria-hidden="true">↻</span></button>'+
+ '<button type="button" data-furnish="place">'+ico('check')+'<span data-room-place-label>Build</span></button></div></div>'+
  '<div class="room-camera" aria-label="Room camera">'+button('pan','Pan')+button('in','＋')+button('out','−')+button('reset','Reset view')+'</div>';
 export const interiorChooser='<dialog class="kingdom-room-chooser" aria-label="Choose a house"><header><h2>Choose a GD House</h2>'+
  button('close-chooser','Close')+'</header><div data-room-houses></div></dialog>';
@@ -31,7 +39,10 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  const action=id=>root.querySelector('[data-furnish="'+id+'"]');
  const residentInputs=[...panel.querySelectorAll('[data-room-resident]')],inspector=get('[data-room-inspect-resident]'),playerInput=get('[data-room-pc-player]');
  const message=get('[data-room-message]'),frame=get('.kingdom-frame');
+ const placement=get('.room-placement-hud'),placementTitle=get('[data-room-placement-title]'),placementCost=get('[data-room-placement-cost]');
+ const placementNotice=get('[data-room-placement-notice]'),placeLabel=get('[data-room-place-label]');
  let houseId=null,pane='house',draft=null,moveSource,working=false,disposed=false,pan=false,replay=null,lastDamage,lastDrawnRage,inspected,preferredPlayer;
+ let placementPosition;
  const state=()=>getState();
  const activeHouse=()=>state().plot.houses.find(h=>h.id===houseId);
  const label=house=>'GD House '+(state().plot.houses.findIndex(h=>h.id===house.id)+1);
@@ -73,6 +84,35 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    level:source?.computer?.level??pc?.construction?.level??pc?.level??1,occupants,player,
    playing:!draft&&Boolean(plan?.playing),placing:Boolean(draft),construction:!draft&&pc?.construction,
    broken:!draft&&pc?.broken,replay:!draft&&replay,rage:lastDrawnRage});
+ }
+ function positionPlacement(point){
+  if(!draft)return;
+  const x=point&&Math.round((point.x+1)*50),y=point&&Math.round((1-point.y)*50);
+  const position=point?x+':'+y:'offscreen';
+  if(position===placementPosition)return;
+  placementPosition=position;
+  if(point){
+   placement.style.setProperty('--placement-x',x+'%');
+   placement.style.setProperty('--placement-y',y+'%');
+  }else{
+   placement.style.removeProperty('--placement-x');
+   placement.style.removeProperty('--placement-y');
+  }
+ }
+ function placementError(house){
+  const {wallet,plot}=state();
+  if(house.upgrade)return 'Finish the house upgrade before placing the computer.';
+  if(!validHouseRoomCell(house.level,draft.cell))return 'Choose a valid floor tile.';
+  if(draft.source){
+   const source=plot.houses.find(item=>item.id===draft.source);
+   if(!source?.computer||source.computer.construction)return 'This computer cannot be moved right now.';
+   if(source!==house&&house.computer)return 'This house already has a computer.';
+  }else{
+   if(house.computer)return 'This house already has a computer.';
+   if(computerHouses(wallet).length>=computerLimit(plot.tower.level))return 'All computer slots are filled.';
+   if(wallet.coins<computerCost.coins||plot.mana<computerCost.mana)return 'You need more coins or Mana.';
+  }
+  return '';
  }
  function tick(){
   const house=activeHouse();if(!house)return;
@@ -167,16 +207,24 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    action('position').hidden=busy;action('relocate').hidden=busy||!plot.houses.some(h=>h.id!==house.id&&!h.computer&&!h.upgrade);
   }
   if(draft){
+   const error=placementError(house);
    const grid=get('.room-cells');
    if(grid.childElementCount!==cells.length)grid.replaceChildren(...[...cells].sort((a,b)=>a.z-b.z||a.x-b.x).map(cell=>{
     const tile=document.createElement('button');
     tile.type='button';tile.className='outline';tile.dataset.roomCell=cell.id;tile.textContent=cell.label;
     return tile;
    }));
-   action('place').textContent=draft.source?'Save position':'Build · '+costText(computerCost)+' · '+computerBuildMs[0]/1000+'s';
-   action('place').disabled=working||!draft.source&&(owned>=capacity||!canPay(computerCost));
+   placementTitle.textContent=draft.source?'Move computer':'Place computer';
+   placementCost.hidden=Boolean(draft.source);
+   placementCost.textContent=costText(computerCost)+' · '+computerBuildMs[0]/1000+'s';
+   placementNotice.textContent=working?'Saving placement…':error||message.textContent||'Choose a floor tile, then confirm.';
+   placementNotice.classList.toggle('placement-error',Boolean(error||message.textContent));
+   placeLabel.textContent=draft.source?'Confirm':'Build';
+   action('place').setAttribute('aria-label',draft.source?'Confirm computer position':'Build computer here');
+   action('place').disabled=working||Boolean(error);
    for(const cell of panel.querySelectorAll('[data-room-cell]'))cell.setAttribute('aria-pressed',String(+cell.dataset.roomCell===draft.cell));
   }
+  placement.hidden=!draft;
   for(const id of ['exit','cancel','rotate','position','relocate'])action(id).disabled=working;
   preview();tick();
  }
@@ -185,11 +233,12 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(houseId!==id){pan=false;replay=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
   houseId=id;pane=focus;draft=placing?{source,cell:house.computer?.cell??1,rotation:house.computer?.rotation??0}:null;
   message.textContent='';panel.hidden=false;frame.classList.add('inside-house');
+  if(placing)positionPlacement(null);
   action('pan').setAttribute('aria-pressed',String(pan));refresh();state().world?.panMode(pan);
-  (placing?action('place'):action('exit')).focus({preventScroll:true});
+  (placing?action('cancel'):action('exit')).focus({preventScroll:true});
  }
  function close(){
-  houseId=null;draft=null;replay=null;panel.hidden=true;frame.classList.remove('inside-house');
+  houseId=null;draft=null;replay=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
   state().world?.setInterior(null);
  }
  function choose(source){
@@ -216,7 +265,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  }
  function handleClick(el){
   if(el.hasAttribute('data-room-house')){dialog.close();open(el.dataset.roomHouse,true,moveSource);return true;}
-  if(el.hasAttribute('data-room-cell')&&draft){draft.cell=Number(el.dataset.roomCell);refresh();return true;}
+  if(el.hasAttribute('data-room-cell')&&draft){chooseCell(Number(el.dataset.roomCell));return true;}
   const key=el.dataset.furnish;if(!key)return false;
   if(key==='close-chooser'){dialog.close();return true;}
   if(key==='exit'){const id=houseId;close();if(id)select('house:'+id);sound?.playGameReady('gdQuit',{},()=>!disposed);return true;}
@@ -232,9 +281,9 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(['house','resident','computer'].includes(key)){pane=key;message.textContent='';refresh();return true;}
   if(key==='buy'||key==='position'){open(houseId,true,house.computer?houseId:undefined);return true;}
   if(key==='relocate'){choose(houseId);return true;}
-  if(key==='rotate'&&draft){draft.rotation=(draft.rotation+1)%4;refresh();return true;}
-  if(key==='cancel'){open(houseId,false,null,house.computer?'computer':'house');return true;}
-  if(key==='place'&&draft){
+  if(key==='rotate'&&draft){draft.rotation=(draft.rotation+1)%4;message.textContent='';refresh();return true;}
+  if(key==='cancel'){back();return true;}
+  if(key==='place'&&draft&&!placementError(house)){
    const args={houseId,cell:draft.cell,rotation:draft.rotation,...(draft.source?{sourceHouseId:draft.source}:{})};
    command('kingdom.computer.place',args,draft.source?'Desk moved.':'The builders are installing your computer.',()=>{draft=null;pane='computer';});
   }
@@ -253,14 +302,23 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const playing=!house.computer?.playing;
   command('kingdom.computer.play',{houseId:house.id,resident,playing},playing?'Playing GD.':'Session paused.');
  }
+ function chooseCell(cell){
+  if(working||!validHouseRoomCell(activeHouse()?.level,cell))return;
+  draft.cell=cell;message.textContent='';refresh();
+ }
+ function back(){
+  if(working)return;
+  if(draft)open(houseId,false,null,'computer');
+  else close();
+ }
  function pick(hit){
   if(working)return;
-  if(draft){if(hit?.kind==='cell'&&validHouseRoomCell(activeHouse()?.level,hit.cell)){draft.cell=hit.cell;refresh();}return;}
+  if(draft){if(hit?.kind==='cell')chooseCell(hit.cell);return;}
   if(hit?.kind==='resident'&&hit.id)inspected=hit.id;
   pane=hit?.kind==='resident'?'resident':hit?.kind==='computer'?'computer':'house';message.textContent='';refresh();
  }
  for(const input of residentInputs)input.onchange=()=>command('kingdom.house.assign',{houseId,slot:input.dataset.roomResident,resident:input.value||null},'House assignment saved.');
  inspector.onchange=()=>{inspected=inspector.value;refresh();};
  playerInput.onchange=()=>{preferredPlayer=playerInput.value;refresh();};
- return {open,close,choose,refresh,tick,handleClick,pick,togglePlay,get active(){return Boolean(houseId);},dispose(){disposed=true;if(dialog.open)dialog.close();}};
+ return {open,close,back,choose,refresh,tick,handleClick,pick,positionPlacement,togglePlay,get active(){return Boolean(houseId);},dispose(){disposed=true;if(dialog.open)dialog.close();}};
 }

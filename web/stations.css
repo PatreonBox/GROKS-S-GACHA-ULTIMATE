@@ -22,3 +22,26 @@
 .merge-gems,.merge-result li{display:flex;align-items:center;gap:7px}
 .merge-result details{margin-top:12px}.merge-result ul{list-style:none;padding:0}
 .merge-result li{padding:5px 0;border-top:1px solid #4b4053}.merge-result li b{margin-left:auto}
+.index-claim-pill{
+ display:inline-flex;flex:none;align-items:center;justify-content:center;gap:4px;
+ min-height:16px;padding:1px 5px;border:1px solid #6ebca5;border-radius:999px;
+ color:#e4fff3;background:linear-gradient(160deg,#376358,#1b383b 75%);
+ box-shadow:inset 0 1px #baffdd26,0 0 7px #8de7c227;
+ font:750 10px/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.index-claim-pill img{width:11px;height:11px;flex:none;object-fit:contain}
+.index-category-copy{display:grid;gap:2px;min-width:0}
+.index-category-meta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;line-height:1}
+.index-category-meta small{white-space:nowrap}
+.vault-entry .index-claim-pill{margin-inline-start:auto}
+.arc-nav a[data-gacha-tab="index"] .gacha-tab-alert[data-index-claims]{
+ position:absolute;top:3px;right:3px;width:auto;height:auto;min-width:0;padding:0;
+ background:none;font-size:inherit;line-height:1;
+}
+@media(max-width:1190px){
+ .arc-nav a[data-gacha-tab="index"]:has(.gacha-tab-alert[data-index-claims]:not([hidden]))>svg{transform:translateX(-13px)}
+}
+@media(max-width:380px){
+ .arc-nav .index-claim-pill{gap:2px;padding-inline:3px;font-size:9px}
+ .arc-nav .index-claim-pill img{width:9px;height:9px}
+}

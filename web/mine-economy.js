@@ -1,7 +1,7 @@
 import {achievementBoost} from './achievement-boosts.js';
-import {changeCoins,coinDivisor,coinLimit,coinPrice,roundCoins} from './coin-economy.js';
+import {changeCoins,coinDivisor,coinLimit,coinPrice,coinRewardRatio,roundCoins} from './coin-economy.js';
 
-export const mineRateCap=1_000_000_000;
+export const mineRateCap=500_000_000;
 export const mineCheckpointMs=20_000;
 export const mineAwayLimit=5*60*60*1000;
 export const mineLevelCap=200;
@@ -15,7 +15,7 @@ export const mineMachines=[
  {id:'mint',name:'Shopkeeper',price:320,rate:13,color:'#bfa7ff',art:'/assets/mine/shopkeeper.webp',action:'More like a coin keeper instead! Get it?',after:6},
  {id:'reactor',name:'Crystal Reactor',price:12500,rate:290,color:'#7cf5c3',art:'/assets/mine/crystal-reactor.webp',action:'Powers several presses at once.',after:6},
  {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1250000,rate:15000,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints massive batches around the clock.',after:6}
-];
+].map(machine=>({...machine,rate:machine.rate/2}));
 
 const tap='#ffdb82',auto='#87eff7',forge='#c7adff',core='#ffa3dd';
 const mineArt=name=>'/assets/mine/'+name+'.webp';
@@ -54,7 +54,8 @@ export const mineSkills=[
  {id:'parallel',name:'Parallel Foundry',x:77,y:74,art:icons.foundry,color:forge,parents:['fusion','prismdies'],price:47500000,requires:['foundry',25],doubles:['foundry'],description:'2× Demon Foundry output'},
  {id:'archive',name:'Golden Archive',x:49,y:85,art:icons.key,color:core,parents:['pulsedriver','refraction','parallel'],price:250000000,requires:['foundry',45],tap:1000,rate:250,description:'+1,000 coins per tap and +250% passive income'},
  {id:'vaultseal',name:'Royal Reserve',x:49,y:95,art:icons.key,color:core,parents:['archive'],price:1200000000,requires:['foundry',60],tap:600,rate:200,description:'+600 coins per tap and +200% passive income'}
-].map(skill=>({...skill,price:minePrice(skill.price),purchaseXp:10+Math.floor(6*Math.log10(skill.price*coinDivisor))}));
+].map(skill=>({...skill,price:minePrice(skill.price),purchaseXp:10+Math.floor(6*Math.log10(skill.price*coinDivisor)),
+ description:skill.tap?skill.description.replace(/^\+[\d.,]+ coins per tap/,'+'+(skill.tap*coinRewardRatio).toLocaleString('en-US')+' coins per tap'):skill.description}));
 
 const skillsById=new Map(mineSkills.map(node=>[node.id,node]));
 export const mineSkill=id=>skillsById.get(id);
@@ -63,9 +64,12 @@ export const machineOwned=(mine,id)=>mine?.machines?.[id]||0;
 export const skillOwned=(mine,id)=>mine?.skills?.[id]===true;
 const boughtSkills=mine=>mineSkills.filter(skill=>skillOwned(mine,skill.id));
 const tapTenths=mine=>1+boughtSkills(mine).reduce((sum,skill)=>sum+Math.round((skill.tap||0)*coinDivisor),0);
-export const mineTapPower=mine=>tapTenths(mine)/coinDivisor;
+export const mineTapPower=mine=>tapTenths(mine)*coinRewardRatio/coinDivisor;
 export function creditMineTaps(wallet,count){
- return changeCoins(wallet,count*tapTenths(wallet.mine)/coinDivisor);
+ // Carry sixths of a tenth across requests so every tap earns the same amount.
+ const credit=count*tapTenths(wallet.mine)*5+(wallet.mineTapSixths||0);
+ wallet.mineTapSixths=credit%6;
+ return changeCoins(wallet,Math.floor(credit/6)/coinDivisor);
 }
 const ownRequirement=(machine,count)=>'Own '+count+' '+(count===1?machine.name:machine.plural||machine.name+'s');
 
@@ -77,9 +81,9 @@ export function mineMachineRate(mine,id){
 }
 export function mineRate(mine,boost=0){
  if(!mine)return 0;
- const baseTenths=mineMachines.reduce((sum,machine)=>sum+Math.round(mineMachineRate(mine,machine.id)*coinDivisor),0);
+ const ratesPerSecond=mineMachines.reduce((sum,machine)=>sum+Math.round(mineMachineRate(mine,machine.id)*2*coinDivisor),0);
  const bonus=boughtSkills(mine).reduce((sum,skill)=>sum+(skill.rate||0),0);
- return Math.min(mineRateCap,Math.floor(baseTenths*(100+bonus)/100*(100+boost)/100)/coinDivisor);
+ return Math.min(mineRateCap,Math.floor(ratesPerSecond*(100+bonus)/100*(100+boost)/100)/(2*coinDivisor));
 }
 export const mineWalletRate=wallet=>mineRate(wallet.mine,achievementBoost(wallet,'mine'));
 export function mineMachineLock(mine,id){
@@ -97,16 +101,17 @@ export function mineSkillRequirements(mine,id){
 }
 export const mineSkillLock=(mine,id)=>mineSkillRequirements(mine,id)[0]||'';
 
-// Divide the elapsed time before multiplying to stay exact at the rate cap.
+// Rates use twentieths of a coin. Two seconds convert that rate to tenths,
+// and a half-step remainder preserves both the smaller rates and old saves.
 export function mineEarnings(wallet,now=Date.now()){
  const mine=wallet.mine;
  if(!mine?.collectedAt)return {coins:0,elapsed:0,remainder:0};
  const elapsed=Math.min(mineAwayLimit,Math.max(0,now-mine.collectedAt));
- const rate=Math.round(mineWalletRate(wallet)*coinDivisor),seconds=Math.floor(elapsed/1000);
- const partial=rate*(elapsed%1000)+(mine.remainder||0);
- const tenths=rate*seconds+Math.floor(partial/1000);
+ const rate=Math.round(mineWalletRate(wallet)*2*coinDivisor),periods=Math.floor(elapsed/2000);
+ const partial=rate*(elapsed%2000)+2*(mine.remainder||0);
+ const tenths=rate*periods+Math.floor(partial/2000);
  const coins=roundCoins(Math.min(coinLimit-wallet.coins,tenths/coinDivisor));
- return {coins,elapsed,remainder:partial%1000};
+ return {coins,elapsed,remainder:(partial%2000)/2};
 }
 export function settleMine(wallet,now=Date.now()){
  const receipt=mineEarnings(wallet,now);

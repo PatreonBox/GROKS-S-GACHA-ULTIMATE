@@ -9,7 +9,7 @@ import {keyTarget} from './remixes.js';
 
 import {skillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
 import {allyEffects,castConditions,effectTargets} from './signature-rules.js';
-import {changeCoins} from './coin-economy.js';
+import {changeCoins,coinReward,roundCoins} from './coin-economy.js';
 
 export const arenas=[
  [4,20],[32,64],[120,200],[600,1000],[2000,3600],
@@ -81,7 +81,7 @@ export function makeBattle(rows,enemies,tier,random=Math.random,training={}){
   u.bounty=payout(tier,u,random);
  });
  return {id:crypto.randomUUID(),seq:0,tier,allies:rows.map(r=>fighter(r,false,training[r[0]])),enemies:opponents,
-  economyVersion:2,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,status:'active',events:[],log:[]};
+  economyVersion:3,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,status:'active',events:[],log:[]};
 }
 function mostHurt(units,exclude=-1){
  let chosen=-1;
@@ -162,8 +162,10 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const source=b[attackingSide][extra.from],credit=source?{sourceId:source.id,sourceName:source.name}:{};
   if(!u.hp){
    if(side==='enemies'){
-    const bounty=b.campaign?campaignBounty(u.bounty,false,b.campaignRewardVersion??1):u.bounty;
-    b.kills++;b.earned+=bounty;changeCoins(wallet,bounty);
+    const reward=b.campaign?campaignBounty(u.bounty,false,b.campaignRewardVersion??1):b.economyVersion>=3?coinReward(u.bounty):u.bounty;
+    const bounty=changeCoins(wallet,reward);
+    b.kills++;
+    b.earned=roundCoins(b.earned+bounty);
     if(source){
      b.takedowns??={};b.takedowns[source.id]=(b.takedowns[source.id]||0)+1;
     }

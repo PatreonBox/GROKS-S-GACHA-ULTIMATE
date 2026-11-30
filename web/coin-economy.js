@@ -3,6 +3,8 @@ export const coinDivisor=10;
 export const startingCoins=150;
 export const coinLimit=Number.MAX_SAFE_INTEGER;
 export const roundCoins=value=>Number(value.toFixed(1));
+export const coinRewardRatio=5/6;
+export const coinReward=amount=>roundCoins(amount*coinRewardRatio);
 export const validCoinAmount=value=>Number.isFinite(value)&&value>=0&&value<=coinLimit&&roundCoins(value)===value;
 export const formatCoins=value=>value.toLocaleString('en-US',{maximumFractionDigits:1});
 

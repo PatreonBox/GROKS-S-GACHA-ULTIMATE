@@ -1078,7 +1078,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   };
   keys=new AbortController();
   document.addEventListener('keydown',event=>{
-   if(room.active&&event.key==='Escape'&&!document.querySelector('dialog[open]')){event.preventDefault();room.close();return;}
+   if(room.active&&event.key==='Escape'&&!document.querySelector('dialog[open]')){event.preventDefault();room.back();return;}
    if(trailDraft&&!trailBusy&&['Escape','q'].includes(event.key)){event.preventDefault();stopTrail();return}
    if(event.key==='Escape'&&!build&&inspectOpen&&!document.querySelector('dialog[open]')){
     inspectOpen=false;paintPicker();ui.detailToggle.focus({preventScroll:true});return;
@@ -1111,7 +1111,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(visit!==route)return;
    world=createKingdomWorld({canvas:ui.canvas,cube,clock,onSelect:select,onHover:hover,onPlot:pointOnPlot,onTrailDraw,
     onGraphicsChange:state=>{if(visit===route)updateGraphicsNotice(ui.graphics,state);},
-    onCollect:collectProduction,onSpikeHit:recordSpikeHit,onInteriorPick:hit=>room?.pick(hit),onHouseEntry:claimOnEntry,onOccupancy:()=>room?.refresh()});
+    onCollect:collectProduction,onSpikeHit:recordSpikeHit,onInteriorPick:hit=>room?.pick(hit),onInteriorPlacement:point=>room?.positionPlacement(point),
+    onHouseEntry:claimOnEntry,onOccupancy:()=>room?.refresh()});
    world.select(selection);paintPlot();paintBuild();room?.refresh();
    ui.loading.hidden=true;
   }catch(error){

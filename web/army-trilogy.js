@@ -5,10 +5,12 @@ import {payout} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
 import {gemTenths} from './card-economy.js';
 import {seriesData} from './army-series-data.js';
-import {changeCoins} from './coin-economy.js';
+import {changeCoins,coinReward} from './coin-economy.js';
 import {rewardDemonKeys} from './demon-keys.js';
 
 export const armySignatureVersion=2;
+export const armyRewardVersion=1;
+const armyCoins=(coins,version)=>version>=armyRewardVersion?coinReward(coins):coins;
 export const armyChapters=[
  {name:'Vanguard',count:4,hp:.76,power:.64,coins:.72,bonus:1,gems:1},
  {name:'Siege Line',count:7,hp:.92,power:.86,coins:.92,bonus:2,gems:2},
@@ -50,17 +52,19 @@ export const findArmySeries=key=>seriesByKey.get(key);
 export const seriesCleared=(wallet,key,chapter)=>Boolean((wallet?.armySeries?.[key]||0)&(1<<chapter));
 export const seriesUnlocked=(wallet,key,chapter)=>Boolean(findArmySeries(key)?.stages[chapter])&&
  (chapter===0||seriesCleared(wallet,key,chapter-1));
-export function seriesFinaleReward(series,tacticsVersion=armyTacticsVersion){
+export function seriesFinaleReward(series,tacticsVersion=armyTacticsVersion,rewardVersion=armyRewardVersion){
  const tier=series.tier,foe=series.stages[2].row;
  const factor=tacticsVersion>=armyTacticsVersion?2.1:3;
- return {coins:Math.round(payout(tier,{rank:foe[10],rewardGrade:.70},()=>.5)*factor),gems:2+Math.floor(tier*1.4),demonKeys:2+Math.floor(tier/3)};
+ const coins=armyCoins(Math.round(payout(tier,{rank:foe[10],rewardGrade:.70},()=>.5)*factor),rewardVersion);
+ return {coins,gems:2+Math.floor(tier*1.4),demonKeys:2+Math.floor(tier/3)};
 }
 
-export function configureTrilogy(battle,chapter,seriesKey){
+export function configureTrilogy(battle,chapter,seriesKey,rewardVersion=armyRewardVersion){
  const stage=armyChapters[chapter],foes=battle.teams[1];
  const feature=findArmySeries(seriesKey)?.stages[chapter];
  if(foes.length!==stage.count||(seriesKey&&(!feature||foes.at(-1).id!==feature.row[0]||battle.tier!==feature.tier)))throw Error('The rival squad could not be prepared.');
  battle.chapter=chapter;
+ battle.rewardVersion=rewardVersion;
  if(feature)battle.seriesKey=seriesKey;
  for(const unit of foes){
   const captain=(feature||chapter===2)&&unit.index===foes.length-1;
@@ -80,8 +84,8 @@ export function armyLoot(battle){
  const defeated=foes.filter(unit=>!unit.hp);
  const total=foes.reduce((sum,unit)=>sum+unit.bounty,0);
  const clearBonus=Math.round(total/foes.length*stage.bonus);
- return {defeated:defeated.length,total:total+clearBonus,
-  earned:defeated.reduce((sum,unit)=>sum+unit.bounty,0)+(battle.status==='won'?clearBonus:0)};
+ return {defeated:defeated.length,total:armyCoins(total+clearBonus,battle.rewardVersion),
+  earned:armyCoins(defeated.reduce((sum,unit)=>sum+unit.bounty,0)+(battle.status==='won'?clearBonus:0),battle.rewardVersion)};
 }
 
 export function grantArmyLoot(wallet,battle){
@@ -94,7 +98,7 @@ export function grantArmyLoot(wallet,battle){
  const {earned,defeated}=armyLoot(battle);
  const first=status==='won'&&!(seriesKey?seriesCleared(wallet,seriesKey,chapter):chapterCleared(wallet,tier,chapter));
  const seriesComplete=Boolean(first&&series&&chapter===2);
- const prize=seriesComplete?seriesFinaleReward(series,battle.tacticsVersion):{coins:0,gems:0,demonKeys:0};
+ const prize=seriesComplete?seriesFinaleReward(series,battle.tacticsVersion,battle.rewardVersion):{coins:0,gems:0,demonKeys:0};
  const coins=changeCoins(wallet,earned+prize.coins),gems=first?chapterGems(tier,chapter)+prize.gems:0;
  const demonKeys=first&&series?rewardDemonKeys(wallet,trilogyStageKeys(tier,chapter)+prize.demonKeys):0;
  wallet.gems=(gemTenths(wallet.gems)+gemTenths(gems))/10;
@@ -135,7 +139,8 @@ export function beginArmyRun(run) {
  const previousMoves=(run.signatureVersion??1)<armySignatureVersion;
  const statsVersion=run.statsVersion??1;
  const tacticsVersion=run.tacticsVersion??1;
- const battle=configureTrilogy(makeArmyBattle(run.players,run.rivals,run.map,run.tier,seededRandom(run.seed),{previousMoves,statsVersion,tacticsVersion}),run.chapter,run.seriesKey);
+ const battle=configureTrilogy(makeArmyBattle(run.players,run.rivals,run.map,run.tier,seededRandom(run.seed),{previousMoves,statsVersion,tacticsVersion}),
+  run.chapter,run.seriesKey,run.rewardVersion??0);
  battle.id=run.id;
  battle.frames=0;
  return battle;

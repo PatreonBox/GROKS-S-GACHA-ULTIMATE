@@ -91,7 +91,7 @@ function release(root){
  parts.forEach(item=>item.dispose());
 }
 
-export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,onPlot,onCollect,onSpikeHit,onTrailDraw,onInteriorPick,onHouseEntry,onOccupancy,onGraphicsChange}){
+export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,onPlot,onCollect,onSpikeHit,onTrailDraw,onInteriorPick,onInteriorPlacement,onHouseEntry,onOccupancy,onGraphicsChange}){
  const renderer=kingdomRenderer(canvas,{onGraphicsChange});
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -806,6 +806,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   if(interiorActive){
    if(nav){const day=kingdomDaylight(clock());animateCubes(delta,day.night,kingdomPhaseDuration-day.remaining);}
    interior.render(canvas.clientWidth,canvas.clientHeight,elapsed,motion);
+   onInteriorPlacement?.(interior.placementPoint());
    frame=requestAnimationFrame(render);return;
   }
   controls.update(delta);

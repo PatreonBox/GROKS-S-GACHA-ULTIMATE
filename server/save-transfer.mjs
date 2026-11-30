@@ -58,7 +58,8 @@ function combineCard(current,old){
 function transferMine(wallet,old,now){
  if(!old.mine||typeof old.mine!=='object')return;
  const saved=old.mine,machines=record(saved.machines),skills=record(saved.skills);
- const mine={machines:{},skills:{},collectedAt:Math.min(now,count(saved.collectedAt)||now),remainder:count(saved.remainder,999)};
+ const remainder=Number.isFinite(saved.remainder)?count(saved.remainder*2,1999)/2:0;
+ const mine={machines:{},skills:{},collectedAt:Math.min(now,count(saved.collectedAt)||now),remainder};
  for(const {id} of mineMachines)mine.machines[id]=count(machines[id],mineLevelCap);
  for(const {id} of mineSkills)if(skills[id]===true&&!mineSkillLock(mine,id))mine.skills[id]=true;
  const legacy={mine,coins:savedCoins(old,old.coins)};

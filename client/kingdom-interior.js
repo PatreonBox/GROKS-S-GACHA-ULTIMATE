@@ -105,7 +105,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   return actor;
  });
  const standingSpots=actors.map(()=>new THREE.Vector3());
- const departure=new THREE.Vector3(),seatSize=new THREE.Vector3();
+ const departure=new THREE.Vector3(),seatSize=new THREE.Vector3(),placementAnchor=new THREE.Vector3();
  const standingScale=.267,standingAngle=.44,up=new THREE.Vector3(0,1,0),offset=new THREE.Vector3();
  let shell,leftWall,backWall,houseLevel=0,station,stationLevel=0,worksite,placing=false,playing=false;
  let roomScale=1,cells=houseRoomCells(1),stationParts=[];
@@ -295,6 +295,12 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   renderer.render(scene,camera);
   dirty=false;lastReducedMotion=reducedMotion;lastDraw=seconds;
  }
+ function placementPoint(){
+  if(!placing||!station?.visible)return null;
+  placementAnchor.copy(station.position).project(camera);
+  if(Math.abs(placementAnchor.x)>1||Math.abs(placementAnchor.y)>1||Math.abs(placementAnchor.z)>1)return null;
+  return placementAnchor;
+ }
  function nearbyHit(part,bounds,padding){
   hitBox.copy(bounds).expandByScalar(padding);
   inverse.copy(part.matrixWorld).invert();
@@ -350,5 +356,5 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   if(canvas){controls.dispose();canvas.removeEventListener('keydown',keyCamera);}
   removeWorksite();releaseObject(scene);sunlight.shadow.dispose();
  }
- return {set,setActive,render,pick,zoom,reset,panMode,invalidate,dispose};
+ return {set,setActive,render,pick,placementPoint,zoom,reset,panMode,invalidate,dispose};
 }

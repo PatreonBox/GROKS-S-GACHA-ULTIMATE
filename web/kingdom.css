@@ -343,7 +343,7 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .kingdom-detail [data-production-time]{display:block;margin:3px 0;color:#b9dce3;font-variant-numeric:tabular-nums}
 .kingdom-frame.inside-house{display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,320px);background:#131c29}
 .kingdom-frame.inside-house>canvas{grid-area:1/1;min-width:0;min-height:0;cursor:pointer}
-.kingdom-frame.inside-house>:not(canvas,.kingdom-room-panel){display:none!important}
+.kingdom-frame.inside-house>:not(canvas,.kingdom-room-panel,.room-placement-hud){display:none!important}
 .kingdom-room-panel{grid-area:1/2;padding:clamp(12px,1.6vw,22px);min-width:0;min-height:0;overflow:auto;color:#eff7f8;background:linear-gradient(155deg,#22343f,#151c2b 65%);border-left:1px solid #436475}
 .kingdom-room-panel h2,.kingdom-room-chooser h2{font:800 clamp(20px,2vw,29px)/1.05 Cond,sans-serif;margin:0}
 .kingdom-room-panel h3{margin:12px 0 2px;font-size:1rem}
@@ -359,6 +359,36 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .room-actions button,.room-heading button,.room-cells button{min-height:34px;padding:5px 9px}
 .room-cells{display:grid;grid-template-columns:repeat(3,1fr);margin:9px 0}
 .room-cells [aria-pressed="true"]{background:#285f57;border-color:#a2eed7;color:#e0fff1}
+.room-placement-hud[hidden]{display:none}
+.room-placement-hud{
+ grid-area:1/1;position:relative;z-index:3;min-width:0;min-height:0;pointer-events:none
+}
+.room-placement-guide{
+ position:absolute;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);
+ display:grid;gap:3px;padding:7px 13px;text-align:center;color:#f3f8f4;
+ background:#15232ce8;border:1px solid #7a9f95;border-radius:10px;box-shadow:0 3px 10px #0c172963
+}
+.room-placement-guide strong{font:800 1.2rem/1.05 Cond,sans-serif}
+.room-placement-guide small{color:#ffdf8d;font-size:.8rem}
+.room-placement-guide p{margin:0;color:#d7e8e4;font-size:.78rem}
+.room-placement-guide .placement-error{color:#ffb5a8}
+.room-placement-actions{
+ position:absolute;left:clamp(min(7rem,50%),var(--placement-x,50%),max(50%,calc(100% - 7rem)));
+ top:clamp(102px,calc(var(--placement-y,100%) + 38px),calc(100% - 68px));transform:translate(-50%,-50%);
+ display:flex;gap:4px;width:max-content;padding:4px;background:#141c28ed;border:1px solid #78a094;border-radius:10px;
+ box-shadow:0 5px 13px #0c1828a6;pointer-events:auto
+}
+.room-placement-actions button{
+ display:flex;gap:4px;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 9px;
+ border:1px solid #7a9caa;border-radius:7px;color:#edf8fa;background:linear-gradient(#46616d,#243b46);
+ box-shadow:inset 0 1px #ffffff33;font:800 .78rem/1.1 Barlow,sans-serif;cursor:pointer
+}
+.room-placement-actions button[data-furnish="place"]{color:#152a17;background:linear-gradient(#b5f288,#6dbe54);border-color:#c8ff9e}
+.room-placement-actions button[data-furnish="cancel"]{color:#fff1ea;background:linear-gradient(#b85c54,#883b3b);border-color:#ffa693}
+.room-placement-actions button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.room-placement-actions button:disabled{opacity:.55;cursor:default}
+.room-placement-actions svg{width:18px;height:18px;flex:none}
+.room-placement-actions .room-turn{font-size:1.35rem;line-height:1}
 .room-feedback{font-size:.85rem;color:#badbd5;margin:7px 0}
 .room-feedback:empty{display:none}
 .kingdom-room-chooser{padding:20px;width:min(390px,calc(100vw - 24px));color:#eef9f7;background:#1a2837;border:1px solid #578578;border-radius:12px}
@@ -366,10 +396,14 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 [data-room-houses]{display:grid;gap:8px}
 [data-room-houses] button{text-align:left;min-height:42px}
 .visitor-locked{white-space:normal;justify-content:end;text-align:right}
-@media(max-width:700px) and (orientation:portrait){
+@media(max-width:700px) and (orientation:portrait),(max-width:480px){
  .kingdom-frame.inside-house{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(100px,1fr) auto}
  .kingdom-room-panel{grid-area:2/1;max-height:46dvh;padding:10px 13px;border-left:0;border-top:1px solid #436475}
  .room-heading{margin-bottom:7px}.kingdom-room-panel select{font-size:16px}
+}
+@media(max-width:480px){
+ .room-placement-guide{top:7px;padding:6px 9px}
+ .room-placement-actions{top:clamp(95px,calc(var(--placement-y,100%) + 33px),calc(100% - 77px))}
 }
 .room-camera{display:none}
 .kingdom-frame.inside-house>.room-camera{display:flex!important;grid-area:1/1;align-self:end;justify-self:center;position:relative;z-index:2;gap:2px;margin:8px;padding:3px;background:#142332e8;border:1px solid #4f716e;border-radius:9px}

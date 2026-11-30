@@ -91,7 +91,7 @@ export async function gameRead(view) {
   if(data!==session)showAward(data);
  }
  if(data.banned)throw Error(data.error);
- return data[view];
+ return data[view==='gacha-activity'?'activity':view];
 }
 
 async function submit(url,body) {

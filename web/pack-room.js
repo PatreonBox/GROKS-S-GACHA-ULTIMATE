@@ -1,6 +1,6 @@
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
-import {cardStations} from './card-stations.js';
+import {cardStations,indexClaimBadge,indexClaimLabel} from './card-stations.js';
 import {stat,extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,extremeStage,compareMergeStrength} from './card-economy.js';
 import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,mythicExtremeCap,godlyExtremeTickets,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,advanceOpening,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico,ratingLabel} from './icons.js';
@@ -227,7 +227,6 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   return {
    shop:wallet.pending?'Pack ready':'',
    collection:activity?.latest>(wallet.collectionSeenThrough||0)?'New cards':'',
-   index:activity?.unclaimed?'Gems to claim':'',
    merge:activity?.mergeReady?'Merge ready':'',
    mine:canBuyMachine||canBuySkill?'Unlock ready':'',
    upgrades:Object.keys(upgrades).some(id=>quoteUpgrade(id,wallet[id]||0,wallet.gems).affordable)?'Upgrade ready':'',
@@ -242,7 +241,8 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    const key=link.dataset.gachaTab,unvisited=!seenGuide(tabVisit(key));
    const required=featureLevel(key),lockedTab=locked(key);
    setLevelLock(link,required,playerLevel);
-   const notice=unvisited?'New':alerts[key];
+   const claims=key==='index'?(activity?.unclaimed||0):0;
+   const notice=claims?indexClaimLabel(claims):unvisited?'New':alerts[key];
    const badge=link.querySelector('.gacha-tab-alert');
    const hidden=lockedTab||!notice||link.hasAttribute('aria-current');
    const nextTitle=hidden?'':notice;
@@ -250,9 +250,11 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    link.setAttribute('aria-label',lockedTab?label+' · Level '+required+' required':hidden?label:label+' · '+notice);
    if(badge.title===nextTitle)continue;
    badge.hidden=hidden;
-   badge.dataset.new=String(unvisited);
+   badge.dataset.new=String(!claims&&unvisited);
+   badge.toggleAttribute('data-index-claims',Boolean(claims));
    badge.title=badge.hidden?'':notice;
-   badge.textContent=badge.hidden?'':unvisited?'New':'Ready';
+   if(claims&&!hidden)badge.innerHTML=indexClaimBadge(claims);
+   else badge.textContent=badge.hidden?'':unvisited?'New':'Ready';
   }
  }
  function refreshActivity(){
@@ -409,11 +411,11 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    }).join('');
    const icon=key==='luck'?'gacha-luck':'extra-card';
    return '<article class="upgrade-card upgrade-'+key+'"><div class="upgrade-title"><span class="up-icon"><img src="/reward-media/'+icon+'.webp" alt=""></span><span>'+
-    (override?'Admin luck override':'Level '+level+' / '+item.max)+'</span></div><h3>'+item.name+'</h3><p>'+details[key]+'</p><div class="up-effect"><b>'+
+    (override?'Admin luck override':'Level '+level+' / '+item.max)+'</span></div><h3>'+item.name+'</h3><p>'+details[key]+' Starts at '+number(item.startTenths/10)+' gems and rises by '+number(item.stepTenths/10)+' per level.</p><div class="up-effect"><b>'+
     pct(effect(level))+'</b><span>'+(override?'Banner cap · +'+number(level)+'% coin pack luck':maxed?'Max level reached':'Next level <strong>'+pct(effect(level+1))+'</strong>')+
     '</span></div><div class="upgrade-meter"><i style="width:'+100*Math.min(level,item.max)/item.max+'%"></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
   }).join('');
-  body.innerHTML='<section class="upgrade-panel"><div class="upgrade-heading"><div><h2>Gem upgrades</h2><p>Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>. Each upgrade starts at 2 gems. The price rises by 0.5 gems per level.</p></div><strong class="gem-balance">'+gem+number(wallet.gems)+' gems</strong></div><div class="upgrade-grid">'+tiles+'</div></section>';
+  body.innerHTML='<section class="upgrade-panel"><div class="upgrade-heading"><div><h2>Gem upgrades</h2><p>Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.</p></div><strong class="gem-balance">'+gem+number(wallet.gems)+' gems</strong></div><div class="upgrade-grid">'+tiles+'</div></section>';
  }
  async function upgrade(key,mode){
   if(!wallet||upgrading)return;

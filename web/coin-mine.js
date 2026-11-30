@@ -4,11 +4,12 @@ import {mineCoin,purchaseMineMachine,purchaseMineSkill} from './pack-engine.js';
 import {rewardOrigin} from './reward-flight.js';
 import {formatCoins} from './coin-economy.js';
 import {
- mineMachines,mineSkills,mineMilestone,mineLevelCap,mineRateCap,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
+ mineMachines,mineSkills,mineMilestone,mineLevelCap,mineRateCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
  mineMachineRate,mineMachineLock,mineSkillRequirements,mineSkill,quoteMachine
 } from './mine-economy.js';
 
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
+const rateDisplay=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 const cursor=mineMachines[0].art;
 const number=n=>n.toLocaleString('en-US');
 const modes=[1,10,'max'];
@@ -170,7 +171,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   wallet=next;
   if(!active())return;
   const mine=next.mine,rate=mineWalletRate(next),tap=mineTapPower(mine);
-  text(view.rate,stat(rate));
+  text(view.rate,rateDisplay.format(rate));
   view.rate.title=number(rate)+' coins per second';
   text(view.tap,'+'+number(tap)+' per tap');
   view.hit.setAttribute('aria-label','Mine '+number(tap)+' '+(tap===1?'coin':'coins'));
@@ -185,7 +186,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    const level=machineOwned(mine,machine.id);
    element.classList.toggle('machine-locked',!!mineMachineLock(mine,machine.id));
    text(owned,number(level)+' owned');
-   text(output,level?stat(mineMachineRate(mine,machine.id))+' coins/s':stat(machine.rate)+' coins/s each');
+   text(output,rateDisplay.format(level?mineMachineRate(mine,machine.id):machine.rate)+' coins/s'+(level?'':' each'));
    text(milestone,level&&level<mineLevelCap?'2× output at '+(Math.floor(level/mineMilestone)+1)*mineMilestone+' owned':'');
   }
   paintTree();
@@ -304,7 +305,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   root.innerHTML='<div class="mine-panel mine-foundry"><div class="mine-copy"><h2>Coin mine</h2>'+
    '<div class="mine-income">'+coin+'<b data-rate>0</b><span>coins per second</span></div>'+
    '<div class="mine-readout"><strong id="mineBalance">…</strong><span>coins</span><b class="mine-passive" data-mine-income hidden></b></div>'+
-   '<p>Tap the coin or put your machines to work. Offline earnings build up for 5 hours.</p>'+
+   '<p>Tap the coin or put your machines to work. Production stores up to '+mineAwayLimit/3_600_000+' hours of earnings.</p>'+
    '<div class="mine-links"><button class="outline" id="codeEntry">Enter code</button><button type="button" class="outline" data-tree-jump>'+ico('spark')+' Skill tree</button></div>'+
    '</div><div class="mine-scene"><div class="mine-rings"></div><div class="mine-platform"></div><div class="mine-cursors" data-cursors aria-hidden="true"></div>'+
    '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span></button>'+

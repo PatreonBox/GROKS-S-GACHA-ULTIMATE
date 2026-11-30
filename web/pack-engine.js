@@ -51,27 +51,26 @@ const legacyPackBases={
 const TICKETS=1000000;
 export const packQuantities=[1,10,packStockLimit];
 export const upgrades={
- luck:{name:'Gacha Luck',max:500},
- bonus:{name:'Extra Gacha Card',max:90},
+ luck:{name:'Gacha Luck',max:500,startTenths:25,stepTenths:6},
+ bonus:{name:'Extra Gacha Card',max:90,startTenths:32,stepTenths:8},
 };
-export const upgradeCost=level=>(20+5*level)/10;
-const upgradeTenths=(level,count)=>count*(20+5*level)+5*count*(count-1)/2;
+const upgradeTenths=(start,step,level,count)=>count*(start+step*level)+step*count*(count-1)/2;
 export function normalizeWallet(wallet){
  const cap=upgrades.bonus.max;
  if(wallet?.bonus>cap){
   // Refund the previous version's paid levels above the new cap.
   const retired=Math.min(wallet.bonus,100)-cap;
-  wallet.gems=(gemTenths(wallet.gems||0)+upgradeTenths(cap,retired))/10;
+  wallet.gems=(gemTenths(wallet.gems||0)+upgradeTenths(20,5,cap,retired))/10;
   wallet.bonus=cap;
  }
  return normalizeCoinWallet(wallet);
 }
 export function quoteUpgrade(key,level,gems,mode=1){
- const max=upgrades[key]?.max||0,remaining=Math.max(0,max-level),budget=gemTenths(gems);
- if(![1,10,'max'].includes(mode))return {count:0,cost:0,affordable:false};
+ if(!Object.hasOwn(upgrades,key)||![1,10,'max'].includes(mode))return {count:0,cost:0,affordable:false};
+ const {max,startTenths,stepTenths}=upgrades[key],remaining=Math.max(0,max-level),budget=gemTenths(gems);
  let count=Math.min(remaining,mode==='max'?max:mode);
- if(mode==='max')while(count>0&&upgradeTenths(level,count)>budget)count--;
- const cost=upgradeTenths(level,count);
+ if(mode==='max')while(count>0&&upgradeTenths(startTenths,stepTenths,level,count)>budget)count--;
+ const cost=upgradeTenths(startTenths,stepTenths,level,count);
  return {count,cost:cost/10,affordable:count>0&&cost<=budget};
 }
 export function bonusChance(level){
