@@ -250,8 +250,10 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
  const testOpening=action==='admin.gacha.open';
  const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening;
  const reset=action==='admin.reset';
+ const passiveMine=action==='mine.collect';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
+ if(passiveMine&&(!args||typeof args!=='object'||Array.isArray(args)))reject('Unknown game action.');
  if(!uuid.test(typeof requestId==='string'?requestId:''))reject('Invalid game request.');
  let prepared;
  for(let attempt=0;attempt<4;attempt++){
@@ -265,7 +267,8 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
    const current=await profile(db,session.owner,false);
    if(!current)reject('Reload the page to reconnect to your save.',401);
    if(current.banned_at!==null)reject(banMessage,403,{banned:true});
-   const saved=await refreshAchievementWallet(db,current);
+   const saved=passiveMine?{wallet:normalizeWallet(JSON.parse(current.wallet)),saveRevision:current.revision}:
+    await refreshAchievementWallet(db,current);
    const receipt=JSON.parse(previous.result);
    const result=receipt?.coinEconomyVersion===coinEconomyVersion?receipt.result:normalizeCoinReceipt(action,receipt);
    return {...saved,wallet:visibleWallet(saved.wallet),result,reward:receipt?.reward};
@@ -283,6 +286,8 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
     wallet.demonBanner={offerEndsAt:demonBanner.offerEndsAt,starterOfferBought:demonBanner.starterOfferBought};
    }else initDemonKeys(wallet,now);
    result={reset:true};
+  }else if(passiveMine){
+   result={receipt:settleMine(wallet,now)};
   }else if(admin&&!testOpening){
    await seedAchievements(db,record.player_id,wallet,now);
    settleMine(wallet,now);
@@ -315,7 +320,7 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
     events:achievementActionEvents(wallet,action,result,before),
     visitors:wallet.kingdom?discoveredVisitors(wallet,now).length:0},now);
   }
-  releaseAchievementKeys(wallet,now);
+  if(!passiveMine)releaseAchievementKeys(wallet,now);
   let power=record.collection_power;
   if(reset)power=0;
   else if(!powerIsCurrent(record)||changes.size||wallet.trainingRevision!==trainingVersion){

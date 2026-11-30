@@ -179,7 +179,6 @@ const rules={
   const seen=w.guideSeen??=[];
   if(!seen.includes(id)&&seen.length<128)seen.push(id);
  }},
- 'mine.collect':{run:({income})=>({receipt:income})},
  'mine.tap':{run:({w,args:{count=1},now,online})=>{
   requireRule(within(count,1,mineTapBatch),'Choose a valid number of taps.');
   let accepted=count,retryAfter=0;
@@ -531,7 +530,7 @@ export async function prepareGameAction(name,args,getPool,hasArt=()=>true){
   const {tower:finishedTower,houses:finishedHouses,forges:finishedForges,defences:finishedDefences}=settleKingdomConstruction(w,now);
   const feature=Object.hasOwn(gatedActions,name)?features[gatedActions[name]]:null;
   if(feature)requireLevel(w,feature.level,feature.name);
-  const income=settleMine(w,now);
-  return rule.run({w,records,changes,args,prepared,now,online,income,finishedTower,finishedHouses,finishedForges,finishedDefences,mintSerial})??null;
+  settleMine(w,now);
+  return rule.run({w,records,changes,args,prepared,now,online,finishedTower,finishedHouses,finishedForges,finishedDefences,mintSerial})??null;
  }};
 }

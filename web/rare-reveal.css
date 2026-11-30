@@ -71,9 +71,9 @@ dialog.rare-reveal[open]{
  75%{transform:translateY(-5px) rotateY(-2.5deg) rotateZ(-.5deg)}
 }
 .rare-deck{
- --card-ratio:var(--source-card-ratio,.78);
+ --card-ratio:var(--source-card-ratio,var(--game-card-ratio));
  position:relative;width:min(var(--source-card-width,300px),calc(100cqw - 20px),calc((100cqh - 20px) * var(--card-ratio)));
- aspect-ratio:var(--card-ratio);border-radius:var(--source-card-corner,13px);
+ aspect-ratio:var(--card-ratio);border-radius:var(--source-card-corner,var(--game-card-corner));
  transform-style:preserve-3d;transform:rotateY(180deg);
 }
 .rare-back,.rare-front{

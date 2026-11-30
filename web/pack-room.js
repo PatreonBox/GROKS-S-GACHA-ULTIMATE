@@ -1,9 +1,10 @@
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimBadge,indexClaimLabel} from './card-stations.js';
-import {stat,extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,extremeStage,compareMergeStrength} from './card-economy.js';
+import {stat,extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
 import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,packRerollChance,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,advanceOpening,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
-import {ico,ratingLabel} from './icons.js';
+import {ico} from './icons.js';
+import {frameRank,frameTint} from './card-frame.js';
 import {playRareReveal,prepareRareReveal,revealTier} from './rare-reveal.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {antimatterPercent,holoPercent,bestFinish,finishClass,finishLabels} from './card-finishes.js';
@@ -92,7 +93,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  const directCovers=new Map(),previewLevels=new Map();
  const coverSource=id=>impossibleCover(id)||localCover(id)||directCovers.get(Number(id))||'/api/thumbnail/'+id+'/small';
  const battle=createBattleRoom({root:byId('battleRoom'),sound,rewards,coverSource,enc,applyWallet,announce,onGuide});
- const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel});
+ const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel,getTraining:()=>wallet?.training});
  const army=createArmyRoom({root:byId('armyRoom'),sound,coverSource,enc,getWallet:()=>wallet,applyWallet,rewards});
  const stations=cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,openLevel,announce});
  const cubeRoot=document.createElement('section');
@@ -515,18 +516,18 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const trained=wallet?.training?.[id],combat=copies?statsFor(row,trained):null;
   const caption=copies?'<span class="binder-combat">'+enc(skillsFor(row).signatureName)+'<small>Lvl '+combat.level+' · '+stat(combat.maxHp)+' HP · '+stat(combat.attack)+' ATK</small>'+
    (trained?'<small>+'+stat(combat.hpGain)+' HP · +'+stat(combat.attackGain)+' ATK</small><small>'+trainingLabel(combat.training)+'</small>':'')+'</span>':'';
-  const rank=secret?'ILL #'+row[10]:tier===10&&row[10]?extremeStage(row[10]).name+' · #'+number(row[10]):ratingLabel(row[7],row[8]==='Platformer');
-  const commonColors=['#8ad5d3','#84d3ff','#a7e575','#f4cf6a','#ff9166','#f982bb','#ae9fff','#fa93ce','#ff8464','#f36e9e','#ffb146','#d6adff'];
+  const rank=frameRank(diff,row[10],row[7],row[8]==='Platformer');
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
    (antimatter?'<span class="antimatter-label">◈ Antimatter'+(antimatterCopies?' ×'+antimatterCopies:'')+'</span>':'')+
    (holo?'<span class="holo-label">✧ Holo'+(holoCopies?' ×'+holoCopies:'')+'</span>':'')+'</span>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row);
   const editions=serials?Object.entries(finishLabels).map(([key,label])=>serialBadge(serials[key],label)).join(''):serialBadge(serial);
-  return '<button class="level-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+(bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'" data-card-rarity="'+rarity.id+'" style="--card-color:'+commonColors[tier]+';--order:'+index+'">'+
-   '<span class="card-art"><img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" loading="'+(deal?'eager':'lazy')+'" src="'+enc(art)+'" data-id="'+id+'" alt="">'+
-   '<span class="card-stats">'+rank+'</span>'+finishes+(bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+(copies?'<span class="card-copies">×'+copies+'</span>':'')+'</span>'+
-   '<span class="card-type">'+faceIcon(diff)+enc(diff)+'</span><strong>'+enc(title)+'</strong><small>'+enc(byline)+'</small>'+rarityBadge(rarity)+editions+caption+
+  return '<button class="level-card game-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+(bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'" data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
+   '<span class="card-type game-card-type">'+faceIcon(diff)+'<span>'+enc(diff)+'</span></span>'+
+   '<span class="card-art game-card-art"><img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" loading="'+(deal?'eager':'lazy')+'" src="'+enc(art)+'" data-id="'+id+'" alt="">'+
+   '<span class="card-stats game-card-rank">'+rank+'</span>'+finishes+(bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+(copies?'<span class="card-copies">×'+copies+'</span>':'')+'</span>'+
+   '<strong class="game-card-name" title="'+enc(title)+'">'+enc(title)+'</strong><small class="game-card-byline">'+enc(byline)+'</small>'+rarityBadge(rarity)+editions+caption+
    (drawChance&&drawChance.percent!==null?'<small class="draw-chance">'+(drawChance.percent>0?
     '<span>'+enc(rarityLabel(drawChance))+'</span> <b>'+rarityValue(drawChance)+'</b>':
     drawChance.percent===0?'Unavailable from this pack':'')+'</small>':'')+

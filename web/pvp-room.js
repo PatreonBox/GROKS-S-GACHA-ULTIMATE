@@ -4,11 +4,13 @@ import {battleNavigation} from './battle-navigation.js';
 import {createPvpLobbyTools} from './pvp-lobby-tools.js';
 import {createPvpMatch} from './pvp-match.js';
 import {ico} from './icons.js';
+import {cardFace,frameRank,frameTint} from './card-frame.js';
+import {stat} from './card-economy.js';
 import {features} from './level-access.js';
 
 const number=n=>Number(n).toLocaleString('en-US');
 const searchCount=n=>Number.isSafeInteger(n)?number(n)+(n===1?' player searching':' players searching'):'Live count unavailable';
-export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
+export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining}){
  let open=false,version=0,pending='',listen,joining=false,timer,clock,data,target=0,confirmForfeit=false,offset=0,message='',reconnecting=false;
  const matchView=createPvpMatch(root,{enc,coverSource,sound,onPaint:tick});
  const routeLocked=()=>joining||data?.status==='battle';
@@ -16,11 +18,20 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
   event.preventDefault();event.returnValue=true;
  };
  window.addEventListener('gdlb-maintenance-reload',()=>window.removeEventListener('beforeunload',warnBeforeLeaving));
- const tools=createPvpLobbyTools({coverSource,enc,onSave:next=>{data=next;draw();}});
+ const tools=createPvpLobbyTools({coverSource,enc,getTraining,onSave:next=>{
+  data=next;draw();root.querySelector('[data-pvp="edit"]')?.focus({preventScroll:true});
+ }});
  const action=(key,label,primary=false,disabled=false)=>'<button type="button" class="'+(primary?'pvp-primary':'outline')+'" data-pvp="'+key+'" '+(disabled||pending?'disabled':'')+'>'+label+'</button>';
  function card(c){
-  return '<div class="pvp-card"><img class="pvp-card-art" src="'+enc(coverSource(c.id))+'" alt="" loading="lazy">'+
-   '<span class="pvp-card-details"><strong>'+enc(c.name)+'</strong><small>'+enc(c.loan?'Loan · '+c.difficulty:c.difficulty)+'</small></span></div>';
+  const rank=frameRank(c.difficulty,c.rank,c.stars,c.platformer);
+  return '<div class="pvp-card game-card" style="--unit:'+frameTint(c.difficulty)+'">'+
+   '<span class="game-card-type"><img src="'+cardFace(c.difficulty)+'" alt=""><span>'+enc(c.difficulty)+'</span></span>'+
+   '<span class="game-card-art"><img class="pvp-card-art" src="'+enc(coverSource(c.id))+'" alt="" loading="lazy">'+
+   '<span class="game-card-rank">'+rank+'</span></span>'+
+   '<span class="pvp-card-details game-card-copy"><strong class="game-card-name" title="'+enc(c.name)+'">'+enc(c.name)+'</strong>'+
+   (c.creator?'<span class="game-card-byline">by '+enc(c.creator)+'</span>':'')+
+   '<small class="game-card-stats" title="'+number(c.maxHp)+' HP · '+number(c.attack)+' ATK">'+stat(c.maxHp)+' HP · '+stat(c.attack)+' ATK</small>'+
+   (c.loan?'<small class="pvp-loan">Starter loan</small>':'')+'</span></div>';
  }
  function standing(stats){
   const rank=arenaRank(stats.elo),next=arenaRanks[arenaRanks.indexOf(rank)+1],end=next?.start??eloCap;
@@ -31,16 +42,18 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
  }
  function lobby(){
   const queued=data.status==='queued',s=data.stats,placing=s.placements<placementCount;
-  const actions=queued?action('leave','Cancel search'):action('join',pending==='join'?'Joining search…':'Find a player',true)+
-   (placing?action('practice',pending==='practice'?'Starting practice…':'Practice placement'):'');
+  const play=queued?action('leave','Cancel search'):action('join',pending==='join'?'Joining search…':ico('exchange')+'Find a player',true);
+  const edit='<button type="button" class="outline pvp-edit-action" data-pvp="edit" aria-haspopup="dialog" '+
+   (queued?'disabled title="Cancel matchmaking to edit your squad"':pending?'disabled':'')+'>'+ico('badgeFormation')+'Edit squad</button>';
   return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('exchange')+' FOUR VS FOUR</div><h1>'+features.pvp.name+'</h1><p>'+
    (placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</p>'+
    '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div>'+
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
-   '<div class="pvp-lobby-actions">'+actions+'</div>'+
+   '<div class="pvp-lobby-actions">'+play+edit+'</div>'+
+   (!queued&&placing?'<div class="pvp-practice-action">'+action('practice',pending==='practice'?'Starting practice…':'Practice placement')+'</div>':'')+
    (!queued&&placing?'<small class="pvp-placement-help">Live and practice matches count toward your first three placements.</small>':'')+
-   '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel"><div class="bt-title"><div><small>LOADOUT</small><h2>Your squad</h2></div>'+
-   action('edit','Edit squad',false,queued)+'</div><div class="pvp-grid">'+data.deck.map(card).join('')+
+   '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel"><div class="bt-title"><h2>Your squad</h2></div>'+
+   '<div class="pvp-grid">'+data.deck.map(card).join('')+
    '</div><p>'+(queued?'Cancel matchmaking to edit your squad.':'Cards take turns in this order. Starter loans fill any open slots.')+'</p></section>';
  }
  function tick(){

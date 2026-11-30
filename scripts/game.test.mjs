@@ -9,7 +9,7 @@ import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-
 import {armyEncounterVersion,armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
 import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
-import {placementMove,squadStrength} from '../web/pvp-rules.js';
+import {applyMove,arenaCard,duelStatsVersion,newDuel,placementMove,previewDuelGuard,previewDuelStrike,squadStrength} from '../web/pvp-rules.js';
 import {discoveryDifficulties} from '../dist/discovery-index.mjs';
 import {collectibleTotal} from '../web/data/discovery-index.js';
 import {updateAchievements as awardStages} from '../web/progression-rules.js';
@@ -233,6 +233,31 @@ test('server-clock mine earnings and idempotent credits',async()=>{
  const receipt=await f.command(session,'mine.collect').then(res=>res.json()).then(data=>data.result.receipt);
  assert.equal(receipt.elapsed,5*60*60*1000);
  assert.equal(receipt.coins,900);
+});
+
+test('offline coin collection grants no XP even with completed construction and earned achievements waiting',async()=>{
+ const f=fixture(),player=await f.open(),xp=playerXpAt(8),now=Date.now();
+ f.store(player.id,w=>{
+  w.playerXp=xp;
+  w.mine={collectedAt:now-6*60*60*1000,machines:{cursor:25},skills:{},remainder:0};
+  w.kingdom={towerLevel:1,towerConstruction:{level:2,startedAt:now-61_000,endsAt:now-1000}};
+ });
+ const requestId=crypto.randomUUID();
+ for(const response of await Promise.all([
+  f.command(player,'mine.collect',{returning:true},requestId),
+  f.command(player,'mine.collect',{returning:true},requestId)
+ ])){
+  assert.equal(response.status,200);
+  const {wallet,result,reward}=await response.json();
+  assert.equal(result.receipt.coins,45_000);
+  assert.equal(wallet.coins,startingCoins+45_000);
+  assert.equal(wallet.playerXp,xp);
+  assert.equal(wallet.kingdom.towerConstruction.level,2);
+  assert.deepEqual(reward,{bonus:false,keys:false,coin:true});
+ }
+ const completed=await f.command(player,'kingdom.tower.finish').then(response=>response.json());
+ assert.equal(completed.result.tower.completed,true);
+ assert.equal(nonAchievementXp(completed.wallet),xp+150);
 });
 
 test('mine purchases charge the rounded coin prices without changing earning rates',async t=>{
@@ -3308,7 +3333,66 @@ test('two independent authenticated players complete placements and play a live 
  f.sqlite.close();
 });
 
-test('two zero-Elo players can place in the same live match and queue counts exclude unavailable players',async()=>{
+test('PvP uses native card damage and shields while preserving existing duel rules',async()=>{
+ const [row,rival]=await pool('Extreme Demon');
+ const progress={spike:19,saw:19,endurance:20,xp:2800,drillsVersion:1};
+ const native=arenaCard(row,progress),opponent=arenaCard(rival,null);
+ const stats=statsFor(row,progress);
+ assert.equal(native.maxHp,stats.maxHp);assert.equal(native.attack,stats.attack);assert.equal(native.level,stats.level);
+ assert.ok(native.attack>arenaCard(row,null).attack);
+ const sides=(a,b)=>[{elo:300,cards:[{...a}]},{elo:300,cards:[{...b}]}];
+ const duel=newDuel(sides(native,opponent),0);
+ const [actor,target]=duel.sides.map(side=>side.cards[0]);
+ const gain=previewDuelGuard(actor,duel.statsVersion);
+ assert.equal(gain,Math.min(Math.round(actor.attack*.95),Math.round(actor.maxHp*.32)));
+ assert.ok(gain>55);
+ applyMove(duel,{kind:'guard'});assert.equal(actor.shield,gain);
+ const damage=previewDuelStrike(target,actor,false);
+ applyMove(duel,{kind:'strike',target:0});
+ assert.equal(duel.lastAction.amount,damage);assert.equal(actor.hp,stats.maxHp-damage);
+ assert.equal(duel.lastAction.rawDamage,target.attack);
+ actor.school='ward';actor.shield=0;
+ applyMove(duel,{kind:'signature',target:0});
+ assert.equal(actor.shield,Math.min(Math.round(actor.attack*.58),Math.round(actor.maxHp*.32)));
+
+ const old={maxHp:160,hp:160,attack:42,shield:48};
+ const legacy=newDuel(sides({...native,...old},{...opponent,...old}),0);
+ delete legacy.statsVersion;
+ assert.equal(previewDuelGuard(legacy.sides[0].cards[0],legacy.statsVersion),7);
+ applyMove(legacy,{kind:'guard'});assert.equal(legacy.sides[0].cards[0].shield,55);
+ assert.equal(legacy.sides[0].cards[0].maxHp,160);assert.equal(legacy.sides[0].cards[0].attack,42);
+});
+
+test('existing PvP matches keep their stored card stats throughout play and dismissal',async()=>{
+ const f=fixture(),a=await f.open('legacy-match-a'),b=await f.open('legacy-match-b');
+ const arena=async(p,body)=>{
+  const result=await f.call('/api/pvp',{...p,body});
+  assert.equal(result.status,200);return result.json();
+ };
+ for(const p of [a,b])f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
+ assert.equal((await arena(a,{action:'join'})).status,'queued');
+ const {match}=await arena(b,{action:'join'});
+ const {state}=f.sqlite.prepare('SELECT state FROM game_pvp_matches WHERE id=?').get(match.id);
+ const legacy=JSON.parse(state);
+ delete legacy.statsVersion;
+ for(const side of legacy.sides)for(const card of side.cards){
+  delete card.statsVersion;
+  Object.assign(card,{hp:150,maxHp:150,attack:42,shield:48});
+ }
+ f.sqlite.prepare('UPDATE game_pvp_matches SET state=? WHERE id=?').run(JSON.stringify(legacy),match.id);
+ const active=match.seat===match.turn?b:a;
+ const move=await arena(active,{action:'move',match:match.id,revision:match.revision,move:{kind:'guard'}});
+ const guarded=move.match.sides[match.turn].cards[0];
+ assert.deepEqual([guarded.hp,guarded.maxHp,guarded.attack,guarded.shield],[150,150,42,55]);
+ const result=await arena(active,{action:'forfeit',match:match.id,revision:move.match.revision});
+ assert.equal(result.status,'finished');
+ assert.deepEqual((await arena(active)).match.sides,result.match.sides);
+ const dismissed=await arena(active,{action:'dismiss',match:match.id});
+ assert.ok(dismissed.deck.every(card=>card.statsVersion===duelStatsVersion&&card.maxHp>150));
+ f.sqlite.close();
+});
+
+test('two zero-Elo players retain full card stats after matchmaking expands',async()=>{
  const f=fixture(),a=await f.open('new-ladder-a'),b=await f.open('new-ladder-b'),viewer=await f.open('queue-viewer');
  const arena=async(p,body)=>{
   const result=await f.call('/api/pvp',{...p,body});
@@ -3318,10 +3402,18 @@ test('two zero-Elo players can place in the same live match and queue counts exc
  for(const p of [a,b,viewer])f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
  const cards=(await pool('Extreme Demon')).slice(0,4);
  f.addCards(b.id,cards);
+ const progress={spike:19,saw:19,endurance:20,xp:2800,drillsVersion:1};
+ f.store(b.id,w=>{w.training={[cards[0][0]]:progress};});
+ assert.equal((await arena(b,{action:'squad',ids:cards.map(row=>row[0])})).status,'idle');
  assert.equal(await queue(),0);
  const first=await arena(a,{action:'join'});
  assert.equal(first.status,'queued');assert.equal(first.stats.elo,0);assert.equal(first.searching,1);
  assert.equal((await arena(a,{action:'join'})).searching,1);assert.equal(await queue(),1);
+ const legacy=first.deck.map(({statsVersion,...card})=>({...card,hp:120,maxHp:120,attack:34}));
+ f.sqlite.prepare('UPDATE game_pvp_players SET deck=?,strength=222 WHERE player_id=?').run(JSON.stringify(legacy),a.id);
+ assert.equal(await queue(),0);
+ const refreshed=await arena(a);
+ assert.equal(refreshed.since,first.since);assert.deepEqual(refreshed.deck,first.deck);assert.equal(await queue(),1);
  assert.equal((await arena(a,{action:'leave'})).searching,0);
  await arena(a,{action:'join'});
  f.sqlite.prepare('UPDATE game_pvp_players SET seen_at=1 WHERE player_id=?').run(a.id);
@@ -3331,15 +3423,22 @@ test('two zero-Elo players can place in the same live match and queue counts exc
  f.store(a.id,w=>{w.playerXp=playerXpAt(8);});
  const rival=await arena(b,{action:'join'});
  assert.equal(rival.status,'queued');assert.equal(rival.stats.elo,0);assert.equal(rival.searching,2);
+ const heads=rival.deck.map(card=>({maxHp:card.maxHp,attack:card.attack,level:card.level}));
+ assert.deepEqual(heads,cards.map((row,i)=>{
+  const {maxHp,attack,level}=statsFor(row,i===0?progress:null);
+  return {maxHp,attack,level};
+ }));
+ assert.ok(heads[0].maxHp>statsFor(cards[0]).maxHp);
  assert.equal(await queue(),2);
  assert.equal((await f.call('/api/pvp',{...a,body:{action:'practice'}})).status,409);
- const delta=squadStrength(rival.deck)-squadStrength(first.deck);assert.ok(delta>35);
+ assert.ok(squadStrength(rival.deck)>10*squadStrength(first.deck));
  f.sqlite.prepare('UPDATE game_pvp_players SET queued_at=?').run(Date.now()-15000);
  const [la,lb]=await Promise.all([arena(a),arena(b)]);
  assert.equal(la.status,'battle');assert.equal(lb.status,'battle');assert.equal(la.match.id,lb.match.id);
  assert.notEqual(la.match.seat,lb.match.seat);assert.equal(la.match.placement,false);
- assert.deepEqual(la.match.placementSeats,[true,true]);assert.ok(la.match.balanced);
- const [sa,sb]=la.match.sides.map(side=>squadStrength(side.cards));assert.ok(Math.abs(sa-sb)<=36);
+ assert.deepEqual(la.match.placementSeats,[true,true]);assert.equal(la.match.statsVersion,duelStatsVersion);
+ assert.deepEqual(la.match.sides[la.match.seat].cards,first.deck);
+ assert.deepEqual(la.match.sides[lb.match.seat].cards,rival.deck);
  assert.equal(await queue(),0);assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM game_pvp_matches').get().n,1);
  const done=await arena(a,{action:'forfeit',match:la.match.id,revision:la.match.revision});
  const opponent=await arena(b);
@@ -3355,12 +3454,13 @@ test('live matchmaking respects rating and squad strength, expires stale queues 
   f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
   await arena(p);f.sqlite.prepare('UPDATE game_pvp_players SET placements=3,elo=? WHERE player_id=?').run(elo,p.id);
  }
+ const cards=(await pool('Extreme Demon')).slice(0,4);
+ f.addCards(a.id,cards);
  assert.equal((await arena(a,{action:'join'})).status,'queued');assert.equal((await arena(b,{action:'join'})).status,'queued');
- f.sqlite.prepare('UPDATE game_pvp_players SET strength=400 WHERE player_id=?').run(a.id);
  assert.equal((await arena(c,{action:'join'})).status,'queued');
  f.sqlite.prepare('UPDATE game_pvp_players SET seen_at=1 WHERE player_id=?').run(c.id);
  assert.equal((await arena(c)).status,'idle');
- f.sqlite.prepare('UPDATE game_pvp_players SET strength=(SELECT strength FROM game_pvp_players WHERE player_id=?) WHERE player_id=?').run(c.id,a.id);
+ f.addCards(c.id,cards);
  const live=await arena(c,{action:'join'});assert.equal(live.status,'battle');
  assert.ok(live.match.deadline-live.match.now<=180000&&live.match.deadline-live.match.now>179000);
  assert.equal(await f.call('/api/game',a).then(r=>r.json()).then(x=>x.arenaMatchActive),true);

@@ -2,7 +2,6 @@ import {loadingMarkup} from './loading.js';
 import {cardGrowth,cardLevelCap,feedXP,spareCopies,xpAt} from './card-growth.js';
 import {stat} from './card-economy.js';
 import {coinReward} from './coin-economy.js';
-import {impossibleCategory} from './impossible-cards.js';
 import {bestFinish,finishClass} from './card-finishes.js';
 import {difficulties,cardCategories,readCollection,feedLevelCard} from './pack-engine.js';
 import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
@@ -11,7 +10,8 @@ import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
 import {createCampaignBackdrop} from './campaign-backdrop.js';
-import {ico,ratingLabel} from './icons.js';
+import {ico} from './icons.js';
+import {cardFace as face,frameRank,frameTint} from './card-frame.js';
 import {consoleView,intentView,lockCommands,namedTechniqueForms,ordersView,techniqueView} from './arena-console.js';
 
 import {remixes,findRemix,keyTarget,remixKeyReward} from './remixes.js';
@@ -35,12 +35,11 @@ const fmt=n=>n.toLocaleString('en-US');
 const short=n=>Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(n);
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const coin='<img src="/assets/packs/coin.png" class="battle-coin" alt="coins">';
-const colors=['#88d9c8','#68d4ff','#a9e981','#ffcb65','#ff9166','#ff87ad','#b29bff','#f98fce','#ff8264','#f9669c','#ffb149'];
+const colors=cardCategories.map(frameTint);
 const arenaArt=[
  '/assets/arena/easy.webp','/assets/arena/normal.webp','/assets/arena/hard.webp','/assets/arena/harder.webp','/assets/arena/insane.webp',
  ...[13519,118509879,4284013,4706930,10565740].map(id=>'/assets/shots/'+id+'.webp')
 ];
-const face=d=>d===impossibleCategory?'/assets/impossible/mark.webp':'/assets/faces/'+(d.includes(' Demon')?'demon-'+d.split(' ')[0].toLowerCase():d.toLowerCase())+'.webp';
 const payoutRange=t=>arenas[t-1].map(amount=>short(coinReward(amount))).join('–');
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
  let gym=false,arcadePage=false,trainee=0,trainQuery='',trainingGame=null,relay=null,seqSeen=-1;
@@ -224,9 +223,15 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function activeActor(b){return relay!==null&&b.allies[relay]?.hp&&(b.relayAt||0)<=b.seq?relay:b.turn}
  function slot(c,i){
-  if(!c)return '<button class="squad-slot empty-slot" data-edit><span>＋</span>Equip card '+(i+1)+'</button>';
+  if(!c)return '<button class="squad-slot game-card empty-slot" data-edit><span>＋</span>Equip card '+(i+1)+'</button>';
   const r=c.row,s=ownedStats(c),rest=until(c.id);
-  return '<button class="squad-slot" data-edit style="--unit:'+colors[s.tier]+'">'+art(c.id,r[6])+'<strong>'+enc(r[1])+'</strong><small>'+enc(r[6])+'</small><b>'+(healthy(c.id)?stat(s.maxHp)+' HP · '+stat(s.attack)+' ATK':'Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span>')+'</b></button>';
+  const rank=frameRank(r[6],r[10],r[7],r[8]==='Platformer');
+  return '<button class="squad-slot game-card" data-edit style="--unit:'+colors[s.tier]+'">'+
+   '<span class="game-card-type"><img src="'+face(r[6])+'" alt=""><span>'+enc(r[6])+'</span></span>'+
+   '<span class="game-card-art">'+art(c.id,r[6])+'<small class="game-card-rank">'+rank+'</small></span>'+
+   '<strong class="game-card-name" title="'+enc(r[1])+'">'+enc(r[1])+'</strong>'+
+   (r[2]?'<span class="game-card-byline">by '+enc(r[2])+'</span>':'')+
+   '<b class="game-card-stats">'+(healthy(c.id)?stat(s.maxHp)+' HP · '+stat(s.attack)+' ATK':'Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span>')+'</b></button>';
  }
  function rosterList(){
   const needle=search.trim().toLowerCase(),matches=owned.filter(c=>!needle||[c.row[1],c.row[6],c.id].join(' ').toLowerCase().includes(needle));
@@ -302,14 +307,21 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const seal=(u.sealedUntil||0)-b.seq,riposte=enemy&&liveRiposte(u,b.seq);
   const flags=[seal>0?'Sealed '+seal+'T':'',u.marked?'Marked':'',u.weak?'Weak':'',u.shield?'Shield '+short(u.shield):'',
    u.staggerUntil>b.seq+1?'Staggered':'',u.evade===1?'Nullify ready':u.evade?'Dodge ready':'',u.fury?'Attack boosted':''].filter(Boolean);
-  const rank=u.difficulty===impossibleCategory?'ILL #'+fmt(u.rank):u.rank?(u.stage?enc(u.stage)+' · ':'')+'#'+fmt(u.rank):ratingLabel(u.stars??(u.tier>=6?10:null),u.platformer);
+  const rank=frameRank(u.difficulty,u.rank,u.stars??(u.tier>=6?10:null),u.platformer);
   const shell='<div class="arena-slot" style="--unit:'+colors[u.tier]+'"><i class="arena-socket" aria-hidden="true"></i>'+
    '<div class="arena-card-body"'+(!u.hp?' data-fallen':'')+'>'+cardChassis;
   const state=(orb?'<span class="tile-orb" style="--orb:'+orb.color+'" title="'+orb.name+' · '+(primed.expires-b.seq)+' turns"><i class="mini-orb"></i><b>'+(primed.expires-b.seq)+'</b></span>':'')+
    (flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
    (riposte?'<span class="riposte-flag" title="Riposte · +'+Math.round(riposte.boost*100)+'% attack · '+(riposte.expires-b.seq)+' turns">↶ +'+Math.round(riposte.boost*100)+'%</span>':'')+
    (badge?'<b class="combat-badge">'+badge+'</b>':'');
-  return shell+'<button type="button" class="fighter full-card '+(finishClass(finish)+' ')+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':'')+'" data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp:'+(100*u.hp/u.maxHp)+'%" '+(locked?'disabled ':'')+'aria-pressed="'+(picked||turn)+'" aria-label="'+enc(label+(riposte?', riposte ready':''))+'"><div class="battle-card-top"><img src="'+face(u.difficulty)+'" alt=""><span>'+enc(u.difficulty)+'</span></div><div class="combat-art">'+art(u.id,u.difficulty,true)+'<small>'+rank+'</small></div><div class="fighter-data"><strong title="'+enc(u.name)+'">'+enc(u.name)+'</strong>'+(u.creator?'<span class="fighter-by">by '+enc(u.creator)+'</span>':'')+'<div class="hp"><i></i></div><span class="fighter-numbers"><small data-vital>'+stat(u.hp)+' / '+stat(u.maxHp)+' HP</small><small class="fighter-atk">'+stat(u.attack)+' ATK</small></span></div><span class="fighter-state">'+state+'</span></button></div></div>';
+  return shell+'<button type="button" class="fighter full-card game-card '+finishClass(finish)+' '+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':'')+
+   '" data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp:'+(100*u.hp/u.maxHp)+'%" '+(locked?'disabled ':'')+'aria-pressed="'+(picked||turn)+'" aria-label="'+enc(label+(riposte?', riposte ready':''))+'">'+
+   '<div class="battle-card-top game-card-type"><img src="'+face(u.difficulty)+'" alt=""><span>'+enc(u.difficulty)+'</span></div>'+
+   '<div class="combat-art game-card-art">'+art(u.id,u.difficulty,true)+'<small class="game-card-rank">'+rank+'</small></div>'+
+   '<div class="fighter-data game-card-copy"><strong class="game-card-name" title="'+enc(u.name)+'">'+enc(u.name)+'</strong>'+
+   (u.creator?'<span class="fighter-by game-card-byline">by '+enc(u.creator)+'</span>':'')+'<div class="hp"><i></i></div>'+
+   '<span class="fighter-numbers"><small data-vital>'+stat(u.hp)+' / '+stat(u.maxHp)+' HP</small><small class="fighter-atk">'+stat(u.attack)+' ATK</small></span></div>'+
+   '<span class="fighter-state">'+state+'</span></button></div></div>';
 
  }
  function arena(b){

@@ -4,15 +4,12 @@ import {playCardTurn} from './card-combat.js';
 import {moveArt,moveArts,schoolArt} from './combat-arts.js';
 import {ico} from './icons.js';
 import {arenaRank,trophyIcon} from './pvp-ranks.js';
-import {previewDuelStrike} from './pvp-rules.js';
+import {previewDuelGuard,previewDuelStrike} from './pvp-rules.js';
+import {stat} from './card-economy.js';
+import {cardFace,frameRank,frameTint} from './card-frame.js';
 import {features} from './level-access.js';
 
 const count=new Intl.NumberFormat('en-US');
-const colors={Auto:'#88d9c8',Easy:'#68d4ff',Normal:'#a9e981',Hard:'#ffcb65',Harder:'#ff9166',Insane:'#ff87ad',
- 'Easy Demon':'#b29bff','Medium Demon':'#f98fce','Hard Demon':'#ff8264','Insane Demon':'#f9669c',
- 'Extreme Demon':'#ffb149',Impossible:'#fd6e95'};
-const face=difficulty=>difficulty==='Impossible'?'/assets/impossible/mark.webp':
- '/assets/faces/'+(difficulty.endsWith(' Demon')?'demon-'+difficulty.split(' ')[0].toLowerCase():difficulty.toLowerCase())+'.webp';
 const signed=n=>(n>0?'+':'')+count.format(n);
 const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
 const signatureNotes={chain:'Damages other rivals',siphon:'Heals the weakest ally',ward:'Shields the weakest ally',
@@ -20,24 +17,25 @@ const signatureNotes={chain:'Damages other rivals',siphon:'Heals the weakest all
 const keys={1:'strike',2:'signature',3:'guard'};
 
 function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
- const enemy=side==='enemies',down=unit.hp===0,tint=colors[unit.difficulty]||colors.Easy;
+ const enemy=side==='enemies',down=unit.hp===0,tint=frameTint(unit.difficulty);
+ const face=cardFace(unit.difficulty),rank=frameRank(unit.difficulty,unit.rank,unit.stars,unit.platformer);
  const tag=enemy?'button':'div';
  const state=down?'KNOCKED OUT':active?(enemy?'RIVAL TURN':'YOUR TURN'):'';
- const flags=[unit.shield?'Shield '+unit.shield:'',unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
+ const flags=[unit.shield?'Shield '+stat(unit.shield):'',unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
  const style='--unit:'+tint+';--hp:'+(100*unit.hp/unit.maxHp)+'%';
  const target=enemy?'type="button" data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
  return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
   '<div class="arena-card-body"'+(down?' data-fallen':'')+'>'+cardChassis+
-  '<'+tag+' class="fighter full-card'+(selected?' targeted':'')+(active?' acting':'')+(down?' down':'')+
+  '<'+tag+' class="fighter full-card game-card'+(selected?' targeted':'')+(active?' acting':'')+(down?' down':'')+
   '" data-unit="'+side+'-'+index+'" style="'+style+'" '+target+'>'+
-  '<div class="battle-card-top"><img src="'+face(unit.difficulty)+'" alt=""><span>'+enc(unit.difficulty)+'</span></div>'+
-  '<div class="combat-art"><span class="unit-art"><img class="unit-symbol" src="'+face(unit.difficulty)+'" alt="">'+
+  '<div class="battle-card-top game-card-type"><img src="'+face+'" alt=""><span>'+enc(unit.difficulty)+'</span></div>'+
+  '<div class="combat-art game-card-art"><span class="unit-art"><img class="unit-symbol" src="'+face+'" alt="">'+
   '<img class="unit-cover scene-shot" data-id="'+unit.id+'" src="'+enc(coverSource(unit.id))+'" alt=""></span>'+
-  (unit.stars?'<small>'+unit.stars+(unit.platformer?' ☽':' ★')+'</small>':'')+'</div>'+
-  '<div class="fighter-data"><strong title="'+enc(unit.name)+'">'+enc(unit.name)+'</strong>'+
-  (unit.creator?'<span class="fighter-by">by '+enc(unit.creator)+'</span>':'')+
-  '<div class="hp" aria-hidden="true"><i></i></div><span class="fighter-numbers"><small data-vital>'+unit.hp+' / '+unit.maxHp+
-  ' HP</small><small class="fighter-atk">'+unit.attack+' ATK</small></span></div>'+
+  '<small class="game-card-rank">'+rank+'</small></div>'+
+  '<div class="fighter-data game-card-copy"><strong class="game-card-name" title="'+enc(unit.name)+'">'+enc(unit.name)+'</strong>'+
+  (unit.creator?'<span class="fighter-by game-card-byline">by '+enc(unit.creator)+'</span>':'')+
+  '<div class="hp" aria-hidden="true"><i></i></div><span class="fighter-numbers"><small data-vital>'+stat(unit.hp)+' / '+stat(unit.maxHp)+
+  ' HP</small><small class="fighter-atk" title="'+count.format(unit.attack)+' ATK">'+stat(unit.attack)+' ATK</small></span></div>'+
   '<span class="fighter-state">'+(flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
   (state?'<b class="combat-badge">'+state+'</b>':'')+'</span></'+tag+'></div></div>';
 }
@@ -60,13 +58,13 @@ function moves(match,target,disabled,status,enc){
  const name=heading(actor),canAct=!disabled&&match.turn===match.seat;
  const damage=(special)=>{
   const amount=previewDuelStrike(actor,victim,special);
-  return amount?Math.min(amount,victim.hp)+' DMG'+(amount>=victim.hp?' · KO':''):'Shield absorbs hit';
+  return amount?stat(Math.min(amount,victim.hp))+' DMG'+(amount>=victim.hp?' · KO':''):'Shield absorbs hit';
  };
  const deck=[
   {id:'strike',label:'Attack',title:name(actor.basic),art:actor.basicArt||'prism',impact:damage(false),note:'+1 charge',disabled:!canAct,key:1,enc},
   {id:'signature',label:'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],impact:home.energy<2?'Needs 2 charge':damage(true),
    note:signatureNotes[actor.school]||'2 charge',disabled:!canAct||home.energy<2,key:2,enc},
-  {id:'guard',label:'Defense',title:'Guard',art:'shield',impact:'+'+Math.min(55-actor.shield,Math.round(actor.attack*.95))+' shield',note:'+2 charge',
+  {id:'guard',label:'Defense',title:'Guard',art:'shield',impact:'+'+stat(previewDuelGuard(actor,match.statsVersion))+' shield',note:'+2 charge',
    disabled:!canAct,key:3,enc}
  ];
  return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>Turn controls</h2>'+chargeMeter(home.energy)+'</div>'+

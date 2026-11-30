@@ -1,0 +1,157 @@
+:root {
+ --game-card-corner:8px;
+ --game-card-ratio:6 / 7;
+ --game-card-art-ratio:8 / 5;
+}
+.game-card {
+ --card-corner:var(--game-card-corner);
+ --game-card-tint:var(--unit,var(--card-color,#99d3e5));
+ position:relative;
+ box-sizing:border-box;
+ min-width:0;
+ color:#f7f3ff;
+ border-radius:var(--card-corner);
+ text-align:left;
+}
+.game-card:not(.game-card-compact) {
+ display:flex;
+ flex-direction:column;
+ align-items:stretch;
+ aspect-ratio:var(--game-card-ratio);
+ container-type:inline-size;
+}
+.level-card.game-card {aspect-ratio:auto}
+.level-card.game-card>* {flex-shrink:0}
+.game-card:not(.full-card,.game-card-compact,.holo-card,.antimatter-card,.empty-slot) {
+ background:
+  radial-gradient(ellipse at 100% 106%,color-mix(in srgb,var(--rarity-color,var(--game-card-tint)) 23%,transparent),transparent 55%),
+  linear-gradient(145deg,color-mix(in srgb,var(--game-card-tint) 17%,#191e2b),#181b26 54%,#141720);
+}
+.game-card:is(.pvp-card,.squad-slot):not(.empty-slot) {
+ padding:5px;
+ border:1px solid color-mix(in srgb,var(--game-card-tint) 60%,#343841);
+ box-shadow:inset 0 0 0 1px #f6e6ff0e,0 3px 8px #05061166;
+}
+.game-card.full-card {border-radius:var(--card-corner)}
+.game-card.empty-slot {justify-content:center;align-items:center}
+.game-card .game-card-type {
+ display:flex;
+ align-items:center;
+ gap:4px;
+ min-width:0;
+ color:var(--game-card-tint);
+ font-weight:750;
+ line-height:1.1;
+}
+.game-card .game-card-type>span {
+ overflow:hidden;
+ white-space:nowrap;
+ text-overflow:ellipsis;
+}
+.game-card .game-card-type>img {object-fit:contain;flex:none}
+.game-card:not(.game-card-compact)>.game-card-type {
+ flex:none;
+ min-height:clamp(13px,9cqw,18px);
+ margin:0 2px 4px;
+ font-size:clamp(9px,6.6cqw,13px);
+}
+.game-card:not(.game-card-compact)>.game-card-type>img {
+ width:clamp(12px,8cqw,17px);
+ height:clamp(12px,8cqw,17px);
+}
+.game-card .game-card-art {
+ position:relative;
+ isolation:isolate;
+ overflow:hidden;
+ border-radius:4px;
+}
+.game-card:not(.game-card-compact)>.game-card-art {
+ display:grid;
+ place-items:center;
+ width:100%;
+ height:auto;
+ max-height:none;
+ aspect-ratio:var(--game-card-art-ratio);
+ flex:none;
+ box-shadow:inset 0 0 0 1px #e9e9ff23;
+}
+.live-field .game-card.full-card>.combat-art.game-card-art {
+ aspect-ratio:var(--game-card-art-ratio);
+}
+.game-card .game-card-art>.unit-art {
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ margin:0;
+}
+.game-card .game-card-rank {
+ position:absolute;
+ z-index:1;
+ right:2px;
+ bottom:2px;
+ max-width:calc(100% - 4px);
+ margin:0;
+ padding:1px 4px;
+ overflow:hidden;
+ border-radius:3px;
+ background:#0d0c16e8;
+ color:#ffdf99;
+ font-size:clamp(8px,5cqw,11px);
+ font-weight:750;
+ line-height:1.2;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.game-card .game-card-copy {min-width:0}
+.game-card>.game-card-name,
+.game-card:not(.game-card-compact) .game-card-copy .game-card-name {
+ display:block;
+ min-width:0;
+ overflow:hidden;
+ color:#f7f3ff;
+ font-size:clamp(12px,9cqw,18px);
+ font-weight:750;
+ line-height:1.14;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.game-card>.game-card-name {margin:6px 4px 2px}
+.game-card:not(.full-card) :is(.game-card-name,.game-card-copy .game-card-name) {
+ display:-webkit-box;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:2;
+ overflow-wrap:anywhere;
+ white-space:normal;
+}
+.game-card .game-card-byline {
+ overflow:hidden;
+ color:#c8bed0;
+ font-size:clamp(9px,6cqw,12px);
+ line-height:1.2;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.game-card>.game-card-byline {margin:0 4px 4px}
+.game-card .game-card-stats {
+ color:#dce6f2;
+ font-size:clamp(9px,6cqw,12px);
+ font-variant-numeric:tabular-nums;
+}
+.game-card.squad-slot>.game-card-stats {margin:auto 4px 2px;padding-top:3px}
+.game-card.full-card .fighter-data {padding-inline:2px}
+.game-card.full-card .hp {margin-top:auto}
+.result-card-grid .level-card.game-card {border-width:1px}
+.pvp-card.game-card .game-card-art {background-color:#161926}
+.pvp-card .pvp-card-art {display:block;width:100%;height:100%;object-fit:cover}
+.pvp-card .game-card-copy {display:flex;flex:1;flex-direction:column;gap:3px;padding:6px 3px 2px}
+.pvp-card .game-card-stats {margin-top:auto;padding-top:3px}
+.pvp-card .pvp-loan {color:#a8d8e9;font-size:.68rem}
+
+@media(max-width:560px) {
+ .pvp-panel .pvp-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:480px) and (orientation:landscape) {
+ .live-field .game-card.full-card {aspect-ratio:auto}
+ .live-field .game-card.full-card>.game-card-type {margin-bottom:2px}
+}

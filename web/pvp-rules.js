@@ -4,18 +4,24 @@ import {ratingChange} from './pvp-ranks.js';
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export const turnMs=180000;
+export const duelStatsVersion=1;
 export function arenaCard(row,training,loan=false){
  const stats=statsFor(row,training),kit=skillsFor(row);
- const power=clamp(Math.log2(stats.maxHp/400),0,21);
- const hp=Math.round(118+power*3.5+(stats.role==='Sentinel'?10:0));
- const attack=Math.round(32+clamp(Math.log2(stats.attack/120),0,21)*.95+(stats.role==='Striker'?3:0));
+ const {maxHp,attack,level,stage}=stats;
  return {id:row[0],name:row[1],creator:row[2],difficulty:row[6],stars:row[7],platformer:row[8]==='Platformer',
-  hp,maxHp:hp,attack,shield:0,loan,basic:kit.basicName,special:kit.signatureName,school:kit.signature,
+  rank:row[10]||0,level,stage,statsVersion:duelStatsVersion,hp:maxHp,maxHp,attack,shield:0,loan,
+  basic:kit.basicName,special:kit.signatureName,school:kit.signature,
   basicSchool:kit.basic,basicArt:kit.basicArt,signatureArt:kit.signatureArt};
 }
-export const squadStrength=cards=>Math.round(cards.reduce((n,c)=>n+c.maxHp+3*c.attack,0)/cards.length);
+export const arenaPower=card=>card.maxHp+3*card.attack;
+export function squadStrength(cards){
+ const powers=cards.map(arenaPower);
+ // A single high-rank card can carry a squad, so compare its power as well as the squad average.
+ return Math.round((Math.max(...powers)+powers.reduce((sum,power)=>sum+power,0)/powers.length)/2);
+}
 export function newDuel(sides,first){
- return {sides:sides.map(side=>({...side,energy:1,cursor:0})),turn:first,turns:0,log:[],actions:[],winner:null};
+ return {statsVersion:duelStatsVersion,sides:sides.map(side=>({...side,energy:1,cursor:0})),
+  turn:first,turns:0,log:[],actions:[],winner:null};
 }
 const survivors=side=>side.cards.filter(card=>card.hp>0);
 const vitality=side=>side.cards.reduce((n,c)=>n+c.hp/c.maxHp,0)/side.cards.length;
@@ -53,6 +59,14 @@ function remainingShield(actor,target,special){
 export function previewDuelStrike(actor,target,special){
  return Math.max(0,strikePower(actor,target,special)-remainingShield(actor,target,special));
 }
+function shieldTotal(card,gained,version){
+ // Matches created before native stats keep their original guard rules.
+ const cap=version===duelStatsVersion?Math.round(card.maxHp*.32):55;
+ return Math.min(cap,card.shield+Math.round(gained));
+}
+export function previewDuelGuard(actor,version){
+ return Math.max(0,shieldTotal(actor,actor.attack*.95,version)-actor.shield);
+}
 function nextCard(side,from){
  for(let i=1;i<=side.cards.length;i++){const index=(from+i)%side.cards.length;if(side.cards[index].hp>0)return index;}
  return 0;
@@ -70,7 +84,7 @@ export function applyMove(state,move,record=true){
   school:guard?'ward':special?actor.school:actor.basicSchool,art:guard?'shield':special?actor.signatureArt:actor.basicArt,amount:0,name};
  let line;
  if(guard){
-  actor.shield=Math.min(55,actor.shield+Math.round(actor.attack*.95));
+  actor.shield=shieldTotal(actor,actor.attack*.95,state.statsVersion);
   side.energy=Math.min(4,side.energy+2);line=actor.name+' guarded and charged the squad.';
  }else{
   const target=foe.cards[move.target],power=strikePower(actor,target,special);
@@ -86,7 +100,7 @@ export function applyMove(state,move,record=true){
    switch(actor.school){
     case 'chain': for(const other of foe.cards)if(other!==target&&other.hp>0)hit(other,Math.round(actor.attack*.18));break;
     case 'siphon': weakest.hp=Math.min(weakest.maxHp,weakest.hp+Math.round(damage*.28));break;
-    case 'ward': weakest.shield=Math.min(55,weakest.shield+Math.round(actor.attack*.58));break;
+    case 'ward': weakest.shield=shieldTotal(weakest,actor.attack*.58,state.statsVersion);break;
     case 'rupture': target.marked=true;break;
     case 'vortex': target.weakened=true;break;
    }
@@ -124,7 +138,8 @@ function choices(state){
 }
 function evaluate(state,seat){
  if(state.winner!==null)return state.winner===seat?1000:-1000;
- const score=side=>side.cards.reduce((sum,c)=>sum+100*c.hp/c.maxHp+(c.hp?32:0)+.26*c.shield,0)+side.energy*5;
+ const shieldValue=card=>state.statsVersion===duelStatsVersion?35*card.shield/card.maxHp:.26*card.shield;
+ const score=side=>side.cards.reduce((sum,c)=>sum+100*c.hp/c.maxHp+(c.hp?32:0)+shieldValue(c),0)+side.energy*5;
  return score(state.sides[seat])-score(state.sides[1-seat]);
 }
 export function placementMove(state,random=Math.random){

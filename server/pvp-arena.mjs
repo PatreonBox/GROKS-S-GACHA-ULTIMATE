@@ -1,6 +1,7 @@
 import {one,reject} from './game-http.mjs';
 import {arenaRank,arenaRanks,placementCount} from '../web/pvp-ranks.js';
-import {applyMove,arenaCard,duelResult,legalMove,newDuel,placementMove,squadStrength,turnMs} from '../web/pvp-rules.js';
+import {applyMove,arenaCard,arenaPower,duelResult,duelStatsVersion,legalMove,newDuel,placementMove,squadStrength,turnMs} from '../web/pvp-rules.js';
+import {statsFor} from '../web/battle-engine.js';
 import {features} from '../web/level-access.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 
@@ -42,7 +43,8 @@ const ownedCards=async(db,id,inventory)=>new Map((await inventory(db,id))
 const arenaUnlockXp=playerXpAtLevel(features.pvp.level);
 const eligible=wallet=>wallet.playerXp>=arenaUnlockXp;
 const eligibleSql='COALESCE(json_extract(p.wallet,\'$.playerXp\'),0)>=?';
-const searchingSql=`q.queued_at IS NOT NULL AND q.seen_at>=? AND q.match_id IS NULL AND q.deck IS NOT NULL
+const searchingSql=`q.queued_at IS NOT NULL AND q.seen_at>=? AND q.match_id IS NULL
+ AND json_extract(q.deck,'$[0].statsVersion')=${duelStatsVersion}
  AND p.banned_at IS NULL AND ${eligibleSql}`;
 function requireArena(wallet){
  if(!eligible(wallet))reject(features.pvp.name+' unlocks at Level '+features.pvp.level+'.',403);
@@ -92,38 +94,31 @@ export async function arenaDistribution(db,record,testOwners){
  return {total,counts};
 }
 async function practiceRival(cards,getPool,placement){
- const deck=[],used=new Set();
+ const deck=[],used=new Set(),pools=new Map();
  for(const card of cards){
-  const pool=await getPool(card.difficulty),start=randomIndex(pool.length);
-  let row=pool[start];
-  for(let n=0;n<Math.min(pool.length,8)&&used.has(row[0]);n++)row=pool[(start+n+1)%pool.length];
+  if(!pools.has(card.difficulty)){
+   const rows=await getPool(card.difficulty);
+   pools.set(card.difficulty,rows.map(row=>({row,power:Math.log2(arenaPower(statsFor(row)))})));
+  }
+  const pool=pools.get(card.difficulty),target=Math.log2(arenaPower(card))+placement*.035;
+  const choices=pool.filter(({row})=>!used.has(row[0]))
+   .map(({row,power})=>({row,gap:Math.abs(power-target)})).sort((a,b)=>a.gap-b.gap);
+  if(!choices.length)reject('The arena is still loading a practice squad.',503);
+  const similar=choices.slice(0,8).filter(choice=>choice.gap<=choices[0].gap+.12);
+  const {row}=similar[randomIndex(similar.length)];
   used.add(row[0]);
-  const rival=arenaCard(row,null),scale=.98+placement*.022;
-  rival.maxHp=rival.hp=Math.round(card.maxHp*scale);rival.attack=Math.round(card.attack*scale);
-  deck.push(rival);
+  deck.push(arenaCard(row,null));
  }
  const prefix=['violet','nova','pixel','cobalt','orb','mint','lunar','static','koi','echo','atlas','moss'];
  const suffix=['skip','byte','dash','relay','wisp','runner','tempo','shift','loop','arc','orbit','wave'];
  return {alias:prefix[randomIndex(prefix.length)]+'_'+suffix[randomIndex(suffix.length)]+randomIndex(100),cards:deck};
 }
 const asSide=row=>({alias:row.alias,elo:row.elo,cards:JSON.parse(row.deck)});
-function balanceSquads(sides){
- const [a,b]=sides.map(side=>squadStrength(side.cards));
- const low=Math.min(a,b),high=Math.max(a,b),gap=34;
- if(high-low<=gap)return false;
- const scale=(low+gap)/high;
- for(const card of sides[a>b?0:1].cards){
-  card.hp=card.maxHp=Math.round(card.maxHp*scale);
-  card.attack=Math.round(card.attack*scale);
- }
- return true;
-}
 async function openMatch(db,a,b,sideB,now){
  const id=crypto.randomUUID(),sides=[asSide(a),sideB],first=b?randomIndex(2):0;
- const balanced=Boolean(b&&balanceSquads(sides)),state=newDuel(sides,first);
+ const state=newDuel(sides,first);
  state.placement=!b;
  state.placementSeats=[a.placements<placementCount,b?.placements<placementCount];
- if(balanced)state.balanced=true;
  state.tiebreak=1-first;
  const available=b?searchingSql+' AND q.queued_at=?':
   `q.match_id IS NULL AND q.queued_at IS NULL AND q.placements<? AND p.banned_at IS NULL AND ${eligibleSql}`;
@@ -141,12 +136,16 @@ async function findOpponent(db,self,now){
  const since=now-staleMs;
  const {results}=await db.prepare(`SELECT q.* FROM game_pvp_players q JOIN game_profiles p USING(player_id)
   WHERE q.player_id<>? AND ${searchingSql} AND abs(q.elo-?)<=800
-  ORDER BY abs(q.elo-?)+3*abs(q.strength-?),q.queued_at,q.player_id`)
-  .bind(self.player_id,since,arenaUnlockXp,self.elo,self.elo,self.strength).all();
+  ORDER BY q.queued_at,q.player_id`).bind(self.player_id,since,arenaUnlockXp,self.elo).all();
+ const candidates=[];
  for(const other of results){
-  const wait=Math.max(0,Math.floor((now-Math.max(self.queued_at,other.queued_at))/1000));
-  if(Math.abs(other.elo-self.elo)>Math.min(800,130+wait*12)||
-     Math.abs(other.strength-self.strength)>Math.min(180,35+wait*10))continue;
+  const wait=Math.max(0,(now-Math.max(self.queued_at,other.queued_at))/1000);
+  const eloGap=Math.abs(other.elo-self.elo),powerGap=Math.abs(Math.log2(other.strength/self.strength));
+  // Widen the search toward similar ratings even if no comparable squad is online.
+  if(eloGap>Math.min(800,130+wait*12)||wait<15&&powerGap>.65+wait*.35)continue;
+  candidates.push({other,distance:eloGap+85*powerGap});
+ }
+ for(const {other} of candidates.sort((a,b)=>a.distance-b.distance)){
   if(await openMatch(db,self,other,asSide(other),now))return;
  }
 }
@@ -235,8 +234,19 @@ export async function pvpArena(db,record,body,services,watch){
  if(command==='leave')await db.prepare('UPDATE game_pvp_players SET queued_at=NULL WHERE player_id=? AND match_id IS NULL').bind(id).run();
  row=await player(db,id);
  if(row.queued_at!==null&&!row.match_id){
-  await db.prepare('UPDATE game_pvp_players SET seen_at=? WHERE player_id=? AND match_id IS NULL AND queued_at IS NOT NULL').bind(now,id).run();
-  await findOpponent(db,row,now);row=await player(db,id);
+  if(JSON.parse(row.deck||'[]')[0]?.statsVersion===duelStatsVersion){
+   await db.prepare('UPDATE game_pvp_players SET seen_at=? WHERE player_id=? AND match_id IS NULL AND queued_at=?').bind(now,id,row.queued_at).run();
+  }else{
+   // Rebuild a pre-update search before its cards can enter a new match.
+   const deck=await deckFor(db,record,row,services);
+   await db.prepare(`UPDATE game_pvp_players SET deck=?,strength=?,seen_at=?
+    WHERE player_id=? AND match_id IS NULL AND queued_at=? AND deck IS ?`)
+    .bind(JSON.stringify(deck),squadStrength(deck),now,id,row.queued_at,row.deck).run();
+  }
+  row=await player(db,id);
+  if(row.queued_at!==null&&!row.match_id){
+   await findOpponent(db,row,now);row=await player(db,id);
+  }
  }
  if(row.match_id){
   let match=await readMatch(db,row,now);
