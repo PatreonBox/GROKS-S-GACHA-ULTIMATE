@@ -275,9 +275,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const activeStage=campaignTier&&stageUnlocked(wallet,campaignTier)?campaignTier:
    (campaignStages.find(stage=>stageUnlocked(wallet,stage.id)&&!stageCleared(wallet,stage.id))||campaignStages.at(-1)).id;
   if(campaign)campaignTier=activeStage;
-  const pvp='<section class="arena-pvp" aria-labelledby="arenaPvpTitle"><div><h3 id="arenaPvpTitle">Arena PvP</h3>'+
+  const pvp='<section class="arena-pvp" aria-labelledby="arenaPvpTitle"><div><h3 id="arenaPvpTitle">PVP Arena</h3>'+
    '<p>Take your squad into live ranked battles.</p></div>'+
-   '<a class="outline" href="#battle/pvp">'+ico('exchange')+' Open Multiplayer</a></section>';
+   '<a class="outline" href="#battle/pvp">'+ico('exchange')+' Open PVP Arena</a></section>';
   const front=campaign?campaignView(wallet,activeStage,{action,coverSource,face,enc,colors}):poster+pvp;
   const squadStatus=ready?'4 / 4 ready':owned.length<4?'Collect four different cards to enter.':'Equip four cards that are ready to battle.';
   return front+'<section class="bt-panel"><div class="bt-title"><div><small>LOADOUT</small><h2>Your squad</h2></div>'+

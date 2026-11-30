@@ -4,6 +4,7 @@ import {battleNavigation} from './battle-navigation.js';
 import {createPvpLobbyTools} from './pvp-lobby-tools.js';
 import {createPvpMatch} from './pvp-match.js';
 import {ico} from './icons.js';
+import {features} from './level-access.js';
 
 const number=n=>Number(n).toLocaleString('en-US');
 export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
@@ -28,7 +29,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
  }
  function lobby(){
   const queued=data.status==='queued',s=data.stats,placing=s.placements<placementCount;
-  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('exchange')+' FOUR VS FOUR</div><h1>Multiplayer Arena</h1><p>'+
+  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('exchange')+' FOUR VS FOUR</div><h1>'+features.pvp.name+'</h1><p>'+
    (placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</p>'+
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>'+action('leave','Cancel search'):
     action('join',placing?'Start placement match':'Find a player',true))+
@@ -55,7 +56,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
   }
   matchView.close();
   const focus=root.contains(document.activeElement)?document.activeElement.dataset:null;
-  root.innerHTML=battleNavigation('pvp',getLevel())+(data?lobby():'<h1>Multiplayer Arena</h1>')+
+  root.innerHTML=battleNavigation('pvp',getLevel())+(data?lobby():'<h1>'+features.pvp.name+'</h1>')+
    '<p class="pvp-message" role="status"></p>';
   root.querySelector('.pvp-message').textContent=message||(!data?'Connecting to the arena…':'');
   if(focus?.pvp)root.querySelector('[data-pvp="'+CSS.escape(focus.pvp)+'"]')?.focus({preventScroll:true});

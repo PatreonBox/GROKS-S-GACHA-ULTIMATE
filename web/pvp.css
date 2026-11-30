@@ -48,8 +48,17 @@
 .pvp-rank-cup{position:relative;container-type:inline-size}
 .pvp-rank-cup>img{display:block;width:100%;height:100%;object-fit:contain}
 .pvp-cup-division{
- position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);color:#171524;
- font:900 28cqi/1 Barlow,sans-serif;pointer-events:none
+ position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);
+ width:21cqi;height:29.4cqi;background:#181624;pointer-events:none
+}
+.pvp-cup-division[data-division="1"]{
+ clip-path:polygon(40% 0,60% 0,60% 86%,100% 86%,100% 100%,0 100%,0 86%,40% 86%,40% 29%,20% 29%,20% 14%,40% 14%)
+}
+.pvp-cup-division[data-division="2"]{
+ clip-path:polygon(0 0,80% 0,80% 14%,100% 14%,100% 43%,80% 43%,80% 57%,40% 57%,40% 86%,100% 86%,100% 100%,0 100%,0 57%,20% 57%,20% 43%,60% 43%,60% 14%,0 14%)
+}
+.pvp-cup-division[data-division="3"]{
+ clip-path:polygon(0 0,80% 0,80% 14%,100% 14%,100% 43%,80% 43%,80% 57%,100% 57%,100% 86%,80% 86%,80% 100%,0 100%,0 86%,60% 86%,60% 57%,20% 57%,20% 43%,60% 43%,60% 14%,0 14%)
 }
 .trophy-emerald{filter:url(#cup-emerald)}
 .pvp-champion-cup>img{filter:brightness(1.14) drop-shadow(0 0 .22em #ffcf62b3)}

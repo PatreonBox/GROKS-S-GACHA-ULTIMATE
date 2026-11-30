@@ -56,7 +56,7 @@ export function createPvpLobbyTools({coverSource,enc,onSave}){
 
  async function openSquad(deck){
   let draft=deck.filter(card=>!card.loan).map(card=>card.id),page=0,saving=false;
-  const current=show('Edit multiplayer squad','<p class="pvp-dialog-intro">Pick up to four owned cards in turn order. Starter loans fill empty slots.</p>'+
+  const current=show('Edit PVP squad','<p class="pvp-dialog-intro">Pick up to four owned cards in turn order. Starter loans fill empty slots.</p>'+
    '<div class="pvp-squad-selected" data-selected></div><label class="pvp-squad-search">Find cards<input type="search" placeholder="Search level or difficulty" maxlength="80" disabled></label>'+
    '<div data-squad-list aria-busy="true"></div><p class="pvp-editor-status" role="status">Loading your collection…</p>'+
    '<footer><span data-squad-count></span><button class="pvp-primary" type="button" data-squad-save disabled>Save squad</button></footer>');

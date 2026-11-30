@@ -480,7 +480,7 @@ export function gameRoutes(readJson,hasArt){
     return json(await playerModeration(db,record,url,request.method==='POST'?await readBody(request,4096):null));
    }
    if(url.pathname==='/api/pvp'){
-    if(!owner)reject('Sign in to play multiplayer.',401);
+    if(!owner)reject('Sign in to play in PVP Arena.',401);
     const record=await profile(db,owner,false);
     if(request.method==='GET'&&view==='ranks')return json(await arenaDistribution(db,record,env.testRankingOwners));
     return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool}));

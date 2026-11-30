@@ -17,7 +17,7 @@ const arenaUnlockXp=playerXpAtLevel(features.pvp.level);
 const eligible=wallet=>wallet.playerXp>=arenaUnlockXp;
 const eligibleSql='COALESCE(json_extract(p.wallet,\'$.playerXp\'),0)>=?';
 function requireArena(wallet){
- if(!eligible(wallet))reject('Multiplayer Arena unlocks at Level '+features.pvp.level+'.',403);
+ if(!eligible(wallet))reject(features.pvp.name+' unlocks at Level '+features.pvp.level+'.',403);
 }
 async function deckFor(db,record,row,{inventory,getPool}){
  const wallet=JSON.parse(record.wallet),owned=await ownedCards(db,record.player_id,inventory);

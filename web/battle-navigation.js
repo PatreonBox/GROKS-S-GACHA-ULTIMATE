@@ -11,7 +11,7 @@ const modes={
  arcade:{...features.arcade,notice:newAreas.remix},
  army:{...features.army,icon:'badgeFormation'}
 };
-const otherModes=['campaign','pvp','training','arcade','army'];
+const otherModes=['campaign','battle','training','arcade','army'];
 
 function modeLink(key,level,current,compact){
  const {name,href,icon,level:required=0,notice}=modes[key],locked=level<required;
@@ -25,7 +25,7 @@ function modeLink(key,level,current,compact){
 
 export function battleNavigation(current,level){
  return '<nav class="battle-navigation" aria-label="Battle modes">'+
-  modeLink('battle',level,current,false)+'<div class="battle-mode-group">'+
+  modeLink('pvp',level,current,false)+'<div class="battle-mode-group">'+
   otherModes.map(key=>modeLink(key,level,current,false)).join('')+'</div></nav>';
 }
 

@@ -6,6 +6,7 @@ import {combatEffects} from './combat-fx.js';
 import {ico} from './icons.js';
 import {arenaRank,trophyIcon} from './pvp-ranks.js';
 import {previewDuelStrike} from './pvp-rules.js';
+import {features} from './level-access.js';
 
 const count=new Intl.NumberFormat('en-US');
 const colors={Auto:'#88d9c8',Easy:'#68d4ff',Normal:'#a9e981',Hard:'#ffcb65',Harder:'#ff9166',Insane:'#ff87ad',
@@ -96,7 +97,7 @@ function matchMarkup(match,{target,busy,sound,enc,coverSource}){
   })).join('')+'</div></div>';
  return '<div class="live-arena pvp-live"><div class="arena-mast">'+
   '<span class="arena-home"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></span>'+
-  '<div class="mast-title"><small>'+ (placement?'PLACEMENT MATCH':'RANKED MATCH')+'</small><h1 id="pvpMatchTitle">Multiplayer Arena</h1></div>'+
+  '<div class="mast-title"><small>'+ (placement?'PLACEMENT MATCH':'RANKED MATCH')+'</small><h1 id="pvpMatchTitle">'+features.pvp.name+'</h1></div>'+
   '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
   '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+'">'+
   '<span class="intent-glyph">'+ico(finished?'crown':viewerTurn?'battle':'aim')+'</span><div class="intent-copy">'+
