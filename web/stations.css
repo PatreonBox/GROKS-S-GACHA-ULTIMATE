@@ -45,3 +45,12 @@
  .arc-nav .index-claim-pill{gap:2px;padding-inline:3px;font-size:9px}
  .arc-nav .index-claim-pill img{width:9px;height:9px}
 }
+.index-categories .index-claim-all{
+ grid-column:-2/-1;justify-content:center;text-align:center;min-width:0;min-height:48px;
+ background:linear-gradient(150deg,#32685f,#1e383c);border-color:#81d5bb;color:#edfff8;
+}
+.index-claim-all strong{display:block;font:800 23px/1 Cond,Barlow,sans-serif;text-transform:uppercase}
+.index-claim-all small{margin-top:4px;color:#c1f0e1;font-variant-numeric:tabular-nums}
+.index-categories .index-claim-all img{width:18px;height:18px;flex:none;object-fit:contain}
+.index-categories .index-claim-all:enabled:hover{background:linear-gradient(150deg,#427c6f,#295155)}
+.index-categories .index-claim-all:disabled{opacity:.68;cursor:default}

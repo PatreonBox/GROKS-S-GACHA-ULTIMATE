@@ -16,7 +16,7 @@ import {impossibleCover} from '../web/impossible-cards.js';
 import {bestCardShowcase,kingdomShowcase} from './player-showcases.mjs';
 import {GameRequestError,one,reject,uuid} from './game-http.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
-import {pvpArena,arenaStats,arenaDistribution,hasArenaMatch} from './pvp-arena.mjs';
+import {pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
 import {trading} from './trading.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
@@ -484,6 +484,7 @@ export function gameRoutes(readJson,hasArt){
     if(!owner)reject('Sign in to play in PVP Arena.',401);
     const record=await profile(db,owner,false);
     if(request.method==='GET'&&view==='ranks')return json(await arenaDistribution(db,record,env.testRankingOwners));
+    if(request.method==='GET'&&view==='queue')return json(await arenaQueueCount(db,record));
     const match=url.searchParams.get('match'),after=url.searchParams.get('after');
     const watch=request.method==='GET'&&uuid.test(match||'')&&/^\d{1,7}$/.test(after||'')?
      {match,after:Number(after),signal:request.signal}:null;

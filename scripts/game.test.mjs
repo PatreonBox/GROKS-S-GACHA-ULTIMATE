@@ -4,12 +4,12 @@ import {test} from 'node:test';
 import {Group} from 'three';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
-import {createCardPool,difficulties,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
+import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
 import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
-import {placementMove} from '../web/pvp-rules.js';
+import {placementMove,squadStrength} from '../web/pvp-rules.js';
 import {discoveryDifficulties} from '../dist/discovery-index.mjs';
 import {collectibleTotal} from '../web/data/discovery-index.js';
 import {updateAchievements as awardStages} from '../web/progression-rules.js';
@@ -28,7 +28,7 @@ import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
 import {extremeOdds,extremeStage,extremeTable,levelRewardTenths} from '../web/card-economy.js';
-import {creditMineTaps,mineEarnings,mineMachineRate,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
+import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineNextMachine,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
 import {dropAccess,dropEligible,dropAccessSummary} from '../web/drop-access.js';
@@ -121,7 +121,7 @@ test('pack purchase commits the debit, cards, and receipt together',async()=>{
  assert.equal(paid.coins,135);
  assert.equal(paid.demonKeys,starterDemonKeys);
  const {cards}=await (await f.call('/api/game?view=cards',session)).json();
- assert.equal(cards.reduce((sum,entry)=>sum+entry.copies,0),5);
+ assert.equal(cards.reduce((sum,entry)=>sum+entry.copies,0),4);
  assert.equal((await f.command(session,'pack.buy',{packId:'common',quantity:1})).status,400);
  assert.equal((await f.command(session,'pack.advance',{id:pulls[0].id,opened:1})).status,200);
  const complete=await f.wallet(session);
@@ -150,6 +150,26 @@ test('Gacha activity reports fresh cards, unclaimed gems, and eligible merges',a
  const claim=await f.command(session,'card.claim',{tier:1,ids:[row[0]]});
  assert.equal(claim.status,200);
  assert.deepEqual(await activity(),{unclaimed:0,latest:at,mergeReady:false});
+});
+
+test('merges pay one third of previous gem rewards in both bulk and selected mode',()=>{
+ const row=[101,'Source',null,null,null,null,'Normal',3];
+ const near=[102,'Harder Normal',null,null,null,null,'Normal',3];
+ const promotion=[103,'Promotion',null,null,null,null,'Hard',4];
+ const plan=card=>card===row?{near:[near],next:[promotion]}:{near:[],next:[]};
+ for(const args of [{},{id:101,expectedCopies:4,pairs:2}]){
+  const wallet={gems:7.5},cards=[{id:101,row,copies:4}];
+  fuseCollection(wallet,cards,plan,args,max=>max===100?99:0);
+  assert.equal(wallet.gems,8.9);
+  assert.equal(wallet.lastMerge.gems,1.4);
+  assert.equal(wallet.lastMerge.count,2);
+  assert.equal(cards[0].copies,0);
+ }
+ const wallet={gems:7.5};
+ fuseCollection(wallet,[{id:101,row,copies:2}],plan,{},()=>0);
+ assert.equal(wallet.lastMerge.promotions,1);
+ assert.equal(wallet.lastMerge.gems,1.3);
+ assert.equal(wallet.gems,8.8);
 });
 
 test('browser transfer keeps existing progress and commits once across retries',async()=>{
@@ -435,6 +455,32 @@ test('mine milestones double at 20 and the extra branches have prerequisites',()
  assert.deepEqual(mineSkillRequirements({machines:{mint:12},skills:{network:true}},'receipts'),[]);
 });
 
+test('Late mine pricing and milestones remain reachable and carry forward uncollected earnings once',()=>{
+ const now=10_000,wallet={coins:0,mine:{collectedAt:now,machines:{foundry:79},skills:{}}};
+ assert.equal(mineMachineRate(wallet.mine,'foundry'),4_740_000);
+ wallet.mine.machines.foundry=80;
+ assert.equal(mineMachineRate(wallet.mine,'foundry'),6_000_000);
+ const first=now+mineAwayLimit+3_600_000;
+ assert.equal(settleMine(wallet,first).coins,9_600_000*mineAwayLimit/1000);
+ assert.equal(settleMine(wallet,first+mineAwayLimit+1).coins,6_000_000*mineAwayLimit/1000);
+ const cost=owned=>quoteMachine({coins:0,mine:{machines:{foundry:owned}}},'foundry').cost;
+ const growth=owned=>cost(owned)/cost(owned-1);
+ assert.ok(growth(75)>growth(76)&&growth(76)>growth(85)&&growth(85)>growth(95));
+ assert.ok(cost(199)>cost(159)&&cost(199)<mineRateCap*mineAwayLimit/1000);
+});
+
+test('Mine savings goals use remaining balance and passive rate, with the next machine respecting prerequisites',()=>{
+ const wallet={coins:10.6,mine:{machines:{cursor:1},skills:{}}};
+ assert.deepEqual(mineSavingsGoal(wallet,11),{remaining:.4,seconds:8});
+ assert.deepEqual(mineSavingsGoal(wallet,11,11),{remaining:0,seconds:0});
+ assert.deepEqual(mineSavingsGoal({coins:10},11),{remaining:1,seconds:null});
+ assert.equal(mineSavingsGoal(wallet,0),null);
+ assert.equal(mineSavingsGoal(wallet,Number.MAX_SAFE_INTEGER+1),null);
+ assert.equal(mineNextMachine(wallet.mine).id,'cursor');
+ wallet.mine.machines.cursor=8;
+ assert.equal(mineNextMachine(wallet.mine).id,'press');
+});
+
 test('index gems use a 1.5× or 1.8× divisor and preserve earlier claims',async()=>{
  assert.deepEqual([6,7,8,9].map(tier=>levelRewardTenths(tier,0,0)),[17,27,44,67]);
  assert.deepEqual([1,51,101,0].map(rank=>levelRewardTenths(10,rank,101)),[167,119,72,72]);
@@ -448,6 +494,40 @@ test('index gems use a 1.5× or 1.8× divisor and preserve earlier claims',async
  assert.equal(wallet.gems,11.7);
  const {cards}=await f.call('/api/game?view=cards',player).then(response=>response.json());
  assert.equal(cards.find(card=>card.id===oldCard.id).indexReward,3);
+});
+
+test('Claim All pays each eligible index reward once across categories and the vault',async()=>{
+ const f=fixture(),player=await f.open();
+ const [auto]=await pool('Auto'),[easy]=await pool('Easy'),[normal]=await pool('Normal');
+ const extremes=await pool('Extreme Demon'),extreme=extremes[0],[secret]=await pool('Impossible');
+ const unknown=[990099001,'Unknown level','Fixture',0,0,0,'Easy',2];
+ f.addCards(player.id,[auto,easy,normal,extreme,secret,unknown]);
+ const single=await f.command(player,'card.claim',{tier:1,ids:[easy[0]]});
+ assert.equal(single.status,200);
+ const start=await f.wallet(player);
+ const tenths=[levelRewardTenths(2,0,0),levelRewardTenths(10,extreme[10],extremeTable(extremes).last),levelRewardTenths(11,0,0)];
+ const expected = tenths.reduce((sum,value)=>sum+value,0)/10;
+ const requestId=crypto.randomUUID();
+ const queued=await Promise.all([
+  f.command(player,'card.claim',{all:true},requestId),
+  f.command(player,'card.claim',{all:true},requestId)
+ ]);
+ for(const response of queued){
+  assert.equal(response.status,200);
+  const {wallet,result}=await response.json();
+  assert.deepEqual(result,{gems:expected,count:3});
+  assert.equal(wallet.gems,start.gems+expected);
+  assert.equal(nonAchievementXp(wallet),nonAchievementXp(start)+3);
+ }
+ const retry=await f.command(player,'card.claim',{all:true});
+ assert.equal(retry.status,200);
+ assert.deepEqual((await retry.json()).result,{gems:0,count:0});
+ const {cards}=await f.call('/api/game?view=cards',player).then(response=>response.json());
+ const index=new Map(cards.map(card=>[card.id,card]));
+ assert.deepEqual([normal,extreme,secret].map(([id])=>index.get(id).indexReward),tenths.map(n=>n/10));
+ assert.equal(index.get(easy[0]).indexReward,levelRewardTenths(1,0,0)/10);
+ assert.equal(index.get(auto[0]).indexReward,undefined);
+ assert.equal(index.get(unknown[0]).indexReward,undefined);
 });
 
 test('player level starts at zero and pack experience credits each opening once',async()=>{
@@ -499,7 +579,7 @@ test('pack XP shares a rolling 50-opening cap without stopping card pulls',async
  const capped=await open(await buy('common',1),1);
  assert.equal(nonAchievementXp(capped),baseXp+605);
  assert.equal(capped.lastPull.playerXpCappedPacks,1);
- assert.equal(capped.lastPull.rows.length,5);
+ assert.equal(capped.lastPull.rows.length,4);
  t.mock.timers.setTime(start+60*minute);
  assert.deepEqual(packXpAllowance(await f.wallet(player)),{remaining:4,nextAt:start+80*minute});
  const mixed=await open(await buy('uncommon',10),10);
@@ -1071,7 +1151,7 @@ test('sign-in claims a verified guest save and preserves its cards',async()=>{
  const synced=await f.wallet({subject:'fixture-account'});
  assert.equal(synced.coins,135);
  const {cards}=await f.call('/api/game?view=cards',{subject:'fixture-account'}).then(res=>res.json());
- assert.equal(cards.reduce((sum,card)=>sum+card.copies,0),5);
+ assert.equal(cards.reduce((sum,card)=>sum+card.copies,0),4);
 });
 
 test('arena scores use server-owned turns and reject client-only records',async()=>{
@@ -1142,40 +1222,46 @@ test('minigame rewards are derived by replaying legal controls',async()=>{
  assert.equal(result.demonKeys,0);
 });
 
-test('Portal training banks a versioned replay with 100% speed under reverse gravity',async()=>{
- const f=fixture(),player=await f.open();
- f.store(player.id,w=>{w.playerXp=playerXpAt(4)});
+test('Portal training keeps accelerating through gravity flips and banks legacy replays',async()=>{
+ const f=fixture();
  const row=(await pool('Easy'))[0];
- f.addCards(player.id,[row]);
- const {result:session}=await f.command(player,'drill.begin',{id:row[0],kind:'endurance'}).then(res=>res.json());
- assert.equal(session.version,portalDrillVersion);
  const seed=42;
- f.store(player.id,w=>{w.drills[session.token].seed=seed});
- const run=makeDrill('endurance',seededRandom(seed),session.version),trace=[];
- let lastGate,sawReverse=false,ticks=0;
- for(;ticks<4_000&&run.score<8&&!run.failed;ticks++){
-  if(run.inverted){
-   sawReverse=true;
-   assert.equal(activeDrillPace(run).speed,drillPace('endurance',0).speed);
+ for(const version of [2,portalDrillVersion]){
+  const player=await f.open();
+  f.store(player.id,w=>{w.playerXp=playerXpAt(4)});
+  f.addCards(player.id,[row]);
+  const args={id:row[0],kind:'endurance',version:portalDrillVersion};
+  const {result:session}=await f.command(player,'drill.begin',args).then(res=>res.json());
+  assert.equal(session.version,portalDrillVersion);
+  f.store(player.id,w=>Object.assign(w.drills[session.token],{seed,version}));
+  const outdated=await f.command(player,'drill.begin',{...args,version:undefined});
+  assert.equal(outdated.status,400);
+  assert.match((await outdated.json()).error,/Refresh the page/);
+  const run=makeDrill('endurance',seededRandom(seed),version),trace=[];
+  let lastGate,sawReverse=false,ticks=0;
+  for(;ticks<4_000&&run.score<8&&!run.failed;ticks++){
+   const expectedElapsed=run.inverted&&version===2?0:run.time;
+   assert.equal(activeDrillPace(run).speed,drillPace('endurance',expectedElapsed).speed);
+   sawReverse||=run.inverted;
+   const gate=activeDrillGate(run);
+   if(gate!==lastGate){
+    const lane=gate.lanes[0],input=run.inverted?2-lane:lane;
+    drillInput(run,'lane',input);trace.push([ticks,'lane',input]);lastGate=gate;
+   }
+   stepDrill(run,drillStep);
   }
-  const gate=activeDrillGate(run);
-  if(gate!==lastGate){
-   const lane=gate.lanes[0],input=run.inverted?2-lane:lane;
-   drillInput(run,'lane',input);trace.push([ticks,'lane',input]);lastGate=gate;
-  }
-  stepDrill(run,drillStep);
+  assert(sawReverse&&!run.failed&&run.score===8);
+  const checkpoint=Math.floor(ticks/2);
+  f.store(player.id,w=>{w.drills[session.token].start-=ticks*drillStep*1000+1000});
+  assert.equal((await f.command(player,'drill.checkpoint',{token:session.token,proof:{
+   from:0,ticks:checkpoint,trace:trace.filter(([tick])=>tick<checkpoint)
+  }})).status,200);
+  const saved=await f.command(player,'drill.finish',{token:session.token,proof:{
+   from:checkpoint,ticks,trace:trace.filter(([tick])=>tick>=checkpoint)
+  }});
+  assert.equal(saved.status,200);
+  assert.equal((await saved.json()).wallet.drillBest[row[0]].endurance,run.score);
  }
- assert(sawReverse&&!run.failed&&run.score===8);
- const checkpoint=Math.floor(ticks/2);
- f.store(player.id,w=>{w.drills[session.token].start-=ticks*drillStep*1000+1000});
- assert.equal((await f.command(player,'drill.checkpoint',{token:session.token,proof:{
-  from:0,ticks:checkpoint,trace:trace.filter(([tick])=>tick<checkpoint)
- }})).status,200);
- const saved=await f.command(player,'drill.finish',{token:session.token,proof:{
-  from:checkpoint,ticks,trace:trace.filter(([tick])=>tick>=checkpoint)
- }});
- assert.equal(saved.status,200);
- assert.equal((await saved.json()).wallet.drillBest[row[0]].endurance,run.score);
  const legacy=makeDrill('endurance',seededRandom(seed),1);
  legacy.time=22;legacy.inverted=true;
  assert.equal(activeDrillPace(legacy).speed,drillPace('endurance',22).speed);
@@ -1472,40 +1558,58 @@ test('an old Insane clear cannot skip the rest of the chapter',async()=>{
  assert.deepEqual((await f.wallet(player)).campaign[6],{firstVersion:2,tempo:true,squad:false});
 });
 
-test('Mythic stays mostly Insane Demon as Luck grows and legacy odds stay available',async()=>{
- const mythic=packs.find(pack=>pack.id==='mythic');
- assert.deepEqual(oddsFor(mythic).slice(7).map(tier=>tier.percent),[3,19,72,6]);
- assert.deepEqual(oddsFor(mythic,0,{version:3}).slice(8).map(tier=>tier.percent),[2,88,10]);
- assert.deepEqual(oddsFor(mythic,0,{version:2}).slice(8).map(tier=>tier.percent),[0,40,60]);
- for(let luck=0;luck<=500;luck++){
-  const odds=oddsFor(mythic,luck);
+test('coin pack difficulties progress from Auto to Insane Demon at every Luck level',()=>{
+ const peaks=['Auto','Normal','Hard','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon'];
+ for(const [i,pack] of packs.entries())for(let luck=0;luck<=500;luck++){
+  const odds=oddsFor(pack,luck,{playerLevel:packLevels[pack.id]});
   assert.equal(odds.reduce((sum,tier)=>sum+tier.weight,0),1_000_000);
-  assert.ok(odds[10].percent<=11.64&&odds[9].percent>=72&&odds[8].weight>0);
+  assert.ok(odds.every(tier=>tier.weight>=0));
+  assert.equal(mostLikelyDifficulty(odds).category,peaks[i]);
  }
- const pools=await Promise.all(difficulties.map(pool));
- const run=rollPacks(mythic,1,{luck:500,bonus:0,playerXp:playerXpAt(20)},pools,n=>n===1_000_000?849_999:0);
- assert.equal(run.packOddsVersion,packOddsVersion);
- assert.ok(run.rows.every(row=>row[6]==='Insane Demon'));
+ const mythic=packs.find(pack=>pack.id==='mythic');
+ assert.deepEqual(oddsFor(mythic,0,{version:2}).slice(8).map(tier=>tier.percent),[0,40,60]);
+ assert.deepEqual(oddsFor(mythic,0,{version:3}).slice(8).map(tier=>tier.percent),[2,88,10]);
+ assert.deepEqual(oddsFor(mythic,0,{version:4}).slice(7).map(tier=>tier.percent),[3,19,72,6]);
 });
 
 test('Godly deals varied Demon difficulties, preserves the secret and keeps historical pull odds',async()=>{
  const godly=packs.at(-1),wallet={playerXp:playerXpAt(30),bonus:0,luck:0};
  const chance=luck=>oddsFor(godly,luck).slice(8).map(tier=>tier.percent);
- assert.deepEqual(chance(0),[12,53,34.99,.01]);
- assert.deepEqual(chance(250),[6.72,46.905,46.365,.01]);
- assert.deepEqual(chance(500),[1.44,40.81,57.74,.01]);
+ assert.deepEqual(chance(0),[23,71.99,4,.01]);
+ assert.deepEqual(chance(250),[14.375,79.1854,5.9246,.01]);
+ assert.deepEqual(chance(500),[5.75,86.3808,7.8492,.01]);
  assert.deepEqual(chance(10000),chance(500));
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
- const tickets=[119_999,120_000,649_999,650_000,999_900];
+ const tickets=[239_999,240_000,959_900,999_900];
  const run=rollPacks(godly,1,wallet,pools,n=>n===1_000_000?tickets.shift():n===10_000?9999:0);
- assert.deepEqual(run.rows.map(row=>row[6]),['Hard Demon','Insane Demon','Insane Demon','Extreme Demon','Impossible']);
- assert.deepEqual(run.drawDifficultyPercents,[12,53,53,34.99,.01]);
- const extreme=run.rows[3],oldOdds=oddsFor(godly,0,{version:3})[10].percent;
- const oldRun={...run,rows:[extreme],sizes:[1],holos:[],antimatters:[],packOddsVersion:3,drawDifficultyPercents:undefined,drawPercents:undefined};
- const [old]=orderedPull(oldRun,null,pools[10]);
- assert.equal(old.difficultyPercent,99.99);
- assert.ok(Math.abs(old.percent-extremeOdds(extreme[10],extremeTable(pools[10]),oldOdds,999_900))<1e-12);
- assert.ok(orderedPull(run,null,pools[10]).find(card=>card.row===extreme).percent<old.percent);
+ assert.equal(run.packOddsVersion,packOddsVersion);
+ assert.deepEqual(run.rows.map(row=>row[6]),['Hard Demon','Insane Demon','Extreme Demon','Impossible']);
+ assert.deepEqual(run.drawDifficultyPercents,[23,71.99,4,.01]);
+ const extreme=run.rows[2];
+ const actual=orderedPull(run,null,pools[10]).find(item=>item.row===extreme);
+ for(const [version,expected] of [[3,99.99],[4,34.99]]){
+  const oldRun={...run,rows:[extreme],sizes:undefined,packOddsVersion:version,drawDifficultyPercents:undefined,drawPercents:undefined};
+  const [old]=orderedPull(oldRun,null,pools[10]);
+  assert.equal(old.difficultyPercent,expected);
+  assert.ok(Math.abs(old.percent-extremeOdds(extreme[10],extremeTable(pools[10]),expected,999_900))<1e-12);
+  assert.ok(actual.percent<old.percent);
+ }
+});
+
+test('coin pack hands mark only the extra card across current, older and banner openings',async()=>{
+ const poolRows=await Promise.all(difficulties.map(pool)),common=packs[0];
+ const run=rollPacks(common,2,{playerXp:0,luck:0,bonus:90},poolRows,()=>0);
+ assert.deepEqual(run.sizes,[5,5]);
+ assert.equal(orderedPull(run,0).find(item=>item.bonus).drawIndex,4);
+ assert.equal(orderedPull(run,1).find(item=>item.bonus).drawIndex,9);
+ assert.equal(handFor({...run,sizes:undefined,rows:run.rows.slice(0,8)},1).length,4);
+ for(const legacy of [{packOddsVersion:4},{banner:'standard'}]){
+  const old={...run,...legacy,sizes:undefined};
+  assert.equal(handFor(old,1).length,5);
+  assert.ok(orderedPull(old).every(item=>!item.bonus));
+  const extra={...old,rows:[...old.rows,old.rows[0]],sizes:[6,5]};
+  assert.equal(orderedPull(extra).find(item=>item.bonus).drawIndex,5);
+ }
 });
 
 test('named signature moves cast in both engines and draw finite 3D geometry',async()=>{
@@ -2483,7 +2587,7 @@ test('achievement keys from an existing wallet are added automatically on refres
  assert.deepEqual(data.map(result=>result.achievementKeysReleased||0).sort(),[0,9]);
 });
 
-test('100 shared packs refill in one online minute or ten offline minutes without doubling across tabs',async t=>{
+test('99 shared packs refill in one online minute or ten offline minutes without doubling across tabs',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open(),another=await f.open(),tab=crypto.randomUUID(),otherTab=crypto.randomUUID();
@@ -2498,20 +2602,20 @@ test('100 shared packs refill in one online minute or ten offline minutes withou
   assert.equal((await f.call('/api/game?view=pack-presence',{...player,body:{tab,visible}})).status,200);
  }
  const [common,uncommon]=packs;
- assert.equal(packStockLimit,100);
- assert.equal((await buy('common',101)).status,400);
+ assert.equal(packStockLimit,99);
+ assert.equal((await buy('common',100)).status,400);
  const first=(await (await buy('common',25)).json()).wallet;
- assert.equal(first.pending.quantity,25);assert.equal(first.packStock.quantity,75);
+ assert.equal(first.pending.quantity,25);assert.equal(first.packStock.quantity,74);
  assert.equal(first.coins,balance-25*common.price);
  await open(first);
- assert.equal((await buy('uncommon',76)).status,400);
+ assert.equal((await buy('uncommon',75)).status,400);
  const second=(await (await buy('uncommon','max')).json()).wallet;
- assert.equal(second.pending.quantity,75);assert.equal(second.pending.rows.length,375);
- assert.equal(second.coins,first.coins-75*uncommon.price);
+ assert.equal(second.pending.quantity,74);assert.equal(second.pending.rows.length,296);
+ assert.equal(second.coins,first.coins-74*uncommon.price);
  assert.equal(second.packStock.quantity,0);
  await open(second);
- assert.equal((await f.wallet(player)).lastPull.playerXpCappedPacks,50);
- assert.equal(packAvailability(await f.wallet(another),start).quantity,100);
+ assert.equal((await f.wallet(player)).lastPull.playerXpCappedPacks,49);
+ assert.equal(packAvailability(await f.wallet(another),start).quantity,99);
  await presence(tab,true,25_000);
  await presence(otherTab,true,35_000);
  await presence(tab,false,49_000);
@@ -2525,10 +2629,15 @@ test('100 shared packs refill in one online minute or ten offline minutes withou
  t.mock.timers.setTime(start+packRestockMs+offlinePackRestockMs);
  assert.equal(packAvailability(await f.wallet(player)).quantity,2);
  t.mock.timers.setTime(start+100*offlinePackRestockMs);
- assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:100,nextAt:0});
- const full=(await (await buy('common',100)).json()).wallet;
- assert.equal(full.pending.quantity,100);
+ assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:99,nextAt:0});
+ const full=(await (await buy('common',99)).json()).wallet;
+ assert.equal(full.pending.quantity,99);
  await open(full);
+ // A previously paid opening still accepts the old quantity at its final step.
+ const oldCard=(await pool('Auto'))[0],oldId=crypto.randomUUID();
+ f.store(player.id,w=>{w.pending={id:oldId,packId:'common',packOddsVersion:4,quantity:100,opened:99,rows:Array(500).fill(oldCard)};});
+ assert.equal((await f.command(player,'pack.advance',{id:oldId,opened:100})).status,200);
+ assert.equal((await f.wallet(player)).lastPull.rows.length,500);
 });
 
 test('Older shared and per-tier stock migrates to the current limit and keeps refill progress',()=>{
@@ -2539,10 +2648,11 @@ test('Older shared and per-tier stock migrates to the current limit and keeps re
  assert.deepEqual(packAvailability(wallet,start),{quantity:90,nextAt:start+rate});
  assert.deepEqual(packAvailability(wallet,start+rate-1),{quantity:90,nextAt:start+rate});
  assert.deepEqual(packAvailability(wallet,start+rate),{quantity:91,nextAt:start+2*rate});
- assert.deepEqual(packAvailability(wallet,start+10*rate),{quantity:100,nextAt:0});
+ assert.deepEqual(packAvailability(wallet,start+10*rate),{quantity:99,nextAt:0});
  const shared={packStock:{quantity:4,nextAt:start+packRestockMs}};
  assert.deepEqual(packAvailability(shared,start+2*rate),{quantity:6,nextAt:start+3*rate});
- assert.deepEqual(packAvailability({packStock:{quantity:145,nextAt:start+packRestockMs}},start),{quantity:100,nextAt:0});
+ assert.deepEqual(packAvailability({packStock:{quantity:145,nextAt:start+packRestockMs}},start),{quantity:99,nextAt:0});
+ assert.deepEqual(packAvailability({packStock:{version:2,quantity:100,at:start,progress:0,leases:{}}},start),{quantity:99,nextAt:0});
 });
 
 test('Special banner picker browses every eligible level without exposing hidden levels',async()=>{
@@ -2727,7 +2837,7 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  for(const {id} of [a,b])f.store(id,w=>{w.playerXp=playerXpAt(30);w.coins=godly.price;});
  let coinRolls=0;
  t.mock.method(crypto,'getRandomValues',array=>{
-  array.fill(array instanceof Uint32Array&&coinRolls++%3===0?650_000:0);
+  array.fill(array instanceof Uint32Array&&coinRolls++%3===0?959_900:0);
   return array;
  });
  const action={packId:godly.id,quantity:1},requestId=crypto.randomUUID();
@@ -2738,12 +2848,12 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  assert.equal(cardRarity(pending.rows[0]).id,'apex');
  assert(pending.rows.every(row=>row[0]===levelId)&&second.wallet.pending.rows.every(row=>row[0]===levelId));
  const all=[...Object.values(pending.serials),...Object.values(second.wallet.pending.serials)].sort((x,y)=>x-y);
- assert.deepEqual(all,[1,2,3,4,5,6,7,8,9,10]);
+ assert.deepEqual(all,[1,2,3,4,5,6,7,8]);
  const retry=await (await f.command(a,'pack.buy',action,requestId)).json();
  assert.deepEqual(retry.wallet.pending.serials,pending.serials);
  const {cards}=await (await f.call('/api/game?view=cards',a)).json();
  assert.deepEqual(cards[0].serials.holo,Object.values(pending.serials));
- assert.equal(f.sqlite.prepare('SELECT last_number FROM game_card_editions WHERE level_id=? AND finish=?').get(levelId,'holo').last_number,10);
+ assert.equal(f.sqlite.prepare('SELECT last_number FROM game_card_editions WHERE level_id=? AND finish=?').get(levelId,'holo').last_number,8);
 
  await f.command(a,'pack.advance',{id:pending.id,opened:1});
  const next=(await pool('Extreme Demon')).find(row=>row[10]===2);
@@ -2981,7 +3091,7 @@ test('two independent authenticated players complete placements and play a live 
  assert.equal((await call(await f.open())).status,401);
  const initial=await read(a);assert.equal(initial.deck.length,4);assert.ok(initial.deck.every(c=>c.loan));
  for(const p of [a,b])for(let i=0;i<3;i++){
-  let d=await read(p,{action:'join'});assert.equal(d.match.placement,true);assert.equal(d.match.seat,0);assert.equal(d.stats.placements,i);
+  let d=await read(p,{action:'practice'});assert.equal(d.match.placement,true);assert.equal(d.match.seat,0);assert.equal(d.stats.placements,i);
   if(i===0){
    let moves=0;
    while(d.status==='battle'&&moves++<105){
@@ -3040,6 +3150,46 @@ test('two independent authenticated players complete placements and play a live 
  f.sqlite.close();
 });
 
+test('two zero-Elo players can place in the same live match and queue counts exclude unavailable players',async()=>{
+ const f=fixture(),a=await f.open('new-ladder-a'),b=await f.open('new-ladder-b'),viewer=await f.open('queue-viewer');
+ const arena=async(p,body)=>{
+  const result=await f.call('/api/pvp',{...p,body});
+  assert.equal(result.status,200);return result.json();
+ };
+ const queue=()=>f.call('/api/pvp?view=queue',viewer).then(r=>r.json()).then(d=>d.searching);
+ for(const p of [a,b,viewer])f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
+ const cards=(await pool('Extreme Demon')).slice(0,4);
+ f.addCards(b.id,cards);
+ assert.equal(await queue(),0);
+ const first=await arena(a,{action:'join'});
+ assert.equal(first.status,'queued');assert.equal(first.stats.elo,0);assert.equal(first.searching,1);
+ assert.equal((await arena(a,{action:'join'})).searching,1);assert.equal(await queue(),1);
+ assert.equal((await arena(a,{action:'leave'})).searching,0);
+ await arena(a,{action:'join'});
+ f.sqlite.prepare('UPDATE game_pvp_players SET seen_at=1 WHERE player_id=?').run(a.id);
+ assert.equal(await queue(),0);assert.equal((await arena(a)).status,'idle');
+ await arena(a,{action:'join'});
+ f.store(a.id,w=>{w.playerXp=playerXpAt(8)-1;});assert.equal(await queue(),0);
+ f.store(a.id,w=>{w.playerXp=playerXpAt(8);});
+ const rival=await arena(b,{action:'join'});
+ assert.equal(rival.status,'queued');assert.equal(rival.stats.elo,0);assert.equal(rival.searching,2);
+ assert.equal(await queue(),2);
+ assert.equal((await f.call('/api/pvp',{...a,body:{action:'practice'}})).status,409);
+ const delta=squadStrength(rival.deck)-squadStrength(first.deck);assert.ok(delta>35);
+ f.sqlite.prepare('UPDATE game_pvp_players SET queued_at=?').run(Date.now()-15000);
+ const [la,lb]=await Promise.all([arena(a),arena(b)]);
+ assert.equal(la.status,'battle');assert.equal(lb.status,'battle');assert.equal(la.match.id,lb.match.id);
+ assert.notEqual(la.match.seat,lb.match.seat);assert.equal(la.match.placement,false);
+ assert.deepEqual(la.match.placementSeats,[true,true]);assert.ok(la.match.balanced);
+ const [sa,sb]=la.match.sides.map(side=>squadStrength(side.cards));assert.ok(Math.abs(sa-sb)<=36);
+ assert.equal(await queue(),0);assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM game_pvp_matches').get().n,1);
+ const done=await arena(a,{action:'forfeit',match:la.match.id,revision:la.match.revision});
+ const opponent=await arena(b);
+ assert.equal(done.stats.placements,1);assert.equal(opponent.stats.placements,1);
+ assert.ok(opponent.stats.elo>0);assert.equal(done.match.ratings[la.match.seat].after,0);
+ f.sqlite.close();
+});
+
 test('live matchmaking respects rating and squad strength, expires stale queues and settles missed turns once',async()=>{
  const f=fixture(),a=await f.open('queue-a'),b=await f.open('queue-b'),c=await f.open('queue-c');
  const arena=(p,body)=>f.call('/api/pvp',{...p,body}).then(r=>r.json());
@@ -3073,6 +3223,7 @@ test('Multiplayer opens at Level 8, saves its own ordered squad and reports actu
  assert.equal((await read(a)).status,403);
  assert.equal((await read(a,{action:'join'})).status,403);
  assert.equal((await f.call('/api/pvp?view=ranks',a)).status,403);
+ assert.equal((await f.call('/api/pvp?view=queue',a)).status,403);
  const cards=(await pool('Easy')).slice(5,10),ids=cards.map(row=>row[0]);
  f.addCards(a.id,cards);
  f.store(a.id,w=>{w.playerXp=playerXpAt(8);w.squad=ids.slice(0,4);});
@@ -3085,7 +3236,7 @@ test('Multiplayer opens at Level 8, saves its own ordered squad and reports actu
  assert.equal((await read(a,{action:'squad',ids:[ids[0],ids[0]]})).status,400);
  assert.equal((await read(a,{action:'squad',ids:[123456789]})).status,400);
  assert.deepEqual((await (await read(a)).json()).deck,deck);
- const placement=await read(a,{action:'join'}).then(r=>r.json());
+ const placement=await read(a,{action:'practice'}).then(r=>r.json());
  assert.deepEqual(placement.match.sides[0].cards.map(card=>card.id),deck.map(card=>card.id));
  assert.equal((await read(a,{action:'squad',ids:[]})).status,409);
  assert.deepEqual((await f.call('/api/pvp?view=ranks',a).then(r=>r.json())).total,0);

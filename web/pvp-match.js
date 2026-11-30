@@ -90,6 +90,7 @@ function result(match,busy,enc){
 
 function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverSource}){
  const {seat,turn,turns,placement}=match,home=match.sides[seat],away=match.sides[1-seat],finished=match.winner!==null;
+ const mode=placement?'PRACTICE PLACEMENT':match.placementSeats?.[seat]?'LIVE PLACEMENT MATCH':'LIVE RANKED MATCH';
  const busy=Boolean(pending||playing||reconnecting);
  const stageTurn=playing?.side??turn;
  const title=finished?'Match finished':reconnecting?'Reconnecting…':pending==='move'?'Sending move…':
@@ -108,7 +109,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '<span class="pvp-clock"><b data-clock aria-label="Time remaining"></b> <small>to move</small></span>';
  return '<div class="live-arena pvp-live"><div class="arena-mast">'+
   '<span class="arena-home"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></span>'+
-  '<div class="mast-title"><small>'+ (placement?'PLACEMENT MATCH':'LIVE RANKED MATCH')+'</small><h1 id="pvpMatchTitle">'+features.pvp.name+'</h1></div>'+
+  '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+features.pvp.name+'</h1></div>'+
   '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
   '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+(playing?' pvp-resolving':'')+
   (pending==='move'?' pvp-sending':'')+'"'+(reconnecting?' data-pvp-offline':'')+'>'+

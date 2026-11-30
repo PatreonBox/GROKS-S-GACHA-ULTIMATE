@@ -70,6 +70,25 @@
 .mine-away[hidden]{display:none}
 .mine-away button{margin-left:auto;display:grid;place-items:center;width:30px;height:30px;background:transparent;color:#e1f6df}
 .mine-away button svg{width:17px}
+.mine-goal{
+ display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1fr);align-items:center;gap:14px 30px;margin-top:14px;
+ padding:clamp(13px,2.5vw,22px);border:1px solid #635047;border-radius:10px;background:linear-gradient(113deg,#2b2529,#1f1e2d);
+}
+.mine-goal h2{margin:0 0 9px;color:#fff0ca;font:800 25px/1 Cond,sans-serif}
+.mine-goal label{display:block;margin-bottom:4px;color:#d9ccd8;font-size:13px}
+.mine-goal-controls{display:flex;flex-wrap:wrap;gap:6px}
+.mine-goal-controls input{
+ color:#faf4ff;background:#171621;border:1px solid #776255;border-radius:6px;min-height:40px;
+ min-width:8ch;width:16ch;max-width:100%;padding:5px 8px;font:inherit;font-variant-numeric:tabular-nums;
+}
+.mine-goal-controls input[aria-invalid=true]{border-color:#e9989f}
+.mine-goal-controls button{white-space:nowrap;font-size:13px}
+.mine-goal-summary{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.mine-goal-summary[hidden],.mine-goal-summary [hidden],.mine-goal-summary span:empty{display:none}
+.mine-goal-summary strong{color:#f9d989}
+.mine-goal-summary span,.mine-goal-summary small{color:#ddd1df;font-size:13px}
+.mine-goal-summary progress{width:100%;height:9px;margin:5px 0 0;accent-color:#f8cb7e}
+.mine-goal-summary small{color:#d9bdac}
 .mine-machinery,.mine-tree{margin-top:clamp(20px,3vw,34px)}
 .mine-section-head{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:0 0 10px}
 .mine-section-head h2{margin:0;font:800 clamp(29px,4vw,43px)/1 Cond,sans-serif;color:#f5f1fa}
@@ -176,6 +195,7 @@
 }
 @media(max-width:650px){
  .mine-foundry{grid-template-columns:1fr}
+ .mine-goal{grid-template-columns:1fr;gap:10px}
  .mine-foundry .mine-scene{min-height:253px;--cursor-radius:89px;border-left:0;border-top:1px solid #a6784e3e}
  .mine-foundry .mine-copy p{margin:8px 0 10px}
  .mine-foundry .mine-copy h2{margin-bottom:6px}

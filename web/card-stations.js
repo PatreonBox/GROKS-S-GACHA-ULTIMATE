@@ -1,7 +1,7 @@
 import {ratingLabel} from './icons.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishAt,finishClass,finishLabels,savedFinish} from './card-finishes.js';
-import {difficulties,readIndex,pool,claimIndex,mergeDuplicates,mergeBlocked,strongestMergeFirst} from './pack-engine.js';
+import {difficulties,readIndex,pool,claimIndex,claimAllIndex,mergeDuplicates,mergeBlocked,strongestMergeFirst} from './pack-engine.js';
 import {levelRewardTenths,extremeTable,mergeRoutes,mergeGems} from './card-economy.js';
 
 import {rewardOrigin} from './reward-flight.js';
@@ -76,13 +76,16 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
    let ticket=null;
    try{
     if(mode!=='merge'){
-     const tier=mode==='vault'?impossibleTier:category;
-     const ids=el.dataset.claim==='category'?pending(tier).map(r=>r[0]):[Number(el.dataset.claim)];
-     const result=await claimIndex(tier,ids);
+     const scope=el.dataset.claim,tier=mode==='vault'?impossibleTier:category;
+     const result=scope==='all'?await claimAllIndex():await claimIndex(tier,
+      scope==='category'?pending(tier).map(r=>r[0]):[Number(scope)]);
      wallet=result.wallet;
-     if(stamp===visit)ticket=rewards.reserve('gems',result.gems);
+     if(stamp===visit&&result.count)ticket=rewards.reserve('gems',result.gems);
      applyWallet(wallet);
-     if(ticket){rewards.launch(ticket,origin);announce('Claimed '+result.gems+' gems from '+result.count+(result.count===1?' level':' levels'))}
+     if(ticket)rewards.launch(ticket,origin);
+     if(stamp===visit)announce(result.count
+      ?'Claimed '+gems(result.gems*10)+' '+(result.gems===1?'gem':'gems')+' from '+result.count.toLocaleString('en-US')+' '+(result.count===1?'level':'levels')
+      :'No gem rewards left to claim.');
     }else{
      const bulk=el.dataset.fuse==='confirm',source=own.get(selected);
      if(bulk)el.closest('dialog').close();
@@ -119,28 +122,38 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
  }
  function index(){
   const t=category,d=difficulties[t],ready=pending(t),total=ready.reduce((sum,r)=>sum+valueFor(t,r),0);
+  const vaultClaims=pending(impossibleTier);
+  let claimCount=vaultClaims.length,claimTenths=vaultClaims.length*levelRewardTenths(impossibleTier,0,0);
   const progress=pools.map((rows,i)=>{
    let discovered=0,claimable=0;
-   for(const [id] of rows){
-    const card=own.get(id);
+   for(const row of rows){
+    const card=own.get(row[0]);
     if(!card)continue;
     discovered++;
-    if(i&&card.indexReward===undefined)claimable++;
+    if(i&&card.indexReward===undefined){
+     const amount=valueFor(i,row);
+     if(!amount)continue;
+     claimable++;claimCount++;claimTenths+=amount;
+    }
    }
    return {discovered,claimable};
   });
+  const claimAll='<button type="button" class="index-claim-all" data-claim="all" aria-label="'+
+   (claimCount?'Claim all '+claimCount.toLocaleString('en-US')+' index rewards · '+gems(claimTenths)+' gems':'Claim all index rewards · No rewards ready')+'" '+
+   (!claimCount||busy?'disabled':'')+'>'+gem+'<span><strong>Claim All</strong><small>'+
+   (claimCount?gems(claimTenths)+' '+(claimTenths===10?'gem':'gems')+' ready':'No rewards ready')+'</small></span></button>';
   const perLevel=t===10?gems(levelRewardTenths(10,0,0))+'–'+gems(levelRewardTenths(10,1,extremeTable(pools[t]).last))+
    ' gems per level by AREDL rank':gems(valueFor(t,pools[t][0]))+' gems per level';
-  return '<section class="station-heading"><div><h2>Card index</h2><p>Each discovered level has its own one-time reward.</p></div><span>'+all.length.toLocaleString()+' discovered</span></section>'+vaultEntry()+'<div class="index-categories">'+difficulties.map((diff,i)=>{
+  return '<section class="station-heading"><div><h2>Card index</h2><p>Each discovered level has its own one-time reward.</p></div><span>'+all.length.toLocaleString()+' discovered</span></section>'+vaultEntry(vaultClaims.length)+'<div class="index-categories">'+difficulties.map((diff,i)=>{
    const {discovered,claimable}=progress[i];
    const label=diff+' · '+discovered+' of '+pools[i].length+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
    return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'" aria-label="'+label+'">'+faceIcon(diff)+
     '<span class="index-category-copy"><span>'+diff+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
     (claimable?indexClaimBadge(claimable):'')+'</span></span></button>';
-  }).join('')+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+perLevel+' · '+progress[t].discovered+' discovered</p><progress value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+(t?'<div class="index-payout"><small>'+ready.length+' unclaimed '+(ready.length===1?'level':'levels')+'</small><button class="primary" data-claim="category" '+(!total||busy?'disabled':'')+'>'+gem+'Claim all · '+gems(total)+'</button></div>':'')+'</div><div class="collection-tools"><input id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
+  }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+perLevel+' · '+progress[t].discovered+' discovered</p><progress value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+(t?'<div class="index-payout"><small>'+ready.length+' unclaimed '+(ready.length===1?'level':'levels')+'</small><button class="primary" data-claim="category" '+(!total||busy?'disabled':'')+'>'+gem+'Claim all · '+gems(total)+'</button></div>':'')+'</div><div class="collection-tools"><input id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
  }
- function vaultEntry(){
-  const found=all.filter(c=>c.row[6]===impossibleCategory).length,claimable=pending(impossibleTier).length;
+ function vaultEntry(claimable){
+  const found=all.filter(c=>c.row[6]===impossibleCategory).length;
   const label='Secret vault · '+found+' of '+impossibleCount+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
   return '<a class="vault-entry" href="#gacha/vault" aria-label="'+label+'"><span class="vault-sigil" aria-hidden="true">?</span>'+
    '<span><strong>??? Secret vault</strong><small>Godly pack exclusive · '+found+' / '+impossibleCount+' discovered</small></span>'+
@@ -195,7 +208,7 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
    fusionPairHTML(...pairCards(c))+'<div class="fusion-info"><div><h3>'+enc(c.row[1])+'</h3><p>'+enc(c.row[6])+' · '+
    (t===10?'AREDL #'+c.row[10]:ratingLabel(c.row[7],c.row[8]==='Platformer')+' · merge position #'+r.position)+' · '+c.copies+' copies</p></div></div><p>'+promos+'</p><p class="merge-note">'+
    (r.near.length?'Possible upgrades include '+r.near.slice(-3).reverse().map(a=>enc(a[1])).join(', ')+'.':'This is the highest card in its group.')+'</p><p>'+gem+' '+mergeGems(t)+' gems per pair'+
-   (t<10?' · '+(mergeGems(t)+mergeGems(t+1))+' on promotion':'')+'. '+'Fusing keeps the rarest finish used.'+'</p>'+
+   (t<10?' · '+mergeGems(t,true)+' on promotion':'')+'. Fusing keeps the rarest finish used.</p>'+
    '<div class="merge-quantity"><label for="fuseCount">Pairs <input id="fuseCount" type="number" inputmode="numeric" min="1" max="'+available+'" step="1" value="'+pairCount+'" required '+(blocked?'disabled':'')+'></label>'+
    '<button class="primary" data-fuse="selected" '+(blocked?'disabled':'')+'>'+(lock?'Card is in battle or recovering':pairCount>1?'Fuse '+pairCount+' pairs':'Fuse 2 copies')+'</button>'+
    (available>1?'<button type="button" class="outline" data-fill-pairs '+(blocked?'disabled':'')+'>Use all '+available+'</button>':'')+'</div></section>'+outcome;

@@ -65,7 +65,7 @@ function transferMine(wallet,old,now){
  const legacy={mine,coins:savedCoins(old,old.coins)};
  settleMine(legacy,now);
  wallet.coins=Math.max(wallet.coins,legacy.coins);
- const current=wallet.mine??{machines:{},skills:{},collectedAt:now,remainder:0};
+ const current=wallet.mine??{machines:{},skills:{},collectedAt:now,remainder:0,productionVersion:mine.productionVersion};
  for(const {id} of mineMachines)current.machines[id]=Math.max(current.machines[id]||0,mine.machines[id]);
  for(const {id} of mineSkills)if(mine.skills[id])current.skills[id]=true;
  current.remainder=Math.max(current.remainder||0,mine.remainder);

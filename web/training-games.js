@@ -16,7 +16,7 @@ const instructions={
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
 export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){
- const drill=drillTypes[kind],forge=kind==='spike',saw=kind==='saw';
+ const drill=drillTypes[kind],forge=kind==='spike',saw=kind==='saw',portal=kind==='endurance';
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
  const labels=forge?['Hold to charge']:saw?['◀ Left','Right ▶']:laneNames;
@@ -25,7 +25,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   '<div class="drill-banner" data-banner></div>'+
   (!forge&&!saw?'<div class="drill-gravity" data-gravity>↓ Normal gravity</div>':'')+
   (forge?'<div class="forge-charge"><span data-forge-state></span><div class="forge-meter"><i></i><b></b></div></div>':'')+'</div>'+
-  '<div class="drill-touch game-touch" hidden>'+labels.map((text,i)=>'<button type="button" data-lane="'+i+'">'+text+'</button>').join('')+'</div>'+
+  '<div class="drill-touch game-touch"'+(portal?' data-drill-lane-sound':'')+' hidden>'+labels.map((text,i)=>'<button type="button" data-lane="'+i+'">'+text+'</button>').join('')+'</div>'+
   '<div class="drill-foot"><strong role="status"></strong><div class="drill-actions"></div></div>';
  document.body.append(dialog);
  const card=dialog.querySelector('.drill-level'),icon=document.createElement('img');
@@ -67,8 +67,18 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   else update(banner,'');
  }
  function button(title,fn){const item=document.createElement('button');item.type='button';item.textContent=title;item.onclick=fn;actions.append(item);return item}
+ function playPortalBloop(first,options){
+  const attempt=run,at=performance.now();
+  sound.playGameReady(first?'portalBloop1':'portalBloop2',options,
+   ()=>phase==='running'&&run===attempt&&performance.now()-at<140);
+ }
  function control(kind,value=null){
+  const previousLane=run.lane;
   drillInput(run,kind,value);
+  if(run.lane!==previousLane){
+   const left=run.lane<previousLane;
+   playPortalBloop(left,{level:.68,pan:left?-.24:.24});
+  }
   if(!token)return;
   const last=trace.at(-1);
   if(kind==='aim'&&last?.[0]===ticks&&last[1]==='aim')last[2]=value;
@@ -130,7 +140,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   carry+=last?Math.min(.25,(now-last)/1000):0;last=now;
   while(carry>=drillStep){
    if(axis!==recordedAxis){trace.push([ticks,'axis',axis]);recordedAxis=axis;}
-   const charge=run.charge,released=run.pressed;
+   const charge=run.charge,released=run.pressed,wasInverted=run.inverted;
    stepDrill(run,drillStep,axis);ticks++;carry-=drillStep;
    if(forge&&run.event)view?.strike(run,charge,released);
    if(run.event?.quality==='miss'){
@@ -141,7 +151,10 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    }
    if(run.event){
     flashAt=run.time;
-    if(run.event.portal)sound.playGame('portal',{rate:run.inverted?.92:1.13,level:.57});
+    if(run.event.portal){
+     if(run.inverted!==wasInverted)playPortalBloop(run.inverted,{level:.46});
+     else sound.playGame('portal',{rate:run.inverted?.92:1.13,level:.57});
+    }
     else if(!forge)sound.play(run.event.quality==='perfect'?'perfect':'spin',{level:.62,seed:run.score});
    }
   }
@@ -154,6 +167,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   if(!canvas||!['ready','done'].includes(phase))return;
   phase='starting';actions.replaceChildren();
   sound.playGameStart({level:.62});sound.prepareGame();sound.prepareGame('gdDeath');
+  if(portal){sound.prepareGame('portalBloop1');sound.prepareGame('portalBloop2');}
   try{
    const started=await onStart();
    token=started.token;

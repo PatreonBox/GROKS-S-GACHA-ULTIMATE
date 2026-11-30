@@ -106,12 +106,12 @@ async function submit(url,body) {
  }
 }
 
-export async function arenaRequest(body,{match,after,signal}={}){
+export async function arenaRequest(body,{match,after,queue,signal}={}){
  await gameSession();
  const timeout=AbortSignal.timeout(12000);
  const requestSignal=signal?AbortSignal.any([signal,timeout]):timeout;
  if(body)return exchange('/api/pvp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:requestSignal});
- const query=match&&Number.isSafeInteger(after)?'?'+new URLSearchParams({match,after}):'';
+ const query=queue?'?view=queue':match&&Number.isSafeInteger(after)?'?'+new URLSearchParams({match,after}):'';
  return exchange('/api/pvp'+query,{signal:requestSignal});
 }
 

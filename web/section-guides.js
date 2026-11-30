@@ -1,4 +1,4 @@
-import {packs} from './pack-engine.js';
+import {coinPackCards,packs} from './pack-engine.js';
 import {packStockLimit} from './pack-stock.js';
 import {features} from './level-access.js';
 
@@ -24,7 +24,7 @@ export const sectionGuides={
   ['Trade gems for keys','Buy a Demon Key for 10 gems. The one-time starter offer gives you 50 keys for 20 gems during your first 24 hours.']
  ]},
  'pack-shop':{title:'Coin Packs',art:'/assets/packs/common.png',steps:[
-  ['Open a Common pack','A Common pack costs '+packs[0].price+' coins and deals at least five cards. Difficulty odds vary by pack type.'],
+  ['Open a Common pack','A Common pack costs '+packs[0].price+' coins and deals '+coinPackCards+' cards. Difficulty odds vary by pack type.'],
   ['Watch the stock','All coin pack types share up to '+packStockLimit+' packs. Stock refills by one pack per minute online and every 10 minutes while you’re away.']
  ]},
  'pack-results':{title:'Pack results',art:'/assets/packs/common.png',steps:[
@@ -52,7 +52,7 @@ export const sectionGuides={
   ['Upgrade your mine','Spend coins on the skill tree to increase production. Your machines can build up five hours of earnings while you’re away.']
  ]},
  'gem-upgrades':{title:'Gem upgrades',art:'/assets/packs/gem.png',steps:[
-  ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card increases the chance of receiving a sixth card in a draw.'],
+  ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card gives each pack or draw a chance to deal one extra card.'],
   ['Choose a purchase size','Check the cost before buying one level, ten levels, or the most you can afford.']
  ]},
  'cube-shop':{title:'Cube shop',art:'/cube-faces/kit-1.webp',steps:[
@@ -74,7 +74,8 @@ export const sectionGuides={
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
  'arena-multiplayer':{title:features.pvp.name,art:'/pvp-art/trophy-one.webp',onDemand:true,steps:[
-  ['Prepare your squad','Use Edit squad to choose and order up to four cards. Starter loans fill open slots. After three placements, Find a player searches by Elo and squad strength.'],
+  ['Find a player','Use Edit squad to choose and order up to four cards. Starter loans fill open slots. Find a player matches by Elo and squad strength from your first placement.'],
+  ['Complete your placements','Your first three matches count as placements. You can face a live rival or choose Practice placement against a computer opponent.'],
   ['Take your turn','Choose an enemy and strike for one charge, guard for two, or spend two on a signature. Your surviving cards take turns in squad order. You have three minutes to act on your turn.'],
   ['Earn Elo','Defeat the opposing squad to win. Your opponent’s rating and the health remaining on both sides affect the Elo shown after the match.']
  ]},

@@ -16,25 +16,36 @@ export const cardCategories=[...difficulties,impossibleCategory];
 // Percentages follow the same Auto-to-Extreme order as difficulties.
 export const packs=[
  {id:'common',name:'Common',price:10,color:'#82eddf',dark:'#144c58',
-  base:[50,28,14,5.75,1.9,.30,.045,.005,0,0,0]},
+  base:[59,23,12,4.75,1,.23,.018,.002,0,0,0]},
  {id:'uncommon',name:'Uncommon',price:150,color:'#adf06a',dark:'#365730',
-  base:[8,21,32,23,11,4.75,.23,.02,0,0,0]},
+  base:[8,25,43,16,5.5,2.35,.14,.01,0,0,0]},
  {id:'rare',name:'Rare',price:2000,color:'#65baff',dark:'#1c477e',
-  base:[.5,3.5,12,32,31,17,3.8,.2,0,0,0]},
+  base:[.5,3,15.5,49,25,6.5,.48,.02,0,0,0]},
  {id:'super-rare',name:'Super Rare',price:25000,color:'#ef97ff',dark:'#603278',
-  base:[0,0,0,2,12,24,48,13.98,.02,0,0]},
+  base:[0,0,1,8,25,64,1.98,.02,0,0,0]},
  {id:'epic',name:'Epic',price:200000,color:'#ffcb65',dark:'#805124',
-  base:[0,0,0,0,0,6,28,47,18.98,.02,0]},
+  base:[0,0,0,0,2,24,67,6.95,.05,0,0]},
  {id:'legendary',name:'Legendary',price:1000000,color:'#b3ecff',dark:'#504389',
-  base:[0,0,0,0,0,0,3,20,65,11.98,.02]},
+  base:[0,0,0,0,0,1,22,69,7.98,.02,0]},
  {id:'mythic',name:'Mythic',price:20000000,color:'#ff97bc',dark:'#842954',
-  base:[0,0,0,0,0,0,0,3,19,72,6]},
+  base:[0,0,0,0,0,0,1,20,69,9.9,.1]},
  {id:'godly',name:'Godly',price:300000000,color:'#ffedaa',dark:'#8a652e',
-  base:[0,0,0,0,0,0,0,0,12,53,35]},
+  base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
 ].map(pack=>({...pack,price:coinPrice(pack.price)}));
 
-export const packOddsVersion=4;
+export const packOddsVersion=5;
+export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
+const packBasesV4={
+ 'common':[50,28,14,5.75,1.9,.30,.045,.005,0,0,0],
+ 'uncommon':[8,21,32,23,11,4.75,.23,.02,0,0,0],
+ 'rare':[.5,3.5,12,32,31,17,3.8,.2,0,0,0],
+ 'super-rare':[0,0,0,2,12,24,48,13.98,.02,0,0],
+ 'epic':[0,0,0,0,0,6,28,47,18.98,.02,0],
+ 'legendary':[0,0,0,0,0,0,3,20,65,11.98,.02],
+ 'mythic':[0,0,0,0,0,0,0,3,19,72,6],
+ 'godly':[0,0,0,0,0,0,0,0,12,53,35],
+};
 const packBasesV3={
  'common':[40,30,18,8,3,.88,.115,.005,0,0,0],
  'uncommon':[5,15,26,28,17,8.5,.47,.03,0,0,0],
@@ -97,7 +108,7 @@ export const packRerollChance=level=>Math.max(0,Math.min(upgrades.luck.max,Numbe
 // Quantize the cumulative probabilities, keeping a ticket for each eligible difficulty.
 // The UI and sampler use the same integer table, including at maximum luck.
 export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,playerLevel}={}){
- const base=version===1?legacyPackBases[pack.id]:version===2&&pack.id==='mythic'?mythicBaseV2:version<=3?packBasesV3[pack.id]:pack.base;
+ const base=version===1?legacyPackBases[pack.id]:version===2&&pack.id==='mythic'?mythicBaseV2:version<=3?packBasesV3[pack.id]:version===4?packBasesV4[pack.id]:pack.base;
  const extra=version<=3?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(luckLevel)||0))/100:packRerollChance(luckLevel);
  const whole=Math.floor(extra),fraction=extra-whole;
  let baseCdf=0,prior=0,remaining=base.filter(pct=>pct>0).length;
@@ -177,10 +188,12 @@ export function inventoryOdds(extremes,packId,luck=0,playerLevel){
   return rarityOdds(row,rates[tier],finish,exact,finishVersion);
  };
 }
+const baseHandSize=run=>!run.banner&&run.packOddsVersion>=5?coinPackCards:5;
+export const openingHandSize=(run,index)=>run.sizes?.[index]??baseHandSize(run);
+export const openingHandOffset=(run,index)=>run.sizes?run.sizes.slice(0,index).reduce((sum,n)=>sum+n,0):index*baseHandSize(run);
 export function handFor(run,index){
- const sizes=run.sizes;
- const first=sizes?sizes.slice(0,index).reduce((sum,n)=>sum+n,0):index*5;
- return run.rows.slice(first,first+(sizes?.[index]??5));
+ const first=openingHandOffset(run,index);
+ return run.rows.slice(first,first+openingHandSize(run,index));
 }
 async function readCatalog(path) {
  const response = await fetch(path);
@@ -235,7 +248,7 @@ export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
  const referenceTickets=extremeReferenceTickets();
  const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[];
  for(let i=0;i<quantity;i++){
-  const size=bonus>0&&random(10000)<bonus?6:5;
+  const size=coinPackCards+Number(bonus>0&&random(10000)<bonus);
   sizes.push(size);
   for(let j=0;j<size;j++){
    let ticket=random(TICKETS),index=0;
@@ -273,6 +286,7 @@ export const purchaseUpgrade = (key,expectedLevel,mode=1) => walletFrom('upgrade
 export const advanceOpening = (id,opened) => walletFrom('pack.advance',{id,opened});
 export const feedLevelCard = options => resultFrom('card.feed',options);
 export const claimIndex = (tier,ids) => resultFrom('card.claim',{tier,ids});
+export const claimAllIndex = () => resultFrom('card.claim',{all:true});
 export const mergeDuplicates = (options={}) => resultFrom('card.merge',options);
 
 export function grantCoinCode(wallet,code){
@@ -294,11 +308,11 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
  const extremes=!run.drawPercents&&access.rankFloor?legacyExtremes?.filter(row=>dropEligible(row,access)):legacyExtremes;
  let start=0;
  const holos=new Set(run.holos||[]),antimatters=new Set(run.antimatters||[]),bonuses=new Set(),newIds=new Set(run.newIds||[]);
- for(const size of run.sizes||[]){start+=size;if(size===6)bonuses.add(start-1)}
+ for(const size of run.sizes||[]){start+=size;if(size>baseHandSize(run))bonuses.add(start-1)}
  let offset=0,count=run.rows.length;
  if(packIndex!==null){
-  offset=run.sizes?run.sizes.slice(0,packIndex).reduce((a,b)=>a+b,0):5*packIndex;
-  count=run.sizes?.[packIndex]??5;
+  offset=openingHandOffset(run,packIndex);
+  count=openingHandSize(run,packIndex);
  }
  const entries=[];
  run.rows.forEach((row,i)=>{
@@ -373,7 +387,7 @@ function fusePair(w,source,dest,promoted,tier,now,mintSerial){
   w.training[dest.id]=progress;delete w.training[source.id];w.trainingRevision=(w.trainingRevision||0)+1;
  }
  return {from:source.row[1],source:source.row,row:dest.row,finish,holo:finish==='holo',promoted,serial:mintSerial?.(dest,finish),
-  gems:mergeGems(tier)+(promoted?mergeGems(tier+1):0)};
+  gems:mergeGems(tier,promoted)};
 }
 
 export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},random=randomBelow,now=Date.now(),mintSerial){
@@ -396,7 +410,7 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
   }
   queue.splice(lo,0,card);queued.add(card.id);
  }
- let count=0,gems=0,promotions=0,best=null,preview;
+ let count=0,earnedTenths=0,promotions=0,best=null,preview;
  while(queue.length&&(!selected||count<pairs)){
   const source=queue.pop();queued.delete(source.id);
   const tier=difficulties.indexOf(source.row[6]),routes=plan(source.row);
@@ -406,7 +420,7 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
   const input={row:source.row,copies:source.copies,holoCopies:source.holoCopies,antimatterCopies:source.antimatterCopies};
   const result=fusePair(w,source,dest,promoted,tier,now,mintSerial);
   changed.set(source.id,source);changed.set(dest.id,dest);
-  count++;gems+=result.gems;promotions+=Number(promoted);
+  count++;earnedTenths+=gemTenths(result.gems);promotions+=Number(promoted);
   const key=row[0]+':'+result.finish,receipt=outcomes.get(key);
   if(receipt)receipt.count++;
   else outcomes.set(key,{row,finish:result.finish,holo:result.holo,count:1});
@@ -421,7 +435,7 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
  const produced=[...outcomes.values()];
  const foilCount=produced.reduce((sum,item)=>sum+(item.finish!=='standard'?item.count:0),0);
  const highlights=produced.sort((a,b)=>strongestMergeFirst(a,b)||finishOrder[b.finish]-finishOrder[a.finish]).slice(0,12);
- w.gems=(gemTenths(w.gems)+gemTenths(gems))/10;
- w.lastMerge={...best,gems,count,promotions,foilCount,highlights};
+ w.gems=(gemTenths(w.gems)+earnedTenths)/10;
+ w.lastMerge={...best,gems:earnedTenths/10,count,promotions,foilCount,highlights};
  return {changed,preview};
 }

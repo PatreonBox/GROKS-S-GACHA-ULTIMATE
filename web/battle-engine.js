@@ -6,6 +6,7 @@ import {stageFor,settleCampaignClear,campaignBounty} from './campaign.js';
 import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
+import {portalDrillVersion} from './drill-physics.js';
 
 import {skillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
 import {allyEffects,castConditions,effectTargets} from './signature-rules.js';
@@ -422,7 +423,9 @@ export const enterArena = (ids,tier,remixId=null,{campaign=false}={}) => walletF
 export const battleAction = (id,seq,move,target,actor) => gameCommand('arena.move',{id,seq,move,target,actor},undefined,{deferReward:true});
 export const equipTechnique = (id,seq,actor,choice) => walletFrom('arena.technique',{id,seq,actor,choice});
 export const leaveResults = id => walletFrom('arena.leave',{id});
-export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{id,kind},null)).result;
+export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{
+ id,kind,...(kind==='endurance'?{version:portalDrillVersion}:{})
+},null)).result;
 export function grantTraining(w,token,score,now=Date.now(),capacity){
  const drill=w.drills?.[token];
  const maximum=drill?.endless?Math.max(0,Math.floor((now-drill.start)/450)+2):8;

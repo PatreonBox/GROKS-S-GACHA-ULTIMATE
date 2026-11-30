@@ -18,6 +18,12 @@
 #pvpRoom .pvp-lobby h1{font-family:Cond,Barlow,sans-serif;letter-spacing:-.015em;font-size:clamp(2.4rem,5vw,4.45rem)}
 .pvp-lobby .battle-eyebrow{color:#a7deff;margin-bottom:.55rem}
 .pvp-lobby .battle-eyebrow svg,.pvp-rank-info svg{width:1.12rem;height:1.12rem}
+.pvp-queue-count{display:flex;align-items:center;gap:.45rem;width:fit-content;margin-bottom:.85rem;padding:.28rem .6rem;border:1px solid #42516a;border-radius:.9rem;color:#c5cede;background:#151d2e;font-size:.84rem;font-variant-numeric:tabular-nums}
+.pvp-queue-count::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:#8794aa}
+.pvp-queue-count[data-active]{border-color:#478279;color:#c7ffe4;background:#173633}
+.pvp-queue-count[data-active]::before{background:var(--arena-mint);box-shadow:0 0 .42rem #71edc866}
+.pvp-lobby-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+.pvp-placement-help{display:block;margin-top:.62rem;color:#b0c5cd}
 .pvp-rank-info{display:flex;align-items:center;gap:.35rem;margin-left:auto;padding:.45rem .62rem}
 .pvp-lobby .pvp-standing{gap:.55rem}.pvp-lobby .pvp-standing>.pvp-trophy{margin-right:.25rem}
 .pvp-panel .bt-title h2{margin-bottom:0!important}

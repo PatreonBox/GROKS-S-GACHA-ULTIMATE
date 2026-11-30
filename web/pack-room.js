@@ -2,7 +2,7 @@ import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimBadge,indexClaimLabel} from './card-stations.js';
 import {stat,extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,extremeStage,compareMergeStrength} from './card-economy.js';
-import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,packRerollChance,extremeReferenceTickets,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,advanceOpening,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
+import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,packRerollChance,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,advanceOpening,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico,ratingLabel} from './icons.js';
 import {playRareReveal,prepareRareReveal,revealTier} from './rare-reveal.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
@@ -400,7 +400,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const body=byId('arcBody');if(!body)return;
   if(!wallet){body.innerHTML='<p>Loading upgrades…</p>';return}
   const effects={luck:n=>bannerLuckBonus(n)*100,bonus:bonusChance};
-  const details={luck:'Each level adds 0.2 percentage points to your chance at a second coin pack difficulty roll. The higher roll wins. Upgrades also boost Legendary and higher banner odds.',bonus:'Each banner draw and coin pack can deal a sixth card, up to a 90% chance.'};
+  const details={luck:'Each level adds 0.2 percentage points to your chance at a second coin pack difficulty roll. The higher roll wins. Upgrades also boost Legendary and higher banner odds.',bonus:'Adds up to a 90% chance for one bonus card. That makes five cards in a coin pack or six in a Demon Banner draw.'};
   const tiles=Object.entries(upgrades).map(([key,item])=>{
    const level=wallet[key]||0,maxed=level>=item.max,effect=effects[key];
    const override=key==='luck'&&level>item.max;
@@ -456,7 +456,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   byId('packStockDetail').textContent=wallet?availability.quantity+' / '+packStockLimit+' shared packs · '+(time?'Next pack in '+countdown:'Stock full'):'';
   for(const label of root.querySelectorAll('[data-pack-size]')){
    const size=label.dataset.packSize==='max'?maximum:Number(label.dataset.packSize);
-   label.textContent=5*size+(bonus?'–'+6*size:'')+' cards';
+   label.textContent=coinPackCards*size+(bonus&&size?'–'+(coinPackCards+1)*size:'')+' cards';
   }
   const cost=count*selected.price,pending=wallet?.pending;
   const preview=byId('previewPile');
@@ -464,7 +464,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(preview&&preview.dataset.size!==previewKey){
    preview.dataset.size=previewKey;
    const visible=Math.max(1,Math.min(count,visiblePackLimit));
-   preview.innerHTML=Array.from({length:visible},(_,i)=>'<span class="preview-layer" style="--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(selected,5,peak)+'</span>').reverse().join('');
+   preview.innerHTML=Array.from({length:visible},(_,i)=>'<span class="preview-layer" style="--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(selected,coinPackCards,peak)+'</span>').reverse().join('');
   }
   for(const el of root.querySelectorAll('[data-qty]')){
    const size=el.dataset.qty==='max'?maximum:Number(el.dataset.qty);
@@ -597,7 +597,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   sorted.sort((a,b)=>(rarity?(chances.get(a.id).percent||Infinity)-(chances.get(b.id).percent||Infinity):collectionSort==='copies'?b.copies-a.copies:collectionSort==='difficulty'?compareMergeStrength(a.row,b.row,cardCategories):0)||b.last-a.last||a.id-b.id);
   const max=Math.max(0,Math.ceil(sorted.length/24)-1);collectionPage=Math.min(collectionPage,max);
   setText('ownedTotal',number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
-  byId('binderResults').innerHTML=sorted.length?'<div class="card-gallery">'+sorted.slice(collectionPage*24,collectionPage*24+24).map(c=>card(c.row,{copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null})).join('')+'</div>'+(max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':''):'<div class="empty"><strong>'+(cards.length?'No matching cards':'Your collection is empty')+'</strong><p>'+(cards.length?'Try another name or difficulty.':'Open a pack to collect your first five level cards.')+'</p>'+(!cards.length?'<a class="primary" href="#gacha">Browse packs</a>':'')+'</div>';
+  byId('binderResults').innerHTML=sorted.length?'<div class="card-gallery">'+sorted.slice(collectionPage*24,collectionPage*24+24).map(c=>card(c.row,{copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null})).join('')+'</div>'+(max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':''):'<div class="empty"><strong>'+(cards.length?'No matching cards':'Your collection is empty')+'</strong><p>'+(cards.length?'Try another name or difficulty.':'Open a pack to collect your first level cards.')+'</p>'+(!cards.length?'<a class="primary" href="#gacha">Browse packs</a>':'')+'</div>';
  }
  function begin(pending){
   if(!pending)return;
@@ -625,7 +625,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   drawChest(opening);
  }
  function unopenedChestCards(pull,index){
-  const offset=pull.sizes?pull.sizes.slice(0,index).reduce((a,b)=>a+b,0):index*5;
+  const offset=openingHandOffset(pull,index);
   return pullCards(pull).filter(item=>item.drawIndex>=offset);
  }
  function drawChest(opening){
@@ -785,7 +785,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(showPack){
    const visible=Math.min(remaining,visiblePackLimit);
    const category=mostLikelyDifficulty(oddsFor(p,run.luckAtPurchase,{version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase})).category;
-   const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(p,run.sizes?.[packIndex+i]??5,category)+'</span>').reverse().join('');
+   const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category)+'</span>').reverse().join('');
    content='<div class="opening-arena"><div class="tear-scene"><button class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+pile+'</button><span class="tear-caption">Tap the pack to peel it open</span></div></div>';
   }else{
    content='<div class="opening-arena"><div class="reveal-grid hand-grid" style="--hand:'+hand.length+'">'+hand.map((x,i)=>card(x.row,{index:i,deal:stage==='dealing',bonus:x.bonus,fresh:x.fresh,finish:x.finish,serial:x.serial,drawChance:x})).join('')+'</div></div>';

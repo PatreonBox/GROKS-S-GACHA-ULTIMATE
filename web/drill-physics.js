@@ -5,7 +5,7 @@ export const sawRadius=32;
 export const sawTrackEdge=235;
 export const sawMinHalfGap=sawRadius+25;
 export const gravityPortals=['yellow','green','blue'];
-export const portalDrillVersion=2;
+export const portalDrillVersion=3;
 export const portalSlot=(gate,lane)=>(gate.index+lane-1)%gravityPortals.length;
 const spawns={spike:335,saw:390,endurance:365};
 const limit=(value,low,high)=>Math.min(high,Math.max(low,value));
@@ -22,7 +22,8 @@ export function drillPace(kind,elapsed){
 }
 export function activeDrillPace(run){
  const pace=drillPace(run.kind,run.time);
- if(run.kind==='endurance'&&run.inverted&&run.version>=portalDrillVersion)pace.speed=spawns.endurance;
+ // Keep the fixed inverted speed for older runs until their replay is banked.
+ if(run.kind==='endurance'&&run.inverted&&run.version===2)pace.speed=spawns.endurance;
  return pace;
 }
 export function sawPassage(gate,opening){

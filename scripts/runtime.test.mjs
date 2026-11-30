@@ -13,7 +13,7 @@ import {privateTesters} from '../server/private-testers.mjs';
 import {audioPercent,musicVolume,onAudioLevels,setAudioPercent} from '../web/audio-levels.js';
 import {createBugReports} from '../server/bug-reports.mjs';
 import {openGameDatabase} from '../server/sqlite.mjs';
-import {cardCategories,createCardPool} from '../web/pack-engine.js';
+import {cardCategories,coinPackCards,createCardPool} from '../web/pack-engine.js';
 import {newWallet} from '../web/game-rules.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
@@ -1287,7 +1287,7 @@ test('the HTTP server keeps the wallet and cards across a restart',async()=>{
   const save=await fetch(base+'/api/game',{headers:{cookie}});
   assert.equal((await save.json()).wallet.coins,135);
   const inventory=await fetch(base+'/api/game?view=cards',{headers:{cookie}});
-  assert.equal((await inventory.json()).cards.reduce((sum,entry)=>sum+entry.copies,0),5);
+  assert.equal((await inventory.json()).cards.reduce((sum,entry)=>sum+entry.copies,0),coinPackCards);
   const ranks=await fetch(base+'/api/players',{headers:{cookie}});
   assert.equal((await ranks.json()).canPost,true);
  }finally{

@@ -84,7 +84,11 @@ export function levelRewardTenths(tier,rank,lastRank){
  }
  return Math.round(base/(tier>=8?1.8:1.5));
 }
-export const mergeGems=tier=>[1,1,2,2,3,4,6,8,11,15,22][tier];
+const mergeRewards=[1,1,2,2,3,4,6,8,11,15,22];
+export function mergeGems(tier,promoted=false){
+ const base=mergeRewards[tier]+(promoted?mergeRewards[tier+1]:0);
+ return Math.round(base*10/3)/10;
+}
 const duration={Tiny:0,Short:1,Medium:2,Long:3,XL:4,Platformer:2};
 // Listed placements take priority. Untied community ratings follow, then a stable game order.
 export function compareChallenge(a,b){

@@ -7,6 +7,7 @@ import {ico} from './icons.js';
 import {features} from './level-access.js';
 
 const number=n=>Number(n).toLocaleString('en-US');
+const searchCount=n=>Number.isSafeInteger(n)?number(n)+(n===1?' player searching':' players searching'):'Live count unavailable';
 export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
  let open=false,version=0,pending='',listen,joining=false,timer,clock,data,target=0,confirmForfeit=false,offset=0,message='',reconnecting=false;
  const matchView=createPvpMatch(root,{enc,coverSource,sound,onPaint:tick});
@@ -30,10 +31,14 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
  }
  function lobby(){
   const queued=data.status==='queued',s=data.stats,placing=s.placements<placementCount;
+  const actions=queued?action('leave','Cancel search'):action('join',pending==='join'?'Joining search…':'Find a player',true)+
+   (placing?action('practice',pending==='practice'?'Starting practice…':'Practice placement'):'');
   return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('exchange')+' FOUR VS FOUR</div><h1>'+features.pvp.name+'</h1><p>'+
    (placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</p>'+
-   (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>'+action('leave','Cancel search'):
-    action('join',pending==='join'?'Finding opponent…':placing?'Start placement match':'Find a player',true))+
+   '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div>'+
+   (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
+   '<div class="pvp-lobby-actions">'+actions+'</div>'+
+   (!queued&&placing?'<small class="pvp-placement-help">Live and practice matches count toward your first three placements.</small>':'')+
    '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel"><div class="bt-title"><div><small>LOADOUT</small><h2>Your squad</h2></div>'+
    action('edit','Edit squad',false,queued)+'</div><div class="pvp-grid">'+data.deck.map(card).join('')+
    '</div><p>'+(queued?'Cancel matchmaking to edit your squad.':'Cards take turns in this order. Starter loans fill any open slots.')+'</p></section>';
@@ -69,6 +74,14 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
   clearTimeout(timer);
   listen?.abort();listen=null;
  }
+ function updateSearchCount(searching){
+  if(data.searching===searching)return;
+  data.searching=searching;
+  const label=root.querySelector('[data-pvp-queue-count]');
+  if(!label)return;
+  label.textContent=searchCount(searching);
+  label.parentElement.toggleAttribute('data-active',searching>0);
+ }
  async function refresh(body,immediate=false){
   if(!open||pending||(!body&&listen))return;
   if(body)cancelListen();
@@ -76,27 +89,32 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel}){
   if(controller)listen=controller;
   pending=body?.action||'';
   clearTimeout(timer);
-  if(body?.action==='join')joining=true;
+  if(['join','practice'].includes(body?.action))joining=true;
   if(body)draw();
   const match=!immediate&&!body&&!reconnecting&&data?.status==='battle'?data.match:null;
+  const queue=!immediate&&!body&&!reconnecting&&data?.status==='idle';
   const current=()=>open&&generation===version&&(!controller||listen===controller);
   try{
-   const next=await arenaRequest(body,{match:match?.id,after:match?.revision,signal:controller?.signal});
+   const next=await arenaRequest(body,{match:match?.id,after:match?.revision,queue,signal:controller?.signal});
    if(!current())return;
    listen=null;
+   if(queue){updateSearchCount(next.searching);schedule(3000);return;}
    joining=false;
    const changed=message||reconnecting||!data||data.status!==next.status||data.match?.id!==next.match?.id||data.match?.revision!==next.match?.revision;
    if(data?.match?.id!==next.match?.id){target=0;confirmForfeit=false;}
+   if(!body&&!changed&&!next.match)updateSearchCount(next.searching);
    data=next;if(next.match)offset=next.match.now-Date.now();
    pending='';message='';reconnecting=false;
    if(routeLocked())window.addEventListener('beforeunload',warnBeforeLeaving);
    else window.removeEventListener('beforeunload',warnBeforeLeaving);
    if(body||changed)draw();
+   if(next.status==='idle')schedule(3000);
    if(next.status==='queued')schedule(1000);
    if(next.status==='battle')schedule(match&&performance.now()-startedAt<150&&!changed?300:40);
   }catch(error){
    if(!current())return;
    listen=null;joining=false;pending='';
+   if(queue){updateSearchCount(undefined);schedule(3000);return;}
    reconnecting=!body||error.name==='TimeoutError'||error instanceof TypeError;
    message=reconnecting?'Connection interrupted. Reconnecting…':error.message;
    draw();schedule(reconnecting?900:40);

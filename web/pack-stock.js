@@ -1,4 +1,4 @@
-export const packStockLimit=100;
+export const packStockLimit=99;
 export const packRestockMs=60_000;
 export const offlinePackRestockMs=10*packRestockMs;
 export const packPresenceMs=25_000;

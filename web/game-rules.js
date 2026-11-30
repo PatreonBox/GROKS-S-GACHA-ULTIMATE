@@ -58,6 +58,13 @@ async function allPools(getPool,categories) {
  requireRule(rows.every(list=>list.length),'A required card list is unavailable.');
  return rows;
 }
+function indexRewardAmounts(rows,tier,wanted,amounts=new Map()){
+ const last=tier===10?extremeTable(rows).last:0;
+ for(const row of rows){
+  if(!wanted||wanted.has(row[0]))amounts.set(row[0],levelRewardTenths(tier,row[10],last));
+ }
+ return amounts;
+}
 function ownedRows(records,ids) {
  requireRule(Array.isArray(ids)&&ids.length===4&&new Set(ids).size===4&&ids.every(levelId),'Equip four different level cards.');
  const owned=new Map(records.filter(c=>c.copies>0).map(c=>[c.id,c.row]));
@@ -314,19 +321,26 @@ const rules={
   awardPlayerXp(w,playerXpEarned);
   return {...result,playerXpEarned};
  }},
- 'card.claim':{cards:true,prepare:async ({tier,ids},getPool)=>{
+ 'card.claim':{cards:true,prepare:async ({tier,ids,all},getPool)=>{
+  if(all===true){
+   requireRule(tier===undefined&&ids===undefined,'Choose either the whole index or specific levels.');
+   const lists=await allPools(getPool,cardCategories.slice(1));
+   const amounts=new Map();
+   for(const [i,rows] of lists.entries())indexRewardAmounts(rows,i+1,null,amounts);
+   return {amounts,all};
+  }
   requireRule(within(tier,1,cardCategories.length-1)&&Array.isArray(ids)&&ids.length>0&&ids.length<=20000&&ids.every(levelId),
    'Choose a discovered level with a gem reward.');
-  const rows=await getPool(cardCategories[tier]),wanted=new Set(ids),last=tier===10?extremeTable(rows).last:0;
-  return new Map(rows.filter(row=>wanted.has(row[0])).map(row=>[row[0],levelRewardTenths(tier,row[10],last)]));
- },run:({w,records,changes,prepared})=>{
+  return {amounts:indexRewardAmounts(await getPool(cardCategories[tier]),tier,new Set(ids))};
+ },run:({w,records,changes,prepared:{amounts,all}})=>{
   let tenths=0,count=0;
   for(const card of records){
    if(card.indexReward!==undefined)continue;
-   const amount=prepared.get(card.id);
+   const amount=amounts.get(card.id);
    if(!amount)continue;
    card.indexReward=amount/10;changes.set(card.id,card);tenths+=amount;count++;
   }
+  if(!count&&all)return {gems:0,count:0};
   requireRule(count,'There are no unclaimed gems for those levels.');
   w.gems=(gemTenths(w.gems)+tenths)/10;
   awardPlayerXp(w,count);
@@ -378,12 +392,13 @@ const rules={
   if(choice)battle.techniques[unit.id]=choice;else delete battle.techniques[unit.id];
  }},
  'arena.leave':{run:({w,args:{id}})=>{if(w.battle?.id===id&&w.battle?.status!=='active')w.battle=null;}},
- 'drill.begin':{cards:true,run:({w,records,args:{id,kind},now})=>{
+ 'drill.begin':{cards:true,run:({w,records,args:{id,kind,version:clientVersion},now})=>{
   const card=records.find(entry=>entry.id===id);
   requireRule(levelId(id)&&Object.hasOwn(drillTypes,kind)&&card?.copies>0,'Choose an owned card and a drill.');
   requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');
-  const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
   const version=kind==='endurance'?portalDrillVersion:1;
+  requireRule(kind!=='endurance'||clientVersion===version,'Refresh the page to play the updated Portal Endurance.');
+  const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
   w.drills={[token]:{id,kind,seed,version,start:now,endless:true,capacity:trainingCapacity(card.row)}};
   return {token,seed,version};
  }},

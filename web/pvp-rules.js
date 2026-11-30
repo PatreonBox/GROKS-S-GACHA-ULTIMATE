@@ -24,7 +24,7 @@ export function duelResult(state,winner,reason){
  state.ratings=state.sides.map((side,i)=>{
   const foe=state.sides[1-i];
   const performance=(vitality(side)+1-vitality(foe))/2;
-  return ratingChange(side.elo,foe.elo,winner===i,performance,state.placement);
+  return ratingChange(side.elo,foe.elo,winner===i,performance,state.placementSeats?.[i]??state.placement);
  });
  return state;
 }
