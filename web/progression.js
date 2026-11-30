@@ -16,11 +16,12 @@ const difficultyFaces={Easy:'easy',Normal:'normal',Hard:'hard',Harder:'harder',I
  'Insane Demon':'demon-insane','Extreme Demon':'demon-extreme'};
 const groupIcons={Cards:'pack',Battle:'battle',Training:'aim',Kingdom:'tower','Coin mine':'mine'};
 const names={overview:'Overview',achievements:'Achievements'};
-const materialFor=(item,stage)=>achievementMaterial(stage.stage,item.stages.length);
+const materialFor=(item,stage)=>stage.material??achievementMaterial(stage.stage,item.stages.length);
 const materialAttr=material=>' data-achievement-material="'+material.toLowerCase()+'"';
 const isEarned=(stage,earned)=>Object.hasOwn(earned,stage.id);
 
 function badge(item,material,earned){
+ if(material==='Radiant')return '<span class="achievement-badge radiant-gem"'+materialAttr(material)+' aria-hidden="true"><img src="/pvp-art/radiant.webp" alt=""></span>';
  let art=item.icon?'<img src="'+item.icon+'" alt="">':ico(item.symbol||'crown');
  if(art.startsWith('<svg')){
   const source=encodeURIComponent(art.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
@@ -68,7 +69,7 @@ function achievementStage(item,stage,count,earned,next,stats){
  const state=complete?'earned':stage===next?'current':'upcoming';
  return '<li class="achievement-stage"'+materialAttr(metal)+' data-state="'+state+'">'+badge(item,metal,complete)+
   '<div><div class="achievement-stage-meta"><strong>'+metal+'</strong><span class="achievement-stage-number">Stage '+stage.stage+'</span>'+difficulty(stage)+'</div>'+
-  '<p>'+stage.description+'</p>'+stageProgress(item,stage,count,earned)+rewards(stage)+'</div>'+
+  '<p>'+stage.description+'</p>'+(stage.info?'<p class="radiant-prize">'+stage.info+'</p>'+(complete?'<small>Prize eligibility recorded.</small>':''):'')+stageProgress(item,stage,count,earned)+rewards(stage)+'</div>'+
   '<div class="achievement-stage-status"><span class="achievement-'+(complete?'earned':'unearned')+'">'+
   (complete?ico('check')+' Earned':stage===next?'Next stage':'Upcoming')+'</span>'+
   (stats?'<span class="achievement-stage-community">'+communityCount(stats,stage)+'</span>':'')+'</div></li>';

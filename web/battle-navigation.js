@@ -6,6 +6,7 @@ import {lockAttributes,lockBadge} from './level-lock.js';
 const modes={
  campaign:{name:'Campaign',href:'#battle',icon:'crown'},
  battle:{name:'Arena',href:'#battle/arena',icon:'battle'},
+ pvp:{name:'Multiplayer',href:'#battle/pvp',icon:'battle'},
  training:{...features.training,notice:newAreas.training},
  arcade:{...features.arcade,notice:newAreas.remix},
  army:{...features.army,icon:'grid'}
@@ -27,5 +28,5 @@ export function battleNavigation(current,level){
 }
 
 export function arenaActivities(level){
- return ['training','arcade','army'].map(key=>modeLink(key,level,null,true)).join('');
+ return ['pvp','training','arcade','army'].map(key=>modeLink(key,level,null,true)).join('');
 }

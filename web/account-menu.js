@@ -1,4 +1,6 @@
 import {defaultRevealMinimum,rareTiers,validRevealMinimum} from './rare-reveal-tiers.js';
+import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
+import {audioPercent,onAudioLevels,setAudioPercent} from './audio-levels.js';
 
 const numberFormat = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
 const receiptDate = new Intl.DateTimeFormat(undefined, {dateStyle:'medium',timeStyle:'short'});
@@ -32,6 +34,16 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  const settings=document.getElementById('playerSettings'),privacy=settings.querySelectorAll('[data-profile-privacy]');
  const rareReveal=document.getElementById('rareRevealMinimum'),settingsStatus=document.getElementById('playerSettingsStatus');
  const settingsControls=[...privacy,rareReveal];
+ const sliders=settings.querySelectorAll('[data-volume]');
+ function updateVolumeSliders(){
+  for(const slider of sliders){
+   const value=audioPercent(slider.dataset.volume);
+   slider.value=value;slider.setAttribute('aria-valuetext',value+'%');
+   slider.parentElement.querySelector('output').textContent=value+'%';
+  }
+ }
+ for(const slider of sliders)slider.addEventListener('input',()=>setAudioPercent(slider.dataset.volume,slider.valueAsNumber));
+ onAudioLevels(updateVolumeSliders);updateVolumeSliders();
  rareReveal.replaceChildren(new Option('Off','off'),...rareTiers.map(tier=>
   new Option(tier.name+'+ · 1 in '+tier.n.toLocaleString('en-US'),tier.effect)));
  const report=document.getElementById('bugReport');
@@ -81,7 +93,9 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    }
    collectionProgress.max=values.collectible||1;
    collectionProgress.value=values.unique;
-   globalRank.querySelector('b').textContent=values.rank?'#'+numberFormat.format(values.rank):values.privateRank?'Private':'Unranked';
+   const arena=values.arena||{elo:0},rank=arenaRank(arena.elo);
+   document.getElementById('playerArenaRating').innerHTML=trophyIcon(rank)+rank.name+' · '+numberFormat.format(arena.elo)+' Elo';
+   globalRank.querySelector('b').innerHTML=trophyIcon(leaderboardTrophy(values.rank,values.population))+(values.rank?'#'+numberFormat.format(values.rank):values.privateRank?'Private':'Unranked');
    globalRank.dataset.place=values.rank??'';
    globalRank.hidden=Boolean(values.rankHidden);
    stats.hidden=false;

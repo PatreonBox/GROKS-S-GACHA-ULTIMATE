@@ -27,6 +27,7 @@ import {featureLevel,features,packLevels} from './level-access.js';
 import {dropAccess,dropAccessSummary,dropEligible} from './drop-access.js';
 import {lockAttributes,lockBadge,lockedPage,setLevelLock} from './level-lock.js';
 import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkillLock,mineSkills,quoteMachine,skillOwned} from './mine-economy.js';
+import {createPvpRoom} from './pvp-room.js';
 import {markGuide,newAreas,seenGuide} from './guide-progress.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
@@ -90,6 +91,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  const directCovers=new Map(),previewLevels=new Map();
  const coverSource=id=>impossibleCover(id)||localCover(id)||directCovers.get(Number(id))||'/api/thumbnail/'+id+'/small';
  const battle=createBattleRoom({root:byId('battleRoom'),sound,rewards,coverSource,enc,applyWallet,announce,onGuide});
+ const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel});
  const army=createArmyRoom({root:byId('armyRoom'),sound,coverSource,enc,getWallet:()=>wallet,applyWallet,rewards});
  const stations=cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,openLevel,announce});
  const cubeRoot=document.createElement('section');
@@ -273,9 +275,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   banners.leave();stations.leave();coinMine.leave();trade.leave();progressionRoom.leave();version++;view=next;routeOptions=options;
   const progression=['progression','achievements'].includes(next),feature=progression?'progression':next;
   routeLocked=locked(feature);
-  const classic=['battle','campaign','training','arcade'].includes(next),combat=classic||next==='army',home=next==='kingdom',trading=next==='trading';
+  const classic=['battle','campaign','training','arcade'].includes(next),combat=classic||next==='army'||next==='pvp',home=next==='kingdom',trading=next==='trading';
   root.hidden=!view||!routeLocked&&(combat||home);
   battle.show(classic&&!routeLocked,classic?next:undefined);
+  multiplayer.show(next==='pvp'&&!routeLocked);
   army.show(next==='army'&&!routeLocked);
   cubes.show(false);kingdom.show(home&&!routeLocked);
   if(home&&!routeLocked){markGuide(newAreas.kingdom);markKingdomNav()}

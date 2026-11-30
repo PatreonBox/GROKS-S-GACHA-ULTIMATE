@@ -20,7 +20,7 @@ export function readRoute(hash) {
   if ((page==='leaderboard'||page==='battle')&&slug==='players')return {section:'leaderboard',tier:'players'};
   if (page === 'battle') {
    const mode=slug==='easy'?'arena':slug;
-   return {section:'battle',tier:['arena','training','army','arcade'].includes(mode)?mode:'campaign'};
+   return {section:'battle',tier:['arena','pvp','training','army','arcade'].includes(mode)?mode:'campaign'};
   }
   if (page === 'kingdom') return {section:'kingdom',tier:'kingdom'};
   if (page === 'progression') return {section:'progression',tier:slug==='achievements'?'achievements':'progression'};

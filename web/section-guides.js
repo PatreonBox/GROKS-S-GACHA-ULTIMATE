@@ -72,6 +72,11 @@ export const sectionGuides={
   ['Plan your moves','Click an enemy card to target it or an ally card to choose who takes the turn. Check Tactics & log for damage estimates and enemy intent.'],
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
+ 'arena-multiplayer':{title:'Multiplayer Arena',art:'/pvp-art/trophy-one.webp',onDemand:true,steps:[
+  ['Prepare your squad','Your four equipped cards enter together. Starter loans fill any open slots. After three placements, Find a player searches the live queue by Elo and squad strength.'],
+  ['Take your turn','Choose an enemy and strike for one charge, guard for two, or spend two on a signature. Your surviving cards take turns in squad order. Each turn lasts 45 seconds.'],
+  ['Earn Elo','Defeat the opposing squad to win. Your opponent’s rating and the health remaining on both sides affect the Elo shown after the match.']
+ ]},
  'battle-arenas':{title:'Battle arenas',art:'/assets/faces/demon-hard.webp',steps:[
   ['Choose a difficulty','Equip four cards and choose an arena. Stronger opponents award more coins.'],
   ['Watch enemy intent','Click a rival card to target it. Use an ally card to relay the turn, then pick your move from Turn controls.']
@@ -101,7 +106,7 @@ export const sectionGuides={
 
 const gachaGuides={banners:'demon-banners',keys:'demon-key-shop',shop:'pack-shop',collection:'my-cards',index:'card-index',vault:'secret-vault',
  merge:'merge-station',mine:'coin-mine',upgrades:'gem-upgrades',results:'pack-results',cubes:'cube-shop'};
-const battleGuides={arena:'battle-arenas',campaign:'battle-campaign',army:'army-mode',training:'training-zone',arcade:'meme-levels'};
+const battleGuides={arena:'battle-arenas',pvp:'arena-multiplayer',campaign:'battle-campaign',army:'army-mode',training:'training-zone',arcade:'meme-levels'};
 const mainGuides={leaderboard:'level-leaderboard',stars:'star-levels',demons:'demon-lists',kingdom:'kingdom',saved:'saved-levels'};
 
 export function sectionGuideId(section,tier){

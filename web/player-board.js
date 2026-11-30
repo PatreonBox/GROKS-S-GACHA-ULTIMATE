@@ -1,3 +1,4 @@
+import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
 import {stat} from './card-economy.js';
 import {showBestCard,visitKingdom} from './player-showcase.js';
 import {rankingRefresh} from './ranking-refresh.js';
@@ -6,13 +7,14 @@ const full=n=>n.toLocaleString('en-US');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const avatar=row=>'<span class="rank-avatar">'+(row.avatar?'<img src="'+esc(row.avatar)+'" alt="" loading="lazy">':'')+'<b aria-hidden="true">'+esc(row.alias.slice(0,1).toUpperCase())+'</b></span>';
 const power=row=>'<strong title="'+full(row.power)+' power">'+stat(row.power)+'</strong>';
+const placeIcon=row=>trophyIcon(leaderboardTrophy(row.place,row.population));
 const player=row=>esc(row.alias)+(row.mine?' <small class="rank-you">You</small>':'');
 const entry=row=>' type="button" data-ranked-profile="'+esc(row.id)+'" aria-haspopup="dialog" aria-label="View '+esc(row.alias)+'’s profile"';
 const emptyRanks='<p class="rank-empty">Player rankings will appear here as players start collecting cards.</p>';
 const emptyBoard='<p class="rank-empty">No players to show.</p>';
 function table(rows){
  return '<table><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Level</th><th scope="col">Power</th></tr></thead><tbody>'+
-  rows.map(row=>'<tr'+(row.mine?' class="mine"':'')+'><td class="rank-place" data-place="'+row.place+'">#'+full(row.place)+
+  rows.map(row=>'<tr'+(row.mine?' class="mine"':'')+'><td class="rank-place" data-place="'+row.place+'">'+placeIcon(row)+'#'+full(row.place)+
    '</td><td><button class="rank-player ranked-entry"'+entry(row)+'>'+avatar(row)+'<b>'+player(row)+'</b></button></td><td>'+full(row.level)+'</td><td>'+power(row)+'</td></tr>').join('')+
   '</tbody></table>';
 }
@@ -23,9 +25,11 @@ async function getPlayers(query=''){
  return result;
 }
 export function playerBoard(spotlight,standings,localCover){
- let view=null,profileRevision=0,showcaseRevision=0,profile,disposeVisit,rankings;
+ let page=0,view=null,profileRevision=0,showcaseRevision=0,profile,disposeVisit,rankings;
  const panel=standings.querySelector('[data-player-rows]');
  const reload=standings.querySelector('[data-reload-ranks]'),status=standings.querySelector('[data-rank-status]');
+ const pager=document.createElement('nav');pager.className='pvp-pager';pager.setAttribute('aria-label','Leaderboard pages');panel.after(pager);
+ pager.onclick=event=>{const button=event.target.closest('[data-page]');if(button){page=Number(button.dataset.page);load();}};
  const main=standings.closest('main'),rendered=new Map();
  const dialog=document.getElementById('rankedProfile'),profileBody=dialog.querySelector('[data-ranked-body]');
  const refresh=rankingRefresh(30_000,()=>Boolean(view&&!main.hidden),load);
@@ -42,12 +46,14 @@ export function playerBoard(spotlight,standings,localCover){
  function paintRanks(){
   if(!rankings||dialog.open)return;
   const {rows,privateProfile,legacyProgress,playerLeaderboardHidden}=rankings;
+  const pages=Math.ceil((rankings.population||0)/50);
+  pager.innerHTML=pages>1?'<button class="outline" data-page="'+(page-1)+'" '+(!page?'disabled':'')+'>Previous</button> '+(page+1)+' / '+pages+' <button class="outline" data-page="'+(page+1)+'" '+(page+1>=pages?'disabled':'')+'>Next</button>':'';
   if(playerLeaderboardHidden){
    render(spotlight,emptyBoard);
    render(panel,table([])+emptyBoard);
    return;
   }
-  render(spotlight,rows.length?rows.slice(0,3).map(row=>'<button class="podrow rank-row ranked-entry"'+entry(row)+'><span class="rank-place" data-place="'+row.place+'">#'+row.place+'</span>'+avatar(row)+
+  if(page===0)render(spotlight,rows.length?rows.slice(0,3).map(row=>'<button class="podrow rank-row ranked-entry"'+entry(row)+'><span class="rank-place" data-place="'+row.place+'">'+placeIcon(row)+'#'+row.place+'</span>'+avatar(row)+
    '<span class="podname"><strong>'+player(row)+'</strong><small>Level '+row.level+'</small></span>'+
    '<span class="rank-power">'+power(row)+'<small>Power</small></span></button>').join(''):emptyRanks);
   const message=privateProfile?'Your profile is private on player rankings.':legacyProgress?'Imported browser saves are private on player rankings.':'';
@@ -58,9 +64,10 @@ export function playerBoard(spotlight,standings,localCover){
   reload.setAttribute('aria-busy','true');
   let message;
   try{
-   const data=await getPlayers();
+   const requestedPage=page,data=await getPlayers('?page='+page);
+   if(requestedPage!==page)return;
    if(!Array.isArray(data.rows))throw Error('Rankings unavailable');
-   rankings=data;
+   page=data.page||0;rankings=data;
    paintRanks();
    message=data.playerLeaderboardHidden?'':'Updates every 30 seconds';
    status.title='Last checked '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
@@ -77,10 +84,11 @@ export function playerBoard(spotlight,standings,localCover){
   profile=row;
   const tabs=[['stats','Stats'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
    ...(showcases.bestCard?[['best-card','Best card']]:[])];
-  const statItems=[['Level',full(stats.level)],['Collection power',full(stats.power)],['Total cards',full(stats.copies)],
+  const elo=stats.arena?.elo||0,rank=arenaRank(elo);
+  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+full(elo)+' Elo'],['Level',full(stats.level)],['Collection power',full(stats.power)],['Total cards',full(stats.copies)],
    ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',full(stats.coins)],['Gems',full(stats.gems)]];
   profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<strong>'+esc(row.alias)+'</strong>'+
-   '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>#'+full(row.place)+'</b></span></div>'+
+   '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeIcon(row)+'#'+full(row.place)+'</b></span></div>'+
    (tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+full(stats.unique)+' / '+full(stats.collectible)+

@@ -8,6 +8,12 @@ import {createCardPool,difficulties,oddsFor,packs,rollPacks,packOddsVersion} fro
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
+import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
+import {placementMove} from '../web/pvp-rules.js';
+import {discoveryDifficulties} from '../dist/discovery-index.mjs';
+import {collectibleTotal} from '../web/data/discovery-index.js';
+import {updateAchievements as awardStages} from '../web/progression-rules.js';
+import {newWallet} from '../web/game-rules.js';
 import {arenaPlayerXp,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
 import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
@@ -2057,7 +2063,8 @@ test('Badge materials follow the stage count and added stages preserve earned mi
  const seal=achievements.find(item=>item.id==='opened-packs'),binder=achievements.find(item=>item.id==='binder-milestones');
  assert.equal(seal.stages.length,7);
  assert.deepEqual(seal.stages.slice(0,3).map(({id,goal})=>[id,goal]),[['opened-packs:1',10],['opened-packs:2',50],['opened-packs',250]]);
- assert.equal(binder.stages.length,4);
+ assert.equal(binder.stages.length,7);
+ assert.equal(binder.stages.at(-1).material,'Radiant');
  assert.equal(binder.stages[2].id,'binder-milestones');
  const f=fixture(),player=await f.open(),earnedAt=Date.now()-60_000;
  const saved=Object.fromEntries(seal.stages.slice(0,3).map(({id})=>[id,earnedAt]));
@@ -2713,4 +2720,105 @@ test('Tower 4 houses have a larger footprint and twelve server-validated desk po
  const nav=kingdomNavigation(kingdomBounds(),[home],[],false);
  assert.ok(nav.targets.housing[0].home.entry.front>houseGeometry(3).entry.front);
  assert.equal((await cmd('computer.place',{houseId:id,cell:11})).status,200);
+});
+
+test('Radiant requires the entire actual catalog including Impossible and pays once',async()=>{
+ const catalog=[...discoveryDifficulties],goal=achievements.find(a=>a.id==='binder-milestones').stages.at(-1);
+ assert.equal(collectibleTotal,catalog.length);assert.equal(goal.goal,catalog.length);
+ assert.equal(goal.info,'The person who achieved this will get a special prize');
+ const missing=catalog.find(([,tier])=>tier===difficulties.length)[0];
+ const records=catalog.filter(([id])=>id!==missing).map(([id,tier])=>({id,row:[id,'Card','','','','',difficulties[tier]||'Impossible']}));
+ records.push(records[0],{id:-999,row:[-999,'Unknown']});
+ const wallet=newWallet();wallet.achievements={'binder-milestones':42};
+ awardStages(wallet,{records,discoveryDifficulties});assert.equal(wallet.achievementProgress.indexed,collectibleTotal-1);
+ assert.equal(wallet.achievements[goal.id],undefined);
+ records.push({id:missing,row:[missing,'Impossible','','','','','Impossible']});
+ assert.ok(awardStages(wallet,{records,discoveryDifficulties}).some(s=>s.id===goal.id));
+ assert.ok(wallet.achievementRewards[goal.id]);assert.equal(wallet.achievements['binder-milestones'],42);
+ assert.equal(awardStages(wallet,{records,discoveryDifficulties}).length,0);
+});
+
+test('population trophies follow both tables and Elo starts and caps at the specified values',()=>{
+ for(const [population,places] of [[100,[1,5,10,15,25,50,80,100]],[2000,[1,10,50,100,200,500,1000,1001]]]){
+  const expected=['gold','gold','silver','bronze','green','diamond','violet','coral'];
+  places.forEach((place,i)=>{
+   assert.equal(leaderboardTrophy(place,population).color,expected[i]);
+   if(i)assert.equal(leaderboardTrophy(places[i-1]+1,population).color,expected[i]);
+  });
+  assert.equal(leaderboardTrophy(1,population).numbered,true);
+  assert.equal(leaderboardTrophy(2,population).numbered,false);
+ }
+ assert.equal(leaderboardTrophy(2,2).color,'gold');
+ for(const [score,rank] of [[0,'Gray'],[99,'Gray'],[100,'Gray I'],[199,'Gray I'],[200,'Silver'],[10000,'Champion'],[15000,'Champion']])assert.equal(arenaRank(score).name,rank);
+ assert.equal(arenaRanks.at(-1).start,10000);
+ const close=ratingChange(800,800,true,.55,false),decisive=ratingChange(800,800,true,.93,false);
+ assert.ok(decisive.delta>close.delta);
+ assert.equal(ratingChange(14999,15000,true,1,false).after,15000);assert.equal(ratingChange(0,0,false,0,false).after,0);
+});
+
+test('two independent authenticated players complete placements and play a live rated match through the API',async()=>{
+ const f=fixture(),a=await f.open('tester-one'),b=await f.open('tester-two'),c=await f.open('outsider');
+ const call=(p,body)=>f.call('/api/pvp',{...p,body});
+ const read=async(p,body)=>{const r=await call(p,body),d=await r.json();assert.equal(r.status,200,JSON.stringify(d).slice(0,250));return d;};
+ const moveBody=(m,move)=>({action:'move',match:m.id,revision:m.revision,move});
+ assert.equal((await call(await f.open())).status,401);
+ const initial=await read(a);assert.equal(initial.deck.length,4);assert.ok(initial.deck.every(c=>c.loan));
+ for(const p of [a,b])for(let i=0;i<3;i++){
+  let d=await read(p,{action:'join'});assert.equal(d.match.placement,true);assert.equal(d.match.seat,0);assert.equal(d.stats.placements,i);
+  if(i===0){
+   let moves=0;
+   while(d.status==='battle'&&moves++<105){
+    const m=d.match;
+    if(m.turn===m.seat){d=await read(p,moveBody(m,placementMove(m,()=>.2)));continue;}
+    f.sqlite.prepare('UPDATE game_pvp_matches SET deadline=0 WHERE id=?').run(m.id);d=await read(p);
+   }
+   assert.equal(d.status,'finished');assert.ok(d.match.turns>5);
+  }else d=await read(p,{action:'forfeit',match:d.match.id,revision:d.match.revision});
+  assert.equal(d.stats.placements,i+1);
+  assert.deepEqual((await read(p)).match.ratings,d.match.ratings);
+  assert.equal((await read(p,{action:'dismiss',match:d.match.id})).status,'idle');
+ }
+ const waiting=await read(a,{action:'join'});assert.equal(waiting.status,'queued');
+ assert.equal((await read(a)).status,'queued');assert.equal((await read(b,{action:'join'})).status,'battle');
+ const pa=await read(a),pb=await read(b);assert.equal(pa.match.id,pb.match.id);assert.notEqual(pa.match.seat,pb.match.seat);assert.equal(pa.match.placement,false);
+ const sessions=[];sessions[pa.match.seat]=a;sessions[pb.match.seat]=b;
+ let m=pa.match;
+ const first=moveBody(m,{kind:'strike',target:0});
+ assert.equal((await call(c,first)).status,409);
+ assert.equal((await call(sessions[1-m.turn],first)).status,409);
+ const repeat=await Promise.all([call(sessions[m.turn],first),call(sessions[m.turn],first)]);
+ assert.deepEqual(repeat.map(r=>r.status).sort(),[200,409]);
+ m=(await read(a)).match;assert.equal(m.turns,1);
+ while(m.winner===null){m=(await read(sessions[m.turn],moveBody(m,placementMove(m,()=>.3)))).match;}
+ const ends=await Promise.all(sessions.map(p=>read(p)));
+ for(const [seat,d] of ends.entries()){
+  assert.equal(d.status,'finished');assert.equal(d.stats.elo,m.ratings[seat].after);
+  assert.equal(d.stats.wins+d.stats.losses,4);assert.equal(d.stats.placements,3);
+  const profile=await f.call('/api/game?view=profile',sessions[seat]).then(r=>r.json());assert.deepEqual(profile.profile.arena,d.stats);
+ }
+ const winner=sessions[m.winner];await read(winner,{action:'dismiss',match:m.id});
+ assert.equal((await read(winner,{action:'join'})).status,'queued');
+ assert.equal((await read(sessions[1-m.winner])).match.id,m.id);
+ assert.equal((await read(winner,{action:'leave'})).status,'idle');
+ f.sqlite.close();
+});
+
+test('live matchmaking respects rating and squad strength, expires stale queues and settles missed turns once',async()=>{
+ const f=fixture(),a=await f.open('queue-a'),b=await f.open('queue-b'),c=await f.open('queue-c');
+ const arena=(p,body)=>f.call('/api/pvp',{...p,body}).then(r=>r.json());
+ for(const [p,elo] of [[a,300],[b,1250],[c,310]]){
+  await arena(p);f.sqlite.prepare('UPDATE game_pvp_players SET placements=3,elo=? WHERE player_id=?').run(elo,p.id);
+ }
+ assert.equal((await arena(a,{action:'join'})).status,'queued');assert.equal((await arena(b,{action:'join'})).status,'queued');
+ f.sqlite.prepare('UPDATE game_pvp_players SET strength=400 WHERE player_id=?').run(a.id);
+ assert.equal((await arena(c,{action:'join'})).status,'queued');
+ f.sqlite.prepare('UPDATE game_pvp_players SET seen_at=1 WHERE player_id=?').run(c.id);
+ assert.equal((await arena(c)).status,'idle');
+ f.sqlite.prepare('UPDATE game_pvp_players SET strength=(SELECT strength FROM game_pvp_players WHERE player_id=?) WHERE player_id=?').run(c.id,a.id);
+ const live=await arena(c,{action:'join'});assert.equal(live.status,'battle');assert.equal((await arena(b)).status,'queued');
+ f.sqlite.prepare('UPDATE game_pvp_matches SET deadline=0 WHERE id=?').run(live.match.id);
+ const results=await Promise.all([arena(a),arena(c)]);assert.ok(results.every(d=>d.status==='finished'&&d.match.reason==='Turn timer expired'));
+ assert.equal(results[0].stats.wins+results[1].stats.wins,1);
+ assert.equal(results[0].stats.losses+results[1].stats.losses,1);
+ f.sqlite.close();
 });

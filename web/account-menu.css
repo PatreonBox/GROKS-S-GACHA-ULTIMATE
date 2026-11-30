@@ -192,3 +192,6 @@
 }
 .player-profile-heading .profile-rank small{color:#d5c29e;font-size:.71rem;white-space:nowrap}
 .profile-rank b{font:800 1.25rem/1.2 Cond,Barlow,sans-serif}
+
+.audio-mix{display:grid;gap:.8rem;border:1px solid #49455b;border-radius:.65rem;padding:.8rem 1rem 1rem;margin:.6rem 0}
+.audio-mix legend{padding:0 .4rem;font-weight:700}.audio-mix label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.25rem .6rem}.audio-mix input{grid-column:1/-1;width:100%;accent-color:#92e9ab;cursor:pointer}.audio-mix output{font-variant-numeric:tabular-nums;color:#abedba}

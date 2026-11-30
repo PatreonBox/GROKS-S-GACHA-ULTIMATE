@@ -1,0 +1,107 @@
+import {statsFor} from './battle-engine.js';
+import {skillsFor} from './card-skills.js';
+import {ratingChange} from './pvp-ranks.js';
+
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+export const turnMs=45000;
+export function arenaCard(row,training,loan=false){
+ const stats=statsFor(row,training),kit=skillsFor(row);
+ const power=clamp(Math.log2(stats.maxHp/400),0,21);
+ const hp=Math.round(118+power*3.5+(stats.role==='Sentinel'?10:0));
+ const attack=Math.round(32+clamp(Math.log2(stats.attack/120),0,21)*.95+(stats.role==='Striker'?3:0));
+ return {id:row[0],name:row[1],difficulty:row[6],hp,maxHp:hp,attack,shield:0,loan,
+  basic:kit.basicName,special:kit.signatureName,school:kit.signature};
+}
+export const squadStrength=cards=>Math.round(cards.reduce((n,c)=>n+c.maxHp+3*c.attack,0)/cards.length);
+export function newDuel(sides,first){
+ return {sides:sides.map(side=>({...side,energy:1,cursor:0})),turn:first,turns:0,log:[],winner:null};
+}
+const survivors=side=>side.cards.filter(card=>card.hp>0);
+const vitality=side=>side.cards.reduce((n,c)=>n+c.hp/c.maxHp,0)/side.cards.length;
+export function duelResult(state,winner,reason){
+ state.winner=winner;state.reason=reason;
+ state.ratings=state.sides.map((side,i)=>{
+  const foe=state.sides[1-i];
+  const performance=(vitality(side)+1-vitality(foe))/2;
+  return ratingChange(side.elo,foe.elo,winner===i,performance,state.placement);
+ });
+ return state;
+}
+export function legalMove(state,move){
+ if(state.winner!==null||!move)return false;
+ const side=state.sides[state.turn];
+ if(move.kind==='guard')return true;
+ if(!['strike','signature'].includes(move.kind)||!Number.isInteger(move.target))return false;
+ return (move.kind!=='signature'||side.energy>=2)&&state.sides[1-state.turn].cards[move.target]?.hp>0;
+}
+function hit(card,amount){
+ const absorbed=Math.min(card.shield,amount);card.shield-=absorbed;
+ const damage=Math.min(card.hp,amount-absorbed);card.hp-=damage;
+ return damage;
+}
+function nextCard(side,from){
+ for(let i=1;i<=side.cards.length;i++){const index=(from+i)%side.cards.length;if(side.cards[index].hp>0)return index;}
+ return 0;
+}
+export function applyMove(state,move){
+ if(!legalMove(state,move))throw Error('Choose an available move and a surviving target.');
+ const i=state.turn,side=state.sides[i],foe=state.sides[1-i],actor=side.cards[side.cursor];
+ let line;
+ if(move.kind==='guard'){
+  actor.shield=Math.min(55,actor.shield+Math.round(actor.attack*.95));
+  side.energy=Math.min(4,side.energy+2);line=actor.name+' guarded and charged the squad.';
+ }else{
+  const target=foe.cards[move.target],special=move.kind==='signature';
+  let power=actor.attack*(special?1.78:1);
+  if(actor.weakened){power*=.72;actor.weakened=false;}
+  if(target.marked){power*=special&&actor.school==='lance'?1.45:1.2;target.marked=false;}
+  if(special&&actor.school==='surge'&&target.hp>target.maxHp*.70)power*=1.16;
+  if(special&&actor.school==='shatter')target.shield=Math.round(target.shield*.35);
+  const damage=hit(target,Math.round(power));
+  side.energy=clamp(side.energy+(special?-2:1),0,4);
+  if(special){
+   const weakest=survivors(side).reduce((a,b)=>a.hp/a.maxHp<=b.hp/b.maxHp?a:b);
+   switch(actor.school){
+    case 'chain': for(const other of foe.cards)if(other!==target&&other.hp>0)hit(other,Math.round(actor.attack*.18));break;
+    case 'siphon': weakest.hp=Math.min(weakest.maxHp,weakest.hp+Math.round(damage*.28));break;
+    case 'ward': weakest.shield=Math.min(55,weakest.shield+Math.round(actor.attack*.58));break;
+    case 'rupture': target.marked=true;break;
+    case 'vortex': target.weakened=true;break;
+   }
+  }
+  line=actor.name+' used '+(special?actor.special:actor.basic)+' on '+target.name+' · '+damage+' damage'+(target.hp?'':', knockout')+'.';
+ }
+ state.turns++;state.log=[...state.log.slice(-3),line];side.cursor=nextCard(side,side.cursor);
+ if(!survivors(foe).length)return duelResult(state,i,'Squad defeated');
+ if(state.turns>=100){
+  const a=vitality(state.sides[0]),b=vitality(state.sides[1]);
+  return duelResult(state,a===b?(state.tiebreak??0):Number(b>a),'Turn limit');
+ }
+ if(!foe.cards[foe.cursor].hp)foe.cursor=nextCard(foe,foe.cursor);
+ state.turn=1-i;
+ return state;
+}
+function choices(state){
+ const moves=[{kind:'guard'}];
+ state.sides[1-state.turn].cards.forEach((card,target)=>{
+  if(card.hp){moves.push({kind:'strike',target});if(state.sides[state.turn].energy>=2)moves.push({kind:'signature',target});}
+ });
+ return moves;
+}
+function evaluate(state,seat){
+ if(state.winner!==null)return state.winner===seat?1000:-1000;
+ const score=side=>side.cards.reduce((sum,c)=>sum+100*c.hp/c.maxHp+(c.hp?32:0)+.26*c.shield,0)+side.energy*5;
+ return score(state.sides[seat])-score(state.sides[1-seat]);
+}
+export function placementMove(state,random=Math.random){
+ const seat=state.turn;
+ let best,highest=-Infinity;
+ for(const move of choices(state)){
+  const next=applyMove(structuredClone(state),move);
+  const value=next.winner!==null?evaluate(next,seat):Math.min(...choices(next).map(reply=>
+   evaluate(applyMove(structuredClone(next),reply),seat)));
+  const score=value+random()*1.3;
+  if(score>highest){highest=score;best=move;}
+ }
+ return best;
+}

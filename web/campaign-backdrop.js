@@ -1,3 +1,4 @@
+import {musicVolume,onAudioLevels} from './audio-levels.js';
 const clipsByCaptain=new Map([
  [6508283,'retray'],
  [11280109,'dream-signal'],
@@ -59,7 +60,7 @@ export function createCampaignBackdrop({sound,coverSource}){
   video.loop=true;
   video.preload='auto';
   video.setAttribute('aria-hidden','true');
-  video.volume=volume;
+  video.volume=musicVolume(volume);
   const clip={video,src,blocked:false,failed:false,pending:false,released:false,attempt:0};
   video.addEventListener('playing',()=>clip.layer?.classList.add('footage-ready'));
   video.addEventListener('error',()=>{
@@ -172,6 +173,7 @@ export function createCampaignBackdrop({sound,coverSource}){
    cancelPreparation();
   }else play(clip);
  }
+ onAudioLevels(()=>{if(scene?.clip)scene.clip.video.volume=musicVolume(volume);if(prepared)prepared.video.volume=musicVolume(volume);});
  document.addEventListener('gdlb-game-sound',syncAudio);
  document.addEventListener('visibilitychange',syncVisibility);
  window.addEventListener('pagehide',()=>{

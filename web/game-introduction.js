@@ -23,7 +23,7 @@ export function createSectionGuides(trigger){
  function offer(){
   cancelAnimationFrame(frame);
   frame=requestAnimationFrame(()=>{
-   if(document.body.dataset.account==='ready'&&!document.documentElement.dataset.levelUpPending&&current&&!seenGuide(current))show();
+   if(document.body.dataset.account==='ready'&&!document.documentElement.dataset.levelUpPending&&current&&!sectionGuides[current].onDemand&&!seenGuide(current))show();
   });
  }
  function select(id){

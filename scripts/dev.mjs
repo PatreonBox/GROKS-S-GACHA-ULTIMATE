@@ -25,7 +25,7 @@ http.createServer(async(req,res)=>{
  try{
   const host=req.headers.host||('127.0.0.1:'+port);
   const u=new URL(req.url,'http://'+host);
-  if(['/api/game','/api/game/transfer','/api/players','/api/trades','/api/admin/players'].includes(u.pathname)){
+  if(['/api/game','/api/game/transfer','/api/players','/api/pvp','/api/trades','/api/admin/players'].includes(u.pathname)){
    const chunks=[];let size=0;
    for await(const chunk of req){
     size+=chunk.length;

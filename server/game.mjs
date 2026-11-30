@@ -6,7 +6,7 @@ import {campaignStages,stageCleared} from '../web/campaign.js';
 import {mineEarnings,settleMine} from '../web/mine-economy.js';
 import {createMergePlanner,gemTenths} from '../web/card-economy.js';
 import {applySaveTransfer,prepareSaveTransfer} from './save-transfer.mjs';
-import {collectionPower,powerIsCurrent,playerRank,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
+import {collectionPower,powerIsCurrent,playerPosition,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
 import {maxPlayerLevel,playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {featureLevel} from '../web/level-access.js';
 import {tradeLevelNotice} from '../web/trade-rules.js';
@@ -16,6 +16,7 @@ import {impossibleCover} from '../web/impossible-cards.js';
 import {bestCardShowcase,kingdomShowcase} from './player-showcases.mjs';
 import {GameRequestError,one,reject,uuid} from './game-http.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
+import {pvpArena,arenaStats} from './pvp-arena.mjs';
 import {trading} from './trading.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
@@ -140,17 +141,18 @@ async function collectionCounts(db,playerId,collectibleIds){
  return {unique,copies,collectible:collectibleIds.size};
 }
 
-function canShowProfile(record,saved,adminOwner){
+function canShowProfile(record,saved,adminOwner,testRankingOwners){
+ if(testRankingOwners)return saved&&!record.banned_at&&testRankingOwners.includes(record.owner);
  return saved&&!record.banned_at&&!record.leaderboard_excluded&&record.owner!==adminOwner&&!saved.legacyTransfer;
 }
 
-async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownRank,rankHidden}){
+async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners}){
  const wallet=normalizeWallet(JSON.parse(record.wallet));
  const counts=await collectionCounts(db,record.player_id,collectibleIds);
- const privateRank=Boolean(admin||record.leaderboard_excluded||wallet.legacyTransfer);
- const rank=rankHidden||privateRank?null:knownRank??await playerRank(db,{adminOwner,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
+ const privateRank=!testRankingOwners?.includes(record.owner)&&Boolean(admin||record.leaderboard_excluded||wallet.legacyTransfer);
+ const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  return {coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,
-  level:playerProgress(wallet.playerXp).level,rank,privateRank,...(rankHidden?{rankHidden:true}:{}),
+  level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
   power:powerIsCurrent(record)?record.collection_power:collectionPower(await inventory(db,record.player_id),wallet),
   campaignTotal:campaignStages.length,
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
@@ -452,7 +454,7 @@ export function gameRoutes(readJson,hasArt){
     if(initial)return json({...account,banned:true,error:banMessage});
     reject(banMessage,403,{banned:true});
    }
-   if(env.playerLeaderboardHidden&&url.pathname==='/api/players'){
+   if(env.playerLeaderboardHidden&&!env.testRankingOwners&&url.pathname==='/api/players'){
     if(request.method==='GET'&&!url.searchParams.has('player'))return json({rows:[],playerLeaderboardHidden:true,canPost:false});
     reject('Player rankings are temporarily hidden.',404);
    }
@@ -477,6 +479,11 @@ export function gameRoutes(readJson,hasArt){
     const record=await profile(db,session.owner,false);
     return json(await playerModeration(db,record,url,request.method==='POST'?await readBody(request,4096):null));
    }
+   if(url.pathname==='/api/pvp'){
+    if(!owner)reject('Sign in to play multiplayer.',401);
+    const record=await profile(db,owner,false);
+    return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool}));
+   }
    if(url.pathname==='/api/trades'){
     const record=await profile(db,session.owner,false);
     return json(await trading(db,record,url,request.method==='POST'?await readBody(request,16000):null,
@@ -487,12 +494,12 @@ export function gameRoutes(readJson,hasArt){
     if(target!==null&&request.method==='GET'){
      if(!uuid.test(target))reject('This player profile is unavailable.',404);
      const viewer=await profile(db,session.owner,false);
-     const options={adminOwner,discordOnly:Number(requiresSignIn),playerId:viewer?.player_id||'',inventory};
+     const options={adminOwner,testRankingOwners:env.testRankingOwners,discordOnly:Number(requiresSignIn),playerId:viewer?.player_id||'',inventory};
      const player=await rankedPlayer(db,options,target);
      if(!player)reject('This player profile is unavailable.',404);
      const record=await one(db,'SELECT wallet,player_id,owner,banned_at,leaderboard_excluded,collection_power,power_version FROM game_profiles WHERE player_id=?',target);
      const saved=record&&JSON.parse(record.wallet);
-     if(!canShowProfile(record,saved,adminOwner))reject('This player profile is unavailable.',404);
+     if(!canShowProfile(record,saved,adminOwner,env.testRankingOwners))reject('This player profile is unavailable.',404);
      if(saved.profileHidden&&!player.mine)reject('This player keeps their profile private.',403);
      const shareKingdom=(player.mine||saved.shareKingdom!==false)&&playerProgress(saved.playerXp).level>=featureLevel('kingdom');
      const shareBestCard=player.mine||saved.shareBestCard!==false;
@@ -504,10 +511,10 @@ export function gameRoutes(readJson,hasArt){
       if(!shareBestCard)reject('This best card showcase is unavailable.',404);
       return json({bestCard:bestCardShowcase(await inventory(db,target),saved)});
      }
-     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownRank:player.place});
+     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player});
      return json({player,stats,showcases:{kingdom:shareKingdom,bestCard:shareBestCard&&stats.copies>0}});
     }
-    return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading');
+    return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading',env.testRankingOwners);
    }
    if(isTransfer)return json({...await transferSave(db,session,await readBody(request,maxTransferBody),getPool),...account});
    if(request.method==='POST'){
@@ -546,7 +553,7 @@ export function gameRoutes(readJson,hasArt){
    }
    if(view==='gacha-activity')return json({activity:await gachaActivity(db,record)});
    if(view==='profile')return json({profile:await profileStats(db,record,await getCollectibleIds(),{
-    adminOwner,discordOnly:requiresSignIn,admin,rankHidden:env.playerLeaderboardHidden
+    adminOwner,discordOnly:requiresSignIn,admin,testRankingOwners:env.testRankingOwners,rankHidden:env.playerLeaderboardHidden&&!env.testRankingOwners
    })});
    reject('Unknown save view.');
   }catch(error){
@@ -557,11 +564,11 @@ export function gameRoutes(readJson,hasArt){
  };
 }
 
-async function standings(request,db,session,accountSignIn,adminOwner,discordOnly,trading){
+async function standings(request,db,session,accountSignIn,adminOwner,discordOnly,trading,testRankingOwners){
  const record=await profile(db,session.owner,false);
  const wallet=record&&JSON.parse(record.wallet);
- const legacyProgress=Boolean(wallet?.legacyTransfer);
- const privateProfile=Boolean(record?.leaderboard_excluded||(adminOwner&&session.owner===adminOwner));
+ const legacyProgress=!testRankingOwners&&Boolean(wallet?.legacyTransfer);
+ const privateProfile=!testRankingOwners&&Boolean(record?.leaderboard_excluded||(adminOwner&&session.owner===adminOwner));
  const canPost=Boolean(record&&!privateProfile&&!legacyProgress&&(session.signedIn||!accountSignIn));
  if(trading){
   const level=featureLevel('trading');
@@ -583,6 +590,9 @@ async function standings(request,db,session,accountSignIn,adminOwner,discordOnly
    score=excluded.score,posted_at=CASE WHEN excluded.score>game_scores.score THEN excluded.posted_at ELSE game_scores.posted_at END
    WHERE excluded.score>=game_scores.score`).bind(record.player_id,alias.trim(),best.tier,best.survivors,best.turns,best.score,Date.now(),record.player_id).run();
  }
- const rows=await playerStandings(db,{adminOwner,discordOnly:Number(discordOnly),playerId:record?.player_id||'',inventory});
- return json({rows,signedIn:session.signedIn,canPost,legacyProgress,privateProfile});
+ let page=Math.max(0,Math.min(100000,parseInt(new URL(request.url).searchParams.get('page'),10)||0));
+ const options={adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record?.player_id||'',inventory};
+ let rows=await playerStandings(db,{...options,page});
+ if(page&&!rows.length){page=0;rows=await playerStandings(db,options);}
+ return json({rows,page,population:rows[0]?.population||0,signedIn:session.signedIn,canPost,legacyProgress,privateProfile});
 }

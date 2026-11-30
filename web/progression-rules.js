@@ -8,10 +8,10 @@ import {awardPlayerXp} from './player-progression.js';
 import {keyLimit,releaseAchievementKeys} from './demon-keys.js';
 import {remixCatalog} from './remixes.js';
 import {difficulties} from './drop-access.js';
-import {discoveryTotals} from './data/discovery-index.js';
+import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
-export const achievementVersion=5;
+export const achievementVersion=6;
 const medalMaterials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
 export const achievementMaterial=(stage,total)=>medalMaterials[Math.max(0,5-total)+stage-1];
 export const achievementChallenge=stage=>stage.challenge??stage.difficulty;
@@ -29,7 +29,7 @@ function achievement({id,group,name,stat,symbol,color,href,icon},boost,targets,d
   const difficulty=challenge.endsWith(' Demon')?'Demon':challenge;
   return {
    id:i+1===legacyStage?id:id+':'+(i+1),stage:i+1,goal,difficulty,challenge,xp:achievementXp[difficulty],keys:achievementKeys[difficulty],
-   boost:{key:boost,percent:boostPercents[difficultyNames.indexOf(difficulty)]},description:describe(goal,i)
+   boost:{key:boost,percent:boostPercents[difficultyNames.indexOf(difficulty)]},description:describe(goal,i),...(targets[i][2]?{material:targets[i][2]}:{}),...(targets[i][3]?{info:targets[i][3]}:{})
   };
  });
  const last=stages.at(-1);
@@ -114,8 +114,11 @@ export const achievements=[
  track('Cards','trade-first','A Fair Exchange','trades',[[1,'Normal'],[5,'Hard'],[15,'Harder']],
   goal=>'Complete '+n(goal)+' player '+plural(goal,'trade')+'.',{legacyStage:1,href:'#trading',symbol:'exchange'}),
 
- track('Cards','binder-milestones','Room in the Binder','unique',[[25,'Normal'],[125,'Hard'],[500,'Easy Demon'],[1_000,'Medium Demon']],
-  goal=>'Discover '+n(goal)+' different cards.',{symbol:'badgeBinder',legacyStage:3}),
+ track('Cards','binder-milestones','Room in the Binder','indexed',[
+  [25,'Normal','Brass'],[125,'Hard','Bronze'],[500,'Easy Demon','Silver'],[1_000,'Medium Demon','Gold'],
+  [Math.ceil(collectibleTotal*.35),'Hard Demon','Platinum'],[Math.ceil(collectibleTotal*.70),'Insane Demon','Diamond'],
+  [collectibleTotal,'Extreme Demon','Radiant','The person who achieved this will get a special prize']],
+  goal=>goal===collectibleTotal?'Discover every card in the Card Index, including every Impossible card.':'Discover '+n(goal)+' different cards.',{symbol:'badgeBinder',legacyStage:3}),
  track('Cards','demon-binder','Demon Index','demons',[[5,'Hard'],[30,'Harder'],[120,'Easy Demon']],
   goal=>'Discover '+n(goal)+' different Demon cards.',{boost:'battle',icon:'/assets/faces/demon.webp'}),
  track('Cards','holo-binder','Through the Foil','holos',[[1,'Normal'],[15,'Harder'],[60,'Insane']],
@@ -259,18 +262,18 @@ export function achievementCount(definition,progress){
 
 function updateCollection(state,records,discoveryDifficulties){
  const byDifficulty=Array(firstCards.length).fill(0);
- let unique=0,demons=0,holos=0,antimatter=0,index=0;
+ let indexed=0,unique=0,demons=0,holos=0,antimatter=0,index=0;
  for(const card of records){
   if(!Array.isArray(card?.row))continue;
   const tier=discoveryDifficulties.get(card.id);
   unique++;
-  if(tier!==undefined)byDifficulty[tier]++;
+  if(tier!==undefined){indexed++;if(tier<byDifficulty.length)byDifficulty[tier]++;}
   if(difficulties.indexOf(card.row[6])>=6)demons++;
   if(card.everHolo||card.holoCopies>0)holos++;
   if(card.everAntimatter||card.antimatterCopies>0)antimatter++;
   if(card.indexReward!==undefined)index++;
  }
- Object.assign(state,{byDifficulty,unique,demons,holos,antimatter,index});
+ Object.assign(state,{byDifficulty,indexed,unique,demons,holos,antimatter,index});
 }
 
 export function updateAchievements(wallet,{records,changes,discoveryDifficulties,wins=0,traded=0,train=false,trained=0,events={},visitors,deferDemonKeys=Boolean(wallet.pending)}={},now=Date.now()){

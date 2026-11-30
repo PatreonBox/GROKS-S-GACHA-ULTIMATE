@@ -1,3 +1,4 @@
+import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico} from './icons.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
@@ -81,12 +82,13 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const icon=arcadeCubePortrait(avatar),sprite=createTidalWaveSprite(avatar),waveStyle={skin:avatar,scale:1};
  let phase='buffering',run=newTidalWave(),trace=[],trail=[],token,frame=null,recordingUrl;
- let quiet=false,closed=false,held=false;
+ let primingAudio=false,quiet=false,closed=false,held=false;
  let burstAt=-Infinity,lastPaintedTime=0,lastInputTime=0,nextSync=0;
  let playClock=createTidalRunClock();
  const trailPoint=(x,y)=>keepWavePoint(trail,x,y,tidalX);
  function syncAudio(){
   video.muted=quiet||!sound.enabled;
+  video.volume=primingAudio?0:musicVolume(1);
   audio.innerHTML=ico(video.muted?'muted':'volume');
   audio.setAttribute('aria-pressed',String(!video.muted));
  }
@@ -258,7 +260,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   if(video.error)video.load();
   video.currentTime=0;video.playbackRate=1;
   // Ask for playback on the Start gesture. Wait for the verified attempt before advancing the course.
-  video.volume=0;
+  primingAudio=true;video.volume=0;
   const priming=video.play().then(()=>{
    video.pause();
    if(!closed)video.currentTime=0;
@@ -272,7 +274,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    if(!closed&&phase==='loading'){
     video.pause();show('ready',error.message);
    }
-  }finally{video.volume=1;}
+  }finally{primingAudio=false;syncAudio();}
  }
  function visibilityChanged(){
   if(!document.hidden)return;
@@ -297,13 +299,14 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  dialog.querySelector('[data-tidal-close]').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
   closed=true;stopFrame();input.dispose();
-  document.removeEventListener('gdlb-game-sound',syncAudio);
+  unwatchVolume();document.removeEventListener('gdlb-game-sound',syncAudio);
   document.removeEventListener('visibilitychange',visibilityChanged);
   video.pause();video.removeAttribute('src');video.load();dialog.remove();
   if(recordingUrl)URL.revokeObjectURL(recordingUrl);
   sound.stop();
   sound.playGameReady('gdQuit',{level:.65},()=>document.body.dataset.account!=='locked');
  },{once:true});
+ const unwatchVolume=onAudioLevels(syncAudio);
  document.addEventListener('gdlb-game-sound',syncAudio);
  document.addEventListener('visibilitychange',visibilityChanged);
  icon.addEventListener('load',()=>{if(!closed&&phase!=='running')paint();},{once:true});

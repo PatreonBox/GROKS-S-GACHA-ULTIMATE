@@ -21,9 +21,13 @@ const visibility=`
  p.banned_at IS NULL AND p.leaderboard_excluded=0 AND p.owner<>? AND (?=0 OR p.owner LIKE 'discord:%')
  AND json_extract(p.wallet,'$.legacyTransfer.id') IS NULL`;
 
-async function fillPlayerPower(db,adminOwner,discordOnly,inventory){
+function rankScope({adminOwner,discordOnly,testRankingOwners}){
+ return testRankingOwners?{where:'p.banned_at IS NULL AND p.owner IN (SELECT value FROM json_each(?))',args:[JSON.stringify(testRankingOwners)]}:
+  {where:visibility,args:[adminOwner,discordOnly]};
+}
+async function fillPlayerPower(db,{where,args},inventory){
  const {results:players}=await db.prepare(`SELECT p.player_id,p.revision,p.wallet FROM game_profiles p
-  WHERE ${visibility} AND (p.collection_power IS NULL OR p.power_version<>?)`).bind(adminOwner,discordOnly,rankingVersion).all();
+  WHERE ${where} AND (p.collection_power IS NULL OR p.power_version<>?)`).bind(...args,rankingVersion).all();
  for(let i=0;i<players.length;i+=24){
   const changes=await Promise.all(players.slice(i,i+24).map(async row=>{
    const wallet=JSON.parse(row.wallet);
@@ -40,29 +44,30 @@ export function discordAvatar(row){
  return 'https://cdn.discordapp.com/embed/avatars/'+(row.default_avatar_index??Number((BigInt(row.discord_id)>>22n)%6n))+'.png';
 }
 
-const rankingsQuery=`WITH ranked AS (
+const rankingsQuery=(where,testing)=>`WITH ranked AS (
   SELECT p.player_id,p.collection_power AS power,p.ranking_xp AS xp,
-   COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias,'Player ' || substr(p.player_id,-4)) AS alias,
+   COALESCE(${testing?"NULLIF(d.username,''),":''}NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias,'Player ' || substr(p.player_id,-4)) AS alias,
    d.discord_id,d.avatar_hash,d.default_avatar_index,json_extract(p.wallet,'$.profileHidden') AS profile_hidden,
-   ROW_NUMBER() OVER (ORDER BY p.collection_power DESC,p.ranking_xp DESC,p.player_id) AS place
+   COUNT(*) OVER() AS population,ROW_NUMBER() OVER (ORDER BY p.collection_power DESC,p.ranking_xp DESC,p.player_id) AS place
   FROM game_profiles p
   LEFT JOIN game_discord_profiles d ON p.owner='discord:' || d.discord_id
   LEFT JOIN game_scores s ON p.player_id=s.player_id
-  WHERE ${visibility} AND p.power_version=?
+  WHERE ${where} AND p.power_version=?
     AND (p.collection_power>0 OR p.ranking_xp>0 OR s.alias IS NOT NULL OR d.discord_id IS NOT NULL)
  )`;
 
-async function selectRanked(db,{adminOwner,discordOnly,inventory},query,...args){
- await fillPlayerPower(db,adminOwner,discordOnly,inventory);
- const {results}=await db.prepare(rankingsQuery+query).bind(adminOwner,discordOnly,rankingVersion,...args).all();
+async function selectRanked(db,options,query,...args){
+ const scope=rankScope(options);
+ await fillPlayerPower(db,scope,options.inventory);
+ const {results}=await db.prepare(rankingsQuery(scope.where,Boolean(options.testRankingOwners))+query).bind(...scope.args,rankingVersion,...args).all();
  return results;
 }
-const rankedRow=row=>({id:row.player_id,place:row.place,alias:row.alias,level:playerProgress(row.xp).level,power:row.power,
+const rankedRow=row=>({id:row.player_id,place:row.place,population:row.population,alias:row.alias,level:playerProgress(row.xp).level,power:row.power,
  avatar:discordAvatar(row),mine:Boolean(row.mine),profileHidden:Boolean(row.profile_hidden)});
 
-export async function playerRank(db,options){
- const results=await selectRanked(db,options,' SELECT place FROM ranked WHERE player_id=?',options.playerId);
- return results[0]?.place??null;
+export async function playerPosition(db,options){
+ const results=await selectRanked(db,options,' SELECT place,population FROM ranked WHERE player_id=?',options.playerId);
+ return results[0]??null;
 }
 
 export async function rankedPlayer(db,options,target){
@@ -71,6 +76,7 @@ export async function rankedPlayer(db,options,target){
 }
 
 export async function playerStandings(db,options){
- const rows=await selectRanked(db,options,' SELECT *,player_id=? AS mine FROM ranked WHERE place<=50 OR player_id=? ORDER BY place',options.playerId,options.playerId);
+ const first=1+50*(options.page||0);
+ const rows=await selectRanked(db,options,' SELECT *,player_id=? AS mine FROM ranked WHERE place BETWEEN ? AND ? OR (?=1 AND player_id=?) ORDER BY place',options.playerId,first,first+49,first,options.playerId);
  return rows.map(rankedRow);
 }

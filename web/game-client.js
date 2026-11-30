@@ -103,6 +103,12 @@ async function submit(url,body) {
  }
 }
 
+export async function arenaRequest(body){
+ await gameSession();
+ return body?exchange('/api/pvp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)}):
+  exchange('/api/pvp',{signal:AbortSignal.timeout(12000)});
+}
+
 function queue(run) {
  const pending=ordered.then(run);
  ordered=pending.catch(()=>{});

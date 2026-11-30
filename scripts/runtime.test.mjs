@@ -9,6 +9,8 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {createDiscordAuth,officialGuildId} from '../server/discord.mjs';
+import {privateTesters} from '../server/private-testers.mjs';
+import {audioPercent,musicVolume,onAudioLevels,setAudioPercent} from '../web/audio-levels.js';
 import {createBugReports} from '../server/bug-reports.mjs';
 import {openGameDatabase} from '../server/sqlite.mjs';
 import {cardCategories,createCardPool} from '../web/pack-engine.js';
@@ -692,7 +694,7 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
   insert.run(player_id,6508283,JSON.stringify({copies:0}));
   const stats=request('/api/game?view=profile',sessionCookie);
   assert.deepEqual((await (await worker.fetch(stats,configure(stats))).json()).profile,
-   {coins:150,gems:10,unique:2,copies:3,level:0,rank:1,privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:30});
+   {coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:30});
   assert.equal((await (await game(sessionCookie)).json()).wallet.coins,150);
   for(let i=0;i<2;i++){
    const guide=new Request(to('/api/game'),{method:'POST',headers:{Cookie:sessionCookie,
@@ -1494,4 +1496,43 @@ test('Trade search supports exact Discord IDs and hides each unowned Impossible 
  assert.deepEqual((await f.read(player,'collection',{id:partner.id,side:'get'})).cards.map(card=>card.id),[one[0]]);
  await f.read(player,'quotes',{id:one[0]});
  await f.read(player,'quotes',{id:two[0]},404);
+});
+
+test('private tester seats bind to verified Discord identities and rankings show only saved invitees',async()=>{
+ const {sqlite,DB}=openGameDatabase(':memory:');
+ const owner='111111111111111111',tester='222222222222222222',other='333333333333333333';
+ const allowed=privateTesters(sqlite,'bestofthanos');
+ try{
+  assert.equal(allowed.verify(other,'another_handle'),false);
+  assert.equal(allowed.verify(tester,'bestofthanos'),true);
+  assert.equal(allowed.verify(other,'bestofthanos'),false);
+  assert.equal(allowed.verify(tester,'renamed'),true);
+  let number=0;
+  for(const [id,name] of [[owner,'groksy'],[tester,'bestofthanos'],[other,'outside']]){
+   sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name,default_avatar_index) VALUES(?,?,?,0)').run(id,name,'Display Name');
+   sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at,leaderboard_excluded) VALUES(?,?,?,?,?)')
+    .run(crypto.randomUUID(),'discord:'+id,JSON.stringify(newWallet()),1,Number(number++===0));
+  }
+  const env={DB,adminDiscordId:owner,discordUser:tester,discordEnabled:true,guestOnly:true,playerLeaderboardHidden:true,testRankingOwners:allowed.owners(owner)};
+  const get=path=>worker.fetch(new Request('https://game.example'+path),env);
+  const {rows}=await (await get('/api/players')).json();
+  assert.deepEqual(rows.map(row=>row.alias).sort(),['bestofthanos','groksy']);assert.ok(rows.every(row=>row.population===2));
+  const native=await (await get('/api/game')).json();assert.equal(native.admin,undefined);
+  assert.equal((await get('/api/admin/players')).status,403);
+  const ownerRow=rows.find(r=>r.alias==='groksy');assert.equal((await get('/api/players?player='+ownerRow.id)).status,200);
+  sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.profileHidden',1) WHERE owner=?").run('discord:'+owner);
+  assert.equal((await get('/api/players?player='+ownerRow.id)).status,403);
+ }finally{sqlite.close();}
+});
+
+test('music and sound effects can be adjusted independently all the way to silence',()=>{
+ const original=[audioPercent('music'),audioPercent('sfx')];let events=0;
+ const stop=onAudioLevels(()=>events++);
+ try{
+  setAudioPercent('sfx',25);setAudioPercent('music',0);
+  assert.equal(musicVolume(.75),0);assert.equal(audioPercent('sfx'),25);
+  setAudioPercent('music',40);assert.equal(musicVolume(.75),.30);
+  setAudioPercent('sfx',0);assert.equal(audioPercent('music'),40);
+  setAudioPercent('music',101);assert.equal(audioPercent('music'),40);assert.ok(events>=4);
+ }finally{stop();setAudioPercent('music',original[0]);setAudioPercent('sfx',original[1]);}
 });

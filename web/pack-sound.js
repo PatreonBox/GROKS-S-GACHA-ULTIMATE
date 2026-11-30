@@ -2,6 +2,7 @@ import {campaignAttackClips} from './campaign-attack-sound.js';
 import {combatSupportClips} from './combat-support-sounds.js';
 import {combatReactionClips} from './combat-reaction-sounds.js';
 import {startRareScore} from './rare-scores.js';
+import {audioPercent,onAudioLevels} from './audio-levels.js';
 import {synthCue} from './tactical-audio.js';
 import {packCues} from './pack-cues.js';
 import {cardRarities} from './card-rarity.js';
@@ -118,6 +119,17 @@ const limits={menu:1,pack:1,paper:2,land:2,cardFace:1,gachaResult:1,accent:2,bon
 
 export function createPackSound(){
  let enabled=true,ctx=null,master=null,buffer=null,bytes=null,decoding=null,resuming=null;
+ const buses={};
+ function setBusLevels(){
+  for(const [channel,bus] of Object.entries(buses)){
+   const target=audioPercent(channel)/100,param=bus.gain,now=ctx.currentTime;
+   if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(now);
+   else if(param.cancelScheduledValues){param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);}
+   if(param.linearRampToValueAtTime)param.linearRampToValueAtTime(target,now+.015);
+   else param.value=target;
+  }
+ }
+ onAudioLevels(setBusLevels);
  const gameBuffers=new Map(),gameLoading=new Map(),gameFiles=new Map();
  let stopRare=null,chestVersion=0,audioEpoch=0;
  let cardFaceTimer,cardFaceVersion=0;
@@ -143,6 +155,11 @@ export function createPackSound(){
     master.threshold.value=-12;master.knee.value=10;master.ratio.value=3.5;
     master.attack.value=.003;master.release.value=.085;
     master.connect(ctx.destination);
+    for(const channel of ['sfx','music']){
+     const bus=ctx.createGain();
+     bus.gain.value=audioPercent(channel)/100;
+     bus.connect(master);buses[channel]=bus;
+    }
    }
    if(ctx.state!=='running'&&!resuming)resuming=ctx.resume().catch(()=>{}).finally(()=>{resuming=null});
    preload();
@@ -169,7 +186,7 @@ export function createPackSound(){
  }
  function score(tier,impact,duration){
   stopScore();
-  if(enabled&&ctx&&!document.hidden)stopRare=startRareScore(ctx,master,tier,impact,duration);
+  if(enabled&&ctx&&!document.hidden)stopRare=startRareScore(ctx,buses.music,tier,impact,duration);
  }
  function silence(keepPageCues=false){
   stopScore();
@@ -200,8 +217,9 @@ export function createPackSound(){
   source.connect(gain);
   if(duck)gain.connect(duck);
   const output=duck||gain;
-  if(stereo){stereo.pan.value=pan;output.connect(stereo);stereo.connect(master)}
-  else output.connect(master);
+  const bus=['levelMusic','rareMusic','rareBed','chest'].includes(lane)?buses.music:buses.sfx;
+  if(stereo){stereo.pan.value=pan;output.connect(stereo);stereo.connect(bus)}
+  else output.connect(bus);
   const voice={source,gain,lane,duck,stopping:false};
   voices.add(voice);
   source.onended=()=>{voices.delete(voice);source.disconnect();gain.disconnect();duck?.disconnect();stereo?.disconnect()};
@@ -453,7 +471,7 @@ export function createPackSound(){
   cueSerial++;
   if(!Object.hasOwn(cues,name)){
    if(synths.size>=8){const first=synths.values().next().value;first.stop();synths.delete(first)}
-   const voice=synthCue(ctx,master,name,{rate,pan,level,seed,onended:()=>synths.delete(voice)});
+   const voice=synthCue(ctx,buses.sfx,name,{rate,pan,level,seed,onended:()=>synths.delete(voice)});
    if(voice)synths.add(voice);return;
   }
   const at=performance.now();

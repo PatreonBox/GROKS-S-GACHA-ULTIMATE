@@ -95,7 +95,7 @@ button.full-card:enabled:hover{border-color:white;box-shadow:0 0 0 1px #ffffff80
 .damage-tag{position:absolute;pointer-events:none;z-index:12;top:36%;left:50%;font:800 clamp(19px,2.4vw,34px)/1 Cond,sans-serif;color:#fff;background:#5c2430;border:1px solid #ffb69d;padding:2px 5px;white-space:nowrap;border-radius:4px;animation:bt-pop .65s ease both;font-style:normal}.damage-tag.repair{background:#134335;border-color:#9affce}.damage-tag.payout{top:57%;color:#fff2a9;background:#4c3c1e}
 .sound-replay{margin-top:4px;color:var(--foil);font-size:13px;display:inline-flex;align-items:center;gap:5px}.sound-replay svg{width:16px;height:16px}
 .battle-navigation{
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;
  width:min(100%,1080px);margin-bottom:clamp(12px,2vw,21px);padding:4px;
  border:1px solid #3a4051;border-radius:11px;background:#171922;
 }
@@ -152,7 +152,6 @@ button.full-card:enabled:hover{border-color:white;box-shadow:0 0 0 1px #ffffff80
   grid-column:span 2;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;
   min-height:58px;gap:3px;padding:6px 3px;font-size:13px;text-align:center;
  }
- .battle-mode-link:nth-child(n+4){grid-column:span 3}
  .battle-mode-link>svg{width:15px;height:15px}
 }
 @media(max-width:500px){

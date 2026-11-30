@@ -7,6 +7,7 @@ import {pipeline} from 'node:stream/promises';
 import worker from '../dist/server/index.js';
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
+import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
 
 const port=Number(process.env.PORT||8080);
@@ -29,8 +30,9 @@ const {DB,sqlite}=openGameDatabase(join(directory,'gd-lvl-battles.sqlite'));
 const adminDiscordId=process.env.GAME_ADMIN_DISCORD_ID||'';
 const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
+const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
- ownerOnlyDiscordId:ownerOnly?adminDiscordId:null});
+ ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
 const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
@@ -42,7 +44,7 @@ const privatePage=`<!doctype html>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101019;color:#f2eaff;font:1rem/1.5 system-ui,sans-serif}
 main{width:min(25rem,calc(100% - 5rem));padding:2rem;border:1px solid #3e3452;border-radius:1rem;background:#1c1828}
 h1{margin:0;font-size:1.6rem}p{margin:0 0 1.25rem;color:#d9cbe9}a{display:inline-block;padding:.65rem 1rem;border-radius:.45rem;background:#c4a2ff;color:#170e26;font-weight:700}a:focus-visible{outline:2px solid #fff;outline-offset:3px}
-</style></head><body><main><h1>GD Kingdom</h1><p>${privateMessage}</p><a href="/signin-with-discord">Owner sign-in with Discord</a></main></body></html>`;
+</style></head><body><main><h1>GD Kingdom</h1><p>${privateMessage}</p><a href="/signin-with-discord">${testers.enabled?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a></main></body></html>`;
 
 function privateResponse(request,url,account){
  const status=account?403:401;
@@ -70,7 +72,7 @@ const server=http.createServer(async(req,res)=>{
   const request=new Request(url,{method:req.method,headers,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
   const account=discord?.account(request);
   const discordEntry=discord&&request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname);
-  const denied=ownerOnly&&!discordEntry&&(!account||account.id!==adminDiscordId);
+  const denied=ownerOnly&&!discordEntry&&(!account||account.id!==adminDiscordId&&!testers.allowed(account.id));
   const botProfile=url.pathname==='/api/discord/profile';
   if(botProfile&&!denied){
    const authorization=Buffer.from(request.headers.get('authorization')||'');
@@ -84,6 +86,7 @@ const server=http.createServer(async(req,res)=>{
   }
   const response=denied?privateResponse(request,url,account):await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
+   testRankingOwners:ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.owners(adminDiscordId):undefined,
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });
