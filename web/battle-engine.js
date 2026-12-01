@@ -1,5 +1,5 @@
 import {addCardXP,cardGrowth} from './card-growth.js';
-import {difficulties} from './pack-engine.js';
+import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
 
 import {stageFor,settleCampaignClear,campaignBounty} from './campaign.js';
@@ -17,6 +17,7 @@ export const arenas=[
  [4000,8000],[14000,26000],[30000,50000],[120000,200000],[400000,3200000]
 ];
 export const combatStatsVersion=2;
+export const combatPower=stats=>stats.maxHp+3*stats.attack;
 export function arenaPlayerXp(battle){
  if(!battle)return 0;
  const {tier,kills,status,campaignReceipt}=battle;

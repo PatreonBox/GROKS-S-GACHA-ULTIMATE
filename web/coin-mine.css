@@ -66,10 +66,6 @@
  transition:opacity .31s ease,transform .31s ease;
 }
 .mine-increment.counting{opacity:1;transform:translate(-50%,0);transition-duration:.12s}
-.mine-away{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 12px;border:1px solid #6a8365;border-radius:8px;background:#1d302d;color:#cbffcf}
-.mine-away[hidden]{display:none}
-.mine-away button{margin-left:auto;display:grid;place-items:center;width:30px;height:30px;background:transparent;color:#e1f6df}
-.mine-away button svg{width:17px}
 .mine-goal{
  display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1fr);align-items:center;gap:14px 30px;margin-top:14px;
  padding:clamp(13px,2.5vw,22px);border:1px solid #635047;border-radius:10px;background:linear-gradient(113deg,#2b2529,#1f1e2d);
@@ -210,3 +206,18 @@
  .mine-node-label{width:max-content;max-width:67px;white-space:normal;line-height:1.1;font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){.mine-cursors img,.mine-node-unlock::after{animation:none}.mine-node-icon,.mine-increment,.mine-machine button,.mine-inspector button{transition:none}}
+
+.afk-entry{width:100%;text-align:left;cursor:pointer}
+.afk-entry .daily-emblem,.afk-head>img{background:#30281e;border-color:#a27d415b}
+.afk-entry .daily-emblem img,.afk-head>img{width:40px;height:40px;object-fit:contain}
+dialog.afk-dialog{width:min(560px,94vw);max-height:90dvh;overflow:auto;padding:clamp(15px,3vw,26px);color:#f7f3ea;background:linear-gradient(145deg,#262634,#151b28);border:1px solid #a98959;border-radius:17px}
+.afk-dialog::backdrop{background:#080a13cd}
+.afk-head,.afk-summary,.afk-footer,.afk-machines li,.afk-machines span{display:flex;align-items:center;gap:12px}
+.afk-head{align-items:flex-start}.afk-head>img{padding:5px;border-radius:9px}.afk-head>button{margin-inline-start:auto;flex:none}
+.afk-head h2{margin:0;font:800 clamp(28px,5vw,40px)/1 Cond,sans-serif}.afk-head p{margin:6px 0 0;color:#c8c2b5}
+.afk-summary{margin:18px 0;justify-content:space-between;border-block:1px solid #ffffff24;padding:14px 0;flex-wrap:wrap}
+.afk-summary small,.afk-machines small{display:block;color:#cec6b5}.afk-summary strong{display:flex;align-items:center;gap:7px;color:#ffda83;font:800 33px/1.15 Cond,sans-serif}.afk-summary .gd-coin{width:24px;height:24px}.afk-summary b{font-size:20px}
+.afk-machines{padding:0;list-style:none;display:grid;gap:10px}
+.afk-machines li{padding:10px;border:1px solid #ffffff1c;background:#18202d;border-radius:8px}.afk-machines li>img{width:36px;height:36px;object-fit:contain}.afk-machines li>div{flex:1;min-width:0}
+.afk-machines progress{display:block;width:100%;height:6px;accent-color:#efc665;margin:5px 0}.afk-machines em{color:#ffe08c;font-style:normal;font-size:.78rem}
+.afk-footer{justify-content:flex-end;flex-wrap:wrap}.afk-footer:has(button[hidden]){margin:0}.afk-dialog [data-afk-body] a{color:#ffe098}

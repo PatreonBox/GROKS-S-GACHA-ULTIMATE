@@ -34,6 +34,15 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .kingdom-frame canvas[data-trail-drawing=true]{cursor:crosshair}
 .kingdom-frame canvas[data-locked="true"]:not([data-dragging="true"]){cursor:grab}
 .kingdom-frame canvas:focus-visible{outline:2px solid #c9ffbb;outline-offset:-4px}
+.kingdom-full-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.kingdom-full-labels button{
+ position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:4px;min-height:26px;
+ padding:2px 8px;border:1px solid #9aebc3;border-radius:7px;background:#102c28;color:#ecfff5;
+ box-shadow:0 2px 5px #101b29a1;font-size:13px;font-weight:800;line-height:1;pointer-events:auto;white-space:nowrap;
+}
+.kingdom-full-labels button[hidden]{display:none}
+.kingdom-full-labels button:is(:hover,:focus-visible){background:#235542;outline:2px solid #bcffdb}
+.kingdom-full-labels img{width:16px;height:16px;object-fit:contain}
 .kingdom-loading{
  position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:min(83%,330px);
  margin:0;padding:13px 16px;border-radius:8px;background:#102a43ec;color:#edf6ef;text-align:center;

@@ -4,13 +4,14 @@ import {kingdomRenderer} from './kingdom-renderer.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {applyTowerLevel,groundHeight,makeHouse,makeKingdomTrail,makeLandscape,makeSky,makeTower} from './kingdom-model.js';
 import {makeKingdomComputer} from '../web/kingdom-computer-art.js';
+import {computerPlan} from '../web/kingdom-computer.js';
 import {createHouseInterior} from './kingdom-interior.js';
 import {makeResident} from './kingdom-cubes.js';
 import {createBuildingPreview} from './building-preview.js';
 import {makeResourceBubble,makeManaForge} from './mana-forge-model.js';
 import {makeGemMine} from './gem-mine-model.js';
 import {makeSpikeProjectile,makeSpikeShooter,makeSpikeTarget} from './spike-shooter-model.js';
-import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgeStored,gemMinePlan,housePlan,kingdomBounds,kingdomDaylight,kingdomPhaseDuration,kingdomTrail,manaIcon,maxTrailPoints,plotTrees,visitorSlots,visitorWelcomeMs} from '../web/kingdom-rules.js';
+import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgePlan,gemMinePlan,housePlan,kingdomBounds,kingdomDaylight,kingdomPhaseDuration,kingdomTrail,manaIcon,maxTrailPoints,plotTrees,visitorSlots,visitorWelcomeMs} from '../web/kingdom-rules.js';
 import {spikeIcon,spikeKind,spikePlan} from '../web/kingdom-defences.js';
 import {kingdomNavigation} from './kingdom-navigation.js';
 import {createKingdomWalker} from './kingdom-walkers.js';
@@ -91,7 +92,7 @@ function release(root){
  parts.forEach(item=>item.dispose());
 }
 
-export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,onPlot,onCollect,onSpikeHit,onTrailDraw,onInteriorPick,onInteriorPlacement,onHouseEntry,onOccupancy,onGraphicsChange}){
+export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,onSelect,onHover,onPlot,onCollect,onSpikeHit,onTrailDraw,onInteriorPick,onInteriorPlacement,onHouseEntry,onOccupancy,onGraphicsChange}){
  const renderer=kingdomRenderer(canvas,{onGraphicsChange});
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -138,8 +139,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   return makeResourceBubble(icon);
  }
  const resources={
-  forge:{key:'mana',bubble:bubbleFor(manaIcon),lift:4.02,amount:forgeStored,minimum:forgeMinimum},
-  'gem-mine':{key:'gems',bubble:bubbleFor('/assets/packs/gem.png'),lift:4.10,amount:(mine,now)=>gemMinePlan(mine,now).stored,minimum:1}
+  forge:{key:'mana',bubble:bubbleFor(manaIcon),lift:4.02,plan:forgePlan,minimum:forgeMinimum,icon:manaIcon},
+  'gem-mine':{key:'gems',bubble:bubbleFor('/assets/packs/gem.png'),lift:4.10,plan:gemMinePlan,minimum:1,icon:'/assets/packs/gem.png'}
  };
  const bursts=[];
  const projectile=makeSpikeProjectile(spikeTexture),testTarget=makeSpikeTarget();
@@ -275,6 +276,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   for(const [id,structure] of structures)if(!buildingIds.has(id)){
    if(testShot?.id===id)endTestShot();
    structure.model.removeFromParent();structure.bubble?.removeFromParent();
+   structure.fullLabel?.remove();
    structure.fire?.glow.material.dispose();
    if(structure.base){structure.base.removeFromParent();structure.base.geometry.dispose();}
    removePicker(structure.key);structures.delete(id);
@@ -694,10 +696,42 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   }
   if(time>=1.0)endTestShot();
  }
+ const labelAnchor=new THREE.Vector3();
+ function showFullLabel(structure,full){
+  const {resource,building,model,level}=structure;
+  let label=structure.fullLabel;
+  if(!full){
+   if(label){label.remove();structure.fullLabel=null;}
+   return;
+  }
+  if(!label){
+   label=document.createElement('button');label.type='button';
+   label.dataset.productionFull=building.id;
+   label.dataset.kind=resource?building.kind:'computer';
+   label.setAttribute('aria-label',resource?buildingSpecs[building.kind].name+' is full. Collect '+resource.key+'.':'Inspect computer with full Star storage');
+   const icon=document.createElement('img');icon.alt='';icon.src=resource?.icon??'/assets/gd-star.png';
+   label.append(icon,'Full!');productionLabels.append(label);structure.fullLabel=label;
+  }
+  labelAnchor.copy(model.position);
+  labelAnchor.y+=resource?resource.lift+.85:houseGeometry(level).height+.25;
+  labelAnchor.project(camera);
+  const offscreen=Math.abs(labelAnchor.x)>1||Math.abs(labelAnchor.y)>1||Math.abs(labelAnchor.z)>1;
+  if(label.hidden!==offscreen)label.hidden=offscreen;
+  if(offscreen)return;
+  const left=Math.round((labelAnchor.x+1)*5000)/100+'%',top=Math.round((1-labelAnchor.y)*5000)/100+'%';
+  if(label.style.left!==left)label.style.left=left;
+  if(label.style.top!==top)label.style.top=top;
+ }
  function animateProduction(now){
-  for(const {bubble,building,model,resource} of structures.values()){
+  for(const structure of structures.values()){
+   const {bubble,building,model,resource}=structure;
+   if(!bubble&&!productionLabels)continue;
+   const plan=resource?.plan(building,now)??(building.computer&&computerPlan(building,now));
+   if(productionLabels&&(plan||structure.fullLabel)){
+    showFullLabel(structure,!build&&!trailMode&&plan&&(plan.full??plan.stored>=plan.capacity));
+   }
    if(!bubble)continue;
-   const ready=!build&&resource.amount(building,now)>=resource.minimum;
+   const ready=!build&&plan.stored>=resource.minimum;
    if(ready&&!bubble.visible)bubble.userData.appeared=elapsed;
    bubble.visible=ready;
    if(!ready)continue;
@@ -854,6 +888,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,onSelect,onHover,
   disposed=true;
   cancelAnimationFrame(frame);
   size.disconnect();viewport.disconnect();listeners.abort();controls.dispose();
+  productionLabels?.replaceChildren();
   preview?.dispose();interior?.dispose();if(workstationPreview)release(workstationPreview);
   scene.add(...Object.values(models),...Object.values(improvedModels),...houseModels,...fireModels,...defences,...Object.values(resources).map(resource=>resource.bubble));
   release(scene);foundationMaterial.dispose();

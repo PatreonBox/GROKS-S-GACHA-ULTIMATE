@@ -190,7 +190,17 @@
 .pvp-rank-up h2{
  margin:0 auto;
  width:min(79%,23rem);
- animation:rank-up-title .62s cubic-bezier(.14,.83,.29,1.15) 80ms both;
+ display:grid;
+ place-items:center;
+ aspect-ratio:769/179;
+}
+.pvp-rank-up h2>span{
+ color:#d0dcee;
+ font:750 clamp(1.3rem,5vw,2.3rem)/1 Cond,Barlow,sans-serif;
+}
+.pvp-rank-up[data-phase="previous"] [data-after],.pvp-rank-up[data-phase="earned"] [data-before]{display:none}
+.pvp-rank-up[data-phase="earned"] h2 img{
+ animation:rank-up-title .54s cubic-bezier(.14,.83,.29,1.15) both;
 }
 .pvp-rank-up h2 img{
  display:block;
@@ -220,9 +230,9 @@
   0 0 0 10px color-mix(in srgb,var(--rank-accent) 11%,transparent),
   0 0 30px color-mix(in srgb,var(--rank-accent) 38%,transparent),
   inset 0 0 28px color-mix(in srgb,var(--rank-accent) 15%,transparent);
- animation:rank-up-aura .95s ease-out .27s both;
 }
-.pvp-rank-up-prize{animation:rank-up-cup .86s cubic-bezier(.24,.78,.24,1) .19s both}
+.pvp-rank-up[data-phase="earned"] .pvp-rank-up-aura{animation:rank-up-aura .82s ease-out both}
+.pvp-rank-up-prize[data-after]{animation:rank-up-cup .75s cubic-bezier(.24,.78,.24,1) both}
 .pvp-rank-up-prize>.pvp-trophy{
  width:clamp(88px,17dvh,138px);
  height:clamp(84px,16dvh,126px);
@@ -241,7 +251,7 @@
  background:currentColor;
  box-shadow:0 0 9px currentColor;
  opacity:0;
- animation:rank-up-spark .88s cubic-bezier(.16,.62,.27,.97) calc(435ms + var(--delay)) both;
+ animation:rank-up-spark .88s cubic-bezier(.16,.62,.27,.97) calc(80ms + var(--delay)) both;
 }
 .pvp-rank-up-sparks i:nth-child(3n){width:4px;color:#f2f9ff}
 .pvp-rank-up-sparks i:nth-child(4n){width:10px;aspect-ratio:2/1}
@@ -249,8 +259,8 @@
  display:grid;
  gap:.16rem;
  margin:.2rem 0 .95rem;
- animation:rank-up-rise .45s ease-out .65s both;
 }
+.pvp-rank-up-standing [data-after]{animation:rank-up-rise .4s ease-out both}
 .pvp-rank-up-standing strong{
  color:var(--rank-accent);
  font:800 clamp(2rem,7vw,3.25rem)/1 Cond,Barlow,sans-serif;
@@ -258,8 +268,6 @@
 .pvp-rank-up-standing>span{color:#d6e2fb;font-weight:650;font-variant-numeric:tabular-nums}
 .pvp-rank-up-progress{display:grid;margin:0 auto 1.05rem;max-width:25rem}
 .pvp-rank-up-progress>div{grid-area:1/1;min-width:0}
-.pvp-rank-up-earned{animation:rank-up-earned 1.76s ease-out both}
-.pvp-rank-up-current{animation:rank-up-current .24s ease 1.73s both}
 .pvp-rank-up-track{
  height:.79rem;
  padding:2px;
@@ -277,8 +285,8 @@
  background:linear-gradient(90deg,color-mix(in srgb,var(--rank-accent) 62%,#6378dc),var(--rank-accent) 76%,#f7fdff);
  box-shadow:0 0 11px var(--rank-accent);
 }
-.pvp-rank-up-earned .pvp-rank-up-track>span{--rank-fill:1;animation:rank-up-fill .78s cubic-bezier(.3,.72,.22,1) .46s both}
-.pvp-rank-up-current .pvp-rank-up-track>span{animation:rank-up-fill .58s cubic-bezier(.3,.72,.22,1) 1.8s both}
+.pvp-rank-up-earned .pvp-rank-up-track>span{--rank-fill:1;animation:rank-up-fill 1.70s cubic-bezier(.3,.72,.22,1) .28s both}
+.pvp-rank-up-current .pvp-rank-up-track>span{animation:rank-up-fill .68s cubic-bezier(.3,.72,.22,1) .16s both}
 .pvp-rank-up-range{
  display:flex;
  justify-content:space-between;
@@ -319,17 +327,6 @@
 }
 @keyframes rank-up-rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
 @keyframes rank-up-fill{from{transform:scaleX(0)}to{transform:scaleX(var(--rank-fill))}}
-@keyframes rank-up-earned{
- 0%{opacity:0;visibility:visible}
- 20%,82%{opacity:1;visibility:visible}
- 99%{opacity:0;visibility:visible}
- 100%{opacity:0;visibility:hidden}
-}
-@keyframes rank-up-current{
- from{opacity:0;visibility:hidden}
- 1%{opacity:0;visibility:visible}
- to{opacity:1;visibility:visible}
-}
 @media(max-height:475px) and (orientation:landscape){
  .pvp-rank-up-panel{padding-block:.6rem}
  .pvp-rank-up h2{width:min(67%,17rem)}
@@ -341,7 +338,8 @@
  .pvp-rank-up-progress{margin-bottom:.65rem}
 }
 @media(prefers-reduced-motion:reduce){
- .pvp-rank-up[open],.pvp-rank-up [class],.pvp-rank-up-sparks i{animation:none}
- .pvp-rank-up-earned,.pvp-rank-up-sparks{display:none}
+ .pvp-rank-up[open],.pvp-rank-up[data-phase] :is(h2 img,.pvp-rank-up-aura,[data-after],.pvp-rank-up-sparks i),
+ .pvp-rank-up[data-phase] .pvp-rank-up-track>span{animation:none}
+ .pvp-rank-up-sparks{display:none}
  .pvp-rank-up-current .pvp-rank-up-track>span{animation:none;transform:scaleX(var(--rank-fill))}
 }

@@ -13,6 +13,7 @@ const latePriceTransition=20;
 const earlyPriceGrowth=1.13;
 const latePriceGrowth=1.04;
 const mineProductionVersion=2;
+export const usesLegacyMineRate=mine=>(mine?.productionVersion||0)<mineProductionVersion;
 const minePrice=base=>Math.ceil(coinPrice(base)*13/10);
 
 export const mineMachines=[
@@ -130,7 +131,7 @@ export function mineEarnings(wallet,now=Date.now()){
  if(!mine?.collectedAt)return {coins:0,elapsed:0,remainder:0};
  const elapsed=Math.min(mineAwayLimit,Math.max(0,now-mine.collectedAt));
  // Pay the already-started collection interval at its original rate once.
- const legacy=(mine.productionVersion||0)<mineProductionVersion;
+ const legacy=usesLegacyMineRate(mine);
  const rate=Math.round(mineRate(mine,achievementBoost(wallet,'mine'),legacy)*2*coinDivisor);
  const periods=Math.floor(elapsed/2000);
  const partial=rate*(elapsed%2000)+2*(mine.remainder||0);
@@ -138,14 +139,17 @@ export function mineEarnings(wallet,now=Date.now()){
  const coins=roundCoins(Math.min(coinLimit-wallet.coins,tenths/coinDivisor));
  return {coins,elapsed,remainder:(partial%2000)/2};
 }
-export function settleMine(wallet,now=Date.now()){
- const receipt=mineEarnings(wallet,now);
+export function checkpointProduction(wallet,now,receipt){
  if(wallet.mine&&now>=(wallet.mine.collectedAt||0)){
-  changeCoins(wallet,receipt.coins);
   wallet.mine.collectedAt=now;
   wallet.mine.remainder=receipt.remainder;
   wallet.mine.productionVersion=mineProductionVersion;
  }
+}
+export function settleMine(wallet,now=Date.now()){
+ const receipt=mineEarnings(wallet,now);
+ if(receipt.coins)changeCoins(wallet,receipt.coins);
+ checkpointProduction(wallet,now,receipt);
  return receipt;
 }
 const mineState=(wallet,now)=>wallet.mine??={collectedAt:now,machines:{},skills:{},remainder:0,productionVersion:mineProductionVersion};

@@ -14,7 +14,7 @@ const amountRules={luck:{min:0,max:Number.MAX_SAFE_INTEGER,step:1},coins:{min:0,
  level:{min:0,max:maxPlayerLevel,step:1},
  gems:{min:0,max:Math.floor(Number.MAX_SAFE_INTEGER/10),step:.1}};
 
-export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,maintenance,arena}){
+export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,maintenance,arena}){
  const panel=document.getElementById('adminTools');
  if(!panel)return;
  const status=document.getElementById('adminToolsStatus');
@@ -27,7 +27,7 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
  const confirmBan=document.getElementById('confirmAdminBan');
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
  const arenaPreview=document.getElementById('adminArenaPreview');
- const arenaSubmit=arenaEdit.querySelector('button[type="submit"]');
+ const arenaControls=[rankInput,eloInput,arenaEdit.querySelector('button[type="submit"]'),arenaPreview];
  rankInput.replaceChildren(...arenaRanks.map(({name,start})=>new Option(name,String(start))));
  eloInput.max=eloCap;
  const kingdomEdit=document.getElementById('adminKingdomAdjustment'),kingdomFinish=document.getElementById('adminKingdomFinish');
@@ -73,7 +73,7 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
  function setBusy(value){
   busy=value;
   for(const button of buttons)button.disabled=value;
-  arenaSubmit.disabled=arenaPreview.disabled=value||!arenaStats;
+  for(const control of arenaControls)control.disabled=value||!arenaStats;
   accessControls.disabled=value||!gameAccess;
   paintKingdom();
  }
@@ -259,22 +259,24 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
  });
  arenaPreview.addEventListener('click',()=>{
   if(!arenaStats||!eloInput.reportValidity())return;
-  showPvpRankUp({before:arenaStats.elo,after:eloInput.valueAsNumber,preview:true});
+  showPvpRankUp({before:arenaStats.elo,after:eloInput.valueAsNumber,preview:true},sound);
  });
  arenaEdit.addEventListener('submit',async event=>{
   event.preventDefault();
   if(busy||!arenaStats)return;
+  const nextElo=eloInput.valueAsNumber;
   setBusy(true);showStatus('');
+  let change;
   try{
-   const {stats,before,after}=await arena(eloInput.valueAsNumber);
-   showArenaStats(stats);
-   showStatus(arenaRank(stats.elo).name+' · '+format.format(stats.elo)+' Elo saved.');
-   if(panel.open){
-    eloInput.focus({preventScroll:true});
-    showPvpRankUp({before,after,preview:true});
-   }
+   change=await arena(nextElo);
+   showArenaStats(change.stats);
+   showStatus(arenaRank(change.stats.elo).name+' · '+format.format(change.stats.elo)+' Elo saved.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
+  if(change&&panel.open){
+   eloInput.focus({preventScroll:true});
+   showPvpRankUp(change,sound);
+  }
  });
  kingdomEdit.addEventListener('submit',async event=>{
   event.preventDefault();

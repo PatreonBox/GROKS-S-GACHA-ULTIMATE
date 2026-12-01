@@ -1,26 +1,25 @@
 import {newAreas,newBadge} from './guide-progress.js';
-import {ico} from './icons.js';
 import {features} from './level-access.js';
-import {lockAttributes,lockBadge} from './level-lock.js';
+import {lockAttributes,lockBadge,unlockIcon} from './level-lock.js';
 
 const modes={
  battle:{...features.arena},
  campaign:{name:'Campaign',href:'#battle',icon:'crown'},
  pvp:{...features.pvp,icon:'guard'},
- training:{...features.training,icon:'badgeDumbbell',notice:newAreas.training},
+ training:{...features.training,notice:newAreas.training},
  arcade:{...features.arcade,notice:newAreas.remix},
  army:{...features.army,icon:'badgeFormation'}
 };
 const otherModes=['campaign','battle','training','arcade','army'];
 
 function modeLink(key,level,current,compact){
- const {name,href,icon,level:required=0,notice}=modes[key],locked=level<required;
+ const {name,href,level:required=0,notice}=modes[key],locked=level<required;
  const className=compact?'outline feature-shortcut '+key+'-shortcut arena-activity':'battle-mode-link';
  const label=locked?name+' · Level '+required+' required':name;
  const badge=locked?lockBadge(required):notice?newBadge(notice):'';
  return '<a class="'+className+'" data-battle-link="'+key+'"'+lockAttributes(required,level,href)+
   (key===current?' aria-current="page"':'')+(locked||compact?' aria-label="'+label+'" title="'+label+'"':'')+'>'+
-  ico(icon)+'<span class="feature-label">'+name+'</span>'+badge+'</a>';
+  unlockIcon(modes[key])+'<span class="feature-label">'+name+'</span>'+badge+'</a>';
 }
 
 export function battleNavigation(current,level){

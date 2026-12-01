@@ -17,35 +17,76 @@ function particles(){
  }).join('');
 }
 
-export function showPvpRankUp({before,after,preview=false}){
+const rankSong='/pvp-art/unlockPath.ogg';
+// The fanfare's final chord lands 2.30 seconds after the opening notes.
+const revealAt=2300;
+
+export function showPvpRankUp({before,after,preview=false},sound){
  if(activeDialog?.open||![before,after].every(elo=>Number.isSafeInteger(elo)&&elo>=0&&elo<=eloCap))return null;
- const oldRank=arenaRank(before),rank=arenaRank(after);
- if(!preview&&rank.start<=oldRank.start)return null;
+ const rank=arenaRank(after);
+ if(!preview&&rank.start<=arenaRank(before).start)return null;
+ // A replay of a rank the admin already holds can start at the preceding division.
+ const startingElo=preview&&before>=rank.start?Math.max(0,rank.start-1):before;
+ const prior=preview&&rank.start===0?null:arenaRank(startingElo);
  const next=arenaRanks[arenaRanks.indexOf(rank)+1],ceiling=next?.start??eloCap;
- const progress=(after-rank.start)/(ceiling-rank.start);
  const dialog=document.createElement('dialog');
  dialog.className='pvp-rank-up';
+ dialog.dataset.phase='previous';
  dialog.setAttribute('aria-labelledby','pvpRankUpTitle');
- dialog.style.setProperty('--rank-accent',accents[rank.color]);
- dialog.style.setProperty('--rank-fill',progress);
+ dialog.style.setProperty('--rank-accent',accents[prior?.color||'gray']);
+ dialog.style.setProperty('--rank-fill',(after-rank.start)/(ceiling-rank.start));
  dialog.innerHTML='<div class="pvp-rank-up-panel"><p class="pvp-rank-up-caption">'+(preview?'Arena rank preview':'PVP Arena')+'</p>'+
-  '<h2 id="pvpRankUpTitle"><img src="/pvp-art/rank-up.png" alt="Rank up"></h2>'+
+  '<h2 id="pvpRankUpTitle"><span data-before>Previous rank</span><img data-after src="/pvp-art/rank-up.png" alt="Rank up"></h2>'+
   '<div class="pvp-rank-up-stage" aria-hidden="true"><div class="pvp-rank-up-aura"></div>'+
-  '<div class="pvp-rank-up-sparks">'+particles()+'</div><div class="pvp-rank-up-prize">'+trophyIcon(rank)+'</div></div>'+
-  '<div class="pvp-rank-up-standing"><strong>'+rank.name+'</strong>'+
-  '<span>'+number.format(after)+' Elo</span></div>'+
-  '<div class="pvp-rank-up-progress"><div class="pvp-rank-up-earned" aria-hidden="true">'+
-  '<div class="pvp-rank-up-track"><span></span></div><div class="pvp-rank-up-range"><span>'+(preview?'Preview':'Rank earned')+'</span><span>'+rank.name+'</span></div></div>'+
-  '<div class="pvp-rank-up-current"><div class="pvp-rank-up-track" role="progressbar" aria-label="Progress through '+rank.name+'" aria-valuemin="'+rank.start+
+  '<div data-after class="pvp-rank-up-sparks">'+particles()+'</div>'+
+  '<div data-before class="pvp-rank-up-prize">'+(prior?trophyIcon(prior):'')+'</div><div data-after class="pvp-rank-up-prize">'+trophyIcon(rank)+'</div></div>'+
+  '<div class="pvp-rank-up-standing" aria-live="polite" aria-atomic="true"><strong data-before>'+(prior?.name||'Unranked')+'</strong>'+
+  '<span data-before>'+number.format(startingElo)+' Elo</span><strong data-after>'+rank.name+'</strong><span data-after>'+number.format(after)+' Elo</span></div>'+
+  '<div class="pvp-rank-up-progress"><div data-before class="pvp-rank-up-earned" aria-hidden="true">'+
+  '<div class="pvp-rank-up-track"><span></span></div><div class="pvp-rank-up-range"><span>'+number.format(startingElo)+' Elo</span><span>'+number.format(rank.start)+' Elo</span></div></div>'+
+  '<div data-after class="pvp-rank-up-current"><div class="pvp-rank-up-track" role="progressbar" aria-label="Progress through '+rank.name+'" aria-valuemin="'+rank.start+
   '" aria-valuemax="'+ceiling+'" aria-valuenow="'+after+'"><span></span></div>'+
   '<div class="pvp-rank-up-range"><span>'+number.format(rank.start)+'</span><span>'+number.format(ceiling)+' · '+(next?.name||'Maximum Elo')+'</span></div></div></div>'+
-  '<form method="dialog"><button type="submit" class="pvp-rank-up-continue" autofocus>Continue</button></form></div>';
+  '<button type="button" class="pvp-rank-up-continue" autofocus>Show new rank</button></div>';
+ const button=dialog.querySelector('button');
+ let startedAt,stopSong,songReady=false,revealTimer;
+ function playSong(){
+  if(!songReady||!dialog.open||document.hidden)return;
+  stopSong?.();
+  stopSong=sound.playLevelMusic(rankSong,(performance.now()-startedAt)/1000,{loop:false,volume:.78});
+ }
+ function reveal(skip=false){
+  if(!dialog.open||dialog.dataset.phase==='earned')return;
+  clearTimeout(revealTimer);
+  if(skip){
+   startedAt=performance.now()-revealAt;
+   playSong();
+  }
+  dialog.style.setProperty('--rank-accent',accents[rank.color]);
+  dialog.dataset.phase='earned';
+  button.textContent='Continue';
+ }
+ dialog.addEventListener('click',event=>{
+  if(dialog.dataset.phase==='earned'){dialog.close();return;}
+  if(event.target.closest('button')===button)reveal(true);
+ });
  dialog.addEventListener('close',()=>{
+  clearTimeout(revealTimer);
+  stopSong?.();
   if(activeDialog===dialog)activeDialog=null;
   dialog.remove();
  },{once:true});
  activeDialog=dialog;
  document.body.append(dialog);
  dialog.showModal();
+ startedAt=performance.now();
+ revealTimer=setTimeout(reveal,revealAt);
+ if(sound?.enabled){
+  const generation=sound.generation;
+  Promise.resolve(sound.prepareLevelMusic(rankSong)).then(duration=>{
+   songReady=duration>0&&sound.generation===generation;
+   playSong();
+  });
+ }
  return dialog;
 }

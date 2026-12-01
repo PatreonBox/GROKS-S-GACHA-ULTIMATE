@@ -1,4 +1,4 @@
-import {addCardXP,cardGrowth,cardLevelCap,xpAt,feedXP,spareCopies} from './card-growth.js';
+export {applyFeeding} from './card-feeding.js';
 import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
@@ -334,22 +334,6 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
   if(a.tier>=10)return (a.row[10]||Infinity)-(b.row[10]||Infinity);
   return (b.row[7]-a.row[7])||((b.row[11]??-1)-(a.row[11]??-1))||((a.row[12]||Infinity)-(b.row[12]||Infinity));
  });
-}
-
-export function applyFeeding(w,records,{targetId,sourceId,count}){
- const target=records.find(card=>card.id===targetId&&card.copies>0);
- const source=records.find(card=>card.id===sourceId);
- if(!target||!source||!Number.isSafeInteger(count)||count<1||count>spareCopies(source))throw Error('Choose owned spare copies to feed.');
- w.training??={};
- const progress={...w.training[targetId]},growth=cardGrowth(progress);
- if(growth.maxed)throw Error('This card is at max level.');
- const perCopy=feedXP(cardCategories.indexOf(source.row[6]));
- const consumed=Math.min(count,Math.ceil((xpAt(cardLevelCap)-growth.xp)/perCopy));
- const xp=addCardXP(progress,consumed*perCopy);
- w.training[targetId]=progress;w.trainingRevision=(w.trainingRevision||0)+1;
- spendCardSerials(source,'standard',consumed);
- source.copies-=consumed;
- return {source,consumed,...xp};
 }
 
 export function mergeBlocked(card,w,now=Date.now()){

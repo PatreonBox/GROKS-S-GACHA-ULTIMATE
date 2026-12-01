@@ -34,7 +34,7 @@ export const sectionGuides={
  ]},
  'my-cards':{title:'My cards',art:'/assets/packs/common.png',steps:[
   ['Find your fighters','Search by name or filter by difficulty. Sort hardest first or rarest first to find your strongest or rarest cards.'],
-  ['Open a card','Check its stats and signature move. Feed spare copies to earn XP or take it to the Training zone.']
+  ['Level up a card','Open the card and choose Level up card to see which spares you can use and how much XP they give.']
  ]},
  'card-index':{title:'Card index',art:'/assets/packs/gem.png',steps:[
   ['Track discoveries','Choose a difficulty to see which levels you’ve collected.'],
@@ -48,9 +48,9 @@ export const sectionGuides={
   ['Choose duplicate levels','Fuse two copies of a level into one harder card. The station shows the possible results and gems per pair before you confirm.'],
   ['Merge in batches','Use Multi-merge or Merge all to work through eligible duplicate pairs, strongest first.']
  ]},
- 'coin-mine':{title:'Coin mine',art:'/assets/packs/coin.png',steps:[
+ 'coin-mine':{title:'Coin mine',art:'/assets/ui/coin-mine.webp',steps:[
   ['Earn coins','Tap the coin to earn directly. Buy machines to build passive income.'],
-  ['Upgrade your mine','Spend coins on the skill tree to increase production. Your machines can build up five hours of earnings while you’re away.']
+  ['Collect after a break','Your machines store up to five hours of coins while you’re away. Open AFK Rewards in the Menu to see the totals and collect them.']
  ]},
  'gem-upgrades':{title:'Gem upgrades',art:'/assets/packs/gem.png',steps:[
   ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card gives each pack or draw a chance to deal one extra card.'],
@@ -90,7 +90,8 @@ export const sectionGuides={
   ['Move the camera','Drag the battlefield or use WASD to pan. Use the on-screen buttons to zoom or center the view.'],
   ['Fight in real time','Units move and use their own skills after you start. Pick a trilogy and clear its stages to earn rewards.']
  ]},
- 'training-zone':{title:'Training zone',art:'/assets/training/portal-cyan.webp',steps:[
+ 'training-zone':{title:'Training zone',art:'/assets/ui/training-zone.webp',steps:[
+  ['Feed spare cards','Choose Level up to see your spares. Each copy must be worth at least 40% of the card you’re training. Your last copy and all foil copies are protected.'],
   ['Choose a card and drill','Spike Forge raises attack, Saw Slalom trains saws, and Portal Endurance raises durability.'],
   ['Beat your best','Clear obstacles to earn XP and upgrades. Use How to Play inside a drill for its controls and timing.']
  ]},

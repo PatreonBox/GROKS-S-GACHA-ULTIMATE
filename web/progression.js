@@ -2,6 +2,7 @@ import {
  achievementBoostLabels,achievementBoosts,achievementById,achievementChallenge,achievementCount,achievementMaterial,achievementProgress,achievements
 } from './progression-rules.js';
 import {playerProgress} from './player-progression.js';
+import {unlockIcon} from './level-lock.js';
 import {nextUnlocks} from './level-access.js';
 import {dropAccessSummary} from './drop-access.js';
 import {ico} from './icons.js';
@@ -250,7 +251,7 @@ export function createProgression(root){
    '<div><dt>Training levels</dt><dd>'+number.format(progress.training)+'</dd></div></dl></section>'+
    '<section class="progression-boosts"><h2>Achievement boosts</h2><ul>'+Object.entries(achievementBoostLabels).map(([key,label])=>
    '<li>'+ico(boostIcons[key]||'spark')+'<span>'+label+'</span><b>+'+percent.format(boosts[key]||0)+'%</b></li>').join('')+'</ul></section>'+
-   '<section class="progression-unlocks"><h2>Upcoming unlocks</h2>'+(future.length?'<ul>'+future.map(item=>'<li>'+ico(item.icon||'pack')+'<div><b>'+item.name+'</b><small>'+item.detail+'</small></div><span>Level '+item.level+'</span></li>').join('')+'</ul>':'<p>All game features are unlocked.</p>')+'</section></div>'+
+   '<section class="progression-unlocks"><h2>Upcoming unlocks</h2>'+(future.length?'<ul>'+future.map(item=>'<li>'+unlockIcon(item)+'<div><b>'+item.name+'</b><small>'+item.detail+'</small></div><span>Level '+item.level+'</span></li>').join('')+'</ul>':'<p>All game features are unlocked.</p>')+'</section></div>'+
    '<section class="progression-recent"><div><h2>Recent achievements</h2><a class="outline" href="#progression/achievements">All achievements</a></div>'+
    (recent.length?'<div class="progression-recent-grid">'+recent.map(stage=>{
     const item=achievementById(stage.id);

@@ -1,7 +1,7 @@
-import {combatStatsVersion,statsFor} from '../web/battle-engine.js';
+import {combatPower,combatStatsVersion,statsFor} from '../web/battle-engine.js';
 import {playerProgress} from '../web/player-progression.js';
 
-export const combatPower=stats=>stats.maxHp+3*stats.attack;
+export {combatPower};
 
 export function collectionPower(records,wallet,changes=new Map()){
  const owned=new Map(records.map(card=>[card.id,card]));

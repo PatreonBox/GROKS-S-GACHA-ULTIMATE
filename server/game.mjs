@@ -3,6 +3,7 @@ import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet}
 import {coinEconomyVersion,coinLimit,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
 import {newWallet,prepareGameAction} from '../web/game-rules.js';
 import {campaignStages,stageCleared} from '../web/campaign.js';
+import {claimAwayMine,reserveAwayMine} from '../web/afk-mine.js';
 import {mineEarnings,settleMine} from '../web/mine-economy.js';
 import {createMergePlanner,gemTenths} from '../web/card-economy.js';
 import {applySaveTransfer,prepareSaveTransfer} from './save-transfer.mjs';
@@ -263,7 +264,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const testOpening=action==='admin.gacha.open';
  const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening;
  const reset=action==='admin.reset';
- const passiveMine=action==='mine.collect';
+ const passiveMine=['mine.collect','mine.return','mine.afk.claim'].includes(action);
  const dailyClaim=action==='daily.reward.claim';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
@@ -303,7 +304,10 @@ async function play(db,session,command,getPool,hasArt,administrator){
    }else initDemonKeys(wallet);
    result={reset:true};
   }else if(passiveMine){
-   result={receipt:settleMine(wallet,now)};
+   if(action==='mine.return')result=reserveAwayMine(wallet,now,args.awayMs);
+   else if(action==='mine.afk.claim'){
+    try{result=claimAwayMine(wallet,now);}catch(error){reject(error.message);}
+   }else result={receipt:settleMine(wallet,now)};
   }else if(admin&&!testOpening){
    await seedAchievements(db,record.player_id,wallet,now);
    settleMine(wallet,now);
@@ -559,7 +563,11 @@ export function gameRoutes(readJson,hasArt){
    if(!record)reject('Open the game to start your save.',401);
    if(view==='wallet'){
     const bonus=env.discordUser?await grantDiscordKeyBonus(db,record,env.discordUser):{record};
-    const saved=await refreshAchievementWallet(db,bonus.record);
+    // First settle the arriving tab's mine interval at the rate it earned.
+    // Achievement refresh can award an income boost and checkpoint the mine.
+    const initialWallet=initial&&request.headers.get('X-Mine-Visit')==='1'?normalizeWallet(JSON.parse(bonus.record.wallet)):null;
+    const saved=initialWallet?.mine?.collectedAt?{wallet:initialWallet,saveRevision:bonus.record.revision}:
+     await refreshAchievementWallet(db,bonus.record);
     return json({...saved,wallet:visibleWallet(saved.wallet),...account,
      ...(initial&&owner&&await hasArenaMatch(db,record.player_id)?{arenaMatchActive:true}:{}),
      ...(env.discordUser?{discordMembershipVerified:bonus.verified,discordKeyBonusClaimed:bonus.claimed}:{}),

@@ -70,7 +70,7 @@ function showAward(data) {
 
 export function gameSession() {
  if (!opening) {
-  const begin = () => exchange('/api/game');
+  const begin = () => exchange('/api/game',{headers:{'X-Mine-Visit':'1'}});
   opening = (navigator.locks ? navigator.locks.request('gdlb-session', begin) : begin())
    .then(data => {
     renderAccount(data);
@@ -99,6 +99,7 @@ export async function gameRead(view) {
 
 async function submit(url,body) {
  const options = {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+ if(body.action==='mine.return'||body.action==='mine.collect')options.signal=AbortSignal.timeout(10000);
  try { return await exchange(url,options); }
  catch (error) {
   if (!(error instanceof TypeError)) throw error;
@@ -126,13 +127,13 @@ function queue(run) {
  return pending;
 }
 
-export function gameCommand(action, args = {}, notice = 'changed', {deferReward=false} = {}) {
+export function gameCommand(action, args = {}, notice = 'changed', {deferReward=false,requestId=crypto.randomUUID()} = {}) {
  return queue(async()=>{
   const session=await gameSession();
   if(session.banned)throw Error(session.error);
   if(session.requiresSignIn&&!session.signedIn)throw Error('Sign in with Discord to play.');
   const input=action==='pack.buy'&&!document.hidden?{...args,presence:packTab}:args;
-  const data=await submit('/api/game',{action,args:input,requestId:crypto.randomUUID()});
+  const data=await submit('/api/game',{action,args:input,requestId});
   renderAccount(data);
   if(!deferReward)showAward(data);
   if(notice)updates?.postMessage(notice);
@@ -236,6 +237,17 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  }).catch(()=>{});
 }
 
+export function setupGameAdmin(sound){
+ setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,arena:runArenaAdmin,
+  maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
+   method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
+  }),run:async(action,args)=>{
+  const data=await gameCommand(action,args);
+  if(action==='admin.adjust'||action==='admin.kingdom.finish')document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
+  return data;
+ }});
+}
+
 if (typeof document !== 'undefined') {
  checkGameAccess=monitorGameAccess();
  checkGameAccess();
@@ -253,14 +265,7 @@ if (typeof document !== 'undefined') {
    const {wallet}=await gameCommand('settings.rare-reveal',{minimum},'settings');
    document.dispatchEvent(new CustomEvent('gdlb-settings-wallet',{detail:wallet}));
   }});
- setupAdminTools({canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,arena:runArenaAdmin,
-  maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
-   method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
-  }),run:async(action,args)=>{
-  const data=await gameCommand(action,args);
-  if(action==='admin.adjust'||action==='admin.kingdom.finish')document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
-  return data;
- }});
+
  document.getElementById('playerProfileRefresh')?.addEventListener('submit',event=>{
   event.preventDefault();
   refreshDiscordProfile();

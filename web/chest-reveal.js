@@ -297,7 +297,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
    flipped.add(i);revealed.push(i);
   }
   if(!revealed.length)return;
-  for(const slot of slots)revealFront(slot);
+  for(const slot of slots)if(!slot.hasAttribute('data-flipped'))revealFront(slot);
   if(onFlipAll)onFlipAll(revealed);else playCue('sweep',.64);
   status();
   live.textContent=cards.length+' cards revealed.';next.focus({preventScroll:true});
@@ -322,10 +322,11 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   if(dialog.hasAttribute('data-complete')&&!event.target.closest('button, a, nav'))submit(advance);
  });
  window.addEventListener('pagehide',close);
- function revealFront(card){
+ function revealFront(card,animateFinish=true){
   card.dataset.flipped='';
   const front=card.querySelector('.chest-card-front');
   front.inert=false;front.removeAttribute('aria-hidden');
+  if(animateFinish)front.querySelector('.level-card')?.setAttribute('data-foil-revealed','');
  }
  function flipOne(button){
   const i=Number(button.dataset.chestCard);
@@ -341,7 +342,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
     if(!closed){
      if(cinematic)card.dataset.cinematicSeen='';
      delete card.dataset.charging;
-     flipped.add(i);revealFront(card);flipping=false;status();
+     flipped.add(i);revealFront(card,!cinematic);flipping=false;status();
      live.textContent=item.title+(item.rarity?.label?' · '+item.rarity.label:'');
      if(!dialog.contains(document.activeElement)||document.activeElement===button||document.activeElement===dialog){
       (buttons.find(btn=>!btn.disabled)||next).focus({preventScroll:true});

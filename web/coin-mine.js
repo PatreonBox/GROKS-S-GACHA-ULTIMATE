@@ -64,12 +64,6 @@ function cursors(count){
   return '<i style="--angle:'+angle+'deg;--ring:'+ring+';--delay:'+(-i*.119).toFixed(2)+'s"><img src="'+cursor+'" alt=""></i>';
  }).join('');
 }
-function timeLabel(elapsed){
- const minutes=Math.floor(elapsed/60000);
- if(!minutes)return Math.floor(elapsed/1000)+'s';
- const hours=Math.floor(minutes/60),rest=minutes%60;
- return hours?hours+'h'+(rest?' '+rest+'m':''):minutes+'m';
-}
 function goalTime(seconds){
  if(seconds<60)return seconds+'s';
  const minutes=Math.ceil(seconds/60);
@@ -90,7 +84,7 @@ function setPrice(button,label,disabled,price,title){
 }
 
 export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
- let root,wallet,coins=0,mode=1,buying=false,away=null,view,selected=mineSkills[0].id,resize;
+ let root,wallet,coins=0,mode=1,buying=false,view,selected=mineSkills[0].id,resize;
  let gainTimer=0,tapTotal=0,balancePulse,coinFrame=0,lastFrame=0;
  let branchFrame=0,treeMark='';
  let goal='';
@@ -235,12 +229,6 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   paintTree();
   paintPurchases();
  }
- function paintAway(){
-  if(!active())return;
-  view.away.hidden=!away;
-  if(away)text(view.away.querySelector('strong'),'+'+number(away.coins)+' coins earned while away · '+timeLabel(away.elapsed));
- }
- function reportAway(receipt){away=receipt;paintAway()}
  function rollGain(amount,origin){
   tapTotal+=amount;
   text(view.gain,'+'+number(tapTotal));
@@ -354,7 +342,6 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span></button>'+
    '<div class="mine-tap-effects" aria-hidden="true"></div><div class="mine-increment" data-mine-gain aria-hidden="true"></div>'+
    '<div class="mine-stage-label"><b data-tap>+1 per tap</b><span data-workers hidden></span></div></div></div>'+
-   '<div class="mine-away" data-away hidden>'+coin+'<strong></strong><button type="button" data-dismiss-away aria-label="Dismiss offline earnings">'+ico('x')+'</button></div>'+
    '<section class="mine-goal" aria-labelledby="mineGoalTitle"><div class="mine-goal-edit"><h2 id="mineGoalTitle">Savings goal</h2>'+
    '<label for="mineGoalAmount">Target balance</label><div class="mine-goal-controls">'+
    '<input id="mineGoalAmount" type="number" inputmode="numeric" min="1" max="'+coinLimit+'" step="1" placeholder="Coins">'+
@@ -373,7 +360,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<p class="mine-credit"><a href="https://www.gnome.org/">GNOME Project</a> Adwaita cursor, converted to PNG · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></p>';
   const by=selector=>body.querySelector(selector);
   view={
-   rate:by('[data-rate]'),balance:by('#mineBalance'),income:by('[data-mine-income]'),gain:by('[data-mine-gain]'),tap:by('[data-tap]'),hit:by('#mineHit'),away:by('[data-away]'),
+   rate:by('[data-rate]'),balance:by('#mineBalance'),income:by('[data-mine-income]'),gain:by('[data-mine-gain]'),tap:by('[data-tap]'),hit:by('#mineHit'),
    cursors:by('[data-cursors]'),workers:by('[data-workers]'),scene:by('.mine-scene'),tree:by('.mine-tree'),
    token:by('.mine-token'),effects:by('.mine-tap-effects'),
    goalInput:by('#mineGoalAmount'),goalShortcut:by('[data-mine-goal-next]'),goalSummary:by('[data-mine-goal-summary]'),
@@ -412,9 +399,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
     sound.play('select',{level:.55});paintPurchases();return;
    }
    if('treeJump'in data){view.tree.focus({preventScroll:true});view.tree.scrollIntoView({block:'start'});return}
-   if('dismissAway'in data){away=null;paintAway()}
   };
-  paintAway();
   if(next)setWallet(next);else paintTree();
  }
  function leave(){
@@ -424,5 +409,5 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   cancelAnimationFrame(branchFrame);branchFrame=0;
   resize?.disconnect();root=null;view=null;
  }
- return {show,leave,setWallet,setCoins,reportAway};
+ return {show,leave,setWallet,setCoins};
 }

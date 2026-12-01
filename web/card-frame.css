@@ -319,3 +319,7 @@ img.game-card-stat-icon.sword {
  font-size:clamp(7px,6.5cqw,10px);
 }
 .level-combat-stats .card-detail-editions {flex-wrap:wrap}
+.detail-training-actions {
+ display:flex; align-items:center; flex-wrap:wrap; gap:.65rem;
+ margin:.75rem 0; color:var(--muted); font-size:.9rem;
+}

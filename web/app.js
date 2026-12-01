@@ -3,6 +3,8 @@ import {readWallet,pool as cardPool,difficulties as cardTiers} from './pack-engi
 import {statsFor} from './battle-engine.js';
 import {cardMoveDetails} from './card-move-details.js';
 import {cardStatIcon} from './card-frame.js';
+import {cardGrowth} from './card-growth.js';
+import {features} from './level-access.js';
 import {trainingLabel} from './card-skills.js';
 import {serialBadge} from './card-serials.js';
 import {finishLabels} from './card-finishes.js';
@@ -13,7 +15,7 @@ import {createPackSound} from './pack-sound.js';
 import {createRewardFlight} from './reward-flight.js';
 import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
-import {gameSession,gameCommand} from './game-client.js';
+import {gameSession,gameCommand,setupGameAdmin} from './game-client.js';
 import {createSectionGuides} from './game-introduction.js';
 import {setGuideProgress} from './guide-progress.js';
 import {playerBoard} from './player-board.js';
@@ -51,6 +53,7 @@ const gameVisible=()=>Boolean(seed&&!$('gameMain').hidden);
 const archiveRefresh=rankingRefresh(180_000,()=>gameVisible()&&isArchiveBoard(),refreshArchive);
 const demonRefresh=rankingRefresh(180_000,()=>gameVisible()&&isExtremeList(),refreshDemons);
 const sound=createPackSound();
+setupGameAdmin(sound);
 sound.listenForUiTaps();
 const rewardFlights=createRewardFlight();
 document.addEventListener('gdlb-reward-claimed',event=>sound.claimReward(event.detail));
@@ -139,6 +142,7 @@ function setSection(route){
  document.querySelector('.board').hidden=inArcade||playerRanks()||onRewards;
  const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,{...selected,resumeArena});
  resumeArena=false;
+ arcade.showAfkMenu(onMenu);
  dailyRewards.show(onRewards?'rewards':onMenu?'menu':null);
  guides.select(blocked||onRewards||['trading','progression'].includes(section)?false:sectionGuideId(section,activeTier));
  if(inArcade||playerRanks()||onRewards){serial++;queryAbort?.abort();return}
@@ -337,9 +341,25 @@ function showDetails(id,uuid,cardInfo){
  if(cardTiers.includes(r[6]))levelBattleDetails(r,cardInfo);
  $('copyId').onclick=async()=>{try{await navigator.clipboard.writeText(String(id));$('copyId').innerHTML=ico('check')+'Copied'}catch{$('copyId').textContent='Level ID '+id}}
 }
-function levelBattleDetails(row,{serials,serial,odds}={}){
+function levelBattleDetails(row,{serials,serial,odds,owned}={}){
  const id=row[0],detail=$('detail'),panel=document.createElement('div');
  detail.querySelector('.detailactions').before(panel);
+ if(owned){
+  const growth=cardGrowth(owned.training),required=features.training.level;
+  const actions=document.createElement('div');
+  actions.className='detail-training-actions';
+  if(growth.maxed)actions.textContent='Card level '+growth.level+' · Max level';
+  else if(owned.playerLevel<required)actions.textContent='Card leveling unlocks at player level '+required+'.';
+  else{
+   const link=document.createElement('a');
+   link.className='primary';
+   link.href='#battle/training/'+id;
+   link.textContent='Level up card';
+   link.addEventListener('click',event=>{if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey)dlg.close()});
+   actions.append(link,document.createTextNode('Card level '+growth.level));
+  }
+  detail.querySelector('.modalmeta').after(actions);
+ }
  levelMarketDetails(detail,id);
  const editions=serials?Object.entries(finishLabels).map(([key,label])=>serialBadge(serials[key],label)).join(''):serialBadge(serial);
  function draw(card,training){
@@ -354,7 +374,7 @@ function levelBattleDetails(row,{serials,serial,odds}={}){
    (editions?'<div class="card-detail-editions">'+editions+'</div>':'')+'</section>'+
    cardMoveDetails({...s,id,name:card[1]},esc);
  }
- draw(row);
+ draw(row,owned?.training);
  Promise.all([readWallet().catch(()=>null),row[6]==='Extreme Demon'?cardPool(row[6]).catch(()=>[]):[]]).then(([wallet,extremes])=>{
   if(!dlg.open||currentDetails!==row||!panel.isConnected)return;
   const canonical=extremes.find(x=>x[0]===id)||row;
@@ -425,7 +445,7 @@ async function start(){
   dailyRewards=createDailyRewards({
    root:$('dailyRewards'),entry:$('dailyRewardsEntry'),applyWallet:arcade.applyWallet,openPull:arcade.openPull,rewards:rewardFlights
   });
-  await Promise.race([cardRanks,new Promise(resolve=>setTimeout(resolve,1500))]);
+  await Promise.all([arcade.mineReady,Promise.race([cardRanks,new Promise(resolve=>setTimeout(resolve,1500))])]);
   init();
  }catch(error){
   $('gameGateLoading').hidden=true;

@@ -436,7 +436,8 @@ test('Gacha face and result audio uses the correct samples and reduced reveal vo
  const paths=difficulties.map(difficulty=>'/reveal-media/faces/'+difficulty.toLowerCase().replace(' ','-')+'.mp3');
  const resultPaths=['/reveal-media/results/very-rare.mp3','/reveal-media/results/good.mp3','/reveal-media/results/okay.mp3','/arcade-audio/level-complete.mp3'];
  const completion='/arcade-audio/gd-level-complete.mp3';
- for(const path of [...paths,...resultPaths,completion]){
+ const foilPaths=['/reveal-media/finishes/koiroylers-shine-02-355934.mp3','/reveal-media/finishes/benkirb-shine-11-268907.mp3'];
+ for(const path of [...paths,...resultPaths,...foilPaths,completion]){
   const media=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(media.status,200,path);
   assert.equal(media.headers.get('content-type'),'audio/mpeg');
@@ -471,6 +472,12 @@ test('Gacha face and result audio uses the correct samples and reduced reveal vo
   assert.deepEqual(clips.slice(batchStart),[paths.at(-1)]);
   t.mock.timers.tick(60_000);
   assert.deepEqual(clips.slice(batchStart),[paths.at(-1)]);
+  await sound.prepareCardFaces([],['holo','antimatter']);
+  const foilStart=clips.length;
+  sound.land('Normal',2,0,0,false,0,100,null,'holo');
+  sound.playBatchReveal('Extreme Demon',10,42,'antimatter');
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(clips.slice(foilStart),[paths[1],foilPaths[0],paths.at(-1),foilPaths[1]]);
   assert.equal(gachaResultSound(Infinity),'gachaRegular');
   assert.equal(gachaResultSound(0),'gachaRegular');
   assert.equal(gachaResultSound(.02000001),'gachaGood');
@@ -514,7 +521,8 @@ test('Coin payouts use the pickup cue even when they include XP or keys',()=>{
  assert.equal(commandReward('mine.tap',{}, {gain:100},wallet,beforeReward(wallet)),undefined);
  const away={receipt:{elapsed:30000,coins:85}};
  assert.equal(commandReward('mine.collect',{returning:false},away,wallet,beforeReward(wallet)),undefined);
- assert.deepEqual(commandReward('mine.collect',{returning:true},away,wallet,beforeReward(wallet)),{bonus:false,keys:false,coin:true});
+ assert.equal(commandReward('mine.collect',{returning:true},away,wallet,beforeReward(wallet)),undefined);
+ assert.deepEqual(commandReward('mine.afk.claim',{},{coins:85},wallet,beforeReward(wallet)),{bonus:false,keys:false,coin:true});
  assert.equal(commandReward('remix.finish',{}, {cleared:false,playerXpEarned:5},wallet,beforeReward(wallet)),undefined);
  const kingdom={kingdom:{mana:12},achievementKeysPaid:3},beforeMana=beforeReward(kingdom);
  kingdom.kingdom.mana+=100;

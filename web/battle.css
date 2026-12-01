@@ -294,11 +294,42 @@ body:has(#battleRoom:not([hidden]) .live-arena)>:is(header,footer){display:none}
 .feed-next{color:#bffae5;font-weight:750;white-space:nowrap;font-size:13px}
 .feed-meter{height:7px;margin:9px 0 12px;border-radius:8px;overflow:hidden;background:#090f1e80}
 .feed-meter i{display:block;width:calc(100% * var(--xp));height:100%;border-radius:inherit;background:linear-gradient(90deg,#9cc3ff,#8ff6d6);box-shadow:0 0 8px #8ff6d6}
-.feed-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,135px) auto;align-items:end;gap:9px}
-.feed-form label{display:grid;gap:4px;min-width:0;color:#e5edf5;font-size:12px;font-weight:730}
-.feed-form :is(select,input){width:100%;min-width:0;min-height:42px;border:1px solid #56627b;border-radius:6px;padding:6px 8px;background:#151c2d;color:#f9f8fe;font:inherit;font-size:16px}
-.feed-quantity{display:flex;gap:4px}.feed-form .bt-primary{min-height:42px}.feed-form .outline{padding-inline:6px}
-@media(max-width:540px){.feed-form{grid-template-columns:minmax(0,1fr) minmax(104px,.6fr)}.feed-form>button{grid-column:1/-1}.feed-head h3{font-size:24px}}
+.feed-invite{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.card-feed-picker{width:min(720px,calc(100% - 20px));max-height:92dvh;padding:clamp(12px,2.2vw,24px);border-color:#596b87;background:linear-gradient(142deg,#202738,#171c2a 65%);color:#eef3fc}
+.card-feed-picker[open]{display:flex;flex-direction:column;gap:12px}
+.card-feed-picker header,.card-feed-picker footer{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;margin:0;padding:0;background:transparent;border:0}
+.card-feed-picker header small{color:#9ee7d7;font-weight:700}
+.card-feed-picker h2{margin:3px 0 0;font:800 clamp(24px,4vw,35px)/1.1 Cond,sans-serif;overflow-wrap:anywhere}
+.card-feed-picker>p,.card-feed-row small,.card-feed-picker footer small{color:#bec9d8;font-size:.88rem;line-height:1.4}
+.card-feed-picker>p{margin:0}
+.card-feed-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.card-feed-picker :is(input,select){min-width:0;min-height:38px;border:1px solid #546078;border-radius:6px;background:#131a29;color:#f6f7fc;padding:6px 8px;font:inherit}
+.card-feed-list{min-height:70px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#596780 transparent}
+.card-feed-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:9px 5px;border-bottom:1px solid #354052}
+.card-feed-row img{width:28px;height:28px;object-fit:contain}
+.card-feed-row strong,.card-feed-row small,.card-feed-picker footer small{display:block}
+.card-feed-row strong{overflow-wrap:anywhere}.card-feed-row[data-ineligible]{color:#acb5c6}
+.card-feed-picker button:disabled{opacity:.42;cursor:default}
+.feed-stepper,.card-feed-pages{display:flex;align-items:center;justify-content:center;gap:4px}
+.feed-stepper .outline,.card-feed-pages .outline{min-width:32px;min-height:36px;padding:4px 7px}
+.feed-stepper input{width:42px;min-height:36px;padding:4px;text-align:center;appearance:textfield}
+.feed-stepper input::-webkit-inner-spin-button{appearance:none}
+.card-feed-pages[hidden],.card-feed-picker [data-error]:empty{display:none}
+.card-feed-pages span{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
+.card-feed-picker footer{flex-wrap:wrap;border-top:1px solid #465267;padding-top:12px;min-height:0}
+.card-feed-picker footer>div{flex:1;min-width:110px}.card-feed-picker footer b{color:#abf1df}
+.card-feed-picker [data-stat-gains] img{width:14px;height:14px;object-fit:contain;vertical-align:middle}.card-feed-picker footer .feed-meter{margin:4px 0}.card-feed-picker [data-error]{width:100%;color:#ffb7ae}
+@media(max-width:460px){
+ .card-feed-tools{grid-template-columns:minmax(0,1fr) minmax(0,.85fr)}
+ .card-feed-row{grid-template-columns:25px minmax(0,1fr)}
+ .feed-stepper{grid-column:2;justify-self:start}
+ .feed-head h3{font-size:24px}
+}
+@media(max-height:490px){
+ .card-feed-picker[open]{gap:6px;max-height:96dvh;overflow:auto}
+ .card-feed-picker header small{display:none}
+ .card-feed-picker>p{font-size:.76rem}
+}
 
 .gym-kicker.training-tier{display:inline-flex;align-items:center;gap:7px}.training-tier img{width:22px;height:22px;object-fit:contain}
 

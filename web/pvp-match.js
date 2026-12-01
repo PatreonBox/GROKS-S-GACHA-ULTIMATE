@@ -206,10 +206,11 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   if(document.hidden||match.winner!==match.seat||lastRankUpMatch===match.id)return;
   const rating=match.ratings?.[match.seat];
   if(!rating)return;
-  const promotion=showPvpRankUp(rating);
+  const promotion=showPvpRankUp(rating,sound);
   if(!promotion)return;
   rankUpDialog=promotion;lastRankUpMatch=match.id;
   try{sessionStorage.setItem(rankUpStorage,match.id);}catch{}
+  return promotion;
  }
  function paintAudio(){
   const button=dialog.querySelector('[data-pvp-audio]');
@@ -244,11 +245,11 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   if((!confirm||match.winner!==null)&&retreat.open)retreat.close();
   if(focus?.pvp&&!retreat.open)dialog.querySelector('[data-pvp="'+CSS.escape(focus.pvp)+'"]')?.focus({preventScroll:true});
   if(focus?.target!==undefined)dialog.querySelector('[data-target="'+CSS.escape(focus.target)+'"]')?.focus({preventScroll:true});
+  const promotion=!playing&&showPromotion(match);
   if(!playing&&match.winner!==null&&!outcomeSounded){
    outcomeSounded=true;
-   sound.playGame?.(match.winner===match.seat?'gdComplete':'gdDeath',{level:.52});
+   if(!promotion)sound.playGame?.(match.winner===match.seat?'gdComplete':'gdDeath',{level:.52});
   }
-  if(!playing)showPromotion(match);
   onPaint?.();
  }
  function advance(){

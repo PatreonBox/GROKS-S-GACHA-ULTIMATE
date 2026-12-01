@@ -67,7 +67,7 @@ function matchOpeningCard(dialog,source){
  }
 }
 
-export function playRareReveal({tier,levelId,difficulty,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll}){
+export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll}){
  const effect=rareTiers.indexOf(tier),reduce=reducedMotion()||!Element.prototype.animate;
  const track=rareLevelTrack(levelId),src=track?.src,bed=bedSource(tier);
  const dialog=document.createElement('dialog'),prior=document.activeElement;
@@ -161,7 +161,8 @@ export function playRareReveal({tier,levelId,difficulty,cardHTML,source,title,od
   if(closed||shownAt!==undefined)return;
   shownAt=performance.now();
   dialog.dataset.revealed='true';button.textContent='Next';announce.textContent=tier.name+' · '+title+' · '+odds;
-  sound.playCardFace(difficulty);
+  deck.querySelector('.level-card')?.setAttribute('data-foil-revealed','');
+  sound.playCardFace(difficulty);sound.playCardFinish(finish);
   playTrack();
  }
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
@@ -188,7 +189,7 @@ export function playRareReveal({tier,levelId,difficulty,cardHTML,source,title,od
  document.addEventListener('visibilitychange',visibilityChanged);
  window.addEventListener('pagehide',close);
  document.body.append(dialog);dialog.showModal();button.focus({preventScroll:true});
- sound.prepareCardFaces([difficulty]);
+ sound.prepareCardFaces([difficulty],[finish]);
  if(src&&sound.enabled)sound.prepareRevealTrack(src);
  const start=performance.now();
  if(reduce){

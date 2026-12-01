@@ -1,4 +1,5 @@
 import {ico} from './icons.js';
+import {unlockIcon} from './level-lock.js';
 import {levelCue,unlockedBetween} from './level-access.js';
 
 export function setupLevelUps(dialog,sound){
@@ -29,16 +30,16 @@ export function setupLevelUps(dialog,sound){
   dialog.innerHTML='<div class="level-up-panel"><div class="level-light" aria-hidden="true"></div>'+
    '<span class="level-wing level-wing-left" aria-hidden="true"></span><span class="level-wing level-wing-right" aria-hidden="true"></span>'+
    '<div class="level-up-emblem" aria-hidden="true"><img src="/assets/gd-star.png" alt=""></div>'+
-   '<h2 id="levelUpTitle">Level up!</h2><strong class="level-up-number" aria-label="Level '+to+'">'+to+'</strong>'+
+   '<h2 id="levelUpTitle"><img src="/assets/ui/level-up.png" alt="Level up!"></h2><strong class="level-up-number" aria-label="Level '+to+'">'+to+'</strong>'+
    (items.length?'<h3>Unlocked</h3><div class="level-rewards">'+items.map((item,i)=>
     '<button type="button" class="level-reward" data-reward="'+i+'" data-open-section="'+item.href+'">'+
-    (item.art?'<img src="'+item.art+'" alt="">':ico(item.icon))+'<span><b>'+item.name+'</b><small>'+item.detail+'</small></span>'+ico('right')+'</button>'
+    unlockIcon(item)+'<span><b>'+item.name+'</b><small>'+item.detail+'</small></span>'+ico('right')+'</button>'
    ).join('')+'</div>':'')+
    '<button class="level-up-continue" type="button" data-continue-level>Click anywhere to continue</button></div>';
   dialog.showModal();
   dialog.querySelector('[data-continue-level]').focus({preventScroll:true});
   const generation=sound.generation;
-  sound.playGameReady(items.length?'gdUnlocked':cue,{level:.79},
+  sound.playGameReady(items.length?'unlockGauntlet':cue,{level:.79},
    ()=>active===celebration&&generation===sound.generation);
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const target=dialog.querySelector('.level-up-number'),start=performance.now();

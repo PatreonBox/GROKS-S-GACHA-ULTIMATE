@@ -1,5 +1,6 @@
 import {loadingMarkup} from './loading.js';
-import {cardGrowth,cardLevelCap,feedXP,spareCopies,xpAt} from './card-growth.js';
+import {cardGrowth,cardLevelCap} from './card-growth.js';
+import {openFeedPicker} from './card-feed-picker.js';
 import {stat} from './card-economy.js';
 import {coinReward} from './coin-economy.js';
 import {bestFinish,finishClass} from './card-finishes.js';
@@ -46,7 +47,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',draft=[],picker=false,search='',page=0;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
- let playerLevel=0;
+ let playerLevel=0,feedDialog=null,feedRoute=null,pendingFeed=null;
  const bountyTickets=new Map(),camera={flat:true};
  const lobbyPositions=new Map();
  let revealCampaignStage=false;
@@ -119,18 +120,25 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    return;
   }
   if(epoch!==loadId||!visible)return;
-  owned=list.sort((a,b)=>{const x=ownedStats(a),y=ownedStats(b);return y.tier-x.tier||y.maxHp+y.attack-x.maxHp-x.attack||a.row[1].localeCompare(b.row[1])});
+  const stats=new Map(list.map(card=>[card.id,ownedStats(card)]));
+  owned=list.sort((a,b)=>{const x=stats.get(a.id),y=stats.get(b.id);return y.tier-x.tier||y.maxHp+y.attack-x.maxHp-x.attack||a.row[1].localeCompare(b.row[1])});
   loaded=true;if(!playback)render();
  }
- function show(on,next='campaign'){
+ function show(on,next='campaign',trainingCard){
   if(visible&&!on)rememberLobby();
   const changed=battleView!==next;
   battleView=next;gym=next==='training';arcadePage=next==='arcade';
   if(on&&['campaign','arena'].includes(next)){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
+  const route=on&&gym?trainingCard||null:null;
+  if(route!==feedRoute){
+   feedDialog?.close();feedRoute=route;pendingFeed=route;
+   if(route){trainee=route;trainQuery=''}
+  }
+  if(!on||!gym)feedDialog?.close();
   if(on&&gym)markGuide(newAreas.training);
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
   if(on&&visible&&changed){trainingGame?.close();runner?.close();if(playback)finishPlayback();picker=false;feedback='';render()}
-  if(visible===on)return;visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();if(playback)finishPlayback()}
+  if(visible===on){if(on&&gym&&pendingFeed&&loaded)render();return}visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();if(playback)finishPlayback()}
   if(!on){campaignBackdrop.detach();campaignBackdrop.cancelPreparation();arenaViewport?.detach();root.querySelector(':is(.orders-sheet,.battle-retreat)[open]')?.close();picker=false;feedback='';lastScreen='';return}
   picker=false;draft=[...(wallet?.squad||[])];loaded=false;collectionError=false;clockVersion='';lastInjured=Object.values(wallet?.injuries||{}).filter(n=>n>Date.now()).length;
   sound.preload();render();refreshCollection();loop=setInterval(timer,1000);
@@ -145,51 +153,26 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function feedPanel(card,stats){
   const growth=cardGrowth(stats.training);
-  const spare=owned.filter(c=>spareCopies(c)>0).sort((a,b)=>cardCategories.indexOf(a.row[6])-cardCategories.indexOf(b.row[6]));
   const title='<div class="feed-head"><div><h3>Card level <strong>'+growth.level+' / '+cardLevelCap+'</strong></h3>'+
    '<p>+'+stat(stats.levelHp)+' HP · +'+stat(stats.levelAttack)+' ATK from levels</p></div>'+
-   '<span class="feed-next">'+(growth.maxed?'Max level':numberXP(growth.remaining)+' XP to level '+(growth.level+1))+'</span></div>'+
+   '<span class="feed-next">'+(growth.maxed?'Max level':fmt(growth.remaining)+' XP to level '+(growth.level+1))+'</span></div>'+
    '<div class="feed-meter" role="progressbar" aria-label="Card level progress" aria-valuenow="'+Math.round(growth.ratio*100)+'" aria-valuemin="0" aria-valuemax="100"><i style="--xp:'+growth.ratio+'"></i></div>';
-  if(growth.maxed||!spare.length){
-   return '<section class="feed-panel" aria-label="Card growth">'+title+
-    (growth.maxed?'':'<p>Earn XP in drills or collect spare cards to feed.</p>')+'</section>';
-  }
-  const options=spare.map(c=>{
-   const xp=feedXP(cardCategories.indexOf(c.row[6]));
-   const max=Math.min(spareCopies(c),Math.ceil((xpAt(cardLevelCap)-growth.xp)/xp));
-   return '<option value="'+c.id+'" data-xp="'+xp+'" data-max="'+max+'">'+enc(c.row[1])+' · '+spareCopies(c)+' spare · '+xp+' XP</option>';
-  }).join('');
-  const first=spare[0],xp=feedXP(cardCategories.indexOf(first.row[6]));
-  const max=Math.min(spareCopies(first),Math.ceil((xpAt(cardLevelCap)-growth.xp)/xp));
   return '<section class="feed-panel" aria-label="Card growth">'+title+
-   '<form class="feed-form" data-feed data-recipient="'+card.id+'"><label>Spare card<select name="source">'+options+'</select></label>'+
-   '<label>Copies<span class="feed-quantity"><input type="number" name="copies" min="1" max="'+max+'" step="1" value="1" required>'+
-   '<button type="button" class="outline" data-feed-max>Max</button></span></label>'+
-   '<button class="bt-primary" data-feed-submit type="submit">Feed · +'+xp+' XP</button></form>'+
-   '<p>Each level keeps a copy and all of its foil cards.</p></section>';
+   (growth.maxed?'':'<div class="feed-invite"><p>Feed spare cards to increase HP and attack.</p><button class="bt-primary" type="button" data-feed-open>Level up card</button></div>')+'</section>';
  }
- const numberXP=n=>n.toLocaleString('en-US');
- function feedInput(form){
-  const source=form.elements.source.selectedOptions[0],copies=form.elements.copies;
-  copies.max=source.dataset.max;
-  if(Number(copies.value)>Number(copies.max))copies.value=copies.max;
-  const button=form.querySelector('[data-feed-submit]');
-  button.disabled=!copies.validity.valid;
-  button.textContent='Feed · +'+numberXP(Number(source.dataset.xp)*(Number(copies.value)||0))+' XP';
- }
- async function feed(form){
-  if(!gym||busy||!form.reportValidity())return;
-  const card=byId(trainee);if(!card||card.id!==Number(form.dataset.recipient))return;
-  busy=true;form.querySelector('[data-feed-submit]').disabled=true;
-  try{
-   const result=await feedLevelCard({targetId:card.id,sourceId:Number(form.elements.source.value),count:Number(form.elements.copies.value)});
-   feedback=card.row[1]+' gained '+numberXP(result.xp)+' card XP'+(result.after>result.before?' and reached level '+result.after:'')+
-    ' · +'+numberXP(result.playerXpEarned)+' player XP';
-   sound.play(result.after>result.before?'trainWin':'perfect',{level:.78});
-   applyWallet(result.wallet);
-   if(visible){announce(feedback);await refreshCollection()}
-  }catch(error){feedback=error.message;announce(feedback)}
-  finally{busy=false;if(visible)render()}
+ function openFeeding(card){
+  if(!card||!gym||feedDialog?.open||cardGrowth(wallet?.training?.[card.id]).maxed)return;
+  feedDialog=openFeedPicker({card,owned,progress:wallet?.training?.[card.id],enc,
+   onClose(){if(!feedDialog?.open){feedDialog=null;root.querySelector('[data-feed-open]')?.focus({preventScroll:true})}},
+   async onFeed(sources){
+    const result=await feedLevelCard({targetId:card.id,sources});
+    feedback=card.row[1]+' gained '+fmt(result.xp)+' card XP'+(result.after>result.before?' and reached level '+result.after:'')+
+     ' · +'+fmt(result.playerXpEarned)+' player XP';
+    sound.play(result.after>result.before?'trainWin':'perfect',{level:.78});
+    applyWallet(result.wallet);
+    if(visible){announce(feedback);await refreshCollection()}
+   }
+  });
  }
  function training(){
   if(!owned.length)return '<section class="bt-panel"><h2>Choose your first trainee</h2><p>Open a pack to take one of its level cards into the training zone.</p><a class="bt-primary" href="#gacha">Open packs</a></section>';
@@ -431,6 +414,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   root.innerHTML=heading+(live?content:'<div class="battle-content'+(screen&&lastScreen!==screen?' battle-enter':'')+'">'+content+'</div>')+
    '<div class="bt-feedback" role="status">'+enc(feedback)+'</div>';
   lastScreen=screen;
+  openRoutedFeed();
   if(activeLink)root.querySelector('.battle-navigation [data-battle-link="'+activeLink+'"]')?.focus({preventScroll:true});
   restoreLobby(screen,anchor);
   if(live){
@@ -441,6 +425,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    arenaViewport?.attach(liveArena.querySelector('.arena-view'));
   }
  }
+ function openRoutedFeed(){
+  if(!pendingFeed||!visible||!gym||!loaded||!wallet||document.querySelector('dialog[open]'))return;
+  const selected=byId(pendingFeed);pendingFeed=null;
+  if(selected)openFeeding(selected);
+  else announce('That card is no longer in your collection.');
+ }
+ document.addEventListener('close',()=>{if(pendingFeed)queueMicrotask(openRoutedFeed)},true);
  function showOrders(b){
   const live=root.querySelector('.live-arena');
   if(live.querySelector('dialog[open]'))return;
@@ -517,13 +508,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playback)finishPlayback()});
  root.oninput=e=>{if(e.target.matches('[data-trainee-search]')){trainQuery=e.target.value;const box=root.querySelector('#trainee');box.innerHTML=trainingOptions();if(box.value){trainee=Number(box.value);render();const input=root.querySelector('[data-trainee-search]');input.focus();input.setSelectionRange(input.value.length,input.value.length)}else{box.innerHTML='<option disabled>No matches</option>';root.querySelectorAll('[data-drill]').forEach(el=>el.disabled=true)};return}if(e.target.matches('[data-search]')){search=e.target.value;page=0;root.querySelector('#rosterList').innerHTML=rosterList()}};
  root.onchange=e=>{if(e.target.id==='trainee'){trainee=Number(e.target.value);sound.play('select');render();return}if(e.target.id==='arenaChoice'){tier=Number(e.target.value);sound.play('select');render();root.querySelector('#arenaChoice')?.focus({preventScroll:true})}};
- root.addEventListener('input',e=>{if(e.target.form?.matches('[data-feed]'))feedInput(e.target.form)});
- root.addEventListener('change',e=>{if(e.target.form?.matches('[data-feed]'))feedInput(e.target.form)});
- root.addEventListener('submit',e=>{if(e.target.matches('[data-feed]')){e.preventDefault();feed(e.target)}});
  root.onclick=e=>{
   const el=e.target.closest('button');if(!el||!visible)return;
   const d=el.dataset;
-  if('feedMax'in d){const form=el.form;form.elements.copies.value=form.elements.copies.max;feedInput(form);return}
+  if('feedOpen'in d){openFeeding(byId(trainee));return}
   if('retryCollection'in d){feedback='';refreshCollection();render();return}
   if('bsound'in d){sound.toggle();el.setAttribute('aria-pressed',sound.enabled);el.title=sound.enabled?'Mute battle audio':'Enable battle audio';el.innerHTML=ico(sound.enabled?'volume':'muted');return}
   if('fast'in d&&playback){sound.stop();finishPlayback();return}

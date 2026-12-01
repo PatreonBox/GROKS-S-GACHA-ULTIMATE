@@ -915,6 +915,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  function setUp(){
   cube=equippedCube(wallet);
   root.innerHTML='<div class="kingdom-frame" aria-label="Your 3D Kingdom"><canvas tabindex="0" aria-label="Kingdom plot" aria-describedby="kingdomControls"></canvas>'+
+   '<div class="kingdom-full-labels" role="group" aria-label="Full production buildings"></div>'+
    '<div class="kingdom-loading">'+loadingMarkup('Loading your Kingdom…')+'</div>'+
    '<p class="kingdom-graphics" role="status" hidden></p>'+
    '<div class="kingdom-heading"><h1>Your Kingdom</h1><div class="kingdom-summary">'+
@@ -1007,7 +1008,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const get=selector=>root.querySelector(selector);
   ui={
    canvas:get('.kingdom-frame canvas'),loading:get('.kingdom-loading'),graphics:get('.kingdom-graphics'),hover:get('.kingdom-hover'),
-   controls:get('.kingdom-controls'),instructions:get('#kingdomControls'),
+   productionLabels:get('.kingdom-full-labels'),controls:get('.kingdom-controls'),instructions:get('#kingdomControls'),
    towerProgress:get('[data-tower-progress]'),towerCountdown:get('[data-tower-countdown]'),towerMeter:get('[data-tower-progress] progress'),
    daylight:get('.kingdom-daylight'),daylightName:get('[data-daylight-name]'),daylightTime:get('.kingdom-daylight time'),
    ambient:get('[data-camera="ambient"]'),guestHint:get('[data-guest-hint]'),residents:get('[data-residents]'),
@@ -1062,6 +1063,12 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const button=event.target.closest('button');
    if(!button)return;
    if(room.handleClick(button))return;
+   if(button.dataset.productionFull){
+    const {kind,productionFull:id}=button.dataset;
+    if(kind==='computer')select('computer:'+id);
+    else collectProduction(kind,id,rewardOrigin(button));
+    return;
+   }
    if(button===ui.editRoom){room.open(button.dataset.house,false,null,pcHome(selection)?'computer':housingForResident(selection)?'resident':'house');return;}
    if(button===ui.playResident){const house=plot.houses.find(h=>h.id===button.dataset.house);if(house){room.open(house.id,false,null,'computer');room.togglePlay(house,residentFor(selection)||computerResident(house));}return;}
    if(button===ui.collectStars){const house=pcHome(selection);if(house){room.open(house.id);room.handleClick(root.querySelector('[data-furnish="collect"]'));}return;}
@@ -1143,7 +1150,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   try{
    const {createKingdomWorld}=await import('/kingdom-world.js');
    if(visit!==route)return;
-   world=createKingdomWorld({canvas:ui.canvas,cube,clock,onSelect:select,onHover:hover,onPlot:pointOnPlot,onTrailDraw,
+   world=createKingdomWorld({canvas:ui.canvas,productionLabels:ui.productionLabels,cube,clock,onSelect:select,onHover:hover,onPlot:pointOnPlot,onTrailDraw,
     onGraphicsChange:state=>{if(visit===route)updateGraphicsNotice(ui.graphics,state);},
     onCollect:collectProduction,onSpikeHit:recordSpikeHit,onInteriorPick:hit=>room?.pick(hit),onInteriorPlacement:point=>room?.positionPlacement(point),
     onHouseEntry:claimOnEntry,onOccupancy:()=>room?.refresh()});

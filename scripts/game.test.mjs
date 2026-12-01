@@ -5,6 +5,8 @@ import {Group} from 'three';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
+import {feedQuote,feedValue} from '../web/card-feeding.js';
+import {xpAt,cardLevelCap} from '../web/card-growth.js';
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
@@ -30,6 +32,7 @@ import {campaignStages,campaignBounty,campaignKeyReward,stageUnlocked,stageFor,s
 import {campaignOutcome} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
 import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineNextMachine,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
+import {reserveAwayMine} from '../web/afk-mine.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
 import {dropAccess,dropEligible,dropAccessSummary} from '../web/drop-access.js';
@@ -152,6 +155,55 @@ test('Gacha activity reports fresh cards, unclaimed gems, and eligible merges',a
  const claim=await f.command(session,'card.claim',{tier:1,ids:[row[0]]});
  assert.equal(claim.status,200);
  assert.deepEqual(await activity(),{unclaimed:0,latest:at,mergeReady:false});
+});
+
+test('card feeding uses the individual 40% value floor, scales XP, and preserves spares atomically',async()=>{
+ const f=fixture(),player=await f.open();
+ const [target,other]=await pool('Hard'),[weaker]=await pool('Normal'),[cheap]=await pool('Auto');
+ const [extreme]=await pool('Extreme Demon');
+ f.addCards(player.id,[target,other,weaker,cheap,extreme]);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
+ const asSpare=row=>({row,copies:2});
+ const worth=feedValue(target),same=feedQuote(asSpare(target),worth),less=feedQuote(asSpare(weaker),worth);
+ assert.equal(same.xp,40);
+ assert.ok(less.eligible&&less.xp>0&&less.xp<25);
+ const rankedXP=[1600,1000,600,200,100,50,10,1].map(rank=>{
+  const row=[...extreme];row[10]=rank;
+  return feedQuote(asSpare(row),worth).xp;
+ });
+ assert.deepEqual(rankedXP,[825,866,908,949,990,1031,1073,1114]);
+ assert.equal(feedQuote(asSpare(target),worth*2.5).eligible,true);
+ assert.equal(feedQuote(asSpare(target),worth*2.5+1).eligible,false);
+ const remaining=async id=>{
+  const {card}=f.sqlite.prepare('SELECT card FROM game_cards WHERE player_id=? AND level_id=?').get(player.id,id);
+  return JSON.parse(card);
+ };
+ const line=row=>({id:row[0],count:1});
+ const submit=(sources,id=crypto.randomUUID())=>f.command(player,'card.feed',{targetId:target[0],sources},id);
+ assert.equal((await submit([line(other),line(cheap)])).status,400);
+ assert.equal((await remaining(other[0])).copies,2);
+ assert.equal((await submit([line(other),line(other)])).status,400);
+ assert.equal((await f.command(player,'card.feed',{targetId:extreme[0],sourceId:cheap[0],count:1,xp:40000})).status,400);
+ f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',3,'$.holoCopies',1,'$.antimatterCopies',1) WHERE player_id=? AND level_id=?").run(player.id,other[0]);
+ const id=crypto.randomUUID(),sources=[line(other),line(weaker)];
+ const first=await submit(sources,id),retry=await submit(sources,id);
+ assert.equal(first.status,200);assert.equal(retry.status,200);
+ const {result,wallet}=await first.json();
+ assert.equal(result.consumed,2);
+ assert.equal(result.xp,feedQuote(asSpare(other),worth).xp+less.xp);
+ assert.equal(wallet.training[target[0]].xp,result.xp);
+ assert.equal((await retry.json()).wallet.training[target[0]].xp,result.xp);
+ const protectedCard=await remaining(other[0]);
+ assert.deepEqual([protectedCard.copies,protectedCard.holoCopies,protectedCard.antimatterCopies],[2,1,1]);
+ assert.equal((await remaining(weaker[0])).copies,1);
+ assert.equal((await submit(sources)).status,400);
+ f.store(player.id,w=>{w.training[target[0]].xp=xpAt(cardLevelCap)-1;});
+ f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',4) WHERE player_id=? AND level_id=?").run(player.id,target[0]);
+ const legacy=await f.command(player,'card.feed',{targetId:target[0],sourceId:target[0],count:3});
+ assert.equal(legacy.status,200);
+ const capped=(await legacy.json()).result;
+ assert.deepEqual([capped.consumed,capped.xp,capped.after,capped.source.copies],[1,1,cardLevelCap,3]);
+ assert.equal((await submit([line(target)])).status,400);
 });
 
 test('merges pay the source difficulty and current Extreme Demon rank in both modes',()=>{
@@ -303,20 +355,53 @@ test('offline coin collection grants no XP even with completed construction and 
  });
  const requestId=crypto.randomUUID();
  for(const response of await Promise.all([
-  f.command(player,'mine.collect',{returning:true},requestId),
-  f.command(player,'mine.collect',{returning:true},requestId)
+  f.command(player,'mine.return',{awayMs:null},requestId),
+  f.command(player,'mine.return',{awayMs:null},requestId)
  ])){
   assert.equal(response.status,200);
   const {wallet,result,reward}=await response.json();
-  assert.equal(result.receipt.coins,45_000);
-  assert.equal(wallet.coins,startingCoins+45_000);
+  assert.equal(result.reserved,45_000);
+  assert.equal(wallet.coins,startingCoins);
   assert.equal(wallet.playerXp,xp);
   assert.equal(wallet.kingdom.towerConstruction.level,2);
+  assert.equal(reward,undefined);
+  assert.deepEqual(wallet.mine.afk.pending.rows,[{id:'cursor',coins:45_000,capacity:45_000}]);
+  assert.ok(wallet.mine.afk.pending.awayMs>=6*3600000);
+ }
+ const claimId=crypto.randomUUID();
+ for(const response of await Promise.all([
+  f.command(player,'mine.afk.claim',{},claimId),
+  f.command(player,'mine.afk.claim',{},claimId)
+ ])){
+  const {wallet,result,reward}=await response.json();
+  assert.equal(result.coins,45_000);
+  assert.equal(wallet.coins,startingCoins+45_000);
+  assert.equal(wallet.playerXp,xp);
+  assert.equal(wallet.mine.afk.pending,undefined);
   assert.deepEqual(reward,{bonus:false,keys:false,coin:true});
  }
+ assert.equal((await f.command(player,'mine.afk.claim',{coins:999999})).status,400);
  const completed=await f.command(player,'kingdom.tower.finish').then(response=>response.json());
  assert.equal(completed.result.tower.completed,true);
  assert.equal(nonAchievementXp(completed.wallet),xp+150);
+});
+
+test('AFK storage distinguishes real absence from open-tab time and caps unclaimed coins per machine',()=>{
+ const start=1_000_000;
+ const wallet={coins:150,mine:{collectedAt:start,machines:{cursor:8,press:1},skills:{},remainder:0,productionVersion:2}};
+ const ready=reserveAwayMine(wallet,start+3600000,30000);
+ assert.equal(ready.reserved,30);
+ assert.equal(wallet.coins,150+3570);
+ assert.deepEqual(wallet.mine.afk.pending.rows,[
+  {id:'cursor',coins:12,capacity:7200},{id:'press',coins:18,capacity:10800}
+ ]);
+ assert.equal(reserveAwayMine(wallet,start+3600000,null).reserved,0);
+ const end=start+3600000+2*mineAwayLimit;
+ assert.equal(reserveAwayMine(wallet,end,null).reserved,18000-30);
+ assert.equal(reserveAwayMine(wallet,end+60000,null).reserved,0);
+ assert.equal(wallet.mine.afk.pending.coins,18000);
+ assert.equal(wallet.mine.afk.pending.awayMs,30000+2*mineAwayLimit+60000);
+ assert.equal(wallet.coins,150+3570);
 });
 
 test('the hosted game accepts balances from server rules and closes browser imports',async()=>{

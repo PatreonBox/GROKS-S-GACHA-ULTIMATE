@@ -72,3 +72,37 @@
 .profile-best-card[data-finish="antimatter"] .profile-card-finish,.trade-card[data-finish="antimatter"] .trade-card-kind b{
  color:#f1d5ff;border:1px solid #8d70ba;background:linear-gradient(110deg,#231844,#110d24 58%,#263762);
 }
+
+/* One shot when the front is revealed. Collection and results keep the resting finish. */
+@media(prefers-reduced-motion:no-preference){
+ .level-card[data-foil-revealed]:is(.holo-card,.antimatter-card)::before{
+  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;opacity:0;
+  background:linear-gradient(112deg,transparent 27%,#d79cff24 36%,#8cefff99 44%,#f7fff1bc 48%,#ffc1db88 51%,transparent 60%) 145% 50% / 275% 100% no-repeat;
+  mix-blend-mode:screen;animation:opening-foil-sweep 1.55s cubic-bezier(.18,.62,.3,1) backwards;
+ }
+ .level-card.holo-card[data-foil-revealed] .card-art::before{
+  content:"";position:absolute;left:74%;top:15%;z-index:2;width:17%;aspect-ratio:1;pointer-events:none;
+  background:#fffce7;clip-path:polygon(50% 0,60% 38%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 38%);
+  opacity:0;animation:opening-foil-glint .86s .52s ease-out backwards;
+ }
+ .level-card.antimatter-card[data-foil-revealed]::before{
+  background:radial-gradient(ellipse closest-side at 50% 45%,transparent 51%,#b18dff66 67%,#d3ebffbb 72%,#8351cf66 78%,transparent 90%);
+  animation:opening-antimatter-ring 1.32s ease-out backwards;
+ }
+ @keyframes opening-foil-sweep{
+  0%{opacity:0;background-position:145% 50%}
+  18%{opacity:.92}
+  79%{opacity:.76}
+  100%{opacity:0;background-position:-30% 50%}
+ }
+ @keyframes opening-foil-glint{
+  0%{opacity:0;transform:scale(.25) rotate(-22deg)}
+  35%{opacity:.98;transform:scale(1.05)}
+  100%{opacity:0;transform:scale(.42) rotate(32deg)}
+ }
+ @keyframes opening-antimatter-ring{
+  0%{opacity:0;transform:scale(.45)}
+  27%{opacity:.95}
+  100%{opacity:0;transform:scale(1.65)}
+ }
+}

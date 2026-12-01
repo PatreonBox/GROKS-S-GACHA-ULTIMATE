@@ -22,6 +22,9 @@ export function readRoute(hash) {
   if ((page==='leaderboard'||page==='battle')&&slug==='players')return {section:'leaderboard',tier:'players'};
   if (page === 'battle') {
    const mode=slug==='easy'?'arena':slug;
+   if(mode==='training'&&/^[1-9]\d*$/.test(detail)&&Number.isSafeInteger(Number(detail))){
+    return {section:'battle',tier:mode,trainingCard:Number(detail)};
+   }
    return {section:'battle',tier:['arena','pvp','training','army','arcade'].includes(mode)?mode:'campaign'};
   }
   if (page === 'kingdom') return {section:'kingdom',tier:'kingdom'};

@@ -7,7 +7,7 @@ import {ico} from './icons.js';
 import {cardStats,frameRank,frameTint} from './card-frame.js';
 import {playRareReveal,prepareRareReveal,revealTier} from './rare-reveal.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
-import {antimatterPercent,holoPercent,bestFinish,finishClass,finishLabels} from './card-finishes.js';
+import {antimatterPercent,holoPercent,bestFinish,finishClass,finishLabels,finishOrder} from './card-finishes.js';
 import {findRemix} from './remixes.js';
 import {createArmyRoom} from './army-room.js';
 import {createBattleRoom} from './battle-room.js';
@@ -17,6 +17,8 @@ import {gachaResultSound,revealSpacing} from './pack-sound.js';
 import {statsFor} from './battle-engine.js';
 import {createCubeShop} from './cube-shop.js';
 import {cubeCatalog,ownsCube} from './cube-catalog.js';
+import {watchMineVisit} from './mine-visit.js';
+import {createAfkRewards} from './afk-rewards.js';
 import {createCoinMine} from './coin-mine.js';
 import {createKingdom} from './kingdom.js';
 import {createProgression} from './progression.js';
@@ -25,7 +27,7 @@ import {packPlayerXp,packXpAllowance,packXpLimit,playerProgress} from './player-
 import {battleNavigation} from './battle-navigation.js';
 import {featureLevel,features,packLevels} from './level-access.js';
 import {dropAccess,dropAccessSummary,dropEligible} from './drop-access.js';
-import {lockAttributes,lockBadge,lockedPage,setLevelLock} from './level-lock.js';
+import {lockAttributes,lockBadge,lockedPage,setLevelLock,unlockIcon} from './level-lock.js';
 import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkillLock,mineSkills,quoteMachine,skillOwned} from './mine-economy.js';
 import {createPvpRoom} from './pvp-room.js';
 import {markGuide,newAreas,seenGuide} from './guide-progress.js';
@@ -101,6 +103,8 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  const progressionRoom=createProgression(root);
  const trade=createTrading(root,{coverSource,syncWallet:sync});
  const coinMine=createCoinMine({sound,rewards,applyWallet,announce,onCode:openCode});
+ const afkRewards=createAfkRewards({applyWallet,rewards});
+ let mineInitialized=false,visitGeneration=0;
  const keyLink=byId('demonKeyLink');
  keyLink.insertAdjacentHTML('afterbegin',demonKeyIcon);
  const banners=createDemonBannerRoom({sound,applyWallet,begin,coverSource,onError:e=>failure(e)});
@@ -142,7 +146,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   kingdom.setWallet(w);
   if(view==='collection'&&collectionSort==='rarity'&&(oldLuck!==w.luck||previousLevel!==playerLevel)&&byId('binderResults'))binder();
   if(first&&!routeLocked&&['merge','index','vault'].includes(view))stations.show(view,w);battle.setWallet(w);army.setWallet(w);
-  coinMine.setWallet(w);
+  coinMine.setWallet(w);afkRewards.setWallet(w);
   banners.setWallet(w);
   const keys=w.demonKeys||0;
   keyLink.title=number(keys)+' Demon Keys';
@@ -156,7 +160,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  function refreshCoins(force=false,pans=[]){
   if(!wallet)return;
-  const coins=roundCoins(wallet.coins+mineEarnings(wallet).coins);
+  const coins=roundCoins(wallet.coins+(mineInitialized?mineEarnings(wallet).coins:0));
   if(!force&&coins===displayedCoins)return;
   const previous=displayedCoins<0?coins:displayedCoins;
   const gain=roundCoins(coins-previous);
@@ -177,20 +181,17 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   try{const w=await readWallet();if(epoch===refreshId)applyWallet(w)}
   catch{walletError='Your game save could not load. Reopen the page to try again.';if(view)announce(walletError)}
  }
- function checkpointMine(returning=false){
-  if(savingMine)return savingMine;
-  const epoch=++refreshId;
-  savingMine=collectMineIncome(returning).then(({wallet:next,receipt})=>{
-   const away=returning&&receipt.coins>0&&receipt.elapsed>=mineCheckpointMs&&!document.hidden;
-   if(away){
-    coinMine.reportAway(receipt);
-    announce('While you were away · +'+number(receipt.coins)+' coins');
-   }
-   if(epoch!==refreshId)return;
-   const ticket=away?rewards.reserve('coins',receipt.coins):null;
-   applyWallet(next);
-   if(ticket)rewards.launch(ticket,rewardOrigin(byId('mineHit')||byId('walletLink')));
-  }).catch(()=>{if(!wallet)sync()}).finally(()=>{savingMine=null});
+ function checkpointMine(returning=false,awayMs=null,requestId){
+  if(savingMine)return returning?savingMine.catch(()=>{}).then(()=>checkpointMine(true,awayMs,requestId)):savingMine;
+  if(!wallet?.mine){mineInitialized=true;return Promise.resolve();}
+  const epoch=++refreshId,visit=visitGeneration;
+  const collect=returning?gameCommand('mine.return',{awayMs},null,{requestId}):collectMineIncome();
+  savingMine=collect.then(async data=>{
+   if(visit!==visitGeneration)return;
+   mineInitialized=true;
+   if(epoch===refreshId)applyWallet(data.wallet);else await sync();
+   if(returning&&data.wallet.mine?.afk?.pending?.coins)afkRewards.returned();
+  }).finally(()=>{savingMine=null;});
   return savingMine;
  }
  onOtherTab(event=>{
@@ -206,8 +207,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  });
  document.addEventListener('gdlb-admin-wallet',event=>applyWallet(event.detail));
  document.addEventListener('gdlb-settings-wallet',event=>applyWallet(event.detail));
- window.addEventListener('pageshow',()=>{if(!document.hidden)checkpointMine(true)});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden||wallet?.mine)checkpointMine(!document.hidden)});
+ window.addEventListener('pagehide',()=>{visitGeneration++;mineInitialized=false;});
  setInterval(()=>{
   if(document.hidden)return;
   refreshCoins();
@@ -216,7 +216,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   banners.tick();
   kingdom.tick();
   refreshActivity();
-  if(wallet?.mine?.collectedAt&&Date.now()-wallet.mine.collectedAt>=mineCheckpointMs)checkpointMine();
+  if(mineInitialized&&wallet?.mine?.collectedAt&&Date.now()-wallet.mine.collectedAt>=mineCheckpointMs)checkpointMine().catch(()=>{});
  },1000);
  function sectionAlerts(){
   if(!wallet)return {};
@@ -271,7 +271,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   }).catch(()=>{if(request===activityRequest){activityKey='';activityRetryAt=Date.now()+15000;}});
  }
  function sectionNav(){
-  return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'">'+ico(icon)+'<span class="nav-label">'+name+'</span><span class="nav-short" aria-hidden="true">'+short+'</span><small class="gacha-tab-alert" aria-hidden="true" hidden></small>'+
+  return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'">'+(key==='mine'?unlockIcon(features.mine):ico(icon))+'<span class="nav-label">'+name+'</span><span class="nav-short" aria-hidden="true">'+short+'</span><small class="gacha-tab-alert" aria-hidden="true" hidden></small>'+
    (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
  function page(next,options={}){
@@ -281,7 +281,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   routeLocked=routeIsLocked(next);
   const classic=['battle','campaign','training','arcade'].includes(next),combat=classic||next==='army'||next==='pvp',home=next==='kingdom',trading=next==='trading';
   root.hidden=!view||!routeLocked&&(combat||home);
-  battle.show(classic&&!routeLocked,classic?next:undefined);
+  battle.show(classic&&!routeLocked,classic?next:undefined,options.trainingCard);
   multiplayer.show(next==='pvp'&&(!routeLocked||multiplayer.routeLocked||options.resumeArena));
   army.show(next==='army'&&!routeLocked);
   cubes.show(false);kingdom.show(home&&!routeLocked);
@@ -540,9 +540,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    '<span class="game-card-meta">'+rarityBadge(rarity)+cardLevel+'</span>'+
    cardStats(combat)+'</span></button>';
  }
- function inspectCard(button,row,serials){
+ function inspectCard(button,row,owned){
   sound.play('inspect');
-  openLevel(row,{serials,serial:Number(button.dataset.serial),odds:button.querySelector('.game-card-odds')?.title});
+  openLevel(row,{serials:owned?.serials,serial:Number(button.dataset.serial),odds:button.querySelector('.game-card-odds')?.title,
+   owned:owned&&{playerLevel,training:wallet?.training?.[row[0]]}});
  }
  function observeArt(parent){
   for(const img of parent.querySelectorAll('img.scene-shot'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
@@ -614,7 +615,9 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  function begin(pending){
   if(!pending)return;
-  sound.prepareCardFaces(pending.rows.map(row=>row[6]));
+  sound.prepareCardFaces(pending.rows.map(row=>row[6]),[
+   ...(pending.holos?.length?['holo']:[]),...(pending.antimatters?.length?['antimatter']:[])
+  ]);
   sound.prepareGachaResult(pullCards(pending)[0]?.percent);
   if(pending.banner){beginChest(pending);return}
   run=pending;packIndex=pending.opened;stage='sealed';stopTimers();
@@ -667,7 +670,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    }:undefined,
    onFlipAll:indices=>{
     for(const i of indices)seenCards.add(hand[i].drawIndex);
-    landBatch(hand[indices[0]]);
+    landBatch(indices.map(i=>hand[i]));
    },
    advance:()=>advanceChest(opening,false),
    onSkip:()=>advanceChest(opening,true)
@@ -702,8 +705,11 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  function landPull(item,index,pan){
   sound.land(item.row[6],item.tier,index,pan,item.bonus,item.row[10],item.difficultyPercent,item.row[0],item.finish);
  }
- function landBatch(rarest){
-  if(rarest)sound.playBatchReveal(rarest.row[6],rarest.tier,rarest.row[10]);
+ function landBatch(items){
+  const rarest=items[0];
+  if(!rarest)return;
+  const finish=items.reduce((best,item)=>finishOrder[item.finish]>finishOrder[best]?item.finish:best,'standard');
+  sound.playBatchReveal(rarest.row[6],rarest.tier,rarest.row[10],finish);
  }
  function playResultSound(last,best){
   if(!best)return;
@@ -722,7 +728,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(!tier)return null;
   activeRare?.scene.close();sound.stop();
   const scene=playRareReveal({
-   tier,levelId:item.row[0],difficulty:item.row[6],source,
+   tier,levelId:item.row[0],difficulty:item.row[6],finish:item.finish,source,
    cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
    title:item.row[1],odds:oneIn(item.percent),oddsLabel:rarityLabel(item),sound,toggleSound,observeArt,skipAll
   });
@@ -844,7 +850,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
     const featured=hand.findIndex(automaticRevealTier);
     const finishQuick=()=>{
      if(!current())return;
-     landBatch(hand.find((_,i)=>i!==featured));
+     landBatch(hand.filter((_,i)=>i!==featured));
      finishHand();
     };
     if(featured!==-1){
@@ -877,7 +883,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
      {offset:.77,transform:'translate('+dx*.03+'px,-6px) scale(1.025) rotateY(-8deg)',opacity:1},
      {transform:'none',opacity:1}
     ],{duration:540,easing:'cubic-bezier(.22,.7,.28,1)'});
-    sound.sweep(i,pan);later(()=>landPull(item,i,pan),355);
+    sound.sweep(i,pan);later(()=>{
+     el.dataset.foilRevealed='';
+     landPull(item,i,pan);
+    },355);
     later(()=>dealNext(i+1),Math.max(520,355+revealSpacing(item.row[6],item.tier,item.row[10],item.difficultyPercent,item.row[0],sound.enabled)));
    }
    dealNext(0);
@@ -953,10 +962,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(b.dataset.card&&view!=='vault'){
    const id=Number(b.dataset.card),owned=view==='collection'?cards.find(c=>c.id===id):null;
    const row=owned?.row||(view==='results'?wallet?.lastPull?.rows.find(r=>r[0]===id):null);
-   if(row)inspectCard(b,row,owned?.serials);
+   if(row)inspectCard(b,row,owned);
   }
  });
  if(initialWallet)applyWallet(initialWallet);
- if(document.hidden)sync();else checkpointMine(true);
- return {page,applyWallet,openPull:begin,get pvpRouteLocked(){return multiplayer.routeLocked;}};
+ const mineReady=watchMineVisit(checkpointMine).then(()=>initialWallet?.mine?.collectedAt?sync():undefined);
+ return {page,applyWallet,mineReady,showAfkMenu:afkRewards.menu,openPull:begin,get pvpRouteLocked(){return multiplayer.routeLocked;}};
 }

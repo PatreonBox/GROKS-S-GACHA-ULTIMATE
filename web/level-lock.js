@@ -1,4 +1,10 @@
 import {ico} from './icons.js';
+import {cardFace} from './pack-model.js';
+
+export function unlockIcon(item){
+ const art=item.art||(item.difficulty&&cardFace(item.difficulty));
+ return art?'<img class="unlock-icon" src="'+art+'" alt="">':ico(item.icon);
+}
 
 export const lockBadge=(level,show=true)=>'<small class="level-lock" data-level-badge'+(show?'':' hidden')+'>'+ico('lock')+'Lvl '+level+'+</small>';
 const role=' role="link" tabindex="-1"';

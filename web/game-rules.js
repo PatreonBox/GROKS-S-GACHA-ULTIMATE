@@ -319,8 +319,7 @@ const rules={
   awardPlayerXp(w,4*count);
  }},
  'card.feed':{cards:true,run:({w,records,changes,args})=>{
-  const result=applyFeeding(w,records,args);
-  changes.set(result.source.id,result.source);
+  const result=applyFeeding(w,records,args,changes);
   const playerXpEarned=Math.min(35,result.consumed*3);
   awardPlayerXp(w,playerXpEarned);
   return {...result,playerXpEarned};
