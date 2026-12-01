@@ -1,6 +1,6 @@
 export const placementCount=3,eloCap=15000;
 const rankFamilies=[
- ['Gray','gray',[0,100]],
+ ['Grey','gray',[0,100]],
  ['Violet','violet',[200,350]],
  ['Pink','pink',[500,700,900]],
  ['Teal','teal',[1150,1400,1650]],

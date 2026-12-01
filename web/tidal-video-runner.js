@@ -68,10 +68,10 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  dialog.style.setProperty('--remix',remix.color);
  dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><div><span>MINI GAMES · NORMAL</span><h2>Tidal Wave</h2></div></div>'+
   '<div class="minigame-actions"><button type="button" data-tidal-audio aria-label="Video audio"></button>'+
-  '<button type="button" data-tidal-close aria-label="Close level">×</button></div></div>'+
-  '<div class="runner-frame tidal-stage"><video playsinline preload="auto" aria-hidden="true"></video>'+
+  '<button type="button" data-tidal-close aria-label="Close level" title="Close level">×</button></div></div>'+
+  '<div class="tidal-stage-slot"><div class="runner-frame tidal-stage"><video playsinline preload="auto" aria-hidden="true"></video>'+
   '<canvas width="'+tidalWidth+'" height="'+tidalHeight+'" tabindex="0" aria-label="Tidal Wave course. Use Space, mouse, or touch to tap the orbs. Hold to climb in wave form."></canvas>'+
-  '<div class="runner-status"><span class="runner-attempt" data-size>CUBE</span><span class="runner-progress">0%</span></div></div>'+
+  '<div class="runner-status"><span class="runner-attempt" data-size>CUBE</span><span class="runner-progress">0%</span></div></div></div>'+
   '<div class="runner-controls"><div class="runner-message" role="status"></div><button type="button" class="runner-touch game-touch" hidden>Hold to climb</button>'+
   '<div class="runner-buttons"><button type="button" data-tidal-action>Start</button></div></div>';
  const video=dialog.querySelector('video'),canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:true});
