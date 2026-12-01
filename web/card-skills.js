@@ -1,4 +1,4 @@
-import {cardGrowth} from './card-growth.js';
+import {savedCardXP} from './card-growth.js';
 import {schoolArt} from './combat-arts.js';
 import {levelMoves} from './level-moves.js';
 import {levelSignatures,bonusSignatures} from './signature-rules.js';
@@ -210,7 +210,7 @@ export function trainingOf(record,capacity=legacyDrillCap){
   // Carry the old percentage of Extreme mastery into the wider rank-based range.
   drills[kind]=oldExtreme?Math.ceil(Math.min(level,legacyDrillCap)*capacity/legacyDrillCap):Math.min(level,capacity);
  }
- const {xp}=cardGrowth(record);
+ const xp=savedCardXP(record);
  if(xp)drills.xp=xp;
  return drills;
 }

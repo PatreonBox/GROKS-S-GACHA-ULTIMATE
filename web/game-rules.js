@@ -414,9 +414,10 @@ const rules={
  }},
  'drill.finish':{cards:true,run:({w,records,args:{token,proof},now})=>{
   const drill=key(token)&&Object.hasOwn(w.drills||{},token)&&w.drills[token];
-  requireRule(drill&&Number.isInteger(drill.seed)&&records.some(c=>c.id===drill.id&&c.copies>0),'Start a new training run.');
+  const card=drill&&records.find(entry=>entry.id===drill.id&&entry.copies>0);
+  requireRule(card&&Number.isInteger(drill.seed),'Start a new training run.');
   const score=replayDrill(drill,proof,now).run.score;
-  const result=grantTraining(w,token,score,now,drill.capacity);
+  const result=grantTraining(w,token,score,now,card.row[6]);
   const playerXpEarned=Math.min(36,score*2)+(result.newBest?8:0);
   awardPlayerXp(w,playerXpEarned);
   return {...result,playerXpEarned};

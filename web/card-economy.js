@@ -20,7 +20,7 @@ export function extremeStage(rank){
  const hp=Math.round(maxHp*(minHp/maxHp)**position);
  const legacyPosition=band===4?501/place:1-position;
  const legacyStrength=.84+.16*(4-band+.70*legacyPosition)/4.70;
- return {name:stageNames[band],range:bandNames[band],hp,legacyStrength};
+ return {name:stageNames[band],range:bandNames[band],hp,legacyStrength,strongerBandHp:extremeHp[band-1]?.[3]};
 }
 function rankWeight(rank,last,version){
  const place=Math.max(0,Math.min(1,((rank||last)-1)/Math.max(1,last-1)));

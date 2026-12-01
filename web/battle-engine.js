@@ -1,4 +1,4 @@
-import {addCardXP,cardGrowth} from './card-growth.js';
+import {addCardXP,cardGrowth,drillCardXpPerClear,legacyCardLevelCap} from './card-growth.js';
 import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
 
@@ -16,7 +16,7 @@ export const arenas=[
  [4,20],[32,64],[120,200],[600,1000],[2000,3600],
  [4000,8000],[14000,26000],[30000,50000],[120000,200000],[400000,3200000]
 ];
-export const combatStatsVersion=2;
+export const combatStatsVersion=3;
 export const combatPower=stats=>stats.maxHp+3*stats.attack;
 export function arenaPlayerXp(battle){
  if(!battle)return 0;
@@ -29,6 +29,7 @@ export function arenaPlayerXp(battle){
 }
 const titles=['Runner','Striker','Sentinel'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+const weakestExtremeHp=extremeStage(0).hp;
 const directHits=new Set(['strike','pulse','retaliate']);
 const nextBasicStaggered=(u,seq)=>(u.staggerUntil||0)>seq;
 
@@ -38,7 +39,7 @@ export function statsFor(row,progress,version=combatStatsVersion){
  const drillCap=trainingCapacity(row),training=trainingOf(progress,drillCap);
  const secretStrength=secret?Math.max(0,(impossibleCount-rank)/(impossibleCount-1)):0;
  const stage=secret?{name:'Impossible',hp:330_000_000+24_000_000*secretStrength,legacyStrength:1}:tier===10?extremeStage(rank):null;
- const modern=version>=combatStatsVersion,ranked=modern&&stage;
+ const modern=version>=2,ranked=modern&&stage;
  const grade=clamp((Number(row[11])||0)/36,0,1),base=420*2**tier*(1+.10*grade);
  const rawHp=Math.round(ranked?stage.hp:secret?660000+40000*secretStrength:stage?550000*stage.legacyStrength:base*[1,.97,1.07][role]);
  const rawAttack=Math.round(ranked?stage.hp*.34:secret?226000+18000*secretStrength:stage?188000*stage.legacyStrength:base*.32*[1,1.07,.96][role]);
@@ -51,12 +52,21 @@ export function statsFor(row,progress,version=combatStatsVersion){
  const attackProgress=(4*training.spike+3*training.saw)/(7*drillCap);
  const attackGain=stage?Math.round((attackCap-rawAttack)*mastery(attackProgress)):
   training.spike*Math.max(1,Math.round(rawAttack*.010))+training.saw*Math.max(1,Math.round(rawAttack*.0075));
- const growth=cardGrowth(progress),trainedHp=Math.min(hpCap,rawHp+hpGain),trainedAttack=Math.min(attackCap,rawAttack+attackGain);
- const maxHp=Math.min(hpCap,Math.round(trainedHp*(1+growth.hpBonus)));
- const attack=Math.min(attackCap,Math.round(trainedAttack*(1+growth.attackBonus)));
+ const growth=cardGrowth(progress,row[6],version<3);
+ const trainedHp=Math.min(hpCap,rawHp+hpGain),trainedAttack=Math.min(attackCap,rawAttack+attackGain);
+ const early=Math.min(legacyCardLevelCap,growth.level)-1;
+ const late=Math.max(0,growth.level-legacyCardLevelCap),lateCap=Math.max(0,growth.cap-legacyCardLevelCap);
+ // Extra levels give steady gains while preserving the gap to the next demon band.
+ const strongerBandHp=ranked?stage.strongerBandHp:modern&&tier===9?weakestExtremeHp:undefined;
+ const lateRate=(rate,cap,upper)=>lateCap&&upper?
+  clamp((upper-1-cap)/(cap*lateCap),0,rate):rate;
+ const hpRate=lateRate(.01,hpCap,strongerBandHp);
+ const attackRate=lateRate(.012,attackCap,strongerBandHp&&Math.round(strongerBandHp*.34));
+ const maxHp=Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate));
+ const attack=Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate));
  return {tier,maxHp,attack,level:growth.level,levelHp:maxHp-trainedHp,levelAttack:attack-trainedAttack,
   role:titles[role],recovery:60+24*tier,drillCap,training,hpGain:trainedHp-rawHp,attackGain:trainedAttack-rawAttack,
-  ...(stage?{stage:stage.name,hpCap,attackCap}:{})};
+  ...(stage?{stage:stage.name,hpCap:Math.round(hpCap*(1+lateCap*hpRate)),attackCap:Math.round(attackCap*(1+lateCap*attackRate))}:{})};
 }
 function fighter(row,enemy,training){
  const stats=statsFor(row,training),maxHp=enemy?Math.round(stats.maxHp*.96):stats.maxHp;
@@ -427,15 +437,15 @@ export const leaveResults = id => walletFrom('arena.leave',{id});
 export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{
  id,kind,...(kind==='endurance'?{version:portalDrillVersion}:{})
 },null)).result;
-export function grantTraining(w,token,score,now=Date.now(),capacity){
+export function grantTraining(w,token,score,now,difficulty){
  const drill=w.drills?.[token];
  const maximum=drill?.endless?Math.max(0,Math.floor((now-drill.start)/450)+2):8;
  if(!drill||!Number.isSafeInteger(score)||score<0||score>maximum)throw Error('This training result has already closed or is invalid.');
- const {id,kind}=drill,cap=capacity??drill.capacity??legacyDrillCap;
+ const {id,kind}=drill,cap=drill.capacity??legacyDrillCap;
  delete w.drills[token];w.training??={};
  const previous=w.training[id],current=trainingOf(previous,cap),gained=Math.min(cap-current[kind],Math.floor(score/2));
  current[kind]+=gained;
- const growth=addCardXP(current,score*6);
+ const growth=addCardXP(current,score*drillCardXpPerClear,difficulty);
  w.training[id]={...current};
  // A rank change can temporarily lower the usable cap without erasing earned levels.
  if(previous?.drillsVersion===1)for(const key of Object.keys(drillTypes)){

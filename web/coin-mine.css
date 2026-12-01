@@ -207,9 +207,7 @@
 }
 @media(prefers-reduced-motion:reduce){.mine-cursors img,.mine-node-unlock::after{animation:none}.mine-node-icon,.mine-increment,.mine-machine button,.mine-inspector button{transition:none}}
 
-.afk-entry{width:100%;text-align:left;cursor:pointer}
-.afk-entry .daily-emblem,.afk-head>img{background:#30281e;border-color:#a27d415b}
-.afk-entry .daily-emblem img,.afk-head>img{width:40px;height:40px;object-fit:contain}
+.afk-head>img{width:40px;height:40px;object-fit:contain;background:#30281e;border-color:#a27d415b}
 dialog.afk-dialog{width:min(560px,94vw);max-height:90dvh;overflow:auto;padding:clamp(15px,3vw,26px);color:#f7f3ea;background:linear-gradient(145deg,#262634,#151b28);border:1px solid #a98959;border-radius:17px}
 .afk-dialog::backdrop{background:#080a13cd}
 .afk-head,.afk-summary,.afk-footer,.afk-machines li,.afk-machines span{display:flex;align-items:center;gap:12px}

@@ -50,7 +50,7 @@ export const sectionGuides={
  ]},
  'coin-mine':{title:'Coin mine',art:'/assets/ui/coin-mine.webp',steps:[
   ['Earn coins','Tap the coin to earn directly. Buy machines to build passive income.'],
-  ['Collect after a break','Your machines store up to five hours of coins while you’re away. Open AFK Rewards in the Menu to see the totals and collect them.']
+  ['Collect after a break','Your machines store up to five hours of coins while you’re away. AFK Rewards shows what you earned when you return.']
  ]},
  'gem-upgrades':{title:'Gem upgrades',art:'/assets/packs/gem.png',steps:[
   ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card gives each pack or draw a chance to deal one extra card.'],
@@ -91,7 +91,7 @@ export const sectionGuides={
   ['Fight in real time','Units move and use their own skills after you start. Pick a trilogy and clear its stages to earn rewards.']
  ]},
  'training-zone':{title:'Training zone',art:'/assets/ui/training-zone.webp',steps:[
-  ['Feed spare cards','Choose Level up to see your spares. Each copy must be worth at least 40% of the card you’re training. Your last copy and all foil copies are protected.'],
+  ['Feed spare cards','Choose Level up card to see eligible spares. Each copy must be worth at least 5% of the card you’re training. Your last copy and all foil copies are protected.'],
   ['Choose a card and drill','Spike Forge raises attack, Saw Slalom trains saws, and Portal Endurance raises durability.'],
   ['Beat your best','Clear obstacles to earn XP and upgrades. Use How to Play inside a drill for its controls and timing.']
  ]},

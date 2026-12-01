@@ -1,5 +1,4 @@
 import {formatCoins} from './coin-economy.js';
-import {machineStorage} from './afk-mine.js';
 import {mineMachines} from './mine-economy.js';
 import {gameCommand} from './game-client.js';
 import {rewardOrigin} from './reward-flight.js';
@@ -12,18 +11,15 @@ function duration(ms){
 }
 
 export function createAfkRewards({applyWallet,rewards}){
- const entry=document.getElementById('afkEntry'),dialog=document.getElementById('afkRewards');
- const status=entry.querySelector('[data-afk-status]'),body=dialog.querySelector('[data-afk-body]');
+ const dialog=document.getElementById('afkRewards'),body=dialog.querySelector('[data-afk-body]');
  const notice=dialog.querySelector('[data-afk-notice]'),claim=dialog.querySelector('[data-afk-claim]');
- let wallet,menu=false,prompt=false,busy=false;
+ const close=dialog.querySelector('[data-afk-close]');
+ let wallet,ready=false,prompt=false,busy=false;
+ const pending=()=>wallet?.mine?.afk?.pending;
  function paint(){
-  const pending=wallet?.mine?.afk?.pending,last=wallet?.mine?.afk?.last,ready=Boolean(pending?.coins);
-  const receipt=pending||last;
-  status.textContent=ready?formatCoins(pending.coins)+' ready':'View production';
-  entry.dataset.ready=String(ready);
-  if(!dialog.open)return;
-  const rows=receipt?.rows||machineStorage(wallet||{});
-  body.innerHTML='<div class="afk-summary"><div><small>'+(!receipt?'Stored coins':ready?'Ready to collect':'Last collected')+'</small><strong>'+coin+
+  const stored=pending(),receipt=stored||wallet?.mine?.afk?.last;
+  const rows=receipt?.rows||[];
+  body.innerHTML='<div class="afk-summary"><div><small>'+(stored?'Ready to collect':'Collected')+'</small><strong>'+coin+
    formatCoins(receipt?.coins||0)+'</strong></div><div><small>Time away</small><b>'+duration(receipt?.awayMs||0)+'</b></div></div>'+
    (rows.length?'<ul class="afk-machines">'+rows.map(row=>{
     const machine=mineMachines.find(item=>item.id===row.id);
@@ -31,28 +27,25 @@ export function createAfkRewards({applyWallet,rewards}){
     return '<li><img src="'+machine.art+'" alt=""><div><span><b>'+machine.name+'</b>'+(full?'<em>Full!</em>':'')+
      '</span><progress aria-label="'+machine.name+' storage" value="'+row.coins+'" max="'+(row.capacity||1)+'"></progress>'+
      '<small>'+formatCoins(row.coins)+' / '+formatCoins(row.capacity)+' coins</small></div></li>';
-   }).join('')+'</ul>':'<p>Buy your first machine in the <a href="#gacha/mine">Coin mine</a> to earn coins while you’re away.</p>');
-  claim.hidden=!ready;claim.disabled=busy;
-  claim.textContent='Collect '+formatCoins(pending?.coins||0)+' coins';
- }
- function open(){
-  if(!menu||dialog.open)return;
-  notice.textContent='';
-  dialog.showModal();paint();
+   }).join('')+'</ul>':'');
+  claim.hidden=!stored?.coins;claim.disabled=busy;
+  close.disabled=busy;
+  claim.textContent='Collect '+formatCoins(stored?.coins||0)+' coins';
  }
  function maybeOpen(){
-  if(prompt&&menu&&!document.hidden&&!document.querySelector('dialog[open]')){
-   prompt=false;open();
-  }
+  if(!prompt||!ready||document.body.dataset.account!=='ready'||document.hidden||document.querySelector('dialog[open]'))return;
+  prompt=false;
+  if(!pending()?.coins)return;
+  notice.textContent='';
+  paint();dialog.showModal();
  }
- entry.onclick=()=>{prompt=false;open();};
- dialog.querySelector('[data-afk-close]').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{if(menu&&!document.querySelector('dialog[open]'))entry.focus({preventScroll:true});});
+ close.onclick=()=>dialog.close();
+ dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault()});
  document.addEventListener('close',()=>queueMicrotask(maybeOpen),true);
  document.addEventListener('visibilitychange',maybeOpen);
  claim.onclick=async()=>{
-  if(busy||!wallet?.mine?.afk?.pending)return;
-  busy=true;claim.disabled=true;notice.textContent='';
+  if(busy||!pending())return;
+  busy=true;claim.disabled=true;close.disabled=true;notice.textContent='';
   try{
    const origin=rewardOrigin(claim);
    const data=await gameCommand('mine.afk.claim',{},'mine');
@@ -60,13 +53,12 @@ export function createAfkRewards({applyWallet,rewards}){
    applyWallet(data.wallet);
    rewards.launch(ticket,origin);
    notice.textContent='Collected '+formatCoins(data.result.coins)+' coins.';
-   dialog.querySelector('[data-afk-close]').focus();
   }catch(error){notice.textContent=error.message;}
-  finally{busy=false;paint();}
+  finally{busy=false;paint();if(claim.hidden&&dialog.open)close.focus();}
  };
  return {
-  setWallet(next){wallet=next;paint();},
+  setWallet(next){wallet=next;if(dialog.open)paint();},
   returned(){prompt=true;maybeOpen();},
-  menu(show){menu=show;entry.hidden=!show;if(!show&&dialog.open)dialog.close();maybeOpen();}
+  activate(){ready=true;maybeOpen();}
  };
 }

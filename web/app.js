@@ -142,9 +142,9 @@ function setSection(route){
  document.querySelector('.board').hidden=inArcade||playerRanks()||onRewards;
  const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,{...selected,resumeArena});
  resumeArena=false;
- arcade.showAfkMenu(onMenu);
  dailyRewards.show(onRewards?'rewards':onMenu?'menu':null);
  guides.select(blocked||onRewards||['trading','progression'].includes(section)?false:sectionGuideId(section,activeTier));
+ arcade.activateAfkRewards();
  if(inArcade||playerRanks()||onRewards){serial++;queryAbort?.abort();return}
  $('sectiontag').textContent=isStarList()?'STAR LEVELS':section==='demons'?'DEMON LISTS':section==='saved'?'YOUR COLLECTION':'GEOMETRY DASH';
  $('boardTitle').textContent=isStarList()?starTiers[activeTier].name+' levels':section==='demons'?tierNames[activeTier]+' Demons':section==='saved'?'Saved levels':'Level leaderboard';
@@ -345,7 +345,7 @@ function levelBattleDetails(row,{serials,serial,odds,owned}={}){
  const id=row[0],detail=$('detail'),panel=document.createElement('div');
  detail.querySelector('.detailactions').before(panel);
  if(owned){
-  const growth=cardGrowth(owned.training),required=features.training.level;
+  const growth=cardGrowth(owned.training,row[6]),required=features.training.level;
   const actions=document.createElement('div');
   actions.className='detail-training-actions';
   if(growth.maxed)actions.textContent='Card level '+growth.level+' · Max level';

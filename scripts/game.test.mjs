@@ -6,7 +6,7 @@ import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {feedQuote,feedValue} from '../web/card-feeding.js';
-import {xpAt,cardLevelCap} from '../web/card-growth.js';
+import {xpAt,addCardXP,cardGrowth,cardLevelCap} from '../web/card-growth.js';
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
@@ -157,7 +157,7 @@ test('Gacha activity reports fresh cards, unclaimed gems, and eligible merges',a
  assert.deepEqual(await activity(),{unclaimed:0,latest:at,mergeReady:false});
 });
 
-test('card feeding uses the individual 40% value floor, scales XP, and preserves spares atomically',async()=>{
+test('card feeding uses the individual 5% value floor, scales XP, and preserves spares atomically',async()=>{
  const f=fixture(),player=await f.open();
  const [target,other]=await pool('Hard'),[weaker]=await pool('Normal'),[cheap]=await pool('Auto');
  const [extreme]=await pool('Extreme Demon');
@@ -166,44 +166,97 @@ test('card feeding uses the individual 40% value floor, scales XP, and preserves
  const asSpare=row=>({row,copies:2});
  const worth=feedValue(target),same=feedQuote(asSpare(target),worth),less=feedQuote(asSpare(weaker),worth);
  assert.equal(same.xp,40);
- assert.ok(less.eligible&&less.xp>0&&less.xp<25);
+ assert.ok(less.eligible&&less.xp>0&&less.xp<25*less.value/worth);
+ assert.equal(feedQuote(asSpare(cheap),worth).xp,1);
  const rankedXP=[1600,1000,600,200,100,50,10,1].map(rank=>{
   const row=[...extreme];row[10]=rank;
   return feedQuote(asSpare(row),worth).xp;
  });
  assert.deepEqual(rankedXP,[825,866,908,949,990,1031,1073,1114]);
- assert.equal(feedQuote(asSpare(target),worth*2.5).eligible,true);
- assert.equal(feedQuote(asSpare(target),worth*2.5+1).eligible,false);
+ assert.equal(feedQuote(asSpare(target),worth*20).eligible,true);
+ assert.equal(feedQuote(asSpare(target),worth*20+1).eligible,false);
+ assert.equal(feedQuote(asSpare(target),worth*.4).valuable,true);
+ assert.equal(feedQuote(asSpare(target),worth*.4+1).valuable,false);
  const remaining=async id=>{
   const {card}=f.sqlite.prepare('SELECT card FROM game_cards WHERE player_id=? AND level_id=?').get(player.id,id);
   return JSON.parse(card);
  };
  const line=row=>({id:row[0],count:1});
  const submit=(sources,id=crypto.randomUUID())=>f.command(player,'card.feed',{targetId:target[0],sources},id);
- assert.equal((await submit([line(other),line(cheap)])).status,400);
+ assert.equal((await f.command(player,'card.feed',{targetId:extreme[0],sources:[line(extreme),line(cheap)]})).status,400);
+ assert.equal((await remaining(extreme[0])).copies,2);
  assert.equal((await remaining(other[0])).copies,2);
  assert.equal((await submit([line(other),line(other)])).status,400);
  assert.equal((await f.command(player,'card.feed',{targetId:extreme[0],sourceId:cheap[0],count:1,xp:40000})).status,400);
  f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',3,'$.holoCopies',1,'$.antimatterCopies',1) WHERE player_id=? AND level_id=?").run(player.id,other[0]);
- const id=crypto.randomUUID(),sources=[line(other),line(weaker)];
+ const id=crypto.randomUUID(),sources=[line(other),line(weaker),line(cheap)];
  const first=await submit(sources,id),retry=await submit(sources,id);
  assert.equal(first.status,200);assert.equal(retry.status,200);
  const {result,wallet}=await first.json();
- assert.equal(result.consumed,2);
- assert.equal(result.xp,feedQuote(asSpare(other),worth).xp+less.xp);
+ assert.equal(result.consumed,3);
+ assert.equal(result.xp,feedQuote(asSpare(other),worth).xp+less.xp+1);
  assert.equal(wallet.training[target[0]].xp,result.xp);
  assert.equal((await retry.json()).wallet.training[target[0]].xp,result.xp);
  const protectedCard=await remaining(other[0]);
  assert.deepEqual([protectedCard.copies,protectedCard.holoCopies,protectedCard.antimatterCopies],[2,1,1]);
  assert.equal((await remaining(weaker[0])).copies,1);
  assert.equal((await submit(sources)).status,400);
- f.store(player.id,w=>{w.training[target[0]].xp=xpAt(cardLevelCap)-1;});
+ const cap=cardLevelCap('Hard');
+ f.store(player.id,w=>{w.training[target[0]].xp=xpAt(cap)-1;});
  f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',4) WHERE player_id=? AND level_id=?").run(player.id,target[0]);
  const legacy=await f.command(player,'card.feed',{targetId:target[0],sourceId:target[0],count:3});
  assert.equal(legacy.status,200);
  const capped=(await legacy.json()).result;
- assert.deepEqual([capped.consumed,capped.xp,capped.after,capped.source.copies],[1,1,cardLevelCap,3]);
+ assert.deepEqual([capped.consumed,capped.xp,capped.after,capped.source.copies],[1,1,cap,3]);
  assert.equal((await submit([line(target)])).status,400);
+});
+
+test('feeding a high-value spare requires confirmation and reports the exact XP overflow',async()=>{
+ const f=fixture(),player=await f.open();
+ const [target]=await pool('Auto'),[high]=await pool('Extreme Demon'),[hard]=await pool('Hard');
+ f.addCards(player.id,[target,high,hard]);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.training={[target[0]]:{xp:18}};});
+ const count=id=>JSON.parse(f.sqlite.prepare('SELECT card FROM game_cards WHERE player_id=? AND level_id=?').get(player.id,id).card).copies;
+ const feeds=(target,sources,extra)=>f.command(player,'card.feed',{targetId:target[0],sources,...extra});
+ const source={id:high[0],count:1};
+ const room=xpAt(5)-18,overflow=feedQuote({row:high,copies:2},feedValue(target)).xp-room;
+ assert.ok(overflow>0);
+ for(const extra of [{},{confirmedWaste:0},{confirmedWaste:overflow,expectedXP:17}]){
+  assert.equal((await feeds(target,[source],extra)).status,400);
+  assert.equal(count(high[0]),2);
+ }
+ assert.equal((await feeds(hard,[source],{})).status,400);
+ const response=await feeds(target,[source,{id:target[0],count:1}],{confirmedWaste:overflow,expectedXP:18});
+ assert.equal(response.status,200);
+ const {result,wallet}=await response.json();
+ assert.deepEqual([result.consumed,result.before,result.after,result.xp,result.wasted],[1,1,5,room,overflow]);
+ assert.equal(count(target[0]),2);
+ assert.equal(count(high[0]),1);
+ assert.equal(wallet.training[target[0]].xp,xpAt(5));
+});
+
+test('card-level caps apply by difficulty and preserve earned XP and old combat snapshots',()=>{
+ const caps=[5,20,20,20,25,25,30,35,40,45,50,50];
+ const categories=[...difficulties,'Impossible'];
+ assert.deepEqual(categories.map(cardLevelCap),caps);
+ for(const [i,difficulty] of categories.entries()){
+  const cap=caps[i],progress={xp:xpAt(cap)-1};
+  assert.equal(cardGrowth(progress,difficulty).level,cap-1);
+  assert.deepEqual(addCardXP(progress,10,difficulty),{before:cap-1,after:cap,xp:1});
+  assert.equal(cardGrowth(progress,difficulty).ratio,1);
+  assert.equal(progress.xp,xpAt(cap));
+ }
+ const oldAuto={xp:xpAt(20)};
+ assert.equal(addCardXP(oldAuto,8,'Auto').after,5);
+ assert.equal(oldAuto.xp,xpAt(20));
+ const row=[3,'Extreme','Player',null,null,null,'Extreme Demon',10,'Long',null,1];
+ const training={xp:xpAt(42),endurance:100,drillsVersion:1};
+ const first=statsFor(row,{...training,xp:xpAt(20)}),later=statsFor(row,training);
+ assert.equal(later.level,42);
+ assert.equal(later.training.xp,training.xp);
+ assert.ok(later.maxHp>first.maxHp&&later.attack>first.attack);
+ assert.equal(statsFor(row,training,2).level,20);
+ assert.equal(statsFor(row,training,2).maxHp,first.maxHp);
 });
 
 test('merges pay the source difficulty and current Extreme Demon rank in both modes',()=>{
@@ -996,7 +1049,7 @@ test('Extreme bands outrank the prior trained band and the highest pulls are rar
  const grief=rows.find(row=>row[10]===1),thinking=rows.find(row=>row[0]===119544028);
  assert.equal(statsFor(grief).maxHp,300_000_000);
  assert.equal(extremeStage(1629).hp,500_000);
- const trained={endurance:100,spike:100,saw:100,xp:9000,drillsVersion:1};
+ const trained={endurance:100,spike:100,saw:100,xp:xpAt(50),drillsVersion:1};
  const insane=(await pool('Insane Demon'))[0];
  assert.ok(statsFor(insane,trained).maxHp<statsFor(rows.find(row=>row[10]===1629)).maxHp);
  assert.ok(statsFor(thinking).maxHp>100_000_000);
@@ -1526,6 +1579,7 @@ test('minigame rewards are derived by replaying legal controls',async()=>{
  assert.equal(saved.status,200);
  const training=await saved.json();
  assert.equal(training.wallet.drillBest[row[0]].saw,run.score);
+ assert.equal(training.result.growth.xp,run.score*8);
  assert.equal(training.result.playerXpEarned,Math.min(36,run.score*2)+8);
  assert.equal(nonAchievementXp(training.wallet),playerXpAt(4)+training.result.playerXpEarned);
  assert.equal((await f.command(player,'drill.finish',{token:drill.token,proof:{ticks,trace:[]}})).status,400);

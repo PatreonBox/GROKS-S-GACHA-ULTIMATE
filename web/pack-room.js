@@ -967,5 +967,5 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  });
  if(initialWallet)applyWallet(initialWallet);
  const mineReady=watchMineVisit(checkpointMine).then(()=>initialWallet?.mine?.collectedAt?sync():undefined);
- return {page,applyWallet,mineReady,showAfkMenu:afkRewards.menu,openPull:begin,get pvpRouteLocked(){return multiplayer.routeLocked;}};
+ return {page,applyWallet,mineReady,activateAfkRewards:afkRewards.activate,openPull:begin,get pvpRouteLocked(){return multiplayer.routeLocked;}};
 }

@@ -1,6 +1,6 @@
 import {loadingMarkup} from './loading.js';
-import {cardGrowth,cardLevelCap} from './card-growth.js';
-import {openFeedPicker} from './card-feed-picker.js';
+import {cardGrowth,drillCardXpPerClear} from './card-growth.js';
+import {createFeedPicker} from './card-feed-picker.js';
 import {stat} from './card-economy.js';
 import {coinReward} from './coin-economy.js';
 import {bestFinish,finishClass} from './card-finishes.js';
@@ -47,7 +47,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',draft=[],picker=false,search='',page=0;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
- let playerLevel=0,feedDialog=null,feedRoute=null,pendingFeed=null;
+ let playerLevel=0,feedPicker=null,feedRoute=null,pendingFeed=null;
  const bountyTickets=new Map(),camera={flat:true};
  const lobbyPositions=new Map();
  let revealCampaignStage=false;
@@ -131,10 +131,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(on&&['campaign','arena'].includes(next)){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
   const route=on&&gym?trainingCard||null:null;
   if(route!==feedRoute){
-   feedDialog?.close();feedRoute=route;pendingFeed=route;
+   feedPicker?.closeWarning();feedRoute=route;pendingFeed=route;
    if(route){trainee=route;trainQuery=''}
   }
-  if(!on||!gym)feedDialog?.close();
+  if(!on||!gym){feedPicker?.closeWarning();feedPicker=null}
   if(on&&gym)markGuide(newAreas.training);
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
   if(on&&visible&&changed){trainingGame?.close();runner?.close();if(playback)finishPlayback();picker=false;feedback='';render()}
@@ -151,21 +151,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(selected&&!q&&!matches.some(c=>c.id===selected.id))matches.unshift(selected);
   return matches.map(c=>'<option value="'+c.id+'" '+(c.id===trainee?'selected':'')+'>'+enc(c.row[1])+' · '+c.row[6]+'</option>').join('');
  }
- function feedPanel(card,stats){
-  const growth=cardGrowth(stats.training);
-  const title='<div class="feed-head"><div><h3>Card level <strong>'+growth.level+' / '+cardLevelCap+'</strong></h3>'+
-   '<p>+'+stat(stats.levelHp)+' HP · +'+stat(stats.levelAttack)+' ATK from levels</p></div>'+
-   '<span class="feed-next">'+(growth.maxed?'Max level':fmt(growth.remaining)+' XP to level '+(growth.level+1))+'</span></div>'+
-   '<div class="feed-meter" role="progressbar" aria-label="Card level progress" aria-valuenow="'+Math.round(growth.ratio*100)+'" aria-valuemin="0" aria-valuemax="100"><i style="--xp:'+growth.ratio+'"></i></div>';
-  return '<section class="feed-panel" aria-label="Card growth">'+title+
-   (growth.maxed?'':'<div class="feed-invite"><p>Feed spare cards to increase HP and attack.</p><button class="bt-primary" type="button" data-feed-open>Level up card</button></div>')+'</section>';
- }
- function openFeeding(card){
-  if(!card||!gym||feedDialog?.open||cardGrowth(wallet?.training?.[card.id]).maxed)return;
-  feedDialog=openFeedPicker({card,owned,progress:wallet?.training?.[card.id],enc,
-   onClose(){if(!feedDialog?.open){feedDialog=null;root.querySelector('[data-feed-open]')?.focus({preventScroll:true})}},
-   async onFeed(sources){
-    const result=await feedLevelCard({targetId:card.id,sources});
+ function mountFeeding(){
+  const slot=root.querySelector('[data-card-growth]'),card=byId(trainee);
+  if(!slot||!card)return;
+  if(feedPicker?.id!==card.id)feedPicker=createFeedPicker({card,enc,
+   async onFeed(args,clearSelection){
+    const result=await feedLevelCard({targetId:card.id,...args});
+    clearSelection();
     feedback=card.row[1]+' gained '+fmt(result.xp)+' card XP'+(result.after>result.before?' and reached level '+result.after:'')+
      ' · +'+fmt(result.playerXpEarned)+' player XP';
     sound.play(result.after>result.before?'trainWin':'perfect',{level:.78});
@@ -173,13 +165,23 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     if(visible){announce(feedback);await refreshCollection()}
    }
   });
+  slot.replaceWith(feedPicker.panel);
+  feedPicker.update(owned,wallet.training?.[card.id]);
+  if(pendingFeed){
+   if(pendingFeed===card.id){
+    feedPicker.open();
+    const panel=feedPicker.panel.closest('.training-panel');
+    requestAnimationFrame(()=>{if(panel.isConnected)panel.scrollIntoView({behavior:'instant',block:'start'})});
+   }else announce('That card is no longer in your collection.');
+   pendingFeed=null;
+  }
  }
  function training(){
   if(!owned.length)return '<section class="bt-panel"><h2>Choose your first trainee</h2><p>Open a pack to take one of its level cards into the training zone.</p><a class="bt-primary" href="#gacha">Open packs</a></section>';
   const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),kit=skillsFor(c.row),t=s.training,cap=s.drillCap;
   const controls='<div class="trainee-picker"><label>Find a card<input data-trainee-search type="search" aria-label="Find a training card" placeholder="Search your levels" value="'+enc(trainQuery)+'"></label><label>Training card<select id="trainee" aria-label="Training card">'+trainingOptions()+'</select></label></div>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
-   const maxed=t[id]>=cap,mastered=maxed&&cardGrowth(t).maxed,injured=!healthy(c.id);
+   const maxed=t[id]>=cap,mastered=maxed&&cardGrowth(t,c.row[6]).maxed,injured=!healthy(c.id);
    const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)});
    const unit=id==='endurance'?'0.1s durability':'1 '+drill.reward;
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
@@ -187,7 +189,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const gain='+'+unit+(points?' · +'+stat(points)+(id==='endurance'?' HP':' ATK'):'');
    return '<article class="drill-choice" style="--drill:'+drill.color+'"><img class="drill-symbol" src="'+drill.icon+'" alt=""><small>'+t[id]+' / '+cap+' upgrades'+(best?' · Best '+fmt(best):'')+'</small><h3>'+drill.name+'</h3><p>'+drill.goal+'</p><b>'+(maxed?'Drill mastered':gain)+'</b><button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Train '+(id==='endurance'?'durability':drill.reward+'s'))+newBadge(drillGuideId(id))+'</button></article>';
   }).join('');
-  return '<section class="training-hero"><div class="training-thumb">'+art(c.id,c.row[6])+'</div><div><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+enc(c.row[6])+(s.stage?' · '+s.stage:'')+' · Level '+s.level+'</span><h2>'+enc(c.row[1])+'</h2><p>'+enc(kit.signatureName)+'</p><div class="trained-stats"><b>'+stat(s.maxHp)+' HP</b><b>'+stat(s.attack)+' ATK</b><b>'+cap+' levels per drill</b></div><small>Training bonus +'+stat(s.hpGain)+' HP · +'+stat(s.attackGain)+' ATK</small><br><small>'+trainingLabel(t)+'</small></div>'+controls+'</section>'+feedPanel(c,s)+'<div class="drill-library">'+drills+'</div><p class="training-note">Each clear earns 6 XP. Every two clears earn one upgrade up to your card’s drill cap. Copies share training.</p>';
+  return '<section class="training-panel"><div class="training-hero"><div class="training-thumb">'+art(c.id,c.row[6])+
+   '</div><div><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+enc(c.row[6])+(s.stage?' · '+s.stage:'')+
+   '</span><h2>'+enc(c.row[1])+'</h2><p>'+enc(kit.signatureName)+'</p><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
+   cardStat('attack',s.attack)+'</b><b>'+cap+' levels per drill</b></div><small>'+trainingLabel(t)+'</small></div>'+controls+
+   '</div><div data-card-growth></div></section><div class="drill-library">'+drills+
+   '</div><p class="training-note">Each clear earns '+drillCardXpPerClear+' card XP. Every two clears earn one upgrade up to your card’s drill cap. Copies share training.</p>';
  }
  function drillsGame(kind){
   const card=byId(trainee);if(!card||trainingGame?.open)return;
@@ -411,10 +418,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    battleNavigation(battleView,playerLevel);
   const content=collectionError&&!loaded?'<p>Your squad could not load. <button class="outline" data-retry-collection>Try again</button></p>':
    !wallet||!loaded?loadingMarkup('Loading your squad…'):gym?training():match?arena(match):lobby();
+  feedPicker?.closeWarning();
   root.innerHTML=heading+(live?content:'<div class="battle-content'+(screen&&lastScreen!==screen?' battle-enter':'')+'">'+content+'</div>')+
    '<div class="bt-feedback" role="status">'+enc(feedback)+'</div>';
   lastScreen=screen;
-  openRoutedFeed();
+  if(gym)mountFeeding();
   if(activeLink)root.querySelector('.battle-navigation [data-battle-link="'+activeLink+'"]')?.focus({preventScroll:true});
   restoreLobby(screen,anchor);
   if(live){
@@ -425,13 +433,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    arenaViewport?.attach(liveArena.querySelector('.arena-view'));
   }
  }
- function openRoutedFeed(){
-  if(!pendingFeed||!visible||!gym||!loaded||!wallet||document.querySelector('dialog[open]'))return;
-  const selected=byId(pendingFeed);pendingFeed=null;
-  if(selected)openFeeding(selected);
-  else announce('That card is no longer in your collection.');
- }
- document.addEventListener('close',()=>{if(pendingFeed)queueMicrotask(openRoutedFeed)},true);
  function showOrders(b){
   const live=root.querySelector('.live-arena');
   if(live.querySelector('dialog[open]'))return;
@@ -511,7 +512,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  root.onclick=e=>{
   const el=e.target.closest('button');if(!el||!visible)return;
   const d=el.dataset;
-  if('feedOpen'in d){openFeeding(byId(trainee));return}
   if('retryCollection'in d){feedback='';refreshCollection();render();return}
   if('bsound'in d){sound.toggle();el.setAttribute('aria-pressed',sound.enabled);el.title=sound.enabled?'Mute battle audio':'Enable battle audio';el.innerHTML=ico(sound.enabled?'volume':'muted');return}
   if('fast'in d&&playback){sound.stop();finishPlayback();return}
