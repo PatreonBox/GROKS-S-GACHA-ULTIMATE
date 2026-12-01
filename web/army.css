@@ -25,6 +25,9 @@
  background-image:linear-gradient(180deg,#24121aa8,#1f111807 42%,#140d1671 79%,#100e1cdd),var(--sky);
  background-color:#2e1e2c;
 }
+.army-stage-art,.army-field[data-stage-art]::before{position:absolute;inset:0;pointer-events:none}
+.army-stage-art{z-index:-2;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+.army-field[data-stage-art]::before{content:"";z-index:-1;background:linear-gradient(180deg,#0a1022ac 0%,#0a102222 44%,#0a1022d9 100%)}
 .army-field:active{cursor:grabbing}
 .army-field:focus-visible{outline:2px solid var(--army-teal);outline-offset:-3px}
 .army-canvas{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}

@@ -1,10 +1,10 @@
 import {gameCommand} from './game-client.js';
-import {armyFrame,armySpeed,armyTacticsVersion,draftRivals,makeArmyBattle,stepArmy} from './army-battle.js';
+import {armyFrame,armySpeed,armyTacticsVersion,draftRivals,makeArmyBattle,mixedSquad,stepArmy} from './army-battle.js';
 import {armyEncounterVersion,encounterAbility,equipEncounterAbility} from './army-encounters.js';
 import {seededRandom} from './game-replay.js';
 import {payout} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
-import {gemTenths} from './card-economy.js';
+import {bandFor,gemTenths} from './card-economy.js';
 import {seriesData} from './army-series-data.js';
 import {changeCoins,coinReward} from './coin-economy.js';
 import {rewardDemonKeys} from './demon-keys.js';
@@ -121,22 +121,77 @@ export function grantArmyLoot(wallet,battle){
 
 export const armyTrialIds = [6508283,4454123,11280109,26618473,11630859,2867632,21923305,11945914,1729,13935609];
 
+const rivalTitle=row=>row[1].normalize('NFKC').toLowerCase().replace(/\s*\((?:solo|2p|[12] player|two player)\)\s*$/i,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const titleWords=title=>title.toLowerCase().match(/[a-z]{4,}/g)||[];
+const genericWords=new Set(['series','trilogy','lineage','finale','trio','community','chapter','level','with','that','from']);
+const backdropMotifs={
+ 'molten-circuit':/blood|burn|doom|fire|flame|hell|lava|molten/,
+ 'purple-factory':/circuit|core|factory|gear|laser|machine|pulse|robot|sector/,
+ 'stormfall':/arctic|blizzard|cold|frost|frozen|ice|storm|wind/,
+ 'orbital-void':/abyss|cosmic|galaxy|gravity|moon|orbit|space|star|void/,
+ 'golden-temple':/ancient|gold|pyramid|ruin|temple|tomb/,
+ 'sunlit-surf':/aqua|coast|coral|ocean|reef|surf|tidal|wave/,
+ 'amethyst-cave':/cave|cavern|crystal|geode|mine/,
+ 'ultraviolet-shoals':/chroma|color|glow|light|neon|prism|spectrum/,
+ 'blue-grid':/block|dash|geometry|grid|pixel|square|step/
+};
+
+function uniqueRivals(rows,reserved=[]){
+ const ids=new Set(reserved.map(row=>row[0])),titles=new Set(reserved.map(rivalTitle));
+ return rows.filter(row=>{
+  const title=rivalTitle(row);
+  if(ids.has(row[0])||titles.has(title))return false;
+  ids.add(row[0]);titles.add(title);return true;
+ });
+}
+
+function trilogyRivals(rows,tier,chapter,series,count,random){
+ const stages=series.stages.map(({row})=>row);
+ const stage=stages[chapter],byId=new Map(rows.map(row=>[row[0],row]));
+ const captain=byId.get(stage[0])||stage;
+ const ranked=tier===10;
+ const rank=ranked?(captain[10]||rows.reduce((last,row)=>Math.max(last,row[10]||0),501)):0;
+ const band=bandFor(rank);
+ const rankWindow=Math.max(3,Math.min(80,Math.round(rank*.16)));
+ const prior=new Set(stages.slice(0,chapter).filter(row=>row[6]===captain[6]).map(row=>row[0]));
+ const future=new Set(stages.slice(chapter+1).map(row=>row[0]));
+ const authors=new Set(stages.map(row=>row[2].trim().toLowerCase()).filter(Boolean));
+ const words=new Set([series.name,...stages.map(row=>row[1])].flatMap(titleWords).filter(word=>!genericWords.has(word)));
+ const motif=backdropMotifs[series.backdrop];
+ const candidates=[...prior].filter(id=>!byId.has(id)).map(id=>stages.find(row=>row[0]===id));
+ candidates.push(...rows);
+ // Begin with the captain's rating band. Earlier trilogy levels can return as
+ // support when they are in range, with equally rated levels filling other slots.
+ const rivals=candidates.filter(row=>row[6]===captain[6]&&!future.has(row[0])&&(!ranked||row[10]>0&&bandFor(row[10])>=band))
+  .map(row=>{
+   const grade=Number(captain[11]),other=Number(row[11]);
+   const distance=ranked?Math.abs(row[10]-rank):tier<6&&captain[7]?Math.abs(row[7]-captain[7]):
+    grade>0?(other>0?Math.abs(other-grade):2):0;
+   const related=prior.has(row[0])?0:authors.has(row[2].trim().toLowerCase())?1:
+    titleWords(row[1]).some(word=>words.has(word))?2:motif?.test(row[1].toLowerCase())?3:4;
+   const window=ranked?Math.max(0,Math.floor(distance/rankWindow)-(related<4?1:0)):tier<6?distance:Math.floor(distance/1.5);
+   return {row,band:ranked?bandFor(row[10]):0,window,related,distance,style:Number(row[8]!==captain[8]),roll:random()};
+  }).sort((a,b)=>a.band-b.band||Number(a.related!==0)-Number(b.related!==0)||a.window-b.window||a.related-b.related||a.distance-b.distance||a.style-b.style||a.roll-b.roll);
+ const support=uniqueRivals(rivals.map(item=>item.row),[captain]).slice(0,count-1).map(row=>({row}));
+ return [...mixedSquad(support,support.length),{row:captain}];
+}
+
 export function armyRivals(rows,tier,chapter,series,illustrated) {
  const count = armyChapters[chapter].count;
  const featured = series?.stages[chapter].row;
  const random = seededRandom(tier*3691+chapter*7727+(featured?.[0]||351));
- const rank = featured?.[10];
- const band = tier!==10 ? rows : rank ? rows.slice().sort((a,b)=>Math.abs(a[10]-rank)-Math.abs(b[10]-rank)).slice(0,135)
-  : rows.filter(row=>chapter===0?row[10]>150:chapter===1?row[10]>=26&&row[10]<=150:row[10]<51);
- const candidates = band.length>=count ? band : rows;
- const captain = featured || (chapter===2&&tier===10 ? candidates.find(row=>row[10]===1) : null);
- const linked = series ? series.stages.slice(0,chapter).filter(s=>s.tier===tier).map(s=>s.row) : [];
- const reserved = new Set([captain?.[0],...linked.map(row=>row[0])]);
- const eligible = candidates.filter(row=>!reserved.has(row[0]));
- const withArt = eligible.filter(row=>illustrated(row[0]));
- const slots = count-Number(Boolean(captain))-linked.length;
- const rivals = [...draftRivals(withArt.length>=slots ? withArt : eligible,slots,tier,random),...linked.map(row=>({row}))];
- if (captain) rivals.push({row:captain});
+ let rivals;
+ if(series)rivals=trilogyRivals(rows,tier,chapter,series,count,random);
+ else{
+  const band=tier!==10?rows:rows.filter(row=>chapter===0?row[10]>150:chapter===1?row[10]>=26&&row[10]<=150:row[10]<51);
+  const captain=chapter===2&&tier===10?band.find(row=>row[10]===1):null;
+  const slots=count-Number(Boolean(captain));
+  const bounded=uniqueRivals(band,captain?[captain]:[]);
+  const eligible=bounded.length>=slots?bounded:uniqueRivals(rows,captain?[captain]:[]);
+  const withArt=eligible.filter(row=>illustrated(row[0]));
+  rivals=draftRivals(withArt.length>=slots?withArt:eligible,slots,tier,random);
+  if(captain)rivals.push({row:captain});
+ }
  if (rivals.length!==count) throw Error('The rival squad is incomplete.');
  return rivals;
 }

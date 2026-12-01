@@ -543,6 +543,15 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
  }
 });
 
+test('Card stat icons survive the production asset build',async()=>{
+ for(const icon of ['heart','sword']){
+  const path='/card-art/'+icon+'.webp',response=await worker.fetch(new Request(publicOrigin+path));
+  assert.equal(response.status,200,icon);
+  assert.equal(response.headers.get('content-type'),'image/webp');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
+ }
+});
+
 test('Campaign backgrounds and combat audio are served as seekable media',async()=>{
  const clips=[
   'retray','dream-signal','rage-quit','spooky-light','through-time','infernal-arena',
@@ -1601,6 +1610,52 @@ test('Only the configured owner can set another player’s level and coins or ba
  assert.equal((await change(owner,a.id,'unban')).player.bannedAt,null);
  assert.equal((await f.json(a)).wallet.coins,7620);
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_admin_player_actions').get().count,4);
+});
+
+test('Owner Demon Key grants are validated and each receipt adds keys once',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),recipient=f.player('recipient');
+ const path='/api/admin/players';
+ const grant={id:recipient.id,action:'demonKeys',amount:20,requestId:crypto.randomUUID()};
+ await f.json(recipient,path,grant,403);
+ for(const amount of [0,-2,1.5,Number.MAX_SAFE_INTEGER+1])
+  await f.json(owner,path,{...grant,amount},400);
+ const prior=(await f.json(owner,path+'?q=recipient')).players[0].demonKeys;
+ await f.json(owner,path,{...grant,amount:Number.MAX_SAFE_INTEGER},400);
+ for(const {player} of await Promise.all([f.json(owner,path,grant),f.json(owner,path,grant)]))
+  assert.equal(player.demonKeys,prior+20);
+ await f.json(owner,path,{...grant,amount:21},409);
+ const {wallet}=await f.json(recipient);
+ assert.equal(wallet.demonKeys,prior+20);
+ assert.notEqual(wallet.marketExcluded,true);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_admin_player_actions').get().count,1);
+});
+
+test('Only the owner can set their own Arena Elo, and Arena activity locks it',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),member=f.player('member');
+ const path='/api/game?view=admin-arena';
+ const silver={elo:5500,requestId:crypto.randomUUID()};
+ await f.json(member,path,undefined,403);
+ await f.json(member,path,silver,403);
+ await f.json(owner,path,{...silver,id:member.id},400);
+ await f.json(owner,path,{...silver,elo:15001},400);
+ await f.json(owner,path,{...silver,elo:100.5},400);
+ await f.json(owner,path,silver,403,'https://other.example');
+ assert.deepEqual(await f.json(owner,path),{stats:{elo:0,wins:0,losses:0,placements:0}});
+ const expected={stats:{elo:5500,wins:0,losses:0,placements:0},before:0,after:5500};
+ for(const receipt of await Promise.all([f.json(owner,path,silver),f.json(owner,path,silver)]))
+  assert.deepEqual(receipt,expected);
+ await f.json(owner,path,{...silver,elo:7200},409);
+ assert.equal((await f.json(owner,'/api/pvp')).stats.elo,5500);
+ assert.equal((await f.json(member,'/api/pvp')).stats.elo,0);
+ const gold={elo:7250,requestId:crypto.randomUUID()};
+ f.sqlite.prepare('UPDATE game_pvp_players SET queued_at=?,seen_at=?,wins=5,losses=2,placements=3 WHERE player_id=?')
+  .run(Date.now(),Date.now(),owner.id);
+ await f.json(owner,path,gold,409);
+ f.sqlite.prepare('UPDATE game_pvp_players SET queued_at=NULL,match_id=? WHERE player_id=?').run(crypto.randomUUID(),owner.id);
+ await f.json(owner,path,gold,409);
+ f.sqlite.prepare('UPDATE game_pvp_players SET match_id=NULL WHERE player_id=?').run(owner.id);
+ assert.deepEqual(await f.json(owner,path,gold),{stats:{elo:7250,wins:5,losses:2,placements:3},before:5500,after:7250});
+ assert.deepEqual((await f.json(owner,'/api/pvp')).stats,{elo:7250,wins:5,losses:2,placements:3});
 });
 
 test('Trade search supports exact Discord IDs and hides each unowned Impossible card',async t=>{

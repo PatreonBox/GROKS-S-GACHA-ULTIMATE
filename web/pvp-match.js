@@ -4,9 +4,10 @@ import {playCardTurn} from './card-combat.js';
 import {moveArt,moveArts,schoolArt} from './combat-arts.js';
 import {ico} from './icons.js';
 import {arenaRank,trophyIcon} from './pvp-ranks.js';
+import {showPvpRankUp} from './pvp-rank-up.js';
 import {previewDuelGuard,previewDuelStrike} from './pvp-rules.js';
 import {stat} from './card-economy.js';
-import {cardFace,frameRank,frameTint} from './card-frame.js';
+import {cardFace,cardStats,frameRank,frameTint} from './card-frame.js';
 import {features} from './level-access.js';
 
 const count=new Intl.NumberFormat('en-US');
@@ -15,6 +16,11 @@ const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.
 const signatureNotes={chain:'Damages other rivals',siphon:'Heals the weakest ally',ward:'Shields the weakest ally',
  rupture:'Marks the target',vortex:'Weakens the target',surge:'Bonus vs. high health',shatter:'Cuts through shields',lance:'Bonus vs. marked cards'};
 const keys={1:'strike',2:'signature',3:'guard'};
+const rankUpStorage='gdlb-arena-rank-up';
+
+function rankUpSeen(){
+ try{return sessionStorage.getItem(rankUpStorage);}catch{return null;}
+}
 
 function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
  const enemy=side==='enemies',down=unit.hp===0,tint=frameTint(unit.difficulty);
@@ -34,8 +40,7 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
   '<small class="game-card-rank">'+rank+'</small></div>'+
   '<div class="fighter-data game-card-copy"><strong class="game-card-name" title="'+enc(unit.name)+'">'+enc(unit.name)+'</strong>'+
   (unit.creator?'<span class="fighter-by game-card-byline">by '+enc(unit.creator)+'</span>':'')+
-  '<div class="hp" aria-hidden="true"><i></i></div><span class="fighter-numbers"><small data-vital>'+stat(unit.hp)+' / '+stat(unit.maxHp)+
-  ' HP</small><small class="fighter-atk" title="'+count.format(unit.attack)+' ATK">'+stat(unit.attack)+' ATK</small></span></div>'+
+  '<div class="hp" aria-hidden="true"><i></i></div>'+cardStats(unit)+'</div>'+
   '<span class="fighter-state">'+(flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
   (state?'<b class="combat-badge">'+state+'</b>':'')+'</span></'+tag+'></div></div>';
 }
@@ -196,7 +201,16 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   '<form method="dialog"><button type="submit" class="outline" aria-label="Close battle log">'+ico('x')+'</button></form></div>'+
   '<div class="orders-body"></div>';
  const camera={flat:true};
- let viewport,displayed,latest,settings,stopPlayback,outcomeSounded;
+ let viewport,displayed,latest,settings,stopPlayback,outcomeSounded,rankUpDialog,lastRankUpMatch=rankUpSeen();
+ function showPromotion(match){
+  if(document.hidden||match.winner!==match.seat||lastRankUpMatch===match.id)return;
+  const rating=match.ratings?.[match.seat];
+  if(!rating)return;
+  const promotion=showPvpRankUp(rating);
+  if(!promotion)return;
+  rankUpDialog=promotion;lastRankUpMatch=match.id;
+  try{sessionStorage.setItem(rankUpStorage,match.id);}catch{}
+ }
  function paintAudio(){
   const button=dialog.querySelector('[data-pvp-audio]');
   if(!button)return;
@@ -234,6 +248,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    outcomeSounded=true;
    sound.playGame?.(match.winner===match.seat?'gdComplete':'gdDeath',{level:.52});
   }
+  if(!playing)showPromotion(match);
   onPaint?.();
  }
  function advance(){
@@ -268,6 +283,9 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   if(event.target.matches?.('.unit-cover')){event.target.classList.add('ready');viewport?.refresh();}
  },true);
  document.addEventListener('gdlb-game-sound',paintAudio);
+ document.addEventListener('visibilitychange',()=>{
+  if(dialog.open&&displayed&&!stopPlayback)showPromotion(displayed);
+ });
  return {
   render(match,options){
    latest=match;settings=options;
@@ -283,6 +301,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   close(){
    if(!dialog.open)return;
    stopPlayback?.();stopPlayback=null;displayed=latest=null;
+   rankUpDialog?.close();rankUpDialog=null;
    retreat.close();log.close();dialog.close();viewport?.detach();dialog.remove();
   }
  };

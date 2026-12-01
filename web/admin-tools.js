@@ -4,6 +4,8 @@ import {maxPlayerLevel,playerProgress} from './player-progression.js';
 import {mineEarnings} from './mine-economy.js';
 import {coinLimit,formatCoins,roundCoins} from './coin-economy.js';
 import {keyLimit} from './demon-keys.js';
+import {arenaRank,arenaRanks,eloCap} from './pvp-ranks.js';
+import {showPvpRankUp} from './pvp-rank-up.js';
 
 const shortcut='9090889';
 const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
@@ -12,7 +14,7 @@ const amountRules={luck:{min:0,max:Number.MAX_SAFE_INTEGER,step:1},coins:{min:0,
  level:{min:0,max:maxPlayerLevel,step:1},
  gems:{min:0,max:Math.floor(Number.MAX_SAFE_INTEGER/10),step:.1}};
 
-export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,maintenance}){
+export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,maintenance,arena}){
  const panel=document.getElementById('adminTools');
  if(!panel)return;
  const status=document.getElementById('adminToolsStatus');
@@ -23,6 +25,11 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
  const target=document.getElementById('adminTarget'),edit=document.getElementById('adminPlayerAdjustment');
  const ban=document.getElementById('adminPlayerBan'),confirm=document.getElementById('adminBanConfirmation');
  const confirmBan=document.getElementById('confirmAdminBan');
+ const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
+ const arenaPreview=document.getElementById('adminArenaPreview');
+ const arenaSubmit=arenaEdit.querySelector('button[type="submit"]');
+ rankInput.replaceChildren(...arenaRanks.map(({name,start})=>new Option(name,String(start))));
+ eloInput.max=eloCap;
  const kingdomEdit=document.getElementById('adminKingdomAdjustment'),kingdomFinish=document.getElementById('adminKingdomFinish');
  const kingdomProgress=document.getElementById('adminKingdomProgress');
  const kingdomStatsFields=[...panel.querySelectorAll('[data-admin-kingdom]')];
@@ -31,7 +38,7 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
  const accessToggle=access.querySelector('[data-maintenance-toggle]');
  const accessStatus=access.querySelector('[data-maintenance-status]');
  let gameAccess;
- let digits='',lastKey=0,busy=false,selected,players=[],currentWallet,clockOffset=0;
+ let digits='',lastKey=0,busy=false,selected,players=[],currentWallet,clockOffset=0,arenaStats;
 
  function paintKingdom(){
   if(!currentWallet)return;
@@ -63,7 +70,13 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
   paintKingdom();
  }
  function showStatus(message,error=false){status.textContent=message;status.dataset.error=String(error);}
- function setBusy(value){busy=value;for(const button of buttons)button.disabled=value;accessControls.disabled=value||!gameAccess;paintKingdom();}
+ function setBusy(value){
+  busy=value;
+  for(const button of buttons)button.disabled=value;
+  arenaSubmit.disabled=arenaPreview.disabled=value||!arenaStats;
+  accessControls.disabled=value||!gameAccess;
+  paintKingdom();
+ }
  function selectPane(name){
   for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.adminTab===name));
   for(const pane of panel.querySelectorAll('[data-admin-pane]'))pane.hidden=pane.dataset.adminPane!==name;
@@ -72,14 +85,15 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
   selected=player;target.hidden=!player;confirm.hidden=true;
   if(!player)return;
   target.querySelector('[data-admin-target-name]').textContent=player.name+(player.username?' · @'+player.username:'');
-  target.querySelector('[data-admin-target-meta]').textContent='Level '+format.format(player.level)+' · '+formatCoins(player.coins)+' coins'+(player.bannedAt?' · Banned':'');
+  target.querySelector('[data-admin-target-meta]').textContent='Level '+format.format(player.level)+' · '+formatCoins(player.coins)+
+   ' coins · '+format.format(player.demonKeys)+' Demon Keys'+(player.bannedAt?' · Banned':'');
   ban.textContent=player.bannedAt?'Unban player':'Ban player';
   playerAmountLimits();
  }
  function playerAmountLimits(){
   const field=edit.elements.field.value,input=edit.elements.amount;
   Object.assign(input,amountRules[field],{inputMode:field==='coins'?'decimal':'numeric'});
-  if(selected)input.value=selected[field];
+  if(selected)input.value=field==='demonKeys'?'':selected[field];
  }
  function showResults(){
   results.replaceChildren(...players.map(player=>{
@@ -102,7 +116,9 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
    const {player}=await moderate(id,operation,value);
    players=players.map(item=>item.id===id?player:item);
    showResults();showTarget(player);
-   showStatus(operation==='ban'?player.name+' was banned.':operation==='unban'?player.name+' was unbanned.':'Changes saved for '+player.name+'.');
+   showStatus(operation==='ban'?player.name+' was banned.':operation==='unban'?player.name+' was unbanned.':
+    operation==='demonKeys'?'Added '+format.format(value)+' Demon '+(value===1?'Key':'Keys')+' to '+player.name+'.':
+    'Changes saved for '+player.name+'.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
@@ -141,6 +157,21 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
   catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
+ function showArenaStats(stats){
+  arenaStats=stats;
+  const rank=arenaRank(stats.elo);
+  panel.querySelector('[data-admin-arena="rank"]').textContent=rank.name;
+  panel.querySelector('[data-admin-arena="elo"]').textContent=format.format(stats.elo);
+  rankInput.value=rank.start;
+  eloInput.value=stats.elo;
+ }
+ async function loadArena(){
+  arenaStats=null;
+  setBusy(true);
+  try{showArenaStats((await arena()).stats);}
+  catch(error){showStatus(error.message,true);}
+  finally{setBusy(false);}
+ }
  async function updateAccess(action){
   setBusy(true);
   showStatus('');
@@ -165,6 +196,7 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
   selectPane(tab.dataset.adminTab);
   showStatus('');
   if(tab.dataset.adminTab==='maintenance')updateAccess();
+  else if(tab.dataset.adminTab==='arena')loadArena();
   else if(tab.dataset.adminTab!=='players')loadBalances();
  });
  setInterval(()=>{if(panel.open&&!kingdomEdit.closest('section').hidden)paintKingdom();},1000);
@@ -218,6 +250,29 @@ export function setupAdminTools({canOpen,loadWallet,run,searchPlayers,moderate,m
    showBalances(wallet);
    amount.value='';
    showStatus('Saved.');
+  }catch(error){showStatus(error.message,true);}
+  finally{setBusy(false);}
+ });
+ rankInput.addEventListener('change',()=>{eloInput.value=rankInput.value;});
+ eloInput.addEventListener('input',()=>{
+  if(eloInput.checkValidity())rankInput.value=arenaRank(eloInput.valueAsNumber).start;
+ });
+ arenaPreview.addEventListener('click',()=>{
+  if(!arenaStats||!eloInput.reportValidity())return;
+  showPvpRankUp({before:arenaStats.elo,after:eloInput.valueAsNumber,preview:true});
+ });
+ arenaEdit.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(busy||!arenaStats)return;
+  setBusy(true);showStatus('');
+  try{
+   const {stats,before,after}=await arena(eloInput.valueAsNumber);
+   showArenaStats(stats);
+   showStatus(arenaRank(stats.elo).name+' · '+format.format(stats.elo)+' Elo saved.');
+   if(panel.open){
+    eloInput.focus({preventScroll:true});
+    showPvpRankUp({before,after,preview:true});
+   }
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  });

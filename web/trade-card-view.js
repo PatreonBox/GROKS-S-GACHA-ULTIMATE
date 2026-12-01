@@ -4,6 +4,7 @@ import {tradeRead} from './game-client.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
 import {serialBadge} from './card-serials.js';
 import {tradeUnits} from './trade-rules.js';
+import {cardStatIcon} from './card-frame.js';
 
 const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
 const points=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
@@ -29,7 +30,7 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
   '<div class="trade-card-main"><div class="trade-card-kind">'+rarityBadge(rarity)+'<b>'+finishLabels[finish]+'</b></div>'+
   '<h3 title="'+escapeTrade(title)+'">'+escapeTrade(title)+'</h3>'+serialBadge(card.serials)+(creator?'<small class="trade-creator" title="'+escapeTrade(creator)+'">by '+escapeTrade(creator)+'</small>':'')+
   '<small class="trade-card-role">'+escapeTrade(difficulty)+' · Level '+level+' · '+escapeTrade(role)+(owned?' · '+number.format(owned)+' owned':'')+'</small>'+
-  '<dl><div><dt>HP</dt><dd title="'+number.format(hp)+'">'+compact.format(hp)+'</dd></div><div><dt>Attack</dt><dd title="'+number.format(attack)+'">'+compact.format(attack)+'</dd></div>'+
+  '<dl><div><dt>'+cardStatIcon('hp')+' HP</dt><dd title="'+number.format(hp)+'">'+compact.format(hp)+'</dd></div><div><dt>'+cardStatIcon('attack')+' Attack</dt><dd title="'+number.format(attack)+'">'+compact.format(attack)+'</dd></div>'+
   '<div><dt>'+(marketView?'Market value':'Trade value')+'</dt><dd>'+(marketView?tradeValue(market?.value):tradePoints(tradeUnits(card)))+'</dd></div><div><dt>Demand</dt><dd>'+tradeDemand(market?.demand)+'</dd></div></dl>'+
   (locked?'<p class="trade-card-lock">'+escapeTrade(locked)+'</p>':'')+
   (showMoves?'<details class="trade-moves"><summary>Moves</summary><small>Basic attack</small><b>'+escapeTrade(card.basic)+'</b>'+

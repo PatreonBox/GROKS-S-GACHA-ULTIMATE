@@ -1,5 +1,5 @@
-import {one,reject} from './game-http.mjs';
-import {arenaRank,arenaRanks,placementCount} from '../web/pvp-ranks.js';
+import {isUuid,one,reject} from './game-http.mjs';
+import {arenaRank,arenaRanks,eloCap,placementCount} from '../web/pvp-ranks.js';
 import {applyMove,arenaCard,arenaPower,duelResult,duelStatsVersion,legalMove,newDuel,placementMove,squadStrength,turnMs} from '../web/pvp-rules.js';
 import {statsFor} from '../web/battle-engine.js';
 import {features} from '../web/level-access.js';
@@ -14,6 +14,38 @@ export async function arenaStats(db,id){
  return stats(await one(db,'SELECT elo,wins,losses,placements FROM game_pvp_players WHERE player_id=?',id));
 }
 const player=(db,id)=>one(db,'SELECT * FROM game_pvp_players WHERE player_id=?',id);
+const adminRankAction='pvp.elo';
+export async function adminArenaRank(db,record,body){
+ if(!record)reject('Open the game before using admin tools.',401);
+ const id=record.player_id;
+ if(!body)return {stats:await arenaStats(db,id)};
+ const {elo,requestId}=body;
+ if(!Number.isSafeInteger(elo)||elo<0||elo>eloCap||!isUuid(requestId)||
+  Object.keys(body).some(key=>key!=='elo'&&key!=='requestId'))reject('Choose a whole Elo from 0 to '+eloCap+'.');
+ await db.prepare('INSERT OR IGNORE INTO game_pvp_players(player_id) VALUES(?)').bind(id).run();
+ for(let attempt=0;attempt<4;attempt++){
+  const row=await player(db,id);
+  const receipt=await one(db,'SELECT action,result FROM game_admin_player_actions WHERE admin_id=? AND request_id=?',id,requestId);
+  if(receipt){
+   const {before,after}=JSON.parse(receipt.result);
+   if(receipt.action!==adminRankAction||after!==elo)reject('This request has already been used.',409);
+   return {stats:await arenaStats(db,id),before,after};
+  }
+  if(row.match_id||row.queued_at!==null)reject('Return to the Arena lobby and cancel matchmaking before changing Elo.',409);
+  const before=row.elo,token=JSON.stringify({before,after:elo,writeId:crypto.randomUUID()});
+  // Both writes commit together. The receipt identifies the writer whose Elo change can apply.
+  const [saved]=await db.batch([
+   db.prepare(`INSERT OR IGNORE INTO game_admin_player_actions(admin_id,request_id,player_id,action,result,created_at)
+    SELECT ?,?,?,?,?,? FROM game_pvp_players WHERE player_id=? AND elo=? AND match_id IS NULL AND queued_at IS NULL`)
+    .bind(id,requestId,id,adminRankAction,token,Date.now(),id,before),
+   db.prepare(`UPDATE game_pvp_players SET elo=? WHERE player_id=? AND EXISTS(
+    SELECT 1 FROM game_admin_player_actions WHERE admin_id=? AND request_id=? AND result=?)`)
+    .bind(elo,id,id,requestId,token)
+  ]);
+  if(saved.meta.changes)return {stats:{...stats(row),elo},before,after:elo};
+ }
+ reject('Your Arena rating changed. Try again.',409);
+}
 function watchTurn(db,match,signal){
  if(signal?.aborted)return Promise.resolve();
  let matches=observers.get(db);
@@ -123,8 +155,8 @@ async function openMatch(db,a,b,sideB,now){
  const available=b?searchingSql+' AND q.queued_at=?':
   `q.match_id IS NULL AND q.queued_at IS NULL AND q.placements<? AND p.banned_at IS NULL AND ${eligibleSql}`;
  const guard=`EXISTS(SELECT 1 FROM game_pvp_players q JOIN game_profiles p USING(player_id)
-  WHERE q.player_id=? AND q.deck=? AND q.squad IS ? AND ${available})`;
- const participant=row=>[row.player_id,row.deck,row.squad,...(b?[now-staleMs,arenaUnlockXp,row.queued_at]:[placementCount,arenaUnlockXp])];
+  WHERE q.player_id=? AND q.deck=? AND q.squad IS ? AND q.elo=? AND ${available})`;
+ const participant=row=>[row.player_id,row.deck,row.squad,row.elo,...(b?[now-staleMs,arenaUnlockXp,row.queued_at]:[placementCount,arenaUnlockXp])];
  const insert=db.prepare('INSERT INTO game_pvp_matches(id,player_a,player_b,state,deadline) SELECT ?,?,?,?,? WHERE '+guard+(b?' AND '+guard:''))
   .bind(id,a.player_id,b?.player_id??null,JSON.stringify(state),now+turnMs,...participant(a),...(b?participant(b):[]));
  const bindParticipant=row=>db.prepare('UPDATE game_pvp_players SET match_id=?,queued_at=NULL WHERE player_id=? AND EXISTS(SELECT 1 FROM game_pvp_matches WHERE id=?)')

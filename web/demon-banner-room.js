@@ -83,7 +83,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
      (bulk?lockBadge(featureLevel('bulk')):currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
-  controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':pending?'Finish your current opening before starting another.':keys<config().cost?'Get Demon Keys in the Key Shop.':'Each draw reveals five cards, plus a possible bonus.');
+  controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':pending?'Finish your current opening before starting another.':keys<config().cost?'Get Demon Keys in the Key Shop.':'Each draw reveals five cards, plus a possible bonus. Earn '+config().xp+' XP per eligible draw.');
  }
  function featured(){
   if(banner!=='special')return '';

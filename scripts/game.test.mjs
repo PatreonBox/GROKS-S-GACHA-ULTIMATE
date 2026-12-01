@@ -6,7 +6,7 @@ import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
-import {armyEncounterVersion,armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
+import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
 import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
 import {applyMove,arenaCard,duelStatsVersion,newDuel,placementMove,previewDuelGuard,previewDuelStrike,squadStrength} from '../web/pvp-rules.js';
@@ -765,9 +765,20 @@ test('player level starts at zero and pack experience credits each opening once'
  const id=bought.wallet.pending.id;
  for(const opened of [1,1,3,2,10,10])assert.equal((await f.command(player,'pack.advance',{id,opened})).status,200);
  const wallet=await f.wallet(player);
- assert.equal(nonAchievementXp(wallet),70);
- assert.equal(wallet.lastPull.playerXpEarned,70);
- assert.deepEqual(packs.map(pack=>packPlayerXp(pack.id)),[7,12,12,22,31,44,61,83]);
+ assert.equal(nonAchievementXp(wallet),50);
+ assert.equal(wallet.lastPull.playerXpEarned,50);
+ assert.deepEqual(packs.map(pack=>packPlayerXp(pack.id)),[5,5,5,5,5,5,10,15]);
+ assert.deepEqual(Object.values(demonBanners).map(banner=>banner.xp),[5,5,5]);
+ const premiumPrices=packs.filter(pack=>['mythic','godly'].includes(pack.id)).map(pack=>pack.price);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(30);w.coins=2*(premiumPrices[0]+premiumPrices[1]);});
+ for(const [packId,xp] of [['mythic',10],['godly',15]]){
+  const purchase=await f.command(player,'pack.buy',{packId,quantity:2});
+  assert.equal(purchase.status,200,await purchase.clone().text());
+  const {wallet:next}=await purchase.json();
+  const finish=await f.command(player,'pack.advance',{id:next.pending.id,opened:2});
+  assert.equal(finish.status,200);
+  assert.equal((await finish.json()).wallet.lastPull.playerXpEarned,xp*2);
+ }
 });
 
 test('pack XP shares a rolling 50-opening cap without stopping card pulls',async t=>{
@@ -783,30 +794,30 @@ test('pack XP shares a rolling 50-opening cap without stopping card pulls',async
  const buy=async(packId,quantity)=>(await command('pack.buy',{packId,quantity})).pending.id;
  const open=(id,opened,requestId)=>command('pack.advance',{id,opened},requestId);
  const common=await buy('common',10);
- assert.equal(nonAchievementXp(await open(common,4)),baseXp+28);
+ assert.equal(nonAchievementXp(await open(common,4)),baseXp+20);
  t.mock.timers.setTime(start+20*minute);
- assert.equal(nonAchievementXp(await open(common,10)),baseXp+70);
+ assert.equal(nonAchievementXp(await open(common,10)),baseXp+50);
  const rare=(await command('demon.pull',{banner:'standard',quantity:50})).pending.id,retry=crypto.randomUUID();
  const [credited,replayed]=await Promise.all([open(rare,50,retry),open(rare,50,retry)]);
  for(const wallet of [credited,replayed]){
-  assert.equal(nonAchievementXp(wallet),baseXp+550);
-  assert.equal(wallet.lastPull.playerXpEarned,480);
+  assert.equal(nonAchievementXp(wallet),baseXp+250);
+  assert.equal(wallet.lastPull.playerXpEarned,200);
   assert.equal(wallet.lastPull.playerXpCappedPacks,10);
   assert.deepEqual(packXpAllowance(wallet),{remaining:0,nextAt:start+60*minute});
  }
- assert.equal(nonAchievementXp(await open(rare,50)),baseXp+550);
+ assert.equal(nonAchievementXp(await open(rare,50)),baseXp+250);
  const house=await command('kingdom.house',{x:-7.54,z:7.22,rotation:1});
- assert.equal(nonAchievementXp(house),baseXp+605);
+ assert.equal(nonAchievementXp(house),baseXp+305);
 
  t.mock.timers.setTime(start+60*minute-1);
  const capped=await open(await buy('common',1),1);
- assert.equal(nonAchievementXp(capped),baseXp+605);
+ assert.equal(nonAchievementXp(capped),baseXp+305);
  assert.equal(capped.lastPull.playerXpCappedPacks,1);
  assert.equal(capped.lastPull.rows.length,4);
  t.mock.timers.setTime(start+60*minute);
  assert.deepEqual(packXpAllowance(await f.wallet(player)),{remaining:4,nextAt:start+80*minute});
  const mixed=await open(await buy('uncommon',10),10);
- assert.equal(nonAchievementXp(mixed),baseXp+653);
+ assert.equal(nonAchievementXp(mixed),baseXp+325);
  assert.equal(mixed.lastPull.playerXpCappedPacks,6);
  t.mock.timers.setTime(start+80*minute);
  assert.equal(packXpAllowance(await f.wallet(player)).remaining,46);
@@ -1721,6 +1732,37 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
  assert.equal(first.result.demonKeys,trilogyStageKeys(tier,0));
  assert.ok(first.wallet.demonKeys>=before.demonKeys+first.result.demonKeys);
  assert.equal(repeat.result.demonKeys,0);
+});
+
+test('Army trilogy rivals follow the stage and stay unique regardless of the deployed squad',async()=>{
+ const extremes=await pool('Extreme Demon'),easy=await pool('Easy');
+ const apocalyptic=armySeries.find(series=>series.key==='apocalyptic');
+ const [cataclysm,bloodbath,aftermath]=apocalyptic.stages.map(stage=>stage.row[0]);
+ const lineup=armyRivals(extremes,10,2,apocalyptic,()=>true).map(({row})=>row);
+ assert.equal(lineup.at(-1)[0],aftermath);
+ assert.ok(lineup.some(row=>row[0]===cataclysm)&&lineup.some(row=>row[0]===bloodbath),'Earlier related stages can return');
+ assert.ok(lineup.every(row=>row[10]>500),'A legacy-ranked captain is not paired with top-ranked rivals');
+ const riot=armySeries.find(series=>series.key==='riot');
+ const upcoming=armyRivals(extremes,10,2,riot,()=>true);
+ assert.ok(upcoming.slice(0,-1).every(({row})=>row[10]>500),'An unranked Extreme captain uses the lower rank band');
+ for(const series of armySeries)for(const [chapter,stage] of series.stages.entries()){
+  const rows=await pool(stage.row[6]);
+  const rivals=armyRivals(rows,stage.tier,chapter,series,()=>true).map(({row})=>row);
+  assert.equal(rivals.length,stage.count,stage.name);
+  assert.equal(rivals.at(-1)[0],stage.row[0]);
+  assert.equal(new Set(rivals.map(row=>row[0])).size,rivals.length);
+  assert.equal(new Set(rivals.map(row=>row[1].trim().toLowerCase())).size,rivals.length);
+  assert.ok(rivals.every(row=>row[6]===stage.row[6]));
+  assert.ok(!rivals.some(row=>series.stages.slice(chapter+1).some(next=>next.row[0]===row[0])));
+ }
+ const f=fixture(),player=await f.open();
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
+ f.addCards(player.id,[easy[0],extremes[0]]);
+ const args={map:apocalyptic.map,chapter:0,tier:10,seriesKey:apocalyptic.key,encounterVersion:armyEncounterVersion};
+ const fresh=await f.command(player,'army.begin',{...args,ids:[easy[0][0]]});
+ const strong=await f.command(player,'army.begin',{...args,ids:[extremes[0][0]]});
+ assert.equal(fresh.status,200);assert.equal(strong.status,200);
+ assert.deepEqual((await fresh.json()).result.rivals,(await strong.json()).result.rivals);
 });
 
 test('Each Army trilogy stage has a named encounter ability, including Cataclysm’s spatial wave',async()=>{
@@ -2970,7 +3012,7 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
   assert.equal(wallet.demonKeysToClaim,undefined);
  }
  const saved=await f.wallet(player);
- assert.equal(saved.lastPull.playerXpEarned,12*44);
+ assert.equal(saved.lastPull.playerXpEarned,60);
  assert.equal(saved.pending,null);
  assert.equal(saved.demonKeys,4+earnedKeys);
  assert.equal((await f.command(player,'demon.keys.claim')).status,400);

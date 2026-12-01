@@ -1,9 +1,8 @@
 import {arenaRequest,arenaRankDistribution} from './game-client.js';
 import {arenaRanks,arenaRank,eloCap,trophyIcon} from './pvp-ranks.js';
 import {cardCategories,readCollection,strongestMergeFirst} from './pack-engine.js';
-import {cardFace,frameRank,frameTint} from './card-frame.js';
+import {cardFace,cardStat,frameRank,frameTint} from './card-frame.js';
 import {displayCardRank} from './card-rarity.js';
-import {stat} from './card-economy.js';
 import {statsFor} from './battle-engine.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {ico} from './icons.js';
@@ -86,8 +85,7 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
     '<span class="game-card-copy pvp-editor-copy"><strong title="'+enc(row[1])+'">'+enc(row[1])+'</strong>'+
     '<span class="game-card-type pvp-editor-type"><img src="'+cardFace(difficulty)+'" alt=""><span>'+enc(difficulty)+'</span></span>'+
     (placement?'<small class="pvp-editor-rank">'+placement+'</small>':'')+
-    (stats?'<small class="pvp-editor-stats" title="'+number.format(stats.maxHp)+' HP · '+number.format(stats.attack)+' ATK">'+
-    stat(stats.maxHp)+' HP · '+stat(stats.attack)+' ATK</small>':'')+'</span>';
+    (stats?'<small class="pvp-editor-stats">'+cardStat('hp',stats.maxHp)+' · '+cardStat('attack',stats.attack)+'</small>':'')+'</span>';
   }
   function draw(restoreFocus){
    const text=query.value.trim().toLowerCase();

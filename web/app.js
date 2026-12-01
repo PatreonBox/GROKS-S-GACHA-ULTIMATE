@@ -2,6 +2,7 @@ import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {readWallet,pool as cardPool,difficulties as cardTiers} from './pack-engine.js';
 import {statsFor} from './battle-engine.js';
 import {cardMoveDetails} from './card-move-details.js';
+import {cardStatIcon} from './card-frame.js';
 import {trainingLabel} from './card-skills.js';
 import {serialBadge} from './card-serials.js';
 import {finishLabels} from './card-finishes.js';
@@ -345,8 +346,8 @@ function levelBattleDetails(row,{serials,serial,odds}={}){
   const base=statsFor(card),s=statsFor(card,training);
   const bonus=(base,gain,level)=>cardNum(base)+' base · +'+cardNum(gain)+' trained'+(level?' · +'+cardNum(level)+' leveled':'');
   panel.innerHTML='<section class="level-combat-stats"><h3>Battle stats'+(s.stage&&card[10]?' · '+esc(s.stage):'')+'</h3>'+
-   '<p>'+esc(s.role)+' · Card Level '+s.level+'</p><div><span>HP <b>'+cardNum(s.maxHp)+'</b><small>'+bonus(base.maxHp,s.hpGain,s.levelHp)+
-   '</small></span><span>Attack <b>'+cardNum(s.attack)+'</b><small>'+bonus(base.attack,s.attackGain,s.levelAttack)+'</small></span></div>'+
+   '<p>'+esc(s.role)+' · Card Level '+s.level+'</p><div><span>'+cardStatIcon('hp')+' HP <b>'+cardNum(s.maxHp)+'</b><small>'+bonus(base.maxHp,s.hpGain,s.levelHp)+
+   '</small></span><span>'+cardStatIcon('attack')+' Attack <b>'+cardNum(s.attack)+'</b><small>'+bonus(base.attack,s.attackGain,s.levelAttack)+'</small></span></div>'+
    (s.stage?'<p class="stat-ceiling">Maximum · '+cardNum(s.hpCap)+' HP · '+cardNum(s.attackCap)+' ATK</p>':'')+
    (training?'<p>'+trainingLabel(s.training)+'</p>':'')+
    (odds?'<p class="card-detail-odds">'+esc(odds)+'</p>':'')+

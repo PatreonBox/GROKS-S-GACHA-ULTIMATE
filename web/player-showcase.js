@@ -7,6 +7,7 @@ import {ico} from './icons.js';
 import {buildingSpecs,campfireKind,forgePlan,gemMine,houseStars,kingdomDaylight} from './kingdom-rules.js';
 import {spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
+import {cardStatIcon} from './card-frame.js';
 import {serialBadge} from './card-serials.js';
 
 const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
@@ -22,7 +23,7 @@ export function showBestCard(root,card,localCover){
  const rarity=cardRarity(card),rank=displayCardRank(card);
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
- const stats=[['HP',card.maxHp],['ATK',card.attack],['Power',card.power]];
+ const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];
  root.innerHTML='<section class="profile-best-card" aria-label="Best card showcase" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
   '<div class="profile-card-viewport"><div class="profile-card-figure package-float" aria-hidden="true">'+
   '<div class="profile-card-face"><span>'+rarityBadge(rarity)+'<b class="profile-card-finish">'+mark+finish+'</b></span><div class="profile-card-art"><img src="'+face+'" alt="">'+
@@ -33,7 +34,7 @@ export function showBestCard(root,card,localCover){
   '<button type="button" data-reset-view>Reset view</button></div></div>'+
   '<div class="profile-card-details">'+rarityBadge(rarity)+'<h3>'+escape(card.title)+'</h3>'+serialBadge(card.serials)+'<p>'+escape(card.creator?card.creator+' · ':'')+
   escape(card.stage||card.difficulty)+' · '+escape(finish)+'</p><p>Level '+card.level+' · '+escape(card.role)+'</p>'+
-  '<dl class="profile-card-stats">'+stats.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+number.format(value)+'</dd></div>').join('')+'</dl>'+
+  '<dl class="profile-card-stats">'+stats.map(([label,value,icon])=>'<div><dt>'+(icon?cardStatIcon(icon)+' ':'')+label+'</dt><dd>'+number.format(value)+'</dd></div>').join('')+'</dl>'+
   '<div class="profile-card-moves">'+move(card.basic,'Basic attack')+move(card.signature,'Signature move')+'</div></div></section>';
  const cover=root.querySelector('.profile-card-cover');
  const fallback=()=>{cover.hidden=true};

@@ -101,7 +101,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   }
  }
  function hp(el,value,max){
-  el.style.setProperty('--hp',Math.max(0,100*value/max)+'%');el.querySelector('[data-vital]').textContent=stat(value)+' / '+stat(max)+' HP';
+  el.style.setProperty('--hp',Math.max(0,100*value/max)+'%');el.querySelector('[data-vital]').textContent=stat(value)+' / '+stat(max);
  }
  function contact(evt,to,impactSound,maxHp){
   if(evt.evasion){support('softDodge',to,'sweep',.20);return}

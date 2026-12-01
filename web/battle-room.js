@@ -11,7 +11,7 @@ import {arenaDeck,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.j
 import {createArenaViewport} from './arena-world-view.js';
 import {createCampaignBackdrop} from './campaign-backdrop.js';
 import {ico} from './icons.js';
-import {cardFace as face,frameRank,frameTint} from './card-frame.js';
+import {cardFace as face,cardStat,cardStats,frameRank,frameTint} from './card-frame.js';
 import {consoleView,intentView,lockCommands,namedTechniqueForms,ordersView,techniqueView} from './arena-console.js';
 
 import {remixes,findRemix,keyTarget,remixKeyReward} from './remixes.js';
@@ -231,15 +231,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<span class="game-card-art">'+art(c.id,r[6])+'<small class="game-card-rank">'+rank+'</small></span>'+
    '<span class="game-card-copy"><strong class="game-card-name" title="'+enc(r[1])+'">'+enc(r[1])+'</strong>'+
    (r[2]?'<span class="game-card-byline">by '+enc(r[2])+'</span>':'')+
-   '<span class="game-card-stats">'+(healthy(c.id)?'<span>'+stat(s.maxHp)+' HP</span><span>'+stat(s.attack)+' ATK</span>':
-    'Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span>')+'</span></span></button>';
+   (healthy(c.id)?cardStats(s):'<span class="game-card-stats">Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span></span>')+'</span></button>';
  }
  function rosterList(){
   const needle=search.trim().toLowerCase(),matches=owned.filter(c=>!needle||[c.row[1],c.row[6],c.id].join(' ').toLowerCase().includes(needle));
   const last=Math.max(0,Math.ceil(matches.length/16)-1);page=Math.min(page,last);
   const rows=matches.slice(page*16,page*16+16).map(c=>{
    const r=c.row,s=ownedStats(c),picked=draft.includes(c.id),alive=healthy(c.id);
-   return '<button class="roster-choice" aria-pressed="'+picked+'" data-pick="'+c.id+'" '+(!alive&&!picked?'disabled':'')+' style="--unit:'+colors[s.tier]+'"><img src="'+face(r[6])+'" alt=""><span><b>'+enc(r[1])+'</b><small>'+enc(r[6])+' · '+stat(s.maxHp)+' HP · '+stat(s.attack)+' ATK</small></span><em>'+(picked?'✓':alive?'+':'<span data-until="'+until(c.id)+'">'+clock(until(c.id)-Date.now())+'</span>')+'</em></button>';
+   return '<button class="roster-choice" aria-pressed="'+picked+'" data-pick="'+c.id+'" '+(!alive&&!picked?'disabled':'')+' style="--unit:'+colors[s.tier]+'"><img src="'+face(r[6])+'" alt=""><span><b>'+enc(r[1])+'</b><small>'+enc(r[6])+' · '+cardStat('hp',s.maxHp)+' · '+cardStat('attack',s.attack)+'</small></span><em>'+(picked?'✓':alive?'+':'<span data-until="'+until(c.id)+'">'+clock(until(c.id)-Date.now())+'</span>')+'</em></button>';
   }).join('');
   return (rows?'<div class="roster-list">'+rows+'</div>':'<p class="bt-muted">No cards match this search.</p>')+
    (last?'<div class="battle-pager"><button data-page="-1" '+(!page?'disabled':'')+'>Previous</button> '+(page+1)+' / '+(last+1)+' <button data-page="1" '+(page===last?'disabled':'')+'>Next</button></div>':'');
@@ -321,7 +320,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<div class="combat-art game-card-art">'+art(u.id,u.difficulty,true)+'<small class="game-card-rank">'+rank+'</small></div>'+
    '<div class="fighter-data game-card-copy"><strong class="game-card-name" title="'+enc(u.name)+'">'+enc(u.name)+'</strong>'+
    (u.creator?'<span class="fighter-by game-card-byline">by '+enc(u.creator)+'</span>':'')+'<div class="hp"><i></i></div>'+
-   '<span class="fighter-numbers"><small data-vital>'+stat(u.hp)+' / '+stat(u.maxHp)+' HP</small><small class="fighter-atk">'+stat(u.attack)+' ATK</small></span></div>'+
+   cardStats(u)+'</div>'+
    '<span class="fighter-state">'+state+'</span></button></div></div>';
 
  }

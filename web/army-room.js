@@ -9,6 +9,7 @@ import {combatWindup} from './combat-scene.js';
 import {isCombatSpell} from './combat-reaction-sounds.js';
 import {skillsFor} from './card-skills.js';
 import {ico} from './icons.js';
+import {cardStat} from './card-frame.js';
 import {battleNavigation} from './battle-navigation.js';
 import {playerProgress} from './player-progression.js';
 
@@ -29,7 +30,7 @@ const panDirections={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
 export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet,rewards}){
  let open=false,world=null,frame=0,readId=0,poolId=0;
  let inventory=[],deployment=[],sample=[],arena='foundry',tier=1,chapter=0,query='',ready=false,loaded=false,poolError=false,collectionError=false;
- let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,seriesBackdrop=null,skirmishTier=1;
+ let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,skirmishTier=1;
  let battle=null,phase='setup',countdown=0,accumulator=0,clock=0,renderAt=-1,previous=0,drag=null;
  let casts=[],bursts=[],recentMove='',nextMove=0,lastStats=-1,slotsStamp='',cueTime=new Map();
  let payoutState='',receipt=null,hovered=null,pinned=null,cursor=null,callouts=[];
@@ -40,6 +41,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const currentChapter=()=>trilogy?.stages[chapter]||armyChapters[chapter];
  const progress=(wallet,i)=>trilogy?seriesCleared(wallet,trilogy.key,i):chapterCleared(wallet,tier,i);
  const unlocked=(wallet,i)=>trilogy?seriesUnlocked(wallet,trilogy.key,i):chapterUnlocked(wallet,tier,i);
+ const canChangeChallenge=()=>phase==='setup'||phase==='done'&&payoutState==='paid';
  let backdrops={};
  try{
   const saved=JSON.parse(localStorage.getItem('gdlb.armyBackdrops'));
@@ -59,12 +61,13 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<button type="button" class="iconbtn" data-army-act="sound" aria-label="Battle audio"></button></div>'+
   '<div data-army-mode-links></div>'+
   '<section class="army-trilogy" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
-  '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button class="outline" data-army-act="series">Trilogies</button><button class="outline" data-army-act="skirmish">Skirmish</button></div></div>'+
+  '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">Trilogies</button><button type="button" class="outline" data-army-act="skirmish">Skirmish</button></div></div>'+
   '<div class="army-series-summary" data-army-series-controls><div class="army-series-info" data-army-series-info></div>'+
   '<button type="button" class="outline army-series-open" data-army-act="browse-series" aria-haspopup="dialog">'+ico('list')+'Select trilogy'+ico('right')+'</button></div>'+
   '<div class="army-chapters" data-army-chapters role="group" aria-label="Trilogy levels"></div></section>'+
   '<div class="army-layout"><section class="army-stage" aria-label="Army battlefield">'+
   '<div class="army-field" data-army-field tabindex="0" aria-label="3D battlefield. Drag or use WASD or the arrow keys to pan. Pinch or use plus and minus to zoom."><div class="army-field-head"><div><small data-army-chapter-name></small><h2 data-army-mapname></h2></div><span class="army-timer" data-army-time>0:00</span></div>'+
+  '<img class="army-stage-art" data-army-stage-art alt="" hidden>'+
   '<div class="army-floaters" data-army-floaters aria-hidden="true"></div>'+
   '<div class="army-inspect" data-army-inspect hidden></div>'+
   '<div class="army-score" data-army-score></div><div class="army-countdown" data-army-count aria-live="polite" hidden></div>'+
@@ -87,7 +90,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<div class="army-settings"><label class="army-tier-setting" for="armyDifficulty">Rival difficulty<select id="armyDifficulty">'+
   difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'">'+d+'</option>').join('')+'</select></label>'+
   '<fieldset class="army-maps"><legend>Battle map</legend>'+Object.entries(armyMaps).map(([key,m])=>
-   '<button type="button" data-army-map="'+key+'" style="--preview:url('+backdropSource(m.backdrop)+')" aria-pressed="false"><span>'+m.name+'</span></button>').join('')+'</fieldset><label for="armyBackdrop">Backdrop</label><select id="armyBackdrop">'+skies+'</select></div>'+
+   '<button type="button" data-army-map="'+key+'" style="--preview:url('+backdropSource(m.backdrop)+')" aria-pressed="false"><span>'+m.name+'</span></button>').join('')+'</fieldset><label class="army-backdrop-setting" for="armyBackdrop">Backdrop<select id="armyBackdrop">'+skies+'</select></label></div>'+
   '<div class="army-picker"><div class="army-panel-head"><h3 data-army-library>Available cards</h3>'+action('clear','Clear')+'</div>'+
   '<input type="search" data-army-search aria-label="Search available cards" placeholder="Name, tier or style…" maxlength="80">'+
   '<div class="army-roster" data-army-roster></div></div></div>'+
@@ -150,9 +153,14 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   }).join('')+(filtered.length>64?'<p>Search to find more of your cards.</p>':'');
  }
  function chooseSeries(next){
+  if(!canChangeChallenge())return;
+  if(next===trilogy){
+   if(phase==='done'||!ready)chooseRivals();
+   return;
+  }
   trilogy=next;
   if(next)lastTrilogy=next;
-  arena=next?.map||'harbor';seriesBackdrop=null;
+  arena=next?.map||'harbor';
   tier=next?.stages[0].tier||skirmishTier;
   chapter=[2,1,0].find(i=>unlocked(getWallet(),i)&&!progress(getWallet(),i))??2;
   if(next)tier=currentChapter().tier;
@@ -160,28 +168,34 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function chapterControls(){
   const wallet=getWallet(),chips=el('chapters'),mark=trilogy?wallet?.armySeries?.[trilogy.key]||0:wallet?.armyTrilogy?.[tier]||0;
-  const setup=phase==='setup',stamp=[trilogy?.key,tier,chapter,setup,mark].join('|');
+  const editable=canChangeChallenge(),lineup=trilogy?.key||'skirmish',stamp=[lineup,tier,chapter,editable,mark].join('|');
   if(chips.dataset.stamp===stamp)return;chips.dataset.stamp=stamp;
   const stages=trilogy?.stages||armyChapters,clears=stages.filter((_,i)=>progress(wallet,i)).length,info=el('series-info');
   el('mode-title').textContent=trilogy?'Army Trilogies':'Army Skirmish';
   el('tier').textContent=trilogy?armySeries.length+' trios · '+clears+'/3 cleared':difficulties[tier]+' · '+clears+'/3 cleared';
   el('series-controls').hidden=!trilogy;
-  for(const key of ['series','skirmish','browse-series'])root.querySelector('[data-army-act="'+key+'"]').disabled=!setup;
+  for(const key of ['series','skirmish','browse-series'])root.querySelector('[data-army-act="'+key+'"]').disabled=!editable;
   root.querySelector('[data-army-act="series"]').setAttribute('aria-pressed',String(!!trilogy));
   root.querySelector('[data-army-act="skirmish"]').setAttribute('aria-pressed',String(!trilogy));
   const bonus=trilogy&&seriesFinaleReward(trilogy);
   info.hidden=!trilogy;
   info.innerHTML=trilogy?'<div><b>'+enc(trilogy.name)+'</b><small>'+(trilogy.group==='series'?'GD level series':'GD community trio')+'</small></div><div class="army-series-prize">'+
    (clears===3?'<b>'+ico('check')+' Trilogy cleared</b>':'<small>First trilogy clear</small>'+money('coins',bonus.coins)+money('gems',bonus.gems)+money('demonKeys',bonus.demonKeys))+'</div>':'';
-  chips.innerHTML=stages.map((stage,i)=>{
-   const clear=progress(wallet,i),locked=!unlocked(wallet,i);
-   const art=trilogy?portrait(stage.row[0]):'';
+  if(chips.dataset.lineup!==lineup){
+   chips.dataset.lineup=lineup;
+   chips.innerHTML=stages.map((stage,i)=>'<button type="button" data-army-chapter="'+i+'"><span class="army-chapter-icon"></span>'+
+    (trilogy?portrait(stage.row[0]):'')+'<span><b>'+enc(stage.name)+'</b><small></small></span></button>').join('');
+  }
+  stages.forEach((stage,i)=>{
+   const button=chips.children[i],clear=progress(wallet,i),locked=!unlocked(wallet,i);
    const note=trilogy?(stage.note||stage.row[6])+' · '+stage.count+' rivals':stage.count+' rivals';
    const firstKeys=trilogy&&!clear?trilogyStageKeys(stage.tier,i):0;
-   return '<button type="button" data-army-chapter="'+i+'" aria-pressed="'+(i===chapter)+'" '+(locked||!setup?'disabled':'')+
-    ' title="'+enc(locked?'Clear '+stages[i-1].name+' to unlock':stage.tactic?.description||stage.name)+'"><span class="army-chapter-icon">'+
-    (clear?ico('check'):locked?ico('lock'):String(i+1))+'</span>'+art+'<span><b>'+enc(stage.name)+'</b><small>'+enc(note)+(clear?' · cleared':firstKeys?' · +'+firstKeys+(firstKeys===1?' key':' keys'):'')+'</small></span></button>';
-  }).join('');
+   button.disabled=locked||!editable;
+   button.setAttribute('aria-pressed',String(i===chapter));
+   button.title=locked?'Clear '+stages[i-1].name+' to unlock':stage.tactic?.description||stage.name;
+   button.firstElementChild.innerHTML=clear?ico('check'):locked?ico('lock'):String(i+1);
+   button.querySelector('small').textContent=note+(clear?' · cleared':firstKeys?' · +'+firstKeys+(firstKeys===1?' key':' keys'):'');
+  });
   el('chapter-name').textContent=trilogy?trilogy.name+' · '+(chapter+1)+'/3':'Skirmish · '+currentChapter().name;
  }
  function lootPreview(){
@@ -194,14 +208,29 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function mapControls(){
   const map=armyMaps[arena],field=el('field');
-  const key=trilogy?(seriesBackdrop||trilogy.backdrop):(Object.hasOwn(armyBackdrops,backdrops[arena])?backdrops[arena]:map.backdrop);
+  const key=trilogy?.backdrop||(Object.hasOwn(armyBackdrops,backdrops[arena])?backdrops[arena]:map.backdrop);
   field.style.setProperty('--sky','url('+backdropSource(key)+')');field.dataset.map=arena;field.dataset.backdrop=key;
+  stageArt(trilogy?currentChapter().row:null);
   renderAt=-1;
   root.querySelector('#armyBackdrop').value=key;
+  root.querySelector('.army-backdrop-setting').hidden=Boolean(trilogy);
   el('mapname').textContent=trilogy?currentChapter().name:map.name;el('mapname').title=trilogy?currentChapter().tactic.description:map.description;
   root.querySelector('.army-tier-setting').hidden=Boolean(trilogy);
   root.querySelector('#armyDifficulty').value=tier;
   root.querySelectorAll('[data-army-map]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.armyMap===arena)));
+ }
+ let backdropUrls=[];
+ function stageArt(row){
+  const image=el('stage-art'),field=el('field'),id=row?.[0];
+  if(image.dataset.level===String(id||''))return;
+  image.dataset.level=String(id||'');
+  image.hidden=true;delete field.dataset.stageArt;
+  backdropUrls=[];
+  if(!id){image.removeAttribute('src');return;}
+  const src=coverSource(id);
+  backdropUrls=src.startsWith('/api/thumbnail/')?['/api/thumbnail/'+id+'/high',src,'https://levelthumbs.prevter.me/thumbnail/'+id+'/high']:[src];
+  if(row[6]==='Extreme Demon')backdropUrls.push('https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/full/'+id+'.webp');
+  image.src=backdropUrls.shift();
  }
  function buildBattle(){
   const players=deployment.map(c=>({...c,training:training(c)}));
@@ -242,7 +271,12 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  async function chooseRivals(){
   if(trilogy)tier=currentChapter().tier;
   const id=++poolId;
-  ready=false;poolError=false;sample=[];refreshSetup();
+  ready=false;poolError=false;sample=[];
+  if(phase==='done'){
+   payoutState='';receipt=null;battle=null;
+   setPhase('setup');sound.stop();
+  }
+  refreshSetup();
   try{
    const rows=await pool(difficulties[tier]);
    if(id!==poolId||!open)return;
@@ -327,6 +361,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    applyWallet(wallet);
    if(match!==battle)return;
    payoutState='paid';receipt=earned;drawReceipt();patchControl();
+   chapterControls();
    if(animate){
     for(const [kind,ticket] of tickets)rewards.launch(ticket,el('result').querySelector('[data-currency="'+kind+'"]'),{front:true});
    }
@@ -421,7 +456,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    box.dataset.side=unit.side;
    box.innerHTML='<strong>'+enc(unit.name)+'</strong><small>'+unit.role+' · '+unit.style+' · Lv. '+unit.level+
     (unit.rank?' · #'+unit.rank.toLocaleString('en-US'):'')+(unit.captain?' · Captain':'')+
-    '</small><span>'+stat(unit.hp)+' / '+stat(unit.maxHp)+' HP <b>'+stat(unit.attack)+' ATK</b></span>'+
+    '</small><span>'+cardStat('hp',unit.hp,{maxHp:unit.maxHp})+'<b>'+cardStat('attack',unit.attack)+'</b></span>'+
     '<small>'+enc(unit.kit.signatureName)+'</small>';
   }
   box.hidden=false;
@@ -528,6 +563,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function bind(){
   const field=el('field');
+  const background=el('stage-art');
+  background.addEventListener('load',()=>{if(background.dataset.level&&background.naturalWidth){background.hidden=false;field.dataset.stageArt='loaded'}});
+  background.addEventListener('error',()=>{const next=backdropUrls.shift();if(next)background.src=next;});
   root.addEventListener('error',e=>{if(e.target.matches?.('.army-card-art:not([src="/assets/player-cube.png"])'))e.target.setAttribute('src','/assets/player-cube.png')},{capture:true});
   const span=()=>{
    const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y);
@@ -587,7 +625,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   root.addEventListener('click',e=>{
    const button=e.target.closest('button');if(!button||!open)return;
    sound.unlock();
-   if(button.dataset.armyChapter!==undefined&&phase==='setup'){
+   if(button.dataset.armyChapter!==undefined&&canChangeChallenge()){
     const next=Number(button.dataset.armyChapter);
     if(unlocked(getWallet(),next)){chapter=next;sound.play('select');chooseRivals()}
     return;
@@ -610,10 +648,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     return;
    }
    switch(button.dataset.armyAct){
-    case 'series':if(!trilogy&&phase==='setup')chooseSeries(lastTrilogy);break;
-    case 'skirmish':if(trilogy&&phase==='setup')chooseSeries(null);break;
+    case 'series':if(!trilogy)chooseSeries(lastTrilogy);break;
+    case 'skirmish':if(trilogy)chooseSeries(null);break;
     case 'browse-series':
-     if(trilogy&&phase==='setup')seriesPicker.show(trilogy,button);
+     if(trilogy&&canChangeChallenge())seriesPicker.show(trilogy,button);
      break;
     case 'sound':sound.toggle();speaker();break;
     case 'left':case 'right':case 'up':case 'down':case 'reset':case 'zoom-in':case 'zoom-out':cameraAction(button.dataset.armyAct);break;
@@ -623,7 +661,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
      (trilogy?el('search'):root.querySelector('#armyDifficulty')).focus({preventScroll:true});break;
     case 'rematch':edit();start();break;
     case 'next':
-     if(unlocked(getWallet(),chapter+1)){chapter++;sample=[];setPhase('setup');chooseRivals()}
+     if(canChangeChallenge()&&unlocked(getWallet(),chapter+1)){chapter++;chooseRivals()}
      break;
     case 'retry-loot':if(payoutState==='error')credit(battle);break;
     case 'retreat':if(phase==='paused'){battle.status='retreated';summary('retreated')}break;
@@ -639,12 +677,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    tier=skirmishTier=Number(e.target.value);
    chapter=chapterUnlocked(getWallet(),tier,2)?2:chapterUnlocked(getWallet(),tier,1)?1:0;
    sound.play('select');chooseRivals();
-  }else if(e.target.id==='armyBackdrop'&&Object.hasOwn(armyBackdrops,e.target.value)){
-   if(trilogy)seriesBackdrop=e.target.value;
-   else{
-    backdrops[arena]=e.target.value;
-    try{localStorage.setItem('gdlb.armyBackdrops',JSON.stringify(backdrops))}catch{}
-   }
+  }else if(e.target.id==='armyBackdrop'&&!trilogy&&Object.hasOwn(armyBackdrops,e.target.value)){
+   backdrops[arena]=e.target.value;
+   try{localStorage.setItem('gdlb.armyBackdrops',JSON.stringify(backdrops))}catch{}
    sound.play('select');mapControls();
   }});
   document.addEventListener('visibilitychange',()=>{previous=0;heldKeys.clear()});

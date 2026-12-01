@@ -17,7 +17,7 @@ import {bestCardShowcase,kingdomShowcase} from './player-showcases.mjs';
 import {GameRequestError,one,reject,isUuid} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
-import {pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
+import {adminArenaRank,pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
 import {trading} from './trading.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
@@ -502,6 +502,11 @@ export function gameRoutes(readJson,hasArt){
     if(!admin)reject('Admin tools are unavailable for this account.',403);
     const record=await profile(db,session.owner,false);
     return json(await playerModeration(db,record,url,request.method==='POST'?await readBody(request,4096):null));
+   }
+   if(url.pathname==='/api/game'&&view==='admin-arena'){
+    if(!admin)reject('Admin tools are unavailable for this account.',403);
+    const record=await profile(db,session.owner,false);
+    return json(await adminArenaRank(db,record,request.method==='POST'?await readBody(request,1024):null));
    }
    if(url.pathname==='/api/pvp'){
     if(!owner)reject('Sign in to play in PVP Arena.',401);

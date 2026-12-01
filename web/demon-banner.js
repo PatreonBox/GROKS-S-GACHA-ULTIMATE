@@ -2,16 +2,16 @@ import {cardRarities,cardRarity} from './card-rarity.js';
 import {finishLabels,finishPercent,finishVersion,rollFinish} from './card-finishes.js';
 import {bonusChance,cardCategories,packOddsVersion,randomBelow} from './pack-engine.js';
 import {rankOddsVersion} from './card-economy.js';
-import {playerProgress} from './player-progression.js';
+import {defaultOpeningXp,playerProgress} from './player-progression.js';
 import {featureLevel} from './level-access.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {difficulties,dropAccess,dropAccessSummary,dropEligible,dropUnlocks} from './drop-access.js';
 
 
 export const demonBanners={
- standard:{id:'standard',name:'Standard',level:0,cost:1,packId:'legendary',xp:12},
- special:{id:'special',name:'Special',level:featureLevel('demonSpecial'),cost:2,packId:'mythic',xp:22},
- pro:{id:'pro',name:'Pro',level:featureLevel('demonPro'),cost:5,packId:'godly',xp:44}
+ standard:{id:'standard',name:'Standard',level:0,cost:1,packId:'legendary',xp:defaultOpeningXp},
+ special:{id:'special',name:'Special',level:featureLevel('demonSpecial'),cost:2,packId:'mythic',xp:defaultOpeningXp},
+ pro:{id:'pro',name:'Pro',level:featureLevel('demonPro'),cost:5,packId:'godly',xp:defaultOpeningXp}
 };
 export const demonPity={legendary:150,mythic:600};
 export const bannerPrice=(id,count)=>demonBanners[id]?.cost*count;

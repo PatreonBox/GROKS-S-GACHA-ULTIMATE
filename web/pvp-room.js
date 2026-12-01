@@ -1,11 +1,10 @@
-import {arenaRequest} from './game-client.js';
+import {arenaRequest,onOtherTab} from './game-client.js';
 import {arenaRank,arenaRanks,eloCap,placementCount,trophyIcon} from './pvp-ranks.js';
 import {battleNavigation} from './battle-navigation.js';
 import {createPvpLobbyTools} from './pvp-lobby-tools.js';
 import {createPvpMatch} from './pvp-match.js';
 import {ico} from './icons.js';
-import {cardFace,frameRank,frameTint} from './card-frame.js';
-import {stat} from './card-economy.js';
+import {cardFace,cardStats,frameRank,frameTint} from './card-frame.js';
 import {features} from './level-access.js';
 
 const number=n=>Number(n).toLocaleString('en-US');
@@ -31,7 +30,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
    '<span class="pvp-card-details game-card-copy"><strong class="game-card-name" title="'+enc(c.name)+'">'+enc(c.name)+'</strong>'+
    (c.creator?'<span class="game-card-byline">by '+enc(c.creator)+'</span>':'')+
    (c.loan?'<small class="pvp-loan">Starter loan</small>':'')+
-   '<span class="game-card-stats" title="'+number(c.maxHp)+' HP · '+number(c.attack)+' ATK"><span>'+stat(c.maxHp)+' HP</span><span>'+stat(c.attack)+' ATK</span></span></span></div>';
+   cardStats({maxHp:c.maxHp,attack:c.attack})+'</span></div>';
  }
  function standing(stats){
   const rank=arenaRank(stats.elo),next=arenaRanks[arenaRanks.indexOf(rank)+1],end=next?.start??eloCap;
@@ -113,7 +112,8 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
    listen=null;
    if(queue){updateSearchCount(next.searching);schedule(3000);return;}
    joining=false;
-   const changed=message||reconnecting||!data||data.status!==next.status||data.match?.id!==next.match?.id||data.match?.revision!==next.match?.revision;
+   const changed=message||reconnecting||!data||data.status!==next.status||data.stats.elo!==next.stats.elo||
+    data.match?.id!==next.match?.id||data.match?.revision!==next.match?.revision;
    if(data?.match?.id!==next.match?.id){target=0;confirmForfeit=false;}
    if(!body&&!changed&&!next.match)updateSearchCount(next.searching);
    data=next;if(next.match)offset=next.match.now-Date.now();
@@ -150,6 +150,12 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
   if(document.hidden){cancelListen();matchView.snap();}
   else if(open)refresh(undefined,true);
  });
+ function refreshRating(){
+  if(!open||data?.status!=='idle'||pending)return;
+  cancelListen();refresh(undefined,true);
+ }
+ document.addEventListener('gdlb-arena-rating-changed',refreshRating);
+ onOtherTab(event=>{if(event.data==='arena-rating')refreshRating();});
  return {
   get routeLocked(){return routeLocked();},
   show(next){

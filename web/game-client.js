@@ -155,6 +155,13 @@ export function tradeCommand(action,args){
 }
 const searchAdminPlayers=term=>exchange('/api/admin/players?'+new URLSearchParams({q:term}),{signal:AbortSignal.timeout(15000)});
 const runPlayerAdmin=(id,action,amount)=>queue(()=>submit('/api/admin/players',{id,action,amount,requestId:crypto.randomUUID()}));
+const adminArenaRoute='/api/game?view=admin-arena';
+const runArenaAdmin=elo=>elo===undefined?exchange(adminArenaRoute):queue(async()=>{
+ const data=await submit(adminArenaRoute,{elo,requestId:crypto.randomUUID()});
+ updates?.postMessage('arena-rating');
+ document.dispatchEvent(new Event('gdlb-arena-rating-changed'));
+ return data;
+});
 
 function saveLinks(provider) {
  const link=document.getElementById('gameAccount');
@@ -246,7 +253,7 @@ if (typeof document !== 'undefined') {
    const {wallet}=await gameCommand('settings.rare-reveal',{minimum},'settings');
    document.dispatchEvent(new CustomEvent('gdlb-settings-wallet',{detail:wallet}));
   }});
- setupAdminTools({canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,
+ setupAdminTools({canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,arena:runArenaAdmin,
   maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
    method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
   }),run:async(action,args)=>{

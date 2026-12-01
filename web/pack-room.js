@@ -4,7 +4,7 @@ import {cardStations,indexClaimBadge,indexClaimLabel} from './card-stations.js';
 import {stat,extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
 import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,packRerollChance,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,advanceOpening,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
-import {frameRank,frameTint} from './card-frame.js';
+import {cardStats,frameRank,frameTint} from './card-frame.js';
 import {playRareReveal,prepareRareReveal,revealTier} from './rare-reveal.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {antimatterPercent,holoPercent,bestFinish,finishClass,finishLabels} from './card-finishes.js';
@@ -511,9 +511,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const art=coverSource(id),shownFinish=copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
-  const combat=copies?statsFor(row,wallet?.training?.[id]):null;
-  const stats=combat?'<span class="game-card-stats" title="'+number(combat.maxHp)+' HP · '+number(combat.attack)+' ATK">'+
-   '<span>'+stat(combat.maxHp)+' HP</span><span>'+stat(combat.attack)+' ATK</span></span>':'';
+  const combat=statsFor(row,wallet?.training?.[id]);
   const rank=frameRank(diff,row[10],row[7],row[8]==='Platformer');
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
@@ -528,8 +526,8 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+enc(oddsValue)+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row);
   const edition=serial||serials?.[shownFinish]?.[0];
-  const cardLevel=combat?'<small class="game-card-level">Lv '+combat.level+'</small>':
-   edition?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':'';
+  const cardLevel=edition&&!copies?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':
+   '<small class="game-card-level">Lv '+combat.level+'</small>';
   return '<button type="button" class="level-card game-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
    (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+
    ' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
@@ -537,9 +535,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    '<span class="card-art game-card-art"><img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" loading="'+(deal?'eager':'lazy')+'" src="'+enc(art)+'" data-id="'+id+'" alt="">'+
    '<span class="card-stats game-card-rank">'+rank+'</span>'+finishes+(flags?'<span class="game-card-flags">'+flags+'</span>':'')+'</span>'+
    '<span class="game-card-copy"><strong class="game-card-name" title="'+enc(title)+'">'+enc(title)+'</strong>'+
-   (combat&&odds?odds:'<small class="game-card-byline" title="'+enc(byline)+'">'+enc(byline)+'</small>')+
+   (copies&&odds?odds:'<small class="game-card-byline" title="'+enc(byline)+'">'+enc(byline)+'</small>')+
+   (!copies?odds:'')+
    '<span class="game-card-meta">'+rarityBadge(rarity)+cardLevel+'</span>'+
-   (stats||odds)+'</span></button>';
+   cardStats(combat)+'</span></button>';
  }
  function inspectCard(button,row,serials){
   sound.play('inspect');

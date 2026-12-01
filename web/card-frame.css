@@ -191,8 +191,8 @@
 .game-card .game-card-stats {
  display:flex;
  justify-content:space-between;
- align-items:baseline;
- gap:2px;
+ align-items:center;
+ gap:4px;
  min-width:0;
  color:#dce6f2;
  font-size:clamp(8px,7.2cqw,12px);
@@ -200,8 +200,28 @@
  line-height:1.15;
  white-space:nowrap;
 }
-.game-card .game-card-stats>span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.game-card-stat {
+ display:inline-flex;
+ align-items:center;
+ gap:.27em;
+ min-width:0;
+ white-space:nowrap;
+ vertical-align:middle;
+}
+.game-card-stat-value {min-width:0;overflow:hidden;text-overflow:ellipsis}
+img.game-card-stat-icon {
+ flex:none;
+ width:1.1em;
+ height:1em;
+ object-fit:contain;
+ vertical-align:-.13em;
+}
+img.game-card-stat-icon.sword {
+ filter:drop-shadow(.04em 0 #f9fcff) drop-shadow(-.04em 0 #f9fcff) drop-shadow(0 .04em #f9fcff) drop-shadow(0 -.04em #f9fcff);
+}
+.game-card .game-card-stats>span {min-width:0}
 .game-card .game-card-odds {
+ flex:none;
  overflow:hidden;
  color:#b9d6d9;
  font-size:clamp(8px,7cqw,11px);
@@ -252,10 +272,16 @@
 }
 .fusion-pair-print {width:var(--game-card-width)}
 
-@container (max-width:114px) {
- .game-card:not(.game-card-compact) .game-card-byline {display:none}
+@container (max-width:166px) {
+ .game-card .fighter-numbers .game-card-stat-unit {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@container (max-width:142px) {
  .game-card .fighter-numbers {align-items:start;flex-direction:column;gap:1px}
  .game-card .fighter-numbers>small {width:100%}
+}
+@container (max-width:114px) {
+ .game-card:not(.game-card-compact) .game-card-byline {display:none}
+ .game-card .game-card-stats .game-card-stat-unit {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .game-card .game-card-type {gap:2px}
  .game-card .game-card-meta .game-card-serial {display:none}
 }

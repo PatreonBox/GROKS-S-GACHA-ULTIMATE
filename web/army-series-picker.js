@@ -50,7 +50,8 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
     '<p class="trilogy-level-ability">'+ico('spark')+'<span><b>'+enc(ability.name)+'</b> '+enc(ability.description)+'</span></p>'+
     (ability.counter?'<p class="trilogy-level-counter">'+enc(ability.counter)+'</p>':'')+'</div></li>';
   }).join('');
-  preview.innerHTML='<div class="trilogy-preview-hero" style="--trilogy-sky:url('+backdropSource(draft.backdrop)+');--trilogy-accent:'+accents[draft.tier]+'">'+
+  const currentStage=draft.stages.find((_,i)=>!seriesCleared(wallet,draft.key,i))||draft.stages.at(-1);
+  preview.innerHTML='<div class="trilogy-preview-hero" style="--trilogy-sky:url('+enc(coverSource(currentStage.row[0]))+'),url('+backdropSource(draft.backdrop)+');--trilogy-accent:'+accents[draft.tier]+'">'+
    '<span>'+(draft.group==='series'?'GD level series':'Community trilogy')+' · '+enc(armyMaps[draft.map].name)+'</span>'+
    '<h3 tabindex="-1">'+enc(draft.name)+'</h3><p>'+score+' / 3 cleared'+(isCurrent?' · Currently selected':'')+'</p></div>'+
    '<ol class="trilogy-levels" aria-label="Levels and abilities">'+body+'</ol>';
@@ -68,7 +69,8 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
   results.innerHTML=matches.length?matches.map(series=>{
    const score=clears(wallet,series),last=series.stages.at(-1);
    return '<button type="button" class="trilogy-option" data-trilogy-key="'+series.key+'" aria-pressed="'+(series===draft)+'" style="--trilogy-accent:'+accents[series.tier]+'">'+
-    art(series,last)+'<span><b>'+enc(series.name)+'</b><small>'+enc(difficulties[series.tier])+' · '+score+' / 3 cleared</small></span>'+ico(score===3?'check':'right')+'</button>';
+    art(series,last)+'<span><b>'+enc(series.name)+'</b><small>'+enc(difficulties[series.tier])+' · '+score+' / 3 cleared</small></span><span data-trilogy-option-state>'+
+    ico(score===3?'check':'right')+'</span></button>';
   }).join(''):'<p class="trilogy-no-results">No trilogies match this search.</p>';
   renderPreview();
  }
@@ -103,7 +105,7 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
   if(!draft)return;
   const choice=draft;
   dialog.close();
-  if(choice!==current)onSelect(choice);
+  onSelect(choice);
  });
  dialog.addEventListener('close',()=>{if(!dialog.open)opener?.focus({preventScroll:true});});
 
@@ -124,9 +126,13 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
    const next=JSON.stringify(getWallet()?.armySeries||{});
    if(walletStamp===next)return;
    walletStamp=next;
-   const focused=document.activeElement.dataset.trilogyKey;
-   renderList();
-   if(focused)results.querySelector('[data-trilogy-key="'+focused+'"]')?.focus({preventScroll:true});
+   const wallet=getWallet();
+   for(const button of results.querySelectorAll('[data-trilogy-key]')){
+    const series=findArmySeries(button.dataset.trilogyKey),score=clears(wallet,series);
+    button.querySelector('small').textContent=difficulties[series.tier]+' · '+score+' / 3 cleared';
+    button.querySelector('[data-trilogy-option-state]').innerHTML=ico(score===3?'check':'right');
+   }
+   renderPreview();
   }
  };
 }

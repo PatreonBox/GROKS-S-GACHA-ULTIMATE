@@ -212,6 +212,7 @@
   <div class="admin-tabs" role="group" aria-label="Admin tools sections">
    <button type="button" class="outline" data-admin-tab="players" aria-pressed="true">Manage players</button>
    <button type="button" class="outline" data-admin-tab="mine" aria-pressed="false">My save</button>
+   <button type="button" class="outline" data-admin-tab="arena" aria-pressed="false">Arena testing</button>
    <button type="button" class="outline" data-admin-tab="kingdom" aria-pressed="false">Kingdom testing</button>
    <button type="button" class="outline" data-admin-tab="maintenance" aria-pressed="false">Maintenance</button>
    <a href="#gacha/banner-test" class="outline" data-admin-open-gacha>Gacha testing</a>
@@ -226,7 +227,7 @@
    <section class="admin-target" id="adminTarget" hidden>
     <div class="admin-target-heading"><strong data-admin-target-name></strong><small data-admin-target-meta></small></div>
     <form id="adminPlayerAdjustment" class="admin-form">
-     <label>Action <select name="field"><option value="level">Set level</option><option value="coins">Set coins</option></select></label>
+     <label>Action <select name="field"><option value="level">Set level</option><option value="coins">Set coins</option><option value="demonKeys">Give Demon Keys</option></select></label>
      <label>Amount <input name="amount" type="number" inputmode="numeric" min="0" step="1" required></label>
      <button type="submit" class="primary">Apply</button>
     </form>
@@ -271,6 +272,20 @@
     <button class="outline admin-danger" type="submit">Reset my save</button>
    </form>
   </details>
+  </section>
+  <section data-admin-pane="arena" hidden>
+   <dl class="admin-balances">
+    <div><dt>My Arena rank</dt><dd data-admin-arena="rank">—</dd></div>
+    <div><dt>My Elo</dt><dd data-admin-arena="elo">—</dd></div>
+   </dl>
+   <form id="adminArenaAdjustment" class="admin-form">
+    <label>Rank <select name="rank" required></select></label>
+    <label>Elo <input name="elo" type="number" inputmode="numeric" min="0" step="1" required></label>
+    <button type="submit" class="primary" disabled>Set my Elo</button>
+   </form>
+   <div class="admin-kingdom-actions">
+    <button type="button" class="outline" id="adminArenaPreview" disabled>Preview rank up</button>
+   </div>
   </section>
   <section data-admin-pane="kingdom" hidden>
    <dl class="admin-balances">

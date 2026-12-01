@@ -1,4 +1,6 @@
-const perPack={common:7,uncommon:12,rare:12,'super-rare':22,epic:31,legendary:44,mythic:61,godly:83};
+export const defaultOpeningXp=5;
+const perPack={common:defaultOpeningXp,uncommon:defaultOpeningXp,rare:defaultOpeningXp,'super-rare':defaultOpeningXp,
+ epic:defaultOpeningXp,legendary:defaultOpeningXp,mythic:10,godly:15};
 export const packPlayerXp=id=>perPack[id]||0;
 export const packXpLimit=50;
 const packXpWindowMs=60*60*1000;
