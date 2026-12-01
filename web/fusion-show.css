@@ -41,7 +41,7 @@ body:has(>.fusion-show){overflow:hidden}
 .fusion-title{padding:15px 15px 12px;text-align:center;border-bottom:1px solid #8bb7b22b}
 .fusion-title h2{margin:0;color:var(--fusion-glow);font:800 clamp(24px,4vw,38px)/1 Cond,sans-serif;text-transform:uppercase}
 .fusion-theatre{
- --game-card-width:min(31vw,clamp(94px,29dvh,210px));
+ --game-card-width:min(32.2vw,clamp(96px,29.6dvh,216px));
  --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
  position:relative;isolation:isolate;display:grid;place-items:center;perspective:840px;perspective-origin:50% 44%;
  height:clamp(180px,46dvh,338px);min-height:calc(var(--game-card-height) + 24px);overflow:hidden;

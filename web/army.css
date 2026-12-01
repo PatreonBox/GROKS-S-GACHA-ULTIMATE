@@ -70,7 +70,7 @@
 .army-panel-head b{font-size:14px;color:var(--army-teal);font-variant-numeric:tabular-nums}
 .army-slots{margin-top:9px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .army-slots>*{
- display:grid;place-items:center;position:relative;min-width:0;aspect-ratio:1.2;overflow:hidden;border-radius:5px;
+ display:grid;place-items:center;position:relative;min-width:0;aspect-ratio:1.1;overflow:hidden;border-radius:5px;
  color:var(--army-muted);background:#202535;border:1px dashed #52607c;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;
 }
 .army-slots>button{padding:0;border:1px solid #78d9cf;box-shadow:inset 0 0 0 1px #82ebe43e}
@@ -122,7 +122,7 @@
  .army-layout{grid-template-columns:1fr}
  .army-config{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
  .army-config>.army-panel-head,.army-slots{grid-column:1/-1;margin-top:0}
- .army-slots>*{aspect-ratio:auto;min-height:32px}
+ .army-slots>*{aspect-ratio:auto;min-height:35px}
  .army-slots .army-card-art{object-position:center}
  .army-settings,.army-picker{margin:0}
  .army-picker{border:0;padding-top:0}

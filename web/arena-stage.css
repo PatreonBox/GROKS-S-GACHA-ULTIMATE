@@ -251,7 +251,6 @@
 /* The portraits and the command rail keep their measurements through an entire turn. */
 .live-arena {
  --rail-width:clamp(208px,23vw,284px);
- --tile-width:var(--game-card-width);
  --tile-gap:clamp(8px,1.2vw,18px);
 }
 .live-arena .arena-mast,.live-arena .arena-grid{width:min(1280px,100%)}
@@ -280,9 +279,21 @@
 .arena-coins{color:#ffde8f}.arena-xp{color:#a8e5ff}
 .live-arena .live-console{grid-area:commands;min-width:0}
 .live-arena .console-toolbar{grid-area:toolbar}
-.live-field .arena-view{padding:clamp(10px,2dvh,21px) clamp(10px,2.1vw,29px);gap:0}
-.live-field .arena-world{width:min(100%,calc(4 * var(--tile-width) + 3 * var(--tile-gap) + 26px))}
-.live-field .arena-world .formation{grid-template-columns:repeat(4,var(--tile-width));gap:var(--tile-gap)}
+.live-field .arena-view{
+ --board-columns:4;
+ --deck-clearance:26px;
+ --board-padding:clamp(10px,2.1vw,29px);
+ --row-gaps:calc((var(--board-columns) - 1) * var(--tile-gap));
+ --tile-width:min(var(--game-card-width),calc((100cqw - 2 * var(--board-padding) - var(--row-gaps) - var(--deck-clearance)) / var(--board-columns)));
+ padding:clamp(10px,2dvh,21px) var(--board-padding);
+ gap:0;
+}
+.live-field .arena-world{
+ --game-card-width:var(--tile-width);
+ --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
+ width:min(100%,calc(var(--board-columns) * var(--tile-width) + var(--row-gaps) + var(--deck-clearance)));
+}
+.live-field .arena-world .formation{grid-template-columns:repeat(var(--board-columns),var(--tile-width));gap:var(--tile-gap)}
 .live-field .battle-side h3{
  min-height:15px;margin:0 0 clamp(6px,1.25dvh,11px);padding-inline:5px;white-space:nowrap;
 }
@@ -404,7 +415,7 @@
  .live-arena .link-readout{display:flex;align-items:start;line-height:1.12;font-size:10px;gap:4px}
  .command-foot .mini-orb{margin-top:2px}
  .command-foot button{font-size:11px}
- .live-field .arena-view{padding:11px 7px}
+ .live-field .arena-view{--board-padding:7px;padding-block:11px}
  .live-field .fighter.full-card{padding:3px}
  .live-field .fighter-data{padding:4px 1px 1px}
  .live-field .full-card .battle-card-top{margin:0 0 3px;min-height:14px;font-size:10px}
@@ -422,8 +433,7 @@
  .card-reaction{font-size:11px;padding:2px 4px}
 }
 @media(max-width:650px) and (orientation:portrait){
- .live-field .arena-world{width:min(100%,calc(2 * var(--tile-width) + var(--tile-gap) + 8px))}
- .live-field .arena-world .formation{grid-template-columns:repeat(2,var(--tile-width))}
+ .live-field .arena-view{--board-columns:2;--deck-clearance:8px}
  .live-field .full-card .fighter-data{padding-top:3px}
  .live-field .fighter-numbers{display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
  .live-field .fighter-data strong{font-size:13px}

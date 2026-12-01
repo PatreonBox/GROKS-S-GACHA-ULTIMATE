@@ -46,7 +46,7 @@ dialog.chest-reveal{
 .chest-close svg,.chest-buttons svg{width:18px;height:18px}
 .chest-content{
  grid-row:2;align-self:stretch;display:grid;align-content:safe center;grid-template-columns:minmax(0,1fr);
- width:min(100%,1375px);margin-inline:auto;padding:12px clamp(12px,3vw,30px);text-align:center;
+ width:min(100%,1412px);margin-inline:auto;padding:12px clamp(12px,3vw,30px);text-align:center;
  container-type:inline-size;overflow:hidden auto;scrollbar-gutter:stable both-edges;
 }
 .chest-hint{margin:0 0 clamp(12px,2.4vh,26px);font-size:clamp(.91rem,2.1vw,1.15rem);font-weight:750;text-shadow:0 2px 10px #01040d;opacity:0;transition:opacity .25s ease}
@@ -54,7 +54,7 @@ dialog.chest-reveal{
 .chest-reveal[data-complete] .chest-hint{min-height:1.4em}
 .chest-cards{
  --chest-columns:5;
- --chest-card-limit:clamp(120px,38dvh,232px);
+ --chest-card-limit:clamp(124px,39dvh,238px);
  --chest-gap:clamp(9px,1.25vw,18px);
  --chest-row-gaps:calc((var(--chest-columns) - 1) * var(--chest-gap));
  --game-card-width:min(var(--chest-card-limit),calc((100cqw - var(--chest-row-gaps)) / var(--chest-columns)));
@@ -68,7 +68,7 @@ dialog.chest-reveal{
  perspective:1100px;
 }
 @media(orientation:landscape){
- .chest-reveal[data-bulk] .chest-cards{--chest-card-limit:clamp(120px,28dvh,232px)}
+ .chest-reveal[data-bulk] .chest-cards{--chest-card-limit:clamp(124px,28.5dvh,238px)}
 }
 @media(min-width:1100px){
  .chest-reveal:not([data-bulk]) .chest-cards:has(> :nth-child(6)){--chest-columns:6}
@@ -188,7 +188,7 @@ dialog.chest-reveal{
  .chest-head{--chest-head-padding:12px}
  .chest-actions{--chest-actions-padding:10px}
  .chest-content{padding-block:8px}
- .chest-cards{--chest-columns:2;--chest-card-limit:clamp(126px,19.2dvh,190px)}
+ .chest-cards{--chest-columns:2;--chest-card-limit:clamp(128px,19.6dvh,196px)}
 }
 @media(max-width:510px){
  .chest-card-back{--back-inner-radius:5px}

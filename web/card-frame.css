@@ -1,22 +1,22 @@
 :root {
  --game-card-corner:8px;
- --game-card-ratio:4 / 5;
- --game-card-art-ratio:8 / 5;
- --game-card-width:min(168px, 20.5dvh, calc(16vw - 18px));
+ --game-card-ratio:8 / 11;
+ --game-card-art-ratio:3 / 2;
+ --game-card-width:min(174px, 21dvh, calc(16vw - 17px));
  --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
  --game-card-gap:clamp(7px,1.2vw,13px);
 }
 @media(max-height:550px) and (orientation:landscape) {
  :root {
-  --game-card-width:min(106px, max(78px, 19dvh), calc(16vw - 16px));
-  --game-card-art-ratio:9 / 5;
+  --game-card-width:min(110px, max(80px, 19.5dvh), calc(16vw - 15px));
+  --game-card-art-ratio:8 / 5;
  }
 }
 @media(max-width:650px) and (orientation:portrait) {
- :root {--game-card-width:min(120px,26.5vw,15dvh)}
+ :root {--game-card-width:min(124px,27.2vw,15.4dvh)}
 }
 @media(max-width:650px) and (orientation:landscape) {
- :root {--game-card-width:min(100px, max(78px, 19dvh), calc(16vw - 16px))}
+ :root {--game-card-width:min(104px, max(80px, 19.5dvh), calc(16vw - 15px))}
 }
 
 .game-card {
@@ -44,7 +44,7 @@
 .game-card:not(.game-card-compact),
 .live-field .fighter.game-card,
 .result-card-grid .level-card.game-card {
- padding:clamp(3px,calc(var(--game-card-width) * .03),5px);
+ padding:clamp(3px,calc(var(--game-card-width) * .03),7px);
  gap:0;
 }
 .game-card:is(.pvp-card,.squad-slot):not(.empty-slot) {
@@ -136,8 +136,8 @@
  flex:1 1 0;
  flex-direction:column;
  min-height:0;
- gap:clamp(1px,1.4cqw,2px);
- padding:clamp(2px,3cqw,5px) 1px 0;
+ gap:clamp(1px,1.6cqw,3px);
+ padding:clamp(2px,3.4cqw,7px) 1px 0;
 }
 .game-card:not(.game-card-compact) .game-card-copy .game-card-name {
  display:block;
@@ -146,7 +146,7 @@
  flex:none;
  overflow:hidden;
  color:#f7f3ff;
- font-size:clamp(10px,10.5cqw,17px);
+ font-size:clamp(10px,10.5cqw,19px);
  font-weight:750;
  line-height:1.1;
  text-overflow:ellipsis;
@@ -157,7 +157,7 @@
  margin:0;
  overflow:hidden;
  color:#c8bed0;
- font-size:clamp(8px,7cqw,12px);
+ font-size:clamp(8px,7cqw,13px);
  line-height:1.12;
  text-overflow:ellipsis;
  white-space:nowrap;
@@ -169,6 +169,8 @@
  gap:3px;
  margin-top:auto;
  min-width:0;
+ padding-top:3px;
+ border-top:1px solid color-mix(in srgb,var(--game-card-tint) 18%,transparent);
 }
 .game-card-meta .card-rarity {
  min-width:0;

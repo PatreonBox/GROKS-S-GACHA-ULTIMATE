@@ -145,7 +145,7 @@ function cardPose(u,time){
  const toward=cast?Math.sign(cast.target.x-u.x)||1:u.side===0?1:-1;
  const close=cast?.event.melee,forward=(down?u.lean*q*37:Math.sin(charge*Math.PI)*toward*(close?20:9));
  const x=u.x+forward+u.lean*recoil*6;
- const z=down?mix(50,12,q):52+Math.sin(time*5.5+u.index*.79)*2.4+Math.sin(charge*Math.PI)*(close?12:5)+recoil*3;
+ const z=down?mix(55,12,q):57+Math.sin(time*5.5+u.index*.79)*2.4+Math.sin(charge*Math.PI)*(close?12:5)+recoil*3;
  return {x,y:u.y,z,q,yaw:(u.side===0?-.12:.12)+toward*charge*(close?.35:.12),
   pitch:down?-q*1.5:recoil*.18,charge,recoil,close};
 }
@@ -159,10 +159,12 @@ function standingCard(g,u,time,texture,labelTexture,scale,selected,cameraYaw){
  const fear=u.scaredUntil>time?Math.sin(time*29)*.17:0;
  const alpha=Math.min(1,1-q*.93),roll=-Math.sin(charge*Math.PI)*(u.side===0?1:-1)*(close?.24:.12)+u.lean*recoil*.22+fear;
  const opts={yaw,pitch,roll,alpha};
- const w=68,h=100,c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),t=Math.sin(pitch),r=Math.cos(roll),v=Math.sin(roll);
+ const w=70,h=110,c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),t=Math.sin(pitch),r=Math.cos(roll),v=Math.sin(roll);
  const face=(a,b,d=6)=>{
-  const rx=c*a-s*d,ry=s*a+c*d,rz=t*ry+p*b;
-  return [x+(r*rx+v*rz)*scale,y+(p*ry-t*b)*scale,z+(r*rz-v*rx)*scale];
+  // Scale the 68 by 100 artwork and hit area with the card body.
+  const horizontal=a*w/68,vertical=b*h/100;
+  const rx=c*horizontal-s*d,ry=s*horizontal+c*d,rz=t*ry+p*vertical;
+  return [x+(r*rx+v*rz)*scale,y+(p*ry-t*vertical)*scale,z+(r*rz-v*rx)*scale];
  };
  const quad=(left,right,bottom,top,depth)=>[face(left,top,depth),face(right,top,depth),face(right,bottom,depth),face(left,bottom,depth)];
  if(!q){
@@ -184,10 +186,10 @@ function standingCard(g,u,time,texture,labelTexture,scale,selected,cameraYaw){
  if(u.hp){
   g.surface(quad(-29,-29+hpWidth,-39,-34,7.2),tint,bright);
   if(u.shield>0)g.surface(quad(-29,-29+58*u.shield/u.maxHp,-44,-42,7.2),'#c4d9ff',bright);
-  if(u.marked)g.pyramid(x,y+6,z+55,11,11,14,'#ff82ca',{yaw:time*2,light:1});
+  if(u.marked)g.pyramid(x,y+6,z+60,11,11,14,'#ff82ca',{yaw:time*2,light:1});
   if(u.pending?.event.signature){
    const color=moveArts[u.pending.event.art]?.color||tint;
-   g.ring(x,y,z+47,8+12*charge,6+12*charge,2,color,{segments:9,yaw:time*4,pitch:time,light:1});
+   g.ring(x,y,z+52,8+12*charge,6+12*charge,2,color,{segments:9,yaw:time*4,pitch:time,light:1});
   }
  }
  g.surface(quad(-28,-22,-47,-44,7),body,bright);
