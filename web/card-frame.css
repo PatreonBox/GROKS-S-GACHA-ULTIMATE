@@ -226,7 +226,8 @@
  grid-template-columns:repeat(auto-fill,var(--game-card-width));
  gap:var(--game-card-gap);
 }
-.card-gallery,.result-card-grid {justify-content:space-between}
+.card-gallery {justify-content:start}
+.result-card-grid {justify-content:space-between}
 .hand-grid>.game-card {flex:0 0 var(--game-card-width);max-width:none}
 .battle-content .squad-grid,.pvp-panel .pvp-grid {
  grid-template-columns:repeat(auto-fit,var(--game-card-width));
