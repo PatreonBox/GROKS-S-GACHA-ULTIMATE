@@ -1,6 +1,8 @@
 const mergeDuration=1320;
 let activeShow=null;
 
+export const formatMergeGems=amount=>amount>0?'+'+amount.toLocaleString('en-US')+' '+(amount===1?'gem':'gems'):'No gems earned';
+
 // The shop supplies already escaped card markup. Here the cards are display pieces
 // so keyboard focus and clicks stay with the merge controls.
 function cardPrint(markup){
@@ -58,7 +60,7 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promoted,fi
   '<button class="outline fusion-next" type="button">Skip animation</button></div></div>';
  const title=root.querySelector('h2'),action=root.querySelector('.fusion-next');
  const label=root.querySelector('.fusion-result-name'),reward=root.querySelector('.fusion-gem-receipt');
- reward.querySelector('b').textContent='+'+gems+' '+(gems===1?'gem':'gems');
+ reward.querySelector('b').textContent=formatMergeGems(gems);
  const timers=new Set();
  let closed=false,revealed=false,resolve;
  const done=new Promise(r=>{resolve=r});

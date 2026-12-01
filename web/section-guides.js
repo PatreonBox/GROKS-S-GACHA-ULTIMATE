@@ -45,7 +45,7 @@ export const sectionGuides={
   ['Check your collection','Return here to see which secrets you’ve uncovered.']
  ]},
  'merge-station':{title:'Merge station',art:'/assets/packs/gem.png',steps:[
-  ['Choose duplicate levels','Fuse two copies of a level into one harder card and collect gems. The station shows possible results before you confirm.'],
+  ['Choose duplicate levels','Fuse two copies of a level into one harder card. The station shows the possible results and gems per pair before you confirm.'],
   ['Merge in batches','Use Multi-merge or Merge all to work through eligible duplicate pairs, strongest first.']
  ]},
  'coin-mine':{title:'Coin mine',art:'/assets/packs/coin.png',steps:[

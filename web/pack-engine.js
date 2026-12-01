@@ -1,5 +1,5 @@
 import {addCardXP,cardGrowth,cardLevelCap,xpAt,feedXP,spareCopies} from './card-growth.js';
-import {pickExtreme,extremeOdds,compareMergeStrength,mergeGems,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
+import {pickExtreme,extremeOdds,compareMergeStrength,mergeRewardTenths,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
 import {spendCardSerials} from './card-serials.js';
@@ -359,7 +359,7 @@ export function mergeBlocked(card,w,now=Date.now()){
 }
 export const strongestMergeFirst=(a,b)=>compareMergeStrength(a.row,b.row,cardCategories);
 
-function fusePair(w,source,dest,promoted,tier,now,mintSerial){
+function fusePair(w,source,dest,promoted,now,mintSerial){
  const first=finishAt(source,0),finish=finishAt(source,1);
  if(first===finish)spendCardSerials(source,finish,2);
  else{
@@ -386,8 +386,7 @@ function fusePair(w,source,dest,promoted,tier,now,mintSerial){
   for(const k of ['spike','saw','endurance','xp'])progress[k]=Math.max(progress[k]||0,w.training[source.id][k]||0);
   w.training[dest.id]=progress;delete w.training[source.id];w.trainingRevision=(w.trainingRevision||0)+1;
  }
- return {from:source.row[1],source:source.row,row:dest.row,finish,holo:finish==='holo',promoted,serial:mintSerial?.(dest,finish),
-  gems:mergeGems(tier,promoted)};
+ return {from:source.row[1],source:source.row,row:dest.row,finish,holo:finish==='holo',promoted,serial:mintSerial?.(dest,finish)};
 }
 
 export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},random=randomBelow,now=Date.now(),mintSerial){
@@ -418,9 +417,9 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
   const row=choices[random(choices.length)],dest=collection.get(row[0])||{id:row[0],row,copies:0,holoCopies:0};
   collection.set(dest.id,dest);
   const input={row:source.row,copies:source.copies,holoCopies:source.holoCopies,antimatterCopies:source.antimatterCopies};
-  const result=fusePair(w,source,dest,promoted,tier,now,mintSerial);
+  const result=fusePair(w,source,dest,promoted,now,mintSerial);
   changed.set(source.id,source);changed.set(dest.id,dest);
-  count++;earnedTenths+=gemTenths(result.gems);promotions+=Number(promoted);
+  count++;earnedTenths+=mergeRewardTenths(tier,routes.position||source.row[10]);promotions+=Number(promoted);
   const key=row[0]+':'+result.finish,receipt=outcomes.get(key);
   if(receipt)receipt.count++;
   else outcomes.set(key,{row,finish:result.finish,holo:result.holo,count:1});

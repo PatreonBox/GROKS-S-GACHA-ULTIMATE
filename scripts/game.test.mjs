@@ -28,7 +28,7 @@ import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
-import {extremeOdds,extremeStage,extremeTable,levelRewardTenths} from '../web/card-economy.js';
+import {extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeRewardTenths} from '../web/card-economy.js';
 import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineNextMachine,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
@@ -154,7 +154,10 @@ test('Gacha activity reports fresh cards, unclaimed gems, and eligible merges',a
  assert.deepEqual(await activity(),{unclaimed:0,latest:at,mergeReady:false});
 });
 
-test('merges pay one third of previous gem rewards in both bulk and selected mode',()=>{
+test('merges pay the source difficulty and current Extreme Demon rank in both modes',()=>{
+ assert.deepEqual(difficulties.map((_,tier)=>mergeRewardTenths(tier)),[0,1,2,3,4,5,7,8,10,12,14]);
+ const ranks=[1,10,11,50,51,150,151,500,501];
+ assert.deepEqual(ranks.map(rank=>mergeRewardTenths(10,rank)),[30,30,26,26,22,22,18,18,14]);
  const row=[101,'Source',null,null,null,null,'Normal',3];
  const near=[102,'Harder Normal',null,null,null,null,'Normal',3];
  const promotion=[103,'Promotion',null,null,null,null,'Hard',4];
@@ -162,16 +165,30 @@ test('merges pay one third of previous gem rewards in both bulk and selected mod
  for(const args of [{},{id:101,expectedCopies:4,pairs:2}]){
   const wallet={gems:7.5},cards=[{id:101,row,copies:4}];
   fuseCollection(wallet,cards,plan,args,max=>max===100?99:0);
-  assert.equal(wallet.gems,8.9);
-  assert.equal(wallet.lastMerge.gems,1.4);
+  assert.equal(wallet.gems,7.9);
+  assert.equal(wallet.lastMerge.gems,.4);
   assert.equal(wallet.lastMerge.count,2);
   assert.equal(cards[0].copies,0);
  }
  const wallet={gems:7.5};
  fuseCollection(wallet,[{id:101,row,copies:2}],plan,{},()=>0);
  assert.equal(wallet.lastMerge.promotions,1);
- assert.equal(wallet.lastMerge.gems,1.3);
- assert.equal(wallet.gems,8.8);
+ assert.equal(wallet.lastMerge.gems,.2);
+ assert.equal(wallet.gems,7.7);
+
+ const auto=[104,'Auto Source',null,null,null,null,'Auto',1];
+ const easy=[105,'Easy Promotion',null,null,null,null,'Easy',2];
+ const harderAuto=[108,'Harder Auto',null,null,null,null,'Auto',1];
+ fuseCollection(wallet,[{id:104,row:auto,copies:2}],card=>card===auto?{near:[harderAuto],next:[easy]}:{near:[],next:[]},{},()=>0);
+ assert.equal(wallet.lastMerge.promotions,1);
+ assert.equal(wallet.lastMerge.gems,0);
+ assert.equal(wallet.gems,7.7);
+
+ const oldRank=[106,'Old rank',null,null,null,null,'Extreme Demon',10,null,null,11];
+ const stronger=[107,'Stronger',null,null,null,null,'Extreme Demon',10,null,null,7];
+ fuseCollection(wallet,[{id:106,row:oldRank,copies:2}],card=>card===oldRank?{near:[stronger],next:[],position:8}:{near:[],next:[]});
+ assert.equal(wallet.lastMerge.gems,3);
+ assert.equal(wallet.gems,10.7);
 });
 
 test('authorized legacy migration keeps existing progress and commits once across retries',async()=>{
@@ -3111,7 +3128,9 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  f.addCards(a.id,[next]);
  const merged=await f.command(a,'card.merge',{id:next[0],expectedCopies:2,pairs:1});
  assert.equal(merged.status,200);
- assert.equal((await merged.json()).wallet.lastMerge.serial,1);
+ const {serial,gems}=(await merged.json()).wallet.lastMerge;
+ assert.equal(serial,1);
+ assert.equal(gems,3);
  const after=await (await f.call('/api/game?view=cards',a)).json();
  assert.deepEqual(after.cards.find(card=>card.id===levelId).serials.standard,[1]);
 

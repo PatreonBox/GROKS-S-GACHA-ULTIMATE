@@ -2,10 +2,10 @@ import {ratingLabel} from './icons.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishAt,finishClass,finishLabels,savedFinish} from './card-finishes.js';
 import {difficulties,readIndex,pool,claimIndex,claimAllIndex,mergeDuplicates,mergeBlocked,strongestMergeFirst} from './pack-engine.js';
-import {levelRewardTenths,extremeTable,mergeRoutes,mergeGems} from './card-economy.js';
+import {levelRewardTenths,extremeTable,mergeRoutes,mergeRewardTenths} from './card-economy.js';
 
 import {rewardOrigin} from './reward-flight.js';
-import {fusionPairHTML,playFusion} from './fusion-show.js';
+import {formatMergeGems,fusionPairHTML,playFusion} from './fusion-show.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
 import {serialBadge} from './card-serials.js';
 import {loadingMarkup} from './loading.js';
@@ -183,7 +183,7 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
    (count>1?count.toLocaleString('en-US')+' PAIRS MERGED':'LAST MERGE')+'</small><h3>'+enc(previous.row[1])+'</h3>'+
    '<p>'+enc(previous.from)+' → '+enc(previous.row[1])+' · '+enc(previous.row[6])+
    (rank?' #'+rank:'')+(finish==='standard'?'':' · '+finishLabels[finish])+'</p>'+rarityBadge(rarity)+serialBadge(previous.serial)+
-   '<strong class="merge-gems">'+gem+'+'+previous.gems.toLocaleString('en-US')+' '+(previous.gems===1?'gem':'gems')+'</strong>'+
+   '<strong class="merge-gems">'+gem+formatMergeGems(previous.gems)+'</strong>'+
    (count>1?'<details><summary>Best results'+(previous.promotions?' · '+previous.promotions+' promoted':'')+'</summary><ul>'+
     highlight.map(item=>'<li>'+faceIcon(item.row[6])+'<span>'+enc(item.row[1])+(savedFinish(item)==='standard'?'':' · '+finishLabels[savedFinish(item)])+'</span>'+rarityBadge(cardRarity(item.row))+'<b>×'+item.count+'</b></li>').join('')+'</ul></details>':'')+'</section>';
  }
@@ -197,6 +197,7 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
   const header='<section class="station-heading"><div><h2>Merge station</h2><p>Fuse identical cards into harder levels and earn gems.</p></div><a class="outline" href="#gacha/collection">My cards</a></section>';
   if(!c)return header+'<div class="merge-rig"><h3>No duplicate pairs yet</h3><p>Cards with at least two copies appear here.</p><a class="primary" href="#gacha">Open packs</a></div>'+outcome;
   const t=difficulties.indexOf(c.row[6]),r=route(c),lock=mergeBlocked(c,wallet),available=Math.floor(c.copies/2);
+  const rank=r.position||c.row[10],payout=mergeRewardTenths(t,rank);
   pairCount=Math.max(1,Math.min(available,pairCount||1));
   const blocked=lock||!r.near.length||busy;
   const promos=t===10?'One to five AREDL places higher.':'95% same '+(t<6?c.row[7]+'-star group':'difficulty')+' · 5% promotion to '+difficulties[t+1]+'.';
@@ -206,9 +207,9 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
    '<form method="dialog"><button class="outline" value="cancel">Cancel</button><button type="button" class="primary" data-fuse="confirm">Merge all pairs</button></form></dialog>';
   return header+bulk+'<section class="merge-rig"><label>Duplicate cards <select id="mergeSource">'+duplicates.map(x=>'<option value="'+x.id+'" '+(x.id===c.id?'selected':'')+'>'+enc(x.row[1])+' ×'+x.copies+'</option>').join('')+'</select></label>'+
    fusionPairHTML(...pairCards(c))+'<div class="fusion-info"><div><h3>'+enc(c.row[1])+'</h3><p>'+enc(c.row[6])+' · '+
-   (t===10?'AREDL #'+c.row[10]:ratingLabel(c.row[7],c.row[8]==='Platformer')+' · merge position #'+r.position)+' · '+c.copies+' copies</p></div></div><p>'+promos+'</p><p class="merge-note">'+
-   (r.near.length?'Possible upgrades include '+r.near.slice(-3).reverse().map(a=>enc(a[1])).join(', ')+'.':'This is the highest card in its group.')+'</p><p>'+gem+' '+mergeGems(t)+' gems per pair'+
-   (t<10?' · '+mergeGems(t,true)+' on promotion':'')+'. Fusing keeps the rarest finish used.</p>'+
+   (t===10?'AREDL #'+rank:ratingLabel(c.row[7],c.row[8]==='Platformer')+' · merge position #'+r.position)+' · '+c.copies+' copies</p></div></div><p>'+promos+'</p><p class="merge-note">'+
+   (r.near.length?'Possible upgrades include '+r.near.slice(-3).reverse().map(a=>enc(a[1])).join(', ')+'.':'This is the highest card in its group.')+'</p><p>'+gem+' '+gems(payout)+
+   ' '+(payout===10?'gem':'gems')+' per pair. Fusing keeps the rarest finish used.</p>'+
    '<div class="merge-quantity"><label for="fuseCount">Pairs <input id="fuseCount" type="number" inputmode="numeric" min="1" max="'+available+'" step="1" value="'+pairCount+'" required '+(blocked?'disabled':'')+'></label>'+
    '<button class="primary" data-fuse="selected" '+(blocked?'disabled':'')+'>'+(lock?'Card is in battle or recovering':pairCount>1?'Fuse '+pairCount+' pairs':'Fuse 2 copies')+'</button>'+
    (available>1?'<button type="button" class="outline" data-fill-pairs '+(blocked?'disabled':'')+'>Use all '+available+'</button>':'')+'</div></section>'+outcome;
