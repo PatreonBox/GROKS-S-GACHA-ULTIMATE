@@ -179,7 +179,9 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   status();
  }
  function navigate(offset){
-  page+=offset;renderPage();
+  page+=offset;
+  renderPage();
+  content.scrollTop=0;
   (buttons.find(button=>!button.disabled)||[nextPage,previousPage,next].find(button=>!button.disabled))?.focus({preventScroll:true});
  }
  function makeAvailable(){
