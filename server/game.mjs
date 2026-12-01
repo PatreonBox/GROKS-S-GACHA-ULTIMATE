@@ -14,7 +14,8 @@ import {discoveredVisitors,kingdomVisitors,settleKingdomVisitors} from './kingdo
 import {kingdomDefences,kingdomForges,kingdomHouses,kingdomStats,maxTowerLevel,settleKingdomConstruction} from '../web/kingdom-rules.js';
 import {impossibleCover} from '../web/impossible-cards.js';
 import {bestCardShowcase,kingdomShowcase} from './player-showcases.mjs';
-import {GameRequestError,one,reject,uuid} from './game-http.mjs';
+import {GameRequestError,one,reject,isUuid} from './game-http.mjs';
+import {serializeWallet} from './wallet-storage.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
 import {pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
 import {trading} from './trading.mjs';
@@ -24,11 +25,13 @@ import {playerModeration} from './player-moderation.mjs';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
-import {initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
+import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 
 const guestCookie='__Host-gdlb-save';
 const cookieLifetime=60*60*24*365;
 const receiptLifetime=10*60*1000;
+const keyPurchaseReceiptLifetime=2*demonKeyRestockMs;
+const commandFields=new Set(['action','args','requestId']);
 const maxBody=550000;
 const maxTransferBody=2500000;
 const encoder=new TextEncoder();
@@ -39,7 +42,8 @@ const json=(body,status=200,cookie)=>{
  return Response.json(body,{status,headers});
 };
 const hex=bytes=>Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
-const guestOwner=async token=>'guest:'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(token))));
+const digest=async value=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(value))));
+const guestOwner=async token=>'guest:'+await digest(token);
 
 function sameOrigin(request){
  const origin=request.headers.get('origin');
@@ -98,7 +102,7 @@ async function profile(db,owner,create){
  let record=await one(db,query,owner);
  if(record||!create)return record;
  await db.prepare('INSERT OR IGNORE INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
-  .bind(crypto.randomUUID(),owner,JSON.stringify(newWallet()),Date.now()).run();
+  .bind(crypto.randomUUID(),owner,serializeWallet(newWallet()),Date.now()).run();
  record=await one(db,query,owner);
  return record;
 }
@@ -159,7 +163,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
 }
 
-async function commit(db,{owner,record,wallet,changes,requestId,result,reward,now,power,transferId,admin=false,reset=false,editions=[]}){
+async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,transferId,admin=false,reset=false,editions=[]}){
  const id=record.player_id,version=record.revision+1;
  // Concurrent retries share a request ID. Only the winning write may update cards.
  const writeId=crypto.randomUUID();
@@ -173,9 +177,10 @@ async function commit(db,{owner,record,wallet,changes,requestId,result,reward,no
  if(changes.size||reset)wallet.cardsRevision=version;
  const statements=[db.prepare(`UPDATE game_profiles SET wallet=?, revision=?, last_request=?,updated_at=?,
   leaderboard_excluded=MAX(leaderboard_excluded,?),collection_power=?,power_version=?,ranking_xp=?
-  WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL`+transferGuard+editionGuard)
-  .bind(JSON.stringify(wallet),version,writeId,now,Number(admin),power,rankingVersion,wallet.playerXp||0,
-   id,owner,record.revision,...(transferId?[transferId]:[]),...(editionUpdates?[editionUpdates]:[]))];
+  WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL
+   AND NOT EXISTS(SELECT 1 FROM game_requests WHERE player_id=? AND request_id=?)`+transferGuard+editionGuard)
+  .bind(serializeWallet(wallet),version,writeId,now,Number(admin),power,rankingVersion,wallet.playerXp||0,
+   id,owner,record.revision,id,requestId,...(transferId?[transferId]:[]),...(editionUpdates?[editionUpdates]:[]))];
  if(editionUpdates)statements.push(db.prepare(`INSERT INTO game_card_editions(level_id,finish,last_number)
   SELECT json_extract(value,'$.id'),json_extract(value,'$.finish'),json_extract(value,'$.next')
   FROM json_each(?) WHERE ${guard} ON CONFLICT(level_id,finish) DO UPDATE SET last_number=excluded.last_number`)
@@ -192,9 +197,11 @@ async function commit(db,{owner,record,wallet,changes,requestId,result,reward,no
    ON CONFLICT(player_id,level_id) DO UPDATE SET card=excluded.card`).bind(id,chunk,id,version,writeId));
  }
  statements.push(
-  db.prepare(`INSERT OR IGNORE INTO game_requests(player_id,request_id,result,created_at)
-   SELECT ?,?,?,? WHERE ${guard}`).bind(id,requestId,JSON.stringify({coinEconomyVersion,result,reward}),now,id,version,writeId),
-  db.prepare('DELETE FROM game_requests WHERE player_id=? AND created_at<?').bind(id,now-receiptLifetime)
+  db.prepare(`INSERT INTO game_requests(player_id,request_id,result,created_at)
+   SELECT ?,?,?,? WHERE ${guard}`).bind(id,requestId,JSON.stringify({action,fingerprint,coinEconomyVersion,result,reward}),now,id,version,writeId),
+  db.prepare(`DELETE FROM game_requests WHERE player_id=? AND created_at<?
+   AND (created_at<? OR json_extract(result,'$.action') IS NOT 'demon.keys.buy')`)
+   .bind(id,now-receiptLifetime,now-keyPurchaseReceiptLifetime)
  );
  const [change]=await db.batch(statements);
  return Number(change.meta.changes)===1;
@@ -245,7 +252,12 @@ function finishAdminConstruction(wallet,now){
  return settleKingdomConstruction(wallet,now);
 }
 
-async function play(db,session,{action,args,requestId},getPool,hasArt,administrator){
+async function play(db,session,command,getPool,hasArt,administrator){
+ const {action,args,requestId:providedId}=command;
+ if(Object.keys(command).some(field=>!commandFields.has(field))||typeof action!=='string'||action.length>80||
+    !args||typeof args!=='object'||Array.isArray(args))reject('Choose a valid game action.');
+ if(!isUuid(providedId))reject('Invalid game request.');
+ const requestId=providedId.toLowerCase();
  const testing=action==='admin.kingdom.finish';
  const testOpening=action==='admin.gacha.open';
  const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening;
@@ -253,8 +265,7 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
  const passiveMine=action==='mine.collect';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
- if(passiveMine&&(!args||typeof args!=='object'||Array.isArray(args)))reject('Unknown game action.');
- if(!uuid.test(typeof requestId==='string'?requestId:''))reject('Invalid game request.');
+ const fingerprint=await digest(JSON.stringify([action,args]));
  let prepared;
  for(let attempt=0;attempt<4;attempt++){
   const record=await profile(db,session.owner,false);
@@ -263,13 +274,14 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
   const previous=await one(db,'SELECT result FROM game_requests WHERE player_id=? AND request_id=?',record.player_id,requestId);
   let wallet=normalizeWallet(JSON.parse(record.wallet));
   if(previous){
+   const receipt=JSON.parse(previous.result);
+   if(receipt?.fingerprint&&receipt.fingerprint!==fingerprint)reject('This request ID belongs to a different action.',409);
    // The receipt may have committed after the profile read.
    const current=await profile(db,session.owner,false);
    if(!current)reject('Reload the page to reconnect to your save.',401);
    if(current.banned_at!==null)reject(banMessage,403,{banned:true});
    const saved=passiveMine?{wallet:normalizeWallet(JSON.parse(current.wallet)),saveRevision:current.revision}:
     await refreshAchievementWallet(db,current);
-   const receipt=JSON.parse(previous.result);
    const result=receipt?.coinEconomyVersion===coinEconomyVersion?receipt.result:normalizeCoinReceipt(action,receipt);
    return {...saved,wallet:visibleWallet(saved.wallet),result,reward:receipt?.reward};
   }
@@ -283,8 +295,8 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
    if(legacyTransfer)wallet.legacyTransfer=legacyTransfer;
    if(demonBanner){
     wallet.demonKeys=0;
-    wallet.demonBanner={offerEndsAt:demonBanner.offerEndsAt,starterOfferBought:demonBanner.starterOfferBought};
-   }else initDemonKeys(wallet,now);
+    wallet.demonBanner=demonBanner.keyShop?{keyShop:demonBanner.keyShop}:{};
+   }else initDemonKeys(wallet);
    result={reset:true};
   }else if(passiveMine){
    result={receipt:settleMine(wallet,now)};
@@ -320,7 +332,7 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
     events:achievementActionEvents(wallet,action,result,before),
     visitors:wallet.kingdom?discoveredVisitors(wallet,now).length:0},now);
   }
-  if(!passiveMine)releaseAchievementKeys(wallet,now);
+  if(!passiveMine)releaseAchievementKeys(wallet);
   let power=record.collection_power;
   if(reset)power=0;
   else if(!powerIsCurrent(record)||changes.size||wallet.trainingRevision!==trainingVersion){
@@ -329,7 +341,7 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
   const editions=await editionDraft?.resolve(db,changes,['pack.buy','demon.pull'].includes(action)?wallet.pending:null,
    action==='card.merge'?wallet.lastMerge:null);
   const reward=admin?undefined:commandReward(action,args,result,wallet,priorRewards);
-  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,result,reward,now,power,admin,reset,editions})){
+  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,admin,reset,editions})){
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward};
   }
  }
@@ -337,7 +349,7 @@ async function play(db,session,{action,args,requestId},getPool,hasArt,administra
 }
 
 async function transferSave(db,session,body,getPool){
- if(typeof body.id!=='string'||!uuid.test(body.id))reject('This browser save could not be identified.');
+ if(!isUuid(body.id))reject('This browser save could not be identified.');
  const transferId=body.id.toLowerCase();
  let prepared;
  for(let attempt=0;attempt<4;attempt++){
@@ -451,6 +463,7 @@ export function gameRoutes(readJson,hasArt){
    const admin=Boolean(adminOwner&&owner===adminOwner);
    const account={signedIn:Boolean(owner),accountSignIn:Boolean(accountProvider),accountProvider,requiresSignIn};
    if(admin)account.admin=true;
+   if(env.allowLegacyBrowserTransfer===true)account.browserSaveTransfer=true;
    if(env.discordProfile)account.playerProfile=env.discordProfile;
    if(requiresSignIn&&!env.discordUser){
     if(initial)return json(account);
@@ -470,6 +483,7 @@ export function gameRoutes(readJson,hasArt){
     const {body,status}=env.submitBugReport(env.discordUser,env.discordProfile,await readBody(request,16_000));
     return json(body,status);
    }
+   if(isTransfer&&!account.browserSaveTransfer)reject('Browser save imports are closed. Use your online save.',403);
    const session=await identity(request,db,initial,owner);
    if(url.pathname==='/api/game'&&view==='pack-presence'){
     if(request.method!=='POST')reject('Method not supported.',405);
@@ -491,7 +505,7 @@ export function gameRoutes(readJson,hasArt){
     if(request.method==='GET'&&view==='ranks')return json(await arenaDistribution(db,record,env.testRankingOwners));
     if(request.method==='GET'&&view==='queue')return json(await arenaQueueCount(db,record));
     const match=url.searchParams.get('match'),after=url.searchParams.get('after');
-    const watch=request.method==='GET'&&uuid.test(match||'')&&/^\d{1,7}$/.test(after||'')?
+    const watch=request.method==='GET'&&isUuid(match)&&/^\d{1,7}$/.test(after||'')?
      {match,after:Number(after),signal:request.signal}:null;
     return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool},watch));
    }
@@ -503,7 +517,7 @@ export function gameRoutes(readJson,hasArt){
    if(url.pathname==='/api/players'){
     const target=url.searchParams.get('player');
     if(target!==null&&request.method==='GET'){
-     if(!uuid.test(target))reject('This player profile is unavailable.',404);
+     if(!isUuid(target))reject('This player profile is unavailable.',404);
      const viewer=await profile(db,session.owner,false);
      const options={adminOwner,testRankingOwners:env.testRankingOwners,discordOnly:Number(requiresSignIn),playerId:viewer?.player_id||'',inventory};
      const player=await rankedPlayer(db,options,target);

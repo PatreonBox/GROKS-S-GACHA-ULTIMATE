@@ -7,7 +7,6 @@ import {featureLevel} from './level-access.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {difficulties,dropAccess,dropAccessSummary,dropEligible,dropUnlocks} from './drop-access.js';
 
-export {bannerUnlockDelay,demonKeyOffer,demonKeyPrice,keyLimit} from './demon-keys.js';
 
 export const demonBanners={
  standard:{id:'standard',name:'Standard',level:0,cost:1,packId:'legendary',xp:12},

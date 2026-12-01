@@ -3,6 +3,7 @@ import {settleMine} from '../web/mine-economy.js';
 import {maxPlayerLevel,playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
 import {isUuid,one,reject} from './game-http.mjs';
+import {serializeWallet} from './wallet-storage.mjs';
 import {seedAchievements,updateAchievements} from './progression.mjs';
 import {discoveredVisitors} from './kingdom-visitors.mjs';
 import {validCoinAmount} from '../web/coin-economy.js';
@@ -44,7 +45,7 @@ async function moderate(db,actor,body){
   result.value=action==='coins'||action==='level'?amount:banned;
   const writes=[db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,last_request=?,ranking_xp=?,banned_at=?
     WHERE player_id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM game_admin_player_actions WHERE admin_id=? AND request_id=?)`)
-   .bind(JSON.stringify(wallet),now,writeId,wallet.playerXp||0,banned,id,record.revision,actor.player_id,requestId),
+   .bind(serializeWallet(wallet),now,writeId,wallet.playerXp||0,banned,id,record.revision,actor.player_id,requestId),
   db.prepare(`INSERT INTO game_admin_player_actions(admin_id,request_id,player_id,action,result,created_at)
     SELECT ?,?,?,?,?,? WHERE ${byWrite}`).bind(actor.player_id,requestId,id,action,JSON.stringify(result),now,id,writeId)];
   if(action==='ban')writes.push(db.prepare(`UPDATE game_trades SET status='cancelled',resolved_at=?

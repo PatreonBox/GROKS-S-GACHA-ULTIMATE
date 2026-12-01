@@ -21,7 +21,7 @@ export function rewardEndlessRemix(wallet,run,remix,{ticks,status},now){
  const survivedSeconds=endlessSeconds(ticks),previousSeconds=endlessSeconds(previous);
  const {keysRemaining,resetsAt}=endlessKeyStatus(wallet,now);
  const earned=endlessMilestones(ticks,remix)-endlessMilestones(previous,remix);
- const demonKeys=earned>0&&keysRemaining?rewardDemonKeys(wallet,Math.min(earned,keysRemaining),now):0;
+ const demonKeys=earned>0&&keysRemaining?rewardDemonKeys(wallet,Math.min(earned,keysRemaining)):0;
  if(demonKeys)wallet.remixEndlessKeyWindow={
   keys:endlessKeyLimit-keysRemaining+demonKeys,resetsAt:resetsAt??now+endlessKeyWindowMs
  };

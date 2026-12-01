@@ -12,7 +12,7 @@ Deploy the `main` branch using the supplied Dockerfile. Attach a volume at `/dat
 
 Set `GAME_OWNER_ONLY=1` to restrict gameplay and assets to the configured Discord owner. To invite private testers, set `GAME_PRIVATE_TESTERS` to their comma-separated Discord usernames. Each invitation binds to the Discord ID on verified sign-in. During a private test the leaderboard ranks the owner and invited players with existing saves. Invited usernames appear as pending until their first sign-in. Removing a username withdraws its invitation. Outside a private test, `GAME_PLAYER_LEADERBOARD_HIDDEN=1` hides player rankings. These settings use the existing save volume.
 
-After signing in, a player can transfer a legacy browser save once into their online profile on the same domain. The transfer combines collections and keeps the higher balance for each currency. Transferred progress is playable online and is excluded from new public leaderboard submissions.
+The hosted game loads currency and progress from server saves. Players sign in to resume their online profile.
 
 ## Discord sign-in
 

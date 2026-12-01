@@ -97,7 +97,7 @@ function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mi
  requireRule(!wallet.pending,'Finish your current opening first.');
  const definition=demonBanners[banner];
  requireLevel(wallet,definition.level,definition.name+' Demon banner');
- initDemonKeys(wallet,now);
+ initDemonKeys(wallet);
  if(quantity==='max')quantity=maxBannerDraws(wallet,banner);
  requireRule([1,10,50].includes(quantity)||within(quantity,2,49),'You need more Demon Keys for this draw.');
  if(quantity===50)requireLevel(wallet,featureLevel('bulk'),'50-draw pulls');
@@ -280,7 +280,7 @@ const rules={
   return {pack,pools:await allPools(getPool,pack.id==='godly'?cardCategories:difficulties)};
  },run:({w,records,changes,args,prepared,now,mintSerial})=>awardPack(w,records,changes,prepared.pack,args.quantity,prepared.pools,now,mintSerial,args.presence)},
  'demon.keys.buy':{run:({w,args,now})=>buyDemonKeys(w,args,now)},
- 'demon.keys.claim':{run:({w,now})=>claimDemonKeys(w,now)},
+ 'demon.keys.claim':{run:({w})=>claimDemonKeys(w)},
  'demon.pull':{cards:true,prepare:async (args,getPool)=>{
   requireRule(args.quantity==='max'||[1,10,50].includes(args.quantity),'Choose 1, 10, 50, or Max draws.');
   return prepareDemonPull(args,getPool);
@@ -377,7 +377,7 @@ const rules={
   const previousXp=arenaPlayerXp(w.battle);
   const battle=playTurn(w,id,seq,move,target,now,randomUnit,actor);
   if(battle.campaignReceipt?.first){
-   const keys=rewardDemonKeys(w,campaignKeyReward(stageFor(battle.campaign)),now);
+   const keys=rewardDemonKeys(w,campaignKeyReward(stageFor(battle.campaign)));
    battle.campaignReceipt.demonKeys=keys;
    w.campaign[battle.campaign].demonKeys=keys;
   }
@@ -493,7 +493,7 @@ const rules={
   if(remix.mark==='DRAIN'&&cleared&&prior<100&&run.version>=5)w.bloodbathClearMode='ship';
   let demonKeys=0;
   if(cleared&&!w.remixKeyRewards?.[run.id]){
-   demonKeys=rewardDemonKeys(w,remixKeyReward(remix),now);
+   demonKeys=rewardDemonKeys(w,remixKeyReward(remix));
    if(demonKeys)(w.remixKeyRewards??={})[run.id]=demonKeys;
   }
   awardPlayerXp(w,playerXpEarned);
@@ -526,7 +526,7 @@ export async function prepareGameAction(name,args,getPool,hasArt=()=>true){
  const rule=rules[name];
  const prepared=await rule.prepare?.(args,getPool,hasArt);
  return {cards:rule.cards,apply(w,records,changes,now,online,mintSerial){
-  initDemonKeys(w,now);
+  initDemonKeys(w);
   const {tower:finishedTower,houses:finishedHouses,forges:finishedForges,defences:finishedDefences}=settleKingdomConstruction(w,now);
   const feature=Object.hasOwn(gatedActions,name)?features[gatedActions[name]]:null;
   if(feature)requireLevel(w,feature.level,feature.name);

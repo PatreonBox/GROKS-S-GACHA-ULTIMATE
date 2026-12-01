@@ -44,7 +44,8 @@ import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
 import {bannerOdds,bannerPity,bannerPrice,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
-import {bannerUnlockDelay,demonKeyOffer,demonKeyPrice,starterDemonKeys} from '../web/demon-keys.js';
+import {demonKeyDailyStock,demonKeyPrice,demonKeyRestockMs,demonKeyStock,starterDemonKeys} from '../web/demon-keys.js';
+import {serializeWallet} from '../server/wallet-storage.mjs';
 import {offlinePackRestockMs,packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
 import {cardRarity} from '../web/card-rarity.js';
 import {kingdomVisitors} from '../server/kingdom-visitors.mjs';
@@ -173,8 +174,8 @@ test('merges pay one third of previous gem rewards in both bulk and selected mod
  assert.equal(wallet.gems,8.8);
 });
 
-test('browser transfer keeps existing progress and commits once across retries',async()=>{
- const f=fixture(),session=await f.open(),other=await f.open();
+test('authorized legacy migration keeps existing progress and commits once across retries',async()=>{
+ const f=fixture({allowLegacyBrowserTransfer:true}),session=await f.open(),other=await f.open();
  const revision=f.sqlite.prepare('SELECT revision FROM game_profiles WHERE player_id=?');
  const before=revision.get(session.id).revision;
  const [row]=await pool('Easy');
@@ -258,6 +259,32 @@ test('offline coin collection grants no XP even with completed construction and 
  const completed=await f.command(player,'kingdom.tower.finish').then(response=>response.json());
  assert.equal(completed.result.tower.completed,true);
  assert.equal(nonAchievementXp(completed.wallet),xp+150);
+});
+
+test('the hosted game accepts balances from server rules and closes browser imports',async()=>{
+ const f=fixture({guestOnly:true,discordEnabled:true,discordUser:'984512340198234765'}),player=await f.open();
+ const before=await f.wallet(player);
+ const transfer=await f.call('/api/game/transfer',{...player,body:{id:crypto.randomUUID(),wallet:{coins:800,gems:30},cards:[]}});
+ assert.equal(transfer.status,403);
+ const directWrite=await f.call('/api/game',{...player,body:{
+  action:'guide.seen',args:{id:'demon-key-shop'},requestId:crypto.randomUUID(),wallet:{gems:30}
+ }});
+ assert.equal(directWrite.status,400);
+ const result=await f.call('/api/game',player).then(response=>response.json());
+ assert.equal(result.browserSaveTransfer,undefined);
+ assert.equal(result.wallet.coins,before.coins);assert.equal(result.wallet.gems,before.gems);
+ assert.equal(result.wallet.demonKeys,before.demonKeys);
+ assert.equal(result.wallet.legacyTransfer,undefined);
+ f.sqlite.close();
+});
+
+test('wallet storage rejects invalid coin, gem, key, Mana and Star balances',()=>{
+ const wallet={coins:23.4,gems:15.3,demonKeys:5,kingdom:{mana:30,stars:1,earnedStars:2}};
+ assert.deepEqual(JSON.parse(serializeWallet(wallet)),wallet);
+ for(const patch of [{coins:-.1},{coins:Infinity},{gems:15.23},{gems:Number.MAX_SAFE_INTEGER},
+  {demonKeys:2.5},{kingdom:{mana:-1}},{kingdom:{stars:NaN}},{kingdom:{earnedStars:2.5}}]){
+  assert.throws(()=>serializeWallet({...wallet,...patch}),{status:409});
+ }
 });
 
 test('mine purchases charge the rounded coin prices without changing earning rates',async t=>{
@@ -2629,42 +2656,83 @@ test('Small Mana achievement boosts carry across collections',()=>{
  assert.equal(wallet.kingdom.achievementManaRemainder,0);
 });
 
-test('Demon Keys are granted once and starter offers expire even across concurrent requests',async t=>{
- const start=Date.now();
- t.mock.timers.enable({apis:['Date'],now:start});
+test('Demon Keys are granted once when old saves initialize',async t=>{
+ const now=Date.now();
+ t.mock.timers.enable({apis:['Date'],now});
  const f=fixture(),player=await f.open(),returning=await f.open();
- const starter=await f.wallet(player);
- assert.equal(starter.demonKeys,starterDemonKeys);
- assert.equal(starter.demonBanner.offerEndsAt,start+bannerUnlockDelay);
+ assert.equal((await f.wallet(player)).demonKeys,starterDemonKeys);
  f.store(returning.id,w=>{
   delete w.demonBanner;delete w.demonKeys;
   w.campaign={1:{},2:{}};
   w.achievementProgress={version:2};
-  w.achievements={'campaign-clears:1':start-60_000};
+  w.achievements={'campaign-clears:1':now-60_000};
   w.achievementRewards={...w.achievements};
-  w.gems=40;
  });
  const migrated=await Promise.all([f.wallet(returning),f.wallet(returning)]);
- for(const wallet of migrated){
-  assert.equal(wallet.demonKeys,starterDemonKeys+20);
-  assert.equal(wallet.demonBanner.offerEndsAt,start+bannerUnlockDelay);
+ for(const wallet of migrated)assert.equal(wallet.demonKeys,starterDemonKeys+20);
+ assert.equal((await f.wallet(returning)).demonKeys,starterDemonKeys+20);
+ f.sqlite.close();
+});
+
+test('Demon Key stock costs 15 gems per key, commits exactly once and restocks daily',async t=>{
+ const reset=Date.UTC(2026,11,2),start=reset-60_000;
+ t.mock.timers.enable({apis:['Date'],now:start});
+ const f=fixture(),a=await f.open(),b=await f.open();
+ const buy=(player,quantity,requestId)=>f.command(player,'demon.keys.buy',{quantity},requestId);
+ f.store(a.id,w=>{
+  w.gems=600.3;
+  // Existing offers and pity data can stay in old records.
+  w.demonBanner={...w.demonBanner,offerEndsAt:reset+60_000,pity:{standard:{legendary:39}}};
+ });
+ f.store(b.id,w=>{w.gems=29.9;});
+ const starting=await f.wallet(a);
+ assert.equal(demonKeyPrice,15);assert.equal(demonKeyDailyStock,20);
+ assert.equal(demonKeyStock(starting,start).remaining,20);
+ assert.equal(demonKeyStock(starting,start).restocksAt,reset);
+ assert.equal((await buy(b,2)).status,400);
+ assert.equal((await f.wallet(b)).gems,29.9);
+ for(const args of [{quantity:0},{quantity:1.5},{quantity:21},{quantity:'1'},{offer:true},{quantity:1,price:15}]){
+  assert.equal((await f.command(a,'demon.keys.buy',args)).status,400);
  }
- const balance=migrated[0].demonKeys,request=crypto.randomUUID();
- const buys=await Promise.all([f.command(returning,'demon.keys.buy',{offer:true},request),f.command(returning,'demon.keys.buy',{offer:true},request)]);
- for(const response of buys){
+
+ const request=crypto.randomUUID();
+ const retries=await Promise.all([buy(a,12,request),buy(a,12,request.toUpperCase())]);
+ for(const response of retries){
   assert.equal(response.status,200);
-  const {wallet}=await response.json();
-  assert.equal(wallet.demonKeys,balance+demonKeyOffer.keys);
-  assert.equal(wallet.gems,40-demonKeyOffer.gems);
+  const {wallet,result}=await response.json();
+  assert.deepEqual(result,{keys:12,gems:180});
+  assert.equal(wallet.gems,420.3);
+  assert.equal(wallet.demonKeys,starting.demonKeys+12);
+  assert.equal(demonKeyStock(wallet,start).remaining,8);
  }
- assert.equal((await f.command(returning,'demon.keys.buy',{offer:true})).status,400);
- const purchase=await f.command(returning,'demon.keys.buy',{quantity:1});
- assert.equal(purchase.status,200);
- assert.equal((await purchase.json()).wallet.gems,40-demonKeyOffer.gems-demonKeyPrice);
- f.store(player.id,w=>{w.gems=40;});
- t.mock.timers.setTime(start+bannerUnlockDelay);
- assert.equal((await f.command(player,'demon.keys.buy',{offer:true})).status,400);
- assert.equal((await f.wallet(player)).demonKeys,starterDemonKeys);
+ assert.equal((await buy(a,8,request)).status,409);
+ assert.equal((await f.command(a,'guide.seen',{id:'demon-key-shop'},request)).status,409);
+ const competing=await Promise.all([buy(a,8),buy(a,8)]);
+ assert.deepEqual(competing.map(response=>response.status).sort(),[200,400]);
+ const soldOut=await f.wallet(a);
+ assert.equal(soldOut.demonKeys,starting.demonKeys+20);
+ assert.equal(soldOut.gems,300.3);
+ assert.equal(soldOut.demonBanner.pity.standard.legendary,39);
+ assert.equal(demonKeyStock(soldOut,start).remaining,0);
+ assert.equal(demonKeyStock(await f.wallet(b),start).remaining,20);
+ assert.equal(demonKeyStock(soldOut,start-demonKeyRestockMs).remaining,0);
+
+ t.mock.timers.setTime(reset-1);
+ assert.equal((await buy(a,1)).status,400);
+ t.mock.timers.setTime(reset);
+ assert.equal(demonKeyStock(await f.wallet(a),reset).remaining,20);
+ const after=await buy(a,1).then(response=>response.json());
+ assert.equal(after.wallet.gems,285.3);
+ assert.equal(demonKeyStock(after.wallet,reset).remaining,19);
+ assert.equal(demonKeyStock(after.wallet,reset).restocksAt,reset+demonKeyRestockMs);
+ assert.equal(demonKeyStock(after.wallet,reset+4*demonKeyRestockMs).remaining,20);
+ t.mock.timers.setTime(reset+15*60_000);
+ assert.equal((await f.command(a,'guide.seen',{id:'demon-key-shop'})).status,200);
+ const retry=await buy(a,12,request);
+ assert.equal(retry.status,200);
+ assert.equal((await retry.json()).wallet.gems,285.3);
+ assert.equal((await f.wallet(a)).demonKeys,starting.demonKeys+21);
+ f.sqlite.close();
 });
 
 test('Demon banner groups, feature gates, key prices and pity are server-proven',async()=>{

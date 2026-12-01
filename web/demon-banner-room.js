@@ -1,4 +1,6 @@
-import {demonBanners,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,demonPity,demonPityUnlock,demonKeyPrice,demonKeyOffer,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
+import {demonBanners,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,demonPity,demonPityUnlock,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
+import {demonKeyDailyStock,demonKeyPrice,demonKeyStock,keyLimit} from './demon-keys.js';
+import {gemTenths} from './card-economy.js';
 import {loadingMarkup} from './loading.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {cardCategories,difficulties} from './pack-engine.js';
@@ -40,13 +42,25 @@ function bindLevelShots(scope){
 }
 
 export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onError}){
- let body,wallet,banner='standard',page='',target,dialog,operation=false,clockOffset=0,admin=false;
+ let body,wallet,banner='standard',page='',target,dialog,operation=false,admin=false;
+ let serverClock=Date.now(),receivedAt=performance.now();
  let status='';
  const carousel=createBannerCarousel({coverSource,load:()=>gameRead('banner-levels')});
  const playerLevel=()=>playerProgress(wallet?.playerXp).level;
  const carouselProfile=()=>playerLevel()+'|'+(wallet?.luck||0);
  const available=()=>Number(wallet?.demonKeys)||0;
- const now=()=>Date.now()+clockOffset;
+ const now=()=>serverClock+(performance.now()-receivedAt);
+ function syncClock(snapshot){
+  if(Number.isFinite(snapshot?.kingdomClock)){
+   serverClock=snapshot.kingdomClock;
+   receivedAt=performance.now();
+  }
+ }
+ function keyQuote(){
+  const stock=demonKeyStock(wallet,now());
+  const budget=Math.floor(gemTenths(wallet?.gems||0)/(10*demonKeyPrice));
+  return {...stock,max:Math.min(stock.remaining,budget,keyLimit-available())};
+ }
  const config=()=>demonBanners[banner];
  const controller=()=>body?.querySelector('.banner-pull-controls');
  const canPull=()=>playerLevel()>=config().level;
@@ -98,35 +112,37 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
   return '<section class="demon-key-shop"><div class="demon-key-header"><div><h2>Key Shop</h2><p>Demon Keys open all three banners.</p></div>'+
    '<a class="outline" href="#gacha/banners">'+ico('left')+' Demon Banners</a></div>'+
    '<p class="banner-note" data-key-shop-achievements hidden></p>'+
-   '<div data-key-shop-offer></div><article class="key-shop-regular"><div class="big-key">'+demonKeyIcon+'</div>'+
+   '<article class="key-shop-regular"><div class="big-key">'+demonKeyIcon+'</div>'+
    '<div><h3>Demon Keys</h3><p>'+format(demonKeyPrice)+' gems per key</p></div>'+
    '<form data-key-purchase><label>Quantity<input name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" required></label>'+
-   '<button class="primary" type="submit">Buy '+currency(gem,'<span data-key-total>'+format(demonKeyPrice)+'</span>')+'</button></form></article>'+
+   '<button class="outline" type="button" data-banner-action="key-max">Max</button>'+
+   '<button class="primary" type="submit">Buy '+currency(gem,'<span data-key-total>'+format(demonKeyPrice)+'</span>')+'</button></form>'+
+   '<div class="key-shop-stock"><div><strong data-key-stock></strong>'+
+   '<span>Restocks in <time data-key-restock></time></span></div>'+
+   '<progress data-key-meter max="'+demonKeyDailyStock+'" aria-label="Daily Demon Key stock"></progress></div></article>'+
    '<p class="banner-note" role="status" data-key-shop-status></p></section>';
  }
  function renderShop(){
-  const slot=body?.querySelector('[data-key-shop-offer]');if(!slot)return;
+  const form=body?.querySelector('[data-key-purchase]');if(!form)return;
   const achievementNote=body.querySelector('[data-key-shop-achievements]'),queued=wallet?.demonKeysToClaim||0;
   achievementNote.hidden=!queued;
   if(queued)achievementNote.textContent=format(queued)+(queued===1?' achievement key':' achievement keys')+
    (wallet?.pending?' will be added automatically after this opening.':' will be added when there is room in your wallet.');
-  const offer=wallet?.demonBanner||{},left=Number(offer.offerEndsAt)-now();
-  const ends=slot.querySelector('[data-key-offer-countdown]');
-  const active=Number.isFinite(left)&&left>0&&!offer.starterOfferBought;
-  if(active){
-   if(!ends)slot.innerHTML='<article class="key-shop-offer"><div class="big-key">'+demonKeyIcon+'</div><div><strong>Starter offer</strong><h3>'+format(demonKeyOffer.keys)+' Demon Keys</h3>'+
-    '<p>One purchase per player · ends in <time data-key-offer-countdown></time></p></div>'+
-    '<button type="button" class="primary" data-banner-action="offer">Buy '+currency(gem,format(demonKeyOffer.gems))+'</button></article>';
-   slot.querySelector('[data-key-offer-countdown]').textContent=longTime(left);
-   slot.querySelector('button').disabled=operation||Number(wallet?.gems||0)<demonKeyOffer.gems;
-  } else slot.innerHTML=offer.starterOfferBought?'<aside class="key-offer-ended">'+ico('check')+' Starter offer purchased</aside>':
-   Number.isFinite(left)?'<aside class="key-offer-ended">Starter offer expired</aside>':'';
-  const form=body.querySelector('[data-key-purchase]'),input=form.elements.quantity;
-  const max=Math.min(1000,Math.max(0,Math.floor((wallet?.gems||0)/demonKeyPrice)));
+  const {max,remaining,restocksAt}=keyQuote(),input=form.elements.quantity;
+  const timer=body.querySelector('[data-key-restock]');
+  body.querySelector('[data-key-stock]').textContent=format(remaining)+' / '+demonKeyDailyStock+' available today';
+  body.querySelector('[data-key-meter]').value=remaining;
+  timer.dateTime=new Date(restocksAt).toISOString();
+  timer.textContent=longTime(restocksAt-now());
   input.max=Math.max(1,max);
-  form.querySelector('[data-key-total]').textContent=format(Math.max(1,Number(input.value)||1)*demonKeyPrice);
-  form.querySelector('button').disabled=operation||max<1||!input.validity.valid;
-  body.querySelector('[data-key-shop-status]').textContent=status||(!max?'Earn gems from your Card Index or Gem Mine.':'');
+  input.disabled=operation||max<1;
+  const quantity=input.valueAsNumber,valid=Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=max;
+  form.querySelector('[data-key-total]').textContent=valid?format(quantity*demonKeyPrice):'—';
+  form.querySelector('[data-banner-action="key-max"]').disabled=operation||max<1||quantity===max;
+  form.querySelector('[type="submit"]').disabled=operation||!valid;
+  body.querySelector('[data-key-shop-status]').textContent=status||(!remaining?'Sold out for today.':
+   !max?(available()===keyLimit?'Your Demon Key balance is full.':'Earn gems from your Card Index or Gem Mine.'):
+   input.value&&!valid?'Choose between 1 and '+max+' keys.':'');
  }
  function render(){
   if(!body)return;
@@ -300,14 +316,25 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
   const requestHost=body;
   operation=true;status='';if(page==='keys')renderShop();else renderControls();
   try{
-   const {wallet:next}=await gameCommand(action,args,action);
+   const {wallet:next,result}=await gameCommand(action,args,action);
    applyWallet(next);
    if(action==='demon.keys.buy'||action==='demon.pull')sound.play('buy',{level:.70});
    if(requestHost===body){
     if(action==='demon.pull')begin(next.pending);
-    else status='Keys added to your wallet.';
+    else{
+     status=format(result.keys)+(result.keys===1?' Demon Key added.':' Demon Keys added.');
+     const input=body.querySelector('[data-key-purchase] input');
+     if(input)input.value='1';
+    }
    }
-  }catch(error){status=error.message;onError(error)}
+  }catch(error){
+   if(requestHost===body){
+    status=error.message;onError(error);
+    if(action==='demon.keys.buy'){
+     try{applyWallet(await gameRead('wallet'))}catch{}
+    }
+   }
+  }
   finally{
    operation=false;
    if(page==='keys')renderShop();else renderControls();
@@ -325,19 +352,22 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
   }else if(action==='odds')showOdds();
   else if(action==='featured')chooseFeatured();
   else if(action==='admin'&&admin)testDialog();
-  else if(action==='offer')transact('demon.keys.buy',{offer:true});
+  else if(action==='key-max'){
+   body.querySelector('[data-key-purchase] input').value=keyQuote().max;
+   renderShop();
+  }
   else if(action==='resume')begin(wallet.pending);
  }
  function submit(e){
   if(!e.target.matches('[data-key-purchase]'))return;
   e.preventDefault();
-  const input=e.target.elements.quantity;if(!input.validity.valid)return;
-  transact('demon.keys.buy',{quantity:input.valueAsNumber});
+  const quantity=e.target.elements.quantity.valueAsNumber;
+  if(Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=keyQuote().max)transact('demon.keys.buy',{quantity});
  }
  return {
   show(host,view,initial,owner){
    body=host;page=view;wallet=initial;admin=owner;status='';
-   if(Number.isFinite(initial?.kingdomClock))clockOffset=initial.kingdomClock-Date.now();
+   syncClock(initial);
    body.onclick=click;body.onsubmit=submit;body.oninput=()=>{if(page==='keys')renderShop()};
    render();
   },
@@ -345,7 +375,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
    if(!next)return;
    const before=playerLevel(),prior=wallet;wallet=next;
    if(target&&!dropEligible(target,dropAccess(playerLevel())))target=null;
-   if(Number.isFinite(next.kingdomClock))clockOffset=next.kingdomClock-Date.now();
+   syncClock(next);
    if(!body)return;
    if(page==='keys')renderShop();
    else if(playerLevel()!==before)render();

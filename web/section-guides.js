@@ -1,6 +1,7 @@
 import {coinPackCards,packs} from './pack-engine.js';
 import {packStockLimit} from './pack-stock.js';
 import {features} from './level-access.js';
+import {demonKeyDailyStock,demonKeyPrice} from './demon-keys.js';
 
 export const sectionGuides={
  'level-leaderboard':{title:'Level leaderboard',art:'/assets/faces/demon-extreme.webp',steps:[
@@ -21,7 +22,7 @@ export const sectionGuides={
   ['Check the guarantees','Each banner tracks its own progress toward Legendary or better at 150 draws and Mythic or better at 600.']
  ]},
  'demon-key-shop':{title:'Demon Key Shop',art:'/assets/packs/gem.png',steps:[
-  ['Trade gems for keys','Buy a Demon Key for 10 gems. The one-time starter offer gives you 50 keys for 20 gems during your first 24 hours.']
+  ['Trade gems for keys','Each Demon Key costs '+demonKeyPrice+' gems. Buy up to '+demonKeyDailyStock+' keys per day. The Key Shop shows when stock resets.']
  ]},
  'pack-shop':{title:'Coin Packs',art:'/assets/packs/common.png',steps:[
   ['Open a Common pack','A Common pack costs '+packs[0].price+' coins and deals '+coinPackCards+' cards. Difficulty odds vary by pack type.'],

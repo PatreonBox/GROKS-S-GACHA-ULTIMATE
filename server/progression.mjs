@@ -4,6 +4,7 @@ import {needsCoinNormalization} from '../web/coin-economy.js';
 import {settleKingdomHouseLife} from '../web/kingdom-rules.js';
 import {discoveredVisitors,settleKingdomVisitors} from './kingdom-visitors.mjs';
 import {one,reject} from './game-http.mjs';
+import {serializeWallet} from './wallet-storage.mjs';
 import {initDemonKeys,releaseAchievementKeys} from '../web/demon-keys.js';
 import {discoveryDifficulties,discoveryIndexVersion} from '../dist/discovery-index.mjs';
 
@@ -43,7 +44,7 @@ function revealedBannerChests(pull,from,to){
 }
 
 export async function seedAchievements(db,player,wallet,now,records,deferDemonKeys){
- initDemonKeys(wallet,now);
+ initDemonKeys(wallet);
  if(!needsAchievementSeed(wallet))return;
  const progress=wallet.achievementProgress??={};
  const cardRows=records??(await db.prepare('SELECT card FROM game_cards WHERE player_id=?').bind(player).all())
@@ -80,7 +81,7 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
   if(record.banned_at!==null)reject('This account is banned from GD Kingdom.',403,{banned:true});
   const prior=JSON.parse(record.wallet),coinMigration=needsCoinNormalization(prior);
   const wallet=normalizeWallet(prior),seed=needsAchievementSeed(wallet);
-  const keyMigration=initDemonKeys(wallet,now);
+  const keyMigration=initDemonKeys(wallet);
   const construction=settleKingdomHouseLife(wallet,now);
   const residentsChanged=settleKingdomVisitors(wallet,now);
   const kingdomChanged=residentsChanged||construction.computers.length>0||construction.stored.length>0;
@@ -92,14 +93,14 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
    visitors=discoveredVisitors(wallet,now).length;
    updateAchievements(wallet,{visitors},now);
   }
-  releaseAchievementKeys(wallet,now);
+  releaseAchievementKeys(wallet);
   const achievementKeysReleased=(wallet.achievementKeysPaid||0)-priorKeys;
   const changed=(wallet.achievementRewardXp||0)!==originalXp||achievementKeysReleased>0;
   // Untouched brand-new profiles only need the migration the first time they play.
   if(!kingdomChanged&&!coinMigration&&!keyMigration&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
   const {meta}=await db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,ranking_xp=?
    WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL`)
-   .bind(JSON.stringify(wallet),now,wallet.playerXp||0,record.player_id,record.owner,record.revision).run();
+   .bind(serializeWallet(wallet),now,wallet.playerXp||0,record.player_id,record.owner,record.revision).run();
   if(meta.changes)return {wallet,saveRevision:record.revision+1,achievementKeysReleased};
   record=await one(db,'SELECT player_id,owner,revision,wallet,banned_at FROM game_profiles WHERE player_id=? AND owner=?',record.player_id,record.owner);
  }

@@ -1,5 +1,6 @@
 import {demonKeyDiscordBonus,keyLimit,rewardDemonKeys,initDemonKeys} from '../web/demon-keys.js';
 import {one,reject} from './game-http.mjs';
+import {serializeWallet} from './wallet-storage.mjs';
 
 const pageSize=30;
 const bonusRecord=(db,id)=>one(db,'SELECT redeemed_at FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL',id);
@@ -12,10 +13,10 @@ export async function grantDiscordKeyBonus(db,record,id,now=Date.now()){
  const owner='discord:'+id;
  for(let attempt=0;attempt<4&&record?.banned_at===null;attempt++){
   const wallet=JSON.parse(record.wallet);
-  initDemonKeys(wallet,now);
+  initDemonKeys(wallet);
   if(wallet.demonKeys>keyLimit-demonKeyDiscordBonus)return {record,verified:true,claimed:false};
-  rewardDemonKeys(wallet,demonKeyDiscordBonus,now);
-  const updated=JSON.stringify(wallet);
+  rewardDemonKeys(wallet,demonKeyDiscordBonus);
+  const updated=serializeWallet(wallet);
   const [credited]=await db.batch([
    db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?
     WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL

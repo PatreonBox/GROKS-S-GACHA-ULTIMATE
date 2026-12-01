@@ -358,6 +358,6 @@ export function updateAchievements(wallet,{records,changes,discoveryDifficulties
  awardPlayerXp(wallet,xp);
  const balance=wallet.demonKeysToClaim||0;
  wallet.demonKeysToClaim=balance+Math.min(keyLimit-balance,keys);
- if(!deferDemonKeys)releaseAchievementKeys(wallet,now);
+ if(!deferDemonKeys)releaseAchievementKeys(wallet);
  return awarded;
 }

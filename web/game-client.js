@@ -173,7 +173,7 @@ function refreshDiscordProfile(automatic=false) {
 }
 
 function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerProfile,admin,saveRevision,banned,error,discordKeyBonusClaimed,
- discordMembershipVerified,achievementKeysReleased}) {
+ discordMembershipVerified,achievementKeysReleased,browserSaveTransfer}) {
  const account=document.getElementById('gameAccount');
  const logout=document.getElementById('gameSignOut');
  const transfer=document.getElementById('gameTransfer');
@@ -217,6 +217,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  const receipt=wallet.legacyTransfer;
  if(receipt)transfer.hidden=true;
  if(receipt?.skipped&&status)status.textContent='Transferred save. '+receipt.skipped+' older card entries are in a browser backup.';
+ if(!browserSaveTransfer){transfer.hidden=true;return;}
  legacy??=import('./legacy-game.js').then(module=>module.findLegacySave()).catch(()=>null);
  legacy.then(async saved=>{
   if(receipt&&saved?.id===receipt.id){

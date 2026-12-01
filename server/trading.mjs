@@ -4,6 +4,7 @@ import {impossibleCategory,impossibleCover,impossibleTier} from '../web/impossib
 import {finishLabels} from '../web/card-finishes.js';
 import {tradeBalance,tradeBundleTotal,tradeKey,tradeLevel,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm,validTradeMinimum} from '../web/trade-rules.js';
 import {isUuid,one,reject} from './game-http.mjs';
+import {serializeWallet} from './wallet-storage.mjs';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
 import {collectionPower,discordAvatar,rankingVersion} from './player-rankings.mjs';
 import {browseCollection,exchangeCards,readBundle,snapshotBundle,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
@@ -148,7 +149,7 @@ function transferWrites(db,{record,wallet,records,changes},tradeId,writeId,now){
  const power=collectionPower(records,wallet,changes);
  return [db.prepare(`UPDATE game_profiles SET wallet=?,revision=?,last_request=?,updated_at=?,
    collection_power=?,power_version=?,ranking_xp=? WHERE player_id=? AND ${resolvedTrade}`)
-  .bind(payload(wallet),version,writeId,now,power,rankingVersion,wallet.playerXp||0,player,tradeId,writeId),
+  .bind(serializeWallet(wallet),version,writeId,now,power,rankingVersion,wallet.playerXp||0,player,tradeId,writeId),
  db.prepare(`INSERT INTO game_cards(player_id,level_id,card)
    SELECT ?,json_extract(value,'$.id'),value FROM json_each(?) WHERE ${resolvedTrade}
    ON CONFLICT(player_id,level_id) DO UPDATE SET card=excluded.card`)
