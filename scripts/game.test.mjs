@@ -43,7 +43,7 @@ import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} fr
 import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds} from '../web/limbo-keys.js';
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
-import {bannerOdds,bannerPity,bannerPrice,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
+import {bannerOdds,bannerPity,bannerPrice,demonBanners,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyRestockMs,demonKeyStock,starterDemonKeys} from '../web/demon-keys.js';
 import {serializeWallet} from '../server/wallet-storage.mjs';
 import {offlinePackRestockMs,packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
@@ -2691,24 +2691,27 @@ test('Demon Keys are granted once when old saves initialize',async t=>{
  f.sqlite.close();
 });
 
-test('Demon Key stock costs 15 gems per key, commits exactly once and restocks daily',async t=>{
+test('Demon Key stock costs 15 gems per key, caps at 50 and restocks daily',async t=>{
  const reset=Date.UTC(2026,11,2),start=reset-60_000;
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),a=await f.open(),b=await f.open();
  const buy=(player,quantity,requestId)=>f.command(player,'demon.keys.buy',{quantity},requestId);
  f.store(a.id,w=>{
-  w.gems=600.3;
+  w.gems=900.3;
   // Existing offers and pity data can stay in old records.
   w.demonBanner={...w.demonBanner,offerEndsAt:reset+60_000,pity:{standard:{legendary:39}}};
  });
- f.store(b.id,w=>{w.gems=29.9;});
+ f.store(b.id,w=>{
+  w.gems=29.9;
+  w.demonBanner.keyShop={day:Math.floor(start/demonKeyRestockMs),purchased:20};
+ });
  const starting=await f.wallet(a);
- assert.equal(demonKeyPrice,15);assert.equal(demonKeyDailyStock,20);
- assert.equal(demonKeyStock(starting,start).remaining,20);
+ assert.equal(demonKeyPrice,15);assert.equal(demonKeyDailyStock,50);
+ assert.equal(demonKeyStock(starting,start).remaining,50);
  assert.equal(demonKeyStock(starting,start).restocksAt,reset);
  assert.equal((await buy(b,2)).status,400);
  assert.equal((await f.wallet(b)).gems,29.9);
- for(const args of [{quantity:0},{quantity:1.5},{quantity:21},{quantity:'1'},{offer:true},{quantity:1,price:15}]){
+ for(const args of [{quantity:0},{quantity:1.5},{quantity:51},{quantity:'1'},{offer:true},{quantity:1,price:15}]){
   assert.equal((await f.command(a,'demon.keys.buy',args)).status,400);
  }
 
@@ -2718,37 +2721,127 @@ test('Demon Key stock costs 15 gems per key, commits exactly once and restocks d
   assert.equal(response.status,200);
   const {wallet,result}=await response.json();
   assert.deepEqual(result,{keys:12,gems:180});
-  assert.equal(wallet.gems,420.3);
+  assert.equal(wallet.gems,720.3);
   assert.equal(wallet.demonKeys,starting.demonKeys+12);
-  assert.equal(demonKeyStock(wallet,start).remaining,8);
+  assert.equal(demonKeyStock(wallet,start).remaining,38);
  }
  assert.equal((await buy(a,8,request)).status,409);
  assert.equal((await f.command(a,'guide.seen',{id:'demon-key-shop'},request)).status,409);
- const competing=await Promise.all([buy(a,8),buy(a,8)]);
+ const competing=await Promise.all([buy(a,38),buy(a,38)]);
  assert.deepEqual(competing.map(response=>response.status).sort(),[200,400]);
  const soldOut=await f.wallet(a);
- assert.equal(soldOut.demonKeys,starting.demonKeys+20);
- assert.equal(soldOut.gems,300.3);
+ assert.equal(soldOut.demonKeys,starting.demonKeys+50);
+ assert.equal(soldOut.gems,150.3);
  assert.equal(soldOut.demonBanner.pity.standard.legendary,39);
  assert.equal(demonKeyStock(soldOut,start).remaining,0);
- assert.equal(demonKeyStock(await f.wallet(b),start).remaining,20);
+ assert.equal(demonKeyStock(await f.wallet(b),start).remaining,30);
  assert.equal(demonKeyStock(soldOut,start-demonKeyRestockMs).remaining,0);
 
  t.mock.timers.setTime(reset-1);
  assert.equal((await buy(a,1)).status,400);
  t.mock.timers.setTime(reset);
- assert.equal(demonKeyStock(await f.wallet(a),reset).remaining,20);
+ assert.equal(demonKeyStock(await f.wallet(a),reset).remaining,50);
  const after=await buy(a,1).then(response=>response.json());
- assert.equal(after.wallet.gems,285.3);
- assert.equal(demonKeyStock(after.wallet,reset).remaining,19);
+ assert.equal(after.wallet.gems,135.3);
+ assert.equal(demonKeyStock(after.wallet,reset).remaining,49);
  assert.equal(demonKeyStock(after.wallet,reset).restocksAt,reset+demonKeyRestockMs);
- assert.equal(demonKeyStock(after.wallet,reset+4*demonKeyRestockMs).remaining,20);
+ assert.equal(demonKeyStock(after.wallet,reset+4*demonKeyRestockMs).remaining,50);
  t.mock.timers.setTime(reset+15*60_000);
  assert.equal((await f.command(a,'guide.seen',{id:'demon-key-shop'})).status,200);
  const retry=await buy(a,12,request);
  assert.equal(retry.status,200);
- assert.equal((await retry.json()).wallet.gems,285.3);
- assert.equal((await f.wallet(a)).demonKeys,starting.demonKeys+21);
+ assert.equal((await retry.json()).wallet.gems,135.3);
+ assert.equal((await f.wallet(a)).demonKeys,starting.demonKeys+51);
+ f.sqlite.close();
+});
+
+test('launch rewards reveal one day ahead and pay each of the seven days once',async t=>{
+ const dayMs=demonKeyRestockMs,start=Date.UTC(2026,11,1,19);
+ t.mock.timers.enable({apis:['Date'],now:start});
+ const f=fixture(),a=await f.open(),b=await f.open();
+ const read=async player=>(await (await f.call('/api/game?view=daily-rewards',player)).json())['daily-rewards'];
+ const claim=(day,request)=>f.command(a,'daily.reward.claim',{day},request);
+ async function collect(day,award){
+  const response=await claim(day);
+  assert.equal(response.status,200);
+  const {wallet,result}=await response.json();
+  assert.deepEqual(result,{day,...award});
+  return wallet;
+ }
+ const initial=await read(a),starting=await f.wallet(a);
+ assert.equal(initial.status,'ready');
+ assert.deepEqual(initial.current,{day:1,keys:10,gems:50});
+ assert.deepEqual(initial.next,{day:2,keys:15,gems:100});
+ assert.equal((await claim(2)).status,400);
+ assert.equal((await f.command(a,'daily.reward.claim',{day:1,keys:999})).status,400);
+
+ const request=crypto.randomUUID();
+ for(const response of await Promise.all([claim(1,request),claim(1,request)])){
+  assert.equal(response.status,200);
+  const {wallet,result}=await response.json();
+  assert.deepEqual(result,{day:1,keys:10,gems:50});
+  assert.equal(wallet.demonKeys,starting.demonKeys+10);
+  assert.equal(wallet.gems,starting.gems+50);
+ }
+ const first=await read(a);
+ assert.equal(first.status,'claimed');
+ assert.equal(first.current.day,1);
+ assert.equal(first.next.day,2);
+ assert.equal(first.nextAt,Date.UTC(2026,11,2));
+ assert.equal((await claim(1)).status,400);
+ assert.equal((await claim(2)).status,400);
+ assert.equal((await read(b)).current.day,1);
+
+ t.mock.timers.setTime(first.nextAt);
+ assert.equal((await read(a)).next.day,3);
+ await collect(2,{keys:15,gems:100});
+ t.mock.timers.setTime(first.nextAt+4*dayMs);
+ assert.deepEqual((await read(a)).current,{day:3,keys:20,gems:100});
+ assert.deepEqual((await read(a)).next,{day:4,draws:10});
+ await collect(3,{keys:20,gems:100});
+
+ t.mock.timers.setTime(first.nextAt+5*dayMs);
+ assert.deepEqual((await read(a)).next,{day:5,coinPercent:30});
+ const purchase=await f.command(a,'pack.buy',{packId:'common',quantity:1}).then(r=>r.json());
+ assert.equal((await read(a)).status,'finish-opening');
+ assert.equal((await claim(4)).status,400);
+ assert.equal((await f.command(a,'pack.advance',{id:purchase.wallet.pending.id,opened:1})).status,200);
+ const beforePro=await f.wallet(a);
+ assert.ok(playerProgress(beforePro.playerXp).level<demonBanners.pro.level);
+ const opening=await Promise.all([claim(4),claim(4)]);
+ assert.deepEqual(opening.map(response=>response.status).sort(),[200,400]);
+ const {wallet,result}=await opening.find(response=>response.ok).json();
+ assert.deepEqual(result,{day:4,draws:10});
+ const pending=wallet.pending;
+ assert.equal(pending.banner,'pro');
+ assert.equal(pending.quantity,10);
+ assert.equal(pending.keyCost,0);
+ assert.equal(pending.rows.length,50);
+ assert.equal(wallet.demonKeys,beforePro.demonKeys);
+ assert.equal((await read(a)).pending,'daily');
+ const opened=await f.command(a,'pack.advance',{id:pending.id,opened:10}).then(r=>r.json());
+ assert.equal(opened.wallet.pending,null);
+ assert.equal(opened.wallet.lastPull.id,pending.id);
+ assert.equal(opened.wallet.lastPull.playerXpEarned,10*demonBanners.pro.xp);
+
+ t.mock.timers.setTime(first.nextAt+6*dayMs);
+ f.store(a.id,w=>{w.coins=1500;});
+ assert.deepEqual((await read(a)).current,{day:5,coinPercent:30,coins:450});
+ f.store(a.id,w=>{w.coins=1234.5;});
+ const afterCoins=await collect(5,{coins:370.4});
+ assert.equal(afterCoins.coins,1604.9);
+ assert.equal((await read(a)).current.coins,370.4);
+ t.mock.timers.setTime(first.nextAt+7*dayMs);
+ await collect(6,{keys:25,gems:150});
+ t.mock.timers.setTime(first.nextAt+8*dayMs);
+ const final=await collect(7,{keys:30,gems:200});
+ assert.equal(final.gems,starting.gems+600);
+ t.mock.timers.setTime(first.nextAt+15*dayMs);
+ const done=await read(a);
+ assert.equal(done.status,'complete');
+ assert.equal(done.current,null);
+ assert.equal(done.next,null);
+ assert.equal((await claim(1)).status,400);
  f.sqlite.close();
 });
 

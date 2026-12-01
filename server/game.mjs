@@ -26,11 +26,12 @@ import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game
 import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
+import {dailyRewardView,prepareDailyReward} from './daily-rewards.mjs';
 
 const guestCookie='__Host-gdlb-save';
 const cookieLifetime=60*60*24*365;
 const receiptLifetime=10*60*1000;
-const keyPurchaseReceiptLifetime=2*demonKeyRestockMs;
+const dailyReceiptLifetime=2*demonKeyRestockMs;
 const commandFields=new Set(['action','args','requestId']);
 const maxBody=550000;
 const maxTransferBody=2500000;
@@ -200,8 +201,8 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
   db.prepare(`INSERT INTO game_requests(player_id,request_id,result,created_at)
    SELECT ?,?,?,? WHERE ${guard}`).bind(id,requestId,JSON.stringify({action,fingerprint,coinEconomyVersion,result,reward}),now,id,version,writeId),
   db.prepare(`DELETE FROM game_requests WHERE player_id=? AND created_at<?
-   AND (created_at<? OR json_extract(result,'$.action') IS NOT 'demon.keys.buy')`)
-   .bind(id,now-receiptLifetime,now-keyPurchaseReceiptLifetime)
+   AND (created_at<? OR COALESCE(json_extract(result,'$.action'),'') NOT IN ('demon.keys.buy','daily.reward.claim'))`)
+   .bind(id,now-receiptLifetime,now-dailyReceiptLifetime)
  );
  const [change]=await db.batch(statements);
  return Number(change.meta.changes)===1;
@@ -263,6 +264,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening;
  const reset=action==='admin.reset';
  const passiveMine=action==='mine.collect';
+ const dailyClaim=action==='daily.reward.claim';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
  const fingerprint=await digest(JSON.stringify([action,args]));
@@ -286,13 +288,15 @@ async function play(db,session,command,getPool,hasArt,administrator){
    return {...saved,wallet:visibleWallet(saved.wallet),result,reward:receipt?.reward};
   }
   const changes=new Map(),now=Date.now(),priorRewards=beforeReward(wallet);
+  const pendingId=wallet.pending?.id;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
   let result,records;
   if(reset){
-   const legacyTransfer=wallet.legacyTransfer,demonBanner=wallet.demonBanner;
+   const {legacyTransfer,demonBanner,dailyRewards}=wallet;
    wallet=newWallet();
    if(legacyTransfer)wallet.legacyTransfer=legacyTransfer;
+   if(dailyRewards)wallet.dailyRewards=dailyRewards;
    if(demonBanner){
     wallet.demonKeys=0;
     wallet.demonBanner=demonBanner.keyShop?{keyShop:demonBanner.keyShop}:{};
@@ -313,10 +317,10 @@ async function play(db,session,command,getPool,hasArt,administrator){
    settleKingdomVisitors(wallet,now,true);
    updateAchievements(wallet,{visitors:discoveredVisitors(wallet,now).length},now);
   }else{
-   try{prepared??=await prepareGameAction(action,args,getPool,hasArt);}
+   try{prepared??=await (dailyClaim?prepareDailyReward(args,getPool):prepareGameAction(action,args,getPool,hasArt));}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
    if(prepared.cards)records=await inventory(db,record.player_id);
-   const deferDemonKeys=testOpening||Boolean(wallet.pending)||['pack.buy','pack.advance','demon.pull'].includes(action);
+   const deferDemonKeys=testOpening||Boolean(wallet.pending)||prepared.opensChests||['pack.buy','pack.advance','demon.pull'].includes(action);
    await seedAchievements(db,record.player_id,wallet,now,records,deferDemonKeys);
    const lastTraining=trainingAction?trainingLevels(wallet):0;
    const kingdomAction=action.startsWith('kingdom.');
@@ -338,7 +342,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   else if(!powerIsCurrent(record)||changes.size||wallet.trainingRevision!==trainingVersion){
    power=collectionPower(records??await inventory(db,record.player_id),wallet,changes);
   }
-  const editions=await editionDraft?.resolve(db,changes,['pack.buy','demon.pull'].includes(action)?wallet.pending:null,
+  const editions=await editionDraft?.resolve(db,changes,wallet.pending?.id!==pendingId?wallet.pending:null,
    action==='card.merge'?wallet.lastMerge:null);
   const reward=admin?undefined:commandReward(action,args,result,wallet,priorRewards);
   if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,admin,reset,editions})){
@@ -557,6 +561,7 @@ export function gameRoutes(readJson,hasArt){
      ...(bonus.keyBonus?{keyBonus:bonus.keyBonus}:{})},200,session.cookie);
    }
    if(view==='kingdom-visitors'){const clock=Date.now();return json({'kingdom-visitors':{clock,...kingdomVisitors(JSON.parse(record.wallet),clock)}});}
+   if(view==='daily-rewards')return json({'daily-rewards':dailyRewardView(normalizeWallet(JSON.parse(record.wallet)))});
    if(view==='cards')return json({cards:await inventory(db,record.player_id)});
    if(view==='achievement-stats')return json({'achievement-stats':await achievementStatistics(db,{adminOwner,discordOnly:requiresSignIn})});
    if(view==='banner-levels')return json({'banner-levels':await bannerShowcaseLevels(getPool,hasArt,JSON.parse(record.wallet))});

@@ -1,0 +1,126 @@
+.daily-menu-entry,.daily-rewards{
+ --daily-accent:#dac2ff;
+ --daily-mint:#91efd1;
+ --daily-line:#7c64a763;
+ color:#f4efff;
+}
+.daily-menu-entry{
+ position:relative;display:flex;align-items:center;gap:clamp(9px,2vw,19px);
+ margin:0 0 18px;padding:clamp(10px,1.7vw,17px) clamp(10px,2.2vw,22px);
+ border:1px solid var(--daily-line);border-radius:12px;
+ background:radial-gradient(ellipse at 8% 5%,#5940848c,transparent 64%),linear-gradient(111deg,#221b35,#16212c);
+ text-decoration:none;transition:border-color .16s ease,box-shadow .16s ease;
+}
+.daily-menu-entry:is(:hover,:focus-visible){border-color:#bea1eb;box-shadow:0 0 18px #ab89ef30}
+.daily-menu-entry[data-ready="true"]{border-color:#8fe7c38c}
+.daily-emblem{
+ display:grid;place-items:center;flex:none;width:clamp(37px,5.1vw,58px);aspect-ratio:1;
+ border:1px solid #b89de885;border-radius:13px;color:#f0ddff;
+ background:linear-gradient(148deg,#6a469e,#36264e);box-shadow:inset 0 1px #f2ddff31,0 7px 18px #100e1d72;
+}
+.daily-emblem i,.daily-menu-status i,.daily-back i{display:grid;place-items:center}
+.daily-emblem svg{width:61%;height:auto}
+.daily-menu-copy{display:grid;gap:3px;min-width:0}
+.daily-menu-copy strong{font:800 clamp(22px,3vw,32px)/1 Cond,sans-serif}
+.daily-menu-copy small,.daily-header p{color:#c5b8de}
+.daily-menu-status{
+ display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--daily-accent);
+ font-size:.84rem;font-weight:700;text-align:right;line-height:1.2;
+}
+.daily-menu-entry[data-ready="true"] .daily-menu-status{color:var(--daily-mint)}
+.daily-menu-status svg,.daily-back svg{width:16px;height:16px;flex:none}
+
+.daily-rewards{max-width:1050px;margin:0 auto;padding-bottom:12px}
+.daily-back{
+ display:inline-flex;align-items:center;gap:5px;min-height:36px;
+ color:var(--daily-accent);text-decoration:none;font-weight:700;
+}
+.daily-back:hover{text-decoration:underline;text-underline-offset:4px}
+.daily-header{
+ min-height:126px;display:flex;align-items:center;gap:clamp(14px,2.8vw,25px);
+ padding:clamp(16px,3.6vw,32px);
+ border:1px solid var(--daily-line);border-radius:15px 15px 0 0;
+ background:
+  repeating-linear-gradient(126deg,transparent 0 28px,#dcc4ff0c 29px,transparent 30px 52px),
+  radial-gradient(ellipse at 3% 0,#713fa985,transparent 66%),
+  linear-gradient(117deg,#2c2145,#171d30 81%);
+}
+.daily-header h1{margin:0;font:800 clamp(30px,5.5vw,56px)/1 Cond,sans-serif;letter-spacing:-.015em}
+.daily-header p{margin:5px 0 0;font-size:clamp(.86rem,2.4vw,1.03rem)}
+.daily-body{
+ padding:clamp(12px,3vw,27px);border:1px solid var(--daily-line);border-top:0;border-radius:0 0 15px 15px;
+ background:linear-gradient(145deg,#171624,#131724 80%);
+}
+.daily-progress{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:clamp(14px,2.4vw,23px);font-size:.88rem}
+.daily-progress span{color:#c7bbdd}
+.daily-progress b{color:var(--daily-mint);font-variant-numeric:tabular-nums}
+.daily-progress progress{
+ grid-column:1/-1;width:100%;height:7px;appearance:none;border:0;border-radius:9px;
+ overflow:hidden;color:var(--daily-mint);background:#322d45;
+}
+.daily-progress progress::-webkit-progress-bar{background:#322d45}
+.daily-progress progress::-webkit-progress-value{background:linear-gradient(90deg,#a78ef9,#8cebd2)}
+.daily-progress progress::-moz-progress-bar{background:#91efd1}
+.daily-panels{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.daily-panels:has(> :only-child){grid-template-columns:minmax(0,1fr)}
+.daily-panel{
+ display:flex;flex-direction:column;gap:14px;padding:clamp(13px,2.8vw,24px);min-width:0;
+ border:1px solid #8c6fb5;border-radius:12px;
+ background:radial-gradient(ellipse at 100% 0,#74488948,transparent 68%),linear-gradient(147deg,#28223b,#181a30);
+}
+.daily-next{border-color:#5e5977;background:linear-gradient(151deg,#242339,#1b1e2c)}
+.daily-panel header{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;border:0;background:none}
+.daily-panel h2,.daily-complete h2{margin:0;font:800 clamp(24px,3.2vw,35px)/1.05 Cond,sans-serif}
+.daily-state,.daily-claimed{display:inline-flex;align-items:center;gap:5px;font-weight:750}
+.daily-state{padding:3px 7px;border-radius:5px;background:#222f3e;color:var(--daily-mint);font-size:.75rem}
+.daily-next .daily-state{background:#302a40;color:#d4c4ec}
+.daily-state svg{width:13px;height:13px}
+.daily-prizes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px;list-style:none;margin:0;padding:0}
+.daily-prize{
+ display:flex;align-items:center;gap:clamp(5px,1.4vw,12px);min-width:0;padding:clamp(7px,1.5vw,12px);
+ border-radius:8px;border:1px solid #a385ce55;
+ background:radial-gradient(ellipse at 0 3%,#9c73c42c,transparent 68%),#181627;color:#eee0ff;
+}
+.daily-prize img{width:clamp(25px,4.3vw,51px);height:auto;aspect-ratio:1;object-fit:contain;flex:none;filter:drop-shadow(0 3px 7px #030509a8)}
+.daily-prize strong{display:block;font:800 clamp(25px,4.7vw,40px)/1 Cond,sans-serif;font-variant-numeric:tabular-nums}
+.daily-prize small{display:block;margin-top:3px;color:#d7caeb;font-size:.82rem;line-height:1.12}
+.daily-prize-gems{border-color:#76b8d356;color:#a9e8ff;background-color:#192533}
+.daily-prize-coins,.daily-prize-draws{border-color:#daac6e75;color:#ffdf97;background-color:#2e242b}
+.daily-prize-draws img{width:clamp(68px,11vw,116px);aspect-ratio:1.4}
+.daily-help,.daily-reset,.daily-feedback{margin:0;color:#cbbfde;font-size:.88rem}
+.daily-help strong{color:#ffe3a8}
+.daily-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:auto}
+.daily-actions button,.daily-complete button{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:7px 15px;
+ font-weight:800;border-radius:8px;
+}
+.daily-actions .primary{
+ color:#1d112e;background:linear-gradient(155deg,#e3cdff,#bc98f5);
+ border:1px solid #d9b9ff;box-shadow:0 4px 14px #8d5ccd39;
+}
+.daily-actions .primary:hover{background:linear-gradient(155deg,#f3e5ff,#c9a8ff)}
+.daily-actions .primary:disabled{opacity:.64}
+.daily-actions svg,.daily-reset svg,.daily-claimed svg{width:18px;height:18px;flex:none}
+.daily-claimed{color:var(--daily-mint)}
+.daily-reset{
+ display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px solid #b6a0d647;
+}
+.daily-reset svg,.daily-reset b{color:#edddff}
+.daily-reset b{font-variant-numeric:tabular-nums}
+.daily-reset small{display:block;font-size:.76rem}
+.daily-feedback{margin-top:10px;min-height:1.25em;color:var(--daily-mint)}
+.daily-feedback:empty{margin:0;min-height:0}
+.daily-feedback button{margin-inline-start:8px}
+.daily-complete{display:grid;justify-items:center;gap:12px;padding:22px 10px;text-align:center}
+.daily-complete p{margin:0;color:#ded1f3}
+.daily-rewards :focus-visible{outline:2px solid #e6cbff;outline-offset:3px}
+@media(max-width:760px){
+ .daily-panels{grid-template-columns:minmax(0,1fr)}
+ .daily-header{min-height:92px}
+}
+@media(max-width:390px){
+ .daily-actions button{width:100%}
+ .daily-menu-copy small{font-size:.78rem}
+ .daily-prize small{font-size:.78rem}
+}
+@media(prefers-reduced-motion:reduce){.daily-menu-entry{transition:none}}

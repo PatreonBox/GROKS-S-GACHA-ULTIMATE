@@ -104,9 +104,13 @@ function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mi
  const keyCost=bannerPrice(banner,quantity);
  requireRule(wallet.demonKeys>=keyCost,'You need '+keyCost+' Demon Keys for these draws.');
  const pull=rollDemonBanner(banner,quantity,wallet,prepared);
- const pities=wallet.demonBanner.pity??={};
- pities[banner]=pull.pity;
  wallet.demonKeys-=keyCost;
+ saveDemonOpening(wallet,records,changes,pull,now,mintSerial);
+}
+
+export function saveDemonOpening(wallet,records,changes,pull,now,mintSerial){
+ const pities=wallet.demonBanner.pity??={};
+ pities[pull.banner]=pull.pity;
  saveOpening(wallet,records,changes,pull,now,mintSerial);
 }
 

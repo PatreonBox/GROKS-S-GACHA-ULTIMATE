@@ -3,7 +3,7 @@ import {campaignStages,stageCleared} from './campaign.js';
 
 export const starterDemonKeys=30;
 export const demonKeyPrice=15;
-export const demonKeyDailyStock=20;
+export const demonKeyDailyStock=50;
 export const demonKeyRestockMs=24*60*60*1000;
 export const keyLimit=Number.MAX_SAFE_INTEGER;
 export const legacyCampaignKeyReward=10;

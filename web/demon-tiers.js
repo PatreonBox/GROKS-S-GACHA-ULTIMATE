@@ -16,7 +16,9 @@ const catalogues = new Map();
 const orderByName = new Intl.Collator('en', {sensitivity: 'base', numeric: true});
 
 export function readRoute(hash) {
-  const [page, slug, detail] = hash.replace(/^#/, '').toLowerCase().split('/');
+  const [route, slug, detail] = hash.replace(/^#/, '').toLowerCase().split('/');
+  const page = route==='menu'?'leaderboard':route;
+  if (page==='leaderboard'&&slug==='daily-rewards')return {section:'leaderboard',tier:'daily-rewards'};
   if ((page==='leaderboard'||page==='battle')&&slug==='players')return {section:'leaderboard',tier:'players'};
   if (page === 'battle') {
    const mode=slug==='easy'?'arena':slug;

@@ -27,6 +27,11 @@ export function commandReward(action,args,result,wallet,before) {
    xp=wallet.playerXp>before.playerXp;
    break;
   case 'mine.code': coins=result?.amount||0;break;
+  case 'daily.reward.claim':
+   coins=result.coins||0;
+   gems=result.gems>0;
+   keys ||= result.keys>0;
+   break;
   case 'mine.collect':
    if(args.returning===true&&result?.receipt?.elapsed>=mineCheckpointMs)coins=result.receipt.coins;
    break;

@@ -745,10 +745,10 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const entries=pullCards(last),best=entries[0],counts=new Map();
   for(const item of entries)counts.set(item.row[6],(counts.get(item.row[6])||0)+1);
   const p=packs.find(v=>v.id===last.packId),bonuses=entries.filter(x=>x.bonus).length;
-  const banner=demonBanners[last.banner],openingName=banner?banner.name+' Demon Banner':p.name+' Gacha';
+  const banner=demonBanners[last.banner],openingName=last.dailyRewardDay?'Daily Rewards · '+banner.name+' Chest':banner?banner.name+' Demon Banner':p.name+' Gacha';
   const unit=banner?'draw':'pack',packCount=last.quantity+' '+unit+(last.quantity===1?'':'s');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+last.playerLevelAtPurchase+' and ':'';
-  const shopLink=banner?'#gacha':'#gacha/packs';
+  const shopLink=last.dailyRewardDay?'#menu/daily-rewards':banner?'#gacha':'#gacha/packs';
   const bestRank=best.tier===10&&best.row[10]?'#'+number(best.row[10])+' ':best.tier>10?'ILL #'+best.row[10]+' ':'';
   const rare=entries.map((item,i)=>({item,i})).filter(x=>revealTier(x.item.percent));
   prepareRareReveal(rare.map(({item})=>item),sound,wallet?.rareRevealMinimum);
@@ -959,5 +959,5 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  });
  if(initialWallet)applyWallet(initialWallet);
  if(document.hidden)sync();else checkpointMine(true);
- return {page,get pvpRouteLocked(){return multiplayer.routeLocked;}};
+ return {page,applyWallet,openPull:begin,get pvpRouteLocked(){return multiplayer.routeLocked;}};
 }
