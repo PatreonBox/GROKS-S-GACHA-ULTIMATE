@@ -14,7 +14,7 @@
  background:linear-gradient(90deg,transparent,#82ead68a 32% 68%,transparent);box-shadow:0 0 12px #7ce5c63d;
 }
 .fusion-pair-print{min-width:0;position:relative}
-.fusion-pair-left{transform:rotateY(13deg) rotateZ(-7deg)}.fusion-pair-right{transform:rotateY(-13deg) rotateZ(7deg)}
+.fusion-pair-left{transform:rotateY(10deg) rotateZ(-4deg)}.fusion-pair-right{transform:rotateY(-10deg) rotateZ(4deg)}
 .fusion-pair-joint{
  width:29px;height:29px;display:grid;place-items:center;flex:none;border-radius:6px;color:#baf5e6;
  font:800 23px/1 Cond,sans-serif;background:#18312f;border:1px solid #85cabc;box-shadow:0 0 15px #8eeac233;
@@ -31,7 +31,8 @@ body:has(>.fusion-show){overflow:hidden}
  color:#effcf8;background:radial-gradient(ellipse at center,#070a15a8 15%,#080b18c2 75%,#080c19af);
 }
 .fusion-show.fusion-promoted{--fusion-glow:#ffdd8b;--fusion-rim:#d8a756;--fusion-warm:#f99e9b}
-.fusion-show.fusion-holo{--fusion-glow:#d6bcff;--fusion-rim:#b293e2;--fusion-warm:#8af1d0}
+.fusion-show.fusion-holo:not(.fusion-promoted){--fusion-glow:#d6bcff;--fusion-rim:#b293e2;--fusion-warm:#8af1d0}
+.fusion-show.fusion-double{--fusion-glow:#fff0b4;--fusion-rim:#f2b75e;--fusion-warm:#b8edff}
 .fusion-cabinet{
  width:min(660px,100%);
  border:1px solid color-mix(in srgb,var(--fusion-rim) 76%,#39384a);border-radius:15px;overflow:hidden;
@@ -44,7 +45,7 @@ body:has(>.fusion-show){overflow:hidden}
  --game-card-width:min(32.2vw,clamp(96px,29.6dvh,216px));
  --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
  position:relative;isolation:isolate;display:grid;place-items:center;perspective:840px;perspective-origin:50% 44%;
- height:clamp(180px,46dvh,338px);min-height:calc(var(--game-card-height) + 24px);overflow:hidden;
+ height:clamp(180px,46dvh,348px);min-height:calc(var(--game-card-height) + 32px);overflow:hidden;
  background:radial-gradient(ellipse at 50% 64%,color-mix(in srgb,var(--fusion-rim) 17%,transparent),transparent 62%),
             radial-gradient(ellipse at 50% 18%,#40576440,transparent 62%),#111624;
 }
@@ -58,18 +59,26 @@ body:has(>.fusion-show){overflow:hidden}
 .fusion-port i{grid-area:1/1;width:82%;height:82%;transform:rotate(45deg);border:1px solid color-mix(in srgb,var(--fusion-rim) 55%,transparent);border-radius:9px;box-shadow:inset 0 0 19px #638a8b18}
 .fusion-port i:nth-child(2){width:65%;height:65%;border-style:dashed;opacity:.68}
 .fusion-port i:nth-child(3){width:48%;height:48%;border:3px double var(--fusion-rim)}
-.fusion-seam{position:absolute;width:78%;height:3px;background:linear-gradient(90deg,transparent,var(--fusion-rim) 35%,#f2fffa 50%,var(--fusion-rim) 65%,transparent);box-shadow:0 0 13px var(--fusion-rim);opacity:0;animation:fuse-seam 1.3s ease-out both}
+.fusion-seam{position:absolute;width:78%;height:3px;background:linear-gradient(90deg,transparent,var(--fusion-rim) 35%,#f2fffa 50%,var(--fusion-rim) 65%,transparent);box-shadow:0 0 13px var(--fusion-rim);opacity:0;animation:fuse-seam var(--fusion-duration) ease-out both}
+.fusion-combining .fusion-port{animation:fuse-port .43s ease-in both}
 .fusion-feed,.fusion-prize{
  grid-area:1/1;width:var(--game-card-width);height:var(--game-card-height);min-width:0;
  backface-visibility:hidden;transform-style:preserve-3d;
 }
 .fusion-theatre .level-card{border-width:2px;box-shadow:inset 0 0 0 1px #edeaff15,0 10px 18px #03050c70}
-.fusion-feed{--dir:-1;z-index:2;animation:fuse-feed 1.32s cubic-bezier(.23,.64,.28,1) both}
+.fusion-feed{--dir:-1;z-index:2;animation:fuse-feed var(--fusion-duration) ease-in-out both}
 .fusion-feed-right{--dir:1}
 .fusion-prize{opacity:0;z-index:4;pointer-events:none}
 .fusion-impact{
  position:absolute;z-index:3;width:calc(var(--game-card-width)*1.6);aspect-ratio:1;pointer-events:none;
  background:radial-gradient(circle,#efffffcc 0%,color-mix(in srgb,var(--fusion-glow) 76%,transparent) 12%,transparent 59%);opacity:0;
+}
+.fusion-ring{
+ position:absolute;z-index:3;width:var(--game-card-width);aspect-ratio:1;border:2px solid var(--fusion-glow);
+ border-radius:50%;opacity:0;pointer-events:none;box-shadow:0 0 16px color-mix(in srgb,var(--fusion-glow) 45%,transparent);
+}
+.fusion-double .fusion-ring:after{
+ content:"";position:absolute;inset:10%;border:1px solid var(--fusion-warm);border-radius:inherit;
 }
 .fusion-shards{position:absolute;inset:0;z-index:3;pointer-events:none}
 .fusion-shards>i{
@@ -80,36 +89,41 @@ body:has(>.fusion-show){overflow:hidden}
 .fusion-revealed .fusion-feed,.fusion-revealed .fusion-seam{display:none}
 .fusion-revealed .fusion-prize{opacity:1;animation:fuse-prize .78s cubic-bezier(.17,.75,.28,1) both}
 .fusion-revealed .fusion-impact{animation:fuse-impact .65s ease-out both}
+.fusion-revealed .fusion-ring{animation:fuse-ring .67s ease-out both}
 .fusion-revealed .fusion-shards>i{animation:fuse-shard .71s cubic-bezier(.11,.55,.24,1) var(--spark-d) both}
 .fusion-revealed .fusion-port i{box-shadow:0 0 20px color-mix(in srgb,var(--fusion-rim) 15%,transparent)}
 .fusion-promoted.fusion-revealed .fusion-title{background:linear-gradient(90deg,transparent,#9b65332c,transparent)}
-.fusion-holo.fusion-revealed .fusion-title{background:linear-gradient(115deg,#f992c218,transparent,#9cece021,#a3a1f21c)}
+.fusion-holo.fusion-revealed:not(.fusion-promoted) .fusion-title{background:linear-gradient(115deg,#f992c218,transparent,#9cece021,#a3a1f21c)}
 .fusion-holo.fusion-revealed .fusion-shards>i:nth-child(4n+1){background:#ffade8}.fusion-holo.fusion-revealed .fusion-shards>i:nth-child(4n+2){background:#93f4d6}
 .fusion-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px clamp(12px,3vw,24px);border-top:1px solid #8bb7b22b;min-height:58px}
 .fusion-receipt{min-width:0;display:flex;gap:9px 14px;align-items:center;flex-wrap:wrap}
 .fusion-result-name{font:750 clamp(16px,2.5vw,23px)/1.1 Cond,sans-serif;overflow-wrap:anywhere}
 .fusion-gem-receipt{display:none;align-items:center;gap:5px;white-space:nowrap;color:#a2ecff;font-size:14px}
 .fusion-revealed .fusion-gem-receipt{display:inline-flex}.fusion-gem-receipt img{width:20px;height:20px;object-fit:contain}
+.fusion-promotion-receipt{color:var(--fusion-glow);font-size:14px;font-weight:700}
+.fusion-promotion-receipt:empty,.fusion-result-name:empty{display:none}
 .fusion-next{flex:none}.fusion-next:focus-visible{outline:2px solid #eafdf7;outline-offset:3px}
 .fusion-skipped .fusion-prize{animation:none}
-.fusion-skipped .fusion-impact,.fusion-skipped .fusion-shards{display:none}
+.fusion-skipped .fusion-impact,.fusion-skipped .fusion-ring,.fusion-skipped .fusion-shards{display:none}
 
 @keyframes fuse-feed{
- 0%{opacity:0;transform:translate3d(calc(var(--dir)*39%),16%,-104px) rotateY(calc(var(--dir)*-45deg)) rotateZ(calc(var(--dir)*3deg)) scale(.82)}
- 22%{opacity:1;transform:translate3d(calc(var(--dir)*69%),1%,0) rotateY(calc(var(--dir)*-13deg)) rotateZ(calc(var(--dir)*8deg)) scale(1)}
- 51%{opacity:1;transform:translate3d(calc(var(--dir)*79%),0,18px) rotateY(calc(var(--dir)*-9deg)) rotateZ(calc(var(--dir)*10deg)) scale(1.025)}
- 65%{opacity:1;transform:translate3d(calc(var(--dir)*82%),1%,14px) rotateY(calc(var(--dir)*-19deg)) rotateZ(calc(var(--dir)*12deg)) scale(.99)}
- 88%{opacity:1;transform:translate3d(calc(var(--dir)*9%),0,-10px) rotateY(calc(var(--dir)*-72deg)) rotateZ(calc(var(--dir)*-6deg)) scale(.88)}
- 100%{opacity:0;transform:translate3d(0,0,-20px) rotateY(calc(var(--dir)*-86deg)) scale(.7)}
+ 0%{opacity:0;transform:translate3d(calc(var(--dir)*86%),12%,-72px) rotateY(calc(var(--dir)*-28deg)) rotateZ(calc(var(--dir)*5deg)) scale(.82)}
+ 23%{opacity:1;transform:translate3d(calc(var(--dir)*65%),0,0) rotateY(calc(var(--dir)*-10deg)) rotateZ(calc(var(--dir)*5deg)) scale(.96)}
+ 52%{opacity:1;transform:translate3d(calc(var(--dir)*59%),-1%,0) rotateY(calc(var(--dir)*-6deg)) rotateZ(calc(var(--dir)*2deg)) scale(.98)}
+ 70%{opacity:1;transform:translate3d(calc(var(--dir)*67%),0,0) rotateY(calc(var(--dir)*-12deg)) rotateZ(calc(var(--dir)*5deg)) scale(.95)}
+ 88%{opacity:1;transform:translate3d(calc(var(--dir)*14%),0,0) rotateY(calc(var(--dir)*-59deg)) rotateZ(calc(var(--dir)*2deg)) scale(.9)}
+ 100%{opacity:0;transform:translate3d(0,0,-12px) rotateY(calc(var(--dir)*-84deg)) scale(.75)}
 }
 @keyframes fuse-seam{0%,37%{opacity:0;transform:scaleX(.3)}67%{opacity:.57;transform:scaleX(.9)}87%{opacity:1;transform:scaleX(.21) scaleY(2)}100%{opacity:.18;transform:scaleX(.09) scaleY(7)}}
+@keyframes fuse-port{0%{opacity:.68;transform:scale(1)}55%{opacity:1;transform:scale(.8)}100%{opacity:.76;transform:scale(.96)}}
 @keyframes fuse-prize{
  0%{opacity:0;transform:translate3d(0,4%,-50px) rotateY(-82deg) rotateZ(-5deg) scale(.73)}
- 34%{opacity:1;transform:translate3d(0,-4%,24px) rotateY(17deg) rotateZ(1.8deg) scale(1.05)}
+ 34%{opacity:1;transform:translate3d(0,-2%,3px) rotateY(13deg) rotateZ(1.5deg) scale(1.02)}
  66%{transform:translate3d(0,1%,2px) rotateY(-5deg) rotateZ(-.7deg) scale(.99)}
  100%{opacity:1;transform:translateZ(0)}
 }
-@keyframes fuse-impact{0%{opacity:.68;transform:scale(.15)}30%{opacity:.9;transform:scale(1.12)}100%{opacity:0;transform:scale(2)}}
+@keyframes fuse-impact{0%{opacity:.54;transform:scale(.32)}30%{opacity:.72;transform:scale(1.12)}100%{opacity:0;transform:scale(1.85)}}
+@keyframes fuse-ring{0%{opacity:.92;transform:scale(.54)}100%{opacity:0;transform:scale(2.3)}}
 @keyframes fuse-shard{
  0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--spark-r)) scale(.3)}
  10%{opacity:1}
@@ -122,6 +136,6 @@ body:has(>.fusion-show){overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){
  .fusion-show *,.fusion-show :before,.fusion-show :after{animation:none!important;transition:none!important}
- .fusion-show .fusion-feed,.fusion-show .fusion-impact,.fusion-show .fusion-shards{display:none}
+ .fusion-show .fusion-feed,.fusion-show .fusion-impact,.fusion-show .fusion-ring,.fusion-show .fusion-shards{display:none}
  .fusion-pair-left,.fusion-pair-right{transform:none}
 }

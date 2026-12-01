@@ -1,5 +1,5 @@
 import {addCardXP,cardGrowth,cardLevelCap,xpAt,feedXP,spareCopies} from './card-growth.js';
-import {pickExtreme,extremeOdds,compareMergeStrength,mergeRewardTenths,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
+import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
 import {spendCardSerials} from './card-serials.js';
@@ -359,7 +359,7 @@ export function mergeBlocked(card,w,now=Date.now()){
 }
 export const strongestMergeFirst=(a,b)=>compareMergeStrength(a.row,b.row,cardCategories);
 
-function fusePair(w,source,dest,promoted,now,mintSerial){
+function fusePair(w,source,dest,promotionSteps,now,mintSerial){
  const first=finishAt(source,0),finish=finishAt(source,1);
  if(first===finish)spendCardSerials(source,finish,2);
  else{
@@ -386,7 +386,8 @@ function fusePair(w,source,dest,promoted,now,mintSerial){
   for(const k of ['spike','saw','endurance','xp'])progress[k]=Math.max(progress[k]||0,w.training[source.id][k]||0);
   w.training[dest.id]=progress;delete w.training[source.id];w.trainingRevision=(w.trainingRevision||0)+1;
  }
- return {from:source.row[1],source:source.row,row:dest.row,finish,holo:finish==='holo',promoted,serial:mintSerial?.(dest,finish)};
+ return {from:source.row[1],source:source.row,row:dest.row,finish,holo:finish==='holo',
+  promoted:promotionSteps>0,promotionSteps,serial:mintSerial?.(dest,finish)};
 }
 
 export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},random=randomBelow,now=Date.now(),mintSerial){
@@ -409,17 +410,20 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
   }
   queue.splice(lo,0,card);queued.add(card.id);
  }
- let count=0,earnedTenths=0,promotions=0,best=null,preview;
+ let count=0,earnedTenths=0,promotions=0,doublePromotions=0,best=null,preview;
  while(queue.length&&(!selected||count<pairs)){
   const source=queue.pop();queued.delete(source.id);
   const tier=difficulties.indexOf(source.row[6]),routes=plan(source.row);
-  const promoted=routes.next.length>0&&random(100)<5,choices=promoted?routes.next:routes.near;
+  const {one,two}=mergeOdds(routes),roll=one||two?random(mergeRollTickets):mergeRollTickets;
+  const promotionSteps=roll<two?2:roll<two+one?1:0;
+  const choices=promotionSteps===2?routes.twoAhead:promotionSteps===1?routes.next:routes.near;
   const row=choices[random(choices.length)],dest=collection.get(row[0])||{id:row[0],row,copies:0,holoCopies:0};
   collection.set(dest.id,dest);
   const input={row:source.row,copies:source.copies,holoCopies:source.holoCopies,antimatterCopies:source.antimatterCopies};
-  const result=fusePair(w,source,dest,promoted,now,mintSerial);
+  const result=fusePair(w,source,dest,promotionSteps,now,mintSerial);
   changed.set(source.id,source);changed.set(dest.id,dest);
-  count++;earnedTenths+=mergeRewardTenths(tier,routes.position||source.row[10]);promotions+=Number(promoted);
+  count++;earnedTenths+=mergeRewardTenths(tier,routes.position||source.row[10]);
+  promotions+=Number(result.promoted);doublePromotions+=Number(promotionSteps===2);
   const key=row[0]+':'+result.finish,receipt=outcomes.get(key);
   if(receipt)receipt.count++;
   else outcomes.set(key,{row,finish:result.finish,holo:result.holo,count:1});
@@ -435,6 +439,6 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
  const foilCount=produced.reduce((sum,item)=>sum+(item.finish!=='standard'?item.count:0),0);
  const highlights=produced.sort((a,b)=>strongestMergeFirst(a,b)||finishOrder[b.finish]-finishOrder[a.finish]).slice(0,12);
  w.gems=(gemTenths(w.gems)+earnedTenths)/10;
- w.lastMerge={...best,gems:earnedTenths/10,count,promotions,foilCount,highlights};
+ w.lastMerge={...best,gems:earnedTenths/10,count,promotions,doublePromotions,foilCount,highlights};
  return {changed,preview};
 }

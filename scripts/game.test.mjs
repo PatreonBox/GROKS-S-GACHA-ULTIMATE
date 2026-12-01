@@ -28,7 +28,7 @@ import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
-import {extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeRewardTenths} from '../web/card-economy.js';
+import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
 import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineNextMachine,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
@@ -164,7 +164,7 @@ test('merges pay the source difficulty and current Extreme Demon rank in both mo
  const plan=card=>card===row?{near:[near],next:[promotion]}:{near:[],next:[]};
  for(const args of [{},{id:101,expectedCopies:4,pairs:2}]){
   const wallet={gems:7.5},cards=[{id:101,row,copies:4}];
-  fuseCollection(wallet,cards,plan,args,max=>max===100?99:0);
+  fuseCollection(wallet,cards,plan,args,max=>max===1000?999:0);
   assert.equal(wallet.gems,7.9);
   assert.equal(wallet.lastMerge.gems,.4);
   assert.equal(wallet.lastMerge.count,2);
@@ -189,6 +189,47 @@ test('merges pay the source difficulty and current Extreme Demon rank in both mo
  fuseCollection(wallet,[{id:106,row:oldRank,copies:2}],card=>card===oldRank?{near:[stronger],next:[],position:8}:{near:[],next:[]});
  assert.equal(wallet.lastMerge.gems,3);
  assert.equal(wallet.gems,10.7);
+});
+
+test('merges keep the one-tier chance separate from the two-tier chance',()=>{
+ const byTier=difficulties.map(()=>[]);
+ const card=(id,tier,stars,rank=0)=>{
+  const row=[id,'Card '+id,null,null,null,null,difficulties[tier],stars,'Long',null,rank];
+  byTier[tier].push(row);
+  return row;
+ };
+ const easy=card(201,1,2),otherEasy=card(202,1,2),normal=card(203,2,3),hard=card(204,3,4);
+ const insaneDemon=card(205,9,10);
+ card(206,9,10);
+ const extreme=card(207,10,10,12),betterExtreme=card(208,10,10,9);
+ const plan=createMergePlanner(byTier,difficulties);
+ assert.deepEqual(mergeOdds(plan(easy)),{same:942,one:50,two:8});
+ assert.deepEqual(mergeOdds(plan(insaneDemon)),{same:950,one:50,two:0});
+ assert.deepEqual(mergeOdds(plan(extreme)),{same:1000,one:0,two:0});
+ for(const [roll,steps,expected] of [[0,2,hard],[7,2,hard],[8,1,normal],[57,1,normal],[58,0,otherEasy],[999,0,otherEasy]]){
+  const wallet={gems:0},source={id:easy[0],row:easy,copies:2,holoCopies:1};
+  const {changed}=fuseCollection(wallet,[source],plan,{id:source.id,expectedCopies:2,pairs:1},max=>max===1000?roll:0);
+  assert.equal(wallet.lastMerge.row,expected);
+  assert.equal(wallet.lastMerge.promoted,steps>0);
+  assert.equal(wallet.lastMerge.promotionSteps,steps);
+  assert.equal(wallet.lastMerge.promotions,Number(steps>0));
+  assert.equal(wallet.lastMerge.doublePromotions,Number(steps===2));
+  assert.equal(changed.get(expected[0]).holoCopies,1);
+  assert.equal(wallet.gems,.1);
+ }
+ for(const [roll,steps] of [[0,1],[49,1],[50,0]]){
+  const wallet={gems:0};
+  fuseCollection(wallet,[{id:insaneDemon[0],row:insaneDemon,copies:2}],plan,{},max=>max===1000?roll:0);
+  assert.equal(wallet.lastMerge.promotionSteps,steps);
+ }
+ const wallet={gems:0};
+ const {changed}=fuseCollection(wallet,[{id:easy[0],row:easy,copies:2},{id:extreme[0],row:extreme,copies:2}],plan,{},()=>0);
+ assert.equal(wallet.lastMerge.row,betterExtreme);
+ assert.equal(wallet.lastMerge.promoted,false);
+ assert.equal(wallet.lastMerge.promotionSteps,0);
+ assert.equal(wallet.lastMerge.promotions,1);
+ assert.equal(wallet.lastMerge.doublePromotions,1);
+ assert.equal(changed.get(hard[0]).copies,1);
 });
 
 test('authorized legacy migration keeps existing progress and commits once across retries',async()=>{

@@ -22,8 +22,7 @@ export function commandReward(action,args,result,wallet,before) {
   case 'kingdom.computer.collect': stars=result?.earned>0;break;
   case 'kingdom.gem-mine.collect': gems=result?.earned>0;break;
   case 'card.claim':
-  case 'card.merge':
-   gems=(action==='card.claim'?result?.gems:wallet.lastMerge?.gems)>0;
+   gems=result?.gems>0;
    xp=wallet.playerXp>before.playerXp;
    break;
   case 'mine.code': coins=result?.amount||0;break;

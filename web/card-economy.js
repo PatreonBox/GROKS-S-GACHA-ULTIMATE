@@ -89,6 +89,11 @@ const extremeMergeRewards=[30,26,22,18,14];
 export function mergeRewardTenths(tier,rank){
  return tier===10?extremeMergeRewards[bandFor(rank>0?rank:Infinity)]:mergeRewards[tier]??0;
 }
+export const mergeRollTickets=1000;
+export function mergeOdds({next,twoAhead}){
+ const one=next.length?50:0,two=twoAhead?.length?8:0;
+ return {same:mergeRollTickets-one-two,one,two};
+}
 const duration={Tiny:0,Short:1,Medium:2,Long:3,XL:4,Platformer:2};
 // Listed placements take priority. Untied community ratings follow, then a stable game order.
 export function compareChallenge(a,b){
@@ -128,11 +133,11 @@ export function createMergePlanner(pools,diffs){
  return row=>{
   if(cache.has(row[0]))return cache.get(row[0]);
   const tier=diffs.indexOf(row[6]),place=positions.get(row[0]);
-  if(tier<0||!place)return {near:[],next:[],position:0};
+  if(tier<0||!place)return {near:[],next:[],twoAhead:[],position:0};
   const {group,index}=place,rank=group[index][10];
   const near=tier===10?Array.from({length:5},(_,i)=>ranks.get(rank-5+i)||[]).flat()
    :group.slice(Math.max(0,index-5),index);
-  const routes={near,next:promotions[tier+1]||[],position:tier===10?rank:index+1,total:group.length};
+  const routes={near,next:promotions[tier+1]||[],twoAhead:promotions[tier+2]||[],position:tier===10?rank:index+1,total:group.length};
   cache.set(row[0],routes);
   return routes;
  };

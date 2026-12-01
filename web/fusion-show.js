@@ -1,4 +1,5 @@
-const mergeDuration=1320;
+const combineAt=1000;
+const mergeDuration=1430;
 let activeShow=null;
 
 export const formatMergeGems=amount=>amount>0?'+'+amount.toLocaleString('en-US')+' '+(amount===1?'gem':'gems'):'No gems earned';
@@ -41,25 +42,27 @@ const glitter=Array.from({length:16},(_,i)=>{
  return '<i style="--spark-x:'+x.toFixed(3)+';--spark-y:'+y.toFixed(3)+';--spark-d:'+(i%4)*24+'ms;--spark-r:'+(i*57)+'deg"></i>';
 }).join('');
 
-export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promoted,finish='standard',gems,count=1,sound,onReward}){
+export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSteps=0,celebrationSteps=promotionSteps,promotions=0,doublePromotions=0,finish='standard',gems,count=1,sound,onReward}){
  activeShow?.close();
  const route=location.href,previousFocus=document.activeElement;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const root=document.createElement('section');
- root.className='fusion-show'+(promoted?' fusion-promoted':'')+(finish==='standard'?'':' fusion-'+finish);
+ root.className='fusion-show'+(celebrationSteps?' fusion-promoted':'')+(celebrationSteps===2?' fusion-double':'')+(finish==='standard'?'':' fusion-'+finish);
+ root.style.setProperty('--fusion-duration',mergeDuration+'ms');
  root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Card merge');
  root.innerHTML='<div class="fusion-cabinet"><div class="fusion-title"><h2>Merging cards</h2></div>'+
   '<div class="fusion-theatre" aria-hidden="true"><div class="fusion-floor"></div>'+
   '<div class="fusion-port"><i></i><i></i><i></i></div><div class="fusion-seam"></div>'+
   '<div class="fusion-feed fusion-feed-left">'+cardPrint(leftHTML)+'</div>'+
   '<div class="fusion-feed fusion-feed-right">'+cardPrint(rightHTML)+'</div>'+
-  '<div class="fusion-impact"></div><div class="fusion-shards">'+glitter+'</div>'+
+  '<div class="fusion-impact"></div><div class="fusion-ring"></div><div class="fusion-shards">'+glitter+'</div>'+
   '<div class="fusion-prize">'+cardPrint(resultHTML)+'</div></div>'+
   '<div class="fusion-footer"><div class="fusion-receipt" aria-live="polite" aria-atomic="true"><strong class="fusion-result-name"></strong>'+
-  '<span class="fusion-gem-receipt"><img src="/assets/packs/gem.png" alt=""><b></b></span></div>'+
+  '<span class="fusion-gem-receipt"><img src="/assets/packs/gem.png" alt=""><b></b></span><span class="fusion-promotion-receipt"></span></div>'+
   '<button class="outline fusion-next" type="button">Skip animation</button></div></div>';
  const title=root.querySelector('h2'),action=root.querySelector('.fusion-next');
  const label=root.querySelector('.fusion-result-name'),reward=root.querySelector('.fusion-gem-receipt');
+ const promotionReceipt=root.querySelector('.fusion-promotion-receipt');
  reward.querySelector('b').textContent=formatMergeGems(gems);
  const timers=new Set();
  let closed=false,revealed=false,resolve;
@@ -74,10 +77,14 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promoted,fi
   revealed=true;cancelTimers();
   root.classList.toggle('fusion-skipped',skip||reduce);
   root.classList.add('fusion-revealed');
-  title.textContent=count>1?count.toLocaleString('en-US')+' pairs merged':promoted?'Difficulty promoted':finish==='antimatter'?'Antimatter fusion':finish==='holo'?'Holo fusion':'Merge complete';
+  title.textContent=count>1?count.toLocaleString('en-US')+' pairs merged':promotionSteps===2?'Two-tier promotion':promotionSteps?'Difficulty promoted':finish==='antimatter'?'Antimatter fusion':finish==='holo'?'Holo fusion':'Merge complete';
+  if(count>1&&promotions){
+   promotionReceipt.textContent=promotions.toLocaleString('en-US')+(promotions===1?' promotion':' promotions')+
+    (doublePromotions?' · '+doublePromotions.toLocaleString('en-US')+' by two tiers':'');
+  }
   label.textContent=count>1?'Best result · '+resultName:resultName;
   action.textContent='Continue';action.className='primary fusion-next';
-  sound?.play(promoted||finish!=='standard'?'elite':'results',{level:.6,rate:promoted?1.04:1});
+  sound?.playMergeEffect?.(celebrationSteps?'wow':'success',()=>!closed&&location.href===route);
   onReward?.(reward);
  }
  function close(){
@@ -101,10 +108,16 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promoted,fi
  document.body.append(root);watchCovers(root);action.focus({preventScroll:true});
  document.addEventListener('focusin',keepFocus);
  activeShow={done,close};
+ sound?.prepareMergeAudio?.();
  if(reduce)delay(()=>reveal(true),0);
  else{
-  sound?.play('stack',{level:.6});
-  delay(()=>sound?.play('sweep',{level:.62,rate:.9}),710);
+  const stillMerging=()=>!closed&&!revealed&&location.href===route;
+  sound?.playMergeEffect?.('take',stillMerging);
+  delay(()=>{
+   if(!stillMerging())return;
+   root.classList.add('fusion-combining');
+   sound?.playMergeEffect?.('combine',stillMerging);
+  },combineAt);
   delay(()=>reveal(),mergeDuration);
  }
  return activeShow;

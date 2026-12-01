@@ -222,11 +222,16 @@
 .game-card .game-card-copy>.pvp-loan {color:#a8d8e9;font-size:clamp(8px,7cqw,11px)}
 .result-card-grid .level-card.game-card {border-width:1px}
 
-.card-gallery,.result-card-grid,.vault-grid {
+.card-gallery {
+ display:flex;
+ flex-wrap:wrap;
+ justify-content:center;
+ gap:var(--game-card-gap);
+}
+.result-card-grid,.vault-grid {
  grid-template-columns:repeat(auto-fill,var(--game-card-width));
  gap:var(--game-card-gap);
 }
-.card-gallery {justify-content:start}
 .result-card-grid {justify-content:space-between}
 .hand-grid>.game-card {flex:0 0 var(--game-card-width);max-width:none}
 .battle-content .squad-grid,.pvp-panel .pvp-grid {

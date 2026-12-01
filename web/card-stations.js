@@ -2,7 +2,7 @@ import {ratingLabel} from './icons.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishAt,finishClass,finishLabels,savedFinish} from './card-finishes.js';
 import {difficulties,readIndex,pool,claimIndex,claimAllIndex,mergeDuplicates,mergeBlocked,strongestMergeFirst} from './pack-engine.js';
-import {levelRewardTenths,extremeTable,mergeRoutes,mergeRewardTenths} from './card-economy.js';
+import {levelRewardTenths,extremeTable,mergeOdds,mergeRollTickets,mergeRoutes,mergeRewardTenths} from './card-economy.js';
 
 import {rewardOrigin} from './reward-flight.js';
 import {formatMergeGems,fusionPairHTML,playFusion} from './fusion-show.js';
@@ -14,6 +14,16 @@ export const indexClaimLabel=count=>count.toLocaleString('en-US')+' '+(count===1
 export function indexClaimBadge(count){
  return '<span class="index-claim-pill" title="'+indexClaimLabel(count)+'" aria-hidden="true">'+
   '<img src="/assets/packs/gem.png" alt=""><strong>'+(count>99?'99+':count)+'</strong></span>';
+}
+
+const mergePercent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1});
+function mergeOddsText(tier,stars,routes){
+ if(tier===10)return 'One to five AREDL places higher.';
+ const {same,one,two}=mergeOdds(routes);
+ const percent=tickets=>mergePercent.format(tickets/mergeRollTickets);
+ return [percent(same)+' same '+(tier<6?stars+'-star group':'difficulty'),
+  one&&percent(one)+' to '+difficulties[tier+1],
+  two&&percent(two)+' to '+difficulties[tier+2]].filter(Boolean).join(' · ')+'.';
 }
 
 export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,openLevel,announce}){
@@ -32,6 +42,7 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
 
  function body(){return document.getElementById('arcBody')}
  async function show(view,w){
+  if(view==='merge'&&current!==view)sound?.prepareMergeAudio?.();
   current=view;wallet=w;const token=++revision;if(!['index','merge','vault'].includes(view))return;
   const area=body();if(!area)return;
   if(!area.firstElementChild)area.innerHTML=loadingMarkup('Loading cards…');
@@ -90,14 +101,18 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
      const bulk=el.dataset.fuse==='confirm',source=own.get(selected);
      if(bulk)el.closest('dialog').close();
      const options=bulk?{}:{id:source.id,expectedCopies:source.copies,pairs:pairCount};
+     sound?.prepareMergeAudio?.();
      const {wallet:w,preview}=await mergeDuplicates(options),result=w.lastMerge;
      const [leftHTML,rightHTML]=pairCards(preview);
      wallet=w;pairCount=1;
      if(stamp===visit)ticket=rewards.reserve('gems',result.gems);
      applyWallet(w);
      if(ticket){
+      const promotionSteps=result.promotionSteps??Number(Boolean(result.promoted));
+      const celebrationSteps=result.doublePromotions?2:result.promotions?1:promotionSteps;
       const scene=playFusion({leftHTML,rightHTML,resultHTML:card(result.row,{deal:true,finish:savedFinish(result),serial:result.serial}),resultName:result.row[1],
-       promoted:result.promoted,finish:savedFinish(result),gems:result.gems,count:result.count,sound,
+       promotionSteps,celebrationSteps,promotions:result.promotions,doublePromotions:result.doublePromotions,
+       finish:savedFinish(result),gems:result.gems,count:result.count,sound,
        onReward:anchor=>{if(visit===stamp)rewards.launch(ticket,anchor,{front:true});else rewards.settle(ticket)}
       });
       fusion=scene;await scene.done;if(fusion===scene)fusion=null;
@@ -179,12 +194,15 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
   if(!previous)return '';
   const count=previous.count||1,highlight=previous.highlights||[],finish=savedFinish(previous);
   const rarity=cardRarity(previous.row),rank=displayCardRank(previous.row);
+  const promotionSteps=previous.promotionSteps??Number(Boolean(previous.promoted));
   return '<section class="merge-result '+finishClass(finish)+'" data-card-rarity="'+rarity.id+'"><small>'+
    (count>1?count.toLocaleString('en-US')+' PAIRS MERGED':'LAST MERGE')+'</small><h3>'+enc(previous.row[1])+'</h3>'+
    '<p>'+enc(previous.from)+' → '+enc(previous.row[1])+' · '+enc(previous.row[6])+
-   (rank?' #'+rank:'')+(finish==='standard'?'':' · '+finishLabels[finish])+'</p>'+rarityBadge(rarity)+serialBadge(previous.serial)+
+   (rank?' #'+rank:'')+(promotionSteps?' · '+promotionSteps+'-tier upgrade':'')+
+   (finish==='standard'?'':' · '+finishLabels[finish])+'</p>'+rarityBadge(rarity)+serialBadge(previous.serial)+
    '<strong class="merge-gems">'+gem+formatMergeGems(previous.gems)+'</strong>'+
-   (count>1?'<details><summary>Best results'+(previous.promotions?' · '+previous.promotions+' promoted':'')+'</summary><ul>'+
+   (count>1?'<details><summary>Best results'+(previous.promotions?' · '+previous.promotions+' promoted':'')+
+    (previous.doublePromotions?' · '+previous.doublePromotions+' two-tier':'')+'</summary><ul>'+
     highlight.map(item=>'<li>'+faceIcon(item.row[6])+'<span>'+enc(item.row[1])+(savedFinish(item)==='standard'?'':' · '+finishLabels[savedFinish(item)])+'</span>'+rarityBadge(cardRarity(item.row))+'<b>×'+item.count+'</b></li>').join('')+'</ul></details>':'')+'</section>';
  }
  function merge(){
@@ -200,14 +218,14 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
   const rank=r.position||c.row[10],payout=mergeRewardTenths(t,rank);
   pairCount=Math.max(1,Math.min(available,pairCount||1));
   const blocked=lock||!r.near.length||busy;
-  const promos=t===10?'One to five AREDL places higher.':'95% same '+(t<6?c.row[7]+'-star group':'difficulty')+' · 5% promotion to '+difficulties[t+1]+'.';
+  const odds=r.near.length?'<p>'+mergeOddsText(t,c.row[7],r)+'</p>':'';
   const bulk='<div class="merge-bulk"><span><b>'+total.toLocaleString('en-US')+'</b> '+(total===1?'pair':'pairs')+' ready · strongest first</span>'+
    '<button type="button" class="outline" data-fuse="all" '+(total&&!busy?'':'disabled')+'>Merge all</button></div>'+
    '<dialog class="merge-confirm"><h3>Merge all eligible pairs?</h3><p>Fuses the strongest cards first, including new pairs created during the merge. Each fusion uses two copies. Standard copies are used first, then Holo, then Antimatter.</p>'+
    '<form method="dialog"><button class="outline" value="cancel">Cancel</button><button type="button" class="primary" data-fuse="confirm">Merge all pairs</button></form></dialog>';
   return header+bulk+'<section class="merge-rig"><label>Duplicate cards <select id="mergeSource">'+duplicates.map(x=>'<option value="'+x.id+'" '+(x.id===c.id?'selected':'')+'>'+enc(x.row[1])+' ×'+x.copies+'</option>').join('')+'</select></label>'+
    fusionPairHTML(...pairCards(c))+'<div class="fusion-info"><div><h3>'+enc(c.row[1])+'</h3><p>'+enc(c.row[6])+' · '+
-   (t===10?'AREDL #'+rank:ratingLabel(c.row[7],c.row[8]==='Platformer')+' · merge position #'+r.position)+' · '+c.copies+' copies</p></div></div><p>'+promos+'</p><p class="merge-note">'+
+   (t===10?'AREDL #'+rank:ratingLabel(c.row[7],c.row[8]==='Platformer')+' · merge position #'+r.position)+' · '+c.copies+' copies</p></div></div>'+odds+'<p class="merge-note">'+
    (r.near.length?'Possible upgrades include '+r.near.slice(-3).reverse().map(a=>enc(a[1])).join(', ')+'.':'This is the highest card in its group.')+'</p><p>'+gem+' '+gems(payout)+
    ' '+(payout===10?'gem':'gems')+' per pair. Fusing keeps the rarest finish used.</p>'+
    '<div class="merge-quantity"><label for="fuseCount">Pairs <input id="fuseCount" type="number" inputmode="numeric" min="1" max="'+available+'" step="1" value="'+pairCount+'" required '+(blocked?'disabled':'')+'></label>'+

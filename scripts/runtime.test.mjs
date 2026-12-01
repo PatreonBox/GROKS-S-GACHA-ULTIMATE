@@ -524,8 +524,18 @@ test('Coin payouts use the pickup cue even when they include XP or keys',()=>{
  assert.equal(commandReward('kingdom.collect',{}, {earned:0},kingdom,beforeReward(kingdom)),undefined);
 });
 
+test('Card fusion owns the merge sound and preserves achievement key cues',()=>{
+ const wallet={achievementKeysPaid:3,playerXp:50},before=beforeReward(wallet);
+ wallet.playerXp+=3;
+ wallet.lastMerge={gems:1.2};
+ assert.equal(commandReward('card.merge',{},undefined,wallet,before),undefined);
+ assert.deepEqual(commandReward('card.claim',{}, {gems:1.2},wallet,before),{bonus:true,keys:false});
+ wallet.achievementKeysPaid++;
+ assert.deepEqual(commandReward('card.merge',{},undefined,wallet,before),{bonus:false,keys:true});
+});
+
 test('Reward sounds and Gacha upgrade icons survive the production asset build',async()=>{
- for(const name of ['bonus-sound-effect.mp3','coin-collect.mp3','quit-sound-effect.mp3','unlocked-sfx.mp3','shards-sfx.mp3','gacha-luck.webp','extra-card.webp']){
+ for(const name of ['bonus-sound-effect.mp3','coin-collect.mp3','quit-sound-effect.mp3','unlocked-sfx.mp3','shards-sfx.mp3','merge-take.mp3','merge-combine.mp3','merge-success.mp3','merge-wow.mp3','gacha-luck.webp','extra-card.webp']){
   const path='/reward-media/'+name,response=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(response.status,200,name);
   assert.equal(response.headers.get('content-type'),name.endsWith('.mp3')?'audio/mpeg':'image/webp');
