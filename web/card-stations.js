@@ -1,13 +1,10 @@
 import {ratingLabel} from './icons.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
-import {finishAt,finishClass,finishLabels,savedFinish} from './card-finishes.js';
-import {difficulties,readIndex,pool,claimIndex,claimAllIndex,mergeDuplicates,mergeBlocked,strongestMergeFirst} from './pack-engine.js';
-import {levelRewardTenths,extremeTable,mergeOdds,mergeRollTickets,mergeRoutes,mergeRewardTenths} from './card-economy.js';
+import {difficulties,readIndex,pool,claimIndex,claimAllIndex} from './pack-engine.js';
+import {levelRewardTenths,extremeTable} from './card-economy.js';
 
 import {rewardOrigin} from './reward-flight.js';
-import {formatMergeGems,fusionPairHTML,playFusion} from './fusion-show.js';
-import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
-import {serialBadge} from './card-serials.js';
+import {cardRarity,rarityBadge} from './card-rarity.js';
 import {loadingMarkup} from './loading.js';
 
 export const indexClaimLabel=count=>count.toLocaleString('en-US')+' '+(count===1?'gem reward':'gem rewards')+' to claim';
@@ -16,34 +13,19 @@ export function indexClaimBadge(count){
   '<img src="/assets/packs/gem.png" alt=""><strong>'+(count>99?'99+':count)+'</strong></span>';
 }
 
-const mergePercent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1});
-function mergeOddsText(tier,stars,routes){
- if(tier===10)return 'One to five AREDL places higher.';
- const {same,one,two}=mergeOdds(routes);
- const percent=tickets=>mergePercent.format(tickets/mergeRollTickets);
- return [percent(same)+' same '+(tier<6?stars+'-star group':'difficulty'),
-  one&&percent(one)+' to '+difficulties[tier+1],
-  two&&percent(two)+' to '+difficulties[tier+2]].filter(Boolean).join(' · ')+'.';
-}
-
-export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,openLevel,announce}){
- let current=null,all=[],pools=[],wallet=null,revision=0,category=0,filter='',status='all',page=0,selected=0,busy=false;
+export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,openLevel,announce}){
+ let current=null,all=[],pools=[],wallet=null,revision=0,category=0,filter='',status='all',page=0,busy=false;
  const own=new Map();
- let visit=0,fusion=null,pairCount=1;
+ let visit=0;
  const gems=n=>(n/10).toLocaleString('en-US',{maximumFractionDigits:1});
  function valueFor(t,row){return levelRewardTenths(t,row[10],t===10?extremeTable(pools[t]).last:0)}
  function pending(t){
   const rows=t===impossibleTier?all.filter(c=>c.row[6]===impossibleCategory).map(c=>c.row):pools[t];
   return rows.filter(row=>{const c=own.get(row[0]);return c&&c.indexReward===undefined&&valueFor(t,row)>0});
  }
- function pairCards(c){
-  return [card(c.row,{deal:true,finish:finishAt(c,0)}),card(c.row,{deal:true,finish:finishAt(c,1)})];
- }
-
  function body(){return document.getElementById('arcBody')}
  async function show(view,w){
-  if(view==='merge'&&current!==view)sound?.prepareMergeAudio?.();
-  current=view;wallet=w;const token=++revision;if(!['index','merge','vault'].includes(view))return;
+  current=view;wallet=w;const token=++revision;if(!['index','vault'].includes(view))return;
   const area=body();if(!area)return;
   if(!area.firstElementChild)area.innerHTML=loadingMarkup('Loading cards…');
   try{
@@ -53,16 +35,11 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
  }
  function render(){
   const area=body();if(!area||!wallet)return;
-  area.innerHTML=current==='vault'?vault():current==='index'?index():merge();
+  area.innerHTML=current==='vault'?vault():index();
   area.oninput=e=>{
    if(e.target.id==='indexTerm'){filter=e.target.value;page=0;area.querySelector('.discovered-list').innerHTML=entries();return}
-   if(e.target.id==='fuseCount'){
-    const input=e.target,button=area.querySelector('[data-fuse="selected"]');
-    pairCount=Number(input.value);button.disabled=busy||!input.checkValidity();
-    button.textContent=pairCount>1?'Fuse '+pairCount+' pairs':'Fuse 2 copies';
-   }
   };
-  area.onchange=e=>{if(e.target.id==='indexShow'){status=e.target.value;page=0;render()}if(e.target.id==='mergeSource'){selected=+e.target.value;pairCount=1;render();area.querySelector('#mergeSource').focus()}};
+  area.onchange=e=>{if(e.target.id==='indexShow'){status=e.target.value;page=0;render()}};
   area.onclick=async e=>{
    const el=e.target.closest('button');if(!el||busy)return;
    if(el.dataset.category!==undefined){category=+el.dataset.category;page=0;render();return}
@@ -75,49 +52,21 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
     if(r)openLevel(r);
     return;
    }
-   if(el.hasAttribute('data-fill-pairs')){
-    const input=area.querySelector('#fuseCount');
-    input.value=input.max;input.dispatchEvent(new Event('input',{bubbles:true}));return;
-   }
-   if(el.dataset.fuse==='all'){area.querySelector('.merge-confirm').showModal();return}
-   if(!el.hasAttribute('data-claim')&&!el.hasAttribute('data-fuse'))return;
-   if(el.dataset.fuse==='selected'&&!area.querySelector('#fuseCount').checkValidity())return;
+   if(!el.hasAttribute('data-claim'))return;
    const mode=current,stamp=visit,origin=rewardOrigin(el);
    busy=true;el.disabled=true;
    let ticket=null;
    try{
-    if(mode!=='merge'){
-     const scope=el.dataset.claim,tier=mode==='vault'?impossibleTier:category;
-     const result=scope==='all'?await claimAllIndex():await claimIndex(tier,
-      scope==='category'?pending(tier).map(r=>r[0]):[Number(scope)]);
-     wallet=result.wallet;
-     if(stamp===visit&&result.count)ticket=rewards.reserve('gems',result.gems);
-     applyWallet(wallet);
-     if(ticket)rewards.launch(ticket,origin);
-     if(stamp===visit)announce(result.count
-      ?'Claimed '+gems(result.gems*10)+' '+(result.gems===1?'gem':'gems')+' from '+result.count.toLocaleString('en-US')+' '+(result.count===1?'level':'levels')
-      :'No gem rewards left to claim.');
-    }else{
-     const bulk=el.dataset.fuse==='confirm',source=own.get(selected);
-     if(bulk)el.closest('dialog').close();
-     const options=bulk?{}:{id:source.id,expectedCopies:source.copies,pairs:pairCount};
-     sound?.prepareMergeAudio?.();
-     const {wallet:w,preview}=await mergeDuplicates(options),result=w.lastMerge;
-     const [leftHTML,rightHTML]=pairCards(preview);
-     wallet=w;pairCount=1;
-     if(stamp===visit)ticket=rewards.reserve('gems',result.gems);
-     applyWallet(w);
-     if(ticket){
-      const promotionSteps=result.promotionSteps??Number(Boolean(result.promoted));
-      const celebrationSteps=result.doublePromotions?2:result.promotions?1:promotionSteps;
-      const scene=playFusion({leftHTML,rightHTML,resultHTML:card(result.row,{deal:true,finish:savedFinish(result),serial:result.serial}),resultName:result.row[1],
-       promotionSteps,celebrationSteps,promotions:result.promotions,doublePromotions:result.doublePromotions,
-       finish:savedFinish(result),gems:result.gems,count:result.count,sound,
-       onReward:anchor=>{if(visit===stamp)rewards.launch(ticket,anchor,{front:true});else rewards.settle(ticket)}
-      });
-      fusion=scene;await scene.done;if(fusion===scene)fusion=null;
-     }
-    }
+    const scope=el.dataset.claim,tier=mode==='vault'?impossibleTier:category;
+    const result=scope==='all'?await claimAllIndex():await claimIndex(tier,
+     scope==='category'?pending(tier).map(r=>r[0]):[Number(scope)]);
+    wallet=result.wallet;
+    if(stamp===visit&&result.count)ticket=rewards.reserve('gems',result.gems);
+    applyWallet(wallet);
+    if(ticket)rewards.launch(ticket,origin);
+    if(stamp===visit)announce(result.count
+     ?'Claimed '+gems(result.gems*10)+' '+(result.gems===1?'gem':'gems')+' from '+result.count.toLocaleString('en-US')+' '+(result.count===1?'level':'levels')
+     :'No gem rewards left to claim.');
    }catch(e){if(ticket)rewards.settle(ticket);announce(e.message)}
    finally{busy=false;if(current===mode)await show(mode,wallet)}
   };
@@ -190,47 +139,5 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,op
      (c.indexReward===undefined?'<button class="level-claim" data-claim="'+c.id+'" aria-label="Claim '+reward+' gems for '+enc(c.row[1])+'">'+gem+'Claim '+reward+'</button>':'<div class="vault-paid">'+gem+gems(c.indexReward*10)+' claimed</div>')+'</article>';
    }).join('')+'</div></section>';
  }
- function mergeReceipt(previous){
-  if(!previous)return '';
-  const count=previous.count||1,highlight=previous.highlights||[],finish=savedFinish(previous);
-  const rarity=cardRarity(previous.row),rank=displayCardRank(previous.row);
-  const promotionSteps=previous.promotionSteps??Number(Boolean(previous.promoted));
-  return '<section class="merge-result '+finishClass(finish)+'" data-card-rarity="'+rarity.id+'"><small>'+
-   (count>1?count.toLocaleString('en-US')+' PAIRS MERGED':'LAST MERGE')+'</small><h3>'+enc(previous.row[1])+'</h3>'+
-   '<p>'+enc(previous.from)+' → '+enc(previous.row[1])+' · '+enc(previous.row[6])+
-   (rank?' #'+rank:'')+(promotionSteps?' · '+promotionSteps+'-tier upgrade':'')+
-   (finish==='standard'?'':' · '+finishLabels[finish])+'</p>'+rarityBadge(rarity)+serialBadge(previous.serial)+
-   '<strong class="merge-gems">'+gem+formatMergeGems(previous.gems)+'</strong>'+
-   (count>1?'<details><summary>Best results'+(previous.promotions?' · '+previous.promotions+' promoted':'')+
-    (previous.doublePromotions?' · '+previous.doublePromotions+' two-tier':'')+'</summary><ul>'+
-    highlight.map(item=>'<li>'+faceIcon(item.row[6])+'<span>'+enc(item.row[1])+(savedFinish(item)==='standard'?'':' · '+finishLabels[savedFinish(item)])+'</span>'+rarityBadge(cardRarity(item.row))+'<b>×'+item.count+'</b></li>').join('')+'</ul></details>':'')+'</section>';
- }
- function merge(){
-  const duplicates=all.filter(x=>x.copies>=2&&x.row[6]!==impossibleCategory).sort(strongestMergeFirst);
-  const route=card=>mergeRoutes(card.row,pools,difficulties);
-  const ready=duplicates.filter(c=>!mergeBlocked(c,wallet)&&route(c).near.length);
-  const total=ready.reduce((n,c)=>n+Math.floor(c.copies/2),0);
-  const c=duplicates.find(x=>x.id===selected)||ready[0]||duplicates[0];selected=c?.id||0;
-  const outcome=mergeReceipt(wallet.lastMerge);
-  const header='<section class="station-heading"><div><h2>Merge station</h2><p>Fuse identical cards into harder levels and earn gems.</p></div><a class="outline" href="#gacha/collection">My cards</a></section>';
-  if(!c)return header+'<div class="merge-rig"><h3>No duplicate pairs yet</h3><p>Cards with at least two copies appear here.</p><a class="primary" href="#gacha">Open packs</a></div>'+outcome;
-  const t=difficulties.indexOf(c.row[6]),r=route(c),lock=mergeBlocked(c,wallet),available=Math.floor(c.copies/2);
-  const rank=r.position||c.row[10],payout=mergeRewardTenths(t,rank);
-  pairCount=Math.max(1,Math.min(available,pairCount||1));
-  const blocked=lock||!r.near.length||busy;
-  const odds=r.near.length?'<p>'+mergeOddsText(t,c.row[7],r)+'</p>':'';
-  const bulk='<div class="merge-bulk"><span><b>'+total.toLocaleString('en-US')+'</b> '+(total===1?'pair':'pairs')+' ready · strongest first</span>'+
-   '<button type="button" class="outline" data-fuse="all" '+(total&&!busy?'':'disabled')+'>Merge all</button></div>'+
-   '<dialog class="merge-confirm"><h3>Merge all eligible pairs?</h3><p>Fuses the strongest cards first, including new pairs created during the merge. Each fusion uses two copies. Standard copies are used first, then Holo, then Antimatter.</p>'+
-   '<form method="dialog"><button class="outline" value="cancel">Cancel</button><button type="button" class="primary" data-fuse="confirm">Merge all pairs</button></form></dialog>';
-  return header+bulk+'<section class="merge-rig"><label>Duplicate cards <select id="mergeSource">'+duplicates.map(x=>'<option value="'+x.id+'" '+(x.id===c.id?'selected':'')+'>'+enc(x.row[1])+' ×'+x.copies+'</option>').join('')+'</select></label>'+
-   fusionPairHTML(...pairCards(c))+'<div class="fusion-info"><div><h3>'+enc(c.row[1])+'</h3><p>'+enc(c.row[6])+' · '+
-   (t===10?'AREDL #'+rank:ratingLabel(c.row[7],c.row[8]==='Platformer')+' · merge position #'+r.position)+' · '+c.copies+' copies</p></div></div>'+odds+'<p class="merge-note">'+
-   (r.near.length?'Possible upgrades include '+r.near.slice(-3).reverse().map(a=>enc(a[1])).join(', ')+'.':'This is the highest card in its group.')+'</p><p>'+gem+' '+gems(payout)+
-   ' '+(payout===10?'gem':'gems')+' per pair. Fusing keeps the rarest finish used.</p>'+
-   '<div class="merge-quantity"><label for="fuseCount">Pairs <input id="fuseCount" type="number" inputmode="numeric" min="1" max="'+available+'" step="1" value="'+pairCount+'" required '+(blocked?'disabled':'')+'></label>'+
-   '<button class="primary" data-fuse="selected" '+(blocked?'disabled':'')+'>'+(lock?'Card is in battle or recovering':pairCount>1?'Fuse '+pairCount+' pairs':'Fuse 2 copies')+'</button>'+
-   (available>1?'<button type="button" class="outline" data-fill-pairs '+(blocked?'disabled':'')+'>Use all '+available+'</button>':'')+'</div></section>'+outcome;
- }
- return {show,leave(){current=null;revision++;visit++;fusion?.close();fusion=null}};
+ return {show,leave(){current=null;revision++;visit++}};
 }

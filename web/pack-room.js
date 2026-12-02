@@ -38,6 +38,8 @@ import {bannerLuckBonus,demonBanners} from './demon-banner.js';
 import {packAvailability,packStockLimit} from './pack-stock.js';
 import {formatCoins,roundCoins} from './coin-economy.js';
 import {cardRarities,cardRarity,rarityBadge} from './card-rarity.js';
+import {createMergeStation} from './merge-station.js';
+import {createMergeHistory} from './merge-history.js';
 import {createGachaHistory,historyDate,openingTitle} from './gacha-history.js';
 
 const byId=id=>document.getElementById(id);
@@ -56,7 +58,7 @@ const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
 const colors=p=>'--foil:'+p.color+';--ink:'+p.dark;
 const setText=(sel,text)=>{const el=byId(sel);if(el)el.textContent=text};
-const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','pack'],['collection','My cards','Cards','grid'],['history','Gacha History','History','badgeClock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box']];
+const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','pack'],['collection','My cards','Cards','grid'],['history','History','History','badgeClock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box']];
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
 const visiblePackLimit=10;
@@ -97,7 +99,9 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  const battle=createBattleRoom({root:byId('battleRoom'),sound,rewards,coverSource,enc,applyWallet,announce,onGuide});
  const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel,getTraining:()=>wallet?.training});
  const army=createArmyRoom({root:byId('armyRoom'),sound,coverSource,enc,getWallet:()=>wallet,applyWallet,rewards});
- const stations=cardStations({enc,faceIcon,gem,card,rewards,applyWallet,sound,openLevel,announce});
+ const stations=cardStations({enc,faceIcon,gem,card,rewards,applyWallet,openLevel,announce});
+ const mergeStation=createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,sound,announce});
+ const mergeHistory=createMergeHistory({enc,gem,coverSource});
  const cubeRoot=document.createElement('section');
  cubeRoot.id='cubeShop';
  const cubes=createCubeShop({root:cubeRoot,applyWallet,sound,announce});
@@ -148,7 +152,9 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   cubes.setWallet(w);
   kingdom.setWallet(w);
   if(view==='collection'&&collectionSort==='rarity'&&(oldLuck!==w.luck||previousLevel!==playerLevel)&&byId('binderResults'))binder();
-  if(first&&!routeLocked&&['merge','index','vault'].includes(view))stations.show(view,w);battle.setWallet(w);army.setWallet(w);
+  if(first&&!routeLocked&&['index','vault'].includes(view))stations.show(view,w);
+  mergeStation.setWallet(w);
+  battle.setWallet(w);army.setWallet(w);
   coinMine.setWallet(w);afkRewards.setWallet(w);
   banners.setWallet(w);history.setWallet(w);
   const keys=w.demonKeys||0;
@@ -202,8 +208,8 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(event.data==='mine')return;
   if(event.data==='trade')trade.refresh();
   if(view==='collection')loadCollection();
-  if(!routeLocked&&['merge','index','vault'].includes(view))readWallet().then(w=>{
-   if(!routeLocked&&['merge','index','vault'].includes(view))stations.show(view,w);
+  if(!routeLocked&&['index','vault'].includes(view))readWallet().then(w=>{
+   if(!routeLocked&&['index','vault'].includes(view))stations.show(view,w);
   }).catch(()=>{});
   if(['battle','campaign','training','arcade'].includes(view))battle.refreshCollection();
   if(view==='army')army.refreshCollection();
@@ -217,6 +223,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   refreshPackXp();
   if(view==='shop')updateStock();
   banners.tick();
+  if(view==='merge'&&!routeLocked)mergeStation.tick();
   kingdom.tick();
   refreshActivity();
   if(mineInitialized&&wallet?.mine?.collectedAt&&Date.now()-wallet.mine.collectedAt>=mineCheckpointMs)checkpointMine().catch(()=>{});
@@ -279,7 +286,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
  }
  function page(next,options={}){
   if(view!==next){closeChest();stopTimers();rewards.clear({keepKeys:true})}
-  banners.leave();stations.leave();coinMine.leave();trade.leave();progressionRoom.leave();history.leave();
+  banners.leave();stations.leave();mergeStation.leave();mergeHistory.leave();coinMine.leave();trade.leave();progressionRoom.leave();history.leave();
   historicalPull=null;version++;view=next;routeOptions=options;
   const progression=['progression','achievements'].includes(next),feature=battleFeature(next);
   routeLocked=routeIsLocked(next);
@@ -315,11 +322,17 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
    banners.show(byId('arcBody'),view,wallet,owner);
    if(view==='banner-test'&&owner)banners.openTest(options.testCategory);
   }
-  if(['index','merge','vault'].includes(view))stations.show(view,wallet);
+  if(['index','vault'].includes(view))stations.show(view,wallet);
+  if(view==='merge')mergeStation.show(byId('arcBody'),wallet);
   if(view==='results'){root.innerHTML='<div id="arcBody"></div>';resultsPage();window.scrollTo(0,0)}
   if(view==='history'){
-   const body=byId('arcBody');
-   if(options.opening)historyResults(body,options.opening);
+   const isMerge=options.historyKind==='merge';
+   const host=byId('arcBody');
+   host.innerHTML='<nav class="history-switch" aria-label="History type"><a href="#gacha/history" '+(!isMerge?'aria-current="page"':'')+'>'+ico('pack')+' Gacha history</a>'+
+    '<a href="#gacha/history/merge" '+(isMerge?'aria-current="page"':'')+'>'+unlockIcon(features.merge)+' Merge history</a></nav><div class="history-content"></div>';
+   const body=host.lastElementChild;
+   if(isMerge)mergeHistory.show(body,options.mergeId);
+   else if(options.opening)historyResults(body,options.opening);
    else history.show(body);
   }
   if(view==='shop'){

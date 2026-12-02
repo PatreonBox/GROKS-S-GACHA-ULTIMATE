@@ -351,10 +351,10 @@ const rules={
  }},
  'card.merge':{cards:true,prepare:async (_,getPool)=>createMergePlanner(await allPools(getPool,difficulties),difficulties),
   run:({w,records,changes,args,prepared,now,mintSerial})=>{
-   const {changed,preview}=fuseCollection(w,records,prepared,args,randomBelow,now,mintSerial);
+   const {changed,preview,groups}=fuseCollection(w,records,prepared,args,randomBelow,now,mintSerial);
    for(const [id,card] of changed)changes.set(id,card);
    awardPlayerXp(w,w.lastMerge.count*3);
-   return {preview};
+   return {preview,groups};
  }},
  'arena.squad':{cards:true,run:({w,records,args:{ids},now})=>{ownedRows(records,ids);readySquad(w,ids,now);w.squad=[...ids];}},
  'arena.begin':{cards:true,prepare:arenaSetup,run:({w,records,args:{ids,tier,campaign},prepared:{enemies,remix},now})=>{

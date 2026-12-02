@@ -18,7 +18,7 @@ const catalogues = new Map();
 const orderByName = new Intl.Collator('en', {sensitivity: 'base', numeric: true});
 
 export function readRoute(hash) {
-  const [route, slug, detail] = hash.replace(/^#/, '').toLowerCase().split('/');
+  const [route, slug, detail, entry] = hash.replace(/^#/, '').toLowerCase().split('/');
   const page = route==='menu'?'leaderboard':route;
   if (page==='leaderboard'&&slug==='daily-rewards')return {section:'leaderboard',tier:'daily-rewards'};
   if ((page==='leaderboard'||page==='battle')&&slug==='players')return {section:'leaderboard',tier:'players'};
@@ -42,6 +42,8 @@ export function readRoute(hash) {
   if (page==='gacha'&&Object.hasOwn(packLevels,slug))return {section:'gacha',tier:'shop',pack:slug};
   if (page === 'gacha'){
     if(slug==='packs'||slug==='shop')return {section:'gacha',tier:'shop'};
+    if(slug==='history'&&detail==='merge')return {section:'gacha',tier:'history',historyKind:'merge',
+     ...(entry==='legacy'||openingId.test(entry)?{mergeId:entry}:{})};
     if(slug==='history')return {section:'gacha',tier:slug,...(openingId.test(detail)?{opening:detail}:{})};
     if(slug==='banner-test'&&detail==='impossible')return {section:'gacha',tier:slug,testCategory:'Impossible'};
     return {section:'gacha',tier:['mine','collection','upgrades','results','index','merge','vault','cubes','keys','banner-test'].includes(slug)?slug:'banners'};

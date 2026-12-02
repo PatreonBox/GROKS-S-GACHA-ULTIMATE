@@ -221,6 +221,83 @@ test('History migration restores the last completed opening without inventing a 
  assert.equal((await f.call('/api/game?view=gacha-history&opening='+id,admin)).status,404);
 });
 
+test('merge history commits the confirmed pairs and finishes once and separates them from gacha openings',async()=>{
+ const f=fixture(),player=await f.open(),other=await f.open(),key=crypto.randomUUID();
+ const list=async(query='',session=player)=>(await (await f.call('/api/game?view=merge-history'+query,session)).json())['merge-history'];
+ const rows=await pool('Extreme Demon'),source=rows.find(row=>row[10]===1532);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);});
+ f.addCards(player.id,[source]);
+ f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',3,'$.holoCopies',1,'$.antimatterCopies',1) WHERE player_id=?").run(player.id);
+ assert.deepEqual(await list(),{entries:[],next:null});
+ assert.equal((await f.call('/api/game?view=merge-history')).status,401);
+ assert.equal((await f.command(player,'card.merge',{expectedReady:2})).status,400);
+ assert.equal((await f.command(player,'card.merge',{expectedReady:1,expectedSources:[1]})).status,400);
+ const args={id:source[0],expectedCopies:3,pairs:1,expectedRevision:0};
+ const responses=await Promise.all([f.command(player,'card.merge',args,key),f.command(player,'card.merge',args,key)]);
+ for(const response of responses){
+  assert.equal(response.status,200);
+  const result=(await response.json()).result;
+  assert.equal(result.merge.id,key);
+  assert.equal(result.groups,undefined);
+ }
+ const {entries}=await list();
+ assert.deepEqual(entries.map(({id,mode,count,gems})=>({id,mode,count,gems})),[{id:key,mode:'selected',count:1,gems:1.4}]);
+ const details=await list('&merge='+key),[group]=details.groups;
+ assert.deepEqual([group.source[0],group.inputs,group.finish,group.count,group.gemTenths],[source[0],['standard','holo'],'holo',1,14]);
+ assert.equal(group.row[0],details.receipt.row[0]);
+ assert.ok(group.row[10]>=1527&&group.row[10]<=1531);
+ assert.deepEqual(await list('',other),{entries:[],next:null});
+ assert.equal((await f.call('/api/game?view=merge-history&merge='+key,other)).status,404);
+ assert.equal((await f.call('/api/game?view=merge-history&before=invalid',player)).status,400);
+ assert.equal((await f.call('/api/game?view=merge-history&merge='+key+'&offset=invalid',player)).status,400);
+ const bulkInputs=rows.filter(row=>row[10]>=600&&row[10]%7===600%7&&row[10]<1500).slice(0,110);
+ f.addCards(player.id,bulkInputs);
+ assert.equal((await f.command(player,'card.merge',{expectedRevision:0})).status,400);
+ const bulk=(await (await f.command(player,'card.merge',{expectedReady:bulkInputs.length})).json()).result.merge;
+ assert.equal(bulk.mode,'all');
+ assert.equal(bulk.count,bulkInputs.length);
+ const all=[];
+ let data=await list('&merge='+bulk.id);
+ while(true){
+  all.push(...data.groups);
+  if(data.next===null)break;
+  data=await list('&merge='+bulk.id+'&offset='+data.next);
+ }
+ assert.equal(all.length,bulkInputs.length);
+ assert.deepEqual(new Set(all.map(g=>g.source[0])),new Set(bulkInputs.map(row=>row[0])));
+ assert.equal(all.reduce((n,g)=>n+g.gemTenths,0),Math.round(bulk.gems*10));
+ f.sqlite.prepare('DELETE FROM game_requests WHERE player_id=? AND request_id=?').run(player.id,key);
+ const retried=(await (await f.command(player,'card.merge',args,key)).json()).result;
+ assert.deepEqual(retried.merge,details.receipt);
+ assert.equal((await list()).entries.length,2);
+ const gacha=async()=>(await (await f.call('/api/game?view=gacha-history',player)).json())['gacha-history'];
+ assert.deepEqual((await gacha()).entries,[]);
+ const opened=(await (await f.command(player,'pack.buy',{packId:'common',quantity:1})).json()).wallet.pending;
+ await f.command(player,'pack.advance',{id:opened.id,opened:1});
+ assert.equal((await gacha()).entries[0].id,opened.id);
+ assert.equal((await list()).entries.length,2);
+ const save=f.sqlite.prepare('INSERT INTO game_merge_history(player_id,merge_id,merged_at,receipt,group_count) VALUES(?,?,?,?,0)');
+ for(let i=0;i<12;i++)save.run(player.id,crypto.randomUUID(),details.mergedAt,JSON.stringify(details.receipt));
+ const newest=await list(),older=await list('&before='+encodeURIComponent(newest.next));
+ assert.equal(newest.entries.length,12);
+ assert.equal(older.entries.length,2);
+ assert.equal(new Set([...newest.entries,...older.entries].map(item=>item.id)).size,14);
+ assert.equal(older.next,null);
+});
+
+test('older merge summaries survive migration without invented pairs or dates',async()=>{
+ const f=fixture(),p=await f.open(),other=await f.open(),row=(await pool('Hard'))[0];
+ const lastMerge={from:'First',row,gems:.9,count:3,highlights:[{row,count:2,finish:'standard'}]};
+ f.store(p.id,w=>{w.lastMerge=lastMerge;});
+ f.sqlite.exec('DROP TABLE game_merge_results; DROP TABLE game_merge_history');
+ f.sqlite.exec(fs.readFileSync(new URL('../drizzle/0016_merge_history.sql',import.meta.url),'utf8'));
+ const path='/api/game?view=merge-history&merge=legacy',result=(await (await f.call(path,p)).json())['merge-history'];
+ assert.equal(result.mergedAt,null);
+ assert.deepEqual(result.receipt,lastMerge);
+ assert.deepEqual(result.groups,[]);
+ assert.equal((await f.call(path,other)).status,404);
+});
+
 test('card feeding uses the individual 5% value floor, scales XP, and preserves spares atomically',async()=>{
  const f=fixture(),player=await f.open();
  const [target,other]=await pool('Hard'),[weaker]=await pool('Normal'),[cheap]=await pool('Auto');

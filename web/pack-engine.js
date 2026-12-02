@@ -370,20 +370,26 @@ function fusePair(w,source,dest,promotionSteps,now,mintSerial){
   for(const k of ['spike','saw','endurance','xp'])progress[k]=Math.max(progress[k]||0,w.training[source.id][k]||0);
   w.training[dest.id]=progress;delete w.training[source.id];w.trainingRevision=(w.trainingRevision||0)+1;
  }
- return {from:source.row[1],source:source.row,row:dest.row,finish,holo:finish==='holo',
+ return {from:source.row[1],source:source.row,row:dest.row,inputs:[first,finish],finish,holo:finish==='holo',
   promoted:promotionSteps>0,promotionSteps,serial:mintSerial?.(dest,finish)};
 }
 
-export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},random=randomBelow,now=Date.now(),mintSerial){
+export function fuseCollection(w,records,plan,{id,expectedCopies,pairs,expectedRevision,expectedReady,expectedSources}={},random=randomBelow,now=Date.now(),mintSerial){
  const collection=new Map(records.map(c=>[c.id,c])),changed=new Map(),outcomes=new Map();
- const selected=id==null?null:collection.get(id);
+ const groups=new Map(),selected=id==null?null:collection.get(id);
+ if(expectedRevision!==undefined&&expectedRevision!==(w.cardsRevision||0))throw Error('Your cards changed. Review the merge again.');
  if(id!=null&&(!selected||selected.copies!==expectedCopies||!Number.isInteger(pairs)||pairs<1||pairs*2>selected.copies)){
   throw Error('Your duplicates changed. Choose the pair count again.');
  }
  const ready=c=>c.copies>=2&&!mergeBlocked(c,w,now)&&plan(c.row).near.length;
  if(selected&&!ready(selected))throw Error('This pair cannot merge while it is recovering, in battle, or at the top of its group.');
  const queue=selected?[selected]:records.filter(ready).sort((a,b)=>strongestMergeFirst(b,a));
+ if(!selected&&expectedReady!==undefined&&expectedReady!==queue.reduce((n,c)=>n+Math.floor(c.copies/2),0)){
+  throw Error('Your ready pairs changed. Review the merge again.');
+ }
  const queued=new Set(queue.map(c=>c.id));
+ if(!selected&&expectedSources!==undefined&&(!Array.isArray(expectedSources)||new Set(expectedSources).size!==queued.size||
+    expectedSources.some(sourceId=>!queued.has(sourceId))))throw Error('Your ready cards changed. Review the merge again.');
  function enqueue(card){
   if(queued.has(card.id)||!ready(card))return;
   let lo=0,hi=queue.length;
@@ -403,10 +409,21 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
   const choices=promotionSteps===2?routes.twoAhead:promotionSteps===1?routes.next:routes.near;
   const row=choices[random(choices.length)],dest=collection.get(row[0])||{id:row[0],row,copies:0,holoCopies:0};
   collection.set(dest.id,dest);
-  const input={row:source.row,copies:source.copies,holoCopies:source.holoCopies,antimatterCopies:source.antimatterCopies};
+  const sourceRow=tier===10&&routes.position&&source.row[10]!==routes.position?source.row.with(10,routes.position):source.row;
+  const input={row:sourceRow,copies:source.copies,holoCopies:source.holoCopies,antimatterCopies:source.antimatterCopies};
   const result=fusePair(w,source,dest,promotionSteps,now,mintSerial);
   changed.set(source.id,source);changed.set(dest.id,dest);
-  count++;earnedTenths+=mergeRewardTenths(tier,routes.position||source.row[10]);
+  const gemTenthsForPair=mergeRewardTenths(tier,routes.position||source.row[10]);
+  result.source=sourceRow;
+  result.row=row;
+  const groupKey=[source.id,row[0],...result.inputs,promotionSteps].join(':');
+  let group=groups.get(groupKey);
+  if(!group){
+   group={source:result.source,row,inputs:result.inputs,finish:result.finish,promotionSteps,count:0,gemTenths:0};
+   groups.set(groupKey,group);
+  }
+  group.count++;group.gemTenths+=gemTenthsForPair;
+  count++;earnedTenths+=gemTenthsForPair;
   promotions+=Number(result.promoted);doublePromotions+=Number(promotionSteps===2);
   const key=row[0]+':'+result.finish,receipt=outcomes.get(key);
   if(receipt)receipt.count++;
@@ -424,5 +441,5 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs}={},rando
  const highlights=produced.sort((a,b)=>strongestMergeFirst(a,b)||finishOrder[b.finish]-finishOrder[a.finish]).slice(0,12);
  w.gems=(gemTenths(w.gems)+earnedTenths)/10;
  w.lastMerge={...best,gems:earnedTenths/10,count,promotions,doublePromotions,foilCount,highlights};
- return {changed,preview};
+ return {changed,preview,groups:[...groups.values()]};
 }
