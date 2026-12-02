@@ -1,0 +1,5 @@
+.env*
+.git
+gdk-chat.sqlite*
+node_modules
+npm-debug.log*
