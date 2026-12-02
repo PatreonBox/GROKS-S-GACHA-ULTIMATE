@@ -28,6 +28,7 @@ import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/
 import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 import {dailyRewardView,prepareDailyReward} from './daily-rewards.mjs';
+import {gachaHistory,recordGachaOpening} from './gacha-history.mjs';
 
 const guestCookie='__Host-gdlb-save';
 const cookieLifetime=60*60*24*365;
@@ -165,7 +166,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
 }
 
-async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,transferId,admin=false,reset=false,editions=[]}){
+async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,transferId,admin=false,reset=false,editions=[],opening}){
  const id=record.player_id,version=record.revision+1;
  // Concurrent retries share a request ID. Only the winning write may update cards.
  const writeId=crypto.randomUUID();
@@ -189,7 +190,8 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
   .bind(editionUpdates,id,version,writeId));
  if(reset)statements.push(
   db.prepare('DELETE FROM game_cards WHERE player_id=? AND '+guard).bind(id,id,version,writeId),
-  db.prepare('DELETE FROM game_scores WHERE player_id=? AND '+guard).bind(id,id,version,writeId)
+  db.prepare('DELETE FROM game_scores WHERE player_id=? AND '+guard).bind(id,id,version,writeId),
+  db.prepare('DELETE FROM game_gacha_history WHERE player_id=? AND '+guard).bind(id,id,version,writeId)
  );
  const cards=[...changes.values()];
  for(let i=0;i<cards.length;i+=250){
@@ -198,6 +200,7 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
    SELECT ?,json_extract(value,'$.id'),value FROM json_each(?) WHERE ${guard}
    ON CONFLICT(player_id,level_id) DO UPDATE SET card=excluded.card`).bind(id,chunk,id,version,writeId));
  }
+ if(opening)statements.push(recordGachaOpening(db,id,opening,now,guard,version,writeId));
  statements.push(
   db.prepare(`INSERT INTO game_requests(player_id,request_id,result,created_at)
    SELECT ?,?,?,? WHERE ${guard}`).bind(id,requestId,JSON.stringify({action,fingerprint,coinEconomyVersion,result,reward}),now,id,version,writeId),
@@ -349,7 +352,9 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const editions=await editionDraft?.resolve(db,changes,wallet.pending?.id!==pendingId?wallet.pending:null,
    action==='card.merge'?wallet.lastMerge:null);
   const reward=admin?undefined:commandReward(action,args,result,wallet,priorRewards);
-  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,admin,reset,editions})){
+  const last=wallet.lastPull;
+  const opening=action==='pack.advance'&&pendingId&&last?.id===pendingId&&!wallet.pending&&!last.adminTest&&last.rows?.length?last:undefined;
+  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,admin,reset,editions,opening})){
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward};
   }
  }
@@ -596,6 +601,9 @@ export function gameRoutes(readJson,hasArt){
     })});
    }
    if(view==='gacha-activity')return json({activity:await gachaActivity(db,record)});
+   if(view==='gacha-history')return json({'gacha-history':await gachaHistory(db,record.player_id,{
+    opening:url.searchParams.get('opening'),before:url.searchParams.get('before'),source:url.searchParams.get('source')
+   })});
    if(view==='profile')return json({profile:await profileStats(db,record,await getCollectibleIds(),{
     adminOwner,discordOnly:requiresSignIn,admin,testRankingOwners:env.testRankingOwners,rankHidden:env.playerLeaderboardHidden&&!env.testRankingOwners
    })});

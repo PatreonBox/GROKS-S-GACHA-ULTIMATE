@@ -9,13 +9,13 @@ import {difficulties,dropAccess,dropAccessSummary,dropEligible,dropUnlocks} from
 
 
 export const demonBanners={
- standard:{id:'standard',name:'Standard',level:0,cost:1,packId:'legendary',xp:defaultOpeningXp},
- special:{id:'special',name:'Special',level:featureLevel('demonSpecial'),cost:2,packId:'mythic',xp:defaultOpeningXp},
- pro:{id:'pro',name:'Pro',level:featureLevel('demonPro'),cost:5,packId:'godly',xp:defaultOpeningXp}
+ standard:{id:'standard',name:'Standard',level:0,cost:1,packId:'legendary',xp:defaultOpeningXp,pityStep:0},
+ special:{id:'special',name:'Special',level:featureLevel('demonSpecial'),cost:2,packId:'mythic',xp:defaultOpeningXp,pityStep:1},
+ pro:{id:'pro',name:'Pro',level:featureLevel('demonPro'),cost:5,packId:'godly',xp:defaultOpeningXp,pityStep:2}
 };
-export const demonPity={legendary:150,mythic:600};
+export const demonPity={legendary:50,mythic:200};
 export const bannerPrice=(id,count)=>demonBanners[id]?.cost*count;
-const legendaryIndex=4,mythicIndex=5,impossibleIndex=12;
+const legendaryIndex=4,impossibleIndex=12;
 const tickets=1_000_000;
 // Each Pro Legendary-and-higher tier has exactly twenty times its Standard odds, at the same player level.
 const baseWeights=[528000,285000,126000,42810,15000,2000,700,300,100,55,22,8,5];
@@ -25,7 +25,15 @@ export const keyBannerLevelCap=100;
 export const proOddsMultiplier=20;
 export const bannerLuckCap=500;
 export const bannerLuckBonus=luck=>Math.max(0,Math.min(bannerLuckCap,luck))*.001;
-export const demonPityUnlock={legendary:dropUnlocks.find(step=>step.rarity>=legendaryIndex).level,mythic:dropUnlocks.find(step=>step.rarity>=mythicIndex).level};
+export function bannerGuarantees(id){
+ const banner=demonBanners[id];
+ // Keep the two stored counters so existing savings carry over to the higher floors.
+ return Object.entries(demonPity).map(([counter,limit],step)=>{
+  const rarity=cardRarities[legendaryIndex+banner.pityStep+step];
+  const unlock=dropUnlocks.find(access=>access.rarity>=rarity.index).level;
+  return {counter,limit,rarity,unlock};
+ });
+}
 
 export function bannerOdds(id,level=0,{luck=0,allRarities=false,groups}={}){
  if(!Object.hasOwn(demonBanners,id))throw Error('Choose a Demon banner.');
@@ -191,7 +199,14 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   return {weights,total,focusPool,focusTickets};
  }
  const base=rollTable(0);
- const tables=new Map([[0,base],[legendaryIndex,rollTable(legendaryIndex)],[mythicIndex,rollTable(mythicIndex)]]);
+ const tables=new Map([[0,base]]);
+ const goals=bannerGuarantees(id).filter(goal=>{
+  if(level<goal.unlock)return false;
+  const table=rollTable(goal.rarity.index);
+  if(!table.total)return false;
+  tables.set(goal.rarity.index,table);
+  return true;
+ });
  const targetShare=table=>table.focusPool?table.focusTickets/table.focusPool:0;
  const otherShare=(table,i)=>i===focus?(1-targetShare(table))/Math.max(1,groups[i].length-1):1/groups[i].length;
  const declaredWeights=Object.fromEntries(cardCategories.map(category=>[category,0]));
@@ -206,13 +221,12 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
  }
 
  const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[],drawRarityPercents=[],guarantees=[];
- const canLegendary=tables.get(legendaryIndex).total>0,canMythic=tables.get(mythicIndex).total>0;
  const bonus=Math.round(bonusChance(wallet.bonus)*100);
  for(let draw=0;draw<quantity;draw++){
   const size=bonus>0&&random(10000)<bonus?6:5;
   let topIndex=0;
-  const floor=canMythic&&pity.mythic+1>=demonPity.mythic?mythicIndex:canLegendary&&pity.legendary+1>=demonPity.legendary?legendaryIndex:0;
-  if(floor)guarantees.push({draw,tier:cardRarities[floor].id});
+  const due=goals.findLast(goal=>pity[goal.counter]+1>=goal.limit),floor=due?.rarity.index??0;
+  if(due)guarantees.push({draw,tier:due.rarity.id});
   sizes.push(size);
   for(let slot=0;slot<size;slot++){
    const first=slot===0,min=first?floor:0,table=tables.get(min),{weights,total}=table;
@@ -241,8 +255,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
    drawDifficultyPercents.push(declaredWeights[row[6]]);
    drawRarityPercents.push(rarityPercent);
   }
-  if(canLegendary)pity.legendary=topIndex>=legendaryIndex?0:pity.legendary+1;
-  if(canMythic)pity.mythic=topIndex>=mythicIndex?0:pity.mythic+1;
+  for(const {counter,rarity} of goals)pity[counter]=topIndex>=rarity.index?0:pity[counter]+1;
  }
  if(selection?.card||selection?.candidates||selection?.finish){
   const {card,candidates,finish}=selection;

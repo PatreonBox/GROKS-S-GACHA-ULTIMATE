@@ -1,4 +1,4 @@
-import {demonBanners,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,demonPity,demonPityUnlock,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
+import {demonBanners,bannerGuarantees,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyStock,keyLimit} from './demon-keys.js';
 import {gemTenths} from './card-economy.js';
 import {loadingMarkup} from './loading.js';
@@ -68,10 +68,13 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
   const controls=controller();if(!controls)return;
   const pity=bannerPity(wallet,banner),level=playerLevel(),keys=available(),locked=!canPull(),max=wallet?maxBannerDraws(wallet,banner):0;
   const pending=Boolean(wallet?.pending);
-  controls.querySelector('.banner-pity').innerHTML=[['legendary','Legendary+'],['mythic','Mythic+']].map(([key,label])=>{
-   const used=Math.max(0,Number(pity[key])||0),limit=demonPity[key],next=Math.min(used,limit);
-   const unlock=demonPityUnlock[key],available=level>=unlock;
-   return '<div><b>'+label+'</b><span>'+(available?format(next)+' / '+format(limit)+' draws':'Starts at Level '+unlock)+'</span><progress max="'+limit+'" value="'+next+'" aria-label="'+label+' guarantee"></progress></div>';
+  controls.querySelector('.banner-pity').innerHTML=bannerGuarantees(banner).map(({counter,rarity,limit,unlock})=>{
+   const label=rarity.label+'+',used=Math.max(0,Math.min(pity[counter],limit-1)),startsAt=Math.max(unlock,config().level);
+   const due=level>=startsAt&&used===limit-1;
+   const copy=level<startsAt?limit+' draws · Starts at Level '+startsAt:
+    format(used)+' / '+format(limit)+(due?' · Next draw guaranteed':' draws');
+   return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><progress max="'+limit+
+    '" value="'+(level<startsAt?0:used)+'" aria-label="'+label+' guarantee"></progress></div>';
   }).join('');
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=pending?
    '<button type="button" class="primary banner-draw" data-banner-action="resume">Resume opening</button>':
@@ -177,7 +180,9 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
    (banner==='pro'?' Legendary and higher rarities each have '+proOddsMultiplier+'× the Standard chance.':'')+
    (banner==='special'&&target?' Your featured level has '+featuredOddsMultiplier+'× its usual chance.':'')+'</p>'+
    '<table class="banner-odds"><thead><tr><th>Rarity</th><th>Per card</th></tr></thead><tbody>'+html+'</tbody></table>'+
-   '<p>Legendary or better comes within '+format(demonPity.legendary)+' eligible draws from Level '+demonPityUnlock.legendary+'. Mythic or better comes within '+format(demonPity.mythic)+' eligible draws from Level '+demonPityUnlock.mythic+'.</p>');
+   '<ul class="banner-pity-guide">'+bannerGuarantees(banner).map(({rarity,limit,unlock})=>
+    '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws from Level '+Math.max(unlock,config().level)+'</li>'
+   ).join('')+'</ul><p>Pulling that rarity or higher resets its counter. Each banner tracks its own draws.</p>');
  }
  function levelBrowserMarkup(categories,allLabel,exact=false){
   return '<div class="featured-filters"><label>Find a level<input type="search" maxlength="80" placeholder="'+(exact?'Level name or ID':'Search levels')+'" data-featured-search autofocus></label>'+

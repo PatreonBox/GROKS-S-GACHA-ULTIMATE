@@ -83,12 +83,13 @@ export function gameSession() {
  return opening;
 }
 
-export async function gameRead(view) {
+export async function gameRead(view,params={},signal) {
  const initial = !opening;
  const session = await gameSession();
  if(session.banned)throw Error(session.error);
  if(session.requiresSignIn&&!session.signedIn)throw Error('Sign in with Discord to play.');
- const data = initial && view === 'wallet' ? session : await exchange('/api/game?view=' + view);
+ const query=new URLSearchParams({...params,view});
+ const data = initial && view === 'wallet' ? session : await exchange('/api/game?'+query,{signal});
  if (view === 'wallet') {
   renderAccount(data);
   if(data!==session)showAward(data);

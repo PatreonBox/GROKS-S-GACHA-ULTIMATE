@@ -1,5 +1,7 @@
 import {packLevels} from './level-access.js';
 
+const openingId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
 // Both catalogues use GDHistory rows. Demon rows also carry community scores and placements.
 export const tierNames = {
   easy: 'Easy', medium: 'Medium', hard: 'Hard', insane: 'Insane', extreme: 'Extreme',
@@ -40,6 +42,7 @@ export function readRoute(hash) {
   if (page==='gacha'&&Object.hasOwn(packLevels,slug))return {section:'gacha',tier:'shop',pack:slug};
   if (page === 'gacha'){
     if(slug==='packs'||slug==='shop')return {section:'gacha',tier:'shop'};
+    if(slug==='history')return {section:'gacha',tier:slug,...(openingId.test(detail)?{opening:detail}:{})};
     if(slug==='banner-test'&&detail==='impossible')return {section:'gacha',tier:slug,testCategory:'Impossible'};
     return {section:'gacha',tier:['mine','collection','upgrades','results','index','merge','vault','cubes','keys','banner-test'].includes(slug)?slug:'banners'};
   }

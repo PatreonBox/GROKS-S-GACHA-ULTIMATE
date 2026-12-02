@@ -202,7 +202,7 @@ export const achievements=[
  track('Cards','banner-passport','Banner Passport','bannerVariety',[[2,'Hard'],[3,'Insane']],
   goal=>'Finish opening chests from '+n(goal)+' different Demon Banners.',{href:'#gacha/banners',symbol:'badgePassport',color:'#9bbdff'}),
  track('Cards','pity-insurance','Pity Insurance','bannerGuarantees',[[1,'Harder'],[4,'Insane'],[10,'Hard Demon']],
-  goal=>'Reveal '+n(goal)+' Demon Banner '+plural(goal,'draw')+' with a Legendary+ or Mythic+ pity guarantee.',{href:'#gacha/banners',symbol:'badgeGuarantee',color:'#e0a8ff'}),
+  goal=>'Reveal '+n(goal)+' Demon Banner '+plural(goal,'draw')+' with a pity guarantee.',{href:'#gacha/banners',symbol:'badgeGuarantee',color:'#e0a8ff'}),
  track('Cards','foil-fusion','Refraction Lab','foilMerges',[[2,'Hard'],[10,'Insane'],[30,'Hard Demon']],
   goal=>'Produce '+n(goal)+' Holo or Antimatter '+plural(goal,'card')+' by merging duplicates.',{href:'#gacha/merge',symbol:'badgeRefraction',color:'#80ece7'}),
  track('Cards','gem-upgrade-pair','Reroute the Odds','upgradePair',[[4,'Hard'],[16,'Harder'],[40,'Hard Demon']],

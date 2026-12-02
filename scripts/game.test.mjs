@@ -46,7 +46,7 @@ import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} fr
 import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds} from '../web/limbo-keys.js';
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
-import {bannerOdds,bannerPity,bannerPrice,demonBanners,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
+import {bannerGuarantees,bannerOdds,bannerPity,bannerPrice,demonBanners,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyRestockMs,demonKeyStock,starterDemonKeys} from '../web/demon-keys.js';
 import {serializeWallet} from '../server/wallet-storage.mjs';
 import {offlinePackRestockMs,packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
@@ -155,6 +155,70 @@ test('Gacha activity reports fresh cards, unclaimed gems, and eligible merges',a
  const claim=await f.command(session,'card.claim',{tier:1,ids:[row[0]]});
  assert.equal(claim.status,200);
  assert.deepEqual(await activity(),{unclaimed:0,latest:at,mergeReady:false});
+});
+
+test('Gacha history saves completed openings once, paginates equal timestamps and stays private',async()=>{
+ const f=fixture(),player=await f.open(),other=await f.open();
+ const list=(query='',session=player)=>f.call('/api/game?view=gacha-history'+query,session);
+ const first=async(query='')=>(await (await list(query)).json())['gacha-history'];
+ assert.deepEqual(await first(),{entries:[],next:null});
+ assert.equal((await list('',{})).status,401);
+ const bought=await f.command(player,'pack.buy',{packId:'common',quantity:2});
+ const pending=(await bought.json()).wallet.pending;
+ assert.ok(pending);
+ assert.deepEqual((await first()).entries,[]);
+ assert.equal((await f.command(player,'pack.advance',{id:pending.id,opened:1})).status,200);
+ assert.deepEqual((await first()).entries,[]);
+ const request=crypto.randomUUID();
+ const finished=await Promise.all([request,request,crypto.randomUUID()].map(key=>
+  f.command(player,'pack.advance',{id:pending.id,opened:2},key)));
+ for(const response of finished)assert.equal(response.status,200);
+ const [pack]= (await first()).entries;
+ assert.deepEqual([pack.id,pack.quantity,pack.cards,pack.coinCost],[pending.id,2,8,30]);
+ assert.ok(pack.openedAt>0);
+ const detail=await first('&opening='+pending.id);
+ assert.equal(detail.opening.opened,2);
+ assert.deepEqual(detail.opening.rows,pending.rows);
+ assert.deepEqual(detail.opening.serials,pending.serials);
+ assert.equal((await list('&opening='+pending.id,other)).status,404);
+ assert.deepEqual((await (await list('',other)).json())['gacha-history'].entries,[]);
+ assert.deepEqual((await first('&source=banners')).entries,[]);
+
+ f.store(player.id,w=>{w.playerXp=playerXpAt(20);w.demonKeys=20;
+  w.demonBanner.pity={special:{legendary:98,mythic:203}};});
+ const demon=(await (await f.command(player,'demon.pull',{banner:'special',quantity:1})).json()).wallet.pending;
+ assert.deepEqual(demon.guarantees,[{draw:0,tier:'ancient'}]);
+ assert.equal((await f.command(player,'pack.advance',{id:demon.id,opened:1})).status,200);
+ const [banner]=(await first('&source=banners')).entries;
+ assert.deepEqual([banner.id,banner.banner,banner.keyCost,banner.guarantees],[demon.id,'special',2,1]);
+ assert.deepEqual((await first('&source=packs')).entries.map(entry=>entry.id),[pending.id]);
+ assert.deepEqual((await first('&opening='+demon.id)).opening.guarantees,demon.guarantees);
+
+ const insert=f.sqlite.prepare('INSERT INTO game_gacha_history(player_id,opening_id,opened_at,source,opening) VALUES(?,?,?,?,?)');
+ for(let i=0;i<13;i++){
+  const id=crypto.randomUUID();
+  insert.run(player.id,id,pack.openedAt,'packs',JSON.stringify({...detail.opening,id}));
+ }
+ const newer=await first(),older=await first('&before='+encodeURIComponent(newer.next));
+ assert.equal(newer.entries.length,12);
+ assert.equal(older.entries.length,3);
+ assert.equal(new Set([...newer.entries,...older.entries].map(row=>row.id)).size,15);
+ assert.equal(older.next,null);
+ assert.equal((await list('&before=bad')).status,400);
+});
+
+test('History migration restores the last completed opening without inventing a date',async()=>{
+ const f=fixture(),player=await f.open(),admin=await f.open();
+ const id=crypto.randomUUID(),row=(await pool('Hard'))[0];
+ const opening={id,packId:'common',opened:1,quantity:1,rows:[row],sizes:[1],holos:[]};
+ f.store(player.id,w=>{w.lastPull=opening;});
+ f.store(admin.id,w=>{w.lastPull={...opening,adminTest:true};});
+ f.sqlite.exec('DROP TABLE game_gacha_history');
+ f.sqlite.exec(fs.readFileSync(new URL('../drizzle/0015_gacha_history.sql',import.meta.url),'utf8'));
+ const response=await f.call('/api/game?view=gacha-history&opening='+id,player);
+ const saved=(await response.json())['gacha-history'];
+ assert.deepEqual(saved,{openedAt:null,opening});
+ assert.equal((await f.call('/api/game?view=gacha-history&opening='+id,admin)).status,404);
 });
 
 test('card feeding uses the individual 5% value floor, scales XP, and preserves spares atomically',async()=>{
@@ -3045,6 +3109,8 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  assert.equal(opened.wallet.pending,null);
  assert.equal(opened.wallet.lastPull.id,pending.id);
  assert.equal(opened.wallet.lastPull.playerXpEarned,10*demonBanners.pro.xp);
+ const dailyHistory=await (await f.call('/api/game?view=gacha-history&source=daily',a)).json();
+ assert.deepEqual(dailyHistory['gacha-history'].entries.map(entry=>[entry.id,entry.dailyRewardDay,entry.quantity,entry.keyCost]),[[pending.id,4,10,0]]);
 
  t.mock.timers.setTime(first.nextAt+6*dayMs);
  f.store(a.id,w=>{w.coins=1500;});
@@ -3065,6 +3131,27 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  assert.equal(done.next,null);
  assert.equal((await claim(1)).status,400);
  f.sqlite.close();
+});
+
+test('Demon banner guarantees scale from Legendary and Mythic through Ancient and Exotic',async()=>{
+ const catalogue=await demonCatalogue(pool);
+ const floors={standard:['legendary','mythic'],special:['mythic','ancient'],pro:['ancient','exotic']};
+ for(const [id,[lower,upper]] of Object.entries(floors)){
+  const rules=bannerGuarantees(id);
+  assert.deepEqual(rules.map(goal=>[goal.limit,goal.rarity.id]),[[50,lower],[200,upper]]);
+  const wallet={playerXp:playerXpAt(20),bonus:0,luck:0,demonBanner:{pity:{}}};
+  const run=rollDemonBanner(id,200,wallet,{catalogue},()=>0);
+  assert.deepEqual(run.guarantees,[[49,lower],[99,lower],[149,lower],[199,upper]].map(([draw,tier])=>({draw,tier})));
+  for(const {draw,tier} of run.guarantees)assert.equal(cardRarity(run.rows[draw*5]).id,tier);
+  assert.deepEqual(run.pity,{legendary:0,mythic:0});
+  const regularHit=rollDemonBanner(id,1,{...wallet,demonBanner:{pity:{[id]:{legendary:9,mythic:11}}}},{catalogue},max=>max-1);
+  assert.deepEqual(regularHit.guarantees,[]);
+  assert.deepEqual(regularHit.pity,{legendary:0,mythic:0});
+ }
+ const locked={playerXp:playerXpAt(12),bonus:0,demonBanner:{pity:{special:{legendary:49,mythic:199}}}};
+ const paused=rollDemonBanner('special',1,locked,{catalogue},()=>0);
+ assert.deepEqual(paused.pity,{legendary:49,mythic:199});
+ assert.deepEqual(paused.guarantees,[]);
 });
 
 test('Demon banner groups, feature gates, key prices and pity are server-proven',async()=>{

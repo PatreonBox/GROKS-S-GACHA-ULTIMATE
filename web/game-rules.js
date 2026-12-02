@@ -90,7 +90,7 @@ function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,pre
  spendPackStock(wallet,quantity,now,presence);
  const pull=rollPacks(pack,quantity,wallet,pools);
  changeCoins(wallet,-price);
- saveOpening(wallet,records,changes,pull,now,mintSerial);
+ saveOpening(wallet,records,changes,{...pull,coinCost:price},now,mintSerial);
 }
 
 function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mintSerial){

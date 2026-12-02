@@ -2,6 +2,7 @@ import {coinPackCards,packs} from './pack-engine.js';
 import {packStockLimit} from './pack-stock.js';
 import {features} from './level-access.js';
 import {demonKeyDailyStock,demonKeyPrice} from './demon-keys.js';
+import {demonPity} from './demon-banner.js';
 
 export const sectionGuides={
  'level-leaderboard':{title:'Level leaderboard',art:'/assets/faces/demon-extreme.webp',steps:[
@@ -19,7 +20,8 @@ export const sectionGuides={
  'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Achievement keys from pulls arrive automatically after the opening.'],
   ['Unlock stronger banners','At Level 5, Special costs two keys per draw and lets you feature a level. At Level 20, Pro costs five keys and has twenty times the Legendary-and-higher odds.'],
-  ['Check the guarantees','Each banner tracks its own progress toward Legendary or better at 150 draws and Mythic or better at 600.']
+  ['Check the guarantees','Each banner has separate '+demonPity.legendary+'- and '+demonPity.mythic+'-draw guarantees. Standard starts at Legendary and Mythic, with both rarities rising one step per banner tier.'],
+  ['Review past openings','Open Gacha History to revisit completed pulls, including guaranteed cards and foils.']
  ]},
  'demon-key-shop':{title:'Demon Key Shop',art:'/assets/packs/gem.png',steps:[
   ['Trade gems for keys','Each Demon Key costs '+demonKeyPrice+' gems. Buy up to '+demonKeyDailyStock+' keys per day. The Key Shop shows when stock resets.']
@@ -31,6 +33,10 @@ export const sectionGuides={
  'pack-results':{title:'Pack results',art:'/assets/packs/common.png',steps:[
   ['Check your new cards','Each pull shows its difficulty and rarity. Holo and Antimatter finishes have their own odds.'],
   ['Keep building','Open My cards to inspect, sort, and train your new cards.']
+ ]},
+ 'gacha-history':{title:'Gacha History',art:'/assets/packs/common.png',onDemand:true,steps:[
+  ['Find an opening','Filter by Coin Packs, Demon Banners, or Daily Rewards. Your newest openings appear first.'],
+  ['Check your cards','Select an opening to review the cards, their finishes, and any guarantees.']
  ]},
  'my-cards':{title:'My cards',art:'/assets/packs/common.png',steps:[
   ['Find your fighters','Search by name or filter by difficulty. Sort hardest first or rarest first to find your strongest or rarest cards.'],
@@ -109,7 +115,7 @@ export const sectionGuides={
  ]},
 };
 
-const gachaGuides={banners:'demon-banners',keys:'demon-key-shop',shop:'pack-shop',collection:'my-cards',index:'card-index',vault:'secret-vault',
+const gachaGuides={banners:'demon-banners',keys:'demon-key-shop',shop:'pack-shop',collection:'my-cards',history:'gacha-history',index:'card-index',vault:'secret-vault',
  merge:'merge-station',mine:'coin-mine',upgrades:'gem-upgrades',results:'pack-results',cubes:'cube-shop'};
 const battleGuides={arena:'battle-arenas',pvp:'arena-multiplayer',campaign:'battle-campaign',army:'army-mode',training:'training-zone',arcade:'meme-levels'};
 const mainGuides={leaderboard:'level-leaderboard',stars:'star-levels',demons:'demon-lists',kingdom:'kingdom',saved:'saved-levels'};
