@@ -5,7 +5,7 @@ export const features={
  mine:{level:3,name:'Coin mine',href:'#gacha/mine',icon:'mine',art:'/assets/ui/coin-mine.webp',detail:'Tap for coins and build machines for steady income.'},
  training:{level:3,name:'Training zone',href:'#battle/training',icon:'spark',art:'/assets/ui/training-zone.webp',detail:'Run drills and strengthen your cards.'},
  arcade:{level:4,name:'Mini Games',href:'#battle/arcade',icon:'flame',detail:'Play Normal challenges and earn keys by surviving Endless runs.'},
- merge:{level:5,name:'Merge station',href:'#gacha/merge',icon:'grid',detail:'Fuse duplicate cards and claim gems.'},
+ merge:{level:5,name:'Merge station',href:'#gacha/merge',icon:'grid',art:'/assets/ui/merge-cards.png',detail:'Fuse duplicate cards and claim gems.'},
  demonSpecial:{level:5,name:'Special Demon banner',href:'#gacha/demon',icon:'spark',detail:'Choose a level to focus with Demon Keys.'},
  bulk:{level:7,name:'50-draw pulls',href:'#gacha/demon',icon:'pack',detail:'Open 50 Demon Key draws in one purchase.'},
  kingdom:{level:8,name:'Kingdom',href:'#kingdom',icon:'tower',detail:'Build a village and discover visiting creators.'},
@@ -13,7 +13,7 @@ export const features={
  pvp:{level:8,name:'PVP Arena',href:'#battle/pvp',icon:'exchange',detail:'Build a squad and battle players for Elo.'},
  army:{level:8,name:'Army mode',href:'#battle/army',icon:'battle',detail:'Deploy a squad in real-time battles.'},
  cubes:{level:8,name:'Cube shop',href:'#gacha/cubes',icon:'box',detail:'Buy cubes with Mana Orbs earned in your Kingdom.'},
- upgrades:{level:10,name:'Gem Upgrades',href:'#gacha/upgrades',icon:'spark',detail:'Upgrade Gacha Luck and your chance to draw an extra card.'},
+ upgrades:{level:10,name:'Gem Upgrades',href:'#gacha/upgrades',icon:'spark',art:'/assets/ui/gem-upgrades.png',detail:'Upgrade Gacha Luck and your chance to draw an extra card.'},
  trading:{level:15,name:'Trading',href:'#trading',icon:'exchange',detail:'Find players and exchange cards at Level 15.'},
  towerExpansion:{level:15,name:'Tower Level 3',href:'#kingdom',icon:'tower',detail:'Complete the Tower Level 2 buildings and upgrade your three-lot Kingdom.'},
  demonPro:{level:20,name:'Pro Demon banner',href:'#gacha/demon',icon:'pack',detail:'Spend five Demon Keys per draw for higher premium rarity odds.'}

@@ -54,3 +54,9 @@
 .index-categories .index-claim-all img{width:18px;height:18px;flex:none;object-fit:contain}
 .index-categories .index-claim-all:enabled:hover{background:linear-gradient(150deg,#427c6f,#295155)}
 .index-categories .index-claim-all:disabled{opacity:.68;cursor:default}
+
+.arc-nav [data-gacha-tab="merge"]>.unlock-icon,[data-merge-link]>.unlock-icon {
+ width:1.65em;
+ height:1.65em;
+ filter:drop-shadow(0 0 1px #d7edff9c) drop-shadow(0 2px 2px #080b16);
+}

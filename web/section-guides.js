@@ -50,7 +50,7 @@ export const sectionGuides={
   ['Review discovered cards','Select a discovered card to see its level details and claim its index reward.'],
   ['Check your collection','Return here to see which secrets you’ve uncovered.']
  ]},
- 'merge-station':{title:'Merge station',art:'/assets/packs/gem.png',steps:[
+ 'merge-station':{title:'Merge station',art:features.merge.art,steps:[
   ['Choose duplicate levels','Fuse two copies of a level into one harder card. The station shows the possible results and gems per pair before you confirm.'],
   ['Merge in batches','Use Multi-merge or Merge all to work through eligible duplicate pairs, strongest first.']
  ]},
@@ -58,7 +58,7 @@ export const sectionGuides={
   ['Earn coins','Tap the coin to earn directly. Buy machines to build passive income.'],
   ['Collect after a break','Your machines store up to five hours of coins while you’re away. AFK Rewards shows what you earned when you return.']
  ]},
- 'gem-upgrades':{title:'Gem upgrades',art:'/assets/packs/gem.png',steps:[
+ 'gem-upgrades':{title:'Gem upgrades',art:features.upgrades.art,steps:[
   ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card gives each pack or draw a chance to deal one extra card.'],
   ['Choose a purchase size','Check the cost before buying one level, ten levels, or the most you can afford.']
  ]},
