@@ -6,10 +6,10 @@
 .mine-foundry .mine-copy h2{color:#fff5dc;margin:0 0 10px}
 .mine-income{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 9px;color:#ffdf98}
 .mine-income img{width:23px;height:23px;align-self:center}
-.mine-income b{font:800 clamp(32px,4.8vw,66px)/.95 Cond,sans-serif;font-variant-numeric:tabular-nums}
+.mine-income b{font:800 clamp(32px,4.8vw,66px)/.95 var(--game-font);font-variant-numeric:tabular-nums}
 .mine-income span{font-size:14px;font-weight:700}
 .mine-foundry .mine-readout{align-items:baseline;margin:8px 0 0;gap:7px}
-.mine-foundry .mine-readout strong{font:700 clamp(16px,2vw,24px)/1.2 Barlow,sans-serif;color:#eff3ff}
+.mine-foundry .mine-readout strong{font:700 clamp(16px,2vw,24px)/1.2 var(--game-font);color:#eff3ff}
 .mine-foundry .mine-copy p{max-width:38ch;margin:14px 0 16px;color:#cfc4c0}
 .mine-links{display:flex;flex-wrap:wrap;gap:8px}
 .mine-links button{display:inline-flex;align-items:center;gap:6px;min-height:40px}
@@ -61,7 +61,7 @@
 .mine-passive[hidden]{display:none}
 .mine-increment{
  position:absolute;left:50%;top:20%;z-index:4;pointer-events:none;white-space:nowrap;
- transform:translate(-50%,6px);opacity:0;color:#fff1ad;font:800 clamp(22px,3vw,40px)/1 Cond,sans-serif;
+ transform:translate(-50%,6px);opacity:0;color:#fff1ad;font:800 clamp(22px,3vw,40px)/1 var(--game-font);
  text-shadow:0 2px 0 #59270c,0 0 13px #763807,0 0 24px #2e1610;font-variant-numeric:tabular-nums;
  transition:opacity .31s ease,transform .31s ease;
 }
@@ -70,7 +70,7 @@
  display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1fr);align-items:center;gap:14px 30px;margin-top:14px;
  padding:clamp(13px,2.5vw,22px);border:1px solid #635047;border-radius:10px;background:linear-gradient(113deg,#2b2529,#1f1e2d);
 }
-.mine-goal h2{margin:0 0 9px;color:#fff0ca;font:800 25px/1 Cond,sans-serif}
+.mine-goal h2{margin:0 0 9px;color:#fff0ca;font:800 25px/1 var(--game-font)}
 .mine-goal label{display:block;margin-bottom:4px;color:#d9ccd8;font-size:13px}
 .mine-goal-controls{display:flex;flex-wrap:wrap;gap:6px}
 .mine-goal-controls input{
@@ -87,7 +87,7 @@
 .mine-goal-summary small{color:#d9bdac}
 .mine-machinery,.mine-tree{margin-top:clamp(20px,3vw,34px)}
 .mine-section-head{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:0 0 10px}
-.mine-section-head h2{margin:0;font:800 clamp(29px,4vw,43px)/1 Cond,sans-serif;color:#f5f1fa}
+.mine-section-head h2{margin:0;font:800 clamp(29px,4vw,43px)/1 var(--game-font);color:#f5f1fa}
 .mine-section-head p{margin:5px 0 0;color:#c5bed2;font-size:14px}
 .mine-section-head>strong{color:#ffdd8a;background:#fff0bf0c;padding:5px 8px;border:1px solid #ffdd8a35;border-radius:6px;font-size:12px;text-align:center}
 .mine-quantity{display:flex;flex:none;align-items:center;gap:3px;border:1px solid #544960;border-radius:8px;background:#1d1a29;padding:3px}
@@ -104,7 +104,7 @@
 .mine-machine-head{display:flex;justify-content:space-between;align-items:center;gap:5px;color:#d1c8db;font-size:12px}
 .mine-machine-head i,.mine-inspector-art{display:grid;place-items:center;width:39px;height:39px;border:1px solid #fff2;border-radius:8px;background:#151927ad}
 .mine-machine-head img{width:27px;height:27px;object-fit:contain;filter:drop-shadow(0 0 5px var(--machine))}
-.mine-machine h3{margin:4px 0 0;font:800 clamp(21px,2.2vw,28px)/1 Cond,sans-serif;overflow-wrap:break-word;color:#f7f3ff}
+.mine-machine h3{margin:4px 0 0;font:800 clamp(21px,2.2vw,28px)/1 var(--game-font);overflow-wrap:break-word;color:#f7f3ff}
 .mine-machine p{font-size:12px;line-height:1.3;color:#c9bfd4;margin:0}
 .mine-machine strong{color:var(--machine);font-size:13px}
 .mine-machine small{color:#b5aac7;font-size:11px;min-height:16px}
@@ -173,7 +173,7 @@
 }
 .mine-inspector-art{width:48px;height:48px;color:var(--node);box-shadow:0 0 15px color-mix(in srgb,var(--node) 19%,transparent)}
 .mine-inspector-art svg{width:25px;height:25px}
-.mine-inspector h3{font:800 clamp(26px,3.4vw,39px)/1 Cond,sans-serif;color:#fff7f3;margin:0}
+.mine-inspector h3{font:800 clamp(26px,3.4vw,39px)/1 var(--game-font);color:#fff7f3;margin:0}
 .mine-inspector b[data-skill-effect]{font-size:14px;color:var(--node)}
 .mine-requirements{list-style:none;padding:0;margin:0 0 5px;font-size:13px;color:#d6ccdf}
 .mine-requirements li{display:flex;align-items:baseline;gap:6px;margin:3px 0}
@@ -212,9 +212,9 @@ dialog.afk-dialog{width:min(560px,94vw);max-height:90dvh;overflow:auto;padding:c
 .afk-dialog::backdrop{background:#080a13cd}
 .afk-head,.afk-summary,.afk-footer,.afk-machines li,.afk-machines span{display:flex;align-items:center;gap:12px}
 .afk-head{align-items:flex-start}.afk-head>img{padding:5px;border-radius:9px}.afk-head>button{margin-inline-start:auto;flex:none}
-.afk-head h2{margin:0;font:800 clamp(28px,5vw,40px)/1 Cond,sans-serif}.afk-head p{margin:6px 0 0;color:#c8c2b5}
+.afk-head h2{margin:0;font:800 clamp(28px,5vw,40px)/1 var(--game-font)}.afk-head p{margin:6px 0 0;color:#c8c2b5}
 .afk-summary{margin:18px 0;justify-content:space-between;border-block:1px solid #ffffff24;padding:14px 0;flex-wrap:wrap}
-.afk-summary small,.afk-machines small{display:block;color:#cec6b5}.afk-summary strong{display:flex;align-items:center;gap:7px;color:#ffda83;font:800 33px/1.15 Cond,sans-serif}.afk-summary .gd-coin{width:24px;height:24px}.afk-summary b{font-size:20px}
+.afk-summary small,.afk-machines small{display:block;color:#cec6b5}.afk-summary strong{display:flex;align-items:center;gap:7px;color:#ffda83;font:800 33px/1.15 var(--game-font)}.afk-summary .gd-coin{width:24px;height:24px}.afk-summary b{font-size:20px}
 .afk-machines{padding:0;list-style:none;display:grid;gap:10px}
 .afk-machines li{padding:10px;border:1px solid #ffffff1c;background:#18202d;border-radius:8px}.afk-machines li>img{width:36px;height:36px;object-fit:contain}.afk-machines li>div{flex:1;min-width:0}
 .afk-machines progress{display:block;width:100%;height:6px;accent-color:#efc665;margin:5px 0}.afk-machines em{color:#ffe08c;font-style:normal;font-size:.78rem}

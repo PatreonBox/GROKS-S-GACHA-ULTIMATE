@@ -25,7 +25,7 @@
 }
 .grief-clip img{width:clamp(65px,11vw,120px);aspect-ratio:16/9;object-fit:cover;border-radius:5px;border:1px solid #a16b81}
 .grief-clip strong,.grief-clip small{display:block}
-.grief-clip strong{font:800 24px/1 Cond,sans-serif}
+.grief-clip strong{font:800 24px/1 var(--game-font)}
 .grief-clip small{color:#d6bbce;font-size:12px}
 .grief-clip b{margin-left:auto;color:#ffc7e2;font-size:13px;white-space:nowrap}
 .grief-clip:hover{background:linear-gradient(118deg,#492938,#242036)}
@@ -35,7 +35,7 @@
 }
 .grief-screen::backdrop{background:#0a0a17ce}
 .grief-screen>header{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 7px 10px;background:transparent;border:0}
-.grief-screen h2{font:800 34px/1 Cond,sans-serif;margin:0}
+.grief-screen h2{font:800 34px/1 var(--game-font);margin:0}
 .grief-screen p{color:#ddcee2;font-size:13px;margin:4px 0 0}
 .grief-screen header button{display:grid;width:42px;height:42px;place-items:center}
 .grief-screen header svg{width:18px;height:18px}
@@ -73,14 +73,14 @@
 .drill-banner{
  position:absolute;top:clamp(43px,8%,72px);left:50%;transform:translateX(-50%);pointer-events:none;
  padding:5px 12px;border-radius:5px;border:1px solid var(--drill);background:#10192be8;color:var(--drill);
- font:800 clamp(16px,2.4vw,24px)/1 Cond,sans-serif;letter-spacing:.055em;white-space:nowrap;
+ font:800 clamp(16px,2.4vw,24px)/1 var(--game-font);letter-spacing:.055em;white-space:nowrap;
 }
 .drill-banner:empty{display:none}
 .forge-charge{
  position:absolute;bottom:clamp(13px,6%,39px);left:50%;transform:translateX(-50%);width:min(360px,83%);
  background:#0b1223ec;border:1px solid #667594;border-radius:6px;padding:6px 8px 8px;text-align:center;pointer-events:none;
 }
-.forge-charge span{font:800 clamp(13px,1.9vw,18px)/1 Cond,sans-serif;letter-spacing:.1em;color:#f3d7d1}
+.forge-charge span{font:800 clamp(13px,1.9vw,18px)/1 var(--game-font);letter-spacing:.1em;color:#f3d7d1}
 .forge-charge.can-strike{border-color:#ffc477;box-shadow:0 0 13px #ff975d65}
 .forge-charge.can-strike span{color:#ffd485}
 .forge-meter{position:relative;height:10px;margin-top:5px;overflow:hidden;border-radius:3px;background:#24304a}
@@ -140,7 +140,7 @@
  max-width:94%;padding:.25em .57em .33em;text-align:center;
  border:2px solid color-mix(in srgb,var(--remix) 65%,#fff4c8);border-radius:11px;
  background:linear-gradient(180deg,#263446f2,#151929f7);
- color:#fff6cd;font:900 clamp(1.65rem,6.7vw,5.3rem)/1 Cond,system-ui,sans-serif;letter-spacing:.03em;
+ color:#fff6cd;font:900 clamp(1.65rem,6.7vw,5.3rem)/1 var(--game-font);letter-spacing:.03em;
  text-shadow:0 3px #090d15;box-shadow:0 0 33px color-mix(in srgb,var(--remix) 38%,transparent),0 8px 24px #0306109b;
  animation:runner-clear-enter .46s cubic-bezier(.16,.84,.21,1.1) .43s both;
 }

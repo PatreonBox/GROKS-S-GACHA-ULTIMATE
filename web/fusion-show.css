@@ -17,7 +17,7 @@
 .fusion-pair-left{transform:rotateY(10deg) rotateZ(-4deg)}.fusion-pair-right{transform:rotateY(-10deg) rotateZ(4deg)}
 .fusion-pair-joint{
  width:29px;height:29px;display:grid;place-items:center;flex:none;border-radius:6px;color:#baf5e6;
- font:800 23px/1 Cond,sans-serif;background:#18312f;border:1px solid #85cabc;box-shadow:0 0 15px #8eeac233;
+ font:800 23px/1 var(--game-font);background:#18312f;border:1px solid #85cabc;box-shadow:0 0 15px #8eeac233;
 }
 .fusion-pair-print>.level-card,.fusion-theatre .level-card{margin:0;cursor:default}
 .fusion-pair-print>.level-card:hover,.fusion-theatre .level-card:hover{transform:none}
@@ -40,7 +40,7 @@ body:has(>.fusion-show){overflow:hidden}
  box-shadow:0 25px 85px #02030bcc,inset 0 1px #e4fff820;
 }
 .fusion-title{padding:15px 15px 12px;text-align:center;border-bottom:1px solid #8bb7b22b}
-.fusion-title h2{margin:0;color:var(--fusion-glow);font:800 clamp(24px,4vw,38px)/1 Cond,sans-serif;text-transform:uppercase}
+.fusion-title h2{margin:0;color:var(--fusion-glow);font:800 clamp(24px,4vw,38px)/1 var(--game-font);text-transform:uppercase}
 .fusion-theatre{
  --game-card-width:min(32.2vw,clamp(96px,29.6dvh,216px));
  --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
@@ -97,7 +97,7 @@ body:has(>.fusion-show){overflow:hidden}
 .fusion-holo.fusion-revealed .fusion-shards>i:nth-child(4n+1){background:#ffade8}.fusion-holo.fusion-revealed .fusion-shards>i:nth-child(4n+2){background:#93f4d6}
 .fusion-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px clamp(12px,3vw,24px);border-top:1px solid #8bb7b22b;min-height:58px}
 .fusion-receipt{min-width:0;display:flex;gap:9px 14px;align-items:center;flex-wrap:wrap}
-.fusion-result-name{font:750 clamp(16px,2.5vw,23px)/1.1 Cond,sans-serif;overflow-wrap:anywhere}
+.fusion-result-name{font:750 clamp(16px,2.5vw,23px)/1.1 var(--game-font);overflow-wrap:anywhere}
 .fusion-gem-receipt{display:none;align-items:center;gap:5px;white-space:nowrap;color:#a2ecff;font-size:14px}
 .fusion-revealed .fusion-gem-receipt{display:inline-flex}.fusion-gem-receipt img{width:20px;height:20px;object-fit:contain}
 .fusion-promotion-receipt{color:var(--fusion-glow);font-size:14px;font-weight:700}

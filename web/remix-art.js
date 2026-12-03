@@ -35,7 +35,7 @@ function path(ctx,points,fill,stroke,width=1){
  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
 }
 function label(ctx,text,x,y,size=14,color='#fff'){
- ctx.font='800 '+size+'px Barlow,system-ui,sans-serif';ctx.fillStyle=color;ctx.fillText(text,x,y);
+ ctx.font='800 '+size+'px "GD Main", "Helvetica Neue", Arial, sans-serif';ctx.fillStyle=color;ctx.fillText(text,x,y);
 }
 function image(src,ready){
  const img=new Image();img.decoding='async';img.onload=ready;img.src=src;return img;

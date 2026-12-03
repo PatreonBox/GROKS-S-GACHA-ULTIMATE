@@ -3,7 +3,7 @@
 .trade-room .primary,.admin-dialog .primary{font-weight:800}
 .trade-room .primary:disabled,.trade-room .outline:disabled,.trade-adjust button:disabled{opacity:.45;cursor:default}
 .trade-title{display:flex;align-items:end;justify-content:space-between;gap:14px;margin:0 0 17px}
-.trade-title h1{font:800 clamp(2.5rem,7vw,3.5rem)/1 Cond,sans-serif;letter-spacing:-.02em;margin:0 0 7px}
+.trade-title h1{font:800 clamp(2.5rem,7vw,3.5rem)/1 var(--game-font);letter-spacing:-.02em;margin:0 0 7px}
 .trade-title p,.trade-composer-head p{margin:0;color:var(--trade-muted)}
 .trade-settings-button{flex:none}
 .trade-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid var(--trade-line);border-radius:11px;background:#141725;margin-bottom:14px}
@@ -13,7 +13,7 @@
 .trade-tabs button span{min-width:22px;padding:2px 5px;border-radius:20px;color:#1b1522;background:#d8b9ff;font-size:.74rem}
 .trade-panel{min-width:0;padding:16px;border:1px solid var(--trade-line);border-radius:12px;background:var(--trade-bg)}
 .trade-panel :is(h2,h3){margin:0}
-.trade-panel h2,.trade-composer-head h2{font:800 clamp(1.65rem,5vw,2.15rem)/1.13 Cond,sans-serif}
+.trade-panel h2,.trade-composer-head h2{font:800 clamp(1.65rem,5vw,2.15rem)/1.13 var(--game-font)}
 .trade-panel-heading,.trade-side-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .trade-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end;margin:12px 0 0}
 .trade-card-search{grid-template-columns:minmax(0,1fr) minmax(112px,.45fr) auto;margin:0}
@@ -27,7 +27,7 @@
 .trade-list-row{width:100%;display:flex;align-items:center;text-align:left;gap:10px;min-height:60px;padding:9px 11px;border:1px solid #323d55;border-radius:8px;background:#101422;color:#f1f2ff}
 .trade-list-row:hover,.trade-list-row:focus-visible{background:#23283e;border-color:#8c6bb7}
 .trade-list-row>svg{width:18px;height:18px;flex:none;color:#d5c7ef}
-.trade-player-initial{display:grid;place-items:center;width:36px;height:36px;flex:none;border:1px solid #5e678b;border-radius:8px;background:#26364b;color:#d2f2fc;font:800 20px/1 Cond,sans-serif}
+.trade-player-initial{display:grid;place-items:center;width:36px;height:36px;flex:none;border:1px solid #5e678b;border-radius:8px;background:#26364b;color:#d2f2fc;font:800 20px/1 var(--game-font)}
 .trade-player-name{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
 .trade-player-name small,.trade-list-meta{color:var(--trade-muted);font-size:.78rem}
 .trade-list-meta{text-align:right}
@@ -38,7 +38,7 @@
 .trade-composer-head{margin:0 0 12px}
 .trade-composer-head h2{margin:9px 0 3px}
 .trade-back svg{width:14px;height:14px}
-.trade-side-heading h3{font:800 1.5rem/1.1 Cond,sans-serif}
+.trade-side-heading h3{font:800 1.5rem/1.1 var(--game-font)}
 .trade-side-heading small{display:block;margin-top:4px;color:var(--trade-muted);font-size:.79rem}
 .trade-side-heading .outline{padding-inline:10px}
 .trade-side-total{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #343e57;color:var(--trade-muted);font-size:.85rem}
@@ -67,7 +67,7 @@
 .trade-card-main{padding:9px}
 .trade-card-kind{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;justify-content:space-between;color:#b6c4e2;font-size:.69rem}
 .trade-card-kind b{padding:2px 4px;border-radius:4px;background:#26334b;color:#e2f0ff}
-.trade-card h3{font:800 1.24rem/1.05 Cond,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:5px 0 2px;color:#f7f6ff}
+.trade-card h3{font:800 1.24rem/1.05 var(--game-font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:5px 0 2px;color:#f7f6ff}
 .trade-creator,.trade-card-role{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9caac2;font-size:.71rem;line-height:1.4}
 .trade-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:8px 0 0}
 .trade-card dl div{padding:4px 5px;border-radius:4px;background:#1a2338}

@@ -1,6 +1,6 @@
 .campaign{margin-bottom:16px}
 .campaign-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 10px}
-.campaign-heading h2{font:800 clamp(27px,4vw,37px)/1 Cond,sans-serif;margin:0}
+.campaign-heading h2{font:800 clamp(27px,4vw,37px)/1 var(--game-font);margin:0}
 .campaign-heading>div,.campaign-heading>div span{display:flex;align-items:center;gap:6px}
 .campaign-heading>div{gap:clamp(8px,2vw,18px);color:#c9c5d7;font-size:.87rem}
 .campaign-heading b{color:#f4f5ff}
@@ -13,7 +13,7 @@
 .campaign-focus-body{padding:clamp(16px,2.6vw,29px);width:100%}
 .campaign-tier{display:inline-flex;align-items:center;gap:6px;border:1px solid #97eeea67;border-radius:6px;background:#122432d9;color:var(--chapter);padding:4px 7px;font-weight:750;font-size:.85rem}
 .campaign-tier img{width:19px;height:19px;object-fit:contain}
-.campaign-focus h3{font:800 clamp(36px,5vw,61px)/.91 Cond,sans-serif;margin:11px 0 6px}
+.campaign-focus h3{font:800 clamp(36px,5vw,61px)/.91 var(--game-font);margin:11px 0 6px}
 .campaign-captain{color:#d0c8db;margin:0 0 9px}.campaign-captain b{color:#fff}
 .campaign-rules,.campaign-goals{list-style:none;padding:0}
 .campaign-rules{margin:0 0 10px;color:#b8ffe5;font-size:.9rem;display:flex;gap:4px 15px;flex-wrap:wrap}
@@ -29,7 +29,7 @@
 .stage-tile:disabled{cursor:default;background:#191822;color:#928b9f}
 .stage-tile strong,.stage-tile small{display:block;overflow-wrap:anywhere}
 .stage-tile strong{font-size:.92rem;line-height:1.04}.stage-tile small{font-size:.77rem;color:#bab2c7}
-.stage-number{grid-row:span 2;color:#8de5d3;font:800 21px/1 Cond,sans-serif;align-self:center;text-align:center}
+.stage-number{grid-row:span 2;color:#8de5d3;font:800 21px/1 var(--game-font);align-self:center;text-align:center}
 .stage-tile:disabled .stage-number{color:#837993}
 .stage-tile-state{grid-column:2;display:flex;align-items:center;gap:4px;font-size:.77rem;color:#b5d5d6}
 .stage-tile:disabled .stage-tile-state{color:#a59eb1}.stage-tile-state svg{width:12px;height:12px}
@@ -153,7 +153,7 @@
  border:2px solid color-mix(in srgb,var(--arena) 80%,white);
  color:#f4fdff;background:linear-gradient(170deg,#364567,#192141 56%,#12192e 57%);
  box-shadow:0 3px 0 #080b17,inset 0 0 0 2px #131a31,inset 0 4px 0 #dbe7ff38;
- font:800 clamp(17px,2.5dvh,24px)/1 Cond,sans-serif;text-shadow:0 2px #070b20
+ font:800 clamp(17px,2.5dvh,24px)/1 var(--game-font);text-shadow:0 2px #070b20
 }
 .combat-depth{z-index:11}
 .arena-view.cinematic-active::after{
@@ -178,7 +178,7 @@
 .cast-title .move-art{width:clamp(36px,5vw,58px)}.cast-title>span:last-child{min-width:0}
 .cast-title small,.cast-title strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cast-title small{font-weight:750;color:var(--cast-color);font-size:.82rem}
-.cast-title strong{font:800 clamp(22px,3.4vw,40px)/.98 Cond,sans-serif}
+.cast-title strong{font:800 clamp(22px,3.4vw,40px)/.98 var(--game-font)}
 .damage-tag.execution-tag{background:#352049;color:#f4deff;border-color:#e4a6ff;text-shadow:0 0 9px #e18bff}
 .live-intent .intent-glyph .move-art{width:100%}
 .live-intent.is-charged .intent-glyph .move-art{border-color:#ffbf7f}
@@ -215,7 +215,7 @@
  background:linear-gradient(128deg,color-mix(in srgb,var(--move) 10%,#22263e),#181f32 73%)
 }
 .technique-card[hidden]{display:none}.technique-card .move-art{width:100%}.technique-card small{display:block;color:var(--move)}
-.technique-card strong{display:block;overflow-wrap:anywhere;font:800 21px/1.05 Cond,sans-serif;color:#f6f3ff}
+.technique-card strong{display:block;overflow-wrap:anywhere;font:800 21px/1.05 var(--game-font);color:#f6f3ff}
 .technique-card p{margin:3px 0;font-size:13px;line-height:1.24}
 .technique-card button{grid-column:2;justify-self:start;padding:4px 8px;font-size:12px}
 .technique-card button:disabled{color:#aff7d8;opacity:1}
@@ -274,7 +274,7 @@
  font-size:clamp(.72rem,1.5vw,.9rem);font-weight:650
 }
 .arena-earnings>span{display:inline-flex;align-items:center;gap:4px;min-width:0}
-.arena-earnings b{font:800 clamp(1.06rem,2.1vw,1.4rem)/1 Cond,sans-serif;font-variant-numeric:tabular-nums}
+.arena-earnings b{font:800 clamp(1.06rem,2.1vw,1.4rem)/1 var(--game-font);font-variant-numeric:tabular-nums}
 .arena-earnings :is(img,svg){width:clamp(15px,2vw,22px);height:auto;flex:none}
 .arena-coins{color:#ffde8f}.arena-xp{color:#a8e5ff}
 .live-arena .live-console{grid-area:commands;min-width:0}
@@ -315,7 +315,7 @@
 .riposte-flag{
  position:absolute;left:5px;top:24px;white-space:nowrap;
  background:#301c48f2;border:1px solid #ce95ff;color:#f9deff;border-radius:3px;padding:1px 4px;
- font:750 10px/1.2 system-ui;box-shadow:0 1px 3px #10111bee;
+ font:750 10px/1.2 var(--game-font);box-shadow:0 1px 3px #10111bee;
 }
 .live-arena .live-console{
  padding:clamp(8px,1.35vw,15px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
@@ -324,7 +324,7 @@
 }
 .live-arena .command{display:flex;flex-direction:column;gap:clamp(6px,1.2dvh,11px)}
 .live-arena .console-heading{justify-content:space-between;gap:4px}
-.console-heading h2{font:800 clamp(19px,2.2vw,26px)/1 Cond,sans-serif;text-transform:uppercase;margin:0;color:#f0f8ff}
+.console-heading h2{font:800 clamp(19px,2.2vw,26px)/1 var(--game-font);text-transform:uppercase;margin:0;color:#f0f8ff}
 .live-arena .console-charge{padding:4px 6px;border-radius:4px;background:#161b2b;border:1px solid #7b68a559}
 .live-arena .console-charge i{width:9px;height:8px}
 .command-matchup{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0}
@@ -370,7 +370,7 @@
  color:var(--mood);background:#121929f2;border-radius:16px;
  box-shadow:0 4px 12px #050717c0,0 0 10px color-mix(in srgb,var(--mood) 37%,transparent);
  transform:translate(-50%,-50%);white-space:nowrap;
- font:800 clamp(11px,1.5vw,17px)/1 Cond,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+ font:800 clamp(11px,1.5vw,17px)/1 var(--game-font);letter-spacing:.04em;text-transform:uppercase;
 }
 .card-reaction img{width:clamp(22px,3.4vw,38px);height:clamp(22px,3.4vw,38px);object-fit:contain}
 .card-reaction.is-tumbling img{transform:rotate(-25deg)}
@@ -549,12 +549,12 @@
  border-radius:13px;background:#191925;color:#eef1fc;
 }
 .battle-retreat::backdrop{background:#080810bd}
-.battle-retreat h2{margin:0;font:800 29px/1 Cond,sans-serif}
+.battle-retreat h2{margin:0;font:800 29px/1 var(--game-font)}
 .battle-retreat p{margin:10px 0 16px;color:#cbd4e4}
 .battle-retreat>div{display:flex;flex-wrap:wrap;gap:7px}
 
 .card-kit{margin-top:14px}
-.card-kit h3{margin:0 0 9px;font:800 24px/1 Cond,sans-serif}
+.card-kit h3{margin:0 0 9px;font:800 24px/1 var(--game-font)}
 .card-moves{display:grid;gap:8px}
 .card-move-detail{
  display:grid;grid-template-columns:45px minmax(0,1fr);align-items:start;gap:10px;padding:10px;

@@ -35,7 +35,7 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
 .pvp-live .pvp-your-turn .intent-glyph { color:#a8f4d2;background:#7dffbd13;border-color:#a8f4d254 }
 .pvp-live .pvp-your-turn .intent-copy small { color:#a8f4d2 }
 .pvp-live .pvp-clock { color:#d9ebff;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums }
-.pvp-live .pvp-clock b { color:#f5f8ff;font:800 1.55rem/1 Cond,Barlow,sans-serif }
+.pvp-live .pvp-clock b { color:#f5f8ff;font:800 1.55rem/1 var(--game-font) }
 .pvp-live .pvp-clock[data-urgent] b { color:#ffab95 }
 .pvp-live .pvp-resolving { border-color:#7e8db8;background:linear-gradient(105deg,#2f3458,#202c42 70%) }
 .pvp-live .pvp-sending { border-color:#81b9d3 }
@@ -65,9 +65,9 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
  border-color:#5a9e7e;
 }
 .pvp-match-result > .pvp-trophy { width:3.7rem;height:3.2rem }
-.pvp-match-result h2 { font:800 clamp(1.8rem,4vw,3.2rem)/1 Cond,Barlow,sans-serif;text-transform:uppercase }
+.pvp-match-result h2 { font:800 clamp(1.8rem,4vw,3.2rem)/1 var(--game-font);text-transform:uppercase }
 .pvp-match-result :is(p,dl,h2) { margin:0 }
-.pvp-result-elo { color:#d0f4ff;font:800 1.7rem/1 Cond,Barlow,sans-serif }
+.pvp-result-elo { color:#d0f4ff;font:800 1.7rem/1 var(--game-font) }
 .pvp-match-result dl { display:grid;gap:.25rem;width:100%;padding:.35rem 0 }
 .pvp-match-result dl div { display:flex;align-items:baseline;justify-content:space-between;gap:.5rem }
 .pvp-match-result dd { margin:0;font-weight:750 }

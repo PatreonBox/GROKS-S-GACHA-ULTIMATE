@@ -15,7 +15,7 @@
  background:linear-gradient(100deg,#17192a 3%,#191b2dd9 52%,#112036e8),url('/assets/arena/insane.webp') center 56% / cover;
  border-color:#4a5271;box-shadow:inset 0 1px #ffffff12
 }
-#pvpRoom .pvp-lobby h1{font-family:Cond,Barlow,sans-serif;letter-spacing:-.015em;font-size:clamp(2.4rem,5vw,4.45rem)}
+#pvpRoom .pvp-lobby h1{font-family:var(--game-font);letter-spacing:-.015em;font-size:clamp(2.4rem,5vw,4.45rem)}
 .pvp-lobby .battle-eyebrow{color:#a7deff;margin-bottom:.55rem}
 .pvp-lobby .battle-eyebrow svg,.pvp-rank-info svg{width:1.12rem;height:1.12rem}
 .pvp-queue-count{display:flex;align-items:center;gap:.45rem;width:fit-content;margin-bottom:.85rem;padding:.28rem .6rem;border:1px solid #42516a;border-radius:.9rem;color:#c5cede;background:#151d2e;font-size:.84rem;font-variant-numeric:tabular-nums}
@@ -48,7 +48,7 @@
 }
 .pvp-lobby-dialog>header{position:sticky;z-index:1;top:0}
 .pvp-lobby-dialog>footer{position:sticky;bottom:0;border:0;border-top:1px solid #495571}
-.pvp-lobby-dialog>header h2{margin:0;font:800 1.8rem/1.1 Cond,Barlow,sans-serif}
+.pvp-lobby-dialog>header h2{margin:0;font:800 1.8rem/1.1 var(--game-font)}
 .pvp-dialog-intro,[data-rank-sample],.pvp-editor-status{margin:.7rem 1.2rem;color:#c8d5e8;line-height:1.35}
 .pvp-editor-status:empty{display:none}
 .pvp-rank-table{padding:.15rem 1rem .9rem}
@@ -196,7 +196,7 @@
 }
 .pvp-rank-up h2>span{
  color:#d0dcee;
- font:750 clamp(1.3rem,5vw,2.3rem)/1 Cond,Barlow,sans-serif;
+ font:750 clamp(1.3rem,5vw,2.3rem)/1 var(--game-font);
 }
 .pvp-rank-up[data-phase="previous"] [data-after],.pvp-rank-up[data-phase="earned"] [data-before]{display:none}
 .pvp-rank-up[data-phase="earned"] h2 img{
@@ -263,7 +263,7 @@
 .pvp-rank-up-standing [data-after]{animation:rank-up-rise .4s ease-out both}
 .pvp-rank-up-standing strong{
  color:var(--rank-accent);
- font:800 clamp(2rem,7vw,3.25rem)/1 Cond,Barlow,sans-serif;
+ font:800 clamp(2rem,7vw,3.25rem)/1 var(--game-font);
 }
 .pvp-rank-up-standing>span{color:#d6e2fb;font-weight:650;font-variant-numeric:tabular-nums}
 .pvp-rank-up-progress{display:grid;margin:0 auto 1.05rem;max-width:25rem}

@@ -1,6 +1,6 @@
 .progression-room{width:min(1210px,100%);margin-inline:auto;padding-block:4px 22px}
 .progression-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.progression-title h1{font:800 clamp(2.5rem,8vw,3.5rem)/1 Cond,sans-serif;margin:0}
+.progression-title h1{font:800 clamp(2.5rem,8vw,3.5rem)/1 var(--game-font);margin:0}
 [data-achievement-overall]{display:grid;grid-template-columns:23px 1fr;gap:4px 9px;align-items:center;min-width:158px;
  padding:9px 12px;border:1px solid #67587e;border-radius:10px;background:linear-gradient(135deg,#29213e,#1b1a32)}
 [data-achievement-overall]>svg{width:21px;height:21px;color:#f4d58e}
@@ -22,7 +22,7 @@
 .progression-overview section,.progression-recent,.achievement-tools{min-width:0;border:1px solid #46445f;border-radius:12px;
  background:#191d30;padding:clamp(13px,2.25vw,21px)}
 .progression-overview .progression-player{background:linear-gradient(145deg,#22344f,#22213c)}
-.progression-overview h2,.progression-recent h2,.achievement-tools h2{margin:0 0 8px;color:#f6f2ff;font:800 clamp(1.43rem,4vw,1.9rem)/1.08 Cond,sans-serif}
+.progression-overview h2,.progression-recent h2,.achievement-tools h2{margin:0 0 8px;color:#f6f2ff;font:800 clamp(1.43rem,4vw,1.9rem)/1.08 var(--game-font)}
 .progression-player h2{font-size:clamp(2.2rem,7vw,3.05rem)}
 .progression-player>progress{height:13px;width:100%;accent-color:#8bddff}
 .progression-player p,.progression-recent p,.progression-unlocks p,.achievement-tools p{margin:0;color:#c6c5dc}
@@ -46,7 +46,7 @@
 .progression-recent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:8px}
 .progression-recent-grid button{display:flex;align-items:center;gap:11px;min-width:0;padding:10px;border:1px solid #5f535f;border-radius:9px;background:#252236;color:inherit;text-align:left}
 .progression-recent-grid button:hover{border-color:#b79ae4;background:#302744}
-.progression-recent-grid button>span>strong{display:block;margin-bottom:6px;font:800 1.15rem/1.05 Cond,sans-serif}
+.progression-recent-grid button>span>strong{display:block;margin-bottom:6px;font:800 1.15rem/1.05 var(--game-font)}
 .progression-recent-grid .achievement-rewards{margin-top:5px}
 .achievement-tools{display:flex;justify-content:space-between;align-items:center;gap:12px 22px;flex-wrap:wrap;
  background:radial-gradient(ellipse at 0 0,#33244f,#191b2f 69%);margin-bottom:6px}
@@ -60,7 +60,7 @@
 .achievement-filters select:hover{border-color:#b692ed}
 .achievement-result{margin:12px 0 0;font-size:.8rem;color:#c2bdd7;font-weight:700}
 .achievement-group{margin-top:14px}
-.achievement-group>h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:800 1.3rem/1.12 Cond,sans-serif;color:#f2eaff}
+.achievement-group>h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:800 1.3rem/1.12 var(--game-font);color:#f2eaff}
 .achievement-group>h3 svg{width:18px;height:18px;color:#c7a5fa}
 .achievement-group>h3::after{content:"";height:1px;background:#413b57;flex:1;margin-left:4px}
 .achievement-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr));gap:10px}
@@ -78,7 +78,7 @@
 .achievement-tile:hover{border-color:var(--badge-mid);background-color:#21253b;transform:translateY(-2px)}
 .achievement-tile[data-complete=true]{border-color:color-mix(in srgb,var(--badge-mid) 53%,#3f405a)}
 .achievement-tile .achievement-badge{--badge-size:57px}
-.achievement-tile>strong{font:800 1.06rem/1.08 Cond,sans-serif;overflow-wrap:anywhere}
+.achievement-tile>strong{font:800 1.06rem/1.08 var(--game-font);overflow-wrap:anywhere}
 .achievement-tile-material{font-size:.72rem;font-weight:750;color:var(--badge-light)}
 .achievement-pips{display:flex;align-items:center;justify-content:center;gap:5px;min-height:9px}
 .achievement-pips>i{width:7px;height:7px;border-radius:2px;rotate:45deg;border:1px solid color-mix(in srgb,var(--badge-mid) 51%,#36334a);background:#26293a}
@@ -144,14 +144,14 @@
  linear-gradient(131deg,#2c2944,#1b2035 58%,#20213b)}
 .achievement-hero .achievement-badge{--badge-size:90px}
 .achievement-hero-category{font-size:.77rem;font-weight:770;color:#c9c2df}
-.achievement-hero h2{margin:2px 0 4px;overflow-wrap:anywhere;font:800 clamp(1.9rem,5vw,2.7rem)/.99 Cond,sans-serif}
+.achievement-hero h2{margin:2px 0 4px;overflow-wrap:anywhere;font:800 clamp(1.9rem,5vw,2.7rem)/.99 var(--game-font)}
 .achievement-hero p{margin:0;color:var(--badge-light);font-weight:750;font-size:.85rem}
 .achievement-community{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px 12px;
  min-height:44px;padding:9px 18px;border-block:1px solid #4b4561;background:#211f34;color:#d1c7e6;font-weight:660;font-size:.84rem}
 .achievement-community strong{color:#f0dbff}
 .achievement-community button{min-height:30px;padding-inline:9px}
 .achievement-ladder-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:13px 18px 8px}
-.achievement-ladder-heading h3{margin:0;font:800 1.33rem/1.03 Cond,sans-serif}
+.achievement-ladder-heading h3{margin:0;font:800 1.33rem/1.03 var(--game-font)}
 .achievement-ladder-heading>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 12px;text-align:right}
 .achievement-ladder-heading span{color:#c9bddf;font-size:.82rem;font-weight:730}
 .achievement-ladder-heading [data-badge-range]{color:#a9a9c4;font-size:.76rem}
@@ -185,7 +185,7 @@
 .achievement-toast>div{display:grid;gap:4px;flex:1;min-width:0}
 .achievement-toast>svg{flex:none;width:18px;height:18px;color:#f3d5a1}
 .achievement-toast small{font-size:.74rem;color:#f8dba6;font-weight:750}
-.achievement-toast strong{font:800 1.4rem/1.08 Cond,sans-serif;color:#fff6df;overflow-wrap:anywhere}
+.achievement-toast strong{font:800 1.4rem/1.08 var(--game-font);color:#fff6df;overflow-wrap:anywhere}
 @keyframes achievement-enter{from{opacity:0;transform:translate(-50%,-29px) scale(.98)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @keyframes achievement-medal{from{opacity:.45;transform:scale(.8) rotate(-8deg)}70%{opacity:1;transform:scale(1.075) rotate(3deg)}to{opacity:1;transform:none}}
 @keyframes achievement-exit{to{opacity:0;transform:translate(-50%,-24px) scale(.98)}}

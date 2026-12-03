@@ -1,6 +1,6 @@
 .player-level{
  position:relative;display:flex;align-items:center;gap:10px;width:min(475px,100%);min-height:27px;
- color:#f1f4ff;font-family:Cond,Barlow,sans-serif;font-weight:800;
+ color:#f1f4ff;font-family:var(--game-font);font-weight:800;
 }
 .player-level>b{font-size:1.1rem;white-space:nowrap}
 .player-level>strong{min-width:3.1ch;font-size:1.12rem;text-align:right;font-variant-numeric:tabular-nums}
@@ -15,7 +15,7 @@
 }
 .player-level .xp-gain{
  position:absolute;z-index:2;inset:auto 40px 100% auto;pointer-events:none;padding:3px 8px;white-space:nowrap;
- border:1px solid #8dd7fb;border-radius:6px;background:#193849;color:#d2faff;font:750 .8rem/1.15 Barlow,sans-serif;
+ border:1px solid #8dd7fb;border-radius:6px;background:#193849;color:#d2faff;font:750 .8rem/1.15 var(--game-font);
  box-shadow:0 3px 12px #070f21a0;
 }
 .xp-notice{
@@ -103,7 +103,7 @@
 #rankedProfile[data-profile-view="kingdom"]{width:min(1080px,calc(100% - 24px))}
 #rankedProfile[data-profile-view="best-card"]{width:min(760px,calc(100% - 24px))}
 .profile-visit-summary{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:7px}
-.profile-visit-summary h3{margin:0 auto 0 0;font:800 26px/1.15 Cond,sans-serif;overflow-wrap:anywhere}
+.profile-visit-summary h3{margin:0 auto 0 0;font:800 26px/1.15 var(--game-font);overflow-wrap:anywhere}
 .profile-visit-summary span{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid #4c6074;border-radius:6px;background:#1d2d41;font-size:.80rem}
 .profile-visit-summary img{width:15px;height:15px}
 .profile-visit .kingdom-frame{block-size:clamp(308px,56dvh,590px)}
@@ -135,7 +135,7 @@
 .profile-card-finish{padding:1px 4px;border-radius:4px;white-space:nowrap;line-height:1.2}
 .profile-card-face strong{
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;flex:none;overflow:hidden;
- font:800 21px/1.06 Cond,sans-serif;overflow-wrap:anywhere;
+ font:800 21px/1.06 var(--game-font);overflow-wrap:anywhere;
 }
 .profile-card-art{position:relative;display:grid;place-items:center;aspect-ratio:var(--game-card-art-ratio);flex:none;overflow:hidden;border-radius:5px;background:#23344b}
 .profile-card-art img:first-child{width:66px;height:66px;object-fit:contain}
@@ -145,7 +145,7 @@
  align-items:center;justify-content:center;transform:rotateY(180deg) translateZ(2px);
 }
 .profile-card-back .gd-card-back-mark{font-size:1.18rem}
-.profile-card-details h3{margin:0;font:800 clamp(25px,5vw,37px)/1 Cond,sans-serif;overflow-wrap:anywhere}
+.profile-card-details h3{margin:0;font:800 clamp(25px,5vw,37px)/1 var(--game-font);overflow-wrap:anywhere}
 .profile-card-details>p{margin:4px 0;color:#bdcbe0;font-size:.88rem}
 .profile-card-stats{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}
 .profile-card-stats div{flex:1;padding:5px 7px;border:1px solid #445a75;border-radius:6px;background:#1e2c3f}

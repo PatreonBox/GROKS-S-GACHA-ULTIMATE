@@ -5,7 +5,7 @@
  background:radial-gradient(ellipse at 80% 36%,color-mix(in srgb,var(--cube) 22%,#1d2036),#171a28 69%);
 }
 .cube-shop-hero h2,.cube-catalog-head h2{
- margin:0;color:#f0f5ff;font:800 clamp(29px,5vw,57px)/1 Cond,sans-serif;
+ margin:0;color:#f0f5ff;font:800 clamp(29px,5vw,57px)/1 var(--game-font);
 }
 .cube-shop-hero p{margin:7px 0 13px;color:#cad4e8;line-height:1.4}
 .cube-shop-count{display:flex;flex-wrap:wrap;gap:6px}
@@ -22,7 +22,7 @@
  width:clamp(76px,14vw,153px);aspect-ratio:1;object-fit:contain;
 }
 .cube-equipped small,.cube-equipped strong{display:block}
-.cube-equipped strong{font:800 clamp(21px,4vw,38px)/1 Cond,sans-serif;overflow-wrap:anywhere}
+.cube-equipped strong{font:800 clamp(21px,4vw,38px)/1 var(--game-font);overflow-wrap:anywhere}
 .cube-equipped small{margin-bottom:5px;color:color-mix(in srgb,var(--cube) 48%,#fff);font-size:11px;font-weight:800;text-transform:uppercase}
 .cube-equipped .cube-customize{margin-top:12px;padding:10px 15px}
 
@@ -68,7 +68,7 @@
  font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
 }
 .cube-card-copy>span::before{content:'';width:6px;height:6px;flex-shrink:0;border-radius:50%;background:currentColor}
-.cube-card-copy h3{margin:0 0 5px;font:800 clamp(19px,2.15vw,25px)/1.05 Cond,sans-serif;overflow-wrap:anywhere}
+.cube-card-copy h3{margin:0 0 5px;font:800 clamp(19px,2.15vw,25px)/1.05 var(--game-font);overflow-wrap:anywhere}
 .cube-card-actions{display:grid;gap:6px;width:100%;margin-top:auto}
 .cube-card :is(button,.cube-requirement){
  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;
@@ -100,7 +100,7 @@
 .cube-mana-dialog::backdrop{background:#080b16be;backdrop-filter:blur(4px)}
 .cube-mana-dialog-head{display:flex;align-items:center;gap:10px}
 .cube-mana-dialog-head>img{width:32px;height:32px;object-fit:contain;flex:none}
-.cube-mana-dialog-head h2{flex:1;margin:0;font:800 clamp(24px,6vw,34px)/1.05 Cond,sans-serif}
+.cube-mana-dialog-head h2{flex:1;margin:0;font:800 clamp(24px,6vw,34px)/1.05 var(--game-font)}
 .cube-mana-dialog-head button{flex:none;width:42px;height:42px}
 .cube-mana-dialog :is(p,ol){margin:14px 0 0;color:#d1dff0;font-size:14px;line-height:1.52}
 .cube-mana-dialog ol{padding-inline-start:20px}
@@ -117,7 +117,7 @@
 .cube-color-dialog::backdrop{background:#080b16be;backdrop-filter:blur(5px)}
 .cube-color-dialog form{display:grid;gap:16px;padding:clamp(14px,4vw,23px)}
 .cube-color-heading,.cube-color-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.cube-color-dialog h2{margin:0;font:800 clamp(25px,6vw,36px)/1 Cond,sans-serif}
+.cube-color-dialog h2{margin:0;font:800 clamp(25px,6vw,36px)/1 var(--game-font)}
 .cube-color-dialog button{min-height:44px;padding:7px 12px;font-size:13px;white-space:nowrap}
 .cube-color-preview{
  margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:172px;height:clamp(172px,39dvh,247px);overflow:hidden;

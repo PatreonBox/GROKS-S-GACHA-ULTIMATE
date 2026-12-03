@@ -14,7 +14,7 @@
  border:1px solid #547897;
  border-radius:11px;
  color:#a9f4f1;
- font:800 23px/1 Cond,sans-serif;
+ font:800 23px/1 var(--game-font);
 }
 .player-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .player-menu-toggle:hover .player-avatar,.player-menu[open] .player-avatar{border-color:#72e8e4}
@@ -63,7 +63,7 @@
  background:#182133;
  border-bottom:1px solid #36445d;
 }
-.player-dialog-head h2{margin:0;color:#f1f7ff;font:800 30px/1 Cond,sans-serif}
+.player-dialog-head h2{margin:0;color:#f1f7ff;font:800 30px/1 var(--game-font)}
 .player-dialog-head button{width:38px;height:38px;font-size:24px}
 .player-dialog-body{padding:17px 18px}
 .profile-privacy{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1px solid #4b5f78;border-radius:8px;background:#19283a;cursor:pointer}
@@ -79,7 +79,7 @@
 .player-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:17px 0 0}
 .player-stats>div{padding:10px;border:1px solid #394d67;border-radius:9px;background:#111927}
 .player-stats dt{color:#b6c9df;font-size:13px}
-.player-stats dd{margin:3px 0 0;color:#f5f8ff;font:800 24px/1 Cond,sans-serif;overflow-wrap:anywhere}
+.player-stats dd{margin:3px 0 0;color:#f5f8ff;font:800 24px/1 var(--game-font);overflow-wrap:anywhere}
 .player-stats small{display:block;margin-top:5px;color:#9eb2ca;font-size:12px}
 .player-stats .player-collection-stat{grid-column:1/-1;border-color:#396579;background:#111f2d}
 .player-collection-stat progress{display:block;width:100%;height:7px;margin-top:10px;accent-color:#64e7dc}
@@ -101,7 +101,7 @@
  border-radius:8px;
  background:#0e1523;
  color:var(--text);
- font:400 16px/1.25 Barlow,Arial,sans-serif;
+ font:400 16px/1.25 var(--game-font);
  color-scheme:dark;
 }
 .bug-dialog textarea{resize:vertical}
@@ -127,7 +127,7 @@
  border-radius:50%;
  background:#276759;
  color:#b8ffdb;
- font:800 25px/1 system-ui,sans-serif;
+ font:800 25px/1 var(--game-font);
 }
 .bug-receipt-banner p{margin:0;font-weight:650}
 .bug-receipt-banner small{color:#b0cfd0}
@@ -195,7 +195,7 @@
  border-radius:8px;background:#25243a;color:#ffdda1;
 }
 .player-profile-heading .profile-rank small{color:#d5c29e;font-size:.71rem;white-space:nowrap}
-.profile-rank b{font:800 1.25rem/1.2 Cond,Barlow,sans-serif}
+.profile-rank b{font:800 1.25rem/1.2 var(--game-font)}
 
 .audio-mix{display:grid;gap:.8rem;border:1px solid #49455b;border-radius:.65rem;padding:.8rem 1rem 1rem;margin:.6rem 0}
 .audio-mix legend{padding:0 .4rem;font-weight:700}.audio-mix label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.25rem .6rem}.audio-mix input{grid-column:1/-1;width:100%;accent-color:#92e9ab;cursor:pointer}.audio-mix output{font-variant-numeric:tabular-nums;color:#abedba}

@@ -21,7 +21,7 @@
 .daily-emblem i,.daily-menu-status i,.daily-back i{display:grid;place-items:center}
 .daily-emblem svg{width:61%;height:auto}
 .daily-menu-copy{display:grid;gap:3px;min-width:0}
-.daily-menu-copy strong{font:800 clamp(22px,3vw,32px)/1 Cond,sans-serif}
+.daily-menu-copy strong{font:800 clamp(22px,3vw,32px)/1 var(--game-font)}
 .daily-menu-copy small,.daily-header p{color:#c5b8de}
 .daily-menu-status{
  display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--daily-accent);
@@ -45,7 +45,7 @@
   radial-gradient(ellipse at 3% 0,#713fa985,transparent 66%),
   linear-gradient(117deg,#2c2145,#171d30 81%);
 }
-.daily-header h1{margin:0;font:800 clamp(30px,5.5vw,56px)/1 Cond,sans-serif;letter-spacing:-.015em}
+.daily-header h1{margin:0;font:800 clamp(30px,5.5vw,56px)/1 var(--game-font);letter-spacing:-.015em}
 .daily-header p{margin:5px 0 0;font-size:clamp(.86rem,2.4vw,1.03rem)}
 .daily-body{
  padding:clamp(12px,3vw,27px);border:1px solid var(--daily-line);border-top:0;border-radius:0 0 15px 15px;
@@ -70,7 +70,7 @@
 }
 .daily-next{border-color:#5e5977;background:linear-gradient(151deg,#242339,#1b1e2c)}
 .daily-panel header{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;border:0;background:none}
-.daily-panel h2,.daily-complete h2{margin:0;font:800 clamp(24px,3.2vw,35px)/1.05 Cond,sans-serif}
+.daily-panel h2,.daily-complete h2{margin:0;font:800 clamp(24px,3.2vw,35px)/1.05 var(--game-font)}
 .daily-state,.daily-claimed{display:inline-flex;align-items:center;gap:5px;font-weight:750}
 .daily-state{padding:3px 7px;border-radius:5px;background:#222f3e;color:var(--daily-mint);font-size:.75rem}
 .daily-next .daily-state{background:#302a40;color:#d4c4ec}
@@ -82,7 +82,7 @@
  background:radial-gradient(ellipse at 0 3%,#9c73c42c,transparent 68%),#181627;color:#eee0ff;
 }
 .daily-prize img{width:clamp(25px,4.3vw,51px);height:auto;aspect-ratio:1;object-fit:contain;flex:none;filter:drop-shadow(0 3px 7px #030509a8)}
-.daily-prize strong{display:block;font:800 clamp(25px,4.7vw,40px)/1 Cond,sans-serif;font-variant-numeric:tabular-nums}
+.daily-prize strong{display:block;font:800 clamp(25px,4.7vw,40px)/1 var(--game-font);font-variant-numeric:tabular-nums}
 .daily-prize small{display:block;margin-top:3px;color:#d7caeb;font-size:.82rem;line-height:1.12}
 .daily-prize-gems{border-color:#76b8d356;color:#a9e8ff;background-color:#192533}
 .daily-prize-coins,.daily-prize-draws{border-color:#daac6e75;color:#ffdf97;background-color:#2e242b}

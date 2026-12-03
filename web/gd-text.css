@@ -8,6 +8,7 @@
 }
 
 .gd-text-art {
+ font-family: Cond, Barlow, sans-serif;
  font-size: min(1em, var(--gd-text-max, 7.8vw));
  letter-spacing: normal;
  word-spacing: .025em;

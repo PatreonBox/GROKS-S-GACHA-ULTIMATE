@@ -103,8 +103,8 @@ function nameStrip(name){
  ctx.fillStyle='#101c2b';ctx.fillRect(0,0,228,48);
  ctx.fillStyle='#f5fbfe';ctx.textBaseline='middle';ctx.textAlign='center';
  let size=33;
- ctx.font='700 '+size+'px system-ui';
- while(size>19&&ctx.measureText(name).width>212)ctx.font='700 '+(--size)+'px system-ui';
+ ctx.font='700 '+size+'px "GD Main", "Helvetica Neue", Arial, sans-serif';
+ while(size>19&&ctx.measureText(name).width>212)ctx.font='700 '+(--size)+'px "GD Main", "Helvetica Neue", Arial, sans-serif';
  let label=name;
  if(ctx.measureText(label).width>212){
   const characters=Array.from(label);

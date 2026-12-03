@@ -53,7 +53,7 @@ dialog.rare-reveal[open]{
 .rare-head span{display:flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid color-mix(in srgb,var(--rarity) 40%,transparent);
  border-radius:20px;background:#0b0b18d9;letter-spacing:.16em;text-transform:uppercase;color:var(--rarity);font-size:.72rem;font-weight:800}
 .rare-head span::before{content:"";width:5px;height:5px;background:var(--rarity);box-shadow:0 0 12px var(--flare);transform:rotate(45deg)}
-.rare-head strong{font:800 clamp(34px,min(11vw,9dvh),83px)/.94 Cond,sans-serif;letter-spacing:-.014em;color:#fcf9ff;
+.rare-head strong{font:800 clamp(34px,min(11vw,9dvh),83px)/.94 var(--game-font);letter-spacing:-.014em;color:#fcf9ff;
  text-shadow:0 2px 10px #030311,0 0 26px color-mix(in srgb,var(--flare) 57%,transparent);white-space:nowrap}
 .rare-head small{color:#e5deee;font-size:.83rem;font-weight:650;text-shadow:0 1px 6px #000}
 .rare-head strong,.rare-head small{opacity:0;transform:translateY(7px);transition:opacity .32s ease,transform .45s cubic-bezier(.16,1,.3,1)}
@@ -133,12 +133,12 @@ dialog.rare-reveal[open]{
  background:linear-gradient(114deg,#241734,#141a30 67%,#231936);color:#f1d8ff;text-decoration:none}
 .vault-entry:hover{border-color:#c997ff}.vault-entry strong,.vault-entry small{display:block}
 .vault-entry small{margin-top:2px;color:#c9b5e4}.vault-sigil{display:grid;place-items:center;width:40px;aspect-ratio:1;border-radius:9px;
- color:#e4aaff;background:#1a1033;border:1px solid #7f5bc1;font:800 32px/1 Cond,sans-serif}
+ color:#e4aaff;background:#1a1033;border:1px solid #7f5bc1;font:800 32px/1 var(--game-font)}
 .vault{padding:clamp(13px,3vw,31px);border:1px solid #554270;border-radius:14px;
  background:radial-gradient(ellipse at 70% -10%,#5638757d,transparent 62%),linear-gradient(126deg,#1a142c,#100d1a 65%,#1c152e)}
 .vault-head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:21px}
-.vault-head h2{font:800 clamp(60px,9vw,110px)/.87 Cond,sans-serif;letter-spacing:.032em;margin:9px 0 4px;color:#f2d9ff;text-shadow:0 0 39px #a97dff75}
-.vault-head p{font:800 clamp(22px,3vw,34px)/1 Cond,sans-serif;margin:0}
+.vault-head h2{font:800 clamp(60px,9vw,110px)/.87 var(--game-font);letter-spacing:.032em;margin:9px 0 4px;color:#f2d9ff;text-shadow:0 0 39px #a97dff75}
+.vault-head p{font:800 clamp(22px,3vw,34px)/1 var(--game-font);margin:0}
 .vault-progress{display:grid;justify-items:end;gap:3px;color:#ddd2ee;font-size:.92rem}
 .vault-progress>b{font-size:1.11rem;color:#f6e6ff}.vault-progress .primary{margin-top:7px}
 .vault-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(7px,1.35vw,15px)}
@@ -152,7 +152,7 @@ dialog.rare-reveal[open]{
 .vault-shell:nth-child(2n){--vault-i:3}.vault-shell:nth-child(3n){--vault-i:6}.vault-shell:nth-child(5n){--vault-i:8}
 .vault-shell:before{content:"";position:absolute;width:65%;aspect-ratio:1;z-index:-1;border-radius:27%;transform:rotate(45deg);
  border:1px solid #a06aea59;box-shadow:inset 0 0 0 10px #94b9e415,inset 0 0 38px #7f56e949;background:linear-gradient(45deg,#372e6a44,transparent 50%)}
-.vault-mark{font:800 clamp(56px,9.1vw,118px)/1 Cond,sans-serif;color:#d7b7fc;
+.vault-mark{font:800 clamp(56px,9.1vw,118px)/1 var(--game-font);color:#d7b7fc;
  background:linear-gradient(138deg,#fff9fd 24%,#efbaff 42%,#b96afb 58%,#62d9e6 78%,#c99df4);
  -webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 15px #a97cff88)}
 .vault-ordinal,.vault-caption{position:absolute;color:#b59ed1;font-weight:750;font-size:.74rem;letter-spacing:.065em}

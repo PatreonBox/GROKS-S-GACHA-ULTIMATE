@@ -30,7 +30,7 @@
  box-shadow:0 14px 45px #070814b5;overflow:auto;overscroll-behavior:contain;
 }
 .notification-heading{display:flex;align-items:center;gap:7px;margin-bottom:7px}
-.notification-heading h2{flex:1;margin:0;font:800 25px/1 Cond,sans-serif}
+.notification-heading h2{flex:1;margin:0;font:800 25px/1 var(--game-font)}
 .notification-heading .outline,.game-notifications form .outline{font-size:.78rem;padding:6px 9px;min-height:36px}
 .notification-heading .iconbtn{width:36px;height:36px;display:grid;place-items:center}
 .notification-status{margin:3px 2px 8px;font-size:.85rem;color:#c8d0f3}
@@ -55,11 +55,13 @@ a.notification-item:hover,a.notification-item:focus-visible{background:#303957;c
  .discord-invite b{font-size:.72rem}
  .discord-invite small{font-size:.67rem}
 }
-@media(max-width:540px){
+@media(max-width:960px){
  .headwrap .brand{grid-column:1/-1}
  .headwrap .head-tools{grid-column:1/-1;grid-row:2;display:flex;width:100%;justify-content:flex-start;flex-wrap:wrap;padding:0 0 5px}
  .headwrap nav{grid-row:3}
  .head-tools .discord-invite{margin-right:auto}
+}
+@media(max-width:540px){
  .save-status .game-quick-tools{gap:4px}
  .game-quick-tools>.iconbtn{width:36px;height:36px;min-height:36px}
 }

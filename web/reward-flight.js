@@ -157,7 +157,7 @@ export function createRewardFlight(format=headerAmount){
     star(px+size*.24,py-size*.28,size*.22,(.5+.5*Math.sin(14*t+p.phase))*.95);
    }
    if(!b.small&&!b.streamed&&age<780){
-    const f=clamp(age/780,0,1);ctx.save();ctx.font='800 '+Math.round(23+4*Math.sin(f*Math.PI))+'px Barlow, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#1c1832';ctx.fillStyle=tint;ctx.globalAlpha=Math.min(1,(1-f)*4,f*15);const text='+'+money(b.ticket.units/10),labelY=clamp(sy-27-25*f,24,h-12);ctx.strokeText(text,sx,labelY);ctx.fillText(text,sx,labelY);ctx.restore();
+    const f=clamp(age/780,0,1);ctx.save();ctx.font='800 '+Math.round(23+4*Math.sin(f*Math.PI))+'px "GD Main", "Helvetica Neue", Arial, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#1c1832';ctx.fillStyle=tint;ctx.globalAlpha=Math.min(1,(1-f)*4,f*15);const text='+'+money(b.ticket.units/10),labelY=clamp(sy-27-25*f,24,h-12);ctx.strokeText(text,sx,labelY);ctx.fillText(text,sx,labelY);ctx.restore();
    }
    const landed=Math.floor(b.ticket.units*(b.streamed?lifted:last/b.sprites.length));
    if(landed>b.ticket.landed){owed[b.kind]-=landed-b.ticket.landed;b.ticket.landed=landed;paint(b.kind)}
