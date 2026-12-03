@@ -1,6 +1,6 @@
 import {Box3,Matrix4,PerspectiveCamera,Vector3,Color} from 'three';
 import {cubeAppearanceKey} from '../web/cube-catalog.js';
-import {cubeFaceCanvas} from '../web/cube-appearance.js';
+import {cubeFaceCanvas,cubeGlowCanvas,cubeGlowPadding,cubeSpriteUrl} from '../web/cube-appearance.js';
 import {createGeometry} from '../web/scene-gl.js';
 import {softwareRendererFor} from '../web/scene-software.js';
 import {cubeSculpture} from './cube-sculptures.js';
@@ -15,7 +15,7 @@ function studioLight(normal,i){
 const triangle=(position,i)=>[i,i+1,i+2].map(v=>[position.getX(v),position.getY(v),position.getZ(v)]);
 
 async function studioMesh(cube,renderer){
- const {geometry,faceGeometry,material}=cubeSculpture(cube),mesh=createGeometry(),tint=new Color();
+ const sculpture=cubeSculpture(cube),{geometry,faceGeometry,material}=sculpture,mesh=createGeometry(),tint=new Color();
  const {position,normal,color}=geometry.attributes;
  const bounds=new Box3().setFromBufferAttribute(position);
  try{
@@ -35,6 +35,14 @@ async function studioMesh(cube,renderer){
    }
   }
  }finally{geometry.dispose();material.dispose();faceGeometry?.dispose();}
+ if(cube.kit==='133'&&cube.palette.glowEnabled){
+  const rim=await cubeGlowCanvas(cube),texture=renderer.imageTexture(rim);
+  const {width,height,centerY,depth}=sculpture;
+  const x=width/2*rim.width/(rim.width-2*cubeGlowPadding),y=height/2*rim.height/(rim.height-2*cubeGlowPadding),z=depth/2;
+  const corners=[[-x,centerY+y,z],[-x,centerY-y,z],[x,centerY-y,z],[x,centerY+y,z]];
+  mesh.picture(texture,[corners[0],corners[1],corners[2]],[1,1,1],[[0,0],[0,1],[1,1]]);
+  mesh.picture(texture,[corners[0],corners[2],corners[3]],[1,1,1],[[0,0],[1,1],[1,0]]);
+ }
  return {mesh,bounds};
 }
 
@@ -63,8 +71,15 @@ export function createCubePortraitRenderer(){
   return capture();
  }
  return {
-  portrait(cube){return render(cube,.45,.29,()=>canvas.toDataURL('image/webp',.94));},
-  view(target,cube,yaw,pitch){return render(cube,yaw,pitch,()=>{
+  portrait(cube){if(cube.kit==='133')return cubeSpriteUrl(cube);return render(cube,.45,.29,()=>canvas.toDataURL('image/webp',.94));},
+  async view(target,cube,yaw,pitch){
+   if(cube.kit==='133'&&Math.abs(yaw)+Math.abs(pitch)<.001){
+    const image=new Image();image.src=await cubeSpriteUrl(cube);await image.decode();
+    target.width=target.height=size;
+    target.getContext('2d').drawImage(image,0,0,size,size);
+    return;
+   }
+   return render(cube,yaw,pitch,()=>{
    if(target.width!==size||target.height!==size)target.width=target.height=size;
    const context=target.getContext('2d');
    context.clearRect(0,0,size,size);context.drawImage(canvas,0,0);

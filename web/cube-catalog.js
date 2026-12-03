@@ -6,6 +6,9 @@ export const cubeRarities={
 };
 
 export const neutralCubeColors=Object.freeze({primary:'#ffffff',secondary:'#b0b0b0',glow:'#a88bff',glowEnabled:false});
+const cube133Colors=Object.freeze({primary:'#beb5ff',secondary:'#3c3c3c',glow:'#beb5ff',glowEnabled:true});
+export const defaultCubeColors=cube=>cube.kit==='133'?cube133Colors:neutralCubeColors;
+
 // The wallet ID stays stable when a shop cube gets a different icon number.
 const previousCubes=[
  ['01','1','Common',null,'#65f6e1'],
@@ -78,8 +81,8 @@ export function readCubeColors(colors){
  if(!isHex(glow)||typeof glowEnabled!=='boolean')return null;
  return {primary:colors.primary.toLowerCase(),secondary:colors.secondary.toLowerCase(),glow:glow.toLowerCase(),glowEnabled};
 }
-export function cubeWithColors(cube,colors=neutralCubeColors,kit=cube.kit){
- const palette=readCubeColors(colors)||neutralCubeColors;
+export function cubeWithColors(cube,colors,kit=cube.kit){
+ const palette=readCubeColors(colors)||defaultCubeColors(cube);
  return {...cube,kit,icon:kitFace(kit),color:palette.primary,palette};
 }
 export function cubeAppearanceKey(cube){
@@ -89,7 +92,14 @@ export function cubeAppearanceKey(cube){
 }
 export function playerCube(wallet,id){
  const saved=cubesById.get(id),cube=saved&&ownsCube(wallet,id)?saved:starterCube;
- return cubeWithColors(cube,wallet?.cubeColors?.[cube.id]);
+ const savedColors=wallet?.cubeColors?.[cube.id];
+ // The previous portrait used this red/white preset with a soft violet halo.
+ if(cube.kit==='133'&&savedColors&&!savedColors.artVersion&&savedColors.glowEnabled){
+  const {primary,secondary,glow}=readCubeColors(savedColors)||{};
+  if([primary,secondary].includes('#ff0000')&&[primary,secondary].includes('#ffffff')&&
+   [neutralCubeColors.glow,cube133Colors.glow].includes(glow))return cubeWithColors(cube);
+ }
+ return cubeWithColors(cube,savedColors);
 }
 export function equippedCube(wallet){
  return playerCube(wallet,wallet?.equippedCube);
@@ -102,11 +112,11 @@ export function visitorCube(guest){
 export function saveCubeColors(wallet,id,colors){
  const cube=cubesById.get(id);
  if(!cube||!ownsCube(wallet,id))throw Error('Unlock this cube before customizing it.');
- const previous=readCubeColors(wallet.cubeColors?.[id])||neutralCubeColors;
+ const previous=playerCube(wallet,id).palette;
  const {glow=previous.glow,glowEnabled=previous.glowEnabled,primary,secondary}=colors;
  const palette=readCubeColors({primary,secondary,glow,glowEnabled});
  if(!palette)throw Error('Choose valid cube colors and a glow setting.');
- (wallet.cubeColors??={})[id]=palette;
+ (wallet.cubeColors??={})[id]=cube.kit==='133'?{...palette,artVersion:1}:palette;
  return cubeWithColors(cube,palette);
 }
 

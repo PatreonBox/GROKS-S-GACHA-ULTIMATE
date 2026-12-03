@@ -1,3 +1,4 @@
+import {fetchDemonList} from '../server/api.mjs';
 import {restoreAssets} from './restore-assets.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,14 @@ import {sceneBundles} from './scene-bundles.mjs';
 import {prepareDiscoveryIndex} from './discovery-index.mjs';
 const source=new URL('../',import.meta.url),root=fileURLToPath(source);process.chdir(root);
 restoreAssets(source);
+if(process.argv.includes('--refresh-aredl')){
+ const snapshot=new URL('web/data/demons.json',source);
+ const previous=new Map(JSON.parse(fs.readFileSync(snapshot,'utf8')).map(row=>[row.uuid,row]));
+ try{
+  const current=await fetchDemonList();
+  fs.writeFileSync(snapshot,JSON.stringify(current.map(row=>({...previous.get(row.uuid),...row}))));
+ }catch(error){console.warn('Using the bundled AREDL rankings:',error.message)}
+}
 await prepareDiscoveryIndex(source);
 const types={'.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.svg':'image/svg+xml'};
 const assets={};

@@ -165,3 +165,5 @@
 @media(prefers-reduced-motion:reduce){
  .cube-card,.cube-card button,.cube-filters button,.cube-glow-toggle input::before{transition:none}
 }
+
+.cube-equipped>img[data-kit="133"],.cube-art img[data-kit="133"],.cube-color-dialog[data-kit="133"] .cube-color-view :is(img,canvas){filter:none}

@@ -7,6 +7,26 @@ async function source(url,timeout=14500){
  const response=await fetch(url,{headers:{'Accept':'application/json','User-Agent':'GD-Lvl-battles/1.0 (Geometry Dash level browser)'},signal:AbortSignal.timeout(timeout),cf:{cacheTtl:150,cacheEverything:true}});
  if(!response.ok)throw Error('upstream');return response.json();
 }
+let rankedDemons,rankRequest,nextRankCheck=0;
+export async function fetchDemonList(){
+ if(Date.now()<nextRankCheck&&rankedDemons)return rankedDemons;
+ rankRequest??=(async()=>{
+  const data=await source('https://api.aredl.net/v2/api/aredl/levels',11000);
+  if(!Array.isArray(data)||!data.some(x=>x.status==='MainList'&&x.position===1))throw Error('Invalid AREDL list');
+  const records=data.filter(x=>x.status==='MainList'||x.status==='Legacy').map(x=>{
+   if(!Number.isSafeInteger(x.level_id)||!Number.isInteger(x.position)||!x.id||!x.name)throw Error('Invalid AREDL entry');
+   return {id:x.level_id,uuid:x.id,name:x.name,position:x.position,points:x.points,status:x.status,
+    twoPlayer:!!x.two_player,tags:x.tags||[],publisherUuid:x.publisher_id};
+  });
+  rankedDemons=records;nextRankCheck=Date.now()+180000;
+  return records;
+ })().catch(error=>{
+  if(!rankedDemons)throw error;
+  nextRankCheck=Date.now()+30000;
+  return rankedDemons;
+ }).finally(()=>{rankRequest=null});
+ return rankRequest;
+}
 const row=x=>[x.online_id,x.cache_level_name,x.cache_username||'',x.cache_user_id??0,x.cache_downloads??null,x.cache_likes??null,difficulties[x.cache_filter_difficulty]??'Unrated',x.cache_stars??0,lengths[x.cache_length]??'',null,0];
 export async function api(request){
  const {pathname,searchParams:p}=new URL(request.url);
@@ -23,11 +43,7 @@ export async function api(request){
    const bytes=await image.arrayBuffer();
    return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}});
   }
-  if(pathname==='/api/demons'){
-   const data=await source('https://api.aredl.net/v2/api/aredl/levels',11000);
-   if(!Array.isArray(data)||!data.length)throw Error('data');
-   return json(data.filter(x=>x.status==='MainList'||x.status==='Legacy').map(x=>({id:x.level_id,uuid:x.id,name:x.name,position:x.position,points:x.points,status:x.status,twoPlayer:!!x.two_player,tags:x.tags||[],publisherUuid:x.publisher_id})));
-  }
+  if(pathname==='/api/demons')return json(await fetchDemonList());
   if(pathname!=='/api/levels')return json({error:'Unknown route'},404);
   const sort=p.get('sort')||'downloads',q=(p.get('q')||'').trim().slice(0,80),diff=p.get('difficulty')||'All';
   const field={downloads:'cache_downloads',likes:'cache_likes',newest:'online_id',tier:'cache_filter_difficulty'}[sort];

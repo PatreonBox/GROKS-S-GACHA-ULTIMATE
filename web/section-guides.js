@@ -13,7 +13,7 @@ export const sectionGuides={
   ['Browse a difficulty','Choose Auto through Insane to see rated levels in that star range.'],
   ['Compare levels','Filter by star rating and switch between downloads, likes, and community difficulty.']
  ]},
- 'demon-lists':{title:'Demon lists',art:'/assets/faces/demon-hard.webp',steps:[
+ 'demon-lists':{title:'Demon lists',art:'/assets/ui/demon-lists-fire.webp',steps:[
   ['Choose a demon tier','Browse Easy through Extreme Demons. Extreme Demons show their AREDL placements.'],
   ['Narrow it down','Search a level or creator. Use the format and sort controls to find the type of level you want.']
  ]},
@@ -42,7 +42,7 @@ export const sectionGuides={
   ['Find your fighters','Search by name or filter by difficulty. Sort hardest first or rarest first to find your strongest or rarest cards.'],
   ['Level up a card','Open the card and choose Level up card to see which spares you can use and how much XP they give.']
  ]},
- 'card-index':{title:'Card index',art:'/assets/packs/gem.png',steps:[
+ 'card-index':{title:'Card index',art:'/assets/ui/card-index-book.webp',steps:[
   ['Track discoveries','Choose a difficulty to see which levels you’ve collected.'],
   ['Claim gems','Collect the one-time gem reward for each discovered level with an available claim. Harder levels award more gems.']
  ]},

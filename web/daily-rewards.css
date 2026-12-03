@@ -13,16 +13,11 @@
 }
 .daily-menu-entry:is(:hover,:focus-visible){border-color:#bea1eb;box-shadow:0 0 18px #ab89ef30}
 .daily-menu-entry[data-ready="true"]{border-color:#8fe7c38c}
-.daily-emblem{
- display:grid;place-items:center;flex:none;width:clamp(37px,5.1vw,58px);aspect-ratio:1;
- border:1px solid #b89de885;border-radius:13px;color:#f0ddff;
- background:linear-gradient(148deg,#6a469e,#36264e);box-shadow:inset 0 1px #f2ddff31,0 7px 18px #100e1d72;
-}
-.daily-emblem i,.daily-menu-status i,.daily-back i{display:grid;place-items:center}
-.daily-emblem svg{width:61%;height:auto}
+.daily-emblem{display:block;flex:none;width:clamp(44px,6vw,74px);height:auto;object-fit:contain}
+.daily-menu-status i,.daily-back i{display:grid;place-items:center}
 .daily-menu-copy{display:grid;gap:3px;min-width:0}
 .daily-menu-copy strong{font:800 clamp(22px,3vw,32px)/1 var(--game-font)}
-.daily-menu-copy small,.daily-header p{color:#c5b8de}
+.daily-header p{color:#c5b8de}
 .daily-menu-status{
  display:flex;align-items:center;gap:5px;margin-left:auto;color:var(--daily-accent);
  font-size:.84rem;font-weight:700;text-align:right;line-height:1.2;
@@ -52,7 +47,6 @@
  background:linear-gradient(145deg,#171624,#131724 80%);
 }
 .daily-progress{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:clamp(14px,2.4vw,23px);font-size:.88rem}
-.daily-progress span{color:#c7bbdd}
 .daily-progress b{color:var(--daily-mint);font-variant-numeric:tabular-nums}
 .daily-progress progress{
  grid-column:1/-1;width:100%;height:7px;appearance:none;border:0;border-radius:9px;
@@ -120,7 +114,6 @@
 }
 @media(max-width:390px){
  .daily-actions button{width:100%}
- .daily-menu-copy small{font-size:.78rem}
  .daily-prize small{font-size:.78rem}
 }
 @media(prefers-reduced-motion:reduce){.daily-menu-entry{transition:none}}

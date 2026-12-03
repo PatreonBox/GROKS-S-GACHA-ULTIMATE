@@ -1,9 +1,9 @@
-import {neutralCubeColors} from './cube-catalog.js';
+import {defaultCubeColors,neutralCubeColors} from './cube-catalog.js';
 
 export const cubeGlowPadding=14;
 const sources=new Map(),faces=new Map(),faceUrls=new Map(),glows=new Map(),spriteUrls=new Map();
 const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
-const paletteOf=cube=>cube.palette||neutralCubeColors;
+const paletteOf=cube=>cube.palette||defaultCubeColors(cube);
 const faceKey=cube=>[cube.kit,paletteOf(cube).primary,paletteOf(cube).secondary].join(':');
 
 function remember(cache,key,load,limit=96){
@@ -53,15 +53,15 @@ export function cubeFaceCanvas(cube){
 
 export function cubeFaceUrl(cube){
  const {primary,secondary}=paletteOf(cube);
- if(primary===neutralCubeColors.primary&&secondary===neutralCubeColors.secondary)return Promise.resolve(cube.icon);
+ if(cube.kit!=='133'&&primary===neutralCubeColors.primary&&secondary===neutralCubeColors.secondary)return Promise.resolve(cube.icon);
  return remember(faceUrls,faceKey(cube),async()=>(await cubeFaceCanvas(cube)).toDataURL());
 }
 
 export function applyCubeFace(image,cube){
- const key=faceKey(cube);
+ const key=[faceKey(cube),paletteOf(cube).glow,paletteOf(cube).glowEnabled].join(':');
  image.dataset.appearance=key;
  image.src=cube.icon;
- cubeFaceUrl(cube).then(url=>{
+ (cube.kit==='133'?cubeSpriteUrl(cube):cubeFaceUrl(cube)).then(url=>{
   if(image.dataset.appearance===key&&image.getAttribute('src')!==url)image.src=url;
  }).catch(()=>{/* Keep the catalog illustration when the mask is unavailable. */});
 }
@@ -71,6 +71,14 @@ export function cubeGlowCanvas(cube){
  if(!glowEnabled)return Promise.resolve(null);
  return remember(glows,cube.kit+':'+glow,async()=>{
   const face=await cubeFaceCanvas(cube),p=cubeGlowPadding;
+  if(cube.kit==='133'){
+   const outline=await sourcePixels('/icon-kit/133-outline.png');
+   const rim=canvasFor(outline.width,outline.height),paint=rim.getContext('2d');
+   paint.putImageData(outline,0,0);paint.globalCompositeOperation='source-in';
+   paint.fillStyle=glow;paint.fillRect(0,0,rim.width,rim.height);
+   paint.globalCompositeOperation='destination-out';paint.drawImage(face,p,p);
+   return rim;
+  }
   const silhouette=canvasFor(face.width,face.height),mask=silhouette.getContext('2d');
   mask.drawImage(face,0,0);mask.globalCompositeOperation='source-in';
   mask.fillStyle=glow;mask.fillRect(0,0,face.width,face.height);
@@ -84,7 +92,8 @@ export function cubeGlowCanvas(cube){
 }
 
 export function cubeSpriteUrl(cube){
- const {glow,glowEnabled}=paletteOf(cube);
+ const palette=paletteOf(cube),{glow,glowEnabled}=palette;
+ if(cube.kit==='133'&&Object.entries(defaultCubeColors(cube)).every(([key,value])=>palette[key]===value))return Promise.resolve(cube.icon);
  return remember(spriteUrls,faceKey(cube)+':'+(glowEnabled?glow:''),async()=>{
   const [face,halo]=await Promise.all([cubeFaceCanvas(cube),cubeGlowCanvas(cube)]);
   const size=Math.max(face.width,face.height)+2*cubeGlowPadding;

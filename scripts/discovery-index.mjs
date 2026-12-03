@@ -3,7 +3,11 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createCardPool,difficulties,cardCategories} from '../web/pack-engine.js';
 
 export async function prepareDiscoveryIndex(root){
- const pool=createCardPool(path=>JSON.parse(readFileSync(new URL('web'+path,root),'utf8')));
+ const read=path=>JSON.parse(readFileSync(new URL('web'+path,root),'utf8'));
+ const demons=read('/data/demons.json'),seed=read('/data/start.json');
+ seed.demonTiers.extreme.count=demons.filter(d=>d.status==='MainList').length;
+ writeFileSync(new URL('web/data/start.json',root),JSON.stringify(seed));
+ const pool=createCardPool(path=>path==='/data/demons.json'?demons:read(path));
  const lists=await Promise.all(cardCategories.map(pool));
  const ids=lists.map(rows=>new Set(rows.map(([id])=>id)));
  const totals=Object.fromEntries(difficulties.map((difficulty,tier)=>[difficulty,ids[tier].size]));

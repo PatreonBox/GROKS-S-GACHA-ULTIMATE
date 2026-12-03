@@ -140,6 +140,7 @@ export const cubeFaceProfiles = {
       [.50, .19, .43, .20, .026],
     ],
   },
+  133: {depth:.30,bevel:.014,forms:[[.50,.50,.39,.39,.036]]},
   151: {
     depth: .47,
     bevel: .036,

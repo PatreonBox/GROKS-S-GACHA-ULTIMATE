@@ -50,7 +50,7 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
    return;
   }
   const {claimed,total,current,next,status,nextAt,pending}=state;
-  const progress='<div class="daily-progress"><span>Reward progress</span><b>'+claimed+' / '+total+' claimed</b>'+
+  const progress='<div class="daily-progress"><b>'+claimed+' / '+total+' claimed</b>'+
    '<progress max="'+total+'" value="'+claimed+'" aria-label="Rewards claimed">'+claimed+' of '+total+'</progress></div>';
   if(status==='complete'){
    content.innerHTML=progress+'<section class="daily-complete"><div class="daily-emblem">'+ico('check')+'</div>'+
@@ -59,7 +59,7 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
   }else{
    const ready=status==='ready',isClaimed=status==='claimed';
    const mainAction=ready?'<button type="button" class="primary" data-daily-claim>'+
-    ico(current.draws?'pack':'gift')+(current.draws?'Claim and open':'Claim reward')+'</button>':
+    (current.draws?ico('pack')+'Claim and open':'Claim reward')+'</button>':
     status==='finish-opening'?'<button type="button" class="primary" data-daily-resume>'+ico('pack')+' Resume current opening</button>':
     '<span class="daily-claimed">'+ico('check')+' Claimed</span>';
    const timing=isClaimed?'<p class="daily-reset">'+ico('clock')+

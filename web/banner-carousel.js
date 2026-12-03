@@ -1,3 +1,4 @@
+import {nextLevelImage} from './level-art.js';
 import {bannerSlideDifficulties} from './demon-banner.js';
 import {ico} from './icons.js';
 import {loadingMarkup} from './loading.js';
@@ -27,7 +28,7 @@ function pickLevel(pool,weight,previous){
  return candidates.at(-1);
 }
 
-export function createBannerCarousel({load,coverSource}){
+export function createBannerCarousel({load,gachaArt}){
  const decks=new Map();
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const hoverable=matchMedia('(hover:hover) and (pointer:fine)');
@@ -85,8 +86,9 @@ export function createBannerCarousel({load,coverSource}){
   image.alt='';
   image.decoding='async';
   image.draggable=false;
-  image.addEventListener('error',()=>{image.hidden=true;},{once:true});
-  image.src=coverSource(id);
+  const sources=gachaArt(id);
+  image.addEventListener('error',()=>{if(!nextLevelImage(image,sources))image.hidden=true});
+  image.src=sources[0];
   return image;
  }
 
@@ -124,7 +126,7 @@ export function createBannerCarousel({load,coverSource}){
   },{once:true});
   if(manual)status.textContent=level.name+' · '+difficulty+' · '+(slot+1)+' of '+slotCount;
   const next=order[(order.indexOf(slot)+1)%order.length];
-  if(next!==slot)new Image().src=coverSource(deck.slides[next].id);
+  if(next!==slot)new Image().src=gachaArt(deck.slides[next].id)[0];
  }
 
  function step(direction,manual=true){

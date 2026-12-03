@@ -56,8 +56,9 @@ import {kingdomNavigation} from '../client/kingdom-navigation.js';
 import {createKingdomWalker,kingdomCubeAnimations} from '../client/kingdom-walkers.js';
 import {routeKingdomTrail} from '../client/kingdom-trail.js';
 import {rareTiers,revealTier} from '../web/rare-reveal-tiers.js';
-import {cubeCatalog,cubeRewardForAchievement,cubeWithColors,neutralCubeColors,ownsCube,visitorCube} from '../web/cube-catalog.js';
+import {cubeCatalog,cubeRewardForAchievement,cubeWithColors,neutralCubeColors,ownsCube,playerCube,saveCubeColors,visitorCube} from '../web/cube-catalog.js';
 import {paintIconPixels} from '../web/cube-appearance.js';
+import {levelImageSources,nextLevelImage} from '../web/level-art.js';
 import {iconKitShapes} from '../web/icon-kit-data.js';
 import {kingdomCreators} from '../server/kingdom-creator-catalog.mjs';
 import {buildDrillAvatar} from '../client/drill-avatar.js';
@@ -724,6 +725,38 @@ test('cube colors and the optional glow are saved per cube and shown on public K
  assert.deepEqual(oldClient.result.cube.palette,{...savedPalette,...otherPalette});
  await paint('01',{...otherPalette,glowEnabled:false});
  assert.deepEqual((await showcase()).cubeColors,{...savedPalette,...otherPalette,glowEnabled:false});
+});
+
+test('Cube 133 uses the reference palette for the catalog and old equipped portrait, and remembers new colors',()=>{
+ const stock=cubeCatalog.find(cube=>cube.kit==='133');
+ const reference={primary:'#beb5ff',secondary:'#3c3c3c',glow:'#beb5ff',glowEnabled:true};
+ const red={primary:'#ff0000',secondary:'#ffffff',glow:'#a88bff',glowEnabled:true};
+ const wallet={ownedCubes:['133'],cubeColors:{'133':red}};
+ assert.deepEqual(cubeWithColors(stock).palette,reference);
+ assert.deepEqual(playerCube(wallet,'133').palette,reference);
+ saveCubeColors(wallet,'133',red);
+ assert.deepEqual(playerCube(wallet,'133').palette,red);
+ const custom={primary:'#6688ff',secondary:'#ffffff',glow:'#00ff00',glowEnabled:false};
+ wallet.cubeColors['133']=custom;
+ assert.deepEqual(playerCube(wallet,'133').palette,custom);
+});
+
+test('large level previews try HD before compact images and preserve the dedicated Impossible art',()=>{
+ const id=28420508,local='/assets/shots/'+id+'.webp',sources=levelImageSources(id,'high',local);
+ assert.equal(sources[0],'/api/thumbnail/28420508/high');
+ assert.match(sources[1],/\/high$/);
+ assert.match(levelImageSources(id,'small',local)[0],/\/small$/);
+ const image={src:sources[0],getAttribute(){return this.src}};
+ for(const url of sources.slice(1)){assert.ok(nextLevelImage(image,sources));assert.equal(image.src,url)}
+ assert.equal(image.src,local);assert.equal(nextLevelImage(image,sources),false);
+ assert.deepEqual(levelImageSources(2100000001,'high'),['/assets/impossible/1.avif']);
+});
+
+test('the Extreme Demons menu total includes every main-list placement in the bundled AREDL snapshot',()=>{
+ const read=name=>JSON.parse(fs.readFileSync(new URL('../web/data/'+name,import.meta.url),'utf8'));
+ const ranked=read('demons.json').filter(item=>item.status==='MainList');
+ assert.equal(read('start.json').demonTiers.extreme.count,ranked.length);
+ assert.deepEqual(ranked.slice().sort((a,b)=>a.position-b.position).slice(0,5).map(d=>d.position),[1,2,3,4,5]);
 });
 
 test('the supplied cube kit has sculpted faces, painted details and independent palette channels',async()=>{
@@ -2083,7 +2116,8 @@ test('Army preview and issued units use card-sheet HP, attack, levels and drills
  const ratedBoss=beginArmyRun({...run,rivals:updated}).teams[1].at(-1);
  assert.deepEqual(values(ratedBoss),values(statsFor(published)));
  // Reconstruct the lineup in the original field report. Active version-one saves must still replay it.
- const oldRun={...run,encounterVersion:1,rivals:[...run.rivals.slice(0,8),{row:acu},{row:stage}]};
+ const reportAcu=[...acu];reportAcu[10]=1632; // Placement saved with this version-one fight.
+ const oldRun={...run,encounterVersion:1,rivals:[...run.rivals.slice(0,8),{row:reportAcu},{row:stage}]};
  const old=beginArmyRun(oldRun);
  assert.deepEqual(old.teams[1].slice(-2).map(unit=>unit.maxHp),[6101,5739]);
  assert.equal(old.teams[1].at(-1).kit.signatureName,boss.kit.signatureName);

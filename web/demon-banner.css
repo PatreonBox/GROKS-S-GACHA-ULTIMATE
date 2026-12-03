@@ -29,7 +29,7 @@
 .banner-scenery{width:100%;height:100%;object-fit:cover;object-position:72% 50%;filter:saturate(.9);opacity:.51}
 .demon-banner-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101322 0%,color-mix(in srgb,var(--banner-deep) 94%,transparent) 27%,transparent 87%),linear-gradient(0deg,var(--banner-deep),transparent 57%),repeating-linear-gradient(132deg,transparent 0 25px,#e8f1ff14 26px 27px)}
 .banner-carousel{position:relative;width:min(100%,540px);min-width:0;justify-self:end}
-.banner-level-card{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;isolation:isolate;touch-action:pan-y;user-select:none;border:1px solid color-mix(in srgb,var(--banner) 61%,#2b3b57);border-radius:14px;background:radial-gradient(ellipse at 70% 16%,var(--banner-core),var(--banner-deep));box-shadow:0 18px 36px #0306119e,0 0 30px color-mix(in srgb,var(--banner-core) 76%,transparent);transform:perspective(1000px) rotateY(-7deg) rotateZ(-1.6deg)}
+.banner-level-card{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;isolation:isolate;touch-action:pan-y;user-select:none;border:1px solid color-mix(in srgb,var(--banner) 61%,#2b3b57);border-radius:14px;background:radial-gradient(ellipse at 70% 16%,var(--banner-core),var(--banner-deep));box-shadow:0 18px 36px #0306119e,0 0 30px color-mix(in srgb,var(--banner-core) 76%,transparent)}
 .banner-level-card:after{content:"";position:absolute;inset:5px;z-index:1;pointer-events:none;border:1px solid #ffffff29;border-radius:9px}
 .banner-frames{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
 .banner-slide{position:absolute;inset:0;margin:0;background:radial-gradient(ellipse at 70% 16%,var(--banner-core),var(--banner-deep));translate:var(--banner-drag,0px) 0}
@@ -192,7 +192,6 @@
  .banner-chest{left:56%;width:min(83%,275px)}
  .demon-hero-copy>p{margin-top:8px}
  .demon-banner-art:after{background:linear-gradient(155deg,#101322f0,transparent 80%),linear-gradient(0deg,var(--banner-deep),transparent 60%)}
- .banner-level-card{transform:none}
  .banner-carousel-controls{margin-top:5px}
  .banner-arrow{width:33px;height:36px}
  .banner-level-card .banner-level-face{width:29px;height:29px}

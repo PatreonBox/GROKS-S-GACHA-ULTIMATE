@@ -88,7 +88,7 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,openLeve
  function index(){
   const t=category,d=difficulties[t],ready=pending(t),total=ready.reduce((sum,r)=>sum+valueFor(t,r),0);
   const vaultClaims=pending(impossibleTier);
-  let claimCount=vaultClaims.length,claimTenths=vaultClaims.length*levelRewardTenths(impossibleTier,0,0);
+  let claimCount=vaultClaims.length;
   const progress=pools.map((rows,i)=>{
    let discovered=0,claimable=0;
    for(const row of rows){
@@ -96,26 +96,22 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,openLeve
     if(!card)continue;
     discovered++;
     if(i&&card.indexReward===undefined){
-     const amount=valueFor(i,row);
-     if(!amount)continue;
-     claimable++;claimCount++;claimTenths+=amount;
+     if(!valueFor(i,row))continue;
+     claimable++;claimCount++;
     }
    }
    return {discovered,claimable};
   });
-  const claimAll='<button type="button" class="index-claim-all" data-claim="all" aria-label="'+
-   (claimCount?'Claim all '+claimCount.toLocaleString('en-US')+' index rewards · '+gems(claimTenths)+' gems':'Claim all index rewards · No rewards ready')+'" '+
-   (!claimCount||busy?'disabled':'')+'>'+gem+'<span><strong>Claim All</strong><small>'+
-   (claimCount?gems(claimTenths)+' '+(claimTenths===10?'gem':'gems')+' ready':'No rewards ready')+'</small></span></button>';
+  const claimAll='<button type="button" class="index-claim-all" data-claim="all" aria-label="Claim all index rewards" '+(!claimCount||busy?'disabled':'')+'>Claim All</button>';
   const perLevel=t===10?gems(levelRewardTenths(10,0,0))+'–'+gems(levelRewardTenths(10,1,extremeTable(pools[t]).last))+
    ' gems per level by AREDL rank':gems(valueFor(t,pools[t][0]))+' gems per level';
-  return '<section class="station-heading"><div><h2>'+gdText('Card index')+'</h2><p>Each discovered level has its own one-time reward.</p></div><span>'+all.length.toLocaleString()+' discovered</span></section>'+vaultEntry(vaultClaims.length)+'<div class="index-categories">'+difficulties.map((diff,i)=>{
+  return '<section class="station-heading"><div><h2>'+gdText('Card index')+'</h2></div><span>'+all.length.toLocaleString()+' discovered</span></section>'+vaultEntry(vaultClaims.length)+'<div class="index-categories">'+difficulties.map((diff,i)=>{
    const {discovered,claimable}=progress[i];
    const label=diff+' · '+discovered+' of '+pools[i].length+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
    return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'" aria-label="'+label+'">'+faceIcon(diff)+
     '<span class="index-category-copy"><span>'+diff+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
     (claimable?indexClaimBadge(claimable):'')+'</span></span></button>';
-  }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+perLevel+' · '+progress[t].discovered+' discovered</p><progress value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+(t?'<div class="index-payout"><small>'+ready.length+' unclaimed '+(ready.length===1?'level':'levels')+'</small><button class="primary" data-claim="category" '+(!total||busy?'disabled':'')+'>'+gem+'Claim all · '+gems(total)+'</button></div>':'')+'</div><div class="collection-tools"><input id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
+  }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+perLevel+' · '+progress[t].discovered+' discovered</p><progress value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+(t?'<div class="index-payout"><small>'+ready.length+' unclaimed '+(ready.length===1?'level':'levels')+'</small><button class="primary" data-claim="category" aria-label="Claim all '+d+' rewards" '+(!total||busy?'disabled':'')+'>Claim All</button></div>':'')+'</div><div class="collection-tools"><input id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
  }
  function vaultEntry(claimable){
   const found=all.filter(c=>c.row[6]===impossibleCategory).length;
