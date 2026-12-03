@@ -10,7 +10,7 @@
 .gd-text-art {
  font-size: min(1em, var(--gd-text-max, 7.8vw));
  letter-spacing: normal;
- word-spacing: .075em;
+ word-spacing: .025em;
 }
 
 .gd-text-white {
@@ -37,6 +37,10 @@
  background-size: calc(var(--sheet-width) * var(--gd-text-pixel)) calc(var(--sheet-height) * var(--gd-text-pixel));
  background-repeat: no-repeat;
  vertical-align: -.12em;
+}
+
+.gd-text-letter + .gd-text-letter {
+ margin-inline-start: -.06em;
 }
 
 @media print, (forced-colors: active) {
