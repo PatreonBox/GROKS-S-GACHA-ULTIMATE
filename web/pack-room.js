@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimBadge,indexClaimLabel} from './card-stations.js';
@@ -300,13 +301,13 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(reveal.open)reveal.close();
   if(trading){trade.show(routeLocked,options.trade);return routeLocked;}
   if(progression){
-   if(routeLocked)root.innerHTML='<div class="arc-heading"><h1>Progression</h1></div>'+lockedPage(features.progression,playerLevel,'#gacha');
+   if(routeLocked)root.innerHTML='<div class="arc-heading"><h1>'+gdText('Progression')+'</h1></div>'+lockedPage(features.progression,playerLevel,'#gacha');
    else progressionRoom.show(next==='achievements'?'achievements':'overview',options.achievement);
    return routeLocked;
   }
   if(routeLocked){
    const heading=combat?'Battle mode':home?'Kingdom':'Gacha';
-   root.innerHTML='<div class="arc-heading"><h1>'+heading+'</h1>'+(!combat&&!home?'<div class="arc-nav-tools">'+sectionNav()+'</div>':'')+
+   root.innerHTML='<div class="arc-heading"><h1>'+gdText(heading)+'</h1>'+(!combat&&!home?'<div class="arc-nav-tools">'+sectionNav()+'</div>':'')+
     '</div>'+(combat?battleNavigation(next==='battle'?'battle':next,playerLevel):'')+lockedPage(features[feature],playerLevel,combat?'#battle':'#gacha');
    updateSectionAlerts();
    return true;
@@ -315,7 +316,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   sound.preload();
   const destination=next==='vault'?'index':next;
   if(tabLinks.some(([key])=>key===destination))markGuide(tabVisit(destination));
-  root.innerHTML='<div class="arc-heading"><h1>Gacha</h1><div class="arc-nav-tools">'+sectionNav()+'</div></div><div id="arcBody"></div>';
+  root.innerHTML='<div class="arc-heading"><h1>'+gdText('Gacha')+'</h1><div class="arc-nav-tools">'+sectionNav()+'</div></div><div id="arcBody"></div>';
   if(['banners','keys','banner-test'].includes(view)){
    const owner=!byId('openAdminTools').hidden;
    if(view!=='keys'){prepareChestReveal();sound.preloadChestEffects();}
@@ -343,7 +344,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
   if(view==='upgrades')renderUpgrades();
   if(view==='collection'){
-   byId('arcBody').innerHTML='<div class="collection-head"><h2>My cards</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+' Merge duplicates '+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Difficulty · hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Odds use your current level, luck and rarest owned finish. All packs averages your unlocked pack types.</p><div id="binderResults"></div>';
+   byId('arcBody').innerHTML='<div class="collection-head"><h2>'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+' Merge duplicates '+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Difficulty · hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Odds use your current level, luck and rarest owned finish. All packs averages your unlocked pack types.</p><div id="binderResults"></div>';
    byId('cardSearch').value=filter;byId('cardCategory').value=category;byId('cardSort').value=collectionSort;
    byId('rarityPack').value=rarityPack;
    byId('rarityPack').onchange=e=>{rarityPack=e.target.value;collectionPage=0;binder()};
@@ -366,7 +367,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
   const quantityButtons=[1,10,'max'].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
   byId('arcBody').innerHTML='<div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
    '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile"></div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
-   '<div class="pack-info"><div class="pack-meta">'+ico('pack')+' COIN PACKS</div><h2>'+pack.name+' Gacha</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('spark')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+holoPercent+'% Holo · '+antimatterPercent+'% Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
+   '<div class="pack-info"><div class="pack-meta">'+ico('pack')+' COIN PACKS</div><h2>'+gdText(pack.name+' Gacha')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('spark')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+holoPercent+'% Holo · '+antimatterPercent+'% Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
    '<section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>Difficulty odds</h3>'+(pack.id==='godly'?'<span>Chance for an exclusive ??? card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section>';
   stockStamp='';updatePurchase();bindTurntable(byId('foilStage'));
  }
@@ -437,7 +438,7 @@ export function createPackRoom({localCover,openLevel,announce,onGuide,sound,rewa
     pct(effect(level))+'</b><span>'+(override?'Banner cap · '+pct(packRerollChance(level)*100)+' coin pack reroll':maxed?'Max level reached':'Next level <strong>'+pct(effect(level+1))+'</strong>')+
     '</span></div><div class="upgrade-meter"><i style="width:'+100*Math.min(level,item.max)/item.max+'%"></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
   }).join('');
-  body.innerHTML='<section class="upgrade-panel"><div class="upgrade-heading"><div><h2>Gem upgrades</h2><p>Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.</p></div><strong class="gem-balance">'+gem+number(wallet.gems)+' gems</strong></div><div class="upgrade-grid">'+tiles+'</div></section>';
+  body.innerHTML='<section class="upgrade-panel"><div class="upgrade-heading"><div><h2>'+gdText('Gem upgrades')+'</h2><p>Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.</p></div><strong class="gem-balance">'+gem+number(wallet.gems)+' gems</strong></div><div class="upgrade-grid">'+tiles+'</div></section>';
  }
  async function upgrade(key,mode){
   if(!wallet||upgrading)return;

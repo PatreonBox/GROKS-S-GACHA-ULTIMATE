@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {demonBanners,bannerGuarantees,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyStock,keyLimit} from './demon-keys.js';
 import {gemTenths} from './card-economy.js';
@@ -103,7 +104,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
    '</div><a class="outline demon-shop-link" href="#gacha/keys">'+demonKeyIcon+' Key Shop</a></div>'+
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
    '<div class="banner-intro"><img class="banner-chest" src="/assets/packs/banner-'+banner+'-chest.webp" alt="" decoding="async">'+
-   '<div class="demon-hero-copy"><h2>'+displayName(banner)+'</h2>'+
+   '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
    '<p>'+descriptions[banner]+'</p>'+ (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'x</strong> More Lucky!</div>':'')+
    featured()+'</div></div>'+bannerCarouselMarkup()+'</section>'+
    '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>Guaranteed pulls</h3>'+
@@ -112,7 +113,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,coverSource,onErr
    '<p class="drop-access-note">'+dropAccessSummary(playerLevel())+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div><p class="banner-note" role="status"></p></section></div>';
  }
  function shopMarkup(){
-  return '<section class="demon-key-shop"><div class="demon-key-header"><div><h2>Key Shop</h2><p>Demon Keys open all three banners.</p></div>'+
+  return '<section class="demon-key-shop"><div class="demon-key-header"><div><h2>'+gdText('Key Shop')+'</h2><p>Demon Keys open all three banners.</p></div>'+
    '<a class="outline" href="#gacha/banners">'+ico('left')+' Demon Banners</a></div>'+
    '<p class="banner-note" data-key-shop-achievements hidden></p>'+
    '<article class="key-shop-regular"><div class="big-key">'+demonKeyIcon+'</div>'+

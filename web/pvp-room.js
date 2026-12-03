@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {arenaRequest,onOtherTab} from './game-client.js';
 import {arenaRank,arenaRanks,eloCap,placementCount,trophyIcon} from './pvp-ranks.js';
 import {battleNavigation} from './battle-navigation.js';
@@ -44,7 +45,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
   const play=queued?action('leave','Cancel search'):action('join',pending==='join'?'Joining search…':ico('exchange')+'Find a player',true);
   const edit='<button type="button" class="outline pvp-edit-action" data-pvp="edit" aria-haspopup="dialog" '+
    (queued?'disabled title="Cancel matchmaking to edit your squad"':pending?'disabled':'')+'>'+ico('badgeFormation')+'Edit squad</button>';
-  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('exchange')+' FOUR VS FOUR</div><h1>'+features.pvp.name+'</h1><p>'+
+  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('exchange')+' FOUR VS FOUR</div><h1>'+gdText(features.pvp.name)+'</h1><p>'+
    (placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</p>'+
    '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div>'+
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
@@ -73,7 +74,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
   }
   matchView.close();
   const focus=root.contains(document.activeElement)?document.activeElement.dataset:null;
-  root.innerHTML=battleNavigation('pvp',getLevel())+(data?lobby():'<h1>'+features.pvp.name+'</h1>')+
+  root.innerHTML=battleNavigation('pvp',getLevel())+(data?lobby():'<h1>'+gdText(features.pvp.name)+'</h1>')+
    '<p class="pvp-message" role="status"></p>';
   root.querySelector('.pvp-message').textContent=message||(!data?'Connecting to the arena…':'');
   if(focus?.pvp)root.querySelector('[data-pvp="'+CSS.escape(focus.pvp)+'"]')?.focus({preventScroll:true});

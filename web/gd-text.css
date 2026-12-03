@@ -1,0 +1,51 @@
+.gd-text-label {
+ position: absolute;
+ inline-size: 1px;
+ block-size: 1px;
+ overflow: hidden;
+ clip-path: inset(50%);
+ white-space: nowrap;
+}
+
+.gd-text-art {
+ font-size: min(1em, var(--gd-text-max, 7.8vw));
+ letter-spacing: normal;
+ word-spacing: .075em;
+}
+
+.gd-text-white {
+ --gd-text-sheet: url('/assets/ui/pusab-white.webp');
+ --gd-text-pixel: .008em;
+}
+
+.gd-text-gold {
+ --gd-text-sheet: url('/assets/ui/pusab-gold.webp');
+ --gd-text-pixel: .01006em;
+}
+
+.gd-text-word {
+ display: inline-block;
+ white-space: nowrap;
+}
+
+.gd-text-letter {
+ display: inline-block;
+ inline-size: calc(var(--glyph-width) * var(--gd-text-pixel));
+ block-size: calc(var(--glyph-height) * var(--gd-text-pixel));
+ background-image: var(--gd-text-sheet);
+ background-position: calc(var(--glyph-left) * var(--gd-text-pixel)) calc(var(--glyph-top) * var(--gd-text-pixel));
+ background-size: calc(var(--sheet-width) * var(--gd-text-pixel)) calc(var(--sheet-height) * var(--gd-text-pixel));
+ background-repeat: no-repeat;
+ vertical-align: -.12em;
+}
+
+@media print, (forced-colors: active) {
+ .gd-text-art { display: none; }
+ .gd-text-label {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  clip-path: none;
+  white-space: normal;
+ }
+}

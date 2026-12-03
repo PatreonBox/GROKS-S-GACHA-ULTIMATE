@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cubeAppearanceKey,cubeCatalog,cubeRarities,cubeWithColors,equippedCube,neutralCubeColors,ownsCube,playerCube,readCubeColors} from './cube-catalog.js';
 import {cubeFaceUrl} from './cube-appearance.js';
@@ -85,7 +86,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
  }
  function paint(){
   if(!shown)return;
-  if(!wallet){root.innerHTML='<h1>Cube shop</h1>'+loadingMarkup('Loading your cubes…');return}
+  if(!wallet){root.innerHTML='<h1>'+gdText('Cube shop')+'</h1>'+loadingMarkup('Loading your cubes…');return}
   const equipped=equippedCube(wallet),owned=catalog.filter(cube=>ownsCube(wallet,cube.id));
   const list=filter==='all'?catalog:filter==='owned'?owned:catalog.filter(cube=>cube.unlock===filter);
   const nextSignature=[cubeAppearanceKey(equipped),owned.map(cube=>cubeAppearanceKey(playerCube(wallet,cube.id))).join(','),manaBalance(),level(),filter,busy].join('/');
@@ -95,7 +96,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   root.setAttribute('aria-busy',String(busy));
   const focused=root.contains(document.activeElement)?document.activeElement.dataset:null;
   root.innerHTML='<section class="cube-shop-hero" style="--cube:'+equipped.color+'">'+
-   '<div><h2>Cube shop</h2><p>Pick your cube for your Kingdom, training, and Mini Games.</p><div class="cube-shop-count">'+
+   '<div><h2>'+gdText('Cube shop')+'</h2><p>Pick your cube for your Kingdom, training, and Mini Games.</p><div class="cube-shop-count">'+
    '<span>'+owned.length+' / '+catalog.length+' owned</span><span>'+mana+number.format(manaBalance())+' Mana Orbs</span></div>'+
    '<button type="button" class="cube-mana-help" data-mana-help="" aria-haspopup="dialog">'+ico(level()<manaLevel?'lock':'info')+
    (level()<manaLevel?'Mana Orbs unlock at Level '+manaLevel:'Where to get Mana Orbs')+'</button></div>'+

@@ -1,6 +1,7 @@
 import {ico} from './icons.js';
 import {unlockIcon} from './level-lock.js';
 import {levelCue,unlockedBetween} from './level-access.js';
+import {gdText} from './gd-text.js';
 
 export function setupLevelUps(dialog,sound){
  let pending,active,timer=0,countFrame=0;
@@ -23,6 +24,8 @@ export function setupLevelUps(dialog,sound){
   const newest=items.at(-1)?.level;
   const primary=items.find(item=>item.level===newest);
   const cue=levelCue(from,to);
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let shownLevel=reducedMotion?to:from;
   const celebration={primary};
   active=celebration;
   dialog.dataset.milestone=String(cue==='levelMilestone');
@@ -30,8 +33,8 @@ export function setupLevelUps(dialog,sound){
   dialog.innerHTML='<div class="level-up-panel"><div class="level-light" aria-hidden="true"></div>'+
    '<span class="level-wing level-wing-left" aria-hidden="true"></span><span class="level-wing level-wing-right" aria-hidden="true"></span>'+
    '<div class="level-up-emblem" aria-hidden="true"><img src="/assets/gd-star.png" alt=""></div>'+
-   '<h2 id="levelUpTitle"><img src="/assets/ui/level-up.png" alt="Level up!"></h2><strong class="level-up-number" aria-label="Level '+to+'">'+to+'</strong>'+
-   (items.length?'<h3>Unlocked</h3><div class="level-rewards">'+items.map((item,i)=>
+   '<h2 id="levelUpTitle">'+gdText('Level up!')+'</h2><strong class="level-up-number" aria-label="Level '+to+'">'+gdText(shownLevel,'gold')+'</strong>'+
+   (items.length?'<h3>'+gdText('Unlocked')+'</h3><div class="level-rewards">'+items.map((item,i)=>
     '<button type="button" class="level-reward" data-reward="'+i+'" data-open-section="'+item.href+'">'+
     unlockIcon(item)+'<span><b>'+item.name+'</b><small>'+item.detail+'</small></span>'+ico('right')+'</button>'
    ).join('')+'</div>':'')+
@@ -41,11 +44,15 @@ export function setupLevelUps(dialog,sound){
   const generation=sound.generation;
   sound.playGameReady(items.length?'unlockGauntlet':cue,{level:.79},
    ()=>active===celebration&&generation===sound.generation);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(reducedMotion)return;
   const target=dialog.querySelector('.level-up-number'),start=performance.now();
   function count(now){
    const ratio=Math.min(1,(now-start)/540);
-   target.textContent=Math.min(to,from+Math.round((to-from)*(1-(1-ratio)**3)));
+   const nextLevel=Math.min(to,from+Math.round((to-from)*(1-(1-ratio)**3)));
+   if(nextLevel!==shownLevel){
+    shownLevel=nextLevel;
+    target.innerHTML=gdText(shownLevel,'gold');
+   }
    if(ratio<1&&active)countFrame=requestAnimationFrame(count);
   }
   countFrame=requestAnimationFrame(count);

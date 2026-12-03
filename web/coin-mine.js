@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {stat} from './card-economy.js';
 import {mineCoin,purchaseMineMachine,purchaseMineSkill} from './pack-engine.js';
@@ -333,7 +334,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   treeMark='';
   sound.prepareGame('mint');
   sound.prepareGame('coin');
-  root.innerHTML='<div class="mine-panel mine-foundry"><div class="mine-copy"><h2>Coin mine</h2>'+
+  root.innerHTML='<div class="mine-panel mine-foundry"><div class="mine-copy"><h2>'+gdText('Coin mine')+'</h2>'+
    '<div class="mine-income">'+coin+'<b data-rate>0</b><span>coins per second</span></div>'+
    '<div class="mine-readout"><strong id="mineBalance">…</strong><span>coins</span><b class="mine-passive" data-mine-income hidden></b></div>'+
    '<p>Tap the coin or put your machines to work. Production stores up to '+mineAwayLimit/3_600_000+' hours of earnings.</p>'+

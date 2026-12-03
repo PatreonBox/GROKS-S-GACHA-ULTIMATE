@@ -198,7 +198,7 @@
 }
 @media(max-width:650px){
  .progression-title{align-items:flex-start}
- .progression-title h1{font-size:clamp(2.15rem,9vw,3rem)}
+ .progression-title h1{font-size:clamp(2.15rem,9vw,3rem);--gd-text-max:5.8vw}
  [data-achievement-overall]{min-width:0;max-width:50%;padding:7px 9px;grid-template-columns:17px minmax(0,1fr);gap:4px 6px}
  [data-achievement-overall]>svg{width:17px;height:17px}
  .progression-overview,.progression-unlocks ul{grid-template-columns:minmax(0,1fr)}

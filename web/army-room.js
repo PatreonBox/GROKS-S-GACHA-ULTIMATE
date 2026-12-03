@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {armyChapters,armySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,trilogyStageKeys,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
 import {armySeriesPickerMarkup,createArmySeriesPicker} from './army-series-picker.js';
@@ -61,7 +62,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const action=(key,text,primary=false)=>'<button type="button" class="'+(primary?'bt-primary':'outline')+'" data-army-act="'+key+'">'+text+'</button>';
  function markup(){
   const skies=Object.entries(armyBackdrops).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
-  return '<div class="bt-heading army-heading"><div><h1>Army mode</h1><p>Deploy up to 10 cards in real-time battles.</p></div>'+
+  return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div>'+
   '<button type="button" class="iconbtn" data-army-act="sound" aria-label="Battle audio"></button></div>'+
   '<div data-army-mode-links></div>'+
   '<section class="army-trilogy" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+

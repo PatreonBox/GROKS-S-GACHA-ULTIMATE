@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 import {cubeAppearanceKey,cubeRarities,equippedCube,visitorCube} from './cube-catalog.js';
 import {applyCubeFace} from './cube-appearance.js';
@@ -918,7 +919,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<div class="kingdom-full-labels" role="group" aria-label="Full production buildings"></div>'+
    '<div class="kingdom-loading">'+loadingMarkup('Loading your Kingdom…')+'</div>'+
    '<p class="kingdom-graphics" role="status" hidden></p>'+
-   '<div class="kingdom-heading"><h1>Your Kingdom</h1><div class="kingdom-summary">'+
+   '<div class="kingdom-heading"><h1>'+gdText('Your Kingdom')+'</h1><div class="kingdom-summary">'+
    '<span class="kingdom-value">'+coin+'<span>Kingdom value <b data-plot-value>0</b></span></span>'+
    '<span class="kingdom-quality"><span class="kingdom-stars" role="img" aria-label="Kingdom rating 0 out of 5">'+
    Array.from({length:5},()=>'<span>'+star+'<i>'+star+'</i></span>').join('')+

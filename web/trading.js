@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cardCategories} from './pack-engine.js';
 import {finishLabels} from './card-finishes.js';
@@ -32,12 +33,12 @@ export function createTrading(root,{coverSource,syncWallet}){
   active?.dispose();
   if(locked){
    active=null;
-   root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><h1 id="tradeTitle">Trading</h1>'+
+   root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><h1 id="tradeTitle">'+gdText('Trading')+'</h1>'+
     '<div class="level-gate"><span class="level-gate-icon">'+ico('lock')+'</span><div><p>'+tradeLevelNotice+'</p>'+
     '<a class="primary" href="#gacha">Keep playing</a></div></div></section>';
    return;
   }
-  root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">Trading</h1><p>'+tradeLevelNotice+'</p></div>'+
+  root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">'+gdText('Trading')+'</h1><p>'+tradeLevelNotice+'</p></div>'+
    '<button class="outline trade-settings-button" type="button" data-trade-settings>'+ico('spark')+' Trade settings</button></div>'+
    '<nav class="trade-tabs" aria-label="Trading sections">'+tabs.map(([key,title])=>'<button type="button" data-trade-tab="'+key+'" aria-pressed="false">'+title+
     (key==='incoming'||key==='outgoing'?'<span data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+

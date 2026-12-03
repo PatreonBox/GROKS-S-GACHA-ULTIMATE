@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {readWallet,pool as cardPool,difficulties as cardTiers} from './pack-engine.js';
 import {statsFor} from './battle-engine.js';
@@ -70,6 +71,7 @@ document.addEventListener('click',event=>{
 });
 paintSoundControl();
 setupLevelUps($('levelUp'),sound);
+document.querySelectorAll('[data-gd-title]').forEach(heading=>heading.innerHTML=gdText(heading.textContent));
 setupAchievementBanners(sound,rewardFlights);
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=ico(i.dataset.icon));
 function storeRows(rows){for(const r of rows)if(!r[15])rowMap.set(r[0],r)}
@@ -147,7 +149,7 @@ function setSection(route){
  arcade.activateAfkRewards();
  if(inArcade||playerRanks()||onRewards){serial++;queryAbort?.abort();return}
  $('sectiontag').textContent=isStarList()?'STAR LEVELS':section==='demons'?'DEMON LISTS':section==='saved'?'YOUR COLLECTION':'GEOMETRY DASH';
- $('boardTitle').textContent=isStarList()?starTiers[activeTier].name+' levels':section==='demons'?tierNames[activeTier]+' Demons':section==='saved'?'Saved levels':'Level leaderboard';
+ $('boardTitle').innerHTML=gdText(isStarList()?starTiers[activeTier].name+' levels':section==='demons'?tierNames[activeTier]+' Demons':section==='saved'?'Saved levels':'Level leaderboard');
  $('search').value='';
  $('search').placeholder=section==='demons'?'Search '+activeTier+' demons or paste an ID…':'Search levels or paste an ID…';
  let filters,sorts,filterLabel;

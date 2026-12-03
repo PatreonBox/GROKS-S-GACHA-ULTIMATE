@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {ratingLabel} from './icons.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {difficulties,readIndex,pool,claimIndex,claimAllIndex} from './pack-engine.js';
@@ -108,7 +109,7 @@ export function cardStations({enc,faceIcon,gem,card,rewards,applyWallet,openLeve
    (claimCount?gems(claimTenths)+' '+(claimTenths===10?'gem':'gems')+' ready':'No rewards ready')+'</small></span></button>';
   const perLevel=t===10?gems(levelRewardTenths(10,0,0))+'–'+gems(levelRewardTenths(10,1,extremeTable(pools[t]).last))+
    ' gems per level by AREDL rank':gems(valueFor(t,pools[t][0]))+' gems per level';
-  return '<section class="station-heading"><div><h2>Card index</h2><p>Each discovered level has its own one-time reward.</p></div><span>'+all.length.toLocaleString()+' discovered</span></section>'+vaultEntry(vaultClaims.length)+'<div class="index-categories">'+difficulties.map((diff,i)=>{
+  return '<section class="station-heading"><div><h2>'+gdText('Card index')+'</h2><p>Each discovered level has its own one-time reward.</p></div><span>'+all.length.toLocaleString()+' discovered</span></section>'+vaultEntry(vaultClaims.length)+'<div class="index-categories">'+difficulties.map((diff,i)=>{
    const {discovered,claimable}=progress[i];
    const label=diff+' · '+discovered+' of '+pools[i].length+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
    return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'" aria-label="'+label+'">'+faceIcon(diff)+
