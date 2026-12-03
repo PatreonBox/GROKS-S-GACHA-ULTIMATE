@@ -53,7 +53,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }catch{}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const el=name=>root.querySelector('[data-army-'+name+']');
- const training=card=>card.trial?null:getWallet()?.training?.[card.row[0]];
+ const training=card=>getWallet()?.training?.[card.row[0]];
  const ids=()=>deployment.map(c=>Number(c.row[0]));
  const active=id=>!(getWallet()?.injuries?.[id]>Date.now());
  const limit=card=>Math.max(0,(card.trial?1:card.copies)-ids().filter(id=>id===Number(card.row[0])).length);
