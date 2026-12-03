@@ -138,26 +138,28 @@ function contains(quad,x,y,slop){
  return true;
 }
 
-function cardPose(u,time){
- const down=!u.hp,q=down?limit((time-u.downAt)/.72):0;
+function cardPose(u,time,reduced,entry){
+ const down=!u.hp,q=down?(reduced?1:limit((time-u.downAt)/.72)):0;
  const cast=u.pending,charge=cast?limit((time-cast.started)/(cast.hit-cast.started)):0;
- const recoil=limit(1-(time-u.hitAt)*9);
+ const recoil=reduced?0:limit(1-(time-u.hitAt)*9);
  const toward=cast?Math.sign(cast.target.x-u.x)||1:u.side===0?1:-1;
- const close=cast?.event.melee,forward=(down?u.lean*q*37:Math.sin(charge*Math.PI)*toward*(close?20:9));
- const x=u.x+forward+u.lean*recoil*6;
- const z=down?mix(55,12,q):57+Math.sin(time*5.5+u.index*.79)*2.4+Math.sin(charge*Math.PI)*(close?12:5)+recoil*3;
+ const close=cast?.event.melee,windup=reduced?0:Math.sin(charge*Math.PI);
+ const forward=down?u.lean*q*37:windup*toward*(close?20:9);
+ const arrival=(1-entry)**2;
+ const x=u.x+forward+u.lean*recoil*6+(u.side?1:-1)*arrival*52;
+ const bob=reduced?0:Math.sin(time*5.5+u.index*.79)*2.4;
+ const z=down?mix(55,12,q):57+bob+windup*(close?12:5)+recoil*3+arrival*38;
  return {x,y:u.y,z,q,yaw:(u.side===0?-.12:.12)+toward*charge*(close?.35:.12),
   pitch:down?-q*1.5:recoil*.18,charge,recoil,close};
 }
 
-function standingCard(g,u,time,texture,labelTexture,scale,selected,cameraYaw){
- const {x,y,z,q,yaw:poseYaw,pitch,charge,recoil,close}=cardPose(u,time);
- const yaw=poseYaw-cameraYaw;
+function standingCard(g,u,time,texture,labelTexture,scale,selected,reduced,entry){
+ const {x,y,z,q,yaw,pitch,charge,recoil,close}=cardPose(u,time,reduced,entry);
  if(q>=1)return;
  const tint=team[u.side],frame=selected?'#f3fff8':u.captain?'#ffcc6d':levels[u.tier]||levels[10];
  const body=[...rgba(frame).slice(0,3),1-q],sideLight=[...rgba(tint).slice(0,3),1-q];
- const fear=u.scaredUntil>time?Math.sin(time*29)*.17:0;
- const alpha=Math.min(1,1-q*.93),roll=-Math.sin(charge*Math.PI)*(u.side===0?1:-1)*(close?.24:.12)+u.lean*recoil*.22+fear;
+ const fear=!reduced&&u.scaredUntil>time?Math.sin(time*29)*.17:0;
+ const alpha=Math.min(1,1-q*.93),roll=reduced?0:-Math.sin(charge*Math.PI)*(u.side===0?1:-1)*(close?.24:.12)+u.lean*recoil*.22+fear;
  const opts={yaw,pitch,roll,alpha};
  const w=70,h=110,c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),t=Math.sin(pitch),r=Math.cos(roll),v=Math.sin(roll);
  const face=(a,b,d=6)=>{
@@ -170,6 +172,10 @@ function standingCard(g,u,time,texture,labelTexture,scale,selected,cameraYaw){
  if(!q){
   g.surface([[x-30,y-17,.6],[x+25,y-17,.6],[x+32,y+10,.6],[x-25,y+20,.6]],'#060b17',{alpha:.45});
   g.ring(x,y,1,30,27,.7,tint,{segments:10,light:.8,alpha:.85});
+  if(entry>.52&&entry<1){
+   const land=(entry-.52)/.48,radius=25+land*26;
+   g.ring(u.x,u.y,2,radius,radius-2,1,tint,{segments:12,light:1,alpha:1-land});
+  }
   if(selected)g.ring(x,y,2,42,36,2,'#f0fff9',{segments:12,light:1,alpha:.92});
   if(u.captain)g.ring(x,y,2,38,33,1.5,'#ffcc6d',{segments:12,light:1,alpha:.90});
  }
@@ -178,6 +184,7 @@ function standingCard(g,u,time,texture,labelTexture,scale,selected,cameraYaw){
  const img=texture(u),art=quad(-29,29,-10,41,6);
  if(img)g.picture(img,art,[.93,.96,1,alpha]);
  else g.surface(art,frame,{alpha:.35*alpha});
+ if(recoil>.12)g.surface(quad(-29,29,-10,41,6.4),'#fff0da',{light:1,alpha:.27*recoil});
  g.surface(quad(-29,29,43,45,6.5),sideLight,bright);
  const name=labelTexture(u);
  if(name)g.picture(name,quad(-30,30,-29,-12,6.8),[1,1,1,alpha]);
@@ -237,6 +244,22 @@ function castTrail(g,cast,q){
  }
 }
 
+function markSignatureTarget(g,cast,q){
+ const {unit,target,timing}=cast;
+ if(!target.hp||q>=timing.at)return;
+ const charge=limit(q/timing.at),radius=mix(55,24,charge);
+ const color=moveArts[cast.event.art]?.color||team[unit.side],alpha=.30+.55*charge;
+ g.ring(target.x,target.y,3,radius,radius-2.5,1,color,{segments:12,light:1,alpha});
+ const dx=target.x-unit.x,dy=target.y-unit.y,distance=Math.hypot(dx,dy);
+ if(distance<80)return;
+ const dxn=dx/distance,dyn=dy/distance;
+ for(let i=0;i<2;i++){
+  const t=(.19+i*.22)+charge*.22,x=unit.x+t*dx,y=unit.y+t*dy;
+  g.surface([[x+dxn*8,y+dyn*8,5],[x-dxn*5-dyn*5,y-dyn*5+dxn*5,5],
+   [x-dxn*5+dyn*5,y-dyn*5-dxn*5,5]],color,{light:1,alpha});
+ }
+}
+
 function burst(g,fx,time){
  const q=limit((time-fx.at)/fx.life);
  if(q>=1)return;
@@ -244,7 +267,21 @@ function burst(g,fx,time){
  const color=fx.art?(moveArts[fx.art]?.color||'#ead8ff'):
   fx.kind==='ko'?team[fx.unit.side]:fx.kind==='heal'?'#95ffd0':fx.kind==='shield'?'#7dbcff':'#e0a3ff';
  const fade=(1-q)**1.4,r=(fx.kind==='ko'?68:contact?62+fx.force*.05:40)*q+8;
+ if(fx.kind==='shield'||fx.kind==='heal'){
+  const radius=24+Math.sin(q*Math.PI)*12;
+  g.ring(x,y,12+q*83,radius,radius-2,2,color,{segments:12,light:1,alpha:fade});
+  if(fx.kind==='shield')g.ring(x,y,17+q*80,radius-3,radius-5,2,'#edfaff',{segments:12,light:1,alpha:fade*.7});
+  return;
+ }
  g.ring(x,y,2+r*.10,r,Math.max(1,r-3),2,color,{segments:12,light:1,alpha:fade});
+ if(fx.impactShare>=.15||fx.kind==='ko'){
+  const weight=fx.kind==='ko'?1:fx.impactShare;
+  for(let i=0;i<4;i++){
+   const a=(i+.5)*tau/4,dx=Math.cos(a),dy=Math.sin(a);
+   const end=r+(1-q)*(12+22*weight);
+   g.beam([x+dx*r,y+dy*r,17],[x+dx*end,y+dy*end,25+q*18],2.5,color,{light:1,alpha:fade});
+  }
+ }
  for(let i=0;i<(fx.kind==='ko'?10:5);i++){
   const a=i*2.399+fx.at,c=Math.cos(a),s=Math.sin(a);
   const z=42+Math.sin(q*Math.PI)*(33+i*7)-q*23;
@@ -291,7 +328,7 @@ export function createArmyWorld(container,coverSource){
   }
   return closest;
  }
- function render({key,map,backdrop,teams,time,casts=[],bursts=[],view,selected,reduced=false}){
+ function render({key,map,backdrop,teams,time,casts=[],bursts=[],view,selected,reduced=false,deploymentTime=null}){
   const terrain=key+':'+backdrop;
   if(mapKey!==terrain){arenaGeometry(floor,map,backdrop);mapKey=terrain}
   const width=container.clientWidth,height=container.clientHeight;
@@ -312,7 +349,8 @@ export function createArmyWorld(container,coverSource){
   cards.reset();effects.reset();targets.clear();
   const scale=width<525?1.25:1.08;
   for(const unit of teams.flat().sort((a,b)=>a.y-b.y)){
-   const quad=standingCard(cards,unit,reduced?Math.max(unit.downAt+.72,time):time,texture,labelTexture,scale,unit===selected,0);
+   const entry=reduced||deploymentTime===null?1:limit((deploymentTime-unit.index*.045)/.60);
+   const quad=standingCard(cards,unit,time,texture,labelTexture,scale,unit===selected,reduced,entry);
    if(!quad)continue;
    const projected=quad.map(project);
    if(projected.every(Boolean))targets.set(unit,{quad:projected,depth:projected[0].depth,
@@ -324,11 +362,12 @@ export function createArmyWorld(container,coverSource){
    const q=(time-cast.started)/cast.length;
    if(q<0||q>=1)continue;
    if(!reduced&&cast.event.signature&&full<(software?1:4)){
+    markSignatureTarget(effects,cast,q);
     paintArmyCast(effects,draw,rotation,cast,q);full++;
    }else if(!cast.event.melee)castTrail(effects,cast,q);
    if(cast.event.melee)bladeArc(effects,cast,q);
   }
-  for(const fx of bursts)burst(effects,fx,time);
+  if(!reduced)for(const fx of bursts)burst(effects,fx,time);
   draw.render(projection,[floor,cards,effects],undefined,software?floor:null);
  }
  return {render,prepare,get software(){return draw.kind==='software';},cardAt,locate:unit=>targets.get(unit),project,

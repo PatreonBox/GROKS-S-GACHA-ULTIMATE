@@ -151,12 +151,11 @@ async function arenaSetup({tier,remixId,campaign},getPool) {
  return {enemies:[...draft.slice(0,count),...(boss?[boss]:[])],remix};
 }
 
-async function armySetup({map,chapter,seriesKey,tier,ids,encounterVersion},getPool,hasArt) {
+async function armySetup({map,chapter,seriesKey,tier,ids},getPool,hasArt) {
  requireRule(Object.hasOwn(armyMaps,map)&&within(chapter,0,2)&&within(tier,1,10)&&
   Array.isArray(ids)&&ids.length>0&&ids.length<=armyLimit&&ids.every(levelId),'Choose a valid Army deployment.');
  const series=seriesKey==null?null:findArmySeries(seriesKey);
  requireRule(seriesKey==null||series?.stages[chapter]?.tier===tier,'Choose a valid trilogy stage.');
- requireRule(!series||encounterVersion===armyEncounterVersion,'Refresh the page to play the updated Army Trilogies.');
  const rows=await getPool(difficulties[tier]);
  const starterRows=await getPool('Easy');
  return {rivals:armyRivals(rows,tier,chapter,series,hasArt),starterRows,series};
@@ -504,12 +503,13 @@ const rules={
   delete w.remixRun;
   return {percent,playerXpEarned,cleared,demonKeys};
  }},
- 'army.begin':{cards:true,prepare:armySetup,run:({w,records,args:{map,chapter,tier,ids},prepared,now})=>{
+ 'army.begin':{cards:true,prepare:armySetup,run:({w,records,args:{map,chapter,tier,ids,encounterVersion},prepared,now})=>{
   const {series,rivals,starterRows}=prepared;
+  requireRule(encounterVersion===armyEncounterVersion,'Refresh the page to play the updated Army battles.');
   requireRule(series?seriesUnlocked(w,series.key,chapter):chapterUnlocked(w,tier,chapter),'Clear the previous Army stage first.');
   const run={id:crypto.randomUUID(),map,chapter,tier,seriesKey:series?.key,started:now,seed:randomBelow(0x100000000),
    signatureVersion:armySignatureVersion,rewardVersion:armyRewardVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,
-   ...(series?{encounterVersion:armyEncounterVersion}:{}),
+   encounterVersion:armyEncounterVersion,
    rivals,players:armyPlayers(w,records,ids,starterRows,now)};
   w.armyRun=run;
   return run;

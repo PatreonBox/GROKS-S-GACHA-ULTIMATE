@@ -1,7 +1,9 @@
 import {moveArts} from './combat-arts.js';
 import {armyStageAbilities} from './army-stage-abilities.js';
 
-export const armyEncounterVersion=1;
+// Version 1 introduced captain signatures. Version 2 fights at card-sheet strength.
+export const cardStrengthVersion=2;
+export const armyEncounterVersion=cardStrengthVersion;
 export const encounterRange=195;
 const patterns={
  surge:{

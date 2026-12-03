@@ -1,6 +1,6 @@
 import {gameCommand} from './game-client.js';
 import {armyFrame,armySpeed,armyTacticsVersion,draftRivals,makeArmyBattle,mixedSquad,stepArmy} from './army-battle.js';
-import {armyEncounterVersion,encounterAbility,equipEncounterAbility} from './army-encounters.js';
+import {armyEncounterVersion,cardStrengthVersion,encounterAbility,equipEncounterAbility} from './army-encounters.js';
 import {seededRandom} from './game-replay.js';
 import {payout} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
@@ -33,7 +33,10 @@ const tactics={
  ward:{name:'Shield line',description:'Rivals deploy with a shield.',apply:u=>{u.shield=Math.round(u.maxHp*.20)}},
  volley:{name:'Long range',description:'Ranged rivals fire from farther back.',apply:u=>{if(u.style==='Ranged')u.reach*=1.23}},
  burst:{name:'Quick casts',description:'Rivals ready their first signatures sooner.',apply:u=>{u.ready*=.60}},
- heavy:{name:'Heavy guard',description:'Rivals trade speed for extra health.',apply:u=>{u.maxHp=Math.round(u.maxHp*1.14);u.speed*=.85}},
+ heavy:{name:'Heavy guard',description:'Rivals trade speed for a starting shield.',apply:(u,cardStrength)=>{
+  if(cardStrength)u.shield=Math.round(u.maxHp*.14);else u.maxHp=Math.round(u.maxHp*1.14);
+  u.speed*=.85;
+ }},
  captain:{name:'Captain’s guard',description:'The captain starts with a large shield and an early signature.',apply:u=>{if(u.captain){u.shield=Math.round(u.maxHp*.31);u.ready*=.55}}}
 };
 const tacticCycle=Object.values(tactics);
@@ -42,11 +45,11 @@ const themed={apocalyptic:['rush','burst','captain'],technology:['volley','ward'
  frostbite:['ward','volley','heavy'],ocular:['volley','rush','captain'],crazy:['rush','heavy','burst'],
  altergame:['ward','rush','volley'],dorabaebasic:['rush','volley','ward'],xyz:['volley','ward','rush']};
 export const armySeries=seriesData.map(([key,name,group,map,backdrop,rows],index)=>{
- const stages=rows.map(([id,title,creator,difficulty,stars,length,rank,grade,note],i)=>{
+ const stages=rows.map(([id,title,creator,difficulty,stars,length,rank,grade,note,benchmark],i)=>{
   const tier=Math.max(1,difficulties.indexOf(difficulty));
   const legacyTactic=tactics[themed[key]?.[i]]||tacticCycle[(index*5+i)%tacticCycle.length];
   const ability=encounterAbility(id);
-  return {row:[id,title,creator,0,null,null,difficulty,stars,length,0,rank,grade],name:title,tier,note,
+  return {row:[id,title,creator,0,null,null,difficulty,stars,length,0,rank,grade],name:title,tier,note,benchmark,
    count:armyChapters[i].count,tactic:ability||legacyTactic,legacyTactic,ability};
  });
  return {key,name,group,map,backdrop,stages,tier:Math.max(...stages.map(s=>s.tier))};
@@ -63,20 +66,23 @@ export function seriesFinaleReward(series,tacticsVersion=armyTacticsVersion,rewa
  return {coins,gems:2+Math.floor(tier*1.4),demonKeys:2+Math.floor(tier/3)};
 }
 
-export function configureTrilogy(battle,chapter,seriesKey,rewardVersion=armyRewardVersion,encounterVersion=armyEncounterVersion){
+export function configureTrilogy(battle,chapter,seriesKey,rewardVersion=armyRewardVersion){
  const stage=armyChapters[chapter],foes=battle.teams[1];
  const feature=findArmySeries(seriesKey)?.stages[chapter];
  if(foes.length!==stage.count||(seriesKey&&(!feature||foes.at(-1).id!==feature.row[0]||battle.tier!==feature.tier)))throw Error('The rival squad could not be prepared.');
  battle.chapter=chapter;
  battle.rewardVersion=rewardVersion;
  if(feature)battle.seriesKey=seriesKey;
- const ability=encounterVersion>=armyEncounterVersion?feature?.ability:null;
+ const cardStrength=battle.encounterVersion>=cardStrengthVersion;
+ const ability=battle.encounterVersion>=1?feature?.ability:null;
  for(const unit of foes){
   const captain=(feature||chapter===2)&&unit.index===foes.length-1;
   unit.captain=captain;
-  unit.maxHp=Math.round(unit.maxHp*stage.hp*(captain?1.13:1));
-  unit.attack=Math.round(unit.attack*stage.power*(captain?1.10:1));
-  if(!ability)feature?.legacyTactic.apply(unit);
+  if(!cardStrength){
+   unit.maxHp=Math.round(unit.maxHp*stage.hp*(captain?1.13:1));
+   unit.attack=Math.round(unit.attack*stage.power*(captain?1.10:1));
+  }
+  if(!ability)feature?.legacyTactic.apply(unit,cardStrength);
   else if(captain)equipEncounterAbility(unit,ability,chapter);
   unit.hp=unit.maxHp;
   const factor=feature&&battle.tacticsVersion>=armyTacticsVersion?.64+chapter*.04:1;
@@ -148,9 +154,12 @@ function uniqueRivals(rows,reserved=[]){
 function trilogyRivals(rows,tier,chapter,series,count,random){
  const stages=series.stages.map(({row})=>row);
  const stage=stages[chapter],byId=new Map(rows.map(row=>[row[0],row]));
- const captain=byId.get(stage[0])||stage;
+ const catalogCard=byId.get(stage[0]),captain=catalogCard||stage;
+ // Upcoming bosses without a collectible borrow only the printed stats of their configured reference.
+ const statReference=!catalogCard&&series.stages[chapter].benchmark==='top-extreme'?rows.find(row=>row[10]===1):null;
+ if(!catalogCard&&series.stages[chapter].benchmark&&!statReference)throw Error('The boss strength reference could not load.');
  const ranked=tier===10;
- const rank=ranked?(captain[10]||rows.reduce((last,row)=>Math.max(last,row[10]||0),501)):0;
+ const rank=ranked?(statReference?.[10]||captain[10]||rows.reduce((last,row)=>Math.max(last,row[10]||0),501)):0;
  const band=bandFor(rank);
  const rankWindow=Math.max(3,Math.min(80,Math.round(rank*.16)));
  const prior=new Set(stages.slice(0,chapter).filter(row=>row[6]===captain[6]).map(row=>row[0]));
@@ -170,10 +179,13 @@ function trilogyRivals(rows,tier,chapter,series,count,random){
    const related=prior.has(row[0])?0:authors.has(row[2].trim().toLowerCase())?1:
     titleWords(row[1]).some(word=>words.has(word))?2:motif?.test(row[1].toLowerCase())?3:4;
    const window=ranked?Math.max(0,Math.floor(distance/rankWindow)-(related<4?1:0)):tier<6?distance:Math.floor(distance/1.5);
-   return {row,band:ranked?bandFor(row[10]):0,window,related,distance,style:Number(row[8]!==captain[8]),roll:random()};
-  }).sort((a,b)=>a.band-b.band||Number(a.related!==0)-Number(b.related!==0)||a.window-b.window||a.related-b.related||a.distance-b.distance||a.style-b.style||a.roll-b.roll);
- const support=uniqueRivals(rivals.map(item=>item.row),[captain]).slice(0,count-1).map(row=>({row}));
- return [...mixedSquad(support,support.length),{row:captain}];
+   const cardBand=ranked?bandFor(row[10]):0;
+   const returning=Boolean(statReference&&related===0&&cardBand<=band+1);
+   return {row,band:cardBand,returning,window,related,distance,style:Number(row[8]!==captain[8]),roll:random()};
+  }).sort((a,b)=>Number(b.returning)-Number(a.returning)||a.band-b.band||Number(a.related!==0)-Number(b.related!==0)||a.window-b.window||a.related-b.related||a.distance-b.distance||a.style-b.style||a.roll-b.roll);
+ const reserved=statReference?[captain,statReference]:[captain];
+ const support=uniqueRivals(rivals.map(item=>item.row),reserved).slice(0,count-1).map(row=>({row}));
+ return [...mixedSquad(support,support.length),statReference?{row:captain,statReference}:{row:captain}];
 }
 
 export function armyRivals(rows,tier,chapter,series,illustrated) {
@@ -200,8 +212,8 @@ export function beginArmyRun(run) {
  const previousMoves=(run.signatureVersion??1)<armySignatureVersion;
  const statsVersion=run.statsVersion??1;
  const tacticsVersion=run.tacticsVersion??1;
- const battle=configureTrilogy(makeArmyBattle(run.players,run.rivals,run.map,run.tier,seededRandom(run.seed),{previousMoves,statsVersion,tacticsVersion}),
-  run.chapter,run.seriesKey,run.rewardVersion??0,run.encounterVersion??0);
+ const battle=configureTrilogy(makeArmyBattle(run.players,run.rivals,run.map,run.tier,seededRandom(run.seed),
+  {previousMoves,statsVersion,tacticsVersion,encounterVersion:run.encounterVersion??0}),run.chapter,run.seriesKey,run.rewardVersion??0);
  battle.id=run.id;
  battle.frames=0;
  return battle;

@@ -3,7 +3,7 @@ import {execution,hasOpening,mirroredSkill,skillsFor,technique} from './card-ski
 import {allyEffects,castConditions,effectTargets,previousLevelSignatures} from './signature-rules.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {attackTiming} from './combat-scene.js';
-import {encounterRange} from './army-encounters.js';
+import {armyEncounterVersion,cardStrengthVersion,encounterRange} from './army-encounters.js';
 
 export const armyLimit=10;
 export const armySpeed=.8;
@@ -33,17 +33,25 @@ const openings=new Set(['strike','slam','shot']);
 const spawnX=388;
 
 export function armyStats(row,training,kit=skillsFor(row),version){
- const stats=statsFor(row,training,version),style=unitStyle(Number(row[0]),kit);
+ const {tier,role,level,maxHp,attack}=statsFor(row,training,version);
+ return {tier,role,level,maxHp,attack,style:unitStyle(Number(row[0]),kit)};
+}
+
+// Snapshots from before card-strength combat must still settle with their original numbers.
+function legacyArmyStrength(row,stats){
  const rank=Number(row[10])||0;
  const seed=row[6]===impossibleCategory?1.14:row[6]==='Extreme Demon'&&rank>0?(1+(rank-1)/365)**-1.32:0;
- // Trained stats use a compressed scale. High Extreme placements contribute an additional bonus.
- return {tier:stats.tier,role:stats.role,style,level:stats.level,
-  maxHp:Math.round(160*(stats.maxHp/420)**.48*(style==='Melee'?1.18:1)*(1+.17*seed)),
+ return {maxHp:Math.round(160*(stats.maxHp/420)**.48*(stats.style==='Melee'?1.18:1)*(1+.17*seed)),
   attack:Math.round(18*(stats.attack/134)**.48*(1+.25*seed))};
 }
 
-function fighter(card,side,index,map,count,random,signatures,statsVersion){
+function fighter(card,side,index,map,count,random,signatures,statsVersion,encounterVersion){
  const {row,training}=card,kit=skillsFor(row,0,signatures),stats=armyStats(row,training,kit,statsVersion),melee=stats.style==='Melee';
+ if(encounterVersion<cardStrengthVersion)Object.assign(stats,legacyArmyStrength(row,stats));
+ else if(card.statReference){
+  const {maxHp,attack}=statsFor(card.statReference,training,statsVersion);
+  Object.assign(stats,{maxHp,attack,benchmark:true});
+ }
  const rowSize=count>5?Math.ceil(count/2):count;
  const rank=Math.floor(index/rowSize);
  const offset=index%rowSize-(Math.min(count-rank*rowSize,rowSize)-1)/2;
@@ -77,12 +85,12 @@ export function mixedSquad(cards,count){
  });
 }
 
-export function makeArmyBattle(players,rivals,key,tier,random=Math.random,{preview=false,previousMoves=false,statsVersion,tacticsVersion=armyTacticsVersion}={}){
+export function makeArmyBattle(players,rivals,key,tier,random=Math.random,{preview=false,previousMoves=false,statsVersion,tacticsVersion=armyTacticsVersion,encounterVersion=armyEncounterVersion}={}){
  if((!players.length&&!preview)||!rivals.length||players.length>armyLimit||rivals.length>armyLimit)throw Error('Deploy between one and ten fighters per side.');
  const map=armyMaps[key]||armyMaps.harbor;
  const signatures=previousMoves?previousLevelSignatures:undefined;
- return {map,tier,tacticsVersion,time:0,status:'fighting',teams:[players,rivals].map((team,side)=>
-  team.map((card,index)=>fighter(card,side,index,map,team.length,random,signatures,statsVersion))),random};
+ return {map,tier,tacticsVersion,encounterVersion,time:0,status:'fighting',teams:[players,rivals].map((team,side)=>
+  team.map((card,index)=>fighter(card,side,index,map,team.length,random,signatures,statsVersion,encounterVersion))),random};
 }
 
 function chooseTarget(unit,enemies,tier,recentTactics){

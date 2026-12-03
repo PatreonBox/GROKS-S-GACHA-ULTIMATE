@@ -115,12 +115,24 @@
 .army-pick b{font-size:12px}
 .army-pick small{font-size:10px;color:var(--army-muted);margin-top:2px}
 .army-pick i{font-style:normal;color:var(--army-teal);margin-inline:auto 3px;font-weight:800}
+.army-stat-pair{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;margin-top:3px;color:#e3ebf8;font-weight:650;font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums}
+.army-pick .army-stat-pair{font-size:10px}
 .army-stats h3{margin:11px 0 5px;color:var(--side);font-size:13px}
-.army-report-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 7px;margin-bottom:6px}
+.army-report-row{min-width:0;border-bottom:1px solid #303849}
+.army-report-row summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 7px;padding:6px 3px;cursor:pointer;list-style:none}
+.army-report-row summary::-webkit-details-marker{display:none}
+.army-report-row summary:focus-visible{outline:2px solid var(--side);outline-offset:1px;border-radius:3px}
+.army-report-caret{width:6px;height:6px;border:solid #aeb7cc;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:3px}
+.army-report-row[open] .army-report-caret{transform:rotate(45deg)}
 .army-report-row b{font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.army-report-row small{font-size:10px;color:#cdd6e8;font-variant-numeric:tabular-nums}
-.army-report-hp{height:2px;grid-column:1/-1}
-.army-report-row.is-ko{opacity:.5}
+.army-report-row .army-stat-pair{grid-column:1/-1;margin:0}
+.army-report-hp{height:3px;grid-column:1/-1;margin-top:2px}
+.army-report-hp::before{transition:width .18s ease-out}
+.army-report-detail{display:grid;gap:3px;padding:1px 3px 7px;color:#bdc9d9;font-size:11px;line-height:1.4}
+.army-unit-state{color:#bedcff;font-size:10px}
+.army-report-row.is-ko{opacity:.67}
+.army-report-row.is-ko .army-unit-state,.army-benchmark,.army-inspect small.army-benchmark{color:#ffcb89}
+@media(prefers-reduced-motion:reduce){.army-report-hp::before{transition:none}}
 @media(max-width:855px){
  .army-layout{grid-template-columns:1fr}
  .army-config{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
@@ -130,7 +142,7 @@
  .army-settings,.army-picker{margin:0}
  .army-picker{border:0;padding-top:0}
  .army-field{height:clamp(308px,51vw,490px)}
- .army-stats [data-army-standing]{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+ .army-stats [data-army-standing]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2vw,16px)}
 }
 @media(max-width:525px){
  .army-heading p{font-size:13px}

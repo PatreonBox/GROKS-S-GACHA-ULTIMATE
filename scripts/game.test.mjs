@@ -7,8 +7,8 @@ import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {feedQuote,feedValue} from '../web/card-feeding.js';
 import {xpAt,addCardXP,cardGrowth,cardLevelCap} from '../web/card-growth.js';
-import {armyFrame,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
-import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
+import {armyFrame,armyStats,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
+import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,configureTrilogy,replayArmy,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
 import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
 import {applyMove,arenaCard,duelStatsVersion,newDuel,placementMove,previewDuelGuard,previewDuelStrike,squadStrength} from '../web/pvp-rules.js';
@@ -1965,7 +1965,10 @@ test('Army rewards are replayed from a server-issued deployment and paid once',a
  f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
  const rows=(await pool('Extreme Demon')).slice(0,4);
  f.addCards(player.id,rows);
- const request=await f.command(player,'army.begin',{map:'harbor',chapter:0,tier:1,ids:rows.map(row=>row[0])});
+ const setup={map:'harbor',chapter:0,tier:1,ids:rows.map(row=>row[0])};
+ const stale=await f.command(player,'army.begin',{...setup,encounterVersion:1});
+ assert.match((await stale.json()).error,/Refresh the page/);
+ const request=await f.command(player,'army.begin',{...setup,encounterVersion:armyEncounterVersion});
  assert.equal(request.status,200);
  const {result:run}=await request.json();
  assert.equal(run.tacticsVersion,armyTacticsVersion);
@@ -2024,7 +2027,9 @@ test('Army trilogy rivals follow the stage and stay unique regardless of the dep
  assert.ok(lineup.every(row=>row[10]>500),'A legacy-ranked captain is not paired with top-ranked rivals');
  const riot=armySeries.find(series=>series.key==='riot');
  const upcoming=armyRivals(extremes,10,2,riot,()=>true);
- assert.ok(upcoming.slice(0,-1).every(({row})=>row[10]>500),'An unranked Extreme captain uses the lower rank band');
+ assert.equal(upcoming.at(-1).statReference[10],1);
+ assert.ok(upcoming.slice(0,-1).every(({row})=>row[10]>1&&row[10]<=50));
+ assert.ok(upcoming.some(({row})=>row[0]===riot.stages[1].row[0]),'Acheron returns in the finale');
  for(const series of armySeries)for(const [chapter,stage] of series.stages.entries()){
   const rows=await pool(stage.row[6]);
   const rivals=armyRivals(rows,stage.tier,chapter,series,()=>true).map(({row})=>row);
@@ -2043,6 +2048,47 @@ test('Army trilogy rivals follow the stage and stay unique regardless of the dep
  const strong=await f.command(player,'army.begin',{...args,ids:[extremes[0][0]]});
  assert.equal(fresh.status,200);assert.equal(strong.status,200);
  assert.deepEqual((await fresh.json()).result.rivals,(await strong.json()).result.rivals);
+});
+
+test('Army preview and issued units use card-sheet HP, attack, levels and drills on both sides',async()=>{
+ const training={xp:xpAt(17),endurance:9,spike:13,saw:7};
+ const values=unit=>[unit.maxHp,unit.attack,unit.level];
+ for(const difficulty of [...difficulties,'Impossible']){
+  const row=(await pool(difficulty))[0],card={row,training},sheet=statsFor(row,training);
+  assert.deepEqual(values(armyStats(row,training)),values(sheet),difficulty);
+  const preview=configureTrilogy(makeArmyBattle([card],Array(10).fill(card),'harbor',10,()=>.5,{preview:true}),2);
+  assert.ok(preview.teams[1].at(-1).captain);
+  for(const unit of preview.teams.flat())assert.deepEqual([unit.hp,...values(unit)],[sheet.maxHp,...values(sheet)],difficulty);
+ }
+ const f=fixture(),player=await f.open(),extremes=await pool('Extreme Demon'),acu=extremes.find(row=>row[1]==='Acu');
+ const series=armySeries.find(item=>item.key==='riot'),stage=series.stages[2].row;
+ f.addCards(player.id,[acu]);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.armySeries={riot:3};w.training={[acu[0]]:training};});
+ const request=await f.command(player,'army.begin',{map:series.map,chapter:2,tier:10,seriesKey:series.key,ids:[acu[0]],encounterVersion:armyEncounterVersion});
+ assert.equal(request.status,200);
+ const {result:run}=await request.json(),battle=beginArmyRun(run),boss=battle.teams[1].at(-1);
+ assert.deepEqual(values(battle.teams[0][0]),values(statsFor(acu,training)));
+ assert.deepEqual(values(boss),values(statsFor(extremes.find(row=>row[10]===1))));
+ assert.equal(boss.id,stage[0]);assert.equal(boss.rank,0);assert.ok(boss.benchmark);
+ assert.equal(boss.kit.signatureName,series.stages[2].ability.name);
+ for(const [i,rival] of battle.teams[1].slice(0,-1).entries())assert.deepEqual(values(rival),values(statsFor(run.rivals[i].row)));
+ while(battle.status==='fighting')stepArmy(battle,armyFrame);
+ const replay=replayArmy(run,battle.frames,false,run.started+300000);
+ assert.deepEqual(replay.teams.map(team=>team.map(u=>u.hp)),battle.teams.map(team=>team.map(u=>u.hp)));
+
+ // Once the real card enters the pool its own placement automatically supersedes the encounter benchmark.
+ const published=[...stage];published[10]=19;
+ const updated=armyRivals([...extremes,published],10,2,series,()=>true);
+ assert.equal(updated.at(-1).statReference,undefined);
+ const ratedBoss=beginArmyRun({...run,rivals:updated}).teams[1].at(-1);
+ assert.deepEqual(values(ratedBoss),values(statsFor(published)));
+ // Reconstruct the lineup in the original field report. Active version-one saves must still replay it.
+ const oldRun={...run,encounterVersion:1,rivals:[...run.rivals.slice(0,8),{row:acu},{row:stage}]};
+ const old=beginArmyRun(oldRun);
+ assert.deepEqual(old.teams[1].slice(-2).map(unit=>unit.maxHp),[6101,5739]);
+ assert.equal(old.teams[1].at(-1).kit.signatureName,boss.kit.signatureName);
+ while(old.status==='fighting')stepArmy(old,armyFrame);
+ assert.equal(replayArmy(oldRun,old.frames,false,run.started+300000).status,old.status);
 });
 
 test('Each Army trilogy stage has a named encounter ability, including Cataclysm’s spatial wave',async()=>{

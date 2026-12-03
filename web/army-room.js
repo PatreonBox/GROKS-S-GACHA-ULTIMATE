@@ -14,6 +14,9 @@ import {battleNavigation} from './battle-navigation.js';
 import {playerProgress} from './player-progression.js';
 
 const fixed=armyFrame;
+const deploymentCountdown=2.65;
+const exact=new Intl.NumberFormat('en-US');
+const benchmarkLabel='Unranked · Top Extreme encounter strength';
 const resultText={won:'Victory',lost:'Army defeated',draw:'Draw',retreated:'Army withdrew'};
 const currencies={coins:'coin',gems:'gem'};
 const money=(kind,n)=>{
@@ -33,6 +36,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,skirmishTier=1;
  let battle=null,phase='setup',countdown=0,accumulator=0,clock=0,renderAt=-1,previous=0,drag=null;
  let casts=[],bursts=[],recentMove='',nextMove=0,lastStats=-1,slotsStamp='',cueTime=new Map();
+ let reportBattle=null,reportRows=[];
  let payoutState='',receipt=null,hovered=null,pinned=null,cursor=null,callouts=[];
  const view={zoom:1,x:0,y:0};
  const camera={...view};
@@ -149,7 +153,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    return '<button type="button" class="army-pick" data-army-add="'+id+'" '+(canAdd?'':'disabled')+
     ' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+' · '+detail.maxHp+' HP · '+detail.attack+' ATK">'+portrait(id)+
     '<span><b>'+name+'</b><small class="army-style" data-style="'+detail.style+'">'+detail.style+' · Lvl '+detail.level+' · '+enc(c.row[6])+
-    '</small></span><span class="army-copy-count">'+'×'+limit(c)+'</span></button>';
+    '</small><span class="army-stat-pair">'+cardStat('hp',detail.maxHp)+cardStat('attack',detail.attack)+'</span></span>'+
+    '<span class="army-copy-count">×'+limit(c)+'</span></button>';
   }).join('')+(filtered.length>64?'<p>Search to find more of your cards.</p>':'');
  }
  function chooseSeries(next){
@@ -292,6 +297,37 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const alive=units.filter(u=>u.hp>0).length,stat=units.reduce((n,u)=>n+u.hp,0)/Math.max(1,units.reduce((n,u)=>n+u.maxHp,0));
   return '<div class="army-team" data-side="'+side+'"><span>'+(side?'Rivals':'Your army')+'<b>'+alive+' / '+units.length+'</b></span><i style="--hp:'+stat+'"></i></div>';
  }
+ function fieldReport(){
+  if(!battle)return;
+  const standing=el('standing');
+  if(reportBattle!==battle){
+   reportBattle=battle;
+   standing.innerHTML=battle.teams.map((units,side)=>'<section data-side="'+side+'"><h3>'+(side?'Rivals':'Your army')+'</h3>'+units.map(u=>
+    '<details class="army-report-row"><summary><b>'+enc(u.name)+(u.captain?' '+ico('crown'):'')+'</b><i class="army-report-caret" aria-hidden="true"></i>'+
+    '<span class="army-stat-pair">'+cardStat('hp',u.hp)+cardStat('attack',u.attack)+'<span class="army-unit-state"></span></span>'+
+    '<span class="army-report-hp" aria-hidden="true"></span></summary><div class="army-report-detail">'+
+    '<span>'+enc(u.role+' · '+u.style+' · Lv. '+u.level)+'</span>'+(u.benchmark?'<span class="army-benchmark">'+benchmarkLabel+'</span>':'')+
+    '<span data-army-exact></span></div></details>'
+   ).join('')+'</section>').join('');
+   const units=battle.teams.flat();
+   reportRows=Array.from(standing.querySelectorAll('details'),(row,i)=>({
+    unit:units[i],row,stat:row.querySelector('.game-card-stat'),hp:row.querySelector('.game-card-stat-value > span'),
+    state:row.querySelector('.army-unit-state'),detail:row.querySelector('[data-army-exact]')
+   }));
+  }
+  for(const entry of reportRows){
+   const {unit,row}=entry;
+   if(entry.lastHp===unit.hp&&entry.lastShield===unit.shield)continue;
+   entry.lastHp=unit.hp;entry.lastShield=unit.shield;
+   entry.hp.textContent=stat(unit.hp);
+   const health=exact.format(unit.hp)+' / '+exact.format(unit.maxHp)+' HP';
+   entry.stat.title=health;
+   entry.detail.textContent=health+' · '+exact.format(unit.attack)+' ATK'+(unit.shield?' · '+exact.format(unit.shield)+' shield':'');
+   entry.state.textContent=unit.hp?(unit.shield?'Shield '+stat(unit.shield):''):'KO';
+   row.classList.toggle('is-ko',!unit.hp);
+   row.style.setProperty('--hp',unit.hp/unit.maxHp);
+  }
+ }
  function updateHud(force=false){
   const time=battle?.time||0,beats=Math.floor(time*5);
   if(!force&&beats===lastStats)return;
@@ -299,18 +335,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const left=battle?.teams[0]||[],right=battle?.teams[1]||[];
   el('time').textContent=timeText(time/armySpeed);
   el('score').innerHTML=tally(left,0)+tally(right,1);
-  const feed=recentMove||(phase==='setup'?(ready&&loaded?(currentChapter().tactic?.name||currentChapter().count+' rivals'):'Preparing the arena…'):'Armies advancing');
+  const encounter=currentChapter().tactic?.name||currentChapter().count+' rivals';
+  const feed=recentMove||(phase==='setup'?(ready&&loaded?encounter+(right.at(-1)?.benchmark?' · '+benchmarkLabel:''):'Preparing the arena…'):'Armies advancing');
   const feedEl=el('feed');if(feedEl.textContent!==feed)feedEl.textContent=feed;
-  if(phase!=='setup'){
-   const lists=[left,right].map((units,side)=>
-    '<section data-side="'+side+'"><h3>'+(side?'Rivals':'Your army')+'</h3>'+units.map(u=>{
-     const label=u.hp?Math.ceil(u.hp)+' HP'+(u.shield?' · '+Math.ceil(u.shield)+' shield':''):'KO';
-     return '<div class="army-report-row '+(u.hp?'':'is-ko')+'"><b title="'+u.style+' · Level '+u.level+'">'+enc(u.name)+
-      (u.captain?' '+ico('crown'):'')+'</b><small>'+label+'</small>'+
-      '<span class="army-report-hp" style="--hp:'+u.hp/u.maxHp+'"></span></div>';
-    }).join('')+'</section>').join('');
-   el('standing').innerHTML=lists;
-  }
+  if(phase!=='setup')fieldReport();
  }
  function setPhase(next){
   phase=next;root.dataset.phase=next;
@@ -337,7 +365,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(!open||phase!=='setup'||arena!==selected.map||chapter!==selected.chapter||tier!==selected.tier||trilogy?.key!==selected.seriesKey||
     deployment.map(c=>c.row[0]).join(',')!==selected.ids.join(','))return;
   buildBattle();battle=beginArmyRun(run);world.prepare(battle.teams);
-  payoutState='';receipt=null;accumulator=0;countdown=2.65;message('');
+  payoutState='';receipt=null;accumulator=0;countdown=deploymentCountdown;message('');
   const count=el('count');count.textContent='3';setPhase('countdown');
   countdownCue(3);
   el('field').scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
@@ -412,7 +440,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
      else play(event.cue,target,.37,.15);
     }
     if((close||event.impact==='shot')&&(event.amount||event.shield)){
-     bursts.push({unit:target,x:event.x,y:event.y,kind:close?'contact':'hit',art:event.art,force:event.force,at,life:close?.42:.31});
+     bursts.push({unit:target,x:event.x,y:event.y,kind:close?'contact':'hit',art:event.art,force:event.force,
+      impactShare:Math.min(1,(event.amount+event.shield)/target.maxHp),at,life:close?.42:.31});
      addCallout(event);
      if(close&&at>=nextMove){
       recentMove=unit.name+(event.impact==='slam'?' · Heavy impact':' · Melee strike');
@@ -420,6 +449,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
      }
     }
    }else if(kind==='shield'||kind==='heal'){
+    bursts.push({unit,kind,at,life:.58});
     play(kind,unit,.69,.16,kind==='shield'?'guard':'heal');
    }else if(kind==='miss'){
     play('softDodge',target,.20,.19,'sweep');
@@ -457,7 +487,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    box.innerHTML='<strong>'+enc(unit.name)+'</strong><small>'+unit.role+' · '+unit.style+' · Lv. '+unit.level+
     (unit.rank?' · #'+unit.rank.toLocaleString('en-US'):'')+(unit.captain?' · Captain':'')+
     '</small><span>'+cardStat('hp',unit.hp,{maxHp:unit.maxHp})+'<b>'+cardStat('attack',unit.attack)+'</b></span>'+
-    '<small>'+enc(unit.kit.signatureName)+'</small>';
+    '<small>'+enc(unit.kit.signatureName)+'</small>'+(unit.benchmark?'<small class="army-benchmark">'+benchmarkLabel+'</small>':'');
   }
   box.hidden=false;
   const width=Math.min(204,field.clientWidth-24),above=point.y>=175;
@@ -552,7 +582,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    paintCamera(renderAt<0?dt:Math.min(.24,now/1000-renderAt));
    renderAt=now/1000;
    world.render({key:arena,map:armyMaps[arena],backdrop:field.dataset.backdrop,teams:battle?.teams||[[],[]],time:clock,casts,bursts,view:camera,
-    selected:pinned||hovered,reduced:reduced.matches});
+    selected:pinned||hovered,reduced:reduced.matches,deploymentTime:phase==='countdown'?deploymentCountdown-countdown:null});
    if(!drag&&!pinch)peekAtCursor();
    if(pinned&&!pinned.hp)pinned=null;
    showInspector(pinned||hovered);drawCallouts();
