@@ -1,43 +1,34 @@
 .level-lock{
- display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;padding:3px 6px;
- border:1px solid #74618a;border-radius:5px;background:#241d38;color:#efdbff;font:760 .67rem/1.1 var(--game-font);white-space:nowrap;
+ display:inline-flex;align-items:center;justify-content:center;flex:none;padding:3px 6px;
+ border:1px solid #74618a;border-radius:5px;background:#241d38;color:#efdbff;font:760 .82rem/1.15 var(--game-font);white-space:nowrap;
 }
-.level-lock svg,.arc-nav a .level-lock svg,.combat-links .feature-shortcut .level-lock svg{display:block;width:11px;height:11px;flex:none;color:inherit}
+.headwrap .tab[data-level-locked]>:not(.level-lock),.arc-heading .arc-nav a[data-level-locked]>:not(.level-lock),
+.pack-choice[data-level-locked]>:not(.level-lock),[data-merge-link][data-level-locked]>:not(.level-lock),
+[data-battle-link][data-level-locked]>:not(.level-lock){display:none}
+.headwrap nav .tab[data-level-locked],.arc-heading .arc-nav a[data-level-locked],
+.pack-shelf .pack-choice[data-level-locked]{display:grid;grid-template:1fr / minmax(0,1fr);place-items:center;gap:0}
 [data-level-locked]{cursor:not-allowed}
 [data-level-locked]:hover{filter:none}
 .arc-nav a[data-level-locked],.pack-choice[data-level-locked],.qty-options button[data-level-locked],.tab[data-level-locked],
 .combat-links a[data-level-locked],.battle-tabs button[data-level-locked],.arena-mast a[data-level-locked],.wallet-link[data-level-locked],.outline[data-level-locked]{
  color:#b2a8c0;border-color:#52435f;background:#1a1722;
 }
-.pack-choice[data-level-locked]>img,.tab[data-level-locked]>i,.combat-links a[data-level-locked]>svg{filter:saturate(.25) brightness(.63)}
 .pack-choice[data-level-locked]{position:relative;box-shadow:none}
-.pack-choice .level-lock{margin-inline-start:auto}
 .pack-choice[data-level-locked]:hover{transform:none;border-color:#6a5978;background:#201b29}
 .wallet-link[data-level-locked]{border-style:dashed}
 .level-gate{
  display:flex;align-items:flex-start;gap:15px;max-width:700px;margin:10px 0;padding:clamp(15px,3vw,29px);
  border:1px solid #5c4a7a;border-radius:12px;background:linear-gradient(130deg,#241e37,#191821 72%);
 }
-.level-gate h2{margin:0}
-.level-gate p{color:#cbc0d9;margin:6px 0 13px}
+.level-gate h2{margin:0 0 12px}
 .level-gate-icon{
  display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:10px;
  background:#3b2f55;border:1px solid #8b72ba;color:#e2cbff;
 }
 .level-gate-icon svg{width:25px;height:25px}
 .level-gate a{display:inline-flex}
-.arc-nav [data-level-locked] .level-lock{margin-inline-start:3px}
-@media(max-width:1120px) and (min-width:681px){
- .arc-nav a[data-level-locked]{padding-inline:8px;gap:4px}
- .arc-nav [data-level-locked] .level-lock{margin-inline-start:0}
-}
 @media(max-width:680px){
- .arc-nav a[data-level-locked],.tab[data-level-locked]{grid-template-rows:auto auto auto;min-height:62px;padding-inline:1px}
- .tab[data-level-locked] .level-lock,.arc-nav a[data-level-locked] .level-lock{margin:0;font-size:.57rem;padding:2px 3px}
- .tab[data-level-locked] .level-lock svg,.arc-nav a .level-lock svg{width:8px;height:8px}
- .pack-shelf .pack-choice[data-level-locked]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:3px 4px;padding:5px}
- .pack-choice[data-level-locked] .level-lock{grid-column:1/-1;margin:0 auto;padding:2px 5px;font-size:.61rem}
- .qty-options .level-lock{font-size:.59rem;padding:2px 4px}
+ .level-lock{padding:3px 4px;font-size:clamp(.68rem,2.4vw,.8rem)}
 }
 .level-up{
  --level-ink:#87eeff;--level-glow:#3769cf;
@@ -46,7 +37,7 @@
  border-radius:18px;background:#11172a;color:#f1f7ff;overflow:auto;
  box-shadow:0 20px 100px #02030cdc,0 0 50px color-mix(in srgb,var(--level-glow) 38%,transparent);
 }
-.level-up[open]{animation:level-appear .36s cubic-bezier(.2,.74,.22,1) both}
+.level-up[open]{animation:level-appear .22s ease-out both}
 .level-up[data-multi="true"]{--level-ink:#e7c6ff;--level-glow:#8c4bd1}
 .level-up[data-milestone="true"]{--level-ink:#ffe895;--level-glow:#b97522}
 .level-up::backdrop{background:#050918db;backdrop-filter:blur(5px)}
@@ -97,7 +88,7 @@
 }
 .level-up-continue:hover{background:#d0ebff15}
 .level-up-continue:focus-visible{outline:1px solid var(--level-ink)}
-@keyframes level-appear{from{opacity:0;translate:0 16px;scale:.94}to{opacity:1;translate:0 0;scale:1}}
+@keyframes level-appear{from{scale:.97}to{scale:1}}
 @keyframes level-rays{to{rotate:180deg}}
 @keyframes level-slant{from{scale:.18;opacity:0}to{scale:1;opacity:.32}}
 @keyframes level-medal{from{scale:.24;rotate:-38deg;opacity:0}to{scale:1;rotate:8deg;opacity:1}}

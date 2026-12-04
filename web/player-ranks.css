@@ -20,6 +20,7 @@
 }
 .xp-track[data-xp-full]{border-color:#dff9ff;box-shadow:0 0 0 2px #168fd5,0 0 17px #4acbfc}
 .xp-track[data-xp-full] i{background:#64d5fc}
+[data-level-charging] .player-level .xp-track{border-color:#ffde85;box-shadow:0 0 0 2px #342651,0 0 12px #e4a544}
 @media(prefers-reduced-motion:no-preference){
  .player-level .xp-gain:not([hidden]){animation:xp-gain-enter .21s ease-out both}
  @keyframes xp-gain-enter{from{opacity:0;transform:translateY(5px) scale(.94)}to{opacity:1;transform:none}}

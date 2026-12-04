@@ -210,7 +210,7 @@ export function createPackSound(){
   stopCardFaces();
   accents.forEach(clearTimeout);accents.clear();waiting.clear();
   for(const v of synths)v.stop();
-  synths.clear();for(const voice of voices)if(!keepPageCues||!['achievement','claim','keys','mana','quit','unlock','navigation','levelMusic','xp'].includes(voice.lane))fadeOut(voice);
+  synths.clear();for(const voice of voices)if(!keepPageCues||!['achievement','claim','keys','mana','quit','unlock','navigation','levelMusic','xp','level'].includes(voice.lane))fadeOut(voice);
  }
  function stop(){generation++;silence(true)}
  function stopAll(){generation++;audioEpoch++;silence()}
@@ -468,6 +468,43 @@ export function createPackSound(){
   if(loading||resuming)Promise.all([loading,resuming]).then(playReady);
   else playReady();
  }
+ async function playLevelCharge(name){
+  if(!enabled||document.hidden||!audioPercent('sfx'))return;
+  const epoch=audioEpoch,[,fallback,,bank]=gameCues[name];
+  let loadTimer;
+  try{
+   const loading=prepareGame(bank);
+   if(!ctx)return;
+   if(loading||resuming){
+    await Promise.race([Promise.all([loading,resuming]),new Promise(resolve=>{loadTimer=setTimeout(resolve,750)})]);
+   }
+   if(epoch!==audioEpoch||!enabled||document.hidden||!audioPercent('sfx')||ctx.state!=='running')return;
+   const sample=gameBuffers.get(bank),track=sample||buffer;
+   if(!track)return;
+   const clip=sample?[0,sample.duration]:cues[fallback];
+   cueSerial++;
+   const {source}=emitClip(track,clip,'level',1,0,.79);
+   await new Promise(resolve=>{
+    const done=()=>{
+     source.removeEventListener('ended',done);
+     ctx.removeEventListener('statechange',interrupted);
+     document.removeEventListener('visibilitychange',interrupted);
+     unwatch();
+     resolve();
+    };
+    const interrupted=()=>{
+     if(ctx.state==='running'&&!document.hidden&&audioPercent('sfx'))return;
+     source.stop();
+     done();
+    };
+    const unwatch=onAudioLevels(interrupted);
+    source.addEventListener('ended',done,{once:true});
+    ctx.addEventListener('statechange',interrupted);
+    document.addEventListener('visibilitychange',interrupted);
+   });
+  }catch{/* Gameplay can continue if the output device or audio file is unavailable. */}
+  finally{clearTimeout(loadTimer);}
+ }
  function playXpGain(amount,duration,isCurrent){
   if(!enabled||document.hidden)return;
   const epoch=audioEpoch,started=performance.now(),loading=prepareGame('expFly');
@@ -591,7 +628,7 @@ export function createPackSound(){
  function listenForUiTaps(){
   const controls='button:not(:disabled),a[href],summary,select:not(:disabled),input[type=checkbox]:not(:disabled),input[type=radio]:not(:disabled)';
   const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,[data-tear],[data-drill-lane-sound]');
-  const rewardBanks=['gdAchievement','keys','gdBonus','coinCollect','shards','gdDeath','expFly'];
+  const rewardBanks=['gdAchievement','keys','gdBonus','coinCollect','shards','gdDeath','expFly','unlockGauntlet','levelSingle','levelMulti','levelMilestone'];
   const primeRewards=()=>{
    for(const bank of rewardBanks)if(!gameBuffers.has(bank))prepareGame(bank);
   };
@@ -630,5 +667,5 @@ export function createPackSound(){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll()});
  window.addEventListener('pagehide',stopAll);
- return {get enabled(){return enabled},get generation(){return generation},preload,unlock,stop,toggle,play,prepareGame,playGame,playGameStart,playGameReady,playXpGain,preloadCampaignAttacks,playCampaignAttack,preloadCombatSupport,playCombatSupport,preloadLevelMusic,prepareLevelMusic,playLevelMusic,coinReward,keyReward,claimReward,listenForUiTaps,sweep,land,prepareGachaResult,prepareCardFaces,playCardFace,playCardFinish,playBatchReveal,stopCardFaces,score,stopScore,prepareRevealTrack,playRevealTrack,playRevealBed,preloadChestEffects,prepareChestEffects,playChestEffect,prepareChestRarity,playChestRarity,stopChestAudio,prepareMergeAudio,playMergeEffect};
+ return {get enabled(){return enabled},get generation(){return generation},preload,unlock,stop,toggle,play,prepareGame,playGame,playGameStart,playGameReady,playLevelCharge,playXpGain,preloadCampaignAttacks,playCampaignAttack,preloadCombatSupport,playCombatSupport,preloadLevelMusic,prepareLevelMusic,playLevelMusic,coinReward,keyReward,claimReward,listenForUiTaps,sweep,land,prepareGachaResult,prepareCardFaces,playCardFace,playCardFinish,playBatchReveal,stopCardFaces,score,stopScore,prepareRevealTrack,playRevealTrack,playRevealBed,preloadChestEffects,prepareChestEffects,playChestEffect,prepareChestRarity,playChestRarity,stopChestAudio,prepareMergeAudio,playMergeEffect};
 }

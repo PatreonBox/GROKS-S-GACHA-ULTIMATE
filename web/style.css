@@ -78,6 +78,11 @@ img.gd-rating-icon{width:1.06em;height:1.06em;display:inline-block;object-fit:co
 @media(prefers-reduced-motion:reduce){.game-loading i{animation:none}}
 
 .tab .tab-art{width:21px;height:21px;object-fit:contain;flex:none}
+/* Show only the three bars from the supplied chart sprite. */
+.tab .progression-bars{
+ width:26px;height:auto;aspect-ratio:158/162;
+ clip-path:polygon(13.6% 86%,13.6% 12.6%,35.2% 12.6%,35.2% 86%,40.8% 86%,40.8% 32.5%,62.3% 32.5%,62.3% 86%,67.4% 86%,67.4% 21.3%,89% 21.3%,89% 86%);
+}
 .feature{
  position:relative;isolation:isolate;display:grid;align-content:end;gap:7px;min-width:0;min-height:286px;
  padding:clamp(14px,2.4vw,28px);overflow:hidden;border:1px solid #393444;border-radius:13px;background:#1b1324;

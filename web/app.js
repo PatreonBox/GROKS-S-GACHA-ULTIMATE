@@ -79,24 +79,26 @@ setupAchievementBanners(sound,rewardFlights);
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=ico(i.dataset.icon));
 function storeRows(rows){for(const r of rows)if(!r[15])rowMap.set(r[0],r)}
 function announce(s){const t=document.querySelector('.toast');t.textContent=s;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),1600)}
-function shotSources(id,large){
+function shotSources(id,large,videoId){
  const local=localImages.has(id)?'/assets/shots/'+id+'.webp':'';
  const sources=levelImageSources(id,large?'high':'small',local);
  if(large&&heroImages.has(id))sources.unshift('/assets/shots/hero-'+id+'.avif');
  else if(!large&&local){sources.pop();sources.unshift(local)}
  if(rankRows.has(id))sources.push('https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/full/'+id+'.webp');
- const video=(currentDetails?.[0]===id&&currentDetails[13])||current.find(r=>r[0]===id)?.[13]||rowMap.get(id)?.[13];
+ const video=videoId||(currentDetails?.[0]===id&&currentDetails[13])||current.find(r=>r[0]===id)?.[13]||rowMap.get(id)?.[13];
  const verification=video||rankRows.get(id)?.video?.match(/(?:[?&]v=|youtu\.be\/)([\w-]{11})(?:[&#?]|$)/)?.[1];
  if(verification)sources.push('https://i.ytimg.com/vi/'+verification+'/hqdefault.jpg');
  return sources;
 }
-function cover(id,large=false){
- return '<span class="cover"><img alt="" loading="'+(large?'eager':'lazy')+'" data-shot="'+id+'" '+(large?'data-large ':'')+'src="'+shotSources(id,large)[0]+'"></span>';
+function cover(id,large=false,video){
+ const videoId=typeof video==='string'&&/^[\w-]{11}$/.test(video)?video:'';
+ return '<span class="cover"><img alt="" loading="'+(large?'eager':'lazy')+'" decoding="async" data-shot="'+id+'" '+(large?'data-large ':'')+
+  (videoId?'data-video="'+videoId+'" ':'')+'src="'+shotSources(id,large,videoId)[0]+'"></span>';
 }
 document.addEventListener('error',event=>{
  const image=event.target;
  if(!(image instanceof HTMLImageElement)||!image.dataset.shot)return;
- if(nextLevelImage(image,shotSources(Number(image.dataset.shot),image.hasAttribute('data-large'))))return;
+ if(nextLevelImage(image,shotSources(Number(image.dataset.shot),image.hasAttribute('data-large'),image.dataset.video)))return;
  const slot=image.parentElement;
  if(slot?.classList.contains('cover')){slot.classList.add('missing');slot.textContent='No thumbnail'}
 },true);
@@ -522,7 +524,7 @@ async function start(){
   setGuideProgress(session.wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
   guides=createSectionGuides($('gameGuide'));
   arcade=createPackRoom({
-   sound,rewards:rewardFlights,initialWallet:session.wallet,
+   sound,rewards:rewardFlights,initialWallet:session.wallet,levelCover:cover,
    localCover:id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'',
    openLevel:(row,cardInfo)=>{storeRows([row]);showDetails(row[0],undefined,cardInfo)},
    announce,onGuide:guides.select,

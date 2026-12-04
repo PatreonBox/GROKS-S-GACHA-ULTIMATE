@@ -2,7 +2,7 @@ export const impossibleCategory='Impossible';
 export const impossibleCount=10;
 export const impossibleTier=11;
 export const impossiblePercent=.01;
-export const impossibleGems=60;
+export const impossibleGems=150;
 const firstId=2100000001;
 
 export function impossibleCover(id){

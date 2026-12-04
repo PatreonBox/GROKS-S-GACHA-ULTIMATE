@@ -6,10 +6,41 @@
 .level-combat-stats{margin:14px 0}.level-combat-stats h3{font-size:21px}.level-combat-stats>div{display:flex;gap:7px}.level-combat-stats span{display:block;background:#272331;border:1px solid #48404f;border-radius:6px;padding:8px 10px;flex:1}.level-combat-stats b{color:#abedde;margin-left:3px}.battle-lanes{perspective:1150px}.fighter.casting{transform-style:preserve-3d}
 @media(max-width:620px){.station-heading{flex-wrap:wrap}.index-categories{grid-template-columns:repeat(2,minmax(0,1fr))}.index-list{grid-template-columns:repeat(2,minmax(0,1fr))}.bt-heading .combat-links{flex-wrap:wrap}.score-table th,.score-table td{font-size:12px;padding:5px}}
 
-.index-list .index-entry{display:flex;flex-direction:column;gap:6px;min-width:0;padding:9px;border:1px solid #443d4d;border-radius:7px;background:#1a1822;color:#e8e3ed}
-.index-list .index-entry.found{border-color:#55958c;background:linear-gradient(145deg,#263b3a,#1c272c)}
-.index-entry .index-name{width:100%;padding:0;border:0;background:none;color:inherit;min-width:0;line-height:1.25}.index-name b{display:block}.index-name small{margin-top:4px}
-.index-list .level-claim,.level-yield{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;margin-top:auto;font-size:13px}.index-list .level-claim{color:#c4f5ff;background:#18373f;border:1px solid #60999e;padding:5px 9px;border-radius:5px;font-weight:650}.level-claim:hover{filter:brightness(1.2)}.level-yield{color:#b7b1c6}.level-yield img,.level-claim img{width:15px;height:15px;object-fit:contain}.index-payout{display:grid;justify-items:end;gap:5px}.index-payout small{color:#b5d8d0}.index-payout .primary{white-space:nowrap}
+.index-list .index-entry{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;
+ min-width:0;min-height:155px;padding:44px 10px 9px;border:1px solid #524e60;border-radius:7px;background:#191b28;color:#f6f5fb;
+}
+.index-list .index-entry.found{border-color:#609c94}
+.index-backdrop,.index-backdrop:after{position:absolute;inset:0;pointer-events:none}
+.index-backdrop{z-index:-1}
+.index-backdrop>.cover{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:none}
+.index-backdrop>.cover.missing{visibility:hidden}
+.index-backdrop:after{content:"";background:linear-gradient(180deg,#0c10220c,#0b1023b5 42%,#0b1022f5 82%)}
+.index-entry .index-name{width:100%;padding:0;border:0;background:none;color:inherit;min-width:0;line-height:1.25;text-align:left}
+.index-entry .index-name b{display:block;color:#fff;font-size:1rem;font-weight:750;text-shadow:0 1px 3px #000}
+.index-entry .index-name small{margin-top:3px;color:#e1dfea}
+.index-entry .index-name:focus-visible{outline:2px solid #c5f1ef;outline-offset:2px}
+.index-reward{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 6px;min-height:33px}
+.index-reward-value,.index-reward .level-claim,.index-payout .primary{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.index-reward-value{font:750 1rem/1.15 var(--game-font);font-variant-numeric:tabular-nums;color:#cdf5ff}
+.index-reward-value .sr-only{position:absolute;width:1px;height:1px;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.index-reward .level-claim{
+ min-height:34px;padding:5px 9px;border:1px solid #75b8bd;border-radius:5px;background:#193d43;
+ color:#e2fcff;font:750 .92rem/1.15 var(--game-font);white-space:nowrap;
+}
+.index-reward .level-claim:hover{background:#24565b}
+.index-reward .gd-gem,.index-payout .gd-gem{width:1em;height:1em;object-fit:contain}
+.index-paid{font-size:.82rem;color:#d2ceda}
+.milestone{flex-wrap:wrap}
+.index-payout{display:grid;justify-items:end;gap:7px}
+.index-payout>strong{font:800 clamp(1.2rem,2.2vw,1.65rem)/1.15 var(--game-font);color:#e6fff7}
+.index-payout .primary{max-width:100%;min-height:40px;line-height:1.15;text-align:center}
+.vault-unlocked .index-reward{min-width:0}
+@media(max-width:580px){
+ .milestone{align-items:flex-start}
+ .index-payout{justify-items:start}
+ .index-list .index-entry{padding-inline:8px}
+}
 .stat-ceiling{font-size:13px;color:#dcc193;margin:7px 0 0}
 
 .index-claim-pill{

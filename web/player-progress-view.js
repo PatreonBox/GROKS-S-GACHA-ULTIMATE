@@ -91,7 +91,7 @@ function showDetachedBar(value){
   const notice=ensureToast();
   notice.bar.hidden=false;
   if(notice.bar.hasAttribute('popover')&&!popoverOpen(notice.bar))notice.bar.showPopover();
-  showGain(notice);
+  if(received)showGain(notice);else notice.gain.hidden=true;
   draw(notice,value);
  }else if(toast&&!toast.bar.hidden)hideToast();
 }
@@ -107,7 +107,7 @@ function finish(){
  draw(inline,target);
  if(toast&&!toast.bar.hidden)draw(toast,target);
  if(document.hidden)dismiss();
- else timer=setTimeout(dismiss,1400);
+ else if(!document.documentElement.hasAttribute('data-level-charging'))timer=setTimeout(dismiss,1400);
  if(from<target.level)document.dispatchEvent(new CustomEvent('gdlb-level-up',{detail:{from,to:target.level}}));
 }
 function animateGain(from,to){
@@ -145,6 +145,12 @@ function animateGain(from,to){
 }
 
 export const playerXpIsAnimating=()=>Boolean(motion);
+export function setPlayerXpCharging(charging){
+ document.documentElement.toggleAttribute('data-level-charging',charging);
+ clearTimeout(timer);
+ if(charging&&inline&&target)showDetachedBar(target);
+ else if(!motion)dismiss();
+}
 export function setupPlayerProgress(audio){
  sound=audio;
  document.addEventListener('visibilitychange',()=>{

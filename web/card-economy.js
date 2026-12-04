@@ -77,7 +77,8 @@ export function extremeBandOdds(index,table,tierPercent,referenceTickets){
 export const gemTenths=amount=>Math.round(amount*10);
 export const indexBaseTenths=[0,2,5,10,15,20,25,40,80,120,130];
 export function levelRewardTenths(tier,rank,lastRank){
- let base=tier===impossibleTier?impossibleGems*10:indexBaseTenths[tier]??0;
+ if(tier===impossibleTier)return gemTenths(impossibleGems);
+ let base=indexBaseTenths[tier]??0;
  if(tier===10&&rank>0&&lastRank>1){
   const standing=Math.max(0,Math.min(1,(lastRank-rank)/(lastRank-1)));
   base=130+Math.round(170*standing);

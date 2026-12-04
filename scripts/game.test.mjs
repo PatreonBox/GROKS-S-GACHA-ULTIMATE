@@ -36,6 +36,7 @@ import {reserveAwayMine} from '../web/afk-mine.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
 import {playerXpTimeline,playerXpFrame} from '../web/player-progress-view.js';
+import {setupLevelUps} from '../web/level-up.js';
 import {dropAccess,dropEligible,dropAccessSummary} from '../web/drop-access.js';
 import {featureLevel,levelCue,packLevels,unlockedBetween} from '../web/level-access.js';
 import {buildingFootprint,buildingPlacementError,campfirePrice,collectForge,forgePlan,gemMine,gemMinePlan,housePlacementError,housePlan,insideFootprint,kingdomBounds,kingdomDaylight,kingdomStats,kingdomTrail,visitorSlots} from '../web/kingdom-rules.js';
@@ -1017,10 +1018,10 @@ test('Mine savings goals use remaining balance and passive rate, with the next m
  assert.equal(mineNextMachine(wallet.mine).id,'press');
 });
 
-test('index gems use a 1.5× or 1.8× divisor and preserve earlier claims',async()=>{
+test('index gems use scaled tier rewards, a flat Impossible reward and preserve earlier claims',async()=>{
  assert.deepEqual([6,7,8,9].map(tier=>levelRewardTenths(tier,0,0)),[17,27,44,67]);
  assert.deepEqual([1,51,101,0].map(rank=>levelRewardTenths(10,rank,101)),[167,119,72,72]);
- assert.equal(levelRewardTenths(11,0,0),333);
+ assert.equal(levelRewardTenths(11,0,0),1500);
  const f=fixture(),player=await f.open();
  const rows=(await pool('Easy Demon')).slice(0,2);
  f.addCards(player.id,rows);
@@ -1064,6 +1065,35 @@ test('Claim All pays each eligible index reward once across categories and the v
  assert.equal(index.get(easy[0]).indexReward,levelRewardTenths(1,0,0)/10);
  assert.equal(index.get(auto[0]).indexReward,undefined);
  assert.equal(index.get(unknown[0]).indexReward,undefined);
+});
+
+test('one Level Up reveal follows the finished charge and waits for other dialogs',async t=>{
+ const previous=globalThis.document,played=[];
+ let blocked=false,finishCharge,opens=0;
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false,body:{dataset:{account:'ready'}},
+  documentElement:{dataset:{},toggleAttribute(){}},querySelector:()=>blocked});
+ const dialog=Object.assign(new EventTarget(),{dataset:{},showModal(){opens++},querySelector:()=>({focus(){}})});
+ const sound={playLevelCharge(name){played.push(name);return new Promise(resolve=>{finishCharge=resolve})}};
+ const award=(from,to)=>document.dispatchEvent(new CustomEvent('gdlb-level-up',{detail:{from,to}}));
+ t.mock.timers.enable({apis:['setTimeout']});
+ try{
+  setupLevelUps(dialog,sound);
+  award(2,3);
+  t.mock.timers.tick(10000);
+  assert.deepEqual(played,['unlockGauntlet']);
+  assert.equal(opens,0);
+  award(3,5);
+  blocked=true;
+  finishCharge();
+  await Promise.resolve();
+  t.mock.timers.tick(140);
+  assert.equal(opens,0);
+  blocked=false;
+  t.mock.timers.tick(140);
+  assert.equal(opens,1);
+  assert.match(dialog.innerHTML,/aria-label="Level 5"/);
+  assert.deepEqual(played,['unlockGauntlet']);
+ }finally{globalThis.document=previous}
 });
 
 test('XP gains show a full bar at the current level before starting the next one',()=>{
@@ -3016,7 +3046,8 @@ test('Achievements use server progress including legacy collections, training an
  assert.equal(Object.keys(wallet.achievements).filter(id=>id.startsWith('card-')).length,11);
  assert.ok(wallet.achievements['training-100']&&wallet.achievements['army-three']&&wallet.achievements['battle-20']);
  assert.equal(achievementProgress(wallet).training,100);
- assert.equal(featureLevel('progression'),1);
+ assert.equal(featureLevel('progression'),0);
+ assert.ok(!unlockedBetween(0,1).some(item=>item.name==='Progression'));
 });
 
 test('Badge materials follow the stage count and added stages preserve earned milestones',async()=>{

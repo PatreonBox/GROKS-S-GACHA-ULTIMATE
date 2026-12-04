@@ -4,6 +4,8 @@ import {cardCategories} from './pack-engine.js';
 import {finishLabels} from './card-finishes.js';
 import {gameCommand,tradeCommand,tradeRead} from './game-client.js';
 import {ico} from './icons.js';
+import {features} from './level-access.js';
+import {lockedPage} from './level-lock.js';
 import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeCardLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
 import {escapeTrade as esc,tradeCardHTML,tradeNumber,tradePoints} from './trade-card-view.js';
 
@@ -33,9 +35,7 @@ export function createTrading(root,{coverSource,syncWallet}){
   active?.dispose();
   if(locked){
    active=null;
-   root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><h1 id="tradeTitle">'+gdText('Trading')+'</h1>'+
-    '<div class="level-gate"><span class="level-gate-icon">'+ico('lock')+'</span><div><p>'+tradeLevelNotice+'</p>'+
-    '<a class="primary" href="#gacha">Keep playing</a></div></div></section>';
+   root.innerHTML=lockedPage(features.trading,'#gacha');
    return;
   }
   root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">'+gdText('Trading')+'</h1><p>'+tradeLevelNotice+'</p></div>'+
