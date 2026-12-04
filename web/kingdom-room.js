@@ -129,6 +129,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const rage=who?residentRage(state().wallet,who.id,now):0;
   get('[data-room-rate]').textContent=number(plan.rate)+(plan.rate===1?' Star/min':' Stars/min')+(who?' · '+who.name+' · Rage '+rage+'%':' · Unassigned');
   const meter=get('[data-room-meter]'),time=get('[data-room-time]');
+  time.toggleAttribute('data-counting',Boolean(site||(!pc.broken&&!plan.full&&plan.playing)));
   if(site){
    const seconds=Math.max(0,Math.ceil((site.endsAt-now)/1000)),gems=towerSkipCost(site,now);
    meter.value=Math.max(0,(now-site.startedAt)/Math.max(1,site.endsAt-site.startedAt));
@@ -205,7 +206,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    action('repair').textContent='Repair · '+costText(price);action('repair').disabled=working||!canPay(price);
    action('upgrade').hidden=busy||Boolean(broken)||pc.level===2;
    action('upgrade').disabled=working||Boolean(house.upgrade)||!canPay(computerUpgradeCost);
-   action('upgrade').textContent='Upgrade to Level 2 · '+costText(computerUpgradeCost)+' · '+computerBuildMs[1]/1000+'s';
+   action('upgrade').innerHTML='Upgrade to Level 2 · '+costText(computerUpgradeCost)+' · '+ico('clock')+' '+computerBuildMs[1]/1000+'s';
    action('position').hidden=busy;action('relocate').hidden=busy||!plot.houses.some(h=>h.id!==house.id&&!h.computer&&!h.upgrade);
   }
   if(draft){
@@ -218,7 +219,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    }));
    placementTitle.textContent=draft.source?'Move computer':'Place computer';
    placementCost.hidden=Boolean(draft.source);
-   placementCost.textContent=costText(computerCost)+' · '+computerBuildMs[0]/1000+'s';
+   placementCost.innerHTML=costText(computerCost)+' · '+ico('clock')+' '+computerBuildMs[0]/1000+'s';
    placementNotice.textContent=working?'Saving placement…':error||message.textContent||'Choose a floor tile, then confirm.';
    placementNotice.classList.toggle('placement-error',Boolean(error||message.textContent));
    placeLabel.textContent=draft.source?'Confirm':'Build';

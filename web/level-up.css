@@ -1,5 +1,5 @@
 .level-lock{
- display:inline-flex;align-items:center;justify-content:center;flex:none;padding:3px 6px;
+ display:inline-flex;align-items:center;justify-content:center;gap:.26em;flex:none;padding:3px 6px;
  border:1px solid #74618a;border-radius:5px;background:#241d38;color:#efdbff;font:760 .82rem/1.15 var(--game-font);white-space:nowrap;
 }
 .headwrap .tab[data-level-locked]>:not(.level-lock),.arc-heading .arc-nav a[data-level-locked]>:not(.level-lock),
@@ -25,10 +25,14 @@
  display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:10px;
  background:#3b2f55;border:1px solid #8b72ba;color:#e2cbff;
 }
-.level-gate-icon svg{width:25px;height:25px}
+.level-gate-icon .gd-ui-icon{width:25px;height:29px}
+.level-lock .gd-ui-icon{width:.9em;height:1.06em}
 .level-gate a{display:inline-flex}
 @media(max-width:680px){
  .level-lock{padding:3px 4px;font-size:clamp(.68rem,2.4vw,.8rem)}
+}
+@media(max-width:370px){
+ .level-lock{gap:2px;padding-inline:2px}
 }
 .level-up{
  --level-ink:#87eeff;--level-glow:#3769cf;

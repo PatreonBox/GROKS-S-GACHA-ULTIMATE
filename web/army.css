@@ -312,7 +312,7 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .trilogy-picker-tools{padding-block:9px;background:#161e30}
 .trilogy-picker-tools label{display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding-inline:10px;border:1px solid #586d8a;border-radius:7px;background:#121b2b;color:#a9c8d9}
 .trilogy-picker-tools label:focus-within{border-color:#9ef4e2;outline:1px solid #9ef4e2}
-.trilogy-picker-tools label svg{width:17px;height:17px;flex:none}
+.trilogy-picker-tools label .gd-ui-icon{width:17px;height:17px;flex:none}
 .trilogy-picker-tools input{
  min-width:0;width:100%;height:38px;padding:0;border:0;outline:0;
  font:500 16px var(--game-font);color:#eff7ff;background:transparent;

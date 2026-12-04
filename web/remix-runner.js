@@ -171,7 +171,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   phase=won?'won':'lost';pad.hidden=true;resetInput();buttons.replaceChildren();
   if(won){clearAt=performance.now();banner.hidden=false;}
   if(died){
-   s.trace.length=0;deathAt=performance.now();
+   s.trace.length=0;deathAt=performance.now();attemptLabel.setAttribute('data-crashed','');
   }
   if(won||died){
    const endedAttempt=s,outcome=phase;
@@ -268,7 +268,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  async function start(isPractice=false){
   if(!['ready','lost','won'].includes(phase))return;
   cancelAnimationFrame(frame);keyFinale?.close();keyFinale=null;
-  banner.hidden=true;
+  banner.hidden=true;attemptLabel.removeAttribute('data-crashed');
   if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
   phase='starting';message.textContent='Preparing attempt…';buttons.replaceChildren();

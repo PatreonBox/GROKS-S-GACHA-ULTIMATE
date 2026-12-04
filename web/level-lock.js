@@ -6,7 +6,7 @@ export function unlockIcon(item){
  return art?'<img class="unlock-icon" src="'+art+'" alt="">':ico(item.icon);
 }
 
-export const lockBadge=(level,show=true)=>'<small class="level-lock" data-level-badge'+(show?'':' hidden')+'>Lvl '+level+'+</small>';
+export const lockBadge=(level,show=true)=>'<small class="level-lock" data-level-badge'+(show?'':' hidden')+'>'+ico('lock')+'Lvl '+level+'+</small>';
 const role=' role="link" tabindex="-1"';
 export function lockAttributes(required,level,href){
  const locked=level<required;

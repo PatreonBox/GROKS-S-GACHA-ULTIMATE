@@ -111,8 +111,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(id==='tower'){
    const {level,limit,next,construction}=plot.tower,required=towerPlayerLevel(level+1);
    const missing=towerRequirements(plot).filter(r=>r.value<r.goal).map(r=>r.goal>1?r.value+'/'+r.goal+' '+r.unit:r.unit);
-   const unmet=[...(playerProgress(wallet?.playerXp).level<required?['Lvl '+required+'+']:[]),...(missing.length?['Requires '+missing.join(', ')]:[])].join(' · ');
-   return {level,construction,unmet,next:next&&{coins:next.price,mana:next.mana,buildMs:next.buildMs,benefit:next.limit+' house lots · +'+next.xp+' XP'}};
+   const needsLevel=playerProgress(wallet?.playerXp).level<required;
+   const unmet=[...(needsLevel?['Lvl '+required+'+']:[]),...(missing.length?['Requires '+missing.join(', ')]:[])].join(' · ');
+   return {level,construction,unmet,needsLevel,next:next&&{coins:next.price,mana:next.mana,buildMs:next.buildMs,benefit:next.limit+' house lots · +'+next.xp+' XP'}};
   }
   const building=buildingFor(id);
   if(!building||building.kind===mineKind)return null;
@@ -179,12 +180,16 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(cost.dataset.price!==price){
     cost.dataset.price=price;
     cost.innerHTML=(next.coins?'<span>'+coin+readout.format(next.coins)+' coins</span>':'')+
-     '<span>'+mana+readout.format(next.mana)+' Mana</span>'+(next.buildMs?'<span>'+next.buildMs/1000+' s</span>':'');
+     '<span>'+mana+readout.format(next.mana)+' Mana</span>'+(next.buildMs?'<span>'+ico('clock')+next.buildMs/1000+' s</span>':'');
    }
    status=unmet&&unmet!==expansion?next.benefit+' · '+unmet:next.benefit;
   }
   const note=row.querySelector('[data-upgrade-status]');
-  note.textContent=status;
+  note.toggleAttribute('data-counting',Boolean(construction));
+  if(note.textContent!==status){
+   if(unmet&&option.needsLevel)note.innerHTML=escape(next.benefit)+' · <span>'+ico('lock')+escape(unmet)+'</span>';
+   else note.textContent=status;
+  }
   note.classList.toggle('upgrade-unmet',Boolean(unmet&&unmet!==expansion));
  }
  function paintInspectedUpgrade(option=upgradeOption(selection)){
@@ -228,6 +233,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ui.collectStars.disabled=!pc.stored;ui.collectStars.textContent='Collect '+readout.format(pc.stored)+(pc.stored===1?' Star':' Stars');
   }
   bar.max=1;bar.value=progress;bar.setAttribute('aria-label',forge?'Mana storage':'Next '+unit+' progress');
+  note.toggleAttribute('data-counting',!full&&remaining!==null);
   note.textContent=full?(pc?'Star storage full · Collect to resume':'Storage full'):remaining===null?'Paused':(forge?'Storage full in ':'Next '+unit+' in ')+Math.ceil(remaining/1000)+'s';
  }
  function numberStored(stored,capacity){return readout.format(stored)+' / '+readout.format(capacity);}
@@ -350,6 +356,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  }
  function paintVisitorHint(){
   const remaining=visitorDue-clock();
+  ui.guestHint.toggleAttribute('data-counting',Boolean(plot.houses.length&&visitorDue&&remaining>0&&remaining<=180_000));
   ui.guestHint.textContent=!plot.houses.length?'Build a home to attract a visitor.':visitorDue&&remaining<=180_000?
    (remaining<=0?'A visitor is arriving…':'Next visitor in '+duration(Math.ceil(remaining/1000))+'.'):
    'Residents need rating, lifetime Stars, and a housing slot. Your cube uses one slot. Lifetime Stars earned: '+readout.format(wallet?.kingdom?.earnedStars||0)+'.';

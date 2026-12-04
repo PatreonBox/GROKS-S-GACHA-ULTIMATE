@@ -71,7 +71,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
   const lastLink=last?.row?'<a class="merge-last" href="#gacha/history/merge/'+enc(last.id||'legacy')+'">'+
    faceIcon(last.row[6])+'<span><small>Last merge</small><strong>'+enc(last.row[1])+'</strong></span><span class="merge-last-count">'+
    pairs(last.count||1)+' · '+gems(last.gems||0)+'</span>'+ico('right')+'</a>':'';
-  const header='<div class="station-heading"><div><h2>'+gdText('Merge Station')+'</h2></div><a class="outline merge-history-link" href="#gacha/history/merge">'+ico('badgeClock')+' Merge history</a></div>'+lastLink;
+  const header='<div class="station-heading"><div><h2>'+gdText('Merge Station')+'</h2></div><a class="outline merge-history-link" href="#gacha/history/merge">'+ico('clock')+' Merge history</a></div>'+lastLink;
   if(!item){
    host.innerHTML=header+'<div class="merge-empty">'+mergeArt+'<h3>No duplicate pairs yet</h3><p>Two copies of the same card unlock a fusion.</p>'+
     '<a class="outline" href="#gacha/collection">My cards</a></div>';

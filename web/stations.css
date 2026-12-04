@@ -29,7 +29,8 @@
  color:#e2fcff;font:750 .92rem/1.15 var(--game-font);white-space:nowrap;
 }
 .index-reward .level-claim:hover{background:#24565b}
-.index-reward .gd-gem,.index-payout .gd-gem{width:1em;height:1em;object-fit:contain}
+.index-payout .p-face{width:1.45em;height:1.45em;object-fit:contain;flex:none}
+.index-reward .gd-gem{width:1em;height:1em;object-fit:contain}
 .index-paid{font-size:.82rem;color:#d2ceda}
 .milestone{flex-wrap:wrap}
 .index-payout{display:grid;justify-items:end;gap:7px}

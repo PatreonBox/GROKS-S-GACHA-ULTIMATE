@@ -524,10 +524,12 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function addCallout(event){
   if(reduced.matches)return;
-  const text=event.kind==='tactic'?event.name:event.kind==='ko'?'KO':event.amount>0?'−'+stat(event.amount):'BLOCK';
+  const text=event.kind==='tactic'?event.name:event.amount>0?'−'+stat(event.amount):'BLOCK';
   const node=document.createElement('span'),unit=event.target;
   node.className='army-hit-number'+(event.kind==='ko'?' is-ko':event.kind==='tactic'?' is-tactic':event.impact==='slam'?' heavy':'');
-  node.dataset.side=unit.side;node.textContent=text;
+  node.dataset.side=unit.side;
+  if(event.kind==='ko')node.innerHTML=ico('skull');
+  else node.textContent=text;
   el('floaters').append(node);
   callouts.push({node,x:event.x??unit.x,y:event.y??unit.y,start:battle.time,life:event.kind==='ko'?.86:.64});
   if(callouts.length>20)callouts.shift().node.remove();

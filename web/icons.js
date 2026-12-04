@@ -39,7 +39,6 @@ const paths={
  tower:'<path d="M5 21h14M7 20V9L12 3l5 6v11M5 9h14m-8 11v-5h2v5M12 11h.01"/>',
  box:'<path d="m12 2 8.7 5v10L12 22l-8.7-5V7L12 2Zm0 10 8.7-5M12 12 3.3 7M12 12v10"/>',
  pan:'<path d="M12 3v18m-9-9h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/>',
- lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
  zoomIn:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5m-12-9.5h5m-2.5-2.5v5"/>',
  zoomOut:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5m-12-9.5h5"/>',
  camera:'<path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3"/>',
@@ -53,7 +52,6 @@ const paths={
  mine:'<path d="m4 20 10-11m-7-5c5-1 10 2 13 8l-7-4-5-1z"/>',
  board:'<path d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/>',
  gift:'<path d="M4 11h16v9H4zm-1-4h18v4H3zm9 0v13m0-13H8.5A2.5 2.5 0 1 1 11 4.5L12 7Zm0 0h3.5A2.5 2.5 0 1 0 13 4.5L12 7Z"/>',
- clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
  flame:'<path d="M13 3c1 5-4 6-2 10 2-1 3-3 4-5 3 3 5 6 4 9-1 4-4 5-7 5-5 0-8-4-7-8 0-3 2-6 5-8-1 4 1 5 1 5 1-3 1-6 2-8z"/>',
  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
  spark:'<path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/>',
@@ -63,7 +61,7 @@ const paths={
  play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M9 5v14m6-14v14"/>',
  crown:'<path d="m3 7 5 4 4-7 4 7 5-4-2 11H5zM6 21h12"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/>',
  database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v13c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
- search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/>',filter:'<path d="M3 6h18M6 12h12M10 18h4"/>',sort:'<path d="M3 6h11M3 11h8M3 16h5m9-12v16m-4-4 4 4 4-4"/>',
+ filter:'<path d="M3 6h18M6 12h12M10 18h4"/>',sort:'<path d="M3 6h11M3 11h8M3 16h5m9-12v16m-4-4 4 4 4-4"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
  downloads:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
  likes:'<path d="M3 10h4v11H3zM8 11l5-8c2 0 3 1 2 4l-.6 3h5c1.6 0 2 1 1.7 2l-1.4 7c-.2 1.3-1 2-2.3 2H8z"/>',
@@ -78,4 +76,10 @@ export function ratingLabel(value,platformer=false){
  const label=count+' '+(platformer?'moon':'star')+(count===1?'':'s');
  return '<span class="gd-rating" aria-label="'+label+'" title="'+label+'">'+count+' '+ratingIcon(platformer)+'</span>';
 }
-export function ico(k){if(k==='star')return ratingIcon();if(k==='demonKey')return '<img class="demon-key-icon" src="/assets/ui/demon-key.svg" alt="" aria-hidden="true">';return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[k]||'')+'</svg>'}
+const uiArt={clock:'history-clock',lock:'gold-lock',search:'search',skull:'skull'};
+export function ico(k){
+ if(Object.hasOwn(uiArt,k))return '<img class="gd-ui-icon" src="/assets/ui/'+uiArt[k]+'.webp" alt="" aria-hidden="true">';
+ if(k==='star')return ratingIcon();
+ if(k==='demonKey')return '<img class="demon-key-icon" src="/assets/ui/demon-key.svg" alt="" aria-hidden="true">';
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[k]||'')+'</svg>';
+}

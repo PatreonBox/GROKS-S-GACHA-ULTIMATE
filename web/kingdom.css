@@ -177,6 +177,12 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .kingdom-upgrade button:disabled{opacity:.67}
 .kingdom-upgrade small{color:#d6e3e7;font-size:.78rem;gap:5px 7px}
 .kingdom-upgrade [data-upgrade-cost] span{white-space:nowrap}
+[data-tower-countdown]::before,[data-counting]::before{
+ content:"";display:inline-block;width:1.15em;height:1.15em;flex:none;margin-inline-end:.3em;vertical-align:-.17em;
+ background:url("/assets/ui/history-clock.webp") center/contain no-repeat;
+}
+.kingdom-upgrade [data-counting]::before{margin-inline-end:0}
+
 .kingdom-upgrade small img{width:14px;height:14px;object-fit:contain}
 .kingdom-upgrade small.upgrade-unmet{color:#ffb8a9}
 .kingdom-upgrade progress{width:100%;height:7px;accent-color:#f7ba61}

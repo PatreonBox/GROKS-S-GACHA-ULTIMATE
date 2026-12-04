@@ -373,7 +373,21 @@
  font:800 clamp(11px,1.5vw,17px)/1 var(--game-font);letter-spacing:.04em;text-transform:uppercase;
 }
 .card-reaction img{width:clamp(22px,3.4vw,38px);height:clamp(22px,3.4vw,38px);object-fit:contain}
-.card-reaction.is-tumbling img{transform:rotate(-25deg)}
+.card-reaction.is-knockout{
+ display:grid;place-items:center;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+ animation:knockout-skull var(--skull-time) ease-out both;
+}
+.card-reaction.is-knockout img{width:clamp(28px,4vw,46px);height:clamp(28px,4vw,46px);filter:drop-shadow(0 2px 3px #080916)}
+.damage-tag .bounty-coin{display:inline-block;width:.9em;height:.9em;vertical-align:-.02em;object-fit:contain}
+@keyframes knockout-skull{
+ 0%{opacity:1;transform:translate(-50%,-35%) scale(.82)}
+ 16%,50%{opacity:1;transform:translate(-50%,-55%) scale(1)}
+ 100%{opacity:0;transform:translate(-50%,-105%) scale(.94)}
+}
+@media(prefers-reduced-motion:reduce){
+ .card-reaction.is-knockout{animation-name:knockout-skull-fade}
+}
+@keyframes knockout-skull-fade{0%,55%{opacity:1}100%{opacity:0}}
 .damage-tag.riposte-tag{background:#392051;color:#f2d9ff;border-color:#e0a8fd}
 .arena-card-body.is-reeling .fighter{
  outline:2px solid color-mix(in srgb,var(--unit) 65%,#ffe8cf);

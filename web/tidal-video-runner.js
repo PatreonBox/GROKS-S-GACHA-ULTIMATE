@@ -141,6 +141,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   const isWave=run.form==='wave',message=isWave?'The wave hit the '+reason+'.':reason;
   input.reset();
   if(result==='crash'){
+   size.setAttribute('data-crashed','');
    trail.length=0;
    burstAt=performance.now();
   }
@@ -247,6 +248,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   if(!recordingUrl){prepareRecording();return;}
   if(phase==='paused'){play();return;}
   if(!['ready','crash','clear','error'].includes(phase))return;
+  size.removeAttribute('data-crashed');
   if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
   sound.prepareGame?.();

@@ -1,6 +1,7 @@
 import {campaignImpactCue} from './campaign-attack-sound.js';
 import {isCombatSpell} from './combat-reaction-sounds.js';
 import {stat} from './card-economy.js';
+import {ico} from './icons.js';
 import {arenaPoint} from './arena-stage.js';
 import {combatEffects,combatTraceContact} from './combat-fx.js';
 import {moveArt,moveArts,schoolArt} from './combat-arts.js';
@@ -14,9 +15,16 @@ const reactions={
  block:{face:'normal',text:'Nice try',color:'#a6f9ed'},
  healed:{face:'easy',text:'Still here!',color:'#baf7a5'},
  interrupt:{face:'insane',text:'Missed the orb!',color:'#ffcdaa'},
- riposte:{face:'harder',text:'My turn!',color:'#eec8ff'},
- knockdown:{text:'Back to 0%',color:'#ffd693'}
+ riposte:{face:'harder',text:'My turn!',color:'#eec8ff'}
 };
+
+let nextRageAt=0;
+function rollRage(){
+ const now=performance.now();
+ if(now<nextRageAt||Math.random()>=.25)return false;
+ nextRageAt=now+12_000;
+ return true;
+}
 
 // The wallet has already committed. Each impact advances the visible board to that saved turn.
 export function playCardTurn(root,before,after,sound,onFinish,onBounty){
@@ -25,13 +33,14 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  sound.preloadCampaignAttacks();
  sound.preloadCombatSupport();
  const timers=[],animations=[],particles=[];
- let ended=false,offset=0;
+ const skullMs=reduce?400:720;
+ let ended=false,offset=0,timelineDone=false,visibleSkulls=0;
  const later=(time,fn)=>timers.push(setTimeout(()=>{if(!ended)fn()},time));
  const unit=(side,index)=>root.querySelector('[data-unit="'+side+'-'+index+'"]');
  const field=root.querySelector('.battle-lanes'),world=field.querySelector('.arena-world');
  const effects=reduce?null:combatEffects(field);
  const stage=reduce?null:combatScene(field,world);
- const impacts=new WeakMap();
+ const impacts=new WeakMap(),activeReactions=new WeakMap();
  const say=(str)=>{const v=root.querySelector('[data-cast]');if(v)v.textContent=str};
  const amount=n=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(n);
  const rest='var(--card-rest)';
@@ -67,28 +76,40 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(!sound.playCombatSupport(cue,options))sound.play(fallback,options);
  }
  function react(el,mood){
-  const {face,text,color}=reactions[mood],point=center(el);
-  const tag=particle('card-reaction'+(mood==='knockdown'?' is-tumbling':''),field);
-  tag.dataset.reaction=mood;
+  activeReactions.get(el)?.remove();
+  const knockedOut=mood==='knockdown',point=center(el);
+  const tag=particle('card-reaction'+(knockedOut?' is-knockout':''),field);
+  activeReactions.set(el,tag);tag.dataset.reaction=mood;
   const style=tag.style;
-  style.setProperty('--mood',color);
-  style.top=Math.max(27,point.y-Math.min(44,el.offsetHeight*.34))+'px';
-  const img=new Image();img.alt='';
-  img.src=face?'/assets/faces/'+face+'.webp':el.querySelector('.battle-card-top img').src;
-  tag.append(img,document.createTextNode(text));
+  style.top=Math.max(27,point.y-Math.min(48,el.offsetHeight*.34))+'px';
+  if(knockedOut){
+   tag.innerHTML=ico('skull');
+   style.setProperty('--skull-time',skullMs+'ms');
+  }else{
+   const {face,text,color}=reactions[mood],img=new Image();
+   img.alt='';img.src=face?'/assets/faces/'+face+'.webp':el.querySelector('.battle-card-top img').src;
+   style.setProperty('--mood',color);tag.append(img,document.createTextNode(text));
+  }
   const half=tag.offsetWidth/2+3;
   style.left=Math.max(half,Math.min(field.clientWidth-half,point.x))+'px';
-  if(mood==='angry')support('rage',el,'cardAngry',.34);
+  if(knockedOut){
+   visibleSkulls++;
+   const clear=()=>{if(ended)return;tag.remove();visibleSkulls--;finishIfReady()};
+   const fade=tag.getAnimations?.()[0];
+   if(fade)fade.finished.then(clear,clear);
+   else later(skullMs,clear);
+   return;
+  }
+  if(mood==='angry')support('rage',el,'cardAngry',.28);
   if(reduce){later(pace(340),()=>tag.remove());return}
-  const tilt=mood==='knockdown'?-11:mood==='angry'?7:0;
-  const drift=tilt?' rotate('+tilt+'deg)':'';
+  const drift=mood==='angry'?' rotate(7deg)':'';
   const a=motion(tag,[
    {opacity:0,transform:'translate(-50%,-35%) scale(.62)'},
    {offset:.23,opacity:1,transform:'translate(-50%,-60%) scale(1.14)'+drift},
    {offset:.40,opacity:1,transform:'translate(-50%,-51%) scale(.97)'},
    {offset:.78,opacity:1,transform:'translate(-50%,-55%) scale(1)'},
    {opacity:0,transform:'translate(-50%,-83%) scale(.92)'+drift}
-  ],pace(mood==='knockdown'?660:545),'linear');
+  ],pace(545),'linear');
   a.onfinish=()=>tag.remove();
  }
  function burst(to,kind){
@@ -117,7 +138,8 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  const values={allies:before.allies.map(u=>u.hp),enemies:before.enemies.map(u=>u.hp)};
  function hit(evt,to,origin,impactSound){
   const {kind,side,index,amount:damage}=evt,defend=kind==='guard'||kind==='heal',u=before[side][index];
-  const value=Math.max(0,Math.min(u.maxHp,values[side][index]+(defend?damage:-damage)));
+  const previous=values[side][index];
+  const value=Math.max(0,Math.min(u.maxHp,previous+(defend?damage:-damage)));
   values[side][index]=value;hp(to,value,u.maxHp);
   if(defend){
    if(damage>0)support('heal',to,'heal');
@@ -130,7 +152,12 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const share=damage/u.maxHp,blocked=!damage&&evt.absorbed>0;
   if(evt.riposte&&origin){react(origin,'riposte');pop.classList.add('riposte-tag')}
   if(blocked)react(to,'block');
-  else if(damage&&(kind!=='follow'||share>.25))react(to,share>=.48?'stunned':share>=.19||value<u.maxHp*.28?'angry':'hit');
+  else if(value>0&&damage&&(kind!=='follow'||share>.25)){
+   const lowHp=u.maxHp*.28;
+   if(previous>=lowHp&&value<lowHp&&rollRage())react(to,'angry');
+   else if(share>=.48)react(to,'stunned');
+   else if(share>=.19)react(to,'hit');
+  }
   if(reduce||(!damage&&!blocked))return;
   const impact=impactImpulse(origin&&arenaPoint(origin,world),arenaPoint(to,world),to.offsetWidth,side,share,evt.signature,blocked);
   impacts.set(to,impact);
@@ -181,7 +208,8 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
      if(before.remix===86407629)sound.play('waveCut');
      if(before.remix===10565740)sound.play('bloodDrip');
     }
-    const tag=particle('damage-tag payout',dest);tag.textContent=kind==='knockout'?'+'+amount(evt.amount)+' ◉':'INJURED';
+    if(kind==='injury')particle('damage-tag payout',dest).textContent='INJURED';
+    else if(evt.amount>0)particle('damage-tag payout',dest).innerHTML='+'+amount(evt.amount)+' <img class="bounty-coin" src="/assets/packs/coin.png" alt="coins">';
     if(kind==='knockout')onBounty?.(index,dest);
     say(kind==='knockout'&&evt.sourceName?evt.sourceName+' defeated '+unitName:unitName+(kind==='knockout'?' defeated':' entered recovery'));
     react(dest,'knockdown');
@@ -264,6 +292,10 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   field.classList.remove('cinematic-active');
   world.querySelectorAll('.is-reeling,.casting,.finishing').forEach(el=>el.classList.remove('is-reeling','casting','finishing'));
  }
- later(offset+pace(50),()=>{stop();onFinish()});
+ function finishIfReady(){
+  if(ended||!timelineDone||visibleSkulls)return;
+  stop();onFinish();
+ }
+ later(offset+pace(50),()=>{timelineDone=true;finishIfReady()});
  return stop;
 }

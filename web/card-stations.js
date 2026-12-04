@@ -1,7 +1,7 @@
 import {gdText} from './gd-text.js';
 import {ratingLabel} from './icons.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
-import {difficulties,readIndex,pool,claimIndex,claimAllIndex} from './pack-engine.js';
+import {cardCategories,difficulties,readIndex,pool,claimIndex,claimAllIndex} from './pack-engine.js';
 import {levelRewardTenths,extremeTable} from './card-economy.js';
 
 import {rewardOrigin} from './reward-flight.js';
@@ -38,7 +38,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
  }
  function categoryPayout(t,count){
   return '<div class="index-payout"><strong>'+count.toLocaleString('en-US')+' unclaimed '+(count===1?'level':'levels')+'</strong>'+
-   '<button type="button" class="primary" data-claim="category" '+(!count||busy?'disabled':'')+'>Claim All '+claimGroups[t]+' '+gem+'</button></div>';
+   '<button type="button" class="primary" data-claim="category" '+(!count||busy?'disabled':'')+'>Claim All '+claimGroups[t]+' '+faceIcon(cardCategories[t])+'</button></div>';
  }
  async function show(view,w){
   current=view;wallet=w;const token=++revision;if(!['index','vault'].includes(view))return;
@@ -128,7 +128,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
     '<span class="index-category-copy"><span>'+diff+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
     (claimable?indexClaimBadge(claimable):'')+'</span></span></button>';
   }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+progress[t].discovered.toLocaleString('en-US')+' / '+pools[t].length.toLocaleString('en-US')+' discovered</p><progress aria-label="'+d+' discoveries" value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+
-   (t?categoryPayout(t,progress[t].claimable):'')+'</div><div class="collection-tools"><input id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
+   (t?categoryPayout(t,progress[t].claimable):'')+'</div><div class="collection-tools"><input type="search" id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
  }
  function vaultEntry(claimable){
   const found=all.filter(c=>c.row[6]===impossibleCategory).length;

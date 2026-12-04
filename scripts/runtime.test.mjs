@@ -401,11 +401,13 @@ test('The versioned death cue serves the uploaded MP3 through the game media rou
 });
 
 test('An enemy knockout plays the short GD death cue even with the combat bank loaded',async t=>{
- const clips=[],globals={document:globalThis.document,window:globalThis.window,matchMedia:globalThis.matchMedia,Image:globalThis.Image};
+ let finishFade;
+ const fade=new Promise(resolve=>{finishFade=resolve});
+ const particles=[],clips=[],globals={document:globalThis.document,window:globalThis.window,matchMedia:globalThis.matchMedia,Image:globalThis.Image};
  const node={classList:{add(){},remove(){}},style:{setProperty(){}},dataset:{},append(){},remove(){},setAttribute(){},
   getBoundingClientRect:()=>({left:0,top:0,width:80,height:30}),querySelector:()=>({src:'/test.webp'}),closest:()=>node};
  const field={...node,clientWidth:120,querySelector:()=>({querySelectorAll:()=>[]})};
- globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>({...node}),createTextNode:text=>text});
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>{const particle={...node,dataset:{},getAnimations:()=>[{finished:fade}]};particles.push(particle);return particle},createTextNode:text=>text});
  globalThis.matchMedia=()=>({matches:true});
  globalThis.Image=class {};
  globalThis.window=Object.assign(new EventTarget(),{AudioContext:class {
@@ -423,11 +425,50 @@ test('An enemy knockout plays the short GD death cue even with the combat bank l
   const root={querySelector:selector=>selector==='.battle-lanes'?field:selector.includes('enemies-0')?node:null};
   const before={allies:[],enemies:[{id:14,name:'Rival'}]},after={events:[{kind:'knockout',side:'enemies',index:0,amount:11}]};
   const bounties=[];
-  const stop=playCardTurn(root,before,after,sound,()=>{},index=>bounties.push(index));
+  let finished=false;
+  const stop=playCardTurn(root,before,after,sound,()=>{finished=true},index=>bounties.push(index));
   t.mock.timers.tick(1);
   assert.deepEqual(clips,[{url:'/assets/audio/gd-death.mp3?v=2',offset:.04,length:.82}]);
   assert.deepEqual(bounties,[0]);
+  assert.match(particles.find(el=>el.dataset.reaction==='knockdown').innerHTML,/ui\/skull\.webp/);
+  assert.match(particles.find(el=>el.className==='damage-tag payout').innerHTML,/\+11 .*packs\/coin\.png/);
+  t.mock.timers.tick(2_000);assert.equal(finished,false);
+  finishFade();await fade;assert.equal(finished,true);
   stop();
+ }finally{Object.assign(globalThis,globals);}
+});
+
+test('Battle rage only rolls on a surviving low-health crossing and observes a cooldown across turns',t=>{
+ const globals={document:globalThis.document,matchMedia:globalThis.matchMedia,Image:globalThis.Image};
+ const particles=[],cues=[];
+ const element=()=>({dataset:{},style:{setProperty(){}},classList:{add(){},remove(){}},offsetHeight:90,offsetWidth:70,
+  getBoundingClientRect:()=>({left:0,top:0,width:70,height:90}),append(){},remove(){this.removed=true},setAttribute(){},querySelector:()=>({src:'face'})});
+ const unit=element(),world={querySelectorAll:()=>[]},field={...element(),clientWidth:340,querySelector:()=>world};
+ const root={querySelector:selector=>selector==='.battle-lanes'?field:selector.includes('data-unit')?unit:null};
+ const sound={preloadCampaignAttacks(){},preloadCombatSupport(){},playCombatSupport(cue){cues.push(cue);return true},playCampaignAttack(){return true}};
+ globalThis.document={createElement(){const el=element();particles.push(el);return el},createTextNode:text=>text};
+ globalThis.matchMedia=()=>({matches:true});globalThis.Image=class {};
+ t.mock.timers.enable({apis:['setTimeout']});
+ let now=10_000,roll=0;
+ t.mock.method(performance,'now',()=>now);t.mock.method(Math,'random',()=>roll);
+ function attack(hp,damage){
+  particles.length=0;cues.length=0;
+  const before={allies:[],enemies:[{hp,maxHp:100,name:'Rival'}]};
+  const event={kind:'attack',side:'enemies',index:0,amount:damage};
+  const stop=playCardTurn(root,before,{events:[event]},sound,()=>{});
+  t.mock.timers.tick(100);
+  const mood=particles.find(el=>el.dataset.reaction)?.dataset.reaction;
+  assert.equal(cues.includes('rage'),mood==='angry');
+  stop();return mood;
+ }
+ try{
+  assert.equal(attack(100,100),undefined);
+  assert.equal(attack(80,30),'hit');
+  assert.equal(attack(22,8),undefined);
+  roll=.9;assert.equal(attack(53,30),'hit');
+  roll=0;assert.equal(attack(53,30),'angry');
+  now+=11_999;assert.equal(attack(53,30),'hit');
+  now++;assert.equal(attack(53,30),'angry');
  }finally{Object.assign(globalThis,globals);}
 });
 
@@ -551,10 +592,12 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
  }
 });
 
-test('Card stat icons survive the production asset build',async()=>{
- for(const icon of ['heart','sword']){
-  const path='/card-art/'+icon+'.webp',response=await worker.fetch(new Request(publicOrigin+path));
-  assert.equal(response.status,200,icon);
+test('Card stat and interface icons survive the production asset build',async()=>{
+ const paths=['/card-art/heart.webp','/card-art/sword.webp',
+  ...['discord','gold-lock','history-clock','search','skull'].map(icon=>'/assets/ui/'+icon+'.webp')];
+ for(const path of paths){
+  const response=await worker.fetch(new Request(publicOrigin+path));
+  assert.equal(response.status,200,path);
   assert.equal(response.headers.get('content-type'),'image/webp');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
  }
