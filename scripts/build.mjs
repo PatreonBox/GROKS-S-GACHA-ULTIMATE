@@ -7,8 +7,10 @@ import {brotliCompressSync,gzipSync,gunzipSync,constants} from 'node:zlib';
 import {build} from 'esbuild';
 import {sceneBundles} from './scene-bundles.mjs';
 import {prepareDiscoveryIndex} from './discovery-index.mjs';
+import {prepareCubeSilhouettes} from './cube-silhouettes.mjs';
 const source=new URL('../',import.meta.url),root=fileURLToPath(source);process.chdir(root);
 restoreAssets(source);
+prepareCubeSilhouettes(source);
 if(process.argv.includes('--refresh-aredl')){
  const snapshot=new URL('web/data/demons.json',source);
  const previous=new Map(JSON.parse(fs.readFileSync(snapshot,'utf8')).map(row=>[row.uuid,row]));

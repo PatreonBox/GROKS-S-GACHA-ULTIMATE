@@ -16,6 +16,8 @@ import {openGameDatabase} from '../server/sqlite.mjs';
 import {cardCategories,coinPackCards,createCardPool} from '../web/pack-engine.js';
 import {ico} from '../web/icons.js';
 import {cardFace} from '../web/pack-model.js';
+import {cubeCatalog,cubeSilhouetteUrl} from '../web/cube-catalog.js';
+import {mysteryCubeIcon} from '../web/cube-appearance.js';
 import {newWallet} from '../web/game-rules.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
@@ -606,6 +608,24 @@ test('Card stat and interface icons survive the production asset build',async()=
   assert.equal(response.headers.get('content-type'),'image/webp');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
  }
+});
+
+test('Every locked cube has its own silhouette in the production build',async()=>{
+ const paths=new Set(),distinctModels=new Set();
+ for(const cube of cubeCatalog){
+  const path=cubeSilhouetteUrl(cube),markup=mysteryCubeIcon(cube);
+  assert(markup.includes('src="'+path+'"'),cube.name);
+  assert(markup.includes('src="/assets/ui/gold-lock.webp"'),cube.name);
+  paths.add(path);
+  const response=await worker.fetch(new Request(publicOrigin+path));
+  assert.equal(response.status,200,cube.name);
+  assert.equal(response.headers.get('content-type'),'image/png');
+  if(['30','35','240','459'].includes(cube.kit)){
+   distinctModels.add(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'));
+  }
+ }
+ assert.equal(paths.size,cubeCatalog.length);
+ assert.equal(distinctModels.size,4,'ring, blade, skull and bunny must have different outlines');
 });
 
 test('Campaign backgrounds and combat audio are served as seekable media',async()=>{

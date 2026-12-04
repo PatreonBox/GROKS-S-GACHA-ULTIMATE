@@ -126,6 +126,7 @@
  color:#f2dcff;background:#37264e;font-size:.73rem;font-weight:770;line-height:1.12;text-align:left;
 }
 .achievement-cube-reward>img,.achievement-cube-reward>.cube-mystery{width:23px;height:23px;flex:none;object-fit:contain}
+.achievement-cube-reward .cube-mystery>.gd-ui-icon{width:42%;height:53%}
 .achievement-cube-reward span{overflow-wrap:anywhere}
 .achievement-tile .achievement-cube-reward{font-size:.67rem}
 .achievement-tile .achievement-cube-reward>img,.achievement-tile .achievement-cube-reward>.cube-mystery{width:18px;height:18px}

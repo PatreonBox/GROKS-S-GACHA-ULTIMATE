@@ -1,10 +1,10 @@
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
-import {cubeAppearanceKey,cubeCatalog,cubeRarities,cubeWithColors,equippedCube,defaultCubeColors,ownsCube,playerCube,readCubeColors} from './cube-catalog.js';
-import {cubeFaceUrl,cubeSpriteUrl} from './cube-appearance.js';
+import {cubeAppearanceKey,cubeCatalog,cubeRarities,cubeWithColors,equippedCube,defaultCubeColors,ownsCube,playerCube,readCubeColors,usesSpritePortrait} from './cube-catalog.js';
+import {cubeFaceUrl,cubeSpriteUrl,mysteryCubeIcon} from './cube-appearance.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {formatCoins} from './coin-economy.js';
-import {ico,mysteryCubeIcon} from './icons.js';
+import {ico} from './icons.js';
 import {forgePrice,kingdomForges,manaIcon} from './kingdom-rules.js';
 import {featureLevel} from './level-access.js';
 import {playerProgress} from './player-progression.js';
@@ -49,7 +49,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    const previewRenderer=renderer||await getRenderer();
    if(!shown||!root.contains(image))return;
    const cube=playerCube(wallet,image.dataset.cubePreview),key=cubeAppearanceKey(cube);
-   if(!previewRenderer){image.src=await (cube.kit==='133'?cubeSpriteUrl(cube):cubeFaceUrl(cube));return;}
+   if(!previewRenderer){image.src=await (usesSpritePortrait(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube));return;}
    if(!portraits.has(key)){
     if(portraits.size>=96)portraits.delete(portraits.keys().next().value);
     portraits.set(key,await previewRenderer.portrait(cube));
@@ -103,7 +103,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    Object.entries(filters).map(([key,label])=>'<button type="button" data-cube-filter="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join('')+'</div></div>'+
    '<div class="cube-cards">'+list.map(cube=>{
     const {id}=cube,active=equipped.id===id,has=ownsCube(wallet,id);
-    const art=has?preview(playerCube(wallet,id),true):mysteryCubeIcon;
+    const art=has?preview(playerCube(wallet,id),true):mysteryCubeIcon(cube);
     return '<article class="cube-card"'+(active?' data-equipped':'')+' style="--cube:'+(has?cube.color:'#8390a5')+';--rarity:'+cubeRarities[cube.rarity]+'"><div class="cube-art">'+art+'</div><div class="cube-card-copy"><span>'+cube.rarity+'</span><h3 tabindex="-1">'+cube.name+'</h3>'+
      '<div class="cube-card-actions">'+unlockAction(cube,active,has)+(has?customizeButton(cube):'')+'</div></div></article>';
    }).join('')+'</div>';

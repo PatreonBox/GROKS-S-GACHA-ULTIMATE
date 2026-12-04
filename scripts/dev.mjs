@@ -1,6 +1,7 @@
 import {restoreAssets} from './restore-assets.mjs';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {prepareDiscoveryIndex} from './discovery-index.mjs';
+import {prepareCubeSilhouettes} from './cube-silhouettes.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import {sceneBundles} from './scene-bundles.mjs';
 const source=new URL('../',import.meta.url);
 process.chdir(fileURLToPath(source));
 restoreAssets(source);
+prepareCubeSilhouettes(source);
 await prepareDiscoveryIndex(source);
 const {gameRoutes}=await import('../server/game.mjs');
 const types={'.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.woff2':'font/woff2'};

@@ -85,5 +85,3 @@ export function ico(k){
  if(k==='demonKey')return '<img class="demon-key-icon" src="/assets/ui/demon-key.svg" alt="" aria-hidden="true">';
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[k]||'')+'</svg>';
 }
-
-export const mysteryCubeIcon='<span class="cube-mystery" role="img" aria-label="Locked cube">'+ico('lock')+'</span>';

@@ -50,6 +50,8 @@ const kitAdditions=[
  ['483','Mythic','extreme-apex-index']
 ];
 const kitFace=kit=>'/cube-faces/kit-'+kit+'.webp';
+export const usesSpritePortrait=cube=>cube.kit==='133';
+export const cubeSilhouetteUrl=cube=>usesSpritePortrait(cube)?'/cube-faces/kit-'+cube.kit+'-silhouette.png':'/assets/cube-silhouettes/'+cube.kit+'.png';
 const previousAchievements={'232':'army-one:2'};
 
 export const cubeCatalog=[

@@ -1,4 +1,10 @@
-import {defaultCubeColors,neutralCubeColors} from './cube-catalog.js';
+import {cubeSilhouetteUrl,defaultCubeColors,neutralCubeColors} from './cube-catalog.js';
+import {ico} from './icons.js';
+
+export function mysteryCubeIcon(cube){
+ return '<span class="cube-mystery" role="img" aria-label="Locked cube"><img class="cube-mystery-shape" src="'+cubeSilhouetteUrl(cube)+
+  '" loading="lazy" decoding="async" alt="">'+ico('lock')+'</span>';
+}
 
 export const cubeGlowPadding=14;
 const sources=new Map(),faces=new Map(),faceUrls=new Map(),glows=new Map(),spriteUrls=new Map();

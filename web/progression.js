@@ -6,7 +6,8 @@ import {playerProgress} from './player-progression.js';
 import {unlockIcon} from './level-lock.js';
 import {nextUnlocks} from './level-access.js';
 import {dropAccessSummary} from './drop-access.js';
-import {ico,mysteryCubeIcon} from './icons.js';
+import {ico} from './icons.js';
+import {mysteryCubeIcon} from './cube-appearance.js';
 import {gameRead} from './game-client.js';
 import {cubeRewardForAchievement,ownsCube} from './cube-catalog.js';
 
@@ -40,7 +41,7 @@ function boostLabel({key,percent:amount}){
 }
 function cubeReward(cube,wallet){
  if(!cube)return '';
- const art=ownsCube(wallet,cube.id)?'<img src="'+cube.icon+'" alt="" loading="lazy">':mysteryCubeIcon;
+ const art=ownsCube(wallet,cube.id)?'<img src="'+cube.icon+'" alt="" loading="lazy">':mysteryCubeIcon(cube);
  return '<span class="achievement-cube-reward">'+art+' <span>'+cube.name+'</span></span>';
 }
 function rewards(stage,wallet){
