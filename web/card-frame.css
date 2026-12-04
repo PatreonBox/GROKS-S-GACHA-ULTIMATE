@@ -59,6 +59,28 @@
 .game-card.full-card {border-radius:var(--card-corner)}
 .game-card.empty-slot {justify-content:center;align-items:center}
 
+.level-card.game-card.new-pull {overflow:visible}
+.game-card>.new-sticker {
+ position:absolute;
+ z-index:5;
+ top:0;
+ right:-2.2%;
+ width:46%;
+ height:auto;
+ transform:translateY(-43%);
+ pointer-events:none;
+}
+.chest-card-front[inert] .new-sticker {visibility:hidden}
+@container (max-width:135px) {
+ .game-card>.new-sticker {transform:translateY(-82%)}
+}
+.result-sheet .result-card-grid {row-gap:max(17px,var(--game-card-gap))}
+.game-card .holo-label .gd-ui-icon,.profile-card-finish .gd-ui-icon {
+ width:.9em;
+ height:1.1em;
+ vertical-align:-.15em;
+}
+
 .game-card .game-card-type {
  display:flex;
  align-items:center;

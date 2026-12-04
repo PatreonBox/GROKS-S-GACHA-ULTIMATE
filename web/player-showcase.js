@@ -19,7 +19,7 @@ export function showBestCard(root,card,localCover){
  if(!card){root.textContent='No cards to showcase yet.';return}
  const image=impossibleCover(card.id)||localCover(card.id)||'/api/thumbnail/'+card.id+'/small';
  const mode=Object.hasOwn(finishLabels,card.finish)?card.finish:'standard';
- const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='holo'?'✧ ':mode==='antimatter'?'◈ ':'';
+ const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='holo'?ico('holo')+' ':mode==='antimatter'?'◈ ':'';
  const rarity=cardRarity(card),rank=displayCardRank(card);
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';

@@ -14,6 +14,8 @@ import {audioPercent,musicVolume,onAudioLevels,setAudioPercent} from '../web/aud
 import {createBugReports} from '../server/bug-reports.mjs';
 import {openGameDatabase} from '../server/sqlite.mjs';
 import {cardCategories,coinPackCards,createCardPool} from '../web/pack-engine.js';
+import {ico} from '../web/icons.js';
+import {cardFace} from '../web/pack-model.js';
 import {newWallet} from '../web/game-rules.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
@@ -593,8 +595,11 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
 });
 
 test('Card stat and interface icons survive the production asset build',async()=>{
- const paths=['/card-art/heart.webp','/card-art/sword.webp',
-  ...['discord','gold-lock','history-clock','search','skull'].map(icon=>'/assets/ui/'+icon+'.webp')];
+ const symbols={battleMode:'battle-sword',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',paintbrush:'paint-palette',search:'search',skull:'skull'};
+ const paths=['/card-art/heart.webp','/card-art/sword.webp','/assets/faces/impossible.webp',
+  ...[...Object.values(symbols),'cube-shop-bag','discord','new-sticker'].map(icon=>'/assets/ui/'+icon+'.webp')];
+ assert.equal(cardFace('Impossible'),'/assets/faces/impossible.webp');
+ for(const [key,file] of Object.entries(symbols))assert(ico(key).includes('src="/assets/ui/'+file+'.webp"'),key);
  for(const path of paths){
   const response=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(response.status,200,path);

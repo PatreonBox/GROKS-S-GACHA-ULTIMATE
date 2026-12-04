@@ -1,9 +1,7 @@
 import {gdText} from './gd-text.js';
-import {impossibleCategory} from './impossible-cards.js';
 
 export const packArt=pack=>'/assets/packs/'+pack.id+'.png';
 export function cardFace(category){
- if(category===impossibleCategory)return '/assets/impossible/mark.webp';
  const file=category.endsWith(' Demon')?'demon-'+category.split(' ')[0]:category;
  return '/assets/faces/'+file.toLowerCase()+'.webp';
 }

@@ -1,5 +1,6 @@
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
+import {cardFace} from './pack-model.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {readWallet,pool as cardPool,difficulties as cardTiers} from './pack-engine.js';
 import {statsFor} from './battle-engine.js';
@@ -474,7 +475,7 @@ function showSecretDetails(row,cardInfo){
  const id=row[0],gdId=row[16];
  $('detail').innerHTML='<div class="detail-cover"><img class="shot" src="'+impossibleCover(id)+'" alt=""></div><div class="modalbody secret-detail">'+
   '<div class="sectionline"><span></span>SECRET VAULT · ILL #'+row[10]+'</div><h2 id="modalTitle">'+esc(row[1])+'</h2>'+
-  '<div class="modalmeta"><img class="face" src="/assets/impossible/mark.webp" alt="">'+rarityBadge(cardRarity(row))+(row[2]?'<span>by '+esc(row[2])+'</span>':'')+'</div>'+
+  '<div class="modalmeta"><img class="face" src="'+cardFace(impossibleCategory)+'" alt="">'+rarityBadge(cardRarity(row))+(row[2]?'<span>by '+esc(row[2])+'</span>':'')+'</div>'+
   '<div class="detailactions"><a class="outline" href="https://impossiblelevels.com/" target="_blank" rel="noopener">Impossible Levels List '+ico('external')+'</a>'+
   (gdId?'<a class="outline" href="https://history.geometrydash.eu/level/'+gdId+'" target="_blank" rel="noopener">Level ID '+gdId+' '+ico('external')+'</a>':'')+'</div></div>';
  openModal();

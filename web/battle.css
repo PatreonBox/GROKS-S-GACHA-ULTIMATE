@@ -19,7 +19,7 @@ dialog.pack-reveal{inset:0;margin:0;padding:clamp(15px,4vw,52px);width:100%;heig
 .result-card-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}
 .result-card-grid .level-card{border:2px solid color-mix(in srgb,var(--card-color) 80%,#24222b);padding:5px 5px 13px;box-shadow:inset 0 0 0 1px #ffffff11,0 3px 7px #0005}
 .result-card-grid .level-card .card-art{aspect-ratio:1.65}.result-card-grid .level-card>strong{font-size:18px}
-.new-chip{display:inline-block;align-self:flex-start;margin:7px 5px 0;padding:2px 5px;border:1px solid #4ac79266;border-radius:4px;background:#17412f;color:#a5f2c8;font-size:10px;font-weight:800;letter-spacing:.04em}
+
 .result-actions{position:sticky;bottom:9px;z-index:3;justify-content:center;gap:7px;width:max-content;max-width:100%;margin:22px auto 0;padding:5px;border-radius:9px;border:1px solid #62566e;background:#15131bf0;box-shadow:0 4px 18px #0009}
 #battleRoom{--teal:#94f3db;--bt-bg:#161923}.bt-heading,.bt-title,.bt-commit,.command-title,.retreat-row{justify-content:space-between;gap:10px}
 .bt-heading{margin-bottom:12px}.bt-heading h1{font-size:clamp(30px,4vw,48px)}.bt-heading .iconbtn{width:44px;height:44px;flex:none}.bt-muted,.bt-commit>span,.retreat-row>small,.command-title p,.outcome p{color:#c0b9cc}

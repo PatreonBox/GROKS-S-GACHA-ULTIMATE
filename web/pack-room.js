@@ -547,10 +547,9 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
    (antimatter?'<span class="antimatter-label">◈ Antimatter'+(antimatterCopies?' ×'+antimatterCopies:'')+'</span>':'')+
-   (holo?'<span class="holo-label">✧ Holo'+(holoCopies?' ×'+holoCopies:'')+'</span>':'')+'</span>':'';
+   (holo?'<span class="holo-label">'+ico('holo')+' Holo'+(holoCopies?' ×'+holoCopies:'')+'</span>':'')+'</span>':'';
   const flags=(copies?'<span class="card-copies">×'+copies+'</span>':'')+
    (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
-   (fresh?'<span class="new-chip">✦ New</span>':'')+
    (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">♫</span>':'');
   const oddsValue=drawChance?.percent>0?rarityValue(drawChance):drawChance?.percent===0?'Unavailable':'';
   const oddsLabel=drawChance?.percent>0?rarityLabel(drawChance)+' · '+oddsValue:oddsValue?'Unavailable from this pack':'';
@@ -562,6 +561,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   return '<button type="button" class="level-card game-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
    (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+
    ' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
+   (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    '<span class="card-type game-card-type">'+faceIcon(diff)+'<span>'+enc(diff)+'</span></span>'+
    '<span class="card-art game-card-art"><img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" loading="'+(deal?'eager':'lazy')+'" src="'+enc(art)+'" data-id="'+id+'" alt="">'+
    '<span class="card-stats game-card-rank">'+rank+'</span>'+finishes+(flags?'<span class="game-card-flags">'+flags+'</span>':'')+'</span>'+
@@ -811,9 +811,9 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    '<button class="outline" data-rare-replay>'+ico('spark')+' Replay rare reveal</button></div>'+replaySound:replaySound;
   body.innerHTML=(historyEntry?'<div class="history-result-top"><a class="outline" href="#gacha/history">'+ico('left')+' Back to history</a><span>'+historyDate(historyEntry.openedAt)+'</span></div>':'')+
    '<section class="result-sheet" style="'+colors(p)+'"><div class="result-hero"><div class="result-emblem">'+(banner?demonKeyIcon:'<img src="'+packArt(p)+'" alt="">')+'</div><div><div class="pack-meta">'+openingName+'</div><h1>Opened '+packCount+'</h1><p>Rarest pull <b>'+bestRank+enc(best.row[1])+'</b> · '+enc(best.row[6])+' '+rarityBadge(cardRarity(best.row,best.row[10]||0))+'</p>'+replay+'</div><div class="result-metrics"><b>'+last.rows.length+'</b><span>cards collected</span></div></div>'+
-   '<div class="result-rewards">'+(Array.isArray(last.newIds)?'<strong>✦ '+last.newIds.length+' new levels</strong>':'')+(last.playerXpEarned?'<span>'+ico('spark')+' +'+number(last.playerXpEarned)+' player XP</span>':'')+
+   '<div class="result-rewards">'+(Array.isArray(last.newIds)?'<strong>'+last.newIds.length+' new levels</strong>':'')+(last.playerXpEarned?'<span>'+ico('spark')+' +'+number(last.playerXpEarned)+' player XP</span>':'')+
    (last.playerXpCappedPacks?'<span class="capped-pack-xp">'+last.playerXpCappedPacks+' '+plural(last.playerXpCappedPacks)+' over the hourly XP limit</span>':'')+
-   (last.gemsEarned?'<span>'+gem+' +'+last.gemsEarned+' gems</span>':'')+(last.holos?.length?'<span>✧ '+last.holos.length+' holo</span>':'')+(last.antimatters?.length?'<span class="antimatter-label">◈ '+last.antimatters.length+' Antimatter</span>':'')+(bonuses?'<span>+'+bonuses+' bonus '+(bonuses===1?'card':'cards')+'</span>':'')+'</div>'+
+   (last.gemsEarned?'<span>'+gem+' +'+last.gemsEarned+' gems</span>':'')+(last.holos?.length?'<span>'+ico('holo')+' '+last.holos.length+' holo</span>':'')+(last.antimatters?.length?'<span class="antimatter-label">◈ '+last.antimatters.length+' Antimatter</span>':'')+(bonuses?'<span>+'+bonuses+' bonus '+(bonuses===1?'card':'cards')+'</span>':'')+'</div>'+
    (guarantees?'<ul class="result-guarantees" aria-label="Applied pity guarantees">'+guarantees+'</ul>':'')+
    '<div class="result-counts">'+[...counts].map(([d,n])=>'<span>'+faceIcon(d)+enc(d)+' <b>×'+n+'</b></span>').join('')+'</div>'+
    '<p class="pull-odds-note">'+(last.adminTest?'Card odds for this admin opening are shown for reference. ':banner?'Per card at player Level '+(last.playerLevelAtPurchase??0)+' with +'+(last.luckAtPurchase??0)+'% Luck. Foil odds include the finish roll.':

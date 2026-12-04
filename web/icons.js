@@ -55,7 +55,6 @@ const paths={
  flame:'<path d="M13 3c1 5-4 6-2 10 2-1 3-3 4-5 3 3 5 6 4 9-1 4-4 5-7 5-5 0-8-4-7-8 0-3 2-6 5-8-1 4 1 5 1 5 1-3 1-6 2-8z"/>',
  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
  spark:'<path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/>',
- paintbrush:'<path d="m14.6 11 6.6-6.6a1.8 1.8 0 0 0-2.6-2.6l-6.6 6.6m2.6 2.6-3.7 3.7-2.7-2.7 3.8-3.6M9 13c-2.3-.5-3.8.9-4 2.9-.2 1.7-.8 2.9-2.6 3.6 2.3 1.5 6.7.9 8-1.8.4-.9.4-1.5.2-2.5"/>',
  inspect:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path d="M8 12h8m-4-4v8"/>',
  left:'<path d="m14.5 5-7 7 7 7"/>',right:'<path d="m9.5 5 7 7-7 7"/>',down:'<path d="m5 9 7 7 7-7"/>',
  play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M9 5v14m6-14v14"/>',
@@ -76,10 +75,15 @@ export function ratingLabel(value,platformer=false){
  const label=count+' '+(platformer?'moon':'star')+(count===1?'':'s');
  return '<span class="gd-rating" aria-label="'+label+'" title="'+label+'">'+count+' '+ratingIcon(platformer)+'</span>';
 }
-const uiArt={clock:'history-clock',lock:'gold-lock',search:'search',skull:'skull'};
+const uiArt={
+ battleMode:'battle-sword',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
+ paintbrush:'paint-palette',search:'search',skull:'skull'
+};
 export function ico(k){
  if(Object.hasOwn(uiArt,k))return '<img class="gd-ui-icon" src="/assets/ui/'+uiArt[k]+'.webp" alt="" aria-hidden="true">';
  if(k==='star')return ratingIcon();
  if(k==='demonKey')return '<img class="demon-key-icon" src="/assets/ui/demon-key.svg" alt="" aria-hidden="true">';
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[k]||'')+'</svg>';
 }
+
+export const mysteryCubeIcon='<span class="cube-mystery" role="img" aria-label="Locked cube">'+ico('lock')+'</span>';

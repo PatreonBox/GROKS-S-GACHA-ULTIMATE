@@ -1,3 +1,5 @@
+import {cardFace} from './pack-model.js';
+import {impossibleCategory} from './impossible-cards.js';
 import {coinPackCards,packs} from './pack-engine.js';
 import {packStockLimit} from './pack-stock.js';
 import {features} from './level-access.js';
@@ -46,7 +48,7 @@ export const sectionGuides={
   ['Track discoveries','Choose a difficulty to see which levels you’ve collected.'],
   ['Claim gems','Collect the one-time gem reward for each discovered level with an available claim. Harder levels award more gems.']
  ]},
- 'secret-vault':{title:'Secret vault',art:'/assets/impossible/mark.webp',steps:[
+ 'secret-vault':{title:'Secret vault',art:cardFace(impossibleCategory),steps:[
   ['Review discovered cards','Select a discovered card to see its level details and claim its index reward.'],
   ['Check your collection','Return here to see which secrets you’ve uncovered.']
  ]},
@@ -62,7 +64,7 @@ export const sectionGuides={
   ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card gives each pack or draw a chance to deal one extra card.'],
   ['Choose a purchase size','Check the cost before buying one level, ten levels, or the most you can afford.']
  ]},
- 'cube-shop':{title:'Cube shop',art:'/cube-faces/kit-1.webp',steps:[
+ 'cube-shop':{title:'Cube shop',art:features.cubes.art,steps:[
   ['Pick a cube','Browse the catalog for Mana Orb prices and achievement rewards. Open the listed achievement to see exactly how to earn its cube.'],
   ['Collect Mana Orbs at Level 8','Unlock the Kingdom, build a Mana Forge under Production in Build Mode, and select its blue bubble to collect Mana Orbs.'],
   ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors or add a colored glow.'],
