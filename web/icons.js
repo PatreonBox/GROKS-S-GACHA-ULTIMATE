@@ -78,10 +78,12 @@ export function ratingLabel(value,platformer=false){
 const uiArt={
  battleMode:'battle-sword',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
  paintbrush:'paint-palette',search:'search',skull:'skull',info:'info',crown:'crown',players:'players',
+ volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',
  playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',settings:'settings'
 };
 export function ico(k){
  if(Object.hasOwn(uiArt,k))return '<img class="gd-ui-icon" src="/assets/ui/'+uiArt[k]+'.webp" alt="" aria-hidden="true">';
+ if(k==='manaOrbs')return '<img class="gd-ui-icon" src="/assets/kingdom/mana-orbs.webp" alt="" aria-hidden="true">';
  if(k==='star')return ratingIcon();
  if(k==='demonKey')return '<img class="demon-key-icon" src="/assets/ui/demon-key.svg" alt="" aria-hidden="true">';
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[k]||'')+'</svg>';

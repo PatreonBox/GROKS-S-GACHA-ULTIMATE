@@ -151,7 +151,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   if(editor||!ownsCube(wallet,id))return;
   const cube=playerCube(wallet,id),dialog=document.createElement('dialog');
   dialog.className='cube-color-dialog';dialog.dataset.kit=cube.kit;dialog.setAttribute('aria-labelledby','cubeColorTitle');
-  dialog.innerHTML='<form><div class="cube-color-heading"><h2 id="cubeColorTitle">Customize '+cube.name+'</h2><button type="button" class="outline" data-close-colors>Close</button></div>'+
+  dialog.innerHTML='<form><div class="cube-color-heading"><h2 id="cubeColorTitle">Customize '+cube.name+'</h2><button type="button" class="outline" data-close-colors>'+ico('x')+' Close</button></div>'+
    '<figure class="cube-color-preview"><div class="cube-color-view"><img alt="'+cube.name+' color preview" decoding="async">'+
    '<canvas hidden tabindex="0" role="img" aria-label="3D model of '+cube.name+'" aria-describedby="cubeOrbitHelp"></canvas></div>'+
    '<figcaption id="cubeOrbitHelp" hidden>Drag or use the arrow keys to turn the cube.</figcaption></figure>'+

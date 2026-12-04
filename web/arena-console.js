@@ -76,7 +76,7 @@ export function ordersView(b,actor,target,enc,objectives=[]){
   '<h3>Jump orb links</h3><p>Attack to prime an enemy for two turns. Land a different teammate’s signature on that enemy to add 35% ATK damage and trigger the orb. Another basic attack replaces the orb.</p>'+
   '<ul class="orb-rules">'+rules+'</ul><p>'+(orb?'The selected target holds the '+linkOrbs[orb.role].name.toLowerCase()+'. ':'')+'Click an ally card to choose who takes the turn. Relays recharge in three turns.</p></section>':'';
  return '<dialog class="orders-sheet battle-orders" aria-labelledby="battleOrdersTitle">'+
-  '<header class="orders-head"><h2 id="battleOrdersTitle">'+(active?'Tactics &amp; log':'Battle log')+'</h2><button type="button" class="outline" data-close-orders>Close</button></header>'+
+  '<header class="orders-head"><h2 id="battleOrdersTitle">'+(active?'Tactics &amp; log':'Battle log')+'</h2><button type="button" class="outline" data-close-orders>'+ico('x')+' Close</button></header>'+
   (active?'<nav class="order-tabs" aria-label="Battle notes">'+
    '<button type="button" class="outline" data-orders-pane="log" aria-controls="ordersLog" aria-pressed="true">Battle log · '+b.seq+'</button>'+
    '<button type="button" class="outline" data-orders-pane="tactics" aria-controls="ordersTactics" aria-pressed="false">Tactics</button></nav>':'')+
@@ -107,7 +107,7 @@ export function techniqueView(b,actor,enc){
  }).join('');
  const basic=base.basicName.startsWith(card.name+' · ')?base.basicName.slice(card.name.length+3):base.basicName;
  const passive=card.id===execution.id?'<p class="steal-rule"><b>'+execution.name+'</b> '+enc(execution.rule)+'</p>':'';
- return '<dialog class="orders-sheet signature-library" aria-label="'+enc(card.name+' move library')+'"><div class="orders-head"><div><small>'+enc(card.name)+' · '+options.length+' signatures</small><h2>Move library</h2></div><button class="outline" data-close-orders>Close</button></div>'+
+ return '<dialog class="orders-sheet signature-library" aria-label="'+enc(card.name+' move library')+'"><div class="orders-head"><div><small>'+enc(card.name)+' · '+options.length+' signatures</small><h2>Move library</h2></div><button class="outline" data-close-orders>'+ico('x')+' Close</button></div>'+
   '<div class="technique-summary">'+moveArt(base.basicArt)+'<div><small>Basic attack</small><b>'+enc(basic)+'</b></div>'+
   '<div class="technique-filters"><label>Style <select data-technique-style>'+
   techniqueStyles.map((n,i)=>'<option value="'+i+'" '+(i===activeStyle?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+

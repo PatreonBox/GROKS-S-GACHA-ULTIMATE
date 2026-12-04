@@ -320,7 +320,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const done=b.status!=='active',actor=activeActor(b),remix=findRemix(b.remix);
   const stage=stageFor(b.campaign);
   const title=stage?.name||remix?.name||difficulties[b.tier]+' arena';
-  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('info')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">Packs</a></div></div>';
+  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('info')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' Packs</a></div></div>';
   const side=(units,key,title,tip)=>'<div class="battle-side"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
@@ -332,10 +332,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const next=following&&stageUnlocked(wallet,following.id)?following:null;
   const controls=done?'<section class="live-console outcome"><div><small>'+b.kills+' / 4 DEFEATED</small><h2>'+(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated')+'</h2>'+campaignOutcome(b)+'</div><div class="outcome-actions">'+
    (next?'<button class="bt-primary" data-next-stage="'+(next.id)+'">Next stage</button>':'')+
-   '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+(stage?'Return to campaign':'Return to Arena')+'</button></div></section>':consoleView(b,actor,target,enc);
+   '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+ico('exit')+' '+(stage?'Return to campaign':'Return to Arena')+'</button></div></section>':consoleView(b,actor,target,enc);
   const intel=done?'<div class="arena-closed">Battle complete</div>':intentView(b,actor,target,enc);
   const tools='<div class="console-toolbar"><div class="arena-actions"><button class="outline" data-orders aria-haspopup="dialog">'+ico('list')+
-   (done?' Battle log':' Tactics &amp; log')+'</button>'+(!done?'<button class="outline" data-retreat aria-haspopup="dialog" '+(playback?'disabled':'')+'>Retreat</button>':'')+
+   (done?' Battle log':' Tactics &amp; log')+'</button>'+(!done?'<button class="outline" data-retreat aria-haspopup="dialog" '+(playback?'disabled':'')+'>'+ico('exit')+' Retreat</button>':'')+
    '</div>'+cameraTools+'</div>';
   return '<section class="live-arena" data-encounter="'+enc(b.id)+'" aria-label="Battle arena">'+mast+'<div class="arena-grid">'+intel+'<div class="arena-board">'+field+earnings+'</div>'+controls+tools+'</div></section>';
  }

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0c13"><meta name="description" content="Explore Geometry Dash levels across every difficulty with real thumbnails, download and like rankings, six non-demon star lists and dedicated demon rankings."><title>Geometry Dash Kingdom</title><link rel="icon" type="image/png" sizes="96x96" href="/assets/gd-kingdom-castle-icon.png"><link rel="preload" as="image" type="image/webp" href="/assets/ui/skull.webp"><link rel="preload" href="/fonts/gd-main.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/packs.css"><link rel="stylesheet" href="/rare-reveal.css"><link rel="stylesheet" href="/chest-reveal.css"><link rel="stylesheet" href="/chest-reveal.css"><link rel="stylesheet" href="/battle.css"><link rel="stylesheet" href="/arena-stage.css"><link rel="stylesheet" href="/army.css"><link rel="stylesheet" href="/stations.css"><link rel="stylesheet" href="/fusion-show.css"><link rel="stylesheet" href="/reward-flight.css"><link rel="stylesheet" href="/mobile.css"><link rel="stylesheet" href="/game-viewports.css"><link rel="stylesheet" href="/game-help.css"><link rel="stylesheet" href="/account-menu.css"><link rel="stylesheet" href="/cube-shop.css"><link rel="stylesheet" href="/coin-mine.css"><link rel="stylesheet" href="/kingdom.css"><link rel="stylesheet" href="/player-ranks.css"><link rel="stylesheet" href="/gd-text.css"><link rel="stylesheet" href="/level-up.css"><link rel="stylesheet" href="/trading.css"><link rel="stylesheet" href="/progression.css"><link rel="stylesheet" href="/card-foils.css"><link rel="stylesheet" href="/demon-banner.css"><link rel="stylesheet" href="/card-rarity.css"><link rel="stylesheet" href="/notifications.css"><link rel="stylesheet" href="/pvp.css"><link rel="stylesheet" href="/pvp-match.css"><link rel="stylesheet" href="/card-frame.css"><link rel="stylesheet" href="/daily-rewards.css"></head>
 <body data-account="checking">
-<header><div class="headwrap"><a class="brand" href="#menu" aria-labelledby="brandName"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""><strong class="brand-name" id="brandName" data-gd-title>Geometry Dash Kingdom</strong></a><nav aria-label="Main"><button class="tab active" data-tab="leaderboard" aria-label="Menu"><i data-icon="list"></i><span class="nav-label">Menu</span><span class="nav-short" aria-hidden="true">Menu</span></button><button class="tab" data-tab="gacha" aria-label="Gacha"><i data-icon="pack"></i><span class="nav-label">Gacha</span><span class="nav-short" aria-hidden="true">Packs</span></button><button class="tab" data-tab="battle" aria-label="Battle mode"><i data-icon="battleMode"></i><span class="nav-label">Battle mode</span><span class="nav-short" aria-hidden="true">Battle</span></button><button class="tab" data-tab="kingdom" aria-label="Kingdom"><i data-icon="kingdom"></i><span class="nav-label">Kingdom</span><span class="nav-short" aria-hidden="true">Home</span><span id="kingdomNew" class="feature-new" hidden>New</span></button><button class="tab" data-tab="trading" id="tradingTab" aria-label="Trading"><i data-icon="exchange"></i><span class="nav-label">Trading</span><span class="nav-short" aria-hidden="true">Trade</span></button><button class="tab" data-tab="progression" id="progressionTab" aria-label="Progression"><img class="tab-art progression-bars" src="/assets/ui/progression-chart.png" alt=""><span class="nav-label">Progression</span><span class="nav-short" aria-hidden="true">Progress</span></button><button class="tab" data-tab="saved" aria-label="Saved"><i data-icon="bookmark"></i><span class="nav-label">Saved</span><span class="nav-short" aria-hidden="true">Saved</span><span id="saveCount"></span></button></nav><div class="head-tools"><a class="discord-invite" id="officialDiscord" href="https://discord.gg/j8wr2JjGQb" target="_blank" rel="noopener noreferrer"><span data-discord-mark aria-hidden="true"><img class="discord-server-icon" src="/assets/ui/discord.webp" width="25" height="25" alt=""></span><span><b>Join official discord!</b><small data-discord-invite-reward>Get 15 free keys!</small></span></a><div class="wallet-control wallet-control-coin"><a class="wallet-link" id="walletLink" href="#gacha/mine" aria-label="Coin mine"><img class="gd-coin" src="/assets/packs/coin.png" alt=""><span id="walletCount">…</span></a><a class="wallet-add" href="#gacha/mine" aria-label="Get Coins" title="Get Coins"><span aria-hidden="true">+</span></a></div><div class="wallet-control wallet-control-gem"><a class="wallet-link gem-link" id="gemLink" href="#gacha/upgrades" aria-label="Gem upgrades"><img class="gd-gem" src="/assets/packs/gem.png" alt=""><span id="gemCount">…</span></a><a class="wallet-add" href="#gacha/index" aria-label="Get Gems" title="Get Gems"><span aria-hidden="true">+</span></a></div><div class="wallet-control wallet-control-key"><a class="wallet-link demon-key-link" id="demonKeyLink" href="#gacha/keys" aria-label="Open Demon Key Shop"><span id="demonKeyCount">…</span></a><a class="wallet-add" href="#gacha/keys" aria-label="Get Demon Keys" title="Get Demon Keys"><span aria-hidden="true">+</span></a></div><button class="iconbtn site-guide" id="gameGuide" type="button" data-section-help aria-label="Section help" title="Section help" aria-haspopup="dialog"><i data-icon="info"></i> Help</button><button class="iconbtn infoBtn" id="sources" aria-label="About the rankings" title="About the rankings"><i data-icon="info"></i></button><div class="player-menu" id="playerMenu" hidden>
+<header><div class="headwrap"><a class="brand" href="#menu" aria-labelledby="brandName"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""><strong class="brand-name" data-gd-title id="brandName">Geometry Dash Kingdom</strong></a><nav aria-label="Main"><button class="tab active" data-tab="leaderboard" aria-label="Menu"><i data-icon="list"></i><span class="nav-label">Menu</span><span class="nav-short" aria-hidden="true">Menu</span></button><button class="tab" data-tab="gacha" aria-label="Gacha"><i data-icon="pack"></i><span class="nav-label">Gacha</span><span class="nav-short" aria-hidden="true">Packs</span></button><button class="tab" data-tab="battle" aria-label="Battle mode"><i data-icon="battleMode"></i><span class="nav-label">Battle mode</span><span class="nav-short" aria-hidden="true">Battle</span></button><button class="tab" data-tab="kingdom" aria-label="Kingdom"><i data-icon="kingdom"></i><span class="nav-label">Kingdom</span><span class="nav-short" aria-hidden="true">Home</span><span id="kingdomNew" class="feature-new" hidden>New</span></button><button class="tab" data-tab="trading" id="tradingTab" aria-label="Trading"><i data-icon="exchange"></i><span class="nav-label">Trading</span><span class="nav-short" aria-hidden="true">Trade</span></button><button class="tab" data-tab="progression" id="progressionTab" aria-label="Progression"><img class="tab-art progression-bars" src="/assets/ui/progression-chart.png" alt=""><span class="nav-label">Progression</span><span class="nav-short" aria-hidden="true">Progress</span></button><button class="tab" data-tab="saved" aria-label="Saved"><i data-icon="bookmark"></i><span class="nav-label">Saved</span><span class="nav-short" aria-hidden="true">Saved</span><span id="saveCount"></span></button></nav><div class="head-tools"><a class="discord-invite" id="officialDiscord" href="https://discord.gg/j8wr2JjGQb" target="_blank" rel="noopener noreferrer"><span data-discord-mark aria-hidden="true"><img class="discord-server-icon" src="/assets/ui/discord.webp" width="25" height="25" alt=""></span><span><b>Join official discord!</b><small data-discord-invite-reward>Get 15 free keys!</small></span></a><div class="wallet-control wallet-control-coin"><a class="wallet-link" id="walletLink" href="#gacha/mine" aria-label="Coin mine"><img class="gd-coin" src="/assets/packs/coin.png" alt=""><span id="walletCount">…</span></a><a class="wallet-add" href="#gacha/mine" aria-label="Get Coins" title="Get Coins"><span aria-hidden="true">+</span></a></div><div class="wallet-control wallet-control-gem"><a class="wallet-link gem-link" id="gemLink" href="#gacha/upgrades" aria-label="Gem upgrades"><img class="gd-gem" src="/assets/packs/gem.png" alt=""><span id="gemCount">…</span></a><a class="wallet-add" href="#gacha/index" aria-label="Get Gems" title="Get Gems"><span aria-hidden="true">+</span></a></div><div class="wallet-control wallet-control-key"><a class="wallet-link demon-key-link" id="demonKeyLink" href="#gacha/keys" aria-label="Open Demon Key Shop"><span id="demonKeyCount">…</span></a><a class="wallet-add" href="#gacha/keys" aria-label="Get Demon Keys" title="Get Demon Keys"><span aria-hidden="true">+</span></a></div><button class="iconbtn site-guide" id="gameGuide" type="button" data-section-help aria-label="Section help" title="Section help" aria-haspopup="dialog"><i data-icon="info"></i> Help</button><div class="player-menu" id="playerMenu" hidden>
  <button class="player-settings-toggle" id="openPlayerSettings" type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="playerSettings"><img src="/assets/ui/settings.webp" alt=""></button>
  <button class="player-menu-toggle" id="openPlayerProfile" type="button" title="Profile &amp; stats" aria-label="Profile &amp; stats" aria-haspopup="dialog" aria-controls="playerProfile"><span class="player-avatar"><span data-player-initial aria-hidden="true">D</span><img data-player-avatar alt="" referrerpolicy="no-referrer" hidden></span></button>
 </div></div></div></header><div class="save-status"><div class="player-level" id="playerProgress">
@@ -25,7 +25,7 @@
    <a class="discord-signin" id="gameAccount" hidden><svg class="discord-symbol" aria-hidden="true" focusable="false" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span>Sign in with Discord</span></a>
    <p class="account-status" id="gameGateLoading" role="status"><img class="gd-loading-ring" src="/assets/ui/loading-ring.webp" alt="">Checking your account…</p>
    <p class="account-status" id="gameAuthError" role="status"></p>
-   <form id="gameBannedLogout" method="post" action="/api/auth/discord/logout" hidden><button class="outline" type="submit">Sign out</button></form>
+   <form id="gameBannedLogout" method="post" action="/api/auth/discord/logout" hidden><button class="outline" type="submit"><i data-icon="exit"></i> Sign out</button></form>
    <button class="outline" id="gameAuthRetry" type="button" hidden>Try again</button>
   </div>
   <details class="account-tutorial" id="gameSignInGuide" open>
@@ -52,14 +52,14 @@
  <div data-afk-body></div><div class="afk-footer"><span role="status" data-afk-notice></span><button class="primary" type="button" data-afk-claim hidden>Collect coins</button></div>
 </dialog>
 <a id="dailyRewardsEntry" class="daily-menu-entry" href="#menu/daily-rewards" hidden>
- <img class="daily-emblem" src="/assets/ui/crown.webp" width="152" height="122" alt="">
+ <img class="daily-emblem" src="/assets/ui/daily-crown.webp" width="327" height="196" alt="">
  <span class="daily-menu-copy"><strong>Daily Rewards</strong></span>
  <span class="daily-menu-status"><span data-daily-menu-status>View rewards</span><i data-icon="right"></i></span>
 </a>
 <section id="dailyRewards" class="daily-rewards" aria-labelledby="dailyRewardsTitle" hidden>
  <a class="daily-back" href="#menu"><i data-icon="left"></i> Menu</a>
  <header class="daily-header">
-  <img class="daily-emblem" src="/assets/ui/crown.webp" width="152" height="122" alt="">
+  <img class="daily-emblem" src="/assets/ui/daily-crown.webp" width="327" height="196" alt="">
   <div><h1 id="dailyRewardsTitle" data-gd-title>Daily Rewards</h1><p>Claim one reward per day for seven days.</p></div>
  </header>
  <div class="daily-body" data-daily-content></div>
@@ -94,13 +94,12 @@
 <div id="results"></div>
 <div class="paging"><button id="prevPage"><i data-icon="left"></i>Previous</button><span id="pageNum">Page 1</span><form id="pageJump" hidden><label>Page <input id="jumpNumber" aria-label="Go to page" type="number" min="1" value="1" required></label><span id="pageTotal"></span><button type="submit">Go</button></form><button id="nextPage">Next<i data-icon="right"></i></button></div>
 </section></main>
-<footer><span>GD Kingdom</span><button id="footerSources"><i data-icon="info"></i> Data sources</button></footer>
 <dialog class="pack-reveal" id="packReveal" aria-labelledby="revealTitle"></dialog><dialog id="coinCode" class="coin-code" aria-labelledby="codeTitle"></dialog>
 <dialog id="dialog" aria-labelledby="modalTitle"><button id="close" class="iconbtn" aria-label="Close dialog"><i data-icon="x"></i></button><div id="detail"></div></dialog><div class="toast" role="status"></div>
 <dialog class="player-dialog" id="playerProfile" aria-labelledby="playerProfileTitle">
  <div class="player-dialog-head">
   <h2 data-gd-title id="playerProfileTitle">Profile &amp; stats</h2>
-  <button type="button" class="iconbtn" data-close-player-dialog aria-label="Close profile">×</button>
+  <button type="button" class="iconbtn" data-close-player-dialog aria-label="Close profile"><i data-icon="x"></i></button>
  </div>
  <div class="player-dialog-body">
   <div class="player-menu-heading player-profile-heading">
@@ -127,14 +126,15 @@
    <div><dt>Collection power</dt><dd data-player-stat="power">0</dd></div>
   </dl>
   <p class="player-form-status" id="playerStatsStatus" role="status"></p>
+  <div class="profile-sources"><span>GD Kingdom</span><button type="button" class="outline" id="profileSources" aria-haspopup="dialog">Data sources</button></div>
  </div>
 </dialog>
 <dialog class="player-dialog" id="rankedProfile" aria-labelledby="rankedProfileTitle">
- <div class="player-dialog-head"><h2 data-gd-title id="rankedProfileTitle">Player profile</h2><button type="button" class="iconbtn" data-close-ranked-profile aria-label="Close player profile">×</button></div>
+ <div class="player-dialog-head"><h2 data-gd-title id="rankedProfileTitle">Player profile</h2><button type="button" class="iconbtn" data-close-ranked-profile aria-label="Close player profile"><i data-icon="x"></i></button></div>
  <div class="player-dialog-body" data-ranked-body></div>
 </dialog>
 <dialog class="player-dialog" id="playerSettings" aria-labelledby="playerSettingsTitle">
- <div class="player-dialog-head"><h2 data-gd-title id="playerSettingsTitle">Settings</h2><button type="button" class="iconbtn" data-close-player-dialog aria-label="Close settings">×</button></div>
+ <div class="player-dialog-head"><h2 data-gd-title id="playerSettingsTitle">Settings</h2><button type="button" class="iconbtn" data-close-player-dialog aria-label="Close settings"><i data-icon="x"></i></button></div>
  <div class="player-dialog-body">
   <fieldset class="audio-mix"><legend>Audio</legend>
    <label><span>Sound effects</span><output for="sfxVolume">50%</output><input id="sfxVolume" type="range" data-volume="sfx" min="0" max="100" step="1" value="50" aria-label="Sound effects volume"></label>
@@ -151,14 +151,14 @@
   <div class="account-actions">
    <button type="button" class="outline" id="openBugReport" aria-haspopup="dialog">Report a bug</button>
    <button type="button" class="outline" id="openAdminTools" aria-haspopup="dialog" hidden>Admin tools</button>
-   <form id="gameSignOut" method="post" action="/api/auth/discord/logout" hidden><button type="submit" class="outline">Sign out</button></form>
+   <form id="gameSignOut" method="post" action="/api/auth/discord/logout" hidden><button type="submit" class="outline"><i data-icon="exit"></i> Sign out</button></form>
   </div>
  </div>
 </dialog>
 <dialog class="player-dialog bug-dialog" id="bugReport" aria-labelledby="bugReportTitle">
  <div class="player-dialog-head">
   <h2 data-gd-title id="bugReportTitle">Report a bug</h2>
-  <button type="button" class="iconbtn" data-close-player-dialog aria-label="Close bug report">×</button>
+  <button type="button" class="iconbtn" data-close-player-dialog aria-label="Close bug report"><i data-icon="x"></i></button>
  </div>
  <form class="player-dialog-body" id="bugReportForm">
   <p class="player-form-note">The game section you’re on will be included with the report.</p>
@@ -195,7 +195,7 @@
   <p class="player-form-status" id="bugReportStatus" role="status"></p>
   <div class="player-dialog-actions">
    <button type="submit" class="primary" id="sendBugReport">Send report</button>
-   <button type="button" class="outline" data-close-player-dialog>Close</button>
+   <button type="button" class="outline" data-close-player-dialog><i data-icon="x"></i> Close</button>
   </div>
  </form>
  <section class="player-dialog-body bug-receipt" id="bugReportReceipt" hidden>
@@ -220,7 +220,7 @@
 <dialog class="player-dialog admin-dialog" id="adminTools" aria-labelledby="adminToolsTitle">
  <div class="player-dialog-head">
   <h2 data-gd-title id="adminToolsTitle">Admin tools</h2>
-  <button type="button" class="iconbtn" data-close-admin aria-label="Close admin tools">×</button>
+  <button type="button" class="iconbtn" data-close-admin aria-label="Close admin tools"><i data-icon="x"></i></button>
  </div>
  <div class="player-dialog-body">
   <div class="admin-tabs" role="group" aria-label="Admin tools sections">

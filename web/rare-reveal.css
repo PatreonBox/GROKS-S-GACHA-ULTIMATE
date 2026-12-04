@@ -50,9 +50,6 @@ dialog.rare-reveal[open]{
 .rare-reveal[data-revealed]:not([data-still]) .rare-impact{animation:rare-impact .94s cubic-bezier(.14,.61,.30,1) both}
 @keyframes rare-impact{0%{opacity:0}9%{opacity:.39}100%{opacity:0}}
 .rare-head{position:relative;z-index:1;max-width:100%;text-align:center;display:grid;justify-items:center;gap:7px;pointer-events:none}
-.rare-head span{display:flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid color-mix(in srgb,var(--rarity) 40%,transparent);
- border-radius:20px;background:#0b0b18d9;letter-spacing:.16em;text-transform:uppercase;color:var(--rarity);font-size:.72rem;font-weight:800}
-.rare-head span::before{content:"";width:5px;height:5px;background:var(--rarity);box-shadow:0 0 12px var(--flare);transform:rotate(45deg)}
 .rare-head strong{font:800 clamp(34px,min(11vw,9dvh),83px)/.94 var(--game-font);letter-spacing:-.014em;color:#fcf9ff;
  text-shadow:0 2px 10px #030311,0 0 26px color-mix(in srgb,var(--flare) 57%,transparent);white-space:nowrap}
 .rare-head small{color:#e5deee;font-size:.83rem;font-weight:650;text-shadow:0 1px 6px #000}
@@ -126,7 +123,6 @@ dialog.rare-reveal[open]{
 .antimatter-label{display:inline-flex;padding:3px 5px;border-radius:4px;border:1px solid #856db7;color:#f3c8ff;
  background:linear-gradient(118deg,#1e1552,#0c1a33 58%,#184c55);font-weight:800;font-size:.68rem;line-height:1.07;text-transform:uppercase;white-space:nowrap}
 .level-card.antimatter-card .draw-chance{color:#e3b9ff}.fusion-antimatter{--fusion-light:#d192ff;--fusion-bright:#d9fbff}
-.level-card:has(.finish-labels) .card-stats{bottom:auto;top:4px}
 .vault-shop-link{margin-top:10px;color:#dac4ff;font-weight:740;text-decoration:underline;text-underline-offset:3px}
 .vault-entry{display:flex;align-items:center;gap:11px;padding:11px 15px;margin:12px 0;border:1px solid #7251a0;border-radius:8px;
  background:linear-gradient(114deg,#241734,#141a30 67%,#231936);color:#f1d8ff;text-decoration:none}
@@ -164,7 +160,7 @@ dialog.rare-reveal[open]{
 @media(max-width:465px){.vault-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:540px){
  dialog.rare-reveal[open]{gap:8px;padding-block:max(9px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-bottom))}
- .rare-head{gap:4px}.rare-head span{padding-block:3px}.rare-head strong{font-size:clamp(25px,8dvh,47px)}.rare-head small{font-size:.72rem}
+ .rare-head{gap:4px}.rare-head strong{font-size:clamp(25px,8dvh,47px)}.rare-head small{font-size:.72rem}
  .rare-footer{gap:7px}.rare-controls button{min-height:39px}
 }
 @media(max-height:540px) and (min-width:600px){

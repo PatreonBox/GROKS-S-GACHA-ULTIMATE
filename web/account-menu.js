@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {defaultRevealMinimum,rareTiers,validRevealMinimum} from './rare-reveal-tiers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
@@ -85,9 +86,11 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    roles.innerHTML=profileRoles(values.roles);
    if(values.bugHunter)hunterBadge.innerHTML=bugHunterBadge();
    for(const entry of stats.querySelectorAll('[data-player-stat]')){
-    const current=numberFormat.format(values[entry.dataset.playerStat]||0);
-    const total=values[entry.dataset.playerTotal];
-    entry.textContent=Number.isFinite(total)?current+' / '+numberFormat.format(total):current;
+    const value=values[entry.dataset.playerStat]||0,total=values[entry.dataset.playerTotal];
+    const exact=numberFormat.format(value)+(Number.isFinite(total)?' / '+numberFormat.format(total):'');
+    entry.textContent=Number.isFinite(total)?exact:compactStat(value);
+    entry.title=exact;
+    entry.setAttribute('aria-label',exact);
    }
    collectionProgress.max=values.collectible||1;
    collectionProgress.value=values.unique;

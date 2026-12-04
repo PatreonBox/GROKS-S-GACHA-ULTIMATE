@@ -1,9 +1,10 @@
+import {formatDrawOdds} from './display-numbers.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimBadge,indexClaimLabel} from './card-stations.js';
-import {stat,extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
+import {extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
 import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,packRerollChance,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,advanceOpening,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
 import {cardStats,frameRank,frameTint} from './card-frame.js';
@@ -47,14 +48,11 @@ import {createGachaHistory,historyDate,openingTitle} from './gacha-history.js';
 const byId=id=>document.getElementById(id);
 const enc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=value=>value.toLocaleString('en-US');
-const prob=n=>n<.01?'1 in '+stat(Math.round(100/n)):n.toLocaleString('en-US',{maximumFractionDigits:2})+'%';
-const oneIn=n=>Number.isFinite(n)&&n>0?'1 in '+number(Math.round(100/n)):null;
 const pct=n=>n.toLocaleString('en-US',{maximumFractionDigits:4})+'%';
 const rarityLabel=odds=>{
  const roll=odds.rank?(odds.category===impossibleCategory?'Vault #':'Rank #')+number(odds.rank):odds.category;
  return odds.finish==='standard'?roll+(odds.rank?'':' roll'):roll+' + '+finishLabels[odds.finish];
 };
-const rarityValue=odds=>odds.rank||odds.percent<.1?oneIn(odds.percent):pct(odds.percent);
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
@@ -371,7 +369,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const quantityButtons=[1,10,...(locked('bulk')?[]:['max'])].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
   byId('arcBody').innerHTML='<div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
    '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile"></div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
-   '<div class="pack-info"><h2>'+gdText(pack.name+' Gacha')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('spark')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+holoPercent+'% Holo · '+antimatterPercent+'% Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
+   '<div class="pack-info"><h2>'+gdText(pack.name+' Gacha')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('playerXp')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+formatDrawOdds(holoPercent)+' Holo · '+formatDrawOdds(antimatterPercent)+' Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
    '<section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>Difficulty odds</h3>'+(pack.id==='godly'?'<span>Chance for an exclusive ??? card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section>';
   stockStamp='';updatePurchase();bindTurntable(byId('foilStage'));
  }
@@ -413,10 +411,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   setText('packDropAccess',dropAccessSummary(playerLevel));
   table.dataset.peak=peak.category;
   previewArtwork(byId('foilStage'),odds,peak.category);
-  const row=o=>'<div class="chance-row">'+faceIcon(o.category)+'<span>'+(o.category===impossibleCategory?'???':o.category)+'</span><i aria-hidden="true"><b style="width:'+o.percent+'%"></b></i><strong>'+pct(o.percent)+'</strong></div>';
+  const row=o=>'<div class="chance-row">'+faceIcon(o.category)+'<span>'+(o.category===impossibleCategory?'???':o.category)+'</span><i aria-hidden="true"><b style="width:'+o.percent+'%"></b></i><strong>'+formatDrawOdds(o.percent)+'</strong></div>';
   table.innerHTML='<div><h4>Star levels</h4>'+odds.slice(0,6).map(row).join('')+'</div><div><h4>Demons</h4>'+odds.slice(6).map(row).join('')+'<div class="odds-total">Total <b>'+pct(odds.reduce((sum,o)=>sum+o.weight,0)/10000)+'</b></div></div>';
-  byId('packPeak').innerHTML='<span>Most likely</span> '+faceIcon(peak.category)+peak.category+' <b>'+pct(peak.percent)+'</b>';
-  setText('luckStatus',pct(packRerollChance(luck)*100)+' Luck reroll');
+  byId('packPeak').innerHTML='<span>Most likely</span> '+faceIcon(peak.category)+peak.category+' <b>'+formatDrawOdds(peak.percent)+'</b>';
+  setText('luckStatus',luck?formatDrawOdds(packRerollChance(luck)*100)+' Luck reroll':'No Luck reroll');
   const dest=byId('rankOdds');
   dest.closest('details').hidden=odds[10].weight===0;
   if(!odds[10].weight)return;
@@ -424,8 +422,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   pool('Extreme Demon').then(rows=>{
    if(!dest?.isConnected||table.dataset.rollOdds!==stamp)return;
    const ranks=extremeTable(access.rankFloor?rows.filter(row=>dropEligible(row,access)):rows),first=ranks.top[0];
-   const firstOdds=first?'1 in '+number(Math.round(100/extremeOdds(1,ranks,odds[10].percent,reference))):'Unranked';
-   dest.innerHTML='<p>Per card with your current luck, across all finishes.</p>'+(first?'<div><b>#1 '+enc(first[1])+'</b><strong>'+firstOdds+'</strong></div>':'')+bandNames.map((name,i)=>'<div><b>'+stageNames[i]+' · '+name+'</b><span>'+prob(extremeBandOdds(i,ranks,odds[10].percent,reference))+' across band</span></div>').join('');
+   const firstOdds=first?formatDrawOdds(extremeOdds(1,ranks,odds[10].percent,reference)):'Unranked';
+   dest.innerHTML='<p>Per card with your current luck, across all finishes.</p>'+(first?'<div><b>#1 '+enc(first[1])+'</b><strong>'+firstOdds+'</strong></div>':'')+bandNames.map((name,i)=>'<div><b>'+stageNames[i]+' · '+name+'</b><span>'+formatDrawOdds(extremeBandOdds(i,ranks,odds[10].percent,reference))+' across band</span></div>').join('');
   }).catch(()=>{if(dest?.isConnected)dest.textContent='Rank odds temporarily unavailable.'});
 
  }
@@ -437,6 +435,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const tiles=Object.entries(upgrades).map(([key,item])=>{
    const level=wallet[key]||0,maxed=level>=item.max,effect=effects[key];
    const override=key==='luck'&&level>item.max;
+   const effectLabel=n=>key==='bonus'?(effect(n)?formatDrawOdds(effect(n)):'No extra card'):pct(effect(n));
    const buttons=[[1,'Upgrade'],[10,'Upgrade ×10'],['max','Upgrade Max']].map(([mode,label])=>{
     const {count,cost,affordable}=quoteUpgrade(key,level,wallet.gems,mode);
     const title=label+' · '+item.name+(count?' · '+count+' '+(count===1?'level':'levels')+' for '+number(cost)+' gems':'');
@@ -445,7 +444,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    const icon=key==='luck'?'gacha-luck':'extra-card';
    return '<article class="upgrade-card upgrade-'+key+'"><div class="upgrade-title"><span class="up-icon"><img src="/reward-media/'+icon+'.webp" alt=""></span><span>'+
     (override?'Admin luck override':'Level '+level+' / '+item.max)+'</span></div><h3>'+item.name+'</h3><p>'+details[key]+'</p><div class="up-effect"><b>'+
-    pct(effect(level))+'</b><span>'+(override?'Banner cap · '+pct(packRerollChance(level)*100)+' coin pack reroll':maxed?'Max level reached':'Next level <strong>'+pct(effect(level+1))+'</strong>')+
+    effectLabel(level)+'</b><span>'+(override?'Banner cap · '+formatDrawOdds(packRerollChance(level)*100)+' coin pack reroll':maxed?'Max level reached':'Next level <strong>'+effectLabel(level+1)+'</strong>')+
     '</span></div><div class="upgrade-meter"><i style="width:'+100*Math.min(level,item.max)/item.max+'%"></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
   }).join('');
   body.innerHTML='<section class="upgrade-panel"><div class="upgrade-heading"><div><h2>'+gdText('Gem upgrades')+'</h2><p>Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.</p></div><strong class="gem-balance">'+gem+number(wallet.gems)+' gems</strong></div><div class="upgrade-grid">'+tiles+'</div></section>';
@@ -553,7 +552,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const flags=(copies?'<span class="card-copies">×'+copies+'</span>':'')+
    (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
    (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">♫</span>':'');
-  const oddsValue=drawChance?.percent>0?rarityValue(drawChance):drawChance?.percent===0?'Unavailable':'';
+  const oddsValue=drawChance?.percent>0?formatDrawOdds(drawChance.percent):drawChance?.percent===0?'Unavailable':'';
   const oddsLabel=drawChance?.percent>0?rarityLabel(drawChance)+' · '+oddsValue:oddsValue?'Unavailable from this pack':'';
   const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+enc(oddsValue)+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,historical?row[10]||0:undefined);
@@ -566,7 +565,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    '<span class="card-type game-card-type">'+faceIcon(diff)+'<span>'+enc(diff)+'</span></span>'+
    '<span class="card-art game-card-art"><img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" loading="'+(deal?'eager':'lazy')+'" src="'+enc(art)+'" data-id="'+id+'" alt="">'+
-   '<span class="card-stats game-card-rank">'+rank+'</span>'+finishes+(flags?'<span class="game-card-flags">'+flags+'</span>':'')+'</span>'+
+   '<span class="game-card-art-foot">'+finishes+'<span class="card-stats game-card-rank"'+(rank.startsWith('<')?'':' title="'+enc(rank)+'"')+'>'+rank+'</span></span>'+(flags?'<span class="game-card-flags">'+flags+'</span>':'')+'</span>'+
    '<span class="game-card-copy"><strong class="game-card-name" title="'+enc(title)+'">'+enc(title)+'</strong>'+
    (copies&&odds?odds:'<small class="game-card-byline" title="'+enc(byline)+'">'+enc(byline)+'</small>')+
    (!copies?odds:'')+
@@ -774,7 +773,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const scene=playRareReveal({
    tier,levelId:item.row[0],difficulty:item.row[6],finish:item.finish,source,onReveal:replay?undefined:()=>discover([item]),
    cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
-   title:item.row[1],odds:oneIn(item.percent),oddsLabel:rarityLabel(item),sound,toggleSound,observeArt,skipAll
+   title:item.row[1],odds:formatDrawOdds(item.percent),oddsLabel:rarityLabel(item),sound,toggleSound,observeArt,skipAll
   });
   activeRare={scene,drawIndex:item.drawIndex};
   scene.done.then(()=>{if(activeRare?.scene===scene)activeRare=null});
@@ -823,7 +822,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   prepareRareReveal(rare.map(({item})=>item),sound,wallet?.rareRevealMinimum);
   const replaySound='<button class="sound-replay" data-encore>'+ico('volume')+' Replay result sound</button>';
   const replay=rare.length?'<div class="rare-replay">'+(rare.length>1?'<select id="rareReplayPick" aria-label="Choose a rare pull to replay">'+
-   rare.map(({item,i})=>'<option value="'+i+'">'+enc(item.row[1]+' · '+rarityLabel(item)+' · '+rarityValue(item))+'</option>').join('')+'</select>':'')+
+   rare.map(({item,i})=>'<option value="'+i+'">'+enc(item.row[1]+' · '+rarityLabel(item)+' · '+formatDrawOdds(item.percent))+'</option>').join('')+'</select>':'')+
    '<button class="outline" data-rare-replay>'+ico('spark')+' Replay rare reveal</button></div>'+replaySound:replaySound;
   body.innerHTML=(historyEntry?'<div class="history-result-top"><a class="outline" href="#gacha/history">'+ico('left')+' Back to history</a><span>'+historyDate(historyEntry.openedAt)+'</span></div>':'')+
    '<section class="result-sheet" style="'+colors(p)+'"><div class="result-hero"><div class="result-emblem">'+(banner?demonKeyIcon:'<img src="'+packArt(p)+'" alt="">')+'</div><div><div class="pack-meta">'+openingName+'</div><h1>Opened '+packCount+'</h1><p>Rarest pull <b>'+bestRank+enc(best.row[1])+'</b> · '+enc(best.row[6])+' '+rarityBadge(cardRarity(best.row,best.row[10]||0))+'</p>'+replay+'</div><div class="result-metrics"><b>'+last.rows.length+'</b><span>cards collected</span></div></div>'+

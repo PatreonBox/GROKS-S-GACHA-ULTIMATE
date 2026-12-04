@@ -88,7 +88,7 @@ function result(match,busy,enc){
   '<dl><div><dt>Match result</dt><dd>'+signed(rating.result)+'</dd></div><div><dt>Fight performance</dt><dd>'+signed(rating.performance)+'</dd></div>'+
   (rating.limit?'<div><dt>Rating limit</dt><dd>'+signed(rating.limit)+'</dd></div>':'')+'</dl>'+
   '<button type="button" class="bt-primary" data-pvp="dismiss" '+(busy?'disabled aria-busy="true"':'')+'>'+
-  (busy?'Returning to arena…':'Back to arena')+'</button></section>';
+  ico('exit')+' '+(busy?'Returning to arena…':'Back to arena')+'</button></section>';
 }
 
 function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverSource}){
@@ -126,7 +126,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '</span></div>'+side(home,false)+'</div></div></div></div>'+
   (finished?result(match,buttonBusy,enc):moves(match,target,busy,status,enc))+
   '<div class="console-toolbar"><div class="arena-actions"><button type="button" class="outline" data-pvp-log data-orders>'+
-  ico('list')+' Battle log</button>'+(finished?'':'<button type="button" class="outline" data-pvp="confirm" data-retreat>Retreat</button>')+'</div>'+
+  ico('list')+' Battle log</button>'+(finished?'':'<button type="button" class="outline" data-pvp="confirm" data-retreat>'+ico('exit')+' Retreat</button>')+'</div>'+
   '<p class="pvp-match-message"></p><span class="pvp-match-announcer" role="status"></span>'+cameraTools+'</div></div></div>';
 }
 
@@ -194,7 +194,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
  retreat.className='battle-retreat';retreat.setAttribute('aria-labelledby','pvpRetreatTitle');
  retreat.innerHTML='<h2 id="pvpRetreatTitle">Retreat from this match?</h2><p>Retreat counts as a loss and ends the match for both players.</p>'+
   '<div><button type="button" class="outline" data-pvp="cancel" autofocus>Keep playing</button> '+
-  '<button type="button" class="outline" data-pvp="forfeit" data-withdraw>Retreat</button></div>';
+  '<button type="button" class="outline" data-pvp="forfeit" data-withdraw>'+ico('exit')+' Retreat</button></div>';
  const log=document.createElement('dialog');
  log.className='orders-sheet battle-orders';log.setAttribute('aria-labelledby','pvpLogTitle');
  log.innerHTML='<div class="orders-head"><h2 id="pvpLogTitle">Battle log</h2>'+

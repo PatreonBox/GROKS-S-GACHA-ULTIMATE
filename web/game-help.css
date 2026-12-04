@@ -225,3 +225,4 @@ body[data-account="locked"] .account-credit{display:block}
 @media(prefers-reduced-motion:reduce){
  .account-world::before,.account-portal,.account-tiles i{animation:none}
 }
+.guide-locked-note{margin:0;padding:.65rem 1rem;color:#f4d78d;background:#28263a}

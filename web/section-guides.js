@@ -107,6 +107,22 @@ export const sectionGuides={
   ['Choose a course','Each course has its own cube, wave, or ship controls. Open How to Play in the game to review them.'],
   ['Play Normal or Endless','Clear Normal for the first-clear keys and extra starting charge in its arena. In Endless, stay alive to earn XP and up to 10 Demon Keys per six-hour window.']
  ]},
+ 'daily-rewards':{title:'Daily rewards',art:'/assets/ui/daily-crown.webp',onDemand:true,steps:[
+  ['Claim a reward','Select the available day to collect its reward. The timer shows when you can claim again.'],
+  ['Finish an opening','If your reward includes a draw, finish flipping its cards to see what you collected.']
+ ]},
+ 'progression':{title:'Progression',art:'/assets/ui/player-xp.webp',onDemand:true,steps:[
+  ['Check your next unlock','The XP bar shows how far you are from your next player level. Upcoming unlocks lists the features ahead.'],
+  ['Inspect your boosts','Achievement boosts shows the bonuses you have earned. Select All achievements to browse their requirements.']
+ ]},
+ 'achievements':{title:'Achievement badges',art:'/assets/ui/crown.webp',onDemand:true,steps:[
+  ['Choose a badge','Open a badge to see its stages, requirements and rewards.'],
+  ['Track progress','The badge shows the stages you have earned and how much remains for the next one.']
+ ]},
+ 'trading':{title:'Trading',art:'/assets/ui/players.webp',onDemand:true,steps:[
+  ['Make an offer','Use Find player to choose a trading partner and select the cards on each side. Review the offer before sending it.'],
+  ['Review offers','Incoming and Outgoing show your open offers. Completed trades appear in History.']
+ ]},
  'player-ranks':{title:'Player leaderboard',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Build your collection','Each distinct owned card adds its HP and three times its Attack to your Power. Training raises both stats.'],
   ['Raise your player level','Opening packs, beating rivals, training, and building earn player XP. The blue bar shows progress to your next level.']
@@ -117,12 +133,14 @@ export const sectionGuides={
  ]},
 };
 
-const gachaGuides={banners:'demon-banners',keys:'demon-key-shop',shop:'pack-shop',collection:'my-cards',history:'gacha-history',index:'card-index',vault:'secret-vault',
+const gachaGuides={'banner-test':'demon-banners',banners:'demon-banners',keys:'demon-key-shop',shop:'pack-shop',collection:'my-cards',history:'gacha-history',index:'card-index',vault:'secret-vault',
  merge:'merge-station',mine:'coin-mine',upgrades:'gem-upgrades',results:'pack-results',cubes:'cube-shop'};
 const battleGuides={arena:'battle-arenas',pvp:'arena-multiplayer',campaign:'battle-campaign',army:'army-mode',training:'training-zone',arcade:'meme-levels'};
-const mainGuides={leaderboard:'level-leaderboard',stars:'star-levels',demons:'demon-lists',kingdom:'kingdom',saved:'saved-levels'};
+const mainGuides={leaderboard:'level-leaderboard',stars:'star-levels',demons:'demon-lists',kingdom:'kingdom',saved:'saved-levels',trading:'trading',progression:'progression'};
 
 export function sectionGuideId(section,tier){
+ if(section==='leaderboard'&&tier==='daily-rewards')return 'daily-rewards';
+ if(section==='progression'&&tier==='achievements')return 'achievements';
  if(section==='leaderboard'&&tier==='players')return 'player-ranks';
  if(section==='gacha')return gachaGuides[tier];
  if(section==='battle')return battleGuides[tier];

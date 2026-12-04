@@ -94,7 +94,7 @@
  font-size:clamp(13px,1.3vw,16px);font-weight:850;line-height:1.15;transition:background .16s;
 }
 .cube-equipped .cube-customize:hover,.cube-card .cube-customize:not(:disabled):hover{background:#d6beff;border-color:#e7d9ff;color:#17102a}
-.cube-customize .gd-ui-icon{width:22px;height:20px;flex:none}
+.cube-customize .gd-ui-icon{width:1.8em;height:1.55em;flex:none}
 .cube-card :is(button,a):focus-visible,.cube-filters button:focus-visible,.cube-card-copy h3:focus-visible,
 .cube-mana-help:focus-visible,.cube-mana-dialog :is(a,button):focus-visible{outline:2px solid #e7d7ff;outline-offset:2px}
 

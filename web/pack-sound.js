@@ -643,14 +643,24 @@ export function createPackSound(){
  }
  function listenForUiTaps(){
   const controls='button:not(:disabled),a[href],summary,select:not(:disabled),input[type=checkbox]:not(:disabled),input[type=radio]:not(:disabled)';
-  const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,[data-tear],[data-drill-lane-sound]');
+  const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,[data-tear],[data-drill-lane-sound],[aria-disabled="true"],[data-level-locked]');
+  let latestTap=0;
+  function navigationTap(){
+   const ticket=++latestTap,epoch=audioEpoch,loading=prepareGame('ui');
+   const emit=()=>{
+    if(ticket!==latestTap||epoch!==audioEpoch||!enabled||document.hidden||ctx?.state!=='running')return;
+    if(!playSample('ui',gameCues.uiTap[0],'navigation',{level:.55})&&buffer)emitClip(buffer,cues.select,'navigation',1,0,.5);
+   };
+   if(loading||resuming)Promise.all([loading,resuming]).then(emit);
+   else emit();
+  }
   const rewardBanks=['magicDing','gdAchievement','keys','gdBonus','coinCollect','shards','gdDeath','expFly','unlockGauntlet','levelSingle','levelMulti','levelMilestone'];
   const primeRewards=()=>{
    for(const bank of rewardBanks)if(!gameBuffers.has(bank))prepareGame(bank);
   };
   for(const bank of rewardBanks)preloadGame(bank);
-  preloadGame('gdPlay');
-  document.addEventListener('keydown',()=>{primeRewards();prepareGame('gdPlay');},true);
+  preloadGame('gdPlay');preloadGame('ui');
+  document.addEventListener('keydown',event=>{primeRewards();prepareGame('gdPlay');if(uiControl(event.target))prepareGame('ui');},true);
   document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse')primeRewards();},true);
   document.addEventListener('pointerdown',event=>{
    if(event.button!==0)return;
@@ -662,22 +672,15 @@ export function createPackSound(){
   document.addEventListener('click',event=>{
    primeRewards();
    if(!enabled||!uiControl(event.target))return;
-   const navigation=event.target.closest('nav button[data-tab], nav a[href], .arc-nav a[href], .wallet-add');
-   if(navigation){
-    const loading=prepareRevealTrack(gameSamples.ui);
-    const tap=()=>{
-     const track=gameBuffers.get(gameSamples.ui);
-     if(!enabled||document.hidden||ctx?.state!=='running')return;
-     if(track)emitClip(track,[0,Math.min(.13,track.duration)],'navigation',1,0,.55);
-     else if(buffer)emitClip(buffer,cues.select,'navigation',1,0,.5);
-    };
-    if(loading)loading.then(tap);else tap();
+   if(event.target.closest('a[href^="#"],button[data-tab],.wallet-add')){
+    navigationTap();
     return;
    }
-   const at=performance.now(),serial=cueSerial,loading=prepareGame('ui');
+   const ticket=++latestTap,epoch=audioEpoch,serial=cueSerial,loading=prepareGame('ui');
+   // Let the control play its own sound first. A plain control shares the preloaded UI sample.
    window.setTimeout(async()=>{
-    if(loading)await loading;
-    if(serial===cueSerial&&performance.now()-at<180)playGame('uiTap',{level:.46});
+    if(loading||resuming)await Promise.all([loading,resuming]);
+    if(ticket===latestTap&&epoch===audioEpoch&&serial===cueSerial)playGame('uiTap',{level:.46});
    },0);
   },true);
  }

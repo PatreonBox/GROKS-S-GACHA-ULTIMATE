@@ -122,8 +122,8 @@ img.gd-rating-icon{width:1.06em;height:1.06em;display:inline-block;object-fit:co
  .feature{min-height:clamp(210px,48vw,286px);border-radius:9px}
 }
 
-.player-xp-mark{width:1.55em;height:1.2em;object-fit:contain;flex:none}
-.xp-gain:not([hidden])::before{content:"";display:inline-block;width:1.4em;height:1em;margin-right:.25em;vertical-align:-.1em;background:url("/assets/ui/player-xp.webp") center/contain no-repeat}
+.player-xp-mark{width:clamp(38px,3.5vw,46px);height:clamp(25px,2.25vw,30px);object-fit:contain;flex:none}
+.xp-gain:not([hidden])::before{content:"";display:inline-block;width:1.85em;height:1.3em;margin-right:.25em;vertical-align:-.17em;background:url("/assets/ui/player-xp.webp") center/contain no-repeat}
 @supports selector(::-webkit-scrollbar){
  :where(html,body *):not(input,select){scrollbar-color:auto}
  ::-webkit-scrollbar{width:10px;height:10px}
@@ -150,3 +150,10 @@ img.gd-rating-icon{width:1.06em;height:1.06em;display:inline-block;object-fit:co
  }
 }
 #gameGateLoading .gd-loading-ring{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.2em;margin-inline-end:.45em}
+.gd-ui-icon[src$="/player-xp.webp"]{width:1.85em;height:1.32em}
+:is(.iconbtn,.help-close,.chest-close,.minigame-actions button):has(img:is([src$="/close.webp"],[src$="/exit.webp"])){
+ display:inline-grid;place-items:center;padding:3px;line-height:1;background:transparent;border-color:transparent;box-shadow:none
+}
+:is(.iconbtn,.help-close,.chest-close,.minigame-actions button) img:is([src$="/close.webp"],[src$="/exit.webp"]){
+ display:block;width:clamp(24px,1.85rem,34px);height:auto;max-width:100%;object-fit:contain
+}

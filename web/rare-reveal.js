@@ -78,7 +78,7 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
  dialog.innerHTML='<div class="rare-sky" aria-hidden="true"><img alt="" class="rare-hero"></div>'+
   '<div class="rare-environment" aria-hidden="true"></div><canvas aria-hidden="true"></canvas>'+
   '<div class="rare-impact" aria-hidden="true"></div>'+
-  '<div class="rare-head" aria-hidden="true"><span>'+tier.name+'</span><strong>'+odds+'</strong><small>'+oddsLabel+' · per card</small></div>'+
+  '<div class="rare-head" aria-hidden="true"><strong>'+odds+'</strong><small>'+oddsLabel+' · per card</small></div>'+
   '<div class="rare-stage" aria-hidden="true" inert><div class="rare-float"><div class="rare-deck">'+
   '<div class="rare-back gd-card-back">'+cardBackMark(difficulty)+'</div>'+
   '<div class="rare-front"'+(source?.classList.contains('chest-card')?' data-chest-layout':'')+'>'+cardHTML+'</div></div></div></div>'+
@@ -160,7 +160,7 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
  function reveal(){
   if(closed||shownAt!==undefined)return;
   shownAt=performance.now();
-  dialog.dataset.revealed='true';button.textContent='Next';announce.textContent=tier.name+' · '+title+' · '+odds;
+  dialog.dataset.revealed='true';button.textContent='Next';announce.textContent=title+' · '+odds;
   deck.querySelector('.level-card')?.setAttribute('data-foil-revealed','');
   onReveal?.();
   sound.playCardFace(difficulty);sound.playCardFinish(finish);

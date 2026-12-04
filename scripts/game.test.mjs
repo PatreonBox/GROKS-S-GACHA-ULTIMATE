@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {test} from 'node:test';
+import {compactStat,formatDrawOdds} from '../web/display-numbers.js';
+import {sectionGuideId,sectionGuides} from '../web/section-guides.js';
 import {Group} from 'three';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
@@ -104,6 +106,29 @@ function fixture(account={}) {
  };
  return {call,open,command,wallet,store,addCards,sqlite,DB};
 }
+
+test('card odds and profile balances keep rare drops and quadrillions readable',()=>{
+ assert.equal(formatDrawOdds(1.0782),'≈ 1 in 93');
+ assert.equal(formatDrawOdds(0.002),'1 in 50,000');
+ assert.equal(formatDrawOdds(80),'1 in 1.25');
+ assert.equal(formatDrawOdds(100),'1 in 1');
+ assert.notEqual(formatDrawOdds(99.99),'1 in 1');
+ for(const missing of [0,NaN,null])assert.equal(formatDrawOdds(missing),'Unavailable');
+ assert.equal(compactStat(3_438_086_260_867_528),'3.44Q');
+ assert.equal(compactStat(999_999),'1M');
+ assert.equal(compactStat(4_187),'4,187');
+});
+
+test('Help resolves to the current guide on reward, progression and shop routes',()=>{
+ for(const [section,tier,id] of [
+  ['leaderboard','daily-rewards','daily-rewards'],['progression','progression','progression'],
+  ['progression','achievements','achievements'],['trading','trading','trading'],['gacha','keys','demon-key-shop'],
+  ['gacha','banner-test','demon-banners'],['gacha','banners','demon-banners']
+ ]){
+  assert.equal(sectionGuideId(section,tier),id);
+  assert.ok(sectionGuides[id].art&&sectionGuides[id].steps.length);
+ }
+});
 
 test('guest profiles stay isolated and actions require the game origin',async()=>{
  const f=fixture(),a=await f.open(),b=await f.open();

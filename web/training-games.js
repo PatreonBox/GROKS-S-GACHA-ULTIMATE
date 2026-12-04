@@ -1,3 +1,4 @@
+import {ico} from './icons.js';
 import {createDrillViewport} from './drill-world-view.js';
 import {drillTypes} from './card-skills.js';
 import {starterCube} from './cube-catalog.js';
@@ -20,7 +21,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
  const labels=forge?['Hold to charge']:saw?['◀ Left','Right ▶']:laneNames;
- dialog.innerHTML='<div class="drill-rail"><div><span>ENDLESS TRAINING</span><h2>'+drill.name+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+helpButton+'<button type="button" data-exit aria-label="Close training">×</button></div></div>'+
+ dialog.innerHTML='<div class="drill-rail"><div><span>ENDLESS TRAINING</span><h2>'+drill.name+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
   '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score>0 cleared</b><span data-speed></span><span data-best></span></div>'+
   '<div class="drill-banner" data-banner></div>'+
   (!forge&&!saw?'<div class="drill-gravity" data-gravity>↓ Normal gravity</div>':'')+

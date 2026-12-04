@@ -18,7 +18,7 @@ const allStages=achievements.flatMap(item=>item.stages);
 const difficultyFaces={Easy:'easy',Normal:'normal',Hard:'hard',Harder:'harder',Insane:'insane',
  'Easy Demon':'demon-easy','Medium Demon':'demon-medium','Hard Demon':'demon-hard',
  'Insane Demon':'demon-insane','Extreme Demon':'demon-extreme'};
-const groupIcons={Cards:'pack',Battle:'battle',Training:'aim',Kingdom:'tower','Coin mine':'mine'};
+const groupIcons={Cards:'pack',Battle:'battle',Training:'aim',Kingdom:'tower','Coin mine':'coinMine'};
 const names={overview:'Overview',achievements:'Achievements'};
 const materialFor=(item,stage)=>stage.material??achievementMaterial(stage.stage,item.stages.length);
 const materialAttr=material=>' data-achievement-material="'+material.toLowerCase()+'"';
@@ -249,7 +249,7 @@ export function createProgression(root){
   if(active==='achievements'){renderAchievements(progress,earned);return;}
   const xp=playerProgress(wallet.playerXp),future=nextUnlocks(xp.level);
   const recent=done.toSorted((a,b)=>earned[b.id]-earned[a.id]).slice(0,3);
-  const boosts=achievementBoosts(wallet),boostIcons={mine:'mine',battle:'battle',mana:'spark'};
+  const boosts=achievementBoosts(wallet),boostIcons={mine:'coinMine',battle:'battle',mana:'manaOrbs'};
   fill(rootPanel,'<div class="progression-overview"><section class="progression-player"><h2>'+ico('playerXp')+' Level '+number.format(xp.level)+'</h2>'+
    '<progress max="'+xp.goal+'" value="'+xp.xp+'" aria-label="Experience toward next level"></progress><p>'+number.format(xp.xp)+' / '+number.format(xp.goal)+' XP to Level '+number.format(xp.level+1)+'</p>'+
    '<p class="drop-access-note">'+dropAccessSummary(xp.level)+'</p>'+

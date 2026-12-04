@@ -1,3 +1,4 @@
+import {ico} from './icons.js';
 import {seenGuide,markGuide} from './guide-progress.js';
 import {drillSprites} from './drill-sprites.js';
 import {orbSprites} from './combat-arts.js';
@@ -64,7 +65,7 @@ export function installMinigameGuide(owner,guide,pause){
  help.setAttribute('aria-label','How to Play '+guide.name);
  const portals=guide.portals?'<div class="guide-portals">'+guide.portals.map(([color,rule],i)=>
   '<div><img src="'+drillSprites.portals[i]+'" alt=""><b>'+color+'</b><span>'+rule+'</span></div>').join('')+'</div>':'';
- help.innerHTML='<div class="help-header"><img class="help-game-icon" src="'+guide.icon+'" alt=""><div><p>How to Play</p><h2>'+guide.name+'</h2></div><button type="button" class="help-close" aria-label="Close tutorial">×</button></div>'+
+ help.innerHTML='<div class="help-header"><img class="help-game-icon" src="'+guide.icon+'" alt=""><div><p>How to Play</p><h2>'+guide.name+'</h2></div><button type="button" class="help-close" aria-label="Close tutorial">'+ico('x')+'</button></div>'+
   '<div class="help-body"><dl class="guide-controls"><div><dt>Keyboard</dt><dd>'+guide.keys.map(key=>'<kbd>'+key+'</kbd>').join('')+'</dd></div><div><dt>Touch</dt><dd>'+guide.touch+'</dd></div></dl>'+
   '<div class="guide-tips">'+guide.tips.map(([title,text,image])=>'<section>'+(image?'<img src="'+image+'" alt="">':'')+'<h3>'+title+'</h3><p>'+text+'</p></section>').join('')+'</div>'+portals+'</div>'+
   '<div class="help-footer"><p>'+guide.outcome+'</p><button type="button" class="guide-primary" autofocus>Got it</button></div>';

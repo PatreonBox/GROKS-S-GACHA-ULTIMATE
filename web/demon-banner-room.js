@@ -1,3 +1,4 @@
+import {formatDrawOdds} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
 import {demonBanners,bannerGuarantees,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
@@ -19,7 +20,6 @@ import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
 export const demonKeyIcon=ico('demonKey');
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
 const format=n=>(Number(n)||0).toLocaleString('en-US');
-const percentage=n=>n.toLocaleString('en-US',{maximumFractionDigits:6})+'%';
 const orderedBanners=['standard','special','pro'];
 const displayName=id=>demonBanners[id]?.name||id;
 const longTime=ms=>{
@@ -176,7 +176,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  }
  function showOdds(){
   const rows=bannerOdds(banner,playerLevel(),{luck:wallet?.luck||0}).filter(row=>row.id!=='impossible'&&row.weight);
-  const html=rows.map(({id,label,color,percent})=>'<tr><th scope="row"><span style="--odds-color:'+color+'">'+esc(label)+'</span></th><td>'+percentage(percent)+(percent>0&&percent<.001?' · 1 in '+format(Math.round(100/percent)):'')+'</td></tr>').join('');
+  const html=rows.map(({label,color,percent})=>'<tr><th scope="row"><span style="--odds-color:'+color+'">'+esc(label)+'</span></th><td>'+formatDrawOdds(percent)+'</td></tr>').join('');
   modal(displayName(banner)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Listed odds are per card before guarantees or featured boosts.'+
    (banner==='pro'?' Legendary and higher rarities each have '+proOddsMultiplier+'× the Standard chance.':'')+
    (banner==='special'&&target?' Your featured level has '+featuredOddsMultiplier+'× its usual chance.':'')+'</p>'+

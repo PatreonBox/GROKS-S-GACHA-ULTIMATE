@@ -10,7 +10,7 @@ const button=(action,label)=>'<button type="button" class="outline" data-furnish
 const costText=cost=>number(cost.coins)+' coins + '+cost.mana+' Mana';
 const rageLabel=value=>value<25?'Calm':value<50?'Focused':value<75?'Frustrated':value<95?'Fuming':'Furious';
 export const interiorControls='<section class="kingdom-room-panel" aria-label="House interior" hidden>'+
- '<div class="room-heading"><h2 data-room-title></h2>'+button('exit','Leave house')+'</div>'+
+ '<div class="room-heading"><h2 data-room-title></h2>'+button('exit',ico('exit')+' Leave house')+'</div>'+
  '<nav class="room-inspectors" aria-label="Inspect">'+button('house','House')+button('resident','Resident')+button('computer','Computer')+'</nav>'+
  '<section data-pane="house"><p data-room-occupancy></p><p data-room-house-stats></p>'+
  '<p class="kingdom-furnishings"><b>Furnishings</b><span data-room-contents></span></p><label>Resident 1<select data-room-resident="resident"></select></label>'+
@@ -199,7 +199,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    playerInput.closest('label').hidden=assigned.length<2;
    get('[data-pc-name]').textContent='Computer · Level '+pc.level+' ('+(pc.level===2?60:30)+' Hz)';
    get('[data-pc-condition]').textContent=busy?(pc.construction.level===1?'Installing the workstation':'Upgrading the workstation'):broken?
-    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):'Working · 0.1% smash chance per minute played';
+    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):'Working · 1 in 1,000 smash chance per minute played';
    action('play').hidden=busy||Boolean(broken);action('play').textContent=pc.playing?'Stop playing':'Play GD';
    action('play').disabled=working||!player;action('skip').hidden=!busy;
    action('replay').hidden=action('repair').hidden=!broken;

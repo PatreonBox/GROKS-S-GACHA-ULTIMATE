@@ -1,14 +1,15 @@
+import {compactStat} from './display-numbers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
-import {stat} from './card-economy.js';
 import {showBestCard,visitKingdom} from './player-showcase.js';
 import {rankingRefresh} from './ranking-refresh.js';
 import {profileRoles} from './profile-roles.js';
 import {bugHunterBadge} from './bug-hunter-badge.js';
 
 const full=n=>n.toLocaleString('en-US');
+const profileAmount=value=>'<span title="'+full(value)+'" aria-label="'+full(value)+'">'+compactStat(value)+'</span>';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const avatar=row=>'<span class="rank-avatar">'+(row.avatar?'<img src="'+esc(row.avatar)+'" alt="" loading="lazy">':'')+'<b aria-hidden="true">'+esc(row.alias.slice(0,1).toUpperCase())+'</b></span>';
-const power=row=>'<strong title="'+full(row.power)+' power">'+stat(row.power)+'</strong>';
+const power=row=>'<strong title="'+full(row.power)+' power">'+compactStat(row.power)+'</strong>';
 const placeMarker=row=>'<span class="rank-marker">'+trophyIcon(leaderboardTrophy(row.place,row.population))+
  '<span class="rank-number">#'+full(row.place)+'</span></span>';
 const player=row=>esc(row.alias)+(row.mine?' <small class="rank-you">You</small>':'');
@@ -89,8 +90,8 @@ export function playerBoard(spotlight,standings,localCover){
   const tabs=[['stats','Stats'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
    ...(showcases.bestCard?[['best-card','Best card']]:[])];
   const elo=stats.arena?.elo||0,rank=arenaRank(elo);
-  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+full(elo)+' Elo'],['Level',full(stats.level)],['Collection power',full(stats.power)],['Total cards',full(stats.copies)],
-   ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',full(stats.coins)],['Gems',full(stats.gems)]];
+  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+full(elo)+' Elo'],['Level',full(stats.level)],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
+   ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',profileAmount(stats.coins)],['Gems',profileAmount(stats.gems)]];
   profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+esc(row.alias)+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span></div>'+

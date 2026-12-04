@@ -133,7 +133,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
  function openGallery(){
   const dialog=find('.merge-gallery');
   dialog.innerHTML='<div class="merge-dialog-head"><div><h2 id="merge-gallery-title">Choose duplicate cards</h2></div>'+
-   '<button type="button" class="outline" data-close>Close</button></div>'+
+   '<button type="button" class="outline" data-close>'+ico('x')+' Close</button></div>'+
    '<div class="merge-gallery-tools"><input type="search" data-search aria-label="Search duplicate cards" placeholder="Search cards" maxlength="80">'+
    '<select aria-label="Sort duplicate cards" data-sort><option value="best">Best first</option><option value="worst">Worst first</option><option value="pairs">Most pairs</option></select></div>'+
    '<div class="merge-gallery-filters"><div role="group" aria-label="Duplicate availability"><button type="button" data-scope="ready">Ready</button>'+
@@ -152,7 +152,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    args:{expectedRevision:wallet.cardsRevision||0,...(bulk?{expectedReady:total,expectedSources:rows.map(({item})=>item.card.id)}:{id:item.card.id,expectedCopies:item.card.copies,pairs:quantity})}};
   const dialog=find('.merge-review');
   dialog.innerHTML='<div class="merge-dialog-head">'+mergeArt+'<div><h2 id="merge-review-title">'+(bulk?'Review merge all':'Review fusion')+'</h2></div>'+
-   '<button type="button" class="outline" data-close>Close</button></div><div class="merge-dialog-scroll">'+
+   '<button type="button" class="outline" data-close>'+ico('x')+' Close</button></div><div class="merge-dialog-scroll">'+
    '<div class="merge-review-totals"><div><small>Ready to fuse</small><strong>'+pairs(total)+'</strong></div><div><small>Copies used</small><strong>'+number(total*2)+'</strong></div>'+
    '<div><small>'+(bulk?'Starting reward':'Reward')+'</small><strong>'+gem+gems(review.gemTotal)+'</strong></div></div>'+
    '<p class="merge-review-note">'+(bulk?'Merge all starts with these pairs, strongest first. New pairs formed along the way also fuse and can earn more gems. ':'')+
