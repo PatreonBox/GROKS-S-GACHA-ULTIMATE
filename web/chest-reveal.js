@@ -16,10 +16,15 @@ const sceneLoadLimit=1450;
 const highestRarity=cards=>cards.reduce((best,{rarity})=>
  rarityOrder.indexOf(rarity?.id)>rarityOrder.indexOf(best)?rarity.id:best,'common');
 let worldPromise;
-export function prepareChestReveal(){
+export function prepareChestReveal(tier){
  if(reducedMotion())return null;
  worldPromise??=import('/chest-reveal-world.js').catch(()=>{worldPromise=null;return null});
- return worldPromise;
+ if(tier!=='pro')return worldPromise;
+ return worldPromise.then(async module=>{
+  if(!module)return null;
+  try{await module.prepareProChestModel();return module}
+  catch{return null}
+ });
 }
 
 function cardFlight(origin,slot,index){
@@ -228,7 +233,10 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   const height=sinking?11*depth:-56*(1-fall**2)-3.4*bump;
   fallbackBox.style.opacity=sinking?String(.60*(1-depth)):String(phaseProgress(fall,0,.26));
   fallbackBox.style.transform=`perspective(650px) translateY(${height}vh) rotateX(${11+3*bump}deg) rotateZ(${12*(1-fall)+2.3*bump}deg) scaleY(${1-.055*impact-.024*secondImpact})`;
-  fallbackLid.style.transform=`rotateX(${-96*lid-3*impact}deg)`;
+  if(tier==='pro'){
+   const pose=Math.round(Math.min(1,lid)*8);
+   fallbackBox.style.backgroundPosition=(pose%3)*50+'% '+Math.floor(pose/3)*50+'%';
+  }else fallbackLid.style.transform=`rotateX(${-96*lid-3*impact}deg)`;
   fallbackGlow.style.opacity=String(.44+.44*lid+.10*impact);
   fallbackGlow.style.transform=`translateY(${22-15*lid}%) scale(${1+.58*lid},${.54+.26*lid})`;
   fallbackKey.style.opacity=String(opacity);
@@ -388,6 +396,6 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  }
  // Start on schedule while shaders load. A later GPU frame joins the same opening timeline.
  schedule(()=>startScene(null,true),sceneLoadLimit);
- prepareChestReveal()?.then(startScene);
+ prepareChestReveal(tier)?.then(startScene);
  return {close,done};
 }

@@ -8,7 +8,7 @@ const art={
  keys:'/assets/ui/demon-key.svg',
  gems:'/assets/packs/gem.png',
  coins:'/assets/packs/coin.png',
- draws:'/assets/packs/banner-pro-chest.webp'
+ draws:'/assets/models/pro-chest-closed.webp'
 };
 const localTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 

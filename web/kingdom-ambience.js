@@ -1,10 +1,9 @@
-import {musicVolume,onAudioLevels} from './audio-levels.js';
+import {kingdomAmbienceEnabled,musicVolume,onAudioLevels} from './audio-levels.js';
 export function kingdomAmbience(sound,canvas){
- let muted=false,opened=false,current,frame=0,tracks;
- try{muted=localStorage.getItem('gdlb.kingdomAmbience')==='off';}catch{}
+ let night=false,opened=false,current,frame=0,tracks;
  const gains=new Map();
  function applyVolumes(){tracks?.forEach(track=>{track.volume=musicVolume(gains.get(track)||0);});}
- const unwatchVolume=onAudioLevels(applyVolumes);
+ const unwatchVolume=onAudioLevels(()=>{applyVolumes();update(night);});
  const listeners=new AbortController(),{signal}=listeners;
  function stop(){
   if(frame)cancelAnimationFrame(frame);
@@ -12,7 +11,7 @@ export function kingdomAmbience(sound,canvas){
   tracks?.forEach(track=>track.pause());
  }
  function update(night){
-  if(muted||!sound.enabled||!opened||document.hidden){stop();return;}
+  if(!kingdomAmbienceEnabled()||!sound.enabled||!opened||document.hidden){stop();return;}
   tracks??=['day','night'].map(name=>{
    const audio=new Audio('/assets/audio/kingdom-'+name+'.mp3');
    audio.loop=true;audio.preload='none';audio.volume=0;
@@ -31,9 +30,8 @@ export function kingdomAmbience(sound,canvas){
   }
   frame=requestAnimationFrame(blend);
  }
- let night=false;
  function unlock(){
-  if(opened||muted||!sound.enabled)return;
+  if(opened)return;
   opened=true;update(night);
  }
  canvas.addEventListener('pointerdown',unlock,{signal});
@@ -41,9 +39,5 @@ export function kingdomAmbience(sound,canvas){
  document.addEventListener('keydown',unlock,{signal});
  document.addEventListener('gdlb-game-sound',()=>update(night),{signal});
  document.addEventListener('visibilitychange',()=>update(night),{signal});
- return {get muted(){return muted;},setNight(next){night=next;update(night);},toggle(){
-  muted=!muted;
-  try{localStorage.setItem('gdlb.kingdomAmbience',muted?'off':'on');}catch{}
-  if(muted)stop();else{opened=true;update(night);}
- },dispose(){unwatchVolume();listeners.abort();stop();tracks?.forEach(track=>{track.removeAttribute('src');track.load();});}};
+ return {setNight(next){night=next;update(night);},dispose(){unwatchVolume();listeners.abort();stop();tracks?.forEach(track=>{track.removeAttribute('src');track.load();});}};
 }

@@ -9,6 +9,7 @@ import {gameCommand,gameRead} from './game-client.js';
 import {cardCategories,difficulties} from './pack-engine.js';
 import {cardFace} from './pack-model.js';
 import {ico} from './icons.js';
+import {prepareChestReveal} from './chest-reveal.js';
 import {featureLevel} from './level-access.js';
 import {lockBadge} from './level-lock.js';
 import {playerProgress} from './player-progression.js';
@@ -83,7 +84,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
      (bulk?lockBadge(featureLevel('bulk')):'<span>'+(value==='max'?'Open Max · '+format(total):'Open '+value)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
-  controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':pending?'Finish your current opening before starting another.':keys<config().cost?'Get Demon Keys in the Key Shop.':'Each draw reveals five cards, plus a possible bonus. Earn '+config().xp+' XP per eligible draw.');
+  controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':pending?'Finish your current opening before starting another.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
  }
  function featured(){
   if(banner!=='special')return '';
@@ -102,7 +103,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    }).join('')+
    '</div><a class="outline demon-shop-link" href="#gacha/keys">'+demonKeyIcon+' Key Shop</a></div>'+
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
-   '<div class="banner-intro"><img class="banner-chest" src="/assets/packs/banner-'+banner+'-chest.webp" alt="" decoding="async">'+
+   '<div class="banner-intro"><img class="banner-chest" src="'+(banner==='pro'?'/assets/models/pro-chest-closed.webp':'/assets/packs/banner-'+banner+'-chest.webp')+'" alt="" decoding="async">'+
    '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
    (banner==='special'?'<p>Your featured level is '+featuredOddsMultiplier+'× more likely to drop.</p>':'')+
    (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'×</strong> Legendary+ odds</div>':'')+
@@ -155,6 +156,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   if(page==='keys')renderShop();
   else{
    renderControls();
+   if(banner==='pro')prepareChestReveal(banner);
    if(wallet)carousel.setProfile(carouselProfile());
    carousel.mount(body.querySelector('.demon-hero'),banner);
   }

@@ -2,7 +2,7 @@ import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {defaultRevealMinimum,rareTiers,validRevealMinimum} from './rare-reveal-tiers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
-import {audioPercent,onAudioLevels,setAudioPercent} from './audio-levels.js';
+import {audioPercent,kingdomAmbienceEnabled,onAudioLevels,setAudioPercent,setKingdomAmbience} from './audio-levels.js';
 import {profileRoles} from './profile-roles.js';
 import {bugHunterBadge} from './bug-hunter-badge.js';
 
@@ -40,7 +40,10 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  const rareReveal=document.getElementById('rareRevealMinimum'),settingsStatus=document.getElementById('playerSettingsStatus');
  const settingsControls=[...privacy,rareReveal];
  const sliders=settings.querySelectorAll('[data-volume]');
- function updateVolumeSliders(){
+ const ambience=settings.querySelector('#kingdomAmbience');
+ ambience.addEventListener('change',()=>setKingdomAmbience(ambience.checked));
+ function updateAudioSettings(){
+  ambience.checked=kingdomAmbienceEnabled();
   for(const slider of sliders){
    const value=audioPercent(slider.dataset.volume);
    slider.value=value;slider.setAttribute('aria-valuetext',value+'%');
@@ -48,7 +51,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   }
  }
  for(const slider of sliders)slider.addEventListener('input',()=>setAudioPercent(slider.dataset.volume,slider.valueAsNumber));
- onAudioLevels(updateVolumeSliders);updateVolumeSliders();
+ onAudioLevels(updateAudioSettings);updateAudioSettings();
  rareReveal.replaceChildren(new Option('Off','off'),...rareTiers.map(tier=>
   new Option(tier.name+'+ · 1 in '+tier.n.toLocaleString('en-US'),tier.effect)));
  const report=document.getElementById('bugReport');

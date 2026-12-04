@@ -7,7 +7,18 @@ function readLevels(){
  try{saved=JSON.parse(localStorage.getItem(storageKey));}catch{}
  return {sfx:valid(saved?.sfx)?saved.sfx:defaultPercent,music:valid(saved?.music)?saved.music:defaultPercent};
 }
-let levels=readLevels();
+const ambienceKey='gdlb.kingdomAmbience';
+function readAmbience(){
+ try{return localStorage.getItem(ambienceKey)!=='off';}catch{return true;}
+}
+let levels=readLevels(),ambience=readAmbience();
+export const kingdomAmbienceEnabled=()=>ambience;
+export function setKingdomAmbience(enabled){
+ if(ambience===enabled)return;
+ ambience=enabled;
+ try{localStorage.setItem(ambienceKey,enabled?'on':'off');}catch{}
+ changes.dispatchEvent(new Event('change'));
+}
 export const audioPercent=channel=>levels[channel];
 export const musicVolume=base=>base*levels.music/100;
 export function setAudioPercent(channel,value){
@@ -21,5 +32,6 @@ export function onAudioLevels(update){
  return ()=>changes.removeEventListener('change',update);
 }
 if(typeof window!=='undefined')window.addEventListener('storage',event=>{
- if(event.key===storageKey||event.key===null){levels=readLevels();changes.dispatchEvent(new Event('change'));}
+ if(event.key!==storageKey&&event.key!==ambienceKey&&event.key!==null)return;
+ levels=readLevels();ambience=readAmbience();changes.dispatchEvent(new Event('change'));
 });

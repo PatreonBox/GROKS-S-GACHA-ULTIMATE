@@ -150,6 +150,7 @@ img.gd-rating-icon{width:1.06em;height:1.06em;display:inline-block;object-fit:co
  }
 }
 #gameGateLoading .gd-loading-ring{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.2em;margin-inline-end:.45em}
+.metric .gd-ui-icon{width:1em;height:1em}
 .gd-ui-icon[src$="/player-xp.webp"]{width:1.85em;height:1.32em}
 :is(.iconbtn,.help-close,.chest-close,.minigame-actions button):has(img:is([src$="/close.webp"],[src$="/exit.webp"])){
  display:inline-grid;place-items:center;padding:3px;line-height:1;background:transparent;border-color:transparent;box-shadow:none

@@ -16,6 +16,7 @@
 .game-quick-tools{margin-inline-start:auto;display:grid;justify-items:end;gap:5px;flex:none}
 .game-quick-tools>.iconbtn{position:relative;width:39px;height:39px;min-height:39px;display:grid;place-items:center}
 .game-quick-tools>.iconbtn[hidden]{display:none}
+body:has(dialog:modal) #gameSound{visibility:hidden}
 .game-quick-tools svg,.notification-heading svg{width:19px;height:19px}
 .notification-bell #notificationUnread{
  position:absolute;inset:0 0 auto auto;translate:25% -20%;min-width:18px;min-height:18px;display:grid;place-items:center;

@@ -98,7 +98,8 @@
 .banner-currency{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .banner-currency img{width:17px;height:17px}
 .banner-currency .demon-key-icon{width:22px}
-.banner-note{min-height:1.2em;margin:10px 0 0;color:#c5d2e8;font-size:13px}
+.banner-note{margin:10px 0 0;color:#c5d2e8;font-size:13px}
+.banner-note:empty{margin:0}
 .demon-key-header{margin-bottom:18px}
 .demon-key-header h2{font-size:clamp(37px,6vw,62px)}
 .demon-key-header p{margin-top:8px}
@@ -216,3 +217,11 @@
  .demon-key-header a{padding-inline:7px;text-align:center}
 }
 @media(prefers-reduced-motion:reduce){.demon-hero-copy,.banner-dialog[open]{animation:none}.demon-controls button,.banner-arrow,.banner-rotation,.banner-dots button:before{transition:none}}
+
+.demon-gacha[data-demon-banner="pro"] .banner-intro{
+ grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);
+}
+.demon-gacha[data-demon-banner="pro"] .demon-hero-copy{grid-area:1/1}
+.demon-gacha[data-demon-banner="pro"] .banner-chest{
+ position:relative;left:auto;top:auto;grid-area:1/2;width:100%;height:auto;max-height:290px;opacity:1;transform:none;
+}

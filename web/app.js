@@ -53,9 +53,10 @@ const pageSize=20, rowMap=new Map(),sourceDate='22 Nov 2026';
 let arcade,guides,dailyRewards;
 const ranks=playerBoard($('podrows'),$('playersPage'),id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'');
 const isArchiveBoard=()=>section==='leaderboard'&&!playerRanks()&&!dailyRewardsPage();
+const browsingLevels=()=>isArchiveBoard()||isStarList()||section==='demons';
 const gameVisible=()=>Boolean(seed&&!$('gameMain').hidden);
 const archiveRefresh=rankingRefresh(180_000,()=>gameVisible()&&isArchiveBoard(),refreshArchive);
-const demonRefresh=rankingRefresh(180_000,()=>gameVisible()&&(isArchiveBoard()||section==='demons'),refreshDemons);
+const demonRefresh=rankingRefresh(180_000,()=>gameVisible()&&browsingLevels(),refreshDemons);
 const sound=createPackSound();
 setupGameAdmin(sound);
 sound.listenForUiTaps();
@@ -195,8 +196,7 @@ function indexDemons(){
  updateFeatured(ranked.slice(0,5));
 }
 const selectOpts=(a)=>a.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');
-function drawTierNav() {
- const showLists=['leaderboard','stars','demons'].includes(section)&&!playerRanks()&&!dailyRewardsPage();
+function drawTierNav(showLists) {
  const starNav=$('starNav');starNav.hidden=!showLists;
  if(!starNav.hidden){
   starNav.innerHTML=Object.entries(starTiers).map(([slug,tier])=>{
@@ -225,8 +225,8 @@ function setSection(route){
  clearTimeout(timer);
  const topSection=section==='stars'||section==='demons'?'leaderboard':section;
  document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===topSection);if(b.dataset.tab===topSection)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- const onMenu=isArchiveBoard(),onRewards=dailyRewardsPage();
- $('showcase').hidden=!onMenu;drawTierNav();
+ const onMenu=browsingLevels(),onRewards=dailyRewardsPage();
+ $('showcase').hidden=!onMenu;drawTierNav(onMenu);
  ranks.show(playerRanks()?'full':onMenu?'spotlight':null);
  archiveRefresh.schedule();demonRefresh.schedule();
  const inArcade=['gacha','battle','kingdom','trading','progression'].includes(section);

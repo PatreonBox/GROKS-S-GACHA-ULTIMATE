@@ -2,6 +2,7 @@ import {coverUV,createGeometry,rendererFor,viewMatrix,cssOrientation} from './sc
 import {updateGraphicsNotice} from './graphics-view.js';
 import {paintArenaWorld} from './arena-world-models.js';
 import {arenaPoint} from './arena-stage.js';
+import {prepareImpactParticles} from './combat-particles.js';
 
 const activeViews=new WeakMap();
 export function arenaWorldView(field){return activeViews.get(field)}
@@ -83,6 +84,7 @@ export function createArenaViewport(){
   if(field===host)return;
   detach();if(!host||!renderer)return;
   field=host;world=field.querySelector('.arena-world');if(!world){detach();return}
+  if(!reduced)prepareImpactParticles();
   field.prepend(canvas,graphicsNotice);updateGraphicsNotice(graphicsNotice,renderer.graphicsState);
   activeViews.set(field,{setEffect(draw){visual=draw}});
   tint=getComputedStyle(field.closest('.live-field')).getPropertyValue('--arena').trim()||'#79d7ec';

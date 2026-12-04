@@ -156,6 +156,7 @@
  font:800 clamp(17px,2.5dvh,24px)/1 var(--game-font);text-shadow:0 2px #070b20
 }
 .combat-depth{z-index:11}
+.combat-contact{z-index:12}
 .arena-view.cinematic-active::after{
  content:"";position:absolute;inset:0;pointer-events:none;z-index:9;
  background:radial-gradient(ellipse at 50% 44%,transparent 24%,#08091148 66%,#070813b3),

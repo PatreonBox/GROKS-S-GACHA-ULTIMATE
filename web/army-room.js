@@ -62,8 +62,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const action=(key,text,primary=false)=>'<button type="button" class="'+(primary?'bt-primary':'outline')+'" data-army-act="'+key+'">'+text+'</button>';
  function markup(){
   const skies=Object.entries(armyBackdrops).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
-  return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div>'+
-  '<button type="button" class="iconbtn" data-army-act="sound" aria-label="Battle audio"></button></div>'+
+  return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div></div>'+
   '<div data-army-mode-links></div>'+
   '<section class="army-trilogy" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
   '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">Trilogies</button><button type="button" class="outline" data-army-act="skirmish">Skirmish</button></div></div>'+
@@ -101,11 +100,6 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<div class="army-roster" data-army-roster></div></div></div>'+
   '<div class="army-stats" data-army-stats hidden><div class="army-panel-head"><h2>Field report</h2></div><div data-army-standing></div></div></aside></div>'+
   armySeriesPickerMarkup;
- }
- function speaker(){
-  const button=root.querySelector('[data-army-act="sound"]');
-  button.title=sound.enabled?'Mute battle audio':'Enable battle audio';
-  button.setAttribute('aria-pressed',String(sound.enabled));button.innerHTML=ico(sound.enabled?'volume':'muted');
  }
  function message(text){
   const feedback=el('feedback');feedback.hidden=!text;feedback.textContent=text;
@@ -686,7 +680,6 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     case 'browse-series':
      if(trilogy&&canChangeChallenge())seriesPicker.show(trilogy,button);
      break;
-    case 'sound':sound.toggle();speaker();break;
     case 'left':case 'right':case 'up':case 'down':case 'reset':case 'zoom-in':case 'zoom-out':cameraAction(button.dataset.armyAct);break;
     case 'start':start();break;
     case 'deployment':
@@ -738,7 +731,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    built=true;
   }
   el('mode-links').innerHTML=battleNavigation('army',playerProgress(getWallet()?.playerXp).level);
-  sound.preload();sound.preloadCombatSupport();speaker();world=createArmyWorld(el('field'),coverSource);
+  sound.preload();sound.preloadCombatSupport();world=createArmyWorld(el('field'),coverSource);
   if(world){
    previous=0;renderAt=-1;frame=requestAnimationFrame(tick);
   }else message('The 3D renderer could not start in this browser.');

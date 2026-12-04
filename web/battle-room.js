@@ -415,7 +415,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const key=screen===lastScreen&&['stage','remix-id','runner'].find(attr=>previous?.hasAttribute('data-'+attr));
   const anchor=key?{selector:'[data-'+key+'="'+CSS.escape(previous.getAttribute('data-'+key))+'"]',top:previous.getBoundingClientRect().top}:null;
   rememberLobby();
-  const heading=live?'':'<div class="bt-heading"><h1>'+gdText(gym?'Training zone':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1>'+mutedBtn()+'</div>'+
+  const heading=live?'':'<div class="bt-heading"><h1>'+gdText(gym?'Training zone':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1></div>'+
    battleNavigation(battleView,playerLevel);
   const content=collectionError&&!loaded?'<p>Your squad could not load. <button class="outline" data-retry-collection>Try again</button></p>':
    !wallet||!loaded?loadingMarkup('Loading your squad…'):gym?training():match?arena(match):lobby();

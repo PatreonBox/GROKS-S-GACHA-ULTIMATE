@@ -1,13 +1,16 @@
+import {makeImpact,paintImpact,prepareImpactParticles} from './combat-particles.js';
+import {schools} from './card-skills.js';
+
 const schoolSprites=new Map(['shatter','lance','siphon','chain','ward','rupture','surge','vortex'].map((name,i)=>[name,i]));
 let atlas;
-import {schools} from './card-skills.js';
 export const combatTraceContact=.62;
 
 // Coordinates are in CSS pixels so impacts stay on the selected card at every viewport size.
 export function combatEffects(field){
+ prepareImpactParticles();
  if(!atlas){atlas=new Image();atlas.src='/assets/battle/school-fx.webp';atlas.decode?.().catch(()=>{})}
- const canvas=document.createElement('canvas');canvas.className='combat-fx';canvas.setAttribute('aria-hidden','true');field.append(canvas);
- const ctx=canvas.getContext('2d');let traces=[],frame=0,width=0,height=0;
+ const canvas=document.createElement('canvas');canvas.className='combat-fx combat-contact';canvas.setAttribute('aria-hidden','true');field.append(canvas);
+ const ctx=canvas.getContext('2d');let traces=[],impacts=[],frame=0,width=0,height=0;
  function resize(){
   const rect=field.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
   if(width===rect.width&&height===rect.height)return;width=rect.width;height=rect.height;
@@ -40,7 +43,24 @@ export function combatEffects(field){
   if(q>.52){const burst=(q-.52)/.48;ring(b.x,b.y,4+burst*32*strength,color,Math.max(.6,3*(1-burst)));for(let i=0;i<(t.big?14:8);i++){const ang=i*2.4+t.seed*.03,r=8+burst*(24+(i%3)*7)*strength;line([[b.x+Math.cos(ang)*r,b.y+Math.sin(ang)*r],[b.x+Math.cos(ang)*(r+5),b.y+Math.sin(ang)*(r+5)]],i%2?color:'#fff',2)}}
   ctx.globalAlpha=1;ctx.shadowBlur=0;
  }
- function loop(now){ctx.clearRect(0,0,width,height);traces=traces.filter(t=>now<t.start+t.ms);for(const t of traces)paint(t,now);frame=traces.length?requestAnimationFrame(loop):0}
- function launch(a,b,event,ms){if(!ctx)return;resize();const type=event.school||'ward';traces.push({a,b,type,color:schools[type]?.color||'#a5ffdb',big:event.signature,start:performance.now(),ms,seed:(event.seed||0)%41});if(!frame)frame=requestAnimationFrame(loop)}
- return {launch,stop(){cancelAnimationFrame(frame);traces=[];canvas.remove()}};
+ function loop(now){
+  ctx.clearRect(0,0,width,height);
+  traces=traces.filter(t=>now<t.start+t.ms);impacts=impacts.filter(t=>now<t.start+t.ms);
+  for(const t of traces)paint(t,now);
+  for(const hit of impacts)paintImpact(ctx,hit,now);
+  frame=traces.length||impacts.length?requestAnimationFrame(loop):0;
+ }
+ function schedule(){resize();if(!frame)frame=requestAnimationFrame(loop)}
+ function launch(a,b,event,ms){
+  if(!ctx)return;
+  const type=event.school||'ward';
+  traces.push({a,b,type,color:schools[type]?.color||'#a5ffdb',big:event.signature,start:performance.now(),ms,seed:(event.seed||0)%41});
+  schedule();
+ }
+ function impact(point,event,cardWidth,origin){
+  if(!ctx)return;
+  if(impacts.length>=12)impacts.shift();
+  impacts.push(makeImpact(point,event,cardWidth,origin));schedule();
+ }
+ return {launch,impact,stop(){cancelAnimationFrame(frame);traces=[];impacts=[];canvas.remove()}};
 }

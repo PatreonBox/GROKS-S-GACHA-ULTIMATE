@@ -112,15 +112,6 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   ],pace(545),'linear');
   a.onfinish=()=>tag.remove();
  }
- function burst(to,kind){
-  if(reduce)return;
-  const c=center(to);
-  for(let i=0;i<(kind==='pulse'?10:6);i++){
-   const bit=particle('hit-bit '+kind,field),angle=(i/(kind==='pulse'?10:6))*Math.PI*2;
-   bit.style.left=c.x+'px';bit.style.top=c.y+'px';
-   motion(bit,[{opacity:1,transform:'translate(0,0) rotate(45deg) scale(.4)'},{offset:.24,opacity:1},{opacity:0,transform:'translate('+Math.cos(angle)*39+'px,'+Math.sin(angle)*32+'px) rotate(150deg) scale(.6)'}],pace(300));
-  }
- }
  function hp(el,value,max){
   el.style.setProperty('--hp',Math.max(0,100*value/max)+'%');el.querySelector('[data-vital]').textContent=stat(value)+' / '+stat(max);
  }
@@ -147,7 +138,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const pop=particle('damage-tag '+(defend?'repair':kind==='execute'?'execution-tag':''),to);
   pop.textContent=kind==='execute'?'FINISHED · −'+amount(damage):defend?(damage?'+'+amount(damage)+' HP':'GUARD'):
    evt.evasion?(damage?'DODGE · −'+amount(damage):'NULLIFIED'):damage?'−'+amount(damage):evt.absorbed?'BLOCK':'MISS';
-  if(!evt.evasion||damage)burst(to,kind);
+  if(damage||evt.absorbed||kind==='guard')effects?.impact(center(to),evt,to.offsetWidth,origin&&center(origin));
   if(defend){if(kind==='heal')react(to,'healed');return}
   const share=damage/u.maxHp,blocked=!damage&&evt.absorbed>0;
   if(evt.riposte&&origin){react(origin,'riposte');pop.classList.add('riposte-tag')}
@@ -196,7 +187,8 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     tag.textContent=kind==='shield'?'+'+amount(evt.amount)+' shield':evt.name;
     support(kind,dest,kind==='shield'?'guard':'interrupt');say(kind==='shield'?unitName+' · Barrier':evt.name);
     if(kind==='interrupt')react(dest,'interrupt');
-    if(!reduce)effects?.launch(center(dest),center(dest),{school:kind==='shield'?'ward':'shatter',signature:false},pace(210));
+    if(kind==='shield')effects?.impact(center(dest),evt,dest.offsetWidth);
+    else effects?.launch(center(dest),center(dest),{school:'shatter',signature:false},pace(210));
    });offset+=pace(reduce?55:kind==='status'?72:115);continue;
   }
   if(kind==='injury'||kind==='knockout'){
@@ -213,6 +205,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     if(kind==='knockout')onBounty?.(index,dest);
     say(kind==='knockout'&&evt.sourceName?evt.sourceName+' defeated '+unitName:unitName+(kind==='knockout'?' defeated':' entered recovery'));
     react(dest,'knockdown');
+    if(kind==='knockout')effects?.impact(center(dest),evt,dest.offsetWidth);
     if(!reduce){
      const impact=impacts.get(dest)||impactImpulse(null,arenaPoint(dest,world),dest.offsetWidth,side,1,true,false);
      motion(dest,tumbleFrames(impact,rest),pace(590));

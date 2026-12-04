@@ -162,6 +162,14 @@ dialog.chest-reveal{
 .chest-fallback-box b::before{
  content:"";position:absolute;inset:36%;border-radius:50%;background:var(--chest-accent);box-shadow:0 0 17px var(--chest-accent);
 }
+.chest-reveal[data-tier="pro"] .chest-fallback-box{
+ width:clamp(190px,min(71vw,56vh),460px);aspect-ratio:1;border:0;border-radius:0;box-shadow:none;
+ background:transparent url('/assets/models/pro-chest-opening.webp') no-repeat 0 0 / 300% 300%;
+ filter:drop-shadow(0 15px 19px #050611b3)
+}
+.chest-reveal[data-tier="pro"] .chest-fallback-box :is(i,b){display:none}
+.chest-reveal[data-tier="pro"] .chest-fallback-key{left:40%;top:63%}
+.chest-reveal[data-tier="pro"][data-still] .chest-fallback-box{background-position:100% 100%}
 .chest-fallback-key{
  --chest-key-image:url('/assets/ui/demon-key.svg');
  position:absolute;left:50%;top:39%;width:clamp(68px,14vw,142px);aspect-ratio:406/243;

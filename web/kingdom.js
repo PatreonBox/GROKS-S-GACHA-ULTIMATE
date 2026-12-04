@@ -942,7 +942,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<div class="kingdom-hover" aria-hidden="true" hidden></div>'+
    '<div class="kingdom-controls"><span id="kingdomControls">Drag to orbit · WASD to move · Scroll or pinch to zoom</span><div role="group" aria-label="Camera controls">'+
    cameraButton('pan','pan','Pan camera')+cameraButton('out','zoomOut','Zoom out')+cameraButton('in','zoomIn','Zoom in')+
-   cameraButton('reset','aim','Reset camera')+cameraButton('ambient','volume','Kingdom ambience')+'</div></div>'+
+   cameraButton('reset','aim','Reset camera')+'</div></div>'+
    '<section class="kingdom-inspector" aria-label="Inspect your plot"><div class="kingdom-objects">'+
    '<select aria-label="Select a Kingdom object" data-plot-objects></select>'+
    '<button class="outline" type="button" data-inspector-toggle aria-expanded="false" aria-controls="kingdomObjectDetail">Details</button></div>'+
@@ -1019,7 +1019,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    productionLabels:get('.kingdom-full-labels'),controls:get('.kingdom-controls'),instructions:get('#kingdomControls'),
    towerProgress:get('[data-tower-progress]'),towerCountdown:get('[data-tower-countdown]'),towerMeter:get('[data-tower-progress] progress'),
    daylight:get('.kingdom-daylight'),daylightName:get('[data-daylight-name]'),daylightTime:get('.kingdom-daylight time'),
-   ambient:get('[data-camera="ambient"]'),guestHint:get('[data-guest-hint]'),residents:get('[data-residents]'),
+   guestHint:get('[data-guest-hint]'),residents:get('[data-residents]'),
    welcome:get('.kingdom-arrival'),welcomeIcon:get('.kingdom-arrival img'),welcomeName:get('.kingdom-arrival strong'),
    manage:get('[data-manage-building]'),move:get('[data-move-building]'),store:get('[data-store-building]'),clearTree:get('[data-clear-tree]'),
    storage:get('[data-build-storage]'),storageCount:get('[data-storage-count]'),suggestions:get('[data-suggestions]'),
@@ -1056,7 +1056,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   };
   room=createRoomControls(root,{getState:()=>({wallet,plot,world,cube,visitors,discoveries}),applyWallet,select,clock,sound});
   ui.objects.addEventListener('change',()=>select(ui.objects.value));
-  ambience=kingdomAmbience(sound,ui.canvas);ui.ambient.setAttribute('aria-pressed',String(!ambience.muted));
+  ambience=kingdomAmbience(sound,ui.canvas);
   const buildMenu=ui.buildDialog;
   buildMenu.addEventListener('close',()=>{
    if(ui?.buildDialog===buildMenu&&!buildMenu.open)world?.setBuildingPreview(null);
@@ -1106,10 +1106,6 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(button===ui.store){editPlot('kingdom.building.store',buildingFor(selection)?.id);return}
    if(button===ui.clearTree){editPlot('kingdom.tree.clear',treeFor(selection)?.id);return}
    if(button.hasAttribute('data-skip-construction')){finishBuildingNow(button.dataset.object);return}
-   if(button===ui.ambient){
-    ambience.toggle();ui.ambient.setAttribute('aria-pressed',String(!ambience.muted));
-    ui.ambient.innerHTML=ico(ambience.muted?'muted':'volume');return;
-   }
    if(button.dataset.upgradeObject){improveBuilding(button.dataset.upgradeObject);return}
    if(button===ui.landUpgrade){expand();return}
    if(button===ui.collectMana||button===ui.collectGems){

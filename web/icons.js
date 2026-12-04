@@ -47,7 +47,6 @@ const paths={
  battle:'<path d="m3 3 3 .6 13 13-2.4 2.4-13-13zM14.5 19l5-5m-1.4 4.1 3 3M21 3l-3 .6-4.5 4.5 2.4 2.4 4.5-4.5zM8 14.5l-3 3 1.5 1.5 3-3M4 15l5 5m-3.8-2.1-3 3"/>',
  volume:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/>',
  muted:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
- bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
  pack:'<path d="m5 3 2 1 2-1 3 1 3-1 2 1 2-1v18l-2-1-2 1-3-1-3 1-2-1-2 1zM6 7h12m-6 2 3 3-3 3-3-3z"/>',
  mine:'<path d="m4 20 10-11m-7-5c5-1 10 2 13 8l-7-4-5-1z"/>',
  board:'<path d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/>',
@@ -60,10 +59,7 @@ const paths={
  play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M9 5v14m6-14v14"/>',
  crown:'<path d="m3 7 5 4 4-7 4 7 5-4-2 11H5zM6 21h12"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/>',
  database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v13c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
- filter:'<path d="M3 6h18M6 12h12M10 18h4"/>',sort:'<path d="M3 6h11M3 11h8M3 16h5m9-12v16m-4-4 4 4 4-4"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
- downloads:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
- likes:'<path d="M3 10h4v11H3zM8 11l5-8c2 0 3 1 2 4l-.6 3h5c1.6 0 2 1 1.7 2l-1.4 7c-.2 1.3-1 2-2.3 2H8z"/>',
  x:'<path d="m5 5 14 14m0-14L5 19"/>',copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H3V3h13v2"/>',external:'<path d="M14 4h6v6m0-6-10 10M9 5H4v15h15v-6"/>',check:'<path d="m4 12 5 5L20 6"/>'
 };
 export function ratingIcon(platformer=false){
@@ -76,6 +72,8 @@ export function ratingLabel(value,platformer=false){
  return '<span class="gd-rating" aria-label="'+label+'" title="'+label+'">'+count+' '+ratingIcon(platformer)+'</span>';
 }
 const uiArt={
+ menu:'menu-list',leaderboard:'level-leaderboard',savedFolder:'saved-folder',bell:'notification-bell',
+ filter:'filter',sort:'sort',likes:'likes',downloads:'downloads',
  battleMode:'battle-sword',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
  paintbrush:'paint-palette',search:'search',skull:'skull',info:'info',crown:'crown',players:'players',
  volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',

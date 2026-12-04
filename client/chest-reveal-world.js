@@ -32,6 +32,21 @@ const hints={
 };
 const palettes=(tier,rarity)=>({colors:selectTier[tier]||selectTier.standard,hint:hints[rarity]||hints.common});
 
+let proTemplate,proRequest;
+export function prepareProChestModel(){
+ if(!proRequest){
+  proRequest=import('three/addons/loaders/GLTFLoader.js').then(async({GLTFLoader})=>{
+   const {scene}=await new GLTFLoader().loadAsync('/assets/models/pro-chest.json');
+   if(!scene.getObjectByName('ChestLid')||!scene.getObjectByName('ChestBase'))throw Error('Missing chest rig');
+   scene.traverse(object=>{
+    if(object.isMesh){object.castShadow=true;object.receiveShadow=true}
+   });
+   proTemplate=scene;
+  }).catch(error=>{proRequest=null;throw error});
+ }
+ return proRequest;
+}
+
 function flatMaterial(color,options={}){
  return new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.12,...options});
 }
@@ -177,6 +192,7 @@ function chestModel(parent,style,tier){
   handle.rotation.y=pi/2;
  }
  const hinge=group(rig,0,1.10,-.79);
+ hinge.name='ChestLid';
  const roof=box(hinge,[2.77,.15,1.70],wood,0,.062,.79,.045);
  roof.castShadow=true;
  for(let i=0;i<7;i++){
@@ -349,13 +365,20 @@ function disposeScene(scene){
  scene.traverse(o=>{
   if(o.isInstancedMesh)o.dispose();
   if(o.geometry)objects.add(o.geometry);
-  if(o.material)objects.add(o.material);
+  if(o.material)for(const material of Array.isArray(o.material)?o.material:[o.material]){
+   objects.add(material);
+   for(const texture of [material.map,material.normalMap,material.metalnessMap,material.roughnessMap]){
+    if(texture)objects.add(texture);
+   }
+  }
   if(o.shadow)objects.add(o.shadow);
  });
  objects.forEach(item=>item.dispose());
 }
 
 export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
+ const usePro=tier==='pro';
+ if(usePro&&!proTemplate)return null;
  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
  if(!context)return null;
  const renderer=new THREE.WebGLRenderer({canvas,context,alpha:true});
@@ -367,24 +390,30 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
  const room=makeRoom(rig,colors,cave),hall=cave?makeRoom(rig,colors,false):null;
  const caveFloor=cave?-4.4:0;
  room.position.y=caveFloor;
- const color=colors.body;
- const accents={
-  frame:flatMaterial(colors.plate,{metalness:.39,roughness:.32}),
-  edge:flatMaterial(colors.edge,{metalness:.29,roughness:.43}),
-  trim:flatMaterial(colors.edge,{metalness:.24,roughness:.39}),
-  bright:flatMaterial('#eaffff',{metalness:.26,roughness:.31}),
-  dark:flatMaterial('#182132',{roughness:.65}),
-  iris:new THREE.MeshBasicMaterial({color:colors.iris,toneMapped:false}),
-  body:flatMaterial(color,{roughness:.52}),wood:flatMaterial(colors.grain,{roughness:.67}),lining:flatMaterial(empty,{roughness:.70})
- };
- const chest=chestModel(rig,accents,tier);
- batchModels(chest.rig);
- const hingeIndex=chest.rig.children.indexOf(chest.hinge);
+ let chest;
+ if(usePro){
+  const model=proTemplate.clone(true);
+  rig.add(model);
+  chest={rig:model,hinge:model.getObjectByName('ChestLid')};
+  canvas.dataset.chestModel='meshy-pro';
+ }else{
+  const accents={
+   frame:flatMaterial(colors.plate,{metalness:.39,roughness:.32}),
+   edge:flatMaterial(colors.edge,{metalness:.29,roughness:.43}),
+   trim:flatMaterial(colors.edge,{metalness:.24,roughness:.39}),
+   bright:flatMaterial('#eaffff',{metalness:.26,roughness:.31}),
+   dark:flatMaterial('#182132',{roughness:.65}),
+   iris:new THREE.MeshBasicMaterial({color:colors.iris,toneMapped:false}),
+   body:flatMaterial(colors.body,{roughness:.52}),wood:flatMaterial(colors.grain,{roughness:.67}),lining:flatMaterial(empty,{roughness:.70})
+  };
+  chest=chestModel(rig,accents,tier);
+  batchModels(chest.rig);
+ }
  const three=chestCount>2;
  const formation=[{...chest,x:chestCount===2?-1.28:0,z:0,size:chestCount>1?.84:1}];
  for(const x of three?[-2.25,2.25]:chestCount===2?[1.28]:[]){
   const copy=chest.rig.clone();
-  rig.add(copy);formation.push({rig:copy,hinge:copy.children[hingeIndex],x,z:three?-.75:0,size:three?.72:.84});
+  rig.add(copy);formation.push({rig:copy,hinge:copy.getObjectByName('ChestLid'),x,z:three?-.75:0,size:three?.72:.84});
  }
  const keyColor=new THREE.Color(chestKeyColor(tier,rarity));
  const keyParts={
@@ -451,7 +480,7 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
    caseRig.rotation.set((1-fall)*.24*Math.sin(base*5)+bump*.038,-.32+x*.16-(1-fall)*.42+shaking*.058*Math.sin(t*31),
     (shaking*.065*Math.cos(t*35)+bump*.048));
    caseRig.scale.set(size,size*(1-impact*.055-secondImpact*.021),size);
-   hinge.rotation.x=-1.93*lid-impact*.027-secondImpact*.016;
+   hinge.rotation.x=(usePro?-1.4:-1.93)*lid-impact*.027-secondImpact*.016;
   }
   key.visible=opacity>.001;
   const approach=1-flight;
@@ -460,13 +489,14 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
   key.quaternion.setFromEuler(bearing).multiply(spin);
   key.scale.setScalar(.84+.16*opacity);
   // Move the tip to the socket and rotate around it while the key is seated.
-  key.position.set(approach*2.96-arc*.31+withdraw*1.15,.742+approach*1.80+arc*.72+withdraw*.83,
-   1.11+(1-seat)*.38+approach*1.62+arc*.41+withdraw*1.68);
+  key.position.set(approach*2.96-arc*.31+withdraw*1.15,(usePro?1.18:.742)+approach*1.80+arc*.72+withdraw*.83,
+   (usePro?.97:1.11)+(1-seat)*.38+approach*1.62+arc*.41+withdraw*1.68);
   key.position.sub(rotatedTip.copy(keyTip).multiplyScalar(key.scale.x).applyQuaternion(key.quaternion));
   if(key.visible)for(const {finish,gray,target} of keyFinishes)finish.color.copy(gray).lerp(target,charge);
   const cameraWide=Math.min(1,view.aspect)/.9;
   const minimumDistance=chestCount>1?((three?2.25:1.28)*spread+1.38)/(Math.tan(39*pi/360)*Math.max(.28,view.aspect)):0;
-  const distance=Math.max(8.1+Math.max(0,1-cameraWide)*4.35,minimumDistance);
+  const proFit=usePro?1.86/(Math.tan(view.fov*pi/360)*view.aspect)+1.05:0;
+  const distance=Math.max(8.1+Math.max(0,1-cameraWide)*4.35,minimumDistance,proFit);
   const gallery=phase==='cards'?1:phase==='dealing'?smooth(fraction(t,open,open+.65)):0;
   rig.position.y=-caveFloor*smooth(fraction(descend,.09,.93));
   room.visible=!cave||descend>=.45;
@@ -502,7 +532,7 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
  }
  return {draw,getCardOrigin:(index=0)=>cardOrigins[index%formation.length],dispose(){
   if(disposed)return;
-  disposed=true;disposeScene(scene);renderer.dispose();
+  disposed=true;delete canvas.dataset.chestModel;disposeScene(scene);renderer.dispose();
   if(!context.isContextLost())renderer.forceContextLoss();
  }};
 }
