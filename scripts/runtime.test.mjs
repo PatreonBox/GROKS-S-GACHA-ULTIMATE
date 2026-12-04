@@ -9,6 +9,8 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {createDiscordAuth,officialGuildId} from '../server/discord.mjs';
+import {createRoleLookup} from '../server/discord-roles.mjs';
+import {profileRoles} from '../web/profile-roles.js';
 import {privateTesters} from '../server/private-testers.mjs';
 import {audioPercent,musicVolume,onAudioLevels,setAudioPercent} from '../web/audio-levels.js';
 import {createBugReports} from '../server/bug-reports.mjs';
@@ -951,6 +953,29 @@ test('the official Discord membership grants 15 keys once and adds an unread not
   assert.equal(afterLogin.wallet.demonKeys,45);
   assert.deepEqual(afterLogin.keyBonus,{keys:15});
  }finally{sqlite.close();}
+});
+
+test('profile badges use verified guild roles and refresh after role changes',async()=>{
+ const id='1580000000000000000',owner='1580000000000000001',role='1580000000000000002';
+ let time=0,count=0,assigned=[role],fail=false;
+ const roles=createRoleLookup({token:'test',guildId:officialGuildId,ownerId:owner},async(url,options)=>{
+  assert.equal(options.headers.Authorization,'Bot test');
+  if(url.endsWith(officialGuildId))return Response.json({owner_id:owner,roles:[{id:role,name:'✨ Trial Moderator'}]});
+  count++;
+  if(fail)return new Response(null,{status:503});
+  return Response.json({user:{id:url.split('/').at(-1)},roles:assigned,premium_since:null});
+ },()=>time);
+ const [first,same]=await Promise.all([roles(id),roles(id)]);
+ assert.deepEqual(first,{badges:['trial-mod']});assert.deepEqual(same,first);assert.equal(count,1);
+ assert.match(profileRoles(first),/roles\/trial-mod.webp/);
+ assert.deepEqual((await roles(owner)).badges,['owner','server-owner','trial-mod']);
+ time+=300_001;assigned=[];
+ assert.deepEqual(await roles(id),{badges:[]});
+ assert.match(profileRoles(await roles(id)),/players.webp/);
+ time+=300_001;fail=true;
+ assert.deepEqual(await roles(id),{badges:[],unavailable:true});
+ assert.deepEqual(await roles(owner),{badges:['owner'],unavailable:true});
+ assert.doesNotMatch(profileRoles({badges:['"><script>']}),/<script>/);
 });
 
 test('Discord membership ignores Bug Hunter roles and preserves historical badges and balances',async()=>{

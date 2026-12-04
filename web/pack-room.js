@@ -61,7 +61,7 @@ const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
 const colors=p=>'--foil:'+p.color+';--ink:'+p.dark;
 const setText=(sel,text)=>{const el=byId(sel);if(el)el.textContent=text};
 const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','pack'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box']];
-const tabArt={collection:'/assets/ui/my-cards-backpack.webp',index:'/assets/ui/card-index-book.webp'};
+const tabArt={banners:'/assets/faces/demon-hard.webp',collection:'/assets/ui/my-cards-backpack.webp',index:'/assets/ui/card-index-book.webp'};
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
 const visiblePackLimit=10;
@@ -146,6 +146,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(Number.isFinite(w.kingdomClock))serverClockOffset=w.kingdomClock-Date.now();
   playerLevel=playerProgress(w.playerXp).level;
   if(first||previousLevel!==playerLevel){
+   if(locked('bulk')&&quantity==='max')quantity=1;
+   if(view==='shop'&&byId('buyPack')&&(previousLevel<featureLevel('bulk'))!==locked('bulk'))shop();
    paintNavLocks();
    markKingdomNav();
    setLevelLock(byId('walletLink'),featureLevel('mine'),playerLevel);
@@ -366,7 +368,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     ' style="'+colors(p)+'"><img src="'+packArt(p)+'" alt=""><span><strong>'+p.name+'</strong><small>'+coin+number(p.price)+'</small></span>'+
     (needed?lockBadge(needed,playerLevel<needed):'')+'</button>';
   }).join('');
-  const quantityButtons=[1,10,'max'].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
+  const quantityButtons=[1,10,...(locked('bulk')?[]:['max'])].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
   byId('arcBody').innerHTML='<div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
    '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile"></div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
    '<div class="pack-info"><h2>'+gdText(pack.name+' Gacha')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('spark')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+holoPercent+'% Holo · '+antimatterPercent+'% Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
@@ -640,8 +642,20 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   setText('ownedTotal',number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
   byId('binderResults').innerHTML=sorted.length?'<div class="card-gallery">'+sorted.slice(collectionPage*24,collectionPage*24+24).map(c=>card(c.row,{copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null})).join('')+'</div>'+(max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':''):'<div class="empty"><strong>'+(cards.length?'No matching cards':'Your collection is empty')+'</strong><p>'+(cards.length?'Try another name or difficulty.':'Open a pack to collect your first level cards.')+'</p>'+(!cards.length?'<a class="primary" href="#gacha">Browse packs</a>':'')+'</div>';
  }
+ let discoveryOpening;
+ function discover(items){
+  const opening=discoveryOpening;
+  if(!opening)return;
+  const fresh=items.filter(item=>item.fresh&&!opening.seen.has(item.drawIndex));
+  if(!fresh.length)return;
+  for(const item of fresh)opening.seen.add(item.drawIndex);
+  sound.playGameReady('magicDing',{level:.64},()=>discoveryOpening===opening&&
+   Boolean(chestRun?.pull.id===opening.id||run?.id===opening.id||view==='results'&&wallet?.lastPull?.id===opening.id));
+ }
  function begin(pending){
   if(!pending)return;
+  if(discoveryOpening?.id!==pending.id)discoveryOpening={id:pending.id,seen:new Set()};
+  if(pending.newIds?.length)sound.prepareGame('magicDing');
   sound.prepareCardFaces(pending.rows.map(row=>row[6]),[
    ...(pending.holos?.length?['holo']:[]),...(pending.antimatters?.length?['antimatter']:[])
   ]);
@@ -730,11 +744,13 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function pullCards(pull,packIndex=null){return orderedPull(pull,packIndex,rankedPool)}
  function landPull(item,index,pan){
+  discover([item]);
   sound.land(item.row[6],item.tier,index,pan,item.bonus,item.row[10],item.difficultyPercent,item.row[0],item.finish);
  }
  function landBatch(items){
   const rarest=items[0];
   if(!rarest)return;
+  discover(items);
   const finish=items.reduce((best,item)=>finishOrder[item.finish]>finishOrder[best]?item.finish:best,'standard');
   sound.playBatchReveal(rarest.row[6],rarest.tier,rarest.row[10],finish);
  }
@@ -756,7 +772,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(!tier)return null;
   activeRare?.scene.close();sound.stop();
   const scene=playRareReveal({
-   tier,levelId:item.row[0],difficulty:item.row[6],finish:item.finish,source,
+   tier,levelId:item.row[0],difficulty:item.row[6],finish:item.finish,source,onReveal:replay?undefined:()=>discover([item]),
    cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
    title:item.row[1],odds:oneIn(item.percent),oddsLabel:rarityLabel(item),sound,toggleSound,observeArt,skipAll
   });
@@ -811,7 +827,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    '<button class="outline" data-rare-replay>'+ico('spark')+' Replay rare reveal</button></div>'+replaySound:replaySound;
   body.innerHTML=(historyEntry?'<div class="history-result-top"><a class="outline" href="#gacha/history">'+ico('left')+' Back to history</a><span>'+historyDate(historyEntry.openedAt)+'</span></div>':'')+
    '<section class="result-sheet" style="'+colors(p)+'"><div class="result-hero"><div class="result-emblem">'+(banner?demonKeyIcon:'<img src="'+packArt(p)+'" alt="">')+'</div><div><div class="pack-meta">'+openingName+'</div><h1>Opened '+packCount+'</h1><p>Rarest pull <b>'+bestRank+enc(best.row[1])+'</b> · '+enc(best.row[6])+' '+rarityBadge(cardRarity(best.row,best.row[10]||0))+'</p>'+replay+'</div><div class="result-metrics"><b>'+last.rows.length+'</b><span>cards collected</span></div></div>'+
-   '<div class="result-rewards">'+(Array.isArray(last.newIds)?'<strong>'+last.newIds.length+' new levels</strong>':'')+(last.playerXpEarned?'<span>'+ico('spark')+' +'+number(last.playerXpEarned)+' player XP</span>':'')+
+   '<div class="result-rewards">'+(Array.isArray(last.newIds)?'<strong>'+last.newIds.length+' new levels</strong>':'')+(last.playerXpEarned?'<span>'+ico('playerXp')+' +'+number(last.playerXpEarned)+' player XP</span>':'')+
    (last.playerXpCappedPacks?'<span class="capped-pack-xp">'+last.playerXpCappedPacks+' '+plural(last.playerXpCappedPacks)+' over the hourly XP limit</span>':'')+
    (last.gemsEarned?'<span>'+gem+' +'+last.gemsEarned+' gems</span>':'')+(last.holos?.length?'<span>'+ico('holo')+' '+last.holos.length+' holo</span>':'')+(last.antimatters?.length?'<span class="antimatter-label">◈ '+last.antimatters.length+' Antimatter</span>':'')+(bonuses?'<span>+'+bonuses+' bonus '+(bonuses===1?'card':'cards')+'</span>':'')+'</div>'+
    (guarantees?'<ul class="result-guarantees" aria-label="Applied pity guarantees">'+guarantees+'</ul>':'')+
@@ -826,8 +842,15 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const pageSize=30,pages=Math.ceil(entries.length/pageSize);
   let page=0;
   function showPage(){
-   grid.innerHTML=entries.slice(page*pageSize,(page+1)*pageSize).map((item,i)=>card(item.row,{index:i,bonus:item.bonus,fresh:item.fresh,
+   const pageCards=entries.slice(page*pageSize,(page+1)*pageSize);
+   grid.innerHTML=pageCards.map((item,i)=>card(item.row,{index:i,bonus:item.bonus,fresh:item.fresh,
     finish:item.finish,serial:item.serial,drawChance:item,historical:Boolean(historyEntry)})).join('');
+   if(!historyEntry&&discoveryOpening?.id===last.id){
+    pageCards.forEach((item,i)=>{
+     if(item.fresh&&!discoveryOpening.seen.has(item.drawIndex))grid.children[i].dataset.discoveryFlash='';
+    });
+    discover(pageCards);
+   }
    if(previous){
     previous.disabled=page===0;next.disabled=page+1===pages;
     previous.nextElementSibling.textContent='Page '+(page+1)+' of '+pages;
@@ -902,6 +925,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     const featured=hand.findIndex(automaticRevealTier);
     const finishQuick=()=>{
      if(!current())return;
+     cards.forEach((el,i)=>{if(i!==featured)el.dataset.foilRevealed=''});
      landBatch(hand.filter((_,i)=>i!==featured));
      finishHand();
     };

@@ -76,7 +76,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   }).join('');
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=pending?
    '<button type="button" class="primary banner-draw" data-banner-action="resume">Resume opening</button>':
-   [1,10,50,...(max>=11&&max<=49?['max']:[])].map(value=>{
+   [1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])].map(value=>{
    const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
    const unavailable=locked||bulk||keys<cost;
     return '<button type="button" class="'+(value===1?'primary':'outline')+' banner-draw" data-banner-quantity="'+value+'" '+(operation||unavailable?'disabled':'')+'>'+

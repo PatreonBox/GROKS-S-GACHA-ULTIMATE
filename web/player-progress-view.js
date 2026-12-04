@@ -49,7 +49,7 @@ function ensureToast(){
  frame.setAttribute('aria-hidden','true');
  if(typeof frame.showPopover==='function')frame.setAttribute('popover','manual');
  frame.hidden=true;
- frame.innerHTML='<b data-xp-level></b><div class="xp-track"><i></i></div><strong data-xp-percent></strong><span class="xp-gain" hidden></span>';
+ frame.innerHTML='<img class="player-xp-mark" src="/assets/ui/player-xp.webp" alt=""><b data-xp-level></b><div class="xp-track"><i></i></div><strong data-xp-percent></strong><span class="xp-gain" hidden></span>';
  document.body.append(frame);
  toast=readBar(frame);
  return toast;

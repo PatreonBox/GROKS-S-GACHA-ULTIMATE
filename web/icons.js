@@ -77,7 +77,8 @@ export function ratingLabel(value,platformer=false){
 }
 const uiArt={
  battleMode:'battle-sword',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
- paintbrush:'paint-palette',search:'search',skull:'skull'
+ paintbrush:'paint-palette',search:'search',skull:'skull',info:'info',crown:'crown',players:'players',
+ playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',settings:'settings'
 };
 export function ico(k){
  if(Object.hasOwn(uiArt,k))return '<img class="gd-ui-icon" src="/assets/ui/'+uiArt[k]+'.webp" alt="" aria-hidden="true">';

@@ -2,7 +2,7 @@ import {seenGuide,markGuide} from './guide-progress.js';
 import {drillSprites} from './drill-sprites.js';
 import {orbSprites} from './combat-arts.js';
 import {arcadeSprites} from './arcade-sprites.js';
-export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-haspopup="dialog"><b aria-hidden="true">?</b><span>How to Play</span></button>';
+export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>How to Play</span></button>';
 export const drillGuideId=kind=>'drill-'+kind+'-1';
 export const remixGuideId=remix=>'remix-'+remix.id;
 

@@ -196,7 +196,8 @@ function indexDemons(){
 }
 const selectOpts=(a)=>a.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');
 function drawTierNav() {
- const starNav=$('starNav');starNav.hidden=playerRanks()||dailyRewardsPage()||section!=='leaderboard'&&!isStarList();
+ const showLists=['leaderboard','stars','demons'].includes(section)&&!playerRanks()&&!dailyRewardsPage();
+ const starNav=$('starNav');starNav.hidden=!showLists;
  if(!starNav.hidden){
   starNav.innerHTML=Object.entries(starTiers).map(([slug,tier])=>{
    const active=isStarList()&&activeTier===slug;
@@ -204,7 +205,7 @@ function drawTierNav() {
    return '<a class="tier-link standard-'+slug+(active?' selected':'')+'" href="#stars/'+slug+'" '+(active?'aria-current="page"':'')+'><img src="/assets/faces/'+slug+'.webp" alt=""><span><strong>'+tier.name+'</strong><small>'+range+' '+(range==='1'?'star':'stars')+'</small><small class="tier-level-count">'+num(discoveryTotals[tier.name])+' levels</small></span></a>';
   }).join('');
  }
- const nav=$('tierNav');nav.hidden=playerRanks()||dailyRewardsPage()||['saved','gacha','battle','kingdom','trading','progression'].includes(section)||isStarList();
+ const nav=$('tierNav');nav.hidden=!showLists;
  if(nav.hidden)return;
  nav.innerHTML=Object.entries(tierNames).map(([slug, label])=>{
   const count=slug==='extreme'&&extremeCount!=null?extremeCount:seed.demonTiers[slug].count,active=section==='demons'&&activeTier===slug;
@@ -222,7 +223,8 @@ function setSection(route){
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
  section=selected.section;activeTier=selected.tier;
  clearTimeout(timer);
- document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===section);if(b.dataset.tab===section)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ const topSection=section==='stars'||section==='demons'?'leaderboard':section;
+ document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===topSection);if(b.dataset.tab===topSection)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const onMenu=isArchiveBoard(),onRewards=dailyRewardsPage();
  $('showcase').hidden=!onMenu;drawTierNav();
  ranks.show(playerRanks()?'full':onMenu?'spotlight':null);

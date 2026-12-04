@@ -15,11 +15,11 @@ export const sectionGuides={
   ['Browse a difficulty','Choose Auto through Insane to see rated levels in that star range.'],
   ['Compare levels','Filter by star rating and switch between downloads, likes, and community difficulty.']
  ]},
- 'demon-lists':{title:'Demon lists',art:'/assets/ui/demon-lists-fire.webp',steps:[
+ 'demon-lists':{title:'Demon lists',art:'/assets/faces/demon-hard.webp',steps:[
   ['Choose a demon tier','Browse Easy through Extreme Demons. Extreme Demons show their AREDL placements.'],
   ['Narrow it down','Search a level or creator. Use the format and sort controls to find the type of level you want.']
  ]},
- 'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-extreme.webp',steps:[
+ 'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-hard.webp',steps:[
   ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Achievement keys from pulls arrive automatically after the opening.'],
   ['Unlock stronger banners','At Level 5, Special costs two keys per draw and lets you feature a level. At Level 20, Pro costs five keys and has twenty times the Legendary-and-higher odds.'],
   ['Check the guarantees','Each banner has separate '+demonPity.legendary+'- and '+demonPity.mythic+'-draw guarantees. Standard starts at Legendary and Mythic, with both rarities rising one step per banner tier.'],
@@ -70,7 +70,7 @@ export const sectionGuides={
   ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors or add a colored glow.'],
   ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Mini Games.']
  ]},
- 'kingdom':{title:'Your Kingdom',art:'/assets/gd-kingdom-castle-icon.png',steps:[
+ 'kingdom':{title:'Your Kingdom',art:'/assets/ui/kingdom-castle.webp',steps:[
   ['Look around','Drag to orbit the plot, use WASD or Pan to move around, and zoom with the scroll wheel, pinch, or the on-screen buttons.'],
    ['Place a building','Open Build Mode to preview a building and check its cost. Choose a clear spot, then press E or Place. Press R to rotate and Q to cancel.'],
    ['Draw a trail','In Build Mode, choose Draw trail and drag across the ground. Save it to replace the existing pavement. Follow trail controls how residents roam.'],
@@ -103,7 +103,7 @@ export const sectionGuides={
   ['Choose a card and drill','Spike Forge raises attack, Saw Slalom trains saws, and Portal Endurance raises durability.'],
   ['Beat your best','Clear obstacles to earn XP and upgrades. Use How to Play inside a drill for its controls and timing.']
  ]},
- 'meme-levels':{title:'Mini Games',art:'/assets/training/portal-cyan.webp',steps:[
+ 'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
   ['Choose a course','Each course has its own cube, wave, or ship controls. Open How to Play in the game to review them.'],
   ['Play Normal or Endless','Clear Normal for the first-clear keys and extra starting charge in its arena. In Endless, stay alive to earn XP and up to 10 Demon Keys per six-hour window.']
  ]},

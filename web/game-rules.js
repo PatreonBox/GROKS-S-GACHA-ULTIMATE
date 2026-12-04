@@ -80,6 +80,7 @@ function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,pre
  requireRule(!wallet.pending,'Finish your current opening first.');
  requireLevel(wallet,packLevels[pack.id],pack.name+' packs');
  if(quantity==='max'){
+  requireLevel(wallet,featureLevel('bulk'),'Open Max');
   const stock=packAvailability(wallet,now).quantity;
   requireRule(stock>0,'Shared pack stock is empty.');
   quantity=Math.min(stock,Math.floor(wallet.coins/pack.price));
@@ -98,7 +99,10 @@ function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mi
  const definition=demonBanners[banner];
  requireLevel(wallet,definition.level,definition.name+' Demon banner');
  initDemonKeys(wallet);
- if(quantity==='max')quantity=maxBannerDraws(wallet,banner);
+ if(quantity==='max'){
+  requireLevel(wallet,featureLevel('bulk'),'Open Max');
+  quantity=maxBannerDraws(wallet,banner);
+ }
  requireRule([1,10,50].includes(quantity)||within(quantity,2,49),'You need more Demon Keys for this draw.');
  if(quantity===50)requireLevel(wallet,featureLevel('bulk'),'50-draw pulls');
  const keyCost=bannerPrice(banner,quantity);

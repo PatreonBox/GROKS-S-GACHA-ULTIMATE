@@ -1067,32 +1067,29 @@ test('Claim All pays each eligible index reward once across categories and the v
  assert.equal(index.get(unknown[0]).indexReward,undefined);
 });
 
-test('one Level Up reveal follows the finished charge and waits for other dialogs',async t=>{
+test('level-up charges on screen, coalesces gains, and reveals controls at impact',async t=>{
  const previous=globalThis.document,played=[];
- let blocked=false,finishCharge,opens=0;
+ let blocked=true,impact,opens=0;
  globalThis.document=Object.assign(new EventTarget(),{hidden:false,body:{dataset:{account:'ready'}},
   documentElement:{dataset:{},toggleAttribute(){}},querySelector:()=>blocked});
- const dialog=Object.assign(new EventTarget(),{dataset:{},showModal(){opens++},querySelector:()=>({focus(){}})});
- const sound={playLevelCharge(name){played.push(name);return new Promise(resolve=>{finishCharge=resolve})}};
+ const next={focus(){this.focused=true}},rewards={};
+ const dialog=Object.assign(new EventTarget(),{dataset:{},focus(){},showModal(){opens++;this.open=true},
+  querySelector:selector=>selector==='.level-rewards'?rewards:next});
+ const sound={playLevelCharge(name){played.push(name);return new Promise(resolve=>{impact=resolve})}};
  const award=(from,to)=>document.dispatchEvent(new CustomEvent('gdlb-level-up',{detail:{from,to}}));
  t.mock.timers.enable({apis:['setTimeout']});
  try{
   setupLevelUps(dialog,sound);
-  award(2,3);
-  t.mock.timers.tick(10000);
+  award(2,3);t.mock.timers.tick(140);
+  assert.equal(opens,0);assert.deepEqual(played,[]);
+  blocked=false;t.mock.timers.tick(140);
+  assert.equal(opens,1);assert.equal(dialog.dataset.phase,'charging');
+  assert.equal(rewards.inert,true);assert.equal(next.disabled,true);
+  award(3,5);assert.match(dialog.innerHTML,/aria-label="Level 5"/);
   assert.deepEqual(played,['unlockGauntlet']);
-  assert.equal(opens,0);
-  award(3,5);
-  blocked=true;
-  finishCharge();
-  await Promise.resolve();
-  t.mock.timers.tick(140);
-  assert.equal(opens,0);
-  blocked=false;
-  t.mock.timers.tick(140);
-  assert.equal(opens,1);
-  assert.match(dialog.innerHTML,/aria-label="Level 5"/);
-  assert.deepEqual(played,['unlockGauntlet']);
+  impact();await Promise.resolve();
+  assert.equal(opens,1);assert.equal(dialog.dataset.phase,'ready');
+  assert.equal(rewards.inert,false);assert.equal(next.disabled,false);assert.equal(next.focused,true);
  }finally{globalThis.document=previous}
 });
 
@@ -3075,7 +3072,10 @@ test('Badge materials follow the stage count and added stages preserve earned mi
 
 test('New badge tracks have distinct art and count only actual multi-mode progress',()=>{
  assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,63);
- for(const badge of achievements.filter(item=>!item.icon))assert.match(ico(badge.symbol),/<(?:path|ellipse|circle|rect) /);
+ for(const badge of achievements.filter(item=>!item.icon)){
+  if(badge.symbol==='crown')assert.match(ico(badge.symbol),/src="\/assets\/ui\/crown\.webp"/);
+  else assert.match(ico(badge.symbol),/<(?:path|ellipse|circle|rect) /);
+ }
  const cards={a:{spike:42,saw:11,endurance:5},b:{spike:1,saw:44,endurance:42}};
  const wallet={luck:21,bonus:11,remixBest:{6508283:100,86407629:100,86084399:100},training:cards,
   mine:{machines:{cursor:8,press:6,mint:4}},kingdom:{houses:[{}],gemMines:[{}],storage:[{kind:'forge'}]}};
@@ -3378,6 +3378,23 @@ test('Demon banner guarantees scale from Legendary and Mythic through Ancient an
  assert.deepEqual(paused.guarantees,[]);
 });
 
+test('Open Max unlocks at level 7 for both packs and partial Demon Key draws',async()=>{
+ const f=fixture(),player=await f.open();
+ const setLevel=level=>f.store(player.id,w=>{w.playerXp=playerXpAt(level);w.coins=100000;w.demonKeys=23});
+ for(const [action,args,count] of [['demon.pull',{banner:'standard',quantity:'max'},23],['pack.buy',{packId:'common',quantity:'max'},99]]){
+  setLevel(6);
+  const blocked=await f.command(player,action,args);
+  assert.equal(blocked.status,400);assert.match((await blocked.json()).error,/Level 7/);
+  assert.equal((await f.wallet(player)).pending,null);
+  setLevel(7);
+  const response=await f.command(player,action,args);
+  assert.equal(response.status,200);
+  const {wallet}=await response.json();
+  assert.equal(wallet.pending.quantity,count);
+  assert.equal((await f.command(player,'pack.advance',{id:wallet.pending.id,opened:count})).status,200);
+ }
+});
+
 test('Demon banner groups, feature gates, key prices and pity are server-proven',async()=>{
  for(const level of [0,5,20,100,1000])for(const luck of [0,25,500,1_000_000]){
   const standard=bannerOdds('standard',level,{luck}),pro=bannerOdds('pro',level,{luck});
@@ -3486,7 +3503,7 @@ test('99 shared packs refill in one online minute or ten offline minutes without
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open(),another=await f.open(),tab=crypto.randomUUID(),otherTab=crypto.randomUUID();
  const balance=10_000_000;
- f.store(player.id,w=>{w.coins=balance;w.playerXp=playerXpAt(packLevels.uncommon);});
+ f.store(player.id,w=>{w.coins=balance;w.playerXp=playerXpAt(featureLevel('bulk'));});
  const buy=(packId,quantity)=>f.command(player,'pack.buy',{packId,quantity,presence:tab});
  async function open(w){
   assert.equal((await f.command(player,'pack.advance',{id:w.pending.id,opened:w.pending.quantity})).status,200);

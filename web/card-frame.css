@@ -345,3 +345,20 @@ img.game-card-stat-icon.sword {
  display:flex; align-items:center; flex-wrap:wrap; gap:.65rem;
  margin:.75rem 0; color:var(--muted); font-size:.9rem;
 }
+
+.game-card-art .finish-labels>.holo-label{
+ display:inline-flex;align-items:center;gap:.18em;padding:.15em .35em;
+ font-size:clamp(10px,9.5cqw,17px);line-height:1.04;white-space:nowrap;
+}
+.game-card .holo-label .gd-ui-icon,.profile-card-finish .gd-ui-icon{width:1.12em;height:1.24em}
+.profile-card-finish:has(.gd-ui-icon){font-size:1rem}
+@media (prefers-reduced-motion:no-preference){
+ .game-card[data-foil-revealed]>.new-sticker,.game-card[data-discovery-flash]>.new-sticker{
+  animation:discovery-glint .82s ease-out both;
+ }
+ @keyframes discovery-glint{
+  0%,100%{filter:brightness(1);scale:1}
+  28%{filter:brightness(1.32) drop-shadow(0 0 3px #dcff79);scale:1.07}
+  64%{filter:brightness(1.04);scale:1.015}
+ }
+}

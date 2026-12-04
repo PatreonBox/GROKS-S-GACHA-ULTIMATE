@@ -44,7 +44,7 @@
 .level-up[open]{animation:level-appear .22s ease-out both}
 .level-up[data-multi="true"]{--level-ink:#e7c6ff;--level-glow:#8c4bd1}
 .level-up[data-milestone="true"]{--level-ink:#ffe895;--level-glow:#b97522}
-.level-up::backdrop{background:#050918db;backdrop-filter:blur(5px)}
+.level-up::backdrop{background:#080b16f4;backdrop-filter:none}
 .level-up-panel{
  position:relative;isolation:isolate;overflow:hidden;padding:24px clamp(13px,4vw,34px) 19px;
  background:radial-gradient(ellipse at 50% 4%,color-mix(in srgb,var(--level-glow) 55%,#15192b),transparent 57%),
@@ -100,3 +100,20 @@
 @media(prefers-reduced-motion:reduce){
  .level-up[open],.level-light,.level-wing,.level-up-emblem,.level-reward{animation:none}
 }
+
+.level-up[data-phase="charging"] .level-up-details{opacity:0}
+.level-up[data-phase="charging"] .level-light{animation:none}
+.level-up-details{position:relative}
+.level-up[data-phase="charging"] .level-up-emblem{animation:level-charge .68s ease-in-out infinite alternate}
+.level-up[data-phase] .level-reward{animation:none}
+.level-up-shine{
+ position:absolute;inset:0;opacity:0;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 24%,#fffee9c2,transparent 66%);
+}
+@keyframes level-charge{from{filter:brightness(.82);scale:.94}to{filter:brightness(1.32);scale:1.05}}
+@media(prefers-reduced-motion:reduce){
+ .level-up[data-phase="charging"] .level-up-emblem{animation:none}
+ .level-up-shine{display:none}
+}
+body:has(#levelUp[open]) #gameMain{visibility:hidden}
+.level-up[open] :is(.level-up-details,.level-up-shine){will-change:opacity}

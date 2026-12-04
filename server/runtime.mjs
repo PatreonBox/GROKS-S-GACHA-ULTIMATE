@@ -7,6 +7,7 @@ import {pipeline} from 'node:stream/promises';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
+import {createRoleLookup} from './discord-roles.mjs';
 import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
 
@@ -28,6 +29,7 @@ if((railway&&publicUrl.protocol!=='https:')||!['http:','https:'].includes(public
 }
 const {DB,sqlite}=openGameDatabase(join(directory,'gd-lvl-battles.sqlite'));
 const adminDiscordId=process.env.GAME_ADMIN_DISCORD_ID||'';
+const discordRoles=createRoleLookup({token:process.env.GAME_DISCORD_ROLE_LOOKUP_TOKEN,guildId:officialGuildId,ownerId:adminDiscordId});
 const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
@@ -140,7 +142,7 @@ const server=http.createServer(async(req,res)=>{
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
   response??=await discord?.handle(request,url)??await worker.fetch(request,{
-   DB,guestOnly:true,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
+   DB,guestOnly:true,discordRoles,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
    ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/pvp'&&url.searchParams.get('view')==='ranks'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit

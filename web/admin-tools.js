@@ -188,7 +188,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  access.querySelector('[data-maintenance-refresh]').addEventListener('click',()=>updateAccess('refresh'));
  const menuButton=document.getElementById('openAdminTools');
  menuButton.addEventListener('click',()=>{
-  menuButton.closest('details').open=false;
+  document.getElementById('playerSettings').close();
   open('players');
  });
  for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.addEventListener('click',()=>{

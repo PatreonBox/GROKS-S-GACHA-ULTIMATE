@@ -1,6 +1,8 @@
+import {gdText} from './gd-text.js';
 import {defaultRevealMinimum,rareTiers,validRevealMinimum} from './rare-reveal-tiers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
 import {audioPercent,onAudioLevels,setAudioPercent} from './audio-levels.js';
+import {profileRoles} from './profile-roles.js';
 import {bugHunterBadge} from './bug-hunter-badge.js';
 
 const numberFormat = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
@@ -10,7 +12,7 @@ export function renderPlayerMenu(signedIn, profile) {
  const menu = document.getElementById('playerMenu');
  if(!menu)return;
  menu.hidden = !signedIn;
- if(!signedIn){menu.open=false;return;}
+ if(!signedIn)return;
  const name = profile?.name || 'Discord profile';
  const handle = profile?.username;
  for(const node of document.querySelectorAll('[data-player-name]'))node.textContent=name;
@@ -26,8 +28,8 @@ export function renderPlayerMenu(signedIn, profile) {
 export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,saveRareReveal}) {
  const menu=document.getElementById('playerMenu');
  if(!menu)return;
- const summary=menu.querySelector('summary');
  const profile=document.getElementById('playerProfile');
+ const roles=profile.querySelector('[data-player-roles]');
  const hunterBadge=profile.querySelector('[data-player-bug-hunter]');
  const stats=document.getElementById('playerStats');
  const collectionProgress=document.getElementById('playerCollectionProgress');
@@ -63,25 +65,16 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   img.addEventListener('load',()=>{img.hidden=false;});
   img.addEventListener('error',()=>{img.hidden=true;});
  }
- document.addEventListener('pointerdown',event=>{
-  if(menu.open&&!menu.contains(event.target))menu.open=false;
- });
- menu.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&menu.open){menu.open=false;summary.focus();}
- });
- window.addEventListener('hashchange',()=>{menu.open=false;});
  for(const dialog of [profile,settings,report]){
   for(const button of dialog.querySelectorAll('[data-close-player-dialog]')){
    button.addEventListener('click',()=>dialog.close());
   }
-  dialog.addEventListener('close',()=>{if(!menu.hidden)summary.focus();});
  }
  globalRank.addEventListener('click',()=>profile.close());
 
  document.getElementById('openPlayerProfile').addEventListener('click',async()=>{
-  menu.open=false;
   stats.hidden=true;
-  hunterBadge.replaceChildren();
+  hunterBadge.replaceChildren();roles.replaceChildren();
   globalRank.hidden=true;
   statsStatus.textContent='Loading your stats…';
   profile.showModal();
@@ -89,6 +82,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   try{
    const values=await loadStats();
    if(request!==statsRequest||!profile.open)return;
+   roles.innerHTML=profileRoles(values.roles);
    if(values.bugHunter)hunterBadge.innerHTML=bugHunterBadge();
    for(const entry of stats.querySelectorAll('[data-player-stat]')){
     const current=numberFormat.format(values[entry.dataset.playerStat]||0);
@@ -108,7 +102,6 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  });
 
  document.getElementById('openPlayerSettings').addEventListener('click',async()=>{
-  menu.open=false;
   for(const control of settingsControls)control.disabled=true;
   settingsStatus.textContent='Loading settings…';
   settings.showModal();
@@ -149,11 +142,10 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  });
 
  document.getElementById('openBugReport').addEventListener('click',()=>{
-  menu.open=false;
   if(submitted){
    form.hidden=false;
    receiptBox.hidden=true;
-   reportTitle.textContent='Report a bug';
+   reportTitle.innerHTML=gdText('Report a bug');
    reference=undefined;
    status.textContent='';
    submitted=false;
@@ -182,7 +174,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    submitted=true;
    form.reset();
    form.hidden=true;
-   reportTitle.textContent='Report received';
+   reportTitle.innerHTML=gdText('Report received');
    receiptBox.hidden=false;
    report.scrollTop=0;
    if(report.open)dismissReceipt.focus({preventScroll:true});

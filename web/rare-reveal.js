@@ -67,7 +67,7 @@ function matchOpeningCard(dialog,source){
  }
 }
 
-export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll}){
+export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal}){
  const effect=rareTiers.indexOf(tier),reduce=reducedMotion()||!Element.prototype.animate;
  const track=rareLevelTrack(levelId),src=track?.src,bed=bedSource(tier);
  const dialog=document.createElement('dialog'),prior=document.activeElement;
@@ -162,6 +162,7 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
   shownAt=performance.now();
   dialog.dataset.revealed='true';button.textContent='Next';announce.textContent=tier.name+' · '+title+' · '+odds;
   deck.querySelector('.level-card')?.setAttribute('data-foil-revealed','');
+  onReveal?.();
   sound.playCardFace(difficulty);sound.playCardFinish(finish);
   playTrack();
  }

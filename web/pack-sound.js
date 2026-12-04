@@ -58,6 +58,7 @@ const gameSamples={gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-
  gachaGood:'/reveal-media/results/good.mp3',gachaOkay:'/reveal-media/results/okay.mp3',
  coin:'/assets/audio/mine-coin.mp3',coinDrop:'/assets/audio/coin-drop.mp3',coinCollect:'/reward-media/coin-collect.mp3',
  keys:'/reveal-media/demon-key-pickup.mp3',gdBonus:'/reward-media/bonus-sound-effect.mp3',
+ magicDing:'/reward-media/magic-ding.mp3',
  unlockGauntlet:'/reward-media/unlockGauntlet.ogg',
  gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',
  portalBloop1:'/assets/audio/floraphonic-bloop-1-184019.mp3',portalBloop2:'/assets/audio/floraphonic-bloop-2-186531.mp3',
@@ -78,6 +79,7 @@ const gameCues={
  gdDemonKey:[[.112,1.388],'extraAccent','keys','keys'],
  gdShards:[[.116,.57],'bonus','mana','shards'],
  gdQuit:[[.27,1.13],'select','quit','gdQuit'],
+ magicDing:[[0,2.87],'extraAccent','discovery','magicDing'],
  unlockGauntlet:[[0,3.912],'victory','unlock','unlockGauntlet'],
  gdUnlocked:[[.198,1.302],'victory','unlock','gdUnlocked'],
  jump:[[.05,.26],'sweep','gameMove'],
@@ -131,7 +133,8 @@ const channels={
  ...Object.fromEntries(Object.keys(memeCues).map(n=>[n,'meme'])),
  attack:'attack',charged:'attack',guard:'attack',enemyHit:'impact',knockout:'bonus',injury:'impact',victory:'reward',loss:'reward',heal:'reward',mineAccent:'coin',luckAccent:'bonus',extraAccent:'bonus'
 };
-const limits={menu:1,pack:1,paper:2,land:2,cardFace:1,cardFoil:1,gachaResult:1,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,mana:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,xp:1,attack:2,impact:2,campaignMove:2,campaignImpact:3,combatSupport:3,combatReaction:1,combatCountdown:1,stinger:1,meme:1,gameMove:2,gamePortal:1,drillLane:1,gameStart:1,gameOutcome:1,levelMusic:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3,merge:1};
+const levelImpact={unlockGauntlet:1.60,levelSingle:.24,levelMulti:.16,levelMilestone:.40};
+const limits={discovery:1,menu:1,pack:1,paper:2,land:2,cardFace:1,cardFoil:1,gachaResult:1,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,mana:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,xp:1,attack:2,impact:2,campaignMove:2,campaignImpact:3,combatSupport:3,combatReaction:1,combatCountdown:1,stinger:1,meme:1,gameMove:2,gamePortal:1,drillLane:1,gameStart:1,gameOutcome:1,levelMusic:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3,merge:1};
 
 export function createPackSound(){
  let enabled=true,ctx=null,master=null,buffer=null,bytes=null,decoding=null,resuming=null;
@@ -236,7 +239,7 @@ export function createPackSound(){
   const bus=['levelMusic','rareMusic','rareBed','chest'].includes(lane)?buses.music:buses.sfx;
   if(stereo){stereo.pan.value=pan;output.connect(stereo);stereo.connect(bus)}
   else output.connect(bus);
-  const voice={source,gain,lane,duck,stopping:false};
+  const voice={source,start,gain,lane,duck,stopping:false};
   voices.add(voice);
   source.onended=()=>{voices.delete(voice);source.disconnect();gain.disconnect();duck?.disconnect();stereo?.disconnect()};
   if(loopLength){source.loop=true;source.loopEnd=loopLength;source.start(start,offset)}
@@ -440,6 +443,7 @@ export function createPackSound(){
   if(!enabled||!ctx||document.hidden||!Object.hasOwn(gameCues,name))return;
   const [clip,fallback,lane,bank='arcade']=gameCues[name];
   const gameBuffer=gameBuffers.get(bank);
+  if(name==='magicDing'&&!gameBuffer)return;
   if(name==='mintTap'){
    const now=performance.now();
    if(now-lastMint<57)return;
@@ -468,7 +472,7 @@ export function createPackSound(){
   if(loading||resuming)Promise.all([loading,resuming]).then(playReady);
   else playReady();
  }
- async function playLevelCharge(name){
+ async function playLevelCharge(name,onStart){
   if(!enabled||document.hidden||!audioPercent('sfx'))return;
   const epoch=audioEpoch,[,fallback,,bank]=gameCues[name];
   let loadTimer;
@@ -483,9 +487,17 @@ export function createPackSound(){
    if(!track)return;
    const clip=sample?[0,sample.duration]:cues[fallback];
    cueSerial++;
-   const {source}=emitClip(track,clip,'level',1,0,.79);
+   const {source,start}=emitClip(track,clip,'level',1,0,.79);
+   // Reveal on the measured impact of each clip; the voice keeps playing its decay.
+   const impact=start+Math.min(clip[1],sample?levelImpact[name]:clip[1]*.32);
    await new Promise(resolve=>{
+    // This silent marker uses the same audio clock as the cue.
+    const marker=ctx.createConstantSource();
+    marker.offset.value=0;
+    marker.connect(buses.sfx);
     const done=()=>{
+     marker.removeEventListener('ended',done);
+     marker.disconnect();
      source.removeEventListener('ended',done);
      ctx.removeEventListener('statechange',interrupted);
      document.removeEventListener('visibilitychange',interrupted);
@@ -501,6 +513,10 @@ export function createPackSound(){
     source.addEventListener('ended',done,{once:true});
     ctx.addEventListener('statechange',interrupted);
     document.addEventListener('visibilitychange',interrupted);
+    marker.addEventListener('ended',done,{once:true});
+    marker.start(start);
+    marker.stop(impact);
+    onStart?.(Math.max(0,impact-ctx.currentTime)*1000);
    });
   }catch{/* Gameplay can continue if the output device or audio file is unavailable. */}
   finally{clearTimeout(loadTimer);}
@@ -628,7 +644,7 @@ export function createPackSound(){
  function listenForUiTaps(){
   const controls='button:not(:disabled),a[href],summary,select:not(:disabled),input[type=checkbox]:not(:disabled),input[type=radio]:not(:disabled)';
   const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,[data-tear],[data-drill-lane-sound]');
-  const rewardBanks=['gdAchievement','keys','gdBonus','coinCollect','shards','gdDeath','expFly','unlockGauntlet','levelSingle','levelMulti','levelMilestone'];
+  const rewardBanks=['magicDing','gdAchievement','keys','gdBonus','coinCollect','shards','gdDeath','expFly','unlockGauntlet','levelSingle','levelMulti','levelMilestone'];
   const primeRewards=()=>{
    for(const bank of rewardBanks)if(!gameBuffers.has(bank))prepareGame(bank);
   };

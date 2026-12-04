@@ -1,4 +1,5 @@
 import {markGuide,seenGuide} from './guide-progress.js';
+import {gdText} from './gd-text.js';
 import {sectionGuides} from './section-guides.js';
 
 export function createSectionGuides(trigger){
@@ -14,7 +15,7 @@ export function createSectionGuides(trigger){
   opened=current;
   opener=button||document.activeElement;
   dialog.innerHTML='<div class="help-header"><img class="help-game-icon" src="'+guide.art+'" alt="">'+
-   '<h2 id="sectionGuideTitle">'+guide.title+'</h2><button type="button" class="help-close" aria-label="Close help">×</button></div>'+
+   '<h2 id="sectionGuideTitle">'+gdText(guide.title)+'</h2><button type="button" class="help-close" aria-label="Close help">×</button></div>'+
    '<ol class="section-guide-steps">'+guide.steps.map(([title,instruction])=>'<li><strong>'+title+'</strong><p>'+instruction+'</p></li>').join('')+'</ol>'+
    '<div class="help-footer"><button type="button" class="guide-primary" autofocus>Got it</button></div>';
   for(const button of dialog.querySelectorAll('button'))button.onclick=()=>dialog.close();

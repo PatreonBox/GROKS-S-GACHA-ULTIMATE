@@ -154,12 +154,13 @@ function canShowProfile(record,saved,adminOwner,testRankingOwners){
  return saved&&!record.banned_at&&!record.leaderboard_excluded&&record.owner!==adminOwner&&!saved.legacyTransfer;
 }
 
-async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners}){
+async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners,discordRoles}){
  const wallet=normalizeWallet(JSON.parse(record.wallet));
- const counts=await collectionCounts(db,record.player_id,collectibleIds);
+ const discordId=record.owner.startsWith('discord:')?record.owner.slice(8):null;
+ const [counts,roles]=await Promise.all([collectionCounts(db,record.player_id,collectibleIds),discordId&&discordRoles?.(discordId)]);
  const privateRank=!testRankingOwners?.includes(record.owner)&&Boolean(admin||record.leaderboard_excluded||wallet.legacyTransfer);
  const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
- return {coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,
+ return {coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
   ...(record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
   power:powerIsCurrent(record)?record.collection_power:collectionPower(await inventory(db,record.player_id),wallet),
@@ -565,7 +566,7 @@ export function gameRoutes(readJson,hasArt){
       if(!shareBestCard)reject('This best card showcase is unavailable.',404);
       return json({bestCard:bestCardShowcase(await inventory(db,target),saved)});
      }
-     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player});
+     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player,discordRoles:env.discordRoles});
      return json({player,stats,showcases:{kingdom:shareKingdom,bestCard:shareBestCard&&stats.copies>0}});
     }
     return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading',env.testRankingOwners,env.pendingTestInvites);
@@ -617,7 +618,7 @@ export function gameRoutes(readJson,hasArt){
     opening:url.searchParams.get('opening'),before:url.searchParams.get('before'),source:url.searchParams.get('source')
    })});
    if(view==='profile')return json({profile:await profileStats(db,record,await getCollectibleIds(),{
-    adminOwner,discordOnly:requiresSignIn,admin,testRankingOwners:env.testRankingOwners,rankHidden:env.playerLeaderboardHidden&&!env.testRankingOwners
+    adminOwner,discordOnly:requiresSignIn,admin,discordRoles:env.discordRoles,testRankingOwners:env.testRankingOwners,rankHidden:env.playerLeaderboardHidden&&!env.testRankingOwners
    })});
    reject('Unknown save view.');
   }catch(error){

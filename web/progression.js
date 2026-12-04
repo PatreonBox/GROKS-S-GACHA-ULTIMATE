@@ -45,7 +45,7 @@ function cubeReward(cube,wallet){
  return '<span class="achievement-cube-reward">'+art+' <span>'+cube.name+'</span></span>';
 }
 function rewards(stage,wallet){
- return '<span class="achievement-rewards"><b>+'+number.format(stage.xp)+' XP</b><span>'+boostLabel(stage.boost)+'</span>'+
+ return '<span class="achievement-rewards"><b>'+ico('playerXp')+' +'+number.format(stage.xp)+' XP</b><span>'+boostLabel(stage.boost)+'</span>'+
   keyReward(stage.keys)+gemReward(stage.gems)+cubeReward(cubeRewardForAchievement(stage.id),wallet)+'</span>';
 }
 function keyReward(keys){
@@ -250,7 +250,7 @@ export function createProgression(root){
   const xp=playerProgress(wallet.playerXp),future=nextUnlocks(xp.level);
   const recent=done.toSorted((a,b)=>earned[b.id]-earned[a.id]).slice(0,3);
   const boosts=achievementBoosts(wallet),boostIcons={mine:'mine',battle:'battle',mana:'spark'};
-  fill(rootPanel,'<div class="progression-overview"><section class="progression-player"><h2>Level '+number.format(xp.level)+'</h2>'+
+  fill(rootPanel,'<div class="progression-overview"><section class="progression-player"><h2>'+ico('playerXp')+' Level '+number.format(xp.level)+'</h2>'+
    '<progress max="'+xp.goal+'" value="'+xp.xp+'" aria-label="Experience toward next level"></progress><p>'+number.format(xp.xp)+' / '+number.format(xp.goal)+' XP to Level '+number.format(xp.level+1)+'</p>'+
    '<p class="drop-access-note">'+dropAccessSummary(xp.level)+'</p>'+
    '<dl><div><dt>Arena wins</dt><dd>'+number.format(progress.battle)+'</dd></div><div><dt>Army trilogies</dt><dd>'+number.format(progress.army)+'</dd></div>'+
@@ -307,7 +307,7 @@ export function setupAchievementBanners(sound,flights){
   const many=unlocked.length>1,label=many?unlocked.length+' achievement stages earned':item?'Achievement stage earned':'Achievement rewards';
   const showing=current={since:performance.now()};
   const boost=item?(many?'Permanent boosts earned':boostLabel(item.boost)):'';
-  const payout='<span class="achievement-rewards">'+(xp?'<b>+'+number.format(xp)+' XP</b>':'')+
+  const payout='<span class="achievement-rewards">'+(xp?'<b>'+ico('playerXp')+' +'+number.format(xp)+' XP</b>':'')+
    (boost?'<span>'+boost+'</span>':'')+keyReward(keys)+gemReward(gems)+'</span>';
   const metal=item?materialFor(item,item):'Platinum';
   const medal=badge(item||{symbol:'demonKey'},metal,true);

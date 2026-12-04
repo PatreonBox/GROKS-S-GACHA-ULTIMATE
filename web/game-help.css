@@ -206,16 +206,7 @@ body[data-account="locked"] .account-credit{display:block}
 .account-tutorial li::marker,.section-guide-steps li::marker{color:#c9b4ff;font-weight:800}
 .account-tutorial li b{color:#edf0ff}
 .account-tutorial li p{margin:3px 0 0;color:#bcb8cf;font-size:14px}
-.site-guide b{
- display:grid;
- place-items:center;
- width:17px;
- aspect-ratio:1;
- border-radius:50%;
- background:#c4a9ff;
- color:#121222;
- font-weight:800;
-}
+.site-guide i,.minigame-help .gd-ui-icon{display:inline-grid;place-items:center;width:1.22em;height:1.22em;object-fit:contain}
 .arena-help{color:#e5d5ff;font-weight:800}
 .section-guide .help-header h2{flex:1}
 .section-guide-steps{display:grid;gap:14px;margin:0;padding:18px 22px 18px 43px}
