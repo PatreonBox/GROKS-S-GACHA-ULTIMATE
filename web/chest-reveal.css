@@ -103,11 +103,6 @@ dialog.chest-reveal{
  transform:translateZ(.75px);box-shadow:0 15px 26px #05091296,inset 0 0 31px #111425;
  transition:filter .2s,box-shadow .2s;
 }
-.chest-card-back .gd-card-back-mark{
- width:80%;gap:clamp(5px,calc(var(--game-card-width) * .055),13px);
- font-size:clamp(.7rem,calc(var(--game-card-width) * .12),1.75rem);
-}
-.chest-card-back .gd-card-back-face{max-width:none}
 .chest-card-back:enabled:hover,.chest-card-back:focus-visible{
  filter:brightness(1.22);box-shadow:0 12px 30px color-mix(in srgb,var(--chest-accent) 33%,#0d1017);
 }

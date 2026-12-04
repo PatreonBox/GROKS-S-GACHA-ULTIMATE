@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {impossibleCategory} from './impossible-cards.js';
 
 export const packArt=pack=>'/assets/packs/'+pack.id+'.png';
@@ -8,8 +9,8 @@ export function cardFace(category){
 }
 export function cardBackMark(category){
  return '<span class="gd-card-back-mark" aria-hidden="true">'+
-  '<img class="gd-card-back-logo" src="/assets/gd-kingdom-castle-icon.png" alt="">'+
-  '<img class="gd-card-back-face" src="'+cardFace(category||'Auto')+'" alt=""><b>GD KINGDOM</b></span>';
+  '<img class="gd-card-back-face" src="'+cardFace(category||'Auto')+'" alt="">'+
+  '<b class="gd-card-back-brand">'+gdText('GD Kingdom')+'</b></span>';
 }
 
 const haloEdges=Array.from({length:16},(_,index)=>{

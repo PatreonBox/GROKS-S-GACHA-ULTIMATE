@@ -2,6 +2,7 @@ import {ico} from './icons.js';
 import {unlockIcon} from './level-lock.js';
 import {levelCue,unlockedBetween} from './level-access.js';
 import {gdText} from './gd-text.js';
+import {playerXpIsAnimating} from './player-progress-view.js';
 
 export function setupLevelUps(dialog,sound){
  let pending,active,timer=0,countFrame=0;
@@ -17,7 +18,7 @@ export function setupLevelUps(dialog,sound){
  function show(){
   timer=0;
   if(!pending||active||document.hidden||document.body.dataset.account!=='ready')return;
-  if(document.querySelector('dialog[open]')){schedule(140);return}
+  if(playerXpIsAnimating()||document.querySelector('dialog[open]')){schedule(140);return}
   const {from,to}=pending;
   pending=null;
   const items=unlockedBetween(from,to);

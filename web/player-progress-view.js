@@ -1,12 +1,46 @@
-import {playerProgress} from './player-progression.js';
+import {playerProgress,playerXpAtLevel} from './player-progression.js';
 
 const format=new Intl.NumberFormat('en-US');
-const percent=ratio=>ratio*100+'%';
-let inline,toast,prior,revision=-1,timer=0,received=0,levelUp=false;
+let inline,toast,sound,target,motion,firstLevel,revision=-1,timer=0,received=0;
+
+export function playerXpTimeline(from,to){
+ const gain=to.total-from.total;
+ const duration=Math.min(2450,620+215*Math.log2(1+gain/12));
+ const crossed=to.level-from.level;
+ const levels=crossed>4?[from.level,from.level+1,to.level-2,to.level-1]:
+  Array.from({length:crossed},(_,i)=>from.level+i);
+ if(!crossed||to.xp>0)levels.push(to.level);
+ const parts=levels.map(level=>{
+  const start=level===from.level?from:playerProgress(playerXpAtLevel(level));
+  const end=level===to.level?to:{...start,xp:start.goal,ratio:1,total:start.total+start.goal-start.xp};
+  const weight=Math.sqrt(Math.max(.10,end.ratio-start.ratio));
+  const hold=level===to.level?0:level===from.level?160:115;
+  return {start,end,weight,hold};
+ });
+ const weight=parts.reduce((sum,part)=>sum+part.weight,0);
+ let elapsed=0;
+ const segments=parts.map(part=>{
+  const fill=duration*part.weight/weight;
+  const segment={start:part.start,end:part.end,at:elapsed,fill};
+  elapsed+=fill+part.hold;
+  return {...segment,until:elapsed,hold:part.hold};
+ });
+ return {segments,duration:elapsed,goal:to};
+}
+
+export function playerXpFrame(timeline,elapsed,animate=true){
+ const step=timeline.segments.find(segment=>elapsed<segment.until);
+ if(!step)return timeline.goal;
+ const t=Math.min(1,Math.max(0,(elapsed-step.at)/step.fill));
+ if(t===1)return step.end;
+ if(!animate)return step.start;
+ const xp=step.start.xp+(step.end.xp-step.start.xp)*(1-(1-t)**1.5);
+ return {...step.start,xp:Math.floor(xp),ratio:xp/step.start.goal,total:step.start.total+Math.floor(xp)-step.start.xp};
+}
 
 function readBar(bar){
- const find=selector=>bar.querySelector(selector),track=find('.xp-track');
- return {bar,track,fill:track.querySelector('i'),level:find('[data-xp-level]'),count:find('[data-xp-percent]'),gain:find('.xp-gain'),animations:[]};
+ const find=selector=>bar.querySelector(selector);
+ return {bar,track:find('.xp-track'),level:find('[data-xp-level]'),count:find('[data-xp-percent]'),gain:find('.xp-gain')};
 }
 function ensureToast(){
  if(toast)return toast;
@@ -21,21 +55,19 @@ function ensureToast(){
  return toast;
 }
 function draw(view,{level,xp,goal,ratio}){
- view.level.textContent='Level '+level;
- view.count.textContent=Math.floor(ratio*100)+'%';
- view.track.style.setProperty('--xp-fill',percent(ratio));
- if(view===inline){
+ const count=Math.floor(ratio*100)+'%';
+ if(view.count.textContent!==count)view.count.textContent=count;
+ view.track.style.setProperty('--xp-fill',ratio*100+'%');
+ view.track.toggleAttribute('data-xp-full',ratio===1);
+ if(view.last?.level!==level)view.level.textContent='Level '+level;
+ if(view===inline&&(view.last?.xp!==xp||view.last?.level!==level)){
   const label=format.format(xp)+' / '+format.format(goal)+' XP to Level '+(level+1);
   view.track.setAttribute('aria-valuemax',goal);
   view.track.setAttribute('aria-valuenow',xp);
   view.track.setAttribute('aria-valuetext',label);
   view.track.title=label;
  }
-}
-function stop(view){
- if(!view)return;
- for(const animation of view.animations)animation.cancel();
- view.animations=[];
+ view.last={level,xp};
 }
 const popoverOpen=frame=>frame.hasAttribute('popover')&&frame.matches(':popover-open');
 function hideToast(){
@@ -44,53 +76,102 @@ function hideToast(){
  toast.bar.hidden=true;
 }
 function dismiss(){
- received=0;levelUp=false;
- clearTimeout(timer);timer=0;
+ received=0;
  if(inline)inline.gain.hidden=true;
  hideToast();
 }
-function flash(view,old,next,animate){
- const start=view.fill.getAnimations().some(animation=>animation.playState==='running')?getComputedStyle(view.fill).width:percent(old.ratio);
- stop(view);draw(view,next);
+function showGain(view){
+ const label='+'+format.format(received)+' XP';
+ if(view.gain.textContent!==label)view.gain.textContent=label;
  view.gain.hidden=false;
- view.gain.textContent='+'+format.format(received)+' XP'+(levelUp?' · Level up!':'');
- if(!animate)return;
- const finish=percent(next.ratio);
- const segments=next.level>old.level?[{width:start,offset:0},{width:'100%',offset:.52},{width:'0%',offset:.53},{width:finish,offset:1}]:
-  [{width:start},{width:finish}];
- view.animations.push(view.fill.animate(segments,{duration:next.level>old.level?680:420,easing:'ease-out'}),
-  view.track.animate([
-   {filter:'brightness(1.85)',boxShadow:'0 0 0 2px #effcff,0 0 18px #4acbfc'},
-   {filter:'brightness(1)',boxShadow:'0 0 0 2px #05060a,inset 0 0 0 1px #050a18'}
-  ],{duration:660,easing:'ease-out'}),
-  view.gain.animate([{opacity:0,transform:'translateY(5px) scale(.91)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'}));
 }
-
-export function renderPlayerProgress(wallet,saveRevision=0){
- if(!wallet){prior=null;revision=-1;dismiss();return}
- if(saveRevision<revision)return;
- revision=saveRevision;
- inline??=readBar(document.getElementById('playerProgress'));
- const next=playerProgress(wallet.playerXp),old=prior;
- prior=next;
- if(next.total===old?.total)return;
- if(!old||next.total<=old.total||document.hidden){
-  if(old&&next.level>old.level)document.dispatchEvent(new CustomEvent('gdlb-level-up',{detail:{from:old.level,to:next.level}}));
-  dismiss();stop(inline);stop(toast);draw(inline,next);return;
- }
- received+=next.total-old.total;
- levelUp||=next.level>old.level;
+function showDetachedBar(value){
  const bounds=inline.bar.getBoundingClientRect();
- const detached=!bounds.height||bounds.top<0||bounds.bottom>innerHeight||document.querySelector('dialog[open]');
- const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
- flash(inline,old,next,animate);
- if(detached){
+ if(!bounds.height||bounds.top<0||bounds.bottom>innerHeight||document.querySelector('dialog[open]')){
   const notice=ensureToast();
   notice.bar.hidden=false;
   if(notice.bar.hasAttribute('popover')&&!popoverOpen(notice.bar))notice.bar.showPopover();
-  flash(notice,old,next,animate);
- }else hideToast();
+  showGain(notice);
+  draw(notice,value);
+ }else if(toast&&!toast.bar.hidden)hideToast();
+}
+function cancelMotion(){
+ if(!motion)return;
+ cancelAnimationFrame(motion.frame);
+ motion.stopSound?.();
+ motion=null;
+}
+function finish(){
+ const from=firstLevel;
+ firstLevel=undefined;
+ draw(inline,target);
+ if(toast&&!toast.bar.hidden)draw(toast,target);
+ if(document.hidden)dismiss();
+ else timer=setTimeout(dismiss,1400);
+ if(from<target.level)document.dispatchEvent(new CustomEvent('gdlb-level-up',{detail:{from,to:target.level}}));
+}
+function animateGain(from,to){
+ const timeline=playerXpTimeline(from,to);
+ const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let start=performance.now(),crossed=0,fullAt;
+ const step={frame:0,stopSound:null};
+ motion=step;
+ step.stopSound=sound?.playXpGain(to.total-from.total,timeline.duration,()=>motion===step);
+ function tick(now){
+  if(motion!==step)return;
+  let elapsed=now-start,full;
+  const segment=timeline.segments[crossed];
+  if(segment?.hold&&elapsed>=segment.at+segment.fill){
+   // Count the hold from the first rendered full frame, even after a long frame.
+   fullAt??=now;
+   if(now-fullAt<segment.hold)full=segment.end;
+   else{
+    elapsed=segment.until;
+    start=now-elapsed;
+    crossed++;
+    fullAt=undefined;
+   }
+  }
+  const value=full||playerXpFrame(timeline,elapsed,animate);
+  showDetachedBar(value);
+  draw(inline,value);
+  if(full||elapsed<timeline.duration){step.frame=requestAnimationFrame(tick);return;}
+  step.stopSound?.();
+  motion=null;
+  if(target.total>to.total)animateGain(to,target);
+  else finish();
+ }
+ step.frame=requestAnimationFrame(tick);
+}
+
+export const playerXpIsAnimating=()=>Boolean(motion);
+export function setupPlayerProgress(audio){
+ sound=audio;
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&motion){cancelMotion();finish();}
+ });
+}
+
+export function renderPlayerProgress(wallet,saveRevision=0){
+ if(!wallet){
+  cancelMotion();
+  target=null;firstLevel=undefined;revision=-1;
+  clearTimeout(timer);dismiss();
+  return;
+ }
+ if(saveRevision<revision)return;
+ revision=saveRevision;
+ inline??=readBar(document.getElementById('playerProgress'));
+ const next=playerProgress(wallet.playerXp),previous=target;
+ if(next.total===previous?.total)return;
+ target=next;
  clearTimeout(timer);
- timer=setTimeout(dismiss,levelUp?2150:1600);
- if(next.level>old.level)document.dispatchEvent(new CustomEvent('gdlb-level-up',{detail:{from:old.level,to:next.level}}));
+ if(!previous||next.total<previous.total){
+  cancelMotion();firstLevel=undefined;dismiss();draw(inline,next);return;
+ }
+ firstLevel??=previous.level;
+ if(document.hidden){cancelMotion();finish();return;}
+ received+=next.total-previous.total;
+ showGain(inline);
+ if(!motion)animateGain(previous,next);
 }

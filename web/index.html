@@ -77,9 +77,17 @@
  <div class="daily-body" data-daily-content></div>
 </section>
 <section id="showcase" aria-label="Rankings">
-<section class="podium top-demons" aria-labelledby="topDemonsTitle">
- <h2 id="topDemonsTitle">Top 5 Extreme Demons</h2>
- <ol id="topDemons"></ol>
+<section class="feature" id="demonFeature" aria-label="Top 5 Extreme Demons" aria-roledescription="carousel">
+ <div class="feature-art" aria-hidden="true"></div>
+ <div class="feature-info" aria-live="polite">
+  <h2 hidden><button type="button" class="feature-name"></button></h2>
+  <div class="feature-meta">Loading levels…</div>
+ </div>
+ <div class="feature-slider" role="group" aria-label="Choose a ranked level" hidden>
+  <button type="button" class="feature-arrow" data-feature-step="-1" aria-label="Previous level"><i data-icon="left"></i></button>
+  <div class="feature-dots"></div>
+  <button type="button" class="feature-arrow" data-feature-step="1" aria-label="Next level"><i data-icon="right"></i></button>
+ </div>
 </section>
 <aside class="podium players-podium"><div class="pod-title"><div class="miniicon"><i data-icon="crown"></i></div><h2>Players</h2></div><div class="podrows" id="podrows">Loading players…</div><a class="podlink" href="#leaderboard/players"><i data-icon="list"></i>Player leaderboard</a></aside>
 </section>

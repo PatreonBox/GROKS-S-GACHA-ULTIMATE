@@ -1,11 +1,13 @@
 import {createHash} from 'node:crypto';
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createCardPool,difficulties,cardCategories} from '../web/pack-engine.js';
 
 export async function prepareDiscoveryIndex(root){
  const read=path=>JSON.parse(readFileSync(new URL('web'+path,root),'utf8'));
  const demons=read('/data/demons.json'),seed=read('/data/start.json');
  seed.demonTiers.extreme.count=demons.filter(d=>d.status==='MainList').length;
+ seed.heroImages=readdirSync(new URL('web/assets/shots/',root))
+  .flatMap(file=>{const match=/^hero-(\d+)\.avif$/.exec(file);return match?[Number(match[1])]:[];});
  writeFileSync(new URL('web/data/start.json',root),JSON.stringify(seed));
  const pool=createCardPool(path=>path==='/data/demons.json'?demons:read(path));
  const lists=await Promise.all(cardCategories.map(pool));

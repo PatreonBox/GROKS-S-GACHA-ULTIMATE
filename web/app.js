@@ -24,6 +24,7 @@ import {playerBoard} from './player-board.js';
 import {rankingRefresh} from './ranking-refresh.js';
 import {sectionGuideId} from './section-guides.js';
 import {setupLevelUps} from './level-up.js';
+import {setupPlayerProgress} from './player-progress-view.js';
 import {setupAchievementBanners} from './progression.js';
 import {levelMarketDetails} from './trade-card-view.js';
 import {cardRarity,indexCardRanks,rarityBadge} from './card-rarity.js';
@@ -46,7 +47,7 @@ const isStarList=()=>section==='stars';
 const isExtremeList=()=>section==='demons'&&activeTier==='extreme';
 const isTierList=()=>section==='demons'&&activeTier!=='extreme';
 let section='leaderboard',layout=stored('gdlb.view','list'),page=0,serial=0,timer,toastTimer,queryAbort,localWorker,offline=false,nextPage=null,cursors=[null],liveTotal=null;
-let seed,localImages=new Set(),initialRows=[],rankRows=new Map(),demonRecords=[],demonLoading=null,current=[],currentDetails=null,statusMode='archive';
+let seed,localImages=new Set(),heroImages=new Set(),initialRows=[],rankRows=new Map(),demonRecords=[],demonLoading=null,current=[],currentDetails=null,statusMode='archive';
 const pageSize=20, rowMap=new Map(),sourceDate='22 Nov 2026';
 let arcade,guides,dailyRewards;
 const ranks=playerBoard($('podrows'),$('playersPage'),id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'');
@@ -71,6 +72,7 @@ document.addEventListener('click',event=>{
  if(event.target.closest?.('#gameSound'))sound.toggle();
 });
 paintSoundControl();
+setupPlayerProgress(sound);
 setupLevelUps($('levelUp'),sound);
 document.querySelectorAll('[data-gd-title]').forEach(heading=>heading.innerHTML=gdText(heading.textContent));
 setupAchievementBanners(sound,rewardFlights);
@@ -80,11 +82,12 @@ function announce(s){const t=document.querySelector('.toast');t.textContent=s;t.
 function shotSources(id,large){
  const local=localImages.has(id)?'/assets/shots/'+id+'.webp':'';
  const sources=levelImageSources(id,large?'high':'small',local);
- if(large&&seed.featured.some(x=>x.row[0]===id))sources.unshift('/assets/shots/hero-'+id+'.avif');
+ if(large&&heroImages.has(id))sources.unshift('/assets/shots/hero-'+id+'.avif');
  else if(!large&&local){sources.pop();sources.unshift(local)}
  if(rankRows.has(id))sources.push('https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/full/'+id+'.webp');
  const video=(currentDetails?.[0]===id&&currentDetails[13])||current.find(r=>r[0]===id)?.[13]||rowMap.get(id)?.[13];
- if(video)sources.push('https://i.ytimg.com/vi/'+video+'/hqdefault.jpg');
+ const verification=video||rankRows.get(id)?.video?.match(/(?:[?&]v=|youtu\.be\/)([\w-]{11})(?:[&#?]|$)/)?.[1];
+ if(verification)sources.push('https://i.ytimg.com/vi/'+verification+'/hqdefault.jpg');
  return sources;
 }
 function cover(id,large=false){
@@ -126,7 +129,56 @@ async function refreshDemons(){
   if(isExtremeList()&&gameVisible()&&!pageIsLoading())withBoardPosition(()=>drawDemons(boardFilters(),true));
  }catch{/* The current demon list stays visible until the next check. */}
 }
-let extremeCount,topFiveMarkup;
+const feature=$('demonFeature'),featureArt=feature.querySelector('.feature-art');
+const featureName=feature.querySelector('.feature-name'),featureMeta=feature.querySelector('.feature-meta');
+const featureSlider=feature.querySelector('.feature-slider'),featureDots=feature.querySelector('.feature-dots');
+let extremeCount,featuredDemons=[],featureIndex=0;
+
+function showFeatured(index){
+ if(!featuredDemons.length)return;
+ featureIndex=(index+featuredDemons.length)%featuredDemons.length;
+ const demon=featuredDemons[featureIndex];
+ if(featureArt.dataset.id!==String(demon.id)){
+  featureArt.dataset.id=demon.id;
+  featureArt.innerHTML=cover(demon.id,true);
+ }
+ featureName.parentElement.hidden=false;
+ featureName.textContent=demon.name;
+ featureName.dataset.open=demon.id;
+ featureName.dataset.uuid=demon.uuid;
+ featureMeta.innerHTML='<b class="feature-rank">#'+demon.position+'</b>'+badge('Extreme Demon')+
+  (demon.publisher?'<span class="feature-creator">by '+esc(demon.publisher)+'</span>':'');
+ [...featureDots.children].forEach((dot,i)=>{
+  if(i===featureIndex)dot.setAttribute('aria-current','true');
+  else dot.removeAttribute('aria-current');
+ });
+}
+
+function updateFeatured(rows){
+ if(rows.length===featuredDemons.length&&rows.every((d,i)=>{
+  const old=featuredDemons[i];
+  return d.uuid===old.uuid&&d.name===old.name&&d.position===old.position&&d.publisher===old.publisher;
+ }))return;
+ const shown=featuredDemons[featureIndex]?.uuid;
+ featuredDemons=rows;
+ const focusedDot=[...featureDots.children].indexOf(document.activeElement);
+ featureDots.innerHTML=rows.map((d,i)=>'<button type="button" data-feature-index="'+i+'" aria-label="#'+d.position+' '+esc(d.name)+'"></button>').join('');
+ featureSlider.hidden=rows.length<2;
+ showFeatured(Math.max(0,rows.findIndex(d=>d.uuid===shown)));
+ if(focusedDot>=0)featureDots.children[featureIndex]?.focus({preventScroll:true});
+}
+
+featureSlider.addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if(button?.hasAttribute('data-feature-step'))showFeatured(featureIndex+Number(button.dataset.featureStep));
+ else if(button?.hasAttribute('data-feature-index'))showFeatured(Number(button.dataset.featureIndex));
+});
+feature.addEventListener('keydown',event=>{
+ if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+ event.preventDefault();
+ showFeatured(featureIndex+(event.key==='ArrowLeft'?-1:1));
+});
+
 function indexDemons(){
  demonRecords.sort((a,b)=>(a.status==='MainList'?0:1)-(b.status==='MainList'?0:1)||a.position-b.position);
  rankRows.clear();
@@ -137,10 +189,7 @@ function indexDemons(){
  extremeCount=ranked.length;
  const count=$('tierNav').querySelector('[data-extreme-count]');
  if(count)count.textContent=num(extremeCount)+' levels';
- const rows=ranked.slice(0,5).map(d=>'<li><button type="button" data-open="'+d.id+'" data-uuid="'+esc(d.uuid)+'">'+
-  '<b class="top-demon-rank">#'+d.position+'</b><strong>'+esc(d.name)+'</strong>'+
-  (d.publisher?'<small>'+esc(d.publisher)+'</small>':'')+'</button></li>').join('');
- if(rows!==topFiveMarkup){$('topDemons').innerHTML=rows;topFiveMarkup=rows}
+ updateFeatured(ranked.slice(0,5));
 }
 const selectOpts=(a)=>a.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');
 function drawTierNav() {
@@ -461,7 +510,7 @@ function changePage(delta){if(delta>0&&!nextPage||page+delta<0)return;if(section
 $('nextPage').onclick=()=>changePage(1);$('prevPage').onclick=()=>changePage(-1);
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!dailyRewardsPage()&&!playerRanks()&&!['gacha','battle','kingdom','trading','progression'].includes(section)&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus()}});
 window.addEventListener('hashchange',()=>seed&&setSection(location.hash.slice(1)));
-async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">Retry</button>';$('retryInit').onclick=init}}
+async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);heroImages=new Set(seed.heroImages||seed.featured.map(x=>x.row[0]));initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">Retry</button>';$('retryInit').onclick=init}}
 async function start(){
  $('gameAuthRetry').hidden=true;
  $('gameGateLoading').hidden=false;

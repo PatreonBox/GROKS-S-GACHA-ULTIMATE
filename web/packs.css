@@ -351,18 +351,18 @@
  border:1px solid color-mix(in srgb,var(--back-metal) 50%,transparent);border-radius:var(--back-inner-radius,8px);
 }
 .gd-card-back-mark{
- position:relative;z-index:1;display:grid;justify-items:center;gap:clamp(4px,.8vw,13px);
- width:min(78%,155px);white-space:nowrap;color:#f2f7ff;text-align:center;
- font:800 clamp(.70rem,1.55vw,1.52rem)/1 var(--game-font);letter-spacing:.07em;
- text-shadow:0 2px 8px #0006;
+ position:absolute;z-index:1;inset:0;container-type:inline-size;pointer-events:none;
 }
-.gd-card-back-mark .gd-card-back-face{
- display:block;width:57%;max-width:92px;aspect-ratio:1;object-fit:contain;
- filter:url('/card-back-ink.svg#white-ink') drop-shadow(0 0 10px #9dc6ef50);
+.gd-card-back-face,.gd-card-back-brand{
+ position:absolute;left:50%;transform:translate(-50%,-50%);
 }
-.gd-card-back-mark .gd-card-back-logo{
- position:absolute;z-index:-1;inset:50% auto auto 50%;width:155%;height:auto;max-width:none;
- transform:translate(-50%,-49%);object-fit:contain;opacity:.13;filter:saturate(.65);pointer-events:none;
+.gd-card-back-face{
+ top:45%;width:min(46%,115px);height:46%;object-fit:contain;
+ filter:url('/card-back-ink.svg#white-ink') drop-shadow(0 0 7px #9dc6ef50);
+}
+.gd-card-back-brand{
+ top:67%;max-width:100%;font-size:min(9.2cqi,21px);line-height:1;
+ color:#f2f7ff;text-align:center;white-space:nowrap;--gd-text-max:1em;
 }
 .wallet-control{display:flex;align-items:stretch;min-width:0;border-radius:9px;--wallet-accent:#ffdb92}
 .wallet-control-gem{--wallet-accent:#92e8ff}

@@ -18,6 +18,12 @@
  border:1px solid #8dd7fb;border-radius:6px;background:#193849;color:#d2faff;font:750 .8rem/1.15 var(--game-font);
  box-shadow:0 3px 12px #070f21a0;
 }
+.xp-track[data-xp-full]{border-color:#dff9ff;box-shadow:0 0 0 2px #168fd5,0 0 17px #4acbfc}
+.xp-track[data-xp-full] i{background:#64d5fc}
+@media(prefers-reduced-motion:no-preference){
+ .player-level .xp-gain:not([hidden]){animation:xp-gain-enter .21s ease-out both}
+ @keyframes xp-gain-enter{from{opacity:0;transform:translateY(5px) scale(.94)}to{opacity:1;transform:none}}
+}
 .xp-notice{
  position:fixed;z-index:120;inset:max(23px,env(safe-area-inset-top)) 0 auto;margin:0 auto;overflow:visible;
  width:min(370px,calc(100% - 28px));padding:12px 10px 8px;
@@ -144,7 +150,6 @@
  --back-metal:var(--showcase-accent);
  align-items:center;justify-content:center;transform:rotateY(180deg) translateZ(2px);
 }
-.profile-card-back .gd-card-back-mark{font-size:1.18rem}
 .profile-card-details h3{margin:0;font:800 clamp(25px,5vw,37px)/1 var(--game-font);overflow-wrap:anywhere}
 .profile-card-details>p{margin:4px 0;color:#bdcbe0;font-size:.88rem}
 .profile-card-stats{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}

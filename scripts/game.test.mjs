@@ -35,6 +35,7 @@ import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineNextMachin
 import {reserveAwayMine} from '../web/afk-mine.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
+import {playerXpTimeline,playerXpFrame} from '../web/player-progress-view.js';
 import {dropAccess,dropEligible,dropAccessSummary} from '../web/drop-access.js';
 import {featureLevel,levelCue,packLevels,unlockedBetween} from '../web/level-access.js';
 import {buildingFootprint,buildingPlacementError,campfirePrice,collectForge,forgePlan,gemMine,gemMinePlan,housePlacementError,housePlan,insideFootprint,kingdomBounds,kingdomDaylight,kingdomStats,kingdomTrail,visitorSlots} from '../web/kingdom-rules.js';
@@ -1063,6 +1064,41 @@ test('Claim All pays each eligible index reward once across categories and the v
  assert.equal(index.get(easy[0]).indexReward,levelRewardTenths(1,0,0)/10);
  assert.equal(index.get(auto[0]).indexReward,undefined);
  assert.equal(index.get(unknown[0]).indexReward,undefined);
+});
+
+test('XP gains show a full bar at the current level before starting the next one',()=>{
+ const from=playerProgress(playerXpAt(4)-28),to=playerProgress(playerXpAt(5)+45);
+ const timeline=playerXpTimeline(from,to);
+ assert.deepEqual(playerXpFrame(timeline,0),from);
+ const fill=timeline.segments[0].fill;
+ const midway=playerXpFrame(timeline,fill/2);
+ assert.equal(midway.level,3);
+ assert(midway.xp>from.xp&&midway.ratio<1);
+ assert.deepEqual(playerXpFrame(timeline,fill/2,false),from);
+ for(const step of timeline.segments.slice(0,-1)){
+  const full=playerXpFrame(timeline,step.until-1);
+  const reset=playerXpFrame(timeline,step.until);
+  assert.equal(full.level,step.start.level);
+  assert.equal(full.ratio,1);
+  assert.equal(reset.level,full.level+1);
+  assert.equal(reset.ratio,0);
+ }
+ assert.deepEqual(playerXpFrame(timeline,timeline.duration),to);
+});
+
+test('larger XP gains get longer animations with bounded work for very large jumps',()=>{
+ const from=playerProgress(12);
+ const small=playerXpTimeline(from,playerProgress(17));
+ const exact=playerXpTimeline(from,playerProgress(playerXpAt(1)));
+ const huge=playerXpTimeline(from,playerProgress(playerXpAt(200)));
+ assert.equal(small.segments.length,1);
+ assert(exact.duration>small.duration);
+ assert.equal(exact.segments.length,1);
+ assert.equal(playerXpFrame(exact,exact.duration-1).ratio,1);
+ assert.equal(playerXpFrame(exact,exact.duration).level,1);
+ assert(huge.duration>exact.duration&&huge.duration<4000);
+ assert(huge.segments.length<=5);
+ assert.equal(playerXpFrame(huge,huge.duration).level,200);
 });
 
 test('player level starts at zero and pack experience credits each opening once',async()=>{
