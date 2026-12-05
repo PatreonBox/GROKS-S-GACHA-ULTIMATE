@@ -4,6 +4,11 @@ export function cardSerials(card,finish){
  return card.serials?.[finish]||[];
 }
 
+export function firstCardSerial(serials){
+ if(!Array.isArray(serials))return 0;
+ return serials.reduce((first,serial)=>Number.isSafeInteger(serial)&&serial>0&&(!first||serial<first)?serial:first,0);
+}
+
 function setSerials(card,finish,serials){
  card.serials={...card.serials};
  if(serials.length)card.serials[finish]=serials;

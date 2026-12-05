@@ -69,8 +69,9 @@ dialog.rare-reveal[open]{
 }
 .rare-deck{
  --card-ratio:var(--source-card-ratio,var(--game-card-ratio));
- position:relative;width:min(var(--source-card-width,310px),calc(100cqw - 20px),calc((100cqh - 20px) * var(--card-ratio)));
- aspect-ratio:var(--card-ratio);border-radius:var(--source-card-corner,var(--game-card-corner));
+ --stock-width:min(var(--source-card-width,310px),calc(100cqw - 20px),calc((100cqh - 20px) * var(--card-ratio)));
+ --stock-corner:var(--source-card-corner,var(--game-card-corner));
+ position:relative;width:var(--stock-width);aspect-ratio:var(--card-ratio);border-radius:var(--stock-corner);
  transform-style:preserve-3d;transform:rotateY(180deg);
 }
 .rare-back,.rare-front{

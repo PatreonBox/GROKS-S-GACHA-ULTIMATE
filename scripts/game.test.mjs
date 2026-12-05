@@ -1404,7 +1404,7 @@ test('ranked profiles respect privacy and Trading is gated at Level 15',async()=
 
 test('public showcases honor independent sharing settings and expose the saved plot and strongest card',async()=>{
  const f=fixture(),viewer=await f.open('visitor'),owner=await f.open('showcase-owner');
- const [easy]=await pool('Easy'),strong=(await pool('Extreme Demon')).find(row=>row[10]===1);
+ const [easy]=await pool('Easy'),extremes=await pool('Extreme Demon'),strong=extremes.find(row=>row[10]===1);
  f.addCards(owner.id,[easy,strong]);
  f.store(owner.id,w=>{
   w.playerXp=playerXpAt(8);
@@ -1426,6 +1426,10 @@ test('public showcases honor independent sharing settings and expose the saved p
  assert.equal(bestCard.id,strong[0]);
  assert.equal(bestCard.power,stats.maxHp+3*stats.attack);
  assert.equal(bestCard.maxHp,300_000_000);
+ assert.equal(bestCard.stars,strong[7]);
+ const apexCount=extremes.filter(row=>row[10]>=1&&row[10]<=3).length;
+ const rawApex=bannerOdds('standard',15,{base:true})[11].percent;
+ assert.ok(Math.abs(bestCard.basePercent-rawApex/apexCount)<1e-12);
  assert.ok(bestCard.basic.name&&bestCard.signature.name&&bestCard.signature.detail);
  assert.equal((await f.command(owner,'profile.privacy',{shareKingdom:'off',shareBestCard:false})).status,400);
  assert.deepEqual(await summary(),{kingdom:true,bestCard:true});

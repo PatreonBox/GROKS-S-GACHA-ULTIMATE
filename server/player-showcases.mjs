@@ -46,7 +46,8 @@ export function bestCardShowcase(records,wallet){
  const [id,title,creator]=card.row,kit=skillsFor(card.row),finish=bestFinish(card);
  const serials=cardSerials(card,finish);
  return {
-  id,title,creator,difficulty:card.row[6],rank:card.row[10]||0,finish,power,attack,maxHp,level,stage,role,...(serials.length?{serials}:{}),
+  id,title,creator,difficulty:card.row[6],stars:card.row[7],platformer:card.row[8]==='Platformer',rank:card.row[10]||0,
+  finish,power,attack,maxHp,level,stage,role,...(serials.length?{serials}:{}),
   basic:{name:kit.basicName,art:kit.basicArt,detail:schools[kit.basic].text},
   signature:{name:kit.signatureName,art:kit.signatureArt,detail:kit.detail,charge:kit.cost,cooldown:kit.cooldown}
  };

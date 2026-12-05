@@ -8,8 +8,10 @@ import {ico} from './icons.js';
 import {buildingSpecs,campfireKind,forgePlan,gemMine,houseStars,kingdomDaylight} from './kingdom-rules.js';
 import {spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
-import {cardStatIcon,cardStats} from './card-frame.js';
-import {serialBadge} from './card-serials.js';
+import {cardStatIcon,collectibleFront} from './card-frame.js';
+import {firstCardSerial,serialBadge} from './card-serials.js';
+import {compactStat,exactAmount,formatDrawOdds} from './display-numbers.js';
+import {gdText} from './gd-text.js';
 
 const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const skins=new Map(cubeCatalog.map(cube=>[cube.id,cube]));
@@ -22,24 +24,27 @@ export function showBestCard(root,card,localCover){
  const mode=Object.hasOwn(finishLabels,card.finish)?card.finish:'standard';
  const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='holo'?ico('holo')+' ':mode==='antimatter'?'◈ ':'';
  const rarity=cardRarity(card),rank=displayCardRank(card);
+ const raw=card.basePercent>0?formatDrawOdds(card.basePercent):'';
+ const source='Standard Banner · per card · any finish';
+ const odds=raw?'<small class="game-card-odds profile-printed-odds"><span>'+gdText('Base odds','gold')+'<b>'+raw+'</b></span>'+
+  '<small title="'+source+'">Standard Banner</small></small>':'';
+ const finishes=mode==='standard'?'':'<span class="finish-labels"><span class="'+mode+'-label">'+mark+finish+'</span></span>';
+ const art='<img class="art-face" src="'+face+'" alt=""><img class="profile-card-cover" src="'+escape(image)+'" alt="">';
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
  const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];
  root.innerHTML='<section class="profile-best-card" aria-label="Best card showcase" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
   '<div class="profile-card-viewport"><div class="profile-card-figure package-float card-stock" aria-hidden="true">'+cardStockEdges+
-  '<div class="profile-card-face game-card"><span class="game-card-type"><img src="'+face+'" alt=""><span>'+escape(card.difficulty)+'</span></span>'+
-  '<div class="profile-card-art game-card-art"><img src="'+face+'" alt=""><img class="profile-card-cover" src="'+escape(image)+'" alt="">'+
-  (rank?'<span class="game-card-rank">#'+number.format(rank)+'</span>':'')+'</div>'+
-  '<div class="game-card-copy"><strong class="game-card-name">'+escape(card.title)+'</strong>'+
-  (card.creator?'<small class="game-card-byline">by '+escape(card.creator)+'</small>':'')+
-  (mode!=='standard'?'<b class="profile-card-finish">'+mark+finish+'</b>':'')+
-  '<span class="game-card-meta">'+rarityBadge(rarity)+'<small class="game-card-level">Lv '+card.level+'</small></span>'+cardStats(card)+'</div></div>'+
+  '<div class="profile-card-face game-card collectible-card">'+collectibleFront({...card,rank,rarity,art,odds,finishes,
+   edition:firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>'+
   '<div class="profile-card-back gd-card-back">'+cardBackMark(card,rarity,rank)+'</div></div>'+
   '<div class="turn-handle" tabindex="0" role="group"></div><div class="turn-tools"><span>Drag to rotate</span>'+
   '<button type="button" data-reset-view>Reset view</button></div></div>'+
-  '<div class="profile-card-details">'+rarityBadge(rarity)+'<h3>'+escape(card.title)+'</h3>'+serialBadge(card.serials)+'<p>'+escape(card.creator?card.creator+' · ':'')+
+  '<div class="profile-card-details">'+rarityBadge(rarity)+'<h3>'+gdText(card.title)+'</h3>'+serialBadge(card.serials)+'<p>'+escape(card.creator?card.creator+' · ':'')+
   escape(card.stage||card.difficulty)+' · '+escape(finish)+'</p><p>Level '+card.level+' · '+escape(card.role)+'</p>'+
-  '<dl class="profile-card-stats">'+stats.map(([label,value,icon])=>'<div><dt>'+(icon?cardStatIcon(icon)+' ':'')+label+'</dt><dd>'+number.format(value)+'</dd></div>').join('')+'</dl>'+
+  (raw?'<p class="profile-base-odds" title="'+source+'">Standard Banner base odds <b>'+raw+'</b></p>':'')+
+  '<dl class="profile-card-stats">'+stats.map(([label,value,icon])=>'<div><dt>'+(icon?cardStatIcon(icon)+' ':'')+label+'</dt>'+
+   '<dd title="'+exactAmount(value)+'">'+compactStat(value)+'</dd></div>').join('')+'</dl>'+
   '<div class="profile-card-moves">'+move(card.basic,'Basic attack')+move(card.signature,'Signature move')+'</div></div></section>';
  const cover=root.querySelector('.profile-card-cover');
  const fallback=()=>{cover.hidden=true};

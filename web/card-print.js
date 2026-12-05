@@ -49,9 +49,12 @@ export function cardBackMark(card,rarity,rank){
  return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" aria-hidden="true" style="--print-paper:url('+art+'paper-'+paper(difficulty,rarity,rank)+'.webp);--back-face-width:'+(faceWidths.get(difficulty)||37)+'%">'+
   '<span class="gd-card-back-print">'+
   '<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">'+
-  '<img class="gd-card-back-brand" src="'+art+'kingdom.webp" alt="">'+
+  '<span class="gd-card-back-brand"><img src="'+art+'kingdom.webp" alt=""></span>'+
   '<img class="gd-card-back-face" src="'+cardFace(difficulty)+'" alt=""></span></span>';
 }
 
-export const cardStockEdges=['left','right','top','bottom'].map(side=>
- '<i aria-hidden="true" class="card-stock-edge stock-'+side+'"></i>').join('');
+const stockEdges=['left','right','top','bottom'].map(side=>
+ '<i aria-hidden="true" class="card-stock-edge stock-'+side+'"></i>');
+const cornerFacets=['nw','ne','sw','se'].flatMap(corner=>['shallow','steep'].map(angle=>
+ '<i aria-hidden="true" class="card-stock-edge stock-facet stock-'+corner+' '+angle+'"></i>'));
+export const cardStockEdges=[...stockEdges,...cornerFacets].join('');

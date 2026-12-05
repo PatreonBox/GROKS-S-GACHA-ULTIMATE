@@ -83,22 +83,26 @@ dialog.chest-reveal{
 .chest-pages span{font-size:.86rem;white-space:nowrap}
 .chest-card{
  --card-corner:var(--game-card-corner);
- display:grid;flex:none;width:var(--game-card-width);height:var(--game-card-height);min-width:0;perspective:850px;
+ display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);
+ flex:none;width:var(--game-card-width);height:var(--game-card-height);min-width:0;perspective:850px;
 }
 .chest-card[data-charging]{position:relative;z-index:2;animation:chest-card-charge .43s cubic-bezier(.18,.75,.2,1) forwards}
 .chest-card[data-charging] .chest-card-back{box-shadow:0 0 35px color-mix(in srgb,var(--chest-accent) 60%,transparent);filter:brightness(1.33)}
 .chest-card[data-cinematic-seen]>.chest-card-shell{transition:none}
 @keyframes chest-card-charge{from{transform:translateY(0) scale(1)}to{transform:translateY(-9px) scale(1.09)}}
-.chest-card-shell{position:relative;display:grid;transform-style:preserve-3d;transition:transform .54s cubic-bezier(.22,.61,.26,1)}
+.chest-card-shell{
+ position:relative;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);
+ transform-style:preserve-3d;transition:transform .54s cubic-bezier(.22,.61,.26,1);
+}
 .chest-card[data-flipped]>.chest-card-shell{transform:rotateY(180deg)}
 .chest-card-back,.chest-card-front{
- grid-area:1/1;width:100%;min-width:0;border-radius:var(--card-corner);
+ grid-area:1/1;width:100%;height:100%;min-width:0;min-height:0;border-radius:var(--card-corner);
  -webkit-backface-visibility:hidden;backface-visibility:hidden;
 }
 .chest-card-back{
  --back-metal:color-mix(in srgb,var(--chest-plate) 75%,#414962);
  --back-halo:color-mix(in srgb,var(--chest-accent) 29%,var(--chest-wall));
- position:relative;height:var(--game-card-height);display:grid;place-items:center;padding:0;
+ position:relative;display:grid;place-items:center;padding:0;
  cursor:pointer;color:#eaf3ff;border:1px solid var(--back-metal);
  transform:translateZ(var(--stock-half));box-shadow:0 15px 26px #05091296,inset 0 0 31px #111425;
  transition:filter .2s,box-shadow .2s;
@@ -117,7 +121,6 @@ dialog.chest-reveal{
 @keyframes chest-rarity-pulse{0%,100%{opacity:0}45%{opacity:var(--pulse-glow)}}
 .chest-card-front{display:grid;transform:rotateY(180deg) translateZ(var(--stock-half))}
 .chest-card-front>.level-card.game-card{width:100%;height:100%;border-radius:inherit}
-.chest-card-front .game-card:not(.game-card-compact) .game-card-copy .game-card-name{font-size:clamp(10px,10.3cqw,22px)}
 .chest-card-front .level-card:hover{transform:none}
 .chest-actions{
  --chest-actions-padding:clamp(10px,3dvh,32px);

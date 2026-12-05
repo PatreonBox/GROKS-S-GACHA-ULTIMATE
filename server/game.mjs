@@ -25,7 +25,7 @@ import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
-import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
+import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
@@ -586,7 +586,9 @@ export function gameRoutes(readJson,hasArt){
      }
      if(view==='best-card'){
       if(!shareBestCard)reject('This best card showcase is unavailable.',404);
-      return json({bestCard:bestCardShowcase(await inventory(db,target),saved)});
+      const bestCard=bestCardShowcase(await inventory(db,target),saved);
+      if(bestCard)bestCard.basePercent=await standardCardBaseOdds(getPool,bestCard.id);
+      return json({bestCard});
      }
      const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player,discordRoles:env.discordRoles});
      return json({player,stats,showcases:{kingdom:shareKingdom,bestCard:shareBestCard&&stats.copies>0}});

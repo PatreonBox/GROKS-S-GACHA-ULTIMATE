@@ -387,24 +387,47 @@
  background-blend-mode:soft-light;box-shadow:inset 0 0 0 1px #030916ad;
 }
 .gd-card-back-mark img{position:absolute;display:block;object-fit:contain}
-.gd-card-back-brand{z-index:1;inset:1.35%;width:97.3%;height:97.3%}
+.gd-card-back-brand{position:absolute;z-index:1;inset:1.35%}
+.gd-card-back-brand img{width:100%;height:100%}
+.gd-card-back-brand::after{
+ /* A second print of the central castle raises its alpha from 12% to about 22%. */
+ content:"";position:absolute;inset:0;clip-path:inset(20.6% 0);
+ background:url('/card-art/backs/kingdom.webp') center / contain no-repeat;opacity:.95;
+}
 .gd-card-back-face{
  z-index:2;left:50%;top:49%;width:var(--back-face-width);height:auto;transform:translate(-50%,-50%);
  opacity:.9;filter:drop-shadow(0 2px 1px #081024a8);
 }
-.gd-card-back-mode{left:-8%;bottom:1%;width:47%;height:auto;opacity:.35;filter:grayscale(1)}
-.gd-card-back-mode[data-card-mode="star"]{left:-5%;bottom:3%;width:33%;filter:none}
-.card-stock{--stock-depth:clamp(7px,.72vw,11px);--stock-half:calc(var(--stock-depth) * .5);transform-style:preserve-3d}
-.card-stock-edge{
- position:absolute;display:block;pointer-events:none;border:1px solid var(--rarity-shadow);border-radius:2px;
- background:linear-gradient(var(--edge-axis,90deg),var(--rarity-reflection),var(--rarity-shadow) 23%,#394353 43%,#9ca9ae 54%,var(--rarity-shadow) 72%,var(--rarity-color));
+.gd-card-back-mode{left:-8%;bottom:1%;width:47%;height:auto;opacity:.35;filter:grayscale(1);rotate:-17deg}
+.gd-card-back-mode[data-card-mode="star"]{left:-5%;bottom:-12%;width:49.5%;filter:none;rotate:none}
+.card-stock{
+ --stock-depth:clamp(3px,calc(var(--stock-width,var(--game-card-width)) * .024),6.5px);
+ --stock-half:calc(var(--stock-depth) * .5);
+ --stock-corner:var(--card-corner,var(--game-card-corner));
+ --stock-material:color-mix(in srgb,#606773 84%,var(--rarity-shadow,#28384b));
+ transform-style:preserve-3d;
 }
-.stock-left,.stock-right{top:1.8%;bottom:1.8%;width:var(--stock-depth)}
+.card-stock-edge{
+ position:absolute;pointer-events:none;
+ background:linear-gradient(var(--edge-axis,90deg),color-mix(in srgb,var(--stock-material),#eef2f5 16%),var(--stock-material) 72%,color-mix(in srgb,var(--stock-material),#121a26 19%));
+}
+.stock-left,.stock-right{top:var(--stock-corner);bottom:var(--stock-corner);width:var(--stock-depth)}
 .stock-left{left:0;transform:translateX(-50%) rotateY(-90deg)}
 .stock-right{right:0;transform:translateX(50%) rotateY(90deg)}
-.stock-top,.stock-bottom{--edge-axis:180deg;left:1.8%;right:1.8%;height:var(--stock-depth)}
+.stock-top,.stock-bottom{--edge-axis:180deg;left:var(--stock-corner);right:var(--stock-corner);height:var(--stock-depth)}
 .stock-top{top:0;transform:translateY(-50%) rotateX(90deg)}
 .stock-bottom{bottom:0;transform:translateY(50%) rotateX(-90deg)}
+/* Two facets meet the long sides at each rounded corner. */
+.stock-facet{
+ --edge-axis:180deg;--rim-near:calc(var(--stock-corner) * .14645);--rim-far:calc(var(--stock-corner) * .64645);
+ left:var(--rim-x);top:var(--rim-y);width:calc(var(--stock-corner) * .7654 + .18px);height:var(--stock-depth);
+ transform:translate(-50%,-50%) rotateZ(calc(var(--rim-turn) * var(--rim-sign,1))) rotateX(90deg);
+}
+.stock-facet.shallow{--rim-x:var(--rim-far);--rim-y:var(--rim-near);--rim-turn:22.5deg}
+.stock-facet.steep{--rim-x:var(--rim-near);--rim-y:var(--rim-far);--rim-turn:67.5deg}
+.stock-ne,.stock-se{left:calc(100% - var(--rim-x))}
+.stock-sw,.stock-se{top:calc(100% - var(--rim-y))}
+.stock-nw,.stock-se{--rim-sign:-1}
 /* Each balance and its add shortcut share one frame and keep independent link targets. */
 .wallet-control{
  --wallet-bg:#2c251d;--wallet-edge:#584936;

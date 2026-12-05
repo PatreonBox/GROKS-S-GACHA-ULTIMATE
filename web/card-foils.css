@@ -14,18 +14,15 @@
  background:var(--finish-body) padding-box,var(--finish-edge) border-box;
  box-shadow:var(--finish-shadow);
 }
-.profile-best-card:is([data-finish="holo"],[data-finish="antimatter"]) :is(.profile-card-face,.profile-card-back){
- box-shadow:0 13px 28px #02040cb7,var(--finish-shadow);
-}
-:is(.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]) :is(.card-art,.combat-art,.trade-card-art,.profile-card-art){
+:is(.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]) :is(.card-art,.combat-art,.trade-card-art){
  position:relative;isolation:isolate;
 }
-:is(.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]) :is(.card-art,.combat-art,.trade-card-art,.profile-card-art)::after{
+:is(.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]) :is(.card-art,.combat-art,.trade-card-art)::after{
  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
 }
 .full-card .combat-art>small{z-index:2}
 
-:is(.holo-card,[data-finish="holo"]) :is(.card-art,.combat-art,.trade-card-art,.profile-card-art)::after{
+:is(.holo-card,[data-finish="holo"]) :is(.card-art,.combat-art,.trade-card-art)::after{
  background-image:repeating-linear-gradient(116deg,#d7e3ff16 0 1px,transparent 1px 5px),
   linear-gradient(116deg,#f08cde83,#ffbfa95c 19%,#fff29185 33%,#65ffcda1 46%,#78b3ffb2 62%,#b9a0ff78 77%,#ff9fd699 100%);
  background-size:auto,142% 100%;
@@ -46,11 +43,11 @@
 @media(prefers-reduced-motion:reduce){
  .profile-best-card[data-finish="holo"] :is(.profile-card-face,.profile-card-back)::before{animation:none}
 }
-.profile-best-card[data-finish="holo"] .profile-card-finish,.trade-card[data-finish="holo"] .trade-card-kind b{
+.trade-card[data-finish="holo"] .trade-card-kind b{
  color:#171938;background:linear-gradient(115deg,#ffe0b4,#adf4e6 48%,#e9bbff);
 }
 
-:is(.antimatter-card,[data-finish="antimatter"]) :is(.card-art,.combat-art,.trade-card-art,.profile-card-art)::after{
+:is(.antimatter-card,[data-finish="antimatter"]) :is(.card-art,.combat-art,.trade-card-art)::after{
  --void-center:calc(69% + var(--foil-reflection,0%) * .46);
  background:
   radial-gradient(ellipse 35% 70% at var(--void-center) 49%,#020207 22%,#070313 28%,#351650ef 34%,
@@ -68,7 +65,7 @@
  content:"";position:absolute;inset:9% 0 14%;pointer-events:none;transform:rotate(-24deg) scale(1.13);
  background:radial-gradient(ellipse 48% 37% at 50% 50%,#020108 37%,#1f0d3f 48%,#c887ffdd 52%,#7754d3ac 60%,#28155980 75%,transparent 94%);
 }
-.profile-best-card[data-finish="antimatter"] .profile-card-finish,.trade-card[data-finish="antimatter"] .trade-card-kind b{
+.trade-card[data-finish="antimatter"] .trade-card-kind b{
  color:#f1d5ff;border:1px solid #8d70ba;background:linear-gradient(110deg,#231844,#110d24 58%,#263762);
 }
 

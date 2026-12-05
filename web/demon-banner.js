@@ -270,6 +270,13 @@ export async function bannerOddsBreakdown(getPool,wallet,id,targetId){
  })));
 }
 
+export async function standardCardBaseOdds(getPool,id){
+ const catalogue=await demonCatalogue(getPool),row=catalogue.levels.get(id);
+ if(!row)return null;
+ const odds=bannerOdds('standard',0,{base:true,allRarities:true,groups:catalogue.groups});
+ return bannerDistribution(odds,catalogue).chance(cardRarity(row,row[10]||0).index,row);
+}
+
 export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},random=randomBelow){
  const banner=demonBanners[id],level=playerProgress(wallet.playerXp).level,access=dropAccess(level);
  if(target&&!dropEligible(target,access))throw Error('That featured level is locked. '+dropAccessSummary(level));

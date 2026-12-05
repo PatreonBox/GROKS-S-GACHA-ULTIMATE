@@ -7,7 +7,8 @@ import {cardStations,indexClaimLabel} from './card-stations.js';
 import {extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
 import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,packRerollChance,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
-import {cardStats,frameRank,frameTint} from './card-frame.js';
+import {collectibleFront,frameTint} from './card-frame.js';
+import {firstCardSerial} from './card-serials.js';
 import {protectedChestRarity} from './chest-motion.js';
 import {playRareReveal,prepareRareReveal,rareTiers,revealTier} from './rare-reveal.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
@@ -590,7 +591,6 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const size=deal?'high':'small',art=gachaArt(id,size)[0],shownFinish=copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
   const combat=statsFor(row,wallet?.training?.[id]);
-  const rank=frameRank(diff,row[10],row[7],row[8]==='Platformer');
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
    (antimatter?'<span class="antimatter-label">◈ Antimatter'+(antimatterCopies?' ×'+antimatterCopies:'')+'</span>':'')+
@@ -608,21 +608,15 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+(baseValue?
    '<span>Base <b>'+baseValue+'</b></span><span>Applied luck <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,Number.isInteger(drawChance?.drawIndex)?row[10]||0:undefined);
-  const edition=serial||serials?.[shownFinish]?.[0];
-  const cardLevel=edition&&!copies?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':
-   '<small class="game-card-level">Lv '+combat.level+'</small>';
-  return '<button type="button" class="level-card game-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
+  const edition=serial||firstCardSerial(serials?.[shownFinish]);
+  const artwork='<img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" loading="'+(deal?'eager':'lazy')+
+   '" src="'+enc(art)+'" data-id="'+id+'" alt="">';
+  return '<button type="button" class="level-card game-card collectible-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
    (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+
    ' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
-   '<span class="card-type game-card-type">'+faceIcon(diff)+'<span>'+enc(diff)+'</span></span>'+
-   '<span class="card-art game-card-art"><img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" loading="'+(deal?'eager':'lazy')+'" src="'+enc(art)+'" data-id="'+id+'" alt="">'+
-   '<span class="game-card-art-foot">'+finishes+'<span class="card-stats game-card-rank"'+(rank.startsWith('<')?'':' title="'+enc(rank)+'"')+'>'+rank+'</span></span>'+(flags?'<span class="game-card-flags">'+flags+'</span>':'')+'</span>'+
-   '<span class="game-card-copy"><strong class="game-card-name" title="'+enc(title)+'">'+enc(title)+'</strong>'+
-   (copies&&odds?odds:'<small class="game-card-byline" title="'+enc(byline)+'">'+enc(byline)+'</small>')+
-   (!copies?odds:'')+
-   '<span class="game-card-meta">'+rarityBadge(rarity)+cardLevel+'</span>'+
-   cardStats(combat)+'</span></button>';
+   collectibleFront({title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
+    rarity,...combat,edition,art:artwork,flags,finishes,odds})+'</button>';
  }
  function inspectCard(button,row,owned){
   sound.play('inspect');
