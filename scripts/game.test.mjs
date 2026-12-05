@@ -3475,11 +3475,15 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
  const natural=rollDemonBanner('special',1,fullWallet,{catalogue},cap=>cap===catalogue.groups[0].length?cap-1:0);
  const target=rollDemonBanner('special',1,fullWallet,prepared,()=>0);
  assert.equal(natural.rows[0][0],focused[0]);
- assert.ok(Math.abs(target.drawPercents[0]/natural.drawPercents[0]-15)<1e-10);
+ const cardForFocusTicket=ticket=>rollDemonBanner('special',1,fullWallet,prepared,
+  cap=>cap===catalogue.groups[0].length?ticket:0).rows[0][0];
+ assert.equal(cardForFocusTicket(9),focused[0]);
+ assert.notEqual(cardForFocusTicket(10),focused[0]);
+ assert.ok(Math.abs(target.drawPercents[0]/natural.drawPercents[0]-10)<1e-10);
  const apex=catalogue.groups.at(-2)[0];
  const apexChance=rollDemonBanner('special',1,fullWallet,{catalogue,selection:{card:apex}},()=>0).drawPercents[0];
  const featuredApex=rollDemonBanner('special',1,fullWallet,{catalogue,selection:{card:apex},target:apex},()=>0).drawPercents[0];
- assert.ok(Math.abs(featuredApex/apexChance-15)<1e-10);
+ assert.ok(Math.abs(featuredApex/apexChance-10)<1e-10);
 
  const f=fixture(),player=await f.open(),pull=(banner,quantity,id=crypto.randomUUID())=>f.command(player,'demon.pull',{banner,quantity},id);
  assert.equal((await pull('special',1)).status,400);

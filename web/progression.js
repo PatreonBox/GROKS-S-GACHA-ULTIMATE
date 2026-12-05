@@ -131,7 +131,7 @@ export function createProgression(root){
   fill(hero,badge(item,metal,Boolean(highest))+'<div><span class="achievement-hero-category">'+category+'</span>'+
    '<h2 id="achievementBadgeTitle">'+item.name+'</h2><p>'+(!highest?'First stage · '+metal:next?metal+' earned':'Completed · '+metal)+'</p></div>');
   fill(community,statistics?'<span>Players who earned this badge</span><strong>'+communityCount(statistics,item.stages[0])+'</strong>':
-   statisticsError?'<span>Player counts unavailable</span><button type="button" class="outline" data-badge-retry>Retry</button>':
+   statisticsError?'<span>Player counts unavailable</span><button type="button" class="outline" data-badge-retry>'+ico('retry')+' Retry</button>':
    '<span>Loading player counts…</span>');
   badgeRange.textContent=item.stages.length>1?materialFor(item,item.stages[0])+' → '+materialFor(item,item.stages.at(-1)):'';
   badgeCount.textContent=won.length+' / '+item.stages.length+' earned';
@@ -177,7 +177,7 @@ export function createProgression(root){
  function show(view,stage){
   if(!shell?.isConnected){
    root.innerHTML='<section class="progression-room"><div class="progression-title"><div><h1>'+gdText('Progression')+'</h1></div><div data-achievement-overall></div></div>'+
-    '<nav aria-label="Progression sections" class="progression-tabs">'+Object.entries(names).map(([key,name])=>'<a href="#progression'+(key==='overview'?'':'/'+key)+'" data-progress-view="'+key+'">'+name+'</a>').join('')+'</nav>'+
+    '<nav aria-label="Progression sections" class="progression-tabs">'+Object.entries(names).map(([key,name])=>'<a href="#progression'+(key==='overview'?'':'/'+key)+'" data-progress-view="'+key+'">'+ico(key)+name+'</a>').join('')+'</nav>'+
     '<div data-progress-content></div></section>';
    shell=root.querySelector('.progression-room');
    rootPanel=shell.querySelector('[data-progress-content]');
@@ -243,7 +243,7 @@ export function createProgression(root){
   const done=allStages.filter(stage=>Object.hasOwn(earned,stage.id));
   const badges=achievements.filter(item=>item.stages.every(stage=>Object.hasOwn(earned,stage.id))).length;
   if(dialog.open)renderBadge();
-  fill(summary,ico('crown')+'<div><b>'+badges+' / '+achievements.length+'</b><span>Badges completed</span></div>'+
+  fill(summary,ico('achievements')+'<div><b>'+badges+' / '+achievements.length+'</b><span>Badges completed</span></div>'+
    '<progress max="'+allStages.length+'" value="'+done.length+'" aria-label="Total achievement stages"></progress>'+
    '<small>'+done.length+' of '+allStages.length+' stages earned</small>');
   if(active==='achievements'){renderAchievements(progress,earned);return;}

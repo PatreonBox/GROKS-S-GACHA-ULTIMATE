@@ -159,7 +159,7 @@ export function createBannerCarousel({load,gachaArt}){
    prepareDeck();paintSlide();schedule();
   }else if(failed){
    mounted.frames.innerHTML='<div class="banner-preview-error"><p>Level previews couldn’t load.</p>'+
-    '<button type="button" class="outline" data-banner-retry>Retry</button></div>';
+    '<button type="button" class="outline" data-banner-retry>'+ico('retry')+' Retry</button></div>';
   }else{
    mounted.frames.innerHTML=loadingMarkup('Loading level previews…');
   }

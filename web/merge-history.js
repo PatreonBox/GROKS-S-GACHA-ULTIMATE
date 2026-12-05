@@ -79,7 +79,7 @@ export function createMergeHistory({enc,gem,coverSource}){
    }
   }catch(error){
    if(controller.signal.aborted||host!==target)return;
-   target.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button type="button" class="outline" data-retry>Try again</button> '+
+   target.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button type="button" class="outline" data-retry>'+ico('retry')+' Try again</button> '+
     '<a class="outline" href="'+(id?base:'#gacha/merge')+'">'+(id?'Back to merge history':'Merge Station')+'</a></div>';
   }
  }

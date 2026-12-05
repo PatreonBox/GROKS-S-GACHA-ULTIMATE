@@ -9,7 +9,10 @@ import {lockedPage} from './level-lock.js';
 import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeCardLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
 import {escapeTrade as esc,tradeCardHTML,tradeNumber,tradePoints} from './trade-card-view.js';
 
-const tabs=[['find','Find player'],['incoming','Incoming'],['outgoing','Outgoing'],['history','History'],['market','Market']];
+const tabs=[
+ ['find','Find player','tradeFind'],['incoming','Incoming','tradeIncoming'],['outgoing','Outgoing','tradeOutgoing'],
+ ['history','History','clock'],['market','Market','market']
+];
 const statuses={pending:'Pending',completed:'Completed',declined:'Declined',cancelled:'Cancelled',expired:'Expired'};
 const directions=['give','get'];
 const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
@@ -27,7 +30,7 @@ const finishOptions=(empty=false)=>(empty?'<option value="">All finishes</option
  Object.entries(finishLabels).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('');
 const difficultyOptions=(mode,hasSecrets)=>'<option value="'+(mode==='setting'?'0':'')+'">Any difficulty</option>'+
  cardCategories.map((name,i)=>mode==='setting'&&!i||i===cardCategories.length-1&&!hasSecrets?'':'<option value="'+i+'">'+(mode==='setting'?threshold(i):name)+'</option>').join('');
-const pagination=(page,more)=>page||more?'<div class="trade-pagination"><button type="button" class="outline" data-trade-page="-1" '+(page?'':'disabled')+'>Previous</button><span>Page '+(page+1)+'</span><button type="button" class="outline" data-trade-page="1" '+(more?'':'disabled')+'>Next</button></div>':'';
+const pagination=(page,more)=>page||more?'<div class="trade-pagination"><button type="button" class="outline" data-trade-page="-1" '+(page?'':'disabled')+'>'+ico('left')+' Previous</button><span>Page '+(page+1)+'</span><button type="button" class="outline" data-trade-page="1" '+(more?'':'disabled')+'>Next '+ico('right')+'</button></div>':'';
 
 export function createTrading(root,{coverSource,syncWallet}){
  let active;
@@ -40,7 +43,7 @@ export function createTrading(root,{coverSource,syncWallet}){
   }
   root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">'+gdText('Trading')+'</h1><p>'+tradeLevelNotice+'</p></div>'+
    '<button class="outline trade-settings-button" type="button" data-trade-settings>'+ico('spark')+' Trade settings</button></div>'+
-   '<nav class="trade-tabs" aria-label="Trading sections">'+tabs.map(([key,title])=>'<button type="button" data-trade-tab="'+key+'" aria-pressed="false">'+(key==='history'?ico('clock'):'')+title+
+   '<nav class="trade-tabs" aria-label="Trading sections">'+tabs.map(([key,title,icon])=>'<button type="button" data-trade-tab="'+key+'" aria-pressed="false">'+ico(icon)+title+
     (key==='incoming'||key==='outgoing'?'<span data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+
     '<div class="trade-content" data-trade-content></div><dialog class="player-dialog trade-dialog" aria-labelledby="tradeDialogTitle">'+
     '<div class="player-dialog-head"><h2 id="tradeDialogTitle"></h2><button class="iconbtn" data-close-trade type="button" aria-label="Close">'+ico('x')+'</button></div><div class="player-dialog-body" data-trade-dialog></div></dialog></section>';

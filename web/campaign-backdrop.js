@@ -1,3 +1,4 @@
+import {ico} from './icons.js';
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 const clipsByCaptain=new Map([
  [6508283,'retray'],
@@ -26,7 +27,7 @@ export function createCampaignBackdrop({sound,coverSource}){
 
  function updateButton(clip){
   if(!clip.button)return;
-  clip.button.textContent=clip.failed?'Retry campaign footage':'Enable campaign soundtrack';
+  clip.button.innerHTML=clip.failed?ico('retry')+' Retry campaign footage':'Enable campaign soundtrack';
   clip.button.hidden=!clip.failed&&(!clip.blocked||!sound.enabled);
  }
 

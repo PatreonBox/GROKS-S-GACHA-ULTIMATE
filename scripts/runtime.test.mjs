@@ -599,9 +599,15 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
 });
 
 test('Card stat and interface icons survive the production asset build',async()=>{
- const symbols={battleMode:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',paintbrush:'paint-palette',search:'search',skull:'skull'};
+ const symbols={
+  battleMode:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
+  paintbrush:'paint-palette',search:'search-lens',skull:'skull',tradeFind:'trade-players',tradeIncoming:'trade-incoming',
+  tradeOutgoing:'trade-outgoing',market:'trade-market',achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
+  left:'nav-arrow',right:'nav-arrow',up:'nav-arrow',down:'nav-arrow'
+ };
  const paths=['/card-art/heart.webp','/card-art/sword.webp','/assets/faces/impossible.webp',
-  ...[...Object.values(symbols),'cube-shop-bag','discord','new-sticker'].map(icon=>'/assets/ui/'+icon+'.webp')];
+  '/assets/models/iron-chest-banner.webp','/assets/models/guardian-chest-banner.webp',
+  ...[...new Set(Object.values(symbols)),'cube-shop-bag','discord','new-sticker'].map(icon=>'/assets/ui/'+icon+'.webp')];
  assert.equal(cardFace('Impossible'),'/assets/faces/impossible.webp');
  for(const [key,file] of Object.entries(symbols))assert(ico(key).includes('src="/assets/ui/'+file+'.webp"'),key);
  for(const path of paths){

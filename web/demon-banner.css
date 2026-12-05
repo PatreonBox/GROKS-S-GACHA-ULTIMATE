@@ -13,10 +13,10 @@
 .demon-key-link .demon-key-icon,.demon-shop-link .demon-key-icon{width:24px;height:18px}
 .demon-shop-link{min-height:44px;white-space:nowrap}
 .demon-hero{position:relative;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:center;gap:clamp(10px,3vw,42px);min-height:311px;overflow:hidden;isolation:isolate;border:1px solid color-mix(in srgb,var(--banner) 38%,#2e344b);border-radius:15px;background:radial-gradient(ellipse at 81% 46%,var(--banner-core),transparent 74%),var(--banner-deep);padding:clamp(19px,4vw,58px)}
-.banner-intro{position:relative;isolation:isolate;display:grid;align-self:stretch;align-items:center;min-width:0}
+.banner-intro{position:relative;display:grid;align-self:center;align-items:center;gap:10px;min-width:0}
 .banner-chest{
- position:absolute;left:48%;top:50%;transform:translate(-50%,-50%);pointer-events:none;
- width:min(100%,420px);max-height:100%;object-fit:contain;opacity:.6;
+ display:block;justify-self:center;pointer-events:none;
+ width:100%;height:clamp(196px,21vw,278px);object-fit:contain;
  filter:drop-shadow(0 18px 19px #030510bf) drop-shadow(0 0 24px color-mix(in srgb,var(--banner) 22%,transparent));
 }
 .demon-hero-copy{position:relative;z-index:1;min-width:0;container-type:inline-size;text-shadow:0 2px 5px #080c18,0 0 23px #080c18e8;animation:demon-in .25s ease-out both}
@@ -72,7 +72,7 @@
 .banner-level-card figcaption strong{color:white;font-size:clamp(14px,2.3vw,24px);line-height:1.12;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .banner-level-card figcaption small{color:var(--banner);font-size:clamp(11px,1.35vw,13px);font-weight:700}
 @keyframes demon-in{from{opacity:.7;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-.banner-featured{display:flex;align-items:center;gap:9px;margin-top:16px;max-width:420px;padding:7px 9px;border:1px solid #bd94de62;border-radius:9px;background:#151226c9}
+.banner-featured{display:flex;align-items:center;gap:9px;width:min(100%,420px);padding:7px 9px;border:1px solid #bd94de62;border-radius:9px;background:#151226e8}
 .banner-featured>.banner-level-face{width:29px;height:29px}
 .banner-featured>div{display:grid;gap:4px;min-width:0;flex:1}
 .banner-featured b{color:#f3e8ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -192,14 +192,14 @@
  .demon-controls .level-lock{font-size:10px;padding:2px 3px}
  .demon-shop-link{padding-inline:7px;font-size:12px;gap:4px}
  .demon-hero{grid-template-columns:minmax(0,1fr);gap:10px;min-height:234px;padding:12px}
- .banner-intro{min-height:137px;padding-block:12px}
- .banner-chest{left:56%;width:min(83%,275px)}
+ .banner-intro{gap:6px;padding-block:4px}
+ .banner-chest{height:clamp(145px,41vw,218px)}
  .demon-hero-copy>p{margin-top:8px}
  .demon-banner-art:after{background:linear-gradient(155deg,#101322f0,transparent 80%),linear-gradient(0deg,var(--banner-deep),transparent 60%)}
  .banner-carousel-controls{margin-top:5px}
  .banner-arrow{width:33px;height:36px}
  .banner-level-card .banner-level-face{width:29px;height:29px}
- .banner-featured,.banner-twenty{margin-top:10px}
+ .banner-twenty{margin-top:10px}
  .banner-featured{background:#181325ed;gap:5px}
  .banner-featured button{font-size:12px;padding-inline:7px}
  .featured-results button{gap:5px;padding:4px}
@@ -219,9 +219,9 @@
 @media(prefers-reduced-motion:reduce){.demon-hero-copy,.banner-dialog[open]{animation:none}.demon-controls button,.banner-arrow,.banner-rotation,.banner-dots button:before{transition:none}}
 
 .demon-gacha[data-demon-banner="pro"] .banner-intro{
- grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);
+ grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);align-self:stretch;gap:0;
 }
 .demon-gacha[data-demon-banner="pro"] .demon-hero-copy{grid-area:1/1}
 .demon-gacha[data-demon-banner="pro"] .banner-chest{
- position:relative;left:auto;top:auto;grid-area:1/2;width:100%;height:auto;max-height:290px;opacity:1;transform:none;
+ grid-area:1/2;width:100%;height:auto;max-height:290px;
 }

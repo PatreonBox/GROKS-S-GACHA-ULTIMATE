@@ -13,8 +13,11 @@
 :root{--bg:#0c0c12;--panel:#16161f;--field:#181821;--line:#2f2e3d;--muted:#aaa8bb;--violet:#b291ff;--bright:#965ef2;--text:#f4f3fb;--gold:#f7cb6e;--mono:ui-monospace,Consolas,'Liberation Mono',monospace;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 var(--game-font)}button,select,input{font:inherit}button,a,select{touch-action:manipulation}button,select{cursor:pointer;color:inherit}a{color:inherit;text-decoration:none}button{border:0;background:none}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #c4a3ff;outline-offset:3px}i[data-icon],.ico{display:inline-flex;align-items:center;justify-content:center;flex:none}svg{display:block;width:18px;height:18px}
 .gd-ui-icon{display:inline-block;width:1.22em;height:1.22em;object-fit:contain;flex:none;vertical-align:-.2em}
+.gd-arrow-right{rotate:180deg}
+.gd-arrow-down{rotate:-90deg}
+.gd-arrow-up{rotate:90deg}
 :root body input[type="search"]:where(:not(#search,[data-trilogy-search])){
- background-image:url("/assets/ui/search.webp");background-repeat:no-repeat;background-position:10px center;background-size:18px 18px;
+ background-image:url("/assets/ui/search-lens.webp");background-repeat:no-repeat;background-position:10px center;background-size:18px 18px;
  padding-inline-start:36px;
 }
 input[type="search"]::-webkit-search-decoration{display:none}
@@ -152,11 +155,21 @@ img.gd-rating-icon{width:1.06em;height:1.06em;display:inline-block;object-fit:co
 #gameGateLoading .gd-loading-ring{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.2em;margin-inline-end:.45em}
 .metric .gd-ui-icon{width:1em;height:1em}
 .gd-ui-icon[src$="/player-xp.webp"]{width:1.85em;height:1.32em}
-:is(.iconbtn,.help-close,.chest-close,.minigame-actions button):has(img:is([src$="/close.webp"],[src$="/exit.webp"])){
+:is(.iconbtn,.help-close,.chest-close,.minigame-actions button):has(img[src$="/exit.webp"]){
  display:inline-grid;place-items:center;padding:3px;line-height:1;background:transparent;border-color:transparent;box-shadow:none
 }
-:is(.iconbtn,.help-close,.chest-close,.minigame-actions button) img:is([src$="/close.webp"],[src$="/exit.webp"]){
+:is(.iconbtn,.help-close,.chest-close,.minigame-actions button) img[src$="/exit.webp"]{
  display:block;width:clamp(24px,1.85rem,34px);height:auto;max-width:100%;object-fit:contain
+}
+button img[src$="/close.webp"]{width:1.55em;height:auto;object-fit:contain}
+:is(.iconbtn,.help-close,.chest-close,button[aria-label^="Close"],button[data-remove]):has(img[src$="/close.webp"]){
+ --dismiss-size:clamp(44px,3.8vw,52px);
+ display:inline-grid;place-content:center;place-items:center;flex:none;
+ min-width:var(--dismiss-size);min-height:var(--dismiss-size);width:var(--dismiss-size);height:var(--dismiss-size);
+ padding:2px;line-height:1;background:transparent;border:0;box-shadow:none;
+}
+:is(.iconbtn,.help-close,.chest-close,button[aria-label^="Close"],button[data-remove]) img[src$="/close.webp"]{
+ display:block;width:calc(var(--dismiss-size) - 6px);height:auto;max-width:none;
 }
 
 .game-card-art,.scene-shot,.arena-world,.chest-reveal canvas,.chest-fallback-box,.banner-chest,.rare-stage,.army-field canvas{

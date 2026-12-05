@@ -127,7 +127,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   action.hidden=next==='running';
   updateControls();
   action.disabled=next==='loading'||next==='buffering';
-  action.textContent=action.disabled?'Loading…':next==='paused'?'Resume':next==='ready'?'Start':'Retry';
+  action.innerHTML=action.disabled?'Loading…':next==='paused'?'Resume':next==='ready'?'Start':ico('retry')+' Retry';
   paint(performance.now(),Math.max(lastPaintedTime,run.tick*tidalStep));
  }
  function finish(result){

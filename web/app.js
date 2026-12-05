@@ -416,7 +416,7 @@ async function loadPage(){
    catch{if(n!==serial||abort.signal.aborted)return;offline=true;if(page){page=0;cursors=[null]}}
   }
   const data=await indexed(q,diff,s,page);if(n===serial)render(data.rows,data.total,data.next,'index')
- }catch{if(n!==serial)return;nextPage=null;searching(false);$('resultMeta').textContent='Levels could not load.';$('results').innerHTML='<div class="empty"><p>Could not load this list.</p><button class="outline" id="reload">Try again</button></div>';$('reload').onclick=restart}
+ }catch{if(n!==serial)return;nextPage=null;searching(false);$('resultMeta').textContent='Levels could not load.';$('results').innerHTML='<div class="empty"><p>Could not load this list.</p><button class="outline" id="reload">'+ico('retry')+' Try again</button></div>';$('reload').onclick=restart}
 }
 function navigate(section){
  const route=section==='leaderboard'?'menu':section;
@@ -533,7 +533,7 @@ function changePage(delta){if(delta>0&&!nextPage||page+delta<0)return;if(section
 $('nextPage').onclick=()=>changePage(1);$('prevPage').onclick=()=>changePage(-1);
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!dailyRewardsPage()&&!playerRanks()&&!['gacha','battle','kingdom','trading','progression'].includes(section)&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus()}});
 window.addEventListener('hashchange',()=>seed&&setSection(location.hash.slice(1)));
-async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);heroImages=new Set(seed.heroImages||seed.featured.map(x=>x.row[0]));initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">Retry</button>';$('retryInit').onclick=init}}
+async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);heroImages=new Set(seed.heroImages||seed.featured.map(x=>x.row[0]));initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">'+ico('retry')+' Retry</button>';$('retryInit').onclick=init}}
 async function start(){
  $('gameAuthRetry').hidden=true;
  $('gameGateLoading').hidden=false;

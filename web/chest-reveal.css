@@ -149,6 +149,7 @@ dialog.chest-reveal{
  width:min(57vw,470px,62vh);height:auto;aspect-ratio:1;
 }
 .chest-reveal[data-still] .chest-fallback-box{background-position:100% 100%}
+.chest-reveal:is([data-tier="standard"],[data-tier="special"]) .chest-fallback-box{width:min(72vw,575px,69dvh)}
 .chest-trapdoor{
  grid-area:1/1;position:relative;align-self:center;top:min(30vw,22vh);width:min(68vw,610px);aspect-ratio:2.8;
  display:flex;box-shadow:0 0 24px #c475ff5e;border:5px solid #79629c;border-radius:12px;

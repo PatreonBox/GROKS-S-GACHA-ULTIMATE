@@ -235,7 +235,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    records=items;plan=planner;loading=false;repaint();
   }catch(error){
    if(stamp!==loadId||session!==visit)return;
-   loading=false;host.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button class="outline" data-retry>Try again</button></div>';
+   loading=false;host.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button class="outline" data-retry>'+ico('retry')+' Try again</button></div>';
    find('[data-retry]').onclick=load;
   }
  }

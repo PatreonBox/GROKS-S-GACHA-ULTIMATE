@@ -84,7 +84,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<small class="army-camera-hint">Drag or use WASD to pan</small>'+
   '<button class="iconbtn" type="button" data-army-act="audio" aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="left" title="Pan left" aria-label="Pan left">'+ico('left')+'</button>'+
-  '<button class="iconbtn" type="button" data-army-act="up" title="Pan up" aria-label="Pan up">'+ico('down')+'</button>'+
+  '<button class="iconbtn" type="button" data-army-act="up" title="Pan up" aria-label="Pan up">'+ico('up')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="down" title="Pan down" aria-label="Pan down">'+ico('down')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="right" title="Pan right" aria-label="Pan right">'+ico('right')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="reset" title="Center camera" aria-label="Center camera">'+ico('camera')+'</button>'+
@@ -117,16 +117,16 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   command.dataset.stamp=stamp;
   const controls={
    ready:action('start',ico('battle')+' Start battle',true),
-   wait:poolError||collectionError?action('retry','Retry loading'):'<button type="button" class="bt-primary" disabled>'+ico('battle')+' Start battle</button>',
+   wait:poolError||collectionError?action('retry',ico('retry')+' Retry loading'):'<button type="button" class="bt-primary" disabled>'+ico('battle')+' Start battle</button>',
    starting:'<span role="status">Starting battle…</span>',
    restoring:'<span role="status">Restoring battle…</span>',
-   'restore-error':action('restore','Retry restoring battle',true),
+   'restore-error':action('restore',ico('retry')+' Retry restoring battle',true),
    countdown:action('retreat','Retreat'),
    live:action('pause','Pause')+action('retreat','Retreat'),
    paused:action('resume','Resume battle',true)+action('retreat','Retreat'),
    done:payoutState==='saving'?'<span class="army-saving">Saving rewards…</span>':
-    payoutState==='error'?action('retry-loot','Retry rewards',true):
-    (battle?.status==='won'&&chapter<armyChapters.length-1?action('next','Next level',true):action('rematch','Rematch',true))+
+    payoutState==='error'?action('retry-loot',ico('retry')+' Retry rewards',true):
+    (battle?.status==='won'&&chapter<armyChapters.length-1?action('next','Next level '+ico('right'),true):action('rematch',ico('retry')+' Rematch',true))+
     action('edit','Edit squad')
   };
   command.innerHTML=(phase==='setup'?'<button type="button" class="outline army-mobile-link" data-army-act="deployment">Deploy cards</button>':'')+controls[next];

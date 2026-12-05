@@ -58,7 +58,7 @@ export function createGachaHistory({enc}){
    paging.hidden=previous.disabled&&next.disabled;
   }catch(error){
    if(active.signal.aborted||root!==host)return;
-   rows.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button type="button" class="outline" data-history-retry>Try again</button></div>';
+   rows.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button type="button" class="outline" data-history-retry>'+ico('retry')+' Try again</button></div>';
    rows.querySelector('[data-history-retry]').onclick=load;
    previous.disabled=page===0;
    paging.hidden=previous.disabled;
@@ -71,7 +71,7 @@ export function createGachaHistory({enc}){
    '<label>Source<select data-history-source><option value="">All openings</option><option value="packs">Coin Packs</option>'+
    '<option value="banners">Demon Banners</option><option value="daily">Daily Rewards</option></select></label></div>'+
    '<div data-history-rows></div><nav class="paging history-paging" aria-label="Gacha history pages" hidden>'+
-   '<button type="button" data-history-prev>Previous</button><span data-history-page role="status"></span><button type="button" data-history-next>Next</button></nav></section>';
+   '<button type="button" data-history-prev>'+ico('left')+' Previous</button><span data-history-page role="status"></span><button type="button" data-history-next>Next '+ico('right')+'</button></nav></section>';
   const filter=host.querySelector('[data-history-source]');
   filter.value=source;
   filter.onchange=()=>{source=filter.value;page=0;cursors=[null];load()};

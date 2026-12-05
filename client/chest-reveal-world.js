@@ -382,7 +382,9 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
  }):[];
  const flood=place(rig,new THREE.PointLight(hint.color,2.5,10,1.7),0,1.15,.28);
  scene.add(hemi);
- const view=new THREE.PerspectiveCamera(39,1,.06,42);
+ const view=new THREE.PerspectiveCamera(tier==='pro'?39:33,1,.06,42);
+ const halfFovTan=Math.tan(view.fov*pi/360);
+ const chestHalfWidth=tier==='pro'?1.86:1.64;
  const focus=v(),bow=v(),spinAxis=v(1,0,0),bearing=new THREE.Euler(0,0,0,'YXZ'),spin=new THREE.Quaternion();
  const keyTip=v(.925,0,0),rotatedTip=v();
  const projectedMouth=v();
@@ -430,8 +432,8 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
   key.position.sub(rotatedTip.copy(keyTip).multiplyScalar(key.scale.x).applyQuaternion(key.quaternion));
   if(key.visible)for(const {finish,gray,target} of keyFinishes)finish.color.copy(gray).lerp(target,charge);
   const cameraWide=Math.min(1,view.aspect)/.9;
-  const minimumDistance=chestCount>1?((three?2.25:1.28)*spread+1.38)/(Math.tan(39*pi/360)*Math.max(.28,view.aspect)):0;
-  const chestFit=1.86/(Math.tan(view.fov*pi/360)*view.aspect)+1.05;
+  const minimumDistance=chestCount>1?((three?2.25:1.28)*spread+1.38)/(halfFovTan*Math.max(.28,view.aspect)):0;
+  const chestFit=chestHalfWidth/(halfFovTan*view.aspect)+1.05;
   const distance=Math.max(8.1+Math.max(0,1-cameraWide)*4.35,minimumDistance,chestFit);
   const gallery=phase==='cards'?1:phase==='dealing'?smooth(fraction(t,open,open+.65)):0;
   rig.position.y=-caveFloor*follow;

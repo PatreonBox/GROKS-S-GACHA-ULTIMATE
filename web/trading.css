@@ -9,6 +9,7 @@
 .trade-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid var(--trade-line);border-radius:11px;background:#141725;margin-bottom:14px}
 .trade-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:6px 13px;border-radius:7px;color:#bac4da;font-size:.88rem;font-weight:800}
 .trade-tabs button:hover{background:#22283d;color:#f7f7ff}
+.trade-tabs .gd-ui-icon{width:1.55em;height:1.55em}
 .trade-tabs button[aria-pressed=true]{background:#302849;box-shadow:inset 0 0 0 1px #7453a0;color:#f3e6ff}
 .trade-tabs button span{min-width:22px;padding:2px 5px;border-radius:20px;color:#1b1522;background:#d8b9ff;font-size:.74rem}
 .trade-panel{min-width:0;padding:16px;border:1px solid var(--trade-line);border-radius:12px;background:var(--trade-bg)}

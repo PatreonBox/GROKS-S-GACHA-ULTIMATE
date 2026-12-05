@@ -12,9 +12,10 @@
 [data-achievement-overall] small{color:#c0b4d7;font-size:.73rem}
 .progression-tabs{display:flex;gap:5px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:4px;border:1px solid #454060;
  border-radius:10px;background:#19192d;margin-bottom:15px}
-.progression-tabs a{display:inline-flex;align-items:center;min-height:43px;padding:7px 15px;font-weight:760;
+.progression-tabs a{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:7px 13px;font-weight:760;
  color:#d9d6ee;border:1px solid transparent;border-radius:6px;transition:color .16s ease,background .16s ease,border-color .16s ease}
 .progression-tabs a:hover{color:#fff;background:#282441}
+.progression-tabs .gd-ui-icon{width:1.55em;height:1.4em}
 .progression-tabs a[aria-current]{color:#fff3ff;border-color:#bc9ef2;background:#3d2f60}
 .progression-room :is(a,select,button):focus-visible,.achievement-dialog button:focus-visible,.achievement-toast:focus-visible{
  outline:2px solid #d8baff;outline-offset:2px}

@@ -55,7 +55,6 @@ const paths={
  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
  spark:'<path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/>',
  inspect:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path d="M8 12h8m-4-4v8"/>',
- left:'<path d="m14.5 5-7 7 7 7"/>',right:'<path d="m9.5 5 7 7-7 7"/>',down:'<path d="m5 9 7 7 7-7"/>',
  play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M9 5v14m6-14v14"/>',
  crown:'<path d="m3 7 5 4 4-7 4 7 5-4-2 11H5zM6 21h12"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/>',
  database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v13c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
@@ -75,11 +74,14 @@ const uiArt={
  menu:'menu-list',leaderboard:'level-leaderboard',savedFolder:'saved-folder',bell:'notification-bell',
  filter:'filter',sort:'sort',likes:'likes',downloads:'downloads',
  arena:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',battleMode:'arena-swords',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
- paintbrush:'paint-palette',search:'search',skull:'skull',info:'info',crown:'crown',players:'players',
+ paintbrush:'paint-palette',search:'search-lens',skull:'skull',info:'info',crown:'crown',players:'players',
+ tradeFind:'trade-players',tradeIncoming:'trade-incoming',tradeOutgoing:'trade-outgoing',market:'trade-market',
+ achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
  volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',
  playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',settings:'settings'
 };
 export function ico(k){
+ if(k==='left'||k==='right'||k==='up'||k==='down')return '<img class="gd-ui-icon gd-arrow-'+k+'" src="/assets/ui/nav-arrow.webp" alt="" aria-hidden="true">';
  if(Object.hasOwn(uiArt,k))return '<img class="gd-ui-icon" src="/assets/ui/'+uiArt[k]+'.webp" alt="" aria-hidden="true">';
  if(k==='manaOrbs')return '<img class="gd-ui-icon" src="/assets/kingdom/mana-orbs.webp" alt="" aria-hidden="true">';
  if(k==='coin')return '<img class="gd-ui-icon" src="/assets/packs/coin.png" alt="" aria-hidden="true">';

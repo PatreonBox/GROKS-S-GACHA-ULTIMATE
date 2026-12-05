@@ -59,7 +59,7 @@ export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=fa
   button.title=!sound.enabled?'Enable game audio to hear '+remixTracks[track]:
    failed?'Retry level music':active?'Mute level music':'Enable level music';
   button.setAttribute('aria-label',button.title);
-  button.innerHTML=ico(active?'volume':'muted');
+  button.innerHTML=ico(failed&&sound.enabled?'retry':active?'volume':'muted');
   if(status)status.textContent=failed?' · Audio unavailable. Use the music button to retry.':'';
  }
  function stopPlayback(){

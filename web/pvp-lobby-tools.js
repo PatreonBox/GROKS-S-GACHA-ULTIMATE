@@ -100,8 +100,8 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
     return '<div class="game-card game-card-compact pvp-squad-slot" style="--unit:'+frameTint(card.row[6])+'"><div class="pvp-slot-header"><small>Slot '+(i+1)+'</small>'+
      '<button type="button" data-remove="'+i+'" aria-label="Remove '+name+'">'+ico('x')+'</button></div>'+
      '<div class="pvp-slot-card">'+summary(card)+'</div><div class="pvp-slot-order">'+
-     '<button type="button" data-shift="-1" data-slot="'+i+'" aria-label="Move '+name+' earlier" '+(i?'':'disabled')+'>←</button>'+
-     '<button type="button" data-shift="1" data-slot="'+i+'" aria-label="Move '+name+' later" '+(i<draft.length-1?'':'disabled')+'>→</button></div></div>';
+     '<button type="button" data-shift="-1" data-slot="'+i+'" aria-label="Move '+name+' earlier" '+(i?'':'disabled')+'>'+ico('left')+'</button>'+
+     '<button type="button" data-shift="1" data-slot="'+i+'" aria-label="Move '+name+' later" '+(i<draft.length-1?'':'disabled')+'>'+ico('right')+'</button></div></div>';
    }).join('');
    list.innerHTML='<div class="pvp-squad-list">'+matches.slice(page*pageSize,(page+1)*pageSize).map(card=>{
     const {id}=card;

@@ -1,3 +1,4 @@
+import {ico} from './icons.js';
 import {cardGrowth,xpAt} from './card-growth.js';
 import {feedMinimumPercent,feedQuote,feedValue,feedWarningPercent,planFeeding} from './card-feeding.js';
 import {cardRarity} from './card-rarity.js';
@@ -27,7 +28,7 @@ export function createFeedPicker({card,enc,onFeed}){
   '<div class="card-feed-tools"><input type="search" data-query aria-label="Search spare cards" placeholder="Search spare cards">'+
   '<select data-filter aria-label="Filter spare cards"><option value="eligible">Eligible spares</option><option value="all">All spares</option><option value="selected">Selected</option></select></div>'+
   '<div class="card-feed-list" data-list></div>'+
-  '<nav class="card-feed-pages" aria-label="Spare card pages"><button type="button" class="outline" data-page="-1" aria-label="Previous page">‹</button><span data-pages></span><button type="button" class="outline" data-page="1" aria-label="Next page">›</button></nav>'+
+  '<nav class="card-feed-pages" aria-label="Spare card pages"><button type="button" class="outline" data-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-pages></span><button type="button" class="outline" data-page="1" aria-label="Next page">'+ico('right')+'</button></nav>'+
   '</div><dialog class="feed-warning" aria-labelledby="feedWarningTitle"><div class="feed-warning-icon" aria-hidden="true">!</div>'+
   '<h3 id="feedWarningTitle">Feed a high-value spare?</h3><p data-warning-question></p><p data-warning-xp></p>'+
   '<div class="feed-warning-actions"><button type="button" class="outline" data-warning-cancel autofocus>Cancel</button>'+

@@ -19,7 +19,7 @@ const legendaryIndex=4,impossibleIndex=12;
 const tickets=1_000_000;
 // Each Pro Legendary-and-higher tier has exactly twenty times its Standard odds, at the same player level.
 const baseWeights=[528000,285000,126000,42810,15000,2000,700,300,100,55,22,8,5];
-export const featuredOddsMultiplier=15;
+export const featuredOddsMultiplier=10;
 export const bannerSlideDifficulties=Object.freeze(difficulties.slice(1));
 export const keyBannerLevelCap=100;
 export const proOddsMultiplier=20;

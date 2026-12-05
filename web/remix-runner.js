@@ -95,7 +95,11 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    clearAge:(now-clearAt)/1000});
   keyFinale?.update(presentationTime);
  }
- function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;buttons.append(b);return b}
+ function action(label,fn,icon){
+  const b=document.createElement('button');b.type='button';b.textContent=label;
+  if(icon)b.insertAdjacentHTML('afterbegin',ico(icon)+' ');
+  b.onclick=fn;buttons.append(b);return b;
+ }
  function displayed(){return Math.min(finishPercent-1,Math.floor(finishPercent*s.x/course.end))}
  function persist(value,key=null){
   if(practice||!token||key==null&&value<=highWater)return;
@@ -194,7 +198,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'Try again.';
    message.textContent=(practice?'Practice':'Attempt '+attempt)+' · '+n+'%. '+retryHint;
   }
-  action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice)).focus({preventScroll:true});
+  action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice),'retry').focus({preventScroll:true});
   if(course.finale)action(practice?'Start full level':'Practice finale',()=>start(!practice));
   action('Back to levels',()=>dialog.close());
   const animateResults=now=>particles.length||now-deathAt<arcadeDeathDuration*1000||now-clearAt<arcadeClearDuration*1000;
@@ -298,7 +302,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   } catch(error){
    if(closed)return;
    music?.pause();
-   phase='ready';message.textContent=error.message;action('Try again',()=>start(isPractice)).focus({preventScroll:true});
+   phase='ready';message.textContent=error.message;action('Try again',()=>start(isPractice),'retry').focus({preventScroll:true});
   }
  }
  function pause(){

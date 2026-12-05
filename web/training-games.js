@@ -67,7 +67,11 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   else if(!forge&&!saw&&gate)update(banner,gate.lanes.map(i=>laneNames[i]+' · '+portalNames[portalSlot(gate,i)]).join(' / '));
   else update(banner,'');
  }
- function button(title,fn){const item=document.createElement('button');item.type='button';item.textContent=title;item.onclick=fn;actions.append(item);return item}
+ function button(title,fn,icon){
+  const item=document.createElement('button');item.type='button';item.textContent=title;
+  if(icon)item.insertAdjacentHTML('afterbegin',ico(icon)+' ');
+  item.onclick=fn;actions.append(item);return item;
+ }
  function playPortalCue(cue,options){
   const attempt=run,at=performance.now();
   sound.playGameReady(cue,options,
@@ -126,11 +130,11 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    phase='done';best=Math.max(best,run.score);
    label.textContent=compact(run.score)+' cleared · '+compact(run.perfect)+' perfect · '+outcome;
    if(run.score>=2)sound.play('trainWin',{level:.56});
-   button('Run again',start).focus({preventScroll:true});button('Back to training',()=>dialog.close());render();
+   button('Run again',start,'retry').focus({preventScroll:true});button('Back to training',()=>dialog.close());render();
   }catch(e){
    if(dialog.open){
     phase='retry-save';label.textContent=e.message;
-    button('Retry saving',()=>bank(reason,exit));button('Close',()=>dialog.close());
+    button('Retry saving',()=>bank(reason,exit),'retry');button('Close',()=>dialog.close());
    }
   }
  }
@@ -175,7 +179,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    ticks=0;trace=[];recordedAxis=0;verified=0;checkpoint=null;pendingProof=null;retryAt=0;
    run=makeDrill(kind,seededRandom(started.seed),started.version??1);flashAt=-Infinity;render();play();
    if(guide.open)pause();
-  }catch(e){if(dialog.open){phase='ready';label.textContent=e.message;button('Try again',start)}}
+  }catch(e){if(dialog.open){phase='ready';label.textContent=e.message;button('Try again',start,'retry')}}
  }
  function keydown(e){
   if(phase!=='running')return;

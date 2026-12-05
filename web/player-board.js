@@ -1,6 +1,7 @@
 import {compactStat} from './display-numbers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
 import {showBestCard,visitKingdom} from './player-showcase.js';
+import {ico} from './icons.js';
 import {rankingRefresh} from './ranking-refresh.js';
 import {profileRoles} from './profile-roles.js';
 import {bugHunterBadge} from './bug-hunter-badge.js';
@@ -139,7 +140,7 @@ export function playerBoard(spotlight,standings,localCover){
     const retryButton=document.createElement('button');
     retryButton.className='outline';
     retryButton.type='button';
-    retryButton.textContent='Try again';
+    retryButton.innerHTML=ico('retry')+' Try again';
     retryButton.onclick=()=>openShowcase(section,{retry:true});
     mount.replaceChildren(message,retryButton);
    }

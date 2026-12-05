@@ -24,6 +24,7 @@ const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
 const format=n=>(Number(n)||0).toLocaleString('en-US');
 const orderedBanners=['standard','special','pro'];
 const displayName=id=>demonBanners[id]?.name||id;
+const levelTitle=row=>row[1]?.trim()||'Level #'+row[0];
 const longTime=ms=>{
  const seconds=Math.ceil(Math.max(0,ms)/1000),hours=Math.floor(seconds/3600),minutes=Math.floor(seconds%3600/60);
  return [hours,minutes,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
@@ -88,8 +89,8 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  function featured(){
   if(banner!=='special')return '';
   const rarity=target&&cardRarity(target);
-  return '<div class="banner-featured">'+(target?levelFace(target[6])+'<div><b>'+esc(target[1])+'</b>'+rarityBadge(rarity)+'</div>':
-   '<div><b>Featured level</b><small>'+featuredOddsMultiplier+'× odds for the level you pick</small></div>')+
+  return '<div class="banner-featured">'+(target?levelFace(target[6]):'')+
+   '<div><b>'+(target?esc(levelTitle(target)):'Featured level')+'</b><small>'+featuredOddsMultiplier+'× '+(target?'featured odds · '+rarityBadge(rarity):'odds for the level you pick')+'</small></div>'+
    '<button type="button" class="outline" data-banner-action="featured" '+(!canPull()?'disabled':'')+'>'+(target?'Change':'Choose level')+'</button></div>';
  }
  function bannerMarkup(){
@@ -102,11 +103,11 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    }).join('')+
    '</div><a class="outline demon-shop-link" href="#gacha/keys">'+demonKeyIcon+' Key Shop</a></div>'+
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
-   '<div class="banner-intro"><img class="banner-chest" src="'+bannerChestAsset(banner,'closed')+'" alt="" decoding="async">'+
+   '<div class="banner-intro">'+
    '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
-   (banner==='special'?'<p>Your featured level is '+featuredOddsMultiplier+'× more likely to drop.</p>':'')+
-   (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'×</strong> Legendary+ odds</div>':'')+
-   featured()+'</div></div>'+bannerCarouselMarkup()+'</section>'+
+   (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'×</strong> Legendary+ odds</div>':'')+'</div>'+
+   '<img class="banner-chest" src="'+bannerChestAsset(banner,banner==='pro'?'closed':'banner')+'" alt="" decoding="async">'+
+   featured()+'</div>'+bannerCarouselMarkup()+'</section>'+
    '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>Guaranteed pulls</h3>'+
    '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+' Odds &amp; pity</button>'+
     (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+' Test opening</button>':'')+'</div>'+
@@ -190,8 +191,8 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   return '<div class="featured-filters"><label>Find a level<input type="search" maxlength="80" placeholder="'+(exact?'Level name or ID':'Search levels')+'" data-featured-search autofocus></label>'+
    '<label>Difficulty<select data-featured-difficulty><option value="">'+allLabel+'</option>'+categories.map(d=>'<option>'+esc(d)+'</option>').join('')+
    '</select></label></div><p class="featured-status" role="status"></p><div class="featured-results"></div>'+
-   '<div class="featured-pagination" hidden><button class="outline" type="button" data-featured-previous>Previous</button>'+
-   '<span data-featured-page></span><button class="outline" type="button" data-featured-next>Next</button></div>';
+   '<div class="featured-pagination" hidden><button class="outline" type="button" data-featured-previous>'+ico('left')+' Previous</button>'+
+   '<span data-featured-page></span><button class="outline" type="button" data-featured-next>Next '+ico('right')+'</button></div>';
  }
  function bindLevelBrowser(el,{view,initial='',selected,onPick,onCategory}){
   const results=el.querySelector('.featured-results'),search=el.querySelector('[data-featured-search]'),category=el.querySelector('[data-featured-difficulty]');
@@ -222,7 +223,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
     currentPage=data.page;
     results.innerHTML=found.map((row,index)=>'<button type="button" data-featured-index="'+index+'">'+
      '<span class="featured-result-art">'+levelFace(row[6])+levelShot(row[0],gachaArt(row[0],'small')[0],'featured-result-shot',true)+'</span>'+
-     '<span class="featured-result-name"><strong>'+esc(row[1])+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+(view==='admin-gacha-levels'?' · #'+row[0]:'')+'</small></span>'+
+     '<span class="featured-result-name"><strong>'+esc(levelTitle(row))+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+(view==='admin-gacha-levels'?' · #'+row[0]:'')+'</small></span>'+
      rarityBadge(cardRarity(row))+'</button>').join('');
     markSelected();bindLevelShots(results,gachaArt);results.scrollTop=0;
     status.textContent=found.length?format(data.start+1)+'–'+format(data.start+found.length)+' of '+format(data.total)+' levels':'No matching levels.';

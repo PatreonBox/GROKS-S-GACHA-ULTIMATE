@@ -645,7 +645,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    if(!rankedPool){
     const result=byId('binderResults');
     if(rarityFailure){
-     result.innerHTML='<p>Card odds could not load. <button class="outline" id="retryOdds">Try again</button></p>';
+     result.innerHTML='<p>Card odds could not load. <button class="outline" id="retryOdds">'+ico('retry')+' Try again</button></p>';
      byId('retryOdds').onclick=()=>{rarityFailure=false;binder()};return;
     }
     result.innerHTML=loadingMarkup('Loading card odds…');
@@ -824,7 +824,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    renderResults(body,opening,{openedAt});
   }catch(error){
    if(!body.isConnected)return;
-   body.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button type="button" class="outline" data-result-retry>Try again</button> '+
+   body.innerHTML='<div class="empty"><p>'+enc(error.message)+'</p><button type="button" class="outline" data-result-retry>'+ico('retry')+' Try again</button> '+
     '<a class="outline" href="#gacha/history">Back to history</a></div>';
    body.querySelector('[data-result-retry]').onclick=()=>historyResults(body,id);
   }

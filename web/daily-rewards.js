@@ -34,7 +34,7 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
  let screen=null,state,receivedAt,nextCheck,interval,version=0,busy=false,notice='',readError=false;
  let visit=0;
  window.addEventListener('pagehide',()=>{visit++});
- const retry='<button type="button" class="outline" data-daily-retry>Try again</button>';
+ const retry='<button type="button" class="outline" data-daily-retry>'+ico('retry')+' Try again</button>';
 
  function render(){
   if(screen==='menu'){
