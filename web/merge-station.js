@@ -94,7 +94,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    '<button type="button" class="outline" data-fuse="all" aria-haspopup="dialog" '+(!readyCount||busy?'disabled':'')+'>'+
    '<strong>Merge all</strong><small>'+pairs(readyCount)+' ready</small></button></div></div></section>'+
    '<dialog class="merge-dialog merge-gallery" aria-labelledby="merge-gallery-title"></dialog>'+
-   '<dialog class="merge-dialog merge-review" aria-labelledby="merge-review-title"></dialog>';
+   '<dialog class="merge-dialog merge-review gd-reward-box" aria-labelledby="merge-review-title"></dialog>';
   updateQuantity();
  }
  function updateQuantity(){
@@ -152,7 +152,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
   review={mode,rows,total,page:0,gemTotal:rows.reduce((n,{item,count})=>n+item.reward*count,0)/10,
    args:{expectedRevision:wallet.cardsRevision||0,...(bulk?{expectedReady:total,expectedSources:rows.map(({item})=>item.card.id)}:{id:item.card.id,expectedCopies:item.card.copies,pairs:quantity})}};
   const dialog=find('.merge-review');
-  dialog.innerHTML='<div class="merge-dialog-head">'+mergeArt+'<div><h2 id="merge-review-title">'+(bulk?'Review merge all':'Review fusion')+'</h2></div>'+
+  dialog.innerHTML='<div class="merge-dialog-head">'+mergeArt+'<div><h2 class="gd-table-title" id="merge-review-title">'+gdText(bulk?'Review merge all':'Review fusion')+'</h2></div>'+
    '<button type="button" class="outline" data-close>'+ico('x')+' Close</button></div><div class="merge-dialog-scroll">'+
    '<div class="merge-review-totals"><div><small>Ready to fuse</small><strong>'+pairs(total)+'</strong></div><div><small>Copies used</small><strong>'+number(total*2)+'</strong></div>'+
    '<div><small>'+(bulk?'Starting reward':'Reward')+'</small><strong>'+gem+gems(review.gemTotal)+'</strong></div></div>'+
@@ -172,7 +172,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
  async function submit(){
   if(busy||!review)return;
   const current=host,args=review.args;
-  review=null;busy=true;find('.merge-review').close();
+  review=null;busy=true;current.dataset.fusionPending='';find('.merge-review').close();
   current.querySelectorAll('[data-fuse],[data-browse]').forEach(el=>{el.disabled=true;});
   let ticket;
   try{
@@ -188,10 +188,13 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    scene=playFusion({leftHTML,rightHTML,resultHTML:card(result.row,{deal:true,finish:savedFinish(result),serial:result.serial}),
     resultName:result.row[1],promotionSteps:steps,celebrationSteps:result.doublePromotions?2:result.promotions?1:steps,
     promotions:result.promotions,doublePromotions:result.doublePromotions,finish:savedFinish(result),count:result.count,gems:result.gems,sound,
-    onReward:anchor=>{if(ticket)rewards.launch(ticket,anchor,{front:true});}});
+    onReward:anchor=>{if(ticket){rewards.launch(ticket,anchor,{front:true});ticket=null}}});
    await scene.done;
-  }catch(error){if(ticket)rewards.settle(ticket);if(host===current)announce(error.message);}
+  }catch(error){if(host===current)announce(error.message);}
   finally{
+   if(ticket)rewards.settle(ticket);
+   delete current.dataset.fusionPending;
+   document.dispatchEvent(new Event('gdlb-fusion-finished'));
    if(host===current){
     try{const latest=await readWallet();if(host===current)applyWallet(latest);}catch{}
    }

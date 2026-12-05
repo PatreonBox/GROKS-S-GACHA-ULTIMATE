@@ -300,6 +300,7 @@ export function setupAchievementBanners(sound,flights){
  }
  function show(){
   if(current||opening||(!queue.length&&!keyTickets.length)||document.hidden)return;
+  if(document.documentElement.dataset.levelUpPending||document.querySelector('[data-fusion-pending]'))return;
   const unlocked=queue.splice(0,keyTickets.length||queue.length>3?queue.length:1);
   const item=unlocked.reduce((best,stage)=>!best||stage.xp>best.xp?stage:best,null);
   const xp=unlocked.reduce((total,stage)=>total+stage.xp,0);
@@ -353,6 +354,7 @@ export function setupAchievementBanners(sound,flights){
   if(current&&(queue.length||keyTickets.length))scheduleExit();else show();
  });
  document.addEventListener('visibilitychange',show);
+ document.addEventListener('gdlb-fusion-finished',show);
  document.addEventListener('close',event=>{if(event.target instanceof HTMLDialogElement)requestAnimationFrame(show);},true);
  for(const event of ['pointerenter','pointerleave','focusin','focusout'])banner.addEventListener(event,()=>requestAnimationFrame(scheduleExit));
  banner.addEventListener('click',()=>{hide();requestAnimationFrame(show);});

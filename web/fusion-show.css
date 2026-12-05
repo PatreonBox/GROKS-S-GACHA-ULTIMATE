@@ -25,11 +25,13 @@
 body:has(>.fusion-show){overflow:hidden}
 .fusion-show{
  --fusion-glow:#8ef1d8;--fusion-rim:#70bfb7;--fusion-warm:#e4bb84;
- position:fixed;inset:0;z-index:80;isolation:isolate;display:grid;place-items:safe center;
+ position:fixed;inset:0;isolation:isolate;display:grid;place-items:safe center;
+ box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;
  overflow:auto;overscroll-behavior:contain;
  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
  color:#effcf8;background:radial-gradient(ellipse at center,#070a15a8 15%,#080b18c2 75%,#080c19af);
 }
+.fusion-show::backdrop{background:transparent;backdrop-filter:none}
 .fusion-show.fusion-promoted{--fusion-glow:#ffdd8b;--fusion-rim:#d8a756;--fusion-warm:#f99e9b}
 .fusion-show.fusion-holo:not(.fusion-promoted){--fusion-glow:#d6bcff;--fusion-rim:#b293e2;--fusion-warm:#8af1d0}
 .fusion-show.fusion-double{--fusion-glow:#fff0b4;--fusion-rim:#f2b75e;--fusion-warm:#b8edff}
@@ -39,7 +41,7 @@ body:has(>.fusion-show){overflow:hidden}
  background:linear-gradient(155deg,#202932,#11131f 72%,#1a1c29);
  box-shadow:0 25px 85px #02030bcc,inset 0 1px #e4fff820;
 }
-.fusion-title{padding:15px 15px 12px;text-align:center;border-bottom:1px solid #8bb7b22b}
+.fusion-title{padding:4px 7px 9px;text-align:center}
 .fusion-title h2{margin:0;color:var(--fusion-glow);font:800 clamp(24px,4vw,38px)/1 var(--game-font);text-transform:uppercase}
 .fusion-theatre{
  --game-card-width:min(32.2vw,clamp(96px,29.6dvh,216px));
@@ -95,7 +97,7 @@ body:has(>.fusion-show){overflow:hidden}
 .fusion-promoted.fusion-revealed .fusion-title{background:linear-gradient(90deg,transparent,#9b65332c,transparent)}
 .fusion-holo.fusion-revealed:not(.fusion-promoted) .fusion-title{background:linear-gradient(115deg,#f992c218,transparent,#9cece021,#a3a1f21c)}
 .fusion-holo.fusion-revealed .fusion-shards>i:nth-child(4n+1){background:#ffade8}.fusion-holo.fusion-revealed .fusion-shards>i:nth-child(4n+2){background:#93f4d6}
-.fusion-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px clamp(12px,3vw,24px);border-top:1px solid #8bb7b22b;min-height:58px}
+.fusion-footer{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px clamp(20px,4vw,34px);min-height:58px}
 .fusion-receipt{min-width:0;display:flex;gap:9px 14px;align-items:center;flex-wrap:wrap}
 .fusion-result-name{font:750 clamp(16px,2.5vw,23px)/1.1 var(--game-font);overflow-wrap:anywhere}
 .fusion-gem-receipt{display:none;align-items:center;gap:5px;white-space:nowrap;color:#a2ecff;font-size:14px}
@@ -103,6 +105,10 @@ body:has(>.fusion-show){overflow:hidden}
 .fusion-promotion-receipt{color:var(--fusion-glow);font-size:14px;font-weight:700}
 .fusion-promotion-receipt:empty,.fusion-result-name:empty{display:none}
 .fusion-next{flex:none}.fusion-next:focus-visible{outline:2px solid #eafdf7;outline-offset:3px}
+.fusion-cabinet .fusion-title h2{font-size:clamp(17px,3vw,25px);min-height:42px}
+.fusion-revealed .fusion-next{min-width:90px}
+.fusion-theatre .reward-particles{z-index:3}
+.fusion-skipped .reward-particles{display:none}
 .fusion-skipped .fusion-prize{animation:none}
 .fusion-skipped .fusion-impact,.fusion-skipped .fusion-ring,.fusion-skipped .fusion-shards{display:none}
 

@@ -1,4 +1,6 @@
 import {compactStat} from './display-numbers.js';
+import {gdText} from './gd-text.js';
+import {rewardParticles} from './reward-panel.js';
 const combineAt=1000;
 const mergeDuration=1430;
 let activeShow=null;
@@ -47,20 +49,20 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
  activeShow?.close();
  const route=location.href,previousFocus=document.activeElement;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const root=document.createElement('section');
+ const root=document.createElement('dialog');
  root.className='fusion-show'+(celebrationSteps?' fusion-promoted':'')+(celebrationSteps===2?' fusion-double':'')+(finish==='standard'?'':' fusion-'+finish);
  root.style.setProperty('--fusion-duration',mergeDuration+'ms');
- root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Card merge');
- root.innerHTML='<div class="fusion-cabinet"><div class="fusion-title"><h2>Merging cards</h2></div>'+
+ root.setAttribute('aria-label','Card merge');
+ root.innerHTML='<div class="fusion-cabinet gd-reward-box"><div class="fusion-title"><h2 class="gd-table-title">'+gdText('Merging cards')+'</h2></div>'+
   '<div class="fusion-theatre" aria-hidden="true"><div class="fusion-floor"></div>'+
   '<div class="fusion-port"><i></i><i></i><i></i></div><div class="fusion-seam"></div>'+
   '<div class="fusion-feed fusion-feed-left">'+cardPrint(leftHTML)+'</div>'+
   '<div class="fusion-feed fusion-feed-right">'+cardPrint(rightHTML)+'</div>'+
-  '<div class="fusion-impact"></div><div class="fusion-ring"></div><div class="fusion-shards">'+glitter+'</div>'+
+  '<div class="fusion-impact"></div><div class="fusion-ring"></div><div class="fusion-shards">'+glitter+'</div>'+rewardParticles+
   '<div class="fusion-prize">'+cardPrint(resultHTML)+'</div></div>'+
   '<div class="fusion-footer"><div class="fusion-receipt" aria-live="polite" aria-atomic="true"><strong class="fusion-result-name"></strong>'+
   '<span class="fusion-gem-receipt"><img src="/assets/packs/gem.png" alt=""><b></b></span><span class="fusion-promotion-receipt"></span></div>'+
-  '<button class="outline fusion-next" type="button">Skip animation</button></div></div>';
+  '<button class="outline fusion-next" type="button">'+gdText('Skip')+'</button></div></div>';
  const title=root.querySelector('h2'),action=root.querySelector('.fusion-next');
  const label=root.querySelector('.fusion-result-name'),reward=root.querySelector('.fusion-gem-receipt');
  const promotionReceipt=root.querySelector('.fusion-promotion-receipt');
@@ -78,36 +80,32 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
   revealed=true;cancelTimers();
   root.classList.toggle('fusion-skipped',skip||reduce);
   root.classList.add('fusion-revealed');
-  title.textContent=count>1?compactStat(count)+' pairs merged':promotionSteps===2?'Two-tier promotion':promotionSteps?'Difficulty promoted':finish==='antimatter'?'Antimatter fusion':finish==='holo'?'Holo fusion':'Merge complete';
+  title.innerHTML=gdText(count>1?compactStat(count)+' pairs merged':promotionSteps===2?'Two-tier promotion':promotionSteps?'Difficulty promoted':finish==='antimatter'?'Antimatter fusion':finish==='holo'?'Holo fusion':'Merge complete');
   if(count>1&&promotions){
    promotionReceipt.textContent=compactStat(promotions)+(promotions===1?' promotion':' promotions')+
     (doublePromotions?' · '+compactStat(doublePromotions)+' by two tiers':'');
   }
   label.textContent=count>1?'Best result · '+resultName:resultName;
-  action.textContent='Continue';action.className='primary fusion-next';
+  action.innerHTML=gdText(gems>0?'Claim':'Continue');action.className='primary fusion-next';
   sound?.playMergeEffect?.(celebrationSteps?'wow':'success',()=>!closed&&location.href===route);
-  onReward?.(reward);
+ }
+ function collect(){
+  if(!revealed||closed)return;
+  try{onReward?.(reward)}finally{close()}
  }
  function close(){
   if(closed)return;closed=true;cancelTimers();
   window.removeEventListener('hashchange',close);window.removeEventListener('pagehide',close);
-  document.removeEventListener('focusin',keepFocus);
+  if(root.open)root.close();
   root.remove();if(activeShow?.close===close)activeShow=null;
   if(previousFocus?.isConnected&&location.href===route)previousFocus.focus({preventScroll:true});
   resolve();
  }
- function keepFocus(event){if(!closed&&!root.contains(event.target))action.focus({preventScroll:true})}
- root.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){
-   event.preventDefault();event.stopPropagation();reveal(true);close();
-  }else if(event.key==='Tab'){
-   event.preventDefault();action.focus({preventScroll:true});
-  }
- });
- action.onclick=()=>{if(revealed)close();else reveal(true)};
+ root.addEventListener('cancel',event=>{event.preventDefault();reveal(true);collect()});
+ root.addEventListener('close',close,{once:true});
+ action.onclick=()=>{if(revealed)collect();else reveal(true)};
  window.addEventListener('hashchange',close);window.addEventListener('pagehide',close);
- document.body.append(root);watchCovers(root);action.focus({preventScroll:true});
- document.addEventListener('focusin',keepFocus);
+ document.body.append(root);root.showModal();watchCovers(root);action.focus({preventScroll:true});
  activeShow={done,close};
  sound?.prepareMergeAudio?.();
  if(reduce)delay(()=>reveal(true),0);

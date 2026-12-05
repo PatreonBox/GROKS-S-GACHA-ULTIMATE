@@ -34,7 +34,7 @@ export const packs=[
   base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
 ].map(pack=>({...pack,price:coinPrice(pack.price)}));
 
-export const packOddsVersion=5;
+export const packOddsVersion=6;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV4={
@@ -71,7 +71,8 @@ const legacyPackBases={
 };
 
 const TICKETS=1000000;
-const impossibleTickets=Math.round(impossiblePercent*TICKETS/100);
+// Versions 1–5 set aside 100 tickets per million. Saved pulls keep that table.
+const godlySecretTickets=version=>version<6?100:Math.round(impossiblePercent*TICKETS/100);
 export const packQuantities=[1,10,packStockLimit];
 export const upgrades={
  luck:{name:'Gacha Luck',max:500,startTenths:25,stepTenths:6},
@@ -131,9 +132,9 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
   extreme.weight-=overflow;extreme.percent=extreme.weight/10000;
  }
  if(secrets&&pack.id==='godly'){
-  const extreme=odds[10];
+  const extreme=odds[10],impossibleTickets=godlySecretTickets(version);
   extreme.weight-=impossibleTickets;extreme.percent=extreme.weight/10000;
-  odds.push({category:impossibleCategory,weight:impossibleTickets,percent:impossiblePercent});
+  odds.push({category:impossibleCategory,weight:impossibleTickets,percent:100*impossibleTickets/TICKETS});
  }
  if(playerLevel!==undefined){
   const {tier}=dropAccess(playerLevel);
@@ -149,7 +150,7 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
 
 export function extremeReferenceTickets(luck=0,{secrets=true,version=packOddsVersion}={}){
  // Preserve the conditional odds of each rank so a rarer Extreme draw also makes rank #1 rarer.
- if(version>=4)return TICKETS-(secrets?impossibleTickets:0);
+ if(version>=4)return TICKETS-(secrets?godlySecretTickets(version):0);
  return oddsFor(packs.at(-1),luck,{secrets,version})[10].weight;
 }
 export const mostLikelyDifficulty=odds=>odds.reduce((best,tier)=>tier.weight>best.weight?tier:best);
@@ -210,7 +211,7 @@ export function createCardPool(read = readCatalog) {
    const request = (async () => {
     if (category === impossibleCategory) {
      const rows = await read('/data/impossible.json');
-     if (rows.length !== impossibleCount) throw Error('The Godly secret pool is incomplete.');
+     if (rows.length !== impossibleCount) throw Error('The Impossible level pool is incomplete.');
      return rows;
     }
     if (category === 'Extreme Demon') {

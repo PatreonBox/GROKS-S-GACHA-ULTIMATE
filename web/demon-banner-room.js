@@ -106,7 +106,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
    '<div class="banner-intro">'+
    '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
-   (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'×</strong> Legendary+ odds</div>':'')+'</div>'+
+   (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'×</strong> Legendary–Apex odds</div>':'')+'</div>'+
    '<img class="banner-chest" src="'+bannerChestAsset(banner,banner==='pro'?'closed':'banner')+'" alt="" decoding="async">'+
    featured()+'</div>'+bannerCarouselMarkup()+'</section>'+
    '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>Guaranteed pulls</h3>'+
@@ -179,10 +179,10 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  }
  function showOdds(){
   const access=dropAccess(playerLevel());
-  const rows=bannerOdds(banner,playerLevel(),{luck:wallet?.luck||0}).filter(row=>row.id!=='impossible'&&row.weight);
+  const rows=bannerOdds(banner,playerLevel(),{luck:wallet?.luck||0}).filter(row=>row.weight);
   const html=rows.map(rarity=>'<tr><th scope="row">'+rarityBadge(rarity)+'<small class="banner-odds-cards">'+rarityCards(rarity.index,access)+'</small></th><td>'+formatDrawOdds(rarity.percent)+'</td></tr>').join('');
-  modal(displayName(banner)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Listed odds are per card before guarantees or featured boosts.'+
-   (banner==='pro'?' Legendary and higher rarities each have '+proOddsMultiplier+'× the Standard chance.':'')+
+  modal(displayName(banner)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Listed odds are per card before guarantees or featured boosts.'+(access.fullList?' Impossible odds stay fixed on every card.':'')+
+   (banner==='pro'?' Legendary through Apex each have '+proOddsMultiplier+'× the Standard chance.':'')+
    (banner==='special'&&target?' Your featured level has '+featuredOddsMultiplier+'× its usual chance.':'')+'</p>'+
    '<table class="banner-odds"><thead><tr><th>Rarity</th><th>Per card</th></tr></thead><tbody>'+html+'</tbody></table>'+
    '<ul class="banner-pity-guide">'+bannerGuarantees(banner).map(({rarity,limit,unlock})=>

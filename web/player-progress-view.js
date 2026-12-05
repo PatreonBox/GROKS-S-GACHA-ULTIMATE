@@ -110,14 +110,14 @@ function showGain(view){
  view.gain.removeAttribute('data-xp-leaving');
  view.gain.hidden=false;
 }
-function showDetachedBar(value,raise=false){
+function showDetachedBar(value){
+ if(document.getElementById('levelUp')?.open||document.querySelector('[data-fusion-pending]')){hideToast();return}
  const bounds=inline.bar.getBoundingClientRect();
  if(!bounds.height||bounds.top<0||bounds.bottom>innerHeight||document.querySelector('dialog[open]')){
   const notice=ensureToast();
   clearTimeout(toastTimer);
   notice.bar.removeAttribute('data-xp-leaving');
   notice.bar.hidden=false;
-  if(raise&&popoverOpen(notice.bar))notice.bar.hidePopover();
   if(notice.bar.hasAttribute('popover')&&!popoverOpen(notice.bar))notice.bar.showPopover();
   if(received)showGain(notice);else notice.gain.hidden=true;
   draw(notice,value);
@@ -172,11 +172,12 @@ function animateGain(from,to){
 }
 
 export const playerXpIsAnimating=()=>Boolean(motion);
+export const currentPlayerProgress=()=>target;
 export function setPlayerXpCharging(charging){
  document.documentElement.toggleAttribute('data-level-charging',charging);
  if(charging){
   clearTimeout(noticeTimer);
-  if(inline&&target)showDetachedBar(inline.last||target,true);
+  hideToast();
  }else if(!motion)holdThenFade(220);
 }
 export function setupPlayerProgress(audio){

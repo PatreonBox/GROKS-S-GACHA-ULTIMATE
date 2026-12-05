@@ -55,6 +55,7 @@ import {demonKeyDailyStock,demonKeyPrice,demonKeyRestockMs,demonKeyStock,starter
 import {serializeWallet} from '../server/wallet-storage.mjs';
 import {offlinePackRestockMs,packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
 import {cardRarity} from '../web/card-rarity.js';
+import {finishPercent} from '../web/card-finishes.js';
 import {kingdomVisitors} from '../server/kingdom-visitors.mjs';
 import {kingdomNavigation} from '../client/kingdom-navigation.js';
 import {createKingdomWalker,kingdomCubeAnimations} from '../client/kingdom-walkers.js';
@@ -1204,7 +1205,7 @@ test('level-up charges on screen, coalesces gains, and reveals controls at impac
   blocked=false;t.mock.timers.tick(140);
   assert.equal(opens,1);assert.equal(dialog.dataset.phase,'charging');
   assert.equal(rewards.inert,true);assert.equal(next.disabled,true);
-  award(3,5);assert.match(dialog.innerHTML,/aria-label="Level 5"/);
+  award(3,5);assert.match(dialog.querySelector('.level-up-content').innerHTML,/aria-label="Level 5"/);
   assert.deepEqual(played,['unlockGauntlet']);
   impact();await Promise.resolve();
   assert.equal(opens,1);assert.equal(dialog.dataset.phase,'ready');
@@ -2452,16 +2453,17 @@ test('coin pack difficulties progress from Auto to Insane Demon at every Luck le
 test('Godly deals varied Demon difficulties, preserves the secret and keeps historical pull odds',async()=>{
  const godly=packs.at(-1),wallet={playerXp:playerXpAt(30),bonus:0,luck:0};
  const chance=luck=>oddsFor(godly,luck).slice(8).map(tier=>tier.percent);
- assert.deepEqual(chance(0),[23,71.99,4,.01]);
- assert.deepEqual(chance(250),[14.375,79.1854,5.9246,.01]);
- assert.deepEqual(chance(500),[5.75,86.3808,7.8492,.01]);
+ assert.deepEqual(chance(0),[23,71.99,4.009,.001]);
+ assert.deepEqual(chance(250),[14.375,79.1854,5.9336,.001]);
+ assert.deepEqual(chance(500),[5.75,86.3808,7.8582,.001]);
  assert.deepEqual(chance(10000),chance(500));
+ assert.equal(oddsFor(godly,0,{version:5}).at(-1).percent,.01);
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
- const tickets=[239_999,240_000,959_900,999_900];
+ const tickets=[239_999,240_000,999_989,999_990];
  const run=rollPacks(godly,1,wallet,pools,n=>n===1_000_000?tickets.shift():n===10_000?9999:0);
  assert.equal(run.packOddsVersion,packOddsVersion);
  assert.deepEqual(run.rows.map(row=>row[6]),['Hard Demon','Insane Demon','Extreme Demon','Impossible']);
- assert.deepEqual(run.drawDifficultyPercents,[23,71.99,4,.01]);
+ assert.deepEqual(run.drawDifficultyPercents,[23,71.99,4.009,.001]);
  const extreme=run.rows[2];
  const actual=orderedPull(run,null,pools[10]).find(item=>item.row===extreme);
  for(const [version,expected] of [[3,99.99],[4,34.99]]){
@@ -3555,12 +3557,31 @@ test('Open Max unlocks at level 7 for both packs and partial Demon Key draws',as
  }
 });
 
+test('Impossible has one ticket per eight million on regular, featured and pity banner slots',async()=>{
+ const catalogue=await demonCatalogue(pool),rate=100/8_000_000,level=playerXpAt(30);
+ for(const banner of ['standard','special','pro']){
+  const target=banner==='special'?catalogue.groups.at(-2)[0]:undefined;
+  for(const due of [false,true]){
+   const pity=due?{legendary:demonPity.legendary-1,mythic:demonPity.mythic-1}:{};
+   const wallet={playerXp:level,luck:500,bonus:0,demonBanner:{pity:{[banner]:pity}}};
+   const roll=distance=>rollDemonBanner(banner,1,wallet,{catalogue,target},n=>n>=8_000_000?n-distance*(n/8_000_000):n-1);
+   const inside=roll(1);
+   assert(inside.rows.every(row=>row[6]==='Impossible'));
+   assert(inside.drawRarityPercents.every(percent=>percent===rate));
+   assert(inside.drawPercents.every(percent=>Math.abs(percent-rate/10*finishPercent('standard')/100)<1e-12));
+   assert(roll(2).rows.every(row=>row[6]!=='Impossible'));
+  }
+ }
+});
+
 test('Demon banner groups, feature gates, key prices and pity are server-proven',async()=>{
  for(const level of [0,5,20,100,1000])for(const luck of [0,25,500,1_000_000]){
   const standard=bannerOdds('standard',level,{luck}),pro=bannerOdds('pro',level,{luck});
-  assert.equal(standard.reduce((total,group)=>total+group.weight,0),1_000_000);
-  assert.equal(pro.reduce((total,group)=>total+group.weight,0),1_000_000);
-  for(const tier of standard.slice(4))assert.equal(pro[tier.index].weight,20*tier.weight);
+  assert.equal(standard.reduce((total,group)=>total+group.weight,0),8_000_000);
+  assert.equal(pro.reduce((total,group)=>total+group.weight,0),8_000_000);
+  for(const tier of standard.slice(4,-1))assert.equal(pro[tier.index].weight,20*tier.weight);
+  assert.equal(standard.at(-1).weight,level>=15?1:0);
+  assert.equal(pro.at(-1).weight,standard.at(-1).weight);
  }
  const catalogue=await demonCatalogue(pool);
  assert.equal(catalogue.groups.at(-1).length,10);

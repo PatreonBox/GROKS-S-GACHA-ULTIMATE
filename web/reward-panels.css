@@ -1,0 +1,55 @@
+body{
+ background-color:#0b0c12;
+ background-image:linear-gradient(rgb(9 10 16 / .87),rgb(9 10 16 / .90)),url('/assets/ui/rewards/blocks.png');
+ background-size:100% 100%,auto max(540px,100dvh);
+ background-repeat:no-repeat,repeat-x;background-position:center,center bottom;background-attachment:fixed;
+}
+
+.gd-reward-box{
+ position:relative;isolation:isolate;box-sizing:border-box;
+ border:13px solid transparent;border-image:url('/assets/ui/rewards/blue-box.png') 21 fill / 13px stretch;
+ border-radius:15px;background:transparent;color:#fff;
+}
+.gd-reward-box::before,.gd-reward-box::after{
+ content:"";position:absolute;z-index:3;bottom:-3px;width:clamp(21px,4.8vw,34px);aspect-ratio:1;
+ background:url('/assets/ui/rewards/corner.png') no-repeat center / contain;pointer-events:none;
+}
+.gd-reward-box::before{left:-4px}
+.gd-reward-box::after{right:-4px;transform:scaleX(-1)}
+.gd-table-title{
+ display:grid;place-items:center;min-height:32px;padding:6px 23px 2px;text-align:center;color:#fff;
+ border:solid transparent;border-width:0 12px;
+ border-image:url('/assets/ui/rewards/table-top.png') 0 132 fill / 0 24px stretch;
+}
+.reward-particles{position:absolute;z-index:1;inset:0;overflow:hidden;pointer-events:none}
+.reward-particles i{position:absolute;inset-block:0;left:var(--x);width:var(--size);opacity:0;pointer-events:none}
+.reward-particles i::before{
+ content:"";position:absolute;bottom:0;left:0;width:100%;aspect-ratio:1;
+ background:var(--level-ink,var(--fusion-glow,#acefff));
+}
+.reward-particles i:nth-child(3n)::before{mask:url('/assets/ui/rewards/square-outline.png') center / contain no-repeat;background:#fff3a5}
+.reward-particles i:nth-child(3n + 1)::before{mask:url('/assets/ui/rewards/step-particle.png') center / contain no-repeat;background:#7feaff}
+.level-up[open] .reward-particles i:nth-child(odd),.level-up[data-phase="ready"] .reward-particles i:nth-child(even),
+.fusion-revealed .reward-particles i{animation:reward-fall var(--fall) var(--wait) ease-in both}
+.level-up[open] .reward-particles i:nth-child(odd)::before,.level-up[data-phase="ready"] .reward-particles i:nth-child(even)::before,
+.fusion-revealed .reward-particles i::before{animation:reward-turn var(--fall) var(--wait) linear both}
+@keyframes reward-fall{
+ 0%{opacity:0;transform:translate3d(0,-105%,0)}
+ 12%{opacity:.9}80%{opacity:.75}
+ 100%{opacity:0;transform:translate3d(var(--drift),12%,0)}
+}
+@keyframes reward-turn{to{transform:rotate(var(--spin))}}
+
+body input[type="checkbox"]{
+ appearance:none;display:inline-block;flex:none;width:28px;height:28px;min-height:0;
+ margin:0;padding:0;vertical-align:middle;border:0;border-radius:0;box-shadow:none;
+ background:transparent url('/assets/ui/tick-off.webp') center / 88% auto no-repeat;cursor:pointer;
+}
+body input[type="checkbox"]:checked{background-image:url('/assets/ui/tick-on.webp');background-size:contain}
+body input[type="checkbox"]:focus-visible{outline:3px solid #fff1a1;outline-offset:3px;border-radius:3px}
+body input[type="checkbox"]:disabled{cursor:default;opacity:.55}
+@media(forced-colors:active){
+ body input[type="checkbox"],body input[type="checkbox"]:checked{appearance:auto;background:none}
+ .gd-reward-box,.gd-table-title{border-image:none;border:2px solid CanvasText;background:Canvas;color:CanvasText}
+}
+@media(prefers-reduced-motion:reduce){.reward-particles{display:none}}

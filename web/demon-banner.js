@@ -4,8 +4,8 @@ import {bonusChance,cardCategories,packOddsVersion,randomBelow} from './pack-eng
 import {rankOddsVersion} from './card-economy.js';
 import {defaultOpeningXp,playerProgress} from './player-progression.js';
 import {featureLevel} from './level-access.js';
-import {impossibleCategory} from './impossible-cards.js';
-import {difficulties,dropAccess,dropAccessSummary,dropEligible,dropUnlocks} from './drop-access.js';
+import {bannerImpossibleOneIn,impossibleCategory} from './impossible-cards.js';
+import {difficulties,dropAccess,dropAccessSummary,dropEligible,dropUnlocks,proportionalWeights} from './drop-access.js';
 
 
 export const demonBanners={
@@ -16,9 +16,9 @@ export const demonBanners={
 export const demonPity={legendary:50,mythic:200};
 export const bannerPrice=(id,count)=>demonBanners[id]?.cost*count;
 const legendaryIndex=4,impossibleIndex=12;
-const tickets=1_000_000;
-// Each Pro Legendary-and-higher tier has exactly twenty times its Standard odds, at the same player level.
-const baseWeights=[528000,285000,126000,42810,15000,2000,700,300,100,55,22,8,5];
+const tickets=bannerImpossibleOneIn;
+// The ordinary rarity weights are authored per million. Impossible has its own fixed ticket.
+const baseWeights=[528000,285000,126000,42810,15000,2000,700,300,100,55,22,8];
 export const featuredOddsMultiplier=10;
 export const bannerSlideDifficulties=Object.freeze(difficulties.slice(1));
 export const keyBannerLevelCap=100;
@@ -41,14 +41,17 @@ export function bannerOdds(id,level=0,{luck=0,allRarities=false,groups}={}){
  const luckBonus=bannerLuckBonus(luck);
  const multiplier=(1+levelBonus)*(1+luckBonus);
  const maximum=allRarities?impossibleIndex:dropAccess(level).rarity;
- const weights=baseWeights.map((weight,i)=>i>maximum||groups&&!groups[i].length?0:i<legendaryIndex?weight:Math.round(weight*multiplier)*(id==='pro'?proOddsMultiplier:1));
+ const unit=tickets/1_000_000;
+ const weights=baseWeights.map((weight,i)=>i>maximum||groups&&!groups[i].length?0:
+  unit*(i<legendaryIndex?weight:Math.round(weight*multiplier)*(id==='pro'?proOddsMultiplier:1)));
+ weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?1:0);
  if(id==='pro'||maximum<impossibleIndex||groups?.some(group=>!group.length)){
   const regular=weights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
   const premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);
   for(let i=1;i<legendaryIndex;i++)weights[i]=Math.floor(weights[i]*(tickets-premium)/regular);
  }
  weights[0]=tickets-weights.slice(1).reduce((sum,weight)=>sum+weight,0);
- return cardRarities.map((rarity,i)=>({...rarity,weight:weights[i],percent:weights[i]/10_000}));
+ return cardRarities.map((rarity,i)=>({...rarity,weight:weights[i],percent:weights[i]*100/tickets}));
 }
 
 export function bannerPity(wallet,id){
@@ -192,8 +195,13 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
  function rollTable(floor){
   const donor=extra?odds.findIndex(tier=>tier.index>=floor&&tier.index<focus&&tier.weight*scale>=extra):-1;
   const boosted=donor>=0;
-  const weights=odds.map(tier=>tier.index<floor?0:tier.weight*scale+
+  let weights=odds.map(tier=>tier.index<floor?0:tier.weight*scale+
    (boosted&&tier.index===focus?extra:0)-(tier.index===donor?extra:0));
+  if(floor&&weights[impossibleIndex]){
+   // Pity redistributes the ordinary tickets. A guaranteed slot still has one Impossible ticket in 8M.
+   const fixed=weights[impossibleIndex];
+   weights=[...proportionalWeights(weights.slice(0,impossibleIndex),tickets*scale-fixed),fixed];
+  }
   const total=weights.reduce((sum,weight)=>sum+weight,0);
   const focusPool=focusSize+(boosted?featuredOddsMultiplier-1:0),focusTickets=Math.min(featuredOddsMultiplier,focusPool);
   return {weights,total,focusPool,focusTickets};

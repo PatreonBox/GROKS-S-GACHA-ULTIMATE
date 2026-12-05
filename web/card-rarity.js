@@ -23,7 +23,7 @@ export function rarityCards(index,access){
  const band=rankedBands.find(band=>band.tier===index);
  if(band)return 'Extreme Demon #'+band.from+'–'+band.to;
  if(index===4)return access.tier>=10?'Insane Demon · Extreme Demon unranked or #1500+':'Insane Demon';
- if(index===12)return 'Impossible';
+ if(index===12)return 'Vault levels';
  return difficulties.slice(0,access.tier+1).filter(name=>difficultyIndex.get(name)===index).join(' · ');
 }
 let currentRanks;
