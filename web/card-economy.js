@@ -1,5 +1,5 @@
-const statsFormat=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
-export const stat=n=>statsFormat.format(Number(n)||0);
+import {compactStat} from './display-numbers.js';
+export const stat=n=>compactStat(Number(n)||0);
 export {holoPercent} from './card-finishes.js';
 import {impossibleTier,impossibleGems} from './impossible-cards.js';
 export const bandFor=rank=>rank<=10?0:rank<=50?1:rank<=150?2:rank<=500?3:4;

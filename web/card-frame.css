@@ -74,7 +74,6 @@
 @container (max-width:135px) {
  .game-card>.new-sticker {transform:translateY(-82%)}
 }
-.result-sheet .result-card-grid {row-gap:max(17px,var(--game-card-gap))}
 .game-card .holo-label .gd-ui-icon,.profile-card-finish .gd-ui-icon {
  width:.9em;
  height:1.1em;
@@ -270,11 +269,10 @@ img.game-card-stat-icon.sword {
  justify-content:center;
  gap:var(--game-card-gap);
 }
-.result-card-grid,.vault-grid {
+.vault-grid {
  grid-template-columns:repeat(auto-fill,var(--game-card-width));
  gap:var(--game-card-gap);
 }
-.result-card-grid {justify-content:space-between}
 .hand-grid>.game-card {flex:0 0 var(--game-card-width);max-width:none}
 .battle-content .squad-grid,.pvp-panel .pvp-grid {
  grid-template-columns:repeat(auto-fit,var(--game-card-width));
@@ -365,4 +363,118 @@ img.game-card-stat-icon.sword {
   28%{filter:brightness(1.32) drop-shadow(0 0 3px #dcff79);scale:1.07}
   64%{filter:brightness(1.04);scale:1.015}
  }
+}
+
+/* One continuous bevel stays rounded as the results panel changes size. */
+.brownbox {
+ --brownbox-rim:#24140d;
+ --brownbox-face:#94552f;
+ border:3px solid #fff8ed;
+ border-radius:18px;
+ background:var(--brownbox-face);
+ box-shadow:inset 0 0 0 3px var(--brownbox-rim),inset 0 8px 0 #f4ad68,
+  inset 0 -9px 0 #553019,0 0 0 2px #160e0b,0 4px 0 #160e0b;
+}
+body:has(#arcade:not([hidden]) .result-sheet) > :is(header,.save-status,footer),
+#arcade:has(.result-sheet) :is(.arc-heading,.history-switch) {display:none}
+#gameMain:has(> #arcade:not([hidden]) .result-sheet) {
+ position:fixed;
+ inset:0;
+ width:100%;
+ padding:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right))
+  max(7px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));
+ height:100vh;
+ height:100dvh;
+ margin:0;
+ display:flex;
+ flex-direction:column;
+}
+#arcade:has(.result-sheet),#arcBody:has(.result-sheet),.history-content:has(.result-sheet) {
+ flex:1;
+ min-height:0;
+ display:flex;
+ flex-direction:column;
+ margin:0;
+}
+.brownbox.result-sheet {
+ display:flex;
+ flex:1;
+ flex-direction:column;
+ width:100%;
+ max-width:none;
+ min-height:0;
+ margin:0;
+ padding:8px 6px 7px;
+ color:#fff7e8;
+}
+.result-sheet .result-scroll {
+ flex:1;
+ min-height:0;
+ overflow:auto;
+ overscroll-behavior:contain;
+ scrollbar-color:#e5aa72 #774427;
+}
+.result-sheet .result-content {max-width:1536px;margin:auto;padding:clamp(10px,2vw,28px)}
+.draw-summary {margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #482514}
+.draw-summary p {margin:0}
+.draw-source {font-weight:700;font-size:.9rem;color:#ffedce}
+.draw-summary h1 {margin:3px 0 7px;font-size:clamp(24px,3.3vw,42px);line-height:1.1}
+.draw-summary h1:focus {outline:none}
+.draw-rewards {display:flex;align-items:baseline;flex-wrap:wrap;gap:1px .42em;font-weight:700;color:#fff7e8}
+.draw-rewards span+span::before {content:'·';padding-right:.42em;color:#f4c8a8}
+.draw-summary .draw-best {margin-top:5px;overflow-wrap:anywhere}
+@media(min-width:760px) {
+ .draw-summary {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);column-gap:24px}
+ .draw-summary :is(.draw-source,h1,.draw-rewards) {grid-column:1}
+ .draw-summary .draw-best {grid-column:2;grid-row:2 / 4;margin:auto 0;text-align:right;max-width:34ch}
+ .draw-details {grid-column:1 / -1}
+}
+.draw-best strong {color:white}
+.draw-details {margin-top:6px;font-size:.875rem}
+.draw-details summary {width:max-content;max-width:100%;padding:.25rem 0;cursor:pointer;font-weight:700;color:#ffedce}
+.draw-details :is(ul,p) {margin:5px 0 0}
+.draw-counts {padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:3px 12px}
+.draw-guarantees {padding-left:1.2rem}
+.result-sheet .result-card-grid {
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));
+ column-gap:clamp(8px,1vw,14px);
+ row-gap:22px;
+ padding:9px 3px 3px;
+ scroll-margin-block-start:8px;
+}
+.result-sheet .result-card-grid .game-card {
+ width:100%;
+ height:auto;
+ aspect-ratio:var(--game-card-ratio);
+}
+.result-sheet .result-actions {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ flex:none;
+ width:100%;
+ max-width:none;
+ margin:0;
+ padding:8px 4px 4px;
+ flex-wrap:wrap;
+ gap:clamp(4px,1vw,12px);
+ border:0;
+ border-top:1px solid #60351e;
+ border-radius:0;
+ box-shadow:none;
+ background:none;
+}
+.result-sheet .result-actions a {min-height:38px;padding:6px clamp(7px,1.3vw,23px);line-height:1.12}
+.result-sheet .paging {margin:16px 0 0;padding:0;flex-wrap:wrap;gap:8px}
+@media(max-width:560px) {
+ .result-sheet .result-content {padding:10px 7px}
+ .result-sheet .result-card-grid {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:17px}
+ .result-sheet .result-actions a {min-height:42px;font-size:clamp(12px,3.2vw,16px)}
+ .draw-summary {margin-bottom:10px}
+ .draw-source,.draw-best,.draw-rewards {font-size:.85rem}
+}
+@media(max-width:360px) {
+ .result-sheet .result-actions {gap:3px;padding-inline:0}
+ .result-sheet .result-actions a {padding-inline:4px;font-size:11.5px}
 }

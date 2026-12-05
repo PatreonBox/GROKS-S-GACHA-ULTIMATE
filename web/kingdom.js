@@ -1,3 +1,4 @@
+import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 import {cubeAppearanceKey,cubeRarities,equippedCube,visitorCube} from './cube-catalog.js';
@@ -18,8 +19,7 @@ import {rewardOrigin} from './reward-flight.js';
 import {loadingMarkup} from './loading.js';
 
 const readout=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
-const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
-const amount=n=>n>=1e8?compact.format(n):readout.format(n);
+const amount=n=>Math.abs(n)>=1000?compactStat(n):readout.format(n);
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const towerName='Starter tower',houseName=buildingSpecs.house.name,forgeName=buildingSpecs.forge.name,mineKind='gem-mine',mineName=buildingSpecs[mineKind].name;
 const coin='<img src="/assets/packs/coin.png" alt="">';
@@ -83,7 +83,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const roomHouse=pcHome(id);if(roomHouse)return 'Computer · '+houseLabel(roomHouse);
   if(id?.startsWith('mana:')){
    const forge=plot.forges.find(item=>item.id===id.slice(5));
-   return forge?'Collect '+readout.format(forgeStored(forge,clock()))+' mana':null;
+   return forge?'Collect '+amount(forgeStored(forge,clock()))+' mana':null;
   }
   if(id?.startsWith('gems:')){
    const mine=plot.gemMines.find(item=>item.id===id.slice(5));
@@ -107,7 +107,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   (computerHouses(wallet).length>=computerLimit(plot.tower.level)?(plot.tower.level<3?'Computer slots full. Tower Level 3 unlocks a second computer.':'Both computer slots are filled.'):
    !plot.houses.some(h=>!h.upgrade&&!h.computer)?'Build an available GD House first.':
    plot.mana<computerCost.mana?'Need '+(computerCost.mana-plot.mana)+' more Mana.':''):kind===mineKind?gemMineBuildError(plot)||(plot.mana<gemMine.mana?
-  'Need '+readout.format(gemMine.mana-plot.mana)+' more Mana.':''):
+  'Need '+amount(gemMine.mana-plot.mana)+' more Mana.':''):
   kind===spikeKind&&plot.defenceLots>=plot.tower.defenceLimit?'All defence slots are claimed.':
   kind==='house'&&plot.houseLots>=plot.tower.limit?'The tower’s house lots are full.':buildingLimitError(kind,plot);
  const placementError=spot=>buildingPlacementError(plot.buildings.filter(item=>item.id!==build?.id),spot,plot.land.bounds,plot.trees);
@@ -137,13 +137,13 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const expansion=plan.next&&!plan.construction?houseExpansionError(plot,building,plan.level+1):'';
   const unmet=building.computer?.construction?'Finish construction on the computer first.':
    plan.next?.towerLevel>plot.tower.level?'Requires Tower Level '+plan.next.towerLevel+'.':expansion;
-  return {...plan,unmet,expansion,next:plan.next&&{...plan.next,benefit:'+'+readout.format(plan.next.stars)+' Kingdom rating · Larger house'}};
+  return {...plan,unmet,expansion,next:plan.next&&{...plan.next,benefit:'+'+amount(plan.next.stars)+' Kingdom rating · Larger house'}};
  }
  function upgradeProblem(option){
   if(option.unmet)return option.unmet;
   const short=[];
-  if(coins<(option.next.coins||0))short.push(readout.format(option.next.coins-coins)+' coins');
-  if(plot.mana<option.next.mana)short.push(readout.format(option.next.mana-plot.mana)+' Mana');
+  if(coins<(option.next.coins||0))short.push(amount(option.next.coins-coins)+' coins');
+  if(plot.mana<option.next.mana)short.push(amount(option.next.mana-plot.mana)+' Mana');
   return short.length?'Need '+short.join(' and ')+' more.':'';
  }
  function expansionNotice(problem){return 'Upgrade needs more room. '+problem+' Move the house to make space.';}
@@ -184,8 +184,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const price=[next.coins,next.mana,next.buildMs].join('/');
    if(cost.dataset.price!==price){
     cost.dataset.price=price;
-    cost.innerHTML=(next.coins?'<span>'+coin+readout.format(next.coins)+' coins</span>':'')+
-     '<span>'+mana+readout.format(next.mana)+' Mana</span>'+(next.buildMs?'<span>'+ico('clock')+next.buildMs/1000+' s</span>':'');
+    cost.innerHTML=(next.coins?'<span>'+coin+amount(next.coins)+' coins</span>':'')+
+     '<span>'+mana+amount(next.mana)+' Mana</span>'+(next.buildMs?'<span>'+ico('clock')+next.buildMs/1000+' s</span>':'');
    }
    status=unmet&&unmet!==expansion?next.benefit+' · '+unmet:next.benefit;
   }
@@ -222,7 +222,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    remaining=Math.max(0,Math.ceil((capacity-stored)/rate)*1000-fraction);
    ui.description.textContent=numberStored(stored,capacity)+' Mana stored · '+rate+' Mana/s'+(stored<forgeMinimum?' · Collect at '+forgeMinimum:'');
    ui.collectMana.hidden=stored<forgeMinimum;ui.collectMana.disabled=collecting.has(building.id);
-   ui.collectMana.textContent='Collect '+readout.format(stored)+' mana';ui.collectMana.dataset.building=building.id;
+   ui.collectMana.textContent='Collect '+amount(stored)+' mana';ui.collectMana.dataset.building=building.id;
   }else if(mine){
    const plan=gemMinePlan(building,now);
    full=plan.stored===plan.capacity;unit='gem';
@@ -233,15 +233,15 @@ export function createKingdom(root,sound,applyWallet,rewards){
   }else{
    unit='Star';progress=pc.full?1:pc.progress;remaining=pc.remainingMs;full=pc.full;
    const machine=home.computer,condition=machine.broken?'Damaged · ':machine.construction?'Building · ':'';
-   ui.description.textContent=condition+readout.format(pc.rate)+(pc.rate===1?' Star/min':' Stars/min')+' · '+readout.format(pc.stored)+' ready'+
+   ui.description.textContent=condition+amount(pc.rate)+(pc.rate===1?' Star/min':' Stars/min')+' · '+amount(pc.stored)+' ready'+
     (home.resident?' · Rage '+residentRage(wallet,home.resident,clock())+'%':'');
-   ui.collectStars.disabled=!pc.stored||collecting.has(home.id);ui.collectStars.dataset.building=home.id;ui.collectStars.textContent='Collect '+readout.format(pc.stored)+(pc.stored===1?' Star':' Stars');
+   ui.collectStars.disabled=!pc.stored||collecting.has(home.id);ui.collectStars.dataset.building=home.id;ui.collectStars.textContent='Collect '+amount(pc.stored)+(pc.stored===1?' Star':' Stars');
   }
   bar.max=1;bar.value=progress;bar.setAttribute('aria-label',forge?'Mana storage':'Next '+unit+' progress');
   note.toggleAttribute('data-counting',!full&&remaining!==null);
   note.textContent=full?(pc?'Star storage full · Collect to resume':'Storage full'):remaining===null?'Paused':(forge?'Storage full in ':'Next '+unit+' in ')+Math.ceil(remaining/1000)+'s';
  }
- function numberStored(stored,capacity){return readout.format(stored)+' / '+readout.format(capacity);}
+ function numberStored(stored,capacity){return amount(stored)+' / '+amount(capacity);}
 
  function paintPicker(){
   const {houses,forges,gemMines,defences,campfires}=plot;
@@ -275,8 +275,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const option=upgradeOption(selection);
   ui.state.textContent=option?'Level '+option.level:mine?'Production':fire?'Outdoor':guest?guest.rarity+' resident':tree?'Landscape':cube.rarity+' cube';
   ui.description.textContent=tower?houses.length+' / '+plot.tower.limit+' houses · '+plot.defenceLots+' / '+plot.tower.defenceLimit+' defences':
-   house?'+'+readout.format(houseStars(option.level))+' Kingdom rating':
-   defence?option.damage+' damage per shot · +'+readout.format(spikeStars(option.level))+' Kingdom rating':fire?'Lights the grass at night and gives awake cubes a spot to warm up.':
+   house?'+'+amount(houseStars(option.level))+' Kingdom rating':
+   defence?option.damage+' damage per shot · +'+amount(spikeStars(option.level))+' Kingdom rating':fire?'Lights the grass at night and gives awake cubes a spot to warm up.':
    building?'':guest?'Moved in after your Kingdom reached '+guest.stars+' rating.':tree?'Clear this tree to free up its space.':'Your equipped cube roams the grounds.';
   const computer=pcHome(selection),assigned=housingForResident(selection),context=house?building:computer||assigned;
   const pc=computer||assigned,player=pc&&computerResident(pc),target=residentFor(selection)||player;
@@ -295,7 +295,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   }
   ui.houseFurnishings.hidden=!house||!building.computer;
   if(house){
-   ui.description.textContent='+'+readout.format(houseStars(option.level))+' Kingdom rating · '+houseResidents(building).length+' / '+houseResidentCapacity(option.level)+' residents';
+   ui.description.textContent='+'+amount(houseStars(option.level))+' Kingdom rating · '+houseResidents(building).length+' / '+houseResidentCapacity(option.level)+' residents';
    if(building.computer)ui.houseContents.textContent=computerRoomSummary(building.computer);
   }
   ui.spikeTest.hidden=!defence;
@@ -324,6 +324,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  function select(id){
   if(!nameOf(id))return;
   if(id!==selection){sound.play('inspect',{level:.44});inspectorNotice=null;selection=id}
+  setSuggestionsOpen(false);
   inspectOpen=true;
   world?.select(id);
   paintSelection();
@@ -353,8 +354,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
  function paintStats(){
   if(!ui)return;
   ui.coins.textContent=wallet?amount(coins):'…';
-  if(wallet)ui.coins.title=readout.format(coins)+' coins';
-  ui.gems.textContent=wallet?readout.format(wallet.gems):'…';
+  if(wallet)ui.coins.title=exactAmount(coins)+' coins';
+  ui.gems.textContent=wallet?amount(wallet.gems):'…';
+  if(wallet)ui.gems.title=exactAmount(wallet.gems)+' gems';
   rewards.balance({stars:wallet?.kingdom?.stars||0});
   rewards.paint('mana');
   ui.clears.textContent=wallet?Object.keys(wallet.campaign||{}).length+' / '+campaignStages.length:'…';
@@ -364,7 +366,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.guestHint.toggleAttribute('data-counting',Boolean(plot.houses.length&&visitorDue&&remaining>0&&remaining<=180_000));
   ui.guestHint.textContent=!plot.houses.length?'Build a home to attract a visitor.':visitorDue&&remaining<=180_000?
    (remaining<=0?'A visitor is arriving…':'Next visitor in '+duration(Math.ceil(remaining/1000))+'.'):
-   'Residents need rating, lifetime Stars, and a housing slot. Your cube uses one slot. Lifetime Stars earned: '+readout.format(wallet?.kingdom?.earnedStars||0)+'.';
+   'Residents need rating, lifetime Stars, and a housing slot. Your cube uses one slot. Lifetime Stars earned: '+amount(wallet?.kingdom?.earnedStars||0)+'.';
  }
  function welcomeVisitors(){
   const arrived=visitors.filter(guest=>guest.arrivedAt>0&&clock()-guest.arrivedAt<visitorWelcomeMs&&!welcomed.has(guest.id));
@@ -380,8 +382,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(!ui)return;
   const {buildings,stars,value}=plot;
   ui.value.textContent=amount(value);
-  ui.value.title=readout.format(value)+' coins';
-  ui.starValue.textContent=readout.format(stars)+' / 5';
+  ui.value.title=exactAmount(value)+' coins';
+  ui.starValue.textContent=amount(stars)+' / 5';
   ui.stars.setAttribute('aria-label','Kingdom rating '+stars+' out of 5');
   ui.starFills.forEach((fill,i)=>fill.style.width=Math.max(0,Math.min(100,Math.round((stars-i)*100)))+'%');
   const buildingCount=buildings.length+1+plot.houses.filter(h=>h.computer).length;
@@ -461,7 +463,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }else if(ready.length){
     const level=ready[0].level;
-    announce(ready.length===1?houseLabel(ready[0])+' upgraded to Level '+level+' · +'+readout.format(houseUpgrades[level-2].stars)+' Kingdom rating':ready.length+' house upgrades complete',
+    announce(ready.length===1?houseLabel(ready[0])+' upgraded to Level '+level+' · +'+amount(houseUpgrades[level-2].stars)+' Kingdom rating':ready.length+' house upgrades complete',
      {id:ready.map(buildingKey).find(id=>id===selection)??buildingKey(ready[0])});
     sound.playGameReady('gdUnlocked',{level:.61},()=>Boolean(ui)&&!document.hidden);
    }
@@ -550,7 +552,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(!room?.active)world?.popProduction(id);
    rewards.launch(ticket,origin);
    const unit=computer?(result.earned===1?'Star':'Stars'):kind==='forge'?'mana':result.earned===1?'gem':'gems';
-   const message='+'+readout.format(result.earned)+' '+unit;
+   const message='+'+amount(result.earned)+' '+unit;
    if(notify)notify(message);else announce(message);
   }catch(error){
    if(epoch===visit){if(notify)notify(error.message);else announce(error.message,{error:true});}
@@ -592,61 +594,79 @@ export function createKingdom(root,sound,applyWallet,rewards){
  const suggestions=()=>kingdomSuggestions(plot,coins,playerProgress(wallet?.playerXp).level,clock());
  const suggestionLabel=task=>task.site?'View construction':task.action.object?task.ready?'Upgrade':'View requirements':
   task.action.mode==='expand'?task.ready?'Expand':'View expansion':task.action.mode==='restore'?'Place back':task.ready?'Build':'View building';
+ function setSuggestionsOpen(open){
+  if(ui.suggestions.hidden===!open)return;
+  if(open){
+   inspectOpen=false;
+   paintPicker();
+   ui.stats.open=false;
+  }
+  ui.suggestions.hidden=!open;
+  ui.suggestionToggle.setAttribute('aria-expanded',String(open));
+  if(open)paintSuggestions();
+ }
  function paintSuggestions(){
-  ui.tracker.hidden=Boolean(build||trailDraft||!wallet);
-  if(ui.tracker.hidden)return;
-  const rows=suggestions();
-  const tracked=rows.find(row=>row.id===trackedUpgrade)||recommendedKingdomUpgrade(rows);
-  ui.tracker.hidden=!tracked;
-  if(!tracked){
-   ui.suggestions.replaceChildren();
+  ui.drawer.hidden=Boolean(build||trailDraft||!wallet);
+  if(ui.drawer.hidden){
+   setSuggestionsOpen(false);
    return;
   }
-  const now=clock(),status=kingdomSuggestionStatus(tracked,now);
-  if(ui.trackerTitle.textContent!==tracked.title)ui.trackerTitle.textContent=tracked.title;
-  if(ui.trackerStatus.textContent!==status)ui.trackerStatus.textContent=status;
-  ui.trackerStatus.title=status;
-  ui.trackerMeter.value=tracked.progress;
-  ui.trackerAction.dataset.suggestedAction=tracked.id;
-  ui.trackerAction.textContent=suggestionLabel(tracked);
-  ui.trackerAction.disabled=upgrading||expanding||placing||editing;
-  if(!ui.buildDialog.open)return;
-  if(ui.suggestions.dataset.rows!==rows.map(row=>row.id).join('/')){
-   ui.suggestions.dataset.rows=rows.map(row=>row.id).join('/');
-   ui.suggestions.innerHTML=rows.map(row=>'<article><div><strong>'+escape(row.title)+'</strong><small></small><progress max="1" aria-label="'+escape(row.title)+' progress"></progress></div>'+
-    '<button class="outline" type="button" data-track-upgrade="'+escape(row.id)+'" aria-label="Track '+escape(row.title)+'">Track</button>'+
-    '<button class="outline" type="button" data-suggested-action="'+escape(row.id)+'"></button></article>').join('');
+  if(ui.suggestions.hidden)return;
+  const rows=suggestions(),now=clock();
+  const tracked=rows.find(row=>row.id===trackedUpgrade)||recommendedKingdomUpgrade(rows);
+  if(!tracked){
+   ui.suggestions.textContent='All suggested upgrades are complete.';
+   delete ui.suggestions.dataset.rows;
+   return;
+  }
+  const priority=row=>row===tracked?0:row.site?1:row.ready?2:3;
+  rows.sort((left,right)=>priority(left)-priority(right));
+  const ids=rows.map(row=>row.id).join('/');
+  if(ui.suggestions.dataset.rows!==ids){
+   ui.suggestions.dataset.rows=ids;
+   ui.suggestions.innerHTML=rows.map(row=>'<article><strong>'+escape(row.title)+'</strong><small></small>'+
+    '<progress max="1" aria-label="'+escape(row.title)+' progress"></progress>'+
+    '<div><button class="outline" type="button" data-track-upgrade="'+escape(row.id)+'" aria-label="Track '+escape(row.title)+'">Track</button>'+
+    '<button type="button" data-suggested-action="'+escape(row.id)+'"></button></div></article>').join('');
   }
   rows.forEach((row,i)=>{
    const card=ui.suggestions.children[i],label=card.querySelector('small');
    const note=kingdomSuggestionStatus(row,now);
    if(label.textContent!==note)label.textContent=note;
    card.querySelector('progress').value=row.progress;
-   const track=card.querySelector('[data-track-upgrade]');
-   track.setAttribute('aria-pressed',String(tracked.id===row.id));
-   track.textContent=tracked.id===row.id?'Tracking':'Track';
+   const track=card.querySelector('[data-track-upgrade]'),selected=row.id===tracked.id;
+   card.toggleAttribute('data-tracked',selected);
+   track.setAttribute('aria-pressed',String(selected));
+   track.textContent=selected?'Tracking':'Track';
    const action=card.querySelector('[data-suggested-action]');
+   action.className=row.ready?'primary':'outline';
    action.textContent=suggestionLabel(row);
-   action.disabled=ui.trackerAction.disabled;
+   action.setAttribute('aria-label',action.textContent+' · '+row.title);
+   action.disabled=upgrading||expanding||placing||editing;
   });
  }
  function runSuggestion(id){
   const task=suggestions().find(row=>row.id===id);
   if(!task||upgrading||expanding||placing||editing||build)return;
+  setSuggestionsOpen(false);
+  ui.suggestionToggle.focus({preventScroll:true});
   const {object,kind,mode,id:buildingId}=task.action;
   if(object){
+   select(object);
+   ui.detailToggle.focus({preventScroll:true});
    if(task.ready)improveBuilding(object);
-   else{ui.buildDialog.close();select(object);}
   }else if(mode==='expand'){
+   openBuildMenu();
+   ui.landLevel.scrollIntoView({block:'nearest'});
    if(task.ready)expand();
-   else{openBuildMenu();ui.landLevel.scrollIntoView({block:'nearest'});}
   }else if(mode==='restore'){
-   startBuild(mode,plot.storage.find(item=>item.id===buildingId));
+   if(world&&!buildingLimitError(kind,plot,true))startBuild(mode,plot.storage.find(item=>item.id===buildingId));
+   else openBuildMenu();
   }else{
    buildingKind=kind;
    if(kind==='forge'||kind===mineKind||kind==='computer')productionKind=kind;
    if(kind==='computer'&&task.ready){if(ui.buildDialog.open)ui.buildDialog.close();room.choose();}
-   else if(ui.buildDialog.open&&task.ready)startBuild();
+   else if(task.ready&&world&&!purchaseProblem(kind))startBuild();
    else openBuildMenu();
   }
  }
@@ -686,11 +706,11 @@ export function createKingdom(root,sound,applyWallet,rewards){
   }
   ui.productionCount.textContent=(forges.length+gemMines.length+houses.filter(h=>h.computer).length)+' built';
   ui.defenceCount.textContent=defences.length+' built';
-  ui.price.textContent=price?readout.format(price)+' coins':'Free to build';
+  ui.price.textContent=price?amount(price)+' coins':'Free to build';
   ui.priceLine.firstElementChild.hidden=!price;
   ui.priceLine.hidden=house&&full&&!tower.next;
   ui.priceMana.hidden=buildingKind!==mineKind&&!pc;
-  ui.priceMana.querySelector('b').textContent=readout.format(pc?computerCost.mana:gemMine.mana)+' Mana';
+  ui.priceMana.querySelector('b').textContent=amount(pc?computerCost.mana:gemMine.mana)+' Mana';
   ui.choose.disabled=(!world&&!pc)||!wallet||upgrading||expanding||Boolean(problem)||short>0;
   ui.followTrail.setAttribute('aria-pressed',String(plot.trail.follow));
   ui.followTrail.textContent='Follow trail '+(plot.trail.follow?'on':'off');
@@ -707,12 +727,12 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.landLevel.textContent='Level '+land.level+' / '+lastLandLevel+' · '+Number(land.size.toFixed(2))+'× starting area';
   ui.landUpgrade.hidden=land.nextPrice===null;
   ui.landUpgrade.disabled=expanding||upgrading||!wallet||coins<(land.nextPrice??Infinity);
-  ui.landPrice.textContent=land.nextPrice===null?'':readout.format(land.nextPrice);
+  ui.landPrice.textContent=land.nextPrice===null?'':amount(land.nextPrice);
   let hint='';
   if(house&&full)hint=houses.length<tower.limit?'Place your stored houses to unlock the next tower upgrade.':!tower.next?'All house lots are full.':playerLevel<required?'Reach player Level '+required+' to expand your tower.':
    tower.next.limit===tower.limit?'Complete the Tower Level 2 buildings to advance.':'Upgrade your tower to open '+(tower.next.limit-tower.limit)+' more house lots.';
   else if(problem)hint=problem;
-  else if(short)hint='Need '+readout.format(short)+' more coins.';
+  else if(short)hint='Need '+amount(short)+' more coins.';
   else if(!world)hint='The 3D plot is unavailable.';
   const notice=upgrading?'Starting upgrade…':expanding?'Expanding your plot…':ui.buildNotice.dataset.notice||hint;
   if(ui.buildNotice.textContent!==notice)ui.buildNotice.textContent=notice;
@@ -741,6 +761,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  }
  function openBuildMenu(){
   if(!wallet||build||trailDraft)return;
+  setSuggestionsOpen(false);
   delete ui.buildNotice.dataset.notice;
   ui.buildError.textContent='';
   if(!ui.buildDialog.open)ui.buildDialog.showModal();
@@ -769,11 +790,11 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.snap.textContent=snap?'Snap on':'Snap off';
   ui.canvas.dataset.locked=String(Boolean(build?.locked));
   if(build){
-   ui.placementPrice.textContent=buying&&build.cost?readout.format(build.cost)+' coins':'Free placement';
+   ui.placementPrice.textContent=buying&&build.cost?amount(build.cost)+' coins':'Free placement';
    ui.placementMana.hidden=!buying||build.kind!==mineKind;
    const problem=unavailable||(priceChanged?'The price changed. Reopen Build Mode to review it.':build.error);
    const instruction=placing?'Placing building…':problem||(build.locked?
-    (short?'Need '+readout.format(short)+' more coins.':'Position locked. Confirm to place.'):
+    (short?'Need '+amount(short)+' more coins.':'Position locked. Confirm to place.'):
     'Click or tap an open spot to lock the position.');
    if(ui.status.textContent!==instruction)ui.status.textContent=instruction;
    ui.status.classList.toggle('invalid',Boolean(problem||build.locked&&short));
@@ -984,12 +1005,13 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<div class="kingdom-manage" data-manage-building hidden><button class="outline" type="button" data-move-building aria-label="Move building">Move</button>'+
    '<button class="outline" type="button" data-store-building aria-label="Store building">Store</button></div>'+
    '<button class="outline" type="button" data-clear-tree hidden></button></div></section>'+
-   '<div class="kingdom-builder"><section class="kingdom-recommendation" aria-label="Tracked Kingdom upgrade" hidden>'+
-   '<div><small>Suggested upgrade</small><strong data-tracker-title></strong><span data-tracker-status></span>'+
-   '<progress max="1" aria-label="Suggested upgrade progress"></progress></div><button type="button" class="outline" data-tracker-action></button></section>'+
+   '<aside class="kingdom-suggestion-drawer" aria-label="Suggested upgrades" hidden>'+
+   '<button class="kingdom-suggestion-toggle" type="button" aria-label="Suggested upgrades" aria-expanded="false" aria-controls="kingdomSuggestions">'+
+   '<span class="drawer-short">'+gdText('Upgrades')+'</span><span class="drawer-long">'+gdText('Suggested upgrades')+'</span><i aria-hidden="true"></i></button>'+
+   '<div id="kingdomSuggestions" data-suggestions hidden></div></aside><div class="kingdom-builder">'+
    '<button type="button" class="primary" data-build="start" aria-haspopup="dialog" disabled>'+ico('buildTools')+'Build Mode</button>'+
    '<div data-build-tools hidden><div class="kingdom-placement-copy"><strong data-placement-name></strong>'+
-   '<span>'+coin+'<b data-placement-price></b></span><span data-placement-mana hidden>'+mana+'<b>'+readout.format(gemMine.mana)+' Mana</b></span>'+
+   '<span>'+coin+'<b data-placement-price></b></span><span data-placement-mana hidden>'+mana+'<b>'+amount(gemMine.mana)+' Mana</b></span>'+
    '<p data-build-status role="status"></p></div>'+
    '<div class="kingdom-build-controls"><button type="button" class="outline" data-build="snap" aria-pressed="true">Snap on</button>'+
    '<button type="button" class="outline" data-build="rotate">Rotate 45° <kbd>R</kbd></button>'+
@@ -1023,14 +1045,13 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<span id="housePreviewControls">Drag or use arrow keys to rotate</span></div>'+
    '<div class="build-option-info"><h3 data-build-name>'+houseName+'</h3><span class="build-rating" data-build-effect>'+star+'+0.3 Kingdom rating</span>'+
    '<small class="build-price" data-house-price-line>'+coin+'<b data-house-price></b></small>'+
-   '<small class="build-price" data-build-mana hidden>'+mana+'<b>'+readout.format(gemMine.mana)+' Mana</b></small>'+
+   '<small class="build-price" data-build-mana hidden>'+mana+'<b>'+amount(gemMine.mana)+' Mana</b></small>'+
    '<button class="primary" type="button" data-build="choose">Build GD House</button></div></article>'+
    '<section class="land-expansion" aria-label="Walking trail"><div><strong>Walking trail</strong><small>Draw pavement across your plot.</small></div>'+
    '<div class="kingdom-build-controls"><button class="primary" type="button" data-trail-draw>Draw trail</button>'+
    '<button class="outline" type="button" data-trail-follow aria-pressed="true">Follow trail on</button>'+
    '<button class="outline" type="button" data-trail-reset>Restore default</button></div></section>'+
    '<details class="build-storage"><summary>Stored buildings<span data-storage-count></span></summary><div data-build-storage></div></details>'+
-   '<details class="build-storage build-suggestions"><summary>Suggested upgrades</summary><div data-suggestions></div></details>'+
    '<section class="build-upgrades" aria-labelledby="buildUpgradesTitle"><h3 id="buildUpgradesTitle">Building upgrades</h3><div data-build-upgrades></div></section>'+
    '<div class="land-expansion"><div><strong>Land expansion</strong><small data-land-level></small></div>'+
    '<button type="button" class="outline" data-expand-land>Expand +25% <span>'+coin+'<b data-land-price></b></span></button></div>'+
@@ -1045,8 +1066,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    welcome:get('.kingdom-arrival'),welcomeIcon:get('.kingdom-arrival img'),welcomeName:get('.kingdom-arrival strong'),
    manage:get('[data-manage-building]'),move:get('[data-move-building]'),store:get('[data-store-building]'),clearTree:get('[data-clear-tree]'),
    storage:get('[data-build-storage]'),storageCount:get('[data-storage-count]'),suggestions:get('[data-suggestions]'),
-   tracker:get('.kingdom-recommendation'),trackerTitle:get('[data-tracker-title]'),trackerStatus:get('[data-tracker-status]'),
-   trackerMeter:get('.kingdom-recommendation progress'),trackerAction:get('[data-tracker-action]'),
+   drawer:get('.kingdom-suggestion-drawer'),suggestionToggle:get('.kingdom-suggestion-toggle'),stats:get('.kingdom-player-stats'),
    pan:get('[data-camera="pan"]'),inspect:get('.kingdom-inspector'),objects:get('[data-plot-objects]'),
    detail:get('.kingdom-detail'),detailToggle:get('[data-inspector-toggle]'),
    name:get('.kingdom-detail h2'),state:get('[data-plot-state]'),description:get('[data-object-description]'),changeCube:get('[data-change-cube]'),
@@ -1077,6 +1097,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    discoveries:get('[data-visitor-count]'),indexProgress:get('.visitor-collection progress')
   };
   room=createRoomControls(root,{getState:()=>({wallet,plot,world,cube,visitors,discoveries}),applyWallet,select,clock,sound,collectStars:(id,button,notify)=>collectProduction('computer',id,rewardOrigin(button),notify),isCollecting:id=>collecting.has(id)});
+  ui.stats.addEventListener('toggle',()=>{if(ui?.stats.open)setSuggestionsOpen(false)});
   ui.objects.addEventListener('change',()=>select(ui.objects.value));
   ambience=kingdomAmbience(sound,ui.canvas);
   const buildMenu=ui.buildDialog;
@@ -1101,12 +1122,17 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(button===ui.editRoom){room.open(button.dataset.house,false,null,pcHome(selection)?'computer':housingForResident(selection)?'resident':'house');return;}
    if(button===ui.playResident){const house=plot.houses.find(h=>h.id===button.dataset.house);if(house){room.open(house.id,false,null,'computer');room.togglePlay(house,residentFor(selection)||computerResident(house));}return;}
    if(button===ui.collectStars){collectProduction('computer',button.dataset.building,rewardOrigin(button));return;}
-   if(button===ui.detailToggle){inspectOpen=!inspectOpen;paintPicker();return}
+   if(button===ui.suggestionToggle){setSuggestionsOpen(ui.suggestions.hidden);return}
+   if(button===ui.detailToggle){setSuggestionsOpen(false);inspectOpen=!inspectOpen;paintPicker();return}
    if(button===ui.fire){testSpike();return}
    if(button===ui.visitors){paintVisitorHint();ui.guestDialog.showModal();return}
    if(button.matches('[data-close-visitors]')){ui.guestDialog.close();return}
    if(button.dataset.visit){ui.guestDialog.close();select('visitor:'+button.dataset.visit);return}
-   if(button.dataset.trackUpgrade){trackedUpgrade=button.dataset.trackUpgrade;paintSuggestions();return}
+   if(button.dataset.trackUpgrade){
+    trackedUpgrade=button.dataset.trackUpgrade;paintSuggestions();
+    ui.suggestions.scrollTop=0;
+    ui.suggestions.querySelector('[aria-pressed="true"]').focus({preventScroll:true});return;
+   }
    if(button.dataset.suggestedAction){runSuggestion(button.dataset.suggestedAction);return}
    if(button===ui.openBuild){openBuildMenu();return}
    if(button===ui.drawTrail){startTrail();return}
@@ -1145,6 +1171,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
   keys=new AbortController();
   document.addEventListener('keydown',event=>{
    if(room.active&&event.key==='Escape'&&!document.querySelector('dialog[open]')){event.preventDefault();room.back();return;}
+   if(event.key==='Escape'&&!ui.suggestions.hidden&&!document.querySelector('dialog[open]')){
+    event.preventDefault();setSuggestionsOpen(false);ui.suggestionToggle.focus({preventScroll:true});return;
+   }
    if(trailDraft&&!trailBusy&&['Escape','q'].includes(event.key)){event.preventDefault();stopTrail();return}
    if(event.key==='Escape'&&!build&&inspectOpen&&!document.querySelector('dialog[open]')){
     inspectOpen=false;paintPicker();ui.detailToggle.focus({preventScroll:true});return;

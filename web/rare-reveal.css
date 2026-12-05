@@ -109,10 +109,8 @@ dialog.rare-reveal[open]{
 .rare-controls [data-rare-mute]{width:43px;padding:0}
 .rare-controls .primary{min-width:112px;background:var(--rarity);border-color:var(--rarity);color:#110b20}
 .rare-reveal[data-revealed] .rare-controls .primary{box-shadow:0 0 19px color-mix(in srgb,var(--flare) 36%,transparent)}
-.rare-controls svg,.rare-replay svg{width:16px;height:16px}
+.rare-controls svg{width:16px;height:16px}
 .rare-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.rare-replay{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.rare-replay select{min-width:0;max-width:min(100%,240px);padding:8px;border:1px solid #4d4161;border-radius:6px;background:#201a2c;color:#f0e6ff;font:inherit;font-size:.87rem}
 .hand-grid>.level-card[data-unseen]{visibility:hidden}
 
 .level-card.impossible-card{--card-color:#d9a2ff;border-color:#a670f0;background-color:#181025}

@@ -21,4 +21,4 @@ export function markGuide(id){
 }
 
 export const newAreas={training:'training-portals-1',remix:'meme-arcade-soundtracks-3',kingdom:'kingdom-starter-1'};
-export function newBadge(id){return seenGuide(id)?'':'<span class="feature-new">New</span>'}
+export function newBadge(id){return seenGuide(id)?'':'<span class="feature-new nav-alert"><span class="gd-text-label">New</span></span>'}

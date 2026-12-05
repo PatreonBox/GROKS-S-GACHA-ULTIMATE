@@ -1,8 +1,9 @@
+import {compactStat} from './display-numbers.js';
 const combineAt=1000;
 const mergeDuration=1430;
 let activeShow=null;
 
-export const formatMergeGems=amount=>amount>0?'+'+amount.toLocaleString('en-US')+' '+(amount===1?'gem':'gems'):'No gems earned';
+export const formatMergeGems=amount=>amount>0?'+'+compactStat(amount)+' '+(amount===1?'gem':'gems'):'No gems earned';
 
 // The shop supplies already escaped card markup. Here the cards are display pieces
 // so keyboard focus and clicks stay with the merge controls.
@@ -77,10 +78,10 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
   revealed=true;cancelTimers();
   root.classList.toggle('fusion-skipped',skip||reduce);
   root.classList.add('fusion-revealed');
-  title.textContent=count>1?count.toLocaleString('en-US')+' pairs merged':promotionSteps===2?'Two-tier promotion':promotionSteps?'Difficulty promoted':finish==='antimatter'?'Antimatter fusion':finish==='holo'?'Holo fusion':'Merge complete';
+  title.textContent=count>1?compactStat(count)+' pairs merged':promotionSteps===2?'Two-tier promotion':promotionSteps?'Difficulty promoted':finish==='antimatter'?'Antimatter fusion':finish==='holo'?'Holo fusion':'Merge complete';
   if(count>1&&promotions){
-   promotionReceipt.textContent=promotions.toLocaleString('en-US')+(promotions===1?' promotion':' promotions')+
-    (doublePromotions?' · '+doublePromotions.toLocaleString('en-US')+' by two tiers':'');
+   promotionReceipt.textContent=compactStat(promotions)+(promotions===1?' promotion':' promotions')+
+    (doublePromotions?' · '+compactStat(doublePromotions)+' by two tiers':'');
   }
   label.textContent=count>1?'Best result · '+resultName:resultName;
   action.textContent='Continue';action.className='primary fusion-next';

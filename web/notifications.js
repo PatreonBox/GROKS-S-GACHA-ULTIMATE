@@ -1,4 +1,5 @@
 import {ico} from './icons.js';
+import {gdText} from './gd-text.js';
 import {demonKeyDiscordBonus} from './demon-keys.js';
 
 const kindContent={
@@ -97,7 +98,7 @@ export function setupNotifications({load,mark,membershipResult}){
  }
  function paint(){
   badge.hidden=!state.unread;
-  badge.textContent=state.unread||'';
+  badge.innerHTML=state.unread?gdText(state.unread>99?'99+':state.unread):'';
   bell.setAttribute('aria-label',state.unread?'Notifications, '+state.unread+' unread':'Notifications');
   readAll.hidden=!state.unread;
   readAll.disabled=changing;

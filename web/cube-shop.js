@@ -1,3 +1,4 @@
+import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cubeAppearanceKey,cubeCatalog,cubeRarities,cubeWithColors,equippedCube,defaultCubeColors,ownsCube,playerCube,readCubeColors,usesSpritePortrait} from './cube-catalog.js';
@@ -11,7 +12,6 @@ import {playerProgress} from './player-progression.js';
 import {achievementById} from './progression-rules.js';
 
 const mana='<img src="'+manaIcon+'" alt="">';
-const number=new Intl.NumberFormat('en-US');
 const manaLevel=featureLevel('kingdom');
 const tiers=Object.keys(cubeRarities);
 const catalog=cubeCatalog.toSorted((a,b)=>tiers.indexOf(a.rarity)-tiers.indexOf(b.rarity));
@@ -80,8 +80,8 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   if(level()<manaLevel)return '<button type="button" disabled>'+ico('lock')+'<span>Locked</span><em>Lvl '+manaLevel+'</em></button>';
   const short=manaBalance()<price,action=short?'Where to get Mana Orbs':'Buy &amp; equip';
   return '<button type="button" '+(short?'data-mana-help="'+id+'" aria-haspopup="dialog"':'data-cube="'+id+'"')+
-   ' aria-label="'+action+' · '+name+' · '+number.format(price)+' Mana Orbs" '+(busy?'disabled':'')+'>'+
-   mana+'<span>'+number.format(price)+' Mana Orbs</span><em>'+action+'</em></button>';
+   ' aria-label="'+action+' · '+name+' · '+exactAmount(price)+' Mana Orbs" '+(busy?'disabled':'')+'>'+
+   mana+'<span>'+compactStat(price)+' Mana Orbs</span><em>'+action+'</em></button>';
  }
  function paint(){
   if(!shown)return;
@@ -96,7 +96,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   const focused=root.contains(document.activeElement)?document.activeElement.dataset:null;
   root.innerHTML='<section class="cube-shop-hero" style="--cube:'+equipped.color+'">'+
    '<div><h2>'+gdText('Cube shop')+'</h2><div class="cube-shop-count">'+
-   '<span>'+owned.length+' / '+catalog.length+' owned</span>'+(level()>=manaLevel?'<span>'+mana+number.format(manaBalance())+' Mana Orbs</span>':'')+'</div>'+
+   '<span>'+owned.length+' / '+catalog.length+' owned</span>'+(level()>=manaLevel?'<span>'+mana+compactStat(manaBalance())+' Mana Orbs</span>':'')+'</div>'+
    (level()>=manaLevel?'<button type="button" class="cube-mana-help" data-mana-help="" aria-haspopup="dialog">'+ico('info')+'Where to get Mana Orbs</button>':'')+'</div>'+
    '<div class="cube-equipped">'+preview(equipped)+'<div><small>Equipped</small><strong>'+equipped.name+'</strong>'+customizeButton(equipped)+'</div></div></section>'+
    '<div class="cube-catalog-head"><h2>Cube catalog</h2><div class="cube-filters" role="group" aria-label="Filter cubes">'+
@@ -131,7 +131,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    '<li>Look for the blue Mana bubble above your forge. Select it when it appears to collect the stored Mana Orbs.</li></ol>';
   dialog.innerHTML='<div class="cube-mana-dialog-head">'+mana+'<h2 id="cubeManaTitle">Where to get Mana Orbs</h2>'+
    '<button type="button" class="iconbtn" aria-label="Close Mana Orb help" autofocus>'+ico('x')+'</button></div>'+
-   (shortage?'<p class="cube-mana-shortage">'+cube.name+' needs <b>'+number.format(shortage)+' more Mana Orbs</b>.</p>':'')+steps+
+   (shortage?'<p class="cube-mana-shortage">'+cube.name+' needs <b>'+compactStat(shortage)+' more Mana Orbs</b>.</p>':'')+steps+
    '<div class="cube-mana-actions"><a class="primary" href="#kingdom">Open Kingdom'+ico('right')+'</a>'+
    (!hasForge&&wallet.coins<forgePrice?'<a class="outline" href="#gacha/mine">Earn coins</a>':'')+'</div>';
   const close=()=>dialog.close();

@@ -12,7 +12,8 @@
 .trade-tabs button:hover{background:#22283d;color:#f7f7ff}
 .trade-tabs .gd-ui-icon{width:1.55em;height:1.55em}
 .trade-tabs button[aria-pressed=true]{background:#302849;box-shadow:inset 0 0 0 1px #7453a0;color:#f3e6ff}
-.trade-tabs [data-trade-count]{min-width:22px;padding:2px 5px;border-radius:20px;color:#1b1522;background:#d8b9ff;font-size:.74rem}
+.trade-tabs [data-trade-count]:not([hidden]){display:inline-flex;align-items:center;gap:3px}
+.trade-tabs [data-trade-count]::before{content:"";display:block;width:7px;height:17px;background:var(--nav-alert-image) center / contain no-repeat}
 .trade-panel{min-width:0;padding:16px;border:1px solid var(--trade-line);border-radius:12px;background:var(--trade-bg)}
 .trade-panel :is(h2,h3){margin:0}
 .trade-panel h2,.trade-composer-head h2{font:800 clamp(1.65rem,5vw,2.15rem)/1.13 var(--game-font)}

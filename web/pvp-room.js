@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {arenaRequest,onOtherTab,broadcastArenaState} from './game-client.js';
 import {arenaRank,arenaRanks,eloCap,placementCount,trophyIcon} from './pvp-ranks.js';
@@ -8,7 +9,7 @@ import {ico} from './icons.js';
 import {cardFace,cardStats,frameRank,frameTint} from './card-frame.js';
 import {features} from './level-access.js';
 
-const number=n=>Number(n).toLocaleString('en-US');
+const number=n=>compactStat(Number(n));
 const searchCount=n=>Number.isSafeInteger(n)?number(n)+(n===1?' player searching':' players searching'):'Live count unavailable';
 export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,onBattleChange}){
  let open=false,version=0,pending='',listen,joining=false,timer,clock,data,target=0,confirmForfeit=false,offset=0,message='',reconnecting=false;

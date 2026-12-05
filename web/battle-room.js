@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cardGrowth,drillCardXpPerClear} from './card-growth.js';
@@ -33,8 +34,8 @@ import {drillGuideId,remixGuideId} from './minigame-guide.js';
 import {playerProgress} from './player-progression.js';
 import {arenaActivities,battleNavigation} from './battle-navigation.js';
 
-const fmt=n=>n.toLocaleString('en-US');
-const short=n=>Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(n);
+const fmt=compactStat;
+const short=compactStat;
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const coin='<img src="/assets/packs/coin.png" class="battle-coin" alt="coins">';
 const colors=cardCategories.map(frameTint);
@@ -256,13 +257,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const bestTime=wallet.remixEndlessBest?.[r.id]||0,interval=endlessKeyInterval(r);
   const {keysRemaining,resetsAt}=endlessKeyStatus(wallet);
   const artwork=level=>enc(level.art||coverSource(level.id));
+  const playButton=(mode,label)=>'<button type="button" class="remix-play game-play-button" data-runner="'+mode+'" aria-label="Play '+label+'" title="Play '+label+'">'+ico('gamePlay')+'</button>';
   const cards=remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(level.id===r.id)+'" style="--course-color:'+level.color+'">'+
    '<img class="scene-shot" data-id="'+level.id+'" src="'+artwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join('');
   return '<section class="remix-browser mini-game-browser" style="--remix:'+r.color+'"><div class="remix-preview"><img class="scene-shot" data-id="'+r.id+'" src="'+artwork(r)+'" alt="">'+
    '<div class="remix-poster-copy"><small>'+r.mode.toUpperCase()+' · '+difficulties[r.tier]+'</small><h2>'+enc(r.name)+'</h2><p>'+enc(r.hint)+'</p><small>Based on '+enc(r.originalLevel||r.level)+' by '+enc(r.creator)+'</small></div></div>'+
-   '<div class="mini-mode-grid"><article><h3>Normal</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+saved+'%</p><button type="button" class="bt-primary remix-play" data-runner="normal">Play Normal'+newBadge(remixGuideId(r))+'</button></article>'+
-   '<article><h3>Endless</h3><p>'+ico('demonKey')+' 1 key every '+interval+'s · Best '+clock(bestTime*1000)+'</p><button type="button" class="outline remix-play" data-runner="endless">Play Endless</button></article>'+
-   (r.id===tidalVideoId?'<article class="breakwater-option"><h3>Breakwater</h3><p>Original practice course with ramps and moving saws</p><button type="button" class="outline remix-play" data-runner="'+breakwaterMode+'">Play Breakwater</button></article>':'')+'</div>'+
+   '<div class="mini-mode-grid"><article><h3>'+newBadge(remixGuideId(r))+'Normal</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+saved+'%</p>'+playButton('normal','Normal')+'</article>'+
+   '<article><h3>Endless</h3><p>'+ico('demonKey')+' 1 key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
+   (r.id===tidalVideoId?'<article class="breakwater-option"><h3>Breakwater</h3><p>Original practice course with ramps and moving saws</p>'+playButton(breakwaterMode,'Breakwater')+'</article>':'')+'</div>'+
    '<p class="mini-reward-window">'+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
    '<h3 class="mini-course-label">Choose a course</h3><div class="mini-course-grid" aria-label="Mini Games courses">'+cards+'</div>'+
    '<details class="mini-remix-arena"><summary>Remix Arena · '+win+' wins</summary><p>'+enc(r.rule)+' '+(saved===100?'Your normal clear gives +1 starting charge.':'Clear Normal for +1 starting charge.')+'</p>'+

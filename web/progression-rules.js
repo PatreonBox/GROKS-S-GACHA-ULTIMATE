@@ -22,8 +22,7 @@ export const achievementXp={Easy:20,Normal:45,Hard:70,Harder:85,Insane:100,Demon
 const difficultyNames=Object.keys(achievementXp);
 const boostPercents=[.1,.15,.2,.25,.35,.5];
 const achievementKeys={Easy:1,Normal:2,Hard:3,Harder:4,Insane:5,Demon:7};
-const format=new Intl.NumberFormat('en-US');
-const n=value=>format.format(value);
+import {compactStat as n} from './display-numbers.js';
 const plural=(count,singular,plural=singular+'s')=>count===1?singular:plural;
 
 function achievement({id,group,name,stat,symbol,color,href,icon},boost,targets,describe,legacyStage=targets.length){

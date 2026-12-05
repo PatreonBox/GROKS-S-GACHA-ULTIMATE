@@ -1,9 +1,10 @@
+import {compactStat,exactAmount} from './display-numbers.js';
 import {campaignKeyReward,campaignStageLabel,campaignStages,medalCount,stageFor,stageUnlocked,stageCleared,stageRules,campaignFirstCoins,campaignMasterCoins,campaignFirstMultiplier,campaignRepeatMultiplier} from './campaign.js';
 import {difficulties} from './pack-engine.js';
 import {ico,ratingIcon} from './icons.js';
 import {legacyCampaignKeyReward} from './demon-keys.js';
 
-const number=n=>n.toLocaleString('en-US');
+const number=compactStat;
 const coin='<img src="/assets/packs/coin.png" alt="">';
 
 export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
@@ -52,7 +53,7 @@ export function campaignOutcome(b){
  const awards=[receipt.first?'First clear':'',receipt.mastered?'3-star mastery':''].filter(Boolean).join(' · ');
  return '<div class="campaign-outcome"><span class="earned-stars" aria-label="'+receipt.medals+' of 3 stars">'+stars+'</span>'+
   '<span>'+b.seq+' / '+stage.turns+' turns · '+receipt.survivors+' / 4 standing</span>'+
-  '<strong class="campaign-clear-reward">'+coin+' +'+number(b.earned)+' coins earned</strong>'+
+  '<strong class="campaign-clear-reward" title="+'+exactAmount(b.earned)+' coins earned">'+coin+' +'+number(b.earned)+' coins earned</strong>'+
   (awards?'<span>'+awards+'</span>':'')+
   (receipt.demonKeys?'<strong class="campaign-key-prize">'+ico('demonKey')+' +'+number(receipt.demonKeys)+' Demon Keys</strong>':'')+'</div>';
 }

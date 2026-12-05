@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {arenaDeck,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
 import {playCardTurn} from './card-combat.js';
@@ -10,8 +11,7 @@ import {stat} from './card-economy.js';
 import {cardFace,cardStats,frameRank,frameTint} from './card-frame.js';
 import {features} from './level-access.js';
 
-const count=new Intl.NumberFormat('en-US');
-const signed=n=>(n>0?'+':'')+count.format(n);
+const signed=n=>(n>0?'+':'')+compactStat(n);
 const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
 const signatureNotes={chain:'Damages other rivals',siphon:'Heals the weakest ally',ward:'Shields the weakest ally',
  rupture:'Marks the target',vortex:'Weakens the target',surge:'Bonus vs. high health',shatter:'Cuts through shields',lance:'Bonus vs. marked cards'};
@@ -84,7 +84,7 @@ function result(match,busy,enc){
  return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Match result">'+
   trophyIcon(rank)+'<h2>'+ (won?'Victory':'Defeat')+'</h2><p>'+enc(match.reason)+'</p>'+
   '<strong class="pvp-result-elo">'+signed(rating.delta)+' Elo</strong>'+
-  '<p>'+count.format(rating.before)+' → '+count.format(rating.after)+' · '+rank.name+'</p>'+
+  '<p>'+compactStat(rating.before)+' → '+compactStat(rating.after)+' · '+rank.name+'</p>'+
   '<dl><div><dt>Match result</dt><dd>'+signed(rating.result)+'</dd></div><div><dt>Fight performance</dt><dd>'+signed(rating.performance)+'</dd></div>'+
   (rating.limit?'<div><dt>Rating limit</dt><dd>'+signed(rating.limit)+'</dd></div>':'')+'</dl>'+
   '<button type="button" class="bt-primary" data-pvp="dismiss" '+(busy?'disabled aria-busy="true"':'')+'>'+
@@ -101,7 +101,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
  const status=reconnecting?'Moves pause while the game reconnects.':pending==='move'?'Waiting for the server to confirm.':
   playing?'The move is playing out.':turn===seat?'Choose an attack, signature or guard.':'Waiting for '+away.alias+' to choose a move.';
  const viewerTurn=turn===seat,side=(team,enemy)=>'<div class="battle-side"><h3><span>'+(enemy?'Opposing squad':'Your squad')+'</span>'+
-  '<small title="'+enc(team.alias)+'">'+enc(team.alias)+' · '+count.format(team.elo)+' Elo</small></h3>'+
+  '<small title="'+enc(team.alias)+'">'+enc(team.alias)+' · '+compactStat(team.elo)+' Elo</small></h3>'+
   '<div class="formation">'+team.cards.map((unit,index)=>unitTile(unit,index,enemy?'enemies':'allies',{
    selected:enemy&&!finished&&index===target,active:!finished&&(stageTurn===seat)!==enemy&&index===(playing?.from??team.cursor),
    enabled:!finished&&!busy,enc,coverSource

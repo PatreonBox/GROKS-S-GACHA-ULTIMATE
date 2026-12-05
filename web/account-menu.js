@@ -61,7 +61,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  for(const slider of sliders)slider.addEventListener('input',()=>setAudioPercent(slider.dataset.volume,slider.valueAsNumber));
  onAudioLevels(updateAudioSettings);updateAudioSettings();
  rareReveal.replaceChildren(new Option('Off','off'),...rareTiers.map(tier=>
-  new Option(tier.name+'+ · 1 in '+tier.n.toLocaleString('en-US'),tier.effect)));
+  new Option(tier.name+'+ · 1 in '+compactStat(tier.n),tier.effect)));
  const report=document.getElementById('bugReport');
  const form=document.getElementById('bugReportForm');
  const receiptBox=document.getElementById('bugReportReceipt');

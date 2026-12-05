@@ -1,4 +1,4 @@
-import {ico} from './icons.js';
+import {ico,setGameAction} from './icons.js';
 import {createDrillViewport} from './drill-world-view.js';
 import {drillTypes} from './card-skills.js';
 import {starterCube} from './cube-catalog.js';
@@ -68,8 +68,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   else update(banner,'');
  }
  function button(title,fn,icon){
-  const item=document.createElement('button');item.type='button';item.textContent=title;
-  if(icon)item.insertAdjacentHTML('afterbegin',ico(icon)+' ');
+  const item=document.createElement('button');item.type='button';setGameAction(item,title,icon);
   item.onclick=fn;actions.append(item);return item;
  }
  function playPortalCue(cue,options){
@@ -96,7 +95,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   if(phase!=='running')return;
   phase='paused';pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
   label.textContent='Paused · '+instructions[kind];
-  button('Resume',play).focus({preventScroll:true});button('Bank and exit',()=>bank('stopped',true));render();
+  button('Resume',play,'gamePlay').focus({preventScroll:true});button('Bank and exit',()=>bank('stopped',true));render();
  }
  function play(){
   phase='running';pad.hidden=false;last=0;carry=0;actions.replaceChildren();
@@ -243,7 +242,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  },{once:true});
  dialog.showModal();resize.observe(field);
  label.textContent=canvas?instructions[kind]+' One miss ends the run.':'The 3D playfield is unavailable in this browser.';
- if(canvas){button('Begin run',start).focus({preventScroll:true});render(true)}
+ if(canvas){button('Begin run',start,'gamePlay').focus({preventScroll:true});render(true)}
  guide.welcome();
  return dialog;
 }

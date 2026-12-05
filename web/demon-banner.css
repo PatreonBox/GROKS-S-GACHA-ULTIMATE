@@ -91,6 +91,10 @@
 .banner-draw-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px;margin-top:14px}
 .banner-draw{justify-content:space-between;text-align:left;gap:5px}
 .banner-draw.primary{border-color:var(--banner);background:var(--banner);color:#132131}
+@media (hover:hover) and (pointer:fine){
+ .banner-draw:enabled:hover{--gd-plate:var(--gd-blue);--gd-ink:#fff;--gd-letter-shadow:0 1px 2px #102a52}
+}
+.banner-draw:enabled:focus-visible{--gd-plate:var(--gd-blue);--gd-ink:#fff;--gd-letter-shadow:0 1px 2px #102a52}
 .banner-draw:disabled{filter:none;opacity:.62;cursor:not-allowed}
 .banner-currency{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .banner-currency img{width:17px;height:17px}
@@ -163,7 +167,6 @@
  .arc-heading .arc-nav-tools{display:contents}
  .arc-heading .arc-nav{grid-area:2/1/3/-1}
  .arc-heading .arc-nav a{position:relative}
- .arc-heading .arc-nav .gacha-tab-alert{position:absolute;top:4px;right:4px;width:7px;height:7px;padding:0;border-radius:50%;font-size:0}
 }
 .arc-heading .arc-nav{display:grid;grid-template-columns:repeat(9,minmax(0,1fr))}
 .arc-heading .arc-nav a{min-height:46px;justify-content:center;padding-inline:4px}

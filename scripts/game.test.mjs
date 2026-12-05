@@ -109,14 +109,17 @@ function fixture(account={}) {
 
 test('card odds and profile balances keep rare drops and quadrillions readable',()=>{
  assert.equal(formatDrawOdds(1.0782),'≈ 1 in 93');
- assert.equal(formatDrawOdds(0.002),'1 in 50,000');
+ assert.equal(formatDrawOdds(0.002),'1 in 50K');
+ assert.equal(formatDrawOdds(100/191430),'≈ 1 in 191K');
  assert.equal(formatDrawOdds(80),'1 in 1.25');
  assert.equal(formatDrawOdds(100),'1 in 1');
  assert.notEqual(formatDrawOdds(99.99),'1 in 1');
  for(const missing of [0,NaN,null])assert.equal(formatDrawOdds(missing),'Unavailable');
  assert.equal(compactStat(3_438_086_260_867_528),'3.44Q');
  assert.equal(compactStat(999_999),'1M');
- assert.equal(compactStat(4_187),'4,187');
+ assert.equal(compactStat(4_187),'4.19K');
+ assert.equal(compactStat(273_360_973_724.6),'273B');
+ assert.equal(compactStat(245_324_324_324_324),'245T');
 });
 
 test('Help resolves to the current guide on reward, progression and shop routes',()=>{
@@ -2619,7 +2622,8 @@ test('campaign replay victory reports the total after the final one-coin adjustm
  assert.equal(battle.campaignReceipt.coins,1);
  assert.equal(battle.earned,57_779);
  assert.equal(wallet.coins-150,battle.earned);
- assert.match(campaignOutcome(battle),/\+57,779 coins earned/);
+ assert.match(campaignOutcome(battle),/title="\+57,779 coins earned"/);
+ assert.match(campaignOutcome(battle),/\+57\.8K coins earned<\/strong>/);
 });
 
 test('the final campaign stage pays its scaled prize once and preserves active legacy battles',()=>{
@@ -2670,7 +2674,7 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  f.store(player.id,w=>{w.playerXp=playerXpAt(15);});
  assert.match((await (await command('tower',{level:2})).json()).error,/finished Computer/);
  f.store(player.id,w=>addTowerTwoBuildings(w.kingdom,start));
- assert.match((await (await command('tower',{level:2})).json()).error,/2,500 Mana/);
+ assert.match((await (await command('tower',{level:2})).json()).error,/2\.5K Mana/);
  f.store(player.id,w=>{w.kingdom.mana=2600;});
  assert.equal((await command('house',{x:8,z:-7,rotation:0,expectedPrice:60_000})).status,400);
  const upgrade=await command('tower',{level:2}).then(r=>r.json());
@@ -2752,7 +2756,7 @@ test('suggested Kingdom upgrades follow current gates, costs and construction ti
  const locked=options(start,12_000,14).find(item=>item.id==='tower:3');
  assert.equal(locked.ready,false);
  assert.match(kingdomSuggestionStatus(locked,start),/14 \/ 15 player level/);
- assert.match(kingdomSuggestionStatus(locked,start),/12,000 \/ 150,000 coins/);
+ assert.match(kingdomSuggestionStatus(locked,start),/12K \/ 150K coins/);
  assert.match(kingdomSuggestionStatus(locked,start),/Campfire/);
  addTowerTwoBuildings(kingdom,start);
  assert.equal(recommendedKingdomUpgrade(options(start,150_000,15)).id,'tower:3');

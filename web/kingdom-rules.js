@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {houseGeometry,houseResidentCapacity} from './kingdom-house-layout.js';
 import {settleHouseComputers,stopHouseSession,computerCost,computerLimit,computerUpgradeCost} from './kingdom-computer.js';
 export {visitorSlots} from './kingdom-visitor-catalog.js';
@@ -198,7 +199,7 @@ export function expandLand(wallet,expectedLevel){
  const {level,nextPrice}=landPlan(wallet);
  if(level!==expectedLevel)throw Error('Your land changed. Check the next expansion.');
  if(nextPrice===null)throw Error('Your land is fully expanded.');
- if(wallet.coins<nextPrice)throw Error('You need '+nextPrice.toLocaleString('en-US')+' coins to expand.');
+ if(wallet.coins<nextPrice)throw Error('You need '+compactStat(nextPrice)+' coins to expand.');
  changeCoins(wallet,-nextPrice);
  wallet.kingdom={...wallet.kingdom,landLevel:level+1,landInvestment:landInvestment(wallet.kingdom,level)+nextPrice};
  return {level:level+1,price:nextPrice};
@@ -288,9 +289,9 @@ export function skipBuilding(wallet,{id,kind,startedAt,maxGems},now){
  return {id,gems:cost,completed:true};
 }
 function payUpgrade(wallet,mana,coins=0){
- if(wallet.coins<coins)throw Error('You need '+coins.toLocaleString('en-US')+' coins to upgrade.');
+ if(wallet.coins<coins)throw Error('You need '+compactStat(coins)+' coins to upgrade.');
  const balance=wallet.kingdom?.mana||0;
- if(balance<mana)throw Error('You need '+mana.toLocaleString('en-US')+' Mana to upgrade.');
+ if(balance<mana)throw Error('You need '+compactStat(mana)+' Mana to upgrade.');
  changeCoins(wallet,-coins);
  wallet.kingdom={...wallet.kingdom,mana:balance-mana};
 }
@@ -381,7 +382,7 @@ function buildAt(wallet,plot,args,kind,price){
  if(expectedPrice!==price)throw Error('The building price changed. Check its new cost.');
  const problem=buildingPlacementError(plot.buildings,spot,plot.land.bounds,plot.trees);
  if(problem)throw Error(problem);
- if(wallet.coins<price)throw Error('You need '+price.toLocaleString('en-US')+' coins to build.');
+ if(wallet.coins<price)throw Error('You need '+compactStat(price)+' coins to build.');
  changeCoins(wallet,-price);
  return {id:crypto.randomUUID(),...spot,price};
 }

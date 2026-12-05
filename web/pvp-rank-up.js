@@ -1,6 +1,6 @@
+import {compactStat} from './display-numbers.js';
 import {arenaRank,arenaRanks,eloCap,trophyIcon} from './pvp-ranks.js';
 
-const number=new Intl.NumberFormat('en-US');
 const accents={
  gray:'#bfcde1',violet:'#c5aaff',pink:'#ffafd9',teal:'#72f5f2',coral:'#ffae90',emerald:'#85f6b7',
  bronze:'#f3aa79',silver:'#d6eeff',gold:'#ffde78',diamond:'#9af1ff'
@@ -41,12 +41,12 @@ export function showPvpRankUp({before,after,preview=false},sound){
   '<div data-after class="pvp-rank-up-sparks">'+particles()+'</div>'+
   '<div data-before class="pvp-rank-up-prize">'+(prior?trophyIcon(prior):'')+'</div><div data-after class="pvp-rank-up-prize">'+trophyIcon(rank)+'</div></div>'+
   '<div class="pvp-rank-up-standing" aria-live="polite" aria-atomic="true"><strong data-before>'+(prior?.name||'Unranked')+'</strong>'+
-  '<span data-before>'+number.format(startingElo)+' Elo</span><strong data-after>'+rank.name+'</strong><span data-after>'+number.format(after)+' Elo</span></div>'+
+  '<span data-before>'+compactStat(startingElo)+' Elo</span><strong data-after>'+rank.name+'</strong><span data-after>'+compactStat(after)+' Elo</span></div>'+
   '<div class="pvp-rank-up-progress"><div data-before class="pvp-rank-up-earned" aria-hidden="true">'+
-  '<div class="pvp-rank-up-track"><span></span></div><div class="pvp-rank-up-range"><span>'+number.format(startingElo)+' Elo</span><span>'+number.format(rank.start)+' Elo</span></div></div>'+
+  '<div class="pvp-rank-up-track"><span></span></div><div class="pvp-rank-up-range"><span>'+compactStat(startingElo)+' Elo</span><span>'+compactStat(rank.start)+' Elo</span></div></div>'+
   '<div data-after class="pvp-rank-up-current"><div class="pvp-rank-up-track" role="progressbar" aria-label="Progress through '+rank.name+'" aria-valuemin="'+rank.start+
   '" aria-valuemax="'+ceiling+'" aria-valuenow="'+after+'"><span></span></div>'+
-  '<div class="pvp-rank-up-range"><span>'+number.format(rank.start)+'</span><span>'+number.format(ceiling)+' · '+(next?.name||'Maximum Elo')+'</span></div></div></div>'+
+  '<div class="pvp-rank-up-range"><span>'+compactStat(rank.start)+'</span><span>'+compactStat(ceiling)+' · '+(next?.name||'Maximum Elo')+'</span></div></div></div>'+
   '<button type="button" class="pvp-rank-up-continue" autofocus>Show new rank</button></div>';
  const button=dialog.querySelector('button');
  let startedAt,stopSong,songReady=false,revealTimer;

@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {playerProgress,playerXpAtLevel} from './player-progression.js';
 
 const format=new Intl.NumberFormat('en-US');
@@ -104,7 +105,7 @@ function holdThenFade(hold){
  },hold);
 }
 function showGain(view){
- const label='+'+format.format(received)+' XP';
+ const label='+'+compactStat(received)+' XP';
  if(view.gain.textContent!==label)view.gain.textContent=label;
  view.gain.removeAttribute('data-xp-leaving');
  view.gain.hidden=false;

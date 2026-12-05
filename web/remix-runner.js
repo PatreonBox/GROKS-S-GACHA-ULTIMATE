@@ -1,4 +1,4 @@
-import {ico} from './icons.js';
+import {ico,setGameAction} from './icons.js';
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
 import {mountLimboBackdrop} from './limbo-backdrop.js';
@@ -96,8 +96,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   keyFinale?.update(presentationTime);
  }
  function action(label,fn,icon){
-  const b=document.createElement('button');b.type='button';b.textContent=label;
-  if(icon)b.insertAdjacentHTML('afterbegin',ico(icon)+' ');
+  const b=document.createElement('button');b.type='button';setGameAction(b,label,icon);
   b.onclick=fn;buttons.append(b);return b;
  }
  function displayed(){return Math.min(finishPercent-1,Math.floor(finishPercent*s.x/course.end))}
@@ -310,7 +309,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   music?.pause();
   phase='paused';pad.hidden=true;resetInput();cancelAnimationFrame(frame);message.textContent='Paused · '+instruction;
   limboBackdrop?.update(s.time,false);
-  buttons.replaceChildren();action('Resume',()=>running()).focus({preventScroll:true});
+  buttons.replaceChildren();action('Resume',()=>running(),'gamePlay').focus({preventScroll:true});
   if(endless)action('Finish and save',()=>finish(false));
  }
  function hidden(){
@@ -343,7 +342,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  },{once:true});
  resize();message.textContent=breakwater?instruction:
   (endless?'Survive as long as you can. Keys are shared across all courses and reset every six hours.':remix.hint)+' '+instruction;
- action(endless?'Start endless':'Start level',()=>start()).focus({preventScroll:true});
+ action(endless?'Start endless':'Start level',()=>start(),'gamePlay').focus({preventScroll:true});
  if(course.finale)action('Practice finale',()=>start(true));
  guide.welcome();
  return dialog;

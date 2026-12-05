@@ -1,3 +1,16 @@
+:root { --nav-alert-image: url('/assets/ui/new-alert.webp'); }
+.nav-alert {
+ display: inline-block;
+ flex: none;
+ width: .5rem;
+ height: 1.2rem;
+ background: var(--nav-alert-image) center / contain no-repeat;
+}
+.nav-alert[hidden] { display: none; }
+.notice-count {flex:none;font-weight:900;}
+.notice-count .gd-text-art {
+ filter: brightness(.72) sepia(1) saturate(4.8) hue-rotate(288deg);
+}
 .gd-text-label {
  position: absolute;
  inline-size: 1px;

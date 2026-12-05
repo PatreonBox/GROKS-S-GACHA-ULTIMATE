@@ -1,3 +1,4 @@
+import {compactStat,exactAmount} from './display-numbers.js';
 import {roundCoins} from './coin-economy.js';
 
 // Receipts are already saved. Only the displayed balance waits for the sprites to arrive.
@@ -10,9 +11,7 @@ const currencies={
 };
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const ease=t=>t*t*(3-2*t);
-const money=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
-const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
-export const headerAmount=value=>value<10000?money(value):compact.format(value);
+export const headerAmount=compactStat;
 const spriteLimit=15;
 const coinCadence=125;
 export function rewardSpriteCount(kind,amount){
@@ -39,9 +38,13 @@ export function createRewardFlight(format=headerAmount){
  function paint(kind){
   const el=document.getElementById(currencies[kind].count);
   const value=visual(kind);
-  if(el){const label=kind==='mana'||kind==='stars'?money(value):format(value);if(el.textContent!==label)el.textContent=label}
+  if(el){
+   const label=format(value);
+   if(el.textContent!==label)el.textContent=label;
+   el.title=exactAmount(value)+' '+currencies[kind].label;
+  }
   if(meter?.dataset.kind===kind){
-   const counter=meter.querySelector('b'),label=money(value);
+   const counter=meter.querySelector('b'),label=format(value);
    if(counter.textContent!==label)counter.textContent=label;
   }
  }
@@ -159,7 +162,7 @@ export function createRewardFlight(format=headerAmount){
     star(px+size*.24,py-size*.28,size*.22,(.5+.5*Math.sin(14*t+p.phase))*.95);
    }
    if(!b.small&&!b.streamed&&age<780){
-    const f=clamp(age/780,0,1);ctx.save();ctx.font='800 '+Math.round(23+4*Math.sin(f*Math.PI))+'px "GD Main", "Helvetica Neue", Arial, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#1c1832';ctx.fillStyle=tint;ctx.globalAlpha=Math.min(1,(1-f)*4,f*15);const text='+'+money(b.ticket.units/10),labelY=clamp(sy-27-25*f,24,h-12);ctx.strokeText(text,sx,labelY);ctx.fillText(text,sx,labelY);ctx.restore();
+    const f=clamp(age/780,0,1);ctx.save();ctx.font='800 '+Math.round(23+4*Math.sin(f*Math.PI))+'px "GD Main", "Helvetica Neue", Arial, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#1c1832';ctx.fillStyle=tint;ctx.globalAlpha=Math.min(1,(1-f)*4,f*15);const text='+'+format(b.ticket.units/10),labelY=clamp(sy-27-25*f,24,h-12);ctx.strokeText(text,sx,labelY);ctx.fillText(text,sx,labelY);ctx.restore();
    }
    const landed=Math.floor(b.ticket.units*(b.streamed?lifted:last/b.sprites.length));
    if(landed>b.ticket.landed){owed[b.kind]-=landed-b.ticket.landed;b.ticket.landed=landed;paint(b.kind)}

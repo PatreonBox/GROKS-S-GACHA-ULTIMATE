@@ -1,3 +1,4 @@
+import {compactStat,exactAmount} from './display-numbers.js';
 import {gameRead} from './game-client.js';
 import {historyDate} from './gacha-history.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
@@ -7,7 +8,7 @@ import {ico} from './icons.js';
 import {loadingMarkup} from './loading.js';
 
 const base='#gacha/history/merge';
-const number=n=>n.toLocaleString('en-US');
+const number=compactStat;
 const pairs=n=>number(n)+(n===1?' pair':' pairs');
 const gems=n=>number(n)+(n===1?' Gem':' Gems');
 const mergeName=(mode,count)=>mode==='all'?'Merge all':mode==='selected'?'Selected fusion':count>1?'Batch fusion':'Card fusion';
@@ -26,7 +27,7 @@ export function createMergeHistory({enc,gem,coverSource}){
  }
  function cardInfo(row,n,finish){
   return '<div class="merge-outcome-card">'+thumb(row)+'<div><strong>'+enc(row[1])+'</strong><small>'+enc(row[6])+
-   (row[6]==='Extreme Demon'&&row[10]?' · #'+number(row[10]):'')+'</small>'+
+   (row[6]==='Extreme Demon'&&row[10]?' · #'+exactAmount(row[10]):'')+'</small>'+
    '<small>×'+number(n)+(finish?' · '+enc(finish):'')+'</small></div></div>';
  }
  function resultRow(group){

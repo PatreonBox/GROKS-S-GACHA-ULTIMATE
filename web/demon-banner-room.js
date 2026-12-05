@@ -1,5 +1,5 @@
 import {bannerChestAsset} from './chest-motion.js';
-import {formatDrawOdds} from './display-numbers.js';
+import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
 import {demonBanners,bannerGuarantees,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
@@ -21,7 +21,7 @@ import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
 
 export const demonKeyIcon=ico('demonKey');
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
-const format=n=>(Number(n)||0).toLocaleString('en-US');
+const format=n=>compactStat(Number(n)||0);
 const orderedBanners=['standard','special','pro'];
 const displayName=id=>demonBanners[id]?.name||id;
 const levelTitle=row=>row[1]?.trim()||'Level #'+row[0];
@@ -79,9 +79,10 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   }).join('');
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=[1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])].map(value=>{
    const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
-   const unavailable=locked||bulk||keys<cost;
-    return '<button type="button" class="'+(value===1?'primary':'outline')+' banner-draw" data-banner-quantity="'+value+'" '+(operation||unavailable?'disabled':'')+'>'+
-     (bulk?lockBadge(featureLevel('bulk')):'<span>'+(value==='max'?'Open Max · '+format(total):'Open '+value)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
+   const disabled=operation||!wallet||locked||bulk||keys<cost;
+   const label=value==='max'?'Open Max · '+format(total):'Open '+value;
+   return '<button type="button" class="primary banner-draw" data-banner-quantity="'+value+'"'+(disabled?' disabled':'')+'>'+
+    (bulk?lockBadge(featureLevel('bulk')):'<span>'+gdText(label)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
   controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
@@ -226,9 +227,9 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
      '<span class="featured-result-name"><strong>'+esc(levelTitle(row))+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+(view==='admin-gacha-levels'?' · #'+row[0]:'')+'</small></span>'+
      rarityBadge(cardRarity(row))+'</button>').join('');
     markSelected();bindLevelShots(results,gachaArt);results.scrollTop=0;
-    status.textContent=found.length?format(data.start+1)+'–'+format(data.start+found.length)+' of '+format(data.total)+' levels':'No matching levels.';
+    status.textContent=found.length?exactAmount(data.start+1)+'–'+exactAmount(data.start+found.length)+' of '+format(data.total)+' levels':'No matching levels.';
     pagination.hidden=data.pages<2;
-    pageLabel.textContent='Page '+format(currentPage)+' of '+format(data.pages);
+    pageLabel.textContent='Page '+exactAmount(currentPage)+' of '+exactAmount(data.pages);
     previous.disabled=currentPage<=1;
     next.disabled=currentPage>=data.pages;
    }catch(error){
@@ -337,9 +338,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   }catch(error){
    if(requestHost===body&&requestVisit===visit){
     status=error.message;onError(error);
-    if(action==='demon.keys.buy'){
-     try{applyWallet(await gameRead('wallet'))}catch{}
-    }
+    try{applyWallet(await gameRead('wallet'))}catch{}
    }
   }
   finally{

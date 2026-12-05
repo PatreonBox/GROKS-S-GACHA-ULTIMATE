@@ -1,3 +1,4 @@
+import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {difficulties,mergeBlocked,mergeDuplicates,pool,readIndex,readWallet,strongestMergeFirst} from './pack-engine.js';
 import {createMergePlanner,mergeOdds,mergeRollTickets,mergeRewardTenths} from './card-economy.js';
@@ -7,7 +8,7 @@ import {impossibleCategory} from './impossible-cards.js';
 import {ico} from './icons.js';
 import {loadingMarkup} from './loading.js';
 
-const number=n=>n.toLocaleString('en-US');
+const number=compactStat;
 const amount=(n,one,many=one+'s')=>number(n)+' '+(n===1?one:many);
 const gems=n=>amount(n,'Gem');
 const pairs=n=>amount(n,'pair');
@@ -57,7 +58,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
  function possibilities(item){
   const {route,tier}=item;
   if(item.reason)return '<p class="merge-lock">'+ico('lock')+' '+enc(item.reason)+'</p>';
-  const results=route.near.slice().reverse().map(row=>'<li>'+(tier===10?'<b>#'+number(row[10])+'</b> ':'')+enc(row[1])+'</li>').join('');
+  const results=route.near.slice().reverse().map(row=>'<li>'+(tier===10?'<b>#'+exactAmount(row[10])+'</b> ':'')+enc(row[1])+'</li>').join('');
   const odds=mergeOdds(route);
   const percent=n=>(100*n/mergeRollTickets).toLocaleString('en-US')+'%';
   const rates=tier===10?'':[percent(odds.same)+' same '+(tier<6?'star group':'difficulty'),
@@ -78,7 +79,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    return;
   }
   const c=item.card;
-  const caption=c.row[6]+(item.tier===10&&item.route.position?' · AREDL #'+number(item.route.position):'');
+  const caption=c.row[6]+(item.tier===10&&item.route.position?' · AREDL #'+exactAmount(item.route.position):'');
   host.innerHTML=header+'<section class="merge-workbench"><div class="merge-picker-head"><div><h3>Duplicate cards</h3>'+
    '<p>'+amount(options.length,'card type')+' · '+pairs(readyCount)+' ready</p></div>'+
    '<button class="outline merge-browse" type="button" data-browse aria-haspopup="dialog">'+ico('grid')+' Browse cards</button></div>'+

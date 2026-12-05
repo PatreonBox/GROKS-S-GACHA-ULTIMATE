@@ -1,3 +1,4 @@
+import {exactAmount} from './display-numbers.js';
 import {formatCoins} from './coin-economy.js';
 import {mineMachines} from './mine-economy.js';
 import {gameCommand} from './game-client.js';
@@ -19,18 +20,18 @@ export function createAfkRewards({applyWallet,rewards}){
  function paint(){
   const stored=pending(),receipt=stored||wallet?.mine?.afk?.last;
   const rows=receipt?.rows||[];
-  body.innerHTML='<div class="afk-summary"><div><small>'+(stored?'Ready to collect':'Collected')+'</small><strong>'+coin+
+  body.innerHTML='<div class="afk-summary"><div><small>'+(stored?'Ready to collect':'Collected')+'</small><strong title="'+exactAmount(receipt?.coins||0)+' coins">'+coin+
    formatCoins(receipt?.coins||0)+'</strong></div><div><small>Time away</small><b>'+duration(receipt?.awayMs||0)+'</b></div></div>'+
    (rows.length?'<ul class="afk-machines">'+rows.map(row=>{
     const machine=mineMachines.find(item=>item.id===row.id);
     const full=row.capacity>0&&row.coins>=row.capacity;
     return '<li><img src="'+machine.art+'" alt=""><div><span><b>'+machine.name+'</b>'+(full?'<em>Full!</em>':'')+
      '</span><progress aria-label="'+machine.name+' storage" value="'+row.coins+'" max="'+(row.capacity||1)+'"></progress>'+
-     '<small>'+formatCoins(row.coins)+' / '+formatCoins(row.capacity)+' coins</small></div></li>';
+     '<small title="'+exactAmount(row.coins)+' / '+exactAmount(row.capacity)+' coins">'+formatCoins(row.coins)+' / '+formatCoins(row.capacity)+' coins</small></div></li>';
    }).join('')+'</ul>':'');
   claim.hidden=!stored?.coins;claim.disabled=busy;
   close.disabled=busy;
-  claim.setAttribute('aria-label','Collect '+formatCoins(stored?.coins||0)+' coins');
+  claim.setAttribute('aria-label','Collect '+exactAmount(stored?.coins||0)+' coins');
   claim.querySelector('span').textContent=formatCoins(stored?.coins||0)+' coins';
  }
  function maybeOpen(){

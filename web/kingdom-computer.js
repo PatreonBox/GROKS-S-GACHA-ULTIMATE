@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
 import {changeCoins} from './coin-economy.js';
 import {equippedCube} from './cube-catalog.js';
@@ -41,7 +42,7 @@ function installed(house){
 }
 function pay(wallet,cost){
  if(wallet.coins<cost.coins||wallet.kingdom.mana<cost.mana||wallet.kingdom.mana==null)
-  throw Error('You need '+cost.coins.toLocaleString('en-US')+' coins and '+cost.mana+' Mana.');
+  throw Error('You need '+compactStat(cost.coins)+' coins and '+compactStat(cost.mana)+' Mana.');
  changeCoins(wallet,-cost.coins);
  wallet.kingdom.mana-=cost.mana;
 }

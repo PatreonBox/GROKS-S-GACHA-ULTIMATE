@@ -13,7 +13,7 @@
 .mine-foundry .mine-copy p{max-width:38ch;margin:14px 0 16px;color:#cfc4c0}
 .mine-links{display:flex;flex-wrap:wrap;gap:8px}
 .mine-links button{display:inline-flex;align-items:center;gap:6px;min-height:40px}
-.mine-links svg{width:17px;height:17px;color:#ffda91}
+.mine-links [data-tree-jump] .gd-ui-icon{width:26px;height:26px}
 .mine-foundry .mine-scene{
  --cursor-radius:clamp(100px,12vw,151px);
  min-height:366px;background:

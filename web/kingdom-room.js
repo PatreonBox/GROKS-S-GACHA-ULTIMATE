@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
 import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
 import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
@@ -6,7 +7,7 @@ import {gameCommand} from './game-client.js';
 import {ico} from './icons.js';
 import {gdText} from './gd-text.js';
 
-const number=value=>value.toLocaleString('en-US',{maximumFractionDigits:2});
+const number=value=>Math.abs(value)>=1000?compactStat(value):value.toLocaleString('en-US',{maximumFractionDigits:2});
 const button=(action,label)=>'<button type="button" class="outline" data-furnish="'+action+'">'+label+'</button>';
 const iconButton=(action,icon,label)=>'<button type="button" data-furnish="'+action+'" title="'+label+'" aria-label="'+label+'">'+ico(icon)+'</button>';
 const tab=(action,icon,label)=>button(action,ico(icon)+'<span>'+label+'</span>');
@@ -141,7 +142,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    const seconds=Math.max(0,Math.ceil((site.endsAt-now)/1000)),gems=towerSkipCost(site,now);
    meter.value=Math.max(0,(now-site.startedAt)/Math.max(1,site.endsAt-site.startedAt));
    time.textContent='Builders working · '+seconds+'s remaining';
-   action('skip').textContent='Finish now · '+gems+(gems===1?' gem':' gems');
+   action('skip').textContent='Finish now · '+compactStat(gems)+(gems===1?' gem':' gems');
    action('skip').disabled=working||!gems||state().wallet.gems<gems;
   }else{
    meter.value=plan.full?1:plan.progress;

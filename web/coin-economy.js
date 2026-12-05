@@ -6,7 +6,7 @@ export const roundCoins=value=>Number(value.toFixed(1));
 export const coinRewardRatio=5/6;
 export const coinReward=amount=>roundCoins(amount*coinRewardRatio);
 export const validCoinAmount=value=>Number.isFinite(value)&&value>=0&&value<=coinLimit&&roundCoins(value)===value;
-export const formatCoins=value=>value.toLocaleString('en-US',{maximumFractionDigits:1});
+export {compactStat as formatCoins} from './display-numbers.js';
 
 export function changeCoins(wallet,amount){
  const before=wallet.coins;

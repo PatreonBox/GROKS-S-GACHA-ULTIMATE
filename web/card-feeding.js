@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {combatPower,statsFor} from './battle-engine.js';
 import {addCardXP,cardGrowth,feedXP,spareCopies} from './card-growth.js';
 import {spendCardSerials} from './card-serials.js';
@@ -114,7 +115,7 @@ export function applyFeeding(wallet,records,args,changes=new Map(),now=Date.now(
  const top=topFeedKey(plan);
  if(top&&confirmedTop!==top)throw Error('Review and confirm the cards from your top 15 before feeding.');
  if(plan.items.some(item=>item.valuable)&&confirmedWaste!==plan.wasted)
-  throw Error('Confirm this high-value feed with '+plan.wasted.toLocaleString('en-US')+' XP over the level cap.');
+  throw Error('Confirm this high-value feed with '+compactStat(plan.wasted)+' XP over the level cap.');
  for(const {id,count:used} of plan.items){
   const source=inventory.get(id);
   spendCardSerials(source,'standard',used);

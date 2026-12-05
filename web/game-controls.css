@@ -35,7 +35,7 @@ body :is(
  text-decoration: none;
 }
 
-:where(nav a, nav button, .tab, .feature-shortcut, .guide-primary, .merge-browse, .merge-history-link) {
+:where(nav a, nav button, .tab, .feature-shortcut, .guide-primary, .merge-browse, .merge-history-link, .qty-options button) {
  --gd-plate: var(--gd-blue);
 }
 :where(.arc-nav a, .progression-tabs a, .trade-settings-button, [data-trade-settings], .army-series-tabs button,
@@ -47,7 +47,7 @@ body :is(
  --gd-plate: var(--gd-teal);
  --gd-ink: #082a29; --gd-letter-shadow: 0 1px #83f6dc;
 }
-:where([data-tab="battle"], [data-battle-link="campaign"], .qty-options button) {
+:where([data-tab="battle"], [data-battle-link="campaign"]) {
  --gd-plate: var(--gd-orange);
  --gd-ink: #361b00; --gd-letter-shadow: 0 1px #ffe2ad;
 }
@@ -63,6 +63,8 @@ body :is(
  --gd-ink: #172500;
  --gd-letter-shadow: 0 1px #eeffb9;
 }
+.qty-options small { color: inherit; }
+.qty-options button:disabled,
 :is(button, a):is(:disabled, [aria-disabled="true"], [data-level-locked]) {
  --gd-plate: var(--gd-gray);
  --gd-face-tint: #b4b4ba;
@@ -307,20 +309,25 @@ body [data-afk-claim][hidden] { display: none; }
 
 body .banner-rotation { width: 36px; height: 36px; border: 0; background: transparent; box-shadow: none; }
 body .banner-rotation img { display: block; width: 100%; height: 100%; object-fit: contain; }
-/* The Menu and view sprites carry their own rims. */
-body .headwrap #mainMenuTab,
+/* The view sprites carry their own rims. */
 body .filters .layout .sheet-control {
  display: grid; place-items: center; padding: 0; border: 0; background: transparent;
  box-shadow: none; text-shadow: none;
 }
-@media (min-width: 600px) { .headwrap nav { grid-template-columns: 44px repeat(6,minmax(0,1fr)); } }
-body .headwrap #mainMenuTab {
- justify-self: center; align-self: center; width: 44px; height: 44px; min-height: 44px; max-width: 100%;
-}
-#mainMenuTab img, #listView img {
+#listView img {
  display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
 }
-#mainMenuTab:not([aria-current="page"]) img { filter: saturate(.6) brightness(.91); }
+body :is(.runner-buttons,.drill-actions,.mini-mode-grid) button.game-play-button {
+ display: inline-grid; place-items: center; flex: none;
+ width: clamp(46px, 5vw, 62px); height: clamp(46px, 5vw, 62px);
+ min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%;
+ background: transparent; box-shadow: none;
+}
+.game-play-button .gd-ui-icon { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.game-play-button:focus-visible { outline: 2px solid #94e6ff; outline-offset: 2px; }
+@media (max-height: 480px) {
+ body :is(.runner-buttons,.drill-actions) button.game-play-button { width: 44px; height: 44px; }
+}
 body .filters .layout { gap: 3px; padding: 0; border: 0; background: transparent; }
 body .filters .layout .sheet-control { width: 36px; height: 38px; border-radius: 50%; }
 body .filters #gridView i {
@@ -333,7 +340,7 @@ body .layout button[aria-pressed="false"] :is(img,i) { filter: grayscale(.88) br
  body .filters .layout .sheet-control { width: 31px; height: 37px; }
 }
 @media (forced-colors: active) {
- body .filters .layout [aria-pressed="true"], body .headwrap #mainMenuTab[aria-current] { outline: 2px solid Highlight; }
+ body .filters .layout [aria-pressed="true"] { outline: 2px solid Highlight; }
 }
 body :is(.bookmark,.detailactions [data-save],#copyId) img { width: 1.6em; height: 1.6em; object-fit: contain; flex: none; }
 body [data-remove] > img[src$="/trash.webp"] { width: 100%; height: 100%; max-width: 36px; max-height: 36px; object-fit: contain; }

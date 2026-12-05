@@ -91,14 +91,14 @@ export function playerBoard(spotlight,standings,localCover){
   const tabs=[['stats','Stats'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
    ...(showcases.bestCard?[['best-card','Best card']]:[])];
   const elo=stats.arena?.elo||0,rank=arenaRank(elo);
-  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+full(elo)+' Elo'],['Level',full(stats.level)],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
+  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+profileAmount(elo)+' Elo'],['Level',full(stats.level)],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
    ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',profileAmount(stats.coins)],['Gems',profileAmount(stats.gems)]];
   profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+esc(row.alias)+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span></div>'+
    (tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
-   '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+full(stats.unique)+' / '+full(stats.collectible)+
+   '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+profileAmount(stats.unique)+' / '+profileAmount(stats.collectible)+
    '</dd><progress aria-label="Card collection progress" value="'+stats.unique+'" max="'+(stats.collectible||1)+'"></progress></div>'+
    statItems.map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
    '<div data-profile-showcase hidden></div>';

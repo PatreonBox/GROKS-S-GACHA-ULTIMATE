@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {ico} from './icons.js';
 import {cardGrowth,xpAt} from './card-growth.js';
 import {allFeedLines,feedingOptions,feedPlanKey,feedWarningPercent,planFeeding,topFeedItems,topFeedKey} from './card-feeding.js';
@@ -7,7 +8,7 @@ import {statsFor} from './battle-engine.js';
 import {stat} from './card-economy.js';
 
 const pageSize=6;
-const number=value=>value.toLocaleString('en-US');
+const number=compactStat;
 const points=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
 const worth=value=>points.format(value/1000)+' pts';
 

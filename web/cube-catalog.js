@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {featureLevel} from './level-access.js';
 import {playerProgress} from './player-progression.js';
 
@@ -132,7 +133,7 @@ export function claimCube(wallet,id){
    throw Error('Reach Level '+kingdomLevel+' to unlock the Kingdom and earn Mana Orbs.');
   }
   const mana=wallet.kingdom?.mana||0;
-  if(mana<cube.price)throw Error('You need '+cube.price.toLocaleString('en-US')+' Mana Orbs for '+cube.name+'. Collect them from a Mana Forge in your Kingdom.');
+  if(mana<cube.price)throw Error('You need '+compactStat(cube.price)+' Mana Orbs for '+cube.name+'. Collect them from a Mana Forge in your Kingdom.');
   wallet.kingdom={...wallet.kingdom,mana:mana-cube.price};
   wallet.ownedCubes=[...(wallet.ownedCubes||[]),id];
  }

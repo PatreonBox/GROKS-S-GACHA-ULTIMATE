@@ -107,8 +107,8 @@ export const sectionGuides={
   ['Choose a course','Each course has its own cube, wave, or ship controls. Open How to Play in the game to review them.'],
   ['Play Normal or Endless','Clear Normal for the first-clear keys and extra starting charge in its arena. In Endless, stay alive to earn XP and up to 10 Demon Keys per six-hour window.']
  ]},
- 'daily-rewards':{title:'Daily rewards',art:'/assets/ui/daily-crown.webp',onDemand:true,steps:[
-  ['Claim a reward','Select the available day to collect its reward. The timer shows when you can claim again.'],
+ 'daily-rewards':{title:'Daily rewards',art:'/assets/ui/daily-reward.webp',onDemand:true,steps:[
+  ['Claim a reward','Use the claim button for today’s reward. The seven-day calendar tracks your claims, and the timer shows when the next reward unlocks.'],
   ['Finish an opening','If your reward includes a draw, finish flipping its cards to see what you collected.']
  ]},
  'progression':{title:'Progression',art:'/assets/ui/player-xp.webp',onDemand:true,steps:[

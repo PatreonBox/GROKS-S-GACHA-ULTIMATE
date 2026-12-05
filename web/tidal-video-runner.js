@@ -1,5 +1,5 @@
 import {musicVolume,onAudioLevels} from './audio-levels.js';
-import {ico} from './icons.js';
+import {ico,setGameAction} from './icons.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {bindRunnerControls} from './remix-controls.js';
@@ -73,7 +73,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   '<canvas width="'+tidalWidth+'" height="'+tidalHeight+'" tabindex="0" aria-label="Tidal Wave course. Use Space, mouse, or touch to tap the orbs. Hold to climb in wave form."></canvas>'+
   '<div class="runner-status"><span class="runner-attempt" data-size>CUBE</span><span class="runner-progress">0%</span></div></div></div>'+
   '<div class="runner-controls"><div class="runner-message" role="status"></div><button type="button" class="runner-touch game-touch" hidden>Hold to climb</button>'+
-  '<div class="runner-buttons"><button type="button" data-tidal-action>Start</button></div></div>';
+  '<div class="runner-buttons"><button type="button" data-tidal-action disabled>Loading…</button></div></div>';
  const video=dialog.querySelector('video'),canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:true});
  const output=dialog.querySelector('.runner-message'),readout=dialog.querySelector('.runner-progress'),size=dialog.querySelector('[data-size]');
  const action=dialog.querySelector('[data-tidal-action]'),audio=dialog.querySelector('[data-tidal-audio]');
@@ -127,7 +127,9 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   action.hidden=next==='running';
   updateControls();
   action.disabled=next==='loading'||next==='buffering';
-  action.innerHTML=action.disabled?'Loading…':next==='paused'?'Resume':next==='ready'?'Start':ico('retry')+' Retry';
+  if(action.disabled)setGameAction(action,'Loading…');
+  else if(next==='ready'||next==='paused')setGameAction(action,next==='paused'?'Resume':'Start','gamePlay');
+  else setGameAction(action,'Retry','retry');
   paint(performance.now(),Math.max(lastPaintedTime,run.tick*tidalStep));
  }
  function finish(result){

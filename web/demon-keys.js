@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {gemTenths} from './card-economy.js';
 import {campaignStages,stageCleared} from './campaign.js';
 
@@ -57,7 +58,7 @@ export function buyDemonKeys(wallet,args,now){
  if(quantity>remaining)throw Error(remaining?'You can buy '+remaining+' more Demon '+(remaining===1?'Key':'Keys')+' today.':
   'Today’s Demon Keys are sold out. Check the restock timer.');
  const gems=quantity*demonKeyPrice,cost=gemTenths(gems),balance=gemTenths(wallet.gems);
- if(cost>balance)throw Error('You need '+gems.toLocaleString('en-US')+' gems for these Demon Keys.');
+ if(cost>balance)throw Error('You need '+compactStat(gems)+' gems for these Demon Keys.');
  if(quantity>keyLimit-wallet.demonKeys)throw Error('Your Demon Key balance is full.');
  wallet.gems=(balance-cost)/10;
  rewardDemonKeys(wallet,quantity);

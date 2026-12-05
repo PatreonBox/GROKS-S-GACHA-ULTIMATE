@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {stat} from './card-economy.js';
@@ -12,7 +13,7 @@ import {
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const rateDisplay=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 const cursor=mineMachines[0].art;
-const number=n=>n.toLocaleString('en-US');
+const number=compactStat;
 const modes=[1,10,'max'];
 const modeTitle=mode=>mode==='max'?'Max':'×'+mode;
 const text=(element,value)=>{if(element.textContent!==value)element.textContent=value};
@@ -352,7 +353,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<div class="mine-income">'+coin+'<b data-rate>0</b><span>coins per second</span></div>'+
    '<div class="mine-readout"><strong id="mineBalance">…</strong><span>coins</span><b class="mine-passive" data-mine-income hidden></b></div>'+
    '<p>Tap the coin or put your machines to work. Production stores up to '+mineAwayLimit/3_600_000+' hours of earnings.</p>'+
-   '<div class="mine-links"><button class="outline" id="codeEntry">Enter code</button><button type="button" class="outline" data-tree-jump>'+ico('spark')+' Skill tree</button></div>'+
+   '<div class="mine-links"><button class="outline" id="codeEntry">Enter code</button><button type="button" class="outline" data-tree-jump>'+ico('skillTree')+' '+gdText('Skill tree')+'</button></div>'+
    '</div><div class="mine-scene"><div class="mine-rings"></div><div class="mine-platform"></div><div class="mine-cursors" data-cursors aria-hidden="true"></div>'+
    '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span><i class="mine-aim" aria-hidden="true" hidden></i></button>'+
    '<div class="mine-tap-effects" aria-hidden="true"></div><div class="mine-increment" data-mine-gain aria-hidden="true"></div>'+

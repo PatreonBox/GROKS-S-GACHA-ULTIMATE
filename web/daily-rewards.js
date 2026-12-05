@@ -1,6 +1,8 @@
+import {compactStat,exactAmount} from './display-numbers.js';
 import {formatCoins} from './coin-economy.js';
 import {gameCommand,gameRead,onOtherTab} from './game-client.js';
 import {ico} from './icons.js';
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {rewardOrigin} from './reward-flight.js';
 
@@ -14,7 +16,7 @@ const localTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digi
 
 function prize(kind,amount,label){
  return '<li class="daily-prize daily-prize-'+kind+'"><img src="'+art[kind]+'" alt=""><span><strong>'+
-  amount+'</strong><small>'+label+'</small></span></li>';
+  (typeof amount==='number'?compactStat(amount):amount)+'</strong><small>'+label+'</small></span></li>';
 }
 
 function prizes(day){
@@ -22,6 +24,20 @@ function prizes(day){
   day.coinPercent?prize('coins','+'+day.coinPercent+'%','of your coins'):
   prize('keys',day.keys,'Demon Keys')+prize('gems',day.gems,'Gems');
  return '<ul class="daily-prizes" aria-label="Rewards">'+items+'</ul>';
+}
+
+function weekProgress({claimed,total,current,next,status}){
+ const days=Array.from({length:total},(_,index)=>{
+  const day=index+1;
+  const stage=day<=claimed?'claimed':day===current?.day?'ready':day===next?.day?'next':'locked';
+  const mark={claimed:'check',ready:'down',next:'clock',locked:'lock'}[stage];
+  const label={claimed:'Claimed',ready:'Ready to claim',next:'Up next',locked:'Locked'}[stage];
+  return '<li class="daily-slot" data-stage="'+stage+'" aria-label="Day '+day+', '+label+'" title="Day '+day+' · '+label+'"'+
+   (status!=='complete'&&day===current?.day?' aria-current="step"':'')+'><span class="daily-slot-mark">'+ico(mark)+'</span>'+
+   '<span><span class="daily-day-word">Day </span>'+day+'</span></li>';
+ }).join('');
+ return '<div class="daily-week"><div class="daily-progress"><h2>Week progress</h2><b>'+claimed+' / '+total+' claimed</b></div>'+
+  '<ol class="daily-calendar" aria-label="Seven-day reward progress">'+days+'</ol></div>';
 }
 
 function countdown(ms){
@@ -49,29 +65,28 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
    if(restoreFocus)content.querySelector('button')?.focus({preventScroll:true});
    return;
   }
-  const {claimed,total,current,next,status,nextAt}=state;
-  const progress='<div class="daily-progress"><b>'+claimed+' / '+total+' claimed</b>'+
-   '<progress max="'+total+'" value="'+claimed+'" aria-label="Rewards claimed">'+claimed+' of '+total+'</progress></div>';
+  const {current,next,status,nextAt}=state;
+  const progress=weekProgress(state);
   if(status==='complete'){
-   content.innerHTML=progress+'<section class="daily-complete"><div class="daily-emblem">'+ico('check')+'</div>'+
-    '<h2 tabindex="-1">All seven rewards claimed</h2></section>'+
+   content.innerHTML=progress+'<section class="daily-complete"><span class="daily-finished-mark">'+ico('check')+'</span>'+
+    '<h2 tabindex="-1">'+gdText('All seven rewards claimed')+'</h2></section>'+
     '<p class="daily-feedback" role="status"></p>';
   }else{
    const ready=status==='ready',isClaimed=status==='claimed';
-   const mainAction=ready?'<button type="button" class="primary" data-daily-claim aria-label="'+(current.draws?'Claim and open pack':'Claim reward')+'">'+ico('claim')+
-    (current.draws?'<span>Open pack</span>':'')+'</button>':
+   const mainAction=ready?'<button type="button" class="primary" data-daily-claim'+(busy?' disabled':'')+'>'+
+    gdText(current.draws?'Claim and open pack':'Claim reward')+'</button>':
     '<span class="daily-claimed">'+ico('check')+' Claimed</span>';
    const timing=isClaimed?'<p class="daily-reset">'+ico('clock')+
     '<span>Next reward in <b role="timer" data-daily-countdown></b><small>Resets at '+localTime.format(nextAt)+'</small></span></p>':'';
-   const help=current.coinPercent?'<p class="daily-help">'+(isClaimed?'Received ':'Estimated ')+'<strong>+'+formatCoins(current.coins)+' coins</strong>'+
+   const help=current.coinPercent?'<p class="daily-help">'+(isClaimed?'Received ':'Estimated ')+'<strong title="+'+exactAmount(current.coins)+' coins">+'+formatCoins(current.coins)+' coins</strong>'+
      (isClaimed?'.':' at your current balance.')+'</p>':
     ready&&current.draws?'<p class="daily-help">Ten free draws using your current card unlocks and Luck.</p>':'';
-   content.innerHTML=progress+'<div class="daily-panels">'+
-    '<section class="daily-panel daily-current" aria-labelledby="dailyCurrentTitle"><header><h2 id="dailyCurrentTitle" tabindex="-1">Day '+current.day+'</h2>'+
-    (isClaimed?'':'<span class="daily-state">Available now</span>')+'</header>'+
-    prizes(current)+help+'<div class="daily-actions">'+mainAction+'</div>'+timing+'</section>'+
-    (next?'<section class="daily-panel daily-next" aria-labelledby="dailyNextTitle"><header><h2 id="dailyNextTitle">Day '+next.day+'</h2>'+
-     '<span class="daily-state">'+ico('lock')+' Up next</span></header>'+prizes(next)+'</section>':'')+'</div>'+
+   content.innerHTML=progress+'<div class="daily-reward-board">'+
+    '<section class="daily-panel daily-current" aria-labelledby="dailyCurrentTitle"><header><span class="daily-state">Today’s reward</span>'+
+    '<h2 id="dailyCurrentTitle" tabindex="-1">'+gdText('Day '+current.day,'gold')+'</h2></header>'+prizes(current)+'</section>'+
+    '<div class="daily-actions">'+mainAction+help+timing+'</div>'+
+    (next?'<section class="daily-panel daily-next" aria-labelledby="dailyNextTitle"><header><span class="daily-state">'+ico('lock')+' Up next</span>'+
+     '<h2 id="dailyNextTitle">'+gdText('Day '+next.day)+'</h2></header>'+prizes(next)+'</section>':'')+'</div>'+
     '<p class="daily-feedback" role="status"></p>';
   }
   const feedback=content.querySelector('.daily-feedback');

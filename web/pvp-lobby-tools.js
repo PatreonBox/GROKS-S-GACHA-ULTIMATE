@@ -7,7 +7,7 @@ import {statsFor} from './battle-engine.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {ico} from './icons.js';
 
-const number=new Intl.NumberFormat('en-US');
+import {compactStat,exactAmount} from './display-numbers.js';
 const percent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1});
 const pageSize=12;
 export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
@@ -31,26 +31,26 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
 
  async function openRanks(stats){
   const currentRank=arenaRank(stats.elo),champion=arenaRanks.at(-1);
-  const current=show('Ranks and Elo','<p class="pvp-dialog-intro">Champion starts at <strong>'+number.format(champion.start)+' Elo</strong>. The rating cap is <strong>'+number.format(eloCap)+' Elo</strong>.</p>'+
+  const current=show('Ranks and Elo','<p class="pvp-dialog-intro">Champion starts at <strong>'+compactStat(champion.start)+' Elo</strong>. The rating cap is <strong>'+compactStat(eloCap)+' Elo</strong>.</p>'+
    '<p data-rank-sample role="status">Loading ranked player distribution…</p>'+
    '<div class="pvp-rank-table"><table><thead><tr><th scope="col">Rank</th><th scope="col">Elo range</th><th scope="col">Players</th></tr></thead><tbody>'+
    arenaRanks.map((rank,i)=>{
     const high=arenaRanks[i+1]?arenaRanks[i+1].start-1:eloCap;
     return '<tr'+(rank===currentRank?' class="is-current" aria-current="true"':'')+
      (rank.division===1||rank.champion?' data-rank-family-start':'')+(rank.champion?' data-arena-champion':'')+'><th scope="row">'+trophyIcon(rank)+'<span>'+rank.name+'</span></th>'+
-     '<td>'+number.format(rank.start)+'–'+number.format(high)+'</td><td data-rank-start="'+rank.start+'"><span>—</span></td></tr>';
+     '<td>'+compactStat(rank.start)+'–'+compactStat(high)+'</td><td data-rank-start="'+rank.start+'"><span>—</span></td></tr>';
    }).join('')+'</tbody></table></div>');
   const sample=dialog.querySelector('[data-rank-sample]');
   try{
    const {total,counts}=await arenaRankDistribution();
    if(!current())return;
-   sample.textContent=total?number.format(total)+' ranked '+(total===1?'player has':'players have')+' completed placements.':'Rank distribution appears after the first player completes placements.';
+   sample.textContent=total?compactStat(total)+' ranked '+(total===1?'player has':'players have')+' completed placements.':'Rank distribution appears after the first player completes placements.';
    for(const cell of dialog.querySelectorAll('[data-rank-start]')){
     const count=counts[cell.dataset.rankStart]||0,share=total?count/total:0;
     cell.querySelector('span').textContent=total?(share>0&&share<.001?'<0.1%':percent.format(share)):'—';
     if(total){
      cell.style.setProperty('--rank-share',share*100+'%');
-     cell.title=number.format(count)+' of '+number.format(total);
+     cell.title=exactAmount(count)+' of '+exactAmount(total);
     }
    }
   }catch(error){

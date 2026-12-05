@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {bannerChestAsset} from './chest-motion.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
@@ -11,7 +12,7 @@ import {loadingMarkup} from './loading.js';
 import {gameRead} from './game-client.js';
 
 const dateFormat=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short'});
-const number=value=>value.toLocaleString('en-US');
+const number=compactStat;
 export const historyDate=time=>time?dateFormat.format(time):'Date unavailable';
 
 export function openingTitle(run){

@@ -83,7 +83,7 @@ const uiArt={
  tradeFind:'trade-players',tradeIncoming:'trade-incoming',tradeOutgoing:'trade-outgoing',market:'trade-market',
  achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
  volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',
- playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',settings:'settings'
+ playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
 };
 export function ico(k){
  if(k==='left'||k==='right'||k==='up'||k==='down')return '<img class="gd-ui-icon gd-arrow-'+k+'" src="/assets/ui/nav-arrow.webp" alt="" aria-hidden="true">';
@@ -93,4 +93,13 @@ export function ico(k){
  if(k==='star')return ratingIcon();
  if(k==='demonKey')return '<img class="demon-key-icon" src="/assets/ui/demon-key.svg" alt="" aria-hidden="true">';
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[k]||'')+'</svg>';
+}
+
+export function setGameAction(button,label,icon){
+ const play=icon==='gamePlay';
+ button.classList.toggle('game-play-button',play);
+ button.setAttribute('aria-label',label);
+ button.title=label;
+ button.textContent=play?'':label;
+ if(icon)button.insertAdjacentHTML('afterbegin',ico(icon)+(play?'':' '));
 }

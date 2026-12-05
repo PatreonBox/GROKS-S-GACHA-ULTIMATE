@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {
  achievementBoostLabels,achievementBoosts,achievementById,achievementChallenge,achievementCount,achievementMaterial,achievementProgress,achievements
@@ -11,7 +12,6 @@ import {mysteryCubeIcon} from './cube-appearance.js';
 import {gameRead} from './game-client.js';
 import {cubeRewardForAchievement,ownsCube} from './cube-catalog.js';
 
-const number=new Intl.NumberFormat('en-US');
 const percent=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const groups=[...new Set(achievements.map(item=>item.group))];
 const allStages=achievements.flatMap(item=>item.stages);
@@ -36,8 +36,9 @@ function difficulty(stage){
  const label=achievementChallenge(stage),face=difficultyFaces[label];
  return '<span class="achievement-difficulty" data-difficulty="'+face+'" title="Challenge difficulty" role="img" aria-label="'+label+' challenge"><img src="/assets/faces/'+face+'.webp" alt="">'+label+'</span>';
 }
+const compactPercent=n=>Math.abs(n)>=1000?compactStat(n):percent.format(n);
 function boostLabel({key,percent:amount}){
- return '+'+percent.format(amount)+'% '+achievementBoostLabels[key];
+ return '+'+compactPercent(amount)+'% '+achievementBoostLabels[key];
 }
 function cubeReward(cube,wallet){
  if(!cube)return '';
@@ -45,23 +46,23 @@ function cubeReward(cube,wallet){
  return '<span class="achievement-cube-reward">'+art+' <span>'+cube.name+'</span></span>';
 }
 function rewards(stage,wallet){
- return '<span class="achievement-rewards"><b>'+ico('playerXp')+' +'+number.format(stage.xp)+' XP</b><span>'+boostLabel(stage.boost)+'</span>'+
+ return '<span class="achievement-rewards"><b>'+ico('playerXp')+' +'+compactStat(stage.xp)+' XP</b><span>'+boostLabel(stage.boost)+'</span>'+
   keyReward(stage.keys)+gemReward(stage.gems)+cubeReward(cubeRewardForAchievement(stage.id),wallet)+'</span>';
 }
 function keyReward(keys){
- return keys?'<span class="achievement-keys">+'+number.format(keys)+' Demon '+(keys===1?'Key':'Keys')+'</span>':'';
+ return keys?'<span class="achievement-keys">+'+compactStat(keys)+' Demon '+(keys===1?'Key':'Keys')+'</span>':'';
 }
 function gemReward(gems){
- return gems?'<span class="achievement-gems"><img src="/assets/packs/gem.png" alt="">+'+number.format(gems)+' Gems</span>':'';
+ return gems?'<span class="achievement-gems"><img src="/assets/packs/gem.png" alt="">+'+compactStat(gems)+' Gems</span>':'';
 }
 function stageProgress(item,stage,count,earned){
  const value=isEarned(stage,earned)?stage.goal:Math.min(stage.goal,count);
  return '<div class="achievement-track"><progress max="'+stage.goal+'" value="'+value+'" aria-label="'+item.name+' stage '+stage.stage+' progress"></progress>'+
-  '<span>'+number.format(value)+' / '+number.format(stage.goal)+'</span></div>';
+  '<span>'+compactStat(value)+' / '+compactStat(stage.goal)+'</span></div>';
 }
 function communityCount(stats,stage){
  const owners=stats.earned[stage.id]||0,share=stats.players?owners/stats.players*100:0;
- return number.format(owners)+' '+(owners===1?'player':'players')+' · '+(share>0&&share<.01?'&lt;0.01':percent.format(share))+'%';
+ return compactStat(owners)+' '+(owners===1?'player':'players')+' · '+(share>0&&share<.01?'&lt;0.01':percent.format(share))+'%';
 }
 function achievementTile(item,stage,progress,wallet){
  const earned=wallet.achievements||{};
@@ -228,7 +229,7 @@ export function createProgression(root){
    sections.get(item.group).push({item,stage:stages.find(stage=>!isEarned(stage,earned))??stages.at(-1)});
   }
   const count=[...sections.values()].reduce((total,entries)=>total+entries.length,0);
-  const label=number.format(count)+' '+(count===1?'badge':'badges');
+  const label=compactStat(count)+' '+(count===1?'badge':'badges');
   if(result.textContent!==label)result.textContent=label;
   const prevFocus=board.contains(document.activeElement)?document.activeElement.dataset.achievementBadge:null;
   const html=count?[...sections].map(([group,entries])=>
@@ -250,13 +251,13 @@ export function createProgression(root){
   const xp=playerProgress(wallet.playerXp),future=nextUnlocks(xp.level);
   const recent=done.toSorted((a,b)=>earned[b.id]-earned[a.id]).slice(0,3);
   const boosts=achievementBoosts(wallet),boostIcons={mine:'coinMine',battle:'battle',mana:'manaOrbs'};
-  fill(rootPanel,'<div class="progression-overview"><section class="progression-player"><h2>'+ico('playerXp')+' Level '+number.format(xp.level)+'</h2>'+
-   '<progress max="'+xp.goal+'" value="'+xp.xp+'" aria-label="Experience toward next level"></progress><p>'+number.format(xp.xp)+' / '+number.format(xp.goal)+' XP to Level '+number.format(xp.level+1)+'</p>'+
+  fill(rootPanel,'<div class="progression-overview"><section class="progression-player"><h2>'+ico('playerXp')+' Level '+compactStat(xp.level)+'</h2>'+
+   '<progress max="'+xp.goal+'" value="'+xp.xp+'" aria-label="Experience toward next level"></progress><p>'+compactStat(xp.xp)+' / '+compactStat(xp.goal)+' XP to Level '+compactStat(xp.level+1)+'</p>'+
    '<p class="drop-access-note">'+dropAccessSummary(xp.level)+'</p>'+
-   '<dl><div><dt>Arena wins</dt><dd>'+number.format(progress.battle)+'</dd></div><div><dt>Army trilogies</dt><dd>'+number.format(progress.army)+'</dd></div>'+
-   '<div><dt>Training levels</dt><dd>'+number.format(progress.training)+'</dd></div></dl></section>'+
+   '<dl><div><dt>Arena wins</dt><dd>'+compactStat(progress.battle)+'</dd></div><div><dt>Army trilogies</dt><dd>'+compactStat(progress.army)+'</dd></div>'+
+   '<div><dt>Training levels</dt><dd>'+compactStat(progress.training)+'</dd></div></dl></section>'+
    '<section class="progression-boosts"><h2>'+gdText('Boosts')+'</h2><ul>'+Object.entries(achievementBoostLabels).map(([key,label])=>
-   '<li>'+ico(boostIcons[key]||'spark')+'<span>'+label+'</span><b>+'+percent.format(boosts[key]||0)+'%</b></li>').join('')+'</ul></section>'+
+   '<li>'+ico(boostIcons[key]||'spark')+'<span>'+label+'</span><b>+'+compactPercent(boosts[key]||0)+'%</b></li>').join('')+'</ul></section>'+
    '<section class="progression-unlocks"><h2>'+gdText('Upcoming unlocks')+'</h2>'+(future.length?'<ul>'+future.map(item=>'<li>'+unlockIcon(item)+'<div><b>'+item.name+'</b><small>'+item.detail+'</small></div><span>Level '+item.level+'</span></li>').join('')+'</ul>':'<p>All game features are unlocked.</p>')+'</section></div>'+
    '<section class="progression-recent"><div><h2>'+gdText('Recent badges')+'</h2><a class="outline" href="#progression/achievements">All badges</a></div>'+
    (recent.length?'<div class="progression-recent-grid">'+recent.map(stage=>{
@@ -307,7 +308,7 @@ export function setupAchievementBanners(sound,flights){
   const many=unlocked.length>1,label=many?unlocked.length+' achievement stages earned':item?'Achievement stage earned':'Achievement rewards';
   const showing=current={since:performance.now()};
   const boost=item?(many?'Permanent boosts earned':boostLabel(item.boost)):'';
-  const payout='<span class="achievement-rewards">'+(xp?'<b>'+ico('playerXp')+' +'+number.format(xp)+' XP</b>':'')+
+  const payout='<span class="achievement-rewards">'+(xp?'<b>'+ico('playerXp')+' +'+compactStat(xp)+' XP</b>':'')+
    (boost?'<span>'+boost+'</span>':'')+keyReward(keys)+gemReward(gems)+'</span>';
   const metal=item?materialFor(item,item):'Platinum';
   const medal=badge(item||{symbol:'demonKey'},metal,true);

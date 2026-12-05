@@ -1,21 +1,21 @@
+import {compactStat} from './display-numbers.js';
 import {computerCost,computerLimit} from './kingdom-computer.js';
-import {campfirePlan,forgeLimit,towerRequirements,buildingSpecs,forgePlan,forgeUpgrade,gemMine,housePlan} from './kingdom-rules.js';
+import {campfirePlan,forgeLimit,towerRequirements,buildingSpecs,forgePlan,forgeUpgrade,gemMine,houseExpansionError,housePlan} from './kingdom-rules.js';
 import {towerPlayerLevel} from './level-access.js';
 import {spikeKind,spikePlan,spikePrice} from './kingdom-defences.js';
 
 const need=(value,goal,unit)=>({value,goal,unit});
-const number=new Intl.NumberFormat('en-US');
 
 export function kingdomSuggestions(plot,coins,playerLevel,now){
  const {houses,forges,gemMines,defences,storage,tower,land,houseLots}=plot,rows=[];
  const budget=(price,mana)=>[
   ...(price?[need(coins,price,'coins')]:[]),...(mana?[need(plot.mana,mana,'Mana')]:[])
  ];
- function add(id,title,action,requirements=[],site=null){
-  const ready=!site&&requirements.every(step=>step.value>=step.goal);
+ function add(id,title,action,requirements=[],site=null,blocked=''){
+  const ready=!site&&!blocked&&requirements.every(step=>step.value>=step.goal);
   const progress=site?(now-site.startedAt)/Math.max(1,site.endsAt-site.startedAt):
    requirements.length?requirements.reduce((sum,step)=>sum+Math.min(1,step.value/step.goal),0)/requirements.length:1;
-  rows.push({id,title,action,requirements,site,ready,progress:Math.min(1,Math.max(0,progress))});
+  rows.push({id,title,action,requirements,site,blocked,ready,progress:Math.min(1,Math.max(0,progress))});
  }
  function build(kind,price,mana=0){
   const item=storage.find(item=>item.kind===kind||kind==='house'&&!item.kind);
@@ -47,9 +47,11 @@ export function kingdomSuggestions(plot,coins,playerLevel,now){
  const home=houses.find(item=>housePlan(item,now).construction)||houses.find(item=>housePlan(item,now).next);
  if(home){
   const {level,construction,next}=housePlan(home,now),target=level+1;
+  const blocked=home.computer?.construction?'Finish construction on the computer first.':
+   construction?'':houseExpansionError(plot,home,target);
   add('house:'+home.id+':'+target,'Upgrade GD House to Lv. '+target,{object:'house:'+home.id},[
    ...(next.towerLevel?[need(tower.level,next.towerLevel,'tower level')]:[]),...budget(next.coins,next.mana)
-  ],construction);
+  ],construction,blocked);
  }
  const forge=forges.find(item=>forgePlan(item,now).level===1);
  if(forge){
@@ -76,8 +78,9 @@ export function kingdomSuggestionStatus(row,now){
   const seconds=Math.max(0,Math.ceil((row.site.endsAt-now)/1000));
   return 'Under construction · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left';
  }
+ if(row.blocked)return row.blocked;
  const missing=row.requirements.filter(step=>step.value<step.goal);
- return missing.length?missing.map(step=>number.format(Math.floor(step.value))+' / '+number.format(step.goal)+' '+step.unit).join(' · '):
+ return missing.length?missing.map(step=>compactStat(Math.floor(step.value))+' / '+compactStat(step.goal)+' '+step.unit).join(' · '):
   row.requirements.length?'Ready · '+row.requirements.filter(step=>step.unit==='coins'||step.unit==='Mana')
-   .map(step=>number.format(step.goal)+' '+step.unit).join(' + '):'Ready to place';
+   .map(step=>compactStat(step.goal)+' '+step.unit).join(' + '):'Ready to place';
 }
