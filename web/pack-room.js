@@ -583,7 +583,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     ' · With boosts '+formatDrawOdds(drawChance.adjustedCardPercent):
     drawChance.groupLabel&&drawChance.rank?' · '+rarityLabel(drawChance)+' '+formatDrawOdds(drawChance.percent):''):'';
   const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+(baseValue?
-   '<span>Base <b>'+baseValue+'</b></span><span>With boosts <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
+   '<span>Base <b>'+baseValue+'</b></span><span>Boosted <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,Number.isInteger(drawChance?.drawIndex)?row[10]||0:undefined);
   const edition=serial||serials?.[shownFinish]?.[0];
   const cardLevel=edition&&!copies?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':
