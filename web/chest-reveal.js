@@ -1,7 +1,7 @@
 import {ico} from './icons.js';
 import {cardRarities} from './card-rarity.js';
 import {cardBackMark} from './pack-model.js';
-import {chestDropMotion,chestKeyColor,chestKeyMotion,chestTimeline,phaseProgress} from './chest-motion.js';
+import {bannerChestAsset,chestDropMotion,chestKeyColor,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity,phaseProgress} from './chest-motion.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 
 const trims={
@@ -19,10 +19,10 @@ let worldPromise;
 export function prepareChestReveal(tier){
  if(reducedMotion())return null;
  worldPromise??=import('/chest-reveal-world.js').catch(()=>{worldPromise=null;return null});
- if(tier!=='pro')return worldPromise;
+ if(!tier)return worldPromise;
  return worldPromise.then(async module=>{
   if(!module)return null;
-  try{await module.prepareProChestModel();return module}
+  try{await module.prepareChestModel(tier);return module}
   catch{return null}
  });
 }
@@ -42,14 +42,16 @@ function cardFlight(origin,slot,index){
   {offset:1,opacity:1,transform:pose(0,0,0,0,0,1)}
  ];
 }
-function sceneMarkup(config,step,total,bulkCount,hasOpenAll){
+function sceneMarkup(config,step,total,bulkCount,hasOpenAll,trapdoor){
  return '<div class="chest-stage" aria-hidden="true"><canvas></canvas><div class="chest-fallback">'+
-  '<div class="chest-fallback-glow"></div><div class="chest-fallback-box"><i></i><b></b>'+
+  '<div class="chest-fallback-glow"></div>'+
+  (trapdoor?'<div class="chest-trapdoor" data-trapdoor><i></i><i></i></div>':'')+
+  '<div class="chest-fallback-box">'+
   '<div class="chest-fallback-key"></div></div></div><div class="chest-shade"></div></div>'+
   '<header class="chest-head"><div><h2 id="chestRevealTitle">'+config.name+'</h2>'+
   (bulkCount>1?'<p>'+bulkCount+' chests opened together</p>':total>1?'<p>Draw '+step+' of '+total+'</p>':'')+
   '<p class="chest-graphics-note" role="status" hidden></p>'+
-  '</div><button class="chest-close" type="button" data-chest-close aria-label="Close chest opening">'+ico('x')+'</button></header>'+
+  '</div></header>'+
   '<section class="chest-content" hidden inert aria-label="Cards in this opening"><p class="chest-hint">Flip each card to reveal it</p>'+
   '<div class="chest-cards"></div><nav class="chest-pages" aria-label="Opening pages" hidden>'+
   '<button type="button" class="outline" data-chest-prev>Previous cards</button>'+
@@ -75,9 +77,10 @@ function cardMarkup({html,difficulty,rarity},i,up){
    '<div class="chest-card-front"'+(up?'':' inert aria-hidden="true"')+'>'+html+'</div></div></div>');
 }
 
-export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,onClose,onSkip,onOpenAll,onFlipAll,sound,toggleSound,observeArt,step=1,total=1,bulkCount=1,initialFlipped=[]}){
+export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,onSkip,onOpenAll,onFlipAll,sound,toggleSound,observeArt,step=1,total=1,bulkCount=1,initialFlipped=[],protectedDraws=false}){
  const config=trims[tier]||trims.standard,rarity=highestRarity(cards),timePlan=chestTimeline(rarity),still=reducedMotion();
  const bulk=bulkCount>1,finalHand=bulk||step>=total;
+ const protectedHand=protectedChestRarity(rarity),blockSkip=protectedHand||protectedDraws;
  const dialog=document.createElement('dialog'),prior=document.activeElement;
  dialog.className='chest-reveal';dialog.dataset.tier=tier;dialog.dataset.rarity=rarity;
  dialog.dataset.phase='cinematic';
@@ -85,11 +88,12 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  dialog.style.setProperty('--chest-accent',config.accent);
  dialog.style.setProperty('--chest-key-metal',chestKeyColor(tier,rarity));
  dialog.setAttribute('aria-labelledby','chestRevealTitle');
- dialog.innerHTML=sceneMarkup(config,step,total,bulkCount,Boolean(onOpenAll));
+ dialog.style.setProperty('--chest-sprite','url("'+bannerChestAsset(tier,'opening')+'")');
+ dialog.innerHTML=sceneMarkup(config,step,total,bulkCount,Boolean(onOpenAll),Boolean(timePlan.descent)&&!still);
  const get=selector=>dialog.querySelector(selector);
- const canvas=get('canvas'),closeButton=get('[data-chest-close]'),skipButton=get('[data-chest-skip]');
+ const canvas=get('canvas'),skipButton=get('[data-chest-skip]'),trapdoor=get('.chest-trapdoor');
  const graphicsNotice=get('.chest-graphics-note');
- const fallbackBox=get('.chest-fallback-box'),fallbackLid=fallbackBox.querySelector('i');
+ const fallbackBox=get('.chest-fallback-box');
  const fallbackKey=get('.chest-fallback-key'),fallbackGlow=get('.chest-fallback-glow');
  const mute=get('[data-chest-mute]'),next=get('[data-chest-next]'),content=get('.chest-content'),live=get('.chest-live'),count=get('.chest-count');
  const openAll=get('[data-chest-open-all]'),flipAll=get('[data-chest-flip-all]');
@@ -144,7 +148,6 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   if(prior?.isConnected&&!document.querySelector('dialog[open]'))prior.focus({preventScroll:true});
   resolve();
  }
- function abandon(){if(closed||submitting)return;close();onClose?.()}
  function setMute(){
   mute.setAttribute('aria-pressed',String(sound.enabled));
   mute.setAttribute('aria-label','Pack audio');
@@ -157,18 +160,18 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   dialog.toggleAttribute('data-complete',finished);
   count.textContent=flipped.size+' / '+cards.length+' revealed';
   count.hidden=!ready||finished;
-  mute.hidden=finished;skipButton.hidden=finished||bulk&&complete;
+  mute.hidden=finished;skipButton.hidden=blockSkip||finished||bulk&&complete;
   next.hidden=!ready;
   next.textContent=finished?'Click anywhere to continue':bulk?'See pull results':'Continue';
   for(const button of buttons)button.disabled=!ready||flipped.has(Number(button.dataset.chestCard))||flipping||submitting;
-  if(openAll)openAll.disabled=flipping||submitting;
-  flipAll.hidden=!ready||complete;
+  if(openAll)openAll.disabled=flipping||submitting||protectedHand&&!ready;
+  flipAll.hidden=!ready||!cards.some((item,i)=>!flipped.has(i)&&!protectedChestRarity(item.rarity?.id));
   flipAll.disabled=flipping||submitting;
   pages.hidden=!ready||pageCount<2;
   previousPage.disabled=flipping||submitting||page===0;
   nextPage.disabled=flipping||submitting||page+1===pageCount;
   next.disabled=!complete||submitting;
-  skipButton.disabled=submitting||flipping;closeButton.disabled=submitting;
+  skipButton.disabled=blockSkip||submitting||flipping;
   get('.chest-hint').textContent=complete?(finished?'':'All cards revealed'):'Flip each card to reveal it';
  }
  function renderPage(){
@@ -194,7 +197,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   dialog.dataset.phase='cards';content.hidden=false;content.inert=false;
   status();
   live.textContent=cards.length+' face-down cards ready to flip.';
-  if(document.activeElement===closeButton||dialog.contains(document.activeElement)&&!document.activeElement.matches('[data-chest-mute], [data-chest-skip]')){
+  if(dialog.contains(document.activeElement)&&!document.activeElement.matches('[data-chest-mute], [data-chest-skip]')){
    (buttons.find(button=>!button.disabled)||next).focus({preventScroll:true});
   }
  }
@@ -228,15 +231,17 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  function drawFallback(time){
   const {fall,bump,impact,secondImpact,lid}=chestDropMotion(time,timePlan);
   const {flight,arc,seat,turn,color,withdraw,opacity}=chestKeyMotion(time,timePlan);
-  const descent=timePlan.descent;
-  const sinking=descent&&time<descent,depth=sinking?phaseProgress(time,0,descent):0;
-  const height=sinking?11*depth:-56*(1-fall**2)-3.4*bump;
-  fallbackBox.style.opacity=sinking?String(.60*(1-depth)):String(phaseProgress(fall,0,.26));
-  fallbackBox.style.transform=`perspective(650px) translateY(${height}vh) rotateX(${11+3*bump}deg) rotateZ(${12*(1-fall)+2.3*bump}deg) scaleY(${1-.055*impact-.024*secondImpact})`;
-  if(tier==='pro'){
-   const pose=Math.round(Math.min(1,lid)*8);
-   fallbackBox.style.backgroundPosition=(pose%3)*50+'% '+Math.floor(pose/3)*50+'%';
-  }else fallbackLid.style.transform=`rotateX(${-96*lid-3*impact}deg)`;
+  const trap=chestTrapdoorMotion(time,timePlan);
+  const height=timePlan.descent?54*(trap.depth-trap.follow):-56*(1-fall**2)-3.4*bump;
+  fallbackBox.style.opacity=timePlan.descent?'1':String(phaseProgress(fall,0,.26));
+  fallbackBox.style.transform=`perspective(650px) translateY(${height}vh) rotateX(${11+3*bump}deg) rotateZ(${timePlan.descent?2.3*bump:12*(1-fall)+2.3*bump}deg) scaleY(${1-.055*impact-.024*secondImpact})`;
+  const pose=Math.round(Math.min(1,lid)*8);
+  fallbackBox.style.backgroundPosition=(pose%3)*50+'% '+Math.floor(pose/3)*50+'%';
+  if(trapdoor){
+   trapdoor.style.setProperty('--hatch-angle',trap.opening*93+'deg');
+   trapdoor.style.transform=`perspective(420px) translateY(${trap.follow*69}vh) rotateX(49deg)`;
+   trapdoor.style.opacity=String(1-trap.follow);
+  }
   fallbackGlow.style.opacity=String(.44+.44*lid+.10*impact);
   fallbackGlow.style.transform=`translateY(${22-15*lid}%) scale(${1+.58*lid},${.54+.26*lid})`;
   fallbackKey.style.opacity=String(opacity);
@@ -291,24 +296,27 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
    if(!frame)frame=requestAnimationFrame(draw);
   }
  }
- closeButton.onclick=abandon;
- skipButton.onclick=()=>submit(onSkip);
+ skipButton.onclick=()=>{if(!blockSkip)submit(onSkip)};
  next.onclick=()=>submit(advance);
- if(openAll)openAll.onclick=()=>submit(onOpenAll);
+ if(openAll)openAll.onclick=()=>{if(!openAll.disabled)submit(onOpenAll)};
  previousPage.onclick=()=>navigate(-1);
  nextPage.onclick=()=>navigate(1);
  flipAll.onclick=()=>{
   if(flipping||submitting||dialog.dataset.phase!=='cards')return;
   const revealed=[];
   for(const i of cards.keys()){
-   if(flipped.has(i))continue;
+   if(flipped.has(i)||protectedChestRarity(cards[i].rarity?.id))continue;
    flipped.add(i);revealed.push(i);
   }
   if(!revealed.length)return;
-  for(const slot of slots)if(!slot.hasAttribute('data-flipped'))revealFront(slot);
+  for(const slot of slots){
+   const index=Number(slot.querySelector('[data-chest-card]').dataset.chestCard);
+   if(flipped.has(index)&&!slot.hasAttribute('data-flipped'))revealFront(slot);
+  }
   if(onFlipAll)onFlipAll(revealed);else playCue('sweep',.64);
   status();
-  live.textContent=cards.length+' cards revealed.';next.focus({preventScroll:true});
+  live.textContent=flipped.size+' / '+cards.length+' cards revealed.';
+  (buttons.find(button=>!button.disabled)||[next,previousPage,nextPage].find(button=>!button.disabled))?.focus({preventScroll:true});
  };
  mute.onclick=()=>{
   if(toggleSound)toggleSound();else sound.toggle();
@@ -322,8 +330,8 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  };
  canvas.addEventListener('webglcontextlost',lostContext);
  canvas.addEventListener('webglcontextrestored',restoredContext);
- dialog.addEventListener('cancel',event=>{event.preventDefault();abandon()});
- dialog.addEventListener('close',abandon);
+ dialog.addEventListener('cancel',event=>event.preventDefault());
+ dialog.addEventListener('close',close);
  dialog.addEventListener('click',event=>{
   const button=event.target.closest('[data-chest-card]');
   if(button){flipOne(button);return}
@@ -339,7 +347,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  function flipOne(button){
   const i=Number(button.dataset.chestCard);
   if(closed||dialog.dataset.phase!=='cards'||flipping||submitting||flipped.has(i))return;
-  const card=button.closest('.chest-card'),item=cards[i],cinematic=Boolean(shouldPlayCutscene?.(i));
+  const card=button.closest('.chest-card'),item=cards[i],cinematic=protectedChestRarity(item.rarity?.id)||Boolean(shouldPlayCutscene?.(i));
   flipping=true;status();playCue('sweep',.64);
   if(cinematic&&!still)card.dataset.charging='';
   else if(!cinematic)card.dataset.flipped='';
@@ -359,7 +367,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
    }
   },still?0:cinematic?430:285);
  }
- document.body.append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
+ document.body.append(dialog);dialog.showModal();mute.focus({preventScroll:true});
  setMute();sound.unlock?.();sound.prepareChestEffects?.(rarity);
  renderPage();
  observeArt?.(dialog);
@@ -392,7 +400,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   if(!world){drawFallback(0);showFallback(pending?'loading':'software');}
   if(document.hidden)pausedAt=start;
   else wake();
-  if(rarity==='impossible')playRarity();
+  if(timePlan.descent)playRarity();
  }
  // Start on schedule while shaders load. A later GPU frame joins the same opening timeline.
  schedule(()=>startScene(null,true),sceneLoadLimit);

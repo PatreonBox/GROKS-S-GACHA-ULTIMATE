@@ -30,8 +30,7 @@ export function dailyRewardView(wallet,now=Date.now()){
  const {claimed,day,claimedToday}=progress(wallet,now),total=rewards.length;
  const complete=claimed===total,currentDay=claimedToday?claimed:claimed+1;
  const reward=rewards[currentDay-1];
- const pending=wallet.pending?(wallet.pending.dailyRewardDay?'daily':'other'):null;
- const status=complete?'complete':claimedToday?'claimed':reward.draws&&pending?'finish-opening':'ready';
+ const status=complete?'complete':claimedToday?'claimed':'ready';
  const nextAt=claimedToday&&!complete?(day+1)*demonKeyRestockMs:null;
  const current=complete?null:{day:currentDay,...reward};
  const next=complete||currentDay===total?null:{day:currentDay+1,...rewards[currentDay]};
@@ -39,7 +38,7 @@ export function dailyRewardView(wallet,now=Date.now()){
   const balance=roundCoins(Math.min(coinLimit,wallet.coins+mineEarnings(wallet,now).coins));
   current.coins=claimedToday?wallet.dailyRewards.coins:coinBonus(balance,current.coinPercent);
  }
- return {now,claimed,total,current,next,status,nextAt,pending};
+ return {now,claimed,total,current,next,status,nextAt};
 }
 
 export async function prepareDailyReward(args,getPool){
@@ -47,11 +46,10 @@ export async function prepareDailyReward(args,getPool){
  const reward=Number.isSafeInteger(day)&&day>=1?rewards[day-1]:null;
  if(!reward||Object.keys(args).length!==1)throw Error('Choose an available daily reward.');
  const opening=reward.draws?await prepareDemonPull({banner:'pro'},getPool):null;
- return {cards:Boolean(opening),opensChests:Boolean(opening),apply(wallet,records,changes,now,_online,mintSerial){
+ return {cards:Boolean(opening),apply(wallet,records,changes,now,_online,mintSerial){
   const {claimed,day:today,claimedToday}=progress(wallet,now);
   if(day!==claimed+1)throw Error('Check the current day in Daily Rewards.');
   if(claimedToday)throw Error('Your next reward unlocks at the daily reset.');
-  if(opening&&wallet.pending)throw Error('Finish your current opening first.');
   initDemonKeys(wallet);
   settleMine(wallet,now);
   const result={day};

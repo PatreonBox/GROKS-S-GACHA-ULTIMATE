@@ -5,7 +5,7 @@ import {lockAttributes,lockBadge,unlockIcon} from './level-lock.js';
 const modes={
  battle:{...features.arena},
  campaign:{name:'Campaign',href:'#battle',icon:'crown'},
- pvp:{...features.pvp,icon:'guard'},
+ pvp:{...features.pvp},
  training:{...features.training,notice:newAreas.training},
  arcade:{...features.arcade,notice:newAreas.remix},
  army:{...features.army,icon:'badgeFormation'}

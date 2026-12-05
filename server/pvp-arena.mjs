@@ -75,9 +75,11 @@ const ownedCards=async(db,id,inventory)=>new Map((await inventory(db,id))
 const arenaUnlockXp=playerXpAtLevel(features.pvp.level);
 const eligible=wallet=>wallet.playerXp>=arenaUnlockXp;
 const eligibleSql='COALESCE(json_extract(p.wallet,\'$.playerXp\'),0)>=?';
+const freeCombatSql=`COALESCE(json_extract(p.wallet,'$.battle.status'),'')<>'active'
+ AND json_extract(p.wallet,'$.armyRun.id') IS NULL`;
 const searchingSql=`q.queued_at IS NOT NULL AND q.seen_at>=? AND q.match_id IS NULL
  AND json_extract(q.deck,'$[0].statsVersion')=${duelStatsVersion}
- AND p.banned_at IS NULL AND ${eligibleSql}`;
+ AND p.banned_at IS NULL AND ${eligibleSql} AND ${freeCombatSql}`;
 function requireArena(wallet){
  if(!eligible(wallet))reject(features.pvp.name+' unlocks at Level '+features.pvp.level+'.',403);
 }
@@ -153,7 +155,7 @@ async function openMatch(db,a,b,sideB,now){
  state.placementSeats=[a.placements<placementCount,b?.placements<placementCount];
  state.tiebreak=1-first;
  const available=b?searchingSql+' AND q.queued_at=?':
-  `q.match_id IS NULL AND q.queued_at IS NULL AND q.placements<? AND p.banned_at IS NULL AND ${eligibleSql}`;
+  `q.match_id IS NULL AND q.queued_at IS NULL AND q.placements<? AND p.banned_at IS NULL AND ${eligibleSql} AND ${freeCombatSql}`;
  const guard=`EXISTS(SELECT 1 FROM game_pvp_players q JOIN game_profiles p USING(player_id)
   WHERE q.player_id=? AND q.deck=? AND q.squad IS ? AND q.elo=? AND ${available})`;
  const participant=row=>[row.player_id,row.deck,row.squad,row.elo,...(b?[now-staleMs,arenaUnlockXp,row.queued_at]:[placementCount,arenaUnlockXp])];
@@ -249,18 +251,21 @@ export async function pvpArena(db,record,body,services,watch){
  const practice=command==='practice';
  if(practice&&row.queued_at!==null)reject('Cancel the live search before starting practice.',409);
  if((command==='join'||practice)&&!row.match_id&&row.queued_at===null){
+  if(wallet.battle?.status==='active'||wallet.armyRun)reject('Retreat or finish your active battle first.',409);
   if(practice&&row.placements>=placementCount)reject('Practice placements are already complete.',409);
   const deck=await deckFor(db,record,row,services);
   const account=await one(db,"SELECT username FROM game_discord_profiles WHERE 'discord:'||discord_id=?",record.owner);
   const alias=account?.username||(await one(db,'SELECT alias FROM game_scores WHERE player_id=?',id))?.alias||'Player '+id.slice(-4);
   const queued=await db.prepare(`UPDATE game_pvp_players SET deck=?,strength=?,alias=?,seen_at=?,queued_at=?
-   WHERE player_id=? AND match_id IS NULL AND queued_at IS NULL AND squad IS ?`)
+   WHERE player_id=? AND match_id IS NULL AND queued_at IS NULL AND squad IS ?
+   AND EXISTS(SELECT 1 FROM game_profiles p WHERE p.player_id=game_pvp_players.player_id AND ${freeCombatSql})`)
    .bind(JSON.stringify(deck),squadStrength(deck),alias,now,practice?null:now,id,row.squad).run();
   if(!queued.meta.changes)reject('Your arena setup changed. Try joining again.',409);
   row=await player(db,id);
   if(practice&&!row.match_id){
    const rival=await practiceRival(JSON.parse(row.deck),services.getPool,row.placements);
-   await openMatch(db,row,null,{...rival,elo:row.elo+15+row.placements*15},now);
+   const opened=await openMatch(db,row,null,{...rival,elo:row.elo+15+row.placements*15},now);
+   if(!opened&&(await player(db,id)).match_id===null)reject('Your arena setup changed. Try starting a match again.',409);
   }
  }
  if(command==='leave')await db.prepare('UPDATE game_pvp_players SET queued_at=NULL WHERE player_id=? AND match_id IS NULL').bind(id).run();

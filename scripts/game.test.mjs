@@ -148,19 +148,44 @@ test('pack purchase commits the debit, cards, and receipt together',async()=>{
  const f=fixture(),session=await f.open(),id=crypto.randomUUID();
  const requests=await Promise.all([f.command(session,'pack.buy',{packId:'common',quantity:1},id),
   f.command(session,'pack.buy',{packId:'common',quantity:1},id)]);
- const pulls=await Promise.all(requests.map(async res=>{assert.equal(res.status,200);return (await res.json()).wallet.pending;}));
- assert.equal(pulls[0].id,pulls[1].id);
+ const pulls=await Promise.all(requests.map(async res=>{assert.equal(res.status,200);return (await res.json()).opening;}));
+ assert.deepEqual(pulls[0],pulls[1]);
+ assert.equal(pulls[0].opened,pulls[0].quantity);
  const paid=await f.wallet(session);
  assert.equal(paid.coins,135);
- assert.equal(paid.demonKeys,starterDemonKeys);
+ assert.equal(paid.pending,null);
+ assert.equal(paid.lastPull.id,pulls[0].id);
+ assert.equal(nonAchievementXp(paid),5);
+ assert.equal(paid.demonKeys,starterDemonKeys+(paid.achievementKeysPaid||0));
  const {cards}=await (await f.call('/api/game?view=cards',session)).json();
  assert.equal(cards.reduce((sum,entry)=>sum+entry.copies,0),4);
- assert.equal((await f.command(session,'pack.buy',{packId:'common',quantity:1})).status,400);
  assert.equal((await f.command(session,'pack.advance',{id:pulls[0].id,opened:1})).status,200);
  const complete=await f.wallet(session);
- assert.equal(complete.pending,null);
- assert.equal(complete.demonKeys,starterDemonKeys+(paid.demonKeysToClaim||0));
+ assert.equal(complete.lastPull.id,pulls[0].id);
+ assert.equal(complete.playerXp,paid.playerXp);
  assert.equal(complete.demonKeysToClaim,undefined);
+});
+
+test('a paid draw keeps its original receipt after another purchase and a delayed retry',async t=>{
+ const now=Date.now();
+ t.mock.timers.enable({apis:['Date'],now});
+ const f=fixture(),player=await f.open(),requestId=crypto.randomUUID();
+ const args={packId:'common',quantity:1};
+ const purchase=await f.command(player,'pack.buy',args,requestId);
+ assert.equal(purchase.status,200);
+ const {opening:original}=await purchase.json();
+ t.mock.timers.setTime(now+3*24*3600_000);
+ const successor=(await f.command(player,'pack.buy',args).then(r=>r.json())).opening;
+ assert.notEqual(successor.id,original.id);
+ const before=await f.wallet(player);
+ const replay=await f.command(player,'pack.buy',args,requestId);
+ assert.equal(replay.status,200);
+ const {opening,wallet}=await replay.json();
+ assert.deepEqual(opening,original);
+ assert.equal(wallet.lastPull.id,successor.id);
+ assert.equal(wallet.coins,before.coins);
+ assert.equal(wallet.playerXp,before.playerXp);
+ assert.equal((await f.command(player,'pack.buy',{...args,quantity:2},requestId)).status,409);
 });
 
 test('Gacha activity reports fresh cards, unclaimed gems, and eligible merges',async()=>{
@@ -192,11 +217,9 @@ test('Gacha history saves completed openings once, paginates equal timestamps an
  assert.deepEqual(await first(),{entries:[],next:null});
  assert.equal((await list('',{})).status,401);
  const bought=await f.command(player,'pack.buy',{packId:'common',quantity:2});
- const pending=(await bought.json()).wallet.pending;
- assert.ok(pending);
- assert.deepEqual((await first()).entries,[]);
- assert.equal((await f.command(player,'pack.advance',{id:pending.id,opened:1})).status,200);
- assert.deepEqual((await first()).entries,[]);
+ const {opening:pending,wallet:paid}=await bought.json();
+ assert.equal(paid.pending,null);
+ assert.equal((await first()).entries[0].id,pending.id);
  const request=crypto.randomUUID();
  const finished=await Promise.all([request,request,crypto.randomUUID()].map(key=>
   f.command(player,'pack.advance',{id:pending.id,opened:2},key)));
@@ -214,7 +237,7 @@ test('Gacha history saves completed openings once, paginates equal timestamps an
 
  f.store(player.id,w=>{w.playerXp=playerXpAt(20);w.demonKeys=20;
   w.demonBanner.pity={special:{legendary:98,mythic:203}};});
- const demon=(await (await f.command(player,'demon.pull',{banner:'special',quantity:1})).json()).wallet.pending;
+ const demon=(await (await f.command(player,'demon.pull',{banner:'special',quantity:1})).json()).opening;
  assert.deepEqual(demon.guarantees,[{draw:0,tier:'ancient'}]);
  assert.equal((await f.command(player,'pack.advance',{id:demon.id,opened:1})).status,200);
  const [banner]=(await first('&source=banners')).entries;
@@ -300,8 +323,7 @@ test('merge history commits the confirmed pairs and finishes once and separates 
  assert.equal((await list()).entries.length,2);
  const gacha=async()=>(await (await f.call('/api/game?view=gacha-history',player)).json())['gacha-history'];
  assert.deepEqual((await gacha()).entries,[]);
- const opened=(await (await f.command(player,'pack.buy',{packId:'common',quantity:1})).json()).wallet.pending;
- await f.command(player,'pack.advance',{id:opened.id,opened:1});
+ const opened=(await (await f.command(player,'pack.buy',{packId:'common',quantity:1})).json()).opening;
  assert.equal((await gacha()).entries[0].id,opened.id);
  assert.equal((await list()).entries.length,2);
  const save=f.sqlite.prepare('INSERT INTO game_merge_history(player_id,merge_id,merged_at,receipt,group_count) VALUES(?,?,?,?,0)');
@@ -1161,8 +1183,9 @@ test('player level starts at zero and pack experience credits each opening once'
  assert.equal(playerProgress(120).total,120);
  assert.equal((await f.wallet(player)).playerXp,0);
  const bought=await f.command(player,'pack.buy',{packId:'common',quantity:10}).then(r=>r.json());
- assert.equal(nonAchievementXp(bought.wallet),0);
- const id=bought.wallet.pending.id;
+ assert.equal(nonAchievementXp(bought.wallet),50);
+ assert.equal(bought.wallet.pending,null);
+ const id=bought.opening.id;
  for(const opened of [1,1,3,2,10,10])assert.equal((await f.command(player,'pack.advance',{id,opened})).status,200);
  const wallet=await f.wallet(player);
  assert.equal(nonAchievementXp(wallet),50);
@@ -1174,10 +1197,9 @@ test('player level starts at zero and pack experience credits each opening once'
  for(const [packId,xp] of [['mythic',10],['godly',15]]){
   const purchase=await f.command(player,'pack.buy',{packId,quantity:2});
   assert.equal(purchase.status,200,await purchase.clone().text());
-  const {wallet:next}=await purchase.json();
-  const finish=await f.command(player,'pack.advance',{id:next.pending.id,opened:2});
-  assert.equal(finish.status,200);
-  assert.equal((await finish.json()).wallet.lastPull.playerXpEarned,xp*2);
+  const {wallet:next,opening}=await purchase.json();
+  assert.equal(next.pending,null);
+  assert.equal(opening.playerXpEarned,xp*2);
  }
 });
 
@@ -1191,36 +1213,31 @@ test('pack XP shares a rolling 50-opening cap without stopping card pulls',async
   assert.equal(response.status,200);
   return (await response.json()).wallet;
  };
- const buy=async(packId,quantity)=>(await command('pack.buy',{packId,quantity})).pending.id;
- const open=(id,opened,requestId)=>command('pack.advance',{id,opened},requestId);
+ const buy=(packId,quantity)=>command('pack.buy',{packId,quantity});
  const common=await buy('common',10);
- assert.equal(nonAchievementXp(await open(common,4)),baseXp+20);
+ assert.equal(nonAchievementXp(common),baseXp+50);
  t.mock.timers.setTime(start+20*minute);
- assert.equal(nonAchievementXp(await open(common,10)),baseXp+50);
- const rare=(await command('demon.pull',{banner:'standard',quantity:50})).pending.id,retry=crypto.randomUUID();
- const [credited,replayed]=await Promise.all([open(rare,50,retry),open(rare,50,retry)]);
- for(const wallet of [credited,replayed]){
-  assert.equal(nonAchievementXp(wallet),baseXp+250);
-  assert.equal(wallet.lastPull.playerXpEarned,200);
-  assert.equal(wallet.lastPull.playerXpCappedPacks,10);
-  assert.deepEqual(packXpAllowance(wallet),{remaining:0,nextAt:start+60*minute});
- }
- assert.equal(nonAchievementXp(await open(rare,50)),baseXp+250);
+ const rare=await command('demon.pull',{banner:'standard',quantity:50});
+ assert.equal(rare.pending,null);
+ assert.equal(nonAchievementXp(rare),baseXp+250);
+ assert.equal(rare.lastPull.playerXpEarned,200);
+ assert.equal(rare.lastPull.playerXpCappedPacks,10);
+ assert.deepEqual(packXpAllowance(rare),{remaining:0,nextAt:start+60*minute});
  const house=await command('kingdom.house',{x:-7.54,z:7.22,rotation:1});
  assert.equal(nonAchievementXp(house),baseXp+305);
 
  t.mock.timers.setTime(start+60*minute-1);
- const capped=await open(await buy('common',1),1);
+ const capped=await buy('common',1);
  assert.equal(nonAchievementXp(capped),baseXp+305);
  assert.equal(capped.lastPull.playerXpCappedPacks,1);
  assert.equal(capped.lastPull.rows.length,4);
  t.mock.timers.setTime(start+60*minute);
- assert.deepEqual(packXpAllowance(await f.wallet(player)),{remaining:4,nextAt:start+80*minute});
- const mixed=await open(await buy('uncommon',10),10);
- assert.equal(nonAchievementXp(mixed),baseXp+325);
- assert.equal(mixed.lastPull.playerXpCappedPacks,6);
+ assert.deepEqual(packXpAllowance(await f.wallet(player)),{remaining:10,nextAt:start+80*minute});
+ const mixed=await buy('uncommon',10);
+ assert.equal(nonAchievementXp(mixed),baseXp+355);
+ assert.equal(mixed.lastPull.playerXpCappedPacks||0,0);
  t.mock.timers.setTime(start+80*minute);
- assert.equal(packXpAllowance(await f.wallet(player)).remaining,46);
+ assert.equal(packXpAllowance(await f.wallet(player)).remaining,40);
 });
 
 test('power rankings backfill distinct owned cards and sort by trained card stats',async()=>{
@@ -1742,7 +1759,8 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
  f.store(player.id,w=>{w.coins=20000;w.playerXp=playerXpAt(2)});
  assert.equal((await command('pack.buy',{packId:'rare',quantity:1})).status,200);
  const ready=await f.wallet(player);
- assert.equal((await command('pack.advance',{id:ready.pending.id,opened:1})).status,200);
+ assert.equal(ready.lastPull.playerXpEarned,5);
+ assert.equal(ready.pending,null);
  assert.deepEqual([2,4,5,7,8,10,14,20,30],[packLevels.rare,featureLevel('arcade'),featureLevel('merge'),featureLevel('bulk'),featureLevel('kingdom'),featureLevel('upgrades'),packLevels.legendary,packLevels.mythic,packLevels.godly]);
  assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Hard Demon','Kingdom','Arena','PVP Arena','Army mode','Cube shop','Epic pack']);
  assert.deepEqual([levelCue(1,2),levelCue(1,3),levelCue(4,5),levelCue(3,6),levelCue(9,11)],
@@ -2166,9 +2184,17 @@ test('Army trilogy rivals follow the stage and stay unique regardless of the dep
  f.addCards(player.id,[easy[0],extremes[0]]);
  const args={map:apocalyptic.map,chapter:0,tier:10,seriesKey:apocalyptic.key,encounterVersion:armyEncounterVersion};
  const fresh=await f.command(player,'army.begin',{...args,ids:[easy[0][0]]});
+ assert.equal(fresh.status,200);
+ const {result:run,wallet}=await fresh.json();
+ assert.equal(wallet.activeArmyRunId,run.id);
+ assert.deepEqual((await f.call('/api/game?view=army-run',player).then(r=>r.json()))['army-run'],run);
+ assert.equal((await f.command(player,'army.begin',{...args,ids:[extremes[0][0]]})).status,400);
+ const retreat=await f.command(player,'army.finish',{id:run.id,frames:0,withdrawn:true});
+ assert.equal(retreat.status,200);
+ assert.equal((await retreat.json()).wallet.activeArmyRunId,null);
  const strong=await f.command(player,'army.begin',{...args,ids:[extremes[0][0]]});
- assert.equal(fresh.status,200);assert.equal(strong.status,200);
- assert.deepEqual((await fresh.json()).result.rivals,(await strong.json()).result.rivals);
+ assert.equal(strong.status,200);
+ assert.deepEqual(run.rivals,(await strong.json()).result.rivals);
 });
 
 test('Army preview and issued units use card-sheet HP, attack, levels and drills on both sides',async()=>{
@@ -3115,30 +3141,34 @@ test('New badge tracks have distinct art and count only actual multi-mode progre
 });
 
 test('Legacy revealed Banner draws backfill once and only newly opened guarantees count',async()=>{
- const f=fixture(),player=await f.open();
+ const f=fixture(),player=await f.open(),id=crypto.randomUUID(),requestId=crypto.randomUUID();
+ const row=(await pool('Easy'))[0];
+ f.addCards(player.id,[row]);
  f.store(player.id,w=>{
-  w.achievementProgress={version:2};
+  w.achievementProgress={version:2};w.playerXp=5;
   w.lastPull={id:'old-banner',banner:'standard',opened:1,guarantees:[{draw:0,tier:'legendary'}]};
-  w.pending={id:'active-banner',banner:'special',packId:'mythic',quantity:3,opened:1,
+  w.pending={id,banner:'special',packId:'mythic',quantity:3,opened:1,playerXpEarned:5,rows:Array(15).fill(row),
    guarantees:[{draw:0,tier:'mythic'},{draw:2,tier:'legendary'}]};
  });
- const seeded=await f.wallet(player);
- assert.equal(seeded.demonKeys,starterDemonKeys);
- assert.equal(seeded.achievementProgress.bannerGuarantees,2);
- assert.equal(achievementProgress(seeded).bannerVariety,2);
- assert.ok(seeded.achievements['pity-insurance:1']);
- assert.ok(seeded.achievements['banner-passport:1']);
- const request=crypto.randomUUID(),args={id:'active-banner',opened:3};
- const completions=await Promise.all([f.command(player,'pack.advance',args,request),f.command(player,'pack.advance',args,request)]);
- for(const response of completions){
-  assert.equal(response.status,200);
-  const {wallet}=await response.json();
+ const {cards:before}=await f.call('/api/game?view=cards',player).then(r=>r.json());
+ const [first,second]=await Promise.all([f.wallet(player),f.wallet(player)]);
+ for(const wallet of [first,second,await f.wallet(player)]){
+  assert.equal(wallet.pending,null);
+  assert.equal(wallet.lastPull.opened,3);
+  assert.equal(wallet.lastPull.playerXpEarned,15);
+  assert.equal(nonAchievementXp(wallet),15);
   assert.equal(wallet.achievementProgress.specialChests,3);
   assert.equal(wallet.achievementProgress.bannerGuarantees,3);
-  assert.equal(wallet.demonKeys,starterDemonKeys+seeded.demonKeysToClaim);
-  assert.equal(wallet.demonKeysToClaim,undefined);
+  assert.equal(achievementProgress(wallet).bannerVariety,2);
+  assert.ok(wallet.achievements['pity-insurance:1']);
+  assert.ok(wallet.achievements['banner-passport:1']);
+  assert.equal(wallet.demonKeys,starterDemonKeys+wallet.achievementKeysPaid);
  }
- assert.equal((await f.wallet(player)).achievementProgress.bannerGuarantees,3);
+ assert.equal((await f.command(player,'pack.advance',{id,opened:3},requestId)).status,200);
+ const {cards:after}=await f.call('/api/game?view=cards',player).then(r=>r.json());
+ assert.deepEqual(after,before);
+ const {'gacha-history':{entries}}=await f.call('/api/game?view=gacha-history',player).then(r=>r.json());
+ assert.deepEqual(entries.map(e=>e.id),[id]);
 });
 
 test('Achievement rewards backfill once across concurrent reads and reject client-supplied progress',async()=>{
@@ -3338,28 +3368,25 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  t.mock.timers.setTime(first.nextAt+5*dayMs);
  assert.deepEqual((await read(a)).next,{day:5,coinPercent:30});
  const purchase=await f.command(a,'pack.buy',{packId:'common',quantity:1}).then(r=>r.json());
- assert.equal((await read(a)).status,'finish-opening');
- assert.equal((await claim(4)).status,400);
- assert.equal((await f.command(a,'pack.advance',{id:purchase.wallet.pending.id,opened:1})).status,200);
+ assert.equal(purchase.wallet.pending,null);
+ assert.equal((await read(a)).status,'ready');
  const beforePro=await f.wallet(a);
  assert.ok(playerProgress(beforePro.playerXp).level<demonBanners.pro.level);
- const opening=await Promise.all([claim(4),claim(4)]);
- assert.deepEqual(opening.map(response=>response.status).sort(),[200,400]);
- const {wallet,result}=await opening.find(response=>response.ok).json();
+ const claims=await Promise.all([claim(4),claim(4)]);
+ assert.deepEqual(claims.map(response=>response.status).sort(),[200,400]);
+ const {wallet,result,opening}=await claims.find(response=>response.ok).json();
  assert.deepEqual(result,{day:4,draws:10});
- const pending=wallet.pending;
- assert.equal(pending.banner,'pro');
- assert.equal(pending.quantity,10);
- assert.equal(pending.keyCost,0);
- assert.equal(pending.rows.length,50);
- assert.equal(wallet.demonKeys,beforePro.demonKeys);
- assert.equal((await read(a)).pending,'daily');
- const opened=await f.command(a,'pack.advance',{id:pending.id,opened:10}).then(r=>r.json());
- assert.equal(opened.wallet.pending,null);
- assert.equal(opened.wallet.lastPull.id,pending.id);
- assert.equal(opened.wallet.lastPull.playerXpEarned,10*demonBanners.pro.xp);
+ assert.equal(opening.banner,'pro');
+ assert.equal(opening.quantity,10);
+ assert.equal(opening.keyCost,0);
+ assert.equal(opening.rows.length,50);
+ assert.equal(wallet.demonKeys,beforePro.demonKeys+(wallet.achievementKeysPaid||0)-(beforePro.achievementKeysPaid||0));
+ assert.equal(wallet.pending,null);
+ assert.equal(wallet.lastPull.id,opening.id);
+ assert.equal(opening.playerXpEarned,10*demonBanners.pro.xp);
+ assert.equal((await read(a)).status,'claimed');
  const dailyHistory=await (await f.call('/api/game?view=gacha-history&source=daily',a)).json();
- assert.deepEqual(dailyHistory['gacha-history'].entries.map(entry=>[entry.id,entry.dailyRewardDay,entry.quantity,entry.keyCost]),[[pending.id,4,10,0]]);
+ assert.deepEqual(dailyHistory['gacha-history'].entries.map(entry=>[entry.id,entry.dailyRewardDay,entry.quantity,entry.keyCost]),[[opening.id,4,10,0]]);
 
  t.mock.timers.setTime(first.nextAt+6*dayMs);
  f.store(a.id,w=>{w.coins=1500;});
@@ -3414,9 +3441,10 @@ test('Open Max unlocks at level 7 for both packs and partial Demon Key draws',as
   setLevel(7);
   const response=await f.command(player,action,args);
   assert.equal(response.status,200);
-  const {wallet}=await response.json();
-  assert.equal(wallet.pending.quantity,count);
-  assert.equal((await f.command(player,'pack.advance',{id:wallet.pending.id,opened:count})).status,200);
+  const {wallet,opening}=await response.json();
+  assert.equal(wallet.pending,null);
+  assert.equal(opening.quantity,count);
+  assert.equal(opening.opened,count);
  }
 });
 
@@ -3464,49 +3492,35 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
  assert.equal((await specialPull(1)).status,400);
  for(const [quantity,keys,draws] of [[1,3,1],[10,21,10],[50,101,50],['max',25,12]]){
   f.store(specialPlayer.id,w=>{w.pending=null;w.demonKeys=keys;});
+  const priorKeys=(await f.wallet(specialPlayer)).achievementKeysPaid||0;
   const response=await specialPull(quantity);
   assert.equal(response.status,200);
   const {wallet:after}=await response.json();
-  assert.equal(after.pending.quantity,draws);
-  assert.equal(after.pending.keyCost,2*draws);
-  assert.equal(after.demonKeys,1);
+  assert.equal(after.pending,null);
+  assert.equal(after.lastPull.quantity,draws);
+  assert.equal(after.lastPull.keyCost,2*draws);
+  assert.equal(after.demonKeys,1+(after.achievementKeysPaid||0)-priorKeys);
  }
  f.store(player.id,w=>{w.playerXp=playerXpAt(20);w.demonKeys=64;w.demonBanner.pity={standard:{legendary:40,mythic:50}};});
  const request=crypto.randomUUID();
  const paid=await Promise.all([pull('pro','max',request),pull('pro','max',request)]);
  const results=await Promise.all(paid.map(response=>response.json()));
- assert.equal(results[0].wallet.pending.id,results[1].wallet.pending.id);
- for(const {wallet:after} of results){
-  assert.equal(after.pending.banner,'pro');
-  assert.equal(after.pending.quantity,12);
-  assert.equal(after.pending.keyCost,60);
-  assert.equal(after.pending.rows.length,60);
-  assert.equal(after.demonKeys,4);
-  assert.equal(after.demonKeysToClaim,Object.keys(after.achievementRewards||{}).reduce((sum,id)=>sum+achievementById(id).keys,0));
+ assert.deepEqual(results[0].opening,results[1].opening);
+ const cubeReward=cubeRewardForAchievement('opened-packs:1');
+ for(const {wallet:after,opening} of results){
+  assert.equal(after.pending,null);
+  assert.equal(opening.banner,'pro');
+  assert.equal(opening.quantity,12);
+  assert.equal(opening.keyCost,60);
+  assert.equal(opening.rows.length,60);
+  assert.equal(opening.playerXpEarned,60);
+  assert.equal(after.demonKeys,4+after.achievementKeysPaid);
+  assert.equal(after.demonKeysToClaim,undefined);
   assert.deepEqual(bannerPity(after,'standard'),{legendary:40,mythic:50});
- }
- assert.equal((await pull('standard',1)).status,400);
- assert.equal((await f.command(player,'demon.keys.claim')).status,400);
- const openRequest=crypto.randomUUID(),openArgs={id:results[0].wallet.pending.id,opened:12};
- const completions=await Promise.all([f.command(player,'pack.advance',openArgs,openRequest),f.command(player,'pack.advance',openArgs,openRequest)]);
- const prior=results[0].wallet,openingStage='opened-packs:1',cubeReward=cubeRewardForAchievement(openingStage);
- const cubesAfter=cubeCatalog.filter(cube=>cube.id===cubeReward.id||ownsCube(prior,cube.id)).length;
- const wardrobeKeys=achievements.find(item=>item.stat==='cubes').stages
-  .filter(stage=>stage.goal<=cubesAfter&&!Object.hasOwn(prior.achievementRewards,stage.id))
-  .reduce((sum,stage)=>sum+stage.keys,0);
- const earnedKeys=prior.demonKeysToClaim+achievementById(openingStage).keys+wardrobeKeys;
- for(const response of completions){
-  assert.equal(response.status,200);
-  const {wallet}=await response.json();
-  assert(ownsCube(wallet,cubeReward.id));
-  assert.equal(wallet.demonKeys,4+earnedKeys);
-  assert.equal(wallet.achievementKeysPaid,earnedKeys);
-  assert.equal(wallet.demonKeysToClaim,undefined);
+  assert(ownsCube(after,cubeReward.id));
  }
  const saved=await f.wallet(player);
- assert.equal(saved.lastPull.playerXpEarned,60);
- assert.equal(saved.pending,null);
- assert.equal(saved.demonKeys,4+earnedKeys);
+ assert.equal(saved.lastPull.id,results[0].opening.id);
  assert.equal((await f.command(player,'demon.keys.claim')).status,400);
 });
 
@@ -3530,9 +3544,6 @@ test('99 shared packs refill in one online minute or ten offline minutes without
  const balance=10_000_000;
  f.store(player.id,w=>{w.coins=balance;w.playerXp=playerXpAt(featureLevel('bulk'));});
  const buy=(packId,quantity)=>f.command(player,'pack.buy',{packId,quantity,presence:tab});
- async function open(w){
-  assert.equal((await f.command(player,'pack.advance',{id:w.pending.id,opened:w.pending.quantity})).status,200);
- }
  async function presence(tab,visible,elapsed){
   t.mock.timers.setTime(start+elapsed);
   assert.equal((await f.call('/api/game?view=pack-presence',{...player,body:{tab,visible}})).status,200);
@@ -3541,15 +3552,15 @@ test('99 shared packs refill in one online minute or ten offline minutes without
  assert.equal(packStockLimit,99);
  assert.equal((await buy('common',100)).status,400);
  const first=(await (await buy('common',25)).json()).wallet;
- assert.equal(first.pending.quantity,25);assert.equal(first.packStock.quantity,74);
+ assert.equal(first.lastPull.quantity,25);assert.equal(first.packStock.quantity,74);
  assert.equal(first.coins,balance-25*common.price);
- await open(first);
+ assert.equal(first.pending,null);
  assert.equal((await buy('uncommon',75)).status,400);
  const second=(await (await buy('uncommon','max')).json()).wallet;
- assert.equal(second.pending.quantity,74);assert.equal(second.pending.rows.length,296);
+ assert.equal(second.lastPull.quantity,74);assert.equal(second.lastPull.rows.length,296);
  assert.equal(second.coins,first.coins-74*uncommon.price);
  assert.equal(second.packStock.quantity,0);
- await open(second);
+ assert.equal(second.pending,null);
  assert.equal((await f.wallet(player)).lastPull.playerXpCappedPacks,49);
  assert.equal(packAvailability(await f.wallet(another),start).quantity,99);
  await presence(tab,true,25_000);
@@ -3567,8 +3578,8 @@ test('99 shared packs refill in one online minute or ten offline minutes without
  t.mock.timers.setTime(start+100*offlinePackRestockMs);
  assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:99,nextAt:0});
  const full=(await (await buy('common',99)).json()).wallet;
- assert.equal(full.pending.quantity,99);
- await open(full);
+ assert.equal(full.lastPull.quantity,99);
+ assert.equal(full.pending,null);
  // A previously paid opening still accepts the old quantity at its final step.
  const oldCard=(await pool('Auto'))[0],oldId=crypto.randomUUID();
  f.store(player.id,w=>{w.pending={id:oldId,packId:'common',packOddsVersion:4,quantity:100,opened:99,rows:Array(500).fill(oldCard)};});
@@ -3725,10 +3736,11 @@ test('Owner-only Gacha testing saves the chosen card and finish through the regu
   const payload={banner,levelId,finish},request=crypto.randomUUID();
   const response=await f.command(owner,'admin.gacha.open',payload,request);
   assert.equal(response.status,200);
-  const {wallet:{pending:pull,demonKeys,demonBanner}}=await response.json();
+  const {wallet:{pending,demonKeys,demonBanner,achievementKeysPaid},opening:pull}=await response.json();
+  assert.equal(pending,null);
   assert.equal(pull.banner,banner);
   assert.equal(pull.adminTest,true);
-  assert.equal(pull.opened,0);
+  assert.equal(pull.opened,1);
   assert.equal(pull.keyCost,0);
   assert.equal(pull.rows.length,5);
   assert.deepEqual(pull.rows[0],chosen);
@@ -3736,12 +3748,11 @@ test('Owner-only Gacha testing saves the chosen card and finish through the regu
   assert.ok(pull.drawPercents[0]>0&&pull.drawPercents[0]<.021);
   assert.equal(pull.holos.includes(0),finish==='holo');
   assert.equal(pull.antimatters.includes(0),finish==='antimatter');
-  assert.equal(demonKeys,before.demonKeys);
+  assert.equal(demonKeys,before.demonKeys+(achievementKeysPaid||0)-(before.achievementKeysPaid||0));
   assert.deepEqual(demonBanner.pity,pity);
-  assert.equal((await f.wallet(owner)).pending.id,pull.id);
-  assert.equal((await f.command(owner,'admin.gacha.open',payload)).status,400);
+  assert.equal((await f.wallet(owner)).lastPull.id,pull.id);
   const duplicate=await (await f.command(owner,'admin.gacha.open',payload,request)).json();
-  assert.equal(duplicate.wallet.pending.id,pull.id);
+  assert.equal(duplicate.opening.id,pull.id);
   const {cards}=await (await f.call('/api/game?view=cards',owner)).json();
   const card=cards.find(item=>item.id===levelId);
   assert.deepEqual([card.copies,card.holoCopies,card.antimatterCopies],[i+1,Number(i>0),Number(i>1)]);
@@ -3761,7 +3772,7 @@ test('Owner-only Gacha testing saves the chosen card and finish through the regu
  // The ordinary endpoint cannot set a result, even for the test owner.
  const paid=await regular.command(member,'demon.pull',{banner:'standard',quantity:1,levelId,finish:'antimatter'});
  assert.equal(paid.status,200);
- const {wallet:{pending:regularPull}}=await paid.json();
+ const {opening:regularPull}=await paid.json();
  assert.ok(regularPull.rows.every(row=>row[0]!==levelId));
  assert.equal(regularPull.adminTest,undefined);
  assert.deepEqual(regularPull.antimatters,[]);
@@ -3780,13 +3791,13 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  const responses=await Promise.all([f.command(a,'pack.buy',action,requestId),f.command(b,'pack.buy',action)]);
  assert(responses.every(r=>r.status===200));
  const [first,second]=await Promise.all(responses.map(r=>r.json()));
- const {pending}=first.wallet,levelId=pending.rows[0][0];
+ const {opening:pending}=first,levelId=pending.rows[0][0];
  assert.equal(cardRarity(pending.rows[0]).id,'apex');
- assert(pending.rows.every(row=>row[0]===levelId)&&second.wallet.pending.rows.every(row=>row[0]===levelId));
- const all=[...Object.values(pending.serials),...Object.values(second.wallet.pending.serials)].sort((x,y)=>x-y);
+ assert(pending.rows.every(row=>row[0]===levelId)&&second.opening.rows.every(row=>row[0]===levelId));
+ const all=[...Object.values(pending.serials),...Object.values(second.opening.serials)].sort((x,y)=>x-y);
  assert.deepEqual(all,[1,2,3,4,5,6,7,8]);
  const retry=await (await f.command(a,'pack.buy',action,requestId)).json();
- assert.deepEqual(retry.wallet.pending.serials,pending.serials);
+ assert.deepEqual(retry.opening.serials,pending.serials);
  const {cards}=await (await f.call('/api/game?view=cards',a)).json();
  assert.deepEqual(cards[0].serials.holo,Object.values(pending.serials));
  assert.equal(f.sqlite.prepare('SELECT last_number FROM game_card_editions WHERE level_id=? AND finish=?').get(levelId,'holo').last_number,8);
@@ -3807,7 +3818,7 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  coinRolls=0;
  const ownerPull=await admin.command(owner,'pack.buy',action);
  assert.equal(ownerPull.status,200);
- assert.equal((await ownerPull.json()).wallet.pending.serials,undefined);
+ assert.equal((await ownerPull.json()).opening.serials,undefined);
  assert.equal(admin.sqlite.prepare('SELECT COUNT(*) AS n FROM game_card_editions').get().n,0);
 });
 
@@ -4018,6 +4029,26 @@ test('population trophies follow both tables and Elo starts and caps at the spec
  const close=ratingChange(800,800,true,.55,false),decisive=ratingChange(800,800,true,.93,false);
  assert.ok(decisive.delta>close.delta);
  assert.equal(ratingChange(14999,15000,true,1,false).after,15000);assert.equal(ratingChange(0,0,false,0,false).after,0);
+});
+
+test('a player cannot replace a live PvP or Army battle from another mode',async()=>{
+ const f=fixture(),p=await f.open('encounter-resume-guard');
+ const ids=(await pool('Easy')).slice(0,4).map(row=>row[0]);
+ f.addCards(p.id,(await pool('Easy')).slice(0,4));
+ f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
+ const arena=body=>f.call('/api/pvp',{...p,body});
+ const match=await arena({action:'practice'}).then(r=>r.json());
+ assert.equal(match.status,'battle');
+ assert.equal((await f.command(p,'arena.begin',{ids,tier:1})).status,409);
+ const args={map:'harbor',chapter:0,tier:1,ids,encounterVersion:armyEncounterVersion};
+ assert.equal((await f.command(p,'army.begin',args)).status,409);
+ const {id,revision}=match.match;
+ assert.equal((await arena({action:'forfeit',match:id,revision})).status,200);
+ assert.equal((await arena({action:'dismiss',match:id})).status,200);
+ const run=await f.command(p,'army.begin',args);
+ assert.equal(run.status,200);
+ assert.equal((await arena({action:'practice'})).status,409);
+ assert.equal((await f.command(p,'arena.begin',{ids,tier:1})).status,400);
 });
 
 test('two independent authenticated players complete placements and play a live rated match through the API',async()=>{

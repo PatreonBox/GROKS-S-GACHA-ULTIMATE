@@ -1,3 +1,11 @@
+const chestFiles={standard:'iron-chest',special:'guardian-chest',pro:'pro-chest'};
+const protectedRarities=new Set(['secret','divine','apex','impossible']);
+export const protectedChestRarity=rarity=>protectedRarities.has(rarity);
+export function bannerChestAsset(tier,pose){
+ const file=chestFiles[tier]||chestFiles.standard;
+ return '/assets/models/'+file+(pose?'-'+pose+'.webp':'.json');
+}
+
 const pacing={mythic:.92,ancient:.96,exotic:1.02,celestial:1.10,secret:1.13,divine:1.14,apex:1.19};
 const bannerMetal={standard:'#69d9fb',special:'#f4c46d',pro:'#a8e971'};
 const rarityMetal={
@@ -15,7 +23,7 @@ export function chestKeyColor(tier,rarity){
 
 export function chestTimeline(rarity){
  const scale=pacing[rarity]||1;
- const descent=rarity==='impossible'?1.17:0;
+ const descent=protectedChestRarity(rarity)?1.17:0;
  const landing=descent+1.06*scale;
  // The landing clip has a second impact for the settling bounce.
  const rebound=landing+.34;
@@ -27,6 +35,13 @@ export function chestTimeline(rarity){
  const openStart=turnEnd+.13*scale;
  const open=openStart+.58*scale;
  return {descent,landing,rebound,keyStart,align,latch,turnStart,turnEnd,openStart,open};
+}
+
+export function chestTrapdoorMotion(time,{descent,landing}){
+ if(!descent)return {opening:0,depth:0,follow:0};
+ const opening=ease(phaseProgress(time,.10,.48));
+ const depth=phaseProgress(time,.48,landing)**1.65;
+ return {opening,depth,follow:ease(phaseProgress(depth,.16,.97))};
 }
 
 export function chestDropMotion(time,{descent,landing,rebound,openStart,open}){

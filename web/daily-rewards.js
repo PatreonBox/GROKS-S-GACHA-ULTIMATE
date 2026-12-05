@@ -32,14 +32,14 @@ function countdown(ms){
 export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
  const content=root.querySelector('[data-daily-content]'),entryStatus=entry.querySelector('[data-daily-menu-status]');
  let screen=null,state,receivedAt,nextCheck,interval,version=0,busy=false,notice='',readError=false;
- const resumePro='<button type="button" class="outline" data-daily-resume>'+ico('pack')+' Resume Pro chests</button>';
+ let visit=0;
+ window.addEventListener('pagehide',()=>{visit++});
  const retry='<button type="button" class="outline" data-daily-retry>Try again</button>';
 
  function render(){
   if(screen==='menu'){
    entry.dataset.ready=String(state?.status==='ready');
-   entryStatus.textContent=state?.pending==='daily'?'Pro chests ready':
-    state?.status==='ready'?'Ready to claim':state?.status==='complete'?'Completed':'View rewards';
+   entryStatus.textContent=state?.status==='ready'?'Ready to claim':state?.status==='complete'?'Completed':'View rewards';
    return;
   }
   if(screen!=='rewards')return;
@@ -49,29 +49,27 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
    if(restoreFocus)content.querySelector('button')?.focus({preventScroll:true});
    return;
   }
-  const {claimed,total,current,next,status,nextAt,pending}=state;
+  const {claimed,total,current,next,status,nextAt}=state;
   const progress='<div class="daily-progress"><b>'+claimed+' / '+total+' claimed</b>'+
    '<progress max="'+total+'" value="'+claimed+'" aria-label="Rewards claimed">'+claimed+' of '+total+'</progress></div>';
   if(status==='complete'){
    content.innerHTML=progress+'<section class="daily-complete"><div class="daily-emblem">'+ico('check')+'</div>'+
-    '<h2 tabindex="-1">All seven rewards claimed</h2>'+(pending==='daily'?resumePro:'')+'</section>'+
+    '<h2 tabindex="-1">All seven rewards claimed</h2></section>'+
     '<p class="daily-feedback" role="status"></p>';
   }else{
    const ready=status==='ready',isClaimed=status==='claimed';
    const mainAction=ready?'<button type="button" class="primary" data-daily-claim>'+
     (current.draws?ico('pack')+'Claim and open':'Claim reward')+'</button>':
-    status==='finish-opening'?'<button type="button" class="primary" data-daily-resume>'+ico('pack')+' Resume current opening</button>':
     '<span class="daily-claimed">'+ico('check')+' Claimed</span>';
    const timing=isClaimed?'<p class="daily-reset">'+ico('clock')+
     '<span>Next reward in <b role="timer" data-daily-countdown></b><small>Resets at '+localTime.format(nextAt)+'</small></span></p>':'';
-   const help=status==='finish-opening'?'<p class="daily-help">Finish your current opening to collect these Pro draws.</p>':
-    current.coinPercent?'<p class="daily-help">'+(isClaimed?'Received ':'Estimated ')+'<strong>+'+formatCoins(current.coins)+' coins</strong>'+
+   const help=current.coinPercent?'<p class="daily-help">'+(isClaimed?'Received ':'Estimated ')+'<strong>+'+formatCoins(current.coins)+' coins</strong>'+
      (isClaimed?'.':' at your current balance.')+'</p>':
     ready&&current.draws?'<p class="daily-help">Ten free draws using your current card unlocks and Luck.</p>':'';
    content.innerHTML=progress+'<div class="daily-panels">'+
     '<section class="daily-panel daily-current" aria-labelledby="dailyCurrentTitle"><header><h2 id="dailyCurrentTitle" tabindex="-1">Day '+current.day+'</h2>'+
-    (isClaimed?'':'<span class="daily-state">'+(status==='finish-opening'?'Opening in progress':'Available now')+'</span>')+'</header>'+
-    prizes(current)+help+'<div class="daily-actions">'+mainAction+(pending==='daily'?resumePro:'')+'</div>'+timing+'</section>'+
+    (isClaimed?'':'<span class="daily-state">Available now</span>')+'</header>'+
+    prizes(current)+help+'<div class="daily-actions">'+mainAction+'</div>'+timing+'</section>'+
     (next?'<section class="daily-panel daily-next" aria-labelledby="dailyNextTitle"><header><h2 id="dailyNextTitle">Day '+next.day+'</h2>'+
      '<span class="daily-state">'+ico('lock')+' Up next</span></header>'+prizes(next)+'</section>':'')+'</div>'+
     '<p class="daily-feedback" role="status"></p>';
@@ -103,27 +101,21 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
  }
 
  root.addEventListener('click',async event=>{
-  const button=event.target.closest('[data-daily-claim],[data-daily-resume],[data-daily-retry]');
+  const button=event.target.closest('[data-daily-claim],[data-daily-retry]');
   if(!button||busy)return;
   if(button.hasAttribute('data-daily-retry')){notice='';await refresh();return;}
-  const claiming=button.hasAttribute('data-daily-claim');
-  if(claiming&&state?.status!=='ready')return;
+  if(state?.status!=='ready')return;
+  const hostVersion=visit;
   busy=true;button.disabled=true;notice='';
   try{
-   if(claiming){
-    const origin=rewardOrigin(button);
-    const {wallet,result}=await gameCommand('daily.reward.claim',{day:state.current.day},'daily-reward');
-    const gains={coins:result.coins,gems:result.gems,demonKeys:result.keys};
-    const tickets=Object.entries(gains).filter(([,amount])=>amount>0).map(([kind,amount])=>rewards.reserve(kind,amount));
-    applyWallet(wallet);
-    for(const ticket of tickets)rewards.launch(ticket,origin);
-    notice='Day '+result.day+' claimed.';
-    if(screen==='rewards'&&result.draws&&wallet.pending?.dailyRewardDay===result.day)openPull(wallet.pending);
-   }else{
-    const wallet=await gameRead('wallet');
-    applyWallet(wallet);
-    if(screen==='rewards'&&wallet.pending)openPull(wallet.pending);
-   }
+   const origin=rewardOrigin(button);
+   const {wallet,result,opening}=await gameCommand('daily.reward.claim',{day:state.current.day},'daily-reward');
+   const gains={coins:result.coins,gems:result.gems,demonKeys:result.keys};
+   const tickets=Object.entries(gains).filter(([,amount])=>amount>0).map(([kind,amount])=>rewards.reserve(kind,amount));
+   applyWallet(wallet);
+   for(const ticket of tickets)rewards.launch(ticket,origin);
+   notice='Day '+result.day+' claimed.';
+   if(screen==='rewards'&&hostVersion===visit&&opening)openPull(opening);
   }catch(error){notice=error.message}
   finally{
    busy=false;
@@ -137,7 +129,7 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
 
  return {show(next){
   if(next===screen)return;
-  screen=next;version++;state=null;notice='';readError=false;nextCheck=null;
+  screen=next;version++;visit++;state=null;notice='';readError=false;nextCheck=null;
   entry.hidden=screen!=='menu';root.hidden=screen!=='rewards';
   clearInterval(interval);
   if(!screen)return;

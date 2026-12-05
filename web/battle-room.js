@@ -268,22 +268,25 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(arcadePage)return remixPicker(selection,ready);
   const selector='<label class="arena-label" for="arenaChoice">Arena difficulty</label><select id="arenaChoice" aria-label="Arena difficulty">'+difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'" '+(tier===i+1?'selected':'')+'>'+d+'</option>').join('')+'</select>';
   const campaign=battleView==='campaign';
-  const poster='<section class="arena-poster'+(tier>=6?' demon-poster':'')+'" style="--arena:'+colors[tier]+'"><div class="arena-copy"><div class="battle-eyebrow">'+ico('battle')+' FOUR VS FOUR</div><h2>'+difficulties[tier]+' arena</h2>'+selector+'<div class="bounty">'+coin+'<b>'+payoutRange(tier)+'</b> coins per enemy</div></div><div class="arena-medal"><img src="'+face(difficulties[tier])+'" alt=""></div><img class="arena-banner-art" src="'+arenaArt[tier-1]+'" alt=""></section>';
   const action=owned.length<4?'<a href="#gacha" class="bt-primary">Open packs</a>':ready?
-   '<button class="bt-primary" data-start '+(busy?'disabled':'')+'>'+(campaign?'Enter stage':'Enter battle')+'</button>':
-   '<button class="bt-primary" data-edit>Choose squad</button>';
+   '<button type="button" class="bt-primary" data-start '+(busy?'disabled':'')+'>'+(campaign?'Enter stage':'Enter battle')+'</button>':
+   '<button type="button" class="bt-primary" data-edit>Choose squad</button>';
+  const editSquad=ready||owned.length>0&&owned.length<4?'<button type="button" class="outline" data-edit>Edit squad</button>':'';
+  const actions='<div class="battle-entry-actions">'+action+editSquad+'</div>';
+  const poster='<section class="arena-poster'+(tier>=6?' demon-poster':'')+'" style="--arena:'+colors[tier]+'"><div class="arena-copy">'+
+   '<h2>'+gdText(difficulties[tier]+' arena')+'</h2>'+actions+'<div class="arena-difficulty">'+selector+'</div>'+
+   '<div class="bounty">'+coin+'<b>'+payoutRange(tier)+'</b> coins per enemy</div></div>'+
+   '<div class="arena-medal"><img src="'+face(difficulties[tier])+'" alt=""></div><img class="arena-banner-art" src="'+arenaArt[tier-1]+'" alt=""></section>';
   const activeStage=campaignTier&&stageUnlocked(wallet,campaignTier)?campaignTier:
    (campaignStages.find(stage=>stageUnlocked(wallet,stage.id)&&!stageCleared(wallet,stage.id))||campaignStages.at(-1)).id;
   if(campaign)campaignTier=activeStage;
   const pvp='<section class="arena-pvp" aria-labelledby="arenaPvpTitle"><div><h3 id="arenaPvpTitle">PVP Arena</h3>'+
    '<p>Take your squad into live ranked battles.</p></div>'+
    '<a class="outline" href="#battle/pvp">'+ico('exchange')+' Open PVP Arena</a></section>';
-  const front=campaign?campaignView(wallet,activeStage,{action,coverSource,face,enc,colors}):poster+pvp;
+  const front=campaign?campaignView(wallet,activeStage,{action:actions,coverSource,face,enc,colors}):poster+pvp;
   const squadStatus=ready?'4 / 4 ready':owned.length<4?'Collect four different cards to enter.':'Equip four cards that are ready to battle.';
-  return front+'<section class="bt-panel"><div class="bt-title"><div><small>LOADOUT</small><h2>Your squad</h2></div>'+
-   (owned.length?'<button class="outline" data-edit>Edit squad</button>':'')+'</div><div class="squad-grid">'+
-   Array.from({length:4},(_,i)=>slot(byId(team[i]),i)).join('')+'</div><div class="bt-commit"><span>'+squadStatus+'</span>'+
-   (campaign?'':action)+'</div></section>'+recovery();
+  return front+'<section class="bt-panel"><div class="bt-title"><h2>Your squad</h2><span>'+squadStatus+'</span></div><div class="squad-grid">'+
+   Array.from({length:4},(_,i)=>slot(byId(team[i]),i)).join('')+'</div></section>'+recovery();
  }
  function tile(u,index,side,b){
   const enemy=side==='enemies',live=b.status==='active',picked=enemy&&index===target&&u.hp>0&&live;
@@ -398,7 +401,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function render(selectedControl){
   if(!visible||arcadePage&&runner?.open)return;
-  const live=!gym&&!arcadePage&&wallet?.battle&&loaded;
+  const encounter=wallet?.battle;
+  const encounterView=encounter?.campaign?'campaign':'battle';
+  const live=Boolean(encounter&&loaded&&battleView===encounterView);
   if(!live)arenaViewport?.detach();
   const match=live&&(playback||wallet.battle),current=root.querySelector('.live-arena');
   if(!gym&&!arcadePage)onGuide?.((match?match.campaign:battleView==='campaign')?'battle-campaign':'battle-arenas');

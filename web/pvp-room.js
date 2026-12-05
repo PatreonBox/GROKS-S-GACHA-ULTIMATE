@@ -1,5 +1,5 @@
 import {gdText} from './gd-text.js';
-import {arenaRequest,onOtherTab} from './game-client.js';
+import {arenaRequest,onOtherTab,broadcastArenaState} from './game-client.js';
 import {arenaRank,arenaRanks,eloCap,placementCount,trophyIcon} from './pvp-ranks.js';
 import {battleNavigation} from './battle-navigation.js';
 import {createPvpLobbyTools} from './pvp-lobby-tools.js';
@@ -10,14 +10,10 @@ import {features} from './level-access.js';
 
 const number=n=>Number(n).toLocaleString('en-US');
 const searchCount=n=>Number.isSafeInteger(n)?number(n)+(n===1?' player searching':' players searching'):'Live count unavailable';
-export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining}){
+export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,onBattleChange}){
  let open=false,version=0,pending='',listen,joining=false,timer,clock,data,target=0,confirmForfeit=false,offset=0,message='',reconnecting=false;
  const matchView=createPvpMatch(root,{enc,coverSource,sound,onPaint:tick});
  const routeLocked=()=>joining||data?.status==='battle';
- const warnBeforeLeaving=event=>{
-  event.preventDefault();event.returnValue=true;
- };
- window.addEventListener('gdlb-maintenance-reload',()=>window.removeEventListener('beforeunload',warnBeforeLeaving));
  const tools=createPvpLobbyTools({coverSource,enc,getTraining,onSave:next=>{
   data=next;draw();root.querySelector('[data-pvp="edit"]')?.focus({preventScroll:true});
  }});
@@ -42,10 +38,10 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
  }
  function lobby(){
   const queued=data.status==='queued',s=data.stats,placing=s.placements<placementCount;
-  const play=queued?action('leave','Cancel search'):action('join',pending==='join'?'Joining search…':ico('exchange')+'Find a player',true);
+  const play=queued?action('leave','Cancel search'):action('join',pending==='join'?'Joining search…':ico('pvp')+'Find a player',true);
   const edit='<button type="button" class="outline pvp-edit-action" data-pvp="edit" aria-haspopup="dialog" '+
    (queued?'disabled title="Cancel matchmaking to edit your squad"':pending?'disabled':'')+'>'+ico('badgeFormation')+'Edit squad</button>';
-  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('exchange')+' FOUR VS FOUR</div><h1>'+gdText(features.pvp.name)+'</h1><p>'+
+  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('pvp')+' FOUR VS FOUR</div><h1>'+gdText(features.pvp.name)+'</h1><p>'+
    (placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</p>'+
    '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div>'+
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
@@ -117,10 +113,12 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining})
     data.match?.id!==next.match?.id||data.match?.revision!==next.match?.revision;
    if(data?.match?.id!==next.match?.id){target=0;confirmForfeit=false;}
    if(!body&&!changed&&!next.match)updateSearchCount(next.searching);
+   const wasActive=data?.status==='battle';
    data=next;if(next.match)offset=next.match.now-Date.now();
    pending='';message='';reconnecting=false;
-   if(routeLocked())window.addEventListener('beforeunload',warnBeforeLeaving);
-   else window.removeEventListener('beforeunload',warnBeforeLeaving);
+   const active=data.status==='battle';
+   onBattleChange?.(active);
+   if(wasActive!==active)broadcastArenaState();
    if(body||changed)draw();
    if(next.status==='idle')schedule(3000);
    if(next.status==='queued')schedule(1000);

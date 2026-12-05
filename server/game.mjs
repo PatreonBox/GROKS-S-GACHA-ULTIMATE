@@ -131,7 +131,7 @@ async function savePackPresence(db,owner,{tab,visible}){
 function visibleWallet(wallet){
  const {tapLimit,minePlayerXp,drills,remixRun,armyRun,armyReceipt,...review}=wallet;
  const now=Date.now();
- return {...review,kingdomClock:now,...(wallet.kingdom?.towerConstruction?{towerClock:now}:{}),...kingdomVisitors(wallet,now)};
+ return {...review,activeArmyRunId:armyRun?.id??null,kingdomClock:now,...(wallet.kingdom?.towerConstruction?{towerClock:now}:{}),...kingdomVisitors(wallet,now)};
 }
 async function inventory(db,id){
  const {results}=await db.prepare('SELECT card FROM game_cards WHERE player_id=?').bind(id).all();
@@ -175,6 +175,9 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
  const guard='EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND revision=? AND last_request=?)';
  const transferGuard=transferId?` AND NOT EXISTS(
   SELECT 1 FROM game_profiles WHERE json_extract(wallet,'$.legacyTransfer.id')=?)`:'';
+ const battleGuard=['army.begin','arena.begin'].includes(action)?` AND NOT EXISTS(
+  SELECT 1 FROM game_pvp_players q JOIN game_pvp_matches m ON m.id=q.match_id
+  WHERE q.player_id=game_profiles.player_id AND m.finished=0)`:'';
  const editionUpdates=editions.length?JSON.stringify(editions):null;
  const editionGuard=editionUpdates?` AND NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN game_card_editions s
   ON s.level_id=json_extract(e.value,'$.id') AND s.finish=json_extract(e.value,'$.finish')
@@ -183,7 +186,7 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
  const statements=[db.prepare(`UPDATE game_profiles SET wallet=?, revision=?, last_request=?,updated_at=?,
   leaderboard_excluded=MAX(leaderboard_excluded,?),collection_power=?,power_version=?,ranking_xp=?
   WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL
-   AND NOT EXISTS(SELECT 1 FROM game_requests WHERE player_id=? AND request_id=?)`+transferGuard+editionGuard)
+   AND NOT EXISTS(SELECT 1 FROM game_requests WHERE player_id=? AND request_id=?)`+transferGuard+editionGuard+battleGuard)
   .bind(serializeWallet(wallet),version,writeId,now,Number(admin),power,rankingVersion,wallet.playerXp||0,
    id,owner,record.revision,id,requestId,...(transferId?[transferId]:[]),...(editionUpdates?[editionUpdates]:[]))];
  if(editionUpdates)statements.push(db.prepare(`INSERT INTO game_card_editions(level_id,finish,last_number)
@@ -204,11 +207,13 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
    ON CONFLICT(player_id,level_id) DO UPDATE SET card=excluded.card`).bind(id,chunk,id,version,writeId));
  }
  if(mergeGroups)statements.push(...recordMerge(db,id,wallet.lastMerge,mergeGroups,{fingerprint,preview:result.preview},now,guard,version,writeId));
- if(opening)statements.push(recordGachaOpening(db,id,opening,now,guard,version,writeId));
+ if(opening&&!opening.adminTest)statements.push(recordGachaOpening(db,id,opening,now,guard,version,writeId));
  statements.push(
   db.prepare(`INSERT INTO game_requests(player_id,request_id,result,created_at)
-   SELECT ?,?,?,? WHERE ${guard}`).bind(id,requestId,JSON.stringify({action,fingerprint,coinEconomyVersion,result,reward}),now,id,version,writeId),
+   SELECT ?,?,?,? WHERE ${guard}`).bind(id,requestId,JSON.stringify({action,fingerprint,coinEconomyVersion,result,reward,openingId:opening?.id,
+    testOpening:opening?.adminTest?opening:undefined}),now,id,version,writeId),
   db.prepare(`DELETE FROM game_requests WHERE player_id=? AND created_at<?
+   AND json_extract(result,'$.openingId') IS NULL
    AND (created_at<? OR COALESCE(json_extract(result,'$.action'),'') NOT IN ('demon.keys.buy','daily.reward.claim'))`)
    .bind(id,now-receiptLifetime,now-dailyReceiptLifetime)
  );
@@ -283,6 +288,10 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(record.banned_at!==null)reject(banMessage,403,{banned:true});
   const previous=await one(db,'SELECT result FROM game_requests WHERE player_id=? AND request_id=?',record.player_id,requestId);
   let wallet=normalizeWallet(JSON.parse(record.wallet));
+  if(wallet.pending){
+   await refreshAchievementWallet(db,record);
+   continue;
+  }
   const archived=!previous&&action==='card.merge'?await archivedMergeRequest(db,record.player_id,requestId,fingerprint):null;
   if(previous||archived){
    const receipt=previous?JSON.parse(previous.result):{coinEconomyVersion,result:archived};
@@ -294,10 +303,21 @@ async function play(db,session,command,getPool,hasArt,administrator){
    const saved=passiveMine?{wallet:normalizeWallet(JSON.parse(current.wallet)),saveRevision:current.revision}:
     await refreshAchievementWallet(db,current);
    const result=receipt?.coinEconomyVersion===coinEconomyVersion?receipt.result:normalizeCoinReceipt(action,receipt);
-   return {...saved,wallet:visibleWallet(saved.wallet),result,reward:receipt?.reward};
+   let opening=receipt.testOpening;
+   if(receipt.openingId&&!opening){
+    const last=saved.wallet.lastPull;
+    if(last?.id===receipt.openingId)opening=last;
+    else {
+     const archived=await one(db,'SELECT opening FROM game_gacha_history WHERE player_id=? AND opening_id=?',record.player_id,receipt.openingId);
+     if(archived)opening=JSON.parse(archived.opening);
+    }
+   }
+   return {...saved,wallet:visibleWallet(saved.wallet),result,reward:receipt?.reward,opening};
   }
   const changes=new Map(),now=Date.now(),priorRewards=beforeReward(wallet);
-  const pendingId=wallet.pending?.id;
+  if(['army.begin','arena.begin'].includes(action)&&await hasArenaMatch(db,record.player_id))
+   reject('Retreat or finish your active PvP match first.',409);
+  const priorOpening=wallet.lastPull?.id;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
   let result,records;
@@ -332,12 +352,12 @@ async function play(db,session,command,getPool,hasArt,administrator){
    try{prepared??=await (dailyClaim?prepareDailyReward(args,getPool):prepareGameAction(action,args,getPool,hasArt));}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
    if(prepared.cards)records=await inventory(db,record.player_id);
-   const deferDemonKeys=testOpening||Boolean(wallet.pending)||prepared.opensChests||['pack.buy','pack.advance','demon.pull'].includes(action);
+   const deferDemonKeys=testOpening;
    await seedAchievements(db,record.player_id,wallet,now,records,deferDemonKeys);
    const lastTraining=trainingAction?trainingLevels(wallet):0;
    const kingdomAction=action.startsWith('kingdom.');
    const before={battleActive:battleWasActive,kills:wallet.battle?.kills||0,
-    opened:action==='pack.advance'&&wallet.pending?.id===args.id?wallet.pending?.opened:undefined};
+    openingId:priorOpening};
    if(kingdomAction)settleKingdomVisitors(wallet,now);
    try{result=prepared.apply(wallet,records||[],changes,now,true,editionDraft?.mint);}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
@@ -354,7 +374,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
   else if(!powerIsCurrent(record)||changes.size||wallet.trainingRevision!==trainingVersion){
    power=collectionPower(records??await inventory(db,record.player_id),wallet,changes);
   }
-  const editions=await editionDraft?.resolve(db,changes,wallet.pending?.id!==pendingId?wallet.pending:null,
+  const opening=wallet.lastPull?.id!==priorOpening?wallet.lastPull:undefined;
+  const editions=await editionDraft?.resolve(db,changes,opening,
    action==='card.merge'?wallet.lastMerge:null);
   let mergeGroups;
   if(action==='card.merge'){
@@ -364,10 +385,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
    result={preview:result.preview,merge:wallet.lastMerge};
   }
   const reward=admin?undefined:commandReward(action,args,result,wallet,priorRewards);
-  const last=wallet.lastPull;
-  const opening=action==='pack.advance'&&pendingId&&last?.id===pendingId&&!wallet.pending&&!last.adminTest&&last.rows?.length?last:undefined;
   if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,admin,reset,editions,opening,mergeGroups})){
-   return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward};
+   return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward,opening};
   }
  }
  reject('Your save changed in another tab. Please try again.',409);
@@ -583,14 +602,15 @@ export function gameRoutes(readJson,hasArt){
     // First settle the arriving tab's mine interval at the rate it earned.
     // Achievement refresh can award an income boost and checkpoint the mine.
     const initialWallet=initial&&request.headers.get('X-Mine-Visit')==='1'?normalizeWallet(JSON.parse(bonus.record.wallet)):null;
-    const saved=initialWallet?.mine?.collectedAt?{wallet:initialWallet,saveRevision:bonus.record.revision}:
+    const saved=initialWallet?.mine?.collectedAt&&!initialWallet.pending?{wallet:initialWallet,saveRevision:bonus.record.revision}:
      await refreshAchievementWallet(db,bonus.record);
-    return json({...saved,wallet:visibleWallet(saved.wallet),...account,
-     ...(initial&&owner&&await hasArenaMatch(db,record.player_id)?{arenaMatchActive:true}:{}),
+    const arenaMatchActive=Boolean(owner&&await hasArenaMatch(db,record.player_id));
+    return json({...saved,wallet:{...visibleWallet(saved.wallet),activePvpMatch:arenaMatchActive},...account,arenaMatchActive,
      ...(env.discordUser?{discordMembershipVerified:bonus.verified,discordKeyBonusClaimed:bonus.claimed}:{}),
      ...(bonus.keyBonus?{keyBonus:bonus.keyBonus}:{})},200,session.cookie);
    }
    if(view==='kingdom-visitors'){const clock=Date.now();return json({'kingdom-visitors':{clock,...kingdomVisitors(JSON.parse(record.wallet),clock)}});}
+   if(view==='army-run')return json({'army-run':JSON.parse(record.wallet).armyRun??null});
    if(view==='daily-rewards')return json({'daily-rewards':dailyRewardView(normalizeWallet(JSON.parse(record.wallet)))});
    if(view==='cards')return json({cards:await inventory(db,record.player_id)});
    if(view==='achievement-stats')return json({'achievement-stats':await achievementStatistics(db,{adminOwner,discordOnly:requiresSignIn})});
@@ -614,6 +634,7 @@ export function gameRoutes(readJson,hasArt){
    }
    if(view==='gacha-activity')return json({activity:await gachaActivity(db,record)});
    if(view==='merge-history')return json({'merge-history':await mergeHistory(db,record.player_id,url.searchParams)});
+   if(view==='gacha-history'&&JSON.parse(record.wallet).pending)await refreshAchievementWallet(db,record);
    if(view==='gacha-history')return json({'gacha-history':await gachaHistory(db,record.player_id,{
     opening:url.searchParams.get('opening'),before:url.searchParams.get('before'),source:url.searchParams.get('source')
    })});

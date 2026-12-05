@@ -100,6 +100,7 @@ export async function gameRead(view,params={},signal) {
 
 async function submit(url,body) {
  const options = {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+ if(['pack.buy','demon.pull','admin.gacha.open','daily.reward.claim'].includes(body.action))options.keepalive=true;
  if(body.action==='mine.return'||body.action==='mine.collect')options.signal=AbortSignal.timeout(10000);
  try { return await exchange(url,options); }
  catch (error) {
@@ -141,6 +142,7 @@ export function gameCommand(action, args = {}, notice = 'changed', {deferReward=
   return data;
  });
 }
+export function broadcastArenaState(){updates?.postMessage('arena-state')}
 export function onOtherTab(fn) { updates?.addEventListener('message', fn); }
 
 export function tradeRead(view,params={}){

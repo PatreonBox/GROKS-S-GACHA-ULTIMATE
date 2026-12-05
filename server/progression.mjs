@@ -1,4 +1,6 @@
 import {achievementById,achievementVersion,bannerAchievementStat,updateAchievements as applyAchievementRewards} from '../web/progression-rules.js';
+import {finalizeOpening} from '../web/game-rules.js';
+import {recordGachaOpening} from './gacha-history.mjs';
 import {normalizeWallet} from '../web/pack-engine.js';
 import {needsCoinNormalization} from '../web/coin-economy.js';
 import {settleKingdomHouseLife} from '../web/kingdom-rules.js';
@@ -93,18 +95,45 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
    visitors=discoveredVisitors(wallet,now).length;
    updateAchievements(wallet,{visitors},now);
   }
+  const pending=wallet.pending;
+  if(pending){
+   const previous=pending.opened||0;
+   finalizeOpening(wallet,pending,now);
+   updateAchievements(wallet,{events:openingEvents(pending,previous)},now);
+  }
   releaseAchievementKeys(wallet);
   const achievementKeysReleased=(wallet.achievementKeysPaid||0)-priorKeys;
   const changed=(wallet.achievementRewardXp||0)!==originalXp||achievementKeysReleased>0;
   // Untouched brand-new profiles only need the migration the first time they play.
-  if(!kingdomChanged&&!coinMigration&&!keyMigration&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
-  const {meta}=await db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,ranking_xp=?
+  if(!pending&&!kingdomChanged&&!coinMigration&&!keyMigration&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
+  const version=record.revision+1,token=crypto.randomUUID();
+  const save=db.prepare(`UPDATE game_profiles SET wallet=?,revision=?,last_request=?,updated_at=?,ranking_xp=?
    WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL`)
-   .bind(serializeWallet(wallet),now,wallet.playerXp||0,record.player_id,record.owner,record.revision).run();
-  if(meta.changes)return {wallet,saveRevision:record.revision+1,achievementKeysReleased};
+   .bind(serializeWallet(wallet),version,token,now,wallet.playerXp||0,record.player_id,record.owner,record.revision);
+  const writes=[save];
+  if(pending){
+   const guard='EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND revision=? AND last_request=?)';
+   if(!pending.adminTest)writes.push(recordGachaOpening(db,record.player_id,pending,now,guard,version,token));
+   const action=pending.adminTest?'admin.gacha.open':pending.dailyRewardDay?'daily.reward.claim':pending.banner?'demon.pull':'pack.buy';
+   // The old client allowed only one pending pull. Link its original receipt if it still exists.
+   writes.push(db.prepare(`UPDATE game_requests SET result=json_patch(result,?)
+    WHERE player_id=? AND request_id=(SELECT request_id FROM game_requests WHERE player_id=?
+      AND json_extract(result,'$.action')=? AND json_extract(result,'$.openingId') IS NULL
+      AND (? IS NULL OR json_extract(result,'$.result.day')=?)
+      ORDER BY created_at DESC, rowid DESC LIMIT 1) AND `+guard)
+    .bind(JSON.stringify({openingId:pending.id,...(pending.adminTest?{testOpening:pending}:{})}),record.player_id,record.player_id,
+     action,pending.dailyRewardDay??null,pending.dailyRewardDay??null,record.player_id,version,token));
+  }
+  const [{meta}]=await db.batch(writes);
+  if(meta.changes)return {wallet,saveRevision:version,achievementKeysReleased};
   record=await one(db,'SELECT player_id,owner,revision,wallet,banned_at FROM game_profiles WHERE player_id=? AND owner=?',record.player_id,record.owner);
  }
  reject('Your save changed in another tab. Please try again.',409);
+}
+
+export function openingEvents(pull,previous=0){
+ if(!pull||pull.adminTest)return {};
+ return {packs:Math.max(0,pull.opened-previous),...revealedBannerChests(pull,previous,pull.opened)};
 }
 
 export function achievementActionEvents(wallet,action,result,before){
@@ -115,12 +144,10 @@ export function achievementActionEvents(wallet,action,result,before){
    return {knockouts:Math.max(0,(battle?.kills||0)-before.kills),demonWins:Number(battle?.status==='won'&&battle.tier>=6),
     fullSquadWins:Number(fullSquadWon(battle))};
   }
-  case 'pack.advance': {
-   if(before.opened===undefined)return {};
-   const pull=wallet.pending||wallet.lastPull;
-   if(pull.adminTest)return {};
-   return {packs:pull.opened-before.opened,...revealedBannerChests(pull,before.opened,pull.opened)};
-  }
+  case 'pack.buy':
+  case 'demon.pull':
+  case 'daily.reward.claim':
+   return wallet.lastPull?.id!==before.openingId?openingEvents(wallet.lastPull):{};
   case 'card.merge': return {merges:wallet.lastMerge?.count||0,foilMerges:wallet.lastMerge?.foilCount||0};
   case 'mine.tap': return {taps:result.accepted};
   case 'kingdom.collect': return {mana:result.earned};

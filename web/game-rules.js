@@ -73,11 +73,11 @@ function ownedRows(records,ids) {
  return rows;
 }
 function readySquad(wallet,ids,now) {
+ requireRule(!wallet.armyRun,'Retreat or finish your active Army battle first.');
  requireRule(wallet.battle?.status!=='active','Finish the current battle first.');
  requireRule(ids.every(id=>(wallet.injuries?.[id]||0)<=now),'An equipped card is recovering.');
 }
 function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,presence) {
- requireRule(!wallet.pending,'Finish your current opening first.');
  requireLevel(wallet,packLevels[pack.id],pack.name+' packs');
  if(quantity==='max'){
   requireLevel(wallet,featureLevel('bulk'),'Open Max');
@@ -95,7 +95,6 @@ function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,pre
 }
 
 function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mintSerial){
- requireRule(!wallet.pending,'Finish your current opening first.');
  const definition=demonBanners[banner];
  requireLevel(wallet,definition.level,definition.name+' Demon banner');
  initDemonKeys(wallet);
@@ -137,7 +136,19 @@ function saveOpening(wallet,records,changes,pull,now,mintSerial){
   if(serial!==undefined)(pull.serials??={})[index]=serial;
   changes.set(id,entry);
  });
- wallet.pending={...pull,id:crypto.randomUUID(),opened:0,gemsEarned:0,newIds};
+ finalizeOpening(wallet,{...pull,id:crypto.randomUUID(),opened:0,gemsEarned:0,newIds},now);
+}
+
+export function finalizeOpening(wallet,run,now){
+ const remaining=Math.max(0,run.quantity-(run.opened||0));
+ if(remaining&&!run.adminTest){
+  const {xp,capped}=awardPackXp(wallet,run.packId,remaining,now,demonBanners[run.banner]?.xp);
+  run.playerXpEarned=(run.playerXpEarned||0)+xp;
+  if(capped)run.playerXpCappedPacks=(run.playerXpCappedPacks||0)+capped;
+ }
+ run.opened=run.quantity;
+ wallet.lastPull=run;
+ wallet.pending=null;
 }
 
 async function arenaSetup({tier,remixId,campaign},getPool) {
@@ -293,22 +304,12 @@ const rules={
   return prepareDemonPull(args,getPool);
  },run:({w,records,changes,args,prepared,now,mintSerial})=>awardDemonPull(w,records,changes,args,prepared,now,mintSerial)},
  'admin.gacha.open':{cards:true,prepare:prepareDemonTest,run:({w,records,changes,args,prepared,now})=>{
-  requireRule(!w.pending,'Finish your current opening first.');
   const {pity,...pull}=rollDemonBanner(args.banner,1,w,prepared);
   saveOpening(w,records,changes,{...pull,adminTest:true,keyCost:0},now);
  }},
- 'pack.advance':{run:({w,args,now})=>{
+ // Legacy clients can acknowledge an opening that has already been credited.
+ 'pack.advance':{run:({args})=>{
   requireRule(key(args.id)&&within(args.opened,0,pendingPackLimit),'Choose a valid opening step.');
-  const run=w.pending;
-  if(!run||run.id!==args.id)return;
-  const previous=run.opened;
-  run.opened=Math.max(run.opened,Math.min(run.quantity,args.opened));
-  if(run.opened>previous&&!run.adminTest){
-   const {xp,capped}=awardPackXp(w,run.packId,run.opened-previous,now,demonBanners[run.banner]?.xp);
-   run.playerXpEarned=(run.playerXpEarned||0)+xp;
-   if(capped)run.playerXpCappedPacks=(run.playerXpCappedPacks||0)+capped;
-  }
-  if(run.opened===run.quantity){w.lastPull=run;w.pending=null;}
  }},
  'upgrade.buy':{run:({w,args:{key:id,expectedLevel,mode=1}})=>{
   requireRule(Object.hasOwn(upgrades,id),'Unknown upgrade.');
@@ -508,6 +509,7 @@ const rules={
   return {percent,playerXpEarned,cleared,demonKeys};
  }},
  'army.begin':{cards:true,prepare:armySetup,run:({w,records,args:{map,chapter,tier,ids,encounterVersion},prepared,now})=>{
+  requireRule(!w.armyRun&&w.battle?.status!=='active','Retreat or finish your active battle first.');
   const {series,rivals,starterRows}=prepared;
   requireRule(encounterVersion===armyEncounterVersion,'Refresh the page to play the updated Army battles.');
   requireRule(series?seriesUnlocked(w,series.key,chapter):chapterUnlocked(w,tier,chapter),'Clear the previous Army stage first.');

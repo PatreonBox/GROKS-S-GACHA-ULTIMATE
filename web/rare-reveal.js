@@ -67,11 +67,11 @@ function matchOpeningCard(dialog,source){
  }
 }
 
-export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal}){
+export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal,protectedReveal=false}){
  const effect=rareTiers.indexOf(tier),reduce=reducedMotion()||!Element.prototype.animate;
  const track=rareLevelTrack(levelId),src=track?.src,bed=bedSource(tier);
  const dialog=document.createElement('dialog'),prior=document.activeElement;
- dialog.className='rare-reveal';dialog.dataset.effect=tier.effect;
+ dialog.className='rare-reveal';dialog.toggleAttribute('data-protected',protectedReveal);dialog.dataset.effect=tier.effect;
  dialog.setAttribute('aria-label','Rare card reveal');
  dialog.style.setProperty('--rarity',tier.ink);dialog.style.setProperty('--flare',tier.flare);
  matchOpeningCard(dialog,source);
@@ -86,9 +86,9 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
   (track?'<div class="rare-track-credit"><a class="rare-track" target="_blank" rel="noopener noreferrer">'+
    '<span></span>'+ico('external')+'</a><a class="rare-track-license" target="_blank" rel="noopener noreferrer">License</a></div>':'')+
   '<div class="rare-controls">'+
-  (skipAll?'<button type="button" class="outline" data-rare-all>Skip opening</button>':'')+
+  (skipAll&&!protectedReveal?'<button type="button" class="outline" data-rare-all>Skip opening</button>':'')+
   '<button type="button" class="outline" data-rare-mute></button>'+
-  '<button type="button" class="primary" data-rare-close>'+(reduce?'Next':'Reveal now')+'</button></div></div>';
+  '<button type="button" class="primary" data-rare-close'+(protectedReveal&&!reduce?' hidden disabled':'')+'>'+((reduce||protectedReveal)?'Next':'Reveal now')+'</button></div></div>';
  const deck=dialog.querySelector('.rare-deck'),button=dialog.querySelector('[data-rare-close]'),announce=dialog.querySelector('.rare-live');
  const mute=dialog.querySelector('[data-rare-mute]'),credit=dialog.querySelector('.rare-track'),canvas=dialog.querySelector('canvas');
  if(credit){
@@ -166,7 +166,7 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
   sound.playCardFace(difficulty);sound.playCardFinish(finish);
   playTrack();
  }
- dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();if(!protectedReveal)close()});
  dialog.addEventListener('close',close);
  mute.onclick=()=>{
   toggleSound();syncMute();
@@ -178,6 +178,7 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
   }
  };
  button.onclick=()=>{
+  if(button.disabled)return;
   if(shownAt!==undefined){close();return}
   clearTimeout(impact);
   sceneOffset=Math.max(0,tier.hit-(performance.now()-start));
@@ -189,7 +190,7 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
  syncMute();observeArt?.(dialog);
  document.addEventListener('visibilitychange',visibilityChanged);
  window.addEventListener('pagehide',close);
- document.body.append(dialog);dialog.showModal();button.focus({preventScroll:true});
+ document.body.append(dialog);dialog.showModal();(button.disabled?mute:button).focus({preventScroll:true});
  sound.prepareCardFaces([difficulty],[finish]);
  if(src&&sound.enabled)sound.prepareRevealTrack(src);
  const start=performance.now();
@@ -202,7 +203,11 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
   return {done,close};
  }
  animation=turnCard(deck,tier);
- animation.finished.then(()=>{if(!closed)dialog.dataset.hover='';},()=>{});
+ animation.finished.then(()=>{
+  if(closed)return;
+  dialog.dataset.hover='';
+  if(protectedReveal){reveal();button.hidden=false;button.disabled=false;button.focus({preventScroll:true})}
+ },()=>{});
  playBed({fallback:true});
  impact=setTimeout(reveal,tier.hit);
  function draw(now){

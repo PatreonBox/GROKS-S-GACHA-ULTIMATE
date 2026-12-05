@@ -20,7 +20,7 @@ export const sectionGuides={
   ['Narrow it down','Search a level or creator. Use the format and sort controls to find the type of level you want.']
  ]},
  'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-hard.webp',steps:[
-  ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Achievement keys from pulls arrive automatically after the opening.'],
+  ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Draw rewards save as soon as you open a chest.'],
   ['Unlock stronger banners','At Level 5, Special costs two keys per draw and lets you feature a level. At Level 20, Pro costs five keys and has twenty times the Legendary-and-higher odds.'],
   ['Check the guarantees','Each banner has separate '+demonPity.legendary+'- and '+demonPity.mythic+'-draw guarantees. Standard starts at Legendary and Mythic, with both rarities rising one step per banner tier.'],
   ['Review past openings','Open Gacha History to revisit completed pulls, including guaranteed cards and foils.']
@@ -28,7 +28,7 @@ export const sectionGuides={
  'demon-key-shop':{title:'Demon Key Shop',art:'/assets/packs/gem.png',steps:[
   ['Trade gems for keys','Each Demon Key costs '+demonKeyPrice+' gems. Buy up to '+demonKeyDailyStock+' keys per day. The Key Shop shows when stock resets.']
  ]},
- 'pack-shop':{title:'Coin Packs',art:'/assets/packs/common.png',steps:[
+ 'pack-shop':{title:'Coin Packs',art:'/assets/packs/coin.png',steps:[
   ['Open a Common pack','A Common pack costs '+packs[0].price+' coins and deals '+coinPackCards+' cards. Difficulty odds vary by pack type.'],
   ['Watch the stock','All coin pack types share up to '+packStockLimit+' packs. Stock refills by one pack per minute online and every 10 minutes while you’re away.']
  ]},
@@ -83,13 +83,13 @@ export const sectionGuides={
   ['Plan your moves','Click an enemy card to target it or an ally card to choose who takes the turn. Check Tactics & log for damage estimates and enemy intent.'],
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
- 'arena-multiplayer':{title:features.pvp.name,art:'/pvp-art/trophy-one.webp',onDemand:true,steps:[
+ 'arena-multiplayer':{title:features.pvp.name,art:'/assets/ui/pvp-globe.webp',onDemand:true,steps:[
   ['Find a player','Use Edit squad to choose and order up to four cards. Starter loans fill open slots. Find a player matches by Elo and squad strength from your first placement.'],
   ['Complete your placements','Your first three matches count as placements. You can face a live rival or choose Practice placement against a computer opponent.'],
   ['Take your turn','Choose an enemy and strike for one charge, guard for two, or spend two on a signature. Your surviving cards take turns in squad order. You have three minutes to act on your turn.'],
   ['Earn Elo','Defeat the opposing squad to win. Your opponent’s rating and the health remaining on both sides affect the Elo shown after the match.']
  ]},
- 'battle-arenas':{title:'Battle arenas',art:'/assets/faces/demon-hard.webp',steps:[
+ 'battle-arenas':{title:'Battle arenas',art:'/assets/ui/arena-swords.webp',steps:[
   ['Choose a difficulty','Equip four cards and choose an arena. Stronger opponents award more coins.'],
   ['Watch enemy intent','Click a rival card to target it. Use an ally card to relay the turn, then pick your move from Turn controls.']
  ]},
@@ -119,7 +119,7 @@ export const sectionGuides={
   ['Choose a badge','Open a badge to see its stages, requirements and rewards.'],
   ['Track progress','The badge shows the stages you have earned and how much remains for the next one.']
  ]},
- 'trading':{title:'Trading',art:'/assets/ui/players.webp',onDemand:true,steps:[
+ 'trading':{title:'Trading',art:'/assets/ui/trade-arrows.webp',onDemand:true,steps:[
   ['Make an offer','Use Find player to choose a trading partner and select the cards on each side. Review the offer before sending it.'],
   ['Review offers','Incoming and Outgoing show your open offers. Completed trades appear in History.']
  ]},

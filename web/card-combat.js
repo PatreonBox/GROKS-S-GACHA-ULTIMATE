@@ -138,7 +138,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const pop=particle('damage-tag '+(defend?'repair':kind==='execute'?'execution-tag':''),to);
   pop.textContent=kind==='execute'?'FINISHED · −'+amount(damage):defend?(damage?'+'+amount(damage)+' HP':'GUARD'):
    evt.evasion?(damage?'DODGE · −'+amount(damage):'NULLIFIED'):damage?'−'+amount(damage):evt.absorbed?'BLOCK':'MISS';
-  if(damage||evt.absorbed||kind==='guard')effects?.impact(center(to),evt,to.offsetWidth,origin&&center(origin));
+  if(damage||evt.absorbed||kind==='guard')effects?.impact(center(to),evt,to.offsetWidth,origin&&center(origin),u.maxHp);
   if(defend){if(kind==='heal')react(to,'healed');return}
   const share=damage/u.maxHp,blocked=!damage&&evt.absorbed>0;
   if(evt.riposte&&origin){react(origin,'riposte');pop.classList.add('riposte-tag')}
@@ -205,7 +205,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     if(kind==='knockout')onBounty?.(index,dest);
     say(kind==='knockout'&&evt.sourceName?evt.sourceName+' defeated '+unitName:unitName+(kind==='knockout'?' defeated':' entered recovery'));
     react(dest,'knockdown');
-    if(kind==='knockout')effects?.impact(center(dest),evt,dest.offsetWidth);
+    effects?.impact(center(dest),evt,dest.offsetWidth);
     if(!reduce){
      const impact=impacts.get(dest)||impactImpulse(null,arenaPoint(dest,world),dest.offsetWidth,side,1,true,false);
      motion(dest,tumbleFrames(impact,rest),pace(590));
@@ -216,6 +216,11 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(!reduce&&!evt.signature&&kind!=='guard')timing.duration=Math.max(590,timing.duration);
   timing.duration=pace(timing.duration);
   const {duration,impact:impactSound}=timing,impact=Math.round(duration*timing.at);
+  const flight=Math.min(impact,evt.signature?380:235),launchAt=impact-flight;
+  if(effects&&origin&&kind!=='guard'){
+   later(offset,()=>effects.charge(center(origin),evt,origin.offsetWidth,launchAt+60));
+   later(offset+launchAt,()=>effects.launch(center(origin),center(dest),evt,flight/combatTraceContact));
+  }
   later(offset,()=>{
    if(kind==='guard'){
     say(unitName+' · Cover');const shell=particle('guard-shell',dest);

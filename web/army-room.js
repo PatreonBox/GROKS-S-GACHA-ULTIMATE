@@ -1,6 +1,7 @@
+import {gameRead} from './game-client.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
-import {armyChapters,armySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,trilogyStageKeys,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
+import {armyChapters,armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,trilogyStageKeys,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
 import {armySeriesPickerMarkup,createArmySeriesPicker} from './army-series-picker.js';
 import {stat} from './card-economy.js';
 import {difficulties,readCollection,pool} from './pack-engine.js';
@@ -31,7 +32,7 @@ const timeText=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
 const panKeys={KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
 const panDirections={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
 
-export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet,rewards}){
+export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet,rewards,onBattleChange}){
  let open=false,world=null,frame=0,readId=0,poolId=0;
  let inventory=[],deployment=[],sample=[],arena='foundry',tier=1,chapter=0,query='',ready=false,loaded=false,poolError=false,collectionError=false;
  let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,skirmishTier=1;
@@ -39,6 +40,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  let casts=[],bursts=[],recentMove='',nextMove=0,lastStats=-1,slotsStamp='',cueTime=new Map();
  let reportBattle=null,reportRows=[];
  let payoutState='',receipt=null,hovered=null,pinned=null,cursor=null,callouts=[];
+ let lastCheckpoint=0,restoreId=0;
+ const playing=()=>['countdown','live','paused'].includes(phase);
+ const routeLocked=()=>!canChangeChallenge();
  const view={zoom:1,x:0,y:0};
  const camera={...view};
  const pointers=new Map(),heldKeys=new Set();
@@ -78,6 +82,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<div class="army-outcome" data-army-result role="status" hidden></div></div>'+
   '<div class="army-strip"><div class="army-feed" data-army-feed></div><div class="army-camera" role="group" aria-label="Army camera">'+
   '<small class="army-camera-hint">Drag or use WASD to pan</small>'+
+  '<button class="iconbtn" type="button" data-army-act="audio" aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="left" title="Pan left" aria-label="Pan left">'+ico('left')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="up" title="Pan up" aria-label="Pan up">'+ico('down')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="down" title="Pan down" aria-label="Pan down">'+ico('down')+'</button>'+
@@ -113,9 +118,12 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const controls={
    ready:action('start',ico('battle')+' Start battle',true),
    wait:poolError||collectionError?action('retry','Retry loading'):'<button type="button" class="bt-primary" disabled>'+ico('battle')+' Start battle</button>',
-   countdown:action('edit','Cancel start'),
-   live:action('pause','Pause'),
-   paused:action('resume','Resume battle',true)+action('retreat','Withdraw'),
+   starting:'<span role="status">Starting battle…</span>',
+   restoring:'<span role="status">Restoring battle…</span>',
+   'restore-error':action('restore','Retry restoring battle',true),
+   countdown:action('retreat','Retreat'),
+   live:action('pause','Pause')+action('retreat','Retreat'),
+   paused:action('resume','Resume battle',true)+action('retreat','Retreat'),
    done:payoutState==='saving'?'<span class="army-saving">Saving rewards…</span>':
     payoutState==='error'?action('retry-loot','Retry rewards',true):
     (battle?.status==='won'&&chapter<armyChapters.length-1?action('next','Next level',true):action('rematch','Rematch',true))+
@@ -341,29 +349,82 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   el('config').hidden=next!=='setup';el('stats').hidden=next==='setup';el('count').hidden=next!=='countdown'&&next!=='paused';
   el('field').dataset.phase=next;el('result').hidden=next!=='done';
   chapterControls();lootPreview();patchControl();updateHud(true);
+  onBattleChange?.();
  }
- let startingBattle=false;
  function countdownCue(number){
   if(!sound.playCombatSupport('countdown'+number,{level:.56}))sound.play('telegraph',{level:.49});
  }
+ const checkpointKey=id=>'gdlb.armyCheckpoint.'+id;
+ function checkpoint(){
+  if(!battle?.id||!playing()&&!(phase==='done'&&payoutState!=='paid'))return;
+  try{localStorage.setItem(checkpointKey(battle.id),JSON.stringify({
+   frames:battle.frames,phase,countdown,withdrawn:battle.status==='retreated'
+  }))}catch{}
+ }
+ function clearCheckpoint(id){
+  try{localStorage.removeItem(checkpointKey(id))}catch{}
+ }
+ window.addEventListener('pagehide',checkpoint);
+ function loadRun(run){
+  poolId++;
+  arena=run.map;tier=run.tier;chapter=run.chapter;trilogy=findArmySeries(run.seriesKey)||null;
+  if(trilogy)lastTrilogy=trilogy;
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(checkpointKey(run.id)))}catch{}
+  const restarted=beginArmyRun(run);
+  const max=Math.min(10801,Math.max(0,Math.floor((Date.now()-run.started+500)/1000*armySpeed/fixed)));
+  const frames=Number.isSafeInteger(saved?.frames)?clamp(saved.frames,0,max):0;
+  for(let i=0;i<frames&&restarted.status==='fighting';i++)stepArmy(restarted,fixed);
+  buildBattle();battle=restarted;world?.prepare(battle.teams);mapControls();
+  payoutState='';receipt=null;accumulator=0;clock=battle.time;previous=0;
+  countdown=Number.isFinite(saved?.countdown)?clamp(saved.countdown,.1,deploymentCountdown):deploymentCountdown;
+  message(world?'':'The 3D renderer could not start. You can still retreat.');
+  if(saved?.withdrawn&&battle.status==='fighting')battle.status='retreated';
+  if(battle.status!=='fighting'){summary(battle.status);return}
+  const next=!world||saved?.phase==='paused'?'paused':saved?.phase==='live'?'live':'countdown';
+  el('count').textContent=next==='paused'?'Paused':String(Math.ceil(countdown));
+  setPhase(next);checkpoint();
+  if(next==='countdown')countdownCue(Math.ceil(countdown));
+ }
+ async function restoreRun(messageOnEmpty=''){
+  if(phase==='restoring')return;
+  const id=++restoreId;
+  setPhase('restoring');
+  try{
+   const run=await gameRead('army-run');
+   if(id!==restoreId||!open)return;
+   if(run){loadRun(run);return}
+   if(getWallet()?.activeArmyRunId)applyWallet(await gameRead('wallet'));
+   setPhase('setup');chooseRivals();message(messageOnEmpty);
+  }catch(error){
+   if(id===restoreId&&open){setPhase('restore-error');message(error.message)}
+  }
+ }
  async function start(){
-  if(startingBattle||!world||!battle||!ready||!loaded||!deployment.length||!unlocked(getWallet(),chapter))return;
+  if(phase!=='setup'||!world||!battle||!ready||!loaded||!deployment.length||!unlocked(getWallet(),chapter))return;
   const valid=deployment.filter(c=>active(c.row[0]));
   if(valid.length!==deployment.length){deployment=valid;refreshSetup();message('An injured card was removed from deployment.');return}
-  startingBattle=true;
-  sound.preloadCombatSupport();
-  const selected={map:arena,chapter,tier,seriesKey:trilogy?.key,ids:deployment.map(c=>c.row[0])};
-  let run;
-  try {run=await startArmyBattle(selected);}
-  catch(error){if(open)message(error.message);return;}
-  finally{startingBattle=false;}
-  if(!open||phase!=='setup'||arena!==selected.map||chapter!==selected.chapter||tier!==selected.tier||trilogy?.key!==selected.seriesKey||
-    deployment.map(c=>c.row[0]).join(',')!==selected.ids.join(','))return;
-  buildBattle();battle=beginArmyRun(run);world.prepare(battle.teams);
-  payoutState='';receipt=null;accumulator=0;countdown=deploymentCountdown;message('');
-  const count=el('count');count.textContent='3';setPhase('countdown');
-  countdownCue(3);
-  el('field').scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
+  sound.preloadCombatSupport();setPhase('starting');
+  try{
+   const {wallet,result:run}=await startArmyBattle({map:arena,chapter,tier,seriesKey:trilogy?.key,ids:ids()});
+   loadRun(run);applyWallet(wallet);
+   el('field').scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
+  }catch(error){await restoreRun(error.message)}
+ }
+ function askRetreat(){
+  if(!playing()||el('field').querySelector('dialog[open]'))return;
+  const prompt=document.createElement('dialog');
+  prompt.className='battle-retreat';
+  prompt.setAttribute('aria-label','Retreat from Army battle?');
+  prompt.innerHTML='<h2>Retreat from Army battle?</h2><div><form method="dialog"><button value="cancel" class="outline" autofocus>Keep fighting</button> <button class="outline" value="retreat">Confirm retreat</button></form></div>';
+  el('field').append(prompt);
+  prompt.addEventListener('close',()=>{
+   prompt.remove();
+   if(prompt.returnValue==='retreat'&&playing()){
+    battle.status='retreated';summary('retreated');
+   }
+  },{once:true});
+  prompt.showModal();
  }
  function drawReceipt(){
   const box=el('result').querySelector('.army-result-loot');
@@ -383,8 +444,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const tickets=animate?Object.keys(currencies).flatMap(kind=>earned[kind]>0?[[kind,rewards.reserve(kind,earned[kind])]]:[]):[];
    applyWallet(wallet);
    if(match!==battle)return;
-   payoutState='paid';receipt=earned;drawReceipt();patchControl();
-   chapterControls();
+   payoutState='paid';receipt=earned;clearCheckpoint(match.id);drawReceipt();patchControl();
+   chapterControls();onBattleChange?.();
    if(animate){
     for(const [kind,ticket] of tickets)rewards.launch(ticket,el('result').querySelector('[data-currency="'+kind+'"]'),{front:true});
    }
@@ -397,7 +458,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   el('result').dataset.result=status;
   el('result').innerHTML='<strong>'+resultText[status]+'</strong><small>'+defeated+' / '+currentChapter().count+
    ' rivals defeated · '+timeText(battle.time/armySpeed)+'</small><div class="army-result-loot"></div>';
-  payoutState='saving';setPhase('done');
+  payoutState='saving';setPhase('done');checkpoint();
   if(status==='retreated')sound.playGameReady('gdQuit',{level:.69});
   else sound.play(status==='won'?'victory':status==='lost'?'loss':'guard',{level:.85});
   credit(battle);
@@ -573,6 +634,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    casts=casts.filter(c=>battle.time-c.started<c.length);bursts=bursts.filter(f=>battle.time-f.at<f.life).slice(-26);
    clock=battle.time;updateHud();
   }
+  if(playing()&&now-lastCheckpoint>=1000){lastCheckpoint=now;checkpoint()}
   const refresh=world?.software?phase==='live'?1/24:1/15:phase==='live'?1/60:1/27;
   if(world&&now/1000-renderAt>=refresh){
    const field=el('field');
@@ -586,6 +648,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   }
  }
  function edit(){
+  if(!canChangeChallenge())return;
   payoutState='';receipt=null;setPhase('setup');sound.stop();refreshSetup();
  }
  function bind(){
@@ -690,11 +753,13 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
      if(canChangeChallenge()&&unlocked(getWallet(),chapter+1)){chapter++;chooseRivals()}
      break;
     case 'retry-loot':if(payoutState==='error')credit(battle);break;
-    case 'retreat':if(phase==='paused'){battle.status='retreated';summary('retreated')}break;
+    case 'retreat':askRetreat();break;
+    case 'restore':restoreRun();break;
+    case 'audio':sound.toggle();button.setAttribute('aria-pressed',String(sound.enabled));button.innerHTML=ico(sound.enabled?'volume':'muted');break;
     case 'edit':edit();break;
     case 'clear':deployment=[];sound.play('select');refreshSetup();el('search').focus();break;
-    case 'pause':sound.stop();el('count').textContent='Paused';setPhase('paused');break;
-    case 'resume':setPhase('live');break;
+    case 'pause':sound.stop();el('count').textContent='Paused';setPhase('paused');checkpoint();break;
+    case 'resume':setPhase('live');checkpoint();break;
     case 'retry':message('');refreshCollection();chooseRivals();break;
    }
   });
@@ -708,7 +773,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    try{localStorage.setItem('gdlb.armyBackdrops',JSON.stringify(backdrops))}catch{}
    sound.play('select');mapControls();
   }});
-  document.addEventListener('visibilitychange',()=>{previous=0;heldKeys.clear()});
+  document.addEventListener('visibilitychange',()=>{previous=0;heldKeys.clear();if(document.hidden)checkpoint()});
  }
  function cameraAction(control){
   if(panDirections[control]){panBy(...panDirections[control],62);return;}
@@ -723,7 +788,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(open===on)return;
   open=on;root.hidden=!on;
   if(!on){
-   seriesPicker.close();cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop();return;
+   checkpoint();restoreId++;seriesPicker.close();cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop();return;
   }
   if(!built){
    root.innerHTML=markup();bind();
@@ -735,11 +800,20 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(world){
    previous=0;renderAt=-1;frame=requestAnimationFrame(tick);
   }else message('The 3D renderer could not start in this browser.');
-  if(phase==='countdown'){phase='setup';battle=null}
-  else if(phase==='live'){phase='paused';el('count').textContent='Paused'}
   setPhase(phase);zoomTo(view.zoom);
-  if(phase==='setup'){slotsStamp='!';chooseRivals()}else if(battle)world?.prepare(battle.teams);
+  if(phase==='setup'&&getWallet()?.activeArmyRunId)restoreRun();
+  else if(phase==='setup'){slotsStamp='!';chooseRivals()}
+  else if(battle)world?.prepare(battle.teams);
   refreshCollection();
  }
- return {show,refreshCollection,setWallet(){if(open){chapterControls();lootPreview();seriesPicker.setWallet()}}};
+ return {show,refreshCollection,get routeLocked(){return routeLocked()},setWallet(wallet){
+  if(!open)return;
+  if(wallet.activeArmyRunId&&wallet.activeArmyRunId!==battle?.id&&canChangeChallenge())restoreRun();
+  else if(!wallet.activeArmyRunId&&playing()){
+   clearCheckpoint(battle.id);battle=null;
+   el('field').querySelector('dialog[open]')?.close();
+   setPhase('setup');chooseRivals();message('This battle ended in another tab.');
+  }
+  chapterControls();lootPreview();seriesPicker.setWallet();
+ }};
 }

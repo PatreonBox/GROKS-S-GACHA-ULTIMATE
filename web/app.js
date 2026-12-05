@@ -32,6 +32,18 @@ import {cardRarity,indexCardRanks,rarityBadge} from './card-rarity.js';
 import {discoveryTotals} from './data/discovery-index.js';
 import {loadingMarkup} from './loading.js';
 const $=id=>document.getElementById(id);
+const gameArtwork='.game-card-art,.scene-shot,.arena-world,.chest-reveal canvas,.chest-fallback-box,.banner-chest,.rare-stage,.army-field canvas';
+for(const name of ['contextmenu','dragstart']){
+ document.addEventListener(name,event=>{
+  if(event.target instanceof Element&&event.target.closest(gameArtwork))event.preventDefault();
+ });
+}
+document.addEventListener('copy',event=>{
+ if(document.activeElement?.closest('input,textarea,[contenteditable="true"]'))return;
+ const node=getSelection()?.anchorNode;
+ const element=node instanceof Element?node:node?.parentElement;
+ if(element?.closest(gameArtwork))event.preventDefault();
+});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>n==null?'—':Number(n).toLocaleString('en-US');
 const small=n=>n==null?'—':Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(n);
@@ -213,11 +225,18 @@ function drawTierNav(showLists) {
  }).join('');
 }
 const baseSorts=[['downloads','Most downloaded'],['likes','Most liked'],['newest','Newest ID'],['tier','Difficulty tier']];
-let resumeArena=false;
+function syncBattleRoute(){
+ const active=arcade?.battleRoute;
+ document.body.toggleAttribute('data-in-battle',Boolean(active));
+ if(seed&&active&&location.hash!=='#'+active)setSection(location.hash.slice(1));
+}
 function setSection(route){
- if((resumeArena||arcade?.pvpRouteLocked)&&route!=='battle/pvp'){
-  history.replaceState(history.state,'','#battle/pvp');
-  route='battle/pvp';
+ const active=arcade?.battleRoute;
+ document.body.toggleAttribute('data-in-battle',Boolean(active));
+ if(active&&route!==active){
+  window.history.replaceState(window.history.state,'','#'+active);
+  if(section+'/'+activeTier===active)return;
+  route=active;
  }
  const selected=readRoute(route);
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
@@ -231,8 +250,7 @@ function setSection(route){
  archiveRefresh.schedule();demonRefresh.schedule();
  const inArcade=['gacha','battle','kingdom','trading','progression'].includes(section);
  document.querySelector('.board').hidden=inArcade||playerRanks()||onRewards;
- const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,{...selected,resumeArena});
- resumeArena=false;
+ const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,selected);
  dailyRewards.show(onRewards?'rewards':onMenu?'menu':null);
  guides.select(sectionGuideId(section,activeTier),{locked:Boolean(blocked)});
  arcade.activateAfkRewards();
@@ -522,7 +540,6 @@ async function start(){
  try{
   const session=await gameSession();
   if(session.banned||session.requiresSignIn&&!session.signedIn)return;
-  resumeArena=Boolean(session.arenaMatchActive);
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
   setGuideProgress(session.wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
   guides=createSectionGuides($('gameGuide'));
@@ -530,8 +547,9 @@ async function start(){
    sound,rewards:rewardFlights,initialWallet:session.wallet,levelCover:cover,
    localCover:id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'',
    openLevel:(row,cardInfo)=>{storeRows([row]);showDetails(row[0],undefined,cardInfo)},
-   announce,onGuide:guides.select,
+   announce,onGuide:guides.select,onBattleChange:syncBattleRoute,
   });
+  syncBattleRoute();
   dailyRewards=createDailyRewards({
    root:$('dailyRewards'),entry:$('dailyRewardsEntry'),applyWallet:arcade.applyWallet,openPull:arcade.openPull,rewards:rewardFlights
   });

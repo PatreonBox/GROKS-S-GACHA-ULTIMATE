@@ -229,9 +229,7 @@ export function replayArmy(run,frames,withdrawn,now) {
  return battle;
 }
 
-export async function startArmyBattle(args) {
- return (await gameCommand('army.begin',{...args,encounterVersion:armyEncounterVersion},null)).result;
-}
+export const startArmyBattle=args=>gameCommand('army.begin',{...args,encounterVersion:armyEncounterVersion},'army-started');
 export async function settleArmyBattle(battle) {
  const {wallet,result} = await gameCommand('army.finish',{id:battle.id,frames:battle.frames,withdrawn:battle.status==='retreated'});
  return {wallet,receipt:result};

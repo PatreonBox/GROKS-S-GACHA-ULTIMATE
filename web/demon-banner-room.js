@@ -1,3 +1,4 @@
+import {bannerChestAsset} from './chest-motion.js';
 import {formatDrawOdds} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
@@ -43,7 +44,8 @@ function bindLevelShots(scope,gachaArt){
 export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}){
  let body,wallet,banner='standard',page='',target,dialog,operation=false,admin=false;
  let serverClock=Date.now(),receivedAt=performance.now();
- let status='';
+ let status='',visit=0;
+ window.addEventListener('pagehide',()=>{visit++;closeDialog()});
  const carousel=createBannerCarousel({gachaArt,load:()=>gameRead('banner-levels')});
  const playerLevel=()=>playerProgress(wallet?.playerXp).level;
  const carouselProfile=()=>playerLevel()+'|'+(wallet?.luck||0);
@@ -66,7 +68,6 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  function renderControls(){
   const controls=controller();if(!controls)return;
   const pity=bannerPity(wallet,banner),level=playerLevel(),keys=available(),locked=!canPull(),max=wallet?maxBannerDraws(wallet,banner):0;
-  const pending=Boolean(wallet?.pending);
   controls.querySelector('.banner-pity').innerHTML=bannerGuarantees(banner).map(({counter,rarity,limit,unlock})=>{
    const label=rarity.label+'+',used=Math.max(0,Math.min(pity[counter],limit-1)),startsAt=Math.max(unlock,config().level);
    const due=level>=startsAt&&used===limit-1;
@@ -75,16 +76,14 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><progress max="'+limit+
     '" value="'+(level<startsAt?0:used)+'" aria-label="'+label+' guarantee"></progress></div>';
   }).join('');
-  const purchases=controls.querySelector('.banner-draw-actions'),buttons=pending?
-   '<button type="button" class="primary banner-draw" data-banner-action="resume">Resume opening</button>':
-   [1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])].map(value=>{
+  const purchases=controls.querySelector('.banner-draw-actions'),buttons=[1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])].map(value=>{
    const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
    const unavailable=locked||bulk||keys<cost;
     return '<button type="button" class="'+(value===1?'primary':'outline')+' banner-draw" data-banner-quantity="'+value+'" '+(operation||unavailable?'disabled':'')+'>'+
      (bulk?lockBadge(featureLevel('bulk')):'<span>'+(value==='max'?'Open Max · '+format(total):'Open '+value)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
-  controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':pending?'Finish your current opening before starting another.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
+  controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
  }
  function featured(){
   if(banner!=='special')return '';
@@ -103,7 +102,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    }).join('')+
    '</div><a class="outline demon-shop-link" href="#gacha/keys">'+demonKeyIcon+' Key Shop</a></div>'+
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
-   '<div class="banner-intro"><img class="banner-chest" src="'+(banner==='pro'?'/assets/models/pro-chest-closed.webp':'/assets/packs/banner-'+banner+'-chest.webp')+'" alt="" decoding="async">'+
+   '<div class="banner-intro"><img class="banner-chest" src="'+bannerChestAsset(banner,'closed')+'" alt="" decoding="async">'+
    '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
    (banner==='special'?'<p>Your featured level is '+featuredOddsMultiplier+'× more likely to drop.</p>':'')+
    (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'×</strong> Legendary+ odds</div>':'')+
@@ -132,7 +131,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   const achievementNote=body.querySelector('[data-key-shop-achievements]'),queued=wallet?.demonKeysToClaim||0;
   achievementNote.hidden=!queued;
   if(queued)achievementNote.textContent=format(queued)+(queued===1?' achievement key':' achievement keys')+
-   (wallet?.pending?' will be added automatically after this opening.':' will be added when there is room in your wallet.');
+   ' will be added when there is room in your wallet.';
   const {max,remaining,restocksAt}=keyQuote(),input=form.elements.quantity;
   const timer=body.querySelector('[data-key-restock]');
   body.querySelector('[data-key-stock]').textContent=format(remaining)+' / '+demonKeyDailyStock+' available today';
@@ -269,7 +268,6 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   el.querySelector('[data-remove-featured]')?.addEventListener('click',()=>{target=null;done()});
  }
  function testDialog(initial){
-  if(wallet?.pending){begin(wallet.pending);return}
   const el=modal(initial==='Impossible'?'Impossible list':'Gacha testing',
    '<p>Pick the first card and finish. Open a full chest for free and keep the cards in My cards.</p>'+
    '<form class="banner-test-form"><div class="banner-test-options"><label>Banner<select name="banner">'+
@@ -305,13 +303,13 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    operation=true;submit.disabled=true;message.hidden=true;
    const selectedBanner=form.elements.banner.value,finish=form.elements.finish.value;
    try{
-    const {wallet:next}=await gameCommand('admin.gacha.open',{banner:selectedBanner,
+    const {wallet:next,opening}=await gameCommand('admin.gacha.open',{banner:selectedBanner,
      ...(selectedBanner==='special'&&target?{targetId:target[0]}:{}),
      ...(category?{category}:{}),...(picked?{levelId:picked[0]}:{}),...(finish?{finish}:{})},'demon.pull');
     applyWallet(next);
     if(!el.open)return;
     sound.play('buy',{level:.70});
-    el.close();begin(next.pending);
+    el.close();begin(opening);
    }catch(error){
     message.textContent=error.message;message.hidden=false;
    }finally{
@@ -321,14 +319,14 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  }
  async function transact(action,args){
   if(operation)return;
-  const requestHost=body;
+  const requestHost=body,requestVisit=visit;
   operation=true;status='';if(page==='keys')renderShop();else renderControls();
   try{
-   const {wallet:next,result}=await gameCommand(action,args,action);
+   const {wallet:next,result,opening}=await gameCommand(action,args,action);
    applyWallet(next);
    if(action==='demon.keys.buy'||action==='demon.pull')sound.play('buy',{level:.70});
-   if(requestHost===body){
-    if(action==='demon.pull')begin(next.pending);
+   if(requestHost===body&&requestVisit===visit){
+    if(action==='demon.pull')begin(opening);
     else{
      status=format(result.keys)+(result.keys===1?' Demon Key added.':' Demon Keys added.');
      const input=body.querySelector('[data-key-purchase] input');
@@ -336,7 +334,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
     }
    }
   }catch(error){
-   if(requestHost===body){
+   if(requestHost===body&&requestVisit===visit){
     status=error.message;onError(error);
     if(action==='demon.keys.buy'){
      try{applyWallet(await gameRead('wallet'))}catch{}
@@ -365,7 +363,6 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    body.querySelector('[data-key-purchase] input').value=keyQuote().max;
    renderShop();
   }
-  else if(action==='resume')begin(wallet.pending);
  }
  function submit(e){
   if(!e.target.matches('[data-key-purchase]'))return;

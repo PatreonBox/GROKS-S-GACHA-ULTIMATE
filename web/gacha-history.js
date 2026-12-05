@@ -1,3 +1,4 @@
+import {bannerChestAsset} from './chest-motion.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
 import {demonBanners} from './demon-banner.js';
@@ -18,15 +19,11 @@ export function openingTitle(run){
  return banner?banner.name+' Demon Banner':(packs.find(pack=>pack.id===run.packId)?.name||'Coin')+' Pack';
 }
 
-export function createGachaHistory({enc,resume}){
+export function createGachaHistory({enc}){
  let root,wallet,request,source='',page=0,cursors=[null];
- function pending(){
-  if(!root)return;
-  root.querySelector('[data-history-resume]').hidden=!wallet?.pending;
- }
  function entry(item){
   const banner=demonBanners[item.banner],pack=packs.find(pack=>pack.id===item.packId)||packs[0];
-  const art=banner?'/assets/packs/banner-'+banner.id+'-chest.webp':packArt(pack);
+  const art=banner?bannerChestAsset(banner.id,'closed'):packArt(pack);
   const cost=item.dailyRewardDay?'Day '+item.dailyRewardDay:item.keyCost>0?number(item.keyCost)+' Demon Keys':
    item.coinCost>0?formatCoins(item.coinCost)+' coins':'';
   const unit=banner?'draw':'pack',amount=number(item.quantity)+' '+unit+(item.quantity===1?'':'s')+' · '+number(item.cards)+' cards';
@@ -73,7 +70,6 @@ export function createGachaHistory({enc,resume}){
    '<div><h2 id="gachaHistoryTitle">Gacha History</h2><p>Select a completed opening to see its cards.</p></div>'+
    '<label>Source<select data-history-source><option value="">All openings</option><option value="packs">Coin Packs</option>'+
    '<option value="banners">Demon Banners</option><option value="daily">Daily Rewards</option></select></label></div>'+
-   '<button type="button" class="primary" data-history-resume hidden>Resume opening</button>'+
    '<div data-history-rows></div><nav class="paging history-paging" aria-label="Gacha history pages" hidden>'+
    '<button type="button" data-history-prev>Previous</button><span data-history-page role="status"></span><button type="button" data-history-next>Next</button></nav></section>';
   const filter=host.querySelector('[data-history-source]');
@@ -81,12 +77,11 @@ export function createGachaHistory({enc,resume}){
   filter.onchange=()=>{source=filter.value;page=0;cursors=[null];load()};
   host.querySelector('[data-history-prev]').onclick=()=>{page--;load()};
   host.querySelector('[data-history-next]').onclick=()=>{page++;load()};
-  host.querySelector('[data-history-resume]').onclick=resume;
-  pending();load();
+  load();
  }
  return {show,leave(){request?.abort();root=null;},setWallet(next){
   const changed=wallet&&wallet.lastPull?.id!==next.lastPull?.id;
-  wallet=next;pending();
+  wallet=next;
   if(changed&&root&&page===0)load();
  }};
 }

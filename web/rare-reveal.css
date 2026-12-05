@@ -172,3 +172,5 @@ dialog.rare-reveal[open]{
  .vault-shell,.rare-reveal .rare-back,.rare-impact,.rare-reveal[data-hover] .rare-float,.rare-reveal[data-revealed] .rare-front::after{animation:none}
  .rare-hero,.rare-head strong,.rare-head small,.rare-environment,.rare-reveal>canvas{transition:none}
 }
+
+.rare-controls [hidden]{display:none}

@@ -24,7 +24,7 @@ import {newWallet} from '../web/game-rules.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
 import {readRoute} from '../web/demon-tiers.js';
-import {chestDropMotion,chestKeyMotion,chestTimeline} from '../web/chest-motion.js';
+import {chestDropMotion,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
 import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-sound.js';
 import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
@@ -599,7 +599,7 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
 });
 
 test('Card stat and interface icons survive the production asset build',async()=>{
- const symbols={battleMode:'battle-sword',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',paintbrush:'paint-palette',search:'search',skull:'skull'};
+ const symbols={battleMode:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',paintbrush:'paint-palette',search:'search',skull:'skull'};
  const paths=['/card-art/heart.webp','/card-art/sword.webp','/assets/faces/impossible.webp',
   ...[...Object.values(symbols),'cube-shop-bag','discord','new-sticker'].map(icon=>'/assets/ui/'+icon+'.webp')];
  assert.equal(cardFace('Impossible'),'/assets/faces/impossible.webp');
@@ -696,6 +696,23 @@ test('Demon chest openings select the uploaded sound at the correct rarity bound
   assert.equal(response.headers.get('Content-Type'),'audio/ogg');
   assert.equal(response.headers.get('Content-Range'),`bytes 0-31/${original.length}`);
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),original.subarray(0,32));
+ }
+});
+
+test('the Secret chamber hatch opens before descent and ordinary chests stay above ground',()=>{
+ for(const rarity of ['common','legendary','celestial','secret','divine','apex','impossible']){
+  const plan=chestTimeline(rarity);
+  if(!protectedChestRarity(rarity)){
+   assert.equal(plan.descent,0);
+   assert.deepEqual(chestTrapdoorMotion(plan.landing,plan),{opening:0,depth:0,follow:0});
+   continue;
+  }
+  const opened=chestTrapdoorMotion(.48,plan);
+  assert.equal(opened.opening,1);
+  assert.equal(opened.depth,0);
+  const moving=chestTrapdoorMotion(.80,plan);
+  assert.ok(moving.depth>0&&moving.depth<1);
+  assert.deepEqual(chestTrapdoorMotion(plan.landing,plan),{opening:1,depth:1,follow:1});
  }
 });
 
@@ -1188,7 +1205,7 @@ test('owner save adjustments are idempotent and private on player rankings',asyn
   assert.deepEqual((await (await call(memberId,'/api/players',null,'')).json()).rows.map(row=>row.alias),['Fixture member']);
   const pull=await command(adminId,'pack.buy',{packId:'common',quantity:1});
   assert.equal(pull.status,200);
-  assert.equal((await pull.json()).wallet.pending.luckAtPurchase,luck);
+  assert.equal((await pull.json()).opening.luckAtPurchase,luck);
   assert.equal((await command(adminId,'admin.reset',{confirmation:'reset'})).status,400);
   const reset=await command(adminId,'admin.reset',{confirmation:'RESET'});
   assert.equal(reset.status,200);

@@ -32,7 +32,7 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
  const rules=stageRules(stage);
  return '<section class="campaign" aria-label="Battle campaign"><header class="campaign-heading"><h2>Campaign</h2>'+
   '<div><span><b>'+stages+' / '+campaignStages.length+'</b> cleared</span><span>'+ratingIcon()+' <b>'+medals+' / '+campaignStages.length*3+'</b></span></div></header>'+
-  '<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'"><img class="campaign-art" src="'+enc(coverSource(stage.team.at(-1)))+'" alt="">'+
+  action+'<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'"><img class="campaign-art" src="'+enc(coverSource(stage.team.at(-1)))+'" alt="">'+
   '<div class="campaign-focus-body"><small class="campaign-tier"><img src="'+face(difficulties[stage.tier])+'" alt=""> Stage '+stage.number+' · '+difficulties[stage.tier]+' · '+campaignStageLabel(stage)+'</small>'+
   '<h3>'+stage.name+'</h3><p class="campaign-captain">Captain <b>'+stage.captain+'</b></p>'+
   '<ul class="campaign-rules">'+rules.map(rule=>'<li>'+rule+'</li>').join('')+'</ul>'+
@@ -42,7 +42,7 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
   '<span class="campaign-key-prize">'+ico('demonKey')+' <b>'+keyPrize+' Demon Keys</b> first clear'+(cleared?' ✓':'')+'</span>'+
   '<span>'+coin+' <b>'+number(masteryPrize)+'</b> 3-star bonus'+(mastered?' ✓':'')+
   '</span><span>'+coin+' <b>'+(cleared?'≈ '+number(campaignRepeatMultiplier)+'×</b> replay bounties':number(campaignFirstMultiplier)+'×</b> bounties on first clear')+'</span></div>'+
-  '<div class="campaign-actions">'+action+'</div></div></article><div class="campaign-map" aria-label="Campaign stages">'+map+'</div></div></section>';
+  '</div></article><div class="campaign-map" aria-label="Campaign stages">'+map+'</div></div></section>';
 }
 
 export function campaignOutcome(b){
