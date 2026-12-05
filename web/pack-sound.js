@@ -192,10 +192,10 @@ export function createPackSound(){
     .catch(()=>{bytes=null;failedAt=performance.now()}).finally(()=>{decoding=null});
   }catch{/* Audio support is optional for gameplay. */}
  }
- function fadeOut(voice){
+ function fadeOut(voice,release=['rareMusic','rareBed','chest'].includes(voice.lane)?.095:.014){
   if(voice.stopping)return;
   voice.stopping=true;
-  const now=ctx.currentTime,end=now+(['rareMusic','rareBed','chest'].includes(voice.lane)?.095:.014);
+  const now=ctx.currentTime,end=now+release;
   const level=voice.gain.gain;
   if(typeof level.cancelAndHoldAtTime==='function')level.cancelAndHoldAtTime(now);
   else{level.cancelScheduledValues(now);level.setValueAtTime(level.value,now)}
@@ -224,7 +224,7 @@ export function createPackSound(){
  function stopAll(){generation++;audioEpoch++;silence()}
  function emitClip(track,[offset,length],lane,rate,pan,level,loopLength=0){
   const active=[...voices].filter(v=>v.lane===lane&&!v.stopping);
-  if(active.length>=limits[lane])fadeOut(active[0]);
+  if(active.length>=limits[lane])fadeOut(active[0],lane==='xp'?.18:undefined);
   const source=ctx.createBufferSource(),gain=ctx.createGain();
   source.buffer=track;source.playbackRate.value=rate;gain.gain.value=level;
   const start=ctx.currentTime;
@@ -527,26 +527,29 @@ export function createPackSound(){
   finally{clearTimeout(loadTimer);}
  }
  function playXpGain(amount,duration,isCurrent){
-  if(!enabled||document.hidden)return;
+  if(!enabled||document.hidden||!audioPercent('sfx'))return;
   const epoch=audioEpoch,started=performance.now(),loading=prepareGame('expFly');
   let voice,cancelled=false;
   const play=()=>{
    const track=gameBuffers.get('expFly'),left=(duration-(performance.now()-started))/1000;
-   if(cancelled||!isCurrent()||epoch!==audioEpoch||!enabled||document.hidden||
+   if(cancelled||!isCurrent()||epoch!==audioEpoch||!enabled||document.hidden||!audioPercent('sfx')||
     ctx?.state!=='running'||!track||left<.18)return;
    const offset=.012,loopEnd=Math.min(.64,track.duration),rate=.94;
    const peak=Math.min(2.12,1.08+.125*Math.log2(1+amount/6));
-   const level=.76,now=ctx.currentTime,end=now+left;
-   const limit=now+Math.max(left+.2,7);
+   const level=.76,now=ctx.currentTime,end=now+left,release=.38;
    cueSerial++;
-   voice=emitClip(track,[offset,loopEnd-offset],'xp',rate,0,level,left>=.79?loopEnd:0);
+   voice=emitClip(track,[offset,track.duration-offset],'xp',rate,0,level,loopEnd);
    const source=voice.source,gain=voice.gain.gain;
-   if(source.loop)source.loopStart=offset;
+   source.loopStart=offset;
    source.playbackRate.setValueAtTime(rate,now);
    source.playbackRate.exponentialRampToValueAtTime(peak,end);
-   gain.setValueAtTime(level,limit-.065);
-   gain.linearRampToValueAtTime(0,limit);
-   source.stop(limit+.004);
+   // Let the sound land after the last XP frame, even if animation frames stall.
+   gain.setValueAtTime(0,now);
+   gain.linearRampToValueAtTime(level,now+.03);
+   gain.setValueAtTime(level,end);
+   gain.linearRampToValueAtTime(level*.32,end+release*.48);
+   gain.linearRampToValueAtTime(0,end+release);
+   source.stop(end+release+.012);
   };
   if(loading||resuming)Promise.all([loading,resuming]).then(play);
   else play();

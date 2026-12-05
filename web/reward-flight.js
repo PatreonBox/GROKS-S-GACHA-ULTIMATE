@@ -94,7 +94,8 @@ export function createRewardFlight(format=headerAmount){
    if(now-lastCoinPulse<205)return;
    lastCoinPulse=now;
   }
-  badge?.animate?.([{filter:'brightness(1.9)',scale:b.reduce?'1':'1.12'},{filter:'brightness(1)',scale:'1'}],{duration:b.reduce?120:260,easing:'ease-out'});
+  const pulseTarget=badge?.matches('.wallet-link')?badge.querySelector('span'):badge;
+  pulseTarget?.animate?.([{filter:'brightness(1.9)',scale:b.reduce?'1':'1.12'},{filter:'brightness(1)',scale:'1'}],{duration:b.reduce?120:260,easing:'ease-out'});
  }
  function frame(now){
   if(queuedCoin&&now>=nextCoin){

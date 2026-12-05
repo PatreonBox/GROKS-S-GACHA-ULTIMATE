@@ -859,8 +859,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    '<p class="pull-odds-note">'+(last.adminTest?'Card odds for this admin opening are shown for reference. ':banner?'Per card at player Level '+(last.playerLevelAtPurchase??0)+' with +'+(last.luckAtPurchase??0)+'% Luck. Foil odds include the finish roll.':
    'Per card with '+purchaseLevel+'Luck level '+(last.luckAtPurchase??0)+'. Regular pulls use difficulty odds. Ranked Extremes and vault cards use individual odds. Holo and Antimatter also include the finish roll.')+'</p><div class="result-card-grid"></div>'+
    (entries.length>30?'<div class="paging" aria-label="Pull results pages"><button type="button" data-result-prev>Previous cards</button><span role="status"></span><button type="button" data-result-next>Next cards</button></div>':'')+
-   '<div class="result-actions"><a class="outline" href="#gacha/collection">My cards</a><a class="'+(historyEntry?'primary':'outline')+'" href="#gacha/history">'+
-   (historyEntry?'Back to history':'Gacha History')+'</a>'+(historyEntry?'':'<a class="primary" href="'+shopLink+'">Continue</a>')+'</div></section>';
+   '<div class="result-actions"><a class="outline" href="#gacha/collection">'+gdText('My cards')+'</a><a class="'+(historyEntry?'primary':'outline')+'" href="#gacha/history">'+
+   gdText(historyEntry?'Back to history':'Gacha History')+'</a>'+(historyEntry?'':'<a class="primary" href="'+shopLink+'">'+gdText('Continue')+'</a>')+'</div></section>';
   const grid=body.querySelector('.result-card-grid');
   const previous=body.querySelector('[data-result-prev]'),next=body.querySelector('[data-result-next]');
   const pageSize=30,pages=Math.ceil(entries.length/pageSize);

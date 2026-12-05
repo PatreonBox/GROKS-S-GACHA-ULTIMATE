@@ -24,6 +24,10 @@
  .headwrap nav .tab .nav-label{display:none}
  .headwrap nav .tab .nav-short{display:block}
 }
+@media(min-width:681px) and (max-width:840px){
+ .headwrap nav .tab{flex-direction:column;gap:3px}
+ .headwrap nav .tab[data-level-locked]{grid-template-columns:minmax(0,1fr)}
+}
 @media(max-width:680px){
  .headwrap,main,footer{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
  .headwrap .brand{gap:6px}
@@ -34,6 +38,8 @@
  .headwrap .wallet-link span{max-width:6ch}
  .headwrap nav{gap:0;padding-top:1px}
  .headwrap .tab{flex-direction:column;gap:3px;padding:5px 1px 6px;min-height:47px;font-size:clamp(10px,2.65vw,13px)}
+ .headwrap nav .tab > :is(i,.tab-art){width:20px;height:20px;flex:none}
+ .headwrap nav .tab > i > img{max-width:100%;max-height:100%;object-fit:contain}
  .headwrap .tab svg,.headwrap .tab i .gd-rating-icon{width:16px;height:16px;flex:none}
  .headwrap .tab #saveCount:not(:empty){position:absolute;top:3px;left:calc(50% + 5px);padding:0 2px;font:9px/12px var(--mono)}
  .tab .nav-label,.arc-nav .nav-label{display:none}

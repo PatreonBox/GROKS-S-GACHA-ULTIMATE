@@ -1,5 +1,5 @@
-/* Frame artwork from the supplied BlankSheet UHD atlas. Slicing keeps the bevel
-   the same size on a short tab and a full-width action. */
+/* Paint the interior of the supplied button sprite once. A CSS rim keeps the
+   same corner radius and bevel at every width and fractional hover scale. */
 :root {
  --gd-blue: url('/assets/ui/buttons/plate-blue.webp');
  --gd-violet: url('/assets/ui/buttons/plate-violet.webp');
@@ -20,13 +20,15 @@ body :is(
  .paging button, .trade-pagination button, .battle-pager button, .pvp-pager button,
  .banner-pull-controls button, .combat-links a, .profile-showcase-nav button,
  .kingdom-plot-stats > :is([role="img"], [data-visitor-index]), [data-change-cube]
-):where(:not(.feature-arrow, .banner-arrow,
+):where(:not(.sheet-control, .feature-arrow, .banner-arrow,
  :has(> img:only-child:is([src$="/nav-arrow.webp"], [src$="/close.webp"], [src$="/exit.webp"])))) {
- border: 1px solid transparent;
- border-radius: 0;
- border-image: var(--gd-plate, var(--gd-gray)) var(--gd-slice, 24) fill / var(--gd-frame, 9px) / 0 stretch;
- background: transparent;
- box-shadow: none;
+ border: 2px solid #fff;
+ border-radius: 10px;
+ background: var(--gd-plate, var(--gd-gray)) center / 160% 160% no-repeat;
+ background-color: var(--gd-face-tint,#fff);
+ background-blend-mode: multiply;
+ box-shadow: inset 0 0 0 2px #131019, inset 0 4px 0 1px #ffffff50,
+  inset 0 -5px 0 1px #100a1c54, 0 2px 0 #090710;
  color: var(--gd-ink, #fff);
  font-family: var(--game-font);
  text-shadow: var(--gd-letter-shadow, 0 1px 2px #16101d, 0 0 2px #201126);
@@ -51,18 +53,19 @@ body :is(
 }
 :where(.tier-nav a, .history-switch a, .profile-showcase-nav button, .layout button, .order-tabs button, .admin-tabs button, [data-tab="saved"]) {
  --gd-plate: var(--gd-gray);
+ --gd-face-tint: #b4b4ba;
 }
 :where(.primary, .bt-primary, .guide-primary, .banner-pull-controls .primary),
 :is(nav a, nav button, .tab, .tier-link, .army-series-tabs button, .demon-controls button, .room-inspectors button,
  .room-camera button, .qty-options button, .layout button, .mine-quantity button, .admin-tabs button, .profile-showcase-nav button):is(.active, .selected, .on, [aria-current="page"], [aria-current="true"], [aria-pressed="true"]) {
  --gd-plate: var(--gd-green);
- --gd-slice: 10;
+ --gd-face-tint: #fff;
  --gd-ink: #172500;
  --gd-letter-shadow: 0 1px #eeffb9;
 }
 :is(button, a):is(:disabled, [aria-disabled="true"], [data-level-locked]) {
  --gd-plate: var(--gd-gray);
- --gd-slice: 24;
+ --gd-face-tint: #b4b4ba;
  --gd-ink: #fff;
  --gd-letter-shadow: 0 1px 2px #15151d;
 }
@@ -83,20 +86,28 @@ body .kingdom-plot-stats [data-visitor-index] { --gd-plate: var(--gd-blue); }
 body .kingdom-frame :is(.kingdom-controls:has(#kingdomControls), .room-camera) {
  border: 0; background: transparent; box-shadow: none; padding: 0;
 }
-body .tier-link small, body .tier-link .tier-level-count { color: inherit; }
+body :is(.tier-nav,.star-nav) .tier-link :is(strong,small,.tier-level-count) { color: inherit; }
+body .tier-link .gd-text-art, body .result-actions .gd-text-art { text-shadow: none; }
+@media (min-width: 681px) and (max-width: 840px) {
+ .star-nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 460px) {
+ .star-nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .tier-nav:not(.star-nav) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+ .tier-nav:not(.star-nav) .tier-link strong { font-size: 12px; }
+}
+.result-actions :is(.outline,.primary) { justify-content: center; text-align: center; }
 body :is(.trade-tabs [data-trade-count], .level-lock, .feature-new, .gacha-tab-alert) { text-shadow: none; }
 body .battle-mode-link[href]:active { transform: none; }
 
 body :is(#gameSound, #notificationBell, #openPlayerSettings, #openPlayerProfile, .kingdom-controls button, .room-camera button,
- .army-camera .iconbtn, .mast-tools .iconbtn, .head-tools .wallet-add):where(:not(:has(> img:only-child:is([src$="/nav-arrow.webp"], [src$="/close.webp"], [src$="/exit.webp"])))) {
+ .army-camera .iconbtn, .mast-tools .iconbtn, .head-tools .wallet-add):where(:not(.sheet-control, :has(> img:only-child:is([src$="/nav-arrow.webp"], [src$="/close.webp"], [src$="/exit.webp"])))) {
  border: 0; box-shadow: none; border-radius: 0;
  background: var(--gd-tool, var(--gd-round-blue)) center / contain no-repeat;
 }
 .kingdom-controls button[aria-pressed="true"], .room-camera button[aria-pressed="true"], #gameSound[aria-pressed="true"] { --gd-tool: var(--gd-round-cyan); }
 #gameSound[aria-pressed="false"] { --gd-tool: var(--gd-round-gray); }
 #notificationBell { --gd-tool: var(--gd-violet); }
-.head-tools .wallet-add { --gd-tool: url('/assets/ui/buttons/wallet-plus.webp'); }
-.head-tools .wallet-add > span { visibility: hidden; }
 .head-tools .wallet-control .wallet-link { border-radius: 7px; }
 #openPlayerProfile { display: grid; place-items: center; width: 44px; height: 44px; }
 #openPlayerProfile .player-avatar {
@@ -117,8 +128,7 @@ body :is(.feature-arrow, .banner-arrow, .army-camera button, .camera-tools butto
 
 @media (max-width: 680px) {
  .headwrap nav { gap: 3px; }
- .headwrap nav .tab { --gd-frame: 6px; min-height: 47px; padding-inline: 0; }
- .arc-heading .arc-nav a { --gd-frame: 6px; }
+ .headwrap nav .tab { min-height: 47px; padding-inline: 0; }
  body :is(.headwrap nav, .arc-nav, .battle-navigation, .combat-links) .gd-text-art { font-size: clamp(11px, 2.9vw, 13px); }
  body .arc-nav .gd-text-art { font-size: clamp(9px, 2.35vw, 12px); }
 }
@@ -131,8 +141,11 @@ body :is(.feature-arrow, .banner-arrow, .army-camera button, .camera-tools butto
  #kingdomRoom .kingdom-daylight i { grid-row: span 2; }
  #kingdomRoom .kingdom-daylight time { grid-column: 2; }
 }
-@media (max-width: 370px) {
+@media (max-width: 599px) {
  .headwrap nav { grid-template-columns: repeat(4, minmax(0,1fr)); row-gap: 4px; }
+}
+@media (max-width: 359px) {
+ body .headwrap nav .nav-short .gd-text-art { font-size: clamp(10px,3.15vw,11px); }
 }
 
 /* Use the same input feedback for links, sprite buttons and directional controls.
@@ -163,10 +176,9 @@ body :is(header .brand, header .head-tools a, header .head-tools button, nav a, 
  .room-inspectors button, .room-camera button, .admin-tabs button, .army-series-tabs button, .qty-options button,
  .demon-controls button, .layout button, .kingdom-plot-stats > :is([role="img"], [data-visitor-index]), .kingdom-controls button,
  .profile-showcase-nav button, #gameSound, #notificationBell, #openPlayerSettings, #openPlayerProfile, .head-tools .wallet-add) {
-  border: 1px solid ButtonText; border-image: none; background: ButtonFace; color: ButtonText; text-shadow: none;
+  border: 1px solid ButtonText; border-image: none; background: ButtonFace; box-shadow: none; color: ButtonText; text-shadow: none;
  }
  body :is(nav, .room-inspectors) :is([aria-current="page"], [aria-pressed="true"], .active) { border: 3px solid Highlight; }
- .head-tools .wallet-add > span { visibility: visible; }
 }
 
 /* The controls exported with a frame use their artwork as the entire button. */
@@ -205,28 +217,46 @@ body [data-afk-claim][hidden] { display: none; }
  #gameGuide, #openPlayerSettings { inline-size: 34px; min-inline-size: 32px; block-size: 40px; }
 }
 
-/* Let the select receive the click across its entire label. Each icon has its own gutter. */
-.filters .selectbox {
- --start-gutter: 34px; --end-gutter: 33px; padding: 0; gap: 0; min-width: 0;
+/* Both leaderboard filters use their own menu. The caret and the list share the trigger's expanded state. */
+.filters .selectbox { display: grid; padding: 0; gap: 0; min-width: 0; height: auto; min-height: 42px; }
+.filters .filter-trigger {
+ display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; width: 100%;
+ min-height: inherit; padding: 4px 10px; border: 0; border-radius: inherit; background: transparent;
+ color: #f3f1f8; text-align: start; font: 600 14px/1.2 var(--game-font); cursor: pointer;
 }
-.filters .selectbox select {
- width: 100%; min-width: 0; cursor: pointer; box-sizing: border-box; border-radius: inherit;
- padding-inline: var(--start-gutter) var(--end-gutter); text-overflow: ellipsis; font: inherit;
+.filters .filter-trigger:focus-visible { outline: 2px solid #d3b4ff; outline-offset: 2px; }
+.filters .filter-trigger[aria-expanded="true"] { background: #30283d; }
+.filter-trigger [data-filter-value] { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.filter-trigger :is(.filter-prefix,.filter-caret) { display: grid; place-items: center; width: 18px; height: 18px; flex: none; }
+.filter-trigger img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.filter-trigger .filter-caret { transform: rotate(0deg); transition: transform 180ms cubic-bezier(.2,.78,.32,1); }
+.filter-trigger[aria-expanded="true"] .filter-caret { transform: rotate(180deg); }
+.filter-options {
+ position: absolute; z-index: 15; top: calc(100% + 4px); inset-inline: -1px; width: auto; min-width: 100%;
+ overflow: auto; overscroll-behavior: contain; padding: 4px; margin: 0; color: #f3f1f8;
+ background: #232334; border: 2px solid #777088; border-radius: 8px; box-shadow: 0 5px 12px #08091380;
 }
-.filters .selectbox > i { position: absolute; pointer-events: none; display: grid; place-items: center; }
-.filters .selectbox > i:first-child { left: 9px; width: 17px; height: 17px; }
-.filters .selectbox > i:last-child { right: 9px; width: 17px; height: 17px; transition: rotate .18s cubic-bezier(.2,.8,.32,1.15); }
-.filters .selectbox > i img { width: 100%; height: 100%; object-fit: contain; }
-.filters .selectbox:has(select:open) > i:last-child { rotate: 180deg; }
+.filter-options[data-above] { top: auto; bottom: calc(100% + 4px); }
+.filter-options [role="option"] {
+ padding: 7px; min-height: 34px; display: flex; align-items: center; border-radius: 4px;
+ font: 600 14px/1.25 var(--game-font); overflow-wrap: anywhere; cursor: pointer;
+}
+.filter-options [aria-selected="true"] { color: #fff; background: #413552; }
+.filter-options [data-active] { outline: 1px solid #c4a0ff; outline-offset: -1px; }
+@media (hover: hover) {
+ .filter-options [role="option"]:hover:where(:not([aria-disabled="true"])) { color: #fff; background: #58466d; }
+}
+.filter-options [aria-disabled="true"] { opacity: .48; cursor: default; }
 @media (max-width: 600px) {
  .filters { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: center; gap: 7px; }
  .filters .search { grid-column: 1 / 4; grid-row: 1; min-width: 0; width: auto; }
  .filters .layout { grid-column: 4; grid-row: 1; justify-self: end; margin: 0; }
- .filters .selectbox { grid-column: span 2; grid-row: 2; }
+ .filters .selectbox { grid-column: span 2; grid-row: 2; min-height: 44px; }
  .filters:has(#difficultyBox[hidden]) .selectbox:not([hidden]) { grid-column: 1 / -1; }
- .filters .selectbox { --start-gutter: 9px; --end-gutter: 25px; }
- .filters .selectbox > i:first-child { display: none; }
- .filters .selectbox > i:last-child { right: 6px; width: 15px; height: 15px; }
+ .filters .filter-trigger { padding-inline: 8px; gap: 6px; }
+ .filter-trigger .filter-prefix { display: none; }
+ .filter-trigger .filter-caret { width: 16px; height: 16px; }
+ .filter-options [role="option"] { min-height: 40px; }
 }
 @media (max-width: 374px) {
  .filters .selectbox { grid-column: 1 / -1; grid-row: auto; }
@@ -240,7 +270,6 @@ body [data-afk-claim][hidden] { display: none; }
   rotate: -90deg; transition: rotate .18s cubic-bezier(.2,.8,.32,1.15);
  }
  select:open::picker-icon { rotate: 90deg; }
- .filters .selectbox select::picker-icon { display: none; }
  select::picker(select) {
   max-height: min(42vh,22rem); overflow: auto; color: #fff; border: 2px solid #777088;
   border-radius: 7px; background: #232334; padding: 4px; box-shadow: 0 5px 12px #08091380;
@@ -250,7 +279,7 @@ body [data-afk-claim][hidden] { display: none; }
  select option:is(:hover,:focus-visible) { background: #57446d; color: white; }
 }
 @media (prefers-reduced-motion: reduce) {
- .filters .selectbox > i:last-child, select::picker-icon { transition: none; }
+ .filter-trigger .filter-caret, select::picker-icon { transition: none; }
 }
 @media (forced-colors: active) {
  select:not([multiple],[size])::picker-icon { background: ButtonText; clip-path: polygon(100% 0,0 50%,100% 100%); }
@@ -275,8 +304,39 @@ body [data-afk-claim][hidden] { display: none; }
 
 body .banner-rotation { width: 36px; height: 36px; border: 0; background: transparent; box-shadow: none; }
 body .banner-rotation img { display: block; width: 100%; height: 100%; object-fit: contain; }
-body .layout #listView { border: 0; border-image: none; background: transparent; box-shadow: none; }
-body .layout #listView img { width: 28px; height: 28px; object-fit: contain; vertical-align: middle; }
-body .layout #listView:not([aria-pressed="true"]) img { filter: grayscale(.8) brightness(.86); }
+/* The Menu and plus sprites carry their own rims. Keep the entire hit area live. */
+body .headwrap #mainMenuTab,
+body .head-tools .wallet-add,
+body .filters .layout .sheet-control {
+ display: grid; place-items: center; padding: 0; border: 0; background: transparent;
+ box-shadow: none; text-shadow: none;
+}
+@media (min-width: 600px) { .headwrap nav { grid-template-columns: 44px repeat(6,minmax(0,1fr)); } }
+body .headwrap #mainMenuTab {
+ justify-self: center; align-self: center; width: 44px; height: 44px; min-height: 44px; max-width: 100%;
+}
+#mainMenuTab img, .wallet-add img, #listView img {
+ display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+}
+#mainMenuTab:not([aria-current="page"]) img { filter: saturate(.6) brightness(.91); }
+body .head-tools .wallet-add {
+ align-self: center; width: 30px; min-width: 26px; height: 36px; min-height: 32px;
+}
+.wallet-control { align-items: center; column-gap: 2px; }
+body .filters .layout { gap: 3px; padding: 0; border: 0; background: transparent; }
+body .filters .layout .sheet-control { width: 36px; height: 38px; border-radius: 50%; }
+body .filters #gridView i {
+ display: grid; place-items: center; width: 100%; height: 100%; color: #fff;
+ background: url('/assets/ui/buttons/round-blue.webp') center / contain no-repeat;
+}
+body .filters #gridView svg { width: 52%; height: 52%; stroke-width: 2.5; }
+body .layout button[aria-pressed="false"] :is(img,i) { filter: grayscale(.88) brightness(.82); }
+@media (max-width: 680px) {
+ body .head-tools .wallet-add { width: 25px; min-width: 23px; }
+ body .filters .layout .sheet-control { width: 31px; height: 37px; }
+}
+@media (forced-colors: active) {
+ body .filters .layout [aria-pressed="true"], body .headwrap #mainMenuTab[aria-current] { outline: 2px solid Highlight; }
+}
 body :is(.bookmark,.detailactions [data-save],#copyId) img { width: 1.6em; height: 1.6em; object-fit: contain; flex: none; }
 body [data-remove] > img[src$="/trash.webp"] { width: 100%; height: 100%; max-width: 36px; max-height: 36px; object-fit: contain; }

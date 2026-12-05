@@ -1,3 +1,4 @@
+import {createBoardFilter} from './board-filter.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
 import {cardFace} from './pack-model.js';
@@ -32,6 +33,7 @@ import {cardRarity,indexCardRanks,rarityBadge} from './card-rarity.js';
 import {discoveryTotals} from './data/discovery-index.js';
 import {loadingMarkup} from './loading.js';
 const $=id=>document.getElementById(id);
+const difficultyFilter=createBoardFilter($('difficulty')),sortFilter=createBoardFilter($('sort'));
 const gameArtwork='.game-card-art,.scene-shot,.arena-world,.chest-reveal canvas,.chest-fallback-box,.banner-chest,.rare-stage,.army-field canvas';
 for(const name of ['contextmenu','dragstart']){
  document.addEventListener(name,event=>{
@@ -228,21 +230,20 @@ function indexDemons(){
  if(count)count.textContent=num(extremeCount)+' levels';
  updateFeatured(ranked.slice(0,5));
 }
-const selectOpts=(a)=>a.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');
 function drawTierNav(showLists) {
  const starNav=$('starNav');starNav.hidden=!showLists;
  if(!starNav.hidden){
   starNav.innerHTML=Object.entries(starTiers).map(([slug,tier])=>{
    const active=isStarList()&&activeTier===slug;
    const range=tier.stars.join('–');
-   return '<a class="tier-link standard-'+slug+(active?' selected':'')+'" href="#stars/'+slug+'" '+(active?'aria-current="page"':'')+'><img src="/assets/faces/'+slug+'.webp" alt=""><span><strong>'+tier.name+'</strong><small>'+range+' '+(range==='1'?'star':'stars')+'</small><small class="tier-level-count">'+num(discoveryTotals[tier.name])+' levels</small></span></a>';
+   return '<a class="tier-link standard-'+slug+(active?' selected':'')+'" href="#stars/'+slug+'" '+(active?'aria-current="page"':'')+'><img src="/assets/faces/'+slug+'.webp" alt=""><span><strong>'+gdText(tier.name)+'</strong><small>'+range+' '+(range==='1'?'star':'stars')+'</small><small class="tier-level-count">'+num(discoveryTotals[tier.name])+' levels</small></span></a>';
   }).join('');
  }
  const nav=$('tierNav');nav.hidden=!showLists;
  if(nav.hidden)return;
  nav.innerHTML=Object.entries(tierNames).map(([slug, label])=>{
   const count=slug==='extreme'&&extremeCount!=null?extremeCount:seed.demonTiers[slug].count,active=section==='demons'&&activeTier===slug;
-  return '<a class="tier-link '+slug+(active?' selected':'')+'" href="#demons/'+slug+'" '+(active?'aria-current="page"':'')+'><img src="/assets/faces/demon-'+slug+'.webp" alt=""><span><strong>'+label+' Demons</strong><small'+(slug==='extreme'?' data-extreme-count':'')+'>'+(count==null?'Loading…':num(count)+' levels')+'</small></span></a>';
+  return '<a class="tier-link '+slug+(active?' selected':'')+'" href="#demons/'+slug+'" '+(active?'aria-current="page"':'')+'><img src="/assets/faces/demon-'+slug+'.webp" alt=""><span><strong>'+gdText(label+' Demons')+'</strong><small'+(slug==='extreme'?' data-extreme-count':'')+'>'+(count==null?'Loading…':num(count)+' levels')+'</small></span></a>';
  }).join('');
 }
 const baseSorts=[['downloads','Most downloaded'],['likes','Most liked'],['newest','Newest ID'],['tier','Difficulty tier']];
@@ -299,8 +300,8 @@ function setSection(route){
   sorts=baseSorts;filterLabel='Difficulty';
  }
  $('difficultyBox').hidden=isStarList()&&starTiers[activeTier].stars.length===1;
- $('difficulty').innerHTML=selectOpts(filters);$('difficulty').setAttribute('aria-label',filterLabel);
- $('sort').innerHTML=selectOpts(sorts);
+ difficultyFilter.setOptions(filters,filterLabel);
+ sortFilter.setOptions(sorts,'Rank levels by');
  restart();
 }
 function restart(){page=0;cursors=[null];liveTotal=null;nextPage=null;offline=false;loadPage()}
@@ -534,10 +535,7 @@ $('search').addEventListener('input',()=>{clearTimeout(timer);serial++;queryAbor
 $('difficulty').onchange=()=>{
  if(isTierList()){
   const meta=seed.demonTiers[activeTier],platformer=$('difficulty').value==='platformer';
-  for(const option of $('sort').options){
-   option.disabled=platformer&&((option.value==='rating'&&!meta.platformerScored)||(option.value==='placement'&&!meta.platformerRanked));
-  }
-  if($('sort').selectedOptions[0]?.disabled)$('sort').value='downloads';
+  sortFilter.setDisabled(value=>platformer&&((value==='rating'&&!meta.platformerScored)||(value==='placement'&&!meta.platformerRanked)),'downloads');
  }
  restart();
 };
