@@ -93,7 +93,12 @@ export function makeBattle(rows,enemies,tier,random=Math.random,training={}){
   u.bounty=payout(tier,u,random);
  });
  return {id:crypto.randomUUID(),seq:0,tier,allies:rows.map(r=>fighter(r,false,training[r[0]])),enemies:opponents,
-  economyVersion:3,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,status:'active',events:[],log:[]};
+  economyVersion:3,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,damageDealt:0,damageTaken:0,status:'active',events:[],log:[]};
+}
+export function battleDamageTotals(b){
+ const lostHp=team=>team.reduce((sum,unit)=>sum+Math.max(0,unit.maxHp-unit.hp),0);
+ return {damageDealt:b.damageDealt??lostHp(b.enemies),damageTaken:b.damageTaken??lostHp(b.allies),
+  damageLowerBound:b.damageLowerBound??((b.damageDealt==null||b.damageTaken==null)&&b.seq>0)};
 }
 function mostHurt(units,exclude=-1){
  let chosen=-1;
@@ -149,6 +154,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  if(move==='pulse'&&(wait||b.charge<cost))throw Error(wait?'That signature is cooling down.':'Build more charge first.');
  if(move==='break'&&(!intent.charged||target!==intent.index||b.charge<1))throw Error('Disrupt needs one charge and must target the charging enemy.');
  if(!b.economyVersion){for(const u of b.enemies)if(u.hp>0)u.bounty=clamp(Math.round(u.bounty*.4),...arenas[b.tier-1]);b.economyVersion=2}
+ if(b.damageDealt==null||b.damageTaken==null)Object.assign(b,battleDamageTotals(b));
  b.events=[];b.seq++;
  if(move==='retreat'){b.status='retreated';b.log.unshift('Squad withdrew with all earned bounties.');return b}
  if(swap)b.relayAt=seq+(stageFor(b.campaign)?.relay||3);
@@ -168,6 +174,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const absorbed=Math.min(u.shield||0,shieldable);
   u.shield=(u.shield||0)-absorbed;
   const rawDamage=incoming-absorbed,amount=Math.min(u.hp,rawDamage);u.hp-=amount;
+  if(side==='enemies')b.damageDealt+=amount;else b.damageTaken+=amount;
   // Campaign impact sounds can distinguish an overkill from a normal finishing blow.
   const overflow=b.campaign&&rawDamage>amount?{rawDamage}:{};
   emit(extra.kind,side,index,amount,{...extra,...overflow,absorbed,shield:u.shield,...(evasion?{evasion}:{})});

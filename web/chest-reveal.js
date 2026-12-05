@@ -91,7 +91,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  dialog.dataset.phase='cinematic';
  if(bulk)dialog.dataset.bulk='';
  dialog.style.setProperty('--chest-accent',config.accent);
- dialog.style.setProperty('--chest-key-metal',chestKeyColor(tier,rarity));
+ dialog.style.setProperty('--chest-key-metal',chestKeyColor(rarity));
  dialog.setAttribute('aria-labelledby','chestRevealTitle');
  dialog.style.setProperty('--chest-sprite','url("'+bannerChestAsset(tier,'opening')+'")');
  dialog.innerHTML=sceneMarkup(config,step,total,bulkCount,Boolean(onOpenAll),Boolean(timePlan.descent)&&!still);

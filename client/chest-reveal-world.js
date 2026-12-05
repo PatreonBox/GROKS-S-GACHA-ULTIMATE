@@ -15,21 +15,21 @@ const selectTier={
  pro:{body:'#462769',grain:'#281942',plate:'#ffbc26',edge:'#914415',radiance:'#a9f95e',iris:'#a8ff47',room:'#211441'}
 };
 const hints={
- common:{color:'#a6c9e5',power:.085,amount:8},
- uncommon:{color:'#62ffc3',power:.12,amount:9},
- rare:{color:'#60d5ff',power:.22,amount:14},
- epic:{color:'#b47aff',power:.44,amount:22},
- legendary:{color:'#ffcb57',power:.58,amount:28},
- mythic:{color:'#ff627b',power:.66,amount:36},
- ancient:{color:'#ae71ec',power:.73,amount:42,shadow:'#231932'},
- exotic:{color:'#ff679c',power:.80,amount:48},
- celestial:{color:'#dcebff',power:1.05,amount:60,shadow:'#171722'},
- secret:{color:'#eb4b74',power:1.14,amount:65,shadow:'#230f19'},
- divine:{color:'#fff295',power:1.24,amount:72},
- apex:{color:'#e2b8ff',power:1.33,amount:78},
- impossible:{color:'#b886ff',power:1.38,amount:78,shadow:'#160e22'}
+ common:{power:.085,amount:8},
+ uncommon:{power:.12,amount:9},
+ rare:{power:.22,amount:14},
+ epic:{power:.44,amount:22},
+ legendary:{power:.58,amount:28},
+ mythic:{power:.66,amount:36},
+ ancient:{power:.73,amount:42,shadow:'#43281b'},
+ exotic:{power:.80,amount:48},
+ celestial:{power:1.05,amount:60,shadow:'#171722'},
+ secret:{power:1.14,amount:65,shadow:'#230f19'},
+ divine:{power:1.24,amount:72},
+ apex:{power:1.33,amount:78},
+ impossible:{power:1.38,amount:78,shadow:'#09291e'}
 };
-const palettes=(tier,rarity)=>({colors:selectTier[tier]||selectTier.standard,hint:hints[rarity]||hints.common});
+const palettes=(tier,rarity)=>({colors:selectTier[tier]||selectTier.standard,hint:{...(hints[rarity]||hints.common),color:chestKeyColor(rarity)}});
 
 const chestTemplates=new Map(),chestRequests=new Map();
 export function prepareChestModel(tier){
@@ -354,7 +354,7 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
  const chest=formation[0];
  canvas.dataset.chestModel='meshy-'+tier;
  canvas.dataset.chestCount=String(formation.length);
- const keyColor=new THREE.Color(chestKeyColor(tier,rarity));
+ const keyColor=new THREE.Color(chestKeyColor(rarity));
  const keyParts={
   frame:flatMaterial('#bfc1c4',{metalness:.43,roughness:.29}),
   edge:flatMaterial('#777a7e',{metalness:.32,roughness:.42}),

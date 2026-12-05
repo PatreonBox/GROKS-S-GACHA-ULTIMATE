@@ -1,3 +1,5 @@
+import {cardRarities} from './card-rarity.js';
+
 const chestFiles={standard:'iron-chest',special:'guardian-chest',pro:'pro-chest'};
 const protectedRarities=new Set(['secret','divine','apex','impossible']);
 export const protectedChestRarity=rarity=>protectedRarities.has(rarity);
@@ -18,18 +20,14 @@ export function chestFormation(count){
 }
 
 const pacing={mythic:.92,ancient:.96,exotic:1.02,celestial:1.10,secret:1.13,divine:1.14,apex:1.19};
-const bannerMetal={standard:'#69d9fb',special:'#f4c46d',pro:'#a8e971'};
-const rarityMetal={
- uncommon:'#65dd9e',rare:'#76b7ff',epic:'#b69aff',legendary:'#f6cc64',mythic:'#ff7a7a',ancient:'#c88eeb',
- exotic:'#ff75ad',celestial:'#b0c3ff',secret:'#eb517c',divine:'#ffeb98',apex:'#f7a8ff',impossible:'#a580ff'
-};
+const metals=new Map(cardRarities.map(({id,color})=>[id,color]));
 
 export const phaseProgress=(time,start,end)=>Math.min(1,Math.max(0,(time-start)/(end-start)));
 const ease=t=>t*t*(3-2*t);
 const overshoot=(t,amount)=>1+(amount+1)*(t-1)**3+amount*(t-1)**2;
 
-export function chestKeyColor(tier,rarity){
- return rarityMetal[rarity]||bannerMetal[tier]||bannerMetal.standard;
+export function chestKeyColor(rarity){
+ return metals.get(rarity)||metals.get('common');
 }
 
 export function chestTimeline(rarity){

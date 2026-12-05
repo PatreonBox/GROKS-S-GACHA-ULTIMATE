@@ -1,9 +1,9 @@
 import {difficulties} from './drop-access.js';
 
 const definitions=[
- ['Common','#aeb9cf'],['Uncommon','#8ad6ae'],['Rare','#84c8ff'],['Epic','#c4a0ff'],
- ['Legendary','#ffd47a'],['Mythic','#ff9aab'],['Ancient','#f0ae7a'],['Exotic','#76e9cf'],
- ['Celestial','#b5b5ff'],['Secret','#ed90f1'],['Divine','#ffebae'],['Apex','#ff9d84'],['Impossible','#aeffcf']
+ ['Common','#bdc9db'],['Uncommon','#8de1b2'],['Rare','#85ceff'],['Epic','#cbaaff'],
+ ['Legendary','#ffd47a'],['Mythic','#ff96ad'],['Ancient','#f1b185'],['Exotic','#76e9cf'],
+ ['Celestial','#bbbaff'],['Secret','#f2a0f3'],['Divine','#ffebae'],['Apex','#e6d2ff'],['Impossible','#aeffcf']
 ];
 
 export const cardRarities=Object.freeze(definitions.map(([label,color],index)=>Object.freeze({
@@ -18,6 +18,12 @@ const rankedBands=[
  {from:1,to:3,tier:11},{from:4,to:29,tier:10},{from:30,to:75,tier:9},{from:76,to:150,tier:8},
  {from:151,to:399,tier:7},{from:400,to:799,tier:6},{from:800,to:1499,tier:5}
 ];
+
+export function rarityGroupLabel(index,category){
+ if(category!=='Extreme Demon')return category;
+ const band=rankedBands.find(band=>band.tier===index);
+ return band?'Extreme Demon #'+band.from+'–'+band.to:'Extreme Demon · unranked or #1500+';
+}
 
 export function rarityCards(index,access){
  const band=rankedBands.find(band=>band.tier===index);

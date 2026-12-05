@@ -154,7 +154,7 @@ body :is(.feature-arrow, .banner-arrow, .army-camera button, .camera-tools butto
 body :is(header .brand, header .head-tools a, header .head-tools button, nav a, nav button,
  button:is(.tab, .primary, .bt-primary, .outline, .iconbtn, .guide-primary, .minigame-help, .help-close, .chest-close),
  a:is(.outline, .primary, .guide-primary, .feature-shortcut, .rank-back, .daily-back), #gameGuide,
- .pack-choice, .level-reward, .feature-slider button, .banner-arrow,
+ .pack-choice, .feature-slider button, .banner-arrow,
  .demon-controls button, .room-inspectors button, .room-camera button, .admin-tabs button, .army-series-tabs button,
  .qty-options button, .layout button, .mine-quantity button, .paging button, .battle-pager button, .trade-pagination button,
  .pvp-pager button, .banner-pull-controls button, .cube-actions button, .army-camera button, .pvp-slot-order button,

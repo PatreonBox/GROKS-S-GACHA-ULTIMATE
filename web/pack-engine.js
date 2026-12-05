@@ -1,6 +1,6 @@
 export {applyFeeding} from './card-feeding.js';
 import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
-import {cardRarity} from './card-rarity.js';
+import {cardRarity,rarityGroupLabel} from './card-rarity.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
 import {spendCardSerials} from './card-serials.js';
@@ -34,7 +34,7 @@ export const packs=[
   base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
 ];
 
-export const packOddsVersion=7;
+export const packOddsVersion=8;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV4={
@@ -180,14 +180,19 @@ export function inventoryOdds(extremes,packId,luck=0,playerLevel){
  const packSet=packs.filter(pack=>(packId==='all'||pack.id===packId)&&(playerLevel===undefined||playerLevel>=packLevels[pack.id]));
  const access=playerLevel===undefined?null:dropAccess(playerLevel);
  const levels=access?.rankFloor?extremes.filter(row=>dropEligible(row,access)):extremes;
- const rates=cardCategories.map(()=>0);
- for(const pack of packSet)oddsFor(pack,luck,{playerLevel}).forEach((tier,i)=>{rates[i]+=tier.percent/packSet.length});
+ function averageRates(luckLevel){
+  const rates=cardCategories.map(()=>0);
+  for(const pack of packSet)oddsFor(pack,luckLevel,{playerLevel}).forEach((tier,i)=>{rates[i]+=tier.percent/packSet.length});
+  return rates;
+ }
+ const rates=averageRates(luck),base=luck?averageRates(0):rates;
  return card=>{
   const tier=cardCategories.indexOf(card.row[6]),finish=bestFinish(card);
   const row=tier===10?ranks.get(card.id):card.row;
-  if(!row||!rates[tier]||access&&!dropEligible(row,access))return rarityOdds(card.row,0,finish,null,finishVersion);
+  if(!row||!rates[tier]||access&&!dropEligible(row,access))return {...rarityOdds(card.row,0,finish,null,finishVersion),basePercent:0};
   const exact=tier>=10?cardDrawPercent(row,levels,rates[tier],{finish,reference}):null;
-  return rarityOdds(row,rates[tier],finish,exact,finishVersion);
+  const drop=rarityOdds(row,rates[tier],finish,exact,finishVersion);
+  return {...drop,basePercent:drop.percent*base[tier]/rates[tier]};
  };
 }
 const baseHandSize=run=>!run.banner&&run.packOddsVersion>=5?coinPackCards:5;
@@ -303,6 +308,7 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
  const pack=packs.find(p=>p.id===run.packId);
  const options={secrets:run.finishVersion>=2,version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase};
  const odds=pack?oddsFor(pack,run.luckAtPurchase,options):[];
+ const rawOdds=pack&&!run.banner?oddsFor(pack,0,options):[];
  const finishOddsVersion=run.finishVersion??(Array.isArray(run.holos)?1:0),rankVersion=run.oddsVersion??1;
  const reference=extremeReferenceTickets(run.luckAtPurchase,options);
  const access=dropAccess(run.playerLevelAtPurchase,options.version);
@@ -328,6 +334,19 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
   if(run.banner&&!drop.rank&&Number.isFinite(run.drawRarityPercents?.[i])){
    drop.percent=run.drawRarityPercents[i]*(finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100);
    drop.rarityLabel=cardRarity(row,row[10]||0).label;
+  }
+  if(run.banner&&Number.isFinite(run.drawBaseGroupPercents?.[i])){
+   const finishShare=finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100;
+   drop.basePercent=run.drawBaseGroupPercents[i]*finishShare;
+   drop.rollPercent=run.drawGroupPercents[i]*finishShare;
+   if(Number.isFinite(run.drawBaseCardPercents?.[i])){
+    drop.baseCardPercent=run.drawBaseCardPercents[i]*finishShare;
+    drop.adjustedCardPercent=run.drawPercents[i]*finishShare/(finishPercent(finish,finishOddsVersion)/100);
+   }
+   drop.groupLabel=rarityGroupLabel(cardRarity(row,row[10]||0).index,row[6]);
+   if(!drop.rank)drop.percent=drop.rollPercent;
+  }else if(!run.banner&&difficultyPercent>0&&rawOdds[tier]&&(!drop.rank||options.version>=4)){
+   drop.basePercent=drop.percent*rawOdds[tier].percent/difficultyPercent;
   }
   entries.push({row,tier,drawIndex:i,bonus:bonuses.has(i),holo,fresh,...drop,serial:run.serials?.[i]});
  });

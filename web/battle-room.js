@@ -1,4 +1,4 @@
-import {compactStat} from './display-numbers.js';
+import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cardGrowth,drillCardXpPerClear} from './card-growth.js';
@@ -7,7 +7,7 @@ import {stat} from './card-economy.js';
 import {coinReward} from './coin-economy.js';
 import {bestFinish,finishClass} from './card-finishes.js';
 import {difficulties,cardCategories,readCollection,readWallet,feedLevelCard} from './pack-engine.js';
-import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
+import {arenas,arenaPlayerXp,battleDamageTotals,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
 import {campaignStages,campaignStageLabel,stageFor,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
@@ -325,6 +325,17 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<span class="fighter-state">'+state+'</span></button></div></div>';
 
  }
+ function battleSummary(b){
+  const {damageDealt,damageTaken,damageLowerBound}=battleDamageTotals(b);
+  const turns=Math.max(0,b.seq-Number(b.status==='retreated')),lost=b.allies.filter(unit=>!unit.hp).length;
+  const stat=(label,value,art,lowerBound=false)=>'<div><dt>'+art+' '+label+'</dt><dd title="'+
+   (lowerBound?'At least ':'')+exactAmount(value)+'">'+(lowerBound?'≥ ':'')+fmt(value)+'</dd></div>';
+  return '<dl class="battle-summary" aria-label="Battle totals">'+
+   stat('Damage dealt',damageDealt,'<img src="/assets/ui/battle-sword.webp" alt="">',damageLowerBound)+
+   stat('Damage taken',damageTaken,ico('arena'),damageLowerBound)+
+   stat('Coins earned',b.earned,coin)+stat('XP earned',arenaPlayerXp(b),ico('playerXp'))+
+   stat('Allies lost',lost,ico('skull'))+stat('Turns played',turns,ico('clock'))+'</dl>';
+ }
  function arena(b){
   if(!b.enemies[target]?.hp)target=b.enemies.findIndex(e=>e.hp>0);
   const done=b.status!=='active',actor=activeActor(b),remix=findRemix(b.remix);
@@ -340,7 +351,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<span class="arena-xp">'+ico('playerXp')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP earned</span></span></div>';
   const following=b.status==='won'&&stage&&campaignStages[stage.number];
   const next=following&&stageUnlocked(wallet,following.id)?following:null;
-  const controls=done?'<section class="live-console outcome"><div><small>'+b.kills+' / 4 DEFEATED</small><h2>'+(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated')+'</h2>'+campaignOutcome(b)+'</div><div class="outcome-actions">'+
+  const controls=done?'<section class="live-console outcome"><div><small>'+b.kills+' / '+b.enemies.length+' DEFEATED</small><h2>'+(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated')+'</h2>'+campaignOutcome(b)+'</div>'+battleSummary(b)+'<div class="outcome-actions">'+
    (next?'<button class="bt-primary" data-next-stage="'+(next.id)+'">Next stage</button>':'')+
    '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+ico('exit')+' '+(stage?'Return to campaign':'Return to Arena')+'</button></div></section>':consoleView(b,actor,target,enc);
   const intel=done?'<div class="arena-closed">Battle complete</div>':intentView(b,actor,target,enc);

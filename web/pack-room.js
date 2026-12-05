@@ -54,6 +54,11 @@ const rarityLabel=odds=>{
  const roll=odds.rank?(odds.category===impossibleCategory?'Vault #':'Rank #')+exactAmount(odds.rank):(odds.rarityLabel||odds.category);
  return odds.finish==='standard'?roll+(odds.rank?'':' roll'):roll+' + '+finishLabels[odds.finish];
 };
+const rollScope=odds=>odds.groupLabel?odds.groupLabel+(odds.finish==='standard'?'':' + '+finishLabels[odds.finish]):rarityLabel(odds);
+function rollOddsText(odds){
+ const adjusted=formatDrawOdds(odds.rollPercent??odds.percent);
+ return Number.isFinite(odds.basePercent)?'Base '+formatDrawOdds(odds.basePercent)+' · With boosts '+adjusted:'Recorded '+adjusted;
+}
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
@@ -418,12 +423,13 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const stamp=luck+'/'+playerLevel,access=dropAccess(playerLevel);
   if(table.dataset.rollOdds===stamp)return;
   table.dataset.rollOdds=stamp;
-  const odds=oddsFor(selected,luck,{playerLevel}),peak=mostLikelyDifficulty(odds);
+  const odds=oddsFor(selected,luck,{playerLevel}),raw=oddsFor(selected,0,{playerLevel}),peak=mostLikelyDifficulty(odds);
   setText('packDropAccess',dropAccessSummary(playerLevel));
   table.dataset.peak=peak.category;
   previewArtwork(byId('foilStage'),odds,peak.category);
-  const row=o=>'<div class="chance-row">'+faceIcon(o.category)+'<span>'+enc(o.category)+'</span><i aria-hidden="true"><b style="width:'+o.percent+'%"></b></i><strong>'+formatDrawOdds(o.percent)+'</strong></div>';
-  table.innerHTML='<div><h4>Star levels</h4>'+odds.slice(0,6).map(row).join('')+'</div><div><h4>Demons</h4>'+odds.slice(6).map(row).join('')+'<div class="odds-total">Total <b>'+pct(odds.reduce((sum,o)=>sum+o.weight,0)/10000)+'</b></div></div>';
+  const row=o=>'<tr><th scope="row">'+faceIcon(o.category)+' '+enc(o.category)+'</th><td>'+formatDrawOdds(raw[cardCategories.indexOf(o.category)].percent)+'</td><td>'+formatDrawOdds(o.percent)+'</td></tr>';
+  const group=(label,rows)=>'<table class="pack-rate-table"><thead><tr><th>'+label+'</th><th>Base</th><th>With luck</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
+  table.innerHTML=group('Star levels',odds.slice(0,6))+group('Demons',odds.slice(6));
   byId('packPeak').innerHTML='<span>Most likely</span> '+faceIcon(peak.category)+peak.category+' <b>'+formatDrawOdds(peak.percent)+'</b>';
   setText('luckStatus',luck?formatDrawOdds(packRerollChance(luck)*100)+' Luck reroll':'No Luck reroll');
   const dest=byId('rankOdds');
@@ -433,8 +439,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   pool('Extreme Demon').then(rows=>{
    if(!dest?.isConnected||table.dataset.rollOdds!==stamp)return;
    const ranks=extremeTable(access.rankFloor?rows.filter(row=>dropEligible(row,access)):rows),first=ranks.top[0];
-   const firstOdds=first?formatDrawOdds(extremeOdds(1,ranks,odds[10].percent,reference)):'Unranked';
-   dest.innerHTML='<p>Per card with your current luck, across all finishes.</p>'+(first?'<div><b>#1 '+enc(first[1])+'</b><strong>'+firstOdds+'</strong></div>':'')+bandNames.map((name,i)=>'<div><b>'+stageNames[i]+' · '+name+'</b><span>'+formatDrawOdds(extremeBandOdds(i,ranks,odds[10].percent,reference))+' across band</span></div>').join('');
+   const rankRow=(label,rate)=>'<tr><th>'+label+'</th><td>'+formatDrawOdds(rate(raw[10].percent))+'</td><td>'+formatDrawOdds(rate(odds[10].percent))+'</td></tr>';
+   dest.innerHTML='<table class="pack-rate-table"><thead><tr><th>Rank or band</th><th>Base</th><th>With luck</th></tr></thead><tbody>'+
+    (first?rankRow('#1 '+enc(first[1]),rate=>extremeOdds(1,ranks,rate,reference)):'')+
+    bandNames.map((name,i)=>rankRow(stageNames[i]+' · '+name,rate=>extremeBandOdds(i,ranks,rate,reference))).join('')+'</tbody></table>';
   }).catch(()=>{if(dest?.isConnected)dest.textContent='Rank odds temporarily unavailable.'});
 
  }
@@ -567,9 +575,15 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const flags=(copies?'<span class="card-copies">×'+copies+'</span>':'')+
    (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
    (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">♫</span>':'');
-  const oddsValue=drawChance?.percent>0?formatDrawOdds(drawChance.percent):drawChance?.percent===0?'Unavailable':'';
-  const oddsLabel=drawChance?.percent>0?rarityLabel(drawChance)+' · '+oddsValue:oddsValue?'Unavailable from this pack':'';
-  const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+enc(oddsValue)+'</small>':'';
+  const adjusted=drawChance?.rollPercent??drawChance?.percent;
+  const oddsValue=Number.isFinite(adjusted)?formatDrawOdds(adjusted):'';
+  const baseValue=Number.isFinite(drawChance?.basePercent)?formatDrawOdds(drawChance.basePercent):'';
+  const oddsLabel=oddsValue?rollScope(drawChance)+' · '+rollOddsText(drawChance)+
+   (Number.isFinite(drawChance.baseCardPercent)?' · This exact card · Base '+formatDrawOdds(drawChance.baseCardPercent)+
+    ' · With boosts '+formatDrawOdds(drawChance.adjustedCardPercent):
+    drawChance.groupLabel&&drawChance.rank?' · '+rarityLabel(drawChance)+' '+formatDrawOdds(drawChance.percent):''):'';
+  const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+(baseValue?
+   '<span>Base <b>'+baseValue+'</b></span><span>With boosts <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,Number.isInteger(drawChance?.drawIndex)?row[10]||0:undefined);
   const edition=serial||serials?.[shownFinish]?.[0];
   const cardLevel=edition&&!copies?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':
@@ -792,7 +806,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const scene=playRareReveal({
    tier,protectedReveal:protectedItem(item),levelId:item.row[0],difficulty:item.row[6],finish:item.finish,source,onReveal:()=>discover([item]),
    cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
-   title:item.row[1],odds:formatDrawOdds(item.percent),oddsLabel:rarityLabel(item),sound,toggleSound,observeArt,skipAll
+   title:item.row[1],odds:formatDrawOdds(item.rollPercent??item.percent),oddsLabel:rollScope(item)+' · '+
+    (Number.isFinite(item.basePercent)?'With boosts · Base '+formatDrawOdds(item.basePercent):'Recorded odds'),sound,toggleSound,observeArt,skipAll
   });
   activeRare={scene,drawIndex:item.drawIndex};
   scene.done.then(()=>{if(activeRare?.scene===scene)activeRare=null});
@@ -847,17 +862,15 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    bonuses?'<span><img src="/reward-media/extra-card.webp" alt=""> +'+number(bonuses)+' bonus '+(bonuses===1?'card':'cards')+'</span>':''
   ].join('');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+number(last.playerLevelAtPurchase)+' and ':'';
-  const odds=last.adminTest?'Card odds are shown for reference for this admin opening.':banner?
-   'Per card at player level '+number(last.playerLevelAtPurchase??0)+' with +'+pct(last.luckAtPurchase??0)+' Luck. Foil odds include the finish roll.':
-   'Per card with '+purchaseLevel+'Luck level '+number(last.luckAtPurchase??0)+'. Regular pulls use difficulty odds. Ranked Extremes and vault cards use individual odds. Foil odds include the finish roll.';
+  const odds=(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+'Luck level '+number(last.luckAtPurchase??0)+'. '+
+   (banner?(last.drawBaseGroupPercents?'Base and boosted odds use the card’s difficulty or rank band. Select a card for its exact odds, including its focus or guarantee.':'This opening shows its originally recorded odds.'):'Base uses zero Luck. Ranked Extremes and vault cards use individual odds.')+' Foil odds include the finish roll.';
   body.innerHTML='<section class="brownbox result-sheet" aria-labelledby="pullResultTitle"><div class="result-scroll"><div class="result-content">'+
    '<div class="draw-summary"><header class="draw-heading"><div class="draw-emblem">'+emblem+'</div><div><p class="draw-source">'+
    enc(openingTitle(last))+(historyEntry?' · '+historyDate(historyEntry.openedAt):'')+'</p><h1 id="pullResultTitle" tabindex="-1">'+gdText('Opened '+packCount)+'</h1></div>'+
    '<p class="draw-total"><b>'+number(entries.length)+'</b><span>cards collected</span></p></header>'+
    (best?'<div class="draw-best">'+faceIcon(best.row[6])+'<div><span class="draw-best-label">Rarest pull</span><strong>'+
     bestRank+enc(best.row[1])+'</strong></div><div class="draw-best-tier">'+rarityBadge(cardRarity(best.row,best.row[10]||0))+
-    '<span>'+enc(best.row[6])+(best.finish!=='standard'?' · '+finishLabels[best.finish]:'')+
-    (best.percent>0?' · '+formatDrawOdds(best.percent):'')+'</span></div></div>':'')+
+    '<span>'+enc(rollScope(best))+(best.percent>0?' · '+enc(rollOddsText(best)):'')+'</span></div></div>':'')+
    (rewards?'<p class="draw-rewards">'+rewards+'</p>':'')+
    '<div class="draw-details"><ul class="draw-counts" aria-label="Cards by difficulty">'+
    [...counts].map(([difficulty,count])=>'<li>'+faceIcon(difficulty)+enc(difficulty)+' <b>×'+number(count)+'</b></li>').join('')+'</ul>'+

@@ -37,6 +37,16 @@ export function playRewardParticles(canvas,kind){
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const t=(now-start)/1000,r=Math.min(w,h),cx=w/2,cy=h*(fall?.24:.48);
+  if(charge||kind==='level'&&t<.64){
+   ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.PI/4);
+   for(let i=0;i<2;i++){
+    const phase=charge?(t*.83+i*.5)%1:Math.min(1,Math.max(0,(t-i*.10)/.52));
+    const reach=r*(charge?.21*(1-phase)+.025:.04+.41*(1-(1-phase)**2));
+    ctx.strokeStyle=ink[i+1];ctx.lineWidth=charge?2:3;ctx.globalAlpha=charge?.6*Math.sin(phase*Math.PI):.65*(1-phase);
+    ctx.strokeRect(-reach/2,-reach/2,reach,reach);
+   }
+   ctx.restore();
+  }
   for(const chip of chips){
    const p=charge?(t*.9+chip.delay+chip.x)%1:(t-chip.delay)/(fall?1.43:.85);
    if(p<0||p>=1)continue;

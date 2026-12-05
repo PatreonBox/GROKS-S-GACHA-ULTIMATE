@@ -18,7 +18,7 @@ import {discoveryDifficulties} from '../dist/discovery-index.mjs';
 import {collectibleTotal} from '../web/data/discovery-index.js';
 import {updateAchievements as awardStages} from '../web/progression-rules.js';
 import {newWallet} from '../web/game-rules.js';
-import {arenaPlayerXp,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
+import {arenaPlayerXp,battleDamageTotals,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
 import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
 import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
@@ -50,7 +50,7 @@ import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} fr
 import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds} from '../web/limbo-keys.js';
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
-import {bannerGuarantees,bannerOdds,bannerPity,bannerPrice,demonBanners,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
+import {bannerGuarantees,bannerOdds,bannerOddsBreakdown,bannerPity,bannerPrice,demonBanners,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyRestockMs,demonKeyStock,starterDemonKeys} from '../web/demon-keys.js';
 import {serializeWallet} from '../server/wallet-storage.mjs';
 import {offlinePackRestockMs,packAvailability,packRestockMs,packStockLimit} from '../web/pack-stock.js';
@@ -150,6 +150,7 @@ test('guest profiles stay isolated and actions require the game origin',async()=
 
 test('pack purchase commits the debit, cards, and receipt together',async()=>{
  const f=fixture(),session=await f.open(),id=crypto.randomUUID();
+ f.store(session.id,w=>{w.playerXp=playerXpAt(2)});
  const requests=await Promise.all([f.command(session,'pack.buy',{packId:'common',quantity:1},id),
   f.command(session,'pack.buy',{packId:'common',quantity:1},id)]);
  const pulls=await Promise.all(requests.map(async res=>{assert.equal(res.status,200);return (await res.json()).opening;}));
@@ -159,7 +160,7 @@ test('pack purchase commits the debit, cards, and receipt together',async()=>{
  assert.equal(paid.coins,100);
  assert.equal(paid.pending,null);
  assert.equal(paid.lastPull.id,pulls[0].id);
- assert.equal(nonAchievementXp(paid),5);
+ assert.equal(nonAchievementXp(paid),playerXpAt(2)+5);
  assert.equal(paid.demonKeys,starterDemonKeys+(paid.achievementKeysPaid||0));
  const {cards}=await (await f.call('/api/game?view=cards',session)).json();
  assert.equal(cards.reduce((sum,entry)=>sum+entry.copies,0),4);
@@ -189,6 +190,7 @@ test('a paid draw keeps its original receipt after another purchase and a delaye
  const now=Date.now();
  t.mock.timers.enable({apis:['Date'],now});
  const f=fixture(),player=await f.open(),requestId=crypto.randomUUID();
+ f.store(player.id,w=>{w.playerXp=playerXpAt(2)});
  const args={packId:'common',quantity:1};
  const purchase=await f.command(player,'pack.buy',args,requestId);
  assert.equal(purchase.status,200);
@@ -235,6 +237,7 @@ test('Gacha history saves completed openings once, paginates equal timestamps an
  const first=async(query='')=>(await (await list(query)).json())['gacha-history'];
  assert.deepEqual(await first(),{entries:[],next:null});
  assert.equal((await list('',{})).status,401);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(2)});
  const bought=await f.command(player,'pack.buy',{packId:'common',quantity:2});
  const {opening:pending,wallet:paid}=await bought.json();
  assert.equal(paid.pending,null);
@@ -984,8 +987,8 @@ test('the catalog awards each achievement at most one cube and reserves Mythics 
  const harderStages=campaignStages.filter(stage=>stage.tier===10);
  wallet.campaign=Object.fromEntries(harderStages.map(stage=>[stage.id,{tempo:true,squad:true}]));
  wallet.remixBest={[tidalVideoId]:100};
- const ranks=(await pool('Extreme Demon')).filter(row=>[20,40,80].includes(row[10]));
- assert.equal(ranks.length,3);
+ const ranks=(await pool('Extreme Demon')).filter(row=>row[10]>0&&row[10]<=10).slice(0,10);
+ assert.equal(ranks.length,10);
  awardStages(wallet,{records:ranks.map(row=>({id:row[0],row,copies:1})),discoveryDifficulties});
  assert(ids.every(id=>ownsCube(wallet,id)));
 });
@@ -1270,14 +1273,15 @@ test('player level starts at zero and pack experience credits each opening once'
  assert.equal(playerProgress(120).goal,130);
  assert.equal(playerProgress(120).total,120);
  assert.equal((await f.wallet(player)).playerXp,0);
- f.store(player.id,w=>{w.coins=500});
+ assert.equal((await f.command(player,'pack.buy',{packId:'common',quantity:1})).status,400);
+ f.store(player.id,w=>{w.coins=500;w.playerXp=playerXpAt(2)});
  const bought=await f.command(player,'pack.buy',{packId:'common',quantity:10}).then(r=>r.json());
- assert.equal(nonAchievementXp(bought.wallet),50);
+ assert.equal(nonAchievementXp(bought.wallet),playerXpAt(2)+50);
  assert.equal(bought.wallet.pending,null);
  const id=bought.opening.id;
  for(const opened of [1,1,3,2,10,10])assert.equal((await f.command(player,'pack.advance',{id,opened})).status,200);
  const wallet=await f.wallet(player);
- assert.equal(nonAchievementXp(wallet),50);
+ assert.equal(nonAchievementXp(wallet),playerXpAt(2)+50);
  assert.equal(wallet.lastPull.playerXpEarned,50);
  assert.deepEqual(packs.map(pack=>packPlayerXp(pack.id)),[5,5,5,5,5,5,10,15]);
  assert.deepEqual(Object.values(demonBanners).map(banner=>banner.xp),[5,5,5]);
@@ -1878,7 +1882,7 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
  assert.equal(ready.lastPull.playerXpEarned,5);
  assert.equal(ready.pending,null);
  assert.deepEqual([2,4,5,7,8,10,14,20,30],[packLevels.rare,featureLevel('arcade'),featureLevel('merge'),featureLevel('bulk'),featureLevel('kingdom'),featureLevel('upgrades'),packLevels.legendary,packLevels.mythic,packLevels.godly]);
- assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Kingdom','Arena','PVP Arena','Army mode','Cube shop','Epic pack']);
+ assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Ancient','Kingdom','Arena','PVP Arena','Army mode','Cube shop','Epic pack']);
  assert.deepEqual([levelCue(1,2),levelCue(1,3),levelCue(4,5),levelCue(3,6),levelCue(9,11)],
   ['levelSingle','levelMulti','levelMilestone','levelMilestone','levelMilestone']);
 });
@@ -1911,6 +1915,7 @@ test('gacha upgrades charge their quoted prices for bulk and max purchases',asyn
 
 test('sign-in claims a verified guest save and preserves its cards',async()=>{
  const f=fixture(),guest=await f.open();
+ f.store(guest.id,w=>{w.playerXp=playerXpAt(2)});
  await f.command(guest,'pack.buy',{packId:'common',quantity:1});
  const signIn=await f.call('/api/game',{...guest,subject:'fixture-account'});
  assert.equal(signIn.status,200);
@@ -2069,7 +2074,7 @@ test('Portal lane changes draw a fading trail behind the upright or inverted cub
 test('Meme Arcade rewards a verified Tidal Wave cut once, including an older clear',async()=>{
  const f=fixture(),player=await f.open();
  const remix=findRemix(86407629),course=makeCourse(remix),runner=newAttempt(course),trace=[];
- f.store(player.id,w=>{w.playerXp=playerXpAt(4);w.remixBest={[remix.id]:100};});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(4);w.ownedCubes=['02','13','39','22'];w.remixBest={[remix.id]:100};});
  let ticks=0,outcome;
  do{
   const {top,bottom}=tunnelAt(course,runner.x+9),held=runner.y>(top+bottom)/2;
@@ -3212,7 +3217,7 @@ test('Achievements use server progress including legacy collections, training an
  });
  const wallet=await f.wallet(player);
  assert.equal(Object.keys(wallet.achievements).filter(id=>id.startsWith('card-')).length,11);
- assert.ok(wallet.achievements['training-100']&&wallet.achievements['army-three']&&wallet.achievements['battle-20']);
+ assert.ok(wallet.achievements['training-100:1']&&wallet.achievements['army-three']&&wallet.achievements['battle-first:2']);
  assert.equal(achievementProgress(wallet).training,100);
  assert.equal(featureLevel('progression'),0);
  assert.ok(!unlockedBetween(0,1).some(item=>item.name==='Progression'));
@@ -3232,7 +3237,7 @@ test('Badge materials follow the stage count and added stages preserve earned mi
  assert.equal(binder.stages[2].id,'binder-milestones');
  const f=fixture(),player=await f.open(),earnedAt=Date.now()-60_000;
  const saved=Object.fromEntries(seal.stages.slice(0,3).map(({id})=>[id,earnedAt]));
- f.store(player.id,w=>{w.achievementProgress={version:3,packs:2_500};w.achievements={...saved};w.achievementRewards={...saved};});
+ f.store(player.id,w=>{w.achievementProgress={version:3,packs:5_000};w.achievements={...saved};w.achievementRewards={...saved};});
  const wallet=await f.wallet(player);
  for(const {id} of seal.stages.slice(0,3))assert.equal(wallet.achievements[id],earnedAt);
  for(const {id} of seal.stages.slice(3,6))assert.ok(wallet.achievements[id]>earnedAt);
@@ -3323,12 +3328,12 @@ test('Difficulty badges use seven goals and only unique cards from their own Car
  assert.deepEqual(badges.map(badge=>badge.discoveryDifficulty),difficulties);
  for(const badge of badges){
   const total=new Set((await pool(badge.discoveryDifficulty)).map(row=>row[0])).size;
-  const sixty=Math.ceil(total*3/5);
-  assert.deepEqual(badge.stages.map(stage=>stage.goal),[5,20,50,150,350,sixty,total]);
+  const eighty=Math.ceil(total*.8);
+  assert.deepEqual(badge.stages.map(stage=>stage.goal),[5,20,75,200,Math.max(375,Math.ceil(total*.5)),eighty,total]);
   const ratings=badge.stages.map(stage=>difficulties.indexOf(achievementChallenge(stage)));
   assert.ok(ratings.every((rank,i)=>rank>0&&(i===0||rank>=ratings[i-1])));
   assert.ok(ratings[6]>=difficulties.indexOf('Hard Demon'));
-  assert.match(badge.stages[5].description,/60% of this difficulty/);
+  assert.match(badge.stages[5].description,/80% of this difficulty/);
   assert.match(badge.stages[6].description,/100% of this difficulty/);
  }
  const easyDemon=badges.find(badge=>badge.discoveryDifficulty==='Easy Demon');
@@ -3488,6 +3493,7 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
 
  t.mock.timers.setTime(first.nextAt+5*dayMs);
  assert.deepEqual((await read(a)).next,{day:5,coinPercent:30});
+ f.store(a.id,w=>{w.playerXp=playerXpAt(2)});
  const purchase=await f.command(a,'pack.buy',{packId:'common',quantity:1}).then(r=>r.json());
  assert.equal(purchase.wallet.pending,null);
  assert.equal((await read(a)).status,'ready');
@@ -3542,7 +3548,7 @@ test('Demon banner guarantees scale from Legendary and Mythic through Ancient an
  for(const [id,[lower,upper]] of Object.entries(floors)){
   const rules=bannerGuarantees(id);
   assert.deepEqual(rules.map(goal=>[goal.limit,goal.rarity.id]),[[50,lower],[200,upper]]);
-  assert.deepEqual(rules.map(goal=>goal.unlock),{standard:[3,5],special:[5,7],pro:[7,9]}[id]);
+  assert.deepEqual(rules.map(goal=>goal.unlock),{standard:[5,7],special:[7,8],pro:[8,9]}[id]);
   const wallet={playerXp:playerXpAt(20),bonus:0,luck:0,demonBanner:{pity:{}}};
   const run=rollDemonBanner(id,200,wallet,{catalogue},()=>0);
   assert.deepEqual(run.guarantees,[[49,lower],[99,lower],[149,lower],[199,upper]].map(([draw,tier])=>({draw,tier})));
@@ -3558,6 +3564,78 @@ test('Demon banner guarantees scale from Legendary and Mythic through Ancient an
  assert.deepEqual(paused.guarantees,[]);
 });
 
+test('Difficulty and rank-band odds match the saved draw, its focus, its guarantee and its finish',async()=>{
+ const catalogue=await demonCatalogue(pool),wallet={playerXp:playerXpAt(15),luck:250,bonus:0};
+ const target=catalogue.groups[4].find(row=>row[6]==='Extreme Demon');
+ for(const id of ['standard','special','pro']){
+  const prepared=await prepareDemonPull({banner:id,...(id==='special'?{targetId:target[0]}:{})},pool);
+  const sheet=await bannerOddsBreakdown(pool,wallet,id,prepared.target?.[0]);
+  for(const key of ['base','adjusted'])assert.ok(Math.abs(sheet.reduce((sum,row)=>sum+row[key],0)-100)<1e-9);
+  assert.deepEqual(sheet.filter(row=>row.index===2).map(row=>row.category),['Insane','Easy Demon']);
+  const legendary=sheet.filter(row=>row.index===4);
+  assert.deepEqual(legendary.map(row=>row.category),['Insane Demon','Extreme Demon']);
+  assert.ok(legendary[0].base>legendary[1].base&&legendary[0].base!==legendary[0].adjusted);
+  if(id!=='pro'){
+   assert.equal(Math.round(100/legendary[0].base),64);assert.equal(Math.round(100/legendary[1].base),300);
+   assert.equal(Math.round(100/sheet.find(row=>row.index===5).base),465);
+   assert.ok(sheet.every((row,i)=>!i||row.base<sheet[i-1].base));
+  }
+  assert.equal(sheet.at(-1).adjusted,100/8_000_000);
+  const run=rollDemonBanner(id,1,wallet,{...prepared,selection:{card:target,finish:'holo'}},()=>0);
+  const saved=orderedPull(JSON.parse(JSON.stringify(run))).find(card=>card.drawIndex===0);
+  assert.match(saved.groupLabel,/#1500\+/);
+  assert.ok(Math.abs(saved.basePercent-legendary[1].base*finishPercent('holo')/100)<1e-12);
+  assert.ok(Math.abs(saved.rollPercent-legendary[1].adjusted*finishPercent('holo')/100)<1e-12);
+  const peers=catalogue.buckets[4].pools.get('Extreme Demon').rows.length;
+  assert.ok(Math.abs(saved.baseCardPercent-saved.basePercent/peers)<1e-12);
+  assert.ok(Math.abs(saved.adjustedCardPercent-saved.rollPercent/peers*(id==='special'?10:1))<1e-12);
+ }
+ const nearGuarantee={...wallet,demonBanner:{pity:{standard:{legendary:49,mythic:0}}}};
+ const run=rollDemonBanner('standard',1,nearGuarantee,{catalogue},()=>0);
+ const seen=orderedPull(run).find(card=>card.drawIndex===0);
+ assert.equal(cardRarity(seen.row).id,'legendary');
+ assert.ok(seen.rollPercent>seen.basePercent*10);
+ delete run.drawBaseGroupPercents;delete run.drawGroupPercents;
+ assert.equal(orderedPull(run).find(card=>card.drawIndex===0).basePercent,undefined);
+});
+
+test('A retreat keeps earned bounties and counts actual HP damage across shields and overkill',async()=>{
+ const rows=(await pool('Easy')).slice(0,4),random=()=>.5;
+ const battle=makeBattle(rows,rows,1,random),wallet={battle,coins:0};
+ battle.enemies[0].hp=3;battle.enemies[0].shield=1;
+ playTurn(wallet,battle.id,0,'strike',0,0,random);
+ assert.equal(battle.kills,1);assert.ok(battle.earned>0);assert.equal(wallet.coins,battle.earned);
+ const contact=battle.events.filter(event=>Object.hasOwn(event,'absorbed'));
+ assert.equal(contact.find(event=>event.side==='enemies').amount,3);
+ assert.equal(contact.find(event=>event.side==='enemies').absorbed,1);
+ for(const [side,total] of [['enemies','damageDealt'],['allies','damageTaken']]){
+  assert.equal(battle[total],contact.filter(event=>event.side===side).reduce((sum,event)=>sum+event.amount,0));
+ }
+ const totals=battleDamageTotals(battle),coins=wallet.coins;
+ playTurn(wallet,battle.id,1,'retreat',0,1,random);
+ assert.deepEqual(battleDamageTotals(battle),totals);assert.equal(totals.damageLowerBound,false);
+ assert.equal(battle.seq-1,1);assert.equal(wallet.coins,coins);assert.equal(arenaPlayerXp(battle),5);
+ const old={...battle,damageDealt:undefined,damageTaken:undefined};
+ assert.equal(battleDamageTotals(old).damageLowerBound,true);
+});
+
+test('Five-stage Holo and training badges preserve paid stages and grant each new milestone once',()=>{
+ const wallet=newWallet(),now=Date.now();
+ for(const [id,stat,goals] of [['holo-binder','holos',[1,20,50,250,500]],['training-100','training',[50,200,500,1500,5000]]]){
+  const stages=achievements.find(item=>item.id===id).stages;
+  assert.deepEqual(stages.map(stage=>stage.goal),goals);
+  wallet.achievements??={};wallet.achievementRewards??={};wallet.achievementProgress??={};
+  for(const stage of stages.slice(0,3)){wallet.achievements[stage.id]=42;wallet.achievementRewards[stage.id]=42;}
+  wallet.achievementProgress[stat]=goals[4]-1;
+  assert.ok(awardStages(wallet,{},now).some(stage=>stage.id===stages[3].id));
+  assert.equal(wallet.achievements[stages[4].id],undefined);
+  wallet.achievementProgress[stat]++;
+  assert.ok(awardStages(wallet,{},now+1).some(stage=>stage.id===stages[4].id));
+  assert.deepEqual(awardStages(wallet,{},now+2),[]);
+  for(const stage of stages.slice(0,3))assert.equal(wallet.achievementRewards[stage.id],42);
+ }
+});
+
 test('paid Pro banner draws can reach each advertised guarantee at its unlock level',async()=>{
  const f=fixture(),player=await f.open();
  const setup=level=>f.store(player.id,w=>{
@@ -3566,7 +3644,7 @@ test('paid Pro banner draws can reach each advertised guarantee at its unlock le
  const pull=()=>f.command(player,'demon.pull',{banner:'pro',quantity:1});
  setup(6);
  assert.equal((await pull()).status,400);
- for(const [level,rarity] of [[7,'ancient'],[9,'exotic']]){
+ for(const [level,rarity] of [[8,'ancient'],[9,'exotic']]){
   setup(level);
   const res=await pull();
   assert.equal(res.status,200);
@@ -3614,7 +3692,13 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
   const standard=bannerOdds('standard',level,{luck}),pro=bannerOdds('pro',level,{luck});
   assert.equal(standard.reduce((total,group)=>total+group.weight,0),8_000_000);
   assert.equal(pro.reduce((total,group)=>total+group.weight,0),8_000_000);
-  for(const tier of standard.slice(4,-1))assert.equal(pro[tier.index].weight,20*tier.weight);
+  const premium=standard.slice(4,-1).reduce((sum,tier)=>sum+tier.weight,0);
+  if(20*premium+standard.at(-1).weight<=7_920_000){
+   for(const tier of standard.slice(4,-1))assert.equal(pro[tier.index].weight,20*tier.weight);
+  }else{
+   assert.equal(pro.slice(4).reduce((sum,tier)=>sum+tier.weight,0),7_920_000);
+   assert.ok(pro.every(tier=>tier.weight>0));
+  }
   assert.equal(standard.at(-1).weight,level>=15?1:0);
   assert.equal(pro.at(-1).weight,standard.at(-1).weight);
  }
@@ -3631,15 +3715,15 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
  assert.deepEqual(certain.guarantees,[{draw:0,tier:'mythic'}]);
  const impossible=catalogue.groups.at(-1)[0];
  await assert.rejects(prepareDemonPull({banner:'special',targetId:impossible[0]},pool),/focus card/);
- const focused=catalogue.groups[0].at(-1);
+ const firstPool=catalogue.buckets[0].parts[0].rows,focused=firstPool.at(-1);
  const prepared=await prepareDemonPull({banner:'special',targetId:focused[0]},pool);
  assert.equal(rollDemonBanner('special',1,wallet,prepared,()=>0).rows[0][0],focused[0]);
  const fullWallet={...wallet,playerXp:playerXpAt(20),bonus:0};
- const natural=rollDemonBanner('special',1,fullWallet,{catalogue},cap=>cap===catalogue.groups[0].length?cap-1:0);
+ const natural=rollDemonBanner('special',1,fullWallet,{catalogue},cap=>cap===firstPool.length?cap-1:0);
  const target=rollDemonBanner('special',1,fullWallet,prepared,()=>0);
  assert.equal(natural.rows[0][0],focused[0]);
  const cardForFocusTicket=ticket=>rollDemonBanner('special',1,fullWallet,prepared,
-  cap=>cap===catalogue.groups[0].length?ticket:0).rows[0][0];
+  cap=>cap===firstPool.length?ticket:0).rows[0][0];
  assert.equal(cardForFocusTicket(9),focused[0]);
  assert.notEqual(cardForFocusTicket(10),focused[0]);
  assert.ok(Math.abs(target.drawPercents[0]/natural.drawPercents[0]-10)<1e-10);
@@ -3792,7 +3876,7 @@ test('Special banner picker browses every eligible level without exposing hidden
  f.store(player.id,w=>{w.playerXp=playerXpAt(7);});
  const ranked=await browse({category:'Extreme Demon'});
  assert.ok(ranked.rows.length);
- assert.ok(ranked.rows.every(row=>!row[10]||row[10]>=400));
+ assert.ok(ranked.rows.every(row=>!row[10]||row[10]>=800));
  const top=(await pool('Extreme Demon')).find(row=>row[10]===1);
  assert.equal((await f.command(player,'demon.pull',{banner:'special',targetId:top[0],quantity:1})).status,400);
  f.store(player.id,w=>{w.playerXp=playerXpAt(9);});
@@ -3802,7 +3886,7 @@ test('Special banner picker browses every eligible level without exposing hidden
 test('Difficulty caps apply to refocused banner and coin rolls at every unlock threshold',async()=>{
  const catalogue=await demonCatalogue(pool);
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
- const rarities=[1,1,1,4,4,5,5,6,6,11,11,11,11,11,11,12];
+ const rarities=[1,2,2,3,3,4,4,5,6,7,8,9,11,11,11,12];
  for(const [level,maximum] of rarities.entries()){
   const access=dropAccess(level),wallet={playerXp:playerXpAt(level),luck:500,bonus:0};
   assert.equal(access.rarity,maximum);
@@ -3822,7 +3906,9 @@ test('Difficulty caps apply to refocused banner and coin rolls at every unlock t
  }
  const highRank=[0,0,0,0,0,0,'Extreme Demon',0,0,0,1];
  assert.equal(dropEligible(highRank,dropAccess(8)),false);
- assert.equal(dropEligible(highRank,dropAccess(9)),true);
+ assert.equal(dropEligible(highRank,dropAccess(11)),false);
+ assert.equal(dropEligible(highRank,dropAccess(12)),true);
+ assert.equal(dropEligible(highRank,dropAccess(9,7)),true);
  assert.equal(dropEligible(highRank,dropAccess(13,6)),false);
  assert.equal(dropEligible(pools.at(-1)[0],dropAccess(14)),false);
  assert.equal(dropEligible(pools.at(-1)[0],dropAccess(15)),true);

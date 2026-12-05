@@ -1,12 +1,14 @@
 import {dropAccessName,dropUnlocks} from './drop-access.js';
+import {rarityGroupLabel} from './card-rarity.js';
 
 export const features={
+ shop:{level:2,name:'Coin packs',href:'#gacha/packs',art:'/assets/packs/coin.png',detail:'Spend coins on Common, Uncommon and Rare packs.'},
  mine:{level:3,name:'Coin mine',href:'#gacha/mine',icon:'mine',art:'/assets/ui/coin-mine.webp',detail:'Tap for coins and build machines for steady income.'},
  training:{level:3,name:'Upgrades',href:'#battle/training',icon:'buildTools',art:'/assets/ui/build-tools.webp',detail:'Run drills and strengthen your cards.'},
  arcade:{level:4,name:'Mini Games',href:'#battle/arcade',icon:'minigames',art:'/assets/ui/mini-games.webp',detail:'Play Normal challenges and earn keys by surviving Endless runs.'},
  merge:{level:5,name:'Merge station',href:'#gacha/merge',icon:'grid',art:'/assets/ui/merge-cards.png',detail:'Fuse duplicate cards and claim gems.'},
  demonSpecial:{level:5,name:'Special Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Choose a level to focus with Demon Keys.'},
- bulk:{level:7,name:'Open Max & 50-draw pulls',href:'#gacha/demon',icon:'pack',detail:'Open 50 Demon Key draws, or use Open Max for packs and banners.'},
+ bulk:{level:7,name:'Open Max & 50-draw pulls',href:'#gacha/demon',art:'/assets/ui/bulk-like.png',detail:'Open 50 Demon Key draws, or use Open Max for packs and banners.'},
  kingdom:{level:8,name:'Kingdom',href:'#kingdom',icon:'kingdom',art:'/assets/ui/kingdom-castle.webp',detail:'Build a village and discover visiting creators.'},
  arena:{level:8,name:'Arena',href:'#battle/arena',icon:'arena',detail:'Fight opposing squads for coins and XP.'},
  pvp:{level:8,name:'PVP Arena',href:'#battle/pvp',icon:'pvp',detail:'Build a squad and battle players for Elo.'},
@@ -17,11 +19,11 @@ export const features={
  towerExpansion:{level:15,name:'Tower Level 3',href:'#kingdom',icon:'tower',detail:'Complete the Tower Level 2 buildings and upgrade your three-lot Kingdom.'},
  demonPro:{level:7,name:'Pro Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Spend five Demon Keys per draw for higher premium rarity odds.'}
 };
-export const packLevels={common:0,uncommon:0,rare:2,'super-rare':5,epic:8,legendary:14,mythic:20,godly:30};
-const packTitles={rare:'Rare','super-rare':'Super Rare',epic:'Epic',legendary:'Legendary',mythic:'Mythic',godly:'Godly'};
+export const packLevels={common:features.shop.level,uncommon:features.shop.level,rare:features.shop.level,'super-rare':5,epic:8,legendary:14,mythic:20,godly:30};
+const packTitles={'super-rare':'Super Rare',epic:'Epic',legendary:'Legendary',mythic:'Mythic',godly:'Godly'};
 const milestones=[
  ...dropUnlocks.map(access=>({
-  level:access.level,name:dropAccessName(access),href:'#gacha',difficulty:access.name,detail:access.fullList?'Eligible in Demon banners and Godly packs.':access.level===9?'All regular card rarities and Extreme Demon ranks are available.':'Available in eligible pack and banner draws.'
+  level:access.level,name:dropAccessName(access),href:'#gacha',difficulty:access.name,detail:access.fullList?'Eligible in Demon banners and Godly packs.':access.level===12?'Divine at #4–29 and Apex at #1–3 on the Extreme Demon list.':access.rankFloor?rarityGroupLabel(access.rarity,access.name)+'.':'Available in eligible pack and banner draws.'
  })),
  ...Object.values(features),
  ...Object.entries(packTitles).map(([id,name])=>({

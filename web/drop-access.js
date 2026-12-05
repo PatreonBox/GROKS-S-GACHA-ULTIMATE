@@ -13,7 +13,7 @@ const previousSteps=Object.freeze([
  {level:15,tier:11,rarity:12,name:'Extreme Demon',fullList:true}
 ].map(Object.freeze));
 
-const steps=Object.freeze([
+const version7Steps=Object.freeze([
  {level:0,tier:4,rarity:1,name:'Harder',label:'Common and Uncommon'},
  {level:3,tier:9,rarity:4,name:'Insane Demon',label:'Legendary'},
  {level:5,tier:10,rarity:5,name:'Extreme Demon',rankFloor:800,label:'Mythic'},
@@ -21,9 +21,27 @@ const steps=Object.freeze([
  {level:9,tier:10,rarity:11,name:'Extreme Demon',label:'Exotic through Apex'},
  {level:15,tier:11,rarity:12,name:'Impossible',label:'Impossible',fullList:true}
 ].map(Object.freeze));
+// Store the access version on paid openings so their historical odds keep the original pool.
+export const dropAccessVersion=8;
+const steps=Object.freeze([
+ {level:0,tier:4,rarity:1,name:'Harder',label:'Common and Uncommon'},
+ {level:1,tier:5,rarity:2,name:'Insane',label:'Rare · Insane'},
+ {level:2,tier:6,rarity:2,name:'Easy Demon',label:'Rare · Easy Demon'},
+ {level:3,tier:7,rarity:3,name:'Medium Demon',label:'Epic · Medium Demon'},
+ {level:4,tier:8,rarity:3,name:'Hard Demon',label:'Epic · Hard Demon'},
+ {level:5,tier:9,rarity:4,name:'Insane Demon',label:'Legendary · Insane Demon'},
+ {level:6,tier:10,rarity:4,name:'Extreme Demon',rankFloor:1500,label:'Legendary · Extreme Demon'},
+ {level:7,tier:10,rarity:5,name:'Extreme Demon',rankFloor:800,label:'Mythic'},
+ {level:8,tier:10,rarity:6,name:'Extreme Demon',rankFloor:400,label:'Ancient'},
+ {level:9,tier:10,rarity:7,name:'Extreme Demon',rankFloor:151,label:'Exotic'},
+ {level:10,tier:10,rarity:8,name:'Extreme Demon',rankFloor:76,label:'Celestial'},
+ {level:11,tier:10,rarity:9,name:'Extreme Demon',rankFloor:30,label:'Secret'},
+ {level:12,tier:10,rarity:11,name:'Extreme Demon',label:'Divine and Apex'},
+ {level:15,tier:11,rarity:12,name:'Impossible',label:'Impossible',fullList:true}
+].map(Object.freeze));
 export const dropUnlocks=steps.slice(1);
-export const dropAccess=(level,version=7)=>{
- const table=version<7?previousSteps:steps;
+export const dropAccess=(level,version=dropAccessVersion)=>{
+ const table=version<7?previousSteps:version===7?version7Steps:steps;
  return table.findLast(step=>level>=step.level)||table[0];
 };
 export const nextDropAccess=level=>steps.find(step=>step.level>level);

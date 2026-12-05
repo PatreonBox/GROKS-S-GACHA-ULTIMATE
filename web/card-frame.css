@@ -255,6 +255,10 @@ img.game-card-stat-icon.sword {
  height:clamp(2px,2.6cqw,4px);
  margin-top:auto;
 }
+.game-card .game-card-odds:has(>span){display:grid;gap:1px;font-size:clamp(7px,6.3cqw,10px);line-height:1.1}
+.game-card .game-card-odds>span{display:flex;justify-content:space-between;gap:2px;min-width:0}
+.game-card .game-card-odds>span>b{font-weight:700;font-variant-numeric:tabular-nums}
+.game-card .game-card-odds>span+span{color:#e2f6da}
 .game-card .fighter-numbers {flex:none;line-height:1.1}
 .game-card .fighter-numbers small {font-size:clamp(8px,7cqw,11px)}
 .squad-slot .game-card-stats,.pvp-card .game-card-stats {margin-top:auto}

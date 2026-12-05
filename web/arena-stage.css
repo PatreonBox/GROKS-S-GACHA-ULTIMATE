@@ -585,3 +585,13 @@
 .card-move-detail strong{color:#f2f6ff;font-size:1rem;line-height:1.2;margin-top:2px}
 .card-kit .card-move-detail p{margin:4px 0 0;color:#d0d9eb;font-size:14px;line-height:1.4}
 .card-kit .card-move-detail .card-move-meta{color:#a2eadc;font-size:13px;font-weight:650}
+
+.live-arena .outcome{gap:clamp(6px,1.4vh,16px);overflow-y:auto;overflow-x:hidden}
+.live-arena .outcome h2{font-size:clamp(25px,3.2vw,47px);overflow-wrap:anywhere}
+.battle-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0}
+.battle-summary>div{min-width:0;padding:6px 8px;border:1px solid #40516b;border-radius:6px;background:#101b2c}
+.battle-summary dt{display:flex;align-items:center;gap:5px;color:#c8d9eb;font-size:clamp(10px,.95vw,13px);line-height:1.15}
+.battle-summary dt img{width:17px;height:17px;object-fit:contain}
+.battle-summary dd{margin:3px 0 0;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.live-arena .outcome-actions button{min-height:40px}
+@media(max-height:520px){.live-arena .outcome{justify-content:flex-start}.battle-summary>div{padding:3px 5px}}

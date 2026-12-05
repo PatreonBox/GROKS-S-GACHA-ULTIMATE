@@ -18,7 +18,12 @@ export const bannerPrice=(id,count)=>demonBanners[id]?.cost*count;
 const legendaryIndex=4,impossibleIndex=12;
 const tickets=bannerImpossibleOneIn;
 // The ordinary rarity weights are authored per million. Impossible has its own fixed ticket.
-const baseWeights=[528000,285000,126000,42810,15000,2000,700,300,100,55,22,8];
+const sharedWeights=[
+ {Auto:194_000,Easy:176_000,Normal:158_000},{Hard:150_000,Harder:135_000},
+ {Insane:86_000,'Easy Demon':40_000},{'Medium Demon':26_000,'Hard Demon':16_810},
+ {'Insane Demon':15_625,'Extreme Demon':3_333}
+];
+const baseWeights=[...sharedWeights.map(group=>Object.values(group).reduce((a,b)=>a+b,0)),2_150,700,300,100,55,22,8];
 export const featuredOddsMultiplier=10;
 export const bannerSlideDifficulties=Object.freeze(difficulties.slice(1));
 export const keyBannerLevelCap=100;
@@ -35,19 +40,30 @@ export function bannerGuarantees(id){
  });
 }
 
-export function bannerOdds(id,level=0,{luck=0,allRarities=false,groups}={}){
+export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,groups}={}){
  if(!Object.hasOwn(demonBanners,id))throw Error('Choose a Demon banner.');
  const levelBonus=Math.max(0,Math.min(keyBannerLevelCap,level))*.006;
  const luckBonus=bannerLuckBonus(luck);
- const multiplier=(1+levelBonus)*(1+luckBonus);
- const maximum=allRarities?impossibleIndex:dropAccess(level).rarity;
+ const multiplier=base?1:(1+levelBonus)*(1+luckBonus);
+ const access=dropAccess(level),maximum=allRarities?impossibleIndex:access.rarity;
  const unit=tickets/1_000_000;
- const weights=baseWeights.map((weight,i)=>i>maximum||groups&&!groups[i].length?0:
-  unit*(i<legendaryIndex?weight:Math.round(weight*multiplier)*(id==='pro'?proOddsMultiplier:1)));
+ const weights=baseWeights.map((weight,i)=>{
+  if(i>maximum||groups&&!groups[i].length)return 0;
+  if(!allRarities&&sharedWeights[i])weight=Object.entries(sharedWeights[i]).reduce((sum,[category,value])=>
+   sum+(difficulties.indexOf(category)<=access.tier?value:0),0);
+  return unit*(i<legendaryIndex?weight:Math.round(weight*multiplier)*(id==='pro'?proOddsMultiplier:1));
+ });
  weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?1:0);
  if(id==='pro'||maximum<impossibleIndex||groups?.some(group=>!group.length)){
   const regular=weights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
-  const premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);
+  let premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);
+  // At maximum level and Luck, keep every regular difficulty drawable and the Vault ticket fixed.
+  const ceiling=Math.floor(tickets*.99);
+  if(premium>ceiling){
+   const scaled=proportionalWeights(weights.slice(legendaryIndex,impossibleIndex),ceiling-weights[impossibleIndex]);
+   weights.splice(legendaryIndex,scaled.length,...scaled);
+   premium=ceiling;
+  }
   for(let i=1;i<legendaryIndex;i++)weights[i]=Math.floor(weights[i]*(tickets-premium)/regular);
  }
  weights[0]=tickets-weights.slice(1).reduce((sum,weight)=>sum+weight,0);
@@ -66,6 +82,20 @@ export function maxBannerDraws(wallet,id){
 }
 
 const catalogueCache=new WeakMap();
+// Choose a difficulty by its authored chance before choosing a level within it.
+// Adding more levels to the Card Index must not make that difficulty easier to roll.
+function difficultyPools(groups){
+ return groups.map((group,index)=>{
+  const pools=new Map();
+  for(const row of group){
+   const category=row[6];
+   if(!pools.has(category))pools.set(category,{category,weight:sharedWeights[index]?.[category]??1,rows:[]});
+   pools.get(category).rows.push(row);
+  }
+  const parts=[...pools.values()],total=parts.reduce((sum,part)=>sum+part.weight,0);
+  return {pools,parts,total};
+ });
+}
 const featuredPageSize=24;
 const levelNameOrder=new Intl.Collator('en',{sensitivity:'base',numeric:true});
 export function demonCatalogue(getPool){
@@ -73,17 +103,16 @@ export function demonCatalogue(getPool){
  if(!load){
   load=Promise.all(cardCategories.map(getPool)).then(pools=>{
    const levels=new Map(),names=[];
-   const groups=cardRarities.map(()=>[]),groupCounts=cardRarities.map(()=>({}));
+   const groups=cardRarities.map(()=>[]);
    for(const row of pools.flat()){
     if(levels.has(row[0]))continue;
     levels.set(row[0],row);names.push({row,name:row[1].toLowerCase()});
-    const index=cardRarity(row,row[10]||0).index,category=row[6];
-    groups[index].push(row);groupCounts[index][category]=(groupCounts[index][category]||0)+1;
+    groups[cardRarity(row,row[10]||0).index].push(row);
    }
    if(groups.some(group=>!group.length))throw Error('The Demon banner catalog is incomplete.');
    const byName=[...names].sort((a,b)=>levelNameOrder.compare(a.name,b.name)||a.row[0]-b.row[0]);
    const featured=byName.filter(({row})=>row[6]!==impossibleCategory);
-   return {groups,groupCounts,levels,names,byName,featured,filtered:new Map()};
+   return {groups,buckets:difficultyPools(groups),levels,names,byName,featured,filtered:new Map()};
   }).catch(error=>{catalogueCache.delete(getPool);throw error;});
   catalogueCache.set(getPool,load);
  }
@@ -154,31 +183,91 @@ function availableBannerGroups(catalogue,access){
  const cache=catalogue.filtered??=new Map();
  if(!cache.has(access.level)){
   const groups=catalogue.groups.map(group=>group.filter(row=>dropEligible(row,access)));
-  const groupCounts=groups.map(group=>{
-   const counts={};
-   for(const row of group)counts[row[6]]=(counts[row[6]]||0)+1;
-   return counts;
-  });
-  cache.set(access.level,{groups,groupCounts});
+  cache.set(access.level,{groups,buckets:difficultyPools(groups)});
  }
  return cache.get(access.level);
 }
 
 export async function bannerShowcaseLevels(getPool,hasArt,wallet){
  const level=playerProgress(wallet?.playerXp).level;
- const {groups}=availableBannerGroups(await demonCatalogue(getPool),dropAccess(level));
+ const available=availableBannerGroups(await demonCatalogue(getPool),dropAccess(level)),{groups}=available;
  const luck=wallet?.luck||0,options={groups,luck};
- const standard=bannerOdds('standard',level,options),pro=bannerOdds('pro',level,options);
+ const standard=bannerDistribution(bannerOdds('standard',level,options),available);
+ const pro=bannerDistribution(bannerOdds('pro',level,options),available);
  const slides=new Map(bannerSlideDifficulties.map(difficulty=>[difficulty,[]]));
  for(const [index,group] of groups.entries()){
-  if(!standard[index].weight)continue;
-  const standardWeight=standard[index].weight/group.length,proWeight=pro[index].weight/group.length;
+  if(!standard.weights[index])continue;
   for(const row of group){
    if(!slides.has(row[6])||!hasArt(row[0]))continue;
-   slides.get(row[6]).push({id:row[0],name:row[1],standardWeight,proWeight});
+   slides.get(row[6]).push({id:row[0],name:row[1],standardWeight:standard.chance(index,row)*tickets/100,proWeight:pro.chance(index,row)*tickets/100});
   }
  }
  return [...slides.values()];
+}
+
+// A row in the odds sheet is one rarity and one difficulty (or AREDL band).
+// Quoting and drawing use this same ticket table, including a Special focus or a pity floor.
+function bannerDistribution(odds,{buckets},target=null,floor=0){
+ const focus=target?cardRarity(target,target[10]||0).index:-1;
+ const focused=target?buckets[focus].pools.get(target[6]):null;
+ const focusSize=focused?.rows.length||0,focusIndex=focused?focused.rows.indexOf(target):-1;
+ const scale=focusSize>0&&focusSize<featuredOddsMultiplier?focusSize:1;
+ const extra=focusSize>0&&focusSize<featuredOddsMultiplier?(featuredOddsMultiplier-1)*odds[focus].weight:0;
+ const donor=extra?odds.findIndex(tier=>tier.index>=floor&&tier.index<focus&&tier.weight*scale>=extra):-1;
+ const boosted=donor>=0;
+ let weights=odds.map(({index,weight})=>index<floor?0:weight*scale+
+  (boosted&&index===focus?extra:0)-(index===donor?extra:0));
+ if(floor&&weights[impossibleIndex]){
+  const fixed=weights[impossibleIndex];
+  weights=[...proportionalWeights(weights.slice(0,impossibleIndex),tickets*scale-fixed),fixed];
+ }
+ const total=weights.reduce((sum,weight)=>sum+weight,0);
+ const focusPool=focusSize+(boosted?featuredOddsMultiplier-1:0),focusTickets=Math.min(featuredOddsMultiplier,focusPool);
+ const targetShare=focusPool?focusTickets/focusPool:0;
+ const groupPercents=weights.map((weight,i)=>{
+  const shares={};
+  if(!weight||!total)return shares;
+  const bucket=buckets[i];
+  for(const part of bucket.parts)shares[part.category]=(100*weight/total)*(part.weight/bucket.total);
+  return shares;
+ });
+ function chance(i,row){
+  const part=buckets[i].pools.get(row[6]);
+  const share=part!==focused?1/part.rows.length:row===target?targetShare:(1-targetShare)/Math.max(1,focusSize-1);
+  return (groupPercents[i][row[6]]||0)*share;
+ }
+ function pickRow(i,random){
+  const bucket=buckets[i];
+  let part=bucket.parts[0];
+  if(bucket.parts.length>1){
+   let ticket=random(bucket.total);
+   for(const candidate of bucket.parts){
+    part=candidate;
+    if(ticket<part.weight)break;
+    ticket-=part.weight;
+   }
+  }
+  if(part!==focused)return part.rows[random(part.rows.length)];
+  if(random(focusPool)<focusTickets)return target;
+  const at=random(focusSize-1);
+  return part.rows[at+Number(at>=focusIndex)];
+ }
+ const difficultyPercents={};
+ for(const part of groupPercents)for(const [category,percent] of Object.entries(part)){
+  difficultyPercents[category]=(difficultyPercents[category]||0)+percent;
+ }
+ return {weights,total,groupPercents,difficultyPercents,chance,pickRow};
+}
+
+export async function bannerOddsBreakdown(getPool,wallet,id,targetId){
+ const {catalogue,target}=await prepareDemonPull({banner:id,targetId},getPool);
+ const level=playerProgress(wallet.playerXp).level,access=dropAccess(level);
+ const available=availableBannerGroups(catalogue,access),{groups}=available;
+ const raw=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);
+ const adjusted=bannerDistribution(bannerOdds(id,level,{luck:wallet.luck||0,groups}),available,target&&dropEligible(target,access)?target:null);
+ return raw.groupPercents.flatMap((categories,index)=>cardCategories.filter(category=>Object.hasOwn(categories,category)).map(category=>({
+  index,category,base:categories[category],adjusted:adjusted.groupPercents[index][category]||0
+ })));
 }
 
 export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},random=randomBelow){
@@ -190,51 +279,20 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   if(!candidates.length)throw Error('This difficulty is locked. '+dropAccessSummary(level));
   selection={...selection,candidates};
  }
- const {groups,groupCounts}=availableBannerGroups(catalogue,access),luck=wallet.luck||0;
- const odds=bannerOdds(id,level,{luck,groups}),pity=bannerPity(wallet,id),focus=target&&cardRarity(target,target[10]||0).index;
- const focusIndex=target?groups[focus].indexOf(target):-1;
- const focusSize=target?groups[focus].length:0;
- // Tiny rarity pools need additional rarity tickets to give the selected card the full boost.
- const smallPool=focusSize>0&&focusSize<featuredOddsMultiplier;
- const scale=smallPool?focusSize:1;
- const extra=smallPool?(featuredOddsMultiplier-1)*odds[focus].weight:0;
- function rollTable(floor){
-  const donor=extra?odds.findIndex(tier=>tier.index>=floor&&tier.index<focus&&tier.weight*scale>=extra):-1;
-  const boosted=donor>=0;
-  let weights=odds.map(tier=>tier.index<floor?0:tier.weight*scale+
-   (boosted&&tier.index===focus?extra:0)-(tier.index===donor?extra:0));
-  if(floor&&weights[impossibleIndex]){
-   // Pity redistributes the ordinary tickets. A guaranteed slot still has one Impossible ticket in 8M.
-   const fixed=weights[impossibleIndex];
-   weights=[...proportionalWeights(weights.slice(0,impossibleIndex),tickets*scale-fixed),fixed];
-  }
-  const total=weights.reduce((sum,weight)=>sum+weight,0);
-  const focusPool=focusSize+(boosted?featuredOddsMultiplier-1:0),focusTickets=Math.min(featuredOddsMultiplier,focusPool);
-  return {weights,total,focusPool,focusTickets};
- }
- const base=rollTable(0);
+ const available=availableBannerGroups(catalogue,access),{groups}=available;
+ const luck=wallet.luck||0,pity=bannerPity(wallet,id);
+ const odds=bannerOdds(id,level,{luck,groups});
+ const rawTable=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);
+ const base=bannerDistribution(odds,available,target);
  const tables=new Map([[0,base]]);
  const goals=bannerGuarantees(id).filter(goal=>{
   if(level<goal.unlock)return false;
-  const table=rollTable(goal.rarity.index);
+  const table=bannerDistribution(odds,available,target,goal.rarity.index);
   if(!table.total)return false;
   tables.set(goal.rarity.index,table);
   return true;
  });
- const targetShare=table=>table.focusPool?table.focusTickets/table.focusPool:0;
- const otherShare=(table,i)=>i===focus?(1-targetShare(table))/Math.max(1,groups[i].length-1):1/groups[i].length;
- const declaredWeights=Object.fromEntries(cardCategories.map(category=>[category,0]));
- for(const tier of odds){
-  if(!tier.weight)continue;
-  const focused=tier.index===focus;
-  for(const [category,count] of Object.entries(groupCounts[tier.index])){
-   const includesTarget=focused&&category===target[6];
-   declaredWeights[category]+=100*base.weights[tier.index]/base.total*
-    ((count-Number(includesTarget))*otherShare(base,tier.index)+(includesTarget?targetShare(base):0));
-  }
- }
-
- const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[],drawRarityPercents=[],guarantees=[];
+ const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[],drawRarityPercents=[],drawBaseGroupPercents=[],drawGroupPercents=[],drawBaseCardPercents=[],guarantees=[];
  const bonus=Math.round(bonusChance(wallet.bonus)*100);
  for(let draw=0;draw<quantity;draw++){
   const size=bonus>0&&random(10000)<bonus?6:5;
@@ -251,22 +309,19 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
     if(ticket<weight)break;
     ticket-=weight;
    }
-   const i=tier.index,group=groups[i],focused=i===focus;
-   let row;
-   if(focused&&random(table.focusPool)<table.focusTickets)row=target;
-   else{
-    const index=random(group.length-Number(focused));
-    row=group[index+Number(focused&&index>=focusIndex)];
-   }
+   const i=tier.index,row=table.pickRow(i,random);
    const rarityPercent=weights[i]*100/total;
-   const chance=(row===target?targetShare(table):otherShare(table,i))*rarityPercent;
+   const chance=table.chance(i,row);
    topIndex=Math.max(topIndex,cardRarity(row,row[10]||0).index);
    const finish=rollFinish(random(10000));
    rows.push(row);
    if(finish==='holo')holos.push(rows.length-1);
    if(finish==='antimatter')antimatters.push(rows.length-1);
    drawPercents.push(chance*finishPercent(finish,finishVersion)/100);
-   drawDifficultyPercents.push(declaredWeights[row[6]]);
+   drawBaseCardPercents.push(rawTable.chance(i,row));
+   drawDifficultyPercents.push(table.difficultyPercents[row[6]]);
+   drawBaseGroupPercents.push(rawTable.groupPercents[i][row[6]]);
+   drawGroupPercents.push(table.groupPercents[i][row[6]]);
    drawRarityPercents.push(rarityPercent);
   }
   for(const {counter,rarity} of goals)pity[counter]=topIndex>=rarity.index?0:pity[counter]+1;
@@ -279,17 +334,12 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   let chance=drawPercents[0]*100/finishPercent(rolledFinish);
   if(selected){
    const rarity=cardRarity(selected,selected[10]||0).index,category=selected[6];
-   if(base.weights[rarity]&&groups[rarity].includes(selected)){
-    drawRarityPercents[0]=base.weights[rarity]*100/base.total;
-    drawDifficultyPercents[0]=declaredWeights[category];
-    chance=drawRarityPercents[0]*(selected===target?targetShare(base):otherShare(base,rarity));
-   }else{
-    // A forced test card can fall outside the featured weighting table.
-    const full=bannerOdds(id,level,{luck,allRarities:true,groups:catalogue.groups});
-    drawRarityPercents[0]=full[rarity].percent;
-    drawDifficultyPercents[0]=full.reduce((sum,entry,i)=>sum+entry.percent*(catalogue.groupCounts[i][category]||0)/catalogue.groups[i].length,0);
-    chance=drawRarityPercents[0]/catalogue.groups[rarity].length;
-   }
+   drawRarityPercents[0]=base.weights[rarity]*100/base.total;
+   drawDifficultyPercents[0]=base.difficultyPercents[category]||0;
+   drawBaseGroupPercents[0]=rawTable.groupPercents[rarity][category];
+   drawBaseCardPercents[0]=rawTable.chance(rarity,selected);
+   drawGroupPercents[0]=base.groupPercents[rarity][category]||0;
+   chance=base.chance(rarity,selected);
    rows[0]=selected;
    if(guarantees[0]?.draw===0)guarantees.shift();
   }
@@ -299,7 +349,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   if(selectedFinish==='antimatter')antimatters.unshift(0);
   drawPercents[0]=chance*finishPercent(selectedFinish)/100;
  }
- return {packId:banner.packId,banner:id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,drawRarityPercents,
+ return {packId:banner.packId,banner:id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,drawRarityPercents,drawBaseGroupPercents,drawGroupPercents,drawBaseCardPercents,
   finishVersion,packOddsVersion,oddsVersion:rankOddsVersion,luckAtPurchase:wallet.luck,
   keyCost:bannerPrice(id,quantity),targetId:target?.[0],playerLevelAtPurchase:level,pity,guarantees};
 }

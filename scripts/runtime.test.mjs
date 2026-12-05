@@ -1486,6 +1486,12 @@ test('the HTTP server keeps the wallet and cards across a restart',async()=>{
   const headers={cookie,'Content-Type':'application/json',Origin:publicOrigin};
   const attempt=await fetch(base+'/api/game',{method:'POST',body,headers:{...headers,Origin:'https://other.example'}});
   assert.equal(attempt.status,403);
+  assert.equal((await fetch(base+'/api/game',{method:'POST',body,headers})).status,400);
+  const {sqlite}=openGameDatabase(join(volume,'gd-lvl-battles.sqlite'));
+  try{
+   const seed=sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.playerXp',?)").run(playerXpAtLevel(2));
+   assert.equal(seed.changes,1);
+  }finally{sqlite.close()}
   const bought=await fetch(base+'/api/game',{method:'POST',body,headers});
   assert.equal(bought.status,200);
   assert.equal((await bought.json()).wallet.coins,100);

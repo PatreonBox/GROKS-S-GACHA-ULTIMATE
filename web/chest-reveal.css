@@ -8,7 +8,7 @@ dialog.chest-reveal{
 .chest-reveal::backdrop{background:#060810}
 .chest-reveal[data-tier="special"]{--chest-plate:#ffd478;--chest-wall:#5c5361;--chest-halo:#473920}
 .chest-reveal[data-tier="pro"]{--chest-plate:#ffcd6c;--chest-wall:#55346e;--chest-halo:#392148}
-.chest-reveal[data-rarity="impossible"]{--chest-halo:#221330;--chest-wall:#29203d}
+.chest-reveal[data-rarity="impossible"]{--chest-halo:#102b22;--chest-wall:#142d29}
 .chest-stage,.chest-stage canvas,.chest-fallback,.chest-shade{
  position:fixed;inset:0;pointer-events:none;
 }
@@ -148,7 +148,7 @@ dialog.chest-reveal{
 .chest-fallback-box,.chest-fallback-glow{grid-area:1/1;position:relative}
 .chest-fallback-glow{
  width:min(69vw,420px);height:min(70vw,420px);border-radius:50%;
- background:radial-gradient(ellipse,color-mix(in srgb,var(--chest-accent) 27%,transparent),transparent 60%);
+ background:radial-gradient(ellipse,color-mix(in srgb,var(--chest-key-metal) 27%,transparent),transparent 60%);
  transform:translateY(22%) scaleY(.54);
 }
 .chest-fallback-box{

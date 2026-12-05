@@ -388,3 +388,8 @@
   linear-gradient(153deg,color-mix(in srgb,var(--card-color) 15%,#1b202a),#1a1a25 46%,#11121c);
 }
 .drop-access-note{color:#d3d9f1;font-weight:650;font-size:.88rem;line-height:1.45;margin:8px 0 12px}
+
+.pack-rate-table{width:100%;min-width:0;border-collapse:collapse;font-size:clamp(11px,1.1vw,14px);font-variant-numeric:tabular-nums}
+.pack-rate-table th,.pack-rate-table td{padding:6px 3px;border-bottom:1px solid #ffffff16;text-align:right;vertical-align:middle}
+.pack-rate-table th:first-child{text-align:left}.pack-rate-table thead{color:#bfcfe3}
+.pack-rate-table th img{width:20px;height:20px;object-fit:contain;vertical-align:middle}

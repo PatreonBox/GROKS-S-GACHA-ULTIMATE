@@ -21,7 +21,7 @@ export const sectionGuides={
  ]},
  'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-hard.webp',steps:[
   ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Draw rewards save as soon as you open a chest.'],
-  ['Unlock stronger banners','At Level 5, Special costs two keys per draw and lets you feature a level. At Level 20, Pro costs five keys and gives 20× odds for Legendary through Apex.'],
+  ['Unlock stronger banners','At Level '+features.demonSpecial.level+', Special costs two keys per draw and lets you feature a level. At Level '+features.demonPro.level+', Pro costs five keys and gives up to 20× odds for Legendary through Apex.'],
   ['Check the guarantees','Each banner has separate '+demonPity.legendary+'- and '+demonPity.mythic+'-draw guarantees. Standard starts at Legendary and Mythic, with both rarities rising one step per banner tier.'],
   ['Review past openings','Open Gacha History to revisit completed pulls, including guaranteed cards and foils.']
  ]},
@@ -29,7 +29,7 @@ export const sectionGuides={
   ['Trade gems for keys','Each Demon Key costs '+demonKeyPrice+' gems. Buy up to '+demonKeyDailyStock+' keys per day. The Key Shop shows when stock resets.']
  ]},
  'pack-shop':{title:'Coin Packs',art:'/assets/packs/coin.png',steps:[
-  ['Open a Common pack','A Common pack costs '+packs[0].price+' coins and deals '+coinPackCards+' cards. Difficulty odds vary by pack type.'],
+  ['Open a Common pack','Coin Packs open at Level '+features.shop.level+'. A Common pack costs '+packs[0].price+' coins and deals '+coinPackCards+' cards. Difficulty odds vary by pack type.'],
   ['Watch the stock','All coin pack types share up to '+packStockLimit+' packs. Stock refills by one pack per minute online and every 10 minutes while you’re away.']
  ]},
  'pack-results':{title:'Pack results',art:'/assets/packs/common.png',steps:[

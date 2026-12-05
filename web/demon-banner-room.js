@@ -2,7 +2,7 @@ import {bannerChestAsset} from './chest-motion.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
-import {demonBanners,bannerGuarantees,bannerOdds,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
+import {demonBanners,bannerGuarantees,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyStock,keyLimit} from './demon-keys.js';
 import {gemTenths} from './card-economy.js';
 import {loadingMarkup} from './loading.js';
@@ -14,7 +14,7 @@ import {prepareChestReveal} from './chest-reveal.js';
 import {featureLevel} from './level-access.js';
 import {lockBadge} from './level-lock.js';
 import {playerProgress} from './player-progression.js';
-import {cardRarity,rarityBadge,rarityCards} from './card-rarity.js';
+import {cardRarities,cardRarity,rarityBadge,rarityGroupLabel} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
 import {dropAccess,dropAccessSummary,dropEligible,rarityGateGuide} from './drop-access.js';
 import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
@@ -106,7 +106,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
    '<div class="banner-intro">'+
    '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
-   (banner==='pro'?'<div class="banner-twenty"><strong>'+proOddsMultiplier+'×</strong> Legendary–Apex odds</div>':'')+'</div>'+
+   (banner==='pro'?'<div class="banner-twenty">Up to <strong>'+proOddsMultiplier+'×</strong> Legendary–Apex odds</div>':'')+'</div>'+
    '<img class="banner-chest" src="'+bannerChestAsset(banner,banner==='pro'?'closed':'banner')+'" alt="" decoding="async">'+
    featured()+'</div>'+bannerCarouselMarkup()+'</section>'+
    '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>Guaranteed pulls</h3>'+
@@ -177,17 +177,24 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   document.body.append(el);dialog=el;el.showModal();
   return el;
  }
- function showOdds(){
-  const access=dropAccess(playerLevel());
-  const rows=bannerOdds(banner,playerLevel(),{luck:wallet?.luck||0}).filter(row=>row.weight);
-  const html=rows.map(rarity=>'<tr><th scope="row">'+rarityBadge(rarity)+'<small class="banner-odds-cards">'+rarityCards(rarity.index,access)+'</small></th><td>'+formatDrawOdds(rarity.percent)+'</td></tr>').join('');
-  modal(displayName(banner)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Listed odds are per card before guarantees or featured boosts. Impossible is 1 in 8,000,000 per card from Level 15.'+
-   (banner==='pro'?' Legendary through Apex each have '+proOddsMultiplier+'× the Standard chance.':'')+
-   (banner==='special'&&target?' Your featured level has '+featuredOddsMultiplier+'× its usual chance.':'')+'</p>'+
-   '<table class="banner-odds"><thead><tr><th>Rarity</th><th>Per card</th></tr></thead><tbody>'+html+'</tbody></table>'+
-   '<ul class="banner-pity-guide">'+bannerGuarantees(banner).map(({rarity,limit,unlock})=>
+ async function showOdds(){
+  const id=banner,featured=id==='special'?target:null;
+  const el=modal(displayName(id)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Base uses this banner at your current unlocks. With boosts includes player level, Gacha Luck'+(featured?' and your featured level':'')+'. Each row is the chance per card to draw any level in that group, before guarantees.</p>'+
+   '<div class="banner-odds-body" role="status">'+loadingMarkup('Loading drop rates…')+'</div>'+
+   '<ul class="banner-pity-guide">'+bannerGuarantees(id).map(({rarity,limit,unlock})=>
     '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws from Level '+unlock+'</li>'
-   ).join('')+'</ul><p class="drop-access-note">'+rarityGateGuide+'</p><p>Pulling that rarity or higher resets its counter. Each banner tracks its own draws.</p>');
+   ).join('')+'</ul><p class="drop-access-note">'+rarityGateGuide+'</p><p>Impossible is 1 in 8,000,000 per card from Level 15. Pulling a guaranteed rarity or higher resets its counter on this banner.</p>'+
+   (id==='pro'?'<p>At maximum boosts, Pro reserves 1% of its ordinary draws for Common through Epic.</p>':''));
+  const body=el.querySelector('.banner-odds-body');
+  try{
+   const rows=await gameRead('banner-odds',{banner:id,...(featured?{target:featured[0]}:{})});
+   if(!el.open)return;
+   body.innerHTML='<table class="banner-odds"><thead><tr><th>Rarity and difficulty</th><th>Base</th><th>With boosts</th></tr></thead><tbody>'+
+    rows.map(({index,category,base,adjusted})=>'<tr><th scope="row">'+rarityBadge(cardRarities[index])+
+     '<small class="banner-odds-cards"><img src="'+cardFace(category)+'" alt="">'+rarityGroupLabel(index,category)+'</small></th><td>'+formatDrawOdds(base)+'</td><td>'+formatDrawOdds(adjusted)+'</td></tr>').join('')+'</tbody></table>';
+  }catch{
+   if(el.open){body.innerHTML='<button class="outline" type="button">Retry drop rates</button>';body.firstElementChild.onclick=showOdds}
+  }
  }
  function levelBrowserMarkup(categories,allLabel,exact=false){
   return '<div class="featured-filters"><label>Find a level<input type="search" maxlength="80" placeholder="'+(exact?'Level name or ID':'Search levels')+'" data-featured-search autofocus></label>'+

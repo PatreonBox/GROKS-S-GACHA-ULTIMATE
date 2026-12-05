@@ -25,7 +25,7 @@ import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
-import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
+import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
@@ -621,6 +621,10 @@ export function gameRoutes(readJson,hasArt){
    }
    if(view==='cards')return json({cards:await inventory(db,record.player_id)});
    if(view==='achievement-stats')return json({'achievement-stats':await achievementStatistics(db,{adminOwner,discordOnly:requiresSignIn})});
+   if(view==='banner-odds'){
+    const target=url.searchParams.get('target');
+    return json({'banner-odds':await bannerOddsBreakdown(getPool,JSON.parse(record.wallet),url.searchParams.get('banner'),target===null?undefined:Number(target))});
+   }
    if(view==='banner-levels')return json({'banner-levels':await bannerShowcaseLevels(getPool,hasArt,JSON.parse(record.wallet))});
    if(view==='demon-featured-levels')return json(await browseDemonTargets(getPool,{
     query:url.searchParams.get('q')||'',category:url.searchParams.get('category'),page:Number(url.searchParams.get('page')),
