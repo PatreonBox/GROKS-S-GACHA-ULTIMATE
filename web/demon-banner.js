@@ -74,7 +74,7 @@ export function demonCatalogue(getPool){
    for(const row of pools.flat()){
     if(levels.has(row[0]))continue;
     levels.set(row[0],row);names.push({row,name:row[1].toLowerCase()});
-    const index=cardRarity(row).index,category=row[6];
+    const index=cardRarity(row,row[10]||0).index,category=row[6];
     groups[index].push(row);groupCounts[index][category]=(groupCounts[index][category]||0)+1;
    }
    if(groups.some(group=>!group.length))throw Error('The Demon banner catalog is incomplete.');
@@ -129,7 +129,7 @@ export async function prepareDemonPull({banner,targetId},getPool){
  let target;
  if(targetId!==undefined){
   target=Number.isSafeInteger(targetId)&&levels.get(targetId);
-  if(banner!=='special'||!target||cardRarity(target).index===impossibleIndex)throw Error('Choose a valid Special focus card.');
+  if(banner!=='special'||!target||cardRarity(target,target[10]||0).index===impossibleIndex)throw Error('Choose a valid Special focus card.');
  }
  return {catalogue,target};
 }
@@ -182,7 +182,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
  const banner=demonBanners[id],level=playerProgress(wallet.playerXp).level,access=dropAccess(level);
  if(target&&!dropEligible(target,access))throw Error('That featured level is locked. '+dropAccessSummary(level));
  const {groups,groupCounts}=availableBannerGroups(catalogue,access),luck=wallet.luck||0;
- const odds=bannerOdds(id,level,{luck,groups}),pity=bannerPity(wallet,id),focus=target&&cardRarity(target).index;
+ const odds=bannerOdds(id,level,{luck,groups}),pity=bannerPity(wallet,id),focus=target&&cardRarity(target,target[10]||0).index;
  const focusIndex=target?groups[focus].indexOf(target):-1;
  const focusSize=target?groups[focus].length:0;
  // Tiny rarity pools need additional rarity tickets to give the selected card the full boost.
@@ -246,7 +246,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
    }
    const rarityPercent=weights[i]*100/total;
    const chance=(row===target?targetShare(table):otherShare(table,i))*rarityPercent;
-   topIndex=Math.max(topIndex,cardRarity(row).index);
+   topIndex=Math.max(topIndex,cardRarity(row,row[10]||0).index);
    const finish=rollFinish(random(10000));
    rows.push(row);
    if(finish==='holo')holos.push(rows.length-1);
@@ -264,7 +264,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   const selectedFinish=finish||rolledFinish;
   let chance=drawPercents[0]*100/finishPercent(rolledFinish);
   if(selected){
-   const rarity=cardRarity(selected).index,category=selected[6];
+   const rarity=cardRarity(selected,selected[10]||0).index,category=selected[6];
    if(base.weights[rarity]&&groups[rarity].includes(selected)){
     drawRarityPercents[0]=base.weights[rarity]*100/base.total;
     drawDifficultyPercents[0]=declaredWeights[category];

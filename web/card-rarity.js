@@ -1,3 +1,5 @@
+import {difficulties} from './drop-access.js';
+
 const definitions=[
  ['Common','#aeb9cf'],['Uncommon','#8ad6ae'],['Rare','#84c8ff'],['Epic','#c4a0ff'],
  ['Legendary','#ffd47a'],['Mythic','#ff9aab'],['Ancient','#f0ae7a'],['Exotic','#76e9cf'],
@@ -11,6 +13,19 @@ const difficultyIndex=new Map([
  ['Unrated',0],['Auto',0],['Easy',0],['Normal',0],['Hard',1],['Harder',1],
  ['Insane',2],['Easy Demon',2],['Medium Demon',3],['Hard Demon',3],['Insane Demon',4]
 ]);
+// Ranked Extreme Demons move up a tier as their list position approaches number one.
+const rankedBands=[
+ {from:1,to:3,tier:11},{from:4,to:29,tier:10},{from:30,to:75,tier:9},{from:76,to:150,tier:8},
+ {from:151,to:399,tier:7},{from:400,to:799,tier:6},{from:800,to:1499,tier:5}
+];
+
+export function rarityCards(index,access){
+ const band=rankedBands.find(band=>band.tier===index);
+ if(band)return 'Extreme Demon #'+band.from+'–'+band.to;
+ if(index===4)return access.tier>=10?'Insane Demon · Extreme Demon unranked or #1500+':'Insane Demon';
+ if(index===12)return 'Impossible';
+ return difficulties.slice(0,access.tier+1).filter(name=>difficultyIndex.get(name)===index).join(' · ');
+}
 let currentRanks;
 
 export function indexCardRanks(rows){
@@ -31,15 +46,10 @@ export function cardRarity(card,rank){
  if(difficulty==='Impossible')return cardRarities[12];
  if(difficulty!=='Extreme Demon')return cardRarities[difficultyIndex.get(difficulty)??0];
  const position=Number(rank??displayCardRank(card));
- if(!Number.isInteger(position)||position<=0||position>=1500)return cardRarities[4];
- if(position>=800)return cardRarities[5];
- if(position>=400)return cardRarities[6];
- if(position>=151)return cardRarities[7];
- if(position>=76)return cardRarities[8];
- if(position>=30)return cardRarities[9];
- return cardRarities[position>=4?10:11];
+ const tier=Number.isInteger(position)&&rankedBands.find(band=>position>=band.from&&position<=band.to)?.tier;
+ return cardRarities[tier||4];
 }
 
 export function rarityBadge({id,label},extraClass=''){
- return '<span class="card-rarity'+(extraClass?' '+extraClass:'')+'" data-card-rarity="'+id+'">'+label+'</span>';
+ return '<span class="card-rarity'+(extraClass?' '+extraClass:'')+'" data-card-rarity="'+id+'"><img class="rarity-shard" src="/assets/ui/rarities/'+id+'.png" width="20" height="20" alt="">'+label+'</span>';
 }

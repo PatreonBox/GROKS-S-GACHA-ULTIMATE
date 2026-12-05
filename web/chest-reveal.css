@@ -137,6 +137,14 @@ dialog.chest-reveal{
 .chest-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .chest-reveal [hidden]{display:none!important}
 .chest-fallback{display:grid;place-items:center}
+.chest-fallback-formation,.chest-fallback-slot{display:contents}
+.chest-fallback-formation:not([data-count="1"]){
+ display:block;position:relative;grid-area:1/1;width:min(98vw,1180px,150dvh);aspect-ratio:2.2;
+}
+.chest-fallback-formation:not([data-count="1"]) .chest-fallback-slot{
+ display:block;position:absolute;transform:translate(-50%,-50%);
+}
+.chest-reveal .chest-fallback-formation:not([data-count="1"]) .chest-fallback-slot .chest-fallback-box{width:100%}
 .chest-fallback-box,.chest-fallback-glow{grid-area:1/1;position:relative}
 .chest-fallback-glow{
  width:min(69vw,420px);height:min(70vw,420px);border-radius:50%;

@@ -1,5 +1,6 @@
 export {applyFeeding} from './card-feeding.js';
 import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
+import {cardRarity} from './card-rarity.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
 import {spendCardSerials} from './card-serials.js';
@@ -323,7 +324,10 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
    finish,finishOddsVersion,version:rankVersion,reference
   })):null;
   const drop=rarityOdds(row,difficultyPercent,finish,exact,finishOddsVersion);
-  if(run.banner&&!usesRank&&Number.isFinite(run.drawRarityPercents?.[i]))drop.percent=run.drawRarityPercents[i]*(finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100);
+  if(run.banner&&!drop.rank&&Number.isFinite(run.drawRarityPercents?.[i])){
+   drop.percent=run.drawRarityPercents[i]*(finish==='standard'?1:finishPercent(finish,finishOddsVersion)/100);
+   drop.rarityLabel=cardRarity(row,row[10]||0).label;
+  }
   entries.push({row,tier,drawIndex:i,bonus:bonuses.has(i),holo,fresh,...drop,serial:run.serials?.[i]});
  });
  return entries.sort((a,b)=>{

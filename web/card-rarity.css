@@ -21,8 +21,9 @@
  background:linear-gradient(122deg,color-mix(in srgb,var(--rarity-shadow) 32%,#121526),#161726 82%);
  color:var(--rarity-color);font:750 .68rem/1.15 var(--game-font);letter-spacing:.015em;white-space:nowrap;
 }
-.card-rarity::before{
- content:"";width:5px;height:5px;flex:none;transform:rotate(45deg);border-radius:1px;background:var(--rarity-color);
+.card-rarity img.rarity-shard{
+ display:block;position:static;flex:none;width:1.45em;height:1.45em;max-width:none;
+ margin:0;padding:0;object-fit:contain;border:0;background:transparent;
 }
 :where(.card-art,.combat-art,.trade-card-art)>.card-rarity{
  z-index:3;
@@ -37,7 +38,6 @@
 [data-card-rarity="apex"].card-rarity{
  border-color:transparent;background:linear-gradient(115deg,#25243c,#18192f) padding-box,var(--rarity-edge) border-box;
 }
-[data-card-rarity="apex"].card-rarity::before{background:linear-gradient(135deg,#ffc278,#8ef8df 55%,#bd9dff)}
 :is(.level-card,.fighter.full-card,.trade-card):is([data-card-rarity="legendary"],[data-card-rarity="mythic"],[data-card-rarity="ancient"],[data-card-rarity="exotic"],[data-card-rarity="celestial"],[data-card-rarity="secret"],[data-card-rarity="divine"],[data-card-rarity="apex"],[data-card-rarity="impossible"]){
  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rarity-reflection) 28%,transparent),
   0 0 12px color-mix(in srgb,var(--rarity-color) 18%,transparent);

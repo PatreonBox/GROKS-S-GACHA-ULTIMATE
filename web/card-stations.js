@@ -39,7 +39,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
  }
  function categoryPayout(t,count){
   return '<div class="index-payout"><strong>'+compactStat(count)+' unclaimed '+(count===1?'level':'levels')+'</strong>'+
-   '<button type="button" class="primary" data-claim="category" '+(!count||busy?'disabled':'')+' aria-label="Claim all '+claimGroups[t]+'">'+ico('claim')+' All '+claimGroups[t]+' '+faceIcon(cardCategories[t])+'</button></div>';
+   '<button type="button" class="primary" data-claim="category" '+(!count||busy?'disabled':'')+' aria-label="Claim all '+claimGroups[t]+'">Claim All '+claimGroups[t]+' '+faceIcon(cardCategories[t])+'</button></div>';
  }
  async function show(view,w){
   current=view;wallet=w;const token=++revision;if(!['index','vault'].includes(view))return;
@@ -121,7 +121,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    }
    return {discovered,claimable};
   });
-  const claimAll='<button type="button" class="index-claim-all" data-claim="all" aria-label="Claim all index rewards" '+(!claimCount||busy?'disabled':'')+'>'+ico('claim')+' All</button>';
+  const claimAll='<button type="button" class="index-claim-all" data-claim="all" aria-label="Claim all index rewards" '+(!claimCount||busy?'disabled':'')+'>Claim All</button>';
   return '<section class="station-heading"><div><h2>'+gdText('Card index')+'</h2></div><span>'+compactStat(all.length)+' discovered</span></section>'+vaultEntry(vaultClaims.length)+'<div class="index-categories">'+difficulties.map((diff,i)=>{
    const {discovered,claimable}=progress[i];
    const label=diff+' · '+discovered+' of '+pools[i].length+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');

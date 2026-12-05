@@ -3450,6 +3450,7 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  }
  const first=await read(a);
  assert.equal(first.status,'claimed');
+ assert.deepEqual(first.history,[{day:1,keys:10,gems:50}]);
  assert.equal(first.current.day,1);
  assert.equal(first.next.day,2);
  assert.equal(first.nextAt,Date.UTC(2026,11,2));
@@ -3495,6 +3496,9 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  const afterCoins=await collect(5,{coins:370.4});
  assert.equal(afterCoins.coins,1604.9);
  assert.equal((await read(a)).current.coins,370.4);
+ // A save made by the original weekly calendar may only have the request receipt left.
+ f.store(a.id,w=>{delete w.dailyRewards.receipts;});
+ assert.equal((await read(a)).history[4].coins,370.4);
  t.mock.timers.setTime(first.nextAt+7*dayMs);
  await collect(6,{keys:25,gems:150});
  t.mock.timers.setTime(first.nextAt+8*dayMs);
@@ -3503,6 +3507,9 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  t.mock.timers.setTime(first.nextAt+15*dayMs);
  const done=await read(a);
  assert.equal(done.status,'complete');
+ assert.deepEqual(done.history.map(reward=>reward.day),[1,2,3,4,5,6,7]);
+ assert.deepEqual(done.history[4],{day:5,coins:370.4,coinPercent:30});
+ assert.deepEqual(done.history[3],{day:4,draws:10});
  assert.equal(done.current,null);
  assert.equal(done.next,null);
  assert.equal((await claim(1)).status,400);

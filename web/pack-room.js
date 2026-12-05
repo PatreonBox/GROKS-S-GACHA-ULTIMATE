@@ -51,7 +51,7 @@ const enc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const number=compactStat;
 const pct=n=>(Math.abs(n)>=1000?compactStat(n):n.toLocaleString('en-US',{maximumFractionDigits:4}))+'%';
 const rarityLabel=odds=>{
- const roll=odds.rank?(odds.category===impossibleCategory?'Vault #':'Rank #')+exactAmount(odds.rank):odds.category;
+ const roll=odds.rank?(odds.category===impossibleCategory?'Vault #':'Rank #')+exactAmount(odds.rank):(odds.rarityLabel||odds.category);
  return odds.finish==='standard'?roll+(odds.rank?'':' roll'):roll+' + '+finishLabels[odds.finish];
 };
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
@@ -554,7 +554,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    }catch(error){if(submit.isConnected)setText('codeFeedback',error.message)}finally{submit.disabled=false}
   };
  }
- function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,historical=false}={}){
+ function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials}={}){
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const size=deal?'high':'small',art=gachaArt(id,size)[0],shownFinish=copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
@@ -570,7 +570,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const oddsValue=drawChance?.percent>0?formatDrawOdds(drawChance.percent):drawChance?.percent===0?'Unavailable':'';
   const oddsLabel=drawChance?.percent>0?rarityLabel(drawChance)+' · '+oddsValue:oddsValue?'Unavailable from this pack':'';
   const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+enc(oddsValue)+'</small>':'';
-  const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,historical?row[10]||0:undefined);
+  const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,Number.isInteger(drawChance?.drawIndex)?row[10]||0:undefined);
   const edition=serial||serials?.[shownFinish]?.[0];
   const cardLevel=edition&&!copies?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':
    '<small class="game-card-level">Lv '+combat.level+'</small>';
@@ -836,29 +836,34 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    const row=last.rows[openingHandOffset(last,draw)];
    return goal&&row?['<li>Draw '+number(draw+1)+' · <b>'+goal.label+'+ guarantee</b> · '+enc(row[1])+'</li>']:[];
   }).join('');
+  const pack=packs.find(p=>p.id===last.packId);
+  const emblem=banner?demonKeyIcon:pack?'<img src="'+packArt(pack)+'" alt="">':'';
   const rewards=[
-   number(entries.length)+(entries.length===1?' card':' cards'),
-   last.newIds?.length?number(last.newIds.length)+' new':'',
-   last.playerXpEarned?'+'+number(last.playerXpEarned)+' XP':'',
-   last.gemsEarned?'+'+number(last.gemsEarned)+' gems':'',
-   last.holos?.length?number(last.holos.length)+' holo':'',
-   last.antimatters?.length?number(last.antimatters.length)+' Antimatter':'',
-   bonuses?'+'+number(bonuses)+' bonus':''
-  ].filter(Boolean);
+   last.newIds?.length?'<strong>'+number(last.newIds.length)+' new '+(last.newIds.length===1?'level':'levels')+'</strong>':'',
+   last.playerXpEarned?'<span>'+ico('playerXp')+' +'+number(last.playerXpEarned)+' player XP</span>':'',
+   last.gemsEarned?'<span>'+gem+' +'+number(last.gemsEarned)+' gems</span>':'',
+   last.holos?.length?'<span>'+ico('holo')+' '+number(last.holos.length)+' holo</span>':'',
+   last.antimatters?.length?'<span class="antimatter-label">◈ '+number(last.antimatters.length)+' Antimatter</span>':'',
+   bonuses?'<span><img src="/reward-media/extra-card.webp" alt=""> +'+number(bonuses)+' bonus '+(bonuses===1?'card':'cards')+'</span>':''
+  ].join('');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+number(last.playerLevelAtPurchase)+' and ':'';
   const odds=last.adminTest?'Card odds are shown for reference for this admin opening.':banner?
    'Per card at player level '+number(last.playerLevelAtPurchase??0)+' with +'+pct(last.luckAtPurchase??0)+' Luck. Foil odds include the finish roll.':
    'Per card with '+purchaseLevel+'Luck level '+number(last.luckAtPurchase??0)+'. Regular pulls use difficulty odds. Ranked Extremes and vault cards use individual odds. Foil odds include the finish roll.';
   body.innerHTML='<section class="brownbox result-sheet" aria-labelledby="pullResultTitle"><div class="result-scroll"><div class="result-content">'+
-   '<div class="draw-summary"><p class="draw-source">'+enc(openingTitle(last))+(historyEntry?' · '+historyDate(historyEntry.openedAt):'')+'</p>'+
-   '<h1 id="pullResultTitle" tabindex="-1">'+gdText('Opened '+packCount)+'</h1>'+
-   '<p class="draw-rewards">'+rewards.map(value=>'<span>'+value+'</span>').join('')+'</p>'+
-   (best?'<p class="draw-best">Rarest pull <strong>'+bestRank+enc(best.row[1])+'</strong> '+rarityBadge(cardRarity(best.row,best.row[10]||0))+'</p>':'')+
-   '<details class="draw-details"><summary>Draw details</summary><ul class="draw-counts">'+
-   [...counts].map(([difficulty,count])=>'<li>'+enc(difficulty)+' <b>×'+number(count)+'</b></li>').join('')+'</ul>'+
+   '<div class="draw-summary"><header class="draw-heading"><div class="draw-emblem">'+emblem+'</div><div><p class="draw-source">'+
+   enc(openingTitle(last))+(historyEntry?' · '+historyDate(historyEntry.openedAt):'')+'</p><h1 id="pullResultTitle" tabindex="-1">'+gdText('Opened '+packCount)+'</h1></div>'+
+   '<p class="draw-total"><b>'+number(entries.length)+'</b><span>cards collected</span></p></header>'+
+   (best?'<div class="draw-best">'+faceIcon(best.row[6])+'<div><span class="draw-best-label">Rarest pull</span><strong>'+
+    bestRank+enc(best.row[1])+'</strong></div><div class="draw-best-tier">'+rarityBadge(cardRarity(best.row,best.row[10]||0))+
+    '<span>'+enc(best.row[6])+(best.finish!=='standard'?' · '+finishLabels[best.finish]:'')+
+    (best.percent>0?' · '+formatDrawOdds(best.percent):'')+'</span></div></div>':'')+
+   (rewards?'<p class="draw-rewards">'+rewards+'</p>':'')+
+   '<div class="draw-details"><ul class="draw-counts" aria-label="Cards by difficulty">'+
+   [...counts].map(([difficulty,count])=>'<li>'+faceIcon(difficulty)+enc(difficulty)+' <b>×'+number(count)+'</b></li>').join('')+'</ul>'+
    (guarantees?'<ul class="draw-guarantees" aria-label="Applied pity guarantees">'+guarantees+'</ul>':'')+
    (last.playerXpCappedPacks?'<p>'+number(last.playerXpCappedPacks)+' '+plural(last.playerXpCappedPacks)+' over the hourly XP limit.</p>':'')+
-   '<p>'+odds+'</p></details></div><div class="result-card-grid"></div>'+
+   '<p>'+odds+'</p></div></div><div class="result-card-grid"></div>'+
    (entries.length>30?'<div class="paging" aria-label="Pull results pages"><button type="button" data-result-prev>Previous cards</button><span role="status"></span><button type="button" data-result-next>Next cards</button></div>':'')+
    '</div></div><div class="result-actions"><a class="outline" href="#gacha/collection">'+gdText('My cards')+'</a><a class="'+(historyEntry?'primary':'outline')+'" href="#gacha/history">'+
    gdText(historyEntry?'Back to history':'Gacha history')+'</a>'+(historyEntry?'':'<a class="primary" href="'+shopLink+'">'+gdText('Continue')+'</a>')+'</div></section>';
@@ -870,7 +875,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   function showPage(){
    const pageCards=entries.slice(page*pageSize,(page+1)*pageSize);
    grid.innerHTML=pageCards.map((item,i)=>card(item.row,{index:i,bonus:item.bonus,fresh:item.fresh,
-    finish:item.finish,serial:item.serial,drawChance:item,historical:Boolean(historyEntry)})).join('');
+    finish:item.finish,serial:item.serial,drawChance:item})).join('');
    if(!historyEntry&&discoveryOpening?.id===last.id){
     pageCards.forEach((item,i)=>{
      if(item.fresh&&!discoveryOpening.seen.has(item.drawIndex))grid.children[i].dataset.discoveryFlash='';

@@ -28,7 +28,7 @@ import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game
 import {bannerShowcaseLevels,browseDemonTargets,demonTargetSearch} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
-import {dailyRewardView,prepareDailyReward} from './daily-rewards.mjs';
+import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
 import {archivedMergeRequest,mergeHistory,recordMerge} from './merge-history.mjs';
 import {gachaHistory,recordGachaOpening} from './gacha-history.mjs';
 
@@ -361,6 +361,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    const before={battleActive:battleWasActive,kills:wallet.battle?.kills||0,
     openingId:priorOpening};
    if(kingdomAction)settleKingdomVisitors(wallet,now);
+   if(dailyClaim)await restoreDailyReceipts(db,record.player_id,wallet);
    try{result=prepared.apply(wallet,records||[],changes,now,true,editionDraft?.mint);}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
    if(kingdomAction)settleKingdomVisitors(wallet,now,true);
@@ -613,7 +614,11 @@ export function gameRoutes(readJson,hasArt){
    }
    if(view==='kingdom-visitors'){const clock=Date.now();return json({'kingdom-visitors':{clock,...kingdomVisitors(JSON.parse(record.wallet),clock)}});}
    if(view==='army-run')return json({'army-run':JSON.parse(record.wallet).armyRun??null});
-   if(view==='daily-rewards')return json({'daily-rewards':dailyRewardView(normalizeWallet(JSON.parse(record.wallet)))});
+   if(view==='daily-rewards'){
+    const wallet=normalizeWallet(JSON.parse(record.wallet));
+    await restoreDailyReceipts(db,record.player_id,wallet);
+    return json({'daily-rewards':dailyRewardView(wallet)});
+   }
    if(view==='cards')return json({cards:await inventory(db,record.player_id)});
    if(view==='achievement-stats')return json({'achievement-stats':await achievementStatistics(db,{adminOwner,discordOnly:requiresSignIn})});
    if(view==='banner-levels')return json({'banner-levels':await bannerShowcaseLevels(getPool,hasArt,JSON.parse(record.wallet))});

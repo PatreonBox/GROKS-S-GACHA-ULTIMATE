@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {bannerChestAsset,chestDropMotion,chestKeyColor,chestKeyMotion,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
+import {bannerChestAsset,chestFormation,chestDropMotion,chestKeyColor,chestKeyMotion,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
 
 const pi=Math.PI, turn=2*pi;
 const clamp=(number,min=0,max=1)=>Math.min(max,Math.max(min,number));
@@ -163,9 +163,9 @@ function demonKey(parent,style){
 function makeRoom(parent,colors,cave,hatch){
  const room=group(parent),stone=flatMaterial(cave?'#241f34':'#233954',{roughness:.74}),base=flatMaterial(cave?'#120e1d':'#152233');
  if(hatch){
-  const disk=new THREE.Shape();
+  const disk=new THREE.Shape(),radius=Math.max(3.29,Math.hypot(hatch.width,hatch.depth)+.18);
   for(let i=0;i<24;i++){
-   const a=i*turn/24,x=3.29*Math.cos(a),y=3.29*Math.sin(a);
+   const a=i*turn/24,x=radius*Math.cos(a),y=radius*Math.sin(a);
    if(i===0)disk.moveTo(x,y);else disk.lineTo(x,y);
   }
   disk.closePath();
@@ -334,20 +334,26 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
  const scene=new THREE.Scene(),rig=group(scene);
  const {colors,hint}=palettes(tier,rarity),cave=protectedChestRarity(rarity);
- const hatch=cave?{width:chestCount>2?2.95:chestCount===2?2.64:1.52,depth:1.26}:null;
+ const layout=chestFormation(chestCount),five=layout.length===5;
+ const halfSpan=Math.max(...layout.map(({x})=>Math.abs(x)));
+ const hatch=cave?{width:five?3.45:layout.length===3?2.95:layout.length===2?2.64:1.52,depth:five?2.45:1.26}:null;
  const room=makeRoom(rig,colors,cave),hall=cave?makeRoom(rig,colors,false,hatch):null;
  const caveFloor=cave?-4.4:0;
  room.position.y=caveFloor;
- const model=template.clone(true);
- rig.add(model);
- const chest={rig:model,hinge:model.getObjectByName('ChestLid')};
+ const formation=layout.map(position=>{
+  const model=template.clone(true),interior=[];
+  if(tier!=='pro')model.traverse(part=>{
+   if(part.isMesh&&part.material.name!=='Chest exterior'){
+    part.scale.set(.86,1,.77);
+    interior.push(part);
+   }
+  });
+  rig.add(model);
+  return {...position,rig:model,hinge:model.getObjectByName('ChestLid'),interior};
+ });
+ const chest=formation[0];
  canvas.dataset.chestModel='meshy-'+tier;
- const three=chestCount>2;
- const formation=[{...chest,x:chestCount===2?-1.28:0,z:0,size:chestCount>1?.84:1}];
- for(const x of three?[-2.25,2.25]:chestCount===2?[1.28]:[]){
-  const copy=chest.rig.clone();
-  rig.add(copy);formation.push({rig:copy,hinge:copy.getObjectByName('ChestLid'),x,z:three?-.75:0,size:three?.72:.84});
- }
+ canvas.dataset.chestCount=String(formation.length);
  const keyColor=new THREE.Color(chestKeyColor(tier,rarity));
  const keyParts={
   frame:flatMaterial('#bfc1c4',{metalness:.43,roughness:.29}),
@@ -411,14 +417,15 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
   if(hatch)hatch.hinges.forEach((hinge,i)=>hinge.rotation.z=(i?1:-1)*opening*pi*.50);
   const shakeStart=fraction(t,landing,keyStart),shaking=(1-shakeStart)*Math.sin(shakeStart*pi)*hint.power;
   const baseY=cave?.044+(caveFloor-.085)*depth+recoil:-.040+drop+recoil;
-  const spread=Math.max(.61,Math.min(1,view.aspect));
-  for(const {rig:caseRig,hinge,x,z,size} of formation){
+  const spread=Math.max(five?.88:.61,Math.min(1,view.aspect));
+  for(const {rig:caseRig,hinge,x,z,size,interior} of formation){
    caseRig.position.set(x*spread+shaking*.115*Math.cos(t*34),baseY,z);
    const airborne=cave?Math.sin(pi*depth)*.40:1-fall;
    caseRig.rotation.set(airborne*.24*Math.sin(base*5)+bump*.038,-.32+x*.16-airborne*.42+shaking*.058*Math.sin(t*31),
     (shaking*.065*Math.cos(t*35)+bump*.048));
    caseRig.scale.set(size,size*(1-impact*.055-secondImpact*.021),size);
    hinge.rotation.x=-1.43*lid-impact*.027-secondImpact*.016;
+   for(const surface of interior)surface.visible=lid>.008;
   }
   key.visible=opacity>.001;
   const approach=1-flight;
@@ -432,7 +439,7 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
   key.position.sub(rotatedTip.copy(keyTip).multiplyScalar(key.scale.x).applyQuaternion(key.quaternion));
   if(key.visible)for(const {finish,gray,target} of keyFinishes)finish.color.copy(gray).lerp(target,charge);
   const cameraWide=Math.min(1,view.aspect)/.9;
-  const minimumDistance=chestCount>1?((three?2.25:1.28)*spread+1.38)/(halfFovTan*Math.max(.28,view.aspect)):0;
+  const minimumDistance=chestCount>1?(halfSpan*spread+1.38)/(halfFovTan*Math.max(.28,view.aspect)):0;
   const chestFit=chestHalfWidth/(halfFovTan*view.aspect)+1.05;
   const distance=Math.max(8.1+Math.max(0,1-cameraWide)*4.35,minimumDistance,chestFit);
   const gallery=phase==='cards'?1:phase==='dealing'?smooth(fraction(t,open,open+.65)):0;
@@ -440,7 +447,7 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
   room.visible=!cave||depth>.17;
   if(hall)hall.visible=follow<.67;
   const falling=cave?.51*Math.sin(pi*descend):0;
-  view.position.set(.76+approach*.42,3.38-falling+gallery*.7-(impact+.50*secondImpact)*.047,distance+gallery*1.30);
+  view.position.set(.76+approach*.42,3.38+(five?1.4:0)-falling+gallery*.7-(impact+.50*secondImpact)*.047,distance+gallery*1.30);
   focus.set(0,1.18-(.14*gallery),0);view.lookAt(focus);
   chest.rig.localToWorld(bow.copy(key.position));
   keyGlow.position.copy(rig.worldToLocal(bow));

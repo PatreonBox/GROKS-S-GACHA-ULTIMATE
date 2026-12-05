@@ -3,7 +3,18 @@ const protectedRarities=new Set(['secret','divine','apex','impossible']);
 export const protectedChestRarity=rarity=>protectedRarities.has(rarity);
 export function bannerChestAsset(tier,pose){
  const file=chestFiles[tier]||chestFiles.standard;
- return '/assets/models/'+file+(pose?'-'+pose+'.webp':'.json');
+ if(!pose)return '/assets/models/'+file+'.json';
+ const version=file==='pro-chest'?'':'?v=2';
+ return '/assets/models/'+file+'-'+pose+'.webp'+version;
+}
+
+// The center chest carries the key. Rear chests sit between the front chests on large openings.
+export function chestFormation(count){
+ if(count<=1)return [{x:0,z:0,size:1}];
+ if(count===2)return [-1.28,1.28].map(x=>({x,z:0,size:.84}));
+ if(count<10)return [{x:0,z:0,size:.84},...[-2.25,2.25].map(x=>({x,z:-.75,size:.72}))];
+ return [{x:0,z:.25,size:.84},...[-2.4,2.4].map(x=>({x,z:0,size:.69})),
+  ...[-1.23,1.23].map(x=>({x,z:-1.72,size:.68}))];
 }
 
 const pacing={mythic:.92,ancient:.96,exotic:1.02,celestial:1.10,secret:1.13,divine:1.14,apex:1.19};

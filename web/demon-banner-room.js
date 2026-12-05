@@ -14,7 +14,7 @@ import {prepareChestReveal} from './chest-reveal.js';
 import {featureLevel} from './level-access.js';
 import {lockBadge} from './level-lock.js';
 import {playerProgress} from './player-progression.js';
-import {cardRarity,rarityBadge} from './card-rarity.js';
+import {cardRarity,rarityBadge,rarityCards} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
 import {dropAccess,dropAccessSummary,dropEligible} from './drop-access.js';
 import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
@@ -89,7 +89,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  }
  function featured(){
   if(banner!=='special')return '';
-  const rarity=target&&cardRarity(target);
+  const rarity=target&&cardRarity(target,target[10]||0);
   return '<div class="banner-featured">'+(target?levelFace(target[6]):'')+
    '<div><b>'+(target?esc(levelTitle(target)):'Featured level')+'</b><small>'+featuredOddsMultiplier+'× '+(target?'featured odds · '+rarityBadge(rarity):'odds for the level you pick')+'</small></div>'+
    '<button type="button" class="outline" data-banner-action="featured" '+(!canPull()?'disabled':'')+'>'+(target?'Change':'Choose level')+'</button></div>';
@@ -178,8 +178,9 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   return el;
  }
  function showOdds(){
+  const access=dropAccess(playerLevel());
   const rows=bannerOdds(banner,playerLevel(),{luck:wallet?.luck||0}).filter(row=>row.id!=='impossible'&&row.weight);
-  const html=rows.map(({label,color,percent})=>'<tr><th scope="row"><span style="--odds-color:'+color+'">'+esc(label)+'</span></th><td>'+formatDrawOdds(percent)+'</td></tr>').join('');
+  const html=rows.map(rarity=>'<tr><th scope="row">'+rarityBadge(rarity)+'<small class="banner-odds-cards">'+rarityCards(rarity.index,access)+'</small></th><td>'+formatDrawOdds(rarity.percent)+'</td></tr>').join('');
   modal(displayName(banner)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Listed odds are per card before guarantees or featured boosts.'+
    (banner==='pro'?' Legendary and higher rarities each have '+proOddsMultiplier+'× the Standard chance.':'')+
    (banner==='special'&&target?' Your featured level has '+featuredOddsMultiplier+'× its usual chance.':'')+'</p>'+
@@ -225,7 +226,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
     results.innerHTML=found.map((row,index)=>'<button type="button" data-featured-index="'+index+'">'+
      '<span class="featured-result-art">'+levelFace(row[6])+levelShot(row[0],gachaArt(row[0],'small')[0],'featured-result-shot',true)+'</span>'+
      '<span class="featured-result-name"><strong>'+esc(levelTitle(row))+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+(view==='admin-gacha-levels'?' · #'+row[0]:'')+'</small></span>'+
-     rarityBadge(cardRarity(row))+'</button>').join('');
+     rarityBadge(cardRarity(row,row[10]||0))+'</button>').join('');
     markSelected();bindLevelShots(results,gachaArt);results.scrollTop=0;
     status.textContent=found.length?exactAmount(data.start+1)+'–'+exactAmount(data.start+found.length)+' of '+format(data.total)+' levels':'No matching levels.';
     pagination.hidden=data.pages<2;

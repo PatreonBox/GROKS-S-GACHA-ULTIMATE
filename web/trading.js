@@ -44,7 +44,7 @@ export function createTrading(root,{coverSource,syncWallet}){
   root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">'+gdText('Trading')+'</h1><p>'+tradeLevelNotice+'</p></div>'+
    '<button class="outline trade-settings-button" type="button" data-trade-settings>'+ico('settingsCog')+' Trade settings</button></div>'+
    '<nav class="trade-tabs" aria-label="Trading sections">'+tabs.map(([key,title,icon])=>'<button type="button" data-trade-tab="'+key+'" aria-pressed="false">'+
-    (key==='incoming'||key==='outgoing'?'<span class="notice-count" data-trade-count="'+key+'" hidden></span>':'')+ico(icon)+gdText(title)+'</button>').join('')+'</nav>'+
+    ico(icon)+gdText(title)+(key==='incoming'||key==='outgoing'?'<span class="notice-count" data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+
     '<div class="trade-content" data-trade-content></div><dialog class="player-dialog trade-dialog" aria-labelledby="tradeDialogTitle">'+
     '<div class="player-dialog-head"><h2 id="tradeDialogTitle"></h2><button class="iconbtn" data-close-trade type="button" aria-label="Close">'+ico('x')+'</button></div><div class="player-dialog-body" data-trade-dialog></div></dialog></section>';
   active=createRoom(root.querySelector('.trade-room'),coverSource,syncWallet,tradeId);

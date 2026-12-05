@@ -24,7 +24,7 @@ import {newWallet} from '../web/game-rules.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
 import {readRoute} from '../web/demon-tiers.js';
-import {chestDropMotion,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
+import {chestDropMotion,chestFormation,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
 import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-sound.js';
 import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
@@ -645,6 +645,16 @@ test('Reward sounds and Gacha upgrade icons survive the production asset build',
   assert.equal(response.headers.get('content-type'),name.endsWith('.mp3')?'audio/mpeg':'image/webp');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
  }
+});
+
+test('Bulk chest formations cap large openings at five and keep the rear row between the front chests',()=>{
+ for(const [count,displayed] of [[1,1],[2,2],[3,3],[9,3],[10,5],[50,5]]){
+  const layout=chestFormation(count);
+  assert.equal(layout.length,displayed);
+  assert.equal(new Set(layout.map(({x,z})=>[x,z].join(','))).size,displayed);
+ }
+ const five=chestFormation(10);
+ assert.equal(five.filter(chest=>chest.z<-1).length,2);
 });
 
 test('Card stat and interface icons survive the production asset build',async()=>{

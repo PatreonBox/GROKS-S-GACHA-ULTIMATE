@@ -1,7 +1,7 @@
 import {ico} from './icons.js';
 import {cardRarities} from './card-rarity.js';
 import {cardBackMark} from './pack-model.js';
-import {bannerChestAsset,chestDropMotion,chestKeyColor,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity,phaseProgress} from './chest-motion.js';
+import {bannerChestAsset,chestFormation,chestDropMotion,chestKeyColor,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity,phaseProgress} from './chest-motion.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 
 const trims={
@@ -43,11 +43,16 @@ function cardFlight(origin,slot,index){
  ];
 }
 function sceneMarkup(config,step,total,bulkCount,hasOpenAll,trapdoor){
+ const layout=chestFormation(bulkCount),span=Math.max(1,...layout.map(({x})=>Math.abs(x)))+1;
+ const sprites=layout.map(({x,z,size},index)=>{
+  const style='left:'+(50+44*x/span)+'%;top:'+(54+16*z)+'%;width:'+(106*size/span)+'%;z-index:'+Math.round(5+z*2);
+  return '<div class="chest-fallback-slot" style="'+style+'"><div class="chest-fallback-box">'+
+   (index===0?'<div class="chest-fallback-key"></div>':'')+'</div></div>';
+ }).join('');
  return '<div class="chest-stage" aria-hidden="true"><canvas></canvas><div class="chest-fallback">'+
   '<div class="chest-fallback-glow"></div>'+
   (trapdoor?'<div class="chest-trapdoor" data-trapdoor><i></i><i></i></div>':'')+
-  '<div class="chest-fallback-box">'+
-  '<div class="chest-fallback-key"></div></div></div><div class="chest-shade"></div></div>'+
+  '<div class="chest-fallback-formation" data-count="'+layout.length+'">'+sprites+'</div></div><div class="chest-shade"></div></div>'+
   '<header class="chest-head"><div><h2 id="chestRevealTitle">'+config.name+'</h2>'+
   (bulkCount>1?'<p>'+bulkCount+' chests opened together</p>':total>1?'<p>Draw '+step+' of '+total+'</p>':'')+
   '<p class="chest-graphics-note" role="status" hidden></p>'+
@@ -93,7 +98,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  const get=selector=>dialog.querySelector(selector);
  const canvas=get('canvas'),skipButton=get('[data-chest-skip]'),trapdoor=get('.chest-trapdoor');
  const graphicsNotice=get('.chest-graphics-note');
- const fallbackBox=get('.chest-fallback-box');
+ const fallbackBoxes=[...dialog.querySelectorAll('.chest-fallback-box')];
  const fallbackKey=get('.chest-fallback-key'),fallbackGlow=get('.chest-fallback-glow');
  const mute=get('[data-chest-mute]'),next=get('[data-chest-next]'),content=get('.chest-content'),live=get('.chest-live'),count=get('.chest-count');
  const openAll=get('[data-chest-open-all]'),flipAll=get('[data-chest-flip-all]');
@@ -165,7 +170,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   next.textContent=finished?'Click anywhere to continue':bulk?'See pull results':'Continue';
   for(const button of buttons)button.disabled=!ready||flipped.has(Number(button.dataset.chestCard))||flipping||submitting;
   if(openAll)openAll.disabled=flipping||submitting||protectedHand&&!ready;
-  flipAll.hidden=!ready||!cards.some((item,i)=>!flipped.has(i)&&!protectedChestRarity(item.rarity?.id));
+  flipAll.hidden=!ready||flipped.size===cards.length;
   flipAll.disabled=flipping||submitting;
   pages.hidden=!ready||pageCount<2;
   previousPage.disabled=flipping||submitting||page===0;
@@ -207,7 +212,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   const destinations=slots.map(slot=>slot.getBoundingClientRect());
   if(!submitting)playCue('sweep',.49);
   slots.forEach((slot,i)=>{
-   const point=world?.getCardOrigin?.(i),surface=(point?canvas:fallbackBox).getBoundingClientRect();
+   const point=world?.getCardOrigin?.(i),surface=(point?canvas:fallbackBoxes[i%fallbackBoxes.length]).getBoundingClientRect();
    const origin={x:surface.left+surface.width*(point?.x??.5),y:surface.top+surface.height*(point?.y??.16)};
    flights.push(slot.animate(cardFlight(origin,destinations[i],i),{duration:970,delay:i*(bulk?45:76),fill:'backwards'}));
   });
@@ -233,10 +238,12 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   const {flight,arc,seat,turn,color,withdraw,opacity}=chestKeyMotion(time,timePlan);
   const trap=chestTrapdoorMotion(time,timePlan);
   const height=timePlan.descent?54*(trap.depth-trap.follow):-56*(1-fall**2)-3.4*bump;
-  fallbackBox.style.opacity=timePlan.descent?'1':String(phaseProgress(fall,0,.26));
-  fallbackBox.style.transform=`perspective(650px) translateY(${height}vh) rotateX(${11+3*bump}deg) rotateZ(${timePlan.descent?2.3*bump:12*(1-fall)+2.3*bump}deg) scaleY(${1-.055*impact-.024*secondImpact})`;
   const pose=Math.round(Math.min(1,lid)*8);
-  fallbackBox.style.backgroundPosition=(pose%3)*50+'% '+Math.floor(pose/3)*50+'%';
+  for(const fallbackBox of fallbackBoxes){
+   fallbackBox.style.opacity=timePlan.descent?'1':String(phaseProgress(fall,0,.26));
+   fallbackBox.style.transform=`perspective(650px) translateY(${height}vh) rotateX(${11+3*bump}deg) rotateZ(${timePlan.descent?2.3*bump:12*(1-fall)+2.3*bump}deg) scaleY(${1-.055*impact-.024*secondImpact})`;
+   fallbackBox.style.backgroundPosition=(pose%3)*50+'% '+Math.floor(pose/3)*50+'%';
+  }
   if(trapdoor){
    trapdoor.style.setProperty('--hatch-angle',trap.opening*93+'deg');
    trapdoor.style.transform=`perspective(420px) translateY(${trap.follow*69}vh) rotateX(49deg)`;
@@ -305,7 +312,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   if(flipping||submitting||dialog.dataset.phase!=='cards')return;
   const revealed=[];
   for(const i of cards.keys()){
-   if(flipped.has(i)||protectedChestRarity(cards[i].rarity?.id))continue;
+   if(flipped.has(i))continue;
    flipped.add(i);revealed.push(i);
   }
   if(!revealed.length)return;

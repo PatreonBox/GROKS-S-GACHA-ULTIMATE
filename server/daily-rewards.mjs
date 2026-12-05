@@ -26,6 +26,18 @@ function coinBonus(balance,percent){
  return roundCoins(Math.min(coinLimit-balance,rounded));
 }
 
+export async function restoreDailyReceipts(db,playerId,wallet){
+ const daily=wallet.dailyRewards;
+ if(!daily?.claimed||daily.receipts)return;
+ const {results}=await db.prepare(`SELECT json_extract(result,'$.result') AS prize FROM game_requests
+  WHERE player_id=? AND json_extract(result,'$.action')='daily.reward.claim' ORDER BY created_at`).bind(playerId).all();
+ daily.receipts={};
+ for(const {prize} of results){
+  const reward=JSON.parse(prize);
+  if(reward?.day>0&&reward.day<=daily.claimed)daily.receipts[reward.day]=reward;
+ }
+}
+
 export function dailyRewardView(wallet,now=Date.now()){
  const {claimed,day,claimedToday}=progress(wallet,now),total=rewards.length;
  const complete=claimed===total,currentDay=claimedToday?claimed:claimed+1;
@@ -36,9 +48,15 @@ export function dailyRewardView(wallet,now=Date.now()){
  const next=complete||currentDay===total?null:{day:currentDay+1,...rewards[currentDay]};
  if(current?.coinPercent){
   const balance=roundCoins(Math.min(coinLimit,wallet.coins+mineEarnings(wallet,now).coins));
-  current.coins=claimedToday?wallet.dailyRewards.coins:coinBonus(balance,current.coinPercent);
+  current.coins=claimedToday?(wallet.dailyRewards.receipts?.[currentDay]?.coins??wallet.dailyRewards.coins):coinBonus(balance,current.coinPercent);
  }
- return {now,claimed,total,current,next,status,nextAt};
+ const history=rewards.slice(0,claimed).map((prize,index)=>{
+  const day=index+1,received=wallet.dailyRewards?.receipts?.[day];
+  const past={day,...prize,...received};
+  if(prize.coinPercent&&!Number.isFinite(past.coins)&&Number.isFinite(wallet.dailyRewards?.coins))past.coins=wallet.dailyRewards.coins;
+  return past;
+ });
+ return {now,claimed,total,current,next,status,nextAt,history};
 }
 
 export async function prepareDailyReward(args,getPool){
@@ -66,7 +84,10 @@ export async function prepareDailyReward(args,getPool){
    saveDemonOpening(wallet,records,changes,{...pull,keyCost:0,dailyRewardDay:day},now,mintSerial);
    result.draws=reward.draws;
   }
-  wallet.dailyRewards={claimed:day,lastClaimDay:today,...(reward.coinPercent?{coins:result.coins}:{})};
+  const receipts={...wallet.dailyRewards?.receipts};
+  if(claimed>=5&&Number.isFinite(wallet.dailyRewards?.coins)&&!receipts[5])receipts[5]={coins:wallet.dailyRewards.coins};
+  receipts[day]=result;
+  wallet.dailyRewards={claimed:day,lastClaimDay:today,receipts};
   return result;
  }};
 }

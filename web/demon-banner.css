@@ -17,7 +17,7 @@
 .banner-chest{
  display:block;justify-self:center;pointer-events:none;
  width:100%;height:clamp(196px,21vw,278px);object-fit:contain;
- filter:drop-shadow(0 18px 19px #030510bf) drop-shadow(0 0 24px color-mix(in srgb,var(--banner) 22%,transparent));
+ border:0;outline:0;background:transparent;
 }
 .demon-hero-copy{position:relative;z-index:1;min-width:0;container-type:inline-size;text-shadow:0 2px 5px #080c18,0 0 23px #080c18e8;animation:demon-in .25s ease-out both}
 .demon-hero h2,.demon-key-header h2{margin:0;font:800 clamp(43px,7.85vw,104px)/.88 var(--game-font);letter-spacing:.008em;color:#f6f5ff;text-transform:uppercase}
@@ -27,7 +27,7 @@
 .banner-twenty strong{font:800 30px/1 var(--game-font);color:var(--banner)}
 .demon-banner-art{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .banner-scenery{width:100%;height:100%;object-fit:cover;object-position:72% 50%;filter:saturate(.9);opacity:.51}
-.demon-banner-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101322 0%,color-mix(in srgb,var(--banner-deep) 94%,transparent) 27%,transparent 87%),linear-gradient(0deg,var(--banner-deep),transparent 57%),repeating-linear-gradient(132deg,transparent 0 25px,#e8f1ff14 26px 27px)}
+.demon-banner-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101322 0%,color-mix(in srgb,var(--banner-deep) 94%,transparent) 27%,transparent 87%),linear-gradient(0deg,var(--banner-deep),transparent 57%)}
 .banner-carousel{position:relative;width:min(100%,540px);min-width:0;justify-self:end}
 .banner-level-card{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;isolation:isolate;touch-action:pan-y;user-select:none;border:1px solid color-mix(in srgb,var(--banner) 61%,#2b3b57);border-radius:14px;background:radial-gradient(ellipse at 70% 16%,var(--banner-core),var(--banner-deep));box-shadow:0 18px 36px #0306119e,0 0 30px color-mix(in srgb,var(--banner-core) 76%,transparent)}
 .banner-level-card:after{content:"";position:absolute;inset:5px;z-index:1;pointer-events:none;border:1px solid #ffffff29;border-radius:9px}
@@ -132,7 +132,8 @@
 .banner-odds{width:100%;text-align:left;border-collapse:collapse;font-size:14px}
 .banner-odds th,.banner-odds td{padding:7px 3px;border-bottom:1px solid #bac8fe25}
 .banner-odds :is(th,td):last-child{text-align:right}
-.banner-odds th span{color:var(--odds-color)}
+.banner-odds .card-rarity{font-size:.88rem}
+.banner-odds-cards{display:block;margin-top:3px;font-size:.75rem;font-weight:550;color:#bec9da}
 .featured-dialog{width:min(95vw,710px)}
 .featured-filters{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:9px}
 .featured-status{min-height:1.25em}

@@ -56,8 +56,9 @@
  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(3px,.6vw,8px);
  margin:0 0 clamp(14px,2vw,22px);padding:0;list-style:none;
 }
+.daily-calendar li{min-width:0}
 .daily-slot{
- display:flex;justify-content:center;align-items:center;gap:clamp(3px,.55vw,8px);
+ width:100%;font-family:inherit;display:flex;justify-content:center;align-items:center;gap:clamp(3px,.55vw,8px);
  min-width:0;min-height:38px;padding:3px 1px;border-radius:7px;
  border:1px solid #434050;background:#23222e;color:#c7bfd3;
  font-weight:800;font-size:clamp(.78rem,1.4vw,1rem);white-space:nowrap;
@@ -65,7 +66,12 @@
 .daily-slot[data-stage="claimed"]{border-color:#457966;color:#b0f1cd;background:#1c382e}
 .daily-slot[data-stage="ready"]{border-color:#dab15b;color:#ffdf89;background:#493722}
 .daily-slot[data-stage="next"]{border-color:#677993;color:#c3def4;background:#273142}
-.daily-slot[aria-current="step"]{box-shadow:inset 0 -3px currentColor}
+.daily-slot[aria-pressed="true"]{box-shadow:inset 0 -3px currentColor}
+.daily-slot:enabled:hover{border-color:currentColor}
+.daily-slot:focus-visible{outline:3px solid #fff0a9;outline-offset:2px}
+.daily-slot:disabled{cursor:default}
+.daily-archive-status{display:flex;align-items:center;gap:6px;margin:0 0 10px;color:var(--daily-mint);font-weight:750}
+.daily-archive-status :is(svg,img){width:1em;height:1em}
 .daily-slot-mark,.daily-finished-mark{display:inline-grid;place-items:center;flex:none}
 .daily-slot-mark :is(img,svg){width:15px;height:15px;object-fit:contain}
 .daily-slot[data-stage="locked"] .daily-slot-mark{filter:grayscale(.8);opacity:.64}
