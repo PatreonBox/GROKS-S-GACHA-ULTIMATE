@@ -133,7 +133,7 @@
 .gd-gem{display:inline-block;flex:none;width:21px;height:21px;object-fit:contain;vertical-align:middle}
 .gem-link,.gem-balance,.gem-reward,.gem-return,.luck-link{color:#92e6ff}
 .gem-link{background:#142833;border-color:#285466}
-.gem-return,.gem-reward,.gem-balance,.upgrade-buy span{display:inline-flex;gap:6px;align-items:center}
+.gem-return,.gem-reward,.gem-balance{display:inline-flex;gap:6px;align-items:center}
 .gem-return,.gem-reward{font-size:13px;font-weight:600}.gem-return .gd-gem,.gem-reward .gd-gem{width:15px;height:15px}
 .gem-reward{margin-inline-start:8px}.head-tools{min-width:0}.head-tools a{min-width:0}
 .foil-stage{min-height:352px}.package-float{transform:rotateX(var(--pitch,6deg)) rotateY(var(--yaw,-15deg)) rotateZ(-4deg);transition:transform .12s ease-out}
@@ -168,9 +168,56 @@
 .turn-handle{position:absolute;inset:0;z-index:3;cursor:grab;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}.dragging .turn-handle{cursor:grabbing}
 .turn-handle:focus-visible{outline:2px solid var(--foil);outline-offset:-5px}.turn-tools{position:absolute;z-index:4;bottom:10px;left:13px;right:13px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font:600 12px var(--game-font);color:#d1cadb}.turn-tools button{padding:4px 8px;border:1px solid #ffffff35;border-radius:5px;background:#161421bf;color:inherit;pointer-events:auto}
 .luck-link{margin-left:auto;font-size:14px;font-weight:700}.odds-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 25px;margin-top:15px}.odds-groups h4{margin:0 0 6px;color:#a99eb5;font:700 12px var(--game-font);text-transform:uppercase;letter-spacing:.1em}
-.chance-row,.odds-total{display:grid;grid-template-columns:22px minmax(89px,1fr) minmax(24px,1fr) minmax(70px,auto);align-items:center;gap:7px;min-height:32px;border-top:1px solid #ffffff0a;font-size:14px}.chance-row strong,.odds-total b,.pack-range b{font-variant-numeric:tabular-nums}.chance-row strong{text-align:right}.chance-row i,.upgrade-meter{height:4px;border-radius:10px;background:#34303d;overflow:hidden}.chance-row i b,.upgrade-meter i{display:block;height:100%;border-radius:inherit;background:var(--foil);min-width:1px}.odds-total{display:flex;justify-content:space-between;color:var(--foil);font-weight:600}
-.upgrade-panel{border:1px solid var(--line);border-radius:14px;background:#18161f;padding:clamp(16px,3vw,36px)}.upgrade-heading,.upgrade-title,.up-effect,.upgrade-buy{display:flex;align-items:center;justify-content:space-between;gap:12px}.upgrade-heading{align-items:flex-start;flex-wrap:wrap}.upgrade-heading h2{margin:0;font:800 clamp(32px,4vw,48px)/1 var(--game-font);text-transform:uppercase}.upgrade-heading p,.upgrade-card p{color:#bfb7ca;font-size:14px;line-height:1.4}.upgrade-heading p{margin:5px 0 18px}.gem-balance{border:1px solid #2c5166;background:#182a37;border-radius:7px;padding:5px 10px;white-space:nowrap}
-.upgrade-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.upgrade-card{--up:#9de5fa;padding:clamp(16px,2.5vw,26px);border-radius:12px;border:1px solid color-mix(in srgb,var(--up) 27%,#24222d);background:linear-gradient(122deg,color-mix(in srgb,var(--up) 11%,#191621),#17141e 70%)}.upgrade-bonus{--up:#dfb9ff}.upgrade-title{color:#c7bed3;font-size:13px}.up-icon{display:grid;place-items:center;width:48px;height:48px;color:var(--up);background:#ffffff08;border:1px solid #ffffff1a;border-radius:8px}.up-icon img{display:block;width:42px;height:42px;object-fit:contain}.upgrade-card h3{margin:13px 0 4px;font:800 32px/1 var(--game-font)}.upgrade-card p{margin:0 0 20px}.up-effect{align-items:baseline}.up-effect b{font:800 39px/1 var(--game-font);color:var(--up)}.up-effect span{color:#bcb4c9;font-size:13px}.up-effect strong{color:#f4edfc}.upgrade-meter{height:6px;margin:8px 0 18px}.upgrade-meter i{background:var(--up);min-width:0}.upgrade-buy{width:100%;padding:10px 12px;border-radius:7px;color:#161421;background:var(--up);font-weight:700}.upgrade-buy .gd-gem{width:18px;height:18px}.upgrade-buy:disabled{opacity:.55;cursor:default}
+.chance-row,.odds-total{display:grid;grid-template-columns:22px minmax(89px,1fr) minmax(24px,1fr) minmax(70px,auto);align-items:center;gap:7px;min-height:32px;border-top:1px solid #ffffff0a;font-size:14px}.chance-row strong,.odds-total b,.pack-range b{font-variant-numeric:tabular-nums}.chance-row strong{text-align:right}.chance-row i{height:4px;border-radius:10px;background:#34303d;overflow:hidden}.chance-row i b{display:block;height:100%;border-radius:inherit;background:var(--foil);min-width:1px}.odds-total{display:flex;justify-content:space-between;color:var(--foil);font-weight:600}
+.upgrade-panel{
+ width:min(1190px,100%);margin:clamp(12px,2.3vw,25px) auto 0;font-family:var(--game-font);
+}
+.upgrade-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 18px;margin-bottom:clamp(13px,2vw,23px)}
+.upgrade-heading h2{margin:0;font:800 clamp(28px,4.2vw,45px)/1.2 var(--game-font)}
+.upgrade-heading .gem-balance{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;max-width:100%;
+ padding:5px 10px;border:1px solid #6589bc;border-radius:6px;background:#182f66;font-size:clamp(13px,2.5vw,19px);
+}
+.gem-balance .gd-gem{width:21px;height:21px;object-fit:contain;flex:none}
+.upgrade-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,24px)}
+.upgrade-card{
+ display:grid;min-width:0;grid-template-rows:auto minmax(2.25em,1fr) auto auto auto;
+ gap:clamp(9px,1.2vw,14px);padding:clamp(8px,1.9vw,22px);
+}
+.upgrade-card.gd-reward-box::before,.upgrade-card.gd-reward-box::after{content:none}
+.upgrade-title{display:flex;align-items:center;gap:clamp(8px,1.3vw,15px);min-width:0}
+.upgrade-title>img{width:clamp(42px,5vw,63px);height:clamp(42px,5vw,63px);object-fit:contain;flex:none}
+.upgrade-title>div{min-width:0}
+.upgrade-title h3{margin:0;font:800 clamp(18px,3.15vw,29px)/1.2 var(--game-font)}
+.upgrade-title small{display:block;margin-top:3px;color:#dceaff;font-size:clamp(10px,1.7vw,13px);line-height:1.2}
+.upgrade-card p{margin:0;color:#e1ebff;font-size:clamp(13px,1.5vw,15px);line-height:1.35}
+.up-effect{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;text-align:center;
+ border:1px solid #7795d5;border-radius:6px;background:#233a85;color:#fff;
+}
+.upgrade-bonus .up-effect{background:#2c357c}
+.up-effect>div{display:grid;align-content:center;gap:5px;min-width:0;padding:8px 4px}
+.up-effect>div+div{border-left:1px solid #7795d5}
+.up-effect small{font-size:clamp(10px,2vw,14px);line-height:1.25}
+.up-effect strong{font-size:clamp(15px,3.4vw,26px);line-height:1.18}
+.up-effect>div+div strong{font-size:clamp(14px,2.7vw,21px)}
+.upgrade-card .upgrade-meter{height:13px;min-width:0}
+.gem-buy-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,1vw,10px);align-items:stretch}
+.gem-buy-actions .upgrade-buy{min-width:0;width:100%;min-height:60px;padding-inline:3px;font-size:clamp(10px,1.65vw,15px)}
+.gem-buy-actions [data-upgrade-mode]:not([data-upgrade-mode="1"],:disabled){--sprite-button-face:url('/assets/ui/buttons/wide-blue.webp')}
+.gem-buy-actions .upgrade-buy:disabled{opacity:.72;cursor:default}
+.upgrade-price{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:0;max-width:100%;font-size:clamp(10px,1.55vw,14px)}
+.upgrade-price .gd-gem{width:clamp(12px,3vw,17px);height:auto;flex:none}
+.upgrade-help{margin:12px 0 0;text-align:center;color:#d7ddf4;line-height:1.35}
+.upgrade-help a{color:#afebff;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:750px){
+ .upgrade-grid{grid-template-columns:1fr}
+ .upgrade-card{grid-template-rows:auto auto auto auto auto}
+ .upgrade-heading{justify-content:center;text-align:center}
+}
+@media(max-width:420px){
+ .gem-buy-actions .upgrade-buy{border-width:8px;border-image-width:8px;font-size:10px}
+}
 .opening-arena{position:relative;min-height:275px;display:grid;align-items:center}.tear-scene{min-height:0;gap:19px}.tear-target{width:148px;height:202px;transform:rotate(-3deg);border-radius:7px;perspective:850px}.tear-target:focus-visible{outline-offset:5px}.pile-item{inset:0;transform:translate(calc(var(--offset)*4px),calc(var(--offset)*-2px)) rotate(calc(var(--offset)*1deg))}.tear-caption{font-size:14px}
 .tearing .pile-item:last-child .foil-seal{animation:tear-seal .48s cubic-bezier(.4,0,.8,1) forwards}.tearing .pile-item:last-child .foil-base{animation:open-foil .55s ease-in forwards}
 @keyframes tear-seal{0%{transform:none}28%{transform:translate(2%,-8%) rotate(-6deg) skewX(-12deg)}75%{opacity:1;transform:translate(23%,-70%) rotate(-20deg) rotateX(45deg)}100%{opacity:0;transform:translate(67%,-170%) rotate(-34deg) rotateX(65deg)}}
@@ -179,8 +226,8 @@
 .bonus-tag{position:absolute;top:4px;left:4px;display:inline-flex;align-items:center;gap:3px;border:1px solid #78d7ee;border-radius:4px;padding:2px 4px;background:#142532;color:#bff5ff;font-size:10px;font-weight:700}.bonus-tag .gd-gem{width:12px;height:12px}.bonus-card{border-color:#80ddf1;box-shadow:0 0 12px #5dd6fc25}
 .pack-reveal .reveal-actions{min-height:39px}.pack-range b{margin-left:4px;color:var(--foil)}
 @media(max-width:950px) and (min-width:681px){.pack-choice{gap:5px;padding-inline:6px}.pack-product-art{width:25px;height:25px}.pack-choice strong{font-size:13px}.headwrap{flex-wrap:wrap}.headwrap nav{gap:10px}}
-@media(max-width:680px){.wallet-link .gd-gem{width:16px;height:16px}.head-tools{gap:4px}.wallet-link span{max-width:9ch}.pack-shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.pack-choice{flex-direction:row;align-items:center;justify-content:center;min-height:46px;text-align:left;gap:6px}.pack-choice small{justify-content:flex-start}.pack-choice strong{font-size:13px}.foil-stage{min-height:242px}.odds-groups{gap:8px 14px}.chance-row{grid-template-columns:17px minmax(0,1fr) auto;gap:4px;font-size:12px}.chance-row i{display:none}.chance-row .p-face{width:16px;height:16px}.odds-total{font-size:12px}.opening-arena{min-height:284px}.hand-grid{gap:6px}.hand-grid>.level-card{flex-basis:calc((100% - 12px)/3)}.arc-nav-tools{max-width:100%}.arc-nav a{gap:4px;padding-inline:7px}.arc-nav a svg{width:13px}.upgrade-grid{gap:8px}.gem-reward{margin-inline-start:5px}}
-@media(max-width:465px){.upgrade-grid,.odds-groups{grid-template-columns:1fr}.chance-row{grid-template-columns:18px minmax(86px,1fr) minmax(8px,.6fr) minmax(77px,auto);font-size:13px}.chance-row i{display:block}.arc-nav-tools{width:100%}.arc-nav{flex:1;justify-content:space-between;gap:0}.arc-nav a{font-size:12px;padding-inline:5px}.arc-nav a svg{display:none}.odds-heading .luck-link{margin-left:0}.wallet-link span{max-width:8ch}.pack-reveal{padding-inline:10px}}
+@media(max-width:680px){.wallet-link .gd-gem{width:16px;height:16px}.head-tools{gap:4px}.wallet-link span{max-width:9ch}.pack-shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.pack-choice{flex-direction:row;align-items:center;justify-content:center;min-height:46px;text-align:left;gap:6px}.pack-choice small{justify-content:flex-start}.pack-choice strong{font-size:13px}.foil-stage{min-height:242px}.odds-groups{gap:8px 14px}.chance-row{grid-template-columns:17px minmax(0,1fr) auto;gap:4px;font-size:12px}.chance-row i{display:none}.chance-row .p-face{width:16px;height:16px}.odds-total{font-size:12px}.opening-arena{min-height:284px}.hand-grid{gap:6px}.hand-grid>.level-card{flex-basis:calc((100% - 12px)/3)}.arc-nav-tools{max-width:100%}.arc-nav a{gap:4px;padding-inline:7px}.arc-nav a svg{width:13px}.gem-reward{margin-inline-start:5px}}
+@media(max-width:465px){.odds-groups{grid-template-columns:1fr}.chance-row{grid-template-columns:18px minmax(86px,1fr) minmax(8px,.6fr) minmax(77px,auto);font-size:13px}.chance-row i{display:block}.arc-nav-tools{width:100%}.arc-nav{flex:1;justify-content:space-between;gap:0}.arc-nav a{font-size:12px;padding-inline:5px}.arc-nav a svg{display:none}.odds-heading .luck-link{margin-left:0}.wallet-link span{max-width:8ch}.pack-reveal{padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){.package-float{transition:none}.tearing .pile-item:last-child .foil-seal,.tearing .pile-item:last-child .foil-base{animation-duration:1ms}}
 
 .reveal-tools{display:flex;align-items:center;gap:6px}

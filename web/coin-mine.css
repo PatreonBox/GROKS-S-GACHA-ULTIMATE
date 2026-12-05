@@ -122,12 +122,9 @@
 .mine-tree-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,.28fr);gap:12px}
 .mine-map{
  position:relative;min-height:clamp(1140px,98vw,1390px);isolation:isolate;overflow:hidden;
- border:1px solid #51425c;border-radius:13px;
- background:radial-gradient(ellipse at 49% 17%,#50405fc9,transparent 52%),radial-gradient(ellipse at 67% 82%,#4027529c,transparent 60%),linear-gradient(157deg,#1f2e42,#151728 59%,#261b2f);
-}
-.mine-map::before{
- content:"";position:absolute;inset:0;z-index:-1;opacity:.55;background-image:linear-gradient(#a6b8f410 1px,transparent 1px),linear-gradient(90deg,#a6b8f410 1px,transparent 1px);
- background-size:34px 34px;mask-image:radial-gradient(ellipse,#000 45%,transparent 88%);
+ border:1px solid #6b95cc;border-radius:10px;
+ background:#194784 url('/assets/ui/mine-grid.webp') center / cover no-repeat;
+ background-blend-mode:soft-light;
 }
 .mine-map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mine-node{
@@ -177,10 +174,6 @@
 .mine-inspector button{align-self:stretch}
 .mine-credit{font-size:11px;color:#9a91ad;margin:12px 2px 0}
 .mine-credit a{color:#beb0da;text-decoration:underline}
-.gem-buy-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.gem-buy-actions .upgrade-buy{min-width:0;min-height:55px;align-items:flex-start;flex-direction:column;justify-content:center;gap:3px;padding:7px 8px;font-size:13px;text-align:left}
-.gem-buy-actions .upgrade-buy+.upgrade-buy{color:#f1e9ff;border:1px solid color-mix(in srgb,var(--up) 45%,#585064);background:color-mix(in srgb,var(--up) 15%,#231f2d)}
-.gem-buy-actions .upgrade-buy span{font-size:12px;gap:4px;white-space:nowrap}
 @media(max-width:900px){
  .mine-machine-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
  .mine-tree-layout{grid-template-columns:minmax(0,1fr) minmax(170px,.38fr)}

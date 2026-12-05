@@ -368,7 +368,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<section class="mine-machinery"><div class="mine-section-head"><div><h2>Machines</h2><p>Output gets a bonus every '+mineMilestone+' machines of the same type.</p></div>'+
    '<div class="mine-quantity" role="group" aria-label="Machine purchase quantity">'+modes.map(value=>'<button type="button" data-mine-mode="'+value+'" aria-pressed="'+(value===mode)+'">'+modeTitle(value)+'</button>').join('')+'</div></div>'+
    '<div class="mine-machine-grid">'+mineMachines.map(machineCard).join('')+'</div></section>'+
-   '<section class="mine-tree" tabindex="-1"><div class="mine-section-head"><div><h2>Mine skill tree</h2><p>Choose a node to see its boost and requirements.</p></div>'+
+   '<section class="mine-tree" tabindex="-1"><div class="mine-section-head"><div><h2>'+gdText('Mine skill tree')+'</h2><p>Choose a node to see its boost and requirements.</p></div>'+
    '<div class="mine-tree-stats"><strong data-mine-skills></strong><span>'+stat(mineRateCap)+'/s production cap</span></div></div>'+
    '<div class="mine-tree-layout"><div class="mine-map" role="group" aria-label="Mine skill branches"><canvas aria-hidden="true"></canvas>'+
    mineSkills.map(skillNode).join('')+'</div><div class="mine-inspector"><span class="mine-inspector-art"></span>'+

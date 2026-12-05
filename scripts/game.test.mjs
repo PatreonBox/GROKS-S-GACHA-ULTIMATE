@@ -1156,6 +1156,33 @@ test('Mine savings goals use remaining balance and passive rate, with the next m
  assert.equal(mineNextMachine(wallet.mine).id,'press');
 });
 
+test('Mine purchases initialize missing machine and skill maps in older saves',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:1_800_000_000_000});
+ const f=fixture(),player=await f.open(),now=Date.now(),skill=mineSkills.find(item=>item.id==='pick');
+ f.store(player.id,w=>{
+  w.coins=100;
+  w.playerXp=playerXpAt(3);
+  w.mine={collectedAt:now,machines:{cursor:1}};
+ });
+ const request=crypto.randomUUID();
+ const buy=()=>f.command(player,'mine.skill',{id:skill.id},request);
+ const bought=await buy();
+ assert.equal(bought.status,200);
+ const {wallet}=await bought.json();
+ assert.equal(wallet.mine.skills.pick,true);
+ assert.equal(wallet.mine.machines.cursor,1);
+ assert.equal(wallet.coins,100-skill.price);
+ assert.equal(nonAchievementXp(wallet),playerXpAt(3)+skill.purchaseXp);
+ assert.equal((await (await buy()).json()).wallet.coins,wallet.coins);
+ f.store(player.id,w=>{delete w.mine.machines;});
+ const machine=await f.command(player,'mine.machine',{id:'cursor',mode:1});
+ assert.equal(machine.status,200);
+ const next=(await machine.json()).wallet;
+ assert.deepEqual(next.mine.machines,{cursor:1});
+ assert.equal(next.mine.skills.pick,true);
+ f.sqlite.close();
+});
+
 test('index gems use scaled tier rewards, a flat Impossible reward and preserve earlier claims',async()=>{
  assert.deepEqual([6,7,8,9].map(tier=>levelRewardTenths(tier,0,0)),[17,27,44,67]);
  assert.deepEqual([1,51,101,0].map(rank=>levelRewardTenths(10,rank,101)),[167,119,72,72]);

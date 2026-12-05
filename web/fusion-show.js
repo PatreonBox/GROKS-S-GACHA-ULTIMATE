@@ -1,11 +1,17 @@
 import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
+import {ico} from './icons.js';
 import {playRewardParticles,rewardParticles} from './reward-panel.js';
 const combineAt=1000;
 const mergeDuration=1430;
 let activeShow=null;
 
 export const formatMergeGems=amount=>amount>0?'+'+compactStat(amount)+' '+(amount===1?'gem':'gems'):'No gems earned';
+
+export function mergeModalHeader(title,id,action){
+ return '<div class="merge-modal-head"><h2 id="'+id+'">'+gdText(title)+'</h2>'+
+  '<button type="button" class="iconbtn merge-modal-close" data-close aria-label="'+action+'" title="'+action+'" autofocus>'+ico('x')+'</button></div>';
+}
 
 // The shop supplies already escaped card markup. Here the cards are display pieces
 // so keyboard focus and clicks stay with the merge controls.
@@ -20,7 +26,7 @@ function cardPrint(markup){
 export function fusionPairHTML(leftHTML,rightHTML){
  return '<div class="fusion-pair-stage" aria-label="Duplicate cards to merge">'+
   '<div class="fusion-pair-print fusion-pair-left">'+cardPrint(leftHTML)+'</div>'+
-  '<span class="fusion-pair-joint" aria-hidden="true">+</span>'+
+  '<img class="fusion-pair-joint" src="/assets/ui/buttons/wallet-plus.webp" alt="">'+
   '<div class="fusion-pair-print fusion-pair-right">'+cardPrint(rightHTML)+'</div></div>';
 }
 
@@ -44,23 +50,22 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
  const route=location.href,previousFocus=document.activeElement;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const root=document.createElement('dialog');
- root.className='fusion-show'+(celebrationSteps?' fusion-promoted':'')+(celebrationSteps===2?' fusion-double':'')+(finish==='standard'?'':' fusion-'+finish);
+ root.className='merge-modal fusion-show'+(celebrationSteps?' fusion-promoted':'')+(finish==='standard'?'':' fusion-'+finish);
  root.style.setProperty('--fusion-duration',mergeDuration+'ms');
- root.setAttribute('aria-label','Card merge');
- root.innerHTML='<div class="fusion-cabinet gd-reward-box"><div class="fusion-title"><h2 class="gd-table-title">'+gdText('Merging cards')+'</h2></div>'+
-  '<div class="fusion-theatre" aria-hidden="true"><div class="fusion-floor"></div>'+
-  '<div class="fusion-port"><i></i><i></i><i></i></div><div class="fusion-seam"></div>'+
+ root.setAttribute('aria-labelledby','fusion-result-title');
+ root.innerHTML='<div class="merge-box fusion-cabinet gd-reward-box">'+mergeModalHeader('Merging cards','fusion-result-title','Skip animation')+
+  '<div class="fusion-theatre" aria-hidden="true"><div class="fusion-seam"></div>'+
   '<div class="fusion-feed fusion-feed-left">'+cardPrint(leftHTML)+'</div>'+
   '<div class="fusion-feed fusion-feed-right">'+cardPrint(rightHTML)+'</div>'+
-  '<div class="fusion-impact"></div><div class="fusion-ring"></div>'+rewardParticles+
+  rewardParticles+
   '<div class="fusion-prize">'+cardPrint(resultHTML)+'</div></div>'+
-  '<div class="fusion-footer"><div class="fusion-receipt" aria-live="polite" aria-atomic="true"><strong class="fusion-result-name"></strong>'+
-  '<span class="fusion-gem-receipt"><img src="/assets/packs/gem.png" alt=""><b></b></span><span class="fusion-promotion-receipt"></span></div>'+
-  '<button class="outline fusion-next" type="button">'+gdText('Skip')+'</button></div></div>';
- const title=root.querySelector('h2'),action=root.querySelector('.fusion-next');
+  '<div class="fusion-footer merge-modal-actions"><div class="fusion-receipt" aria-live="polite" aria-atomic="true"><strong class="fusion-result-name'+(count===1?' gd-text-label':'')+'"></strong>'+
+  '<span class="fusion-gem-receipt" hidden><img src="/assets/packs/gem.png" alt=""><b></b></span><span class="fusion-promotion-receipt"></span></div>'+
+  '<button class="primary sheet-control gd-sprite-button fusion-next" type="button" hidden>'+gdText(gems>0?'Claim':'Continue')+'</button></div></div>';
+ const title=root.querySelector('h2'),action=root.querySelector('.fusion-next'),dismiss=root.querySelector('[data-close]');
  const label=root.querySelector('.fusion-result-name'),reward=root.querySelector('.fusion-gem-receipt');
  const promotionReceipt=root.querySelector('.fusion-promotion-receipt');
- reward.querySelector('b').textContent=formatMergeGems(gems);
+ reward.querySelector('b').innerHTML=gdText(formatMergeGems(gems),'gold');
  const timers=new Set();
  let closed=false,revealed=false,resolve,stopParticles;
  const done=new Promise(r=>{resolve=r});
@@ -81,7 +86,8 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
     (doublePromotions?' · '+compactStat(doublePromotions)+' by two tiers':'');
   }
   label.textContent=count>1?'Best result · '+resultName:resultName;
-  action.innerHTML=gdText(gems>0?'Claim':'Continue');action.className='primary fusion-next';
+  reward.hidden=false;action.hidden=false;
+  dismiss.setAttribute('aria-label','Close merge result');dismiss.title='Close merge result';
   sound?.playMergeEffect?.(celebrationSteps?'wow':'success',()=>!closed&&location.href===route);
  }
  function collect(){
@@ -96,11 +102,13 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
   if(previousFocus?.isConnected&&location.href===route)previousFocus.focus({preventScroll:true});
   resolve();
  }
- root.addEventListener('cancel',event=>{event.preventDefault();reveal(true);collect()});
+ function dismissOrSkip(){if(revealed)collect();else reveal(true)}
+ root.addEventListener('cancel',event=>{event.preventDefault();dismissOrSkip()});
  root.addEventListener('close',close,{once:true});
- action.onclick=()=>{if(revealed)collect();else reveal(true)};
+ dismiss.onclick=dismissOrSkip;
+ action.onclick=collect;
  window.addEventListener('hashchange',close);window.addEventListener('pagehide',close);
- document.body.append(root);root.showModal();watchCovers(root);action.focus({preventScroll:true});
+ document.body.append(root);root.showModal();watchCovers(root);
  activeShow={done,close};
  sound?.prepareMergeAudio?.();
  if(reduce)delay(()=>reveal(true),0);
@@ -109,7 +117,6 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
   sound?.playMergeEffect?.('take',stillMerging);
   delay(()=>{
    if(!stillMerging())return;
-   root.classList.add('fusion-combining');
    sound?.playMergeEffect?.('combine',stillMerging);
   },combineAt);
   delay(()=>reveal(),mergeDuration);

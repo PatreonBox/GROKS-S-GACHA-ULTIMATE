@@ -152,7 +152,12 @@ export function settleMine(wallet,now=Date.now()){
  checkpointProduction(wallet,now,receipt);
  return receipt;
 }
-const mineState=(wallet,now)=>wallet.mine??={collectedAt:now,machines:{},skills:{},remainder:0,productionVersion:mineProductionVersion};
+function mineState(wallet,now){
+ const mine=wallet.mine??={collectedAt:now,remainder:0,productionVersion:mineProductionVersion};
+ mine.machines??={};
+ mine.skills??={};
+ return mine;
+}
 
 function machinePriceAt(machine,owned){
  const early=Math.min(owned,latePriceStarts),late=Math.max(0,owned-latePriceStarts);

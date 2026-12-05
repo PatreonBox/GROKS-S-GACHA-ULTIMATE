@@ -3,7 +3,7 @@ import {gdText} from './gd-text.js';
 import {difficulties,mergeBlocked,mergeDuplicates,pool,readIndex,readWallet,strongestMergeFirst} from './pack-engine.js';
 import {createMergePlanner,mergeOdds,mergeRollTickets,mergeRewardTenths} from './card-economy.js';
 import {finishAt,finishLabels,savedFinish} from './card-finishes.js';
-import {fusionPairHTML,playFusion} from './fusion-show.js';
+import {fusionPairHTML,mergeModalHeader,playFusion} from './fusion-show.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {ico} from './icons.js';
 import {loadingMarkup} from './loading.js';
@@ -14,6 +14,7 @@ const gems=n=>amount(n,'Gem');
 const pairs=n=>amount(n,'pair');
 const pageSize=24;
 const mergeArt='<img class="merge-art" src="/assets/ui/merge-cards.png" alt="">';
+const dialogArt=['/assets/ui/rewards/blue-box.png','/assets/ui/rewards/corner.png','/assets/ui/pusab-gold.webp','/assets/ui/buttons/wide-green.webp'];
 
 function spentFinishes(card,count){
  const standard=Math.min(count,card.copies-(card.holoCopies||0)-(card.antimatterCopies||0));
@@ -24,9 +25,9 @@ function spentFinishes(card,count){
 
 function paging(page,pages,key){
  if(pages<2)return '';
- return '<div class="merge-paging"><button type="button" class="outline" data-'+key+'="-1" '+(!page?'disabled':'')+'>Previous</button>'+
-  '<span>Page '+number(page+1)+' of '+number(pages)+'</span><button type="button" class="outline" data-'+key+'="1" '+
-  (page+1>=pages?'disabled':'')+'>Next</button></div>';
+ return '<div class="merge-paging"><button type="button" class="iconbtn" aria-label="Previous page" data-'+key+'="-1" '+(!page?'disabled':'')+'>'+ico('left')+'</button>'+
+  '<span>Page '+number(page+1)+' of '+number(pages)+'</span><button type="button" class="iconbtn" aria-label="Next page" data-'+key+'="1" '+
+  (page+1>=pages?'disabled':'')+'>'+ico('right')+'</button></div>';
 }
 
 export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,sound,announce}){
@@ -93,8 +94,8 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    '<div class="merge-actions"><button type="button" class="primary" data-fuse="selected" aria-haspopup="dialog"></button>'+
    '<button type="button" class="outline" data-fuse="all" aria-haspopup="dialog" '+(!readyCount||busy?'disabled':'')+'>'+
    '<strong>Merge all</strong><small>'+pairs(readyCount)+' ready</small></button></div></div></section>'+
-   '<dialog class="merge-dialog merge-gallery" aria-labelledby="merge-gallery-title"></dialog>'+
-   '<dialog class="merge-dialog merge-review gd-reward-box" aria-labelledby="merge-review-title"></dialog>';
+   '<dialog class="merge-dialog merge-modal merge-gallery" aria-labelledby="merge-gallery-title"></dialog>'+
+   '<dialog class="merge-dialog merge-modal merge-review" aria-labelledby="merge-review-title"></dialog>';
   updateQuantity();
  }
  function updateQuantity(){
@@ -133,13 +134,12 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
  }
  function openGallery(){
   const dialog=find('.merge-gallery');
-  dialog.innerHTML='<div class="merge-dialog-head"><div><h2 id="merge-gallery-title">Choose duplicate cards</h2></div>'+
-   '<button type="button" class="outline" data-close>'+ico('x')+' Close</button></div>'+
+  dialog.innerHTML='<div class="gd-reward-box merge-box"><div>'+mergeModalHeader('Choose duplicate cards','merge-gallery-title','Close duplicate cards')+
    '<div class="merge-gallery-tools"><input type="search" data-search aria-label="Search duplicate cards" placeholder="Search cards" maxlength="80">'+
    '<select aria-label="Sort duplicate cards" data-sort><option value="best">Best first</option><option value="worst">Worst first</option><option value="pairs">Most pairs</option></select></div>'+
    '<div class="merge-gallery-filters"><div role="group" aria-label="Duplicate availability"><button type="button" data-scope="ready">Ready</button>'+
-   '<button type="button" data-scope="all">All duplicates</button></div><span data-match-count role="status"></span></div>'+
-   '<div class="merge-dialog-scroll"><div data-card-grid></div></div><div data-gallery-pages></div>';
+   '<button type="button" data-scope="all">All duplicates</button></div><span data-match-count role="status"></span></div></div>'+
+   '<div class="merge-dialog-scroll"><div data-card-grid></div></div><div data-gallery-pages></div></div>';
   dialog.querySelector('[data-sort]').value=sort;dialog.querySelector('[data-search]').value=term;
   for(const el of dialog.querySelectorAll('[data-scope]'))el.setAttribute('aria-pressed',String(el.dataset.scope===scope));
   renderGrid();dialog.showModal();
@@ -152,21 +152,22 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
   review={mode,rows,total,page:0,gemTotal:rows.reduce((n,{item,count})=>n+item.reward*count,0)/10,
    args:{expectedRevision:wallet.cardsRevision||0,...(bulk?{expectedReady:total,expectedSources:rows.map(({item})=>item.card.id)}:{id:item.card.id,expectedCopies:item.card.copies,pairs:quantity})}};
   const dialog=find('.merge-review');
-  dialog.innerHTML='<div class="merge-dialog-head">'+mergeArt+'<div><h2 class="gd-table-title" id="merge-review-title">'+gdText(bulk?'Review merge all':'Review fusion')+'</h2></div>'+
-   '<button type="button" class="outline" data-close>'+ico('x')+' Close</button></div><div class="merge-dialog-scroll">'+
-   '<div class="merge-review-totals"><div><small>Ready to fuse</small><strong>'+pairs(total)+'</strong></div><div><small>Copies used</small><strong>'+number(total*2)+'</strong></div>'+
-   '<div><small>'+(bulk?'Starting reward':'Reward')+'</small><strong>'+gem+gems(review.gemTotal)+'</strong></div></div>'+
-   '<p class="merge-review-note">'+(bulk?'Merge all starts with these pairs, strongest first. New pairs formed along the way also fuse and can earn more gems. ':'')+
-   'Each result keeps the rarer finish of its two inputs.</p><h3>Cards to fuse</h3><div data-review-list></div></div>'+
-   '<div class="merge-dialog-actions"><button class="outline" type="button" data-close autofocus>Cancel</button>'+
-   '<button class="primary" type="button" data-confirm>Confirm '+(bulk?'merge all':'fusion')+'</button></div>';
+  dialog.innerHTML='<div class="gd-reward-box merge-box">'+mergeModalHeader(bulk?'Review merge all':'Review fusion','merge-review-title','Close fusion review')+
+   '<div class="merge-dialog-scroll merge-review-body" tabindex="0" role="region" aria-label="Cards and rewards">'+
+   '<dl class="merge-review-totals"><div><dt>'+gdText('Pairs')+'</dt><dd>'+gdText(number(total),'gold')+'</dd></div>'+
+   '<div><dt>'+gdText('Copies used')+'</dt><dd>'+gdText(number(total*2),'gold')+'</dd></div>'+
+   '<div><dt>'+gdText(bulk?'Starting gems':'Gems')+'</dt><dd>'+gem+gdText(number(review.gemTotal),'gold')+'</dd></div></dl>'+
+   '<h3>'+gdText('Cards to fuse')+'</h3><div data-review-list></div>'+
+   '<p class="merge-review-note">Results keep the rarer input finish.'+(bulk?' New pairs formed during Merge All also fuse.':'')+'</p></div>'+
+   '<div class="merge-modal-actions"><button class="primary sheet-control gd-sprite-button merge-confirm" type="button" data-confirm>'+
+   gdText(bulk?'Merge all':'Confirm fusion')+'</button></div></div>';
   renderReviewRows();dialog.showModal();
  }
  function renderReviewRows(){
   const {rows,page}=review;
   find('[data-review-list]').innerHTML='<ul class="merge-review-list">'+rows.slice(page*pageSize,(page+1)*pageSize).map(({item,count})=>
    '<li>'+faceIcon(item.card.row[6])+'<span><b>'+enc(item.card.row[1])+'</b><small>'+spentFinishes(item.card,count*2)+'</small></span>'+
-   '<span><b>'+pairs(count)+'</b><small>'+gems(count*item.reward/10)+'</small></span></li>').join('')+'</ul>'+
+   (review.mode==='all'?'<span class="merge-review-entry-cost"><b>'+pairs(count)+'</b><small>'+gems(count*item.reward/10)+'</small></span>':'')+'</li>').join('')+'</ul>'+
    paging(page,Math.ceil(rows.length/pageSize),'review-page');
  }
  async function submit(){
@@ -215,7 +216,10 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    renderGrid();return;
   }
   if(el.dataset.galleryPage){page+=Number(el.dataset.galleryPage);renderGrid();find('.merge-gallery [data-sort]').focus({preventScroll:true});return;}
-  if(el.dataset.reviewPage&&review){review.page+=Number(el.dataset.reviewPage);renderReviewRows();return;}
+  if(el.dataset.reviewPage&&review){
+   review.page+=Number(el.dataset.reviewPage);renderReviewRows();
+   const body=find('.merge-review-body');body.scrollTop=0;body.focus({preventScroll:true});return;
+  }
   if(el.dataset.card&&el.closest('.merge-gallery')){
    selection=Number(el.dataset.card);quantity=1;
    find('.merge-gallery').close();render();find('[data-browse]').focus({preventScroll:true});
@@ -246,6 +250,8 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
  return {
   show(target,next){
    host=target;wallet=next;host.innerHTML=loadingMarkup('Loading duplicate cards…');
+   // Download the frame and lettering while the duplicate cards are loading.
+   for(const src of dialogArt)new Image().src=src;
    host.onclick=click;
    host.oninput=e=>{if(e.target.id==='fuseCount')updateQuantity();
     if(e.target.hasAttribute('data-search')){term=e.target.value;page=0;renderGrid();}};

@@ -60,7 +60,7 @@ const gameSamples={gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-
  keys:'/reveal-media/demon-key-pickup.mp3',gdBonus:'/reward-media/bonus-sound-effect.mp3',
  magicDing:'/reward-media/magic-ding.mp3',
  unlockGauntlet:'/reward-media/unlockGauntlet.ogg',
- gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',
+ gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',gdUpgrade:'/reward-media/buy-item-geometry-dash.mp3',
  portalBloop1:'/assets/audio/floraphonic-bloop-1-184019.mp3',portalBloop2:'/assets/audio/floraphonic-bloop-2-186531.mp3',
  shards:'/reward-media/shards-sfx.mp3',campaignAttacks:'/campaign-sfx/campaign-attacks.mp3',combatSupport:'/campaign-sfx/support.mp3',combatReactions:'/campaign-sfx/reactions.mp3',
  expFly:'/assets/audio/exp-fly.mp3',levelSingle:'/assets/audio/player-level-up.mp3',levelMulti:'/assets/audio/player-level-multi.mp3',levelMilestone:'/assets/audio/player-level-milestone.mp3'};
@@ -82,6 +82,7 @@ const gameCues={
  magicDing:[[0,2.87],'extraAccent','discovery','magicDing'],
  unlockGauntlet:[[0,3.912],'victory','unlock','unlockGauntlet'],
  gdUnlocked:[[.198,1.302],'victory','unlock','gdUnlocked'],
+ gdUpgrade:[[0,1.28],'buy','upgrade','gdUpgrade'],
  jump:[[.05,.26],'sweep','gameMove'],
  orb:[[.55,.36],'charged','gameMove'],
  portal:[[1.05,.76],'miniPortal','gamePortal'],

@@ -360,7 +360,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }
   if(view==='mine'){coinMine.show(byId('arcBody'),wallet);if(wallet)coinMine.setCoins(displayedCoins)}
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
-  if(view==='upgrades')renderUpgrades();
+  if(view==='upgrades'){sound.prepareGame('gdUpgrade');renderUpgrades()}
   if(view==='collection'){
    byId('arcBody').innerHTML='<div class="collection-head"><h2>'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+'<span>Merge duplicates</span>'+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Difficulty · hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Odds use your current level, luck and rarest owned finish. All packs averages your unlocked pack types.</p><div id="binderResults"></div>';
    byId('cardSearch').value=filter;byId('cardCategory').value=category;byId('cardSort').value=collectionSort;
@@ -446,34 +446,55 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }).catch(()=>{if(dest?.isConnected)dest.textContent='Rank odds temporarily unavailable.'});
 
  }
- function renderUpgrades(){
+ function renderUpgrades(restore){
   const body=byId('arcBody');if(!body)return;
-  if(!wallet){body.innerHTML='<p>Loading upgrades…</p>';return}
+  if(!wallet){body.innerHTML=loadingMarkup('Loading upgrades…');return}
   const effects={luck:n=>bannerLuckBonus(n)*100,bonus:bonusChance};
   const details={luck:'Find rarer cards in Coin Packs and Demon Banners.',bonus:'Packs and banner draws can give you an extra card.'};
   const tiles=Object.entries(upgrades).map(([key,item])=>{
    const level=wallet[key]||0,maxed=level>=item.max,effect=effects[key];
    const override=key==='luck'&&level>item.max;
-   const effectLabel=n=>key==='bonus'?(effect(n)?formatDrawOdds(effect(n)):'No extra card'):pct(effect(n));
-   const buttons=[[1,'Upgrade'],[10,'Upgrade ×10'],['max','Upgrade Max']].map(([mode,label])=>{
+   const effectLabel=n=>key==='bonus'&&n>0?formatDrawOdds(effect(n)):pct(effect(n));
+   const progress=Math.min(level,item.max),icon=key==='luck'?'gacha-luck':'extra-card';
+   const buttons=[[1,'Upgrade'],[10,'×10'],['max','Max']].map(([mode,label])=>{
     const {count,cost,affordable}=quoteUpgrade(key,level,wallet.gems,mode);
-    const title=label+' · '+item.name+(count?' · '+count+' '+(count===1?'level':'levels')+' for '+number(cost)+' gems':'');
-    return '<button type="button" class="upgrade-buy" data-upgrade="'+key+'" data-upgrade-mode="'+mode+'" aria-label="'+title+'" title="'+title+'" '+(!affordable||upgrading?'disabled':'')+'>'+label+(count?'<span>'+gem+number(cost)+'</span>':'')+'</button>';
+    const title=(mode===1?label:'Upgrade '+label)+' · '+item.name+(count?' · '+count+' '+(count===1?'level':'levels')+' for '+number(cost)+' gems':' · '+(maxed?'Max level':'Not enough gems'));
+    return '<button type="button" class="primary sheet-control gd-sprite-button upgrade-buy" data-upgrade="'+key+'" data-upgrade-mode="'+mode+
+     '" aria-label="'+title+'" title="'+title+'" '+(!affordable||upgrading?'disabled':'')+'>'+gdText(label)+
+     (count?'<span class="upgrade-price">'+gem+gdText(number(cost),'gold')+'</span>':'')+'</button>';
    }).join('');
-   const icon=key==='luck'?'gacha-luck':'extra-card';
-   return '<article class="upgrade-card upgrade-'+key+'"><div class="upgrade-title"><span class="up-icon"><img src="/reward-media/'+icon+'.webp" alt=""></span><span>'+
-    (override?'Admin luck override':'Level '+level+' / '+item.max)+'</span></div><h3>'+item.name+'</h3><p>'+details[key]+'</p><div class="up-effect"><b>'+
-    effectLabel(level)+'</b><span>'+(override?'Banner cap · '+formatDrawOdds(packRerollChance(level)*100)+' coin pack reroll':maxed?'Max level reached':'Next level <strong>'+effectLabel(level+1)+'</strong>')+
-    '</span></div><div class="upgrade-meter"><i style="width:'+100*Math.min(level,item.max)/item.max+'%"></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
+   const next=maxed?(override?'Banner cap':'Max level'):effectLabel(level+1);
+   return '<article class="upgrade-card upgrade-'+key+' gd-reward-box" aria-labelledby="upgrade-'+key+'-title"><div class="upgrade-title">'+
+    '<img src="/reward-media/'+icon+'.webp" alt=""><div><h3 id="upgrade-'+key+'-title" tabindex="-1">'+gdText(item.name)+'</h3><small>'+
+    gdText(override?'Admin luck override':'Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+details[key]+'</p>'+
+    '<div class="up-effect"><div><small>'+gdText(key==='luck'?'Luck bonus':'Extra card odds')+'</small><strong>'+gdText(effectLabel(level),'gold')+'</strong></div>'+
+    '<div><small>'+gdText(override?'Coin pack reroll':maxed?'Status':'Next level')+'</small><strong>'+gdText(override?formatDrawOdds(packRerollChance(level)*100):next)+'</strong></div></div>'+
+    '<div class="xp-track upgrade-meter" role="progressbar" aria-label="'+item.name+' level" aria-valuenow="'+progress+'" aria-valuemin="0" aria-valuemax="'+item.max+
+    '" style="--xp-fill:'+100*progress/item.max+'%"><i></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
   }).join('');
-  body.innerHTML='<section class="upgrade-panel"><div class="upgrade-heading"><div><h2>'+gdText('Gem upgrades')+'</h2><p>Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.</p></div><strong class="gem-balance">'+gem+number(wallet.gems)+' gems</strong></div><div class="upgrade-grid">'+tiles+'</div></section>';
+  body.innerHTML='<section class="upgrade-panel" aria-labelledby="gem-upgrades-title" aria-busy="'+upgrading+'"><div class="upgrade-heading"><h2 id="gem-upgrades-title">'+
+   gdText('Gem upgrades')+'</h2><strong class="gem-balance">'+gem+gdText(number(wallet.gems)+' gems','gold')+'</strong></div>'+
+   '<div class="upgrade-grid">'+tiles+'</div><p class="upgrade-help">Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.</p></section>';
+  if(restore){
+   const button=body.querySelector('[data-upgrade="'+restore.key+'"][data-upgrade-mode="'+restore.mode+'"]:enabled');
+   (button||byId('upgrade-'+restore.key+'-title'))?.focus({preventScroll:true});
+  }
  }
  async function upgrade(key,mode){
   if(!wallet||upgrading)return;
-  const expected=wallet[key]||0;upgrading=true;renderUpgrades();
-  try{const w=await purchaseUpgrade(key,expected,mode);applyWallet(w);if(view==='upgrades'){sound.play(key==='luck'?'luck':'extra');sound.play(key==='luck'?'luckAccent':'extraAccent',{level:.45})}announce(upgrades[key].name+' reached level '+w[key])}
+  const screen=version,expected=wallet[key]||0,focused=document.activeElement?.dataset.upgrade===key;
+  upgrading=true;renderUpgrades();
+  try{
+   const w=await purchaseUpgrade(key,expected,mode);
+   applyWallet(w);
+   if(version===screen)sound.playGameReady('gdUpgrade',{level:.78},()=>version===screen);
+   announce(upgrades[key].name+' reached level '+w[key]);
+  }
   catch(e){failure(e);await sync()}
-  finally{upgrading=false;if(view==='upgrades')renderUpgrades()}
+  finally{
+   upgrading=false;
+   if(view==='upgrades'&&!routeLocked)renderUpgrades(focused&&version===screen&&document.activeElement===document.body?{key,mode}:null);
+  }
  }
  function refreshPackXp(){
   const label=byId('packXpAllowance');
