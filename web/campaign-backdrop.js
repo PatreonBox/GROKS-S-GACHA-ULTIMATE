@@ -1,3 +1,4 @@
+import {watchGameMusic} from './game-music-focus.js';
 import {ico} from './icons.js';
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 const clipsByCaptain=new Map([
@@ -69,7 +70,7 @@ export function createCampaignBackdrop({sound,coverSource}){
   video.preload='auto';
   video.setAttribute('aria-hidden','true');
   video.volume=musicVolume(volume);
-  const clip={video,src,blocked:false,failed:false,pending:false,released:false,attempt:0};
+  const clip={video,src,unwatchMusic:watchGameMusic(video),blocked:false,failed:false,pending:false,released:false,attempt:0};
   video.addEventListener('playing',()=>clip.layer?.classList.add('footage-ready'));
   video.addEventListener('error',()=>{
    if(clip.released)return;
@@ -84,6 +85,7 @@ export function createCampaignBackdrop({sound,coverSource}){
  function releaseClip(clip){
   if(!clip)return;
   clip.released=true;
+  clip.unwatchMusic();
   pause(clip);
   clip.video.removeAttribute('src');
   clip.video.load();

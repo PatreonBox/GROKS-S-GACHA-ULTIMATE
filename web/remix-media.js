@@ -1,3 +1,4 @@
+import {watchGameMusic} from './game-music-focus.js';
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico} from './icons.js';
 
@@ -124,11 +125,12 @@ export function watchGrief(sound){
  dialog.innerHTML='<header><div><h2>Grief</h2><p>Doggie’s verification finish</p></div><button type="button" class="outline" aria-label="Close clip">'+ico('x')+'</button></header>'+
   '<video controls playsinline preload="metadata" poster="'+griefPoster+'" src="/assets/arcade/grief-finish.mp4"></video>';
  const video=dialog.querySelector('video');
+ const unwatchMusic=watchGameMusic(video);
  const syncVolume=()=>{video.muted=!sound.enabled;video.volume=musicVolume(.75);};
  const unwatchVolume=onAudioLevels(syncVolume);
  document.addEventListener('gdlb-game-sound',syncVolume);syncVolume();
  dialog.querySelector('button').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{unwatchVolume();document.removeEventListener('gdlb-game-sound',syncVolume);video.pause();dialog.remove()},{once:true});
+ dialog.addEventListener('close',()=>{unwatchMusic();unwatchVolume();document.removeEventListener('gdlb-game-sound',syncVolume);video.pause();dialog.remove()},{once:true});
  sound.stop();
  document.body.append(dialog);dialog.showModal();
  return dialog;

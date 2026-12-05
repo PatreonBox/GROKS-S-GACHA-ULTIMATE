@@ -197,14 +197,14 @@
  min-width:0;
  padding:1px clamp(2px,2.3cqw,4px);
  gap:clamp(2px,2.3cqw,4px);
- font-size:clamp(7px,7cqw,11px);
+ font-size:clamp(8px,7.4cqw,13px);
 }
 .game-card-meta .card-rarity::before {width:4px;height:4px}
 .game-card-meta .game-card-level,.game-card-meta .game-card-serial {
  min-width:0;
  overflow:hidden;
  color:#c8bed0;
- font-size:clamp(8px,7cqw,11px);
+ font-size:clamp(9px,7.5cqw,13px);
  line-height:1.1;
  text-overflow:ellipsis;
  white-space:nowrap;
@@ -216,7 +216,7 @@
  gap:4px;
  min-width:0;
  color:#dce6f2;
- font-size:clamp(8px,7.2cqw,12px);
+ font-size:clamp(9px,7.6cqw,14px);
  font-variant-numeric:tabular-nums;
  line-height:1.15;
  white-space:nowrap;

@@ -1,11 +1,12 @@
 import {ico} from './icons.js';
+import {cardBackMark} from './card-print.js';
 
 export const arenaDeck='<div class="arena-deck" aria-hidden="true">'+
  '<i class="deck-track deck-track-left"></i><i class="deck-track deck-track-right"></i>'+
  '<i class="deck-wall deck-wall-front"></i>'+
  '<i class="deck-wall deck-wall-left"></i><i class="deck-wall deck-wall-right"></i></div>';
 
-export const cardChassis='<i class="arena-card-back" aria-hidden="true"></i>'+
+export const cardChassis=card=>'<i class="arena-card-back gd-card-back" aria-hidden="true">'+cardBackMark(card)+'</i>'+
  '<i class="card-edge card-edge-top" aria-hidden="true"></i><i class="card-edge card-edge-bottom" aria-hidden="true"></i>'+
  '<i class="card-edge card-edge-left" aria-hidden="true"></i><i class="card-edge card-edge-right" aria-hidden="true"></i>';
 

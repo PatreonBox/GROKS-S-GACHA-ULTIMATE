@@ -2,7 +2,7 @@ import {compactStat} from './display-numbers.js';
 import {createBoardFilter} from './board-filter.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
-import {cardFace} from './pack-model.js';
+import {cardFace,indexCardModes} from './card-print.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {readWallet,pool as cardPool,difficulties as cardTiers} from './pack-engine.js';
 import {statsFor} from './battle-engine.js';
@@ -17,6 +17,7 @@ import {stat as cardNum} from './card-economy.js';
 import {ico,ratingLabel,ratingIcon} from './icons.js';
 import {createPackRoom} from './pack-room.js';
 import {createPackSound} from './pack-sound.js';
+import {setupBackgroundMusic} from './background-music.js';
 import {createRewardFlight} from './reward-flight.js';
 import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
@@ -51,7 +52,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const num=n=>n==null?'—':Number(n).toLocaleString('en-US');
 const small=n=>n==null?'—':compactStat(Number(n));
 const faces={'Auto':'auto','Easy':'easy','Normal':'normal','Hard':'hard','Harder':'harder','Insane':'insane','Easy Demon':'demon-easy','Medium Demon':'demon-medium','Hard Demon':'demon-hard','Insane Demon':'demon-insane','Extreme Demon':'demon-extreme','Demon':'demon','Unrated':'unrated'};
-const badge=d=>'<span class="badge"><img class="face" alt="" src="/assets/faces/'+(faces[d]||'unrated')+'.webp">'+esc(d||'Unrated')+'</span>';
+const badge=(d,format=esc)=>'<span class="badge"><img class="face" alt="" src="/assets/faces/'+(faces[d]||'unrated')+'.webp">'+format(d||'Unrated')+'</span>';
 const author=r=>r[2]||(+r[3]>0?'Player '+r[3]:'Creator unlisted');
 function stored(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}}
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
@@ -73,6 +74,7 @@ const gameVisible=()=>Boolean(seed&&!$('gameMain').hidden);
 const archiveRefresh=rankingRefresh(180_000,()=>gameVisible()&&isArchiveBoard(),refreshArchive);
 const demonRefresh=rankingRefresh(180_000,()=>gameVisible()&&browsingLevels(),refreshDemons);
 const sound=createPackSound();
+setupBackgroundMusic(sound);
 setupGameAdmin(sound);
 sound.listenForUiTaps();
 // Touch browsers can defer :active until release. Show the press as soon as the finger lands.
@@ -186,11 +188,11 @@ function showFeatured(index){
   featureArt.innerHTML=cover(demon.id,true);
  }
  featureName.parentElement.hidden=false;
- featureName.textContent=demon.name;
+ featureName.innerHTML=gdText(demon.name);
  featureName.dataset.open=demon.id;
  featureName.dataset.uuid=demon.uuid;
- featureMeta.innerHTML='<b class="feature-rank">#'+demon.position+'</b>'+badge('Extreme Demon')+
-  (demon.publisher?'<span class="feature-creator">by '+esc(demon.publisher)+'</span>':'');
+ featureMeta.innerHTML='<b class="feature-rank">'+gdText('#'+demon.position,'gold')+'</b>'+badge('Extreme Demon',gdText)+
+  (demon.publisher?'<span class="feature-creator">'+gdText('by '+demon.publisher)+'</span>':'');
  [...featureDots.children].forEach((dot,i)=>{
   if(i===featureIndex)dot.setAttribute('aria-current','true');
   else dot.removeAttribute('aria-current');
@@ -228,6 +230,7 @@ function indexDemons(){
  for(const d of demonRecords){
   if(!rankRows.has(d.id)||(!d.twoPlayer&&d.status==='MainList'))rankRows.set(d.id,d);
  }
+ indexCardModes(rankRows.values());
  const ranked=demonRecords.filter(d=>d.status==='MainList');
  extremeCount=ranked.length;
  const count=$('tierNav').querySelector('[data-extreme-count]');

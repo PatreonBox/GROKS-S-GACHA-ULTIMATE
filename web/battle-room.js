@@ -262,7 +262,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<img class="scene-shot" data-id="'+level.id+'" src="'+artwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join('');
   return '<section class="remix-browser mini-game-browser" style="--remix:'+r.color+'"><div class="remix-preview"><img class="scene-shot" data-id="'+r.id+'" src="'+artwork(r)+'" alt="">'+
    '<div class="remix-poster-copy"><small>'+r.mode.toUpperCase()+' · '+difficulties[r.tier]+'</small><h2>'+enc(r.name)+'</h2><p>'+enc(r.hint)+'</p><small>Based on '+enc(r.originalLevel||r.level)+' by '+enc(r.creator)+'</small></div></div>'+
-   '<div class="mini-mode-grid"><article><h3>'+newBadge(remixGuideId(r))+'Normal</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+saved+'%</p>'+playButton('normal','Normal')+'</article>'+
+   '<div class="mini-mode-grid"><article><h3>'+newBadge(remixGuideId(r))+'Normal</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+gdText(saved+'%')+'</p>'+playButton('normal','Normal')+'</article>'+
    '<article><h3>Endless</h3><p>'+ico('demonKey')+' 1 key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
    (r.id===tidalVideoId?'<article class="breakwater-option"><h3>Breakwater</h3><p>Original practice course with ramps and moving saws</p>'+playButton(breakwaterMode,'Breakwater')+'</article>':'')+'</div>'+
    '<p class="mini-reward-window">'+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
@@ -310,7 +310,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    u.staggerUntil>b.seq+1?'Staggered':'',u.evade===1?'Nullify ready':u.evade?'Dodge ready':'',u.fury?'Attack boosted':''].filter(Boolean);
   const rank=frameRank(u.difficulty,u.rank,u.stars??(u.tier>=6?10:null),u.platformer);
   const shell='<div class="arena-slot" style="--unit:'+colors[u.tier]+'"><i class="arena-socket" aria-hidden="true"></i>'+
-   '<div class="arena-card-body"'+(!u.hp?' data-fallen':'')+'>'+cardChassis;
+   '<div class="arena-card-body"'+(!u.hp?' data-fallen':'')+'>'+cardChassis(u);
   const state=(orb?'<span class="tile-orb" style="--orb:'+orb.color+'" title="'+orb.name+' · '+(primed.expires-b.seq)+' turns"><i class="mini-orb"></i><b>'+(primed.expires-b.seq)+'</b></span>':'')+
    (flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
    (riposte?'<span class="riposte-flag" title="Riposte · +'+Math.round(riposte.boost*100)+'% attack · '+(riposte.expires-b.seq)+' turns">↶ +'+Math.round(riposte.boost*100)+'%</span>':'')+

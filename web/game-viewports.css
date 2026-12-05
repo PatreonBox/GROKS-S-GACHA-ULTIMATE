@@ -149,3 +149,20 @@
 .runner-status>.runner-progress{max-width:75%;min-width:0;line-height:1.25;text-align:right;white-space:normal}
 @keyframes result-drop{0%{opacity:0;transform:translateY(-23dvh) scale(.87)}60%{opacity:1;transform:translateY(6px) scale(1.03)}82%{transform:translateY(-3px)}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.runner-result-copy *{animation:none!important}}
+
+.arcade-attempt-intro{
+ position:absolute;inset:23% 5% auto;z-index:3;pointer-events:none;text-align:center;
+ font-size:clamp(22px,min(5vw,8dvh),68px);line-height:1;white-space:nowrap;
+}
+.arcade-attempt-intro[hidden],.runner-buttons>[hidden]{display:none}
+:is(.runner-frame,.drill-stage) .arcade-result-actions{
+ position:absolute;z-index:6;bottom:clamp(6px,3%,25px);inset-inline:6px;display:flex;
+ align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;pointer-events:none;
+}
+.arcade-result-actions>button{pointer-events:auto;touch-action:manipulation;max-width:100%}
+.runner-status>span{font-size:clamp(14px,1.5vw,23px);line-height:1.15}
+.runner-result:has(~.arcade-result-actions){padding-bottom:clamp(48px,7dvh,78px)}
+@media(max-height:420px){
+ .arcade-result-actions>button{min-height:32px}
+ .runner-result-clear,.runner-result-best img{max-height:19dvh;width:auto;max-width:76%;object-fit:contain}
+}

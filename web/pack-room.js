@@ -16,6 +16,7 @@ import {findRemix} from './remixes.js';
 import {createArmyRoom} from './army-room.js';
 import {createBattleRoom} from './battle-room.js';
 import {packArt,cardFace,wrapper,bindTurntable} from './pack-model.js';
+import {bindPackTear} from './pack-tear.js';
 import {gachaResultSound,revealSpacing} from './pack-sound.js';
 
 import {statsFor} from './battle-engine.js';
@@ -30,7 +31,7 @@ import {createTrading} from './trading.js';
 import {packPlayerXp,packXpAllowance,packXpLimit,playerProgress} from './player-progression.js';
 import {battleNavigation} from './battle-navigation.js';
 import {featureLevel,features,packLevels} from './level-access.js';
-import {dropAccess,dropAccessSummary,dropEligible} from './drop-access.js';
+import {dropAccess,dropEligible,nextRarityUnlockText} from './drop-access.js';
 import {lockAttributes,lockBadge,lockedPage,setLevelLock,unlockIcon} from './level-lock.js';
 import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkillLock,mineSkills,quoteMachine,skillOwned} from './mine-economy.js';
 import {createPvpRoom} from './pvp-room.js';
@@ -57,7 +58,7 @@ const rarityLabel=odds=>{
 const rollScope=odds=>odds.groupLabel?odds.groupLabel+(odds.finish==='standard'?'':' + '+finishLabels[odds.finish]):rarityLabel(odds);
 function rollOddsText(odds){
  const adjusted=formatDrawOdds(odds.rollPercent??odds.percent);
- return Number.isFinite(odds.basePercent)?'Base '+formatDrawOdds(odds.basePercent)+' · With boosts '+adjusted:'Recorded '+adjusted;
+ return Number.isFinite(odds.basePercent)?'Base '+formatDrawOdds(odds.basePercent)+' · Applied luck '+adjusted:'Recorded '+adjusted;
 }
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
@@ -79,7 +80,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  let cards=[],filter='',category='all',collectionPage=0,collectionSort='difficulty';
  let rarityPack='all',rankedPool=null,rarityLoading=null,rarityFailure=false;
  let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null,lastSoundedPull;
- let historicalPull=null,displayedPull=null;
+ let historicalPull=null,displayedPull=null,releaseTear=null;
  let chestRun=null,chestScene=null;
  let walletError='',refreshId=0,displayedCoins=-1,savingMine=null;
  let serverClockOffset=0,stockStamp='',stockSync=null;
@@ -87,6 +88,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  let activity=null,activityKey='',activityRequest=0,activityRetryAt=0,acknowledging=0;
  const stopTimers=(keepRare=false)=>{
   animationId++;timers.forEach(clearTimeout);timers=[];
+  releaseTear?.();releaseTear=null;
   if(!keepRare){activeRare?.scene.close();activeRare=null;sound.stop()}
  };
  const later=(fn,ms)=>{const epoch=animationId;timers.push(setTimeout(()=>{if(epoch===animationId)fn()},ms))};
@@ -385,8 +387,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const quantityButtons=[1,10,...(locked('bulk')?[]:['max'])].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
   byId('arcBody').innerHTML='<div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
    '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile"></div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
-   '<div class="pack-info"><h2>'+gdText(pack.name+' Gacha')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">Packs per pull</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="primary purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('playerXp')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+formatDrawOdds(holoPercent)+' Holo · '+formatDrawOdds(antimatterPercent)+' Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
-   '<section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>Difficulty odds</h3>'+(pack.id==='godly'?'<span>Impossible · Level 15+ · 10 in 1 million per card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section>';
+   '<div class="pack-info"><h2>'+gdText(pack.name+' Gacha')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">'+gdText('Packs per pull')+'</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="primary purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('playerXp')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+formatDrawOdds(holoPercent)+' Holo · '+formatDrawOdds(antimatterPercent)+' Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
+   '<section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>'+gdText('Difficulty odds')+'</h3>'+(pack.id==='godly'?'<span>Impossible · 10 in 1 million per eligible card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section>';
   stockStamp='';updatePurchase();bindTurntable(byId('foilStage'));
  }
  function previewArtwork(stage,odds,category){
@@ -424,11 +426,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(table.dataset.rollOdds===stamp)return;
   table.dataset.rollOdds=stamp;
   const odds=oddsFor(selected,luck,{playerLevel}),raw=oddsFor(selected,0,{playerLevel}),peak=mostLikelyDifficulty(odds);
-  setText('packDropAccess',dropAccessSummary(playerLevel));
+  byId('packDropAccess').innerHTML=gdText(nextRarityUnlockText(playerLevel));
   table.dataset.peak=peak.category;
   previewArtwork(byId('foilStage'),odds,peak.category);
   const row=o=>'<tr><th scope="row">'+faceIcon(o.category)+' '+enc(o.category)+'</th><td>'+formatDrawOdds(raw[cardCategories.indexOf(o.category)].percent)+'</td><td>'+formatDrawOdds(o.percent)+'</td></tr>';
-  const group=(label,rows)=>'<table class="pack-rate-table"><thead><tr><th>'+label+'</th><th>Base</th><th>With luck</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
+  const group=(label,rows)=>'<table class="pack-rate-table"><thead><tr><th>'+gdText(label)+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
   table.innerHTML=group('Star levels',odds.slice(0,6))+group('Demons',odds.slice(6));
   byId('packPeak').innerHTML='<span>Most likely</span> '+faceIcon(peak.category)+peak.category+' <b>'+formatDrawOdds(peak.percent)+'</b>';
   setText('luckStatus',luck?formatDrawOdds(packRerollChance(luck)*100)+' Luck reroll':'No Luck reroll');
@@ -440,7 +442,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    if(!dest?.isConnected||table.dataset.rollOdds!==stamp)return;
    const ranks=extremeTable(access.rankFloor?rows.filter(row=>dropEligible(row,access)):rows),first=ranks.top[0];
    const rankRow=(label,rate)=>'<tr><th>'+label+'</th><td>'+formatDrawOdds(rate(raw[10].percent))+'</td><td>'+formatDrawOdds(rate(odds[10].percent))+'</td></tr>';
-   dest.innerHTML='<table class="pack-rate-table"><thead><tr><th>Rank or band</th><th>Base</th><th>With luck</th></tr></thead><tbody>'+
+   dest.innerHTML='<table class="pack-rate-table"><thead><tr><th>'+gdText('Rank or band')+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+
     (first?rankRow('#1 '+enc(first[1]),rate=>extremeOdds(1,ranks,rate,reference)):'')+
     bandNames.map((name,i)=>rankRow(stageNames[i]+' · '+name,rate=>extremeBandOdds(i,ranks,rate,reference))).join('')+'</tbody></table>';
   }).catch(()=>{if(dest?.isConnected)dest.textContent='Rank odds temporarily unavailable.'});
@@ -601,10 +603,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const baseValue=Number.isFinite(drawChance?.basePercent)?formatDrawOdds(drawChance.basePercent):'';
   const oddsLabel=oddsValue?rollScope(drawChance)+' · '+rollOddsText(drawChance)+
    (Number.isFinite(drawChance.baseCardPercent)?' · This exact card · Base '+formatDrawOdds(drawChance.baseCardPercent)+
-    ' · With boosts '+formatDrawOdds(drawChance.adjustedCardPercent):
+    ' · Applied luck '+formatDrawOdds(drawChance.adjustedCardPercent):
     drawChance.groupLabel&&drawChance.rank?' · '+rarityLabel(drawChance)+' '+formatDrawOdds(drawChance.percent):''):'';
   const odds=oddsValue?'<small class="draw-chance game-card-odds" title="'+enc(oddsLabel)+'">'+(baseValue?
-   '<span>Base <b>'+baseValue+'</b></span><span>Boosted <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
+   '<span>Base <b>'+baseValue+'</b></span><span>Applied luck <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,Number.isInteger(drawChance?.drawIndex)?row[10]||0:undefined);
   const edition=serial||serials?.[shownFinish]?.[0];
   const cardLevel=edition&&!copies?'<small class="game-card-serial" title="Edition #'+edition+'">#'+edition+'</small>':
@@ -738,7 +740,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const {pull,index,bulk,seenCards}=opening,remaining=pull.quantity-index;
   const hand=bulk?unopenedChestCards(pull,index):pullCards(pull,index);
   const cards=hand.map(item=>({html:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
-   title:item.row[1],difficulty:item.row[6],rarity:cardRarity(item.row,item.row[10])}));
+   id:item.row[0],title:item.row[1],difficulty:item.row[6],cardRank:item.row[10]||0,rarity:cardRarity(item.row,item.row[10])}));
   prepareRareReveal(hand.slice(0,10),sound,wallet?.rareRevealMinimum);
   chestScene=openChestReveal({
    tier:pull.banner,cards,step:index+1,total:pull.quantity,bulkCount:bulk?remaining:1,sound,toggleSound,observeArt,
@@ -825,10 +827,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(!tier)return null;
   activeRare?.scene.close();sound.stop();
   const scene=playRareReveal({
-   tier,protectedReveal:protectedItem(item),levelId:item.row[0],difficulty:item.row[6],finish:item.finish,source,onReveal:()=>discover([item]),
+   tier,protectedReveal:protectedItem(item),levelId:item.row[0],difficulty:item.row[6],rank:item.row[10]||0,finish:item.finish,source,onReveal:()=>discover([item]),
    cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
    title:item.row[1],odds:formatDrawOdds(item.rollPercent??item.percent),oddsLabel:rollScope(item)+' · '+
-    (Number.isFinite(item.basePercent)?'With boosts · Base '+formatDrawOdds(item.basePercent):'Recorded odds'),sound,toggleSound,observeArt,skipAll
+    (Number.isFinite(item.basePercent)?'Applied luck · Base '+formatDrawOdds(item.basePercent):'Recorded odds'),sound,toggleSound,observeArt,skipAll
   });
   activeRare={scene,drawIndex:item.drawIndex};
   scene.done.then(()=>{if(activeRare?.scene===scene)activeRare=null});
@@ -884,14 +886,16 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   ].join('');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+number(last.playerLevelAtPurchase)+' and ':'';
   const odds=(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+'Luck level '+number(last.luckAtPurchase??0)+'. '+
-   (banner?(last.drawBaseGroupPercents?'Base and boosted odds use the card’s difficulty or rank band. Select a card for its exact odds, including its focus or guarantee.':'This opening shows its originally recorded odds.'):'Base uses zero Luck. Ranked Extremes and vault cards use individual odds.')+' Foil odds include the finish roll.';
+   (banner?(last.drawBaseGroupPercents?'Base and applied luck odds use the card’s difficulty or rank band. Select a card for its exact odds, including its focus or guarantee.':'This opening shows its originally recorded odds.'):'Base uses zero Luck. Ranked Extremes and vault cards use individual odds.')+' Foil odds include the finish roll.';
   body.innerHTML='<section class="brownbox result-sheet" aria-labelledby="pullResultTitle"><div class="result-scroll"><div class="result-content">'+
    '<div class="draw-summary"><header class="draw-heading"><div class="draw-emblem">'+emblem+'</div><div><p class="draw-source">'+
    enc(openingTitle(last))+(historyEntry?' · '+historyDate(historyEntry.openedAt):'')+'</p><h1 id="pullResultTitle" tabindex="-1">'+gdText('Opened '+packCount)+'</h1></div>'+
    '<p class="draw-total"><b>'+number(entries.length)+'</b><span>cards collected</span></p></header>'+
-   (best?'<div class="draw-best">'+faceIcon(best.row[6])+'<div><span class="draw-best-label">Rarest pull</span><strong>'+
-    bestRank+enc(best.row[1])+'</strong></div><div class="draw-best-tier">'+rarityBadge(cardRarity(best.row,best.row[10]||0))+
-    '<span>'+enc(rollScope(best))+(best.percent>0?' · '+enc(rollOddsText(best)):'')+'</span></div></div>':'')+
+   (best?'<div class="draw-best">'+faceIcon(best.row[6])+'<div><span class="draw-best-label">'+gdText('Rarest pull','gold')+'</span><strong>'+
+    gdText(bestRank+best.row[1])+'</strong></div><div class="draw-best-tier">'+rarityBadge(cardRarity(best.row,best.row[10]||0))+
+    '<div class="result-odds"><span>'+enc(rollScope(best))+'</span>'+(best.percent>0?
+     (Number.isFinite(best.basePercent)?'<span>'+gdText('Base')+' '+formatDrawOdds(best.basePercent)+'</span>':'')+
+     '<span>'+gdText(Number.isFinite(best.basePercent)?'Applied luck':'Recorded')+' '+formatDrawOdds(best.rollPercent??best.percent)+'</span>':'')+'</div></div></div>':'')+
    (rewards?'<p class="draw-rewards">'+rewards+'</p>':'')+
    '<div class="draw-details"><ul class="draw-counts" aria-label="Cards by difficulty">'+
    [...counts].map(([difficulty,count])=>'<li>'+faceIcon(difficulty)+enc(difficulty)+' <b>×'+number(count)+'</b></li>').join('')+'</ul>'+
@@ -936,11 +940,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function lastHandShown(){return stage==='shown'&&packIndex+1===run.quantity}
  function revealActions(){
-  if(lastHandShown())return '<button type="button" class="reveal-continue" data-next>Click anywhere to continue</button>';
-  return (stage==='shown'?'<button class="primary" data-next>Next pack</button>':'')+
-   (hasProtectedDraw(run,packIndex)?'':'<button class="outline" data-skip title="Show the rarest qualifying pull before results">Skip opening</button>');
+  if(lastHandShown())return '<button type="button" class="reveal-continue" data-next>'+gdText('Click anywhere to continue')+'</button>';
+  return (stage==='shown'?'<button class="primary" data-next>'+gdText('Next pack')+'</button>':'')+
+   (hasProtectedDraw(run,packIndex)?'':'<button class="outline" data-skip title="Show the rarest qualifying pull before results">'+gdText('Skip opening')+'</button>');
  }
  function drawReveal(){
+  releaseTear?.();releaseTear=null;
   const p=packs.find(x=>x.id===run.packId),remaining=run.quantity-packIndex;
   reveal.style.setProperty('--foil',p.color);reveal.style.setProperty('--ink',p.dark);
   const showPack=stage==='sealed'||stage==='peeling';
@@ -950,28 +955,31 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(showPack){
    const visible=Math.min(remaining,visiblePackLimit);
    const category=mostLikelyDifficulty(oddsFor(p,run.luckAtPurchase,{version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase})).category;
-   const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category)+'</span>').reverse().join('');
-   content='<div class="opening-arena"><div class="tear-scene"><button class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+pile+'</button><span class="tear-caption">Tap the pack to peel it open</span></div></div>';
+   const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category,i===0)+'</span>').reverse().join('');
+   content='<div class="opening-arena"><div class="tear-scene"><button class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+pile+'</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>';
   }else{
    content='<div class="opening-arena"><div class="reveal-grid hand-grid" style="--hand:'+hand.length+'">'+hand.map((x,i)=>card(x.row,{index:i,deal:stage==='dealing',bonus:x.bonus,fresh:x.fresh,finish:x.finish,serial:x.serial,drawChance:x})).join('')+'</div></div>';
   }
   const sub='Pack '+(packIndex+1)+' of '+run.quantity+(!showPack?' · Rarest first':'');
-  reveal.innerHTML='<div class="opening-theater"><div class="reveal-bar"><span>PACK OPENING</span><div class="reveal-tools">'+speaker()+'</div></div><h2 id="revealTitle">'+p.name+' Gacha</h2><p class="run-info">'+sub+'</p>'+content+'<div class="reveal-actions">'+revealActions()+'</div></div>';
+  reveal.innerHTML='<div class="opening-theater"><div class="reveal-bar"><span>'+gdText('Pack opening')+'</span><div class="reveal-tools">'+speaker()+'</div></div><h2 id="revealTitle">'+gdText(p.name+' Gacha')+'</h2><p class="run-info">'+gdText(sub)+'</p>'+content+'<div class="reveal-actions">'+revealActions()+'</div></div>';
   reveal.scrollTop=0;
-  if(stage==='sealed')reveal.querySelector('[data-tear]')?.focus({preventScroll:true});
+  if(stage==='sealed'){
+   const target=reveal.querySelector('[data-tear]');
+   target.focus({preventScroll:true});
+   releaseTear=bindPackTear(target,{reduced,onStart:()=>{
+    stage='peeling';sound.play('tear');
+    reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
+   },onOpen:dealPack});
+  }
   if(stage==='shown'){
    if(lastHandShown())for(const card of reveal.querySelectorAll('.hand-grid .level-card'))card.tabIndex=-1;
    reveal.querySelector('[data-next]')?.focus({preventScroll:true});
   }
  }
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- function peel(){
-  if(stage!=='sealed')return;
-  stopTimers();sound.play('tear');stage='peeling';
-  const btn=reveal.querySelector('[data-tear]'),seal=btn.querySelector('.pile-item:last-child .foil-seal').getBoundingClientRect();
-  const mouth={x:seal.left+seal.width/2,y:seal.bottom};
-  btn.disabled=true;btn.classList.add('tearing');
-  reveal.querySelector('.tear-caption').textContent='Opening…';
+ function dealPack(){
+  const pack=reveal.querySelector('[data-tear]').getBoundingClientRect();
+  const mouth={x:pack.left+pack.width/2,y:pack.top+pack.height*.09};
   const quick=reduced(),active=run,epoch=animationId;
   const current=()=>epoch===animationId&&run===active&&reveal.open;
   later(async ()=>{
@@ -1035,7 +1043,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     later(()=>dealNext(i+1),Math.max(520,355+revealSpacing(item.row[6],item.tier,item.row[10],item.difficultyPercent,item.row[0],sound.enabled)));
    }
    dealNext(0);
-  },quick?20:550);
+  },quick?0:660);
  }
  async function progress(skip){
   if(!run||['saving','finale','summary'].includes(stage)||(!skip&&stage!=='shown'))return;
@@ -1075,7 +1083,6 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(e.target.closest('[data-reveal-sound]')){toggleSound();return}
   if(lastHandShown()){progress(false);return}
   if(e.target.closest('[data-skip]')){progress(true);return}
-  if(e.target.closest('[data-tear]')){peel();return}
   if(e.target.closest('[data-next]')){progress(false);return}
   const btn=e.target.closest('[data-card]');if(btn&&stage!=='dealing'){const row=run?.rows.find(r=>r[0]===Number(btn.dataset.card));if(row)inspectCard(btn,row)}
  };

@@ -1,3 +1,4 @@
+import {setGameMusicActive} from './game-music-focus.js';
 // Original stingers. The last three build toward a scored chord at the card turn.
 const motifs=[
  {root:55,steps:[12,19,24],space:.12,voices:[0,7,12],wave:'sine'},
@@ -70,8 +71,9 @@ export function startRareScore(ctx,master,index,impactMs,durationMs){
   });
   if(index>=3)tone(root+step+12,hit+.43+i*.074,.45,.044,{wave:'triangle',attack:.018,pan:(i%2?-1:1)*.48});
  });
+ setGameMusicActive(out,true);
  let timer=setTimeout(disconnect,(length+.25)*1000);
- function disconnect(){for(const node of connections)node.disconnect()}
+ function disconnect(){setGameMusicActive(out,false);for(const node of connections)node.disconnect()}
  return ()=>{
   clearTimeout(timer);
   const end=ctx.currentTime+.055;

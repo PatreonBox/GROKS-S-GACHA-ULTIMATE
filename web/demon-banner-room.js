@@ -16,7 +16,7 @@ import {lockBadge} from './level-lock.js';
 import {playerProgress} from './player-progression.js';
 import {cardRarities,cardRarity,rarityBadge,rarityGroupLabel} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
-import {dropAccess,dropAccessSummary,dropEligible,rarityGateGuide} from './drop-access.js';
+import {dropAccess,dropEligible,nextRarityUnlockText} from './drop-access.js';
 import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
 
 export const demonKeyIcon=ico('demonKey');
@@ -72,7 +72,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   controls.querySelector('.banner-pity').innerHTML=bannerGuarantees(banner).map(({counter,rarity,limit,unlock})=>{
    const label=rarity.label+'+',used=Math.max(0,Math.min(pity[counter],limit-1));
    const due=level>=unlock&&used===limit-1;
-   const copy=level<unlock?limit+' draws · Starts at Level '+unlock:
+   const copy=level<unlock?limit+' draws · Locked':
     format(used)+' / '+format(limit)+(due?' · Next draw guaranteed':' draws');
    return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><progress max="'+limit+
     '" value="'+(level<unlock?0:used)+'" aria-label="'+label+' guarantee"></progress></div>';
@@ -109,10 +109,10 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    (banner==='pro'?'<div class="banner-twenty">Up to <strong>'+proOddsMultiplier+'×</strong> Legendary–Apex odds</div>':'')+'</div>'+
    '<img class="banner-chest" src="'+bannerChestAsset(banner,banner==='pro'?'closed':'banner')+'" alt="" decoding="async">'+
    featured()+'</div>'+bannerCarouselMarkup()+'</section>'+
-   '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>Guaranteed pulls</h3>'+
+   '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>'+gdText('Guaranteed pulls')+'</h3>'+
    '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+' Odds &amp; pity</button>'+
     (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+' Test opening</button>':'')+'</div>'+
-   '<p class="drop-access-note">'+dropAccessSummary(playerLevel())+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div><p class="banner-note" role="status"></p></section></div>';
+   '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div><p class="banner-note" role="status"></p></section></div>';
  }
  function shopMarkup(){
   return '<section class="demon-key-shop"><div class="demon-key-header"><div><h2>'+gdText('Key Shop')+'</h2><p>Demon Keys open all three banners.</p></div>'+
@@ -171,7 +171,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   const el=document.createElement('dialog'),previous=document.activeElement;
   el.className='banner-dialog';
   el.setAttribute('aria-labelledby','banner-dialog-title');
-  el.innerHTML='<div class="banner-dialog-head"><h2 id="banner-dialog-title">'+title+'</h2><button type="button" class="iconbtn" data-close-banner-dialog aria-label="Close">'+ico('x')+'</button></div>'+markup;
+  el.innerHTML='<div class="banner-dialog-head"><h2 id="banner-dialog-title">'+gdText(title)+'</h2><button type="button" class="iconbtn" data-close-banner-dialog aria-label="Close">'+ico('x')+'</button></div>'+markup;
   el.querySelector('[data-close-banner-dialog]').onclick=()=>el.close();
   el.addEventListener('close',()=>{el.remove();if(el===dialog)dialog=null;previous?.focus({preventScroll:true})},{once:true});
   document.body.append(el);dialog=el;el.showModal();
@@ -179,17 +179,17 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  }
  async function showOdds(){
   const id=banner,featured=id==='special'?target:null;
-  const el=modal(displayName(id)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Base uses this banner at your current unlocks. With boosts includes player level, Gacha Luck'+(featured?' and your featured level':'')+'. Each row is the chance per card to draw any level in that group, before guarantees.</p>'+
+  const el=modal(displayName(id)+' banner odds','<p>Base shows this banner before luck. Applied luck includes player level, Gacha Luck'+(featured?' and your featured level':'')+'. Each row is the chance per card to draw any level in that group, before guarantees.</p>'+
    '<div class="banner-odds-body" role="status">'+loadingMarkup('Loading drop rates…')+'</div>'+
    '<ul class="banner-pity-guide">'+bannerGuarantees(id).map(({rarity,limit,unlock})=>
-    '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws from Level '+unlock+'</li>'
-   ).join('')+'</ul><p class="drop-access-note">'+rarityGateGuide+'</p><p>Impossible is 1 in 8,000,000 per card from Level 15. Pulling a guaranteed rarity or higher resets its counter on this banner.</p>'+
+    '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws'+(playerLevel()<unlock?' once unlocked':'')+'</li>'
+   ).join('')+'</ul><p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><p>'+(dropAccess(playerLevel()).fullList?'Impossible is 1 in 8,000,000 per card. ':'')+'Pulling a guaranteed rarity or higher resets its counter on this banner.</p>'+
    (id==='pro'?'<p>At maximum boosts, Pro reserves 1% of its ordinary draws for Common through Epic.</p>':''));
   const body=el.querySelector('.banner-odds-body');
   try{
    const rows=await gameRead('banner-odds',{banner:id,...(featured?{target:featured[0]}:{})});
    if(!el.open)return;
-   body.innerHTML='<table class="banner-odds"><thead><tr><th>Rarity and difficulty</th><th>Base</th><th>With boosts</th></tr></thead><tbody>'+
+   body.innerHTML='<table class="banner-odds"><thead><tr><th>'+gdText('Rarity and difficulty')+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+
     rows.map(({index,category,base,adjusted})=>'<tr><th scope="row">'+rarityBadge(cardRarities[index])+
      '<small class="banner-odds-cards"><img src="'+cardFace(category)+'" alt="">'+rarityGroupLabel(index,category)+'</small></th><td>'+formatDrawOdds(base)+'</td><td>'+formatDrawOdds(adjusted)+'</td></tr>').join('')+'</tbody></table>';
   }catch{

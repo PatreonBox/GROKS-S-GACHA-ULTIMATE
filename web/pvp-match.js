@@ -31,7 +31,7 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
  const style='--unit:'+tint+';--hp:'+(100*unit.hp/unit.maxHp)+'%';
  const target=enemy?'type="button" data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
  return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
-  '<div class="arena-card-body"'+(down?' data-fallen':'')+'>'+cardChassis+
+  '<div class="arena-card-body"'+(down?' data-fallen':'')+'>'+cardChassis(unit)+
   '<'+tag+' class="fighter full-card game-card'+(selected?' targeted':'')+(active?' acting':'')+(down?' down':'')+
   '" data-unit="'+side+'-'+index+'" style="'+style+'" '+target+'>'+
   '<div class="battle-card-top game-card-type"><img src="'+face+'" alt=""><span>'+enc(unit.difficulty)+'</span></div>'+

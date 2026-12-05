@@ -69,3 +69,24 @@ a.notification-item:hover,a.notification-item:focus-visible{background:#303957;c
 @media(max-width:390px){
  .headwrap .head-tools .discord-invite{order:1;margin-top:1px}
 }
+
+.game-quick-tools{grid-template-columns:repeat(2,44px)}
+.game-quick-tools .notification-bell{grid-column:2}
+body:has(dialog:modal) #gameMusic{visibility:hidden}
+.game-quick-tools #gameMusic{border:0;background:none;box-shadow:none}
+.game-quick-tools #gameMusic i{width:38px;height:38px}
+#musicLibrary{width:min(460px,calc(100% - 16px));max-height:calc(100dvh - 16px);padding:0;border:0;background:transparent;color:white;overflow:auto}
+#musicLibrary::backdrop{background:rgb(5 6 19 / .77)}
+.music-panel{padding:6px clamp(8px,3vw,18px) 26px}
+.music-heading{display:grid;grid-template-columns:1fr 38px;align-items:center;gap:8px;margin-bottom:16px}
+.music-heading h2{font-size:clamp(20px,4.7vw,29px);margin:0}
+.music-heading .iconbtn,.music-heading .iconbtn i,.music-heading .iconbtn img{width:36px;height:36px;background:none;border:0}
+.music-picker{display:grid;gap:4px;font-weight:700}
+.music-picker select{width:100%;min-width:0;padding:8px;color:#fff;background:#202b59;border:1px solid #8b9bea;border-radius:5px}
+.music-library-actions,.music-playback{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block:11px}
+.music-playback{margin-top:16px}
+.music-playback .gd-sprite-button{min-width:84px;font-size:17px}
+.music-playback label{display:inline-flex;align-items:center;gap:6px}
+.music-library-actions .outline,.music-playback .outline{padding-inline:10px;font-size:15px}
+.music-library-actions button:disabled,.music-playback button:disabled{opacity:.6}
+.music-panel p{font-size:15px;min-height:1.3em;margin:14px 12px 0;overflow-wrap:anywhere;text-align:center;color:#e3eaff}

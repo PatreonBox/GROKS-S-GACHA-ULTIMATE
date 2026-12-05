@@ -59,7 +59,13 @@ export function dropAccessSummary(level){
  const access=dropAccess(level),next=nextDropAccess(level);
  return 'Your rolls can reach '+dropAccessName(access)+(next?'. Level '+next.level+' unlocks '+dropAccessName(next):'')+'.';
 }
-export const rarityGateGuide=dropUnlocks.map(access=>'Level '+access.level+' · '+access.label).join(' / ');
+export function nextRarityUnlockText(level){
+ const current=dropAccess(level);
+ const next=steps.find(step=>step.rarity>current.rarity);
+ if(!next)return 'All card rarities unlocked.';
+ const rarities=next.label.split(' · ')[0];
+ return 'Next: '+rarities+(next.rarity-current.rarity>1?' unlock':' unlocks')+' at level '+next.level+'.';
+}
 
 export function proportionalWeights(weights,total){
  const source=weights.reduce((sum,weight)=>sum+weight,0);

@@ -2,6 +2,7 @@ import {campaignAttackClips} from './campaign-attack-sound.js';
 import {combatSupportClips} from './combat-support-sounds.js';
 import {combatReactionClips} from './combat-reaction-sounds.js';
 import {startRareScore} from './rare-scores.js';
+import {setGameMusicActive} from './game-music-focus.js';
 import {audioPercent,onAudioLevels} from './audio-levels.js';
 import {synthCue} from './tactical-audio.js';
 import {packCues} from './pack-cues.js';
@@ -247,7 +248,9 @@ export function createPackSound(){
   else output.connect(bus);
   const voice={source,start,gain,lane,duck,stopping:false};
   voices.add(voice);
-  source.onended=()=>{voices.delete(voice);source.disconnect();gain.disconnect();duck?.disconnect();stereo?.disconnect()};
+  const music=bus===buses.music;
+  if(music)setGameMusicActive(voice,true);
+  source.onended=()=>{if(music)setGameMusicActive(voice,false);voices.delete(voice);source.disconnect();gain.disconnect();duck?.disconnect();stereo?.disconnect()};
   if(loopLength){source.loop=true;source.loopEnd=loopLength;source.start(start,offset)}
   else source.start(start,offset,length);
   return voice;
@@ -445,7 +448,7 @@ export function createPackSound(){
   const loading=prepareRevealTrack(src);
   if(loading)loading.then(ready);else ready();
  }
- function playGame(name,{rate=1,pan=0,level=1}={}){
+ function playGame(name,{rate=1,pan=0,level=1,recordedOnly=false}={}){
   if(!enabled||!ctx||document.hidden||!Object.hasOwn(gameCues,name))return;
   const [clip,fallback,lane,bank='arcade']=gameCues[name];
   const gameBuffer=gameBuffers.get(bank);
@@ -456,20 +459,20 @@ export function createPackSound(){
    lastMint=now;rate*=.97+Math.random()*.12;
   }
   if(gameBuffer&&ctx.state==='running'){cueSerial++;emitClip(gameBuffer,clip,lane,rate,pan,level);}
-  else play(fallback,{rate,pan,level});
+  else if(!recordedOnly)play(fallback,{rate,pan,level});
  }
  function playGameStart(options={}){
   if(!enabled||document.hidden)return;
   cueSerial++;
-  prepareGame('gdPlay');
+  const loading=prepareGame('gdPlay');
   if(!ctx)return;
   const request=generation,pressed=performance.now();
   const playNow=()=>{
    if(request!==generation||ctx.state!=='running'||performance.now()-pressed>150)return;
-   playGame('gdPlay',options);
+   playGame('gdPlay',{...options,recordedOnly:true});
   };
-  if(ctx.state==='running')playNow();
-  else resuming?.then(playNow);
+  if(loading||resuming)Promise.all([loading,resuming]).then(playNow);
+  else playNow();
  }
  function playGameReady(name,options={},isCurrent=()=>true){
   if(!enabled)return;
@@ -654,7 +657,7 @@ export function createPackSound(){
  }
  function listenForUiTaps(){
   const controls='button:not(:disabled),a[href],summary,select:not(:disabled),input[type=checkbox]:not(:disabled),input[type=radio]:not(:disabled)';
-  const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,[data-tear],[data-drill-lane-sound],[aria-disabled="true"],[data-level-locked]');
+  const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,.runner-modal,.drill-modal,[data-tear],[data-drill-lane-sound],[aria-disabled="true"],[data-level-locked]');
   let latestTap=0;
   function navigationTap(){
    const ticket=++latestTap,epoch=audioEpoch,loading=prepareGame('ui');
@@ -671,19 +674,23 @@ export function createPackSound(){
   };
   for(const bank of rewardBanks)preloadGame(bank);
   preloadGame('gdPlay');preloadGame('ui');
-  document.addEventListener('keydown',event=>{unlock(event);primeRewards();prepareGame('gdPlay');if(uiControl(event.target))prepareGame('ui');},true);
-  document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse'){unlock(event);primeRewards();}},true);
+  const inMinigame=target=>target.closest?.('.runner-modal,.drill-modal');
+  document.addEventListener('keydown',event=>{
+   unlock(event);if(inMinigame(event.target))return;
+   primeRewards();prepareGame('gdPlay');if(uiControl(event.target))prepareGame('ui');
+  },true);
+  document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse'){unlock(event);if(!inMinigame(event.target))primeRewards();}},true);
   document.addEventListener('pointerdown',event=>{
    if(event.button!==0)return;
-   unlock(event);
+   unlock(event);if(inMinigame(event.target))return;
    if(uiControl(event.target))prepareGame('ui');
    if(!gameBuffers.has('coinDrop'))prepareGame('coinDrop');
    if(!gameBuffers.has('gdPlay'))prepareGame('gdPlay');
    primeRewards();
   },true);
   document.addEventListener('click',event=>{
-   unlock(event);primeRewards();
-   if(!enabled||!uiControl(event.target))return;
+   unlock(event);if(inMinigame(event.target))return;
+   primeRewards();if(!enabled||!uiControl(event.target))return;
    if(event.target.closest('a[href^="#"],button[data-tab],.wallet-add')){
     navigationTap();
     return;

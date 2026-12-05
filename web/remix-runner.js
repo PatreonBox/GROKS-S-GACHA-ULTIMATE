@@ -1,4 +1,4 @@
-import {mountArcadeResult} from './arcade-result.js';
+import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from './remix-physics.js';
@@ -44,8 +44,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),message=dialog.querySelector('.runner-message'),buttons=dialog.querySelector('.runner-buttons');
  const pad=dialog.querySelector('.runner-touch');
  const readout=dialog.querySelector('.runner-progress'),attemptLabel=dialog.querySelector('.runner-attempt');
- setGdText(readout,endless?'0:00':'0%');
+ setGdText(attemptLabel,'Ready');setGdText(readout,endless?'0:00':'0%');
  const viewport=dialog.querySelector('.runner-frame');
+ const exitLevel=arcadeExitSound(dialog,sound);
  const resultPanel=mountArcadeResult(viewport),limboBackdrop=limbo?mountLimboBackdrop(viewport):null;
  const courseHeight=course.height??HEIGHT;
  let viewWidth=WIDTH,viewHeight=courseHeight,hitboxes=false;
@@ -53,6 +54,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const particles=[];
  let s=newAttempt(course),phase='ready',frame=0,last=0,carry=0,attempt=0,closed=false,lastPercent=-1,highWater=0,practice=false;
  let deathAt=-Infinity,clearAt=-Infinity;
+ const waveHistory=[];
+ let pendingWaveCrash=false,lastInputAt=0;
  let launch=0,ticks=0,trace=[],traceStart=0,token=null,keyFinale,finalSave;
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0;
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
@@ -133,7 +136,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  function collectCheckpoint(){
   if(!endless||!token||ticks*STEP+1e-7<nextCheckpoint)return;
-  nextCheckpoint+=interval;
+  nextCheckpoint+=interval;waveHistory.length=0;
   const run=token,snapshot=proof();
   Promise.resolve(onCheckpoint?.(run,snapshot)).then(result=>{
    if(token!==run||closed)return;
@@ -185,7 +188,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   }
   if(won||died){
    const endedAttempt=s,outcome=phase;
-   sound.playGameReady(won?'gdComplete':'gdDeath',{level:won ? .80 : .76},()=>!closed&&phase===outcome&&s===endedAttempt);
+   sound.playGameReady(won?'gdComplete':'gdDeath',{level:won ? .80 : .76,recordedOnly:true},()=>!closed&&phase===outcome&&s===endedAttempt);
   }
   if(endless){
    setGdText(readout,clock(ticks*STEP));
@@ -201,11 +204,11 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    setGdText(readout,n+'%');finalSave=persist(n,key);
    const retryHint=breakwater?'Hit '+(s.contact==='ramp'?'a ramp.':s.contact==='saw'?'a saw.':'the '+s.contact+'.'):
     wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'Try again.';
-   message.textContent=(practice?'Practice':'Attempt '+attempt)+' · '+n+'%. '+retryHint;
+   message.textContent=retryHint;
   }
-  action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice),'retry').focus({preventScroll:true});
+  action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice),'retry');
   if(course.finale)action(practice?'Start full level':'Practice finale',()=>start(!practice));
-  action('Back to levels',()=>dialog.close());
+  action('Back to levels',exitLevel);resultPanel.controls(buttons);
   const animateResults=now=>particles.length||now-deathAt<arcadeDeathDuration*1000||now-clearAt<arcadeClearDuration*1000;
   let at=performance.now();
   function settle(now){
@@ -226,34 +229,38 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(tip?.[0]===x&&tip[1]===y)return;
   s.trace.push([x,y]);if(s.trace.length>(reduced?5:23))s.trace.shift();
  }
- function tick(now){
-  if(phase!=='running'||closed)return;
-  const frameTime=last?Math.max(0,(now-last)/1000):0;
-  const elapsed=Math.min(course.musicSync?.25:.075,frameTime);
+ function advanceTo(now,deferImpact=false){
+  if(phase!=='running'||closed||pendingWaveCrash||now<=last)return;
+  const frameTime=(now-last)/1000;
+  // A stalled tab did not show those frames. Never fly a quarter second on
+  // its last known button state in one paint.
+  const elapsed=frameTime>.075?1/30:frameTime;
   last=now;
   if(course.musicSync&&frameTime>elapsed)music?.start({seek:s.time+carry+elapsed});
   if(launch){
    launch=Math.max(0,launch-elapsed);
    if(!launch){
-    attemptLabel.textContent=practice?'FINALE PRACTICE':'ATTEMPT '+attempt;
+    setGdText(attemptLabel,practice?'Finale practice':'Attempt '+attempt);
     message.textContent=instruction+orbHint;
    }
-   frame=requestAnimationFrame(tick);return;
+   return;
   }
   carry+=elapsed;
   while(carry>=STEP&&phase==='running'){
+   if(course.mode==='wave'){
+    const {x,y,time,vy,angle,passed,held,mini,radius,contact,event}=s;
+    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,radius,contact,event}});
+    if(waveHistory.length>55)waveHistory.shift();
+   }
    const {passed,x,y}=s,status=breakwater?stepBreakwaterWave(s,STEP):advanceRunner(s,course,remix,STEP);
    ticks++;carry-=STEP;stepParticles(STEP);
-   if(s.passed!==passed){
-    if(course.mode!=='cube')burst(s.x-10,s.y,5,avatar.color);
-    sound.play('select',{rate:1+s.passed*.027,level:.29});
-   }
+   if(s.passed!==passed&&course.mode!=='cube')burst(s.x-10,s.y,5,avatar.color);
    if(s.event==='orb'){
-    burst(s.lastOrb.x,s.lastOrb.y,15,'#ff9ed8');sound.playGame('orb',{rate:1.05+.18*s.orbs.size,level:.55});
+    burst(s.lastOrb.x,s.lastOrb.y,15,'#ff9ed8');
    }else if(s.event==='jump'){
-    burst(s.x,s.y+9,6,avatar.color);sound.playGame('jump',{rate:1.17,level:.57});
+    burst(s.x,s.y+9,6,avatar.color);
    }else if(s.event==='mini'||s.event==='flip'){
-    burst(s.x,s.y,21,'#ffa0fc');sound.playGame('portal',{level:.69});
+    burst(s.x,s.y,21,'#ffa0fc');
    }
    if(course.mode==='wave'){
     if(!s.trace.length)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
@@ -261,18 +268,28 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    }else if(Math.floor(s.time*64)!==Math.floor((s.time-STEP)*64)){
     if(course.mode==='ship')noteTrail(...shipTrailPoint(s));else noteTrail(s.x,s.y);
    }
-   if(status==='crash'){finish(false);return}
+   if(status==='crash'){
+    if(deferImpact&&course.mode==='wave')pendingWaveCrash=true;else finish(false);
+    return;
+   }
    if(status==='clear'){onClear();return}
    collectCheckpoint();
   }
-  draw(now);const progress=endless?endlessProgress():displayed()+'%';
+ }
+ function tick(now){
+  if(pendingWaveCrash){pendingWaveCrash=false;finish(false);return;}
+  advanceTo(now,true);
+  if(closed||phase!=='running')return;
+  if(!pendingWaveCrash)draw(now);
+  const progress=endless?endlessProgress():displayed()+'%';
   if(progress!==lastPercent){setGdText(readout,progress);lastPercent=progress}
   frame=requestAnimationFrame(tick);
  }
  function running(){
+  waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
   phase='running';pad.hidden=false;buttons.replaceChildren();message.textContent=(launch?'Get ready. ':'')+instruction+orbHint;action('Pause',pause);
   if(course.musicSync)music?.start({seek:s.time});else music?.start();
-  canvas.focus({preventScroll:true});last=course.musicSync?performance.now():0;carry=0;frame=requestAnimationFrame(tick);
+  canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
   if(document.hidden)pause();
  }
  async function start(isPractice=false){
@@ -302,8 +319,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    practice=isPractice;s=newAttempt(course,practice?course.finale:0);resetInput();
    music?.reset();
    if(limbo)keyFinale=openLimboFinale(viewport,session.keySeed,(slot,won)=>finish(won,slot));
-   attempt++;launch=course.musicSync?0:launchTime;attemptLabel.textContent=launch?'GET READY':'ATTEMPT '+attempt;
-   lastPercent=-1;sound.prepareGame();draw();running();
+   attempt++;launch=course.musicSync?0:launchTime;setGdText(attemptLabel,'Attempt '+attempt);resultPanel.attempt();
+   lastPercent=-1;draw();running();
   } catch(error){
    if(closed)return;
    music?.pause();
@@ -312,6 +329,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  function pause(){
   if(phase!=='running')return;
+  if(pendingWaveCrash){pendingWaveCrash=false;finish(false);return;}
   music?.pause();
   phase='paused';pad.hidden=true;resetInput();cancelAnimationFrame(frame);message.textContent='Paused · '+instruction;
   limboBackdrop?.update(s.time,false);
@@ -323,15 +341,33 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(phase==='starting')music?.pause();else pause();
   }
  }
+ function inputAt(time,pressed){
+  const at=Math.max(lastInputAt,time),paintedAt=last;
+  lastInputAt=at;
+  if(course.mode==='wave'&&at<last){
+   const index=waveHistory.findLastIndex(sample=>sample.at<=at);
+   if(index>=0){
+    const saved=waveHistory[index];
+    Object.assign(s,saved.state);ticks=saved.ticks;last=saved.at;carry=0;
+    waveHistory.length=index;pendingWaveCrash=false;
+    while(s.trace.length&&s.trace.at(-1)[0]>=s.x)s.trace.pop();
+    keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
+   }
+  }
+  if(pendingWaveCrash)return;
+  advanceTo(at);
+  if(phase!=='running')return;
+  if(pressed&&course.mode!=='wave')control('press');
+  else if(s.held!==pressed)control('held',pressed);
+  if(course.mode==='wave'){
+   advanceTo(paintedAt,true);
+   if(phase==='running'&&!pendingWaveCrash)draw();
+  }
+ }
  const input=bindRunnerControls({surface:canvas,pad,dialog,isRunning:()=>phase==='running',
-  onPress:()=>{
-   sound.unlock();
-   if(course.mode!=='wave')control('press');
-   else if(!s.held){control('held',true);draw();}
-  },
-  onHeld:held=>{control('held',held);if(course.mode==='wave'&&phase==='running')draw();},onPause:pause});
+  onPress:time=>inputAt(time,true),onHeld:(_,time)=>inputAt(time,false),onPause:pause});
  document.addEventListener('visibilitychange',hidden);
- dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+ dialog.querySelector('[data-close]').onclick=exitLevel;
  const hitboxButton=dialog.querySelector('[data-hitboxes]');
  if(hitboxButton)hitboxButton.onclick=()=>{
   hitboxes=!hitboxes;hitboxButton.setAttribute('aria-pressed',String(hitboxes));
@@ -343,7 +379,6 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   closed=true;resultPanel.reset();
   if(endless)sendEndlessResult();
   keyFinale?.close();limboBackdrop?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop();
-  sound.playGameReady('gdQuit',{level:.65},()=>document.body.dataset.account!=='locked');
   document.removeEventListener('visibilitychange',hidden);dialog.remove();
  },{once:true});
  resize();message.textContent=breakwater?instruction:

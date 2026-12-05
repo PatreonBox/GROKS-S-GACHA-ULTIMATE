@@ -229,3 +229,9 @@
 .demon-gacha[data-demon-banner="pro"] .banner-chest{
  grid-area:1/2;width:100%;height:auto;max-height:290px;
 }
+
+.banner-dialog:has(.banner-odds-body){width:min(96vw,700px);font-family:var(--game-font)}
+.banner-dialog:has(.banner-odds-body) p{font-size:clamp(.95rem,1.3vw,1.08rem);line-height:1.4}
+.banner-dialog .banner-odds{font-size:clamp(.88rem,1.4vw,1.06rem)}
+.banner-dialog .banner-odds-cards{font-size:clamp(.78rem,1.1vw,.94rem)}
+.banner-dialog .banner-odds td{white-space:normal}

@@ -1,4 +1,5 @@
-import {mountArcadeResult} from './arcade-result.js';
+import {watchGameMusic} from './game-music-focus.js';
+import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {setGdText} from './gd-text.js';
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico,setGameAction} from './icons.js';
@@ -26,9 +27,18 @@ const cubeInstructions=[
 const waveInstructions='Hold to climb. Release to dive. Keep the wave clear of the dark floor and ceiling.';
 
 export function createTidalRunClock(){
- let elapsed=0,started=null;
+ let elapsed=0,started=null,lastSample=null;
  const time=now=>elapsed+(started===null?0:Math.max(0,now-started)/1000);
- return {time,resume(now){started??=now;},pause(now){elapsed=time(now);started=null;}};
+ return {
+  time,
+  sample(now){
+   if(lastSample!==null&&started!==null&&now-lastSample>75)started+=now-lastSample-1000/30;
+   lastSample=Math.max(lastSample??now,now);
+   return time(now);
+  },
+  resume(now){if(started===null){started=now;lastSample=now;}},
+  pause(now){elapsed=time(now);started=null;lastSample=null;}
+ };
 }
 
 let recording;
@@ -47,6 +57,25 @@ export function recordTidalHold(run,trace,held,time){
  const value=kind==='wave'?[tickPortion(run,time),held]:held;
  tidalInput(run,kind,value);
  trace.push([run.tick,kind,value]);
+}
+
+// Keep a short runway for delayed hardware input. All fields below are the
+// wave state advanced by one fixed tick; cube and course data stay shared.
+export function tidalFlightHistory(){
+ const samples=[];
+ return {
+  record(run){
+   samples.push({tick:run.tick,y:run.y,distance:run.distance,held:run.held,mini:run.mini,portal:run.portal,turns:run.turns.slice()});
+   if(samples.length>36)samples.shift();
+  },
+  restore(run,tick){
+   const index=samples.findIndex(sample=>sample.tick===tick);
+   if(index<0)return false;
+   Object.assign(run,samples[index],{crashReason:null,impactTime:undefined});
+   samples.length=index;
+   return true;
+  }
+ };
 }
 
 function paintCube(ctx,cube,avatar,icon){
@@ -79,15 +108,19 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  const video=dialog.querySelector('video'),canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:true});
  const output=dialog.querySelector('.runner-message'),readout=dialog.querySelector('.runner-progress'),size=dialog.querySelector('[data-size]');
  const action=dialog.querySelector('[data-tidal-action]'),audio=dialog.querySelector('[data-tidal-audio]');
- const resultPanel=mountArcadeResult(dialog.querySelector('.runner-frame'));
+ const unwatchMusic=watchGameMusic(video);
+ const resultPanel=mountArcadeResult(dialog.querySelector('.runner-frame')),exitLevel=arcadeExitSound(dialog,sound);
+ const actions=action.parentElement;
+ const back=document.createElement('button');back.type='button';setGameAction(back,'Back to levels');back.onclick=exitLevel;back.hidden=true;actions.append(back);
  const pad=dialog.querySelector('.runner-touch');
  const touch=matchMedia('(pointer:coarse)');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const icon=arcadeCubePortrait(avatar),sprite=createTidalWaveSprite(avatar),waveStyle={skin:avatar,scale:1};
  let phase='buffering',run=newTidalWave(),trace=[],trail=[],token,frame=null,recordingUrl;
- let primingAudio=false,quiet=false,closed=false,held=false;
+ let primingAudio=false,quiet=false,closed=false,held=false,announceAttempt=false;
  let burstAt=-Infinity,lastPaintedTime=0,lastInputTime=0,nextSync=0;
- let playClock=createTidalRunClock();
+ let playClock=createTidalRunClock(),pendingImpact=false;
+ let history=tidalFlightHistory();
  const trailPoint=(x,y)=>keepWavePoint(trail,x,y,tidalX);
  function syncAudio(){
   video.muted=quiet||!sound.enabled;
@@ -112,7 +145,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   }else if(run.form==='cube'||run.form==='transition'&&run.cube.x>=tidalPortalApproachX)paintCube(ctx,run.cube,avatar,icon);
   const formLabel=run.form==='cube'?'CUBE':run.form==='transition'?'GET READY':run.mini?'MINI WAVE':'WAVE';
   const percentLabel=(phase==='clear'?100:Math.min(99,Math.floor(time/tidalLength*100)))+'%';
-  if(size.textContent!==formLabel)size.textContent=formLabel;
+  setGdText(size,formLabel);
   setGdText(readout,percentLabel);
  }
  function updateControls(){
@@ -126,18 +159,18 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   return cubeInstructions[run.cube.nextOrb];
  }
  function show(next,message){
-  phase=next;output.textContent=message;
+  phase=next;output.textContent=message;back.hidden=next!=='crash'&&next!=='clear';
   action.hidden=next==='running';
   updateControls();
   action.disabled=next==='loading'||next==='buffering';
   if(action.disabled)setGameAction(action,'Loading…');
   else if(next==='ready'||next==='paused')setGameAction(action,next==='paused'?'Resume':'Start','gamePlay');
-  else setGameAction(action,'Retry','retry');
+  else setGameAction(action,next==='clear'?'Replay level':'Retry','retry');
   paint(performance.now(),Math.max(lastPaintedTime,run.tick*tidalStep));
  }
  function finish(result){
   if(phase!=='running')return;
-  playClock.pause(performance.now());
+  pendingImpact=false;playClock.pause(performance.now());
   video.pause();stopFrame();
   const impact=run.impactTime??run.tick*tidalStep;
   if(result==='crash'&&Math.floor(video.currentTime*tidalVideoFps)!==Math.floor(impact*tidalVideoFps))video.currentTime=impact;
@@ -152,9 +185,9 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   }
   if(result==='clear')resultPanel.clear();
   show(result,result==='clear'?'Tidal Wave cleared!':message);
-  sound.playGameReady?.(result==='clear'?'gdComplete':'gdDeath',{level:result==='clear' ? .80 : .76},()=>!closed&&phase===result&&token===attempt);
+  sound.playGameReady?.(result==='clear'?'gdComplete':'gdDeath',{level:result==='clear' ? .80 : .76,recordedOnly:true},()=>!closed&&phase===result&&token===attempt);
   scheduleFrame();
-  action.focus({preventScroll:true});
+  resultPanel.controls(actions);
   onResult(attempt,{ticks:run.tick,trace:trace.slice()}).then(receipt=>{
    if(closed||token!==attempt||!receipt)return;
    if(receipt.newBest)resultPanel.best(receipt.percent+'%');
@@ -165,13 +198,13 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    if(prizes.length)output.textContent='Tidal Wave cleared! '+prizes.join(' · ');
   }).catch(()=>{if(!closed&&token===attempt)output.textContent+=' Your record could not be saved.'});
  }
- function advance(target){
+ function advance(target,deferImpact=false){
   while(phase==='running'&&run.tick<target){
    const form=run.form,orb=run.cube.nextOrb,missed=run.cube.missedOrb;
+   if(form==='wave')history.record(run);
    const status=stepTidalWave(run,trailPoint);
    if(run.cube.nextOrb!==orb){
     output.textContent=instructions();
-    if(!video.muted)sound.playGame?.('orb',{level:.55});
    }
    if(run.cube.missedOrb!==missed)output.textContent=instructions();
    if(run.form!==form){
@@ -179,9 +212,9 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
     output.textContent=instructions();
     if(run.form==='wave'){
      trailPoint(run.distance,run.y);
-     if(!video.muted)sound.playGame?.('portal',{level:.55});
     }
    }
+   if(status==='crash'&&form==='wave'&&deferImpact){pendingImpact=true;return;}
    if(status)finish(status);
   }
  }
@@ -212,28 +245,41 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    return;
   }
   if(phase!=='running')return;
-  const time=Math.max(lastInputTime,playClock.time(now)),target=ticksAt(time);
-  if(target>run.tick)advance(target);
+  if(pendingImpact){finish('crash');return;}
+  const time=Math.max(lastInputTime,playClock.sample(now)),target=ticksAt(time);
+  if(target>run.tick)advance(target,true);
   if(phase==='running'){
    syncRecording(time);
-   paint(now,time);
+   if(!pendingImpact)paint(now,time);
   }
   scheduleFrame();
  }
  function changeHeld(next,eventTime){
   if(phase!=='running'||next===held)return;
   const now=performance.now();
-  const when=Math.max(lastInputTime,lastPaintedTime,playClock.time(eventTime>0?Math.min(eventTime,now):now));
+  const when=Math.max(lastInputTime,playClock.sample(eventTime>0?Math.min(eventTime,now):now));
   const target=ticksAt(when);
+  // A browser can deliver pointerup after painting its timestamp. Rebuild the
+  // unfinished flight from that tick instead of prolonging the old hold.
+  if(target<run.tick&&run.form==='wave'){
+   if(history.restore(run,target)){
+    pendingImpact=false;
+    while(trail.length&&trail.at(-1)[0]>=run.distance)trail.pop();
+    trailPoint(run.distance,run.y);
+   }
+  }
+  if(pendingImpact){finish('crash');return;}
   if(target>run.tick)advance(target);
   if(phase!=='running')return;
   lastInputTime=when;
   held=next;
   recordTidalHold(run,trace,next,when);
+  paint(now,Math.max(when,run.tick*tidalStep));
  }
  function pause(){
   if(phase!=='running')return;
-  const now=performance.now(),time=playClock.time(now);
+  if(pendingImpact){finish('crash');return;}
+  const now=performance.now(),time=playClock.sample(now);
   changeHeld(false,now);advance(ticksAt(time));
   if(phase!=='running')return;
   playClock.pause(now);paint(now,time);
@@ -246,7 +292,9 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    if(closed||phase!=='loading')return;
    if(document.hidden){video.pause();show('paused','Paused.');return;}
    playClock.resume(performance.now());nextSync=0;
-   show('running',instructions());canvas.focus({preventScroll:true});scheduleFrame();
+   show('running',instructions());
+   if(announceAttempt){announceAttempt=false;resultPanel.attempt();}
+   canvas.focus({preventScroll:true});scheduleFrame();
   }).catch(()=>{
    if(!closed&&phase==='loading')show('paused','Press Resume to play the recording.');
   });
@@ -260,12 +308,11 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   size.removeAttribute('data-crashed');
   if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
-  sound.prepareGame?.();
   sound.prepareGame?.('gdDeath');
   sound.prepareGame?.('gdComplete');
   stopFrame();input.reset();
   playClock=createTidalRunClock();
-  run=newTidalWave();trace=[];trail=[];token=undefined;burstAt=-Infinity;held=false;
+  run=newTidalWave();trace=[];trail=[];history=tidalFlightHistory();pendingImpact=false;token=undefined;burstAt=-Infinity;held=false;
   lastPaintedTime=0;lastInputTime=0;
   show('loading','Preparing the recorded flight…');
   if(video.error)video.load();
@@ -279,7 +326,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   try{
    const [session]=await Promise.all([onStart(tidalVideoMode),priming]);
    if(closed||phase!=='loading')return;
-   token=session.token;
+   token=session.token;announceAttempt=true;
    if(document.hidden)show('paused','Paused.');else play();
   }catch(error){
    if(!closed&&phase==='loading'){
@@ -307,15 +354,14 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  video.addEventListener('error',()=>{if(!closed){video.pause();stopFrame();show('error','The recording could not load. Try again.')}});
  audio.onclick=()=>{quiet=!quiet;syncAudio();if(phase==='running')canvas.focus({preventScroll:true});};
  action.onclick=start;
- dialog.querySelector('[data-tidal-close]').onclick=()=>dialog.close();
+ dialog.querySelector('[data-tidal-close]').onclick=exitLevel;
  dialog.addEventListener('close',()=>{
   closed=true;resultPanel.reset();stopFrame();input.dispose();
-  unwatchVolume();document.removeEventListener('gdlb-game-sound',syncAudio);
+  unwatchMusic();unwatchVolume();document.removeEventListener('gdlb-game-sound',syncAudio);
   document.removeEventListener('visibilitychange',visibilityChanged);
   video.pause();video.removeAttribute('src');video.load();dialog.remove();
   if(recordingUrl)URL.revokeObjectURL(recordingUrl);
   sound.stop();
-  sound.playGameReady('gdQuit',{level:.65},()=>document.body.dataset.account!=='locked');
  },{once:true});
  const unwatchVolume=onAudioLevels(syncAudio);
  document.addEventListener('gdlb-game-sound',syncAudio);

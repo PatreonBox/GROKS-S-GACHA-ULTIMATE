@@ -1,4 +1,5 @@
-import {bindTurntable,cardFace,cardBackMark} from './pack-model.js';
+import {bindTurntable} from './pack-model.js';
+import {cardFace,cardBackMark,cardStockEdges} from './card-print.js';
 import {finishLabels} from './card-finishes.js';
 import {impossibleCover} from './impossible-cards.js';
 import {moveArt} from './combat-arts.js';
@@ -7,7 +8,7 @@ import {ico} from './icons.js';
 import {buildingSpecs,campfireKind,forgePlan,gemMine,houseStars,kingdomDaylight} from './kingdom-rules.js';
 import {spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
-import {cardStatIcon} from './card-frame.js';
+import {cardStatIcon,cardStats} from './card-frame.js';
 import {serialBadge} from './card-serials.js';
 
 const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
@@ -25,11 +26,15 @@ export function showBestCard(root,card,localCover){
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
  const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];
  root.innerHTML='<section class="profile-best-card" aria-label="Best card showcase" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
-  '<div class="profile-card-viewport"><div class="profile-card-figure package-float" aria-hidden="true">'+
-  '<div class="profile-card-face"><span>'+rarityBadge(rarity)+'<b class="profile-card-finish">'+mark+finish+'</b></span><div class="profile-card-art"><img src="'+face+'" alt="">'+
-  '<img class="profile-card-cover" src="'+escape(image)+'" alt=""></div><small>'+escape(card.difficulty)+(rank?' · #'+number.format(rank):'')+
-  '</small><strong>'+escape(card.title)+'</strong><span>Level '+card.level+'</span></div>'+
-  '<div class="profile-card-back gd-card-back">'+cardBackMark(card.difficulty)+'</div></div>'+
+  '<div class="profile-card-viewport"><div class="profile-card-figure package-float card-stock" aria-hidden="true">'+cardStockEdges+
+  '<div class="profile-card-face game-card"><span class="game-card-type"><img src="'+face+'" alt=""><span>'+escape(card.difficulty)+'</span></span>'+
+  '<div class="profile-card-art game-card-art"><img src="'+face+'" alt=""><img class="profile-card-cover" src="'+escape(image)+'" alt="">'+
+  (rank?'<span class="game-card-rank">#'+number.format(rank)+'</span>':'')+'</div>'+
+  '<div class="game-card-copy"><strong class="game-card-name">'+escape(card.title)+'</strong>'+
+  (card.creator?'<small class="game-card-byline">by '+escape(card.creator)+'</small>':'')+
+  (mode!=='standard'?'<b class="profile-card-finish">'+mark+finish+'</b>':'')+
+  '<span class="game-card-meta">'+rarityBadge(rarity)+'<small class="game-card-level">Lv '+card.level+'</small></span>'+cardStats(card)+'</div></div>'+
+  '<div class="profile-card-back gd-card-back">'+cardBackMark(card,rarity,rank)+'</div></div>'+
   '<div class="turn-handle" tabindex="0" role="group"></div><div class="turn-tools"><span>Drag to rotate</span>'+
   '<button type="button" data-reset-view>Reset view</button></div></div>'+
   '<div class="profile-card-details">'+rarityBadge(rarity)+'<h3>'+escape(card.title)+'</h3>'+serialBadge(card.serials)+'<p>'+escape(card.creator?card.creator+' · ':'')+

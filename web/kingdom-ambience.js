@@ -1,7 +1,8 @@
+import {watchGameMusic} from './game-music-focus.js';
 import {kingdomAmbienceEnabled,musicVolume,onAudioLevels} from './audio-levels.js';
 export function kingdomAmbience(sound,canvas){
  let night=false,opened=false,current,frame=0,tracks;
- const gains=new Map();
+ const gains=new Map(),musicWatchers=[];
  function applyVolumes(){tracks?.forEach(track=>{track.volume=musicVolume(gains.get(track)||0);});}
  const unwatchVolume=onAudioLevels(()=>{applyVolumes();update(night);});
  const listeners=new AbortController(),{signal}=listeners;
@@ -14,6 +15,7 @@ export function kingdomAmbience(sound,canvas){
   if(!kingdomAmbienceEnabled()||!sound.enabled||!opened||document.hidden){stop();return;}
   tracks??=['day','night'].map(name=>{
    const audio=new Audio('/assets/audio/kingdom-'+name+'.mp3');
+   musicWatchers.push(watchGameMusic(audio));
    audio.loop=true;audio.preload='none';audio.volume=0;
    return audio;
   });
@@ -39,5 +41,5 @@ export function kingdomAmbience(sound,canvas){
  document.addEventListener('keydown',unlock,{signal});
  document.addEventListener('gdlb-game-sound',()=>update(night),{signal});
  document.addEventListener('visibilitychange',()=>update(night),{signal});
- return {setNight(next){night=next;update(night);},dispose(){unwatchVolume();listeners.abort();stop();tracks?.forEach(track=>{track.removeAttribute('src');track.load();});}};
+ return {setNight(next){night=next;update(night);},dispose(){unwatchVolume();listeners.abort();stop();musicWatchers.forEach(release=>release());tracks?.forEach(track=>{track.removeAttribute('src');track.load();});}};
 }

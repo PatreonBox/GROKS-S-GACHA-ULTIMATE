@@ -8,7 +8,6 @@ const activeViews=new WeakMap();
 export function arenaWorldView(field){return activeViews.get(field)}
 const identity=()=>new DOMMatrixReadOnly();
 const matrix=css=>css==='none'?identity():new DOMMatrixReadOnly(css);
-const cardLogo='/assets/player-cube.png';
 
 function localBox(element,ancestor){
  let x=0,y=0;
@@ -17,7 +16,7 @@ function localBox(element,ancestor){
  return {x,y,w,h};
 }
 
-function stadiumCard(g,renderer,slot,logo){
+function stadiumCard(g,renderer,slot){
  const {body,button,team:side,w,h,x,y}=slot;
  const css=getComputedStyle(body),m=matrix(css.transform),opacity=Number(css.opacity);
  const dark=button.classList.contains('down')?.63:opacity<.9?.66:1;
@@ -40,12 +39,6 @@ function stadiumCard(g,renderer,slot,logo){
   g.surface([back[i],back[j],front[j],front[i]],i===2||i===4?tint:cardBase,{light:(picked?.88:.75)*dark});
   if(picked||i%2===0)g.beam(front[i],front[j],picked?1.8:1.15,tint,{light:picked?1:.72});
  }
- const stamp=Math.min(w*.25,h*.27,39);
- g.picture(renderer.imageTexture(logo),[
-  point(-stamp,-stamp,-depth-.21),point(stamp,-stamp,-depth-.21),
-  point(stamp,stamp,-depth-.21),point(-stamp,stamp,-depth-.21)
- ],[.76,.84,1,.77*dark]);
-
  const portrait=button.querySelector('img.unit-cover.ready'),texture=renderer.imageTexture(portrait);
  const box=texture&&localBox(portrait,body);
  button.classList.toggle('gpu-portrait',!!(box?.w&&box.h));
@@ -68,7 +61,6 @@ export function createArenaViewport(){
  if(!renderer)return null;
  const canvas=renderer.canvas;
  const deck=createGeometry(),cards=createGeometry(),effects=createGeometry();
- const logo=new Image();logo.src=cardLogo;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let field=null,world=null,frame=0,observer=null,visual=null,previous='',lastFrame=-Infinity,lastDeck=-Infinity,slots=[],gateY,measure=true,tint='#76e8dc';
 
@@ -127,7 +119,7 @@ export function createArenaViewport(){
   }
   // Body transforms come from the same animated elements that handle keyboard and pointer input.
   if(dimensionsChanged||animating||now-lastFrame>=85){
-   cards.reset();for(const slot of slots)stadiumCard(cards,renderer,slot,logo);
+   cards.reset();for(const slot of slots)stadiumCard(cards,renderer,slot);
   }
   effects.reset();
   if(visual&&visual(now,effects,renderer,rot)===false)visual=null;

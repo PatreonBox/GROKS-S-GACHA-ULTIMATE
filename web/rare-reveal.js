@@ -1,6 +1,7 @@
 import {ico} from './icons.js';
 import {rareLevelTrack} from './rare-level-tracks.js';
-import {cardBackMark} from './pack-model.js';
+import {cardBackMark,cardStockEdges} from './card-print.js';
+import {cardRarity} from './card-rarity.js';
 import {rareTiers,revealTier} from './rare-reveal-tiers.js';
 
 export {rareTiers,revealTier};
@@ -67,8 +68,9 @@ function matchOpeningCard(dialog,source){
  }
 }
 
-export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal,protectedReveal=false}){
+export function playRareReveal({tier,levelId,difficulty,rank,finish,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal,protectedReveal=false}){
  const effect=rareTiers.indexOf(tier),reduce=reducedMotion()||!Element.prototype.animate;
+ const print={id:levelId,difficulty,rank},rarity=cardRarity(print,rank);
  const track=rareLevelTrack(levelId),src=track?.src,bed=bedSource(tier);
  const dialog=document.createElement('dialog'),prior=document.activeElement;
  dialog.className='rare-reveal';dialog.toggleAttribute('data-protected',protectedReveal);dialog.dataset.effect=tier.effect;
@@ -79,8 +81,8 @@ export function playRareReveal({tier,levelId,difficulty,finish,cardHTML,source,t
   '<div class="rare-environment" aria-hidden="true"></div><canvas aria-hidden="true"></canvas>'+
   '<div class="rare-impact" aria-hidden="true"></div>'+
   '<div class="rare-head" aria-hidden="true"><strong>'+odds+'</strong><small>'+oddsLabel+' · per card</small></div>'+
-  '<div class="rare-stage" aria-hidden="true" inert><div class="rare-float"><div class="rare-deck">'+
-  '<div class="rare-back gd-card-back">'+cardBackMark(difficulty)+'</div>'+
+  '<div class="rare-stage" aria-hidden="true" inert><div class="rare-float"><div class="rare-deck card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
+  '<div class="rare-back gd-card-back">'+cardBackMark(print,rarity,rank)+'</div>'+
   '<div class="rare-front"'+(source?.classList.contains('chest-card')?' data-chest-layout':'')+'>'+cardHTML+'</div></div></div></div>'+
   '<p class="rare-live" role="status" aria-live="polite"></p><div class="rare-footer">'+
   (track?'<div class="rare-track-credit"><a class="rare-track" target="_blank" rel="noopener noreferrer">'+

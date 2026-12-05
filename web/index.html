@@ -11,8 +11,18 @@
  <span class="xp-gain" role="status" hidden></span>
  </div><button id="gameTransfer" class="outline" type="button" hidden>Transfer old browser save</button><span id="gameSaveNotice" role="status"></span><div class="game-quick-tools">
  <button class="iconbtn" id="gameSound" aria-label="Game audio" title="Game audio" type="button"><i data-icon="volume"></i></button>
+ <button class="iconbtn" id="gameMusic" type="button" aria-label="Background music" title="Background music" aria-haspopup="dialog" aria-controls="musicLibrary"><i data-icon="musicOn"></i></button>
  <button class="iconbtn notification-bell" id="notificationBell" type="button" popovertarget="gameNotifications" aria-label="Notifications" aria-expanded="false" hidden><i data-icon="bell"></i><span id="notificationUnread" class="notice-count" hidden></span></button>
 </div></div>
+<dialog id="musicLibrary" aria-labelledby="musicTitle">
+ <div class="gd-reward-box music-panel">
+  <div class="music-heading"><h2 id="musicTitle" data-gd-title>Background music</h2><button type="button" class="iconbtn" aria-label="Close background music" data-music-close><i data-icon="x"></i></button></div>
+  <div class="music-picker"><label for="localTrack">Playlist</label><select id="localTrack" disabled><option>Choose your audio files</option></select></div>
+  <div class="music-library-actions"><button type="button" data-music-import class="outline">Import audio</button><input data-music-files type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus" hidden><button type="button" data-music-remove class="outline" disabled>Remove track</button></div>
+  <div class="music-playback"><button type="button" data-music-play class="gd-sprite-button" disabled>Play</button><button type="button" data-music-next class="outline" disabled>Next track</button><label><input type="checkbox" data-music-loop>Loop playlist</label></div>
+  <p role="status" data-music-status>Import MP3s or other audio files from this device.</p>
+ </div>
+</dialog>
 <section class="account-gate" id="accountGate" aria-labelledby="gameGateTitle">
  <div class="account-world" aria-hidden="true">
   <div class="account-portal"></div>

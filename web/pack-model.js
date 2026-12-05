@@ -1,15 +1,8 @@
+import {cardFace} from './card-print.js';
 import {gdText} from './gd-text.js';
 
 export const packArt=pack=>'/assets/packs/'+pack.id+'.png';
-export function cardFace(category){
- const file=category.endsWith(' Demon')?'demon-'+category.split(' ')[0]:category;
- return '/assets/faces/'+file.toLowerCase()+'.webp';
-}
-export function cardBackMark(category){
- return '<span class="gd-card-back-mark" aria-hidden="true">'+
-  '<img class="gd-card-back-face" src="'+cardFace(category||'Auto')+'" alt="">'+
-  '<b class="gd-card-back-brand">'+gdText('GD Kingdom')+'</b></span>';
-}
+export {cardFace,cardBackMark} from './card-print.js';
 
 const haloEdges=Array.from({length:16},(_,index)=>{
  const angle=index*22.5;
@@ -18,17 +11,19 @@ const haloEdges=Array.from({length:16},(_,index)=>{
  return '<i class="halo-edge" style="--facet:'+angle+'deg;--gold:hsl(38 86% '+light+'%)"></i>';
 }).join('');
 const halo='<span class="pack-halo"><span class="halo-wheel"><i class="halo-face halo-top"></i><i class="halo-face halo-under"></i>'+haloEdges+'</span></span>';
-export function wrapper(pack,numberOfCards=5,category='Auto'){
+export function wrapper(pack,numberOfCards=5,category='Auto',tearable=false){
  const emblem=packArt(pack);
  const finish=pack.id==='mythic'?'<span class="ruby-spectrum"></span>':'';
  return '<span aria-hidden="true" class="foil-pack model-'+pack.id+'" style="--foil:'+pack.color+';--ink:'+pack.dark+'">'+
   '<span class="foil-side side-left"></span><span class="foil-side side-right"></span><span class="foil-end end-top"></span><span class="foil-end end-bottom"></span>'+
-  '<span class="foil-back"><i class="back-fold"></i><span class="back-brand">GD KINGDOM</span><span class="back-emblem"><img src="'+emblem+'" alt=""></span><b>'+pack.name+'</b><span class="back-rule"></span><span class="back-bars"></span></span>'+
+  '<span class="foil-back"><i class="back-fold"></i><span class="back-brand">'+gdText('GD Kingdom')+'</span><span class="back-emblem"><img src="'+emblem+'" alt=""></span><b>'+gdText(pack.name)+'</b><span class="back-rule"></span><span class="back-bars"></span></span>'+
   (pack.id==='godly'?halo:'')+
-  '<span class="foil-front"><span class="foil-base">'+finish+'<span class="foil-brand">GD KINGDOM</span>'+
+  '<span class="foil-front">'+(tearable?'<span class="pack-inner-cards"><i></i><i></i><b>'+gdText('GD Kingdom')+'</b></span>':'')+
+  '<span class="foil-base">'+finish+'<span class="foil-brand">'+gdText('GD Kingdom')+'</span>'+
   '<span class="foil-graphic"><span class="foil-window"></span><span class="foil-ring"></span><img class="foil-emblem" src="'+cardFace(category)+'" alt=""></span>'+
-  '<span class="foil-labels"><b class="foil-title">'+pack.name+'</b><small class="foil-count">'+numberOfCards+' Cards</small></span>'+
-  '<span class="foil-bottom"></span></span><span class="foil-seal"></span></span></span>';
+  '<span class="foil-labels"><b class="foil-title">'+gdText(pack.name)+'</b><small class="foil-count">'+gdText(numberOfCards+' Cards')+'</small></span>'+
+  '<span class="foil-bottom"></span></span><span class="foil-seal"></span>'+
+  (tearable?'<span class="foil-seal foil-peel"></span>':'')+'</span></span>';
 }
 
 // The pack has a printable back and four folded edges, so a full turn stays visible.

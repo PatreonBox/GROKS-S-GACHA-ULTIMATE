@@ -68,7 +68,6 @@
  content:"";position:absolute;inset:9% 0 14%;pointer-events:none;transform:rotate(-24deg) scale(1.13);
  background:radial-gradient(ellipse 48% 37% at 50% 50%,#020108 37%,#1f0d3f 48%,#c887ffdd 52%,#7754d3ac 60%,#28155980 75%,transparent 94%);
 }
-.profile-best-card[data-finish="antimatter"] .profile-card-back>*{position:relative}
 .profile-best-card[data-finish="antimatter"] .profile-card-finish,.trade-card[data-finish="antimatter"] .trade-card-kind b{
  color:#f1d5ff;border:1px solid #8d70ba;background:linear-gradient(110deg,#231844,#110d24 58%,#263762);
 }

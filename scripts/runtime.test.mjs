@@ -30,7 +30,7 @@ import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
-import {createTidalRunClock,recordTidalHold} from '../web/tidal-video-runner.js';
+import {createTidalRunClock,recordTidalHold,tidalFlightHistory} from '../web/tidal-video-runner.js';
 import {replayTidalVideo} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
@@ -145,6 +145,33 @@ test('Tidal Wave input uses the original event time and the flight clock exclude
  assert.equal(clock.time(4500),.7);
 });
 
+test('A late mouse release turns at its original Tidal Wave tick, even after a predicted ceiling hit',()=>{
+ const history=tidalFlightHistory(),run=newTidalWave(),onTime=newTidalWave();
+ for(const wave of [run,onTime])Object.assign(wave,{form:'wave',tick:702,held:true,y:tidalShoreY(702,true)+48});
+ const turnTime=(run.tick+1.4)*tidalStep;
+ let status;
+ for(let i=0;i<10&&!status;i++){
+  history.record(run);
+  status=stepTidalWave(run);
+ }
+ assert.equal(status,'crash');assert.equal(run.crashReason,'ceiling');
+ const paintedTick=run.tick,releasedTick=Math.floor(turnTime/tidalStep);
+ assert.ok(paintedTick>releasedTick);
+ while(onTime.tick<releasedTick)assert.equal(stepTidalWave(onTime),null);
+ assert.ok(history.restore(run,releasedTick));
+ for(const wave of [run,onTime]){
+  recordTidalHold(wave,[],false,turnTime);
+  while(wave.tick<paintedTick+1)assert.equal(stepTidalWave(wave),null);
+ }
+ assert.equal(run.held,false);assert.equal(run.y,onTime.y);assert.equal(run.distance,onTime.distance);
+ assert.equal(run.crashReason,null);
+ const clock=createTidalRunClock();clock.resume(1000);
+ assert.equal(clock.sample(1016),.016);
+ const afterStall=clock.sample(1216)-.016;
+ assert.ok(afterStall>0&&afterStall<=1/30+1e-9);
+ assert.ok(clock.sample(1416)>.016+afterStall);
+});
+
 test('A same-tick Tidal Wave tap flies up and then down, with a continuous trail at both turns',()=>{
  for(const mini of [false,true]){
   const run=newTidalWave(),trace=[];
@@ -218,6 +245,21 @@ test('Wave controls work from the HUD and release only after every held input en
  assert.deepEqual(actions,['press','press','press',false]);
  event(pad,'pointerdown',{button:0,pointerId:3});
  event(keyboard,'pointermove',{pointerType:'mouse',pointerId:3,buttons:0});
+ assert.deepEqual(actions.slice(-2),['press',false]);
+
+ // Press and release primary while another mouse button remains held:
+ // Pointer Events only report the first press and last release of the chord.
+ event(pad,'pointerdown',{button:2,pointerId:4,pointerType:'mouse'});
+ event(pad,'mousedown',{button:0,buttons:3});
+ event(keyboard,'mouseup',{button:0,buttons:2});
+ event(pad,'mousedown',{button:0,buttons:3});
+ event(keyboard,'mouseup',{button:0,buttons:2});
+ assert.deepEqual(actions.slice(-4),['press',false,'press',false]);
+ event(pad,'pointermove',{pointerType:'mouse',button:0,buttons:3,pointerId:4});
+ event(keyboard,'pointermove',{pointerType:'mouse',button:0,buttons:2,pointerId:4});
+ assert.deepEqual(actions.slice(-2),['press',false]);
+ event(pad,'pointerdown',{button:0,pointerId:5,pointerType:'mouse'});
+ event(keyboard,'pointerout',{pointerType:'mouse',pointerId:5,relatedTarget:null});
  assert.deepEqual(actions.slice(-2),['press',false]);
 });
 
