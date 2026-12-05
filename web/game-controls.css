@@ -103,12 +103,11 @@ body .battle-mode-link[href]:active { transform: none; }
 body :is(#gameSound, #notificationBell, #openPlayerSettings, #openPlayerProfile, .kingdom-controls button, .room-camera button,
  .army-camera .iconbtn, .mast-tools .iconbtn, .head-tools .wallet-add):where(:not(.sheet-control, :has(> img:only-child:is([src$="/nav-arrow.webp"], [src$="/close.webp"], [src$="/exit.webp"])))) {
  border: 0; box-shadow: none; border-radius: 0;
- background: var(--gd-tool, var(--gd-round-blue)) center / contain no-repeat;
+ background: var(--gd-tool, var(--gd-round-blue)) center / var(--gd-tool-size, contain) no-repeat;
 }
 .kingdom-controls button[aria-pressed="true"], .room-camera button[aria-pressed="true"], #gameSound[aria-pressed="true"] { --gd-tool: var(--gd-round-cyan); }
 #gameSound[aria-pressed="false"] { --gd-tool: var(--gd-round-gray); }
 #notificationBell { --gd-tool: var(--gd-violet); }
-.head-tools .wallet-control .wallet-link { border-radius: 7px; }
 #openPlayerProfile { display: grid; place-items: center; width: 44px; height: 44px; }
 #openPlayerProfile .player-avatar {
  width: 76%; height: 76%; border: 0; border-radius: 50%; background: transparent; color: #fff;
@@ -158,7 +157,7 @@ body :is(header .brand, header .head-tools a, header .head-tools button, nav a, 
  .qty-options button, .layout button, .mine-quantity button, .paging button, .battle-pager button, .trade-pagination button,
  .pvp-pager button, .banner-pull-controls button, .cube-actions button, .army-camera button, .pvp-slot-order button,
  .kingdom-controls button, .room-heading button, [data-visitor-index], [data-change-cube], .profile-showcase-nav button) {
- &:focus-visible { outline: 3px solid #fff592; outline-offset: 2px; }
+ &:focus-visible:where(:not(:has(img[src$="/close.webp"]))) { outline: 3px solid #fff592; outline-offset: 2px; }
  &:not(:disabled, [aria-disabled="true"]) {
   transition: scale 150ms cubic-bezier(.2,.8,.28,1.25), translate 150ms ease-out, filter 110ms ease-out;
   @media (hover: hover) and (pointer: fine) {
@@ -171,7 +170,11 @@ body :is(header .brand, header .head-tools a, header .head-tools button, nav a, 
  }
 }
 
+/* The close sprite already has a white rim. Highlight the sprite when reached by keyboard. */
+button:has(img[src$="/close.webp"]):focus-visible { outline: none; }
+button:focus-visible img[src$="/close.webp"] { filter: brightness(1.22) drop-shadow(0 0 2px #a8eaff); }
 @media (forced-colors: active) {
+ button:has(img[src$="/close.webp"]):focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
  body :is(nav a, nav button, .tier-link, .tab, .outline, .primary, .bt-primary, .guide-primary, #gameGuide,
  .room-inspectors button, .room-camera button, .admin-tabs button, .army-series-tabs button, .qty-options button,
  .demon-controls button, .layout button, .kingdom-plot-stats > :is([role="img"], [data-visitor-index]), .kingdom-controls button,
@@ -183,7 +186,7 @@ body :is(header .brand, header .head-tools a, header .head-tools button, nav a, 
 
 /* The controls exported with a frame use their artwork as the entire button. */
 body :is(#gameGuide, #openPlayerSettings, .mast-tools .arena-help, .audio-channel-toggle,
- .feed-stepper [data-delta="1"], .bookmark.set, .pvp-slot-order [data-remove], .level-claim,
+ .feed-stepper [data-delta], .bookmark.set, .pvp-slot-order [data-remove], .level-claim,
  [data-daily-claim]:has(> img:only-child)),
 body :is(#kingdomRoom, .army-camera, .room-camera, .kingdom-controls) button:has(> img:is([src$="/zoom-in.webp"],[src$="/zoom-out.webp"])) {
  border: 0; border-image: none; border-radius: 0; background: transparent; box-shadow: none; padding: 0;
@@ -304,9 +307,8 @@ body [data-afk-claim][hidden] { display: none; }
 
 body .banner-rotation { width: 36px; height: 36px; border: 0; background: transparent; box-shadow: none; }
 body .banner-rotation img { display: block; width: 100%; height: 100%; object-fit: contain; }
-/* The Menu and plus sprites carry their own rims. Keep the entire hit area live. */
+/* The Menu and view sprites carry their own rims. */
 body .headwrap #mainMenuTab,
-body .head-tools .wallet-add,
 body .filters .layout .sheet-control {
  display: grid; place-items: center; padding: 0; border: 0; background: transparent;
  box-shadow: none; text-shadow: none;
@@ -315,14 +317,10 @@ body .filters .layout .sheet-control {
 body .headwrap #mainMenuTab {
  justify-self: center; align-self: center; width: 44px; height: 44px; min-height: 44px; max-width: 100%;
 }
-#mainMenuTab img, .wallet-add img, #listView img {
+#mainMenuTab img, #listView img {
  display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
 }
 #mainMenuTab:not([aria-current="page"]) img { filter: saturate(.6) brightness(.91); }
-body .head-tools .wallet-add {
- align-self: center; width: 30px; min-width: 26px; height: 36px; min-height: 32px;
-}
-.wallet-control { align-items: center; column-gap: 2px; }
 body .filters .layout { gap: 3px; padding: 0; border: 0; background: transparent; }
 body .filters .layout .sheet-control { width: 36px; height: 38px; border-radius: 50%; }
 body .filters #gridView i {
@@ -332,7 +330,6 @@ body .filters #gridView i {
 body .filters #gridView svg { width: 52%; height: 52%; stroke-width: 2.5; }
 body .layout button[aria-pressed="false"] :is(img,i) { filter: grayscale(.88) brightness(.82); }
 @media (max-width: 680px) {
- body .head-tools .wallet-add { width: 25px; min-width: 23px; }
  body .filters .layout .sheet-control { width: 31px; height: 37px; }
 }
 @media (forced-colors: active) {

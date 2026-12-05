@@ -185,7 +185,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
  }
  function training(){
-  if(!owned.length)return '<section class="bt-panel"><h2>Choose your first trainee</h2><p>Open a pack to take one of its level cards into the training zone.</p><a class="bt-primary" href="#gacha">Open packs</a></section>';
+  if(!owned.length)return '<section class="bt-panel"><h2>Choose your first trainee</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">Open packs</a></section>';
   const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),kit=skillsFor(c.row),t=s.training,cap=s.drillCap;
   const controls='<div class="trainee-picker"><label>Find a card<input data-trainee-search type="search" aria-label="Find a training card" placeholder="Search your levels" value="'+enc(trainQuery)+'"></label><label>Training card<select id="trainee" aria-label="Training card">'+trainingOptions()+'</select></label></div>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
@@ -426,7 +426,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const key=screen===lastScreen&&['stage','remix-id','runner'].find(attr=>previous?.hasAttribute('data-'+attr));
   const anchor=key?{selector:'[data-'+key+'="'+CSS.escape(previous.getAttribute('data-'+key))+'"]',top:previous.getBoundingClientRect().top}:null;
   rememberLobby();
-  const heading=live?'':'<div class="bt-heading"><h1>'+gdText(gym?'Training zone':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1></div>'+
+  const heading=live?'':'<div class="bt-heading"><h1>'+gdText(gym?'Upgrades':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1></div>'+
    battleNavigation(battleView,playerLevel);
   const content=collectionError&&!loaded?'<p>Your squad could not load. <button class="outline" data-retry-collection>'+ico('retry')+' Try again</button></p>':
    !wallet||!loaded?loadingMarkup('Loading your squad…'):gym?training():match?arena(match):lobby();

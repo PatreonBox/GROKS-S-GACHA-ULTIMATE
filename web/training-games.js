@@ -130,7 +130,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    phase='done';best=Math.max(best,run.score);
    label.textContent=compact(run.score)+' cleared · '+compact(run.perfect)+' perfect · '+outcome;
    if(run.score>=2)sound.play('trainWin',{level:.56});
-   button('Run again',start,'retry').focus({preventScroll:true});button('Back to training',()=>dialog.close());render();
+   button('Run again',start,'retry').focus({preventScroll:true});button('Back to Upgrades',()=>dialog.close());render();
   }catch(e){
    if(dialog.open){
     phase='retry-save';label.textContent=e.message;

@@ -208,6 +208,7 @@ dialog.afk-dialog{width:min(560px,94vw);max-height:90dvh;overflow:auto;padding:c
 .afk-dialog::backdrop{background:#080a13cd}
 .afk-head,.afk-summary,.afk-footer,.afk-machines li,.afk-machines span{display:flex;align-items:center;gap:12px}
 .afk-head{align-items:flex-start}.afk-head>img{padding:5px;border-radius:9px}.afk-head>button{margin-inline-start:auto;flex:none}
+.afk-head h2[tabindex="-1"]:focus{outline:none}
 .afk-head h2{margin:0;font:800 clamp(28px,5vw,40px)/1 var(--game-font)}.afk-head p{margin:6px 0 0;color:#c8c2b5}
 .afk-summary{margin:18px 0;justify-content:space-between;border-block:1px solid #ffffff24;padding:14px 0;flex-wrap:wrap}
 .afk-summary small,.afk-machines small{display:block;color:#cec6b5}.afk-summary strong{display:flex;align-items:center;gap:7px;color:#ffda83;font:800 33px/1.15 var(--game-font)}.afk-summary .gd-coin{width:24px;height:24px}.afk-summary b{font-size:20px}

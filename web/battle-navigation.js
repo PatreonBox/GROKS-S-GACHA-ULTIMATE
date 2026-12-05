@@ -8,8 +8,8 @@ const modes={
  campaign:{name:'Campaign',href:'#battle',icon:'crown'},
  pvp:{...features.pvp},
  training:{...features.training,notice:newAreas.training},
- arcade:{...features.arcade,notice:newAreas.remix},
- army:{...features.army,icon:'badgeFormation'}
+ arcade:{...features.arcade,art:'/arcade-art/ship.png',notice:newAreas.remix},
+ army:{...features.army,art:'/assets/ui/kingdom-residents.webp'}
 };
 const otherModes=['campaign','battle','training','arcade','army'];
 

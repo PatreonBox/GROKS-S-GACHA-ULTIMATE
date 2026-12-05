@@ -98,7 +98,7 @@ export const sectionGuides={
   ['Move the camera','Drag the battlefield or use WASD to pan. Use the on-screen buttons to zoom or center the view.'],
   ['Fight in real time','Units move and use their own skills after you start. Pick a trilogy and clear its stages to earn rewards.']
  ]},
- 'training-zone':{title:'Training zone',art:'/assets/ui/training-zone.webp',steps:[
+ 'training-zone':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Feed spare cards','Choose Level up card to feed standard copies. Stronger cards give more XP. Only spare cards keeps one of each by default. Feed all starts with the weakest and stops at the cap. Review any top-15 cards before confirming.'],
   ['Choose a card and drill','Spike Forge raises attack, Saw Slalom trains saws, and Portal Endurance raises durability.'],
   ['Beat your best','Clear obstacles to earn XP and upgrades. Use How to Play inside a drill for its controls and timing.']

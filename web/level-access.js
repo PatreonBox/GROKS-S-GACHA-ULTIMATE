@@ -2,7 +2,7 @@ import {dropAccessName,dropUnlocks} from './drop-access.js';
 
 export const features={
  mine:{level:3,name:'Coin mine',href:'#gacha/mine',icon:'mine',art:'/assets/ui/coin-mine.webp',detail:'Tap for coins and build machines for steady income.'},
- training:{level:3,name:'Training zone',href:'#battle/training',icon:'spark',art:'/assets/ui/training-zone.webp',detail:'Run drills and strengthen your cards.'},
+ training:{level:3,name:'Upgrades',href:'#battle/training',icon:'buildTools',art:'/assets/ui/build-tools.webp',detail:'Run drills and strengthen your cards.'},
  arcade:{level:4,name:'Mini Games',href:'#battle/arcade',icon:'minigames',art:'/assets/ui/mini-games.webp',detail:'Play Normal challenges and earn keys by surviving Endless runs.'},
  merge:{level:5,name:'Merge station',href:'#gacha/merge',icon:'grid',art:'/assets/ui/merge-cards.png',detail:'Fuse duplicate cards and claim gems.'},
  demonSpecial:{level:5,name:'Special Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Choose a level to focus with Demon Keys.'},

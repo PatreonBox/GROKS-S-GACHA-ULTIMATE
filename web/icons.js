@@ -73,7 +73,7 @@ export function ratingLabel(value,platformer=false){
 }
 const uiArt={
  list:'menu-list',bookmark:'saved-folder',copy:'copy-level',slidePlay:'slide-play',slidePause:'slide-pause',
- accountSettings:'account-settings',largeInfo:'info-large',trash:'trash',addCopy:'add-copy',claim:'claim',
+ accountSettings:'account-settings',largeInfo:'info-large',trash:'trash',addCopy:'add-copy',removeCopy:'remove-copy',claim:'claim',
  zoomIn:'zoom-in',zoomOut:'zoom-out',musicOn:'music-on',musicOff:'music-off',audioOn:'audio-on',audioOff:'audio-off',
  settingsCog:'settings-cog',buildings:'building-wall',residents:'kingdom-residents',house:'house-tab',buildTools:'build-tools',
  menu:'menu-list',leaderboard:'level-leaderboard',savedFolder:'saved-folder',bell:'notification-bell',

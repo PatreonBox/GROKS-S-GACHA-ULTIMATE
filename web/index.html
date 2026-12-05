@@ -47,8 +47,8 @@
  <div class="afk-footer"><button type="button" class="outline" data-mine-retry hidden><i data-icon="retry"></i> Retry now</button></div>
 </dialog>
 <dialog id="afkRewards" class="afk-dialog" aria-labelledby="afkTitle">
- <div class="afk-head"><img src="/assets/ui/coin-mine.webp" alt=""><div><h2 data-gd-title id="afkTitle">AFK Rewards</h2><p>Each machine stores up to five hours of coins while you’re away.</p></div>
- <button type="button" class="iconbtn" aria-label="Close AFK rewards" data-afk-close autofocus><i data-icon="x"></i></button></div>
+ <div class="afk-head"><img src="/assets/ui/coin-mine.webp" alt=""><div><h2 data-gd-title id="afkTitle" tabindex="-1" autofocus>AFK Rewards</h2><p>Each machine stores up to five hours of coins while you’re away.</p></div>
+ <button type="button" class="iconbtn" aria-label="Close AFK rewards" data-afk-close><i data-icon="x"></i></button></div>
  <div data-afk-body></div><div class="afk-footer"><span role="status" data-afk-notice></span><button class="primary" type="button" data-afk-claim aria-label="Collect coins" hidden><i data-icon="claim"></i><span>Coins</span></button></div>
 </dialog>
 <a id="dailyRewardsEntry" class="daily-menu-entry" href="#menu/daily-rewards" hidden>
@@ -57,7 +57,7 @@
  <span class="daily-menu-status"><span data-daily-menu-status>View rewards</span><i data-icon="right"></i></span>
 </a>
 <section id="dailyRewards" class="daily-rewards" aria-labelledby="dailyRewardsTitle" hidden>
- <a class="daily-back" href="#menu"><i data-icon="left"></i> Menu</a>
+ <a class="daily-back" href="#menu"><i data-icon="left"></i><span data-gd-title>Menu</span></a>
  <header class="daily-header">
   <img class="daily-emblem" src="/assets/ui/daily-crown.webp" width="327" height="196" alt="">
   <div><h1 id="dailyRewardsTitle" data-gd-title>Daily Rewards</h1><p>Claim one reward per day for seven days.</p></div>
@@ -126,7 +126,7 @@
    <div><dt>Collection power</dt><dd data-player-stat="power">0</dd></div>
   </dl>
   <p class="player-form-status" id="playerStatsStatus" role="status"></p>
-  <div class="profile-sources"><span>GD Kingdom</span><button type="button" class="outline" id="profileSources" aria-haspopup="dialog">Data sources</button></div>
+  <div class="profile-sources"><span>GD Kingdom</span><img class="groks-wordmark" src="/assets/ui/groks-wordmark.webp" width="96" height="28" alt="Groks"><button type="button" class="outline" id="profileCredits" aria-haspopup="dialog"><span data-gd-title>Credits</span></button></div>
  </div>
 </dialog>
 <dialog class="player-dialog" id="rankedProfile" aria-labelledby="rankedProfileTitle">

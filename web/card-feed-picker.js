@@ -99,7 +99,7 @@ export function createFeedPicker({card,enc,onFeed}){
     (item.rank?' <span class="spare-value">· #'+item.rank+' best</span>':quote.valuable?' <span class="spare-value">· High value</span>':'')+'</small></span>';
    return '<article class="card-feed-row" data-spare="'+item.id+'">'+
     '<button type="button" class="feed-choice" data-pick-spare aria-pressed="false">'+details+'</button>'+
-    '<div class="feed-stepper"><button type="button" class="outline" data-delta="-1" aria-label="Remove one '+name+'">−</button>'+
+    '<div class="feed-stepper"><button type="button" class="outline" data-delta="-1" aria-label="Remove one '+name+'">'+ico('removeCopy')+'</button>'+
     '<input type="number" min="0" step="1" inputmode="numeric" aria-label="Copies of '+name+'" value="'+qty(item.id)+'">'+
     '<button type="button" class="outline" data-delta="1" aria-label="Add one '+name+'">'+ico('addCopy')+'</button>'+
     '<button type="button" class="outline" data-max aria-label="Maximum copies of '+name+'">Max</button></div></article>';
