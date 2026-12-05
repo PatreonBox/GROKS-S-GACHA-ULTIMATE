@@ -60,12 +60,12 @@ async function exchange(url, options) {
  return result;
 }
 
-function showAward(data) {
+export function showAward(data) {
  const bonus=Boolean(data.reward?.bonus);
  const keys=Boolean(data.reward?.keys||data.keyBonus?.keys>0||data.achievementKeysReleased>0);
- const mana=Boolean(data.reward?.mana);
+ const mana=Boolean(data.reward?.mana),gems=Boolean(data.reward?.gems);
  const coin=Boolean(data.reward?.coin),stars=Boolean(data.reward?.stars);
- if(bonus||keys||mana||coin||stars)document.dispatchEvent(new CustomEvent('gdlb-reward-claimed',{detail:{bonus,keys,mana,coin,stars}}));
+ if(bonus||keys||mana||coin||stars||gems)document.dispatchEvent(new CustomEvent('gdlb-reward-claimed',{detail:{bonus,keys,mana,coin,stars,gems}}));
 }
 
 export function gameSession() {

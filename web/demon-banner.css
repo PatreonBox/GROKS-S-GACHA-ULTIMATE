@@ -40,17 +40,11 @@
 }
 .banner-preview-error{display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;color:#e1e9fa;text-align:center}
 .banner-preview-error p{margin:0}
-.banner-arrow,.banner-rotation{
- display:grid;place-items:center;padding:0;color:#fff;background:#090f1cdf;
- border:1px solid #ffffff4a;border-radius:9px;
- transition:opacity .2s,background-color .2s,border-color .2s;
-}
-.banner-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);width:37px;height:42px}
+.banner-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);transition:opacity .2s}
 .banner-arrow[data-banner-step="-1"]{left:12px}
 .banner-arrow[data-banner-step="1"]{right:12px}
 .banner-arrow:disabled{opacity:0;pointer-events:none}
-.banner-arrow:hover,.banner-rotation:hover{border-color:var(--banner);background:#141e30}
-.banner-arrow svg,.banner-rotation svg{width:19px;height:19px}
+.banner-rotation:hover{border-color:var(--banner);background:#141e30}
 .banner-carousel-controls{display:flex;justify-content:center;align-items:center;gap:8px;min-height:36px;margin-top:10px}
 .banner-dots{display:flex;align-items:center;justify-content:center}
 .banner-dots button{display:grid;place-items:center;min-width:20px;width:clamp(20px,2.1vw,26px);height:32px;padding:0;color:#fff;border-radius:5px}
@@ -58,7 +52,10 @@
 .banner-dots button:hover:before,.banner-dots button:focus-visible:before{opacity:1}
 .banner-dots button[aria-current="true"]:before{width:15px;opacity:1;box-shadow:0 0 9px var(--banner)}
 .banner-dots button:disabled{cursor:default;opacity:.3}
-.banner-rotation{flex:none;width:30px;height:30px}
+.banner-rotation{
+ display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;color:#fff;background:#090f1cdf;
+ border:1px solid #ffffff4a;border-radius:9px;transition:background-color .2s,border-color .2s;
+}
 .banner-rotation:disabled{opacity:.4;cursor:default}
 .banner-rotation svg{width:15px;height:15px}
 .banner-carousel-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -197,7 +194,6 @@
  .demon-hero-copy>p{margin-top:8px}
  .demon-banner-art:after{background:linear-gradient(155deg,#101322f0,transparent 80%),linear-gradient(0deg,var(--banner-deep),transparent 60%)}
  .banner-carousel-controls{margin-top:5px}
- .banner-arrow{width:33px;height:36px}
  .banner-level-card .banner-level-face{width:29px;height:29px}
  .banner-twenty{margin-top:10px}
  .banner-featured{background:#181325ed;gap:5px}

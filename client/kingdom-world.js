@@ -597,10 +597,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  }
  function productionPoint(id){
   const structure=structures.get(id);
-  if(!structure?.bubble)return null;
+  if(!structure?.bubble&&!structure?.building.computer)return null;
   const point=structure.model.position.clone();
-  point.y+=structure.resource.lift;
-  return structure.bubble.visible?structure.bubble.position.clone():point;
+  point.y+=structure.resource?.lift??houseGeometry(structure.level).height+.25;
+  return structure.bubble?.visible?structure.bubble.position.clone():point;
  }
  function productionOrigin(id){
   const point=productionPoint(id);
@@ -623,7 +623,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  }
  function popProduction(id){
   const point=productionPoint(id);
-  if(point)burstAt(point);
+  if(point)burstAt(point,Boolean(structures.get(id).building.computer));
  }
  const spikeDirection=new THREE.Vector3(),spikeFacing=new THREE.Vector3(),spikeSide=new THREE.Vector3(),spikeBasis=new THREE.Matrix4();
  const shotCameraPoint=new THREE.Vector3(),shotCameraShift=new THREE.Vector3();
@@ -697,10 +697,12 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   if(time>=1.0)endTestShot();
  }
  const labelAnchor=new THREE.Vector3();
- function showFullLabel(structure,full){
+ function showProductionLabel(structure,plan){
   const {resource,building,model,level}=structure;
+  const full=plan&&(plan.full??plan.stored>=plan.capacity);
+  const stars=resource?0:plan?.stored||0;
   let label=structure.fullLabel;
-  if(!full){
+  if(!full&&!stars){
    if(label){label.remove();structure.fullLabel=null;}
    return;
   }
@@ -708,9 +710,15 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
    label=document.createElement('button');label.type='button';
    label.dataset.productionFull=building.id;
    label.dataset.kind=resource?building.kind:'computer';
-   label.setAttribute('aria-label',resource?buildingSpecs[building.kind].name+' is full. Collect '+resource.key+'.':'Inspect computer with full Star storage');
+   if(resource)label.setAttribute('aria-label',buildingSpecs[building.kind].name+' is full. Collect '+resource.key+'.');
    const icon=document.createElement('img');icon.alt='';icon.src=resource?.icon??'/assets/gd-star.png';
-   label.append(icon,'Full!');productionLabels.append(label);structure.fullLabel=label;
+   label.append(icon,document.createTextNode('Full!'));productionLabels.append(label);structure.fullLabel=label;
+  }
+  if(stars&&label.dataset.stored!==String(stars)){
+   label.dataset.stored=String(stars);
+   label.lastChild.data=stars.toLocaleString('en-US');
+   label.title='Collect '+label.lastChild.data+(stars===1?' Star':' Stars');
+   label.setAttribute('aria-label',label.title);
   }
   labelAnchor.copy(model.position);
   labelAnchor.y+=resource?resource.lift+.85:houseGeometry(level).height+.25;
@@ -728,7 +736,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
    if(!bubble&&!productionLabels)continue;
    const plan=resource?.plan(building,now)??(building.computer&&computerPlan(building,now));
    if(productionLabels&&(plan||structure.fullLabel)){
-    showFullLabel(structure,!build&&!trailMode&&plan&&(plan.full??plan.stored>=plan.capacity));
+    showProductionLabel(structure,!build&&!trailMode?plan:null);
    }
    if(!bubble)continue;
    const ready=!build&&plan.stored>=resource.minimum;

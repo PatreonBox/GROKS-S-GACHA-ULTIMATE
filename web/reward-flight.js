@@ -5,6 +5,7 @@ const currencies={
  gems:{file:'gem',label:'Gems',badge:'gemLink',count:'gemCount',tint:'#9ae8ff'},
  coins:{file:'coin',label:'Coins',badge:'walletLink',count:'walletCount',tint:'#ffdf7e'},
  demonKeys:{src:'/assets/ui/demon-key.svg',label:'Demon Keys',badge:'demonKeyLink',count:'demonKeyCount',tint:'#a9dafa'},
+ stars:{src:'/assets/gd-star.png',label:'Stars',badge:'kingdomStarBadge',count:'kingdomStarCount',tint:'#ffdc54'},
  mana:{src:'/assets/kingdom/mana-orbs.webp',label:'Mana',badge:'kingdomManaBadge',count:'kingdomManaCount',tint:'#79ecff'}
 };
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
@@ -28,17 +29,17 @@ export function rewardOrigin(element){
 }
 
 export function createRewardFlight(format=headerAmount){
- const totals={coins:0,gems:0,mana:0,demonKeys:0},owed={coins:0,gems:0,mana:0,demonKeys:0},images={};
+ const totals=Object.fromEntries(Object.keys(currencies).map(kind=>[kind,0])),owed={...totals},images={};
  const tickets=new Set(),bursts=[];
  let layer,canvas,ctx,meter,coveringDialog,raf=0,removeTimer=0,width=0,height=0;
  let nextCoin=0,queuedCoin=null,lastCoinPulse=-Infinity;
  function visual(kind){
-  return Math.max(0,kind==='mana'?totals.mana-Math.round(owed.mana/10):roundCoins(totals[kind]-owed[kind]/10));
+  return Math.max(0,kind==='mana'||kind==='stars'?totals[kind]-Math.round(owed[kind]/10):roundCoins(totals[kind]-owed[kind]/10));
  }
  function paint(kind){
   const el=document.getElementById(currencies[kind].count);
   const value=visual(kind);
-  if(el){const label=kind==='mana'?money(value):format(value);if(el.textContent!==label)el.textContent=label}
+  if(el){const label=kind==='mana'||kind==='stars'?money(value):format(value);if(el.textContent!==label)el.textContent=label}
   if(meter?.dataset.kind===kind){
    const counter=meter.querySelector('b'),label=money(value);
    if(counter.textContent!==label)counter.textContent=label;

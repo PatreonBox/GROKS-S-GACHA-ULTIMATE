@@ -6,6 +6,7 @@
 .trade-title h1{font:800 clamp(2.5rem,7vw,3.5rem)/1 var(--game-font);letter-spacing:-.02em;margin:0 0 7px}
 .trade-title p,.trade-composer-head p{margin:0;color:var(--trade-muted)}
 .trade-settings-button{flex:none}
+[data-trade-settings] .gd-ui-icon{width:1.55em;height:1.55em}
 .trade-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid var(--trade-line);border-radius:11px;background:#141725;margin-bottom:14px}
 .trade-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:6px 13px;border-radius:7px;color:#bac4da;font-size:.88rem;font-weight:800}
 .trade-tabs button:hover{background:#22283d;color:#f7f7ff}
@@ -110,7 +111,7 @@
 }
 @media(max-width:480px){
  .trade-title{gap:7px}.trade-title h1{font-size:2.55rem}.trade-title p{font-size:.81rem}
- .trade-settings-button{padding-inline:7px;max-width:110px;font-size:.76rem;gap:4px}.trade-settings-button svg{width:14px;height:14px}
+ .trade-settings-button{padding-inline:7px;max-width:110px;font-size:.76rem;gap:4px}
  .trade-tabs{gap:4px;padding:4px}.trade-tabs button{min-height:37px;font-size:.76rem;padding-inline:8px}
  .trade-columns{grid-template-columns:1fr}
  .trade-side .trade-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,130px),1fr))}

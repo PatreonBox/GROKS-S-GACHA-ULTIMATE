@@ -1,4 +1,5 @@
 const paths={
+ computer:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/>',
  badgeBugHunter:'<path d="m8 4 2 3m6-3-2 3M12 10v9M4 9l3 2m-4 3h4m-3 5 4-2m12-8-3 2m4 3h-4m3 5-4-2"/><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M7 11h10"/>',
  badgeClock:'<circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 0v3m5.5 1 2-2M12 8v5l3 2"/>',
  badgeCoinStack:'<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v12c0 4 16 4 16 0v-12M4 9.5c0 4 16 4 16 0M4 13.5c0 4 16 4 16 0"/>',
@@ -71,6 +72,7 @@ export function ratingLabel(value,platformer=false){
  return '<span class="gd-rating" aria-label="'+label+'" title="'+label+'">'+count+' '+ratingIcon(platformer)+'</span>';
 }
 const uiArt={
+ settingsCog:'settings-cog',buildings:'building-wall',residents:'kingdom-residents',house:'house-tab',buildTools:'build-tools',
  menu:'menu-list',leaderboard:'level-leaderboard',savedFolder:'saved-folder',bell:'notification-bell',
  filter:'filter',sort:'sort',likes:'likes',downloads:'downloads',
  arena:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',battleMode:'arena-swords',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',

@@ -13,6 +13,12 @@
 :root{--bg:#0c0c12;--panel:#16161f;--field:#181821;--line:#2f2e3d;--muted:#aaa8bb;--violet:#b291ff;--bright:#965ef2;--text:#f4f3fb;--gold:#f7cb6e;--mono:ui-monospace,Consolas,'Liberation Mono',monospace;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 var(--game-font)}button,select,input{font:inherit}button,a,select{touch-action:manipulation}button,select{cursor:pointer;color:inherit}a{color:inherit;text-decoration:none}button{border:0;background:none}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #c4a3ff;outline-offset:3px}i[data-icon],.ico{display:inline-flex;align-items:center;justify-content:center;flex:none}svg{display:block;width:18px;height:18px}
 .gd-ui-icon{display:inline-block;width:1.22em;height:1.22em;object-fit:contain;flex:none;vertical-align:-.2em}
+button:is([data-bsound],[data-pvp-audio],[data-army-act="audio"],[data-reveal-sound]){
+ grid-template:100% / 100%;padding:0
+}
+button:is([data-bsound],[data-pvp-audio],[data-army-act="audio"],[data-reveal-sound],[data-chest-mute],[data-rare-mute]) .gd-ui-icon{
+ display:block;width:100%;height:100%;object-fit:contain
+}
 .gd-arrow-right{rotate:180deg}
 .gd-arrow-down{rotate:-90deg}
 .gd-arrow-up{rotate:90deg}
@@ -113,9 +119,10 @@ img.gd-rating-icon{width:1.06em;height:1.06em;display:inline-block;object-fit:co
 .feature-creator{border-inline-start:1px solid #cbb4df78;padding-inline-start:9px}
 .feature-slider{display:flex;align-items:center;justify-self:end;gap:3px}
 .feature-slider button{display:grid;place-items:center;height:37px}
-.feature-arrow{width:37px;border:1px solid #b9a4c96b;border-radius:7px;background:#171020d9;color:#f2eafa}
-.feature-arrow svg{width:16px;height:16px}
-.feature-arrow:is(:hover,:focus-visible){border-color:#cfb2ff;background:#312342}
+.feature-slider .feature-arrow,.banner-arrow{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent}
+.feature-arrow .gd-ui-icon,.banner-arrow .gd-ui-icon{display:block;width:32px;height:36px}
+:is(.army-camera,.camera-tools,.card-feed-pages) button:has(>img[src$="/nav-arrow.webp"]){padding:0;border:0;background:transparent}
+:is(.army-camera,.camera-tools,.card-feed-pages,.pvp-slot-order) button>img[src$="/nav-arrow.webp"]{width:26px;height:28px;object-fit:contain}
 .feature-dots{display:flex;align-items:center}
 .feature-dots button{width:17px}
 .feature-dots button::before{content:'';width:5px;height:5px;border-radius:8px;background:#a893b4}

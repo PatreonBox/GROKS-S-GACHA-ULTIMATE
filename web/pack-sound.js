@@ -163,7 +163,7 @@ export function createPackSound(){
    return response.arrayBuffer();
   }).catch(()=>{bytes=null;failedAt=performance.now();return null});
  }
- function unlock(){
+ function unlock(event){
   if(!enabled||document.hidden)return;
   try{
    const Audio=window.AudioContext||window.webkitAudioContext;
@@ -180,7 +180,12 @@ export function createPackSound(){
      bus.connect(master);buses[channel]=bus;
     }
    }
-   if(ctx.state!=='running'&&!resuming)resuming=ctx.resume().catch(()=>{}).finally(()=>{resuming=null});
+   const activation=globalThis.navigator?.userActivation;
+   if(ctx.state!=='running'&&(event?.isTrusted||!activation||activation.hasBeenActive)&&(!resuming||event?.isTrusted)){
+    const attempt=ctx.resume().catch(()=>{});
+    resuming=attempt;
+    attempt.then(()=>{if(resuming===attempt)resuming=null;});
+   }
    preload();
    if(bytes&&!decoding&&!buffer)decoding=bytes.then(data=>data?ctx.decodeAudioData(data.slice(0)):null)
     .then(decoded=>{buffer=decoded;if(decoded)bytes=null})
@@ -554,16 +559,16 @@ export function createPackSound(){
   const bank=gameCues[gachaResultSound(percent)][3];
   return prepareGame(bank);
  }
- function claimReward({bonus=false,keys=false,mana=false,coin=false,stars=false}={}){
+ function claimReward({bonus=false,keys=false,mana=false,coin=false,stars=false,gems=false}={}){
   if(!enabled||document.hidden)return;
-  const epoch=audioEpoch,limit=performance.now()+150;
-  // Give an uncached cue a short window to decode without holding up the other cues.
-  const current=()=>epoch===audioEpoch&&!document.hidden&&performance.now()<=limit;
+  const epoch=audioEpoch,scene=generation,limit=performance.now()+150;
+  const kingdom=mana||stars||gems;
+  const current=()=>epoch===audioEpoch&&!document.hidden&&(kingdom?scene===generation:performance.now()<=limit);
   if(coin)playGameReady('gdCoinCollect',{level:.74},current);
   else if(bonus)playGameReady('gdBonus',{level:.7},current);
   if(keys)playGameReady('gdDemonKey',{level:.82},current);
-  if(mana)playGameReady('gdShards',{level:.76},current);
-  if(stars)play('star',{level:.92,rate:.89});
+  if(mana||gems)playGameReady('gdShards',{level:.76},current);
+  if(stars)playGameReady('magicDing',{level:.77},current);
  }
  function keyReward(){claimReward({keys:true})}
  function coinReward(large,pans=[0]){
@@ -660,17 +665,18 @@ export function createPackSound(){
   };
   for(const bank of rewardBanks)preloadGame(bank);
   preloadGame('gdPlay');preloadGame('ui');
-  document.addEventListener('keydown',event=>{primeRewards();prepareGame('gdPlay');if(uiControl(event.target))prepareGame('ui');},true);
-  document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse')primeRewards();},true);
+  document.addEventListener('keydown',event=>{unlock(event);primeRewards();prepareGame('gdPlay');if(uiControl(event.target))prepareGame('ui');},true);
+  document.addEventListener('pointerup',event=>{if(event.pointerType!=='mouse'){unlock(event);primeRewards();}},true);
   document.addEventListener('pointerdown',event=>{
    if(event.button!==0)return;
+   unlock(event);
    if(uiControl(event.target))prepareGame('ui');
    if(!gameBuffers.has('coinDrop'))prepareGame('coinDrop');
    if(!gameBuffers.has('gdPlay'))prepareGame('gdPlay');
    primeRewards();
   },true);
   document.addEventListener('click',event=>{
-   primeRewards();
+   unlock(event);primeRewards();
    if(!enabled||!uiControl(event.target))return;
    if(event.target.closest('a[href^="#"],button[data-tab],.wallet-add')){
     navigationTap();

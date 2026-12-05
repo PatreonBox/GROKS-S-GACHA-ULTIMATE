@@ -6,6 +6,7 @@ import {packs} from './pack-engine.js';
 import {packArt,cardFace} from './pack-model.js';
 import {formatCoins} from './coin-economy.js';
 import {ico} from './icons.js';
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {gameRead} from './game-client.js';
 
@@ -51,7 +52,7 @@ export function createGachaHistory({enc}){
    if(active.signal.aborted||root!==host)return;
    cursors[page+1]=data.next;
    rows.innerHTML=data.entries.length?'<ul class="history-entries">'+data.entries.map(entry).join('')+'</ul>':
-    '<div class="empty"><strong>No '+(source?'matching ':'')+'openings yet</strong><p>Completed pulls appear here.</p>'+
+    '<div class="empty"><strong>No '+(source?'matching ':'')+'openings yet</strong> '+
     '<a class="outline" href="#gacha">Demon Banners</a> <a class="outline" href="#gacha/packs">Coin Packs</a></div>';
    previous.disabled=page===0;
    next.disabled=!data.next;
@@ -67,7 +68,7 @@ export function createGachaHistory({enc}){
  function show(host){
   root=host;
   host.innerHTML='<section class="gacha-history" aria-labelledby="gachaHistoryTitle"><div class="history-heading">'+
-   '<div><h2 id="gachaHistoryTitle">Gacha History</h2><p>Select a completed opening to see its cards.</p></div>'+
+   '<h2 id="gachaHistoryTitle">'+gdText('Gacha History')+'</h2>'+
    '<label>Source<select data-history-source><option value="">All openings</option><option value="packs">Coin Packs</option>'+
    '<option value="banners">Demon Banners</option><option value="daily">Daily Rewards</option></select></label></div>'+
    '<div data-history-rows></div><nav class="paging history-paging" aria-label="Gacha history pages" hidden>'+

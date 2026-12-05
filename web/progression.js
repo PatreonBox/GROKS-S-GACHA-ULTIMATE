@@ -196,7 +196,7 @@ export function createProgression(root){
  }
  function buildAchievementPane(){
   rootPanel.innerHTML='<section class="achievement-library" aria-label="Achievements">'+
-   '<div class="achievement-tools"><div class="achievement-tools-copy"><h2>Achievement badges</h2><p>Earn XP, Demon Keys and permanent boosts. Some badges also unlock a cube.</p></div>'+
+   '<div class="achievement-tools"><div class="achievement-tools-copy"><h2>'+gdText('Badges')+'</h2></div>'+
    '<div class="achievement-filters" role="group" aria-label="Filter achievements">'+
    filterSelect('category','Category',{all:'All categories',...Object.fromEntries(groups.map(group=>[group,group]))},selection.category)+
    filterSelect('difficulty','Challenge difficulty',{all:'All difficulties',...Object.fromEntries(Object.keys(difficultyFaces).map(label=>[label,label]))},selection.difficulty)+
@@ -255,10 +255,10 @@ export function createProgression(root){
    '<p class="drop-access-note">'+dropAccessSummary(xp.level)+'</p>'+
    '<dl><div><dt>Arena wins</dt><dd>'+number.format(progress.battle)+'</dd></div><div><dt>Army trilogies</dt><dd>'+number.format(progress.army)+'</dd></div>'+
    '<div><dt>Training levels</dt><dd>'+number.format(progress.training)+'</dd></div></dl></section>'+
-   '<section class="progression-boosts"><h2>Achievement boosts</h2><ul>'+Object.entries(achievementBoostLabels).map(([key,label])=>
+   '<section class="progression-boosts"><h2>'+gdText('Boosts')+'</h2><ul>'+Object.entries(achievementBoostLabels).map(([key,label])=>
    '<li>'+ico(boostIcons[key]||'spark')+'<span>'+label+'</span><b>+'+percent.format(boosts[key]||0)+'%</b></li>').join('')+'</ul></section>'+
-   '<section class="progression-unlocks"><h2>Upcoming unlocks</h2>'+(future.length?'<ul>'+future.map(item=>'<li>'+unlockIcon(item)+'<div><b>'+item.name+'</b><small>'+item.detail+'</small></div><span>Level '+item.level+'</span></li>').join('')+'</ul>':'<p>All game features are unlocked.</p>')+'</section></div>'+
-   '<section class="progression-recent"><div><h2>Recent achievements</h2><a class="outline" href="#progression/achievements">All achievements</a></div>'+
+   '<section class="progression-unlocks"><h2>'+gdText('Upcoming unlocks')+'</h2>'+(future.length?'<ul>'+future.map(item=>'<li>'+unlockIcon(item)+'<div><b>'+item.name+'</b><small>'+item.detail+'</small></div><span>Level '+item.level+'</span></li>').join('')+'</ul>':'<p>All game features are unlocked.</p>')+'</section></div>'+
+   '<section class="progression-recent"><div><h2>'+gdText('Recent badges')+'</h2><a class="outline" href="#progression/achievements">All badges</a></div>'+
    (recent.length?'<div class="progression-recent-grid">'+recent.map(stage=>{
     const item=achievementById(stage.id);
     const metal=materialFor(item,stage);

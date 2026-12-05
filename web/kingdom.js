@@ -8,7 +8,7 @@ import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
 import {createRoomControls,interiorChooser,interiorControls} from './kingdom-room.js';
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
-import {gameCommand,gameRead} from './game-client.js';
+import {gameCommand,gameRead,showAward} from './game-client.js';
 import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorSlots,visitorWelcomeMs} from './kingdom-rules.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {spikeIcon,spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
@@ -26,6 +26,11 @@ const coin='<img src="/assets/packs/coin.png" alt="">';
 const star='<img src="/assets/gd-star.png" alt="">';
 const mana='<img src="'+manaIcon+'" alt="">';
 const gem='<img src="/assets/packs/gem.png" alt="">';
+const productionClaims={
+ forge:{currency:'mana',plan:forgePlan,minimum:forgeMinimum,command:'kingdom.collect',button:'collectMana'},
+ 'gem-mine':{currency:'gems',plan:gemMinePlan,minimum:1,command:'kingdom.gem-mine.collect',button:'collectGems'},
+ computer:{currency:'stars',plan:computerPlan,minimum:1,command:'kingdom.computer.collect',button:'collectStars'}
+};
 const spike='<img src="'+spikeIcon+'" alt="">';
 const upgradeControl='<div class="kingdom-upgrade"><strong data-upgrade-name></strong>'+
  '<p class="kingdom-notice" data-upgrade-warning role="status" data-error></p>'+
@@ -230,7 +235,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const machine=home.computer,condition=machine.broken?'Damaged · ':machine.construction?'Building · ':'';
    ui.description.textContent=condition+readout.format(pc.rate)+(pc.rate===1?' Star/min':' Stars/min')+' · '+readout.format(pc.stored)+' ready'+
     (home.resident?' · Rage '+residentRage(wallet,home.resident,clock())+'%':'');
-   ui.collectStars.disabled=!pc.stored;ui.collectStars.textContent='Collect '+readout.format(pc.stored)+(pc.stored===1?' Star':' Stars');
+   ui.collectStars.disabled=!pc.stored||collecting.has(home.id);ui.collectStars.dataset.building=home.id;ui.collectStars.textContent='Collect '+readout.format(pc.stored)+(pc.stored===1?' Star':' Stars');
   }
   bar.max=1;bar.value=progress;bar.setAttribute('aria-label',forge?'Mana storage':'Next '+unit+' progress');
   note.toggleAttribute('data-counting',!full&&remaining!==null);
@@ -288,10 +293,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const resident=guest?visitorResident(guest.slot):'cube',rage=residentRage(wallet,resident,clock());
    ui.description.textContent+=(ui.description.textContent?' · ':'')+'Rage '+rage+'%'+(assigned?' · GD House '+(plot.houses.indexOf(assigned)+1):' · No home assigned');
   }
-  ui.houseFurnishings.hidden=!house;
+  ui.houseFurnishings.hidden=!house||!building.computer;
   if(house){
    ui.description.textContent='+'+readout.format(houseStars(option.level))+' Kingdom rating · '+houseResidents(building).length+' / '+houseResidentCapacity(option.level)+' residents';
-   ui.houseContents.textContent=computerRoomSummary(building.computer);
+   if(building.computer)ui.houseContents.textContent=computerRoomSummary(building.computer);
   }
   ui.spikeTest.hidden=!defence;
   ui.fire.disabled=!world||Boolean(building?.upgrade);
@@ -350,7 +355,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.coins.textContent=wallet?amount(coins):'…';
   if(wallet)ui.coins.title=readout.format(coins)+' coins';
   ui.gems.textContent=wallet?readout.format(wallet.gems):'…';
-  ui.starBalance.textContent=amount(wallet?.kingdom?.stars||0);
+  rewards.balance({stars:wallet?.kingdom?.stars||0});
   rewards.paint('mana');
   ui.clears.textContent=wallet?Object.keys(wallet.campaign||{}).length+' / '+campaignStages.length:'…';
  }
@@ -379,9 +384,15 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.starValue.textContent=readout.format(stars)+' / 5';
   ui.stars.setAttribute('aria-label','Kingdom rating '+stars+' out of 5');
   ui.starFills.forEach((fill,i)=>fill.style.width=Math.max(0,Math.min(100,Math.round((stars-i)*100)))+'%');
-  ui.buildings.textContent=(buildings.length+1+plot.houses.filter(h=>h.computer).length)+' '+(buildings.length?'buildings':'building');
-  ui.residents.textContent=plot.housingCapacity?(1+visitors.length)+' / '+plot.housingCapacity+' residents':'1 resident';
-  ui.visitors.setAttribute('aria-label','Visitor index · '+visitors.length+' staying');
+  const buildingCount=buildings.length+1+plot.houses.filter(h=>h.computer).length;
+  ui.buildings.textContent=buildingCount;
+  ui.buildings.parentElement.title=buildingCount+(buildingCount===1?' building':' buildings');
+  ui.buildings.parentElement.setAttribute('aria-label',ui.buildings.parentElement.title);
+  const residentCount=1+visitors.length;
+  ui.residents.textContent=plot.housingCapacity?residentCount+'/'+plot.housingCapacity:residentCount;
+  const residentLabel=plot.housingCapacity?residentCount+' of '+plot.housingCapacity+' residents':residentCount+' resident';
+  ui.visitors.title=residentLabel+' · Open visitor index';
+  ui.visitors.setAttribute('aria-label',ui.visitors.title);
   paintVisitorHint();
   ui.discoveries.textContent=discoveries.length+' / '+visitorSlots.length+' discovered';
   ui.indexProgress.value=discoveries.length;
@@ -518,24 +529,33 @@ export function createKingdom(root,sound,applyWallet,rewards){
   });
   if(tower?.endsAt<=now||plotEventDue)finishConstruction();
  }
- async function collectProduction(kind,id,point){
-  const forge=kind==='forge',currency=forge?'mana':'gems';
-  const building=buildingFor(kind+':'+id);
-  if(!ui||!building||collecting.has(id)||build)return;
-  if(forge?forgeStored(building,clock())<forgeMinimum:!gemMinePlan(building,clock()).stored)return;
-  select(buildingKey(building));collecting.add(id);paintProduction();
-  const origin=point||world?.productionOrigin(id)||rewardOrigin(forge?ui.collectMana:ui.collectGems);
+ async function collectProduction(kind,id,point,notify){
+  const claim=productionClaims[kind],computer=kind==='computer';
+  const building=computer?pcHome('computer:'+id):buildingFor(kind+':'+id);
+  if(!ui||!claim||!building||collecting.has(id)||build||trailDraft)return;
+  if(claim.plan(building,clock()).stored<claim.minimum)return;
+  if(!computer)select(buildingKey(building));
+  collecting.add(id);paintProduction();room?.tick();
+  const origin=point||world?.productionOrigin(id)||rewardOrigin(ui[claim.button]);
   const epoch=visit;
   try{
-   const {wallet:next,result}=await gameCommand(forge?'kingdom.collect':'kingdom.gem-mine.collect',{id});
-   const ticket=epoch===visit?rewards.reserve(currency,result.earned):null;
+   const receipt=await gameCommand(claim.command,computer?{houseId:id}:{id},undefined,{deferReward:true});
+   const {wallet:next,result}=receipt;
+   const ticket=epoch===visit?rewards.reserve(claim.currency,result.earned):null;
    applyWallet(next);
    if(epoch!==visit)return;
-   world?.popProduction(id);
+   showAward(receipt);
+   if(!room?.active)world?.popProduction(id);
    rewards.launch(ticket,origin);
-   ui.kingdomNotice.textContent='+'+readout.format(result.earned)+' '+(forge?'mana':result.earned===1?'gem':'gems')+' collected';
-  }catch(error){if(epoch===visit)ui.kingdomNotice.textContent=error.message}
-  finally{collecting.delete(id);if(epoch===visit)paintProduction()}
+   const unit=computer?(result.earned===1?'Star':'Stars'):kind==='forge'?'mana':result.earned===1?'gem':'gems';
+   const message='+'+readout.format(result.earned)+' '+unit;
+   if(notify)notify(message);else announce(message);
+  }catch(error){
+   if(epoch===visit){if(notify)notify(error.message);else announce(error.message,{error:true});}
+  }finally{
+   collecting.delete(id);
+   if(epoch===visit){paintProduction();room?.tick();}
+  }
  }
  const entering=new Set(),retryEntry=new Map();
  async function claimOnEntry(houseId,resident,delay=1500){
@@ -923,7 +943,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  function setUp(){
   cube=equippedCube(wallet);
   root.innerHTML='<div class="kingdom-frame" aria-label="Your 3D Kingdom"><canvas tabindex="0" aria-label="Kingdom plot" aria-describedby="kingdomControls"></canvas>'+
-   '<div class="kingdom-full-labels" role="group" aria-label="Full production buildings"></div>'+
+   '<div class="kingdom-full-labels" role="group" aria-label="Collect Kingdom resources"></div>'+
    '<div class="kingdom-loading">'+loadingMarkup('Loading your Kingdom…')+'</div>'+
    '<p class="kingdom-graphics" role="status" hidden></p>'+
    '<div class="kingdom-heading"><h1>'+gdText('Your Kingdom')+'</h1><div class="kingdom-summary">'+
@@ -931,10 +951,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<span class="kingdom-quality"><span class="kingdom-stars" role="img" aria-label="Kingdom rating 0 out of 5">'+
    Array.from({length:5},()=>'<span>'+star+'<i>'+star+'</i></span>').join('')+
    '</span><b data-plot-rating>0 / 5</b></span>'+
-   '<span class="kingdom-star-currency" title="Stars earned by playing GD">'+star+'<span>Stars <b data-earned-stars>0</b></span></span>'+
+   '<span class="kingdom-star-currency" id="kingdomStarBadge" title="Stars earned by playing GD">'+star+'<span>Stars <b id="kingdomStarCount">0</b></span></span>'+
    '<span class="kingdom-mana" id="kingdomManaBadge">'+mana+'<span>Mana <b data-plot-mana id="kingdomManaCount">0</b></span></span></div></div>'+
-   '<div class="kingdom-plot-stats"><span>'+ico('tower')+'<b data-plot-buildings>1 building</b></span>'+
-   '<button type="button" data-visitor-index aria-label="Visitor index" aria-haspopup="dialog" title="Visit the visitor index">'+ico('box')+'<b data-residents>1 resident</b></button>'+
+   '<div class="kingdom-plot-stats"><span role="img" aria-label="1 building" title="1 building">'+ico('buildings')+'<b data-plot-buildings>1</b></span>'+
+   '<button type="button" data-visitor-index aria-label="1 resident · Open visitor index" aria-haspopup="dialog" title="1 resident · Open visitor index">'+ico('residents')+'<b data-residents>1</b></button>'+
    '<span class="kingdom-daylight"><i aria-hidden="true"></i><b data-daylight-name></b> <time></time></span></div>'+
    '<div class="kingdom-arrival" role="status" hidden><img alt=""><strong></strong></div>'+
    '<div class="tower-construction-meter" data-tower-progress hidden><div><strong>Tower Level 2</strong><b data-tower-countdown>1:00</b></div>'+
@@ -949,7 +969,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<p class="kingdom-notice" data-kingdom-notice role="status"></p>'+
    '<div class="kingdom-detail" id="kingdomObjectDetail" aria-labelledby="kingdomObjectName" hidden>'+
    '<div class="kingdom-detail-heading"><h2 id="kingdomObjectName"></h2><span data-plot-state></span></div><p data-object-description></p>'+
-   '<p class="kingdom-furnishings" data-house-furnishings hidden><b>Furnishings</b><span data-house-contents></span></p>'+
+   '<p class="kingdom-furnishings" data-house-furnishings hidden>'+ico('computer')+'<span data-house-contents></span></p>'+
    '<a href="#gacha/cubes" data-change-cube hidden>Change cube '+ico('right')+'</a>'+
    '<div class="room-actions"><button type="button" class="outline" data-edit-room hidden>Edit house</button>'+
    '<button type="button" class="outline" data-resident-play hidden>Play GD</button></div>'+
@@ -965,7 +985,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<div class="kingdom-builder"><section class="kingdom-recommendation" aria-label="Tracked Kingdom upgrade" hidden>'+
    '<div><small>Suggested upgrade</small><strong data-tracker-title></strong><span data-tracker-status></span>'+
    '<progress max="1" aria-label="Suggested upgrade progress"></progress></div><button type="button" class="outline" data-tracker-action></button></section>'+
-   '<button type="button" class="primary" data-build="start" aria-haspopup="dialog" disabled>'+ico('tower')+'Build Mode</button>'+
+   '<button type="button" class="primary" data-build="start" aria-haspopup="dialog" disabled>'+ico('buildTools')+'Build Mode</button>'+
    '<div data-build-tools hidden><div class="kingdom-placement-copy"><strong data-placement-name></strong>'+
    '<span>'+coin+'<b data-placement-price></b></span><span data-placement-mana hidden>'+mana+'<b>'+readout.format(gemMine.mana)+' Mana</b></span>'+
    '<p data-build-status role="status"></p></div>'+
@@ -1031,7 +1051,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    houseFurnishings:get('[data-house-furnishings]'),houseContents:get('[data-house-contents]'),
    spikeTest:get('[data-spike-test]'),fire:get('[data-fire-spike]'),shotResult:get('[data-spike-result]'),
    coins:get('[data-plot-coins]'),gems:get('[data-plot-gems]'),clears:get('[data-plot-clears]'),
-   starBalance:get('[data-earned-stars]'),editRoom:get('[data-edit-room]'),playResident:get('[data-resident-play]'),
+   editRoom:get('[data-edit-room]'),playResident:get('[data-resident-play]'),
    collectStars:get('[data-collect-stars]'),productionTime:get('[data-production-time]'),
    collectMana:get('[data-collect-mana]'),collectGems:get('[data-collect-gems]'),mineProgress:get('.gem-production'),kingdomNotice:get('[data-kingdom-notice]'),
    value:get('[data-plot-value]'),buildings:get('[data-plot-buildings]'),starValue:get('[data-plot-rating]'),
@@ -1054,7 +1074,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    visitors:get('[data-visitor-index]'),guestDialog:get('.kingdom-guest-index'),guestRows:get('[data-visitor-rows]'),
    discoveries:get('[data-visitor-count]'),indexProgress:get('.visitor-collection progress')
   };
-  room=createRoomControls(root,{getState:()=>({wallet,plot,world,cube,visitors,discoveries}),applyWallet,select,clock,sound});
+  room=createRoomControls(root,{getState:()=>({wallet,plot,world,cube,visitors,discoveries}),applyWallet,select,clock,sound,collectStars:(id,button,notify)=>collectProduction('computer',id,rewardOrigin(button),notify),isCollecting:id=>collecting.has(id)});
   ui.objects.addEventListener('change',()=>select(ui.objects.value));
   ambience=kingdomAmbience(sound,ui.canvas);
   const buildMenu=ui.buildDialog;
@@ -1073,13 +1093,12 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(room.handleClick(button))return;
    if(button.dataset.productionFull){
     const {kind,productionFull:id}=button.dataset;
-    if(kind==='computer')select('computer:'+id);
-    else collectProduction(kind,id,rewardOrigin(button));
+    collectProduction(kind,id,rewardOrigin(button));
     return;
    }
    if(button===ui.editRoom){room.open(button.dataset.house,false,null,pcHome(selection)?'computer':housingForResident(selection)?'resident':'house');return;}
    if(button===ui.playResident){const house=plot.houses.find(h=>h.id===button.dataset.house);if(house){room.open(house.id,false,null,'computer');room.togglePlay(house,residentFor(selection)||computerResident(house));}return;}
-   if(button===ui.collectStars){const house=pcHome(selection);if(house){room.open(house.id);room.handleClick(root.querySelector('[data-furnish="collect"]'));}return;}
+   if(button===ui.collectStars){collectProduction('computer',button.dataset.building,rewardOrigin(button));return;}
    if(button===ui.detailToggle){inspectOpen=!inspectOpen;paintPicker();return}
    if(button===ui.fire){testSpike();return}
    if(button===ui.visitors){paintVisitorHint();ui.guestDialog.showModal();return}

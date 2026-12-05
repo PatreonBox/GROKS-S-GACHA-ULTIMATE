@@ -156,7 +156,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    '<canvas hidden tabindex="0" role="img" aria-label="3D model of '+cube.name+'" aria-describedby="cubeOrbitHelp"></canvas></div>'+
    '<figcaption id="cubeOrbitHelp" hidden>Drag or use the arrow keys to turn the cube.</figcaption></figure>'+
    '<div class="cube-color-fields">'+colorField('primary')+colorField('secondary')+'</div>'+
-   '<section class="cube-glow-settings"><label class="cube-glow-toggle">'+ico('spark')+'<span>Glow</span><input type="checkbox" name="glowEnabled" role="switch"></label>'+
+   '<section class="cube-glow-settings"><label class="cube-glow-toggle">'+ico('settingsCog')+'<span>Glow</span><input type="checkbox" name="glowEnabled" role="switch"></label>'+
    '<fieldset class="cube-glow-color" data-glow-color aria-label="Glow color" hidden disabled>'+colorField('glow')+'</fieldset></section>'+
    '<p role="status" data-color-status hidden></p><div class="cube-color-actions"><button type="button" class="outline" data-reset-colors>Reset colors</button><button type="submit" data-save-colors>Save colors</button></div></form>';
   const form=dialog.querySelector('form'),preview=dialog.querySelector('figure'),image=preview.querySelector('img'),canvas=preview.querySelector('canvas');

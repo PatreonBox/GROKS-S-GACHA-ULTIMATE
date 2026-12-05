@@ -58,7 +58,7 @@ export function commandReward(action,args,result,wallet,before) {
    keys ||= result?.demonKeys>0;
    break;
  }
- const coin=coins>0;
+ const coin=coins>0,gemPickup=gems&&action==='kingdom.gem-mine.collect';
  const bonus=!coin&&[gems,stars,xp,training,keys,mana].filter(Boolean).length>=2;
- return bonus||keys||mana||coin||stars?{bonus,keys:Boolean(keys),...(mana?{mana:true}:{}),...(coin?{coin:true}:{}),...(stars?{stars:true}:{})}:undefined;
+ return bonus||keys||mana||coin||stars||gemPickup?{bonus,keys:Boolean(keys),...(gemPickup?{gems:true}:{}),...(mana?{mana:true}:{}),...(coin?{coin:true}:{}),...(stars?{stars:true}:{})}:undefined;
 }

@@ -235,7 +235,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    (last?'<div class="battle-pager"><button data-page="-1" '+(!page?'disabled':'')+'>Previous</button> '+(page+1)+' / '+(last+1)+' <button data-page="1" '+(page===last?'disabled':'')+'>Next</button></div>':'');
  }
  function equipment(){
-  return '<section class="bt-panel edit-panel"><div class="bt-title"><div><small>SQUAD SELECTION</small><h2>Choose your four</h2></div><button class="outline" data-cancel-edit>Cancel</button></div><div class="squad-tools"><label><input type="search" data-search placeholder="Search level or difficulty" aria-label="Search owned battle cards" value="'+enc(search)+'"></label><button class="outline" data-auto>Equip best</button></div><div class="roster-picked">'+draft.map(id=>'<button data-pick="'+id+'" title="Remove from squad">'+enc(byId(id)?.row[1]||'Level')+' ×</button>').join('')+'</div><div id="rosterList">'+rosterList()+'</div><div class="bt-commit"><span>'+draft.length+' / 4 equipped</span><button class="bt-primary" data-save-team '+(draft.length!==4||draft.some(id=>!healthy(id))||busy?'disabled':'')+'>Save squad</button></div></section>';
+  return '<section class="bt-panel edit-panel"><div class="bt-title"><h2>'+gdText('Choose your four')+'</h2><button class="outline" data-cancel-edit>Cancel</button></div><div class="squad-tools"><label><input type="search" data-search placeholder="Search level or difficulty" aria-label="Search owned battle cards" value="'+enc(search)+'"></label><button class="outline" data-auto>Equip best</button></div><div class="roster-picked">'+draft.map(id=>'<button data-pick="'+id+'" title="Remove from squad">'+enc(byId(id)?.row[1]||'Level')+' ×</button>').join('')+'</div><div id="rosterList">'+rosterList()+'</div><div class="bt-commit"><span>'+draft.length+' / 4 equipped</span><button class="bt-primary" data-save-team '+(draft.length!==4||draft.some(id=>!healthy(id))||busy?'disabled':'')+'>Save squad</button></div></section>';
  }
  function recovery(){
   const injured=owned.filter(c=>!healthy(c.id));if(!injured.length)return '';
@@ -280,12 +280,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const activeStage=campaignTier&&stageUnlocked(wallet,campaignTier)?campaignTier:
    (campaignStages.find(stage=>stageUnlocked(wallet,stage.id)&&!stageCleared(wallet,stage.id))||campaignStages.at(-1)).id;
   if(campaign)campaignTier=activeStage;
-  const pvp='<section class="arena-pvp" aria-labelledby="arenaPvpTitle"><div><h3 id="arenaPvpTitle">PVP Arena</h3>'+
-   '<p>Take your squad into live ranked battles.</p></div>'+
-   '<a class="outline" href="#battle/pvp">'+ico('exchange')+' Open PVP Arena</a></section>';
+  const pvp='<a class="arena-pvp" href="#battle/pvp">'+ico('pvp')+'<strong>'+gdText('PVP Arena')+'</strong>'+
+   '<span>Ranked battles</span>'+ico('right')+'</a>';
   const front=campaign?campaignView(wallet,activeStage,{action:actions,coverSource,face,enc,colors}):poster+pvp;
   const squadStatus=ready?'4 / 4 ready':owned.length<4?'Collect four different cards to enter.':'Equip four cards that are ready to battle.';
-  return front+'<section class="bt-panel"><div class="bt-title"><h2>Your squad</h2><span>'+squadStatus+'</span></div><div class="squad-grid">'+
+  return front+'<section class="bt-panel"><div class="bt-title"><h2>'+gdText('Your squad')+'</h2><span>'+squadStatus+'</span></div><div class="squad-grid">'+
    Array.from({length:4},(_,i)=>slot(byId(team[i]),i)).join('')+'</div></section>'+recovery();
  }
  function tile(u,index,side,b){

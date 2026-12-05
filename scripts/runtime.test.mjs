@@ -478,7 +478,7 @@ test('Battle rage only rolls on a surviving low-health crossing and observes a c
  }finally{Object.assign(globalThis,globals);}
 });
 
-test('Gacha face and result audio uses the correct samples and reduced reveal volumes',async t=>{
+test('Gacha and Kingdom rewards play their recorded samples with the intended reveal volumes',async t=>{
  const difficulties=cardCategories.slice(1,-1);
  const paths=difficulties.map(difficulty=>'/reveal-media/faces/'+difficulty.toLowerCase().replace(' ','-')+'.mp3');
  const resultPaths=['/reveal-media/results/very-rare.mp3','/reveal-media/results/good.mp3','/reveal-media/results/okay.mp3','/arcade-audio/level-complete.mp3'];
@@ -542,6 +542,53 @@ test('Gacha face and result audio uses the correct samples and reduced reveal vo
   await Promise.resolve();
   sound.playGameReady('gdDeath');
   assert.deepEqual(clips.slice(-2),[completion,'/assets/audio/gd-death.mp3?v=2']);
+  let clock=performance.now();
+  t.mock.method(performance,'now',()=>clock);
+  sound.claimReward({stars:true});sound.claimReward({gems:true});
+  clock+=1000;
+  await Promise.all([sound.prepareGame('magicDing'),sound.prepareGame('shards')]);
+  assert.deepEqual(clips.slice(-2),['/reward-media/magic-ding.mp3','/reward-media/shards-sfx.mp3']);
+  const nextSound=createPackSound(),previousClips=clips.length;
+  nextSound.claimReward({stars:true});
+  nextSound.stop();clock+=1000;
+  await nextSound.prepareGame('magicDing');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(clips.length,previousClips);
+ }finally{Object.assign(globalThis,previous);}
+});
+
+test('Trusted input resumes game audio after autoplay blocks a background attempt',async t=>{
+ const previous={window:globalThis.window,document:globalThis.document};
+ const activation={hasBeenActive:false,isActive:false},pending=[],clips=[];
+ let attempts=0;
+ t.mock.getter(globalThis,'navigator',()=>({userActivation:activation}));
+ t.mock.method(globalThis,'fetch',async path=>new Response(path));
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false});
+ globalThis.window=Object.assign(new EventTarget(),{AudioContext:class{
+  state='suspended';currentTime=0;
+  createDynamicsCompressor(){return {connect(){},threshold:{},knee:{},ratio:{},attack:{},release:{}}}
+  createGain(){return {connect(){},gain:{}}}
+  createBufferSource(){return {connect(){},playbackRate:{},start(){clips.push(this.buffer.url)}}}
+  async decodeAudioData(data){return {url:new TextDecoder().decode(data)}}
+  resume(){
+   attempts++;
+   if(!activation.isActive)return new Promise(resolve=>pending.push(resolve));
+   this.state='running';pending.splice(0).forEach(resolve=>resolve());return Promise.resolve();
+  }
+ }});
+ try{
+  const sound=createPackSound();
+  await sound.prepareGame('magicDing');
+  assert.equal(attempts,0);
+  activation.hasBeenActive=true;
+  sound.unlock();sound.unlock();
+  assert.equal(attempts,1);
+  activation.isActive=true;
+  sound.unlock({isTrusted:true});
+  assert.equal(attempts,2);
+  sound.claimReward({stars:true});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(clips,['/reward-media/magic-ding.mp3']);
  }finally{Object.assign(globalThis,previous);}
 });
 
@@ -549,6 +596,8 @@ test('Coin payouts use the pickup cue even when they include XP or keys',()=>{
  const wallet={achievementKeysPaid:3},before=beforeReward(wallet);
  const star=()=>commandReward('kingdom.computer.collect',{}, {earned:1},wallet,before);
  assert.deepEqual(star(),{bonus:false,keys:false,stars:true});
+ assert.deepEqual(commandReward('kingdom.gem-mine.collect',{}, {earned:1},wallet,before),{bonus:false,keys:false,gems:true});
+ assert.equal(commandReward('kingdom.gem-mine.collect',{}, {earned:0},wallet,before),undefined);
  wallet.achievementKeysPaid++;
  assert.deepEqual(star(),{bonus:true,keys:true,stars:true});
  const army={id:'battle-1'},prize={coins:28,gems:1,demonKeys:2};
