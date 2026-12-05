@@ -4,7 +4,11 @@ const art='/card-art/backs/';
 const modes=new Map([['Cube','cube'],['Ship','ship'],['Wave','wave'],['Ball','ball'],['Spider','spider'],
  ['Robot','robot'],['UFO','ufo'],['Old Swing','swing'],['New Swing','swing'],['Swing','swing'],['Jetpack','jetpack']]);
 const cardModes=new Map();
-const modeArt=id=>cardModes.get(id)?art+cardModes.get(id)+'.webp':'/assets/gd-star.png';
+const cardMode=id=>cardModes.get(id)||'star';
+const modeArt=mode=>art+mode+(mode==='star'?'.png':'.webp');
+// The horns and transparent corners make demon faces look smaller at equal widths.
+const faceWidths=new Map([['Demon',40],['Easy Demon',39],['Medium Demon',40],['Hard Demon',40],
+ ['Insane Demon',42],['Extreme Demon',43],['Impossible',39]]);
 
 export function indexCardModes(records){
  cardModes.clear();
@@ -16,8 +20,10 @@ export function indexCardModes(records){
  }
  // Profiles and old openings can be viewed while the level catalogue refreshes.
  for(const img of document.querySelectorAll('[data-card-mode-id]')){
-  const src=modeArt(Number(img.dataset.cardModeId));
-  if(img.getAttribute('src')!==src)img.src=src;
+  const mode=cardMode(Number(img.dataset.cardModeId));
+  if(img.dataset.cardMode===mode)continue;
+  img.dataset.cardMode=mode;
+  img.src=modeArt(mode);
  }
 }
 
@@ -39,11 +45,12 @@ function paper(difficulty,rarity,rank){
 export function cardBackMark(card,rarity,rank){
  if(typeof card==='string')card={difficulty:card};
  rarity??=cardRarity(card);rank??=displayCardRank(card);
- const id=Number(card.id)||0,difficulty=card.difficulty||'Auto';
- return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" aria-hidden="true" style="--print-paper:url('+art+'paper-'+paper(difficulty,rarity,rank)+'.webp)">'+
+ const id=Number(card.id)||0,difficulty=card.difficulty||'Auto',mode=cardMode(id);
+ return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" aria-hidden="true" style="--print-paper:url('+art+'paper-'+paper(difficulty,rarity,rank)+'.webp);--back-face-width:'+(faceWidths.get(difficulty)||37)+'%">'+
+  '<span class="gd-card-back-print">'+
+  '<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">'+
   '<img class="gd-card-back-brand" src="'+art+'kingdom.webp" alt="">'+
-  '<img class="gd-card-back-face" src="'+cardFace(difficulty)+'" alt="">'+
-  '<img class="gd-card-back-mode" data-card-mode-id="'+id+'" src="'+modeArt(id)+'" alt=""></span>';
+  '<img class="gd-card-back-face" src="'+cardFace(difficulty)+'" alt=""></span></span>';
 }
 
 export const cardStockEdges=['left','right','top','bottom'].map(side=>
