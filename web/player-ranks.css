@@ -206,3 +206,5 @@
 .profile-sources>span{margin-inline-end:auto}
 .profile-sources .groks-wordmark{display:block;width:clamp(72px,12vw,96px);height:auto;object-fit:contain}
 .profile-sources{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:1rem;padding-top:.8rem;border-top:1px solid #39485d;color:#abb9ca;font-size:.88rem}
+
+.player-level>[data-xp-percent],.player-level>[data-xp-level],.level-up-meter>span{position:relative;flex:none;white-space:nowrap;line-height:1.25}

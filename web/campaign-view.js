@@ -33,9 +33,9 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
  const rules=stageRules(stage);
  return '<section class="campaign" aria-label="Battle campaign"><header class="campaign-heading"><h2>Campaign</h2>'+
   '<div><span><b>'+stages+' / '+campaignStages.length+'</b> cleared</span><span>'+ratingIcon()+' <b>'+medals+' / '+campaignStages.length*3+'</b></span></div></header>'+
-  action+'<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'"><img class="campaign-art" src="'+enc(coverSource(stage.team.at(-1)))+'" alt="">'+
-  '<div class="campaign-focus-body"><small class="campaign-tier"><img src="'+face(difficulties[stage.tier])+'" alt=""> Stage '+stage.number+' · '+difficulties[stage.tier]+' · '+campaignStageLabel(stage)+'</small>'+
-  '<h3>'+stage.name+'</h3><p class="campaign-captain">Captain <b>'+stage.captain+'</b></p>'+
+  '<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'"><img class="campaign-art" src="'+enc(coverSource(stage.team.at(-1)))+'" alt="">'+
+  '<header class="campaign-focus-title"><small class="campaign-tier"><img src="'+face(difficulties[stage.tier])+'" alt=""> Stage '+stage.number+' · '+difficulties[stage.tier]+' · '+campaignStageLabel(stage)+'</small>'+
+  '<h3>'+stage.name+'</h3><p class="campaign-captain">Captain <b>'+stage.captain+'</b></p></header>'+action+'<div class="campaign-focus-body">'+
   '<ul class="campaign-rules">'+rules.map(rule=>'<li>'+rule+'</li>').join('')+'</ul>'+
   '<ul class="campaign-goals">'+goals.map(([done,label])=>'<li class="'+(done?'earned':'')+'">'+ratingIcon()+
    '<span>'+label+'</span>'+(done?'<strong>Earned</strong>':'')+'</li>').join('')+'</ul>'+

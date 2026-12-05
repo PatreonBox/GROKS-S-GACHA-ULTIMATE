@@ -1,3 +1,4 @@
+import {setGdText} from './gd-text.js';
 import {compactStat} from './display-numbers.js';
 import {playerProgress,playerXpAtLevel} from './player-progression.js';
 
@@ -60,10 +61,10 @@ function ensureToast(){
 function draw(view,value){
  const {level,xp,goal,ratio}=value;
  const count=Math.floor(ratio*100)+'%';
- if(view.count.textContent!==count)view.count.textContent=count;
+ setGdText(view.count,count);
  view.track.style.setProperty('--xp-fill',ratio*100+'%');
  view.track.toggleAttribute('data-xp-full',ratio===1);
- if(view.last?.level!==level)view.level.textContent='Level '+level;
+ if(view.last?.level!==level)setGdText(view.level,'Level '+level);
  if(view===inline&&(view.last?.xp!==xp||view.last?.level!==level)){
   const label=format.format(xp)+' / '+format.format(goal)+' XP to Level '+(level+1);
   view.track.setAttribute('aria-valuemax',goal);

@@ -75,6 +75,10 @@ export function paintImpact(ctx,hit,now){
    ctx.globalCompositeOperation='source-over';
    stamp(ctx,stamps.smoke,px,py-spread*size*.22,size*(.30+.47*spread),a,fade*.68);
    ctx.globalCompositeOperation='lighter';
+  }else if(i%3){
+   const side=Math.max(2,size*(i%2?.039:.061)*(1-age*.56));
+   ctx.globalAlpha=fade;ctx.fillStyle=i%2?color:'#fff';
+   ctx.fillRect(Math.round(px-side/2),Math.round(py-side/2),side,side);
   }else{
    stamp(ctx,stamps.glint,px,py,size*(i%2?.12:.19)*(1-age*.40),a+age,fade);
   }

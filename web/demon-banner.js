@@ -184,6 +184,12 @@ export async function bannerShowcaseLevels(getPool,hasArt,wallet){
 export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},random=randomBelow){
  const banner=demonBanners[id],level=playerProgress(wallet.playerXp).level,access=dropAccess(level);
  if(target&&!dropEligible(target,access))throw Error('That featured level is locked. '+dropAccessSummary(level));
+ if(selection?.card&&!dropEligible(selection.card,access))throw Error('This card is locked. '+dropAccessSummary(level));
+ if(selection?.candidates){
+  const candidates=selection.candidates.filter(row=>dropEligible(row,access));
+  if(!candidates.length)throw Error('This difficulty is locked. '+dropAccessSummary(level));
+  selection={...selection,candidates};
+ }
  const {groups,groupCounts}=availableBannerGroups(catalogue,access),luck=wallet.luck||0;
  const odds=bannerOdds(id,level,{luck,groups}),pity=bannerPity(wallet,id),focus=target&&cardRarity(target,target[10]||0).index;
  const focusIndex=target?groups[focus].indexOf(target):-1;
@@ -278,7 +284,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
     drawDifficultyPercents[0]=declaredWeights[category];
     chance=drawRarityPercents[0]*(selected===target?targetShare(base):otherShare(base,rarity));
    }else{
-    // A locked pick uses fully unlocked reference odds for its normal rarity reveal.
+    // A forced test card can fall outside the featured weighting table.
     const full=bannerOdds(id,level,{luck,allRarities:true,groups:catalogue.groups});
     drawRarityPercents[0]=full[rarity].percent;
     drawDifficultyPercents[0]=full.reduce((sum,entry,i)=>sum+entry.percent*(catalogue.groupCounts[i][category]||0)/catalogue.groups[i].length,0);

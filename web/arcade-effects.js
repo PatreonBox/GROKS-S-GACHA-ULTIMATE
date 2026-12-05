@@ -81,20 +81,17 @@ export function drawArcadeDeath(ctx,{x,y,age,skin,scale=1,reduced=false}){
  if(age<0||age>=arcadeDeathDuration)return;
  const progress=age/arcadeDeathDuration,reach=1-(1-progress)**2,fade=1-progress;
  const {primary,secondary}=flightPalette(skin),opacity=ctx.globalAlpha;
- function dot(x,y,radius,color){
-  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
- }
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
- const radius=reduced?14:10+48*reach;
- ctx.globalAlpha=opacity*fade*.48;
- dot(0,0,radius,'#ffffff');
- ctx.globalAlpha=opacity*fade*.27;
- dot(0,0,radius,secondary);
- ctx.globalAlpha=opacity*fade**3*.84;
- dot(0,0,9+reach*7,primary);
+ ctx.globalAlpha=opacity*fade**2;
+ ctx.fillStyle=primary;
+ const flash=(reduced?7:12)*fade;ctx.fillRect(-flash,-flash,2*flash,2*flash);
  if(!reduced){
   ctx.globalAlpha=opacity*fade**.68;
-  for(const mote of motes)dot(mote.x*reach,mote.y*reach+8*progress**2,mote.radius*(.45+.55*fade),mote.accent?secondary:'#fff');
+  for(const [i,mote] of motes.entries()){
+   const size=mote.radius*(1+fade),px=mote.x*reach,py=mote.y*reach+12*progress**2;
+   ctx.fillStyle=mote.accent?secondary:i%3===0?'#fff':primary;
+   ctx.fillRect(Math.round(px-size/2),Math.round(py-size/2),size,size);
+  }
  }
  ctx.restore();
 }

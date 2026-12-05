@@ -1,3 +1,5 @@
+import {mountArcadeResult} from './arcade-result.js';
+import {setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
@@ -36,14 +38,15 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   (musicTrack?'<button type="button" class="runner-music" data-music aria-label="Level music"></button>':'')+
   (breakwater?'<button type="button" class="runner-hitboxes" data-hitboxes aria-pressed="false">Hitboxes</button>':'')+
   helpButton+'<button type="button" data-close aria-label="Close level">'+ico('exit')+'</button></div></div>'+
-  '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div><div class="runner-clear" aria-hidden="true" hidden><strong>LEVEL COMPLETE</strong></div></div>'+
+  '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div></div>'+
   '<div class="runner-controls"><div class="runner-message" aria-live="polite"></div><button type="button" class="runner-touch game-touch" hidden>'+(ball?'Flip gravity':course.mode==='cube'?'Tap to jump':'Hold to climb')+'</button><div class="runner-buttons"></div></div>';
  document.body.append(dialog);dialog.showModal();
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),message=dialog.querySelector('.runner-message'),buttons=dialog.querySelector('.runner-buttons');
  const pad=dialog.querySelector('.runner-touch');
  const readout=dialog.querySelector('.runner-progress'),attemptLabel=dialog.querySelector('.runner-attempt');
+ setGdText(readout,endless?'0:00':'0%');
  const viewport=dialog.querySelector('.runner-frame');
- const banner=viewport.querySelector('.runner-clear'),limboBackdrop=limbo?mountLimboBackdrop(viewport):null;
+ const resultPanel=mountArcadeResult(viewport),limboBackdrop=limbo?mountLimboBackdrop(viewport):null;
  const courseHeight=course.height??HEIGHT;
  let viewWidth=WIDTH,viewHeight=courseHeight,hitboxes=false;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -105,7 +108,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   highWater=value;
   const attemptToken=token;
   return Promise.resolve(onResult(token,{ticks,trace:trace.slice(),key})).then(result=>{
-   if(closed||attemptToken!==token||phase!=='won'||!result?.cleared)return;
+   if(closed||attemptToken!==token||!result)return;
+   if(result.newBest&&['won','lost'].includes(phase))resultPanel.best(result.percent+'%');
+   if(phase!=='won'||!result.cleared)return;
    const {demonKeys,playerXpEarned}=result,rewards=[remix.quote];
    if(playerXpEarned)rewards.push('+'+playerXpEarned+' XP');
    if(demonKeys)rewards.push('+'+demonKeys+' Demon '+(demonKeys===1?'Key':'Keys'));
@@ -144,6 +149,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   finalSave=Promise.resolve(onResult(run,proof())).then(result=>{
    if(token!==run||closed)return;
    updateEndlessReceipt(result);
+   if(result.newBest&&phase==='lost')resultPanel.best(clock(result.survivedSeconds));
    message.textContent='Survived '+clock(result.survivedSeconds??ticks*STEP)+' · +'+keysEarned+' Demon '+(keysEarned===1?'Key':'Keys')+' · +'+xpEarned+' XP';
   }).catch(()=>{if(!closed&&token===run)message.textContent='Your endless result could not be saved.'});
   return finalSave;
@@ -173,7 +179,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   const died=!won&&phase!=='paused';
   music?.pause();keyFinale?.close();keyFinale=null;
   phase=won?'won':'lost';pad.hidden=true;resetInput();buttons.replaceChildren();
-  if(won){clearAt=performance.now();banner.hidden=false;}
+  if(won){clearAt=performance.now();resultPanel.clear();}
   if(died){
    s.trace.length=0;deathAt=performance.now();attemptLabel.setAttribute('data-crashed','');
   }
@@ -182,17 +188,17 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    sound.playGameReady(won?'gdComplete':'gdDeath',{level:won ? .80 : .76},()=>!closed&&phase===outcome&&s===endedAttempt);
   }
   if(endless){
-   readout.textContent=clock(ticks*STEP);
+   setGdText(readout,clock(ticks*STEP));
    message.textContent='Saving your endless run…';
    sendEndlessResult();
    if(won)burst(s.x,s.y,26,color);
   }else if(won){
-   finalSave=persist(100,key);readout.textContent=breakwater||!remix.finish?'100%':remix.finish+'% · CUT!';
+   finalSave=persist(100,key);setGdText(readout,breakwater||!remix.finish?'100%':remix.finish+'% · CUT!');
    message.textContent=breakwater?'Breakwater cleared.':practice?'Finale cleared in practice.':remix.quote;
    burst(s.x,s.y,26,color);
   }else{
    const n=displayed(),wrong=remix.mark==='KEY'&&s.x>=course.end;
-   readout.textContent=n+'%';finalSave=persist(n,key);
+   setGdText(readout,n+'%');finalSave=persist(n,key);
    const retryHint=breakwater?'Hit '+(s.contact==='ramp'?'a ramp.':s.contact==='saw'?'a saw.':'the '+s.contact+'.'):
     wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'Try again.';
    message.textContent=(practice?'Practice':'Attempt '+attempt)+' · '+n+'%. '+retryHint;
@@ -212,7 +218,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  function onClear(){
   if(!limbo){finish(true);return;}
   music?.pause();phase='key';pad.hidden=true;resetInput();
-  readout.textContent='99%';message.textContent='Choose a key slot or press 1–8.';
+  setGdText(readout,'99%');message.textContent='Choose a key slot or press 1–8.';
   buttons.replaceChildren();draw();keyFinale.choose();
  }
  function noteTrail(x,y){
@@ -260,7 +266,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    collectCheckpoint();
   }
   draw(now);const progress=endless?endlessProgress():displayed()+'%';
-  if(progress!==lastPercent){readout.textContent=progress;lastPercent=progress}
+  if(progress!==lastPercent){setGdText(readout,progress);lastPercent=progress}
   frame=requestAnimationFrame(tick);
  }
  function running(){
@@ -272,7 +278,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  async function start(isPractice=false){
   if(!['ready','lost','won'].includes(phase))return;
   cancelAnimationFrame(frame);keyFinale?.close();keyFinale=null;
-  banner.hidden=true;attemptLabel.removeAttribute('data-crashed');
+  resultPanel.reset();attemptLabel.removeAttribute('data-crashed');
   if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
   phase='starting';message.textContent='Preparing attempt…';buttons.replaceChildren();
@@ -291,8 +297,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(endless){
     course=createEndlessCourse(remix,session.seed);paint=makeArt();
     interval=session.interval;keysRemaining=session.keysRemaining;nextCheckpoint=interval;
-    readout.textContent=endlessProgress();
-   }else readout.textContent='0%';
+    setGdText(readout,endlessProgress());
+   }else setGdText(readout,'0%');
    practice=isPractice;s=newAttempt(course,practice?course.finale:0);resetInput();
    music?.reset();
    if(limbo)keyFinale=openLimboFinale(viewport,session.keySeed,(slot,won)=>finish(won,slot));
@@ -334,7 +340,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  };
  const observer=new ResizeObserver(resize);observer.observe(viewport);
  dialog.addEventListener('close',()=>{
-  closed=true;
+  closed=true;resultPanel.reset();
   if(endless)sendEndlessResult();
   keyFinale?.close();limboBackdrop?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop();
   sound.playGameReady('gdQuit',{level:.65},()=>document.body.dataset.account!=='locked');

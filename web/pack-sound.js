@@ -222,12 +222,12 @@ export function createPackSound(){
  }
  function stop(){generation++;silence(true)}
  function stopAll(){generation++;audioEpoch++;silence()}
- function emitClip(track,[offset,length],lane,rate,pan,level,loopLength=0){
+ function emitClip(track,[offset,length],lane,rate,pan,level,loopLength=0,delay=0){
   const active=[...voices].filter(v=>v.lane===lane&&!v.stopping);
   if(active.length>=limits[lane])fadeOut(active[0],lane==='xp'?.18:undefined);
   const source=ctx.createBufferSource(),gain=ctx.createGain();
   source.buffer=track;source.playbackRate.value=rate;gain.gain.value=level;
-  const start=ctx.currentTime;
+  const start=ctx.currentTime+delay;
   if(lane==='rareMusic'||lane==='rareBed'){
    gain.gain.setValueAtTime(.0001,start);
    gain.gain.linearRampToValueAtTime(level,start+.07);
@@ -477,9 +477,9 @@ export function createPackSound(){
   if(loading||resuming)Promise.all([loading,resuming]).then(playReady);
   else playReady();
  }
- async function playLevelCharge(name,onStart){
+ async function playLevelCharge(name,onStart,minimumWindup=0){
   if(!enabled||document.hidden||!audioPercent('sfx'))return;
-  const epoch=audioEpoch,[,fallback,,bank]=gameCues[name];
+  const requestedAt=performance.now(),epoch=audioEpoch,[,fallback,,bank]=gameCues[name];
   let loadTimer;
   try{
    const loading=prepareGame(bank);
@@ -492,9 +492,11 @@ export function createPackSound(){
    if(!track)return;
    const clip=sample?[0,sample.duration]:cues[fallback];
    cueSerial++;
-   const {source,start}=emitClip(track,clip,'level',1,0,.79);
-   // Reveal on the measured impact of each clip; the voice keeps playing its decay.
-   const impact=start+Math.min(clip[1],sample?levelImpact[name]:clip[1]*.32);
+   const peak=Math.min(clip[1],sample?levelImpact[name]:clip[1]*.32);
+   const delay=Math.max(0,(minimumWindup-performance.now()+requestedAt)/1000-peak);
+   const {source,start}=emitClip(track,clip,'level',1,0,.79,0,delay);
+   // The silent marker and the audible accent share one audio clock.
+   const impact=start+peak;
    await new Promise(resolve=>{
     // This silent marker uses the same audio clock as the cue.
     const marker=ctx.createConstantSource();

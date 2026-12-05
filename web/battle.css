@@ -228,14 +228,14 @@ body:has(#battleRoom:not([hidden]) .live-arena){overflow:hidden}
 .runner-frame canvas{aspect-ratio:3 / 1;border:0;object-fit:contain}
 .runner-frame canvas:focus-visible{outline:2px solid var(--remix);outline-offset:-2px}
 .runner-status{position:absolute;left:10px;right:10px;bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none}
-.runner-status span{position:static;padding:3px 8px;border:1px solid #77a2c990;border-radius:4px;color:#eef6ff;background:#101a2cdc;font:750 clamp(10px,1.25vw,15px)/1.25 var(--game-font)}
+.runner-status>span{position:static;padding:3px 8px;border:1px solid #77a2c990;border-radius:4px;color:#eef6ff;background:#101a2cdc;font:750 clamp(10px,1.25vw,15px)/1.25 var(--game-font)}
 .runner-status .runner-attempt{color:var(--remix);letter-spacing:.065em}
 .runner-controls{margin-top:12px;flex-wrap:wrap}
 .runner-buttons{flex-wrap:wrap}
 @media(max-width:650px){
  .runner-modal{width:98vw;padding:11px}
  .runner-status{left:5px;right:5px;bottom:4px}
- .runner-status span{padding:2px 4px}
+ .runner-status>span{padding:2px 4px}
  .runner-controls{gap:7px}
 }
 .runner-frame::after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--remix);transform:scaleX(var(--runner-progress,0));transform-origin:left;box-shadow:0 0 7px var(--remix);pointer-events:none}

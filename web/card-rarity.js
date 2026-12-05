@@ -3,7 +3,7 @@ import {difficulties} from './drop-access.js';
 const definitions=[
  ['Common','#aeb9cf'],['Uncommon','#8ad6ae'],['Rare','#84c8ff'],['Epic','#c4a0ff'],
  ['Legendary','#ffd47a'],['Mythic','#ff9aab'],['Ancient','#f0ae7a'],['Exotic','#76e9cf'],
- ['Celestial','#b5b5ff'],['Secret','#ed90f1'],['Divine','#ffebae'],['Apex','#ff9d84'],['Impossible','#e6c1ff']
+ ['Celestial','#b5b5ff'],['Secret','#ed90f1'],['Divine','#ffebae'],['Apex','#ff9d84'],['Impossible','#aeffcf']
 ];
 
 export const cardRarities=Object.freeze(definitions.map(([label,color],index)=>Object.freeze({

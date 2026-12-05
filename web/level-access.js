@@ -15,13 +15,13 @@ export const features={
  upgrades:{level:10,name:'Gem Upgrades',href:'#gacha/upgrades',icon:'spark',art:'/assets/ui/gem-upgrades.png',detail:'Upgrade Gacha Luck and your chance to draw an extra card.'},
  trading:{level:15,name:'Trading',href:'#trading',icon:'trade',detail:'Find players and exchange cards at Level 15.'},
  towerExpansion:{level:15,name:'Tower Level 3',href:'#kingdom',icon:'tower',detail:'Complete the Tower Level 2 buildings and upgrade your three-lot Kingdom.'},
- demonPro:{level:20,name:'Pro Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Spend five Demon Keys per draw for higher premium rarity odds.'}
+ demonPro:{level:7,name:'Pro Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Spend five Demon Keys per draw for higher premium rarity odds.'}
 };
 export const packLevels={common:0,uncommon:0,rare:2,'super-rare':5,epic:8,legendary:14,mythic:20,godly:30};
 const packTitles={rare:'Rare','super-rare':'Super Rare',epic:'Epic',legendary:'Legendary',mythic:'Mythic',godly:'Godly'};
 const milestones=[
  ...dropUnlocks.map(access=>({
-  level:access.level,name:dropAccessName(access),href:'#gacha',difficulty:access.name,detail:'Available in pack and banner draws.'
+  level:access.level,name:dropAccessName(access),href:'#gacha',difficulty:access.name,detail:access.fullList?'Eligible in Demon banners and Godly packs.':access.level===9?'All regular card rarities and Extreme Demon ranks are available.':'Available in eligible pack and banner draws.'
  })),
  ...Object.values(features),
  ...Object.entries(packTitles).map(([id,name])=>({

@@ -277,11 +277,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(arcadePage)return remixPicker(selection,ready);
   const selector='<label class="arena-label" for="arenaChoice">Arena difficulty</label><select id="arenaChoice" aria-label="Arena difficulty">'+difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'" '+(tier===i+1?'selected':'')+'>'+d+'</option>').join('')+'</select>';
   const campaign=battleView==='campaign';
-  const action=owned.length<4?'<a href="#gacha" class="bt-primary">Open packs</a>':ready?
-   '<button type="button" class="bt-primary" data-start '+(busy?'disabled':'')+'>'+(campaign?'Enter stage':'Enter battle')+'</button>':
-   '<button type="button" class="bt-primary" data-edit>Choose squad</button>';
-  const editSquad=ready||owned.length>0&&owned.length<4?'<button type="button" class="outline" data-edit>Edit squad</button>':'';
-  const actions='<div class="battle-entry-actions">'+action+editSquad+'</div>';
+  const enter=ready?'<button type="button" class="bt-primary" data-start '+(busy?'disabled':'')+'>'+gdText(campaign?'Enter stage':'Enter battle')+'</button>':'';
+  const edit='<button type="button" class="'+(ready?'outline':'bt-primary')+'" data-edit>'+gdText('Edit squad')+'</button>';
+  const openPacks=owned.length<4?'<a href="#gacha" class="outline">'+gdText('Open packs')+'</a>':'';
+  const actions='<div class="battle-entry-actions">'+enter+edit+openPacks+'</div>';
   const poster='<section class="arena-poster'+(tier>=6?' demon-poster':'')+'" style="--arena:'+colors[tier]+'"><div class="arena-copy">'+
    '<h2>'+gdText(difficulties[tier]+' arena')+'</h2>'+actions+'<div class="arena-difficulty">'+selector+'</div>'+
    '<div class="bounty">'+coin+'<b>'+payoutRange(tier)+'</b> coins per enemy</div></div>'+

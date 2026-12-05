@@ -156,7 +156,7 @@ test('pack purchase commits the debit, cards, and receipt together',async()=>{
  assert.deepEqual(pulls[0],pulls[1]);
  assert.equal(pulls[0].opened,pulls[0].quantity);
  const paid=await f.wallet(session);
- assert.equal(paid.coins,135);
+ assert.equal(paid.coins,100);
  assert.equal(paid.pending,null);
  assert.equal(paid.lastPull.id,pulls[0].id);
  assert.equal(nonAchievementXp(paid),5);
@@ -168,6 +168,21 @@ test('pack purchase commits the debit, cards, and receipt together',async()=>{
  assert.equal(complete.lastPull.id,pulls[0].id);
  assert.equal(complete.playerXp,paid.playerXp);
  assert.equal(complete.demonKeysToClaim,undefined);
+});
+
+test('each early coin pack charges the advertised price',async()=>{
+ const f=fixture(),player=await f.open();
+ for(const [packId,price] of [['common',50],['uncommon',350],['rare',4000],['super-rare',50000]]){
+  f.store(player.id,w=>{w.coins=price-1;w.playerXp=playerXpAt(8)});
+  const buy=()=>f.command(player,'pack.buy',{packId,quantity:1});
+  assert.equal((await buy()).status,400);
+  f.store(player.id,w=>{w.coins=price});
+  const response=await buy();
+  assert.equal(response.status,200);
+  const {wallet,opening}=await response.json();
+  assert.equal(wallet.coins,0);
+  assert.equal(opening.coinCost,price);
+ }
 });
 
 test('a paid draw keeps its original receipt after another purchase and a delayed retry',async t=>{
@@ -229,7 +244,7 @@ test('Gacha history saves completed openings once, paginates equal timestamps an
   f.command(player,'pack.advance',{id:pending.id,opened:2},key)));
  for(const response of finished)assert.equal(response.status,200);
  const [pack]= (await first()).entries;
- assert.deepEqual([pack.id,pack.quantity,pack.cards,pack.coinCost],[pending.id,2,8,30]);
+ assert.deepEqual([pack.id,pack.quantity,pack.cards,pack.coinCost],[pending.id,2,8,100]);
  assert.ok(pack.openedAt>0);
  const detail=await first('&opening='+pending.id);
  assert.equal(detail.opening.opened,2);
@@ -1255,6 +1270,7 @@ test('player level starts at zero and pack experience credits each opening once'
  assert.equal(playerProgress(120).goal,130);
  assert.equal(playerProgress(120).total,120);
  assert.equal((await f.wallet(player)).playerXp,0);
+ f.store(player.id,w=>{w.coins=500});
  const bought=await f.command(player,'pack.buy',{packId:'common',quantity:10}).then(r=>r.json());
  assert.equal(nonAchievementXp(bought.wallet),50);
  assert.equal(bought.wallet.pending,null);
@@ -1862,7 +1878,7 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
  assert.equal(ready.lastPull.playerXpEarned,5);
  assert.equal(ready.pending,null);
  assert.deepEqual([2,4,5,7,8,10,14,20,30],[packLevels.rare,featureLevel('arcade'),featureLevel('merge'),featureLevel('bulk'),featureLevel('kingdom'),featureLevel('upgrades'),packLevels.legendary,packLevels.mythic,packLevels.godly]);
- assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Hard Demon','Kingdom','Arena','PVP Arena','Army mode','Cube shop','Epic pack']);
+ assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Kingdom','Arena','PVP Arena','Army mode','Cube shop','Epic pack']);
  assert.deepEqual([levelCue(1,2),levelCue(1,3),levelCue(4,5),levelCue(3,6),levelCue(9,11)],
   ['levelSingle','levelMulti','levelMilestone','levelMilestone','levelMilestone']);
 });
@@ -1901,7 +1917,7 @@ test('sign-in claims a verified guest save and preserves its cards',async()=>{
  assert((await signIn.json()).signedIn);
  assert.match(signIn.headers.get('set-cookie'),/Max-Age=0/);
  const synced=await f.wallet({subject:'fixture-account'});
- assert.equal(synced.coins,135);
+ assert.equal(synced.coins,100);
  const {cards}=await f.call('/api/game?view=cards',{subject:'fixture-account'}).then(res=>res.json());
  assert.equal(cards.reduce((sum,card)=>sum+card.copies,0),4);
 });
@@ -2074,7 +2090,7 @@ test('Meme Arcade rewards a verified Tidal Wave cut once, including an older cle
  for(const receipt of receipts){
   assert.equal(receipt.status,200);
   const {wallet,result}=await receipt.json();
-  assert.deepEqual(result,{percent:100,playerXpEarned:0,cleared:true,demonKeys:2});
+  assert.deepEqual(result,{percent:100,playerXpEarned:0,cleared:true,demonKeys:2,newBest:false});
   assert.equal(wallet.demonKeys,before.demonKeys+2);
   assert.equal(wallet.coins,before.coins);
   assert.equal(wallet.remixKeyRewards[remix.id],2);
@@ -2162,6 +2178,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  assert.equal(finished.status,200);
  const {result:receipt,wallet}=await finished.json();
  assert.equal(receipt.terminal,true);
+ assert.equal(receipt.newBest,true);
  assert.equal(receipt.demonKeys,0);
  assert.equal(receipt.playerXpEarned,9);
  assert.equal(wallet.remixEndlessBest[remix.id],20);
@@ -3026,6 +3043,7 @@ test('LIMBO verifies the mini-wave during the eight-key shuffle and pays the fir
  for(const win of wins){
   const {wallet,result}=await win.json();
   assert.equal(result.playerXpEarned,100);
+  assert.equal(result.newBest,true);
   assert.equal(result.cleared,true);
   assert.equal(result.demonKeys,10);
   assert.equal(wallet.remixKeyRewards[remix.id],10);
@@ -3524,6 +3542,7 @@ test('Demon banner guarantees scale from Legendary and Mythic through Ancient an
  for(const [id,[lower,upper]] of Object.entries(floors)){
   const rules=bannerGuarantees(id);
   assert.deepEqual(rules.map(goal=>[goal.limit,goal.rarity.id]),[[50,lower],[200,upper]]);
+  assert.deepEqual(rules.map(goal=>goal.unlock),{standard:[3,5],special:[5,7],pro:[7,9]}[id]);
   const wallet={playerXp:playerXpAt(20),bonus:0,luck:0,demonBanner:{pity:{}}};
   const run=rollDemonBanner(id,200,wallet,{catalogue},()=>0);
   assert.deepEqual(run.guarantees,[[49,lower],[99,lower],[149,lower],[199,upper]].map(([draw,tier])=>({draw,tier})));
@@ -3533,10 +3552,26 @@ test('Demon banner guarantees scale from Legendary and Mythic through Ancient an
   assert.deepEqual(regularHit.guarantees,[]);
   assert.deepEqual(regularHit.pity,{legendary:0,mythic:0});
  }
- const locked={playerXp:playerXpAt(12),bonus:0,demonBanner:{pity:{special:{legendary:49,mythic:199}}}};
+ const locked={playerXp:playerXpAt(4),bonus:0,demonBanner:{pity:{special:{legendary:49,mythic:199}}}};
  const paused=rollDemonBanner('special',1,locked,{catalogue},()=>0);
  assert.deepEqual(paused.pity,{legendary:49,mythic:199});
  assert.deepEqual(paused.guarantees,[]);
+});
+
+test('paid Pro banner draws can reach each advertised guarantee at its unlock level',async()=>{
+ const f=fixture(),player=await f.open();
+ const setup=level=>f.store(player.id,w=>{
+  w.playerXp=playerXpAt(level);w.demonKeys=10;w.demonBanner.pity={pro:{legendary:49,mythic:199}};
+ });
+ const pull=()=>f.command(player,'demon.pull',{banner:'pro',quantity:1});
+ setup(6);
+ assert.equal((await pull()).status,400);
+ for(const [level,rarity] of [[7,'ancient'],[9,'exotic']]){
+  setup(level);
+  const res=await pull();
+  assert.equal(res.status,200);
+  assert.deepEqual((await res.json()).opening.guarantees,[{draw:0,tier:rarity}]);
+ }
 });
 
 test('Open Max unlocks at level 7 for both packs and partial Demon Key draws',async()=>{
@@ -3754,39 +3789,44 @@ test('Special banner picker browses every eligible level without exposing hidden
  assert.deepEqual((await browse({q:'11280109'})).rows,[]);
  assert.deepEqual((await browse({category:'Impossible',impossible:'1'})).rows,[]);
  assert.deepEqual((await browse({category:'Easy Demon'})).rows,[]);
- f.store(player.id,w=>{w.playerXp=playerXpAt(13);});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(7);});
  const ranked=await browse({category:'Extreme Demon'});
  assert.ok(ranked.rows.length);
- assert.ok(ranked.rows.every(row=>!row[10]||row[10]>=151));
+ assert.ok(ranked.rows.every(row=>!row[10]||row[10]>=400));
  const top=(await pool('Extreme Demon')).find(row=>row[10]===1);
  assert.equal((await f.command(player,'demon.pull',{banner:'special',targetId:top[0],quantity:1})).status,400);
- f.store(player.id,w=>{w.playerXp=playerXpAt(15);});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(9);});
  assert.ok((await browse({category:'Extreme Demon'})).total>ranked.total);
 });
 
 test('Difficulty caps apply to refocused banner and coin rolls at every unlock threshold',async()=>{
  const catalogue=await demonCatalogue(pool);
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
- const caps=['Harder','Harder','Harder','Easy Demon','Easy Demon','Easy Demon','Medium Demon','Medium Demon',
-  'Hard Demon','Hard Demon','Insane Demon','Insane Demon','Insane Demon','Extreme Demon','Extreme Demon','Extreme Demon'];
- for(const [level,cap] of caps.entries()){
+ const rarities=[1,1,1,4,4,5,5,6,6,11,11,11,11,11,11,12];
+ for(const [level,maximum] of rarities.entries()){
   const access=dropAccess(level),wallet={playerXp:playerXpAt(level),luck:500,bonus:0};
-  assert.equal(access.name,cap);
+  assert.equal(access.rarity,maximum);
+  assert.equal(bannerOdds('standard',level).findLast(tier=>tier.weight>0).index,maximum);
   for(const pack of packs){
    const odds=oddsFor(pack,wallet.luck,{playerLevel:level});
    assert.equal(odds.reduce((sum,{weight})=>sum+weight,0),1_000_000);
    assert.ok(odds.every(({weight},i)=>i<=access.tier||!weight));
    const result=rollPacks(pack,1,wallet,pools,range=>range-1);
-   assert.ok(result.rows.every(row=>dropEligible(row,access)));
+   assert.ok(result.rows.every(row=>dropEligible(row,access)&&cardRarity(row,row[10]||0).index<=maximum));
    assert.equal(result.playerLevelAtPurchase,level);
   }
   for(const banner of ['standard','special','pro']){
    const result=rollDemonBanner(banner,1,wallet,{catalogue},range=>range-1);
-   assert.ok(result.rows.every(row=>dropEligible(row,access)));
+   assert.ok(result.rows.every(row=>dropEligible(row,access)&&cardRarity(row,row[10]||0).index<=maximum));
   }
  }
- assert.equal(dropEligible([0,0,0,0,0,0,'Extreme Demon',0,0,0,150],dropAccess(14)),false);
- assert.match(dropAccessSummary(14),/Level 15 unlocks/);
+ const highRank=[0,0,0,0,0,0,'Extreme Demon',0,0,0,1];
+ assert.equal(dropEligible(highRank,dropAccess(8)),false);
+ assert.equal(dropEligible(highRank,dropAccess(9)),true);
+ assert.equal(dropEligible(highRank,dropAccess(13,6)),false);
+ assert.equal(dropEligible(pools.at(-1)[0],dropAccess(14)),false);
+ assert.equal(dropEligible(pools.at(-1)[0],dropAccess(15)),true);
+ assert.match(dropAccessSummary(14),/Level 15 unlocks Impossible/);
 });
 
 test('Banner previews cover ten difficulties and use eligible levels with art',async()=>{
@@ -3799,13 +3839,13 @@ test('Banner previews cover ten difficulties and use eligible levels with art',a
   assert.equal(groups.length,10);
   return groups;
  };
- const starter=await previews(0),restricted=await previews(13),complete=await previews(15);
+ const starter=await previews(0),restricted=await previews(7),complete=await previews(9);
  assert.ok(starter.slice(0,4).every(group=>group.length));
  assert.ok(starter.slice(4).every(group=>!group.length));
  assert.ok(complete.every(group=>group.length));
  const catalogue=await demonCatalogue(pool),extremes=restricted.at(-1);
  assert.ok(extremes.length&&extremes.length<complete.at(-1).length);
- assert.ok(extremes.every(({id})=>dropEligible(catalogue.levels.get(id),dropAccess(13))));
+ assert.ok(extremes.every(({id})=>dropEligible(catalogue.levels.get(id),dropAccess(7))));
  for(const [index,group] of complete.entries()){
   for(const {id,name,standardWeight,proWeight} of group){
    const row=catalogue.levels.get(id);
@@ -3860,6 +3900,11 @@ test('Owner-only Gacha testing saves the chosen card and finish through the regu
   assert.equal((await f.command(owner,'admin.gacha.open',{banner:'pro',levelId,...invalid})).status,400);
  }
  assert.equal((await f.wallet(owner)).pending,null);
+
+ f.store(owner.id,w=>{w.playerXp=playerXpAt(14)});
+ assert.equal((await f.command(owner,'admin.gacha.open',{banner:'standard',levelId})).status,400);
+ assert.equal((await f.command(owner,'admin.gacha.open',{banner:'standard',category:'Impossible'})).status,400);
+ f.store(owner.id,w=>{w.playerXp=playerXpAt(15)});
 
  // The base banner rolls Holo Auto cards. A selected card must replace just the first slot.
  t.mock.method(crypto,'getRandomValues',array=>{array.fill(0);return array});

@@ -1,3 +1,4 @@
+import {mountArcadeResult} from './arcade-result.js';
 import {ico,setGameAction} from './icons.js';
 import {createDrillViewport} from './drill-world-view.js';
 import {drillTypes} from './card-skills.js';
@@ -42,6 +43,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   if(quality==='perfect')sound.play('perfect',{level:.5,seed:run.score});
  });
  const canvas=view?.canvas;
+ const resultPanel=mountArcadeResult(field);
  let run=makeDrill(kind),phase='ready',frame=0,last=0,carry=0,token=null,closeOnSaved=false,bankReason='',flashAt=-Infinity;
  const keys=new Set(),pointerDirs=new Map();
  let pointer=null,ticks=0,trace=[],recordedAxis=0,verified=0,checkpoint=null,pendingProof=null,retryAt=0;
@@ -126,7 +128,8 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    if(!dialog.open)return;
    token=null;
    if(closeOnSaved){dialog.close();return}
-   phase='done';best=Math.max(best,run.score);
+   phase='done';
+   if(run.score>best){best=run.score;resultPanel.best(compact(best)+' cleared')}
    label.textContent=compact(run.score)+' cleared · '+compact(run.perfect)+' perfect · '+outcome;
    if(run.score>=2)sound.play('trainWin',{level:.56});
    button('Run again',start,'retry').focus({preventScroll:true});button('Back to Upgrades',()=>dialog.close());render();
@@ -166,7 +169,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  async function start(){
   if(!canvas||!['ready','done'].includes(phase))return;
-  phase='starting';actions.replaceChildren();
+  resultPanel.reset();phase='starting';actions.replaceChildren();
   sound.playGameStart({level:.62});sound.prepareGame('gdDeath');
   if(portal){
    for(const clip of ['campaignAttacks','portalBloop1','portalBloop2'])sound.prepareGame(clip);
@@ -235,7 +238,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  window.addEventListener('keyup',keyup);window.addEventListener('blur',pause);document.addEventListener('visibilitychange',hidden);
  dialog.querySelector('[data-exit]').onclick=exit;
  dialog.addEventListener('close',()=>{
-  phase='closed';resize.disconnect();cancelAnimationFrame(frame);view?.close();
+  phase='closed';resultPanel.reset();resize.disconnect();cancelAnimationFrame(frame);view?.close();
   window.removeEventListener('keyup',keyup);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',hidden);
   sound.stop();dialog.remove();onClose();
   sound.playGameReady('gdQuit',{level:.65},()=>document.body.dataset.account!=='locked');

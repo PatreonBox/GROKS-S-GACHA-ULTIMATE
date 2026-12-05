@@ -1,3 +1,5 @@
+import {mountArcadeResult} from './arcade-result.js';
+import {setGdText} from './gd-text.js';
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico,setGameAction} from './icons.js';
 import {starterCube} from './cube-catalog.js';
@@ -77,6 +79,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  const video=dialog.querySelector('video'),canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:true});
  const output=dialog.querySelector('.runner-message'),readout=dialog.querySelector('.runner-progress'),size=dialog.querySelector('[data-size]');
  const action=dialog.querySelector('[data-tidal-action]'),audio=dialog.querySelector('[data-tidal-audio]');
+ const resultPanel=mountArcadeResult(dialog.querySelector('.runner-frame'));
  const pad=dialog.querySelector('.runner-touch');
  const touch=matchMedia('(pointer:coarse)');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -110,7 +113,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   const formLabel=run.form==='cube'?'CUBE':run.form==='transition'?'GET READY':run.mini?'MINI WAVE':'WAVE';
   const percentLabel=(phase==='clear'?100:Math.min(99,Math.floor(time/tidalLength*100)))+'%';
   if(size.textContent!==formLabel)size.textContent=formLabel;
-  if(readout.textContent!==percentLabel)readout.textContent=percentLabel;
+  setGdText(readout,percentLabel);
  }
  function updateControls(){
   pad.textContent=run.form==='cube'?'Tap orb':'Hold to climb';
@@ -147,12 +150,15 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    trail.length=0;
    burstAt=performance.now();
   }
+  if(result==='clear')resultPanel.clear();
   show(result,result==='clear'?'Tidal Wave cleared!':message);
   sound.playGameReady?.(result==='clear'?'gdComplete':'gdDeath',{level:result==='clear' ? .80 : .76},()=>!closed&&phase===result&&token===attempt);
   scheduleFrame();
   action.focus({preventScroll:true});
   onResult(attempt,{ticks:run.tick,trace:trace.slice()}).then(receipt=>{
-   if(closed||token!==attempt||!receipt?.cleared)return;
+   if(closed||token!==attempt||!receipt)return;
+   if(receipt.newBest)resultPanel.best(receipt.percent+'%');
+   if(!receipt.cleared)return;
    const prizes=[];
    if(receipt.demonKeys)prizes.push('+'+receipt.demonKeys+' Demon Keys');
    if(receipt.playerXpEarned)prizes.push('+'+receipt.playerXpEarned+' XP');
@@ -250,6 +256,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   if(!recordingUrl){prepareRecording();return;}
   if(phase==='paused'){play();return;}
   if(!['ready','crash','clear','error'].includes(phase))return;
+  resultPanel.reset();
   size.removeAttribute('data-crashed');
   if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
@@ -302,7 +309,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  action.onclick=start;
  dialog.querySelector('[data-tidal-close]').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
-  closed=true;stopFrame();input.dispose();
+  closed=true;resultPanel.reset();stopFrame();input.dispose();
   unwatchVolume();document.removeEventListener('gdlb-game-sound',syncAudio);
   document.removeEventListener('visibilitychange',visibilityChanged);
   video.pause();video.removeAttribute('src');video.load();dialog.remove();

@@ -96,10 +96,10 @@ test('The flat wave uses its sprite and the equipped cube colors carry through t
  assert.equal(strokes[1][1],0);
 });
 
-test('The ship covers the bottom of its rider and the death burst expands into round particles',()=>{
- const hull={},cube={naturalWidth:120,naturalHeight:120},draws=[],circles=[];
+test('The ship covers the bottom of its rider and the death burst expands into solid square particles',()=>{
+ const hull={},cube={naturalWidth:120,naturalHeight:120},draws=[],quads=[];
  const ctx={globalAlpha:1,drawImage(...args){draws.push(args)},
-  save(){},restore(){},translate(){},scale(){},beginPath(){},fill(){},arc(...args){circles.push(args)}};
+  save(){},restore(){},translate(){},scale(){},beginPath(){},fill(){},fillRect(...args){quads.push(args)}};
  drawArcadeShip(ctx,hull,cube);
  assert.equal(draws[0][0],cube);
  assert.equal(draws[1][0],hull);
@@ -109,14 +109,16 @@ test('The ship covers the bottom of its rider and the death burst expands into r
  const [x,y]=shipTrailPoint({x:50,y:120,angle:0});
  assert.ok(x>31&&x<34&&y>124&&y<128);
  drawArcadeDeath(ctx,{x,y,age:.04});
- const startRadius=circles[0][2];
- assert.equal(circles.length,33);
- circles.length=0;
+ const extent=()=>Math.max(...quads.map(([x,y])=>Math.hypot(x,y)));
+ const early=extent();
+ assert.equal(quads.length,31);
+ assert(quads.every(([, ,width,height])=>width===height&&width>0));
+ quads.length=0;
  drawArcadeDeath(ctx,{x,y,age:.18});
- assert(circles[0][2]>startRadius);
- circles.length=0;
+ assert(extent()>early);
+ quads.length=0;
  drawArcadeDeath(ctx,{x,y,age:arcadeDeathDuration});
- assert.equal(circles.length,0);
+ assert.equal(quads.length,0);
 });
 
 test('The finish animation takes the ship through the portal without changing its gameplay position',()=>{
@@ -1486,11 +1488,11 @@ test('the HTTP server keeps the wallet and cards across a restart',async()=>{
   assert.equal(attempt.status,403);
   const bought=await fetch(base+'/api/game',{method:'POST',body,headers});
   assert.equal(bought.status,200);
-  assert.equal((await bought.json()).wallet.coins,135);
+  assert.equal((await bought.json()).wallet.coins,100);
   await stop(child);
   child=await launch(port,volume);
   const save=await fetch(base+'/api/game',{headers:{cookie}});
-  assert.equal((await save.json()).wallet.coins,135);
+  assert.equal((await save.json()).wallet.coins,100);
   const inventory=await fetch(base+'/api/game?view=cards',{headers:{cookie}});
   assert.equal((await inventory.json()).cards.reduce((sum,entry)=>sum+entry.copies,0),coinPackCards);
   const ranks=await fetch(base+'/api/players',{headers:{cookie}});

@@ -1,3 +1,4 @@
+import {badgeIcon} from './achievement-art.js';
 import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {
@@ -25,11 +26,7 @@ const materialAttr=material=>' data-achievement-material="'+material.toLowerCase
 const isEarned=(stage,earned)=>Object.hasOwn(earned,stage.id);
 
 function badge(item,material,earned){
- let art=item.icon?'<img src="'+item.icon+'" alt="">':ico(item.symbol||'crown');
- if(art.startsWith('<svg')){
-  const source=encodeURIComponent(art.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
-  art='<span class="achievement-glyph" style="--glyph:url(\'data:image/svg+xml,'+source+'\')"></span>';
- }
+ const art=badgeIcon(item);
  return '<span class="achievement-badge"'+materialAttr(material)+' data-badge-earned="'+earned+'" aria-hidden="true">'+art+'</span>';
 }
 function difficulty(stage){

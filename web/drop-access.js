@@ -2,7 +2,8 @@ import {impossibleCategory} from './impossible-cards.js';
 
 export const difficulties=Object.freeze(['Auto','Easy','Normal','Hard','Harder','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon']);
 const tierIndex=new Map(difficulties.map((category,index)=>[category,index]));
-const steps=Object.freeze([
+// Keep the original availability when reconstructing saved coin-pack odds.
+const previousSteps=Object.freeze([
  {level:0,tier:4,rarity:1,name:'Harder'},
  {level:3,tier:6,rarity:2,name:'Easy Demon'},
  {level:6,tier:7,rarity:3,name:'Medium Demon'},
@@ -12,8 +13,19 @@ const steps=Object.freeze([
  {level:15,tier:11,rarity:12,name:'Extreme Demon',fullList:true}
 ].map(Object.freeze));
 
+const steps=Object.freeze([
+ {level:0,tier:4,rarity:1,name:'Harder',label:'Common and Uncommon'},
+ {level:3,tier:9,rarity:4,name:'Insane Demon',label:'Legendary'},
+ {level:5,tier:10,rarity:5,name:'Extreme Demon',rankFloor:800,label:'Mythic'},
+ {level:7,tier:10,rarity:6,name:'Extreme Demon',rankFloor:400,label:'Ancient'},
+ {level:9,tier:10,rarity:11,name:'Extreme Demon',label:'Exotic through Apex'},
+ {level:15,tier:11,rarity:12,name:'Impossible',label:'Impossible',fullList:true}
+].map(Object.freeze));
 export const dropUnlocks=steps.slice(1);
-export const dropAccess=level=>steps.findLast(step=>level>=step.level)||steps[0];
+export const dropAccess=(level,version=7)=>{
+ const table=version<7?previousSteps:steps;
+ return table.findLast(step=>level>=step.level)||table[0];
+};
 export const nextDropAccess=level=>steps.find(step=>step.level>level);
 export function dropEligible(row,access){
  if(row[6]===impossibleCategory)return access.fullList===true;
@@ -23,14 +35,13 @@ export function dropEligible(row,access){
  return tier!==10||!access.rankFloor||!(rank>0)||rank>=access.rankFloor;
 }
 export function dropAccessName(access){
- if(access.fullList)return 'Extreme Demon · full list';
- if(access.rankFloor)return 'Extreme Demon · ranks #'+access.rankFloor+'+';
- return access.name;
+ return access.label||access.name;
 }
 export function dropAccessSummary(level){
  const access=dropAccess(level),next=nextDropAccess(level);
  return 'Your rolls can reach '+dropAccessName(access)+(next?'. Level '+next.level+' unlocks '+dropAccessName(next):'')+'.';
 }
+export const rarityGateGuide=dropUnlocks.map(access=>'Level '+access.level+' · '+access.label).join(' / ');
 
 export function proportionalWeights(weights,total){
  const source=weights.reduce((sum,weight)=>sum+weight,0);

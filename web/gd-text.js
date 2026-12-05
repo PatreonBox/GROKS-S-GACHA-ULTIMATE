@@ -22,6 +22,8 @@ export function gdText(value, color = 'white') {
  const words = label.toUpperCase().trim().split(/\s+/u).map(word => {
   const letters = Array.from(word, character => {
    const index = characters.indexOf(character);
+   if (character==='%') return '<i class="gd-text-percent"><b></b></i>';
+   if (character===':') return '<i class="gd-text-colon"></i>';
    if (index < 0) return escapeText(character);
    const left = -(index % columns) * cellWidth;
    const top = -Math.floor(index / columns) * cellHeight;
@@ -31,4 +33,11 @@ export function gdText(value, color = 'white') {
  }).join(' ');
  return `<span class="gd-text-label">${escapeText(label)}</span>` +
   `<span class="gd-text-art gd-text-${color}" aria-hidden="true" style="--glyph-height:${cellHeight};--sheet-width:${columns * cellWidth};--sheet-height:${rows * cellHeight}">${words}</span>`;
+}
+
+export function setGdText(node,value){
+ const label=String(value);
+ if(node.dataset.gdValue===label)return;
+ node.dataset.gdValue=label;
+ node.innerHTML=gdText(label);
 }

@@ -13,7 +13,7 @@
  --rarity-color:#e6d2ff;--rarity-shadow:#3e3d8a;--rarity-reflection:#ddefff;
  --rarity-edge:conic-gradient(from 15deg,#f28cd9,#fda9a3,#ffda7e,#a5ec91,#76e1e4,#99afff,#c598f9,#f28cd9);
 }
-[data-card-rarity="impossible"]{--rarity-color:#e6c1ff;--rarity-shadow:#54318f;--rarity-reflection:#c4a5ff}
+[data-card-rarity="impossible"]{--rarity-color:#aeffcf;--rarity-shadow:#0b5845;--rarity-reflection:#f0fff7}
 
 .card-rarity{
  display:inline-flex;align-items:center;align-self:flex-start;justify-content:center;gap:4px;flex:none;width:max-content;max-width:100%;
@@ -58,3 +58,7 @@
  color:var(--rarity-reflection,#d2eaf6);background:#182937;font:700 .69rem/1.35 var(--game-font);
  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
 }
+
+/* A small edge in the rarity colour ties the card's nameplate to its shard. */
+.game-card[data-card-rarity] .game-card-meta{border-top:1px solid color-mix(in srgb,var(--rarity-color) 39%,transparent);padding-top:3px}
+.game-card[data-card-rarity] .game-card-art{border-bottom:2px solid color-mix(in srgb,var(--rarity-color) 70%,#202435)}

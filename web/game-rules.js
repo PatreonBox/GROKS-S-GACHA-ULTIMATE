@@ -441,6 +441,7 @@ const rules={
   if(mode==='endless'){
    const seed=randomBelow(0x100000000);
    w.remixRun.seed=seed;
+   w.remixRun.startingBest=w.remixEndlessBest?.[id]||0;
    return {token,mode,seed,interval:endlessKeyInterval(remix),...endlessKeyStatus(w,now)};
   }
   if(liveKeys){
@@ -474,9 +475,10 @@ const rules={
   requireRule(key(token)&&run?.token===token,'Start a new Mini Games attempt.');
   const remix=findRemix(run.id);
   if(run.mode==='endless'){
+   const priorBest=w.remixEndlessBest?.[run.id]||0;
    const receipt=rewardEndlessRemix(w,run,remix,replayEndlessRemix(remix,run,proof,now),now);
    delete w.remixRun;
-   return {...receipt,terminal:true};
+   return {...receipt,terminal:true,newBest:receipt.survivedSeconds>(run.startingBest??priorBest)};
   }
   const limbo=remix.mark==='KEY',finale=limbo&&run.finale,liveKeys=limbo&&run.keyVersion===3;
   let percent;
@@ -506,7 +508,7 @@ const rules={
   }
   awardPlayerXp(w,playerXpEarned);
   delete w.remixRun;
-  return {percent,playerXpEarned,cleared,demonKeys};
+  return {percent,playerXpEarned,cleared,demonKeys,newBest:percent>prior};
  }},
  'army.begin':{cards:true,prepare:armySetup,run:({w,records,args:{map,chapter,tier,ids,encounterVersion},prepared,now})=>{
   requireRule(!w.armyRun&&w.battle?.status!=='active','Retreat or finish your active battle first.');

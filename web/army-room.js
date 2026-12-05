@@ -94,7 +94,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<div class="army-command"><div class="army-spoils" data-army-spoils></div><div class="army-actions" data-army-command></div></div>'+
   '<p class="army-feedback" data-army-feedback role="status" hidden></p></section>'+
   '<aside class="army-panel" aria-label="Army deployment">'+
-  '<div class="army-config" data-army-config><div class="army-panel-head"><h2>Deployment</h2><b data-army-total></b></div>'+
+  '<div class="army-config" data-army-config><div class="army-panel-head"><h2>'+gdText('Deployment')+'</h2><b data-army-total></b></div>'+
   '<div class="army-slots" data-army-slots aria-label="Deployed cards"></div>'+
   '<div class="army-settings"><label class="army-tier-setting" for="armyDifficulty">Rival difficulty<select id="armyDifficulty">'+
   difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'">'+d+'</option>').join('')+'</select></label>'+
@@ -456,7 +456,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  function summary(status){
   const defeated=armyLoot(battle).defeated;
   el('result').dataset.result=status;
-  el('result').innerHTML='<strong>'+resultText[status]+'</strong><small>'+defeated+' / '+currentChapter().count+
+  el('result').innerHTML='<strong>'+gdText(resultText[status],status==='won'?'gold':'white')+'</strong><small>'+defeated+' / '+currentChapter().count+
    ' rivals defeated · '+timeText(battle.time/armySpeed)+'</small><div class="army-result-loot"></div>';
   payoutState='saving';setPhase('done');checkpoint();
   if(status==='retreated')sound.playGameReady('gdQuit',{level:.69});

@@ -16,7 +16,7 @@ import {lockBadge} from './level-lock.js';
 import {playerProgress} from './player-progression.js';
 import {cardRarity,rarityBadge,rarityCards} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
-import {dropAccess,dropAccessSummary,dropEligible} from './drop-access.js';
+import {dropAccess,dropAccessSummary,dropEligible,rarityGateGuide} from './drop-access.js';
 import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
 
 export const demonKeyIcon=ico('demonKey');
@@ -70,12 +70,12 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   const controls=controller();if(!controls)return;
   const pity=bannerPity(wallet,banner),level=playerLevel(),keys=available(),locked=!canPull(),max=wallet?maxBannerDraws(wallet,banner):0;
   controls.querySelector('.banner-pity').innerHTML=bannerGuarantees(banner).map(({counter,rarity,limit,unlock})=>{
-   const label=rarity.label+'+',used=Math.max(0,Math.min(pity[counter],limit-1)),startsAt=Math.max(unlock,config().level);
-   const due=level>=startsAt&&used===limit-1;
-   const copy=level<startsAt?limit+' draws · Starts at Level '+startsAt:
+   const label=rarity.label+'+',used=Math.max(0,Math.min(pity[counter],limit-1));
+   const due=level>=unlock&&used===limit-1;
+   const copy=level<unlock?limit+' draws · Starts at Level '+unlock:
     format(used)+' / '+format(limit)+(due?' · Next draw guaranteed':' draws');
    return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><progress max="'+limit+
-    '" value="'+(level<startsAt?0:used)+'" aria-label="'+label+' guarantee"></progress></div>';
+    '" value="'+(level<unlock?0:used)+'" aria-label="'+label+' guarantee"></progress></div>';
   }).join('');
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=[1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])].map(value=>{
    const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
@@ -181,13 +181,13 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   const access=dropAccess(playerLevel());
   const rows=bannerOdds(banner,playerLevel(),{luck:wallet?.luck||0}).filter(row=>row.weight);
   const html=rows.map(rarity=>'<tr><th scope="row">'+rarityBadge(rarity)+'<small class="banner-odds-cards">'+rarityCards(rarity.index,access)+'</small></th><td>'+formatDrawOdds(rarity.percent)+'</td></tr>').join('');
-  modal(displayName(banner)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Listed odds are per card before guarantees or featured boosts.'+(access.fullList?' Impossible odds stay fixed on every card.':'')+
+  modal(displayName(banner)+' banner odds','<p>'+dropAccessSummary(playerLevel())+' Listed odds are per card before guarantees or featured boosts. Impossible is 1 in 8,000,000 per card from Level 15.'+
    (banner==='pro'?' Legendary through Apex each have '+proOddsMultiplier+'× the Standard chance.':'')+
    (banner==='special'&&target?' Your featured level has '+featuredOddsMultiplier+'× its usual chance.':'')+'</p>'+
    '<table class="banner-odds"><thead><tr><th>Rarity</th><th>Per card</th></tr></thead><tbody>'+html+'</tbody></table>'+
    '<ul class="banner-pity-guide">'+bannerGuarantees(banner).map(({rarity,limit,unlock})=>
-    '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws from Level '+Math.max(unlock,config().level)+'</li>'
-   ).join('')+'</ul><p>Pulling that rarity or higher resets its counter. Each banner tracks its own draws.</p>');
+    '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws from Level '+unlock+'</li>'
+   ).join('')+'</ul><p class="drop-access-note">'+rarityGateGuide+'</p><p>Pulling that rarity or higher resets its counter. Each banner tracks its own draws.</p>');
  }
  function levelBrowserMarkup(categories,allLabel,exact=false){
   return '<div class="featured-filters"><label>Find a level<input type="search" maxlength="80" placeholder="'+(exact?'Level name or ID':'Search levels')+'" data-featured-search autofocus></label>'+

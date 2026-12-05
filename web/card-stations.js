@@ -135,7 +135,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   const found=all.filter(c=>c.row[6]===impossibleCategory).length;
   const label='Secret vault · '+found+' of '+impossibleCount+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
   return '<a class="vault-entry" href="#gacha/vault" aria-label="'+label+'"><span class="vault-sigil" aria-hidden="true">?</span>'+
-   '<span><strong>??? Secret vault</strong><small>Godly packs and Demon banners · '+found+' / '+impossibleCount+' discovered</small></span>'+
+   '<span><strong>??? Secret vault</strong><small>Level 15+ · Demon banners and Godly packs · '+found+' / '+impossibleCount+' discovered</small></span>'+
    (claimable?indexClaimBadge(claimable):'')+'</a>';
  }
  function vault(){
@@ -144,7 +144,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   const perCard=levelRewardTenths(impossibleTier,0,0);
   return '<section class="vault" aria-label="Secret vault">'+
    '<div class="vault-head"><div><a class="outline" href="#gacha/index">Card index</a><h2>???</h2><p>Secret vault</p></div>'+
-   '<div class="vault-progress"><b>'+discovered.length+' / '+impossibleCount+' discovered</b><span>Any Impossible per card · Godly packs: 1 in '+compactStat(godlyImpossibleOneIn)+' · Demon banners: 1 in '+compactStat(bannerImpossibleOneIn)+'</span>'+
+   '<div class="vault-progress"><b>'+discovered.length+' / '+impossibleCount+' discovered</b><span>Impossible cards unlock at Level 15 · Godly packs (shop Level 30): 10 in 1 million, or 1 in '+compactStat(godlyImpossibleOneIn)+' · Demon banners: 1 in '+compactStat(bannerImpossibleOneIn)+'</span>'+
    categoryPayout(impossibleTier,claimable.length)+'</div></div>'+
    '<div class="vault-grid">'+Array.from({length:impossibleCount},(_,i)=>{
     const slot=i+1,c=slots.get(slot);

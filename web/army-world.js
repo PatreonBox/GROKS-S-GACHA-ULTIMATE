@@ -285,7 +285,8 @@ function burst(g,fx,time){
  for(let i=0;i<(fx.kind==='ko'?10:5);i++){
   const a=i*2.399+fx.at,c=Math.cos(a),s=Math.sin(a);
   const z=42+Math.sin(q*Math.PI)*(33+i*7)-q*23;
-  g.pyramid(x+c*r,y+s*r,z,5+i%3,6,7+i%5,color,{yaw:tau*q+a,pitch:q*4,light:1,alpha:fade});
+  const side=(5+i%3)*(1-q*.45);
+  g.box(x+c*r,y+s*r,z,side,2,side,i%4===0?'#fff':color,{yaw:a,pitch:q*2,light:1,alpha:fade});
  }
 }
 

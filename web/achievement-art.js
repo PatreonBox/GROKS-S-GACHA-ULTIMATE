@@ -1,0 +1,51 @@
+// Cell order in the supplied game artwork atlas.
+const badgeCells={
+ badgeClock:0,
+ badgeCoinStack:1,
+ battle:2,
+ badgeCalendar:3,
+ badgeFlags:4,
+ badgeDumbbell:5,
+ badgeTrophy:6,
+ badgeHouse:7,
+ tower:8,
+ badgePlot:9,
+ exchange:10,
+ badgeBinder:11,
+ badgePrism:12,
+ badgeOrbit:13,
+ pack:14,
+ badgeFusion:15,
+ crown:16,
+ aim:17,
+ badgeDemonGuard:18,
+ badgeStrike:19,
+ badgeFormation:20,
+ badgePulse:21,
+ badgeConveyor:22,
+ badgeBranches:23,
+ flame:24,
+ badgeTree:25,
+ badgePickCrystal:26,
+ badgeCrystalShift:27,
+ badgeTurret:28,
+ badgeManor:29,
+ badgeHandshake:30,
+ badgePassport:31,
+ badgeGuarantee:32,
+ badgeRefraction:33,
+ badgeDice:34,
+ badgeParcel:35,
+ badgePartyShield:36,
+ badgePortals:37,
+ badgeThreeDrills:38,
+ badgeOrchestra:39,
+ badgeSquare:40,
+ demonKey:41,
+};
+export function badgeIcon(item){
+ if(item.icon)return '<img src="'+item.icon+'" alt="">';
+ const slot=badgeCells[item.symbol]??badgeCells.crown;
+ const x=slot%7*100/6,y=Math.floor(slot/7)*100/5;
+ return '<i class="achievement-symbol" style="background-position:'+x+'% '+y+'%"></i>';
+}

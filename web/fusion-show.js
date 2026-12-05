@@ -1,6 +1,6 @@
 import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
-import {rewardParticles} from './reward-panel.js';
+import {playRewardParticles,rewardParticles} from './reward-panel.js';
 const combineAt=1000;
 const mergeDuration=1430;
 let activeShow=null;
@@ -39,12 +39,6 @@ function watchCovers(stage){
  }
 }
 
-const glitter=Array.from({length:16},(_,i)=>{
- const angle=i*Math.PI/8+.25,reach=.65+.35*((i*5)%11)/10;
- const x=Math.cos(angle)*reach,y=Math.sin(angle)*reach;
- return '<i style="--spark-x:'+x.toFixed(3)+';--spark-y:'+y.toFixed(3)+';--spark-d:'+(i%4)*24+'ms;--spark-r:'+(i*57)+'deg"></i>';
-}).join('');
-
 export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSteps=0,celebrationSteps=promotionSteps,promotions=0,doublePromotions=0,finish='standard',gems,count=1,sound,onReward}){
  activeShow?.close();
  const route=location.href,previousFocus=document.activeElement;
@@ -58,7 +52,7 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
   '<div class="fusion-port"><i></i><i></i><i></i></div><div class="fusion-seam"></div>'+
   '<div class="fusion-feed fusion-feed-left">'+cardPrint(leftHTML)+'</div>'+
   '<div class="fusion-feed fusion-feed-right">'+cardPrint(rightHTML)+'</div>'+
-  '<div class="fusion-impact"></div><div class="fusion-ring"></div><div class="fusion-shards">'+glitter+'</div>'+rewardParticles+
+  '<div class="fusion-impact"></div><div class="fusion-ring"></div>'+rewardParticles+
   '<div class="fusion-prize">'+cardPrint(resultHTML)+'</div></div>'+
   '<div class="fusion-footer"><div class="fusion-receipt" aria-live="polite" aria-atomic="true"><strong class="fusion-result-name"></strong>'+
   '<span class="fusion-gem-receipt"><img src="/assets/packs/gem.png" alt=""><b></b></span><span class="fusion-promotion-receipt"></span></div>'+
@@ -68,7 +62,7 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
  const promotionReceipt=root.querySelector('.fusion-promotion-receipt');
  reward.querySelector('b').textContent=formatMergeGems(gems);
  const timers=new Set();
- let closed=false,revealed=false,resolve;
+ let closed=false,revealed=false,resolve,stopParticles;
  const done=new Promise(r=>{resolve=r});
  function delay(callback,ms){
   const timer=setTimeout(()=>{timers.delete(timer);callback()},ms);timers.add(timer);
@@ -80,6 +74,7 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
   revealed=true;cancelTimers();
   root.classList.toggle('fusion-skipped',skip||reduce);
   root.classList.add('fusion-revealed');
+  if(!skip)stopParticles=playRewardParticles(root.querySelector('.reward-particles'),'merge');
   title.innerHTML=gdText(count>1?compactStat(count)+' pairs merged':promotionSteps===2?'Two-tier promotion':promotionSteps?'Difficulty promoted':finish==='antimatter'?'Antimatter fusion':finish==='holo'?'Holo fusion':'Merge complete');
   if(count>1&&promotions){
    promotionReceipt.textContent=compactStat(promotions)+(promotions===1?' promotion':' promotions')+
@@ -94,7 +89,7 @@ export function playFusion({leftHTML,rightHTML,resultHTML,resultName,promotionSt
   try{onReward?.(reward)}finally{close()}
  }
  function close(){
-  if(closed)return;closed=true;cancelTimers();
+  if(closed)return;closed=true;cancelTimers();stopParticles?.();
   window.removeEventListener('hashchange',close);window.removeEventListener('pagehide',close);
   if(root.open)root.close();
   root.remove();if(activeShow?.close===close)activeShow=null;

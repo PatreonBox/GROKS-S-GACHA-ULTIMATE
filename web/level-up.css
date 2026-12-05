@@ -66,16 +66,14 @@ body:has(#levelUp[open]){overflow:hidden}
 .level-rewards{
  display:grid;gap:5px;align-content:start;min-height:0;max-height:min(39dvh,322px);overflow:auto;overscroll-behavior:contain;
  touch-action:pan-y;scrollbar-color:#92cbff #1a2861;scrollbar-width:thin;scroll-padding:4px;
- padding:4px;border:2px solid #192458;border-radius:7px;background:#172555;
+ margin:0;list-style:none;padding:4px;border:2px solid #192458;border-radius:7px;background:#172555;
 }
 .level-rewards:focus-visible{outline:2px solid #fff19d;outline-offset:1px}
 .level-reward{
- display:grid;width:100%;grid-template-columns:29px minmax(0,1fr) 18px;align-items:center;gap:9px;
+ display:grid;width:100%;grid-template-columns:29px minmax(0,1fr);align-items:center;gap:9px;
  min-height:44px;padding:5px 10px;border:1px solid #607dc4;border-radius:4px;text-align:left;color:#fff;background:#2a4282;
 }
-.level-reward:hover,.level-reward:focus-visible{border-color:var(--level-ink);background:#38579e}
 .level-reward img,.level-reward>svg{width:25px;height:25px;object-fit:contain}
-.level-reward>:last-child{width:17px;height:19px}
 .level-reward b,.level-reward small{display:block;overflow-wrap:anywhere}
 .level-reward small{font-size:.76rem;line-height:1.2;color:#d5e4ff;margin-top:1px}
 .level-up-continue{align-self:center;flex:none;min-width:130px;min-height:42px;margin:0}
@@ -85,13 +83,16 @@ body:has(#levelUp[open]){overflow:hidden}
  z-index:3;opacity:0;
  background:linear-gradient(110deg,transparent 34%,#fffcdc88 47%,#fff9b333 51%,transparent 62%);
 }
-.level-up[data-phase="charging"] .level-up-panel{animation:level-panel-arrive 780ms cubic-bezier(.18,.7,.32,1) both}
-.level-up[data-phase="charging"] .level-light{animation:level-gather .72s ease-in-out infinite alternate}
-.level-up[data-phase="ready"] .level-up-panel{animation:level-panel-impact .38s cubic-bezier(.22,.8,.34,1) both}
-.level-up[data-phase="ready"] .level-up-shine{animation:level-sheen .55s ease-out both}
-@keyframes level-panel-arrive{from{opacity:.08;transform:translateY(19px) scale(.78)}to{opacity:.98;transform:translateY(0) scale(.97)}}
-@keyframes level-panel-impact{0%{opacity:.96;transform:scale(.97)}45%{opacity:1;transform:scale(1.025)}100%{transform:scale(1)}}
-@keyframes level-gather{from{opacity:.14}to{opacity:.47}}
+.level-up-charge{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.level-up-charge::before{content:"";position:absolute;left:50%;top:48%;width:9px;height:9px;transform:translate(-50%,-50%) rotate(45deg);background:#e2ffff;box-shadow:0 0 13px var(--level-glow)}
+
+.level-up[data-phase="charging"] .level-up-panel{opacity:0;visibility:hidden}
+.level-up[data-phase="ready"] .level-up-charge{display:none}
+.level-up[data-phase="ready"] .level-up-panel{animation:level-panel-impact .54s cubic-bezier(.22,.76,.32,1) both}
+.level-up[data-phase="ready"] .level-up-shine{animation:level-sheen .72s .08s ease-out both}
+.level-up .level-unlock-title{display:flex;align-items:center;justify-content:center;gap:10px;font-size:.98rem;line-height:1.3;margin:3px 4px 0}
+.level-unlock-title::before,.level-unlock-title::after{content:"";flex:1;height:2px;background:#94caff77;box-shadow:0 1px #19265a}
+@keyframes level-panel-impact{0%{opacity:0;transform:translateY(16px) scale(.79)}64%{opacity:1;transform:translateY(-2px) scale(1.018)}100%{opacity:1;transform:none}}
 @keyframes level-sheen{from{opacity:0;transform:translateX(-80%)}25%{opacity:.8}to{opacity:0;transform:translateX(85%)}}
 @media(max-height:480px){
  .level-up .level-up-panel{padding-block:3px}
