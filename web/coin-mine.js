@@ -62,7 +62,7 @@ function cursors(count){
  const shown=Math.min(24,count);
  return Array.from({length:shown},(_,i)=>{
   const ring=i>=12?1:0,angle=(i%12)*30-92+ring*15;
-  return '<i style="--angle:'+angle+'deg;--ring:'+ring+';--delay:'+(-i*.119).toFixed(2)+'s"><img src="'+cursor+'" alt=""></i>';
+  return '<i data-cursor-angle="'+angle+'" style="--angle:'+angle+'deg;--ring:'+ring+';--delay:'+(-i*.119).toFixed(2)+'s"><b><img src="'+cursor+'" alt=""></b></i>';
  }).join('');
 }
 function goalTime(seconds){
@@ -86,7 +86,7 @@ function setPrice(button,label,disabled,price,title){
 
 export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  let root,wallet,coins=0,mode=1,buying=false,view,selected=mineSkills[0].id,resize;
- let gainTimer=0,tapTotal=0,balancePulse,coinFrame=0,lastFrame=0;
+ let gainTimer=0,tapTotal=0,balancePulse,coinFrame=0,lastFrame=0,tapSequence=0,cursorJab;
  let branchFrame=0,treeMark='';
  let goal='';
  try{goal=localStorage.getItem(goalKey)||''}catch{}
@@ -260,18 +260,32 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    axis.speed=clamp(axis.speed+impulse[i],-limit,limit);
   }
   if(!coinFrame){lastFrame=performance.now();coinFrame=requestAnimationFrame(moveCoin)}
-  const layer=view.effects,bounds=layer.getBoundingClientRect();
-  const spark=document.createElement('span');
-  spark.className='mine-tap-spark';
-  spark.style.left=origin.x-bounds.left+'px';spark.style.top=origin.y-bounds.top+'px';
-  layer.append(spark);
-  if(layer.children.length>16)layer.firstElementChild.remove();
-  const dx=x*19+(Math.random()-.5)*20,dy=-16+Math.random()*-21+y*8;
-  const flash=spark.animate([
-   {transform:'translate(-50%,-50%) scale(.55)',opacity:1},
-   {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) rotate(40deg) scale(.2)',opacity:0}
-  ],{duration:360,easing:'ease-out'});
-  flash.onfinish=()=>spark.remove();
+  // The hired cursor nearest the hit strikes inward. Use a different cursor for a centered keyboard tap.
+  const cursors=view.cursors.children;
+  if(cursors.length){
+   const angle=Math.atan2(y,x)*180/Math.PI;
+   let nearest=tapSequence%cursors.length;
+   if(Math.abs(x)+Math.abs(y)>.18){
+    let best=Infinity;
+    for(let i=0;i<cursors.length;i++){
+     const difference=Math.abs(((Number(cursors[i].dataset.cursorAngle)-angle+540)%360)-180);
+     if(difference<best){best=difference;nearest=i}
+    }
+   }
+   cursorJab?.cancel();
+   cursorJab=cursors[nearest].firstElementChild.animate([
+    {transform:'translate(0,0)'},{transform:'translate(-7px,-8px) scale(.88)',offset:.24},
+    {transform:'translate(2px,2px) scale(1.08)',offset:.66},{transform:'none'}
+   ],{duration:260,easing:'ease-out'});
+  }
+  tapSequence++;
+  const layer=view.effects,bounds=layer.getBoundingClientRect(),impact=document.createElement('span');
+  impact.className='mine-impact';
+  impact.style.left=origin.x-bounds.left+'px';impact.style.top=origin.y-bounds.top+'px';
+  impact.style.setProperty('--impact-turn',(tapSequence*37%180)+'deg');
+  layer.append(impact);
+  if(layer.children.length>10)layer.firstElementChild.remove();
+  impact.addEventListener('animationend',event=>{if(event.target===impact&&!event.pseudoElement)impact.remove()});
  }
  function scheduleTaps(delay=28){
   if(tapTimer||sendingTaps)return;
@@ -340,7 +354,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<p>Tap the coin or put your machines to work. Production stores up to '+mineAwayLimit/3_600_000+' hours of earnings.</p>'+
    '<div class="mine-links"><button class="outline" id="codeEntry">Enter code</button><button type="button" class="outline" data-tree-jump>'+ico('spark')+' Skill tree</button></div>'+
    '</div><div class="mine-scene"><div class="mine-rings"></div><div class="mine-platform"></div><div class="mine-cursors" data-cursors aria-hidden="true"></div>'+
-   '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span></button>'+
+   '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span><i class="mine-aim" aria-hidden="true" hidden></i></button>'+
    '<div class="mine-tap-effects" aria-hidden="true"></div><div class="mine-increment" data-mine-gain aria-hidden="true"></div>'+
    '<div class="mine-stage-label"><b data-tap>+1 per tap</b><span data-workers hidden></span></div></div></div>'+
    '<section class="mine-goal" aria-labelledby="mineGoalTitle"><div class="mine-goal-edit"><h2 id="mineGoalTitle">Savings goal</h2>'+
@@ -379,6 +393,15 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   resize.observe(view.branches.parentElement);
   view.goalInput.value=goal;
   view.goalInput.oninput=saveGoal;
+  const aim=view.hit.querySelector('.mine-aim');
+  view.hit.onpointermove=event=>{
+   if(event.pointerType!=='mouse'||reducedMotion())return;
+   const bounds=view.hit.getBoundingClientRect();
+   aim.style.setProperty('--aim-x',(event.clientX-bounds.left)+'px');
+   aim.style.setProperty('--aim-y',(event.clientY-bounds.top)+'px');
+   aim.hidden=false;
+  };
+  view.hit.onpointerleave=()=>{aim.hidden=true};
   body.onclick=event=>{
    const button=event.target.closest('button');
    if(!button)return;
@@ -405,6 +428,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  }
  function leave(){
   clearTimeout(gainTimer);tapTotal=0;balancePulse?.cancel();balancePulse=null;
+  cursorJab?.cancel();cursorJab=null;tapSequence=0;
   cancelAnimationFrame(coinFrame);coinFrame=0;
   for(const axis of motion)axis.offset=axis.speed=0;
   cancelAnimationFrame(branchFrame);branchFrame=0;

@@ -58,8 +58,8 @@ export function createDailyRewards({root,entry,applyWallet,openPull,rewards}){
     '<p class="daily-feedback" role="status"></p>';
   }else{
    const ready=status==='ready',isClaimed=status==='claimed';
-   const mainAction=ready?'<button type="button" class="primary" data-daily-claim>'+
-    (current.draws?ico('pack')+'Claim and open':'Claim reward')+'</button>':
+   const mainAction=ready?'<button type="button" class="primary" data-daily-claim aria-label="'+(current.draws?'Claim and open pack':'Claim reward')+'">'+ico('claim')+
+    (current.draws?'<span>Open pack</span>':'')+'</button>':
     '<span class="daily-claimed">'+ico('check')+' Claimed</span>';
    const timing=isClaimed?'<p class="daily-reset">'+ico('clock')+
     '<span>Next reward in <b role="timer" data-daily-countdown></b><small>Resets at '+localTime.format(nextAt)+'</small></span></p>':'';

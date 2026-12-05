@@ -30,7 +30,8 @@ export function createAfkRewards({applyWallet,rewards}){
    }).join('')+'</ul>':'');
   claim.hidden=!stored?.coins;claim.disabled=busy;
   close.disabled=busy;
-  claim.textContent='Collect '+formatCoins(stored?.coins||0)+' coins';
+  claim.setAttribute('aria-label','Collect '+formatCoins(stored?.coins||0)+' coins');
+  claim.querySelector('span').textContent=formatCoins(stored?.coins||0)+' coins';
  }
  function maybeOpen(){
   if(!prompt||!ready||document.body.dataset.account!=='ready'||document.hidden||document.querySelector('dialog[open]'))return;

@@ -1,8 +1,9 @@
 import {compactStat} from './display-numbers.js';
+import {ico} from './icons.js';
 import {gdText} from './gd-text.js';
 import {defaultRevealMinimum,rareTiers,validRevealMinimum} from './rare-reveal-tiers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
-import {audioPercent,kingdomAmbienceEnabled,onAudioLevels,setAudioPercent,setKingdomAmbience} from './audio-levels.js';
+import {audioPercent,kingdomAmbienceEnabled,onAudioLevels,setAudioPercent,setKingdomAmbience,toggleAudioChannel} from './audio-levels.js';
 import {profileRoles} from './profile-roles.js';
 import {bugHunterBadge} from './bug-hunter-badge.js';
 
@@ -47,9 +48,16 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   for(const slider of sliders){
    const value=audioPercent(slider.dataset.volume);
    slider.value=value;slider.setAttribute('aria-valuetext',value+'%');
-   slider.parentElement.querySelector('output').textContent=value+'%';
+   const group=slider.parentElement,button=group.querySelector('[data-toggle-volume]'),on=value>0;
+   group.querySelector('output').textContent=value+'%';
+   button.title=(on?'Mute ':'Unmute ')+button.getAttribute('aria-label').toLowerCase();
+   if(button.dataset.playing!==String(on)){
+    button.dataset.playing=String(on);button.setAttribute('aria-pressed',String(on));
+    button.innerHTML=ico((slider.dataset.volume==='music'?'music':'audio')+(on?'On':'Off'));
+   }
   }
  }
+ for(const button of settings.querySelectorAll('[data-toggle-volume]'))button.onclick=()=>toggleAudioChannel(button.dataset.toggleVolume);
  for(const slider of sliders)slider.addEventListener('input',()=>setAudioPercent(slider.dataset.volume,slider.valueAsNumber));
  onAudioLevels(updateAudioSettings);updateAudioSettings();
  rareReveal.replaceChildren(new Option('Off','off'),...rareTiers.map(tier=>

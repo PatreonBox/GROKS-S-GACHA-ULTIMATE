@@ -7,7 +7,7 @@ import {Group} from 'three';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
-import {feedQuote,feedValue} from '../web/card-feeding.js';
+import {allFeedLines,feedingOptions,feedPlanKey,feedQuote,feedValue,planFeeding,topFeedKey} from '../web/card-feeding.js';
 import {xpAt,addCardXP,cardGrowth,cardLevelCap} from '../web/card-growth.js';
 import {armyFrame,armyStats,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,configureTrilogy,replayArmy,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
@@ -348,7 +348,18 @@ test('older merge summaries survive migration without invented pairs or dates',a
  assert.equal((await f.call(path,other)).status,404);
 });
 
-test('card feeding uses the individual 5% value floor, scales XP, and preserves spares atomically',async()=>{
+function feedingPreview(f,player,targetId,sources,onlySpares=true){
+ const query=f.sqlite.prepare('SELECT card FROM game_cards WHERE player_id=?');
+ const cards=query.all(player.id).map(row=>JSON.parse(row.card));
+ const target=cards.find(card=>card.id===targetId);
+ const wallet=JSON.parse(f.sqlite.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(player.id).wallet);
+ const options=feedingOptions(cards,wallet,target,onlySpares);
+ const lines=sources?sources.map(({id,count})=>({...options.find(option=>option.id===id),count})):allFeedLines(options);
+ const plan=planFeeding(cardGrowth(wallet.training?.[targetId],target.row[6]).room,lines);
+ return {plan,expectedPlan:feedPlanKey(plan),confirmedTop:topFeedKey(plan),confirmedWaste:plan.wasted};
+}
+
+test('card feeding accepts any source strength, scales XP, and preserves spares atomically',async()=>{
  const f=fixture(),player=await f.open();
  const [target,other]=await pool('Hard'),[weaker]=await pool('Normal'),[cheap]=await pool('Auto');
  const [extreme]=await pool('Extreme Demon');
@@ -365,7 +376,8 @@ test('card feeding uses the individual 5% value floor, scales XP, and preserves 
  });
  assert.deepEqual(rankedXP,[825,866,908,949,990,1031,1073,1114]);
  assert.equal(feedQuote(asSpare(target),worth*20).eligible,true);
- assert.equal(feedQuote(asSpare(target),worth*20+1).eligible,false);
+ assert.equal(feedQuote(asSpare(target),worth*20+1).eligible,true);
+ assert.equal(feedQuote(asSpare(cheap),feedValue(extreme)).xp,1);
  assert.equal(feedQuote(asSpare(target),worth*.4).valuable,true);
  assert.equal(feedQuote(asSpare(target),worth*.4+1).valuable,false);
  const remaining=async id=>{
@@ -373,7 +385,7 @@ test('card feeding uses the individual 5% value floor, scales XP, and preserves 
   return JSON.parse(card);
  };
  const line=row=>({id:row[0],count:1});
- const submit=(sources,id=crypto.randomUUID())=>f.command(player,'card.feed',{targetId:target[0],sources},id);
+ const submit=(sources,id=crypto.randomUUID(),extra={})=>f.command(player,'card.feed',{targetId:target[0],sources,...extra},id);
  assert.equal((await f.command(player,'card.feed',{targetId:extreme[0],sources:[line(extreme),line(cheap)]})).status,400);
  assert.equal((await remaining(extreme[0])).copies,2);
  assert.equal((await remaining(other[0])).copies,2);
@@ -381,7 +393,9 @@ test('card feeding uses the individual 5% value floor, scales XP, and preserves 
  assert.equal((await f.command(player,'card.feed',{targetId:extreme[0],sourceId:cheap[0],count:1,xp:40000})).status,400);
  f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',3,'$.holoCopies',1,'$.antimatterCopies',1) WHERE player_id=? AND level_id=?").run(player.id,other[0]);
  const id=crypto.randomUUID(),sources=[line(other),line(weaker),line(cheap)];
- const first=await submit(sources,id),retry=await submit(sources,id);
+ const {confirmedTop}=feedingPreview(f,player,target[0],sources);
+ assert.equal((await submit(sources)).status,400);
+ const first=await submit(sources,id,{confirmedTop}),retry=await submit(sources,id,{confirmedTop});
  assert.equal(first.status,200);assert.equal(retry.status,200);
  const {result,wallet}=await first.json();
  assert.equal(result.consumed,3);
@@ -395,7 +409,8 @@ test('card feeding uses the individual 5% value floor, scales XP, and preserves 
  const cap=cardLevelCap('Hard');
  f.store(player.id,w=>{w.training[target[0]].xp=xpAt(cap)-1;});
  f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',4) WHERE player_id=? AND level_id=?").run(player.id,target[0]);
- const legacy=await f.command(player,'card.feed',{targetId:target[0],sourceId:target[0],count:3});
+ const legacyPreview=feedingPreview(f,player,target[0],[{id:target[0],count:3}]);
+ const legacy=await f.command(player,'card.feed',{targetId:target[0],sourceId:target[0],count:3,confirmedTop:legacyPreview.confirmedTop});
  assert.equal(legacy.status,200);
  const capped=(await legacy.json()).result;
  assert.deepEqual([capped.consumed,capped.xp,capped.after,capped.source.copies],[1,1,cap,3]);
@@ -412,18 +427,72 @@ test('feeding a high-value spare requires confirmation and reports the exact XP 
  const source={id:high[0],count:1};
  const room=xpAt(5)-18,overflow=feedQuote({row:high,copies:2},feedValue(target)).xp-room;
  assert.ok(overflow>0);
+ const {confirmedTop}=feedingPreview(f,player,target[0],[source]);
  for(const extra of [{},{confirmedWaste:0},{confirmedWaste:overflow,expectedXP:17}]){
-  assert.equal((await feeds(target,[source],extra)).status,400);
+  assert.equal((await feeds(target,[source],{confirmedTop,...extra})).status,400);
   assert.equal(count(high[0]),2);
  }
  assert.equal((await feeds(hard,[source],{})).status,400);
- const response=await feeds(target,[source,{id:target[0],count:1}],{confirmedWaste:overflow,expectedXP:18});
+ const response=await feeds(target,[source,{id:target[0],count:1}],{confirmedTop,confirmedWaste:overflow,expectedXP:18});
  assert.equal(response.status,200);
  const {result,wallet}=await response.json();
  assert.deepEqual([result.consumed,result.before,result.after,result.xp,result.wasted],[1,1,5,room,overflow]);
  assert.equal(count(target[0]),2);
  assert.equal(count(high[0]),1);
  assert.equal(wallet.training[target[0]].xp,xpAt(5));
+});
+
+test('bulk feeding protects top-15 spends, reserves active copies and rejects stale reviews',async()=>{
+ const f=fixture(),player=await f.open(),[target]=await pool('Extreme Demon');
+ const basics=(await pool('Auto')).slice(0,19),roster=[target,...basics];
+ f.addCards(player.id,roster);
+ const setCopies=f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',?,'$.holoCopies',?,'$.antimatterCopies',?) WHERE player_id=? AND level_id=?");
+ for(const row of roster)setCopies.run(1,0,0,player.id,row[0]);
+ const [squad,foil,drill,army,ranked]=basics;
+ setCopies.run(2,1,1,player.id,foil[0]);setCopies.run(3,0,0,player.id,army[0]);
+ f.store(player.id,w=>{
+  w.playerXp=playerXpAt(12);w.squad=[squad[0]];w.training={[ranked[0]]:{xp:xpAt(5),endurance:150}};
+  w.drills={test:{id:drill[0]}};w.armyRun={id:'test',players:[{row:army},{row:army}]};
+ });
+ const preview=(spares=true)=>feedingPreview(f,player,target[0],undefined,spares);
+ const request=(args,nonce)=>f.command(player,'card.feed',{targetId:target[0],all:true,...args},nonce);
+ const copies=id=>JSON.parse(f.sqlite.prepare('SELECT card FROM game_cards WHERE player_id=? AND level_id=?').get(player.id,id).card).copies;
+ const defaultPlan=preview();
+ assert.deepEqual(defaultPlan.plan.items.map(i=>[i.id,i.count]),[[army[0],1]]);
+ const visible=await f.wallet(player);
+ assert.deepEqual(new Map(visible.feedReservations),new Map([[drill[0],1],[army[0],2]]));
+ const full=preview(false);
+ assert.ok(full.plan.items.find(i=>i.id===ranked[0]).rank<=15);
+ assert.ok(full.plan.items.some(i=>!i.rank));
+ for(const row of [target,drill,squad,foil])assert.ok(!full.plan.items.some(i=>i.id===row[0]));
+ const args={onlySpares:false,expectedPlan:full.expectedPlan,confirmedTop:full.confirmedTop};
+ assert.equal((await request({...args,confirmedTop:''})).status,400);
+ assert.equal((await request({...args,onlySpares:true})).status,400);
+ assert.equal((await request({...args,expectedPlan:'old'})).status,400);
+ assert.equal(copies(ranked[0]),1);
+ const changing=basics.at(-1)[0];setCopies.run(3,0,0,player.id,changing);
+ assert.equal((await request(args)).status,400);
+ assert.equal(copies(army[0]),3);
+ const fresh=preview(false),nonce=crypto.randomUUID();
+ const confirmed={onlySpares:false,expectedPlan:fresh.expectedPlan,confirmedTop:fresh.confirmedTop};
+ const result=await request(confirmed,nonce);assert.equal(result.status,200);
+ assert.equal((await result.json()).result.consumed,fresh.plan.consumed);
+ assert.equal((await request(confirmed,nonce)).status,200);
+ for(const row of [target,squad,drill])assert.equal(copies(row[0]),1);
+ assert.equal(copies(foil[0]),2);assert.equal(copies(army[0]),2);
+ assert.equal(copies(ranked[0]),0);assert.equal(copies(changing),0);
+});
+
+test('Feed all keeps high-ranking cards when cheaper copies fill the last XP slot',async()=>{
+ const f=fixture(),player=await f.open(),[target,...rest]=await pool('Hard'),[cheap]=await pool('Auto');
+ f.addCards(player.id,[target,cheap,...rest.slice(0,17)]);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.training={[target[0]]:{xp:xpAt(cardLevelCap('Hard'))-1}}});
+ const {plan,expectedPlan,confirmedTop}=feedingPreview(f,player,target[0]);
+ assert.equal(confirmedTop,'');assert.equal(plan.items.length,1);assert.equal(plan.items[0].id,cheap[0]);
+ const res=await f.command(player,'card.feed',{targetId:target[0],all:true,expectedPlan});
+ assert.equal(res.status,200);assert.equal((await res.json()).result.xp,1);
+ const check=f.sqlite.prepare("SELECT SUM(json_extract(card,'$.copies')) n FROM game_cards WHERE player_id=?");
+ assert.equal(check.get(player.id).n,37);
 });
 
 test('card-level caps apply by difficulty and preserve earned XP and old combat snapshots',()=>{

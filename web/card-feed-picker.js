@@ -1,6 +1,6 @@
 import {ico} from './icons.js';
 import {cardGrowth,xpAt} from './card-growth.js';
-import {feedMinimumPercent,feedQuote,feedValue,feedWarningPercent,planFeeding} from './card-feeding.js';
+import {allFeedLines,feedingOptions,feedPlanKey,feedWarningPercent,planFeeding,topFeedItems,topFeedKey} from './card-feeding.js';
 import {cardRarity} from './card-rarity.js';
 import {cardFace,cardStatIcon} from './card-frame.js';
 import {statsFor} from './battle-engine.js';
@@ -12,34 +12,36 @@ const points=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
 const worth=value=>points.format(value/1000)+' pts';
 
 export function createFeedPicker({card,enc,onFeed}){
- const difficulty=card.row[6],targetValue=feedValue(card.row),selected=new Map();
- let progress,growth,ownedCards,options,byId,page=0,expanded=false,saving=false,review;
+ const difficulty=card.row[6],selected=new Map();
+ let progress,growth,ownedCards,options,byId,wallet,stockKey,page=0,expanded=false,saving=false,review;
  const panel=document.createElement('section');
  panel.className='card-feeding';
  panel.setAttribute('aria-labelledby','cardFeedTitle');
  panel.innerHTML='<div class="feed-overview"><div class="feed-head"><div><h3 id="cardFeedTitle">Card level <strong data-level></strong></h3>'+
   '<p class="feed-next" data-next></p></div><div class="feed-actions">'+
   '<button type="button" class="bt-primary" data-toggle aria-controls="cardFeedOptions" aria-expanded="false">Level up card</button>'+
-  '<button type="button" class="bt-primary feed-submit" data-feed-submit disabled hidden>Feed selected</button></div></div>'+
+  '<button type="button" class="bt-primary feed-submit" data-feed-submit disabled hidden>Feed selected</button><button type="button" class="outline" data-feed-all disabled hidden>Feed all</button></div></div>'+
   '<div class="feed-meter" role="progressbar" aria-label="Saved card XP" aria-valuemin="0" aria-valuemax="100"><i class="feed-projected"></i><i class="feed-saved"></i></div>'+
   '<div class="feed-summary" aria-live="polite"><span data-selection></span><span data-stat-gains></span></div>'+
   '<p data-error role="alert"></p></div><div id="cardFeedOptions" class="card-feed-picker" hidden>'+
-  '<div class="feed-spares-head"><h4>Spare cards</h4><p>Requires '+feedMinimumPercent+'% of this card’s base value ('+worth(Math.ceil(targetValue*feedMinimumPercent/100))+'). Your last copy and foils are protected.</p></div>'+
-  '<div class="card-feed-tools"><input type="search" data-query aria-label="Search spare cards" placeholder="Search spare cards">'+
-  '<select data-filter aria-label="Filter spare cards"><option value="eligible">Eligible spares</option><option value="all">All spares</option><option value="selected">Selected</option></select></div>'+
+  '<div class="feed-spares-head"><h4>Feed cards</h4><label class="feed-spares-switch"><input type="checkbox" data-only-spares checked>Only spare cards</label></div>'+
+  '<p class="feed-hint" data-copy-hint></p>'+
+  '<div class="card-feed-tools"><input type="search" data-query aria-label="Search feed cards" placeholder="Search cards">'+
+  '<select data-filter aria-label="Filter feed cards"><option value="all">All cards</option><option value="selected">Selected</option></select></div>'+
   '<div class="card-feed-list" data-list></div>'+
-  '<nav class="card-feed-pages" aria-label="Spare card pages"><button type="button" class="outline" data-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-pages></span><button type="button" class="outline" data-page="1" aria-label="Next page">'+ico('right')+'</button></nav>'+
+  '<nav class="card-feed-pages" aria-label="Feed card pages"><button type="button" class="outline" data-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-pages></span><button type="button" class="outline" data-page="1" aria-label="Next page">'+ico('right')+'</button></nav>'+
   '</div><dialog class="feed-warning" aria-labelledby="feedWarningTitle"><div class="feed-warning-icon" aria-hidden="true">!</div>'+
-  '<h3 id="feedWarningTitle">Feed a high-value spare?</h3><p data-warning-question></p><p data-warning-xp></p>'+
+  '<h3 id="feedWarningTitle">Review feed</h3><p data-warning-question></p><ol class="feed-risk-list" data-risk-list></ol><p data-warning-xp></p>'+
   '<div class="feed-warning-actions"><button type="button" class="outline" data-warning-cancel autofocus>Cancel</button>'+
   '<button type="button" class="bt-primary" data-warning-confirm>Feed anyway</button></div></dialog>';
 
  const el=selector=>panel.querySelector(selector);
  const picker=el('#cardFeedOptions'),query=el('[data-query]'),filter=el('[data-filter]'),list=el('[data-list]');
  const toggle=el('[data-toggle]'),submit=el('[data-feed-submit]'),meter=el('.feed-meter'),warning=el('dialog');
+ const bulk=el('[data-feed-all]'),spares=el('[data-only-spares]');
  const qty=id=>selected.get(id)||0;
  const limit=option=>Math.min(option.quote.available,Math.ceil(growth.room/option.quote.xp));
- const selection=()=>Array.from(selected,([id,count])=>({id,count,quote:byId.get(id).quote}));
+ const selection=()=>Array.from(selected,([id,count])=>({...byId.get(id),count}));
  function drawPreview(){
   const lines=selection(),plan=planFeeding(growth.room,lines);
   const preview=cardGrowth({xp:growth.xp+plan.xp},difficulty),crossesLevel=preview.level>growth.level;
@@ -65,7 +67,9 @@ export function createFeedPicker({card,enc,onFeed}){
     '<span>'+cardStatIcon('hp')+' +'+stat(hp)+' HP</span><span>'+cardStatIcon('attack')+' +'+stat(attack)+' ATK</span>';
   }
   submit.disabled=saving||!plan.consumed;
-  submit.textContent=saving?'Feeding…':plan.consumed?'Feed '+number(plan.consumed)+' '+label:'Feed selected';
+  submit.textContent='Feed selected';
+  bulk.disabled=saving||growth.maxed||!options.length;
+  spares.disabled=saving;
   for(const row of list.querySelectorAll('[data-spare]')){
    const id=Number(row.dataset.spare),count=qty(id),option=byId.get(id);
    if(!option.quote.eligible)continue;
@@ -83,25 +87,23 @@ export function createFeedPicker({card,enc,onFeed}){
  }
  function renderList(){
   const term=query.value.trim().toLowerCase();
-  const matching=options.filter(item=>(filter.value==='all'||(filter.value==='eligible'?item.quote.eligible:selected.has(item.id)))&&
+  const matching=options.filter(item=>(filter.value==='all'||selected.has(item.id))&&
    (!term||item.search.includes(term)));
   const pages=Math.max(1,Math.ceil(matching.length/pageSize));
   page=Math.max(0,Math.min(page,pages-1));
   list.innerHTML=matching.slice(page*pageSize,(page+1)*pageSize).map(item=>{
    const name=enc(item.name),quote=item.quote;
    const details='<img src="'+cardFace(item.difficulty)+'" alt=""><span><strong>'+name+'</strong>'+
-    '<small>'+item.difficulty+' · '+item.rarity+' · '+number(quote.available)+' spare</small>'+
-    '<small>'+worth(quote.value)+' · '+(quote.eligible?'+'+number(quote.xp)+' XP per copy':'Below '+feedMinimumPercent+'%')+
-    (quote.valuable?' <span class="spare-value">· High value</span>':'')+'</small></span>';
-   return '<article class="card-feed-row" data-spare="'+item.id+'">'+(quote.eligible?
+    '<small>'+item.difficulty+' · '+item.rarity+' · '+number(quote.available)+' available</small>'+
+    '<small>'+worth(quote.value)+' · +'+number(quote.xp)+' XP per copy'+
+    (item.rank?' <span class="spare-value">· #'+item.rank+' best</span>':quote.valuable?' <span class="spare-value">· High value</span>':'')+'</small></span>';
+   return '<article class="card-feed-row" data-spare="'+item.id+'">'+
     '<button type="button" class="feed-choice" data-pick-spare aria-pressed="false">'+details+'</button>'+
     '<div class="feed-stepper"><button type="button" class="outline" data-delta="-1" aria-label="Remove one '+name+'">−</button>'+
     '<input type="number" min="0" step="1" inputmode="numeric" aria-label="Copies of '+name+'" value="'+qty(item.id)+'">'+
-    '<button type="button" class="outline" data-delta="1" aria-label="Add one '+name+'">+</button>'+
-    '<button type="button" class="outline" data-max aria-label="Maximum copies of '+name+'">Max</button></div>':
-    '<div class="feed-choice" data-ineligible>'+details+'</div>')+'</article>';
-  }).join('')||'<p class="feed-empty">'+(!options.length?'Collect a duplicate card to get a spare.':
-   filter.value==='eligible'&&!term?'No eligible spares. You can check All spares or train in a drill.':'No spares match this view.')+'</p>';
+    '<button type="button" class="outline" data-delta="1" aria-label="Add one '+name+'">'+ico('addCopy')+'</button>'+
+    '<button type="button" class="outline" data-max aria-label="Maximum copies of '+name+'">Max</button></div></article>';
+  }).join('')||'<p class="feed-empty">'+(!options.length?(spares.checked?'No spare standard copies.':'No available standard copies.'):'No cards match this view.')+'</p>';
   el('[data-pages]').textContent=(page+1)+' / '+pages;
   el('.card-feed-pages').hidden=pages===1;
   el('[data-page="-1"]').disabled=page===0;
@@ -120,43 +122,71 @@ export function createFeedPicker({card,enc,onFeed}){
   picker.hidden=!expanded;
   toggle.hidden=growth.maxed;
   toggle.className=expanded?'outline':'bt-primary';
-  toggle.textContent=expanded?'Hide spares':'Level up card';
+  toggle.textContent=expanded?'Hide cards':'Level up card';
   toggle.setAttribute('aria-expanded',String(expanded));
-  submit.hidden=!expanded;
+  submit.hidden=bulk.hidden=!expanded;
  }
- function update(owned,nextProgress){
-  progress=nextProgress;
-  const next=cardGrowth(progress,difficulty);
-  if(warning.open&&(growth.xp!==next.xp||owned!==ownedCards))warning.close();
-  growth=next;
-  if(owned!==ownedCards){
-   ownedCards=owned;
-   options=owned.filter(item=>item.copies>1).map(item=>{
-    const [,name,,,,,difficulty]=item.row,rarity=cardRarity(item,item.row[10]||0).label;
-    return {id:item.id,name,difficulty,rarity,quote:feedQuote(item,targetValue),
-     search:[name,difficulty,rarity,item.id].join(' ').toLowerCase()};
-   }).filter(item=>item.quote.available>0).sort((a,b)=>Number(b.quote.eligible)-Number(a.quote.eligible)||
-    a.quote.value-b.quote.value||a.name.localeCompare(b.name));
+ function update(owned,nextWallet){
+  const previous=growth?.xp;
+  wallet=nextWallet;progress=wallet.training?.[card.id];growth=cardGrowth(progress,difficulty);
+  const key=JSON.stringify([spares.checked,wallet.trainingRevision,wallet.squad,wallet.feedReservations,
+   wallet.battle?.id,wallet.battle?.status,
+   Object.entries(wallet.injuries||{}).filter(([,until])=>until>Date.now()).map(([id])=>id)]);
+  if(owned!==ownedCards||key!==stockKey){
+   if(warning.open)warning.close();
+   ownedCards=owned;stockKey=key;
+   options=feedingOptions(owned,wallet,card,spares.checked).map(option=>{
+    const {row}=option.card,[,name,,,,,difficulty]=row,rarity=cardRarity(row,row[10]||0).label;
+    return {...option,name,difficulty,rarity,search:[name,difficulty,rarity,option.id].join(' ').toLowerCase()};
+   });
    byId=new Map(options.map(item=>[item.id,item]));
-   filter.options[0].textContent='Eligible spares ('+number(options.filter(item=>item.quote.eligible).length)+')';
-   filter.options[1].textContent='All spares ('+number(options.length)+')';
+   filter.options[0].textContent='All cards ('+number(options.length)+')';
   }
+  if(warning.open&&previous!==growth.xp)warning.close();
   for(const [id,count] of selected){
-   const option=byId.get(id),max=option?.quote.eligible?limit(option):0;
+   const option=byId.get(id),max=option?limit(option):0;
    if(max)selected.set(id,Math.min(count,max));else selected.delete(id);
   }
-  expand(expanded);
-  renderList();
+  el('[data-copy-hint]').textContent=spares.checked?'Keeps one copy of every card. Stronger cards give more XP.':
+   'Last standard copies can be spent. Foils, this card and active teams stay protected.';
+  expand(expanded);renderList();
  }
- async function commit(lines,confirmedWaste){
-  saving=true;
-  el('[data-error]').textContent='';
-  drawPreview();
-  try{
-   await onFeed({sources:lines.map(({id,count})=>({id,count})),expectedXP:growth.xp,confirmedWaste},()=>selected.clear());
-  }catch(error){el('[data-error]').textContent=error.message;}
+ async function commit(args){
+  saving=true;el('[data-error]').textContent='';drawPreview();
+  try{await onFeed(args,()=>selected.clear())}
+  catch(error){el('[data-error]').textContent=error.message;}
   finally{saving=false;renderList();}
  }
+ function requestFeed(all){
+  if(saving||warning.open)return;
+  const lines=all?allFeedLines(options):selection(),plan=planFeeding(growth.room,lines);
+  if(!plan.consumed)return;
+  const top=topFeedItems(plan),valuable=plan.items.some(item=>item.valuable);
+  const args={onlySpares:spares.checked,expectedXP:growth.xp,expectedPlan:feedPlanKey(plan),
+   ...(all?{all:true}:{sources:plan.items.map(({id,count})=>({id,count}))})};
+  if(!all&&!top.length&&!valuable){commit(args);return}
+  review={...args,confirmedWaste:plan.wasted,confirmedTop:topFeedKey(plan)};
+  const last=plan.items.filter(item=>item.last).length;
+  el('#feedWarningTitle').textContent=top.length?'Feed top cards?':all?'Feed all cards?':'Feed a high-value card?';
+  el('[data-warning-question]').textContent=number(plan.consumed)+(plan.consumed===1?' copy':' copies')+' to '+card.row[1]+'. '+
+   (last?number(last)+(last===1?' card will lose its last copy. ':' cards will lose their last copy. '):'')+
+   (all?'Weakest first across your collection. ':'')+
+   (top.length?'These are in your top 15.':valuable?'Includes cards worth at least '+feedWarningPercent+'% of the target.':'');
+  const risks=el('[data-risk-list]');risks.replaceChildren();
+  for(const {id,rank,count} of top){
+   const item=document.createElement('li');item.textContent='#'+rank+' '+byId.get(id).name+' ×'+number(count);risks.append(item);
+  }
+  if(!top.length&&valuable){
+   const risky=plan.items.filter(item=>item.valuable);
+   for(const {id,count} of risky.slice(0,15)){
+    const item=document.createElement('li');item.textContent=byId.get(id).name+' ×'+number(count);risks.append(item);
+   }
+   if(risky.length>15){const more=document.createElement('li');more.textContent='+'+number(risky.length-15)+' more';risks.append(more)}
+  }
+  el('[data-warning-xp]').textContent='+'+number(plan.xp)+' XP'+(plan.wasted?' · '+number(plan.wasted)+' XP over the cap':'');
+  warning.showModal();
+ }
+ spares.onchange=()=>{page=0;update(ownedCards,wallet)};
  query.oninput=filter.onchange=()=>{page=0;renderList()};
  list.addEventListener('input',event=>{
   if(event.target.matches('input'))changeCount(Number(event.target.closest('[data-spare]').dataset.spare),event.target.value);
@@ -166,22 +196,13 @@ export function createFeedPicker({card,enc,onFeed}){
   if(event.target.matches('input')&&row)event.target.value=qty(Number(row.dataset.spare));
  });
  toggle.onclick=()=>expand(!expanded);
- submit.onclick=()=>{
-  const lines=selection(),plan=planFeeding(growth.room,lines),valuable=plan.items.filter(item=>item.valuable);
-  if(saving||!plan.consumed)return;
-  if(!valuable.length){commit(lines);return}
-  review={lines,wasted:plan.wasted};
-  const name=valuable.length===1?byId.get(valuable[0].id).name:number(valuable.length)+' high-value cards';
-  el('[data-warning-question]').textContent='Are you sure you want to feed '+name+' to '+card.row[1]+'? '+(valuable.length===1?'This spare is':'These spares are')+
-   ' worth at least '+feedWarningPercent+'% of the target.';
-  el('[data-warning-xp]').textContent='+'+number(plan.xp)+' XP applied · '+number(plan.wasted)+' XP wasted'+(plan.wasted?' at the level cap.':'.');
-  warning.showModal();
- };
+ submit.onclick=()=>requestFeed(false);
+ bulk.onclick=()=>requestFeed(true);
  el('[data-warning-cancel]').onclick=()=>warning.close();
  el('[data-warning-confirm]').onclick=()=>{
   const confirmed=review;
   warning.close();
-  if(confirmed&&!saving)commit(confirmed.lines,confirmed.wasted);
+  if(confirmed&&!saving)commit(confirmed);
  };
  warning.addEventListener('close',()=>{review=null});
  panel.addEventListener('click',event=>{

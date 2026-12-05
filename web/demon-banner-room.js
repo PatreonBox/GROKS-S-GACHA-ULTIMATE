@@ -262,7 +262,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  function chooseFeatured(){
   const access=dropAccess(playerLevel());
   const el=modal('Choose a featured level',levelBrowserMarkup(difficulties.slice(0,access.tier+1),'All unlocked difficulties')+
-   (target?'<button class="outline" type="button" data-remove-featured>Clear featured level</button>':''));
+   (target?'<button class="outline" type="button" data-remove-featured>'+ico('trash')+' Clear featured level</button>':''));
   el.classList.add('featured-dialog');
   const done=()=>{el.close();render();body.querySelector('[data-banner-action="featured"]')?.focus()};
   bindLevelBrowser(el,{view:'demon-featured-levels',selected:()=>target,onPick:row=>{target=row;done()}});

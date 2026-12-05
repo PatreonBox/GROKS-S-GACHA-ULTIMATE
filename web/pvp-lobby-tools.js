@@ -98,7 +98,7 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
     if(!card)return '<div class="game-card game-card-compact pvp-squad-slot pvp-loan"><small>Slot '+(i+1)+'</small><span>Starter loan</span></div>';
     const name=enc(card.row[1]);
     return '<div class="game-card game-card-compact pvp-squad-slot" style="--unit:'+frameTint(card.row[6])+'"><div class="pvp-slot-header"><small>Slot '+(i+1)+'</small>'+
-     '<button type="button" data-remove="'+i+'" aria-label="Remove '+name+'">'+ico('x')+'</button></div>'+
+     '<button type="button" data-remove="'+i+'" aria-label="Remove '+name+'">'+ico('trash')+'</button></div>'+
      '<div class="pvp-slot-card">'+summary(card)+'</div><div class="pvp-slot-order">'+
      '<button type="button" data-shift="-1" data-slot="'+i+'" aria-label="Move '+name+' earlier" '+(i?'':'disabled')+'>'+ico('left')+'</button>'+
      '<button type="button" data-shift="1" data-slot="'+i+'" aria-label="Move '+name+' later" '+(i<draft.length-1?'':'disabled')+'>'+ico('right')+'</button></div></div>';

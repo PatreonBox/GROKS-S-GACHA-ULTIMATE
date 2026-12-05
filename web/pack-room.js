@@ -380,7 +380,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const shelf=packs.map(p=>{
    const needed=packLevels[p.id];
    return '<button class="pack-choice" data-choose="'+p.id+'" aria-pressed="'+(p===pack)+'"'+lockAttributes(needed,playerLevel)+
-    ' style="'+colors(p)+'"><img src="'+packArt(p)+'" alt=""><span><strong>'+p.name+'</strong><small>'+coin+number(p.price)+'</small></span>'+
+    ' style="'+colors(p)+'"><i class="pack-product-art"><img src="'+packArt(p)+'" alt=""></i><span><strong>'+p.name+'</strong><small>'+coin+number(p.price)+'</small></span>'+
     (needed?lockBadge(needed,playerLevel<needed):'')+'</button>';
   }).join('');
   const quantityButtons=[1,10,...(locked('bulk')?[]:['max'])].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');

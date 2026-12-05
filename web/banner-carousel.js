@@ -14,7 +14,7 @@ export function bannerCarouselMarkup(){
   '<button type="button" class="banner-arrow" data-banner-step="1" aria-label="Next level" disabled>'+ico('right')+'</button></div>'+
   '<div class="banner-carousel-controls"><div class="banner-dots" role="group" aria-label="Show a difficulty">'+
   bannerSlideDifficulties.map((difficulty,i)=>'<button type="button" data-banner-dot="'+i+'" aria-label="'+difficulty+'" title="'+difficulty+'" disabled></button>').join('')+
-  '</div><button type="button" class="banner-rotation" data-banner-rotate aria-label="Pause slideshow" title="Pause slideshow" disabled>'+ico('pause')+'</button></div>'+
+  '</div><button type="button" class="banner-rotation" data-banner-rotate aria-label="Pause slideshow" title="Pause slideshow" disabled>'+ico('slidePause')+'</button></div>'+
   '<span class="banner-carousel-status" role="status"></span></div>';
 }
 
@@ -77,7 +77,7 @@ export function createBannerCarousel({load,gachaArt}){
   rotation.disabled=mounted.order.length<2;
   rotation.setAttribute('aria-label',label);
   rotation.title=label;
-  rotation.innerHTML=ico(deck.paused?'play':'pause');
+  rotation.innerHTML=ico(deck.paused?'slidePlay':'slidePause');
  }
 
  function imageFor(id,className){

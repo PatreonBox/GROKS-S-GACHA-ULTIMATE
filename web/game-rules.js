@@ -322,8 +322,8 @@ const rules={
   w[id]=level+count;
   awardPlayerXp(w,4*count);
  }},
- 'card.feed':{cards:true,run:({w,records,changes,args})=>{
-  const result=applyFeeding(w,records,args,changes);
+ 'card.feed':{cards:true,run:({w,records,changes,args,now})=>{
+  const result=applyFeeding(w,records,args,changes,now);
   const playerXpEarned=Math.min(35,result.consumed*3);
   awardPlayerXp(w,playerXpEarned);
   return {...result,playerXpEarned};

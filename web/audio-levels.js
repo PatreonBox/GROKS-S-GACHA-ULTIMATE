@@ -5,7 +5,9 @@ const valid=value=>Number.isInteger(value)&&value>=0&&value<=100;
 function readLevels(){
  let saved;
  try{saved=JSON.parse(localStorage.getItem(storageKey));}catch{}
- return {sfx:valid(saved?.sfx)?saved.sfx:defaultPercent,music:valid(saved?.music)?saved.music:defaultPercent};
+ const channel=key=>valid(saved?.[key])?saved[key]:defaultPercent;
+ const previous=key=>channel(key)||(valid(saved?.previous?.[key])&&saved.previous[key])||defaultPercent;
+ return {sfx:channel('sfx'),music:channel('music'),previous:{sfx:previous('sfx'),music:previous('music')}};
 }
 const ambienceKey='gdlb.kingdomAmbience';
 function readAmbience(){
@@ -22,10 +24,13 @@ export function setKingdomAmbience(enabled){
 export const audioPercent=channel=>levels[channel];
 export const musicVolume=base=>base*levels.music/100;
 export function setAudioPercent(channel,value){
- if(!Object.hasOwn(levels,channel)||!valid(value)||levels[channel]===value)return;
- levels={...levels,[channel]:value};
+ if(!Object.hasOwn(levels.previous,channel)||!valid(value)||levels[channel]===value)return;
+ levels={...levels,[channel]:value,previous:{...levels.previous,[channel]:value||levels[channel]}};
  try{localStorage.setItem(storageKey,JSON.stringify(levels));}catch{}
  changes.dispatchEvent(new Event('change'));
+}
+export function toggleAudioChannel(channel){
+ setAudioPercent(channel,levels[channel]?0:levels.previous[channel]);
 }
 export function onAudioLevels(update){
  changes.addEventListener('change',update);

@@ -1,3 +1,4 @@
+import {activeFeedCopies} from '../web/card-feeding.js';
 import {recordPackPresence,validPackTab} from '../web/pack-stock.js';
 import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet} from '../web/pack-engine.js';
 import {coinEconomyVersion,coinLimit,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
@@ -130,8 +131,9 @@ async function savePackPresence(db,owner,{tab,visible}){
 
 function visibleWallet(wallet){
  const {tapLimit,minePlayerXp,drills,remixRun,armyRun,armyReceipt,...review}=wallet;
+ const feedReservations=activeFeedCopies(wallet);
  const now=Date.now();
- return {...review,activeArmyRunId:armyRun?.id??null,kingdomClock:now,...(wallet.kingdom?.towerConstruction?{towerClock:now}:{}),...kingdomVisitors(wallet,now)};
+ return {...review,...(feedReservations.length?{feedReservations}:{}),activeArmyRunId:armyRun?.id??null,kingdomClock:now,...(wallet.kingdom?.towerConstruction?{towerClock:now}:{}),...kingdomVisitors(wallet,now)};
 }
 async function inventory(db,id){
  const {results}=await db.prepare('SELECT card FROM game_cards WHERE player_id=?').bind(id).all();

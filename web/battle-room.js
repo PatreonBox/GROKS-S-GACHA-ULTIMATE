@@ -5,7 +5,7 @@ import {createFeedPicker} from './card-feed-picker.js';
 import {stat} from './card-economy.js';
 import {coinReward} from './coin-economy.js';
 import {bestFinish,finishClass} from './card-finishes.js';
-import {difficulties,cardCategories,readCollection,feedLevelCard} from './pack-engine.js';
+import {difficulties,cardCategories,readCollection,readWallet,feedLevelCard} from './pack-engine.js';
 import {arenas,arenaPlayerXp,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
 import {campaignStages,campaignStageLabel,stageFor,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
@@ -157,7 +157,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(!slot||!card)return;
   if(feedPicker?.id!==card.id)feedPicker=createFeedPicker({card,enc,
    async onFeed(args,clearSelection){
-    const result=await feedLevelCard({targetId:card.id,...args});
+    let result;
+    try{result=await feedLevelCard({targetId:card.id,...args})}
+    catch(error){
+     if(visible){
+      try{applyWallet(await readWallet());await refreshCollection()}catch{}
+     }
+     throw error;
+    }
     clearSelection();
     feedback=card.row[1]+' gained '+fmt(result.xp)+' card XP'+(result.after>result.before?' and reached level '+result.after:'')+
      ' · +'+fmt(result.playerXpEarned)+' player XP';
@@ -167,7 +174,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    }
   });
   slot.replaceWith(feedPicker.panel);
-  feedPicker.update(owned,wallet.training?.[card.id]);
+  feedPicker.update(owned,wallet);
   if(pendingFeed){
    if(pendingFeed===card.id){
     feedPicker.open();
@@ -322,7 +329,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const done=b.status!=='active',actor=activeActor(b),remix=findRemix(b.remix);
   const stage=stageFor(b.campaign);
   const title=stage?.name||remix?.name||difficulties[b.tier]+' arena';
-  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('info')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' Packs</a></div></div>';
+  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('largeInfo')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' Packs</a></div></div>';
   const side=(units,key,title,tip)=>'<div class="battle-side"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
