@@ -1414,7 +1414,9 @@ test('cubes can detour around the tower and visit trees, houses and forges',()=>
  const nav=kingdomNavigation(kingdomBounds(),[{x:7,z:7,rotation:0,kind:'forge'},{x:-7,z:7,rotation:1}],[[-16,3]],true);
  assert.equal(nav.targets.tree.length,1);
  assert.equal(nav.targets.housing.length,1);
- assert.equal(nav.targets.production.length,1);
+ assert.equal(nav.targets.production.length,4);
+ assert.equal(new Set(nav.targets.production.map(p=>p.x+','+p.z)).size,4);
+ assert.ok(nav.targets.production.every(p=>nav.passable(p)&&p.look.kind==='forge'));
  const route=nav.route({x:-8,z:0},{x:4,z:0});
  assert.ok(route.points.length>1);
  assert.ok(route.points.some(point=>Math.abs(point.z)>=2));
@@ -1481,6 +1483,31 @@ test('the six-minute phases advance with the clock and cubes can use rotated hou
   }else if(inside&&model.resident.position.x>=-5.46){left=true;break}
  }
  assert.ok(door&&inside&&left);
+});
+
+test('Kingdom residents find another route around blocked doorways and welcome spots',()=>{
+ const house={id:'home',x:5,z:4,level:4,rotation:0};
+ const nav=kingdomNavigation(kingdomBounds(),[house],[],false);
+ const {home}=nav.targets.housing[0],landing={x:1,z:6};
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ for(const scenario of ['entry','exit','arrival']){
+  const model={resident:new Group(),body:new Group()},hit=new Group();
+  const walker=createKingdomWalker(model,{x:5,z:12},2,1,new Map(),scenario==='arrival'?landing:null);
+  const obstruction={entry:home.threshold,exit:home.approach,arrival:landing}[scenario];
+  if(scenario==='exit')walker.seatAt(home);
+  let blocked=false,approached=false,escaped=false;
+  for(let frame=0;frame<1000&&!escaped;frame++){
+   const before=walker.position;
+   if(scenario!=='entry'||before.z<home.approach.z+.25)blocked=true;
+   if(blocked&&distance(before,obstruction)<3.2)approached=true;
+   walker.update(nav,.04,()=>0,false,hit,false,p=>!blocked||distance(p,obstruction)>=.95,0,true);
+   const after=walker.position;
+   assert.ok(distance(before,after)<.16,scenario+' moved discontinuously');
+   if(blocked&&distance(before,after)>.001)assert.ok(distance(after,obstruction)>=.95,scenario+' entered the blocked spot');
+   if(approached&&!after.hidden&&distance(after,obstruction)>4)escaped=true;
+  }
+  assert.ok(escaped,scenario+' did not resume exploring');
+ }
 });
 
 test('Kingdom trails persist, route around new footprints, and can be restored without changing follow settings',async()=>{

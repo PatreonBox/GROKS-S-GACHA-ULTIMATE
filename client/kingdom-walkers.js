@@ -69,7 +69,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
  let skinSeed=seed,sleeping=false,seekingRest=false,asleepAtHome=false,wasNight=false,patrolNext=null,patrolDirection=1;
  const residentId=seed?'visitor:'+(seed-1):'cube';
  const homes=reservations instanceof Map?reservations:new Map();
- let openStep=()=>true,crowd=0;
+ let openStep=()=>true,crowd=0,bypassCrowd=false,trackedPoint,bestRange=Infinity,noProgress=0;
  const face=target=>{
   const dx=target.x-x,dz=target.z-z;
   return Math.hypot(dx,dz)>.025?Math.atan2(dx,dz):heading;
@@ -94,12 +94,11 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
   return null;
  }
  function move(point,stride,nav){
-  if(!detour||!nav){
+  if(!detour){
    const arrived=stepTowards(point,stride,nav);
    if(arrived!==null){jammed=0;return arrived;}
   }
   avoiding=true;
-  if(!nav)return false;
   // Give the cube ahead a moment to move before trying to pass.
   detour??=jammed>=.19?sidestep(nav,point):null;
   if(detour){
@@ -136,7 +135,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
   }
   heldHome=null;
  }
- function patrol(nav){
+ function patrol(nav,available){
   const trail=nav.trail;
   if(!trail)return null;
   const points=trail.points;
@@ -144,7 +143,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
    patrolNext=points.reduce((best,point,i)=>Math.hypot(point.x-x,point.z-z)<Math.hypot(points[best].x-x,points[best].z-z)?i:best,0);
    if(trail.closed&&Math.hypot(points[patrolNext].x-x,points[patrolNext].z-z)<1)patrolNext=(patrolNext+1)%points.length;
   }
-  const start=points[patrolNext],path=nav.route({x,z},start);
+  const start=points[patrolNext],path=nav.route({x,z},start,false,available);
   if(!path)return null;
   let length=0,point=start;
   for(let i=0;i<points.length&&length<4;i++){
@@ -152,16 +151,19 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
    if(trail.closed)next=(next+points.length)%points.length;
    else if(next<0||next>=points.length){patrolDirection*=-1;next=patrolNext+patrolDirection;}
    const nextPoint=points[next];
+   if(available&&!nav.clear(point,nextPoint,available))break;
    length+=Math.hypot(nextPoint.x-point.x,nextPoint.z-point.z);
    point=nextPoint;path.points.push(point);patrolNext=next;
   }
   return path;
  }
  function plan(nav,night,tired){
+  const available=bypassCrowd?openStep:undefined;
+  bypassCrowd=false;
   if(entrance){
-   const path=nav.route({x,z},entrance);
+   const path=nav.route({x,z},entrance,false,available);
    if(path){
-    if(path.recovery&&!openStep(path.recovery)){waiting=.31;return;}
+    if(path.recovery&&!openStep(path.recovery)){bypassCrowd=true;waiting=.31;return;}
     if(path.recovery)({x,z}=path.recovery);
     goal={category:'entrance',target:entrance};route=path.points;mode='trot';time=0;
     return;
@@ -183,20 +185,20 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
     for(let slot=0;slot<stops.length;slot++){
      target=stops[(seed+slot)%stops.length];
      if(!reserveDoor(target.home,true))continue;
-     path=nav.homeRoute({x,z},target);
+     path=nav.homeRoute({x,z},target,available);
      if(path)break;
      releaseHome();
     }
    }else if(category==='trail'){
     target={};
-    path=patrol(nav);
+    path=patrol(nav,available);
    }else if(category==='grass'){
     target=stops[(seed+choiceIndex++)%stops.length];
-    path=nav.route({x,z},target);
+    path=nav.route({x,z},target,false,available);
     if(!path&&nav.passable({x,z}))path={points:[{x,z}]};
    }else{
     target=stops[choiceIndex++%stops.length];
-    path=nav.route({x,z},target);
+    path=nav.route({x,z},target,false,available);
    }
    if(!path)continue;
    if(path.recovery&&!openStep(path.recovery)){releaseHome();continue;}
@@ -205,7 +207,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
    mode=night?(stepIndex++%3?'tiptoe':'moonHop'):moveCycle[stepIndex++%moveCycle.length];time=0;
    return;
   }
-  mode='look';waiting=1.3;time=0;
+  mode='look';waiting=.65+seed%5*.08;bypassCrowd=true;time=0;
  }
  function arrive(night,tired){
   if(goal.category==='entrance'){
@@ -223,7 +225,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
   }
   time=0;
  }
- function updateVisit(dt,night){
+ function updateVisit(dt,night,nav){
   const {home}=visit;
   if(visit.phase==='rest'&&asleepAtHome&&night)return face(home.threshold);
   if(visit.phase==='rest'&&asleepAtHome){asleepAtHome=false;waiting=.1;}
@@ -238,10 +240,26 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
   }
   const point=visit.points[0],angle=face(point);
   if(mode!=='enter'){mode='enter';time=0}
-  if(!move(point,dt*1.96))return angle;
+  const reached=stepTowards(point,dt*1.96);
+  if(reached===null){
+   avoiding=true;jammed+=dt;
+   if(jammed>=.7){
+    jammed=0;
+    const exit=nav.porchExit({x,z},home,openStep);
+    if(exit){visit.phase='leave';visit.points=exit;asleepAtHome=false;}
+    else if(nav.passable({x,z})){
+     visit=null;releaseHome();goal=null;bypassCrowd=true;mode='look';waiting=.12;
+    }else if(visit.phase!=='retreat'&&openStep(home.inside)){
+     visit.phase='retreat';visit.points=[home.inside];asleepAtHome=false;
+    }
+   }
+   return angle;
+  }
+  jammed=0;
+  if(!reached)return angle;
   visit.points.shift();
   if(visit.points.length)return angle;
-  if(visit.phase==='enter'){
+  if(visit.phase!=='leave'){
    visit.phase='rest';mode='rest';time=0;
    restAt(home);
    waiting=(night?13:4)+(seed%4)*.72;
@@ -260,12 +278,15 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
     const replacement=nav.targets.housing.find(({home})=>home.id===previous.id&&home.building.x===previous.x&&
      home.building.z===previous.z&&home.building.rotation===previous.rotation&&mayEnter(home));
     if(!replacement){visit=null;waiting=0;}
-    else if(replacement.home.entry.front!==visit.home.entry.front){
+    else{
      const home=replacement.home;
+     if(home.entry.front!==visit.home.entry.front){
+      if(visit.phase==='rest')({x,z}=home.inside);
+      else if(visit.phase==='enter')visit.points=[home.threshold,home.inside];
+      else if(visit.phase==='retreat')visit.points=[home.inside];
+      else visit.points=[home.threshold,home.approach];
+     }
      visit.home=home;
-     if(visit.phase==='rest')({x,z}=home.inside);
-     else if(visit.phase==='enter')visit.points=[home.threshold,home.inside];
-     else visit.points=[home.threshold,home.approach];
     }
    }
    if(!visit)releaseHome();
@@ -287,7 +308,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
   if(sleeping){
    if(time>.95){mode=time%12>11?'sleepTwitch':'grassSleep';}
   }else if(visit){
-   targetAngle=updateVisit(dt,night);
+   targetAngle=updateVisit(dt,night,nav);
   }else if(waiting>0){
    waiting=Math.max(0,waiting-dt);
    if(goal?.target.look)targetAngle=face(goal.target.look);
@@ -295,11 +316,16 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
    if(!route.length)plan(nav,night,tired);
    const point=route[0];
    if(point){
+    const distance=Math.hypot(point.x-x,point.z-z);
+    if(point!==trackedPoint||distance<bestRange-.12){
+     trackedPoint=point;bestRange=distance;noProgress=0;
+    }else noProgress+=dt;
     targetAngle=face(point);
     if(move(point,dt*speed[mode],nav)){
      route.shift();
      if(!route.length)arrive(night,tired);
-    }else if(avoiding&&(jammed+=dt)>1.22){
+    }else if((avoiding&&(jammed+=dt)>1.22)||noProgress>1.7){
+     bypassCrowd=true;
      route=[];goal=null;detour=null;releaseHome();jammed=0;mode='look';waiting=.35+seed%5*.17;
     }
     if(detour)targetAngle=face(detour);
@@ -321,7 +347,7 @@ export function createKingdomWalker(model,spawn,seed,scale=1,reservations=new Ma
   crowd+=(Number((nearby||avoiding)&&!visit)-crowd)*(1-Math.exp(-dt*9));
   if(crowd>.008&&!sleeping&&!visit&&!reduced){
    const [height,pitch,twist,lean,width=1,tall=1]=kingdomCubeAnimations[mode](time);
-   const ease=1-Math.exp(-dt*13),space=1-crowd,smallHop=.034*hop(time,1.5);
+   const ease=1-Math.exp(-dt*13),space=1-.65*crowd,smallHop=.045*hop(time+seed,1.5);
    const blend=(from,to)=>from+(to-from)*ease;
    const rotate=(from,to)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*ease;
    body.position.y=blend(body.position.y,height*space+(waiting>0||avoiding?0:smallHop*crowd));

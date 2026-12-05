@@ -41,22 +41,24 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
   }
   return closest;
  }
- function clear(a,b){
+ function clear(a,b,available){
   const count=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)*6));
   for(let i=0;i<=count;i++){
    const t=i/count;
-   if(!passable({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}))return false;
+   const point={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
+   if(!passable(point)||(i>0&&available&&!available(point)))return false;
   }
   return true;
  }
- function route(start,target,owned=false){
-  if(clear(start,target))return {recovery:null,points:[target]};
-  const first=nearest(start,owned),last=nearest(target,owned);
+ function route(start,target,owned=false,available){
+  const visible=(a,b)=>clear(a,b,available);
+  if(visible(start,target))return {recovery:null,points:[target]};
+  const first=nearest(start,owned,available),last=nearest(target,owned,available);
   if(first<0||last<0)return null;
   const begin=position(first),end=position(last);
   const recovery=passable(start)?null:begin;
-  const exactEnd=passable(target)&&clear(end,target);
-  if(clear(recovery||start,end))return {recovery,points:exactEnd?[end,target]:[end]};
+  const exactEnd=passable(target)&&(!available||available(target))&&visible(end,target);
+  if(visible(recovery||start,end))return {recovery,points:exactEnd?[end,target]:[end]};
   const parent=new Int32Array(blocked.length).fill(-1),queue=new Int32Array(blocked.length);
   let head=0,tail=1;
   parent[first]=first;queue[0]=first;
@@ -65,7 +67,7 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
    for(const [x,z] of steps){
     const next=index(point.x+x*gridSize,point.z+z*gridSize);
     if(next<0||blocked[next]||parent[next]!==-1)continue;
-    if(owned&&!within(position(next),bounds)||!clear(point,position(next)))continue;
+    if(owned&&!within(position(next),bounds)||!visible(point,position(next)))continue;
     parent[next]=here;queue[tail++]=next;
    }
   }
@@ -77,8 +79,8 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
   let origin=recovery||start,step=0;
   while(step<trail.length){
    let lastVisible=trail.length-1;
-   while(lastVisible>step&&!clear(origin,trail[lastVisible]))lastVisible--;
-   if(!clear(origin,trail[lastVisible]))return null;
+   while(lastVisible>step&&!visible(origin,trail[lastVisible]))lastVisible--;
+   if(!visible(origin,trail[lastVisible]))return null;
    origin=trail[lastVisible];points.push(origin);step=lastVisible+1;
   }
   if(exactEnd)points.push(target);
@@ -107,39 +109,67 @@ export function kingdomNavigation(bounds,buildings,trees,construction){
   const dx=Math.sin(front),dz=Math.cos(front);
   const at=distance=>({x:building.x+dx*distance,z:building.z+dz*distance});
   const entry=category==='housing'?houseGeometry(building.level).entry:null;
-  const approach={...at(entry?.approach??2.55),look:building};
-  if(entry){
-   approach.home={id:building.id,dx,dz,approach:at(entry.approach),threshold:at(entry.front),inside:at(entry.inside),building,entry};
+  if(!entry){
+   const {w,d}=buildingFootprint(building,.94);
+   for(const [forward,side] of [[d,0],[0,w],[-d,0],[0,-w]]){
+    const point={x:building.x+dx*forward+dz*side,z:building.z+dz*forward-dx*side,look:building};
+    if(passable(point))targets.production.push(point);
+   }
+   continue;
   }
+  const approach={...at(entry.approach),look:building};
+  approach.home={id:building.id,dx,dz,approach:at(entry.approach),threshold:at(entry.front),inside:at(entry.inside),building,entry,
+   obstacles:[padded(towerFootprint,construction?.97:.48),...buildings.filter(item=>item!==building).map(item=>buildingFootprint(item,.52)),
+    ...treeSpots.map(([x,z])=>boxAround(x,z,.64))]};
   targets[category].push(approach);
  }
- function homeRoute(start,target){
-  const path=route(start,target);
+ function porchClear(home,a,b,available){
+  const count=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)*6));
+  for(let i=0;i<=count;i++){
+   const t=i/count,point={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
+   if(home.obstacles.some(box=>insideFootprint(point,box))||i>0&&available&&!available(point))return false;
+  }
+  return true;
+ }
+ function homeRoute(start,target,available){
+  const path=route(start,target,false,available);
   if(!path)return null;
   const {building,approach,inside,dx,dz,entry}=target.home;
   const end=path.points.at(-1);
   if((end.x-building.x)*dx+(end.z-building.z)*dz<entry.front+.74)return null;
-  const extra=[padded(towerFootprint,construction?.97:.48),
-   ...buildings.filter(item=>item!==building).map(item=>buildingFootprint(item,.52)),
-   ...treeSpots.map(([x,z])=>boxAround(x,z,.64))];
-  for(const [a,b] of [[end,approach],[approach,inside]]){
-   for(let i=0;i<=12;i++){
-    const t=i/12,point={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
-   if(extra.some(box=>insideFootprint(point,box)))return null;
-   }
-  }
+  if(!porchClear(target.home,end,approach,available)||!porchClear(target.home,approach,inside,available))return null;
   path.points.push(approach);
   return path;
  }
- function spawnPoint(point,available){
-  const index=nearest(point,true,available);
+ // Through the door first, then around a resident standing on the front step.
+ function porchExit(start,home,available){
+  const {building,dx,dz,approach}=home;
+  const depth=(start.x-building.x)*dx+(start.z-building.z)*dz;
+  const outside=houseGeometry(building.level).size.depth/2+.12;
+  const gate=depth<outside?{x:building.x+dx*outside,z:building.z+dz*outside}:start;
+  if(!porchClear(home,start,gate,available))return null;
+  for(const side of [0,1.6,-1.6,2.4,-2.4]){
+   const end={x:approach.x+dz*side,z:approach.z-dx*side};
+   if(!passable(end)||!available(end))continue;
+   const route=gate===start?[]:[gate];
+   if(!porchClear(home,gate,end,available)){
+    const corner={x:gate.x+dz*side,z:gate.z-dx*side};
+    if(!side||!porchClear(home,gate,corner,available)||!porchClear(home,corner,end,available))continue;
+    route.push(corner);
+   }
+   return [...route,end];
+  }
+  return null;
+ }
+ function spawnPoint(point,available,owned=true){
+  const index=nearest(point,owned,available);
   if(index>=0)return position(index);
   if(available){
-   const free=blocked.findIndex((cell,i)=>!cell&&within(position(i),bounds)&&available(position(i)));
+   const free=blocked.findIndex((cell,i)=>!cell&&(!owned||within(position(i),bounds))&&available(position(i)));
    if(free>=0)return position(free);
   }
   const open=blocked.indexOf(0);
   return open>=0?position(open):point;
  }
- return {route,homeRoute,targets,clear,passable,spawnPoint};
+ return {route,homeRoute,porchExit,targets,clear,passable,spawnPoint};
 }

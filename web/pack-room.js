@@ -276,7 +276,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    const badge=link.querySelector('.gacha-tab-alert');
    const hidden=lockedTab||!notice||link.hasAttribute('aria-current');
    const nextTitle=hidden?'':notice;
-   const label=link.querySelector('.nav-label').textContent;
+   const label=link.querySelector('.nav-label .gd-text-label').textContent;
    link.setAttribute('aria-label',lockedTab?'Locked until Level '+required:hidden?label:label+' · '+notice);
    if(badge.title===nextTitle)continue;
    badge.hidden=hidden;
@@ -301,7 +301,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }).catch(()=>{if(request===activityRequest){activityKey='';activityRetryAt=Date.now()+15000;}});
  }
  function sectionNav(){
-  return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'">'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'<span class="nav-label">'+name+'</span><span class="nav-short" aria-hidden="true">'+short+'</span><small class="gacha-tab-alert" aria-hidden="true" hidden></small>'+
+  return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'">'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'<span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span><small class="gacha-tab-alert" aria-hidden="true" hidden></small>'+
    (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
  function page(next,options={}){

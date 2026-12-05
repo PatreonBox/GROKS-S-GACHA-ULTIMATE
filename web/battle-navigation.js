@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {newAreas,newBadge} from './guide-progress.js';
 import {features} from './level-access.js';
 import {lockAttributes,lockBadge,unlockIcon} from './level-lock.js';
@@ -19,7 +20,7 @@ function modeLink(key,level,current,compact){
  const badge=locked?lockBadge(required):notice?newBadge(notice):'';
  return '<a class="'+className+'" data-battle-link="'+key+'"'+lockAttributes(required,level,href)+
   (key===current?' aria-current="page"':'')+(locked||compact?' aria-label="'+label+'" title="'+label+'"':'')+'>'+
-  unlockIcon(modes[key])+'<span class="feature-label">'+name+'</span>'+badge+'</a>';
+  unlockIcon(modes[key])+'<span class="feature-label">'+gdText(name)+'</span>'+badge+'</a>';
 }
 
 export function battleNavigation(current,level){

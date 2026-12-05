@@ -72,6 +72,25 @@ const demonRefresh=rankingRefresh(180_000,()=>gameVisible()&&browsingLevels(),re
 const sound=createPackSound();
 setupGameAdmin(sound);
 sound.listenForUiTaps();
+// Touch browsers can defer :active until release. Show the press as soon as the finger lands.
+let pressedControl=null;
+function releaseTouchControl(){
+ pressedControl?.removeAttribute('data-touch-pressed');
+ pressedControl=null;
+}
+document.addEventListener('pointerdown',event=>{
+ if(event.pointerType!=='touch'||!event.isPrimary)return;
+ releaseTouchControl();
+ const button=event.target.closest?.('button:not(:disabled), a[href], a[data-level-locked]');
+ if(!button||button.getAttribute('aria-disabled')==='true')return;
+ pressedControl=button;
+ button.setAttribute('data-touch-pressed','');
+},{capture:true,passive:true});
+for(const type of ['pointerup','pointercancel']){
+ window.addEventListener(type,event=>{if(event.pointerType==='touch'&&event.isPrimary)releaseTouchControl();},{capture:true,passive:true});
+}
+window.addEventListener('blur',releaseTouchControl);
+
 const rewardFlights=createRewardFlight();
 document.addEventListener('gdlb-reward-claimed',event=>sound.claimReward(event.detail));
 function paintSoundControl(){
@@ -88,7 +107,9 @@ document.addEventListener('click',event=>{
 paintSoundControl();
 setupPlayerProgress(sound);
 setupLevelUps($('levelUp'),sound);
-document.querySelectorAll('[data-gd-title]').forEach(heading=>heading.innerHTML=gdText(heading.textContent));
+document.querySelectorAll('[data-gd-title], .headwrap nav .nav-label, .headwrap nav .nav-short').forEach(label=>{
+ label.innerHTML=gdText(label.textContent);
+});
 setupAchievementBanners(sound,rewardFlights);
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=ico(i.dataset.icon));
 function storeRows(rows){for(const r of rows)if(!r[15])rowMap.set(r[0],r)}

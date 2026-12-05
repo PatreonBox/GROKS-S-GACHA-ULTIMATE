@@ -1,0 +1,170 @@
+/* Frame artwork from the supplied BlankSheet UHD atlas. Slicing keeps the bevel
+   the same size on a short tab and a full-width action. */
+:root {
+ --gd-blue: url('/assets/ui/buttons/plate-blue.webp');
+ --gd-violet: url('/assets/ui/buttons/plate-violet.webp');
+ --gd-gray: url('/assets/ui/buttons/plate-gray.webp');
+ --gd-green: url('/assets/ui/buttons/plate-green.webp');
+ --gd-orange: url('/assets/ui/buttons/plate-orange.webp');
+ --gd-teal: url('/assets/ui/buttons/plate-teal.webp');
+ --gd-round-blue: url('/assets/ui/buttons/round-blue.webp');
+ --gd-round-cyan: url('/assets/ui/buttons/round-cyan.webp');
+ --gd-round-gray: url('/assets/ui/buttons/round-gray.webp');
+}
+
+body :is(
+ nav a, nav button, .tab, .tier-link, .primary, .bt-primary, .outline, .guide-primary, #gameGuide,
+ .feature-shortcut, .minigame-help, .merge-browse, .merge-history-link, .rank-back, .daily-back,
+ .demon-controls button, .room-inspectors button, .room-camera button, .admin-tabs button,
+ .army-series-tabs button, .qty-options button, .layout button, .mine-quantity button,
+ .paging button, .trade-pagination button, .battle-pager button, .pvp-pager button,
+ .banner-pull-controls button, .combat-links a, .profile-showcase-nav button,
+ .kingdom-plot-stats > :is([role="img"], [data-visitor-index]), [data-change-cube]
+):where(:not(.feature-arrow, .banner-arrow,
+ :has(> img:only-child:is([src$="/nav-arrow.webp"], [src$="/close.webp"], [src$="/exit.webp"])))) {
+ border: 1px solid transparent;
+ border-radius: 0;
+ border-image: var(--gd-plate, var(--gd-gray)) var(--gd-slice, 24) fill / var(--gd-frame, 9px) / 0 stretch;
+ background: transparent;
+ box-shadow: none;
+ color: var(--gd-ink, #fff);
+ font-family: var(--game-font);
+ text-shadow: var(--gd-letter-shadow, 0 1px 2px #16101d, 0 0 2px #201126);
+ text-decoration: none;
+}
+
+:where(nav a, nav button, .tab, .feature-shortcut, .guide-primary, .merge-browse, .merge-history-link) {
+ --gd-plate: var(--gd-blue);
+}
+:where(.arc-nav a, .progression-tabs a, .trade-settings-button, [data-trade-settings], .army-series-tabs button,
+ .demon-controls button, .room-inspectors button, [data-battle-link="army"], [data-battle-link="arcade"],
+ [data-tab="gacha"], [data-tab="progression"], .arcade-shortcut, .army-shortcut) {
+ --gd-plate: var(--gd-violet);
+}
+:where(.trade-tabs button, .room-camera button, [data-tab="trading"], [data-battle-link="training"], .training-shortcut) {
+ --gd-plate: var(--gd-teal);
+ --gd-ink: #082a29; --gd-letter-shadow: 0 1px #83f6dc;
+}
+:where([data-tab="battle"], [data-battle-link="campaign"], .qty-options button) {
+ --gd-plate: var(--gd-orange);
+ --gd-ink: #361b00; --gd-letter-shadow: 0 1px #ffe2ad;
+}
+:where(.tier-nav a, .history-switch a, .profile-showcase-nav button, .layout button, .order-tabs button, .admin-tabs button, [data-tab="saved"]) {
+ --gd-plate: var(--gd-gray);
+}
+:where(.primary, .bt-primary, .guide-primary, .banner-pull-controls .primary),
+:is(nav a, nav button, .tab, .tier-link, .army-series-tabs button, .demon-controls button, .room-inspectors button,
+ .room-camera button, .qty-options button, .layout button, .mine-quantity button, .admin-tabs button, .profile-showcase-nav button):is(.active, .selected, .on, [aria-current="page"], [aria-current="true"], [aria-pressed="true"]) {
+ --gd-plate: var(--gd-green);
+ --gd-slice: 10;
+ --gd-ink: #172500;
+ --gd-letter-shadow: 0 1px #eeffb9;
+}
+:is(button, a):is(:disabled, [aria-disabled="true"], [data-level-locked]) {
+ --gd-plate: var(--gd-gray);
+ --gd-slice: 24;
+ --gd-ink: #fff;
+ --gd-letter-shadow: 0 1px 2px #15151d;
+}
+
+body :is(.headwrap nav, .arc-nav, .trade-tabs, .progression-tabs, .battle-navigation, .combat-links) .gd-text-art {
+ font-size: clamp(12px, 1.15vw, 16px); line-height: 1; text-shadow: none;
+}
+.headwrap nav { align-items: center; gap: clamp(3px, .6vw, 9px); padding-block: 4px 6px; }
+.headwrap nav .tab { align-self: stretch; min-height: 44px; padding-inline: clamp(4px, .55vw, 10px); }
+.headwrap nav .tab.active::after, .battle-mode-link::before, .battle-mode-link[aria-current]::after { content: none; }
+body :is(.trade-tabs, .progression-tabs, .arc-nav, .history-switch, .battle-mode-group, .demon-controls) {
+ border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0; gap: 5px;
+}
+.kingdom-plot-stats > :is([role="img"], [data-visitor-index]) {
+ --gd-plate: var(--gd-gray);
+}
+body .kingdom-plot-stats [data-visitor-index] { --gd-plate: var(--gd-blue); }
+body .kingdom-frame :is(.kingdom-controls:has(#kingdomControls), .room-camera) {
+ border: 0; background: transparent; box-shadow: none; padding: 0;
+}
+body .tier-link small, body .tier-link .tier-level-count { color: inherit; }
+body :is(.trade-tabs [data-trade-count], .level-lock, .feature-new, .gacha-tab-alert) { text-shadow: none; }
+body .battle-mode-link[href]:active { transform: none; }
+
+body :is(#gameSound, #notificationBell, #openPlayerSettings, #openPlayerProfile, .kingdom-controls button, .room-camera button,
+ .army-camera .iconbtn, .mast-tools .iconbtn, .head-tools .wallet-add):where(:not(:has(> img:only-child:is([src$="/nav-arrow.webp"], [src$="/close.webp"], [src$="/exit.webp"])))) {
+ border: 0; box-shadow: none; border-radius: 0;
+ background: var(--gd-tool, var(--gd-round-blue)) center / contain no-repeat;
+}
+.kingdom-controls button[aria-pressed="true"], .room-camera button[aria-pressed="true"], #gameSound[aria-pressed="true"] { --gd-tool: var(--gd-round-cyan); }
+#gameSound[aria-pressed="false"] { --gd-tool: var(--gd-round-gray); }
+#notificationBell { --gd-tool: var(--gd-violet); }
+.head-tools .wallet-add { --gd-tool: url('/assets/ui/buttons/wallet-plus.webp'); }
+.head-tools .wallet-add > span { visibility: hidden; }
+.head-tools .wallet-control .wallet-link { border-radius: 7px; }
+#openPlayerProfile { display: grid; place-items: center; width: 44px; height: 44px; }
+#openPlayerProfile .player-avatar {
+ width: 76%; height: 76%; border: 0; border-radius: 50%; background: transparent; color: #fff;
+}
+body :is(.kingdom-controls, .room-camera) button { color: #fff; }
+body :is(.kingdom-controls, .room-camera) button svg {
+ width: 56%; height: 56%; filter: drop-shadow(0 1px 1px #13354d);
+}
+#openPlayerSettings img { width: 82%; height: 82%; object-fit: contain; }
+
+/* These sprites already include their own outline. The button keeps its full hit area. */
+body :is(.feature-arrow, .banner-arrow, .army-camera button, .camera-tools button, .card-feed-pages button,
+ .pvp-slot-order button, .paging button, .trade-pagination button, .battle-pager button, .pvp-pager button,
+ .room-camera button, .iconbtn, .help-close, .chest-close):where(:has(> img:only-child:is([src$="/nav-arrow.webp"], [src$="/close.webp"], [src$="/exit.webp"]))) {
+ border: 0; border-image: none; background: transparent; box-shadow: none; padding: 0;
+}
+
+@media (max-width: 680px) {
+ .headwrap nav { gap: 3px; }
+ .headwrap nav .tab { --gd-frame: 6px; min-height: 47px; padding-inline: 0; }
+ .arc-heading .arc-nav a { --gd-frame: 6px; }
+ body :is(.headwrap nav, .arc-nav, .battle-navigation, .combat-links) .gd-text-art { font-size: clamp(11px, 2.9vw, 13px); }
+ body .arc-nav .gd-text-art { font-size: clamp(9px, 2.35vw, 12px); }
+}
+@media (max-width: 420px) {
+ #kingdomRoom .kingdom-plot-stats { gap: 4px; }
+ #kingdomRoom .kingdom-plot-stats > :is(span, button) { gap: 4px; padding-inline: 6px; white-space: nowrap; }
+ #kingdomRoom .kingdom-plot-stats .kingdom-daylight {
+  display: grid; grid-template-columns: auto 1fr; align-content: center; gap: 0 4px; line-height: 1.1;
+ }
+ #kingdomRoom .kingdom-daylight i { grid-row: span 2; }
+ #kingdomRoom .kingdom-daylight time { grid-column: 2; }
+}
+@media (max-width: 370px) {
+ .headwrap nav { grid-template-columns: repeat(4, minmax(0,1fr)); row-gap: 4px; }
+}
+
+/* Use the same input feedback for links, sprite buttons and directional controls.
+   Map objects, card artwork and draggable items keep their own interactions. */
+body :is(header .brand, header .head-tools a, header .head-tools button, nav a, nav button,
+ button:is(.tab, .primary, .bt-primary, .outline, .iconbtn, .guide-primary, .minigame-help, .help-close, .chest-close),
+ a:is(.outline, .primary, .guide-primary, .feature-shortcut, .rank-back, .daily-back), #gameGuide,
+ .pack-choice, .level-reward, .feature-slider button, .banner-arrow,
+ .demon-controls button, .room-inspectors button, .room-camera button, .admin-tabs button, .army-series-tabs button,
+ .qty-options button, .layout button, .mine-quantity button, .paging button, .battle-pager button, .trade-pagination button,
+ .pvp-pager button, .banner-pull-controls button, .cube-actions button, .army-camera button, .pvp-slot-order button,
+ .kingdom-controls button, .room-heading button, [data-visitor-index], [data-change-cube], .profile-showcase-nav button) {
+ &:focus-visible { outline: 3px solid #fff592; outline-offset: 2px; }
+ &:not(:disabled, [aria-disabled="true"]) {
+  transition: scale 150ms cubic-bezier(.2,.8,.28,1.25), translate 150ms ease-out, filter 110ms ease-out;
+  @media (hover: hover) and (pointer: fine) {
+   &:hover { translate: 0 -1px; scale: 1.035; filter: brightness(1.09); }
+  }
+  &:is(:active, [data-touch-pressed]) { translate: 0 1px; scale: .955; filter: brightness(.91); transition-duration: 65ms; }
+  @media (prefers-reduced-motion: reduce) {
+   &, &:hover, &:is(:active, [data-touch-pressed]) { translate: none; scale: none; transition: none; }
+  }
+ }
+}
+
+@media (forced-colors: active) {
+ body :is(nav a, nav button, .tier-link, .tab, .outline, .primary, .bt-primary, .guide-primary, #gameGuide,
+ .room-inspectors button, .room-camera button, .admin-tabs button, .army-series-tabs button, .qty-options button,
+ .demon-controls button, .layout button, .kingdom-plot-stats > :is([role="img"], [data-visitor-index]), .kingdom-controls button,
+ .profile-showcase-nav button, #gameSound, #notificationBell, #openPlayerSettings, #openPlayerProfile, .head-tools .wallet-add) {
+  border: 1px solid ButtonText; border-image: none; background: ButtonFace; color: ButtonText; text-shadow: none;
+ }
+ body :is(nav, .room-inspectors) :is([aria-current="page"], [aria-pressed="true"], .active) { border: 3px solid Highlight; }
+ .head-tools .wallet-add > span { visibility: visible; }
+}

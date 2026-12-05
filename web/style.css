@@ -143,22 +143,6 @@ img.gd-rating-icon{width:1.06em;height:1.06em;display:inline-block;object-fit:co
  ::-webkit-scrollbar-corner{background:#121524}
 }
 @supports not selector(::-webkit-scrollbar){html{scrollbar-color:#d9dbe5 #171a27}}
-@media(prefers-reduced-motion:no-preference){
- :where(.tab,.tier-link,.primary,.outline,.iconbtn,.wallet-add,.wallet-link,.player-menu-toggle,.player-settings-toggle,
- .arc-nav a,.pack-choice,.qty-options button,.battle-mode-link,.banner-pull-controls button,.cube-actions button,.level-reward,.minigame-help){
-  transition:scale .16s cubic-bezier(.2,.8,.25,1.2),translate .16s ease-out,background-color .15s,border-color .15s;
- }
- @media(hover:hover) and (pointer:fine){
-  :is(.tab,.tier-link,.primary,.outline,.iconbtn,.wallet-add,.player-menu-toggle,.player-settings-toggle,.arc-nav a,.pack-choice,
-  .qty-options button,.battle-mode-link,.banner-pull-controls button,.cube-actions button,.level-reward,.minigame-help):not(:disabled,[aria-disabled="true"]):hover{
-   translate:0 -1.5px;scale:1.018;
-  }
- }
- :is(.tab,.tier-link,.primary,.outline,.iconbtn,.wallet-add,.wallet-link,.player-menu-toggle,.player-settings-toggle,.arc-nav a,.pack-choice,
- .qty-options button,.battle-mode-link,.banner-pull-controls button,.cube-actions button,.level-reward,.minigame-help):not(:disabled,[aria-disabled="true"]):active{
-  scale:.965;translate:0 1px;transition-duration:.075s;
- }
-}
 #gameGateLoading .gd-loading-ring{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.2em;margin-inline-end:.45em}
 .metric .gd-ui-icon{width:1em;height:1em}
 .gd-ui-icon[src$="/player-xp.webp"]{width:1.85em;height:1.32em}

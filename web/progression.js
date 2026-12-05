@@ -177,7 +177,7 @@ export function createProgression(root){
  function show(view,stage){
   if(!shell?.isConnected){
    root.innerHTML='<section class="progression-room"><div class="progression-title"><div><h1>'+gdText('Progression')+'</h1></div><div data-achievement-overall></div></div>'+
-    '<nav aria-label="Progression sections" class="progression-tabs">'+Object.entries(names).map(([key,name])=>'<a href="#progression'+(key==='overview'?'':'/'+key)+'" data-progress-view="'+key+'">'+ico(key)+name+'</a>').join('')+'</nav>'+
+    '<nav aria-label="Progression sections" class="progression-tabs">'+Object.entries(names).map(([key,name])=>'<a href="#progression'+(key==='overview'?'':'/'+key)+'" data-progress-view="'+key+'">'+ico(key)+gdText(name)+'</a>').join('')+'</nav>'+
     '<div data-progress-content></div></section>';
    shell=root.querySelector('.progression-room');
    rootPanel=shell.querySelector('[data-progress-content]');

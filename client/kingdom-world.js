@@ -11,7 +11,7 @@ import {createBuildingPreview} from './building-preview.js';
 import {makeResourceBubble,makeManaForge} from './mana-forge-model.js';
 import {makeGemMine} from './gem-mine-model.js';
 import {makeSpikeProjectile,makeSpikeShooter,makeSpikeTarget} from './spike-shooter-model.js';
-import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgePlan,gemMinePlan,housePlan,kingdomBounds,kingdomDaylight,kingdomPhaseDuration,kingdomTrail,manaIcon,maxTrailPoints,plotTrees,visitorSlots,visitorWelcomeMs} from '../web/kingdom-rules.js';
+import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgePlan,gemMinePlan,housePlan,kingdomBounds,kingdomDaylight,kingdomPhaseDuration,kingdomTrail,manaIcon,maxTrailPoints,plotTrees,visitorWelcomeMs} from '../web/kingdom-rules.js';
 import {spikeIcon,spikeKind,spikePlan} from '../web/kingdom-defences.js';
 import {kingdomNavigation} from './kingdom-navigation.js';
 import {createKingdomWalker} from './kingdom-walkers.js';
@@ -345,10 +345,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
    walker.resident.scale.setScalar(.81);walker.setCube(visitor.skin);
    walker.hit=hitBox('visitor:'+visitor.id,1.25,1.25,1.25,.86);
    const recent=visitor.arrivedAt>0&&clock()-visitor.arrivedAt<visitorWelcomeMs;
-   const entranceX=bounds.left+(visitor.slot+1)/(visitorSlots.length+1)*(bounds.right-bounds.left);
    const trailFraction=(.21+(visitor.slot+1)*.61803398875)%1;
+   const entranceX=bounds.left+trailFraction*(bounds.right-bounds.left);
    const clearSpawn=point=>existingResidents.every(resident=>squaredGap(point,resident)>=1.40**2);
-   const spawn=recent?{x:entranceX,z:bounds.front+1.8}:
+   const spawn=recent?nav.spawnPoint({x:entranceX,z:bounds.front+1.8},clearSpawn,false):
     nav.spawnPoint(waypoints[Math.floor(trailFraction*waypoints.length)]??{x:entranceX,z:bounds.front*.7},clearSpawn);
    const landing=recent?nav.spawnPoint({x:entranceX*.91,z:bounds.front-3.15},clearSpawn):null;
    const entrance=landing&&{...landing,look:{x:entranceX,z:bounds.front}};
@@ -815,6 +815,10 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
    door.rotation.y=motion?angle:THREE.MathUtils.damp(door.rotation.y,angle,10,delta);
   }
  }
+ function advanceCubes(seconds,night,nightAge){
+  const steps=Math.max(1,Math.ceil(seconds/.05));
+  for(let i=0;i<steps;i++)animateCubes(seconds/steps,night,nightAge);
+ }
  function animateFires(t,light){
   const nearest=[];
   for(const {model,fire} of structures.values()){
@@ -843,10 +847,11 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   frame=0;
   if(document.hidden||!inView||disposed||previewOpen)return;
   if(renderer.software&&last&&now-last<80){frame=requestAnimationFrame(render);return;}
-  const delta=last?Math.min(renderer.software ? .16 : .05,(now-last)/1000):0;
+  const walkTime=last?Math.min(.25,(now-last)/1000):0;
+  const delta=Math.min(renderer.software ? .16 : .05,walkTime);
   last=now;elapsed+=delta;
   if(interiorActive){
-   if(nav){const day=kingdomDaylight(clock());animateCubes(delta,day.night,kingdomPhaseDuration-day.remaining);}
+   if(nav){const day=kingdomDaylight(clock());advanceCubes(walkTime,day.night,kingdomPhaseDuration-day.remaining);}
    interior.render(canvas.clientWidth,canvas.clientHeight,elapsed,motion);
    onInteriorPlacement?.(interior.placementPoint());
    frame=requestAnimationFrame(render);return;
@@ -860,7 +865,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   lightPlot(light);birds.animate(motion?0:elapsed,light);
   animateFires(motion?0:elapsed,light);
   refreshTrail();
-  if(nav)animateCubes(delta,night,kingdomPhaseDuration-remaining);
+  if(nav)advanceCubes(walkTime,night,kingdomPhaseDuration-remaining);
   if(worksite){
    const {startedAt,endsAt}=worksite.schedule;
    worksite.animate(elapsed,clamp((timestamp-startedAt)/(endsAt-startedAt),0,1),motion);

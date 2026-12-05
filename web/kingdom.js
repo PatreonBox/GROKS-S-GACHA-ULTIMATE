@@ -385,12 +385,14 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.stars.setAttribute('aria-label','Kingdom rating '+stars+' out of 5');
   ui.starFills.forEach((fill,i)=>fill.style.width=Math.max(0,Math.min(100,Math.round((stars-i)*100)))+'%');
   const buildingCount=buildings.length+1+plot.houses.filter(h=>h.computer).length;
-  ui.buildings.textContent=buildingCount;
-  ui.buildings.parentElement.title=buildingCount+(buildingCount===1?' building':' buildings');
+  ui.buildings.textContent=buildingCount+(buildingCount===1?' building':' buildings');
+  ui.buildings.parentElement.title=ui.buildings.textContent;
   ui.buildings.parentElement.setAttribute('aria-label',ui.buildings.parentElement.title);
   const residentCount=1+visitors.length;
-  ui.residents.textContent=plot.housingCapacity?residentCount+'/'+plot.housingCapacity:residentCount;
-  const residentLabel=plot.housingCapacity?residentCount+' of '+plot.housingCapacity+' residents':residentCount+' resident';
+  const occupancy=plot.housingCapacity?residentCount+'/'+plot.housingCapacity:String(residentCount);
+  const residentsUnit=(plot.housingCapacity||residentCount)===1?' resident':' residents';
+  ui.residents.textContent=occupancy+residentsUnit;
+  const residentLabel=plot.housingCapacity?residentCount+' of '+plot.housingCapacity+residentsUnit:ui.residents.textContent;
   ui.visitors.title=residentLabel+' · Open visitor index';
   ui.visitors.setAttribute('aria-label',ui.visitors.title);
   paintVisitorHint();
@@ -953,8 +955,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '</span><b data-plot-rating>0 / 5</b></span>'+
    '<span class="kingdom-star-currency" id="kingdomStarBadge" title="Stars earned by playing GD">'+star+'<span>Stars <b id="kingdomStarCount">0</b></span></span>'+
    '<span class="kingdom-mana" id="kingdomManaBadge">'+mana+'<span>Mana <b data-plot-mana id="kingdomManaCount">0</b></span></span></div></div>'+
-   '<div class="kingdom-plot-stats"><span role="img" aria-label="1 building" title="1 building">'+ico('buildings')+'<b data-plot-buildings>1</b></span>'+
-   '<button type="button" data-visitor-index aria-label="1 resident · Open visitor index" aria-haspopup="dialog" title="1 resident · Open visitor index">'+ico('residents')+'<b data-residents>1</b></button>'+
+   '<div class="kingdom-plot-stats"><span role="img" aria-label="1 building" title="1 building">'+ico('buildings')+'<b data-plot-buildings>1 building</b></span>'+
+   '<button type="button" data-visitor-index aria-label="1 resident · Open visitor index" aria-haspopup="dialog" title="1 resident · Open visitor index">'+ico('residents')+'<b data-residents>1 resident</b></button>'+
    '<span class="kingdom-daylight"><i aria-hidden="true"></i><b data-daylight-name></b> <time></time></span></div>'+
    '<div class="kingdom-arrival" role="status" hidden><img alt=""><strong></strong></div>'+
    '<div class="tower-construction-meter" data-tower-progress hidden><div><strong>Tower Level 2</strong><b data-tower-countdown>1:00</b></div>'+
