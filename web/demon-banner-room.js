@@ -8,7 +8,7 @@ import {gemTenths} from './card-economy.js';
 import {loadingMarkup} from './loading.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {cardCategories,difficulties} from './pack-engine.js';
-import {cardFace} from './pack-model.js';
+import {cardFace,cardPrintSurface} from './card-print.js';
 import {ico} from './icons.js';
 import {prepareChestReveal} from './chest-reveal.js';
 import {featureLevel} from './level-access.js';
@@ -230,10 +230,13 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
     if(request.signal.aborted||!el.open)return;
     found=data.rows;
     currentPage=data.page;
-    results.innerHTML=found.map((row,index)=>'<button type="button" data-featured-index="'+index+'">'+
-     '<span class="featured-result-art">'+levelFace(row[6])+levelShot(row[0],gachaArt(row[0],'small')[0],'featured-result-shot',true)+'</span>'+
-     '<span class="featured-result-name"><strong>'+esc(levelTitle(row))+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+(view==='admin-gacha-levels'?' · #'+row[0]:'')+'</small></span>'+
-     rarityBadge(cardRarity(row,row[10]||0))+'</button>').join('');
+    results.innerHTML=found.map((row,index)=>{
+     const rarity=cardRarity(row,row[10]||0);
+     return '<button type="button" data-featured-index="'+index+'">'+
+      '<span class="featured-result-art">'+levelFace(row[6])+levelShot(row[0],gachaArt(row[0],'small')[0],'featured-result-shot',true)+cardPrintSurface(rarity)+'</span>'+
+      '<span class="featured-result-name"><strong>'+esc(levelTitle(row))+'</strong><small>'+esc(row[6])+(row[2]?' · '+esc(row[2]):'')+(view==='admin-gacha-levels'?' · #'+row[0]:'')+'</small></span>'+
+      rarityBadge(rarity)+'</button>';
+    }).join('');
     markSelected();bindLevelShots(results,gachaArt);results.scrollTop=0;
     status.textContent=found.length?exactAmount(data.start+1)+'–'+exactAmount(data.start+found.length)+' of '+format(data.total)+' levels':'No matching levels.';
     pagination.hidden=data.pages<2;

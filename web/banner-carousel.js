@@ -2,7 +2,8 @@ import {nextLevelImage} from './level-art.js';
 import {bannerSlideDifficulties} from './demon-banner.js';
 import {ico} from './icons.js';
 import {loadingMarkup} from './loading.js';
-import {cardFace} from './pack-model.js';
+import {cardFace,cardPrintSurface} from './card-print.js';
+import {cardRarity} from './card-rarity.js';
 
 const rotationDelay=5000;
 const slotCount=bannerSlideDifficulties.length;
@@ -107,7 +108,9 @@ export function createBannerCarousel({load,gachaArt}){
   caption.innerHTML='<img class="banner-level-face" src="'+cardFace(difficulty)+'" width="36" height="36" alt=""><div><strong></strong><small></small></div>';
   caption.querySelector('strong').textContent=level.name;
   caption.querySelector('small').textContent=difficulty;
-  slide.append(imageFor(level.id,'banner-level-shot'),caption);
+  slide.append(imageFor(level.id,'banner-level-shot'));
+  slide.insertAdjacentHTML('beforeend',cardPrintSurface(cardRarity({id:level.id,difficulty})));
+  slide.append(caption);
   frames.replaceChildren(slide);
   if(previous&&direction&&!reduced.matches){
    previous.getAnimations().forEach(animation=>animation.cancel());

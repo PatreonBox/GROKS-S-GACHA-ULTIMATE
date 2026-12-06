@@ -2,7 +2,8 @@ import {arenaRequest,arenaRankDistribution} from './game-client.js';
 import {arenaRanks,arenaRank,eloCap,trophyIcon} from './pvp-ranks.js';
 import {cardCategories,readCollection,strongestMergeFirst} from './pack-engine.js';
 import {cardFace,cardStat,frameRank,frameTint} from './card-frame.js';
-import {displayCardRank} from './card-rarity.js';
+import {cardPrintSurface} from './card-print.js';
+import {cardRarity,displayCardRank} from './card-rarity.js';
 import {statsFor} from './battle-engine.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {ico} from './icons.js';
@@ -81,7 +82,7 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
    const {id,row}=card,difficulty=row[6],rank=displayCardRank(row);
    const placement=rank>0&&(difficulty==='Extreme Demon'||difficulty===impossibleCategory)?frameRank(difficulty,rank):'';
    const stats=showStats?statsFor(row,training[id]):null;
-   return '<span class="game-card-art pvp-editor-art"><img src="'+enc(coverSource(id))+'" alt="" loading="lazy"></span>'+
+   return '<span class="game-card-art pvp-editor-art"><img src="'+enc(coverSource(id))+'" alt="" loading="lazy">'+cardPrintSurface(cardRarity(row,rank))+'</span>'+
     '<span class="game-card-copy pvp-editor-copy"><strong title="'+enc(row[1])+'">'+enc(row[1])+'</strong>'+
     '<span class="game-card-type pvp-editor-type"><img src="'+cardFace(difficulty)+'" alt=""><span>'+enc(difficulty)+'</span></span>'+
     (placement?'<small class="pvp-editor-rank">'+placement+'</small>':'')+

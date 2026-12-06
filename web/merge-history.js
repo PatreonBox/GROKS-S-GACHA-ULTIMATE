@@ -3,7 +3,7 @@ import {gameRead} from './game-client.js';
 import {historyDate} from './gacha-history.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
 import {finishLabels,savedFinish} from './card-finishes.js';
-import {cardFace} from './pack-model.js';
+import {cardFace,cardPrintSurface} from './card-print.js';
 import {ico} from './icons.js';
 import {loadingMarkup} from './loading.js';
 
@@ -17,7 +17,7 @@ export function createMergeHistory({enc,gem,coverSource}){
  let host=null,request,id=null,page=0,cursors=[null],offsets=[0],resultPage=0;
  function thumb(row){
   return '<span class="merge-thumb"><img src="'+cardFace(row[6])+'" alt="">'+
-   '<img class="scene-shot" data-id="'+Number(row[0])+'" loading="lazy" src="'+enc(coverSource(row[0]))+'" alt=""></span>';
+   '<img class="scene-shot" data-id="'+Number(row[0])+'" loading="lazy" src="'+enc(coverSource(row[0]))+'" alt="">'+cardPrintSurface(cardRarity(row))+'</span>';
  }
  function entry(item){
   return '<li><a class="merge-log-entry" href="'+base+'/'+enc(item.id)+'">'+thumb(item.row)+

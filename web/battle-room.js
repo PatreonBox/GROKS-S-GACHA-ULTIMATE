@@ -15,6 +15,8 @@ import {createArenaViewport} from './arena-world-view.js';
 import {createCampaignBackdrop} from './campaign-backdrop.js';
 import {ico} from './icons.js';
 import {cardFace as face,cardStat,cardStats,frameRank,frameTint} from './card-frame.js';
+import {cardPrintSurface} from './card-print.js';
+import {cardRarity} from './card-rarity.js';
 import {consoleView,intentView,lockCommands,namedTechniqueForms,ordersView,techniqueView} from './arena-console.js';
 
 import {remixes,findRemix,keyTarget,remixKeyReward} from './remixes.js';
@@ -61,7 +63,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  const byId=id=>owned.find(c=>c.id===Number(id));
  const art=(id,diff,eager=false)=>{
   const src=coverSource(id);
-  return '<span class="unit-art"><img class="unit-symbol" src="'+face(diff)+'" alt=""><img class="unit-cover scene-shot" data-id="'+id+'" src="'+enc(src)+'" alt="" loading="'+(eager?'eager':'lazy')+'"></span>';
+  return '<span class="unit-art"><img class="unit-symbol" src="'+face(diff)+'" alt=""><img class="unit-cover scene-shot" data-id="'+id+'" src="'+enc(src)+'" alt="" loading="'+(eager?'eager':'lazy')+'">'+
+   cardPrintSurface(cardRarity({id,difficulty:diff}))+'</span>';
  };
  for(const event of ['click','keydown','pointerdown'])root.addEventListener(event,sound.unlock,true);
  function finishPlayback(){

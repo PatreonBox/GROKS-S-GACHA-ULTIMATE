@@ -150,7 +150,7 @@
 }
 .profile-card-face,.profile-card-back{
  position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;overflow:hidden;
- border:2px solid var(--showcase-accent);border-radius:var(--stock-corner);color:#f2f8ff;
+ border:4px solid var(--showcase-accent);border-radius:var(--stock-corner);color:#f2f8ff;
 }
 .profile-card-figure .profile-card-face.game-card{
  width:100%;height:100%;padding:3%;transform:translateZ(var(--stock-half));

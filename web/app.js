@@ -2,7 +2,7 @@ import {compactStat} from './display-numbers.js';
 import {createBoardFilter} from './board-filter.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
-import {cardFace,indexCardModes} from './card-print.js';
+import {cardFace,cardPrintSurface,indexCardModes} from './card-print.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
 import {readWallet,pool as cardPool,difficulties as cardTiers} from './pack-engine.js';
 import {statsFor} from './battle-engine.js';
@@ -481,6 +481,7 @@ function showDetails(id,uuid,cardInfo){
 }
 function levelBattleDetails(row,{serials,serial,odds,owned}={}){
  const id=row[0],detail=$('detail'),panel=document.createElement('div');
+ if(section==='gacha')detail.querySelector('.detail-cover').insertAdjacentHTML('beforeend',cardPrintSurface(cardRarity(row)));
  detail.querySelector('.detailactions').before(panel);
  if(owned){
   const growth=cardGrowth(owned.training,row[6]),required=features.training.level;

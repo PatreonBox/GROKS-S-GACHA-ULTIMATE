@@ -270,7 +270,9 @@ img.game-card-stat-icon.sword {
 .pvp-card.game-card .game-card-art {background-color:#161926}
 .pvp-card.game-card .pvp-card-art {display:block;width:100%;height:100%;object-fit:cover}
 .game-card .game-card-copy>.pvp-loan {color:#a8d8e9;font-size:clamp(8px,7cqw,11px)}
-.result-card-grid .level-card.game-card {border-width:1px}
+:is(.level-card,.fighter.full-card,.trade-card,.merge-result):is([data-card-rarity],.holo-card,.antimatter-card) {
+ border-width:var(--printed-rim,2px);
+}
 
 .card-gallery {
  display:flex;
@@ -432,7 +434,6 @@ img.game-card-stat-icon.sword {
  padding:clamp(1px,1.3cqw,4px) clamp(2px,1.7cqw,5px);border-radius:3px;
  background:#0e1625a8;font-size:clamp(7px,6.2cqw,13px);
 }
-.game-card.collectible-card .profile-printed-odds>small{color:#adbed4;font-size:.85em}
 .game-card.collectible-card .profile-printed-odds b{color:#ffe4af}
 .collectible-footer{min-width:0;display:grid;gap:clamp(1px,1.1cqw,3px);margin-top:auto}
 .collectible-card .collectible-footer>.game-card-meta {border:0;margin:0;padding:0;gap:3px}

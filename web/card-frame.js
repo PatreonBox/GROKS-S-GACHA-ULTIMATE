@@ -1,7 +1,7 @@
 import {extremeStage,stat} from './card-economy.js';
 import {ratingIcon,ratingLabel} from './icons.js';
 import {impossibleCategory} from './impossible-cards.js';
-import {cardFace} from './card-print.js';
+import {cardFace,cardPrintSurface} from './card-print.js';
 import {rarityBadge} from './card-rarity.js';
 import {gdText} from './gd-text.js';
 
@@ -63,7 +63,7 @@ export function collectibleFront({title,byline,difficulty,rank,stars,platformer,
    gdText('#'+edition)+'</span>':'';
  const badge=collectibleRank(difficulty,rank,stars,platformer);
  return '<span class="game-card-type"><img src="'+cardFace(difficulty)+'" alt=""><span title="'+escape(difficulty)+'">'+gdText(difficulty)+'</span></span>'+
-  '<span class="card-art game-card-art">'+art+
+  '<span class="card-art game-card-art">'+art+cardPrintSurface(rarity)+
   (finishes||badge?'<span class="game-card-art-foot">'+finishes+badge+'</span>':'')+
   (flags||serial?'<span class="game-card-flags">'+flags+serial+'</span>':'')+'</span>'+
   '<span class="game-card-copy"><span class="collectible-nameplate"><strong class="game-card-name" title="'+escape(name)+

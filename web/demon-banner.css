@@ -63,7 +63,7 @@
  .banner-arrow{opacity:0;pointer-events:none}
  .banner-level-card:hover .banner-arrow:enabled,.banner-carousel:has(:focus-visible) .banner-arrow:enabled{opacity:1;pointer-events:auto}
 }
-.banner-level-card figcaption{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:9px;padding:clamp(9px,1.5vw,19px);padding-top:clamp(14px,3vw,32px);background:linear-gradient(0deg,#070d19 0%,#070d19eb 38%,transparent 100%)}
+.banner-level-card figcaption{position:absolute;z-index:1;inset:auto 0 0;display:flex;align-items:center;gap:9px;padding:clamp(9px,1.5vw,19px);padding-top:clamp(14px,3vw,32px);background:linear-gradient(0deg,#070d19 0%,#070d19eb 38%,transparent 100%)}
 .banner-level-face{width:36px;height:36px;flex:none;object-fit:contain}
 .banner-level-card figcaption>div{display:grid;min-width:0}
 .banner-level-card figcaption strong{color:white;font-size:clamp(14px,2.3vw,24px);line-height:1.12;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

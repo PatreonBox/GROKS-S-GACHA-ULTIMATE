@@ -76,11 +76,11 @@
  color:var(--army-muted);background:#202535;border:1px dashed #52607c;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;
 }
 .army-slots>button{padding:0;border:1px solid #78d9cf;box-shadow:inset 0 0 0 1px #82ebe43e}
-.army-slots .army-card-art{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;opacity:.86}
-.army-slots span:not(.army-empty-slot),.army-slots i{
+.army-slots .army-card-art{width:100%;height:100%;position:absolute;inset:0;opacity:.86}
+.army-slots .army-slot-number,.army-slots i{
  position:absolute;z-index:1;color:#fff;line-height:1.3;background:#0e1526dc;border-radius:3px;padding:1px 3px;
 }
-.army-slots span:not(.army-empty-slot){bottom:2px;left:2px}
+.army-slots .army-slot-number{bottom:2px;left:2px}
 .army-slots i{right:2px;top:2px;font-style:normal;font-size:13px}
 .army-slots button:hover i {background:#8b4550}
 .army-settings{margin-top:15px}
@@ -107,8 +107,9 @@
 }
 .army-pick:enabled:hover{background:#2c3a4b;border-color:#72cfc7}
 .army-pick:disabled{opacity:.56;cursor:default}
-.army-pick .army-card-art{display:block;object-fit:cover;width:34px;height:32px;flex:none;border-radius:3px}
-.army-card-art{background:#252f46 url('/assets/player-cube.png') center/contain no-repeat}
+.army-pick .army-card-art{width:34px;height:32px;flex:none;border-radius:3px}
+.army-card-art{position:relative;display:block;isolation:isolate;overflow:hidden;background:#252f46 url('/assets/player-cube.png') center/contain no-repeat}
+.army-card-art>img{display:block;width:100%;height:100%;object-fit:cover}
 .army-pick span{min-width:0}
 .army-pick b,.army-pick small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .army-pick b{font-size:12px}
@@ -137,7 +138,6 @@
  .army-config{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
  .army-config>.army-panel-head,.army-slots{grid-column:1/-1;margin-top:0}
  .army-slots>*{aspect-ratio:auto;min-height:35px}
- .army-slots .army-card-art{object-position:center}
  .army-settings,.army-picker{margin:0}
  .army-picker{border:0;padding-top:0}
  .army-field{height:clamp(308px,51vw,490px)}
@@ -276,8 +276,8 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .army-series-prize svg{width:14px;height:14px;vertical-align:middle}
 .army-series-prize .army-money{font-size:12px}
 .army-chapters button{min-height:55px;position:relative}
-.army-chapters button .army-card-art{width:clamp(44px,7vw,86px);height:38px;border:1px solid #8a94ac70;object-fit:cover;border-radius:4px}
-.army-chapters button .army-card-art[src="/assets/player-cube.png"]{object-fit:contain}
+.army-chapters button .army-card-art{width:clamp(44px,7vw,86px);height:38px;border:1px solid #8a94ac70;border-radius:4px}
+.army-chapters button .army-card-art>img[src="/assets/player-cube.png"]{object-fit:contain}
 .army-chapters button b{overflow-wrap:anywhere}
 .army-tier-setting select{display:block;width:100%;margin-top:3px}
 .army-trilogy-clear{width:100%;color:#bdf9e1;text-align:center}

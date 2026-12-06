@@ -79,7 +79,7 @@ dialog.merge-modal{
 .fusion-feed{--dir:-1;z-index:2;animation:fuse-feed var(--fusion-duration) ease-in-out both}
 .fusion-feed-right{--dir:1}
 .fusion-prize{--game-card-width:min(var(--card-fit),var(--result-width));opacity:0;z-index:4;pointer-events:none}
-.fusion-theatre .level-card{border-width:2px;box-shadow:0 9px 14px #05081880}
+.fusion-theatre .level-card{--printed-rim:4px;box-shadow:0 9px 14px #05081880}
 .fusion-revealed .fusion-feed,.fusion-revealed .fusion-seam{display:none}
 .fusion-revealed .fusion-prize{opacity:1;animation:fuse-prize .78s cubic-bezier(.17,.75,.28,1) both}
 

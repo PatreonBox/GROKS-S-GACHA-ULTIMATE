@@ -1,3 +1,29 @@
+.card-print-surface{
+ --ink-pitch:clamp(2.4px,1.4cqi,3.6px);
+ position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;border-radius:inherit;
+ background:
+  radial-gradient(circle,#28172938 12%,transparent 39%) 0 0 / var(--ink-pitch) var(--ink-pitch),
+  radial-gradient(circle,#fff5df1c 9%,transparent 36%) calc(var(--ink-pitch) * .5) calc(var(--ink-pitch) * .5) / var(--ink-pitch) var(--ink-pitch);
+ box-shadow:inset 0 0 0 1px #170f1d26;
+}
+.card-print-surface.varnished::after{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(116deg,transparent 23%,#fff3d908 33%,#fff4db27 41%,#f1f6ff14 48%,transparent 60%) no-repeat;
+ background-size:185% 100%;background-position:calc(41% + var(--foil-reflection,0%) * 1.8 + var(--print-light-shift,0%)) center;
+}
+@media(prefers-reduced-motion:no-preference){
+ .card-print-surface.varnished::after{transition:background-position .42s ease-out}
+ .profile-card-figure .card-print-surface.varnished::after{transition:none}
+ .chest-card[data-flipped],.rare-reveal[data-revealed] .rare-front{--print-light-shift:18%}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ :where(.game-card,.trade-card,.banner-level-card,.index-entry,.merge-log-entry,.army-pick,[data-featured-index],[data-army-remove],[data-army-chapter]):is(:hover,:focus-visible){--print-light-shift:31%}
+}
+@media(prefers-reduced-motion:reduce){
+ .card-print-surface.varnished::after{background-position:41% center}
+}
+@media(forced-colors:active){.card-print-surface{display:none}}
+
 :is(.holo-card,[data-finish="holo"]){
  --finish-edge:linear-gradient(123deg,#ff90c9,#ffd585 19%,#b2f38c 34%,#81f7e8 48%,#90b8ff 64%,#d5a4ff 80%,#ff94cc);
  --finish-body:linear-gradient(150deg,#483451,#242739 49%,#172e3a 76%,#3c2d50);

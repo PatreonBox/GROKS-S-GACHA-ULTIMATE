@@ -25,9 +25,8 @@ export function showBestCard(root,card,localCover){
  const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='holo'?ico('holo')+' ':mode==='antimatter'?'◈ ':'';
  const rarity=cardRarity(card),rank=displayCardRank(card);
  const raw=card.basePercent>0?formatDrawOdds(card.basePercent):'';
- const source='Standard Banner · per card · any finish';
- const odds=raw?'<small class="game-card-odds profile-printed-odds"><span>'+gdText('Base odds','gold')+'<b>'+raw+'</b></span>'+
-  '<small title="'+source+'">Standard Banner</small></small>':'';
+ const oddsScope='Per card, any finish, before luck or guarantees';
+ const odds=raw?'<small class="game-card-odds profile-printed-odds" title="'+oddsScope+'"><span>'+gdText('Base odds','gold')+'<b>'+raw+'</b></span></small>':'';
  const finishes=mode==='standard'?'':'<span class="finish-labels"><span class="'+mode+'-label">'+mark+finish+'</span></span>';
  const art='<img class="art-face" src="'+face+'" alt=""><img class="profile-card-cover" src="'+escape(image)+'" alt="">';
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
@@ -42,7 +41,7 @@ export function showBestCard(root,card,localCover){
   '<button type="button" data-reset-view>Reset view</button></div></div>'+
   '<div class="profile-card-details">'+rarityBadge(rarity)+'<h3>'+gdText(card.title)+'</h3>'+serialBadge(card.serials)+'<p>'+escape(card.creator?card.creator+' · ':'')+
   escape(card.stage||card.difficulty)+' · '+escape(finish)+'</p><p>Level '+card.level+' · '+escape(card.role)+'</p>'+
-  (raw?'<p class="profile-base-odds" title="'+source+'">Standard Banner base odds <b>'+raw+'</b></p>':'')+
+  (raw?'<p class="profile-base-odds" title="'+oddsScope+'">Base odds <b>'+raw+'</b></p>':'')+
   '<dl class="profile-card-stats">'+stats.map(([label,value,icon])=>'<div><dt>'+(icon?cardStatIcon(icon)+' ':'')+label+'</dt>'+
    '<dd title="'+exactAmount(value)+'">'+compactStat(value)+'</dd></div>').join('')+'</dl>'+
   '<div class="profile-card-moves">'+move(card.basic,'Basic attack')+move(card.signature,'Signature move')+'</div></div></section>';

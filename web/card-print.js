@@ -1,6 +1,7 @@
-import {cardRarity,displayCardRank} from './card-rarity.js';
+import {cardRarities,cardRarity,displayCardRank} from './card-rarity.js';
 
 const art='/card-art/backs/';
+const firstVarnishedTier=cardRarities.find(rarity=>rarity.id==='rare').index;
 const modes=new Map([['Cube','cube'],['Ship','ship'],['Wave','wave'],['Ball','ball'],['Spider','spider'],
  ['Robot','robot'],['UFO','ufo'],['Old Swing','swing'],['New Swing','swing'],['Swing','swing'],['Jetpack','jetpack']]);
 const cardModes=new Map();
@@ -30,6 +31,10 @@ export function indexCardModes(records){
 export function cardFace(category){
  const file=category.endsWith(' Demon')?'demon-'+category.split(' ')[0]:category;
  return '/assets/faces/'+file.toLowerCase()+'.webp';
+}
+
+export function cardPrintSurface(rarity){
+ return '<span class="card-print-surface'+(rarity.index>=firstVarnishedTier?' varnished':'')+'" aria-hidden="true"></span>';
 }
 
 function paper(difficulty,rarity,rank){

@@ -29,7 +29,7 @@
  z-index:3;
 }
 :is(.level-card,.fighter.full-card,.merge-result,.trade-card)[data-card-rarity]:not(.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]),
-.profile-best-card[data-card-rarity][data-finish="standard"] .profile-card-face{
+.profile-best-card[data-card-rarity][data-finish="standard"] :is(.profile-card-face,.profile-card-back){
  border-color:transparent;
  background:radial-gradient(ellipse at 95% 105%,color-mix(in srgb,var(--rarity-shadow) 27%,#121524),transparent 62%) padding-box,
   linear-gradient(149deg,color-mix(in srgb,var(--rarity-color) 12%,#1b2030),#101322 64%) padding-box,

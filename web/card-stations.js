@@ -7,6 +7,7 @@ import {levelRewardTenths,extremeTable} from './card-economy.js';
 
 import {rewardOrigin} from './reward-flight.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
+import {cardPrintSurface} from './card-print.js';
 import {loadingMarkup} from './loading.js';
 
 export const indexClaimLabel=count=>compactStat(count)+' '+(count===1?'gem reward':'gem rewards')+' to claim';
@@ -96,11 +97,11 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   records.sort((a,b)=>priority(a)-priority(b));
   const pages=Math.max(1,Math.ceil(records.length/24));page=Math.min(page,pages-1);
   return '<div class="index-list">'+records.slice(page*24,page*24+24).map(row=>{
-   const id=row[0],c=own.get(id);
+   const id=row[0],c=own.get(id),rarity=cardRarity(row);
    const state=!c?'Undiscovered':c.everAntimatter?'◈ Antimatter':c.everHolo?ico('holo')+' Holo':'';
    const rating=t===10?'#'+row[10]:ratingLabel(row[7],row[8]==='Platformer');
-   return '<article class="index-entry '+(c?'found':'missing')+'"><span class="index-backdrop" aria-hidden="true">'+levelCover(id,false,row[13])+'</span>'+
-    '<button type="button" class="index-name" data-inspect-level="'+id+'"><b>'+enc(row[1])+'</b><small>'+rating+(state?' · '+state:'')+'</small>'+rarityBadge(cardRarity(row))+'</button>'+
+   return '<article class="index-entry '+(c?'found':'missing')+'"><span class="index-backdrop" aria-hidden="true">'+levelCover(id,false,row[13])+cardPrintSurface(rarity)+'</span>'+
+    '<button type="button" class="index-name" data-inspect-level="'+id+'"><b>'+enc(row[1])+'</b><small>'+rating+(state?' · '+state:'')+'</small>'+rarityBadge(rarity)+'</button>'+
     levelReward(row,c,valueFor(t,row))+'</article>';
   }).join('')+'</div>'+(records.length?'':'<p>No matching levels.</p>')+(pages>1?'<div class="station-paging"><button class="outline" data-leaf="-1" '+(!page?'disabled':'')+'>Previous</button> '+(page+1)+' / '+pages+' <button class="outline" data-leaf="1" '+(page+1>=pages?'disabled':'')+'>Next</button></div>':'');
  }

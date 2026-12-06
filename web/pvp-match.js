@@ -9,6 +9,8 @@ import {showPvpRankUp} from './pvp-rank-up.js';
 import {previewDuelGuard,previewDuelStrike} from './pvp-rules.js';
 import {stat} from './card-economy.js';
 import {cardFace,cardStats,frameRank,frameTint} from './card-frame.js';
+import {cardPrintSurface} from './card-print.js';
+import {cardRarity} from './card-rarity.js';
 import {features} from './level-access.js';
 
 const signed=n=>(n>0?'+':'')+compactStat(n);
@@ -36,7 +38,7 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
   '" data-unit="'+side+'-'+index+'" style="'+style+'" '+target+'>'+
   '<div class="battle-card-top game-card-type"><img src="'+face+'" alt=""><span>'+enc(unit.difficulty)+'</span></div>'+
   '<div class="combat-art game-card-art"><span class="unit-art"><img class="unit-symbol" src="'+face+'" alt="">'+
-  '<img class="unit-cover scene-shot" data-id="'+unit.id+'" src="'+enc(coverSource(unit.id))+'" alt=""></span>'+
+  '<img class="unit-cover scene-shot" data-id="'+unit.id+'" src="'+enc(coverSource(unit.id))+'" alt="">'+cardPrintSurface(cardRarity(unit))+'</span>'+
   '<small class="game-card-rank">'+rank+'</small></div>'+
   '<div class="fighter-data game-card-copy"><strong class="game-card-name" title="'+enc(unit.name)+'">'+enc(unit.name)+'</strong>'+
   (unit.creator?'<span class="fighter-by game-card-byline">by '+enc(unit.creator)+'</span>':'')+

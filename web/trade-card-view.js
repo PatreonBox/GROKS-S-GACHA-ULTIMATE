@@ -1,5 +1,5 @@
 import {finishLabels} from './card-finishes.js';
-import {cardFace} from './pack-model.js';
+import {cardFace,cardPrintSurface} from './card-print.js';
 import {tradeRead} from './game-client.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
 import {serialBadge} from './card-serials.js';
@@ -24,7 +24,7 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
  const rarity=cardRarity(card),rank=displayCardRank(card);
  return '<article class="trade-card" data-finish="'+escapeTrade(finish)+'" data-card-rarity="'+rarity.id+'">'+
   '<div class="trade-card-art"><img src="'+cardFace(difficulty)+'" alt="">'+
-  '<img data-trade-cover src="'+escapeTrade(cover(id))+'" loading="lazy" alt="">'+
+  '<img data-trade-cover src="'+escapeTrade(cover(id))+'" loading="lazy" alt="">'+cardPrintSurface(rarity)+
   (rank?'<span class="trade-rank">#'+number.format(rank)+'</span>':'')+
   (count?'<span class="trade-card-quantity">×'+count+'</span>':'')+'</div>'+
   '<div class="trade-card-main"><div class="trade-card-kind">'+rarityBadge(rarity)+'<b>'+finishLabels[finish]+'</b></div>'+

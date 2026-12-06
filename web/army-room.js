@@ -12,6 +12,8 @@ import {isCombatSpell} from './combat-reaction-sounds.js';
 import {skillsFor} from './card-skills.js';
 import {ico} from './icons.js';
 import {cardStat} from './card-frame.js';
+import {cardPrintSurface} from './card-print.js';
+import {cardRarity} from './card-rarity.js';
 import {battleNavigation} from './battle-navigation.js';
 import {playerProgress} from './player-progression.js';
 
@@ -62,7 +64,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const ids=()=>deployment.map(c=>Number(c.row[0]));
  const active=id=>!(getWallet()?.injuries?.[id]>Date.now());
  const limit=card=>Math.max(0,(card.trial?1:card.copies)-ids().filter(id=>id===Number(card.row[0])).length);
- const portrait=(id,thumb=coverSource(id))=>'<img class="army-card-art" src="'+enc(thumb)+'" alt="" loading="lazy">';
+ const portrait=row=>'<span class="army-card-art"><img src="'+enc(coverSource(row[0]))+'" alt="" loading="lazy">'+cardPrintSurface(cardRarity(row))+'</span>';
  const action=(key,text,primary=false)=>'<button type="button" class="'+(primary?'bt-primary':'outline')+'" data-army-act="'+key+'">'+text+'</button>';
  function markup(){
   const skies=Object.entries(armyBackdrops).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
@@ -136,7 +138,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   el('total').textContent=deployment.length+' / '+armyLimit;
   el('slots').innerHTML=Array.from({length:armyLimit},(_,i)=>{
    const c=deployment[i],n=String(i+1).padStart(2,'0');
-   return c?'<button type="button" data-army-remove="'+i+'" title="Remove '+enc(c.row[1])+'" aria-label="Remove '+enc(c.row[1])+'">'+portrait(c.row[0])+'<span>'+n+'</span><i aria-hidden="true">×</i></button>'
+   return c?'<button type="button" data-army-remove="'+i+'" title="Remove '+enc(c.row[1])+'" aria-label="Remove '+enc(c.row[1])+'">'+portrait(c.row)+'<span class="army-slot-number">'+n+'</span><i aria-hidden="true">×</i></button>'
     :'<span class="army-empty-slot" aria-label="Empty slot '+(i+1)+'">'+n+'</span>';
   }).join('');
  }
@@ -154,7 +156,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const id=c.row[0],name=enc(c.row[1]),canAdd=deployment.length<armyLimit&&limit(c)>0;
    const kit=skillsFor(c.row),detail=armyStats(c.row,training(c),kit),skill=enc(kit.signatureName);
    return '<button type="button" class="army-pick" data-army-add="'+id+'" '+(canAdd?'':'disabled')+
-    ' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+' · '+detail.maxHp+' HP · '+detail.attack+' ATK">'+portrait(id)+
+    ' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+' · '+detail.maxHp+' HP · '+detail.attack+' ATK">'+portrait(c.row)+
     '<span><b>'+name+'</b><small class="army-style" data-style="'+detail.style+'">'+detail.style+' · Lvl '+detail.level+' · '+enc(c.row[6])+
     '</small><span class="army-stat-pair">'+cardStat('hp',detail.maxHp)+cardStat('attack',detail.attack)+'</span></span>'+
     '<span class="army-copy-count">×'+limit(c)+'</span></button>';
@@ -192,7 +194,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(chips.dataset.lineup!==lineup){
    chips.dataset.lineup=lineup;
    chips.innerHTML=stages.map((stage,i)=>'<button type="button" data-army-chapter="'+i+'"><span class="army-chapter-icon"></span>'+
-    (trilogy?portrait(stage.row[0]):'')+'<span><b>'+enc(stage.name)+'</b><small></small></span></button>').join('');
+    (trilogy?portrait(stage.row):'')+'<span><b>'+enc(stage.name)+'</b><small></small></span></button>').join('');
   }
   stages.forEach((stage,i)=>{
    const button=chips.children[i],clear=progress(wallet,i),locked=!unlocked(wallet,i);
@@ -656,7 +658,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const background=el('stage-art');
   background.addEventListener('load',()=>{if(background.dataset.level&&background.naturalWidth){background.hidden=false;field.dataset.stageArt='loaded'}});
   background.addEventListener('error',()=>{const next=backdropUrls.shift();if(next)background.src=next;});
-  root.addEventListener('error',e=>{if(e.target.matches?.('.army-card-art:not([src="/assets/player-cube.png"])'))e.target.setAttribute('src','/assets/player-cube.png')},{capture:true});
+  root.addEventListener('error',e=>{if(e.target.matches?.('.army-card-art>img:not([src="/assets/player-cube.png"])'))e.target.setAttribute('src','/assets/player-cube.png')},{capture:true});
   const span=()=>{
    const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y);
   };
