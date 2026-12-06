@@ -4,7 +4,7 @@ import {conditionNames,copyProgress,leadCopy,editionOf,finishOf} from './card-co
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
-import {gdText} from './gd-text.js';
+import {gdText,setGdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimLabel} from './card-stations.js';
@@ -371,7 +371,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
   if(view==='upgrades'){sound.prepareGame('gdUpgrade');renderUpgrades()}
   if(view==='collection'){
-   byId('arcBody').innerHTML='<div class="collection-head"><h2>'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+'<span>Merge duplicates</span>'+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Difficulty · hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Cards sort by rarity, then finish, then draw odds at your current level and luck. All packs averages your unlocked pack types.</p><div id="binderResults"></div>';
+   byId('arcBody').innerHTML='<div class="collection-head"><h2>'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+gdText('Merge duplicates')+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Difficulty · hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Cards sort by rarity, then finish, then draw odds at your current level and luck. All packs averages your unlocked pack types.</p><div id="binderResults"></div>';
    byId('cardSearch').value=filter;byId('cardCategory').value=category;byId('cardSort').value=collectionSort;
    byId('rarityPack').value=rarityPack;
    byId('rarityPack').onchange=e=>{rarityPack=e.target.value;collectionPage=0;binder()};
@@ -572,7 +572,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   finally{busy=false;updatePurchase()}
  }
  function openCode(){
-  code.innerHTML='<form id="codeForm"><div class="code-head"><h2 id="codeTitle">Enter code</h2><button class="iconbtn" type="button" data-cancel aria-label="Close">'+ico('x')+'</button></div><label for="codeValue">Code</label><input id="codeValue" required type="text" autocomplete="off" autocapitalize="off" maxlength="32"><p id="codeFeedback" role="status"></p><button class="primary" type="submit">Redeem</button></form>';
+  code.innerHTML='<form id="codeForm"><div class="code-head"><h2 id="codeTitle">'+gdText('Enter code')+'</h2>'+
+   '<button class="iconbtn sheet-control" type="button" data-cancel aria-label="Close">'+ico('x')+'</button></div>'+
+   '<label for="codeValue">'+gdText('Code')+'</label><input id="codeValue" required type="text" autocomplete="off" autocapitalize="off" maxlength="32">'+
+   '<p id="codeFeedback" role="status"></p><button class="primary" type="submit">'+gdText('Redeem')+'</button></form>';
   if(!code.open)code.showModal();
   byId('codeValue').focus();
   code.querySelector('[data-cancel]').onclick=()=>{code.close();sound.playGameReady('gdQuit',{level:.62})};
@@ -711,7 +714,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }
   sorted.sort((a,b)=>(rarity?comparePullRarity(chances.get(a.id),chances.get(b.id)):collectionSort==='copies'?b.copies-a.copies:collectionSort==='difficulty'?compareMergeStrength(a.row,b.row,cardCategories):0)||b.last-a.last||a.id-b.id);
   const max=Math.max(0,Math.ceil(sorted.length/24)-1);collectionPage=Math.min(collectionPage,max);
-  setText('ownedTotal',number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
+  setGdText(byId('ownedTotal'),number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
   const result=byId('binderResults'),visible=sorted.slice(collectionPage*24,collectionPage*24+24);
   const print=c=>card(c.row,{record:c,copy:leadCopy(c),paper:c.prints?.[leadCopy(c)],copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null});
   const paging=max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':'';

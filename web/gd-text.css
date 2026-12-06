@@ -72,6 +72,8 @@
 .gd-symbol-hash {width:.86em;background-image:url('/card-art/gd-hash.webp')}
 .gd-symbol-percent {width:.92em;background-image:url('/card-art/gd-percent.webp')}
 .gd-text-gold .gd-printed-symbol {filter:sepia(1) saturate(6)}
-.gd-text-colon{position:relative;display:inline-block;vertical-align:-.025em;margin-inline:.015em;width:.25em;height:.72em}
-.gd-text-colon::before,.gd-text-colon::after{content:"";position:absolute;box-sizing:border-box;border-radius:50%;background:white;box-shadow:0 0 0 .045em #121620;left:.05em;width:.15em;height:.15em}
-.gd-text-colon::before{top:18%}.gd-text-colon::after{bottom:10%}
+.gd-text-punctuation{
+ font:normal 1em/1 var(--gd-print-font);color:#f8ffff;
+ paint-order:stroke fill;-webkit-text-stroke:.063em #10141a;
+}
+.gd-text-gold .gd-text-punctuation{color:#ffda57}

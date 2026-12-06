@@ -1,5 +1,5 @@
 import {compactStat,exactAmount} from './display-numbers.js';
-import {gdText} from './gd-text.js';
+import {gdText,setGdText} from './gd-text.js';
 import {difficulties,mergeBlocked,mergeDuplicates,pool,readIndex,readWallet,strongestMergeFirst} from './pack-engine.js';
 import {createMergePlanner,mergeOdds,mergeRollTickets,mergeRewardTenths} from './card-economy.js';
 import {finishAt,finishLabels,savedFinish} from './card-finishes.js';
@@ -87,13 +87,13 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    '<div class="merge-workbody">'+fusionPairHTML(...ingredients(c))+
    '<div class="merge-selection"><h3>'+enc(c.row[1])+'</h3><p>'+faceIcon(c.row[6])+enc(caption)+' · '+amount(c.copies,'copy','copies')+'</p>'+
    possibilities(item)+'</div></div>'+
-   '<div class="merge-controls"><div class="merge-amount"><label for="fuseCount">Pairs</label>'+
+   '<div class="merge-controls"><div class="merge-amount"><div class="merge-pairs"><label for="fuseCount">'+gdText('Pairs')+'</label>'+
    '<input id="fuseCount" type="number" inputmode="numeric" min="1" max="'+item.pairs+'" step="1" value="'+quantity+'" required '+(item.reason?'disabled':'')+'>'+
-   (item.pairs>1?'<button class="outline" type="button" data-max '+(item.reason?'disabled':'')+'>Max</button>':'')+
-   '<span class="merge-reward">'+gem+'<span data-payout></span></span></div>'+
-   '<div class="merge-actions"><button type="button" class="primary" data-fuse="selected" aria-haspopup="dialog"></button>'+
-   '<button type="button" class="outline" data-fuse="all" aria-haspopup="dialog" '+(!readyCount||busy?'disabled':'')+'>'+
-   '<strong>Merge all</strong><small>'+pairs(readyCount)+' ready</small></button></div></div></section>'+
+   (item.pairs>1?'<button class="outline" type="button" data-max '+(item.reason?'disabled':'')+'>'+gdText('Max')+'</button>':'')+
+   '</div><div class="merge-reward">'+gem+'<span>'+gdText('Reward')+'</span><strong data-payout></strong></div></div>'+
+   '<div class="merge-actions"><button type="button" class="primary sheet-control gd-sprite-button" data-fuse="selected" aria-haspopup="dialog"><strong></strong><small></small></button>'+
+   '<button type="button" class="outline sheet-control gd-sprite-button" data-fuse="all" aria-haspopup="dialog" '+(!readyCount||busy?'disabled':'')+'>'+
+   '<strong>'+gdText('Merge all')+'</strong><small>'+gdText(pairs(readyCount)+' ready')+'</small></button></div></div></section>'+
    '<dialog class="merge-dialog merge-modal merge-gallery" aria-labelledby="merge-gallery-title"></dialog>'+
    '<dialog class="merge-dialog merge-modal merge-review" aria-labelledby="merge-review-title"></dialog>';
   updateQuantity();
@@ -105,9 +105,9 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
   quantity=input.valueAsNumber;
   const fuse=find('[data-fuse="selected"]');
   fuse.disabled=!valid||busy;
-  fuse.innerHTML='<strong>'+(valid&&quantity>1?'Fuse '+number(quantity*2)+' copies':'Fuse 2 copies')+'</strong><small>'+
-   (valid?pairs(quantity):'Selected card')+'</small>';
-  find('[data-payout]').textContent=valid?'Reward: '+gems(item.reward*quantity/10):'Reward: —';
+  setGdText(fuse.firstElementChild,valid&&quantity>1?'Fuse '+number(quantity*2)+' copies':'Fuse 2 copies');
+  setGdText(fuse.lastElementChild,valid?pairs(quantity):'Selected card');
+  setGdText(find('[data-payout]'),valid?gems(item.reward*quantity/10):'—');
  }
  function renderGrid(){
   const dialog=find('.merge-gallery');

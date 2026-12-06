@@ -33,7 +33,7 @@ import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
-import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineNextMachine,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
+import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineMilestoneProgress,mineNextMachine,minePerTapProductionCap,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
 import {reserveAwayMine} from '../web/afk-mine.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
@@ -1143,6 +1143,39 @@ test('mine milestones double at 20 and the extra branches have prerequisites',()
  assert.equal(mineSkills.length,28);
  assert.deepEqual(mineSkillRequirements({machines:{mint:8}},'receipts'),['Unlock Mint Network','Own 12 Shopkeepers']);
  assert.deepEqual(mineSkillRequirements({machines:{mint:12},skills:{network:true}},'receipts'),[]);
+});
+
+test('Mine crew and tap skills scale active mining while retaining fractional credit and a production cap',()=>{
+ const mine={machines:{cursor:3},skills:{}};
+ assert.equal(mineTapBonus(mine),0);
+ mine.machines.cursor=4;
+ assert.ok(Math.abs(mineTapPower(mine)-1/6)<Number.EPSILON);
+ mine.machines.cursor=8;
+ assert.equal(mineTapPower(mine),.25);
+ mine.machines.foundry=1;
+ Object.assign(mine.skills,{hammer:true,diamond:true,titan:true,pulsedriver:true});
+ const bonus=mineTapBonus(mine)-1/6;
+ const expected=mineWalletRate({mine})*.0125;
+ assert.ok(bonus<=expected&&bonus>expected-1/12);
+ const batch={coins:0,mine,mineTapSixths:5},single={...batch};
+ creditMineTaps(batch,24);
+ for(let i=0;i<24;i++)creditMineTaps(single,1);
+ assert.deepEqual(batch,single);
+ mine.machines.foundry=200;
+ assert.ok(Math.abs(mineTapBonus(mine)-1/6-minePerTapProductionCap)<.000001);
+});
+
+test('Mine progression shows actual prerequisites, milestone increases and market prices',()=>{
+ const mine={machines:{cursor:8,press:5},skills:{}},wallet={coins:700,mine};
+ const locked=mineUnlockProgress(mine);
+ assert.deepEqual([locked.machine.id,locked.required.id,locked.owned,locked.need,locked.ready],['mint','press',5,6,false]);
+ mine.machines.press=6;
+ const next=mineUnlockProgress(mine);
+ assert.equal(next.cost,quoteMachine(wallet,'mint').cost);
+ assert.equal(next.ready,true);
+ assert.deepEqual(mineMilestoneProgress(15),{count:15,target:20,ratio:.75,bonus:2});
+ assert.deepEqual(mineMilestoneProgress(72),{count:72,target:80,ratio:.9,bonus:1.25});
+ assert.equal(mineMilestoneProgress(200),null);
 });
 
 test('Late mine pricing and milestones remain reachable and carry forward uncollected earnings once',()=>{

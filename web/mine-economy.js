@@ -7,6 +7,7 @@ export const mineAwayLimit=5*60*60*1000;
 export const mineLevelCap=200;
 export const mineMilestone=20;
 export const mineTapBatch=24;
+export const minePerTapProductionCap=25_000;
 const doubleMilestones=3;
 const latePriceStarts=75;
 const latePriceTransition=20;
@@ -17,11 +18,11 @@ export const usesLegacyMineRate=mine=>(mine?.productionVersion||0)<mineProductio
 const minePrice=base=>Math.ceil(coinPrice(base)*13/10);
 
 export const mineMachines=[
- {id:'cursor',name:'Auto Cursor',price:1.5,rate:0.1,color:'#8deef1',art:'/assets/mine/pointer.png',action:'Clicks the coin while you play.'},
+ {id:'cursor',name:'Auto Cursor',price:1.5,rate:0.1,color:'#8deef1',art:'/assets/mine/pointer.png',action:'Earns coins and strengthens taps every 4 cursors up to 80.'},
  {id:'press',name:'Coin Press',plural:'Coin Presses',price:14,rate:1.2,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'Stamps fresh coins in the forge.',after:8},
- {id:'mint',name:'Shopkeeper',price:320,rate:13,color:'#bfa7ff',art:'/assets/mine/shopkeeper.webp',action:'More like a coin keeper instead! Get it?',after:6},
- {id:'reactor',name:'Crystal Reactor',price:12500,rate:290,color:'#7cf5c3',art:'/assets/mine/crystal-reactor.webp',action:'Powers several presses at once.',after:6},
- {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1250000,rate:15000,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints massive batches around the clock.',after:6}
+ {id:'mint',name:'Shopkeeper',price:280,rate:13,color:'#bfa7ff',art:'/assets/mine/shopkeeper.webp',action:'Runs the mint and unlocks passive income skills.',after:6},
+ {id:'reactor',name:'Crystal Reactor',price:10500,rate:290,color:'#7cf5c3',art:'/assets/mine/crystal-reactor.webp',action:'Powers the advanced tap and production skills.',after:6},
+ {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:15000,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints massive batches and opens the final skill branches.',after:6}
 ].map(machine=>({...machine,rate:machine.rate/2}));
 
 const tap='#ffdb82',auto='#87eff7',forge='#c7adff',core='#ffa3dd';
@@ -39,30 +40,34 @@ export const mineSkills=[
  {id:'clockwork',name:'Clockwork',x:49,y:15,art:icons.ship,color:auto,parents:['pick'],price:28,requires:['cursor',8],rate:25,description:'+25% passive income'},
  {id:'redial',name:'Turbo Cursor',x:34,y:15,art:icons.ship,color:auto,parents:['clockwork'],price:550,requires:['cursor',20],tap:0.8,rate:10,description:'+0.8 coins per tap and +10% passive income'},
  {id:'dies',name:'Reinforced Dies',x:82,y:15,art:icons.press,color:forge,parents:['pick'],price:450,requires:['press',10],doubles:['press'],description:'2× Coin Press output'},
- {id:'hammer',name:'Forge Hammer',x:13,y:27,art:icons.robot,color:tap,parents:['grip'],price:175,requires:['press',5],tap:1.5,description:'+1.5 coins per tap'},
+ {id:'hammer',name:'Forge Hammer',x:13,y:27,art:icons.robot,color:tap,parents:['grip'],price:175,requires:['press',5],tap:1.5,tapRateBp:20,description:'+1.5 coins per tap'},
  {id:'quickstrike',name:'Quick Strike',x:35,y:26,art:icons.wave,color:tap,parents:['grip'],price:220,requires:['cursor',15],tap:1.2,description:'+1.2 coins per tap'},
  {id:'shifts',name:'Extra Shift',x:53,y:28,art:icons.keeper,color:auto,parents:['clockwork'],price:1400,requires:['mint',5],rate:50,description:'+50% passive income'},
  {id:'relay',name:'Relay Switch',x:71,y:27,art:icons.orb,color:auto,parents:['clockwork','dies'],price:1200,requires:['press',15],rate:20,description:'+20% passive income'},
  {id:'network',name:'Mint Network',x:90,y:29,art:icons.keeper,color:forge,parents:['dies'],price:6600,requires:['mint',10],doubles:['mint'],description:'2× Shopkeeper output'},
  {id:'receipts',name:'Golden Receipts',x:66,y:39,art:icons.keeper,color:forge,parents:['network'],price:11000,requires:['mint',12],tap:4.5,rate:30,description:'+4.5 coins per tap and +30% passive income'},
- {id:'diamond',name:'Diamond Pick',x:24,y:40,art:icons.gem,color:tap,parents:['hammer'],price:9500,requires:['mint',8],tap:15,description:'+15 coins per tap'},
+ {id:'diamond',name:'Diamond Pick',x:24,y:40,art:icons.gem,color:tap,parents:['hammer'],price:9500,requires:['mint',8],tap:15,tapRateBp:30,description:'+15 coins per tap'},
  {id:'overdrive',name:'Overdrive',x:50,y:41,art:icons.orb,color:auto,parents:['shifts'],price:180000,requires:['reactor',10],rate:125,description:'+125% passive income'},
  {id:'cooling',name:'Crystal Cooling',x:82,y:40,art:icons.crystal,color:forge,parents:['relay','network'],price:115000,requires:['reactor',6],doubles:['reactor'],description:'2× Crystal Reactor output'},
  {id:'resonance',name:'Crystal Resonance',x:72,y:49,art:icons.crystal,color:auto,parents:['cooling'],price:260000,requires:['reactor',12],tap:10,rate:35,description:'+10 coins per tap and +35% passive income'},
- {id:'titan',name:'Titan Hammer',x:17,y:50,art:icons.robot,color:tap,parents:['diamond','quickstrike'],price:380000,requires:['reactor',10],tap:90,description:'+90 coins per tap'},
+ {id:'titan',name:'Titan Hammer',x:17,y:50,art:icons.robot,color:tap,parents:['diamond','quickstrike'],price:380000,requires:['reactor',10],tap:90,tapRateBp:35,description:'+90 coins per tap'},
  {id:'prismtap',name:'Prism Strike',x:11,y:60,art:icons.wave,color:tap,parents:['titan'],price:1150000,requires:['reactor',14],tap:35,description:'+35 coins per tap'},
  {id:'swarm',name:'Cursor Swarm',x:36,y:52,art:icons.cursor,color:auto,parents:['quickstrike','shifts'],price:780000,requires:['cursor',50],doubles:['cursor'],rate:40,description:'2× Auto Cursor output and +40% passive income'},
  {id:'nightshift',name:'Night Shift',x:56,y:53,art:icons.ship,color:auto,parents:['overdrive'],price:2900000,requires:['foundry',8],rate:100,description:'+100% passive income'},
  {id:'prismdies',name:'Prism Dies',x:89,y:52,art:icons.crystal,color:forge,parents:['cooling'],price:3600000,requires:['foundry',12],doubles:['press','mint'],description:'2× Coin Press and Shopkeeper output'},
  {id:'fusion',name:'Fusion Core',x:74,y:61,art:icons.core,color:core,parents:['network','overdrive'],price:4750000,requires:['foundry',4],doubles:['reactor','foundry'],description:'2× Reactor and Foundry output'},
  {id:'embercrew',name:'Ember Crew',x:89,y:63,art:icons.foundry,color:forge,parents:['fusion','prismdies'],price:16500000,requires:['foundry',18],rate:65,description:'+65% passive income'},
- {id:'pulsedriver',name:'Pulse Driver',x:22,y:69,art:icons.wave,color:tap,parents:['titan','swarm'],price:10500000,requires:['reactor',25],tap:400,description:'+400 coins per tap'},
+ {id:'pulsedriver',name:'Pulse Driver',x:22,y:69,art:icons.wave,color:tap,parents:['titan','swarm'],price:10500000,requires:['reactor',25],tap:400,tapRateBp:40,description:'+400 coins per tap'},
  {id:'refraction',name:'Refraction',x:47,y:74,art:icons.crystal,color:auto,parents:['nightshift','fusion'],price:26500000,requires:['reactor',35],rate:150,description:'+150% passive income'},
  {id:'parallel',name:'Parallel Foundry',x:77,y:74,art:icons.foundry,color:forge,parents:['fusion','prismdies'],price:47500000,requires:['foundry',25],doubles:['foundry'],description:'2× Demon Foundry output'},
  {id:'archive',name:'Golden Archive',x:49,y:85,art:icons.key,color:core,parents:['pulsedriver','refraction','parallel'],price:250000000,requires:['foundry',45],tap:1000,rate:250,description:'+1,000 coins per tap and +250% passive income'},
  {id:'vaultseal',name:'Royal Reserve',x:49,y:95,art:icons.key,color:core,parents:['archive'],price:1200000000,requires:['foundry',60],tap:600,rate:200,description:'+600 coins per tap and +200% passive income'}
-].map(skill=>({...skill,price:minePrice(skill.price),purchaseXp:10+Math.floor(6*Math.log10(skill.price*coinDivisor)),
- description:skill.tap?skill.description.replace(/^\+[\d.,]+ coins per tap/,'+'+(skill.tap*coinRewardRatio).toLocaleString('en-US')+' coins per tap'):skill.description}));
+].map(skill=>{
+ const description=skill.tap?skill.description.replace(/^\+[\d.,]+ coins per tap/,
+  '+'+(skill.tap*coinRewardRatio).toLocaleString('en-US')+' coins per tap'):skill.description;
+ return {...skill,price:minePrice(skill.price),purchaseXp:10+Math.floor(6*Math.log10(skill.price*coinDivisor)),
+  description:description+(skill.tapRateBp?' + '+skill.tapRateBp/100+'% of base production per tap':'')};
+});
 
 const skillsById=new Map(mineSkills.map(node=>[node.id,node]));
 export const mineSkill=id=>skillsById.get(id);
@@ -70,7 +75,18 @@ const byId=new Map(mineMachines.map((machine,i)=>[machine.id,{...machine,parent:
 export const machineOwned=(mine,id)=>mine?.machines?.[id]||0;
 export const skillOwned=(mine,id)=>mine?.skills?.[id]===true;
 const boughtSkills=mine=>mineSkills.filter(skill=>skillOwned(mine,skill.id));
-const tapTenths=mine=>1+boughtSkills(mine).reduce((sum,skill)=>sum+Math.round((skill.tap||0)*coinDivisor),0);
+function tapBonusTenths(mine,skills){
+ const crew=Math.min(20,Math.floor(machineOwned(mine,'cursor')/4));
+ const productionBonus=skills.reduce((sum,skill)=>sum+(skill.tapRateBp||0),0);
+ if(!productionBonus)return crew;
+ const coins=Math.min(minePerTapProductionCap,mineRate(mine)*productionBonus/10_000);
+ return crew+Math.floor(coins*coinDivisor/coinRewardRatio);
+}
+function tapTenths(mine){
+ const skills=boughtSkills(mine);
+ return 1+tapBonusTenths(mine,skills)+skills.reduce((sum,skill)=>sum+Math.round((skill.tap||0)*coinDivisor),0);
+}
+export const mineTapBonus=mine=>tapBonusTenths(mine,boughtSkills(mine))*coinRewardRatio/coinDivisor;
 export const mineTapPower=mine=>tapTenths(mine)*coinRewardRatio/coinDivisor;
 export function creditMineTaps(wallet,count){
  // Carry sixths of a tenth across requests so every tap earns the same amount.
@@ -83,6 +99,11 @@ const ownRequirement=(machine,count)=>'Own '+count+' '+(count===1?machine.name:m
 export function mineMilestoneMultiplier(count){
  const milestones=Math.floor(count/mineMilestone);
  return 2**Math.min(milestones,doubleMilestones)+2*Math.max(0,milestones-doubleMilestones);
+}
+export function mineMilestoneProgress(count){
+ if(count>=mineLevelCap)return null;
+ const target=(Math.floor(count/mineMilestone)+1)*mineMilestone;
+ return {count,target,ratio:count/target,bonus:mineMilestoneMultiplier(target)/mineMilestoneMultiplier(count)};
 }
 export function mineMachineRate(mine,id,legacy=false){
  const machine=byId.get(id);
@@ -104,9 +125,16 @@ export function mineSavingsGoal(wallet,target,coins=wallet.coins){
  const seconds=remaining===0?0:rate?Math.ceil(Math.round(remaining*coinDivisor)*2/Math.round(rate*2*coinDivisor)):null;
  return {remaining,seconds};
 }
+export function mineUnlockProgress(mine){
+ const machine=mineMachines.find(item=>!machineOwned(mine,item.id));
+ if(!machine)return null;
+ const required=byId.get(machine.id).parent||null,need=machine.after||0;
+ const owned=required?machineOwned(mine,required.id):0;
+ return {machine,required,owned,need,cost:machinePriceAt(machine,0),ready:owned>=need};
+}
 export function mineNextMachine(mine){
- const next=mineMachines.find(machine=>!machineOwned(mine,machine.id));
- if(next)return mineMachineLock(mine,next.id)?byId.get(next.id).parent:next;
+ const unlock=mineUnlockProgress(mine);
+ if(unlock)return unlock.ready?unlock.machine:unlock.required;
  return mineMachines.findLast(machine=>machineOwned(mine,machine.id)<mineLevelCap);
 }
 export function mineMachineLock(mine,id){

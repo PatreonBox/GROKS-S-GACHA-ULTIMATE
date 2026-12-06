@@ -41,7 +41,8 @@
 }
 @media(max-height:480px) and (orientation:landscape){:is(.runner-bar,.drill-rail) .minigame-help{min-height:34px}}
 
-body:not([data-account="ready"]) :is(.headwrap nav,.head-tools,.save-status,footer){display:none}
+body:not([data-account="ready"]) :is(.headwrap nav,.head-tools,.save-status),
+body:not([data-account="ready"]) > footer{display:none}
 .headwrap .brand img.brand-emblem{
  width:58px;
  height:58px;

@@ -14,6 +14,7 @@ const palettes = {
 
 const entities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
 const escapeText = value => value.replace(/[&<>"']/g, character => entities[character]);
+const printedPunctuation = new Set('.:·…-–—−_?@=/~+');
 
 /** Uses the supplied bitmap lettering and keeps the heading's original text available to assistive technology. */
 export function gdText(value, color = 'white') {
@@ -24,7 +25,7 @@ export function gdText(value, color = 'white') {
    const index = characters.indexOf(character);
    if (character==='%') return '<i class="gd-printed-symbol gd-symbol-percent"></i>';
    if (character==='#') return '<i class="gd-printed-symbol gd-symbol-hash"></i>';
-   if (character===':') return '<i class="gd-text-colon"></i>';
+   if (printedPunctuation.has(character)) return '<span class="gd-text-punctuation">'+character+'</span>';
    if (index < 0) return escapeText(character);
    const left = -(index % columns) * cellWidth;
    const top = -Math.floor(index / columns) * cellHeight;

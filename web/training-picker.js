@@ -14,8 +14,8 @@ export function openTrainingPicker({cards,selected,coverSource,enc,statsFor,onPi
  dialog.setAttribute('aria-labelledby','training-picker-title');
  dialog.innerHTML='<header class="player-dialog-head"><h2 id="training-picker-title">'+gdText('Choose a training card')+'</h2>'+
   '<button type="button" class="iconbtn" data-close-picker aria-label="Close training card picker">'+ico('x')+'</button></header>'+
-  '<div class="training-pick-filters"><label>'+gdText('Find cards')+'<span class="training-pick-search">'+ico('search')+
-  '<input type="search" placeholder="Level, creator or ID" maxlength="80"></span></label>'+
+  '<div class="training-pick-filters"><label>'+gdText('Find cards')+
+  '<input type="search" placeholder="Level, creator or ID" maxlength="80"></label>'+
   '<label>'+gdText('Difficulty')+'<select data-difficulty><option value="">All difficulties</option>'+
   cardCategories.map(kind=>'<option>'+kind+'</option>').join('')+'</select></label>'+
   '<label>'+gdText('Active finish')+'<select data-active-finish><option value="">All finishes</option>'+
