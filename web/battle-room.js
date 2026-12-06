@@ -6,13 +6,14 @@ import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cardGrowth,drillCardXpPerClear} from './card-growth.js';
 import {createFeedPicker} from './card-feed-picker.js';
+import {openTrainingPicker} from './training-picker.js';
 import {stat} from './card-economy.js';
 import {coinReward} from './coin-economy.js';
 import {difficulties,cardCategories,readCollection,readWallet,feedLevelCard} from './pack-engine.js';
 import {arenas,arenaPlayerXp,battleDamageTotals,statsFor,saveSquad,enterArena,battleAction,equipTechnique,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
 import {campaignStages,campaignSurvivorLabel,campaignStageLabel,stageFor,stageForBattle,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
-import {arenaDeck,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
+import {arenaDeck,arenaOrb,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
 import {createCampaignBackdrop} from './campaign-backdrop.js';
 import {ico} from './icons.js';
@@ -47,7 +48,7 @@ const arenaArt=[
 ];
 const payoutRange=t=>arenas[t-1].map(amount=>short(coinReward(amount))).join('–');
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
- let gym=false,arcadePage=false,trainee=0,trainQuery='',trainingGame=null,relay=null,seqSeen=-1;
+ let gym=false,arcadePage=false,trainee=0,trainingPicker=null,trainingGame=null,relay=null,seqSeen=-1;
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',squadEditor=null;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
@@ -131,9 +132,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const route=on&&gym?trainingCard||null:null;
   if(route!==feedRoute){
    feedPicker?.closeWarning();feedRoute=route;pendingFeed=route;
-   if(route){trainee=route;trainQuery=''}
+   if(route){trainingPicker?.dialog.close();trainee=route}
   }
-  if(!on||!gym){feedPicker?.closeWarning();feedPicker=null}
+  if(!on||!gym){trainingPicker?.dialog.close();feedPicker?.closeWarning();feedPicker=null}
   if(on&&gym)markGuide(newAreas.training);
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
   if(on&&visible&&changed){trainingGame?.close();runner?.close();if(playback)finishPlayback();if(squadEditor?.open)squadEditor.close();feedback='';render()}
@@ -146,12 +147,23 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const key=preferredCopy(c,finish);
   return statsFor(c.row,copyProgress(c,wallet||{},key),undefined,finishOf(key));
  }
- function trainingOptions(){
-  const q=trainQuery.trim().toLowerCase();
-  const matches=owned.filter(c=>!q||[c.row[1],c.row[6],c.id].join(' ').toLowerCase().includes(q)).slice(0,200);
-  const selected=byId(trainee);
-  if(selected&&!q&&!matches.some(c=>c.id===selected.id))matches.unshift(selected);
-  return matches.map(c=>'<option value="'+c.id+'" '+(c.id===trainee?'selected':'')+'>'+enc(c.row[1])+' · '+c.row[6]+'</option>').join('');
+ function chooseTrainee(){
+  if(trainingPicker?.dialog.open||!owned.length)return;
+  const picker=openTrainingPicker({cards:owned,selected:trainee,coverSource,enc,statsFor:ownedStats,
+   onPick(id){
+    if(!visible||!gym||!byId(id))return false;
+    if(trainee!==id){
+     picker.dialog.close();trainee=id;feedback='';sound.play('select');render();
+    }
+    return true;
+   },
+   onClose(){
+    if(trainingPicker!==picker)return;
+    trainingPicker=null;
+    if(visible&&gym)root.querySelector('[data-training-pick]')?.focus({preventScroll:true});
+   }
+  });
+  trainingPicker=picker;
  }
  function mountFeeding(){
   const slot=root.querySelector('[data-card-growth]'),card=byId(trainee);
@@ -189,7 +201,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function training(){
   if(!owned.length)return '<section class="bt-panel training-empty"><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a></section>';
   const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),kit=skillsFor(c.row),t=s.training,cap=s.drillCap;
-  const controls='<div class="trainee-picker"><label>'+gdText('Find a card')+'<input data-trainee-search type="search" aria-label="Find a training card" placeholder="Search your levels" value="'+enc(trainQuery)+'"></label><label>'+gdText('Training card')+'<select id="trainee" aria-label="Training card">'+trainingOptions()+'</select></label></div>';
+  const controls='<button type="button" class="bt-primary training-pick-launch" data-training-pick aria-haspopup="dialog">'+ico('search')+gdText('Choose card')+'</button>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
    const maxed=t[id]>=cap,mastered=maxed&&cardGrowth(t,c.row[6]).maxed,injured=!healthy(c.id);
    const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)},undefined,finishOf(preferredCopy(c)));
@@ -305,14 +317,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    u.staggerUntil>b.seq+1?'Staggered':'',u.evade===1?'Nullify ready':u.evade?'Dodge ready':'',u.fury?'Attack boosted':''].filter(Boolean);
   const shell='<div class="arena-slot" style="--unit:'+colors[u.tier]+'"><i class="arena-socket" aria-hidden="true"></i>'+
    '<div class="arena-card-body card-stock"'+(!u.hp?' data-fallen':'')+'>'+cardChassis(u);
-  const state=(orb?'<span class="tile-orb" style="--orb:'+orb.color+'" title="'+orb.name+' · '+(primed.expires-b.seq)+' turns"><i class="mini-orb"></i><b>'+(primed.expires-b.seq)+'</b></span>':'')+
+  const state=(orb?'<span class="tile-orb" style="--orb:'+orb.color+'" title="'+orb.name+' · '+(primed.expires-b.seq)+' turns">'+arenaOrb(orb.sprite)+'<b>'+(primed.expires-b.seq)+'</b></span>':'')+
    (flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
    (riposte?'<span class="riposte-flag" title="Riposte · +'+Math.round(riposte.boost*100)+'% attack · '+(riposte.expires-b.seq)+' turns">↶ +'+Math.round(riposte.boost*100)+'%</span>':'')+
    (badge?'<b class="combat-badge">'+badge+'</b>':'');
   return shell+playableCard(u,coverSource,{tag:'button',owned:enemy?null:byId(u.id),live:true,eager:true,
    classes:'fighter full-card '+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':''),
    attrs:'data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp:'+(100*u.hp/u.maxHp)+'%" '+(locked?'disabled ':'')+
-    'aria-pressed="'+(picked||turn)+'" aria-label="'+enc(label+(riposte?', riposte ready':''))+'"',
+    'aria-pressed="'+(picked||turn)+'" aria-label="'+enc(label+(orb?', '+orb.name+' primed for '+(primed.expires-b.seq)+' turns':'')+(riposte?', riposte ready':''))+'"',
    after:'<span class="fighter-state">'+state+'</span>'})+'</div></div>';
 
  }
@@ -437,7 +449,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   root.innerHTML=heading+(live?content:'<div class="battle-content'+(screen&&lastScreen!==screen?' battle-enter':'')+'">'+content+'</div>')+
    '<div class="bt-feedback" role="status">'+enc(feedback)+'</div>';
   lastScreen=screen;
-  if(gym)mountFeeding();
+  if(gym){
+   mountFeeding();
+   if(trainingPicker?.dialog.open)trainingPicker.update(owned,trainee);
+  }
   if(activeLink)root.querySelector('.battle-navigation [data-battle-link="'+activeLink+'"]')?.focus({preventScroll:true});
   restoreLobby(screen,anchor);
   if(live){
@@ -520,8 +535,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   finally{if(kind==='start')campaignBackdrop.cancelPreparation();}
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playback)finishPlayback()});
- root.oninput=e=>{if(e.target.matches('[data-trainee-search]')){trainQuery=e.target.value;const box=root.querySelector('#trainee');box.innerHTML=trainingOptions();if(box.value){trainee=Number(box.value);render();const input=root.querySelector('[data-trainee-search]');input.focus();input.setSelectionRange(input.value.length,input.value.length)}else{box.innerHTML='<option disabled>No matches</option>';root.querySelectorAll('[data-drill]').forEach(el=>el.disabled=true)};return}};
- root.onchange=e=>{if(e.target.id==='trainee'){trainee=Number(e.target.value);sound.play('select');render();return}if(e.target.id==='arenaChoice'){tier=Number(e.target.value);sound.play('select');render();root.querySelector('#arenaChoice')?.focus({preventScroll:true})}};
+ root.onchange=e=>{if(e.target.id==='arenaChoice'){tier=Number(e.target.value);sound.play('select');render();root.querySelector('#arenaChoice')?.focus({preventScroll:true})}};
  root.onclick=e=>{
   const el=e.target.closest('button');if(!el||!visible)return;
   const d=el.dataset;
@@ -530,6 +544,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('closeOrders'in d){el.closest('dialog').close();return}
   if('orders'in d){const b=playback||wallet?.battle;if(b)showOrders(b);return}
   if(busy||!wallet)return;
+  if('trainingPick'in d&&gym){chooseTrainee();return}
   if(d.drill){drillsGame(d.drill);return}
   if(d.stage&&stageUnlocked(wallet,Number(d.stage))){
    campaignTier=Number(d.stage);sound.play('select');render(el);return;

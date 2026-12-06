@@ -133,9 +133,9 @@ export function tacticDescription(b,unit){
 }
 // A normal hit leaves a jump orb for a different teammate's signature.
 export const linkOrbs={
- Runner:{name:'Pink orb',color:'#ff9ed8',rule:'Refunds one charge',school:'siphon'},
- Striker:{name:'Gold orb',color:'#ffdb81',rule:'Splashes the next enemy for 35% ATK',school:'chain'},
- Sentinel:{name:'Aqua orb',color:'#85efdf',rule:'Shields the threatened ally for 45% ATK',school:'ward'}
+ Runner:{name:'Pink Orb',sprite:'pink',color:'#ff9ed8',rule:'Refunds one charge',school:'siphon'},
+ Striker:{name:'Yellow Orb',sprite:'yellow',color:'#ffdb81',rule:'Splashes the next enemy for 35% ATK',school:'chain'},
+ Sentinel:{name:'Blue Orb',sprite:'blue',color:'#7ceaff',rule:'Shields the threatened ally for 45% ATK',school:'ward'}
 };
 export function liveOrb(unit,seq){
  const orb=unit?.linkOrb;

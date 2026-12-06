@@ -4,10 +4,10 @@ import {conditionNames,copyProgress,leadCopy,editionOf,finishOf} from './card-co
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
-import {gdText,setGdText} from './gd-text.js';
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
-import {cardStations,indexClaimBadge,indexClaimLabel} from './card-stations.js';
+import {cardStations,indexClaimLabel} from './card-stations.js';
 import {extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
 import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,upgradePercent,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
@@ -293,7 +293,6 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    link.setAttribute('aria-label',lockedTab?'Locked until Level '+required:hidden?label:label+' · '+notice);
    badge.hidden=hidden;
    badge.title=hidden?'':notice;
-   if(key==='index'&&claims)setGdText(badge.querySelector('strong'),compactStat(claims));
   }
  }
  function refreshActivity(){
@@ -310,7 +309,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }).catch(()=>{if(request===activityRequest){activityKey='';activityRetryAt=Date.now()+15000;}});
  }
  function sectionNav(){
-  return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art">'+(key==='index'?indexClaimBadge(0,{navigation:true}):'<span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>')+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+
+  return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art"><span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+
    (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
  function page(next,options={}){

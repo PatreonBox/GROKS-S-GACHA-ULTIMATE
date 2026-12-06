@@ -5,15 +5,17 @@
 .player-level>b{font-size:1.1rem;white-space:nowrap}
 .player-level>strong{min-width:3.1ch;font-size:1.12rem;text-align:right;font-variant-numeric:tabular-nums}
 .xp-track{
- position:relative;flex:1;min-width:35px;height:16px;overflow:hidden;padding:3px 4px;
- border-radius:100vh;background:#080c15;
+ --xp-rim:3px;
+ position:relative;flex:1;min-width:35px;height:16px;overflow:hidden;
+ padding:var(--xp-rim) 4px;border-radius:100vh;background:#080c15;
 }
 .xp-track::before{
  content:"";position:absolute;z-index:2;inset:0;pointer-events:none;
- border:solid transparent;border-width:3px 9px;border-image:url('/assets/ui/rewards/xp-frame.png') 5 12 fill / 3px 9px stretch;
+ border:solid transparent;border-width:var(--xp-rim) 8px;
+ border-image:url('/assets/ui/rewards/xp-frame.png') 7 12 / var(--xp-rim) 8px stretch;
 }
 .xp-track i{
- display:block;width:var(--xp-fill,0%);height:100%;border-radius:100vh;
+ display:block;width:clamp(0%,var(--xp-fill,0%),100%);height:100%;border-radius:100vh;
  background:#1ebbef url('/assets/ui/rewards/xp-fill.png') left center / auto 100% repeat-x;
 }
 .player-level .xp-gain{

@@ -52,7 +52,7 @@
 .army-countdown{font:800 clamp(53px,8.3vw,108px)/.92 var(--game-font);text-shadow:0 0 24px #82f3e480}
 .army-field[data-phase="paused"] .army-countdown{font-size:clamp(38px,6vw,70px)}
 .army-outcome strong{display:block;color:var(--army-teal);font:800 clamp(41px,7vw,89px)/.95 var(--game-font);white-space:nowrap}
-.army-outcome small{display:block;margin-top:10px;font-size:12px;color:#d7e1f1}
+.army-outcome small{display:block;margin-top:10px;font-size:clamp(12px,1.35vw,18px);line-height:1.18;color:#edf8ff}
 .army-strip,.army-command{padding:clamp(8px,1.1vw,13px) clamp(11px,1.8vw,20px)}
 .army-strip{border-bottom:1px solid #282f42;background:#181d2b;min-height:51px}
 .army-feed{font-weight:650;font-size:13px;color:#e2eaf7;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -195,11 +195,13 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .army-money[data-currency="demonKeys"]{color:#e5d4ff}
 .army-money img{width:17px;height:17px;object-fit:contain}
 .army-money[data-currency="demonKeys"] img{width:23px}
-.army-result-loot{justify-content:center;margin-top:9px;color:#d5dfee;font-size:13px}
-.army-result-loot .army-money{background:#101622;border:1px solid #677e9b70;border-radius:6px;padding:4px 6px}
+.army-result-loot{justify-content:center;margin-top:10px;color:#edf8ff;font-size:clamp(12px,1.25vw,17px);line-height:1.15}
+.army-result-loot .army-money{background:#101622;border:1px solid #677e9b70;border-radius:6px;padding:5px 7px;font-size:inherit}
+.army-result-loot .army-money img{height:1.2em;width:1.2em}
+.army-result-loot .army-money[data-currency="demonKeys"] img{width:1.5em}
 .army-saving{font-size:13px;color:var(--army-muted)}
 .army-outcome[data-result="lost"] strong,.army-outcome[data-result="retreated"] strong{color:#ffbc99}
-.army-outcome{z-index:5;max-width:calc(100% - 30px);animation:army-arrival .44s .24s both cubic-bezier(.2,.82,.24,1.12)}
+.army-outcome{z-index:5;width:max-content;max-width:calc(100% - 30px);animation:army-arrival .44s .24s both cubic-bezier(.2,.82,.24,1.12)}
 .army-outcome strong{white-space:normal;overflow-wrap:anywhere}
 @keyframes army-arrival{0%{transform:translate(-50%,-43%) scale(.83);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
 .army-inspect{
@@ -258,10 +260,10 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .army-series-heading{display:flex;align-items:center;justify-content:space-between;gap:7px}
 .army-series-heading>div:first-child{min-width:0}
 .army-series-heading h2{display:inline-block;margin-right:10px}
-.army-series-heading span,.army-series-info small{color:#c0cde0;font-size:12px}
-.army-series-tabs{display:flex;gap:4px}
-.army-series-tabs .outline{padding:6px 8px;font-size:13px}
-.army-series-tabs [aria-pressed=true],.trilogy-picker-tools [aria-pressed=true]{background:#234440;border-color:#83dacc;color:#d9fff3}
+.army-series-heading [data-army-tier],.army-series-info small{color:#c0cde0;font-size:12px}
+.army-series-tabs{display:flex;flex:none;gap:8px}
+.army-series-tabs .outline{min-height:54px;padding:9px clamp(14px,1.6vw,23px);font-size:clamp(16px,1.5vw,21px);line-height:1;white-space:nowrap}
+.trilogy-picker-tools [aria-pressed=true]{background:#234440;border-color:#83dacc;color:#d9fff3}
 .army-series-summary{
  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px;border-radius:9px;
  border:1px solid #6b89b14a;background:#0f1c2c9c;
@@ -284,7 +286,7 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 @media(max-width:600px){
  .army-trilogy{padding:7px;gap:6px}
  .army-series-heading h2{font-size:23px;margin:0}
- .army-series-heading>div:first-child span{display:block;font-size:11px}
+ .army-series-heading [data-army-tier]{display:block;font-size:11px}
  .army-series-summary{align-items:start;gap:8px;padding:7px}
  .army-series-open.outline{min-height:34px;padding:5px 8px;font-size:12px}
  .army-series-open svg:first-child{display:none}
@@ -296,6 +298,10 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
  .army-chapters button:has(img) .army-chapter-icon{position:absolute;top:5px;left:5px;z-index:1}
  .army-chapters button b{line-height:1.05}
  .army-series-prize .army-money img{width:14px;height:14px}
+}
+@media(max-width:520px){
+ #armyRoom .army-series-heading{align-items:stretch;flex-direction:column}
+ .army-series-tabs .outline{flex:1;min-height:48px}
 }
 
 .army-series-picker{

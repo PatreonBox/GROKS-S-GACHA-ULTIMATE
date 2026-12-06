@@ -23,11 +23,12 @@ const deploymentCountdown=2.65;
 const benchmarkLabel='Unranked · Top Extreme encounter strength';
 const resultText={won:'Victory',lost:'Army defeated',draw:'Draw',retreated:'Army withdrew'};
 const currencies={coins:'coin',gems:'gem'};
-const money=(kind,n)=>{
+const money=(kind,n,{printed=false}={})=>{
  const label=kind==='demonKeys'?(n===1?'key':'keys'):n===1?currencies[kind]:kind;
  const image=kind==='demonKeys'?ico('demonKey'):'<img src="/assets/packs/'+currencies[kind]+'.png" alt="">';
+ const amount=stat(n)+' '+label;
  return '<span class="army-money" data-currency="'+kind+'" title="'+n.toLocaleString('en-US')+' '+label+
-  '">'+image+stat(n)+' '+label+'</span>';
+  '">'+image+(printed?gdText(amount,kind==='coins'?'gold':'white'):amount)+'</span>';
 };
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 const timeText=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
@@ -70,7 +71,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div></div>'+
   '<div data-army-mode-links></div>'+
   '<section class="army-trilogy" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
-  '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">Trilogies</button><button type="button" class="outline" data-army-act="skirmish">Skirmish</button></div></div>'+
+  '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">'+gdText('Trilogies')+'</button><button type="button" class="outline" data-army-act="skirmish">'+gdText('Skirmish')+'</button></div></div>'+
   '<div class="army-series-summary" data-army-series-controls><div class="army-series-info" data-army-series-info></div>'+
   '<button type="button" class="outline army-series-open" data-army-act="browse-series" aria-haspopup="dialog">'+ico('list')+'Select trilogy'+ico('right')+'</button></div>'+
   '<div class="army-chapters" data-army-chapters role="group" aria-label="Trilogy levels"></div></section>'+
@@ -440,26 +441,33 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  function drawReceipt(){
   const box=el('result').querySelector('.army-result-loot');
   if(!box)return;
-  if(payoutState==='saving'){box.textContent='Saving rewards…';return}
-  if(payoutState==='error'){box.textContent='Rewards could not save. Try again below.';return}
-  box.innerHTML=receipt?.coins||receipt?.gems||receipt?.demonKeys?
-   (receipt.seriesComplete?'<b class="army-trilogy-clear">Trilogy cleared!</b>':'')+(receipt.coins?money('coins',receipt.coins):'')+(receipt.gems?money('gems',receipt.gems):'')+
-   (receipt.demonKeys?money('demonKeys',receipt.demonKeys):''):
-   '<span>No rewards earned</span>';
+  if(payoutState==='saving'){box.innerHTML=gdText('Saving rewards…');return}
+  if(payoutState==='error'){box.innerHTML=gdText('Rewards could not save. Try again below.');return}
+  const loot=['coins','gems','demonKeys'].filter(kind=>receipt?.[kind]).map(kind=>money(kind,receipt[kind],{printed:true})).join('');
+  box.innerHTML=loot?(receipt.seriesComplete?'<b class="army-trilogy-clear">'+gdText('Trilogy cleared!')+'</b>':'')+loot:
+   gdText('No rewards earned');
  }
  async function credit(match){
   payoutState='saving';drawReceipt();patchControl();
   try{
    const {wallet,receipt:earned}=await settleArmyBattle(match);
    const animate=open&&match===battle&&phase==='done';
+   const field=animate?el('field'):null;
+   const fieldTop=field?.getBoundingClientRect().top;
    const tickets=animate?Object.keys(currencies).flatMap(kind=>earned[kind]>0?[[kind,rewards.reserve(kind,earned[kind])]]:[]):[];
    applyWallet(wallet);
    if(match!==battle)return;
    payoutState='paid';receipt=earned;clearCheckpoint(match.id);drawReceipt();patchControl();
    chapterControls();onBattleChange?.();
-   if(animate){
-    for(const [kind,ticket] of tickets)rewards.launch(ticket,el('result').querySelector('[data-currency="'+kind+'"]'),{front:true});
-   }
+   if(field)queueMicrotask(()=>{
+    const stillShowing=open&&match===battle&&phase==='done';
+    // The route unlock restores the header and challenge picker above the battlefield.
+    if(stillShowing){
+     const shift=field.getBoundingClientRect().top-fieldTop;
+     if(Math.abs(shift)>.5)window.scrollBy({top:shift,behavior:'instant'});
+    }
+    for(const [kind,ticket] of tickets)rewards.launch(ticket,stillShowing?el('result').querySelector('[data-currency="'+kind+'"]'):null,{front:true});
+   });
   }catch(error){
    if(match===battle){payoutState='error';drawReceipt();patchControl()}
   }
@@ -467,8 +475,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  function summary(status){
   const defeated=armyLoot(battle).defeated;
   el('result').dataset.result=status;
-  el('result').innerHTML='<strong>'+gdText(resultText[status],status==='won'?'gold':'white')+'</strong><small>'+defeated+' / '+currentChapter().count+
-   ' rivals defeated · '+timeText(battle.time/armySpeed)+'</small><div class="army-result-loot"></div>';
+  const score=defeated+' / '+currentChapter().count+' rivals defeated · '+timeText(battle.time/armySpeed);
+  el('result').innerHTML='<strong>'+gdText(resultText[status],status==='won'?'gold':'white')+'</strong><small>'+gdText(score)+
+   '</small><div class="army-result-loot"></div>';
   payoutState='saving';setPhase('done');checkpoint();
   if(status==='retreated')sound.playGameReady('gdQuit',{level:.69});
   else sound.play(status==='won'?'victory':status==='lost'?'loss':'guard',{level:.85});

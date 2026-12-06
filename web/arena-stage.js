@@ -6,9 +6,13 @@ export const arenaDeck='<div class="arena-deck" aria-hidden="true"></div>';
 
 export const cardChassis=card=>'<i class="arena-card-back gd-card-back" aria-hidden="true">'+cardBackMark(card)+'</i>'+cardStockEdges;
 
+export function arenaOrb(sprite,spent=false){
+ return '<img class="arena-orb'+(spent?' spent':'')+'" src="/interface-art/arena/'+sprite+'-orb.webp" width="22" height="22" alt="" draggable="false">';
+}
+
 export function arenaCharge(charge,max){
- const orbs=Array.from({length:max},(_,i)=>'<img src="/interface-art/arena/charge.webp" alt=""'+(i<charge?'':' class="spent"')+'>').join('');
- return '<span class="console-charge" aria-label="'+charge+' of '+max+' charge">'+orbs+'<b aria-hidden="true">'+charge+'/'+max+'</b></span>';
+ const orbs=Array.from({length:max},(_,i)=>arenaOrb('yellow',i>=charge)).join('');
+ return '<span class="console-charge" title="Yellow Orb charge" aria-label="'+charge+' of '+max+' charge">'+orbs+'<b aria-hidden="true">'+charge+'/'+max+'</b></span>';
 }
 
 export const cameraTools='<div class="camera-tools" role="group" aria-label="Arena camera">'+

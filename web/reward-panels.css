@@ -17,12 +17,14 @@ body{
 .gd-reward-box::before{left:2px}
 .gd-reward-box::after{right:2px;transform:scaleX(-1)}
 .gd-sprite-button{
- --sprite-button-face:url('/assets/ui/buttons/wide-green.webp');
- display:inline-grid;place-items:center;gap:2px;box-sizing:border-box;min-height:48px;padding:0 8px;
- border:10px solid transparent;border-image:var(--sprite-button-face) 34 fill / 10px stretch;
- background:transparent;color:#fff;text-align:center;line-height:1.15;box-shadow:none;text-shadow:none;
+ --sprite-button-face:var(--gd-green);
+ display:inline-grid;place-items:center;align-content:center;gap:3px;box-sizing:border-box;min-height:48px;padding:7px 10px;
+ border:2px solid #fff;border-radius:9px;
+ background:#31511c var(--sprite-button-face) center / 156% 155% no-repeat;
+ box-shadow:inset 0 0 0 2px #141516,inset 0 3px 0 1px #fff6,inset 0 -5px 0 1px #100a1c54,0 2px #090710;
+ color:#fff;text-align:center;line-height:1.15;text-shadow:none;
 }
-.gd-sprite-button:disabled{--sprite-button-face:url('/assets/ui/buttons/wide-gray.webp');color:#f1f2f6}
+.gd-sprite-button:disabled{--sprite-button-face:var(--gd-gray);color:#f1f2f6}
 .gd-sprite-button[hidden]{display:none}
 .reward-particles{position:absolute;z-index:1;inset:0;display:block;width:100%;height:100%;overflow:hidden;pointer-events:none}
 
@@ -36,6 +38,6 @@ body input[type="checkbox"]:focus-visible{outline:3px solid #fff1a1;outline-offs
 body input[type="checkbox"]:disabled{cursor:default;opacity:.55}
 @media(forced-colors:active){
  body input[type="checkbox"],body input[type="checkbox"]:checked{appearance:auto;background:none}
- .gd-reward-box,.gd-sprite-button{border-image:none;border:2px solid CanvasText;background:Canvas;color:CanvasText}
+ .gd-reward-box,.gd-sprite-button{border-image:none;border:2px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none}
 }
 @media(prefers-reduced-motion:reduce){.reward-particles{display:none}}

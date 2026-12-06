@@ -207,13 +207,12 @@
  color:white;box-shadow:0 1px 3px #05170575;
 }
 .index-claim-pill[hidden]{display:none}
-.index-claim-pill img{width:17px;height:17px;object-fit:contain;filter:hue-rotate(-84deg) saturate(1.17)}
-.index-claim-pill .gd-text-art,.arc-nav [data-gacha-tab=index] .index-claim-pill .gd-text-art{font-size:13px}
+.index-claim-pill img{width:17px;height:17px;object-fit:contain}
+.index-claim-pill .gd-text-art{font-size:13px}
 .index-categories button[data-category]:has(.index-claim-pill) .index-category-copy{padding-inline-end:10px}
 .vault-entry .index-claim-pill{top:3px;right:4px}
-.arc-nav [data-gacha-tab=index] .index-claim-pill{top:-3px;right:-2px}
 @media(max-width:500px){
  .index-claim-pill{top:-3px;right:0;min-height:22px;min-width:30px}
  .index-claim-pill img{width:15px;height:15px}
- .index-claim-pill .gd-text-art,.arc-nav [data-gacha-tab=index] .index-claim-pill .gd-text-art{font-size:11px}
+ .index-claim-pill .gd-text-art{font-size:11px}
 }

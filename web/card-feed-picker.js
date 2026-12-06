@@ -24,7 +24,7 @@ export function createFeedPicker({card,enc,onFeed}){
   '<button type="button" class="bt-primary feed-button" data-toggle aria-controls="cardFeedOptions" aria-expanded="false">'+gdText('Level up card')+'</button>'+
   '<button type="button" class="bt-primary feed-button feed-submit" data-feed-submit disabled hidden>'+gdText('Feed selected')+'</button>'+
   '<button type="button" class="outline feed-button" data-feed-all disabled hidden>'+gdText('Feed all')+'</button></div></div>'+
-  '<div class="feed-meter" role="progressbar" aria-label="Saved card XP" aria-valuemin="0" aria-valuemax="100"><i class="feed-projected"></i><i class="feed-saved"></i></div>'+
+  '<div class="xp-track feed-meter" role="progressbar" aria-label="Saved card XP" aria-valuemin="0" aria-valuemax="100"><i class="feed-projected"></i><i class="feed-saved"></i></div>'+
   '<div class="feed-summary" aria-live="polite"><span data-selection></span><span data-stat-gains></span></div>'+
   '<p data-error role="alert"></p></div><div id="cardFeedOptions" class="card-feed-picker" hidden>'+
   '<div class="feed-spares-head"><h4>'+gdText('Feed cards')+'</h4><label class="feed-spares-switch"><input type="checkbox" data-only-spares checked>'+gdText('Only spare cards')+'</label></div>'+

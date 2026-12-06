@@ -11,9 +11,9 @@ import {cardPrintSurface} from './card-print.js';
 import {loadingMarkup} from './loading.js';
 
 export const indexClaimLabel=count=>compactStat(count)+' '+(count===1?'gem reward':'gem rewards')+' to claim';
-export function indexClaimBadge(count,{navigation=false}={}){
- return '<span class="index-claim-pill'+(navigation?' gacha-tab-alert':'')+'" title="'+(count?indexClaimLabel(count):'')+
-  '" aria-hidden="true"'+(navigation?' hidden':'')+'><img src="/interface-art/index-reward-gem.webp" alt=""><strong>'+gdText(compactStat(count))+'</strong></span>';
+function indexClaimBadge(count){
+ return '<span class="index-claim-pill" title="'+indexClaimLabel(count)+'" aria-hidden="true">'+
+  '<img src="/interface-art/index-reward-gem.webp" alt=""><strong>'+gdText(compactStat(count))+'</strong></span>';
 }
 
 const claimGroups=['','Easy Levels','Normal Levels','Hard Levels','Harder Levels','Insane Levels','Easy Demons','Medium Demons','Hard Demons','Insane Demons','Extremes','Impossibles'];
