@@ -82,7 +82,7 @@ export async function visitKingdom(root,plot,alias){
  scene.className='profile-visit';
  scene.innerHTML='<div class="profile-visit-summary"><h3>'+escape(alias)+'’s Kingdom</h3>'+
   '<span><img src="/assets/gd-star.png" alt=""> <b data-visit-stars></b></span>'+
-  '<span>'+number.format(plot.buildings.length+1)+' buildings</span><span>'+(plot.visitors.length+1)+(plot.visitors.length?' residents':' resident')+'</span></div>'+
+  '<span>'+compactStat(plot.buildings.length+1)+' buildings</span><span>'+compactStat(plot.visitors.length+1)+(plot.visitors.length?' residents':' resident')+'</span></div>'+
   '<div class="kingdom-frame"><canvas tabindex="0" aria-label="Visit '+escape(alias)+'’s Kingdom"></canvas>'+
   '<div class="kingdom-plot-stats"><span class="kingdom-daylight"><i aria-hidden="true"></i><b></b> <time></time></span></div>'+
   '<p class="profile-visit-selection" aria-live="polite"></p>'+
@@ -112,7 +112,7 @@ export async function visitKingdom(root,plot,alias){
   const upgrading=tower?construction:building?.upgradeEndsAt;
   const mine=building?.kind==='gem-mine';
   const extras=building?.kind==='forge'?' · '+forgePlan(building,clock()).rate+' Mana/s':
-   mine?' · 1 gem every '+gemMine.interval/60_000+' min':building?.kind===spikeKind?' · '+spikePlan(building).damage+' damage per shot · +'+number.format(spikeStars(building.level))+' Kingdom rating':'';
+   mine?' · 1 gem every '+gemMine.interval/60_000+' min':building?.kind===spikeKind?' · '+compactStat(spikePlan(building).damage)+' damage per shot · +'+number.format(spikeStars(building.level))+' Kingdom rating':'';
   const status=upgrading?' · Upgrading to Level '+(tower?(construction.level??2):(building.upgradeLevel??2)):'';
   selection.textContent=name(id)+(tower||building&&!mine?' · Level '+(tower?towerLevel:building.level):'')+extras+status;
   world.select(id);

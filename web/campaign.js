@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {changeCoins} from './coin-economy.js';
 
 const chapters=[
@@ -138,7 +139,7 @@ export function stageUnlocked(w,id){
 
 export function stageRules(stage){
  const rules=[];
- if(stage.range)rules.push('List ranks #'+stage.range[0].toLocaleString('en-US')+' to #'+stage.range[1].toLocaleString('en-US'));
+ if(stage.range)rules.push('List ranks #'+compactStat(stage.range[0])+' to #'+compactStat(stage.range[1]));
  if(stage.charge)rules.push('Start with '+stage.charge+' charge');
  if(stage.teamShield)rules.push('Rivals start with '+Math.round(stage.teamShield*100)+'% shields');
  if(stage.shield)rules.push('Captain starts with a '+Math.round(stage.shield*100)+'% shield');

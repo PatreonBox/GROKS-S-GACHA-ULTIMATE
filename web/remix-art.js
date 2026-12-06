@@ -243,22 +243,12 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  }
  function shard(obstacle){
   const p=obstacle.points.map(([x,y])=>[drawX(x),y]),[a,b,c]=p;
-  if(funk){
-   path(ctx,p,'#101117','#ecebf2',1.8);
-   path(ctx,[[b[0],b[1]],[a[0]+(c[0]-a[0])*.46,a[1]]],null,'#767887',1);
-   return;
-  }
-  path(ctx,p,theme.wall,tint+'43',7);
   if(spikeSprite.naturalWidth){
+   const h=Math.abs(a[1]-b[1]),w=Math.abs(c[0]-a[0]);
    ctx.save();ctx.translate(b[0],(a[1]+b[1])/2);
-   const h=Math.abs(a[1]-b[1]),w=c[0]-a[0];
    if(obstacle.kind==='ceiling')ctx.scale(1,-1);
-   ctx.globalAlpha=.47;ctx.drawImage(spikeSprite,-w/2,-h/2,w,h);
-   ctx.restore();
-  }
-  path(ctx,[a,b,[(a[0]+c[0])/2,a[1]]],tint+'78');
-  path(ctx,[b,c,[(a[0]+c[0])/2,a[1]]],tint+'29');
-  path(ctx,[a,b,c,a],null,theme.light,1.5);
+   ctx.drawImage(spikeSprite,-w/2,-h/2,w,h);ctx.restore();
+  }else path(ctx,p,theme.wall,theme.light,1.5);
  }
  function drawBee(obstacle){
   const {x,y,radius}=obstacle,px=drawX(x);

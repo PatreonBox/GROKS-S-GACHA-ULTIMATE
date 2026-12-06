@@ -1,3 +1,4 @@
+import {tradePoints as worth} from './trade-card-view.js';
 import {leadCopy} from './card-copies.js';
 import {compactStat} from './display-numbers.js';
 import {ico} from './icons.js';
@@ -10,8 +11,6 @@ import {stat} from './card-economy.js';
 
 const pageSize=6;
 const number=compactStat;
-const points=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
-const worth=value=>points.format(value/1000)+' pts';
 
 export function createFeedPicker({card,enc,onFeed}){
  const difficulty=card.row[6],selected=new Map();
@@ -98,7 +97,7 @@ export function createFeedPicker({card,enc,onFeed}){
    const details='<img src="'+cardFace(item.difficulty)+'" alt=""><span><strong>'+name+'</strong>'+
     '<small>'+item.difficulty+' · '+item.rarity+' · '+number(quote.available)+' available</small>'+
     '<small>'+worth(quote.value)+' · +'+number(quote.xp)+' XP per copy'+
-    (item.rank?' <span class="spare-value">· #'+item.rank+' best</span>':quote.valuable?' <span class="spare-value">· High value</span>':'')+'</small></span>';
+    (item.rank?' <span class="spare-value">· #'+number(item.rank)+' best</span>':quote.valuable?' <span class="spare-value">· High value</span>':'')+'</small></span>';
    return '<article class="card-feed-row" data-spare="'+item.id+'">'+
     '<button type="button" class="feed-choice" data-pick-spare aria-pressed="false">'+details+'</button>'+
     '<div class="feed-stepper"><button type="button" class="outline" data-delta="-1" aria-label="Remove one '+name+'">'+ico('removeCopy')+'</button>'+

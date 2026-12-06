@@ -4,7 +4,7 @@ import {cardRarity} from './card-rarity.js';
 import {editionOf,finishOf,copyProgress} from './card-copies.js';
 import {finishClass} from './card-finishes.js';
 import {statsFor} from './battle-engine.js';
-import {height,contains,area,insidePoint,perimeterEdges,edgePath,foldedSurfaces,facetMatrix,fragments,oldFolds} from './paper-geometry.js';
+import {height,contains,area,insidePoint,perimeterEdges,edgePath,preparePaperFolds,facetMatrix,fragments,oldFolds} from './paper-geometry.js';
 
 const percent=n=>Number(n.toFixed(3))+'%';
 const mask=(poly,flip)=>'polygon('+poly.map(([x,y])=>percent(flip?100-x:x)+' '+percent(y/height*100)).join(',')+')';
@@ -21,8 +21,9 @@ function drawEdges(node,facet,piece){
   let wall=rim.children[i];
   if(!wall){wall=document.createElement('i');rim.append(wall);}
   wall.className=torn?'paper-edge raw':'paper-edge';
+  const facing=(dy+.3*dx)/length,tint=facing<0?'0 0 0':'255 255 255';
   wall.style.cssText='left:'+percent(a[0])+';top:'+percent(a[1]/height*100)+';width:calc('+percent(length)+' + .12px);'+
-   '--edge-angle:'+Math.atan2(dy,dx)+'rad;--edge-light:'+(1+.17*(dy+.3*dx)/length).toFixed(2);
+   '--edge-angle:'+Math.atan2(dy,dx)+'rad;--edge-shade:rgb('+tint+' / '+(.18*Math.abs(facing)).toFixed(2)+')';
  });
  while(rim.children.length>edges.length)rim.lastElementChild.remove();
  const path=edgePath(edges);
@@ -46,7 +47,8 @@ function projection(node){
 
 export function paperModel(orbit){
  const template=document.createElement('template');
- let marks={},pieces=[],pivots=[],inside=[],stored=[],resting=[],surfaces=[],nodes=[],activeCopy=null;
+ let lastMark,printStamp;const mint={};
+ let marks={},pieces=[],pivots=[],resting=[],surfaces=[],nodes=[],activeCopy=null;
  function setPrint(card,w,key,cover){
   const printKey=[card.id,key,JSON.stringify(copyProgress(card,w,key)||{})].join('/');
   if(printKey!==activeCopy){
@@ -57,10 +59,11 @@ export function paperModel(orbit){
     '<span class="paper-rim" aria-hidden="true"></span><i class="paper-shade"></i>'+fibreStrip('face-fibres')+fibreStrip('back-fibres')+'</div>';
    activeCopy=printKey;orbit.replaceChildren();nodes=[];
   }
-  marks=card.prints?.[key]||{};pieces=fragments(marks);
-  inside=pieces.map(piece=>insidePoint(piece.poly));
-  stored=[...oldFolds(marks),...(marks.folds||[])].slice(-4);
-  resting=pieces.map((piece,i)=>foldedSurfaces(piece,stored,inside[i]));
+  marks=card.prints?.[key]||mint;
+  if(printStamp===printKey&&lastMark===marks)return;
+  printStamp=printKey;lastMark=marks;pieces=fragments(marks);
+  const stored=[...oldFolds(marks),...(marks.folds||[])].slice(-4);
+  resting=pieces.map(piece=>preparePaperFolds(piece,stored));
   pivots=pieces.map(({poly})=>{
    const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);
    return [(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];
@@ -70,7 +73,7 @@ export function paperModel(orbit){
   const width=orbit.offsetWidth;surfaces=[];
   for(const [index,piece] of pieces.entries()){
    const flex=preview&&(!preview.region||preview.region===piece.poly);
-   const facets=flex?foldedSurfaces(piece,[...stored,preview],inside[index]):resting[index];
+   const facets=flex?resting[index].flex(preview):resting[index].faces;
    for(const facet of facets){
     const i=surfaces.length;surfaces.push({facet,piece});
     let n=nodes[i];
@@ -79,6 +82,8 @@ export function paperModel(orbit){
      for(const img of n.querySelectorAll('[data-playable-cover]'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
     }
     n.hidden=false;
+    if(n.paperFacet===facet&&n.paperPiece===piece&&n.paperWidth===width)continue;
+    n.paperFacet=facet;n.paperPiece=piece;n.paperWidth=width;
     n.style.setProperty('--cut',mask(facet.poly,false));n.style.setProperty('--reverse',mask(facet.poly,true));
     const [cx,cy]=pivots[index];
     let transform='translate('+percent(piece.dx)+','+percent(piece.dy/height*100)+')';
@@ -97,6 +102,7 @@ export function paperModel(orbit){
     drawEdges(n,facet,piece);
    }
   }
+  while(nodes.length>surfaces.length+3)nodes.pop().remove();
   for(let i=surfaces.length;i<nodes.length;i++)nodes[i].hidden=true;
  }
  function hit(px,py){

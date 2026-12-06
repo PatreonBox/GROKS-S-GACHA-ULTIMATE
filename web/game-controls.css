@@ -350,3 +350,16 @@ body .layout button[aria-pressed="false"] :is(img,i) { filter: grayscale(.88) br
 }
 body :is(.bookmark,.detailactions [data-save],#copyId) img { width: 1.6em; height: 1.6em; object-fit: contain; flex: none; }
 body [data-remove] > img[src$="/trash.webp"] { width: 100%; height: 100%; max-width: 36px; max-height: 36px; object-fit: contain; }
+
+body :is(#gameSound,[data-bsound],[data-pvp-audio],#armyRoom [data-army-act="audio"]){
+ --speaker-size:36px;--gd-tool:var(--gd-round-cyan);--gd-tool-size:contain;display:inline-grid;place-items:center;
+ width:var(--speaker-size);height:var(--speaker-size);min-width:var(--speaker-size);max-width:var(--speaker-size);
+ padding:0;border:0;box-shadow:none;background:var(--gd-tool) center / contain no-repeat;flex:none;
+}
+body :is(#gameSound,[data-bsound],[data-pvp-audio],#armyRoom [data-army-act="audio"])[aria-pressed=false]{--gd-tool:var(--gd-round-gray)}
+body :is(#gameSound,[data-bsound],[data-pvp-audio],#armyRoom [data-army-act="audio"]) > :is(img,i[data-icon]){
+ width:59%;height:59%;object-fit:contain;min-width:0;display:block;
+}
+body .game-quick-tools #gameSound{--speaker-size:38px;align-self:center;justify-self:center}
+#armyRoom [data-army-act=start] .gd-ui-icon{width:1.35em;height:1.35em;object-fit:contain}
+@media(max-width:540px),(max-height:570px){body :is([data-bsound],[data-pvp-audio],#armyRoom [data-army-act="audio"]){--speaker-size:31px}}

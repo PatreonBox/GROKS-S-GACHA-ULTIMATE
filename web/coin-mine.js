@@ -11,7 +11,8 @@ import {
 } from './mine-economy.js';
 
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
-const rateDisplay=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
+const ratePrecision=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+const rateLabel=value=>compactStat(value,ratePrecision);
 const cursor=mineMachines[0].art;
 const number=compactStat;
 const modes=[1,10,'max'];
@@ -204,7 +205,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   wallet=next;
   if(!active())return;
   const mine=next.mine,rate=mineWalletRate(next),tap=mineTapPower(mine);
-  text(view.rate,rateDisplay.format(rate));
+  text(view.rate,rateLabel(rate));
   view.rate.title=number(rate)+' coins per second';
   text(view.tap,'+'+number(tap)+' per tap');
   view.hit.setAttribute('aria-label','Mine '+number(tap)+' '+(tap===1?'coin':'coins'));
@@ -219,10 +220,10 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    const level=machineOwned(mine,machine.id);
    element.classList.toggle('machine-locked',!!mineMachineLock(mine,machine.id));
    text(owned,number(level)+' owned');
-   text(output,rateDisplay.format(level?mineMachineRate(mine,machine.id):machine.rate)+' coins/s'+(level?'':' each'));
+   text(output,rateLabel(level?mineMachineRate(mine,machine.id):machine.rate)+' coins/s'+(level?'':' each'));
    const nextMilestone=(Math.floor(level/mineMilestone)+1)*mineMilestone;
    const multiplier=mineMilestoneMultiplier(nextMilestone)/mineMilestoneMultiplier(level);
-   text(milestone,level&&level<mineLevelCap?(multiplier===2?'2× output':'+'+rateDisplay.format((multiplier-1)*100)+'% output')+' at '+nextMilestone+' owned':'');
+   text(milestone,level&&level<mineLevelCap?(multiplier===2?'2× output':'+'+rateLabel((multiplier-1)*100)+'% output')+' at '+nextMilestone+' owned':'');
   }
   const nextMachine=mineNextMachine(mine);
   view.goalShortcut.disabled=!nextMachine;

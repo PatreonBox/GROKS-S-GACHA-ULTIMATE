@@ -94,7 +94,7 @@ function release(root){
 
 export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,onSelect,onHover,onPlot,onCollect,onSpikeHit,onTrailDraw,onInteriorPick,onInteriorPlacement,onHouseEntry,onOccupancy,onGraphicsChange}){
  const renderer=kingdomRenderer(canvas,{onGraphicsChange});
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
+ let renderRatio=0;
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.13;
@@ -104,12 +104,12 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  scene.fog=new THREE.Fog(frameColor,26,98);
  const camera=new THREE.PerspectiveCamera(52,1,.12,240);
  const sky=makeSky(),birds=skyBirds();
- if(renderer.software)sky.visible=false;
+ sky.visible=!renderer.software;
  const ambient=new THREE.HemisphereLight('#e3fcff','#8e7757',2.07);
  scene.add(sky,ambient,birds.flock);
  const sun=new THREE.DirectionalLight('#ffe5bd',2.48);
  sun.position.set(-12,17,9);
- sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+ sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
  Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:.5,far:58});
  sun.shadow.normalBias=.038;sun.shadow.bias=-.00018;
  scene.add(sun);
@@ -379,6 +379,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  function resize(){
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if(!width||!height)return;
+  const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1450000/(width*height)));
+  if(Math.abs(renderRatio-ratio)>.01){renderRatio=ratio;renderer.setPixelRatio(ratio);}
   camera.aspect=width/height;camera.updateProjectionMatrix();
   renderer.setSize(width,height,false);interior?.invalidate();
  }
@@ -846,7 +848,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  function render(now){
   frame=0;
   if(document.hidden||!inView||disposed||previewOpen)return;
-  if(renderer.software&&last&&now-last<80){frame=requestAnimationFrame(render);return;}
+  if(last&&now-last<(renderer.software?80:1000/45-1)){frame=requestAnimationFrame(render);return;}
   const walkTime=last?Math.min(.25,(now-last)/1000):0;
   const delta=Math.min(renderer.software ? .16 : .05,walkTime);
   last=now;elapsed+=delta;
@@ -860,7 +862,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   if(!testShot)cameraMotion.step(delta);
   animateSpike();
   cameraMotion.settle();
-  sky.position.copy(camera.position);
+  sky.visible=!renderer.software;sky.position.copy(camera.position);
   const timestamp=clock(),{light,night,remaining}=kingdomDaylight(timestamp);
   lightPlot(light);birds.animate(motion?0:elapsed,light);
   animateFires(motion?0:elapsed,light);

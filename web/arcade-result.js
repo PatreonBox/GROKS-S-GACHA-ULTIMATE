@@ -9,15 +9,19 @@ export function mountArcadeResult(viewport){
  let enabled=true,pending=null,timer=0,skullTimer=0,skull=null;
  try{enabled=localStorage.getItem(key)!=='off';}catch{}
  const sync=()=>toggle.setAttribute('aria-checked',String(enabled));
- function cancelRetry(){clearTimeout(timer);pending=null;}
+ function syncActions(){if(placeholder)actions.hidden=Boolean(enabled&&pending);}
+ function cancelRetry(){clearTimeout(timer);pending=null;syncActions();}
  function arm(){
   clearTimeout(timer);
-  if(!enabled||!pending||document.hidden)return;
+  syncActions();
+  if(!enabled||!pending||document.hidden||!document.hasFocus())return;
   timer=setTimeout(()=>{
-   const action=pending?.action;
-   cancelRetry();
-   if(dialog.open&&!document.hidden&&Array.from(document.querySelectorAll('dialog[open]')).at(-1)===dialog)action?.();
-  },Math.max(0,pending.at+1000-performance.now()));
+   if(!dialog.open||document.hidden)return;
+   if(Array.from(document.querySelectorAll('dialog[open]')).at(-1)!==dialog){
+    pending.at=performance.now();arm();return;
+   }
+   const action=pending.action;pending=null;action();
+  },Math.max(0,pending.at+3000-performance.now()));
  }
  toggle.addEventListener('click',()=>{
   enabled=!enabled;
@@ -26,12 +30,14 @@ export function mountArcadeResult(viewport){
   sync();arm();
  });
  sync();dialog.querySelector('.minigame-actions').prepend(toggle);
- const hide=()=>{if(document.hidden)cancelRetry();};
+ const suspend=()=>{clearTimeout(timer);};
+ const resume=()=>{if(pending){pending.at=performance.now();arm();}};
+ const hide=()=>{if(document.hidden)suspend();else resume();};
  document.addEventListener('visibilitychange',hide);
- const suspend=()=>cancelRetry();
+ window.addEventListener('focus',resume);
  window.addEventListener('blur',suspend);
  dialog.addEventListener('close',()=>{
-  document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',suspend);
+  document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',suspend);window.removeEventListener('focus',resume);
   cancelRetry();clearTimeout(skullTimer);
  },{once:true});
  const panel=document.createElement('div');
@@ -48,7 +54,7 @@ export function mountArcadeResult(viewport){
  viewport.append(intro);
  let stop,attempt=0,actions,placeholder;
  function restoreActions(){
-  if(placeholder){placeholder.replaceWith(actions);actions.classList.remove('arcade-result-actions');placeholder=null;}
+  if(placeholder){actions.hidden=false;placeholder.replaceWith(actions);actions.classList.remove('arcade-result-actions');placeholder=null;}
  }
 
  return {
@@ -72,7 +78,7 @@ export function mountArcadeResult(viewport){
   controls(group){
    if(placeholder)return;
    intro.hidden=true;actions=group;placeholder=document.createComment('end-of-run controls');
-   actions.replaceWith(placeholder);actions.classList.add('arcade-result-actions');viewport.append(actions);
+   actions.replaceWith(placeholder);actions.classList.add('arcade-result-actions');viewport.append(actions);syncActions();
    // A Space release from the last jump must land on the playfield, never on Replay.
    viewport.querySelector('canvas[tabindex]')?.focus({preventScroll:true});
   },

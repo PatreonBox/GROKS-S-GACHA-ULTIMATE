@@ -242,11 +242,11 @@
  .console-heading .move-library-button{padding:3px 6px}
 }
 
-/* The lit mesh deck, card portraits and attacks share a depth buffer. */
+/* The board follows the same camera orientation as the attack overlay. */
 .arena-world{transform:scale(var(--look-scale,1)) rotateX(var(--look-x)) rotateY(var(--look-y))}
 .arena-gpu{position:absolute;inset:0;display:block;width:100%;height:100%;z-index:0;pointer-events:none}
 .has-gpu-arena .arena-world{z-index:1}
-.has-gpu-arena :is(.arena-deck,.arena-socket,.card-edge){visibility:hidden}
+.has-gpu-arena .arena-socket{visibility:hidden}
 
 .drill-stage canvas.drill-world-gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .drill-stage canvas.drill-world-gl[hidden]{display:none}
@@ -606,3 +606,41 @@
  transform:rotateY(180deg) translateZ(var(--stock-half));border:0;border-radius:var(--stock-corner);backface-visibility:hidden;
 }
 .arena-card-body.card-stock .full-card{transform:translateZ(var(--stock-half))}
+
+/* The supplied purple panel uses nine-slicing so the bevel stays sharp at every board size. */
+.live-arena{--arena-plate:url('/interface-art/arena-purple.png');--turn-plate:url('/assets/ui/buttons/plate-violet.webp')}
+.live-arena .arena-board .arena-world>.arena-deck{
+ visibility:visible;inset:-9px -8px -12px;border:11px solid transparent;border-image:var(--arena-plate) 29 fill / 11px stretch;
+ transform:translateZ(-22px);background:none;box-shadow:none;opacity:.7;pointer-events:none;
+}
+.live-arena .arena-effects-host{position:absolute;inset:0;z-index:2;pointer-events:none}
+.live-arena .arena-effects-host[hidden]{display:none}
+.live-arena .arena-socket{box-shadow:none;background:none;border:0}
+.live-arena .arena-world .versus::before,.live-arena .arena-world .versus::after{display:none}
+.live-arena .arena-world .versus>span{
+ background:none;box-shadow:none;border:6px solid transparent;border-image:var(--turn-plate) 26 fill / 6px stretch;
+ color:white;font-family:var(--gd-print-font);font-weight:normal;line-height:1;padding:0 8px;
+ text-shadow:1px 1px 1px #180d26,-1px -1px 1px #180d26;
+}
+.live-arena :is(.mast-title h1,.battle-side h3>span,.intent-copy strong,.intent-copy small,.console-heading h2,
+ .combat-badge,.intent-answer b,.move-key b,.console-move>strong,.arena-actions button,.orders-head h2),
+.drill-modal .drill-rail>div>span,.drill-choice>b,.drill-choice small{
+ font-family:var(--gd-print-font);font-weight:normal;letter-spacing:.015em;
+}
+.live-arena :is(.live-intent,.live-console,.arena-closed){background:none;border:8px solid transparent;
+ border-image:var(--arena-plate) 27 fill / 8px stretch;box-shadow:none;color:#fff;}
+.live-arena .live-intent{border-width:4px;border-image-width:4px;padding:2px 7px;gap:8px}
+.live-arena .live-intent .intent-glyph{background:none;box-shadow:none;border:0;border-radius:0;width:26px;height:26px;flex:none}
+.live-arena .live-intent .intent-glyph img{width:100%;height:100%;object-fit:contain}
+.live-arena .combat-badge{background:#3e205b;border-color:#b99acd;color:#fff5cf}
+.live-arena .battle-side h3>span{color:#fff;text-shadow:1px 1px 2px #281138}
+.live-arena .battle-side[data-team=allies] h3>span{color:#bbff8f}
+.live-arena .console-move{border:5px solid transparent;border-image:url('/assets/ui/buttons/wide-blue.webp') 28 fill / 5px stretch;background:none;color:#fff}
+.live-arena .console-move:disabled{border-image-source:url('/assets/ui/buttons/wide-gray.webp')}
+.live-arena .console-move small,.live-arena .console-move .move-math{color:#fff;text-shadow:0 1px 2px #14233c}
+
+.live-arena .console-move>.move-key b{color:#fff4cd;text-shadow:0 1px 2px #202842,1px 0 1px #202842}
+.live-arena .console-move>strong{color:white;text-shadow:0 1px 2px #15223a,1px 0 1px #15223a,-1px 0 1px #15223a}
+@media(min-width:651px) and (min-height:580px){
+ .live-arena .console-move>strong{font-size:clamp(16px,2.4dvh,21px);white-space:normal;overflow-wrap:anywhere}
+}

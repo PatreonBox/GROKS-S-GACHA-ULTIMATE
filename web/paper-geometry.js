@@ -150,9 +150,9 @@ export function tearPieces(pieces,{x,y,angle,curve=0},count){
  const centers=split.map(center);
  const sign=(centers[0][0]-centers[1][0])*nx+(centers[0][1]-centers[1][1])*ny>=0?1:-1;
  const children=split.map((part,i)=>{
-  const share=1-area(part)/total,kick=(i?-sign:sign)*(.9+3.3*share);
+  const share=1-area(part)/total,kick=(i?-sign:sign)*(1.65+5.2*share);
   return {poly:part,dx:round(clamp(piece.dx+nx*kick,-14,14)),dy:round(clamp(piece.dy+ny*kick,-17,17)),
-   turn:round(clamp(piece.turn+kick*(.4+.6*share),-14,14))};
+   turn:round(clamp(piece.turn+kick*(.60+.82*share),-14,14))};
  });
  const next=[...pieces.slice(0,index),...children,...pieces.slice(index+1)];
  // Shavings smaller than the 24 largest pieces fall away. The remaining paper can still be torn again.
@@ -203,28 +203,31 @@ function creaseFaces(poly,line){
  }
  return [[clean(still),false],[clean(moving),true]].filter(([points])=>points.length>=3&&area(points)>.05);
 }
-export function foldedSurfaces(piece,folds,inside){
+export function preparePaperFolds(piece,folds,inside){
  let faces=[{poly:piece.poly,map:flatMap,fold:null}];
  const creases=[];
- for(const fold of folds){
+ function apply(fold,save){
   if(fold.region){
    inside??=insidePoint(piece.poly);
-   if(!contains(fold.region,inside.x,inside.y))continue;
+   if(!contains(fold.region,inside.x,inside.y))return faces;
   }
   const line=foldLine(fold);
   let gripMap=flatMap;
   for(const prior of creases)if(distanceToLine(fold.x,fold.y,prior.line)>0)gripMap=addMap(gripMap,prior.shift);
-  const shift=creaseShift(fold,line,gripMap);creases.push({line,shift});
+  const shift=creaseShift(fold,line,gripMap);
+  if(save)creases.push({line,shift});
   const next=[];
   for(const face of faces){
    for(const [poly,moving] of creaseFaces(face.poly,line)){
-    next.push({poly,map:moving?addMap(face.map,shift):face.map,fold:moving?fold:face.fold});
+    next.push(!moving&&poly===face.poly?face:{poly,map:moving?addMap(face.map,shift):face.map,fold:moving?fold:face.fold});
    }
   }
-  faces=next;
+  return next;
  }
- return faces;
+ for(const fold of folds)faces=apply(fold,true);
+ return {faces,flex:fold=>apply(fold,false)};
 }
+export function foldedSurfaces(piece,folds,inside){return preparePaperFolds(piece,folds,inside).faces;}
 // A normalized crease map becomes a CSS 3D transform at the zoom-independent size of the physical print.
 export function facetMatrix(map,width){
  const u=map.slice(0,3),v=map.slice(3,6),normal=unit(cross(u,v)),offset=map.slice(6).map(n=>n*width/100);

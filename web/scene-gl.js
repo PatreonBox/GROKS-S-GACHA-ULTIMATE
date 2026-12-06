@@ -202,7 +202,7 @@ function webGLRendererFor(canvas){
  const perspective=gl.getUniformLocation(program,'perspective'),hasPhoto=gl.getUniformLocation(program,'hasPhoto');
  gl.uniform1i(gl.getUniformLocation(program,'photo'),0);
  const caches=new WeakMap(),buffers=new Set(),textures=new Map(),invalid=new Set();
- const pictureBuffer=gl.createBuffer(),quad=new Float32Array(6*stride);
+ const pictureBuffer=gl.createBuffer(),pictureBatch=createStream();
  const white=gl.createTexture();
  gl.bindTexture(gl.TEXTURE_2D,white);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
@@ -245,14 +245,22 @@ function webGLRendererFor(canvas){
   if(cached.revision!==mesh.revision){gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);cached.revision=mesh.revision}
   gl.drawArrays(gl.TRIANGLES,0,data.length/stride);
  }
- function textureFace(item){
-  const {projection,points,color,uv}=item;
-  const ids=points.length===3?[0,1,2]:[0,1,2,0,2,3];
-  for(let i=0;i<ids.length;i++){
-   const at=i*stride,k=ids[i];quad.set(points[k],at);quad.set(color,at+3);quad.set(uv[k],at+7);
+ // Repeated copies of one textured hazard share an upload and draw call, preserving face order.
+ const triangle=[0,1,2],quad=[0,1,2,0,2,3];
+ function textureFaces(meshes,opaque){
+  let texture=null;
+  function flush(){
+   if(!texture)return;
+   const data=pictureBatch.data;
+   gl.bindTexture(gl.TEXTURE_2D,texture);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+   gl.drawArrays(gl.TRIANGLES,0,data.length/stride);pictureBatch.clear();
   }
-  gl.bindTexture(gl.TEXTURE_2D,projection);
-  gl.bufferData(gl.ARRAY_BUFFER,quad,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,ids.length);
+  for(const mesh of meshes)for(const {projection,points,color,uv} of mesh.pictures){
+   if((color[3]>=.995)!==opaque)continue;
+   if(texture!==projection){flush();texture=projection;}
+   for(const i of points.length===3?triangle:quad)pictureBatch.vertex(points[i],color,uv[i][0],uv[i][1]);
+  }
+  flush();
  }
  function render(matrix,meshes,clear=[0,0,0,0],floor,actor){
   if(disposed||gl.isContextLost())return false;
@@ -276,11 +284,11 @@ function webGLRendererFor(canvas){
    gl.uniformMatrix4fv(perspective,false,matrix);
   }
   gl.uniform1i(hasPhoto,1);bind(pictureBuffer);
-  for(const mesh of meshes)for(const item of mesh.pictures)if(item.color[3]>=.995)textureFace(item);
+  textureFaces(meshes,true);
   gl.depthMask(false);gl.uniform1i(hasPhoto,0);
   for(const mesh of meshes)geometryStream(mesh,'translucent');
   gl.uniform1i(hasPhoto,1);bind(pictureBuffer);
-  for(const mesh of meshes)for(const item of mesh.pictures)if(item.color[3]<.995)textureFace(item);
+  textureFaces(meshes,false);
   gl.depthMask(true);
   return true;
  }

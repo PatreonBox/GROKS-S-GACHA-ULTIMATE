@@ -13,7 +13,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const avatar=row=>'<span class="rank-avatar">'+(row.avatar?'<img src="'+esc(row.avatar)+'" alt="" loading="lazy">':'')+'<b aria-hidden="true">'+esc(row.alias.slice(0,1).toUpperCase())+'</b></span>';
 const power=row=>'<strong title="'+full(row.power)+' power">'+compactStat(row.power)+'</strong>';
 const placeMarker=row=>'<span class="rank-marker">'+trophyIcon(leaderboardTrophy(row.place,row.population))+
- '<span class="rank-number">#'+full(row.place)+'</span></span>';
+ '<span class="rank-number">#'+compactStat(row.place)+'</span></span>';
 const player=row=>esc(row.alias)+(row.mine?' <small class="rank-you">You</small>':'');
 const entry=row=>' type="button" data-ranked-profile="'+esc(row.id)+'" aria-haspopup="dialog" aria-label="View '+esc(row.alias)+'’s profile"';
 const emptyRanks='<p class="rank-empty">Player rankings will appear here as players start collecting cards.</p>';
@@ -92,7 +92,7 @@ export function playerBoard(spotlight,standings,localCover){
   const tabs=[['stats','Stats'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
    ...(showcases.bestCard?[['best-card','Card Showcase']]:[])];
   const elo=stats.arena?.elo||0,rank=arenaRank(elo);
-  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+profileAmount(elo)+' Elo'],['Level',full(stats.level)],['Rep',profileAmount(stats.rep)+' pts'+(stats.repPlace?' · #'+full(stats.repPlace):'')],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
+  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+profileAmount(elo)+' Elo'],['Level',full(stats.level)],['Rep',profileAmount(stats.rep)+' pts'+(stats.repPlace?' · #'+compactStat(stats.repPlace):'')],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
    ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',profileAmount(stats.coins)],['Gems',profileAmount(stats.gems)]];
   profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+esc(row.alias)+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+

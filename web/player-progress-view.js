@@ -2,7 +2,6 @@ import {setGdText} from './gd-text.js';
 import {compactStat} from './display-numbers.js';
 import {playerProgress,playerXpAtLevel} from './player-progression.js';
 
-const format=new Intl.NumberFormat('en-US');
 let inline,toast,sound,target,motion,firstLevel,revision=-1,received=0;
 let noticeTimer=0,toastTimer=0;
 const fadeMs=360;
@@ -66,7 +65,7 @@ function draw(view,value){
  view.track.toggleAttribute('data-xp-full',ratio===1);
  if(view.last?.level!==level)setGdText(view.level,'Level '+level);
  if(view===inline&&(view.last?.xp!==xp||view.last?.level!==level)){
-  const label=format.format(xp)+' / '+format.format(goal)+' XP to Level '+(level+1);
+  const label=compactStat(xp)+' / '+compactStat(goal)+' XP to Level '+(level+1);
   view.track.setAttribute('aria-valuemax',goal);
   view.track.setAttribute('aria-valuenow',xp);
   view.track.setAttribute('aria-valuetext',label);

@@ -20,7 +20,6 @@ import {playerProgress} from './player-progression.js';
 
 const fixed=armyFrame;
 const deploymentCountdown=2.65;
-const exact=new Intl.NumberFormat('en-US');
 const benchmarkLabel='Unranked · Top Extreme encounter strength';
 const resultText={won:'Victory',lost:'Army defeated',draw:'Draw',retreated:'Army withdrew'};
 const currencies={coins:'coin',gems:'gem'};
@@ -119,8 +118,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(command.dataset.stamp===stamp)return;
   command.dataset.stamp=stamp;
   const controls={
-   ready:action('start',ico('battle')+' Start battle',true),
-   wait:poolError||collectionError?action('retry',ico('retry')+' Retry loading'):'<button type="button" class="bt-primary" disabled>'+ico('battle')+' Start battle</button>',
+   ready:action('start',ico('battle')+' '+gdText('Start battle'),true),
+   wait:poolError||collectionError?action('retry',ico('retry')+' Retry loading'):'<button type="button" class="bt-primary" disabled>'+ico('battle')+' '+gdText('Start battle')+'</button>',
    starting:'<span role="status">Starting battle…</span>',
    restoring:'<span role="status">Restoring battle…</span>',
    'restore-error':action('restore',ico('retry')+' Retry restoring battle',true),
@@ -331,9 +330,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(entry.lastHp===unit.hp&&entry.lastShield===unit.shield)continue;
    entry.lastHp=unit.hp;entry.lastShield=unit.shield;
    entry.hp.textContent=stat(unit.hp);
-   const health=exact.format(unit.hp)+' / '+exact.format(unit.maxHp)+' HP';
+   const health=stat(unit.hp)+' / '+stat(unit.maxHp)+' HP';
    entry.stat.title=health;
-   entry.detail.textContent=health+' · '+exact.format(unit.attack)+' ATK'+(unit.shield?' · '+exact.format(unit.shield)+' shield':'');
+   entry.detail.textContent=health+' · '+stat(unit.attack)+' ATK'+(unit.shield?' · '+stat(unit.shield)+' shield':'');
    entry.state.textContent=unit.hp?(unit.shield?'Shield '+stat(unit.shield):''):'KO';
    row.classList.toggle('is-ko',!unit.hp);
    row.style.setProperty('--hp',unit.hp/unit.maxHp);
@@ -549,7 +548,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    box.dataset.stamp=stamp;
    box.dataset.side=unit.side;
    box.innerHTML='<strong>'+enc(unit.name)+'</strong><small>'+unit.role+' · '+unit.style+' · Lv. '+unit.level+
-    (unit.rank?' · #'+unit.rank.toLocaleString('en-US'):'')+(unit.captain?' · Captain':'')+
+    (unit.rank?' · #'+stat(unit.rank):'')+(unit.captain?' · Captain':'')+
     '</small><span>'+cardStat('hp',unit.hp,{maxHp:unit.maxHp})+'<b>'+cardStat('attack',unit.attack)+'</b></span>'+
     '<small>'+enc(unit.kit.signatureName)+'</small>'+(unit.benchmark?'<small class="army-benchmark">'+benchmarkLabel+'</small>':'');
   }

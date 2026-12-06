@@ -198,9 +198,9 @@ export function trainingCapacity(card){
  return drillCaps[difficulty]??legacyDrillCap;
 }
 export const drillTypes={
- spike:{name:'Spike Forge',reward:'spike',unit:'spikes',color:'#ffb176',icon:drillSprites.spike,goal:'Charge the hammer and smash each spike wall as it enters range.'},
- saw:{name:'Saw Slalom',reward:'saw',unit:'saws',color:'#77dffd',icon:drillSprites.saw,goal:'Steer through the gates as speed climbs and the openings tighten.'},
- endurance:{name:'Portal Endurance',reward:'endurance',unit:'seconds',color:'#c2a4ff',icon:drillSprites.portals[2],goal:'Switch lanes and thread the open portals as the track speeds up.'}
+ spike:{name:'Spike Timings',reward:'spike',unit:'spikes',color:'#ffb176',icon:drillSprites.spike,goal:'Charge the hammer and smash each spike wall as it enters range.'},
+ saw:{name:'Saw Weave',reward:'saw',unit:'saws',color:'#77dffd',icon:drillSprites.saw,goal:'Steer through the gates as speed climbs and the openings tighten.'},
+ endurance:{name:'Portal of Confusion',reward:'endurance',unit:'seconds',color:'#c2a4ff',icon:drillSprites.portals[2],goal:'Switch lanes and thread the open portals as the track speeds up.'}
 };
 export function trainingOf(record,capacity=legacyDrillCap){
  const legacy=record?.drillsVersion!==1,oldExtreme=legacy&&capacity>=50;

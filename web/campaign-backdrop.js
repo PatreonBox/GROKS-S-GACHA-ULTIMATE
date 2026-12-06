@@ -16,7 +16,7 @@ const clipsByCaptain=new Map([
  [4259126,'scarlet-surge'],
  [12057578,'unity']
 ]);
-const volume=.36;
+const volume=1;
 
 function footageFor(stage){
  const clip=clipsByCaptain.get(stage?.team.at(-1));
@@ -32,10 +32,15 @@ export function createCampaignBackdrop({sound,coverSource}){
   clip.button.hidden=!clip.failed&&(!clip.blocked||!sound.enabled);
  }
 
+ function mixAudio(clip){
+  if(!clip.mix&&sound.enabled)clip.mix=sound.connectMusicElement?.(clip.video);
+  clip.video.volume=clip.mix?1:musicVolume(volume);
+  clip.video.muted=!sound.enabled||clip.blocked||!musicVolume(volume);
+ }
  function play(clip){
   if(!clip||clip.released||document.hidden||clip.failed)return;
   const {video}=clip;
-  video.muted=!sound.enabled||clip.blocked;
+  mixAudio(clip);
   if(!video.paused||clip.pending)return;
   clip.pending=true;
   const attempt=++clip.attempt;
@@ -71,7 +76,7 @@ export function createCampaignBackdrop({sound,coverSource}){
   video.setAttribute('aria-hidden','true');
   video.volume=musicVolume(volume);
   const clip={video,src,unwatchMusic:watchGameMusic(video),blocked:false,failed:false,pending:false,released:false,attempt:0};
-  video.addEventListener('playing',()=>clip.layer?.classList.add('footage-ready'));
+  video.addEventListener('playing',()=>{if(!clip.released){mixAudio(clip);clip.layer?.classList.add('footage-ready');}});
   video.addEventListener('error',()=>{
    if(clip.released)return;
    clip.failed=true;
@@ -86,7 +91,7 @@ export function createCampaignBackdrop({sound,coverSource}){
   if(!clip)return;
   clip.released=true;
   clip.unwatchMusic();
-  pause(clip);
+  pause(clip);clip.mix?.disconnect();
   clip.video.removeAttribute('src');
   clip.video.load();
  }
@@ -171,7 +176,7 @@ export function createCampaignBackdrop({sound,coverSource}){
    pause(clip);
    clip.blocked=false;
   }
-  clip.video.muted=!sound.enabled||clip.blocked;
+  mixAudio(clip);
   updateButton(clip);
   play(clip);
  }
@@ -183,7 +188,7 @@ export function createCampaignBackdrop({sound,coverSource}){
    cancelPreparation();
   }else play(clip);
  }
- onAudioLevels(()=>{if(scene?.clip)scene.clip.video.volume=musicVolume(volume);if(prepared)prepared.video.volume=musicVolume(volume);});
+ onAudioLevels(()=>{if(scene?.clip)mixAudio(scene.clip);if(prepared)prepared.video.volume=musicVolume(volume);});
  document.addEventListener('gdlb-game-sound',syncAudio);
  document.addEventListener('visibilitychange',syncVisibility);
  window.addEventListener('pagehide',()=>{

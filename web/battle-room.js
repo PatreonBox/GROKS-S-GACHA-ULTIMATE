@@ -194,14 +194,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
    const best=wallet.drillBest?.[c.id]?.[id]||0;
    const gain='+'+unit+(points?' · +'+stat(points)+(id==='endurance'?' HP':' ATK'):'');
-   return '<article class="drill-choice" style="--drill:'+drill.color+'"><img class="drill-symbol" src="'+drill.icon+'" alt=""><small>'+t[id]+' / '+cap+' upgrades'+(best?' · Best '+fmt(best):'')+'</small><h3>'+drill.name+'</h3><p>'+drill.goal+'</p><b>'+(maxed?'Drill mastered':gain)+'</b><button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Train '+(id==='endurance'?'durability':drill.reward+'s'))+newBadge(drillGuideId(id))+'</button></article>';
+   return '<article class="drill-choice" style="--drill:'+drill.color+'"><img class="drill-symbol" src="'+drill.icon+'" alt=""><small>'+t[id]+' / '+cap+' upgrades'+(best?' · Best '+fmt(best):'')+'</small><h3>'+gdText(drill.name)+'</h3><p>'+drill.goal+'</p><b>'+(maxed?'Drill mastered':gain)+'</b><button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Train '+(id==='endurance'?'durability':drill.reward+'s'))+newBadge(drillGuideId(id))+'</button></article>';
   }).join('');
   return '<section class="training-panel"><div class="training-hero">'+playableCard(c,coverSource,{stats:s,classes:'training-print'})+
    '<div><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+enc(c.row[6])+(s.stage?' · '+s.stage:'')+
    '</span><h2>'+enc(c.row[1])+'</h2><p>'+enc(kit.signatureName)+'</p><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+cap+' levels per drill</b></div><small>'+trainingLabel(t)+'</small></div>'+controls+
    '</div><div data-card-growth></div></section><div class="drill-library">'+drills+
-   '</div><p class="training-note">Each clear earns '+drillCardXpPerClear+' card XP. Every two clears earn one upgrade up to your card’s drill cap. Copies share training.</p>';
+   '</div><p class="training-note">Each clear earns '+drillCardXpPerClear+' card XP. Every two clears earn one upgrade up to your card’s drill cap. Each copy keeps its own training.</p>';
  }
  function drillsGame(kind){
   const card=byId(trainee);if(!card||trainingGame?.open)return;
@@ -210,9 +210,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    onFinish:async(token,proof)=>{
     const result=await finishDrill(token,proof);applyWallet(result.wallet);
     const old=statsFor(card.row,{...result.progress,[kind]:result.progress[kind]-result.gained}),next=statsFor(card.row,result.progress);
-    const growth=[result.growth.xp?'+'+result.growth.xp+' card XP':'',
+    const growth=[result.growth.xp?'+'+fmt(result.growth.xp)+' card XP':'',
      result.growth.after>result.growth.before?'Card Level '+result.growth.after:'',
-     result.playerXpEarned?'+'+result.playerXpEarned+' player XP':''].filter(Boolean).join(' · ');
+     result.playerXpEarned?'+'+fmt(result.playerXpEarned)+' player XP':''].filter(Boolean).join(' · ');
     if(!result.gained)return [result.newBest?'New personal best':'',growth].filter(Boolean).join(' · ')||'No upgrade this run';
     const delta=kind==='endurance'?'+'+(result.gained*.1).toFixed(1)+'s durability · +'+stat(next.maxHp-old.maxHp)+' HP':'+'+result.gained+' '+(kind==='spike'?'spike':'saw')+(result.gained===1?'':'s')+' · +'+stat(next.attack-old.attack)+' ATK';
     const gains=delta+(growth?' · '+growth:'');feedback=card.row[1]+' gained '+gains;return gains;

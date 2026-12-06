@@ -1,4 +1,4 @@
-import {compactStat} from './display-numbers.js';
+import {compactStat,combatLogText} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {arenaDeck,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
@@ -116,10 +116,10 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
   '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+(playing?' pvp-resolving':'')+
   (pending==='move'?' pvp-sending':'')+'"'+(reconnecting?' data-pvp-offline':'')+'>'+
-  '<span class="intent-glyph">'+ico(finished?'crown':viewerTurn?'battle':'aim')+'</span><div class="intent-copy">'+
+  '<span class="intent-glyph">'+ico(finished?'crown':viewerTurn?'battle':'pvp')+'</span><div class="intent-copy">'+
   '<small>'+ (finished?'MATCH RESULT':viewerTurn?'YOUR MOVE':'RIVAL MOVE')+'</small><strong>'+
   enc(title)+'</strong>'+
-  '<span data-cast>'+enc(playing?.name||match.log.at(-1)||'')+'</span></div><div class="intent-answer">'+
+  '<span data-cast>'+enc(playing?.name||combatLogText(match.log.at(-1)||''))+'</span></div><div class="intent-answer">'+
   clock+'</div></div>'+
   '<div class="arena-board"><div class="battlefield live-field" style="--arena:#79cbdc"><div class="battle-lanes arena-view">'+
   '<div class="arena-world">'+arenaDeck+side(away,true)+'<div class="versus"><span>TURN '+Math.max(1,turns+(finished?0:1))+
@@ -239,7 +239,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    const announcement=message||dialog.querySelector('.pvp-turn strong').textContent;
    if(announcer.textContent!==announcement)announcer.textContent=announcement;
   log.querySelector('.orders-body').innerHTML=match.log.length?'<ol class="turn-history" start="'+Math.max(1,match.turns-match.log.length+1)+'">'+
-   match.log.map(line=>'<li>'+enc(line)+'</li>').join('')+'</ol>':'<p>The first turn is underway.</p>';
+   match.log.map(line=>'<li>'+enc(combatLogText(line))+'</li>').join('')+'</ol>':'<p>The first turn is underway.</p>';
   retreat.querySelector('p').textContent=match.friendly?'Retreat ends this friendly card battle. Both ranks stay unchanged.':'Retreat counts as a loss and ends the match for both players.';
   retreat.querySelector('[data-pvp=forfeit]').disabled=Boolean(pending);
   if(confirm&&!retreat.open&&match.winner===null)retreat.showModal();

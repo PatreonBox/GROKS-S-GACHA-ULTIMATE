@@ -599,7 +599,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const condition=paper?.condition||0,damage=paperScars(paper);
   const flags=(condition?'<span class="print-wear">'+conditionNames[condition]+'</span>':'')+cardQuantity(copies,'card-copies')+
    (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
-   (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">♫</span>':'');
+   (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">'+ico('musicNote')+'</span>':'');
   const adjusted=drawChance?.rollPercent??drawChance?.percent;
   const oddsValue=Number.isFinite(adjusted)?formatDrawOdds(adjusted):'';
   const baseValue=Number.isFinite(drawChance?.basePercent)?formatDrawOdds(drawChance.basePercent):'';
@@ -637,7 +637,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      applyWallet(data.wallet);
      cards=cards.map(c=>c.id===args.id?data.result.card:c).filter(c=>c.copies>0);
      if(view==='collection')binder(args.id);
-     if(action==='card.sellRipped')announce('Ripped copy sold for '+exactAmount(data.result.paid/1000)+' pts.');
+     if(action==='card.sellRipped')announce('Ripped copy sold for '+compactStat(data.result.paid/1000)+' pts.');
      return data;
     },
     onDetails:(c,key)=>openLevel(c.row,{serials:c.serials,serial:editionOf(key),owned:{playerLevel,training:wallet.training?.[c.id]}})

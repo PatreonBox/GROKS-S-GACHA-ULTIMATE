@@ -27,7 +27,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   return '<div class="pvp-standing">'+trophyIcon(rank)+'<div><strong>'+rank.name+'</strong><span>'+number(stats.elo)+' Elo</span></div>'+
    '<button type="button" class="outline pvp-rank-info" data-pvp="ranks" aria-haspopup="dialog" aria-label="Ranks and Elo">'+ico('info')+'<span>Ranks</span></button></div>'+
    '<progress class="pvp-rating-bar" max="'+(end-rank.start)+'" value="'+(stats.elo-rank.start)+'" aria-label="Arena rank progress"></progress>'+
-   '<div class="pvp-rank-caption"><span>'+stats.wins+' wins · '+stats.losses+' losses</span><span>'+number(end)+' · '+(next?.name||'Maximum Elo')+'</span></div>';
+   '<div class="pvp-rank-caption"><span>'+number(stats.wins)+' wins · '+number(stats.losses)+' losses</span><span>'+number(end)+' · '+(next?.name||'Maximum Elo')+'</span></div>';
  }
  function lobby(){
   const queued=data.status==='queued',s=data.stats,placing=s.placements<placementCount;

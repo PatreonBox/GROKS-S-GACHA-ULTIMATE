@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {housePlan,kingdomStats,maxTowerLevel} from './kingdom-rules.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {maxPlayerLevel,playerProgress} from './player-progression.js';
@@ -93,7 +94,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   const levels=plot.houses.map(house=>housePlan(house,now).level);
   const values={tower:plot.tower.level,lots:plot.houseLots+' / '+plot.tower.limit,
    houses:levels.length?[...new Set(levels)].sort().map(level=>'Lv. '+level+' ×'+levels.filter(value=>value===level).length).join(' · '):'0 houses',
-   mana:format.format(plot.mana),stars:format.format(plot.stars)+' / 5'};
+   mana:compactStat(plot.mana,format),stars:format.format(plot.stars)+' / 5'};
   for(const entry of kingdomStatsFields)entry.textContent=values[entry.dataset.adminKingdom];
   const level=playerProgress(currentWallet.playerXp).level;
   const coins=roundCoins(currentWallet.coins+mineEarnings(currentWallet,now).coins);
@@ -113,7 +114,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   for(const entry of panel.querySelectorAll('[data-admin-balance]')){
    const field=entry.dataset.adminBalance;
    const value=field==='level'?playerProgress(wallet.playerXp).level:wallet[field]||0;
-   entry.textContent=format.format(value);
+   entry.textContent=compactStat(value,format);entry.title=format.format(value);
   }
   myLuck.show(wallet);
   paintKingdom();
@@ -136,8 +137,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   selected=player;target.hidden=!player;closeBanForm();
   if(!player)return;
   target.querySelector('[data-admin-target-name]').textContent=player.name+(player.username?' · @'+player.username:'');
-  target.querySelector('[data-admin-target-meta]').textContent='Level '+format.format(player.level)+' · '+formatCoins(player.coins)+
-   ' coins · '+format.format(player.demonKeys)+' Demon Keys';
+  target.querySelector('[data-admin-target-meta]').textContent='Level '+compactStat(player.level,format)+' · '+formatCoins(player.coins)+
+   ' coins · '+compactStat(player.demonKeys,format)+' Demon Keys';
   const banned=isBanned(player);
   banState.dataset.active=String(banned);
   banState.textContent=banned?(player.bannedUntil?'Banned until '+date.format(player.bannedUntil):'Permanently banned'):'No active ban';
@@ -179,7 +180,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    showStatus(operation==='ban'?player.name+(player.bannedUntil?' is banned until '+date.format(player.bannedUntil):' is permanently banned')+'.':
     operation==='unban'?player.name+' was unbanned.':
     operation==='luck'?(parameters.amount===null?'Restored earned Luck for '+player.name+'.':player.name+' now uses '+percent(parameters.amount)+' Gacha Luck.'):
-    operation==='demonKeys'?'Added '+format.format(parameters.amount)+' Demon '+(parameters.amount===1?'Key':'Keys')+' to '+player.name+'.':
+    operation==='demonKeys'?'Added '+compactStat(parameters.amount,format)+' Demon '+(parameters.amount===1?'Key':'Keys')+' to '+player.name+'.':
     'Changes saved for '+player.name+'.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
@@ -279,7 +280,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   arenaStats=stats;
   const rank=arenaRank(stats.elo);
   panel.querySelector('[data-admin-arena="rank"]').textContent=rank.name;
-  panel.querySelector('[data-admin-arena="elo"]').textContent=format.format(stats.elo);
+  panel.querySelector('[data-admin-arena="elo"]').textContent=compactStat(stats.elo,format);
   rankInput.value=rank.start;
   eloInput.value=stats.elo;
  }
@@ -416,7 +417,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   try{
    change=await arena(nextElo);
    showArenaStats(change.stats);
-   showStatus(arenaRank(change.stats.elo).name+' · '+format.format(change.stats.elo)+' Elo saved.');
+   showStatus(arenaRank(change.stats.elo).name+' · '+compactStat(change.stats.elo,format)+' Elo saved.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
   if(change&&panel.open){

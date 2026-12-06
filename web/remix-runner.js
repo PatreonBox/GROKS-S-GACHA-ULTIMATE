@@ -179,7 +179,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  function finish(won,key=null){
   const died=!won&&phase!=='paused';
-  music?.pause();keyFinale?.close();keyFinale=null;
+  if(!(won&&musicTrack==='future-funk'&&!endless))music?.pause();
+  keyFinale?.close();keyFinale=null;
   phase=won?'won':'lost';pad.hidden=true;resetInput();buttons.replaceChildren();
   if(won){clearAt=performance.now();resultPanel.clear();}
   if(died){
@@ -240,7 +241,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   // its last known button state in one paint.
   const elapsed=frameTime>.075?1/30:frameTime;
   last=now;
-  if(course.musicSync&&frameTime>elapsed)music?.start({seek:s.time+carry+elapsed});
+  if(course.musicSync&&frameTime>elapsed)music?.align(songTime()+carry+elapsed);
   if(launch){
    launch=Math.max(0,launch-elapsed);
    if(!launch){
@@ -289,10 +290,14 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(progress!==lastPercent){setGdText(readout,progress);lastPercent=progress}
   frame=requestAnimationFrame(tick);
  }
+ // The last orb lands on the recording's ending. Finale practice starts at that same musical position.
+ function songTime(){
+  return s.time+(course.finale&&musicTrack==='future-funk'?23.5+(practice?course.finale/course.speed:0):0);
+ }
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
   phase='running';pad.hidden=false;buttons.replaceChildren();message.textContent=(launch?'Get ready. ':'')+instruction+orbHint;action('Pause',pause);
-  if(course.musicSync)music?.start({seek:s.time});else music?.start();
+  if(course.musicSync)music?.start({seek:songTime()});else music?.start();
   canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
   if(document.hidden)pause();
  }

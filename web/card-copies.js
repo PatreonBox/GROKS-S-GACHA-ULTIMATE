@@ -74,6 +74,13 @@ export function flexStrength(card,w,key){
 }
 // One uninterrupted pull must overcome the stiffness of this particular print.
 export const tearThreshold=strength=>Math.round(100-33/strength);
+// Drag distances are measured in card widths, independently of zoom and screen size.
+export function paperPullForce(reach,velocity){
+ const bend=Math.min(100,Math.round(Math.max(0,reach)/.29*100));
+ const snap=Math.min(1,Math.max(0,(velocity-.72)/1.55));
+ const tear=Math.min(100,Math.round(Math.max(0,reach-.16)*(120+125*snap)));
+ return {bend,tear:snap>0?tear:0};
+}
 function writeMark(card,key,mark){
  const marks={...card.prints};
  if(mark&&Object.keys(mark).length)marks[key]=mark;else delete marks[key];
@@ -141,13 +148,13 @@ export function handlePaperGesture(action,card,w,key,args){
   mark.breaks=Math.min(1000000,count);mark.pieces=next;mark.condition=3;
   delete mark.tension;
  }else{
-  if(force<65)return null;
+  if(force<55)return null;
   let region;
   if(mark.condition===3){
    region=fragments(mark).find(piece=>contains(piece.poly,x,y))?.poly;
    if(!region)return null;
   }
-  const stress=Math.max(1,Math.round((force-45)/strength));
+  const stress=Math.max(1,Math.round((force-38)*1.16/strength));
   mark.wear=Math.min(375,(mark.wear||0)+stress);
   mark.flexes=Math.min(1000000,(mark.flexes||0)+1);
   mark.condition=Math.max(mark.condition||0,mark.wear>=210?2:mark.wear>=100?1:0);
@@ -155,7 +162,7 @@ export function handlePaperGesture(action,card,w,key,args){
    const folds=[...(mark.folds||[])],same=folds.findIndex(f=>(!region||f.region&&contains(region,f.x,f.y))&&Math.hypot(x-f.x,y-f.y)<6&&Math.abs(Math.sin((angle-f.angle)*Math.PI/180))<.32);
    const previous=same<0?0:folds.splice(same,1)[0].depth;
    folds.push({...(region?{region}:{}),x:Math.round(x*10)/10,y:Math.round(y*10)/10,angle,side:1,inset:Math.min(21,8+force*.12),
-    depth:Math.round(Math.max(-77,Math.min(77,previous+depth*stress*(mark.condition>=2?1.1:.72))))});
+    depth:Math.round(Math.max(-77,Math.min(77,previous+depth*stress*(mark.condition>=2?1.32:.88))))});
    mark.folds=folds.slice(-12);
   }
  }

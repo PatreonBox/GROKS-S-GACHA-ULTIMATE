@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {statsFor} from './battle-engine.js';
 import {playableCard,cardQuantity} from './card-frame.js';
 import {editionOf,finishOf,leadCopy} from './card-copies.js';
@@ -9,7 +10,7 @@ export function socialInventory({cards,page,total,hasMore}){
  if(!cards.length)return note('No matching cards.');
  const pager=page||hasMore?'<div class="social-paging">'+button('inventory-page','Previous','left','data-by="-1" '+(page?'':'disabled'))+
   '<span>Page '+(page+1)+'</span>'+button('inventory-page','Next','right','data-by="1" '+(hasMore?'':'disabled'))+'</div>':'';
- return '<p class="social-inventory-count">'+Number(total).toLocaleString()+' unique cards</p><div class="social-inventory">'+cards.map(card=>{
+ return '<p class="social-inventory-count">'+compactStat(Number(total))+' unique cards</p><div class="social-inventory">'+cards.map(card=>{
   const key=leadCopy(card);
   const flags=cardQuantity(card.copies);
   const finishes=[card.holoCopies&&card.holoCopies+' Holo',card.antimatterCopies&&card.antimatterCopies+' Antimatter'].filter(Boolean);

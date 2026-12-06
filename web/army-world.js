@@ -285,7 +285,7 @@ export function createArmyWorld(container,coverSource){
  draw.canvas.after(printLayer);
  if(fxDraw){fxDraw.canvas.className=fxCanvas.className;printLayer.after(fxDraw.canvas);}
  const floor=createGeometry(),cards=createGeometry(),effects=createGeometry();
- let mapKey='',projection,viewWidth=0,viewHeight=0,cameraStamp='',rotation;
+ let hadEffects=false,mapKey='',projection,viewWidth=0,viewHeight=0,cameraStamp='',rotation;
  const targets=new Map(),prints=new Map();
  function printFor(unit){
   if(prints.has(unit))return prints.get(unit);
@@ -320,7 +320,7 @@ export function createArmyWorld(container,coverSource){
   const {zoom,x,y}=view,stamp=[key,width,height,zoom,x,y,draw.kind].join('|');
   if(cameraStamp!==stamp){
    viewWidth=width;viewHeight=height;cameraStamp=stamp;
-   const dpr=software?Math.min(.94,680/width):Math.min(1.75,window.devicePixelRatio||1);
+   const dpr=software?Math.min(.94,680/width):Math.min(1.5,window.devicePixelRatio||1,Math.sqrt(1250000/(width*height)));
    const w=width<525?1160:1240,h=w*height/width;
    const pixelsX=Math.round(width*dpr),pixelsY=Math.round(height*dpr);
    for(const canvas of [draw.canvas,fxDraw?.canvas])if(canvas&&(canvas.width!==pixelsX||canvas.height!==pixelsY)){
@@ -365,8 +365,10 @@ export function createArmyWorld(container,coverSource){
   }
   if(!reduced)for(const fx of bursts)burst(effects,fx,time);
   draw.render(projection,fxDraw?[floor,cards]:[floor,cards,effects],undefined,software?floor:null);
-  fxDraw?.render(projection,[effects]);
+  const hasEffects=Boolean(order.length||bursts.length);
+  if(hasEffects||hadEffects)fxDraw?.render(projection,[effects]);
+  hadEffects=hasEffects;
  }
  return {render,prepare,get software(){return draw.kind==='software';},cardAt,locate:unit=>targets.get(unit),project,
-  dispose(){draw.dispose();draw.canvas.remove();fxDraw?.dispose();fxDraw?.canvas.remove();graphicsNotice.remove();printLayer.remove();prints.clear();targets.clear()}};
+  dispose(){draw.dispose(true);draw.canvas.remove();fxDraw?.dispose(true);fxDraw?.canvas.remove();graphicsNotice.remove();printLayer.remove();prints.clear();targets.clear()}};
 }

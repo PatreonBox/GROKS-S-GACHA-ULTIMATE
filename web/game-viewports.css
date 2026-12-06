@@ -186,3 +186,6 @@
  :is(.runner-frame,.drill-stage) .arcade-result-actions{gap:4px}
  :is(.runner-frame,.drill-stage) .arcade-result-actions>button{padding-inline:8px;font-size:clamp(15px,4.5vw,21px)}
 }
+
+.arcade-result-actions[hidden]{display:none!important}
+.runner-track>.gd-ui-icon,.remix-stamp>.gd-ui-icon{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.16em;object-fit:contain}

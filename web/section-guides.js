@@ -100,7 +100,7 @@ export const sectionGuides={
  ]},
  'training-zone':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Feed spare cards','Choose Level up card to feed standard copies. Stronger cards give more XP. Only spare cards keeps one of each by default. Feed all starts with the weakest and stops at the cap. Review any top-15 cards before confirming.'],
-  ['Choose a card and drill','Spike Forge raises attack, Saw Slalom trains saws, and Portal Endurance raises durability.'],
+  ['Choose a card and drill','Spike Timings raises attack, Saw Weave trains saws, and Portal of Confusion raises durability.'],
   ['Beat your best','Clear obstacles to earn XP and upgrades. Use How to Play inside a drill for its controls and timing.']
  ]},
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[

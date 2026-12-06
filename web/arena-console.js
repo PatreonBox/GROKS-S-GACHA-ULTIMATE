@@ -1,3 +1,4 @@
+import {combatLogText} from './display-numbers.js';
 import {enemyIntent,tacticDescription,forecastMove,liveOrb,linkOrbs,liveRiposte,riposteBonus} from './battle-engine.js';
 import {technique,hasOpening,techniquesFor,techniqueStyles,signatureCost,signatureDetail,mirroredSkill,execution} from './card-skills.js';
 import {moveArt,moveArts} from './combat-arts.js';
@@ -67,7 +68,7 @@ export function ordersView(b,actor,target,enc,objectives=[]){
   return '<li><b>'+m.label+' · '+enc(m.name)+'</b><span>'+enc(m.detail)+'</span><small>'+enc(outcome)+'</small></li>';
  }).join('');
  const rules=Object.values(linkOrbs).map(o=>'<li style="--orb:'+o.color+'"><i class="mini-orb"></i><b>'+o.name+'</b> '+o.rule+'.</li>').join('');
- const log=b.log.length?'<ol class="turn-history">'+b.log.map(x=>'<li>'+enc(x)+'</li>').join('')+'</ol>':'<p>No turns played yet.</p>';
+ const log=b.log.length?'<ol class="turn-history">'+b.log.map(x=>'<li>'+enc(combatLogText(x))+'</li>').join('')+'</ol>':'<p>No turns played yet.</p>';
  const passive=b.allies.some(u=>u.hp&&u.id===execution.id)?'<p class="steal-rule"><b>'+execution.name+'</b> '+enc(execution.rule)+'</p>':'';
  const warned=b.enemies.some(u=>u.hp&&u.id===execution.id)?'<p class="steal-rule"><b>Enemy Kill Steal</b> KILLSTEALER executes an ally left below 20% HP.</p>':'';
  const tactics=active?'<section data-orders-panel="tactics" id="ordersTactics" hidden>'+

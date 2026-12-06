@@ -3,6 +3,8 @@ import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico} from './icons.js';
 
 export const remixTracks={
+ 'future-funk':'What’s a Future Funk? · LemKuuja',
+ bike:'BIKE · Tanger',
  tidal:'Tidal Wave soundtrack excerpt',
  limbo:'Isolation · NightHawk22',
  'beep-beep':'Beep Beep · Schtiffles',
@@ -18,7 +20,7 @@ export const remixTracks={
  reverie:'Reverie · EspiDev'
 };
 const newgrounds=id=>'https://www.newgrounds.com/audio/listen/'+id;
-const sourceIds={'nine-circles':533927,'blast-processing':507560,polargeist:523561,'speed-of-light':467339,cataclysm:467339,'beep-beep':715825,'ricochet-love':233860,'golden-haze':557117,carnivores:690265,epilogue:723714,reverie:787986};
+const sourceIds={bike:1191782,'nine-circles':533927,'blast-processing':507560,polargeist:523561,'speed-of-light':467339,cataclysm:467339,'beep-beep':715825,'ricochet-love':233860,'golden-haze':557117,carnivores:690265,epilogue:723714,reverie:787986};
 const originalSoundtracks={
  86084399:['Isolation · NightHawk22','https://nighthawk22.com/music/darkmatter/isolation/'],
  44062068:['What’s a Future Funk? · LemKuuja','https://soundcloud.com/lemkuuja/whats-a-future-funk'],
@@ -27,7 +29,7 @@ const originalSoundtracks={
  13519:['Polargeist · Step',newgrounds(523561)]
 };
 export const griefPoster='/assets/arcade/grief-finish.webp';
-const arcadeTracks={'nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','golden-haze':'golden-haze'};
+const arcadeTracks={bike:'bike','future-funk':'future-funk','nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','golden-haze':'golden-haze'};
 export const remixTrackSource=track=>Object.hasOwn(arcadeTracks,track)?'/arcade-audio/'+arcadeTracks[track]+'.mp3':'/assets/audio/remix/'+track+'.mp3';
 
 export function remixMusicCredit(track,levelId){
@@ -40,9 +42,9 @@ export function remixMusicCredit(track,levelId){
   ?' · '+link('https://creativecommons.org/licenses/by-nc-sa/3.0/','CC BY-NC-SA 3.0'):
   ['speed-of-light','cataclysm','epilogue','carnivores'].includes(track)?' · '+link('https://creativecommons.org/licenses/by-nc/3.0/','CC BY-NC 3.0'):
    track==='reverie'?' · '+link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0'):'';
- const credit=track==='limbo'&&original?link(original[1],title)+' · Finale excerpt':
+ const credit=(track==='limbo'||track==='future-funk')&&original?link(original[1],title)+' · Finale excerpt':
   id?link(newgrounds(id),title)+' · Excerpt':title;
- return '<p class="runner-track">♫ '+credit+license+'<span data-track-status role="status"></span></p>';
+ return '<p class="runner-track">'+ico('musicNote')+' '+credit+license+'<span data-track-status role="status"></span></p>';
 }
 
 export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=false}={}){
@@ -50,7 +52,7 @@ export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=fa
  const src=remixTrackSource(track),volume=continuous?.56:.48;
  const status=button.closest('.runner-bar')?.querySelector('[data-track-status]');
  let enabled=true,failed=false,pending=false,closed=false,request=0;
- let startedAt=null,offset=0,stopCue=null;
+ let startedAt=null,offset=0,stopCue=null,lastCorrection=-Infinity;
  try{enabled=localStorage.getItem('gdlb.arcadeMusic')!=='off'}catch{}
  const audible=()=>enabled&&sound.enabled;
  const position=()=>offset+(startedAt===null?0:Math.max(0,performance.now()-startedAt)/1000);
@@ -98,6 +100,11 @@ export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=fa
   startedAt??=performance.now();
   play();
  }
+ function align(seconds){
+  const now=performance.now();
+  if(startedAt===null||Math.abs(position()-seconds)<.16||now-lastCorrection<800)return;
+  lastCorrection=now;start({seek:seconds});
+ }
  function applySound(){
   if(!audible())stopPlayback();
   else if(isRunning())play();
@@ -114,8 +121,8 @@ export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=fa
  document.addEventListener('gdlb-game-sound',applySound);
  sync();
  return {
-  prime,start,pause,
-  reset(){pause();offset=0;},
+  prime,start,align,pause,
+  reset(){pause();offset=0;lastCorrection=-Infinity;},
   close(){closed=true;pause();document.removeEventListener('gdlb-game-sound',applySound);}
  };
 }

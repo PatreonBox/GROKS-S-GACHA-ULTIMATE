@@ -1,0 +1,11 @@
+Model Information:
+* title:	Geometry Dash Spike
+* source:	https://sketchfab.com/3d-models/geometry-dash-spike-cc3c302fe62248bf9084045f930c4e9e
+* author:	Bloxitoo (https://sketchfab.com/Bloxitoo)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Geometry Dash Spike" (https://sketchfab.com/3d-models/geometry-dash-spike-cc3c302fe62248bf9084045f930c4e9e) by Bloxitoo (https://sketchfab.com/Bloxitoo) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

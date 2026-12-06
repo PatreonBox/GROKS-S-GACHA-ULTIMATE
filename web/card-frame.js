@@ -54,13 +54,13 @@ function collectibleRank(difficulty,rank,stars,platformer){
  const ranked=rank>0&&(difficulty==='Extreme Demon'||difficulty===impossibleCategory);
  if(!ranked&&!Number.isFinite(stars))return '';
  const label=ranked?frameRank(difficulty,rank):stars+' '+(platformer?'moon':'star')+(stars===1?'':'s');
- const printed=ranked?(difficulty===impossibleCategory?'ILL ':'')+'#'+rankFormat.format(rank):stars;
+ const printed=ranked?(difficulty===impossibleCategory?'ILL ':'')+'#'+stat(rank):stars;
  return '<span class="game-card-rank collectible-rank" aria-label="'+escape(label)+'" title="'+escape(label)+'">'+
   gdText(printed,'gold')+(ranked?'':ratingIcon(platformer))+'</span>';
 }
 
 export function cardQuantity(count,css='card-action-tag'){
- return count>1?'<span class="'+css+'">×'+rankFormat.format(count)+'</span>':'';
+ return count>1?'<span class="'+css+'" title="'+rankFormat.format(count)+' copies">×'+stat(count)+'</span>':'';
 }
 
 export function collectibleFront({title,byline,difficulty,rank,stars,platformer,rarity,level,maxHp,attack,edition,

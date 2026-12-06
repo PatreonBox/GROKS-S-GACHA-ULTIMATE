@@ -42,7 +42,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  const stage=reduce?null:combatScene(field,world);
  const impacts=new WeakMap(),activeReactions=new WeakMap();
  const say=(str)=>{const v=root.querySelector('[data-cast]');if(v)v.textContent=str};
- const amount=n=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(n);
+ const amount=stat;
  const rest='var(--card-rest)';
  function motion(el,frames,ms,easing='cubic-bezier(.27,.52,.38,1)'){
   if(!el||reduce)return;
@@ -59,7 +59,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   card.style.setProperty('--cast-color',color);
   card.innerHTML=moveArt(art)+'<span><small></small><strong></strong></span>';
   card.querySelector('small').textContent=caster+(evt.copiedFrom?' · Copied from '+evt.copiedFrom:
-   evt.signatureRank?' · Main List #'+evt.signatureRank:'');
+   evt.signatureRank?' · Main List #'+stat(evt.signatureRank):'');
   card.querySelector('strong').textContent=evt.name;
   field.classList.add('cinematic-active');field.style.setProperty('--cast-tone',color);
   const anim=card.animate([

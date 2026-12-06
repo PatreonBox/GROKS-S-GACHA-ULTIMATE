@@ -9,9 +9,9 @@
 | Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | Excerpt |
 | LIMBO Lost Keys | Isolation · NightHawk22 | Finale excerpt |
 | Nine Circles, Count Them | NK – Nine Circles · Rukkus | Bundled excerpt in Normal and Endless |
-| Future Funk 99% | What’s a Future Funk? · LemKuuja | Link to the original recording only |
+| Future Funk 99% | What’s a Future Funk? · LemKuuja | Ending excerpt, synchronized to the final orbs and finale practice |
 | According to B | Beep Beep · Schtiffles | Excerpt |
-| iSpy a Blink | BIKE · Tanger | Link to the original recording only |
+| iSpy a Blink | BIKE · Tanger | Bundled excerpt in Normal and Endless |
 | The Snooze Button (The Nightmare) | Polargeist · Step | Excerpt |
 | ReTraY in 8 Bits | Golden Haze (Prev) · Detious | Excerpt |
 | Cataclysm, Mini Version | At the Speed of Light · Dimrain47 | Excerpt |
@@ -22,6 +22,10 @@ Waterflame’s Blast Processing is trimmed to a 46-second excerpt with fades. [O
 Rukkus’s NK – Nine Circles uses a 16-bar excerpt starting at 0:38.92. The project owner confirmed permission to use the recording. [Original recording](https://www.newgrounds.com/audio/listen/533927)
 
 Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The project owner confirmed permission to use the track. [Original recording](https://www.newgrounds.com/audio/listen/523561)
+
+The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk) and a 31-second excerpt starting at 0:13.2 of [BIKE](https://tangermusic.bandcamp.com/track/bike).
+
+The training spikes use Bloxitoo’s [Geometry Dash Spike](https://sketchfab.com/3d-models/geometry-dash-spike-cc3c302fe62248bf9084045f930c4e9e), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GD Kingdom packs the mesh’s UVs into a texture atlas and renders it in profile for the 2D courses. The drill decks, gates, hammer, and portal frames are procedural game geometry.
 
 Breakwater practice and the three card-training drills have no assigned level song. The retired Acu and poocu courses still map to Epilogue and Reverie, respectively.
 

@@ -1,5 +1,6 @@
+import {tradePoints as points} from './trade-card-view.js';
 import {finishLabels} from './card-finishes.js';
-import {copyCondition,conditionNames,copyProgress,copyPages,copyLabel,leadCopy,hasCopy,finishOf,flexStrength,tearThreshold,remainingPercent,printValue} from './card-copies.js';
+import {copyCondition,conditionNames,copyProgress,copyPages,copyLabel,leadCopy,hasCopy,finishOf,flexStrength,tearThreshold,paperPullForce,remainingPercent,printValue} from './card-copies.js';
 import {mintUnits} from './card-handling.js';
 import {statsFor} from './battle-engine.js';
 import {gdText} from './gd-text.js';
@@ -9,7 +10,6 @@ import {paperModel} from './paper-model.js';
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const angleOf=(dx,dy)=>Math.round(Math.atan2(dy,dx)*180/Math.PI);
-const points=units=>new Intl.NumberFormat('en-US',{maximumFractionDigits:3}).format(units/1000)+' pts';
 export function openCardInspector({record,wallet,cover,command,onDetails,onClose,sound}){
  const dialog=document.createElement('dialog');
  dialog.className='player-dialog card-inspector';
@@ -35,10 +35,22 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  function pose(){orbit.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg) scale('+zoom+')';}
  function drawPaper(){cancelAnimationFrame(frame);frame=0;model.render(preview);pose();}
  function requestDraw(){if(!frame)frame=requestAnimationFrame(drawPaper);}
+ let spring=0;
+ function settleFold(fold){
+  if(!fold)return;
+  const start=performance.now();
+  function settle(now){
+   if(!dialog.open||gesture)return;
+   const t=Math.min(1,(now-start)/190);
+   preview=t===1?null:{...fold,depth:fold.depth*(1-t)**2*Math.cos(t*4)};
+   drawPaper();spring=t===1?0:requestAnimationFrame(settle);
+  }
+  spring=requestAnimationFrame(settle);
+ }
  const resize=new ResizeObserver(requestDraw);resize.observe(orbit);
  const trace=$('.paper-pull path');
  function pullTrace(g,px,py){
-  const box=stage.getBoundingClientRect(),x=g.sx-box.left,y=g.sy-box.top,dx=px-g.sx,dy=py-g.sy;
+  const box=g.box,x=g.sx-box.left,y=g.sy-box.top,dx=px-g.sx,dy=py-g.sy;
   const length=Math.hypot(dx,dy);
   const steps=Math.min(22,Math.ceil(length/6)),points=['M'+x+' '+y];
   for(let i=1;i<=steps;i++){
@@ -84,8 +96,8 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   $('[data-mode]').setAttribute('aria-pressed',String(mode==='touch'));$('[data-break]').setAttribute('aria-pressed',String(mode==='break'));
   $('[data-sell]').hidden=condition!==3;$('[data-sell]').innerHTML=gdText('Sell')+' · '+points(value);
   $('[data-wear]').textContent=condition===3?(mark.pieces?.length||2)+' pieces':mark.wear?'Paper stress '+Math.round(mark.wear/375*100)+'%':'';
-  const hint=mode==='touch'?'Press anywhere and drag to flex the paper. Repeated hard pulls can leave a permanent crease.':
-   mode==='break'?'Grip a piece and pull firmly to tear along your stroke. Ease back to let go. On a keyboard, hold Space and release.':'Drag to turn the card. Scroll or pinch to zoom.';
+  const hint=mode==='touch'?'Drag anywhere to fold. Release lightly to let it spring back, or fold firmly to leave a crease.':
+   mode==='break'?'Drag slowly to fold. Pull sharply and release to tear. Ease back to relax the paper. Keyboard: hold Space, then release.':'Drag to turn the card. Scroll or pinch to zoom.';
   $('[data-tip]').textContent=hint;stage.setAttribute('aria-label',hint+(mode==='touch'?' Press Space to flex the center.':''));
   stage.dataset.handlingMode=mode;choices();model.setPrint(card,w,key,cover);drawPaper();
  }
@@ -112,23 +124,22 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  }
  async function handleDrag(g){
   if(pending||question||mode==='turn')return;
-  const breaking=mode==='break';
-  if(g.force<(breaking?tearThreshold(stiffness):65)){
-   status(breaking?'The paper held. Pull farther in one stroke.':'The paper sprang back.');return;
-  }
+  const breaking=mode==='break'&&g.force>=tearThreshold(stiffness);
+  const force=breaking?g.force:g.bend??(mode==='touch'?g.force:0);
+  if(force<55){status('The paper sprang back.');return;}
   const angle=breaking?g.angle:((g.angle+270)%360)-180,oldBreaks=state().breaks||0;
-  const response=await save(breaking?'card.break':'card.touch',{x:g.x,y:g.y,angle,force:g.force,depth:g.depth,
+  const response=await save(breaking?'card.break':'card.touch',{x:g.x,y:g.y,angle,force,depth:g.depth,
    ...(breaking?{confirmed:copyCondition(card,key)!==3,curve:g.curve||0}:{})});
   if(!response)return;
   const mark=state();
   if(breaking){
    if((mark.breaks||0)===oldBreaks){status('Grip farther inside this piece.');return;}
    releaseFibres(g);sound?.play('tear');status('The paper tore along your stroke.');
-  }else status(mark.condition?'The crease stayed in this copy.':'The paper is starting to soften.');
+  }else status(mark.folds?.length?'The crease stayed where you folded it.':'The paper is starting to soften.');
  }
  function pick(k){
   if(pending||question||!hasCopy(card,k))return;
-  key=k;mode='turn';preview=null;gesture=null;keyStart=null;reset();status('');draw();
+  cancelAnimationFrame(spring);key=k;mode='turn';preview=null;gesture=null;keyStart=null;reset();status('');draw();
  }
  function reset(){yaw=-12;pitch=5;zoom=1;pose();}
  function setZoom(z){zoom=clamp(z,.58,1.65);pose();}
@@ -138,6 +149,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  stage.ondragstart=e=>e.preventDefault();
  stage.onpointerdown=e=>{
   if(e.button!==0||pending||question)return;
+  cancelAnimationFrame(spring);preview=null;
   e.preventDefault();stage.focus({preventScroll:true});stage.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(fingers.size===2){trace.removeAttribute('d');preview=null;gesture={kind:'zoom',span:Math.max(1,distance()),zoom};drawPaper();return;}
@@ -145,7 +157,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   const p=mode==='turn'?null:model.hit(e.clientX,e.clientY);
   if(mode!=='turn'&&!p)return;
   const span=Math.max(40,orbit.offsetWidth*zoom);
-  gesture={id:e.pointerId,kind:mode,sx:e.clientX,sy:e.clientY,yaw,pitch,span,start:e.timeStamp,samples:[],force:0,angle:-48,depth:1,...p};
+  gesture={box:stage.getBoundingClientRect(),id:e.pointerId,kind:mode,sx:e.clientX,sy:e.clientY,yaw,pitch,span,lastAt:e.timeStamp,lastReach:0,snapAt:-Infinity,snapReach:0,velocity:0,samples:[],force:0,angle:-48,depth:1,...p};
   stage.classList.add('handling');
   if(mode!=='turn'){
    preview={...p,angle:42,side:1,inset:6,depth:5};requestDraw();
@@ -163,12 +175,22 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  };
  function measurePull(g,e,show){
   const dx=e.clientX-g.sx,dy=e.clientY-g.sy,reach=Math.hypot(dx,dy)/g.span,reverse=Math.cos(yaw*Math.PI/180)<0?-1:1;
-  const speed=reach/Math.max(.08,(e.timeStamp-g.start)/1000);
-  // A fast tug helps only after the paper is taut. Returning to the grip releases the tension.
-  const pull=reach+clamp(reach-.24,0,.1)*Math.min(1,speed/2);
-  g.force=clamp(Math.round(g.kind==='break'?pull*137:reach/.41*100),0,100);
+  const elapsed=Math.max(1,e.timeStamp-g.lastAt),delta=reach-g.lastReach;
+  if(Math.abs(delta)>.0005){
+   const speed=Math.max(0,delta*1000/Math.max(7,elapsed));
+   g.velocity=elapsed>140?speed:.45*g.velocity+.55*speed;
+   if(delta>0&&g.velocity>.72){g.snapAt=e.timeStamp;g.snapReach=reach;g.snapSpeed=g.velocity;}
+   g.lastAt=e.timeStamp;g.lastReach=reach;
+  }
+  const pulling=e.timeStamp-g.snapAt<195&&reach>=g.snapReach-.035;
+  const force=paperPullForce(reach,pulling?g.snapSpeed:0);
+  // Tension from a decisive pull stays on the sheet while the hand holds it stretched.
+  if(reach<(g.heldReach||0)-.075){g.heldForce=0;g.heldReach=0;}
+  if(force.tear>=tearThreshold(stiffness))g.heldForce=Math.max(g.heldForce||0,force.tear);
+  if(g.heldForce)g.heldReach=Math.max(g.heldReach||0,reach);
+  g.bend=force.bend;g.force=g.kind==='break'?Math.max(force.tear,g.heldForce||0):force.bend;
   const local=g.project(e.clientX,e.clientY);
-  if(g.force>3)g.angle=local?angleOf(local.x-g.x,local.y-g.y):angleOf(dx*reverse,dy);
+  if(g.bend>3)g.angle=local?angleOf(local.x-g.x,local.y-g.y):angleOf(dx*reverse,dy);
   g.depth=(dy<0||Math.abs(dx)>Math.abs(dy)&&dx<0?-1:1)*reverse;
   if(g.kind==='break'&&local){
    if(show){
@@ -177,7 +199,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
      if(g.samples.length===40)g.samples=g.samples.filter((_,i)=>i%2===0);
      g.samples.push(local);
     }
-    if(g.force>26)pullTrace(g,e.clientX,e.clientY);else trace.removeAttribute('d');
+    if(g.force>=tearThreshold(stiffness))pullTrace(g,e.clientX,e.clientY);else trace.removeAttribute('d');
     trace.style.opacity=clamp((g.force-26)/63,0,.83);
    }else{
     const vx=local.x-g.x,vy=local.y-g.y,length=Math.hypot(vx,vy);
@@ -190,15 +212,20 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
     g.curve=Math.round(clamp(curve,-18,18));
    }
   }
-  if(show)preview={x:g.x,y:g.y,region:g.region,angle:((g.angle+270)%360)-180,side:1,inset:6+g.force*.17,
-   depth:g.depth*(5+g.force*(g.kind==='break'?.38:.82))/Math.sqrt(stiffness)};
+  if(show){
+   const ready=g.kind==='break'&&g.force>=tearThreshold(stiffness);
+   if(ready!==g.ready){g.ready=ready;status(ready?'Release to tear.':'Folding');}
+   preview={x:g.x,y:g.y,region:g.region,angle:((g.angle+270)%360)-180,side:1,inset:7+g.bend*.19,
+    depth:g.depth*(6+g.bend*1.04)/(1+.32*(Math.sqrt(stiffness)-1))};
+  }
  }
  function release(e,cancel){
-  const g=gesture;
+  const g=gesture,fold=preview;
   if(!cancel&&g?.id===e.pointerId&&g.project)measurePull(g,e,false);
   trace.removeAttribute('d');fingers.delete(e.pointerId);gesture=null;preview=null;stage.classList.remove('handling');
   if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);
-  drawPaper();
+  if(!cancel&&fold&&g?.bend<55&&!matchMedia('(prefers-reduced-motion: reduce)').matches)settleFold(fold);
+  else drawPaper();
   if(!cancel&&g?.id===e.pointerId&&g.kind!=='turn')void handleDrag(g);
  }
  stage.onpointerup=e=>release(e,false);stage.onpointercancel=e=>release(e,true);
@@ -242,7 +269,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
     }
     mode=next;yaw=Math.cos(yaw*Math.PI/180)<0?180:0;pitch=0;
    }
-   preview=null;gesture=null;draw();status('');stage.focus({preventScroll:true});return;
+   cancelAnimationFrame(spring);preview=null;gesture=null;draw();status('');stage.focus({preventScroll:true});return;
   }
   if(b.hasAttribute('data-use')){if(await save('card.selectCopy'))status('This copy is active for training.');return;}
   if(b.hasAttribute('data-level')){
@@ -256,6 +283,6 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   }
  });
  dialog.addEventListener('cancel',e=>{if(pending)e.preventDefault();});
- dialog.addEventListener('close',()=>{resize.disconnect();cancelAnimationFrame(frame);question?.close();dialog.remove();onClose?.();},{once:true});
+ dialog.addEventListener('close',()=>{resize.disconnect();cancelAnimationFrame(spring);cancelAnimationFrame(frame);question?.close();dialog.remove();onClose?.();},{once:true});
  draw();dialog.showModal();stage.focus({preventScroll:true});return dialog;
 }

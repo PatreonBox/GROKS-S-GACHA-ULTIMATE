@@ -331,16 +331,16 @@ function rowTitle(r){
 }
 function formatRating(rating){return Number.isFinite(rating)?Number(rating.toFixed(2)).toLocaleString('en-US',{maximumFractionDigits:2}):'—'}
 function render(rows,total,next,mode,extra='',ranks=[]){
- current=rows;storeRows(rows);statusMode=mode;nextPage=next;$('pageNum').textContent='Page '+num(page+1);searching(false);refreshSaves();
+ current=rows;storeRows(rows);statusMode=mode;nextPage=next;$('pageNum').textContent='Page '+small(page+1);searching(false);refreshSaves();
  const demon=isExtremeList(),tierList=isTierList(),isArchive=mode==='archive',isCached=mode==='index';$('retry').hidden=!isCached;
  sourceLabel(isStarList()?($('sort').value==='challenge'?'Community tiers':$('sort').value==='star-list'?'Community list':'GDHistory'):demon?'AREDL rankings':tierList?'GDHistory + GDDL':section==='saved'?'Saved on this device':isArchive?'GDHistory archive':'Bundled index');
  const jump=(section==='demons'||isStarList())&&total>pageSize;
  $('pageJump').hidden=!jump;$('pageNum').hidden=jump;
- if(jump){const pages=Math.ceil(total/pageSize);$('jumpNumber').max=pages;$('jumpNumber').value=page+1;$('pageTotal').textContent='of '+num(pages)}
+ if(jump){const pages=Math.ceil(total/pageSize);$('jumpNumber').max=pages;$('jumpNumber').value=page+1;$('pageTotal').textContent='of '+small(pages)}
  const label=total===null?'Browse levels':(isArchive?'≈ ':'')+small(total)+(section==='demons'?(total===1?' demon':' demons'):section==='saved'?' saved':total===1?' level':' levels');
  $('resultMeta').textContent=label+' · '+(extra|| (demon?($('sort').value==='rank'?'AREDL order':'Name order'):($('sort').value==='likes'?'Ranked by likes':$('sort').value==='newest'?'Newest ID first':$('sort').value==='tier'?'Hardest tier first · newest ID breaks ties':'Ranked by downloads')))+(isCached?' · Offline snapshot':'');
  $('results').className='';if(!rows.length){$('results').innerHTML='<div class="empty"><strong>'+(section==='saved'&&!saved.size?'No saved levels yet':'No matching levels')+'</strong><p>'+(section==='saved'&&!saved.size?'Bookmark a level to keep its thumbnail and stats here.':'Try another name, level ID, or difficulty.')+'</p><button class="outline" id="emptyAction">'+(section==='saved'&&!saved.size?'Browse levels':'Clear filters')+'</button></div>';$('emptyAction').onclick=()=>section==='saved'&&!saved.size?navigate('leaderboard'):setSection(section==='demons'||isStarList()?section+'/'+activeTier:section);return}
- function rank(r,i){if(isStarList()&&$('sort').value==='challenge'&&!r[11])return '—';if(isStarList()&&$('sort').value==='star-list')return '#'+num(r[12]);if(tierList&&$('sort').value==='rating'&&r[11]==null)return '—';if(tierList&&$('sort').value==='placement')return '#'+num(r[12]);if(tierList||isStarList())return '#'+num(ranks[i]);return demon?(currentDemonRows[i]?.status==='MainList'?'#'+num(currentDemonRows[i].position):'—'):'#'+num(page*pageSize+i+1)}
+ function rank(r,i){if(isStarList()&&$('sort').value==='challenge'&&!r[11])return '—';if(isStarList()&&$('sort').value==='star-list')return '#'+small(r[12]);if(tierList&&$('sort').value==='rating'&&r[11]==null)return '—';if(tierList&&$('sort').value==='placement')return '#'+small(r[12]);if(tierList||isStarList())return '#'+small(ranks[i]);return demon?(currentDemonRows[i]?.status==='MainList'?'#'+small(currentDemonRows[i].position):'—'):'#'+small(page*pageSize+i+1)}
  function levelAttrs(r,i){return 'data-open="'+r[0]+'"'+(demon&&currentDemonRows[i]?' data-uuid="'+esc(currentDemonRows[i].uuid)+'"':'')}
  if(layout==='grid'){
   $('results').innerHTML='<div class="cards">'+rows.map((r,i)=>'<article class="gridcard"><button class="levelbtn" '+levelAttrs(r,i)+'>'+cover(r[0])+'<span class="cardrank">'+rank(r,i)+'</span>'+rowTitle(r)+'</button><div class="cardmeta">'+difficultyWithReward(r)+savedBtn(r[0])+'</div></article>').join('')+'</div>';return
@@ -470,11 +470,11 @@ function showDetails(id,uuid,cardInfo){
  const stats=[['Downloads',small(r[4]),num(r[4])],['Likes',small(r[5]),num(r[5])],[r[8]==='Platformer'?'Moons':'Stars',num(r[7])],['Length',r[8]||'—'],['Level ID',r[0]]];
  if(isStandardRating(r)&&r.length>=13){
   stats.push(['Community tier',r[11]?'Tier '+r[11]:'Unranked']);
-  if(r[12])stats.push([r[6]==='Insane'?'Hardest Insanes':'Hardest Harders','#'+num(r[12])]);
+  if(r[12])stats.push([r[6]==='Insane'?'Hardest Insanes':'Hardest Harders','#'+small(r[12])]);
  }
- if(r[6]==='Extreme Demon'&&!r[15])stats.push(['AREDL',d?.status==='MainList'?'#'+num(d.position):d?.status==='Legacy'?'Legacy':'—']);
+ if(r[6]==='Extreme Demon'&&!r[15])stats.push(['AREDL',d?.status==='MainList'?'#'+small(d.position):d?.status==='Legacy'?'Legacy':'—']);
  else if(tierLevel||r[15])stats.push(['GDDL tier',r[11]!=null?formatRating(r[11]):'Unscored']);
- if(meta?.rankSource&&r[12]>0)stats.push([meta.rankSource+' rank','#'+num(r[12])]);
+ if(meta?.rankSource&&r[12]>0)stats.push([meta.rankSource+' rank','#'+small(r[12])]);
  $('detail').innerHTML='<div class="detail-cover">'+cover(id,true)+'</div><div class="modalbody"><h2 id="modalTitle">'+esc(r[1])+'</h2><div class="modalmeta">'+badge(r[6])+(cardTiers.includes(r[6])?rarityBadge(cardRarity(r)):'')+'<span>by '+esc(author(r))+'</span></div>'+(r[14]?'<p class="rank-note">'+esc(r[14])+'</p>':'')+'<div class="stats">'+stats.map(([k,v,exact])=>'<div class="stat"><small>'+k+'</small><strong'+(exact?' title="'+esc(exact)+'"':'')+'>'+(k==='Stars'||k==='Moons'?ratingLabel(r[7],k==='Moons'):esc(v))+'</strong></div>').join('')+'</div>'+(d?.tags?.length?'<div class="tags">'+d.tags.slice(0,8).map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':'')+'<div class="detailactions"><button class="primary" id="copyId">'+ico('copy')+'Copy level ID</button><button class="outline" data-save="'+id+'"></button><a class="outline" href="https://history.geometrydash.eu/level/'+id+'" target="_blank" rel="noopener">GDHistory '+ico('external')+'</a>'+(meta?.rankUrl&&r[12]>0?'<a class="outline" href="'+esc(meta.rankUrl)+'" target="_blank" rel="noopener">'+esc(meta.rankSource)+' '+ico('external')+'</a>':'')+(r[13]?'<a class="outline" href="https://www.youtube.com/watch?v='+esc(r[13])+'" target="_blank" rel="noopener">Watch verification '+ico('external')+'</a>':'')+'</div></div>';refreshSaves();openModal();
  if(cardTiers.includes(r[6]))levelBattleDetails(r,cardInfo);
  $('copyId').onclick=async()=>{try{await navigator.clipboard.writeText(String(id));$('copyId').innerHTML=ico('check')+'Copied'}catch{$('copyId').textContent='Level ID '+id}}

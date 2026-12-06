@@ -78,7 +78,7 @@ const uiArt={
  settingsCog:'settings-cog',buildings:'building-wall',residents:'kingdom-residents',house:'house-tab',buildTools:'build-tools',
  menu:'menu-list',leaderboard:'level-leaderboard',savedFolder:'saved-folder',bell:'notification-bell',
  filter:'filter',sort:'sort',likes:'likes',downloads:'downloads',
- arena:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',battleMode:'arena-swords',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
+ battle:'arena-swords',aim:'search-lens',arena:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',battleMode:'arena-swords',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
  paintbrush:'paint-palette',search:'search-lens',skull:'skull',info:'info',crown:'crown',players:'players',
  tradeFind:'trade-players',tradeIncoming:'trade-incoming',tradeOutgoing:'trade-outgoing',market:'trade-market',
  achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
@@ -86,6 +86,7 @@ const uiArt={
  playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
 };
 export function ico(k){
+ if(k==='musicNote')return '<img class="gd-ui-icon" src="/interface-art/music-note.png" alt="" aria-hidden="true">';
  if(k==='check'||k==='cross')return '<img class="gd-ui-icon" src="/interface-art/status-'+k+'.png" alt="" aria-hidden="true">';
  if(k==='antimatter')return '<img class="gd-ui-icon" src="/card-art/antimatter-shard.webp" alt="" aria-hidden="true">';
  if(k==='left'||k==='right'||k==='up'||k==='down')return '<img class="gd-ui-icon gd-arrow-'+k+'" src="/assets/ui/nav-arrow.webp" alt="" aria-hidden="true">';

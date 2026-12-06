@@ -270,7 +270,7 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
  else if(remix.mark==='99%')course=funkCourse(remix,version);
  else if(remix.mode==='cube'&&version>=7&&cubeCharts[remix.mark])course=flatCubeCourse(remix);
  else course=remix.mode==='cube'?cubeCourse(remix,legacy):tunnelCourse(remix,legacy);
- if((remix.mark==='MINI'&&version>=4)||(remix.mark==='RINGS'&&version>=7))course.musicSync=true;
+ if((remix.mark==='MINI'&&version>=4)||(remix.mark==='RINGS'&&version>=7)||['99%','BLINK'].includes(remix.mark))course.musicSync=true;
  return indexCourse({...course,legacy,waveVersion:version});
 }
 

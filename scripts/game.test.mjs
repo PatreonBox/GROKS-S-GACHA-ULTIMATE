@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {test} from 'node:test';
-import {compactStat,formatDrawOdds} from '../web/display-numbers.js';
+import {compactStat,combatLogText,formatDrawOdds} from '../web/display-numbers.js';
 import {sectionGuideId,sectionGuides} from '../web/section-guides.js';
 import {Group} from 'three';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
@@ -111,16 +111,18 @@ function fixture(account={}) {
 test('card odds and profile balances keep rare drops and quadrillions readable',()=>{
  assert.equal(formatDrawOdds(1.0782),'≈ 1 in 93');
  assert.equal(formatDrawOdds(0.002),'1 in 50K');
- assert.equal(formatDrawOdds(100/191430),'≈ 1 in 191K');
+ assert.equal(formatDrawOdds(100/191430),'≈ 1 in 191.4K');
  assert.equal(formatDrawOdds(80),'1 in 1.25');
  assert.equal(formatDrawOdds(100),'1 in 1');
  assert.notEqual(formatDrawOdds(99.99),'1 in 1');
  for(const missing of [0,NaN,null])assert.equal(formatDrawOdds(missing),'Unavailable');
- assert.equal(compactStat(3_438_086_260_867_528),'3.44Q');
+ assert.equal(compactStat(3_438_086_260_867_528),'3.4Q');
  assert.equal(compactStat(999_999),'1M');
- assert.equal(compactStat(4_187),'4.19K');
- assert.equal(compactStat(273_360_973_724.6),'273B');
- assert.equal(compactStat(245_324_324_324_324),'245T');
+ assert.equal(combatLogText('Artemis 13 used Crescent Shot on Acheron · 33551272 damage, knockout.'),'Artemis 13 used Crescent Shot on Acheron · 33.6M damage, knockout.');
+ assert.equal(combatLogText('Card 123456 · +12,345 coins.'),'Card 123456 · +12.3K coins.');
+ assert.equal(compactStat(4_187),'4.2K');
+ assert.equal(compactStat(273_360_973_724.6),'273.4B');
+ assert.equal(compactStat(245_324_324_324_324),'245.3T');
 });
 
 test('Help resolves to the current guide on reward, progression and shop routes',()=>{
@@ -3462,7 +3464,8 @@ test('Badge materials follow the stage count and added stages preserve earned mi
 test('New badge tracks have distinct art and count only actual multi-mode progress',()=>{
  assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,63);
  for(const badge of achievements.filter(item=>!item.icon)){
-  if(badge.symbol==='crown')assert.match(ico(badge.symbol),/src="\/assets\/ui\/crown\.webp"/);
+  const sprite={crown:'crown',battle:'arena-swords',aim:'search-lens'}[badge.symbol];
+  if(sprite)assert.ok(ico(badge.symbol).includes('/assets/ui/'+sprite+'.webp'));
   else assert.match(ico(badge.symbol),/<(?:path|ellipse|circle|rect) /);
  }
  const cards={a:{spike:42,saw:11,endurance:5},b:{spike:1,saw:44,endurance:42}};
@@ -4935,7 +4938,11 @@ test('friends can accept, play and finish card duels without changing either pla
 
 test('a tear follows its grip and grain, keeps both halves of the stock, and misses empty space',async()=>{
  const {fragments,tearPieces,area,insidePoint,contains,perimeterEdges,foldedSurfaces,tearLines}=await import('../web/paper-geometry.js');
- const {handlePaperGesture,tearThreshold,flexStrength}=await import('../web/card-copies.js');
+ const {handlePaperGesture,tearThreshold,flexStrength,paperPullForce}=await import('../web/card-copies.js');
+ assert.equal(paperPullForce(.6,.5).tear,0,'A long slow fold stays intact');
+ assert.equal(paperPullForce(.3,.5).bend,100);
+ assert.ok(paperPullForce(.18,4).tear<tearThreshold(1),'A short flick releases the sheet');
+ assert.equal(paperPullForce(.68,3.5).tear,100);
  const sheet=fragments({}),grip={x:40,y:88,angle:-31};
  const pieces=tearPieces(sheet,grip,1);
  assert.equal(pieces.length,2);

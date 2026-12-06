@@ -101,7 +101,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    for(const entry of stats.querySelectorAll('[data-player-stat]')){
     const value=values[entry.dataset.playerStat]||0,total=values[entry.dataset.playerTotal];
     const exact=numberFormat.format(value)+(Number.isFinite(total)?' / '+numberFormat.format(total):'');
-    entry.textContent=Number.isFinite(total)?exact:compactStat(value);
+    entry.textContent=compactStat(value)+(Number.isFinite(total)?' / '+compactStat(total):'');
     if(entry.dataset.playerStat==='rep'){entry.textContent+=' pts';entry.title=exactAmount(value)+' trade points';}
     else entry.title=exact;
     entry.setAttribute('aria-label',exact);
@@ -110,11 +110,11 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    collectionProgress.max=values.collectible||1;
    collectionProgress.value=values.unique;
    const arena=values.arena||{elo:0},rank=arenaRank(arena.elo);
-   document.getElementById('playerArenaRating').innerHTML=trophyIcon(rank)+rank.name+' · '+numberFormat.format(arena.elo)+' Elo';
-   globalRank.querySelector('b').innerHTML=trophyIcon(leaderboardTrophy(values.rank,values.population))+(values.rank?'#'+numberFormat.format(values.rank):values.privateRank?'Private':'Unranked');
+   document.getElementById('playerArenaRating').innerHTML=trophyIcon(rank)+rank.name+' · '+compactStat(arena.elo)+' Elo';
+   globalRank.querySelector('b').innerHTML=trophyIcon(leaderboardTrophy(values.rank,values.population))+(values.rank?'#'+compactStat(values.rank):values.privateRank?'Private':'Unranked');
    globalRank.dataset.place=values.rank??'';
    globalRank.hidden=Boolean(values.rankHidden);
-   document.getElementById('playerRepPlace').textContent=values.repPlace?'Rep rank #'+numberFormat.format(values.repPlace):values.privateRank?'Private rank':'Unranked';
+   document.getElementById('playerRepPlace').textContent=values.repPlace?'Rep rank #'+compactStat(values.repPlace):values.privateRank?'Private rank':'Unranked';
    showcase.showStats(values);
    statsStatus.textContent='';
   }catch(error){if(request===statsRequest)statsStatus.textContent=error.message;}

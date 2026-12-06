@@ -1,3 +1,4 @@
+import {drawDrillSpike} from './drill-spike.js';
 import {activeDrillPace,drillDepth,drillLanes,drillPace,drillViewScale,portalSlot,sawPassage,sawRadius,sawTrackEdge} from './drill-physics.js';
 
 import {forgeImpactAge,paintForgeFracture,paintForgeHammer} from './drill-forge-effects.js';
@@ -55,18 +56,18 @@ function playerCube(g,x,z,roll,color,width=1,height=1){
  g.box(x,0,z,40*width,37,39*height,color,{roll});
  g.box(x,19.5,z,27*width,2,17*height,'#152338',{roll,light:.92});
 }
-function obstacle(g,x,y,w,h,skin,height=0,dir=1){
+function obstacle(g,x,y,w,h,skin,height=0,dir=1,spike){
  g.box(x,y,height+h*.42*dir,w,26,h,skin);
  bar(g,x,y+13,height+h*.62*dir,w-4,2,3,'#ff9dd0');
  const count=Math.min(4,Math.max(1,Math.floor(w/30)));
- for(let i=0;i<count;i++)g.pyramid(x+((i+.5)/count-.5)*w,y,height+(h+4)*dir,w/count-4,25,20,'#e874a7',{yaw:Math.PI/4,pitch:dir<0?Math.PI:0});
+ for(let i=0;i<count;i++)drawDrillSpike(g,spike,x+((i+.5)/count-.5)*w,y,height+(h-4)*dir,w/count-4,25,20*dir);
 }
-function sawGate(g,gate,y,run,a,next,opening,texture){
+function sawGate(g,gate,y,run,a,next,opening,texture,spike){
  const [x0,x1]=sawPassage(gate,opening);
  for(const [edge,dir] of [[x0,-1],[x1,1]]){
   const space=sawTrackEdge-edge*dir;
   if(space<7)continue;
-  obstacle(g,edge+dir*space/2,y,space,27,'#673657');
+  obstacle(g,edge+dir*space/2,y,space,27,'#673657',0,1,spike);
   bar(g,edge+dir*3,y,27,6,11,52,a.mark);
   if(next&&space>=28){
    const radius=Math.min(29,(space-4)/2),x=edge+dir*(radius+3),spin=dir*run.time*9;
@@ -78,11 +79,11 @@ function sawGate(g,gate,y,run,a,next,opening,texture){
  g.pyramid((x0+x1)/2,y,68,16,16,20,a.mark,{pitch:Math.PI,light:1});
 }
 const portalLight=['#ffe658','#62ff95','#5cecff'];
-function laneGate(g,gate,y,next,textures,inverted,clampedLane){
+function laneGate(g,gate,y,next,textures,inverted,clampedLane,spike){
  for(const [i,x] of drillLanes.entries()){
   if(i===clampedLane)continue;
   if(!gate.lanes.includes(i)){
-   obstacle(g,x,y,135,45,'#734066',inverted?gravityRise+43:0,inverted?-1:1);
+   obstacle(g,x,y,135,45,'#734066',inverted?gravityRise+43:0,inverted?-1:1,spike);
    continue;
   }
   const slot=portalSlot(gate,i),color=portalLight[slot];
@@ -128,8 +129,7 @@ function forgeGate(g,gate,y,run,a,next,pace,texture,strike,clock,reduce){
  g.box(0,y,11,153,36,23,'#583354');
  const burst=hit||next&&gate.distance-run.dist<=pace.speed*pace.strike;
  for(const x of [-46,0,46]){
-  g.pyramid(x,y,41,37,35,47,burst?'#ffcb85':'#38558b',{yaw:Math.PI/4});
-  sprite(g,texture,x,y+21,42,43,48,0,burst?'#ffe3a8':'#e1f3ff');
+  drawDrillSpike(g,texture,x,y,22,43,36,48);
  }
  if(next)g.ring(0,y+5,83,12,6,5,burst?a.mark:'#f78a92',{pitch:Math.PI/2,segments:10});
 }
@@ -145,8 +145,8 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
  for(const gate of run.gates){
   const y=(run.dist-gate.distance)*depthScale;
   if(y>168||y<-drillDepth||gate.cleared&&kind!=='spike')continue;
-  if(kind==='saw')sawGate(g,gate,y,run,a,next,pace.opening,sprites.saw);
-  if(kind==='endurance')laneGate(g,gate,y,next,sprites.portals,run.inverted,gate===run.event?.gate?clampLane:undefined);
+  if(kind==='saw')sawGate(g,gate,y,run,a,next,pace.opening,sprites.saw,sprites.spike);
+  if(kind==='endurance')laneGate(g,gate,y,next,sprites.portals,run.inverted,gate===run.event?.gate?clampLane:undefined,sprites.spike);
   if(kind==='spike')forgeGate(g,gate,y,run,a,next,pace,sprites.spike,strike,clock,reduce);
   if(!gate.cleared)next=false;
  }

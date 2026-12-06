@@ -22,11 +22,10 @@ body dialog.card-inspector[open]{box-sizing:border-box;display:flex;flex-directi
 .paper-edge{
  position:absolute;display:block;height:var(--paper-depth);transform-origin:0 0;
  transform:translateZ(var(--paper-half)) rotateZ(var(--edge-angle)) rotateX(-90deg);
- background:linear-gradient(#454154 0 14%,#b1a99b 17%,#e3d9c4 35%,#aea59a 58%,#d1c6b4 75%,#514959 91%);
- filter:brightness(var(--edge-light));
+ background:linear-gradient(var(--edge-shade),var(--edge-shade)),linear-gradient(#454154 0 14%,#b1a99b 17%,#e3d9c4 35%,#aea59a 58%,#d1c6b4 75%,#514959 91%);
 }
 .paper-edge.raw{
- background:repeating-linear-gradient(77deg,transparent 0 1px,#76583842 1.3px 1.7px,transparent 2.3px 4px),
+ background:linear-gradient(var(--edge-shade),var(--edge-shade)),repeating-linear-gradient(77deg,transparent 0 1px,#76583842 1.3px 1.7px,transparent 2.3px 4px),
  linear-gradient(#b9a188,#e7d6b8 24%,#c1ad91 59%,#dfcfb2 82%,#a48d78);
 }
 .paper-fibres{width:100%;height:100%;clip-path:var(--cut);pointer-events:none}

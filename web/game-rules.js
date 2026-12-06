@@ -439,7 +439,7 @@ const rules={
   requireRule(levelId(id)&&Object.hasOwn(drillTypes,kind)&&card?.copies>0,'Choose an owned card and a drill.');
   requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');
   const version=kind==='endurance'?portalDrillVersion:1;
-  requireRule(kind!=='endurance'||clientVersion===version,'Refresh the page to play the updated Portal Endurance.');
+  requireRule(kind!=='endurance'||clientVersion===version,'Refresh the page to play the updated Portal of Confusion.');
   const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
   w.drills={[token]:{id,kind,seed,version,start:now,endless:true,capacity:trainingCapacity(card.row)}};
   return {token,seed,version};

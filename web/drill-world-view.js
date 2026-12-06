@@ -40,7 +40,8 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  let softwareBudget=150000,slowFrames=0,resizePending=false;
  const redraw=()=>{if(current)draw(current,true)};
  const load=url=>{const img=new Image();img.onload=redraw;img.src=url;return img};
- const kind=stage.dataset.drill,art=kind==='endurance'?{portals:drillSprites.portals.map(load)}:{[kind]:load(drillSprites[kind])};
+ const kind=stage.dataset.drill,art=kind==='endurance'?{portals:drillSprites.portals.map(load)}:kind==='saw'?{saw:load(drillSprites.saw)}:{};
+ const spikeAtlas=load('/training-art/spike-atlas.webp');
  const cubePortrait=arcadeCubePortrait(avatar,redraw);
  paintDrillDeck(deck,kind);
 
@@ -93,6 +94,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
    vanish:[width/2,height*(portrait?.295:.38)],lens:Math.min(width*.77,height*.86),rot:orientation(1.19,0,scale)});
   mesh.reset();
   const sprites=art.portals?{portals:art.portals.map(img=>renderer.imageTexture(img))}:{[kind]:renderer.imageTexture(art[kind])};
+  sprites.spike=renderer.imageTexture(spikeAtlas);
   sprites.portrait=renderer.imageTexture(cubePortrait);
   sprites.cubeColor=avatar.color;
   const software=renderer.kind==='software';

@@ -1,3 +1,4 @@
+import {compactStat} from './display-numbers.js';
 import {conditionNames,copyLabel,editionOf} from './card-copies.js';
 import {cardGrowth} from './card-growth.js';
 import {finishLabels} from './card-finishes.js';
@@ -5,12 +6,11 @@ import {tradeRead} from './game-client.js';
 import {tradeUnits} from './trade-rules.js';
 import {playableCard,cardQuantity} from './card-frame.js';
 
-const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
 const points=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
-export const tradeNumber=value=>number.format(value);
+export const tradeNumber=value=>compactStat(value);
 export const escapeTrade=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-export const tradeValue=value=>Number.isFinite(value)?number.format(value)+' pts':'--';
-export const tradePoints=units=>Number.isFinite(units)?points.format(units/1000)+' pts':'--';
+export const tradeValue=value=>Number.isFinite(value)?compactStat(value)+' pts':'--';
+export const tradePoints=units=>Number.isFinite(units)?compactStat(units/1000,points)+' pts':'--';
 export function tradeDemand(count){
  if(!count)return 'No requests';
  const category=count>=6?'High':count>=3?'Medium':'Low';
@@ -31,7 +31,7 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
  const flags=cardQuantity(count)+
   (marked&&card.newCopies?'<img class="trade-new-sticker" src="/assets/ui/new-sticker.webp" alt="">':'');
  return '<article class="trade-card trade-listing">'+playableCard(card.paperCopies?.length?{...card,edition:editionOf(card.paperCopies[0].key)}:card,cover,{flags})+
-  '<div class="trade-card-main">'+status+'<small class="trade-card-role">'+escapeTrade(role)+(card.paperCopies?.[0]?.condition?' · '+conditionNames[card.paperCopies[0].condition]:'')+(owned?' · '+number.format(owned)+' owned':'')+'</small><dl>'+
+  '<div class="trade-card-main">'+status+'<small class="trade-card-role">'+escapeTrade(role)+(card.paperCopies?.[0]?.condition?' · '+conditionNames[card.paperCopies[0].condition]:'')+(owned?' · '+compactStat(owned)+' owned':'')+'</small><dl>'+
   '<div><dt>'+(marketView?'Market value':'Trade value')+'</dt><dd>'+(marketView?tradeValue(market?.value):tradePoints(tradeUnits(card)))+'</dd></div><div><dt>Demand</dt><dd>'+tradeDemand(market?.demand)+'</dd></div></dl>'+
   (locked?'<p class="trade-card-lock">'+escapeTrade(locked)+'</p>':'')+
   (showMoves?'<details class="trade-moves"><summary>Moves</summary><small>Basic attack</small><b>'+escapeTrade(card.basic)+'</b>'+

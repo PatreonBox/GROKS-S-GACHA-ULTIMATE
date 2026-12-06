@@ -6,84 +6,76 @@ import {graphicsLayer} from '../web/graphics-view.js';
 // small scenery details on the CPU keeps placement and resident picks aligned.
 export function kingdomRenderer(canvas,options={}){
  const attributes={alpha:Boolean(options.alpha),antialias:true,depth:true,stencil:false,powerPreference:'low-power'};
- let graphics;
- function report(state,mode){
-  if(state===graphics)return;
-  graphics=state;
-  canvas.dataset.renderer=mode;
+ let hardware=null,context=null,software=null,layer=null,graphics='',closed=false;
+ let width=canvas.width,height=canvas.height,ratio=1,lastScene,lastCamera,nextAttempt=0,failures=0;
+ const view={domElement:canvas,shadowMap:{},get software(){return graphics!=='webgl';},
+  setPixelRatio(n){ratio=n;hardware?.setPixelRatio(n);software?.setPixelRatio(n);},
+  setSize(w,h,updateStyle=false){width=w;height=h;hardware?.setSize(w,h,updateStyle);software?.setSize(w,h);},
+  render,dispose};
+ function report(state){
+  if(graphics===state)return;
+  graphics=state;canvas.dataset.renderer=state==='webgl'?'webgl':'software';
   options.onGraphicsChange?.(state);
  }
- const context=drawingContext(canvas,'webgl2',attributes);
- let hardware;
- if(context&&!context.isContextLost()){
-  try{hardware=new THREE.WebGLRenderer({canvas,context,...attributes});}catch{/* A valid 2D surface still supports the same controls. */}
+ function openHardware(){
+  context=drawingContext(canvas,'webgl2',attributes);
+  if(!context||context.isContextLost())return false;
+  try{
+   hardware=new THREE.WebGLRenderer({canvas,context,...attributes});
+   for(const name of ['outputColorSpace','toneMapping','toneMappingExposure'])if(view[name]!==undefined)hardware[name]=view[name];
+   Object.assign(hardware.shadowMap,view.shadowMap);
+   hardware.setPixelRatio(ratio);hardware.setSize(width,height,false);
+   return true;
+  }catch{return false;}
  }
- if(!hardware){
-  const direct=drawingContext(canvas,'2d',{alpha:attributes.alpha});
-  const layer=direct?null:graphicsLayer(canvas),surface=layer?.canvas||canvas;
-  const ctx=direct||drawingContext(surface,'2d',{alpha:attributes.alpha});
-  if(!ctx){report('unavailable','unavailable');throw Error('This browser could not create a drawing surface for the Kingdom.');}
-  const software=canvasRenderer(surface,ctx),dispose=software.dispose,draw=software.render;
-  software.render=(scene,camera)=>{layer?.show();draw(scene,camera);};
-  software.dispose=()=>{layer?.hide();dispose();};
-  report('software','software');
-  return software;
- }
-
- const draw=hardware.render.bind(hardware),setSize=hardware.setSize.bind(hardware);
- const setRatio=hardware.setPixelRatio.bind(hardware),dispose=hardware.dispose.bind(hardware);
- let layer,fallback,lastScene,lastCamera,width=canvas.width,height=canvas.height,ratio=1,closed=false;
- function contextLost(event){
-  event?.preventDefault();
-  if(closed||graphics!=='webgl')return;
-  layer=graphicsLayer(canvas);
-  const ctx=drawingContext(layer.canvas,'2d',{alpha:attributes.alpha});
-  if(!ctx){layer=null;report('unavailable','unavailable');return;}
-  fallback=canvasRenderer(layer.canvas,ctx);
-  fallback.setPixelRatio(ratio);
-  fallback.setSize(width,height);
-  hardware.software=true;
-  report('recovering','software');
-  if(event&&lastScene&&!canvas.ownerDocument.hidden&&canvas.clientWidth&&canvas.clientHeight){
-   layer.show();fallback.render(lastScene,lastCamera);
+ function fallback(state){
+  if(!software){
+   layer=graphicsLayer(canvas);
+   const ctx=drawingContext(layer.canvas,'2d',{alpha:attributes.alpha});
+   if(!ctx)throw Error('This browser could not create a Kingdom drawing surface.');
+   software=canvasRenderer(layer.canvas,ctx);software.setPixelRatio(ratio);software.setSize(width,height);
   }
+  nextAttempt=performance.now()+Math.min(60000,4000*2**Math.min(failures++,4));report(state);
  }
- function contextRestored(){
-  if(closed)return;
-  hardware.software=false;
-  if(lastScene&&!canvas.ownerDocument.hidden&&canvas.clientWidth&&canvas.clientHeight)hardware.render(lastScene,lastCamera);
- }
- canvas.addEventListener('webglcontextlost',contextLost);
- canvas.addEventListener('webglcontextrestored',contextRestored);
- hardware.setSize=(w,h,updateStyle)=>{
-  width=w;height=h;setSize(w,h,updateStyle);
-  fallback?.setSize(w,h);
- };
- hardware.setPixelRatio=value=>{
-  ratio=value;fallback?.setPixelRatio(value);setRatio(value);
- };
- hardware.render=(scene,camera)=>{
+ function render(scene,camera){
   if(closed)return;
   lastScene=scene;lastCamera=camera;
-  if(context.isContextLost()){
-   contextLost();
-   if(fallback){layer.show();fallback.render(scene,camera);}
-   return;
+  if(!hardware&&performance.now()>=nextAttempt&&!openHardware())fallback('software');
+  if(hardware&&!context.isContextLost()){
+   // Keep the same color, shadow and exposure settings across a driver restart.
+   if(graphics!=='webgl'||hardware.toneMapping!==view.toneMapping){
+    for(const name of ['outputColorSpace','toneMapping','toneMappingExposure'])if(view[name]!==undefined)hardware[name]=view[name];
+    Object.assign(hardware.shadowMap,view.shadowMap);
+   }
+   hardware.render(scene,camera);
+   if(!context.isContextLost()){
+    if(layer){layer.hide();layer=null;software.dispose();software=null;}
+    failures=0;report('webgl');return;
+   }
   }
-  draw(scene,camera);
-  if(graphics!=='webgl'){
-   fallback?.dispose();fallback=null;layer?.hide();layer=null;
-   hardware.software=false;report('webgl','webgl');
+  if(!software)fallback('recovering');
+  software.render(scene,camera);layer.show();
+ }
+ function lost(event){
+  event.preventDefault();if(closed)return;
+  fallback('recovering');
+  if(lastScene&&!canvas.ownerDocument.hidden&&canvas.clientWidth&&canvas.clientHeight){
+   software.render(lastScene,lastCamera);layer.show();
   }
- };
- hardware.dispose=()=>{
-  closed=true;lastScene=null;lastCamera=null;
-  canvas.removeEventListener('webglcontextlost',contextLost);
-  canvas.removeEventListener('webglcontextrestored',contextRestored);
-  fallback?.dispose();layer?.hide();dispose();
- };
- report('webgl','webgl');
- return hardware;
+ }
+ function restored(){
+  if(closed)return;
+  if(lastScene&&!canvas.ownerDocument.hidden&&canvas.clientWidth&&canvas.clientHeight)render(lastScene,lastCamera);
+ }
+ function dispose(){
+  if(closed)return;closed=true;lastScene=lastCamera=null;
+  canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);
+  layer?.hide();software?.dispose();hardware?.dispose();
+  if(context&&!context.isContextLost())context.getExtension('WEBGL_lose_context')?.loseContext();
+ }
+ if(openHardware())report('webgl');else fallback('software');
+ canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);
+ return view;
 }
 
 function drawingContext(canvas,mode,attributes){
