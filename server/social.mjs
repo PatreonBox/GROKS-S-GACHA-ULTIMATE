@@ -1,3 +1,4 @@
+import {activeBan,unbannedSql} from './ban-status.mjs';
 import {isUuid,one,reject} from './game-http.mjs';
 import {directoryPlayer,findPlayer} from './player-directory.mjs';
 
@@ -23,7 +24,7 @@ function visibility(wallet,self,friend){
 }
 export async function socialPrivacy(db,viewer,target,wallet){
  if(!wallet){
-  const record=await one(db,'SELECT wallet FROM game_profiles WHERE player_id=? AND banned_at IS NULL',target);
+  const record=await one(db,`SELECT wallet FROM game_profiles WHERE player_id=? AND ${unbannedSql()}`,target);
   if(!record)return {flexes:false,badges:false,inventory:false};
   wallet=JSON.parse(record.wallet);
  }
@@ -43,7 +44,7 @@ const directory=` FROM game_profiles p
  LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
  LEFT JOIN game_scores s ON p.player_id=s.player_id`;
 function accountScope(env){
- const clauses=["p.banned_at IS NULL","p.owner NOT LIKE 'guest:%'"];
+ const clauses=[unbannedSql('p'),"p.owner NOT LIKE 'guest:%'"];
  const values=[];
  if(env.discordEnabled)clauses.push("p.owner LIKE 'discord:%'");
  if(env.testRankingOwners){
@@ -109,7 +110,7 @@ async function discovery(db,id,url,env,suggest){
 async function targetPlayer(db,player,env){
  if(!isUuid(player))reject('Choose a player.',400);
  const row=await findPlayer(db,player);
- if(!row||row.banned_at!=null||row.owner.startsWith('guest:')||env.discordEnabled&&!row.owner.startsWith('discord:')||
+ if(!row||activeBan(row)||row.owner.startsWith('guest:')||env.discordEnabled&&!row.owner.startsWith('discord:')||
   env.testRankingOwners&&!env.testRankingOwners.includes(row.owner))reject('This player is unavailable.',404);
  return row;
 }
@@ -121,7 +122,7 @@ async function updateSettings(db,id,settings){
  const patch={social:settings};
  if('flexes' in settings)patch.shareBestCard=settings.flexes!=='private';
  if('badges' in settings)patch.shareBadges=settings.badges!=='private';
- await db.prepare('UPDATE game_profiles SET wallet=json_patch(wallet,?),revision=revision+1,updated_at=? WHERE player_id=? AND banned_at IS NULL')
+ await db.prepare(`UPDATE game_profiles SET wallet=json_patch(wallet,?),revision=revision+1,updated_at=? WHERE player_id=? AND ${unbannedSql()}`)
   .bind(JSON.stringify(patch),Date.now(),id).run();
 }
 async function changeRelation(db,id,other,action){
@@ -129,7 +130,7 @@ async function changeRelation(db,id,other,action){
  if(action==='request'){
   // Repeated clicks leave one request. A reciprocal request is mutual acceptance.
   const {meta}=await db.prepare(`INSERT INTO game_friendships(player_a,player_b,requested_by,accepted,updated_at)
-   SELECT ?,?,?,0,? WHERE EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND banned_at IS NULL AND COALESCE(json_extract(wallet,'$.social.requests'),1)<>0)
+   SELECT ?,?,?,0,? WHERE EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND ${unbannedSql()} AND COALESCE(json_extract(wallet,'$.social.requests'),1)<>0)
    ON CONFLICT(player_a,player_b) DO UPDATE SET accepted=1,updated_at=excluded.updated_at
    WHERE game_friendships.accepted=0 AND game_friendships.requested_by<>excluded.requested_by`).bind(a,b,id,now,other).run();
   if(!meta.changes&&!await one(db,'SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=?',a,b))reject('This player has turned off friend requests.',403);

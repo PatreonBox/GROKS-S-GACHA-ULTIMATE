@@ -12,6 +12,7 @@ let opening;
 let legacy;
 let discordRequired=false;
 let canAdmin=false;
+let banState=null;
 let notifications;
 let friends;
 let checkGameAccess;
@@ -51,7 +52,7 @@ async function exchange(url, options) {
  if(result.maintenance)checkGameAccess?.();
  if(result.banned&&!response.ok){
   opening=null;
-  renderAccount({signedIn:true,banned:true,error:result.error,accountProvider:discordRequired?'discord':null,requiresSignIn:discordRequired});
+  showBan(result);
  }
  if(response.status===401&&discordRequired){
   opening=null;
@@ -160,7 +161,9 @@ export function tradeCommand(action,args){
  });
 }
 const searchAdminPlayers=term=>exchange('/api/admin/players?'+new URLSearchParams({q:term}),{signal:AbortSignal.timeout(15000)});
-const runPlayerAdmin=(id,action,amount)=>queue(()=>submit('/api/admin/players',{id,action,amount,requestId:crypto.randomUUID()}));
+const runPlayerAdmin=(id,action,parameters)=>queue(()=>submit('/api/admin/players',{id,action,...parameters,requestId:crypto.randomUUID()}));
+const playtestRoute='/api/admin/playtest';
+const runPlaytestAdmin=change=>change?queue(()=>submit(playtestRoute,change)):exchange(playtestRoute,{signal:AbortSignal.timeout(10000)});
 const adminArenaRoute='/api/game?view=admin-arena';
 const runArenaAdmin=elo=>elo===undefined?exchange(adminArenaRoute):queue(async()=>{
  const data=await submit(adminArenaRoute,{elo,requestId:crypto.randomUUID()});
@@ -185,20 +188,30 @@ function refreshDiscordProfile(automatic=false) {
  form.submit();
 }
 
-function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerProfile,admin,saveRevision,banned,error,discordKeyBonusClaimed,
+const banKey=until=>Number.isFinite(until)?until:'permanent';
+function showBan({error,bannedUntil}){
+ if(banState===banKey(bannedUntil))return;
+ renderAccount({signedIn:true,banned:true,bannedUntil,error,accountProvider:'discord',requiresSignIn:true});
+}
+
+function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerProfile,admin,saveRevision,banned,bannedUntil,error,discordKeyBonusClaimed,
  discordMembershipVerified,achievementKeysReleased,browserSaveTransfer}) {
  const account=document.getElementById('gameAccount');
  const logout=document.getElementById('gameSignOut');
  const transfer=document.getElementById('gameTransfer');
  const status=document.getElementById('gameSaveNotice');
  const locked=banned||requiresSignIn&&!signedIn;
+ banState=banned?banKey(bannedUntil):null;
  discordRequired=Boolean(requiresSignIn);
  canAdmin=Boolean(signedIn&&admin&&!banned);
  document.getElementById('openAdminTools').hidden=!canAdmin;
  document.getElementById('gameBannedLogout').hidden=!(banned&&accountProvider==='discord');
  document.getElementById('gameGateIntro').hidden=Boolean(banned);
  document.getElementById('gameSignInGuide').hidden=Boolean(banned);
- if(banned)document.getElementById('gameAuthError').textContent=error;
+ if(banned){
+  const ends=Number.isFinite(bannedUntil)?' Access resumes '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(bannedUntil)+'.':'';
+  document.getElementById('gameAuthError').textContent=error+ends;
+ }
  if(wallet||locked){
   const hadStock=Boolean(packStockKnown);
   packStockKnown=locked?null:wallet.packStock;
@@ -244,7 +257,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
 }
 
 export function setupGameAdmin(sound){
- setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,arena:runArenaAdmin,
+ setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
   maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
    method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
   }),run:async(action,args)=>{
@@ -255,7 +268,7 @@ export function setupGameAdmin(sound){
 }
 
 if (typeof document !== 'undefined') {
- checkGameAccess=monitorGameAccess();
+ checkGameAccess=monitorGameAccess({wasBanned:()=>banState!==null,onBan:showBan});
  checkGameAccess();
  document.addEventListener('visibilitychange',()=>document.hidden?closePackPresence():schedulePackPresence());
  window.addEventListener('pagehide',closePackPresence);

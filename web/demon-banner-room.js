@@ -1,4 +1,4 @@
-import {bannerImpossibleOneIn} from './impossible-cards.js';
+import {impossibleCategory} from './impossible-cards.js';
 import {bannerChestAsset} from './chest-motion.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
@@ -19,6 +19,7 @@ import {cardRarities,cardRarity,rarityBadge,rarityGroupLabel} from './card-rarit
 import {finishLabels} from './card-finishes.js';
 import {dropAccess,dropEligible,nextRarityUnlockText} from './drop-access.js';
 import {bannerCarouselMarkup,createBannerCarousel} from './banner-carousel.js';
+import {effectiveLuckLevel} from './luck-setting.js';
 
 export const demonKeyIcon=ico('demonKey');
 const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
@@ -32,8 +33,45 @@ const longTime=ms=>{
 };
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const currency=(icon,label)=>'<span class="banner-currency">'+icon+' <b>'+label+'</b></span>';
+const oddsNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:4});
+const oddsPercent=new Intl.NumberFormat('en-US',{maximumSignificantDigits:7});
+const oddsCell=(rate,style='')=>'<td'+style+' title="'+oddsPercent.format(rate)+'%">'+formatDrawOdds(rate)+'</td>';
 const levelShot=(id,src,kind,lazy=false)=>'<img class="'+kind+'" src="'+esc(src)+'" data-banner-level-shot="'+id+'" alt=""'+(lazy?' loading="lazy"':'')+'>';
 const levelFace=difficulty=>'<img class="banner-level-face" src="'+cardFace(difficulty)+'" width="36" height="36" alt="">';
+
+function bannerOddsTable(label,group,rows){
+ return '<section class="banner-odds-card" data-odds-group="'+group+'"><table class="banner-odds"><caption>'+gdText(label)+'</caption>'+
+  '<thead><tr><th scope="col">Card group</th><th scope="col" title="Banner odds before player boosts">Base</th>'+
+  '<th scope="col" title="Includes player level, Gacha Luck and any Special focus">With luck</th></tr></thead><tbody>'+
+  rows.map(({index,category,base,adjusted})=>{
+   const rarity=cardRarities[index],full=rarityGroupLabel(index,category);
+   const name=category===impossibleCategory?'Vault':category==='Extreme Demon'?
+    (index===4?'Unranked / #1500+':full.slice('Extreme Demon '.length)):full;
+   return '<tr><th scope="row"><span class="banner-odds-cards"><span class="banner-odds-name" title="'+full+'"><img src="'+cardFace(category)+'" alt="">'+
+    name+'</span>'+rarityBadge(rarity)+'</span></th>'+oddsCell(base)+oddsCell(adjusted,' class="banner-applied-rate"')+'</tr>';
+  }).join('')+'</tbody></table></section>';
+}
+
+function bannerOddsMarkup(id,{rows,level,luckPercent,luckOverride,levelMultiplier,featured,guarantees}){
+ const ranked=row=>row.category==='Extreme Demon'||row.category===impossibleCategory;
+ const ordinary=rows.filter(row=>!ranked(row)),ranks=rows.filter(ranked);
+ return '<div class="banner-odds-summary"><p>Chance per card, before guarantees.</p><dl>'+
+  '<div><dt>Level '+exactAmount(level)+'</dt><dd>×'+oddsNumber.format(levelMultiplier)+'</dd></div>'+
+  '<div><dt>Gacha Luck'+(luckOverride!=null?' · testing':'')+'</dt><dd>'+oddsNumber.format(luckPercent)+'%</dd></div>'+
+  '</dl></div>'+(featured?'<div class="banner-odds-featured"><strong>Featured · '+esc(featured.name)+'</strong>'+
+   '<span>Base <b>'+formatDrawOdds(featured.base)+'</b></span><span>With luck <b>'+formatDrawOdds(featured.adjusted)+'</b></span></div>':'')+
+  (ranks.length?'<div class="banner-odds-switch" role="group" aria-label="Odds groups">'+
+   '<button type="button" class="outline" data-odds-tab="primary" aria-pressed="true">'+gdText('Difficulties')+'</button>'+
+   '<button type="button" class="outline" data-odds-tab="ranked" aria-pressed="false">'+gdText('Ranks and vault')+'</button></div>':'')+
+  '<div class="banner-odds-grid" data-odds-visible="primary"'+(ranks.length?' data-split':'')+'>'+
+  bannerOddsTable('Difficulties','primary',ordinary)+(ranks.length?bannerOddsTable('Extreme Demon and Vault','ranked',ranks):'')+
+  '</div><section class="banner-odds-guarantees"><h3>'+gdText('Guarantees')+'</h3><ul>'+
+  guarantees.map(({index,limit,remaining,unlock})=>'<li><strong>'+rarityBadge(cardRarities[index])+' or better</strong><span>'+
+   (remaining===null?'Unlocks at Lv '+unlock:remaining===1?'Next opening':remaining+' openings left')+'</span><small>Max '+limit+'</small></li>').join('')+
+  '</ul><p>Pulling that rarity or higher resets its counter.'+
+  (id==='pro'?' Pro keeps at least 1% Common through Epic.':'')+'</p>'+
+  (!dropAccess(level).fullList?'<p class="banner-odds-unlock">'+esc(nextRarityUnlockText(level))+'</p>':'')+'</section>';
+}
 
 function bindLevelShots(scope,gachaArt){
  for(const shot of scope.querySelectorAll('[data-banner-level-shot]')){
@@ -50,7 +88,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  window.addEventListener('pagehide',()=>{visit++;closeDialog()});
  const carousel=createBannerCarousel({gachaArt,load:()=>gameRead('banner-levels')});
  const playerLevel=()=>playerProgress(wallet?.playerXp).level;
- const carouselProfile=()=>playerLevel()+'|'+(wallet?.luck||0);
+ const carouselProfile=()=>playerLevel()+'|'+effectiveLuckLevel(wallet);
  const available=()=>Number(wallet?.demonKeys)||0;
  const now=()=>serverClock+(performance.now()-receivedAt);
  function syncClock(snapshot){
@@ -167,10 +205,10 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   if(dialog?.open)dialog.close();
   dialog=null;
  }
- function modal(title,markup){
+ function modal(title,markup,style=''){
   closeDialog();
   const el=document.createElement('dialog'),previous=document.activeElement;
-  el.className='banner-dialog';
+  el.className='banner-dialog'+(style?' '+style:'');
   el.setAttribute('aria-labelledby','banner-dialog-title');
   el.innerHTML='<div class="banner-dialog-head"><h2 id="banner-dialog-title">'+gdText(title)+'</h2><button type="button" class="iconbtn" data-close-banner-dialog aria-label="Close">'+ico('x')+'</button></div>'+markup;
   el.querySelector('[data-close-banner-dialog]').onclick=()=>el.close();
@@ -180,22 +218,20 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  }
  async function showOdds(){
   const id=banner,featured=id==='special'?target:null;
-  const el=modal(displayName(id)+' banner odds','<p>Base shows this banner before luck. Applied luck includes player level, Gacha Luck'+(featured?' and your featured level':'')+'. Each row is the chance per card to draw any level in that group, before guarantees.</p>'+
-   '<div class="banner-odds-body" role="status">'+loadingMarkup('Loading drop rates…')+'</div>'+
-   '<ul class="banner-pity-guide">'+bannerGuarantees(id).map(({rarity,limit,unlock})=>
-    '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws'+(playerLevel()<unlock?' once unlocked':'')+'</li>'
-   ).join('')+'</ul><p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><p>'+(dropAccess(playerLevel()).fullList?'Any Impossible card: 1 in '+exactAmount(bannerImpossibleOneIn(id))+' per eligible card. ':'')+'Pulling a guaranteed rarity or higher resets its counter on this banner.</p>'+
-   (id==='pro'?'<p>At maximum boosts, Pro reserves 1% of its ordinary draws for Common through Epic.</p>':''));
+  const el=modal(displayName(id)+' banner odds','<div class="banner-odds-body" aria-busy="true">'+loadingMarkup('Loading drop rates…')+'</div>','banner-odds-dialog');
   const body=el.querySelector('.banner-odds-body');
   try{
-   const rows=await gameRead('banner-odds',{banner:id,...(featured?{target:featured[0]}:{})});
+   const sheet=await gameRead('banner-odds',{banner:id,details:1,...(featured?{target:featured[0]}:{})});
    if(!el.open)return;
-   body.innerHTML='<table class="banner-odds"><thead><tr><th>'+gdText('Rarity and difficulty')+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+
-    rows.map(({index,category,base,adjusted})=>'<tr><th scope="row">'+rarityBadge(cardRarities[index])+
-     '<small class="banner-odds-cards"><img src="'+cardFace(category)+'" alt="">'+rarityGroupLabel(index,category)+'</small></th><td>'+formatDrawOdds(base)+'</td><td>'+formatDrawOdds(adjusted)+'</td></tr>').join('')+'</tbody></table>';
+   body.innerHTML=bannerOddsMarkup(id,sheet);
+   const tabs=[...body.querySelectorAll('[data-odds-tab]')],grid=body.querySelector('.banner-odds-grid');
+   for(const button of tabs)button.onclick=()=>{
+    grid.dataset.oddsVisible=button.dataset.oddsTab;
+    for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab===button));
+   };
   }catch{
    if(el.open){body.innerHTML='<button class="outline" type="button">Retry drop rates</button>';body.firstElementChild.onclick=showOdds}
-  }
+  }finally{body.removeAttribute('aria-busy');}
  }
  function levelBrowserMarkup(categories,allLabel,exact=false){
   return '<div class="featured-filters"><label>Find a level<input type="search" maxlength="80" placeholder="'+(exact?'Level name or ID':'Search levels')+'" data-featured-search autofocus></label>'+

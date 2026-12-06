@@ -1,3 +1,4 @@
+import {unbannedSql} from './ban-status.mjs';
 import {finishOf,leadCopy,printValue} from '../web/card-copies.js';
 import {combatPower,combatStatsVersion,statsFor} from '../web/battle-engine.js';
 import {copiesByFinish,tradeUnits} from '../web/trade-rules.js';
@@ -53,11 +54,11 @@ export const powerIsCurrent=record=>record.power_version===combatStatsVersion&&r
 export const rankingVersion=combatStatsVersion;
 
 const visibility=`
- p.banned_at IS NULL AND p.leaderboard_excluded=0 AND p.owner<>? AND (?=0 OR p.owner LIKE 'discord:%')
+ ${unbannedSql('p')} AND p.leaderboard_excluded=0 AND p.owner<>? AND (?=0 OR p.owner LIKE 'discord:%')
  AND json_extract(p.wallet,'$.legacyTransfer.id') IS NULL`;
 
 function rankScope({adminOwner,discordOnly,testRankingOwners}){
- return testRankingOwners?{where:'p.banned_at IS NULL AND p.owner IN (SELECT value FROM json_each(?))',args:[JSON.stringify(testRankingOwners)]}:
+ return testRankingOwners?{where:`${unbannedSql('p')} AND p.owner IN (SELECT value FROM json_each(?))`,args:[JSON.stringify(testRankingOwners)]}:
   {where:visibility,args:[adminOwner,discordOnly]};
 }
 async function fillPlayerPower(db,{where,args},inventory){

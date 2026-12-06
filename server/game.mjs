@@ -35,6 +35,9 @@ import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDe
 import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
 import {archivedMergeRequest,mergeHistory,recordMerge} from './merge-history.mjs';
 import {gachaHistory,recordGachaOpening} from './gacha-history.mjs';
+import {activeBan,banResponse,requireUnbanned,unbannedSql} from './ban-status.mjs';
+import {setLuckOverride} from './admin-luck.mjs';
+import {playtestTarget} from '../web/admin-rules.js';
 
 const guestCookie='__Host-gdlb-save';
 const cookieLifetime=60*60*24*365;
@@ -44,7 +47,6 @@ const commandFields=new Set(['action','args','requestId']);
 const maxBody=550000;
 const maxTransferBody=2500000;
 const encoder=new TextEncoder();
-const banMessage='This account is banned from GD Kingdom.';
 const json=(body,status=200,cookie)=>{
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
  if(cookie)headers['Set-Cookie']=cookie;
@@ -107,7 +109,7 @@ async function identity(request,db,initial,owner){
 }
 
 async function profile(db,owner,create){
- const query='SELECT player_id,owner,revision,wallet,banned_at,leaderboard_excluded,collection_power,power_version,collection_rep FROM game_profiles WHERE owner=?';
+ const query='SELECT player_id,owner,revision,wallet,banned_at,banned_until,leaderboard_excluded,collection_power,power_version,collection_rep FROM game_profiles WHERE owner=?';
  let record=await one(db,query,owner);
  if(record||!create)return record;
  await db.prepare('INSERT OR IGNORE INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
@@ -121,12 +123,12 @@ async function savePackPresence(db,owner,{tab,visible}){
  for(let attempt=0;attempt<4;attempt++){
   const record=await profile(db,owner,false);
   if(!record)reject('Open the game to start your save.',401);
-  if(record.banned_at!==null)reject(banMessage,403,{banned:true});
+  requireUnbanned(record);
   const now=Date.now(),wallet=JSON.parse(record.wallet);
   if(!wallet.packStock)return {packStock:null,now};
   const stock=recordPackPresence(wallet,tab,visible,now);
   const {meta}=await db.prepare(`UPDATE game_profiles SET wallet=json_set(wallet,'$.packStock',json(?)),revision=revision+1
-   WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL`)
+   WHERE player_id=? AND owner=? AND revision=? AND ${unbannedSql()}`)
    .bind(JSON.stringify(stock),record.player_id,owner,record.revision).run();
   if(meta.changes)return {packStock:stock,now};
  }
@@ -156,8 +158,9 @@ async function collectionCounts(db,playerId,collectibleIds){
 }
 
 function canShowProfile(record,saved,adminOwner,testRankingOwners){
- if(testRankingOwners)return saved&&!record.banned_at&&testRankingOwners.includes(record.owner);
- return saved&&!record.banned_at&&!record.leaderboard_excluded&&record.owner!==adminOwner&&!saved.legacyTransfer;
+ if(!saved||activeBan(record))return false;
+ if(testRankingOwners)return testRankingOwners.includes(record.owner);
+ return !record.leaderboard_excluded&&record.owner!==adminOwner&&!saved.legacyTransfer;
 }
 
 async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners,discordRoles,showBadges=true,own=true}){
@@ -194,7 +197,7 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
  if(changes.size||reset)wallet.cardsRevision=version;
  const statements=[db.prepare(`UPDATE game_profiles SET wallet=?, revision=?, last_request=?,updated_at=?,
   leaderboard_excluded=MAX(leaderboard_excluded,?),collection_rep=?,collection_power=?,power_version=?,ranking_xp=?
-  WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL
+  WHERE player_id=? AND owner=? AND revision=? AND ${unbannedSql()}
    AND NOT EXISTS(SELECT 1 FROM game_requests WHERE player_id=? AND request_id=?)`+transferGuard+editionGuard+battleGuard)
   .bind(serializeWallet(wallet),version,writeId,now,Number(admin),rep,power,rankingVersion,wallet.playerXp||0,
    id,owner,record.revision,id,requestId,...(transferId?[transferId]:[]),...(editionUpdates?[editionUpdates]:[]))];
@@ -232,6 +235,11 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
 
 function adjustAdminWallet(wallet,args){
  const {field,mode,amount}=args||{};
+ if(field==='luckOverride'&&(mode==='set'||mode==='clear')){
+  if(mode==='set'&&amount==null)reject('Enter a Luck percentage.');
+  setLuckOverride(wallet,mode==='clear'?null:amount);
+  return {field,value:wallet.luckOverride??null};
+ }
  if(!Number.isFinite(amount)||amount<0)reject('Enter a valid amount.');
  if(field==='luck'&&(mode==='set'||mode==='add')){
   const next=(mode==='add'?(wallet.luck||0):0)+amount;
@@ -294,7 +302,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  for(let attempt=0;attempt<4;attempt++){
   const record=await profile(db,session.owner,false);
   if(!record)reject('Reload the page to reconnect to your save.',401);
-  if(record.banned_at!==null)reject(banMessage,403,{banned:true});
+  requireUnbanned(record);
   const previous=await one(db,'SELECT result FROM game_requests WHERE player_id=? AND request_id=?',record.player_id,requestId);
   let wallet=normalizeWallet(JSON.parse(record.wallet));
   if(wallet.pending){
@@ -308,7 +316,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    // The receipt may have committed after the profile read.
    const current=await profile(db,session.owner,false);
    if(!current)reject('Reload the page to reconnect to your save.',401);
-   if(current.banned_at!==null)reject(banMessage,403,{banned:true});
+   requireUnbanned(current);
    const saved=passiveMine?{wallet:normalizeWallet(JSON.parse(current.wallet)),saveRevision:current.revision}:
     await refreshAchievementWallet(db,current);
    const result=receipt?.coinEconomyVersion===coinEconomyVersion?receipt.result:normalizeCoinReceipt(action,receipt);
@@ -418,7 +426,7 @@ async function transferSave(db,session,body,getPool){
  for(let attempt=0;attempt<4;attempt++){
   const record=await profile(db,session.owner,false);
   if(!record)reject('Reload the page to reconnect to your save.',401);
-  if(record.banned_at!==null)reject(banMessage,403,{banned:true});
+  requireUnbanned(record);
   const wallet=normalizeWallet(JSON.parse(record.wallet));
   if(wallet.legacyTransfer){
    if(wallet.legacyTransfer.id!==transferId)reject('This online save already has a browser transfer.',409);
@@ -536,9 +544,11 @@ export function gameRoutes(readJson,hasArt){
     if(initial)return json(account);
     reject('Sign in with Discord to play.',401);
    }
-   if(owner&&await one(db,'SELECT 1 FROM game_profiles WHERE owner=? AND banned_at IS NOT NULL',owner)){
-    if(initial)return json({...account,banned:true,error:banMessage});
-    reject(banMessage,403,{banned:true});
+   const ban=owner&&activeBan(await one(db,'SELECT banned_at,banned_until FROM game_profiles WHERE owner=?',owner));
+   if(ban){
+    const notice=banResponse(ban);
+    if(initial)return json({...account,...notice});
+    reject(notice.error,403,notice);
    }
    const socialProfile=url.pathname==='/api/players'&&request.method==='GET'&&url.searchParams.has('player')&&url.searchParams.get('source')==='social';
    if(socialProfile&&!owner)reject('Sign in to view a social profile.',401);
@@ -568,6 +578,16 @@ export function gameRoutes(readJson,hasArt){
     const record=await profile(db,session.owner,false);
     return json(await playerModeration(db,record,url,request.method==='POST'?await readBody(request,4096):null));
    }
+   if(url.pathname==='/api/admin/playtest'){
+    if(!admin)reject('Admin tools are unavailable for this account.',403);
+    if(!env.managePlaytest)reject('Playtest access is available on the Discord game server.',404);
+    if(request.method==='GET')return json(env.managePlaytest());
+    const {action,target:value}=await readBody(request,1024),target=playtestTarget(value);
+    if(!target)reject('Enter an exact Discord username or user ID.');
+    if(target===env.discordUser||target==='@'+env.discordProfile?.username?.toLowerCase())reject('The owner already has access.');
+    if(action!=='grant'&&action!=='revoke')reject('Choose whether to grant or revoke playtest access.');
+    return json(env.managePlaytest(target,action==='grant'));
+   }
    if(url.pathname==='/api/game'&&view==='admin-arena'){
     if(!admin)reject('Admin tools are unavailable for this account.',403);
     const record=await profile(db,session.owner,false);
@@ -585,7 +605,7 @@ export function gameRoutes(readJson,hasArt){
     return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool},watch));
    }
    if(url.pathname==='/api/social'){
-    const record=owner&&await one(db,'SELECT player_id FROM game_profiles WHERE owner=? AND banned_at IS NULL',owner);
+    const record=owner&&await one(db,`SELECT player_id FROM game_profiles WHERE owner=? AND ${unbannedSql()}`,owner);
     if(!record)reject('Sign in to use Friends.',401);
     return json(await social(db,record,url,request.method==='POST'?await readBody(request,8000):null,env));
    }
@@ -601,7 +621,7 @@ export function gameRoutes(readJson,hasArt){
      const viewer=await profile(db,session.owner,false);
      const options={adminOwner,testRankingOwners:env.testRankingOwners,discordOnly:Number(requiresSignIn),playerId:viewer?.player_id||'',inventory};
      const record=await findPlayer(db,target),saved=record&&JSON.parse(record.wallet);
-     if(!record||record.banned_at!=null)reject('This player profile is unavailable.',404);
+     if(!record||activeBan(record))reject('This player profile is unavailable.',404);
      let player;
      if(socialProfile){
       if(!viewer||record.owner.startsWith('guest:')||requiresSignIn&&!record.owner.startsWith('discord:')||
@@ -630,7 +650,7 @@ export function gameRoutes(readJson,hasArt){
      const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player,rankHidden:socialProfile,discordRoles:env.discordRoles,showBadges:visibility.badges,own:player.mine});
      // Role lookups may complete after a friendship or sharing preference has changed.
      const current=await profile(db,record.owner,false),currentWallet=current&&JSON.parse(current.wallet);
-     if(!current||current.banned_at!=null||current.player_id!==target)reject('This player profile is unavailable.',404);
+     if(!current||activeBan(current)||current.player_id!==target)reject('This player profile is unavailable.',404);
      if(currentWallet.profileHidden&&!player.mine)reject('This player keeps their profile private.',403);
      const allowed=await socialPrivacy(db,viewer?.player_id,target,currentWallet);
      if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}
@@ -668,7 +688,8 @@ export function gameRoutes(readJson,hasArt){
    if(view==='achievement-stats')return json({'achievement-stats':await achievementStatistics(db,{adminOwner,discordOnly:requiresSignIn})});
    if(view==='banner-odds'){
     const target=url.searchParams.get('target');
-    return json({'banner-odds':await bannerOddsBreakdown(getPool,JSON.parse(record.wallet),url.searchParams.get('banner'),target===null?undefined:Number(target))});
+    return json({'banner-odds':await bannerOddsBreakdown(getPool,normalizeWallet(JSON.parse(record.wallet)),
+     url.searchParams.get('banner'),target===null?undefined:Number(target),{details:url.searchParams.get('details')==='1'})});
    }
    if(view==='banner-levels')return json({'banner-levels':await bannerShowcaseLevels(getPool,hasArt,JSON.parse(record.wallet))});
    if(view==='demon-featured-levels')return json(await browseDemonTargets(getPool,{
@@ -740,7 +761,7 @@ async function standings(request,db,session,accountSignIn,adminOwner,discordOnly
   const best=wallet?.arenaBest;
   if(!best)reject('Win an online arena battle before posting a score.');
   await db.prepare(`INSERT INTO game_scores(player_id,alias,tier,survivors,turns,score,posted_at)
-   SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND banned_at IS NULL)
+   SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND ${unbannedSql()})
    ON CONFLICT(player_id) DO UPDATE SET
    alias=excluded.alias,tier=excluded.tier,survivors=excluded.survivors,turns=excluded.turns,
    score=excluded.score,posted_at=CASE WHEN excluded.score>game_scores.score THEN excluded.posted_at ELSE game_scores.posted_at END

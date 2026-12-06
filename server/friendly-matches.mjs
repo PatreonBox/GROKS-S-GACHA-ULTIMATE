@@ -1,3 +1,4 @@
+import {unbannedSql} from './ban-status.mjs';
 import {isUuid,one,reject} from './game-http.mjs';
 import {arenaDeckFor,arenaQueueStaleMs,arenaUnlockXp,freeCombatSql} from './pvp-arena.mjs';
 import {newDuel,turnMs} from '../web/pvp-rules.js';
@@ -16,7 +17,7 @@ async function overview(db,id,testOwners){
   JOIN game_profiles p ON p.player_id=CASE WHEN i.player_a=? THEN i.player_b ELSE i.player_a END
   LEFT JOIN game_discord_profiles d ON 'discord:'||d.discord_id=p.owner
   LEFT JOIN game_scores s ON s.player_id=p.player_id
-  WHERE (i.player_a=? OR i.player_b=?) AND i.expires_at>? AND p.banned_at IS NULL${testOwners?scopedOwner:''} ORDER BY i.created_at DESC`)
+  WHERE (i.player_a=? OR i.player_b=?) AND i.expires_at>? AND ${unbannedSql('p')}${testOwners?scopedOwner:''} ORDER BY i.created_at DESC`)
   .bind(id,id,id,Date.now(),...(testOwners?[JSON.stringify(testOwners)]:[])).all();
  const active=await one(db,`SELECT m.id FROM game_pvp_players q JOIN game_pvp_matches m ON q.match_id=m.id
   WHERE q.player_id=? AND json_extract(m.state,'$.friendly')=1`,id);
@@ -31,7 +32,7 @@ async function playersFor(db,a,b,testOwners){
   LEFT JOIN game_pvp_players q ON p.player_id=q.player_id
   LEFT JOIN game_discord_profiles d ON 'discord:'||d.discord_id=p.owner
   LEFT JOIN game_scores s ON s.player_id=p.player_id
-  WHERE p.player_id IN (?,?) AND p.banned_at IS NULL${testOwners?scopedOwner:''}`).bind(a,b,...(testOwners?[JSON.stringify(testOwners)]:[])).all();
+  WHERE p.player_id IN (?,?) AND ${unbannedSql('p')}${testOwners?scopedOwner:''}`).bind(a,b,...(testOwners?[JSON.stringify(testOwners)]:[])).all();
  if(results.length!==2)reject('This friend is unavailable.',404);
  for(const row of results){
   const wallet=JSON.parse(row.wallet);
@@ -68,7 +69,7 @@ async function accept(db,id,invitation,services){
  const now=Date.now(),matchId=invitation.id,token=crypto.randomUUID();
  // Snapshot the squads and claim both seats in the same transaction as consuming the invite.
  const ready=`EXISTS(SELECT 1 FROM game_profiles p JOIN game_pvp_players q USING(player_id)
-  WHERE p.player_id=? AND p.revision=? AND p.banned_at IS NULL AND q.squad IS ? AND ${availableQueue} AND ${freeCombatSql})`;
+  WHERE p.player_id=? AND p.revision=? AND ${unbannedSql('p')} AND q.squad IS ? AND ${availableQueue} AND ${freeCombatSql})`;
  const snapshot=rows.flatMap(row=>[row.player_id,row.revision,row.squad,now-arenaQueueStaleMs]);
  const statements=rows.map(row=>db.prepare('INSERT OR IGNORE INTO game_pvp_players(player_id) VALUES(?)').bind(row.player_id));
  statements.push(db.prepare(`INSERT OR IGNORE INTO game_pvp_matches(id,player_a,player_b,state,deadline,write_token)

@@ -1662,6 +1662,69 @@ test('the HTTP server keeps the wallet and cards across a restart',async()=>{
  }
 });
 
+test('Owner playtest invitations grant and revoke live access, persist on the volume, and preserve verified handles',async()=>{
+ const volume=await mkdtemp(join(tmpdir(),'gd-playtest-invites-'));
+ const filename=join(volume,'gd-lvl-battles.sqlite');
+ const port=await unusedPort(),base='http://127.0.0.1:'+port,client='1570000000000000000';
+ const [owner,original,invitee,stranger]=['1580000000000000001','1580000000000000002','1580000000000000003','1580000000000000004'];
+ const variables={GAME_ADMIN_DISCORD_ID:owner,GAME_OWNER_ONLY:'1',GAME_PRIVATE_TESTERS:'legacy_handle'};
+ const cookie=(id,token)=>[id,'__Host-gdlb-discord-session='+token];
+ const sessions=new Map([owner,original,invitee,stranger].map((id,i)=>cookie(id,String(i+1).repeat(64))));
+ const {sqlite}=openGameDatabase(filename);
+ try{
+  const now=Date.now();
+  for(const [id,handle] of [[owner,'owner'],[original,'legacy_handle'],[invitee,'new_tester'],[stranger,'stranger']]){
+   sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)').run(id,handle,handle);
+   sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)').run(
+    createHash('sha256').update(sessions.get(id).split('=')[1]).digest('hex'),id,now+600_000);
+  }
+  assert.equal(privateTesters(sqlite,variables.GAME_PRIVATE_TESTERS).verify(original,'legacy_handle'),true);
+ }finally{sqlite.close();}
+ const call=(path,id,body,origin=publicOrigin)=>fetch(base+path,{
+  redirect:'manual',method:body?'POST':'GET',headers:{Cookie:sessions.get(id)||'',
+   ...(body?{Origin:origin,'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)
+ });
+ const route='/api/admin/playtest',edit=(target,action='grant',id=owner,origin)=>call(route,id,{target,action},origin);
+ let child;
+ try{
+  child=await launch(port,volume,client,variables);
+  assert.equal((await call('/',original)).status,200);
+  assert.equal((await call('/',invitee)).status,403);
+  assert.equal((await edit(invitee,'grant',original)).status,403);
+  assert.equal((await edit(invitee,'grant',owner,'https://elsewhere.example')).status,403);
+  assert.equal((await edit('Display names have spaces')).status,400);
+  assert.equal((await edit(owner)).status,400);
+  assert.equal((await (await call('/api/access',invitee)).json()).restricted,true);
+  const invited=await (await edit(' @NEW_TESTER ')).json();
+  assert.equal(invited.privateMode,true);
+  assert.ok(invited.testers.some(row=>row.target==='@new_tester'&&!row.saved));
+  assert.equal((await call('/app.js',invitee)).status,403);
+  const pinned=openGameDatabase(filename).sqlite;
+  try{
+   const rules=privateTesters(pinned,variables.GAME_PRIVATE_TESTERS);
+   assert.equal(rules.verify(stranger,'stranger'),false);
+   assert.equal(rules.verify(invitee,'new_tester'),true);
+   assert.equal(rules.verify(stranger,'new_tester'),false);
+  }finally{pinned.close();}
+  assert.equal((await call('/data/start.json',invitee)).status,200);
+  assert.equal((await (await call('/api/game',invitee)).json()).signedIn,true);
+  assert.equal((await call('/api/admin/playtest',invitee)).status,403);
+  assert.ok((await (await call(route,owner)).json()).testers.some(row=>row.discordId===invitee&&row.saved));
+  assert.equal((await edit(original,'revoke')).status,200);
+  assert.equal((await call('/',original)).status,403);
+  assert.equal((await edit(stranger)).status,200);
+  await stop(child);
+  child=await launch(port,volume,client,variables);
+  assert.equal((await call('/',original)).status,403);
+  assert.equal((await call('/',invitee)).status,200);
+  assert.equal((await call('/',stranger)).status,200);
+  assert.equal((await edit(invitee,'revoke')).status,200);
+  assert.equal((await call('/api/game?view=cards',invitee)).status,403);
+  assert.equal((await edit('@new_tester')).status,200);
+  assert.equal((await call('/',invitee)).status,200);
+ }finally{await stop(child);await rm(volume,{recursive:true,force:true});}
+});
+
 const tradePool=createCardPool(path=>JSON.parse(readFileSync(new URL('../web'+path,import.meta.url),'utf8')));
 
 test('the Discord profile bridge requires its key and respects every showcase privacy setting',async()=>{
@@ -2059,6 +2122,62 @@ test('Owner Demon Key grants are validated and each receipt adds keys once',asyn
  assert.equal(wallet.demonKeys,prior+20);
  assert.notEqual(wallet.marketExcluded,true);
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_admin_player_actions').get().count,1);
+});
+
+test('Timed bans block gameplay and discovery, then expire without changing the save or cancelling manual unban',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),player=f.player('timed',15,{wallet:{coins:321}}),viewer=f.player('viewer');
+ const admin='/api/admin/players',command={id:player.id,action:'ban',durationMinutes:15,requestId:crypto.randomUUID()};
+ const getPlayer=async()=>(await f.json(owner,admin+'?q=timed')).players[0];
+ for(const durationMinutes of [0,-15,1.5,'15',525601])await f.json(owner,admin,{...command,durationMinutes},400);
+ const first=(await f.json(owner,admin,command)).player;
+ assert.equal(first.bannedUntil-first.bannedAt,15*60_000);
+ assert.equal((await f.json(owner,admin,command)).player.bannedUntil,first.bannedUntil);
+ await f.json(owner,admin,{...command,durationMinutes:16},409);
+ assert.equal((await f.json(player)).bannedUntil,first.bannedUntil);
+ assert.equal((await f.json(player,'/api/game?view=cards',undefined,403)).bannedUntil,first.bannedUntil);
+ assert.deepEqual((await f.json(viewer,'/api/social?view=search&q=timed')).players,[]);
+ await f.json(viewer,'/api/players?player='+player.id,undefined,404);
+ f.sqlite.prepare('UPDATE game_profiles SET banned_until=? WHERE player_id=?').run(Date.now()-1,player.id);
+ assert.equal((await getPlayer()).bannedAt,null);
+ assert.equal((await f.json(player)).wallet.coins,321);
+ assert.equal((await f.json(viewer,'/api/social?view=search&q=timed')).players[0].id,player.id);
+ await f.json(viewer,'/api/players?player='+player.id);
+ const longer={...command,durationMinutes:60,requestId:crypto.randomUUID()};
+ assert.equal((await f.json(owner,admin,longer)).player.bannedUntil-(await getPlayer()).bannedAt,3600_000);
+ const restored=(await f.json(owner,admin,{id:player.id,action:'unban',requestId:crypto.randomUUID()})).player;
+ assert.equal(restored.bannedUntil,null);
+ assert.equal((await f.command(player,'guide.seen',{id:'gacha'})).wallet.coins,321);
+});
+
+test('Owner luck overrides quote and roll the applied percentage and restore the earned upgrades',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),player=f.player('lucky',15,{wallet:{luck:60,demonKeys:3}});
+ const path='/api/admin/players',body={id:player.id,action:'luck',amount:76.25,requestId:crypto.randomUUID()};
+ const odds='/api/game?view=banner-odds&banner=standard',sheet=async()=>(await f.json(player,odds+'&details=1'))['banner-odds'];
+ const base=await sheet();
+ assert.equal(base.luckPercent,15);
+ await f.json(player,path,body,403);
+ for(const amount of [-.25,101,88.3,'100'])await f.json(owner,path,{...body,amount},400);
+ const set=(await f.json(owner,path,body)).player;
+ assert.equal(set.luck,60);assert.equal(set.luckOverride,76.25);
+ await f.json(owner,path,{...body,amount:80},409);
+ const adjusted=await sheet();
+ assert.equal(adjusted.luckPercent,76.25);
+ assert.deepEqual(adjusted.rows,(await f.json(player,odds))['banner-odds']);
+ assert.ok(adjusted.rows.find(row=>row.category==='Insane Demon').adjusted>base.rows.find(row=>row.category==='Insane Demon').adjusted);
+ assert.equal(adjusted.rows.at(-1).adjusted,base.rows.at(-1).adjusted);
+ assert.ok(Math.abs(adjusted.rows.reduce((sum,row)=>sum+row.adjusted,0)-100)<1e-10);
+ const opening=(await f.command(player,'demon.pull',{banner:'standard',quantity:1})).opening;
+ assert.equal(opening.luckAtPurchase,305);assert.equal(opening.luckOverrideAtPurchase,76.25);
+ const pack=(await f.command(player,'pack.buy',{packId:'common',quantity:1})).opening;
+ assert.equal(pack.luckAtPurchase,305);
+ const zero=(await f.json(owner,path,{...body,amount:0,requestId:crypto.randomUUID()})).player;
+ assert.equal(zero.luckOverride,0);assert.equal((await sheet()).luckPercent,0);
+ const clear=(await f.json(owner,path,{...body,amount:null,requestId:crypto.randomUUID()})).player;
+ assert.equal(clear.luckOverride,null);assert.equal((await sheet()).luckPercent,15);
+ await f.command(player,'admin.adjust',{field:'luckOverride',mode:'set',amount:40},403);
+ const owned=await f.command(owner,'admin.adjust',{field:'luckOverride',mode:'set',amount:40});
+ assert.equal(owned.wallet.luckOverride,40);
+ assert.equal((await f.command(owner,'admin.adjust',{field:'luckOverride',mode:'clear'})).wallet.luckOverride,undefined);
 });
 
 test('Only the owner can set their own Arena Elo, and Arena activity locks it',async t=>{

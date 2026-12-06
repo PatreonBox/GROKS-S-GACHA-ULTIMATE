@@ -10,6 +10,7 @@ import {packStockLimit} from './pack-stock.js';
 import {dropAccess,dropEligible,difficulties,proportionalWeights} from './drop-access.js';
 import {playerProgress} from './player-progression.js';
 import {packLevels} from './level-access.js';
+import {effectiveLuckLevel,luckCap,luckStep} from './luck-setting.js';
 export {onOtherTab} from './game-client.js';
 export {difficulties} from './drop-access.js';
 
@@ -76,10 +77,10 @@ const godlySecretTickets=version=>version<6?100:Math.round(impossiblePercent*TIC
 export const packQuantities=[1,10,packStockLimit];
 export const upgradeVersion=1;
 export const upgrades={
- luck:{name:'Gacha Luck',max:400,price:75},
+ luck:{name:'Gacha Luck',max:luckCap/luckStep,price:75},
  bonus:{name:'Extra Gacha Card',max:320,price:62.5},
 };
-const percentPerLevel=.25;
+const percentPerLevel=luckStep;
 export function upgradePercent(key,level=0){
  return Math.max(0,Math.min(upgrades[key].max,Number(level)||0))*percentPerLevel;
 }
@@ -262,7 +263,7 @@ export function randomBelow(limit){
 export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
  if(!packs.includes(pack)||!Number.isSafeInteger(quantity)||quantity<1||quantity>packStockLimit)throw Error('Choose a valid pack quantity.');
  const playerLevel=playerProgress(wallet.playerXp).level,access=dropAccess(playerLevel);
- const odds=oddsFor(pack,wallet.luck,{playerLevel}),bonus=Math.round(bonusChance(wallet.bonus)*100);
+ const luck=effectiveLuckLevel(wallet),odds=oddsFor(pack,luck,{playerLevel}),bonus=Math.round(bonusChance(wallet.bonus)*100);
  const extremes=access.rankFloor&&pools[10]?pools[10].filter(row=>dropEligible(row,access)):pools[10];
  const referenceTickets=extremeReferenceTickets();
  const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[];
@@ -283,7 +284,8 @@ export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
    drawDifficultyPercents.push(odds[index].percent);
   }
  }
- return {packId:pack.id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,luckAtPurchase:wallet.luck,playerLevelAtPurchase:playerLevel,
+ return {packId:pack.id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,luckAtPurchase:luck,
+  luckOverrideAtPurchase:wallet.luckOverride,playerLevelAtPurchase:playerLevel,
   finishVersion,packOddsVersion,oddsVersion:rankOddsVersion};
 }
 

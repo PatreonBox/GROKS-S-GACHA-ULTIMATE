@@ -87,7 +87,6 @@
 .banner-pity progress::-webkit-progress-bar{background:#313445;border-radius:99px}
 .banner-pity progress::-webkit-progress-value{background:var(--pity-color);border-radius:99px}
 .banner-pity progress::-moz-progress-bar{background:var(--pity-color);border-radius:99px}
-.banner-pity-guide{padding-inline-start:20px;line-height:1.6}
 .banner-draw-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px;margin-top:14px}
 .banner-draw{justify-content:space-between;text-align:left;gap:5px}
 .banner-draw.primary{border-color:var(--banner);background:var(--banner);color:#132131}
@@ -129,14 +128,71 @@
 .banner-dialog-head h2{font:800 clamp(27px,6vw,37px)/1 var(--game-font);margin:0}
 .banner-dialog-head .iconbtn{width:42px;height:42px;flex:none}
 .banner-dialog p{color:#ced9ee;font-size:14px;margin:8px 0 11px}
-.banner-odds{width:100%;text-align:left;border-collapse:collapse;font-size:14px}
-.banner-odds th,.banner-odds td{padding:7px 3px;border-bottom:1px solid #bac8fe25}
-.banner-odds :is(th,td):last-child{text-align:right}
-.banner-odds .card-rarity{font-size:.88rem}
-.banner-odds-cards{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:.75rem;font-weight:550;color:#d1d9e9}
-.banner-odds-cards img{width:21px;height:21px;object-fit:contain;flex:none}
-.banner-odds :is(th,td):nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:465px){.banner-odds{font-size:.74rem}.banner-odds-cards{font-size:.67rem}.banner-odds .card-rarity{font-size:.73rem}}
+.banner-odds-dialog[open]{
+ display:flex;flex-direction:column;width:min(1030px,calc(100% - 16px));max-height:calc(100dvh - 16px);
+ padding:10px clamp(8px,1.7vw,20px);overflow:hidden;
+}
+.banner-odds-dialog>.banner-dialog-head{align-items:center;flex:none;gap:8px;margin:0 0 7px}
+.banner-odds-dialog>.banner-dialog-head h2{font-size:clamp(16px,3vw,31px);line-height:1.09}
+.banner-odds-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.banner-odds-summary{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin:0 0 8px}
+.banner-odds-summary p,.banner-odds-guarantees p{margin:0;color:#ffe0b5;font-size:.81rem;line-height:1.27}
+.banner-odds-summary dl{display:flex;flex-wrap:wrap;gap:5px;margin:0}
+.banner-odds-summary dl>div,.banner-odds-featured{
+ display:flex;align-items:baseline;gap:6px;padding:4px 7px;border:1px solid #dfae756d;border-radius:5px;
+ background:#533220;color:#ffe2b9;font-size:.78rem;line-height:1.2;
+}
+.banner-odds-summary dd{margin:0;color:#fff3cf;font-weight:800}
+.banner-odds-featured{flex-wrap:wrap;gap:4px 12px;margin-bottom:8px}
+.banner-odds-featured strong{flex:1;min-width:130px;color:#ffe7a0;overflow-wrap:anywhere}
+.banner-odds-featured b{white-space:nowrap;color:#fff4d9}
+.banner-odds-switch{display:none}
+.banner-odds-grid{display:grid;align-items:start;gap:9px}
+.banner-odds-grid[data-split]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.banner-odds-card{min-width:0;padding:0 6px 3px;border:1px solid #dfae756d;border-radius:6px;background:#573523d9}
+.banner-odds{width:100%;text-align:left;border-collapse:collapse;font-size:clamp(.69rem,1.3vw,.86rem);line-height:1.17}
+.banner-odds caption{text-align:left;padding:7px 4px 5px;color:#fff;font-size:.91rem}
+.banner-odds :is(th,td){padding:3px 4px;vertical-align:middle;border-top:1px solid #edbd872b}
+.banner-odds thead th{color:#ffddad;font-size:.77em;letter-spacing:.023em}
+.banner-odds :is(th,td):nth-child(n+2){width:1%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.banner-odds tbody td{color:#f5dec6}
+.banner-odds tbody td.banner-applied-rate{color:#fff1b0;font-weight:800}
+.banner-odds tbody tr:nth-child(2n){background:#c89a6712}
+.banner-odds-cards,.banner-odds-name{display:flex;align-items:center;gap:4px;min-width:0}
+.banner-odds-cards{justify-content:space-between;font-weight:650}
+.banner-odds-name img{width:17px;height:17px;object-fit:contain;flex:none}
+.banner-odds .card-rarity,.banner-odds-guarantees .card-rarity{
+ align-self:center;gap:3px;padding:0;border:0;background:none;font-size:.77em;letter-spacing:0;
+}
+.banner-odds-guarantees{margin-top:9px;display:grid;gap:4px}
+.banner-odds-guarantees h3{margin:0;font-size:.91rem}
+.banner-odds-guarantees ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;list-style:none;margin:0;padding:0}
+.banner-odds-guarantees li{
+ display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:4px 6px;min-width:0;
+ border:1px solid #dfae756d;border-radius:5px;background:#573523d9;color:#ffe8c3;font-size:.79rem;
+}
+.banner-odds-guarantees li>strong{display:flex;align-items:center;gap:3px}
+.banner-odds-guarantees .card-rarity{font:inherit}
+.banner-odds-guarantees li>span{color:#fff6df;font-weight:750}
+.banner-odds-guarantees li>small{margin-inline-start:auto;color:#ffdbad}
+.banner-odds-guarantees p.banner-odds-unlock{color:#ffec9b}
+@media(max-width:740px){
+ .banner-odds-grid[data-split]{grid-template-columns:minmax(0,1fr)}
+ .banner-odds-switch{display:flex;gap:5px;margin-bottom:4px}
+ .banner-odds-switch button{flex:1;min-height:31px;padding:2px 4px;font-size:clamp(.65rem,2.4vw,.82rem)}
+ .banner-odds-switch button[aria-pressed="true"]{--gd-plate:var(--gd-green);outline:1px solid #eed492}
+ .banner-odds-grid[data-odds-visible="primary"]>[data-odds-group="ranked"],
+ .banner-odds-grid[data-odds-visible="ranked"]>[data-odds-group="primary"]{display:none}
+ .banner-odds-grid[data-split] caption{padding-block:4px;font-size:.72rem}
+ .banner-odds :is(th,td){padding-inline:3px}
+}
+@media(max-width:420px){
+ .banner-odds-dialog>.banner-dialog-head .iconbtn{width:34px;height:34px}
+ .banner-odds-card{padding-inline:3px}
+ .banner-odds-cards{gap:3px}
+ .banner-odds-name img{width:15px;height:15px}
+ .banner-odds-guarantees li{font-size:.71rem}
+}
 .featured-dialog{width:min(95vw,710px)}
 .featured-filters{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:9px}
 .featured-status{min-height:1.25em}
@@ -229,9 +285,3 @@
 .demon-gacha[data-demon-banner="pro"] .banner-chest{
  grid-area:1/2;width:100%;height:auto;max-height:290px;
 }
-
-.banner-dialog:has(.banner-odds-body){width:min(96vw,700px);font-family:var(--game-font)}
-.banner-dialog:has(.banner-odds-body) p{font-size:clamp(.95rem,1.3vw,1.08rem);line-height:1.4}
-.banner-dialog .banner-odds{font-size:clamp(.88rem,1.4vw,1.06rem)}
-.banner-dialog .banner-odds-cards{font-size:clamp(.78rem,1.1vw,.94rem)}
-.banner-dialog .banner-odds td{white-space:normal}

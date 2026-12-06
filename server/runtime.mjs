@@ -10,6 +10,7 @@ import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
 import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
+import {activeBan,banResponse} from './ban-status.mjs';
 
 const port=Number(process.env.PORT||8080);
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('PORT must be a valid port.');
@@ -41,6 +42,7 @@ const maintenance=sqlite.prepare('SELECT locked_at, generation FROM game_mainten
 const lockGame=sqlite.prepare('UPDATE game_maintenance SET locked_at=? WHERE id=1 AND locked_at IS NULL');
 const openGame=sqlite.prepare('UPDATE game_maintenance SET locked_at=NULL WHERE id=1');
 const refreshGame=sqlite.prepare('UPDATE game_maintenance SET generation=generation+1 WHERE id=1');
+const banFor=sqlite.prepare('SELECT banned_at,banned_until FROM game_profiles WHERE owner=?');
 const extendDeadlines=sqlite.prepare('UPDATE game_pvp_matches SET deadline=deadline+?, revision=revision+1 WHERE finished=0');
 let arenaAccess=new AbortController();
 const arenaTimer=setInterval(()=>{
@@ -78,19 +80,22 @@ function manageMaintenance(request,url,owner){
 const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
-const privatePage=`<!doctype html>
+const privatePage=(hasTesters,restricted)=>`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GD Kingdom · Private</title><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101019;color:#f2eaff;font:1rem/1.5 system-ui,sans-serif}
 main{width:min(25rem,calc(100% - 5rem));padding:2rem;border:1px solid #3e3452;border-radius:1rem;background:#1c1828}
 h1{margin:0;font-size:1.6rem}p{margin:0 0 1.25rem;color:#d9cbe9}a{display:inline-block;padding:.65rem 1rem;border-radius:.45rem;background:#c4a2ff;color:#170e26;font-weight:700}a:focus-visible{outline:2px solid #fff;outline-offset:3px}
-</style></head><body><main><h1>GD Kingdom</h1><p>${privateMessage}</p><a href="/signin-with-discord">${testers.enabled?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a></main></body></html>`;
+</style></head><body><main><h1>GD Kingdom</h1><p>${privateMessage}</p>${restricted?
+ '<p>A playtest invitation is required for this Discord account.</p>':hasTesters?
+ '<p>Sign in with the Discord account invited to playtest.</p>':''}<a href="/signin-with-discord">${hasTesters?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a></main></body></html>`;
 
 function privateResponse(request,url,account){
  const status=account?403:401;
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
  if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html')){
-  return new Response(request.method==='GET'?privatePage:null,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+  const html=request.method==='GET'?privatePage(testers.roster(adminDiscordId).length>0,Boolean(account)||url.searchParams.get('discord')==='restricted'):null;
+  return new Response(html,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  }
  return new Response(request.method==='HEAD'?null:JSON.stringify({error:privateMessage}),{
   status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}
@@ -116,10 +121,12 @@ const server=http.createServer(async(req,res)=>{
   const request=new Request(url,{method:req.method,headers,signal,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
   const account=discord?.account(request);
   const owner=Boolean(account&&/^\d{17,20}$/.test(adminDiscordId)&&account.id===adminDiscordId);
-  const discordEntry=discord&&request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname);
-  const denied=ownerOnly&&!discordEntry&&(!account||account.id!==adminDiscordId&&!testers.allowed(account.id));
+  const discordEntry=discord&&(request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname)||
+   request.method==='POST'&&url.pathname==='/api/auth/discord/logout');
+  const denied=()=>ownerOnly&&!discordEntry&&!owner&&!testers.allowed(account?.id);
   const botProfile=url.pathname==='/api/discord/profile';
-  if(botProfile&&!denied){
+  const restricted=denied();
+  if(botProfile&&!restricted){
    const authorization=Buffer.from(request.headers.get('authorization')||'');
    if(!botAuthorization||authorization.length!==botAuthorization.length||!timingSafeEqual(authorization,botAuthorization)){
     const status=botAuthorization?401:503;
@@ -137,18 +144,28 @@ const server=http.createServer(async(req,res)=>{
   let response;
   if(url.pathname==='/api/access'&&request.method==='GET'){
    const state=maintenanceState(maintenance.get());
-   response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account)});
-  }else if(denied)response=privateResponse(request,url,account);
+   const ban=account&&!restricted&&activeBan(banFor.get('discord:'+account.id));
+   response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account),
+    ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
+  }else if(restricted)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
   const friends=account&&url.pathname==='/api/social'&&url.searchParams.get('view')==='suggestions'?discord.friendDirectory(request):null;
   response??=await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordFriendStatus:friends?.status,discordFriendIds:()=>friends?.ids||[],discordRoles,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
-   ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/social'||url.pathname==='/api/pvp'&&['ranks','friendly'].includes(url.searchParams.get('view'))||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
+   ...(ownerOnly&&(url.pathname==='/api/players'||url.pathname==='/api/social'||url.pathname==='/api/pvp'&&['ranks','friendly'].includes(url.searchParams.get('view'))||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
+   managePlaytest:discord&&((target,grant)=>{
+    if(target)testers.change(target,grant,adminDiscordId);
+    return {privateMode:ownerOnly,testers:testers.roster(adminDiscordId)};
+   }),
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });
-  if(watchingArena&&lockedApi&&!denied)response=lockResponse()??response;
+  if(watchingArena&&lockedApi&&!restricted){
+   const ban=account&&activeBan(banFor.get('discord:'+account.id));
+   if(denied())response=privateResponse(request,url,account);
+   else response=lockResponse()??(ban?maintenanceResponse(banResponse(ban),403):response);
+  }
   if(res.destroyed)return;
   const outputHeaders=Object.fromEntries(response.headers);
   if(ownerOnly)outputHeaders['cache-control']='private, no-store';

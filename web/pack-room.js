@@ -3,6 +3,7 @@ import {openCardInspector} from './card-inspector.js';
 import {conditionNames,leadCopy,editionOf,finishOf} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
+import {effectiveLuckLevel} from './luck-setting.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
@@ -160,7 +161,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  };
  const failure=e=>announce(e?.message||'Could not save this change. Please try again.');
  function applyWallet(w,{pans=[]}={}){
-  const first=!wallet,oldLuck=wallet?.luck,previousLevel=playerLevel;
+  const first=!wallet,oldLuck=effectiveLuckLevel(wallet),previousLevel=playerLevel;
   wallet=w;walletError='';refreshId++;
   if(typeof w.activePvpMatch==='boolean')pvpActive=w.activePvpMatch;
   if(Number.isFinite(w.kingdomClock))serverClockOffset=w.kingdomClock-Date.now();
@@ -177,7 +178,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   progressionRoom.setWallet(w);
   cubes.setWallet(w);
   kingdom.setWallet(w);
-  if(view==='collection'&&collectionSort==='rarity'&&(oldLuck!==w.luck||previousLevel!==playerLevel)&&byId('binderResults'))binder();
+  if(view==='collection'&&collectionSort==='rarity'&&(oldLuck!==effectiveLuckLevel(w)||previousLevel!==playerLevel)&&byId('binderResults'))binder();
   if(first&&!routeLocked&&['index','vault'].includes(view))stations.show(view,w);
   mergeStation.setWallet(w);
   battle.setWallet(w);army.setWallet(w);battleChanged();
@@ -425,8 +426,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   });
  }
  function renderOdds(){
-  const table=byId('oddsTable'),luck=wallet?.luck||0;
-  const stamp=luck+'/'+playerLevel,access=dropAccess(playerLevel);
+  const table=byId('oddsTable'),luck=effectiveLuckLevel(wallet),override=wallet?.luckOverride;
+  const stamp=[luck,override,playerLevel].join('/'),access=dropAccess(playerLevel);
   if(table.dataset.rollOdds===stamp)return;
   table.dataset.rollOdds=stamp;
   const odds=oddsFor(selected,luck,{playerLevel}),raw=oddsFor(selected,0,{playerLevel}),peak=mostLikelyDifficulty(odds);
@@ -437,7 +438,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const group=(label,rows)=>'<table class="pack-rate-table"><thead><tr><th>'+gdText(label)+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
   table.innerHTML=group('Star levels',odds.slice(0,6))+group('Demons',odds.slice(6));
   byId('packPeak').innerHTML='<span>Most likely</span> '+faceIcon(peak.category)+peak.category+' <b>'+formatDrawOdds(peak.percent)+'</b>';
-  setText('luckStatus',luck?pct(upgradePercent('luck',luck))+' Luck reroll':'No Luck reroll');
+  setText('luckStatus',override!=null?pct(override)+' reroll · testing':luck?pct(upgradePercent('luck',luck))+' Luck reroll':'No Luck reroll');
   const dest=byId('rankOdds');
   dest.closest('details').hidden=odds[10].weight===0;
   if(!odds[10].weight)return;
@@ -702,7 +703,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      .finally(()=>{rarityLoading=null;if(view==='collection')binder()});
     return;
    }
-   const chance=inventoryOdds(rankedPool,rarityPack,wallet?.luck||0,playerLevel);
+   const chance=inventoryOdds(rankedPool,rarityPack,effectiveLuckLevel(wallet),playerLevel);
    for(const c of sorted)chances.set(c.id,{...chance(c),rarityIndex:cardRarity(c).index});
   }
   sorted.sort((a,b)=>(rarity?comparePullRarity(chances.get(a.id),chances.get(b.id)):collectionSort==='copies'?b.copies-a.copies:collectionSort==='difficulty'?compareMergeStrength(a.row,b.row,cardCategories):0)||b.last-a.last||a.id-b.id);
@@ -918,7 +919,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    bonuses?'<span><img src="/reward-media/extra-card.webp" alt=""> +'+number(bonuses)+' bonus '+(bonuses===1?'card':'cards')+'</span>':''
   ].join('');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+number(last.playerLevelAtPurchase)+' and ':'';
-  const odds=(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+'Luck level '+number(last.luckAtPurchase??0)+'. '+
+  const luckAtDraw=last.luckOverrideAtPurchase==null?'Luck level '+number(last.luckAtPurchase??0):pct(last.luckOverrideAtPurchase)+' testing Luck';
+  const odds=(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+luckAtDraw+'. '+
    (banner?(last.drawBaseGroupPercents?'Base and applied luck odds use the card’s difficulty or rank band. Select a card for its exact odds, including its focus or guarantee.':'This opening shows its originally recorded odds.'):'Base uses zero Luck. Ranked Extremes and vault cards use individual odds.')+' Foil odds include the finish roll.';
   body.innerHTML='<section class="brownbox result-sheet" aria-labelledby="pullResultTitle"><div class="result-scroll"><div class="result-content">'+
    '<div class="draw-summary"><header class="draw-heading"><div class="draw-emblem">'+emblem+'</div><div><p class="draw-source">'+

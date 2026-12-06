@@ -1,3 +1,4 @@
+import {activeBan,unbannedSql} from './ban-status.mjs';
 import {playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {cardCategories,normalizeWallet} from '../web/pack-engine.js';
 import {impossibleCategory,impossibleCover,impossibleTier} from '../web/impossible-cards.js';
@@ -16,7 +17,7 @@ const offerLifetime=48*86_400_000;
 const offerLimit=25;
 const listSize=16;
 const getTrade=(db,id)=>one(db,'SELECT * FROM game_trades WHERE trade_id=?',id);
-const currentProfile='EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND revision=? AND banned_at IS NULL)';
+const currentProfile=`EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND revision=? AND ${unbannedSql()})`;
 const resolvedTrade='EXISTS(SELECT 1 FROM game_trades WHERE trade_id=? AND resolution_id=?)';
 const openOffer="status='pending' AND expires_at>? AND expires_at>unixepoch('now','subsec')*1000";
 const payload=cards=>JSON.stringify(cards);
@@ -28,13 +29,13 @@ async function ownedSecrets(db,id){
 const marketTrusted=(record,wallet,adminOwner)=>record.owner!==adminOwner&&!record.leaderboard_excluded&&!wallet.legacyTransfer&&!wallet.marketExcluded;
 
 function requireLevel(record){
- if(!record||record.banned_at!==null)reject('This player is unavailable for trading.',403);
+ if(!record||activeBan(record))reject('This player is unavailable for trading.',403);
  if(playerProgress(JSON.parse(record.wallet).playerXp).level<tradeLevel)reject(tradeLevelNotice,403);
 }
 
 function readyPair(viewer,other,discordOnly){
  requireLevel(viewer);
- if(!other||other.player_id===viewer.player_id||other.banned_at!==null||other.owner.startsWith('guest:')||
+ if(!other||other.player_id===viewer.player_id||activeBan(other)||other.owner.startsWith('guest:')||
    (discordOnly&&!other.owner.startsWith('discord:')))reject('This player is unavailable for trading.',404);
  requireLevel(other);
  const mine=tradePreferences(JSON.parse(viewer.wallet)),theirs=tradePreferences(JSON.parse(other.wallet));
@@ -250,7 +251,7 @@ async function resolveTrade(db,viewer,id,action,context){
   if(current!=='pending')reject('This offer is already '+current+'.',409);
   const updated=action==='accept'?await acceptTrade(db,trade,context,now):Boolean((await db.prepare(`UPDATE game_trades
    SET status=?,resolved_at=? WHERE trade_id=? AND ${openOffer}
-    AND EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND banned_at IS NULL)`)
+    AND EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND ${unbannedSql()})`)
    .bind(status,now,id,now,viewer.player_id).run()).meta.changes);
   if(updated)return describeTrade(db,await getTrade(db,id),viewer.player_id,now);
  }

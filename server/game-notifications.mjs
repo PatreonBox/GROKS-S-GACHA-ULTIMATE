@@ -1,3 +1,4 @@
+import {activeBan,unbannedSql} from './ban-status.mjs';
 import {demonKeyDiscordBonus,keyLimit,rewardDemonKeys,initDemonKeys} from '../web/demon-keys.js';
 import {one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
@@ -11,7 +12,7 @@ export async function grantDiscordKeyBonus(db,record,id,now=Date.now()){
  const bonus=await bonusRecord(db,id);
  if(!bonus||bonus.redeemed_at!==null)return {record,verified:Boolean(bonus),claimed:Boolean(bonus)};
  const owner='discord:'+id;
- for(let attempt=0;attempt<4&&record?.banned_at===null;attempt++){
+ for(let attempt=0;attempt<4&&record&&!activeBan(record,now);attempt++){
   const wallet=JSON.parse(record.wallet);
   initDemonKeys(wallet);
   if(wallet.demonKeys>keyLimit-demonKeyDiscordBonus)return {record,verified:true,claimed:false};
@@ -19,7 +20,7 @@ export async function grantDiscordKeyBonus(db,record,id,now=Date.now()){
   const updated=serializeWallet(wallet);
   const [credited]=await db.batch([
    db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?
-    WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL
+    WHERE player_id=? AND owner=? AND revision=? AND ${unbannedSql()}
      AND EXISTS(SELECT 1 FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL AND redeemed_at IS NULL)`)
     .bind(updated,now,record.player_id,owner,record.revision,id),
    db.prepare(`UPDATE game_discord_key_bonus SET redeemed_at=?
@@ -28,7 +29,7 @@ export async function grantDiscordKeyBonus(db,record,id,now=Date.now()){
   if(credited.meta.changes){
    return {record:{...record,wallet:updated,revision:record.revision+1},verified:true,claimed:true,keyBonus:{keys:demonKeyDiscordBonus}};
   }
-  const current=await one(db,'SELECT player_id,owner,wallet,revision,banned_at FROM game_profiles WHERE owner=?',owner);
+  const current=await one(db,'SELECT player_id,owner,wallet,revision,banned_at,banned_until FROM game_profiles WHERE owner=?',owner);
   const receipt=await bonusRecord(db,id);
   if(receipt?.redeemed_at!=null)return {record:current,verified:true,claimed:true};
   record=current;

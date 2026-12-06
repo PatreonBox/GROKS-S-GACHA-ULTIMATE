@@ -1,8 +1,9 @@
 import {playerProgress} from '../web/player-progression.js';
 import {discordAvatar} from './player-rankings.mjs';
 import {one} from './game-http.mjs';
+import {unbannedSql} from './ban-status.mjs';
 
-const directory=`SELECT p.player_id,p.owner,p.wallet,p.revision,p.banned_at,p.leaderboard_excluded,p.collection_power,p.collection_rep,p.power_version,
+const directory=`SELECT p.player_id,p.owner,p.wallet,p.revision,p.banned_at,p.banned_until,p.leaderboard_excluded,p.collection_power,p.collection_rep,p.power_version,
  d.username,d.display_name,d.avatar_hash,d.default_avatar_index,substr(p.owner,9) AS discord_id,s.alias
  FROM game_profiles p
  LEFT JOIN game_discord_profiles d ON p.owner='discord:' || d.discord_id
@@ -25,7 +26,7 @@ export async function searchPlayers(db,term,{exclude,discordOnly,minXp,enabledOn
  const filters=[nameMatch,"p.owner NOT LIKE 'guest:%'",'p.player_id<>?'];
  const args=[query,query,query,...(byDiscordId?[query]:[]),...(admin?[query]:[]),exclude];
  if(discordOnly)filters.push("p.owner LIKE 'discord:%'");
- if(!admin)filters.push('p.banned_at IS NULL');
+ if(!admin)filters.push(unbannedSql('p'));
  if(Number.isFinite(minXp)){
   filters.push("json_extract(p.wallet,'$.playerXp')>=?");
   args.push(minXp);

@@ -251,6 +251,7 @@
  <div class="player-dialog-body">
   <div class="admin-tabs" role="group" aria-label="Admin tools sections">
    <button type="button" class="outline" data-admin-tab="players" aria-pressed="true">Manage players</button>
+   <button type="button" class="outline" data-admin-tab="playtest" aria-pressed="false">Playtest access</button>
    <button type="button" class="outline" data-admin-tab="mine" aria-pressed="false">My save</button>
    <button type="button" class="outline" data-admin-tab="arena" aria-pressed="false">Arena testing</button>
    <button type="button" class="outline" data-admin-tab="kingdom" aria-pressed="false">Kingdom testing</button>
@@ -265,36 +266,71 @@
    </form>
    <ul class="admin-player-results" id="adminPlayerResults" aria-label="Matching players"></ul>
    <section class="admin-target" id="adminTarget" hidden>
-    <div class="admin-target-heading"><strong data-admin-target-name></strong><small data-admin-target-meta></small></div>
+    <div class="admin-target-header">
+     <div class="admin-target-heading"><strong data-admin-target-name></strong><small data-admin-target-meta></small></div>
+     <button type="button" class="outline" data-admin-invite-player>Playtest access</button>
+    </div>
+    <div data-admin-luck="player"></div>
     <form id="adminPlayerAdjustment" class="admin-form">
      <label>Action <select name="field"><option value="level">Set level</option><option value="coins">Set coins</option><option value="demonKeys">Give Demon Keys</option></select></label>
      <label>Amount <input name="amount" type="number" inputmode="numeric" min="0" step="1" required></label>
      <button type="submit" class="primary">Apply</button>
     </form>
     <div class="admin-ban-actions">
-     <button type="button" class="outline admin-danger" id="adminPlayerBan"></button>
-     <div id="adminBanConfirmation" hidden>
-      <p data-admin-ban-prompt></p>
-      <button class="outline" type="button" id="cancelAdminBan">Cancel</button>
-      <button class="outline admin-danger" type="button" id="confirmAdminBan"></button>
+     <div class="admin-ban-bar">
+      <p data-admin-ban-state></p>
+      <button type="button" class="outline admin-danger" id="adminPlayerBan" aria-controls="adminBanConfirmation" aria-expanded="false">Ban player</button>
+      <button type="button" class="outline" data-admin-unban hidden>Unban now</button>
      </div>
+     <form id="adminBanConfirmation" hidden>
+      <p data-admin-ban-prompt></p>
+      <fieldset class="admin-form admin-ban-duration">
+       <label>Ban duration
+        <select name="period">
+         <option value="15">15 minutes</option>
+         <option value="60">1 hour</option>
+         <option value="1440">24 hours</option>
+         <option value="10080">7 days</option>
+         <option value="43200">30 days</option>
+         <option value="custom">Custom</option>
+         <option value="permanent">Permanent</option>
+        </select>
+       </label>
+       <label data-ban-custom hidden>Length <input name="durationLength" type="number" inputmode="numeric" min="1" step="1" value="1" required disabled></label>
+       <label data-ban-custom hidden>Unit <select name="unit" disabled><option value="1">Minutes</option><option value="60" selected>Hours</option><option value="1440">Days</option></select></label>
+      </fieldset>
+      <p class="admin-note" data-admin-ban-end></p>
+      <div class="admin-ban-buttons">
+       <button class="outline" type="button" id="cancelAdminBan">Cancel</button>
+       <button class="outline admin-danger" type="submit" id="confirmAdminBan">Confirm ban</button>
+      </div>
+     </form>
     </div>
    </section>
+  </section>
+  <section data-admin-pane="playtest" hidden>
+   <p class="admin-access-mode" data-admin-playtest-mode role="status"></p>
+   <form id="adminPlaytestInvite" class="admin-search" hidden>
+    <label>Discord username or user ID
+     <input type="text" name="target" placeholder="@username or Discord ID" maxlength="33" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="adminPlaytestHint">
+    </label>
+    <button type="submit" class="primary">Grant access</button>
+   </form>
+   <p class="admin-note" id="adminPlaytestHint">Invite by exact username or Discord ID. Players enter through Discord sign-in.</p>
+   <ul class="admin-playtest-list" aria-label="Playtest access list"></ul>
   </section>
   <section data-admin-pane="mine" hidden>
   <dl class="admin-balances">
    <div><dt>Player level</dt><dd data-admin-balance="level">—</dd></div>
-   <div><dt>Luck</dt><dd data-admin-balance="luck">—</dd></div>
    <div><dt>Coins</dt><dd data-admin-balance="coins">—</dd></div>
    <div><dt>Gems</dt><dd data-admin-balance="gems">—</dd></div>
    <div><dt>Demon Keys</dt><dd data-admin-balance="demonKeys">—</dd></div>
   </dl>
+  <div data-admin-luck="mine"></div>
   <form id="adminAdjustment" class="admin-form">
    <label>Action
     <select name="adjustment">
      <option value="level:set">Set my level</option>
-     <option value="luck:set">Set luck</option>
-     <option value="luck:add">Add luck</option>
      <option value="coins:add">Give coins</option>
      <option value="coins:set">Set coins</option>
      <option value="gems:set">Set gems</option>
@@ -362,6 +398,24 @@
   <p id="adminToolsStatus" class="player-form-status" role="status"></p>
  </div>
 </dialog>
+<template id="adminLuckTemplate">
+ <section class="admin-luck-card">
+  <div class="admin-luck-heading">
+   <h3>Gacha Luck</h3>
+   <span class="admin-luck-source" data-luck-source></span>
+  </div>
+  <dl class="admin-luck-values">
+   <div><dt>Earned</dt><dd data-luck-earned>—</dd></div>
+   <div><dt>Applied</dt><dd data-luck-applied>—</dd></div>
+  </dl>
+  <form class="admin-form admin-luck-form">
+   <label>Luck override (%) <input name="percent" type="number" inputmode="decimal" required></label>
+   <button type="submit" class="primary">Set Luck</button>
+   <button type="button" class="outline" data-luck-clear>Use earned Luck</button>
+  </form>
+  <p class="admin-note" data-luck-preview></p>
+ </section>
+</template>
 <section id="gameNotifications" class="game-notifications" popover aria-labelledby="notificationsTitle">
  <div class="notification-heading"><h2 data-gd-title id="notificationsTitle">Notifications</h2><button class="outline" id="readNotifications" type="button" hidden>Mark all read</button><button class="iconbtn" type="button" popovertarget="gameNotifications" popovertargetaction="hide" aria-label="Close notifications"><i data-icon="x"></i></button></div>
  <p id="notificationsStatus" class="notification-status" role="status"></p>

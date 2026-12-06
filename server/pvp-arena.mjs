@@ -1,3 +1,4 @@
+import {unbannedSql} from './ban-status.mjs';
 import {copyProgress,preferredCopy} from '../web/card-copies.js';
 import {squadFinishes,squadPrint} from '../web/squad-print.js';
 import {isUuid,one,reject} from './game-http.mjs';
@@ -82,7 +83,7 @@ export const freeCombatSql=`COALESCE(json_extract(p.wallet,'$.battle.status'),''
  AND json_extract(p.wallet,'$.armyRun.id') IS NULL`;
 const searchingSql=`q.queued_at IS NOT NULL AND q.seen_at>=? AND q.match_id IS NULL
  AND json_extract(q.deck,'$[0].statsVersion')=${duelStatsVersion}
- AND p.banned_at IS NULL AND ${eligibleSql} AND ${freeCombatSql}`;
+ AND ${unbannedSql('p')} AND ${eligibleSql} AND ${freeCombatSql}`;
 function requireArena(wallet){
  if(!eligible(wallet))reject(features.pvp.name+' unlocks at Level '+features.pvp.level+'.',403);
 }
@@ -127,7 +128,7 @@ export async function arenaDistribution(db,record,testOwners){
  requireArena(JSON.parse(record.wallet));
  const scope=testOwners?' AND p.owner IN (SELECT value FROM json_each(?))':'';
  const {results}=await db.prepare(`SELECT q.elo,COUNT(*) AS players FROM game_pvp_players q JOIN game_profiles p USING(player_id)
-  WHERE p.banned_at IS NULL AND q.placements>=? AND ${eligibleSql}${scope} GROUP BY q.elo`)
+  WHERE ${unbannedSql('p')} AND q.placements>=? AND ${eligibleSql}${scope} GROUP BY q.elo`)
   .bind(placementCount,arenaUnlockXp,...(testOwners?[JSON.stringify(testOwners)]:[])).all();
  const counts=Object.fromEntries(arenaRanks.map(rank=>[rank.start,0]));
  let total=0;
@@ -162,7 +163,7 @@ async function openMatch(db,a,b,sideB,now){
  state.placementSeats=[a.placements<placementCount,b?.placements<placementCount];
  state.tiebreak=1-first;
  const available=b?searchingSql+' AND q.queued_at=?':
-  `q.match_id IS NULL AND q.queued_at IS NULL AND q.placements<? AND p.banned_at IS NULL AND ${eligibleSql} AND ${freeCombatSql}`;
+  `q.match_id IS NULL AND q.queued_at IS NULL AND q.placements<? AND ${unbannedSql('p')} AND ${eligibleSql} AND ${freeCombatSql}`;
  const guard=`EXISTS(SELECT 1 FROM game_pvp_players q JOIN game_profiles p USING(player_id)
   WHERE q.player_id=? AND q.deck=? AND q.squad IS ? AND q.elo=? AND ${available})`;
  const participant=row=>[row.player_id,row.deck,row.squad,row.elo,...(b?[now-staleMs,arenaUnlockXp,row.queued_at]:[placementCount,arenaUnlockXp])];

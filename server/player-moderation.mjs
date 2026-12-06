@@ -8,19 +8,26 @@ import {seedAchievements,updateAchievements} from './progression.mjs';
 import {discoveredVisitors} from './kingdom-visitors.mjs';
 import {validCoinAmount} from '../web/coin-economy.js';
 import {initDemonKeys,keyLimit,rewardDemonKeys} from '../web/demon-keys.js';
+import {maxBanMinutes} from '../web/admin-rules.js';
+import {activeBan} from './ban-status.mjs';
+import {setLuckOverride} from './admin-luck.mjs';
 
 function managePlayer(record){
  const wallet=normalizeWallet(JSON.parse(record.wallet));
  initDemonKeys(wallet);
- return {...directoryPlayer(record),coins:wallet.coins,demonKeys:wallet.demonKeys,bannedAt:record.banned_at};
+ return {...directoryPlayer(record),discordId:record.discord_id,coins:wallet.coins,demonKeys:wallet.demonKeys,luck:wallet.luck||0,
+  luckOverride:wallet.luckOverride??null,...(activeBan(record)||{bannedAt:null,bannedUntil:null})};
 }
 
 const byWrite='EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND last_request=?)';
 
 async function moderate(db,actor,body){
  const {id,action,amount,requestId}=body;
+ const durationMinutes=body.durationMinutes??null;
  if(!isUuid(id)||!isUuid(requestId)||id===actor.player_id)reject('Choose another player.');
- if(!['level','coins','demonKeys','ban','unban'].includes(action))reject('Choose a valid player action.');
+ if(!['level','coins','demonKeys','luck','ban','unban'].includes(action))reject('Choose a valid player action.');
+ if(action==='ban'&&durationMinutes!==null&&(!Number.isSafeInteger(durationMinutes)||durationMinutes<1||durationMinutes>maxBanMinutes))
+  reject('Enter a ban duration between 1 minute and 365 days.');
  if(action==='coins'&&!validCoinAmount(amount))reject('Enter a coin amount with at most one decimal place.');
  if(action==='demonKeys'&&(!Number.isSafeInteger(amount)||amount<1))reject('Enter a positive whole Demon Key amount.');
  if(action==='level'&&(!Number.isSafeInteger(amount)||amount<0))reject('Enter a valid whole number.');
@@ -30,13 +37,15 @@ async function moderate(db,actor,body){
   if(!record||!record.owner.startsWith('discord:'))reject('Player not found.',404);
   const previous=await one(db,'SELECT player_id,action,result FROM game_admin_player_actions WHERE admin_id=? AND request_id=?',actor.player_id,requestId);
   if(previous){
-   if(previous.player_id!==id||previous.action!==action||action==='demonKeys'&&JSON.parse(previous.result).amount!==amount)
+   const saved=JSON.parse(previous.result);
+   if(previous.player_id!==id||previous.action!==action||['demonKeys','luck'].includes(action)&&saved.amount!==amount||
+    action==='ban'&&(saved.durationMinutes??null)!==durationMinutes)
     reject('This request has already been used.',409);
    return managePlayer(await findPlayer(db,id));
   }
   const now=Date.now(),writeId=crypto.randomUUID(),wallet=normalizeWallet(JSON.parse(record.wallet));
   const result={previous:action==='coins'?wallet.coins:action==='level'?playerProgress(wallet.playerXp).level:record.banned_at};
-  let banned=record.banned_at;
+  let banned=record.banned_at,until=record.banned_until;
   if(action==='level'){
    await seedAchievements(db,id,wallet,now);
    updateAchievements(wallet,{visitors:discoveredVisitors(wallet,now).length},now);
@@ -50,18 +59,28 @@ async function moderate(db,actor,body){
    result.amount=amount;
    rewardDemonKeys(wallet,amount);
   }
-  if(action==='ban')banned=banned??now;
-  if(action==='unban')banned=null;
+  if(action==='luck'){
+   result.previous=wallet.luckOverride??null;result.amount=amount;
+   setLuckOverride(wallet,amount);
+  }
+  if(action==='ban'){
+   banned=activeBan(record,now)?.bannedAt??now;
+   until=durationMinutes===null?null:now+durationMinutes*60_000;
+   result.durationMinutes=durationMinutes;result.bannedUntil=until;
+  }
+  if(action==='unban'){banned=null;until=null;}
   if(action==='level'||action==='coins')wallet.marketExcluded=true;
-  result.value=action==='demonKeys'?wallet.demonKeys:action==='coins'||action==='level'?amount:banned;
-  const writes=[db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,last_request=?,ranking_xp=?,banned_at=?
+  result.value=action==='demonKeys'?wallet.demonKeys:['coins','level','luck'].includes(action)?amount:banned;
+  const writes=[db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,last_request=?,ranking_xp=?,banned_at=?,banned_until=?
     WHERE player_id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM game_admin_player_actions WHERE admin_id=? AND request_id=?)`)
-   .bind(serializeWallet(wallet),now,writeId,wallet.playerXp||0,banned,id,record.revision,actor.player_id,requestId),
+   .bind(serializeWallet(wallet),now,writeId,wallet.playerXp||0,banned,until,id,record.revision,actor.player_id,requestId),
   db.prepare(`INSERT INTO game_admin_player_actions(admin_id,request_id,player_id,action,result,created_at)
     SELECT ?,?,?,?,?,? WHERE ${byWrite}`).bind(actor.player_id,requestId,id,action,JSON.stringify(result),now,id,writeId)];
   if(action==='ban')writes.push(db.prepare(`UPDATE game_trades SET status='cancelled',resolved_at=?
     WHERE status='pending' AND expires_at>? AND (sender_id=? OR recipient_id=?) AND ${byWrite}`)
-   .bind(now,now,id,id,id,writeId));
+   .bind(now,now,id,id,id,writeId),
+   db.prepare(`UPDATE game_pvp_players SET queued_at=NULL WHERE player_id=? AND queued_at IS NOT NULL AND ${byWrite}`)
+    .bind(id,id,writeId));
   const [updated]=await db.batch(writes);
   if(updated.meta.changes)return managePlayer(await findPlayer(db,id));
  }

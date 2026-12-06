@@ -1,3 +1,4 @@
+import {requireUnbanned,unbannedSql} from './ban-status.mjs';
 import {achievementById,achievementVersion,bannerAchievementStat,updateAchievements as applyAchievementRewards} from '../web/progression-rules.js';
 import {finalizeOpening} from '../web/game-rules.js';
 import {recordGachaOpening} from './gacha-history.mjs';
@@ -24,7 +25,7 @@ export function achievementStatistics(db,{adminOwner,discordOnly},now=Date.now()
  if(saved?.scope===scope&&now<saved.expires)return saved.result;
  const result=one(db,`WITH players AS (
   SELECT wallet FROM game_profiles
-  WHERE banned_at IS NULL AND leaderboard_excluded=0 AND owner<>? AND (?=0 OR owner LIKE 'discord:%')
+  WHERE ${unbannedSql()} AND leaderboard_excluded=0 AND owner<>? AND (?=0 OR owner LIKE 'discord:%')
  ), stages AS (
   SELECT stage.key AS id,COUNT(*) AS owners FROM players, json_each(players.wallet,'$.achievements') AS stage
   WHERE typeof(stage.key)='text' GROUP BY stage.key
@@ -80,7 +81,7 @@ export async function seedAchievements(db,player,wallet,now,records,deferDemonKe
 export async function refreshAchievementWallet(db,record,now=Date.now()){
  for(let attempt=0;attempt<4;attempt++){
   if(!record)reject('Reload the page to reconnect to your save.',401);
-  if(record.banned_at!==null)reject('This account is banned from GD Kingdom.',403,{banned:true});
+  requireUnbanned(record);
   const prior=JSON.parse(record.wallet),walletMigration=needsCoinNormalization(prior)||needsUpgradeMigration(prior);
   const wallet=normalizeWallet(prior),seed=needsAchievementSeed(wallet);
   const keyMigration=initDemonKeys(wallet);
@@ -108,7 +109,7 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
   if(!pending&&!kingdomChanged&&!walletMigration&&!keyMigration&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
   const version=record.revision+1,token=crypto.randomUUID();
   const save=db.prepare(`UPDATE game_profiles SET wallet=?,revision=?,last_request=?,updated_at=?,ranking_xp=?
-   WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL`)
+   WHERE player_id=? AND owner=? AND revision=? AND ${unbannedSql()}`)
    .bind(serializeWallet(wallet),version,token,now,wallet.playerXp||0,record.player_id,record.owner,record.revision);
   const writes=[save];
   if(pending){
@@ -126,7 +127,7 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
   }
   const [{meta}]=await db.batch(writes);
   if(meta.changes)return {wallet,saveRevision:version,achievementKeysReleased};
-  record=await one(db,'SELECT player_id,owner,revision,wallet,banned_at FROM game_profiles WHERE player_id=? AND owner=?',record.player_id,record.owner);
+  record=await one(db,'SELECT player_id,owner,revision,wallet,banned_at,banned_until FROM game_profiles WHERE player_id=? AND owner=?',record.player_id,record.owner);
  }
  reject('Your save changed in another tab. Please try again.',409);
 }

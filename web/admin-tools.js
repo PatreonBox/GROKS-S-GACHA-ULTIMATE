@@ -4,15 +4,55 @@ import {maxPlayerLevel,playerProgress} from './player-progression.js';
 import {mineEarnings} from './mine-economy.js';
 import {coinLimit,formatCoins,roundCoins} from './coin-economy.js';
 import {keyLimit} from './demon-keys.js';
-import {upgradePercent,upgrades} from './pack-engine.js';
+import {upgradePercent} from './pack-engine.js';
 import {arenaRank,arenaRanks,eloCap} from './pvp-ranks.js';
 import {showPvpRankUp} from './pvp-rank-up.js';
+import {maxBanMinutes,playtestTarget} from './admin-rules.js';
+import {effectiveLuckLevel,luckCap,luckStep,validLuckPercent} from './luck-setting.js';
+import {gdText} from './gd-text.js';
 
 const shortcut='9090889';
 const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+const factor=new Intl.NumberFormat(undefined,{maximumFractionDigits:4});
+const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
+const percent=value=>format.format(value)+'%';
+const isBanned=player=>player?.bannedAt!=null&&(player.bannedUntil==null||player.bannedUntil>Date.now());
 
-export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,maintenance,arena}){
- const amountRules={luck:{min:0,max:upgradePercent('luck',upgrades.luck.max),step:upgradePercent('luck',1)},coins:{min:0,max:coinLimit,step:.1},
+function luckControls(root,save){
+ root.append(document.getElementById('adminLuckTemplate').content.cloneNode(true));
+ root.querySelector('h3').innerHTML=gdText('Gacha Luck');
+ const form=root.querySelector('form'),input=form.elements.percent,clear=form.querySelector('[data-luck-clear]');
+ const preview=root.querySelector('[data-luck-preview]');
+ let wallet,blocked=false;
+ Object.assign(input,{min:0,max:luckCap,step:luckStep});
+ function effects(value){
+  preview.textContent=percent(value)+' Coin Pack reroll chance · ×'+factor.format(1+value/100)+' Legendary–Apex banner weight before level boosts.';
+ }
+ function syncControls(){
+  input.disabled=form.querySelector('[type="submit"]').disabled=blocked||!wallet;
+  clear.disabled=blocked||wallet?.luckOverride==null;
+ }
+ input.addEventListener('input',()=>{
+  if(validLuckPercent(input.valueAsNumber))effects(input.valueAsNumber);
+  else preview.textContent='Enter 0–'+luckCap+'% in '+luckStep+'% steps.';
+ });
+ form.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!input.disabled&&validLuckPercent(input.valueAsNumber))save(input.valueAsNumber);
+ });
+ clear.onclick=()=>save(null);
+ return {show(data){
+  wallet=data;
+  const earned=upgradePercent('luck',wallet.luck),applied=upgradePercent('luck',effectiveLuckLevel(wallet));
+  root.querySelector('[data-luck-earned]').textContent=percent(earned);
+  root.querySelector('[data-luck-applied]').textContent=percent(applied);
+  root.querySelector('[data-luck-source]').textContent=wallet.luckOverride==null?'Earned upgrades':'Testing override';
+  input.value=applied;effects(applied);syncControls();
+ },busy(value){blocked=value;syncControls();}};
+}
+
+export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,playtest,maintenance,arena}){
+ const amountRules={coins:{min:0,max:coinLimit,step:.1},
   demonKeys:{min:1,max:keyLimit,step:1},
   level:{min:0,max:maxPlayerLevel,step:1},
   gems:{min:0,max:Math.floor(Number.MAX_SAFE_INTEGER/10),step:.1}};
@@ -21,11 +61,15 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const status=document.getElementById('adminToolsStatus');
  const adjustment=document.getElementById('adminAdjustment'),reset=document.getElementById('adminReset');
  const amount=adjustment.elements.amount,action=adjustment.elements.adjustment;
- const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#confirmAdminBan');
+ const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,[data-admin-unban],[data-admin-invite-player]');
  const search=document.getElementById('adminPlayerSearch'),results=document.getElementById('adminPlayerResults');
  const target=document.getElementById('adminTarget'),edit=document.getElementById('adminPlayerAdjustment');
  const ban=document.getElementById('adminPlayerBan'),confirm=document.getElementById('adminBanConfirmation');
  const confirmBan=document.getElementById('confirmAdminBan');
+ const unban=panel.querySelector('[data-admin-unban]'),banState=panel.querySelector('[data-admin-ban-state]');
+ const duration=confirm.querySelector('fieldset'),{period,durationLength:length,unit}=confirm.elements;
+ const playtestForm=document.getElementById('adminPlaytestInvite'),testerList=panel.querySelector('.admin-playtest-list');
+ const playtestMode=panel.querySelector('[data-admin-playtest-mode]');
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
  const arenaPreview=document.getElementById('adminArenaPreview');
  const arenaControls=[rankInput,eloInput,arenaEdit.querySelector('button[type="submit"]'),arenaPreview];
@@ -39,7 +83,9 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const accessToggle=access.querySelector('[data-maintenance-toggle]');
  const accessStatus=access.querySelector('[data-maintenance-status]');
  let gameAccess;
- let digits='',lastKey=0,busy=false,selected,players=[],currentWallet,clockOffset=0,arenaStats;
+ let digits='',lastKey=0,busy=false,selected,players=[],currentWallet,clockOffset=0,arenaStats,banAction='ban',testers;
+ const myLuck=luckControls(panel.querySelector('[data-admin-luck="mine"]'),changeMyLuck);
+ const playerLuck=luckControls(panel.querySelector('[data-admin-luck="player"]'),amount=>changePlayer('luck',{amount}));
 
  function paintKingdom(){
   if(!currentWallet)return;
@@ -67,8 +113,9 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   for(const entry of panel.querySelectorAll('[data-admin-balance]')){
    const field=entry.dataset.adminBalance;
    const value=field==='level'?playerProgress(wallet.playerXp).level:wallet[field]||0;
-   entry.textContent=field==='luck'?format.format(upgradePercent('luck',value))+'%':format.format(value);
+   entry.textContent=format.format(value);
   }
+  myLuck.show(wallet);
   paintKingdom();
  }
  function showStatus(message,error=false){status.textContent=message;status.dataset.error=String(error);}
@@ -76,6 +123,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   busy=value;
   for(const button of buttons)button.disabled=value;
   for(const control of arenaControls)control.disabled=value||!arenaStats;
+  for(const button of testerList.querySelectorAll('button'))button.disabled=value;
+  myLuck.busy(value);playerLuck.busy(value);
   accessControls.disabled=value||!gameAccess;
   paintKingdom();
  }
@@ -84,12 +133,16 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   for(const pane of panel.querySelectorAll('[data-admin-pane]'))pane.hidden=pane.dataset.adminPane!==name;
  }
  function showTarget(player){
-  selected=player;target.hidden=!player;confirm.hidden=true;
+  selected=player;target.hidden=!player;closeBanForm();
   if(!player)return;
   target.querySelector('[data-admin-target-name]').textContent=player.name+(player.username?' · @'+player.username:'');
   target.querySelector('[data-admin-target-meta]').textContent='Level '+format.format(player.level)+' · '+formatCoins(player.coins)+
-   ' coins · '+format.format(player.demonKeys)+' Demon Keys'+(player.bannedAt?' · Banned':'');
-  ban.textContent=player.bannedAt?'Unban player':'Ban player';
+   ' coins · '+format.format(player.demonKeys)+' Demon Keys';
+  const banned=isBanned(player);
+  banState.dataset.active=String(banned);
+  banState.textContent=banned?(player.bannedUntil?'Banned until '+date.format(player.bannedUntil):'Permanently banned'):'No active ban';
+  ban.textContent=banned?'Change ban':'Ban player';unban.hidden=!banned;
+  playerLuck.show(player);
   playerAmountLimits();
  }
  function playerAmountLimits(){
@@ -103,24 +156,41 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    const name=document.createElement('strong'),description=document.createElement('small');
    button.type='button';
    name.textContent=player.name;
-   description.textContent=(player.username?'@'+player.username+' · ':'')+'Level '+player.level+(player.bannedAt?' · Banned':'');
+   description.textContent=(player.username?'@'+player.username+' · ':'')+'Level '+player.level+(isBanned(player)?' · Banned':'');
+   button.setAttribute('aria-pressed',String(selected?.id===player.id));
    button.append(name,description);
-   button.onclick=()=>{if(!busy){showTarget(player);showStatus('');}};
+   button.onclick=()=>{
+    if(busy)return;
+    for(const result of results.querySelectorAll('button'))result.setAttribute('aria-pressed',String(result===button));
+    showTarget(player);showStatus('');
+   };
    row.append(button);
    return row;
   }));
  }
- async function changePlayer(operation,value){
+ async function changePlayer(operation,parameters={}){
   if(!selected||busy)return;
   const {id}=selected;
   setBusy(true);
   try{
-   const {player}=await moderate(id,operation,value);
+   const {player}=await moderate(id,operation,parameters);
    players=players.map(item=>item.id===id?player:item);
-   showResults();showTarget(player);
-   showStatus(operation==='ban'?player.name+' was banned.':operation==='unban'?player.name+' was unbanned.':
-    operation==='demonKeys'?'Added '+format.format(value)+' Demon '+(value===1?'Key':'Keys')+' to '+player.name+'.':
+   showTarget(player);showResults();
+   showStatus(operation==='ban'?player.name+(player.bannedUntil?' is banned until '+date.format(player.bannedUntil):' is permanently banned')+'.':
+    operation==='unban'?player.name+' was unbanned.':
+    operation==='luck'?(parameters.amount===null?'Restored earned Luck for '+player.name+'.':player.name+' now uses '+percent(parameters.amount)+' Gacha Luck.'):
+    operation==='demonKeys'?'Added '+format.format(parameters.amount)+' Demon '+(parameters.amount===1?'Key':'Keys')+' to '+player.name+'.':
     'Changes saved for '+player.name+'.');
+  }catch(error){showStatus(error.message,true);}
+  finally{setBusy(false);}
+ }
+ async function changeMyLuck(amount){
+  if(busy||!currentWallet)return;
+  setBusy(true);
+  try{
+   const {wallet}=await run('admin.adjust',{field:'luckOverride',mode:amount===null?'clear':'set',amount});
+   showBalances(wallet);
+   showStatus(amount===null?'Your earned Luck was restored.':'Your Gacha Luck is now '+percent(amount)+'.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
@@ -130,6 +200,52 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   Object.assign(amount,rules,{inputMode:rules.step<1?'decimal':'numeric'});
   amount.value='';
  }
+ function paintTesters(){
+  playtestForm.hidden=!testers;
+  playtestMode.textContent=testers?.privateMode?'Invite-only playtest':testers?'Public access · invites apply in private mode':'';
+  if(!testers){testerList.replaceChildren();return;}
+  testerList.replaceChildren(...testers.testers.map(item=>{
+   const row=document.createElement('li'),info=document.createElement('div'),name=document.createElement('strong');
+   const meta=document.createElement('small'),state=document.createElement('span'),revoke=document.createElement('button');
+   name.textContent=item.label;
+   meta.textContent=[item.username?'@'+item.username:'',item.discordId].filter(Boolean).join(' · ');
+   meta.hidden=!meta.textContent;
+   state.className='admin-tester-state';state.textContent=item.saved?'Access granted':'Awaiting sign-in';
+   info.append(name,meta);row.append(info,state,revoke);
+   revoke.className='outline admin-danger';revoke.type='button';revoke.textContent='Revoke';
+   revoke.setAttribute('aria-label','Revoke access for '+item.label);
+   revoke.disabled=busy;revoke.onclick=()=>updateTesters({action:'revoke',target:item.target});
+   return row;
+  }));
+  if(!testerList.children.length){
+   const empty=document.createElement('li');
+   empty.textContent='No testers invited.';testerList.append(empty);
+  }
+ }
+ async function updateTesters(change){
+  if(busy)return;
+  setBusy(true);showStatus('');
+  try{
+   testers=await playtest(change);paintTesters();
+   if(change){
+    if(change.action==='grant')playtestForm.reset();
+    showStatus(change.action==='grant'?'Playtest access granted.':'Playtest access revoked.');
+    playtestForm.elements.target.focus();
+   }
+  }catch(error){showStatus(error.message,true);}
+  finally{setBusy(false);}
+ }
+ playtestForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const name=playtestTarget(playtestForm.elements.target.value);
+  if(!name){showStatus('Enter an exact Discord username or user ID.',true);return;}
+  void updateTesters({action:'grant',target:name});
+ });
+ panel.querySelector('[data-admin-invite-player]').onclick=async()=>{
+  if(!selected||busy)return;
+  selectPane('playtest');playtestForm.elements.target.value=selected.discordId;
+  await updateTesters();if(panel.open&&!playtestForm.hidden)playtestForm.elements.target.focus();
+ };
  action.addEventListener('change',amountLimits);
  amountLimits();
  function kingdomAmountLimits(){
@@ -198,6 +314,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   selectPane(tab.dataset.adminTab);
   showStatus('');
   if(tab.dataset.adminTab==='maintenance')updateAccess();
+  else if(tab.dataset.adminTab==='playtest')updateTesters();
   else if(tab.dataset.adminTab==='arena')loadArena();
   else if(tab.dataset.adminTab!=='players')loadBalances();
  });
@@ -229,27 +346,53 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  edit.elements.field.addEventListener('change',playerAmountLimits);
  edit.addEventListener('submit',event=>{
   event.preventDefault();
-  changePlayer(edit.elements.field.value,edit.elements.amount.valueAsNumber);
+  changePlayer(edit.elements.field.value,{amount:edit.elements.amount.valueAsNumber});
  });
- ban.addEventListener('click',()=>{
+ function closeBanForm(){
+  ban.setAttribute('aria-expanded','false');confirm.hidden=true;
+ }
+ const minutes=()=>period.value==='permanent'?null:period.value==='custom'?length.valueAsNumber*Number(unit.value):Number(period.value);
+ function previewBan(){
+  const custom=period.value==='custom';
+  for(const label of confirm.querySelectorAll('[data-ban-custom]'))label.hidden=!custom;
+  length.disabled=unit.disabled=!custom;
+  length.max=maxBanMinutes/Number(unit.value);
+  const remaining=minutes(),preview=confirm.querySelector('[data-admin-ban-end]');
+  preview.hidden=banAction==='unban';
+  preview.textContent=remaining===null?'Ends when you unban this player.':remaining>=1&&remaining<=maxBanMinutes?
+   'Estimated end · '+date.format(Date.now()+remaining*60_000):'Choose a duration from 1 minute to 365 days.';
+ }
+ confirm.addEventListener('input',previewBan);
+ function showBanForm(operation){
   if(!selected||busy)return;
-  const label=selected.bannedAt?'Unban':'Ban';
+  banAction=operation;
+  const restore=operation==='unban';
   confirm.hidden=false;
-  confirm.querySelector('[data-admin-ban-prompt]').textContent=selected.bannedAt?'Restore access for '+selected.name+'?':
-   'Ban '+selected.name+' from GD Kingdom and cancel their open trades?';
-  confirmBan.textContent=label+' '+selected.name;
-  document.getElementById('cancelAdminBan').focus();
+  ban.setAttribute('aria-expanded','true');
+  duration.hidden=duration.disabled=restore;
+  confirm.querySelector('[data-admin-ban-prompt]').textContent=restore?'Remove the ban on '+selected.name+'?':
+   'Ban '+selected.name+' and cancel their open trades?';
+  confirmBan.textContent=restore?'Confirm unban':'Confirm ban';
+  period.value='1440';previewBan();
+  (restore?document.getElementById('cancelAdminBan'):period).focus();
+ }
+ ban.onclick=()=>showBanForm('ban');
+ unban.onclick=()=>showBanForm('unban');
+ document.getElementById('cancelAdminBan').onclick=()=>{closeBanForm();(banAction==='ban'?ban:unban).focus();};
+ confirm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const durationMinutes=minutes();
+  if(banAction==='ban'&&durationMinutes!==null&&
+   (!Number.isSafeInteger(durationMinutes)||durationMinutes<1||durationMinutes>maxBanMinutes))return;
+  changePlayer(banAction,banAction==='ban'?{durationMinutes}:{});
  });
- document.getElementById('cancelAdminBan').addEventListener('click',()=>{confirm.hidden=true;ban.focus();});
- confirmBan.addEventListener('click',()=>{if(selected)changePlayer(selected.bannedAt?'unban':'ban');});
  adjustment.addEventListener('submit',async event=>{
   event.preventDefault();
   if(busy)return;
   const [field,mode]=action.value.split(':');
   setBusy(true);
   try{
-   const value=field==='luck'?amount.valueAsNumber/upgradePercent('luck',1):amount.valueAsNumber;
-   const {wallet}=await run('admin.adjust',{field,mode,amount:value});
+   const {wallet}=await run('admin.adjust',{field,mode,amount:amount.valueAsNumber});
    showBalances(wallet);
    amount.value='';
    showStatus('Saved.');
