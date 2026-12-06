@@ -27,7 +27,8 @@ function drawEdges(node,facet,piece){
  });
  while(rim.children.length>edges.length)rim.lastElementChild.remove();
  const path=edgePath(edges);
- for(const stroke of node.querySelectorAll('.paper-fibres path'))stroke.setAttribute('d',path);
+ node.classList.toggle('raw-rim',Boolean(path));
+ if(path)for(const stroke of node.querySelectorAll('.paper-fibres path'))stroke.setAttribute('d',path);
 }
 // Invert the perspective projection of each visible piece, including its back and lifted folds.
 function projection(node){
@@ -47,30 +48,45 @@ function projection(node){
 
 export function paperModel(orbit){
  const template=document.createElement('template');
- let lastMark,printStamp;const mint={};
- let marks={},pieces=[],pivots=[],resting=[],surfaces=[],nodes=[],activeCopy=null;
+ const mint={};
+ let lastMark,pieces=[],pivots=[],resting=[],surfaces=[],nodes=[],activeCopy=null;
+ let width=0,lastPreview,paintedWidth=0;
+ function setArtwork(key,front,back){
+  if(key===activeCopy)return;
+  template.innerHTML='<div class="paper-piece"><div class="paper-side paper-front">'+front+probes+'</div><div class="paper-side paper-back">'+back+probes+'</div>'+
+   '<span class="paper-rim" aria-hidden="true"></span><i class="paper-shade"></i>'+fibreStrip('face-fibres')+fibreStrip('back-fibres')+'</div>';
+  activeCopy=key;orbit.replaceChildren();nodes=[];paintedWidth=0;
+ }
  function setPrint(card,w,key,cover){
   const printKey=[card.id,key,JSON.stringify(copyProgress(card,w,key)||{})].join('/');
   if(printKey!==activeCopy){
    const row=card.row,finish=finishOf(key),rarity=cardRarity(row,row[10]);
-   const face=playableCard({...card,paper:undefined,paperCopies:undefined,finish,edition:editionOf(key)},cover,{stats:statsFor(row,copyProgress(card,w,key)),eager:true,classes:'inspected-print'});
+   const face=playableCard({...card,paper:undefined,paperCopies:undefined,finish,edition:editionOf(key)},cover,{stats:statsFor(row,copyProgress(card,w,key),undefined,finish),eager:true,classes:'inspected-print'});
    const back='<span class="gd-card-back inspected-back '+finishClass(finish)+'" data-finish="'+finish+'" data-card-rarity="'+rarity.id+'">'+cardBackMark({id:card.id,difficulty:row[6]},rarity)+'</span>';
-   template.innerHTML='<div class="paper-piece"><div class="paper-side paper-front">'+face+probes+'</div><div class="paper-side paper-back">'+back+probes+'</div>'+
-    '<span class="paper-rim" aria-hidden="true"></span><i class="paper-shade"></i>'+fibreStrip('face-fibres')+fibreStrip('back-fibres')+'</div>';
-   activeCopy=printKey;orbit.replaceChildren();nodes=[];
+   setArtwork(printKey,face,back);
   }
-  marks=card.prints?.[key]||mint;
-  if(printStamp===printKey&&lastMark===marks)return;
-  printStamp=printKey;lastMark=marks;pieces=fragments(marks);
+  setPaper(card.prints?.[key]);
+ }
+ function setPaper(marks=mint){
+  if(lastMark===marks)return;
+  lastMark=marks;pieces=fragments(marks);
   const stored=[...oldFolds(marks),...(marks.folds||[])].slice(-4);
   resting=pieces.map(piece=>preparePaperFolds(piece,stored));
+  orbit.classList.toggle('creased-stock',resting.some(paper=>paper.faces.some(facet=>facet.fold)));
+  paintedWidth=0;
   pivots=pieces.map(({poly})=>{
    const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);
    return [(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];
   });
  }
- function render(preview){
-  const width=orbit.offsetWidth;surfaces=[];
+ function resize(value){
+  width=Math.round(value);
+ }
+ function render(preview=null){
+  if(!width||paintedWidth===width&&lastPreview===preview)return;
+  lastPreview=preview;paintedWidth=width;surfaces=[];
+  const creasing=Boolean(preview||orbit.classList.contains('creased-stock'));
+  orbit.classList.toggle('folding-stock',creasing);
   for(const [index,piece] of pieces.entries()){
    const flex=preview&&(!preview.region||preview.region===piece.poly);
    const facets=flex?resting[index].flex(preview):resting[index].faces;
@@ -81,7 +97,7 @@ export function paperModel(orbit){
      n=template.content.firstElementChild.cloneNode(true);nodes.push(n);orbit.append(n);
      for(const img of n.querySelectorAll('[data-playable-cover]'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
     }
-    n.hidden=false;
+    if(n.hidden)n.hidden=false;
     if(n.paperFacet===facet&&n.paperPiece===piece&&n.paperWidth===width)continue;
     n.paperFacet=facet;n.paperPiece=piece;n.paperWidth=width;
     n.style.setProperty('--cut',mask(facet.poly,false));n.style.setProperty('--reverse',mask(facet.poly,true));
@@ -93,11 +109,12 @@ export function paperModel(orbit){
     }
     transform+=' '+facetMatrix(facet.map,width);
     const fold=facet.fold;
+    n.classList.toggle('has-paper-shade',Boolean(fold));
     if(fold){
      n.style.setProperty('--crease',Math.min(.54,Math.abs(fold.depth)/135));
      n.style.setProperty('--light',fold.depth<0?'#160b13':'#ffe9bc');
      n.style.setProperty('--sweep',fold.angle+90+'deg');
-    }else n.style.setProperty('--crease','0');
+    }
     n.style.transform=transform;
     drawEdges(n,facet,piece);
    }
@@ -106,7 +123,8 @@ export function paperModel(orbit){
   for(let i=surfaces.length;i<nodes.length;i++)nodes[i].hidden=true;
  }
  function hit(px,py){
-  const camera=new DOMMatrixReadOnly(getComputedStyle(orbit).transform),width=orbit.offsetWidth,h=orbit.offsetHeight;
+  if(!nodes.length)return null;
+  const camera=new DOMMatrixReadOnly(getComputedStyle(orbit).transform),h=orbit.offsetHeight;
   const half=new DOMMatrixReadOnly(getComputedStyle(nodes[0].firstElementChild).transform).m43;
   let closest=null,best=-Infinity;
   // Pick the nearest *printed polygon*. Transparent bounds of folded layers can overlap several scraps.
@@ -130,5 +148,5 @@ export function paperModel(orbit){
   const largest=pieces.reduce((a,b)=>area(b.poly)>area(a.poly)?b:a);
   return insidePoint(largest.poly);
  }
- return {setPrint,render,hit,midpoint};
+ return {setPrint,setArtwork,setPaper,resize,render,hit,midpoint};
 }

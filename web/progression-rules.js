@@ -1,5 +1,5 @@
 import {cardGrowth} from './card-growth.js';
-import {gemTenths} from './card-economy.js';
+import {gemTenths,gemBalance} from './card-economy.js';
 import {machineOwned,mineMachines,mineRate,mineSkills,settleMine,skillOwned} from './mine-economy.js';
 import {forgePlan,housePlan,kingdomDefences,kingdomForges,kingdomHouses,kingdomStorage,landPlan,towerPlan} from './kingdom-rules.js';
 import {spikeKind,spikePlan} from './kingdom-defences.js';
@@ -353,7 +353,7 @@ export function updateAchievements(wallet,{records,changes,discoveryDifficulties
   keys+=stage.keys;
   gems+=stage.gems||0;
  }
- if(gems)wallet.gems=(gemTenths(wallet.gems||0)+gems*10)/10;
+ if(gems)wallet.gems=gemBalance(gemTenths(wallet.gems||0)+gems*10);
  wallet.achievementRewardXp=(wallet.achievementRewardXp||0)+xp;
  awardPlayerXp(wallet,xp);
  const balance=wallet.demonKeysToClaim||0;

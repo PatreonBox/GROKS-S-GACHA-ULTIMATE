@@ -1,4 +1,4 @@
-import {copyProgress,preferredCopy} from './card-copies.js';
+import {copyProgress,finishOf,preferredCopy} from './card-copies.js';
 import {openSquadEditor} from './squad-editor.js';
 import {squadPrint} from './squad-print.js';
 import {compactStat,exactAmount} from './display-numbers.js';
@@ -142,7 +142,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   loaded=false;collectionError=false;clockVersion='';lastInjured=Object.values(wallet?.injuries||{}).filter(n=>n>Date.now()).length;
   sound.preload();render();refreshCollection();loop=setInterval(timer,1000);
  }
- function ownedStats(c,finish){return statsFor(c.row,copyProgress(c,wallet||{},preferredCopy(c,finish)))}
+ function ownedStats(c,finish){
+  const key=preferredCopy(c,finish);
+  return statsFor(c.row,copyProgress(c,wallet||{},key),undefined,finishOf(key));
+ }
  function trainingOptions(){
   const q=trainQuery.trim().toLowerCase();
   const matches=owned.filter(c=>!q||[c.row[1],c.row[6],c.id].join(' ').toLowerCase().includes(q)).slice(0,200);
@@ -189,14 +192,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const controls='<div class="trainee-picker"><label>Find a card<input data-trainee-search type="search" aria-label="Find a training card" placeholder="Search your levels" value="'+enc(trainQuery)+'"></label><label>Training card<select id="trainee" aria-label="Training card">'+trainingOptions()+'</select></label></div>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
    const maxed=t[id]>=cap,mastered=maxed&&cardGrowth(t,c.row[6]).maxed,injured=!healthy(c.id);
-   const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)});
+   const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)},undefined,finishOf(preferredCopy(c)));
    const unit=id==='endurance'?'0.1s durability':'1 '+drill.reward;
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
    const best=wallet.drillBest?.[c.id]?.[id]||0;
    const gain='+'+unit+(points?' · +'+stat(points)+(id==='endurance'?' HP':' ATK'):'');
    return '<article class="drill-choice" style="--drill:'+drill.color+'"><img class="drill-symbol" src="'+drill.icon+'" alt=""><small>'+t[id]+' / '+cap+' upgrades'+(best?' · Best '+fmt(best):'')+'</small><h3>'+gdText(drill.name)+'</h3><p>'+drill.goal+'</p><b>'+(maxed?'Drill mastered':gain)+'</b><button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Train '+(id==='endurance'?'durability':drill.reward+'s'))+newBadge(drillGuideId(id))+'</button></article>';
   }).join('');
-  return '<section class="training-panel"><div class="training-hero">'+playableCard(c,coverSource,{stats:s,classes:'training-print'})+
+  return '<section class="training-panel"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
    '<div><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+enc(c.row[6])+(s.stage?' · '+s.stage:'')+
    '</span><h2>'+enc(c.row[1])+'</h2><p>'+enc(kit.signatureName)+'</p><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+cap+' levels per drill</b></div><small>'+trainingLabel(t)+'</small></div>'+controls+
@@ -209,7 +212,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    onStart:()=>startDrill(card.id,kind),onCheckpoint:checkpointDrill,
    onFinish:async(token,proof)=>{
     const result=await finishDrill(token,proof);applyWallet(result.wallet);
-    const old=statsFor(card.row,{...result.progress,[kind]:result.progress[kind]-result.gained}),next=statsFor(card.row,result.progress);
+    const finish=finishOf(preferredCopy(card));
+    const old=statsFor(card.row,{...result.progress,[kind]:result.progress[kind]-result.gained},undefined,finish),next=statsFor(card.row,result.progress,undefined,finish);
     const growth=[result.growth.xp?'+'+fmt(result.growth.xp)+' card XP':'',
      result.growth.after>result.growth.before?'Card Level '+result.growth.after:'',
      result.playerXpEarned?'+'+fmt(result.playerXpEarned)+' player XP':''].filter(Boolean).join(' · ');
@@ -315,20 +319,20 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function battleSummary(b){
   const {damageDealt,damageTaken,damageLowerBound}=battleDamageTotals(b);
   const turns=Math.max(0,b.seq-Number(b.status==='retreated')),lost=b.allies.filter(unit=>!unit.hp).length;
-  const stat=(label,value,art,lowerBound=false)=>'<div><dt>'+art+' '+label+'</dt><dd title="'+
+  const stat=(kind,label,value,art,lowerBound=false)=>'<div data-tally="'+kind+'"><dt>'+art+' <span>'+label+'</span></dt><dd title="'+
    (lowerBound?'At least ':'')+exactAmount(value)+'">'+(lowerBound?'≥ ':'')+fmt(value)+'</dd></div>';
   return '<dl class="battle-summary" aria-label="Battle totals">'+
-   stat('Damage dealt',damageDealt,'<img src="/assets/ui/battle-sword.webp" alt="">',damageLowerBound)+
-   stat('Damage taken',damageTaken,ico('arena'),damageLowerBound)+
-   stat('Coins earned',b.earned,coin)+stat('XP earned',arenaPlayerXp(b),ico('playerXp'))+
-   stat('Allies lost',lost,ico('skull'))+stat('Turns played',turns,ico('clock'))+'</dl>';
+   stat('dealt','Damage dealt',damageDealt,'<img src="/assets/ui/battle-sword.webp" alt="">',damageLowerBound)+
+   stat('taken','Damage taken',damageTaken,ico('arena'),damageLowerBound)+
+   stat('coins','Coins earned',b.earned,coin)+stat('xp','XP earned',arenaPlayerXp(b),ico('playerXp'))+
+   stat('lost','Allies lost',lost,ico('skull'))+stat('turns','Turns played',turns,'<img src="/interface-art/arena/time.webp" alt="">')+'</dl>';
  }
  function arena(b){
   if(!b.enemies[target]?.hp)target=b.enemies.findIndex(e=>e.hp>0);
   const done=b.status!=='active',actor=activeActor(b),remix=findRemix(b.remix);
   const stage=stageForBattle(b);
   const title=stage?.name||remix?.name||difficulties[b.tier]+' arena';
-  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('largeInfo')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' Packs</a></div></div>';
+  const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+gdText(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('largeInfo')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' '+gdText('Packs')+'</a></div></div>';
   const side=(units,key,title,tip)=>'<div class="battle-side" data-team="'+key+'"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
@@ -338,12 +342,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<span class="arena-xp">'+ico('playerXp')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP earned</span></span></div>';
   const following=b.status==='won'&&stage&&campaignStages[stageFor(stage.id).number];
   const next=following&&stageUnlocked(wallet,following.id)?following:null;
-  const controls=done?'<section class="live-console outcome"><div><small>'+b.kills+' / '+b.enemies.length+' DEFEATED</small><h2>'+(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated')+'</h2>'+campaignOutcome(b)+'</div>'+battleSummary(b)+'<div class="outcome-actions">'+
-   (next?'<button class="bt-primary" data-next-stage="'+(next.id)+'">Next stage</button>':'')+
-   '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+ico('exit')+' '+(stage?'Return to campaign':'Return to Arena')+'</button></div></section>':consoleView(b,actor,target,enc);
-  const intel=done?'<div class="arena-closed">Battle complete</div>':intentView(b,actor,target,enc);
+  const controls=done?'<section class="live-console outcome" data-arena-result="'+b.status+'"><div class="arena-outcome-heading"><small>'+b.kills+' / '+b.enemies.length+' DEFEATED</small><h2>'+gdText(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated',b.status==='won'?'gold':'white')+'</h2>'+campaignOutcome(b)+'</div>'+battleSummary(b)+'<div class="outcome-actions">'+
+   (next?'<button class="bt-primary" data-next-stage="'+(next.id)+'">'+gdText('Next stage')+'</button>':'')+
+   '<button class="'+(next?'outline':'bt-primary')+'" data-finish>'+ico('exit')+' '+gdText(stage?'Return to campaign':'Return to Arena')+'</button></div></section>':consoleView(b,actor,target,enc);
+  const intel=done?'<div class="arena-closed">'+ico('check')+' '+gdText('Battle complete')+'</div>':intentView(b,actor,target,enc);
   const tools='<div class="console-toolbar"><div class="arena-actions"><button class="outline" data-orders aria-haspopup="dialog">'+ico('list')+
-   (done?' Battle log':' Tactics &amp; log')+'</button>'+(!done?'<button class="outline" data-retreat aria-haspopup="dialog" '+(playback?'disabled':'')+'>'+ico('exit')+' Retreat</button>':'')+
+   ' '+gdText(done?'Battle log':'Tactics & log')+'</button>'+(!done?'<button class="outline" data-retreat aria-haspopup="dialog" '+(playback?'disabled':'')+'>'+ico('exit')+' '+gdText('Retreat')+'</button>':'')+
    '</div>'+cameraTools+'</div>';
   return '<section class="live-arena" data-encounter="'+enc(b.id)+'" aria-label="Battle arena">'+mast+'<div class="arena-grid">'+intel+'<div class="arena-board">'+field+earnings+'</div>'+controls+tools+'</div></section>';
  }
@@ -462,9 +466,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const live=root.querySelector('.live-arena');
   if(busy||wallet.battle?.status!=='active'||live.querySelector('dialog[open]'))return;
   live.insertAdjacentHTML('beforeend','<dialog class="battle-retreat" aria-labelledby="retreatTitle">'+
-   '<h2 id="retreatTitle">Retreat from this battle?</h2><p>You keep the coins already earned in this fight.</p>'+
-   '<div><button type="button" class="outline" data-stay autofocus>Keep fighting</button>'+
-   '<button type="button" class="outline" data-withdraw>Confirm retreat</button></div></dialog>');
+   '<h2 id="retreatTitle">'+gdText('Retreat from this battle?')+'</h2><p>You keep the coins already earned in this fight.</p>'+
+   '<div><button type="button" class="outline" data-stay autofocus>'+gdText('Keep fighting')+'</button>'+
+   '<button type="button" class="outline" data-withdraw>'+gdText('Confirm retreat')+'</button></div></dialog>');
   const dialog=live.querySelector('.battle-retreat');
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
  }
@@ -523,7 +527,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const d=el.dataset;
   if('retryCollection'in d){feedback='';refreshCollection();render();return}
   if('bsound'in d){sound.toggle();el.setAttribute('aria-pressed',sound.enabled);el.title=sound.enabled?'Mute battle audio':'Enable battle audio';el.innerHTML=ico(sound.enabled?'volume':'muted');return}
-  if('fast'in d&&playback){sound.stop();finishPlayback();return}
   if('closeOrders'in d){el.closest('dialog').close();return}
   if('orders'in d){const b=playback||wallet?.battle;if(b)showOrders(b);return}
   if(busy||!wallet)return;

@@ -1,13 +1,19 @@
 import {ico} from './icons.js';
+import {gdText,setGdText} from './gd-text.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
 
 export const arenaDeck='<div class="arena-deck" aria-hidden="true"></div>';
 
 export const cardChassis=card=>'<i class="arena-card-back gd-card-back" aria-hidden="true">'+cardBackMark(card)+'</i>'+cardStockEdges;
 
+export function arenaCharge(charge,max){
+ const orbs=Array.from({length:max},(_,i)=>'<img src="/interface-art/arena/charge.webp" alt=""'+(i<charge?'':' class="spent"')+'>').join('');
+ return '<span class="console-charge" aria-label="'+charge+' of '+max+' charge">'+orbs+'<b aria-hidden="true">'+charge+'/'+max+'</b></span>';
+}
+
 export const cameraTools='<div class="camera-tools" role="group" aria-label="Arena camera">'+
  '<button class="outline" data-camera="left" aria-label="Rotate camera left" title="Rotate left">'+ico('left')+'</button>'+
- '<button class="outline" data-camera="level" aria-label="Orbit view" aria-pressed="false" title="Switch between upright and orbit views">'+ico('camera')+'<span>3D</span></button>'+
+ '<button class="outline" data-camera="level" aria-label="Orbit view" aria-pressed="false" title="Switch between upright and orbit views">'+ico('aim')+'<span>'+gdText('Upright')+'</span></button>'+
  '<button class="outline" data-camera="right" aria-label="Rotate camera right" title="Rotate right">'+ico('right')+'</button></div>';
 
 export function arenaPoint(card,world){
@@ -32,7 +38,7 @@ export function bindArenaCamera(root,camera){
   field.style.setProperty('--look-scale',camera.flat?1:camera.zoom??1);
   const toggle=tools.querySelector('[data-camera="level"]');
   toggle.setAttribute('aria-pressed',String(!camera.flat));
-  toggle.querySelector('span').textContent=camera.flat?'Upright':'Orbit';
+  setGdText(toggle.querySelector('span'),camera.flat?'Upright':'Orbit');
   for(const button of tools.querySelectorAll('[data-camera]:not([data-camera="level"])'))button.disabled=camera.flat;
  }
  const locked=()=>field.classList.contains('camera-locked');

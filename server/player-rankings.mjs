@@ -1,20 +1,27 @@
 import {unbannedSql} from './ban-status.mjs';
-import {finishOf,leadCopy,printValue} from '../web/card-copies.js';
+import {copyProgress,finishOf,hasCopy,leadCopy,preferredCopy,printValue} from '../web/card-copies.js';
 import {combatPower,combatStatsVersion,statsFor} from '../web/battle-engine.js';
+import {bestFinish} from '../web/card-finishes.js';
 import {copiesByFinish,tradeUnits} from '../web/trade-rules.js';
 import {playerProgress} from '../web/player-progression.js';
 
 export {combatPower};
 
-// Keep a trained spare in the collection's power even while another copy is active.
+// An untrained premium print can still be stronger than a trained Standard print.
 export function strongestOwnedPrint(card,wallet){
- let stats=statsFor(card.row,wallet.training?.[card.id]),power=combatPower(stats),key;
- for(const [candidate,mark] of Object.entries(card.prints||{})){
-  if(!mark.training)continue;
-  const candidateStats=statsFor(card.row,mark.training),candidatePower=combatPower(candidateStats);
+ let key=leadCopy(card),stats=statsFor(card.row,copyProgress(card,wallet,key),undefined,finishOf(key)),power=combatPower(stats);
+ const premium=preferredCopy(card,bestFinish(card));
+ function consider(candidate){
+  if(candidate===key)return;
+  const candidateStats=statsFor(card.row,copyProgress(card,wallet,candidate),undefined,finishOf(candidate));
+  const candidatePower=combatPower(candidateStats);
   if(candidatePower>power){stats=candidateStats;power=candidatePower;key=candidate;}
  }
- return {stats,power,key:key??leadCopy(card)};
+ consider(premium);
+ for(const [candidate,mark] of Object.entries(card.prints||{})){
+  if(mark.training&&hasCopy(card,candidate))consider(candidate);
+ }
+ return {stats,power,key};
 }
 export function collectionPower(records,wallet,changes=new Map()){
  const owned=new Map(records.map(card=>[card.id,card]));

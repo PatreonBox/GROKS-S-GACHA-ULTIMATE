@@ -34,8 +34,8 @@ const casts=new Set(['interrupt','watch','key']);
 const openings=new Set(['strike','slam','shot']);
 const spawnX=388;
 
-export function armyStats(row,training,kit=skillsFor(row),version){
- const {tier,role,level,maxHp,attack}=statsFor(row,training,version);
+export function armyStats(row,training,kit=skillsFor(row),version,finish){
+ const {tier,role,level,maxHp,attack}=statsFor(row,training,version,finish);
  return {tier,role,level,maxHp,attack,style:unitStyle(Number(row[0]),kit)};
 }
 
@@ -48,7 +48,8 @@ function legacyArmyStrength(row,stats){
 }
 
 function fighter(card,side,index,map,count,random,signatures,statsVersion,encounterVersion){
- const {row,training}=card,kit=skillsFor(row,0,signatures),stats=armyStats(row,training,kit,statsVersion),melee=stats.style==='Melee';
+ const {row,training}=card,finish=card.finish||bestFinish(card),kit=skillsFor(row,0,signatures);
+ const stats=armyStats(row,training,kit,statsVersion,finish),melee=stats.style==='Melee';
  if(encounterVersion<cardStrengthVersion)Object.assign(stats,legacyArmyStrength(row,stats));
  else if(card.statReference){
   const {maxHp,attack}=statsFor(card.statReference,training,statsVersion);
@@ -57,7 +58,6 @@ function fighter(card,side,index,map,count,random,signatures,statsVersion,encoun
  const rowSize=count>5?Math.ceil(count/2):count;
  const rank=Math.floor(index/rowSize);
  const offset=index%rowSize-(Math.min(count-rank*rowSize,rowSize)-1)/2;
- const finish=card.finish||bestFinish(card);
  return {id:Number(row[0]),name:row[1],creator:row[2],difficulty:row[6],stars:row[7],platformer:row[8]==='Platformer',
   rank:Number(row[10])||0,finish,edition:card.edition??firstCardSerial(card.serials?.[finish]),...stats,kit,side,index,
   x:(spawnX+rank*78-(melee?38:0))*(side===0?-1:1),y:offset*(map.depth/2.45)+(rank?12:-12)*(side===0?1:-1),

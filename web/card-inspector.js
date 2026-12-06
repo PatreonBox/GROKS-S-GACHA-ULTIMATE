@@ -1,7 +1,8 @@
 import {tradePoints as points} from './trade-card-view.js';
+import {formatCoins} from './coin-economy.js';
 import {finishLabels} from './card-finishes.js';
 import {copyCondition,conditionNames,copyProgress,copyPages,copyLabel,leadCopy,hasCopy,finishOf,flexStrength,tearThreshold,paperPullForce,remainingPercent,printValue} from './card-copies.js';
-import {mintUnits} from './card-handling.js';
+import {mintUnits,rippedSaleCoins} from './card-handling.js';
 import {statsFor} from './battle-engine.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
@@ -33,7 +34,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  const status=msg=>{$('.inspect-status').textContent=msg;};
  const state=()=>card.prints?.[key]||{};
  function pose(){orbit.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg) scale('+zoom+')';}
- function drawPaper(){cancelAnimationFrame(frame);frame=0;model.render(preview);pose();}
+ function drawPaper(){cancelAnimationFrame(frame);frame=0;model.render(preview);}
  function requestDraw(){if(!frame)frame=requestAnimationFrame(drawPaper);}
  let spring=0;
  function settleFold(fold){
@@ -47,7 +48,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   }
   spring=requestAnimationFrame(settle);
  }
- const resize=new ResizeObserver(requestDraw);resize.observe(orbit);
+ const resize=new ResizeObserver(([entry])=>{model.resize(entry.contentRect.width);requestDraw();});resize.observe(orbit);
  const trace=$('.paper-pull path');
  function pullTrace(g,px,py){
   const box=g.box,x=g.sx-box.left,y=g.sy-box.top,dx=px-g.sx,dy=py-g.sy;
@@ -90,11 +91,12 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   const mark=state(),condition=mark.condition||0,active=key===leadCopy(card),level=statsFor(card.row,copyProgress(card,w,key)).level;
   $('[data-name]').textContent=card.row[1];$('[data-facts]').textContent=finishLabels[finishOf(key)]+' · '+copyLabel(key)+' · Lv '+level+' · '+conditionNames[condition];
   const value=printValue(mintUnits(card,finishOf(key)),condition);
-  $('[data-value]').textContent=(condition===3?'Sale value ':'Trade value ')+points(value)+(condition?' ('+remainingPercent[condition]+'% of mint)':'')+' · Sale balance '+points(w.cardSaleUnits||0);
+  const sale=condition===3?formatCoins(rippedSaleCoins(card,key))+' coins':'';
+  $('[data-value]').textContent=(sale?'Sale value '+sale:'Trade value '+points(value))+(condition?' ('+remainingPercent[condition]+'% of mint)':'');
   $('[data-use]').innerHTML=active?ico('check')+' '+gdText('Active copy'):gdText('Use this copy');
   $('[data-use]').disabled=active||pending;$('[data-use]').hidden=card.copies<=1;
   $('[data-mode]').setAttribute('aria-pressed',String(mode==='touch'));$('[data-break]').setAttribute('aria-pressed',String(mode==='break'));
-  $('[data-sell]').hidden=condition!==3;$('[data-sell]').innerHTML=gdText('Sell')+' · '+points(value);
+  $('[data-sell]').hidden=!sale;$('[data-sell]').innerHTML=sale?ico('coin')+' '+gdText('Sell for '+sale):'';
   $('[data-wear]').textContent=condition===3?(mark.pieces?.length||2)+' pieces':mark.wear?'Paper stress '+Math.round(mark.wear/375*100)+'%':'';
   const hint=mode==='touch'?'Drag anywhere to fold. Release lightly to let it spring back, or fold firmly to leave a crease.':
    mode==='break'?'Drag slowly to fold. Pull sharply and release to tear. Ease back to relax the paper. Keyboard: hold Space, then release.':'Drag to turn the card. Scroll or pinch to zoom.';
@@ -120,7 +122,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
    if(!card.copies){dialog.close();return response;}
    return response;
   }catch(e){status(e.message||'Could not save this change.');return false;}
-  finally{pending=false;dialog.removeAttribute('aria-busy');dialog.querySelector('.inspect-layout').inert=false;if(dialog.open)draw();}
+  finally{pending=false;preview=null;dialog.removeAttribute('aria-busy');dialog.querySelector('.inspect-layout').inert=false;if(dialog.open)draw();}
  }
  async function handleDrag(g){
   if(pending||question||mode==='turn')return;
@@ -149,7 +151,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  stage.ondragstart=e=>e.preventDefault();
  stage.onpointerdown=e=>{
   if(e.button!==0||pending||question)return;
-  cancelAnimationFrame(spring);preview=null;
+  if(preview){cancelAnimationFrame(spring);preview=null;drawPaper();}
   e.preventDefault();stage.focus({preventScroll:true});stage.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(fingers.size===2){trace.removeAttribute('d');preview=null;gesture={kind:'zoom',span:Math.max(1,distance()),zoom};drawPaper();return;}
@@ -159,9 +161,6 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   const span=Math.max(40,orbit.offsetWidth*zoom);
   gesture={box:stage.getBoundingClientRect(),id:e.pointerId,kind:mode,sx:e.clientX,sy:e.clientY,yaw,pitch,span,lastAt:e.timeStamp,lastReach:0,snapAt:-Infinity,snapReach:0,velocity:0,samples:[],force:0,angle:-48,depth:1,...p};
   stage.classList.add('handling');
-  if(mode!=='turn'){
-   preview={...p,angle:42,side:1,inset:6,depth:5};requestDraw();
-  }
  };
  stage.onpointermove=e=>{
   if(!fingers.has(e.pointerId)||!gesture)return;
@@ -215,15 +214,17 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   if(show){
    const ready=g.kind==='break'&&g.force>=tearThreshold(stiffness);
    if(ready!==g.ready){g.ready=ready;status(ready?'Release to tear.':'Folding');}
-   preview={x:g.x,y:g.y,region:g.region,angle:((g.angle+270)%360)-180,side:1,inset:7+g.bend*.19,
-    depth:g.depth*(6+g.bend*1.04)/(1+.32*(Math.sqrt(stiffness)-1))};
+   preview=g.bend<=3?null:{x:g.x,y:g.y,region:g.region,angle:((g.angle+270)%360)-180,side:1,inset:7+g.bend*.19,
+    depth:g.depth*g.bend*1.10/(1+.32*(Math.sqrt(stiffness)-1))};
   }
  }
  function release(e,cancel){
   const g=gesture,fold=preview;
   if(!cancel&&g?.id===e.pointerId&&g.project)measurePull(g,e,false);
-  trace.removeAttribute('d');fingers.delete(e.pointerId);gesture=null;preview=null;stage.classList.remove('handling');
+  trace.removeAttribute('d');fingers.delete(e.pointerId);gesture=null;stage.classList.remove('handling');
   if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);
+  const keepCrease=!cancel&&g?.id===e.pointerId&&g.bend>=55;
+  if(!keepCrease)preview=null;
   if(!cancel&&fold&&g?.bend<55&&!matchMedia('(prefers-reduced-motion: reduce)').matches)settleFold(fold);
   else drawPaper();
   if(!cancel&&g?.id===e.pointerId&&g.kind!=='turn')void handleDrag(g);
@@ -267,7 +268,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
      if(!await confirmAction('Break this card?','Are you sure you want to break this copy of '+card.row[1]+'?'))return;
      if(!await confirmAction('ARE YOU SURE?','What did this '+card.row[1]+' do to you?.. anyway u sure?'))return;
     }
-    mode=next;yaw=Math.cos(yaw*Math.PI/180)<0?180:0;pitch=0;
+    mode=next;
    }
    cancelAnimationFrame(spring);preview=null;gesture=null;draw();status('');stage.focus({preventScroll:true});return;
   }
@@ -277,12 +278,13 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
    dialog.close();onDetails(card,key);return;
   }
   if(b.hasAttribute('data-sell')&&copyCondition(card,key)===3){
-   const price=points(printValue(mintUnits(card,finishOf(key)),3));
+   const price=formatCoins(rippedSaleCoins(card,key))+' coins';
    if(!await confirmAction('Sell ripped copy?','Remove '+copyLabel(key)+' from your collection for '+price+'?', 'Sell copy'))return;
-   if(await save('card.sellRipped',{confirmed:true}))status('Sold for '+price+'.');
+   const sold=await save('card.sellRipped',{confirmed:true});
+   if(sold)status('Sold for '+formatCoins(sold.result.paid)+' coins.');
   }
  });
  dialog.addEventListener('cancel',e=>{if(pending)e.preventDefault();});
  dialog.addEventListener('close',()=>{resize.disconnect();cancelAnimationFrame(spring);cancelAnimationFrame(frame);question?.close();dialog.remove();onClose?.();},{once:true});
- draw();dialog.showModal();stage.focus({preventScroll:true});return dialog;
+ draw();pose();dialog.showModal();model.resize(orbit.offsetWidth);drawPaper();stage.focus({preventScroll:true});return dialog;
 }

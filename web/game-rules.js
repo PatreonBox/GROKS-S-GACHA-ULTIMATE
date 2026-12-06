@@ -1,10 +1,9 @@
 import {handleOwnedCopy} from './card-handling.js';
-import {anchorCopy,copyAt,copyProgress,finishCount,preferredCopy} from './card-copies.js';
-import {squadFinishes,squadPrint} from './squad-print.js';
-import {deployedCopyPrint} from './card-serials.js';
+import {anchorCopy,copyProgress,preferredCopy} from './card-copies.js';
+import {armyPrint,squadFinishes,squadPrint} from './squad-print.js';
 import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
-import {createMergePlanner,extremeTable,gemTenths,levelRewardTenths} from './card-economy.js';
+import {createMergePlanner,extremeTable,gemTenths,gemBalance,levelRewardTenths} from './card-economy.js';
 import {starterCube,cubeCatalogVersion,claimCube,ownsCube,saveCubeColors} from './cube-catalog.js';
 import {settleMine,creditMineTaps,mineTapBatch,buyMineMachine,buyMineSkill,mineMachines} from './mine-economy.js';
 import {changeCoins,coinEconomyVersion,startingCoins} from './coin-economy.js';
@@ -188,10 +187,7 @@ function armyPlayers(wallet,records,ids,starterRows,now) {
   const card=owned.get(id),used=(count.get(id)||0)+1;
   requireRule(card&&card.copies>=used&&(wallet.injuries?.[id]||0)<=now,'Choose healthy, owned Army fighters.');
   count.set(id,used);
-  const print=deployedCopyPrint(card,used-1);
-  const offset=used-1-(print.finish==='antimatter'?0:finishCount(card,'antimatter')+(print.finish==='standard'?finishCount(card,'holo'):0));
-  const key=copyAt(card,print.finish,offset);
-  return {row:card.row,training:copyProgress(card,wallet,key),...print};
+  return {row:card.row,...armyPrint(card,wallet,used-1)};
  });
 }
 
@@ -373,7 +369,7 @@ const rules={
   }
   if(!count&&all)return {gems:0,count:0};
   requireRule(count,'There are no unclaimed gems for those levels.');
-  w.gems=(gemTenths(w.gems)+tenths)/10;
+  w.gems=gemBalance(gemTenths(w.gems)+tenths);
   awardPlayerXp(w,count);
   return {gems:tenths/10,count};
  }},
@@ -400,11 +396,9 @@ const rules={
   requireRule(enemies.length===4&&enemies.every(Boolean),'The opposing squad could not load.');
   w.squad=[...ids];
   const training=Object.fromEntries(ids.map(id=>[id,copyProgress(owned.get(id),w,preferredCopy(owned.get(id),w.squadFinishes?.[id]))]));
-  w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,training);
-  w.squadFinishes=Object.fromEntries(w.battle.allies.map(unit=>{
-   Object.assign(unit,squadPrint(owned.get(unit.id),w.squadFinishes?.[unit.id]));
-   return [unit.id,unit.finish];
-  }));
+  const prints=Object.fromEntries(ids.map(id=>[id,squadPrint(owned.get(id),w.squadFinishes?.[id])]));
+  w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,training,prints);
+  w.squadFinishes=Object.fromEntries(w.battle.allies.map(unit=>[unit.id,unit.finish]));
   const hpBoost=achievementBoost(w,'battle');
   for(const ally of w.battle.allies)ally.hp=ally.maxHp+=Math.floor(ally.maxHp*hpBoost/100);
   if(campaign)configureCampaignBattle(w.battle,tier);

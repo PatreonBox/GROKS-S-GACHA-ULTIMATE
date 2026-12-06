@@ -1,7 +1,8 @@
+import {currencyLimit} from './display-numbers.js';
 export const coinEconomyVersion=1;
 export const coinDivisor=10;
 export const startingCoins=150;
-export const coinLimit=Number.MAX_SAFE_INTEGER;
+export const coinLimit=currencyLimit;
 export const roundCoins=value=>Number(value.toFixed(1));
 export const coinRewardRatio=5/6;
 export const coinReward=amount=>roundCoins(amount*coinRewardRatio);
@@ -9,10 +10,12 @@ export const validCoinAmount=value=>Number.isFinite(value)&&value>=0&&value<=coi
 export {compactStat as formatCoins} from './display-numbers.js';
 
 export function changeCoins(wallet,amount){
- const before=wallet.coins;
+ const before=wallet.coins||0;
  wallet.coins=roundCoins(Math.min(coinLimit,before+amount));
  return roundCoins(wallet.coins-before);
 }
+
+export const coinsFromSalePoints=units=>Math.max(.1,roundCoins(units/1000));
 
 export const oldCoinAmount=value=>Math.floor(Math.max(0,value)/coinDivisor);
 const coinPriceMultiplier=1.5;
@@ -52,7 +55,7 @@ function rescaleLegacyWallet(wallet){
 }
 
 export function needsCoinNormalization(wallet){
- return (wallet.coinEconomyVersion||0)<coinEconomyVersion||Object.hasOwn(wallet,'coinTapRemainder');
+ return (wallet.coinEconomyVersion||0)<coinEconomyVersion||Object.hasOwn(wallet,'coinTapRemainder')||Object.hasOwn(wallet,'cardSaleUnits');
 }
 
 export function normalizeCoinWallet(wallet){
@@ -61,6 +64,10 @@ export function normalizeCoinWallet(wallet){
  if(Object.hasOwn(wallet,'coinTapRemainder')){
   changeCoins(wallet,(wallet.coinTapRemainder||0)/coinDivisor);
   delete wallet.coinTapRemainder;
+ }
+ if(Object.hasOwn(wallet,'cardSaleUnits')){
+  if(wallet.cardSaleUnits>0)changeCoins(wallet,coinsFromSalePoints(wallet.cardSaleUnits));
+  delete wallet.cardSaleUnits;
  }
  return wallet;
 }

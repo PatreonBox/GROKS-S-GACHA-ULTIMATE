@@ -1,4 +1,12 @@
 export const luckStep=.25;
 export const luckCap=100;
-export const validLuckPercent=value=>Number.isFinite(value)&&value>=0&&value<=luckCap&&Number.isInteger(value/luckStep);
-export const effectiveLuckLevel=wallet=>validLuckPercent(wallet?.luckOverride)?wallet.luckOverride/luckStep:wallet?.luck||0;
+export const validLuckPercent=value=>Number.isFinite(value);
+export function effectiveLuckLevel(wallet){
+ const override=wallet?.luckOverride;
+ if(!validLuckPercent(override))return wallet?.luck||0;
+ const level=override/luckStep;
+ return Number.isFinite(level)?level:Math.sign(override)*Number.MAX_VALUE;
+}
+export const effectiveLuckPercent=wallet=>validLuckPercent(wallet?.luckOverride)?wallet.luckOverride:
+ Math.max(0,Math.min(luckCap,(wallet?.luck||0)*luckStep));
+export const bannerLuckWeight=percent=>percent<0?1/(1-percent/100):1+percent/100;

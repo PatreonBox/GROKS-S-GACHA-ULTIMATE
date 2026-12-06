@@ -123,6 +123,8 @@ test('card odds and profile balances keep rare drops and quadrillions readable',
  assert.equal(compactStat(4_187),'4.2K');
  assert.equal(compactStat(273_360_973_724.6),'273.4B');
  assert.equal(compactStat(245_324_324_324_324),'245.3T');
+ assert.equal(compactStat(1e303),'1Ce');
+ assert.equal(compactStat(-4.25e36),'-4.3UDc');
 });
 
 test('Help resolves to the current guide on reward, progression and shop routes',()=>{
@@ -761,7 +763,7 @@ test('the hosted game accepts balances from server rules and closes browser impo
 test('wallet storage rejects invalid coin, gem, key, Mana and Star balances',()=>{
  const wallet={coins:23.4,gems:15.3,demonKeys:5,kingdom:{mana:30,stars:1,earnedStars:2}};
  assert.deepEqual(JSON.parse(serializeWallet(wallet)),wallet);
- for(const patch of [{coins:-.1},{coins:Infinity},{gems:15.23},{gems:Number.MAX_SAFE_INTEGER},
+ for(const patch of [{coins:-.1},{coins:Infinity},{gems:15.23},{gems:1e304},
   {demonKeys:2.5},{kingdom:{mana:-1}},{kingdom:{stars:NaN}},{kingdom:{earnedStars:2.5}}]){
   assert.throws(()=>serializeWallet({...wallet,...patch}),{status:409});
  }
@@ -1920,12 +1922,12 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
   ['levelSingle','levelMulti','levelMilestone','levelMilestone','levelMilestone']);
 });
 
-test('gacha upgrades charge a fixed price for every quarter point and stop at their caps',async()=>{
+test('gacha upgrade prices increase linearly and bulk buys use the same price as individual levels',async()=>{
  const f=fixture(),player=await f.open();
- f.store(player.id,w=>{w.playerXp=playerXpAt(10);w.gems=50000;});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(10);w.gems=115420;});
  const buy=(key,expectedLevel,mode)=>f.command(player,'upgrade.buy',{key,expectedLevel,mode});
- let balance=50000;
- for(const [key,cap,price,total,maximum] of [['luck',400,75,30000,100],['bonus',320,62.5,20000,80]]){
+ let balance=115420;
+ for(const [key,cap,price,total,maximum] of [['luck',400,75,69900,100],['bonus',320,62.5,45520,80]]){
   assert.deepEqual(quoteUpgrade(key,0,balance,'max'),{count:cap,cost:total,affordable:true});
   for(let level=0;level<=cap;level++)assert.equal(upgradePercent(key,level),level*.25);
   assert.equal(upgradePercent(key,cap+1),maximum);
@@ -1935,7 +1937,7 @@ test('gacha upgrades charge a fixed price for every quarter point and stop at th
    const response=await buy(key,level,mode);
    assert.equal(response.status,200);
    const {wallet}=await response.json();
-   balance-=count*price;
+   balance-=count*(price+.5*level)+.25*count*(count-1);
    assert.equal(wallet[key],level+count);
    assert.equal(wallet.gems,balance);
    assert.equal((await buy(key,level,mode)).status,400);
@@ -1948,6 +1950,10 @@ test('gacha upgrades charge a fixed price for every quarter point and stop at th
  assert.deepEqual(normalizeWallet({...legacy}),legacy);
  assert.equal(upgradePercent('bonus',normalizeWallet({bonus:1}).bonus),5);
  assert.equal(upgradePercent('bonus',normalizeWallet({bonus:45}).bonus),45.5);
+ const sales=normalizeWallet({coins:60,gems:60,cardSaleUnits:3450,coinEconomyVersion,upgradeVersion:1});
+ assert.equal(sales.coins,63.5);
+ assert.equal(sales.cardSaleUnits,undefined);
+ assert.equal(normalizeWallet(sales).coins,63.5);
 });
 
 test('bonus-card roll boundaries match the upgrade on packs and Demon Banners',async()=>{
@@ -4599,6 +4605,25 @@ test('two independent authenticated players complete placements and play a live 
  f.sqlite.close();
 });
 
+test('premium finishes boost combat stats from the owned copy while prior Army runs keep their numbers',async()=>{
+ const {tradeCard}=await import('../server/trade-cards.mjs');
+ const rows=(await pool('Extreme Demon')).slice(0,4),row=rows[0],id=row[0];
+ const training={xp:xpAt(12)},standard=statsFor(row,training);
+ const run={map:'harbor',chapter:0,tier:10,seed:123,rivals:rows.map(row=>({row}))};
+ for(const [finish,multiplier] of [['holo',1.4],['antimatter',2.2]]){
+  const expected=[Math.round(standard.maxHp*multiplier),Math.round(standard.attack*multiplier)];
+  const print={finish},players=[{row,training,...print}];
+  const campaign=makeBattle([row],[row],10,()=>.5,{[id]:training},{[id]:print}).allies[0];
+  const army=makeArmyBattle(players,run.rivals,run.map,run.tier).teams[0][0];
+  const pvp=arenaCard(row,training,false,finish);
+  const trade=tradeCard(row,finish,{training:{[id]:training}});
+  for(const card of [campaign,army,pvp,trade])assert.deepEqual([card.maxHp??card.hp,card.attack],expected);
+  const old=beginArmyRun({...run,statsVersion:3,encounterVersion:2,players}).teams[0][0];
+  assert.deepEqual([old.maxHp,old.attack],[standard.maxHp,standard.attack]);
+  assert.equal(trade.basePower,tradeCard(row,'standard').basePower);
+ }
+});
+
 test('PvP uses native card damage and shields while preserving existing duel rules',async()=>{
  const [row,rival]=await pool('Extreme Demon');
  const progress={spike:19,saw:19,endurance:20,xp:2800,drillsVersion:1};
@@ -4612,6 +4637,7 @@ test('PvP uses native card damage and shields while preserving existing duel rul
  const gain=previewDuelGuard(actor,duel.statsVersion);
  assert.equal(gain,Math.min(Math.round(actor.attack*.95),Math.round(actor.maxHp*.32)));
  assert.ok(gain>55);
+ assert.equal(previewDuelGuard(actor,1),gain,'existing native-stat duels retain their guard cap');
  applyMove(duel,{kind:'guard'});assert.equal(actor.shield,gain);
  const damage=previewDuelStrike(target,actor,false);
  applyMove(duel,{kind:'strike',target:0});
@@ -4859,7 +4885,9 @@ test('physical copies retain separate XP, crease directions and stable stock num
  assert.equal(copyProgress(card,w,b).xp,xpAt(30));assert.equal(copyProgress(card,w,c),undefined);
  const {strongestOwnedPrint}=await import('../server/player-rankings.mjs');
  const {showcaseCards}=await import('../server/player-showcases.mjs');
- assert.equal(strongestOwnedPrint(card,w).key,b);assert.equal(showcaseCards([card],w)[0].level,30);
+ assert.equal(strongestOwnedPrint(card,w).key,a);
+ assert.equal(showcaseCards([card],w)[0].level,20);
+ assert.equal(showcaseCards([card],w)[0].maxHp,statsFor(row,{xp:xpAt(20)},undefined,'antimatter').maxHp);
  assert.equal(showcaseCards([card],{...w,showcaseCards:[901]})[0].level,1);
  assert.ok(flexStrength(card,w,b)>flexStrength(card,w,c));
  assert.ok(flexStrength(card,w,a)>flexStrength(card,w,h)&&flexStrength(card,w,h)>flexStrength(card,w,c));

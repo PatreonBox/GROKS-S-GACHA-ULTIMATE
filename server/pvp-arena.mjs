@@ -106,7 +106,11 @@ async function deckFor(db,record,row,{inventory,getPool}){
  const ids=savedIds??[...new Set([...(wallet.squad||[]),...owned.keys()])];
  for(const id of ids){
   const copy=owned.get(id);
-  if(copy)chosen.set(id,{...arenaCard(copy.row,copyProgress(copy,wallet,preferredCopy(copy,finishes?.[id]))),...squadPrint(copy,finishes?.[id])});
+  if(copy){
+   const print=squadPrint(copy,finishes?.[id]);
+   const training=copyProgress(copy,wallet,preferredCopy(copy,print.finish));
+   chosen.set(id,{...arenaCard(copy.row,training,false,print.finish),...print});
+  }
   if(chosen.size===4)break;
  }
  if(savedIds?.length&&chosen.size)return [...chosen.values()];

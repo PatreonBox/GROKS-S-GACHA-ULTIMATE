@@ -1,4 +1,4 @@
-import {compactStat} from './display-numbers.js';
+import {compactStat,currencyLimit,exactAmount} from './display-numbers.js';
 import {housePlan,kingdomStats,maxTowerLevel} from './kingdom-rules.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {maxPlayerLevel,playerProgress} from './player-progression.js';
@@ -9,14 +9,14 @@ import {upgradePercent} from './pack-engine.js';
 import {arenaRank,arenaRanks,eloCap} from './pvp-ranks.js';
 import {showPvpRankUp} from './pvp-rank-up.js';
 import {maxBanMinutes,playtestTarget} from './admin-rules.js';
-import {effectiveLuckLevel,luckCap,luckStep,validLuckPercent} from './luck-setting.js';
+import {bannerLuckWeight,effectiveLuckPercent,validLuckPercent} from './luck-setting.js';
 import {gdText} from './gd-text.js';
 
 const shortcut='9090889';
 const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
 const factor=new Intl.NumberFormat(undefined,{maximumFractionDigits:4});
 const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
-const percent=value=>format.format(value)+'%';
+const percent=value=>(Math.abs(value)<1000?exactAmount(value):compactStat(value))+'%';
 const isBanned=player=>player?.bannedAt!=null&&(player.bannedUntil==null||player.bannedUntil>Date.now());
 
 function luckControls(root,save){
@@ -25,9 +25,11 @@ function luckControls(root,save){
  const form=root.querySelector('form'),input=form.elements.percent,clear=form.querySelector('[data-luck-clear]');
  const preview=root.querySelector('[data-luck-preview]');
  let wallet,blocked=false;
- Object.assign(input,{min:0,max:luckCap,step:luckStep});
+ input.step='any';
  function effects(value){
-  preview.textContent=percent(value)+' Coin Pack reroll chance · ×'+factor.format(1+value/100)+' Legendary–Apex banner weight before level boosts.';
+  const rerolls=Math.abs(value)/100,weight=bannerLuckWeight(value);
+  preview.textContent=compactStat(rerolls,factor)+' extra Coin Pack rolls on average · keeps the '+(value<0?'lower':'higher')+' difficulty. ×'+
+   (weight<.0001?weight.toExponential(1):compactStat(weight,factor))+' Legendary–Apex banner weight before level boosts.';
  }
  function syncControls(){
   input.disabled=form.querySelector('[type="submit"]').disabled=blocked||!wallet;
@@ -35,7 +37,7 @@ function luckControls(root,save){
  }
  input.addEventListener('input',()=>{
   if(validLuckPercent(input.valueAsNumber))effects(input.valueAsNumber);
-  else preview.textContent='Enter 0–'+luckCap+'% in '+luckStep+'% steps.';
+  else preview.textContent='Enter a positive or negative Luck percentage.';
  });
  form.addEventListener('submit',event=>{
   event.preventDefault();
@@ -44,7 +46,7 @@ function luckControls(root,save){
  clear.onclick=()=>save(null);
  return {show(data){
   wallet=data;
-  const earned=upgradePercent('luck',wallet.luck),applied=upgradePercent('luck',effectiveLuckLevel(wallet));
+  const earned=upgradePercent('luck',wallet.luck),applied=effectiveLuckPercent(wallet);
   root.querySelector('[data-luck-earned]').textContent=percent(earned);
   root.querySelector('[data-luck-applied]').textContent=percent(applied);
   root.querySelector('[data-luck-source]').textContent=wallet.luckOverride==null?'Earned upgrades':'Testing override';
@@ -56,7 +58,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const amountRules={coins:{min:0,max:coinLimit,step:.1},
   demonKeys:{min:1,max:keyLimit,step:1},
   level:{min:0,max:maxPlayerLevel,step:1},
-  gems:{min:0,max:Math.floor(Number.MAX_SAFE_INTEGER/10),step:.1}};
+  gems:{min:0,max:currencyLimit,step:.1}};
  const panel=document.getElementById('adminTools');
  if(!panel)return;
  const status=document.getElementById('adminToolsStatus');
@@ -114,7 +116,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   for(const entry of panel.querySelectorAll('[data-admin-balance]')){
    const field=entry.dataset.adminBalance;
    const value=field==='level'?playerProgress(wallet.playerXp).level:wallet[field]||0;
-   entry.textContent=compactStat(value,format);entry.title=format.format(value);
+   entry.textContent=compactStat(value,format);entry.title=exactAmount(value);
   }
   myLuck.show(wallet);
   paintKingdom();
@@ -198,6 +200,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  function amountLimits(){
   const [field,mode]=action.value.split(':'),rules={...amountRules[field]};
   if(field==='coins'&&mode==='add')rules.min=.1;
+  if(field==='demonKeys'&&mode==='set')rules.min=0;
   Object.assign(amount,rules,{inputMode:rules.step<1?'decimal':'numeric'});
   amount.value='';
  }

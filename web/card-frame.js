@@ -2,7 +2,7 @@ import {paperScars} from './paper-scars.js';
 import {extremeStage,stat} from './card-economy.js';
 import {ico,ratingIcon,ratingLabel} from './icons.js';
 import {impossibleCategory} from './impossible-cards.js';
-import {cardFace,cardPrintSurface,backPaper} from './card-print.js';
+import {cardFace,cardPrintSurface} from './card-print.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
 import {bestFinish,finishClass,finishLabels} from './card-finishes.js';
 import {firstCardSerial} from './card-serials.js';
@@ -32,7 +32,7 @@ export function cardStat(kind,value,{maxHp,live=false}={}){
  const label=vital?stat(value)+' / '+stat(maxHp):stat(value);
  return '<'+tag+' class="game-card-stat'+(hp?'':' fighter-atk')+'"'+
   (vital?'':' title="'+rankFormat.format(value)+unit+'"')+'>'+cardStatIcon(kind)+
-  '<span class="game-card-stat-value"><span'+(vital?' data-vital':'')+'>'+label+'</span>'+
+  '<span class="game-card-stat-value'+(!vital&&label.length>5?' long-stat':'')+'"><span'+(vital?' data-vital':'')+'>'+label+'</span>'+
   '<span class="game-card-stat-unit">'+unit+'</span></span></'+tag+'>';
 }
 
@@ -63,21 +63,22 @@ export function cardQuantity(count,css='card-action-tag'){
  return count>1?'<span class="'+css+'" title="'+rankFormat.format(count)+' copies">×'+stat(count)+'</span>':'';
 }
 
-export function collectibleFront({title,byline,difficulty,rank,stars,platformer,rarity,level,maxHp,attack,edition,
+export function collectibleFront({id,title,byline,difficulty,rank,stars,platformer,rarity,level,maxHp,attack,edition,
  art,inkCover,flags='',finishes='',odds='',hp}){
  const name=String(title??''),titleSize=Math.min(10.6,116/Math.max(1,Array.from(name).length));
+ const inkStyle='--level-tone:hsl('+((Math.imul(Number(id)||name.length,97)>>>0)%360)+' 54% 32%)';
  const serial=Number.isSafeInteger(edition)&&edition>0?
   '<span class="collectible-serial" title="Serial #'+edition+'"><span class="collectible-serial-caption">Serial</span>'+
    gdText('#'+edition)+'</span>':'';
- const demon=difficulty==='Demon'||difficulty.endsWith(' Demon');
- const texture=demon?inkCover:backPaper(rarity);
- const ink='<span class="card-front-ink" aria-hidden="true">'+(texture?'<img src="'+escape(texture)+'" alt="" loading="lazy" decoding="async">':'')+'</span>';
+ const levelId=Number(id);
+ const ink='<span class="card-front-ink" aria-hidden="true">'+(inkCover?'<img src="'+escape(inkCover)+'"'+
+  (levelId>0?' data-level-ink data-id="'+levelId+'"':'')+' alt="" loading="lazy" decoding="async">':'')+'</span>';
  const badge=collectibleRank(difficulty,rank,stars,platformer);
- return '<span class="game-card-type"><img src="'+cardFace(difficulty)+'" alt=""><span title="'+escape(difficulty)+'">'+gdText(difficulty)+'</span></span>'+
+ return '<span class="game-card-type" style="'+inkStyle+'"><img src="'+cardFace(difficulty)+'" alt=""><span title="'+escape(difficulty)+'">'+gdText(difficulty)+'</span></span>'+
   '<span class="card-art game-card-art">'+art+cardPrintSurface(rarity)+
   (finishes||badge?'<span class="game-card-art-foot">'+finishes+badge+'</span>':'')+
   (flags||serial?'<span class="game-card-flags">'+flags+serial+'</span>':'')+'</span>'+
-  '<span class="game-card-copy"><strong class="game-card-name" title="'+escape(name)+
+  '<span class="game-card-copy" style="'+inkStyle+'"><strong class="game-card-name" title="'+escape(name)+
   '" style="--printed-title-size:'+titleSize+'cqw">'+gdText(name)+'</strong>'+
   (byline?'<small class="game-card-byline" title="'+escape(byline)+'">'+escape(byline)+'</small>':'')+
   odds+'<span class="collectible-footer"><span class="game-card-meta">'+rarityBadge(rarity)+
@@ -92,7 +93,7 @@ if(typeof document!=='undefined'){
  },true);
  document.addEventListener('error',event=>{
   const img=event.target;
-  if(!img.matches?.('[data-playable-cover]'))return;
+  if(!img.matches?.('[data-playable-cover],[data-level-ink]'))return;
   const sources=levelImageSources(Number(img.dataset.id),'small');
   const src=img.getAttribute('src');
   if(!sources.includes(src)){img.src=sources[0];return;}
@@ -113,7 +114,7 @@ export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='d
  const finishes=finish==='standard'?'':'<span class="finish-labels"><span class="'+finish+'-label">'+ico(finish)+' '+finishLabels[finish]+'</span></span>';
  return '<'+tag+(tag==='button'?' type="button"':'')+' class="level-card game-card collectible-card '+finishClass(finish)+' '+classes+
   '" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'" '+attrs+damage.attrs+'>'+
-  collectibleFront({title,byline:creator?'by '+creator:'',difficulty,rank,stars:row?.[7]??card.stars,
+  collectibleFront({id,title,byline:creator?'by '+creator:'',difficulty,rank,stars:row?.[7]??card.stars,
    platformer:row?row[8]==='Platformer':card.platformer,rarity,level:stats.level??1,maxHp:stats.maxHp??stats.hp,
    hp:live?stats.hp:undefined,attack:stats.attack,art,inkCover,edition,finishes,flags})+damage.art+after+'</'+tag+'>';
 }

@@ -50,7 +50,7 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
 export function campaignOutcome(b){
  const stage=stageForBattle(b),receipt=b.campaignReceipt;
  if(!receipt)return '';
- const stars=Array.from({length:3},(_,i)=>i<receipt.medals?ratingIcon():'<span class="empty-medal">☆</span>').join('');
+ const stars=Array.from({length:3},(_,i)=>i<receipt.medals?ratingIcon():'<img class="empty-medal" src="/interface-art/arena/empty-star.webp" alt="">').join('');
  const awards=[receipt.first?'First clear':'',receipt.mastered?'3-star mastery':''].filter(Boolean).join(' · ');
  return '<div class="campaign-outcome"><span class="earned-stars" aria-label="'+receipt.medals+' of 3 stars">'+stars+'</span>'+
   '<span>'+b.seq+' / '+stage.turns+' turns · '+receipt.survivors+' / '+(b.allies?.length??4)+' standing</span>'+

@@ -64,6 +64,8 @@ body .friends-content button:is([data-social-action=invite],[data-social-action=
 .social-setting input[type=checkbox]{width:24px;height:24px;accent-color:#87d12d}
 body .social-settings-link{margin-top:10px}
 .social-settings-link img{width:26px;height:26px;object-fit:contain}
+.friend-remove-confirm button[value=remove]{--gd-plate:var(--gd-orange);--gd-face-tint:#fff;display:inline-flex;align-items:center;gap:5px}
+.friend-remove-confirm .social-sprite{width:24px;height:24px;object-fit:contain}
 .friends-content:has(.social-thread){display:flex;flex-direction:column}
 .social-thread{min-height:110px;flex:1;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #b28056;border-radius:7px;background:#392720}
 .social-thread ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}

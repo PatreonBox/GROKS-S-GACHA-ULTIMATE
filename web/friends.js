@@ -1,5 +1,6 @@
 import {playerProgress} from './player-progression.js';
 import {features} from './level-access.js';
+import {gdText} from './gd-text.js';
 import {art,button,chatView,discordResults,escape,findView,friendCard,inventoryView,note,playerList,requestsView,settingsView,tabBar} from './friends-views.js';
 
 const fresh=()=>({friends:[],incoming:[],outgoing:[],unread:0,settings:null});
@@ -14,7 +15,7 @@ export function setupFriends({read,write,challenge}){
  let signed=false,level=1,known=false,overview=fresh(),duels=emptyChallenges(),players=new Map();
  let view='friends',tab='friends',person=null,epoch=0,revision=0,timer,refreshing=false,writing=false;
  let search='',results=null,suggestions=null,inventoryTerm='',inventoryPage=0,queryVersion=0;
- let thread=new Map(),earlier=false,loadingMail=false,messageKey=null,draftText='',roomFrom='';
+ let thread=new Map(),earlier=false,loadingMail=false,messageKey=null,draftText='',roomFrom='',removePrompt;
  const returnURL=new URL(location.href),discordResult=returnURL.searchParams.get('discord_friends');
  let waitingForDiscord=location.hash==='#friends'||Boolean(discordResult);
  if(discordResult){returnURL.searchParams.delete('discord_friends');history.replaceState(history.state,'',returnURL);}
@@ -61,6 +62,7 @@ export function setupFriends({read,write,challenge}){
  }
  function navigate(next,p=null){
   const from=view;
+  if(removePrompt?.open)removePrompt.close('cancel');
   epoch++;queryVersion++;loadingMail=false;
   view=next;person=p;content.replaceChildren();delete content._socialHtml;content.scrollTop=0;say();
   if(['friends','settings','requests','add'].includes(view))tab=view;
@@ -207,6 +209,26 @@ export function setupFriends({read,write,challenge}){
   }catch(error){if(active===epoch)say(error.message,true);}
   finally{el.disabled=false;writing=false;}
  }
+ function confirmRemoval(friend,trigger){
+  if(!friend||friend.relation!=='friend'||writing||removePrompt?.open)return;
+  const active=epoch,prompt=document.createElement('dialog');
+  removePrompt=prompt;
+  prompt.className='unsaved-changes friend-remove-confirm';
+  prompt.setAttribute('aria-labelledby','friendRemoveTitle');
+  prompt.setAttribute('aria-describedby','friendRemoveDetail');
+  prompt.innerHTML='<form method="dialog"><h2 id="friendRemoveTitle">'+gdText('Remove friend?')+
+   '</h2><p id="friendRemoveDetail"></p><footer><button class="outline" value="cancel" autofocus>'+gdText('Cancel')+
+   '</button><button class="outline" value="remove">'+art('remove')+gdText('Remove friend')+'</button></footer></form>';
+  prompt.querySelector('p').textContent='Remove '+friend.name+' from your friends list?';
+  document.body.append(prompt);
+  prompt.addEventListener('close',()=>{
+   prompt.remove();removePrompt=null;
+   if(!dialog.open||active!==epoch)return;
+   if(prompt.returnValue==='remove'&&players.get(friend.id)?.relation==='friend')mutate('remove',trigger);
+   else if(trigger.isConnected)trigger.focus({preventScroll:true});
+  },{once:true});
+  prompt.showModal();
+ }
  async function saveSetting(input){
   if(writing){paint();return;}
   const key=input.dataset.socialSetting,active=epoch,value=key==='requests'?input.checked:input.value;
@@ -220,7 +242,7 @@ export function setupFriends({read,write,challenge}){
  launcher.addEventListener('click',()=>open());
  document.querySelector('[data-open-social-settings]').addEventListener('click',()=>open('settings'));
  dialog.querySelector('[data-social-close]').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{epoch++;queryVersion++;person=null;thread.clear();results=null;search='';suggestions=null;say();content.replaceChildren();delete content._socialHtml;schedule();});
+ dialog.addEventListener('close',()=>{if(removePrompt?.open)removePrompt.close('cancel');epoch++;queryVersion++;person=null;thread.clear();results=null;search='';suggestions=null;say();content.replaceChildren();delete content._socialHtml;schedule();});
  dialog.addEventListener('error',event=>{if(event.target.matches?.('.social-avatar img'))event.target.hidden=true;},true);
  dialog.addEventListener('change',event=>{if(event.target.dataset.socialSetting)saveSetting(event.target);});
  dialog.addEventListener('submit',event=>{
@@ -238,6 +260,7 @@ export function setupFriends({read,write,challenge}){
   const tabBtn=event.target.closest('[data-social-tab]');if(tabBtn){navigate(tabBtn.dataset.socialTab);refresh();return;}
   const el=event.target.closest('[data-social-action]');if(!el||el.disabled)return;
   const action=el.dataset.socialAction,p=players.get(el.dataset.player)||person;
+  if(action==='remove'){confirmRemoval(p,el);return;}
   if(relationActions.has(action)||action==='invite'||action.startsWith('duel-')){mutate(action,el);return;}
   if(['player','chat','inventory'].includes(action)&&p){navigate(action,p);return;}
   if(action==='back'){if(['inventory','chat'].includes(view)&&person)navigate('player',person);else navigate(roomFrom||tab);return;}

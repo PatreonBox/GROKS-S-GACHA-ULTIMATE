@@ -1384,7 +1384,7 @@ test('owner save adjustments are idempotent and private on player rankings',asyn
   assert.equal((await command(adminId,'admin.adjust',{field:'gems',mode:'set',amount:12.55})).status,400);
   assert.equal((await command(adminId,'admin.adjust',{field:'coins',mode:'set',amount:12.55})).status,400);
   assert.equal((await command(adminId,'admin.adjust',{field:'demonKeys',mode:'add',amount:1.5})).status,400);
-  assert.equal((await command(adminId,'admin.adjust',{field:'demonKeys',mode:'set',amount:15})).status,400);
+  assert.equal((await command(adminId,'admin.adjust',{field:'demonKeys',mode:'set',amount:-1})).status,400);
   const requestId=crypto.randomUUID(),args={field:'coins',mode:'add',amount:700.7};
   for(const result of await Promise.all([command(adminId,'admin.adjust',args,requestId),command(adminId,'admin.adjust',args,requestId)])){
    assert.equal(result.status,200);
@@ -2156,7 +2156,15 @@ test('Owner luck overrides quote and roll the applied percentage and restore the
  const base=await sheet();
  assert.equal(base.luckPercent,15);
  await f.json(player,path,body,403);
- for(const amount of [-.25,101,88.3,'100'])await f.json(owner,path,{...body,amount},400);
+ await f.json(owner,path,{...body,amount:'100'},400);
+ for(const amount of [-500.3,1e303,-1e307]){
+  const modified=await f.json(owner,path,{...body,amount,requestId:crypto.randomUUID()});
+  assert.equal(modified.player.luckOverride,amount);
+  const adjusted=await sheet();
+  assert.equal(adjusted.luckPercent,amount);
+  assert.ok(adjusted.rows.every(row=>row.adjusted>=0&&row.adjusted<=100));
+  assert.ok(Math.abs(adjusted.rows.reduce((sum,row)=>sum+row.adjusted,0)-100)<1e-9);
+ }
  const set=(await f.json(owner,path,body)).player;
  assert.equal(set.luck,60);assert.equal(set.luckOverride,76.25);
  await f.json(owner,path,{...body,amount:80},409);
@@ -2175,8 +2183,14 @@ test('Owner luck overrides quote and roll the applied percentage and restore the
  const clear=(await f.json(owner,path,{...body,amount:null,requestId:crypto.randomUUID()})).player;
  assert.equal(clear.luckOverride,null);assert.equal((await sheet()).luckPercent,15);
  await f.command(player,'admin.adjust',{field:'luckOverride',mode:'set',amount:40},403);
- const owned=await f.command(owner,'admin.adjust',{field:'luckOverride',mode:'set',amount:40});
- assert.equal(owned.wallet.luckOverride,40);
+ const owned=await f.command(owner,'admin.adjust',{field:'luckOverride',mode:'set',amount:-303.123});
+ assert.equal(owned.wallet.luckOverride,-303.123);
+ for(const field of ['coins','gems']){
+  const huge=await f.command(owner,'admin.adjust',{field,mode:'set',amount:1e303});
+  assert.equal(huge.wallet[field],1e303);
+ }
+ const keys=await f.command(owner,'admin.adjust',{field:'demonKeys',mode:'set',amount:0});
+ assert.equal(keys.wallet.demonKeys,0);
  assert.equal((await f.command(owner,'admin.adjust',{field:'luckOverride',mode:'clear'})).wallet.luckOverride,undefined);
 });
 
@@ -2307,14 +2321,17 @@ test('owned copy actions persist separate training, reject stale bends and pay a
  assert.equal(torn.result.card.prints['standard:u1'].condition,undefined);
  await call('card.sellRipped',{confirmed:false},400);
  const receipt={action:'card.sellRipped',args:{id,copy:'standard:u2',revision:rev,confirmed:true},requestId:crypto.randomUUID()};
+ const beforeCoins=(await f.json(player)).wallet.coins;
  const sold=await f.json(player,'/api/game',receipt);
- const {mintUnits}=await import('../web/card-handling.js');
- assert.equal(sold.result.paid,Math.round(mintUnits({row},'standard')*.2));
- assert.equal(sold.wallet.cardSaleUnits,sold.result.paid);assert.equal(sold.wallet.training[id].xp,700);
+ const {rippedSaleCoins}=await import('../web/card-handling.js');
+ assert.equal(sold.result.paid,rippedSaleCoins({row},'standard:u2'));
+ assert.equal(sold.result.saleCurrency,'coins');
+ assert.equal(sold.wallet.coins,Math.round((beforeCoins+sold.result.paid)*10)/10);
+ assert.equal(sold.wallet.training[id].xp,700);
  const again=await f.json(player,'/api/game',receipt);
- assert.equal(again.wallet.cardSaleUnits,sold.result.paid);assert.equal(f.owned(player,id).copies,1);
+ assert.equal(again.wallet.coins,sold.wallet.coins);assert.equal(f.owned(player,id).copies,1);
  await call('card.sellRipped',{confirmed:true},400);
- assert.equal((await f.json(player)).wallet.cardSaleUnits,sold.result.paid);
+ assert.equal((await f.json(player)).wallet.coins,sold.wallet.coins);
 });
 
 test('a pending offer detects new damage and a fresh receipt transfers the priced copy with its creases',async t=>{

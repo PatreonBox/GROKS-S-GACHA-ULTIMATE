@@ -4,6 +4,7 @@ export const finishVersion=2;
 export const finishLabels={standard:'Standard',holo:'Holo',antimatter:'Antimatter'};
 export const finishClass=finish=>finish==='standard'?'':finish+'-card';
 export const finishOrder={standard:0,holo:1,antimatter:2};
+export const finishCombatMultiplier=finish=>finish==='antimatter'?2.2:finish==='holo'?1.4:1;
 
 export function rollFinish(ticket){
  if(ticket<holoPercent*100)return 'holo';

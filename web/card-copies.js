@@ -59,8 +59,9 @@ export const copyProgress=(card,w,key)=>key===leadCopy(card)?w.training?.[card.i
 export const conditionNames=['Mint','Bent','Severely bent','Ripped'];
 export const remainingPercent=[100,85,70,20];
 export const copyCondition=(card,key)=>card.prints?.[key]?.condition||0;
-export function visiblePaper(mark){
+export function visiblePaper(mark,{geometry=false}={}){
  if(!mark?.condition)return undefined;
+ if(geometry)return {condition:mark.condition,corners:mark.corners,tearCorner:mark.tearCorner,folds:mark.folds,pieces:mark.pieces};
  const polygons=mark.pieces?.map(p=>p.poly)||mark.lines;
  const cuts=mark.cuts||(polygons?tearLines(polygons):undefined);
  const folds=mark.folds?.map(({region,...fold})=>fold);

@@ -60,15 +60,24 @@ function playerEntry(row,id){
   requests:preferences(wallet).requests,visibility:visibility(wallet,row.player_id===id,rel==='friend')};
 }
 const joinRelationship=`LEFT JOIN game_friendships f ON f.player_a=min(p.player_id,?) AND f.player_b=max(p.player_id,?)`;
+const friendDirectory=`FROM game_friendships f JOIN game_profiles p ON p.player_id=CASE f.player_a WHEN ? THEN f.player_b ELSE f.player_a END
+ LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id LEFT JOIN game_scores s ON p.player_id=s.player_id
+ WHERE (f.player_a=? OR f.player_b=?)`;
+const nameOrder='COALESCE(d.display_name,d.username,s.alias,p.player_id) COLLATE NOCASE,p.player_id';
+export async function tradingFriends(db,id,env){
+ const scope=accountScope(env);
+ const rows=await all(db,`SELECT ${publicFields},COALESCE(json_type(p.wallet,'$.trade.enabled'),'true')<>'false' AS trade_enabled
+  ${friendDirectory} AND f.accepted=1 AND ${scope.sql} ORDER BY ${nameOrder}`,id,id,id,...scope.values);
+ return rows.map(row=>({...directoryPlayer(row),tradeEnabled:Boolean(row.trade_enabled),
+  canBrowse:visibility(JSON.parse(row.wallet),false,true).inventory}));
+}
 async function overview(db,id,env){
  const scope=accountScope(env);
  const rows=await all(db,`SELECT ${publicFields},f.accepted,f.requested_by,
   (SELECT COUNT(*) FROM game_direct_messages m WHERE m.player_a=f.player_a AND m.player_b=f.player_b
    AND m.sender=p.player_id AND m.read_at IS NULL AND f.accepted=1) AS unread
-  FROM game_friendships f JOIN game_profiles p ON p.player_id=CASE f.player_a WHEN ? THEN f.player_b ELSE f.player_a END
-  LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id LEFT JOIN game_scores s ON p.player_id=s.player_id
-  WHERE (f.player_a=? OR f.player_b=?) AND ${scope.sql}
-  ORDER BY unread DESC,COALESCE(d.display_name,d.username,s.alias,p.player_id) COLLATE NOCASE,p.player_id`,id,id,id,...scope.values);
+  ${friendDirectory} AND ${scope.sql}
+  ORDER BY unread DESC,${nameOrder}`,id,id,id,...scope.values);
  const own=await one(db,`SELECT ${publicWallet} AS wallet FROM game_profiles p WHERE player_id=?`,id);
  const result={friends:[],incoming:[],outgoing:[],settings:preferences(JSON.parse(own.wallet)),unread:0};
  for(const row of rows){

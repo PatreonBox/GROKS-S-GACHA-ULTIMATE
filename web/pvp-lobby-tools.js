@@ -1,4 +1,4 @@
-import {copyProgress,preferredCopy} from './card-copies.js';
+import {copyProgress,finishOf,preferredCopy} from './card-copies.js';
 import {openSquadEditor} from './squad-editor.js';
 import {gdText} from './gd-text.js';
 import {arenaRequest,arenaRankDistribution} from './game-client.js';
@@ -70,7 +70,10 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
   squad=openSquadEditor({
    title:'Edit PvP squad',initial:deck.filter(card=>!card.loan),coverSource,enc,
    loadCards:async()=>(await readCollection()).sort(strongestMergeFirst),
-   statsFor:(card,finish)=>statsFor(card.row,copyProgress(card,{training},preferredCopy(card,finish))),
+   statsFor:(card,finish)=>{
+    const key=preferredCopy(card,finish);
+    return statsFor(card.row,copyProgress(card,{training},key),undefined,finishOf(key));
+   },
    onSave:async(ids,finishes)=>onSave(await arenaRequest({action:'squad',ids,finishes})),
    onClose:()=>{squad=null;}
   });

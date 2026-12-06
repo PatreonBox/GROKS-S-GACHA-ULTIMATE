@@ -4,6 +4,7 @@ import {gameRoutes} from '../server/game.mjs';
 import {socialPrivacy} from '../server/social.mjs';
 import {openGameDatabase} from '../server/sqlite.mjs';
 import {newWallet} from '../web/game-rules.js';
+import {playerXpAtLevel} from '../web/player-progression.js';
 
 function fixture(t){
  const {DB,sqlite}=openGameDatabase(':memory:');
@@ -17,8 +18,8 @@ function fixture(t){
   sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)').run(discord,name,name);
   return {id,discord};
  }
- async function call(who,query='',body,expected=200,extra={}){
-  const response=await game(new Request(origin+'/api/social'+query,{method:body?'POST':'GET',
+ async function call(who,query='',body,expected=200,extra={},route='social'){
+  const response=await game(new Request(origin+'/api/'+route+query,{method:body?'POST':'GET',
    ...(body?{headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)}:{})}),
   {DB,guestOnly:true,discordEnabled:true,discordUser:who?.discord,...extra});
   const data=await response.json();
@@ -26,6 +27,24 @@ function fixture(t){
  }
  return {DB,sqlite,call,player};
 }
+test('Trading lists accepted friends and respects eligibility and current inventory privacy',async t=>{
+ const {call,player,sqlite}=fixture(t),playerXp=playerXpAtLevel(15);
+ const a=player('Ana',{playerXp}),b=player('Ben',{playerXp,social:{inventory:'friends'}}),
+  c=player('Cal',{playerXp,trade:{enabled:false}}),d=player('Dan',{playerXp,social:{inventory:'private'}}),
+  e=player('Eli'),f=player('Faye',{playerXp});
+ for(const p of [a,c,d,e]){await call(b,'',{action:'request',player:p.id});await call(p,'',{action:'accept',player:b.id});}
+ await call(b,'',{action:'request',player:f.id});
+ const traders=async(who,name,code=200)=>call(who,'?view='+name,undefined,code,{},'trades');
+ assert.deepEqual((await traders(b,'friends')).players.map(p=>[p.name,p.tradeEnabled,p.canBrowse,p.level]),
+  [['Ana',true,true,15],['Cal',false,true,15],['Dan',true,false,15],['Eli',true,true,0]]);
+ assert.equal((await traders(a,'partner&id='+b.id)).canBrowse,true);
+ assert.deepEqual(await traders(c,'friends'),{enabled:false,players:[]});
+ await traders(e,'friends',403);
+ await traders(b,'partner&id='+c.id,403);
+ sqlite.prepare('UPDATE game_profiles SET banned_at=1 WHERE player_id=?').run(d.id);
+ await call(a,'',{action:'remove',player:b.id});
+ assert.deepEqual((await traders(b,'friends')).players.map(p=>p.id),[c.id,e.id]);
+});
 test('Friends accept, decline, withdraw and remove requests with participant checks',async t=>{
  const {call,player}=fixture(t),a=player('Ana'),b=player('Ben'),c=player('Cal');
  const change=(from,to,action,status)=>call(from,'',{action,player:to.id},status);

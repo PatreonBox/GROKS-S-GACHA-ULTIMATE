@@ -1,5 +1,6 @@
-import {paperScars} from './paper-scars.js';
+import {paperModel} from './paper-model.js';
 import {bindTurntable} from './pack-model.js';
+import {packAmbience} from './pack-hand.js';
 import {cardFace,cardBackMark,cardStockEdges} from './card-print.js';
 import {finishLabels} from './card-finishes.js';
 import {impossibleCover} from './impossible-cards.js';
@@ -18,6 +19,14 @@ const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const skins=new Map(cubeCatalog.map(cube=>[cube.id,cube]));
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const controls=[['pan','pan','Pan camera'],['out','zoomOut','Zoom out'],['in','zoomIn','Zoom in'],['reset','aim','Reset camera']];
+const showcasePrints=new WeakMap();
+const printSize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
+ for(const {target,contentRect} of entries){
+  if(!target.isConnected){printSize.unobserve(target);continue;}
+  const model=showcasePrints.get(target);
+  if(model){model.resize(contentRect.width);model.render();}
+ }
+}):null;
 
 export function showCardGallery(root,cards,localCover=()=>''){
  root.replaceChildren();
@@ -39,25 +48,29 @@ export function showCardGallery(root,cards,localCover=()=>''){
  root.append(mount);select(0);
 }
 export function showBestCard(root,card,localCover){
+ const previous=root.querySelector('.profile-paper-fragments');
+ if(previous)printSize?.unobserve(previous);
  if(!card){root.textContent='No cards to showcase yet.';return}
  const image=impossibleCover(card.id)||card.art||localCover(card.id)||'/api/thumbnail/'+card.id+'/small';
  const mode=Object.hasOwn(finishLabels,card.finish)?card.finish:'standard';
  const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='standard'?'':ico(mode)+' ';
  const rarity=cardRarity(card),rank=displayCardRank(card);
- const damage=paperScars(card.paper);
+ const physical=Boolean(card.paper?.condition);
  const raw=card.basePercent>0?formatDrawOdds(card.basePercent):'';
  const oddsScope='Per card, any finish, before luck or guarantees';
  const odds=raw?'<small class="game-card-odds profile-printed-odds" title="'+oddsScope+'"><span>'+gdText('Base odds','gold')+'<b>'+raw+'</b></span></small>':'';
  const finishes=mode==='standard'?'':'<span class="finish-labels"><span class="'+mode+'-label">'+mark+finish+'</span></span>';
- const art='<img class="art-face" src="'+face+'" alt=""><img class="profile-card-cover" src="'+escape(image)+'" alt="">';
+ const art='<img class="art-face" src="'+face+'" alt=""><img class="profile-card-cover unit-cover" data-playable-cover data-id="'+Number(card.id)+
+  '" src="'+escape(image)+'" alt="">';
+ const print='<div class="profile-card-face game-card collectible-card'+(physical?' inspected-print':'')+'">'+
+  collectibleFront({...card,rank,rarity,art,inkCover:image,odds,finishes,edition:card.edition??firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>';
+ const back='<div class="profile-card-back gd-card-back'+(physical?' inspected-back':'')+'">'+cardBackMark(card,rarity)+'</div>';
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
  const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];
  root.innerHTML='<section class="profile-best-card" aria-label="Showcased card" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
-  '<div class="profile-card-viewport"><div class="profile-card-figure package-float card-stock" aria-hidden="true">'+cardStockEdges+
-  '<div class="profile-card-face game-card collectible-card"'+damage.attrs+'>'+collectibleFront({...card,rank,rarity,art,inkCover:image,odds,finishes,
-   edition:card.edition??firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+damage.art+'</div>'+
-  '<div class="profile-card-back gd-card-back">'+cardBackMark(card,rarity)+'</div></div>'+
+  '<div class="profile-card-viewport">'+packAmbience+'<div class="profile-card-figure package-float '+(physical?'profile-paper-fragments':'card-stock')+'" aria-hidden="true">'+
+  (physical?'':cardStockEdges+print+back)+'</div>'+
   '<div class="turn-handle" tabindex="0" role="group"></div><div class="turn-tools"><span>Drag to rotate</span>'+
   '<button type="button" data-reset-view>Reset view</button></div></div>'+
   '<div class="profile-card-details">'+rarityBadge(rarity)+'<h3>'+gdText(card.title)+'</h3>'+serialBadge(card.serials)+'<p>'+escape(card.creator?card.creator+' · ':'')+
@@ -66,10 +79,15 @@ export function showBestCard(root,card,localCover){
   '<dl class="profile-card-stats">'+stats.map(([label,value,icon])=>'<div><dt>'+(icon?cardStatIcon(icon)+' ':'')+label+'</dt>'+
    '<dd title="'+exactAmount(value)+'">'+compactStat(value)+'</dd></div>').join('')+'</dl>'+
   '<div class="profile-card-moves">'+move(card.basic,'Basic attack')+move(card.signature,'Signature move')+'</div></div></section>';
- const cover=root.querySelector('.profile-card-cover');
- const fallback=()=>{cover.hidden=true};
- cover.addEventListener('error',fallback,{once:true});
- if(cover.complete&&!cover.naturalWidth)fallback();
+ if(physical){
+  const figure=root.querySelector('.profile-paper-fragments'),model=paperModel(figure);
+  model.setArtwork(card.id,print,back);model.setPaper(card.paper);
+  model.resize(figure.offsetWidth);model.render();
+  showcasePrints.set(figure,model);printSize?.observe(figure);
+ }else{
+  const cover=root.querySelector('.profile-card-cover');
+  if(cover.complete&&cover.naturalWidth)cover.classList.add('ready');
+ }
  bindTurntable(root.querySelector('.profile-card-viewport'),'card');
 }
 

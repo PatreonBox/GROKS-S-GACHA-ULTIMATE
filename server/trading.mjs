@@ -7,7 +7,7 @@ import {tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeKey,tradeLevel,trade
 import {isUuid,one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
-import {socialPrivacy} from './social.mjs';
+import {socialPrivacy,tradingFriends} from './social.mjs';
 import {updatedCollectionRep,collectionPower,discordAvatar,rankingVersion} from './player-rankings.mjs';
 import {browseCollection,exchangeCards,readBundle,snapshotBundle,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
 import {seedAchievements,updateAchievements} from './progression.mjs';
@@ -280,6 +280,10 @@ export async function trading(db,viewer,url,body,context){
  const finish=params.get('finish')||'',difficulty=params.get('tier')==null?null:Number(params.get('tier'));
  if(!Number.isSafeInteger(page)||page<0||page>1_000_000||(finish&&!validFinish(finish))||(difficulty!==null&&!validTradeMinimum(difficulty)))reject('Choose a valid filter.');
  if(view==='overview')return overview(db,viewer,now);
+ if(view==='friends'){
+  const enabled=tradePreferences(JSON.parse(viewer.wallet)).enabled;
+  return {enabled,players:enabled?await tradingFriends(db,viewer.player_id,{discordEnabled:context.discordOnly,testRankingOwners:context.testRankingOwners}):[]};
+ }
  if(['incoming','outgoing','history'].includes(view))return listTrades(db,viewer.player_id,view,page,now);
  if(view==='detail')return {trade:await describeTrade(db,ownedTrade(isUuid(id)&&await getTrade(db,id),viewer.player_id),viewer.player_id,now)};
  if(view==='market'){

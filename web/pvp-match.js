@@ -1,6 +1,6 @@
 import {compactStat,combatLogText} from './display-numbers.js';
 import {gdText} from './gd-text.js';
-import {arenaDeck,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
+import {arenaCharge,arenaDeck,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
 import {playCardTurn} from './card-combat.js';
 import {moveArt,moveArts,schoolArt} from './combat-arts.js';
@@ -38,14 +38,9 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
     (state?'<b class="combat-badge">'+state+'</b>':'')+'</span>'})+'</div></div>';
 }
 
-function chargeMeter(charge){
- return '<span class="console-charge" aria-label="'+charge+' of 4 charge">'+
-  [0,1,2,3].map(i=>'<i class="'+(i<charge?'full':'')+'"></i>').join('')+'<b>'+charge+'/4</b></span>';
-}
-
-function moveButton({id,label,title,art,impact,note,key,disabled,enc}){
+function moveButton({id,label,title,art,impact,note,key,charge,disabled,enc}){
  const color=moveArts[art]?.color||'#8ce6f2';
- return '<button type="button" class="console-move" data-pvp="'+id+'" style="--move:'+color+'" '+
+ return '<button type="button" class="console-move" data-pvp="'+id+'" data-charge="'+charge+'" style="--move:'+color+'" '+
   (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note)+'">'+moveArt(art)+
   '<span class="move-key"><b>'+label+'</b><kbd>'+key+'</kbd></span><strong>'+enc(title)+'</strong>'+
   '<span class="move-math">'+enc(impact)+'</span><small>'+enc(note)+'</small></button>';
@@ -59,13 +54,13 @@ function moves(match,target,disabled,status,enc){
   return amount?stat(Math.min(amount,victim.hp))+' DMG'+(amount>=victim.hp?' · KO':''):'Shield absorbs hit';
  };
  const deck=[
-  {id:'strike',label:'Attack',title:name(actor.basic),art:actor.basicArt||'prism',impact:damage(false),note:'+1 charge',disabled:!canAct,key:1,enc},
-  {id:'signature',label:'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],impact:home.energy<2?'Needs 2 charge':damage(true),
-   note:signatureNotes[actor.school]||'2 charge',disabled:!canAct||home.energy<2,key:2,enc},
-  {id:'guard',label:'Defense',title:'Guard',art:'shield',impact:'+'+stat(previewDuelGuard(actor,match.statsVersion))+' shield',note:'+2 charge',
+  {id:'strike',charge:0,label:'Attack',title:name(actor.basic),art:actor.basicArt||'prism',impact:damage(false),note:'+1 charge',disabled:!canAct,key:1,enc},
+  {id:'signature',charge:2,label:'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],impact:home.energy<2?'Needs 2 charge':damage(true),
+   note:'2 charge'+(signatureNotes[actor.school]?' · '+signatureNotes[actor.school]:''),disabled:!canAct||home.energy<2,key:2,enc},
+  {id:'guard',charge:0,label:'Defense',title:'Guard',art:'shield',impact:'+'+stat(previewDuelGuard(actor,match.statsVersion))+' shield',note:'+2 charge',
    disabled:!canAct,key:3,enc}
  ];
- return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>Turn controls</h2>'+chargeMeter(home.energy)+'</div>'+
+ return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>'+gdText('Turn controls')+'</h2>'+arenaCharge(home.energy,4)+'</div>'+
   '<p class="pvp-command-status">'+enc(status)+'</p>'+
   '<div class="command-matchup"><span class="cmd-names"><b title="'+enc(actor.name)+'">'+enc(actor.name)+'</b><span class="aim-symbol" aria-hidden="true">›</span>'+
   '<strong title="'+enc(victim.name)+'">'+enc(victim.name)+'</strong></span></div>'+
@@ -75,18 +70,18 @@ function moves(match,target,disabled,status,enc){
 function result(match,busy,enc){
  const won=match.winner===match.seat;
  if(match.friendly)return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Friendly match result">'+
-  ico('pvp')+'<h2>'+gdText(won?'Victory':'Defeat')+'</h2><p>'+enc(match.reason)+'</p><strong>'+gdText('Friendly card battle')+'</strong>'+
+  ico('pvp')+'<h2>'+gdText(won?'Victory':'Defeat',won?'gold':'white')+'</h2><p>'+enc(match.reason)+'</p><strong>'+gdText('Friendly card battle')+'</strong>'+
   '<p>Rank and placements stay unchanged.</p><button type="button" class="bt-primary" data-pvp="dismiss" '+(busy?'disabled':'')+'>'+
   ico('exit')+' '+gdText('Back to arena')+'</button></section>';
  const rating=match.ratings[match.seat],rank=arenaRank(rating.after);
  return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Match result">'+
-  trophyIcon(rank)+'<h2>'+ (won?'Victory':'Defeat')+'</h2><p>'+enc(match.reason)+'</p>'+
+  trophyIcon(rank)+'<h2>'+gdText(won?'Victory':'Defeat',won?'gold':'white')+'</h2><p>'+enc(match.reason)+'</p>'+
   '<strong class="pvp-result-elo">'+signed(rating.delta)+' Elo</strong>'+
   '<p>'+compactStat(rating.before)+' → '+compactStat(rating.after)+' · '+rank.name+'</p>'+
   '<dl><div><dt>Match result</dt><dd>'+signed(rating.result)+'</dd></div><div><dt>Fight performance</dt><dd>'+signed(rating.performance)+'</dd></div>'+
   (rating.limit?'<div><dt>Rating limit</dt><dd>'+signed(rating.limit)+'</dd></div>':'')+'</dl>'+
   '<button type="button" class="bt-primary" data-pvp="dismiss" '+(busy?'disabled aria-busy="true"':'')+'>'+
-  ico('exit')+' '+(busy?'Returning to arena…':'Back to arena')+'</button></section>';
+  ico('exit')+' '+gdText(busy?'Returning to arena…':'Back to arena')+'</button></section>';
 }
 
 function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverSource}){
@@ -112,7 +107,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '<span class="pvp-clock"><b data-clock aria-label="Time remaining"></b> <small>to move</small></span>';
  return '<div class="live-arena pvp-live"><div class="arena-mast">'+
   '<span class="arena-home"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></span>'+
-  '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+(match.friendly?gdText('Friendly Card Battle'):features.pvp.name)+'</h1></div>'+
+  '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+gdText(match.friendly?'Friendly Card Battle':features.pvp.name)+'</h1></div>'+
   '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
   '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+(playing?' pvp-resolving':'')+
   (pending==='move'?' pvp-sending':'')+'"'+(reconnecting?' data-pvp-offline':'')+'>'+
@@ -126,7 +121,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '</span></div>'+side(home,false)+'</div></div></div></div>'+
   (finished?result(match,buttonBusy,enc):moves(match,target,busy,status,enc))+
   '<div class="console-toolbar"><div class="arena-actions"><button type="button" class="outline" data-pvp-log data-orders>'+
-  ico('list')+' Battle log</button>'+(finished?'':'<button type="button" class="outline" data-pvp="confirm" data-retreat>'+ico('exit')+' Retreat</button>')+'</div>'+
+  ico('list')+' '+gdText('Battle log')+'</button>'+(finished?'':'<button type="button" class="outline" data-pvp="confirm" data-retreat>'+ico('exit')+' '+gdText('Retreat')+'</button>')+'</div>'+
   '<p class="pvp-match-message"></p><span class="pvp-match-announcer" role="status"></span>'+cameraTools+'</div></div></div>';
 }
 
@@ -192,12 +187,12 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
  dialog.className='pvp-match-view';dialog.setAttribute('aria-labelledby','pvpMatchTitle');
  const retreat=document.createElement('dialog');
  retreat.className='battle-retreat';retreat.setAttribute('aria-labelledby','pvpRetreatTitle');
- retreat.innerHTML='<h2 id="pvpRetreatTitle">Retreat from this match?</h2><p>Retreat counts as a loss and ends the match for both players.</p>'+
-  '<div><button type="button" class="outline" data-pvp="cancel" autofocus>Keep playing</button> '+
-  '<button type="button" class="outline" data-pvp="forfeit" data-withdraw>'+ico('exit')+' Retreat</button></div>';
+ retreat.innerHTML='<h2 id="pvpRetreatTitle">'+gdText('Retreat from this match?')+'</h2><p>Retreat counts as a loss and ends the match for both players.</p>'+
+  '<div><button type="button" class="outline" data-pvp="cancel" autofocus>'+gdText('Keep playing')+'</button> '+
+  '<button type="button" class="outline" data-pvp="forfeit" data-withdraw>'+ico('exit')+' '+gdText('Retreat')+'</button></div>';
  const log=document.createElement('dialog');
  log.className='orders-sheet battle-orders';log.setAttribute('aria-labelledby','pvpLogTitle');
- log.innerHTML='<div class="orders-head"><h2 id="pvpLogTitle">Battle log</h2>'+
+ log.innerHTML='<div class="orders-head"><h2 id="pvpLogTitle">'+gdText('Battle log')+'</h2>'+
   '<form method="dialog"><button type="submit" class="outline" aria-label="Close battle log">'+ico('x')+'</button></form></div>'+
   '<div class="orders-body"></div>';
  const camera={flat:true};

@@ -78,6 +78,7 @@ const gameCues={
  gdAchievement:[[0,1.82],'victory','achievement','gdAchievement'],
  gdBonus:[[.13,1.57],'bonus','claim','gdBonus'],
  gdCoinCollect:[[0,1.42],'mine','coinTap','coinCollect'],
+ mineChime:[[0,.41],'mine','coinTap','coinCollect'],
  gdDemonKey:[[.112,1.388],'extraAccent','keys','keys'],
  gdShards:[[.116,.57],'bonus','mana','shards'],
  gdQuit:[[.27,null],'select','quit','gdQuit'],
@@ -474,9 +475,9 @@ export function createPackSound(){
   const [clip,fallback,lane,bank='arcade']=gameCues[name];
   const gameBuffer=gameBuffers.get(bank);
   if(name==='magicDing'&&!gameBuffer)return;
-  if(name==='mintTap'){
+  if(name==='mintTap'||name==='mineChime'){
    const now=performance.now();
-   if(now-lastMint<57)return;
+   if(now-lastMint<(name==='mineChime'?120:57))return;
    lastMint=now;rate*=.97+Math.random()*.12;
   }
   if(gameBuffer&&ctx.state==='running'){

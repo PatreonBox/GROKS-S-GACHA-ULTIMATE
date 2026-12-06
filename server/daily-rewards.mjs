@@ -1,4 +1,4 @@
-import {gemTenths} from '../web/card-economy.js';
+import {gemTenths,gemBalance} from '../web/card-economy.js';
 import {changeCoins,coinLimit,roundCoins} from '../web/coin-economy.js';
 import {prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
 import {demonKeyRestockMs,initDemonKeys,rewardDemonKeys} from '../web/demon-keys.js';
@@ -74,9 +74,9 @@ export async function prepareDailyReward(args,getPool){
   if(reward.keys)result.keys=rewardDemonKeys(wallet,reward.keys);
   if(reward.gems){
    const balance=gemTenths(wallet.gems);
-   const paid=Math.min(Number.MAX_SAFE_INTEGER-balance,gemTenths(reward.gems));
-   wallet.gems=(balance+paid)/10;
-   result.gems=paid/10;
+   const before=wallet.gems;
+   wallet.gems=gemBalance(balance+gemTenths(reward.gems));
+   result.gems=roundCoins(wallet.gems-before);
   }
   if(reward.coinPercent)result.coins=changeCoins(wallet,coinBonus(wallet.coins,reward.coinPercent));
   if(opening){

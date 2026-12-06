@@ -57,7 +57,7 @@ function bannerOddsMarkup(id,{rows,level,luckPercent,luckOverride,levelMultiplie
  const ordinary=rows.filter(row=>!ranked(row)),ranks=rows.filter(ranked);
  return '<div class="banner-odds-summary"><p>Chance per card, before guarantees.</p><dl>'+
   '<div><dt>Level '+exactAmount(level)+'</dt><dd>×'+oddsNumber.format(levelMultiplier)+'</dd></div>'+
-  '<div><dt>Gacha Luck'+(luckOverride!=null?' · testing':'')+'</dt><dd>'+oddsNumber.format(luckPercent)+'%</dd></div>'+
+  '<div><dt>Gacha Luck'+(luckOverride!=null?' · testing':'')+'</dt><dd>'+compactStat(luckPercent,oddsNumber)+'%</dd></div>'+
   '</dl></div>'+(featured?'<div class="banner-odds-featured"><strong>Featured · '+esc(featured.name)+'</strong>'+
    '<span>Base <b>'+formatDrawOdds(featured.base)+'</b></span><span>With luck <b>'+formatDrawOdds(featured.adjusted)+'</b></span></div>':'')+
   (ranks.length?'<div class="banner-odds-switch" role="group" aria-label="Odds groups">'+

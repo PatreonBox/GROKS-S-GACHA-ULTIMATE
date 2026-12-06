@@ -1,5 +1,5 @@
 export {applyFeeding} from './card-feeding.js';
-import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,rankOddsVersion} from './card-economy.js';
+import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,gemBalance,rankOddsVersion} from './card-economy.js';
 import {cardRarity,rarityGroupLabel} from './card-rarity.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
@@ -35,7 +35,7 @@ export const packs=[
   base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
 ];
 
-export const packOddsVersion=9;
+export const packOddsVersion=10;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV4={
@@ -77,8 +77,8 @@ const godlySecretTickets=version=>version<6?100:Math.round(impossiblePercent*TIC
 export const packQuantities=[1,10,packStockLimit];
 export const upgradeVersion=1;
 export const upgrades={
- luck:{name:'Gacha Luck',max:luckCap/luckStep,price:75},
- bonus:{name:'Extra Gacha Card',max:320,price:62.5},
+ luck:{name:'Gacha Luck',max:luckCap/luckStep,price:75,step:.5},
+ bonus:{name:'Extra Gacha Card',max:320,price:62.5,step:.5},
 };
 const percentPerLevel=luckStep;
 export function upgradePercent(key,level=0){
@@ -103,29 +103,40 @@ export function normalizeWallet(wallet){
   wallet.bonus=Math.min(upgrades.bonus.max,Math.ceil(priorChance/percentPerLevel));
   if(bonus>80)refund+=oldCostTenths(32,8,80,Math.min(bonus,90)-80);
   if(bonus>90)refund+=oldCostTenths(20,5,90,bonus-90);
-  if(refund)wallet.gems=Math.min(Number.MAX_SAFE_INTEGER,gemTenths(wallet.gems||0)+refund)/10;
+  if(refund)wallet.gems=gemBalance(gemTenths(wallet.gems||0)+refund);
   wallet.upgradeVersion=upgradeVersion;
  }
  return normalizeCoinWallet(wallet);
 }
 export function quoteUpgrade(key,level,gems,mode=1){
  if(!Object.hasOwn(upgrades,key)||![1,10,'max'].includes(mode)||!Number.isSafeInteger(level)||level<0)return {count:0,cost:0,affordable:false};
- const {max,price}=upgrades[key],remaining=Math.max(0,max-level),budget=gemTenths(gems);
- const unit=gemTenths(price);
- const count=Math.min(remaining,mode==='max'?Math.max(0,Math.floor(budget/unit)):mode);
- const cost=count*unit;
+ const {max,price,step}=upgrades[key],remaining=Math.max(0,max-level),budget=gemTenths(gems);
+ const priceAtLevel=gemTenths(price)+gemTenths(step)*level,rise=gemTenths(step);
+ const costFor=count=>count*priceAtLevel+rise*count*(count-1)/2;
+ let count=Math.min(remaining,mode==='max'?remaining:mode);
+ if(mode==='max'){
+  let lowest=0;
+  while(lowest<count){
+   const middle=Math.ceil((lowest+count)/2);
+   if(costFor(middle)<=budget)lowest=middle;else count=middle-1;
+  }
+ }
+ const cost=costFor(count);
  return {count,cost:cost/10,affordable:count>0&&cost<=budget};
 }
 
-// Coin pack Luck can add one difficulty roll. The higher result wins.
-// Older openings used one extra roll for every 100 levels of Luck.
+// Earned Luck adds at most one roll. Admin overrides can add more or keep the lower roll.
+// Older openings used their own conversion from upgrade levels to extra rolls.
 // Quantize the cumulative probabilities, keeping a ticket for each eligible difficulty.
 // The UI and sampler use the same integer table, including at maximum luck.
-export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,playerLevel}={}){
+export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,playerLevel,luckOverride}={}){
  const base=version===1?legacyPackBases[pack.id]:version===2&&pack.id==='mythic'?mythicBaseV2:version<=3?packBasesV3[pack.id]:version===4?packBasesV4[pack.id]:pack.base;
  const extra=version<=3?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(luckLevel)||0))/100:
-  version<=8?Math.max(0,Math.min(500,Number(luckLevel)||0))/500:packRerollChance(luckLevel);
- const whole=Math.floor(extra),fraction=extra-whole;
+  version<=8?Math.max(0,Math.min(500,Number(luckLevel)||0))/500:
+  version>=10&&Number.isFinite(luckOverride)?luckOverride/100:packRerollChance(luckLevel);
+ const rerolls=Math.abs(extra),whole=Math.floor(rerolls),fraction=rerolls-whole;
+ const pickSide=cdf=>cdf**whole*(1-fraction*(1-cdf));
+ const reserved=secrets&&pack.id==='godly'?godlySecretTickets(version):0;
  let baseCdf=0,prior=0,remaining=base.filter(pct=>pct>0).length;
  const odds=base.map((pct,index)=>{
   const category=difficulties[index];
@@ -133,8 +144,8 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
   remaining--;
   baseCdf+=Math.round(pct*TICKETS/100);
   const cdf=baseCdf/TICKETS;
-  const adjusted=extra<=1?baseCdf-extra*baseCdf*(1-cdf):baseCdf*cdf**whole*(1-fraction*(1-cdf));
-  const threshold=Math.min(TICKETS-remaining,Math.max(prior+1,Math.round(adjusted)));
+  const adjusted=extra<0?TICKETS*(1-(1-cdf)*pickSide(1-cdf)):baseCdf*pickSide(cdf);
+  const threshold=Math.min(TICKETS-remaining-(remaining?reserved:0),Math.max(prior+1,Math.round(adjusted)));
   const weight=threshold-prior;
   prior=threshold;
   return {category,weight,percent:weight/10000};
@@ -144,10 +155,10 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
   insane.weight+=overflow;insane.percent=insane.weight/10000;
   extreme.weight-=overflow;extreme.percent=extreme.weight/10000;
  }
- if(secrets&&pack.id==='godly'){
-  const extreme=odds[10],impossibleTickets=godlySecretTickets(version);
-  extreme.weight-=impossibleTickets;extreme.percent=extreme.weight/10000;
-  odds.push({category:impossibleCategory,weight:impossibleTickets,percent:100*impossibleTickets/TICKETS});
+ if(reserved){
+  const extreme=odds[10];
+  extreme.weight-=reserved;extreme.percent=extreme.weight/10000;
+  odds.push({category:impossibleCategory,weight:reserved,percent:100*reserved/TICKETS});
  }
  if(playerLevel!==undefined){
   const {tier}=dropAccess(playerLevel,version);
@@ -188,17 +199,17 @@ function rarityOdds(row,difficultyPercent,finish,exactPercent,finishOddsVersion)
  return {category,rank,finish,difficultyPercent,percent};
 }
 
-export function inventoryOdds(extremes,packId,luck=0,playerLevel){
+export function inventoryOdds(extremes,packId,luck=0,playerLevel,luckOverride){
  const reference=extremeReferenceTickets(),ranks=new Map(extremes.map(row=>[row[0],row]));
  const packSet=packs.filter(pack=>(packId==='all'||pack.id===packId)&&(playerLevel===undefined||playerLevel>=packLevels[pack.id]));
  const access=playerLevel===undefined?null:dropAccess(playerLevel);
  const levels=access?.rankFloor?extremes.filter(row=>dropEligible(row,access)):extremes;
- function averageRates(luckLevel){
+ function averageRates(luckLevel,override){
   const rates=cardCategories.map(()=>0);
-  for(const pack of packSet)oddsFor(pack,luckLevel,{playerLevel}).forEach((tier,i)=>{rates[i]+=tier.percent/packSet.length});
+  for(const pack of packSet)oddsFor(pack,luckLevel,{playerLevel,luckOverride:override}).forEach((tier,i)=>{rates[i]+=tier.percent/packSet.length});
   return rates;
  }
- const rates=averageRates(luck),base=luck?averageRates(0):rates;
+ const rates=averageRates(luck,luckOverride),base=luck||luckOverride?averageRates(0):rates;
  return card=>{
   const tier=cardCategories.indexOf(card.row[6]),finish=bestFinish(card);
   const row=tier===10?ranks.get(card.id):card.row;
@@ -263,7 +274,7 @@ export function randomBelow(limit){
 export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
  if(!packs.includes(pack)||!Number.isSafeInteger(quantity)||quantity<1||quantity>packStockLimit)throw Error('Choose a valid pack quantity.');
  const playerLevel=playerProgress(wallet.playerXp).level,access=dropAccess(playerLevel);
- const luck=effectiveLuckLevel(wallet),odds=oddsFor(pack,luck,{playerLevel}),bonus=Math.round(bonusChance(wallet.bonus)*100);
+ const luck=effectiveLuckLevel(wallet),odds=oddsFor(pack,luck,{playerLevel,luckOverride:wallet.luckOverride}),bonus=Math.round(bonusChance(wallet.bonus)*100);
  const extremes=access.rankFloor&&pools[10]?pools[10].filter(row=>dropEligible(row,access)):pools[10];
  const referenceTickets=extremeReferenceTickets();
  const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[];
@@ -326,7 +337,7 @@ export function comparePullRarity(a,b){
 export function orderedPull(run,packIndex=null,legacyExtremes){
  const pack=packs.find(p=>p.id===run.packId);
  const options={secrets:run.finishVersion>=2,version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase};
- const odds=pack?oddsFor(pack,run.luckAtPurchase,options):[];
+ const odds=pack?oddsFor(pack,run.luckAtPurchase,{...options,luckOverride:run.luckOverrideAtPurchase}):[];
  const rawOdds=pack&&!run.banner?oddsFor(pack,0,options):[];
  const finishOddsVersion=run.finishVersion??(Array.isArray(run.holos)?1:0),rankVersion=run.oddsVersion??1;
  const reference=extremeReferenceTickets(run.luckAtPurchase,options);
@@ -481,7 +492,7 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs,expectedR
  const produced=[...outcomes.values()];
  const foilCount=produced.reduce((sum,item)=>sum+(item.finish!=='standard'?item.count:0),0);
  const highlights=produced.sort((a,b)=>strongestMergeFirst(a,b)||finishOrder[b.finish]-finishOrder[a.finish]).slice(0,12);
- w.gems=(gemTenths(w.gems)+earnedTenths)/10;
+ w.gems=gemBalance(gemTenths(w.gems)+earnedTenths);
  w.lastMerge={...best,gems:earnedTenths/10,count,promotions,doublePromotions,foilCount,highlights};
  return {changed,preview,groups:[...groups.values()]};
 }

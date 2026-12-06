@@ -1,4 +1,5 @@
 import {remixPhysicsVersion} from './remix-physics.js';
+import {finishCombatMultiplier} from './card-finishes.js';
 import {addCardXP,cardGrowth,drillCardXpPerClear,legacyCardLevelCap} from './card-growth.js';
 import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
@@ -17,7 +18,8 @@ export const arenas=[
  [4,20],[32,64],[120,200],[600,1000],[2000,3600],
  [4000,8000],[14000,26000],[30000,50000],[120000,200000],[400000,3200000]
 ];
-export const combatStatsVersion=3;
+const finishStatsVersion=4;
+export const combatStatsVersion=finishStatsVersion;
 export const combatPower=stats=>stats.maxHp+3*stats.attack;
 export function arenaPlayerXp(battle){
  if(!battle)return 0;
@@ -34,7 +36,7 @@ const weakestExtremeHp=extremeStage(0).hp;
 const directHits=new Set(['strike','pulse','retaliate']);
 const nextBasicStaggered=(u,seq)=>(u.staggerUntil||0)>seq;
 
-export function statsFor(row,progress,version=combatStatsVersion){
+export function statsFor(row,progress,version=combatStatsVersion,finish='standard'){
  const secret=row[6]===impossibleCategory,tier=secret?10:Math.max(0,difficulties.indexOf(row[6])),id=Number(row[0]),role=id%3;
  const rank=Number(row[10])||0;
  const drillCap=trainingCapacity(row),training=trainingOf(progress,drillCap);
@@ -63,14 +65,16 @@ export function statsFor(row,progress,version=combatStatsVersion){
   clamp((upper-1-cap)/(cap*lateCap),0,rate):rate;
  const hpRate=lateRate(.01,hpCap,strongerBandHp);
  const attackRate=lateRate(.012,attackCap,strongerBandHp&&Math.round(strongerBandHp*.34));
- const maxHp=Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate));
- const attack=Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate));
- return {tier,maxHp,attack,level:growth.level,levelHp:maxHp-trainedHp,levelAttack:attack-trainedAttack,
-  role:titles[role],recovery:60+24*tier,drillCap,training,hpGain:trainedHp-rawHp,attackGain:trainedAttack-rawAttack,
-  ...(stage?{stage:stage.name,hpCap:Math.round(hpCap*(1+lateCap*hpRate)),attackCap:Math.round(attackCap*(1+lateCap*attackRate))}:{})};
+ const finishFactor=version>=finishStatsVersion?finishCombatMultiplier(finish):1;
+ const scale=amount=>Math.round(amount*finishFactor);
+ const maxHp=scale(Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate)));
+ const attack=scale(Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate)));
+ return {tier,maxHp,attack,level:growth.level,levelHp:maxHp-scale(trainedHp),levelAttack:attack-scale(trainedAttack),
+  role:titles[role],recovery:60+24*tier,drillCap,training,hpGain:scale(trainedHp)-scale(rawHp),attackGain:scale(trainedAttack)-scale(rawAttack),
+  ...(stage?{stage:stage.name,hpCap:scale(Math.round(hpCap*(1+lateCap*hpRate))),attackCap:scale(Math.round(attackCap*(1+lateCap*attackRate)))}:{})};
 }
-function fighter(row,enemy,training){
- const stats=statsFor(row,training),maxHp=enemy?Math.round(stats.maxHp*.96):stats.maxHp;
+function fighter(row,enemy,training,finish){
+ const stats=statsFor(row,training,undefined,finish),maxHp=enemy?Math.round(stats.maxHp*.96):stats.maxHp;
  return {id:row[0],name:row[1],creator:row[2],stars:row[7],platformer:row[8]==='Platformer',difficulty:row[6],rank:row[10]||0,...stats,maxHp,hp:maxHp};
 }
 function active(list,from){
@@ -86,14 +90,14 @@ export function payout(tier,unit,random){
  const share=tier===10?.95*grade**1.55+.05*random():.65*grade+.35*random();
  return clamp(Math.round(low+(high-low)*share),low,high);
 }
-export function makeBattle(rows,enemies,tier,random=Math.random,training={}){
+export function makeBattle(rows,enemies,tier,random=Math.random,training={},prints={}){
  const opponents=enemies.map(r=>fighter(r,true));
  opponents.forEach((u,i)=>{
   const r=enemies[i],grade=Number(r[11]),withinStars=tier<=5?(r[7]===5||r[7]===7||r[7]===9?.8:.35):.5;
   u.rewardGrade=r[12]>0?.85+.15*(1-Math.min(1,r[12]/150)):clamp(withinStars*.55+((grade>0?grade/(tier>=6?35:10):.5)*.45),0,1);
   u.bounty=payout(tier,u,random);
  });
- return {id:crypto.randomUUID(),seq:0,tier,allies:rows.map(r=>fighter(r,false,training[r[0]])),enemies:opponents,
+ return {id:crypto.randomUUID(),seq:0,tier,allies:rows.map(r=>({...fighter(r,false,training[r[0]],prints[r[0]]?.finish),...prints[r[0]]})),enemies:opponents,
   economyVersion:3,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,damageDealt:0,damageTaken:0,status:'active',events:[],log:[]};
 }
 export function battleDamageTotals(b){

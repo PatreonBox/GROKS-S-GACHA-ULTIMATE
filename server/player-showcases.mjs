@@ -38,8 +38,9 @@ export function kingdomShowcase(wallet,clock=Date.now()){
 export function showcaseCards(records,wallet){
  const entries=records.filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>{
   if(!wallet.showcaseCards?.includes(card.id))return {card,...strongestOwnedPrint(card,wallet)};
-  const stats=statsFor(card.row,wallet.training?.[card.id]);
-  return {card,stats,key:leadCopy(card),power:combatPower(stats)};
+  const key=leadCopy(card);
+  const stats=statsFor(card.row,wallet.training?.[card.id],undefined,finishOf(key));
+  return {card,stats,key,power:combatPower(stats)};
  });
  const byId=new Map(entries.map(entry=>[entry.card.id,entry]));
  const pinned=(wallet.showcaseCards||[]).map(id=>byId.get(id)).filter(Boolean);
@@ -52,7 +53,7 @@ function cardDetails({card,key,power,stats:{attack,maxHp,level,stage,role}}){
  const serials=cardSerials(card,finish);
  return {
   id,title,creator,difficulty:card.row[6],stars:card.row[7],platformer:card.row[8]==='Platformer',rank:card.row[10]||0,
-  finish,power,attack,maxHp,level,stage,role,...(card.leadCopy?{edition:editionOf(key)}:{}),...(copyCondition(card,key)?{paper:visiblePaper(card.prints[key])}:{}),...(serials.length?{serials}:{}),
+  finish,power,attack,maxHp,level,stage,role,...(card.leadCopy?{edition:editionOf(key)}:{}),...(copyCondition(card,key)?{paper:visiblePaper(card.prints[key],{geometry:true})}:{}),...(serials.length?{serials}:{}),
   basic:{name:kit.basicName,art:kit.basicArt,detail:schools[kit.basic].text},
   signature:{name:kit.signatureName,art:kit.signatureArt,detail:kit.detail,charge:kit.cost,cooldown:kit.cooldown}
  };

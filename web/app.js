@@ -479,7 +479,7 @@ function showDetails(id,uuid,cardInfo){
  if(cardTiers.includes(r[6]))levelBattleDetails(r,cardInfo);
  $('copyId').onclick=async()=>{try{await navigator.clipboard.writeText(String(id));$('copyId').innerHTML=ico('check')+'Copied'}catch{$('copyId').textContent='Level ID '+id}}
 }
-function levelBattleDetails(row,{serials,serial,odds,owned}={}){
+function levelBattleDetails(row,{serials,serial,odds,owned,finish=owned?.finish}={}){
  const id=row[0],detail=$('detail'),panel=document.createElement('div');
  if(section==='gacha')detail.querySelector('.detail-cover').insertAdjacentHTML('beforeend',cardPrintSurface(cardRarity(row)));
  detail.querySelector('.detailactions').before(panel);
@@ -502,7 +502,7 @@ function levelBattleDetails(row,{serials,serial,odds,owned}={}){
  levelMarketDetails(detail,id);
  const editions=serials?Object.entries(finishLabels).map(([key,label])=>serialBadge(serials[key],label)).join(''):serialBadge(serial);
  function draw(card,training){
-  const base=statsFor(card),s=statsFor(card,training);
+  const base=statsFor(card,undefined,undefined,finish),s=statsFor(card,training,undefined,finish);
   const bonus=(base,gain,level)=>cardNum(base)+' base · +'+cardNum(gain)+' trained'+(level?' · +'+cardNum(level)+' leveled':'');
   panel.innerHTML='<section class="level-combat-stats"><h3>Battle stats'+(s.stage&&card[10]?' · '+esc(s.stage):'')+'</h3>'+
    '<p>'+esc(s.role)+' · Card Level '+s.level+'</p><div><span>'+cardStatIcon('hp')+' HP <b>'+cardNum(s.maxHp)+'</b><small>'+bonus(base.maxHp,s.hpGain,s.levelHp)+
@@ -517,7 +517,7 @@ function levelBattleDetails(row,{serials,serial,odds,owned}={}){
  Promise.all([readWallet().catch(()=>null),row[6]==='Extreme Demon'?cardPool(row[6]).catch(()=>[]):[]]).then(([wallet,extremes])=>{
   if(!dlg.open||currentDetails!==row||!panel.isConnected)return;
   const canonical=extremes.find(x=>x[0]===id)||row;
-  const training=wallet?.training?.[id];
+  const training=owned?owned.training:wallet?.training?.[id];
   if(canonical!==row||training)draw(canonical,training);
  });
 }

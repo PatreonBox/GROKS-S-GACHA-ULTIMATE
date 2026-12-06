@@ -4,7 +4,7 @@ import {armyEncounterVersion,cardStrengthVersion,encounterAbility,equipEncounter
 import {seededRandom} from './game-replay.js';
 import {payout} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
-import {bandFor,gemTenths} from './card-economy.js';
+import {bandFor,gemTenths,gemBalance} from './card-economy.js';
 import {seriesData} from './army-series-data.js';
 import {changeCoins,coinReward} from './coin-economy.js';
 import {rewardDemonKeys} from './demon-keys.js';
@@ -113,7 +113,7 @@ export function grantArmyLoot(wallet,battle){
  const prize=seriesComplete?seriesFinaleReward(series,battle.tacticsVersion,battle.rewardVersion):{coins:0,gems:0,demonKeys:0};
  const coins=changeCoins(wallet,earned+prize.coins),gems=first?chapterGems(tier,chapter)+prize.gems:0;
  const demonKeys=first&&series?rewardDemonKeys(wallet,trilogyStageKeys(tier,chapter)+prize.demonKeys):0;
- wallet.gems=(gemTenths(wallet.gems)+gemTenths(gems))/10;
+ wallet.gems=gemBalance(gemTenths(wallet.gems)+gemTenths(gems));
  if(first&&series){
   wallet.armySeries??={};
   wallet.armySeries[seriesKey]=(wallet.armySeries[seriesKey]||0)|(1<<chapter);

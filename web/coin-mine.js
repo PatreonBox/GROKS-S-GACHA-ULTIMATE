@@ -4,7 +4,7 @@ import {ico} from './icons.js';
 import {stat} from './card-economy.js';
 import {mineCoin,purchaseMineMachine,purchaseMineSkill} from './pack-engine.js';
 import {rewardOrigin} from './reward-flight.js';
-import {coinLimit,formatCoins} from './coin-economy.js';
+import {formatCoins} from './coin-economy.js';
 import {
  mineMachines,mineSkills,mineMilestone,mineLevelCap,mineRateCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
  mineMachineRate,mineMachineLock,mineSkillRequirements,mineSkill,mineMilestoneMultiplier,mineNextMachine,mineSavingsGoal,quoteMachine
@@ -304,7 +304,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    const confirmed=pendingTaps.splice(0,result.accepted??count);
    const latest=confirmed.at(-1),visible=latest&&latest.button===view?.hit;
    const ticket=visible&&result.gain?rewards.reserve('coins',result.gain):null;
-   applyWallet(result.wallet,{pans:result.gain?confirmed.map(tap=>tap.pan):[]});
+   applyWallet(result.wallet);
    if(ticket){rollGain(result.gain,latest.origin);rewards.streamCoins(ticket,latest.origin)}
    delay=result.retryAfter||0;
   }catch(e){pendingTaps.length=0;announce(e.message)}
@@ -319,7 +319,8 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   const origin=event.detail?{x:event.clientX,y:event.clientY}:center;
   const x=clamp((origin.x-center.x)*2/bounds.width,-1,1),y=clamp((origin.y-center.y)*2/bounds.height,-1,1);
   tapFeedback(origin,x,y);
-  pendingTaps.push({origin,pan:x*.64,button});
+  sound.playGameReady('mineChime',{level:.68,pan:x*.64},()=>button.isConnected);
+  pendingTaps.push({origin,button});
   scheduleTaps();
  }
  async function buy(button){
@@ -337,8 +338,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
     announce(mineSkill(skill).name+' unlocked');
     animateUnlock(skill);
    }
-   sound.playGame(id?'mintTap':'mintUnlock',{level:id?.64:.62});
-   sound.play(id?'buy':'extraAccent',{level:.48});
+   sound.playGameReady('gdUpgrade',{level:.78});
    if(button.isConnected&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     button.closest(id?'article':'.mine-inspector').animate?.([{filter:'brightness(1.5)'},{filter:'brightness(1)'}],{duration:320});
    }
@@ -348,8 +348,8 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  function show(body,next){
   root=body;
   treeMark='';
-  sound.prepareGame('mint');
-  sound.prepareGame('coin');
+  sound.prepareGame('gdUpgrade');
+  sound.prepareGame('coinCollect');
   root.innerHTML='<div class="mine-panel mine-foundry"><div class="mine-copy"><h2>'+gdText('Coin mine')+'</h2>'+
    '<div class="mine-income">'+coin+'<b data-rate>0</b><span>coins per second</span></div>'+
    '<div class="mine-readout"><strong id="mineBalance">…</strong><span>coins</span><b class="mine-passive" data-mine-income hidden></b></div>'+
@@ -361,7 +361,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<div class="mine-stage-label"><b data-tap>+1 per tap</b><span data-workers hidden></span></div></div></div>'+
    '<section class="mine-goal" aria-labelledby="mineGoalTitle"><div class="mine-goal-edit"><h2 id="mineGoalTitle">Savings goal</h2>'+
    '<label for="mineGoalAmount">Target balance</label><div class="mine-goal-controls">'+
-   '<input id="mineGoalAmount" type="number" inputmode="numeric" min="1" max="'+coinLimit+'" step="1" placeholder="Coins">'+
+   '<input id="mineGoalAmount" type="number" inputmode="numeric" min="1" max="'+Number.MAX_SAFE_INTEGER+'" step="1" placeholder="Coins">'+
    '<button type="button" class="outline" data-mine-goal-next disabled>Use next price</button></div></div>'+
    '<div class="mine-goal-summary" data-mine-goal-summary hidden><strong data-mine-goal-left></strong><span data-mine-goal-eta></span>'+
    '<progress max="1" aria-label="Savings goal progress"></progress><small data-mine-goal-cap hidden>Collect during longer goals to keep earning past the '+mineAwayLimit/3_600_000+'-hour storage limit.</small>'+

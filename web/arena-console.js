@@ -1,3 +1,5 @@
+import {arenaCharge} from './arena-stage.js';
+import {gdText} from './gd-text.js';
 import {combatLogText} from './display-numbers.js';
 import {enemyIntent,tacticDescription,forecastMove,liveOrb,linkOrbs,liveRiposte,riposteBonus} from './battle-engine.js';
 import {technique,hasOpening,techniquesFor,techniqueStyles,signatureCost,signatureDetail,mirroredSkill,execution} from './card-skills.js';
@@ -17,10 +19,10 @@ function commands(b,actor,target){
  const borrowed=mirroredSkill(kit,victim),signature=borrowed||kit;
  const details=borrowed?'Copies '+borrowed.signatureName+'. '+signatureDetail(borrowed):signatureDetail(kit);
  const moves=[
-  {id:'strike',label:'Attack',name:title(kit.basicName),art:kit.basicArt,reason:'',bonus:!!riposte,note:riposte?'+'+ripostePct+'% riposte · +1 charge':'+1 charge',detail:technique(kit,kit.basic).text+' Primes the '+linkOrbs[a.role].name.toLowerCase()+' for two turns.'+(riposte?' Uses the open riposte for +'+ripostePct+'% damage.':'')},
-  {id:'pulse',label:'Signature',name:title(kit.signatureName),art:signature.signatureArt,reason:wait?'Ready in '+wait+(wait===1?' turn':' turns'):b.charge<cost?'Needs '+cost+' charge':'',note:cost+' charge'+(linked?' · Orb link':borrowed?' · Copy':boost?' · +20% opening':''),detail:details+(linked?' Triggers '+linkOrbs[orb.role].name.toLowerCase()+'.':'')},
-  {id:'break',label:'Disrupt',name:'Break cast',art:'saw',reason:enabledBreak?'':intent.charged?'Needs 1 charge':'No charged cast',note:'1 charge · 3T seal',detail:'Auto-aim at '+b.enemies[intent.index].name+', cancel its charged attack, and seal its signature for three turns.'},
-  {id:'guard',label:'Cover',name:'Protect ally',art:'shield',reason:'',note:intent.staggered?'Heal · +1 charge':'Sets +'+coverPct+'% riposte',detail:'Restore '+(b.remix===10565740?'22':'12')+'% HP to '+b.allies[intent.aim].name+' and reduce incoming damage by 71%. Gain one charge. If the protected ally survives the cast, the next basic hit on its caster gains +'+coverPct+'% damage for three turns.'}
+  {id:'strike',charge:0,label:'Attack',name:title(kit.basicName),art:kit.basicArt,reason:'',bonus:!!riposte,note:riposte?'+'+ripostePct+'% riposte · +1 charge':'+1 charge',detail:technique(kit,kit.basic).text+' Primes the '+linkOrbs[a.role].name.toLowerCase()+' for two turns.'+(riposte?' Uses the open riposte for +'+ripostePct+'% damage.':'')},
+  {id:'pulse',charge:cost,ultimate:kit.cost>=3||cost>=3,label:kit.cost>=3||cost>=3?'Ultimate':'Signature',name:title(kit.signatureName),art:signature.signatureArt,reason:wait?'Ready in '+wait+(wait===1?' turn':' turns'):b.charge<cost?'Needs '+cost+' charge':'',note:cost+' charge'+(linked?' · Orb link':borrowed?' · Copy':boost?' · +20% opening':''),detail:details+(linked?' Triggers '+linkOrbs[orb.role].name.toLowerCase()+'.':'')},
+  {id:'break',charge:1,label:'Disrupt',name:'Break cast',art:'saw',reason:enabledBreak?'':intent.charged?'Needs 1 charge':'No charged cast',note:'1 charge · 3T seal',detail:'Auto-aim at '+b.enemies[intent.index].name+', cancel its charged attack, and seal its signature for three turns.'},
+  {id:'guard',charge:0,label:'Cover',name:'Protect ally',art:'shield',reason:'',note:intent.staggered?'Heal · +1 charge':'Sets +'+coverPct+'% riposte',detail:'Restore '+(b.remix===10565740?'22':'12')+'% HP to '+b.allies[intent.aim].name+' and reduce incoming damage by 71%. Gain one charge. If the protected ally survives the cast, the next basic hit on its caster gains +'+coverPct+'% damage for three turns.'}
  ];
  for(const m of moves){
   m.color=moveArts[m.art].color;
@@ -31,8 +33,8 @@ function commands(b,actor,target){
 
 export function lockCommands(command){
  command.classList.add('is-resolving');
- command.querySelectorAll('button:not([data-fast])').forEach(button=>button.disabled=true);
- command.querySelector('.command-foot').innerHTML='<button class="outline" data-fast>Finish animation</button>';
+ command.setAttribute('aria-busy','true');
+ command.querySelectorAll('button').forEach(button=>button.disabled=true);
 }
 
 export function consoleView(b,actor,target,enc){
@@ -44,10 +46,9 @@ export function consoleView(b,actor,target,enc){
   const impact=m.reason||(m.id==='guard'?(f.incoming?'~'+stat(f.incoming)+' incoming':'Safe this turn'):'~'+stat(f.dealt)+' DMG'+(f.knockouts?' · KO':''));
   const answer=f?(f.stopsCast?'Stops the enemy cast':f.injuries?'An ally may fall':'Enemy reply ~'+stat(f.incoming)+' DMG'):'';
   const key=String(i+1);
-  return '<button class="console-move'+(m.bonus?' has-riposte':'')+'" data-move="'+m.id+'" style="--move:'+m.color+'" '+(m.reason?'disabled ':'')+'title="'+enc(m.detail+(answer?' '+answer+'.':''))+'" aria-label="'+enc(m.label+' · '+m.name+'. '+impact+'. '+m.note+'. '+m.detail)+'">'+moveArt(m.art)+'<span class="move-key"><b>'+m.label+'</b><kbd>'+key+'</kbd></span><strong>'+enc(m.name)+'</strong><span class="move-math">'+enc(impact)+'</span><small>'+enc(m.note)+'</small></button>';
+  return '<button class="console-move'+(m.bonus?' has-riposte':'')+'" data-move="'+m.id+'" data-charge="'+m.charge+'"'+(m.ultimate?' data-ultimate':'')+' style="--move:'+m.color+'" '+(m.reason?'disabled ':'')+'title="'+enc(m.detail+(answer?' '+answer+'.':''))+'" aria-label="'+enc(m.label+' · '+m.name+'. '+impact+'. '+m.note+'. '+m.detail)+'">'+moveArt(m.art)+'<span class="move-key"><b>'+m.label+'</b><kbd>'+key+'</kbd></span><strong>'+enc(m.name)+'</strong><span class="move-math">'+enc(impact)+'</span><small>'+enc(m.note)+'</small></button>';
  }).join('');
- const charge='<span class="console-charge" aria-label="'+b.charge+' of 3 charge">'+[0,1,2].map(i=>'<i class="'+(i<b.charge?'full':'')+'"></i>').join('')+'<b>'+b.charge+'/3</b></span>';
- return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>Turn controls</h2>'+charge+'</div><div class="command-matchup"><span class="cmd-names"><b title="'+enc(a.name)+'">'+enc(a.name)+'</b><span class="aim-symbol" aria-hidden="true">›</span><strong title="'+enc(victim.name)+'">'+enc(victim.name)+'</strong></span><button class="outline move-library-button" data-move-library>'+ico('list')+' Moves</button></div><div class="command-rack">'+deck+'</div><div class="command-foot"><p class="link-readout" style="--orb:'+(link||linkOrbs[a.role]).color+'"><i class="mini-orb"></i>'+enc(orbLine)+'</p></div></section>';
+ return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>'+gdText('Turn controls')+'</h2>'+arenaCharge(b.charge,3)+'</div><div class="command-matchup"><span class="cmd-names"><b title="'+enc(a.name)+'">'+enc(a.name)+'</b><span class="aim-symbol" aria-hidden="true">›</span><strong title="'+enc(victim.name)+'">'+enc(victim.name)+'</strong></span><button class="outline move-library-button" data-move-library>'+ico('list')+' '+gdText('Moves')+'</button></div><div class="command-rack">'+deck+'</div><div class="command-foot"><p class="link-readout" style="--orb:'+(link||linkOrbs[a.role]).color+'"><i class="mini-orb"></i>'+enc(orbLine)+'</p></div></section>';
 }
 
 export function intentView(b,actor,target,enc){
@@ -77,7 +78,7 @@ export function ordersView(b,actor,target,enc,objectives=[]){
   '<h3>Jump orb links</h3><p>Attack to prime an enemy for two turns. Land a different teammate’s signature on that enemy to add 35% ATK damage and trigger the orb. Another basic attack replaces the orb.</p>'+
   '<ul class="orb-rules">'+rules+'</ul><p>'+(orb?'The selected target holds the '+linkOrbs[orb.role].name.toLowerCase()+'. ':'')+'Click an ally card to choose who takes the turn. Relays recharge in three turns.</p></section>':'';
  return '<dialog class="orders-sheet battle-orders" aria-labelledby="battleOrdersTitle">'+
-  '<header class="orders-head"><h2 id="battleOrdersTitle">'+(active?'Tactics &amp; log':'Battle log')+'</h2><button type="button" class="outline" data-close-orders>'+ico('x')+' Close</button></header>'+
+  '<header class="orders-head"><h2 id="battleOrdersTitle">'+gdText(active?'Tactics & log':'Battle log')+'</h2><button type="button" class="outline" data-close-orders>'+ico('x')+' '+gdText('Close')+'</button></header>'+
   (active?'<nav class="order-tabs" aria-label="Battle notes">'+
    '<button type="button" class="outline" data-orders-pane="log" aria-controls="ordersLog" aria-pressed="true">Battle log · '+b.seq+'</button>'+
    '<button type="button" class="outline" data-orders-pane="tactics" aria-controls="ordersTactics" aria-pressed="false">Tactics</button></nav>':'')+
@@ -108,7 +109,7 @@ export function techniqueView(b,actor,enc){
  }).join('');
  const basic=base.basicName.startsWith(card.name+' · ')?base.basicName.slice(card.name.length+3):base.basicName;
  const passive=card.id===execution.id?'<p class="steal-rule"><b>'+execution.name+'</b> '+enc(execution.rule)+'</p>':'';
- return '<dialog class="orders-sheet signature-library" aria-label="'+enc(card.name+' move library')+'"><div class="orders-head"><div><small>'+enc(card.name)+' · '+options.length+' signatures</small><h2>Move library</h2></div><button class="outline" data-close-orders>'+ico('x')+' Close</button></div>'+
+ return '<dialog class="orders-sheet signature-library" aria-label="'+enc(card.name+' move library')+'"><div class="orders-head"><div><small>'+enc(card.name)+' · '+options.length+' signatures</small><h2>'+gdText('Move library')+'</h2></div><button class="outline" data-close-orders>'+ico('x')+' '+gdText('Close')+'</button></div>'+
   '<div class="technique-summary">'+moveArt(base.basicArt)+'<div><small>Basic attack</small><b>'+enc(basic)+'</b></div>'+
   '<div class="technique-filters"><label>Style <select data-technique-style>'+
   techniqueStyles.map((n,i)=>'<option value="'+i+'" '+(i===activeStyle?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+

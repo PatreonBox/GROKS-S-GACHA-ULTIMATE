@@ -8,11 +8,12 @@ import {gameCommand,tradeCommand,tradeRead} from './game-client.js';
 import {ico} from './icons.js';
 import {features} from './level-access.js';
 import {lockedPage} from './level-lock.js';
+import {art as socialArt} from './friends-views.js';
 import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeCardLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
 import {escapeTrade as esc,tradeCardHTML,tradeNumber,tradePoints} from './trade-card-view.js';
 
 const tabs=[
- ['find','Find player','tradeFind'],['incoming','Incoming','tradeIncoming'],['outgoing','Outgoing','tradeOutgoing'],
+ ['find','Find player','tradeFind'],['friends','Friends','friends'],['incoming','Incoming','tradeIncoming'],['outgoing','Outgoing','tradeOutgoing'],
  ['history','History','clock'],['market','Market','market']
 ];
 const statuses={pending:'Pending',completed:'Completed',declined:'Declined',cancelled:'Cancelled',expired:'Expired'};
@@ -32,6 +33,10 @@ const avatar=person=>'<span class="trade-player-initial" aria-hidden="true">'+(p
  esc(Array.from(person.name)[0]?.toUpperCase()||'?')+'</span>';
 const accountName=person=>person.username?'@'+person.username:'';
 const playerHandle=person=>person.username?'<small>@'+esc(person.username)+'</small>':'';
+const playerIdentity=person=>avatar(person)+'<span class="trade-player-name"><strong>'+esc(person.name)+'</strong>'+playerHandle(person)+'</span>';
+const disabledTrading=()=>'<p class="trade-empty">Trading is disabled for your account. <button type="button" class="outline" data-trade-settings>'+ico('settingsCog')+' '+gdText('Trade settings')+'</button></p>';
+const friendTradeStatus=player=>player.level<features.trading.level?'Trade unlocks at Level '+features.trading.level:
+ !player.tradeEnabled?'Trading off':!player.canBrowse?'Inventory private':'';
 const threshold=tier=>tier?cardCategories[tier]+(tier===cardCategories.length-1?' only':'+'):'Any difficulty';
 const finishOptions=(empty=false)=>(empty?'<option value="">All finishes</option>':'')+
  Object.entries(finishLabels).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('');
@@ -51,7 +56,7 @@ export function createTrading(root,{coverSource,syncWallet}){
   root.innerHTML='<dialog class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">'+gdText('Trading')+'</h1><p>'+tradeLevelNotice+'</p></div><div class="trade-window-tools">'+
    '<button class="outline trade-settings-button" type="button" data-trade-settings aria-label="Trade settings" title="Trade settings">'+ico('settingsCog')+' '+gdText('Trade settings')+'</button><button class="iconbtn" type="button" data-leave-trading aria-label="Close trading">'+ico('x')+'</button></div></div>'+
    '<nav class="trade-tabs" aria-label="Trading sections">'+tabs.map(([key,title,icon])=>'<button type="button" data-trade-tab="'+key+'" aria-pressed="false">'+
-    ico(icon)+gdText(title)+(key==='incoming'||key==='outgoing'?'<span class="notice-count" data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+
+    (key==='friends'?socialArt(icon):ico(icon))+gdText(title)+(key==='incoming'||key==='outgoing'?'<span class="notice-count" data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+
     '<div class="trade-content" data-trade-content></div><dialog class="player-dialog trade-dialog" aria-labelledby="tradeDialogTitle">'+
     '<div class="player-dialog-head"><h2 id="tradeDialogTitle"></h2><button class="iconbtn" data-close-trade type="button" aria-label="Close">'+ico('x')+'</button></div><div class="player-dialog-body" data-trade-dialog></div></dialog></dialog>';
   const room=root.querySelector('.trade-room');
@@ -77,7 +82,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  };
  function drawFind(){
   content.innerHTML='<section class="trade-panel trade-find"><h2>'+gdText('Find player')+'</h2>'+
-   (!settings.enabled?'<p class="trade-empty">Trading is disabled for your account. <button type="button" class="outline" data-trade-settings>'+ico('settingsCog')+' '+gdText('Trade settings')+'</button></p>':'<form class="trade-search" data-find-player><label>Discord username or ID'+
+   (!settings.enabled?disabledTrading():'<form class="trade-search" data-find-player><label>Discord username or ID'+
     '<input type="search" name="query" value="'+esc(query)+'" placeholder="Username, display name, or Discord ID" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" required></label>'+
     '<button type="submit" class="primary">Find player</button></form><div data-trade-results aria-live="polite"></div>')+'</section>';
   if(settings.enabled)drawPlayers();
@@ -86,8 +91,31 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   const list=content.querySelector('[data-trade-results]');
   if(!list||found===null)return;
   list.innerHTML=found.length?'<ul class="trade-list">'+found.map(player=>'<li><button class="trade-list-row" type="button" data-trade-player="'+player.id+'">'+
-   avatar(player)+'<span class="trade-player-name"><strong>'+esc(player.name)+'</strong>'+playerHandle(player)+
-   '</span><span class="trade-list-meta">Level '+player.level+'</span>'+ico('right')+'</button></li>').join('')+'</ul>':textStatus('No available players found.');
+   playerIdentity(player)+'<span class="trade-list-meta">Level '+player.level+'</span>'+ico('right')+'</button></li>').join('')+'</ul>':textStatus('No available players found.');
+ }
+ function drawFriends(){
+  content.innerHTML='<section class="trade-panel trade-friends"><div class="trade-friends-heading"><h2>'+gdText('Trade with friends')+'</h2>'+
+   '<button type="button" class="outline" data-trade-friends-reload aria-label="Refresh friends">'+ico('retry')+'</button></div>'+
+   '<div data-trade-friend-error role="status"></div><div data-trade-friends aria-live="polite"></div></section>';
+  loadFriends();
+ }
+ async function loadFriends(){
+  const list=content.querySelector('[data-trade-friends]'),reload=content.querySelector('[data-trade-friends-reload]');
+  if(!list)return;
+  const request=++readVersion;
+  content.querySelector('[data-trade-friend-error]').replaceChildren();
+  reload.disabled=true;list.innerHTML=loadingMarkup('Loading friends');
+  try{
+   const {enabled,players}=await tradeRead('friends');
+   if(!current(request))return;
+   list.innerHTML=!enabled?disabledTrading():players.length?'<ul class="trade-list">'+players.map(player=>{
+    const status=friendTradeStatus(player);
+    return '<li class="trade-list-row">'+playerIdentity(player)+'<span class="trade-list-meta">Level '+player.level+
+     (status?'<small>'+esc(status)+'</small>':'')+'</span><button class="outline" type="button" data-trade-player="'+esc(player.id)+
+     '" aria-label="Trade with '+esc(player.name)+'" '+(status?'disabled':'')+'>'+ico('trade')+gdText('Trade')+'</button></li>';
+   }).join('')+'</ul>':'<p class="trade-empty">Friends you add will appear here.</p>';
+  }catch(error){if(current(request))list.innerHTML=textStatus(error.message);}
+  finally{reload.disabled=false;}
  }
  async function findPlayers(form){
   const input=form.elements.query;
@@ -103,15 +131,20 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  }
  async function choosePlayer(id){
   const request=++readVersion;
-  const output=content.querySelector('[data-trade-results]');
+  const output=content.querySelector('[data-trade-friend-error],[data-trade-results]');
   try{
+   if(section==='friends')output?.replaceChildren();
    const match=await tradeRead('partner',{id});
    if(!current(request))return;
    partner=match;
    draft={give:new Map(),get:new Map()};
    drawComposer();
    content.querySelector('[data-add-from="give"]').focus();
-  }catch(error){if(current(request)){partner=null;(output||content).insertAdjacentHTML('afterbegin',textStatus(error.message));}}
+  }catch(error){if(current(request)){
+   partner=null;
+   if(section==='friends'&&output)output.innerHTML=textStatus(error.message);
+   else (output||content).insertAdjacentHTML('afterbegin',textStatus(error.message));
+  }}
  }
  function composeSide(side,label,button){
   return '<section class="trade-side trade-panel" data-trade-side="'+side+'"><div class="trade-side-heading"><div><h3>'+gdText(label)+'</h3><small>'+esc(threshold(partner.minimum[side]))+'</small></div>'+
@@ -120,7 +153,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  }
  function drawComposer(){
   const {player}=partner;
-  content.innerHTML='<section class="trade-composer"><div class="trade-composer-head"><div><button class="outline trade-back" type="button" data-trade-back>'+ico('left')+' Find player</button>'+
+  content.innerHTML='<section class="trade-composer"><div class="trade-composer-head"><div><button class="outline trade-back" type="button" data-trade-back>'+ico('left')+' '+gdText(section==='friends'?'Friends':'Find player')+'</button>'+
    '<div class="trade-partner">'+avatar(player)+'<div><h2>'+gdText('Trade with '+player.name)+'</h2><p>'+esc(accountName(player))+(player.username?' · ':'')+'Level '+player.level+'</p></div></div></div></div>'+
    '<div class="trade-columns">'+composeSide('give','You offer','Add your cards')+composeSide('get','You receive','Browse their cards')+'</div>'+
    '<div class="trade-send"><div><p class="trade-balance" data-trade-balance aria-live="polite"></p><p>Bent cards keep their condition and level. Sell ripped cards in My Cards.</p><p class="trade-action-status" data-trade-status role="status"></p></div>'+
@@ -387,7 +420,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
     if(closeAfterSave)dialog.close();
     else{dialogState.initial={...settings};status.textContent='Settings saved.';}
    }
-   if(isOpen&&section==='find'){found=null;partner=null;draft=null;drawFind();}
+   if(isOpen&&['find','friends'].includes(section)){found=null;activate(section);}
    refresh();
   }catch(error){if(modalCurrent(request))status.textContent=error.message;}
   finally{busy=false;for(const control of form.elements)control.disabled=false;}
@@ -395,6 +428,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  function activate(view){
   clearTimeout(filterTimer);readVersion++;section=view;viewPage=0;nextExpiry=Infinity;partner=null;draft=null;nav();
   if(view==='find')drawFind();
+  else if(view==='friends')drawFriends();
   else if(view==='market')drawMarket();
   else drawList();
  }
@@ -436,9 +470,9 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
     settings=latest.settings;
    }
    setSecretAccess(latest.hasSecrets);
-   if(old.enabled!==settings.enabled&&section==='find'){
+   if(old.enabled!==settings.enabled&&['find','friends'].includes(section)){
     if(dialogState?.type==='picker')dialog.close();
-    readVersion++;partner=null;draft=null;found=null;drawFind();
+    found=null;activate(section);
    }
    for(const [key,node] of Object.entries(counts)){
     const count=latest[key]||0;
@@ -497,7 +531,8 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   if(button.hasAttribute('data-trade-settings')){openSettings();return;}
   if(button.dataset.tradeTab){activate(button.dataset.tradeTab);return;}
   if(button.dataset.tradePlayer){choosePlayer(button.dataset.tradePlayer);return;}
-  if(button.hasAttribute('data-trade-back')){activate('find');return;}
+  if(button.hasAttribute('data-trade-back')){activate(section);return;}
+  if(button.hasAttribute('data-trade-friends-reload')){loadFriends();return;}
   if(button.dataset.addFrom){picker(button.dataset.addFrom);return;}
   if(button.hasAttribute('data-propose')){propose();return;}
   if(button.dataset.tradeOpen){openTrade(button.dataset.tradeOpen);return;}

@@ -368,12 +368,6 @@
  .history-best>img{width:22px;height:22px}
 }
 
-.pack-reveal.hand-complete{cursor:pointer}
-.reveal-actions .reveal-continue{
- min-height:44px;padding:8px 16px;color:var(--foil);font:700 1rem/1.3 var(--game-font);
- background:none;border:0;border-radius:6px;
-}
-.reveal-actions .reveal-continue:focus-visible{outline:2px solid var(--foil);outline-offset:2px}
 .holo-card .draw-chance{color:#e8d2ff}
 
 .qty-options button{min-width:0;padding-inline:clamp(6px,1.05vw,10px)}
@@ -514,3 +508,108 @@
 .result-sheet .draw-best-tier .card-rarity {font-size:1em}
 .result-sheet .draw-best-tier .result-odds {display:flex;align-items:baseline;flex-wrap:wrap;gap:.3em .75em}
 .result-odds>span:not(:first-child) {white-space:nowrap}
+
+/* All cards travel from the wrapper into fixed slots, with an independently turning sheet. */
+dialog#packReveal.pack-reveal{
+ inset:0;margin:auto;padding:0;width:min(1190px,calc(100vw - 24px));
+ height:max-content;max-height:calc(100dvh - 24px);border:0;border-radius:12px;
+ background:#101526;box-shadow:0 18px 80px #000a;
+}
+#packReveal .opening-theater{
+ position:relative;isolation:isolate;display:grid;grid-template-rows:auto auto auto auto;gap:clamp(6px,1.65dvh,17px);
+ width:100%;min-height:0;padding:clamp(12px,2.7dvh,28px) clamp(10px,3vw,35px);
+ background:radial-gradient(ellipse at 45% 68%,color-mix(in srgb,var(--ink) 64%,#111726),transparent 75%),#0d1020;
+}
+#packReveal .opening-theater::before{
+ position:absolute;inset:0;z-index:-2;content:"";pointer-events:none;opacity:.2;
+ background:url('/assets/battle/army/blue-grid.webp') center / cover no-repeat;
+}
+#packReveal .opening-theater[data-pack-phase="sealed"]{min-height:0}
+#packReveal .reveal-bar{margin:0;min-width:0}
+#packReveal .reveal-bar>span{font-size:clamp(11px,1.52vw,17px)}
+#packReveal .opening-title{text-align:center}
+#packReveal .opening-title h2{margin:0;color:white;font-size:clamp(24px,4vw,42px);line-height:1.1}
+#packReveal .run-info{margin:5px 0 0;font-size:clamp(12px,1.5vw,17px)}
+#packReveal .opening-arena{min-height:0;padding:0;min-width:0}
+#packReveal .tear-scene{display:grid;justify-items:center;gap:clamp(10px,1.8dvh,20px);padding:5px 0}
+#packReveal .tear-target{--tear-width:min(43vw,34dvh,260px)}
+#packReveal .tear-target:has(.pack-halo){margin-top:calc(var(--tear-width) * .16)}
+#packReveal .reveal-actions{margin:0;min-height:40px;padding:0;gap:8px;justify-content:center}
+#packReveal .reveal-actions button{min-height:39px}
+#packReveal .reveal-bar [data-reveal-sound]{
+ display:grid;place-items:center;flex:none;width:38px;height:38px;min-width:38px;padding:0;border:0;box-shadow:none;
+ background:var(--gd-round-cyan) center / contain no-repeat;
+}
+#packReveal [data-reveal-sound][aria-pressed=false]{background-image:var(--gd-round-gray)}
+#packReveal [data-reveal-sound] img{width:59%;height:59%;object-fit:contain}
+.pack-ambience{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.pack-ambience i{
+ position:absolute;left:var(--x);top:var(--y);width:var(--size);aspect-ratio:1;display:block;
+ background:color-mix(in srgb,var(--foil) 62%,#d5faff);
+ box-shadow:inset 0 0 0 1px #eefffb77;opacity:0;
+ animation:pack-square-rise var(--duration) linear var(--delay) infinite;
+}
+@keyframes pack-square-rise{
+ from{transform:translate(0,12px) rotate(0deg) scale(.65);opacity:0}
+ 28%{opacity:.43}
+ 68%{opacity:.21}
+ to{transform:translate(var(--drift),var(--rise)) rotate(152deg) scale(.9);opacity:0}
+}
+#packReveal .pack-draw-layout{
+ --wrapper-width:clamp(92px,12vw,150px);
+ display:grid;grid-template-columns:var(--wrapper-width) minmax(0,1fr);column-gap:clamp(8px,2vw,25px);align-items:center;
+ padding-block:clamp(8px,3dvh,27px) 4px;
+}
+#packReveal .pack-pouch{position:relative;z-index:2;width:100%;aspect-ratio:148/202;pointer-events:none}
+#packReveal .pack-pouch .foil-pack{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-5deg) rotateY(-12deg)}
+#packReveal .pack-pouch .foil-base,#packReveal .pack-pouch .foil-back{
+ clip-path:polygon(0 8%,7% 6.7%,15% 8.4%,24% 6.25%,37% 7.7%,50% 6.1%,62% 8%,73% 6.1%,87% 7.65%,94% 6.7%,100% 7.4%,100% 100%,0 100%);
+}
+#packReveal .pack-pouch .foil-seal,#packReveal .pack-pouch .end-top{display:none}
+#packReveal .pack-pouch::before{
+ position:absolute;content:"";inset:4.2% 1% auto;height:9%;transform:rotate(-5deg);
+ border-radius:38% 36% 14% 18%;background:linear-gradient(#8292a6,#040717 35%,#101f31 76%);
+}
+#packReveal .pack-hand{container-type:inline-size;min-width:0}
+#packReveal .hand-grid{
+ --game-card-width:min(196px,31dvh,calc((100cqw - (var(--hand) - 1)*8px) / var(--hand)));
+ --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
+ display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;min-width:0;min-height:0;padding:0;
+}
+#packReveal .pack-card{
+ --card-corner:var(--game-card-corner);flex:0 0 var(--game-card-width);width:var(--game-card-width);
+ height:var(--game-card-height);min-width:0;position:relative;
+}
+#packReveal .pack-card[data-unseen]{visibility:hidden}
+#packReveal .pack-card-stock{
+ position:relative;width:100%;height:100%;transform-style:preserve-3d;
+}
+#packReveal .pack-card[data-flipped]>.pack-card-stock{transform:rotateY(180deg)}
+#packReveal :is(.pack-card-front,.pack-card-back){
+ position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;border-radius:var(--card-corner);
+ backface-visibility:hidden;-webkit-backface-visibility:hidden;
+}
+#packReveal .pack-card-front{transform:rotateY(180deg) translateZ(var(--stock-half));display:grid}
+#packReveal .pack-card-front>.level-card.game-card{
+ transform:none;min-width:0;min-height:0;width:100%;height:100%;border-radius:inherit;max-width:none;
+}
+#packReveal .pack-card-back{
+ border:1px solid var(--rarity-color,#bed8ed);transform:translateZ(var(--stock-half));padding:0;box-shadow:0 6px 14px #0006;
+}
+#packReveal .pack-card-back:disabled{opacity:1}
+#packReveal .pack-card-back:enabled:hover,#packReveal .pack-card-back:focus-visible{
+ outline:2px solid #fdeda9;outline-offset:2px;
+}
+#packReveal .pack-hand-hint{margin:4px 0 0;min-height:1.5em;text-align:center;font-size:clamp(12px,1.54vw,17px)}
+@media(max-width:750px){
+ #packReveal .pack-draw-layout{--wrapper-width:min(92px,18dvh);gap:7px;grid-template-columns:1fr;padding-top:8px}
+ #packReveal .pack-pouch{justify-self:center;width:var(--wrapper-width)}
+ #packReveal .hand-grid{--game-card-width:min(145px,24dvh,calc((100cqw - 16px) / min(3,var(--hand))))}
+ #packReveal .opening-theater[data-pack-phase]:not([data-pack-phase="dealing"]) .pack-pouch{opacity:.72}
+}
+@media(max-height:500px) and (min-width:518px){
+ #packReveal .opening-theater{gap:3px;padding-block:9px}
+ #packReveal .pack-draw-layout{--wrapper-width:clamp(65px,12vw,107px);grid-template-columns:var(--wrapper-width) 1fr;padding-top:5px}
+ #packReveal .hand-grid{--game-card-width:min(130px,40dvh,calc((100cqw - (var(--hand) - 1)*8px) / var(--hand)))}
+}
+@media(prefers-reduced-motion:reduce){.pack-ambience{display:none}}

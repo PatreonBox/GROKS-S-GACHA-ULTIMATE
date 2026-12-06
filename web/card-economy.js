@@ -1,4 +1,4 @@
-import {compactStat} from './display-numbers.js';
+import {compactStat,currencyLimit} from './display-numbers.js';
 export const stat=n=>compactStat(Number(n)||0);
 export {holoPercent} from './card-finishes.js';
 import {impossibleTier,impossibleGems} from './impossible-cards.js';
@@ -75,6 +75,9 @@ export function extremeBandOdds(index,table,tierPercent,referenceTickets){
 }
 // The ledger uses tenths for every price and credit; balances stay compatible with existing saves.
 export const gemTenths=amount=>Math.round(amount*10);
+export const gemBalance=tenths=>Math.min(currencyLimit,tenths/10);
+export const validGemAmount=amount=>Number.isFinite(amount)&&amount>=0&&amount<=currencyLimit&&
+ (amount>=Number.MAX_SAFE_INTEGER/10||amount===gemBalance(gemTenths(amount)));
 export const indexBaseTenths=[0,2,5,10,15,20,25,40,80,120,130];
 export function levelRewardTenths(tier,rank,lastRank){
  if(tier===impossibleTier)return gemTenths(impossibleGems);

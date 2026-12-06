@@ -3,7 +3,8 @@ import {armyStageAbilities} from './army-stage-abilities.js';
 
 // Version 1 introduced captain signatures. Version 2 fights at card-sheet strength.
 export const cardStrengthVersion=2;
-export const armyEncounterVersion=cardStrengthVersion;
+// Version 3 uses the deployed print's stats. Older runs keep their saved rules.
+export const armyEncounterVersion=3;
 export const encounterRange=195;
 const patterns={
  surge:{

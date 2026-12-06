@@ -72,8 +72,8 @@ export function insidePoint(poly){
  }
  return {x:point[0],y:point[1]};
 }
-function clean(points){
- const poly=points.map(([x,y])=>[round(x),round(y)]).filter(([x,y],i,list)=>{
+function clean(points,precision=round){
+ const poly=points.map(([x,y])=>[precision(x),precision(y)]).filter(([x,y],i,list)=>{
   const prev=list[(i+list.length-1)%list.length];return x!==prev[0]||y!==prev[1];
  });
  // Tiny fibres are the first details to disappear when a scrap has been torn many times.
@@ -173,6 +173,19 @@ export function foldLine(fold){
  const r=fold.angle*Math.PI/180,nx=-Math.sin(r)*fold.side,ny=Math.cos(r)*fold.side;
  return {x:fold.x-nx*fold.inset,y:fold.y-ny*fold.inset,nx,ny};
 }
+export function foldSegments(poly,fold){
+ const line=foldLine(fold),crossings=[];
+ for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length],da=distanceToLine(a[0],a[1],line),db=distanceToLine(b[0],b[1],line);
+  if((da>0)===(db>0))continue;
+  const f=da/(da-db);
+  crossings.push([a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])]);
+ }
+ crossings.sort((a,b)=>(a[0]-b[0])*line.ny-(a[1]-b[1])*line.nx);
+ const segments=[];
+ for(let i=1;i<crossings.length;i+=2)segments.push([crossings[i-1],crossings[i]]);
+ return segments;
+}
 const flatMap=[1,0,0, 0,1,0, 0,0,0];
 const distanceToLine=(x,y,line)=>(x-line.x)*line.nx+(y-line.y)*line.ny;
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -189,8 +202,8 @@ function creaseShift(fold,line,gripMap){
 }
 function creaseFaces(poly,line){
  const distances=poly.map(([x,y])=>distanceToLine(x,y,line));
- if(distances.every(d=>d>=-.025))return [[poly,true]];
- if(distances.every(d=>d<=.025))return [[poly,false]];
+ if(distances.every(d=>d>=-1e-5))return [[poly,true]];
+ if(distances.every(d=>d<=1e-5))return [[poly,false]];
  const moving=[],still=[];
  for(let i=0;i<poly.length;i++){
   const j=(i+1)%poly.length,a=poly[i],b=poly[j],da=distances[i],db=distances[j];
@@ -201,7 +214,9 @@ function creaseFaces(poly,line){
    moving.push(cut);still.push(cut);
   }
  }
- return [[clean(still),false],[clean(moving),true]].filter(([points])=>points.length>=3&&area(points)>.05);
+ // Keep the shared hinge in the exact coordinates used by its transform.
+ const precise=n=>Math.round(n*100000)/100000;
+ return [[clean(still,precise),false],[clean(moving,precise),true]].filter(([points])=>points.length>=3&&area(points)>.05);
 }
 export function preparePaperFolds(piece,folds,inside){
  let faces=[{poly:piece.poly,map:flatMap,fold:null}];

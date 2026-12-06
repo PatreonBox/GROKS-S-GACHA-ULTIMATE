@@ -1,6 +1,6 @@
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
-import {conditionNames,leadCopy,editionOf,finishOf} from './card-copies.js';
+import {conditionNames,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
@@ -22,7 +22,8 @@ import {createArmyRoom} from './army-room.js';
 import {createBattleRoom} from './battle-room.js';
 import {packArt,cardFace,wrapper,bindTurntable} from './pack-model.js';
 import {bindPackTear} from './pack-tear.js';
-import {gachaResultSound,revealSpacing} from './pack-sound.js';
+import {gachaResultSound} from './pack-sound.js';
+import {packAmbience,packHand,moveOpenWrapper,drawFromWrapper,flipPackCard} from './pack-hand.js';
 
 import {statsFor} from './battle-engine.js';
 import {createCubeShop} from './cube-shop.js';
@@ -46,7 +47,7 @@ import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
 import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
 import {demonBanners} from './demon-banner.js';
 import {packAvailability,packStockLimit} from './pack-stock.js';
-import {roundCoins} from './coin-economy.js';
+import {formatCoins,roundCoins} from './coin-economy.js';
 import {cardRarities,cardRarity,rarityBadge} from './card-rarity.js';
 import {createMergeStation} from './merge-station.js';
 import {createMergeHistory} from './merge-history.js';
@@ -85,7 +86,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  let cards=[],filter='',category='all',collectionPage=0,collectionSort='difficulty';
  let rarityPack='all',rankedPool=null,rarityLoading=null,rarityFailure=false;
  let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null,lastSoundedPull;
- let historicalPull=null,displayedPull=null,releaseTear=null;
+ let historicalPull=null,displayedPull=null,releaseTear=null,openingHand=null;
+ const packRareSeen=new Set();
  let chestRun=null,chestScene=null;
  let walletError='',refreshId=0,displayedCoins=-1,savingMine=null;
  let serverClockOffset=0,stockStamp='',stockSync=null;
@@ -93,7 +95,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  let activity=null,activityKey='',activityRequest=0,activityRetryAt=0,acknowledging=0;
  const stopTimers=(keepRare=false)=>{
   animationId++;timers.forEach(clearTimeout);timers=[];
-  releaseTear?.();releaseTear=null;
+  releaseTear?.();releaseTear=null;openingHand?.cancel();openingHand=null;
   if(!keepRare){activeRare?.scene.close();activeRare=null;sound.stop({finishEffects:true})}
  };
  const later=(fn,ms)=>{const epoch=animationId;timers.push(setTimeout(()=>{if(epoch===animationId)fn()},ms))};
@@ -430,7 +432,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const stamp=[luck,override,playerLevel].join('/'),access=dropAccess(playerLevel);
   if(table.dataset.rollOdds===stamp)return;
   table.dataset.rollOdds=stamp;
-  const odds=oddsFor(selected,luck,{playerLevel}),raw=oddsFor(selected,0,{playerLevel}),peak=mostLikelyDifficulty(odds);
+  const odds=oddsFor(selected,luck,{playerLevel,luckOverride:override}),raw=oddsFor(selected,0,{playerLevel}),peak=mostLikelyDifficulty(odds);
   byId('packDropAccess').innerHTML=gdText(nextRarityUnlockText(playerLevel));
   table.dataset.peak=peak.category;
   previewArtwork(byId('foilStage'),odds,peak.category);
@@ -487,11 +489,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  async function upgrade(key,mode){
   if(!wallet||upgrading)return;
   const screen=version,expected=wallet[key]||0,focused=document.activeElement?.dataset.upgrade===key;
+  sound.prepareGame('gdUpgrade');
   upgrading=true;renderUpgrades();
   try{
    const w=await purchaseUpgrade(key,expected,mode);
    applyWallet(w);
-   if(version===screen)sound.playGameReady('gdUpgrade',{level:.78},()=>version===screen);
+   sound.playGameReady('gdUpgrade',{level:.82});
    announce(upgrades[key].name+' reached level '+w[key]);
   }
   catch(e){failure(e);await sync()}
@@ -587,11 +590,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    }catch(error){if(submit.isConnected)setText('codeFeedback',error.message)}finally{submit.disabled=false}
   };
  }
- function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,copy,paper}={}){
+ function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,copy,paper,record}={}){
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const size=deal?'high':'small',art=gachaArt(id,size)[0],shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
-  const combat=statsFor(row,wallet?.training?.[id]);
+  const combat=statsFor(row,record?copyProgress(record,wallet||{},copy||leadCopy(record)):undefined,undefined,shownFinish);
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
    (antimatter?'<span class="antimatter-label">'+ico('antimatter')+' Antimatter'+(antimatterCopies>1?' ×'+antimatterCopies:'')+'</span>':'')+
@@ -614,10 +617,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const artwork='<img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" loading="'+(deal?'eager':'lazy')+
    '" src="'+enc(art)+'" data-id="'+id+'" alt="">';
   return '<button type="button" class="level-card game-card collectible-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
-   (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+
+   (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+' data-finish="'+shownFinish+'"'+
    damage.attrs+' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
-   collectibleFront({title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
+   collectibleFront({id,title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
     rarity,...combat,edition,art:artwork,inkCover:art,flags,finishes,odds})+damage.art+'</button>';
  }
  function inspectCard(button,row,owned){
@@ -637,15 +640,15 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      applyWallet(data.wallet);
      cards=cards.map(c=>c.id===args.id?data.result.card:c).filter(c=>c.copies>0);
      if(view==='collection')binder(args.id);
-     if(action==='card.sellRipped')announce('Ripped copy sold for '+compactStat(data.result.paid/1000)+' pts.');
+     if(action==='card.sellRipped')announce('Ripped copy sold for '+formatCoins(data.result.paid)+' coins.');
      return data;
     },
-    onDetails:(c,key)=>openLevel(c.row,{serials:c.serials,serial:editionOf(key),owned:{playerLevel,training:wallet.training?.[c.id]}})
+    onDetails:(c,key)=>openLevel(c.row,{serials:c.serials,serial:editionOf(key),owned:{playerLevel,training:copyProgress(c,wallet,key),finish:finishOf(key)}})
    });
    return;
   }
-  openLevel(row,{serials:owned?.serials,serial:Number(button.dataset.serial),odds:button.querySelector('.game-card-odds')?.title,
-   owned:owned&&{playerLevel,training:wallet?.training?.[row[0]]}});
+  openLevel(row,{serials:owned?.serials,serial:Number(button.dataset.serial),odds:button.querySelector('.game-card-odds')?.title,finish:button.dataset.finish,
+   owned:owned&&{playerLevel,training:copyProgress(owned,wallet||{},leadCopy(owned)),finish:finishOf(leadCopy(owned))}});
  }
  function observeArt(parent){
   for(const img of parent.querySelectorAll('img.scene-shot'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
@@ -703,14 +706,14 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      .finally(()=>{rarityLoading=null;if(view==='collection')binder()});
     return;
    }
-   const chance=inventoryOdds(rankedPool,rarityPack,effectiveLuckLevel(wallet),playerLevel);
+   const chance=inventoryOdds(rankedPool,rarityPack,effectiveLuckLevel(wallet),playerLevel,wallet.luckOverride);
    for(const c of sorted)chances.set(c.id,{...chance(c),rarityIndex:cardRarity(c).index});
   }
   sorted.sort((a,b)=>(rarity?comparePullRarity(chances.get(a.id),chances.get(b.id)):collectionSort==='copies'?b.copies-a.copies:collectionSort==='difficulty'?compareMergeStrength(a.row,b.row,cardCategories):0)||b.last-a.last||a.id-b.id);
   const max=Math.max(0,Math.ceil(sorted.length/24)-1);collectionPage=Math.min(collectionPage,max);
   setText('ownedTotal',number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
   const result=byId('binderResults'),visible=sorted.slice(collectionPage*24,collectionPage*24+24);
-  const print=c=>card(c.row,{copy:leadCopy(c),paper:c.prints?.[leadCopy(c)],copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null});
+  const print=c=>card(c.row,{record:c,copy:leadCopy(c),paper:c.prints?.[leadCopy(c)],copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null});
   const paging=max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':'';
   const gallery=result.querySelector('.card-gallery');
   if(changedCard&&gallery&&visible.length){
@@ -748,7 +751,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   ]);
   sound.prepareGachaResult(pullCards(pull)[0]?.percent);
   if(pull.banner){beginChest(pull);return}
-  run=pull;packIndex=0;stage='sealed';stopTimers();
+  run=pull;packIndex=0;stage='sealed';stopTimers();packRareSeen.clear();
   preparePullOdds(pull).then(()=>{
    if(run===pull)prepareRareReveal(pullCards(pull),sound,wallet?.rareRevealMinimum);
   });
@@ -843,9 +846,9 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    resultPull()?.id===last.id&&sound.generation===epoch);
  }
  const protectedItem=item=>protectedChestRarity(cardRarity(item.row,item.row[10]).id);
- function hasProtectedDraw(pull,index){
+ function hasProtectedDraw(pull,index,seen){
   const offset=openingHandOffset(pull,index);
-  return pull.rows.some((row,i)=>i>=offset&&protectedChestRarity(cardRarity(row,row[10]).id));
+  return pull.rows.some((row,i)=>i>=offset&&!seen?.has(i)&&protectedChestRarity(cardRarity(row,row[10]).id));
  }
  function automaticRevealTier(item){
   const tier=revealTier(item.percent,wallet?.rareRevealMinimum);
@@ -973,116 +976,131 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   showPage();
   if(displayedPull===last&&lastSoundedPull!==last.id){lastSoundedPull=last.id;playResultSound(last,best);}
  }
- function lastHandShown(){return stage==='shown'&&packIndex+1===run.quantity}
  function revealActions(){
-  if(lastHandShown())return '<button type="button" class="reveal-continue" data-next>'+gdText('Click anywhere to continue')+'</button>';
-  return (stage==='shown'?'<button class="primary" data-next>'+gdText('Next pack')+'</button>':'')+
-   (hasProtectedDraw(run,packIndex)?'':'<button class="outline" data-skip title="Show the rarest qualifying pull before results">'+gdText('Skip opening')+'</button>');
+  const last=packIndex+1===run.quantity,shown=stage==='shown';
+  const next=shown?'<button type="button" class="primary" data-next>'+gdText(last?'View results':'Next pack')+'</button>':'';
+  return next+(hasProtectedDraw(run,packIndex,packRareSeen)||last&&shown?'':'<button type="button" class="outline" data-skip title="Show the rarest qualifying pull before results">'+gdText('Skip opening')+'</button>');
+ }
+ function updateRevealActions(){
+  const actions=reveal.querySelector('.reveal-actions');
+  actions.innerHTML=revealActions();
+  if(stage==='shown')actions.querySelector('[data-next]')?.focus({preventScroll:true});
  }
  function drawReveal(){
-  releaseTear?.();releaseTear=null;
   const p=packs.find(x=>x.id===run.packId),remaining=run.quantity-packIndex;
   reveal.style.setProperty('--foil',p.color);reveal.style.setProperty('--ink',p.dark);
-  const showPack=stage==='sealed'||stage==='peeling';
-  reveal.classList.toggle('hand-complete',lastHandShown());
-  const hand=pullCards(run,packIndex);
-  let content;
-  if(showPack){
-   const visible=Math.min(remaining,visiblePackLimit);
-   const category=mostLikelyDifficulty(oddsFor(p,run.luckAtPurchase,{version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase})).category;
-   const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category,{front:i===0,tearable:i===0})+'</span>').reverse().join('');
-   content='<div class="opening-arena"><div class="tear-scene"><button class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+pile+'</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>';
-  }else{
-   content='<div class="opening-arena"><div class="reveal-grid hand-grid" style="--hand:'+hand.length+'">'+hand.map((x,i)=>card(x.row,{index:i,deal:stage==='dealing',bonus:x.bonus,fresh:x.fresh,finish:x.finish,serial:x.serial,drawChance:x})).join('')+'</div></div>';
-  }
-  const sub='Pack '+(packIndex+1)+' of '+run.quantity+(!showPack?' · Rarest first':'');
-  reveal.innerHTML='<div class="opening-theater"><div class="reveal-bar"><span>'+gdText('Pack opening')+'</span><div class="reveal-tools">'+speaker()+'</div></div><h2 id="revealTitle">'+gdText(p.name+' Gacha')+'</h2><p class="run-info">'+gdText(sub)+'</p>'+content+'<div class="reveal-actions">'+revealActions()+'</div></div>';
+  const visible=Math.min(remaining,visiblePackLimit);
+  const category=mostLikelyDifficulty(oddsFor(p,run.luckAtPurchase,{version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase,luckOverride:run.luckOverrideAtPurchase})).category;
+  const count=openingHandSize(run,packIndex);
+  const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category,{front:i===0,tearable:i===0})+'</span>').reverse().join('');
+  const theater='<div class="opening-arena"><div class="tear-scene"><button type="button" class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+pile+
+   '</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>';
+  reveal.innerHTML='<div class="opening-theater" data-pack-phase="sealed">'+packAmbience+
+   '<div class="reveal-bar"><span>'+gdText('Pack opening')+'</span><div class="reveal-tools">'+speaker()+'</div></div>'+
+   '<div class="opening-title"><h2 id="revealTitle">'+gdText(p.name+' Gacha')+'</h2><p class="run-info">'+gdText('Pack '+(packIndex+1)+' of '+run.quantity+' · '+count+' cards')+'</p></div>'+
+   theater+'<div class="reveal-actions">'+revealActions()+'</div></div>';
   reveal.scrollTop=0;
-  if(stage==='sealed'){
-   const target=reveal.querySelector('[data-tear]');
-   target.focus({preventScroll:true});
-   releaseTear=bindPackTear(target,{reduced,onStart:()=>{
-    stage='peeling';sound.play('tear');
-    reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
-   },onOpen:dealPack});
-  }
-  if(stage==='shown'){
-   if(lastHandShown())for(const card of reveal.querySelectorAll('.hand-grid .level-card'))card.tabIndex=-1;
-   reveal.querySelector('[data-next]')?.focus({preventScroll:true});
-  }
+  const target=reveal.querySelector('[data-tear]');
+  target.focus({preventScroll:true});
+  releaseTear=bindPackTear(target,{reduced,onStart:()=>{
+   stage='peeling';sound.play('tear');
+   reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
+  },onOpen:()=>dealPack(p,category,count)});
  }
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- function dealPack(){
-  const pack=reveal.querySelector('[data-tear]').getBoundingClientRect();
-  const mouth={x:pack.left+pack.width/2,y:pack.top+pack.height*.09};
-  const quick=reduced(),active=run,epoch=animationId;
+ function dealPack(pack,category,count){
+  const active=run,epoch=animationId;
   const current=()=>epoch===animationId&&run===active&&reveal.open;
   later(async ()=>{
    await preparePullOdds(active);
    if(!current())return;
-   stage='dealing';drawReveal();
-   const cards=[...reveal.querySelectorAll('.hand-grid .level-card')];
-   const hand=pullCards(active,packIndex);
-   function finishHand(){
-    stage='shown';
-    const final=lastHandShown();
-    for(const el of cards){
-     el.disabled=false;delete el.dataset.unseen;
-     if(final)el.tabIndex=-1;
-    }
-    reveal.classList.toggle('hand-complete',final);
-    const actions=reveal.querySelector('.reveal-actions');
-    actions.innerHTML=revealActions();
-    actions.querySelector('[data-next]').focus({preventScroll:true});
+   releaseTear?.();releaseTear=null;stage='dealing';
+   const items=pullCards(active,packIndex),reduceMotion=reduced();
+   const arena=reveal.querySelector('.opening-arena'),origin=arena.querySelector('[data-tear]').getBoundingClientRect();
+   arena.innerHTML=packHand(items.map((item,i)=>({
+    ...item,rarity:cardRarity(item.row,item.row[10]),html:card(item.row,{index:i,deal:true,bonus:item.bonus,
+     fresh:item.fresh,finish:item.finish,serial:item.serial,drawChance:item})
+   })),wrapper(pack,count,category,{front:false}));
+   const theater=reveal.querySelector('.opening-theater');theater.dataset.packPhase='dealing';
+   const slots=[...arena.querySelectorAll('.pack-card')],pouch=arena.querySelector('.pack-pouch'),hint=arena.querySelector('.pack-hand-hint');
+   const animations=new Set();
+   let unpacked=0,turned=0,waiting=false;
+   openingHand={flip,cancel(){for(const a of animations)a.cancel()}};
+   function caption(label){hint.innerHTML=gdText(label);}
+   function track(animation){
+    if(!animation)return null;
+    animations.add(animation);animation.finished.then(()=>animations.delete(animation),()=>animations.delete(animation));
+    return animation;
    }
-   if(quick){
-    const protectedCards=hand.filter(protectedItem);
-    const featured=protectedCards.length?protectedCards:hand.filter(automaticRevealTier).slice(0,1);
-    for(const item of featured){
-     await openRare(item,{source:cards[hand.indexOf(item)],skipAll:()=>progress(true)})?.done;
-     if(!current())return;
-    }
-    for(const [i,el] of cards.entries())if(!featured.includes(hand[i]))el.dataset.foilRevealed='';
-    landBatch(hand.filter(item=>!featured.includes(item)));
-    finishHand();
-    return;
-   }
-   for(const el of cards){el.dataset.unseen='';el.disabled=true}
-   function dealNext(i){
+   function finishFlip(slot,i,item){
     if(!current())return;
-    if(i===cards.length){finishHand();return}
-    const item=hand[i],el=cards[i],scene=openRare(item,{source:el,skipAll:()=>progress(true)});
-    const bringIntoView=()=>{if(reveal.clientWidth<=680)el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})};
-    if(scene){
-     scene.done.then(()=>{
+    slot.querySelector('.pack-card-front').inert=false;
+    slot.querySelector('.level-card').dataset.foilRevealed='';
+    turned++;
+    if(turned===slots.length&&unpacked===slots.length){
+     stage='shown';theater.dataset.packPhase='shown';caption('All cards revealed');updateRevealActions();
+    }else{
+     caption('Flip a card · '+turned+' / '+slots.length+' revealed');
+     if(protectedItem(item))updateRevealActions();
+     const next=slots.find(card=>card.dataset.landed!==undefined&&!card.hasAttribute('data-flipped'));
+     next?.querySelector('.pack-card-back').focus({preventScroll:true});
+    }
+   }
+   function flip(i){
+    const slot=slots[i],item=items[i];
+    if(!current()||waiting||!slot?.hasAttribute('data-landed')||slot.hasAttribute('data-flipped'))return;
+    // A rare cutscene owns input until it closes, so a second tap cannot replace it.
+    const cinematic=automaticRevealTier(item);
+    if(cinematic)waiting=true;
+    const back=slot.querySelector('.pack-card-back');back.disabled=true;
+    slot.dataset.flipped='';back.setAttribute('aria-hidden','true');
+    sound.play('inspect');
+    const rotation=track(flipPackCard(slot,reduceMotion));
+    async function revealFace(){
+     if(!current())return;
+     if(cinematic){
+      const scene=openRare(item,{source:slot,skipAll:()=>progress(true)});
+      await scene?.done;
       if(!current())return;
-      delete el.dataset.unseen;bringIntoView();
-      el.animate([{opacity:0,transform:'scale(.91) rotateY(-10deg)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
-      later(()=>dealNext(i+1),265);
-     });
+      packRareSeen.add(item.drawIndex);waiting=false;
+     }else{
+      const bounds=slot.getBoundingClientRect();
+      const pan=Math.max(-.55,Math.min(.55,(bounds.left+bounds.width/2-reveal.getBoundingClientRect().left-reveal.clientWidth/2)/Math.max(160,reveal.clientWidth*.65)));
+      landPull(item,i,pan);
+     }
+     finishFlip(slot,i,item);
+    }
+    if(rotation)rotation.finished.then(revealFace,()=>{});else void revealFace();
+   }
+   function extract(i){
+    if(!current())return;
+    if(i===slots.length){
+     if(stage!=='shown'){stage='choosing';theater.dataset.packPhase='choosing';caption('Flip a card · '+turned+' / '+slots.length+' revealed');}
      return;
     }
-    delete el.dataset.unseen;bringIntoView();
-    const r=el.getBoundingClientRect(),dx=mouth.x-r.left-r.width/2,dy=mouth.y-r.top-r.height/2;
-    const pan=Math.max(-.55,Math.min(.55,(r.left+r.width/2-mouth.x)/Math.max(160,reveal.clientWidth*.65)));
-    el.animate([
-     {transform:'translate('+dx+'px,'+dy+'px) scale(.14) rotateY(112deg)',opacity:0},
-     {offset:.3,transform:'translate('+dx*.65+'px,'+(dy*.7-24)+'px) scale(.50) rotateY(80deg)',opacity:1},
-     {offset:.77,transform:'translate('+dx*.03+'px,-6px) scale(1.025) rotateY(-8deg)',opacity:1},
-     {transform:'none',opacity:1}
-    ],{duration:540,easing:'cubic-bezier(.22,.7,.28,1)'});
-    sound.sweep(i,pan);later(()=>{
-     el.dataset.foilRevealed='';
-     landPull(item,i,pan);
-    },355);
-    later(()=>dealNext(i+1),Math.max(520,355+revealSpacing(item.row[6],item.tier,item.row[10],item.difficultyPercent,item.row[0],sound.enabled)));
+    const slot=slots[i],back=slot.querySelector('.pack-card-back');
+    slot.removeAttribute('data-unseen');
+    const sliding=track(drawFromWrapper(slot,pouch,reduceMotion));
+    if(!reduceMotion)sound.sweep(i,0);
+    function place(){
+     if(!current())return;
+     slot.dataset.landed='';back.disabled=false;unpacked++;
+     if(i===0){
+      caption('Tap or press Enter to flip a card');
+      if(document.activeElement===document.body||document.activeElement===reveal)back.focus({preventScroll:true});
+     }
+     extract(i+1);
+    }
+    if(sliding)sliding.finished.then(place,()=>{});else place();
    }
-   dealNext(0);
-  },quick?0:660);
+   caption('Drawing cards…');
+   const move=track(moveOpenWrapper(pouch,origin,reduceMotion));
+   if(move)move.finished.then(()=>extract(0),()=>{});else extract(0);
+  },reduced()?0:320);
  }
  async function progress(skip){
   if(!run||['saving','finale','summary'].includes(stage)||(!skip&&stage!=='shown'))return;
-  if(skip&&hasProtectedDraw(run,packIndex))return;
+  if(skip&&hasProtectedDraw(run,packIndex,packRareSeen))return;
   const active=run,opened=skip?active.quantity:packIndex+1;
   // When that card is already on screen, let its scene finish without replaying it.
   const currentHighlight=skip&&activeRare&&activeRare.drawIndex===rarestHighlight(active)?.drawIndex?activeRare.scene:null;
@@ -1101,7 +1119,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      await preparePullOdds(active);
      if(!current())return;
      const best=rarestHighlight(active);
-     if(best)await openRare(best)?.done;
+     if(best&&!packRareSeen.has(best.drawIndex))await openRare(best)?.done;
     }
    }catch(error){failure(error)}
   }
@@ -1116,10 +1134,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  });
  reveal.onclick=e=>{
   if(e.target.closest('[data-reveal-sound]')){toggleSound();return}
-  if(lastHandShown()){progress(false);return}
   if(e.target.closest('[data-skip]')){progress(true);return}
   if(e.target.closest('[data-next]')){progress(false);return}
-  const btn=e.target.closest('[data-card]');if(btn&&stage!=='dealing'){const row=run?.rows.find(r=>r[0]===Number(btn.dataset.card));if(row)inspectCard(btn,row)}
+  const flip=e.target.closest('[data-pack-flip]');if(flip){openingHand?.flip(Number(flip.dataset.packFlip));return}
+  const btn=e.target.closest('[data-card]');if(btn&&btn.closest('[data-flipped]')){const row=run?.rows.find(r=>r[0]===Number(btn.dataset.card));if(row)inspectCard(btn,row)}
  };
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;

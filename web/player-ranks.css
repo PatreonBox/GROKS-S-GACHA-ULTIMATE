@@ -139,9 +139,14 @@
 .profile-best-card[data-finish="holo"]{--showcase-accent:#7df7e9}
 .profile-best-card[data-finish="antimatter"]{--showcase-accent:#dfa9ff}
 .profile-card-viewport{
- position:relative;display:grid;place-items:center;perspective:1300px;min-width:0;min-height:clamp(332px,53vmin,460px);overflow:hidden;
+ position:relative;display:grid;place-items:center;perspective:1300px;min-width:0;min-height:clamp(332px,53vmin,460px);overflow:hidden;isolation:isolate;
  border:1px solid #546885;border-radius:11px;background:radial-gradient(ellipse at 48% 38%,#355671,#101929 75%);
 }
+.profile-card-viewport::before{
+ content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;opacity:.2;
+ background:url('/assets/battle/army/blue-grid.webp') center / cover no-repeat;
+}
+.profile-card-viewport>.pack-ambience{--foil:var(--showcase-accent);opacity:.6}
 .profile-card-viewport.dragging .profile-card-figure{transition:none}
 .profile-card-viewport .turn-handle:focus-visible{outline-color:var(--showcase-accent)}
 .profile-card-figure{
@@ -153,11 +158,13 @@
  border:4px solid var(--showcase-accent);border-radius:var(--stock-corner);color:#f2f8ff;
 }
 .profile-card-figure .profile-card-face.game-card{
- width:100%;height:100%;padding:3%;transform:translateZ(var(--stock-half));
+ width:100%;height:100%;padding:3%;
  --game-card-tint:var(--rarity-reflection);
 }
+.profile-card-figure>.profile-card-face{transform:translateZ(var(--stock-half))}
 .profile-card-face .profile-card-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.profile-card-back{transform:rotateY(180deg) translateZ(var(--stock-half))}
+.profile-card-figure>.profile-card-back{transform:rotateY(180deg) translateZ(var(--stock-half))}
+.profile-paper-fragments{--paper-depth:var(--stock-depth);--paper-half:calc(var(--paper-depth) * .5);scale:.9}
 .profile-card-details h3{margin:0;font:800 clamp(25px,5vw,37px)/1 var(--game-font);overflow-wrap:anywhere}
 .profile-card-details>p{margin:4px 0;color:#bdcbe0;font-size:.88rem}
 .profile-card-details .profile-base-odds b{color:#ffdda3;font-variant-numeric:tabular-nums}

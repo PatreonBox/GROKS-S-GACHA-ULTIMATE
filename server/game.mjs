@@ -1,12 +1,12 @@
 import {activeFeedCopies} from '../web/card-feeding.js';
 import {recordPackPresence,validPackTab} from '../web/pack-stock.js';
 import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet} from '../web/pack-engine.js';
-import {coinEconomyVersion,coinLimit,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
+import {coinEconomyVersion,coinLimit,coinsFromSalePoints,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
 import {newWallet,prepareGameAction} from '../web/game-rules.js';
 import {campaignStages,stageCleared} from '../web/campaign.js';
 import {claimAwayMine,reserveAwayMine} from '../web/afk-mine.js';
 import {mineEarnings,settleMine} from '../web/mine-economy.js';
-import {createMergePlanner,gemTenths} from '../web/card-economy.js';
+import {createMergePlanner,validGemAmount} from '../web/card-economy.js';
 import {applySaveTransfer,prepareSaveTransfer} from './save-transfer.mjs';
 import {updatedCollectionRep,collectionRep,collectionPower,powerIsCurrent,playerPosition,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
 import {maxPlayerLevel,playerProgress,playerXpAtLevel} from '../web/player-progression.js';
@@ -163,7 +163,7 @@ function canShowProfile(record,saved,adminOwner,testRankingOwners){
  return !record.leaderboard_excluded&&record.owner!==adminOwner&&!saved.legacyTransfer;
 }
 
-async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners,discordRoles,showBadges=true,own=true}){
+async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners,discordRoles,showBadges=true}){
  const wallet=normalizeWallet(JSON.parse(record.wallet));
  const discordId=record.owner.startsWith('discord:')?record.owner.slice(8):null;
  const [counts,roles]=await Promise.all([collectionCounts(db,record.player_id,collectibleIds),showBadges&&discordId&&discordRoles?.(discordId)]);
@@ -171,7 +171,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
  const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  const cachedRep=position?.repUnits??record.collection_rep;
  const records=!powerIsCurrent(record)||cachedRep==null?await inventory(db,record.player_id):null;
- return {...(own&&wallet.cardSaleUnits?{salePoints:wallet.cardSaleUnits/1000}:{}),badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
+ return {badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
   coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
   ...(showBadges&&record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
@@ -251,12 +251,13 @@ function adjustAdminWallet(wallet,args){
   const next=(mode==='add'?wallet.coins:0)+amount;
   if(!validCoinAmount(amount)||next>coinLimit||mode==='add'&&!amount)reject('Use a coin amount with at most one decimal place, within the wallet limit.');
   wallet.coins=roundCoins(next);
- }else if(field==='demonKeys'&&mode==='add'){
-  if(!Number.isSafeInteger(amount)||amount<1||amount>keyLimit-wallet.demonKeys)reject('Enter a positive whole Demon Key amount within the wallet limit.');
-  rewardDemonKeys(wallet,amount);
+ }else if(field==='demonKeys'&&(mode==='add'||mode==='set')){
+  if(!Number.isSafeInteger(amount)||amount>keyLimit||mode==='add'&&(amount<1||amount>keyLimit-wallet.demonKeys))
+   reject('Enter a whole Demon Key amount within the wallet limit.');
+  if(mode==='add')rewardDemonKeys(wallet,amount);else wallet.demonKeys=amount;
   wallet.marketExcluded=true;
  }else if(field==='gems'&&mode==='set'){
-  if(!Number.isSafeInteger(gemTenths(amount))||gemTenths(amount)/10!==amount)reject('Use at most one decimal place, within the gem balance limit.');
+  if(!validGemAmount(amount))reject('Use at most one decimal place, within the gem balance limit.');
   wallet.gems=amount;
  }else if(field==='level'&&mode==='set'){
   const xp=playerXpAtLevel(amount);
@@ -319,7 +320,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
    requireUnbanned(current);
    const saved=passiveMine?{wallet:normalizeWallet(JSON.parse(current.wallet)),saveRevision:current.revision}:
     await refreshAchievementWallet(db,current);
-   const result=receipt?.coinEconomyVersion===coinEconomyVersion?receipt.result:normalizeCoinReceipt(action,receipt);
+   let result=receipt?.coinEconomyVersion===coinEconomyVersion?receipt.result:normalizeCoinReceipt(action,receipt);
+   if(action==='card.sellRipped'&&result?.paid>0&&!result.saleCurrency)result={...result,paid:coinsFromSalePoints(result.paid),saleCurrency:'coins'};
    let opening=receipt.testOpening;
    if(receipt.openingId&&!opening){
     const last=saved.wallet.lastPull;
@@ -612,7 +614,7 @@ export function gameRoutes(readJson,hasArt){
    if(url.pathname==='/api/trades'){
     const record=await profile(db,session.owner,false);
     return json(await trading(db,record,url,request.method==='POST'?await readBody(request,16000):null,
-     {inventory,getPool,adminOwner,discordOnly:requiresSignIn}));
+     {inventory,getPool,adminOwner,discordOnly:requiresSignIn,testRankingOwners:env.testRankingOwners}));
    }
    if(url.pathname==='/api/players'){
     const target=url.searchParams.get('player');
@@ -647,7 +649,7 @@ export function gameRoutes(readJson,hasArt){
       if(!(await socialPrivacy(db,viewer?.player_id,target)).flexes)reject('This best card showcase is unavailable.',404);
       return json({bestCard:cards[0]??null,cards});
      }
-     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player,rankHidden:socialProfile,discordRoles:env.discordRoles,showBadges:visibility.badges,own:player.mine});
+     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player,rankHidden:socialProfile,discordRoles:env.discordRoles,showBadges:visibility.badges});
      // Role lookups may complete after a friendship or sharing preference has changed.
      const current=await profile(db,record.owner,false),currentWallet=current&&JSON.parse(current.wallet);
      if(!current||activeBan(current)||current.player_id!==target)reject('This player profile is unavailable.',404);

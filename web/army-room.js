@@ -13,7 +13,7 @@ import {skillsFor} from './card-skills.js';
 import {ico} from './icons.js';
 import {cardStat,playableCard,cardQuantity} from './card-frame.js';
 import {cardPrintSurface} from './card-print.js';
-import {deployedCopyPrint} from './card-serials.js';
+import {armyPrint} from './squad-print.js';
 import {cardRarity} from './card-rarity.js';
 import {battleNavigation} from './battle-navigation.js';
 import {playerProgress} from './player-progression.js';
@@ -60,7 +60,6 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }catch{}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const el=name=>root.querySelector('[data-army-'+name+']');
- const training=card=>getWallet()?.training?.[card.row[0]];
  const ids=()=>deployment.map(c=>Number(c.row[0]));
  const active=id=>!(getWallet()?.injuries?.[id]>Date.now());
  const limit=card=>Math.max(0,(card.trial?1:card.copies)-ids().filter(id=>id===Number(card.row[0])).length);
@@ -135,15 +134,16 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function deployedPrint(card,index){
   const copyIndex=deployment.slice(0,index).filter(other=>other.row[0]===card.row[0]).length;
-  return {...card,...deployedCopyPrint(card,copyIndex),training:training(card)};
+  return {...card,...armyPrint(card,getWallet(),copyIndex)};
  }
  function slots(){
-  const stamp=deployment.map((c,i)=>[c.row[0],c.holoCopies,c.antimatterCopies,deployedPrint(c,i).edition,JSON.stringify(training(c))].join('/')).join(',');
+  const prints=deployment.map(deployedPrint);
+  const stamp=prints.map(c=>[c.row[0],c.finish,c.edition,JSON.stringify(c.training)].join('/')).join(',');
   if(stamp===slotsStamp)return;slotsStamp=stamp;
   el('total').textContent=deployment.length+' / '+armyLimit;
   el('slots').innerHTML=Array.from({length:armyLimit},(_,i)=>{
-   const c=deployment[i],n=String(i+1).padStart(2,'0');
-   return c?playableCard(deployedPrint(c,i),coverSource,{tag:'button',stats:armyStats(c.row,training(c)),classes:'army-slot-print',
+   const c=prints[i],n=String(i+1).padStart(2,'0');
+   return c?playableCard(c,coverSource,{tag:'button',stats:armyStats(c.row,c.training,undefined,undefined,c.finish),classes:'army-slot-print',
     attrs:'data-army-remove="'+i+'" title="Remove '+enc(c.row[1])+'" aria-label="Remove '+enc(c.row[1])+'"',
     flags:'<span class="card-action-tag">'+n+' ×</span>'})
     :'<span class="army-empty-slot" aria-label="Empty slot '+(i+1)+'">'+n+'</span>';
@@ -161,8 +161,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(!filtered.length){list.innerHTML='<p>'+(filter?'No matching cards.':'Your cards are recovering.')+'</p>';return}
   list.innerHTML=filtered.slice(0,64).map(c=>{
    const id=c.row[0],name=enc(c.row[1]),canAdd=deployment.length<armyLimit&&limit(c)>0;
-   const kit=skillsFor(c.row),detail=armyStats(c.row,training(c),kit),skill=enc(kit.signatureName);
-   return playableCard(c,coverSource,{tag:'button',stats:detail,classes:'army-pick',
+   const print=armyPrint(c,getWallet()),kit=skillsFor(c.row);
+   const detail=armyStats(c.row,print.training,kit,undefined,print.finish),skill=enc(kit.signatureName);
+   return playableCard({...c,...print},coverSource,{tag:'button',stats:detail,classes:'army-pick',
     attrs:'data-army-add="'+id+'" '+(canAdd?'':'disabled')+' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+'"',
     flags:cardQuantity(limit(c))});
   }).join('')+(filtered.length>64?'<p>Search to find more of your cards.</p>':'');
@@ -265,7 +266,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const records=await readCollection(),easy=records.length?null:await pool('Easy');
    if(id!==readId||!open)return;
    const old=inventory;
-   const stats=new Map(records.map(card=>[card.id,armyStats(card.row,training(card))]));
+   const stats=new Map(records.map(card=>{
+    const {training,finish}=armyPrint(card,getWallet());
+    return [card.id,armyStats(card.row,training,undefined,undefined,finish)];
+   }));
    inventory=records.length?records.sort((a,b)=>{
     const x=stats.get(a.id),y=stats.get(b.id);
     return y.tier-x.tier||y.attack-x.attack||a.row[1].localeCompare(b.row[1]);

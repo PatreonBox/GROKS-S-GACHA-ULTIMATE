@@ -1,7 +1,7 @@
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {finishLabels,finishPercent,finishVersion,rollFinish} from './card-finishes.js';
-import {bonusChance,cardCategories,packOddsVersion,packRerollChance,randomBelow,upgradePercent} from './pack-engine.js';
-import {effectiveLuckLevel} from './luck-setting.js';
+import {bonusChance,cardCategories,packOddsVersion,packRerollChance,randomBelow} from './pack-engine.js';
+import {bannerLuckWeight,effectiveLuckLevel,effectiveLuckPercent} from './luck-setting.js';
 import {rankOddsVersion} from './card-economy.js';
 import {defaultOpeningXp,playerProgress} from './player-progression.js';
 import {featureLevel} from './level-access.js';
@@ -41,24 +41,24 @@ export function bannerGuarantees(id){
  });
 }
 
-export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,groups}={}){
+export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,groups,luckOverride}={}){
  if(!Object.hasOwn(demonBanners,id))throw Error('Choose a Demon banner.');
- const multiplier=base?1:bannerLevelMultiplier(level)*(1+packRerollChance(luck));
+ const multiplier=base?1:Math.min(tickets,bannerLevelMultiplier(level)*bannerLuckWeight(Number.isFinite(luckOverride)?luckOverride:packRerollChance(luck)*100));
  const access=dropAccess(level),maximum=allRarities?impossibleIndex:access.rarity;
  const unit=tickets/1_000_000;
  const weights=baseWeights.map((weight,i)=>{
   if(i>maximum||groups&&!groups[i].length)return 0;
   if(!allRarities&&sharedWeights[i])weight=Object.entries(sharedWeights[i]).reduce((sum,[category,value])=>
    sum+(difficulties.indexOf(category)<=access.tier?value:0),0);
-  return unit*(i<legendaryIndex?weight:Math.round(weight*multiplier)*(id==='pro'?proOddsMultiplier:1));
+  return unit*(i<legendaryIndex||!weight?weight:Math.max(1,Math.round(weight*multiplier))*(id==='pro'?proOddsMultiplier:1));
  });
  weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?tickets/bannerImpossibleOneIn(id):0);
- if(id==='pro'||maximum<impossibleIndex||groups?.some(group=>!group.length)){
+ let premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);
+ const ceiling=Math.floor(tickets*.99),rebalance=premium>ceiling;
+ if(id==='pro'||maximum<impossibleIndex||rebalance||groups?.some(group=>!group.length)){
   const regular=weights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
-  let premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);
-  // At maximum level and Luck, keep every regular difficulty drawable and the Vault ticket fixed.
-  const ceiling=Math.floor(tickets*.99);
-  if(premium>ceiling){
+  // Huge overrides keep an ordinary draw pool and leave the Vault ticket fixed.
+  if(rebalance){
    const scaled=proportionalWeights(weights.slice(legendaryIndex,impossibleIndex),ceiling-weights[impossibleIndex]);
    weights.splice(legendaryIndex,scaled.length,...scaled);
    premium=ceiling;
@@ -190,7 +190,7 @@ function availableBannerGroups(catalogue,access){
 export async function bannerShowcaseLevels(getPool,hasArt,wallet){
  const level=playerProgress(wallet?.playerXp).level;
  const available=availableBannerGroups(await demonCatalogue(getPool),dropAccess(level)),{groups}=available;
- const luck=effectiveLuckLevel(wallet),options={groups,luck};
+ const luck=effectiveLuckLevel(wallet),options={groups,luck,luckOverride:wallet.luckOverride};
  const standard=bannerDistribution(bannerOdds('standard',level,options),available);
  const pro=bannerDistribution(bannerOdds('pro',level,options),available);
  const slides=new Map(bannerSlideDifficulties.map(difficulty=>[difficulty,[]]));
@@ -264,13 +264,13 @@ export async function bannerOddsBreakdown(getPool,wallet,id,targetId,{details=fa
  const available=availableBannerGroups(catalogue,access),{groups}=available;
  const luck=effectiveLuckLevel(wallet),focus=target&&dropEligible(target,access)?target:null;
  const raw=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);
- const adjusted=bannerDistribution(bannerOdds(id,level,{luck,groups}),available,focus);
+ const adjusted=bannerDistribution(bannerOdds(id,level,{luck,groups,luckOverride:wallet.luckOverride}),available,focus);
  const rows=raw.groupPercents.flatMap((categories,index)=>cardCategories.filter(category=>Object.hasOwn(categories,category)).map(category=>({
   index,category,base:categories[category],adjusted:adjusted.groupPercents[index][category]||0
  })));
  if(!details)return rows;
  const pity=bannerPity(wallet,id),index=focus?cardRarity(focus,focus[10]||0).index:null;
- return {rows,level,luckPercent:upgradePercent('luck',luck),luckOverride:wallet.luckOverride??null,
+ return {rows,level,luckPercent:effectiveLuckPercent(wallet),luckOverride:wallet.luckOverride??null,
   levelMultiplier:bannerLevelMultiplier(level),
   featured:focus?{name:focus[1]?.trim()||'Level #'+focus[0],base:raw.chance(index,focus),adjusted:adjusted.chance(index,focus)}:null,
   guarantees:bannerGuarantees(id).map(({counter,rarity,limit,unlock})=>({
@@ -296,7 +296,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
  }
  const available=availableBannerGroups(catalogue,access),{groups}=available;
  const luck=effectiveLuckLevel(wallet),pity=bannerPity(wallet,id);
- const odds=bannerOdds(id,level,{luck,groups});
+ const odds=bannerOdds(id,level,{luck,groups,luckOverride:wallet.luckOverride});
  const rawTable=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);
  const base=bannerDistribution(odds,available,target);
  const tables=new Map([[0,base]]);

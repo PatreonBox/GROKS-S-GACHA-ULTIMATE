@@ -1,8 +1,10 @@
+import {changeCoins,coinsFromSalePoints,coinLimit} from './coin-economy.js';
 import {bendPaper,handlePaperGesture,chooseCopy,copyCondition,finishOf,hasCopy,printValue,takeCopies} from './card-copies.js';
 import {combatPower,statsFor} from './battle-engine.js';
 import {tradeUnits} from './trade-rules.js';
 
 export const mintUnits=(card,finish)=>tradeUnits({basePower:combatPower(statsFor(card.row)),finish});
+export const rippedSaleCoins=(card,key)=>coinsFromSalePoints(printValue(mintUnits(card,finishOf(key)),3));
 export function handleOwnedCopy(action,{w,records,args,changes,now}){
  const card=records.find(item=>item.id===args.id);
  if(!hasCopy(card,args.copy))throw Error('This copy is no longer in your collection.');
@@ -17,11 +19,10 @@ export function handleOwnedCopy(action,{w,records,args,changes,now}){
  if(action==='sell'){
   if(copyCondition(card,args.copy)!==3||args.confirmed!==true)throw Error('Only a ripped copy can be sold. Confirm the sale.');
   const finish=finishOf(args.copy);
-  paid=printValue(mintUnits(card,finish),3);
-  const balance=(w.cardSaleUnits||0)+paid;
-  if(!Number.isSafeInteger(balance))throw Error('Your sale point balance is full.');
+  paid=rippedSaleCoins(card,args.copy);
+  if(paid>coinLimit-(w.coins||0))throw Error('Spend some coins to make room for the sale.');
   takeCopies(card,w,finish,1,{keys:[args.copy]});
-  w.cardSaleUnits=balance;
+  changeCoins(w,paid);
   if(!card.copies){
    if(w.squad)w.squad=w.squad.filter(id=>id!==card.id);
    if(w.squadFinishes)delete w.squadFinishes[card.id];
@@ -29,5 +30,5 @@ export function handleOwnedCopy(action,{w,records,args,changes,now}){
   }
  }
  changes.set(card.id,card);
- return {card,paid};
+ return {card,paid,...(action==='sell'?{saleCurrency:'coins'}:{})};
 }

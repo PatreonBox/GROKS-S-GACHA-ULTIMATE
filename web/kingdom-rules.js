@@ -6,7 +6,7 @@ import {kingdomForest,treeWithin} from './kingdom-forest.js';
 import {achievementBoost} from './achievement-boosts.js';
 import {changeCoins,coinPrice,previousCoinPrice} from './coin-economy.js';
 
-import {gemTenths} from './card-economy.js';
+import {gemTenths,gemBalance} from './card-economy.js';
 import {awardPlayerXp} from './player-progression.js';
 import {spikeInvestment,spikeKind,spikePlan,spikePrice,spikeStars} from './kingdom-defences.js';
 
@@ -504,7 +504,7 @@ export function collectGemMine(wallet,id,now){
  mine.collectedAt=now;
  mine.productionMs=progress;
  delete mine.storedGems;
- wallet.gems=balance/10;
+ wallet.gems=gemBalance(balance);
  return {id,earned};
 }
 

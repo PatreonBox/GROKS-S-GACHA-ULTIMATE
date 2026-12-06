@@ -4,9 +4,10 @@ import {ratingChange} from './pvp-ranks.js';
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export const turnMs=180000;
-export const duelStatsVersion=1;
-export function arenaCard(row,training,loan=false){
- const stats=statsFor(row,training),kit=skillsFor(row);
+const nativeStatsVersion=1;
+export const duelStatsVersion=2;
+export function arenaCard(row,training,loan=false,finish){
+ const stats=statsFor(row,training,undefined,finish),kit=skillsFor(row);
  const {maxHp,attack,level,stage}=stats;
  return {id:row[0],name:row[1],creator:row[2],difficulty:row[6],stars:row[7],platformer:row[8]==='Platformer',
   rank:row[10]||0,level,stage,statsVersion:duelStatsVersion,hp:maxHp,maxHp,attack,shield:0,loan,
@@ -62,7 +63,7 @@ export function previewDuelStrike(actor,target,special){
 }
 function shieldTotal(card,gained,version){
  // Matches created before native stats keep their original guard rules.
- const cap=version===duelStatsVersion?Math.round(card.maxHp*.32):55;
+ const cap=version>=nativeStatsVersion?Math.round(card.maxHp*.32):55;
  return Math.min(cap,card.shield+Math.round(gained));
 }
 export function previewDuelGuard(actor,version){
@@ -139,7 +140,7 @@ function choices(state){
 }
 function evaluate(state,seat){
  if(state.winner!==null)return state.winner===seat?1000:-1000;
- const shieldValue=card=>state.statsVersion===duelStatsVersion?35*card.shield/card.maxHp:.26*card.shield;
+ const shieldValue=card=>state.statsVersion>=nativeStatsVersion?35*card.shield/card.maxHp:.26*card.shield;
  const score=side=>side.cards.reduce((sum,c)=>sum+100*c.hp/c.maxHp+(c.hp?32:0)+shieldValue(c),0)+side.energy*5;
  return score(state.sides[seat])-score(state.sides[1-seat]);
 }
