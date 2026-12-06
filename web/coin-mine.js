@@ -49,9 +49,9 @@ function drawBranches(canvas,mine,selection,upgrade){
    const parent=mineSkill(parentId),powered=skillOwned(mine,parentId),reached=skillOwned(mine,skill.id);
    const x=parent.x/100*width,y=parent.y/100*height,endX=skill.x/100*width,endY=skill.y/100*height,midY=y+(endY-y)*.56;
    graph.beginPath();graph.moveTo(x,y);graph.bezierCurveTo(x,midY,endX,midY,endX,endY);
-   graph.lineWidth=reached?9:6;graph.strokeStyle=reached?skill.color+'34':'#24140f';graph.stroke();
+   graph.lineWidth=reached?9:6;graph.strokeStyle=reached?skill.color+'54':'#1a1c2b';graph.stroke();
    graph.lineWidth=reached||selection===skill.id?2.5:1.5;
-   graph.strokeStyle=reached?skill.color:powered?skill.color+'a0':selection===skill.id?skill.color+'73':'#936044';
+   graph.strokeStyle=reached?skill.color:powered?skill.color+'a0':selection===skill.id?skill.color+'c2':skill.color+'80';
    graph.stroke();
    if(upgrade&&(parentId===upgrade.id||skill.id===upgrade.id)){
     const alpha=1-upgrade.progress;

@@ -15,7 +15,7 @@ restoreAssets(source);
 prepareCubeSilhouettes(source);
 await prepareDiscoveryIndex(source);
 const {gameRoutes}=await import('../server/game.mjs');
-const types={'.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.woff2':'font/woff2'};
+const types={'.glb':'model/gltf-binary','.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.woff2':'font/woff2'};
 const flag=process.argv.indexOf('--port'),port=Number(process.env.PORT||(flag>=0&&process.argv[flag+1])||4173);
 const {DB}=createGameDatabase();
 const scenes=await sceneBundles();

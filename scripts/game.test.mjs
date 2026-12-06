@@ -1961,7 +1961,7 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
  assert.equal(ready.lastPull.playerXpEarned,5);
  assert.equal(ready.pending,null);
  assert.deepEqual([2,4,5,7,8,10,14,20,30],[packLevels.rare,featureLevel('arcade'),featureLevel('merge'),featureLevel('bulk'),featureLevel('kingdom'),featureLevel('upgrades'),packLevels.legendary,packLevels.mythic,packLevels.godly]);
- assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Ancient','Kingdom','Arena','PVP Arena','Army mode','Cube shop','Epic pack']);
+ assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Ancient','Kingdom','Arena','PVP Arena','Army mode','Cube shop','Legendary pack']);
  assert.deepEqual([levelCue(1,2),levelCue(1,3),levelCue(4,5),levelCue(3,6),levelCue(9,11)],
   ['levelSingle','levelMulti','levelMilestone','levelMilestone','levelMilestone']);
 });

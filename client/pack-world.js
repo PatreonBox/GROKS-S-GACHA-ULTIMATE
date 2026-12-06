@@ -1,0 +1,194 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const radians=THREE.MathUtils.degToRad;
+const clamp=THREE.MathUtils.clamp;
+const loader=new GLTFLoader();
+
+function releaseAsset(scene){
+ const textures=new Set(),materials=new Set(),geometries=new Set();
+ scene.traverse(object=>{
+  if(!object.isMesh)return;
+  geometries.add(object.geometry);materials.add(object.material);
+ });
+ for(const material of materials){
+  for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
+  material.dispose();
+ }
+ const images=new Set();
+ for(const texture of textures){images.add(texture.image);texture.dispose()}
+ for(const image of images)image?.close?.();
+ for(const geometry of geometries)geometry.dispose();
+}
+
+// A soft studio reflection keeps the metallic inks readable as the pouch turns.
+function studioLight(){
+ const width=128,height=64,data=new Uint8Array(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const u=x/width,v=y/height;
+  const strips=Math.exp(-((u-.24)**2)/.003)+.65*Math.exp(-((u-.7)**2)/.004);
+  const shade=clamp(.17+.24*v+.68*strips*Math.sin(v*Math.PI),0,1);
+  const i=(y*width+x)*4;
+  data[i]=shade*255;data[i+1]=shade*249;data[i+2]=shade*242;data[i+3]=255;
+ }
+ const texture=new THREE.DataTexture(data,width,height);
+ texture.mapping=THREE.EquirectangularReflectionMapping;texture.needsUpdate=true;
+ return texture;
+}
+
+export function packStudio(){
+ const canvas=document.createElement('canvas');
+ canvas.className='pack-model-canvas';canvas.setAttribute('aria-hidden','true');
+ let renderer;
+ try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})}
+ catch{return {show(){}}}
+ renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.8));
+ const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,16);
+ camera.position.z=4;
+ scene.environment=studioLight();scene.environmentIntensity=.72;
+ scene.add(new THREE.HemisphereLight(0xfff9f0,0x9cb3ce,1.35));
+ const key=new THREE.DirectionalLight(0xfff5e0,1.7);key.position.set(-2,3,4);scene.add(key);
+ const rim=new THREE.DirectionalLight(0xc5dcff,1.05);rim.position.set(2,1,-2);scene.add(rim);
+ const rig=new THREE.Group();scene.add(rig);
+ const cache=new Map(),pending=new Map();
+ const cardGeometry=new THREE.BoxGeometry(1,1,1);
+ const cardMaterials=[0xcecfde,0x343145,0xf3dfab,0x383c55].map(color=>new THREE.MeshStandardMaterial({color,roughness:.66}));
+ let state=null,source=null,front=null,lip,halfWidth,stock=null;
+ let seal=null,flat=null,normals=null,pouch=null,pouchRest=null;
+ let frame=0,generation=0,lost=false,lastCount=0,lastCurl='';
+ const observer=new ResizeObserver(schedule);
+ function schedule(){if(!frame&&!lost&&state)frame=requestAnimationFrame(draw)}
+ canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();lost=true;state?.element.removeAttribute('data-rendered');
+ });
+ canvas.addEventListener('webglcontextrestored',()=>{lost=false;schedule()});
+ function clearModel(){
+  seal?.geometry.dispose();pouch?.geometry.dispose();
+  rig.clear();front=null;stock=null;seal=null;pouch=null;flat=null;normals=null;pouchRest=null;source=null;lastCount=0;lastCurl='';
+ }
+ function trimCache(){
+  for(const [key,entry] of cache){
+   if(cache.size<=3)break;
+   if(entry!==source&&key!==state?.asset){cache.delete(key);releaseAsset(entry)}
+  }
+ }
+ async function asset(url){
+  if(cache.has(url)){
+   const entry=cache.get(url);cache.delete(url);cache.set(url,entry);return entry;
+  }
+  if(!pending.has(url)){
+   const task=loader.loadAsync(url+'.glb').then(file=>{
+    const entry=file.scene;
+    entry.traverse(obj=>{if(obj.isMesh){obj.frustumCulled=false;obj.material.metalness*=.76}});
+    cache.set(url,entry);trimCache();return entry;
+   }).finally(()=>pending.delete(url));
+   pending.set(url,task);
+  }
+  return pending.get(url);
+ }
+ function build(sourceModel){
+  clearModel();source=sourceModel;
+  front=source.clone(true);rig.add(front);
+  lip=source.userData.lip;halfWidth=source.userData.halfWidth;
+  if(state.mode!=='preview'){
+   pouch=front.getObjectByName('Pouch');pouch.geometry=pouch.geometry.clone();
+   pouchRest=pouch.geometry.attributes.position.array.slice();
+   const strip=front.getObjectByName('Seal');
+   if(state.mode==='open'){strip.visible=false}
+   else{
+    seal=strip;seal.geometry=strip.geometry.clone();
+    flat=seal.geometry.attributes.position.array.slice();normals=seal.geometry.attributes.normal.array.slice();
+   }
+   stock=new THREE.Group();
+   for(let i=0;i<4;i++){
+    const card=new THREE.Mesh(cardGeometry,cardMaterials[i]);
+    card.scale.set(halfWidth*(1.78-i*.009),.47,.005);
+    card.position.set((i-1.5)*.002,lip-.235+i*.005,(i-1.5)*.005);
+    stock.add(card);
+   }
+   front.add(stock);
+  }
+  lastCount=1;
+ }
+ function pile(){
+  const count=state.mode==='open'?1:Math.min(5,Math.max(1,state.count));
+  while(lastCount<count){rig.add(source.clone(true));lastCount++}
+  while(lastCount>count){rig.remove(rig.children[lastCount-1]);lastCount--}
+  for(let i=1;i<count;i++){
+   const copy=rig.children[i],t=state.mode==='sealed'?state.progress:0;
+   copy.visible=t<.65;
+   copy.position.set(i*.040,-i*.009-i*t*.055,-i*(halfWidth*.41));
+   copy.rotation.z=-i*.045;
+   if(t)copy.scale.setScalar(1-t*.3);else copy.scale.setScalar(1);
+  }
+ }
+ function bend(){
+  const {progress:p,direction:d}=state;
+  const stamp=p+'/'+d;
+  if(!pouch||stamp===lastCurl)return;
+  lastCurl=stamp;
+  const span=halfWidth*2,body=pouch.geometry.attributes.position;
+  // Only the section behind the moving tear can relax and open around the cards.
+  for(let i=0;i<body.count;i++){
+   const k=i*3,x=pouchRest[k],y=pouchRest[k+1],z=pouchRest[k+2];
+   const u=.5+d*x/span;
+   const loose=Math.max(THREE.MathUtils.smoothstep(p-u,0,.17),THREE.MathUtils.smoothstep(p,.86,1));
+   const rim=loose*THREE.MathUtils.smoothstep(y,lip-.16,lip);
+   body.setXYZ(i,x,y-.031*rim,z+Math.sign(z)*.016*rim);
+  }
+  body.needsUpdate=true;
+  if(!seal)return;
+  const pos=seal.geometry.attributes.position,nor=seal.geometry.attributes.normal;
+  for(let i=0;i<pos.count;i++){
+   const k=i*3,x=flat[k],y=flat[k+1],z=flat[k+2];
+   const u=.5+d*x/span,peel=Math.max(0,p-u),angle=peel*1.69;
+   const lever=peel*span,lift=y-lip,c=Math.cos(angle),s=Math.sin(angle);
+   pos.setXYZ(i,x+d*(lever*(1-c)+lift*s),y+lever*s*.34+lift*(c-1),z+.072*peel*peel);
+   const nx=normals[k],ny=normals[k+1];
+   nor.setXYZ(i,c*nx+d*s*ny,-d*s*nx+c*ny,normals[k+2]);
+  }
+  pos.needsUpdate=true;nor.needsUpdate=true;
+ }
+ function draw(now){
+  frame=0;
+  if(lost||!source||!state||!state.element.isConnected)return;
+  const width=canvas.clientWidth,height=canvas.clientHeight;
+  if(!width||!height)return;
+  const host=state.element,size=renderer.getSize(new THREE.Vector2());
+  if(width!==size.x||height!==size.y)renderer.setSize(width,height,false);
+  pile();
+  const extra=lastCount-1;
+  const visibleHeight=Math.max(1.025,(halfWidth*2+extra*.052)*host.clientHeight/Math.max(1,host.clientWidth));
+  const h=height/Math.max(1,host.clientHeight)*visibleHeight,w=h*width/height;
+  camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();
+  const p=state.progress;
+  rig.position.set(-extra*.018,0,0);
+  rig.rotation.set(radians(state.pitch),radians(state.yaw),radians(state.mode==='preview'?3:1),'YXZ');
+  if(stock){
+   stock.visible=p>.03;stock.position.y=-.019+.044*THREE.MathUtils.smoothstep(p,.77,1);
+   front.rotation.z=-state.direction*Math.sin(p*Math.PI)*.032;
+  }
+  bend();
+  if(seal){
+   const fly=state.releasedAt?clamp((now-state.releasedAt)/425,0,1):0;
+   seal.visible=fly<1;
+   seal.position.set(-state.direction*fly*.73,.17*Math.sin(Math.PI*fly)-.22*fly*fly,.2*fly);
+   seal.rotation.set(.8*fly,.4*fly,-state.direction*fly*1.65);
+   if(state.releasedAt&&fly<1)schedule();
+  }
+  renderer.render(scene,camera);
+  state.element.setAttribute('data-rendered','');
+ }
+ return {show(next){
+  if(state===next){schedule();return}
+  generation++;const ticket=generation;
+  observer.disconnect();state?.element.removeAttribute('data-rendered');
+  clearModel();canvas.remove();state=next;
+  if(!state)return;
+  state.element.append(canvas);observer.observe(state.element);
+  asset(state.asset).then(model=>{
+   if(ticket!==generation||!state?.element.isConnected)return;
+   build(model);schedule();
+  }).catch(()=>{if(ticket===generation){canvas.remove()}});
+ }};
+}

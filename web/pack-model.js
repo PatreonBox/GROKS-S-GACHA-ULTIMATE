@@ -1,38 +1,60 @@
-import {cardFace} from './card-print.js';
-import {gdText} from './gd-text.js';
-
-export const packArt=pack=>'/assets/packs/'+pack.id+'.png';
+import {coinPackPoster,coinPackAsset} from './coin-pack-tiers.js';
 export {cardFace,cardBackMark} from './card-print.js';
 
-const haloEdges=Array.from({length:16},(_,index)=>{
- const angle=index*22.5;
- const highlight=(1+Math.cos((angle+32)*Math.PI/180))/2;
- const light=Math.round(41+highlight*35);
- return '<i class="halo-edge" style="--facet:'+angle+'deg;--gold:hsl(38 86% '+light+'%)"></i>';
-}).join('');
-const halo='<span class="pack-halo"><span class="halo-wheel"><i class="halo-face halo-top"></i><i class="halo-face halo-under"></i>'+haloEdges+'</span></span>';
-export function wrapper(pack,numberOfCards=5,category='Auto',{front=true,tearable=false}={}){
- const emblem=packArt(pack);
- const finish=pack.id==='mythic'?'<span class="ruby-spectrum"></span>':'';
- return '<span aria-hidden="true" class="foil-pack model-'+pack.id+'" style="--foil:'+pack.color+';--ink:'+pack.dark+'">'+
-  '<span class="foil-side side-left"></span><span class="foil-side side-right"></span><span class="foil-end end-top"></span><span class="foil-end end-bottom"></span>'+
-  '<span class="foil-back"><i class="back-fold"></i><span class="back-brand">'+gdText('GD Kingdom')+'</span><span class="back-emblem"><img src="'+emblem+'" alt=""></span><b>'+gdText(pack.name)+'</b><span class="back-rule"></span><span class="back-bars"></span></span>'+
-  (pack.id==='godly'&&front?halo:'')+
-  '<span class="foil-front">'+(tearable?'<span class="pack-inner-cards"><i></i><i></i><b>'+gdText('GD Kingdom')+'</b></span>':'')+
-  '<span class="foil-base">'+finish+'<span class="foil-brand">'+gdText('GD Kingdom')+'</span>'+
-  '<span class="foil-graphic"><span class="foil-window"></span><span class="foil-ring"></span><img class="foil-emblem" src="'+cardFace(category)+'" alt=""></span>'+
-  '<span class="foil-labels"><b class="foil-title">'+gdText(pack.name)+'</b><small class="foil-count">'+gdText(numberOfCards+' Cards')+'</small></span>'+
-  '<span class="foil-bottom"></span></span><span class="foil-seal"></span>'+
-  (tearable?'<span class="foil-seal foil-peel"></span>':'')+'</span></span>';
+export const packArt=pack=>coinPackPoster(pack.id);
+
+export function wrapper(pack,mode='sealed'){
+ return '<span class="mesh-pack" data-model-mode="'+mode+'" data-rarity="'+pack.name.toLowerCase()+
+  '" aria-hidden="true" style="--pack-poster:url('+packArt(pack)+');--shape:'+(pack.id==='godly'?'.53':'.61')+';--lip:'+(pack.id==='godly'?'18%':'7.7%')+'">'+
+  '<span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip"></i></span></span>';
 }
 
-// The pack has a printable back and four folded edges, so a full turn stays visible.
-export function bindTurntable(stage,item='pack'){
+// Shop and opening share one WebGL canvas. The topmost live view owns it.
+const views=[];
+let world,pending,queued=false;
+function refresh(){
+ if(queued)return;
+ queued=true;
+ queueMicrotask(()=>{
+  queued=false;
+  const current=views.at(-1);
+  if(!current){world?.show(null);return}
+  if(world){world.show(current);return}
+  pending??=import('/pack-world.js').then(module=>{
+   world=module.packStudio();refresh();
+  }).catch(()=>{pending=null});
+ });
+}
+export function mountPack(element,pack,mode='preview',count=1){
+ const state={element,asset:coinPackAsset(pack.id),mode,count,yaw:mode==='preview'?-12:-4,pitch:mode==='preview'?8:4,
+  progress:mode==='open'?1:0,direction:1,releasedAt:0};
+ views.push(state);refresh();
+ function update(next){
+  Object.assign(state,next);
+  if(views.at(-1)===state)refresh();
+ }
+ return {
+  rotate(yaw,pitch){
+   element.style.setProperty('--poster-yaw',yaw+'deg');element.style.setProperty('--poster-pitch',pitch+'deg');
+   update({yaw,pitch});
+  },
+  stack(count){if(count!==state.count)update({count})},
+  tear(progress,fromRight){
+   element.style.setProperty('--peel',progress);element.toggleAttribute('data-from-right',fromRight);
+   update({progress,direction:fromRight?-1:1});
+  },
+  releaseSeal(){element.classList.add('strip-released');update({releasedAt:performance.now()})},
+  dispose(){const index=views.indexOf(state);if(index>=0){views.splice(index,1);refresh()}}
+ };
+}
+
+export function bindTurntable(stage,item='pack',onTurn){
  const model=stage.querySelector('.package-float'),handle=stage.querySelector('.turn-handle');
  let yaw=-15,pitch=6,active=null,startX,startY,startYaw,startPitch;
  function rotate(horizontal,vertical){
   yaw=horizontal;pitch=Math.max(-85,Math.min(85,vertical));
   model.style.setProperty('--yaw',yaw+'deg');model.style.setProperty('--pitch',pitch+'deg');
+  onTurn?.(yaw,pitch);
   const angle=((Math.round(yaw)%360)+360)%360;
   const reflection=Math.sin((yaw+pitch*.55)*Math.PI/180);
   model.style.setProperty('--foil-reflection',(reflection*20).toFixed(1)+'%');

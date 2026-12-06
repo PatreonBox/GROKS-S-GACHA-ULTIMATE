@@ -20,7 +20,7 @@ import {antimatterPercent,holoPercent,bestFinish,finishClass,finishLabels} from 
 import {findRemix} from './remixes.js';
 import {createArmyRoom} from './army-room.js';
 import {createBattleRoom} from './battle-room.js';
-import {packArt,cardFace,wrapper,bindTurntable} from './pack-model.js';
+import {packArt,cardFace,wrapper,mountPack,bindTurntable} from './pack-model.js';
 import {bindPackTear} from './pack-tear.js';
 import {gachaResultSound} from './pack-sound.js';
 import {packAmbience,packHand,moveOpenWrapper,drawFromWrapper,flipPackCard} from './pack-hand.js';
@@ -75,7 +75,6 @@ const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Pack
 const tabArt={banners:'/assets/faces/demon-hard.webp',collection:'/assets/ui/my-cards-backpack.webp',index:'/assets/ui/card-index-book.webp'};
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
-const visiblePackLimit=10;
 
 export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide,sound,rewards,initialWallet,onBattleChange=()=>{}}){
  const root=byId('arcade'),reveal=byId('packReveal'),code=byId('coinCode');
@@ -87,6 +86,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  let rarityPack='all',rankedPool=null,rarityLoading=null,rarityFailure=false;
  let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null,lastSoundedPull;
  let historicalPull=null,displayedPull=null,releaseTear=null,openingHand=null;
+ let previewModel=null,openingModel=null;
  const packRareSeen=new Set();
  let chestRun=null,chestScene=null;
  let walletError='',refreshId=0,displayedCoins=-1,savingMine=null;
@@ -96,6 +96,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  const stopTimers=(keepRare=false)=>{
   animationId++;timers.forEach(clearTimeout);timers=[];
   releaseTear?.();releaseTear=null;openingHand?.cancel();openingHand=null;
+  openingModel?.dispose();openingModel=null;
   if(!keepRare){activeRare?.scene.close();activeRare=null;sound.stop({finishEffects:true})}
  };
  const later=(fn,ms)=>{const epoch=animationId;timers.push(setTimeout(()=>{if(epoch===animationId)fn()},ms))};
@@ -313,6 +314,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
  function page(next,options={}){
+  previewModel?.dispose();previewModel=null;
   if(next!=='results')displayedPull=null;
   if(view!==next){closeChest();stopTimers();rewards.clear({keepKeys:true})}
   banners.leave();stations.leave();mergeStation.leave();mergeHistory.leave();coinMine.leave();trade.leave();progressionRoom.leave();history.leave();
@@ -384,19 +386,21 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   sync();
  }
  function shop(){
+  previewModel?.dispose();
   const pack=selected;
   const shelf=packs.map(p=>{
    const needed=packLevels[p.id];
    return '<button class="pack-choice" data-choose="'+p.id+'" aria-pressed="'+(p===pack)+'"'+lockAttributes(needed,playerLevel)+
-    ' style="'+colors(p)+'"><i class="pack-product-art"><img src="'+packArt(p)+'" alt=""></i><span><strong>'+p.name+'</strong><small>'+coin+number(p.price)+'</small></span>'+
+    ' style="'+colors(p)+'"><i class="pack-product-art"><img src="'+packArt(p)+'" alt=""></i><span><strong>'+gdText(p.name)+'</strong><small>'+coin+number(p.price)+'</small></span>'+
     (needed?lockBadge(needed,playerLevel<needed):'')+'</button>';
   }).join('');
-  const quantityButtons=[1,10,...(locked('bulk')?[]:['max'])].map(q=>'<button type="button" data-qty="'+q+'">'+(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
-  byId('arcBody').innerHTML='<div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
-   '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile"></div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
-   '<div class="pack-info"><h2>'+gdText(pack.name+' Gacha')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">'+gdText('Packs per pull')+'</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="primary purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('playerXp')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+formatDrawOdds(holoPercent)+' Holo · '+formatDrawOdds(antimatterPercent)+' Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
-   '<section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>'+gdText('Difficulty odds')+'</h3>'+(pack.id==='godly'?'<span>Impossible · 10 in 1 million per eligible card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section>';
-  stockStamp='';updatePurchase();bindTurntable(byId('foilStage'));
+  const quantityButtons=[1,10,...(locked('bulk')?[]:['max'])].map(q=>'<button type="button" data-qty="'+q+'">'+gdText(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
+  byId('arcBody').innerHTML='<div class="coin-pack-shop"><div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
+   '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile">'+wrapper(pack,'preview')+'</div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button type="button" class="outline" data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
+   '<div class="pack-info"><h2>'+gdText(pack.name+' Pack')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">'+gdText('Packs per pull')+'</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="primary purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('playerXp')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+formatDrawOdds(holoPercent)+' Holo · '+formatDrawOdds(antimatterPercent)+' Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
+   '<section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>'+gdText('Difficulty odds')+'</h3>'+(pack.id==='godly'?'<span>Impossible · 10 in 1 million per eligible card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section></div>';
+  previewModel=mountPack(byId('previewPile').firstElementChild,pack,'preview');
+  stockStamp='';updatePurchase();bindTurntable(byId('foilStage'),'pack',(yaw,pitch)=>previewModel?.rotate(yaw,pitch));
  }
  function previewArtwork(stage,odds,category){
   if(stage.dataset.sceneTier===category)return;
@@ -538,13 +542,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    label.textContent=coinPackCards*size+(bonus&&size?'–'+(coinPackCards+1)*size:'')+' cards';
   }
   const cost=count*selected.price;
-  const preview=byId('previewPile');
-  const peak=byId('oddsTable').dataset.peak,previewKey=count+'-'+peak;
-  if(preview&&preview.dataset.size!==previewKey){
-   preview.dataset.size=previewKey;
-   const visible=Math.max(1,Math.min(count,visiblePackLimit));
-   preview.innerHTML=Array.from({length:visible},(_,i)=>'<span class="preview-layer" style="--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(selected,coinPackCards,peak,{front:i===0})+'</span>').reverse().join('');
-  }
+  previewModel?.stack(Math.max(1,count));
   const requirement=packLevels[selected.id],lockedPack=playerLevel<requirement;
   for(const el of root.querySelectorAll('[data-qty]')){
    const size=el.dataset.qty==='max'?maximum:Number(el.dataset.qty);
@@ -553,7 +551,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }
   buy.disabled=busy||!wallet||lockedPack||!count||count>availability.quantity||cost>displayedCoins;
   buy.innerHTML=busy?'Preparing cards…':lockedPack?ico('lock')+' Unlocks at Level '+requirement:
-   'Pull '+count+' '+plural(count)+'<span>'+coin+number(cost)+'</span>';
+   '<b>'+gdText('Pull '+count+' '+plural(count))+'</b><span>'+coin+number(cost)+'</span>';
   byId('buyHint').innerHTML=walletError?enc(walletError):!wallet?'Loading wallet…':
    lockedPack?'Reach Level '+requirement+' for '+selected.name+' packs.':!availability.quantity?'Refills 1 pack per minute online or every 10 minutes away.':count>availability.quantity?'Wait for more stock or choose a smaller pull.':!count||cost>displayedCoins?'You need more coins. '+
     (locked('mine')?'Earn coins in Battle mode.':'<a href="#gacha/mine">Visit the mine</a>'):'';
@@ -992,26 +990,24 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  function drawReveal(){
   const p=packs.find(x=>x.id===run.packId),remaining=run.quantity-packIndex;
   reveal.style.setProperty('--foil',p.color);reveal.style.setProperty('--ink',p.dark);
-  const visible=Math.min(remaining,visiblePackLimit);
-  const category=mostLikelyDifficulty(oddsFor(p,run.luckAtPurchase,{version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase,luckOverride:run.luckOverrideAtPurchase})).category;
   const count=openingHandSize(run,packIndex);
-  const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category,{front:i===0,tearable:i===0})+'</span>').reverse().join('');
-  const theater='<div class="opening-arena"><div class="tear-scene"><button type="button" class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+pile+
+  const theater='<div class="opening-arena"><div class="tear-scene"><button type="button" class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+wrapper(p)+
    '</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>';
   reveal.innerHTML='<div class="opening-theater" data-pack-phase="sealed">'+packAmbience+
    '<div class="reveal-bar"><span>'+gdText('Pack opening')+'</span><div class="reveal-tools">'+speaker()+'</div></div>'+
-   '<div class="opening-title"><h2 id="revealTitle">'+gdText(p.name+' Gacha')+'</h2><p class="run-info">'+gdText('Pack '+(packIndex+1)+' of '+run.quantity+' · '+count+' cards')+'</p></div>'+
+   '<div class="opening-title"><h2 id="revealTitle">'+gdText(p.name+' Pack')+'</h2><p class="run-info">'+gdText('Pack '+(packIndex+1)+' of '+run.quantity+' · '+count+' cards')+'</p></div>'+
    theater+'<div class="reveal-actions">'+revealActions()+'</div></div>';
   reveal.scrollTop=0;
   const target=reveal.querySelector('[data-tear]');
   target.focus({preventScroll:true});
-  releaseTear=bindPackTear(target,{reduced,onStart:()=>{
+  openingModel?.dispose();openingModel=mountPack(target.firstElementChild,p,'sealed',remaining);
+  releaseTear=bindPackTear(target,{reduced,onProgress:(amount,fromRight)=>openingModel?.tear(amount,fromRight),onStart:()=>{
    stage='peeling';sound.play('tear');
    reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
-  },onOpen:()=>dealPack(p,category,count)});
+  },onOpen:()=>{openingModel?.releaseSeal();dealPack(p)}});
  }
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- function dealPack(pack,category,count){
+ function dealPack(pack){
   const active=run,epoch=animationId;
   const current=()=>epoch===animationId&&run===active&&reveal.open;
   later(async ()=>{
@@ -1023,7 +1019,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    arena.innerHTML=packHand(items.map((item,i)=>({
     ...item,rarity:cardRarity(item.row,item.row[10]),html:card(item.row,{index:i,deal:true,bonus:item.bonus,
      fresh:item.fresh,finish:item.finish,serial:item.serial,drawChance:item})
-   })),wrapper(pack,count,category,{front:false}));
+   })),wrapper(pack,'open'));
+   openingModel?.dispose();openingModel=mountPack(arena.querySelector('.mesh-pack'),pack,'open');
    const theater=reveal.querySelector('.opening-theater');theater.dataset.packPhase='dealing';
    const slots=[...arena.querySelectorAll('.pack-card')],pouch=arena.querySelector('.pack-pouch'),hint=arena.querySelector('.pack-hand-hint');
    const animations=new Set();
@@ -1099,7 +1096,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    caption('Drawing cards…');
    const move=track(moveOpenWrapper(pouch,origin,reduceMotion));
    if(move)move.finished.then(()=>extract(0),()=>{});else extract(0);
-  },reduced()?0:320);
+  },reduced()?0:445);
  }
  async function progress(skip){
   if(!run||['saving','finale','summary'].includes(stage)||(!skip&&stage!=='shown'))return;

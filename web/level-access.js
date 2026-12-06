@@ -1,3 +1,4 @@
+import {coinPackNames,coinPackPoster} from './coin-pack-tiers.js';
 import {dropAccessName,dropUnlocks} from './drop-access.js';
 import {rarityGroupLabel} from './card-rarity.js';
 
@@ -20,14 +21,13 @@ export const features={
  demonPro:{level:7,name:'Pro Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Spend five Demon Keys per draw for higher premium rarity odds.'}
 };
 export const packLevels={common:features.shop.level,uncommon:features.shop.level,rare:features.shop.level,'super-rare':5,epic:8,legendary:14,mythic:20,godly:30};
-const packTitles={'super-rare':'Super Rare',epic:'Epic',legendary:'Legendary',mythic:'Mythic',godly:'Godly'};
 const milestones=[
  ...dropUnlocks.map(access=>({
   level:access.level,name:dropAccessName(access),href:'#gacha',difficulty:access.name,detail:access.fullList?'Eligible in Demon banners and Godly packs.':access.level===12?'Divine at #4–29 and Apex at #1–3 on the Extreme Demon list.':access.rankFloor?rarityGroupLabel(access.rarity,access.name)+'.':'Available in eligible pack and banner draws.'
  })),
  ...Object.values(features),
- ...Object.entries(packTitles).map(([id,name])=>({
-  level:packLevels[id],name:name+' pack',href:'#gacha/'+id,art:'/assets/packs/'+id+'.png',detail:'Available in the Pack shop.'
+ ...Object.entries(coinPackNames).filter(([id])=>packLevels[id]>features.shop.level).map(([id,name])=>({
+  level:packLevels[id],name:name+' pack',href:'#gacha/'+id,art:coinPackPoster(id),detail:'Available in the Pack shop.'
  }))
 ].sort((a,b)=>a.level-b.level);
 export const featureLevel=id=>Object.hasOwn(features,id)?features[id].level:0;

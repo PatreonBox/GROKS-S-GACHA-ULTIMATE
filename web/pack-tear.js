@@ -1,10 +1,11 @@
 // A single cut runs across the crimp. Both a tap and a drag finish the same seal.
-export function bindPackTear(button,{reduced,onStart,onOpen}){
+export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
  const events=new AbortController(),options={signal:events.signal};
  let pointer=null,frame=0,amount=0,startX=0,distance=1,dragged=false,opening=false;
  function show(value){
   amount=value;
   button.style.setProperty('--tear',String(value));
+  onProgress?.(value,button.classList.contains('rip-from-right'));
  }
  function animate(to,duration,done){
   cancelAnimationFrame(frame);

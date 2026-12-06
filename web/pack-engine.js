@@ -1,3 +1,4 @@
+import {coinPackNames} from './coin-pack-tiers.js';
 export {applyFeeding} from './card-feeding.js';
 import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,gemBalance,rankOddsVersion} from './card-economy.js';
 import {cardRarity,rarityGroupLabel} from './card-rarity.js';
@@ -17,23 +18,23 @@ export {difficulties} from './drop-access.js';
 export const cardCategories=[...difficulties,impossibleCategory];
 // Percentages follow the same Auto-to-Extreme order as difficulties.
 export const packs=[
- {id:'common',name:'Common',price:50,color:'#82eddf',dark:'#144c58',
+ {id:'common',price:50,color:'#82eddf',dark:'#144c58',
   base:[59,23,12,4.75,1,.23,.018,.002,0,0,0]},
- {id:'uncommon',name:'Uncommon',price:350,color:'#adf06a',dark:'#365730',
+ {id:'uncommon',price:350,color:'#adf06a',dark:'#365730',
   base:[8,25,43,16,5.5,2.35,.14,.01,0,0,0]},
- {id:'rare',name:'Rare',price:4000,color:'#65baff',dark:'#1c477e',
+ {id:'rare',price:4000,color:'#65baff',dark:'#1c477e',
   base:[.5,3,15.5,49,25,6.5,.48,.02,0,0,0]},
- {id:'super-rare',name:'Super Rare',price:50000,color:'#ef97ff',dark:'#603278',
+ {id:'super-rare',price:50000,color:'#ef97ff',dark:'#603278',
   base:[0,0,1,8,25,64,1.98,.02,0,0,0]},
- {id:'epic',name:'Epic',price:300000,color:'#ffcb65',dark:'#805124',
+ {id:'epic',price:300000,color:'#ffcb65',dark:'#805124',
   base:[0,0,0,0,2,24,67,6.95,.05,0,0]},
- {id:'legendary',name:'Legendary',price:1500000,color:'#b3ecff',dark:'#504389',
+ {id:'legendary',price:1500000,color:'#cbabff',dark:'#53457a',
   base:[0,0,0,0,0,1,22,69,7.98,.02,0]},
- {id:'mythic',name:'Mythic',price:30000000,color:'#ff97bc',dark:'#842954',
+ {id:'mythic',price:30000000,color:'#efac7e',dark:'#7a4226',
   base:[0,0,0,0,0,0,1,20,69,9.9,.1]},
- {id:'godly',name:'Godly',price:450000000,color:'#ffedaa',dark:'#8a652e',
+ {id:'godly',price:450000000,color:'#ffedaa',dark:'#8a652e',
   base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
-];
+].map(pack=>({...pack,name:coinPackNames[pack.id]}));
 
 export const packOddsVersion=10;
 export const coinPackCards=4;

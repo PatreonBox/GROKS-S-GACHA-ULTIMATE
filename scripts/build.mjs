@@ -20,7 +20,7 @@ if(process.argv.includes('--refresh-aredl')){
  }catch(error){console.warn('Using the bundled AREDL rankings:',error.message)}
 }
 await prepareDiscoveryIndex(source);
-const types={'.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.svg':'image/svg+xml'};
+const types={'.glb':'model/gltf-binary','.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.svg':'image/svg+xml'};
 const assets={};
 function encodeNumbers(values,increasing=false){
  let last=0;
