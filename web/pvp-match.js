@@ -25,13 +25,13 @@ function rankUpSeen(){
 function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
  const enemy=side==='enemies',down=unit.hp===0,tint=frameTint(unit.difficulty);
  const tag=enemy?'button':'div';
- const state=down?'KNOCKED OUT':active?(enemy?'RIVAL TURN':'YOUR TURN'):'';
+ const state=down?'KNOCKED OUT':active?(enemy?'RIVAL TURN':'YOUR TURN'):selected&&!enemy?'UP NEXT':'';
  const flags=[unit.shield?'Shield '+stat(unit.shield):'',unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
  const style='--unit:'+tint+';--hp:'+(100*unit.hp/unit.maxHp)+'%';
  const target=enemy?'data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
  return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
   '<div class="arena-card-body card-stock"'+(down?' data-fallen':'')+'>'+cardChassis(unit)+
-  playableCard(unit,coverSource,{tag,live:true,eager:true,classes:'fighter full-card'+(selected?' targeted':'')+(active?' acting':'')+(down?' down':''),
+  playableCard(unit,coverSource,{tag,live:true,eager:true,classes:'fighter full-card'+(selected?(enemy?' targeted':' pvp-selected-ally'):'')+(active?' acting':'')+(down?' down':''),
    attrs:'data-unit="'+side+'-'+index+'" style="'+style+'" '+target,
    after:'<span class="fighter-state">'+(flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
     (state?'<b class="combat-badge">'+state+'</b>':'')+'</span>'})+'</div></div>';
@@ -92,10 +92,12 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   playing?'Resolving '+(playing.side===seat?'your move':'rival move'):viewerTurnLabel(match);
  const status=reconnecting?'Moves pause while the game reconnects.':pending==='move'?'Waiting for the server to confirm.':
   playing?'The move is playing out.':turn===seat?'Choose an attack, signature or guard.':'Waiting for '+away.alias+' to choose a move.';
+ const selectedAlly=playing?.side===seat?playing.from:home.cursor;
  const viewerTurn=turn===seat,side=(team,enemy)=>'<div class="battle-side"><h3><span>'+(enemy?'Opposing squad':'Your squad')+'</span>'+
   '<small title="'+enc(team.alias)+'">'+enc(team.alias)+' · '+compactStat(team.elo)+' Elo</small></h3>'+
   '<div class="formation">'+team.cards.map((unit,index)=>unitTile(unit,index,enemy?'enemies':'allies',{
-   selected:enemy&&!finished&&index===target,active:!finished&&(stageTurn===seat)!==enemy&&index===(playing?.from??team.cursor),
+   selected:!finished&&unit.hp>0&&index===(enemy?target:selectedAlly),
+   active:!finished&&(stageTurn===seat)!==enemy&&index===(playing?.from??team.cursor),
    enabled:!finished&&!busy,enc,coverSource
   })).join('')+'</div></div>';
  const buttonBusy=pending==='dismiss';

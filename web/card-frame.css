@@ -302,8 +302,10 @@ img.game-card-stat-icon.sword {
  border-radius:max(0px,calc(var(--stock-corner,var(--game-card-corner)) - var(--printed-rim)));box-shadow:none;
 }
 .gd-card-back-artwork{position:absolute;inset:max(0px,calc(3.4% - var(--printed-rim)))}
-.gd-card-back-print:has(>gd-demon-print){background:color-mix(in srgb,var(--rarity-shadow,#28344b) 24%,#111724)}
-gd-demon-print{display:block;position:absolute;inset:0;container-type:size;overflow:hidden;opacity:.7}
+.gd-card-back-print:has(>gd-demon-print){background-color:color-mix(in srgb,var(--rarity-shadow,#28344b) 24%,#111724)}
+.gd-card-back-mark>.gd-card-back-print{background-image:var(--galaxy-paper,var(--print-paper));background-blend-mode:var(--back-blend,soft-light)}
+gd-demon-print{display:block;position:absolute;inset:0;container-type:size;overflow:hidden;opacity:.7;mix-blend-mode:var(--demon-ink-blend,normal)}
+gd-demon-print[data-extreme][data-discovery]{opacity:.01}
 .gd-card-back-mark gd-demon-print img{
  left:50%;top:50%;width:100cqh;height:100cqw;max-width:none;max-height:none;object-fit:cover;
  transform:translate(-50%,-50%) rotate(-90deg);visibility:hidden;
@@ -639,7 +641,8 @@ body:has(#arcade:not([hidden]) .result-sheet) > :is(header,.save-status,footer),
  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;height:auto;
  min-height:0;aspect-ratio:8/11;gap:0;padding:clamp(3px,.45vw,6px);text-align:left;
 }
-:is(.roster-list,.pvp-squad-list) .collectible-card[aria-pressed=true]{outline:2px solid #94f4c2;outline-offset:-1px}
+:is(.roster-list,.pvp-squad-list) .collectible-card[aria-pressed=true]{outline:3px solid #75f6dd;outline-offset:1px}
+:is(.roster-list,.pvp-squad-list) .collectible-card[aria-pressed=true]:focus-visible{outline-style:double;outline-width:5px}
 .trade-card.trade-listing{padding:0;overflow:hidden}
 .trade-listing>.collectible-card{margin:0}
 .game-card .collectible-footer .fighter-numbers{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:2px}

@@ -168,3 +168,14 @@ button img[src$="/close.webp"]{width:1.55em;height:auto;object-fit:contain}
 .game-card-art,.scene-shot,.arena-world,.chest-reveal canvas,.chest-fallback-box,.banner-chest,.rare-stage,.army-field canvas{
  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 }
+
+dialog.unsaved-changes{
+ width:min(23rem,calc(100vw - 2rem));height:auto;max-height:85dvh;padding:1.2rem;color:#f5f7ff;
+ border:2px solid #7099be;border-radius:12px;background:linear-gradient(145deg,#213650,#131c2d 75%);
+ box-shadow:0 12px 50px #040911a8;
+}
+.unsaved-changes::backdrop{background:#050b16ad}
+.unsaved-changes h2{margin:0;font-size:1.5rem}
+.unsaved-changes p{margin:.65rem 0 1rem;color:#d7e2f3}
+.unsaved-changes footer{display:flex;gap:.5rem;justify-content:flex-end}
+.unsaved-changes button{min-height:42px;min-width:5.4rem}

@@ -1,3 +1,4 @@
+import {guardEditorClose} from './unsaved-changes.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
@@ -233,8 +234,10 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   });
   dialog.querySelector('[data-reset-colors]').onclick=()=>{fill(defaultCubeColors(cube));message('')};
   const close=dialog.querySelector('[data-close-colors]');
-  close.onclick=()=>dialog.close();
-  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()});
+  close.onclick=guardEditorClose(dialog,()=>{
+   const colors=draftColors();
+   return {subject:'cube colors',dirty:!colors||changed(colors),busy:saving,save:()=>form.requestSubmit()};
+  });
   dialog.addEventListener('close',()=>{
    cancelAnimationFrame(previewFrame);dialog.remove();editor=undefined;
    if(shown)(trigger.isConnected?trigger:root.querySelector('[data-customize="'+id+'"]'))?.focus({preventScroll:true});

@@ -1,3 +1,4 @@
+import {guardEditorClose} from './unsaved-changes.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cardCategories} from './pack-engine.js';
@@ -6,7 +7,7 @@ import {gameCommand,tradeCommand,tradeRead} from './game-client.js';
 import {ico} from './icons.js';
 import {features} from './level-access.js';
 import {lockedPage} from './level-lock.js';
-import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeCardLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
+import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeCardLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
 import {escapeTrade as esc,tradeCardHTML,tradeNumber,tradePoints} from './trade-card-view.js';
 
 const tabs=[
@@ -62,7 +63,7 @@ function createRoom(room,cover,syncWallet,tradeId){
  let filterTimer=0;
  const current=request=>isOpen&&request===readVersion;
  const modalCurrent=request=>isOpen&&dialog.open&&request===modalVersion;
- const drawCards=(cards,controls=()=>'',moves=true,marketView=false)=>'<div class="trade-card-grid">'+cards.map(card=>tradeCardHTML(card,cover,controls(card),moves,marketView)).join('')+'</div>';
+ const drawCards=(cards,controls=()=>'',moves=true,marketView=false,recipient='')=>'<div class="trade-card-grid">'+cards.map(card=>tradeCardHTML(card,cover,controls(card),moves,marketView,recipient)).join('')+'</div>';
  const nav=()=>{
   for(const button of room.querySelectorAll('[data-trade-tab]'))button.setAttribute('aria-pressed',String(button.dataset.tradeTab===section));
  };
@@ -122,14 +123,14 @@ function createRoom(room,cover,syncWallet,tradeId){
   if(!draft||!content.querySelector('[data-propose]'))return;
   const [give,get]=directions.map(side=>tradeBundleTotal([...draft[side].values()]));
   for(const [i,side] of directions.entries()){
-   const panel=content.querySelector('[data-trade-side="'+side+'"]'),cards=[...draft[side].values()],count=total(cards);
+   const panel=content.querySelector('[data-trade-side="'+side+'"]'),cards=tradeDiscoveries([...draft[side].values()]),count=total(cards);
    panel.querySelector('[data-side-count]').textContent=count+' / '+tradeCardLimit+' cards';
    panel.querySelector('[data-side-value]').textContent=tradePoints(i===0?give:get);
    panel.querySelector('[data-draft-cards]').innerHTML=cards.length?drawCards(cards,card=>{
     const key=tradeKey(card);
     return '<div class="trade-adjust"><button type="button" data-card-amount="-1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Remove one '+esc(card.title)+'">−</button><b>'+card.count+'</b>'+
      '<button type="button" data-card-amount="1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Add one '+esc(card.title)+'" '+(card.count>=card.owned||count>=tradeCardLimit?'disabled':'')+'>+</button></div>';
-   },false):textStatus(side==='give'?'Choose the cards you’ll offer.':'Choose the cards you want in return.');
+   },false,false,side==='give'?partner.player.name:'you'):textStatus(side==='give'?'Choose the cards you’ll offer.':'Choose the cards you want in return.');
   }
   const hasBoth=draft.give.size>0&&draft.get.size>0,balance=tradeBalance(give,get);
   const label=content.querySelector('[data-trade-balance]');
@@ -182,13 +183,16 @@ function createRoom(room,cover,syncWallet,tradeId){
  function paintPicker(cards){
   const {side,page,more}=dialogState,selected=draft[side],count=total([...selected.values()]);
   body.querySelector('[data-picked-count]').textContent=count+' / '+tradeCardLimit+' selected';
-  body.querySelector('[data-picker-results]').innerHTML=(cards.length?drawCards(cards,card=>{
+  const lines=tradeDiscoveries([...selected.values()]),included=new Map(lines.map(card=>[tradeKey(card),card]));
+  const selectedIds=new Set(lines.map(card=>card.id));
+  const preview=cards.map(card=>included.get(tradeKey(card))||{...card,newCopies:Number(!card.recipientKnown&&!selectedIds.has(card.id))});
+  body.querySelector('[data-picker-results]').innerHTML=(cards.length?drawCards(preview,card=>{
    const key=tradeKey(card),chosen=selected.get(key)?.count||0;
    const other=side==='give'?'get':'give',overlap=draft[other].has(key);
    const disabled=Boolean(card.locked||overlap||chosen>=card.owned||count>=tradeCardLimit);
    return '<button type="button" class="outline trade-card-add" data-pick-card="'+key+'" aria-label="Add '+esc(card.title)+' '+finishLabels[card.finish]+'" '+(disabled?'disabled':'')+'>'+
     (overlap?'On the other side':chosen?chosen+' selected'+(disabled?'':' · Add one'):'Add card')+'</button>';
-  }):textStatus('No matching cards in this collection.'))+pagination(page,more);
+  },true,false,side==='give'?partner.player.name:'you'):textStatus('No matching cards in this collection.'))+pagination(page,more);
  }
  async function loadPicker(request=++modalVersion){
   const state=dialogState;
@@ -224,9 +228,9 @@ function createRoom(room,cover,syncWallet,tradeId){
    if(focused)output.querySelector('[data-trade-open="'+focused+'"]')?.focus({preventScroll:true});
   }catch(error){if(current(request)&&!quiet)output.innerHTML=textStatus(error.message);}
  }
- function receiptSide(label,cards){
+ function receiptSide(label,cards,recipient){
   return '<section class="trade-panel trade-receipt-side"><div class="trade-side-heading"><div><h3>'+label+' <span>('+total(cards)+')</span></h3><small>Trade value '+tradePoints(tradeBundleTotal(cards))+'</small></div></div>'+
-   drawCards(cards)+'</section>';
+   drawCards(cards,undefined,true,false,recipient)+'</section>';
  }
  function drawTrade(trade){
   dialogState={type:'detail',trade};
@@ -239,7 +243,7 @@ function createRoom(room,cover,syncWallet,tradeId){
   const outsideLimit=Number.isFinite(balance.gap)&&!balance.allowed;
   body.innerHTML='<div class="trade-receipt-banner" data-state="'+status+'"><span>'+ico(done?'check':'exchange')+'</span><div><strong>'+message+'</strong><small>'+meta+'</small></div></div>'+
    '<div class="trade-receipt-reference">'+avatar(player)+'<div><b>'+esc(player.name)+'</b>'+playerHandle(player)+'</div><span>#'+trade.id.slice(0,8).toUpperCase()+'</span></div>'+
-   '<div class="trade-columns">'+receiptSide(labels[0],trade.give)+receiptSide(labels[1],trade.get)+'</div>'+
+   '<div class="trade-columns">'+receiptSide(labels[0],trade.give,player.name)+receiptSide(labels[1],trade.get,'you')+'</div>'+
    (status==='pending'?(outsideLimit?'<p class="trade-balance trade-receipt-balance" data-balanced="false">This offer is outside the '+tradeMaxGap+'% value limit.</p>':'')+
     '<div class="trade-dialog-foot"><p class="trade-action-status" data-resolve-status role="status"></p>'+(direction==='incoming'?'<button type="button" class="outline" data-resolve="decline">Decline</button>'+
     '<button type="button" class="primary" data-resolve="accept" '+(settings.enabled&&!outsideLimit?'':'disabled')+'>Accept trade</button>':'<button type="button" class="outline" data-resolve="cancel">Cancel offer</button>')+'</div>':'');
@@ -302,26 +306,37 @@ function createRoom(room,cover,syncWallet,tradeId){
  }
  function openSettings(){
   openDialog('Trade settings');
-  dialogState={type:'settings'};
+  dialogState={type:'settings',initial:{...settings}};
   body.innerHTML='<form class="trade-settings" data-save-trade-settings><label class="profile-privacy"><span><b>Allow trades</b><small>Let players find you, browse your cards, and send offers.</small></span><input type="checkbox" name="enabled" '+(settings.enabled?'checked':'')+'></label>'+
    '<label class="trade-minimum">Minimum difficulty you receive<select name="minimum">'+difficultyOptions('setting',hasSecrets||settings.minimum===cardCategories.length-1)+'</select></label>'+
    '<div class="trade-dialog-foot"><p class="trade-action-status" data-settings-status role="status"></p><button class="primary" type="submit">Save settings</button></div></form>';
   body.querySelector('select').value=String(settings.minimum);
  }
- async function saveSettings(form){
+ const requestClose=guardEditorClose(dialog,()=>{
+  const form=body.querySelector('[data-save-trade-settings]');
+  if(!form)return null;
+  const initial=dialogState.initial;
+  const dirty=form.elements.enabled.checked!==initial.enabled||Number(form.elements.minimum.value)!==initial.minimum;
+  return {subject:'trade settings',dirty,busy,save:()=>saveSettings(form,true)};
+ });
+ async function saveSettings(form,closeAfterSave=false){
   if(busy)return;
   const request=modalVersion,enabled=form.elements.enabled.checked,minimum=Number(form.elements.minimum.value);
   const status=form.querySelector('[data-settings-status]');
-  busy=true;form.querySelector('button[type="submit"]').disabled=true;
+  busy=true;
+  for(const control of form.elements)control.disabled=true;
   try{
    const {wallet}=await gameCommand('trade.settings',{enabled,minimum},'trade');
    settingsVersion++;
    settings=tradePreferences(wallet);
-   if(modalCurrent(request))status.textContent='Settings saved.';
+   if(modalCurrent(request)){
+    if(closeAfterSave)dialog.close();
+    else{dialogState.initial={...settings};status.textContent='Settings saved.';}
+   }
    if(isOpen&&section==='find'){found=null;partner=null;draft=null;drawFind();}
    refresh();
   }catch(error){if(modalCurrent(request))status.textContent=error.message;}
-  finally{busy=false;form.querySelector('button[type="submit"]').disabled=false;}
+  finally{busy=false;for(const control of form.elements)control.disabled=false;}
  }
  function activate(view){
   clearTimeout(filterTimer);readVersion++;section=view;viewPage=0;nextExpiry=Infinity;partner=null;draft=null;nav();
@@ -356,7 +371,16 @@ function createRoom(room,cover,syncWallet,tradeId){
    const latest=await tradeRead('overview');
    if(!isOpen)return;
    const old=settings;
-   if(saved===settingsVersion)settings=latest.settings;
+   if(saved===settingsVersion){
+    const form=body.querySelector('[data-save-trade-settings]');
+    const initial=dialogState?.initial;
+    if(form&&initial&&!busy&&form.elements.enabled.checked===initial.enabled&&Number(form.elements.minimum.value)===initial.minimum){
+     form.elements.enabled.checked=latest.settings.enabled;
+     form.elements.minimum.value=String(latest.settings.minimum);
+     dialogState.initial={...latest.settings};
+    }
+    settings=latest.settings;
+   }
    setSecretAccess(latest.hasSecrets);
    if(old.enabled!==settings.enabled&&section==='find'){
     if(dialogState?.type==='picker')dialog.close();
@@ -406,7 +430,7 @@ function createRoom(room,cover,syncWallet,tradeId){
  room.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  if(button.hasAttribute('data-close-trade')){dialog.close();return;}
+  if(button.hasAttribute('data-close-trade')){requestClose();return;}
   if(button.hasAttribute('data-trade-settings')){openSettings();return;}
   if(button.dataset.tradeTab){activate(button.dataset.tradeTab);return;}
   if(button.dataset.tradePlayer){choosePlayer(button.dataset.tradePlayer);return;}

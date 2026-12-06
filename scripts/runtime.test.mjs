@@ -1799,6 +1799,44 @@ test('Trading matches usernames, honors receive floors, and exchanges exact fini
  assert.equal((await f.read(a,'outgoing')).trades.length,0);
 });
 
+test('Trade discoveries follow each recipient, aggregate finishes and freeze at acceptance',async t=>{
+ const f=tradeFixture(t),sender=f.player('cedar'),recipient=f.player('maple');
+ const [offer,want]=await tradePool('Easy');
+ f.card(sender,offer,3,1);f.card(recipient,want,5);
+ const args={player:recipient.id,offered:[tradeLine(offer,'standard',2),tradeLine(offer,'holo')],requested:[tradeLine(want,'standard',5)]};
+ const {trade}=await f.send(sender,'propose',args);
+ assert.deepEqual(trade.give.map(card=>card.newCopies),[1,0]);
+ assert.equal(trade.get[0].newCopies,1);
+ const picker=await f.read(sender,'collection',{id:recipient.id,side:'get',q:String(want[0])});
+ assert.equal(picker.cards[0].recipientKnown,false);
+ // Discovered and spent during the open offer. A zero-copy index entry still counts.
+ f.card(sender,want,0);
+ const incoming=(await f.read(recipient,'detail',{id:trade.id})).trade;
+ assert.deepEqual(incoming.get.map(card=>card.newCopies),[1,0]);
+ assert.equal(incoming.give[0].newCopies,0);
+ const {trade:receipt}=await f.send(recipient,'accept',{id:trade.id});
+ assert.deepEqual(receipt.get.map(card=>[card.newCopies,card.count-card.newCopies]),[[1,1],[0,1]]);
+ assert.equal(receipt.give[0].newCopies,0);
+ const history=(await f.read(sender,'detail',{id:trade.id})).trade;
+ assert.deepEqual(history.give,receipt.get);
+ assert.deepEqual(history.get,receipt.give);
+ assert.equal((await f.send(recipient,'accept',{id:trade.id})).trade.get[0].newCopies,1);
+});
+
+test('Older receipts use dated evidence for duplicate labels and keep unknown discoveries unmarked',async t=>{
+ const f=tradeFixture(t),a=f.player('fern'),b=f.player('oak');
+ const [left,right]=await tradePool('Easy');f.card(a,left,1);f.card(b,right,1);
+ const {trade}=await f.send(a,'propose',{player:b.id,offered:[tradeLine(left)],requested:[tradeLine(right)]});
+ const receipt=(await f.send(b,'accept',{id:trade.id})).trade;
+ f.sqlite.prepare("UPDATE game_trades SET offered=json_remove(offered,'$[0].newCopies'),requested=json_remove(requested,'$[0].newCopies') WHERE trade_id=?").run(trade.id);
+ const opening=f.sqlite.prepare("INSERT INTO game_gacha_history(player_id,opening_id,opened_at,source,opening) VALUES(?,?,?,'packs',?)");
+ opening.run(b.id,crypto.randomUUID(),receipt.resolvedAt-1,JSON.stringify({rows:[left]}));
+ opening.run(a.id,crypto.randomUUID(),receipt.resolvedAt+1,JSON.stringify({rows:[right]}));
+ const {trade:old}=await f.read(a,'detail',{id:trade.id});
+ assert.equal(old.give[0].newCopies,0);
+ assert.equal(old.get[0].newCopies,undefined);
+});
+
 test('Trade values block lopsided requests and recheck saved offers before any transfer',async t=>{
  const f=tradeFixture(t),a=f.player('balance_a'),b=f.player('balance_b');
  const [give,get]=await tradePool('Easy'),[rare]=await tradePool('Extreme Demon');

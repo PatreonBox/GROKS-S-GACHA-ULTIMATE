@@ -1,3 +1,4 @@
+import {guardEditorClose} from './unsaved-changes.js';
 import {arenaRequest,arenaRankDistribution} from './game-client.js';
 import {arenaRanks,arenaRank,eloCap,trophyIcon} from './pvp-ranks.js';
 import {cardCategories,readCollection,strongestMergeFirst} from './pack-engine.js';
@@ -13,8 +14,9 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
  dialog.className='pvp-lobby-dialog';
  dialog.setAttribute('aria-labelledby','pvpDialogTitle');
  document.body.append(dialog);
- let generation=0;
+ let generation=0,editorState;
  function show(title,html){
+  editorState=null;
   const request=++generation;
   dialog.innerHTML='<header><h2 id="pvpDialogTitle">'+title+'</h2><button type="button" class="iconbtn" data-pvp-close aria-label="Close '+title+'">'+ico('x')+'</button></header>'+html;
   if(!dialog.open)dialog.showModal();
@@ -22,10 +24,11 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
   return ()=>dialog.open&&generation===request;
  }
  function close(){
-  generation++;
+  generation++;editorState=null;
   if(dialog.open)dialog.close();
  }
- dialog.addEventListener('click',event=>{if(event.target.closest('[data-pvp-close]'))close();});
+ const requestClose=guardEditorClose(dialog,()=>editorState?.(),close);
+ dialog.addEventListener('click',event=>{if(event.target.closest('[data-pvp-close]'))requestClose();});
 
  async function openRanks(stats){
   const currentRank=arenaRank(stats.elo),champion=arenaRanks.at(-1);
@@ -75,6 +78,8 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
   const training=getTraining?.()||{};
   for(const difficulty of cardCategories)if(difficulties.has(difficulty))difficultyFilter.add(new Option(difficulty,difficulty));
   draft=draft.filter(id=>byId.has(id));
+  const initial=draft.join(',');
+  editorState=()=>({subject:'PvP squad',dirty:draft.join(',')!==initial,busy:saving,save:saveSquad});
   function draw(restoreFocus){
    const text=query.value.trim().toLowerCase();
    const matches=collection.filter(({row})=>(!difficultyFilter.value||row[6]===difficultyFilter.value)&&
@@ -131,7 +136,8 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
   };
   const panel=dialog.querySelector('.pvp-squad-selected');
   panel.addEventListener('click',controls);list.addEventListener('click',controls);
-  save.addEventListener('click',async()=>{
+  async function saveSquad(){
+   if(saving||!current())return;
    saving=true;save.disabled=true;status.textContent='Saving squad…';
    try{
     const next=await arenaRequest({action:'squad',ids:draft});
@@ -139,7 +145,8 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
    }catch(error){
     if(current()){status.textContent=error.message;save.disabled=false;saving=false;}
    }
-  });
+  }
+  save.addEventListener('click',saveSquad);
  }
  return {openRanks,openSquad,close};
 }

@@ -70,7 +70,7 @@ function sceneMarkup(config,step,total,bulkCount,hasOpenAll,trapdoor){
   '<div class="chest-live" aria-live="polite" role="status"></div>';
 }
 
-function cardMarkup({html,id,difficulty,rarity},i,up){
+function cardMarkup({html,id,difficulty,rarity,fresh},i,up){
  const rank=rarityOrder.indexOf(rarity?.id);
  const pulse=rank>=4&&(difficulty==='Extreme Demon'||difficulty==='Impossible');
  const accent=pulse?' data-rare-pulse style="--pulse-color:'+cardRarities[rank].color+';--pulse-glow:'+
@@ -78,7 +78,7 @@ function cardMarkup({html,id,difficulty,rarity},i,up){
  return (
    '<div class="chest-card"'+(up?' data-flipped':'')+accent+'><div class="chest-card-shell card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
    '<button class="chest-card-back gd-card-back" type="button" disabled aria-label="Flip card '+(i+1)+'" data-chest-card="'+i+'">'+
-   cardBackMark({id,difficulty},rarity)+'</button>'+
+   cardBackMark({id,difficulty},rarity,{fresh})+'</button>'+
    '<div class="chest-card-front"'+(up?'':' inert aria-hidden="true"')+'>'+html+'</div></div></div>');
 }
 

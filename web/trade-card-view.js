@@ -15,11 +15,18 @@ export function tradeDemand(count){
  return category+' · '+count+(count===1?' player':' players');
 }
 
-export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=false){
+export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=false,recipient=''){
  const {finish,role,market,count,owned,locked}=card;
- const flags=count?'<span class="card-action-tag">×'+count+'</span>':'';
+ const marked=Boolean(recipient)&&Number.isInteger(card.newCopies);
+ const duplicates=(count||1)-(card.newCopies||0);
+ const status=marked?'<p class="trade-discovery" data-new="'+Boolean(card.newCopies)+'">'+
+  (card.newCopies?'New for '+escapeTrade(recipient)+(duplicates?' · '+duplicates+' duplicate'+(duplicates===1?'':'s'):''):
+   (duplicates>1?duplicates+' duplicates':'Duplicate')+' for '+escapeTrade(recipient))+'</p>':
+  recipient?'<p class="trade-discovery">Collection status unrecorded</p>':'';
+ const flags=(count?'<span class="card-action-tag">×'+count+'</span>':'')+
+  (marked&&card.newCopies?'<img class="trade-new-sticker" src="/assets/ui/new-sticker.webp" alt="">':'');
  return '<article class="trade-card trade-listing">'+playableCard(card,cover,{flags})+
-  '<div class="trade-card-main"><small class="trade-card-role">'+escapeTrade(role)+(owned?' · '+number.format(owned)+' owned':'')+'</small><dl>'+
+  '<div class="trade-card-main">'+status+'<small class="trade-card-role">'+escapeTrade(role)+(owned?' · '+number.format(owned)+' owned':'')+'</small><dl>'+
   '<div><dt>'+(marketView?'Market value':'Trade value')+'</dt><dd>'+(marketView?tradeValue(market?.value):tradePoints(tradeUnits(card)))+'</dd></div><div><dt>Demand</dt><dd>'+tradeDemand(market?.demand)+'</dd></div></dl>'+
   (locked?'<p class="trade-card-lock">'+escapeTrade(locked)+'</p>':'')+
   (showMoves?'<details class="trade-moves"><summary>Moves</summary><small>Basic attack</small><b>'+escapeTrade(card.basic)+'</b>'+

@@ -135,3 +135,10 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
  .pvp-live .live-field .battle-side h3 { margin-bottom:3px }
  .pvp-live .live-field .fighter-data strong { font-size:11px }
 }
+
+.pvp-match-view .arena-card-body .fighter:is(.pvp-selected-ally,.targeted):not(.down){
+ --selection-ink:#75f6dd;outline:clamp(2px,.26vw,4px) solid var(--selection-ink);outline-offset:2px;
+ box-shadow:0 0 0 2px #101d2d,0 0 .65rem color-mix(in srgb,var(--selection-ink) 42%,transparent);
+}
+.pvp-match-view .arena-card-body .fighter.targeted:not(.down){--selection-ink:#ffad79}
+.pvp-match-view .fighter.acting[data-unit^="enemies-"]:not(.targeted){outline-color:#e6ae92;outline-style:dashed}

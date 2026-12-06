@@ -2,7 +2,7 @@ import {playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {cardCategories,normalizeWallet} from '../web/pack-engine.js';
 import {impossibleCategory,impossibleCover,impossibleTier} from '../web/impossible-cards.js';
 import {finishLabels} from '../web/card-finishes.js';
-import {tradeBalance,tradeBundleTotal,tradeKey,tradeLevel,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm,validTradeMinimum} from '../web/trade-rules.js';
+import {tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeKey,tradeLevel,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm,validTradeMinimum} from '../web/trade-rules.js';
 import {isUuid,one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
@@ -49,10 +49,46 @@ function tradeSummary(row,viewer,now){
   expiresAt:row.expires_at,resolvedAt:row.resolved_at??(row.expires_at<=now?row.expires_at:null)};
 }
 
+async function knownTradeLevels(db,recipient,cards){
+ if(!cards.length)return new Set();
+ const ids=[...new Set(cards.map(card=>card.id))];
+ const {results}=await db.prepare(`SELECT level_id FROM game_cards
+  WHERE player_id=? AND level_id IN (SELECT value FROM json_each(?))`).bind(recipient,payload(ids)).all();
+ return new Set(results.map(row=>row.level_id));
+}
+
+// Old receipts have no discovery snapshot. Earlier openings and outgoing cards can prove a duplicate.
+async function legacyTradeDiscoveries(db,recipient,incoming,outgoing,at){
+ const known=new Set(outgoing.map(card=>card.id));
+ const unknown=incoming.filter(card=>card.newCopies===undefined&&!known.has(card.id)).map(card=>card.id);
+ if(unknown.length){
+  // Bound the amount of opening JSON read when someone browses old receipts.
+  const {results}=await db.prepare(`WITH earlier AS (
+   SELECT opening FROM game_gacha_history WHERE player_id=? AND opened_at>0 AND opened_at<?
+   ORDER BY opened_at DESC,opening_id DESC LIMIT 32
+  ) SELECT DISTINCT json_extract(r.value,'$[0]') AS level_id FROM earlier,json_each(earlier.opening,'$.rows') r
+   WHERE json_extract(r.value,'$[0]') IN (SELECT value FROM json_each(?))`).bind(recipient,at,payload(unknown)).all();
+  for(const row of results)known.add(row.level_id);
+ }
+ return incoming.map(card=>{
+  const duplicate=known.has(card.id);
+  known.add(card.id);
+  return duplicate&&card.newCopies===undefined?{...card,newCopies:0}:card;
+ });
+}
+
 async function describeTrade(db,trade,viewer,now){
  const summary=tradeSummary(trade,viewer,now),outgoing=summary.direction==='outgoing';
  const other=await findPlayer(db,outgoing?trade.recipient_id:trade.sender_id);
- const offered=JSON.parse(trade.offered),requested=JSON.parse(trade.requested);
+ let offered=JSON.parse(trade.offered),requested=JSON.parse(trade.requested);
+ if(summary.status==='pending'){
+  const [recipientLevels,senderLevels]=await Promise.all([knownTradeLevels(db,trade.recipient_id,offered),knownTradeLevels(db,trade.sender_id,requested)]);
+  offered=tradeDiscoveries(offered,card=>recipientLevels.has(card.id));
+  requested=tradeDiscoveries(requested,card=>senderLevels.has(card.id));
+ }else if(summary.status==='completed'&&[...offered,...requested].some(card=>card.newCopies===undefined)){
+  [offered,requested]=await Promise.all([legacyTradeDiscoveries(db,trade.recipient_id,offered,requested,trade.resolved_at),
+   legacyTradeDiscoveries(db,trade.sender_id,requested,offered,trade.resolved_at)]);
+ }
  return {...summary,player:directoryPlayer(other),give:outgoing?offered:requested,get:outgoing?requested:offered};
 }
 
@@ -118,8 +154,9 @@ async function proposal(db,viewer,args,requestId,context){
   const [left,right]=await Promise.all([inventory(db,sender.player_id),inventory(db,recipient.player_id)]);
   const known=new Set(left.filter(card=>card.copies>0).map(card=>card.id));
   if(requested.some(card=>impossibleCover(card.id)&&!known.has(card.id)))reject('That card is unavailable.',404);
-  const selections=[snapshotBundle(offered,new Map(left.map(card=>[card.id,card])),a,theirs.minimum,now),
-   snapshotBundle(requested,new Map(right.map(card=>[card.id,card])),b,mine.minimum,now)];
+  const leftCards=new Map(left.map(card=>[card.id,card])),rightCards=new Map(right.map(card=>[card.id,card]));
+  const selections=[tradeDiscoveries(snapshotBundle(offered,leftCards,a,theirs.minimum,now),card=>rightCards.has(card.id)),
+   tradeDiscoveries(snapshotBundle(requested,rightCards,b,mine.minimum,now),card=>leftCards.has(card.id))];
   requireBalance(...selections);
   const quotes=await addMarketQuotes(db,selections.flat(),now),offer=quotes.slice(0,offered.length),want=quotes.slice(offered.length);
   const eligible=Number(marketTrusted(sender,a,adminOwner)&&marketTrusted(recipient,b,adminOwner));
@@ -168,7 +205,8 @@ async function acceptTrade(db,trade,context,now){
  const gave=snapshotBundle(offered,leftCards,a,theirs.minimum,now),got=snapshotBundle(requested,rightCards,b,mine.minimum,now);
  verifyTradeSerials(savedOffer,gave);verifyTradeSerials(savedRequest,got);
  requireBalance(gave,got);
- const receipts=await addMarketQuotes(db,[...gave,...got],now),writeId=crypto.randomUUID();
+ const receipts=await addMarketQuotes(db,[...tradeDiscoveries(gave,card=>rightCards.has(card.id)),
+  ...tradeDiscoveries(got,card=>leftCards.has(card.id))],now),writeId=crypto.randomUUID();
  const withRows=(cards,collection)=>cards.map(card=>({...card,row:collection.get(card.id).row}));
  const aChanges=exchangeCards(a,leftCards,gave,withRows(got,rightCards),now);
  const bChanges=exchangeCards(b,rightCards,got,withRows(gave,leftCards),now);
@@ -254,5 +292,6 @@ export async function trading(db,viewer,url,body,context){
  const own=side==='give',record=own?viewer:other;
  const {cards,more}=await browseCollection(db,record.player_id,JSON.parse(record.wallet),
   {term,finish,page,now,difficulty,secretIds:await ownedSecrets(db,viewer.player_id),minimum:own?theirs.minimum:mine.minimum});
- return {cards:await addMarketQuotes(db,cards,now),more};
+ const [quotes,known]=await Promise.all([addMarketQuotes(db,cards,now),knownTradeLevels(db,own?other.player_id:viewer.player_id,cards)]);
+ return {cards:quotes.map(card=>({...card,recipientKnown:known.has(card.id)})),more};
 }

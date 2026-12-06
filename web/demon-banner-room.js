@@ -1,3 +1,4 @@
+import {bannerImpossibleOneIn} from './impossible-cards.js';
 import {bannerChestAsset} from './chest-motion.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
@@ -183,7 +184,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '<div class="banner-odds-body" role="status">'+loadingMarkup('Loading drop rates…')+'</div>'+
    '<ul class="banner-pity-guide">'+bannerGuarantees(id).map(({rarity,limit,unlock})=>
     '<li><strong>'+rarity.label+' or better</strong> within '+format(limit)+' draws'+(playerLevel()<unlock?' once unlocked':'')+'</li>'
-   ).join('')+'</ul><p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><p>'+(dropAccess(playerLevel()).fullList?'Impossible is 1 in 8,000,000 per card. ':'')+'Pulling a guaranteed rarity or higher resets its counter on this banner.</p>'+
+   ).join('')+'</ul><p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><p>'+(dropAccess(playerLevel()).fullList?'Any Impossible card: 1 in '+exactAmount(bannerImpossibleOneIn(id))+' per eligible card. ':'')+'Pulling a guaranteed rarity or higher resets its counter on this banner.</p>'+
    (id==='pro'?'<p>At maximum boosts, Pro reserves 1% of its ordinary draws for Common through Epic.</p>':''));
   const body=el.querySelector('.banner-odds-body');
   try{

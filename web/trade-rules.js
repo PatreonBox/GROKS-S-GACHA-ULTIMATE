@@ -34,6 +34,16 @@ export function tradePreferences(wallet){
 
 export const tradeKey=({id,finish})=>id+':'+finish;
 
+// Discovery belongs to the base level. Only its first copy in the exchange can be new.
+export function tradeDiscoveries(cards,isKnown=card=>card.recipientKnown){
+ const seen=new Set();
+ return cards.map(card=>{
+  const newCopies=Number(!isKnown(card)&&!seen.has(card.id));
+  seen.add(card.id);
+  return {...card,newCopies};
+ });
+}
+
 export function copiesByFinish(card){
  const copies=card?.copies||0;
  const antimatter=Math.min(copies,card?.antimatterCopies||0);

@@ -21,8 +21,10 @@
 body:has(dialog:modal) #gameSound{visibility:hidden}
 .notification-heading svg{width:19px;height:19px}
 .notification-bell #notificationUnread{
- position:absolute;inset:auto auto -1px 0;display:inline-flex;align-items:center;
- font:900 14px/1 var(--game-font);color:#ff91c6;pointer-events:none;
+ position:absolute;z-index:1;inset:auto -2px -3px auto;display:inline-flex;align-items:center;justify-content:center;
+ min-width:19px;min-height:16px;padding:1px 4px 2px;border-radius:6px;border:1px solid #ff4646;
+ background:#14050b;color:#f00;font:400 14px/1 var(--game-font);letter-spacing:.035em;
+ box-shadow:0 1px 2px #120714;white-space:nowrap;pointer-events:none;
 }
 .notification-bell #notificationUnread[hidden]{display:none}
 .game-notifications{

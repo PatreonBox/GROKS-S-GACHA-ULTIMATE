@@ -3,9 +3,9 @@
           x="0" y="0" width="512" height="704" color-interpolation-filters="sRGB">
     <feFlood x="0" y="145" width="512" height="414" flood-color="white" result="center"/>
     <feComposite in="SourceGraphic" in2="center" operator="out" result="lettering"/>
-    <!-- The supplied castle has 31/255 coverage. Its printed coverage is 153/255 (60%). -->
+    <!-- The supplied castle has 31/255 coverage. Its printed coverage is approximately 230/255 (90%). -->
     <feComponentTransfer in="SourceGraphic" x="0" y="145" width="512" height="414" result="castleInk">
-      <feFuncA type="linear" slope="4.93548387"/>
+      <feFuncA type="linear" slope="7.403225806"/>
     </feComponentTransfer>
     <feMerge><feMergeNode in="lettering"/><feMergeNode in="castleInk"/></feMerge>
   </filter>

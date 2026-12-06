@@ -1,3 +1,4 @@
+import {confirmSaveChanges} from './unsaved-changes.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
@@ -235,7 +236,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    (last?'<div class="battle-pager"><button data-page="-1" '+(!page?'disabled':'')+'>Previous</button> '+(page+1)+' / '+(last+1)+' <button data-page="1" '+(page===last?'disabled':'')+'>Next</button></div>':'');
  }
  function equipment(){
-  return '<section class="bt-panel edit-panel"><div class="bt-title"><h2>'+gdText('Choose your four')+'</h2><button class="outline" data-cancel-edit>Cancel</button></div><div class="squad-tools"><label><input type="search" data-search placeholder="Search level or difficulty" aria-label="Search owned battle cards" value="'+enc(search)+'"></label><button class="outline" data-auto>Equip best</button></div><div class="roster-picked">'+draft.map(id=>'<button data-pick="'+id+'" title="Remove from squad">'+enc(byId(id)?.row[1]||'Level')+' ×</button>').join('')+'</div><div id="rosterList">'+rosterList()+'</div><div class="bt-commit"><span>'+draft.length+' / 4 equipped</span><button class="bt-primary" data-save-team '+(draft.length!==4||draft.some(id=>!healthy(id))||busy?'disabled':'')+'>Save squad</button></div></section>';
+  return '<section class="bt-panel edit-panel"><div class="bt-title"><h2>'+gdText('Choose your four')+'</h2><button class="iconbtn" data-close-edit aria-label="Close squad editor">'+ico('x')+'</button></div><div class="squad-tools"><label><input type="search" data-search placeholder="Search level or difficulty" aria-label="Search owned battle cards" value="'+enc(search)+'"></label><button class="outline" data-auto>Equip best</button></div><div class="roster-picked">'+draft.map(id=>'<button data-pick="'+id+'" title="Remove from squad">'+enc(byId(id)?.row[1]||'Level')+' ×</button>').join('')+'</div><div id="rosterList">'+rosterList()+'</div><div class="bt-commit"><button class="outline" data-discard-edit>Cancel</button><span>'+draft.length+' / 4 equipped</span><button class="bt-primary" data-save-team '+(draft.length!==4||draft.some(id=>!healthy(id))||busy?'disabled':'')+'>Save squad</button></div></section>';
  }
  function recovery(){
   const injured=owned.filter(c=>!healthy(c.id));if(!injured.length)return '';
@@ -556,7 +557,16 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(matchMedia('(pointer:fine)').matches)searchField.focus({preventScroll:true});
    return;
   }
-  if('cancelEdit'in d){picker=false;feedback='';render();root.querySelector('[data-edit]')?.focus();return}
+  if('closeEdit'in d||'discardEdit'in d){
+   if('closeEdit'in d&&draft.join(',')!==(wallet.squad||[]).join(',')){
+    confirmSaveChanges('battle squad').then(save=>{
+     if(!save||!visible||!picker||busy)return;
+     if(draft.length===4&&draft.every(healthy))commit(()=>saveSquad([...draft]),'save');
+     else{feedback='Choose four available cards to save your squad.';render();}
+    });
+   }else{picker=false;feedback='';render();root.querySelector('[data-edit]')?.focus();}
+   return;
+  }
   if('auto'in d){draft=owned.filter(c=>healthy(c.id)).slice(0,4).map(c=>c.id);sound.play('stack');render();return}
   if('pick'in d){
    const id=Number(d.pick);

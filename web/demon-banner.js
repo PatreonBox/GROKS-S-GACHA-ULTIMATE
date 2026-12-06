@@ -16,8 +16,8 @@ export const demonBanners={
 export const demonPity={legendary:50,mythic:200};
 export const bannerPrice=(id,count)=>demonBanners[id]?.cost*count;
 const legendaryIndex=4,impossibleIndex=12;
-const tickets=bannerImpossibleOneIn;
-// The ordinary rarity weights are authored per million. Impossible has its own fixed ticket.
+// Keep the existing integer precision for the regular pools and for featured draws.
+const tickets=8_000_000;
 const sharedWeights=[
  {Auto:194_000,Easy:176_000,Normal:158_000},{Hard:150_000,Harder:135_000},
  {Insane:86_000,'Easy Demon':40_000},{'Medium Demon':26_000,'Hard Demon':16_810},
@@ -53,7 +53,7 @@ export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,group
    sum+(difficulties.indexOf(category)<=access.tier?value:0),0);
   return unit*(i<legendaryIndex?weight:Math.round(weight*multiplier)*(id==='pro'?proOddsMultiplier:1));
  });
- weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?1:0);
+ weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?tickets/bannerImpossibleOneIn(id):0);
  if(id==='pro'||maximum<impossibleIndex||groups?.some(group=>!group.length)){
   const regular=weights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
   let premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);

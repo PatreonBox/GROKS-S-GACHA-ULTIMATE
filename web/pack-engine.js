@@ -303,6 +303,11 @@ export function grantCoinCode(wallet,code){
  wallet.redeemedCodes??={};wallet.redeemedCodes.john=true;
  return changeCoins(wallet,amount);
 }
+export function comparePullRarity(a,b){
+ return b.rarityIndex-a.rarityIndex||finishOrder[b.finish]-finishOrder[a.finish]||
+  (a.percent||Infinity)-(b.percent||Infinity)||0;
+}
+
 // Keep the original draw index so sorting never moves a bonus or new badge onto another card.
 export function orderedPull(run,packIndex=null,legacyExtremes){
  const pack=packs.find(p=>p.id===run.packId);
@@ -348,11 +353,11 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
   }else if(!run.banner&&difficultyPercent>0&&rawOdds[tier]&&(!drop.rank||options.version>=4)){
    drop.basePercent=drop.percent*rawOdds[tier].percent/difficultyPercent;
   }
-  entries.push({row,tier,drawIndex:i,bonus:bonuses.has(i),holo,fresh,...drop,serial:run.serials?.[i]});
+  entries.push({row,tier,rarityIndex:cardRarity(row,row[10]||0).index,drawIndex:i,bonus:bonuses.has(i),holo,fresh,...drop,serial:run.serials?.[i]});
  });
  return entries.sort((a,b)=>{
-  const rarity=(a.percent||Infinity)-(b.percent||Infinity);
-  if(rarity)return rarity;
+  const priority=comparePullRarity(a,b);
+  if(priority)return priority;
   if(a.tier!==b.tier)return b.tier-a.tier;
   if(a.tier>=10)return (a.row[10]||Infinity)-(b.row[10]||Infinity);
   return (b.row[7]-a.row[7])||((b.row[11]??-1)-(a.row[11]??-1))||((a.row[12]||Infinity)-(b.row[12]||Infinity));

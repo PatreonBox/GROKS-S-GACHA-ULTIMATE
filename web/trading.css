@@ -149,3 +149,7 @@
  .trade-card-search label:first-child{grid-column:1/-1}
  .trade-card-search button{grid-column:1/-1;justify-self:end}
 }
+
+.trade-card .game-card-flags>.trade-new-sticker{position:static;width:clamp(24px,19cqw,46px);height:auto;object-fit:contain;align-self:flex-start}
+.trade-card-main>.trade-discovery{margin:0 0 .25rem;color:#c6cde1;font-weight:700;font-size:.83rem;overflow-wrap:anywhere}
+.trade-card-main>.trade-discovery[data-new="true"]{color:#9cf1b0}

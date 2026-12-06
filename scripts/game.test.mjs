@@ -2528,6 +2528,21 @@ test('Godly deals varied Demon difficulties, preserves the secret and keeps hist
  }
 });
 
+test('50-draw results rank printed rarity before foil finishes and keep discoveries on the original draw',async()=>{
+ const [legendary]=await pool('Insane Demon'),extremes=await pool('Extreme Demon');
+ const apex=extremes.find(row=>row[10]===1),divine=extremes.find(row=>row[10]===4);
+ const rows=Array(250).fill(legendary);
+ rows[248]=divine;rows[249]=apex;
+ const run={banner:'pro',packId:'godly',quantity:50,sizes:Array(50).fill(5),rows,
+  packOddsVersion,oddsVersion:2,finishVersion:2,holos:[0],antimatters:[1],newIds:[legendary[0],apex[0]],
+  drawDifficultyPercents:Array(250).fill(1),drawPercents:Array(250).fill(.5),drawRarityPercents:Array(250).fill(.001)};
+ const result=orderedPull(run);
+ assert.deepEqual(result.slice(0,4).map(item=>item.drawIndex),[249,248,1,0]);
+ assert.deepEqual(result.filter(item=>item.fresh).map(item=>item.drawIndex),[249,0]);
+ assert.deepEqual(orderedPull(run,0).slice(0,2).map(item=>item.finish),['antimatter','holo']);
+ assert.equal(orderedPull(run,1).some(item=>item.fresh),false);
+});
+
 test('coin pack hands mark only the extra card across current, older and banner openings',async()=>{
  const poolRows=await Promise.all(difficulties.map(pool)),common=packs[0];
  const run=rollPacks(common,2,{playerXp:0,luck:0,bonus:90},poolRows,()=>0);
@@ -3609,9 +3624,9 @@ test('Difficulty and rank-band odds match the saved draw, its focus, its guarant
   if(id!=='pro'){
    assert.equal(Math.round(100/legendary[0].base),64);assert.equal(Math.round(100/legendary[1].base),300);
    assert.equal(Math.round(100/sheet.find(row=>row.index===5).base),465);
-   assert.ok(sheet.every((row,i)=>!i||row.base<sheet[i-1].base));
+   assert.ok(sheet.slice(0,-1).every((row,i)=>!i||row.base<sheet[i-1].base));
   }
-  assert.equal(sheet.at(-1).adjusted,100/8_000_000);
+  assert.equal(sheet.at(-1).adjusted,100/(id==='pro'?50_000:100_000));
   const run=rollDemonBanner(id,1,wallet,{...prepared,selection:{card:target,finish:'holo'}},()=>0);
   const saved=orderedPull(JSON.parse(JSON.stringify(run))).find(card=>card.drawIndex===0);
   assert.match(saved.groupLabel,/#1500\+/);
@@ -3701,19 +3716,20 @@ test('Open Max unlocks at level 7 for both packs and partial Demon Key draws',as
  }
 });
 
-test('Impossible has one ticket per eight million on regular, featured and pity banner slots',async()=>{
- const catalogue=await demonCatalogue(pool),rate=100/8_000_000,level=playerXpAt(30);
+test('Impossible rates stay fixed on regular, featured and pity banner slots',async()=>{
+ const catalogue=await demonCatalogue(pool),level=playerXpAt(30);
  for(const banner of ['standard','special','pro']){
   const target=banner==='special'?catalogue.groups.at(-2)[0]:undefined;
+  const oneIn=banner==='pro'?50_000:100_000,rate=100/oneIn;
   for(const due of [false,true]){
    const pity=due?{legendary:demonPity.legendary-1,mythic:demonPity.mythic-1}:{};
    const wallet={playerXp:level,luck:500,bonus:0,demonBanner:{pity:{[banner]:pity}}};
-   const roll=distance=>rollDemonBanner(banner,1,wallet,{catalogue,target},n=>n>=8_000_000?n-distance*(n/8_000_000):n-1);
-   const inside=roll(1);
+   const roll=offset=>rollDemonBanner(banner,1,wallet,{catalogue,target},n=>n>=8_000_000?n-n/oneIn+offset:n-1);
+   const inside=roll(0);
    assert(inside.rows.every(row=>row[6]==='Impossible'));
    assert(inside.drawRarityPercents.every(percent=>percent===rate));
    assert(inside.drawPercents.every(percent=>Math.abs(percent-rate/10*finishPercent('standard')/100)<1e-12));
-   assert(roll(2).rows.every(row=>row[6]!=='Impossible'));
+   assert(roll(-1).rows.every(row=>row[6]!=='Impossible'));
   }
  }
 });
@@ -3724,14 +3740,14 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
   assert.equal(standard.reduce((total,group)=>total+group.weight,0),8_000_000);
   assert.equal(pro.reduce((total,group)=>total+group.weight,0),8_000_000);
   const premium=standard.slice(4,-1).reduce((sum,tier)=>sum+tier.weight,0);
-  if(20*premium+standard.at(-1).weight<=7_920_000){
+  if(20*premium+pro.at(-1).weight<=7_920_000){
    for(const tier of standard.slice(4,-1))assert.equal(pro[tier.index].weight,20*tier.weight);
   }else{
    assert.equal(pro.slice(4).reduce((sum,tier)=>sum+tier.weight,0),7_920_000);
    assert.ok(pro.every(tier=>tier.weight>0));
   }
-  assert.equal(standard.at(-1).weight,level>=15?1:0);
-  assert.equal(pro.at(-1).weight,standard.at(-1).weight);
+  assert.equal(standard.at(-1).percent,level>=15?100/100_000:0);
+  assert.equal(pro.at(-1).percent,level>=15?100/50_000:0);
  }
  const catalogue=await demonCatalogue(pool);
  assert.equal(catalogue.groups.at(-1).length,10);

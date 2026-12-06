@@ -1,3 +1,4 @@
+import {confirmSaveChanges} from './unsaved-changes.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {updateGraphicsNotice} from './graphics-view.js';
@@ -823,6 +824,12 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.trailStatus.textContent=points.length?'Trail preview. Save it or drag again to redraw.':'Draw across more open ground.';
   paintBuild();
  }
+ async function closeTrail(){
+  if(trailBusy)return;
+  if(!trailDraft?.length){stopTrail();return;}
+  const draft=trailDraft;
+  if(await confirmSaveChanges('walking trail')&&trailDraft===draft&&draft.length>1)await saveTrail({points:draft});
+ }
  async function saveTrail(args){
   if(trailBusy)return;
   const epoch=visit;
@@ -1174,7 +1181,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(event.key==='Escape'&&!ui.suggestions.hidden&&!document.querySelector('dialog[open]')){
     event.preventDefault();setSuggestionsOpen(false);ui.suggestionToggle.focus({preventScroll:true});return;
    }
-   if(trailDraft&&!trailBusy&&['Escape','q'].includes(event.key)){event.preventDefault();stopTrail();return}
+   if(trailDraft&&!trailBusy&&['Escape','q'].includes(event.key)&&!document.querySelector('dialog:modal')){event.preventDefault();closeTrail();return}
    if(event.key==='Escape'&&!build&&inspectOpen&&!document.querySelector('dialog[open]')){
     inspectOpen=false;paintPicker();ui.detailToggle.focus({preventScroll:true});return;
    }
