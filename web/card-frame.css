@@ -1,5 +1,6 @@
 :root {
  --game-card-corner:8px;
+ --card-border-width:2px;
  --game-card-ratio:8 / 11;
  --game-card-art-ratio:3 / 2;
  --game-card-width:min(174px, 21dvh, calc(16vw - 17px));
@@ -270,9 +271,53 @@ img.game-card-stat-icon.sword {
 .pvp-card.game-card .game-card-art {background-color:#161926}
 .pvp-card.game-card .pvp-card-art {display:block;width:100%;height:100%;object-fit:cover}
 .game-card .game-card-copy>.pvp-loan {color:#a8d8e9;font-size:clamp(8px,7cqw,11px)}
-:is(.level-card,.fighter.full-card,.trade-card,.merge-result):is([data-card-rarity],.holo-card,.antimatter-card) {
- border-width:var(--printed-rim,2px);
+/* The showcase and fusion use the larger print. */
+.profile-card-figure,.fusion-theatre .level-card{--card-border-width:4px}
+.profile-card-figure .profile-card-face.game-card{--card-corner:var(--stock-corner)}
+/* Both sides of a print use the same ink width, including at fractional display scales. */
+.fusion-theatre .level-card,
+:where(.level-card,.fighter.full-card,.trade-card,.merge-result,.profile-card-face,.gd-card-back-mark){
+ --printed-rim:calc(var(--card-border-width) * 1.2);
 }
+/* Paint the inset separately so fractional rim widths survive CSS border snapping. */
+:is(.level-card,.fighter.full-card,.trade-card,.merge-result):is([data-card-rarity],.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]),
+.profile-card-face{
+ border-width:var(--card-border-width);isolation:isolate;
+}
+:is(.level-card,.fighter.full-card,.trade-card,.merge-result):is([data-card-rarity],.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"])::after,
+.profile-card-face::after{
+ content:"";position:absolute;inset:calc(-1 * var(--card-border-width));z-index:-1;pointer-events:none;
+ border-radius:inherit;padding:var(--printed-rim);
+ background:var(--finish-body,var(--printed-body));background-origin:content-box;background-clip:content-box;
+}
+
+/* A single rounded surface carries the back print out to the same rim as the face. */
+.card-stock>.gd-card-back{border:0}
+.gd-card-back>.gd-card-back-mark{
+ overflow:visible;border-radius:0;background:var(--finish-edge,var(--printed-edge));
+}
+.gd-card-back-print{
+ inset:var(--printed-rim);
+ border-radius:max(0px,calc(var(--stock-corner,var(--game-card-corner)) - var(--printed-rim)));box-shadow:none;
+}
+.gd-card-back-artwork{position:absolute;inset:max(0px,calc(3.4% - var(--printed-rim)))}
+.gd-card-back-brand{width:97.3%;height:97.3%}
+.gd-card-back-brand::after{content:none}
+
+/* Carry ink just under each face so the joins stay painted during a flip. */
+.card-stock{--underprint-z:calc(var(--stock-half) - .25px)}
+.card-stock::before,.card-stock::after{
+ content:"";position:absolute;display:block;inset:0;height:auto;filter:none;pointer-events:none;
+ border-radius:var(--stock-corner);background:var(--finish-edge,var(--printed-edge,var(--stock-material)));
+ -webkit-backface-visibility:hidden;backface-visibility:hidden;
+}
+.card-stock::before{transform:translateZ(var(--underprint-z))}
+.card-stock::after{transform:rotateY(180deg) translateZ(var(--underprint-z))}
+.card-stock-edge{-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.stock-facet{
+ transform:translate(-50%,-50%) rotateZ(calc(var(--rim-turn) * var(--rim-sign,1))) rotateX(var(--facet-pitch,90deg));
+}
+.stock-sw,.stock-se{--facet-pitch:-90deg}
 
 .card-gallery {
  display:flex;

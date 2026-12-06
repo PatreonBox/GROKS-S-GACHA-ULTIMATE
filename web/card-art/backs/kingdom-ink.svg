@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <filter id="castle" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse"
+          x="0" y="0" width="512" height="704" color-interpolation-filters="sRGB">
+    <feFlood x="0" y="145" width="512" height="414" flood-color="white" result="center"/>
+    <feComposite in="SourceGraphic" in2="center" operator="out" result="lettering"/>
+    <!-- The supplied castle has 31/255 coverage. Its printed coverage is 102/255 (40%). -->
+    <feComponentTransfer in="SourceGraphic" x="0" y="145" width="512" height="414" result="castleInk">
+      <feFuncA type="linear" slope="3.29032258"/>
+    </feComponentTransfer>
+    <feMerge><feMergeNode in="lettering"/><feMergeNode in="castleInk"/></feMerge>
+  </filter>
+</svg>

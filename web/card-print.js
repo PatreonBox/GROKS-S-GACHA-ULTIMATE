@@ -52,10 +52,11 @@ export function cardBackMark(card,rarity,rank){
  rarity??=cardRarity(card);rank??=displayCardRank(card);
  const id=Number(card.id)||0,difficulty=card.difficulty||'Auto',mode=cardMode(id);
  return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" aria-hidden="true" style="--print-paper:url('+art+'paper-'+paper(difficulty,rarity,rank)+'.webp);--back-face-width:'+(faceWidths.get(difficulty)||37)+'%">'+
-  '<span class="gd-card-back-print">'+
+  '<span class="gd-card-back-print"><span class="gd-card-back-artwork">'+
   '<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">'+
-  '<span class="gd-card-back-brand"><img src="'+art+'kingdom.webp" alt=""></span>'+
-  '<img class="gd-card-back-face" src="'+cardFace(difficulty)+'" alt=""></span></span>';
+  '<svg class="gd-card-back-brand" viewBox="0 0 512 704" aria-hidden="true">'+
+   '<image href="'+art+'kingdom.webp" width="512" height="704" filter="url('+art+'kingdom-ink.svg#castle)"/></svg>'+
+  '<img class="gd-card-back-face" src="'+cardFace(difficulty)+'" alt=""></span></span></span>';
 }
 
 const stockEdges=['left','right','top','bottom'].map(side=>

@@ -15,6 +15,9 @@
 }
 [data-card-rarity="impossible"]{--rarity-color:#aeffcf;--rarity-shadow:#0b5845;--rarity-reflection:#f0fff7}
 
+[data-card-rarity]{
+ --printed-edge:var(--rarity-edge,linear-gradient(139deg,color-mix(in srgb,var(--rarity-reflection) 83%,#292e41),var(--rarity-shadow) 50%,var(--rarity-color)));
+}
 .card-rarity{
  display:inline-flex;align-items:center;align-self:flex-start;justify-content:center;gap:4px;flex:none;width:max-content;max-width:100%;
  padding:2px 6px;border-radius:4px;border:1px solid color-mix(in srgb,var(--rarity-color) 54%,#242039);
@@ -29,11 +32,10 @@
  z-index:3;
 }
 :is(.level-card,.fighter.full-card,.merge-result,.trade-card)[data-card-rarity]:not(.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]),
-.profile-best-card[data-card-rarity][data-finish="standard"] :is(.profile-card-face,.profile-card-back){
- border-color:transparent;
- background:radial-gradient(ellipse at 95% 105%,color-mix(in srgb,var(--rarity-shadow) 27%,#121524),transparent 62%) padding-box,
-  linear-gradient(149deg,color-mix(in srgb,var(--rarity-color) 12%,#1b2030),#101322 64%) padding-box,
-  var(--rarity-edge,linear-gradient(139deg,color-mix(in srgb,var(--rarity-reflection) 83%,#292e41),var(--rarity-shadow) 50%,var(--rarity-color))) border-box;
+.profile-best-card[data-card-rarity][data-finish="standard"] .profile-card-face{
+ --printed-body:radial-gradient(ellipse at 95% 105%,color-mix(in srgb,var(--rarity-shadow) 27%,#121524),transparent 62%),
+  linear-gradient(149deg,color-mix(in srgb,var(--rarity-color) 12%,#1b2030),#101322 64%);
+ border-color:transparent;background:var(--printed-edge) border-box;
 }
 [data-card-rarity="apex"].card-rarity{
  border-color:transparent;background:linear-gradient(115deg,#25243c,#18192f) padding-box,var(--rarity-edge) border-box;
