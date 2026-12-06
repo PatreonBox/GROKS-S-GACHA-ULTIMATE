@@ -401,7 +401,7 @@
 .gd-card-back-mode{left:-8%;bottom:1%;width:47%;height:auto;opacity:.35;filter:grayscale(1);rotate:-17deg}
 /* The narrower print area still gives the star 1.4× its former physical width. */
 .gd-card-back-mode[data-card-mode="star"]{
- left:calc(-18% - .1cm);bottom:calc(-12% - .25cm);width:71.83%;
+ left:calc(-18% - .2cm);bottom:calc(-12% - .45cm);width:71.83%;
  opacity:.2975;filter:none;rotate:none
 }
 .card-stock{
