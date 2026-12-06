@@ -4,4 +4,5 @@ export const coinPackNames = {
  epic:'Legendary', legendary:'Mythic', mythic:'Ancient', godly:'Godly'
 };
 export const coinPackAsset = id => '/pack-models/'+coinPackNames[id].toLowerCase();
-export const coinPackPoster = id => coinPackAsset(id)+'.webp';
+export const coinPackPoster = (id,back=false) => coinPackAsset(id)+(back?'-back':'')+'.webp';
+export const coinPackIcon = id => '/assets/packs/'+id+'.png';

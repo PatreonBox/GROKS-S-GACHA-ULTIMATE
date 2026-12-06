@@ -1,11 +1,11 @@
-import {coinPackPoster,coinPackAsset} from './coin-pack-tiers.js';
+import {coinPackPoster,coinPackAsset,coinPackIcon} from './coin-pack-tiers.js';
 export {cardFace,cardBackMark} from './card-print.js';
 
-export const packArt=pack=>coinPackPoster(pack.id);
+export const packArt=pack=>coinPackIcon(pack.id);
 
 export function wrapper(pack,mode='sealed'){
  return '<span class="mesh-pack" data-model-mode="'+mode+'" data-rarity="'+pack.name.toLowerCase()+
-  '" aria-hidden="true" style="--pack-poster:url('+packArt(pack)+');--shape:'+(pack.id==='godly'?'.53':'.61')+';--lip:'+(pack.id==='godly'?'18%':'7.7%')+'">'+
+  '" aria-hidden="true" style="--pack-poster:url('+coinPackPoster(pack.id)+');--pack-reverse:url('+coinPackPoster(pack.id,true)+');--shape:'+(pack.id==='godly'?'.53':'.61')+';--lip:'+(pack.id==='godly'?'18%':'7.7%')+'">'+
   '<span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip"></i></span></span>';
 }
 
@@ -25,19 +25,28 @@ function refresh(){
   }).catch(()=>{pending=null});
  });
 }
-export function mountPack(element,pack,mode='preview',count=1){
- const state={element,asset:coinPackAsset(pack.id),mode,count,yaw:mode==='preview'?-12:-4,pitch:mode==='preview'?8:4,
+export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
+ const state={element,asset:coinPackAsset(pack.id),mode,count,cardCount,cardsLeft:cardCount,yaw:mode==='preview'?-12:-4,pitch:mode==='preview'?8:4,
   progress:mode==='open'?1:0,direction:1,releasedAt:0};
  views.push(state);refresh();
  function update(next){
   Object.assign(state,next);
   if(views.at(-1)===state)refresh();
  }
+ function setCardsLeft(left){
+  const cardsLeft=Math.max(0,Math.min(cardCount,left));
+  element.dataset.cardsLeft=cardsLeft;element.style.setProperty('--cards-left',cardsLeft);
+  update({cardsLeft});
+ }
+ setCardsLeft(cardCount);
  return {
   rotate(yaw,pitch){
-   element.style.setProperty('--poster-yaw',yaw+'deg');element.style.setProperty('--poster-pitch',pitch+'deg');
+   const back=Math.cos(yaw*Math.PI/180)<0;
+   element.toggleAttribute('data-back-facing',back);
+   element.style.setProperty('--poster-yaw',(back?yaw-180:yaw)+'deg');element.style.setProperty('--poster-pitch',pitch+'deg');
    update({yaw,pitch});
   },
+  setCardsLeft,
   stack(count){if(count!==state.count)update({count})},
   tear(progress,fromRight){
    element.style.setProperty('--peel',progress);element.toggleAttribute('data-from-right',fromRight);
@@ -50,7 +59,7 @@ export function mountPack(element,pack,mode='preview',count=1){
 
 export function bindTurntable(stage,item='pack',onTurn){
  const model=stage.querySelector('.package-float'),handle=stage.querySelector('.turn-handle');
- let yaw=-15,pitch=6,active=null,startX,startY,startYaw,startPitch;
+ let yaw=-15,pitch=6,active=null,lastX,lastY;
  function rotate(horizontal,vertical){
   yaw=horizontal;pitch=Math.max(-85,Math.min(85,vertical));
   model.style.setProperty('--yaw',yaw+'deg');model.style.setProperty('--pitch',pitch+'deg');
@@ -58,17 +67,18 @@ export function bindTurntable(stage,item='pack',onTurn){
   const angle=((Math.round(yaw)%360)+360)%360;
   const reflection=Math.sin((yaw+pitch*.55)*Math.PI/180);
   model.style.setProperty('--foil-reflection',(reflection*20).toFixed(1)+'%');
-  handle.setAttribute('aria-label','Rotate '+item+'. Horizontal angle '+angle+' degrees. Use arrow keys or drag.');
+  handle.setAttribute('aria-label','Rotate '+item+'. Horizontal angle '+angle+' degrees, vertical angle '+Math.round(pitch)+' degrees. Use arrow keys or drag.');
  }
  function reset(){rotate(-15,6)}
  handle.onpointerdown=e=>{
   if(active!==null||e.button!==0)return;
-  active=e.pointerId;startX=e.clientX;startY=e.clientY;startYaw=yaw;startPitch=pitch;
+  active=e.pointerId;lastX=e.clientX;lastY=e.clientY;
   handle.setPointerCapture(active);stage.classList.add('dragging');
  };
  handle.onpointermove=e=>{
   if(e.pointerId!==active)return;
-  rotate(startYaw+(e.clientX-startX)*.75,startPitch-(e.clientY-startY)*.58);
+  rotate(yaw+(e.clientX-lastX)*.75,pitch-(e.clientY-lastY)*.58);
+  lastX=e.clientX;lastY=e.clientY;
  };
  handle.onlostpointercapture=()=>{active=null;stage.classList.remove('dragging')};
  handle.onpointerup=handle.onpointercancel=e=>{if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId)};

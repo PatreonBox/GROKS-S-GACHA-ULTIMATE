@@ -159,7 +159,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   const p=mode==='turn'?null:model.hit(e.clientX,e.clientY);
   if(mode!=='turn'&&!p)return;
   const span=Math.max(40,orbit.offsetWidth*zoom);
-  gesture={box:stage.getBoundingClientRect(),id:e.pointerId,kind:mode,sx:e.clientX,sy:e.clientY,yaw,pitch,span,lastAt:e.timeStamp,lastReach:0,snapAt:-Infinity,snapReach:0,velocity:0,samples:[],force:0,angle:-48,depth:1,...p};
+  gesture={box:stage.getBoundingClientRect(),id:e.pointerId,kind:mode,sx:e.clientX,sy:e.clientY,span,lastAt:e.timeStamp,lastReach:0,snapAt:-Infinity,snapReach:0,velocity:0,samples:[],force:0,angle:-48,depth:1,...p};
   stage.classList.add('handling');
  };
  stage.onpointermove=e=>{
@@ -168,7 +168,8 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   if(gesture.kind==='zoom'){if(fingers.size===2)setZoom(gesture.zoom*distance()/gesture.span);return;}
   if(gesture.id!==e.pointerId)return;
   if(gesture.kind==='turn'){
-   yaw=gesture.yaw+(e.clientX-gesture.sx)*.75;pitch=clamp(gesture.pitch-(e.clientY-gesture.sy)*.57,-83,83);pose();return;
+   yaw+=(e.clientX-gesture.sx)*.75;pitch=clamp(pitch-(e.clientY-gesture.sy)*.57,-83,83);
+   gesture.sx=e.clientX;gesture.sy=e.clientY;pose();return;
   }
   measurePull(gesture,e,true);requestDraw();
  };

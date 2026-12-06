@@ -1000,7 +1000,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   reveal.scrollTop=0;
   const target=reveal.querySelector('[data-tear]');
   target.focus({preventScroll:true});
-  openingModel?.dispose();openingModel=mountPack(target.firstElementChild,p,'sealed',remaining);
+  openingModel?.dispose();openingModel=mountPack(target.firstElementChild,p,'sealed',remaining,count);
   releaseTear=bindPackTear(target,{reduced,onProgress:(amount,fromRight)=>openingModel?.tear(amount,fromRight),onStart:()=>{
    stage='peeling';sound.play('tear');
    reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
@@ -1020,7 +1020,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     ...item,rarity:cardRarity(item.row,item.row[10]),html:card(item.row,{index:i,deal:true,bonus:item.bonus,
      fresh:item.fresh,finish:item.finish,serial:item.serial,drawChance:item})
    })),wrapper(pack,'open'));
-   openingModel?.dispose();openingModel=mountPack(arena.querySelector('.mesh-pack'),pack,'open');
+   openingModel?.dispose();openingModel=mountPack(arena.querySelector('.mesh-pack'),pack,'open',1,items.length);
    const theater=reveal.querySelector('.opening-theater');theater.dataset.packPhase='dealing';
    const slots=[...arena.querySelectorAll('.pack-card')],pouch=arena.querySelector('.pack-pouch'),hint=arena.querySelector('.pack-hand-hint');
    const animations=new Set();
@@ -1079,6 +1079,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      return;
     }
     const slot=slots[i],back=slot.querySelector('.pack-card-back');
+    openingModel.setCardsLeft(slots.length-i-1);
     slot.removeAttribute('data-unseen');
     const sliding=track(drawFromWrapper(slot,pouch,reduceMotion));
     if(!reduceMotion)sound.sweep(i,0);

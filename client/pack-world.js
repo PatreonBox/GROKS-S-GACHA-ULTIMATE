@@ -100,10 +100,11 @@ export function packStudio(){
     flat=seal.geometry.attributes.position.array.slice();normals=seal.geometry.attributes.normal.array.slice();
    }
    stock=new THREE.Group();
-   for(let i=0;i<4;i++){
-    const card=new THREE.Mesh(cardGeometry,cardMaterials[i]);
+   for(let i=0;i<state.cardCount;i++){
+    const card=new THREE.Mesh(cardGeometry,cardMaterials[i%cardMaterials.length]);
     card.scale.set(halfWidth*(1.78-i*.009),.47,.005);
-    card.position.set((i-1.5)*.002,lip-.235+i*.005,(i-1.5)*.005);
+    const offset=i-(state.cardCount-1)/2;
+    card.position.set(offset*.002,lip-.235+i*.005,offset*.005);
     stock.add(card);
    }
    front.add(stock);
@@ -163,9 +164,13 @@ export function packStudio(){
   camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();
   const p=state.progress;
   rig.position.set(-extra*.018,0,0);
-  rig.rotation.set(radians(state.pitch),radians(state.yaw),radians(state.mode==='preview'?3:1),'YXZ');
+  // Screen-space pitch stays under the pointer even after the pack turns over.
+  if(state.mode==='preview')rig.rotation.set(-radians(state.pitch),radians(state.yaw),radians(3),'XYZ');
+  else rig.rotation.set(radians(state.pitch),radians(state.yaw),radians(1),'YXZ');
   if(stock){
-   stock.visible=p>.03;stock.position.y=-.019+.044*THREE.MathUtils.smoothstep(p,.77,1);
+   stock.visible=state.cardsLeft>0&&p>.03;
+   stock.children.forEach((card,index)=>{card.visible=index<state.cardsLeft});
+   stock.position.y=-.030+.018*THREE.MathUtils.smoothstep(p,.77,1);
    front.rotation.z=-state.direction*Math.sin(p*Math.PI)*.032;
   }
   bend();

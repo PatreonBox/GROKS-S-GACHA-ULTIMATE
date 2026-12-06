@@ -29,18 +29,23 @@ export function moveOpenWrapper(pouch,origin,reduced){
 export function drawFromWrapper(slot,pouch,reduced){
  if(reduced||!slot.animate)return null;
  const to=slot.getBoundingClientRect(),from=pouch.getBoundingClientRect();
+ const lip=parseFloat(pouch.firstElementChild.style.getPropertyValue('--lip'))/100;
+ const mouth=from.top+from.height*(lip+.035);
  const x=from.left+from.width/2-to.left-to.width/2;
- const y=from.top+from.height*.065-to.top;
- const scale=Math.min(.94,from.width/to.width*.84,from.height/to.height*.84);
- const translate=(left,top)=>'translate3d('+left+'px,'+top+'px,0)';
+ const y=mouth-to.top;
+ const scale=Math.min(.94,from.width*.82/to.width,from.height*.80/to.height,Math.max(24,mouth-10)/to.height);
+ const lift=to.height*scale;
+ const side=Math.abs(x)>10?-Math.sign(x):(from.left+from.width/2<innerWidth/2?1:-1);
+ const beside=Math.abs(x)>from.width?x*.55:x+side*(from.width+to.width*scale)*.57;
+ const pose=(left,top,size,tilt=0)=>'translate('+left+'px,'+top+'px) rotate('+tilt+'deg) scale('+size+')';
+ // The exposed portion grows by exactly the distance the card has cleared the mouth.
  return slot.animate([
-  {transform:translate(x,y+6)+' rotate(-5deg) rotateY(-15deg) scale('+scale+')',opacity:0},
-  {offset:.11,transform:translate(x,y-8)+' rotate(-5deg) rotateY(-15deg) scale('+scale+')',opacity:1},
-  {offset:.59,transform:translate(x,y-from.height*.74)+' rotate(-8deg) rotateY(-22deg) scale('+scale+')',opacity:1,
-   easing:'cubic-bezier(.18,.7,.28,1)'},
-  {offset:.77,transform:translate(x*.29,Math.min(-12,y*.2-13))+' rotate(3deg) rotateY(11deg) scale(.98)'},
-  {transform:'none',opacity:1}
- ],{duration:510,easing:'linear'});
+  {transform:pose(x,y,scale),clipPath:'inset(0 0 100% 0)',easing:'cubic-bezier(.3,0,.56,1)'},
+  {offset:.52,transform:pose(x,y-lift,scale),clipPath:'inset(0 0 0% 0)',easing:'cubic-bezier(.36,0,.56,1)'},
+  {offset:.70,transform:pose(beside,y-lift-3,scale,side*5),clipPath:'inset(0 0 0% 0)',easing:'cubic-bezier(.22,.55,.26,1)'},
+  {offset:.94,transform:pose(x*.015,-2,1.008,-side*.6),clipPath:'inset(0 0 0% 0)'},
+  {transform:pose(0,0,1),clipPath:'inset(0 0 0% 0)'}
+ ],{duration:670,easing:'linear'});
 }
 
 export function flipPackCard(slot,reduced){

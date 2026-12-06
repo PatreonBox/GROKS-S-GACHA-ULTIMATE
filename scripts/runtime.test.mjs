@@ -18,7 +18,7 @@ import {openGameDatabase} from '../server/sqlite.mjs';
 import {cardCategories,coinPackCards,createCardPool,packs} from '../web/pack-engine.js';
 import {ico} from '../web/icons.js';
 import {cardFace,packArt} from '../web/pack-model.js';
-import {coinPackAsset} from '../web/coin-pack-tiers.js';
+import {coinPackAsset,coinPackPoster} from '../web/coin-pack-tiers.js';
 import {cardBackMark} from '../web/card-print.js';
 import {thumbnailSources} from '../web/demon-back.js';
 import {api as levelApi} from '../server/api.mjs';
@@ -796,7 +796,7 @@ test('Card stat and interface icons survive the production asset build',async()=
  }
 });
 
-test('Every coin pack ships its printed tier, both tear meshes and embedded foil textures',async()=>{
+test('Every coin pack ships its cube icon, front and back prints, and both textured tear meshes',async()=>{
  assert.deepEqual(packs.map(pack=>pack.name),['Common','Uncommon','Rare','Epic','Legendary','Mythic','Ancient','Godly']);
  for(const pack of packs){
   const base=coinPackAsset(pack.id);
@@ -808,10 +808,15 @@ test('Every coin pack ships its printed tier, both tear meshes and embedded foil
   const model=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
   assert.deepEqual(model.nodes.map(node=>node.name),['Pouch','Seal']);
   assert(model.scenes[0].extras.halfWidth>0 && model.scenes[0].extras.lip>0);
+  assert.equal(model.scenes[0].extras.backPrint,pack.id==='godly'?'Exotic':pack.name);
   assert.equal(model.images.length,3);
   for(const image of model.images)assert(model.bufferViews[image.bufferView].byteLength>0);
-  const poster=await worker.fetch(new Request(publicOrigin+packArt(pack)));
-  assert.equal(poster.headers.get('content-type'),'image/webp');
+  assert.equal(packArt(pack),'/assets/packs/'+pack.id+'.png');
+  for(const [path,mime] of [[packArt(pack),'image/png'],[coinPackPoster(pack.id),'image/webp'],[coinPackPoster(pack.id,true),'image/webp']]){
+   const asset=await worker.fetch(new Request(publicOrigin+path));
+   assert.equal(asset.status,200,path);
+   assert.equal(asset.headers.get('content-type'),mime,path);
+  }
  }
 });
 

@@ -1,4 +1,4 @@
-import {coinPackNames,coinPackPoster} from './coin-pack-tiers.js';
+import {coinPackNames,coinPackIcon} from './coin-pack-tiers.js';
 import {dropAccessName,dropUnlocks} from './drop-access.js';
 import {rarityGroupLabel} from './card-rarity.js';
 
@@ -27,7 +27,7 @@ const milestones=[
  })),
  ...Object.values(features),
  ...Object.entries(coinPackNames).filter(([id])=>packLevels[id]>features.shop.level).map(([id,name])=>({
-  level:packLevels[id],name:name+' pack',href:'#gacha/'+id,art:coinPackPoster(id),detail:'Available in the Pack shop.'
+  level:packLevels[id],name:name+' pack',href:'#gacha/'+id,art:coinPackIcon(id),detail:'Available in the Pack shop.'
  }))
 ].sort((a,b)=>a.level-b.level);
 export const featureLevel=id=>Object.hasOwn(features,id)?features[id].level:0;

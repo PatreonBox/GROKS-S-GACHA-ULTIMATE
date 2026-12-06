@@ -58,7 +58,7 @@
  .shop-display{grid-template-columns:minmax(0,.63fr) minmax(0,1fr);align-items:stretch}
  .shop-display .foil-stage{min-width:0;min-height:204px;background-size:cover}
  .shop-display .package-float .foil-pack{width:clamp(56px,17vw,102px);height:clamp(84px,24vw,145px)}
- .shop-display .turn-handle{touch-action:pan-y pinch-zoom}
+ .shop-display .turn-handle{touch-action:pinch-zoom}
  .shop-display .turn-tools{bottom:7px;left:4px;right:4px;justify-content:center}
  .shop-display .turn-tools span{display:none}
  .shop-display .turn-tools button{min-height:36px;padding:5px 7px}
