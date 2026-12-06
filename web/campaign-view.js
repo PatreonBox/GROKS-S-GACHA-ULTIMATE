@@ -40,9 +40,9 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
   '<ul class="campaign-rules">'+rules.map(rule=>'<li>'+gdText(rule,'gold')+'</li>').join('')+'</ul>'+
   '<ul class="campaign-goals">'+goals.map(([done,label])=>'<li class="'+(done?'earned':'')+'">'+ratingIcon()+
    '<span>'+label+'</span>'+(done?'<strong>Earned</strong>':'')+'</li>').join('')+'</ul>'+
-  '<div class="campaign-prizes"><span>'+coin+' <b>'+number(clearPrize)+'</b> first clear'+(cleared?' ✓':'')+'</span>'+
-  '<span class="campaign-key-prize" title="'+exactAmount(keyPrize)+' Demon Keys">'+ico('demonKey')+' <b>'+number(keyPrize)+(keyPrize===1?' Demon Key':' Demon Keys')+'</b> first clear'+(cleared?' ✓':'')+'</span>'+
-  '<span>'+coin+' <b>'+number(masteryPrize)+'</b> 3-star bonus'+(mastered?' ✓':'')+
+  '<div class="campaign-prizes"><span>'+coin+' <b>'+number(clearPrize)+'</b> first clear'+(cleared?' '+ico('check'):'')+'</span>'+
+  '<span class="campaign-key-prize" title="'+exactAmount(keyPrize)+' Demon Keys">'+ico('demonKey')+' <b>'+number(keyPrize)+(keyPrize===1?' Demon Key':' Demon Keys')+'</b> first clear'+(cleared?' '+ico('check'):'')+'</span>'+
+  '<span>'+coin+' <b>'+number(masteryPrize)+'</b> 3-star bonus'+(mastered?' '+ico('check'):'')+
   '</span><span>'+coin+' <b>'+(cleared?'≈ '+number(campaignRepeatMultiplier)+'×</b> replay bounties':number(campaignFirstMultiplier)+'×</b> bounties on first clear')+'</span></div>'+
   '</div></article><div class="campaign-map" aria-label="Campaign stages">'+map+'</div></div></section>';
 }

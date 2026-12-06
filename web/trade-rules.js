@@ -1,3 +1,4 @@
+import {printValue} from './card-copies.js';
 import {featureLevel} from './level-access.js';
 import {impossibleTier} from './impossible-cards.js';
 
@@ -9,9 +10,16 @@ export const marketDays=30;
 export const marketMinPairs=5;
 const finishPremium={standard:1,holo:3,antimatter:9};
 
-// Training stays with the player and market quotes change with recent trades.
-export const tradeUnits=card=>card.basePower*finishPremium[card.finish];
-export const tradeBundleTotal=cards=>cards.reduce((sum,card)=>sum+tradeUnits(card)*card.count,0);
+// Use untrained combat power as the mint value. Training follows the physical copy.
+const mintTradeUnits=card=>card.basePower*finishPremium[card.finish];
+export const tradeUnits=card=>printValue(mintTradeUnits(card),card.condition??card.paperCopies?.[0]?.condition??0);
+export function tradeBundleTotal(cards){
+ return cards.reduce((sum,card)=>{
+  if(!card.paperCopies)return sum+tradeUnits(card)*card.count;
+  const mint=mintTradeUnits(card);
+  return sum+card.paperCopies.slice(0,card.count).reduce((total,p)=>total+printValue(mint,p.condition),0);
+ },0);
+}
 export function tradeBalance(give,get){
  const higher=Math.max(give,get),lower=Math.min(give,get);
  const difference=higher-lower;

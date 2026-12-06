@@ -1,3 +1,4 @@
+import {copyProgress,preferredCopy} from './card-copies.js';
 import {openSquadEditor} from './squad-editor.js';
 import {squadPrint} from './squad-print.js';
 import {compactStat,exactAmount} from './display-numbers.js';
@@ -141,7 +142,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   loaded=false;collectionError=false;clockVersion='';lastInjured=Object.values(wallet?.injuries||{}).filter(n=>n>Date.now()).length;
   sound.preload();render();refreshCollection();loop=setInterval(timer,1000);
  }
- function ownedStats(c){return statsFor(c.row,wallet?.training?.[c.id])}
+ function ownedStats(c,finish){return statsFor(c.row,copyProgress(c,wallet||{},preferredCopy(c,finish)))}
  function trainingOptions(){
   const q=trainQuery.trim().toLowerCase();
   const matches=owned.filter(c=>!q||[c.row[1],c.row[6],c.id].join(' ').toLowerCase().includes(q)).slice(0,200);
@@ -219,7 +220,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function activeActor(b){return relay!==null&&b.allies[relay]?.hp&&(b.relayAt||0)<=b.seq?relay:b.turn}
  function slot(c,i){
   if(!c)return '<button class="squad-slot game-card empty-slot" data-edit><span>＋</span>'+gdText('Equip card '+(i+1))+'</button>';
-  const s=ownedStats(c),rest=until(c.id);
+  const s=ownedStats(c,wallet.squadFinishes?.[c.id]),rest=until(c.id);
   const flags=healthy(c.id)?'':'<span class="card-action-tag">Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span></span>';
   return playableCard({...c,...squadPrint(c,wallet.squadFinishes?.[c.id])},coverSource,{tag:'button',stats:s,classes:'squad-slot',attrs:'data-edit',flags});
  }
@@ -327,7 +328,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const stage=stageForBattle(b);
   const title=stage?.name||remix?.name||difficulties[b.tier]+' arena';
   const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+enc(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('largeInfo')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' Packs</a></div></div>';
-  const side=(units,key,title,tip)=>'<div class="battle-side"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
+  const side=(units,key,title,tip)=>'<div class="battle-side" data-team="'+key+'"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
   const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+arenaDeck+side(b.enemies,'enemies','Opposing squad',done?'':'Click a card to target')+center+side(b.allies,'allies','Your squad',done?'':relayWait?'Relay ready in '+relayWait+(relayWait===1?' turn':' turns'):'Click a teammate to relay')+'</div></div></div>';

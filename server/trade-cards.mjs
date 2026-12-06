@@ -1,7 +1,8 @@
+import {finishOf,hasCopy,copySnapshot,picksToSpend,takeCopies,receiveCopies,editionOf} from '../web/card-copies.js';
 import {statsFor} from '../web/battle-engine.js';
 import {skillsFor} from '../web/card-skills.js';
 import {finishOrder} from '../web/card-finishes.js';
-import {addCardSerials,cardSerials,removeCardSerials,serialsToSpend} from '../web/card-serials.js';
+import {cardSerials} from '../web/card-serials.js';
 import {impossibleTier} from '../web/impossible-cards.js';
 import {cardCategories} from '../web/pack-engine.js';
 import {copiesByFinish,tradeCardLimit,tradeKey} from '../web/trade-rules.js';
@@ -37,29 +38,35 @@ function lockedForTrade(wallet,id,now){
  return '';
 }
 
-export function tradeCard(row,finish,wallet){
+export function tradeCard(row,finish,wallet,progress=wallet?.training?.[row[0]]){
  const id=row[0],difficulty=row[6],tier=cardCategories.indexOf(difficulty);
- const base=statsFor(row),progress=wallet?.training?.[id],stats=progress?statsFor(row,progress):base;
+ const base=statsFor(row),stats=progress?statsFor(row,progress):base;
  const moves=skillsFor(row);
  return {id,title:row[1],creator:row[2]||'',difficulty,tier,finish,rank:tier>=10?row[10]||0:0,
   attack:stats.attack,hp:stats.maxHp,level:stats.level,role:stats.role,basePower:combatPower(base),
   basic:moves.basicName,signature:moves.signatureName,signatureDetail:moves.detail};
 }
 
-export function snapshotBundle(bundle,cards,wallet,minimum,now){
- return bundle.map(({id,finish,count})=>{
+export function snapshotBundle(bundle,cards,wallet,minimum,now,reserved){
+ return bundle.map(({id,finish,count},index)=>{
   const record=cards.get(id);
   if(!record||copiesByFinish(record)[finish]<count)reject('A card or finish is no longer available in this quantity.',409);
-  const card=tradeCard(record.row,finish,wallet);
+  const held=reserved?.[index]?.paperCopies?.map(p=>p.key);
+  const stillOwned=held?.length===count&&new Set(held).size===count&&held.every(k=>finishOf(k)===finish&&hasCopy(record,k));
+  const keys=stillOwned?held:picksToSpend(record,finish,count);
+  const paperCopies=keys.map(key=>copySnapshot(record,wallet,key));
+  const card=tradeCard(record.row,finish,wallet,paperCopies[0]?.training||{});
   if(card.tier<minimum)reject('Every card received must be '+cardCategories[minimum]+(minimum===cardCategories.length-1?'':'+')+'.',409);
   if(lockedForTrade(wallet,id,now))reject(card.title+' is in battle or recovering. Try again when it is available.',409);
-  const serials=serialsToSpend(record,finish,count);
-  return {...card,count,...(serials.length?{serials}:{} )};
+  const serials=keys.map(editionOf).filter(Boolean);
+  return {...card,count,paperCopies,...(serials.length?{serials}:{} )};
  });
 }
 
 export function verifyTradeSerials(saved,current){
  for(const [i,item] of current.entries()){
+  if(saved[i].paperCopies&&JSON.stringify(saved[i].paperCopies)!==JSON.stringify(item.paperCopies))reject('The copies or their condition changed. Create a new offer.',409);
+  if(!saved[i].paperCopies&&item.paperCopies.some(p=>p.condition))reject('A card in this offer has been damaged. Create a new offer.',409);
   if((saved[i].serials||[]).join(',')!==(item.serials||[]).join(',')){
    reject('The numbered copies in this offer changed. Create a new offer.',409);
   }
@@ -86,7 +93,8 @@ export async function browseCollection(db,playerId,wallet,{term,minimum,difficul
   const card=JSON.parse(saved),locked=lockedForTrade(wallet,card.id,now);
   return Object.entries(copiesByFinish(card)).filter(([type,count])=>count>0&&(!finish||type===finish)).map(([type,owned])=>{
    const serials=cardSerials(card,type);
-   return {...tradeCard(card.row,type,wallet),owned,locked,...(serials.length?{serials}:{})};
+   const paperCopies=picksToSpend(card,type,Math.min(owned,tradeCardLimit)).map(key=>copySnapshot(card,wallet,key));
+   return {...tradeCard(card.row,type,wallet,paperCopies[0]?.training||{}),owned,locked,paperCopies,...(serials.length?{serials}:{})};
   });
  });
  return {cards,more:results.length>tradePageSize};
@@ -101,9 +109,9 @@ export function exchangeCards(wallet,collection,give,receive,now){
   counts[item.finish]+=offset;
   const copies=counts.standard+counts.holo+counts.antimatter;
   if(!Number.isSafeInteger(copies))reject('One collection is at its copy limit.',409);
-  if(offset<0)removeCardSerials(card,item.finish,item.serials||[]);
-  else addCardSerials(card,item.finish,item.serials||[]);
-  Object.assign(card,{copies,holoCopies:counts.holo,antimatterCopies:counts.antimatter});
+  const keys=item.paperCopies?.map(p=>p.key);
+  if(offset<0)takeCopies(card,wallet,item.finish,item.count,{keys});
+  else receiveCopies(card,wallet,item.finish,item.paperCopies||[],item.serials||[],item.count);
   if(offset>0){
    card.last=now;
    if(item.finish==='holo')card.everHolo=true;

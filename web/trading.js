@@ -43,7 +43,7 @@ export function createTrading(root,{coverSource,syncWallet}){
    return;
   }
   root.innerHTML='<section class="trade-room" aria-labelledby="tradeTitle"><div class="trade-title"><div><h1 id="tradeTitle">'+gdText('Trading')+'</h1><p>'+tradeLevelNotice+'</p></div>'+
-   '<button class="outline trade-settings-button" type="button" data-trade-settings>'+ico('settingsCog')+' Trade settings</button></div>'+
+   '<button class="outline trade-settings-button" type="button" data-trade-settings>'+ico('settingsCog')+' '+gdText('Trade settings')+'</button></div>'+
    '<nav class="trade-tabs" aria-label="Trading sections">'+tabs.map(([key,title,icon])=>'<button type="button" data-trade-tab="'+key+'" aria-pressed="false">'+
     ico(icon)+gdText(title)+(key==='incoming'||key==='outgoing'?'<span class="notice-count" data-trade-count="'+key+'" hidden></span>':'')+'</button>').join('')+'</nav>'+
     '<div class="trade-content" data-trade-content></div><dialog class="player-dialog trade-dialog" aria-labelledby="tradeDialogTitle">'+
@@ -69,7 +69,7 @@ function createRoom(room,cover,syncWallet,tradeId){
  };
  function drawFind(){
   content.innerHTML='<section class="trade-panel trade-find"><h2>Find player</h2>'+
-   (!settings.enabled?'<p class="trade-empty">Trading is disabled for your account. <button type="button" class="outline" data-trade-settings>'+ico('settingsCog')+' Trade settings</button></p>':'<form class="trade-search" data-find-player><label>Discord username or ID'+
+   (!settings.enabled?'<p class="trade-empty">Trading is disabled for your account. <button type="button" class="outline" data-trade-settings>'+ico('settingsCog')+' '+gdText('Trade settings')+'</button></p>':'<form class="trade-search" data-find-player><label>Discord username or ID'+
     '<input type="search" name="query" value="'+esc(query)+'" placeholder="Username, display name, or Discord ID" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" required></label>'+
     '<button type="submit" class="primary">Find player</button></form><div data-trade-results aria-live="polite"></div>')+'</section>';
   if(settings.enabled)drawPlayers();
@@ -115,7 +115,7 @@ function createRoom(room,cover,syncWallet,tradeId){
   content.innerHTML='<section class="trade-composer"><div class="trade-composer-head"><div><button class="outline trade-back" type="button" data-trade-back>'+ico('left')+' Find player</button>'+
    '<div class="trade-partner">'+avatar(player)+'<div><h2>Trade with '+esc(player.name)+'</h2><p>'+esc(accountName(player))+(player.username?' · ':'')+'Level '+player.level+'</p></div></div></div></div>'+
    '<div class="trade-columns">'+composeSide('give','You offer','Add your cards')+composeSide('get','You receive','Browse their cards')+'</div>'+
-   '<div class="trade-send"><div><p class="trade-balance" data-trade-balance aria-live="polite"></p><p>Training stays with each player.</p><p class="trade-action-status" data-trade-status role="status"></p></div>'+
+   '<div class="trade-send"><div><p class="trade-balance" data-trade-balance aria-live="polite"></p><p>Each copy keeps its level and condition when traded.</p><p class="trade-action-status" data-trade-status role="status"></p></div>'+
    '<button class="primary" type="button" data-propose>Send offer</button></div></section>';
   paintDraft();
  }

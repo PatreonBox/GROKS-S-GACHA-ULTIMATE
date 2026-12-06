@@ -106,6 +106,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
     else entry.title=exact;
     entry.setAttribute('aria-label',exact);
    }
+   stats.querySelector('[data-sale-balance]').hidden=!values.salePoints;
    collectionProgress.max=values.collectible||1;
    collectionProgress.value=values.unique;
    const arena=values.arena||{elo:0},rank=arenaRank(arena.elo);

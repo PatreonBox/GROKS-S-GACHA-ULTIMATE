@@ -1879,7 +1879,9 @@ test('Competing offers cannot exchange the same copy twice and unresolved offers
  assert.deepEqual(results.map(res=>res.status).sort(),[200,409]);
  const wallet=(await f.json(sender)).wallet;
  assert.deepEqual(wallet.squad,[]);
- assert.equal(wallet.training[give[0]].xp,500);
+ assert.equal(wallet.training[give[0]],undefined);
+ const recipient=results[0].ok?a:b;
+ assert.equal((await f.json(recipient)).wallet.training[give[0]].xp,500);
  assert.equal(f.owned(sender,give[0]).copies,0);
  assert.equal(f.owned(sender,get[0]).copies,1);
  assert.equal(Number(f.owned(a,get[0]).copies===0)+Number(f.owned(b,get[0]).copies===0),1);
@@ -2064,4 +2066,77 @@ test('music and sound effects default to 50% and can be adjusted independently a
   setAudioPercent('sfx',0);assert.equal(audioPercent('music'),40);
   setAudioPercent('music',101);assert.equal(audioPercent('music'),40);assert.ok(events>=4);
  }finally{stop();setAudioPercent('music',original[0]);setAudioPercent('sfx',original[1]);}
+});
+
+test('owned copy actions persist separate training, reject stale bends and pay a ripped sale exactly once',async t=>{
+ const f=tradeFixture(t),[row,food]=await tradePool('Easy'),id=row[0];
+ const player=f.player('paper_owner',20,{wallet:{training:{[id]:{xp:700}}}});
+ f.card(player,row,2);
+ let rev=0;
+ const press={id,copy:'standard:u2',corner:0,direction:1,force:100,acknowledged:true};
+ const call=async(action,args={},status=200)=>{
+  const d=await f.command(player,action,{...press,revision:rev,...args},status);
+  if(d.wallet)rev=d.wallet.cardsRevision??rev;
+  return d;
+ };
+ await call('card.sellRipped',{confirmed:true},400);
+ const selected=await call('card.selectCopy');assert.equal(selected.wallet.training[id],undefined);
+ assert.equal(selected.result.card.prints['standard:u1'].training.xp,700);
+ f.card(player,food,10);
+ const {feedingOptions,planFeeding,feedPlanKey,topFeedKey}=await import('../web/card-feeding.js');
+ const stock=[f.owned(player,id),f.owned(player,food[0])];
+ const line=feedingOptions(stock,selected.wallet,stock[0],true).find(item=>item.id===food[0]);
+ const plan=planFeeding(100000,[{...line,count:4}]);
+ const training={targetId:id,targetCopy:'standard:u2',sources:[{id:food[0],count:4}],expectedXP:0,expectedPlan:feedPlanKey(plan),confirmedTop:topFeedKey(plan),confirmedWaste:plan.wasted};
+ await f.command(player,'card.feed',{...training,targetCopy:'standard:u1'},400);
+ const trained=await f.command(player,'card.feed',training);
+ rev=trained.wallet.cardsRevision;assert.ok(trained.wallet.training[id].xp>0);
+ assert.equal(f.owned(player,id).prints['standard:u1'].training.xp,700);
+ await call('card.bend',{acknowledged:false},400);
+ const first=await call('card.bend');assert.equal(first.result.card.prints['standard:u2'].condition,0);
+ await call('card.bend',{revision:0},400);
+ let mark=first.result.card.prints['standard:u2'],conditions=new Set([mark.condition]);
+ while(mark.wear+43<375){const d=await call('card.bend');mark=d.result.card.prints['standard:u2'];conditions.add(mark.condition);}
+ assert.deepEqual([...conditions],[0,1,2]);
+ const beforeTear=JSON.parse(JSON.stringify(f.owned(player,id)));
+ await call('card.bend',{},400);assert.deepEqual(f.owned(player,id),beforeTear);
+ const torn=await call('card.bend',{confirmTear:true});assert.equal(torn.result.card.prints['standard:u2'].condition,3);
+ assert.equal(torn.result.card.prints['standard:u1'].condition,undefined);
+ await call('card.sellRipped',{confirmed:false},400);
+ const receipt={action:'card.sellRipped',args:{id,copy:'standard:u2',revision:rev,confirmed:true},requestId:crypto.randomUUID()};
+ const sold=await f.json(player,'/api/game',receipt);
+ const {mintUnits}=await import('../web/card-handling.js');
+ assert.equal(sold.result.paid,Math.round(mintUnits({row},'standard')*.2));
+ assert.equal(sold.wallet.cardSaleUnits,sold.result.paid);assert.equal(sold.wallet.training[id].xp,700);
+ const again=await f.json(player,'/api/game',receipt);
+ assert.equal(again.wallet.cardSaleUnits,sold.result.paid);assert.equal(f.owned(player,id).copies,1);
+ await call('card.sellRipped',{confirmed:true},400);
+ assert.equal((await f.json(player)).wallet.cardSaleUnits,sold.result.paid);
+});
+
+test('a pending offer detects new damage and a fresh receipt transfers the priced copy with its creases',async t=>{
+ const f=tradeFixture(t),[give,get]=await tradePool('Normal'),a=f.player('paper_trade_a'),b=f.player('paper_trade_b');
+ f.card(a,give,2);f.card(b,get,1);
+ const proposal=()=>f.send(a,'propose',{player:b.id,offered:[tradeLine(give)],requested:[tradeLine(get)]});
+ const {trade:initial}=await proposal(),id=give[0],copy='standard:u2';
+ let rev=0,damaged;
+ do{
+  damaged=await f.command(a,'card.bend',{id,copy,force:100,direction:-1,corner:2,acknowledged:true,revision:rev});
+  rev=damaged.wallet.cardsRevision;
+ }while(!damaged.result.card.prints[copy].condition);
+ const {error}=await f.send(b,'accept',{id:initial.id},409);assert.match(error,/condition changed/);
+ const {trade:fresh}=await proposal();
+ assert.equal(fresh.give[0].paperCopies[0].condition,1);
+ // Another pull must not substitute the newer mint copy for the offered creased one.
+ const stack=f.owned(a,id);stack.copies++;
+ f.sqlite.prepare('UPDATE game_cards SET card=? WHERE player_id=? AND level_id=?').run(JSON.stringify(stack),a.id,id);
+ const {trade:receipt}=await f.send(b,'accept',{id:fresh.id});
+ const from=receipt.get[0].paperCopies[0],received=f.owned(b,id);
+ assert.equal(from.condition,1);assert.deepEqual(received.prints['standard:u1'].corners,from.corners);
+ assert.equal(f.owned(a,id).copies,2);assert.equal(f.owned(a,id).prints,undefined);
+ const {mintUnits}=await import('../web/card-handling.js');
+ const {tradeUnits}=await import('../web/trade-rules.js');
+ const units=Math.round(mintUnits({row:give},'standard')*.85);
+ assert.equal(tradeUnits(receipt.get[0]),units);
+ assert.equal(f.sqlite.prepare('SELECT collection_rep FROM game_profiles WHERE player_id=?').get(b.id).collection_rep,units);
 });

@@ -13,7 +13,10 @@
 .fusion-pair-print{min-width:0;position:relative}
 .fusion-pair-left{transform:rotateY(10deg) rotateZ(-4deg)}
 .fusion-pair-right{transform:rotateY(-10deg) rotateZ(4deg)}
-.fusion-pair-joint{width:clamp(23px,5vw,34px);height:auto;flex:none;object-fit:contain}
+.fusion-pair-joint{width:clamp(23px,5vw,34px);aspect-ratio:1;flex:none;display:grid;filter:drop-shadow(0 2px 0 #111a)}
+.fusion-pair-joint i,.fusion-pair-joint i::before,.fusion-pair-joint i::after{display:block;position:relative;clip-path:polygon(32% 0,68% 0,68% 32%,100% 32%,100% 68%,68% 68%,68% 100%,32% 100%,32% 68%,0 68%,0 32%,32% 32%);background:white}
+.fusion-pair-joint i::before,.fusion-pair-joint i::after{content:"";position:absolute;inset:1px;background:#161c17}
+.fusion-pair-joint i::after{inset:3px;background:linear-gradient(#c7ff59 0 26%,#97ed28 27% 50%,#65be18 51% 77%,#398b12 78%)}
 .fusion-pair-print>.level-card,.fusion-theatre .level-card{margin:0;cursor:default}
 .fusion-pair-print>.level-card:hover,.fusion-theatre .level-card:hover{transform:none}
 

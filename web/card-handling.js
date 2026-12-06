@@ -1,0 +1,32 @@
+import {bendPaper,chooseCopy,copyCondition,finishOf,hasCopy,printValue,takeCopies} from './card-copies.js';
+import {combatPower,statsFor} from './battle-engine.js';
+import {tradeUnits} from './trade-rules.js';
+
+export const mintUnits=(card,finish)=>tradeUnits({basePower:combatPower(statsFor(card.row)),finish});
+export function handleOwnedCopy(action,{w,records,args,changes,now}){
+ const card=records.find(item=>item.id===args.id);
+ if(!hasCopy(card,args.copy))throw Error('This copy is no longer in your collection.');
+ if(!Number.isSafeInteger(args.revision)||args.revision!==(w.cardsRevision||0))throw Error('Your collection changed. Reopen the viewer to see the current copy.');
+ if(Object.values(w.drills||{}).some(d=>d.id===card.id)||w.armyRun?.players?.some(p=>p.row?.[0]===card.id)||
+  (w.battle?.status==='active'&&w.battle.allies.some(p=>p.id===card.id))||(w.injuries?.[card.id]||0)>now)
+  throw Error('Finish this card’s activity or recovery before changing it.');
+ let paid=0;
+ if(action==='bend')bendPaper(card,w,args.copy,args);
+ if(action==='select')chooseCopy(card,w,args.copy);
+ if(action==='sell'){
+  if(copyCondition(card,args.copy)!==3||args.confirmed!==true)throw Error('Only a ripped copy can be sold. Confirm the sale.');
+  const finish=finishOf(args.copy);
+  paid=printValue(mintUnits(card,finish),3);
+  const balance=(w.cardSaleUnits||0)+paid;
+  if(!Number.isSafeInteger(balance))throw Error('Your sale point balance is full.');
+  takeCopies(card,w,finish,1,{keys:[args.copy]});
+  w.cardSaleUnits=balance;
+  if(!card.copies){
+   if(w.squad)w.squad=w.squad.filter(id=>id!==card.id);
+   if(w.squadFinishes)delete w.squadFinishes[card.id];
+   if(w.showcaseCards)w.showcaseCards=w.showcaseCards.filter(id=>id!==card.id);
+  }
+ }
+ changes.set(card.id,card);
+ return {card,paid};
+}

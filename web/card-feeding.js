@@ -1,7 +1,7 @@
 import {compactStat} from './display-numbers.js';
 import {combatPower,statsFor} from './battle-engine.js';
 import {addCardXP,cardGrowth,feedXP,spareCopies} from './card-growth.js';
-import {spendCardSerials} from './card-serials.js';
+import {finishOf,leadCopy,takeCopies} from './card-copies.js';
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {difficulties} from './drop-access.js';
 import {impossibleCategory,impossibleTier} from './impossible-cards.js';
@@ -51,7 +51,8 @@ export function feedingOptions(records,wallet,target,onlySpares=true,now=Date.no
   const quote=feedQuote(card,targetValue),training=wallet.training?.[card.id];
   ranking.push({id:card.id,power:training?combatPower(statsFor(card.row,training)):quote.value});
   const keep=Math.max(onlySpares?1:0,reserved.get(card.id)||0);
-  quote.available=Math.max(0,Math.min(copiesByFinish(card).standard,card.copies-keep));
+  const trainingStandard=card.id===target.id&&finishOf(leadCopy(target))==='standard'?1:0;
+  quote.available=Math.max(0,Math.min(copiesByFinish(card).standard-trainingStandard,card.copies-keep));
   if(quote.eligible&&quote.available)options.push({id:card.id,card,quote});
  }
  ranking.sort((a,b)=>b.power-a.power||a.id-b.id);
@@ -86,6 +87,7 @@ export function applyFeeding(wallet,records,args,changes=new Map(),now=Date.now(
  const inventory=new Map(records.map(card=>[card.id,card]));
  const target=inventory.get(targetId);
  if(!target||!(target.copies>0))throw Error('Choose a card you own to level up.');
+ if(args.targetCopy!==undefined&&args.targetCopy!==leadCopy(target))throw Error('The active copy changed. Review your training selection.');
  const difficulty=target.row[6],progress={...wallet.training?.[targetId]},growth=cardGrowth(progress,difficulty);
  if(growth.maxed)throw Error('This card is at max level.');
  if(expectedXP!==undefined&&expectedXP!==growth.xp)throw Error('This card’s XP changed. Review the feed again.');
@@ -118,8 +120,7 @@ export function applyFeeding(wallet,records,args,changes=new Map(),now=Date.now(
   throw Error('Confirm this high-value feed with '+compactStat(plan.wasted)+' XP over the level cap.');
  for(const {id,count:used} of plan.items){
   const source=inventory.get(id);
-  spendCardSerials(source,'standard',used);
-  source.copies-=used;
+  takeCopies(source,wallet,'standard',used,{protect:id===targetId?leadCopy(source):null});
   changes.set(id,source);
  }
  const xp=addCardXP(progress,plan.xp,difficulty);

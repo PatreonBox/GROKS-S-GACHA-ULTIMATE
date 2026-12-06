@@ -165,7 +165,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
  const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  const cachedRep=position?.repUnits??record.collection_rep;
  const records=!powerIsCurrent(record)||cachedRep==null?await inventory(db,record.player_id):null;
- return {badges:selectedProfileBadges(wallet),rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
+ return {...(wallet.cardSaleUnits?{salePoints:wallet.cardSaleUnits/1000}:{}),badges:selectedProfileBadges(wallet),rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
   coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
   ...(record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
@@ -366,7 +366,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
     openingId:priorOpening};
    if(kingdomAction)settleKingdomVisitors(wallet,now);
    if(dailyClaim)await restoreDailyReceipts(db,record.player_id,wallet);
-   try{result=prepared.apply(wallet,records||[],changes,now,true,editionDraft?.mint);}
+   try{result=prepared.apply(wallet,records?.map(card=>({...card}))||[],changes,now,true,editionDraft?.mint);}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
    if(kingdomAction)settleKingdomVisitors(wallet,now,true);
    updateAchievements(wallet,{records:changes.size?records:undefined,changes,deferDemonKeys,

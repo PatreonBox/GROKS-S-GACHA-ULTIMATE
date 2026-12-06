@@ -93,7 +93,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
  const status=reconnecting?'Moves pause while the game reconnects.':pending==='move'?'Waiting for the server to confirm.':
   playing?'The move is playing out.':turn===seat?'Choose an attack, signature or guard.':'Waiting for '+away.alias+' to choose a move.';
  const selectedAlly=playing?.side===seat?playing.from:home.cursor;
- const viewerTurn=turn===seat,side=(team,enemy)=>'<div class="battle-side"><h3><span>'+(enemy?'Opposing squad':'Your squad')+'</span>'+
+ const viewerTurn=turn===seat,side=(team,enemy)=>'<div class="battle-side" data-team="'+(enemy?'enemies':'allies')+'"><h3><span>'+(enemy?'Opposing squad':'Your squad')+'</span>'+
   '<small title="'+enc(team.alias)+'">'+enc(team.alias)+' · '+compactStat(team.elo)+' Elo</small></h3>'+
   '<div class="formation">'+team.cards.map((unit,index)=>unitTile(unit,index,enemy?'enemies':'allies',{
    selected:!finished&&unit.hp>0&&index===(enemy?target:selectedAlly),

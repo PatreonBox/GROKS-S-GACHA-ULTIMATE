@@ -9,7 +9,7 @@ export function serializeWallet(wallet){
  const {coins,gems,demonKeys,kingdom}=wallet;
  const tenths=gemTenths(gems);
  if(!validCoinAmount(coins)||!wholeBalance(tenths)||gems!==tenths/10||
-    !optionalWholeBalance(demonKeys)||!optionalWholeBalance(kingdom?.mana)||
+    !optionalWholeBalance(demonKeys)||!optionalWholeBalance(wallet.cardSaleUnits)||!optionalWholeBalance(kingdom?.mana)||
     !optionalWholeBalance(kingdom?.stars)||!optionalWholeBalance(kingdom?.earnedStars)){
   reject('This change would put a currency balance outside the wallet limits.',409);
  }

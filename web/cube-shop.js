@@ -72,7 +72,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
  function unlockAction(cube,active,has){
   const {id,name,unlock,price,achievementId}=cube;
   if(has)return '<button type="button" data-cube="'+id+'" aria-label="'+(active?'Equipped ':'Equip ')+name+'" '+
-   (busy||active?'disabled':'')+'>'+(active?'✓ Equipped':'Equip')+'</button>';
+   (busy||active?'disabled':'')+'>'+(active?ico('check')+' Equipped':'Equip')+'</button>';
   if(unlock==='achievement'){
    const stage=achievementById(achievementId);
    return '<a class="cube-requirement" href="#progression/achievements/'+achievementId+'" aria-label="View '+stage.name+

@@ -289,7 +289,10 @@
  --deck-clearance:26px;
  --board-padding:clamp(10px,2.1vw,29px);
  --row-gaps:calc((var(--board-columns) - 1) * var(--tile-gap));
- --tile-width:min(var(--game-card-width),calc((100cqw - 2 * var(--board-padding) - var(--row-gaps) - var(--deck-clearance)) / var(--board-columns)));
+ --card-rows:2;
+ --label-room:clamp(94px,16dvh,146px);
+ --height-fit:calc((100cqh - var(--label-room)) * 8 / 11 / var(--card-rows));
+ --tile-width:min(var(--game-card-width),max(38px,var(--height-fit)),calc((100cqw - 2 * var(--board-padding) - var(--row-gaps) - var(--deck-clearance)) / var(--board-columns)));
  padding:clamp(10px,2dvh,21px) var(--board-padding);
  gap:0;
 }
@@ -452,7 +455,9 @@
  .card-reaction{font-size:11px;padding:2px 4px}
 }
 @media(max-width:650px) and (orientation:portrait){
- .live-field .arena-view{--board-columns:2;--deck-clearance:8px}
+ .live-field .arena-view{--board-columns:2;--deck-clearance:8px;--label-room:140px}
+ .live-field .arena-view:has(.formation>:nth-child(3)){--card-rows:3}
+ .live-field .arena-view:has([data-team="enemies"] .formation>:nth-child(3)):has([data-team="allies"] .formation>:nth-child(3)){--card-rows:4}
  .live-field .full-card .fighter-data{padding-top:3px}
  .live-field .fighter-numbers{display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
  .live-field .fighter-data strong{font-size:13px}

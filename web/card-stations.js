@@ -122,12 +122,12 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    }
    return {discovered,claimable};
   });
-  const claimAll='<button type="button" class="index-claim-all" data-claim="all" aria-label="Claim all index rewards" '+(!claimCount||busy?'disabled':'')+'>Claim All</button>';
+  const claimAll='<button type="button" class="index-claim-all" data-claim="all" aria-label="Claim all index rewards" '+(!claimCount||busy?'disabled':'')+'>'+gdText('Claim All')+'</button>';
   return '<section class="station-heading"><div><h2>'+gdText('Card index')+'</h2></div><span>'+compactStat(all.length)+' discovered</span></section>'+vaultEntry(vaultClaims.length)+'<div class="index-categories">'+difficulties.map((diff,i)=>{
    const {discovered,claimable}=progress[i];
    const label=diff+' · '+discovered+' of '+pools[i].length+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
    return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'" aria-label="'+label+'">'+faceIcon(diff)+
-    '<span class="index-category-copy"><span>'+diff+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
+    '<span class="index-category-copy"><span>'+gdText(diff)+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
     (claimable?indexClaimBadge(claimable):'')+'</span></span></button>';
   }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+compactStat(progress[t].discovered)+' / '+compactStat(pools[t].length)+' discovered</p><progress aria-label="'+d+' discoveries" value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+
    (t?categoryPayout(t,progress[t].claimable):'')+'</div><div class="collection-tools"><input type="search" id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
@@ -136,7 +136,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   const found=all.filter(c=>c.row[6]===impossibleCategory).length;
   const label='Secret vault · '+found+' of '+impossibleCount+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
   return '<a class="vault-entry" href="#gacha/vault" aria-label="'+label+'"><span class="vault-sigil" aria-hidden="true">?</span>'+
-   '<span><strong>??? Secret vault</strong><small>Level 15+ · Demon banners and Godly packs · '+found+' / '+impossibleCount+' discovered</small></span>'+
+   '<span><strong>'+gdText('??? Secret vault')+'</strong><small>Level 15+ · Demon banners and Godly packs · '+found+' / '+impossibleCount+' discovered</small></span>'+
    (claimable?indexClaimBadge(claimable):'')+'</a>';
  }
  function vault(){

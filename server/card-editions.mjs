@@ -42,6 +42,8 @@ export function draftCardEditions(){
   const issued=serial=>serial<0?numbers.get(serial):serial;
   for(const card of changes.values())for(const [finish,serials] of Object.entries(card.serials||{})){
    card.serials[finish]=serials.map(issued);
+   const prefix=finish+':s',key=card.leadCopy;
+   if(key?.startsWith(prefix+'-'))card.leadCopy=prefix+issued(Number(key.slice(prefix.length)));
   }
   if(pull?.serials)for(const [index,serial] of Object.entries(pull.serials))pull.serials[index]=issued(serial);
   if(merge?.serial<0)merge.serial=issued(merge.serial);

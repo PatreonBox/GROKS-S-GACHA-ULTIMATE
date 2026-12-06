@@ -476,7 +476,7 @@
 .pack-reveal .tear-scene {gap:clamp(15px,2.7vh,30px);padding-inline:8px}
 .pack-reveal .tear-caption {text-align:center;font:700 clamp(14px,2vw,21px)/1.3 var(--game-font)}
 .pack-reveal .tear-target {--tear:0;--cut:calc(var(--tear)*100%);--start:0%;--end:100%;--tooth:2%;
- --lip:min(9%,calc(var(--tear)*80%));--turn:-1;
+ --lip:6.7%;--turn:-1;
  --tear-width:min(64vw,43svh,360px);width:var(--tear-width);height:auto;aspect-ratio:148/202;touch-action:none;user-select:none;cursor:grab}
 .pack-reveal .tear-target:has(.pack-halo){margin-block-start:calc(var(--tear-width) * .32 + 6px)}
 .pack-reveal .tear-target:active {cursor:grabbing}
@@ -485,13 +485,14 @@
 .pack-reveal .tear-target .pile-item {transform:translate(calc(var(--offset)*2.2px),calc(var(--offset)*-1.6px)) rotate(calc(var(--offset)*.85deg))}
 .pack-reveal .tear-target .pile-item:last-child .foil-base {
  clip-path:polygon(var(--start) var(--lip),calc(var(--cut) - var(--tooth)) calc(var(--lip)*.88),var(--cut) var(--lip),var(--cut) 0,var(--end) 0,var(--end) 100%,var(--start) 100%);
- transform-origin:50% 100%;transform:rotate(calc(var(--turn)*var(--tear)*-.9deg))}
+ transform:none}
 .pack-reveal .tear-target .pile-item:last-child .foil-seal {
- clip-path:polygon(var(--cut) 0,var(--end) 0,var(--end) 90%,var(--cut) 100%)}
+ clip-path:polygon(var(--cut) 0,var(--end) 0,var(--end) 100%,var(--cut) 100%)}
 .pack-reveal .tear-target .pile-item:last-child .foil-peel {
- clip-path:polygon(var(--start) 0,var(--cut) 0,var(--cut) 96%,var(--start) 88%);
- background-color:var(--foil);transform-origin:var(--cut) 20%;
- transform:translate(calc(var(--turn)*var(--tear)*5%),calc(var(--tear)*-36%)) rotate(calc(var(--turn)*var(--tear)*-13deg))}
+ clip-path:polygon(var(--start) 0,var(--cut) 0,var(--cut) 100%,var(--start) 100%);
+ background-color:var(--foil);transform-origin:var(--cut) 100%;
+ transform:rotate(calc(var(--turn)*var(--tear)*-7deg));
+ box-shadow:inset 0 -2px 0 #e7f6fb91}
 .pack-inner-cards {position:absolute;inset:3% 5% 4%;display:block}
 .pack-inner-cards>* {position:absolute;inset:2% 3% 0;display:block;border:2px solid #c9dbeb;border-radius:4% / 3%;
  background:#192842 url('/assets/ui/mine-grid.webp') center / cover;background-blend-mode:soft-light;box-shadow:0 -1px 2px #0c0b1c}

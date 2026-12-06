@@ -1,3 +1,4 @@
+import {leadCopy} from './card-copies.js';
 import {compactStat} from './display-numbers.js';
 import {ico} from './icons.js';
 import {cardGrowth,xpAt} from './card-growth.js';
@@ -163,7 +164,7 @@ export function createFeedPicker({card,enc,onFeed}){
   const lines=all?allFeedLines(options):selection(),plan=planFeeding(growth.room,lines);
   if(!plan.consumed)return;
   const top=topFeedItems(plan),valuable=plan.items.some(item=>item.valuable);
-  const args={onlySpares:spares.checked,expectedXP:growth.xp,expectedPlan:feedPlanKey(plan),
+  const args={targetCopy:leadCopy(ownedCards.find(item=>item.id===card.id)),onlySpares:spares.checked,expectedXP:growth.xp,expectedPlan:feedPlanKey(plan),
    ...(all?{all:true}:{sources:plan.items.map(({id,count})=>({id,count}))})};
   if(!all&&!top.length&&!valuable){commit(args);return}
   review={...args,confirmedWaste:plan.wasted,confirmedTop:topFeedKey(plan)};

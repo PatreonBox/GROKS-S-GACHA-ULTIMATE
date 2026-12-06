@@ -1,3 +1,5 @@
+import {handleOwnedCopy} from './card-handling.js';
+import {anchorCopy,copyAt,copyProgress,finishCount,preferredCopy} from './card-copies.js';
 import {squadFinishes,squadPrint} from './squad-print.js';
 import {deployedCopyPrint} from './card-serials.js';
 import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,quoteUpgrade,randomBelow,
@@ -127,6 +129,7 @@ function saveOpening(wallet,records,changes,pull,now,mintSerial){
   const id=row[0];
   let entry=owned.get(id);
   if(!entry){entry={id,row,copies:0,holoCopies:0,antimatterCopies:0};owned.set(id,entry);newIds.push(id);}
+  anchorCopy(entry,wallet);
   entry.row=row;
   entry.copies+=1;
   entry.holoCopies=(entry.holoCopies||0)+Number(holo.has(index));
@@ -185,7 +188,10 @@ function armyPlayers(wallet,records,ids,starterRows,now) {
   const card=owned.get(id),used=(count.get(id)||0)+1;
   requireRule(card&&card.copies>=used&&(wallet.injuries?.[id]||0)<=now,'Choose healthy, owned Army fighters.');
   count.set(id,used);
-  return {row:card.row,training:wallet.training?.[id],...deployedCopyPrint(card,used-1)};
+  const print=deployedCopyPrint(card,used-1);
+  const offset=used-1-(print.finish==='antimatter'?0:finishCount(card,'antimatter')+(print.finish==='standard'?finishCount(card,'holo'):0));
+  const key=copyAt(card,print.finish,offset);
+  return {row:card.row,training:copyProgress(card,wallet,key),...print};
  });
 }
 
@@ -332,6 +338,9 @@ const rules={
   w[id]=level+count;
   awardPlayerXp(w,4*count);
  }},
+ 'card.bend':{cards:true,run:ctx=>handleOwnedCopy('bend',ctx)},
+ 'card.selectCopy':{cards:true,run:ctx=>handleOwnedCopy('select',ctx)},
+ 'card.sellRipped':{cards:true,run:ctx=>handleOwnedCopy('sell',ctx)},
  'card.feed':{cards:true,run:({w,records,changes,args,now})=>{
   const result=applyFeeding(w,records,args,changes,now);
   const playerXpEarned=Math.min(35,result.consumed*3);
@@ -385,7 +394,8 @@ const rules={
   requireRule(!campaign||stageUnlocked(w,tier),'Clear the previous campaign stage first.');
   requireRule(enemies.length===4&&enemies.every(Boolean),'The opposing squad could not load.');
   w.squad=[...ids];
-  w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,w.training||{});
+  const training=Object.fromEntries(ids.map(id=>[id,copyProgress(owned.get(id),w,preferredCopy(owned.get(id),w.squadFinishes?.[id]))]));
+  w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,training);
   w.squadFinishes=Object.fromEntries(w.battle.allies.map(unit=>{
    Object.assign(unit,squadPrint(owned.get(unit.id),w.squadFinishes?.[unit.id]));
    return [unit.id,unit.finish];

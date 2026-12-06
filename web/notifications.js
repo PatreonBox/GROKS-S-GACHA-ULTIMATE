@@ -103,9 +103,7 @@ export function setupNotifications({load,mark,membershipResult}){
    if(state.unread){
     const count=document.createElement('b');
     count.textContent=state.unread>99?'99+':String(state.unread);
-    const alert=document.createElement('img');
-    alert.src='/assets/ui/new-alert.webp';alert.alt='';
-    badge.append(count,alert);
+    badge.append(count);
    }
   }
   bell.setAttribute('aria-label',state.unread?'Notifications, '+state.unread+' unread':'Notifications');

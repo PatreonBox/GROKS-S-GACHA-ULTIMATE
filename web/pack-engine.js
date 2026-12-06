@@ -3,7 +3,7 @@ import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,
 import {cardRarity,rarityGroupLabel} from './card-rarity.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
-import {spendCardSerials} from './card-serials.js';
+import {anchorCopy,takeCopies} from './card-copies.js';
 import {gameRead,gameCommand} from './game-client.js';
 import {changeCoins,coinLimit,normalizeCoinWallet} from './coin-economy.js';
 import {packStockLimit} from './pack-stock.js';
@@ -385,14 +385,14 @@ export const strongestMergeFirst=(a,b)=>compareMergeStrength(a.row,b.row,cardCat
 
 function fusePair(w,source,dest,promotionSteps,now,mintSerial){
  const first=finishAt(source,0),finish=finishAt(source,1);
- if(first===finish)spendCardSerials(source,finish,2);
+ const consumingAll=source.copies===2;
+ const legacyTraining=consumingAll?w.training?.[source.id]:null;
+ if(first===finish)takeCopies(source,w,finish,2,{keepLegacyTraining:true});
  else{
-  spendCardSerials(source,first,1);
-  spendCardSerials(source,finish,1);
+  takeCopies(source,w,first,1,{keepLegacyTraining:true});
+  takeCopies(source,w,finish,1,{keepLegacyTraining:true});
  }
- source.copies-=2;
- source.holoCopies=(source.holoCopies||0)-Number(first==='holo')-Number(finish==='holo');
- source.antimatterCopies=(source.antimatterCopies||0)-Number(first==='antimatter')-Number(finish==='antimatter');
+ anchorCopy(dest,w);
  source.everHolo=!!(source.everHolo||source.holoCopies||first==='holo'||finish==='holo');
  source.everAntimatter=!!(source.everAntimatter||source.antimatterCopies||finish==='antimatter');
  dest.copies++;
@@ -405,9 +405,9 @@ function fusePair(w,source,dest,promotionSteps,now,mintSerial){
  if(!source.copies&&w.drills){
   for(const [token,drill] of Object.entries(w.drills))if(drill.id===source.id)delete w.drills[token];
  }
- if(!source.copies&&w.training?.[source.id]){
+ if(!source.copies&&legacyTraining){
   const progress=w.training[dest.id]||{};
-  for(const k of ['spike','saw','endurance','xp'])progress[k]=Math.max(progress[k]||0,w.training[source.id][k]||0);
+  for(const k of ['spike','saw','endurance','xp'])progress[k]=Math.max(progress[k]||0,legacyTraining[k]||0);
   w.training[dest.id]=progress;delete w.training[source.id];w.trainingRevision=(w.trainingRevision||0)+1;
  }
  return {from:source.row[1],source:source.row,row:dest.row,inputs:[first,finish],finish,holo:finish==='holo',

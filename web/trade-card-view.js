@@ -1,3 +1,4 @@
+import {conditionNames,editionOf} from './card-copies.js';
 import {finishLabels} from './card-finishes.js';
 import {tradeRead} from './game-client.js';
 import {tradeUnits} from './trade-rules.js';
@@ -25,8 +26,8 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
   recipient?'<p class="trade-discovery">Collection status unrecorded</p>':'';
  const flags=(count?'<span class="card-action-tag">×'+count+'</span>':'')+
   (marked&&card.newCopies?'<img class="trade-new-sticker" src="/assets/ui/new-sticker.webp" alt="">':'');
- return '<article class="trade-card trade-listing">'+playableCard(card,cover,{flags})+
-  '<div class="trade-card-main">'+status+'<small class="trade-card-role">'+escapeTrade(role)+(owned?' · '+number.format(owned)+' owned':'')+'</small><dl>'+
+ return '<article class="trade-card trade-listing">'+playableCard(card.paperCopies?.length?{...card,edition:editionOf(card.paperCopies[0].key)}:card,cover,{flags})+
+  '<div class="trade-card-main">'+status+'<small class="trade-card-role">'+escapeTrade(role)+(card.paperCopies?.[0]?.condition?' · '+conditionNames[card.paperCopies[0].condition]:'')+(owned?' · '+number.format(owned)+' owned':'')+'</small><dl>'+
   '<div><dt>'+(marketView?'Market value':'Trade value')+'</dt><dd>'+(marketView?tradeValue(market?.value):tradePoints(tradeUnits(card)))+'</dd></div><div><dt>Demand</dt><dd>'+tradeDemand(market?.demand)+'</dd></div></dl>'+
   (locked?'<p class="trade-card-lock">'+escapeTrade(locked)+'</p>':'')+
   (showMoves?'<details class="trade-moves"><summary>Moves</summary><small>Basic attack</small><b>'+escapeTrade(card.basic)+'</b>'+

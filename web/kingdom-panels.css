@@ -149,3 +149,27 @@ body #results .leveltable tr:hover td {background:#4a3225}
   border:2px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none;
  }
 }
+
+/* Scroll the profile contents inside the frame, including Discord avatars. */
+body :is(#playerProfile,#rankedProfile)[open]{display:flex;flex-direction:column;overflow:hidden;padding:0}
+body :is(#playerProfile,#rankedProfile)>.player-dialog-head{position:relative;flex:none;z-index:2}
+body :is(#playerProfile,#rankedProfile)>.player-dialog-body{position:relative;isolation:isolate;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.trade-settings-button,.trade-settings,.trade-settings :is(button,label,input,select,option){font-family:var(--gd-print-font)}
+body .squad-editor .pvp-squad-search select{box-sizing:border-box;appearance:none;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;width:100%;padding:.5rem 1.55rem .5rem .46rem;background:#111928}
+body .squad-editor .pvp-squad-search:has(select){position:relative}
+body .squad-editor .pvp-squad-search:has(select)::after{content:"";position:absolute;pointer-events:none;right:.48rem;bottom:.88rem;width:.8rem;height:.8rem;background:url('/assets/ui/nav-arrow.webp') center / contain no-repeat;transform:rotate(-90deg)}
+body .squad-editor .pvp-squad-search select::picker-icon{display:none}
+@media(min-width:670px){body .squad-editor .pvp-squad-filters{grid-template-columns:minmax(5rem,1.4fr) minmax(9.8rem,1fr) minmax(7rem,.85fr) auto}}
+body .index-categories button,body a.vault-entry{color:white;border:2px solid #fff4da;border-radius:9px;background:var(--gd-gray) center / 160% 160%;box-shadow:inset 0 0 0 2px #201526,inset 0 -5px 0 #10091c40,0 2px #100918;font-family:var(--gd-print-font);text-shadow:0 1px 2px #160f1c}
+body .index-categories button[aria-pressed=true],body .index-categories .index-claim-all:enabled{background:var(--gd-green) center / 160% 160%}
+body .index-categories button:not([aria-pressed=true]):not(:disabled):hover{background:var(--gd-blue) center / 160% 160%}
+body a.vault-entry{background:var(--gd-violet,var(--gd-blue)) center / 150% 180%;padding:10px 16px}
+body a.vault-entry small,body .index-categories small{color:#fff9dc;font-family:var(--gd-print-font);font-size:.76rem}
+body .index-categories button:focus-visible,body a.vault-entry:focus-visible{outline:3px solid #fff485;outline-offset:2px}
+body .live-arena :is(.live-intent,.arena-closed),body .pvp-live.live-arena .live-intent{box-sizing:border-box;min-height:29px;height:auto;padding:3px 9px;gap:7px;border-radius:6px}
+body .live-arena .live-intent .intent-glyph{width:23px;height:23px;border-radius:4px;flex:none}
+body .live-arena .intent-copy{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;line-height:1.06}
+body .live-arena .intent-copy strong{font-size:clamp(13px,1.15vw,16px)}
+body .live-arena .intent-copy>span,body .live-arena .intent-answer{font-size:11px}
+body .live-arena .intent-answer button{min-height:23px;padding:2px 5px}
+@media(max-width:650px){body .live-arena .intent-copy>span{flex-basis:100%}body .live-arena .intent-copy strong{font-size:13px}body .live-arena .intent-copy small{font-size:9px}}

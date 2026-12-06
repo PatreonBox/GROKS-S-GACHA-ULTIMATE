@@ -1,3 +1,4 @@
+import {paperScars} from './paper-scars.js';
 import {extremeStage,stat} from './card-economy.js';
 import {ico,ratingIcon,ratingLabel} from './icons.js';
 import {impossibleCategory} from './impossible-cards.js';
@@ -96,14 +97,15 @@ export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='d
  const row=card.row,id=row?.[0]??card.id,difficulty=row?.[6]??card.difficulty;
  const title=row?.[1]??card.title??card.name,creator=row?.[2]??card.creator;
  const rank=displayCardRank(card),rarity=cardRarity(card,rank);
+ const damage=paperScars(card.paper??card.paperCopies?.[0]);
  const finish=Object.hasOwn(finishLabels,card.finish)?card.finish:bestFinish(owned);
  const edition=card.edition??firstCardSerial(Array.isArray(owned?.serials)?owned.serials:owned?.serials?.[finish]);
  const art='<img class="art-face" src="'+cardFace(difficulty)+'" alt=""><img class="unit-cover" data-playable-cover data-id="'+Number(id)+
   '" src="'+escape(cover(id))+'" alt="" loading="'+(eager?'eager':'lazy')+'">';
  const finishes=finish==='standard'?'':'<span class="finish-labels"><span class="'+finish+'-label">'+ico(finish)+' '+finishLabels[finish]+'</span></span>';
  return '<'+tag+(tag==='button'?' type="button"':'')+' class="level-card game-card collectible-card '+finishClass(finish)+' '+classes+
-  '" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'" '+attrs+'>'+
+  '" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'" '+attrs+damage.attrs+'>'+
   collectibleFront({title,byline:creator?'by '+creator:'',difficulty,rank,stars:row?.[7]??card.stars,
    platformer:row?row[8]==='Platformer':card.platformer,rarity,level:stats.level??1,maxHp:stats.maxHp??stats.hp,
-   hp:live?stats.hp:undefined,attack:stats.attack,art,edition,finishes,flags})+after+'</'+tag+'>';
+   hp:live?stats.hp:undefined,attack:stats.attack,art,edition,finishes,flags})+damage.art+after+'</'+tag+'>';
 }

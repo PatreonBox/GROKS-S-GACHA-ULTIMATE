@@ -1,17 +1,27 @@
+import {finishOf,leadCopy,printValue} from '../web/card-copies.js';
 import {combatPower,combatStatsVersion,statsFor} from '../web/battle-engine.js';
 import {copiesByFinish,tradeUnits} from '../web/trade-rules.js';
 import {playerProgress} from '../web/player-progression.js';
 
 export {combatPower};
 
+// Keep a trained spare in the collection's power even while another copy is active.
+export function strongestOwnedPrint(card,wallet){
+ let stats=statsFor(card.row,wallet.training?.[card.id]),power=combatPower(stats),key;
+ for(const [candidate,mark] of Object.entries(card.prints||{})){
+  if(!mark.training)continue;
+  const candidateStats=statsFor(card.row,mark.training),candidatePower=combatPower(candidateStats);
+  if(candidatePower>power){stats=candidateStats;power=candidatePower;key=candidate;}
+ }
+ return {stats,power,key:key??leadCopy(card)};
+}
 export function collectionPower(records,wallet,changes=new Map()){
  const owned=new Map(records.map(card=>[card.id,card]));
  for(const [id,card] of changes)owned.set(id,card);
  let power=0;
- for(const [id,card] of owned){
+ for(const card of owned.values()){
   if(!(card.copies>0)||!Array.isArray(card.row))continue;
-  const stats=statsFor(card.row,wallet.training?.[id]);
-  power+=combatPower(stats);
+  power+=strongestOwnedPrint(card,wallet).power;
  }
  return Math.min(Number.MAX_SAFE_INTEGER,power);
 }
@@ -23,6 +33,9 @@ export function collectionRep(records){
   const basePower=combatPower(statsFor(card.row));
   for(const [finish,count] of Object.entries(copiesByFinish(card))){
    if(count)units+=tradeUnits({finish,basePower})*count;
+  }
+  for(const [key,mark] of Object.entries(card.prints||{})){
+   if(mark.condition){const mint=tradeUnits({finish:finishOf(key),basePower});units+=printValue(mint,mark.condition)-mint;}
   }
  }
  return Math.min(units,Number.MAX_SAFE_INTEGER);

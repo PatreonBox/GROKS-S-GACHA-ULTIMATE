@@ -60,7 +60,7 @@ const paths={
  crown:'<path d="m3 7 5 4 4-7 4 7 5-4-2 11H5zM6 21h12"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/>',
  database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v13c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
- x:'<path d="m5 5 14 14m0-14L5 19"/>',copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H3V3h13v2"/>',external:'<path d="M14 4h6v6m0-6-10 10M9 5H4v15h15v-6"/>',check:'<path d="m4 12 5 5L20 6"/>'
+ x:'<path d="m5 5 14 14m0-14L5 19"/>',copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H3V3h13v2"/>',external:'<path d="M14 4h6v6m0-6-10 10M9 5H4v15h15v-6"/>'
 };
 export function ratingIcon(platformer=false){
  return '<img class="gd-rating-icon" src="/assets/gd-'+(platformer?'moon':'star')+'.png" alt="" aria-hidden="true">';
@@ -81,7 +81,7 @@ const uiArt={
  arena:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',battleMode:'arena-swords',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
  paintbrush:'paint-palette',search:'search-lens',skull:'skull',info:'info',crown:'crown',players:'players',
  tradeFind:'trade-players',tradeIncoming:'trade-incoming',tradeOutgoing:'trade-outgoing',market:'trade-market',
- achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
+ check:'tick-on',achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
  volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',
  playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
 };

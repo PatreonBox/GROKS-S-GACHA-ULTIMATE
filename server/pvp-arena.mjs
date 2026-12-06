@@ -1,3 +1,4 @@
+import {copyProgress,preferredCopy} from '../web/card-copies.js';
 import {squadFinishes,squadPrint} from '../web/squad-print.js';
 import {isUuid,one,reject} from './game-http.mjs';
 import {arenaRank,arenaRanks,eloCap,placementCount} from '../web/pvp-ranks.js';
@@ -103,7 +104,7 @@ async function deckFor(db,record,row,{inventory,getPool}){
  const ids=savedIds??[...new Set([...(wallet.squad||[]),...owned.keys()])];
  for(const id of ids){
   const copy=owned.get(id);
-  if(copy)chosen.set(id,{...arenaCard(copy.row,wallet.training?.[id]),...squadPrint(copy,finishes?.[id])});
+  if(copy)chosen.set(id,{...arenaCard(copy.row,copyProgress(copy,wallet,preferredCopy(copy,finishes?.[id]))),...squadPrint(copy,finishes?.[id])});
   if(chosen.size===4)break;
  }
  if(savedIds?.length&&chosen.size)return [...chosen.values()];

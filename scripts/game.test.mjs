@@ -4843,3 +4843,37 @@ test('profile Rep, pinned cards and earned badges serve the same saved showcase 
  assert.equal((await visit('stats')).stats.rep,after);
  assert.equal((await self('profile')).profile.rep,after);
 });
+
+test('physical copies retain separate XP, crease directions and stable stock numbers after transfers',async()=>{
+ const {copyAt,copyPages,chooseCopy,copyProgress,leadCopy,bendPaper,flexStrength,takeCopies,receiveCopies,copySnapshot,hasCopy}=await import('../web/card-copies.js');
+ const {collectionRep}=await import('../server/player-rankings.mjs');
+ const row=[901,'GRIEF','IcEDCave',0,0,0,'Extreme Demon',10,'Classic',0,1];
+ const card={id:901,row,copies:6,holoCopies:1,antimatterCopies:1,serials:{standard:[7,12]}},w={training:{901:{xp:xpAt(20)}}};
+ const a=copyAt(card,'antimatter'),b='standard:s12',c='standard:s7',h=copyAt(card,'holo');
+ assert.equal(leadCopy(card),a);
+ chooseCopy(card,w,b);assert.equal(copyProgress(card,w,a).xp,xpAt(20));assert.equal(copyProgress(card,w,b),undefined);
+ w.training[901]={xp:xpAt(30)};chooseCopy(card,w,c);
+ assert.equal(copyProgress(card,w,b).xp,xpAt(30));assert.equal(copyProgress(card,w,c),undefined);
+ const {strongestOwnedPrint}=await import('../server/player-rankings.mjs');
+ const {showcaseCards}=await import('../server/player-showcases.mjs');
+ assert.equal(strongestOwnedPrint(card,w).key,b);assert.equal(showcaseCards([card],w)[0].level,30);
+ assert.equal(showcaseCards([card],{...w,showcaseCards:[901]})[0].level,1);
+ assert.ok(flexStrength(card,w,b)>flexStrength(card,w,c));
+ assert.ok(flexStrength(card,w,a)>flexStrength(card,w,h)&&flexStrength(card,w,h)>flexStrength(card,w,c));
+ const cheap={...card,row:[902,'Easy','',0,0,0,'Easy',2]};assert.ok(flexStrength(card,w,c)>flexStrength(cheap,w,c));
+ const before=collectionRep([card]);const hard=(corner,direction)=>bendPaper(card,w,b,{force:100,corner,direction,acknowledged:true});
+ assert.throws(()=>bendPaper(card,w,b,{force:100,corner:0,direction:1}),/Confirm/);
+ let bends=0;
+ while(!card.prints[b].condition){hard(0,1);bends++;}
+ assert.ok(bends>=3);assert.equal(card.prints[b].condition,1);
+ const first=card.prints[b].corners[0];hard(2,-1);
+ assert.equal(card.prints[b].corners[0],first);assert.ok(card.prints[b].corners[2]<0);
+ assert.equal(card.prints[c]?.condition,undefined);assert.ok(collectionRep([card])<before);
+ const saved=copySnapshot(card,w,b),target={id:901,row,copies:0},recipient={};
+ takeCopies(card,w,'standard',1,{keys:[b]});receiveCopies(target,recipient,'standard',[saved],[12],1);
+ assert.deepEqual(copySnapshot(target,recipient,b),saved);assert.equal(hasCopy(card,b),false);
+ assert.equal(copyProgress(target,recipient,b).xp,xpAt(30));assert.equal(copyProgress(card,w,a).xp,xpAt(20));
+ const big={id:902,row:cheap.row,copies:1_000_000};takeCopies(big,{},'standard',999_997,{protect:'standard:u999999'});
+ assert.deepEqual(copyPages(big,0),['standard:u1','standard:u2','standard:u999999']);big.copies+=2;
+ assert.deepEqual(copyPages(big,0),['standard:u1','standard:u2','standard:u999999','standard:u1000001','standard:u1000002']);
+});

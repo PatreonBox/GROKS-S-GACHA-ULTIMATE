@@ -202,9 +202,9 @@ async function acceptTrade(db,trade,context,now){
  const leftCards=new Map(left.map(card=>[card.id,card])),rightCards=new Map(right.map(card=>[card.id,card]));
  const savedOffer=JSON.parse(trade.offered),savedRequest=JSON.parse(trade.requested);
  const [offered,requested]=tradeBundles(savedOffer,savedRequest);
- const gave=snapshotBundle(offered,leftCards,a,theirs.minimum,now),got=snapshotBundle(requested,rightCards,b,mine.minimum,now);
- verifyTradeSerials(savedOffer,gave);verifyTradeSerials(savedRequest,got);
+ const gave=snapshotBundle(offered,leftCards,a,theirs.minimum,now,savedOffer),got=snapshotBundle(requested,rightCards,b,mine.minimum,now,savedRequest);
  requireBalance(gave,got);
+ verifyTradeSerials(savedOffer,gave);verifyTradeSerials(savedRequest,got);
  const receipts=await addMarketQuotes(db,[...tradeDiscoveries(gave,card=>rightCards.has(card.id)),
   ...tradeDiscoveries(got,card=>leftCards.has(card.id))],now),writeId=crypto.randomUUID();
  const withRows=(cards,collection)=>cards.map(card=>({...card,row:collection.get(card.id).row}));

@@ -38,7 +38,7 @@ export function openSquadEditor({title,initial,loadCards,coverSource,enc,statsFo
  dialog.showModal();
  setGdText(status,'Loading collection…');
  function printed(card,finish,options={}){
-  return playableCard({...card,...squadPrint(card,finish)},coverSource,{stats:statsFor(card),...options});
+  return playableCard({...card,...squadPrint(card,finish)},coverSource,{stats:statsFor(card,finish),...options});
  }
  function draw(restoreFocus){
   const text=query.value.trim().toLowerCase(),finish=finishFilter.value;
@@ -62,7 +62,7 @@ export function openSquadEditor({title,initial,loadCards,coverSource,enc,statsFo
    const disabled=!equipped&&(!healthy||(!pick&&draft.length>=4));
    return printed(card,shown,{tag:'button',classes:'pvp-editor-card',
     attrs:'data-pvp-pick="'+card.id+'" data-print="'+shown+'" aria-pressed="'+equipped+'" '+(disabled?'disabled':''),
-    flags:'<span class="card-action-tag">'+(!healthy?gdText('Healing'):equipped?'✓':'+')+'</span>'});
+    flags:'<span class="card-action-tag">'+(!healthy?gdText('Healing'):equipped?ico('check'):'+')+'</span>'});
   }).join('')+'</div>'+(matches.length?'':'<p>'+gdText('No matching owned cards.')+'</p>')+
    (pages>1?'<div class="pvp-pager"><button type="button" class="outline" data-squad-page="-1" '+(!page?'disabled':'')+'>'+gdText('Previous')+'</button>'+
    '<span>'+gdText((page+1)+' / '+pages)+'</span><button type="button" class="outline" data-squad-page="1" '+(page+1>=pages?'disabled':'')+'>'+gdText('Next')+'</button></div>':'');
