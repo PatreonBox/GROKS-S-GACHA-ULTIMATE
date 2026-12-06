@@ -287,7 +287,10 @@ const rules={
   const setting={hidden:'profileHidden',shareKingdom:'shareKingdom',shareBestCard:'shareBestCard',shareBadges:'shareBadges'};
   const entries=Object.entries(args);
   requireRule(entries.length&&entries.every(([key,value])=>Object.hasOwn(setting,key)&&typeof value==='boolean'),'Choose a profile visibility setting.');
-  for(const [key,value] of entries)w[setting[key]]=value;
+  for(const [key,value] of entries){
+   w[setting[key]]=value;
+   if(w.social&&(key==='shareBadges'||key==='shareBestCard'))w.social={...w.social,[key==='shareBadges'?'badges':'flexes']:value?'anyone':'private'};
+  }
  }},
  'settings.rare-reveal':{run:({w,args})=>{
   requireRule(validRevealMinimum(args.minimum),'Choose a rare cutscene tier or Off.');
@@ -338,6 +341,8 @@ const rules={
   w[id]=level+count;
   awardPlayerXp(w,4*count);
  }},
+ 'card.touch':{cards:true,run:ctx=>handleOwnedCopy('touch',ctx)},
+ 'card.break':{cards:true,run:ctx=>handleOwnedCopy('break',ctx)},
  'card.bend':{cards:true,run:ctx=>handleOwnedCopy('bend',ctx)},
  'card.selectCopy':{cards:true,run:ctx=>handleOwnedCopy('select',ctx)},
  'card.sellRipped':{cards:true,run:ctx=>handleOwnedCopy('sell',ctx)},

@@ -22,8 +22,11 @@ import {serializeWallet} from './wallet-storage.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
 import {adminArenaRank,pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
 import {trading} from './trading.mjs';
+import {friendlyMatches} from './friendly-matches.mjs';
+import {directoryPlayer,findPlayer} from './player-directory.mjs';
+import {social,socialPrivacy} from './social.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
-import {achievementActionEvents,achievementStatistics,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
+import {achievementActionEvents,achievementStatistics,needsAchievementSeed,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
@@ -157,17 +160,17 @@ function canShowProfile(record,saved,adminOwner,testRankingOwners){
  return saved&&!record.banned_at&&!record.leaderboard_excluded&&record.owner!==adminOwner&&!saved.legacyTransfer;
 }
 
-async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners,discordRoles}){
+async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,admin,knownPosition,rankHidden,testRankingOwners,discordRoles,showBadges=true,own=true}){
  const wallet=normalizeWallet(JSON.parse(record.wallet));
  const discordId=record.owner.startsWith('discord:')?record.owner.slice(8):null;
- const [counts,roles]=await Promise.all([collectionCounts(db,record.player_id,collectibleIds),discordId&&discordRoles?.(discordId)]);
+ const [counts,roles]=await Promise.all([collectionCounts(db,record.player_id,collectibleIds),showBadges&&discordId&&discordRoles?.(discordId)]);
  const privateRank=!testRankingOwners?.includes(record.owner)&&Boolean(admin||record.leaderboard_excluded||wallet.legacyTransfer);
  const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  const cachedRep=position?.repUnits??record.collection_rep;
  const records=!powerIsCurrent(record)||cachedRep==null?await inventory(db,record.player_id):null;
- return {...(wallet.cardSaleUnits?{salePoints:wallet.cardSaleUnits/1000}:{}),badges:selectedProfileBadges(wallet),rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
+ return {...(own&&wallet.cardSaleUnits?{salePoints:wallet.cardSaleUnits/1000}:{}),badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
   coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
-  ...(record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
+  ...(showBadges&&record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
   power:powerIsCurrent(record)?record.collection_power:collectionPower(records,wallet),
   campaignTotal:campaignStages.length,
@@ -326,6 +329,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const priorOpening=wallet.lastPull?.id;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
+  const singlePrint=['card.touch','card.break','card.bend','card.selectCopy'].includes(action)&&
+   powerIsCurrent(record)&&record.collection_rep!=null&&record.collection_rep<Number.MAX_SAFE_INTEGER&&!needsAchievementSeed(wallet);
   let result,records;
   if(reset){
    const {legacyTransfer,demonBanner,dailyRewards}=wallet;
@@ -357,7 +362,10 @@ async function play(db,session,command,getPool,hasArt,administrator){
   }else{
    try{prepared??=await (dailyClaim?prepareDailyReward(args,getPool):prepareGameAction(action,args,getPool,hasArt));}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
-   if(prepared.cards)records=await inventory(db,record.player_id);
+   if(singlePrint){
+    const entry=Number.isSafeInteger(args.id)&&await one(db,'SELECT card FROM game_cards WHERE player_id=? AND level_id=?',record.player_id,args.id);
+    records=entry?[JSON.parse(entry.card)]:[];
+   }else if(prepared.cards)records=await inventory(db,record.player_id);
    const deferDemonKeys=testOpening;
    await seedAchievements(db,record.player_id,wallet,now,records,deferDemonKeys);
    const lastTraining=trainingAction?trainingLevels(wallet):0;
@@ -369,7 +377,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    try{result=prepared.apply(wallet,records?.map(card=>({...card}))||[],changes,now,true,editionDraft?.mint);}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
    if(kingdomAction)settleKingdomVisitors(wallet,now,true);
-   updateAchievements(wallet,{records:changes.size?records:undefined,changes,deferDemonKeys,
+   updateAchievements(wallet,{records:changes.size&&!singlePrint?records:undefined,changes,deferDemonKeys,
     wins:Number(action==='arena.move'&&battleWasActive&&wallet.battle?.status==='won'),
     trained:trainingAction?Math.max(0,trainingLevels(wallet)-lastTraining):0,
     events:achievementActionEvents(wallet,action,result,before),
@@ -378,6 +386,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(!passiveMine)releaseAchievementKeys(wallet);
   let power=record.collection_power,rep=record.collection_rep;
   if(reset){power=0;rep=0;}
+  // Moving training between two copies and handling the paper preserve the strongest print's combat power.
+  else if(singlePrint)rep=updatedCollectionRep(records,changes,rep);
   else if(!powerIsCurrent(record)||changes.size||wallet.trainingRevision!==trainingVersion){
    records??=await inventory(db,record.player_id);
    power=collectionPower(records,wallet,changes);
@@ -457,7 +467,8 @@ export function gameRoutes(readJson,hasArt){
   const stats={level,...await collectionCounts(db,record.player_id,await getCollectibleIds()),
    campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(saved,stage.id)),0),
    campaignTotal:campaignStages.length};
-  const best=saved.shareBestCard===false?null:bestCardShowcase(await inventory(db,record.player_id),saved);
+  const visibility=await socialPrivacy(db,null,record.player_id,saved);
+  const best=visibility.flexes?bestCardShowcase(await inventory(db,record.player_id),saved):null;
   const plot=saved.shareKingdom!==false&&level>=featureLevel('kingdom')?kingdomStats(saved):null;
 
   // Check the current settings again after reading the collection so a privacy change takes effect immediately.
@@ -466,7 +477,7 @@ export function gameRoutes(readJson,hasArt){
   if(!canShowProfile(current,currentWallet,adminOwner)||currentWallet.profileHidden||current.player_id!==record.player_id)
    reject('This player profile is unavailable.',404);
   const result={stats};
-  if(best&&currentWallet.shareBestCard!==false){
+  if(best&&(await socialPrivacy(db,null,current.player_id,currentWallet)).flexes){
    const {id,title,creator,difficulty,rank,finish,level,stage,power,maxHp,attack,basic,signature}=best;
    result.bestCard={id,title,creator,difficulty,rank,finish,level,stage,power,maxHp,attack,
     basic:basic.name,signature:signature.name,
@@ -529,7 +540,9 @@ export function gameRoutes(readJson,hasArt){
     if(initial)return json({...account,banned:true,error:banMessage});
     reject(banMessage,403,{banned:true});
    }
-   if(env.playerLeaderboardHidden&&!env.testRankingOwners&&url.pathname==='/api/players'){
+   const socialProfile=url.pathname==='/api/players'&&request.method==='GET'&&url.searchParams.has('player')&&url.searchParams.get('source')==='social';
+   if(socialProfile&&!owner)reject('Sign in to view a social profile.',401);
+   if(env.playerLeaderboardHidden&&!env.testRankingOwners&&url.pathname==='/api/players'&&!socialProfile){
     if(request.method==='GET'&&!url.searchParams.has('player'))return json({rows:[],playerLeaderboardHidden:true,canPost:false});
     reject('Player rankings are temporarily hidden.',404);
    }
@@ -563,12 +576,18 @@ export function gameRoutes(readJson,hasArt){
    if(url.pathname==='/api/pvp'){
     if(!owner)reject('Sign in to play in PVP Arena.',401);
     const record=await profile(db,owner,false);
+    if(view==='friendly')return json(await friendlyMatches(db,record,request.method==='POST'?await readBody(request,1024):null,{inventory,getPool,testOwners:env.testRankingOwners}));
     if(request.method==='GET'&&view==='ranks')return json(await arenaDistribution(db,record,env.testRankingOwners));
     if(request.method==='GET'&&view==='queue')return json(await arenaQueueCount(db,record));
     const match=url.searchParams.get('match'),after=url.searchParams.get('after');
     const watch=request.method==='GET'&&isUuid(match)&&/^\d{1,7}$/.test(after||'')?
      {match,after:Number(after),signal:request.signal}:null;
     return json(await pvpArena(db,record,request.method==='POST'?await readBody(request,2048):null,{inventory,getPool},watch));
+   }
+   if(url.pathname==='/api/social'){
+    const record=owner&&await one(db,'SELECT player_id FROM game_profiles WHERE owner=? AND banned_at IS NULL',owner);
+    if(!record)reject('Sign in to use Friends.',401);
+    return json(await social(db,record,url,request.method==='POST'?await readBody(request,8000):null,env));
    }
    if(url.pathname==='/api/trades'){
     const record=await profile(db,session.owner,false);
@@ -581,14 +600,23 @@ export function gameRoutes(readJson,hasArt){
      if(!isUuid(target))reject('This player profile is unavailable.',404);
      const viewer=await profile(db,session.owner,false);
      const options={adminOwner,testRankingOwners:env.testRankingOwners,discordOnly:Number(requiresSignIn),playerId:viewer?.player_id||'',inventory};
-     const player=await rankedPlayer(db,options,target);
-     if(!player)reject('This player profile is unavailable.',404);
-     const record=await one(db,'SELECT wallet,player_id,owner,banned_at,leaderboard_excluded,collection_power,power_version,collection_rep FROM game_profiles WHERE player_id=?',target);
-     const saved=record&&JSON.parse(record.wallet);
-     if(!canShowProfile(record,saved,adminOwner,env.testRankingOwners))reject('This player profile is unavailable.',404);
+     const record=await findPlayer(db,target),saved=record&&JSON.parse(record.wallet);
+     if(!record||record.banned_at!=null)reject('This player profile is unavailable.',404);
+     let player;
+     if(socialProfile){
+      if(!viewer||record.owner.startsWith('guest:')||requiresSignIn&&!record.owner.startsWith('discord:')||
+       env.testRankingOwners&&!env.testRankingOwners.includes(record.owner))reject('This player profile is unavailable.',404);
+      const person=directoryPlayer(record);
+      player={id:target,alias:person.name,avatar:person.avatar,mine:viewer.player_id===target};
+     }else{
+      if(!canShowProfile(record,saved,adminOwner,env.testRankingOwners))reject('This player profile is unavailable.',404);
+      player=await rankedPlayer(db,options,target);
+      if(!player)reject('This player profile is unavailable.',404);
+     }
      if(saved.profileHidden&&!player.mine)reject('This player keeps their profile private.',403);
+     const visibility=await socialPrivacy(db,viewer?.player_id,target,saved);
      const shareKingdom=(player.mine||saved.shareKingdom!==false)&&playerProgress(saved.playerXp).level>=featureLevel('kingdom');
-     const shareBestCard=player.mine||saved.shareBestCard!==false;
+     const shareBestCard=visibility.flexes;
      if(view==='kingdom'){
       if(!shareKingdom)reject('This Kingdom is unavailable to visit.',404);
       return json({kingdom:kingdomShowcase(saved)});
@@ -596,10 +624,17 @@ export function gameRoutes(readJson,hasArt){
      if(view==='best-card'){
       if(!shareBestCard)reject('This best card showcase is unavailable.',404);
       const cards=await profileCards(await inventory(db,target),saved);
+      if(!(await socialPrivacy(db,viewer?.player_id,target)).flexes)reject('This best card showcase is unavailable.',404);
       return json({bestCard:cards[0]??null,cards});
      }
-     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player,discordRoles:env.discordRoles});
-     return json({player,stats,showcases:{kingdom:shareKingdom,bestCard:shareBestCard&&stats.copies>0}});
+     const stats=await profileStats(db,record,await getCollectibleIds(),{...options,knownPosition:player,rankHidden:socialProfile,discordRoles:env.discordRoles,showBadges:visibility.badges,own:player.mine});
+     // Role lookups may complete after a friendship or sharing preference has changed.
+     const current=await profile(db,record.owner,false),currentWallet=current&&JSON.parse(current.wallet);
+     if(!current||current.banned_at!=null||current.player_id!==target)reject('This player profile is unavailable.',404);
+     if(currentWallet.profileHidden&&!player.mine)reject('This player keeps their profile private.',403);
+     const allowed=await socialPrivacy(db,viewer?.player_id,target,currentWallet);
+     if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}
+     return json({player,stats,showcases:{kingdom:shareKingdom&&(player.mine||currentWallet.shareKingdom!==false),bestCard:allowed.flexes&&stats.copies>0}});
     }
     return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading',env.testRankingOwners,env.pendingTestInvites);
    }

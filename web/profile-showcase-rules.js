@@ -16,7 +16,6 @@ export function earnedProfileBadges(wallet){
  return badges.sort((a,b)=>difficultyOrder.indexOf(b.challenge)-difficultyOrder.indexOf(a.challenge)||b.stage-a.stage||a.name.localeCompare(b.name));
 }
 export function selectedProfileBadges(wallet,earned=earnedProfileBadges(wallet)){
- if(wallet.shareBadges===false)return [];
  const byId=new Map(earned.map(badge=>[badge.id,badge]));
  const selected=(wallet.showcaseBadges||[]).map(id=>byId.get(id)).filter(Boolean);
  return selected.length?selected.slice(0,badgeShowcaseLimit):earned.slice(0,1);

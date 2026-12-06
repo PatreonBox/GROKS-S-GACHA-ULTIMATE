@@ -27,6 +27,7 @@ const survivors=side=>side.cards.filter(card=>card.hp>0);
 const vitality=side=>side.cards.reduce((n,c)=>n+c.hp/c.maxHp,0)/side.cards.length;
 export function duelResult(state,winner,reason){
  state.winner=winner;state.reason=reason;
+ if(state.friendly)return state;
  state.ratings=state.sides.map((side,i)=>{
   const foe=state.sides[1-i];
   const performance=(vitality(side)+1-vitality(foe))/2;

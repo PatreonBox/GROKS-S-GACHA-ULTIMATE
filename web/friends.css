@@ -1,0 +1,97 @@
+.friends-launch{position:relative;display:grid;place-items:center;width:40px;height:42px;padding:0;border:0;background:none;cursor:pointer;flex:none}
+.friends-launch>img{width:36px;height:36px;object-fit:contain}
+.social-count{min-width:1.25em;line-height:1.22;padding:1px 4px;border:1px solid #ffe091;border-radius:7px;background:#a92329;color:#fff4c4;font:700 12px/1.2 var(--game-font);text-align:center}
+.friends-launch>.social-count{position:absolute;bottom:-1px;right:-3px}
+.friends-launch>.social-count[hidden]{display:none}
+body dialog.friends-dialog{width:min(790px,calc(100vw - 20px));max-width:none;height:min(680px,calc(100dvh - 28px));max-height:calc(100dvh - 16px);padding:0;overflow:hidden}
+body .friends-dialog[open]{display:flex;flex-direction:column}
+.friends-dialog::backdrop{background:#07080dd9;backdrop-filter:blur(4px)}
+body .friends-dialog>.player-dialog-head{position:relative;flex:none;padding:8px 14px}
+.friends-dialog h2{font-size:clamp(22px,4.5vw,31px)}
+.friends-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:9px 12px;background:#55301e;border-bottom:2px solid #30190c;flex:none}
+body .friends-tabs button{--gd-plate:var(--gd-blue);display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;padding:5px 8px;min-height:39px;min-width:0}
+body .friends-tabs button[aria-pressed=true]{--gd-plate:var(--gd-green)}
+.friends-tabs :is(.gd-ui-icon,.social-sprite){width:24px;height:24px;object-fit:contain}
+body .friends-tabs .gd-text-art{font-size:clamp(10px,2.75vw,15px);line-height:1}
+.friends-content{padding:14px;min-height:0;overflow:auto;overscroll-behavior:contain;flex:1}
+.friends-status{margin:0;padding:8px 14px;flex:none;background:#4e3422;color:#c6ffa1;border-top:1px solid #d39f60}
+.friends-status:empty{display:none}
+.friends-status[data-error=true]{color:#ffccae}
+.social-empty{display:grid;justify-items:center;align-content:center;gap:10px;min-height:200px}
+.social-empty>.social-sprite{width:64px;height:64px;object-fit:contain}
+.social-section{margin:10px 0 18px}
+.friends-dialog h3,.social-settings legend{margin:0 0 8px;color:#ffdf99;font-size:clamp(16px,2.7vw,20px)}
+.social-note,.social-inventory-count{margin:8px 0 11px;color:#ffe9ce}
+.social-people{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.social-people li,.social-player-head{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 10px;border:1px solid #cc9560;border-radius:6px;background:#573522;box-shadow:inset 0 1px #efc38c38}
+.social-people li{min-height:60px}
+.social-people li:nth-child(even){background:#653c26}
+.social-person,.social-player-head,.social-conversation{display:flex;align-items:center;gap:10px;min-width:0}
+.social-person{flex:1;padding:2px 0;text-align:left;border:0;background:transparent;color:inherit;cursor:pointer}
+.social-person:hover .social-identity strong,.social-person:focus-visible .social-identity strong{color:#ffe166}
+.social-avatar{display:grid;place-items:center;position:relative;isolation:isolate;flex:none;overflow:hidden;width:40px;height:40px;border:2px solid #ecd1a4;border-radius:8px;background:#38303b;color:#ffda98;font-size:1.1rem}
+.social-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.social-identity{display:grid;flex:1;min-width:0;gap:1px}
+.social-identity strong,.social-identity small{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.social-identity strong{font-size:1.1rem;color:#fff7e9}
+.social-identity small{font:600 .84rem/1.35 "GD Main",system-ui,sans-serif;color:#f6d7af}
+.social-row-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.social-icon-action{display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:8px;background:transparent}
+.social-icon-action img{width:36px;height:36px;object-fit:contain}
+body .friends-content .outline,body .friends-content .primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:37px;padding:5px 10px;line-height:1.1}
+.friends-content button :is(.social-sprite,.gd-ui-icon){width:22px;height:22px;object-fit:contain}
+.friends-content .social-icon-action .social-sprite{width:36px;height:36px}
+body .friends-content button[data-social-action=accept],body .friends-content button[data-social-action=duel-accept]{--gd-plate:var(--gd-green)}
+body .friends-content button:is([data-social-action=invite],[data-social-action=trade],[data-social-action=chat]):not(.social-icon-action){--gd-plate:var(--gd-blue)}
+.friends-dialog .gd-text-label{user-select:none}
+.social-subhead,.social-player-head,.social-actions,.social-paging{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.social-subhead{margin-bottom:12px}
+.social-subhead h3{margin:0;overflow-wrap:anywhere}
+.social-player-head{padding:12px;margin-bottom:12px}
+.social-player-head .social-avatar{width:54px;height:54px}
+.social-actions{align-items:stretch}
+.social-actions .social-icon-action{margin-left:auto}
+.social-search{margin:0 0 14px}
+.social-search > label{display:block;margin-bottom:5px;color:#ffdf99}
+.social-search>div,.social-compose,.social-setting{display:flex;align-items:center;gap:8px}
+.social-search input,.social-compose textarea,.social-setting select{padding:9px 11px;font:500 1rem/1.3 "GD Main",system-ui,sans-serif;background:#352724;color:#fff8eb;border:2px solid #c89258;border-radius:6px}
+.social-search input{min-width:0;flex:1;min-height:40px}
+.social-search input::placeholder,.social-compose textarea::placeholder{color:#e6c8ac}
+.social-settings{padding:8px 12px 10px;margin:0 0 16px;min-width:0;border:1px solid #c88d54;border-radius:6px;background:#563422}
+.social-settings legend{padding:0 6px}
+.social-setting{justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:5px 0;color:#fff1db}
+.social-setting+.social-setting{border-top:1px solid #ac764f77}
+.social-setting select{max-width:52%;min-width:115px;padding-inline-end:30px}
+.social-setting input[type=checkbox]{width:24px;height:24px;accent-color:#87d12d}
+body .social-settings-link{margin-top:10px}
+.social-settings-link img{width:26px;height:26px;object-fit:contain}
+.friends-content:has(.social-thread){display:flex;flex-direction:column}
+.social-thread{min-height:110px;flex:1;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #b28056;border-radius:7px;background:#392720}
+.social-thread ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.social-thread li{min-width:5em;max-width:min(88%,560px);padding:7px 10px;border:1px solid #a2744b;border-radius:9px;background:#60432f;align-self:flex-start}
+.social-thread li.sent{align-self:flex-end;border-color:#82a46a;background:#365237}
+.social-thread p,.social-compose textarea,.social-thread time{font-family:"GD Main",system-ui,sans-serif!important}
+.social-thread p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:1rem;line-height:1.3;color:#fff6ea}
+.social-thread time{display:block;margin-top:4px;color:#e2ccad;font-size:.72rem}
+.social-thread .sent time{color:#ceecb5}
+.social-thread [data-social-earlier]:not(:empty){margin-bottom:8px;text-align:center}
+.social-compose{margin-top:8px;align-items:stretch}
+.social-compose textarea{min-height:48px;max-height:110px;flex:1;resize:vertical;min-width:0}
+.social-inventory{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(145px,47%),1fr));gap:8px}
+.social-inventory article{min-width:0}
+.social-inventory .level-card{width:100%;max-width:none}
+.social-inventory article>small{display:block;color:#ffe1ab}
+.social-paging{margin-top:12px;justify-content:center}
+@media(max-width:680px){.friends-launch{width:31px;height:36px}.friends-launch>img{width:28px;height:28px}}
+@media(max-width:480px){
+ body dialog.friends-dialog{width:calc(100vw - 8px);height:calc(100dvh - 10px);max-height:calc(100dvh - 6px)}
+ .friends-tabs{padding:6px;gap:3px}
+ body .friends-tabs button{gap:2px;padding:4px;min-height:40px;flex:1 1 0;flex-direction:column}
+ .friends-tabs :is(.social-sprite,.gd-ui-icon){width:20px;height:19px}
+ .friends-tabs button{position:relative}.friends-tabs .social-count{position:absolute;top:-1px;right:-1px}
+ .friends-content{padding:9px}.social-people li{padding:6px;gap:5px}.social-row-actions{gap:2px}
+ .social-people .social-avatar{width:32px;height:32px}.social-people .social-person{gap:5px}
+ .friends-content .social-row-actions button .gd-text-art{font-size:.73rem}
+ body .friends-content .social-row-actions button.outline{padding:4px;gap:2px}
+ .social-identity small{font-size:.76rem}
+}

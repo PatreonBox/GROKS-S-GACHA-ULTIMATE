@@ -930,6 +930,43 @@ test('a thumbnail that times out during download returns a recoverable response'
  assert.equal(response.headers.get('Cache-Control'),'no-store');
 });
 
+test('Discord friend discovery binds optional consent to the current session and lists game friends only',async t=>{
+ const {sqlite}=openGameDatabase(':memory:');t.after(()=>sqlite.close());
+ const user='1580000000000000001',friend='1580000000000000002',blocked='1580000000000000003';
+ const insert=sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)');
+ for(const [id,label] of [[user,'Player'],[friend,'Friend'],[blocked,'Blocked']])insert.run(id,label,label);
+ let signedAs=user,scope='identify relationships.read',calls=0;
+ const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId:'1570000000000000000',friendSuggestions:true},async(url,options)=>{
+  if(url.endsWith('/oauth2/token'))return Response.json({access_token:'fixture',scope});
+  if(url.endsWith('/users/@me'))return Response.json({id:signedAs,username:'Player'});
+  assert.equal(url,'https://discord.com/api/v10/users/@me/relationships');
+  assert.equal(options.headers.Authorization,'Bearer fixture');calls++;
+  return Response.json([{id:friend,type:1},{id:blocked,type:2},{id:'1580000000000000011',type:1}]);
+ });
+ const session='3'.repeat(64),cookie='__Host-gdlb-discord-session='+session;
+ sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)')
+  .run(createHash('sha256').update(session).digest('hex'),user,Date.now()+60000);
+ const request=(path,cookie,method='GET',origin=publicOrigin)=>new Request(new URL(path,publicOrigin),{method,headers:{Cookie:cookie,Origin:origin}});
+ const run=req=>auth.handle(req,new URL(req.url));
+ const begin=()=>run(request('/api/auth/discord/friends?return_to=%2F%23friends',cookie,'POST'));
+ const complete=async()=>{
+  const start=begin(),oauth=new URL(start.headers.get('location'));assert.equal(oauth.searchParams.get('scope'),'identify relationships.read');
+  const callback='/api/auth/discord/callback?code=example&state='+oauth.searchParams.get('state');
+  const response=await run(request(callback,cookie+'; '+start.headers.get('set-cookie').split(';')[0]));
+  return new URL(response.headers.get('location')).searchParams.get('discord_friends');
+ };
+ const current=request('/',cookie);
+ assert.equal(auth.friendDirectory(current).status,'connect');
+ assert.equal(run(request('/api/auth/discord/friends',cookie,'POST','https://elsewhere.example')).status,403);
+ signedAs=blocked;assert.equal(await complete(),'mismatch');assert.equal(calls,0);
+ signedAs=user;scope='identify';assert.equal(await complete(),'failed');assert.equal(calls,0);
+ scope='identify relationships.read';assert.equal(await complete(),'ready');
+ assert.deepEqual(auth.friendDirectory(current),{status:'ready',ids:[friend]});
+ assert.equal(auth.friendDirectory(request('/','')).status,'unavailable');
+ run(request('/api/auth/discord/logout',cookie,'POST'));
+ assert.deepEqual(auth.friendDirectory(current).ids,[]);
+});
+
 test('Discord PKCE sign-in claims the online guest save once',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
  const clientId='1570000000000000000',userId='1580000000000000000';
@@ -1668,6 +1705,8 @@ test('the Discord profile bridge requires its key and respects every showcase pr
   assert.equal(profile.kingdom.towerLevel,2);
   assert.equal('wallet' in profile,false);
 
+  settings({social:{flexes:'friends'}});
+  assert.equal('bestCard' in await (await api()).json(),false);
   settings({shareBestCard:false});
   const cardHidden=await (await api()).json();
   assert.equal('bestCard' in cardHidden,false);
@@ -1723,6 +1762,51 @@ function tradeFixture(t){
  return {sqlite,player,call,json,read,send,command,card,owned};
 }
 const tradeLine=(row,finish='standard',count=1)=>({id:row[0],finish,count});
+
+test('profile, inventory and trade reads follow independent social visibility and revoked friendships',async t=>{
+ const f=tradeFixture(t),owner=f.player('collector',15,{wallet:{achievements:{'mine-100':1}}}),viewer=f.player('visitor');
+ const [a,b]=await tradePool('Easy');
+ f.card(owner,a,2);f.card(viewer,b,2);
+ const social=(who,body)=>f.json(who,'/api/social',body);
+ const profile=(source='')=>'/api/players?player='+owner.id+source;
+ const inventory='/api/social?view=inventory&player='+owner.id;
+ const tradeSide=(side,status)=>f.read(viewer,'collection',{id:owner.id,side},status);
+ const offer={player:owner.id,offered:[tradeLine(b)],requested:[tradeLine(a)]};
+ await social(owner,{action:'settings',settings:{inventory:'friends',flexes:'friends',badges:'private'}});
+ await social(viewer,{action:'request',player:owner.id});
+ for(const source of ['','&source=social']){
+  const overview=await f.json(viewer,profile(source));
+  assert.equal(overview.showcases.bestCard,false);
+  assert.deepEqual(overview.stats.badges,[]);
+  await f.json(viewer,profile(source)+'&view=best-card',undefined,404);
+ }
+ await f.json(viewer,inventory,undefined,403);
+ assert.equal((await f.read(viewer,'partner',{id:owner.id})).canBrowse,false);
+ await tradeSide('get',403);
+ assert.equal((await tradeSide('give')).cards.some(c=>'recipientKnown' in c),false);
+ await f.send(viewer,'propose',offer,403);
+ await social(owner,{action:'accept',player:viewer.id});
+ assert.ok((await f.json(viewer,inventory)).cards.some(c=>c.id===a[0]));
+ assert.equal((await f.json(viewer,profile()+'&view=best-card')).bestCard.id,a[0]);
+ assert.equal((await f.read(viewer,'partner',{id:owner.id})).canBrowse,true);
+ assert.ok((await tradeSide('get')).cards.length);
+ assert.deepEqual((await f.json(viewer,profile())).stats.badges,[]);
+ await social(owner,{action:'settings',settings:{badges:'friends'}});
+ assert.ok((await f.json(viewer,profile('&source=social'))).stats.badges.length);
+ const {trade}=await f.send(viewer,'propose',offer);
+ await social(owner,{action:'remove',player:viewer.id});
+ await f.json(viewer,inventory,undefined,403);
+ await tradeSide('get',403);
+ await f.json(viewer,profile('&source=social')+'&view=best-card',undefined,404);
+ assert.deepEqual((await f.json(viewer,profile())).stats.badges,[]);
+ const {trade:receipt}=await f.read(viewer,'detail',{id:trade.id});
+ assert.equal(receipt.give[0].id,b[0]);
+ assert.equal('newCopies' in receipt.give[0],false);
+ await social(owner,{action:'settings',settings:{inventory:'anyone',flexes:'private'}});
+ assert.ok((await f.json(viewer,inventory)).cards.length);
+ await f.json(viewer,profile()+'&view=best-card',undefined,404);
+ assert.equal((await f.json(owner,profile()+'&view=best-card')).bestCard.id,a[0]);
+});
 
 test('Achievement counts report saved stage ownership without revealing player profiles',async t=>{
  const now=Date.now();
@@ -1841,23 +1925,23 @@ test('Trade values block lopsided requests and recheck saved offers before any t
  const f=tradeFixture(t),a=f.player('balance_a'),b=f.player('balance_b');
  const [give,get]=await tradePool('Easy'),[rare]=await tradePool('Extreme Demon');
  f.card(a,give,2);f.card(b,get,3);f.card(b,rare,1,0,1);
- assert.deepEqual(tradeBalance(60,100),{allowed:true,gap:40,shortfall:0});
- assert.deepEqual(tradeBalance(100,59),{allowed:false,gap:41,shortfall:1});
+ assert.deepEqual(tradeBalance(70,100),{allowed:true,gap:30,shortfall:0});
+ assert.deepEqual(tradeBalance(100,69),{allowed:false,gap:31,shortfall:1});
  assert.equal(tradeSearchTerm(' balance_b '),'@balance_b');
  assert.equal(tradeSearchTerm(b.discord),b.discord);
  assert.equal(tradeSearchTerm('<@!'+b.discord+'>'),b.discord);
  assert.equal(tradeSearchTerm('Some Display Name'),'Some Display Name');
  assert.deepEqual((await f.read(a,'find',{q:'balance_b'})).players.map(player=>player.id),[b.id]);
- const args={player:b.id,offered:[tradeLine(give,'standard',2)],requested:[tradeLine(get,'standard',3)]};
+ const args={player:b.id,offered:[tradeLine(give,'standard',2)],requested:[tradeLine(get,'standard',2)]};
  const attempted=await f.send(a,'propose',{...args,requested:[{...tradeLine(rare,'antimatter'),basePower:0,market:{value:0}}]},409);
- assert.match(attempted.error,/within 40% in trade value/);
+ assert.match(attempted.error,/within 30% in trade value/);
  const {trade}=await f.send(a,'propose',args);
  assert.equal(trade.expiresAt-trade.createdAt,48*86_400_000);
  assert.deepEqual(readRoute('#trading/trade/'+trade.id),{section:'trading',tier:'trading',trade:trade.id});
- const stale=[{...trade.get[0],id:rare[0],count:1,finish:'antimatter'}];
+ const stale=[{...trade.get[0],id:rare[0],count:1,finish:'antimatter',paperCopies:[{key:'antimatter:u1'}]}];
  f.sqlite.prepare('UPDATE game_trades SET requested=? WHERE trade_id=?').run(JSON.stringify(stale),trade.id);
  const rejected=await f.send(b,'accept',{id:trade.id},409);
- assert.match(rejected.error,/within 40% in trade value/);
+ assert.match(rejected.error,/within 30% in trade value/);
  assert.equal(f.owned(a,give[0]).copies,2);
  assert.equal(f.owned(b,rare[0]).antimatterCopies,1);
  assert.equal((await f.read(b,'detail',{id:trade.id})).trade.status,'pending');
@@ -2139,4 +2223,63 @@ test('a pending offer detects new damage and a fresh receipt transfers the price
  const units=Math.round(mintUnits({row:give},'standard')*.85);
  assert.equal(tradeUnits(receipt.get[0]),units);
  assert.equal(f.sqlite.prepare('SELECT collection_rep FROM game_profiles WHERE player_id=?').get(b.id).collection_rep,units);
+});
+
+test('trade copy selection skips ripped stock, pages large stacks, and rechecks each chosen copy',async t=>{
+ const f=tradeFixture(t),a=f.player('collector_a'),b=f.player('collector_b');
+ const [left,right]=await tradePool('Easy'),id=left[0];
+ f.card(a,left,26);f.card(b,right,1);
+ const put=(player,card)=>f.sqlite.prepare('UPDATE game_cards SET card=? WHERE player_id=? AND level_id=?')
+  .run(JSON.stringify(card),player.id,card.id);
+ const stack=f.owned(a,id);
+ stack.leadCopy='standard:u4';
+ stack.prints={'standard:u26':{condition:3},'standard:u14':{condition:3},'standard:u1':{condition:2,training:{xp:300}}};
+ put(a,stack);
+ const first=await f.read(b,'collection',{side:'get',id:a.id,q:id,finish:'standard',copyPage:0});
+ const last=await f.read(b,'collection',{side:'get',id:a.id,q:id,finish:'standard',copyPage:1});
+ assert.equal(first.cards[0].owned,24);
+ const prints=[...first.cards[0].paperCopies,...last.cards[0].paperCopies];
+ assert.equal(prints.length,24);
+ assert.equal(new Set(prints.map(p=>p.key)).size,24);
+ assert.ok(prints.every(p=>p.condition!==3));
+ assert.deepEqual(readRoute('#trading/player/'+a.id),{section:'trading',tier:'trading',partner:a.id});
+ const offer=key=>({player:b.id,offered:[{...tradeLine(left),keys:[key]}],requested:[tradeLine(right)]});
+ assert.match((await f.send(a,'propose',offer('standard:u26'),409)).error,/Ripped/);
+ const pending=(await f.send(a,'propose',offer('standard:u25'))).trade;
+ stack.prints['standard:u25']={condition:3};put(a,stack);
+ assert.match((await f.send(b,'accept',{id:pending.id},409)).error,/Ripped/);
+ assert.equal(f.owned(a,id).copies,26);
+ const other=f.owned(b,right[0]);
+ other.prints={'standard:u1':{condition:1}};put(b,other);
+ const exact=(await f.send(a,'propose',offer('standard:u1'))).trade;
+ assert.equal(exact.give[0].paperCopies[0].condition,2);
+ const receipt=(await f.send(b,'accept',{id:exact.id})).trade;
+ assert.equal(receipt.get[0].paperCopies[0].key,'standard:u1');
+ assert.equal(receipt.get[0].paperCopies[0].condition,2);
+ assert.equal(receipt.get[0].paperCopies[0].training.xp,300);
+ assert.equal(f.owned(b,id).prints['standard:u1'].condition,2);
+});
+
+test('freehand paper gestures remember the point and direction, allow further tears and isolate sibling copies',async t=>{
+ const f=tradeFixture(t),[row]=await tradePool('Easy'),id=row[0],owner=f.player('paper_gesture'),copy='standard:u2';
+ f.card(owner,row,2);
+ let revision=0;
+ async function gesture(action,args={},status=200){
+  const response=await f.command(owner,action,{id,copy,revision,x:41.6,y:76.9,angle:-37,depth:1,force:100,...args},status);
+  if(response.wallet)revision=response.wallet.cardsRevision;
+  return response.result?.card?.prints?.[copy];
+ }
+ let mark;
+ for(let i=0;i<8;i++)mark=await gesture('card.touch');
+ assert.equal(mark.condition,2);assert.equal(mark.folds[0].x,41.6);assert.equal(mark.folds[0].angle,-37);
+ await gesture('card.break',{confirmed:false},400);
+ await gesture('card.break',{confirmed:true,x:-1},400);
+ assert.deepEqual(f.owned(owner,id).prints[copy],mark);
+ const first=await gesture('card.break',{confirmed:true});
+ assert.equal(first.condition,3);assert.equal(first.pieces.length,2);
+ const second=await gesture('card.break',{x:24,y:65,angle:22,confirmed:true});
+ assert.equal(second.pieces.length,3);assert.notDeepEqual(first.pieces,second.pieces);
+ const stillRipped=await gesture('card.touch',{x:30,y:44,angle:10});assert.equal(stillRipped.condition,3);
+ assert.deepEqual(stillRipped.pieces,second.pieces);
+ assert.equal(f.owned(owner,id).prints['standard:u1'],undefined);
 });

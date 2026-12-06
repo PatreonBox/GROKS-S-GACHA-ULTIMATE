@@ -1,4 +1,4 @@
-import {bendPaper,chooseCopy,copyCondition,finishOf,hasCopy,printValue,takeCopies} from './card-copies.js';
+import {bendPaper,handlePaperGesture,chooseCopy,copyCondition,finishOf,hasCopy,printValue,takeCopies} from './card-copies.js';
 import {combatPower,statsFor} from './battle-engine.js';
 import {tradeUnits} from './trade-rules.js';
 
@@ -12,6 +12,7 @@ export function handleOwnedCopy(action,{w,records,args,changes,now}){
   throw Error('Finish this card’s activity or recovery before changing it.');
  let paid=0;
  if(action==='bend')bendPaper(card,w,args.copy,args);
+ if(action==='touch'||action==='break')handlePaperGesture(action,card,w,args.copy,args);
  if(action==='select')chooseCopy(card,w,args.copy);
  if(action==='sell'){
   if(copyCondition(card,args.copy)!==3||args.confirmed!==true)throw Error('Only a ripped copy can be sold. Confirm the sale.');

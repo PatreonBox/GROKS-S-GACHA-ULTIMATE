@@ -1,3 +1,4 @@
+import {fragments,tearPieces,height} from './paper-geometry.js';
 import {bestFinish,finishLabels} from './card-finishes.js';
 import {cardGrowth} from './card-growth.js';
 import {cardRarity} from './card-rarity.js';
@@ -58,6 +59,14 @@ export const copyProgress=(card,w,key)=>key===leadCopy(card)?w.training?.[card.i
 export const conditionNames=['Mint','Bent','Severely bent','Ripped'];
 export const remainingPercent=[100,85,70,20];
 export const copyCondition=(card,key)=>card.prints?.[key]?.condition||0;
+export function visiblePaper(mark){
+ if(!mark?.condition)return undefined;
+ const lines=mark.pieces?.map(({poly})=>{
+  const stride=Math.max(1,Math.ceil(poly.length/15));
+  return poly.filter((p,i)=>i%stride===0);
+ });
+ return {condition:mark.condition,corners:mark.corners,tearCorner:mark.tearCorner,folds:mark.folds,lines};
+}
 export const printValue=(mint,condition)=>Math.round(mint*remainingPercent[condition||0]/100);
 export function flexStrength(card,w,key){
  const rarity=cardRarity(card.row,card.row[10]).index;
@@ -113,15 +122,69 @@ export function bendPaper(card,w,key,{force,corner,direction,acknowledged,confir
  card.leadCopy??=leadCopy(card);writeMark(card,key,next);
  return next;
 }
-export function picksToSpend(card,f,count){
- const out=[],s=shelf(card,f);
- for(let i=s.runs.length-1;i>=0&&out.length<count;i--){
-  const [lo,hi]=s.runs[i];
-  for(let n=hi;n>=lo&&out.length<count;n--)out.push(keyOf(f,'u',n));
+// Touching wears the paper at the actual contact point. Tearing is a separate, deliberate action.
+export function handlePaperGesture(action,card,w,key,args){
+ const {x,y,angle,force,depth}=args;
+ if(!Number.isFinite(x)||x<0||x>100||!Number.isFinite(y)||y<0||y>height||
+  !Number.isInteger(angle)||Math.abs(angle)>180||!Number.isInteger(force)||force<1||force>100||![1,-1].includes(depth))
+  throw Error('Choose a point and drag on the card.');
+ const mark={...card.prints?.[key]},strength=flexStrength(card,w,key);
+ if(action==='break'){
+  if(args.confirmed!==true)throw Error('Confirm breaking this copy.');
+  const tension=(mark.tension||0)+force;
+  if(tension<Math.round(44*strength)){
+   mark.tension=tension;
+  }else{
+   const pieces=fragments(mark);
+   mark.breaks=Math.min(1000000,(mark.breaks||(mark.condition===3?1:0))+1);
+   mark.pieces=tearPieces(pieces,{x,y,angle},mark.breaks);
+   mark.condition=3;mark.tension=0;
+  }
+ }else{
+  if(force<65)return mark;
+  const stress=Math.max(1,Math.round((force-45)/strength));
+  mark.wear=Math.min(375,(mark.wear||0)+stress);
+  mark.flexes=Math.min(1000000,(mark.flexes||0)+1);
+  mark.condition=Math.max(mark.condition||0,mark.wear>=210?2:mark.wear>=100?1:0);
+  if(mark.condition){
+   const folds=[...(mark.folds||[])],same=folds.findIndex(f=>Math.hypot(x-f.x,y-f.y)<6&&Math.abs(Math.sin((angle-f.angle)*Math.PI/180))<.32);
+   const previous=same<0?0:folds.splice(same,1)[0].depth;
+   folds.push({x:Math.round(x*10)/10,y:Math.round(y*10)/10,angle,side:1,inset:Math.min(21,8+force*.12),
+    depth:Math.round(Math.max(-77,Math.min(77,previous+depth*stress*(mark.condition>=2?1.1:.72))))});
+   mark.folds=folds.slice(-12);
+  }
+ }
+ card.leadCopy??=leadCopy(card);writeMark(card,key,mark);
+ return mark;
+}
+export function picksToSpend(card,f,count,{excluded=new Set(),skip=0}={}){
+ const out=[],stock=shelf(card,f);
+ // Skip whole stretches of eligible unnumbered stock, even in a very large collection.
+ const holes=[...excluded].filter(key=>key.startsWith(f+':u')).map(key=>Number(key.split(':u')[1])).sort((a,b)=>b-a);
+ let hole=0;
+ function appendRange(lo,hi){
+  const skipped=Math.min(skip,Math.max(0,hi-lo+1));
+  skip-=skipped;
+  for(let n=hi-skipped;n>=lo&&out.length<count;n--)out.push(keyOf(f,'u',n));
+ }
+ for(let i=stock.runs.length-1;i>=0&&out.length<count;i--){
+  let [lo,hi]=stock.runs[i];
+  while(hole<holes.length&&holes[hole]>hi)hole++;
+  while(hole<holes.length&&holes[hole]>=lo&&out.length<count){
+   appendRange(holes[hole]+1,hi);
+   hi=holes[hole++]-1;
+  }
+  appendRange(lo,hi);
  }
  if(out.length<count){
   const sorted=[...numbers(card,f)].sort((a,b)=>a<0?(b<0?a-b:-1):b<0?1:b-a);
-  for(const n of sorted.slice(0,count-out.length))out.push(keyOf(f,'s',n));
+  for(const n of sorted){
+   const key=keyOf(f,'s',n);
+   if(excluded.has(key))continue;
+   if(skip){skip--;continue;}
+   out.push(key);
+   if(out.length===count)break;
+  }
  }
  return out;
 }

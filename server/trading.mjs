@@ -6,6 +6,7 @@ import {tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeKey,tradeLevel,trade
 import {isUuid,one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
+import {socialPrivacy} from './social.mjs';
 import {updatedCollectionRep,collectionPower,discordAvatar,rankingVersion} from './player-rankings.mjs';
 import {browseCollection,exchangeCards,readBundle,snapshotBundle,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
 import {seedAchievements,updateAchievements} from './progression.mjs';
@@ -89,7 +90,10 @@ async function describeTrade(db,trade,viewer,now){
   [offered,requested]=await Promise.all([legacyTradeDiscoveries(db,trade.recipient_id,offered,requested,trade.resolved_at),
    legacyTradeDiscoveries(db,trade.sender_id,requested,offered,trade.resolved_at)]);
  }
- return {...summary,player:directoryPlayer(other),give:outgoing?offered:requested,get:outgoing?requested:offered};
+ let give=outgoing?offered:requested;
+ const visibility=await socialPrivacy(db,viewer,other.player_id);
+ if(!visibility.inventory)give=give.map(({newCopies,recipientKnown,...card})=>card);
+ return {...summary,player:directoryPlayer(other),give,get:outgoing?requested:offered};
 }
 
 function ownedTrade(trade,viewer){
@@ -151,6 +155,7 @@ async function proposal(db,viewer,args,requestId,context){
   const [sender,recipient]=await Promise.all([findPlayer(db,viewer.player_id),findPlayer(db,player)]);
   const {mine,theirs}=readyPair(sender,recipient,discordOnly),now=Date.now();
   const a=JSON.parse(sender.wallet),b=JSON.parse(recipient.wallet);
+  if(!(await socialPrivacy(db,sender.player_id,player,b)).inventory)reject('This player keeps their inventory private.',403);
   const [left,right]=await Promise.all([inventory(db,sender.player_id),inventory(db,recipient.player_id)]);
   const known=new Set(left.filter(card=>card.copies>0).map(card=>card.id));
   if(requested.some(card=>impossibleCover(card.id)&&!known.has(card.id)))reject('That card is unavailable.',404);
@@ -161,13 +166,17 @@ async function proposal(db,viewer,args,requestId,context){
   const quotes=await addMarketQuotes(db,selections.flat(),now),offer=quotes.slice(0,offered.length),want=quotes.slice(offered.length);
   const eligible=Number(marketTrusted(sender,a,adminOwner)&&marketTrusted(recipient,b,adminOwner));
   const items=[...offer.map(card=>({...card,side:'offered'})),...want.map(card=>({...card,side:'requested'}))];
+  // Profile revisions guard sharing settings. Friendship changes use their own table.
+  const needsFriend=b.social?.inventory==='friends';
+  const friendshipGuard=needsFriend?' AND EXISTS(SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=? AND accepted=1)':'';
+  const pair=needsFriend?[sender.player_id,player].sort():[];
   const [entry]=await db.batch([
    db.prepare(`INSERT INTO game_trades(trade_id,sender_id,recipient_id,offered,requested,created_at,expires_at,market_eligible)
-    SELECT ?,?,?,?,?,?,?,? WHERE ${currentProfile} AND ${currentProfile}
+    SELECT ?,?,?,?,?,?,?,? WHERE ${currentProfile} AND ${currentProfile}${friendshipGuard}
      AND (SELECT COUNT(*) FROM game_trades WHERE sender_id=? AND status='pending' AND expires_at>?)<?
     ON CONFLICT(trade_id) DO NOTHING`)
     .bind(requestId,sender.player_id,player,payload(offer),payload(want),now,now+offerLifetime,eligible,
-     sender.player_id,sender.revision,player,recipient.revision,sender.player_id,now,offerLimit),
+     sender.player_id,sender.revision,player,recipient.revision,...pair,sender.player_id,now,offerLimit),
    db.prepare(`INSERT OR IGNORE INTO game_trade_items(trade_id,side,level_id,tier,finish)
     SELECT ?,json_extract(value,'$.side'),json_extract(value,'$.id'),json_extract(value,'$.tier'),json_extract(value,'$.finish')
     FROM json_each(?) WHERE changes()=1`).bind(requestId,payload(items))
@@ -286,12 +295,16 @@ export async function trading(db,viewer,url,body,context){
  if(!['partner','collection'].includes(view))reject('Unknown trade view.');
  const other=isUuid(id)&&await findPlayer(db,id);
  const {mine,theirs}=readyPair(viewer,other,context.discordOnly);
- if(view==='partner')return {player:directoryPlayer(other),minimum:{give:theirs.minimum,get:mine.minimum}};
+ const visibility=await socialPrivacy(db,viewer.player_id,other.player_id,JSON.parse(other.wallet));
+ if(view==='partner')return {player:directoryPlayer(other),canBrowse:visibility.inventory,minimum:{give:theirs.minimum,get:mine.minimum}};
  const side=params.get('side');
  if(!['give','get'].includes(side))reject('Choose which collection to view.');
  const own=side==='give',record=own?viewer:other;
+ if(!own&&!visibility.inventory)reject('This player keeps their inventory private.',403);
  const {cards,more}=await browseCollection(db,record.player_id,JSON.parse(record.wallet),
-  {term,finish,page,now,difficulty,secretIds:await ownedSecrets(db,viewer.player_id),minimum:own?theirs.minimum:mine.minimum});
- const [quotes,known]=await Promise.all([addMarketQuotes(db,cards,now),knownTradeLevels(db,own?other.player_id:viewer.player_id,cards)]);
- return {cards:quotes.map(card=>({...card,recipientKnown:known.has(card.id)})),more};
+  {term,finish,page,now,difficulty,copyPage:params.has('copyPage')?Number(params.get('copyPage')):undefined,secretIds:await ownedSecrets(db,viewer.player_id),minimum:own?theirs.minimum:mine.minimum});
+ const [quotes,known]=await Promise.all([addMarketQuotes(db,cards,now),own&&!visibility.inventory?null:knownTradeLevels(db,own?other.player_id:viewer.player_id,cards)]);
+ const currentVisibility=await socialPrivacy(db,viewer.player_id,other.player_id);
+ if(!own&&!currentVisibility.inventory)reject('This player keeps their inventory private.',403);
+ return {cards:known&&(!own||currentVisibility.inventory)?quotes.map(card=>({...card,recipientKnown:known.has(card.id)})):quotes,more};
 }

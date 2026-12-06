@@ -18,6 +18,9 @@ The hosted game loads currency and progress from server saves. Players sign in t
 
 Set `DISCORD_CLIENT_ID` to the app's Application ID. Register `<public game origin>/api/auth/discord/callback` under OAuth2 Redirects in the Discord Developer Portal. The server uses the authorization code flow with PKCE and requests the `identify` scope. On first sign-in a Discord account claims the current online guest save when the account has no existing save.
 
+After Discord grants the application the `relationships.read` scope, set `DISCORD_FRIEND_SUGGESTIONS=1` to enable the optional **Connect Discord friends** action. Players grant this scope separately in Friends. Only matching game accounts appear. Matches expire after 15 minutes or on logout.
+
+
 ## Rare reveal audio
 
 The tier mixes combine original synth layers with excerpts from [Logo Reveal Intro](https://pixabay.com/sound-effects/film-special-effects-logo-reveal-intro-352299/), [Logo Reveal](https://pixabay.com/sound-effects/film-special-effects-logo-reveal-199582/), and [Clean Logo Reveal](https://pixabay.com/sound-effects/film-special-effects-clean-logo-reveal-139678/) by Universfield, and [Epic Flute Reveal Logo](https://pixabay.com/sound-effects/film-special-effects-epic-flute-reveal-logo-201062/) and [Epic Cinematic Reveal Logo](https://pixabay.com/sound-effects/musical-epic-cinematic-reveal-logo-201065/) by BreakzStudios. The source effects use the [Pixabay Content License](https://pixabay.com/service/license-summary/). When a card has its own music clip, the reveal links to the artist's track.

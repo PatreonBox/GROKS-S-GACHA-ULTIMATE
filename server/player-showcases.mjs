@@ -2,7 +2,7 @@ import {cardShowcaseLimit} from '../web/profile-showcase-rules.js';
 import {computerPlan,computerResident,visitorResident} from '../web/kingdom-computer.js';
 import {houseResidentCapacity} from '../web/kingdom-house-layout.js';
 import {statsFor} from '../web/battle-engine.js';
-import {copyCondition,editionOf,finishOf,leadCopy} from '../web/card-copies.js';
+import {visiblePaper,copyCondition,editionOf,finishOf,leadCopy} from '../web/card-copies.js';
 import {cardSerials} from '../web/card-serials.js';
 import {schools,skillsFor} from '../web/card-skills.js';
 import {equippedCube} from '../web/cube-catalog.js';
@@ -52,7 +52,7 @@ function cardDetails({card,key,power,stats:{attack,maxHp,level,stage,role}}){
  const serials=cardSerials(card,finish);
  return {
   id,title,creator,difficulty:card.row[6],stars:card.row[7],platformer:card.row[8]==='Platformer',rank:card.row[10]||0,
-  finish,power,attack,maxHp,level,stage,role,...(card.leadCopy?{edition:editionOf(key)}:{}),...(copyCondition(card,key)?{paper:{condition:copyCondition(card,key),corners:card.prints[key].corners,tearCorner:card.prints[key].tearCorner}}:{}),...(serials.length?{serials}:{}),
+  finish,power,attack,maxHp,level,stage,role,...(card.leadCopy?{edition:editionOf(key)}:{}),...(copyCondition(card,key)?{paper:visiblePaper(card.prints[key])}:{}),...(serials.length?{serials}:{}),
   basic:{name:kit.basicName,art:kit.basicArt,detail:schools[kit.basic].text},
   signature:{name:kit.signatureName,art:kit.signatureArt,detail:kit.detail,charge:kit.cost,cooldown:kit.cooldown}
  };

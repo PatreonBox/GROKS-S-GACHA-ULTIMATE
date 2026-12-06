@@ -1,4 +1,5 @@
 import {compactStat} from './display-numbers.js';
+import {gdText} from './gd-text.js';
 import {arenaDeck,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
 import {playCardTurn} from './card-combat.js';
@@ -72,7 +73,12 @@ function moves(match,target,disabled,status,enc){
 }
 
 function result(match,busy,enc){
- const rating=match.ratings[match.seat],rank=arenaRank(rating.after),won=match.winner===match.seat;
+ const won=match.winner===match.seat;
+ if(match.friendly)return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Friendly match result">'+
+  ico('pvp')+'<h2>'+gdText(won?'Victory':'Defeat')+'</h2><p>'+enc(match.reason)+'</p><strong>'+gdText('Friendly card battle')+'</strong>'+
+  '<p>Rank and placements stay unchanged.</p><button type="button" class="bt-primary" data-pvp="dismiss" '+(busy?'disabled':'')+'>'+
+  ico('exit')+' '+gdText('Back to arena')+'</button></section>';
+ const rating=match.ratings[match.seat],rank=arenaRank(rating.after);
  return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Match result">'+
   trophyIcon(rank)+'<h2>'+ (won?'Victory':'Defeat')+'</h2><p>'+enc(match.reason)+'</p>'+
   '<strong class="pvp-result-elo">'+signed(rating.delta)+' Elo</strong>'+
@@ -85,7 +91,7 @@ function result(match,busy,enc){
 
 function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverSource}){
  const {seat,turn,turns,placement}=match,home=match.sides[seat],away=match.sides[1-seat],finished=match.winner!==null;
- const mode=placement?'PRACTICE PLACEMENT':match.placementSeats?.[seat]?'LIVE PLACEMENT MATCH':'LIVE RANKED MATCH';
+ const mode=match.friendly?'UNRATED • FRIENDLY CARD BATTLE':placement?'PRACTICE PLACEMENT':match.placementSeats?.[seat]?'LIVE PLACEMENT MATCH':'LIVE RANKED MATCH';
  const busy=Boolean(pending||playing||reconnecting);
  const stageTurn=playing?.side??turn;
  const title=finished?'Match finished':reconnecting?'Reconnecting…':pending==='move'?'Sending move…':
@@ -94,7 +100,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   playing?'The move is playing out.':turn===seat?'Choose an attack, signature or guard.':'Waiting for '+away.alias+' to choose a move.';
  const selectedAlly=playing?.side===seat?playing.from:home.cursor;
  const viewerTurn=turn===seat,side=(team,enemy)=>'<div class="battle-side" data-team="'+(enemy?'enemies':'allies')+'"><h3><span>'+(enemy?'Opposing squad':'Your squad')+'</span>'+
-  '<small title="'+enc(team.alias)+'">'+enc(team.alias)+' · '+compactStat(team.elo)+' Elo</small></h3>'+
+  '<small title="'+enc(team.alias)+'">'+enc(team.alias)+(match.friendly?'':' · '+compactStat(team.elo)+' Elo')+'</small></h3>'+
   '<div class="formation">'+team.cards.map((unit,index)=>unitTile(unit,index,enemy?'enemies':'allies',{
    selected:!finished&&unit.hp>0&&index===(enemy?target:selectedAlly),
    active:!finished&&(stageTurn===seat)!==enemy&&index===(playing?.from??team.cursor),
@@ -106,7 +112,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '<span class="pvp-clock"><b data-clock aria-label="Time remaining"></b> <small>to move</small></span>';
  return '<div class="live-arena pvp-live"><div class="arena-mast">'+
   '<span class="arena-home"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></span>'+
-  '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+features.pvp.name+'</h1></div>'+
+  '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+(match.friendly?gdText('Friendly Card Battle'):features.pvp.name)+'</h1></div>'+
   '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
   '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+(playing?' pvp-resolving':'')+
   (pending==='move'?' pvp-sending':'')+'"'+(reconnecting?' data-pvp-offline':'')+'>'+
@@ -197,7 +203,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
  const camera={flat:true};
  let viewport,displayed,latest,settings,stopPlayback,outcomeSounded,rankUpDialog,lastRankUpMatch=rankUpSeen();
  function showPromotion(match){
-  if(document.hidden||match.winner!==match.seat||lastRankUpMatch===match.id)return;
+  if(match.friendly||document.hidden||match.winner!==match.seat||lastRankUpMatch===match.id)return;
   const rating=match.ratings?.[match.seat];
   if(!rating)return;
   const promotion=showPvpRankUp(rating,sound);
@@ -234,6 +240,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    if(announcer.textContent!==announcement)announcer.textContent=announcement;
   log.querySelector('.orders-body').innerHTML=match.log.length?'<ol class="turn-history" start="'+Math.max(1,match.turns-match.log.length+1)+'">'+
    match.log.map(line=>'<li>'+enc(line)+'</li>').join('')+'</ol>':'<p>The first turn is underway.</p>';
+  retreat.querySelector('p').textContent=match.friendly?'Retreat ends this friendly card battle. Both ranks stay unchanged.':'Retreat counts as a loss and ends the match for both players.';
   retreat.querySelector('[data-pvp=forfeit]').disabled=Boolean(pending);
   if(confirm&&!retreat.open&&match.winner===null)retreat.showModal();
   if((!confirm||match.winner!==null)&&retreat.open)retreat.close();

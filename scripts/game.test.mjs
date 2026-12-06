@@ -4877,3 +4877,57 @@ test('physical copies retain separate XP, crease directions and stable stock num
  assert.deepEqual(copyPages(big,0),['standard:u1','standard:u2','standard:u999999']);big.copies+=2;
  assert.deepEqual(copyPages(big,0),['standard:u1','standard:u2','standard:u999999','standard:u1000001','standard:u1000002']);
 });
+
+test('friends can accept, play and finish card duels without changing either player’s ranked record',async()=>{
+ const f=fixture(),a=await f.open('friendly-host'),b=await f.open('friendly-guest'),outsider=await f.open('friendly-outsider');
+ const social=(p,action,player)=>f.call('/api/social',{...p,body:{action,player}});
+ const friendly=(p,body)=>f.call('/api/pvp?view=friendly',{...p,body});
+ const read=async(result,status=200)=>{
+  const response=await result,data=await response.json();
+  assert.equal(response.status,status,JSON.stringify(data).slice(0,280));
+  return data;
+ };
+ const arena=(p,body)=>read(f.call('/api/pvp',{...p,body}));
+ for(const p of [a,b,outsider])f.store(p.id,w=>{w.playerXp=playerXpAt(8);});
+ await read(friendly(outsider,{action:'invite',player:a.id}),403);
+ await read(social(a,'request',b.id));await read(social(b,'accept',a.id));
+ f.sqlite.prepare('INSERT INTO game_pvp_players(player_id,elo,wins,losses,placements) VALUES(?,813,12,4,3)').run(a.id);
+ const beforeA=(await arena(a)).stats,beforeB=(await arena(b)).stats;
+ const invite=async()=>{const data=await read(friendly(a,{action:'invite',player:b.id}));return data.outgoing[0].id;};
+ let id=await invite();
+ assert.equal((await read(friendly(b))).incoming[0].id,id);
+ assert.equal((await read(friendly(outsider))).incoming.length,0);
+ await read(friendly(outsider,{action:'accept',id}),404);
+ await read(friendly(a,{action:'accept',id}),404);
+ await read(friendly(b,{action:'cancel',id}),404);
+ await read(friendly(b,{action:'decline',id}));
+ await read(friendly(b,{action:'accept',id}),404);
+ id=await invite();await read(friendly(a,{action:'cancel',id}));
+ id=await invite();f.sqlite.prepare('UPDATE game_friendly_invites SET expires_at=0 WHERE id=?').run(id);
+ await read(friendly(b,{action:'accept',id}),404);
+ id=await invite();await read(social(b,'remove',a.id));await read(friendly(b,{action:'accept',id}),404);
+ await read(social(b,'request',a.id));await read(social(a,'accept',b.id));
+ id=await invite();
+ assert.equal((await arena(a,{action:'join'})).status,'queued');
+ await read(friendly(b,{action:'accept',id}),409);
+ await arena(a,{action:'leave'});
+ const accepted=await read(friendly(b,{action:'accept',id}));
+ assert.equal(accepted.matchId,id);assert.equal((await read(friendly(a))).matchId,id);
+ assert.equal((await read(friendly(b,{action:'accept',id}))).matchId,id);
+ const host=await arena(a),guest=await arena(b),sessions=[];
+ assert.equal(host.match.friendly,true);assert.equal(host.match.id,guest.match.id);
+ sessions[host.match.seat]=a;sessions[guest.match.seat]=b;
+ let match=host.match;
+ while(match.winner===null){
+  match=(await arena(sessions[match.turn],{action:'move',match:id,revision:match.revision,move:placementMove(match,()=>.3)})).match;
+ }
+ assert.ok(match.turns>0);assert.equal(match.ratings,undefined);
+ assert.deepEqual((await arena(a)).stats,beforeA);assert.deepEqual((await arena(b)).stats,beforeB);
+ for(const p of sessions){await arena(p,{action:'dismiss',match:id});assert.equal((await read(friendly(p))).matchId,null);}
+ // Timeout settles through the same periodic worker used by unattended ranked games.
+ id=await invite();await read(friendly(b,{action:'accept',id}));
+ f.sqlite.prepare('UPDATE game_pvp_matches SET deadline=0 WHERE id=?').run(id);
+ await settleInactivePvp(f.DB,Date.now());
+ assert.equal((await arena(a)).match.reason,'Inactivity timeout');
+ assert.deepEqual((await arena(a)).stats,beforeA);assert.deepEqual((await arena(b)).stats,beforeB);
+});

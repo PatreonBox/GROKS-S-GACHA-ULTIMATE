@@ -4,7 +4,7 @@ import {demonKeyDiscordBonus} from './demon-keys.js';
 const kindContent={
  'trade-request':['New trade request','exchange',name=>(name||'A player')+' sent you a trade offer.'],
  'trade-accepted':['Trade accepted','check',name=>(name||'The other player')+' accepted your trade.'],
- 'trade-declined':['Trade declined','x',name=>(name||'The other player')+' declined your trade.'],
+ 'trade-declined':['Trade declined','cross',name=>(name||'The other player')+' declined your trade.'],
  'discord-key-bonus':['Discord membership reward','demonKey',()=>demonKeyDiscordBonus+' Demon Keys were added to your wallet.']
 };
 const messages={

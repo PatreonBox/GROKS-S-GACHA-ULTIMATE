@@ -5,7 +5,7 @@ import {impossibleTier} from './impossible-cards.js';
 export const tradeLevel=featureLevel('trading');
 export const tradeLevelNotice='Only level '+tradeLevel+'+ people can trade.';
 export const tradeCardLimit=20;
-export const tradeMaxGap=40;
+export const tradeMaxGap=30;
 export const marketDays=30;
 export const marketMinPairs=5;
 const finishPremium={standard:1,holo:3,antimatter:9};

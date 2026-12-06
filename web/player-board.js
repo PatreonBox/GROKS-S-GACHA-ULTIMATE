@@ -31,7 +31,7 @@ async function getPlayers(query=''){
  return result;
 }
 export function playerBoard(spotlight,standings,localCover){
- let page=0,view=null,profileRevision=0,showcaseRevision=0,profile,disposeVisit,rankings;
+ let page=0,view=null,profileRevision=0,showcaseRevision=0,profile,profileSource='',disposeVisit,rankings;
  const panel=standings.querySelector('[data-player-rows]');
  const reload=standings.querySelector('[data-reload-ranks]'),status=standings.querySelector('[data-rank-status]');
  const pager=document.createElement('nav');pager.className='pvp-pager';pager.setAttribute('aria-label','Leaderboard pages');panel.after(pager);
@@ -96,7 +96,7 @@ export function playerBoard(spotlight,standings,localCover){
    ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',profileAmount(stats.coins)],['Gems',profileAmount(stats.gems)]];
   profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+esc(row.alias)+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
-   '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span></div>'+
+   (row.place?'<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span>':'')+'</div>'+
    profileBadges(stats.badges)+(tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+profileAmount(stats.unique)+' / '+profileAmount(stats.collectible)+
@@ -126,7 +126,7 @@ export function playerBoard(spotlight,standings,localCover){
   panel.append(mount);
   const current=()=>request===showcaseRevision&&dialog.open&&mount.isConnected;
   try{
-   const result=await getPlayers('?player='+encodeURIComponent(person.id)+'&view='+section);
+   const result=await getPlayers('?player='+encodeURIComponent(person.id)+'&view='+section+profileSource);
    if(!current())return;
    if(section==='best-card')showCardGallery(mount,result.cards||[result.bestCard].filter(Boolean),localCover);
    else{
@@ -170,7 +170,8 @@ export function playerBoard(spotlight,standings,localCover){
   const request=++profileRevision;
   profileBody.textContent='Loading player profile…';dialog.showModal();
   try{
-   const {player,stats,showcases}=await getPlayers('?player='+encodeURIComponent(entry.dataset.rankedProfile));
+   profileSource=entry.dataset.profileSource==='social'?'&source=social':'';
+   const {player,stats,showcases}=await getPlayers('?player='+encodeURIComponent(entry.dataset.rankedProfile)+profileSource);
    if(request===profileRevision&&dialog.open)drawProfile(player,stats,showcases);
   }catch(error){if(request===profileRevision&&dialog.open)profileBody.textContent=error.message}
  });

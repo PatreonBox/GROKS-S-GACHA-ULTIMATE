@@ -1,4 +1,5 @@
-import {conditionNames,editionOf} from './card-copies.js';
+import {conditionNames,copyLabel,editionOf} from './card-copies.js';
+import {cardGrowth} from './card-growth.js';
 import {finishLabels} from './card-finishes.js';
 import {tradeRead} from './game-client.js';
 import {tradeUnits} from './trade-rules.js';
@@ -24,6 +25,9 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
   (card.newCopies?'New for '+escapeTrade(recipient)+(duplicates?' · '+duplicates+' duplicate'+(duplicates===1?'':'s'):''):
    (duplicates>1?duplicates+' duplicates':'Duplicate')+' for '+escapeTrade(recipient))+'</p>':
   recipient?'<p class="trade-discovery">Collection status unrecorded</p>':'';
+ const prints=card.paperCopies||[];
+ const printDetails=count&&prints.length?'<details class="trade-print-list"><summary>'+count+(count===1?' copy':' copies')+'</summary><ul>'+
+  prints.slice(0,count).map(print=>'<li>'+escapeTrade(copyLabel(print.key))+' · Lv '+cardGrowth(print.training,card.difficulty).level+' · '+conditionNames[print.condition||0]+'</li>').join('')+'</ul></details>':'';
  const flags=(count?'<span class="card-action-tag">×'+count+'</span>':'')+
   (marked&&card.newCopies?'<img class="trade-new-sticker" src="/assets/ui/new-sticker.webp" alt="">':'');
  return '<article class="trade-card trade-listing">'+playableCard(card.paperCopies?.length?{...card,edition:editionOf(card.paperCopies[0].key)}:card,cover,{flags})+
@@ -32,7 +36,7 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
   (locked?'<p class="trade-card-lock">'+escapeTrade(locked)+'</p>':'')+
   (showMoves?'<details class="trade-moves"><summary>Moves</summary><small>Basic attack</small><b>'+escapeTrade(card.basic)+'</b>'+
    '<small>Signature</small><b>'+escapeTrade(card.signature)+'</b><p>'+escapeTrade(card.signatureDetail)+'</p></details>':'')+
-  controls+'</div></article>';
+  printDetails+controls+'</div></article>';
 }
 
 export function levelMarketDetails(root,id){

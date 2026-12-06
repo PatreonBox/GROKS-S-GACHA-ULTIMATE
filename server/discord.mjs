@@ -26,27 +26,39 @@ function redirect(location,cookies=[]){
  return new Response(null,{status:303,headers});
 }
 
-export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester},send=fetch){
+export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester,friendSuggestions=false},send=fetch){
  if(!clientId)return null;
  if(!snowflake(clientId))throw Error('DISCORD_CLIENT_ID must be a Discord application ID.');
  if(guildId&&!snowflake(guildId))throw Error('The official Discord server must have a valid ID.');
  const redirectUri=origin+callback;
  const clearFlow=()=>cookie(flowCookie,'',0);
  const accountToken=request=>cookieValue(request,sessionCookie);
+ // A short-lived, session-bound list contains only friends who already play the game.
+ // The access token is used once during the consent callback and never stored.
+ const friendMatches=new Map();
+ function friendDirectory(request){
+  const token=accountToken(request);
+  if(!friendSuggestions||!token)return {status:'unavailable',ids:[]};
+  const key=hash(token),entry=friendMatches.get(key);
+  if(entry?.expires>Date.now())return {status:'ready',ids:entry.ids};
+  friendMatches.delete(key);
+  return {status:'connect',ids:[]};
+ }
  const removeSession=token=>{
+  if(token)friendMatches.delete(hash(token));
   if(token)sqlite.prepare('DELETE FROM game_discord_sessions WHERE token_hash=?').run(hash(token));
  };
 
- function begin(request,url,profileSessionHash=null,automatic=false,membershipCheck=false){
+ function begin(request,url,profileSessionHash=null,automatic=false,membershipCheck=false,friendsCheck=false){
   const token=secret(),state=secret(),verifier=secret(),now=Date.now();
   const prior=cookieValue(request,flowCookie);
   sqlite.prepare('DELETE FROM game_discord_flows WHERE expires_at<=? OR token_hash=?').run(now,prior?hash(prior):'');
-  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check)
-   VALUES(?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
-   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck));
+  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check)
+   VALUES(?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
+   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck),Number(friendsCheck));
   const target=new URL(issuer+'/oauth2/authorize');
   target.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
-   scope:membershipCheck?'identify guilds.members.read':'identify',state,code_challenge:hash(verifier,'base64url'),code_challenge_method:'S256'});
+   scope:friendsCheck?'identify relationships.read':membershipCheck?'identify guilds.members.read':'identify',state,code_challenge:hash(verifier,'base64url'),code_challenge_method:'S256'});
   if(automatic)target.searchParams.set('prompt','none');
   return redirect(target.toString(),[cookie(flowCookie,token,flowSeconds)]);
  }
@@ -70,6 +82,31 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
   return begin(request,url,hash(accountToken(request)),url.searchParams.get('automatic')==='1',true);
  }
 
+ function beginFriendSync(request,url){
+  if(!friendSuggestions)return new Response('Discord friend suggestions are unavailable.',{status:404});
+  if(request.headers.get('origin')!==origin)return new Response('Open Friends in the game to connect Discord.',{status:403});
+  if(!account(request))return new Response('Sign in to connect Discord friends.',{status:401});
+  return begin(request,url,hash(accountToken(request)),false,false,true);
+ }
+
+ async function syncFriends(request,sessionHash,token){
+  friendMatches.delete(sessionHash);
+  const response=await send(issuer+'/api/v10/users/@me/relationships',{
+   headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(5000)
+  });
+  if(!response.ok)return false;
+  const list=await response.json();
+  if(!Array.isArray(list)||!account(request))return false;
+  const ids=[...new Set(list.filter(row=>row?.type===1&&snowflake(row.id)).map(row=>row.id))];
+  const matches=sqlite.prepare(`SELECT discord_id FROM game_discord_profiles
+   WHERE discord_id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids));
+  const now=Date.now();
+  for(const [key,entry] of friendMatches)if(entry.expires<=now)friendMatches.delete(key);
+  if(friendMatches.size>=512)friendMatches.delete(friendMatches.keys().next().value);
+  friendMatches.set(sessionHash,{ids:matches.map(row=>row.discord_id),expires:now+15*60_000});
+  return true;
+ }
+
  async function checkMembership(id,accessToken){
   if(sqlite.prepare('SELECT 1 FROM game_discord_key_bonus WHERE discord_id=?').get(id))return 'verified';
   try{
@@ -89,13 +126,14 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
  async function finish(request,url){
   const token=cookieValue(request,flowCookie),state=url.searchParams.get('state')||'';
   const flow=token&&/^[a-f0-9]{64}$/.test(state)&&sqlite.prepare(
-   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check'
+   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check'
   ).get(hash(token),hash(state),Date.now());
   const next=new URL(flow?.return_to||'/#gacha',origin);
   const profileSession=flow?.profile_session_hash;
   const membershipOnly=Boolean(profileSession&&flow.membership_check);
+  const friendsOnly=Boolean(profileSession&&flow.friends_check);
   function failed(reason){
-   next.searchParams.set(membershipOnly?'discord_membership':profileSession?'discord_profile':'discord',reason);
+   next.searchParams.set(friendsOnly?'discord_friends':membershipOnly?'discord_membership':profileSession?'discord_profile':'discord',reason);
    return redirect(next.href,[clearFlow()]);
   }
   if(!flow||url.searchParams.getAll('iss').some(value=>value!==issuer))return failed('failed');
@@ -112,7 +150,7 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
     body:new URLSearchParams({grant_type:'authorization_code',client_id:clientId,redirect_uri:redirectUri,
      code,code_verifier:flow.verifier}),signal:AbortSignal.timeout(8000)});
    if(!exchange.ok)return failed('failed');
-   const {access_token}=await exchange.json();
+   const {access_token,scope}=await exchange.json();
    if(typeof access_token!=='string'||!/^[\w.-]{1,4096}$/.test(access_token))return failed('failed');
    const profile=await send(issuer+'/api/v10/users/@me',{headers:{Authorization:'Bearer '+access_token},
     redirect:'error',signal:AbortSignal.timeout(8000)});
@@ -122,6 +160,12 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
    if(!snowflake(id)||!handle)return failed('failed');
    if(ownerOnlyDiscordId!==null&&id!==ownerOnlyDiscordId&&!allowTester?.(id,handle))return failed('restricted');
    if(boundAccount&&boundAccount.id!==id)return failed('mismatch');
+   if(friendsOnly){
+    if(!friendSuggestions||!String(scope||'').split(' ').includes('relationships.read'))return failed('failed');
+    if(!await syncFriends(request,profileSession,access_token))return failed('failed');
+    next.searchParams.set('discord_friends','ready');
+    return redirect(next.href,[clearFlow()]);
+   }
    const membership=guildId&&flow.membership_check?await checkMembership(id,access_token):null;
    if(profileSession&&!account(request))return failed('failed');
    const avatarHash=typeof avatar==='string'&&/^(?:a_)?[a-f0-9]{32}$/.test(avatar)?avatar:null;
@@ -159,12 +203,13 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
  }
 
  return {
-  account,
+  account,friendDirectory,
   user:request=>account(request)?.id??null,
   handle(request,url){
    if(url.pathname==='/signin-with-discord'&&request.method==='GET')return begin(request,url,null,false,Boolean(guildId));
    if(url.pathname===callback&&request.method==='GET')return finish(request,url);
    if(url.pathname==='/api/auth/discord/profile'&&request.method==='POST')return beginProfileRefresh(request,url);
+   if(url.pathname==='/api/auth/discord/friends'&&request.method==='POST')return beginFriendSync(request,url);
    if(url.pathname==='/api/auth/discord/membership'&&request.method==='POST'&&guildId)return beginMembershipCheck(request,url);
    if(url.pathname==='/api/auth/discord/logout'&&request.method==='POST'){
     if(request.headers.get('origin')!==origin)return new Response('Open the game to sign out.',{status:403});

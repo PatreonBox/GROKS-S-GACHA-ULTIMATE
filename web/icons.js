@@ -81,11 +81,12 @@ const uiArt={
  arena:'arena-swords',pvp:'pvp-globe',trade:'trade-arrows',battleMode:'arena-swords',clock:'history-clock',holo:'holo-shard',lock:'gold-lock',
  paintbrush:'paint-palette',search:'search-lens',skull:'skull',info:'info',crown:'crown',players:'players',
  tradeFind:'trade-players',tradeIncoming:'trade-incoming',tradeOutgoing:'trade-outgoing',market:'trade-market',
- check:'tick-on',achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
+ achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
  volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',
  playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
 };
 export function ico(k){
+ if(k==='check'||k==='cross')return '<img class="gd-ui-icon" src="/interface-art/status-'+k+'.png" alt="" aria-hidden="true">';
  if(k==='antimatter')return '<img class="gd-ui-icon" src="/card-art/antimatter-shard.webp" alt="" aria-hidden="true">';
  if(k==='left'||k==='right'||k==='up'||k==='down')return '<img class="gd-ui-icon gd-arrow-'+k+'" src="/assets/ui/nav-arrow.webp" alt="" aria-hidden="true">';
  if(Object.hasOwn(uiArt,k))return '<img class="gd-ui-icon" src="/assets/ui/'+uiArt[k]+'.webp" alt="" aria-hidden="true">';

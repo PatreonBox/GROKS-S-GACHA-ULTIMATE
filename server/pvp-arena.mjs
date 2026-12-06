@@ -8,6 +8,7 @@ import {features} from '../web/level-access.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
 
 const staleMs=10000;
+export {staleMs as arenaQueueStaleMs,deckFor as arenaDeckFor};
 const watchMs=8000;
 const practiceTurnMs=1250;
 const observers=new WeakMap();
@@ -74,10 +75,10 @@ function watchTurn(db,match,signal){
 const randomIndex=n=>Math.floor(Math.random()*n);
 const ownedCards=async(db,id,inventory)=>new Map((await inventory(db,id))
  .filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>[card.id,card]));
-const arenaUnlockXp=playerXpAtLevel(features.pvp.level);
+export const arenaUnlockXp=playerXpAtLevel(features.pvp.level);
 const eligible=wallet=>wallet.playerXp>=arenaUnlockXp;
 const eligibleSql='COALESCE(json_extract(p.wallet,\'$.playerXp\'),0)>=?';
-const freeCombatSql=`COALESCE(json_extract(p.wallet,'$.battle.status'),'')<>'active'
+export const freeCombatSql=`COALESCE(json_extract(p.wallet,'$.battle.status'),'')<>'active'
  AND json_extract(p.wallet,'$.armyRun.id') IS NULL`;
 const searchingSql=`q.queued_at IS NOT NULL AND q.seen_at>=? AND q.match_id IS NULL
  AND json_extract(q.deck,'$[0].statsVersion')=${duelStatsVersion}
@@ -195,7 +196,7 @@ async function commitMove(db,match,state,now){
  const update=db.prepare('UPDATE game_pvp_matches SET state=?,revision=revision+1,deadline=?,finished=?,write_token=? WHERE id=? AND revision=? AND finished=0')
   .bind(JSON.stringify(state),deadline,Number(done),token,match.id,match.revision);
  const statements=[update];
- if(done){
+ if(done&&!state.friendly){
   for(const [seat,id] of [match.player_a,match.player_b].entries()){
    if(!id)continue;
    const win=Number(state.winner===seat);

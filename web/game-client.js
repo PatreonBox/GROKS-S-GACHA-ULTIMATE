@@ -4,6 +4,7 @@ import {setupAdminTools} from './admin-tools.js';
 import {monitorGameAccess} from './game-maintenance.js';
 import {renderPlayerProgress} from './player-progress-view.js';
 import {setupNotifications} from './notifications.js';
+import {setupFriends} from './friends.js';
 
 const updates = typeof window !== 'undefined' && typeof BroadcastChannel === 'function'
  ? new BroadcastChannel('gdlb-online-updates') : null;
@@ -12,6 +13,7 @@ let legacy;
 let discordRequired=false;
 let canAdmin=false;
 let notifications;
+let friends;
 let checkGameAccess;
 let ordered = Promise.resolve();
 
@@ -204,6 +206,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
   else if(!hadStock)schedulePackPresence();
  }
  document.body.dataset.account=locked?'locked':'ready';
+ friends?.setAccount(Boolean(signedIn&&!locked&&accountProvider==='discord'),wallet);
  notifications?.setAccount({signedIn:Boolean(signedIn&&!locked),discord:accountProvider==='discord'&&!locked,
   username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
  document.getElementById('accountGate').hidden=!locked;
@@ -259,11 +262,21 @@ if (typeof document !== 'undefined') {
  window.addEventListener('pageshow',()=>schedulePackPresence());
  window.addEventListener('online',()=>schedulePackPresence());
  window.addEventListener('offline',closePackPresence);
+ friends=setupFriends({
+  read:params=>exchange('/api/social?'+new URLSearchParams(params),{signal:AbortSignal.timeout(12000)}),
+  write:async body=>{
+   const result=await exchange('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+   updates?.postMessage('social');
+   return result;
+  },
+  challenge:body=>exchange('/api/pvp?view=friendly',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)}:{signal:AbortSignal.timeout(12000)})
+ });
+ onOtherTab(event=>{if(event.data==='social')friends.refresh();});
  setupPlayerMenu({loadStats:()=>gameRead('profile'),loadShowcase:()=>gameRead('profile-showcase'),
   searchCards:q=>gameRead('profile-card-search',{q}),saveShowcase:(kind,ids)=>gameCommand('profile.'+kind,{ids}),sendReport:body=>submit('/api/game/report',body),
   loadSettings:async()=>{
-   const {profileHidden,shareKingdom,shareBestCard,shareBadges,rareRevealMinimum}=await gameRead('wallet');
-   return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,shareBestCard:shareBestCard!==false,shareBadges:shareBadges!==false,rareRevealMinimum};
+   const {profileHidden,shareKingdom,rareRevealMinimum}=await gameRead('wallet');
+   return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,rareRevealMinimum};
   },savePrivacy:settings=>gameCommand('profile.privacy',settings),
   saveRareReveal:async minimum=>{
    const {wallet}=await gameCommand('settings.rare-reveal',{minimum},'settings');

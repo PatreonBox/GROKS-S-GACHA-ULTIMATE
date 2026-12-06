@@ -166,7 +166,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     clearSelection();
     feedback=card.row[1]+' gained '+fmt(result.xp)+' card XP'+(result.after>result.before?' and reached level '+result.after:'')+
      ' · +'+fmt(result.playerXpEarned)+' player XP';
-    sound.play(result.after>result.before?'trainWin':'perfect',{level:.78});
+    const tier=Math.max(0,cardCategories.indexOf(card.row[6]));
+    sound.playGameReady('cardChomp',{rate:2**((4-tier*.75)/12),level:.9,recordedOnly:true});
     applyWallet(result.wallet);
     if(visible){announce(feedback);await refreshCollection()}
    }

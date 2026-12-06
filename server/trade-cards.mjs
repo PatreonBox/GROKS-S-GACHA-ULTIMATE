@@ -20,15 +20,19 @@ export function readBundle(bundle){
  const keys=new Set();
  let total=0;
  return bundle.map(item=>{
-  const {id,finish,count}=item||{};
+  const {id,finish,count,keys:chosen}=item||{};
   const key=tradeKey({id,finish});
   if(!validCardId(id)||!validFinish(finish)||!Number.isSafeInteger(count)||count<1||count>tradeCardLimit||keys.has(key)){
    reject('Choose a valid quantity and finish for each card.');
   }
+  if(chosen!==undefined&&(!Array.isArray(chosen)||chosen.length!==count||new Set(chosen).size!==count||
+    chosen.some(key=>typeof key!=='string'||key.length>44||finishOf(key)!==finish))){
+   reject('Choose a different physical copy for each slot.');
+  }
   total+=count;
   if(total>tradeCardLimit)reject('You can exchange up to '+tradeCardLimit+' cards per side.');
   keys.add(key);
-  return {id,finish,count};
+  return {id,finish,count,...(chosen?{keys:chosen}:{})};
  });
 }
 
@@ -47,13 +51,18 @@ export function tradeCard(row,finish,wallet,progress=wallet?.training?.[row[0]])
   basic:moves.basicName,signature:moves.signatureName,signatureDetail:moves.detail};
 }
 
+function rippedCopies(card,finish){
+ return new Set(Object.entries(card.prints||{}).filter(([key,mark])=>finishOf(key)===finish&&mark.condition===3&&hasCopy(card,key)).map(([key])=>key));
+}
 export function snapshotBundle(bundle,cards,wallet,minimum,now,reserved){
- return bundle.map(({id,finish,count},index)=>{
+ return bundle.map(({id,finish,count,keys:chosen},index)=>{
   const record=cards.get(id);
   if(!record||copiesByFinish(record)[finish]<count)reject('A card or finish is no longer available in this quantity.',409);
-  const held=reserved?.[index]?.paperCopies?.map(p=>p.key);
-  const stillOwned=held?.length===count&&new Set(held).size===count&&held.every(k=>finishOf(k)===finish&&hasCopy(record,k));
-  const keys=stillOwned?held:picksToSpend(record,finish,count);
+  const held=reserved?.[index]?.paperCopies?.map(p=>p.key)??chosen;
+  const ripped=rippedCopies(record,finish);
+  const keys=held??picksToSpend(record,finish,count,{excluded:ripped});
+  if(keys.length!==count||keys.some(key=>ripped.has(key)))reject('Ripped copies cannot be traded.',409);
+  if(new Set(keys).size!==count||keys.some(key=>finishOf(key)!==finish||!hasCopy(record,key)))reject('The selected copy is no longer available. Create a new offer.',409);
   const paperCopies=keys.map(key=>copySnapshot(record,wallet,key));
   const card=tradeCard(record.row,finish,wallet,paperCopies[0]?.training||{});
   if(card.tier<minimum)reject('Every card received must be '+cardCategories[minimum]+(minimum===cardCategories.length-1?'':'+')+'.',409);
@@ -73,11 +82,15 @@ export function verifyTradeSerials(saved,current){
  }
 }
 
-export async function browseCollection(db,playerId,wallet,{term,minimum,difficulty,finish,page,now,secretIds}){
+export async function browseCollection(db,playerId,wallet,{term,minimum,difficulty,finish,page,now,secretIds,copyPage}){
  const tier="CASE json_extract(card,'$.row[6]') "+cardCategories.map((name,i)=>"WHEN '"+name+"' THEN "+i).join(' ')+' ELSE -1 END';
  const copies="CAST(json_extract(card,'$.copies') AS INTEGER)",holo="COALESCE(json_extract(card,'$.holoCopies'),0)";
  const anti="COALESCE(json_extract(card,'$.antimatterCopies'),0)";
  const filters=[copies+'>0'];
+ if(copyPage!==undefined&&(!Number.isSafeInteger(copyPage)||copyPage<0||copyPage>1_000_000||!validCardId(Number(term))||!finish)){
+  reject('Choose a valid copy page.');
+ }
+ if(copyPage!==undefined)filters.push('level_id=CAST(? AS INTEGER)');
  if(finish==='standard')filters.push(`${copies}>${holo}+${anti}`);
  if(finish==='holo')filters.push(holo+'>0');
  if(finish==='antimatter')filters.push(anti+'>0');
@@ -88,13 +101,21 @@ export async function browseCollection(db,playerId,wallet,{term,minimum,difficul
   OR instr(lower(json_extract(card,'$.row[2]')),lower(?))>0 OR CAST(level_id AS TEXT)=?)
  ORDER BY tier DESC,CASE WHEN tier>=10 THEN json_extract(card,'$.row[10]') END ASC,
   json_extract(card,'$.row[1]') COLLATE NOCASE,level_id LIMIT ? OFFSET ?`)
-  .bind(playerId,minimum,difficulty,difficulty,impossibleTier,JSON.stringify(secretIds),term,term,term,tradePageSize+1,page*tradePageSize).all();
+  .bind(playerId,...(copyPage===undefined?[]:[term]),minimum,difficulty,difficulty,impossibleTier,JSON.stringify(secretIds),term,term,term,tradePageSize+1,page*tradePageSize).all();
  const cards=results.slice(0,tradePageSize).flatMap(({card:saved})=>{
   const card=JSON.parse(saved),locked=lockedForTrade(wallet,card.id,now);
-  return Object.entries(copiesByFinish(card)).filter(([type,count])=>count>0&&(!finish||type===finish)).map(([type,owned])=>{
-   const serials=cardSerials(card,type);
-   const paperCopies=picksToSpend(card,type,Math.min(owned,tradeCardLimit)).map(key=>copySnapshot(card,wallet,key));
-   return {...tradeCard(card.row,type,wallet,paperCopies[0]?.training||{}),owned,locked,paperCopies,...(serials.length?{serials}:{})};
+  return Object.entries(copiesByFinish(card)).flatMap(([type,count])=>{
+   if(!count||finish&&type!==finish)return [];
+   const excluded=rippedCopies(card,type),owned=count-excluded.size;
+   if(owned<=0)return [];
+   const keys=picksToSpend(card,type,tradeCardLimit,{excluded,skip:(copyPage||0)*tradeCardLimit});
+   const paperCopies=keys.map(key=>copySnapshot(card,wallet,key));
+   const serials=cardSerials(card,type).filter(number=>!excluded.has(type+':s'+number));
+   const copyStats=Object.fromEntries(paperCopies.map(copy=>{
+    const {attack,maxHp:hp,level}=statsFor(card.row,copy.training||{});
+    return [copy.key,{attack,hp,level}];
+   }));
+   return [{...tradeCard(card.row,type,wallet,paperCopies[0]?.training||{}),owned,locked,paperCopies,copyStats,...(serials.length?{serials}:{})}];
   });
  });
  return {cards,more:results.length>tradePageSize};

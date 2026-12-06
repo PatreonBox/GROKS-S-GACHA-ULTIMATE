@@ -147,6 +147,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   cancelListen();refresh(undefined,true);
  }
  document.addEventListener('gdlb-arena-rating-changed',refreshRating);
+ document.addEventListener('gdlb-friendly-ready',refreshRating);
  onOtherTab(event=>{if(event.data==='arena-rating')refreshRating();});
  return {
   get routeLocked(){return routeLocked();},

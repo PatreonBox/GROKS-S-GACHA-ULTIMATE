@@ -34,7 +34,7 @@ const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
- ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
+ friendSuggestions:process.env.DISCORD_FRIEND_SUGGESTIONS==='1',ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
 const maintenance=sqlite.prepare('SELECT locked_at, generation FROM game_maintenance WHERE id=1');
@@ -141,9 +141,10 @@ const server=http.createServer(async(req,res)=>{
   }else if(denied)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
+  const friends=account&&url.pathname==='/api/social'&&url.searchParams.get('view')==='suggestions'?discord.friendDirectory(request):null;
   response??=await discord?.handle(request,url)??await worker.fetch(request,{
-   DB,guestOnly:true,discordRoles,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
-   ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/pvp'&&url.searchParams.get('view')==='ranks'||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
+   DB,guestOnly:true,discordFriendStatus:friends?.status,discordFriendIds:()=>friends?.ids||[],discordRoles,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
+   ...(ownerOnly&&testers.enabled&&(url.pathname==='/api/players'||url.pathname==='/api/social'||url.pathname==='/api/pvp'&&['ranks','friendly'].includes(url.searchParams.get('view'))||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
    adminDiscordId,discordBotProfileAuthorized:botProfile,playerLeaderboardHidden,
    submitBugReport:reports.submit
   });

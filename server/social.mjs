@@ -1,0 +1,208 @@
+import {isUuid,one,reject} from './game-http.mjs';
+import {directoryPlayer,findPlayer} from './player-directory.mjs';
+
+const pair=(a,b)=>a<b?[a,b]:[b,a];
+const all=async(db,sql,...values)=>(await db.prepare(sql).bind(...values).all()).results;
+const pageSize=30;
+const scopes=['anyone','friends','private'];
+const settingKeys=['requests','flexes','badges','inventory'];
+const accepted='SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=? AND accepted=1';
+export async function areFriends(db,a,b){
+ return Boolean(a&&b&&a!==b&&await one(db,accepted,...pair(a,b)));
+}
+
+function preferences(w){
+ const s=w.social||{};
+ return {requests:s.requests!==false,flexes:s.flexes??(w.shareBestCard===false?'private':'anyone'),
+  badges:s.badges??(w.shareBadges===false?'private':'anyone'),inventory:s.inventory??'anyone'};
+}
+function visibility(wallet,self,friend){
+ const settings=preferences(wallet);
+ const allowed=s=>Boolean(self||!wallet.profileHidden&&(s==='anyone'||s==='friends'&&friend));
+ return {flexes:allowed(settings.flexes),badges:allowed(settings.badges),inventory:allowed(settings.inventory)};
+}
+export async function socialPrivacy(db,viewer,target,wallet){
+ if(!wallet){
+  const record=await one(db,'SELECT wallet FROM game_profiles WHERE player_id=? AND banned_at IS NULL',target);
+  if(!record)return {flexes:false,badges:false,inventory:false};
+  wallet=JSON.parse(record.wallet);
+ }
+ const self=viewer===target;
+ const friend=!self&&Object.values(preferences(wallet)).includes('friends')&&await areFriends(db,viewer,target);
+ return visibility(wallet,self,friend);
+}
+
+// Project public directory and preference fields without loading whole wallets for a friend list.
+const publicWallet=`json_object('playerXp',json_extract(p.wallet,'$.playerXp'),
+ 'profileHidden',json_extract(p.wallet,'$.profileHidden'),'social',json_extract(p.wallet,'$.social'),
+ 'shareBestCard',CASE WHEN json_extract(p.wallet,'$.shareBestCard')=0 THEN json('false') ELSE json('true') END,
+ 'shareBadges',CASE WHEN json_extract(p.wallet,'$.shareBadges')=0 THEN json('false') ELSE json('true') END)`;
+const publicFields=`p.player_id,substr(p.owner,9) AS discord_id,d.username,d.display_name,d.avatar_hash,
+ d.default_avatar_index,s.alias,${publicWallet} AS wallet`;
+const directory=` FROM game_profiles p
+ LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
+ LEFT JOIN game_scores s ON p.player_id=s.player_id`;
+function accountScope(env){
+ const clauses=["p.banned_at IS NULL","p.owner NOT LIKE 'guest:%'"];
+ const values=[];
+ if(env.discordEnabled)clauses.push("p.owner LIKE 'discord:%'");
+ if(env.testRankingOwners){
+  clauses.push('p.owner IN (SELECT value FROM json_each(?))');
+  values.push(JSON.stringify(env.testRankingOwners));
+ }
+ return {sql:clauses.join(' AND '),values};
+}
+function relation(row,id){return row.accepted?'friend':!row.requested_by?'none':row.requested_by===id?'outgoing':'incoming';}
+function playerEntry(row,id){
+ const rel=relation(row,id),wallet=JSON.parse(row.wallet);
+ return {...directoryPlayer(row),relation:rel,unread:row.unread||0,
+  requests:preferences(wallet).requests,visibility:visibility(wallet,row.player_id===id,rel==='friend')};
+}
+const joinRelationship=`LEFT JOIN game_friendships f ON f.player_a=min(p.player_id,?) AND f.player_b=max(p.player_id,?)`;
+async function overview(db,id,env){
+ const scope=accountScope(env);
+ const rows=await all(db,`SELECT ${publicFields},f.accepted,f.requested_by,
+  (SELECT COUNT(*) FROM game_direct_messages m WHERE m.player_a=f.player_a AND m.player_b=f.player_b
+   AND m.sender=p.player_id AND m.read_at IS NULL AND f.accepted=1) AS unread
+  FROM game_friendships f JOIN game_profiles p ON p.player_id=CASE f.player_a WHEN ? THEN f.player_b ELSE f.player_a END
+  LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id LEFT JOIN game_scores s ON p.player_id=s.player_id
+  WHERE (f.player_a=? OR f.player_b=?) AND ${scope.sql}
+  ORDER BY unread DESC,COALESCE(d.display_name,d.username,s.alias,p.player_id) COLLATE NOCASE,p.player_id`,id,id,id,...scope.values);
+ const own=await one(db,`SELECT ${publicWallet} AS wallet FROM game_profiles p WHERE player_id=?`,id);
+ const result={friends:[],incoming:[],outgoing:[],settings:preferences(JSON.parse(own.wallet)),unread:0};
+ for(const row of rows){
+  const entry=playerEntry(row,id);
+  result[entry.relation==='friend'?'friends':entry.relation].push(entry);
+  result.unread+=entry.unread;
+ }
+ return result;
+}
+function searchTerm(value){
+ const term=(value||'').trim().replace(/^@/,'');
+ if(term.length>100)reject('Search with 100 characters or fewer.');
+ return term;
+}
+async function discovery(db,id,url,env,suggest){
+ const scope=accountScope(env);
+ const term=searchTerm(url.searchParams.get('q'));
+ let filter,params;
+ if(suggest){
+  const discordStatus=env.discordFriendStatus||'unavailable';
+  if(discordStatus!=='ready')return {players:[],discordStatus};
+  const ids=typeof env.discordFriendIds==='function'?await env.discordFriendIds():env.discordFriendIds;
+  if(!Array.isArray(ids)||!ids.length)return {players:[],discordStatus};
+  filter=`f.player_a IS NULL AND COALESCE(json_extract(p.wallet,'$.social.requests'),1)<>0
+   AND p.owner IN (SELECT 'discord:'||value FROM json_each(?))`;
+  params=[JSON.stringify([...new Set(ids.filter(v=>typeof v==='string'&&/^\d{17,20}$/.test(v)))])];
+ }else{
+  if(!term)return {players:[]};
+  filter=`(instr(lower(d.username),lower(?))>0 OR instr(lower(d.display_name),lower(?))>0
+   OR instr(lower(s.alias),lower(?))>0 OR p.owner='discord:'||? OR p.player_id=?)`;
+  params=[term,term,term,term,term];
+ }
+ const rows=await all(db,`SELECT ${publicFields},f.accepted,f.requested_by${directory}
+  ${joinRelationship} WHERE p.player_id<>? AND ${scope.sql} AND ${filter}
+  ORDER BY COALESCE(d.display_name,d.username,s.alias,p.player_id) COLLATE NOCASE,p.player_id LIMIT 30`,
+ id,id,id,...scope.values,...params);
+ return {players:rows.map(row=>playerEntry(row,id)),...(suggest?{discordStatus:'ready'}:{})};
+}
+async function targetPlayer(db,player,env){
+ if(!isUuid(player))reject('Choose a player.',400);
+ const row=await findPlayer(db,player);
+ if(!row||row.banned_at!=null||row.owner.startsWith('guest:')||env.discordEnabled&&!row.owner.startsWith('discord:')||
+  env.testRankingOwners&&!env.testRankingOwners.includes(row.owner))reject('This player is unavailable.',404);
+ return row;
+}
+async function updateSettings(db,id,settings){
+ if(!settings||Array.isArray(settings)||typeof settings!=='object')reject('Choose valid social settings.');
+ const entries=Object.entries(settings);
+ if(!entries.length||entries.some(([key,value])=>!settingKeys.includes(key)||(key==='requests'?typeof value!=='boolean':!scopes.includes(value))))
+  reject('Choose valid social settings.');
+ const patch={social:settings};
+ if('flexes' in settings)patch.shareBestCard=settings.flexes!=='private';
+ if('badges' in settings)patch.shareBadges=settings.badges!=='private';
+ await db.prepare('UPDATE game_profiles SET wallet=json_patch(wallet,?),revision=revision+1,updated_at=? WHERE player_id=? AND banned_at IS NULL')
+  .bind(JSON.stringify(patch),Date.now(),id).run();
+}
+async function changeRelation(db,id,other,action){
+ const [a,b]=pair(id,other),now=Date.now();
+ if(action==='request'){
+  // Repeated clicks leave one request. A reciprocal request is mutual acceptance.
+  const {meta}=await db.prepare(`INSERT INTO game_friendships(player_a,player_b,requested_by,accepted,updated_at)
+   SELECT ?,?,?,0,? WHERE EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND banned_at IS NULL AND COALESCE(json_extract(wallet,'$.social.requests'),1)<>0)
+   ON CONFLICT(player_a,player_b) DO UPDATE SET accepted=1,updated_at=excluded.updated_at
+   WHERE game_friendships.accepted=0 AND game_friendships.requested_by<>excluded.requested_by`).bind(a,b,id,now,other).run();
+  if(!meta.changes&&!await one(db,'SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=?',a,b))reject('This player has turned off friend requests.',403);
+  return;
+ }
+ const conditions={accept:'accepted=0 AND requested_by<>?',decline:'accepted=0 AND requested_by<>?',cancel:'accepted=0 AND requested_by=?',remove:'accepted=1'};
+ if(!Object.hasOwn(conditions,action))reject('Unknown friend action.');
+ const update=action==='accept'?'UPDATE game_friendships SET accepted=1,updated_at=?':'DELETE FROM game_friendships';
+ const args=[...(action==='accept'?[now]:[]),a,b,...(action==='remove'?[]:[id])];
+ const result=await db.prepare(update+' WHERE player_a=? AND player_b=? AND '+conditions[action]).bind(...args).run();
+ if(!result.meta.changes)reject('This friendship has changed. Refresh your friends list.',409);
+}
+const messageFields='id,sender,text,created_at AS createdAt';
+async function messages(db,id,other,url){
+ if(!await areFriends(db,id,other))reject('Add each other as friends to open messages.',403);
+ const before=url.searchParams.get('before');
+ if(before!==null&&(!/^\d+$/.test(before)||!Number.isSafeInteger(Number(before))||Number(before)<1))reject('Choose a valid message page.');
+ const [a,b]=pair(id,other);
+ const rows=await all(db,`SELECT ${messageFields} FROM game_direct_messages WHERE player_a=? AND player_b=?
+   AND id<? AND EXISTS(${accepted}) ORDER BY id DESC LIMIT ?`,a,b,before?Number(before):Number.MAX_SAFE_INTEGER,a,b,pageSize+1);
+ const list=rows.slice(0,pageSize).reverse();
+ if(list.length&&!before){
+  await db.prepare(`UPDATE game_direct_messages SET read_at=? WHERE player_a=? AND player_b=? AND sender=? AND read_at IS NULL AND id<=? AND EXISTS(${accepted})`)
+   .bind(Date.now(),a,b,other,list.at(-1).id,a,b).run();
+ }
+ return {messages:list,hasMore:rows.length>pageSize};
+}
+async function sendMessage(db,id,other,body){
+ if(typeof body.text!=='string'||!isUuid(body.requestId))reject('Choose a message and a valid request ID.');
+ const text=body.text.trim();
+ if(!text||text.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(text))reject('Write a message between 1 and 1,000 characters.');
+ const [a,b]=pair(id,other),now=Date.now();
+ const saved=await one(db,`INSERT INTO game_direct_messages(player_a,player_b,sender,request_id,text,created_at)
+  SELECT ?,?,?,?,?,? WHERE EXISTS(${accepted}) ON CONFLICT(sender,request_id) DO NOTHING
+  RETURNING ${messageFields}`,a,b,id,body.requestId,text,now,a,b);
+ if(saved)return {message:saved};
+ const message=await one(db,`SELECT ${messageFields} FROM game_direct_messages
+  WHERE sender=? AND request_id=? AND player_a=? AND player_b=? AND EXISTS(${accepted})`,id,body.requestId,a,b,a,b);
+ if(!message){
+  if(!await areFriends(db,id,other))reject('Add each other as friends to send messages.',403);
+  reject('This message has changed. Send it again.',409);
+ }
+ if(text!==message.text)reject('This message request was already used.',409);
+ return {message};
+}
+async function collection(db,id,target,url){
+ const other=target.player_id,wallet=JSON.parse(target.wallet);
+ if(!(await socialPrivacy(db,id,other,wallet)).inventory)reject('This inventory is private.',403);
+ const q=searchTerm(url.searchParams.get('q'));
+ const rawPage=url.searchParams.get('page')||'0',page=Number(rawPage);
+ if(!/^\d+$/.test(rawPage)||!Number.isSafeInteger(page)||page>1000000)reject('Choose a valid inventory page.');
+ const where=`player_id=? AND json_extract(card,'$.copies')>0`+(q?` AND (instr(lower(json_extract(card,'$.row[1]')),lower(?))>0 OR CAST(level_id AS TEXT)=?)`:'');
+ const args=[other,...(q?[q,q]:[])];
+ const [count,rows]=await Promise.all([one(db,'SELECT COUNT(*) AS total FROM game_cards WHERE '+where,...args),
+  all(db,'SELECT card FROM game_cards WHERE '+where+' ORDER BY level_id LIMIT ? OFFSET ?',...args,pageSize,page*pageSize)]);
+ const cards=rows.map(({card})=>{const c=JSON.parse(card);return {...c,training:wallet.training?.[c.id]||{}};});
+ if(!(await socialPrivacy(db,id,other)).inventory)reject('This inventory is private.',403);
+ return {player:directoryPlayer(target),cards,total:count.total,page,hasMore:(page+1)*pageSize<count.total};
+}
+export async function social(db,record,url,body,env={}){
+ const id=record.player_id,view=url.searchParams.get('view')||'overview';
+ if(body?.action==='settings'){
+  await updateSettings(db,id,body.settings);return overview(db,id,env);
+ }
+ if(!body){
+  if(view==='overview')return overview(db,id,env);
+  if(view==='suggestions'||view==='search')return discovery(db,id,url,env,view==='suggestions');
+  if(!['messages','inventory'].includes(view))reject('Unknown friends view.');
+ }
+ const target=await targetPlayer(db,body?body.player:url.searchParams.get('player'),env),other=target.player_id;
+ if(!body&&view==='inventory')return collection(db,id,target,url);
+ if(id===other)reject('Choose another player.');
+ if(!body)return messages(db,id,other,url);
+ if(body.action==='message')return sendMessage(db,id,other,body);
+ await changeRelation(db,id,other,body.action);return overview(db,id,env);
+}

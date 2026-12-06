@@ -35,8 +35,8 @@ export function readRoute(hash) {
     return {section:'progression',tier,...(tier==='achievements'&&/^[a-z0-9:-]{1,72}$/.test(detail||'')?{achievement:detail}:{})};
   }
   if (page === 'trading') {
-    const trade=slug==='trade'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(detail)?detail:undefined;
-    return {section:'trading',tier:'trading',...(trade?{trade}:{})};
+    const linked=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(detail);
+    return {section:'trading',tier:'trading',...(linked&&slug==='trade'?{trade:detail}:{}),...(linked&&slug==='player'?{partner:detail}:{})};
   }
   if (page === 'cubes') return {section:'gacha',tier:'cubes'};
   if (page==='gacha'&&Object.hasOwn(packLevels,slug))return {section:'gacha',tier:'shop',pack:slug};

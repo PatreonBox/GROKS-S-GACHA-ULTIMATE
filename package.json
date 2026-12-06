@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node --use-env-proxy scripts/dev.mjs",
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test scripts/game.test.mjs scripts/runtime.test.mjs",
+    "test": "npm run build && node --test scripts/game.test.mjs scripts/runtime.test.mjs scripts/social.test.mjs",
     "start": "node server/runtime.mjs"
   },
   "devDependencies": {

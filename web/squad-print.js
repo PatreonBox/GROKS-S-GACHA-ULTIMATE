@@ -1,11 +1,11 @@
 import {bestFinish,finishLabels} from './card-finishes.js';
-import {editionOf,preferredCopy,finishOf} from './card-copies.js';
+import {editionOf,preferredCopy,finishOf,visiblePaper} from './card-copies.js';
 import {copiesByFinish} from './trade-rules.js';
 
 export function squadPrint(card,preferred){
  const key=preferredCopy(card,preferred);
  const mark=card?.prints?.[key];
- return {finish:finishOf(key)||bestFinish(card),edition:editionOf(key),...(mark?.condition?{paper:{condition:mark.condition,corners:mark.corners,tearCorner:mark.tearCorner}}:{})};
+ return {finish:finishOf(key)||bestFinish(card),edition:editionOf(key),...(mark?.condition?{paper:visiblePaper(mark)}:{})};
 }
 
 // Legacy ID-only squads use their best owned print. Explicit selections must still be owned.

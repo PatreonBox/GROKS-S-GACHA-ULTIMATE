@@ -324,7 +324,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   cubes.show(false);kingdom.show(home&&!routeLocked);
   if(home&&!routeLocked){markGuide(newAreas.kingdom);markKingdomNav()}
   if(reveal.open)reveal.close();
-  if(trading){trade.show(routeLocked,options.trade);return routeLocked;}
+  if(trading){trade.show(routeLocked,options.trade,options.partner);return routeLocked;}
   if(progression){
    progressionRoom.show(next==='achievements'?'achievements':'overview',options.achievement);
    return false;
@@ -629,13 +629,13 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      catch(error){
       if(/collection changed|no longer in your collection/i.test(error.message)){
        const [latest,inventory]=await Promise.all([readWallet(),readCollection()]);
-       cards=inventory;applyWallet(latest);if(view==='collection')binder();
+       cards=inventory;applyWallet(latest);if(view==='collection')binder(args.id);
       }
       throw error;
      }
      applyWallet(data.wallet);
      cards=cards.map(c=>c.id===args.id?data.result.card:c).filter(c=>c.copies>0);
-     if(view==='collection')binder();
+     if(view==='collection')binder(args.id);
      if(action==='card.sellRipped')announce('Ripped copy sold for '+exactAmount(data.result.paid/1000)+' pts.');
      return data;
     },
@@ -677,7 +677,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    failure(e);
   }
  }
- function binder(){
+ function binder(changedCard){
   if(view!=='collection')return;
   const q=filter.trim().toLowerCase(),sorted=cards.filter(c=>(category==='all'||c.row[6]===category)&&(!q||String(c.id)===q||c.row[1].toLowerCase().includes(q)||(c.row[2]||'').toLowerCase().includes(q)));
   const rarity=collectionSort==='rarity';
@@ -708,7 +708,25 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   sorted.sort((a,b)=>(rarity?comparePullRarity(chances.get(a.id),chances.get(b.id)):collectionSort==='copies'?b.copies-a.copies:collectionSort==='difficulty'?compareMergeStrength(a.row,b.row,cardCategories):0)||b.last-a.last||a.id-b.id);
   const max=Math.max(0,Math.ceil(sorted.length/24)-1);collectionPage=Math.min(collectionPage,max);
   setText('ownedTotal',number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
-  byId('binderResults').innerHTML=sorted.length?'<div class="card-gallery">'+sorted.slice(collectionPage*24,collectionPage*24+24).map(c=>card(c.row,{copy:leadCopy(c),paper:c.prints?.[leadCopy(c)],copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null})).join('')+'</div>'+(max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':''):'<div class="empty"><strong>'+(cards.length?'No matching cards':'Your collection is empty')+'</strong><p>'+(cards.length?'Try another name or difficulty.':'Open a pack to collect your first level cards.')+'</p>'+(!cards.length?'<a class="primary" href="#gacha">Browse packs</a>':'')+'</div>';
+  const result=byId('binderResults'),visible=sorted.slice(collectionPage*24,collectionPage*24+24);
+  const print=c=>card(c.row,{copy:leadCopy(c),paper:c.prints?.[leadCopy(c)],copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null});
+  const paging=max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':'';
+  const gallery=result.querySelector('.card-gallery');
+  if(changedCard&&gallery&&visible.length){
+   const old=new Map([...gallery.children].map(node=>[Number(node.dataset.card),node]));
+   for(const [i,c] of visible.entries()){
+    let node=old.get(c.id);old.delete(c.id);
+    if(!node||c.id===changedCard){
+     const template=document.createElement('template');template.innerHTML=print(c);
+     const fresh=template.content.firstElementChild;node?.replaceWith(fresh);node=fresh;
+    }
+    if(gallery.children[i]!==node)gallery.insertBefore(node,gallery.children[i]||null);
+   }
+   for(const node of old.values())node.remove();
+   result.querySelector('.paging')?.remove();if(paging)gallery.insertAdjacentHTML('afterend',paging);
+   return;
+  }
+  result.innerHTML=sorted.length?'<div class="card-gallery">'+visible.map(print).join('')+'</div>'+paging:'<div class="empty"><strong>'+(cards.length?'No matching cards':'Your collection is empty')+'</strong><p>'+(cards.length?'Try another name or difficulty.':'Open a pack to collect your first level cards.')+'</p>'+(!cards.length?'<a class="primary" href="#gacha">Browse packs</a>':'')+'</div>';
  }
  let discoveryOpening;
  function discover(items){
