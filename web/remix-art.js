@@ -10,16 +10,16 @@ import {createShipPaint,drawArcadeShip,shipTrailPoint} from './arcade-ship.js';
 export const maxRunnerPlayerX=154;
 
 const styles={
- SURF:{image:'surf',wall:'#123758',pattern:'diamond',light:'#d0fffe'},
- DRAIN:{image:'drain',wall:'#471727',pattern:'brick',light:'#ffd1be'},
+ SURF:{wall:'#123758',pattern:'diamond',light:'#d0fffe'},
+ DRAIN:{wall:'#471727',pattern:'brick',light:'#ffd1be'},
  KEY:{wall:'#23204a',pattern:'circuit',light:'#d9d3ff'},
- RINGS:{image:'rings',wall:'#49231f',pattern:'diamond',light:'#ffdeb6'},
+ RINGS:{wall:'#49231f',pattern:'diamond',light:'#ffdeb6'},
  '99%':{wall:'#15151b',pattern:'facet',light:'#f5f1f5'},
- HIVE:{image:'hive',wall:'#48351e',pattern:'hex',light:'#fff4b0'},
- BLINK:{image:'blink',wall:'#392652',pattern:'diamond',light:'#ffd6fe'},
- SNOOZE:{image:'snooze',wall:'#212959',pattern:'brick',light:'#d8e9ff'},
- '8 BIT':{image:'pixel',wall:'#2b3e26',pattern:'pixel',light:'#edffcf'},
- MINI:{image:'drain',wall:'#45221e',pattern:'circuit',light:'#ffe1bc'},
+ HIVE:{wall:'#48351e',pattern:'hex',light:'#fff4b0'},
+ BLINK:{wall:'#392652',pattern:'diamond',light:'#ffd6fe'},
+ SNOOZE:{wall:'#212959',pattern:'brick',light:'#d8e9ff'},
+ '8 BIT':{wall:'#2b3e26',pattern:'pixel',light:'#edffcf'},
+ MINI:{wall:'#45221e',pattern:'circuit',light:'#ffe1bc'},
  GEO:{wall:'#30234c',pattern:'diamond',light:'#f6d7ff'},
  CIRCUIT:{wall:'#143944',pattern:'circuit',light:'#c1ffca'},
  LIFT:{wall:'#173b49',pattern:'brick',light:'#ccfff6'},
@@ -98,7 +98,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  const theme=styles[remix.mark],tint=remix.color;
  const funk=remix.mark==='99%',hive=remix.mark==='HIVE';
  const limboScenery=remix.mark==='KEY'&&course.musicSync;
- const scene=remix.mark==='KEY'?null:image(funk?arcadeSprites.funk:remix.art||(theme.image?'/assets/remix/'+theme.image+'.webp':'/assets/shots/'+remix.id+'.webp'),onReady);
+ const scene=limboScenery?null:image(funk?arcadeSprites.funk:remix.art||'/assets/shots/'+remix.id+'.webp',onReady);
  const ship=course.mode==='ship',ball=course.mode==='ball';
  const icon=ball?image(arcadeSprites.ball,onReady):course.mode==='wave'?null:arcadeCubePortrait(skin,onReady,{glow:!ship});
  let paintedShip,pinkOrb,bee;
@@ -106,7 +106,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   paintedShip=createShipPaint(currentTarget,skin);onReady?.();
  });
  if(course.orbs.length)arcadeCutout(arcadeSprites.pinkOrb).then(sprite=>{pinkOrb=sprite;onReady?.();});
- if(hive&&course.musicSync)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
+ if(hive)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
  const spikeSprite=image(drillSprites.spike,onReady);
  const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt?image(drillSprites.mini,onReady):null;
  const tiles=tilePattern(ctx,theme,tint),wall=ctx.createLinearGradient(0,0,0,H);
@@ -375,20 +375,10 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    else circle(ctx,0,0,r,'#f4f1ff','#1c254d',2);
    ctx.restore();return;
   }
-  const trail=[...s.trace,[s.x,s.y]];
-  ctx.lineJoin='round';ctx.lineCap='round';
-  for(let i=1;i<trail.length;i++){
-   const [ax,ay]=trail[i-1],[bx,by]=trail[i];
-   const age=i/trail.length,size=5*age;
-   ctx.globalAlpha=(s.opacity??1)*age**1.45;
-   const line=[[drawX(ax),ay],[drawX(bx),by]];
-   path(ctx,line,null,skin.color+'54',size+5);
-   path(ctx,line,null,skin.color,size);
-   path(ctx,line,null,'#fefeffe0',Math.max(.8,size*.29));
-  }
+  drawFlightTrail(ctx,s.trace,{skin,scroll:s.x-at,tip:[s.x,s.y],length:74,width:5.4,opacity:s.opacity??1});
   ctx.globalAlpha=s.opacity??1;
   ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);
-  const scale=s.mini?.66:1;
+  const scale=(s.mini?.66:1)*(remix.mark==='8 BIT'?1.23:1);
   ctx.scale(scale,scale);ctx.shadowColor=skin.color;ctx.shadowBlur=11;
   if(icon?.naturalWidth){
    const fit=22/Math.max(icon.naturalWidth,icon.naturalHeight);

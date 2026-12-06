@@ -68,9 +68,10 @@
  }
 }
 
-.gd-text-percent,.gd-text-colon{position:relative;display:inline-block;vertical-align:-.025em;margin-inline:.015em;width:.66em;height:.72em}
-.gd-text-percent::before,.gd-text-percent::after,.gd-text-colon::before,.gd-text-colon::after{content:"";position:absolute;box-sizing:border-box;border-radius:50%;background:#17202a;border:.075em solid white;box-shadow:0 0 0 .045em #121620;width:.28em;height:.28em}
-.gd-text-percent::before{inset:0 auto auto .01em}.gd-text-percent::after{inset:auto 0 0 auto}
-.gd-text-percent>b{position:absolute;left:46%;top:-2%;height:101%;width:.12em;background:white;transform:rotate(33deg);border-radius:.08em;box-shadow:0 0 0 .04em #121620}
-.gd-text-colon{width:.25em}.gd-text-colon::before,.gd-text-colon::after{left:.05em;width:.15em;height:.15em;background:#fff}
+.gd-printed-symbol {display:inline-block;height:.84em;vertical-align:-.08em;background:center / contain no-repeat}
+.gd-symbol-hash {width:.86em;background-image:url('/card-art/gd-hash.webp')}
+.gd-symbol-percent {width:.92em;background-image:url('/card-art/gd-percent.webp')}
+.gd-text-gold .gd-printed-symbol {filter:sepia(1) saturate(6)}
+.gd-text-colon{position:relative;display:inline-block;vertical-align:-.025em;margin-inline:.015em;width:.25em;height:.72em}
+.gd-text-colon::before,.gd-text-colon::after{content:"";position:absolute;box-sizing:border-box;border-radius:50%;background:white;box-shadow:0 0 0 .045em #121620;left:.05em;width:.15em;height:.15em}
 .gd-text-colon::before{top:18%}.gd-text-colon::after{bottom:10%}

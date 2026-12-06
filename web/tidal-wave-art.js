@@ -2,7 +2,7 @@ import {flightPalette} from './arcade-effects.js';
 
 const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
 
-export function createTidalWaveSprite(skin){
+export function createTidalWaveSprite(skin,onReady){
  const {primary,secondary}=flightPalette(skin),body=rgb(primary),tail=rgb(secondary);
  const sprite=document.createElement('canvas');
  sprite.width=0;
@@ -22,7 +22,7 @@ export function createTidalWaveSprite(skin){
     for(let channel=0;channel<3;channel++)pixels.data[offset+channel]=tint[channel]*amount;
    }
   }
-  ctx.putImageData(pixels,0,0);
+  ctx.putImageData(pixels,0,0);onReady?.(sprite);
  };
  source.src='/assets/arcade/wave-arrow.png';
  return sprite;

@@ -31,7 +31,10 @@ import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
 import {createTidalRunClock,recordTidalHold,tidalFlightHistory} from '../web/tidal-video-runner.js';
-import {replayTidalVideo} from '../web/game-replay.js';
+import {deployedCopyPrint} from '../web/card-serials.js';
+import {STEP,makeCourse,newAttempt,advanceRunner,runnerWaveVelocity} from '../web/remix-physics.js';
+import {findRemix} from '../web/remixes.js';
+import {replayTidalVideo,replayRemix,runnerInput} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
 import {arcadeClearDuration,arcadeDeathDuration,arcadeExitPose,drawArcadeDeath} from '../web/arcade-effects.js';
@@ -214,6 +217,40 @@ test('Tidal Wave collides at the first contact inside a tick, even if the player
  assert.equal(run.crashReason,'ceiling');
  assert.ok(run.impactTime>702*tidalStep&&run.impactTime<702.5*tidalStep);
  assert.ok(Math.abs(run.y-reach-tidalShoreY(run.impactTime/tidalStep,true))<1e-8);
+});
+
+test('a press and release between wave ticks survive rendering and server verification',()=>{
+ const remix=findRemix(4284013),course=makeCourse(remix),run=newAttempt(course);
+ const initial=run.y,trace=[],corners=[];
+ for(const edge of [[.25,true],[.75,false]]){
+  runnerInput(run,'wave',edge);trace.push([0,'wave',edge]);
+ }
+ const preview={...run,waveTurns:run.waveTurns.slice()};
+ advanceRunner(preview,course,remix,STEP/2);
+ assert.equal(run.waveTurns.length,2);
+ assert.ok(Math.abs(preview.y-initial)<1e-8);
+ advanceRunner(run,course,remix,STEP,(x,y)=>corners.push([x,y]));
+ assert.equal(corners.length,2);
+ assert.ok(Math.abs(run.y-initial)<1e-8);
+ assert.ok(Math.abs(corners[0][1]-initial-runnerWaveVelocity(course,false,false)*STEP*.25)<1e-8);
+ assert.ok(corners[1][1]<corners[0][1]);
+ assert.equal(run.held,false);
+ let ticks=1;
+ while(advanceRunner(run,course,remix,STEP)==='running')ticks++;
+ ticks++;
+ const expected=Math.min(99,Math.floor(100*run.x/course.end));
+ assert.equal(replayRemix(remix,{start:0,version:5},{ticks,trace},ticks*STEP*1000+20),expected);
+ const cube=newAttempt(makeCourse(findRemix(6508283)));
+ assert.throws(()=>runnerInput(cube,'wave',[.4,true]),/Invalid arcade controls/);
+});
+
+test('repeated Army units display the distinct finishes and serials of the copies deployed',()=>{
+ const card={copies:5,antimatterCopies:1,holoCopies:2,serials:{antimatter:[16],holo:[55,94],standard:[120]}};
+ assert.deepEqual(Array.from({length:5},(_,i)=>deployedCopyPrint(card,i)),[
+  {finish:'antimatter',edition:16},{finish:'holo',edition:55},{finish:'holo',edition:94},
+  {finish:'standard',edition:120},{finish:'standard',edition:0}
+ ]);
+ assert.deepEqual(deployedCopyPrint({copies:1}),{finish:'standard',edition:0});
 });
 
 test('Wave controls work from the HUD and release only after every held input ends',t=>{

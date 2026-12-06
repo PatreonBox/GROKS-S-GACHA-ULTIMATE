@@ -2,6 +2,38 @@ import {gdText} from './gd-text.js';
 import {playRewardParticles,rewardParticles} from './reward-panel.js';
 
 export function mountArcadeResult(viewport){
+ const dialog=viewport.closest('dialog'),key='gdlb.arcadeAutoRetry';
+ const toggle=document.createElement('button');
+ toggle.type='button';toggle.className='arcade-auto-retry';toggle.setAttribute('role','switch');
+ toggle.textContent='Auto retry';
+ let enabled=true,pending=null,timer=0,skullTimer=0,skull=null;
+ try{enabled=localStorage.getItem(key)!=='off';}catch{}
+ const sync=()=>toggle.setAttribute('aria-checked',String(enabled));
+ function cancelRetry(){clearTimeout(timer);pending=null;}
+ function arm(){
+  clearTimeout(timer);
+  if(!enabled||!pending||document.hidden)return;
+  timer=setTimeout(()=>{
+   const action=pending?.action;
+   cancelRetry();
+   if(dialog.open&&!document.hidden&&Array.from(document.querySelectorAll('dialog[open]')).at(-1)===dialog)action?.();
+  },Math.max(0,pending.at+1000-performance.now()));
+ }
+ toggle.addEventListener('click',()=>{
+  enabled=!enabled;
+  try{localStorage.setItem(key,enabled?'on':'off');}catch{}
+  if(pending)pending.at=performance.now();
+  sync();arm();
+ });
+ sync();dialog.querySelector('.minigame-actions').prepend(toggle);
+ const hide=()=>{if(document.hidden)cancelRetry();};
+ document.addEventListener('visibilitychange',hide);
+ const suspend=()=>cancelRetry();
+ window.addEventListener('blur',suspend);
+ dialog.addEventListener('close',()=>{
+  document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',suspend);
+  cancelRetry();clearTimeout(skullTimer);
+ },{once:true});
  const panel=document.createElement('div');
  panel.className='runner-result';
  panel.hidden=true;
@@ -20,6 +52,11 @@ export function mountArcadeResult(viewport){
  }
 
  return {
+  retryOnCrash(action,at=performance.now()){pending={action,at};arm();},
+  showCrash(label){
+   clearTimeout(skullTimer);skull=label;skull.setAttribute('data-crashed','');
+   skullTimer=setTimeout(()=>skull?.removeAttribute('data-crashed'),405);
+  },
   attempt(){
    intro.innerHTML=gdText('Attempt '+(++attempt));intro.hidden=false;
    intro.getAnimations().forEach(animation=>animation.cancel());
@@ -50,6 +87,7 @@ export function mountArcadeResult(viewport){
    if(cleared.hidden){stop?.();stop=playRewardParticles(canvas,'best')}
   },
   reset(){
+   cancelRetry();clearTimeout(skullTimer);skull?.removeAttribute('data-crashed');skull=null;
    restoreActions();intro.getAnimations().forEach(animation=>animation.cancel());intro.hidden=true;
    stop?.();stop=null;panel.hidden=true;cleared.hidden=true;best.hidden=true;
   }

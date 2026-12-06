@@ -1,0 +1,39 @@
+# GD Kingdom arcade media
+
+## Playable level music
+
+| Minigame | Music | In the game |
+| --- | --- | --- |
+| Tidal Wave Cut Short | Tidal Wave soundtrack excerpt | Recording audio in Normal, audio excerpt in Endless |
+| Amethyst Crystal Run | Ricochet Love · Waterflame | Excerpt |
+| Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | Excerpt |
+| LIMBO Lost Keys | Isolation · NightHawk22 | Finale excerpt |
+| Nine Circles, Count Them | Nine Circles · Rukkus | Link to the original recording only |
+| Future Funk 99% | What’s a Future Funk? · LemKuuja | Link to the original recording only |
+| According to B | Beep Beep · Schtiffles | Excerpt |
+| iSpy a Blink | BIKE · Tanger | Link to the original recording only |
+| The Snooze Button (The Nightmare) | Polargeist · Step | Excerpt |
+| ReTraY in 8 Bits | Golden Haze (Prev) · Detious | Excerpt |
+| Cataclysm, Mini Version | At the Speed of Light · Dimrain47 | Excerpt |
+| Quantuese Processing | Blast Processing · Waterflame | Excerpt |
+
+Waterflame’s Blast Processing is trimmed to a 46-second excerpt with fades. [Original recording](https://www.newgrounds.com/audio/listen/507560) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
+
+Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The project owner confirmed permission to use the track. [Original recording](https://www.newgrounds.com/audio/listen/523561)
+
+Breakwater practice and the three card-training drills have no assigned level song. The retired Acu and poocu courses still map to Epilogue and Reverie, respectively.
+
+## Backgrounds and image provenance
+
+All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. Quantuese Processing uses a capture from its source card, Digital Descent. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
+
+| Artwork | What the project records establish |
+| --- | --- |
+| Floating castle and turquoise GD Kingdom logo | Earlier project work identified this as AI artwork. The castle appears on the sign-in screen, in navigation and on card backs. |
+| Older pink-purple castle crest | Also identified as AI artwork in earlier project work. I found no current UI reference to the older crest. |
+| Army skirmish skies | Eleven illustrated options. Their generation method is undocumented. Army Trilogy stages use the selected level’s picture where available. |
+| Arena difficulty illustrations | The five Easy-through-Insane backdrops are illustrations. Their generation method is undocumented. |
+| Combat sprites, Demon Banner illustrations, backpack and other supplied UI art | Source files alone do not establish how each was made. The current Special and Standard chest models were supplied through Meshy. |
+| Card thumbnails and GD-style symbols | The level thumbnails come from level captures. Card lettering uses the supplied alphabet and the serial badge uses the supplied hash image. The percent sign uses Pusab by Bagel & Co. |
+
+The eleven selectable Army skies are Ultraviolet Shoals, Molten Circuit, Classic Blue, Amethyst Cave, Stormfall, Sunlit Surf, Orbital Void, Golden Temple, Purple Factory, Crystal Skyline and Foundry Skyline.

@@ -2,6 +2,7 @@ import {ico} from './icons.js';
 import {seenGuide,markGuide} from './guide-progress.js';
 import {drillSprites} from './drill-sprites.js';
 import {orbSprites} from './combat-arts.js';
+import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeSprites} from './arcade-sprites.js';
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>How to Play</span></button>';
 export const drillGuideId=kind=>'drill-'+kind+'-1';
@@ -69,6 +70,11 @@ export function installMinigameGuide(owner,guide,pause){
   '<div class="help-body"><dl class="guide-controls"><div><dt>Keyboard</dt><dd>'+guide.keys.map(key=>'<kbd>'+key+'</kbd>').join('')+'</dd></div><div><dt>Touch</dt><dd>'+guide.touch+'</dd></div></dl>'+
   '<div class="guide-tips">'+guide.tips.map(([title,text,image])=>'<section>'+(image?'<img src="'+image+'" alt="">':'')+'<h3>'+title+'</h3><p>'+text+'</p></section>').join('')+'</div>'+portals+'</div>'+
   '<div class="help-footer"><p>'+guide.outcome+'</p><button type="button" class="guide-primary" autofocus>Got it</button></div>';
+ if(guide.icon===arcadeSprites.wave){
+  createTidalWaveSprite({palette:{primary:'#a6f4ff',secondary:'#ffffff'}},sprite=>{
+   help.querySelector('.help-game-icon').src=sprite.toDataURL();
+  });
+ }
  owner.append(help);
  function show(){
   if(!owner.open||help.open)return;

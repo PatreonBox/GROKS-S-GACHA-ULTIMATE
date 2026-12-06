@@ -22,7 +22,11 @@ export function drillInput(run,kind,value) {
 export function runnerInput(run,kind,value) {
  if (kind==='press') pressRunner(run);
  else if (kind==='held'&&typeof value==='boolean') run.held=value;
- else if (kind==='reset') {run.held=false;run.queued=0;}
+ else if (kind==='wave'&&Array.isArray(run.waveTurns)&&Array.isArray(value)&&value.length===2&&
+   Number.isFinite(value[0])&&value[0]>=(run.waveTurns.at(-1)?.[0]??0)&&value[0]<=1&&typeof value[1]==='boolean'){
+  run.waveTurns.push(value);
+ }
+ else if (kind==='reset') {run.held=false;run.queued=0;if(run.waveTurns)run.waveTurns.length=0;}
  else throw Error('Invalid arcade controls.');
 }
 function replay(proof,{duration,step,maxSeconds,offset=0,apply,advance}) {
@@ -109,7 +113,7 @@ export function replayEndlessRemix(remix,session,proof,now){
  if(session.checkedStatus)throw Error('This attempt has already ended.');
  if(!Array.isArray(proof.trace)||proof.trace.length>18000)throw Error('This run could not be verified.');
  const course=createEndlessCourse(remix,session.seed,session.version??2),saved=session.checkedState;
- const runner=saved?{...saved,orbs:new Set(saved.orbs),trace:[]}:newAttempt(course);
+ const runner=saved?{...saved,waveTurns:course.mode==='wave'?[]:undefined,orbs:new Set(saved.orbs),trace:[]}:newAttempt(course);
  // Previously verified controls cannot change the server checkpoint on a later request.
  const trace=previous?proof.trace.filter(event=>!(Array.isArray(event)&&Number.isInteger(event[0])&&event[0]>=0&&event[0]<previous)):proof.trace;
  const status=replay({ticks,trace},{

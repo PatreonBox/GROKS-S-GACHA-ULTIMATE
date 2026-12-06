@@ -3,10 +3,12 @@ import {updateGraphicsNotice} from './graphics-view.js';
 import {moveArts} from './combat-arts.js';
 import {paintArmyCast} from './combat-scene.js';
 
-const cube='/assets/player-cube.png';
+import {playableCard} from './card-frame.js';
+import {cardStockEdges,cardBackMark} from './card-print.js';
+import {cardRarity} from './card-rarity.js';
+import {stat} from './card-economy.js';
 const tau=Math.PI*2;
 const team=['#77f9ed','#ff9b78'];
-const levels=['#b3dddb','#8ddfff','#a8ee9e','#f8d472','#ff966b','#ff89c6','#b6a0ff','#fca0dc','#ff826b','#ff6ca9','#ffc05e'];
 const limit=(n,a=0,b=1)=>Math.max(a,Math.min(n,b));
 const mix=(a,b,q)=>a+(b-a)*q;
 const bright={light:1};
@@ -96,23 +98,17 @@ function arenaGeometry(g,map,backdrop){
  }
 }
 
-function nameStrip(name){
- const canvas=document.createElement('canvas');canvas.width=228;canvas.height=48;
- const ctx=canvas.getContext('2d');
- if(!ctx)return null;
- ctx.fillStyle='#101c2b';ctx.fillRect(0,0,228,48);
- ctx.fillStyle='#f5fbfe';ctx.textBaseline='middle';ctx.textAlign='center';
- let size=33;
- ctx.font='700 '+size+'px "GD Main", "Helvetica Neue", Arial, sans-serif';
- while(size>19&&ctx.measureText(name).width>212)ctx.font='700 '+(--size)+'px "GD Main", "Helvetica Neue", Arial, sans-serif';
- let label=name;
- if(ctx.measureText(label).width>212){
-  const characters=Array.from(label);
-  while(characters.length&&ctx.measureText(characters.join('')+'…').width>212)characters.pop();
-  label=characters.join('')+'…';
- }
- ctx.fillText(label,114,24);
- return canvas;
+// Project the same physical card corners for the DOM print, the paper edge and pointer hit testing.
+export function armyPrintMatrix(m,width,height,face){
+ const origin=face(-34,50,0);
+ const column=(position,isPoint)=>{
+  const [x,y,z]=position.map((v,i)=>isPoint?v:v-origin[i]);
+  const w=isPoint?1:0;
+  const clip=[0,1,2,3].map(i=>m[i]*x+m[4+i]*y+m[8+i]*z+m[12+i]*w);
+  return [(clip[3]+clip[0])*width/2,(clip[3]-clip[1])*height/2,-clip[2]*1000,clip[3]];
+ };
+ return [...column(face(-34+68/160,50,0),false),...column(face(-34,50-100/220,0),false),
+  ...column(face(-34,50,70/160),false),...column(origin,true)];
 }
 
 export function projectArmyPoint(m,w,h,[x,y,z]){
@@ -153,16 +149,14 @@ function cardPose(u,time,reduced,entry){
   pitch:down?-q*1.5:recoil*.18,charge,recoil,close};
 }
 
-function standingCard(g,u,time,texture,labelTexture,scale,selected,reduced,entry){
+function standingCard(g,u,time,scale,selected,reduced,entry){
  const {x,y,z,q,yaw,pitch,charge,recoil,close}=cardPose(u,time,reduced,entry);
  if(q>=1)return;
- const tint=team[u.side],frame=selected?'#f3fff8':u.captain?'#ffcc6d':levels[u.tier]||levels[10];
- const body=[...rgba(frame).slice(0,3),1-q],sideLight=[...rgba(tint).slice(0,3),1-q];
+ const tint=team[u.side];
  const fear=!reduced&&u.scaredUntil>time?Math.sin(time*29)*.17:0;
  const alpha=Math.min(1,1-q*.93),roll=reduced?0:-Math.sin(charge*Math.PI)*(u.side===0?1:-1)*(close?.24:.12)+u.lean*recoil*.22+fear;
- const opts={yaw,pitch,roll,alpha};
- const w=70,h=110,c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),t=Math.sin(pitch),r=Math.cos(roll),v=Math.sin(roll);
- const face=(a,b,d=6)=>{
+ const w=77,h=w*11/8,c=Math.cos(yaw),s=Math.sin(yaw),p=Math.cos(pitch),t=Math.sin(pitch),r=Math.cos(roll),v=Math.sin(roll);
+ const face=(a,b,d=0)=>{
   // Scale the 68 by 100 artwork and hit area with the card body.
   const horizontal=a*w/68,vertical=b*h/100;
   const rx=c*horizontal-s*d,ry=s*horizontal+c*d,rz=t*ry+p*vertical;
@@ -179,29 +173,14 @@ function standingCard(g,u,time,texture,labelTexture,scale,selected,reduced,entry
   if(selected)g.ring(x,y,2,42,36,2,'#f0fff9',{segments:12,light:1,alpha:.92});
   if(u.captain)g.ring(x,y,2,38,33,1.5,'#ffcc6d',{segments:12,light:1,alpha:.90});
  }
- g.box(x,y,z,w*scale,9*scale,h*scale,frame,opts);
- g.surface(quad(-31,31,-46,46,5),'#0b1424',{light:.87,alpha});
- const img=texture(u),art=quad(-29,29,-10,41,6);
- if(img)g.picture(img,art,[.93,.96,1,alpha]);
- else g.surface(art,frame,{alpha:.35*alpha});
- if(recoil>.12)g.surface(quad(-29,29,-10,41,6.4),'#fff0da',{light:1,alpha:.27*recoil});
- g.surface(quad(-29,29,43,45,6.5),sideLight,bright);
- const name=labelTexture(u);
- if(name)g.picture(name,quad(-30,30,-29,-12,6.8),[1,1,1,alpha]);
- g.surface(quad(-29,29,-41,-33,6.5),'#070a0f',{light:.9,alpha});
- const hpWidth=58*u.hp/u.maxHp;
  if(u.hp){
-  g.surface(quad(-29,-29+hpWidth,-39,-34,7.2),tint,bright);
-  if(u.shield>0)g.surface(quad(-29,-29+58*u.shield/u.maxHp,-44,-42,7.2),'#c4d9ff',bright);
   if(u.marked)g.pyramid(x,y+6,z+60,11,11,14,'#ff82ca',{yaw:time*2,light:1});
   if(u.pending?.event.signature){
    const color=moveArts[u.pending.event.art]?.color||tint;
    g.ring(x,y,z+52,8+12*charge,6+12*charge,2,color,{segments:9,yaw:time*4,pitch:time,light:1});
   }
  }
- g.surface(quad(-28,-22,-47,-44,7),body,bright);
- g.surface(quad(22,28,-47,-44,7),body,bright);
- if(u.hp)return quad(-34,34,-50,50,7);
+ return {face,alpha,quad:quad(-34,34,-50,50,0)};
 }
 
 function bladeArc(g,cast,q){
@@ -298,28 +277,31 @@ export function createArmyWorld(container,coverSource){
  if(!draw)return null;
  draw.canvas.className='army-canvas';container.prepend(draw.canvas,graphicsNotice);
  updateGraphicsNotice(graphicsNotice,draw.graphicsState);
- const floor=createGeometry(),cards=createGeometry(),effects=createGeometry(),images=new Map(),labels=new Map();
+ const printLayer=document.createElement('div');
+ printLayer.className='army-prints';printLayer.setAttribute('aria-hidden','true');
+ const fxCanvas=document.createElement('canvas');
+ fxCanvas.className='army-canvas army-effects';fxCanvas.setAttribute('aria-hidden','true');
+ const fxDraw=rendererFor(fxCanvas);
+ draw.canvas.after(printLayer);
+ if(fxDraw){fxDraw.canvas.className=fxCanvas.className;printLayer.after(fxDraw.canvas);}
+ const floor=createGeometry(),cards=createGeometry(),effects=createGeometry();
  let mapKey='',projection,viewWidth=0,viewHeight=0,cameraStamp='',rotation;
- const targets=new Map();
- const load=src=>{
-  if(images.has(src))return images.get(src);
-  const img=new Image();
-  if(new URL(src,location.href).origin!==location.origin)img.crossOrigin='anonymous';
-  img.src=src;
-  if(images.size>=72)images.delete(images.keys().next().value);
-  images.set(src,img);return img;
- };
- const fallback=load(cube);
- function prepare(teams){
-  for(const unit of teams.flat())load(coverSource(unit.id));
+ const targets=new Map(),prints=new Map();
+ function printFor(unit){
+  if(prints.has(unit))return prints.get(unit);
+  const element=document.createElement('div'),rarity=cardRarity(unit);
+  element.className='army-print-plane';element.dataset.cardRarity=rarity.id;
+  element.innerHTML='<div class="army-paper card-stock" data-finish="'+(unit.finish||'standard')+'">'+cardStockEdges+
+   '<div class="army-print-back gd-card-back">'+cardBackMark(unit,rarity)+'</div>'+
+   playableCard(unit,coverSource,{live:true,eager:true,classes:'army-print-front'})+'</div>';
+  printLayer.append(element);
+  const print={element,vital:element.querySelector('[data-vital]'),hp:null};
+  prints.set(unit,print);return print;
  }
- const texture=u=>draw.imageTexture(load(coverSource(u.id)))||draw.imageTexture(fallback);
- function labelTexture(u){
-  if(!labels.has(u.name)){
-   if(labels.size>=44)labels.delete(labels.keys().next().value);
-   labels.set(u.name,nameStrip(u.name));
-  }
-  return draw.imageTexture(labels.get(u.name));
+ function prepare(teams){
+  const current=new Set(teams.flat());
+  for(const [unit,print] of prints)if(!current.has(unit)){print.element.remove();prints.delete(unit);}
+  for(const unit of current)printFor(unit);
  }
  const project=point=>projectArmyPoint(projection,viewWidth,viewHeight,point);
  function cardAt(x,y,slop=0){
@@ -341,7 +323,9 @@ export function createArmyWorld(container,coverSource){
    const dpr=software?Math.min(.94,680/width):Math.min(1.75,window.devicePixelRatio||1);
    const w=width<525?1160:1240,h=w*height/width;
    const pixelsX=Math.round(width*dpr),pixelsY=Math.round(height*dpr);
-   if(draw.canvas.width!==pixelsX||draw.canvas.height!==pixelsY){draw.canvas.width=pixelsX;draw.canvas.height=pixelsY}
+   for(const canvas of [draw.canvas,fxDraw?.canvas])if(canvas&&(canvas.width!==pixelsX||canvas.height!==pixelsY)){
+    canvas.width=pixelsX;canvas.height=pixelsY;
+   }
    const projectedDepth=(map.depth+68)*2*Math.cos(armyCameraPitch);
    const framing=Math.min(1,h*.81/(projectedDepth+92));
    rotation=armyOrbit(armyCameraPitch,0,zoom*framing);
@@ -349,13 +333,24 @@ export function createArmyWorld(container,coverSource){
   }
   cards.reset();effects.reset();targets.clear();
   const scale=width<525?1.25:1.08;
-  for(const unit of teams.flat().sort((a,b)=>a.y-b.y)){
+  const active=teams.flat();
+  if(prints.size!==active.length||active.some(unit=>!prints.has(unit)))prepare(teams);
+  for(const unit of active){
    const entry=reduced||deploymentTime===null?1:limit((deploymentTime-unit.index*.045)/.60);
-   const quad=standingCard(cards,unit,time,texture,labelTexture,scale,unit===selected,reduced,entry);
-   if(!quad)continue;
-   const projected=quad.map(project);
-   if(projected.every(Boolean))targets.set(unit,{quad:projected,depth:projected[0].depth,
-    x:(projected[0].x+projected[1].x)/2,y:Math.min(projected[0].y,projected[1].y)});
+   const pose=standingCard(cards,unit,time,scale,unit===selected,reduced,entry),print=prints.get(unit);
+   print.element.hidden=!pose;
+   if(!pose)continue;
+   const quad=pose.quad.map(project);
+   if(!quad.every(Boolean)){print.element.hidden=true;continue;}
+   const depth=quad.reduce((sum,p)=>sum+p.depth,0)/4;
+   print.element.style.transform='matrix3d('+armyPrintMatrix(projection,width,height,pose.face).join(',')+')';
+   print.element.style.zIndex=String(Math.round(10000-depth*10000));
+   print.element.style.opacity=String(pose.alpha);
+   if(print.hp!==unit.hp){
+    print.hp=unit.hp;print.vital.textContent=stat(unit.hp)+' / '+stat(unit.maxHp);
+    print.element.style.setProperty('--hp',100*unit.hp/unit.maxHp+'%');
+   }
+   if(unit.hp)targets.set(unit,{quad,depth,x:(quad[0].x+quad[1].x)/2,y:Math.min(quad[0].y,quad[1].y)});
   }
   let full=0;
   const order=casts.slice().sort((a,b)=>Number(!!b.event.visual||!!b.event.cinematic)-Number(!!a.event.visual||!!a.event.cinematic));
@@ -364,13 +359,14 @@ export function createArmyWorld(container,coverSource){
    if(q<0||q>=1)continue;
    if(!reduced&&cast.event.signature&&full<(software?1:4)){
     markSignatureTarget(effects,cast,q);
-    paintArmyCast(effects,draw,rotation,cast,q);full++;
+    paintArmyCast(effects,fxDraw||draw,rotation,cast,q);full++;
    }else if(!cast.event.melee)castTrail(effects,cast,q);
    if(cast.event.melee)bladeArc(effects,cast,q);
   }
   if(!reduced)for(const fx of bursts)burst(effects,fx,time);
-  draw.render(projection,[floor,cards,effects],undefined,software?floor:null);
+  draw.render(projection,fxDraw?[floor,cards]:[floor,cards,effects],undefined,software?floor:null);
+  fxDraw?.render(projection,[effects]);
  }
  return {render,prepare,get software(){return draw.kind==='software';},cardAt,locate:unit=>targets.get(unit),project,
-  dispose(){draw.dispose();draw.canvas.remove();graphicsNotice.remove();images.clear();labels.clear();targets.clear()}};
+  dispose(){draw.dispose();draw.canvas.remove();fxDraw?.dispose();fxDraw?.canvas.remove();graphicsNotice.remove();printLayer.remove();prints.clear();targets.clear()}};
 }

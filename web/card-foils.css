@@ -85,7 +85,7 @@
   radial-gradient(ellipse 92% 80% at 46% 5%,#582a8f46,transparent 73%),
   linear-gradient(115deg,#0c152a2e,#04030b75 66%,#040309b0);
 }
-:is(.antimatter-card,[data-finish="antimatter"]) :is(.scene-shot,.unit-art,[data-trade-cover],.profile-card-cover){
+:is(.antimatter-card,[data-finish="antimatter"]) :is(.scene-shot,[data-playable-cover],.unit-art,[data-trade-cover],.profile-card-cover){
  filter:saturate(.79) contrast(1.12);
 }
 .profile-best-card[data-finish="antimatter"] .profile-card-viewport{

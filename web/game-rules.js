@@ -1,3 +1,4 @@
+import {deployedCopyPrint} from './card-serials.js';
 import {cardCategories,difficulties,packs,rollPacks,upgrades,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
 import {createMergePlanner,extremeTable,gemTenths,levelRewardTenths} from './card-economy.js';
@@ -183,7 +184,7 @@ function armyPlayers(wallet,records,ids,starterRows,now) {
   const card=owned.get(id),used=(count.get(id)||0)+1;
   requireRule(card&&card.copies>=used&&(wallet.injuries?.[id]||0)<=now,'Choose healthy, owned Army fighters.');
   count.set(id,used);
-  return {row:card.row,training:wallet.training?.[id]};
+  return {row:card.row,training:wallet.training?.[id],...deployedCopyPrint(card,used-1)};
  });
 }
 

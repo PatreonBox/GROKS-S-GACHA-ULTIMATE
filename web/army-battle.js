@@ -1,3 +1,5 @@
+import {bestFinish} from './card-finishes.js';
+import {firstCardSerial} from './card-serials.js';
 import {statsFor} from './battle-engine.js';
 import {execution,hasOpening,mirroredSkill,skillsFor,technique} from './card-skills.js';
 import {allyEffects,castConditions,effectTargets,previousLevelSignatures} from './signature-rules.js';
@@ -55,7 +57,9 @@ function fighter(card,side,index,map,count,random,signatures,statsVersion,encoun
  const rowSize=count>5?Math.ceil(count/2):count;
  const rank=Math.floor(index/rowSize);
  const offset=index%rowSize-(Math.min(count-rank*rowSize,rowSize)-1)/2;
- return {id:Number(row[0]),name:row[1],difficulty:row[6],rank:stats.tier===10?Number(row[10])||0:0,...stats,kit,side,index,
+ const finish=card.finish||bestFinish(card);
+ return {id:Number(row[0]),name:row[1],creator:row[2],difficulty:row[6],stars:row[7],platformer:row[8]==='Platformer',
+  rank:Number(row[10])||0,finish,edition:card.edition??firstCardSerial(card.serials?.[finish]),...stats,kit,side,index,
   x:(spawnX+rank*78-(melee?38:0))*(side===0?-1:1),y:offset*(map.depth/2.45)+(rank?12:-12)*(side===0?1:-1),
   hp:stats.maxHp,shield:0,marked:false,weak:false,kills:0,downAt:0,vx:0,vy:0,lean:0,
   speed:(stats.role==='Runner'?155:stats.role==='Sentinel'?120:138)+(melee?24:0),

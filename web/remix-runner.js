@@ -1,7 +1,7 @@
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
-import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from './remix-physics.js';
+import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,stepWaveTurns,runnerWaveVelocity} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
 import {mountLimboBackdrop} from './limbo-backdrop.js';
 import {arcadeSprites} from './arcade-sprites.js';
@@ -41,7 +41,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div></div>'+
   '<div class="runner-controls"><div class="runner-message" aria-live="polite"></div><button type="button" class="runner-touch game-touch" hidden>'+(ball?'Flip gravity':course.mode==='cube'?'Tap to jump':'Hold to climb')+'</button><div class="runner-buttons"></div></div>';
  document.body.append(dialog);dialog.showModal();
- const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),message=dialog.querySelector('.runner-message'),buttons=dialog.querySelector('.runner-buttons');
+ const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d',{desynchronized:true}),message=dialog.querySelector('.runner-message'),buttons=dialog.querySelector('.runner-buttons');
  const pad=dialog.querySelector('.runner-touch');
  const readout=dialog.querySelector('.runner-progress'),attemptLabel=dialog.querySelector('.runner-attempt');
  setGdText(attemptLabel,'Ready');setGdText(readout,endless?'0:00':'0%');
@@ -83,14 +83,13 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   let state=s;
   if(phase==='running'&&!launch&&(carry||course.mode==='wave')){
    state={...s};
-   if(breakwater){
-    if(carry)stepBreakwaterWave(state,carry);
-    else state.angle=waveAngle(state.held,false);
-   }
-   else{
-    state.x+=carry*course.speed;
-    state.y+=carry*(course.mode==='wave'?runnerWaveVelocity(course,s.held,s.mini):s.vy);
-    if(course.mode==='wave')state.angle=Math.atan2(runnerWaveVelocity(course,s.held,s.mini),course.speed);
+   if(course.mode==='wave'){
+    state.waveTurns=s.waveTurns.slice();
+    if(carry>0)stepFlight(state,carry);
+    const held=s.waveTurns.at(-1)?.[1]??s.held;
+    state.angle=breakwater?waveAngle(held,false):Math.atan2(runnerWaveVelocity(course,held,state.mini),course.speed);
+   }else{
+    state.x+=carry*course.speed;state.y+=carry*s.vy;
    }
   }
   const progress=endless?(interval?(ticks*STEP%interval)/interval:0):s.x/course.end;
@@ -184,7 +183,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   phase=won?'won':'lost';pad.hidden=true;resetInput();buttons.replaceChildren();
   if(won){clearAt=performance.now();resultPanel.clear();}
   if(died){
-   s.trace.length=0;deathAt=performance.now();attemptLabel.setAttribute('data-crashed','');
+   s.trace.length=0;deathAt=performance.now();resultPanel.showCrash(attemptLabel);
   }
   if(won||died){
    const endedAttempt=s,outcome=phase;
@@ -209,6 +208,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice),'retry');
   if(course.finale)action(practice?'Start full level':'Practice finale',()=>start(!practice));
   action('Back to levels',exitLevel);resultPanel.controls(buttons);
+  if(died)resultPanel.retryOnCrash(()=>start(practice,true),deathAt);
   const animateResults=now=>particles.length||now-deathAt<arcadeDeathDuration*1000||now-clearAt<arcadeClearDuration*1000;
   let at=performance.now();
   function settle(now){
@@ -228,6 +228,10 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   const tip=s.trace.at(-1);
   if(tip?.[0]===x&&tip[1]===y)return;
   s.trace.push([x,y]);if(s.trace.length>(reduced?5:23))s.trace.shift();
+ }
+ function stepFlight(state,dt,onCorner){
+  if(breakwater)return stepWaveTurns(state,dt,span=>stepBreakwaterWave(state,span),onCorner);
+  return advanceRunner(state,course,remix,dt,onCorner);
  }
  function advanceTo(now,deferImpact=false){
   if(phase!=='running'||closed||pendingWaveCrash||now<=last)return;
@@ -249,10 +253,10 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   while(carry>=STEP&&phase==='running'){
    if(course.mode==='wave'){
     const {x,y,time,vy,angle,passed,held,mini,radius,contact,event}=s;
-    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,radius,contact,event}});
+    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,radius,contact,event,waveTurns:s.waveTurns.slice()}});
     if(waveHistory.length>55)waveHistory.shift();
    }
-   const {passed,x,y}=s,status=breakwater?stepBreakwaterWave(s,STEP):advanceRunner(s,course,remix,STEP);
+   const {passed,x,y}=s,status=course.mode==='wave'?stepFlight(s,STEP,(x,y)=>keepWavePoint(s.trace,x,y,maxRunnerPlayerX)):advanceRunner(s,course,remix,STEP);
    ticks++;carry-=STEP;stepParticles(STEP);
    if(s.passed!==passed&&course.mode!=='cube')burst(s.x-10,s.y,5,avatar.color);
    if(s.event==='orb'){
@@ -292,7 +296,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
   if(document.hidden)pause();
  }
- async function start(isPractice=false){
+ async function start(isPractice=false,automatic=false){
   if(!['ready','lost','won'].includes(phase))return;
   cancelAnimationFrame(frame);keyFinale?.close();keyFinale=null;
   resultPanel.reset();attemptLabel.removeAttribute('data-crashed');
@@ -319,7 +323,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    practice=isPractice;s=newAttempt(course,practice?course.finale:0);resetInput();
    music?.reset();
    if(limbo)keyFinale=openLimboFinale(viewport,session.keySeed,(slot,won)=>finish(won,slot));
-   attempt++;launch=course.musicSync?0:launchTime;setGdText(attemptLabel,'Attempt '+attempt);resultPanel.attempt();
+   attempt++;launch=automatic||course.musicSync?0:launchTime;setGdText(attemptLabel,'Attempt '+attempt);resultPanel.attempt();
    lastPercent=-1;draw();running();
   } catch(error){
    if(closed)return;
@@ -342,7 +346,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   }
  }
  function inputAt(time,pressed){
-  const at=Math.max(lastInputAt,time),paintedAt=last;
+  const now=performance.now(),at=Math.max(lastInputAt,Math.min(time,now));
   lastInputAt=at;
   if(course.mode==='wave'&&at<last){
    const index=waveHistory.findLastIndex(sample=>sample.at<=at);
@@ -357,12 +361,14 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(pendingWaveCrash)return;
   advanceTo(at);
   if(phase!=='running')return;
-  if(pressed&&course.mode!=='wave')control('press');
-  else if(s.held!==pressed)control('held',pressed);
   if(course.mode==='wave'){
-   advanceTo(paintedAt,true);
-   if(phase==='running'&&!pendingWaveCrash)draw();
-  }
+   if((s.waveTurns.at(-1)?.[1]??s.held)!==pressed){
+    control('wave',[Math.max(s.waveTurns.at(-1)?.[0]??0,Math.min(1,carry/STEP)),pressed]);
+   }
+   advanceTo(now,true);
+   if(phase==='running'&&!pendingWaveCrash)draw(now);
+  }else if(pressed)control('press');
+  else if(s.held)control('held',false);
  }
  const input=bindRunnerControls({surface:canvas,pad,dialog,isRunning:()=>phase==='running',
   onPress:time=>inputAt(time,true),onHeld:(_,time)=>inputAt(time,false),onPause:pause});

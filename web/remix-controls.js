@@ -18,12 +18,13 @@ export function bindRunnerControls({surface,pad,dialog,isRunning,onPress,onHeld,
  function press(event){
   if(!isRunning()||event.button!==0||pointers.has(event.pointerId)||event.pointerType==='mouse'&&mousePointers.size)return;
   event.preventDefault();
-  surface.focus({preventScroll:true});
+  const stamp=eventTime(event);
   const target=event.currentTarget;
   pointers.set(event.pointerId,target);
   if(event.pointerType==='mouse')mousePointers.add(event.pointerId);
   try{target.setPointerCapture?.(event.pointerId)}catch{/* Window release still handles an uncaptured pointer. */}
-  onPress(eventTime(event));
+  onPress(stamp);
+  if(surface.ownerDocument?.activeElement!==surface)surface.focus({preventScroll:true});
  }
  function reset(){
   const captured=[...pointers];
@@ -41,11 +42,12 @@ export function bindRunnerControls({surface,pad,dialog,isRunning,onPress,onHeld,
    // (button=0); ordinary cursor motion has button=-1.
    if(event.pointerType==='mouse'&&event.button===0&&(event.buttons&1))press(event);
   },{signal});
-  target.addEventListener('mousedown',event=>{
+  if(!('PointerEvent' in window))target.addEventListener('mousedown',event=>{
    if(event.button!==0||mousePointers.size||!isRunning())return;
    // Some mouse implementations report a chorded press here.
-   event.preventDefault();surface.focus({preventScroll:true});
-   mousePointers.add('mouse');pointers.set('mouse',target);onPress(eventTime(event));
+   event.preventDefault();const stamp=eventTime(event);
+   mousePointers.add('mouse');pointers.set('mouse',target);onPress(stamp);
+   if(surface.ownerDocument?.activeElement!==surface)surface.focus({preventScroll:true});
   },{signal});
   target.addEventListener('lostpointercapture',release,{signal});
  }
@@ -57,7 +59,7 @@ export function bindRunnerControls({surface,pad,dialog,isRunning,onPress,onHeld,
   if(event.button===0)for(const pointerId of mousePointers)release({pointerId,timeStamp:event.timeStamp});
  },{capture:true,signal});
  window.addEventListener('pointerout',event=>{
-  if(!event.relatedTarget&&event.pointerType==='mouse')release(event);
+  if(!event.relatedTarget&&event.pointerType==='mouse'&&!(event.buttons&1))release(event);
  },{capture:true,signal});
  window.addEventListener('pointermove',event=>{
   if(!(event.buttons&1)&&(event.pointerType==='mouse'||event.pointerType==='pen')){

@@ -247,9 +247,7 @@
 .arena-gpu{position:absolute;inset:0;display:block;width:100%;height:100%;z-index:0;pointer-events:none}
 .has-gpu-arena .arena-world{z-index:1}
 .has-gpu-arena :is(.arena-deck,.arena-socket,.card-edge){visibility:hidden}
-.has-gpu-arena .arena-world .full-card.gpu-portrait,
-.has-gpu-arena .arena-world .full-card.gpu-portrait :is(.combat-art,.unit-art){background:transparent}
-.has-gpu-arena .gpu-portrait :is(.unit-cover,.unit-symbol){opacity:0}
+
 .drill-stage canvas.drill-world-gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .drill-stage canvas.drill-world-gl[hidden]{display:none}
 .drill-stage.is-spatial{border-color:color-mix(in srgb,var(--drill) 52%,#1d2d49);box-shadow:0 9px 24px #0709148a}
@@ -597,3 +595,9 @@
 .battle-summary dd{margin:3px 0 0;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
 .live-arena .outcome-actions button{min-height:40px}
 @media(max-height:520px){.live-arena .outcome{justify-content:flex-start}.battle-summary>div{padding:3px 5px}}
+
+.arena-card-body.card-stock{--stock-width:var(--game-card-width);--stock-corner:var(--game-card-corner)}
+.arena-card-body.card-stock .arena-card-back{
+ transform:rotateY(180deg) translateZ(var(--stock-half));border:0;border-radius:var(--stock-corner);backface-visibility:hidden;
+}
+.arena-card-body.card-stock .full-card{transform:translateZ(var(--stock-half))}

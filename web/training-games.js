@@ -118,6 +118,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  async function bank(reason,exit=false){
   if(phase==='saving')return;
+  const endedAt=performance.now();
   bankReason=reason;closeOnSaved=exit;phase='saving';pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
   label.textContent='Saving run…';render();
   try{
@@ -130,6 +131,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    if(run.score>best){best=run.score;resultPanel.best(compact(best)+' cleared')}
    label.textContent=compact(run.score)+' cleared · '+compact(run.perfect)+' perfect · '+outcome;
    button('Run again',start,'retry');button('Back to Upgrades',exitLevel);resultPanel.controls(actions);render();
+   if(reason==='crash')resultPanel.retryOnCrash(start,endedAt);
   }catch(e){
    if(dialog.open){
     phase='retry-save';label.textContent=e.message;

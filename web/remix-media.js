@@ -10,12 +10,14 @@ export const remixTracks={
  'speed-of-light':'At the Speed of Light · Dimrain47',
  'ricochet-love':'Ricochet Love · Waterflame',
  'golden-haze':'Golden Haze (Prev) · Detious',
+ 'blast-processing':'Blast Processing · Waterflame',
+ polargeist:'Polargeist · Step',
  carnivores:'Carnivores · Creo',
  epilogue:'Epilogue · Creo',
  reverie:'Reverie · EspiDev'
 };
 const newgrounds=id=>'https://www.newgrounds.com/audio/listen/'+id;
-const sourceIds={'speed-of-light':467339,cataclysm:467339,'beep-beep':715825,'ricochet-love':233860,'golden-haze':557117,carnivores:690265,epilogue:723714,reverie:787986};
+const sourceIds={'blast-processing':507560,polargeist:523561,'speed-of-light':467339,cataclysm:467339,'beep-beep':715825,'ricochet-love':233860,'golden-haze':557117,carnivores:690265,epilogue:723714,reverie:787986};
 const originalSoundtracks={
  86084399:['Isolation · NightHawk22','https://nighthawk22.com/music/darkmatter/isolation/'],
  4284013:['Nine Circles · Rukkus',newgrounds(533927)],
@@ -25,7 +27,7 @@ const originalSoundtracks={
  13519:['Polargeist · Step',newgrounds(523561)]
 };
 export const griefPoster='/assets/arcade/grief-finish.webp';
-const arcadeTracks={limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','golden-haze':'golden-haze'};
+const arcadeTracks={'blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','golden-haze':'golden-haze'};
 export const remixTrackSource=track=>Object.hasOwn(arcadeTracks,track)?'/arcade-audio/'+arcadeTracks[track]+'.mp3':'/assets/audio/remix/'+track+'.mp3';
 
 export function remixMusicCredit(track,levelId){
@@ -34,7 +36,7 @@ export function remixMusicCredit(track,levelId){
  const id=sourceIds[track];
  const link=(href,label)=>'<a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
  if(!title)return original?'<p class="runner-track">Listen to the original soundtrack · '+link(original[1],original[0])+'</p>':'';
- const license=track==='golden-haze'||track==='ricochet-love'
+ const license=['blast-processing','golden-haze','ricochet-love'].includes(track)
   ?' · '+link('https://creativecommons.org/licenses/by-nc-sa/3.0/','CC BY-NC-SA 3.0'):
   ['speed-of-light','cataclysm','epilogue','carnivores'].includes(track)?' · '+link('https://creativecommons.org/licenses/by-nc/3.0/','CC BY-NC 3.0'):
    track==='reverie'?' · '+link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0'):'';

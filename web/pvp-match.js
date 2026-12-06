@@ -8,9 +8,7 @@ import {arenaRank,trophyIcon} from './pvp-ranks.js';
 import {showPvpRankUp} from './pvp-rank-up.js';
 import {previewDuelGuard,previewDuelStrike} from './pvp-rules.js';
 import {stat} from './card-economy.js';
-import {cardFace,cardStats,frameRank,frameTint} from './card-frame.js';
-import {cardPrintSurface} from './card-print.js';
-import {cardRarity} from './card-rarity.js';
+import {frameTint,playableCard} from './card-frame.js';
 import {features} from './level-access.js';
 
 const signed=n=>(n>0?'+':'')+compactStat(n);
@@ -26,25 +24,17 @@ function rankUpSeen(){
 
 function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
  const enemy=side==='enemies',down=unit.hp===0,tint=frameTint(unit.difficulty);
- const face=cardFace(unit.difficulty),rank=frameRank(unit.difficulty,unit.rank,unit.stars,unit.platformer);
  const tag=enemy?'button':'div';
  const state=down?'KNOCKED OUT':active?(enemy?'RIVAL TURN':'YOUR TURN'):'';
  const flags=[unit.shield?'Shield '+stat(unit.shield):'',unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
  const style='--unit:'+tint+';--hp:'+(100*unit.hp/unit.maxHp)+'%';
- const target=enemy?'type="button" data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
+ const target=enemy?'data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
  return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
-  '<div class="arena-card-body"'+(down?' data-fallen':'')+'>'+cardChassis(unit)+
-  '<'+tag+' class="fighter full-card game-card'+(selected?' targeted':'')+(active?' acting':'')+(down?' down':'')+
-  '" data-unit="'+side+'-'+index+'" style="'+style+'" '+target+'>'+
-  '<div class="battle-card-top game-card-type"><img src="'+face+'" alt=""><span>'+enc(unit.difficulty)+'</span></div>'+
-  '<div class="combat-art game-card-art"><span class="unit-art"><img class="unit-symbol" src="'+face+'" alt="">'+
-  '<img class="unit-cover scene-shot" data-id="'+unit.id+'" src="'+enc(coverSource(unit.id))+'" alt="">'+cardPrintSurface(cardRarity(unit))+'</span>'+
-  '<small class="game-card-rank">'+rank+'</small></div>'+
-  '<div class="fighter-data game-card-copy"><strong class="game-card-name" title="'+enc(unit.name)+'">'+enc(unit.name)+'</strong>'+
-  (unit.creator?'<span class="fighter-by game-card-byline">by '+enc(unit.creator)+'</span>':'')+
-  '<div class="hp" aria-hidden="true"><i></i></div>'+cardStats(unit)+'</div>'+
-  '<span class="fighter-state">'+(flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
-  (state?'<b class="combat-badge">'+state+'</b>':'')+'</span></'+tag+'></div></div>';
+  '<div class="arena-card-body card-stock"'+(down?' data-fallen':'')+'>'+cardChassis(unit)+
+  playableCard(unit,coverSource,{tag,live:true,eager:true,classes:'fighter full-card'+(selected?' targeted':'')+(active?' acting':'')+(down?' down':''),
+   attrs:'data-unit="'+side+'-'+index+'" style="'+style+'" '+target,
+   after:'<span class="fighter-state">'+(flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
+    (state?'<b class="combat-badge">'+state+'</b>':'')+'</span>'})+'</div></div>';
 }
 
 function chargeMeter(charge){
@@ -147,7 +137,7 @@ function syncBoard(current,next){
  }
  for(const fresh of next.querySelectorAll('[data-unit]')){
   const old=current.querySelector('[data-unit="'+fresh.dataset.unit+'"]');
-  old.className=fresh.className+(old.classList.contains('gpu-portrait')?' gpu-portrait':'');
+  old.className=fresh.className;
   old.style.setProperty('--hp',fresh.style.getPropertyValue('--hp'));
   if(old.tagName==='BUTTON'){
    old.disabled=fresh.disabled;

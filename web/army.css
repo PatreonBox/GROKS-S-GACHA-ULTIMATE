@@ -77,12 +77,12 @@
 }
 .army-slots>button{padding:0;border:1px solid #78d9cf;box-shadow:inset 0 0 0 1px #82ebe43e}
 .army-slots .army-card-art{width:100%;height:100%;position:absolute;inset:0;opacity:.86}
-.army-slots .army-slot-number,.army-slots i{
+.army-slots .army-slot-number,.army-slots>button>i{
  position:absolute;z-index:1;color:#fff;line-height:1.3;background:#0e1526dc;border-radius:3px;padding:1px 3px;
 }
 .army-slots .army-slot-number{bottom:2px;left:2px}
-.army-slots i{right:2px;top:2px;font-style:normal;font-size:13px}
-.army-slots button:hover i {background:#8b4550}
+.army-slots>button>i{right:2px;top:2px;font-style:normal;font-size:13px}
+.army-slots button:hover>i {background:#8b4550}
 .army-settings{margin-top:15px}
 .army-settings label,.army-maps legend{display:block;color:#d9dfeb;margin-bottom:5px;font-weight:750;font-size:12px}
 .army-settings select,.army-picker input{
@@ -395,3 +395,22 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
  .trilogy-picker-back{display:inline-flex;min-height:34px;margin-bottom:7px}
  .trilogy-picker-confirm{padding:7px 8px}
 }
+
+.army-prints{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.army-print-plane{position:absolute;top:0;left:0;transform-origin:0 0;pointer-events:none}
+.army-paper,.army-print-plane{width:160px;height:220px;--game-card-width:160px;--stock-width:160px;--game-card-height:220px}
+.army-paper{position:relative;--card-border-width:2px;--card-corner:7px}
+.army-print-front.game-card,.army-print-back{position:absolute;inset:0;backface-visibility:hidden;border-radius:var(--stock-corner)}
+.army-paper .army-print-front{transform:translateZ(var(--stock-half))}
+.army-paper .army-print-back{transform:rotateY(180deg) translateZ(var(--stock-half))}
+.army-print-front .fighter-numbers{display:flex;justify-content:space-between;gap:2px}
+.army-print-front .fighter-numbers small{font-size:9px}
+.army-print-front .hp{display:block;height:3px;margin:2px 0;background:#182132}
+.army-print-front .hp i{display:block;width:var(--hp);height:100%;background:#74efd2}
+.army-effects{z-index:2}
+.army-field .army-floaters,.army-field-head,.army-score{z-index:3}
+
+.army-roster{grid-template-columns:repeat(auto-fill,minmax(min(115px,100%),1fr));max-height:clamp(205px,36dvh,390px);gap:6px}
+.army-roster>p{grid-column:1/-1}
+.army-slots:has(.army-slot-print){grid-template-columns:repeat(auto-fill,minmax(min(88px,100%),1fr))}
+.army-slots .army-empty-slot{width:100%;height:auto;aspect-ratio:8/11}

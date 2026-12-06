@@ -179,7 +179,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   const isWave=run.form==='wave',message=isWave?'The wave hit the '+reason+'.':reason;
   input.reset();
   if(result==='crash'){
-   size.setAttribute('data-crashed','');
+   resultPanel.showCrash(size);
    trail.length=0;
    burstAt=performance.now();
   }
@@ -188,6 +188,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   sound.playGameReady?.(result==='clear'?'gdComplete':'gdDeath',{level:result==='clear' ? .80 : .76,recordedOnly:true},()=>!closed&&phase===result&&token===attempt);
   scheduleFrame();
   resultPanel.controls(actions);
+  if(result==='crash')resultPanel.retryOnCrash(start,burstAt);
   onResult(attempt,{ticks:run.tick,trace:trace.slice()}).then(receipt=>{
    if(closed||token!==attempt||!receipt)return;
    if(receipt.newBest)resultPanel.best(receipt.percent+'%');
@@ -257,7 +258,8 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  function changeHeld(next,eventTime){
   if(phase!=='running'||next===held)return;
   const now=performance.now();
-  const when=Math.max(lastInputTime,playClock.sample(eventTime>0?Math.min(eventTime,now):now));
+  const present=playClock.sample(now);
+  const when=Math.max(lastInputTime,playClock.time(eventTime>0?Math.min(eventTime,now):now));
   const target=ticksAt(when);
   // A browser can deliver pointerup after painting its timestamp. Rebuild the
   // unfinished flight from that tick instead of prolonging the old hold.
@@ -274,7 +276,8 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   lastInputTime=when;
   held=next;
   recordTidalHold(run,trace,next,when);
-  paint(now,Math.max(when,run.tick*tidalStep));
+  advance(ticksAt(present),true);
+  if(phase==='running'&&!pendingImpact)paint(now,Math.max(present,run.tick*tidalStep));
  }
  function pause(){
   if(phase!=='running')return;

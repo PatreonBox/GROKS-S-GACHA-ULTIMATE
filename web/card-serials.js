@@ -1,7 +1,18 @@
+import {gdText} from './gd-text.js';
 import {copiesByFinish} from './trade-rules.js';
 
 export function cardSerials(card,finish){
  return card.serials?.[finish]||[];
+}
+
+// Army slots deploy the strongest finish first. Each repeat of the same ID uses its own physical copy.
+export function deployedCopyPrint(card,copyIndex=0){
+ const antimatter=card.antimatterCopies||0,holo=card.holoCopies||0;
+ const finish=copyIndex<antimatter?'antimatter':copyIndex<antimatter+holo?'holo':'standard';
+ const offset=copyIndex-(finish==='standard'?antimatter+holo:finish==='holo'?antimatter:0);
+ const numbers=card.serials?.[finish];
+ const edition=Array.isArray(numbers)?numbers[offset]:undefined;
+ return {finish,edition:Number.isSafeInteger(edition)&&edition>0?edition:0};
 }
 
 export function firstCardSerial(serials){
@@ -43,6 +54,6 @@ export function serialBadge(value,finishLabel=''){
  const serials=(Array.isArray(value)?value:[value]).filter(n=>Number.isSafeInteger(n)&&n>0).sort((a,b)=>a-b);
  if(!serials.length)return '';
  const label=serials.slice(0,3).map(n=>'#'+n).join(', ');
- return '<small class="card-serial" title="Edition '+serials.map(n=>'#'+n).join(', ')+'">'+(finishLabel?finishLabel+' · ':'')+'Serial '+label+
+ return '<small class="card-serial" title="Edition '+serials.map(n=>'#'+n).join(', ')+'">'+(finishLabel?finishLabel+' · ':'')+'Serial '+gdText(label)+
   (serials.length>3?' +'+(serials.length-3):'')+'</small>';
 }

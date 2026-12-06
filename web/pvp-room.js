@@ -6,9 +6,7 @@ import {battleNavigation} from './battle-navigation.js';
 import {createPvpLobbyTools} from './pvp-lobby-tools.js';
 import {createPvpMatch} from './pvp-match.js';
 import {ico} from './icons.js';
-import {cardFace,cardStats,frameRank,frameTint} from './card-frame.js';
-import {cardPrintSurface} from './card-print.js';
-import {cardRarity} from './card-rarity.js';
+import {playableCard} from './card-frame.js';
 import {features} from './level-access.js';
 
 const number=n=>compactStat(Number(n));
@@ -22,15 +20,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
  }});
  const action=(key,label,primary=false,disabled=false)=>'<button type="button" class="'+(primary?'pvp-primary':'outline')+'" data-pvp="'+key+'" '+(disabled||pending?'disabled':'')+'>'+label+'</button>';
  function card(c){
-  const rank=frameRank(c.difficulty,c.rank,c.stars,c.platformer);
-  return '<div class="pvp-card game-card" style="--unit:'+frameTint(c.difficulty)+'">'+
-   '<span class="game-card-type"><img src="'+cardFace(c.difficulty)+'" alt=""><span>'+enc(c.difficulty)+'</span></span>'+
-   '<span class="game-card-art"><img class="pvp-card-art" src="'+enc(coverSource(c.id))+'" alt="" loading="lazy">'+cardPrintSurface(cardRarity(c))+
-   '<span class="game-card-rank">'+rank+'</span></span>'+
-   '<span class="pvp-card-details game-card-copy"><strong class="game-card-name" title="'+enc(c.name)+'">'+enc(c.name)+'</strong>'+
-   (c.creator?'<span class="game-card-byline">by '+enc(c.creator)+'</span>':'')+
-   (c.loan?'<small class="pvp-loan">Starter loan</small>':'')+
-   cardStats({maxHp:c.maxHp,attack:c.attack})+'</span></div>';
+  return playableCard(c,coverSource,{classes:'pvp-card',flags:c.loan?'<span class="card-action-tag">Starter loan</span>':''});
  }
  function standing(stats){
   const rank=arenaRank(stats.elo),next=arenaRanks[arenaRanks.indexOf(rank)+1],end=next?.start??eloCap;

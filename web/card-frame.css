@@ -625,3 +625,17 @@ body:has(#arcade:not([hidden]) .result-sheet) > :is(header,.save-status,footer),
  .result-sheet .result-actions {gap:3px;padding-inline:0}
  .result-sheet .result-actions a {padding-inline:4px;font-size:11.5px}
 }
+
+.card-action-tag{display:inline-block;border-radius:3px;background:#11182bea;padding:2px 4px;color:#f3f5ff;font:700 clamp(8px,6cqw,13px)/1.1 var(--game-font)}
+.roster-list:has(.squad-pick){grid-template-columns:repeat(auto-fill,minmax(min(137px,43%),1fr))}
+:is(.pvp-squad-list,.pvp-squad-slot,.roster-list,.army-roster,.army-slots,.trade-listing,.training-hero)>.collectible-card.game-card{
+ display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;height:auto;
+ min-height:0;aspect-ratio:8/11;gap:0;padding:clamp(3px,.45vw,6px);text-align:left;
+}
+:is(.roster-list,.pvp-squad-list) .collectible-card[aria-pressed=true]{outline:2px solid #94f4c2;outline-offset:-1px}
+.trade-card.trade-listing{padding:0;overflow:hidden}
+.trade-listing>.collectible-card{margin:0}
+.game-card .collectible-footer .fighter-numbers{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:2px}
+.game-card .collectible-footer .fighter-numbers>small{min-width:0;font-size:clamp(7px,6.1cqw,12px)}
+.game-card .card-art .unit-cover{z-index:1}
+.game-card .card-art .unit-cover.ready{opacity:1}

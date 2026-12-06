@@ -109,12 +109,6 @@
 .pvp-squad-search :is(input,select){width:100%;min-height:40px;border:1px solid #4c607e;background:#111928;color:#fff;border-radius:.45rem;padding:.48rem .58rem}
 [data-squad-list]{margin:.5rem 1.2rem .85rem}
 .pvp-squad-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
-.pvp-squad-list .pvp-editor-card{
- display:grid;grid-template-columns:4.25rem minmax(0,1fr) auto;align-items:center;gap:.55rem;
- padding:.43rem .55rem;aspect-ratio:auto;text-align:left;color:#edf4ff;background:#1c2a40;cursor:pointer;
- border:1px solid color-mix(in srgb,var(--game-card-tint) 42%,#343841)
-}
-.pvp-squad-list .pvp-editor-card[aria-pressed=true]{background:#19443a;border-color:#79d5b4}
 .pvp-squad-list .pvp-editor-card:hover:not(:disabled){border-color:#a6d5ec}
 .pvp-squad-list .pvp-editor-card:disabled{opacity:.66;cursor:default}
 .pvp-lobby-dialog .pvp-editor-art{display:block;width:100%;height:auto;aspect-ratio:var(--game-card-art-ratio);overflow:hidden;background:#242f44}
@@ -344,3 +338,7 @@
  .pvp-rank-up-sparks{display:none}
  .pvp-rank-up-current .pvp-rank-up-track>span{animation:none;transform:scaleX(var(--rank-fill))}
 }
+
+.pvp-squad-list{grid-template-columns:repeat(auto-fill,minmax(min(135px,43%),1fr));gap:.55rem}
+.pvp-squad-slot{min-width:0}
+.pvp-slot-header,.pvp-slot-order{width:100%}

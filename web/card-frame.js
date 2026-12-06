@@ -2,7 +2,10 @@ import {extremeStage,stat} from './card-economy.js';
 import {ratingIcon,ratingLabel} from './icons.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {cardFace,cardPrintSurface} from './card-print.js';
-import {rarityBadge} from './card-rarity.js';
+import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
+import {bestFinish,finishClass,finishLabels} from './card-finishes.js';
+import {firstCardSerial} from './card-serials.js';
+import {levelImageSources,nextLevelImage} from './level-art.js';
 import {gdText} from './gd-text.js';
 
 export {cardFace};
@@ -56,7 +59,7 @@ function collectibleRank(difficulty,rank,stars,platformer){
 }
 
 export function collectibleFront({title,byline,difficulty,rank,stars,platformer,rarity,level,maxHp,attack,edition,
- art,flags='',finishes='',odds=''}){
+ art,flags='',finishes='',odds='',hp}){
  const name=String(title??''),titleSize=Math.min(10.6,116/Math.max(1,Array.from(name).length));
  const serial=Number.isSafeInteger(edition)&&edition>0?
   '<span class="collectible-serial" title="Serial #'+edition+'"><span class="collectible-serial-caption">Serial</span>'+
@@ -70,5 +73,37 @@ export function collectibleFront({title,byline,difficulty,rank,stars,platformer,
   '" style="--printed-title-size:'+titleSize+'cqw">'+gdText(name)+'</strong>'+
   (byline?'<small class="game-card-byline" title="'+escape(byline)+'">'+escape(byline)+'</small>':'')+'</span>'+
   odds+'<span class="collectible-footer"><span class="game-card-meta">'+rarityBadge(rarity)+
-  '<small class="game-card-level">'+gdText('Lv '+level)+'</small></span>'+cardStats({maxHp,attack})+'</span></span>';
+  '<small class="game-card-level">'+gdText('Lv '+level)+'</small></span>'+
+  (hp===undefined?'':'<span class="hp" aria-hidden="true"><i></i></span>')+cardStats({hp,maxHp,attack})+'</span></span>';
+}
+
+if(typeof document!=='undefined'){
+ document.addEventListener('load',event=>{
+  const img=event.target;
+  if(img.matches?.('[data-playable-cover]')){img.hidden=false;img.classList.add('ready');}
+ },true);
+ document.addEventListener('error',event=>{
+  const img=event.target;
+  if(!img.matches?.('[data-playable-cover]'))return;
+  const sources=levelImageSources(Number(img.dataset.id),'small');
+  const src=img.getAttribute('src');
+  if(!sources.includes(src)){img.src=sources[0];return;}
+  if(!nextLevelImage(img,sources))img.hidden=true;
+ },true);
+}
+// All playable views print the same face as the binder. Controls and live HP belong to the view.
+export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='div',classes='',attrs='',flags='',after='',eager=false}={}){
+ const row=card.row,id=row?.[0]??card.id,difficulty=row?.[6]??card.difficulty;
+ const title=row?.[1]??card.title??card.name,creator=row?.[2]??card.creator;
+ const rank=displayCardRank(card),rarity=cardRarity(card,rank);
+ const finish=Object.hasOwn(finishLabels,card.finish)?card.finish:bestFinish(owned);
+ const edition=card.edition??firstCardSerial(Array.isArray(owned?.serials)?owned.serials:owned?.serials?.[finish]);
+ const art='<img class="art-face" src="'+cardFace(difficulty)+'" alt=""><img class="unit-cover" data-playable-cover data-id="'+Number(id)+
+  '" src="'+escape(cover(id))+'" alt="" loading="'+(eager?'eager':'lazy')+'">';
+ const finishes=finish==='standard'?'':'<span class="finish-labels"><span class="'+finish+'-label">'+finishLabels[finish]+'</span></span>';
+ return '<'+tag+(tag==='button'?' type="button"':'')+' class="level-card game-card collectible-card '+finishClass(finish)+' '+classes+
+  '" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'" '+attrs+'>'+
+  collectibleFront({title,byline:creator?'by '+creator:'',difficulty,rank,stars:row?.[7]??card.stars,
+   platformer:row?row[8]==='Platformer':card.platformer,rarity,level:stats.level??1,maxHp:stats.maxHp??stats.hp,
+   hp:live?stats.hp:undefined,attack:stats.attack,art,edition,finishes,flags})+after+'</'+tag+'>';
 }

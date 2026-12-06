@@ -22,7 +22,8 @@ export function gdText(value, color = 'white') {
  const words = label.toUpperCase().trim().split(/\s+/u).map(word => {
   const letters = Array.from(word, character => {
    const index = characters.indexOf(character);
-   if (character==='%') return '<i class="gd-text-percent"><b></b></i>';
+   if (character==='%') return '<i class="gd-printed-symbol gd-symbol-percent"></i>';
+   if (character==='#') return '<i class="gd-printed-symbol gd-symbol-hash"></i>';
    if (character===':') return '<i class="gd-text-colon"></i>';
    if (index < 0) return escapeText(character);
    const left = -(index % columns) * cellWidth;

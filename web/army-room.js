@@ -11,8 +11,9 @@ import {combatWindup} from './combat-scene.js';
 import {isCombatSpell} from './combat-reaction-sounds.js';
 import {skillsFor} from './card-skills.js';
 import {ico} from './icons.js';
-import {cardStat} from './card-frame.js';
+import {cardStat,playableCard} from './card-frame.js';
 import {cardPrintSurface} from './card-print.js';
+import {deployedCopyPrint} from './card-serials.js';
 import {cardRarity} from './card-rarity.js';
 import {battleNavigation} from './battle-navigation.js';
 import {playerProgress} from './player-progression.js';
@@ -133,12 +134,19 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   };
   command.innerHTML=(phase==='setup'?'<button type="button" class="outline army-mobile-link" data-army-act="deployment">Deploy cards</button>':'')+controls[next];
  }
+ function deployedPrint(card,index){
+  const copyIndex=deployment.slice(0,index).filter(other=>other.row[0]===card.row[0]).length;
+  return {...card,...deployedCopyPrint(card,copyIndex),training:training(card)};
+ }
  function slots(){
-  const stamp=ids().join(',');if(stamp===slotsStamp)return;slotsStamp=stamp;
+  const stamp=deployment.map((c,i)=>[c.row[0],c.holoCopies,c.antimatterCopies,deployedPrint(c,i).edition,JSON.stringify(training(c))].join('/')).join(',');
+  if(stamp===slotsStamp)return;slotsStamp=stamp;
   el('total').textContent=deployment.length+' / '+armyLimit;
   el('slots').innerHTML=Array.from({length:armyLimit},(_,i)=>{
    const c=deployment[i],n=String(i+1).padStart(2,'0');
-   return c?'<button type="button" data-army-remove="'+i+'" title="Remove '+enc(c.row[1])+'" aria-label="Remove '+enc(c.row[1])+'">'+portrait(c.row)+'<span class="army-slot-number">'+n+'</span><i aria-hidden="true">×</i></button>'
+   return c?playableCard(deployedPrint(c,i),coverSource,{tag:'button',stats:armyStats(c.row,training(c)),classes:'army-slot-print',
+    attrs:'data-army-remove="'+i+'" title="Remove '+enc(c.row[1])+'" aria-label="Remove '+enc(c.row[1])+'"',
+    flags:'<span class="card-action-tag">'+n+' ×</span>'})
     :'<span class="army-empty-slot" aria-label="Empty slot '+(i+1)+'">'+n+'</span>';
   }).join('');
  }
@@ -155,11 +163,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   list.innerHTML=filtered.slice(0,64).map(c=>{
    const id=c.row[0],name=enc(c.row[1]),canAdd=deployment.length<armyLimit&&limit(c)>0;
    const kit=skillsFor(c.row),detail=armyStats(c.row,training(c),kit),skill=enc(kit.signatureName);
-   return '<button type="button" class="army-pick" data-army-add="'+id+'" '+(canAdd?'':'disabled')+
-    ' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+' · '+detail.maxHp+' HP · '+detail.attack+' ATK">'+portrait(c.row)+
-    '<span><b>'+name+'</b><small class="army-style" data-style="'+detail.style+'">'+detail.style+' · Lvl '+detail.level+' · '+enc(c.row[6])+
-    '</small><span class="army-stat-pair">'+cardStat('hp',detail.maxHp)+cardStat('attack',detail.attack)+'</span></span>'+
-    '<span class="army-copy-count">×'+limit(c)+'</span></button>';
+   return playableCard(c,coverSource,{tag:'button',stats:detail,classes:'army-pick',
+    attrs:'data-army-add="'+id+'" '+(canAdd?'':'disabled')+' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+'"',
+    flags:'<span class="card-action-tag">×'+limit(c)+'</span>'});
   }).join('')+(filtered.length>64?'<p>Search to find more of your cards.</p>':'');
  }
  function chooseSeries(next){
@@ -243,7 +249,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   image.src=backdropUrls.shift();
  }
  function buildBattle(){
-  const players=deployment.map(c=>({...c,training:training(c)}));
+  const players=deployment.map(deployedPrint);
   battle=sample.length?configureTrilogy(makeArmyBattle(players,sample,arena,tier,Math.random,{preview:true}),chapter,trilogy?.key):null;
   if(battle)world?.prepare(battle.teams);
   casts=[];bursts=[];clock=0;renderAt=-1;recentMove='';lastStats=-1;nextMove=0;cueTime.clear();

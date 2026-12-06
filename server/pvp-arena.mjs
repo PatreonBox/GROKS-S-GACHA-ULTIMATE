@@ -1,3 +1,5 @@
+import {bestFinish} from '../web/card-finishes.js';
+import {firstCardSerial} from '../web/card-serials.js';
 import {isUuid,one,reject} from './game-http.mjs';
 import {arenaRank,arenaRanks,eloCap,placementCount} from '../web/pvp-ranks.js';
 import {applyMove,arenaCard,arenaPower,duelResult,duelStatsVersion,legalMove,newDuel,placementMove,squadStrength,turnMs} from '../web/pvp-rules.js';
@@ -71,7 +73,7 @@ function watchTurn(db,match,signal){
 }
 const randomIndex=n=>Math.floor(Math.random()*n);
 const ownedCards=async(db,id,inventory)=>new Map((await inventory(db,id))
- .filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>[card.id,card.row]));
+ .filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>[card.id,card]));
 const arenaUnlockXp=playerXpAtLevel(features.pvp.level);
 const eligible=wallet=>wallet.playerXp>=arenaUnlockXp;
 const eligibleSql='COALESCE(json_extract(p.wallet,\'$.playerXp\'),0)>=?';
@@ -99,7 +101,11 @@ async function deckFor(db,record,row,{inventory,getPool}){
  const saved=row.squad===null?null:JSON.parse(row.squad);
  const ids=saved??[...new Set([...(wallet.squad||[]),...owned.keys()])];
  for(const id of ids){
-  if(owned.has(id))chosen.set(id,arenaCard(owned.get(id),wallet.training?.[id]));
+  const copy=owned.get(id);
+  if(copy){
+   const finish=bestFinish(copy);
+   chosen.set(id,{...arenaCard(copy.row,wallet.training?.[id]),finish,edition:firstCardSerial(copy.serials?.[finish])});
+  }
   if(chosen.size===4)break;
  }
  if(chosen.size<4){

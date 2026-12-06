@@ -308,7 +308,7 @@ export function newAttempt(course,position=0){
  const y=course?.mode==='cube'||!course?(course?groundAt(course,position)||FLOOR:FLOOR)-CUBE_RADIUS:
   ball?tunnelAt(course,position).bottom-BALL_RADIUS:(tunnelAt(course,position).top+tunnelAt(course,position).bottom)/2;
  return {x:position,y,vy:0,ground:true,angle:0,groundAngle:0,passed:course?.gates.filter(g=>g.x<position).length||0,
-  trace:[],held:false,queued:0,time:0,orbs:new Set(),event:null,mini:false,radius:ball?BALL_RADIUS:CUBE_RADIUS,gravity:1};
+  trace:[],waveTurns:course?.mode==='wave'?[]:undefined,held:false,queued:0,time:0,orbs:new Set(),event:null,mini:false,radius:ball?BALL_RADIUS:CUBE_RADIUS,gravity:1};
 }
 
 export function pressRunner(state){
@@ -342,7 +342,32 @@ function rollBall(s,course,dt){
  if(s.ground){s.y=edge;s.vy=0;}
  s.angle+=course.speed/BALL_RADIUS*dt*s.gravity;
 }
-export function advanceRunner(s,course,remix,dt){
+// Keep mouse edges at their actual position inside a physics tick for both play and replay.
+export function stepWaveTurns(state,dt,step,onCorner){
+ const turns=state.waveTurns;
+ if(!turns?.length)return step(dt);
+ let elapsed=0,event=null;
+ for(const [fraction,held] of turns){
+  const at=fraction*STEP;
+  if(at>dt)break;
+  if(at>elapsed){
+   const status=step(at-elapsed);
+   event=state.event||event;
+   if(status!=='running'){turns.length=0;return status;}
+  }
+  state.held=held;elapsed=at;onCorner?.(state.x,state.y);
+ }
+ turns.length=0;
+ const status=dt>elapsed?step(dt-elapsed):'running';
+ state.event=state.event||event;
+ return status;
+}
+
+export function advanceRunner(s,course,remix,dt,onCorner){
+ if(!s.waveTurns?.length)return stepRunner(s,course,remix,dt);
+ return stepWaveTurns(s,dt,span=>stepRunner(s,course,remix,span),onCorner);
+}
+function stepRunner(s,course,remix,dt){
  const beforeX=s.x,beforeY=s.y;
  s.time+=dt;s.x+=course.speed*dt;s.event=null;
  course.ensure?.(s.x);
