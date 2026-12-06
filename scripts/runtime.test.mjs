@@ -2275,9 +2275,12 @@ test('freehand paper gestures remember the point and direction, allow further te
  await gesture('card.break',{confirmed:false},400);
  await gesture('card.break',{confirmed:true,x:-1},400);
  assert.deepEqual(f.owned(owner,id).prints[copy],mark);
+ const beforePull=revision;
+ for(let i=0;i<4;i++)assert.deepEqual(await gesture('card.break',{confirmed:true,force:42}),mark);
+ assert.equal(revision,beforePull);
  const first=await gesture('card.break',{confirmed:true});
  assert.equal(first.condition,3);assert.equal(first.pieces.length,2);
- const second=await gesture('card.break',{x:24,y:65,angle:22,confirmed:true});
+ const second=await gesture('card.break',{x:24,y:65,angle:22});
  assert.equal(second.pieces.length,3);assert.notDeepEqual(first.pieces,second.pieces);
  const stillRipped=await gesture('card.touch',{x:30,y:44,angle:10});assert.equal(stillRipped.condition,3);
  assert.deepEqual(stillRipped.pieces,second.pieces);

@@ -3,7 +3,7 @@ import {cardGrowth} from './card-growth.js';
 import {finishLabels} from './card-finishes.js';
 import {tradeRead} from './game-client.js';
 import {tradeUnits} from './trade-rules.js';
-import {playableCard} from './card-frame.js';
+import {playableCard,cardQuantity} from './card-frame.js';
 
 const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
 const points=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
@@ -28,7 +28,7 @@ export function tradeCardHTML(card,cover,controls='',showMoves=false,marketView=
  const prints=card.paperCopies||[];
  const printDetails=count&&prints.length?'<details class="trade-print-list"><summary>'+count+(count===1?' copy':' copies')+'</summary><ul>'+
   prints.slice(0,count).map(print=>'<li>'+escapeTrade(copyLabel(print.key))+' · Lv '+cardGrowth(print.training,card.difficulty).level+' · '+conditionNames[print.condition||0]+'</li>').join('')+'</ul></details>':'';
- const flags=(count?'<span class="card-action-tag">×'+count+'</span>':'')+
+ const flags=cardQuantity(count)+
   (marked&&card.newCopies?'<img class="trade-new-sticker" src="/assets/ui/new-sticker.webp" alt="">':'');
  return '<article class="trade-card trade-listing">'+playableCard(card.paperCopies?.length?{...card,edition:editionOf(card.paperCopies[0].key)}:card,cover,{flags})+
   '<div class="trade-card-main">'+status+'<small class="trade-card-role">'+escapeTrade(role)+(card.paperCopies?.[0]?.condition?' · '+conditionNames[card.paperCopies[0].condition]:'')+(owned?' · '+number.format(owned)+' owned':'')+'</small><dl>'+

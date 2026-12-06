@@ -1,4 +1,4 @@
-import {fragments,tearPieces,height} from './paper-geometry.js';
+import {fragments,tearPieces,tearLines,contains,height} from './paper-geometry.js';
 import {bestFinish,finishLabels} from './card-finishes.js';
 import {cardGrowth} from './card-growth.js';
 import {cardRarity} from './card-rarity.js';
@@ -61,11 +61,10 @@ export const remainingPercent=[100,85,70,20];
 export const copyCondition=(card,key)=>card.prints?.[key]?.condition||0;
 export function visiblePaper(mark){
  if(!mark?.condition)return undefined;
- const lines=mark.pieces?.map(({poly})=>{
-  const stride=Math.max(1,Math.ceil(poly.length/15));
-  return poly.filter((p,i)=>i%stride===0);
- });
- return {condition:mark.condition,corners:mark.corners,tearCorner:mark.tearCorner,folds:mark.folds,lines};
+ const polygons=mark.pieces?.map(p=>p.poly)||mark.lines;
+ const cuts=mark.cuts||(polygons?tearLines(polygons):undefined);
+ const folds=mark.folds?.map(({region,...fold})=>fold);
+ return {condition:mark.condition,corners:mark.corners,tearCorner:mark.tearCorner,folds,cuts};
 }
 export const printValue=(mint,condition)=>Math.round(mint*remainingPercent[condition||0]/100);
 export function flexStrength(card,w,key){
@@ -73,6 +72,8 @@ export function flexStrength(card,w,key){
  const level=cardGrowth(copyProgress(card,w,key),card.row[6]).level;
  return (1+rarity*.07+(level-1)*.012)*({standard:1,holo:1.25,antimatter:1.65}[finishOf(key)]||1);
 }
+// One uninterrupted pull must overcome the stiffness of this particular print.
+export const tearThreshold=strength=>Math.round(100-33/strength);
 function writeMark(card,key,mark){
  const marks={...card.prints};
  if(mark&&Object.keys(mark).length)marks[key]=mark;else delete marks[key];
@@ -130,26 +131,30 @@ export function handlePaperGesture(action,card,w,key,args){
   throw Error('Choose a point and drag on the card.');
  const mark={...card.prints?.[key]},strength=flexStrength(card,w,key);
  if(action==='break'){
-  if(args.confirmed!==true)throw Error('Confirm breaking this copy.');
-  const tension=(mark.tension||0)+force;
-  if(tension<Math.round(44*strength)){
-   mark.tension=tension;
-  }else{
-   const pieces=fragments(mark);
-   mark.breaks=Math.min(1000000,(mark.breaks||(mark.condition===3?1:0))+1);
-   mark.pieces=tearPieces(pieces,{x,y,angle},mark.breaks);
-   mark.condition=3;mark.tension=0;
-  }
+  if(mark.condition!==3&&args.confirmed!==true)throw Error('Confirm breaking this copy.');
+  if(force<tearThreshold(strength))return null;
+  const curve=args.curve??0;
+  if(!Number.isFinite(curve)||Math.abs(curve)>18)throw Error('Choose a stroke on the card.');
+  const pieces=fragments(mark),count=(mark.breaks||(mark.condition===3?1:0))+1;
+  const next=tearPieces(pieces,{x,y,angle,curve},count);
+  if(next===pieces)return null;
+  mark.breaks=Math.min(1000000,count);mark.pieces=next;mark.condition=3;
+  delete mark.tension;
  }else{
-  if(force<65)return mark;
+  if(force<65)return null;
+  let region;
+  if(mark.condition===3){
+   region=fragments(mark).find(piece=>contains(piece.poly,x,y))?.poly;
+   if(!region)return null;
+  }
   const stress=Math.max(1,Math.round((force-45)/strength));
   mark.wear=Math.min(375,(mark.wear||0)+stress);
   mark.flexes=Math.min(1000000,(mark.flexes||0)+1);
   mark.condition=Math.max(mark.condition||0,mark.wear>=210?2:mark.wear>=100?1:0);
   if(mark.condition){
-   const folds=[...(mark.folds||[])],same=folds.findIndex(f=>Math.hypot(x-f.x,y-f.y)<6&&Math.abs(Math.sin((angle-f.angle)*Math.PI/180))<.32);
+   const folds=[...(mark.folds||[])],same=folds.findIndex(f=>(!region||f.region&&contains(region,f.x,f.y))&&Math.hypot(x-f.x,y-f.y)<6&&Math.abs(Math.sin((angle-f.angle)*Math.PI/180))<.32);
    const previous=same<0?0:folds.splice(same,1)[0].depth;
-   folds.push({x:Math.round(x*10)/10,y:Math.round(y*10)/10,angle,side:1,inset:Math.min(21,8+force*.12),
+   folds.push({...(region?{region}:{}),x:Math.round(x*10)/10,y:Math.round(y*10)/10,angle,side:1,inset:Math.min(21,8+force*.12),
     depth:Math.round(Math.max(-77,Math.min(77,previous+depth*stress*(mark.condition>=2?1.1:.72))))});
    mark.folds=folds.slice(-12);
   }

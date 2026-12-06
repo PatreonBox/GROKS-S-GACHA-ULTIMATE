@@ -11,7 +11,7 @@ import {combatWindup} from './combat-scene.js';
 import {isCombatSpell} from './combat-reaction-sounds.js';
 import {skillsFor} from './card-skills.js';
 import {ico} from './icons.js';
-import {cardStat,playableCard} from './card-frame.js';
+import {cardStat,playableCard,cardQuantity} from './card-frame.js';
 import {cardPrintSurface} from './card-print.js';
 import {deployedCopyPrint} from './card-serials.js';
 import {cardRarity} from './card-rarity.js';
@@ -165,7 +165,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const kit=skillsFor(c.row),detail=armyStats(c.row,training(c),kit),skill=enc(kit.signatureName);
    return playableCard(c,coverSource,{tag:'button',stats:detail,classes:'army-pick',
     attrs:'data-army-add="'+id+'" '+(canAdd?'':'disabled')+' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+'"',
-    flags:'<span class="card-action-tag">×'+limit(c)+'</span>'});
+    flags:cardQuantity(limit(c))});
   }).join('')+(filtered.length>64?'<p>Search to find more of your cards.</p>':'');
  }
  function chooseSeries(next){

@@ -12,7 +12,7 @@ export function handleOwnedCopy(action,{w,records,args,changes,now}){
   throw Error('Finish this card’s activity or recovery before changing it.');
  let paid=0;
  if(action==='bend')bendPaper(card,w,args.copy,args);
- if(action==='touch'||action==='break')handlePaperGesture(action,card,w,args.copy,args);
+ if((action==='touch'||action==='break')&&!handlePaperGesture(action,card,w,args.copy,args))return {card,paid};
  if(action==='select')chooseCopy(card,w,args.copy);
  if(action==='sell'){
   if(copyCondition(card,args.copy)!==3||args.confirmed!==true)throw Error('Only a ripped copy can be sold. Confirm the sale.');

@@ -110,7 +110,7 @@ body :is(#gameSound, #notificationBell, #openPlayerSettings, #openPlayerProfile,
 .kingdom-controls button[aria-pressed="true"], .room-camera button[aria-pressed="true"], #gameSound[aria-pressed="true"] { --gd-tool: var(--gd-round-cyan); }
 #gameSound[aria-pressed="false"] { --gd-tool: var(--gd-round-gray); }
 #notificationBell { --gd-tool: var(--gd-violet); }
-#openPlayerProfile { display: grid; place-items: center; width: 44px; height: 44px; }
+#openPlayerProfile { display: grid; place-items: center; }
 #openPlayerProfile .player-avatar {
  width: 76%; height: 76%; border: 0; border-radius: 50%; background: transparent; color: #fff;
 }
@@ -187,18 +187,23 @@ button:focus-visible img[src$="/close.webp"] { filter: brightness(1.22) drop-sha
 }
 
 /* The controls exported with a frame use their artwork as the entire button. */
-body :is(#gameGuide, #openPlayerSettings, .mast-tools .arena-help, .audio-channel-toggle,
+body :is(#gameGuide, #openPlayerSettings, #openFriends, .mast-tools .arena-help, .audio-channel-toggle,
  .feed-stepper [data-delta], .bookmark.set, .pvp-slot-order [data-remove], .level-claim,
  [data-daily-claim]:has(> img:only-child)),
 body :is(#kingdomRoom, .army-camera, .room-camera, .kingdom-controls) button:has(> img:is([src$="/zoom-in.webp"],[src$="/zoom-out.webp"])) {
  border: 0; border-image: none; border-radius: 0; background: transparent; box-shadow: none; padding: 0;
  display: inline-grid; place-items: center;
 }
-#gameGuide, #openPlayerSettings { inline-size: 42px; min-inline-size: 36px; block-size: 44px; flex-shrink: 0; }
+.headwrap{--account-tool-width:42px}
+#gameGuide, #openPlayerSettings, #openFriends, #openPlayerProfile {
+ inline-size:var(--account-tool-width);min-inline-size:var(--account-tool-width);block-size:44px;flex-shrink:0;
+}
 #gameGuide i, #openPlayerSettings i { display: grid; place-items: center; width: 100%; height: 100%; }
-body :is(#gameGuide, #openPlayerSettings, .arena-help, .audio-channel-toggle) img {
+body :is(#gameGuide, #openPlayerSettings, #openFriends, .arena-help, .audio-channel-toggle) img {
  width: 100%; height: 100%; max-width: 44px; max-height: 44px; object-fit: contain; display: block;
 }
+/* The Friends export includes a transparent gutter on its top and left. */
+#openFriends>img { object-view-box: inset(1.8% 0 0 3.5%); }
 body :is(.kingdom-controls, .room-camera, .army-camera) button > img:is([src$="/zoom-in.webp"],[src$="/zoom-out.webp"]) {
  width: 100%; height: 100%; max-width: 44px; max-height: 44px; object-fit: contain;
 }
@@ -219,7 +224,8 @@ body [data-afk-claim][hidden] { display: none; }
  .audio-channel-toggle:active { scale: .91; }
 }
 @media (max-width: 680px) {
- #gameGuide, #openPlayerSettings { inline-size: 34px; min-inline-size: 32px; block-size: 40px; }
+ .headwrap{--account-tool-width:34px}
+ #gameGuide, #openPlayerSettings, #openFriends, #openPlayerProfile {block-size:40px}
 }
 
 /* Both leaderboard filters use their own menu. The caret and the list share the trigger's expanded state. */

@@ -55,7 +55,7 @@ export function showBestCard(root,card,localCover){
  const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];
  root.innerHTML='<section class="profile-best-card" aria-label="Showcased card" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
   '<div class="profile-card-viewport"><div class="profile-card-figure package-float card-stock" aria-hidden="true">'+cardStockEdges+
-  '<div class="profile-card-face game-card collectible-card"'+damage.attrs+'>'+collectibleFront({...card,rank,rarity,art,odds,finishes,
+  '<div class="profile-card-face game-card collectible-card"'+damage.attrs+'>'+collectibleFront({...card,rank,rarity,art,inkCover:image,odds,finishes,
    edition:card.edition??firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+damage.art+'</div>'+
   '<div class="profile-card-back gd-card-back">'+cardBackMark(card,rarity)+'</div></div>'+
   '<div class="turn-handle" tabindex="0" role="group"></div><div class="turn-tools"><span>Drag to rotate</span>'+

@@ -10,7 +10,7 @@ import {cardStations,indexClaimLabel} from './card-stations.js';
 import {extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
 import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,upgradePercent,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
-import {collectibleFront,frameTint} from './card-frame.js';
+import {collectibleFront,frameTint,cardQuantity} from './card-frame.js';
 import {firstCardSerial} from './card-serials.js';
 import {protectedChestRarity} from './chest-motion.js';
 import {playRareReveal,prepareRareReveal,rareTiers,revealTier} from './rare-reveal.js';
@@ -593,10 +593,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const combat=statsFor(row,wallet?.training?.[id]);
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
-   (antimatter?'<span class="antimatter-label">'+ico('antimatter')+' Antimatter'+(antimatterCopies?' ×'+antimatterCopies:'')+'</span>':'')+
-   (holo?'<span class="holo-label">'+ico('holo')+' Holo'+(holoCopies?' ×'+holoCopies:'')+'</span>':'')+'</span>':'';
+   (antimatter?'<span class="antimatter-label">'+ico('antimatter')+' Antimatter'+(antimatterCopies>1?' ×'+antimatterCopies:'')+'</span>':'')+
+   (holo?'<span class="holo-label">'+ico('holo')+' Holo'+(holoCopies>1?' ×'+holoCopies:'')+'</span>':'')+'</span>':'';
   const condition=paper?.condition||0,damage=paperScars(paper);
-  const flags=(condition?'<span class="print-wear">'+conditionNames[condition]+'</span>':'')+(copies?'<span class="card-copies">×'+copies+'</span>':'')+
+  const flags=(condition?'<span class="print-wear">'+conditionNames[condition]+'</span>':'')+cardQuantity(copies,'card-copies')+
    (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
    (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">♫</span>':'');
   const adjusted=drawChance?.rollPercent??drawChance?.percent;
@@ -617,7 +617,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    damage.attrs+' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+'">'+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    collectibleFront({title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
-    rarity,...combat,edition,art:artwork,flags,finishes,odds})+damage.art+'</button>';
+    rarity,...combat,edition,art:artwork,inkCover:art,flags,finishes,odds})+damage.art+'</button>';
  }
  function inspectCard(button,row,owned){
   sound.play('inspect');

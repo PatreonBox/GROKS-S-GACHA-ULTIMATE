@@ -11,23 +11,40 @@ body dialog.card-inspector[open]{box-sizing:border-box;display:flex;flex-directi
 .loose-paper-fibre{position:absolute;z-index:4;width:4px;height:2px;background:#ecdebe;pointer-events:none;clip-path:polygon(0 80%,44% 0,100% 15%,67% 91%);animation:scatter-fibre .36s ease-out forwards}
 @keyframes scatter-fibre{to{transform:translate(var(--fly-x),var(--fly-y)) rotate(var(--spin));opacity:0}}
 .paper-stage:focus-visible{outline:3px solid #fff296;outline-offset:-5px}
-.paper-orbit{position:relative;width:73%;aspect-ratio:8/11;transform-style:preserve-3d;transition:transform .16s ease-out;pointer-events:none}
+.paper-orbit{--paper-depth:clamp(3.75px,.45vw,5.5px);--paper-half:calc(var(--paper-depth) / 2);position:relative;width:73%;aspect-ratio:8/11;transform-style:preserve-3d;transition:transform .16s ease-out;pointer-events:none}
 .handling .paper-orbit,.handling .paper-piece{transition:none}
 .paper-piece,.paper-side,.paper-shade,.paper-fibres{position:absolute;inset:0}
 .paper-piece{transform-style:preserve-3d;transform-origin:0 0;transition:transform .22s cubic-bezier(.2,.85,.34,1.15)}
 .paper-piece[hidden]{display:none}
 .paper-probe{position:absolute;width:0;height:0;pointer-events:none}
 .paper-probe.tl{left:0;top:0}.paper-probe.tr{left:100%;top:0}.paper-probe.bl{left:0;top:100%}.paper-probe.br{left:100%;top:100%}
-.paper-fibres{width:100%;height:100%;clip-path:var(--cut);transform:translateZ(1.25px);pointer-events:none}
-.paper-fibres path{fill:none;stroke:#dbc9a9;stroke-width:.65;stroke-linejoin:round}
-.paper-side{backface-visibility:hidden;border-radius:4% / 3%;overflow:hidden;display:block}
-.paper-front{transform:translateZ(1px);clip-path:var(--cut,none)}
-.paper-back{transform:rotateY(180deg) translateZ(1px);clip-path:var(--reverse,none)}
+.paper-rim{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}
+.paper-edge{
+ position:absolute;display:block;height:var(--paper-depth);transform-origin:0 0;
+ transform:translateZ(var(--paper-half)) rotateZ(var(--edge-angle)) rotateX(-90deg);
+ background:linear-gradient(#454154 0 14%,#b1a99b 17%,#e3d9c4 35%,#aea59a 58%,#d1c6b4 75%,#514959 91%);
+ filter:brightness(var(--edge-light));
+}
+.paper-edge.raw{
+ background:repeating-linear-gradient(77deg,transparent 0 1px,#76583842 1.3px 1.7px,transparent 2.3px 4px),
+ linear-gradient(#b9a188,#e7d6b8 24%,#c1ad91 59%,#dfcfb2 82%,#a48d78);
+}
+.paper-fibres{width:100%;height:100%;clip-path:var(--cut);pointer-events:none}
+.face-fibres{transform:translateZ(calc(var(--paper-half) + .2px))}
+.back-fibres{transform:translateZ(calc(-1 * var(--paper-half) - .2px))}
+.paper-fibres path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.pulp-shadow{stroke:#715f55;stroke-width:1.02;opacity:.7}
+.pulp-edge{stroke:#d3bea0;stroke-width:.55}
+.pulp-fuzz{stroke:#f5e6ca;stroke-width:.78;stroke-dasharray:.17 1.4 .55 2.3;opacity:.85}
+.paper-side{pointer-events:none;backface-visibility:hidden;border-radius:3.8% / 2.76%;overflow:hidden;display:block}
+.paper-front{transform:translateZ(var(--paper-half))}
+.paper-back{transform:rotateY(180deg) translateZ(var(--paper-half))}
 .paper-side .inspected-print,.paper-side .inspected-back{box-sizing:border-box;position:absolute;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none}
-.paper-side .inspected-print{pointer-events:none;text-align:left;aspect-ratio:auto;container-type:inline-size}
+/* Clip the ink inside the 3D plane so two scraps cannot occlude each other with their transparent bounds. */
+.paper-side .inspected-print{clip-path:var(--cut,none);pointer-events:auto;text-align:left;aspect-ratio:auto;container-type:inline-size}
 .paper-side .unit-cover{width:100%;height:100%;inset:0;position:absolute;object-fit:cover}
-.paper-back .inspected-back{border-radius:inherit}
-.paper-shade{background:linear-gradient(var(--sweep,130deg),transparent 3%,var(--light,#fff) 95%);opacity:var(--crease,0);clip-path:var(--cut);transform:translateZ(1.12px);pointer-events:none}
+.paper-back .inspected-back{clip-path:var(--reverse,none);border-radius:inherit;pointer-events:auto}
+.paper-shade{background:linear-gradient(var(--sweep,130deg),transparent 3%,var(--light,#fff) 95%);opacity:var(--crease,0);clip-path:var(--cut);transform:translateZ(calc(var(--paper-half) + .1px));pointer-events:none}
 .inspect-tools,.inspect-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .inspect-tools{justify-content:center;margin-top:7px}
 .card-inspector .outline,.card-inspector .primary{min-height:32px;padding:5px 9px;font-size:clamp(12px,1.2vw,15px)}

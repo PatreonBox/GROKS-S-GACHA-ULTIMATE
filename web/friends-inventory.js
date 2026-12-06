@@ -1,5 +1,5 @@
 import {statsFor} from './battle-engine.js';
-import {playableCard} from './card-frame.js';
+import {playableCard,cardQuantity} from './card-frame.js';
 import {editionOf,finishOf,leadCopy} from './card-copies.js';
 import {impossibleCover} from './impossible-cards.js';
 import {button,note} from './friends-views.js';
@@ -11,7 +11,7 @@ export function socialInventory({cards,page,total,hasMore}){
   '<span>Page '+(page+1)+'</span>'+button('inventory-page','Next','right','data-by="1" '+(hasMore?'':'disabled'))+'</div>':'';
  return '<p class="social-inventory-count">'+Number(total).toLocaleString()+' unique cards</p><div class="social-inventory">'+cards.map(card=>{
   const key=leadCopy(card);
-  const flags='<span class="card-action-tag">×'+Number(card.copies).toLocaleString()+'</span>';
+  const flags=cardQuantity(card.copies);
   const finishes=[card.holoCopies&&card.holoCopies+' Holo',card.antimatterCopies&&card.antimatterCopies+' Antimatter'].filter(Boolean);
   return '<article>'+playableCard({...card,edition:editionOf(key),finish:finishOf(key),paper:card.prints?.[key]},cover,{stats:statsFor(card.row,card.training),flags})+
    (finishes.length?'<small>'+finishes.join(' · ')+'</small>':'')+'</article>';

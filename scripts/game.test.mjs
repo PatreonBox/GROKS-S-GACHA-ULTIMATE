@@ -4931,3 +4931,41 @@ test('friends can accept, play and finish card duels without changing either pla
  assert.equal((await arena(a)).match.reason,'Inactivity timeout');
  assert.deepEqual((await arena(a)).stats,beforeA);assert.deepEqual((await arena(b)).stats,beforeB);
 });
+
+
+test('a tear follows its grip and grain, keeps both halves of the stock, and misses empty space',async()=>{
+ const {fragments,tearPieces,area,insidePoint,contains,perimeterEdges,foldedSurfaces,tearLines}=await import('../web/paper-geometry.js');
+ const {handlePaperGesture,tearThreshold,flexStrength}=await import('../web/card-copies.js');
+ const sheet=fragments({}),grip={x:40,y:88,angle:-31};
+ const pieces=tearPieces(sheet,grip,1);
+ assert.equal(pieces.length,2);
+ assert.ok(Math.abs(area(sheet[0].poly)-pieces.reduce((sum,p)=>sum+area(p.poly),0))<4);
+ const canonical=e=>[e.a.join(','),e.b.join(',')].sort().join('/');
+ const seams=pieces.map(({poly})=>perimeterEdges(poly,poly).filter(e=>e.torn));
+ assert.ok(seams[0].length>12);
+ assert.deepEqual(seams[0].map(canonical).sort(),seams[1].map(canonical).sort());
+ assert.ok(seams[0].some(e=>e.a[0]===grip.x&&e.a[1]===grip.y));
+ assert.notDeepEqual(tearPieces(sheet,{...grip,curve:16},1),pieces);
+ assert.equal(tearPieces(pieces,{x:0,y:0,angle:25},3),pieces);
+ const cuts=tearLines(pieces.map(p=>p.poly));assert.ok(cuts.length&&cuts.every(line=>line.length>1));
+ const faces=foldedSurfaces(sheet[0],[{x:14,y:75,angle:82,side:1,inset:14,depth:40},
+  {x:42,y:30,angle:-12,side:1,inset:10,depth:-33}]);
+ assert.ok(faces.length>=4);
+ const vertices=new Map();
+ for(const {poly,map} of faces)for(const [x,y] of poly){
+  const pos=[0,1,2].map(i=>x*map[i]+y*map[3+i]+map[6+i]),key=[x,y].join(',');
+  if(vertices.has(key))assert.ok(pos.every((v,i)=>Math.abs(v-vertices.get(key)[i])<.12),'Folded facets must meet on their shared hinge');
+  vertices.set(key,pos);
+ }
+ const held=insidePoint(pieces[1].poly);
+ assert.ok(contains(pieces[1].poly,held.x,held.y));
+ assert.ok(tearPieces(pieces,{...held,angle:-17},2).includes(pieces[0]));
+ const row=[1,'Card','Author',0,0,0,'Easy'],card={id:1,row,copies:2,antimatterCopies:1,prints:{'standard:u1':{tension:140}}};
+ const wallet={},key='standard:u1',args={...grip,force:55,depth:1,confirmed:true};
+ for(let i=0;i<12;i++)assert.equal(handlePaperGesture('break',card,wallet,key,args),null);
+ assert.deepEqual(card.prints[key],{tension:140});
+ const base=tearThreshold(flexStrength(card,wallet,key)),foil=tearThreshold(flexStrength(card,wallet,'antimatter:u1'));
+ assert.ok(base<foil);
+ assert.equal(handlePaperGesture('break',card,wallet,'antimatter:u1',{...args,force:base}),null);
+ assert.equal(handlePaperGesture('break',card,wallet,key,{...args,force:base}).condition,3);
+});

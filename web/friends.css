@@ -1,5 +1,4 @@
-.friends-launch{position:relative;display:grid;place-items:center;width:40px;height:42px;padding:0;border:0;background:none;cursor:pointer;flex:none}
-.friends-launch>img{width:36px;height:36px;object-fit:contain}
+.friends-launch{position:relative;cursor:pointer}
 .social-count{min-width:1.25em;line-height:1.22;padding:1px 4px;border:1px solid #ffe091;border-radius:7px;background:#a92329;color:#fff4c4;font:700 12px/1.2 var(--game-font);text-align:center}
 .friends-launch>.social-count{position:absolute;bottom:-1px;right:-3px}
 .friends-launch>.social-count[hidden]{display:none}
@@ -82,7 +81,6 @@ body .social-settings-link{margin-top:10px}
 .social-inventory .level-card{width:100%;max-width:none}
 .social-inventory article>small{display:block;color:#ffe1ab}
 .social-paging{margin-top:12px;justify-content:center}
-@media(max-width:680px){.friends-launch{width:31px;height:36px}.friends-launch>img{width:28px;height:28px}}
 @media(max-width:480px){
  body dialog.friends-dialog{width:calc(100vw - 8px);height:calc(100dvh - 10px);max-height:calc(100dvh - 6px)}
  .friends-tabs{padding:6px;gap:3px}
