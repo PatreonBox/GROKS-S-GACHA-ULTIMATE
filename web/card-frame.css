@@ -293,6 +293,7 @@ img.game-card-stat-icon.sword {
 
 /* A single rounded surface carries the back print out to the same rim as the face. */
 .card-stock>.gd-card-back{border:0}
+.gd-card-back:has(~ .game-card){border-radius:var(--game-card-corner)}
 .gd-card-back>.gd-card-back-mark{
  overflow:visible;border-radius:0;background:var(--finish-edge,var(--printed-edge));
 }

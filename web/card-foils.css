@@ -25,12 +25,14 @@
 @media(forced-colors:active){.card-print-surface{display:none}}
 
 :is(.holo-card,[data-finish="holo"]),
+.gd-card-back:has(~ .holo-card),
 .card-stock:has(> :is(.chest-card-front,.rare-front) > .holo-card){
  --finish-edge:linear-gradient(123deg,#ff90c9,#ffd585 19%,#b2f38c 34%,#81f7e8 48%,#90b8ff 64%,#d5a4ff 80%,#ff94cc);
  --finish-body:linear-gradient(150deg,#483451,#242739 49%,#172e3a 76%,#3c2d50);
  --finish-shadow:0 0 14px #a8c6ff40,inset 0 0 16px #aaaaff25;
 }
 :is(.antimatter-card,[data-finish="antimatter"]),
+.gd-card-back:has(~ .antimatter-card),
 .card-stock:has(> :is(.chest-card-front,.rare-front) > .antimatter-card){
  --finish-edge:conic-gradient(from 208deg,#361b64,#8b6bfb,#daf3ff,#1d1c47,#302050,#eeadff,#5ca4e8,#361b64);
  --finish-body:radial-gradient(ellipse at 67% -3%,#372450,#151329 48%,#070910 77%,#100c25);
