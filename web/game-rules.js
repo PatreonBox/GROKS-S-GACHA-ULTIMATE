@@ -1,12 +1,13 @@
+import {squadFinishes,squadPrint} from './squad-print.js';
 import {deployedCopyPrint} from './card-serials.js';
-import {cardCategories,difficulties,packs,rollPacks,upgrades,quoteUpgrade,randomBelow,
+import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
 import {createMergePlanner,extremeTable,gemTenths,levelRewardTenths} from './card-economy.js';
 import {starterCube,cubeCatalogVersion,claimCube,ownsCube,saveCubeColors} from './cube-catalog.js';
 import {settleMine,creditMineTaps,mineTapBatch,buyMineMachine,buyMineSkill,mineMachines} from './mine-economy.js';
 import {changeCoins,coinEconomyVersion,startingCoins} from './coin-economy.js';
 import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining} from './battle-engine.js';
-import {campaignKeyReward,stageFor,stageUnlocked,configureCampaignBattle} from './campaign.js';
+import {campaignKeyReward,stageFor,stageForBattle,stageUnlocked,configureCampaignBattle} from './campaign.js';
 import {trainingCapacity,drillTypes,validTechnique} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findRemix,remixKeyReward} from './remixes.js';
@@ -22,6 +23,7 @@ import {featureLevel,features,packLevels,towerPlayerLevel} from './level-access.
 import {buildCampfire,buildForge,buildGemMine,buildHouse,buildSpikeShooter,clearKingdomTree,collectForge,collectGemMine,expandLand,placeKingdomBuilding,settleKingdomConstruction,skipBuilding,upgradeCampfire,skipTower,storeKingdomBuilding,towerExperience,towerPlan,updateKingdomTrail,upgradeForge,upgradeHouse,upgradeSpikeShooter,upgradeTower} from './kingdom-rules.js';
 import {computerHouses,computerResident,stopHouseSession,enterHouse,repairHouseComputer,placeHouseComputer,assignHouseResident,playHouseComputer,upgradeHouseComputer,collectHouseStars} from './kingdom-computer.js';
 import {validTradeMinimum} from './trade-rules.js';
+import {earnedProfileBadges,cardShowcaseLimit,badgeShowcaseLimit,saveShowcaseIds} from './profile-showcase-rules.js';
 import {achievementBoost} from './achievement-boosts.js';
 import {bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTest,rollDemonBanner} from './demon-banner.js';
 import {buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
@@ -29,7 +31,7 @@ import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from '.
 import {validRevealMinimum} from './rare-reveal-tiers.js';
 
 export function newWallet() {
- return {coins:startingCoins,coinEconomyVersion,gems:10,luck:0,bonus:0,pending:null,playerXp:0,cubeCatalogVersion,equippedCube:starterCube.id};
+ return {coins:startingCoins,coinEconomyVersion,upgradeVersion,gems:10,luck:0,bonus:0,pending:null,playerXp:0,cubeCatalogVersion,equippedCube:starterCube.id};
 }
 const levelId = value => Number.isSafeInteger(value)&&value>0;
 const key = value => typeof value==='string'&&value.length>0&&value.length<=80;
@@ -66,12 +68,11 @@ function indexRewardAmounts(rows,tier,wanted,amounts=new Map()){
  }
  return amounts;
 }
-function ownedRows(records,ids) {
- requireRule(Array.isArray(ids)&&ids.length===4&&new Set(ids).size===4&&ids.every(levelId),'Equip four different level cards.');
- const owned=new Map(records.filter(c=>c.copies>0).map(c=>[c.id,c.row]));
- const rows=ids.map(id=>owned.get(id));
- requireRule(rows.every(Boolean),'Choose cards from your collection.');
- return rows;
+function ownedSquad(records,ids) {
+ requireRule(Array.isArray(ids)&&within(ids.length,1,4)&&new Set(ids).size===ids.length&&ids.every(levelId),'Equip one to four different level cards.');
+ const owned=new Map(records.filter(c=>c.copies>0).map(c=>[c.id,c]));
+ requireRule(ids.every(id=>owned.has(id)),'Choose cards from your collection.');
+ return owned;
 }
 function readySquad(wallet,ids,now) {
  requireRule(!wallet.armyRun,'Retreat or finish your active Army battle first.');
@@ -158,7 +159,7 @@ async function arenaSetup({tier,remixId,campaign},getPool) {
  requireRule(remixId==null||remix&&remix.tier===tier&&!campaign,'Choose a valid remix arena.');
  const byId=new Map((await getPool(difficulties[campaign?stageFor(tier).tier:tier])).map(row=>[row[0],row]));
  if(campaign) return {enemies:stageFor(tier).team.map(id=>byId.get(id)),remix};
- const boss=remix&&byId.get(remix.id);
+ const boss=remix&&byId.get(remix.levelId??remix.id);
  requireRule(!remix||boss,'The featured level could not load.');
  if(boss)byId.delete(boss[0]);
  const draft=[...byId.values()],count=boss?3:4;
@@ -268,8 +269,16 @@ const rules={
   awardPlayerXp(w,towerExperience(tower.level));
   return {tower};
  }},
+ 'profile.cards':{cards:true,run:({w,records,args})=>{
+  const owned=new Set(records.filter(card=>card.copies>0).map(card=>card.id));
+  saveShowcaseIds(w,'showcaseCards',args.ids,owned,cardShowcaseLimit);
+ }},
+ 'profile.badges':{run:({w,args})=>{
+  const earned=new Set(earnedProfileBadges(w).map(badge=>badge.id));
+  saveShowcaseIds(w,'showcaseBadges',args.ids,earned,badgeShowcaseLimit);
+ }},
  'profile.privacy':{run:({w,args})=>{
-  const setting={hidden:'profileHidden',shareKingdom:'shareKingdom',shareBestCard:'shareBestCard'};
+  const setting={hidden:'profileHidden',shareKingdom:'shareKingdom',shareBestCard:'shareBestCard',shareBadges:'shareBadges'};
   const entries=Object.entries(args);
   requireRule(entries.length&&entries.every(([key,value])=>Object.hasOwn(setting,key)&&typeof value==='boolean'),'Choose a profile visibility setting.');
   for(const [key,value] of entries)w[setting[key]]=value;
@@ -361,16 +370,26 @@ const rules={
    awardPlayerXp(w,w.lastMerge.count*3);
    return {preview,groups};
  }},
- 'arena.squad':{cards:true,run:({w,records,args:{ids},now})=>{ownedRows(records,ids);readySquad(w,ids,now);w.squad=[...ids];}},
+ 'arena.squad':{cards:true,run:({w,records,args:{ids,finishes},now})=>{
+  const owned=ownedSquad(records,ids);
+  readySquad(w,ids,now);
+  w.squadFinishes=squadFinishes(owned,ids,finishes);
+  w.squad=[...ids];
+ }},
  'arena.begin':{cards:true,prepare:arenaSetup,run:({w,records,args:{ids,tier,campaign},prepared:{enemies,remix},now})=>{
   if(remix)requireLevel(w,featureLevel('arcade'),features.arcade.name);
   else if(!campaign)requireLevel(w,featureLevel('arena'),features.arena.name);
-  const allies=ownedRows(records,ids);
+  const owned=ownedSquad(records,ids);
+  const allies=ids.map(id=>owned.get(id).row);
   readySquad(w,ids,now);
   requireRule(!campaign||stageUnlocked(w,tier),'Clear the previous campaign stage first.');
   requireRule(enemies.length===4&&enemies.every(Boolean),'The opposing squad could not load.');
   w.squad=[...ids];
   w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,w.training||{});
+  w.squadFinishes=Object.fromEntries(w.battle.allies.map(unit=>{
+   Object.assign(unit,squadPrint(owned.get(unit.id),w.squadFinishes?.[unit.id]));
+   return [unit.id,unit.finish];
+  }));
   const hpBoost=achievementBoost(w,'battle');
   for(const ally of w.battle.allies)ally.hp=ally.maxHp+=Math.floor(ally.maxHp*hpBoost/100);
   if(campaign)configureCampaignBattle(w.battle,tier);
@@ -385,7 +404,7 @@ const rules={
   const previousXp=arenaPlayerXp(w.battle);
   const battle=playTurn(w,id,seq,move,target,now,randomUnit,actor);
   if(battle.campaignReceipt?.first){
-   const keys=rewardDemonKeys(w,campaignKeyReward(stageFor(battle.campaign)));
+   const keys=rewardDemonKeys(w,campaignKeyReward(stageForBattle(battle)));
    battle.campaignReceipt.demonKeys=keys;
    w.campaign[battle.campaign].demonKeys=keys;
   }
@@ -427,7 +446,7 @@ const rules={
   awardPlayerXp(w,playerXpEarned);
   return {...result,playerXpEarned};
  }},
- 'remix.begin':{run:({w,args:{id,mode:requestedMode},now})=>{
+ 'remix.begin':{run:({w,args:{id,mode:requestedMode,version:clientVersion},now})=>{
   const remix=levelId(id)&&findRemix(id);
   const video=id===tidalVideoId?tidalAttemptVersions.get(requestedMode):null;
   const mode=video?'normal':requestedMode??'normal';
@@ -435,7 +454,8 @@ const rules={
   requireRule(id!==tidalVideoId||!['video','video-sync','video-orbs','video-overlay','video-rhythm'].includes(requestedMode),'Refresh the page to play the updated Tidal Wave.');
   requireRule(video||requestedMode===undefined||requestedMode==='normal'||requestedMode==='endless','Choose Normal or Endless mode.');
   const token=crypto.randomUUID();
-  const version=requestedMode===undefined?1:remixPhysicsVersion;
+  requireRule(clientVersion==null||clientVersion===remixPhysicsVersion,'Refresh the page to play the updated course.');
+  const version=requestedMode===undefined?1:clientVersion??6;
   const liveKeys=id===86084399&&mode==='normal'&&version>=4;
   w.remixRun={id,token,start:now,mode,version,keyVersion:id===86084399?(liveKeys?3:2):0};
   if(video)w.remixRun.video=video;

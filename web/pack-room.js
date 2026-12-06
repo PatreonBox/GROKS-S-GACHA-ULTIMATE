@@ -5,7 +5,7 @@ import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimLabel} from './card-stations.js';
 import {extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
-import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,packRerollChance,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
+import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,upgradePercent,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
 import {collectibleFront,frameTint} from './card-frame.js';
 import {firstCardSerial} from './card-serials.js';
@@ -40,7 +40,7 @@ import {markGuide,newAreas,seenGuide} from './guide-progress.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
 import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
-import {bannerLuckBonus,demonBanners} from './demon-banner.js';
+import {demonBanners} from './demon-banner.js';
 import {packAvailability,packStockLimit} from './pack-stock.js';
 import {roundCoins} from './coin-economy.js';
 import {cardRarities,cardRarity,rarityBadge} from './card-rarity.js';
@@ -434,7 +434,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const group=(label,rows)=>'<table class="pack-rate-table"><thead><tr><th>'+gdText(label)+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
   table.innerHTML=group('Star levels',odds.slice(0,6))+group('Demons',odds.slice(6));
   byId('packPeak').innerHTML='<span>Most likely</span> '+faceIcon(peak.category)+peak.category+' <b>'+formatDrawOdds(peak.percent)+'</b>';
-  setText('luckStatus',luck?formatDrawOdds(packRerollChance(luck)*100)+' Luck reroll':'No Luck reroll');
+  setText('luckStatus',luck?pct(upgradePercent('luck',luck))+' Luck reroll':'No Luck reroll');
   const dest=byId('rankOdds');
   dest.closest('details').hidden=odds[10].weight===0;
   if(!odds[10].weight)return;
@@ -452,13 +452,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  function renderUpgrades(restore){
   const body=byId('arcBody');if(!body)return;
   if(!wallet){body.innerHTML=loadingMarkup('Loading upgrades…');return}
-  const effects={luck:n=>bannerLuckBonus(n)*100,bonus:bonusChance};
-  const details={luck:'Find rarer cards in Coin Packs and Demon Banners.',bonus:'Packs and banner draws can give you an extra card.'};
+  const details={luck:'Raises Coin Pack reroll chance and the luck bonus on Demon Banners.',bonus:'Adds a chance for one extra card to each pack or banner draw.'};
   const tiles=Object.entries(upgrades).map(([key,item])=>{
-   const level=wallet[key]||0,maxed=level>=item.max,effect=effects[key];
-   const override=key==='luck'&&level>item.max;
-   const effectLabel=n=>key==='bonus'&&n>0?formatDrawOdds(effect(n)):pct(effect(n));
-   const progress=Math.min(level,item.max),icon=key==='luck'?'gacha-luck':'extra-card';
+   const level=Math.min(wallet[key]||0,item.max),maxed=level===item.max;
+   const effectLabel=n=>pct(upgradePercent(key,n));
+   const icon=key==='luck'?'gacha-luck':'extra-card';
    const buttons=[[1,'Upgrade'],[10,'×10'],['max','Max']].map(([mode,label])=>{
     const {count,cost,affordable}=quoteUpgrade(key,level,wallet.gems,mode);
     const title=(mode===1?label:'Upgrade '+label)+' · '+item.name+(count?' · '+count+' '+(count===1?'level':'levels')+' for '+number(cost)+' gems':' · '+(maxed?'Max level':'Not enough gems'));
@@ -466,14 +464,14 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      '" aria-label="'+title+'" title="'+title+'" '+(!affordable||upgrading?'disabled':'')+'>'+gdText(label)+
      (count?'<span class="upgrade-price">'+gem+gdText(number(cost),'gold')+'</span>':'')+'</button>';
    }).join('');
-   const next=maxed?(override?'Banner cap':'Max level'):effectLabel(level+1);
+   const next=maxed?'Max level':effectLabel(level+1);
    return '<article class="upgrade-card upgrade-'+key+' gd-reward-box" aria-labelledby="upgrade-'+key+'-title"><div class="upgrade-title">'+
     '<img src="/reward-media/'+icon+'.webp" alt=""><div><h3 id="upgrade-'+key+'-title" tabindex="-1">'+gdText(item.name)+'</h3><small>'+
-    gdText(override?'Admin luck override':'Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+details[key]+'</p>'+
+    gdText('Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+details[key]+' '+pct(upgradePercent(key,1))+' per level, up to '+effectLabel(item.max)+'. '+exactAmount(item.max*item.price)+' gems from Level 0.</p>'+
     '<div class="up-effect"><div><small>'+gdText(key==='luck'?'Luck bonus':'Extra card odds')+'</small><strong>'+gdText(effectLabel(level),'gold')+'</strong></div>'+
-    '<div><small>'+gdText(override?'Coin pack reroll':maxed?'Status':'Next level')+'</small><strong>'+gdText(override?formatDrawOdds(packRerollChance(level)*100):next)+'</strong></div></div>'+
-    '<div class="xp-track upgrade-meter" role="progressbar" aria-label="'+item.name+' level" aria-valuenow="'+progress+'" aria-valuemin="0" aria-valuemax="'+item.max+
-    '" style="--xp-fill:'+100*progress/item.max+'%"><i></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
+    '<div><small>'+gdText(maxed?'Status':'Next level')+'</small><strong>'+gdText(next)+'</strong></div></div>'+
+    '<div class="xp-track upgrade-meter" role="progressbar" aria-label="'+item.name+' level" aria-valuenow="'+level+'" aria-valuemin="0" aria-valuemax="'+item.max+
+    '" style="--xp-fill:'+100*level/item.max+'%"><i></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
   }).join('');
   body.innerHTML='<section class="upgrade-panel" aria-labelledby="gem-upgrades-title" aria-busy="'+upgrading+'"><div class="upgrade-heading"><h2 id="gem-upgrades-title">'+
    gdText('Gem upgrades')+'</h2><strong class="gem-balance">'+gem+gdText(number(wallet.gems)+' gems','gold')+'</strong></div>'+

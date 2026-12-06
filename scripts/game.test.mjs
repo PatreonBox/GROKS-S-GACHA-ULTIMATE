@@ -6,7 +6,7 @@ import {sectionGuideId,sectionGuides} from '../web/section-guides.js';
 import {Group} from 'three';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
-import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,rollPacks,packOddsVersion} from '../web/pack-engine.js';
+import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,upgradePercent,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {allFeedLines,feedingOptions,feedPlanKey,feedQuote,feedValue,planFeeding,topFeedKey} from '../web/card-feeding.js';
 import {xpAt,addCardXP,cardGrowth,cardLevelCap} from '../web/card-growth.js';
 import {armyFrame,armyStats,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
@@ -30,7 +30,7 @@ import {findRemix,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
-import {campaignStages,campaignBounty,campaignKeyReward,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
+import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
 import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineNextMachine,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
@@ -1918,30 +1918,48 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
   ['levelSingle','levelMulti','levelMilestone','levelMilestone','levelMilestone']);
 });
 
-test('gacha upgrades charge their quoted prices for bulk and max purchases',async()=>{
+test('gacha upgrades charge a fixed price for every quarter point and stop at their caps',async()=>{
  const f=fixture(),player=await f.open();
- f.store(player.id,w=>{w.playerXp=playerXpAt(10);w.gems=120;});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(10);w.gems=50000;});
  const buy=(key,expectedLevel,mode)=>f.command(player,'upgrade.buy',{key,expectedLevel,mode});
- for(const [key,balance,cost] of [['luck',120,52],['bonus',68,68]]){
-  assert.deepEqual(quoteUpgrade(key,0,balance,10),{count:10,cost,affordable:true});
-  const response=await buy(key,0,10);
-  assert.equal(response.status,200);
-  const {wallet}=await response.json();
-  assert.equal(wallet[key],10);
-  assert.equal(wallet.gems,balance-cost);
+ let balance=50000;
+ for(const [key,cap,price,total,maximum] of [['luck',400,75,30000,100],['bonus',320,62.5,20000,80]]){
+  assert.deepEqual(quoteUpgrade(key,0,balance,'max'),{count:cap,cost:total,affordable:true});
+  for(let level=0;level<=cap;level++)assert.equal(upgradePercent(key,level),level*.25);
+  assert.equal(upgradePercent(key,cap+1),maximum);
+  assert.deepEqual(quoteUpgrade(key,0,price-.1,'max'),{count:0,cost:0,affordable:false});
+  assert.equal(quoteUpgrade(key,0,2*price-.1,'max').count,1);
+  for(const [level,mode,count] of [[0,1,1],[1,10,10],[11,'max',cap-11]]){
+   const response=await buy(key,level,mode);
+   assert.equal(response.status,200);
+   const {wallet}=await response.json();
+   balance-=count*price;
+   assert.equal(wallet[key],level+count);
+   assert.equal(wallet.gems,balance);
+   assert.equal((await buy(key,level,mode)).status,400);
+  }
+  assert.equal((await buy(key,cap,1)).status,400);
  }
- f.store(player.id,w=>{w.bonus=88;w.gems=148;});
- assert.deepEqual(quoteUpgrade('bonus',88,147.9,'max'),{count:1,cost:73.6,affordable:true});
- assert.deepEqual(quoteUpgrade('bonus',88,148,'max'),{count:2,cost:148,affordable:true});
- const response=await buy('bonus',88,'max');
- assert.equal(response.status,200);
- const {wallet}=await response.json();
- assert.equal(wallet.bonus,90);
- assert.equal(wallet.gems,0);
- assert.equal(wallet.luck,10);
- assert.equal((await buy('bonus',90,1)).status,400);
- const legacy=normalizeWallet({coinEconomyVersion,bonus:96,gems:7});
- assert.deepEqual([legacy.bonus,legacy.gems],[90,296.5]);
+ assert.equal(balance,0);
+ const legacy=normalizeWallet({coinEconomyVersion,luck:500,bonus:96,gems:7});
+ assert.deepEqual([legacy.luck,legacy.bonus,legacy.gems],[400,320,47104.5]);
+ assert.deepEqual(normalizeWallet({...legacy}),legacy);
+ assert.equal(upgradePercent('bonus',normalizeWallet({bonus:1}).bonus),5);
+ assert.equal(upgradePercent('bonus',normalizeWallet({bonus:45}).bonus),45.5);
+});
+
+test('bonus-card roll boundaries match the upgrade on packs and Demon Banners',async()=>{
+ const pools=await Promise.all(difficulties.map(pool)),catalogue=await demonCatalogue(pool);
+ const wallet={playerXp:0,luck:0};
+ for(const [level,threshold] of [[0,0],[1,25],[100,2500],[320,8000],[321,8000]]){
+  wallet.bonus=level;
+  for(const ticket of [Math.max(0,threshold-1),threshold]){
+   const roll=limit=>limit===10000?ticket:0;
+   const bonus=Number(ticket<threshold);
+   assert.equal(rollPacks(packs[0],1,wallet,pools,roll).sizes[0],4+bonus);
+   assert.equal(rollDemonBanner('standard',1,wallet,{catalogue},roll).sizes[0],5+bonus);
+  }
+ }
 });
 
 test('sign-in claims a verified guest save and preserves its cards',async()=>{
@@ -2446,17 +2464,17 @@ test('Army orbit supports a complete turn and morale changes stay out of legacy 
 
 test('the renamed campaign stages use four opponents from their own difficulty',async()=>{
  const names=['RETRY','Fire in the Hole','Area confirmed','Rock on the Ground','Insane Classics',
-  'REVIVE MOON','C','eight circles','Water Bound','Tie in a chess'];
+  'REVIVE MOON','C','eight circles','Water Bound','LIMBO'];
  for(let i=0;i<names.length;i++){
   const stage=stageFor(i+1),ids=new Set((await pool(difficulties[i+1])).map(row=>row[0]));
   assert.equal(stage.name,names[i]);
   assert.equal(new Set(stage.team).size,4);
   for(const id of stage.team)assert.ok(ids.has(id),stage.name+' · '+id);
  }
- assert.equal(campaignStages.length,30);
+ assert.equal(campaignStages.length,36);
  const finale=stageFor(30);
- assert.deepEqual([finale.number,finale.name,finale.variant,finale.captain,finale.team.at(-1)],[30,'Tacos','Hard','GRIEF',149992717]);
- assert.equal(new Set(campaignStages.map(s=>s.team.at(-1))).size,30);
+ assert.deepEqual([finale.number,finale.part,finale.captain,finale.team.at(-1)],[36,9,'GRIEF',149992717]);
+ assert.equal(new Set(campaignStages.map(s=>s.team.at(-1))).size,36);
  const fresh={campaign:{}},legacy={campaign:{1:{tempo:true,squad:false}}};
  assert.equal(stageUnlocked(legacy,2),false);
  assert.equal(stageUnlocked(legacy,11),true);
@@ -2471,6 +2489,91 @@ test('the renamed campaign stages use four opponents from their own difficulty',
   fresh.campaign[stage.id]={firstVersion:3,tempo:true,squad:true};
  }
  for(const [,id,name] of classicCampaignMoves)assert.equal(skillsFor({id,name}).signatureName,name);
+});
+
+test('nine Extreme campaign encounters ascend in rank and combat strength and credit tenfold stage rewards',async()=>{
+ const stages=campaignStages.filter(stage=>stage.tier===10);
+ const rows=await pool('Extreme Demon'),byId=new Map(rows.map(row=>[row[0],row]));
+ const legacy={campaign:Object.fromEntries(Array.from({length:30},(_,index)=>[index+1,{firstVersion:5,tempo:true,squad:true}]))};
+ const wallet={coins:0,campaign:{29:{}}};
+ assert.equal(stages.length,9);
+ let previousHP=0,previousAttack=0,previousPaid=0,previousEasiest=Infinity;
+ for(const [i,stage] of stages.entries()){
+  assert.equal(stage.part,i+1);
+  assert.equal(stageUnlocked(legacy,stage.id),true);
+  assert.equal(stageUnlocked(wallet,stage.id),true);
+  if(i<5)assert.equal(stageUnlocked(wallet,stages[i+1].id),false);
+  const enemies=stage.team.map(id=>byId.get(id));
+  const ranks=enemies.map(row=>row[10]);
+  assert.ok(ranks.every(rank=>rank<=stage.range[0]&&rank>=stage.range[1]));
+  assert.ok(Math.max(...ranks)<previousEasiest);
+  previousEasiest=Math.min(...ranks);
+  const battle=makeBattle(rows.slice(0,4),enemies,10,()=>0);
+  configureCampaignBattle(battle,stage.id);
+  const hp=battle.enemies.reduce((sum,u)=>sum+u.hp,0),attack=battle.enemies.reduce((sum,u)=>sum+u.attack,0);
+  assert.ok(hp>previousHP&&attack>previousAttack);
+  if(i)assert.ok(hp<previousHP*2);
+  previousHP=hp;previousAttack=attack;
+  legacy.campaign[stage.id]??={firstVersion:6};
+  function victory(){
+   const start=wallet.coins,done=structuredClone(battle);
+   for(const enemy of done.enemies)enemy.hp=0;
+   settleCampaignClear(wallet,done,4);
+   assert.equal(wallet.coins-start,done.earned);
+   return done;
+  }
+  const first=victory();
+  assert.equal(first.campaignReceipt.clearPrize,5_000_000*10**i);
+  assert.equal(first.campaignReceipt.masteryPrize,1_000_000*10**i);
+  assert.equal(campaignFirstCoins(stage),first.campaignReceipt.clearPrize);
+  assert.equal(campaignMasterCoins(stage,true),first.campaignReceipt.masteryPrize);
+  if(previousPaid)assert.equal(first.earned,previousPaid*10);
+  previousPaid=first.earned;
+  const replay=victory();
+  assert.equal(replay.campaignReceipt.clearPrize,0);
+  assert.equal(replay.campaignReceipt.masteryPrize,0);
+  assert.equal(replay.earned,104_000*10**i);
+  assert.ok(Number.isSafeInteger(wallet.coins));
+ }
+ assert.equal(Object.keys(legacy.campaign).length,36);
+});
+
+test('Extreme campaign start, settlement and replay use the new lineups and first-clear key schedule',async()=>{
+ const f=fixture(),player=await f.open(),rows=(await pool('Extreme Demon')).slice(0,4);
+ f.addCards(player.id,rows);
+ f.store(player.id,w=>{w.campaign={29:{firstVersion:5}}});
+ const ids=rows.map(row=>row[0]);
+ const begin=(tier,squad=ids)=>f.command(player,'arena.begin',{ids:squad,tier,remixId:null,campaign:true});
+ async function win(stage,squad=ids){
+  const start=await begin(stage.id,squad);
+  assert.equal(start.status,200);
+  let {battle}=(await start.json()).wallet;
+  assert.deepEqual(battle.enemies.map(unit=>unit.id),stage.team);
+  for(let i=0;i<24&&battle.status==='active';i++){
+   const response=await f.command(player,'arena.move',{id:battle.id,seq:battle.seq,move:'strike',actor:battle.turn,target:battle.enemies.findIndex(unit=>unit.hp>0)});
+   assert.equal(response.status,200);
+   battle=(await response.json()).wallet.battle;
+  }
+  assert.equal(battle.status,'won');
+  return battle;
+ }
+ assert.equal((await begin(32)).status,400);
+ const first=(await win(stageFor(31),ids.slice(0,1))).campaignReceipt;
+ assert.equal(first.survivors,1);
+ assert.equal(first.medals,3);
+ assert.equal(first.clearPrize,5_000_000);
+ assert.equal(first.demonKeys,1);
+ f.store(player.id,w=>{w.campaign[20]={firstVersion:5,clearPrize:13_000_000_000}});
+ const before=(await f.wallet(player)).coins;
+ const finale=await win(stageFor(30));
+ assert.equal(finale.campaignReceipt.clearPrize,500_000_000_000_000);
+ assert.equal(finale.campaignReceipt.demonKeys,100_000_000);
+ assert.equal(finale.earned,756_000_000_000_000);
+ assert.equal((await f.wallet(player)).coins,before+finale.earned);
+ const replay=(await win(stageFor(30))).campaignReceipt;
+ assert.equal(replay.clearPrize,0);
+ assert.equal(replay.demonKeys,undefined);
+ assert.equal((await f.wallet(player)).campaign[20].clearPrize,13_000_000_000);
 });
 
 test('an old Insane clear cannot skip the rest of the chapter',async()=>{
@@ -2507,7 +2610,8 @@ test('Godly deals varied Demon difficulties, preserves the secret and keeps hist
  const godly=packs.at(-1),wallet={playerXp:playerXpAt(30),bonus:0,luck:0};
  const chance=luck=>oddsFor(godly,luck).slice(8).map(tier=>tier.percent);
  assert.deepEqual(chance(0),[23,71.99,4.009,.001]);
- assert.deepEqual(chance(250),[14.375,79.1854,5.9336,.001]);
+ assert.deepEqual(chance(200),[14.375,79.1854,5.9336,.001]);
+ assert.deepEqual(oddsFor(godly,250,{version:8}).slice(8).map(tier=>tier.percent),chance(200));
  assert.deepEqual(chance(500),[5.75,86.3808,7.8582,.001]);
  assert.deepEqual(chance(10000),chance(500));
  assert.equal(oddsFor(godly,0,{version:5}).at(-1).percent,.01);
@@ -2664,7 +2768,7 @@ test('campaign first clears and replays award different bounties once',async()=>
  const first=await clear(),second=await clear();
  assert.equal(first.battle.earned,Math.floor(first.base*65/6)+650+325);
  assert.equal(first.battle.campaignReceipt.clearPrize,650);
- assert.equal(first.battle.campaignRewardVersion,5);
+ assert.equal(first.battle.campaignRewardVersion,6);
  assert.equal(first.battle.campaignReceipt.demonKeys,2);
  assert.equal(arenaPlayerXp(first.battle),120);
  assert.equal(second.battle.earned,Math.floor(second.base*13/18));
@@ -2698,8 +2802,8 @@ test('campaign replay victory reports the total after the final one-coin adjustm
 
 test('the final campaign stage pays its scaled prize once and preserves active legacy battles',()=>{
  const keys=[2,2,2,3,4,5,5,5,6,10];
- assert.equal(campaignStages.length,30);
- for(const stage of campaignStages)assert.equal(campaignKeyReward(stage),stage.number===30?30:keys[stage.tier-1]);
+ assert.equal(campaignStages.length,36);
+ for(const stage of campaignStages)assert.equal(campaignKeyReward(stage),stage.part?10**(stage.part-1):keys[stage.tier-1]);
  assert.match(stageFor(30).captain,/grief/i);
  const w={coins:80};
  const battle={campaign:10,campaignRewardVersion:2,seq:15,earned:80,enemies:[{hp:0,bounty:100}]};
@@ -3178,13 +3282,76 @@ test('Bloodbath keeps two blocks of clearance through every turn and replays a f
 test('Retired arcade courses stay out of the list without erasing their saved completion',async()=>{
  const f=fixture(),player=await f.open(),ids=[61079355,75867791];
  assert.equal(remixes.length,12);
- assert.equal(findRemix(37456092).name,'Quantuese Processing');
+ const quanteuse=findRemix(37456092); // Keep this published arcade ID for existing clears and keys.
+ assert.equal(quanteuse.name,'Quanteuse Processing');
+ assert.equal(quanteuse.levelId,117692518);
+ assert.equal(quanteuse.art,'/arcade-art/level-117692518.webp');
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);w.remixBest=Object.fromEntries(ids.map(id=>[id,100]));});
  for(const id of ids){
   assert(!remixes.some(remix=>remix.id===id));
   assert.equal((await f.command(player,'remix.begin',{id,mode:'normal'})).status,400);
  }
  assert.deepEqual((await f.wallet(player)).remixBest,Object.fromEntries(ids.map(id=>[id,100])));
+});
+
+test('the server scores cube attempts using the same layout version as the client',async()=>{
+ const f=fixture(),player=await f.open(),remix=findRemix(6508283);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
+ for(const version of [6,7]){
+  const args={id:remix.id,mode:'normal'};
+  if(version===7)args.version=version;
+  const begin=await f.command(player,'remix.begin',args);
+  assert.equal(begin.status,200);
+  const {result:{token}}=await begin.json();
+  const course=makeCourse(remix,{version}),run=newAttempt(course);
+  let ticks=0;
+  while(advanceRunner(run,course,remix,STEP)==='running')ticks++;
+  ticks++;
+  f.store(player.id,w=>{assert.equal(w.remixRun.version,version);w.remixRun.start-=ticks*STEP*1000;});
+  const receipt=await f.command(player,'remix.finish',{token,proof:{ticks,trace:[]}});
+  assert.equal(receipt.status,200);
+  assert.equal((await receipt.json()).result.percent,Math.floor(run.x/course.end*100));
+ }
+});
+
+test('Nine Circles uses its bundled artist recording and starts with the wave',()=>{
+ const remix=findRemix(4284013),course=makeCourse(remix);
+ assert.equal(remix.music,'nine-circles');
+ assert.equal(course.musicSync,true);
+ assert.ok(course.end/course.speed<34.59);
+ const mp3=fs.readFileSync(new URL('../web/arcade-audio/nine-circles.mp3',import.meta.url));
+ assert.equal(mp3.subarray(0,3).toString(),'ID3');
+ assert.ok(mp3.subarray(0,220).includes(Buffer.from('NIGHTkilla')));
+});
+
+test('current cube courses have flat ground and full-clear replays with early and late inputs',()=>{
+ for(const remix of remixes.filter(r=>r.mode==='cube')){
+  const course=makeCourse(remix),previous=makeCourse(remix,{version:6});
+  assert.ok(course.floor.every(node=>node.y===course.floor[0].y));
+  assert.ok(course.gaps.length>=5);
+  assert.ok(previous.floor.some(node=>node.y!==previous.floor[0].y));
+  const jumps=course.gates.filter(g=>!course.finale||g.x<course.finale);
+  for(const direction of [-1,1]){
+   const runner=newAttempt(course),trace=[];
+   const inputs=jumps.map((g,i)=>g.x-course.speed*.34+10*direction*(i%2?1:-1));
+   if(course.finale)inputs.push(2807,...course.orbs.map(orb=>orb.x-1));
+   let next=0,ticks=0,result;
+   do{
+    if(runner.x>=inputs[next]){
+     pressRunner(runner);runner.held=false;trace.push([ticks,'press',null],[ticks,'held',false]);next++;
+    }
+    result=advanceRunner(runner,course,remix,STEP);ticks++;
+   }while(result==='running');
+   assert.equal(result,'clear',remix.level);
+   assert.equal(replayRemix(remix,{version:7,start:0},{ticks,trace},ticks*STEP*1000),100);
+  }
+  const endlessly=createEndlessCourse(remix,42);
+  for(const x of [0,5900,14500]){
+   endlessly.ensure(x);
+   assert.ok(endlessly.floor.every(node=>node.y===course.floor[0].y));
+   assert.ok(endlessly.gaps.length>0);
+  }
+ }
 });
 
 test('Future Funk clears when all three pink orbs are tapped along the finale route',()=>{
@@ -4570,6 +4737,40 @@ test('live matchmaking respects rating and squad strength, expires stale queues 
  f.sqlite.close();
 });
 
+test('one-card squads keep their chosen print through saves, campaigns and PvP placements',async()=>{
+ const f=fixture(),user=await f.open('solo-squad-tester');
+ const rows=(await pool('Extreme Demon')).slice(0,5),id=rows[0][0];
+ f.addCards(user.id,rows);
+ f.sqlite.prepare(`UPDATE game_cards SET card=json_set(card,'$.holoCopies',1,'$.serials',json(?)) WHERE player_id=? AND level_id=?`)
+  .run(JSON.stringify({holo:[17],standard:[33]}),user.id,id);
+ f.store(user.id,w=>{w.playerXp=playerXpAt(8);});
+ const deploy=ids=>f.command(user,'arena.squad',{ids,finishes:{[id]:'standard'}});
+ assert.equal((await deploy([])).status,400);
+ assert.equal((await deploy(rows.map(row=>row[0]))).status,400);
+ assert.equal((await deploy([id,id])).status,400);
+ assert.equal((await deploy([id])).status,200);
+ assert.deepEqual((await f.wallet(user)).squad,[id]);
+ const start=await f.command(user,'arena.begin',{ids:[id],tier:1,campaign:true});
+ assert.equal(start.status,200);
+ let battle=(await start.json()).wallet.battle;
+ assert.deepEqual(battle.allies.map(({id,finish,edition})=>[id,finish,edition]),[[id,'standard',33]]);
+ while(battle.status==='active'){
+  const move=await f.command(user,'arena.move',{id:battle.id,seq:battle.seq,move:'strike',actor:0,target:battle.enemies.findIndex(c=>c.hp>0)});
+  assert.equal(move.status,200);battle=(await move.json()).wallet.battle;
+ }
+ assert.equal(battle.status,'won');await f.command(user,'arena.leave',{id:battle.id});
+ const pvp=body=>f.call('/api/pvp',{...user,body});
+ assert.equal((await pvp({action:'squad',ids:[]})).status,400);
+ assert.equal((await pvp({action:'squad',ids:[id],finishes:{[id]:'antimatter'}})).status,400);
+ assert.equal((await pvp({action:'squad',ids:[id],finishes:{[id]:'holo'}})).status,200);
+ const deck=(await (await pvp()).json()).deck;
+ assert.deepEqual(deck.map(({id,finish,edition})=>[id,finish,edition]),[[id,'holo',17]]);
+ const placement=(await (await pvp({action:'practice'})).json()).match;
+ assert.equal(placement.sides[0].cards.length,1);assert.equal(placement.sides[1].cards.length,1);
+ assert.equal(placement.sides[0].cards[0].edition,17);
+ f.sqlite.close();
+});
+
 test('Multiplayer opens at Level 8, saves its own ordered squad and reports actual rank distribution',async()=>{
  const f=fixture(),a=await f.open('pvp-squad-editor'),b=await f.open('pvp-rank-member');
  const read=(p,body)=>f.call('/api/pvp',{...p,body});
@@ -4584,8 +4785,8 @@ test('Multiplayer opens at Level 8, saves its own ordered squad and reports actu
  const selected=[ids[4],ids[1]];
  const save=await read(a,{action:'squad',ids:selected});assert.equal(save.status,200);
  const deck=(await save.json()).deck;
- assert.deepEqual(deck.slice(0,2).map(card=>card.id),selected);
- assert.ok(deck.slice(2).every(card=>card.loan));
+ assert.deepEqual(deck.map(card=>card.id),selected);
+ assert.ok(deck.every(card=>!card.loan));
  assert.deepEqual((await f.wallet(a)).squad,ids.slice(0,4));
  assert.equal((await read(a,{action:'squad',ids:[ids[0],ids[0]]})).status,400);
  assert.equal((await read(a,{action:'squad',ids:[123456789]})).status,400);
@@ -4601,4 +4802,44 @@ test('Multiplayer opens at Level 8, saves its own ordered squad and reports actu
  const ranked=await f.call('/api/pvp?view=ranks',a).then(r=>r.json());
  assert.equal(ranked.total,2);assert.equal(ranked.counts[100],1);assert.equal(ranked.counts[10000],1);
  f.sqlite.close();
+});
+
+test('profile Rep, pinned cards and earned badges serve the same saved showcase to its owner and visitors',async()=>{
+ const f=fixture(),owner=await f.open('rep-owner'),visitor=await f.open('rep-visitor');
+ const [easy,second]=await pool('Easy');
+ const strong=(await pool('Extreme Demon')).find(row=>row[10]===1);
+ f.addCards(owner.id,[easy,strong]);f.addCards(visitor.id,[easy]);
+ f.store(owner.id,w=>{w.playerXp=playerXpAt(2);w.achievements={'mine-100':1,'battle-first':1};});
+ f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',4,'$.holoCopies',1,'$.antimatterCopies',2) WHERE player_id=? AND level_id=?").run(owner.id,strong[0]);
+ const tradePower=row=>{const {maxHp,attack}=statsFor(row);return maxHp+3*attack;};
+ const rep=(2*tradePower(easy)+(1+3+2*9)*tradePower(strong))/1000;
+ const self=view=>f.call('/api/game?view='+view,owner).then(r=>r.json());
+ const visit=view=>f.call('/api/players?player='+owner.id+'&view='+view,visitor).then(r=>r.json());
+ const ownStats=(await self('profile')).profile,publicStats=(await visit('stats')).stats;
+ assert.equal(ownStats.rep,rep);assert.equal(ownStats.repPlace,1);assert.equal(publicStats.rep,rep);assert.equal(publicStats.repPlace,1);
+ assert.equal((await f.call('/api/game?view=profile',visitor).then(r=>r.json())).profile.repPlace,2);
+ assert.deepEqual((await visit('best-card')).cards.map(card=>card.id),[strong[0],easy[0]]);
+ assert.equal((await f.command(owner,'profile.cards',{ids:[second[0]]})).status,400);
+ assert.equal((await f.command(owner,'profile.cards',{ids:[easy[0],easy[0]]})).status,400);
+ assert.equal((await f.command(owner,'profile.cards',{ids:[easy[0]]})).status,200);
+ assert.deepEqual((await visit('best-card')).cards.map(card=>card.id),[easy[0]]);
+ assert.deepEqual((await self('profile-showcase'))['profile-showcase'].cardIds,[easy[0]]);
+ assert.equal((await f.command(owner,'profile.cards',{ids:[]})).status,200);
+ assert.equal((await visit('best-card')).bestCard.id,strong[0]);
+ const view=(await self('profile-showcase'))['profile-showcase'],earned=view.earned;
+ assert.ok(earned.length>=2);assert.equal(view.badges.length,1);assert.equal(view.badges[0].id,earned[0].id);
+ assert.equal((await f.command(owner,'profile.badges',{ids:['fake']})).status,400);
+ assert.equal((await f.command(owner,'profile.badges',{ids:Array(6).fill(earned[0].id)})).status,400);
+ const picks=[earned[1].id,earned[0].id];
+ assert.equal((await f.command(owner,'profile.badges',{ids:picks})).status,200);
+ assert.deepEqual((await visit('stats')).stats.badges.map(badge=>badge.id),picks);
+ assert.equal((await f.command(owner,'profile.privacy',{shareBadges:false})).status,200);
+ assert.deepEqual((await visit('stats')).stats.badges,[]);
+ assert.deepEqual((await self('profile-showcase'))['profile-showcase'].badgeIds,picks);
+ assert.equal((await f.command(owner,'pack.buy',{packId:'common',quantity:1})).status,200);
+ const {cards}=await self('cards');
+ const after=cards.reduce((sum,card)=>sum+tradePower(card.row)*(card.copies+2*(card.holoCopies||0)+8*(card.antimatterCopies||0)),0)/1000;
+ assert.ok(after>rep);
+ assert.equal((await visit('stats')).stats.rep,after);
+ assert.equal((await self('profile')).profile.rep,after);
 });

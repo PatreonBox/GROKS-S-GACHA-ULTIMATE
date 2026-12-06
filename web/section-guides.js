@@ -79,18 +79,18 @@ export const sectionGuides={
   ['Attract visitors','Each creator needs the Kingdom rating and lifetime Stars shown in the Visitor index, plus a free housing slot. Level 1 and 2 houses hold one resident. Level 3 and 4 houses hold two.']
  ]},
  'battle-campaign':{title:'Battle campaign',art:'/assets/faces/demon-extreme.webp',steps:[
-  ['Build a squad of four','Choose four different cards from your collection. Start at the earliest unlocked campaign stage.'],
+  ['Build your squad','Choose one to four different cards from your collection. Start at the earliest unlocked campaign stage.'],
   ['Plan your moves','Click an enemy card to target it or an ally card to choose who takes the turn. Check Tactics & log for damage estimates and enemy intent.'],
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
  'arena-multiplayer':{title:features.pvp.name,art:'/assets/ui/pvp-globe.webp',onDemand:true,steps:[
-  ['Find a player','Use Edit squad to choose and order up to four cards. Starter loans fill open slots. Find a player matches by Elo and squad strength from your first placement.'],
+  ['Find a player','Use Edit squad to choose and order up to four cards. Starter loans are available until you save your own team. Find a player matches by Elo and squad strength from your first placement.'],
   ['Complete your placements','Your first three matches count as placements. You can face a live rival or choose Practice placement against a computer opponent.'],
   ['Take your turn','Choose an enemy and strike for one charge, guard for two, or spend two on a signature. Your surviving cards take turns in squad order. You have three minutes to act on your turn.'],
   ['Earn Elo','Defeat the opposing squad to win. Your opponent’s rating and the health remaining on both sides affect the Elo shown after the match.']
  ]},
  'battle-arenas':{title:'Battle arenas',art:'/assets/ui/arena-swords.webp',steps:[
-  ['Choose a difficulty','Equip four cards and choose an arena. Stronger opponents award more coins.'],
+  ['Choose a difficulty','Equip one to four cards and choose an arena. Stronger opponents award more coins.'],
   ['Watch enemy intent','Click a rival card to target it. Use an ally card to relay the turn, then pick your move from Turn controls.']
  ]},
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[

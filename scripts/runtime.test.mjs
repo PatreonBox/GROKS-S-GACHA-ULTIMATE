@@ -995,7 +995,7 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
   insert.run(player_id,6508283,JSON.stringify({copies:0}));
   const stats=request('/api/game?view=profile',sessionCookie);
   assert.deepEqual((await (await worker.fetch(stats,configure(stats))).json()).profile,
-   {coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:30});
+   {rep:0,repPlace:1,badges:[],coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:36});
   assert.equal((await (await game(sessionCookie)).json()).wallet.coins,150);
   for(let i=0;i<2;i++){
    const guide=new Request(to('/api/game'),{method:'POST',headers:{Cookie:sessionCookie,

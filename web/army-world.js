@@ -295,7 +295,7 @@ export function createArmyWorld(container,coverSource){
    '<div class="army-print-back gd-card-back">'+cardBackMark(unit,rarity)+'</div>'+
    playableCard(unit,coverSource,{live:true,eager:true,classes:'army-print-front'})+'</div>';
   printLayer.append(element);
-  const print={element,vital:element.querySelector('[data-vital]'),hp:null};
+  const print={element,paper:element.firstElementChild,vital:element.querySelector('[data-vital]'),hp:null};
   prints.set(unit,print);return print;
  }
  function prepare(teams){
@@ -343,7 +343,7 @@ export function createArmyWorld(container,coverSource){
    const quad=pose.quad.map(project);
    if(!quad.every(Boolean)){print.element.hidden=true;continue;}
    const depth=quad.reduce((sum,p)=>sum+p.depth,0)/4;
-   print.element.style.transform='matrix3d('+armyPrintMatrix(projection,width,height,pose.face).join(',')+')';
+   print.paper.style.transform='matrix3d('+armyPrintMatrix(projection,width,height,pose.face).join(',')+')';
    print.element.style.zIndex=String(Math.round(10000-depth*10000));
    print.element.style.opacity=String(pose.alpha);
    if(print.hp!==unit.hp){

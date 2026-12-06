@@ -1,7 +1,7 @@
 import {achievementById,achievementVersion,bannerAchievementStat,updateAchievements as applyAchievementRewards} from '../web/progression-rules.js';
 import {finalizeOpening} from '../web/game-rules.js';
 import {recordGachaOpening} from './gacha-history.mjs';
-import {normalizeWallet} from '../web/pack-engine.js';
+import {needsUpgradeMigration,normalizeWallet} from '../web/pack-engine.js';
 import {needsCoinNormalization} from '../web/coin-economy.js';
 import {settleKingdomHouseLife} from '../web/kingdom-rules.js';
 import {discoveredVisitors,settleKingdomVisitors} from './kingdom-visitors.mjs';
@@ -81,7 +81,7 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
  for(let attempt=0;attempt<4;attempt++){
   if(!record)reject('Reload the page to reconnect to your save.',401);
   if(record.banned_at!==null)reject('This account is banned from GD Kingdom.',403,{banned:true});
-  const prior=JSON.parse(record.wallet),coinMigration=needsCoinNormalization(prior);
+  const prior=JSON.parse(record.wallet),walletMigration=needsCoinNormalization(prior)||needsUpgradeMigration(prior);
   const wallet=normalizeWallet(prior),seed=needsAchievementSeed(wallet);
   const keyMigration=initDemonKeys(wallet);
   const construction=settleKingdomHouseLife(wallet,now);
@@ -105,7 +105,7 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
   const achievementKeysReleased=(wallet.achievementKeysPaid||0)-priorKeys;
   const changed=(wallet.achievementRewardXp||0)!==originalXp||achievementKeysReleased>0;
   // Untouched brand-new profiles only need the migration the first time they play.
-  if(!pending&&!kingdomChanged&&!coinMigration&&!keyMigration&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
+  if(!pending&&!kingdomChanged&&!walletMigration&&!keyMigration&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
   const version=record.revision+1,token=crypto.randomUUID();
   const save=db.prepare(`UPDATE game_profiles SET wallet=?,revision=?,last_request=?,updated_at=?,ranking_xp=?
    WHERE player_id=? AND owner=? AND revision=? AND banned_at IS NULL`)

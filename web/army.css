@@ -399,7 +399,15 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .army-prints{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
 .army-print-plane{position:absolute;top:0;left:0;transform-origin:0 0;pointer-events:none}
 .army-paper,.army-print-plane{width:160px;height:220px;--game-card-width:160px;--stock-width:160px;--game-card-height:220px}
-.army-paper{position:relative;--card-border-width:2px;--card-corner:7px}
+/* The outer plane sorts and fades the whole card. Project the paper and its sides together. */
+.army-paper.card-stock{
+ position:relative;transform-origin:0 0;--card-border-width:2px;--card-corner:7px;
+ --stock-depth:calc(var(--stock-width) * .072);
+ --stock-material:color-mix(in srgb,#b4aeb5 77%,var(--rarity-shadow,#44516c));
+}
+.army-paper .card-stock-edge{
+ background:linear-gradient(var(--edge-axis,90deg),#252535 0 8%,var(--stock-material) 14% 30%,#807c89 41%,#d2cdd0 52%,var(--stock-material) 64% 82%,#4a4552 93%);
+}
 .army-print-front.game-card,.army-print-back{position:absolute;inset:0;backface-visibility:hidden;border-radius:var(--stock-corner)}
 .army-paper .army-print-front{transform:translateZ(var(--stock-half))}
 .army-paper .army-print-back{transform:rotateY(180deg) translateZ(var(--stock-half))}

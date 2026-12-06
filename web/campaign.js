@@ -62,7 +62,7 @@ const variants=[
  {variant:'Medium',hpScale:1.14,powerScale:1.10},
  {variant:'Hard',hpScale:1.30,powerScale:1.22}
 ];
-export const campaignStages=chapters.flatMap((chapter,index)=>{
+const originalStages=chapters.flatMap((chapter,index)=>{
  const tier=index+1;
  return [chapter,...chapterEncounters[index]].map((encounter,slot)=>{
   const {variant,hpScale,powerScale}=variants[slot];
@@ -73,14 +73,38 @@ export const campaignStages=chapters.flatMap((chapter,index)=>{
    turns:chapter.turns-slot};
  });
 });
+// These lineups use the most-played classics in successive bands of the game's
+// ranked catalog. IDs 10, 20 and 30 retain the saves from the old Extreme finale.
+const extremeEncounters=[
+ {id:31,captain:'PanaSonic',team:[30219145,20077821,7174110,33364327],range:[1500,900],enemyHp:270_000},
+ {id:32,captain:'Bloodlust',team:[19759411,28220417,26681070,42584142],range:[800,200],enemyHp:470_000},
+ {id:33,captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,185],enemyHp:740_000},
+ {id:34,captain:'GLUNGUS ADVENTURES',team:[74391640,130183035,110913375,138615726],range:[184,175],enemyHp:1_080_000},
+ {id:35,captain:'Hard Machine',team:[75813671,52374843,108141323,72744364],range:[174,165],enemyHp:1_550_000},
+ {id:36,captain:'Trueffet',team:[88611404,65588448,58673581,71434979],range:[164,151],enemyHp:2_200_000},
+ {id:10,captain:'LIMBO',team:[60978746,59075347,69685815,86084399],range:[150,81],enemyHp:3_200_000},
+ {id:20,captain:'Acheron',team:[76962930,87665224,27690100,73667628],range:[80,21],enemyHp:4_900_000},
+ {id:30,captain:'GRIEF',team:[4125776,86407629,119550490,149992717],range:[20,1],enemyHp:7_600_000}
+];
+const regularStages=originalStages.filter(stage=>stage.tier<10);
+const extremeStages=extremeEncounters.map((stage,index)=>{
+ const rewardScale=10**index;
+ return {...stage,name:stage.captain,chapterName:'Extreme Demon Ascent',tier:10,part:index+1,
+  number:regularStages.length+index+1,turns:18-Math.floor(index/2),
+  charge:index<3?3:2,shield:index>=3?(6+(index-3)*2)/100:0,openCast:index>=6,
+  clearCoins:5_000_000*rewardScale,masterCoins:1_000_000*rewardScale,
+  knockoutBounty:36_000*rewardScale,keys:rewardScale};
+});
+export const campaignStages=[...regularStages,...extremeStages];
 const chapterKeyRewards=[2,2,2,3,4,5,5,5,6,10];
-export const campaignKeyReward=stage=>stage?.number===30?30:(chapterKeyRewards[stage?.tier-1]??0);
-export const campaignStageLabel=stage=>({Easy:'Part I',Medium:'Part II',Hard:'Part III'})[stage.variant];
+export const campaignKeyReward=stage=>stage?.keys??(stage?.number===30?30:(chapterKeyRewards[stage?.tier-1]??0));
+export const campaignStageLabel=stage=>stage.part?'Part '+stage.part+' of 9':({Easy:'Part I',Medium:'Part II',Hard:'Part III'})[stage.variant];
 const stagesById=new Map(campaignStages.map(stage=>[stage.id,stage]));
+const originalsById=new Map(originalStages.map(stage=>[stage.id,stage]));
 
-// Keep each battle's original rates. Integer ratios avoid losing whole coins to rounding.
-export const campaignRewardVersion=5;
-const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30],5:[13,36]};
+// Active encounters settle with the rules and opponents they started with.
+export const campaignRewardVersion=6;
+const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30],5:[13,36],6:[13,36]};
 function scaledReward(coins,version=campaignRewardVersion){
  const [numerator,denominator]=rewardScales[version===true?1:version]||rewardScales[campaignRewardVersion];
  return coins*numerator/denominator;
@@ -88,10 +112,23 @@ function scaledReward(coins,version=campaignRewardVersion){
 const legacyFirstMultiplier=30,legacyRepeatMultiplier=2;
 export const campaignFirstMultiplier=scaledReward(legacyFirstMultiplier);
 export const campaignRepeatMultiplier=scaledReward(legacyRepeatMultiplier);
-export const campaignFirstCoins=(stage,version)=>Math.floor(scaledReward(stage.firstClear??stage.first*legacyFirstMultiplier,version));
-export const campaignMasterCoins=(stage,first,version)=>campaignBounty(stage.master,first,version);
+export const stageFor=(id,version=campaignRewardVersion)=>(version<6?originalsById:stagesById).get(Number(id));
+export const stageForBattle=b=>stageFor(b.campaign,b.campaignRewardVersion??1);
+export function campaignFirstCoins(stage,version=campaignRewardVersion){
+ const schedule=stageFor(stage.id,version)??stage;
+ return schedule.clearCoins??Math.floor(scaledReward(schedule.firstClear??schedule.first*legacyFirstMultiplier,version));
+}
+export function campaignMasterCoins(stage,first,version=campaignRewardVersion){
+ const schedule=stageFor(stage.id,version)??stage;
+ if(schedule.masterCoins!==undefined)return first?schedule.masterCoins:schedule.masterCoins/10;
+ return campaignBounty(schedule.master,first,version);
+}
 export const campaignBounty=(bounty,first,version)=>Math.floor(scaledReward(bounty*(first?legacyFirstMultiplier:legacyRepeatMultiplier),version));
-export const stageFor=id=>stagesById.get(Number(id));
+export const campaignSurvivorGoal=size=>Math.min(3,size||3);
+export function campaignSurvivorLabel(size){
+ const goal=campaignSurvivorGoal(size);
+ return goal===1?'Finish with your card standing':goal===2?'Keep both allies standing':'Keep at least 3 allies standing';
+}
 export const medalCount=record=>record?1+Number(Boolean(record.tempo))+Number(Boolean(record.squad)):0;
 export const stageCleared=(w,id)=>Boolean(w.campaign?.[id]);
 export function stageUnlocked(w,id){
@@ -101,6 +138,7 @@ export function stageUnlocked(w,id){
 
 export function stageRules(stage){
  const rules=[];
+ if(stage.range)rules.push('List ranks #'+stage.range[0].toLocaleString('en-US')+' to #'+stage.range[1].toLocaleString('en-US'));
  if(stage.charge)rules.push('Start with '+stage.charge+' charge');
  if(stage.teamShield)rules.push('Rivals start with '+Math.round(stage.teamShield*100)+'% shields');
  if(stage.shield)rules.push('Captain starts with a '+Math.round(stage.shield*100)+'% shield');
@@ -113,27 +151,31 @@ export function configureCampaignBattle(b,stageId=b.tier){
  const stage=stageFor(stageId);
  b.campaign=stage.id;b.campaignRewardVersion=campaignRewardVersion;b.charge=stage.charge||b.charge;
  const bossIndex=b.enemies.length-1;
+ // Normalize the team as a whole. Later captains keep their rank advantage
+ // without a single top-ten card multiplying the fight's entire difficulty.
+ const strength=stage.enemyHp?stage.enemyHp/(b.enemies.reduce((sum,u)=>sum+u.maxHp,0)/b.enemies.length):1;
  if(stage.openCast)b.enemyTurn=bossIndex;
  for(const [i,u] of b.enemies.entries()){
   const captain=i===bossIndex;
-  u.maxHp=Math.round(u.maxHp*(stage.hp||1)*(captain?1.24:1));
+  u.maxHp=Math.round(u.maxHp*strength*(stage.hp||1)*(captain?1.24:1));
   u.hp=u.maxHp;
-  u.attack=Math.round(u.attack*(stage.power||1)*(captain?1.14:1));
+  u.attack=Math.round(u.attack*strength*(stage.power||1)*(captain?1.14:1));
   const shield=(stage.teamShield||0)+(captain?(stage.shield||0):0);
   if(shield)u.shield=Math.round(u.maxHp*shield);
+  if(stage.knockoutBounty)u.bounty=stage.knockoutBounty;
   if(captain)u.captain=true;
  }
  if(stage.allyShield)for(const u of b.allies)u.shield=Math.round(u.maxHp*stage.allyShield);
 }
 export function settleCampaignClear(w,b,survivors){
- const stage=stageFor(b.campaign);
+ const stage=stageForBattle(b);
  w.campaign??={};
  const prior=w.campaign[b.campaign];
  const version=b.campaignRewardVersion??1;
  const record={
   firstVersion:prior?(prior.firstVersion??1):version,
   turns:Math.min(b.seq,prior?.turns??Infinity),survivors:Math.max(survivors,prior?.survivors||0),
-  tempo:Boolean(prior?.tempo||b.seq<=stage.turns),squad:Boolean(prior?.squad||survivors>=3)
+  tempo:Boolean(prior?.tempo||b.seq<=stage.turns),squad:Boolean(prior?.squad||survivors>=campaignSurvivorGoal(b.allies?.length))
  };
  const earnedMedals=medalCount(record)-medalCount(prior);
  const first=!prior,mastered=medalCount(record)===3&&medalCount(prior)<3;

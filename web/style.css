@@ -170,12 +170,15 @@ button img[src$="/close.webp"]{width:1.55em;height:auto;object-fit:contain}
 }
 
 dialog.unsaved-changes{
- width:min(23rem,calc(100vw - 2rem));height:auto;max-height:85dvh;padding:1.2rem;color:#f5f7ff;
+ position:fixed;inset:0;margin:auto;box-sizing:border-box;
+ width:min(25rem,calc(100vw - 2rem));height:fit-content;min-height:0;max-height:85dvh;padding:1.2rem;color:#f5f7ff;
+ overflow:auto;text-align:center;
  border:2px solid #7099be;border-radius:12px;background:linear-gradient(145deg,#213650,#131c2d 75%);
  box-shadow:0 12px 50px #040911a8;
 }
 .unsaved-changes::backdrop{background:#050b16ad}
 .unsaved-changes h2{margin:0;font-size:1.5rem}
 .unsaved-changes p{margin:.65rem 0 1rem;color:#d7e2f3}
-.unsaved-changes footer{display:flex;gap:.5rem;justify-content:flex-end}
+dialog.unsaved-changes form{display:block;height:auto;min-height:0;margin:0;padding:0}
+.unsaved-changes footer{display:flex;gap:.5rem;justify-content:center}
 .unsaved-changes button{min-height:42px;min-width:5.4rem}

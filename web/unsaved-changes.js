@@ -2,39 +2,45 @@ import {gdText} from './gd-text.js';
 
 let activePrompt;
 
-export function confirmSaveChanges(subject,owner){
- if(activePrompt?.open)return Promise.resolve(false);
+function saveDecision(subject,owner,allowDiscard=false){
+ if(activePrompt?.open)return Promise.resolve('edit');
  const prompt=document.createElement('dialog');
  activePrompt=prompt;
  prompt.className='unsaved-changes';
  prompt.setAttribute('aria-labelledby','unsavedChangesTitle');
  prompt.setAttribute('aria-describedby','unsavedChangesDetail');
+ const detail='Save your '+subject+' before closing? '+(allowDiscard?'Cancel leaves without saving.':'Cancel returns to editing.');
  prompt.innerHTML='<form method="dialog"><h2 id="unsavedChangesTitle">'+gdText('Save changes?')+'</h2>'+
-  '<p id="unsavedChangesDetail"></p><footer><button class="outline" value="cancel" autofocus>Cancel</button>'+
-  '<button class="primary" value="save">Save</button></footer></form>';
- prompt.querySelector('p').textContent='Save your '+subject+' before closing? Cancel returns to editing.';
+  '<p id="unsavedChangesDetail">'+gdText(detail)+'</p><footer><button class="outline" value="'+(allowDiscard?'discard':'edit')+'">'+gdText('Cancel')+'</button>'+
+  '<button class="primary" value="save" autofocus>'+gdText('Save')+'</button></footer></form>';
  document.body.append(prompt);
- const dismiss=()=>prompt.open&&prompt.close('cancel');
+ const dismiss=()=>prompt.open&&prompt.close('edit');
  owner?.addEventListener('close',dismiss,{once:true});
  return new Promise(resolve=>{
   prompt.addEventListener('close',()=>{
    owner?.removeEventListener('close',dismiss);
    prompt.remove();
    if(activePrompt===prompt)activePrompt=null;
-   resolve(prompt.returnValue==='save'&&(!owner||owner.open));
+   resolve(owner&&!owner.open?'edit':prompt.returnValue||'edit');
   },{once:true});
   prompt.showModal();
  });
 }
+export async function confirmSaveChanges(subject,owner){
+ return await saveDecision(subject,owner)==='save';
+}
 
-// Use the editor's own save path so validation and network errors keep the draft open.
+// Run the editor's save path so validation and network errors keep the draft open.
 export function guardEditorClose(dialog,getEditor,close=()=>dialog.close()){
  async function request(){
   if(!dialog.open)return;
   const editor=getEditor();
   if(editor?.busy)return;
   if(!editor?.dirty){close();return;}
-  if(await confirmSaveChanges(editor.subject,dialog))await editor.save();
+  const decision=await saveDecision(editor.subject,dialog,editor.allowDiscard);
+  if(!dialog.open)return;
+  if(decision==='save')await editor.save();
+  else if(decision==='discard')close();
  }
  dialog.addEventListener('cancel',event=>{
   if(event.target===dialog){event.preventDefault();request();}

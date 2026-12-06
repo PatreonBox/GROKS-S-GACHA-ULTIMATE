@@ -1,4 +1,5 @@
-import {compactStat} from './display-numbers.js';
+import {setupProfileShowcase} from './profile-editor.js';
+import {compactStat,exactAmount} from './display-numbers.js';
 import {ico} from './icons.js';
 import {gdText} from './gd-text.js';
 import {defaultRevealMinimum,rareTiers,validRevealMinimum} from './rare-reveal-tiers.js';
@@ -27,13 +28,14 @@ export function renderPlayerMenu(signedIn, profile) {
  document.getElementById('playerProfileRefresh').hidden=Boolean(handle);
 }
 
-export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,saveRareReveal}) {
+export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,saveRareReveal,loadShowcase,searchCards,saveShowcase}) {
  const menu=document.getElementById('playerMenu');
  if(!menu)return;
  const profile=document.getElementById('playerProfile');
  const roles=profile.querySelector('[data-player-roles]');
  const hunterBadge=profile.querySelector('[data-player-bug-hunter]');
  const stats=document.getElementById('playerStats');
+ const showcase=setupProfileShowcase({profile,stats,loadShowcase,searchCards,saveShowcase});
  const collectionProgress=document.getElementById('playerCollectionProgress');
  const globalRank=document.getElementById('playerGlobalRank');
  const statsStatus=document.getElementById('playerStatsStatus');
@@ -85,7 +87,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  globalRank.addEventListener('click',()=>profile.close());
 
  document.getElementById('openPlayerProfile').addEventListener('click',async()=>{
-  stats.hidden=true;
+  showcase.reset();
   hunterBadge.replaceChildren();roles.replaceChildren();
   globalRank.hidden=true;
   statsStatus.textContent='Loading your stats…';
@@ -100,7 +102,8 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
     const value=values[entry.dataset.playerStat]||0,total=values[entry.dataset.playerTotal];
     const exact=numberFormat.format(value)+(Number.isFinite(total)?' / '+numberFormat.format(total):'');
     entry.textContent=Number.isFinite(total)?exact:compactStat(value);
-    entry.title=exact;
+    if(entry.dataset.playerStat==='rep'){entry.textContent+=' pts';entry.title=exactAmount(value)+' trade points';}
+    else entry.title=exact;
     entry.setAttribute('aria-label',exact);
    }
    collectionProgress.max=values.collectible||1;
@@ -110,7 +113,8 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    globalRank.querySelector('b').innerHTML=trophyIcon(leaderboardTrophy(values.rank,values.population))+(values.rank?'#'+numberFormat.format(values.rank):values.privateRank?'Private':'Unranked');
    globalRank.dataset.place=values.rank??'';
    globalRank.hidden=Boolean(values.rankHidden);
-   stats.hidden=false;
+   document.getElementById('playerRepPlace').textContent=values.repPlace?'Rep rank #'+numberFormat.format(values.repPlace):values.privateRank?'Private rank':'Unranked';
+   showcase.showStats(values);
    statsStatus.textContent='';
   }catch(error){if(request===statsRequest)statsStatus.textContent=error.message;}
  });

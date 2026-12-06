@@ -1,6 +1,7 @@
 import {compactStat} from './display-numbers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
-import {showBestCard,visitKingdom} from './player-showcase.js';
+import {profileBadges} from './profile-badge-view.js';
+import {showCardGallery,visitKingdom} from './player-showcase.js';
 import {ico} from './icons.js';
 import {rankingRefresh} from './ranking-refresh.js';
 import {profileRoles} from './profile-roles.js';
@@ -89,19 +90,19 @@ export function playerBoard(spotlight,standings,localCover){
  function drawProfile(row,stats,showcases){
   profile=row;
   const tabs=[['stats','Stats'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
-   ...(showcases.bestCard?[['best-card','Best card']]:[])];
+   ...(showcases.bestCard?[['best-card','Card Showcase']]:[])];
   const elo=stats.arena?.elo||0,rank=arenaRank(elo);
-  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+profileAmount(elo)+' Elo'],['Level',full(stats.level)],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
+  const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+profileAmount(elo)+' Elo'],['Level',full(stats.level)],['Rep',profileAmount(stats.rep)+' pts'+(stats.repPlace?' · #'+full(stats.repPlace):'')],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
    ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',profileAmount(stats.coins)],['Gems',profileAmount(stats.gems)]];
   profileBody.innerHTML='<div class="ranked-profile-heading">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+esc(row.alias)+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    '<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span></div>'+
-   (tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
+   profileBadges(stats.badges)+(tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+profileAmount(stats.unique)+' / '+profileAmount(stats.collectible)+
    '</dd><progress aria-label="Card collection progress" value="'+stats.unique+'" max="'+(stats.collectible||1)+'"></progress></div>'+
    statItems.map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
-   '<div data-profile-showcase hidden></div>';
+   (row.mine?'<button type="button" class="outline" data-edit-showcase>Edit showcase</button>':'')+'<div data-profile-showcase hidden></div>';
  }
  function clearVisit(){
   disposeVisit?.();
@@ -121,13 +122,13 @@ export function playerBoard(spotlight,standings,localCover){
   if(panel.hidden)return;
   const mount=document.createElement('div');
   mount.setAttribute('aria-busy','true');
-  mount.textContent=section==='kingdom'?'Loading Kingdom…':'Loading best card…';
+  mount.textContent=section==='kingdom'?'Loading Kingdom…':'Loading Card Showcase…';
   panel.append(mount);
   const current=()=>request===showcaseRevision&&dialog.open&&mount.isConnected;
   try{
    const result=await getPlayers('?player='+encodeURIComponent(person.id)+'&view='+section);
    if(!current())return;
-   if(section==='best-card')showBestCard(mount,result.bestCard,localCover);
+   if(section==='best-card')showCardGallery(mount,result.cards||[result.bestCard].filter(Boolean),localCover);
    else{
     const dispose=await visitKingdom(mount,result.kingdom,person.alias);
     if(current())disposeVisit=dispose;else dispose?.();
@@ -149,6 +150,10 @@ export function playerBoard(spotlight,standings,localCover){
   }
  }
  dialog.addEventListener('click',event=>{
+  if(event.target.closest('[data-edit-showcase]')){
+   dialog.close();document.getElementById('openPlayerProfile').click();
+   document.getElementById('selfShowcaseTab').dispatchEvent(new Event('edit-showcase'));return;
+  }
   const button=event.target.closest('[data-profile-view]');
   if(button)openShowcase(button.dataset.profileView);
  });

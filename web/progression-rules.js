@@ -213,7 +213,7 @@ export const achievements=[
  track('Battle','arcade-modes','Portal Hopper','arcadeModes',[[2,'Hard'],[3,'Easy Demon']],
   goal=>goal===3?'Clear a Mini Game in each mode: Cube, Ship and Wave.':'Clear Mini Games in '+n(goal)+' different movement modes.',{href:'#battle/arcade',symbol:'badgePortals',color:'#aff1c9'}),
  track('Battle','extreme-campaign-clear','Past the Red Line','extremeCampaign',[[extremeCampaignStages.length,'Extreme Demon','Diamond']],
-  ()=>'Clear all three stages of the Extreme Demon campaign chapter.',{symbol:'crown',href:'#battle'}),
+  ()=>'Clear all nine stages of the Extreme Demon campaign chapter.',{symbol:'crown',href:'#battle'}),
  track('Battle','extreme-campaign-medals','The Final Crown','extremeMasteries',[[extremeCampaignStages.length,'Extreme Demon','Radiant']],
   ()=>'Earn all three medals on every stage of the Extreme Demon campaign chapter.',{icon:'/assets/gd-star.png',href:'#battle'}),
  track('Battle','extreme-arcade-tidal','Tidal Conqueror','tidalWave',[[100,'Extreme Demon','Diamond']],

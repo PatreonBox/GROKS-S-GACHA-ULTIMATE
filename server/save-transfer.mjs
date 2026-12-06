@@ -1,4 +1,5 @@
-import {cardCategories,normalizeWallet,upgrades} from '../web/pack-engine.js';
+import {cardCategories,normalizeWallet,upgrades,upgradeVersion} from '../web/pack-engine.js';
+import {squadPrint} from '../web/squad-print.js';
 import {armySeries} from '../web/army-trilogy.js';
 import {campaignRewardVersion,campaignStages} from '../web/campaign.js';
 import {cubeCatalog,ownsCube,readCubeColors,starterCube} from '../web/cube-catalog.js';
@@ -133,7 +134,9 @@ export function applySaveTransfer(wallet,records,{old,cards,skipped},now){
  settleMine(wallet,now);
  const prior=normalizeWallet({
   coinEconomyVersion,coins:savedCoins(old,old.coins),gems:Number.isFinite(old.gems)?Math.round(Math.min(Math.max(0,old.gems),1e12)*10)/10:0,
-  luck:count(old.luck,upgrades.luck.max),bonus:count(old.bonus,100)
+  upgradeVersion:old.upgradeVersion===upgradeVersion?upgradeVersion:0,
+  luck:count(old.luck,old.upgradeVersion===upgradeVersion?upgrades.luck.max:500),
+  bonus:count(old.bonus,old.upgradeVersion===upgradeVersion?upgrades.bonus.max:100)
  });
  for(const field of ['coins','gems','luck','bonus'])wallet[field]=Math.max(wallet[field],prior[field]);
  if(old.redeemedCodes?.john===true)(wallet.redeemedCodes??={}).john=true;
@@ -152,7 +155,12 @@ export function applySaveTransfer(wallet,records,{old,cards,skipped},now){
  const existing=new Map(records.map(card=>[card.id,card]));
  const changes=new Map();
  for(const [id,card] of cards)changes.set(id,combineCard(existing.get(id),card));
- if(!wallet.squad&&Array.isArray(old.squad)&&old.squad.length===4&&new Set(old.squad).size===4&&
-    old.squad.every(id=>(changes.get(id)||existing.get(id))?.copies>0))wallet.squad=old.squad;
+ if(!wallet.squad&&Array.isArray(old.squad)&&old.squad.length>=1&&old.squad.length<=4&&new Set(old.squad).size===old.squad.length&&
+    old.squad.every(id=>(changes.get(id)||existing.get(id))?.copies>0)){
+  wallet.squad=old.squad;
+  if(old.squadFinishes)wallet.squadFinishes=Object.fromEntries(old.squad.map(id=>[
+   id,squadPrint(changes.get(id)||existing.get(id),old.squadFinishes[id]).finish
+  ]));
+ }
  return {changes,result:{cards:cards.size,skipped}};
 }

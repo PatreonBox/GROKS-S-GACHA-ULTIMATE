@@ -34,7 +34,7 @@ export const packs=[
   base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
 ];
 
-export const packOddsVersion=8;
+export const packOddsVersion=9;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV4={
@@ -74,36 +74,47 @@ const TICKETS=1000000;
 // Versions 1–5 set aside 100 tickets per million. Saved pulls keep that table.
 const godlySecretTickets=version=>version<6?100:Math.round(impossiblePercent*TICKETS/100);
 export const packQuantities=[1,10,packStockLimit];
+export const upgradeVersion=1;
 export const upgrades={
- luck:{name:'Gacha Luck',max:500,startTenths:25,stepTenths:6},
- bonus:{name:'Extra Gacha Card',max:90,startTenths:32,stepTenths:8},
+ luck:{name:'Gacha Luck',max:400,price:75},
+ bonus:{name:'Extra Gacha Card',max:320,price:62.5},
 };
-const upgradeTenths=(start,step,level,count)=>count*(start+step*level)+step*count*(count-1)/2;
+const percentPerLevel=.25;
+export function upgradePercent(key,level=0){
+ return Math.max(0,Math.min(upgrades[key].max,Number(level)||0))*percentPerLevel;
+}
+export const bonusChance=level=>upgradePercent('bonus',level);
+export const packRerollChance=level=>upgradePercent('luck',level)/100;
+
+export const needsUpgradeMigration=wallet=>(wallet.upgradeVersion||0)<upgradeVersion;
+const oldCostTenths=(start,step,first,count)=>count*(start+step*first)+step*count*(count-1)/2;
 export function normalizeWallet(wallet){
- const cap=upgrades.bonus.max;
- if(wallet?.bonus>cap){
-  // Refund the previous version's paid levels above the new cap.
-  const retired=Math.min(wallet.bonus,100)-cap;
-  wallet.gems=(gemTenths(wallet.gems||0)+upgradeTenths(20,5,cap,retired))/10;
-  wallet.bonus=cap;
+ if(wallet&&needsUpgradeMigration(wallet)){
+  const luck=wallet.luck||0,bonus=Math.min(wallet.bonus||0,100);
+  let refund=0;
+  // Values above the former purchasable limit came from the owner's override.
+  if(luck<=500){
+   wallet.luck=Math.min(luck,upgrades.luck.max);
+   refund=Math.max(0,oldCostTenths(25,6,0,luck)-gemTenths(wallet.luck*upgrades.luck.price));
+  }
+  // The previous bonus curve started at 5%. Round up to preserve its effect.
+  const priorChance=bonus>0&&bonus<=50?Math.round((5+(bonus-1)*45/49)*100)/100:bonus;
+  wallet.bonus=Math.min(upgrades.bonus.max,Math.ceil(priorChance/percentPerLevel));
+  if(bonus>80)refund+=oldCostTenths(32,8,80,Math.min(bonus,90)-80);
+  if(bonus>90)refund+=oldCostTenths(20,5,90,bonus-90);
+  if(refund)wallet.gems=Math.min(Number.MAX_SAFE_INTEGER,gemTenths(wallet.gems||0)+refund)/10;
+  wallet.upgradeVersion=upgradeVersion;
  }
  return normalizeCoinWallet(wallet);
 }
 export function quoteUpgrade(key,level,gems,mode=1){
- if(!Object.hasOwn(upgrades,key)||![1,10,'max'].includes(mode))return {count:0,cost:0,affordable:false};
- const {max,startTenths,stepTenths}=upgrades[key],remaining=Math.max(0,max-level),budget=gemTenths(gems);
- let count=Math.min(remaining,mode==='max'?max:mode);
- if(mode==='max')while(count>0&&upgradeTenths(startTenths,stepTenths,level,count)>budget)count--;
- const cost=upgradeTenths(startTenths,stepTenths,level,count);
+ if(!Object.hasOwn(upgrades,key)||![1,10,'max'].includes(mode)||!Number.isSafeInteger(level)||level<0)return {count:0,cost:0,affordable:false};
+ const {max,price}=upgrades[key],remaining=Math.max(0,max-level),budget=gemTenths(gems);
+ const unit=gemTenths(price);
+ const count=Math.min(remaining,mode==='max'?Math.max(0,Math.floor(budget/unit)):mode);
+ const cost=count*unit;
  return {count,cost:cost/10,affordable:count>0&&cost<=budget};
 }
-export function bonusChance(level){
- if(level<=0)return 0;
- if(level<=50)return Math.round((5+(level-1)*45/49)*100)/100;
- return Math.min(level,upgrades.bonus.max);
-}
-
-export const packRerollChance=level=>Math.max(0,Math.min(upgrades.luck.max,Number(level)||0))/upgrades.luck.max;
 
 // Coin pack Luck can add one difficulty roll. The higher result wins.
 // Older openings used one extra roll for every 100 levels of Luck.
@@ -111,7 +122,8 @@ export const packRerollChance=level=>Math.max(0,Math.min(upgrades.luck.max,Numbe
 // The UI and sampler use the same integer table, including at maximum luck.
 export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,playerLevel}={}){
  const base=version===1?legacyPackBases[pack.id]:version===2&&pack.id==='mythic'?mythicBaseV2:version<=3?packBasesV3[pack.id]:version===4?packBasesV4[pack.id]:pack.base;
- const extra=version<=3?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(luckLevel)||0))/100:packRerollChance(luckLevel);
+ const extra=version<=3?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(luckLevel)||0))/100:
+  version<=8?Math.max(0,Math.min(500,Number(luckLevel)||0))/500:packRerollChance(luckLevel);
  const whole=Math.floor(extra),fraction=extra-whole;
  let baseCdf=0,prior=0,remaining=base.filter(pct=>pct>0).length;
  const odds=base.map((pct,index)=>{

@@ -3,7 +3,7 @@ import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
 export const endlessDuration=300;
-export const remixPhysicsVersion=6;
+export const remixPhysicsVersion=7;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
 const BALL_RADIUS=12,BALL_GRAVITY=1600;
 const bTrackSeconds=23.952;
@@ -181,13 +181,52 @@ function cubeCourse(r,legacy){
  return course;
 }
 
-function funkCourse(){
+// Each shape is centered on a jump. The pits and their lip spikes share geometry
+// with the renderer and leave a level landing strip before the next takeoff.
+const cubeShapes={
+ double:{spikes:[[-15,35],[13,45]]},
+ triple:{spikes:[[-28,33],[0,50],[28,38]]},
+ tall:{spikes:[[-13,59],[15,48]]},
+ pit:{gap:[-46,48],spikes:[]},
+ leap:{gap:[-21,62],spikes:[[-40,40]]},
+ landing:{gap:[-59,16],spikes:[[35,44]]},
+ bridge:{gap:[-36,36],spikes:[[-52,33],[52,36]]}
+};
+const cubeCharts={
+ '8 BIT':[[317,'double'],[551,'pit'],[800,'leap'],[1020,'triple'],[1270,'landing'],
+  [1491,'tall'],[1765,'bridge'],[1982,'double'],[2228,'leap'],[2450,'bridge'],[2684,'triple']],
+ BLINK:[[324,'leap'],[575,'triple'],[823,'landing'],[1109,'bridge'],[1342,'tall'],
+  [1593,'leap'],[1838,'bridge'],[2105,'landing'],[2347,'triple'],[2598,'bridge'],[2840,'tall']],
+ '99%':[[316,'triple'],[550,'landing'],[808,'bridge'],[1041,'tall'],[1296,'leap'],
+  [1530,'triple'],[1765,'landing'],[2013,'bridge'],[2261,'tall'],[2502,'bridge']]
+};
+function addCubeShape(course,x,pattern){
+ const {gap,spikes}=cubeShapes[pattern];
+ if(gap)course.gaps.push([x+gap[0],x+gap[1]]);
+ for(const [offset,height] of spikes)course.hazards.push(spike(x+offset,FLOOR,height,25));
+}
+function flatCubeCourse(r){
+ const chart=cubeCharts[r.mark],gates=chart.map(([x])=>({x,value:1}));
+ const end=gates.at(-1).x+221,speed=r.mark==='8 BIT'?277:r.mark==='99%'?316:305;
+ const course={mode:'cube',gates,end,speed,gaps:[],hazards:[],orbs:[],floor:[{x:0,y:FLOOR},{x:end+VIEW_WIDTH,y:FLOOR}]};
+ for(const [x,pattern] of chart)addCubeShape(course,x,pattern);
+ return course;
+}
+
+function funkCourse(remix,version){
  const end=3200,speed=316,finale=2697,orbPower=315;
  // Original rhythm chart. The last pink orb sits at 99% of the course.
  const gates=[325,534,795,1065,1285,1553,1805,2123,2408,2630,2875,3038,3168].map(x=>({x,value:1}));
  const floor=[{x:0,y:FLOOR},{x:1170,y:FLOOR},{x:1235,y:226},{x:1360,y:226},{x:1450,y:FLOOR},{x:end+VIEW_WIDTH,y:FLOOR}];
- const course={mode:'cube',gates,end,speed,finale,beat:60/146,orbs:[],gaps:[[2845,3180]],hazards:[],floor};
- for(const [x,h,w] of [[330,30,25],[544,30,25],[572,27,24],[801,34,27],[1072,37,28],[1291,32,25],
+ const fresh=version>=7;
+ const course=fresh?flatCubeCourse(remix):{mode:'cube',gates,speed,orbs:[],gaps:[],hazards:[],floor};
+ Object.assign(course,{end,finale,beat:60/146});
+ if(fresh){
+  course.floor[1].x=end+VIEW_WIDTH;
+  course.gates.push(...gates.slice(-3));
+ }
+ course.gaps.push([2845,3180]);
+ if(!fresh)for(const [x,h,w] of [[330,30,25],[544,30,25],[572,27,24],[801,34,27],[1072,37,28],[1291,32,25],
   [1560,33,25],[1588,28,25],[1812,40,27],[2122,28,24],[2150,34,23],[2408,42,29],[2435,30,24],[2630,35,25]]){
   course.hazards.push(spike(x,groundAt(course,x),h,w));
  }
@@ -228,9 +267,10 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
   course=version<5?previous:bloodbathFlight(previous.end/previous.speed+8,version);
  }else if(remix.mark==='HIVE'&&version>=4)course=beeFlight(remix);
  else if(remix.mode==='ball')course=version>=4?ballCourse(remix):cubeCourse({...remix,mode:'cube'},legacy);
- else if(remix.mark==='99%')course=funkCourse();
+ else if(remix.mark==='99%')course=funkCourse(remix,version);
+ else if(remix.mode==='cube'&&version>=7&&cubeCharts[remix.mark])course=flatCubeCourse(remix);
  else course=remix.mode==='cube'?cubeCourse(remix,legacy):tunnelCourse(remix,legacy);
- if(remix.mark==='MINI'&&version>=4)course.musicSync=true;
+ if((remix.mark==='MINI'&&version>=4)||(remix.mark==='RINGS'&&version>=7))course.musicSync=true;
  return indexCourse({...course,legacy,waveVersion:version});
 }
 
@@ -266,13 +306,21 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
    ballChamber(course,gates,begin,tail);
   }else if(cube){
    course.floor=[{x:begin,y:FLOOR}];
-   for(const g of gates)if(g.index%3===1){
+   if(version<7)for(const g of gates)if(g.index%3===1){
     const h=18+Math.floor(random(g.index,4)*19),x=g.x;
     course.floor.push({x:x-139,y:FLOOR},{x:x-139+h,y:FLOOR-h},{x:x+72,y:FLOOR-h},{x:x+72+h,y:FLOOR});
    }
    course.floor.push({x:tail,y:FLOOR});
+   course.gaps=[];
    for(const g of gates){
-    const {index,x,value}=g,spikes=Math.min(3,value+Number(tier>=7&&x/speed>60&&random(index,5)<.20));
+    const {index,x,value}=g;
+    if(version>=7){
+     const patterns=['double','pit','leap','landing','triple','tall','bridge'];
+     const available=x/speed<10?4:patterns.length;
+     addCubeShape(course,x,patterns[Math.floor(random(index,5)*available)]);
+     continue;
+    }
+    const spikes=Math.min(3,value+Number(tier>=7&&x/speed>60&&random(index,5)<.20));
     for(let j=0;j<spikes;j++){
      const position=x+j*27;
      course.hazards.push(spike(position,groundAt(course,position),23+tier*.68+Math.floor(random(index,6+j)*6),25));

@@ -1,3 +1,4 @@
+import {cardShowcaseLimit} from '../web/profile-showcase-rules.js';
 import {computerPlan,computerResident,visitorResident} from '../web/kingdom-computer.js';
 import {houseResidentCapacity} from '../web/kingdom-house-layout.js';
 import {statsFor} from '../web/battle-engine.js';
@@ -34,15 +35,18 @@ export function kingdomShowcase(wallet,clock=Date.now()){
  };
 }
 
-export function bestCardShowcase(records,wallet){
- let best=null;
- for(const card of records){
-  if(!(card.copies>0)||!Array.isArray(card.row))continue;
-  const stats=statsFor(card.row,wallet.training?.[card.id]),power=combatPower(stats);
-  if(!best||power>best.power||power===best.power&&card.id<best.card.id)best={card,stats,power};
- }
- if(!best)return null;
- const {card,power,stats:{attack,maxHp,level,stage,role}}=best;
+export function showcaseCards(records,wallet){
+ const entries=records.filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>{
+  const stats=statsFor(card.row,wallet.training?.[card.id]);
+  return {card,stats,power:combatPower(stats)};
+ });
+ const byId=new Map(entries.map(entry=>[entry.card.id,entry]));
+ const pinned=(wallet.showcaseCards||[]).map(id=>byId.get(id)).filter(Boolean);
+ const ordered=pinned.length?pinned:entries.sort((a,b)=>b.power-a.power||a.card.id-b.card.id);
+ return ordered.slice(0,cardShowcaseLimit).map(cardDetails);
+}
+
+function cardDetails({card,power,stats:{attack,maxHp,level,stage,role}}){
  const [id,title,creator]=card.row,kit=skillsFor(card.row),finish=bestFinish(card);
  const serials=cardSerials(card,finish);
  return {
@@ -52,3 +56,5 @@ export function bestCardShowcase(records,wallet){
   signature:{name:kit.signatureName,art:kit.signatureArt,detail:kit.detail,charge:kit.cost,cooldown:kit.cooldown}
  };
 }
+
+export const bestCardShowcase=(records,wallet)=>showcaseCards(records,wallet)[0]??null;

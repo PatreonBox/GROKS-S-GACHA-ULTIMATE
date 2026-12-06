@@ -259,10 +259,11 @@ if (typeof document !== 'undefined') {
  window.addEventListener('pageshow',()=>schedulePackPresence());
  window.addEventListener('online',()=>schedulePackPresence());
  window.addEventListener('offline',closePackPresence);
- setupPlayerMenu({loadStats:()=>gameRead('profile'),sendReport:body=>submit('/api/game/report',body),
+ setupPlayerMenu({loadStats:()=>gameRead('profile'),loadShowcase:()=>gameRead('profile-showcase'),
+  searchCards:q=>gameRead('profile-card-search',{q}),saveShowcase:(kind,ids)=>gameCommand('profile.'+kind,{ids}),sendReport:body=>submit('/api/game/report',body),
   loadSettings:async()=>{
-   const {profileHidden,shareKingdom,shareBestCard,rareRevealMinimum}=await gameRead('wallet');
-   return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,shareBestCard:shareBestCard!==false,rareRevealMinimum};
+   const {profileHidden,shareKingdom,shareBestCard,shareBadges,rareRevealMinimum}=await gameRead('wallet');
+   return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,shareBestCard:shareBestCard!==false,shareBadges:shareBadges!==false,rareRevealMinimum};
   },savePrivacy:settings=>gameCommand('profile.privacy',settings),
   saveRareReveal:async minimum=>{
    const {wallet}=await gameCommand('settings.rare-reveal',{minimum},'settings');

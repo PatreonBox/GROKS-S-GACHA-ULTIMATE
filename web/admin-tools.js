@@ -4,17 +4,18 @@ import {maxPlayerLevel,playerProgress} from './player-progression.js';
 import {mineEarnings} from './mine-economy.js';
 import {coinLimit,formatCoins,roundCoins} from './coin-economy.js';
 import {keyLimit} from './demon-keys.js';
+import {upgradePercent,upgrades} from './pack-engine.js';
 import {arenaRank,arenaRanks,eloCap} from './pvp-ranks.js';
 import {showPvpRankUp} from './pvp-rank-up.js';
 
 const shortcut='9090889';
 const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
-const amountRules={luck:{min:0,max:Number.MAX_SAFE_INTEGER,step:1},coins:{min:0,max:coinLimit,step:.1},
- demonKeys:{min:1,max:keyLimit,step:1},
- level:{min:0,max:maxPlayerLevel,step:1},
- gems:{min:0,max:Math.floor(Number.MAX_SAFE_INTEGER/10),step:.1}};
 
 export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,maintenance,arena}){
+ const amountRules={luck:{min:0,max:upgradePercent('luck',upgrades.luck.max),step:upgradePercent('luck',1)},coins:{min:0,max:coinLimit,step:.1},
+  demonKeys:{min:1,max:keyLimit,step:1},
+  level:{min:0,max:maxPlayerLevel,step:1},
+  gems:{min:0,max:Math.floor(Number.MAX_SAFE_INTEGER/10),step:.1}};
  const panel=document.getElementById('adminTools');
  if(!panel)return;
  const status=document.getElementById('adminToolsStatus');
@@ -65,7 +66,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(Number.isFinite(wallet.kingdomClock))clockOffset=wallet.kingdomClock-Date.now();
   for(const entry of panel.querySelectorAll('[data-admin-balance]')){
    const field=entry.dataset.adminBalance;
-   entry.textContent=format.format(field==='level'?playerProgress(wallet.playerXp).level:wallet[field]||0)+(field==='luck'?'%':'');
+   const value=field==='level'?playerProgress(wallet.playerXp).level:wallet[field]||0;
+   entry.textContent=field==='luck'?format.format(upgradePercent('luck',value))+'%':format.format(value);
   }
   paintKingdom();
  }
@@ -125,7 +127,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  function amountLimits(){
   const [field,mode]=action.value.split(':'),rules={...amountRules[field]};
   if(field==='coins'&&mode==='add')rules.min=.1;
-  Object.assign(amount,rules,{inputMode:rules.step===.1?'decimal':'numeric'});
+  Object.assign(amount,rules,{inputMode:rules.step<1?'decimal':'numeric'});
   amount.value='';
  }
  action.addEventListener('change',amountLimits);
@@ -246,7 +248,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   const [field,mode]=action.value.split(':');
   setBusy(true);
   try{
-   const {wallet}=await run('admin.adjust',{field,mode,amount:amount.valueAsNumber});
+   const value=field==='luck'?amount.valueAsNumber/upgradePercent('luck',1):amount.valueAsNumber;
+   const {wallet}=await run('admin.adjust',{field,mode,amount:value});
    showBalances(wallet);
    amount.value='';
    showStatus('Saved.');

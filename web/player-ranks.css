@@ -199,3 +199,17 @@
 .profile-sources{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:1rem;padding-top:.8rem;border-top:1px solid #39485d;color:#abb9ca;font-size:.88rem}
 
 .player-level>[data-xp-percent],.player-level>[data-xp-level],.level-up-meter>span{position:relative;flex:none;white-space:nowrap;line-height:1.25}
+
+.profile-earned-badges{list-style:none;display:flex;flex-wrap:wrap;gap:.6rem;padding:0;margin:.7rem 0}
+.profile-earned-badges li{display:flex;align-items:center;gap:.35rem;background:#18243d;border:1px solid #526583;border-radius:.5rem;padding:.15rem .5rem .15rem .15rem}
+.profile-earned-badges small{display:block;font-size:.75em;color:#cedaef}
+.profile-earned-badges .achievement-badge{--badge-size:38px}
+#selfShowcase[hidden]{display:none}
+.showcase-editor{margin-block:1rem}
+.showcase-editor summary{cursor:pointer;padding:.5rem 0}
+.showcase-editor fieldset{border:1px solid #526583;border-radius:.55rem;margin:1rem 0;padding:.8rem;min-width:0}
+.showcase-editor :is(input,select){width:100%;max-width:100%;min-width:0}
+.showcase-editor label{display:grid;gap:.25rem;margin:.6rem 0}
+.showcase-editor ul{list-style:none;padding:0}
+.showcase-editor li,.showcase-editor-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.showcase-editor li{justify-content:space-between;margin-block:.25rem}

@@ -1,5 +1,4 @@
-import {bestFinish} from '../web/card-finishes.js';
-import {firstCardSerial} from '../web/card-serials.js';
+import {squadFinishes,squadPrint} from '../web/squad-print.js';
 import {isUuid,one,reject} from './game-http.mjs';
 import {arenaRank,arenaRanks,eloCap,placementCount} from '../web/pvp-ranks.js';
 import {applyMove,arenaCard,arenaPower,duelResult,duelStatsVersion,legalMove,newDuel,placementMove,squadStrength,turnMs} from '../web/pvp-rules.js';
@@ -99,15 +98,15 @@ async function deckFor(db,record,row,{inventory,getPool}){
  const wallet=JSON.parse(record.wallet),owned=await ownedCards(db,record.player_id,inventory);
  const chosen=new Map();
  const saved=row.squad===null?null:JSON.parse(row.squad);
- const ids=saved??[...new Set([...(wallet.squad||[]),...owned.keys()])];
+ const savedIds=Array.isArray(saved)?saved:saved?.ids;
+ const finishes=saved?saved.finishes:wallet.squadFinishes;
+ const ids=savedIds??[...new Set([...(wallet.squad||[]),...owned.keys()])];
  for(const id of ids){
   const copy=owned.get(id);
-  if(copy){
-   const finish=bestFinish(copy);
-   chosen.set(id,{...arenaCard(copy.row,wallet.training?.[id]),finish,edition:firstCardSerial(copy.serials?.[finish])});
-  }
+  if(copy)chosen.set(id,{...arenaCard(copy.row,wallet.training?.[id]),...squadPrint(copy,finishes?.[id])});
   if(chosen.size===4)break;
  }
+ if(savedIds?.length&&chosen.size)return [...chosen.values()];
  if(chosen.size<4){
   for(const row of await getPool('Easy')){
    if(!chosen.has(row[0]))chosen.set(row[0],arenaCard(row,null,true));
@@ -245,12 +244,14 @@ export async function pvpArena(db,record,body,services,watch){
  if(command==='squad'){
   if(row.match_id||row.queued_at!==null)reject('Finish your match or cancel matchmaking to edit your squad.',409);
   const ids=body.ids;
-  if(!Array.isArray(ids)||ids.length>4||ids.some(id=>!Number.isSafeInteger(id))||new Set(ids).size!==ids.length)
-   reject('Choose up to four different owned cards.');
+  if(!Array.isArray(ids)||ids.length<1||ids.length>4||ids.some(id=>!Number.isSafeInteger(id)||id<=0)||new Set(ids).size!==ids.length)
+   reject('Choose one to four different owned cards.');
   const owned=await ownedCards(db,id,services.inventory);
   if(ids.some(id=>!owned.has(id)))reject('Every selected card must be in your collection.');
+  let finishes;
+  try{finishes=squadFinishes(owned,ids,body.finishes);}catch(error){reject(error.message);}
   const saved=await db.prepare(`UPDATE game_pvp_players SET squad=?
-   WHERE player_id=? AND match_id IS NULL AND queued_at IS NULL`).bind(JSON.stringify(ids),id).run();
+   WHERE player_id=? AND match_id IS NULL AND queued_at IS NULL`).bind(JSON.stringify({ids,finishes}),id).run();
   if(!saved.meta.changes)reject('Your squad is locked during matchmaking.',409);
   row=await player(db,id);
  }

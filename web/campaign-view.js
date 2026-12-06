@@ -1,5 +1,5 @@
 import {compactStat,exactAmount} from './display-numbers.js';
-import {campaignKeyReward,campaignStageLabel,campaignStages,medalCount,stageFor,stageUnlocked,stageCleared,stageRules,campaignFirstCoins,campaignMasterCoins,campaignFirstMultiplier,campaignRepeatMultiplier} from './campaign.js';
+import {campaignKeyReward,campaignStageLabel,campaignStages,campaignSurvivorLabel,medalCount,stageFor,stageForBattle,stageUnlocked,stageCleared,stageRules,campaignFirstCoins,campaignMasterCoins,campaignFirstMultiplier,campaignRepeatMultiplier} from './campaign.js';
 import {difficulties} from './pack-engine.js';
 import {ico,ratingIcon} from './icons.js';
 import {gdText} from './gd-text.js';
@@ -12,15 +12,15 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
  const stage=stageFor(tier),record=w.campaign?.[tier],cleared=stageCleared(w,tier),mastered=medalCount(record)===3;
  const clearPrize=cleared?record.clearPrize??campaignFirstCoins(stage,record.firstVersion??1):campaignFirstCoins(stage);
  const keyPrize=cleared?(record.demonKeys??legacyCampaignKeyReward):campaignKeyReward(stage);
- const masteryPrize=mastered?(record.masteryPrize??stage.master):campaignMasterCoins(stage,!cleared);
+ const masteryPrize=mastered?(record.masteryPrize??campaignMasterCoins(stage,true,record.firstVersion??1)):campaignMasterCoins(stage,!cleared);
  const medals=campaignStages.reduce((n,entry)=>n+medalCount(w.campaign?.[entry.id]),0);
  const stages=campaignStages.filter(entry=>stageCleared(w,entry.id)).length;
  const goals=[
   [cleared,'Win the battle'],
   [record?.tempo,'Clear in '+stage.turns+' turns or fewer'],
-  [record?.squad,'Keep at least 3 allies standing']
+  [record?.squad,campaignSurvivorLabel(w.squad?.length)]
  ];
- const chapters=campaignStages.filter(entry=>entry.variant==='Easy');
+ const chapters=campaignStages.filter(entry=>entry.variant==='Easy'||entry.part===1);
  const map=chapters.map(chapter=>{
   const fights=campaignStages.filter(entry=>entry.tier===chapter.tier).map(entry=>{
    const unlocked=stageUnlocked(w,entry.id),earned=medalCount(w.campaign?.[entry.id]);
@@ -29,7 +29,7 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
     '<span class="stage-number">'+gdText(String(entry.number).padStart(2,'0'))+'</span><span><strong>'+gdText(entry.name)+'</strong><small>'+campaignStageLabel(entry)+'</small></span>'+
     '<span class="stage-tile-state">'+(unlocked?(earned?ratingIcon():ico('battle')):ico('lock'))+state+'</span></button>';
   }).join('');
-  return '<section class="campaign-chapter"><h3><img src="'+face(difficulties[chapter.tier])+'" alt="">'+gdText(chapter.name)+'<small>'+difficulties[chapter.tier]+'</small></h3>'+fights+'</section>';
+  return '<section class="campaign-chapter"><h3><img src="'+face(difficulties[chapter.tier])+'" alt="">'+gdText(chapter.chapterName)+'<small>'+difficulties[chapter.tier]+'</small></h3>'+fights+'</section>';
  }).join('');
  const rules=stageRules(stage);
  return '<section class="campaign" aria-label="Battle campaign"><header class="campaign-heading"><h2>'+gdText('Campaign')+'</h2>'+
@@ -41,19 +41,19 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
   '<ul class="campaign-goals">'+goals.map(([done,label])=>'<li class="'+(done?'earned':'')+'">'+ratingIcon()+
    '<span>'+label+'</span>'+(done?'<strong>Earned</strong>':'')+'</li>').join('')+'</ul>'+
   '<div class="campaign-prizes"><span>'+coin+' <b>'+number(clearPrize)+'</b> first clear'+(cleared?' ✓':'')+'</span>'+
-  '<span class="campaign-key-prize">'+ico('demonKey')+' <b>'+keyPrize+' Demon Keys</b> first clear'+(cleared?' ✓':'')+'</span>'+
+  '<span class="campaign-key-prize" title="'+exactAmount(keyPrize)+' Demon Keys">'+ico('demonKey')+' <b>'+number(keyPrize)+(keyPrize===1?' Demon Key':' Demon Keys')+'</b> first clear'+(cleared?' ✓':'')+'</span>'+
   '<span>'+coin+' <b>'+number(masteryPrize)+'</b> 3-star bonus'+(mastered?' ✓':'')+
   '</span><span>'+coin+' <b>'+(cleared?'≈ '+number(campaignRepeatMultiplier)+'×</b> replay bounties':number(campaignFirstMultiplier)+'×</b> bounties on first clear')+'</span></div>'+
   '</div></article><div class="campaign-map" aria-label="Campaign stages">'+map+'</div></div></section>';
 }
 
 export function campaignOutcome(b){
- const stage=stageFor(b.campaign),receipt=b.campaignReceipt;
+ const stage=stageForBattle(b),receipt=b.campaignReceipt;
  if(!receipt)return '';
  const stars=Array.from({length:3},(_,i)=>i<receipt.medals?ratingIcon():'<span class="empty-medal">☆</span>').join('');
  const awards=[receipt.first?'First clear':'',receipt.mastered?'3-star mastery':''].filter(Boolean).join(' · ');
  return '<div class="campaign-outcome"><span class="earned-stars" aria-label="'+receipt.medals+' of 3 stars">'+stars+'</span>'+
-  '<span>'+b.seq+' / '+stage.turns+' turns · '+receipt.survivors+' / 4 standing</span>'+
+  '<span>'+b.seq+' / '+stage.turns+' turns · '+receipt.survivors+' / '+(b.allies?.length??4)+' standing</span>'+
   '<strong class="campaign-clear-reward" title="+'+exactAmount(b.earned)+' coins earned">'+coin+' +'+number(b.earned)+' coins earned</strong>'+
   (awards?'<span>'+awards+'</span>':'')+
   (receipt.demonKeys?'<strong class="campaign-key-prize">'+ico('demonKey')+' +'+number(receipt.demonKeys)+' Demon Keys</strong>':'')+'</div>';

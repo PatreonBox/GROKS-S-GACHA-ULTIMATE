@@ -8,16 +8,18 @@
 | Amethyst Crystal Run | Ricochet Love · Waterflame | Excerpt |
 | Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | Excerpt |
 | LIMBO Lost Keys | Isolation · NightHawk22 | Finale excerpt |
-| Nine Circles, Count Them | Nine Circles · Rukkus | Link to the original recording only |
+| Nine Circles, Count Them | NK – Nine Circles · Rukkus | Bundled excerpt in Normal and Endless |
 | Future Funk 99% | What’s a Future Funk? · LemKuuja | Link to the original recording only |
 | According to B | Beep Beep · Schtiffles | Excerpt |
 | iSpy a Blink | BIKE · Tanger | Link to the original recording only |
 | The Snooze Button (The Nightmare) | Polargeist · Step | Excerpt |
 | ReTraY in 8 Bits | Golden Haze (Prev) · Detious | Excerpt |
 | Cataclysm, Mini Version | At the Speed of Light · Dimrain47 | Excerpt |
-| Quantuese Processing | Blast Processing · Waterflame | Excerpt |
+| Quanteuse Processing | Blast Processing · Waterflame | Excerpt |
 
 Waterflame’s Blast Processing is trimmed to a 46-second excerpt with fades. [Original recording](https://www.newgrounds.com/audio/listen/507560) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
+
+Rukkus’s NK – Nine Circles uses a 16-bar excerpt starting at 0:38.92. The project owner confirmed permission to use the recording. [Original recording](https://www.newgrounds.com/audio/listen/533927)
 
 Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The project owner confirmed permission to use the track. [Original recording](https://www.newgrounds.com/audio/listen/523561)
 
@@ -25,7 +27,7 @@ Breakwater practice and the three card-training drills have no assigned level so
 
 ## Backgrounds and image provenance
 
-All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. Quantuese Processing uses a capture from its source card, Digital Descent. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
+All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
 
 | Artwork | What the project records establish |
 | --- | --- |

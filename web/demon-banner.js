@@ -1,6 +1,6 @@
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {finishLabels,finishPercent,finishVersion,rollFinish} from './card-finishes.js';
-import {bonusChance,cardCategories,packOddsVersion,randomBelow} from './pack-engine.js';
+import {bonusChance,cardCategories,packOddsVersion,packRerollChance,randomBelow} from './pack-engine.js';
 import {rankOddsVersion} from './card-economy.js';
 import {defaultOpeningXp,playerProgress} from './player-progression.js';
 import {featureLevel} from './level-access.js';
@@ -28,8 +28,7 @@ export const featuredOddsMultiplier=10;
 export const bannerSlideDifficulties=Object.freeze(difficulties.slice(1));
 export const keyBannerLevelCap=100;
 export const proOddsMultiplier=20;
-export const bannerLuckCap=500;
-export const bannerLuckBonus=luck=>Math.max(0,Math.min(bannerLuckCap,luck))*.001;
+
 export function bannerGuarantees(id){
  const banner=demonBanners[id];
  // Keep the two stored counters so existing savings carry over to the higher floors.
@@ -43,7 +42,7 @@ export function bannerGuarantees(id){
 export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,groups}={}){
  if(!Object.hasOwn(demonBanners,id))throw Error('Choose a Demon banner.');
  const levelBonus=Math.max(0,Math.min(keyBannerLevelCap,level))*.006;
- const luckBonus=bannerLuckBonus(luck);
+ const luckBonus=packRerollChance(luck);
  const multiplier=base?1:(1+levelBonus)*(1+luckBonus);
  const access=dropAccess(level),maximum=allRarities?impossibleIndex:access.rarity;
  const unit=tickets/1_000_000;

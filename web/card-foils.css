@@ -27,7 +27,14 @@
 :is(.holo-card,[data-finish="holo"]),
 .gd-card-back:has(~ .holo-card),
 .card-stock:has(> :is(.chest-card-front,.rare-front) > .holo-card){
- --finish-edge:linear-gradient(123deg,#ff90c9,#ffd585 19%,#b2f38c 34%,#81f7e8 48%,#90b8ff 64%,#d5a4ff 80%,#ff94cc);
+ --finish-edge:linear-gradient(120deg,#ff489b 0%,#ffbd32 16%,#d5ff69 28%,#37f6ce 44%,#59b5ff 60%,#b373ff 76%,#ff61c6 91%,#ffc98f);
+ --back-blend:normal;
+ --demon-ink-blend:soft-light;
+ --back-ink:
+  repeating-linear-gradient(116deg,#ffffff11 0 .6px,transparent .85px 3.5px),
+  linear-gradient(117deg,#cf327f 0%,#ef6c3d 13%,#efc655 24%,#57bf85 36%,#4bced5 48%,#427acb 62%,#8955c0 74%,#dd6ab6 88%,#de8854);
+ --holo-glaze:"";
+ --holo-highlight:linear-gradient(116deg,transparent 14%,#ffd0a82e 25%,#f4ffe060 33%,#8efff338 39%,transparent 46% 64%,#ff91ee52 74%,transparent 85%);
  --finish-body:linear-gradient(150deg,#483451,#242739 49%,#172e3a 76%,#3c2d50);
  --finish-shadow:0 0 14px #a8c6ff40,inset 0 0 16px #aaaaff25;
 }
@@ -37,19 +44,19 @@
  --finish-edge:conic-gradient(from 208deg,#6741bd,#b49dff 13%,#d5fdff 23%,#398be4 36%,#6a41ca 48%,#ffb3ef 65%,#a35ffa 79%,#5bcfff 92%,#6741bd);
  --galaxy-starlight:"";
  --back-blend:normal;
- --demon-ink-blend:luminosity;
+ --demon-ink-blend:soft-light;
  --galaxy-glint:radial-gradient(ellipse closest-side,#fff 13%,#edddffc7 43%,transparent);
- --galaxy-paper:
-  radial-gradient(ellipse 66% 36% at 9% 76%,#e165dfbb 0%,#973ed372 43%,transparent 80%),
-  radial-gradient(ellipse 43% 64% at 98% 18%,#64ebfcaf 0%,#3b7add54 42%,transparent 80%),
-  radial-gradient(ellipse 70% 23% at 47% 48%,#ad7afa82 0%,transparent 72%),
-  linear-gradient(135deg,#130d32 2%,#372366 23%,#28338b 40%,#823fa8 51%,#263e89 63%,#352166 77%,#17102f);
- --galaxy-sheen:linear-gradient(127deg,transparent 20%,#62ecfb26 36%,#f2baff62 48%,#9c79f83d 55%,transparent 72%);
+ --back-ink:
+  radial-gradient(ellipse at 13% 73%,#ed27d433,transparent 40%),
+  radial-gradient(ellipse at 86% 25%,#156af63b,transparent 38%),
+  linear-gradient(128deg,#4318711f 10%,transparent 52%,#52075926),
+  url('/card-art/backs/nebula-foil.webp');
+ --galaxy-sheen:linear-gradient(127deg,transparent 16%,#36ccff28 31%,#b8a2ff60 45%,#ff63d44d 51%,#844cff29 58%,transparent 73%);
  --galaxy-stars:
   radial-gradient(circle at 11% 17%,#fff 0 .65px,transparent 1.35px),
   radial-gradient(circle at 72% 36%,#c7f6ff 0 .65px,transparent 1.2px),
   radial-gradient(circle at 36% 84%,#fed8ff 0 .85px,transparent 1.65px);
- --finish-body:radial-gradient(ellipse at 67% -3%,#372450,#151329 48%,#070910 77%,#100c25);
+ --finish-body:linear-gradient(168deg,#341055d9,#0a1230e6 42%,#301150b8),url('/card-art/backs/nebula-foil.webp') center / cover;
  --finish-shadow:0 0 15px #9165ed55,inset 0 0 18px #a682ef32;
 }
 :is(.level-card,.fighter.full-card,.merge-result,.trade-card):is(.holo-card,.antimatter-card,[data-finish="holo"],[data-finish="antimatter"]),
@@ -68,7 +75,7 @@
 
 :is(.holo-card,[data-finish="holo"]) :is(.card-art,.combat-art,.trade-card-art)::after{
  background-image:repeating-linear-gradient(116deg,#d7e3ff16 0 1px,transparent 1px 5px),
-  linear-gradient(116deg,#f08cde83,#ffbfa95c 19%,#fff29185 33%,#65ffcda1 46%,#78b3ffb2 62%,#b9a0ff78 77%,#ff9fd699 100%);
+  linear-gradient(116deg,#ff4f9f99,#ffad5182 18%,#fff561ad 31%,#49ffc6a8 45%,#4ed6ffb2 57%,#8a8bff96 72%,#ed64ff9e 86%,#ff7b9fa1);
  background-size:auto,142% 100%;
  background-position:center,calc(50% + var(--foil-reflection,0%)) 50%;
  mix-blend-mode:screen;
@@ -98,7 +105,15 @@
 .profile-best-card[data-finish="antimatter"] .profile-card-viewport{
  background:radial-gradient(ellipse at 28% 86%,#342749,transparent 65%),linear-gradient(135deg,#18142d,#162d41);
 }
-/* The nebula is printed beneath the level photograph. Starlight sits below the castle and lettering. */
+/* The flecks sit over the ink so photographs, type and emblems share the same paper. */
+.gd-card-back-print::before{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
+ background:url('/card-art/backs/linen-grain.webp') repeat 0 0 / 76px 76px;
+ box-shadow:inset 0 0 0 1px #28203a45;mix-blend-mode:soft-light;opacity:.58;
+}
+.gd-card-back-print{isolation:isolate}
+/* Foil is below the printed logo and face. */
+
 .gd-card-back-print::after{
  content:var(--galaxy-starlight,none);position:absolute;inset:0;pointer-events:none;
  background-image:var(--galaxy-glint),var(--galaxy-glint),var(--galaxy-glint),var(--galaxy-glint),var(--galaxy-stars),var(--galaxy-sheen);
@@ -106,6 +121,9 @@
  background-position:14% 29%,14% 29%,84% 67%,84% 67%,0 0,8px 9px,21px 19px,calc(50% + var(--foil-reflection,0%)) center;
  background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat,repeat,repeat,no-repeat;
  mix-blend-mode:screen;
+}
+.gd-card-back-print:where([data-finish="holo"] *,.gd-card-back:has(~ .holo-card) *,.card-stock:has(.chest-card-front>.holo-card,.rare-front>.holo-card) *)::after{
+ content:var(--holo-glaze);background:var(--holo-highlight) calc(50% + var(--foil-reflection,0%)) center / 135% 100%;
 }
 .gd-card-back-artwork{z-index:1}
 .trade-card[data-finish="antimatter"] .trade-card-kind b{

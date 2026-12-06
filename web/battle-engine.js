@@ -1,8 +1,9 @@
+import {remixPhysicsVersion} from './remix-physics.js';
 import {addCardXP,cardGrowth,drillCardXpPerClear,legacyCardLevelCap} from './card-growth.js';
 import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
 
-import {stageFor,settleCampaignClear,campaignBounty} from './campaign.js';
+import {stageForBattle,settleCampaignClear,campaignBounty} from './campaign.js';
 import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
@@ -114,10 +115,10 @@ export function enemyIntent(b){
  const index=active(b.enemies,b.enemyTurn);
  if(index<0||b.status!=='active')return null;
  const caster=b.enemies[index],kit=skillsFor(caster);
- const opensWithCast=b.seq===0&&stageFor(b.campaign)?.openCast;
+ const opensWithCast=b.seq===0&&stageForBattle(b)?.openCast;
  const charged=(opensWithCast||b.seq%3===1||b.seq%5===4)&&remainingCooldown(caster,b)===0;
  const focus=charged||(b.tier>=4&&(b.tier>=8||b.seq%2===0));
- const aim=focus?mostHurt(b.allies):active(b.allies,(b.seq+index)%4);
+ const aim=focus?mostHurt(b.allies):active(b.allies,(b.seq+index)%b.allies.length);
  const staggered=!charged&&nextBasicStaggered(caster,b.seq+1);
  return {index,aim,charged,staggered,school:charged?kit.signature:kit.basic,art:charged?kit.signatureArt:kit.basicArt,
   name:staggered?'Staggered':charged?kit.signatureName:kit.basicName};
@@ -157,7 +158,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  if(b.damageDealt==null||b.damageTaken==null)Object.assign(b,battleDamageTotals(b));
  b.events=[];b.seq++;
  if(move==='retreat'){b.status='retreated';b.log.unshift('Squad withdrew with all earned bounties.');return b}
- if(swap)b.relayAt=seq+(stageFor(b.campaign)?.relay||3);
+ if(swap)b.relayAt=seq+(stageForBattle(b)?.relay||3);
  let interrupted=false;
  const emit=(kind,side,index,amount,extra={})=>b.events.push({kind,side,index,amount,...extra});
  const notes=[];
@@ -436,7 +437,7 @@ export function forecastMove(b,move,target,actor){
 }
 
 const walletFrom = async (action,args) => (await gameCommand(action,args)).wallet;
-export const saveSquad = ids => walletFrom('arena.squad',{ids});
+export const saveSquad = (ids,finishes) => walletFrom('arena.squad',{ids,finishes});
 export const enterArena = (ids,tier,remixId=null,{campaign=false}={}) => walletFrom('arena.begin',{ids,tier,remixId,campaign});
 export const battleAction = (id,seq,move,target,actor) => gameCommand('arena.move',{id,seq,move,target,actor},undefined,{deferReward:true});
 export const equipTechnique = (id,seq,actor,choice) => walletFrom('arena.technique',{id,seq,actor,choice});
@@ -470,6 +471,6 @@ export async function finishDrill(token,proof){
  const {wallet,result} = await gameCommand('drill.finish',{token,proof});
  return {wallet,...result};
 }
-export const startRemix = async(id,mode='normal') => (await gameCommand('remix.begin',{id,mode},null)).result;
+export const startRemix = async(id,mode='normal') => (await gameCommand('remix.begin',{id,mode,version:remixPhysicsVersion},null)).result;
 export const checkpointRemix = (token,proof) => gameCommand('remix.checkpoint',{token,proof});
 export const recordRemix = (token,proof) => gameCommand('remix.finish',{token,proof});

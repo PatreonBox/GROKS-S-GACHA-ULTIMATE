@@ -303,7 +303,7 @@ img.game-card-stat-icon.sword {
 }
 .gd-card-back-artwork{position:absolute;inset:max(0px,calc(3.4% - var(--printed-rim)))}
 .gd-card-back-print:has(>gd-demon-print){background-color:color-mix(in srgb,var(--rarity-shadow,#28344b) 24%,#111724)}
-.gd-card-back-mark>.gd-card-back-print{background-image:var(--galaxy-paper,var(--print-paper));background-blend-mode:var(--back-blend,soft-light)}
+.gd-card-back-mark>.gd-card-back-print{background-image:var(--back-ink,var(--print-paper));background-blend-mode:var(--back-blend,soft-light)}
 gd-demon-print{display:block;position:absolute;inset:0;container-type:size;overflow:hidden;opacity:.7;mix-blend-mode:var(--demon-ink-blend,normal)}
 gd-demon-print[data-extreme][data-discovery]{opacity:.01}
 .gd-card-back-mark gd-demon-print img{

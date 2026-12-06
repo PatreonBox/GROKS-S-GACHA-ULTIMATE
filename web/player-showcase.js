@@ -18,9 +18,28 @@ const skins=new Map(cubeCatalog.map(cube=>[cube.id,cube]));
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const controls=[['pan','pan','Pan camera'],['out','zoomOut','Zoom out'],['in','zoomIn','Zoom in'],['reset','aim','Reset camera']];
 
+export function showCardGallery(root,cards,localCover=()=>''){
+ root.replaceChildren();
+ const nav=document.createElement('div'),mount=document.createElement('div');
+ nav.className='profile-showcase-nav';
+ nav.setAttribute('role','group');nav.setAttribute('aria-label','Showcased cards');
+ function select(index){
+  for(const [slot,button] of [...nav.children].entries())button.setAttribute('aria-pressed',String(slot===index));
+  showBestCard(mount,cards[index],localCover);
+ }
+ if(cards.length>1){
+  for(const [index,card] of cards.entries()){
+   const button=document.createElement('button');
+   button.type='button';button.className='outline';button.textContent=card.title;
+   button.onclick=()=>select(index);nav.append(button);
+  }
+  root.append(nav);
+ }
+ root.append(mount);select(0);
+}
 export function showBestCard(root,card,localCover){
  if(!card){root.textContent='No cards to showcase yet.';return}
- const image=impossibleCover(card.id)||localCover(card.id)||'/api/thumbnail/'+card.id+'/small';
+ const image=impossibleCover(card.id)||card.art||localCover(card.id)||'/api/thumbnail/'+card.id+'/small';
  const mode=Object.hasOwn(finishLabels,card.finish)?card.finish:'standard';
  const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='standard'?'':ico(mode)+' ';
  const rarity=cardRarity(card),rank=displayCardRank(card);
@@ -32,7 +51,7 @@ export function showBestCard(root,card,localCover){
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
  const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];
- root.innerHTML='<section class="profile-best-card" aria-label="Best card showcase" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
+ root.innerHTML='<section class="profile-best-card" aria-label="Showcased card" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
   '<div class="profile-card-viewport"><div class="profile-card-figure package-float card-stock" aria-hidden="true">'+cardStockEdges+
   '<div class="profile-card-face game-card collectible-card">'+collectibleFront({...card,rank,rarity,art,odds,finishes,
    edition:firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>'+
@@ -53,7 +72,9 @@ export function showBestCard(root,card,localCover){
 }
 
 export async function visitKingdom(root,plot,alias){
- const {createKingdomWorld}=await import('/kingdom-world.js');
+ // The scene is a separately built browser entry.
+ const sceneModule='/kingdom-world.js';
+ const {createKingdomWorld}=await import(sceneModule);
  if(!root.isConnected||root.hidden)return;
  const scene=document.createElement('section');
  scene.className='profile-visit';

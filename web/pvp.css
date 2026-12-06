@@ -342,3 +342,19 @@
 .pvp-squad-list{grid-template-columns:repeat(auto-fill,minmax(min(135px,43%),1fr));gap:.55rem}
 .pvp-squad-slot{min-width:0}
 .pvp-slot-header,.pvp-slot-order{width:100%}
+
+.squad-editor .pvp-squad-filters{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto;align-items:end}
+.squad-editor .pvp-squad-filters [data-auto]{min-height:40px}
+.squad-editor .squad-empty{color:#b6d0df;border:2px dashed #627682;border-radius:.45rem;text-align:center;align-content:center;min-height:5rem}
+.squad-editor .squad-empty span{font-size:.88rem}
+.squad-editor .squad-save-summary{display:grid;gap:.2rem;flex:1}
+.squad-editor .squad-save-summary [role=status]{font-size:.78rem}
+.squad-editor .squad-save-summary [role=status]:not(:has(.gd-text-word:not(:empty))){display:none}
+.squad-editor>footer{z-index:2;flex-wrap:wrap}
+@media(max-width:550px){
+ .squad-editor .pvp-squad-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .squad-editor .pvp-squad-filters{align-items:stretch}
+ .squad-editor .pvp-squad-filters [data-auto]{align-self:end}
+ .squad-editor>footer{gap:.35rem;padding:.5rem .72rem}
+ .squad-editor>footer button{padding-inline:.6rem}
+}

@@ -1,0 +1,151 @@
+@font-face {
+ font-family: "Kingdom Print";
+ src: url('/interface-art/kingdom-print.woff2') format('woff2');
+ font-weight: 100 900;
+ font-display: swap;
+}
+:root {
+ --gd-print-font: "Kingdom Print", "GD Main", Barlow, system-ui, sans-serif;
+ --gd-panel-art: url('/interface-art/kingdom-panel.svg');
+}
+
+/* The fixed-width caps and center tabs keep their proportions across panels. */
+body :is(.daily-menu-entry, .daily-rewards, .players-podium, .player-ranks-table, #results .tablewrap,
+ .game-notifications, dialog.player-dialog, dialog.unsaved-changes, dialog.pvp-lobby-dialog,
+ dialog.merge-modal, dialog.banner-dialog, dialog.achievement-dialog, dialog.afk-dialog,
+ dialog.orders-sheet, dialog.battle-retreat, dialog.feed-warning, dialog.cube-mana-dialog,
+ dialog.cube-color-dialog, dialog.kingdom-room-chooser, dialog.kingdom-build-menu,
+ dialog.kingdom-guest-index, dialog.army-series-picker, dialog.help-sheet, dialog.coin-code, dialog#dialog) {
+ border: solid transparent;
+ border-width: 16px 8px 17px;
+ border-radius: 8px;
+ background: var(--gd-panel-art) center / 100% 100% no-repeat border-box;
+ box-shadow: 0 3px 0 #130e0c, 0 8px 20px #07071059;
+ color: #fff9ef;
+}
+body :is(.player-dialog, .daily-menu-entry, .daily-rewards, .players-podium,
+ #playersPage, .game-notifications, .unsaved-changes, dialog.pvp-lobby-dialog) {
+ --game-font: var(--gd-print-font);
+ font-family: var(--gd-print-font);
+ letter-spacing: .008em;
+ line-height: 1.36;
+ font-synthesis: none;
+}
+body :is(.player-dialog, .daily-menu-entry, .daily-rewards, .players-podium,
+ #playersPage, .game-notifications, .unsaved-changes, dialog.pvp-lobby-dialog) :is(button,select,input,textarea,label,option) {
+ font-family: var(--gd-print-font);
+}
+body :is(.player-dialog, dialog.pvp-lobby-dialog) .collectible-card {
+ --game-font: "GD Main", Barlow, system-ui, sans-serif;
+ font-family: var(--game-font);
+}
+body :is(.player-dialog, dialog.pvp-lobby-dialog, .game-notifications, .players-podium, .unsaved-changes)
+ :is(h2, h3, .outline, .primary, .rank-player, .player-stats dd, .podname strong, .profile-rank b) {
+ paint-order: stroke fill;
+ -webkit-text-stroke: .09em #221611;
+ text-shadow: 0 .085em .045em #25130e;
+}
+body :is(.player-dialog, dialog.pvp-lobby-dialog, .game-notifications, .players-podium, .unsaved-changes)
+ :is(.gd-text-art, .collectible-card) {
+ -webkit-text-stroke: 0;
+ text-shadow: none;
+}
+body :is(.daily-menu-entry, .players-podium, .player-ranks-table){padding:clamp(7px,1.15vw,15px)}
+body .players-podium .miniicon {
+ width:33px;height:33px;border:0;
+ background:url('/interface-art/leaderboard-plate.webp') center / contain no-repeat;
+}
+body .players-podium .miniicon :is(svg,img){width:19px;height:19px}
+body :is(.players-podium .pod-title, .notification-heading){margin:0 0 5px}
+body .players-podium .podlink {
+ --gd-ink:#fff;position:static;align-self:stretch;
+ display:flex;justify-content:center;align-items:center;min-height:36px;padding:5px 10px;
+ margin-top:8px;border:7px solid transparent;border-radius:8px;
+ border-image:url('/assets/ui/buttons/wide-blue.webp') 34 fill / 8px stretch;
+ background:none;color:white;font-size:.8rem;line-height:1.15;text-align:center;
+ text-shadow:0 1px 2px #131023;
+}
+body :is(.players-podium .podrows, .player-ranks-table table, .daily-reward-board, .notification-list) {
+ background:#492617ab;border-radius:5px;
+}
+body .players-podium .podrows {padding:0 7px}
+body .players-podium :is(.ranked-entry,.rank-pending),
+body .player-ranks-table :is(th,td) {border-color:#ebbd8547}
+body .player-ranks-table td {vertical-align:middle}
+body .players-podium .rank-power small,
+body :is(.daily-menu-entry, .player-ranks-table, .players-podium) :is(small,.rank-empty,.rank-private,th),
+body .rank-pending {color:#ffe7c9}
+body .daily-menu-status {color:#fff0cc}
+body .daily-menu-entry[data-ready="true"] .daily-menu-status {color:#d2ff94}
+body .daily-header, body .player-dialog-head, body .pvp-lobby-dialog>header {
+ border-radius:0;border-bottom:2px solid #4e291b;
+ background:#804727;color:#fff9ee;
+}
+.gd-text-art {font-family:var(--gd-print-font)}
+body .daily-header p, body .player-profile-heading small, body .player-form-note, body .profile-privacy small {color:#ffe5c7}
+body .daily-body {padding:clamp(8px,1.4vw,18px)}
+body .daily-panel {background:#693b28}
+body .daily-panel.daily-next {background:#513121}
+body .daily-actions {background:#402718}
+body .daily-prize, body .daily-reward-board {border-color:#c38c52}
+body .daily-slot {color:#fff0d9;background:#4e2f20;border-color:#a77b4a}
+body .daily-slot[data-stage="ready"] {color:#f4ffaf;background:#47561d;border-color:#beed53}
+body .daily-slot[data-stage="claimed"] {color:#d8fff0;background:#245146;border-color:#76d391}
+body .daily-slot[data-stage="next"] {color:#dfedff;background:#364973;border-color:#9dbbeb}
+body .daily-progress b, body .daily-progress h2 {color:#fff3d4}
+body .player-dialog-body {padding:clamp(9px,2vw,18px)}
+body .player-dialog :is(.player-stats>div,.profile-rank,.profile-privacy,.rare-reveal-setting) {
+ background:#53301f;border:1px solid #bb8655;border-radius:6px;
+ box-shadow:inset 0 1px #f5ca9130;
+}
+body .player-stats .player-collection-stat {background:#4d3125;border-color:#dbab62}
+body .player-stats :is(dt,small){color:#ffe3b6}
+body .player-stats dd {font-size:clamp(16px,3.6vw,23px);line-height:1.23}
+body .player-dialog .profile-rank {padding:5px 9px}
+body .player-dialog .profile-rank b {color:#ffe076}
+body .profile-showcase-nav {flex-wrap:wrap}
+body .profile-sources{border-color:#ca986e}
+body .game-notifications {padding:9px}
+body .notification-list {padding:3px}
+body .notification-item {background:#5e3928;border-color:#a37549}
+body .notification-item[data-unread="true"] {background:#764a30;border-color:#ffd273}
+body .notification-detail :is(small,time),body .notification-status,body .game-notifications form p {color:#ffe8c7}
+body .notification-heading h2 {font-size:clamp(15px,4vw,23px)}
+body .unsaved-changes p {color:#fff2dc}
+body .pvp-lobby-dialog>footer {background:#5b3423;border-color:#b98659}
+
+body .profile-showcase-nav button[aria-pressed="true"] {color:#fff}
+body .player-profile-heading {margin-bottom:10px}
+body #results .leveltable th {
+ color:#ffe7ab;background:#6b4027;
+ font:400 .72rem/1.25 var(--gd-print-font);letter-spacing:.025em;
+}
+body #results .leveltable td {background:#31251f;border-color:#674928}
+body #results .leveltable tr:nth-child(even) td {background:#392a21}
+body #results .leveltable tr:hover td {background:#4a3225}
+@media (max-width:470px) {
+ body .player-dialog .player-profile-heading, body .ranked-profile-heading {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 9px;
+ }
+ body :is(.player-profile-heading,.ranked-profile-heading) .profile-rank {
+  grid-column:2;justify-self:start;display:flex;align-items:center;gap:6px;margin:0;
+  padding:3px 7px;line-height:1.15;
+ }
+ body :is(.player-profile-heading,.ranked-profile-heading) .profile-rank small {margin:0}
+ body :is(.player-profile-heading,.ranked-profile-heading) .profile-rank b {font-size:.85rem}
+}
+@media (max-width:630px) {
+ body .player-dialog .player-menu-heading {flex-wrap:wrap}
+ body #playersPage .player-ranks-heading {align-items:start;flex-wrap:wrap}
+ body .player-ranks-table {overflow-x:auto}
+ body .player-ranks-table :is(td,th){padding:6px 4px;font-size:.77rem}
+ body .player-ranks-table td:nth-child(2){width:auto}
+ body .player-ranks-heading p{font-size:.82rem}
+ body .players-podium .rank-power small,body .daily-menu-status{font-size:.7rem}
+ body .player-stats>div {padding:8px}
+}
+@media (forced-colors:active) {
+ body :is(.players-podium,.player-ranks-table,.daily-menu-entry,.daily-rewards,.game-notifications,dialog) {
+  border:2px solid CanvasText;background:Canvas;color:CanvasText;box-shadow:none;
+ }
+}

@@ -97,7 +97,17 @@ export function setupNotifications({load,mark,membershipResult}){
  }
  function paint(){
   badge.hidden=!state.unread;
-  badge.textContent=state.unread?(state.unread>99?'99+':String(state.unread))+'!':'';
+  if(badge.dataset.count!==String(state.unread)){
+   badge.dataset.count=String(state.unread);
+   badge.replaceChildren();
+   if(state.unread){
+    const count=document.createElement('b');
+    count.textContent=state.unread>99?'99+':String(state.unread);
+    const alert=document.createElement('img');
+    alert.src='/assets/ui/new-alert.webp';alert.alt='';
+    badge.append(count,alert);
+   }
+  }
   bell.setAttribute('aria-label',state.unread?'Notifications, '+state.unread+' unread':'Notifications');
   readAll.hidden=!state.unread;
   readAll.disabled=changing;

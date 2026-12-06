@@ -1,4 +1,5 @@
 import {combatPower,combatStatsVersion,statsFor} from '../web/battle-engine.js';
+import {copiesByFinish,tradeUnits} from '../web/trade-rules.js';
 import {playerProgress} from '../web/player-progression.js';
 
 export {combatPower};
@@ -14,6 +15,27 @@ export function collectionPower(records,wallet,changes=new Map()){
  }
  return Math.min(Number.MAX_SAFE_INTEGER,power);
 }
+// Keep integer trade units until display, exactly as in a trade receipt.
+export function collectionRep(records){
+ let units=0;
+ for(const card of records){
+  if(!(card.copies>0)||!Array.isArray(card.row))continue;
+  const basePower=combatPower(statsFor(card.row));
+  for(const [finish,count] of Object.entries(copiesByFinish(card))){
+   if(count)units+=tradeUnits({finish,basePower})*count;
+  }
+ }
+ return Math.min(units,Number.MAX_SAFE_INTEGER);
+}
+export function updatedCollectionRep(records,changes,previous){
+ if(previous==null||previous===Number.MAX_SAFE_INTEGER){
+  const merged=new Map(records.map(card=>[card.id,card]));
+  for(const [id,card] of changes)merged.set(id,card);
+  return collectionRep(merged.values());
+ }
+ const replaced=records.filter(card=>changes.has(card.id));
+ return Math.min(Number.MAX_SAFE_INTEGER,previous-collectionRep(replaced)+collectionRep(changes.values()));
+}
 export const powerIsCurrent=record=>record.power_version===combatStatsVersion&&record.collection_power!==null;
 export const rankingVersion=combatStatsVersion;
 
@@ -27,13 +49,14 @@ function rankScope({adminOwner,discordOnly,testRankingOwners}){
 }
 async function fillPlayerPower(db,{where,args},inventory){
  const {results:players}=await db.prepare(`SELECT p.player_id,p.revision,p.wallet FROM game_profiles p
-  WHERE ${where} AND (p.collection_power IS NULL OR p.power_version<>?)`).bind(...args,rankingVersion).all();
+  WHERE ${where} AND (p.collection_power IS NULL OR p.power_version<>? OR p.collection_rep IS NULL)`).bind(...args,rankingVersion).all();
  for(let i=0;i<players.length;i+=24){
   const changes=await Promise.all(players.slice(i,i+24).map(async row=>{
    const wallet=JSON.parse(row.wallet);
-   const power=collectionPower(await inventory(db,row.player_id),wallet);
-   return db.prepare('UPDATE game_profiles SET collection_power=?,power_version=?,ranking_xp=? WHERE player_id=? AND revision=?')
-    .bind(power,rankingVersion,wallet.playerXp||0,row.player_id,row.revision);
+   const records=await inventory(db,row.player_id);
+   const power=collectionPower(records,wallet);
+   return db.prepare('UPDATE game_profiles SET collection_power=?,collection_rep=?,power_version=?,ranking_xp=? WHERE player_id=? AND revision=?')
+    .bind(power,collectionRep(records),rankingVersion,wallet.playerXp||0,row.player_id,row.revision);
   }));
   await db.batch(changes);
  }
@@ -45,10 +68,10 @@ export function discordAvatar(row){
 }
 
 const rankingsQuery=(where,testing)=>`WITH ranked AS (
-  SELECT p.player_id,p.collection_power AS power,p.ranking_xp AS xp,
+  SELECT p.player_id,p.collection_power AS power,p.collection_rep AS repUnits,p.ranking_xp AS xp,
    COALESCE(${testing?"NULLIF(d.username,''),":''}NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias,'Player ' || substr(p.player_id,-4)) AS alias,
    d.discord_id,d.avatar_hash,d.default_avatar_index,json_extract(p.wallet,'$.profileHidden') AS profile_hidden,
-   COUNT(*) OVER() AS population,ROW_NUMBER() OVER (ORDER BY p.collection_power DESC,p.ranking_xp DESC,p.player_id) AS place
+   RANK() OVER (ORDER BY p.collection_rep DESC) AS repPlace,COUNT(*) OVER() AS population,ROW_NUMBER() OVER (ORDER BY p.collection_power DESC,p.ranking_xp DESC,p.player_id) AS place
   FROM game_profiles p
   LEFT JOIN game_discord_profiles d ON p.owner='discord:' || d.discord_id
   LEFT JOIN game_scores s ON p.player_id=s.player_id
@@ -66,13 +89,13 @@ const rankedRow=row=>({id:row.player_id,place:row.place,population:row.populatio
  avatar:discordAvatar(row),mine:Boolean(row.mine),profileHidden:Boolean(row.profile_hidden)});
 
 export async function playerPosition(db,options){
- const results=await selectRanked(db,options,' SELECT place,population FROM ranked WHERE player_id=?',options.playerId);
+ const results=await selectRanked(db,options,' SELECT place,population,repPlace,repUnits FROM ranked WHERE player_id=?',options.playerId);
  return results[0]??null;
 }
 
 export async function rankedPlayer(db,options,target){
  const [match]=await selectRanked(db,options,' SELECT *,player_id=? AS mine FROM ranked WHERE player_id=?',options.playerId,target);
- return match?rankedRow(match):null;
+ return match?{...rankedRow(match),repPlace:match.repPlace}:null;
 }
 
 export async function playerStandings(db,options){
