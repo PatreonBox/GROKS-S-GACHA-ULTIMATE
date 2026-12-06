@@ -25,7 +25,7 @@ export const sectionGuides={
   ['Check the guarantees','Each banner has separate '+demonPity.legendary+'- and '+demonPity.mythic+'-draw guarantees. Standard starts at Legendary and Mythic, with both rarities rising one step per banner tier.'],
   ['Review past openings','Open Gacha History to revisit completed pulls, including guaranteed cards and foils.']
  ]},
- 'demon-key-shop':{title:'Demon Key Shop',art:'/assets/packs/gem.png',steps:[
+ 'demon-key-shop':{title:'Demon Key Shop',art:'/interface-art/key-shop-demon-key.webp',steps:[
   ['Trade gems for keys','Each Demon Key costs '+demonKeyPrice+' gems. Buy up to '+demonKeyDailyStock+' keys per day. The Key Shop shows when stock resets.']
  ]},
  'pack-shop':{title:'Coin Packs',art:'/assets/packs/coin.png',steps:[

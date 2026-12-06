@@ -12,7 +12,8 @@ import {featureLevel} from './level-access.js';
 import {playerProgress} from './player-progression.js';
 import {achievementById} from './progression-rules.js';
 
-const mana='<img src="'+manaIcon+'" alt="">';
+const mana='<img class="cube-mana-icon" src="'+manaIcon+'" alt="">';
+const shopBag='<img src="/assets/ui/cube-shop-bag.webp" alt="">';
 const manaLevel=featureLevel('kingdom');
 const tiers=Object.keys(cubeRarities);
 const catalog=cubeCatalog.toSorted((a,b)=>tiers.indexOf(a.rarity)-tiers.indexOf(b.rarity));
@@ -20,7 +21,7 @@ const definitions=new Map(catalog.map(cube=>[cube.id,cube]));
 const filters={all:'All cubes',mana:'Mana Orbs',achievement:'Achievements',owned:'Owned'};
 const channels={primary:'Primary',secondary:'Secondary',glow:'Glow'};
 const colorNames=Object.keys(channels);
-const colorField=name=>'<div class="cube-color-field"><label for="cube-'+name+'">'+channels[name]+' color</label><div>'+
+const colorField=name=>'<div class="cube-color-field"><label for="cube-'+name+'">'+gdText(channels[name]+' color')+'</label><div>'+
  '<input type="color" id="cube-'+name+'" data-channel="'+name+'"><input type="text" name="'+name+'" aria-label="'+channels[name]+
  ' hex color" minlength="7" maxlength="7" pattern="#[0-9a-fA-F]{6}" spellcheck="false" autocomplete="off" required></div></div>';
 
@@ -66,23 +67,23 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   return '<img src="'+(src||cube.icon)+'" alt="" data-kit="'+cube.kit+'"'+(src?' data-sculpted':' data-cube-preview="'+cube.id+'"')+(glowEnabled?' style="--icon-glow:'+glow+'"':'')+
    (lazy?' loading="lazy"':'')+' decoding="async">';
  }
- const customizeButton=cube=>'<button type="button" class="cube-customize" data-customize="'+cube.id+'" aria-haspopup="dialog" aria-label="Customize '+cube.name+'">'+ico('paintbrush')+'<span>Customize</span></button>';
+ const customizeButton=cube=>'<button type="button" class="sheet-control cube-button cube-customize" data-customize="'+cube.id+'" aria-haspopup="dialog" aria-label="Customize '+cube.name+'">'+ico('paintbrush')+gdText('Customize')+'</button>';
  const manaBalance=()=>wallet.kingdom?.mana||0;
  const level=()=>playerProgress(wallet.playerXp).level;
  function unlockAction(cube,active,has){
   const {id,name,unlock,price,achievementId}=cube;
-  if(has)return '<button type="button" data-cube="'+id+'" aria-label="'+(active?'Equipped ':'Equip ')+name+'" '+
-   (busy||active?'disabled':'')+'>'+(active?ico('check')+' Equipped':'Equip')+'</button>';
+  if(has)return '<button type="button" class="sheet-control cube-button cube-equip" data-cube="'+id+'" aria-label="'+(active?'Equipped ':'Equip ')+name+'" '+
+   (busy||active?'disabled':'')+'>'+(active?ico('check')+gdText('Equipped'):gdText('Equip'))+'</button>';
   if(unlock==='achievement'){
    const stage=achievementById(achievementId);
-   return '<a class="cube-requirement" href="#progression/achievements/'+achievementId+'" aria-label="View '+stage.name+
-    ' achievement for '+name+'">'+ico('lock')+'<span>Achievement</span><em>'+stage.name+'</em></a>';
+   return '<a class="sheet-control cube-button cube-requirement" href="#progression/achievements/'+achievementId+'" aria-label="View '+stage.name+
+    ' achievement for '+name+'">'+ico('lock')+gdText('Achievement')+'<em>'+stage.name+'</em></a>';
   }
-  if(level()<manaLevel)return '<button type="button" disabled>'+ico('lock')+'<span>Locked</span><em>Lvl '+manaLevel+'</em></button>';
+  if(level()<manaLevel)return '<button type="button" class="sheet-control cube-button" disabled>'+ico('lock')+gdText('Locked')+'<em>Level '+manaLevel+'</em></button>';
   const short=manaBalance()<price,action=short?'Where to get Mana Orbs':'Buy &amp; equip';
-  return '<button type="button" '+(short?'data-mana-help="'+id+'" aria-haspopup="dialog"':'data-cube="'+id+'"')+
+  return '<button type="button" class="sheet-control cube-button '+(short?'cube-cost-help':'cube-equip')+'" '+(short?'data-mana-help="'+id+'" aria-haspopup="dialog"':'data-cube="'+id+'"')+
    ' aria-label="'+action+' · '+name+' · '+exactAmount(price)+' Mana Orbs" '+(busy?'disabled':'')+'>'+
-   mana+'<span>'+compactStat(price)+' Mana Orbs</span><em>'+action+'</em></button>';
+   mana+gdText(compactStat(price)+' Mana Orbs')+'<em>'+(short?'Get Mana Orbs':action)+'</em></button>';
  }
  function paint(){
   if(!shown)return;
@@ -95,17 +96,17 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   viewport?.disconnect();pending.clear();
   root.setAttribute('aria-busy',String(busy));
   const focused=root.contains(document.activeElement)?document.activeElement.dataset:null;
-  root.innerHTML='<section class="cube-shop-hero" style="--cube:'+equipped.color+'">'+
-   '<div><h2>'+gdText('Cube shop')+'</h2><div class="cube-shop-count">'+
-   '<span>'+owned.length+' / '+catalog.length+' owned</span>'+(level()>=manaLevel?'<span>'+mana+compactStat(manaBalance())+' Mana Orbs</span>':'')+'</div>'+
-   (level()>=manaLevel?'<button type="button" class="cube-mana-help" data-mana-help="" aria-haspopup="dialog">'+ico('info')+'Where to get Mana Orbs</button>':'')+'</div>'+
-   '<div class="cube-equipped">'+preview(equipped)+'<div><small>Equipped</small><strong>'+equipped.name+'</strong>'+customizeButton(equipped)+'</div></div></section>'+
-   '<div class="cube-catalog-head"><h2>Cube catalog</h2><div class="cube-filters" role="group" aria-label="Filter cubes">'+
-   Object.entries(filters).map(([key,label])=>'<button type="button" data-cube-filter="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join('')+'</div></div>'+
+  root.innerHTML='<section class="cube-shop-hero">'+
+   '<div class="cube-shop-info"><h2>'+shopBag+gdText('Cube shop')+'</h2><div class="cube-shop-count">'+
+   '<span>'+gdText(owned.length+' / '+catalog.length+' owned')+'</span>'+(level()>=manaLevel?'<span>'+mana+gdText(compactStat(manaBalance())+' Mana Orbs')+'</span>':'')+'</div>'+
+   (level()>=manaLevel?'<button type="button" class="sheet-control cube-button cube-mana-help" data-mana-help="" aria-haspopup="dialog">'+ico('info')+gdText('Where to get Mana Orbs')+'</button>':'')+'</div>'+
+   '<div class="cube-equipped">'+preview(equipped)+'<div><small>'+gdText('Equipped','gold')+'</small><strong>'+gdText(equipped.name)+'</strong>'+customizeButton(equipped)+'</div></div></section>'+
+   '<div class="cube-catalog-head"><h2>'+gdText('Cube catalog')+'</h2><div class="cube-filters" role="group" aria-label="Filter cubes">'+
+   Object.entries(filters).map(([key,label])=>'<button type="button" class="sheet-control cube-button" data-cube-filter="'+key+'" aria-pressed="'+(filter===key)+'">'+gdText(label)+'</button>').join('')+'</div></div>'+
    '<div class="cube-cards">'+list.map(cube=>{
     const {id}=cube,active=equipped.id===id,has=ownsCube(wallet,id);
     const art=has?preview(playerCube(wallet,id),true):mysteryCubeIcon(cube);
-    return '<article class="cube-card"'+(active?' data-equipped':'')+' style="--cube:'+(has?cube.color:'#8390a5')+';--rarity:'+cubeRarities[cube.rarity]+'"><div class="cube-art">'+art+'</div><div class="cube-card-copy"><span>'+cube.rarity+'</span><h3 tabindex="-1">'+cube.name+'</h3>'+
+    return '<article class="cube-card"'+(active?' data-equipped':'')+' style="--rarity:'+cubeRarities[cube.rarity]+'"><div class="cube-art">'+art+'</div><div class="cube-card-copy"><span class="cube-rarity">'+gdText(cube.rarity)+'</span><h3 tabindex="-1">'+gdText(cube.name)+'</h3>'+
      '<div class="cube-card-actions">'+unlockAction(cube,active,has)+(has?customizeButton(cube):'')+'</div></div></article>';
    }).join('')+'</div>';
   for(const img of root.querySelectorAll('[data-cube-preview]')){
@@ -130,11 +131,11 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   const shortage=cube?.unlock==='mana'?Math.max(0,cube.price-manaBalance()):0;
   const steps='<ol>'+(hasForge?'':'<li>In <b>Build Mode</b>, choose <b>Production</b> and place a <b>Mana Forge</b> for '+formatCoins(forgePrice)+' coins.</li>')+
    '<li>Look for the blue Mana bubble above your forge. Select it when it appears to collect the stored Mana Orbs.</li></ol>';
-  dialog.innerHTML='<div class="cube-mana-dialog-head">'+mana+'<h2 id="cubeManaTitle">Where to get Mana Orbs</h2>'+
+  dialog.innerHTML='<div class="cube-mana-dialog-head">'+mana+'<h2 id="cubeManaTitle">'+gdText('Where to get Mana Orbs')+'</h2>'+
    '<button type="button" class="iconbtn" aria-label="Close Mana Orb help" autofocus>'+ico('x')+'</button></div>'+
    (shortage?'<p class="cube-mana-shortage">'+cube.name+' needs <b>'+compactStat(shortage)+' more Mana Orbs</b>.</p>':'')+steps+
-   '<div class="cube-mana-actions"><a class="primary" href="#kingdom">Open Kingdom'+ico('right')+'</a>'+
-   (!hasForge&&wallet.coins<forgePrice?'<a class="outline" href="#gacha/mine">Earn coins</a>':'')+'</div>';
+   '<div class="cube-mana-actions"><a class="sheet-control cube-button cube-equip" href="#kingdom">'+gdText('Open Kingdom')+ico('right')+'</a>'+
+   (!hasForge&&wallet.coins<forgePrice?'<a class="sheet-control cube-button" href="#gacha/mine">'+gdText('Earn coins')+'</a>':'')+'</div>';
   const close=()=>dialog.close();
   dialog.querySelector('button').onclick=close;
   for(const link of dialog.querySelectorAll('a'))link.onclick=close;
@@ -152,14 +153,14 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   if(editor||!ownsCube(wallet,id))return;
   const cube=playerCube(wallet,id),dialog=document.createElement('dialog');
   dialog.className='cube-color-dialog';dialog.dataset.kit=cube.kit;dialog.setAttribute('aria-labelledby','cubeColorTitle');
-  dialog.innerHTML='<form><div class="cube-color-heading"><h2 id="cubeColorTitle">Customize '+cube.name+'</h2><button type="button" class="outline" data-close-colors>'+ico('x')+' Close</button></div>'+
+  dialog.innerHTML='<form><div class="cube-color-heading"><h2 id="cubeColorTitle">'+gdText('Customize '+cube.name)+'</h2><button type="button" class="iconbtn" data-close-colors aria-label="Close">'+ico('x')+'</button></div>'+
    '<figure class="cube-color-preview"><div class="cube-color-view"><img alt="'+cube.name+' color preview" decoding="async">'+
    '<canvas hidden tabindex="0" role="img" aria-label="3D model of '+cube.name+'" aria-describedby="cubeOrbitHelp"></canvas></div>'+
    '<figcaption id="cubeOrbitHelp" hidden>Drag or use the arrow keys to turn the cube.</figcaption></figure>'+
    '<div class="cube-color-fields">'+colorField('primary')+colorField('secondary')+'</div>'+
-   '<section class="cube-glow-settings"><label class="cube-glow-toggle">'+ico('settingsCog')+'<span>Glow</span><input type="checkbox" name="glowEnabled" role="switch"></label>'+
+   '<section class="cube-glow-settings"><label class="cube-glow-toggle">'+ico('settingsCog')+gdText('Glow')+'<input type="checkbox" name="glowEnabled" role="switch"></label>'+
    '<fieldset class="cube-glow-color" data-glow-color aria-label="Glow color" hidden disabled>'+colorField('glow')+'</fieldset></section>'+
-   '<p role="status" data-color-status hidden></p><div class="cube-color-actions"><button type="button" class="outline" data-reset-colors>Reset colors</button><button type="submit" data-save-colors>Save colors</button></div></form>';
+   '<p role="status" data-color-status hidden></p><div class="cube-color-actions"><button type="button" class="sheet-control cube-button" data-reset-colors>'+gdText('Reset colors')+'</button><button type="submit" class="sheet-control cube-button cube-equip" data-save-colors>'+gdText('Save colors')+'</button></div></form>';
   const form=dialog.querySelector('form'),preview=dialog.querySelector('figure'),image=preview.querySelector('img'),canvas=preview.querySelector('canvas');
   const status=dialog.querySelector('[data-color-status]'),save=dialog.querySelector('[data-save-colors]');
   const fields=colorNames.map(channel=>({channel,text:form.elements.namedItem(channel),picker:form.querySelector('[data-channel="'+channel+'"]')}));

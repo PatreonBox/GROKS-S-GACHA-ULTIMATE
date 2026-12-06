@@ -385,17 +385,18 @@ function feedingPreview(f,player,targetId,sources,onlySpares=true){
  return {plan,expectedPlan:feedPlanKey(plan),confirmedTop:topFeedKey(plan),confirmedWaste:plan.wasted};
 }
 
-test('card feeding accepts any source strength, scales XP, and preserves spares atomically',async()=>{
+test('card feeding scales XP, leaves ineffective copies intact, and preserves spares atomically',async()=>{
  const f=fixture(),player=await f.open();
- const [target,other]=await pool('Hard'),[weaker]=await pool('Normal'),[cheap]=await pool('Auto');
+ const [target,other]=await pool('Hard'),[weaker]=await pool('Normal'),[cheap]=await pool('Auto'),[light]=await pool('Easy');
  const [extreme]=await pool('Extreme Demon');
- f.addCards(player.id,[target,other,weaker,cheap,extreme]);
+ f.addCards(player.id,[target,other,weaker,cheap,light,extreme]);
  f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
  const asSpare=row=>({row,copies:2});
  const worth=feedValue(target),same=feedQuote(asSpare(target),worth),less=feedQuote(asSpare(weaker),worth);
  assert.equal(same.xp,40);
  assert.ok(less.eligible&&less.xp>0&&less.xp<25*less.value/worth);
- assert.equal(feedQuote(asSpare(cheap),worth).xp,1);
+ assert.equal(feedQuote(asSpare(cheap),worth).xp,0);
+ assert.equal(feedQuote(asSpare(light),worth).xp,1);
  const rankedXP=[1600,1000,600,200,100,50,10,1].map(rank=>{
   const row=[...extreme];row[10]=rank;
   return feedQuote(asSpare(row),worth).xp;
@@ -403,7 +404,11 @@ test('card feeding accepts any source strength, scales XP, and preserves spares 
  assert.deepEqual(rankedXP,[825,866,908,949,990,1031,1073,1114]);
  assert.equal(feedQuote(asSpare(target),worth*20).eligible,true);
  assert.equal(feedQuote(asSpare(target),worth*20+1).eligible,true);
- assert.equal(feedQuote(asSpare(cheap),feedValue(extreme)).xp,1);
+ assert.equal(feedQuote(asSpare(cheap),feedValue(extreme)).xp,0);
+ const window=(await pool('Impossible')).find(row=>row[1]==='Open Window');
+ const grief=(await pool('Extreme Demon')).find(row=>row[10]===1);
+ const [insane]=await pool('Insane');
+ assert.deepEqual([cheap,weaker,insane,grief].map(row=>feedQuote(asSpare(row),feedValue(window)).xp),[0,1,4,801]);
  assert.equal(feedQuote(asSpare(target),worth*.4).valuable,true);
  assert.equal(feedQuote(asSpare(target),worth*.4+1).valuable,false);
  const remaining=async id=>{
@@ -418,7 +423,12 @@ test('card feeding accepts any source strength, scales XP, and preserves spares 
  assert.equal((await submit([line(other),line(other)])).status,400);
  assert.equal((await f.command(player,'card.feed',{targetId:extreme[0],sourceId:cheap[0],count:1,xp:40000})).status,400);
  f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',3,'$.holoCopies',1,'$.antimatterCopies',1) WHERE player_id=? AND level_id=?").run(player.id,other[0]);
- const id=crypto.randomUUID(),sources=[line(other),line(weaker),line(cheap)];
+ const invalid=await submit([line(other),line(cheap)]);
+ assert.equal(invalid.status,400);
+ assert.match((await invalid.json()).error,/0 XP/);
+ assert.equal((await remaining(cheap[0])).copies,2);
+ assert.equal((await remaining(other[0])).copies,3);
+ const id=crypto.randomUUID(),sources=[line(other),line(weaker),line(light)];
  const {confirmedTop}=feedingPreview(f,player,target[0],sources);
  assert.equal((await submit(sources)).status,400);
  const first=await submit(sources,id,{confirmedTop}),retry=await submit(sources,id,{confirmedTop});
@@ -431,6 +441,7 @@ test('card feeding accepts any source strength, scales XP, and preserves spares 
  const protectedCard=await remaining(other[0]);
  assert.deepEqual([protectedCard.copies,protectedCard.holoCopies,protectedCard.antimatterCopies],[2,1,1]);
  assert.equal((await remaining(weaker[0])).copies,1);
+ assert.equal((await remaining(cheap[0])).copies,2);
  assert.equal((await submit(sources)).status,400);
  const cap=cardLevelCap('Hard');
  f.store(player.id,w=>{w.training[target[0]].xp=xpAt(cap)-1;});
@@ -470,7 +481,7 @@ test('feeding a high-value spare requires confirmation and reports the exact XP 
 
 test('bulk feeding protects top-15 spends, reserves active copies and rejects stale reviews',async()=>{
  const f=fixture(),player=await f.open(),[target]=await pool('Extreme Demon');
- const basics=(await pool('Auto')).slice(0,19),roster=[target,...basics];
+ const basics=(await pool('Hard')).slice(0,19),roster=[target,...basics];
  f.addCards(player.id,roster);
  const setCopies=f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',?,'$.holoCopies',?,'$.antimatterCopies',?) WHERE player_id=? AND level_id=?");
  for(const row of roster)setCopies.run(1,0,0,player.id,row[0]);
@@ -510,15 +521,15 @@ test('bulk feeding protects top-15 spends, reserves active copies and rejects st
 });
 
 test('Feed all keeps high-ranking cards when cheaper copies fill the last XP slot',async()=>{
- const f=fixture(),player=await f.open(),[target,...rest]=await pool('Hard'),[cheap]=await pool('Auto');
- f.addCards(player.id,[target,cheap,...rest.slice(0,17)]);
+ const f=fixture(),player=await f.open(),[target,...rest]=await pool('Hard'),[cheap]=await pool('Easy'),[zero]=await pool('Auto');
+ f.addCards(player.id,[target,cheap,zero,...rest.slice(0,17)]);
  f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.training={[target[0]]:{xp:xpAt(cardLevelCap('Hard'))-1}}});
  const {plan,expectedPlan,confirmedTop}=feedingPreview(f,player,target[0]);
  assert.equal(confirmedTop,'');assert.equal(plan.items.length,1);assert.equal(plan.items[0].id,cheap[0]);
  const res=await f.command(player,'card.feed',{targetId:target[0],all:true,expectedPlan});
  assert.equal(res.status,200);assert.equal((await res.json()).result.xp,1);
  const check=f.sqlite.prepare("SELECT SUM(json_extract(card,'$.copies')) n FROM game_cards WHERE player_id=?");
- assert.equal(check.get(player.id).n,37);
+ assert.equal(check.get(player.id).n,39);
 });
 
 test('card-level caps apply by difficulty and preserve earned XP and old combat snapshots',()=>{

@@ -24,8 +24,8 @@ export function createSectionGuides(trigger){
   dialog.innerHTML='<div class="help-header"><img class="help-game-icon" src="'+guide.art+'" alt="">'+
    '<h2 id="sectionGuideTitle">'+gdText(guide.title)+'</h2><button type="button" class="help-close" aria-label="Close help">'+ico('x')+'</button></div>'+
    (locked?'<p class="guide-locked-note">The unlock level is shown on this page. You can check upcoming unlocks in Progression.</p>':'')+
-   '<ol class="section-guide-steps">'+guide.steps.map(([title,instruction])=>'<li><strong>'+title+'</strong><p>'+instruction+'</p></li>').join('')+'</ol>'+
-   '<div class="help-footer"><button type="button" class="guide-primary" autofocus>Got it</button></div>';
+   '<ol class="section-guide-steps">'+guide.steps.map(([title,instruction])=>'<li><strong>'+gdText(title)+'</strong><p>'+instruction+'</p></li>').join('')+'</ol>'+
+   '<div class="help-footer"><button type="button" class="guide-primary" autofocus>'+gdText('Got it')+'</button></div>';
   for(const control of dialog.querySelectorAll('button'))control.onclick=dismiss;
   dialog.showModal();
  }

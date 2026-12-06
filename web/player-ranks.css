@@ -79,8 +79,13 @@
 .player-ranks-heading button{flex:none}
 .player-ranks-refresh{display:grid;justify-items:end;gap:4px;text-align:right;flex:none}
 .player-ranks-refresh small{color:#b8c4da;font-size:.72rem}
-.rank-back{display:inline-flex;align-items:center;gap:3px;color:#a6dbff;font-size:.85rem;font-weight:700}
-.rank-back svg{width:15px;height:15px}
+body #playersPage .rank-back{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;max-width:100%;
+ width:max-content;padding:7px 14px;font-size:clamp(.68rem,2.6vw,.92rem);line-height:1.22;text-align:center;
+}
+.rank-back [data-icon=left]{display:grid;width:20px;flex:none}
+.rank-back [data-icon=left] img{width:100%;height:auto}
+.rank-back .gd-text-art{--gd-text-max:.92rem;}
 .player-ranks-table{padding:clamp(10px,2.2vw,24px);border:1px solid #49435b;border-radius:12px;background:linear-gradient(150deg,#202031,#171a27)}
 .player-ranks-table table{width:100%;border-collapse:collapse}
 .player-ranks-table :is(th,td){padding:9px 8px;border-bottom:1px solid #8c94b028;white-space:nowrap}

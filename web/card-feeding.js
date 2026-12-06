@@ -18,7 +18,9 @@ export function feedQuote(source,targetValue){
  const raritySteps=source.row[6]==='Extreme Demon'?cardRarity(source.row,source.row[10]||0).index-legendaryIndex:0;
  const baseXP=Math.round(feedXP(tier)*(1+.05*raritySteps));
  const ratio=Math.min(1,value/targetValue);
- const xp=eligible?Math.max(1,Math.floor(baseXP*ratio**2)):0;
+ // Relative combat power drives close matches. A small tier-based share gives
+ // weaker cards some value while low-tier copies can still be worth zero.
+ const xp=eligible?Math.floor(baseXP*(ratio**2+.044*(1-ratio)**2)):0;
  return {eligible,value,xp,available:spareCopies(source),valuable:value*100>=targetValue*feedWarningPercent};
 }
 
@@ -67,6 +69,7 @@ export function planFeeding(room,lines){
  const items=[];
  for(const {id,count,quote,card,rank} of lines){
   if(remaining<=0)break;
+  if(!quote?.xp)continue;
   const used=Math.min(count,Math.ceil(remaining/quote.xp));
   remaining-=used*quote.xp;
   consumed+=used;
@@ -75,7 +78,7 @@ export function planFeeding(room,lines){
  return {xp:room-Math.max(0,remaining),wasted:Math.max(0,-remaining),consumed,items};
 }
 
-export const allFeedLines=options=>options.map(option=>({...option,count:option.quote.available}));
+export const allFeedLines=options=>options.filter(option=>option.quote.xp>0).map(option=>({...option,count:option.quote.available}));
 export const topFeedItems=plan=>plan.items.filter(item=>item.rank).sort((a,b)=>a.rank-b.rank);
 export const topFeedKey=plan=>topFeedItems(plan).map(({id,rank,count})=>[rank,id,count].join('.')).join(',');
 // Exact, compact representation of the preview, including last copies and the actual XP.
@@ -106,6 +109,7 @@ export function applyFeeding(wallet,records,args,changes=new Map(),now=Date.now(
    const option=byId.get(line?.id),quantity=line?.count;
    if(!option||seen.has(option.id)||!Number.isSafeInteger(quantity)||quantity<1||quantity>option.quote.available)
     throw Error('That quantity is unavailable. Check your copies and the Only spare cards setting.');
+   if(!option.quote.xp)throw Error('This card gives 0 XP and stays in your collection.');
    seen.add(option.id);
    return {...option,count:quantity};
   });

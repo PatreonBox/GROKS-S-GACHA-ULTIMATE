@@ -11,9 +11,9 @@ import {cardPrintSurface} from './card-print.js';
 import {loadingMarkup} from './loading.js';
 
 export const indexClaimLabel=count=>compactStat(count)+' '+(count===1?'gem reward':'gem rewards')+' to claim';
-export function indexClaimBadge(count){
- return '<span class="index-claim-pill" title="'+indexClaimLabel(count)+'" aria-hidden="true">'+
-  '<img src="/assets/packs/gem.png" alt=""><strong>'+(count>99?'99+':count)+'</strong></span>';
+export function indexClaimBadge(count,{navigation=false}={}){
+ return '<span class="index-claim-pill'+(navigation?' gacha-tab-alert':'')+'" title="'+(count?indexClaimLabel(count):'')+
+  '" aria-hidden="true"'+(navigation?' hidden':'')+'><img src="/interface-art/index-reward-gem.webp" alt=""><strong>'+gdText(compactStat(count))+'</strong></span>';
 }
 
 const claimGroups=['','Easy Levels','Normal Levels','Hard Levels','Harder Levels','Insane Levels','Easy Demons','Medium Demons','Hard Demons','Insane Demons','Extremes','Impossibles'];
@@ -128,7 +128,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    const label=diff+' · '+discovered+' of '+pools[i].length+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
    return '<button data-category="'+i+'" aria-pressed="'+(i===t)+'" aria-label="'+label+'">'+faceIcon(diff)+
     '<span class="index-category-copy"><span>'+gdText(diff)+'</span><span class="index-category-meta"><small>'+discovered+' / '+pools[i].length+'</small>'+
-    (claimable?indexClaimBadge(claimable):'')+'</span></span></button>';
+    '</span></span>'+(claimable?indexClaimBadge(claimable):'')+'</button>';
   }).join('')+claimAll+'</div><div class="milestone"><div><h3>'+d+'</h3><p>'+compactStat(progress[t].discovered)+' / '+compactStat(pools[t].length)+' discovered</p><progress aria-label="'+d+' discoveries" value="'+progress[t].discovered+'" max="'+pools[t].length+'"></progress></div>'+
    (t?categoryPayout(t,progress[t].claimable):'')+'</div><div class="collection-tools"><input type="search" id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div>';
  }

@@ -41,8 +41,8 @@ const levelFace=difficulty=>'<img class="banner-level-face" src="'+cardFace(diff
 
 function bannerOddsTable(label,group,rows){
  return '<section class="banner-odds-card" data-odds-group="'+group+'"><table class="banner-odds"><caption>'+gdText(label)+'</caption>'+
-  '<thead><tr><th scope="col">Card group</th><th scope="col" title="Banner odds before player boosts">Base</th>'+
-  '<th scope="col" title="Includes player level, Gacha Luck and any Special focus">With luck</th></tr></thead><tbody>'+
+  '<thead><tr><th scope="col">'+gdText('Card group')+'</th><th scope="col" title="Banner odds before player boosts">'+gdText('Base')+'</th>'+
+  '<th scope="col" title="Includes player level, Gacha Luck and any Special focus">'+gdText('With luck')+'</th></tr></thead><tbody>'+
   rows.map(({index,category,base,adjusted})=>{
    const rarity=cardRarities[index],full=rarityGroupLabel(index,category);
    const name=category===impossibleCategory?'Vault':category==='Extreme Demon'?
@@ -131,7 +131,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   const rarity=target&&cardRarity(target,target[10]||0);
   return '<div class="banner-featured">'+(target?levelFace(target[6]):'')+
    '<div><b>'+(target?esc(levelTitle(target)):'Featured level')+'</b><small>'+featuredOddsMultiplier+'× '+(target?'featured odds · '+rarityBadge(rarity):'odds for the level you pick')+'</small></div>'+
-   '<button type="button" class="outline" data-banner-action="featured" '+(!canPull()?'disabled':'')+'>'+(target?'Change':'Choose level')+'</button></div>';
+   '<button type="button" class="outline" data-banner-action="featured" '+(!canPull()?'disabled':'')+'>'+gdText(target?'Change':'Choose level')+'</button></div>';
  }
  function bannerMarkup(){
   return '<div class="demon-gacha" data-demon-banner="'+banner+'">'+
@@ -139,9 +139,9 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    orderedBanners.map(key=>{
     const required=demonBanners[key].level,locked=playerLevel()<required;
     return '<button type="button" data-select-banner="'+key+'" aria-pressed="'+(key===banner)+'"'+(locked?' disabled':'')+'>'+
-     (locked?lockBadge(required):'<span>'+displayName(key)+'</span>')+'</button>';
+     (locked?lockBadge(required):gdText(displayName(key)))+'</button>';
    }).join('')+
-   '</div><a class="outline demon-shop-link" href="#gacha/keys">'+demonKeyIcon+' Key Shop</a></div>'+
+   '</div><a class="outline demon-shop-link" href="#gacha/keys">'+demonKeyIcon+gdText('Key Shop')+'</a></div>'+
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
    '<div class="banner-intro">'+
    '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
@@ -149,21 +149,21 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '<img class="banner-chest" src="'+bannerChestAsset(banner,banner==='pro'?'closed':'banner')+'" alt="" decoding="async">'+
    featured()+'</div>'+bannerCarouselMarkup()+'</section>'+
    '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>'+gdText('Guaranteed pulls')+'</h3>'+
-   '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+' Odds &amp; pity</button>'+
-    (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+' Test opening</button>':'')+'</div>'+
+   '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+gdText('Odds & pity')+'</button>'+
+    (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+gdText('Test opening')+'</button>':'')+'</div>'+
    '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div><p class="banner-note" role="status"></p></section></div>';
  }
  function shopMarkup(){
   return '<section class="demon-key-shop"><div class="demon-key-header"><div><h2>'+gdText('Key Shop')+'</h2><p>Demon Keys open all three banners.</p></div>'+
-   '<a class="outline" href="#gacha/banners">'+ico('left')+' Demon Banners</a></div>'+
+   '<a class="outline" href="#gacha/banners">'+ico('left')+gdText('Demon Banners')+'</a></div>'+
    '<p class="banner-note" data-key-shop-achievements hidden></p>'+
-   '<article class="key-shop-regular"><div class="big-key">'+demonKeyIcon+'</div>'+
-   '<div><h3>Demon Keys</h3><p>'+format(demonKeyPrice)+' gems per key</p></div>'+
-   '<form data-key-purchase><label>Quantity<input name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" required></label>'+
-   '<button class="outline" type="button" data-banner-action="key-max">Max</button>'+
-   '<button class="primary" type="submit">Buy '+currency(gem,'<span data-key-total>'+format(demonKeyPrice)+'</span>')+'</button></form>'+
+   '<article class="key-shop-regular"><div class="big-key"><img src="/interface-art/key-shop-demon-key.webp" alt=""></div>'+
+   '<div><h3>'+gdText('Demon Keys')+'</h3><p>'+gem+gdText(format(demonKeyPrice)+' gems per key','gold')+'</p></div>'+
+   '<form data-key-purchase><label>'+gdText('Quantity')+'<input name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" required></label>'+
+   '<button class="outline" type="button" data-banner-action="key-max">'+gdText('Max')+'</button>'+
+   '<button class="primary" type="submit">'+gdText('Buy')+currency(gem,'<span data-key-total>'+format(demonKeyPrice)+'</span>')+'</button></form>'+
    '<div class="key-shop-stock"><div><strong data-key-stock></strong>'+
-   '<span>Restocks in <time data-key-restock></time></span></div>'+
+   '<span>'+gdText('Restocks in')+' <time data-key-restock></time></span></div>'+
    '<progress data-key-meter max="'+demonKeyDailyStock+'" aria-label="Daily Demon Key stock"></progress></div></article>'+
    '<p class="banner-note" role="status" data-key-shop-status></p></section>';
  }
@@ -175,14 +175,17 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    ' will be added when there is room in your wallet.';
   const {max,remaining,restocksAt}=keyQuote(),input=form.elements.quantity;
   const timer=body.querySelector('[data-key-restock]');
-  body.querySelector('[data-key-stock]').textContent=format(remaining)+' / '+demonKeyDailyStock+' available today';
+  const stockLabel=format(remaining)+' / '+demonKeyDailyStock+' available today';
+  const stock=body.querySelector('[data-key-stock]');
+  if(stock.dataset.label!==stockLabel){stock.dataset.label=stockLabel;stock.innerHTML=gdText(stockLabel,'gold');}
   body.querySelector('[data-key-meter]').value=remaining;
   timer.dateTime=new Date(restocksAt).toISOString();
   timer.textContent=longTime(restocksAt-now());
   input.max=Math.max(1,max);
   input.disabled=operation||max<1;
   const quantity=input.valueAsNumber,valid=Number.isSafeInteger(quantity)&&quantity>=1&&quantity<=max;
-  form.querySelector('[data-key-total]').textContent=valid?format(quantity*demonKeyPrice):'—';
+  const costLabel=valid?format(quantity*demonKeyPrice):'—',total=form.querySelector('[data-key-total]');
+  if(total.dataset.cost!==costLabel){total.dataset.cost=costLabel;total.innerHTML=gdText(costLabel);}
   form.querySelector('[data-banner-action="key-max"]').disabled=operation||max<1||quantity===max;
   form.querySelector('[type="submit"]').disabled=operation||!valid;
   body.querySelector('[data-key-shop-status]').textContent=status||(!remaining?'Sold out for today.':
@@ -216,22 +219,29 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   document.body.append(el);dialog=el;el.showModal();
   return el;
  }
- async function showOdds(){
+ function showOdds(){
   const id=banner,featured=id==='special'?target:null;
-  const el=modal(displayName(id)+' banner odds','<div class="banner-odds-body" aria-busy="true">'+loadingMarkup('Loading drop rates…')+'</div>','banner-odds-dialog');
+  const el=modal(displayName(id)+' banner odds','<div class="banner-odds-body"></div>','banner-odds-dialog');
   const body=el.querySelector('.banner-odds-body');
-  try{
-   const sheet=await gameRead('banner-odds',{banner:id,details:1,...(featured?{target:featured[0]}:{})});
-   if(!el.open)return;
-   body.innerHTML=bannerOddsMarkup(id,sheet);
-   const tabs=[...body.querySelectorAll('[data-odds-tab]')],grid=body.querySelector('.banner-odds-grid');
-   for(const button of tabs)button.onclick=()=>{
-    grid.dataset.oddsVisible=button.dataset.oddsTab;
-    for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab===button));
-   };
-  }catch{
-   if(el.open){body.innerHTML='<button class="outline" type="button">Retry drop rates</button>';body.firstElementChild.onclick=showOdds}
-  }finally{body.removeAttribute('aria-busy');}
+  const controller=new AbortController();
+  el.addEventListener('close',()=>controller.abort(),{once:true});
+  async function load(){
+   body.setAttribute('aria-busy','true');
+   body.innerHTML='<div class="game-loading banner-drop-loading" role="status"><img class="gd-loading-ring" src="/assets/ui/loading-ring.webp" width="96" height="96" alt=""><span>'+gdText('Loading drop rates…')+'</span></div>';
+   try{
+    const sheet=await gameRead('banner-odds',{banner:id,details:1,...(featured?{target:featured[0]}:{})},controller.signal);
+    if(!el.open)return;
+    body.innerHTML=bannerOddsMarkup(id,sheet);
+    const tabs=[...body.querySelectorAll('[data-odds-tab]')],grid=body.querySelector('.banner-odds-grid');
+    for(const button of tabs)button.onclick=()=>{
+     grid.dataset.oddsVisible=button.dataset.oddsTab;
+     for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab===button));
+    };
+   }catch{
+    if(el.open){body.innerHTML='<button class="outline" type="button">'+gdText('Retry drop rates')+'</button>';body.firstElementChild.onclick=load;}
+   }finally{body.removeAttribute('aria-busy');}
+  }
+  void load();
  }
  function levelBrowserMarkup(categories,allLabel,exact=false){
   return '<div class="featured-filters"><label>Find a level<input type="search" maxlength="80" placeholder="'+(exact?'Level name or ID':'Search levels')+'" data-featured-search autofocus></label>'+

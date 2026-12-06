@@ -2,6 +2,7 @@ import {tradePoints as worth} from './trade-card-view.js';
 import {finishOf,leadCopy} from './card-copies.js';
 import {compactStat} from './display-numbers.js';
 import {ico} from './icons.js';
+import {gdText,setGdText} from './gd-text.js';
 import {cardGrowth,xpAt} from './card-growth.js';
 import {allFeedLines,feedingOptions,feedPlanKey,feedWarningPercent,planFeeding,topFeedItems,topFeedKey} from './card-feeding.js';
 import {cardRarity} from './card-rarity.js';
@@ -18,41 +19,41 @@ export function createFeedPicker({card,enc,onFeed}){
  const panel=document.createElement('section');
  panel.className='card-feeding';
  panel.setAttribute('aria-labelledby','cardFeedTitle');
- panel.innerHTML='<div class="feed-overview"><div class="feed-head"><div><h3 id="cardFeedTitle">Card level <strong data-level></strong></h3>'+
+ panel.innerHTML='<div class="feed-overview"><div class="feed-head"><div><h3 id="cardFeedTitle">'+ico('playerXp')+' '+gdText('Card level')+' <strong data-level></strong></h3>'+
   '<p class="feed-next" data-next></p></div><div class="feed-actions">'+
-  '<button type="button" class="bt-primary" data-toggle aria-controls="cardFeedOptions" aria-expanded="false">Level up card</button>'+
-  '<button type="button" class="bt-primary feed-submit" data-feed-submit disabled hidden>Feed selected</button><button type="button" class="outline" data-feed-all disabled hidden>Feed all</button></div></div>'+
+  '<button type="button" class="bt-primary feed-button" data-toggle aria-controls="cardFeedOptions" aria-expanded="false">'+gdText('Level up card')+'</button>'+
+  '<button type="button" class="bt-primary feed-button feed-submit" data-feed-submit disabled hidden>'+gdText('Feed selected')+'</button>'+
+  '<button type="button" class="outline feed-button" data-feed-all disabled hidden>'+gdText('Feed all')+'</button></div></div>'+
   '<div class="feed-meter" role="progressbar" aria-label="Saved card XP" aria-valuemin="0" aria-valuemax="100"><i class="feed-projected"></i><i class="feed-saved"></i></div>'+
   '<div class="feed-summary" aria-live="polite"><span data-selection></span><span data-stat-gains></span></div>'+
   '<p data-error role="alert"></p></div><div id="cardFeedOptions" class="card-feed-picker" hidden>'+
-  '<div class="feed-spares-head"><h4>Feed cards</h4><label class="feed-spares-switch"><input type="checkbox" data-only-spares checked>Only spare cards</label></div>'+
+  '<div class="feed-spares-head"><h4>'+gdText('Feed cards')+'</h4><label class="feed-spares-switch"><input type="checkbox" data-only-spares checked>'+gdText('Only spare cards')+'</label></div>'+
   '<p class="feed-hint" data-copy-hint></p>'+
-  '<div class="card-feed-tools"><input type="search" data-query aria-label="Search feed cards" placeholder="Search cards">'+
-  '<select data-filter aria-label="Filter feed cards"><option value="all">All cards</option><option value="selected">Selected</option></select></div>'+
+  '<div class="card-feed-tools"><label class="feed-search">'+ico('search')+'<input type="search" data-query aria-label="Search feed cards" placeholder="Search cards"></label>'+
+  '<select data-filter aria-label="Filter feed cards"><option value="all">All standard cards</option><option value="xp">Earns XP</option><option value="selected">Selected</option></select></div>'+
   '<div class="card-feed-list" data-list></div>'+
   '<nav class="card-feed-pages" aria-label="Feed card pages"><button type="button" class="outline" data-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-pages></span><button type="button" class="outline" data-page="1" aria-label="Next page">'+ico('right')+'</button></nav>'+
-  '</div><dialog class="feed-warning" aria-labelledby="feedWarningTitle"><div class="feed-warning-icon" aria-hidden="true">!</div>'+
-  '<h3 id="feedWarningTitle">Review feed</h3><p data-warning-question></p><ol class="feed-risk-list" data-risk-list></ol><p data-warning-xp></p>'+
-  '<div class="feed-warning-actions"><button type="button" class="outline" data-warning-cancel autofocus>Cancel</button>'+
-  '<button type="button" class="bt-primary" data-warning-confirm>Feed anyway</button></div></dialog>';
-
+  '</div><dialog class="feed-warning" aria-labelledby="feedWarningTitle"><header><img src="/assets/ui/new-alert.webp" alt=""><h3 id="feedWarningTitle">'+gdText('Review feed')+'</h3></header>'+
+  '<p data-warning-question></p><ol class="feed-risk-list" data-risk-list></ol><p data-warning-xp></p>'+
+  '<div class="feed-warning-actions"><button type="button" class="outline feed-button" data-warning-cancel autofocus>'+gdText('Cancel')+'</button>'+
+  '<button type="button" class="bt-primary feed-button" data-warning-confirm>'+gdText('Feed anyway')+'</button></div></dialog>';
  const el=selector=>panel.querySelector(selector);
  const picker=el('#cardFeedOptions'),query=el('[data-query]'),filter=el('[data-filter]'),list=el('[data-list]');
  const toggle=el('[data-toggle]'),submit=el('[data-feed-submit]'),meter=el('.feed-meter'),warning=el('dialog');
  const bulk=el('[data-feed-all]'),spares=el('[data-only-spares]');
  const qty=id=>selected.get(id)||0;
- const limit=option=>Math.min(option.quote.available,Math.ceil(growth.room/option.quote.xp));
+ const limit=option=>option.quote.xp?Math.min(option.quote.available,Math.ceil(growth.room/option.quote.xp)):0;
  const selection=()=>Array.from(selected,([id,count])=>({...byId.get(id),count}));
  function drawPreview(){
   const lines=selection(),plan=planFeeding(growth.room,lines);
   const preview=cardGrowth({xp:growth.xp+plan.xp},difficulty),crossesLevel=preview.level>growth.level;
   const left=lines.reduce((sum,line)=>sum+line.count,0)-plan.consumed;
-  el('[data-level]').textContent=growth.level+' / '+growth.cap;
-  el('[data-next]').textContent=growth.maxed?'Max level':number(growth.remaining)+' XP to level '+(growth.level+1);
+  setGdText(el('[data-level]'),growth.level+' / '+growth.cap);
+  setGdText(el('[data-next]'),growth.maxed?'Max level':number(growth.remaining)+' XP to level '+(growth.level+1));
   const label=plan.consumed===1?'copy':'copies';
-  el('[data-selection]').textContent=plan.consumed?(crossesLevel?'Level '+growth.level+' → '+preview.level+' · ':'')+
+  setGdText(el('[data-selection]'),plan.consumed?(crossesLevel?'Level '+growth.level+' → '+preview.level+' · ':'')+
    number(plan.consumed)+' '+label+' · +'+number(plan.xp)+' XP'+
-   (plan.wasted?' · '+number(plan.wasted)+' XP over cap':'')+(left?' · '+number(left)+' kept':''):'';
+   (plan.wasted?' · '+number(plan.wasted)+' XP over cap':'')+(left?' · '+number(left)+' kept':''):'');
   meter.setAttribute('aria-valuenow',Math.round(growth.ratio*100));
   meter.setAttribute('aria-valuetext',growth.maxed?'Max level':number(growth.stepXP)+' of '+number(growth.stepSize)+' XP saved');
   meter.style.setProperty('--xp-saved',growth.ratio);
@@ -65,12 +66,11 @@ export function createFeedPicker({card,enc,onFeed}){
    const current=statsFor(card.row,progress,undefined,finish);
    const next=statsFor(card.row,{...progress,xp:crossesLevel?preview.xp:xpAt(growth.level+1)},undefined,finish);
    const hp=next.maxHp-current.maxHp,attack=next.attack-current.attack;
-   gains.innerHTML=(crossesLevel?'':'<small>Next level</small>')+
-    '<span>'+cardStatIcon('hp')+' +'+stat(hp)+' HP</span><span>'+cardStatIcon('attack')+' +'+stat(attack)+' ATK</span>';
+   gains.innerHTML=(crossesLevel?'':'<small>'+gdText('Next level')+'</small>')+
+    '<span>'+cardStatIcon('hp')+' '+gdText('+'+stat(hp)+' HP')+'</span><span>'+cardStatIcon('attack')+' '+gdText('+'+stat(attack)+' ATK')+'</span>';
   }
   submit.disabled=saving||!plan.consumed;
-  submit.textContent='Feed selected';
-  bulk.disabled=saving||growth.maxed||!options.length;
+  bulk.disabled=saving||growth.maxed||!options.some(option=>option.quote.xp>0);
   spares.disabled=saving;
   for(const row of list.querySelectorAll('[data-spare]')){
    const id=Number(row.dataset.spare),count=qty(id),option=byId.get(id);
@@ -89,24 +89,26 @@ export function createFeedPicker({card,enc,onFeed}){
  }
  function renderList(){
   const term=query.value.trim().toLowerCase();
-  const matching=options.filter(item=>(filter.value==='all'||selected.has(item.id))&&
+  const matching=options.filter(item=>(filter.value==='all'||(filter.value==='xp'?item.quote.xp>0:selected.has(item.id)))&&
    (!term||item.search.includes(term)));
   const pages=Math.max(1,Math.ceil(matching.length/pageSize));
   page=Math.max(0,Math.min(page,pages-1));
   list.innerHTML=matching.slice(page*pageSize,(page+1)*pageSize).map(item=>{
    const name=enc(item.name),quote=item.quote;
-   const details='<img src="'+cardFace(item.difficulty)+'" alt=""><span><strong>'+name+'</strong>'+
+   const earns=quote.xp>0,prize=(earns?'+':'')+number(quote.xp)+' XP';
+   const details='<img src="'+cardFace(item.difficulty)+'" alt=""><span><strong>'+gdText(item.name)+'</strong>'+
     '<small>'+item.difficulty+' · '+item.rarity+' · '+number(quote.available)+' available</small>'+
-    '<small>'+worth(quote.value)+' · +'+number(quote.xp)+' XP per copy'+
-    (item.rank?' <span class="spare-value">· #'+number(item.rank)+' best</span>':quote.valuable?' <span class="spare-value">· High value</span>':'')+'</small></span>';
-   return '<article class="card-feed-row" data-spare="'+item.id+'">'+
-    '<button type="button" class="feed-choice" data-pick-spare aria-pressed="false">'+details+'</button>'+
+    '<small>'+worth(quote.value)+(item.rank?' <span class="spare-value">· #'+number(item.rank)+' best</span>':
+     quote.valuable?' <span class="spare-value">· High value</span>':'')+'</small></span>';
+   return '<article class="card-feed-row" data-spare="'+item.id+'" data-feeds="'+earns+'">'+
+    '<button type="button" class="feed-choice" data-pick-spare aria-label="'+name+', '+prize+' per copy" aria-pressed="false">'+details+'</button>'+
+    '<strong class="feed-xp-badge" title="'+(earns?'XP per copy':'This card stays in your collection')+'">'+gdText(prize)+'</strong>'+
     '<div class="feed-stepper"><button type="button" class="outline" data-delta="-1" aria-label="Remove one '+name+'">'+ico('removeCopy')+'</button>'+
     '<input type="number" min="0" step="1" inputmode="numeric" aria-label="Copies of '+name+'" value="'+qty(item.id)+'">'+
     '<button type="button" class="outline" data-delta="1" aria-label="Add one '+name+'">'+ico('addCopy')+'</button>'+
-    '<button type="button" class="outline" data-max aria-label="Maximum copies of '+name+'">Max</button></div></article>';
-  }).join('')||'<p class="feed-empty">'+(!options.length?(spares.checked?'No spare standard copies.':'No available standard copies.'):'No cards match this view.')+'</p>';
-  el('[data-pages]').textContent=(page+1)+' / '+pages;
+    '<button type="button" class="outline feed-button" data-max aria-label="Maximum copies of '+name+'">'+gdText('Max')+'</button></div></article>';
+  }).join('')||'<p class="feed-empty">'+gdText(!options.length?(spares.checked?'No spare standard copies':'No available standard copies'):'No cards match this view')+'</p>';
+  setGdText(el('[data-pages]'),(page+1)+' / '+pages);
   el('.card-feed-pages').hidden=pages===1;
   el('[data-page="-1"]').disabled=page===0;
   el('[data-page="1"]').disabled=page+1>=pages;
@@ -123,8 +125,8 @@ export function createFeedPicker({card,enc,onFeed}){
   panel.dataset.expanded=String(expanded);
   picker.hidden=!expanded;
   toggle.hidden=growth.maxed;
-  toggle.className=expanded?'outline':'bt-primary';
-  toggle.textContent=expanded?'Hide cards':'Level up card';
+  toggle.className='feed-button '+(expanded?'outline':'bt-primary');
+  setGdText(toggle,expanded?'Hide cards':'Level up card');
   toggle.setAttribute('aria-expanded',String(expanded));
   submit.hidden=bulk.hidden=!expanded;
  }
@@ -142,15 +144,16 @@ export function createFeedPicker({card,enc,onFeed}){
     return {...option,name,difficulty,rarity,search:[name,difficulty,rarity,option.id].join(' ').toLowerCase()};
    });
    byId=new Map(options.map(item=>[item.id,item]));
-   filter.options[0].textContent='All cards ('+number(options.length)+')';
+   filter.options[0].textContent='All standard cards ('+number(options.length)+')';
+   filter.options[1].textContent='Earns XP ('+number(options.filter(option=>option.quote.xp>0).length)+')';
   }
   if(warning.open&&previous!==growth.xp)warning.close();
   for(const [id,count] of selected){
    const option=byId.get(id),max=option?limit(option):0;
    if(max)selected.set(id,Math.min(count,max));else selected.delete(id);
   }
-  el('[data-copy-hint]').textContent=spares.checked?'Keeps one copy of every card. Stronger cards give more XP.':
-   'Last standard copies can be spent. Foils, this card and active teams stay protected.';
+  el('[data-copy-hint]').textContent=spares.checked?'Keeps one copy of each card. Cards worth 0 XP stay in your collection.':
+   'Last standard copies can be spent. Foils, active teams, and cards worth 0 XP stay protected.';
   expand(expanded);renderList();
  }
  async function commit(args){
@@ -169,7 +172,7 @@ export function createFeedPicker({card,enc,onFeed}){
   if(!all&&!top.length&&!valuable){commit(args);return}
   review={...args,confirmedWaste:plan.wasted,confirmedTop:topFeedKey(plan)};
   const last=plan.items.filter(item=>item.last).length;
-  el('#feedWarningTitle').textContent=top.length?'Feed top cards?':all?'Feed all cards?':'Feed a high-value card?';
+  setGdText(el('#feedWarningTitle'),top.length?'Feed top cards?':all?'Feed all cards?':'Feed a high-value card?');
   el('[data-warning-question]').textContent=number(plan.consumed)+(plan.consumed===1?' copy':' copies')+' to '+card.row[1]+'. '+
    (last?number(last)+(last===1?' card will lose its last copy. ':' cards will lose their last copy. '):'')+
    (all?'Weakest first across your collection. ':'')+
@@ -185,7 +188,7 @@ export function createFeedPicker({card,enc,onFeed}){
    }
    if(risky.length>15){const more=document.createElement('li');more.textContent='+'+number(risky.length-15)+' more';risks.append(more)}
   }
-  el('[data-warning-xp]').textContent='+'+number(plan.xp)+' XP'+(plan.wasted?' · '+number(plan.wasted)+' XP over the cap':'');
+  setGdText(el('[data-warning-xp]'),'+'+number(plan.xp)+' XP'+(plan.wasted?' · '+number(plan.wasted)+' XP over the cap':''));
   warning.showModal();
  }
  spares.onchange=()=>{page=0;update(ownedCards,wallet)};

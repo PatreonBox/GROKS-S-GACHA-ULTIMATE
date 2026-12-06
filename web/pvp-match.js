@@ -116,8 +116,8 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   enc(title)+'</strong>'+
   '<span data-cast>'+enc(playing?.name||combatLogText(match.log.at(-1)||''))+'</span></div><div class="intent-answer">'+
   clock+'</div></div>'+
-  '<div class="arena-board"><div class="battlefield live-field" style="--arena:#79cbdc"><div class="battle-lanes arena-view">'+
-  '<div class="arena-world">'+arenaDeck+side(away,true)+'<div class="versus"><span>TURN '+Math.max(1,turns+(finished?0:1))+
+  '<div class="arena-board">'+arenaDeck+'<div class="battlefield live-field" style="--arena:#79cbdc"><div class="battle-lanes arena-view">'+
+  '<div class="arena-world">'+side(away,true)+'<div class="versus"><span>TURN '+Math.max(1,turns+(finished?0:1))+
   '</span></div>'+side(home,false)+'</div></div></div></div>'+
   (finished?result(match,buttonBusy,enc):moves(match,target,busy,status,enc))+
   '<div class="console-toolbar"><div class="arena-actions"><button type="button" class="outline" data-pvp-log data-orders>'+

@@ -10,7 +10,7 @@
 }
 
 /* The fixed-width caps and center tabs keep their proportions across panels. */
-body :is(.daily-menu-entry, .daily-rewards, .players-podium, .player-ranks-table, #results .tablewrap,
+body :is(.daily-menu-entry, .daily-rewards, .players-podium, .player-ranks-table, #results .tablewrap, .demon-key-shop,
  .game-notifications, dialog.player-dialog, dialog.unsaved-changes, dialog.pvp-lobby-dialog,
  dialog.merge-modal, dialog.banner-dialog, dialog.achievement-dialog, dialog.afk-dialog,
  dialog.orders-sheet, dialog.battle-retreat, dialog.feed-warning, dialog.cube-mana-dialog,
@@ -23,6 +23,14 @@ body :is(.daily-menu-entry, .daily-rewards, .players-podium, .player-ranks-table
  box-shadow: 0 3px 0 #130e0c, 0 8px 20px #07071059;
  color: #fff9ef;
 }
+/* Loading inside a GD panel inherits its wood surface. */
+body dialog:is(.player-dialog,.banner-dialog,.help-sheet,.achievement-dialog,.merge-modal)[open] .game-loading{
+ border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff2d7;
+}
+body dialog:is(.player-dialog,.banner-dialog,.help-sheet,.achievement-dialog,.merge-modal) .gd-loading-ring{
+ width:96px;height:96px;
+}
+
 body :is(.player-dialog, .daily-menu-entry, .daily-rewards, .players-podium,
  #playersPage, .game-notifications, .unsaved-changes, dialog.pvp-lobby-dialog) {
  --game-font: var(--gd-print-font);
@@ -31,6 +39,14 @@ body :is(.player-dialog, .daily-menu-entry, .daily-rewards, .players-podium,
  line-height: 1.36;
  font-synthesis: none;
 }
+/* Loading inside a GD panel inherits its wood surface. */
+body dialog:is(.player-dialog,.banner-dialog,.help-sheet,.achievement-dialog,.merge-modal)[open] .game-loading{
+ border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff2d7;
+}
+body dialog:is(.player-dialog,.banner-dialog,.help-sheet,.achievement-dialog,.merge-modal) .gd-loading-ring{
+ width:96px;height:96px;
+}
+
 body :is(.player-dialog, .daily-menu-entry, .daily-rewards, .players-podium,
  #playersPage, .game-notifications, .unsaved-changes, dialog.pvp-lobby-dialog) :is(button,select,input,textarea,label,option) {
  font-family: var(--gd-print-font);

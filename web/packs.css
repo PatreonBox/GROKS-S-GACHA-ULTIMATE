@@ -511,20 +511,20 @@
 
 /* All cards travel from the wrapper into fixed slots, with an independently turning sheet. */
 dialog#packReveal.pack-reveal{
- inset:0;margin:auto;padding:0;width:min(1190px,calc(100vw - 24px));
- height:max-content;max-height:calc(100dvh - 24px);border:0;border-radius:12px;
- background:#101526;box-shadow:0 18px 80px #000a;
-}
-#packReveal .opening-theater{
- position:relative;isolation:isolate;display:grid;grid-template-rows:auto auto auto auto;gap:clamp(6px,1.65dvh,17px);
- width:100%;min-height:0;padding:clamp(12px,2.7dvh,28px) clamp(10px,3vw,35px);
+position:fixed;inset:0;margin:0;padding:0;width:100%;height:100dvh;max-width:none;max-height:none;
+ border:0;border-radius:0;isolation:isolate;box-shadow:none;
  background:radial-gradient(ellipse at 45% 68%,color-mix(in srgb,var(--ink) 64%,#111726),transparent 75%),#0d1020;
 }
-#packReveal .opening-theater::before{
- position:absolute;inset:0;z-index:-2;content:"";pointer-events:none;opacity:.2;
+#packReveal .opening-theater{
+ position:relative;display:grid;grid-template-rows:auto auto auto auto;align-content:center;
+ gap:clamp(6px,1.65dvh,17px);width:min(1190px,100%);min-height:100%;
+ padding:clamp(12px,3dvh,28px) clamp(10px,3vw,35px);
+}
+#packReveal::before{
+ position:fixed;inset:0;z-index:-2;content:"";pointer-events:none;opacity:.2;
  background:url('/assets/battle/army/blue-grid.webp') center / cover no-repeat;
 }
-#packReveal .opening-theater[data-pack-phase="sealed"]{min-height:0}
+#packReveal .pack-ambience{position:fixed}
 #packReveal .reveal-bar{margin:0;min-width:0}
 #packReveal .reveal-bar>span{font-size:clamp(11px,1.52vw,17px)}
 #packReveal .opening-title{text-align:center}
@@ -613,3 +613,7 @@ dialog#packReveal.pack-reveal{
  #packReveal .hand-grid{--game-card-width:min(130px,40dvh,calc((100cqw - (var(--hand) - 1)*8px) / var(--hand)))}
 }
 @media(prefers-reduced-motion:reduce){.pack-ambience{display:none}}
+
+.card-gallery .game-card[data-paper-cutout]{
+ mask-image:var(--paper-cutout);mask-mode:alpha;mask-position:center;mask-repeat:no-repeat;mask-size:100% 100%;
+}

@@ -4,8 +4,8 @@
 .minigame-help:hover,.minigame-help:focus-visible{background:#343b5d}
 .help-sheet{--guide:#b8a3ff;box-sizing:border-box;width:min(660px,calc(100% - 24px));max-width:none;max-height:min(85dvh,calc(100% - 20px));padding:0;margin:auto;overflow:auto;overscroll-behavior:contain;border:1px solid color-mix(in srgb,var(--guide) 54%,#4a4b64);border-radius:15px;background:#161b2c;color:#eff4ff;box-shadow:0 24px 90px #050711e6;isolation:isolate}
 .help-sheet::backdrop{background:#080b16c2;backdrop-filter:blur(4px)}
-.help-header{display:flex;align-items:center;gap:13px;padding:clamp(15px,3vw,24px);background:radial-gradient(ellipse at 5% 0%,color-mix(in srgb,var(--guide) 28%,#111423),#191f34);border-bottom:1px solid #6c7aac45}
-.help-header>div{flex:1;min-width:0}.help-header p{margin:0 0 3px;color:var(--guide);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em}
+.help-header{display:flex;align-items:center;gap:13px;padding:clamp(15px,3vw,24px);background:none;border-bottom:1px solid #ecb77857}
+.help-header>div{flex:1;min-width:0}.help-header p{margin:0 0 3px;color:#ffdc9e;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.12em}
 .help-header h2{margin:0;font:800 clamp(26px,6vw,44px)/.99 var(--game-font);overflow-wrap:anywhere}
 .help-game-icon{width:clamp(33px,8vw,55px);height:clamp(37px,8vw,58px);object-fit:contain;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--guide) 42%,transparent))}
 .help-close{align-self:start;display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid #697395;border-radius:7px;color:#edf4ff;background:#1c2339;font-size:24px;line-height:1}
@@ -16,7 +16,7 @@
 .guide-controls kbd{display:inline-grid;place-items:center;min-width:25px;min-height:24px;padding:0 6px;border:1px solid #7582a4;border-bottom-width:2px;border-radius:4px;background:#111727;color:#fff;font:700 12px/1 var(--game-font)}
 .guide-tips{display:grid;grid-template-columns:1fr 1fr;gap:8px}.guide-tips h3{margin:0 0 4px;color:#f5f7ff;font-size:15px}.guide-tips p{margin:0;color:#c7d0e6;font-size:13px;line-height:1.45}.guide-tips img{float:right;width:36px;height:36px;object-fit:contain;margin:0 0 3px 6px}
 .guide-portals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.guide-portals>div{display:grid;grid-template-columns:26px 1fr;column-gap:7px;align-content:center;padding:7px}.guide-portals img{width:26px;height:38px;object-fit:contain;grid-row:1/3}.guide-portals b{font-size:12px;color:#ffe689}.guide-portals>div:nth-child(2) b{color:#9affce}.guide-portals>div:nth-child(3) b{color:#90e7ff}.guide-portals span{color:#d2dcf1;font-size:11px;line-height:1.18}
-.help-footer{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:12px clamp(13px,3vw,22px);border-top:1px solid #65739d4a;background:#111626}.help-footer p{margin:0;color:#d0d9ef;font-size:12px;line-height:1.35}
+.help-footer{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:12px clamp(13px,3vw,22px);border-top:1px solid #ecb77857;background:none}.help-footer p{margin:0;color:#d0d9ef;font-size:12px;line-height:1.35}
 .guide-primary{display:inline-flex;min-height:42px;align-items:center;justify-content:center;flex:none;gap:5px;border-radius:7px;padding:0 13px;font-size:13px;font-weight:800;text-decoration:none}.guide-primary{color:#0b1524;background:var(--guide);border:1px solid transparent}.guide-primary:hover{filter:brightness(1.12);text-decoration:none}
 .drill-gravity{position:absolute;bottom:12px;left:11px;max-width:calc(100% - 22px);z-index:1;padding:5px 8px;border:1px solid #7ca8c287;border-radius:5px;background:#10192be8;color:#c1edff;font-size:11px;font-weight:800;pointer-events:none}.drill-gravity.inverted{border-color:#fbcf7a;color:#ffe094}
 .drill-start .feature-new,.remix-play .feature-new{order:-1}
@@ -215,8 +215,8 @@ body[data-account="locked"] .account-credit{display:block}
 .arena-help{color:#e5d5ff;font-weight:800}
 .section-guide .help-header h2{flex:1}
 .section-guide-steps{display:grid;gap:14px;margin:0;padding:18px 22px 18px 43px}
-.section-guide-steps strong{color:#f5f2ff;font-size:16px}
-.section-guide-steps p{margin:3px 0 0;color:#cad2e8;font-size:14px}
+.section-guide-steps strong{color:#fff5dd;font-size:clamp(13px,2vw,18px)}
+.section-guide-steps p{margin:3px 0 0;color:#fff0dc;font-size:clamp(13px,1.75vw,16px);line-height:1.42}
 .section-guide .help-footer{justify-content:flex-end}
 @media(max-width:620px){
  .account-gate{margin-top:22px}
@@ -230,4 +230,15 @@ body[data-account="locked"] .account-credit{display:block}
 @media(prefers-reduced-motion:reduce){
  .account-world::before,.account-portal,.account-tiles i{animation:none}
 }
-.guide-locked-note{margin:0;padding:.65rem 1rem;color:#f4d78d;background:#28263a}
+.guide-locked-note{margin:0;padding:.65rem 1rem;color:#ffe6aa;background:#502a1977}
+
+.help-sheet .help-header h2{font-size:clamp(19px,4.4vw,38px);line-height:1.13}
+.help-sheet .help-close{width:clamp(32px,7vw,42px);height:clamp(32px,7vw,42px)}
+.help-sheet :is(.guide-controls>div,.guide-tips section,.guide-portals>div){
+ border-color:#d297666f;background:#4c2a1b9c;color:#fff2d9;
+}
+.help-sheet :is(.guide-controls dt,.guide-controls kbd,.guide-portals b){font-family:var(--gd-print-font);font-weight:normal}
+.help-sheet .guide-controls dt{color:#ffe1a6}
+.help-sheet .guide-controls kbd{background:#492719;border-color:#bb835c}
+.help-sheet :is(.help-footer p,.guide-tips p,.guide-controls dd,.guide-portals span){color:#fff0dc}
+.help-sheet .guide-primary{padding:6px 15px}

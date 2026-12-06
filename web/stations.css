@@ -197,3 +197,23 @@
  .merge-log-total {font-size:.88rem}
  .history-switch {display:flex}.history-switch a {justify-content:center;flex:1;padding:5px}
 }
+
+.index-categories button[data-category],.vault-entry{position:relative}
+.index-claim-pill{
+ position:absolute;z-index:2;top:-5px;right:-3px;pointer-events:none;box-sizing:border-box;
+ gap:3px;min-height:25px;min-width:33px;max-width:100%;padding:2px 5px 3px;
+ border:1px solid #101b0c;border-radius:7px;
+ background:var(--gd-wide-green,url('/assets/ui/buttons/wide-green.webp')) center / 100% 100% no-repeat;
+ color:white;box-shadow:0 1px 3px #05170575;
+}
+.index-claim-pill[hidden]{display:none}
+.index-claim-pill img{width:17px;height:17px;object-fit:contain;filter:hue-rotate(-84deg) saturate(1.17)}
+.index-claim-pill .gd-text-art,.arc-nav [data-gacha-tab=index] .index-claim-pill .gd-text-art{font-size:13px}
+.index-categories button[data-category]:has(.index-claim-pill) .index-category-copy{padding-inline-end:10px}
+.vault-entry .index-claim-pill{top:3px;right:4px}
+.arc-nav [data-gacha-tab=index] .index-claim-pill{top:-3px;right:-2px}
+@media(max-width:500px){
+ .index-claim-pill{top:-3px;right:0;min-height:22px;min-width:30px}
+ .index-claim-pill img{width:15px;height:15px}
+ .index-claim-pill .gd-text-art,.arc-nav [data-gacha-tab=index] .index-claim-pill .gd-text-art{font-size:11px}
+}

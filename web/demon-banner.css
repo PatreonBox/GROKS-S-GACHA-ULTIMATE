@@ -129,11 +129,11 @@
 .banner-dialog-head .iconbtn{width:42px;height:42px;flex:none}
 .banner-dialog p{color:#ced9ee;font-size:14px;margin:8px 0 11px}
 .banner-odds-dialog[open]{
- display:flex;flex-direction:column;width:min(1030px,calc(100% - 16px));max-height:calc(100dvh - 16px);
+ display:flex;flex-direction:column;width:min(1339px,calc(100% - 12px));max-width:none;max-height:calc(100dvh - 16px);
  padding:10px clamp(8px,1.7vw,20px);overflow:hidden;
 }
 .banner-odds-dialog>.banner-dialog-head{align-items:center;flex:none;gap:8px;margin:0 0 7px}
-.banner-odds-dialog>.banner-dialog-head h2{font-size:clamp(16px,3vw,31px);line-height:1.09}
+.banner-odds-dialog>.banner-dialog-head h2{font-size:clamp(18px,3.15vw,40px);line-height:1.09}
 .banner-odds-body{min-height:0;overflow:auto;overscroll-behavior:contain}
 .banner-odds-summary{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin:0 0 8px}
 .banner-odds-summary p,.banner-odds-guarantees p{margin:0;color:#ffe0b5;font-size:.81rem;line-height:1.27}
@@ -284,4 +284,81 @@
 .demon-gacha[data-demon-banner="pro"] .demon-hero-copy{grid-area:1/1}
 .demon-gacha[data-demon-banner="pro"] .banner-chest{
  grid-area:1/2;width:100%;height:auto;max-height:290px;
+}
+
+/* Keep the odds book readable on short screens and give desktop tables more breathing room. */
+body dialog.banner-odds-dialog .banner-drop-loading.game-loading{
+ min-height:clamp(182px,25dvh,240px);gap:13px;
+ padding:20px 8px;color:#fff7dc;font-size:clamp(17px,2.5vw,26px);text-align:center;
+}
+.banner-odds-body .game-loading .gd-text-art{--gd-text-max:1em}
+@media(min-width:940px) and (min-height:680px){
+ .banner-odds-dialog[open]{padding:clamp(17px,2vw,28px)}
+ .banner-odds-dialog>.banner-dialog-head{margin-bottom:10px}
+ .banner-odds-grid{gap:12px}
+ .banner-odds{font-size:clamp(.92rem,1.27vw,1.12rem)}
+ .banner-odds :is(th,td){padding:4px 5px}
+ .banner-odds caption,.banner-odds-guarantees h3{font-size:1.11rem}
+ .banner-odds-name img{width:22px;height:22px}
+ .banner-odds-summary p,.banner-odds-guarantees p{font-size:1rem}
+ .banner-odds-summary dl>div,.banner-odds-featured{font-size:.98rem}
+ .banner-odds-guarantees li{font-size:.98rem}
+}
+@media(max-width:740px){
+ .banner-odds-dialog>.banner-dialog-head{align-items:center}
+}
+.demon-key-shop{
+ padding:clamp(9px,2.7vw,28px);font-family:var(--gd-print-font);font-synthesis:none;
+}
+.demon-key-shop .demon-key-header{gap:9px;margin:0 0 12px}
+.demon-key-shop .demon-key-header p{color:#ffebc8;font-size:clamp(.7rem,1.7vw,.95rem)}
+.demon-key-header>a,.demon-shop-link{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ padding:7px 12px;font-size:clamp(.72rem,2vw,.94rem);white-space:normal;text-align:center;
+}
+.demon-key-header>a img{width:18px;height:18px;flex:none}
+.demon-toolbar{gap:8px;flex-wrap:wrap}
+.demon-toolbar .demon-controls{border:0;padding:0;background:none;gap:6px}
+.demon-toolbar .demon-controls button{padding:6px 12px;min-height:44px}
+.demon-gacha .banner-pity,.demon-gacha .banner-draw,.demon-gacha .banner-twenty{
+ font-family:var(--gd-print-font);font-weight:normal;
+}
+.demon-key-shop .key-shop-regular{
+ grid-template-columns:auto minmax(0,1fr) auto;gap:12px;
+ padding:clamp(10px,2vw,20px);border:8px solid transparent;border-radius:9px;
+ border-image:url('/interface-art/arena/rail-teal.webp') 28 fill / 8px stretch;
+ background:none;color:#f9fff6;
+}
+.key-shop-regular h3{font-size:clamp(18px,3.1vw,32px)}
+.key-shop-regular p{display:flex;align-items:center;gap:5px;color:#ffe4a6}
+.key-shop-regular p .gd-gem{width:19px;height:19px;object-fit:contain}
+.key-shop-regular .big-key{
+ width:clamp(44px,7vw,76px);height:auto;aspect-ratio:1;padding:7px;
+ border:0;box-shadow:none;transform:none;background:var(--gd-orange) center/contain no-repeat;
+}
+.key-shop-regular .big-key img{width:100%;height:auto;object-fit:contain}
+.key-shop-regular form{align-items:end;gap:clamp(5px,1.1vw,11px)}
+.key-shop-regular form :is(button,input){min-height:43px}
+.key-shop-regular form button{padding-inline:11px}
+.key-shop-regular form .primary,.key-shop-regular label{display:flex;align-items:center;gap:5px}
+.key-shop-regular label{align-items:start;flex-direction:column;color:#e0ffec}
+.key-shop-regular input{width:clamp(48px,7vw,82px);border:2px solid #a8d695;background:#213f32;color:#fff;font-family:var(--gd-print-font)}
+.key-shop-regular .key-shop-stock{margin:0;background:#173a2d;border:1px solid #86a878;color:#efffe7;font-size:clamp(11px,1.65vw,15px)}
+.key-shop-stock time{color:#fff2a8;font-weight:normal}
+.key-shop-stock progress{height:10px;border:1px solid #dedca0;border-radius:8px;overflow:hidden;background:#132a1c;accent-color:#93e43c}
+.key-shop-stock progress::-webkit-progress-bar{background:#132a1c}
+.key-shop-stock progress::-webkit-progress-value{background:var(--gd-green) center/100% 160% no-repeat}
+.key-shop-stock progress::-moz-progress-bar{background:#87d43b}
+.demon-key-shop .banner-note{color:#ffe9c5}
+@media(max-width:740px){
+ .demon-key-shop .key-shop-regular{grid-template-columns:auto minmax(0,1fr)}
+ .key-shop-regular form{justify-self:stretch}
+ .key-shop-regular form .primary{margin-inline-start:auto}
+}
+@media(max-width:395px){
+ .demon-key-shop .demon-key-header{align-items:flex-start}
+ .demon-key-header h2{font-size:30px}
+ .demon-key-header>a{padding-inline:7px;min-height:38px}
+ .demon-toolbar .demon-controls button{padding-inline:8px}
+ .key-shop-regular form button{padding-inline:8px}
 }
