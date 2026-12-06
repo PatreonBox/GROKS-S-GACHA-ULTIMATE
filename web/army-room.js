@@ -796,7 +796,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(open===on)return;
   open=on;root.hidden=!on;
   if(!on){
-   checkpoint();restoreId++;seriesPicker.close();cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop();return;
+   checkpoint();restoreId++;seriesPicker.close();cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop({finishEffects:true});return;
   }
   if(!built){
    root.innerHTML=markup();bind();

@@ -11,13 +11,13 @@ const haloEdges=Array.from({length:16},(_,index)=>{
  return '<i class="halo-edge" style="--facet:'+angle+'deg;--gold:hsl(38 86% '+light+'%)"></i>';
 }).join('');
 const halo='<span class="pack-halo"><span class="halo-wheel"><i class="halo-face halo-top"></i><i class="halo-face halo-under"></i>'+haloEdges+'</span></span>';
-export function wrapper(pack,numberOfCards=5,category='Auto',tearable=false){
+export function wrapper(pack,numberOfCards=5,category='Auto',{front=true,tearable=false}={}){
  const emblem=packArt(pack);
  const finish=pack.id==='mythic'?'<span class="ruby-spectrum"></span>':'';
  return '<span aria-hidden="true" class="foil-pack model-'+pack.id+'" style="--foil:'+pack.color+';--ink:'+pack.dark+'">'+
   '<span class="foil-side side-left"></span><span class="foil-side side-right"></span><span class="foil-end end-top"></span><span class="foil-end end-bottom"></span>'+
   '<span class="foil-back"><i class="back-fold"></i><span class="back-brand">'+gdText('GD Kingdom')+'</span><span class="back-emblem"><img src="'+emblem+'" alt=""></span><b>'+gdText(pack.name)+'</b><span class="back-rule"></span><span class="back-bars"></span></span>'+
-  (pack.id==='godly'?halo:'')+
+  (pack.id==='godly'&&front?halo:'')+
   '<span class="foil-front">'+(tearable?'<span class="pack-inner-cards"><i></i><i></i><b>'+gdText('GD Kingdom')+'</b></span>':'')+
   '<span class="foil-base">'+finish+'<span class="foil-brand">'+gdText('GD Kingdom')+'</span>'+
   '<span class="foil-graphic"><span class="foil-window"></span><span class="foil-ring"></span><img class="foil-emblem" src="'+cardFace(category)+'" alt=""></span>'+

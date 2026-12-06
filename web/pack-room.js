@@ -90,7 +90,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  const stopTimers=(keepRare=false)=>{
   animationId++;timers.forEach(clearTimeout);timers=[];
   releaseTear?.();releaseTear=null;
-  if(!keepRare){activeRare?.scene.close();activeRare=null;sound.stop()}
+  if(!keepRare){activeRare?.scene.close();activeRare=null;sound.stop({finishEffects:true})}
  };
  const later=(fn,ms)=>{const epoch=animationId;timers.push(setTimeout(()=>{if(epoch===animationId)fn()},ms))};
  for(const surface of [root,reveal]){
@@ -539,7 +539,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(preview&&preview.dataset.size!==previewKey){
    preview.dataset.size=previewKey;
    const visible=Math.max(1,Math.min(count,visiblePackLimit));
-   preview.innerHTML=Array.from({length:visible},(_,i)=>'<span class="preview-layer" style="--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(selected,coinPackCards,peak)+'</span>').reverse().join('');
+   preview.innerHTML=Array.from({length:visible},(_,i)=>'<span class="preview-layer" style="--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(selected,coinPackCards,peak,{front:i===0})+'</span>').reverse().join('');
   }
   const requirement=packLevels[selected.id],lockedPack=playerLevel<requirement;
   for(const el of root.querySelectorAll('[data-qty]')){
@@ -593,7 +593,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const combat=statsFor(row,wallet?.training?.[id]);
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
-   (antimatter?'<span class="antimatter-label">◈ Antimatter'+(antimatterCopies?' ×'+antimatterCopies:'')+'</span>':'')+
+   (antimatter?'<span class="antimatter-label">'+ico('antimatter')+' Antimatter'+(antimatterCopies?' ×'+antimatterCopies:'')+'</span>':'')+
    (holo?'<span class="holo-label">'+ico('holo')+' Holo'+(holoCopies?' ×'+holoCopies:'')+'</span>':'')+'</span>':'';
   const flags=(copies?'<span class="card-copies">×'+copies+'</span>':'')+
    (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
@@ -734,7 +734,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const {pull,index,bulk,seenCards}=opening,remaining=pull.quantity-index;
   const hand=bulk?unopenedChestCards(pull,index):pullCards(pull,index);
   const cards=hand.map(item=>({html:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
-   id:item.row[0],title:item.row[1],difficulty:item.row[6],cardRank:item.row[10]||0,rarity:cardRarity(item.row,item.row[10])}));
+   id:item.row[0],title:item.row[1],difficulty:item.row[6],rarity:cardRarity(item.row,item.row[10])}));
   prepareRareReveal(hand.slice(0,10),sound,wallet?.rareRevealMinimum);
   chestScene=openChestReveal({
    tier:pull.banner,cards,step:index+1,total:pull.quantity,bulkCount:bulk?remaining:1,sound,toggleSound,observeArt,
@@ -819,7 +819,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  function openRare(item,{source,skipAll}={}){
   const tier=automaticRevealTier(item);
   if(!tier)return null;
-  activeRare?.scene.close();sound.stop();
+  activeRare?.scene.close();sound.stop({finishEffects:true});
   const scene=playRareReveal({
    tier,protectedReveal:protectedItem(item),levelId:item.row[0],difficulty:item.row[6],rank:item.row[10]||0,finish:item.finish,source,onReveal:()=>discover([item]),
    cardHTML:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
@@ -875,7 +875,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    last.playerXpEarned?'<span>'+ico('playerXp')+' +'+number(last.playerXpEarned)+' player XP</span>':'',
    last.gemsEarned?'<span>'+gem+' +'+number(last.gemsEarned)+' gems</span>':'',
    last.holos?.length?'<span>'+ico('holo')+' '+number(last.holos.length)+' holo</span>':'',
-   last.antimatters?.length?'<span class="antimatter-label">◈ '+number(last.antimatters.length)+' Antimatter</span>':'',
+   last.antimatters?.length?'<span class="antimatter-label">'+ico('antimatter')+' '+number(last.antimatters.length)+' Antimatter</span>':'',
    bonuses?'<span><img src="/reward-media/extra-card.webp" alt=""> +'+number(bonuses)+' bonus '+(bonuses===1?'card':'cards')+'</span>':''
   ].join('');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+number(last.playerLevelAtPurchase)+' and ':'';
@@ -949,7 +949,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(showPack){
    const visible=Math.min(remaining,visiblePackLimit);
    const category=mostLikelyDifficulty(oddsFor(p,run.luckAtPurchase,{version:run.packOddsVersion??1,playerLevel:run.playerLevelAtPurchase})).category;
-   const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category,i===0)+'</span>').reverse().join('');
+   const pile=Array.from({length:visible},(_,i)=>'<span class="pile-item" style="--offset:'+(i-(visible-1)/2)+';--i:'+i+';z-index:'+(visible-i)+'">'+wrapper(p,openingHandSize(run,packIndex+i),category,{front:i===0,tearable:i===0})+'</span>').reverse().join('');
    content='<div class="opening-arena"><div class="tear-scene"><button class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+pile+'</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>';
   }else{
    content='<div class="opening-arena"><div class="reveal-grid hand-grid" style="--hand:'+hand.length+'">'+hand.map((x,i)=>card(x.row,{index:i,deal:stage==='dealing',bonus:x.bonus,fresh:x.fresh,finish:x.finish,serial:x.serial,drawChance:x})).join('')+'</div></div>';

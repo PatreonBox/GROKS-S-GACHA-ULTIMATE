@@ -22,7 +22,7 @@ export function showBestCard(root,card,localCover){
  if(!card){root.textContent='No cards to showcase yet.';return}
  const image=impossibleCover(card.id)||localCover(card.id)||'/api/thumbnail/'+card.id+'/small';
  const mode=Object.hasOwn(finishLabels,card.finish)?card.finish:'standard';
- const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='holo'?ico('holo')+' ':mode==='antimatter'?'◈ ':'';
+ const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='standard'?'':ico(mode)+' ';
  const rarity=cardRarity(card),rank=displayCardRank(card);
  const raw=card.basePercent>0?formatDrawOdds(card.basePercent):'';
  const oddsScope='Per card, any finish, before luck or guarantees';
@@ -36,7 +36,7 @@ export function showBestCard(root,card,localCover){
   '<div class="profile-card-viewport"><div class="profile-card-figure package-float card-stock" aria-hidden="true">'+cardStockEdges+
   '<div class="profile-card-face game-card collectible-card">'+collectibleFront({...card,rank,rarity,art,odds,finishes,
    edition:firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>'+
-  '<div class="profile-card-back gd-card-back">'+cardBackMark(card,rarity,rank)+'</div></div>'+
+  '<div class="profile-card-back gd-card-back">'+cardBackMark(card,rarity)+'</div></div>'+
   '<div class="turn-handle" tabindex="0" role="group"></div><div class="turn-tools"><span>Drag to rotate</span>'+
   '<button type="button" data-reset-view>Reset view</button></div></div>'+
   '<div class="profile-card-details">'+rarityBadge(rarity)+'<h3>'+gdText(card.title)+'</h3>'+serialBadge(card.serials)+'<p>'+escape(card.creator?card.creator+' · ':'')+

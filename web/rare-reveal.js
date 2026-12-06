@@ -82,7 +82,7 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish,cardHTML,sou
   '<div class="rare-impact" aria-hidden="true"></div>'+
   '<div class="rare-head" aria-hidden="true"><strong>'+odds+'</strong><small>'+oddsLabel+' · per card</small></div>'+
   '<div class="rare-stage" aria-hidden="true" inert><div class="rare-float"><div class="rare-deck card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
-  '<div class="rare-back gd-card-back">'+cardBackMark(print,rarity,rank)+'</div>'+
+  '<div class="rare-back gd-card-back">'+cardBackMark(print,rarity)+'</div>'+
   '<div class="rare-front"'+(source?.classList.contains('chest-card')?' data-chest-layout':'')+'>'+cardHTML+'</div></div></div></div>'+
   '<p class="rare-live" role="status" aria-live="polite"></p><div class="rare-footer">'+
   (track?'<div class="rare-track-credit"><a class="rare-track" target="_blank" rel="noopener noreferrer">'+
@@ -116,7 +116,7 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish,cardHTML,sou
  }
  function close(){
   if(closed)return;closed=true;musicRequest++;bedRequest++;
-  clearTimeout(impact);animation?.cancel();sound.stopScore();sound.stopCardFaces();
+  clearTimeout(impact);animation?.cancel();sound.stopScore();sound.stopCardFaces({finishEffects:true});
   canvas.removeEventListener('webglcontextlost',disposeWorld);disposeWorld();
   document.removeEventListener('visibilitychange',visibilityChanged);window.removeEventListener('pagehide',close);
   if(dialog.open)dialog.close();

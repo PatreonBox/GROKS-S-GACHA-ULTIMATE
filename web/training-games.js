@@ -238,7 +238,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  dialog.addEventListener('close',()=>{
   phase='closed';resultPanel.reset();resize.disconnect();cancelAnimationFrame(frame);view?.close();
   window.removeEventListener('keyup',keyup);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',hidden);
-  sound.stop();dialog.remove();onClose();
+  sound.stop({finishEffects:true});dialog.remove();onClose();
  },{once:true});
  dialog.showModal();resize.observe(field);
  label.textContent=canvas?instructions[kind]+' One miss ends the run.':'The 3D playfield is unavailable in this browser.';

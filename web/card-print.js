@@ -1,4 +1,5 @@
-import {cardRarities,cardRarity,displayCardRank} from './card-rarity.js';
+import {cardRarities,cardRarity} from './card-rarity.js';
+import './demon-back.js';
 
 const art='/card-art/backs/';
 const firstVarnishedTier=cardRarities.find(rarity=>rarity.id==='rare').index;
@@ -37,22 +38,15 @@ export function cardPrintSurface(rarity){
  return '<span class="card-print-surface'+(rarity.index>=firstVarnishedTier?' varnished':'')+'" aria-hidden="true"></span>';
 }
 
-function paper(difficulty,rarity,rank){
- if(difficulty==='Extreme Demon'){
-  if(!rank||rank>=1500)return 'extreme';
-  if(rank>=800)return 'mythic';
-  if(rank>=400)return 'ancient';
-  return rank>=75?'exotic':'elite';
- }
- return rarity.id==='impossible'?'elite':rarity.id;
-}
-
-export function cardBackMark(card,rarity,rank){
+export function cardBackMark(card,rarity){
  if(typeof card==='string')card={difficulty:card};
- rarity??=cardRarity(card);rank??=displayCardRank(card);
+ rarity??=cardRarity(card);
  const id=Number(card.id)||0,difficulty=card.difficulty||'Auto',mode=cardMode(id);
- return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" aria-hidden="true" style="--print-paper:url('+art+'paper-'+paper(difficulty,rarity,rank)+'.webp);--back-face-width:'+(faceWidths.get(difficulty)||37)+'%">'+
-  '<span class="gd-card-back-print"><span class="gd-card-back-artwork">'+
+ const demon=id>0&&(difficulty==='Demon'||difficulty.endsWith(' Demon'));
+ const paper=rarity.id==='impossible'?'elite':rarity.id;
+ const scene=demon?'<gd-demon-print data-level="'+id+'"'+(difficulty==='Extreme Demon'?' data-extreme':'')+'></gd-demon-print>':'';
+ return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" aria-hidden="true" style="--print-paper:'+(demon?'none':'url('+art+'paper-'+paper+'.webp)')+';--back-face-width:'+(faceWidths.get(difficulty)||37)+'%">'+
+  '<span class="gd-card-back-print">'+scene+'<span class="gd-card-back-artwork">'+
   '<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">'+
   '<svg class="gd-card-back-brand" viewBox="0 0 512 704" aria-hidden="true">'+
    '<image href="'+art+'kingdom.webp" width="512" height="704" filter="url('+art+'kingdom-ink.svg#castle)"/></svg>'+

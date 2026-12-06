@@ -100,7 +100,7 @@ export function arcadeExitSound(dialog,sound){
  function play(){
   if(played)return;
   played=true;
-  sound.playGame('gdQuit',{level:.65,recordedOnly:true});
+  sound.playGameReady('gdQuit',{level:.65,recordedOnly:true});
  }
  dialog.addEventListener('cancel',play);
  dialog.addEventListener('close',play,{once:true});

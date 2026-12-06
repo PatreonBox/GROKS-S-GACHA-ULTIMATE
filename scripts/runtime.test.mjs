@@ -18,6 +18,9 @@ import {openGameDatabase} from '../server/sqlite.mjs';
 import {cardCategories,coinPackCards,createCardPool} from '../web/pack-engine.js';
 import {ico} from '../web/icons.js';
 import {cardFace} from '../web/pack-model.js';
+import {cardBackMark} from '../web/card-print.js';
+import {thumbnailSources} from '../web/demon-back.js';
+import {api as levelApi} from '../server/api.mjs';
 import {cubeCatalog,cubeSilhouetteUrl} from '../web/cube-catalog.js';
 import {mysteryCubeIcon} from '../web/cube-appearance.js';
 import {newWallet} from '../web/game-rules.js';
@@ -485,6 +488,40 @@ test('The versioned death cue serves the uploaded MP3 through the game media rou
  assert.equal(response.status,200);
  assert.equal(response.headers.get('Content-Type'),'audio/mpeg');
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),file);
+});
+
+test('Each Extreme Demon has a distinct first-choice video and level-specific artwork fallbacks',()=>{
+ const index=JSON.parse(readFileSync(new URL('../web/card-art/demon-videos.json',import.meta.url)));
+ const levels=JSON.parse(readFileSync(new URL('../web/data/demons.json',import.meta.url)));
+ const ids=new Set(levels.map(level=>level.id));
+ const first=[...ids].map(id=>index[id]?.[0]);
+ assert.ok(first.every(video=>/^[\w-]{11}$/.test(video||'')));
+ assert.equal(new Set(first).size,ids.size);
+ assert.equal(index[149992717][0],'gB8slBPlOjc');
+ assert.equal(index[148598469][0],'FgjOM0ef1N8');
+ assert.match(cardBackMark({id:149992717,difficulty:'Extreme Demon'}),/<gd-demon-print data-level="149992717" data-extreme>/);
+ assert.doesNotMatch(cardBackMark({id:1,difficulty:'Easy'}),/gd-demon-print/);
+ const sources=thumbnailSources(13519,['Xl4stg-bsxk','invalid url','Xl4stg-bsxk']);
+ assert.deepEqual(sources.filter(url=>url.startsWith('https://i.ytimg.com/')),[
+  'https://i.ytimg.com/vi/Xl4stg-bsxk/maxresdefault.jpg','https://i.ytimg.com/vi/Xl4stg-bsxk/mqdefault.jpg'
+ ]);
+ assert.ok(sources.includes('/api/thumbnail/13519/high'));
+});
+
+test('Live demon art uses public verification or level-matched completion videos',async t=>{
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url.includes('aredl.net'))return Response.json({level_id:907322112,verifications:[
+   {video_url:'https://youtu.be/h1ddenVideo',hide_video:true},{video_url:'https://youtu.be/aBcD_1234-z'}
+  ]});
+  if(url.includes('/submissions?'))return Response.json({data:[
+   {Progress:80,Proof:'https://youtu.be/shortRun123'},{Progress:100,Proof:'https://example.com/v/wrongLink12'},
+   {Progress:100,Proof:'https://www.youtube.com/watch?v=finish_1234'}
+  ]});
+  return Response.json({ID:907322112,Showcase:'showcase123'});
+ });
+ const videos=async path=>(await levelApi(new Request(publicOrigin+'/api/demon-videos/'+path))).json();
+ assert.deepEqual(await videos('907322112/extreme'),['aBcD_1234-z','showcase123']);
+ assert.deepEqual(await videos('907322111/demon'),['finish_1234']);
 });
 
 test('An enemy knockout plays the short GD death cue even with the combat bank loaded',async t=>{

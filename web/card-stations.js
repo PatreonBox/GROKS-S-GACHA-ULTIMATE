@@ -98,7 +98,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   const pages=Math.max(1,Math.ceil(records.length/24));page=Math.min(page,pages-1);
   return '<div class="index-list">'+records.slice(page*24,page*24+24).map(row=>{
    const id=row[0],c=own.get(id),rarity=cardRarity(row);
-   const state=!c?'Undiscovered':c.everAntimatter?'◈ Antimatter':c.everHolo?ico('holo')+' Holo':'';
+   const state=!c?'Undiscovered':c.everAntimatter?ico('antimatter')+' Antimatter':c.everHolo?ico('holo')+' Holo':'';
    const rating=t===10?'#'+row[10]:ratingLabel(row[7],row[8]==='Platformer');
    return '<article class="index-entry '+(c?'found':'missing')+'"><span class="index-backdrop" aria-hidden="true">'+levelCover(id,false,row[13])+cardPrintSurface(rarity)+'</span>'+
     '<button type="button" class="index-name" data-inspect-level="'+id+'"><b>'+enc(row[1])+'</b><small>'+rating+(state?' · '+state:'')+'</small>'+rarityBadge(rarity)+'</button>'+

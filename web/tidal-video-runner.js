@@ -364,7 +364,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   document.removeEventListener('visibilitychange',visibilityChanged);
   video.pause();video.removeAttribute('src');video.load();dialog.remove();
   if(recordingUrl)URL.revokeObjectURL(recordingUrl);
-  sound.stop();
+  sound.stop({finishEffects:true});
  },{once:true});
  const unwatchVolume=onAudioLevels(syncAudio);
  document.addEventListener('gdlb-game-sound',syncAudio);

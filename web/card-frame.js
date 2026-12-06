@@ -1,5 +1,5 @@
 import {extremeStage,stat} from './card-economy.js';
-import {ratingIcon,ratingLabel} from './icons.js';
+import {ico,ratingIcon,ratingLabel} from './icons.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {cardFace,cardPrintSurface} from './card-print.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
@@ -100,7 +100,7 @@ export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='d
  const edition=card.edition??firstCardSerial(Array.isArray(owned?.serials)?owned.serials:owned?.serials?.[finish]);
  const art='<img class="art-face" src="'+cardFace(difficulty)+'" alt=""><img class="unit-cover" data-playable-cover data-id="'+Number(id)+
   '" src="'+escape(cover(id))+'" alt="" loading="'+(eager?'eager':'lazy')+'">';
- const finishes=finish==='standard'?'':'<span class="finish-labels"><span class="'+finish+'-label">'+finishLabels[finish]+'</span></span>';
+ const finishes=finish==='standard'?'':'<span class="finish-labels"><span class="'+finish+'-label">'+ico(finish)+' '+finishLabels[finish]+'</span></span>';
  return '<'+tag+(tag==='button'?' type="button"':'')+' class="level-card game-card collectible-card '+finishClass(finish)+' '+classes+
   '" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'" '+attrs+'>'+
   collectibleFront({title,byline:creator?'by '+creator:'',difficulty,rank,stars:row?.[7]??card.stars,

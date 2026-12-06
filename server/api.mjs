@@ -3,9 +3,51 @@ const lengths=['Tiny','Short','Medium','Long','XL','Platformer'];
 const size=20;
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=120'};
 function json(object,status=200){return new Response(JSON.stringify(object),{status,headers:status===200?headers:{'Content-Type':headers['Content-Type'],'Cache-Control':'no-store'}})}
-async function source(url,timeout=14500){
+async function source(url,timeout=14500,optional=false){
  const response=await fetch(url,{headers:{'Accept':'application/json','User-Agent':'GD-Lvl-battles/1.0 (Geometry Dash level browser)'},signal:AbortSignal.timeout(timeout),cf:{cacheTtl:150,cacheEverything:true}});
+ if(optional&&response.status===404)return null;
  if(!response.ok)throw Error('upstream');return response.json();
+}
+function youtubeId(value){
+ if(typeof value!=='string')return null;
+ if(/^[\w-]{11}$/.test(value))return value;
+ let url;
+ try{url=new URL(value)}catch{return null}
+ const host=url.hostname.replace(/^(?:www\.|m\.)/,'');
+ const parts=url.pathname.split('/').filter(Boolean);
+ let id;
+ if(host==='youtu.be')id=parts[0];
+ if(host==='youtube.com'||host==='youtube-nocookie.com'){
+  id=parts[0]==='watch'?url.searchParams.get('v'):['embed','live','shorts','v'].includes(parts[0])?parts[1]:null;
+ }
+ return /^[\w-]{11}$/.test(id||'')?id:null;
+}
+async function findDemonVideos(id,extreme){
+ const ladder=source('https://gdladder.com/api/levels/'+id,11000,true)
+  .then(level=>level?.ID===id?[youtubeId(level.Showcase)]:[]);
+ const verification=extreme?source('https://api.aredl.net/v2/api/aredl/levels/'+id,11000,true)
+  .then(level=>level?.level_id===id?level.verifications.filter(v=>!v.hide_video).map(v=>youtubeId(v.video_url)):[]):[];
+ const results=await Promise.allSettled([verification,ladder]);
+ const videos=results.flatMap(result=>result.status==='fulfilled'?result.value:[]).filter(Boolean);
+ if(videos.length)return [...new Set(videos)];
+ const submissions=await source('https://gdladder.com/api/levels/'+id+'/submissions?limit=25',11000,true);
+ const runs=submissions?.data||[];
+ const completions=[...new Set(runs.filter(run=>run.Progress===100).map(run=>youtubeId(run.Proof)).filter(Boolean))].slice(0,2);
+ const failure=results.find(result=>result.status==='rejected');
+ if(!completions.length&&failure)throw failure.reason;
+ return completions;
+}
+const videoLookups=new Map();
+function demonVideos(id,extreme){
+ const key=id+'/'+extreme,entry=videoLookups.get(key);
+ if(entry&&entry.until>Date.now())return entry.request;
+ if(videoLookups.size>=1024)videoLookups.delete(videoLookups.keys().next().value);
+ const request=findDemonVideos(id,extreme).catch(error=>{
+  if(videoLookups.get(key)?.request===request)videoLookups.delete(key);
+  throw error;
+ });
+ videoLookups.set(key,{request,until:Date.now()+3600000});
+ return request;
 }
 let rankedDemons,rankRequest,nextRankCheck=0;
 export async function fetchDemonList(){
@@ -32,6 +74,8 @@ export async function api(request){
  const {pathname,searchParams:p}=new URL(request.url);
  if(request.method!=='GET')return json({error:'GET required'},405);
  try{
+  const video=pathname.match(/^\/api\/demon-videos\/([1-9]\d{0,11})\/(extreme|demon)$/);
+  if(video)return json(await demonVideos(Number(video[1]),video[2]==='extreme'));
   const thumb=pathname.match(/^\/api\/thumbnail\/(\d{1,12})\/(small|high)$/);
   if(thumb){
    const image=await fetch('https://levelthumbs.prevter.me/thumbnail/'+thumb[1]+'/'+thumb[2],{headers:{Accept:'image/webp,image/*','User-Agent':'GD-Lvl-battles/1.0'},signal:AbortSignal.timeout(11000),cf:{cacheTtl:86400,cacheEverything:true}});

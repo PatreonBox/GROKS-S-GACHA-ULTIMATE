@@ -384,7 +384,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  dialog.addEventListener('close',()=>{
   closed=true;resultPanel.reset();
   if(endless)sendEndlessResult();
-  keyFinale?.close();limboBackdrop?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop();
+  keyFinale?.close();limboBackdrop?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop({finishEffects:true});
   document.removeEventListener('visibilitychange',hidden);dialog.remove();
  },{once:true});
  resize();message.textContent=breakwater?instruction:
