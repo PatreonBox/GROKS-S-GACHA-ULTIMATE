@@ -45,6 +45,7 @@ body dialog.card-inspector[open]{box-sizing:border-box;display:flex;flex-directi
 .paper-side .inspected-print,.paper-side .inspected-back{box-sizing:border-box;position:absolute;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none}
 /* Clip the ink inside the 3D plane so two scraps cannot occlude each other with their transparent bounds. */
 .paper-side .inspected-print{clip-path:var(--cut,none);pointer-events:auto;text-align:left;aspect-ratio:auto;container-type:inline-size}
+.paper-side .inspected-print:hover{transform:none}
 .paper-side .unit-cover{width:100%;height:100%;inset:0;position:absolute;object-fit:cover}
 .paper-back .inspected-back{clip-path:var(--reverse,none);border-radius:inherit;pointer-events:auto}
 .paper-shade{background:linear-gradient(var(--sweep,130deg),transparent 3%,var(--light,#fff) 95%);opacity:var(--crease,0);clip-path:var(--cut);transform:translateZ(calc(var(--ink-depth) + .08px));pointer-events:none;backface-visibility:hidden}

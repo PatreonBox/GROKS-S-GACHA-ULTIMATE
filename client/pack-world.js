@@ -5,6 +5,7 @@ const radians=THREE.MathUtils.degToRad;
 const clamp=THREE.MathUtils.clamp;
 const loader=new GLTFLoader();
 const smoothstep=THREE.MathUtils.smoothstep;
+const pileStep=extra=>Math.min(.067,.23/Math.max(1,extra));
 
 function releaseAsset(scene){
  const textures=new Set(),materials=new Set(),geometries=new Set();
@@ -139,15 +140,20 @@ export function packStudio(){
   lastCount=1;
  }
  function pile(){
-  const count=Math.min(3,Math.max(1,state.count));
+  const {count}=state;
+  if(lastCount===count)return;
   while(lastCount<count){
    const copy=source.clone(true),halo=copy.getObjectByName('Halo');
    if(halo)halo.visible=false;
-   copy.position.set(lastCount*.067,-lastCount*.012,-lastCount*(halfWidth*.44));
-   copy.rotation.z=-lastCount*.037;
    rig.add(copy);lastCount++;
   }
   while(lastCount>count){rig.remove(rig.children[lastCount-1]);lastCount--}
+  const step=pileStep(count-1);
+  for(let i=1;i<count;i++){
+   const pack=rig.children[i];
+   pack.position.set(i*step,-i*.007,-i*.042);
+   pack.rotation.z=-i*.014;
+  }
  }
  function bend(){
   const {progress:p,direction:d}=state;
@@ -186,7 +192,8 @@ export function packStudio(){
   if(width!==bufferWidth||height!==bufferHeight||ratio!==bufferRatio){
    renderer.setDrawingBufferSize(width,height,ratio);bufferWidth=width;bufferHeight=height;bufferRatio=ratio;
   }
-  const visibleHeight=Math.max(1.025,(halfWidth*2+extra*.068)*hostHeight/hostWidth);
+  const visibleHeight=Math.max(1.025,(halfWidth*2+extra*pileStep(extra))*hostHeight/hostWidth);
+  host.style.setProperty('--pack-visual-scale',.94/visibleHeight);
   const h=height/hostHeight*visibleHeight,w=h*width/height;
   camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();
   sized=true;fitCount=extra;
@@ -199,7 +206,7 @@ export function packStudio(){
   const extra=lastCount-1;
   if(!fitCamera(extra))return;
   const p=state.progress;
-  rig.position.set(-extra*.032,0,0);
+  rig.position.set(-extra*pileStep(extra)/2,0,0);
   // Screen-space pitch stays under the pointer even after the pack turns over.
   if(state.mode==='preview')rig.rotation.set(-radians(state.pitch),radians(state.yaw),radians(3),'XYZ');
   else rig.rotation.set(radians(state.pitch),radians(state.yaw),radians(1),'YXZ');

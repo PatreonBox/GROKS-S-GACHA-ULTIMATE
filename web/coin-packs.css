@@ -74,11 +74,11 @@
 .coin-pack-shop .pack-rate-table thead th{background:#633c28;color:#ffe5a6}
 .coin-pack-shop .pack-rate-table td:last-child{color:#9ee8ec}
 .coin-pack-shop .rank-odds{color:#ffdf9c}
-.mesh-pack{position:relative;display:block;width:100%;height:100%;pointer-events:none;--peel:0;--direction:1;--cut-x:calc(var(--peel)*100%);--start:0%;--end:100%}
+.mesh-pack{position:relative;display:block;width:100%;height:100%;pointer-events:none;--peel:0;--direction:1;--cut-x:calc(var(--peel)*100%);--start:0%;--end:100%;--pile-front:calc(50% - var(--pile-spread,0%) / 2)}
 .mesh-pack[data-from-right]{--direction:-1;--cut-x:calc(100% - var(--peel)*100%);--start:100%;--end:0%}
 .pack-model-canvas{position:absolute;display:block;left:-42%;top:-28%;width:184%;height:156%;pointer-events:none}
 .pack-photo,.pack-photo i{position:absolute;display:block;inset:0}
-.pack-photo{left:50%;right:auto;height:100%;width:auto;aspect-ratio:var(--shape);translate:-50% 0;transform:perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg))}
+.pack-photo{left:var(--pile-front);right:auto;height:100%;width:auto;aspect-ratio:var(--shape);translate:-50% 0;transform:perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg))}
 .pack-photo-body,.pack-photo-seal,.pack-photo-strip{background:var(--visible-print,var(--pack-poster)) center / 100% 100% no-repeat}
 .mesh-pack[data-back-facing]{--visible-print:var(--pack-reverse)}
 .pack-photo-body{clip-path:polygon(0 var(--lip),100% calc(var(--lip) - .3%),100% 100%,0 100%);transform:translateY(calc(var(--peel)*3%))}
@@ -116,13 +116,11 @@
 /* Keep fallback wrappers, seals and the Godly ornament on independent layers. */
 .pack-poster-stack{position:absolute;inset:0}
 .pack-poster-stack i{
- position:absolute;top:0;left:50%;height:100%;aspect-ratio:var(--shape);
+ position:absolute;top:0;left:calc(var(--pile-front) + var(--pile-index) * var(--pile-step));height:100%;aspect-ratio:var(--shape);
  background:var(--pack-poster) center / 100% 100% no-repeat;
- transform:translate(-36%,1.5%) rotate(3deg);clip-path:inset(var(--foil-top,0%) 0 0);
+ transform:translate(-50%,calc(var(--pile-index) * .42%)) rotate(calc(var(--pile-index) * .75deg));
+ clip-path:inset(var(--foil-top,0%) 0 0);
 }
-.pack-poster-stack i:first-child{transform:translate(-24%,3%) rotate(5deg)}
-.mesh-pack:not([data-stack="3"]) .pack-poster-stack i:first-child,
-.mesh-pack:not([data-stack="3"],[data-stack="2"]) .pack-poster-stack,
 .mesh-pack[data-rendered]>.pack-poster-stack{display:none}
 .mesh-pack:has(.pack-photo-halo){--foil-top:10%}
 .pack-photo-halo{background:var(--visible-print,var(--pack-poster)) center / 100% 100% no-repeat;clip-path:inset(0 0 90%)}
@@ -130,13 +128,12 @@
 .pack-photo-strip{clip-path:polygon(var(--start) var(--foil-top,0%),var(--cut-x) var(--foil-top,0%),var(--cut-x) var(--lip),var(--start) var(--lip))}
 
 #packReveal .pack-foil-glint{
- position:absolute;z-index:1;inset:0 auto 0 50%;height:100%;aspect-ratio:var(--shape);overflow:hidden;
- transform:translateX(-50%) perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg));
+ position:absolute;z-index:1;inset:0 auto 0 var(--pile-front);height:100%;aspect-ratio:var(--shape);overflow:hidden;
+ transform:translateX(-50%) perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg)) scale(var(--glint-scale,1));
  mask:var(--pack-poster) center / 100% 100% no-repeat;
  clip-path:inset(calc(var(--lip) + 3%) 9% 6%);mix-blend-mode:screen;
 }
-#packReveal .mesh-pack[data-stack="2"]>.pack-foil-glint{left:47%}
-#packReveal .mesh-pack[data-stack="3"]>.pack-foil-glint{left:44%}
+#packReveal .mesh-pack[data-rendered]>.pack-foil-glint{--glint-scale:var(--pack-visual-scale,1)}
 #packReveal .pack-foil-glint::before,#packReveal .pack-foil-glint::after{position:absolute;inset:0;content:""}
 #packReveal .pack-foil-glint::before{
  background:radial-gradient(ellipse 36% 28% at var(--glint-x,50%) var(--glint-y,46%),#fff9d748,transparent);

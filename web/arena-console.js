@@ -1,4 +1,4 @@
-import {arenaCharge,arenaOrb} from './arena-stage.js';
+import {arenaCharge,arenaMoveContents,arenaOrb} from './arena-stage.js';
 import {gdText} from './gd-text.js';
 import {combatLogText} from './display-numbers.js';
 import {enemyIntent,tacticDescription,forecastMove,liveOrb,linkOrbs,liveRiposte,riposteBonus} from './battle-engine.js';
@@ -46,7 +46,7 @@ export function consoleView(b,actor,target,enc){
   const impact=m.reason||(m.id==='guard'?(f.incoming?'~'+stat(f.incoming)+' incoming':'Safe this turn'):'~'+stat(f.dealt)+' DMG'+(f.knockouts?' · KO':''));
   const answer=f?(f.stopsCast?'Stops the enemy cast':f.injuries?'An ally may fall':'Enemy reply ~'+stat(f.incoming)+' DMG'):'';
   const key=String(i+1);
-  return '<button class="console-move'+(m.bonus?' has-riposte':'')+'" data-move="'+m.id+'" data-charge="'+m.charge+'"'+(m.ultimate?' data-ultimate':'')+' style="--move:'+m.color+'" '+(m.reason?'disabled ':'')+'title="'+enc(m.detail+(answer?' '+answer+'.':''))+'" aria-label="'+enc(m.label+' · '+m.name+'. '+impact+'. '+m.note+'. '+m.detail)+'">'+moveArt(m.art)+'<span class="move-key"><b>'+m.label+'</b><kbd>'+key+'</kbd></span><strong>'+enc(m.name)+'</strong><span class="move-math">'+enc(impact)+'</span><small>'+enc(m.note)+'</small></button>';
+  return '<button class="console-move'+(m.bonus?' has-riposte':'')+'" data-move="'+m.id+'" data-charge="'+m.charge+'"'+(m.ultimate?' data-ultimate':'')+' style="--move:'+m.color+'" '+(m.reason?'disabled ':'')+'title="'+enc(m.detail+(answer?' '+answer+'.':''))+'" aria-label="'+enc(m.label+' · '+m.name+'. '+impact+'. '+m.note+'. '+m.detail)+'">'+arenaMoveContents({...m,impact,key},enc)+'</button>';
  }).join('');
  return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>'+gdText('Turn controls')+'</h2>'+arenaCharge(b.charge,3)+'</div><div class="command-matchup"><span class="cmd-names"><b title="'+enc(a.name)+'">'+enc(a.name)+'</b><span class="aim-symbol" aria-hidden="true">›</span><strong title="'+enc(victim.name)+'">'+enc(victim.name)+'</strong></span><button class="outline move-library-button" data-move-library>'+ico('list')+' '+gdText('Moves')+'</button></div><div class="command-rack">'+deck+'</div><div class="command-foot"><p class="link-readout" style="--orb:'+link.color+'">'+arenaOrb(link.sprite)+enc(orbLine)+'</p></div></section>';
 }

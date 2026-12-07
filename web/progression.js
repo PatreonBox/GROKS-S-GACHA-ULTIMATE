@@ -24,6 +24,7 @@ const difficultyFaces={Easy:'easy',Normal:'normal',Hard:'hard',Harder:'harder',I
  'Insane Demon':'demon-insane','Extreme Demon':'demon-extreme'};
 const groupIcons={Cards:'pack',Battle:'battle',Training:'aim',Kingdom:'tower','Coin mine':'coinMine'};
 const names={overview:'Overview',achievements:'Achievements'};
+const trophy='<img class="achievement-trophy" src="/assets/ui/silver-trophy.webp" alt="">';
 const materialFor=(item,stage)=>stage.material??achievementMaterial(stage.stage,item.stages.length);
 const materialAttr=material=>' data-achievement-material="'+material.toLowerCase()+'"';
 const isEarned=(stage,earned)=>Object.hasOwn(earned,stage.id);
@@ -114,7 +115,7 @@ export function createProgression(root){
  dialog.setAttribute('aria-labelledby','achievementBadgeTitle');
  dialog.innerHTML='<div class="achievement-dialog-panel"><button type="button" class="iconbtn achievement-close" aria-label="Close badge" autofocus>'+ico('x')+'</button>'+
   '<div class="achievement-hero" data-badge-hero></div><div class="achievement-community" data-badge-community aria-live="polite"></div>'+
-  '<div class="achievement-ladder-heading"><h3>Badge stages</h3><div><span data-badge-range></span><span data-badge-count></span></div></div>'+
+  '<div class="achievement-ladder-heading"><h3>'+gdText('Badge stages')+'</h3><div><span data-badge-range></span><span data-badge-count></span></div></div>'+
   '<ol class="achievement-ladder" role="list" data-badge-ladder></ol></div>';
  document.body.append(dialog);
  const panel=dialog.querySelector('.achievement-dialog-panel');
@@ -136,9 +137,9 @@ export function createProgression(root){
   hero.dataset.achievementMaterial=metal.toLowerCase();
   const category=item.discoveryDifficulty?item.discoveryDifficulty+' collection':item.group;
   fill(hero,badgePreview(item,metal,Boolean(highest))+'<div><span class="achievement-hero-category">'+category+'</span>'+
-   '<h2 id="achievementBadgeTitle">'+item.name+'</h2><p>'+(!highest?'First stage · '+metal:next?metal+' earned':'Completed · '+metal)+'</p></div>');
+   '<h2 id="achievementBadgeTitle">'+gdText(item.name)+'</h2><p>'+(!highest?'First stage · '+metal:next?metal+' earned':'Completed · '+metal)+'</p></div>');
   fill(community,statistics?'<span>Players who earned this badge</span><strong>'+communityCount(statistics,item.stages[0])+'</strong>':
-   statisticsError?'<span>Player counts unavailable</span><button type="button" class="outline" data-badge-retry>'+ico('retry')+' Retry</button>':
+   statisticsError?'<span>Player counts unavailable</span><button type="button" class="outline gd-sprite-button" data-badge-retry>'+ico('retry')+gdText('Retry')+'</button>':
    '<span>Loading player counts…</span>');
   badgeRange.textContent=item.stages.length>1?materialFor(item,item.stages[0])+' → '+materialFor(item,item.stages.at(-1)):'';
   badgeCount.textContent=won.length+' / '+item.stages.length+' earned';
@@ -203,7 +204,7 @@ export function createProgression(root){
  }
  function buildAchievementPane(){
   rootPanel.innerHTML='<section class="achievement-library" aria-label="Achievements">'+
-   '<div class="achievement-tools"><div class="achievement-tools-copy"><h2>'+gdText('Badges')+'</h2></div>'+
+   '<div class="achievement-tools"><div class="achievement-tools-copy"><h2>'+trophy+gdText('Badges')+'</h2></div>'+
    '<div class="achievement-filters" role="group" aria-label="Filter achievements">'+
    filterSelect('category','Category',{all:'All categories',...Object.fromEntries(groups.map(group=>[group,group]))},selection.category)+
    filterSelect('difficulty','Challenge difficulty',{all:'All difficulties',...Object.fromEntries(Object.keys(difficultyFaces).map(label=>[label,label]))},selection.difficulty)+
@@ -322,10 +323,11 @@ export function setupAchievementBanners(sound,flights){
   const boost=item?(many?'Permanent boosts earned':boostLabel(item.boost)):'';
   const payout='<span class="achievement-rewards">'+(xp?'<b>'+ico('playerXp')+' +'+compactStat(xp)+' XP</b>':'')+
    (boost?'<span>'+boost+'</span>':'')+keyReward(keys)+gemReward(gems)+'</span>';
-  const metal=item?materialFor(item,item):'Platinum';
-  const medal=badge(item||{symbol:'demonKey'},metal,true);
-  banner.innerHTML=medal+'<div><small>'+label+'</small><strong>'+(item?item.name:'Keys received')+'</strong>'+
-   (item?'<span class="achievement-stage-meta">'+difficulty(item)+'<span class="achievement-stage-number">'+metal+' · Stage '+item.stage+' of '+item.stageCount+'</span></span>':'')+
+  const icon=item?trophy:ico('demonKey');
+  const detail=many?label:item?item.name+' · Stage '+item.stage:'Achievement rewards';
+  banner.href='#progression/achievements'+(item&&!many?'/'+item.id:'');
+  banner.innerHTML='<span class="achievement-toast-icon">'+icon+'</span><div><strong>'+
+   gdText(item?'Congrats!':'Keys received')+'</strong><span class="achievement-toast-detail">'+detail+'</span>'+
    payout+'</div>'+ico('right');
   announcement.textContent=label+'. '+(item?item.name+', stage '+item.stage+'. ':'')+
    [xp?xp+' XP':'',keys?keys+' Demon '+(keys===1?'Key':'Keys'):'',gems?gems+' Gems':''].filter(Boolean).join(' and ')+' earned.';

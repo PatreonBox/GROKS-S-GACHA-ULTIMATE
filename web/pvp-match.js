@@ -1,9 +1,9 @@
 import {compactStat,combatLogText} from './display-numbers.js';
 import {gdText} from './gd-text.js';
-import {arenaCharge,arenaDeck,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
+import {arenaCharge,arenaDeck,arenaMoveContents,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
 import {createArenaViewport} from './arena-world-view.js';
 import {playCardTurn} from './card-combat.js';
-import {moveArt,moveArts,schoolArt} from './combat-arts.js';
+import {moveArts,schoolArt} from './combat-arts.js';
 import {ico} from './icons.js';
 import {arenaRank,trophyIcon} from './pvp-ranks.js';
 import {showPvpRankUp} from './pvp-rank-up.js';
@@ -41,9 +41,8 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
 function moveButton({id,label,title,art,impact,note,key,charge,disabled,enc}){
  const color=moveArts[art]?.color||'#8ce6f2';
  return '<button type="button" class="console-move" data-pvp="'+id+'" data-charge="'+charge+'" style="--move:'+color+'" '+
-  (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note)+'">'+moveArt(art)+
-  '<span class="move-key"><b>'+label+'</b><kbd>'+key+'</kbd></span><strong>'+enc(title)+'</strong>'+
-  '<span class="move-math">'+enc(impact)+'</span><small>'+enc(note)+'</small></button>';
+  (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note)+'">'+
+  arenaMoveContents({label,name:title,art,impact,note,key},enc)+'</button>';
 }
 
 function moves(match,target,disabled,status,enc){

@@ -20,6 +20,7 @@ import {playerProgress} from './player-progression.js';
 
 const fixed=armyFrame;
 const deploymentCountdown=2.65;
+const rosterPageSize=24;
 const benchmarkLabel='Unranked · Top Extreme encounter strength';
 const resultText={won:'Victory',lost:'Army defeated',draw:'Draw',retreated:'Army withdrew'};
 const currencies={coins:'coin',gems:'gem'};
@@ -38,7 +39,8 @@ const panDirections={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
 export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet,rewards,onBattleChange}){
  let open=false,world=null,frame=0,readId=0,poolId=0;
  let inventory=[],deployment=[],sample=[],arena='foundry',tier=1,chapter=0,query='',ready=false,loaded=false,poolError=false,collectionError=false;
- let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,skirmishTier=1;
+ let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,skirmishTier=1,rosterPage=0;
+ let equipment,retreatPrompt,equipmentOpener;
  let battle=null,phase='setup',countdown=0,accumulator=0,clock=0,renderAt=-1,previous=0,drag=null;
  let casts=[],bursts=[],recentMove='',nextMove=0,lastStats=-1,slotsStamp='',cueTime=new Map();
  let reportBattle=null,reportRows=[];
@@ -66,9 +68,11 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const limit=card=>Math.max(0,(card.trial?1:card.copies)-ids().filter(id=>id===Number(card.row[0])).length);
  const portrait=row=>'<span class="army-card-art"><img src="'+enc(coverSource(row[0]))+'" alt="" loading="lazy">'+cardPrintSurface(cardRarity(row))+'</span>';
  const action=(key,text,primary=false)=>'<button type="button" class="'+(primary?'bt-primary':'outline')+'" data-army-act="'+key+'">'+text+'</button>';
+ const equipButton=()=>'<button type="button" class="outline army-equip-open" aria-haspopup="dialog" aria-controls="armyEquipment" data-army-act="deployment">'+
+  '<img class="gd-ui-icon" src="/assets/ui/my-cards-backpack.webp" alt="">'+gdText('Equip army')+'</button>';
  function markup(){
   const skies=Object.entries(armyBackdrops).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
-  return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div></div>'+
+  return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div>'+equipButton()+'</div>'+
   '<div data-army-mode-links></div>'+
   '<section class="army-trilogy gd-list-board" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
   '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">'+gdText('Trilogies')+'</button><button type="button" class="outline" data-army-act="skirmish">'+gdText('Skirmish')+'</button></div></div>'+
@@ -102,10 +106,21 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'">'+d+'</option>').join('')+'</select></label>'+
   '<fieldset class="army-maps"><legend>Battle map</legend>'+Object.entries(armyMaps).map(([key,m])=>
    '<button type="button" data-army-map="'+key+'" style="--preview:url('+backdropSource(m.backdrop)+')" aria-pressed="false"><span>'+m.name+'</span></button>').join('')+'</fieldset><label class="army-backdrop-setting" for="armyBackdrop">Backdrop<select id="armyBackdrop">'+skies+'</select></label></div>'+
-  '<div class="army-picker"><div class="army-panel-head"><h3 data-army-library>Available cards</h3>'+action('clear','Clear')+'</div>'+
-  '<input type="search" data-army-search aria-label="Search available cards" placeholder="Name, tier or style…" maxlength="80">'+
-  '<div class="army-roster" data-army-roster></div></div></div>'+
+  '</div>'+
   '<div class="army-stats" data-army-stats hidden><div class="army-panel-head"><h2>Field report</h2></div><div data-army-standing></div></div></aside></div>'+
+  '<dialog class="player-dialog army-equipment" id="armyEquipment" data-army-equipment aria-labelledby="armyEquipTitle">'+
+  '<div class="player-dialog-head"><h2 id="armyEquipTitle">'+gdText('Equip army')+'</h2><button type="button" class="army-equip-close sheet-control" data-army-act="close-equipment" aria-label="Close equipment">'+ico('x')+'</button></div>'+
+  '<div class="army-equip-squad"><div class="army-panel-head"><h3>'+gdText('Deployed')+'</h3><b data-army-equip-total></b>'+action('clear',ico('trash')+gdText('Clear'))+'</div>'+
+  '<div class="army-equip-slots" data-army-equip-slots role="group" aria-label="Deployed cards"></div></div>'+
+  '<div class="army-equip-search"><label for="armyEquipSearch" data-army-library>'+gdText('Your cards')+'</label><input id="armyEquipSearch" type="search" data-army-search aria-label="Search available cards" placeholder="Name, difficulty or ID" maxlength="80"></div>'+
+  '<div class="army-equip-results" data-army-equip-results><div class="army-roster" data-army-roster></div></div>'+
+  '<div class="army-equip-footer"><p role="status" data-army-roster-count></p><div class="army-equip-pages" data-army-pages aria-label="Card pages" role="group" hidden>'+
+  '<button type="button" data-army-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-army-page-number></span>'+
+  '<button type="button" data-army-page="1" aria-label="Next page">'+ico('right')+'</button></div>'+action('close-equipment',gdText('Done'),true)+'</div></dialog>'+
+  '<dialog class="battle-retreat army-retreat-dialog" data-army-retreat-dialog id="armyRetreat" aria-labelledby="armyRetreatTitle">'+
+  '<h2 id="armyRetreatTitle">'+gdText('Retreat from Army battle?')+'</h2><div class="army-retreat-actions">'+
+  '<button type="button" class="outline" data-army-act="keep-fighting" autofocus>'+gdText('Keep fighting')+'</button>'+
+  '<button type="button" class="outline" data-army-act="confirm-retreat">'+gdText('Confirm retreat')+'</button></div></dialog>'+
   armySeriesPickerMarkup;
  }
  function message(text){
@@ -117,21 +132,22 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const stamp=[next,poolError||collectionError,payoutState,trilogy?.key,chapter,battle?.status].join('|');
   if(command.dataset.stamp===stamp)return;
   command.dataset.stamp=stamp;
+  const retreat='<button type="button" class="outline" data-army-act="retreat" aria-haspopup="dialog" aria-controls="armyRetreat">'+ico('exit')+gdText('Retreat')+'</button>';
   const controls={
    ready:action('start',ico('battle')+' '+gdText('Start battle'),true),
    wait:poolError||collectionError?action('retry',ico('retry')+' Retry loading'):'<button type="button" class="bt-primary" disabled>'+ico('battle')+' '+gdText('Start battle')+'</button>',
    starting:'<span role="status">Starting battle…</span>',
    restoring:'<span role="status">Restoring battle…</span>',
    'restore-error':action('restore',ico('retry')+' Retry restoring battle',true),
-   countdown:action('retreat','Retreat'),
-   live:action('pause','Pause')+action('retreat','Retreat'),
-   paused:action('resume','Resume battle',true)+action('retreat','Retreat'),
+   countdown:retreat,
+   live:action('pause',gdText('Pause'))+retreat,
+   paused:action('resume',gdText('Resume battle'),true)+retreat,
    done:payoutState==='saving'?'<span class="army-saving">Saving rewards…</span>':
     payoutState==='error'?action('retry-loot',ico('retry')+' Retry rewards',true):
     (battle?.status==='won'&&chapter<armyChapters.length-1?action('next','Next level '+ico('right'),true):action('rematch',ico('retry')+' Rematch',true))+
-    action('edit','Edit squad')
+    '<button type="button" class="outline" data-army-act="edit" aria-haspopup="dialog" aria-controls="armyEquipment">'+gdText('Edit squad')+'</button>'
   };
-  command.innerHTML=(phase==='setup'?'<button type="button" class="outline army-mobile-link" data-army-act="deployment">Deploy cards</button>':'')+controls[next];
+  command.innerHTML=(phase==='setup'?equipButton():'')+controls[next];
  }
  function deployedPrint(card,index){
   const copyIndex=deployment.slice(0,index).filter(other=>other.row[0]===card.row[0]).length;
@@ -151,23 +167,53 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   }).join('');
  }
  function roster(){
+  if(!equipment.open)return;
   const list=el('roster');
-  const filter=query.trim().toLowerCase(),usable=inventory.filter(c=>active(c.row[0]));
+  const filter=query.trim().toLowerCase().split(/\s+/).filter(Boolean),usable=inventory.filter(c=>active(c.row[0]));
   const trial=inventory.length>0&&inventory.every(c=>c.trial);
-  el('library').textContent=trial?'Trial cards':'Your cards';
-  root.querySelector('[data-army-act="clear"]').disabled=!deployment.length;
-  if(collectionError){list.innerHTML='<p>Could not load your cards.</p>';return}
-  if(!loaded){list.innerHTML=loadingMarkup('Loading cards…');return}
-  const filtered=usable.filter(c=>!filter||[c.row[1],c.row[6],c.row[0],armyStats(c.row).style].join(' ').toLowerCase().includes(filter));
-  if(!filtered.length){list.innerHTML='<p>'+(filter?'No matching cards.':'Your cards are recovering.')+'</p>';return}
-  list.innerHTML=filtered.slice(0,64).map(c=>{
+  const pages=el('pages'),count=el('roster-count');
+  setGdText(el('library'),trial?'Trial cards':'Your cards');
+  if(collectionError||!loaded){
+   pages.hidden=true;setGdText(count,'');
+   list.innerHTML=collectionError?'<p>'+gdText('Could not load your cards')+' '+action('retry',gdText('Retry'))+'</p>':loadingMarkup('Loading cards…');
+   return;
+  }
+  const filtered=filter.length?usable.filter(c=>{
+   const search=[c.row[1],c.row[2],c.row[6],c.row[0],armyStats(c.row).style].join(' ').toLowerCase();
+   return filter.every(word=>search.includes(word));
+  }):usable;
+  const totalPages=Math.max(1,Math.ceil(filtered.length/rosterPageSize));
+  rosterPage=clamp(rosterPage,0,totalPages-1);
+  setGdText(count,stat(filtered.length)+(filtered.length===1?' card':' cards'));
+  pages.hidden=totalPages<2;
+  setGdText(el('page-number'),(rosterPage+1)+' / '+totalPages);
+  pages.firstElementChild.disabled=rosterPage===0;
+  pages.lastElementChild.disabled=rosterPage+1===totalPages;
+  if(!filtered.length){list.innerHTML='<p>'+gdText(filter.length?'No matching cards':inventory.length?'Your cards are recovering':'No cards available')+'</p>';return}
+  list.innerHTML=filtered.slice(rosterPage*rosterPageSize,(rosterPage+1)*rosterPageSize).map(c=>{
    const id=c.row[0],name=enc(c.row[1]),canAdd=deployment.length<armyLimit&&limit(c)>0;
    const print=armyPrint(c,getWallet()),kit=skillsFor(c.row);
    const detail=armyStats(c.row,print.training,kit,undefined,print.finish),skill=enc(kit.signatureName);
    return playableCard({...c,...print},coverSource,{tag:'button',stats:detail,classes:'army-pick',
     attrs:'data-army-add="'+id+'" '+(canAdd?'':'disabled')+' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+'"',
     flags:cardQuantity(limit(c))});
-  }).join('')+(filtered.length>64?'<p>Search to find more of your cards.</p>':'');
+  }).join('');
+ }
+ function drawEquipped(){
+  if(!equipment.open)return;
+  setGdText(el('equip-total'),deployment.length+' / '+armyLimit);
+  equipment.querySelector('[data-army-act="clear"]').disabled=!deployment.length;
+  el('equip-slots').innerHTML=deployment.map((card,i)=>{
+   const name=enc(card.row[1]);
+   return '<button type="button" class="outline" data-army-remove="'+i+'" aria-label="Remove '+name+'" title="'+name+'">'+
+    '<span>'+name+'</span>'+ico('removeCopy')+'</button>';
+  }).join('')||'<p>'+gdText('Tap a card to deploy it')+'</p>';
+ }
+ function openEquipment(button){
+  if(phase!=='setup'||equipment.open)return;
+  equipmentOpener=button;
+  equipment.showModal();drawEquipped();roster();
+  el('search').focus({preventScroll:true});
  }
  function chooseSeries(next){
   if(!canChangeChallenge())return;
@@ -258,7 +304,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function refreshSetup(){
   if(phase!=='setup')return;
-  buildBattle();slots();roster();mapControls();chapterControls();lootPreview();patchControl();updateHud(true);
+  buildBattle();slots();drawEquipped();roster();mapControls();chapterControls();lootPreview();patchControl();updateHud(true);
  }
  async function refreshCollection(){
   if(!open)return;
@@ -357,7 +403,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function setPhase(next){
   phase=next;root.dataset.phase=next;
-  if(next!=='setup')seriesPicker.close();
+  if(next!=='setup'){seriesPicker.close();if(equipment.open)equipment.close()}
+  if(!playing()&&retreatPrompt.open)retreatPrompt.close();
   el('config').hidden=next!=='setup';el('stats').hidden=next==='setup';el('count').hidden=next!=='countdown'&&next!=='paused';
   el('field').dataset.phase=next;el('result').hidden=next!=='done';
   chapterControls();lootPreview();patchControl();updateHud(true);
@@ -424,19 +471,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   }catch(error){await restoreRun(error.message)}
  }
  function askRetreat(){
-  if(!playing()||el('field').querySelector('dialog[open]'))return;
-  const prompt=document.createElement('dialog');
-  prompt.className='battle-retreat';
-  prompt.setAttribute('aria-label','Retreat from Army battle?');
-  prompt.innerHTML='<h2>Retreat from Army battle?</h2><div><form method="dialog"><button value="cancel" class="outline" autofocus>Keep fighting</button> <button class="outline" value="retreat">Confirm retreat</button></form></div>';
-  el('field').append(prompt);
-  prompt.addEventListener('close',()=>{
-   prompt.remove();
-   if(prompt.returnValue==='retreat'&&playing()){
-    battle.status='retreated';summary('retreated');
-   }
-  },{once:true});
-  prompt.showModal();
+  if(playing()&&!retreatPrompt.open)retreatPrompt.showModal();
  }
  function drawReceipt(){
   const box=el('result').querySelector('.army-result-loot');
@@ -641,7 +676,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(!open)return;
   frame=requestAnimationFrame(tick);
   const dt=previous?Math.min(.24,(now-previous)/1000):0;previous=now;
-  if(document.hidden)return;
+  if(document.hidden||retreatPrompt.open)return;
   if(heldKeys.size){
    const directions=new Set([...heldKeys].map(key=>panKeys[key]));
    const x=Number(directions.has('right'))-Number(directions.has('left')),y=Number(directions.has('down'))-Number(directions.has('up'));
@@ -685,6 +720,15 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function bind(){
   const field=el('field');
+  equipment=el('equipment');retreatPrompt=el('retreat-dialog');
+  equipment.addEventListener('close',()=>{
+   const opener=equipmentOpener;
+   equipmentOpener=null;
+   if(open&&phase==='setup'){
+    (opener?.isConnected?opener:el('command').querySelector('[data-army-act="deployment"]'))?.focus({preventScroll:true});
+   }
+  });
+  retreatPrompt.addEventListener('close',()=>{previous=0});
   const background=el('stage-art');
   background.addEventListener('load',()=>{if(background.dataset.level&&background.naturalWidth){background.hidden=false;field.dataset.stageArt='loaded'}});
   background.addEventListener('error',()=>{const next=backdropUrls.shift();if(next)background.src=next;});
@@ -755,18 +799,25 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(button.dataset.armyMap&&phase==='setup'){
     arena=button.dataset.armyMap;sound.play('select');refreshSetup();return;
    }
+   if(button.dataset.armyPage&&equipment.open&&!button.disabled){
+    rosterPage+=Number(button.dataset.armyPage);el('equip-results').scrollTop=0;roster();
+    if(button.disabled)el('pages').querySelector('button:enabled')?.focus({preventScroll:true});
+    return;
+   }
    if(button.dataset.armyAdd&&phase==='setup'){
     const card=inventory.find(c=>Number(c.row[0])===Number(button.dataset.armyAdd));
     if(card&&active(card.row[0])&&deployment.length<armyLimit&&limit(card)>0){
      deployment.push(card);sound.play('stack',{level:.73});refreshSetup();
      const next=[...el('roster').querySelectorAll('button:enabled')].find(b=>b.dataset.armyAdd===button.dataset.armyAdd);
-     (next||el('roster').querySelector('button:enabled')||root.querySelector('[data-army-act="start"]'))?.focus({preventScroll:true});
+     (next||el('roster').querySelector('button:enabled')||el('search')).focus({preventScroll:true});
     }
     return;
    }
    if(button.dataset.armyRemove!==undefined&&phase==='setup'){
     const index=Number(button.dataset.armyRemove);deployment.splice(index,1);sound.play('select');refreshSetup();
-    (el('slots').querySelector('[data-army-remove="'+Math.min(index,deployment.length-1)+'"]')||el('search')).focus({preventScroll:true});
+    const list=equipment.open?el('equip-slots'):el('slots');
+    const fallback=equipment.open?el('search'):el('command').querySelector('[data-army-act="deployment"]');
+    (list.querySelector('[data-army-remove="'+Math.min(index,deployment.length-1)+'"]')||fallback)?.focus({preventScroll:true});
     return;
    }
    switch(button.dataset.armyAct){
@@ -777,25 +828,30 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
      break;
     case 'left':case 'right':case 'up':case 'down':case 'reset':case 'zoom-in':case 'zoom-out':cameraAction(button.dataset.armyAct);break;
     case 'start':start();break;
-    case 'deployment':
-     el('config').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
-     (trilogy?el('search'):root.querySelector('#armyDifficulty')).focus({preventScroll:true});break;
+    case 'deployment':openEquipment(button);break;
+    case 'close-equipment':equipment.close();break;
     case 'rematch':edit();start();break;
     case 'next':
      if(canChangeChallenge()&&unlocked(getWallet(),chapter+1)){chapter++;chooseRivals()}
      break;
     case 'retry-loot':if(payoutState==='error')credit(battle);break;
     case 'retreat':askRetreat();break;
+    case 'keep-fighting':retreatPrompt.close();break;
+    case 'confirm-retreat':
+     if(retreatPrompt.open&&playing()){
+      retreatPrompt.close();battle.status='retreated';summary('retreated');
+     }
+     break;
     case 'restore':restoreRun();break;
     case 'audio':sound.toggle();button.setAttribute('aria-pressed',String(sound.enabled));button.innerHTML=ico(sound.enabled?'volume':'muted');break;
-    case 'edit':edit();break;
-    case 'clear':deployment=[];sound.play('select');refreshSetup();el('search').focus();break;
+    case 'edit':edit();openEquipment(el('command').querySelector('[data-army-act="deployment"]'));break;
+    case 'clear':deployment=[];sound.play('select');refreshSetup();el('search').focus({preventScroll:true});break;
     case 'pause':sound.stop();setGdText(el('count'),'Paused');setPhase('paused');checkpoint();break;
     case 'resume':setPhase('live');checkpoint();break;
     case 'retry':message('');refreshCollection();chooseRivals();break;
    }
   });
-  root.addEventListener('input',e=>{if(e.target===el('search')){query=e.target.value;roster()}});
+  root.addEventListener('input',e=>{if(e.target===el('search')){query=e.target.value;rosterPage=0;el('equip-results').scrollTop=0;roster()}});
   root.addEventListener('change',e=>{if(e.target.id==='armyDifficulty'&&!trilogy){
    tier=skirmishTier=Number(e.target.value);
    chapter=chapterUnlocked(getWallet(),tier,2)?2:chapterUnlocked(getWallet(),tier,1)?1:0;
@@ -820,7 +876,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(open===on)return;
   open=on;root.hidden=!on;
   if(!on){
-   checkpoint();restoreId++;seriesPicker.close();cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop({finishEffects:true});return;
+   checkpoint();restoreId++;seriesPicker.close();if(equipment.open)equipment.close();if(retreatPrompt.open)retreatPrompt.close();
+   cancelAnimationFrame(frame);clearCallouts();hovered=pinned=cursor=null;pointers.clear();heldKeys.clear();pinch=drag=null;world?.dispose();world=null;readId++;poolId++;sound.stop({finishEffects:true});return;
   }
   if(!built){
    root.innerHTML=markup();bind();
@@ -843,7 +900,6 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(wallet.activeArmyRunId&&wallet.activeArmyRunId!==battle?.id&&canChangeChallenge())restoreRun();
   else if(!wallet.activeArmyRunId&&playing()){
    clearCheckpoint(battle.id);battle=null;
-   el('field').querySelector('dialog[open]')?.close();
    setPhase('setup');chooseRivals();message('This battle ended in another tab.');
   }
   chapterControls();lootPreview();seriesPicker.setWallet();

@@ -25,7 +25,7 @@ Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The pro
 
 The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk) and a 31-second excerpt starting at 0:13.2 of [BIKE](https://tangermusic.bandcamp.com/track/bike).
 
-The training spikes use Bloxitoo’s [Geometry Dash Spike](https://sketchfab.com/3d-models/geometry-dash-spike-cc3c302fe62248bf9084045f930c4e9e), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GD Kingdom packs the mesh’s UVs into a texture atlas and renders it in profile for the 2D courses. The drill decks, gates, hammer, and portal frames are procedural game geometry.
+The training spikes use Bloxitoo’s [Geometry Dash Spike](https://sketchfab.com/3d-models/geometry-dash-spike-cc3c302fe62248bf9084045f930c4e9e), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GD Kingdom packs the mesh’s UVs into a texture atlas and renders it in profile for the 2D courses. The training gates use Khalfanel’s [Geometry Dash Blocks](https://sketchfab.com/3d-models/geometry-dash-blocks-0102c61cf0314663a8f3b76cae3eafa0), also under CC BY 4.0. The renderer merges coplanar triangle pairs into quads and shades the inset panels. The drill decks, hammer, and portal frames are procedural game geometry.
 
 Breakwater practice and the three card-training drills have no assigned level song. The retired Acu and poocu courses still map to Epilogue and Reverie, respectively.
 

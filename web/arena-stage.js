@@ -1,6 +1,7 @@
 import {ico} from './icons.js';
 import {gdText,setGdText} from './gd-text.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
+import {moveArt} from './combat-arts.js';
 
 export const arenaDeck='<div class="arena-deck" aria-hidden="true"></div>';
 
@@ -13,6 +14,11 @@ export function arenaOrb(sprite,spent=false){
 export function arenaCharge(charge,max){
  const orbs=Array.from({length:max},(_,i)=>arenaOrb('yellow',i>=charge)).join('');
  return '<span class="console-charge" title="Yellow Orb charge" aria-label="'+charge+' of '+max+' charge">'+orbs+'<b aria-hidden="true">'+charge+'/'+max+'</b></span>';
+}
+
+export function arenaMoveContents({label,name,art,impact,note,key},enc){
+ return '<span class="move-copy"><span class="move-key"><b>'+enc(label)+'</b><kbd>'+key+'</kbd></span>'+
+  '<strong>'+enc(name)+'</strong><span class="move-math">'+enc(impact)+'</span><small>'+enc(note)+'</small></span>'+moveArt(art);
 }
 
 export const cameraTools='<div class="camera-tools" role="group" aria-label="Arena camera">'+

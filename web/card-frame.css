@@ -447,7 +447,7 @@ gd-demon-print{display:block;position:absolute;inset:0;container-type:size;overf
 .game-card.collectible-card:not(.game-card-compact)>.game-card-type {
  height:auto;min-height:clamp(12px,10cqw,24px);margin:0 0 clamp(2px,1.8cqw,5px);
  padding:1px clamp(2px,1.8cqw,5px);border:1px solid var(--printed-line);border-radius:4px;
- background:linear-gradient(color-mix(in srgb,var(--printed-highlight) 54%,var(--level-tone,#293656)),#172134);
+ background:linear-gradient(color-mix(in srgb,var(--printed-highlight) 59%,transparent),#101725cf);
  box-shadow:inset 0 1px 0 #e5eeff2d;
  font-size:clamp(7px,6.7cqw,16px);line-height:1.1;
 }
@@ -482,17 +482,25 @@ gd-demon-print{display:block;position:absolute;inset:0;container-type:size;overf
  padding-inline:1px;font-size:clamp(9px,min(var(--printed-title-size,10.6cqw),10.6cqw),24px);
  text-shadow:0 1px #090b12;line-height:1.12;
 }
-.game-card.collectible-card .game-card-copy>.game-card-byline{padding-inline:1px;font-size:clamp(8px,6.35cqw,13px)}
-/* The level thumbnail is the sole image beneath the face printing. */
+.game-card.collectible-card .game-card-copy>.game-card-byline{padding-inline:1px;color:#e0d9e9;font-size:clamp(8px,6.35cqw,13px)}
+/* Use the level print beneath the face content. Rarity edges and foil sit on their own layers. */
 .collectible-card>.card-front-ink{
  position:absolute;inset:var(--paper-inset,1px);z-index:-1;
- overflow:hidden;border-radius:max(0px,calc(var(--card-corner) - var(--printed-rim)));pointer-events:none;opacity:.06;
+ overflow:hidden;border-radius:max(0px,calc(var(--card-corner) - var(--printed-rim)));pointer-events:none;
+ background:
+  radial-gradient(ellipse at 90% 112%,var(--level-accent),transparent 68%),
+  linear-gradient(var(--level-print-angle),var(--level-ink),color-mix(in srgb,var(--level-ink) 50%,#111827) 46%,#151925 89%);
 }
-.collectible-card.new-pull>.card-front-ink{opacity:.01}
-.collectible-card>.card-front-ink>img{
- position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+.collectible-card>.card-front-ink::after{
+ content:"";position:absolute;inset:0;
+ background:var(--level-watermark,none) center / cover no-repeat;opacity:.18;mix-blend-mode:luminosity;
+ mask-image:linear-gradient(174deg,transparent 23%,#000 64%,#000b);
 }
-.collectible-card>.card-front-ink>img[hidden]{display:none}
+:is(.collectible-card.holo-card,.profile-best-card[data-finish="holo"] .collectible-card)>.card-front-ink{opacity:.79}
+:is(.collectible-card.antimatter-card,.profile-best-card[data-finish="antimatter"] .collectible-card)>.card-front-ink{opacity:.61}
+@media(forced-colors:active){
+ .collectible-card>.card-front-ink{display:none}
+}
 .game-card.collectible-card .game-card-odds{
  padding:clamp(1px,1.3cqw,4px) clamp(2px,1.7cqw,5px);border-radius:3px;
  background:#0e1625a8;font-size:clamp(7px,6.2cqw,13px);
@@ -502,7 +510,7 @@ gd-demon-print{display:block;position:absolute;inset:0;container-type:size;overf
 .collectible-card .collectible-footer>.game-card-meta {border:0;margin:0;padding:0;gap:3px}
 .collectible-card .game-card-meta>.game-card-level{
  padding:.15em .32em;border:1px solid var(--printed-line);border-radius:3px;
- background:color-mix(in srgb,#192438 76%,var(--level-tone,#293656));color:#f0f6ff;flex:none;
+ background:#192438d9;color:#f0f6ff;flex:none;
  font-size:clamp(8px,7cqw,15px);
 }
 .game-card.collectible-card .game-card-stats{

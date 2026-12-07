@@ -5,35 +5,34 @@ import {createDrillViewport} from './drill-world-view.js';
 import {drillTypes} from './card-skills.js';
 import {starterCube} from './cube-catalog.js';
 import {helpButton,installMinigameGuide,drillGuide} from './minigame-guide.js';
-import {activeDrillGate,activeDrillPace,drillPace,drillStep,makeDrill,stepDrill,portalSlot} from './drill-physics.js';
+import {activeDrillGate,activeDrillPace,drillPace,drillStep,makeDrill,stepDrill} from './drill-physics.js';
 
 import {seededRandom,drillInput} from './game-replay.js';
 
 const laneNames=['Left','Center','Right'];
-const portalNames=['Yellow','Green','Blue'];
 import {compactStat as compact} from './display-numbers.js';
 const leftKeys=new Set(['ArrowLeft','KeyA']),rightKeys=new Set(['ArrowRight','KeyD']);
 const instructions={
  spike:'Hold Space or Charge. Release at the gold notch when the wall enters range.',
- saw:'Use A/D or drag to steer through the opening between the saws.',
+ saw:'Use A/D or drag to steer through the opening between the spiked walls.',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
 export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){
  const drill=drillTypes[kind],forge=kind==='spike',saw=kind==='saw',portal=kind==='endurance';
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
- const labels=forge?['Hold to charge']:saw?['◀ Left','Right ▶']:laneNames;
- dialog.innerHTML='<div class="drill-rail"><div><span>ENDLESS TRAINING</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
-  '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score>0 cleared</b><span data-speed></span><span data-best></span></div>'+
-  '<div class="drill-banner" data-banner></div>'+
-  (!forge&&!saw?'<div class="drill-gravity" data-gravity>↓ Normal gravity</div>':'')+
+ const labels=forge?['Hold to charge']:saw?['Left','Right']:laneNames;
+ dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
+  '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score></b><span data-speed></span><span data-best></span></div>'+
+  '<div class="drill-banner" data-banner hidden></div>'+
+  (!forge&&!saw?'<div class="drill-gravity" data-gravity hidden>'+gdText('Reverse gravity')+'</div>':'')+
   (forge?'<div class="forge-charge"><span data-forge-state></span><div class="forge-meter"><i></i><b></b></div></div>':'')+'</div>'+
-  '<div class="drill-touch game-touch"'+(portal?' data-drill-lane-sound':'')+' hidden>'+labels.map((text,i)=>'<button type="button" data-lane="'+i+'">'+text+'</button>').join('')+'</div>'+
+  '<div class="drill-touch game-touch"'+(portal?' data-drill-lane-sound':'')+' hidden>'+labels.map((text,i)=>'<button type="button" data-lane="'+i+'">'+gdText(text)+'</button>').join('')+'</div>'+
   '<div class="drill-foot"><strong role="status"></strong><div class="drill-actions"></div></div>';
  document.body.append(dialog);
  const card=dialog.querySelector('.drill-level'),icon=document.createElement('img');
  icon.src=avatar.icon;icon.alt='';icon.title=avatar.name;
- card.append(icon,document.createTextNode(name));
+ const cardName=document.createElement('span');setGdText(cardName,name);card.append(icon,cardName);
  const field=dialog.querySelector('.drill-stage'),actions=dialog.querySelector('.drill-actions'),label=dialog.querySelector('.drill-foot strong');
  field.dataset.drill=kind;
  const pad=dialog.querySelector('.drill-touch'),banner=dialog.querySelector('[data-banner]'),score=dialog.querySelector('[data-score]'),speed=dialog.querySelector('[data-speed]'),record=dialog.querySelector('[data-best]');
@@ -46,26 +45,28 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const keys=new Set(),pointerDirs=new Map();
  let pointer=null,ticks=0,trace=[],recordedAxis=0,verified=0,checkpoint=null,pendingProof=null,retryAt=0;
  const guide=installMinigameGuide(dialog,drillGuide(kind,drill),pause);
- const update=(el,value)=>{if(el.textContent!==value)el.textContent=value};
  function render(force=false){
   view?.draw(run,force);
   const pace=activeDrillPace(run),gate=activeDrillGate(run);
-  update(score,compact(run.score)+' cleared');
+  setGdText(score,compact(run.score)+' cleared');
   setGdText(speed,Math.round(pace.speed/drillPace(kind,0).speed*100)+'% speed');
-  update(record,'Best '+compact(Math.max(best,run.score)));
-  if(gravity){update(gravity,run.inverted?'↑ Reverse gravity · Controls swapped':'↓ Normal gravity');gravity.classList.toggle('inverted',run.inverted)}
+  setGdText(record,'Best '+compact(Math.max(best,run.score)));
+  if(gravity){
+   gravity.hidden=!run.inverted;
+   speed.hidden=record.hidden=phase==='running';
+  }
   const inRange=(gate.distance-run.dist)/pace.speed<=pace.strike;
   if(forge){
    meter.style.setProperty('--power',run.charge);meter.style.setProperty('--notch',gate.charge);
    meter.style.setProperty('--window',pace.opening);
    meter.classList.toggle('can-strike',inRange);
-   update(meterLabel,inRange?'STRIKE ZONE':'NEXT WALL');
+   setGdText(meterLabel,inRange?'Strike zone':'Next wall');
   }
-  const recent=run.time-flashAt<.45&&run.lastGate;
-  if(phase==='done'||phase==='saving')update(banner,bankReason==='crash'?(gravity&&run.inverted?'CLAMPED!':'RUN ENDED'):'RUN BANKED');
-  else if(recent)update(banner,run.lastGate.portal?run.lastGate.portal.toUpperCase()+' · '+(run.inverted?'FLIPPED':'UPRIGHT'):run.lastGate.quality==='perfect'?'PERFECT':'CLEAR');
-  else if(!forge&&!saw&&gate)update(banner,gate.lanes.map(i=>laneNames[i]+' · '+portalNames[portalSlot(gate,i)]).join(' / '));
-  else update(banner,'');
+  let caption='';
+  if(phase==='done'||phase==='saving')caption=bankReason==='crash'?(portal&&run.inverted?'Clamped!':'Run ended'):'Run banked';
+  else if(!portal&&run.time-flashAt<.45&&run.lastGate)caption=run.lastGate.quality==='perfect'?'Perfect':'Clear';
+  banner.hidden=!caption;
+  if(caption)setGdText(banner,caption);
  }
  function button(title,fn,icon){
   const item=document.createElement('button');item.type='button';setGameAction(item,title,icon);

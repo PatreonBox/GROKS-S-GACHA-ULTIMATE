@@ -1,0 +1,12 @@
+Model Information:
+* title:	Geometry Dash Blocks
+* source:	https://sketchfab.com/3d-models/geometry-dash-blocks-0102c61cf0314663a8f3b76cae3eafa0
+* author:	Khalfanel (https://sketchfab.com/Khalfan_el)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Geometry Dash Blocks" (https://sketchfab.com/3d-models/geometry-dash-blocks-0102c61cf0314663a8f3b76cae3eafa0) by Khalfanel (https://sketchfab.com/Khalfan_el) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Adapted for this game by merging coplanar mesh triangles and shading the side panels.

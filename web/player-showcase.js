@@ -10,7 +10,7 @@ import {ico} from './icons.js';
 import {buildingSpecs,campfireKind,forgePlan,gemMine,houseStars,kingdomDaylight} from './kingdom-rules.js';
 import {spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {cardRarity,displayCardRank,rarityBadge} from './card-rarity.js';
-import {cardStatIcon,collectibleFront} from './card-frame.js';
+import {cardStatIcon,collectibleFront,readyCardArtwork} from './card-frame.js';
 import {firstCardSerial,serialBadge} from './card-serials.js';
 import {compactStat,exactAmount,formatDrawOdds} from './display-numbers.js';
 import {gdText} from './gd-text.js';
@@ -85,7 +85,7 @@ export function showBestCard(root,card,localCover){
   showcasePrints.set(figure,model);printSize?.observe(figure);
  }else{
   const cover=root.querySelector('.profile-card-cover');
-  if(cover?.complete&&cover.naturalWidth)cover.classList.add('ready');
+  if(cover?.complete)readyCardArtwork(cover);
  }
  bindTurntable(root.querySelector('.profile-card-viewport'),'card');
 }

@@ -15,11 +15,11 @@ const drillGuides={
   ['Release in range','Let go when Strike Zone lights up. Releasing too early, too late, or off the notch ends the run.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
-  ['Steer early','Use the green opening and move toward its center before the wall reaches you. You can also steer with your mouse.'],
+  ['Steer early','Aim between the spiked blocks and move toward the center of the opening before the wall reaches you. You can also steer with your mouse.'],
   ['Leave room for the teeth','Keep the whole blade inside the opening. The gaps get tighter and the track keeps speeding up.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
-  ['Thread a lit portal','The lane hint tells you where the openings are. Press left or right once to move one lane.'],
+  ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],
   ['Watch your gravity','The track keeps speeding up through every flip. Right moves you left and Left moves you right while upside down.']
  ],portals:[['Yellow','Flip upside down'],['Green','Toggle gravity'],['Blue','Return upright']]}
 };

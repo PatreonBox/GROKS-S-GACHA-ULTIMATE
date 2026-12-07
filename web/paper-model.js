@@ -1,4 +1,4 @@
-import {playableCard} from './card-frame.js';
+import {playableCard,readyCardArtwork} from './card-frame.js';
 import {cardBackMark} from './card-print.js';
 import {cardRarity} from './card-rarity.js';
 import {editionOf,finishOf,copyProgress} from './card-copies.js';
@@ -95,7 +95,7 @@ export function paperModel(orbit){
     let n=nodes[i];
     if(!n){
      n=template.content.firstElementChild.cloneNode(true);nodes.push(n);orbit.append(n);
-     for(const img of n.querySelectorAll('[data-card-artwork]'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
+     for(const img of n.querySelectorAll('[data-card-artwork]'))if(img.complete)readyCardArtwork(img);
     }
     if(n.hidden)n.hidden=false;
     if(n.paperFacet===facet&&n.paperPiece===piece&&n.paperWidth===width)continue;
