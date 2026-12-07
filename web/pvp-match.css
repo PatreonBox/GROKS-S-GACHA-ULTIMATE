@@ -65,19 +65,6 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
 #pvpRoom .pvp-live .pvp-match-result .bt-primary:disabled { opacity:.8 }
 .pvp-match-view .orders-head button svg { width:1.1rem;height:1.1rem }
 @media(max-width:650px) and (orientation:portrait) {
- .pvp-live.live-arena {
-  --rail-width:clamp(100px,27vw,144px);
-  --tile-gap:clamp(4px,1.35vw,9px);
-  padding-inline:max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right));
- }
- .pvp-live.live-arena .arena-grid {
-  gap:6px;
-  min-height:0;
- }
- .pvp-live.live-arena:has(.pvp-match-result) .arena-grid {
-  grid-template:"intent" auto "field" minmax(0,1fr) "commands" auto "toolbar" auto / minmax(0,1fr);
- }
- .pvp-live.live-arena .live-intent { min-height:39px;height:auto;padding:2px 7px }
  .pvp-live .intent-copy>span { display:none }
  .pvp-live .pvp-command-status { font-size:.73rem;margin:.3rem 0 }
  .pvp-live .intent-answer .pvp-clock { font-size:.7rem }
@@ -86,12 +73,6 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
  .pvp-live .live-field .status-ribbon { font-size:8px;padding:1px 2px }
  .pvp-live .live-field .fighter-numbers small { font-size:clamp(8px,2vw,10px) }
  .pvp-live .live-field .combat-badge { font-size:clamp(6px,1.7vw,9px) }
- .pvp-live.live-arena .command-rack { grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(52px,1fr)) }
- .pvp-live.live-arena .console-move { min-height:59px }
- .pvp-live.live-arena .console-move strong { font-size:clamp(13px,3.6vw,17px);overflow-wrap:anywhere }
- .pvp-live .console-toolbar { gap:4px }
- .pvp-live.live-arena .console-toolbar .arena-actions .outline { min-height:35px }
- .pvp-live .camera-tools { margin-left:auto }
  .pvp-live .pvp-match-result h2 { grid-area:title }
  .pvp-live .pvp-match-result>.pvp-trophy { width:2.5rem;height:2rem;grid-area:cup }
  .pvp-live .pvp-match-result p { font-size:.8rem }

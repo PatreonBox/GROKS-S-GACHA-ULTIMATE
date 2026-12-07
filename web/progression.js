@@ -7,7 +7,7 @@ import {
 import {playerProgress} from './player-progression.js';
 import {unlockIcon} from './level-lock.js';
 import {nextUnlocks} from './level-access.js';
-import {dropAccessSummary} from './drop-access.js';
+import {dropAccess,dropAccessName,dropAccessSummary,dropUnlocks} from './drop-access.js';
 import {ico} from './icons.js';
 import {mysteryCubeIcon} from './cube-appearance.js';
 import {gameRead} from './game-client.js';
@@ -246,11 +246,16 @@ export function createProgression(root){
    '<small>'+done.length+' of '+allStages.length+' stages earned</small>');
   if(active==='achievements'){renderAchievements(progress,earned);return;}
   const xp=playerProgress(wallet.playerXp),future=nextUnlocks(xp.level);
+  const currentDrop=dropAccess(xp.level);
+  const dropLadder=[dropAccess(0),...dropUnlocks].map(item=>
+   '<li'+(item===currentDrop?' aria-current="step"':'')+'><span>'+dropAccessName(item)+'</span><b>Level '+item.level+'</b></li>'
+  ).join('');
   const recent=done.toSorted((a,b)=>earned[b.id]-earned[a.id]).slice(0,3);
   const boosts=achievementBoosts(wallet),boostIcons={mine:'coinMine',battle:'battle',mana:'manaOrbs'};
   fill(rootPanel,'<div class="progression-overview"><section class="progression-player"><h2>'+ico('playerXp')+' Level '+compactStat(xp.level)+'</h2>'+
    '<progress max="'+xp.goal+'" value="'+xp.xp+'" aria-label="Experience toward next level"></progress><p>'+compactStat(xp.xp)+' / '+compactStat(xp.goal)+' XP to Level '+compactStat(xp.level+1)+'</p>'+
    '<p class="drop-access-note">'+dropAccessSummary(xp.level)+'</p>'+
+   '<details class="progression-drop-ladder"'+(rootPanel.querySelector('.progression-drop-ladder')?.open?' open':'')+'><summary>Card drop levels</summary><ol>'+dropLadder+'</ol></details>'+
    '<dl><div><dt>Arena wins</dt><dd>'+compactStat(progress.battle)+'</dd></div><div><dt>Army trilogies</dt><dd>'+compactStat(progress.army)+'</dd></div>'+
    '<div><dt>Training levels</dt><dd>'+compactStat(progress.training)+'</dd></div></dl></section>'+
    '<section class="progression-boosts"><h2>'+gdText('Boosts')+'</h2><ul>'+Object.entries(achievementBoostLabels).map(([key,label])=>

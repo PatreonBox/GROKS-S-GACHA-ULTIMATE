@@ -4,7 +4,7 @@ import {addCardXP,cardGrowth,drillCardXpPerClear,legacyCardLevelCap} from './car
 import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
 
-import {stageForBattle,settleCampaignClear,campaignBounty} from './campaign.js';
+import {stageForBattle,settleCampaignClear,campaignBounty,scaleCampaignXp} from './campaign.js';
 import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
@@ -25,10 +25,10 @@ export function arenaPlayerXp(battle){
  if(!battle)return 0;
  const {tier,kills,status,campaignReceipt}=battle;
  const knockouts=kills*(3+2*tier);
- if(status!=='won')return knockouts;
- const victory=campaignReceipt?.first?55+14*tier:22+7*tier;
- const mastery=campaignReceipt?.mastered?24+7*tier:0;
- return knockouts+victory+mastery;
+ const victory=status==='won'?(campaignReceipt?.first?55+14*tier:22+7*tier):0;
+ const mastery=status==='won'&&campaignReceipt?.mastered?24+7*tier:0;
+ const earned=knockouts+victory+mastery;
+ return battle.campaign?scaleCampaignXp(earned,battle.campaignRewardVersion):earned;
 }
 const titles=['Runner','Striker','Sentinel'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));

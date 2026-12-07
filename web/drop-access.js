@@ -21,9 +21,7 @@ const version7Steps=Object.freeze([
  {level:9,tier:10,rarity:11,name:'Extreme Demon',label:'Exotic through Apex'},
  {level:15,tier:11,rarity:12,name:'Impossible',label:'Impossible',fullList:true}
 ].map(Object.freeze));
-// Store the access version on paid openings so their historical odds keep the original pool.
-export const dropAccessVersion=8;
-const steps=Object.freeze([
+const version8Steps=Object.freeze([
  {level:0,tier:4,rarity:1,name:'Harder',label:'Common and Uncommon'},
  {level:1,tier:5,rarity:2,name:'Insane',label:'Rare · Insane'},
  {level:2,tier:6,rarity:2,name:'Easy Demon',label:'Rare · Easy Demon'},
@@ -39,9 +37,12 @@ const steps=Object.freeze([
  {level:12,tier:10,rarity:11,name:'Extreme Demon',label:'Divine and Apex'},
  {level:15,tier:11,rarity:12,name:'Impossible',label:'Impossible',fullList:true}
 ].map(Object.freeze));
+// The new ladder adds a level to every gap. Old receipts keep the table they rolled with.
+export const dropAccessVersion=11;
+const steps=Object.freeze(version8Steps.map((step,index)=>Object.freeze({...step,level:step.level+index})));
 export const dropUnlocks=steps.slice(1);
 export const dropAccess=(level,version=dropAccessVersion)=>{
- const table=version<7?previousSteps:version===7?version7Steps:steps;
+ const table=version<7?previousSteps:version===7?version7Steps:version<dropAccessVersion?version8Steps:steps;
  return table.findLast(step=>level>=step.level)||table[0];
 };
 export const nextDropAccess=level=>steps.find(step=>step.level>level);
@@ -60,11 +61,8 @@ export function dropAccessSummary(level){
  return 'Your rolls can reach '+dropAccessName(access)+(next?'. Level '+next.level+' unlocks '+dropAccessName(next):'')+'.';
 }
 export function nextRarityUnlockText(level){
- const current=dropAccess(level);
- const next=steps.find(step=>step.rarity>current.rarity);
- if(!next)return 'All card rarities unlocked.';
- const rarities=next.label.split(' · ')[0];
- return 'Next: '+rarities+(next.rarity-current.rarity>1?' unlock':' unlocks')+' at level '+next.level+'.';
+ const next=nextDropAccess(level);
+ return next?'Level '+next.level+' unlocks '+dropAccessName(next)+'.':'All card rarities unlocked.';
 }
 
 export function proportionalWeights(weights,total){

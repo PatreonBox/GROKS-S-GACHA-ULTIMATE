@@ -181,6 +181,7 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .army-report-row svg{vertical-align:middle;color:#ffcc6d}
 .army-field.has-card-hover{cursor:pointer}
 .army-camera{align-items:center;flex:none}
+.army-camera-zoom{display:flex;align-items:center;gap:inherit}
 .army-camera output{min-width:37px;text-align:center;font-size:12px;color:#d5e7f5;font-variant-numeric:tabular-nums}
 .army-camera .iconbtn:disabled{opacity:.43;cursor:default}
 .army-copy-count{margin-left:auto;color:#b7f6e9;font-size:12px;font-weight:750;white-space:nowrap;padding-right:2px}
@@ -216,12 +217,15 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .army-inspect>span>b{margin-left:5px;color:#e3eef8}
 .army-floaters{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .army-hit-number{
- position:absolute;top:0;left:0;color:#fff6e2;text-shadow:0 2px 3px #080a15,1px 1px 2px #080a15,-1px -1px 2px #080a15;
- font:800 clamp(13px,1.7vw,23px)/1 var(--game-font);white-space:nowrap;
+ position:absolute;top:0;left:0;padding:2px 5px;border:1px solid #ffac8e88;border-radius:5px;
+ color:#fff0d6;background:#3c1b24ee;text-shadow:0 2px 2px #080a15;box-shadow:0 2px 5px #090715a0;
+ font:800 clamp(16px,2vw,25px)/1 var(--gd-print-font);white-space:nowrap;
 }
-.army-hit-number.heavy{color:#ffc08a;font-size:clamp(17px,2.2vw,29px)}
-.army-hit-number.is-ko{color:#ffdf96;font-size:clamp(18px,2.6vw,34px)}
-.army-hit-number.is-tactic{color:#d4eeff;font-size:clamp(11px,1.3vw,16px);white-space:nowrap}
+.army-hit-number.heavy{color:#ffe499;border-color:#ffcc82}
+.army-hit-number[data-impact=shield]{background:#17284a;color:#bdeaff;border-color:#88cfff;font-size:clamp(13px,1.6vw,18px)}
+.army-hit-number[data-impact=tactic]{background:#152435;color:#ddf4ff;border-color:#8ed8f5;font-size:clamp(12px,1.6vw,17px)}
+.army-hit-number[data-impact=ko]{padding:0;border:none;background:none;box-shadow:none}
+.army-hit-number[data-impact=ko] img{display:block;width:clamp(23px,3vw,34px);height:auto;object-fit:contain;filter:drop-shadow(0 2px 2px #100812)}
 @media(max-width:855px){.army-field{height:clamp(370px,61vw,600px)}}
 @media(max-width:680px){
  #armyRoom .army-field{height:clamp(344px,calc(68dvh - 24px),555px)}
@@ -247,7 +251,7 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 @media(max-width:620px){
  .army-strip{flex-wrap:wrap}
  #armyRoom .army-camera .iconbtn{width:28px;height:32px}
- .army-camera{gap:3px}
+ .army-camera{max-width:100%;flex-wrap:wrap;justify-content:center;gap:3px;margin-inline:auto}
  .army-camera output{min-width:31px}
 }
 @media(prefers-reduced-motion:reduce){.army-outcome{animation:none}}

@@ -23,7 +23,7 @@ export const features={
 export const packLevels={common:features.shop.level,uncommon:features.shop.level,rare:features.shop.level,'super-rare':5,epic:8,legendary:14,mythic:20,godly:30};
 const milestones=[
  ...dropUnlocks.map(access=>({
-  level:access.level,name:dropAccessName(access),href:'#gacha',difficulty:access.name,detail:access.fullList?'Eligible in Demon banners and Godly packs.':access.level===12?'Divine at #4–29 and Apex at #1–3 on the Extreme Demon list.':access.rankFloor?rarityGroupLabel(access.rarity,access.name)+'.':'Available in eligible pack and banner draws.'
+  level:access.level,name:dropAccessName(access),href:'#gacha',difficulty:access.name,detail:access.fullList?'Eligible in Demon banners and Godly packs.':access.rarity===11?'Divine at #4–29 and Apex at #1–3 on the Extreme Demon list.':access.rankFloor?rarityGroupLabel(access.rarity,access.name)+'.':'Available in eligible pack and banner draws.'
  })),
  ...Object.values(features),
  ...Object.entries(coinPackNames).filter(([id])=>packLevels[id]>features.shop.level).map(([id,name])=>({

@@ -104,8 +104,9 @@ const stagesById=new Map(campaignStages.map(stage=>[stage.id,stage]));
 const originalsById=new Map(originalStages.map(stage=>[stage.id,stage]));
 
 // Active encounters settle with the rules and opponents they started with.
-export const campaignRewardVersion=6;
-const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30],5:[13,36],6:[13,36]};
+const slowerXpVersion=7;
+export const campaignRewardVersion=slowerXpVersion;
+const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30],5:[13,36],6:[13,36],7:[13,36]};
 function scaledReward(coins,version=campaignRewardVersion){
  const [numerator,denominator]=rewardScales[version===true?1:version]||rewardScales[campaignRewardVersion];
  return coins*numerator/denominator;
@@ -125,6 +126,7 @@ export function campaignMasterCoins(stage,first,version=campaignRewardVersion){
  return campaignBounty(schedule.master,first,version);
 }
 export const campaignBounty=(bounty,first,version)=>Math.floor(scaledReward(bounty*(first?legacyFirstMultiplier:legacyRepeatMultiplier),version));
+export const scaleCampaignXp=(xp,version)=>version>=slowerXpVersion?Math.floor(xp*5/7):xp;
 export const campaignSurvivorGoal=size=>Math.min(3,size||3);
 export function campaignSurvivorLabel(size){
  const goal=campaignSurvivorGoal(size);

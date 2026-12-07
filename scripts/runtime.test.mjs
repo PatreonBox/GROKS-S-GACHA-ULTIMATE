@@ -2175,7 +2175,7 @@ test('Timed bans block gameplay and discovery, then expire without changing the 
 });
 
 test('Owner luck overrides quote and roll the applied percentage and restore the earned upgrades',async t=>{
- const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),player=f.player('lucky',15,{wallet:{luck:60,demonKeys:3}});
+ const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),player=f.player('lucky',28,{wallet:{luck:60,demonKeys:3}});
  const path='/api/admin/players',body={id:player.id,action:'luck',amount:76.25,requestId:crypto.randomUUID()};
  const odds='/api/game?view=banner-odds&banner=standard',sheet=async()=>(await f.json(player,odds+'&details=1'))['banner-odds'];
  const base=await sheet();

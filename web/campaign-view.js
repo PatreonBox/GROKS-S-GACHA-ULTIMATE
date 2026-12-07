@@ -1,5 +1,6 @@
 import {compactStat,exactAmount} from './display-numbers.js';
-import {campaignKeyReward,campaignStageLabel,campaignStages,campaignSurvivorLabel,medalCount,stageFor,stageForBattle,stageUnlocked,stageCleared,stageRules,campaignFirstCoins,campaignMasterCoins,campaignFirstMultiplier,campaignRepeatMultiplier} from './campaign.js';
+import {campaignKeyReward,campaignStageLabel,campaignStages,campaignSurvivorLabel,medalCount,stageFor,stageForBattle,stageUnlocked,stageCleared,stageRules,campaignFirstCoins,campaignMasterCoins,campaignFirstMultiplier,campaignRepeatMultiplier,campaignRewardVersion} from './campaign.js';
+import {arenaPlayerXp} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
 import {ico,ratingIcon} from './icons.js';
 import {gdText} from './gd-text.js';
@@ -13,6 +14,8 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
  const clearPrize=cleared?record.clearPrize??campaignFirstCoins(stage,record.firstVersion??1):campaignFirstCoins(stage);
  const keyPrize=cleared?(record.demonKeys??legacyCampaignKeyReward):campaignKeyReward(stage);
  const masteryPrize=mastered?(record.masteryPrize??campaignMasterCoins(stage,true,record.firstVersion??1)):campaignMasterCoins(stage,!cleared);
+ const clearXp=arenaPlayerXp({campaign:stage.id,campaignRewardVersion,tier:stage.tier,kills:stage.team.length,status:'won',
+  campaignReceipt:{first:!cleared,mastered:!mastered}});
  const medals=campaignStages.reduce((n,entry)=>n+medalCount(w.campaign?.[entry.id]),0);
  const stages=campaignStages.filter(entry=>stageCleared(w,entry.id)).length;
  const goals=[
@@ -43,7 +46,8 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
   '<div class="campaign-prizes"><span>'+coin+' <b>'+number(clearPrize)+'</b> first clear'+(cleared?' '+ico('check'):'')+'</span>'+
   '<span class="campaign-key-prize" title="'+exactAmount(keyPrize)+' Demon Keys">'+ico('demonKey')+' <b>'+number(keyPrize)+(keyPrize===1?' Demon Key':' Demon Keys')+'</b> first clear'+(cleared?' '+ico('check'):'')+'</span>'+
   '<span>'+coin+' <b>'+number(masteryPrize)+'</b> 3-star bonus'+(mastered?' '+ico('check'):'')+
-  '</span><span>'+coin+' <b>'+(cleared?'≈ '+number(campaignRepeatMultiplier)+'×</b> replay bounties':number(campaignFirstMultiplier)+'×</b> bounties on first clear')+'</span></div>'+
+  '</span><span>'+coin+' <b>'+(cleared?'≈ '+number(campaignRepeatMultiplier)+'×</b> replay bounties':number(campaignFirstMultiplier)+'×</b> bounties on first clear')+'</span>'+
+  '<span>'+ico('playerXp')+' <b>'+clearXp+' XP</b> '+(mastered?'per win':'with all goals')+'</span></div>'+
   '</div></article><div class="campaign-map" aria-label="Campaign stages">'+map+'</div></div></section>';
 }
 

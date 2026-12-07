@@ -28,6 +28,12 @@
 .progression-player>progress{height:13px;width:100%;accent-color:#8bddff}
 .progression-player p,.progression-recent p,.progression-unlocks p,.achievement-tools p{margin:0;color:#c6c5dc}
 .progression-player>p{font-size:.86rem;margin-top:5px}
+.progression-drop-ladder{margin-top:8px;border-top:1px solid #a4bcda50}
+.progression-drop-ladder summary{cursor:pointer;min-height:44px;align-content:center;color:#ffe5a7}
+.progression-drop-ladder ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.progression-drop-ladder li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:5px 7px;border-radius:4px;font-size:.8rem}
+.progression-drop-ladder li[aria-current]{background:#10182b;color:#a9f9d4;box-shadow:inset 2px 0 #8beade}
+.progression-drop-ladder b{white-space:nowrap}
 .progression-player dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:15px 0 0}
 .progression-player dl div{padding:7px 8px;border-radius:7px;background:#10182b;border:1px solid #3d5069}
 .progression-player dt,.progression-unlocks small{color:#c6cfe5;font-size:.78rem}

@@ -348,10 +348,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const side=(units,key,title,tip)=>'<div class="battle-side" data-team="'+key+'"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
-  const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+side(b.enemies,'enemies','Opposing squad',done?'':'Click a card to target')+center+side(b.allies,'allies','Your squad',done?'':relayWait?'Relay ready in '+relayWait+(relayWait===1?' turn':' turns'):'Click a teammate to relay')+'</div></div></div>';
+  const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+side(b.enemies,'enemies','Opposing squad',done?'':'Choose a target')+center+side(b.allies,'allies','Your squad',done?'':relayWait?'Relay ready in '+relayWait+(relayWait===1?' turn':' turns'):'Choose an ally to relay')+'</div></div></div>';
   const earnings='<div class="arena-earnings" aria-label="Battle earnings" aria-live="polite">'+
-   '<span class="arena-coins"><img src="/assets/packs/coin.png" alt=""><b>'+fmt(b.earned)+'</b> <span>coins earned</span></span>'+
-   '<span class="arena-xp">'+ico('playerXp')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP earned</span></span></div>';
+   '<span class="arena-coins"><img src="/assets/packs/coin.png" alt=""><b>'+fmt(b.earned)+'</b> <span>coins</span></span>'+
+   '<span class="arena-xp">'+ico('playerXp')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP</span></span></div>';
   const following=b.status==='won'&&stage&&campaignStages[stageFor(stage.id).number];
   const next=following&&stageUnlocked(wallet,following.id)?following:null;
   const controls=done?'<section class="live-console outcome" data-arena-result="'+b.status+'"><div class="arena-outcome-heading"><small class="arena-defeated">'+gdText(b.kills+' / '+b.enemies.length+' defeated')+'</small><h2>'+gdText(b.status==='won'?'Victory':b.status==='lost'?'Squad defeated':'Retreated',b.status==='won'?'gold':'white')+'</h2>'+campaignOutcome(b)+'</div>'+battleSummary(b)+'<div class="outcome-actions">'+

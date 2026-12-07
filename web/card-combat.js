@@ -38,6 +38,11 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  const later=(time,fn)=>timers.push(setTimeout(()=>{if(!ended)fn()},time));
  const unit=(side,index)=>root.querySelector('[data-unit="'+side+'-'+index+'"]');
  const field=root.querySelector('.battle-lanes'),world=field.querySelector('.arena-world');
+ const arena=root.querySelector('.live-arena');
+ if(arena?.scrollTop){
+  const clipped=arena.getBoundingClientRect().top+4-field.getBoundingClientRect().top;
+  if(clipped>0)arena.scrollBy({top:-clipped,behavior:'instant'});
+ }
  const effects=reduce?null:combatEffects(field);
  const stage=reduce?null:combatScene(field,world);
  const impacts=new WeakMap(),activeReactions=new WeakMap();
@@ -60,7 +65,8 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   card.innerHTML=moveArt(art)+'<span><small></small><strong></strong></span>';
   card.querySelector('small').textContent=caster+(evt.copiedFrom?' · Copied from '+evt.copiedFrom:
    evt.signatureRank?' · Main List #'+stat(evt.signatureRank):'');
-  card.querySelector('strong').textContent=evt.name;
+  const prefix=caster+' · ';
+  card.querySelector('strong').textContent=evt.name.startsWith(prefix)?evt.name.slice(prefix.length):evt.name;
   field.classList.add('cinematic-active');field.style.setProperty('--cast-tone',color);
   const anim=card.animate([
    {opacity:0,transform:'translate(-50%,-8px) scale(.94)'},

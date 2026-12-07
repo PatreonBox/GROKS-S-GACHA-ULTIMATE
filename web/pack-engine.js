@@ -8,7 +8,7 @@ import {anchorCopy,takeCopies} from './card-copies.js';
 import {gameRead,gameCommand} from './game-client.js';
 import {changeCoins,coinLimit,normalizeCoinWallet} from './coin-economy.js';
 import {packStockLimit} from './pack-stock.js';
-import {dropAccess,dropEligible,difficulties,proportionalWeights} from './drop-access.js';
+import {dropAccess,dropAccessVersion,dropEligible,difficulties,proportionalWeights} from './drop-access.js';
 import {playerProgress} from './player-progression.js';
 import {packLevels} from './level-access.js';
 import {effectiveLuckLevel,luckCap,luckStep} from './luck-setting.js';
@@ -36,7 +36,7 @@ export const packs=[
   base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
 ].map(pack=>({...pack,name:coinPackNames[pack.id]}));
 
-export const packOddsVersion=10;
+export const packOddsVersion=dropAccessVersion;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV4={

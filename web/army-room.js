@@ -89,10 +89,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<button class="iconbtn" type="button" data-army-act="up" title="Pan up" aria-label="Pan up">'+ico('up')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="down" title="Pan down" aria-label="Pan down">'+ico('down')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="right" title="Pan right" aria-label="Pan right">'+ico('right')+'</button>'+
-  '<button class="iconbtn" type="button" data-army-act="reset" title="Center camera" aria-label="Center camera">'+ico('camera')+'</button>'+
+  '<span class="army-camera-zoom"><button class="iconbtn" type="button" data-army-act="reset" title="Center camera" aria-label="Center camera">'+ico('camera')+'</button>'+
   '<button class="iconbtn" type="button" data-army-act="zoom-out" title="Zoom out" aria-label="Zoom out">'+ico('zoomOut')+'</button>'+
   '<output data-army-zoom aria-label="Camera zoom">100%</output>'+
-  '<button class="iconbtn" type="button" data-army-act="zoom-in" title="Zoom in" aria-label="Zoom in">'+ico('zoomIn')+'</button></div></div>'+
+  '<button class="iconbtn" type="button" data-army-act="zoom-in" title="Zoom in" aria-label="Zoom in">'+ico('zoomIn')+'</button></span></div></div>'+
   '<div class="army-command"><div class="army-spoils" data-army-spoils></div><div class="army-actions" data-army-command></div></div>'+
   '<p class="army-feedback" data-army-feedback role="status" hidden></p></section>'+
   '<aside class="army-panel" aria-label="Army deployment">'+
@@ -507,6 +507,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     }
    }else if(kind==='hit'){
     const close=event.impact==='strike'||event.impact==='slam';
+    if(event.amount||event.shield)addCallout(event);
     if(event.shield&&!event.amount)play('block',target,.57,.12,'armyBlock');
     else if(event.amount&&close){
      const heavy=event.impact==='slam';
@@ -518,7 +519,6 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     if((close||event.impact==='shot')&&(event.amount||event.shield)){
      bursts.push({unit:target,x:event.x,y:event.y,kind:close?'contact':'hit',art:event.art,force:event.force,
       impactShare:Math.min(1,(event.amount+event.shield)/target.maxHp),at,life:close?.42:.31});
-     addCallout(event);
      if(close&&at>=nextMove){
       recentMove=unit.name+(event.impact==='slam'?' · Heavy impact':' · Melee strike');
       nextMove=at+.72;
@@ -598,30 +598,42 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   for(const axis of ['zoom','x','y'])camera[axis]=approach(camera[axis],view[axis]);
  }
  function addCallout(event){
-  if(reduced.matches)return;
-  const text=event.kind==='tactic'?event.name:event.amount>0?'−'+stat(event.amount):'BLOCK';
   const node=document.createElement('span'),unit=event.target;
-  node.className='army-hit-number'+(event.kind==='ko'?' is-ko':event.kind==='tactic'?' is-tactic':event.impact==='slam'?' heavy':'');
-  node.dataset.side=unit.side;
+  const {kind,amount,shield}=event;
+  node.className='army-hit-number';
+  node.dataset.impact=kind==='hit'?(amount?'damage':'shield'):kind;
+  node.classList.toggle('heavy',event.impact==='slam'||event.impact==='execute');
+  if(kind==='hit'){
+   node.textContent=amount?'−'+stat(amount):'−'+stat(shield)+' shield';
+   node.title=(amount?amount.toLocaleString()+' HP':'')+(amount&&shield?' · ':'')+(shield?shield.toLocaleString()+' shield':'');
+  }
   if(event.kind==='ko')node.innerHTML=ico('skull');
-  else node.textContent=text;
+  if(event.kind==='tactic')node.textContent=event.name;
+  const start=battle.time;
+  const overlapping=callouts.filter(item=>item.unit===unit&&start-item.start<.38).length;
   el('floaters').append(node);
-  callouts.push({node,x:event.x??unit.x,y:event.y??unit.y,start:battle.time,life:event.kind==='ko'?.86:.64});
-  if(callouts.length>20)callouts.shift().node.remove();
+  callouts.push({node,unit,x:event.x??unit.x,y:event.y??unit.y,start,stack:overlapping%3,life:kind==='hit'?1.06:.82});
+  if(callouts.length>48)callouts.shift().node.remove();
  }
  function clearCallouts(){
   for(const item of callouts)item.node.remove();
   callouts=[];
  }
  function drawCallouts(){
+  const layer=el('floaters'),width=layer.clientWidth,height=layer.clientHeight;
   callouts=callouts.filter(item=>{
    const q=(clock-item.start)/item.life;
    if(q>=1){item.node.remove();return false}
-   const point=world.project([item.x,item.y,95+Math.max(0,q)*47]);
-   if(point){
-    item.node.style.transform='translate('+point.x+'px,'+point.y+'px) translate(-50%,-50%)';
-    item.node.style.opacity=1-Math.max(0,q-.48)/.52;
-   }
+   const point=world.locate(item.unit)||world.project([item.x,item.y,133]);
+   const visible=point&&point.x>=-10&&point.x<=width+10&&point.y>=-10&&point.y<=height;
+   item.node.hidden=!visible;
+   if(!visible)return true;
+   const margin=Math.min(70,14+item.node.textContent.length*4);
+   const x=clamp(point.x+(item.stack-1)*9,margin,width-margin);
+   const rise=reduced.matches?0:Math.max(0,q)*36;
+   const y=clamp(point.y+9-rise-item.stack*21,14,height-15);
+   item.node.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+   item.node.style.opacity=reduced.matches?1:1-Math.max(0,q-.56)/.44;
    return true;
   });
  }
