@@ -135,15 +135,24 @@
  gap:clamp(7px,1.25dvh,15px);
 }
 #packReveal .reveal-bar{
- position:sticky;top:0;z-index:10;min-height:60px;padding:max(7px,env(safe-area-inset-top)) 5px 8px;
+ position:sticky;top:0;z-index:10;min-height:67px;padding:max(7px,env(safe-area-inset-top)) 5px 8px;
  background:linear-gradient(#10172afa 74%,#10172a40);gap:8px;
 }
+#packReveal .reveal-bar>span{font-size:clamp(14px,1.7vw,22px)}
 #packReveal .reveal-tools{justify-content:flex-end;flex-wrap:wrap}
 #packReveal .reveal-tools :is([data-skip],[data-tear-all]){
- min-height:44px;padding:5px clamp(8px,1.2vw,16px);font-size:clamp(13px,1.27vw,18px);text-align:center;
+ min-height:48px;padding:5px clamp(8px,1.4vw,20px);font-size:clamp(15px,1.5vw,21px);text-align:center;
 }
+#packReveal .reveal-bar [data-reveal-sound]{width:44px;height:44px;min-width:44px}
 #packReveal .opening-title h2{font-size:clamp(28px,4.2vw,54px)}
-#packReveal .opening-title .run-info{font-size:clamp(14px,1.6vw,21px)}
+#packReveal .opening-title .run-info{font-size:clamp(17px,2.05vw,26px)}
+#packReveal :is(.pack-hand-hint,.tear-caption){
+ --gd-text-max:1em;min-height:0;padding:6px clamp(8px,1.1vw,16px);margin:0;border-radius:8px;
+ color:#f6fbff;background:#111c32eb;border:1px solid #829dc875;line-height:1.18;text-wrap:balance;
+}
+#packReveal .pack-hand-hint{font-size:clamp(22px,2.85vw,34px)}
+#packReveal .opening-arena>.pack-hand-hint{justify-self:center;max-width:100%}
+#packReveal .tear-caption{font-size:clamp(19px,2.45vw,30px)}
 #packReveal .tear-target{--tear-width:min(63vw,44dvh,370px)}
 #packReveal .tear-scene{padding-top:clamp(8px,2.5dvh,22px)}
 #packReveal .pack-draw-layout{--wrapper-width:clamp(100px,14vw,218px);padding-top:clamp(14px,3.4dvh,34px)}
@@ -166,35 +175,42 @@
 #packReveal .pack-card-front .game-card-name{font-size:clamp(10px,10.3cqw,28px)}
 #packReveal .pack-card-front .game-card-type{font-size:clamp(8px,6.7cqw,18px)}
 #packReveal .pack-card-front .game-card-byline{font-size:clamp(9px,6cqw,17px)}
-#packReveal .reveal-actions:not(:empty) button{min-height:44px}
+#packReveal .reveal-actions:not(:empty) button{min-height:50px;padding-inline:clamp(14px,2vw,25px);font-size:clamp(16px,1.55vw,22px)}
 
 #packReveal .pack-batch-layout{
- display:grid;grid-template-columns:clamp(115px,13vw,190px) minmax(0,1fr);
+ display:grid;grid-template-columns:clamp(174px,19vw,280px) minmax(0,1fr);
  align-items:start;gap:clamp(10px,2vw,24px);min-width:0;
 }
 #packReveal .pack-used{
- position:sticky;top:65px;display:grid;gap:7px;min-width:0;
- padding:clamp(6px,1.05vw,14px);background:#232940;border:1px solid #7b8cb8;border-radius:7px;
+ position:sticky;top:73px;display:grid;gap:8px;min-width:0;
+ padding:clamp(7px,1.15vw,16px);background:#232940;border:1px solid #7b8cb8;border-radius:9px;
 }
-#packReveal .pack-used h3{margin:0;color:#fff1cb;font-size:clamp(14px,1.42vw,19px);line-height:1.16}
+#packReveal .pack-used h3{margin:0;color:#fff1cb;font-size:clamp(17px,1.85vw,24px);line-height:1.16}
+#packReveal .pack-used>[data-pack-filter]{min-height:44px;font-size:clamp(13px,1.35vw,18px);padding-inline:4px}
+#packReveal .pack-used>[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffeba1}
 #packReveal .pack-used-list{display:grid;gap:5px;max-height:min(61dvh,520px);overflow:auto;overscroll-behavior:contain;padding:2px}
 #packReveal .pack-used-list button{
- display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:48px;padding:4px 7px;text-align:left;
- color:#fff4df;border:1px solid #7082a9;border-radius:5px;background:#141d33;
+ display:flex;align-items:center;gap:10px;min-width:0;min-height:59px;height:auto;padding:5px 9px;text-align:left;
+ color:#fff4df;border:1px solid #7082a9;border-radius:6px;background:#141d33;font:700 clamp(14px,1.4vw,19px)/1.15 system-ui,sans-serif;
 }
-#packReveal .pack-used-list img{width:clamp(27px,3.2vw,43px);height:40px;flex:none;object-fit:contain;opacity:.86}
-#packReveal .pack-used-list button span{display:grid;justify-items:end}
-#packReveal .pack-used-list small{color:#c9cfe1;font-size:.82em}
+#packReveal .pack-used-list img{width:clamp(28px,3.8vw,52px);height:clamp(36px,4vw,57px);flex:none;object-fit:contain;clip-path:inset(var(--opened-top) 0 0)}
+#packReveal .pack-used-list button span{display:grid;gap:2px}
+#packReveal .pack-used-list b{white-space:nowrap}
+#packReveal .pack-used-list small{color:#c9cfe1;font-size:.83em;font-weight:650}
 #packReveal .pack-used-list [data-complete] small{color:#bcff9d}
 #packReveal .pack-used-list [aria-pressed=true]{background:#476095;border-color:#fce8aa;box-shadow:0 0 0 1px #fce8aa}
 #packReveal .pack-batch-deck{min-width:0}
-#packReveal .pack-batch-caption{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;margin-bottom:12px}
-#packReveal .pack-batch-caption .pack-hand-hint{margin:0;color:#fff}
-#packReveal .pack-batch-caption .paging{display:flex;gap:6px;align-items:center;margin:0}
-#packReveal .pack-batch-caption button{min-width:38px;min-height:36px}
+#packReveal .pack-batch-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:23px}
+#packReveal .pack-batch-caption .pack-hand-hint{flex:1 1 280px;text-align:left}
+#packReveal .pack-batch-caption .paging{
+ display:flex;gap:8px;align-items:center;margin:0;padding:4px;border:1px solid #829dc875;border-radius:8px;background:#111c32eb;
+ font-weight:750;font-size:clamp(14px,1.4vw,19px);white-space:nowrap;
+}
+#packReveal .pack-batch-caption button{min-width:44px;min-height:44px;padding:3px}
+#packReveal .pack-batch-caption button :is(img,svg){width:24px;height:24px}
 #packReveal .pack-batch .hand-grid{
  --game-card-width:min(255px,34dvh,calc((100cqw - 3 * var(--hand-gap)) / 4));
- justify-content:flex-start;row-gap:15px;
+ justify-content:flex-start;row-gap:19px;
 }
 #packReveal .pack-batch .reveal-actions:not(:empty){margin-block:10px 0}
 
@@ -206,22 +222,23 @@
   row-gap:10px;
  }
  #packReveal .pack-batch .hand-grid{--game-card-width:min(172px,calc((100cqw - var(--hand-gap)) / 2))}
- #packReveal .pack-batch-layout{grid-template-columns:clamp(58px,19vw,105px) minmax(0,1fr)}
+ #packReveal .pack-batch-layout{grid-template-columns:clamp(86px,24vw,163px) minmax(0,1fr)}
  #packReveal .pack-used-list button{padding-inline:3px}
 }
 @media(max-width:520px){
  #packReveal .reveal-bar{justify-content:center;padding-inline:0}
  #packReveal .reveal-bar>span{display:none}
  #packReveal .reveal-tools{justify-content:center;gap:5px}
- #packReveal .reveal-tools :is([data-skip],[data-tear-all]){padding-inline:7px}
- #packReveal .pack-used-list button{justify-content:center;flex-wrap:wrap;gap:1px}
+ #packReveal .reveal-tools :is([data-skip],[data-tear-all]){padding-inline:7px;font-size:clamp(12px,3.6vw,17px)}
+ #packReveal .pack-used-list button{justify-content:center;flex-direction:column;min-height:70px;gap:2px;font-size:13px}
+ #packReveal .pack-used-list img{height:33px}
  #packReveal .pack-used-list button span{justify-items:center}
  #packReveal .pack-used h3{text-align:center}
- #packReveal .pack-batch-caption{margin-bottom:8px}
+ #packReveal .pack-batch-caption{margin-bottom:17px}
+ #packReveal .pack-batch-caption .pack-hand-hint{text-align:center}
 }
 @media(max-height:530px) and (orientation:landscape){
  #packReveal .pack-draw-layout{--wrapper-width:clamp(65px,12vw,105px)}
  #packReveal .hand-grid{--game-card-width:min(145px,39dvh,calc((100cqw - (var(--hand) - 1) * var(--hand-gap)) / var(--hand)))}
 }
-#packReveal .pack-used-list img{clip-path:inset(var(--opened-top) 0 0)}
 body:has(#packReveal[open]) .xp-notice{inset:auto 0 max(12px,env(safe-area-inset-bottom));}

@@ -20,9 +20,9 @@ export function packCards(items,{dealing=false,flipped}={}){
 }
 
 export function packHand(items,wrapper,sealed){
- return '<div class="pack-draw-layout"><div class="pack-pile"><div class="pack-pouch" aria-hidden="true">'+wrapper+'</div>'+
+ return '<p class="pack-hand-hint" role="status"></p><div class="pack-draw-layout"><div class="pack-pile"><div class="pack-pouch" aria-hidden="true">'+wrapper+'</div>'+
   (sealed?'<p class="pack-pile-count">'+sealed+' sealed</p>':'')+'</div>'+
-  packCards(items,{dealing:true})+'</div><p class="pack-hand-hint" role="status"></p>';
+  packCards(items,{dealing:true})+'</div>';
 }
 
 export function moveOpenWrapper(pouch,origin,reduced){

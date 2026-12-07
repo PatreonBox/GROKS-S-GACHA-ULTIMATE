@@ -1,13 +1,13 @@
 import {achievementBoost} from './achievement-boosts.js';
 import {changeCoins,coinLimit,roundCoins} from './coin-economy.js';
-import {checkpointProduction,mineAwayLimit,mineEarnings,mineMachineRate,mineMachines,mineRate,usesLegacyMineRate} from './mine-economy.js';
+import {checkpointProduction,mineAwayLimit,mineEarnings,mineMachineRate,mineMachines,mineRate,mineVersion} from './mine-economy.js';
 
-export function machineStorage(wallet,coins=0,legacy=false){
+export function machineStorage(wallet,coins=0,version){
  const mine=wallet.mine;
  const machines=mineMachines.filter(machine=>mine?.machines?.[machine.id]>0);
- const weights=machines.map(machine=>mineMachineRate(mine,machine.id,legacy));
+ const weights=machines.map(machine=>mineMachineRate(mine,machine.id,version));
  const weight=weights.reduce((sum,n)=>sum+n,0);
- const capacity=mineRate(mine,achievementBoost(wallet,'mine'),legacy)*mineAwayLimit/1000;
+ const capacity=mineRate(mine,achievementBoost(wallet,'mine'),version)*mineAwayLimit/1000;
  // Round cumulative shares so fractional machines add up to the exact receipt.
  let cumulative=0,allocated=0,storage=0;
  return machines.map((machine,index)=>{
@@ -31,12 +31,12 @@ export function reserveAwayMine(wallet,now,reportedAway){
  const onlineDuration=Math.max(0,total.elapsed-away);
  const online=mineEarnings(wallet,mine.collectedAt+onlineDuration).coins;
  const offline=roundCoins(total.coins-online);
- const legacy=usesLegacyMineRate(mine);
+ const version=mineVersion(mine);
  // Advance the normal checkpoint with its original fractional remainder.
- checkpointProduction(wallet,now,total);
+ checkpointProduction(wallet,now,total,{online:false});
  changeCoins(wallet,online);
  if(!offline)return {reserved:0};
- const machineRows=machineStorage(wallet,offline,legacy);
+ const machineRows=machineStorage(wallet,offline,version);
  const previous=mine.afk?.pending;
  const rows=machineRows.map(row=>{
   const stored=previous?.rows?.find(item=>item.id===row.id)?.coins||0;

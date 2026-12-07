@@ -1,6 +1,7 @@
 import {cardGrowth} from './card-growth.js';
 import {gemTenths,gemBalance} from './card-economy.js';
 import {machineOwned,mineMachines,mineRate,mineSkills,settleMine,skillOwned} from './mine-economy.js';
+import {mineIcon} from './mine-skills.js';
 import {forgePlan,housePlan,kingdomDefences,kingdomForges,kingdomHouses,kingdomStorage,landPlan,towerPlan} from './kingdom-rules.js';
 import {spikeKind,spikePlan} from './kingdom-defences.js';
 import {campaignStages,medalCount,stageCleared} from './campaign.js';
@@ -14,7 +15,7 @@ import {seriesData} from './army-series-data.js';
 import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
-export const achievementVersion=9;
+export const achievementVersion=10;
 const medalMaterials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
 export const achievementMaterial=(stage,total)=>medalMaterials[Math.max(0,5-total)+stage-1];
 export const achievementChallenge=stage=>stage.challenge??stage.difficulty;
@@ -87,6 +88,11 @@ function track(group,id,name,stat,targets,describe,options={}){
  const defaults=tracks[group];
  return achievement({...defaults,id,group,name,stat,...options},options.boost||defaults.boost,targets,describe,options.legacyStage);
 }
+function extendTrack(group,id,name,stat,targets,extra,describe,options={}){
+ // Keep existing reward IDs and medals attached to the milestones players earned.
+ const original=targets.map(([goal,challenge,material,info],i)=>[goal,challenge,material||achievementMaterial(i+1,targets.length),info]);
+ return track(group,id,name,stat,[...original,...extra],describe,{...options,legacyStage:options.legacyStage??targets.length});
+}
 const mineRateGoal=goal=>'Reach '+n(goal)+' base coins per second from coin mine machines and skills.';
 const battles=goal=>goal===1?'Win your first arena battle.':'Win '+n(goal)+' arena battles.';
 const trilogyKeys=[...new Set(seriesData.map(([key])=>key))];
@@ -117,14 +123,19 @@ export const bannerAchievementStat={standard:'standardChests',special:'specialCh
 
 export const achievements=[
  ...achievementsForCards,
- track('Coin mine','mine-100','Pocket Change','mine',[[3,'Easy'],[10,'Easy'],[25,'Normal']],mineRateGoal,{icon:'/assets/packs/coin.png'}),
- track('Coin mine','mine-10k','Clockwork Fortune','mine',[[100,'Normal'],[500,'Normal'],[2_500,'Hard']],mineRateGoal,{symbol:'badgeClock'}),
- track('Coin mine','mine-1m','Six-Figure Mint','mine',[[10_000,'Hard'],[100_000,'Harder'],[500_000,'Insane']],mineRateGoal,{symbol:'badgeCoinStack'}),
+ extendTrack('Coin mine','mine-100','Pocket Change','mine',[[3,'Easy'],[10,'Easy'],[25,'Normal']],
+  [[50,'Hard','Platinum'],[75,'Hard','Diamond']],mineRateGoal,{icon:'/assets/packs/coin.png'}),
+ extendTrack('Coin mine','mine-10k','Clockwork Fortune','mine',[[100,'Normal'],[500,'Normal'],[2_500,'Hard']],
+  [[5_000,'Harder','Platinum'],[7_500,'Insane','Diamond']],mineRateGoal,{icon:mineIcon('clock')}),
+ extendTrack('Coin mine','mine-1m','Six-Figure Mint','mine',[[10_000,'Hard'],[100_000,'Harder'],[500_000,'Insane']],
+  [[750_000,'Easy Demon','Platinum']],mineRateGoal,{icon:mineIcon('silver')}),
  track('Battle','battle-first','First Victory','battle',[[1,'Easy'],[10,'Normal'],[25,'Normal']],battles,{legacyStage:1}),
- track('Battle','battle-20','Arena Regular','battle',[[50,'Hard'],[150,'Insane'],[500,'Hard Demon']],battles,{icon:'/assets/ui/crown.webp'}),
+ extendTrack('Battle','battle-20','Arena Regular','battle',[[50,'Hard'],[150,'Insane'],[500,'Hard Demon']],
+  [[800,'Insane Demon','Platinum'],[1_500,'Extreme Demon','Diamond']],battles,{icon:'/assets/ui/crown.webp'}),
  trilogyBadge,
  track('Training','training-25','Practice Pays','drillLevels',[[50,'Easy'],[250,'Normal'],[1_000,'Hard']],goal=>'Gain '+n(goal)+' Spike, Saw or Endurance drill levels across your cards.',{symbol:'badgeDumbbell'}),
- track('Training','training-100','Century of Practice','training',[[50,'Hard'],[200,'Harder'],[500,'Insane'],[1_500,'Hard Demon'],[5_000,'Extreme Demon']],training,{symbol:'badgeTrophy',legacyStage:3}),
+ extendTrack('Training','training-100','Century of Practice','training',[[50,'Hard'],[200,'Harder'],[500,'Insane'],[1_500,'Hard Demon'],[5_000,'Extreme Demon']],
+  [[8_500,'Extreme Demon','Platinum'],[12_500,'Extreme Demon','Diamond']],training,{symbol:'badgeTrophy',legacyStage:3}),
  track('Kingdom','house-first','A Place to Call Home','houses',[[1,'Easy'],[3,'Normal'],[4,'Harder']],
   goal=>'Build '+n(goal)+' '+plural(goal,'house')+' in your Kingdom.',{legacyStage:1,symbol:'badgeHouse'}),
  track('Kingdom','tower-3','Above the Treeline','tower',[[2,'Hard'],[3,'Insane'],[4,'Hard Demon']],goal=>'Finish upgrading your tower to Level '+goal+'.',{legacyStage:2}),
@@ -153,10 +164,10 @@ export const achievements=[
   goal=>'Merge '+n(goal)+' pairs of duplicate cards.',{href:'#gacha/merge',symbol:'badgeFusion'}),
  cubeWardrobe,
 
- track('Battle','campaign-clears','Road to the Crown','campaign',[[3,'Normal'],[15,'Harder'],[30,'Hard Demon']],
-  goal=>'Clear '+n(goal)+' of the '+campaignStages.length+' campaign stages.',{symbol:'crown'}),
- track('Battle','campaign-master','Three Stars Strong','masteries',[[3,'Normal'],[15,'Insane'],[30,'Extreme Demon']],
-  goal=>'Earn all three medals on '+n(goal)+' campaign '+plural(goal,'stage')+'.',{icon:'/assets/gd-star.png'}),
+ extendTrack('Battle','campaign-clears','Road to the Crown','campaign',[[3,'Normal'],[15,'Harder'],[30,'Hard Demon']],
+  [[33,'Insane Demon','Platinum'],[36,'Extreme Demon','Diamond']],goal=>'Clear '+n(goal)+' of the '+campaignStages.length+' campaign stages.',{symbol:'crown'}),
+ extendTrack('Battle','campaign-master','Three Stars Strong','masteries',[[3,'Normal'],[15,'Insane'],[30,'Extreme Demon']],
+  [[33,'Extreme Demon','Platinum'],[36,'Extreme Demon','Radiant']],goal=>'Earn all three medals on '+n(goal)+' campaign '+plural(goal,'stage')+'.',{icon:'/assets/gd-star.png'}),
  track('Battle','arcade-clears','Remix Royalty','remixes',[[2,'Normal'],[7,'Harder'],[14,'Insane Demon']],
   goal=>'Reach 100% in '+n(goal)+' different featured arcade '+plural(goal,'level')+'.',{href:'#battle/arcade',symbol:'aim'}),
  track('Battle','demon-arena','Demon Rounds','demonWins',[[5,'Hard'],[50,'Insane'],[250,'Hard Demon']],
@@ -173,14 +184,14 @@ export const achievements=[
  track('Training','endurance-focus','Still Standing','endurance',[[10,'Normal'],[35,'Harder'],[75,'Hard Demon']],
   goal=>'Reach Endurance training Level '+goal+' on one card.',{symbol:'badgePulse'}),
 
- track('Coin mine','machine-count','Production Line','machines',[[25,'Easy'],[100,'Normal'],[400,'Harder']],
-  goal=>'Own '+n(goal)+' coin mine machines.',{symbol:'badgeConveyor'}),
- track('Coin mine','mine-skills','A Mind for Mining','skills',[[5,'Normal'],[18,'Hard'],[28,'Insane']],
-  goal=>'Unlock '+n(goal)+' coin mine skills.',{symbol:'badgeBranches'}),
- track('Coin mine','mine-megaforge','Mint Condition','mine',[[1_000_000,'Insane'],[50_000_000,'Hard Demon'],[250_000_000,'Insane Demon']],
-  mineRateGoal,{icon:'/assets/mine/crystal-reactor.webp'}),
- track('Coin mine','mine-tap-count','Hands on the Job','taps',[[500,'Easy'],[5_000,'Hard'],[25_000,'Harder']],
-  goal=>'Register '+n(goal)+' coin mine taps.',{icon:'/assets/mine/pointer.png'}),
+ extendTrack('Coin mine','machine-count','Production Line','machines',[[25,'Easy'],[100,'Normal'],[400,'Harder']],
+  [[650,'Insane','Platinum'],[950,'Medium Demon','Diamond']],goal=>'Own '+n(goal)+' coin mine machines.',{icon:mineIcon('gear')}),
+ extendTrack('Coin mine','mine-skills','A Mind for Mining','skills',[[5,'Normal'],[18,'Hard'],[28,'Insane']],
+  [[31,'Hard Demon','Platinum'],[mineSkills.length,'Extreme Demon','Diamond']],goal=>'Unlock '+n(goal)+' coin mine skills.',{icon:mineIcon('tools')}),
+ extendTrack('Coin mine','mine-megaforge','Mint Condition','mine',[[1_000_000,'Insane'],[50_000_000,'Hard Demon'],[250_000_000,'Insane Demon']],
+  [[375_000_000,'Insane Demon','Platinum'],[500_000_000,'Extreme Demon','Radiant']],mineRateGoal,{icon:mineIcon('crystal')}),
+ extendTrack('Coin mine','mine-tap-count','Hands on the Job','taps',[[500,'Easy'],[5_000,'Hard'],[25_000,'Harder']],
+  [[60_000,'Hard Demon','Platinum'],[110_000,'Insane Demon','Diamond']],goal=>'Register '+n(goal)+' coin mine taps.',{icon:mineIcon('arrow')}),
 
  track('Kingdom','forge-upgrade','Blue Flame','forgeLevel',[[1,'Normal'],[2,'Harder']],forgeGoals,{symbol:'flame',color:'#85c5ff'}),
  track('Kingdom','mana-collection','Reservoir Keeper','mana',[[1_000,'Normal'],[15_000,'Harder'],[100_000,'Insane']],
@@ -224,8 +235,8 @@ export const achievements=[
   goal=>'Discover '+n(goal)+' different Extreme Demon cards ranked in the AREDL top 25.',{icon:'/assets/faces/demon-extreme.webp'}),
  track('Training','three-drill-levels','Triple Threat','tripleDrill',[[10,'Hard'],[30,'Insane'],[60,'Insane Demon']],
   goal=>'Reach Level '+n(goal)+' in Spike, Saw and Endurance training on the same card.',{symbol:'badgeThreeDrills',color:'#f1affa'}),
- track('Coin mine','machine-variety','Clockwork Orchestra','machineVariety',[[3,'Normal'],[4,'Harder'],[5,'Insane']],
-  goal=>'Own '+n(goal)+' different Coin Mine machine types.',{symbol:'badgeOrchestra',color:'#ffe09e'}),
+ extendTrack('Coin mine','machine-variety','Clockwork Orchestra','machineVariety',[[3,'Normal'],[4,'Harder'],[5,'Insane']],
+  [[6,'Easy Demon','Platinum'],[mineMachines.length,'Hard Demon','Diamond']],goal=>'Own '+n(goal)+' different Coin Mine machine types.',{icon:mineIcon('orbs'),color:'#ffe09e'}),
  track('Kingdom','building-variety','Market Square','buildingVariety',[[2,'Normal'],[3,'Harder'],[4,'Insane']],
   goal=>'Place '+n(goal)+' different building types in your Kingdom at once.',{symbol:'badgeSquare',color:'#c9f2a7'})
 ];

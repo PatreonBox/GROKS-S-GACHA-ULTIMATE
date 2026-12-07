@@ -302,7 +302,7 @@ export function setupAchievementBanners(sound,flights){
  }
  function show(){
   if(current||opening||(!queue.length&&!keyTickets.length)||document.hidden)return;
-  if(document.documentElement.dataset.levelUpPending||document.querySelector('[data-fusion-pending]'))return;
+  if(document.documentElement.dataset.levelUpPending||document.querySelector('[data-fusion-pending],#packReveal[open]'))return;
   const unlocked=queue.splice(0,keyTickets.length||queue.length>3?queue.length:1);
   const item=unlocked.reduce((best,stage)=>!best||stage.xp>best.xp?stage:best,null);
   const xp=unlocked.reduce((total,stage)=>total+stage.xp,0);

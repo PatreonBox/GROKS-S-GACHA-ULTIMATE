@@ -55,7 +55,8 @@ function rescaleLegacyWallet(wallet){
 }
 
 export function needsCoinNormalization(wallet){
- return (wallet.coinEconomyVersion||0)<coinEconomyVersion||Object.hasOwn(wallet,'coinTapRemainder')||Object.hasOwn(wallet,'cardSaleUnits');
+ return (wallet.coinEconomyVersion||0)<coinEconomyVersion||Object.hasOwn(wallet,'coinTapRemainder')||
+  Object.hasOwn(wallet,'mineTapSixths')||Object.hasOwn(wallet,'cardSaleUnits');
 }
 
 export function normalizeCoinWallet(wallet){
@@ -64,6 +65,11 @@ export function normalizeCoinWallet(wallet){
  if(Object.hasOwn(wallet,'coinTapRemainder')){
   changeCoins(wallet,(wallet.coinTapRemainder||0)/coinDivisor);
   delete wallet.coinTapRemainder;
+ }
+ if(Object.hasOwn(wallet,'mineTapSixths')){
+  // Taps now settle in whole tenths. Credit any final partial tenth once.
+  if(wallet.mineTapSixths>0)changeCoins(wallet,1/coinDivisor);
+  delete wallet.mineTapSixths;
  }
  if(Object.hasOwn(wallet,'cardSaleUnits')){
   if(wallet.cardSaleUnits>0)changeCoins(wallet,coinsFromSalePoints(wallet.cardSaleUnits));

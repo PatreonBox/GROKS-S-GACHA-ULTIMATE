@@ -8,7 +8,7 @@ import {formatCoins,roundCoins} from './coin-economy.js';
 import {
  mineMachines,mineSkills,mineMilestone,mineLevelCap,mineRateCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
  mineMachineRate,mineMachineLock,mineSkillRequirements,mineSkill,mineMilestoneProgress,mineUnlockProgress,mineTapBonus,mineNextMachine,
- mineEarnings,mineSavingsGoal,quoteMachine
+ mineEarnings,mineSavingsGoal,mineWorkLabel,quoteMachine
 } from './mine-economy.js';
 
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
@@ -35,25 +35,31 @@ function machineCard(machine){
 function nodeArt(skill){
  return '<img src="'+skill.art+'" alt="">';
 }
-function skillNode(skill){
- return '<button type="button" class="mine-node" data-select-skill="'+skill.id+'" style="--node:'+skill.color+';--node-x:'+skill.x+'%;--node-y:'+skill.y+'%">'+
-  '<span class="mine-node-icon">'+nodeArt(skill)+'</span><span class="mine-node-lock" aria-hidden="true">'+ico('lock')+'</span><span class="mine-node-label">'+skill.name+'</span></button>';
+function skillNode(skill,unknown){
+ const color=unknown?'#7b8296':skill.color;
+ return '<button type="button" class="mine-node" data-select-skill="'+skill.id+'" style="--node:'+color+';--node-x:'+skill.x+'%;--node-row:'+skill.row+'"'+
+  (unknown?' data-state="unknown" aria-label="Hidden upgrade"':'')+'><span class="mine-node-icon">'+(unknown?gdText('???'):nodeArt(skill))+'</span>'+
+  (unknown?'':'<span class="mine-node-lock" aria-hidden="true">'+ico('lock')+'</span><span class="mine-node-label">'+skill.name+'</span>')+'</button>';
 }
-function drawBranches(canvas,mine,selection,upgrade){
- const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+function drawBranches(canvas,nodes,mine,selection,upgrade){
+ const width=canvas.clientWidth,height=canvas.clientHeight;
  if(!width||!height)return;
+ const dpr=Math.min(2,devicePixelRatio||1,Math.sqrt(1_600_000/(width*height)));
  const w=Math.round(width*dpr),h=Math.round(height*dpr);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const graph=canvas.getContext('2d');graph.setTransform(dpr,0,0,dpr,0,0);
  graph.clearRect(0,0,width,height);graph.lineJoin=graph.lineCap='round';
- for(const skill of mineSkills){
-  for(const parentId of skill.parents||[]){
-   const parent=mineSkill(parentId),powered=skillOwned(mine,parentId),reached=skillOwned(mine,skill.id);
-   const x=parent.x/100*width,y=parent.y/100*height,endX=skill.x/100*width,endY=skill.y/100*height,midY=y+(endY-y)*.56;
+ const positions=new Map(nodes.map(({skill,button})=>[skill.id,[button.offsetLeft,button.offsetTop]]));
+ for(const {skill,unknown} of nodes){
+  const [endX,endY]=positions.get(skill.id);
+  for(const parentId of skill.parents){
+   if(!positions.has(parentId))continue;
+   const powered=skillOwned(mine,parentId),reached=skillOwned(mine,skill.id);
+   const [x,y]=positions.get(parentId),midY=y+(endY-y)*.56;
    graph.beginPath();graph.moveTo(x,y);graph.bezierCurveTo(x,midY,endX,midY,endX,endY);
    graph.lineWidth=reached?9:6;graph.strokeStyle=reached?skill.color+'54':'#1a1c2b';graph.stroke();
    graph.lineWidth=reached||selection===skill.id?2.5:1.5;
-   graph.strokeStyle=reached?skill.color:powered?skill.color+'a0':selection===skill.id?skill.color+'c2':skill.color+'80';
+   graph.strokeStyle=unknown?'#6f7889':reached?skill.color:powered?skill.color+'a0':selection===skill.id?skill.color+'c2':skill.color+'80';
    graph.stroke();
    if(upgrade&&(parentId===upgrade.id||skill.id===upgrade.id)){
     const alpha=1-upgrade.progress;
@@ -149,19 +155,23 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    const price=cost||quoteMachine(estimated,machine.id).cost;
    setPrice(button,label,buying||!affordable,price,label+' '+machine.name+' for '+number(price)+' coins');
   }
-  const skill=mineSkill(selected);
-  const owned=skillOwned(mine,skill.id),missing=owned?[]:mineSkillRequirements(mine,skill.id);
-  if(!owned&&coins<skill.price)missing.push('Need '+formatCoins(skill.price-coins)+' more coins');
-  const locked=missing.length>0,key=owned?'owned':missing.join('|');
-  if(view.requirement.dataset.key!==key){
-   view.requirement.dataset.key=key;
-   view.requirement.dataset.locked=String(locked);
-   view.requirement.innerHTML=locked?missing.map(label=>'<li>'+ico('lock')+label+'</li>').join(''):
-    '<li>'+(owned?'Permanent boost active':'Ready to unlock')+'</li>';
+  const chosen=view.nodes.find(({skill})=>skill.id===selected);
+  if(chosen&&!chosen.unknown){
+   const {skill}=chosen;
+   const owned=skillOwned(mine,skill.id),missing=owned?[]:mineSkillRequirements(mine,skill.id);
+   if(!owned&&coins<skill.price)missing.push('Need '+formatCoins(skill.price-coins)+' more coins');
+   const locked=missing.length>0,key=owned?'owned':missing.join('|');
+   if(view.requirement.dataset.key!==key){
+    view.requirement.dataset.key=key;
+    view.requirement.dataset.locked=String(locked);
+    view.requirement.innerHTML=locked?missing.map(label=>'<li>'+ico('lock')+label+'</li>').join(''):
+     '<li>'+(owned?'Permanent boost active':'Ready to unlock')+'</li>';
+   }
+   setPrice(view.skillBuy,owned?'Unlocked':locked?'Locked':'Unlock',owned||locked||buying,owned?0:skill.price,
+    owned?skill.name+' unlocked':locked?skill.name+' locked':'Unlock '+skill.name+' for '+number(skill.price)+' coins');
   }
-  setPrice(view.skillBuy,owned?'Unlocked':locked?'Locked':'Unlock',owned||locked||buying,owned?0:skill.price,
-   owned?skill.name+' unlocked':locked?skill.name+' locked':'Unlock '+skill.name+' for '+number(skill.price)+' coins');
-  for(const {skill:node,button} of view.nodes){
+  for(const {skill:node,button,unknown} of view.nodes){
+   if(unknown)continue;
    const status=skillOwned(mine,node.id)?'owned':coins<node.price||mineSkillRequirements(mine,node.id).length?'locked':'available';
    if(status===button.dataset.state)continue;
    button.dataset.state=status;
@@ -170,22 +180,39 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  }
  function paintTree(){
   if(!active())return;
-  const mine=wallet?.mine,chosen=mineSkill(selected);
-  const mark=chosen.id+'|'+mineMachines.map(machine=>machineOwned(mine,machine.id)).join(',')+'|'+mineSkills.map(skill=>+skillOwned(mine,skill.id)).join('');
-  if(treeMark===mark)return;
-  treeMark=mark;
-  view.skillBuy.dataset.buySkill=chosen.id;
-  view.inspector.style.setProperty('--node',chosen.color);
-  if(view.skillArt.dataset.skill!==chosen.id){
-   view.skillArt.dataset.skill=chosen.id;
-   view.skillArt.innerHTML=nodeArt(chosen);
+  const mine=wallet?.mine,owned=mineSkills.filter(skill=>skillOwned(mine,skill.id));
+  const mark=owned.map(skill=>skill.id).join('|'),changed=treeMark!==mark;
+  if(changed){
+   treeMark=mark;
+   const revealed=new Set(mineSkills.filter(skill=>skillOwned(mine,skill.id)||skill.parents.every(id=>skillOwned(mine,id))).map(skill=>skill.id));
+   const visible=mineSkills.filter(skill=>revealed.has(skill.id)||skill.parents.some(id=>revealed.has(id)));
+   const focused=view.map.contains(document.activeElement)&&document.activeElement.dataset.selectSkill;
+   view.nodeLayer.innerHTML=visible.map(skill=>skillNode(skill,!revealed.has(skill.id))).join('');
+   view.nodes=visible.map((skill,i)=>({skill,button:view.nodeLayer.children[i],unknown:!revealed.has(skill.id)}));
+   view.map.style.setProperty('--mine-last-row',visible.at(-1).row);
+   if(focused)view.nodes.find(({skill})=>skill.id===focused)?.button.focus({preventScroll:true});
   }
-  text(view.skillName,chosen.name);
-  text(view.skillEffect,chosen.description);
-  const unlocked=view.nodes.filter(({skill})=>skillOwned(mine,skill.id)).length;
-  for(const {skill,button} of view.nodes)button.setAttribute('aria-pressed',String(skill===chosen));
-  text(view.progress,unlocked+' / '+mineSkills.length+' unlocked');
-  if(!branchFrame)drawBranches(view.branches,mine,selected);
+  const chosen=view.nodes.find(({skill})=>skill.id===selected)||view.nodes[0];
+  const {skill,unknown}=chosen;
+  selected=skill.id;
+  text(view.workTime,mineWorkLabel(mine?.workMs||0)+' machine time');
+  text(view.progress,owned.length+' / '+mineSkills.length+' unlocked');
+  const inspectorKey=unknown?'unknown':selected;
+  if(view.skillArt.dataset.skill!==inspectorKey){
+   view.skillArt.dataset.skill=inspectorKey;
+   view.skillBuy.dataset.buySkill=unknown?'':selected;
+   view.skillBuy.hidden=view.requirement.hidden=unknown;
+   view.inspector.toggleAttribute('data-unknown',unknown);
+   view.inspector.style.setProperty('--node',unknown?'#aab1c4':skill.color);
+   view.skillArt.innerHTML=unknown?gdText('?'):nodeArt(skill);
+   setGdText(view.skillName,unknown?'???':skill.name);
+   text(view.skillEffect,unknown?'Unlock the connected upgrades to reveal this skill.':skill.description);
+  }
+  if(changed||view.selected!==selected){
+   view.selected=selected;
+   for(const {skill,button} of view.nodes)button.setAttribute('aria-pressed',String(skill.id===selected));
+   if(!branchFrame)drawBranches(view.branches,view.nodes,mine,selected);
+  }
  }
  function animateUnlock(id){
   if(!active()||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -200,7 +227,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   const frame=now=>{
    if(!active()){branchFrame=0;return}
    const progress=Math.min(1,(now-start)/710);
-   drawBranches(view.branches,wallet?.mine,selected,{id,progress});
+   drawBranches(view.branches,view.nodes,wallet?.mine,selected,{id,progress});
    branchFrame=progress<1?requestAnimationFrame(frame):0;
   };
   branchFrame=requestAnimationFrame(frame);
@@ -402,7 +429,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  }
  function show(body,next){
   root=body;
-  treeMark='';
+  treeMark=null;
   sound.prepareGame('gdUpgrade');
   sound.prepareGame('coinCollect');
   root.innerHTML='<div class="mine-dashboard"><section class="mine-panel mine-foundry" aria-labelledby="coinMineTitle"><div class="mine-copy">'+
@@ -429,12 +456,12 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<section class="mine-machinery"><div class="mine-section-head"><div><h2>'+gdText('Machines')+'</h2><p>Boost output every '+mineMilestone+' machines of a kind.</p></div>'+
    '<div class="mine-quantity" role="group" aria-label="Machine purchase quantity">'+modes.map(value=>'<button type="button" data-mine-mode="'+value+'" aria-pressed="'+(value===mode)+'">'+gdText(modeTitle(value))+'</button>').join('')+'</div></div>'+
    '<div class="mine-machine-grid">'+mineMachines.map(machineCard).join('')+'</div></section>'+
-   '<section class="mine-tree" tabindex="-1"><div class="mine-section-head"><div><h2>'+gdText('Mine skill tree')+'</h2><p><span class="mine-pan-hint">Swipe across the branches. </span>Choose a node to see its boost and requirements.</p></div>'+
-   '<div class="mine-tree-stats"><strong data-mine-skills></strong><span>'+stat(mineRateCap)+'/s production cap</span></div></div>'+
-   '<div class="mine-tree-layout"><div class="mine-map-scroll"><div class="mine-map" role="group" aria-label="Mine skill branches"><canvas aria-hidden="true"></canvas>'+
-   mineSkills.map(skillNode).join('')+'</div></div><div class="mine-inspector"><span class="mine-inspector-art"></span>'+
+   '<section class="mine-tree" tabindex="-1"><div class="mine-section-head"><div><h2>'+gdText('Mine skill tree')+'</h2><p>Choose a skill to see its requirements. Each unlock reveals more of the tree.</p></div>'+
+   '<div class="mine-tree-stats"><strong data-mine-skills></strong><span data-mine-work></span><span>'+stat(mineRateCap)+'/s production cap</span></div></div>'+
+   '<div class="mine-tree-layout"><div class="mine-map" role="group" aria-label="Mine skill branches"><canvas aria-hidden="true"></canvas>'+
+   '<div class="mine-nodes"></div></div><div class="mine-inspector"><span class="mine-inspector-art"></span>'+
    '<h3></h3><b data-skill-effect></b><ul class="mine-requirements" data-requirement></ul><button class="primary sheet-control gd-sprite-button" type="button" data-buy-skill disabled></button></div></div></section>'+
-   '<p class="mine-credit"><a href="https://www.gnome.org/">GNOME Project</a> Adwaita cursor, converted to PNG · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></p></div>';
+   '</div>';
   const by=selector=>body.querySelector(selector);
   view={
    rate:by('[data-rate]'),balance:by('#mineBalance'),income:by('[data-mine-income]'),gain:by('[data-mine-gain]'),tap:by('[data-tap]'),
@@ -448,26 +475,20 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
     const element=by('[data-machine="'+machine.id+'"]'),item=selector=>element.querySelector(selector);
     return {machine,element,button:item('button'),owned:item('[data-owned]'),output:item('[data-output]'),milestone:item('[data-milestone]'),progress:item('progress')};
    }),
-   branches:by('.mine-map canvas'),inspector:by('.mine-inspector'),skillArt:by('.mine-inspector .mine-inspector-art'),skillName:by('.mine-inspector h3'),
-   progress:by('[data-mine-skills]'),
+   map:by('.mine-map'),nodeLayer:by('.mine-nodes'),branches:by('.mine-map canvas'),
+   inspector:by('.mine-inspector'),skillArt:by('.mine-inspector .mine-inspector-art'),skillName:by('.mine-inspector h3'),
+   progress:by('[data-mine-skills]'),workTime:by('[data-mine-work]'),
    skillBuy:by('[data-buy-skill]'),skillEffect:by('[data-skill-effect]'),requirement:by('[data-requirement]'),
-   nodes:mineSkills.map(skill=>({skill,button:by('[data-select-skill="'+skill.id+'"]')}))
+   nodes:[]
   };
   const scene=view.scene,token=view.token;
   import('/coin-mine-world.js').then(({coinMineStudio})=>{
    if(view?.scene===scene&&scene.isConnected)studio=coinMineStudio(scene.querySelector('.mine-model'),token);
   }).catch(()=>{});
-  const scrollport=by('.mine-map-scroll');
-  let mapWidth=0;
   resize=new ResizeObserver(()=>{
-   if(!active())return;
-   drawBranches(view.branches,wallet?.mine,selected);
-   if(mapWidth===scrollport.clientWidth)return;
-   mapWidth=scrollport.clientWidth;
-   if(scrollport.scrollWidth>mapWidth)scrollport.scrollLeft=scrollport.scrollWidth*mineSkill(selected).x/100-mapWidth/2;
+   if(active())drawBranches(view.branches,view.nodes,wallet?.mine,selected);
   });
-  resize.observe(scrollport);
-  resize.observe(view.branches.parentElement);
+  resize.observe(view.map);
   view.goalInput.value=goal;
   view.goalInput.oninput=saveGoal;
   const aim=view.hit.querySelector('.mine-aim');

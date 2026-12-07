@@ -218,7 +218,7 @@ const rules={
  }},
  'mine.machine':{run:({w,args,now})=>{
   const result=buyMineMachine(w,args.id,args.mode,now);
-  awardPlayerXp(w,result.count*[2,4,7,12,20][mineMachines.findIndex(m=>m.id===args.id)]);
+  awardPlayerXp(w,result.count*mineMachines.find(machine=>machine.id===args.id).xp);
   return result;
  }},
  'mine.skill':{run:({w,args,now})=>{

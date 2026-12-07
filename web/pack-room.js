@@ -1034,7 +1034,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    const slot=slots[i],item=items[i];
    if(!current()||waiting||!slot?.hasAttribute('data-landed')||slot.hasAttribute('data-flipped'))return;
    const cinematic=automaticRevealTier(item);
-   if(cinematic)waiting=true;
+   waiting=true;
    const back=slot.querySelector('.pack-card-back');back.disabled=true;back.setAttribute('aria-hidden','true');
    const face=slot.querySelector('.pack-card-front template');face.replaceWith(face.content);
    slot.dataset.flipped='';sound.play('inspect');
@@ -1044,18 +1044,21 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     if(cinematic){
      await openRare(item,{source:slot,skipAll:()=>progress(true)})?.done;
      if(!current())return;
-     packRareSeen.add(item.drawIndex);waiting=false;
+     packRareSeen.add(item.drawIndex);
     }else{
      const bounds=slot.getBoundingClientRect();
      const pan=Math.max(-.55,Math.min(.55,(bounds.left+bounds.width/2-reveal.getBoundingClientRect().left-reveal.clientWidth/2)/Math.max(160,reveal.clientWidth*.65)));
      landPull(item,i,pan);
     }
     packFlipped.add(item.drawIndex);
+    waiting=false;
     slot.querySelector('.pack-card-front').inert=false;
     slot.querySelector('.level-card').dataset.foilRevealed='';
     onFlipped(item);
     const next=slots.find(card=>card.hasAttribute('data-landed')&&!card.hasAttribute('data-flipped'));
-    if(next||batch)(next?.querySelector('.pack-card-back')||slot.querySelector('.level-card')).focus({preventScroll:true});
+    const nextControl=next?.querySelector('.pack-card-back')||reveal.querySelector('[data-next]')||
+     (batch&&(reveal.querySelector('[data-pack-page="1"]:enabled')||reveal.querySelector('.pack-used-list button:not([data-complete])')));
+    nextControl?.focus({preventScroll:true});
    }
    if(rotation)rotation.finished.then(revealFace,()=>{});else void revealFace();
   }
@@ -1115,16 +1118,16 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   batch={filter:-1,page:0,groups:Array.from({length:active.quantity},()=>[])};
   const selection=batch;
   const shells=batch.groups.map((_,i)=>'<button type="button" data-pack-filter="'+i+'" aria-label="Opened pack '+(i+1)+'" aria-pressed="false">'+
-   '<img src="'+coinPackPoster(pack.id)+'" style="--opened-top:'+(pack.id==='godly'?'18%':'8%')+'" loading="lazy" alt=""><span><b>'+number(i+1)+'</b><small data-pack-progress="'+i+'"></small></span></button>').join('');
+   '<img src="'+coinPackPoster(pack.id)+'" style="--opened-top:'+(pack.id==='godly'?'18%':'8%')+'" loading="lazy" alt=""><span><b>Pack '+number(i+1)+'</b><small data-pack-progress="'+i+'"></small></span></button>').join('');
   reveal.innerHTML='<div class="opening-theater pack-batch" data-pack-phase="batch">'+packAmbience+openingTools()+
    '<div class="opening-title"><h2 id="revealTitle">'+gdText(pack.name+' Packs')+'</h2><p class="run-info">'+gdText(active.quantity+' packs opened · '+active.rows.length+' cards')+'</p></div>'+
    '<div class="pack-batch-layout"><aside class="pack-used" aria-label="Opened packs"><h3>'+gdText('Opened packs')+'</h3>'+
-   '<button type="button" class="outline" data-pack-filter="-1" aria-label="All opened packs" aria-pressed="true">'+gdText('All')+'</button>'+
+   '<button type="button" class="outline" data-pack-filter="-1" aria-label="All opened packs" aria-pressed="true">'+gdText('All cards')+'</button>'+
    '<div class="pack-used-list">'+shells+'</div></aside>'+
    '<section class="pack-batch-deck" aria-label="Cards from opened packs"><div class="pack-batch-caption">'+
-   '<p class="pack-hand-hint" role="status">'+gdText('Drawing cards…')+'</p><div class="paging">'+
-   '<button type="button" class="outline" data-pack-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-pack-page-number></span>'+
-   '<button type="button" class="outline" data-pack-page="1" aria-label="Next page">'+ico('right')+'</button></div></div>'+
+   '<p class="pack-hand-hint" role="status">'+gdText('Drawing cards…')+'</p><div class="paging" role="group" aria-label="Pack card pages">'+
+   '<button type="button" class="outline" data-pack-page="-1" aria-label="Previous page" disabled>'+ico('left')+'</button><span data-pack-page-number aria-live="polite"></span>'+
+   '<button type="button" class="outline" data-pack-page="1" aria-label="Next page" disabled>'+ico('right')+'</button></div></div>'+
    '<div class="pack-batch-cards"></div><div class="reveal-actions"></div></section></div></div>';
   reveal.scrollTop=0;
   await preparePullOdds(active);
@@ -1140,12 +1143,14 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function paintBatch(){
   const hint=reveal.querySelector('.pack-batch .pack-hand-hint');
-  hint.innerHTML=gdText(packFlipped.size===run.rows.length?'All cards revealed':packFlipped.size+' / '+run.rows.length+' revealed');
+  hint.innerHTML=gdText(packFlipped.size===run.rows.length?'All cards revealed':'Flip a card · '+packFlipped.size+' / '+run.rows.length+' revealed');
   batch.groups.forEach((items,i)=>{
    const complete=items.reduce((count,item)=>count+Number(packFlipped.has(item.drawIndex)),0);
    const label=reveal.querySelector('[data-pack-progress="'+i+'"]');
-   label.textContent=complete+'/'+items.length;
-   label.parentElement.parentElement.toggleAttribute('data-complete',complete===items.length);
+   label.textContent=complete+' / '+items.length;
+   const filter=label.closest('button');
+   filter.toggleAttribute('data-complete',complete===items.length);
+   filter.setAttribute('aria-label','Opened pack '+(i+1)+', '+complete+' of '+items.length+' cards revealed');
   });
   updateRevealActions(packFlipped.size===run.rows.length);
  }
@@ -1157,7 +1162,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const items=pool.slice(first,first+batchPageSize),region=reveal.querySelector('.pack-batch-cards');
   region.innerHTML=packCards(items.map(printedItem),{flipped:packFlipped});
   mountOpeningHand(items,region,paintBatch);paintBatch();
-  reveal.querySelector('[data-pack-page-number]').textContent=(page+1)+' / '+pages;
+  reveal.querySelector('[data-pack-page-number]').textContent='Page '+(page+1)+' / '+pages;
   reveal.querySelector('[data-pack-page="-1"]').disabled=page===0;
   reveal.querySelector('[data-pack-page="1"]').disabled=page+1>=pages;
   for(const button of reveal.querySelectorAll('[data-pack-filter]'))button.setAttribute('aria-pressed',String(Number(button.dataset.packFilter)===filter));

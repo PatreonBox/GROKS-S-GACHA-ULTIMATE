@@ -33,7 +33,7 @@ import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
-import {creditMineTaps,mineAwayLimit,mineEarnings,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineNextMachine,minePerTapProductionCap,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
+import {creditMineTaps,mineAwayLimit,mineCheckpointMs,mineEarnings,mineMachines,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineNextMachine,minePerTapProductionCap,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
 import {reserveAwayMine} from '../web/afk-mine.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
@@ -683,9 +683,9 @@ test('server-clock mine earnings and idempotent credits',async()=>{
  const id=crypto.randomUUID();
  for(const response of await Promise.all([f.command(session,'mine.tap',{count:18},id),f.command(session,'mine.tap',{count:18},id)])){
   assert.equal(response.status,200);
-  assert.equal((await response.json()).result.gain,1.5);
+  assert.equal((await response.json()).result.gain,18);
  }
- assert.equal((await f.wallet(session)).coins,151.5);
+ assert.equal((await f.wallet(session)).coins,168);
  for(const count of [0,25,1.5])assert.equal((await f.command(session,'mine.tap',{count})).status,400);
  const tapped=await f.command(session,'mine.tap',{count:14}).then(response=>response.json());
  assert.equal(tapped.result.accepted,14);
@@ -747,9 +747,9 @@ test('AFK storage distinguishes real absence from open-tab time and caps unclaim
  ]);
  assert.equal(reserveAwayMine(wallet,start+3600000,null).reserved,0);
  const end=start+3600000+2*mineAwayLimit;
- assert.equal(reserveAwayMine(wallet,end,null).reserved,18000-30);
+ assert.equal(reserveAwayMine(wallet,end,null).reserved,72000-30);
  assert.equal(reserveAwayMine(wallet,end+60000,null).reserved,0);
- assert.equal(wallet.mine.afk.pending.coins,18000);
+ assert.equal(wallet.mine.afk.pending.coins,72000);
  assert.equal(wallet.mine.afk.pending.awayMs,30000+2*mineAwayLimit+60000);
  assert.equal(wallet.coins,150+3570);
 });
@@ -780,20 +780,21 @@ test('wallet storage rejects invalid coin, gem, key, Mana and Star balances',()=
  }
 });
 
-test('mine purchases charge the rounded coin prices without changing earning rates',async t=>{
+test('mine purchases cost five times the old quotes and machines pay four times the base rate',async t=>{
  const now=Date.now();
  t.mock.timers.enable({apis:['Date'],now});
  const f=fixture(),player=await f.open();
  f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.coins=94.7;});
  const buy=(action,args)=>f.command(player,action,args).then(response=>response.json());
  const machine=await buy('mine.machine',{id:'cursor',mode:1});
- assert.deepEqual(machine.result,{count:1,cost:4});
- assert.equal(machine.wallet.coins,90.7);
- assert.equal(mineWalletRate(machine.wallet),.05);
+ assert.deepEqual(machine.result,{count:1,cost:20});
+ assert.equal(machine.wallet.coins,74.7);
+ assert.equal(mineWalletRate(machine.wallet),.2);
  const skill=await buy('mine.skill',{id:'pick'});
- assert.equal(skill.wallet.coins,83.7);
- assert.deepEqual(quoteMachine({coins:70},'cursor',10),{count:10,cost:68,affordable:true});
- assert.deepEqual(quoteMachine({coins:70,mine:machine.wallet.mine},'cursor','max'),{count:9,cost:64,affordable:true});
+ assert.equal(skill.wallet.coins,14.7);
+ assert.deepEqual(quoteMachine({coins:350},'cursor',10),{count:10,cost:340,affordable:true});
+ assert.deepEqual(quoteMachine({coins:350,mine:machine.wallet.mine},'cursor','max'),{count:9,cost:320,affordable:true});
+ assert.deepEqual(mineMachines.map(({rate})=>rate),[.2,2.4,8.8,26,110,580,30000]);
 });
 
 test('Mana Orb cubes require Level 8 and charge once across concurrent equips',async()=>{
@@ -1110,39 +1111,40 @@ test('legacy coin balances, building costs and current battle payouts rebase onc
 
 test('fractional coin mining pays tenths without losing repeated short collections',()=>{
  const now=10_000,wallet={coins:0,mine:{collectedAt:now,machines:{cursor:1},remainder:0}};
- assert.equal(mineWalletRate(wallet),.05);
+ assert.equal(mineWalletRate(wallet),.2);
  assert.deepEqual(settleMine(wallet,now+501),{coins:0,elapsed:501,remainder:250.5});
- assert.equal(settleMine(wallet,now+1000).coins,0);
- for(let second=2;second<10;second++)assert.equal(settleMine(wallet,now+second*1000).coins,second%2===0?.1:0);
- assert.equal(wallet.coins,.4);
- assert.equal(mineEarnings(wallet,now+10_000).coins,.1);
- assert.deepEqual(settleMine(wallet,now+10_000),{coins:.1,elapsed:1000,remainder:0});
- assert.equal(wallet.coins,.5);
+ assert.equal(settleMine(wallet,now+1000).coins,.1);
+ for(let second=2;second<10;second++)assert.equal(settleMine(wallet,now+second*1000).coins,.2);
+ assert.equal(wallet.coins,1.7);
+ assert.equal(mineEarnings(wallet,now+10_000).coins,.2);
+ assert.deepEqual(settleMine(wallet,now+10_000),{coins:.2,elapsed:1000,remainder:248.5});
+ assert.equal(wallet.coins,1.9);
  const single={coins:0},batch={coins:0};
  for(let i=0;i<24;i++)creditMineTaps(single,1);
  creditMineTaps(batch,24);
- assert.equal(single.coins,2);
+ assert.equal(single.coins,24);
  assert.deepEqual(single,batch);
 });
 
 test('previously accumulated coin tap credit is carried into the balance once',async()=>{
  const f=fixture(),session=await f.open();
- f.store(session.id,wallet=>{wallet.coins=150;wallet.coinTapRemainder=7;});
+ f.store(session.id,wallet=>{wallet.coins=150;wallet.coinTapRemainder=7;wallet.mineTapSixths=5;});
  for(const wallet of await Promise.all([f.wallet(session),f.wallet(session)])){
-  assert.equal(wallet.coins,150.7);
+  assert.equal(wallet.coins,150.8);
   assert.equal(wallet.coinTapRemainder,undefined);
+  assert.equal(wallet.mineTapSixths,undefined);
  }
  const saved=JSON.parse(f.sqlite.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(session.id).wallet);
- assert.equal(saved.coins,150.7);
+ assert.equal(saved.coins,150.8);
  assert.equal(saved.coinTapRemainder,undefined);
 });
 
 test('mine milestones double at 20 and the extra branches have prerequisites',()=>{
  const mine={machines:{mint:19},skills:{}};
- assert.equal(mineMachineRate(mine,'mint'),19*6.5);
+ assert.equal(mineMachineRate(mine,'mint'),19*26);
  mine.machines.mint=20;
- assert.equal(mineMachineRate(mine,'mint'),20*6.5*2);
- assert.equal(mineSkills.length,28);
+ assert.equal(mineMachineRate(mine,'mint'),20*26*2);
+ assert.equal(mineSkills.length,33);
  assert.deepEqual(mineSkillRequirements({machines:{mint:8}},'receipts'),['Unlock Mint Network','Own 12 Shopkeepers']);
  assert.deepEqual(mineSkillRequirements({machines:{mint:12},skills:{network:true}},'receipts'),[]);
 });
@@ -1151,37 +1153,38 @@ test('Mine crew and tap skills scale active mining while retaining fractional cr
  const mine={machines:{cursor:3},skills:{}};
  assert.equal(mineTapBonus(mine),0);
  mine.machines.cursor=4;
- assert.ok(Math.abs(mineTapPower(mine)-1/6)<Number.EPSILON);
+ assert.equal(mineTapPower(mine),1.1);
  mine.machines.cursor=8;
- assert.equal(mineTapPower(mine),.25);
+ assert.equal(mineTapPower(mine),1.2);
  mine.machines.foundry=1;
  Object.assign(mine.skills,{hammer:true,diamond:true,titan:true,pulsedriver:true});
- const bonus=mineTapBonus(mine)-1/6;
+ const flat=.2+3+21+95+460;
+ const bonus=mineTapBonus(mine)-flat;
  const expected=mineWalletRate({mine})*.0125;
- assert.ok(bonus<=expected&&bonus>expected-1/12);
- const batch={coins:0,mine,mineTapSixths:5},single={...batch};
+ assert.ok(bonus<=expected&&bonus>expected-.1);
+ const batch={coins:0,mine},single={...batch};
  creditMineTaps(batch,24);
  for(let i=0;i<24;i++)creditMineTaps(single,1);
  assert.deepEqual(batch,single);
  mine.machines.foundry=200;
- assert.ok(Math.abs(mineTapBonus(mine)-1/6-minePerTapProductionCap)<.000001);
+ assert.ok(Math.abs(mineTapBonus(mine)-flat-minePerTapProductionCap)<.000001);
 });
 
 test('Mine progression shows actual prerequisites, milestone increases and market prices',()=>{
- const mine={machines:{cursor:8,press:5},skills:{}},wallet={coins:700,mine};
+ const mine={machines:{cursor:12,press:5},skills:{}},wallet={coins:1000,mine};
  const locked=mineUnlockProgress(mine);
- assert.deepEqual([locked.machine.id,locked.required.id,locked.owned,locked.need,locked.ready],['spider','press',5,6,false]);
- mine.machines.press=6;
+ assert.deepEqual([locked.machine.id,locked.required.id,locked.owned,locked.need,locked.ready],['spider','press',5,10,false]);
+ mine.machines.press=10;
  const next=mineUnlockProgress(mine);
  assert.equal(next.cost,quoteMachine(wallet,'spider').cost);
  assert.equal(next.ready,true);
- assert.equal(mineMachineLock(mine,'mint'),'Own 6 Spider Grabs');
- mine.machines.spider=6;
+ assert.equal(mineMachineLock(mine,'mint'),'Own 10 Spider Grabs');
+ mine.machines.spider=10;
  assert.equal(mineUnlockProgress(mine).machine.id,'mint');
- mine.machines.mint=6;
+ mine.machines.mint=10;
  assert.equal(mineUnlockProgress(mine).machine.id,'scratch');
- assert.ok(Math.abs(mineMachineRate(mine,'spider')-13.2)<1e-10);
- assert.equal(mineMachineLock(mine,'reactor'),'Own 6 Scratch units');
+ assert.equal(mineMachineRate(mine,'spider'),88);
+ assert.equal(mineMachineLock(mine,'reactor'),'Own 12 Scratch units');
  assert.equal(mineMachineLock({machines:{reactor:2}},'reactor'),'');
  assert.deepEqual(mineMilestoneProgress(15),{count:15,target:20,ratio:.75,bonus:2});
  assert.deepEqual(mineMilestoneProgress(72),{count:72,target:80,ratio:.9,bonus:1.25});
@@ -1190,27 +1193,39 @@ test('Mine progression shows actual prerequisites, milestone increases and marke
 
 test('Late mine pricing and milestones remain reachable and carry forward uncollected earnings once',()=>{
  const now=10_000,wallet={coins:0,mine:{collectedAt:now,machines:{foundry:79},skills:{}}};
- assert.equal(mineMachineRate(wallet.mine,'foundry'),4_740_000);
+ assert.equal(mineMachineRate(wallet.mine,'foundry'),18_960_000);
  wallet.mine.machines.foundry=80;
- assert.equal(mineMachineRate(wallet.mine,'foundry'),6_000_000);
+ assert.equal(mineMachineRate(wallet.mine,'foundry'),24_000_000);
  const first=now+mineAwayLimit+3_600_000;
  assert.equal(settleMine(wallet,first).coins,9_600_000*mineAwayLimit/1000);
- assert.equal(settleMine(wallet,first+mineAwayLimit+1).coins,6_000_000*mineAwayLimit/1000);
+ assert.equal(settleMine(wallet,first+mineAwayLimit+1).coins,24_000_000*mineAwayLimit/1000);
  const cost=owned=>quoteMachine({coins:0,mine:{machines:{foundry:owned}}},'foundry').cost;
  const growth=owned=>cost(owned)/cost(owned-1);
  assert.ok(growth(75)>growth(76)&&growth(76)>growth(85)&&growth(85)>growth(95));
- assert.ok(cost(199)>cost(159)&&cost(199)<mineRateCap*mineAwayLimit/1000);
+ assert.ok(cost(199)>cost(159)&&cost(199)<mineRateCap*24*3600);
+});
+
+test('advanced mine skills require online production even when the player has enough coins',()=>{
+ const now=1_800_000_000_000,final=mineSkills.at(-1);
+ const wallet={coins:final.price,mine:{collectedAt:now,productionVersion:3,workMs:final.workMs-mineCheckpointMs,
+  machines:{foundry:60},skills:{archive:true}}};
+ assert.deepEqual(mineSkillRequirements(wallet.mine,final.id),['Machine time online: 2h 59m / 3h']);
+ reserveAwayMine(wallet,now+3_600_000,null);
+ assert.equal(wallet.mine.workMs,final.workMs-mineCheckpointMs);
+ settleMine(wallet,now+3_600_000+mineCheckpointMs);
+ assert.equal(wallet.mine.workMs,final.workMs);
+ assert.deepEqual(mineSkillRequirements(wallet.mine,final.id),[]);
 });
 
 test('Mine savings goals use remaining balance and passive rate, with the next machine respecting prerequisites',()=>{
  const wallet={coins:10.6,mine:{machines:{cursor:1},skills:{}}};
- assert.deepEqual(mineSavingsGoal(wallet,11),{remaining:.4,seconds:8});
+ assert.deepEqual(mineSavingsGoal(wallet,11),{remaining:.4,seconds:2});
  assert.deepEqual(mineSavingsGoal(wallet,11,11),{remaining:0,seconds:0});
  assert.deepEqual(mineSavingsGoal({coins:10},11),{remaining:1,seconds:null});
  assert.equal(mineSavingsGoal(wallet,0),null);
  assert.equal(mineSavingsGoal(wallet,Number.MAX_SAFE_INTEGER+1),null);
  assert.equal(mineNextMachine(wallet.mine).id,'cursor');
- wallet.mine.machines.cursor=8;
+ wallet.mine.machines.cursor=12;
  assert.equal(mineNextMachine(wallet.mine).id,'press');
 });
 
@@ -3595,7 +3610,7 @@ test('Achievement rewards backfill once across concurrent reads and reject clien
   assert.equal(wallet.achievementRewardXp,65);
   assert.deepEqual(wallet.achievementBonusBp,{mine:25});
   const mine={machines:{cursor:60},skills:{}};
-  assert.equal(mineWalletRate({...wallet,mine}),24.05);
+  assert.equal(mineWalletRate({...wallet,mine}),96.2);
  }
  const stored=f.sqlite.prepare('SELECT ranking_xp FROM game_profiles WHERE player_id=?').get(player.id);
  assert.equal(stored.ranking_xp,65);
@@ -3899,11 +3914,13 @@ test('A retreat keeps earned bounties and counts actual HP damage across shields
  assert.equal(battleDamageTotals(old).damageLowerBound,true);
 });
 
-test('Five-stage Holo and training badges preserve paid stages and grant each new milestone once',()=>{
+test('Extended badges preserve paid stages and grant each new milestone once',()=>{
  const wallet=newWallet(),now=Date.now();
- for(const [id,stat,goals] of [['holo-binder','holos',[1,20,50,250,500]],['training-100','training',[50,200,500,1500,5000]]]){
+ for(const [id,stat,goals] of [['holo-binder','holos',[1,20,50,250,500]],['training-100','training',[50,200,500,1500,5000,8500,12500]],
+  ['mine-100','mine',[3,10,25,50,75]]]){
   const stages=achievements.find(item=>item.id===id).stages;
   assert.deepEqual(stages.map(stage=>stage.goal),goals);
+  assert.equal(stages[2].id,id);
   wallet.achievements??={};wallet.achievementRewards??={};wallet.achievementProgress??={};
   for(const stage of stages.slice(0,3)){wallet.achievements[stage.id]=42;wallet.achievementRewards[stage.id]=42;}
   wallet.achievementProgress[stat]=goals[4]-1;
