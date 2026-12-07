@@ -1,4 +1,5 @@
 export const mineIcon=name=>'/interface-art/mine/gd/'+name+'.webp';
+export const scratchArt='/assets/mine/shopkeeper.webp';
 
 const coin='/assets/packs/coin.png',tap='#ffdb82',auto='#87eff7',forge='#ceaeff';
 const trackColors=[tap,auto,forge];
@@ -46,7 +47,7 @@ const layers=[
  ],
  [
   hit('spark','prismtap','Prism Strike','titan',45_000_000,['reactor',16],{tap:160},'+160 coins per tap'),
-  run('scratch','cycle','Scratch Cycle','overdrive',100_000_000,['scratch',20],{doubles:['scratch','mint'],workMs:minutes(30)},'2× Scratch and Shopkeeper output'),
+  run(scratchArt,'cycle','Scratch Cycle','overdrive',100_000_000,['scratch',20],{doubles:['scratch','mint'],workMs:minutes(30)},'2× Scratch and Shopkeeper output'),
   make('tools','prismdies','Prism Dies','resonance',180_000_000,['foundry',2],{doubles:['press','spider','mint']},'2× Saw Press, Spider Grab and Shopkeeper output')
  ],
  [
@@ -65,10 +66,46 @@ const layers=[
   make('/assets/faces/demon-extreme.webp','parallel','Parallel Foundry','embercrew',100_000_000_000,['foundry',38],
    {doubles:['foundry'],workMs:minutes(120)},'2× Demon Foundry output')
  ],
- [run('crown','archive','Golden Archive',['precision','moonprint','parallel'],285_000_000_000,['foundry',48],
-  {tap:2400,rate:250,workMs:minutes(150)},'+2,400 coins per tap and +250% machine income')],
- [run('crown','vaultseal','Royal Reserve','archive',1_450_000_000_000,['foundry',60],
-  {tap:5000,rate:225,workMs:minutes(180)},'+5,000 coins per tap and +225% machine income')]
+ [
+  hit('tools','counterweight','Heavy Tap','precision',68_000_000_000,['foundry',34],
+   {tap:3200,tapRateBp:35},'+3,200 coins and 0.35% of base machine output per tap'),
+  run('crown','archive','Golden Archive',['precision','moonprint','parallel'],285_000_000_000,['foundry',48],
+   {tap:2400,rate:250,workMs:minutes(150)},'+2,400 coins per tap and +250% machine income'),
+  make('gear','mirrorpress','Mirror Press','parallel',98_000_000_000,['press',40],
+   {doubles:['press','reactor'],rate:65,gemCost:5},'2× Saw Press and Crystal Reactor output and +65% machine income')
+ ],
+ [
+  hit('spark','kinetic','Kinetic Strike','counterweight',145_000_000_000,['cursor',60],
+   {tap:6000,tapRateBp:45,gemCost:8},'+6,000 coins and 0.45% of base machine output per tap'),
+  run('crown','vaultseal','Royal Reserve','archive',1_450_000_000_000,['foundry',60],
+   {tap:5000,rate:225,workMs:minutes(180)},'+5,000 coins per tap and +225% machine income'),
+  make(scratchArt,'catalyst','Scratch Catalyst',['mirrorpress','cycle'],210_000_000_000,['scratch',45],
+   {doubles:['scratch','mint'],rate:120},'2× Scratch and Shopkeeper output and +120% machine income')
+ ],
+ [
+  hit('pad','shockwave','Shockwave','kinetic',420_000_000_000,['foundry',44],
+   {tap:9000,tapRateBp:50},'+9,000 coins and 0.5% of base machine output per tap'),
+  run('clock','secondwind','Second Wind','vaultseal',600_000_000_000,['foundry',62],
+   {rate:150,gemCost:10},'+150% machine income'),
+  make('fire','tempered','Tempered Foundry','catalyst',720_000_000_000,['foundry',52],
+   {doubles:['reactor','foundry'],gemCost:12},'2× Crystal Reactor and Demon Foundry output')
+ ],
+ [
+  hit('crystal','seismic','Seismic Tap',['shockwave','secondwind'],1_000_000_000_000,['foundry',54],
+   {tap:15000,tapRateBp:60},'+15,000 coins and 0.6% of base machine output per tap'),
+  run('orbs','feedback','Feedback Loop','secondwind',1_350_000_000_000,['reactor',60],
+   {rate:180},'+180% machine income'),
+  make('silver','royaldies','Royal Dies','tempered',1_800_000_000_000,['foundry',64],
+   {doubles:['foundry','scratch','spider']},'2× Demon Foundry, Scratch and Spider Grab output')
+ ],
+ [
+  hit('spark','goldenstrike','Golden Strike','seismic',2_400_000_000_000,['cursor',72],
+   {tap:25000,tapRateBp:75,gemCost:15},'+25,000 coins and 0.75% of base machine output per tap'),
+  run('crystal','mintengine','Mint Engine',['feedback','royaldies'],3_150_000_000_000,['reactor',75],
+   {rate:200,gemCost:20},'+200% machine income'),
+  make('crown','grandforge','Grand Forge',['royaldies','feedback'],4_000_000_000_000,['foundry',75],
+   {doubles:['foundry'],rate:100},'2× Demon Foundry output and +100% machine income')
+ ]
 ];
 
 export const mineSkills=layers.flatMap((row,i)=>row.map(skill=>({

@@ -62,7 +62,7 @@ function transferMine(wallet,old,now){
  const remainder=Number.isFinite(saved.remainder)?count(saved.remainder*2,1999)/2:0;
  const mine={machines:{},skills:{},collectedAt:Math.min(now,count(saved.collectedAt)||now),remainder};
  for(const {id} of mineMachines)mine.machines[id]=count(machines[id],mineLevelCap);
- for(const {id} of mineSkills)if(skills[id]===true&&!mineSkillLock(mine,id))mine.skills[id]=true;
+ for(const {id,gemCost} of mineSkills)if(!gemCost&&skills[id]===true&&!mineSkillLock(mine,id))mine.skills[id]=true;
  const legacy={mine,coins:savedCoins(old,old.coins)};
  settleMine(legacy,now);
  wallet.coins=Math.max(wallet.coins,legacy.coins);

@@ -40,7 +40,7 @@ import {battleNavigation} from './battle-navigation.js';
 import {featureLevel,features,packLevels} from './level-access.js';
 import {dropAccess,nextRarityUnlockText} from './drop-access.js';
 import {lockAttributes,lockBadge,lockedPage,setLevelLock,unlockIcon} from './level-lock.js';
-import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkillLock,mineSkills,quoteMachine,skillOwned} from './mine-economy.js';
+import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkills,quoteMachine,quoteMineSkill} from './mine-economy.js';
 import {createPvpRoom} from './pvp-room.js';
 import {markGuide,newAreas,seenGuide} from './guide-progress.js';
 import {gameCommand,gameRead} from './game-client.js';
@@ -276,8 +276,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(!wallet)return {};
   const canBuyMachine=mineMachines.some(machine=>!machineOwned(wallet.mine,machine.id)&&
    !mineMachineLock(wallet.mine,machine.id)&&quoteMachine({...wallet,coins:displayedCoins},machine.id).affordable);
-  const canBuySkill=mineSkills.some(skill=>!skillOwned(wallet.mine,skill.id)&&
-   !mineSkillLock(wallet.mine,skill.id)&&displayedCoins>=skill.price);
+  const canBuySkill=mineSkills.some(skill=>quoteMineSkill(wallet,skill.id,displayedCoins).affordable);
   return {
    collection:activity?.latest>(wallet.collectionSeenThrough||0)?'New cards':'',
    merge:activity?.mergeReady?'Merge ready':'',

@@ -33,7 +33,7 @@ import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
-import {creditMineTaps,mineAwayLimit,mineCheckpointMs,mineEarnings,mineMachines,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineNextMachine,minePerTapProductionCap,mineRateCap,mineSavingsGoal,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,settleMine} from '../web/mine-economy.js';
+import {creditMineTaps,mineAwayLimit,mineCheckpointMs,mineEarnings,mineMachines,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineNextMachine,mineSavingsGoal,mineSkill,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,quoteMineSkill,settleMine} from '../web/mine-economy.js';
 import {reserveAwayMine} from '../web/afk-mine.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
@@ -1151,12 +1151,15 @@ test('mine milestones double at 20 and the extra branches have prerequisites',()
  assert.equal(mineMachineRate(mine,'mint'),19*26);
  mine.machines.mint=20;
  assert.equal(mineMachineRate(mine,'mint'),20*26*2);
- assert.equal(mineSkills.length,33);
+ assert.equal(mineSkills.length,46);
+ assert.equal(mineSkills.filter(skill=>skill.gemCost>0).length,6);
+ assert.equal(achievementById('mine-skills:5').goal,33);
+ assert.equal(achievements.find(item=>item.id==='mine-skills').stages.at(-1).goal,mineSkills.length);
  assert.deepEqual(mineSkillRequirements({machines:{mint:8}},'receipts'),['Unlock Mint Network','Own 12 Shopkeepers']);
  assert.deepEqual(mineSkillRequirements({machines:{mint:12},skills:{network:true}},'receipts'),[]);
 });
 
-test('Mine crew and tap skills scale active mining while retaining fractional credit and a production cap',()=>{
+test('Mine crew and tap skills scale active mining and retain fractional credit at high production',()=>{
  const mine={machines:{cursor:3},skills:{}};
  assert.equal(mineTapBonus(mine),0);
  mine.machines.cursor=4;
@@ -1174,7 +1177,57 @@ test('Mine crew and tap skills scale active mining while retaining fractional cr
  for(let i=0;i<24;i++)creditMineTaps(single,1);
  assert.deepEqual(batch,single);
  mine.machines.foundry=200;
- assert.ok(Math.abs(mineTapBonus(mine)-flat-minePerTapProductionCap)<.000001);
+ const highBonus=Math.floor(mineWalletRate({mine})*.0125*10)/10;
+ assert.ok(highBonus>25_000);
+ assert.equal(mineTapBonus(mine),flat+highBonus);
+});
+
+test('Mine output and collected coins continue scaling beyond the previous ceiling',()=>{
+ const now=10_000,wallet={coins:0,mine:{collectedAt:now,productionVersion:3,
+  machines:{foundry:200},skills:{fusion:true,parallel:true}}};
+ assert.equal(mineWalletRate(wallet),528_000_000);
+ assert.equal(settleMine(wallet,now+2000).coins,1_056_000_000);
+ assert.equal(wallet.coins,1_056_000_000);
+});
+
+test('A gem-priced Mine skill requires both currencies and charges a retried request only once',async t=>{
+ const now=1_800_000_000_000,skill=mineSkill('mirrorpress');
+ t.mock.timers.enable({apis:['Date'],now});
+ const f=fixture(),player=await f.open();
+ const coins=skill.price+123.5;
+ f.store(player.id,w=>{
+  w.coins=coins;w.gems=4.9;w.playerXp=playerXpAt(8);
+  w.mine={collectedAt:now,productionVersion:3,machines:{press:40},skills:{parallel:true}};
+ });
+ const quote=quoteMineSkill(await f.wallet(player),skill.id);
+ assert.equal(quote.gemsShort,.1);
+ assert.equal(quote.coinsShort,0);
+ assert.equal(quote.affordable,false);
+ const buy=id=>f.command(player,'mine.skill',{id:skill.id},id);
+ const denied=await buy();
+ assert.equal(denied.status,400);
+ assert.match((await denied.json()).error,/0\.1 more gems/);
+ const before=await f.wallet(player);
+ assert.equal(before.coins,coins);
+ assert.equal(before.gems,4.9);
+ assert.equal(before.mine.skills.mirrorpress,undefined);
+ f.store(player.id,w=>{w.coins=skill.price-.1;w.gems=5.4;});
+ assert.equal((await buy()).status,400);
+ assert.equal((await f.wallet(player)).gems,5.4);
+ f.store(player.id,w=>{w.coins=coins;});
+ const request=crypto.randomUUID();
+ for(const response of await Promise.all([buy(request),buy(request)])){
+  assert.equal(response.status,200);
+  const {wallet}=await response.json();
+  assert.equal(wallet.coins,123.5);
+  assert.equal(wallet.gems,.4);
+  assert.equal(wallet.mine.skills.mirrorpress,true);
+ }
+ assert.equal((await buy()).status,400);
+ const after=await f.wallet(player);
+ assert.equal(after.coins,123.5);
+ assert.equal(after.gems,.4);
+ f.sqlite.close();
 });
 
 test('Mine progression shows actual prerequisites, milestone increases and market prices',()=>{
@@ -1209,11 +1262,11 @@ test('Late mine pricing and milestones remain reachable and carry forward uncoll
  const cost=owned=>quoteMachine({coins:0,mine:{machines:{foundry:owned}}},'foundry').cost;
  const growth=owned=>cost(owned)/cost(owned-1);
  assert.ok(growth(75)>growth(76)&&growth(76)>growth(85)&&growth(85)>growth(95));
- assert.ok(cost(199)>cost(159)&&cost(199)<mineRateCap*24*3600);
+ assert.ok(cost(199)>cost(159)&&Number.isSafeInteger(cost(199)));
 });
 
 test('advanced mine skills require online production even when the player has enough coins',()=>{
- const now=1_800_000_000_000,final=mineSkills.at(-1);
+ const now=1_800_000_000_000,final=mineSkill('vaultseal');
  const wallet={coins:final.price,mine:{collectedAt:now,productionVersion:3,workMs:final.workMs-mineCheckpointMs,
   machines:{foundry:60},skills:{archive:true}}};
  assert.deepEqual(mineSkillRequirements(wallet.mine,final.id),['Machine time online: 2h 59m / 3h']);

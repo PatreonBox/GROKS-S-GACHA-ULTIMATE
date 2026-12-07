@@ -15,7 +15,7 @@ import {seriesData} from './army-series-data.js';
 import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
-export const achievementVersion=10;
+export const achievementVersion=11;
 const medalMaterials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
 export const achievementMaterial=(stage,total)=>medalMaterials[Math.max(0,5-total)+stage-1];
 export const achievementChallenge=stage=>stage.challenge??stage.difficulty;
@@ -187,7 +187,8 @@ export const achievements=[
  extendTrack('Coin mine','machine-count','Production Line','machines',[[25,'Easy'],[100,'Normal'],[400,'Harder']],
   [[650,'Insane','Platinum'],[950,'Medium Demon','Diamond']],goal=>'Own '+n(goal)+' coin mine machines.',{icon:mineIcon('gear')}),
  extendTrack('Coin mine','mine-skills','A Mind for Mining','skills',[[5,'Normal'],[18,'Hard'],[28,'Insane']],
-  [[31,'Hard Demon','Platinum'],[mineSkills.length,'Extreme Demon','Diamond']],goal=>'Unlock '+n(goal)+' coin mine skills.',{icon:mineIcon('tools')}),
+  [[31,'Hard Demon','Platinum'],[33,'Extreme Demon','Diamond'],[40,'Extreme Demon','Diamond'],[mineSkills.length,'Extreme Demon','Radiant']],
+  goal=>'Unlock '+n(goal)+' coin mine skills.',{icon:mineIcon('tools')}),
  extendTrack('Coin mine','mine-megaforge','Mint Condition','mine',[[1_000_000,'Insane'],[50_000_000,'Hard Demon'],[250_000_000,'Insane Demon']],
   [[375_000_000,'Insane Demon','Platinum'],[500_000_000,'Extreme Demon','Radiant']],mineRateGoal,{icon:mineIcon('crystal')}),
  extendTrack('Coin mine','mine-tap-count','Hands on the Job','taps',[[500,'Easy'],[5_000,'Hard'],[25_000,'Harder']],

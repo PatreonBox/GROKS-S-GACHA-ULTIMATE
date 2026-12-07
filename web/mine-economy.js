@@ -1,16 +1,15 @@
 import {achievementBoost} from './achievement-boosts.js';
+import {gemBalance,gemTenths} from './card-economy.js';
 import {changeCoins,coinDivisor,coinLimit,coinPrice,roundCoins} from './coin-economy.js';
-import {mineIcon,mineSkills} from './mine-skills.js';
+import {mineIcon,mineSkills,scratchArt} from './mine-skills.js';
 
 export {mineSkills};
 
-export const mineRateCap=500_000_000;
 export const mineCheckpointMs=20_000;
 export const mineAwayLimit=5*60*60*1000;
 export const mineLevelCap=200;
 export const mineMilestone=20;
 export const mineTapBatch=24;
-export const minePerTapProductionCap=25_000;
 const doubleMilestones=3;
 const latePriceStarts=75;
 const latePriceTransition=20;
@@ -26,7 +25,7 @@ export const mineMachines=[
  {id:'press',name:'Saw Press',plural:'Saw Presses',price:14,rate:.6,xp:4,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'Cuts and stamps fresh coins.',after:12},
  {id:'spider',name:'Spider Grab',price:72,rate:2.2,xp:6,color:'#d5aaff',art:'/card-art/backs/spider.webp',action:'Moves coins from the press into your tray.',after:10},
  {id:'mint',name:'Shopkeeper',price:280,rate:6.5,xp:8,color:'#ff9faf',art:mineIcon('shopkeeper'),action:'Sells coins and unlocks mint upgrades.',after:10},
- {id:'scratch',name:'Scratch',plural:'Scratch units',price:1650,rate:27.5,xp:10,color:'#7fe3dd',art:mineIcon('scratch'),action:'Polishes loose metal into coins for the shop.',after:12},
+ {id:'scratch',name:'Scratch',plural:'Scratch units',price:1650,rate:27.5,xp:10,color:'#7fe3dd',art:scratchArt,action:'Polishes loose metal into coins for the shop.',after:12},
  {id:'reactor',name:'Crystal Reactor',price:10500,rate:145,xp:14,color:'#7cf5c3',art:mineIcon('crystal'),action:'Powers advanced tapping and automation.',after:12},
  {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:7500,xp:20,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints large batches and opens the final skill rows.',after:14}
 ].map(machine=>({...machine,legacyRate:machine.rate,rate:machine.rate*machineOutputMultiplier}));
@@ -48,7 +47,7 @@ function tapBonusTenths(mine){
  const crew=Math.min(20,Math.floor(machineOwned(mine,'cursor')/4));
  const flat=skills.reduce((sum,skill)=>sum+Math.round((skill.tap||0)*coinDivisor),crew);
  const production=skills.reduce((sum,skill)=>sum+(skill.tapRateBp||0),0);
- const fromProduction=production?Math.min(minePerTapProductionCap,mineRate(mine)*production/10_000):0;
+ const fromProduction=production?mineRate(mine)*production/10_000:0;
  return flat+Math.floor(fromProduction*coinDivisor);
 }
 export const mineTapBonus=mine=>tapBonusTenths(mine)/coinDivisor;
@@ -82,7 +81,7 @@ export function mineRate(mine,boost=0,version=mineProductionVersion){
  const skills=boughtSkills(mine);
  const ratesPerSecond=mineMachines.reduce((sum,machine)=>sum+Math.round(machineOutput(mine,machine,skills,version)*2*coinDivisor),0);
  const bonus=skills.reduce((sum,skill)=>sum+((version<3?legacyRateBoosts[skill.id]:skill.rate)||0),0);
- return Math.min(mineRateCap,Math.floor(ratesPerSecond*(100+bonus)/100*(100+boost)/100)/(2*coinDivisor));
+ return Math.floor(ratesPerSecond*(100+bonus)/100*(100+boost)/100)/(2*coinDivisor);
 }
 export const mineWalletRate=wallet=>mineRate(wallet.mine,achievementBoost(wallet,'mine'));
 export function mineSavingsGoal(wallet,target,coins=wallet.coins){
@@ -124,6 +123,16 @@ export function mineSkillRequirements(mine,id){
  return missing;
 }
 export const mineSkillLock=(mine,id)=>mineSkillRequirements(mine,id)[0]||'';
+
+export function quoteMineSkill(wallet,id,coins=wallet.coins){
+ const skill=mineSkill(id);
+ if(!skill)return null;
+ const owned=skillOwned(wallet.mine,id),requirements=owned?[]:mineSkillRequirements(wallet.mine,id);
+ const gemCost=skill.gemCost||0;
+ const coinsShort=Math.max(0,roundCoins(skill.price-coins));
+ const gemsShort=Math.max(0,gemTenths(gemCost)-gemTenths(wallet.gems||0))/10;
+ return {skill,owned,requirements,gemCost,coinsShort,gemsShort,affordable:!owned&&!requirements.length&&!coinsShort&&!gemsShort};
+}
 
 // Rates use twentieths of a coin. Two seconds convert that rate to tenths,
 // and a half-step remainder preserves both the smaller rates and old saves.
@@ -198,13 +207,16 @@ export function buyMineMachine(wallet,id,mode,now=Date.now()){
 }
 
 export function buyMineSkill(wallet,id,now=Date.now()){
- const skill=skillsById.get(id);
- if(!skill)throw Error('Choose a mine skill.');
- if(skillOwned(wallet.mine,id))throw Error('You already unlocked '+skill.name+'.');
- const lock=mineSkillLock(wallet.mine,id);
- if(lock)throw Error(lock+' first.');
- if(wallet.coins<skill.price)throw Error('You need more coins.');
+ const quote=quoteMineSkill(wallet,id);
+ if(!quote)throw Error('Choose a mine skill.');
+ const {skill,owned,requirements,gemCost,coinsShort,gemsShort}=quote;
+ if(owned)throw Error('You already unlocked '+skill.name+'.');
+ if(requirements.length)throw Error(requirements[0]+' first.');
+ if(coinsShort)throw Error('You need more coins.');
+ if(gemsShort)throw Error('You need '+gemsShort+' more '+(gemsShort===1?'gem.':'gems.'));
  const mine=mineState(wallet,now);
- mine.skills[id]=true;changeCoins(wallet,-skill.price);
+ changeCoins(wallet,-skill.price);
+ if(gemCost)wallet.gems=gemBalance(gemTenths(wallet.gems)-gemTenths(gemCost));
+ mine.skills[id]=true;
  return skill;
 }
