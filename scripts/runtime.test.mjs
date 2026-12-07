@@ -2167,6 +2167,46 @@ test('Only the configured owner can set another player’s level and coins or ba
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_admin_player_actions').get().count,4);
 });
 
+test('Owner reset clears only the chosen player and duplicate requests cannot wipe new progress',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),target=f.player('target',18,{wallet:{coins:9000,shareKingdom:false}}),
+  other=f.player('other',16,{wallet:{coins:723}});
+ const path='/api/admin/players',reset={id:target.id,action:'reset',confirmation:'RESET',requestId:crypto.randomUUID()};
+ const opening={action:'pack.buy',args:{packId:'common',quantity:1},requestId:crypto.randomUUID()};
+ const {opening:receipt}=await f.json(target,'/api/game',opening);
+ assert.ok(receipt.rows.length);
+ const [give,get]=await tradePool('Harder');f.card(target,give,1);f.card(other,get,1);
+ const {trade}=await f.send(target,'propose',{player:other.id,offered:[tradeLine(give)],requested:[tradeLine(get)]});
+ const now=Date.now(),match=crypto.randomUUID();
+ f.sqlite.prepare("INSERT INTO game_pvp_matches(id,player_a,player_b,state,deadline) VALUES(?,?,?,'{}',?)").run(match,target.id,other.id,now+60000);
+ const arena=f.sqlite.prepare('INSERT INTO game_pvp_players(player_id,elo,wins,placements,match_id) VALUES(?,?,5,3,?)');
+ arena.run(target.id,700,match);arena.run(other.id,950,match);
+ f.sqlite.prepare("INSERT INTO game_merge_history(player_id,merge_id,merged_at,receipt,group_count) VALUES(?,?,?,'{}',0)").run(target.id,'fixture',now);
+ f.sqlite.prepare("INSERT INTO game_scores(player_id,alias,tier,survivors,turns,score,posted_at) VALUES(?,'Fixture',1,3,4,10,?)").run(target.id,now);
+ await f.json(target,path,reset,403);
+ await f.json(owner,path,{...reset,confirmation:'reset'},400);
+ await f.json(owner,path,{...reset,id:owner.id},400);
+ for(const {player} of await Promise.all([f.json(owner,path,reset),f.json(owner,path,reset)])){
+  assert.equal(player.level,0);assert.equal(player.coins,150);assert.equal(player.demonKeys,0);
+ }
+ const {wallet}=await f.json(target);
+ assert.equal(wallet.playerXp,0);assert.equal(wallet.shareKingdom,false);
+ assert.equal(wallet.lastPull,undefined);
+ assert.deepEqual((await f.json(target,'/api/game?view=cards')).cards,[]);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_gacha_history WHERE player_id=?').get(target.id).count,0);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_merge_history WHERE player_id=?').get(target.id).count,0);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_scores WHERE player_id=?').get(target.id).count,0);
+ assert.equal((await f.read(other,'detail',{id:trade.id})).trade.status,'cancelled');
+ assert.equal(f.sqlite.prepare('SELECT elo FROM game_pvp_players WHERE player_id=?').get(target.id),undefined);
+ const rival=f.sqlite.prepare('SELECT elo,match_id FROM game_pvp_players WHERE player_id=?').get(other.id);
+ assert.equal(rival.elo,950);assert.equal(rival.match_id,null);
+ assert.equal((await f.json(other)).wallet.coins,723);
+ assert.equal((await f.json(other,'/api/game?view=cards')).cards[0].id,get[0]);
+ await f.json(target,'/api/game',opening,409);
+ await f.json(owner,path,{id:target.id,action:'coins',amount:440,requestId:crypto.randomUUID()});
+ assert.equal((await f.json(owner,path,reset)).player.coins,440);
+ assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS count FROM game_admin_player_actions WHERE action='reset'").get().count,1);
+});
+
 test('Owner Demon Key grants are validated and each receipt adds keys once',async t=>{
  const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),recipient=f.player('recipient');
  const path='/api/admin/players';

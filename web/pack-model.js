@@ -6,7 +6,8 @@ export const packArt=pack=>coinPackIcon(pack.id);
 export function wrapper(pack,mode='sealed'){
  return '<span class="mesh-pack" data-model-mode="'+mode+'" data-rarity="'+pack.name.toLowerCase()+
   '" aria-hidden="true" style="--pack-poster:url('+coinPackPoster(pack.id)+');--pack-reverse:url('+coinPackPoster(pack.id,true)+');--shape:'+(pack.id==='godly'?'.53':'.61')+';--lip:'+(pack.id==='godly'?'18%':'7.7%')+'">'+
-  '<span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip"></i></span></span>';
+  '<span class="pack-poster-stack"><i></i><i></i></span><span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip"></i>'+
+  (pack.id==='godly'?'<i class="pack-photo-halo"></i>':'')+'</span></span>';
 }
 
 // Shop and opening share one WebGL canvas. The topmost live view owns it.
@@ -28,6 +29,7 @@ function refresh(){
 export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
  const state={element,asset:coinPackAsset(pack.id),mode,count,cardCount,cardsLeft:cardCount,yaw:mode==='preview'?-12:-4,pitch:mode==='preview'?8:4,
   progress:mode==='open'?1:0,direction:1,releasedAt:0};
+ element.dataset.stack=Math.min(count,3);
  views.push(state);refresh();
  function update(next){
   Object.assign(state,next);
@@ -47,7 +49,7 @@ export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
    update({yaw,pitch});
   },
   setCardsLeft,
-  stack(count){if(count!==state.count)update({count})},
+  stack(count){if(count!==state.count){element.dataset.stack=Math.min(count,3);update({count})}},
   tear(progress,fromRight){
    element.style.setProperty('--peel',progress);element.toggleAttribute('data-from-right',fromRight);
    update({progress,direction:fromRight?-1:1});

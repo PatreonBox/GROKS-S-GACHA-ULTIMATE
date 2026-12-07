@@ -327,6 +327,17 @@
       </div>
      </form>
     </div>
+    <div class="admin-player-reset">
+     <button type="button" class="outline admin-danger" id="adminResetPlayer" aria-controls="adminPlayerReset" aria-expanded="false">Reset player progress</button>
+     <form id="adminPlayerReset" hidden>
+      <p data-player-reset-prompt></p>
+      <div class="admin-ban-buttons">
+       <label>Type RESET <input name="confirmation" type="text" pattern="RESET" autocomplete="off" required></label>
+       <button type="button" class="outline" data-cancel-player-reset>Cancel</button>
+       <button type="submit" class="outline admin-danger">Confirm reset</button>
+      </div>
+     </form>
+    </div>
    </section>
   </section>
   <section data-admin-pane="playtest" hidden>

@@ -252,3 +252,11 @@
 .profile-roles{margin-top:6px;gap:4px 8px}
 .profile-role{display:inline-flex;align-items:center;gap:4px;color:#e7e4f6;font-weight:700;font-size:.8rem}
 .profile-role img{height:1.5em;width:1.6em;object-fit:contain}
+
+.admin-player-reset{margin-top:10px;padding-top:10px;border-top:1px solid #b785775e}
+.admin-player-reset button{min-height:44px}
+.admin-player-reset form:not([hidden]){display:grid;gap:8px;margin-top:8px;padding:9px;background:#3c2531;border:1px solid #ae6b72;border-radius:6px}
+.admin-player-reset p{margin:0;line-height:1.4}
+.admin-player-reset .admin-ban-buttons{align-items:end;flex-wrap:wrap}
+.admin-player-reset label{display:grid;gap:4px;min-width:0}
+.admin-player-reset input{width:8em;min-height:42px;padding:5px 8px;background:#1b1422;border:1px solid #ae6b72;border-radius:5px;color:#fff}

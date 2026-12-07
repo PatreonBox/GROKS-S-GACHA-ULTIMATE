@@ -330,3 +330,9 @@ dialog.coin-code .primary{min-height:42px}
 }
 @keyframes mine-aim-turn{to{rotate:360deg}}
 @media(prefers-reduced-motion:reduce){.mine-aim,.mine-impact{display:none}}
+
+.mine-scene .mine-model{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}
+.mine-scene[data-mine3d] .mine-platform{display:none}
+.mine-scene[data-mine3d] .mine-token{opacity:0}
+.mine-scene .mine-hit{position:relative;z-index:1}
+.mine-readout strong{font-variant-numeric:tabular-nums}

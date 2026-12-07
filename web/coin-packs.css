@@ -112,3 +112,116 @@
  .coin-pack-shop .turn-handle{inset:0;margin:auto;width:min(72%,240px);height:calc(100% - 60px)}
  .coin-pack-shop .turn-tools button{min-height:44px}
 }
+
+/* Keep fallback wrappers, seals and the Godly ornament on independent layers. */
+.pack-poster-stack{position:absolute;inset:0}
+.pack-poster-stack i{
+ position:absolute;top:0;left:50%;height:100%;aspect-ratio:var(--shape);
+ background:var(--pack-poster) center / 100% 100% no-repeat;
+ transform:translate(-36%,1.5%) rotate(3deg);clip-path:inset(var(--foil-top,0%) 0 0);
+}
+.pack-poster-stack i:first-child{transform:translate(-24%,3%) rotate(5deg)}
+.mesh-pack:not([data-stack="3"]) .pack-poster-stack i:first-child,
+.mesh-pack:not([data-stack="3"],[data-stack="2"]) .pack-poster-stack,
+.mesh-pack[data-rendered]>.pack-poster-stack{display:none}
+.mesh-pack:has(.pack-photo-halo){--foil-top:10%}
+.pack-photo-halo{background:var(--visible-print,var(--pack-poster)) center / 100% 100% no-repeat;clip-path:inset(0 0 90%)}
+.pack-photo-seal{clip-path:polygon(var(--cut-x) var(--foil-top,0%),var(--end) var(--foil-top,0%),var(--end) var(--lip),var(--cut-x) var(--lip))}
+.pack-photo-strip{clip-path:polygon(var(--start) var(--foil-top,0%),var(--cut-x) var(--foil-top,0%),var(--cut-x) var(--lip),var(--start) var(--lip))}
+
+#packReveal .opening-theater{
+ width:min(1690px,100%);align-content:start;
+ padding:0 max(clamp(10px,2.5vw,34px),env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom));
+ gap:clamp(7px,1.25dvh,15px);
+}
+#packReveal .reveal-bar{
+ position:sticky;top:0;z-index:10;min-height:60px;padding:max(7px,env(safe-area-inset-top)) 5px 8px;
+ background:linear-gradient(#10172afa 74%,#10172a40);gap:8px;
+}
+#packReveal .reveal-tools{justify-content:flex-end;flex-wrap:wrap}
+#packReveal .reveal-tools :is([data-skip],[data-tear-all]){
+ min-height:44px;padding:5px clamp(8px,1.2vw,16px);font-size:clamp(13px,1.27vw,18px);text-align:center;
+}
+#packReveal .opening-title h2{font-size:clamp(28px,4.2vw,54px)}
+#packReveal .opening-title .run-info{font-size:clamp(14px,1.6vw,21px)}
+#packReveal .tear-target{--tear-width:min(63vw,44dvh,370px)}
+#packReveal .tear-scene{padding-top:clamp(8px,2.5dvh,22px)}
+#packReveal .pack-draw-layout{--wrapper-width:clamp(100px,14vw,218px);padding-top:clamp(14px,3.4dvh,34px)}
+#packReveal .pack-pile{min-width:0;position:relative;text-align:center}
+#packReveal .pack-pile-count{margin:6px 0 0;color:#fff3c5;font:normal clamp(11px,1.2vw,16px)/1.25 var(--gd-print-font)}
+#packReveal .hand-grid{
+ --hand-gap:clamp(7px,1.1vw,16px);
+ --game-card-width:min(300px,40dvh,calc((100cqw - (var(--hand) - 1) * var(--hand-gap)) / var(--hand)));
+ gap:var(--hand-gap);
+}
+#packReveal .pack-card[data-extracting]{z-index:1;pointer-events:none}
+#packReveal .pack-card:not([data-landed]) .pack-card-back{box-shadow:none}
+#packReveal .pack-card-front .game-card-stats{
+ font-size:clamp(10px,8.15cqw,23px);font-weight:700;line-height:1.15;
+}
+#packReveal .pack-card-front .game-card-stat-unit{font-size:.69em;font-weight:750}
+#packReveal .pack-card-front .game-card-stats .long-stat{font-size:.9em}
+#packReveal .pack-card-front .game-card-odds{font-size:clamp(9px,6.6cqw,18px)}
+#packReveal .pack-card-front .game-card-art{flex:1 1 auto}
+#packReveal .pack-card-front .game-card-name{font-size:clamp(10px,10.3cqw,28px)}
+#packReveal .pack-card-front .game-card-type{font-size:clamp(8px,6.7cqw,18px)}
+#packReveal .pack-card-front .game-card-byline{font-size:clamp(9px,6cqw,17px)}
+#packReveal .reveal-actions:not(:empty) button{min-height:44px}
+
+#packReveal .pack-batch-layout{
+ display:grid;grid-template-columns:clamp(115px,13vw,190px) minmax(0,1fr);
+ align-items:start;gap:clamp(10px,2vw,24px);min-width:0;
+}
+#packReveal .pack-used{
+ position:sticky;top:65px;display:grid;gap:7px;min-width:0;
+ padding:clamp(6px,1.05vw,14px);background:#232940;border:1px solid #7b8cb8;border-radius:7px;
+}
+#packReveal .pack-used h3{margin:0;color:#fff1cb;font-size:clamp(14px,1.42vw,19px);line-height:1.16}
+#packReveal .pack-used-list{display:grid;gap:5px;max-height:min(61dvh,520px);overflow:auto;overscroll-behavior:contain;padding:2px}
+#packReveal .pack-used-list button{
+ display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:48px;padding:4px 7px;text-align:left;
+ color:#fff4df;border:1px solid #7082a9;border-radius:5px;background:#141d33;
+}
+#packReveal .pack-used-list img{width:clamp(27px,3.2vw,43px);height:40px;flex:none;object-fit:contain;opacity:.86}
+#packReveal .pack-used-list button span{display:grid;justify-items:end}
+#packReveal .pack-used-list small{color:#c9cfe1;font-size:.82em}
+#packReveal .pack-used-list [data-complete] small{color:#bcff9d}
+#packReveal .pack-used-list [aria-pressed=true]{background:#476095;border-color:#fce8aa;box-shadow:0 0 0 1px #fce8aa}
+#packReveal .pack-batch-deck{min-width:0}
+#packReveal .pack-batch-caption{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+#packReveal .pack-batch-caption .pack-hand-hint{margin:0;color:#fff}
+#packReveal .pack-batch-caption .paging{display:flex;gap:6px;align-items:center;margin:0}
+#packReveal .pack-batch-caption button{min-width:38px;min-height:36px}
+#packReveal .pack-batch .hand-grid{
+ --game-card-width:min(255px,34dvh,calc((100cqw - 3 * var(--hand-gap)) / 4));
+ justify-content:flex-start;row-gap:15px;
+}
+#packReveal .pack-batch .reveal-actions:not(:empty){margin-block:10px 0}
+
+@media(max-width:750px) and (orientation:portrait){
+ #packReveal .pack-draw-layout{grid-template-columns:1fr;--wrapper-width:clamp(78px,26vw,134px);gap:6px;padding-top:5px}
+ #packReveal .pack-pile{justify-self:center;width:var(--wrapper-width)}
+ #packReveal .hand-grid{
+  --game-card-width:min(176px,calc((100cqw - var(--hand-gap)) / 2));
+  row-gap:10px;
+ }
+ #packReveal .pack-batch .hand-grid{--game-card-width:min(172px,calc((100cqw - var(--hand-gap)) / 2))}
+ #packReveal .pack-batch-layout{grid-template-columns:clamp(58px,19vw,105px) minmax(0,1fr)}
+ #packReveal .pack-used-list button{padding-inline:3px}
+}
+@media(max-width:520px){
+ #packReveal .reveal-bar{justify-content:center;padding-inline:0}
+ #packReveal .reveal-bar>span{display:none}
+ #packReveal .reveal-tools{justify-content:center;gap:5px}
+ #packReveal .reveal-tools :is([data-skip],[data-tear-all]){padding-inline:7px}
+ #packReveal .pack-used-list button{justify-content:center;flex-wrap:wrap;gap:1px}
+ #packReveal .pack-used-list button span{justify-items:center}
+ #packReveal .pack-used h3{text-align:center}
+ #packReveal .pack-batch-caption{margin-bottom:8px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #packReveal .pack-draw-layout{--wrapper-width:clamp(65px,12vw,105px)}
+ #packReveal .hand-grid{--game-card-width:min(145px,39dvh,calc((100cqw - (var(--hand) - 1) * var(--hand-gap)) / var(--hand)))}
+}
+#packReveal .pack-used-list img{clip-path:inset(var(--opened-top) 0 0)}
+body:has(#packReveal[open]) .xp-notice{inset:auto 0 max(12px,env(safe-area-inset-bottom));}

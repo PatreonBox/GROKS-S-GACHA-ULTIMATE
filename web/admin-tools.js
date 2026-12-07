@@ -64,11 +64,12 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const status=document.getElementById('adminToolsStatus');
  const adjustment=document.getElementById('adminAdjustment'),reset=document.getElementById('adminReset');
  const amount=adjustment.elements.amount,action=adjustment.elements.adjustment;
- const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,[data-admin-unban],[data-admin-invite-player]');
+ const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#adminResetPlayer,[data-admin-unban],[data-admin-invite-player]');
  const search=document.getElementById('adminPlayerSearch'),results=document.getElementById('adminPlayerResults');
  const target=document.getElementById('adminTarget'),edit=document.getElementById('adminPlayerAdjustment');
  const ban=document.getElementById('adminPlayerBan'),confirm=document.getElementById('adminBanConfirmation');
  const confirmBan=document.getElementById('confirmAdminBan');
+ const resetPlayer=document.getElementById('adminResetPlayer'),playerReset=document.getElementById('adminPlayerReset');
  const unban=panel.querySelector('[data-admin-unban]'),banState=panel.querySelector('[data-admin-ban-state]');
  const duration=confirm.querySelector('fieldset'),{period,durationLength:length,unit}=confirm.elements;
  const playtestForm=document.getElementById('adminPlaytestInvite'),testerList=panel.querySelector('.admin-playtest-list');
@@ -136,7 +137,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   for(const pane of panel.querySelectorAll('[data-admin-pane]'))pane.hidden=pane.dataset.adminPane!==name;
  }
  function showTarget(player){
-  selected=player;target.hidden=!player;closeBanForm();
+  selected=player;target.hidden=!player;closeBanForm();closePlayerReset();
   if(!player)return;
   target.querySelector('[data-admin-target-name]').textContent=player.name+(player.username?' · @'+player.username:'');
   target.querySelector('[data-admin-target-meta]').textContent='Level '+compactStat(player.level,format)+' · '+formatCoins(player.coins)+
@@ -183,7 +184,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
     operation==='unban'?player.name+' was unbanned.':
     operation==='luck'?(parameters.amount===null?'Restored earned Luck for '+player.name+'.':player.name+' now uses '+percent(parameters.amount)+' Gacha Luck.'):
     operation==='demonKeys'?'Added '+compactStat(parameters.amount,format)+' Demon '+(parameters.amount===1?'Key':'Keys')+' to '+player.name+'.':
-    'Changes saved for '+player.name+'.');
+    operation==='reset'?'Reset '+player.name+' to Level 0.':'Changes saved for '+player.name+'.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
@@ -357,6 +358,22 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   event.preventDefault();
   changePlayer(edit.elements.field.value,{amount:edit.elements.amount.valueAsNumber});
  });
+ function closePlayerReset(){
+  playerReset.hidden=true;playerReset.reset();resetPlayer.setAttribute('aria-expanded','false');
+ }
+ resetPlayer.onclick=()=>{
+  if(!selected||busy)return;
+  if(!playerReset.hidden){closePlayerReset();return}
+  closeBanForm();playerReset.hidden=false;resetPlayer.setAttribute('aria-expanded','true');
+  playerReset.querySelector('[data-player-reset-prompt]').textContent=
+   'Reset '+selected.name+' to Level 0? This clears cards, balances, campaign clears, Coin Mine, Kingdom, and PvP rank.';
+  playerReset.elements.confirmation.focus();
+ };
+ playerReset.querySelector('[data-cancel-player-reset]').onclick=()=>{closePlayerReset();resetPlayer.focus()};
+ playerReset.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!playerReset.hidden&&playerReset.elements.confirmation.value==='RESET')void changePlayer('reset',{confirmation:'RESET'});
+ });
  function closeBanForm(){
   ban.setAttribute('aria-expanded','false');confirm.hidden=true;
  }
@@ -374,7 +391,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  confirm.addEventListener('input',previewBan);
  function showBanForm(operation){
   if(!selected||busy)return;
-  banAction=operation;
+  closePlayerReset();banAction=operation;
   const restore=operation==='unban';
   confirm.hidden=false;
   ban.setAttribute('aria-expanded','true');

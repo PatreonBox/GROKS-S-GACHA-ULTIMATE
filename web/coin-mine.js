@@ -4,15 +4,17 @@ import {ico} from './icons.js';
 import {stat} from './card-economy.js';
 import {mineCoin,purchaseMineMachine,purchaseMineSkill} from './pack-engine.js';
 import {rewardOrigin} from './reward-flight.js';
-import {formatCoins} from './coin-economy.js';
+import {formatCoins,roundCoins} from './coin-economy.js';
 import {
  mineMachines,mineSkills,mineMilestone,mineLevelCap,mineRateCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
  mineMachineRate,mineMachineLock,mineSkillRequirements,mineSkill,mineMilestoneProgress,mineUnlockProgress,mineTapBonus,mineNextMachine,
- mineSavingsGoal,quoteMachine
+ mineEarnings,mineSavingsGoal,quoteMachine
 } from './mine-economy.js';
 
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const ratePrecision=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
+const balancePrecision=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
+const balanceLabel=value=>value<100_000?balancePrecision.format(value):formatCoins(value);
 const rateLabel=value=>compactStat(value,ratePrecision);
 const cursor=mineMachines[0].art;
 const number=compactStat;
@@ -92,7 +94,8 @@ function setPrice(button,label,disabled,price,title){
 export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  let root,wallet,coins=0,mode=1,buying=false,view,selected=mineSkills[0].id,resize;
  let gainTimer=0,tapTotal=0,balancePulse,coinFrame=0,lastFrame=0,tapSequence=0,cursorJab;
- let branchFrame=0,treeMark='';
+ let branchFrame=0,treeMark='',studio;
+ let balanceShown,balanceFrom,balanceTarget,balanceAt=0,balanceFrame=0,balanceTimer=0,project=false,purchased=false;
  let goal='';
  try{goal=localStorage.getItem(goalKey)||''}catch{}
  const motion=['x','y','turn','squash'].map(()=>({offset:0,speed:0}));
@@ -202,14 +205,40 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   };
   branchFrame=requestAnimationFrame(frame);
  }
- function setCoins(value,increment=0){
-  const gained=value>coins;
-  coins=value;
+ function animateBalance(now){
+  const progress=clamp((now-balanceAt)/165,0,1);
+  balanceShown=balanceFrom+(balanceTarget-balanceFrom)*(1-(1-progress)**2);
+  text(view.balance,balanceLabel(balanceShown));
+  balanceFrame=progress<1?requestAnimationFrame(animateBalance):0;
+ }
+ function showBalance(value,allowDecrease=false){
+  if(!allowDecrease&&balanceTarget!==undefined)value=Math.max(value,balanceTarget);
+  if(value===balanceTarget&&balanceShown!==undefined)return;
+  balanceTarget=value;
+  if(balanceShown===undefined||reducedMotion()||document.hidden){
+   cancelAnimationFrame(balanceFrame);balanceFrame=0;
+   balanceShown=value;text(view.balance,balanceLabel(value));return;
+  }
+  balanceFrom=balanceShown;balanceAt=performance.now();
+  if(!balanceFrame)balanceFrame=requestAnimationFrame(animateBalance);
+ }
+ function sampleBalance(){
+  balanceTimer=0;
+  if(!active()||!project||!wallet?.mine?.collectedAt)return;
+  if(!document.hidden)showBalance(Math.max(coins,roundCoins(wallet.coins+mineEarnings(wallet).coins)));
+  balanceTimer=setTimeout(sampleBalance,100);
+ }
+ function setCoins(value,increment=0,accruing=false){
+  const rate=accruing?mineWalletRate(wallet):0,gained=value>coins;
+  // Live estimates can tick back a fraction on a bank checkpoint. A real debit still counts down.
+  const allowDecrease=purchased||coins-value>Math.max(.1,rate*.25);
+  coins=value;project=rate>0;
   if(!active())return;
-  text(view.balance,formatCoins(coins));
-  if(gained&&!reducedMotion()){
-   balancePulse?.cancel();
-   balancePulse=view.balance.animate([{color:'#fff3ba',scale:'1.045'},{color:'#eff3ff',scale:'1'}],{duration:235,easing:'ease-out'});
+  showBalance(coins,allowDecrease);
+  if(project&&!balanceTimer)sampleBalance();
+  if(gained&&!reducedMotion()&&!balancePulse){
+   balancePulse=view.balance.animate([{color:'#fff6c9'},{color:'#eff3ff'}],{duration:250,easing:'ease-out'});
+   balancePulse.onfinish=()=>{balancePulse=null};
   }
   if(increment>0){
    view.income.hidden=false;
@@ -342,7 +371,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   const bounds=button.getBoundingClientRect(),center=rewardOrigin(button);
   const origin=event.detail?{x:event.clientX,y:event.clientY}:center;
   const x=clamp((origin.x-center.x)*2/bounds.width,-1,1),y=clamp((origin.y-center.y)*2/bounds.height,-1,1);
-  tapFeedback(origin,x,y);
+  studio?.tap(x,y);tapFeedback(origin,x,y);
   sound.playGameReady('mineChime',{level:.68,pan:x*.64},()=>button.isConnected);
   pendingTaps.push({origin,button});
   scheduleTaps();
@@ -354,11 +383,13 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   try{
    if(id){
     const {wallet:next,count}=await purchaseMineMachine(id,mode);
-    applyWallet(next);
+    purchased=true;
+    applyWallet(next);purchased=false;
     announce('Purchased '+count+' × '+mineMachines.find(machine=>machine.id===id).name);
    }else{
     const next=await purchaseMineSkill(skill);
-    applyWallet(next);
+    purchased=true;
+    applyWallet(next);purchased=false;
     announce(mineSkill(skill).name+' unlocked');
     animateUnlock(skill);
    }
@@ -367,7 +398,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
     button.closest(id?'article':'.mine-inspector').animate?.([{filter:'brightness(1.5)'},{filter:'brightness(1)'}],{duration:320});
    }
   }catch(error){announce(error.message)}
-  finally{buying=false;paintPurchases()}
+  finally{purchased=false;buying=false;paintPurchases()}
  }
  function show(body,next){
   root=body;
@@ -381,7 +412,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<p>Tap to earn coins. Your machines can store up to '+mineAwayLimit/3_600_000+' hours of earnings while you’re away.</p><p class="mine-tap-bonus" data-tap-bonus></p>'+
    '<div class="mine-links"><button type="button" class="outline" id="codeEntry">'+gdText('Enter code')+'</button>'+
    '<button type="button" class="primary" data-tree-jump>'+ico('skillTree')+' '+gdText('Skill tree')+'</button></div>'+
-   '</div><div class="mine-scene"><div class="mine-rings"></div><div class="mine-platform"></div><div class="mine-cursors" data-cursors aria-hidden="true"></div>'+
+   '</div><div class="mine-scene"><canvas class="mine-model" aria-hidden="true"></canvas><div class="mine-rings"></div><div class="mine-platform"></div><div class="mine-cursors" data-cursors aria-hidden="true"></div>'+
    '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span><i class="mine-aim" aria-hidden="true" hidden></i></button>'+
    '<div class="mine-tap-effects" aria-hidden="true"></div><div class="mine-increment" data-mine-gain aria-hidden="true"></div>'+
    '<div class="mine-stage-label"><b data-tap></b><span data-workers hidden></span></div></div></section>'+
@@ -422,6 +453,10 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    skillBuy:by('[data-buy-skill]'),skillEffect:by('[data-skill-effect]'),requirement:by('[data-requirement]'),
    nodes:mineSkills.map(skill=>({skill,button:by('[data-select-skill="'+skill.id+'"]')}))
   };
+  const scene=view.scene,token=view.token;
+  import('/coin-mine-world.js').then(({coinMineStudio})=>{
+   if(view?.scene===scene&&scene.isConnected)studio=coinMineStudio(scene.querySelector('.mine-model'),token);
+  }).catch(()=>{});
   const scrollport=by('.mine-map-scroll');
   let mapWidth=0;
   resize=new ResizeObserver(()=>{
@@ -470,6 +505,9 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  }
  function leave(){
   clearTimeout(gainTimer);tapTotal=0;balancePulse?.cancel();balancePulse=null;
+  clearTimeout(balanceTimer);cancelAnimationFrame(balanceFrame);
+  balanceTimer=balanceFrame=0;balanceShown=balanceTarget=undefined;project=false;
+  studio?.dispose();studio=null;
   cursorJab?.cancel();cursorJab=null;tapSequence=0;
   cancelAnimationFrame(coinFrame);coinFrame=0;
   for(const axis of motion)axis.offset=axis.speed=0;

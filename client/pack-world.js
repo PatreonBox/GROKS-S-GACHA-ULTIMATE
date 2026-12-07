@@ -37,6 +37,22 @@ function studioLight(){
  return texture;
 }
 
+// The Godly halo is a separate decoration, above the gap in the foil seal mesh.
+function separateHalo(scene){
+ const seal=scene.getObjectByName('Seal'),mesh=seal.geometry;
+ const {position}=mesh.attributes,{array:triangles}=mesh.index;
+ const strip=[],halo=[],split=scene.userData.lip+.09;
+ for(let i=0;i<triangles.length;i+=3){
+  const a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+  const face=Math.min(position.getY(a),position.getY(b),position.getY(c))>split?halo:strip;
+  face.push(a,b,c);
+ }
+ if(!halo.length||!strip.length)return;
+ const shape=mesh.clone();shape.setIndex(halo);mesh.setIndex(strip);
+ const ornament=new THREE.Mesh(shape,seal.material);
+ ornament.name='Halo';scene.add(ornament);
+}
+
 export function packStudio(){
  const canvas=document.createElement('canvas');
  canvas.className='pack-model-canvas';canvas.setAttribute('aria-hidden','true');
@@ -81,6 +97,7 @@ export function packStudio(){
   if(!pending.has(url)){
    const task=loader.loadAsync(url+'.glb').then(file=>{
     const entry=file.scene;
+    if(url.endsWith('/godly'))separateHalo(entry);
     entry.traverse(obj=>{if(obj.isMesh){obj.frustumCulled=false;obj.material.metalness*=.76}});
     cache.set(url,entry);trimCache();return entry;
    }).finally(()=>pending.delete(url));
@@ -122,16 +139,15 @@ export function packStudio(){
   lastCount=1;
  }
  function pile(){
-  const count=state.mode==='open'?1:Math.min(3,Math.max(1,state.count));
-  while(lastCount<count){rig.add(source.clone(true));lastCount++}
-  while(lastCount>count){rig.remove(rig.children[lastCount-1]);lastCount--}
-  for(let i=1;i<count;i++){
-   const copy=rig.children[i],t=state.mode==='sealed'?state.progress:0;
-   copy.visible=t<.65;
-   copy.position.set(i*.040,-i*.009-i*t*.055,-i*(halfWidth*.41));
-   copy.rotation.z=-i*.045;
-   if(t)copy.scale.setScalar(1-t*.3);else copy.scale.setScalar(1);
+  const count=Math.min(3,Math.max(1,state.count));
+  while(lastCount<count){
+   const copy=source.clone(true),halo=copy.getObjectByName('Halo');
+   if(halo)halo.visible=false;
+   copy.position.set(lastCount*.067,-lastCount*.012,-lastCount*(halfWidth*.44));
+   copy.rotation.z=-lastCount*.037;
+   rig.add(copy);lastCount++;
   }
+  while(lastCount>count){rig.remove(rig.children[lastCount-1]);lastCount--}
  }
  function bend(){
   const {progress:p,direction:d}=state;
@@ -170,7 +186,7 @@ export function packStudio(){
   if(width!==bufferWidth||height!==bufferHeight||ratio!==bufferRatio){
    renderer.setDrawingBufferSize(width,height,ratio);bufferWidth=width;bufferHeight=height;bufferRatio=ratio;
   }
-  const visibleHeight=Math.max(1.025,(halfWidth*2+extra*.052)*hostHeight/hostWidth);
+  const visibleHeight=Math.max(1.025,(halfWidth*2+extra*.068)*hostHeight/hostWidth);
   const h=height/hostHeight*visibleHeight,w=h*width/height;
   camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();
   sized=true;fitCount=extra;
@@ -183,7 +199,7 @@ export function packStudio(){
   const extra=lastCount-1;
   if(!fitCamera(extra))return;
   const p=state.progress;
-  rig.position.set(-extra*.018,0,0);
+  rig.position.set(-extra*.032,0,0);
   // Screen-space pitch stays under the pointer even after the pack turns over.
   if(state.mode==='preview')rig.rotation.set(-radians(state.pitch),radians(state.yaw),radians(3),'XYZ');
   else rig.rotation.set(radians(state.pitch),radians(state.yaw),radians(1),'YXZ');

@@ -21,9 +21,10 @@ import {findRemix} from './remixes.js';
 import {createArmyRoom} from './army-room.js';
 import {createBattleRoom} from './battle-room.js';
 import {packArt,cardFace,wrapper,mountPack,bindTurntable} from './pack-model.js';
+import {coinPackPoster} from './coin-pack-tiers.js';
 import {bindPackTear} from './pack-tear.js';
 import {gachaResultSound} from './pack-sound.js';
-import {packAmbience,packHand,moveOpenWrapper,drawFromWrapper,flipPackCard,cardExitFraction} from './pack-hand.js';
+import {packAmbience,packCards,packHand,moveOpenWrapper,drawFromWrapper,flipPackCard,cardExitFraction} from './pack-hand.js';
 
 import {statsFor} from './battle-engine.js';
 import {createCubeShop} from './cube-shop.js';
@@ -87,7 +88,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null,lastSoundedPull;
  let historicalPull=null,displayedPull=null,releaseTear=null,openingHand=null;
  let previewModel=null,openingModel=null;
- const packRareSeen=new Set();
+ const packRareSeen=new Set(),packFlipped=new Set();
+ let batch=null;
  let chestRun=null,chestScene=null;
  let walletError='',refreshId=0,displayedCoins=-1,savingMine=null;
  let serverClockOffset=0,stockStamp='',stockSync=null;
@@ -207,7 +209,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   rewards.balance({coins,gems:wallet.gems,mana:wallet.kingdom?.mana||0,demonKeys:wallet.demonKeys||0});
   byId('walletLink').title=exactAmount(coins)+' coins'+(locked('mine')?' · Coin mine at Level '+featureLevel('mine'):'');
   byId('walletLink').setAttribute('aria-label',byId('walletLink').title+(locked('mine')?'':'. Open the coin mine'));
-  coinMine.setCoins(coins,force?0:gain);
+  coinMine.setCoins(coins,force?0:gain,mineInitialized);
   kingdom.setCoins(coins);
   if(pans.length)sound.coinReward(false,pans);
   if(view==='shop')updatePurchase();
@@ -369,7 +371,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    if(options.pack)selected=packs.find(item=>item.id===options.pack)||selected;
    shop();
   }
-  if(view==='mine'){coinMine.show(byId('arcBody'),wallet);if(wallet)coinMine.setCoins(displayedCoins)}
+  if(view==='mine'){coinMine.show(byId('arcBody'),wallet);if(wallet)coinMine.setCoins(displayedCoins,0,mineInitialized)}
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
   if(view==='upgrades'){sound.prepareGame('gdUpgrade');renderUpgrades()}
   if(view==='collection'){
@@ -752,7 +754,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   ]);
   sound.prepareGachaResult(pullCards(pull)[0]?.percent);
   if(pull.banner){beginChest(pull);return}
-  run=pull;packIndex=0;stage='sealed';stopTimers();packRareSeen.clear();
+  run=pull;packIndex=0;stage='sealed';stopTimers();packRareSeen.clear();packFlipped.clear();batch=null;
   preparePullOdds(pull).then(()=>{
    if(run===pull)prepareRareReveal(pullCards(pull),sound,wallet?.rareRevealMinimum);
   });
@@ -978,140 +980,195 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(displayedPull===last&&lastSoundedPull!==last.id){lastSoundedPull=last.id;playResultSound(last,best);}
  }
  function revealActions(){
-  const last=packIndex+1===run.quantity,shown=stage==='shown';
-  const next=shown?'<button type="button" class="primary" data-next>'+gdText(last?'View results':'Next pack')+'</button>':'';
-  return next+(hasProtectedDraw(run,packIndex,packRareSeen)||last&&shown?'':'<button type="button" class="outline" data-skip title="Show the rarest qualifying pull before results">'+gdText('Skip opening')+'</button>');
+  if(batch){
+   if(packFlipped.size===run.rows.length)return '<button type="button" class="primary" data-next>'+gdText('View results')+'</button>';
+   return '';
+  }
+  if(stage!=='shown')return '';
+  return '<button type="button" class="primary" data-next>'+gdText(packIndex+1===run.quantity?'View results':'Next pack')+'</button>';
  }
- function updateRevealActions(){
+ function updateRevealActions(focus=false){
   const actions=reveal.querySelector('.reveal-actions');
   actions.innerHTML=revealActions();
-  if(stage==='shown')actions.querySelector('[data-next]')?.focus({preventScroll:true});
+  if(focus)actions.querySelector('[data-next]')?.focus({preventScroll:true});
+ }
+ function openingTools(){
+  return '<div class="reveal-bar"><span>'+gdText('Pack opening')+'</span><div class="reveal-tools">'+
+   (run.quantity>1&&!batch?'<button type="button" class="outline" data-tear-all>'+gdText('Tear all packs')+'</button>':'')+
+   '<button type="button" class="outline" data-skip>'+gdText('Skip opening')+'</button>'+speaker()+'</div></div>';
  }
  function drawReveal(){
-  const p=packs.find(x=>x.id===run.packId),remaining=run.quantity-packIndex;
+  const p=packs.find(x=>x.id===run.packId),remaining=run.quantity-packIndex,count=openingHandSize(run,packIndex);
   reveal.style.setProperty('--foil',p.color);reveal.style.setProperty('--ink',p.dark);
-  const count=openingHandSize(run,packIndex);
-  const theater='<div class="opening-arena"><div class="tear-scene"><button type="button" class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+wrapper(p)+
-   '</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>';
-  reveal.innerHTML='<div class="opening-theater" data-pack-phase="sealed">'+packAmbience+
-   '<div class="reveal-bar"><span>'+gdText('Pack opening')+'</span><div class="reveal-tools">'+speaker()+'</div></div>'+
+  reveal.innerHTML='<div class="opening-theater" data-pack-phase="sealed">'+packAmbience+openingTools()+
    '<div class="opening-title"><h2 id="revealTitle">'+gdText(p.name+' Pack')+'</h2><p class="run-info">'+gdText('Pack '+(packIndex+1)+' of '+run.quantity+' · '+count+' cards')+'</p></div>'+
-   theater+'<div class="reveal-actions">'+revealActions()+'</div></div>';
+   '<div class="opening-arena"><div class="tear-scene"><button type="button" class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+wrapper(p)+
+   '</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>'+
+   '<div class="reveal-actions"></div></div>';
   reveal.scrollTop=0;
   const target=reveal.querySelector('[data-tear]');
   target.focus({preventScroll:true});
-  openingModel?.dispose();openingModel=mountPack(target.firstElementChild,p,'sealed',remaining,count);
+  openingModel=mountPack(target.firstElementChild,p,'sealed',remaining,count);
   releaseTear=bindPackTear(target,{reduced,onProgress:(amount,fromRight)=>openingModel?.tear(amount,fromRight),onStart:()=>{
-   stage='peeling';sound.play('tear');
-   target.closest('.opening-theater').dataset.packPhase='peeling';
-   reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
+   stage='peeling';target.closest('.opening-theater').dataset.packPhase='peeling';
+   sound.play('tear');reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
   },onOpen:()=>{openingModel?.releaseSeal();dealPack(p)}});
  }
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- function dealPack(pack){
-  const active=run,epoch=animationId;
-  const current=()=>epoch===animationId&&run===active&&reveal.open;
-  later(async ()=>{
-   await preparePullOdds(active);
-   if(!current())return;
-   releaseTear?.();releaseTear=null;stage='dealing';
-   const items=pullCards(active,packIndex),reduceMotion=reduced();
-   const arena=reveal.querySelector('.opening-arena'),origin=arena.querySelector('[data-tear]').getBoundingClientRect();
-   arena.innerHTML=packHand(items.map((item,i)=>({
-    ...item,rarity:cardRarity(item.row,item.row[10]),html:card(item.row,{index:i,deal:true,bonus:item.bonus,
-     fresh:item.fresh,finish:item.finish,serial:item.serial,drawChance:item})
-   })),wrapper(pack,'open'));
-   openingModel?.dispose();openingModel=mountPack(arena.querySelector('.mesh-pack'),pack,'open',1,items.length);
-   const theater=reveal.querySelector('.opening-theater');theater.dataset.packPhase='dealing';
-   const slots=[...arena.querySelectorAll('.pack-card')],pouch=arena.querySelector('.pack-pouch'),hint=arena.querySelector('.pack-hand-hint');
-   const animations=new Set();
-   let unpacked=0,turned=0,waiting=false;
-   openingHand={flip,cancel(){for(const a of animations)a.cancel()}};
-   function caption(label){hint.innerHTML=gdText(label);}
-   function track(animation){
-    if(!animation)return null;
-    animations.add(animation);animation.finished.then(()=>animations.delete(animation),()=>animations.delete(animation));
-    return animation;
-   }
-   function finishFlip(slot,i,item){
+ const printedItem=(item,i)=>({
+  ...item,rarity:cardRarity(item.row,item.row[10]),
+  html:card(item.row,{index:i,deal:true,bonus:item.bonus,fresh:item.fresh,finish:item.finish,serial:item.serial,drawChance:item})
+ });
+ function mountOpeningHand(items,region,onFlipped){
+  const active=run,epoch=animationId,slots=[...region.querySelectorAll('.pack-card')],animations=new Set();
+  let waiting=false,cancelled=false;
+  const current=()=>!cancelled&&epoch===animationId&&run===active&&reveal.open;
+  const cancel=()=>{cancelled=true;for(const animation of animations)animation.cancel()};
+  function track(animation){
+   if(!animation)return null;
+   animations.add(animation);
+   animation.finished.then(()=>animations.delete(animation),()=>animations.delete(animation));
+   return animation;
+  }
+  function flip(i){
+   const slot=slots[i],item=items[i];
+   if(!current()||waiting||!slot?.hasAttribute('data-landed')||slot.hasAttribute('data-flipped'))return;
+   const cinematic=automaticRevealTier(item);
+   if(cinematic)waiting=true;
+   const back=slot.querySelector('.pack-card-back');back.disabled=true;back.setAttribute('aria-hidden','true');
+   const face=slot.querySelector('.pack-card-front template');face.replaceWith(face.content);
+   slot.dataset.flipped='';sound.play('inspect');
+   const rotation=track(flipPackCard(slot,reduced()));
+   async function revealFace(){
     if(!current())return;
+    if(cinematic){
+     await openRare(item,{source:slot,skipAll:()=>progress(true)})?.done;
+     if(!current())return;
+     packRareSeen.add(item.drawIndex);waiting=false;
+    }else{
+     const bounds=slot.getBoundingClientRect();
+     const pan=Math.max(-.55,Math.min(.55,(bounds.left+bounds.width/2-reveal.getBoundingClientRect().left-reveal.clientWidth/2)/Math.max(160,reveal.clientWidth*.65)));
+     landPull(item,i,pan);
+    }
+    packFlipped.add(item.drawIndex);
     slot.querySelector('.pack-card-front').inert=false;
     slot.querySelector('.level-card').dataset.foilRevealed='';
+    onFlipped(item);
+    const next=slots.find(card=>card.hasAttribute('data-landed')&&!card.hasAttribute('data-flipped'));
+    if(next||batch)(next?.querySelector('.pack-card-back')||slot.querySelector('.level-card')).focus({preventScroll:true});
+   }
+   if(rotation)rotation.finished.then(revealFace,()=>{});else void revealFace();
+  }
+  openingHand={flip,cancel,get waiting(){return waiting}};
+  return {slots,current,track};
+ }
+ function dealPack(pack){
+  const active=run,epoch=animationId;
+  later(async ()=>{
+   await preparePullOdds(active);
+   if(epoch!==animationId||run!==active||!reveal.open)return;
+   releaseTear?.();releaseTear=null;stage='dealing';
+   const items=pullCards(active,packIndex),remaining=active.quantity-packIndex,reduceMotion=reduced();
+   const arena=reveal.querySelector('.opening-arena'),origin=arena.querySelector('[data-tear]').getBoundingClientRect();
+   arena.innerHTML=packHand(items.map(printedItem),wrapper(pack,'open'),remaining-1);
+   openingModel?.dispose();openingModel=mountPack(arena.querySelector('.mesh-pack'),pack,'open',remaining,items.length);
+   const theater=reveal.querySelector('.opening-theater'),pouch=arena.querySelector('.pack-pouch'),hint=arena.querySelector('.pack-hand-hint');
+   theater.dataset.packPhase='dealing';
+   let turned=0;
+   const {slots,current,track}=mountOpeningHand(items,arena,()=>{
     turned++;
-    if(turned===slots.length&&unpacked===slots.length){
-     stage='shown';theater.dataset.packPhase='shown';caption('All cards revealed');updateRevealActions();
-    }else{
-     caption('Flip a card · '+turned+' / '+slots.length+' revealed');
-     if(protectedItem(item))updateRevealActions();
-     const next=slots.find(card=>card.dataset.landed!==undefined&&!card.hasAttribute('data-flipped'));
-     next?.querySelector('.pack-card-back').focus({preventScroll:true});
-    }
-   }
-   function flip(i){
-    const slot=slots[i],item=items[i];
-    if(!current()||waiting||!slot?.hasAttribute('data-landed')||slot.hasAttribute('data-flipped'))return;
-    // A rare cutscene owns input until it closes, so a second tap cannot replace it.
-    const cinematic=automaticRevealTier(item);
-    if(cinematic)waiting=true;
-    const back=slot.querySelector('.pack-card-back');back.disabled=true;
-    const face=slot.querySelector('.pack-card-front template');
-    face.replaceWith(face.content);
-    slot.dataset.flipped='';back.setAttribute('aria-hidden','true');
-    sound.play('inspect');
-    const rotation=track(flipPackCard(slot,reduceMotion));
-    async function revealFace(){
-     if(!current())return;
-     if(cinematic){
-      const scene=openRare(item,{source:slot,skipAll:()=>progress(true)});
-      await scene?.done;
-      if(!current())return;
-      packRareSeen.add(item.drawIndex);waiting=false;
-     }else{
-      const bounds=slot.getBoundingClientRect();
-      const pan=Math.max(-.55,Math.min(.55,(bounds.left+bounds.width/2-reveal.getBoundingClientRect().left-reveal.clientWidth/2)/Math.max(160,reveal.clientWidth*.65)));
-      landPull(item,i,pan);
-     }
-     finishFlip(slot,i,item);
-    }
-    if(rotation)rotation.finished.then(revealFace,()=>{});else void revealFace();
-   }
+    if(turned===slots.length){
+     stage='shown';theater.dataset.packPhase='shown';caption('All cards revealed');updateRevealActions(true);
+    }else caption('Flip a card · '+turned+' / '+slots.length+' revealed');
+   });
+   function caption(label){hint.innerHTML=gdText(label);}
    function extract(i){
     if(!current())return;
     if(i===slots.length){
-     if(stage!=='shown'){stage='choosing';theater.dataset.packPhase='choosing';caption('Flip a card · '+turned+' / '+slots.length+' revealed');}
+     for(const slot of slots){
+      const scene=slot.querySelector('[data-back-scene]');
+      if(scene)scene.replaceWith(scene.content);
+      slot.dataset.landed='';slot.querySelector('.pack-card-back').disabled=false;
+     }
+     stage='choosing';theater.dataset.packPhase='choosing';caption('Flip a card · 0 / '+slots.length+' revealed');
+     if(document.activeElement===document.body||document.activeElement===reveal)slots[0]?.querySelector('.pack-card-back').focus({preventScroll:true});
      return;
     }
-    const slot=slots[i],back=slot.querySelector('.pack-card-back');
-    const sliding=track(drawFromWrapper(slot,pouch,reduceMotion));
+    const slot=slots[i],sliding=track(drawFromWrapper(slot,pouch,reduceMotion));
     slot.removeAttribute('data-unseen');
-    const clearMouth=()=>{if(current())openingModel.setCardsLeft(slots.length-i-1)};
+    const clearMouth=()=>{if(current())openingModel?.setCardsLeft(slots.length-i-1)};
     if(sliding)later(clearMouth,sliding.effect.getTiming().duration*cardExitFraction);else clearMouth();
     if(!reduceMotion)sound.sweep(i,0);
-    function place(){
-     if(!current())return;
-     slot.dataset.landed='';back.disabled=false;unpacked++;
-     if(i===0){
-      caption('Tap or press Enter to flip a card');
-      if(document.activeElement===document.body||document.activeElement===reveal)back.focus({preventScroll:true});
-     }
-     extract(i+1);
-    }
-    if(sliding)sliding.finished.then(place,()=>{});else place();
+    const place=()=>{delete slot.dataset.extracting;extract(i+1)};
+    if(sliding){slot.dataset.extracting='';sliding.finished.then(place,()=>{});}else place();
    }
    caption('Drawing cards…');
    const move=track(moveOpenWrapper(pouch,origin,reduceMotion));
    if(move)move.finished.then(()=>extract(0),()=>{});else extract(0);
   },reduced()?0:445);
  }
+ const batchPageSize=8;
+ async function tearAllPacks(){
+  if(!run||batch||run.quantity<2||['saving','finale','summary'].includes(stage))return;
+  const active=run,pack=packs.find(item=>item.id===active.packId);
+  stopTimers();stage='batch';sound.play('tear');
+  batch={filter:-1,page:0,groups:Array.from({length:active.quantity},()=>[])};
+  const selection=batch;
+  const shells=batch.groups.map((_,i)=>'<button type="button" data-pack-filter="'+i+'" aria-label="Opened pack '+(i+1)+'" aria-pressed="false">'+
+   '<img src="'+coinPackPoster(pack.id)+'" style="--opened-top:'+(pack.id==='godly'?'18%':'8%')+'" loading="lazy" alt=""><span><b>'+number(i+1)+'</b><small data-pack-progress="'+i+'"></small></span></button>').join('');
+  reveal.innerHTML='<div class="opening-theater pack-batch" data-pack-phase="batch">'+packAmbience+openingTools()+
+   '<div class="opening-title"><h2 id="revealTitle">'+gdText(pack.name+' Packs')+'</h2><p class="run-info">'+gdText(active.quantity+' packs opened · '+active.rows.length+' cards')+'</p></div>'+
+   '<div class="pack-batch-layout"><aside class="pack-used" aria-label="Opened packs"><h3>'+gdText('Opened packs')+'</h3>'+
+   '<button type="button" class="outline" data-pack-filter="-1" aria-label="All opened packs" aria-pressed="true">'+gdText('All')+'</button>'+
+   '<div class="pack-used-list">'+shells+'</div></aside>'+
+   '<section class="pack-batch-deck" aria-label="Cards from opened packs"><div class="pack-batch-caption">'+
+   '<p class="pack-hand-hint" role="status">'+gdText('Drawing cards…')+'</p><div class="paging">'+
+   '<button type="button" class="outline" data-pack-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-pack-page-number></span>'+
+   '<button type="button" class="outline" data-pack-page="1" aria-label="Next page">'+ico('right')+'</button></div></div>'+
+   '<div class="pack-batch-cards"></div><div class="reveal-actions"></div></section></div></div>';
+  reveal.scrollTop=0;
+  await preparePullOdds(active);
+  if(batch!==selection||run!==active||!reveal.open||stage!=='batch')return;
+  const drawOrder=pullCards(active).sort((a,b)=>a.drawIndex-b.drawIndex);
+  let offset=0;
+  for(let i=0;i<selection.groups.length;i++){
+   const end=offset+openingHandSize(active,i);
+   selection.groups[i]=drawOrder.slice(offset,end).sort(comparePullRarity);offset=end;
+  }
+  selection.cards=selection.groups.flat();
+  showBatchPage(true);
+ }
+ function paintBatch(){
+  const hint=reveal.querySelector('.pack-batch .pack-hand-hint');
+  hint.innerHTML=gdText(packFlipped.size===run.rows.length?'All cards revealed':packFlipped.size+' / '+run.rows.length+' revealed');
+  batch.groups.forEach((items,i)=>{
+   const complete=items.reduce((count,item)=>count+Number(packFlipped.has(item.drawIndex)),0);
+   const label=reveal.querySelector('[data-pack-progress="'+i+'"]');
+   label.textContent=complete+'/'+items.length;
+   label.parentElement.parentElement.toggleAttribute('data-complete',complete===items.length);
+  });
+  updateRevealActions(packFlipped.size===run.rows.length);
+ }
+ function showBatchPage(focus=false){
+  if(!batch?.cards||openingHand?.waiting)return;
+  openingHand?.cancel();
+  const {filter,page,groups,cards}=batch,pool=filter<0?cards:groups[filter];
+  const first=page*batchPageSize,pages=Math.ceil(pool.length/batchPageSize);
+  const items=pool.slice(first,first+batchPageSize),region=reveal.querySelector('.pack-batch-cards');
+  region.innerHTML=packCards(items.map(printedItem),{flipped:packFlipped});
+  mountOpeningHand(items,region,paintBatch);paintBatch();
+  reveal.querySelector('[data-pack-page-number]').textContent=(page+1)+' / '+pages;
+  reveal.querySelector('[data-pack-page="-1"]').disabled=page===0;
+  reveal.querySelector('[data-pack-page="1"]').disabled=page+1>=pages;
+  for(const button of reveal.querySelectorAll('[data-pack-filter]'))button.setAttribute('aria-pressed',String(Number(button.dataset.packFilter)===filter));
+  if(focus)region.querySelector('.pack-card-back:enabled')?.focus({preventScroll:true});
+ }
  async function progress(skip){
-  if(!run||['saving','finale','summary'].includes(stage)||(!skip&&stage!=='shown'))return;
-  if(skip&&hasProtectedDraw(run,packIndex,packRareSeen))return;
-  const active=run,opened=skip?active.quantity:packIndex+1;
-  // When that card is already on screen, let its scene finish without replaying it.
-  const currentHighlight=skip&&activeRare&&activeRare.drawIndex===rarestHighlight(active)?.drawIndex?activeRare.scene:null;
-  stopTimers(Boolean(currentHighlight));stage='saving';
-  const nextButton=reveal.querySelector('[data-next]');
-  if(nextButton)nextButton.disabled=true;
+  if(!run||['saving','finale','summary'].includes(stage)||(!skip&&stage!=='shown'&&!(batch&&packFlipped.size===run.rows.length)))return;
+  const active=run,opened=skip||batch?active.quantity:packIndex+1;
+  const highlight=skip?activeRare:null;
+  stopTimers(Boolean(highlight));stage='saving';
+  for(const button of reveal.querySelectorAll('[data-skip],[data-tear-all],[data-next]'))button.disabled=true;
   const current=()=>reveal.open&&run===active;
   if(opened<active.quantity){
    packIndex=opened;stage='sealed';drawReveal();sound.play('stack');return;
@@ -1119,13 +1176,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(skip){
    stage='finale';
    try{
-    if(currentHighlight){await currentHighlight.done}
-    else{
-     await preparePullOdds(active);
-     if(!current())return;
-     const best=rarestHighlight(active);
-     if(best&&!packRareSeen.has(best.drawIndex))await openRare(best)?.done;
-    }
+    if(highlight){await highlight.scene.done;packRareSeen.add(highlight.drawIndex)}
+    await preparePullOdds(active);
+    if(!current())return;
+    const best=rarestHighlight(active);
+    if(best&&!packRareSeen.has(best.drawIndex))await openRare(best)?.done;
    }catch(error){failure(error)}
   }
   if(!current())return;
@@ -1134,12 +1189,18 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  reveal.addEventListener('cancel',event=>event.preventDefault());
  reveal.addEventListener('close',()=>{
   if(stage!=='summary')stopTimers();
-  run=null;stage='closed';
+  run=null;batch=null;stage='closed';
   if(view==='shop')updatePurchase();
  });
  reveal.onclick=e=>{
   if(e.target.closest('[data-reveal-sound]')){toggleSound();return}
   if(e.target.closest('[data-skip]')){progress(true);return}
+  if(e.target.closest('[data-tear-all]')){void tearAllPacks();return}
+  const filterButton=e.target.closest('[data-pack-filter]'),pageButton=e.target.closest('[data-pack-page]');
+  if(batch?.cards&&stage==='batch'&&!openingHand?.waiting){
+   if(filterButton){batch.filter=Number(filterButton.dataset.packFilter);batch.page=0;showBatchPage();return}
+   if(pageButton){batch.page+=Number(pageButton.dataset.packPage);showBatchPage(true);return}
+  }
   if(e.target.closest('[data-next]')){progress(false);return}
   const flip=e.target.closest('[data-pack-flip]');if(flip){openingHand?.flip(Number(flip.dataset.packFlip));return}
   const btn=e.target.closest('[data-card]');if(btn&&btn.closest('[data-flipped]')){const row=run?.rows.find(r=>r[0]===Number(btn.dataset.card));if(row)inspectCard(btn,row)}

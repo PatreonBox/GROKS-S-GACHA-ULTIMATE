@@ -28,10 +28,11 @@ import {social,socialPrivacy} from './social.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,needsAchievementSeed,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
+import {resetWallet} from './save-reset.mjs';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
-import {demonKeyRestockMs,initDemonKeys,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
+import {demonKeyRestockMs,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
 import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
 import {archivedMergeRequest,mergeHistory,recordMerge} from './merge-history.mjs';
 import {gachaHistory,recordGachaOpening} from './gacha-history.mjs';
@@ -313,6 +314,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const archived=!previous&&action==='card.merge'?await archivedMergeRequest(db,record.player_id,requestId,fingerprint):null;
   if(previous||archived){
    const receipt=previous?JSON.parse(previous.result):{coinEconomyVersion,result:archived};
+   if(receipt?.saveReset)reject('This request was recorded before your save reset.',409);
    if(receipt?.fingerprint&&receipt.fingerprint!==fingerprint)reject('This request ID belongs to a different action.',409);
    // The receipt may have committed after the profile read.
    const current=await profile(db,session.owner,false);
@@ -343,14 +345,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    powerIsCurrent(record)&&record.collection_rep!=null&&record.collection_rep<Number.MAX_SAFE_INTEGER&&!needsAchievementSeed(wallet);
   let result,records;
   if(reset){
-   const {legacyTransfer,demonBanner,dailyRewards}=wallet;
-   wallet=newWallet();
-   if(legacyTransfer)wallet.legacyTransfer=legacyTransfer;
-   if(dailyRewards)wallet.dailyRewards=dailyRewards;
-   if(demonBanner){
-    wallet.demonKeys=0;
-    wallet.demonBanner=demonBanner.keyShop?{keyShop:demonBanner.keyShop}:{};
-   }else initDemonKeys(wallet);
+   wallet=resetWallet(wallet);
    result={reset:true};
   }else if(passiveMine){
    if(action==='mine.return')result=reserveAwayMine(wallet,now,args.awayMs);

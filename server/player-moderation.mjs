@@ -11,6 +11,8 @@ import {initDemonKeys,keyLimit,rewardDemonKeys} from '../web/demon-keys.js';
 import {maxBanMinutes} from '../web/admin-rules.js';
 import {activeBan} from './ban-status.mjs';
 import {setLuckOverride} from './admin-luck.mjs';
+import {resetWallet,clearPlayerProgress} from './save-reset.mjs';
+import {rankingVersion} from './player-rankings.mjs';
 
 function managePlayer(record){
  const wallet=normalizeWallet(JSON.parse(record.wallet));
@@ -25,7 +27,9 @@ async function moderate(db,actor,body){
  const {id,action,amount,requestId}=body;
  const durationMinutes=body.durationMinutes??null;
  if(!isUuid(id)||!isUuid(requestId)||id===actor.player_id)reject('Choose another player.');
- if(!['level','coins','demonKeys','luck','ban','unban'].includes(action))reject('Choose a valid player action.');
+ if(!['level','coins','demonKeys','luck','ban','unban','reset'].includes(action))reject('Choose a valid player action.');
+ const reset=action==='reset';
+ if(reset&&body.confirmation!=='RESET')reject('Type RESET to confirm this player’s save reset.');
  if(action==='ban'&&durationMinutes!==null&&(!Number.isSafeInteger(durationMinutes)||durationMinutes<1||durationMinutes>maxBanMinutes))
   reject('Enter a ban duration between 1 minute and 365 days.');
  if(action==='coins'&&!validCoinAmount(amount))reject('Enter a coin amount with at most one decimal place.');
@@ -43,8 +47,15 @@ async function moderate(db,actor,body){
     reject('This request has already been used.',409);
    return managePlayer(await findPlayer(db,id));
   }
-  const now=Date.now(),writeId=crypto.randomUUID(),wallet=normalizeWallet(JSON.parse(record.wallet));
-  const result={previous:action==='coins'?wallet.coins:action==='level'?playerProgress(wallet.playerXp).level:record.banned_at};
+  const now=Date.now(),writeId=crypto.randomUUID(),previousWallet=normalizeWallet(JSON.parse(record.wallet));
+  const wallet=reset?resetWallet(previousWallet):previousWallet;
+  if(reset){
+   wallet.cardsRevision=record.revision+1;
+   for(const field of ['profileHidden','shareKingdom','shareBestCard','shareBadges','marketExcluded']){
+    if(Object.hasOwn(previousWallet,field))wallet[field]=previousWallet[field];
+   }
+  }
+  const result={previous:action==='coins'?wallet.coins:action==='level'||reset?playerProgress(previousWallet.playerXp).level:record.banned_at};
   let banned=record.banned_at,until=record.banned_until;
   if(action==='level'){
    await seedAchievements(db,id,wallet,now);
@@ -70,12 +81,13 @@ async function moderate(db,actor,body){
   }
   if(action==='unban'){banned=null;until=null;}
   if(action==='level'||action==='coins')wallet.marketExcluded=true;
-  result.value=action==='demonKeys'?wallet.demonKeys:['coins','level','luck'].includes(action)?amount:banned;
-  const writes=[db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,last_request=?,ranking_xp=?,banned_at=?,banned_until=?
+  result.value=reset?0:action==='demonKeys'?wallet.demonKeys:['coins','level','luck'].includes(action)?amount:banned;
+  const writes=[db.prepare(`UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=?,last_request=?,ranking_xp=?,banned_at=?,banned_until=?${reset?',collection_rep=0,collection_power=0,power_version='+rankingVersion:''}
     WHERE player_id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM game_admin_player_actions WHERE admin_id=? AND request_id=?)`)
    .bind(serializeWallet(wallet),now,writeId,wallet.playerXp||0,banned,until,id,record.revision,actor.player_id,requestId),
   db.prepare(`INSERT INTO game_admin_player_actions(admin_id,request_id,player_id,action,result,created_at)
     SELECT ?,?,?,?,?,? WHERE ${byWrite}`).bind(actor.player_id,requestId,id,action,JSON.stringify(result),now,id,writeId)];
+  if(reset)writes.push(...clearPlayerProgress(db,id,now,byWrite,[id,writeId]));
   if(action==='ban')writes.push(db.prepare(`UPDATE game_trades SET status='cancelled',resolved_at=?
     WHERE status='pending' AND expires_at>? AND (sender_id=? OR recipient_id=?) AND ${byWrite}`)
    .bind(now,now,id,id,id,writeId),

@@ -19,17 +19,20 @@ const minePrice=base=>Math.ceil(coinPrice(base)*13/10);
 
 export const mineMachines=[
  {id:'cursor',name:'Auto Cursor',price:1.5,rate:0.1,color:'#8deef1',art:'/assets/mine/pointer.png',action:'Earns coins and strengthens taps every 4 cursors up to 80.'},
- {id:'press',name:'Coin Press',plural:'Coin Presses',price:14,rate:1.2,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'Stamps fresh coins in the forge.',after:8},
- {id:'mint',name:'Shopkeeper',price:280,rate:13,color:'#bfa7ff',art:'/assets/mine/shopkeeper.webp',action:'Runs the mint and unlocks passive income skills.',after:6},
+ {id:'press',name:'Saw Press',plural:'Saw Presses',price:14,rate:1.2,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'Cuts and stamps fresh coins.',after:8},
+ {id:'spider',name:'Spider Grab',price:72,rate:4.4,color:'#d5aaff',art:'/card-art/backs/spider.webp',action:'Picks coins off the press and drops them into your tray.',after:6},
+ {id:'mint',name:'Shopkeeper',price:280,rate:13,color:'#ff9faf',art:'/interface-art/mine/shopkeeper.webp',action:'Sells coins from your stash and unlocks mint skills.',after:6},
+ {id:'scratch',name:'Scratch',plural:'Scratch units',price:1650,rate:55,color:'#7fe3dd',art:'/assets/mine/shopkeeper.webp',action:'Polishes loose metal into coins for the shop.',after:6},
  {id:'reactor',name:'Crystal Reactor',price:10500,rate:290,color:'#7cf5c3',art:'/assets/mine/crystal-reactor.webp',action:'Powers the advanced tap and production skills.',after:6},
  {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:15000,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints massive batches and opens the final skill branches.',after:6}
 ].map(machine=>({...machine,rate:machine.rate/2}));
 
 const tap='#ffdb82',auto='#87eff7',forge='#c7adff',core='#ffa3dd';
 const mineArt=name=>'/assets/mine/'+name+'.webp';
+const machineArt=id=>mineMachines.find(machine=>machine.id===id).art;
 const icons={
  coin:'/assets/packs/coin.png',gem:'/assets/packs/gem.png',cursor:mineMachines[0].art,
- press:mineMachines[1].art,keeper:mineMachines[2].art,crystal:mineMachines[3].art,foundry:mineMachines[4].art,
+ press:machineArt('press'),keeper:machineArt('mint'),crystal:machineArt('reactor'),foundry:machineArt('foundry'),
  robot:mineArt('forge-robot'),wave:mineArt('quick-wave'),ship:mineArt('clockwork-ship'),
  orb:'/assets/battle/orbits/orb-2.webp',key:mineArt('gold-key'),core:mineArt('core')
 };
@@ -39,7 +42,7 @@ export const mineSkills=[
  {id:'spring',name:'Spring Load',x:82,y:6,art:icons.wave,color:tap,parents:['pick'],price:14,requires:['cursor',4],tap:0.2,description:'+0.2 coins per tap'},
  {id:'clockwork',name:'Clockwork',x:49,y:15,art:icons.ship,color:auto,parents:['pick'],price:28,requires:['cursor',8],rate:25,description:'+25% passive income'},
  {id:'redial',name:'Turbo Cursor',x:34,y:15,art:icons.ship,color:auto,parents:['clockwork'],price:550,requires:['cursor',20],tap:0.8,rate:10,description:'+0.8 coins per tap and +10% passive income'},
- {id:'dies',name:'Reinforced Dies',x:82,y:15,art:icons.press,color:forge,parents:['pick'],price:450,requires:['press',10],doubles:['press'],description:'2× Coin Press output'},
+ {id:'dies',name:'Reinforced Dies',x:82,y:15,art:icons.press,color:forge,parents:['pick'],price:450,requires:['press',10],doubles:['press'],description:'2× Saw Press output'},
  {id:'hammer',name:'Forge Hammer',x:13,y:27,art:icons.robot,color:tap,parents:['grip'],price:175,requires:['press',5],tap:1.5,tapRateBp:20,description:'+1.5 coins per tap'},
  {id:'quickstrike',name:'Quick Strike',x:35,y:26,art:icons.wave,color:tap,parents:['grip'],price:220,requires:['cursor',15],tap:1.2,description:'+1.2 coins per tap'},
  {id:'shifts',name:'Extra Shift',x:53,y:28,art:icons.keeper,color:auto,parents:['clockwork'],price:1400,requires:['mint',5],rate:50,description:'+50% passive income'},
@@ -54,7 +57,7 @@ export const mineSkills=[
  {id:'prismtap',name:'Prism Strike',x:11,y:60,art:icons.wave,color:tap,parents:['titan'],price:1150000,requires:['reactor',14],tap:35,description:'+35 coins per tap'},
  {id:'swarm',name:'Cursor Swarm',x:36,y:52,art:icons.cursor,color:auto,parents:['quickstrike','shifts'],price:780000,requires:['cursor',50],doubles:['cursor'],rate:40,description:'2× Auto Cursor output and +40% passive income'},
  {id:'nightshift',name:'Night Shift',x:56,y:53,art:icons.ship,color:auto,parents:['overdrive'],price:2900000,requires:['foundry',8],rate:100,description:'+100% passive income'},
- {id:'prismdies',name:'Prism Dies',x:89,y:52,art:icons.crystal,color:forge,parents:['cooling'],price:3600000,requires:['foundry',12],doubles:['press','mint'],description:'2× Coin Press and Shopkeeper output'},
+ {id:'prismdies',name:'Prism Dies',x:89,y:52,art:icons.crystal,color:forge,parents:['cooling'],price:3600000,requires:['foundry',12],doubles:['press','mint'],description:'2× Saw Press and Shopkeeper output'},
  {id:'fusion',name:'Fusion Core',x:74,y:61,art:icons.core,color:core,parents:['network','overdrive'],price:4750000,requires:['foundry',4],doubles:['reactor','foundry'],description:'2× Reactor and Foundry output'},
  {id:'embercrew',name:'Ember Crew',x:89,y:63,art:icons.foundry,color:forge,parents:['fusion','prismdies'],price:16500000,requires:['foundry',18],rate:65,description:'+65% passive income'},
  {id:'pulsedriver',name:'Pulse Driver',x:22,y:69,art:icons.wave,color:tap,parents:['titan','swarm'],price:10500000,requires:['reactor',25],tap:400,tapRateBp:40,description:'+400 coins per tap'},
@@ -139,7 +142,7 @@ export function mineNextMachine(mine){
 }
 export function mineMachineLock(mine,id){
  const machine=byId.get(id);
- if(machine.parent&&machineOwned(mine,machine.parent.id)<machine.after)return ownRequirement(machine.parent,machine.after);
+ if(!machineOwned(mine,id)&&machine.parent&&machineOwned(mine,machine.parent.id)<machine.after)return ownRequirement(machine.parent,machine.after);
  return '';
 }
 export function mineSkillRequirements(mine,id){
