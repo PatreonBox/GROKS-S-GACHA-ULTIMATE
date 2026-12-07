@@ -197,8 +197,11 @@ body .drill-modal .drill-actions button {min-height:42px}
 .mini-game-browser .mini-course-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:8px}
 .mini-game-browser .mini-course-grid button{min-height:105px;border:2px solid #45291c;border-radius:5px}
 .mini-game-browser .mini-course-grid button[aria-pressed=true]{border-color:#f9dc55;box-shadow:0 0 0 2px #312117}
+.mini-game-browser .mini-course-grid button>span{width:100%;container-type:inline-size}
 .mini-game-browser .mini-course-grid small{font:normal .83rem/1.1 var(--gd-print-font)}
-.mini-game-browser .mini-course-grid strong{font:normal clamp(16px,1.5vw,22px)/1.08 var(--gd-print-font);text-shadow:0 2px 1px #100c1c}
+.mini-game-browser .mini-course-grid strong{
+ font:normal clamp(13px,11cqi,21px)/1.12 var(--gd-print-font);text-shadow:0 2px 1px #100c1c;text-wrap:balance;
+}
 .mini-game-browser .mini-remix-arena{border-color:#ad7048;color:#fff4dc}
 .mini-game-browser .mini-remix-arena summary{font:normal clamp(16px,1.5vw,21px) var(--gd-print-font);padding-block:7px}
 #battleRoom .campaign-heading,.campaign-focus-title{background:transparent;border:0}

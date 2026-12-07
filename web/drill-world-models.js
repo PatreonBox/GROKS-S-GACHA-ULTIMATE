@@ -16,10 +16,6 @@ const HURT='#fa6b8c';
 const lit={light:1};
 const bar=(g,x,y,z,width,depth,height,color)=>g.box(x,y,z,width,depth,height,color,lit);
 
-export function paintDrillDeck(g){
- // The blue underlay also covers the first frame while the real panels load.
- g.box(0,-1020,-127,486,2490,16,'#153d69');
-}
 function stripe(g,x,y,z,w,d,color){
  g.surface([[x-w/2,y-d/2,z],[x+w/2,y-d/2,z],[x+w/2,y+d/2,z],[x-w/2,y+d/2,z]],color,lit);
 }
@@ -124,7 +120,6 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
  const {strike,actor,portalImpact}=visual,clock=visual.clock??time;
  const clamped=kind==='endurance'&&portalImpact!==undefined&&run.inverted;
  const clampLane=clamped?drillLanes.reduce((best,lane,i)=>Math.abs(x-lane)<Math.abs(x-drillLanes[best])?i:best,0):undefined;
- if(!visual.hasDeck)paintDrillDeck(g,kind);
  runway(g,run,a,depthScale,visual.software);
  let next=true;
  for(const gate of run.gates){

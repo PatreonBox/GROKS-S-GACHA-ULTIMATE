@@ -37,8 +37,8 @@ import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
 import {createTidalRunClock,recordTidalHold,tidalFlightHistory} from '../web/tidal-video-runner.js';
 import {deployedCopyPrint} from '../web/card-serials.js';
-import {STEP,makeCourse,newAttempt,advanceRunner,runnerWaveVelocity} from '../web/remix-physics.js';
-import {findRemix} from '../web/remixes.js';
+import {STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from '../web/remix-physics.js';
+import {findRemix,remixCatalog} from '../web/remixes.js';
 import {replayTidalVideo,replayRemix,runnerInput} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
 import {bindRunnerControls} from '../web/remix-controls.js';
@@ -97,6 +97,24 @@ test('Breakwater stops at first contact with a sliding saw even when it reverses
  assert.equal(wave.contact,'saw');
  const distance=Math.hypot(wave.x-saw.x,wave.y-breakwaterSawY(saw,wave.time));
  assert.ok(Math.abs(distance-breakwaterRadius-saw.radius)<1e-9);
+});
+
+test('current wave ramps use the same 45-degree geometry for play and replay',()=>{
+ const gridEdge=([x0,y0],[x1,y1])=>x0===x1||y0===y1||Math.abs(x1-x0)===Math.abs(y1-y0);
+ for(const hazard of breakwaterCourse.hazards.filter(h=>h.kind!=='saw')){
+  assert.ok(hazard.points.every((p,i)=>gridEdge(p,hazard.points.at(i-1))));
+ }
+ for(const remix of remixCatalog.filter(r=>r.mode==='wave'&&!r.retired)){
+  for(const course of [makeCourse(remix),createEndlessCourse(remix,42)]){
+   if(course.mode!=='wave')continue;
+   for(const wall of course.hazards){
+    assert.ok(wall.points.every((p,i)=>gridEdge(p,wall.points.at(i-1))),remix.level);
+   }
+   assert.ok(course.tunnel.every(n=>n.bottom-n.top>=32),remix.level);
+  }
+ }
+ const old=makeCourse(findRemix(4284013),{version:7});
+ assert.ok(old.hazards.some(h=>h.points.some((p,i)=>!gridEdge(p,h.points.at(i-1)))));
 });
 
 test('Wave trail retains corners from beyond the left edge to the current position',()=>{
@@ -276,7 +294,7 @@ test('a press and release between wave ticks survive rendering and server verifi
  while(advanceRunner(run,course,remix,STEP)==='running')ticks++;
  ticks++;
  const expected=Math.min(99,Math.floor(100*run.x/course.end));
- assert.equal(replayRemix(remix,{start:0,version:5},{ticks,trace},ticks*STEP*1000+20),expected);
+ assert.equal(replayRemix(remix,{start:0,version:course.waveVersion},{ticks,trace},ticks*STEP*1000+20),expected);
  const cube=newAttempt(makeCourse(findRemix(6508283)));
  assert.throws(()=>runnerInput(cube,'wave',[.4,true]),/Invalid arcade controls/);
 });

@@ -222,20 +222,21 @@ function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
    gl.vertexAttribPointer(index,size,gl.FLOAT,false,stride*4,offset*4);
   }
  }
- function imageTexture(img){
+ function imageTexture(img,{repeat=false}={}){
   const canvasSource=typeof img?.getContext==='function';
   if(canvasSource?!img.width||!img.height:!img?.complete||!img.naturalWidth)return null;
-  const key=canvasSource?img:img.currentSrc||img.src;
+  const key=canvasSource?img:(repeat?'repeat:':'')+(img.currentSrc||img.src);
   if(invalid.has(key))return null;
   const was=textures.get(key);if(was)return was;
   const texture=gl.createTexture();
   try{
    gl.bindTexture(gl.TEXTURE_2D,texture);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
+   if(repeat)gl.generateMipmap(gl.TEXTURE_2D);
   }catch{gl.deleteTexture(texture);invalid.add(key);return null}
   if(textures.size>=72){
    const oldest=textures.keys().next().value;gl.deleteTexture(textures.get(oldest));textures.delete(oldest);
@@ -268,7 +269,7 @@ function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
   }
   flush();
  }
- function render(matrix,meshes,clear=[0,0,0,0],floor,actor,tiles){
+ function render(matrix,meshes,clear=[0,0,0,0],floor,actor){
   if(disposed||gl.isContextLost())return false;
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.clearColor(...clear);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -276,17 +277,6 @@ function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
   gl.bindTexture(gl.TEXTURE_2D,white);
   gl.uniform1i(hasPhoto,0);
   for(const mesh of meshes)geometryStream(mesh,'opaque');
-  if(tiles?.texture){
-   gl.uniform1i(hasPhoto,1);gl.bindTexture(gl.TEXTURE_2D,tiles.texture);
-   const translated=tiles.matrix;translated.set(matrix);
-   for(const y of tiles.offsets){
-    for(let i=0;i<4;i++)translated[i+12]=matrix[i+12]+matrix[i+4]*y;
-    gl.uniformMatrix4fv(perspective,false,translated);
-    geometryStream(tiles.mesh,'face');
-   }
-   gl.uniformMatrix4fv(perspective,false,matrix);
-   gl.uniform1i(hasPhoto,0);gl.bindTexture(gl.TEXTURE_2D,white);
-  }
   if(actor){
    gl.uniformMatrix4fv(perspective,false,actor.matrix);
    geometryStream(actor.mesh,'opaque');
@@ -354,7 +344,7 @@ export function rendererFor(canvas,{onGraphicsChange,antialias=true,software=tru
   canvas:surface,
   get kind(){return renderer?.kind;},
   get graphicsState(){return state;},
-  imageTexture(image){return renderer?.imageTexture(image);},
+  imageTexture(image,options){return renderer?.imageTexture(image,options);},
   render(...args){
    if(closed||!renderer)return false;
    if(renderer.kind==='software'&&layer){

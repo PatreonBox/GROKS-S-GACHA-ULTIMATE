@@ -1,8 +1,8 @@
-import {panelScale,panelMaxZ,panelTop,panelOffsets,paintPanelFaces} from './drill-platform.js';
+import {paintDrillPlatform} from './drill-platform.js';
 import {drillPace,drillViewScale} from './drill-physics.js';
 import {createGeometry,rendererFor,orientation,viewMatrix,rgba} from './scene-gl.js';
 import {updateGraphicsNotice} from './graphics-view.js';
-import {paintDrillDeck,paintDrillWorld,gravityRise,portalCubeHeight} from './drill-world-models.js';
+import {paintDrillWorld,gravityRise,portalCubeHeight} from './drill-world-models.js';
 import {forgeImpactAge,recordForgeStrike} from './drill-forge-effects.js';
 import {drillSprites} from './drill-sprites.js';
 import {starterCube} from './cube-catalog.js';
@@ -36,25 +36,18 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  const surface=renderer.canvas;
  surface.tabIndex=0;
  surface.setAttribute('aria-label',canvas.getAttribute('aria-label'));
- const mesh=createGeometry(),deck=createGeometry(),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ const mesh=createGeometry(),reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let width=0,height=0,matrix=null,last=-Infinity,current=null,closed=false,actor=null;
  let strike=null,missAt=0,portalImpactAt=null,tailFrame=0,contactPlayed=false;
  let softwareBudget=150000,slowFrames=0,resizePending=false;
  const redraw=()=>{if(current)draw(current,true)};
  const load=url=>{const img=new Image();img.onload=redraw;img.src=url;return img};
  const kind=stage.dataset.drill,art=kind==='endurance'?{portals:drillSprites.portals.map(load)}:kind==='saw'?{saw:load(drillSprites.saw)}:{};
- let panel=null,travel=0,lastDistance=0;
- const panelImage=load('/training-art/blue-panel-faces.webp');
+ let travel=0,lastDistance=0;
+ const panelImage=load('/training-art/blue-platform-tile.webp');
  const spikeAtlas=load('/training-art/spike-atlas.webp');
  const cubePortrait=arcadeCubePortrait(avatar,redraw);
- paintDrillDeck(deck);
-
  if(renderer.kind==='webgl'){
-  import('/drill-avatar.js').then(({buildDrillPanel})=>buildDrillPanel(createGeometry(),{panelScale,panelMaxZ,panelTop})).then(model=>{
-   if(closed)return;
-   panel={...model,matrix:new Float32Array(16)};
-   redraw();
-  }).catch(()=>{/* The orthographic panel is already present. */});
   import('/drill-avatar.js').then(({buildDrillAvatar})=>buildDrillAvatar(avatar,createGeometry())).then(({mesh,faceCanvas,glowCanvas})=>{
    if(closed)return;
    actor=drillActor(mesh,faceCanvas,glowCanvas);
@@ -113,15 +106,13 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   }
   travel+=Math.max(0,run.dist-lastDistance)*drillViewScale(drillPace(kind,run.time).speed);
   lastDistance=run.dist;
-  const offsets=panelOffsets(travel),tiles=!software&&panel;
-  if(tiles){tiles.texture=renderer.imageTexture(panel.canvas);tiles.offsets=offsets}
-  if(!tiles?.texture)paintPanelFaces(mesh,renderer.imageTexture(panelImage),offsets);
-  surface.dataset.platform=tiles?.texture?'mesh':'atlas';
+  const texture=renderer.imageTexture(panelImage,{repeat:true});
+  paintDrillPlatform(mesh,texture,travel);
   const model=software?null:actor;
   if(model)model.camera=matrix;
-  const bg=paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,portalImpact,software,hasDeck:true});
+  const bg=paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,portalImpact,software});
   const tint=rgba(bg);
-  renderer.render(matrix,[deck,mesh],[tint[0],tint[1],tint[2],.22],deck,model,tiles);
+  renderer.render(matrix,[mesh],[tint[0],tint[1],tint[2],.22],null,model);
   if(software&&softwareBudget>70000){
    slowFrames=performance.now()-now>30?slowFrames+1:Math.max(0,slowFrames-1);
    if(slowFrames>=3){softwareBudget=Math.max(70000,Math.round(softwareBudget*.74));slowFrames=0;resizePending=true}

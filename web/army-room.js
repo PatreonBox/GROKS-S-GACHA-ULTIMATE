@@ -68,11 +68,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const limit=card=>Math.max(0,(card.trial?1:card.copies)-ids().filter(id=>id===Number(card.row[0])).length);
  const portrait=row=>'<span class="army-card-art"><img src="'+enc(coverSource(row[0]))+'" alt="" loading="lazy">'+cardPrintSurface(cardRarity(row))+'</span>';
  const action=(key,text,primary=false)=>'<button type="button" class="'+(primary?'bt-primary':'outline')+'" data-army-act="'+key+'">'+text+'</button>';
- const equipButton=()=>'<button type="button" class="outline army-equip-open" aria-haspopup="dialog" aria-controls="armyEquipment" data-army-act="deployment">'+
-  '<img class="gd-ui-icon" src="/assets/ui/my-cards-backpack.webp" alt="">'+gdText('Equip army')+'</button>';
  function markup(){
   const skies=Object.entries(armyBackdrops).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
-  return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div>'+equipButton()+'</div>'+
+  return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div></div>'+
   '<div data-army-mode-links></div>'+
   '<section class="army-trilogy gd-list-board" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
   '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">'+gdText('Trilogies')+'</button><button type="button" class="outline" data-army-act="skirmish">'+gdText('Skirmish')+'</button></div></div>'+
@@ -101,6 +99,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<p class="army-feedback" data-army-feedback role="status" hidden></p></section>'+
   '<aside class="army-panel" aria-label="Army deployment">'+
   '<div class="army-config" data-army-config><div class="army-panel-head"><h2>'+gdText('Deployment')+'</h2><b data-army-total></b></div>'+
+  '<button type="button" class="outline army-equip-open" aria-haspopup="dialog" aria-controls="armyEquipment" data-army-act="deployment" data-army-equip-open>'+
+  '<img class="gd-ui-icon" src="/assets/ui/my-cards-backpack.webp" alt="">'+gdText('Equip army')+'</button>'+
   '<div class="army-slots" data-army-slots aria-label="Deployed cards"></div>'+
   '<div class="army-settings"><label class="army-tier-setting" for="armyDifficulty">Rival difficulty<select id="armyDifficulty">'+
   difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'">'+d+'</option>').join('')+'</select></label>'+
@@ -147,7 +147,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     (battle?.status==='won'&&chapter<armyChapters.length-1?action('next','Next level '+ico('right'),true):action('rematch',ico('retry')+' Rematch',true))+
     '<button type="button" class="outline" data-army-act="edit" aria-haspopup="dialog" aria-controls="armyEquipment">'+gdText('Edit squad')+'</button>'
   };
-  command.innerHTML=(phase==='setup'?equipButton():'')+controls[next];
+  command.innerHTML=controls[next];
  }
  function deployedPrint(card,index){
   const copyIndex=deployment.slice(0,index).filter(other=>other.row[0]===card.row[0]).length;
@@ -726,7 +726,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const opener=equipmentOpener;
    equipmentOpener=null;
    if(open&&phase==='setup'){
-    (opener?.isConnected?opener:el('command').querySelector('[data-army-act="deployment"]'))?.focus({preventScroll:true});
+    (opener?.isConnected?opener:el('equip-open'))?.focus({preventScroll:true});
    }
   });
   retreatPrompt.addEventListener('close',()=>{previous=0});
@@ -817,7 +817,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(button.dataset.armyRemove!==undefined&&phase==='setup'){
     const index=Number(button.dataset.armyRemove);deployment.splice(index,1);sound.play('select');refreshSetup();
     const list=equipment.open?el('equip-slots'):el('slots');
-    const fallback=equipment.open?el('search'):el('command').querySelector('[data-army-act="deployment"]');
+    const fallback=equipment.open?el('search'):el('equip-open');
     (list.querySelector('[data-army-remove="'+Math.min(index,deployment.length-1)+'"]')||fallback)?.focus({preventScroll:true});
     return;
    }
@@ -845,7 +845,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
      break;
     case 'restore':restoreRun();break;
     case 'audio':sound.toggle();button.setAttribute('aria-pressed',String(sound.enabled));button.innerHTML=ico(sound.enabled?'volume':'muted');break;
-    case 'edit':edit();openEquipment(el('command').querySelector('[data-army-act="deployment"]'));break;
+    case 'edit':edit();openEquipment(el('equip-open'));break;
     case 'clear':deployment=[];sound.play('select');refreshSetup();el('search').focus({preventScroll:true});break;
     case 'pause':sound.stop();setGdText(el('count'),'Paused');setPhase('paused');checkpoint();break;
     case 'resume':setPhase('live');checkpoint();break;

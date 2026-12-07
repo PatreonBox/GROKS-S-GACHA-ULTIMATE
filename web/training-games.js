@@ -52,11 +52,12 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   setGdText(speed,Math.round(pace.speed/drillPace(kind,0).speed*100)+'% speed');
   setGdText(record,'Best '+compact(Math.max(best,run.score)));
   if(gravity){
-   gravity.hidden=!run.inverted;
+   gravity.hidden=!run.inverted||phase!=='running';
    speed.hidden=record.hidden=phase==='running';
   }
   const inRange=(gate.distance-run.dist)/pace.speed<=pace.strike;
   if(forge){
+   meter.hidden=phase!=='ready'&&phase!=='running';
    meter.style.setProperty('--power',run.charge);meter.style.setProperty('--notch',gate.charge);
    meter.style.setProperty('--window',pace.opening);
    meter.classList.toggle('can-strike',inRange);

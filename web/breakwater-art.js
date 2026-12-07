@@ -1,4 +1,4 @@
-import {breakwaterColor,breakwaterCourse,breakwaterRadius,breakwaterSawY} from './breakwater-course.js';
+import {breakwaterBlock,breakwaterColor,breakwaterCourse,breakwaterRadius,breakwaterSawY} from './breakwater-course.js';
 import {drawWave,drawWaveTrail} from './remix-wave.js';
 import {arcadeExitPose,drawArcadeClear,drawArcadeDeath} from './arcade-effects.js';
 
@@ -22,6 +22,13 @@ export function createBreakwaterArt(ctx,skin,playerLimit,blade){
  let viewHeight=0,sky;
  const tiles=ctx.createLinearGradient(0,ceiling,0,floor);
  tiles.addColorStop(0,'#263d45');tiles.addColorStop(.5,'#192b35');tiles.addColorStop(1,'#263d45');
+ const block=document.createElement('canvas'),unit=2*breakwaterBlock;
+ block.width=block.height=unit;
+ const ink=block.getContext('2d');
+ ink.fillStyle='#0003';ink.fillRect(1,1,unit-2,unit-2);
+ ink.strokeStyle='#82b7c248';ink.lineWidth=1;ink.strokeRect(.5,.5,unit-1,unit-1);
+ ink.strokeStyle='#d7f7ff36';ink.lineWidth=1.5;line(ink,2,unit-3,2,2);line(ink,2,2,unit-2,2);
+ const blocks=ctx.createPattern(block,'repeat');
 
  function backdrop(width,tall,top,scroll,time){
   if(viewHeight!==tall){
@@ -63,11 +70,11 @@ export function createBreakwaterArt(ctx,skin,playerLimit,blade){
   polygon(ctx,points);
   ctx.fillStyle=tiles;ctx.fill();
   ctx.save();ctx.clip();
-  ctx.strokeStyle=edge+'32';ctx.lineWidth=1;
-  for(let x=obstacle.left-174;x<obstacle.right+42;x+=23)line(ctx,x-left,obstacle.top,x-left+174,obstacle.bottom);
-  polygon(ctx,points);ctx.strokeStyle=edge+'42';ctx.lineWidth=15;ctx.stroke();
-  ctx.strokeStyle=edge;ctx.lineWidth=4.8;ctx.stroke();
+  ctx.save();ctx.translate(-left%unit,obstacle.kind==='floor'?floor:ceiling);
+  ctx.fillStyle=blocks;ctx.fillRect(obstacle.left-left+left%unit,-height,obstacle.right-obstacle.left,height*2);ctx.restore();
+  polygon(ctx,points);ctx.strokeStyle=edge+'42';ctx.lineWidth=9;ctx.stroke();
   ctx.restore();
+  ctx.strokeStyle=edge;ctx.lineWidth=2.5;ctx.stroke();
   if(debug){
    polygon(ctx,points);ctx.strokeStyle=hitboxInk;ctx.lineWidth=1.2;ctx.stroke();
    ctx.fillStyle=hitboxInk;

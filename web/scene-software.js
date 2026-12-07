@@ -23,20 +23,21 @@ export function softwareRendererFor(input){
  const reader=document.createElement('canvas'),read=reader.getContext('2d',{willReadFrequently:true});
  let disposed=false,oldView=null,image=null,zBuffer=null,ground=null;
 
- function imageTexture(img){
+ function imageTexture(img,{repeat=false}={}){
   const canvasSource=typeof img?.getContext==='function';
   if(!read||(canvasSource?!img.width||!img.height:!img?.complete||!img.naturalWidth))return null;
-  const key=canvasSource?img:img.currentSrc||img.src;
+  const src=canvasSource?'':img.currentSrc||img.src;
+  const key=canvasSource?img:(repeat?'repeat:':'')+src;
   if(textures.has(key))return textures.get(key);
   // DOM portraits cover external images that cannot be sampled into a texture.
-  if(!canvasSource&&new URL(key,location.href).origin!==location.origin)return null;
+  if(!canvasSource&&new URL(src,location.href).origin!==location.origin)return null;
   const sourceWidth=canvasSource?img.width:img.naturalWidth,sourceHeight=canvasSource?img.height:img.naturalHeight;
   const scale=Math.min(1,320/Math.max(sourceWidth,sourceHeight));
   const width=Math.max(1,Math.round(sourceWidth*scale)),height=Math.max(1,Math.round(sourceHeight*scale));
   let texture=null;
   try{
    reader.width=width;reader.height=height;read.drawImage(img,0,0,width,height);
-   texture={width,height,source:read.getImageData(0,0,width,height).data};
+   texture={width,height,repeat,source:read.getImageData(0,0,width,height).data};
   }catch{/* A DOM portrait can still be displayed. */}
   if(textures.size>=64)textures.delete(textures.keys().next().value);
   textures.set(key,texture);return texture;
@@ -85,7 +86,8 @@ export function softwareRendererFor(input){
     let r=red,g=green,b0=blue,opa=alpha;
     if(texture){
      const inv=a[3]*fa+b[3]*fb+c[3]*fc;
-     const u=(uv[0][0]*fa+uv[1][0]*fb+uv[2][0]*fc)/inv,v=(uv[0][1]*fa+uv[1][1]*fb+uv[2][1]*fc)/inv;
+     let u=(uv[0][0]*fa+uv[1][0]*fb+uv[2][0]*fc)/inv,v=(uv[0][1]*fa+uv[1][1]*fb+uv[2][1]*fc)/inv;
+     if(texture.repeat){u-=Math.floor(u);v-=Math.floor(v)}
      const tx=Math.min(texture.width-1,Math.max(0,(u*texture.width)|0));
      const ty=Math.min(texture.height-1,Math.max(0,(v*texture.height)|0)),at=4*(ty*texture.width+tx);
      const data=texture.source;

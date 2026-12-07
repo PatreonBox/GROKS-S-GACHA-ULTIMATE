@@ -28,7 +28,7 @@ import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-m
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
-import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt} from '../web/remix-physics.js';
+import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome} from '../web/campaign-view.js';
@@ -3457,9 +3457,9 @@ test('Retired arcade courses stay out of the list without erasing their saved co
 test('the server scores cube attempts using the same layout version as the client',async()=>{
  const f=fixture(),player=await f.open(),remix=findRemix(6508283);
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
- for(const version of [6,7]){
+ for(const version of [6,remixPhysicsVersion]){
   const args={id:remix.id,mode:'normal'};
-  if(version===7)args.version=version;
+  if(version===remixPhysicsVersion)args.version=version;
   const begin=await f.command(player,'remix.begin',args);
   assert.equal(begin.status,200);
   const {result:{token}}=await begin.json();

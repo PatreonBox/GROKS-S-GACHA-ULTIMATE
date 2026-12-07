@@ -15,7 +15,7 @@ export function mountArcadeResult(viewport){
  toggle.innerHTML=gdText('Auto retry')+'<b class="retry-state" aria-hidden="true"></b>';
  const countdown=document.createElement('div');
  countdown.className='arcade-retry-clock';countdown.hidden=true;
- countdown.innerHTML='<b>Retry in <time></time></b><div class="xp-track" role="progressbar" aria-label="Time until retry"><i></i></div>';
+ countdown.innerHTML='<b>'+gdText('Retry in')+' <time></time></b><div class="xp-track" role="progressbar" aria-label="Time until retry" aria-valuemin="0"><i></i></div>';
  viewport.append(countdown);
  const time=countdown.querySelector('time'),meter=countdown.querySelector('.xp-track');
  let seconds=3,enabled=false,pending=null,timer=0,clockFrame=0,skullTimer=0,skull=null;
@@ -97,6 +97,7 @@ export function mountArcadeResult(viewport){
  viewport.append(preparing);
  const caption=preparing.querySelector('strong'),progress=preparing.querySelector('[role="progressbar"]');
  function loading(text=''){
+  if(text)cancelRetry();
   preparing.hidden=!text;
   viewport.setAttribute('aria-busy',String(Boolean(text)));
   if(text){caption.innerHTML=gdText(text);progress.setAttribute('aria-label',text);}

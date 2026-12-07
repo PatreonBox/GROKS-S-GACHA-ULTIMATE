@@ -3,7 +3,8 @@ import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
 export const endlessDuration=300;
-export const remixPhysicsVersion=7;
+export const remixPhysicsVersion=8;
+const waveGrid=8;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
 const BALL_RADIUS=12,BALL_GRAVITY=1600;
 const bTrackSeconds=23.952;
@@ -48,6 +49,29 @@ function tunnelWalls(nodes){
    shape([[a.x,a.bottom],[b.x,b.bottom],[b.x,VIEW_HEIGHT],[a.x,VIEW_HEIGHT]],'bank'));
  }
  return hazards;
+}
+
+function waveTunnel(nodes){
+ const snap=n=>Math.round(n/waveGrid)*waveGrid;
+ const levels=nodes.map(({x,top,bottom})=>({x:snap(x),top:CEILING+snap(top-CEILING),bottom:CEILING+snap(bottom-CEILING)}));
+ const tunnel=[levels[0]];
+ let from=levels[0];
+ for(const to of levels.slice(1)){
+  const length=to.x-from.x;
+  if(length<=0)continue;
+  const ramp=edge=>{
+   const change=clamp(to[edge]-from[edge],-length,length);
+   const size=Math.abs(change);
+   const start=from.x+Math.floor((length-size)/(2*waveGrid))*waveGrid;
+   const end=start+size;
+   return {start,end,at:x=>from[edge]+Math.sign(change)*clamp(x-start,0,size)};
+  };
+  const roof=ramp('top'),floor=ramp('bottom');
+  const cuts=[...new Set([roof.start,roof.end,floor.start,floor.end,to.x])].sort((a,b)=>a-b);
+  for(const x of cuts)if(x>from.x)tunnel.push({x,top:roof.at(x),bottom:floor.at(x)});
+  from=tunnel.at(-1);
+ }
+ return tunnel;
 }
 function tunnelCourse(r,legacy,spacing=r.mode==='wave'?264:286){
  const wave=r.mode==='wave',speed=wave?303:266;
@@ -270,6 +294,9 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
  else if(remix.mark==='99%')course=funkCourse(remix,version);
  else if(remix.mode==='cube'&&version>=7&&cubeCharts[remix.mark])course=flatCubeCourse(remix);
  else course=remix.mode==='cube'?cubeCourse(remix,legacy):tunnelCourse(remix,legacy);
+ if(course.mode==='wave'&&version>=8){
+  course.tunnel=waveTunnel(course.tunnel);course.hazards=tunnelWalls(course.tunnel);
+ }
  if((remix.mark==='MINI'&&version>=4)||(remix.mark==='RINGS'&&version>=7)||['99%','BLINK'].includes(remix.mark))course.musicSync=true;
  return indexCourse({...course,legacy,waveVersion:version});
 }
@@ -344,7 +371,8 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
    }
    mouth(tail,(CEILING+FLOOR)/2,(FLOOR-CEILING)/2);
    course.gates=gates.map(g=>({...g,x:g.x+12}));
-   course.tunnel=nodes;course.hazards=tunnelWalls(nodes);
+   course.tunnel=wave&&version>=8?waveTunnel(nodes):nodes;
+   course.hazards=tunnelWalls(course.tunnel);
   }
   indexCourse(course);
  }

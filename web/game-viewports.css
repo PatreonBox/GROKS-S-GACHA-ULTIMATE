@@ -59,7 +59,8 @@
  padding:5px 12px;border-radius:5px;border:1px solid var(--drill);background:#10192be8;color:var(--drill);
  font:800 clamp(16px,2.4vw,24px)/1 var(--game-font);letter-spacing:.055em;white-space:nowrap;
 }
-.drill-banner[hidden],.drill-gravity[hidden],.drill-readout>[hidden]{display:none}
+.drill-banner[hidden],.drill-gravity[hidden],.drill-readout>[hidden],
+.drill-stage:has(> :is(.arcade-retry-clock,.arcade-preparing):not([hidden]))>.drill-banner{display:none}
 .forge-charge{
  position:absolute;bottom:clamp(13px,6%,39px);left:50%;transform:translateX(-50%);width:min(360px,83%);
  background:#0b1223ec;border:1px solid #667594;border-radius:6px;padding:6px 8px 8px;text-align:center;pointer-events:none;
@@ -199,9 +200,11 @@
  .arcade-retry-delay{font-size:15px;min-height:42px;width:5em}
 }
 .arcade-retry-clock{
- position:absolute;z-index:5;top:clamp(14px,9%,58px);left:50%;transform:translateX(-50%);width:min(42%,180px);
- display:grid;gap:3px;text-align:center;pointer-events:none;color:white;text-shadow:0 2px #101220;
+ position:absolute;z-index:5;top:clamp(42px,8%,72px);left:50%;transform:translateX(-50%);width:min(90%,200px);
+ display:grid;gap:5px;padding:6px 9px;text-align:center;pointer-events:none;color:white;text-shadow:0 2px #101220;
+ background:#10192bf2;border:1px solid var(--drill,var(--remix,#8dbbfc));border-radius:6px;
  font:normal clamp(13px,1.45vw,18px)/1.1 var(--gd-print-font);
 }
 .arcade-retry-clock[hidden]{display:none}
+.arcade-retry-clock time{color:#a4ecff}
 .arcade-retry-clock .xp-track{width:100%;--xp-height:13px}

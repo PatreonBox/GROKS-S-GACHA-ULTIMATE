@@ -4,15 +4,19 @@ export const breakwaterMode='breakwater';
 export const breakwaterColor='#70f2d2';
 export const breakwaterRadius=11;
 const ceiling=33,floor=407,height=440;
-const crest=[[0,0],[.19,.37],[.24,.61],[.33,.52],[.54,1],[.72,.63],[.80,.73],[.86,.34],[1,0]];
-const fold=[[0,0],[.19,.46],[.12,.66],[.35,.92],[.56,1],[.68,.76],[.57,.52],[.83,.44],[1,0]];
-const shelf=[[0,0],[.13,.38],[.31,.38],[.31,.63],[.48,.63],[.63,1],[.73,.91],[.88,.49],[1,0]];
+export const breakwaterBlock=16;
+const snap=n=>Math.round(n/breakwaterBlock)*breakwaterBlock;
+const crest=(w,d)=>[[d,d],[w-d,d]];
+const fold=(w,d)=>[[d-32,d-32],[d-32,d],[w-d+32,d],[w-d+32,d-32]];
+const shelf=(w,d)=>[[d-48,d-48],[d-16,d-48],[d+32,d],[w-d,d]];
 
-function bank(x,width,depth,points,upper=false){
+function bank(position,span,rise,profile,upper=false){
+ const x=snap(position),width=snap(span);
+ const depth=Math.min(snap(rise),Math.floor((width/2-32)/breakwaterBlock)*breakwaterBlock);
  const edge=upper?ceiling:floor;
  return {kind:upper?'ceiling':'floor',left:x,right:x+width,
   top:upper?edge:edge-depth,bottom:upper?edge+depth:edge,
-  points:points.map(([u,v])=>[x+width*u,edge+(upper?depth:-depth)*v])};
+  points:[[0,0],...profile(width,depth),[width,0]].map(([u,v])=>[x+u,edge+(upper?v:-v)])};
 }
 function saw(x,y,radius,travel,halfCycle,phase=0){
  return {kind:'saw',x,y,radius,travel,halfCycle,phase,left:x-radius,right:x+radius,
