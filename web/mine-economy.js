@@ -22,7 +22,7 @@ export const mineVersion=mine=>mine?.productionVersion||1;
 const minePrice=base=>Math.ceil(coinPrice(base)*13/10);
 
 export const mineMachines=[
- {id:'cursor',name:'Auto Cursor',price:1.5,rate:.05,xp:2,color:'#8deef1',art:mineIcon('arrow'),action:'Adds one tenth of a coin per tap for every 4 owned, up to 80.'},
+ {id:'cursor',name:'Auto Cursor',price:1.5,rate:.05,xp:2,color:'#8deef1',art:mineIcon('hand'),action:'Adds one tenth of a coin per tap for every 4 owned, up to 80.'},
  {id:'press',name:'Saw Press',plural:'Saw Presses',price:14,rate:.6,xp:4,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'Cuts and stamps fresh coins.',after:12},
  {id:'spider',name:'Spider Grab',price:72,rate:2.2,xp:6,color:'#d5aaff',art:'/card-art/backs/spider.webp',action:'Moves coins from the press into your tray.',after:10},
  {id:'mint',name:'Shopkeeper',price:280,rate:6.5,xp:8,color:'#ff9faf',art:mineIcon('shopkeeper'),action:'Sells coins and unlocks mint upgrades.',after:10},

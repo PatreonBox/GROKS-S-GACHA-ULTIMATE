@@ -12,6 +12,9 @@ import {ico} from './icons.js';
 import {mysteryCubeIcon} from './cube-appearance.js';
 import {gameRead} from './game-client.js';
 import {cubeRewardForAchievement,ownsCube} from './cube-catalog.js';
+import {badgeCards} from './data/discovery-index.js';
+import {playableCard} from './card-frame.js';
+import {statsFor} from './battle-engine.js';
 
 const percent=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const groups=[...new Set(achievements.map(item=>item.group))];
@@ -28,6 +31,12 @@ const isEarned=(stage,earned)=>Object.hasOwn(earned,stage.id);
 function badge(item,material,earned){
  const art=badgeIcon(item);
  return '<span class="achievement-badge"'+materialAttr(material)+' data-badge-earned="'+earned+'" aria-hidden="true">'+art+'</span>';
+}
+function badgePreview(item,material,earned){
+ const row=badgeCards[item.discoveryDifficulty];
+ if(!row)return badge(item,material,earned);
+ return '<span class="achievement-card-art" aria-hidden="true">'+
+  playableCard({row},id=>'/assets/shots/'+id+'.webp',{tag:'span',classes:'achievement-card-preview',stats:statsFor(row)})+'</span>';
 }
 function difficulty(stage){
  const label=achievementChallenge(stage),face=difficultyFaces[label];
@@ -71,10 +80,10 @@ function achievementTile(item,stage,progress,wallet){
  return '<button class="achievement-tile" type="button" data-achievement-badge="'+item.id+'"'+materialAttr(metal)+
   ' data-complete="'+complete+'" aria-haspopup="dialog" aria-label="'+item.name+', '+earnedCount+' of '+item.stages.length+' stages earned'+
   (cube?', '+cube.name+' reward':'')+'">'+
-  badge(item,metal,Boolean(highest))+'<strong>'+item.name+'</strong><span class="achievement-tile-material">'+metal+'</span>'+cubeReward(cube,wallet)+
+  badgePreview(item,metal,Boolean(highest))+'<span class="achievement-tile-copy"><strong>'+item.name+'</strong><span class="achievement-tile-material">'+metal+'</span>'+cubeReward(cube,wallet)+
   '<span class="achievement-pips" aria-hidden="true">'+item.stages.map(entry=>'<i'+materialAttr(materialFor(item,entry))+
    ' data-earned="'+isEarned(entry,earned)+'"></i>').join('')+'</span>'+
-  '<span class="achievement-tile-progress" style="--progress:'+(100*value/stage.goal)+'%" aria-hidden="true"></span></button>';
+  '<span class="achievement-tile-progress" style="--progress:'+(100*value/stage.goal)+'%" aria-hidden="true"></span></span></button>';
 }
 function achievementStage(item,stage,count,wallet,next,stats,linkedStage){
  const earned=wallet.achievements||{};
@@ -126,7 +135,7 @@ export function createProgression(root){
   const metal=materialFor(item,highest||item.stages[0]);
   hero.dataset.achievementMaterial=metal.toLowerCase();
   const category=item.discoveryDifficulty?item.discoveryDifficulty+' collection':item.group;
-  fill(hero,badge(item,metal,Boolean(highest))+'<div><span class="achievement-hero-category">'+category+'</span>'+
+  fill(hero,badgePreview(item,metal,Boolean(highest))+'<div><span class="achievement-hero-category">'+category+'</span>'+
    '<h2 id="achievementBadgeTitle">'+item.name+'</h2><p>'+(!highest?'First stage · '+metal:next?metal+' earned':'Completed · '+metal)+'</p></div>');
   fill(community,statistics?'<span>Players who earned this badge</span><strong>'+communityCount(statistics,item.stages[0])+'</strong>':
    statisticsError?'<span>Player counts unavailable</span><button type="button" class="outline" data-badge-retry>'+ico('retry')+' Retry</button>':

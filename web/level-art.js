@@ -8,6 +8,12 @@ export function levelImageSources(id,size,local=''){
  return [...new Set(sources.filter(Boolean))];
 }
 
+export function cardImageSources(id,size,local=''){
+ const sources=levelImageSources(id,size,local);
+ if(!local||!sources.includes(local)||sources[0]===local)return sources;
+ return [local,...sources.filter(source=>source!==local)];
+}
+
 export function nextLevelImage(image,sources){
  const current=sources.indexOf(image.getAttribute('src'));
  if(current<0||current+1>=sources.length)return false;

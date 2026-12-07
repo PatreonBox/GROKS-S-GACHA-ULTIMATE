@@ -101,7 +101,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    const id=row[0],c=own.get(id),rarity=cardRarity(row);
    const state=!c?'Undiscovered':c.everAntimatter?ico('antimatter')+' Antimatter':c.everHolo?ico('holo')+' Holo':'';
    const rating=t===10?'#'+row[10]:ratingLabel(row[7],row[8]==='Platformer');
-   return '<article class="index-entry '+(c?'found':'missing')+'" data-card-rarity="'+rarity.id+'"><span class="index-backdrop" aria-hidden="true">'+faceIcon(row[6])+levelCover(id,false,row[13])+cardPrintSurface(rarity)+'</span>'+
+   return '<article class="index-entry '+(c?'found':'missing')+'" data-card-rarity="'+rarity.id+'"><span class="index-backdrop" aria-hidden="true">'+levelCover(id,false,row[13])+cardPrintSurface(rarity)+'</span>'+
     '<button type="button" class="index-name" data-inspect-level="'+id+'"><b>'+enc(row[1])+'</b><small>'+rating+(state?' · '+state:'')+'</small>'+rarityBadge(rarity)+'</button>'+
     levelReward(row,c,valueFor(t,row))+'</article>';
   }).join('')+'</div>'+(records.length?'':'<p class="index-empty"><img src="/assets/ui/search-lens.webp" alt="">No matching levels.</p>')+(pages>1?'<div class="station-paging"><button class="outline" data-leaf="-1" '+(!page?'disabled':'')+'>'+ico('left')+' Previous</button> <span>'+(page+1)+' / '+pages+'</span> <button class="outline" data-leaf="1" '+(page+1>=pages?'disabled':'')+'>Next '+ico('right')+'</button></div>':'');

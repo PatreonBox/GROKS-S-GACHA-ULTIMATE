@@ -63,7 +63,7 @@ import {routeKingdomTrail} from '../client/kingdom-trail.js';
 import {rareTiers,revealTier} from '../web/rare-reveal-tiers.js';
 import {cubeCatalog,cubeRewardForAchievement,cubeWithColors,neutralCubeColors,ownsCube,playerCube,saveCubeColors,visitorCube} from '../web/cube-catalog.js';
 import {paintIconPixels} from '../web/cube-appearance.js';
-import {levelImageSources,nextLevelImage} from '../web/level-art.js';
+import {cardImageSources,levelImageSources,nextLevelImage} from '../web/level-art.js';
 import {iconKitShapes} from '../web/icon-kit-data.js';
 import {kingdomCreators} from '../server/kingdom-creator-catalog.mjs';
 import {buildDrillAvatar} from '../client/drill-avatar.js';
@@ -908,6 +908,13 @@ test('large level previews try HD before compact images and preserve the dedicat
  for(const url of sources.slice(1)){assert.ok(nextLevelImage(image,sources));assert.equal(image.src,url)}
  assert.match(image.src,/\/small$/);assert.equal(nextLevelImage(image,sources),false);
  assert.deepEqual(levelImageSources(2100000001,'high'),['/assets/impossible/1.avif']);
+});
+
+test('collectible prints load their own bundled artwork before remote thumbnails',()=>{
+ const id=3150,local='/assets/shots/3150.webp',remote=levelImageSources(id,'high');
+ assert.deepEqual(cardImageSources(id,'high',local),[local,...remote]);
+ assert.deepEqual(cardImageSources(id,'high'),remote);
+ assert.deepEqual(cardImageSources(2100000001,'high',local),['/assets/impossible/1.avif']);
 });
 
 test('the Extreme Demons menu total includes every main-list placement in the bundled AREDL snapshot',()=>{

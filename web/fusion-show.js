@@ -31,7 +31,7 @@ export function fusionPairHTML(leftHTML,rightHTML){
 }
 
 function watchCovers(stage){
- for(const img of stage.querySelectorAll('.scene-shot')){
+ for(const img of stage.querySelectorAll('.scene-shot:not([data-card-artwork])')){
   function ready(){if(img.naturalWidth)img.classList.add('ready')}
   function failed(){
    const url=img.getAttribute('src')||'';

@@ -2,14 +2,14 @@ import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
 import {conditionNames,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
-import {levelImageSources,nextLevelImage} from './level-art.js';
+import {cardImageSources,levelImageSources,nextLevelImage} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
 import {gdText,setGdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimLabel} from './card-stations.js';
 import {extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
-import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,extremeReferenceTickets,coinPackCards,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,upgradePercent,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
+import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,extremeReferenceTickets,coinPackCards,handFor,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,upgradePercent,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
 import {collectibleFront,frameTint,cardQuantity} from './card-frame.js';
 import {firstCardSerial} from './card-serials.js';
@@ -117,6 +117,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  const previewLevels=new Map();
  const gachaArt=(id,size='high')=>levelImageSources(id,size,localCover(id));
+ function prefetchHandArtwork(rows){
+  for(const id of new Set(rows.map(row=>row[0]))){
+   const image=new Image();
+   image.src=cardImageSources(id,'high',localCover(id))[0];
+  }
+ }
  const coverSource=id=>impossibleCover(id)||localCover(id)||'/api/thumbnail/'+id+'/small';
  const battle=createBattleRoom({root:byId('battleRoom'),sound,rewards,coverSource,enc,applyWallet,announce,onGuide});
  const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel,getTraining:()=>wallet?.training,
@@ -595,7 +601,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,copy,paper,record}={}){
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
-  const size=deal?'high':'small',art=gachaArt(id,size)[0],shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
+  const size=deal?'high':'small',shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
   const combat=statsFor(row,record?copyProgress(record,wallet||{},copy||leadCopy(record)):undefined,undefined,shownFinish);
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
@@ -617,14 +623,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    '<span>Base <b>'+baseValue+'</b></span><span>Applied luck <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,Number.isInteger(drawChance?.drawIndex)?row[10]||0:undefined);
   const edition=copy?editionOf(copy):serial||firstCardSerial(serials?.[shownFinish]);
-  const artwork='<img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" decoding="async" loading="'+(deal?'eager':'lazy')+
-   '" src="'+enc(art)+'" data-id="'+id+'" alt="">';
   return '<button type="button" class="level-card game-card collectible-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
    (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+' data-finish="'+shownFinish+'"'+
    damage.attrs+' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+';'+damage.cutout+'">'+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    collectibleFront({id,title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
-    rarity,...combat,edition,art:artwork,inkCover:art,artSize:size,localCover:localCover(id),flags,finishes,odds})+damage.art+'</button>';
+    rarity,...combat,edition,artClass:'scene-shot',artSize:size,localCover:localCover(id),eager:deal,flags,finishes,odds})+damage.art+'</button>';
  }
  function inspectCard(button,row,owned){
   sound.play('inspect');
@@ -654,10 +658,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    owned:owned&&{playerLevel,training:copyProgress(owned,wallet||{},leadCopy(owned)),finish:finishOf(leadCopy(owned))}});
  }
  function observeArt(parent){
-  for(const img of parent.querySelectorAll('img.scene-shot'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
-  parent.addEventListener('load',e=>{if(e.target.classList?.contains('scene-shot'))e.target.classList.add('ready')},true);
+  const selector='img.scene-shot:not([data-card-artwork])';
+  for(const img of parent.querySelectorAll(selector))if(img.complete&&img.naturalWidth)img.classList.add('ready');
+  parent.addEventListener('load',e=>{if(e.target.matches?.(selector))e.target.classList.add('ready')},true);
   parent.addEventListener('error',e=>{
-   const el=e.target;if(!el.classList?.contains('scene-shot'))return;
+   const el=e.target;if(!el.matches?.(selector))return;
    if(!nextLevelImage(el,gachaArt(el.dataset.id,el.dataset.artSize||'small')))el.hidden=true;
   },true);
  }
@@ -999,6 +1004,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function drawReveal(){
   const p=packs.find(x=>x.id===run.packId),remaining=run.quantity-packIndex,count=openingHandSize(run,packIndex);
+  prefetchHandArtwork(handFor(run,packIndex));
   reveal.style.setProperty('--foil',p.color);reveal.style.setProperty('--ink',p.dark);
   reveal.innerHTML='<div class="opening-theater" data-pack-phase="sealed">'+packAmbience+openingTools()+
    '<div class="opening-title"><h2 id="revealTitle">'+gdText(p.name+' Pack')+'</h2><p class="run-info">'+gdText('Pack '+(packIndex+1)+' of '+run.quantity+' · '+count+' cards')+'</p></div>'+
@@ -1160,6 +1166,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const {filter,page,groups,cards}=batch,pool=filter<0?cards:groups[filter];
   const first=page*batchPageSize,pages=Math.ceil(pool.length/batchPageSize);
   const items=pool.slice(first,first+batchPageSize),region=reveal.querySelector('.pack-batch-cards');
+  prefetchHandArtwork(items.filter(item=>!packFlipped.has(item.drawIndex)).map(item=>item.row));
   region.innerHTML=packCards(items.map(printedItem),{flipped:packFlipped});
   mountOpeningHand(items,region,paintBatch);paintBatch();
   reveal.querySelector('[data-pack-page-number]').textContent='Page '+(page+1)+' / '+pages;

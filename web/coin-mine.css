@@ -82,12 +82,12 @@
 .mine-cursors{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2}
 .mine-cursors i{position:absolute;inset:0;transform:rotate(var(--angle));--cursor-rest:calc(var(--cursor-contact) + 21px + var(--ring)*23px)}
 .mine-cursors b{
- position:absolute;left:0;top:0;display:block;width:21px;height:29px;transform:translateX(var(--cursor-rest));
+ position:absolute;left:0;top:0;display:block;width:27px;height:28px;transform:translateX(var(--cursor-rest));
  animation:mine-cursor-tap var(--swing) var(--delay) infinite ease-in-out;
 }
 .mine-cursors img{
  display:block;width:100%;height:100%;object-fit:contain;
- transform:translate(-7%,-50%);filter:drop-shadow(0 0 3px #ffdb8f9c);
+ transform-origin:8% 5%;transform:translate(-8%,-5%) rotate(-60deg);filter:drop-shadow(0 0 3px #ffdb8f9c);
 }
 .mine-cursors i::after{
  content:"";position:absolute;left:var(--cursor-contact);top:0;width:26px;aspect-ratio:1;
@@ -271,7 +271,7 @@
  .mine-goals{grid-template-columns:minmax(0,1fr)}
  .mine-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .mine-foundry .mine-scene{min-height:290px}
- .mine-cursors b{width:18px;height:25px}
+ .mine-cursors b{width:22px;height:23px}
  .mine-cursors i{--cursor-rest:calc(var(--cursor-contact) + 12px + var(--ring)*18px)}
 }
 @media(max-width:365px){

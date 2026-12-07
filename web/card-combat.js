@@ -106,9 +106,10 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    tag.innerHTML=ico('skull');
    style.setProperty('--skull-time',skullMs+'ms');
   }else{
-   const {face,text,color}=reactions[mood],img=new Image();
-   img.alt='';img.src=face?'/assets/faces/'+face+'.webp':el.querySelector('.art-face').src;
-   style.setProperty('--mood',color);tag.append(img,document.createTextNode(text));
+   const {face,text,color}=reactions[mood];
+   const src=face?'/assets/faces/'+face+'.webp':el.querySelector('.game-card-type>img')?.src;
+   if(src){const img=new Image();img.alt='';img.src=src;tag.append(img);}
+   style.setProperty('--mood',color);tag.append(document.createTextNode(text));
   }
   const half=Math.min(fieldWidth/2,knockedOut?27:100);
   style.left=Math.max(half,Math.min(fieldWidth-half,point.x))+'px';

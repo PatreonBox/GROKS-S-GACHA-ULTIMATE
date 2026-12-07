@@ -191,7 +191,7 @@ export const achievements=[
  extendTrack('Coin mine','mine-megaforge','Mint Condition','mine',[[1_000_000,'Insane'],[50_000_000,'Hard Demon'],[250_000_000,'Insane Demon']],
   [[375_000_000,'Insane Demon','Platinum'],[500_000_000,'Extreme Demon','Radiant']],mineRateGoal,{icon:mineIcon('crystal')}),
  extendTrack('Coin mine','mine-tap-count','Hands on the Job','taps',[[500,'Easy'],[5_000,'Hard'],[25_000,'Harder']],
-  [[60_000,'Hard Demon','Platinum'],[110_000,'Insane Demon','Diamond']],goal=>'Register '+n(goal)+' coin mine taps.',{icon:mineIcon('arrow')}),
+  [[60_000,'Hard Demon','Platinum'],[110_000,'Insane Demon','Diamond']],goal=>'Register '+n(goal)+' coin mine taps.',{icon:mineIcon('hand')}),
 
  track('Kingdom','forge-upgrade','Blue Flame','forgeLevel',[[1,'Normal'],[2,'Harder']],forgeGoals,{symbol:'flame',color:'#85c5ff'}),
  track('Kingdom','mana-collection','Reservoir Keeper','mana',[[1_000,'Normal'],[15_000,'Harder'],[100_000,'Insane']],

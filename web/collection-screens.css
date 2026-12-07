@@ -129,9 +129,6 @@
  border-bottom:2px solid var(--rarity-color);overflow:hidden;
  background:linear-gradient(#192752bb,#263569bb),url('/assets/ui/rewards/blocks.png') center / 420px;
 }
-.collection-index .index-backdrop>.p-face {
- position:absolute;left:50%;top:50%;height:50%;width:auto;transform:translate(-50%,-50%);object-fit:contain;
-}
 .collection-index .index-backdrop::after {background:none}
 .collection-index .index-entry.missing .cover>img {filter:brightness(.82)}
 .collection-index .index-name {flex:1 1 auto;align-content:start;text-align:left;padding:8px 8px 2px}

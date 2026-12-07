@@ -15,13 +15,13 @@ const make=(...args)=>branch(2,...args);
 const layers=[
  [run(coin,'pick','Prospector’s Pick',null,60,['cursor',1],{tap:.3},'+0.3 coins per tap')],
  [
-  hit('arrow','grip','Weighted Tap','pick',180,['cursor',4],{tap:.6},'+0.6 coins per tap'),
+  hit('hand','grip','Weighted Tap','pick',180,['cursor',4],{tap:.6},'+0.6 coins per tap'),
   run('clock','clockwork','Clockwork','pick',450,['cursor',8],{rate:25},'+25% machine income'),
   make('gear','dies','Reinforced Dies','pick',710,['press',2],{doubles:['press']},'2× Saw Press output')
  ],
  [
   hit('pad','spring','Spring Load','grip',900,['cursor',14],{tap:1.2},'+1.2 coins per tap'),
-  run('rocket','redial','Turbo Cursor','clockwork',2_600,['cursor',20],{doubles:['cursor'],tap:.8},'2× Auto Cursor output and +0.8 coins per tap'),
+  run('hand','redial','Turbo Cursor','clockwork',2_600,['cursor',20],{doubles:['cursor'],tap:.8},'2× Auto Cursor output and +0.8 coins per tap'),
   make('/card-art/backs/spider.webp','silkfeed','Silk Feed','dies',5_500,['spider',3],{doubles:['spider']},'2× Spider Grab output')
  ],
  [
@@ -36,7 +36,7 @@ const layers=[
  ],
  [
   hit('crystal','diamond','Diamond Pick','quickstrike',480_000,['scratch',6],{tap:21,tapRateBp:30},'+21 coins and 0.3% of base machine output per tap'),
-  run('arrow','swarm','Cursor Swarm','shifts',1_150_000,['cursor',40],{doubles:['cursor','spider'],rate:45},'2× Auto Cursor and Spider Grab output and +45% machine income'),
+  run('hand','swarm','Cursor Swarm','shifts',1_150_000,['cursor',40],{doubles:['cursor','spider'],rate:45},'2× Auto Cursor and Spider Grab output and +45% machine income'),
   make('ice','cooling','Crystal Cooling','receipts',1_850_000,['reactor',3],{doubles:['reactor']},'2× Crystal Reactor output')
  ],
  [

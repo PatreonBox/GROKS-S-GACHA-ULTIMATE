@@ -1,7 +1,7 @@
 import {paperModel} from './paper-model.js';
 import {bindTurntable} from './pack-model.js';
 import {packAmbience} from './pack-hand.js';
-import {cardFace,cardBackMark,cardStockEdges} from './card-print.js';
+import {cardBackMark,cardStockEdges} from './card-print.js';
 import {finishLabels} from './card-finishes.js';
 import {impossibleCover} from './impossible-cards.js';
 import {moveArt} from './combat-arts.js';
@@ -53,17 +53,16 @@ export function showBestCard(root,card,localCover){
  if(!card){root.textContent='No cards to showcase yet.';return}
  const image=impossibleCover(card.id)||card.art||localCover(card.id)||'/api/thumbnail/'+card.id+'/small';
  const mode=Object.hasOwn(finishLabels,card.finish)?card.finish:'standard';
- const face=cardFace(card.difficulty),finish=finishLabels[mode],mark=mode==='standard'?'':ico(mode)+' ';
+ const finish=finishLabels[mode],mark=mode==='standard'?'':ico(mode)+' ';
  const rarity=cardRarity(card),rank=displayCardRank(card);
  const physical=Boolean(card.paper?.condition);
  const raw=card.basePercent>0?formatDrawOdds(card.basePercent):'';
  const oddsScope='Per card, any finish, before luck or guarantees';
  const odds=raw?'<small class="game-card-odds profile-printed-odds" title="'+oddsScope+'"><span>'+gdText('Base odds','gold')+'<b>'+raw+'</b></span></small>':'';
  const finishes=mode==='standard'?'':'<span class="finish-labels"><span class="'+mode+'-label">'+mark+finish+'</span></span>';
- const art='<img class="art-face" src="'+face+'" alt=""><img class="profile-card-cover unit-cover" data-playable-cover data-id="'+Number(card.id)+
-  '" src="'+escape(image)+'" alt="">';
  const print='<div class="profile-card-face game-card collectible-card'+(physical?' inspected-print':'')+'">'+
-  collectibleFront({...card,rank,rarity,art,inkCover:image,odds,finishes,edition:card.edition??firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>';
+  collectibleFront({...card,rank,rarity,artClass:'profile-card-cover unit-cover',localCover:image,eager:true,
+   odds,finishes,edition:card.edition??firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>';
  const back='<div class="profile-card-back gd-card-back'+(physical?' inspected-back':'')+'">'+cardBackMark(card,rarity)+'</div>';
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
@@ -86,7 +85,7 @@ export function showBestCard(root,card,localCover){
   showcasePrints.set(figure,model);printSize?.observe(figure);
  }else{
   const cover=root.querySelector('.profile-card-cover');
-  if(cover.complete&&cover.naturalWidth)cover.classList.add('ready');
+  if(cover?.complete&&cover.naturalWidth)cover.classList.add('ready');
  }
  bindTurntable(root.querySelector('.profile-card-viewport'),'card');
 }

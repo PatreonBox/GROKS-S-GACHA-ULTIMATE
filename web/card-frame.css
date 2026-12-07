@@ -660,3 +660,10 @@ body:has(#arcade:not([hidden]) .result-sheet) > :is(header,.save-status,footer),
 .game-card .collectible-footer .fighter-numbers>small{min-width:0;font-size:clamp(7px,6.1cqw,12px)}
 .game-card .card-art .unit-cover{z-index:1}
 .game-card .card-art .unit-cover.ready{opacity:1}
+.card-art-status{
+ position:absolute;inset:0;display:grid;place-items:center;padding:4px;
+ color:#cbd5e2;font:550 clamp(8px,6.3cqw,14px)/1.18 system-ui,sans-serif;text-align:center;
+}
+[data-card-artwork].ready+.card-art-status,.card-art-status>span:last-child,
+[data-card-artwork][hidden]+.card-art-status>span:first-child{display:none}
+[data-card-artwork][hidden]+.card-art-status>span:last-child{display:block}
