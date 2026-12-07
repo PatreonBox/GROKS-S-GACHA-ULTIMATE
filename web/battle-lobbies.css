@@ -1,0 +1,161 @@
+/* Battle lobbies keep card art in its own frame and use the supplied GD panels around the collection. */
+:is(#battleRoom,#pvpRoom) .squad-station,
+#battleRoom .campaign {
+ padding:calc(var(--gd-rail-height) + 8px) calc(var(--gd-rail-width) + 9px);
+ border:0;background:var(--gd-board-surface,#864928);border-radius:6px;
+ margin-block:16px;
+}
+:is(.squad-station .bt-title,.campaign-heading) h2 {
+ display:flex;align-items:center;gap:.42em;min-width:0;
+}
+:is(.squad-station .bt-title,.campaign-heading) h2 img {width:1.15em;height:1.15em;object-fit:contain;flex:none}
+.squad-station {container-type:inline-size}
+.squad-station .bt-title {flex-wrap:wrap;gap:7px}
+:is(#battleRoom,#pvpRoom) .squad-station :is(.squad-grid,.pvp-grid) {
+ --game-card-width:clamp(110px,16vw,174px);
+ --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
+ grid-template-columns:repeat(4,minmax(0,var(--game-card-width)));gap:clamp(5px,1vw,13px);
+}
+.squad-station .empty-slot {
+ border:2px solid #bc8b60;background:#512e1d;box-shadow:inset 0 0 0 2px #29170f;
+ color:#ffe1a8;display:grid;place-content:center;justify-items:center;gap:7px;text-align:center;
+}
+.squad-station .empty-slot img {width:clamp(25px,3.4vw,42px);height:auto}
+#battleRoom .arena-poster {
+ padding:clamp(17px,3.1vw,44px);
+ border:4px solid #e5f7ff;border-radius:7px;box-shadow:0 0 0 2px #121123,0 4px 0 #121123;
+}
+#battleRoom .arena-poster::before {
+ background:linear-gradient(95deg,#091631eb 5%,#102448d9 37%,#09204150 75%),linear-gradient(0deg,#060c2080,transparent 62%);
+}
+#battleRoom .arena-poster::after {
+ inset:auto 0 0 auto;width:clamp(25px,5vw,61px);aspect-ratio:1;
+ background:url('/interface-art/frames/reward-corner.webp') bottom left / contain no-repeat;mask-image:none;transform:scaleX(-1);
+}
+#battleRoom .arena-medal {
+ transform:none;background:url('/assets/ui/buttons/round-blue.webp') center / contain no-repeat;
+}
+#battleRoom .arena-medal::before,#battleRoom .arena-medal::after {content:none}
+#battleRoom .arena-medal img {width:64%;height:64%;filter:drop-shadow(0 3px 1px #0a153c)}
+#battleRoom .demon-poster .arena-medal::after {
+ content:'';inset:-21% 13% auto;aspect-ratio:1.55;background:url('/interface-art/frames/weekly-crown.webp') center / contain no-repeat;
+ opacity:1;border:0;transform:none;box-shadow:none;z-index:2;
+}
+#battleRoom .arena-copy h2 {margin-bottom:clamp(9px,1.2vw,18px)}
+#battleRoom :is(.bounty,.arena-label) {color:#fff0d0;font-family:var(--gd-print-font)}
+#battleRoom .arena-copy select {min-height:44px}
+#battleRoom .battle-entry-actions :is(button,a) {min-height:44px;white-space:normal;text-align:center}
+#battleRoom .arena-pvp {
+ background:#24467a;border:2px solid #84d9ff;border-radius:6px;color:#fff;
+ box-shadow:inset 0 0 0 2px #122548,0 3px 0 #0b1024;
+}
+#battleRoom .campaign-heading :is(span,b) {color:#fff0cb}
+#battleRoom .campaign-heading {margin-bottom:13px}
+.campaign .campaign-heading>div {font-family:var(--gd-print-font);flex-wrap:wrap}
+.campaign .campaign-focus {border:3px solid #412412;border-radius:5px;background:#33203a}
+.campaign .campaign-focus::after {
+ background:linear-gradient(0deg,#171122f2 4%,#181023d9 38%,#19132424 72%,#120b17bf),linear-gradient(90deg,#130c23af,transparent 73%);
+}
+.campaign .campaign-map {background:#482919;border-radius:4px;padding:7px;scrollbar-color:#e1ba7d #4c281e}
+.campaign .campaign-map .campaign-chapter {padding:0 0 8px;border:0}
+.campaign .campaign-chapter h3 {
+ margin:2px 0;padding:7px 9px;background:#744021;color:#fff4d1;border-bottom:2px solid #bd884e;
+}
+.campaign .campaign-chapter h3 small {color:#ffe1a9;font:normal .8rem/1.15 var(--gd-print-font)}
+.campaign button.stage-tile {
+ gap:1px 10px;padding:7px 10px;border:1px solid #6e432d;border-bottom-width:3px;border-radius:4px;
+ background:#965432;min-width:0;color:#fff7e4;
+}
+.campaign button.stage-tile:is(:hover:enabled,[aria-pressed=true]) {background:#315f48;border-color:#b9f17b}
+.campaign button.stage-tile:disabled {background:#624034;border-color:#573426}
+.campaign .stage-tile small,.campaign .stage-tile .stage-tile-state {color:#ffe5bc}
+.campaign .stage-tile:disabled small,.campaign .stage-tile:disabled .stage-tile-state {color:#ecceb8}
+.campaign .stage-tile strong {line-height:1.22}
+.campaign .stage-tile-state .gd-ui-icon {width:15px;height:15px}
+.campaign .campaign-prizes {padding-top:10px;border-top:1px solid #f4dca04a}
+#battleRoom :is(.training-panel,.training-empty).gd-list-board {
+ --training-pad:clamp(8px,1.5vw,20px);
+ border:0;background:var(--gd-board-surface,#864928);border-radius:6px;
+ padding:calc(var(--gd-rail-height) + 5px) calc(var(--gd-rail-width) + 3px);
+}
+#battleRoom .training-empty .battle-mode-emblem {width:clamp(48px,8vw,82px);height:auto}
+#battleRoom .drill-library {gap:clamp(8px,1.2vw,16px)}
+#battleRoom .drill-choice {
+ --drill-deep:#59311f;--drill-top:#a65323;--drill-plate:var(--gd-orange);
+ display:flex;flex-flow:column;align-items:stretch;gap:10px;
+ padding:clamp(13px,1.65vw,23px);background:linear-gradient(158deg,var(--drill-top),var(--drill-deep) 56%);
+ border:3px solid var(--drill);border-radius:8px;box-shadow:0 0 0 2px #120d17,inset 0 0 0 2px #311f2e,0 4px 0 #120d17;
+}
+#battleRoom .drill-choice[data-discipline=saw] {--drill-deep:#173e57;--drill-top:#296b8d;--drill-plate:var(--gd-blue)}
+#battleRoom .drill-choice[data-discipline=endurance] {--drill-deep:#3d2656;--drill-top:#714481;--drill-plate:var(--gd-violet)}
+.drill-heading {display:flex;align-items:center;gap:clamp(7px,1vw,14px);min-width:0}
+#battleRoom .drill-heading h3 {margin:0;min-width:0;font-size:clamp(19px,2.15vw,30px);line-height:1.16}
+.drill-seal {
+ display:grid;place-items:center;flex:none;width:clamp(48px,5.2vw,72px);aspect-ratio:1;
+ background:url('/assets/ui/buttons/round-gray.webp') center / contain no-repeat;
+}
+#battleRoom .drill-seal img {width:62%;height:62%;margin:0;filter:drop-shadow(0 2px 1px #121320)}
+.drill-mastery {padding:7px 9px;background:#1a13245c;border-radius:4px}
+#battleRoom .drill-mastery small {display:block;line-height:1.4;font-size:clamp(12px,1vw,15px);letter-spacing:0;color:#fff2d7}
+.drill-mastery progress,.pvp-lobby progress {
+ appearance:none;display:block;width:100%;height:10px;margin:4px 0 0;border:2px solid #291c26;
+ background:#332c36;border-radius:8px;overflow:hidden;accent-color:var(--drill,#a1ee53);
+}
+:is(.drill-mastery,.pvp-lobby) progress::-webkit-progress-bar {background:#332c36}
+:is(.drill-mastery,.pvp-lobby) progress::-webkit-progress-value {background:var(--drill,#a1ee53)}
+:is(.drill-mastery,.pvp-lobby) progress::-moz-progress-bar {background:var(--drill,#a1ee53)}
+#battleRoom .drill-choice p {color:#ffefd9;font-size:clamp(15px,1.15vw,17px);line-height:1.42}
+#battleRoom .drill-choice b {padding:0;font-size:clamp(14px,1.18vw,18px)}
+#battleRoom .drill-choice .drill-start {--gd-plate:var(--drill-plate);--gd-face-tint:white;min-height:44px;align-self:flex-start;margin:0}
+#battleRoom .training-note {color:#eadfc8}
+body dialog.drill-modal {border:4px solid #d5d7ff;border-radius:7px;background:#423058;box-shadow:0 0 0 2px #100e17,0 6px #100e17}
+body .drill-modal .drill-rail {gap:9px;margin-bottom:5px}
+body .drill-modal .drill-rail>div>span {font:normal .85rem/1.35 var(--gd-print-font);color:var(--drill)}
+body .drill-modal .drill-foot {color:#fff5d9}
+body .drill-modal .drill-actions button {min-height:42px}
+#pvpRoom .pvp-lobby {
+ position:relative;isolation:isolate;background:linear-gradient(100deg,#191541e6,#21266ee6 58%,#18456be6),url('/assets/arena/insane.webp') center 55% / cover;
+ border:3px solid #a0d2ff;border-radius:8px;box-shadow:0 0 0 2px #161529,0 4px 0 #161529;
+}
+#pvpRoom .pvp-lobby::before {
+ content:'';position:absolute;inset:auto 0 0 auto;width:clamp(24px,4vw,53px);aspect-ratio:1;
+ background:url('/interface-art/frames/reward-corner.webp') bottom left / contain no-repeat;transform:scaleX(-1);pointer-events:none;z-index:-1;
+}
+.pvp-lobby-main {min-width:0}
+.pvp-emblem {float:left;margin:0 clamp(8px,1vw,16px) 3px 0}
+.pvp-emblem img {width:clamp(37px,5vw,67px);height:auto}
+#pvpRoom .pvp-lobby-main>p {clear:both;color:#fff0cf}
+#pvpRoom .pvp-lobby aside {min-width:0;padding:clamp(11px,2vw,22px);border:2px solid #8db9ed;border-radius:5px;background:#17254d}
+#pvpRoom .pvp-rank-caption {color:#e1eaff;flex-wrap:wrap;line-height:1.35}
+#pvpRoom .pvp-standing {gap:8px;flex-wrap:wrap}
+#pvpRoom .pvp-standing>div {flex:1;min-width:0;color:#ffe9a4}
+#pvpRoom .pvp-standing strong {font-size:clamp(16px,1.6vw,24px)}
+#pvpRoom .pvp-lobby .pvp-primary,body .squad-editor .pvp-primary {
+ background:var(--gd-green) center / 160% 160%;color:white;border:2px solid white;box-shadow:inset 0 0 0 2px #19291a,0 2px #0d1622;
+}
+#pvpRoom .pvp-lobby-actions button,#pvpRoom .pvp-practice-action button {min-height:44px}
+#pvpRoom .pvp-queue-count {border-radius:5px;background:#201842;color:#fff2d3;border-color:#9175bd}
+#pvpRoom .pvp-panel>p {color:#ffe4b8;font-size:.95rem}
+@media(max-width:760px) {
+ #battleRoom .drill-library {grid-template-columns:1fr}
+ #battleRoom .drill-choice {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px}
+ #battleRoom .drill-choice .drill-heading {grid-column:1/-1}
+ #battleRoom .drill-choice .drill-mastery,#battleRoom .drill-choice p {grid-column:1/-1}
+ #battleRoom .drill-choice b {grid-column:1;margin:0}
+ #battleRoom .drill-choice button {grid-column:2;justify-self:end}
+}
+@media(max-width:650px) {
+ :is(#battleRoom,#pvpRoom) .squad-station :is(.squad-grid,.pvp-grid) {
+  --game-card-width:min(170px,calc((100cqi - 8px)/2));grid-template-columns:repeat(2,minmax(0,var(--game-card-width)));gap:8px;justify-content:center;
+ }
+ .campaign .campaign-map:has(.campaign-chapter) {max-height:55dvh}
+ .campaign .campaign-focus {grid-template-rows:auto auto 1fr}
+ #battleRoom .arena-poster {grid-template-columns:minmax(0,1fr) clamp(50px,16vw,86px);gap:5px}
+ #battleRoom .arena-medal {width:100%}
+ #pvpRoom .pvp-lobby-actions {display:flex;flex-wrap:wrap}
+ #pvpRoom .pvp-rank-info {margin-left:auto}
+}
+@media(max-width:390px) {
+ #battleRoom .arena-pvp>span {display:none}
+ #battleRoom .drill-choice button {max-width:155px}
+}

@@ -123,7 +123,6 @@ function shotSources(id,large,videoId){
  const local=localImages.has(id)?'/assets/shots/'+id+'.webp':'';
  const sources=levelImageSources(id,large?'high':'small',local);
  if(large&&heroImages.has(id))sources.unshift('/assets/shots/hero-'+id+'.avif');
- else if(!large&&local){sources.pop();sources.unshift(local)}
  if(rankRows.has(id))sources.push('https://raw.githubusercontent.com/All-Rated-Extreme-Demon-List/Thumbnails/main/levels/full/'+id+'.webp');
  const video=videoId||(currentDetails?.[0]===id&&currentDetails[13])||current.find(r=>r[0]===id)?.[13]||rowMap.get(id)?.[13];
  const verification=video||rankRows.get(id)?.video?.match(/(?:[?&]v=|youtu\.be\/)([\w-]{11})(?:[&#?]|$)/)?.[1];
@@ -137,7 +136,13 @@ function cover(id,large=false,video){
 }
 document.addEventListener('error',event=>{
  const image=event.target;
- if(!(image instanceof HTMLImageElement)||!image.dataset.shot)return;
+ if(!(image instanceof HTMLImageElement))return;
+ if(image.hasAttribute('data-rank-art')){
+  if(image.dataset.rankArt==='fallback')image.closest('.pvp-rank-cup').dataset.artMissing='';
+  else{image.dataset.rankArt='fallback';image.src='/assets/ui/silver-trophy.webp';}
+  return;
+ }
+ if(!image.dataset.shot)return;
  if(nextLevelImage(image,shotSources(Number(image.dataset.shot),image.hasAttribute('data-large'),image.dataset.video)))return;
  const slot=image.parentElement;
  if(slot?.classList.contains('cover')){slot.classList.add('missing');slot.textContent='No thumbnail'}

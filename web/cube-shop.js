@@ -8,6 +8,7 @@ import {gameCommand,gameRead} from './game-client.js';
 import {formatCoins} from './coin-economy.js';
 import {ico} from './icons.js';
 import {forgePrice,kingdomForges,manaIcon} from './kingdom-rules.js';
+import {lockBadge} from './level-lock.js';
 import {featureLevel} from './level-access.js';
 import {playerProgress} from './player-progression.js';
 import {achievementById} from './progression-rules.js';
@@ -79,7 +80,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    return '<a class="sheet-control cube-button cube-requirement" href="#progression/achievements/'+achievementId+'" aria-label="View '+stage.name+
     ' achievement for '+name+'">'+ico('lock')+gdText('Achievement')+'<em>'+stage.name+'</em></a>';
   }
-  if(level()<manaLevel)return '<button type="button" class="sheet-control cube-button" disabled>'+ico('lock')+gdText('Locked')+'<em>Level '+manaLevel+'</em></button>';
+  if(level()<manaLevel)return '<button type="button" class="sheet-control cube-button" disabled>'+lockBadge(manaLevel)+'</button>';
   const short=manaBalance()<price,action=short?'Where to get Mana Orbs':'Buy &amp; equip';
   return '<button type="button" class="sheet-control cube-button '+(short?'cube-cost-help':'cube-equip')+'" '+(short?'data-mana-help="'+id+'" aria-haspopup="dialog"':'data-cube="'+id+'"')+
    ' aria-label="'+action+' · '+name+' · '+exactAmount(price)+' Mana Orbs" '+(busy?'disabled':'')+'>'+
@@ -100,13 +101,13 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    '<div class="cube-shop-info"><h2>'+shopBag+gdText('Cube shop')+'</h2><div class="cube-shop-count">'+
    '<span>'+gdText(owned.length+' / '+catalog.length+' owned')+'</span>'+(level()>=manaLevel?'<span>'+mana+gdText(compactStat(manaBalance())+' Mana Orbs')+'</span>':'')+'</div>'+
    (level()>=manaLevel?'<button type="button" class="sheet-control cube-button cube-mana-help" data-mana-help="" aria-haspopup="dialog">'+ico('info')+gdText('Where to get Mana Orbs')+'</button>':'')+'</div>'+
-   '<div class="cube-equipped">'+preview(equipped)+'<div><small>'+gdText('Equipped','gold')+'</small><strong>'+gdText(equipped.name)+'</strong>'+customizeButton(equipped)+'</div></div></section>'+
+   '<div class="cube-equipped" data-cube-rarity="'+equipped.rarity+'">'+preview(equipped)+'<div><small>'+gdText('Equipped','gold')+'</small><strong>'+gdText(equipped.name)+'</strong>'+customizeButton(equipped)+'</div></div></section>'+
    '<div class="cube-catalog-head"><h2>'+gdText('Cube catalog')+'</h2><div class="cube-filters" role="group" aria-label="Filter cubes">'+
    Object.entries(filters).map(([key,label])=>'<button type="button" class="sheet-control cube-button" data-cube-filter="'+key+'" aria-pressed="'+(filter===key)+'">'+gdText(label)+'</button>').join('')+'</div></div>'+
    '<div class="cube-cards">'+list.map(cube=>{
     const {id}=cube,active=equipped.id===id,has=ownsCube(wallet,id);
     const art=has?preview(playerCube(wallet,id),true):mysteryCubeIcon(cube);
-    return '<article class="cube-card"'+(active?' data-equipped':'')+' style="--rarity:'+cubeRarities[cube.rarity]+'"><div class="cube-art">'+art+'</div><div class="cube-card-copy"><span class="cube-rarity">'+gdText(cube.rarity)+'</span><h3 tabindex="-1">'+gdText(cube.name)+'</h3>'+
+    return '<article class="cube-card" data-cube-rarity="'+cube.rarity+'"'+(active?' data-equipped':'')+' style="--rarity:'+cubeRarities[cube.rarity]+'"><div class="cube-art">'+art+'</div><div class="cube-card-copy"><span class="cube-rarity">'+gdText(cube.rarity)+'</span><h3 tabindex="-1">'+gdText(cube.name)+'</h3>'+
      '<div class="cube-card-actions">'+unlockAction(cube,active,has)+(has?customizeButton(cube):'')+'</div></div></article>';
    }).join('')+'</div>';
   for(const img of root.querySelectorAll('[data-cube-preview]')){
@@ -152,7 +153,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
  function openColors(id,trigger){
   if(editor||!ownsCube(wallet,id))return;
   const cube=playerCube(wallet,id),dialog=document.createElement('dialog');
-  dialog.className='cube-color-dialog';dialog.dataset.kit=cube.kit;dialog.setAttribute('aria-labelledby','cubeColorTitle');
+  dialog.className='cube-color-dialog';dialog.dataset.kit=cube.kit;dialog.dataset.cubeRarity=cube.rarity;dialog.setAttribute('aria-labelledby','cubeColorTitle');
   dialog.innerHTML='<form><div class="cube-color-heading"><h2 id="cubeColorTitle">'+gdText('Customize '+cube.name)+'</h2><button type="button" class="iconbtn" data-close-colors aria-label="Close">'+ico('x')+'</button></div>'+
    '<figure class="cube-color-preview"><div class="cube-color-view"><img alt="'+cube.name+' color preview" decoding="async">'+
    '<canvas hidden tabindex="0" role="img" aria-label="3D model of '+cube.name+'" aria-describedby="cubeOrbitHelp"></canvas></div>'+

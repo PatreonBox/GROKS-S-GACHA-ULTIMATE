@@ -39,7 +39,7 @@ export function setupLevelUps(dialog,sound){
    '<h2 id="levelUpTitle">'+gdText('Level up!')+'</h2><strong class="level-up-number" aria-label="Level '+to+'">'+gdText(to,'gold')+'</strong></div>'+meter+
    (items.length?'<h3 class="level-unlock-title" id="levelUnlockTitle">'+gdText('Unlocked')+'</h3>'+
     '<ul class="level-rewards" aria-labelledby="levelUnlockTitle" tabindex="0">'+items.map(item=>
-    '<li class="level-reward">'+unlockIcon(item)+'<span><b>'+item.name+'</b><small>'+item.detail+'</small></span></li>'
+    '<li class="level-reward">'+unlockIcon(item)+'<span><b>'+gdText(item.name)+'</b><small>'+item.detail+'</small></span></li>'
    ).join('')+'</ul>':'')+
    '<button class="primary level-up-continue" type="button" data-continue-level>'+gdText('Continue')+'</button>';
   if(batch.rendered){

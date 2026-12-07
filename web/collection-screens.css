@@ -1,0 +1,171 @@
+/* The cabinet rails, controls and chapter markers use the game's supplied art. */
+:is(.collection-binder,.collection-index,.gacha-history) {
+ --game-font:var(--gd-print-font);
+ min-width:0;
+ color:#fff5dc;
+ font-family:var(--game-font);
+ font-synthesis:none;
+}
+:is(.collection-binder,.collection-index,.gacha-history) :is(button,input,select) {font-family:inherit}
+:is(.collection-binder,.collection-index,.gacha-history) :is(.collection-head,.station-heading,.history-heading) {
+ display:flex;align-items:center;flex-wrap:wrap;gap:9px 16px;
+ margin:0 0 14px;padding:0 0 12px;border-bottom:2px solid #4e281d;
+}
+:is(.collection-binder,.collection-index,.gacha-history) h2 {
+ display:flex;align-items:center;gap:clamp(7px,1vw,13px);margin:0;
+ font-size:clamp(22px,3vw,39px);line-height:1.12;
+}
+:is(.collection-binder,.collection-index,.gacha-history) h2>img {
+ width:clamp(30px,3.3vw,46px);height:clamp(30px,3.3vw,46px);object-fit:contain;
+}
+.collection-binder #ownedTotal,.collection-index .station-heading>span {
+ margin-inline-start:auto;color:#ffe292;font-size:clamp(13px,1.2vw,17px);
+}
+.collection-binder a[data-merge-link] {min-height:44px;--gd-plate:var(--gd-blue)}
+.collection-tools :is(input,select),.gacha-history [data-history-source] {max-width:100%}
+:is(.collection-binder,.collection-index) .collection-tools {
+ display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin-bottom:12px;
+}
+:is(.collection-binder,.collection-index) .collection-tools input,
+:is(.collection-binder,.collection-index,.gacha-history) select {
+ border:2px solid #341b15;border-radius:7px;box-shadow:inset 0 2px 0 #170b0a71,0 1px 0 #ebc18b6b;
+ min-height:44px;min-width:0;background-color:#402519;color:#fff4dd;font-size:15px;font-weight:normal;
+}
+:is(.collection-binder,.collection-index) .collection-tools input {
+ flex:1 1 200px;padding:7px 11px 7px 40px;
+ background-image:url('/assets/ui/search-lens.webp');background-size:22px;background-repeat:no-repeat;background-position:10px center;
+}
+:is(.collection-binder,.collection-index) .collection-tools input::placeholder {color:#e8c9ab;opacity:1}
+:is(.collection-binder,.collection-index,.gacha-history) select {
+ appearance:none;padding:7px 32px 7px 12px;
+ background-image:url('/assets/ui/filter.webp');background-size:16px;background-repeat:no-repeat;background-position:right 9px center;
+}
+:is(.collection-binder,.collection-index,.gacha-history) select option {color:#fff5e0;background:#492b1f}
+:is(.collection-binder,.collection-index,.gacha-history) :is(input,select):focus-visible {
+ outline:3px solid #a2fffc;outline-offset:1px;
+}
+.collection-binder .rarity-hint {color:#ffeac2;margin:2px 0 10px}
+.collection-binder #binderResults {
+ border:3px solid #2a211f;border-radius:5px;padding:clamp(8px,1.25vw,18px);
+ background:linear-gradient(130deg,#112c61ee,#131d47e8),url('/assets/ui/rewards/blocks.png') center / 650px;
+ box-shadow:inset 0 0 0 2px #5092c69c;
+}
+.collection-binder .card-gallery {
+ display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:clamp(8px,1vw,15px);
+ align-items:start;
+}
+.collection-binder .card-gallery .game-card {
+ --game-font:"GD Main",Barlow,system-ui,sans-serif;width:100%;height:auto;aspect-ratio:8 / 11;
+ font-family:var(--game-font);
+}
+:is(.collection-binder,.gacha-history) .empty,.collection-index .index-empty {
+ display:grid;justify-items:center;gap:8px;margin:0;padding:clamp(18px,3vw,34px);
+ color:#fff5dd;background:#2f1c1580;border:0;border-radius:4px;text-align:center;
+}
+.collection-binder .empty {background:transparent}
+:is(.collection-binder,.gacha-history) .empty p {color:#f4e0c9;margin:0}
+.collection-empty-art,.collection-index .index-empty img {width:44px;height:44px;object-fit:contain}
+.history-empty-actions {display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+:is(.collection-binder,.collection-index,.gacha-history) :is(.paging,.station-paging) {
+ flex-wrap:wrap;gap:8px 14px;color:#fff0c4;margin:13px 0 0;
+}
+:is(.collection-binder,.collection-index,.gacha-history) :is(.paging,.station-paging) button {
+ --gd-plate:var(--gd-blue);min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+}
+:is(.collection-binder,.collection-index,.gacha-history) :is(.paging,.station-paging) span {color:#ffe7a0}
+:is(.collection-binder,.collection-index,.gacha-history) :is(.paging,.station-paging) .gd-ui-icon {width:16px;height:16px}
+
+.gacha-history {gap:0}
+.gacha-history .history-heading {margin:0 0 12px}
+.gacha-history .history-heading label {display:flex;align-items:center;gap:8px;color:#ffe39e;font-size:15px}
+.gacha-history .history-entries {gap:0;border:2px solid #452419;border-radius:5px;overflow:hidden;background:#874623}
+.gacha-history .history-entry {
+ grid-template-columns:clamp(40px,4vw,57px) minmax(0,1.25fr) minmax(0,.85fr) minmax(0,1fr) 21px;
+ gap:clamp(7px,1.15vw,16px);padding:10px clamp(8px,1.25vw,17px);min-height:76px;
+ background:#945732;border:0;border-radius:0;box-shadow:inset 0 2px #e3a16f7d;color:#fff5df;
+}
+.gacha-history li:nth-child(even) .history-entry {background:#7c4428}
+.gacha-history li+li {border-top:2px solid #57311c}
+.gacha-history .history-art {width:100%;height:auto;aspect-ratio:1;object-fit:contain;padding:3px;background:#512c20;border:2px solid #42271b;border-radius:6px}
+.gacha-history .history-opening strong,.gacha-history .history-best b {font-size:clamp(15px,1.5vw,21px);line-height:1.15}
+.gacha-history .history-amount b {color:#ffe09a;font-size:clamp(13px,1.15vw,17px)}
+.gacha-history .history-entry small {display:block;color:#ffe3c0;font-size:12px;margin-top:2px}
+.gacha-history .history-entry>.gd-arrow-right {grid-column:-2;width:19px;height:22px;object-fit:contain}
+.gacha-history .history-entry:focus-visible {outline:3px solid #fff49c;outline-offset:-3px}
+@media(hover:hover) {
+ .gacha-history li .history-entry:hover {background:#ad6b3f}
+ .collection-index .index-entry:has(.index-name:hover) {border-color:#fff3a0}
+}
+
+.collection-index .index-categories {gap:8px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));margin:14px 0}
+.collection-index .index-categories button {
+ min-width:0;min-height:52px;padding:6px 8px;border:2px solid #191729;border-radius:7px;
+ background:#155c88 var(--gd-blue) center / 145% 155% no-repeat;
+ box-shadow:inset 0 0 0 1px #b4efff,inset 0 -4px #0025594d,0 2px #352319;color:white;
+}
+.collection-index .index-categories button[aria-pressed=true],.collection-index .index-claim-all:enabled {
+ background:#69a224 var(--gd-green) center / 145% 155% no-repeat;
+ box-shadow:inset 0 0 0 2px #f7ffb7,0 2px #352319;
+}
+.collection-index .index-categories button:disabled {background:#51474c var(--gd-gray) center / 145% 155%;opacity:.73}
+.collection-index .index-category-copy {font-size:14px;min-width:0}
+.collection-index .index-category-meta small {color:#f6f8ff;font-size:12px;text-shadow:0 1px 2px #111}
+.collection-index .milestone {
+ margin:12px 0;padding:10px 13px;background:#543020;border:2px solid #3b2219;border-radius:5px;flex-wrap:wrap;
+}
+.collection-index .milestone h3 {margin:0;font-size:clamp(18px,2vw,25px)}
+.collection-index .milestone p {margin:3px 0;color:#ffe5b8;font-size:14px}
+.collection-index .milestone progress {accent-color:#7ed333;width:min(212px,100%)}
+.collection-index .index-list {gap:8px;grid-template-columns:repeat(auto-fill,minmax(156px,1fr))}
+.collection-index .index-entry {
+ display:flex;flex-direction:column;justify-content:flex-start;gap:0;min-height:0;padding:0 0 8px;
+ border:2px solid #37251e;border-radius:5px;
+ background:linear-gradient(145deg,color-mix(in srgb,var(--rarity-shadow) 44%,#27385b),#15243d);
+ box-shadow:0 2px #41271b,inset 0 0 0 1px #bdc9f062;
+}
+.collection-index .index-entry.found {border-color:#b8ffe4}
+.collection-index .index-backdrop {
+ position:relative;inset:auto;z-index:0;display:block;width:100%;aspect-ratio:16 / 9;
+ border-bottom:2px solid var(--rarity-color);overflow:hidden;
+ background:linear-gradient(#192752bb,#263569bb),url('/assets/ui/rewards/blocks.png') center / 420px;
+}
+.collection-index .index-backdrop>.p-face {
+ position:absolute;left:50%;top:50%;height:50%;width:auto;transform:translate(-50%,-50%);object-fit:contain;
+}
+.collection-index .index-backdrop::after {background:none}
+.collection-index .index-entry.missing .cover>img {filter:brightness(.82)}
+.collection-index .index-name {flex:1 1 auto;align-content:start;text-align:left;padding:8px 8px 2px}
+.collection-index .index-name::after {content:"";position:absolute;inset:0}
+.collection-index .index-name b {font-size:clamp(14px,1.14vw,17px);line-height:1.16}
+.collection-index .index-name small {font-size:12px;line-height:1.22;color:#e2e7f3}
+.collection-index .index-reward {position:relative;z-index:1;margin:2px 8px 0;pointer-events:none}
+.collection-index .level-claim {pointer-events:auto;min-height:44px;min-width:44px}
+.collection-index .index-entry:focus-within {outline:2px solid #fff6a2;outline-offset:1px}
+.collection-index .vault-entry {color:#fff5d8}
+.collection-index .index-empty {margin:12px 0}
+
+@media(max-width:680px) {
+ .collection-binder #ownedTotal {margin:0}
+ .collection-binder .collection-tools,.collection-index .collection-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .collection-binder #cardSearch,.collection-binder #rarityPack {grid-column:1/-1}
+ :is(.collection-binder,.collection-index,.gacha-history) select {min-width:0;width:100%;font-size:16px}
+ .collection-index .collection-tools {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+ .collection-binder .card-gallery {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .gacha-history .history-entry {
+  grid-template-columns:39px minmax(0,1fr) 15px;gap:4px 8px;padding:9px 7px;
+ }
+ .gacha-history .history-entry>.gd-arrow-right {grid-row:1/4;width:15px}
+ .gacha-history .history-entry:has(.history-best) .history-best {border-top:1px solid #fff2;padding-top:4px}
+ .gacha-history .history-best>span {display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+ .gacha-history .history-opening strong,.gacha-history .history-best b {font-size:15px}
+ .collection-index .index-categories,.collection-index .index-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .collection-index .index-categories {gap:6px}
+ .collection-index .index-categories button {padding:5px;gap:5px}
+ .collection-index .index-category-copy {font-size:12px}
+ .collection-index .index-categories .p-face {width:24px;height:24px}
+}
+@media(max-width:500px) {
+ .collection-index .collection-tools {grid-template-columns:minmax(0,1fr)}
+ .collection-binder .collection-head,.gacha-history .history-heading {gap:8px}
+ .collection-binder .collection-tools {grid-template-columns:minmax(0,1fr)}
+}

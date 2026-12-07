@@ -42,10 +42,8 @@ const short=compactStat;
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const coin='<img src="/assets/packs/coin.png" class="battle-coin" alt="coins">';
 const colors=cardCategories.map(frameTint);
-const arenaArt=[
- '/assets/arena/easy.webp','/assets/arena/normal.webp','/assets/arena/hard.webp','/assets/arena/harder.webp','/assets/arena/insane.webp',
- ...[13519,118509879,4284013,4706930,10565740].map(id=>'/assets/shots/'+id+'.webp')
-];
+const arenaArt=['easy','normal','hard','harder','insane'];
+const demonArenaLevels=[13519,118509879,4284013,4706930,10565740];
 const payoutRange=t=>arenas[t-1].map(amount=>short(coinReward(amount))).join('–');
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
  let gym=false,arcadePage=false,trainee=0,trainingPicker=null,trainingGame=null,relay=null,seqSeen=-1;
@@ -199,7 +197,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
  }
  function training(){
-  if(!owned.length)return '<section class="bt-panel training-empty"><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a></section>';
+  if(!owned.length)return '<section class="bt-panel training-empty gd-list-board"><img class="battle-mode-emblem" src="/assets/ui/training-zone.webp" alt=""><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a></section>';
   const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),kit=skillsFor(c.row),t=s.training,cap=s.drillCap;
   const controls='<button type="button" class="bt-primary training-pick-launch" data-training-pick aria-haspopup="dialog">'+ico('search')+gdText('Choose card')+'</button>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
@@ -209,9 +207,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
    const best=wallet.drillBest?.[c.id]?.[id]||0;
    const gain='+'+unit+(points?' · +'+stat(points)+(id==='endurance'?' HP':' ATK'):'');
-   return '<article class="drill-choice" style="--drill:'+drill.color+'"><img class="drill-symbol" src="'+drill.icon+'" alt=""><small>'+t[id]+' / '+cap+' upgrades'+(best?' · Best '+fmt(best):'')+'</small><h3>'+gdText(drill.name)+'</h3><p>'+drill.goal+'</p><b>'+(maxed?'Drill mastered':gain)+'</b><button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Train '+(id==='endurance'?'durability':drill.reward+'s'))+newBadge(drillGuideId(id))+'</button></article>';
+   const tally=t[id]+' / '+cap+' upgrades';
+   return '<article class="drill-choice" data-discipline="'+id+'" style="--drill:'+drill.color+'"><div class="drill-heading">'+
+    '<span class="drill-seal"><img class="drill-symbol" src="'+drill.icon+'" alt=""></span><h3>'+gdText(drill.name)+'</h3></div>'+
+    '<div class="drill-mastery"><small>'+gdText(tally)+(best?' · Best '+fmt(best):'')+'</small><progress value="'+t[id]+'" max="'+cap+'" aria-label="'+tally+'"></progress></div>'+
+    '<p>'+drill.goal+'</p><b>'+gdText(maxed?'Drill mastered':gain,'gold')+'</b><button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Train '+(id==='endurance'?'durability':drill.reward+'s'))+newBadge(drillGuideId(id))+'</button></article>';
   }).join('');
-  return '<section class="training-panel"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
+  return '<section class="training-panel gd-list-board"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
    '<div class="trainee-copy"><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+gdText(c.row[6]+(s.stage&&s.stage!==c.row[6]?' · '+s.stage:''))+
    '</span><h2>'+gdText(c.row[1])+'</h2><p>'+gdText(kit.signatureName)+'</p><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+gdText(cap+' levels per drill')+'</b></div><small>'+gdText(trainingLabel(t))+'</small></div>'+controls+
@@ -236,7 +238,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function activeActor(b){return relay!==null&&b.allies[relay]?.hp&&(b.relayAt||0)<=b.seq?relay:b.turn}
  function slot(c,i){
-  if(!c)return '<button class="squad-slot game-card empty-slot" data-edit><span>＋</span>'+gdText('Equip card '+(i+1))+'</button>';
+  if(!c)return '<button class="squad-slot game-card empty-slot" data-edit>'+ico('addCopy')+''+gdText('Equip card '+(i+1))+'</button>';
   const s=ownedStats(c,wallet.squadFinishes?.[c.id]),rest=until(c.id);
   const flags=healthy(c.id)?'':'<span class="card-action-tag">Healing <span data-until="'+rest+'">'+clock(rest-Date.now())+'</span></span>';
   return playableCard({...c,...squadPrint(c,wallet.squadFinishes?.[c.id])},coverSource,{tag:'button',stats:s,classes:'squad-slot',attrs:'data-edit',flags});
@@ -283,24 +285,26 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function lobby(){
   const team=wallet.squad||[],ready=team.length>=1&&team.length<=4&&team.every(id=>healthy(id)&&byId(id));
   if(arcadePage)return remixPicker(selection,ready);
-  const selector='<label class="arena-label" for="arenaChoice">Arena difficulty</label><select id="arenaChoice" aria-label="Arena difficulty">'+difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'" '+(tier===i+1?'selected':'')+'>'+d+'</option>').join('')+'</select>';
+  const selector='<label class="arena-label" for="arenaChoice">'+gdText('Arena difficulty')+'</label><select id="arenaChoice" aria-label="Arena difficulty">'+difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'" '+(tier===i+1?'selected':'')+'>'+d+'</option>').join('')+'</select>';
   const campaign=battleView==='campaign';
   const enter=ready?'<button type="button" class="bt-primary" data-start '+(busy?'disabled':'')+'>'+gdText(campaign?'Enter stage':'Enter battle')+'</button>':'';
   const edit='<button type="button" class="'+(ready?'outline':'bt-primary')+'" data-edit>'+gdText('Edit squad')+'</button>';
   const openPacks=!owned.length?'<a href="#gacha" class="outline">'+gdText('Open packs')+'</a>':'';
   const actions='<div class="battle-entry-actions">'+enter+edit+openPacks+'</div>';
+  const demonLevel=demonArenaLevels[tier-6];
+  const backdrop=demonLevel?coverSource(demonLevel):'/assets/arena/'+arenaArt[tier-1]+'.webp';
   const poster='<section class="arena-poster'+(tier>=6?' demon-poster':'')+'" style="--arena:'+colors[tier]+'"><div class="arena-copy">'+
-   '<h2>'+gdText(difficulties[tier]+' arena')+'</h2>'+actions+'<div class="arena-difficulty">'+selector+'</div>'+
+   '<h2>'+gdText(difficulties[tier]+' arena','gold')+'</h2>'+actions+'<div class="arena-difficulty">'+selector+'</div>'+
    '<div class="bounty">'+coin+'<b>'+payoutRange(tier)+'</b> coins per enemy</div></div>'+
-   '<div class="arena-medal"><img src="'+face(difficulties[tier])+'" alt=""></div><img class="arena-banner-art" src="'+arenaArt[tier-1]+'" alt=""></section>';
+   '<div class="arena-medal"><img src="'+face(difficulties[tier])+'" alt=""></div><img class="arena-banner-art" src="'+enc(backdrop)+'"'+(demonLevel?' data-shot="'+demonLevel+'"':'')+' alt=""></section>';
   const activeStage=campaignTier&&stageUnlocked(wallet,campaignTier)?campaignTier:
    (campaignStages.find(stage=>stageUnlocked(wallet,stage.id)&&!stageCleared(wallet,stage.id))||campaignStages.at(-1)).id;
   if(campaign)campaignTier=activeStage;
   const pvp='<a class="arena-pvp" href="#battle/pvp">'+ico('pvp')+'<strong>'+gdText('PVP Arena')+'</strong>'+
-   '<span>Ranked battles</span>'+ico('right')+'</a>';
+   '<span>'+gdText('Ranked battles')+'</span>'+ico('right')+'</a>';
   const front=campaign?campaignView(wallet,activeStage,{action:actions,coverSource,face,enc,colors}):poster+pvp;
   const squadStatus=ready?team.length+' / 4 ready':!owned.length?'Collect a card to enter.':'Equip at least one ready card.';
-  return front+'<section class="bt-panel"><div class="bt-title"><h2>'+gdText('Your squad')+'</h2><span>'+gdText(squadStatus)+'</span></div><div class="squad-grid">'+
+  return front+'<section class="bt-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(squadStatus)+'</span></div><div class="squad-grid">'+
    Array.from({length:4},(_,i)=>slot(byId(team[i]),i)).join('')+'</div></section>'+recovery();
  }
  function tile(u,index,side,b){

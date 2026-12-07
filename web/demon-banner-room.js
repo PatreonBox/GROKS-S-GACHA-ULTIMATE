@@ -67,7 +67,7 @@ function bannerOddsMarkup(id,{rows,level,luckPercent,luckOverride,levelMultiplie
   bannerOddsTable('Difficulties','primary',ordinary)+(ranks.length?bannerOddsTable('Extreme Demon and Vault','ranked',ranks):'')+
   '</div><section class="banner-odds-guarantees"><h3>'+gdText('Guarantees')+'</h3><ul>'+
   guarantees.map(({index,limit,remaining,unlock})=>'<li><strong>'+rarityBadge(cardRarities[index])+' or better</strong><span>'+
-   (remaining===null?'Unlocks at Lv '+unlock:remaining===1?'Next opening':remaining+' openings left')+'</span><small>Max '+limit+'</small></li>').join('')+
+   (remaining===null?lockBadge(unlock):remaining===1?'Next opening':remaining+' openings left')+'</span><small>Max '+limit+'</small></li>').join('')+
   '</ul><p>Pulling that rarity or higher resets its counter.'+
   (id==='pro'?' Pro keeps at least 1% Common through Epic.':'')+'</p>'+
   (!dropAccess(level).fullList?'<p class="banner-odds-unlock">'+esc(nextRarityUnlockText(level))+'</p>':'')+'</section>';

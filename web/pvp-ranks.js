@@ -37,10 +37,9 @@ export function leaderboardTrophy(place,population){
 export function trophyIcon(rank){
  if(!rank)return '';
  const src='/pvp-art/trophy'+(rank.numbered?'-one':'')+'.webp';
- if(!rank.division&&!rank.champion)
-  return '<img class="pvp-trophy trophy-'+rank.color+'" src="'+src+'" alt="'+rank.name+' trophy" title="'+rank.name+'">';
- return '<span class="pvp-trophy pvp-rank-cup'+(rank.champion?' pvp-champion-cup':'')+'" title="'+rank.name+'">'+
-  '<img class="trophy-'+rank.color+'" src="'+src+'" alt="'+rank.name+' trophy">'+
+ const label=rank.name+' trophy';
+ return '<span class="pvp-trophy pvp-rank-cup'+(rank.champion?' pvp-champion-cup':'')+'" role="img" aria-label="'+label+'" title="'+rank.name+'">'+
+  '<img data-rank-art class="trophy-'+rank.color+'" src="'+src+'" alt="">'+
   (rank.division?'<span class="pvp-cup-division" data-division="'+rank.division+'" aria-hidden="true"></span>':'')+'</span>';
 }
 export function ratingChange(before,opposing,won,performance,placement){

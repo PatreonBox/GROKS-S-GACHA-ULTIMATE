@@ -25,7 +25,7 @@
 .progression-overview .progression-player{background:linear-gradient(145deg,#22344f,#22213c)}
 .progression-overview h2,.progression-recent h2,.achievement-tools h2{margin:0 0 8px;color:#f6f2ff;font:800 clamp(1.43rem,4vw,1.9rem)/1.08 var(--game-font)}
 .progression-player h2{font-size:clamp(2.2rem,7vw,3.05rem)}
-.progression-player>progress{height:13px;width:100%;accent-color:#8bddff}
+.progression-player>.xp-track{width:100%}
 .progression-player p,.progression-recent p,.progression-unlocks p,.achievement-tools p{margin:0;color:#c6c5dc}
 .progression-player>p{font-size:.86rem;margin-top:5px}
 .progression-drop-ladder{margin-top:8px;border-top:1px solid #a4bcda50}

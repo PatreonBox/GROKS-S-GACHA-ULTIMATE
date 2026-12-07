@@ -6,7 +6,6 @@ import {mintUnits,rippedSaleCoins} from './card-handling.js';
 import {statsFor} from './battle-engine.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
-import {levelImageSources,nextLevelImage} from './level-art.js';
 import {paperModel} from './paper-model.js';
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -251,8 +250,6 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   if(mode==='break')void handleDrag({...model.midpoint(),force,angle:-48,depth:1});
  };
  stage.onblur=()=>{keyStart=null;};
- orbit.addEventListener('load',e=>{if(e.target.matches?.('[data-playable-cover]'))e.target.classList.add('ready');},true);
- orbit.addEventListener('error',e=>{const img=e.target;if(img.matches?.('[data-playable-cover]')&&!nextLevelImage(img,levelImageSources(card.id,'high',cover(card.id))))img.hidden=true;},true);
  selector.onchange=()=>pick(selector.value);
  dialog.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||pending||question)return;

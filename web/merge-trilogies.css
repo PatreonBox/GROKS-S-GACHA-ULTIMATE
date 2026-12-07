@@ -1,0 +1,124 @@
+/* Station and trilogy controls use the artwork at its native aspect ratio. */
+.merge-titlebar,.merge-titlebar h2,.trilogy-picker-head h2,.army-series-open,.merge-empty-copy .outline,
+[data-merge-history] .history-heading a {
+ display:flex;align-items:center;gap:.55em;
+}
+.merge-titlebar{justify-content:space-between;flex-wrap:wrap;gap:10px;margin:12px 0}
+.merge-titlebar h2{margin:0;line-height:1.12;font-size:clamp(23px,3.8vw,41px)}
+.merge-titlebar .merge-duplicate-icon,.trilogy-emblem{width:1.6em;height:1.6em;object-fit:contain;flex:none}
+.merge-titlebar .merge-history-link,.merge-browse{min-height:45px;font-size:clamp(12px,1.4vw,16px)}
+.merge-titlebar .merge-history-link .gd-ui-icon,.merge-last>.gd-ui-icon{width:23px;height:23px;flex:none}
+.merge-empty.gd-list-board{
+ display:grid;grid-template-columns:minmax(125px,.65fr) minmax(0,1.5fr);align-items:center;
+ padding:clamp(22px,3.4vw,48px);gap:clamp(14px,3.4vw,48px);text-align:left;
+}
+.merge-empty-art{
+ min-height:clamp(132px,13vw,205px);display:grid;place-items:center;isolation:isolate;position:relative;
+ border:3px solid #301930;border-radius:9px;box-shadow:0 1px #deb387,inset 0 2px 5px #100b27aa;
+ background:#47305d url('/assets/ui/rewards/blocks.png') center 56% / cover;background-blend-mode:soft-light;
+}
+.merge-empty-art::before,.merge-empty-art::after{content:"";position:absolute;z-index:-1;bottom:0;left:0;width:clamp(25px,4vw,49px);aspect-ratio:1;background:url('/interface-art/frames/gauntlet-corner.webp') left bottom / contain no-repeat;pointer-events:none}
+.merge-empty-art::after{left:auto;right:0;transform:scaleX(-1)}
+.merge-empty-art .merge-art{width:clamp(96px,10.5vw,150px);height:auto;filter:drop-shadow(0 3px 2px #130d22)}
+.merge-empty-copy{min-width:0}
+.merge-empty-copy h3{margin:0;font-size:clamp(18px,2.6vw,33px);line-height:1.2}
+.merge-empty-copy p,.merge-history-empty p{margin:.6em 0 1em;line-height:1.35;color:#fff2d7}
+.merge-empty-copy .outline{--gd-plate:var(--gd-green);display:inline-flex;min-height:44px;padding:6px 16px;gap:8px}
+.merge-empty-copy .outline img{width:15px;height:15px;object-fit:contain}
+.merge-picker-head .merge-art{width:24px;height:24px}
+.merge-workbench.gd-list-board{overflow:visible}
+.merge-picker-head{border-color:#deb28388}
+.merge-picker-head h3,.merge-selection h3,.merge-detail-best h3{font:normal clamp(18px,2.4vw,30px)/1.18 var(--gd-print-font);overflow-wrap:anywhere}
+.merge-selection h3,.merge-detail-best h3{color:white;text-shadow:0 2px 1px #231924}
+.merge-workbench .merge-workbody{align-items:stretch}
+.merge-workbody .fusion-pair-stage{background-color:#553791;border:3px solid #38213b;box-shadow:0 1px #dcac82,inset 0 2px 5px #19112380}
+.merge-workbody .merge-selection{align-self:center}
+.merge-picker-head p,.merge-selection>p,.merge-possibilities :is(p,small){color:#ffecd0}
+.merge-possibilities{border-color:#d29a65}
+.merge-possibilities li{background:#56321c;border-color:#c49668;color:#fff6dc}
+.merge-controls{margin-bottom:2px;border-color:#d7a86b;background:#4e2a1da6}
+.merge-history-empty.gd-list-board{text-align:center;padding:clamp(24px,4.2vw,50px) 12px}
+.merge-history-empty>.gd-ui-icon{width:55px;height:55px;object-fit:contain}
+.merge-history-empty h3{margin:6px 0;font-size:clamp(18px,2.1vw,26px)}
+.merge-history-empty p{margin-bottom:0}
+[data-merge-history] .history-heading{gap:12px;flex-wrap:wrap}
+[data-merge-history] .history-heading a{font-size:14px;min-height:44px}
+.merge-log.gd-list-board{padding:clamp(12px,2vw,20px);gap:5px}
+.merge-last,.merge-log-entry,.merge-outcome{border:2px solid #4e2b1f;box-shadow:inset 0 1px #fbd09980,0 1px #3d261b;color:#fff6e3;background:#8e5435}
+.merge-last{margin:8px 0}
+.merge-log li:nth-child(even) .merge-log-entry,.merge-outcome:nth-child(even){background:#76452d}
+.merge-log a.merge-log-entry:hover,.merge-last:hover{background:#995c38;border-color:#ffe17c}
+.merge-log-entry strong,.merge-outcome-card strong{font:normal clamp(14px,1.3vw,19px)/1.25 var(--gd-print-font);color:#fff5c1}
+.merge-last small,.merge-log-entry small,.merge-detail-best small,.merge-outcome small,.merge-last-count,.merge-outcome-pay{color:#ffe7cd}
+.merge-legacy,.merge-outcomes{margin-bottom:16px}
+.merge-outcome-pay{border-color:#d4a275}.merge-outcome-pay b{color:#d1ffeb}
+.merge-gallery-filters button{font-size:12px;min-height:44px}
+.merge-gallery-filters button[aria-pressed=true]{color:#fff;background:#456920;border-color:#b7e576}
+#armyRoom .army-trilogy.gd-list-board{--gd-board-pad:clamp(19px,2vw,28px);border:0;background:var(--gd-board-surface,#864928);padding:var(--gd-board-pad)}
+#armyRoom .army-series-summary{background:#623a27;border-color:#3e251a}
+#armyRoom .army-series-heading [data-army-tier],#armyRoom .army-series-info small{color:#ffe4c5}
+#armyRoom .army-series-info>div>b{font-family:var(--gd-print-font);font-size:clamp(14px,1.65vw,19px);font-weight:normal}
+#armyRoom .army-chapters button{background:#663e2b;color:#fff2d7;border-color:#ab805d}
+#armyRoom .army-chapters button[aria-pressed=true]{background:#616323;border:2px solid #fff58b}
+#armyRoom .army-chapters button:disabled{opacity:.84}
+#armyRoom .army-chapters small{color:#ffe5c8}
+#armyRoom .army-series-open{--gd-plate:var(--gd-violet);background:var(--gd-plate) center / 160% 160% no-repeat;min-height:44px}
+#armyRoom .army-series-open .trilogy-emblem{width:30px;height:30px}
+.army-series-picker{--trilogy-brass:#c48e61;--trilogy-ink:#42251d}
+.trilogy-picker-head{background:#593426;border:0;border-bottom:3px solid var(--trilogy-ink)}
+.trilogy-picker-head h2{line-height:1.13;font-size:clamp(20px,3.4vw,34px);margin:0}
+.trilogy-picker-head h2 .trilogy-emblem{width:clamp(36px,4.7vw,52px);height:auto}
+.trilogy-picker-head .iconbtn{padding:5px;min-width:44px;min-height:44px;border:0;border-radius:0;background:none;box-shadow:none}
+.trilogy-picker-head .iconbtn img{width:32px;height:32px}
+.trilogy-picker-tools{background:#72412b;border-color:#402419}
+.trilogy-picker-tools label{border:2px solid #462719;box-shadow:inset 0 2px 3px #20120d80,0 1px #e6b080;background:#39251e;color:#fff2da}
+.trilogy-picker-tools label:focus-within{outline:2px solid #ffd77b;border-color:#513925}
+.trilogy-picker-tools input{height:42px;color:#fff2da}.trilogy-picker-tools input::placeholder{color:#ebcdb6}
+.trilogy-picker-tools button{min-height:44px;font-size:clamp(11px,1.4vw,15px)}
+.trilogy-picker-tools [aria-pressed=true]{--gd-plate:var(--gd-green);background:var(--gd-green) center / 160% 160% no-repeat}
+.trilogy-picker-list,.trilogy-preview-scroll{scrollbar-color:#d5ab76 #52301f}
+.trilogy-picker-list{border-color:#392219;background:#4b2c20}
+.trilogy-picker-list [data-trilogy-count]{color:#ffdb96}
+.trilogy-option{
+ border:2px solid #40241e;border-left:4px solid var(--trilogy-accent);background:#79472e;color:#fff3db;
+ box-shadow:inset 0 1px 0 #ffd7a36e,0 1px #291b15;
+}
+.trilogy-option:nth-child(even){background:#693f2b}
+.trilogy-option:hover,.trilogy-option[aria-pressed=true]{
+ background:#8e5734;border-color:#ffdd82;border-left-color:var(--trilogy-accent);
+}
+.trilogy-option b,.trilogy-level-title h4{font-family:var(--gd-print-font);font-weight:normal;color:#fff5ce}
+.trilogy-option small,.trilogy-level-meta,.trilogy-level-motif,.trilogy-level-counter,.trilogy-no-results{color:#ffe9cf}
+.trilogy-levels>li{border-color:#41251e;background:#663b29;box-shadow:inset 0 1px #d49c64}
+.trilogy-picker-preview{background:#815136}
+.trilogy-preview-hero{border:2px solid #371f1c;border-bottom:4px solid var(--trilogy-accent);border-radius:7px}
+.trilogy-preview-hero h3{font-size:clamp(22px,3.2vw,36px);line-height:1.16}
+.trilogy-preview-hero p{color:#fff3d5}
+.trilogy-level-title{flex-wrap:wrap}
+.trilogy-level-title h4{line-height:1.16;min-width:0}
+.trilogy-level-state{background:#39271f;border:1px solid #ac8153;border-radius:5px;padding:3px 5px;line-height:1.1}
+.trilogy-level-state img{width:14px;height:14px;object-fit:contain}
+.trilogy-level-ability{color:#fff6e8;line-height:1.35}
+.trilogy-level-ability b{color:#a7f7f2}
+.trilogy-picker-confirm{border:0;border-top:3px solid #3d251d;background:#603b28}
+.trilogy-picker-confirm .bt-primary{white-space:normal;min-height:46px;line-height:1.15}
+.trilogy-picker-confirm [data-trilogy-prize] img{margin-right:2px}
+.trilogy-picker-confirm [data-trilogy-prize] b{color:#a7ffc2}
+.trilogy-picker-confirm[hidden]{display:none}
+@media(max-width:560px){
+ #armyRoom .army-series-summary{align-items:stretch;flex-direction:column}
+ #armyRoom .army-series-open{align-self:flex-start}
+ .merge-titlebar .merge-history-link{padding:6px 9px}.merge-empty.gd-list-board{grid-template-columns:1fr;padding:18px;gap:12px;text-align:center}
+ .merge-empty-art{min-height:118px}.merge-empty-art .merge-art{width:93px}
+ .merge-picker-head{align-items:start;flex-wrap:wrap}
+ .trilogy-picker-head h2{gap:6px}.trilogy-picker-head h2 .trilogy-emblem{width:31px}
+ .trilogy-picker-tools{gap:5px}.trilogy-picker-tools button{max-width:39%;line-height:1.16;padding:5px}
+ .trilogy-picker-confirm{flex-wrap:wrap;gap:5px}
+ .trilogy-picker-confirm .bt-primary{flex:1 1 130px;max-width:100%;font-size:13px}
+ .trilogy-levels>li{grid-template-columns:clamp(45px,15vw,78px) minmax(0,1fr);gap:7px}
+ .trilogy-level-counter{margin-left:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .trilogy-picker-head,.trilogy-picker-tools,.trilogy-picker-confirm{padding-block:3px}
+ .trilogy-picker-head h2{font-size:19px}.trilogy-picker-head h2 .trilogy-emblem{width:27px}
+}

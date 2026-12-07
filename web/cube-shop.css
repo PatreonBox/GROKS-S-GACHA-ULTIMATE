@@ -57,16 +57,20 @@
  overflow:clip;border:7px solid transparent;border-image:var(--cube-frame) 21 fill / 7px stretch;
 }
 .cube-card[data-equipped]{border-image-source:var(--cube-selected)}
-.cube-art{
- position:relative;display:grid;place-items:center;aspect-ratio:1.34;min-height:90px;
- background:
-  radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--rarity) 25%,#182f69),#10193b),
-  url('/assets/battle/army/blue-grid.webp') center / cover;
- background-blend-mode:multiply,normal;
+[data-cube-rarity]{--cube-tone:#506782}
+[data-cube-rarity="Uncommon"]{--cube-tone:#167953}
+[data-cube-rarity="Rare"]{--cube-tone:#176cb0}
+[data-cube-rarity="Epic"]{--cube-tone:#7940a9}
+[data-cube-rarity="Legendary"]{--cube-tone:#a96918}
+[data-cube-rarity="Mythic"]{--cube-tone:#a82e6e}
+.cube-art,.cube-color-preview,.cube-equipped{
+ background-color:var(--cube-tone);
+ background-image:url('/assets/ui/rewards/blocks.png');
+ background-size:cover;background-position:center;background-blend-mode:soft-light;
 }
-.cube-card[data-equipped] .cube-art{
- background-image:radial-gradient(ellipse at 50% 42%,#82db4788,#183917),url('/assets/battle/army/blue-grid.webp');
- background-blend-mode:normal,multiply;
+.cube-equipped{border-image-slice:28}
+.cube-art{
+ position:relative;display:grid;place-items:center;aspect-ratio:1.34;min-height:90px;overflow:clip;
 }
 .cube-mystery{
  position:relative;display:inline-grid;place-items:center;flex:none;aspect-ratio:1;
@@ -84,12 +88,11 @@
 .cube-card-copy{
  display:flex;align-items:flex-start;flex:1;flex-direction:column;gap:5px;padding:6px 5px 4px;
  container-type:inline-size;
- background:color-mix(in srgb,var(--rarity) 12%,#162145);
+ background:color-mix(in srgb,var(--cube-tone) 49%,#1b1621);
  border-top:2px solid color-mix(in srgb,var(--rarity) 69%,#221b37);
 }
-.cube-card[data-equipped] .cube-card-copy{background:#193a28;border-top-color:#8be36a}
 .cube-card-copy .cube-rarity{
- display:inline-block;padding:2px 5px;border-radius:3px;background:#0e1831;color:#fff;
+ display:inline-block;padding:2px 5px;border-radius:3px;background:color-mix(in srgb,var(--cube-tone) 30%,#111019);color:#fff;
  box-shadow:inset 0 -2px color-mix(in srgb,var(--rarity) 75%,transparent);
  font-size:clamp(10px,1vw,13px);line-height:1.25;
 }
@@ -139,11 +142,7 @@ body :is(.cube-mana-dialog,.cube-color-dialog){
 
 .cube-color-preview{
  margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:145px;height:clamp(145px,34dvh,234px);overflow:hidden;
- border:7px solid transparent;border-image:var(--cube-frame) 21 fill / 7px stretch;
- background:
-  radial-gradient(ellipse at 45% 63%,color-mix(in srgb,var(--primary,#fff) 22%,#1f3c69),#0f1d43),
-  url('/assets/battle/army/blue-grid.webp') center / cover;
- background-blend-mode:multiply,normal;
+ border:7px solid transparent;border-image:var(--cube-frame) 21 / 7px stretch;
 }
 .cube-color-view{display:grid;place-items:center;min-height:0;container-type:size}
 .cube-color-view :is(img,canvas){width:auto;height:94cqh;max-width:90%;aspect-ratio:1;object-fit:contain}

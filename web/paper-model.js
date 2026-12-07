@@ -61,7 +61,7 @@ export function paperModel(orbit){
   const printKey=[card.id,key,JSON.stringify(copyProgress(card,w,key)||{})].join('/');
   if(printKey!==activeCopy){
    const row=card.row,finish=finishOf(key),rarity=cardRarity(row,row[10]);
-   const face=playableCard({...card,paper:undefined,paperCopies:undefined,finish,edition:editionOf(key)},cover,{stats:statsFor(row,copyProgress(card,w,key),undefined,finish),eager:true,classes:'inspected-print'});
+   const face=playableCard({...card,paper:undefined,paperCopies:undefined,finish,edition:editionOf(key)},cover,{stats:statsFor(row,copyProgress(card,w,key),undefined,finish),eager:true,artSize:'high',classes:'inspected-print'});
    const back='<span class="gd-card-back inspected-back '+finishClass(finish)+'" data-finish="'+finish+'" data-card-rarity="'+rarity.id+'">'+cardBackMark({id:card.id,difficulty:row[6]},rarity)+'</span>';
    setArtwork(printKey,face,back);
   }

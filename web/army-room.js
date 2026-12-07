@@ -70,10 +70,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const skies=Object.entries(armyBackdrops).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
   return '<div class="bt-heading army-heading"><div><h1>'+gdText('Army mode')+'</h1><p>Deploy up to 10 cards in real-time battles.</p></div></div>'+
   '<div data-army-mode-links></div>'+
-  '<section class="army-trilogy" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
+  '<section class="army-trilogy gd-list-board" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
   '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">'+gdText('Trilogies')+'</button><button type="button" class="outline" data-army-act="skirmish">'+gdText('Skirmish')+'</button></div></div>'+
   '<div class="army-series-summary" data-army-series-controls><div class="army-series-info" data-army-series-info></div>'+
-  '<button type="button" class="outline army-series-open" data-army-act="browse-series" aria-haspopup="dialog">'+ico('list')+'Select trilogy'+ico('right')+'</button></div>'+
+  '<button type="button" class="outline army-series-open" data-army-act="browse-series" aria-haspopup="dialog"><img class="trilogy-emblem" src="/interface-art/frames/gauntlets.webp" alt="">'+gdText('Select trilogy')+ico('right')+'</button></div>'+
   '<div class="army-chapters" data-army-chapters role="group" aria-label="Trilogy levels"></div></section>'+
   '<div class="army-layout"><section class="army-stage" aria-label="Army battlefield">'+
   '<div class="army-field" data-army-field tabindex="0" aria-label="3D battlefield. Drag or use WASD or the arrow keys to pan. Pinch or use plus and minus to zoom."><div class="army-field-head"><div><small data-army-chapter-name></small><h2 data-army-mapname></h2></div><span class="army-timer" data-army-time>0:00</span></div>'+
@@ -188,7 +188,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const editable=canChangeChallenge(),lineup=trilogy?.key||'skirmish',stamp=[lineup,tier,chapter,editable,mark].join('|');
   if(chips.dataset.stamp===stamp)return;chips.dataset.stamp=stamp;
   const stages=trilogy?.stages||armyChapters,clears=stages.filter((_,i)=>progress(wallet,i)).length,info=el('series-info');
-  el('mode-title').textContent=trilogy?'Army Trilogies':'Army Skirmish';
+  el('mode-title').innerHTML=gdText(trilogy?'Army Trilogies':'Army Skirmish');
   el('tier').textContent=trilogy?armySeries.length+' trios · '+clears+'/3 cleared':difficulties[tier]+' · '+clears+'/3 cleared';
   el('series-controls').hidden=!trilogy;
   for(const key of ['series','skirmish','browse-series'])root.querySelector('[data-army-act="'+key+'"]').disabled=!editable;

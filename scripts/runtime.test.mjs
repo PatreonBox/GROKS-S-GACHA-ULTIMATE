@@ -18,6 +18,7 @@ import {openGameDatabase} from '../server/sqlite.mjs';
 import {cardCategories,coinPackCards,createCardPool,packs} from '../web/pack-engine.js';
 import {ico} from '../web/icons.js';
 import {cardFace,packArt} from '../web/pack-model.js';
+import {bindPackTear} from '../web/pack-tear.js';
 import {coinPackAsset,coinPackPoster} from '../web/coin-pack-tiers.js';
 import {cardBackMark} from '../web/card-print.js';
 import {thumbnailSources} from '../web/demon-back.js';
@@ -47,6 +48,38 @@ import {breakwaterCourse,breakwaterRadius,breakwaterSawY,stepBreakwaterWave,swee
 import worker from '../dist/server/index.js';
 
 const publicOrigin='https://gd-fixture.up.railway.app';
+
+test('a pack seal retains its cut across direction changes, cancellation and a new grip',t=>{
+ let paint;
+ const oldRequest=globalThis.requestAnimationFrame,oldCancel=globalThis.cancelAnimationFrame;
+ globalThis.requestAnimationFrame=callback=>{paint=callback;return 1};
+ globalThis.cancelAnimationFrame=()=>{paint=null};
+ t.after(()=>{
+  if(oldRequest)globalThis.requestAnimationFrame=oldRequest;else delete globalThis.requestAnimationFrame;
+  if(oldCancel)globalThis.cancelAnimationFrame=oldCancel;else delete globalThis.cancelAnimationFrame;
+ });
+ for(const direction of [1,-1]){
+  const button=new EventTarget(),progress=[];
+  let captured=false,starts=0,opens=0;
+  Object.assign(button,{classList:{toggle(){},add(){}},setAttribute(){},
+   getBoundingClientRect:()=>({width:100}),setPointerCapture(){captured=true},
+   releasePointerCapture(){captured=false},hasPointerCapture:()=>captured});
+  const dispose=bindPackTear(button,{reduced:()=>true,onStart:()=>starts++,onOpen:()=>opens++,
+   onProgress:(value,right)=>{progress.push(value);assert.equal(right,direction<0)}});
+  function send(type,x=0){
+   button.dispatchEvent(Object.assign(new Event(type),{pointerId:1,button:0,isPrimary:true,clientX:x*direction,detail:1}));
+   const next=paint;paint=null;next?.(performance.now());
+  }
+  send('pointerdown');send('pointermove',14);send('pointermove',7);
+  send('pointerup',7);send('click');
+  assert.equal(progress.at(-1),14/72);
+  send('pointerdown');send('pointermove',-10);send('pointercancel');send('click');
+  assert.equal(opens,0);assert.equal(progress.at(-1),14/72);
+  send('pointerdown');send('pointermove',17);send('pointermove',8);send('pointerup',8);send('click');
+  assert.deepEqual(progress,[14/72,31/72,1]);assert.equal(starts,1);assert.equal(opens,1);
+  dispose();
+ }
+});
 
 test('Breakwater sweeps through thin edges and leaves the open notch of a concave ramp clear',()=>{
  const blade=[[8,-3],[8.25,-3],[8.25,3],[8,3]];

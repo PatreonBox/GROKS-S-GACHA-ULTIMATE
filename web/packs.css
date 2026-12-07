@@ -92,7 +92,7 @@
 .up-effect small{font-size:clamp(12px,4.1cqi,17px);line-height:1.25}
 .up-effect strong{font-size:clamp(22px,7cqi,35px);line-height:1.18}
 .up-effect>div+div strong{font-size:clamp(19px,6.4cqi,30px)}
-.upgrade-card .upgrade-meter{--xp-rim:4px;height:18px;min-width:0}
+.upgrade-card .upgrade-meter{--xp-height:18px;min-width:0}
 .gem-buy-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,1vw,10px);align-items:stretch}
 .gem-buy-actions .upgrade-buy{min-width:0;width:100%;min-height:clamp(50px,14cqi,70px);padding-inline:3px;font-size:clamp(11px,4cqi,18px)}
 .gem-buy-actions [data-upgrade-mode]:not([data-upgrade-mode="1"],:disabled){--sprite-button-face:var(--gd-blue)}

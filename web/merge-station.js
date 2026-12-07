@@ -14,6 +14,7 @@ const gems=n=>amount(n,'Gem');
 const pairs=n=>amount(n,'pair');
 const pageSize=24;
 const mergeArt='<img class="merge-art" src="/assets/ui/merge-cards.png" alt="">';
+const duplicateIcon='<img class="merge-duplicate-icon" src="/interface-art/frames/duplicate.webp" alt="">';
 const dialogArt=['/assets/ui/rewards/blue-box.png','/assets/ui/rewards/corner.png','/assets/ui/pusab-gold.webp','/assets/ui/buttons/wide-green.webp'];
 
 function spentFinishes(card,count){
@@ -26,7 +27,7 @@ function spentFinishes(card,count){
 function paging(page,pages,key){
  if(pages<2)return '';
  return '<div class="merge-paging"><button type="button" class="iconbtn" aria-label="Previous page" data-'+key+'="-1" '+(!page?'disabled':'')+'>'+ico('left')+'</button>'+
-  '<span>Page '+number(page+1)+' of '+number(pages)+'</span><button type="button" class="iconbtn" aria-label="Next page" data-'+key+'="1" '+
+  '<span>'+gdText('Page '+number(page+1)+' of '+number(pages))+'</span><button type="button" class="iconbtn" aria-label="Next page" data-'+key+'="1" '+
   (page+1>=pages?'disabled':'')+'>'+ico('right')+'</button></div>';
 }
 
@@ -64,26 +65,27 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
   const percent=n=>(100*n/mergeRollTickets).toLocaleString('en-US')+'%';
   const rates=tier===10?'':[percent(odds.same)+' same '+(tier<6?'star group':'difficulty'),
    odds.one?percent(odds.one)+' '+difficulties[tier+1]:'',odds.two?percent(odds.two)+' '+difficulties[tier+2]:''].filter(Boolean).join(' · ');
-  return '<div class="merge-possibilities"><h4>Possible results</h4><p>1–5 '+(tier===10?'AREDL places':'places')+' higher</p>'+
+  return '<div class="merge-possibilities"><h4>'+gdText('Possible results','gold')+'</h4><p>1–5 '+(tier===10?'AREDL places':'places')+' higher</p>'+
    '<ul>'+results+'</ul>'+(rates?'<small>'+rates+'</small>':'')+'</div>';
  }
  function render(){
   if(!host||!wallet||!plan)return;
   const item=selected(),last=wallet.lastMerge;
   const lastLink=last?.row?'<a class="merge-last" href="#gacha/history/merge/'+enc(last.id||'legacy')+'">'+
-   faceIcon(last.row[6])+'<span><small>Last merge</small><strong>'+enc(last.row[1])+'</strong></span><span class="merge-last-count">'+
+   faceIcon(last.row[6])+'<span><small>'+gdText('Last merge','gold')+'</small><strong>'+enc(last.row[1])+'</strong></span><span class="merge-last-count">'+
    pairs(last.count||1)+' · '+gems(last.gems||0)+'</span>'+ico('right')+'</a>':'';
-  const header='<div class="station-heading"><div><h2>'+gdText('Merge Station')+'</h2></div><a class="outline merge-history-link" href="#gacha/history/merge">'+ico('clock')+' Merge history</a></div>'+lastLink;
+  const header='<div class="station-heading merge-titlebar"><h2>'+duplicateIcon+gdText('Merge Station')+'</h2><a class="outline merge-history-link" href="#gacha/history/merge">'+ico('clock')+gdText('Merge history')+'</a></div>'+lastLink;
   if(!item){
-   host.innerHTML=header+'<div class="merge-empty">'+mergeArt+'<h3>No duplicate pairs yet</h3><p>Two copies of the same card unlock a fusion.</p>'+
-    '<a class="outline" href="#gacha/collection">My cards</a></div>';
+   host.innerHTML=header+'<section class="merge-empty gd-list-board"><div class="merge-empty-art" aria-hidden="true">'+mergeArt+'</div>'+
+    '<div class="merge-empty-copy"><h3>'+gdText('No duplicate pairs yet','gold')+'</h3><p>Two copies of the same card unlock a fusion.</p>'+
+    '<a class="outline" href="#gacha/collection">'+gdText('My cards')+ico('right')+'</a></div></section>';
    return;
   }
   const c=item.card;
   const caption=c.row[6]+(item.tier===10&&item.route.position?' · AREDL #'+exactAmount(item.route.position):'');
-  host.innerHTML=header+'<section class="merge-workbench"><div class="merge-picker-head"><div><h3>Duplicate cards</h3>'+
+  host.innerHTML=header+'<section class="merge-workbench gd-list-board"><div class="merge-picker-head"><div><h3>'+gdText('Duplicate cards','gold')+'</h3>'+
    '<p>'+amount(options.length,'card type')+' · '+pairs(readyCount)+' ready</p></div>'+
-   '<button class="outline merge-browse" type="button" data-browse aria-haspopup="dialog">'+ico('grid')+' Browse cards</button></div>'+
+   '<button class="outline merge-browse" type="button" data-browse aria-haspopup="dialog">'+mergeArt+gdText('Browse cards')+'</button></div>'+
    '<div class="merge-workbody">'+fusionPairHTML(...ingredients(c))+
    '<div class="merge-selection"><h3>'+enc(c.row[1])+'</h3><p>'+faceIcon(c.row[6])+enc(caption)+' · '+amount(c.copies,'copy','copies')+'</p>'+
    possibilities(item)+'</div></div>'+
@@ -137,8 +139,8 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
   dialog.innerHTML='<div class="gd-reward-box merge-box"><div>'+mergeModalHeader('Choose duplicate cards','merge-gallery-title','Close duplicate cards')+
    '<div class="merge-gallery-tools"><input type="search" data-search aria-label="Search duplicate cards" placeholder="Search cards" maxlength="80">'+
    '<select aria-label="Sort duplicate cards" data-sort><option value="best">Best first</option><option value="worst">Worst first</option><option value="pairs">Most pairs</option></select></div>'+
-   '<div class="merge-gallery-filters"><div role="group" aria-label="Duplicate availability"><button type="button" data-scope="ready">Ready</button>'+
-   '<button type="button" data-scope="all">All duplicates</button></div><span data-match-count role="status"></span></div></div>'+
+   '<div class="merge-gallery-filters"><div role="group" aria-label="Duplicate availability"><button type="button" data-scope="ready">'+gdText('Ready')+'</button>'+
+   '<button type="button" data-scope="all">'+gdText('All duplicates')+'</button></div><span data-match-count role="status"></span></div></div>'+
    '<div class="merge-dialog-scroll"><div data-card-grid></div></div><div data-gallery-pages></div></div>';
   dialog.querySelector('[data-sort]').value=sort;dialog.querySelector('[data-search]').value=term;
   for(const el of dialog.querySelectorAll('[data-scope]'))el.setAttribute('aria-pressed',String(el.dataset.scope===scope));

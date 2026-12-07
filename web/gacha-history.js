@@ -53,8 +53,8 @@ export function createGachaHistory({enc}){
    if(active.signal.aborted||root!==host)return;
    cursors[page+1]=data.next;
    rows.innerHTML=data.entries.length?'<ul class="history-entries">'+data.entries.map(entry).join('')+'</ul>':
-    '<div class="empty"><strong>No '+(source?'matching ':'')+'openings yet</strong> '+
-    '<a class="outline" href="#gacha">Demon Banners</a> <a class="outline" href="#gacha/packs">Coin Packs</a></div>';
+    '<div class="empty"><img class="collection-empty-art" src="/assets/ui/history-clock.webp" alt=""><strong>No '+(source?'matching ':'')+'openings yet</strong><div class="history-empty-actions">'+
+    '<a class="outline" href="#gacha">Demon Banners</a> <a class="outline" href="#gacha/packs">Coin Packs</a></div></div>';
    previous.disabled=page===0;
    next.disabled=!data.next;
    paging.hidden=previous.disabled&&next.disabled;
@@ -68,8 +68,8 @@ export function createGachaHistory({enc}){
  }
  function show(host){
   root=host;
-  host.innerHTML='<section class="gacha-history" aria-labelledby="gachaHistoryTitle"><div class="history-heading">'+
-   '<h2 id="gachaHistoryTitle">'+gdText('Gacha History')+'</h2>'+
+  host.innerHTML='<section class="gacha-history gd-list-board" aria-labelledby="gachaHistoryTitle"><div class="history-heading">'+
+   '<h2 id="gachaHistoryTitle"><img src="/assets/ui/history-clock.webp" alt="">'+gdText('Gacha History')+'</h2>'+
    '<label>Source<select data-history-source><option value="">All openings</option><option value="packs">Coin Packs</option>'+
    '<option value="banners">Demon Banners</option><option value="daily">Daily Rewards</option></select></label></div>'+
    '<div data-history-rows></div><nav class="paging history-paging" aria-label="Gacha history pages" hidden>'+

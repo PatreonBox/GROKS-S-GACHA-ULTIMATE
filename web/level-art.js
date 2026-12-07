@@ -4,7 +4,8 @@ export function levelImageSources(id,size,local=''){
  const secret=impossibleCover(id);
  if(secret)return [secret];
  const proxy='/api/thumbnail/'+id+'/',direct='https://levelthumbs.prevter.me/thumbnail/'+id+'/';
- return [proxy+size,direct+size,...(size==='high'?[proxy+'small',direct+'small']:[]),local].filter(Boolean);
+ const sources=size==='high'?[proxy+'high',direct+'high',local,proxy+'small',direct+'small']:[local,proxy+size,direct+size];
+ return [...new Set(sources.filter(Boolean))];
 }
 
 export function nextLevelImage(image,sources){

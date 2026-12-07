@@ -24,24 +24,24 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
  }
  function standing(stats){
   const rank=arenaRank(stats.elo),next=arenaRanks[arenaRanks.indexOf(rank)+1],end=next?.start??eloCap;
-  return '<div class="pvp-standing">'+trophyIcon(rank)+'<div><strong>'+rank.name+'</strong><span>'+number(stats.elo)+' Elo</span></div>'+
-   '<button type="button" class="outline pvp-rank-info" data-pvp="ranks" aria-haspopup="dialog" aria-label="Ranks and Elo">'+ico('info')+'<span>Ranks</span></button></div>'+
+  return '<div class="pvp-standing">'+trophyIcon(rank)+'<div><strong>'+gdText(rank.name)+'</strong><span>'+number(stats.elo)+' Elo</span></div>'+
+   '<button type="button" class="outline pvp-rank-info" data-pvp="ranks" aria-haspopup="dialog" aria-label="Ranks and Elo">'+ico('info')+'<span>'+gdText('Ranks')+'</span></button></div>'+
    '<progress class="pvp-rating-bar" max="'+(end-rank.start)+'" value="'+(stats.elo-rank.start)+'" aria-label="Arena rank progress"></progress>'+
    '<div class="pvp-rank-caption"><span>'+number(stats.wins)+' wins · '+number(stats.losses)+' losses</span><span>'+number(end)+' · '+(next?.name||'Maximum Elo')+'</span></div>';
  }
  function lobby(){
   const queued=data.status==='queued',s=data.stats,placing=s.placements<placementCount;
-  const play=queued?action('leave','Cancel search'):action('join',pending==='join'?'Joining search…':ico('pvp')+'Find a player',true);
+  const play=queued?action('leave',gdText('Cancel search')):action('join',pending==='join'?gdText('Joining search…'):ico('pvp')+gdText('Find a player'),true);
   const edit='<button type="button" class="outline pvp-edit-action" data-pvp="edit" aria-haspopup="dialog" '+
-   (queued?'disabled title="Cancel matchmaking to edit your squad"':pending?'disabled':'')+'>'+ico('badgeFormation')+gdText('Edit squad')+'</button>';
-  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="battle-eyebrow">'+ico('pvp')+' RANKED SQUADS</div><h1>'+gdText(features.pvp.name)+'</h1><p>'+
+   (queued?'disabled title="Cancel matchmaking to edit your squad"':pending?'disabled':'')+'>'+ico('players')+gdText('Edit squad')+'</button>';
+  return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="pvp-emblem" aria-hidden="true">'+ico('pvp')+'</div><h1>'+gdText(features.pvp.name,'gold')+'</h1><p>'+
    (placing?'Placement '+(s.placements+1)+' of '+placementCount:'Ranked matchmaking')+'</p>'+
    '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div>'+
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
    '<div class="pvp-lobby-actions">'+play+edit+'</div>'+
-   (!queued&&placing?'<div class="pvp-practice-action">'+action('practice',pending==='practice'?'Starting practice…':'Practice placement')+'</div>':'')+
+   (!queued&&placing?'<div class="pvp-practice-action">'+action('practice',gdText(pending==='practice'?'Starting practice…':'Practice placement'))+'</div>':'')+
    (!queued&&placing?'<small class="pvp-placement-help">Live and practice matches count toward your first three placements.</small>':'')+
-   '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel"><div class="bt-title"><h2>'+gdText('Your squad')+'</h2><span>'+gdText(data.deck.length+' / 4 ready')+'</span></div>'+
+   '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(data.deck.length+' / 4 ready')+'</span></div>'+
    '<div class="pvp-grid">'+data.deck.map(card).join('')+
    '</div><p>'+(queued?'Cancel matchmaking to edit your squad.':data.deck.some(card=>card.loan)?'Starter loans are available until you save your own team.':'Cards take turns in this order.')+'</p></section>';
  }

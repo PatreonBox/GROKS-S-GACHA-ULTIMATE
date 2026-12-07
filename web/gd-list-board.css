@@ -1,0 +1,43 @@
+/* Rail caps and the bottom clasp retain their illustrated size on wide and narrow boards. */
+.gd-list-board {
+  --gd-rail-height: 20px;
+  --gd-rail-width: 17px;
+  position: relative;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 6px;
+  padding: var(--gd-board-pad, clamp(23px, 2.3vw, 32px));
+  color: #fff3d8;
+  background: var(--gd-board-surface, #864928);
+  box-shadow: 0 3px 0 #160f0c, 0 6px 14px #09071550;
+}
+.gd-list-board::before,
+.gd-list-board::after {
+  content: "";
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+.gd-list-board::before {
+  inset: 0;
+  border: solid transparent;
+  border-width: var(--gd-rail-height) var(--gd-rail-width);
+  border-image: url('/interface-art/frames/list-cabinet.webp') 44 38 42 / var(--gd-rail-height) var(--gd-rail-width) stretch;
+}
+.gd-list-board::after {
+  bottom: 0;
+  left: 50%;
+  width: calc(var(--gd-rail-height) * 1.27);
+  height: var(--gd-rail-height);
+  transform: translateX(-50%);
+  background: url('/interface-art/frames/cabinet-clasp.webp') center / 100% 100% no-repeat;
+}
+@media (max-width: 580px) {
+  .gd-list-board {
+    --gd-rail-height: 15px;
+    --gd-rail-width: 12px;
+    padding: var(--gd-board-pad, 18px 13px);
+  }
+}

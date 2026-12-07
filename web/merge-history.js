@@ -5,6 +5,7 @@ import {cardRarity,rarityBadge} from './card-rarity.js';
 import {finishLabels,savedFinish} from './card-finishes.js';
 import {cardFace,cardPrintSurface} from './card-print.js';
 import {ico} from './icons.js';
+import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 
 const base='#gacha/history/merge';
@@ -40,23 +41,23 @@ export function createMergeHistory({enc,gem,coverSource}){
  }
  function pager(current,next){
   return !current&&!next?'':'<div class="merge-paging"><button class="outline" type="button" data-page="-1" '+(!current?'disabled':'')+
-   '>Previous</button><span>Page '+number(current+1)+'</span><button class="outline" type="button" data-page="1" '+(!next?'disabled':'')+'>Next</button></div>';
+   '>'+gdText('Previous')+'</button><span>Page '+number(current+1)+'</span><button class="outline" type="button" data-page="1" '+(!next?'disabled':'')+'>'+gdText('Next')+'</button></div>';
  }
  function legacy(r){
   const saved=r.highlights||[];
-  return '<div class="merge-legacy"><h3>Saved result</h3><p>'+enc(r.from||'Duplicate cards')+' → '+enc(r.row[1])+'</p>'+
+  return '<div class="merge-legacy gd-list-board"><h3>'+gdText('Saved result','gold')+'</h3><p>'+enc(r.from||'Duplicate cards')+' → '+enc(r.row[1])+'</p>'+
    (saved.length?'<ul>'+saved.map(h=>'<li>'+enc(h.row[1])+' · '+finishLabels[savedFinish(h)]+' ×'+number(h.count)+'</li>').join('')+'</ul>':'')+
    '<small>This older save kept a summary. Full input and result details start with new merges.</small></div>';
  }
  function detail(data){
   const r=data.receipt,count=r.count||1;
   const rarity=cardRarity(r.row,r.row[10]||0);
-  const heading='<div class="history-heading"><div><h2>Merge details</h2><p>'+enc(mergeName(r.mode,count))+' · '+historyDate(data.mergedAt)+'</p></div>'+
-   '<a class="outline" href="'+base+'">Back to merge history</a></div>';
-  const best='<section class="merge-detail-best">'+thumb(r.row)+'<div><small>'+(count>1?'Best result':'Result')+'</small>'+
+  const heading='<div class="history-heading"><div><h2>'+gdText('Merge details')+'</h2><p>'+enc(mergeName(r.mode,count))+' · '+historyDate(data.mergedAt)+'</p></div>'+
+   '<a class="outline" href="'+base+'">'+ico('left')+gdText('Merge history')+'</a></div>';
+  const best='<section class="merge-detail-best gd-list-board">'+thumb(r.row)+'<div><small>'+(count>1?'Best result':'Result')+'</small>'+
    '<h3>'+enc(r.row[1])+'</h3>'+rarityBadge(rarity)+'</div><div class="merge-log-total"><strong>'+pairs(count)+'</strong>'+
    '<b>'+gem+' '+gems(r.gems||0)+'</b></div></section>';
-  return heading+best+(id==='legacy'?legacy(r):'<h3 class="merge-details-heading">Cards fused and results</h3>'+
+  return heading+best+(id==='legacy'?legacy(r):'<h3 class="merge-details-heading">'+gdText('Cards fused and results')+'</h3>'+
    '<ul class="merge-outcomes">'+data.groups.map(resultRow).join('')+'</ul>'+pager(resultPage,data.next!==null));
  }
  async function load(){
@@ -73,9 +74,9 @@ export function createMergeHistory({enc,gem,coverSource}){
     target.innerHTML=detail(data);
    }else{
     cursors[page+1]=data.next;
-    target.innerHTML='<div class="history-heading"><div><h2>Merge history</h2><p>Select a merge to see the cards used, the results and the gems earned.</p></div>'+
-     '<a class="outline" href="#gacha/merge">Merge Station</a></div>'+
-     (data.entries.length?'<ul class="merge-log">'+data.entries.map(entry).join('')+'</ul>':'<div class="empty"><strong>No merges yet</strong><p>Your completed fusions appear here.</p></div>')+
+    target.innerHTML='<div class="history-heading"><div><h2>'+gdText('Merge history')+'</h2><p>Select a merge to see the cards used, the results and the gems earned.</p></div>'+
+     '<a class="outline" href="#gacha/merge">'+gdText('Merge Station')+'</a></div>'+
+     (data.entries.length?'<ul class="merge-log gd-list-board">'+data.entries.map(entry).join('')+'</ul>':'<div class="merge-history-empty gd-list-board">'+ico('clock')+'<h3>'+gdText('No merges yet','gold')+'</h3><p>Your completed fusions appear here.</p></div>')+
      pager(page,Boolean(data.next));
    }
   }catch(error){
@@ -87,7 +88,7 @@ export function createMergeHistory({enc,gem,coverSource}){
  return {
   show(target,mergeId){
    if(!mergeId&&!id){page=0;cursors=[null];}
-   id=mergeId||null;resultPage=0;offsets=[0];host=target;
+   id=mergeId||null;resultPage=0;offsets=[0];host=target;host.dataset.mergeHistory="";
    target.onclick=e=>{
     const el=e.target.closest('button');if(!el)return;
     if(el.hasAttribute('data-retry'))load();
@@ -95,6 +96,6 @@ export function createMergeHistory({enc,gem,coverSource}){
    };
    load();
   },
-  leave(){request?.abort();host=null;}
+  leave(){request?.abort();if(host)delete host.dataset.mergeHistory;host=null;}
  };
 }

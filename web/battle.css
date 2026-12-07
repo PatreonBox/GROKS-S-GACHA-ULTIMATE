@@ -376,7 +376,7 @@ body .training-pick-filters option:is(:hover,:focus-visible){background:#895420}
 .feed-actions .feed-button:disabled{cursor:default;filter:saturate(.35);opacity:.68}
 .card-feeding button[hidden],.card-feed-picker[hidden],.card-feed-pages[hidden],.card-feeding [data-error]:empty,
 .feed-summary [data-selection][data-gd-value=""]{display:none}
-.xp-track.feed-meter{--xp-rim:4px;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);height:18px;margin:10px 0 7px}
+.xp-track.feed-meter{--xp-height:18px;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);margin:10px 0 7px}
 .feed-meter i{grid-area:1/1}
 .feed-projected{--xp-fill:calc(var(--xp-projected,0) * 100%);opacity:.47;transition:width .2s ease-out}
 .feed-saved{--xp-fill:calc(var(--xp-saved,0) * 100%);transition:width .28s ease-out}

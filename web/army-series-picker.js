@@ -2,6 +2,7 @@ import {armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleRewar
 import {armyMaps,backdropSource} from './army-battle.js';
 import {difficulties} from './drop-access.js';
 import {ico} from './icons.js';
+import {gdText} from './gd-text.js';
 
 const narrow='(max-width: 700px)';
 const starterTier=difficulties.indexOf('Easy Demon');
@@ -11,16 +12,16 @@ const haystacks=new Map(armySeries.map(series=>[series,[series.name,...series.st
 const clears=(wallet,series)=>series.stages.filter((_,i)=>seriesCleared(wallet,series.key,i)).length;
 
 export const armySeriesPickerMarkup='<dialog class="army-series-picker" data-army-series-picker aria-labelledby="armyPickerTitle">'+
- '<header class="trilogy-picker-head"><h2 id="armyPickerTitle">Select a trilogy</h2>'+
+ '<header class="trilogy-picker-head"><h2 id="armyPickerTitle"><img class="trilogy-emblem" src="/interface-art/frames/gauntlets.webp" alt="">'+gdText('Select a trilogy','gold')+'</h2>'+
  '<button type="button" class="iconbtn" data-trilogy-close aria-label="Close trilogy picker">'+ico('x')+'</button></header>'+
  '<div class="trilogy-picker-tools"><label>'+ico('search')+'<input type="search" data-trilogy-search aria-label="Search trilogies" placeholder="Search trilogies or levels" maxlength="80"></label>'+
- '<button type="button" class="outline" data-trilogy-starters aria-pressed="false" title="Show trilogies through Easy Demon">Starter trilogies</button></div>'+
+ '<button type="button" class="outline" data-trilogy-starters aria-pressed="false" title="Show trilogies through Easy Demon">'+gdText('Starter trilogies')+'</button></div>'+
  '<div class="trilogy-picker-body"><section class="trilogy-picker-list" aria-label="Trilogy results">'+
  '<p data-trilogy-count role="status"></p><div data-trilogy-results></div></section>'+
  '<section class="trilogy-picker-preview" aria-label="Trilogy preview">'+
- '<div class="trilogy-preview-scroll"><button type="button" class="outline trilogy-picker-back" data-trilogy-back>'+ico('left')+'Back to results</button><div data-trilogy-preview></div></div>'+
+ '<div class="trilogy-preview-scroll"><button type="button" class="outline trilogy-picker-back" data-trilogy-back>'+ico('left')+gdText('Back to results')+'</button><div data-trilogy-preview></div></div>'+
  '<div class="trilogy-picker-confirm" data-trilogy-confirm><div data-trilogy-prize></div>'+
- '<button type="button" class="bt-primary" data-trilogy-select>Select this trilogy'+ico('right')+'</button></div></section></div></dialog>';
+ '<button type="button" class="bt-primary" data-trilogy-select>'+gdText('Select this trilogy')+ico('right')+'</button></div></section></div></dialog>';
 
 export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,enc,money}){
  const find=key=>dialog.querySelector('[data-trilogy-'+key+']');
@@ -41,8 +42,8 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
   const body=draft.stages.map((stage,i)=>{
    const cleared=seriesCleared(wallet,draft.key,i),unlocked=seriesUnlocked(wallet,draft.key,i);
    const ability=stage.ability||stage.tactic;
-   const status=cleared?ico('check')+'Cleared':unlocked?'Ready':ico('lock')+'Locked';
-   return '<li><div class="trilogy-level-art">'+art(draft,stage)+'<b>'+String(i+1)+'</b></div>'+
+   const status=(cleared?ico('check'):unlocked?'':ico('lock'))+gdText(cleared?'Cleared':unlocked?'Ready':'Locked');
+   return '<li><div class="trilogy-level-art">'+art(draft,stage)+'<b>'+gdText(i+1,'gold')+'</b></div>'+
     '<div class="trilogy-level-info"><div class="trilogy-level-title"><h4>'+enc(stage.name)+'</h4>'+
     '<span class="trilogy-level-state" data-state="'+(cleared?'clear':unlocked?'ready':'locked')+'">'+status+'</span></div>'+
     '<p class="trilogy-level-meta">'+enc(stage.note||stage.row[6])+' · '+stage.count+' rivals'+(ability.style?' · '+enc(ability.style):'')+'</p>'+
@@ -53,11 +54,11 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
   const currentStage=draft.stages.find((_,i)=>!seriesCleared(wallet,draft.key,i))||draft.stages.at(-1);
   preview.innerHTML='<div class="trilogy-preview-hero" style="--trilogy-sky:url('+enc(coverSource(currentStage.row[0]))+'),url('+backdropSource(draft.backdrop)+');--trilogy-accent:'+accents[draft.tier]+'">'+
    '<span>'+(draft.group==='series'?'GD level series':'Community trilogy')+' · '+enc(armyMaps[draft.map].name)+'</span>'+
-   '<h3 tabindex="-1">'+enc(draft.name)+'</h3><p>'+score+' / 3 cleared'+(isCurrent?' · Currently selected':'')+'</p></div>'+
+   '<h3 tabindex="-1">'+gdText(draft.name)+'</h3><p>'+score+' / 3 cleared'+(isCurrent?' · Currently selected':'')+'</p></div>'+
    '<ol class="trilogy-levels" aria-label="Levels and abilities">'+body+'</ol>';
   const bonus=seriesFinaleReward(draft);
-  prize.innerHTML=score===3?'<b>'+ico('check')+' Trilogy cleared</b>':
-   '<small>First trilogy clear</small><div>'+money('coins',bonus.coins)+money('gems',bonus.gems)+money('demonKeys',bonus.demonKeys)+'</div>';
+  prize.innerHTML=score===3?'<b>'+ico('check')+gdText('Trilogy cleared')+'</b>':
+   '<small>'+gdText('First trilogy clear','gold')+'</small><div>'+money('coins',bonus.coins)+money('gems',bonus.gems)+money('demonKeys',bonus.demonKeys)+'</div>';
  }
 
  function renderList(){

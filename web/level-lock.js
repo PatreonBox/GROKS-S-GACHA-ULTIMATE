@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {cardFace} from './pack-model.js';
 
@@ -6,7 +7,7 @@ export function unlockIcon(item){
  return art?'<img class="unlock-icon" src="'+art+'" alt="">':ico(item.icon);
 }
 
-export const lockBadge=(level,show=true)=>'<small class="level-lock" data-level-badge'+(show?'':' hidden')+'>'+ico('lock')+'Lvl '+level+'+</small>';
+export const lockBadge=(level,show=true)=>'<small class="level-lock" data-level-badge'+(show?'':' hidden')+'>'+ico('lock')+gdText('Lvl '+level+'+')+'</small>';
 const role=' role="link" tabindex="-1"';
 export function lockAttributes(required,level,href){
  const locked=level<required;
@@ -43,6 +44,6 @@ export function setLevelLock(control,required,level){
 }
 
 export function lockedPage(feature,back){
- return '<section class="level-gate"><span class="level-gate-icon">'+ico('lock')+'</span><div><h2>Lvl '+feature.level+'+</h2>'+
+ return '<section class="level-gate"><span class="level-gate-icon">'+ico('lock')+'</span><div><h2>'+gdText('Lvl '+feature.level+'+')+'</h2>'+
   '<a class="primary" href="'+back+'">Back</a></div></section>';
 }

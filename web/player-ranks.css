@@ -5,17 +5,18 @@
 .player-level>b{font-size:1.1rem;white-space:nowrap}
 .player-level>strong{min-width:3.1ch;font-size:1.12rem;text-align:right;font-variant-numeric:tabular-nums}
 .xp-track{
- --xp-rim:3px;
- position:relative;flex:1;min-width:35px;height:16px;overflow:hidden;
- padding:var(--xp-rim) 4px;border-radius:100vh;background:#080c15;
+ --xp-height:22px;--xp-rim:calc(var(--xp-height) * .20);
+ box-sizing:border-box;position:relative;flex:1 1 auto;min-width:35px;height:var(--xp-height);
+ padding:var(--xp-rim);border-radius:999px;background:#080c15;overflow:hidden;
 }
 .xp-track::before{
  content:"";position:absolute;z-index:2;inset:0;pointer-events:none;
- border:solid transparent;border-width:var(--xp-rim) 8px;
- border-image:url('/assets/ui/rewards/xp-frame.png') 7 12 / var(--xp-rim) 8px stretch;
+ /* The 420 × 22 source has 12px end caps. Scale them with the rail height. */
+ border:solid transparent;border-width:var(--xp-rim) calc(var(--xp-height) * 12 / 22);
+ border-image-source:url('/assets/ui/rewards/xp-frame.png');border-image-slice:7 12;border-image-repeat:stretch;
 }
 .xp-track i{
- display:block;width:clamp(0%,var(--xp-fill,0%),100%);height:100%;border-radius:100vh;
+ display:block;width:clamp(0%,var(--xp-fill,0%),100%);height:100%;border-radius:999px;
  background:#1ebbef url('/assets/ui/rewards/xp-fill.png') left center / auto 100% repeat-x;
 }
 .player-level .xp-gain{
@@ -67,7 +68,7 @@
 }
 .rank-avatar b{font-weight:760}
 .rank-avatar img,.players-podium .rank-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border:0;border-radius:0;z-index:1}
-.rank-avatar img[hidden]{display:none}
+.rank-avatar img[hidden],.players-podium .rank-avatar img[hidden]{display:none}
 .rank-row .podname strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank-power{text-align:right}
 .rank-power small{display:block;color:#aba9bf;font-size:.73rem}
@@ -197,9 +198,20 @@ body #playersPage .rank-back{
  .players-podium .rank-row{gap:5px}
  .players-podium .rank-avatar{width:28px;height:28px}
 }
+@media(max-width:680px){
+ .save-status #playerProgress{
+  flex:1 0 min(100%,190px);min-width:min(100%,190px);
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-areas:"mark level percent" "rail rail rail";gap:2px 5px;
+ }
+ #playerProgress .player-xp-mark{grid-area:mark;width:29px;height:19px}
+ #playerProgress [data-xp-level]{grid-area:level;font-size:.95rem}
+ #playerProgress [data-xp-percent]{grid-area:percent;font-size:.95rem}
+ #playerProgress .xp-track{grid-area:rail;width:100%}
+}
 @media(max-width:520px){
  .player-level{width:min(400px,100%);gap:8px}
- .xp-track{height:14px}
+ .xp-track{--xp-height:20px}
  .player-ranks-heading p{font-size:.85rem}
  .player-ranks-table :is(th,td){padding:8px 4px;font-size:.82rem}
  .rank-player{gap:5px}

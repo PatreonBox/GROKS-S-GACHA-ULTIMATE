@@ -1,6 +1,6 @@
 .level-lock{
- display:inline-flex;align-items:center;justify-content:center;gap:.26em;flex:none;padding:3px 6px;
- border:1px solid #74618a;border-radius:5px;background:#241d38;color:#efdbff;font:760 .82rem/1.15 var(--game-font);white-space:nowrap;
+ display:inline-flex;align-items:center;justify-content:center;gap:.26em;flex:none;padding:2px 4px;color:#fff;white-space:nowrap;
+ font:normal clamp(.78rem,1.08vw,1rem)/1.15 var(--gd-print-font);
 }
 .headwrap .tab[data-level-locked]>:not(.level-lock),.arc-heading .arc-nav a[data-level-locked]>:not(.level-lock),
 .pack-choice[data-level-locked]>:not(.level-lock),[data-merge-link][data-level-locked]>:not(.level-lock),
@@ -26,7 +26,8 @@
  background:#3b2f55;border:1px solid #8b72ba;color:#e2cbff;
 }
 .level-gate-icon .gd-ui-icon{width:25px;height:29px}
-.level-lock .gd-ui-icon{width:.9em;height:1.06em}
+.level-lock .gd-ui-icon{width:1.04em;height:1.12em}
+body [data-level-badge] .gd-text-art{font-size:1em;line-height:1.1}
 .level-gate a{display:inline-flex}
 @media(max-width:680px){
  .level-lock{padding:3px 4px;font-size:clamp(.68rem,2.4vw,.8rem)}
@@ -63,7 +64,7 @@ body:has(#levelUp[open]){overflow:hidden}
 }
 .level-up-number .gd-text-art{font-size:1em}
 .level-up-meter{display:flex;align-items:center;align-self:center;gap:6px;width:min(190px,68%);flex:none;font-weight:800;font-size:.78rem}
-.level-up-meter .xp-track{height:13px}
+.level-up-meter .xp-track{--xp-height:18px}
 .level-up h3{margin:0;flex:none;font:800 1rem/1 var(--game-font)}
 .level-rewards{
  display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:start;min-height:0;min-width:0;max-height:min(39dvh,322px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;

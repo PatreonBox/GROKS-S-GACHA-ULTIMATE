@@ -30,14 +30,14 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
    const state=unlocked?(earned?earned+' / 3 stars':'Ready'):'Locked';
    return '<button class="stage-tile" data-stage="'+entry.id+'" '+(unlocked?'':'disabled ')+'aria-pressed="'+(entry.id===tier)+'">'+
     '<span class="stage-number">'+gdText(String(entry.number).padStart(2,'0'))+'</span><span><strong>'+gdText(entry.name)+'</strong><small>'+campaignStageLabel(entry)+'</small></span>'+
-    '<span class="stage-tile-state">'+(unlocked?(earned?ratingIcon():ico('battle')):ico('lock'))+state+'</span></button>';
+    '<span class="stage-tile-state">'+(unlocked?(earned?ratingIcon():ico('battle')):ico('lock'))+gdText(state)+'</span></button>';
   }).join('');
   return '<section class="campaign-chapter"><h3><img src="'+face(difficulties[chapter.tier])+'" alt="">'+gdText(chapter.chapterName)+'<small>'+difficulties[chapter.tier]+'</small></h3>'+fights+'</section>';
  }).join('');
  const rules=stageRules(stage);
- return '<section class="campaign" aria-label="Battle campaign"><header class="campaign-heading"><h2>'+gdText('Campaign')+'</h2>'+
+ return '<section class="campaign gd-list-board" aria-label="Battle campaign"><header class="campaign-heading"><h2>'+ico('crown')+gdText('Campaign','gold')+'</h2>'+
   '<div><span><b>'+stages+' / '+campaignStages.length+'</b> cleared</span><span>'+ratingIcon()+' <b>'+medals+' / '+campaignStages.length*3+'</b></span></div></header>'+
-  '<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'"><img class="campaign-art" src="'+enc(coverSource(stage.team.at(-1)))+'" alt="">'+
+  '<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'"><img class="campaign-art" data-shot="'+stage.team.at(-1)+'" src="'+enc(coverSource(stage.team.at(-1)))+'" alt="">'+
   '<header class="campaign-focus-title"><small class="campaign-tier"><img src="'+face(difficulties[stage.tier])+'" alt=""> Stage '+stage.number+' · '+difficulties[stage.tier]+' · '+campaignStageLabel(stage)+'</small>'+
   '<h3>'+gdText(stage.name)+'</h3><p class="campaign-captain">Captain <b>'+stage.captain+'</b></p></header>'+action+'<div class="campaign-focus-body">'+
   '<ul class="campaign-rules">'+rules.map(rule=>'<li>'+gdText(rule,'gold')+'</li>').join('')+'</ul>'+

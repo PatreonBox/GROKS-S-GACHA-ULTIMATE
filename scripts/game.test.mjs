@@ -900,10 +900,12 @@ test('large level previews try HD before compact images and preserve the dedicat
  const id=28420508,local='/assets/shots/'+id+'.webp',sources=levelImageSources(id,'high',local);
  assert.equal(sources[0],'/api/thumbnail/28420508/high');
  assert.match(sources[1],/\/high$/);
- assert.match(levelImageSources(id,'small',local)[0],/\/small$/);
+ assert.equal(sources[2],local);
+ assert.equal(levelImageSources(id,'small',local)[0],local);
+ assert.equal(new Set(levelImageSources(id,'small','/api/thumbnail/'+id+'/small')).size,2);
  const image={src:sources[0],getAttribute(){return this.src}};
  for(const url of sources.slice(1)){assert.ok(nextLevelImage(image,sources));assert.equal(image.src,url)}
- assert.equal(image.src,local);assert.equal(nextLevelImage(image,sources),false);
+ assert.match(image.src,/\/small$/);assert.equal(nextLevelImage(image,sources),false);
  assert.deepEqual(levelImageSources(2100000001,'high'),['/assets/impossible/1.avif']);
 });
 

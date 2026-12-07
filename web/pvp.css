@@ -62,7 +62,10 @@
 .pvp-rank-table [data-arena-champion]{color:#ffebad;background:#7150123b}
 .pvp-rank-table [data-arena-champion].is-current{background:#71501270;box-shadow:inset 3px 0 #ffe39e}
 .pvp-rank-cup{position:relative;container-type:inline-size}
-.pvp-rank-cup>img{display:block;width:100%;height:100%;object-fit:contain}
+.pvp-rank-cup>img,.players-podium .pvp-rank-cup>img{border:0;border-radius:0;display:block;width:100%;height:100%;object-fit:contain}
+.pvp-rank-cup>img[data-rank-art="fallback"].trophy-gold{filter:sepia(1) saturate(3)}
+.pvp-rank-cup[data-art-missing]>img,.pvp-rank-cup[data-art-missing]>.pvp-cup-division{visibility:hidden}
+.pvp-rank-cup[data-art-missing]::after{content:"🏆";position:absolute;inset:0;display:grid;place-items:center;font-size:min(85cqi,2rem);line-height:1}
 .pvp-cup-division{
  position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);
  width:21cqi;height:29.4cqi;background:#181624;pointer-events:none

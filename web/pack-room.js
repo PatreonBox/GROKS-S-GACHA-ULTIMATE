@@ -373,7 +373,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
   if(view==='upgrades'){sound.prepareGame('gdUpgrade');renderUpgrades()}
   if(view==='collection'){
-   byId('arcBody').innerHTML='<div class="collection-head"><h2>'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+gdText('Merge duplicates')+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Difficulty · hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Cards sort by rarity, then finish, then draw odds at your current level and luck. All packs averages your unlocked pack types.</p><div id="binderResults"></div>';
+   byId('arcBody').innerHTML='<section class="collection-binder gd-list-board" aria-labelledby="binderTitle"><div class="collection-head"><h2 id="binderTitle"><img src="/assets/ui/my-cards-backpack.webp" alt="">'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+gdText('Merge duplicates')+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Cards sort by rarity, then finish, then draw odds at your current level and luck. All packs averages your unlocked pack types.</p><div id="binderResults"></div></section>';
    byId('cardSearch').value=filter;byId('cardCategory').value=category;byId('cardSort').value=collectionSort;
    byId('rarityPack').value=rarityPack;
    byId('rarityPack').onchange=e=>{rarityPack=e.target.value;collectionPage=0;binder()};
@@ -550,7 +550,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    el.disabled=busy||!wallet||lockedPack||!size||size>maximum;
   }
   buy.disabled=busy||!wallet||lockedPack||!count||count>availability.quantity||cost>displayedCoins;
-  buy.innerHTML=busy?'Preparing cards…':lockedPack?ico('lock')+' Unlocks at Level '+requirement:
+  buy.innerHTML=busy?'Preparing cards…':lockedPack?lockBadge(requirement):
    '<b>'+gdText('Pull '+count+' '+plural(count))+'</b><span>'+coin+number(cost)+'</span>';
   byId('buyHint').innerHTML=walletError?enc(walletError):!wallet?'Loading wallet…':
    lockedPack?'Reach Level '+requirement+' for '+selected.name+' packs.':!availability.quantity?'Refills 1 pack per minute online or every 10 minutes away.':count>availability.quantity?'Wait for more stock or choose a smaller pull.':!count||cost>displayedCoins?'You need more coins. '+
@@ -622,12 +622,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    damage.attrs+' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+';'+damage.cutout+'">'+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    collectibleFront({id,title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
-    rarity,...combat,edition,art:artwork,inkCover:art,flags,finishes,odds})+damage.art+'</button>';
+    rarity,...combat,edition,art:artwork,inkCover:art,artSize:size,localCover:localCover(id),flags,finishes,odds})+damage.art+'</button>';
  }
  function inspectCard(button,row,owned){
   sound.play('inspect');
   if(owned){
-   openCardInspector({record:owned,wallet:()=>wallet,cover:id=>gachaArt(id,'high')[0],sound,
+   openCardInspector({record:owned,wallet:()=>wallet,cover:localCover,sound,
     command:async(action,args)=>{
      let data;
      try{data=await gameCommand(action,args);}
@@ -715,7 +715,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   setGdText(byId('ownedTotal'),number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
   const result=byId('binderResults'),visible=sorted.slice(collectionPage*24,collectionPage*24+24);
   const print=c=>card(c.row,{record:c,copy:leadCopy(c),paper:c.prints?.[leadCopy(c)],copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null});
-  const paging=max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>Previous</button> Page '+(collectionPage+1)+' of '+(max+1)+' <button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next</button></div>':'';
+  const paging=max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>'+ico('left')+' Previous</button><span>Page '+(collectionPage+1)+' of '+(max+1)+'</span><button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next '+ico('right')+'</button></div>':'';
   const gallery=result.querySelector('.card-gallery');
   if(changedCard&&gallery&&visible.length){
    const old=new Map([...gallery.children].map(node=>[Number(node.dataset.card),node]));
@@ -731,7 +731,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    result.querySelector('.paging')?.remove();if(paging)gallery.insertAdjacentHTML('afterend',paging);
    return;
   }
-  result.innerHTML=sorted.length?'<div class="card-gallery">'+visible.map(print).join('')+'</div>'+paging:'<div class="empty"><strong>'+(cards.length?'No matching cards':'Your collection is empty')+'</strong><p>'+(cards.length?'Try another name or difficulty.':'Open a pack to collect your first level cards.')+'</p>'+(!cards.length?'<a class="primary" href="#gacha">Browse packs</a>':'')+'</div>';
+  result.innerHTML=sorted.length?'<div class="card-gallery">'+visible.map(print).join('')+'</div>'+paging:'<div class="empty"><img class="collection-empty-art" src="/assets/ui/'+(cards.length?'search-lens':'my-cards-backpack')+'.webp" alt=""><strong>'+(cards.length?'No matching cards':'Your collection is empty')+'</strong><p>'+(cards.length?'Try another name or difficulty.':'Open a pack to collect your first level cards.')+'</p>'+(!cards.length?'<a class="primary" href="#gacha">Browse packs</a>':'')+'</div>';
  }
  let discoveryOpening;
  function discover(items){

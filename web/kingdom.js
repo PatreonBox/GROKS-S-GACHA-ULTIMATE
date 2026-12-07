@@ -15,6 +15,7 @@ import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,cam
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {spikeIcon,spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {playerProgress} from './player-progression.js';
+import {lockBadge} from './level-lock.js';
 import {towerPlayerLevel} from './level-access.js';
 import {rewardOrigin} from './reward-flight.js';
 import {loadingMarkup} from './loading.js';
@@ -119,7 +120,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const missing=towerRequirements(plot).filter(r=>r.value<r.goal).map(r=>r.goal>1?r.value+'/'+r.goal+' '+r.unit:r.unit);
    const needsLevel=playerProgress(wallet?.playerXp).level<required;
    const unmet=[...(needsLevel?['Lvl '+required+'+']:[]),...(missing.length?['Requires '+missing.join(', ')]:[])].join(' · ');
-   return {level,construction,unmet,needsLevel,next:next&&{coins:next.price,mana:next.mana,buildMs:next.buildMs,benefit:next.limit+' house lots · +'+next.xp+' XP'}};
+   return {level,construction,unmet,required:needsLevel?required:0,missing:missing.join(', '),next:next&&{coins:next.price,mana:next.mana,buildMs:next.buildMs,benefit:next.limit+' house lots · +'+next.xp+' XP'}};
   }
   const building=buildingFor(id);
   if(!building||building.kind===mineKind)return null;
@@ -192,8 +193,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
   }
   const note=row.querySelector('[data-upgrade-status]');
   note.toggleAttribute('data-counting',Boolean(construction));
-  if(note.textContent!==status){
-   if(unmet&&option.needsLevel)note.innerHTML=escape(next.benefit)+' · <span>'+ico('lock')+escape(unmet)+'</span>';
+  if(note.dataset.status!==status){
+   note.dataset.status=status;
+   if(unmet&&option.required)note.innerHTML=escape(next.benefit)+' · '+lockBadge(option.required)+(option.missing?' · Requires '+escape(option.missing):'');
    else note.textContent=status;
   }
   note.classList.toggle('upgrade-unmet',Boolean(unmet&&unmet!==expansion));

@@ -64,7 +64,7 @@ export function cardQuantity(count,css='card-action-tag'){
 }
 
 export function collectibleFront({id,title,byline,difficulty,rank,stars,platformer,rarity,level,maxHp,attack,edition,
- art,inkCover,flags='',finishes='',odds='',hp}){
+ art,inkCover,artSize='small',localCover='',flags='',finishes='',odds='',hp}){
  const name=String(title??''),titleSize=Math.min(10.6,116/Math.max(1,Array.from(name).length));
  const inkStyle='--level-tone:hsl('+((Math.imul(Number(id)||name.length,97)>>>0)%360)+' 54% 32%)';
  const serial=Number.isSafeInteger(edition)&&edition>0?
@@ -72,7 +72,7 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
    gdText('#'+edition)+'</span>':'';
  const levelId=Number(id);
  const ink='<span class="card-front-ink" aria-hidden="true">'+(inkCover?'<img src="'+escape(inkCover)+'"'+
-  (levelId>0?' data-level-ink data-id="'+levelId+'"':'')+' alt="" loading="lazy" decoding="async">':'')+'</span>';
+  (levelId>0?' data-level-ink data-id="'+levelId+'" data-art-size="'+escape(artSize)+'" data-local-cover="'+escape(localCover)+'"':'')+' alt="" loading="lazy" decoding="async">':'')+'</span>';
  const badge=collectibleRank(difficulty,rank,stars,platformer);
  return '<span class="game-card-type" style="'+inkStyle+'"><img src="'+cardFace(difficulty)+'" alt=""><span title="'+escape(difficulty)+'">'+gdText(difficulty)+'</span></span>'+
   '<span class="card-art game-card-art">'+art+cardPrintSurface(rarity)+
@@ -94,27 +94,27 @@ if(typeof document!=='undefined'){
  document.addEventListener('error',event=>{
   const img=event.target;
   if(!img.matches?.('[data-playable-cover],[data-level-ink]'))return;
-  const sources=levelImageSources(Number(img.dataset.id),'small');
+  const sources=levelImageSources(Number(img.dataset.id),img.dataset.artSize||'small',img.dataset.localCover);
   const src=img.getAttribute('src');
   if(!sources.includes(src)){img.src=sources[0];return;}
   if(!nextLevelImage(img,sources))img.hidden=true;
  },true);
 }
 // All playable views print the same face as the binder. Controls and live HP belong to the view.
-export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='div',classes='',attrs='',flags='',after='',eager=false}={}){
+export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='div',classes='',attrs='',flags='',after='',eager=false,artSize='small'}={}){
  const row=card.row,id=row?.[0]??card.id,difficulty=row?.[6]??card.difficulty;
  const title=row?.[1]??card.title??card.name,creator=row?.[2]??card.creator;
  const rank=displayCardRank(card),rarity=cardRarity(card,rank);
  const damage=paperScars(card.paper??card.paperCopies?.[0]);
  const finish=Object.hasOwn(finishLabels,card.finish)?card.finish:bestFinish(owned);
  const edition=card.edition??firstCardSerial(Array.isArray(owned?.serials)?owned.serials:owned?.serials?.[finish]);
- const inkCover=cover(id);
+ const localCover=cover(id)||'',inkCover=levelImageSources(id,artSize,localCover)[0];
  const art='<img class="art-face" src="'+cardFace(difficulty)+'" alt=""><img class="unit-cover" data-playable-cover data-id="'+Number(id)+
-  '" src="'+escape(inkCover)+'" alt="" loading="'+(eager?'eager':'lazy')+'">';
+  '" data-art-size="'+escape(artSize)+'" data-local-cover="'+escape(localCover)+'" src="'+escape(inkCover)+'" alt="" loading="'+(eager?'eager':'lazy')+'">';
  const finishes=finish==='standard'?'':'<span class="finish-labels"><span class="'+finish+'-label">'+ico(finish)+' '+finishLabels[finish]+'</span></span>';
  return '<'+tag+(tag==='button'?' type="button"':'')+' class="level-card game-card collectible-card '+finishClass(finish)+' '+classes+
   '" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'" '+attrs+damage.attrs+'>'+
   collectibleFront({id,title,byline:creator?'by '+creator:'',difficulty,rank,stars:row?.[7]??card.stars,
    platformer:row?row[8]==='Platformer':card.platformer,rarity,level:stats.level??1,maxHp:stats.maxHp??stats.hp,
-   hp:live?stats.hp:undefined,attack:stats.attack,art,inkCover,edition,finishes,flags})+damage.art+after+'</'+tag+'>';
+   hp:live?stats.hp:undefined,attack:stats.attack,art,inkCover,artSize,localCover,edition,finishes,flags})+damage.art+after+'</'+tag+'>';
 }
