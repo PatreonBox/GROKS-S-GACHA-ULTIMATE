@@ -8,7 +8,7 @@ import {levelRewardTenths,extremeTable} from './card-economy.js';
 
 import {rewardOrigin} from './reward-flight.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
-import {cardPrintSurface} from './card-print.js';
+import {cardPrintSurface,undiscoveredFace} from './card-print.js';
 import {loadingMarkup} from './loading.js';
 
 export const indexClaimLabel=count=>compactStat(count)+' '+(count===1?'gem reward':'gem rewards')+' to claim';
@@ -101,7 +101,8 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    const id=row[0],c=own.get(id),rarity=cardRarity(row);
    const state=!c?'Undiscovered':c.everAntimatter?ico('antimatter')+' Antimatter':c.everHolo?ico('holo')+' Holo':'';
    const rating=t===10?'#'+row[10]:ratingLabel(row[7],row[8]==='Platformer');
-   return '<article class="index-entry '+(c?'found':'missing')+'" data-card-rarity="'+rarity.id+'"><span class="index-backdrop" aria-hidden="true">'+levelCover(id,false,row[13])+cardPrintSurface(rarity)+'</span>'+
+   const artwork=c?levelCover(id,false,row[13])+cardPrintSurface(rarity):'<img class="index-mystery-face" src="'+undiscoveredFace+'" alt="">';
+   return '<article class="index-entry '+(c?'found':'missing')+'" data-card-rarity="'+rarity.id+'"><span class="index-backdrop" aria-hidden="true">'+artwork+'</span>'+
     '<button type="button" class="index-name" data-inspect-level="'+id+'"><b>'+enc(row[1])+'</b><small>'+rating+(state?' · '+state:'')+'</small>'+rarityBadge(rarity)+'</button>'+
     levelReward(row,c,valueFor(t,row))+'</article>';
   }).join('')+'</div>'+(records.length?'':'<p class="index-empty"><img src="/assets/ui/search-lens.webp" alt="">No matching levels.</p>')+(pages>1?'<div class="station-paging"><button class="outline" data-leaf="-1" '+(!page?'disabled':'')+'>'+ico('left')+' Previous</button> <span>'+(page+1)+' / '+pages+'</span> <button class="outline" data-leaf="1" '+(page+1>=pages?'disabled':'')+'>Next '+ico('right')+'</button></div>':'');
@@ -150,7 +151,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    categoryPayout(impossibleTier,claimable.length)+'</div></div>'+
    '<div class="vault-grid">'+Array.from({length:impossibleCount},(_,i)=>{
     const slot=i+1,c=slots.get(slot);
-    if(!c)return '<article class="vault-shell" aria-label="Undiscovered card '+slot+'"><span class="vault-ordinal" aria-hidden="true">'+String(slot).padStart(2,'0')+'</span><span class="vault-mark" aria-hidden="true">?</span>'+
+    if(!c)return '<article class="vault-shell" aria-label="Undiscovered card '+slot+'"><span class="vault-ordinal" aria-hidden="true">'+String(slot).padStart(2,'0')+'</span><img class="vault-mark" src="'+undiscoveredFace+'" alt="">'+
      '<span class="vault-caption" aria-hidden="true">???</span></article>';
     return '<article class="vault-unlocked">'+card(c.row,{copies:c.copies,holoCopies:c.holoCopies,antimatterCopies:c.antimatterCopies,serials:c.serials})+
      levelReward(c.row,c,perCard)+'</article>';

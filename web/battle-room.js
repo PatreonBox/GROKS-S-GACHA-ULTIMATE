@@ -345,7 +345,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(!b.enemies[target]?.hp)target=b.enemies.findIndex(e=>e.hp>0);
   const done=b.status!=='active',actor=activeActor(b),remix=findRemix(b.remix);
   const stage=stageForBattle(b);
-  const title=stage?.name||remix?.name||difficulties[b.tier]+' arena';
+  const difficulty=difficulties[b.tier],easy=!stage&&!b.remix&&difficulty==='Easy';
+  const title=stage?.name||remix?.name||difficulty+' arena';
   const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+gdText(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('largeInfo')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' '+gdText('Packs')+'</a></div></div>';
   const side=(units,key,title,tip)=>'<div class="battle-side" data-team="'+key+'"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
@@ -363,7 +364,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const tools='<div class="console-toolbar"><div class="arena-actions"><button class="outline" data-orders aria-haspopup="dialog">'+ico('list')+
    ' '+gdText(done?'Battle log':'Tactics & log')+'</button>'+(!done?'<button class="outline" data-retreat aria-haspopup="dialog" '+(playback?'disabled':'')+'>'+ico('exit')+' '+gdText('Retreat')+'</button>':'')+
    '</div>'+cameraTools+'</div>';
-  return '<section class="live-arena" data-encounter="'+enc(b.id)+'" aria-label="Battle arena">'+mast+'<div class="arena-grid">'+intel+'<div class="arena-board">'+arenaDeck+field+earnings+'</div>'+controls+tools+'</div></section>';
+  return '<section class="live-arena'+(easy?' easy-arena':'')+'" data-encounter="'+enc(b.id)+'" aria-label="Battle arena">'+mast+'<div class="arena-grid">'+intel+'<div class="arena-board">'+arenaDeck+field+earnings+'</div>'+controls+tools+'</div></section>';
  }
  function syncArena(live,markup){
   const template=document.createElement('template');template.innerHTML=markup;

@@ -202,7 +202,7 @@
 .mine-tree-stats strong{color:#ffe18b}
 .mine-tree-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,.37fr);gap:12px}
 .mine-map{
- --mine-top:57px;--mine-bottom:90px;--mine-row:clamp(104px,9vw,137px);--mine-last-row:0;
+ --mine-top:57px;--mine-bottom:88px;--mine-row:clamp(101px,8vw,121px);--mine-last-row:0;
  position:relative;min-width:0;height:calc(var(--mine-top) + var(--mine-row)*var(--mine-last-row) + var(--mine-bottom));container-type:inline-size;isolation:isolate;overflow:hidden;
  border:3px solid #81baed;border-radius:9px;box-shadow:inset 0 0 0 2px #23467c,0 3px #14294a;
  background:linear-gradient(155deg,#102753,#163e78 47%,#242958);
@@ -217,6 +217,12 @@
  inset:0 0 auto;aspect-ratio:1080 / 641;
  background:url('/assets/battle/army/blue-grid.webp') center / cover no-repeat;
  mask-image:linear-gradient(#000 15%,transparent);opacity:.82;
+}
+.mine-map-cube{
+ position:absolute;left:50%;top:calc(var(--mine-top) + var(--mine-row)*2.6);
+ width:min(46%,290px);aspect-ratio:1;transform:translate(-50%,-50%);
+ background:url('/cube-faces/kit-4.webp') center / contain no-repeat;
+ mix-blend-mode:soft-light;opacity:.30;pointer-events:none;
 }
 .mine-map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mine-node{
@@ -252,7 +258,7 @@
 .mine-node-label{
  position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
  padding:3px 5px;border-radius:4px;background:color-mix(in srgb,var(--node) 15%,#141826);color:#fff7ed;
- width:max-content;max-width:clamp(76px,12vw,155px);text-align:center;text-wrap:balance;
+ width:max-content;max-width:min(29cqw,145px);text-align:center;text-wrap:balance;
  font:normal clamp(10px,1.12vw,14px)/1.18 var(--gd-print-font);overflow-wrap:break-word;pointer-events:none;
 }
 .mine-node[data-state="locked"] .mine-node-label{color:#f3e9e1}
@@ -291,7 +297,9 @@
  .mine-inspector :is(button,.mine-requirements){grid-column:1/-1}
 }
 @media(max-width:570px){
- .mine-node-label{max-width:32cqw;font-size:clamp(8px,3cqw,11px);padding-inline:3px}
+ .mine-map{--mine-row:126px}
+ .mine-node-label{max-width:32cqw;font-size:clamp(9px,3cqw,11px);padding-inline:3px}
+ .mine-node[data-select-skill="pick"] .mine-node-label{max-width:47cqw}
  .mine-goals{grid-template-columns:minmax(0,1fr)}
  .mine-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .mine-foundry .mine-scene{min-height:290px}

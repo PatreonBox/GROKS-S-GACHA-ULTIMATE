@@ -130,7 +130,10 @@
  background:linear-gradient(#192752bb,#263569bb),url('/assets/ui/rewards/blocks.png') center / 420px;
 }
 .collection-index .index-backdrop::after {background:none}
-.collection-index .index-entry.missing .cover>img {filter:brightness(.82)}
+.collection-index .index-mystery-face {
+ position:absolute;inset:0;margin:auto;width:43%;height:74%;object-fit:contain;
+ filter:drop-shadow(0 4px 6px #080e1c91);
+}
 .collection-index .index-name {flex:1 1 auto;align-content:start;text-align:left;padding:8px 8px 2px}
 .collection-index .index-name::after {content:"";position:absolute;inset:0}
 .collection-index .index-name b {font-size:clamp(14px,1.14vw,17px);line-height:1.16}

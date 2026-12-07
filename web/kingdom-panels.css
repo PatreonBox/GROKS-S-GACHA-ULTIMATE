@@ -15,7 +15,7 @@ body :is(.daily-menu-entry, .daily-rewards, .players-podium, .player-ranks-table
  dialog.merge-modal, dialog.banner-dialog, dialog.achievement-dialog, dialog.afk-dialog,
  dialog.orders-sheet, dialog.battle-retreat, dialog.feed-warning, dialog.cube-mana-dialog,
  dialog.cube-color-dialog, dialog.kingdom-room-chooser, dialog.kingdom-build-menu,
- dialog.kingdom-guest-index, dialog.army-series-picker, dialog.help-sheet, dialog.coin-code, dialog#dialog) {
+ dialog.kingdom-guest-index, dialog.kingdom-resident-preview, dialog.army-series-picker, dialog.help-sheet, dialog.coin-code, dialog#dialog) {
  border: solid transparent;
  border-width: 16px 8px 17px;
  border-radius: 8px;

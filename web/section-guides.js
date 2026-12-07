@@ -76,7 +76,7 @@ export const sectionGuides={
    ['Draw a trail','In Build Mode, choose Draw trail and drag across the ground. Save it to replace the existing pavement. Follow trail controls how residents roam.'],
    ['Collect mana','Build a Mana Forge and wait for the blue bubble. Click the bubble to add its stored mana to your Kingdom.'],
   ['Furnish a house','Choose Computer under Production in Build Mode. Pick an available GD House and a floor tile for the desk. Assign a resident and press Play GD to earn Stars. Tower Level 3 unlocks a second computer.'],
-  ['Attract visitors','Each creator needs the Kingdom rating and lifetime Stars shown in the Visitor index, plus a free housing slot. Level 1 and 2 houses hold one resident. Level 3 and 4 houses hold two.']
+  ['Attract visitors','Each creator needs the Kingdom rating and lifetime Stars shown in the Residents Index, plus a free housing slot. Level 1 and 2 houses hold one resident. Level 3 and 4 houses hold two.']
  ]},
  'battle-campaign':{title:'Battle campaign',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Build your squad','Choose one to four different cards from your collection. Start at the earliest unlocked campaign stage.'],

@@ -70,7 +70,7 @@ function sceneMarkup(config,step,total,bulkCount,hasOpenAll,trapdoor){
   '<div class="chest-live" aria-live="polite" role="status"></div>';
 }
 
-function cardMarkup({html,id,difficulty,rarity,fresh},i,up){
+function cardMarkup({html,id,difficulty,rarity,mystery},i,up){
  const rank=rarityOrder.indexOf(rarity?.id);
  const pulse=rank>=4&&(difficulty==='Extreme Demon'||difficulty==='Impossible');
  const accent=pulse?' data-rare-pulse style="--pulse-color:'+cardRarities[rank].color+';--pulse-glow:'+
@@ -78,7 +78,7 @@ function cardMarkup({html,id,difficulty,rarity,fresh},i,up){
  return (
    '<div class="chest-card"'+(up?' data-flipped':'')+accent+'><div class="chest-card-shell card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
    '<button class="chest-card-back gd-card-back" type="button" disabled aria-label="Flip card '+(i+1)+'" data-chest-card="'+i+'">'+
-   cardBackMark({id,difficulty},rarity,{fresh})+'</button>'+
+   cardBackMark({id,difficulty},rarity,{mystery})+'</button>'+
    '<div class="chest-card-front"'+(up?'':' inert aria-hidden="true"')+'>'+html+'</div></div></div>');
 }
 
@@ -104,7 +104,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  const openAll=get('[data-chest-open-all]'),flipAll=get('[data-chest-flip-all]');
  const grid=get('.chest-cards'),pages=get('.chest-pages'),previousPage=get('[data-chest-prev]'),nextPage=get('[data-chest-more]');
  const pageSize=bulk?cardsPerPage:cards.length,pageCount=Math.ceil(cards.length/pageSize);
- const flipped=new Set(initialFlipped);
+ const flipped=new Set(initialFlipped),knownLevels=new Set(initialFlipped.map(i=>cards[i].id));
  const tasks=new Set(),flights=[];
  let closed=false,flipping=false,submitting=false,world,frame=0,resize,resolve,rarityStarted,start,pausedAt;
  let nextBeat=0,lastDrawTime=0,interrupted=false;
@@ -181,7 +181,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  }
  function renderPage(){
   const offset=page*pageSize,visible=cards.slice(offset,offset+pageSize);
-  grid.innerHTML=visible.map((item,i)=>cardMarkup(item,offset+i,flipped.has(offset+i))).join('');
+  grid.innerHTML=visible.map((item,i)=>cardMarkup({...item,mystery:item.mystery&&!knownLevels.has(item.id)},offset+i,flipped.has(offset+i))).join('');
   for(const preview of grid.querySelectorAll('.chest-card-front>button')){
    const art=document.createElement('article');
    for(const {name,value} of preview.attributes)if(name!=='type')art.setAttribute(name,value);
@@ -313,7 +313,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   const revealed=[];
   for(const i of cards.keys()){
    if(flipped.has(i))continue;
-   flipped.add(i);revealed.push(i);
+   flipped.add(i);knownLevels.add(cards[i].id);revealed.push(i);
   }
   if(!revealed.length)return;
   for(const slot of slots){
@@ -365,7 +365,14 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
     if(!closed){
      if(cinematic)card.dataset.cinematicSeen='';
      delete card.dataset.charging;
-     flipped.add(i);revealFront(card,!cinematic);flipping=false;status();
+     flipped.add(i);knownLevels.add(item.id);revealFront(card,!cinematic);
+     for(const candidate of buttons){
+      const index=Number(candidate.dataset.chestCard),copy=cards[index];
+      if(copy.id===item.id&&!flipped.has(index)&&candidate.querySelector('[data-mystery]')){
+       candidate.innerHTML=cardBackMark(copy,copy.rarity);
+      }
+     }
+     flipping=false;status();
      live.textContent=item.title+(item.rarity?.label?' · '+item.rarity.label:'');
      if(!dialog.contains(document.activeElement)||document.activeElement===button||document.activeElement===dialog){
       (buttons.find(btn=>!btn.disabled)||next).focus({preventScroll:true});

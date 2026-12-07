@@ -117,6 +117,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const icon=arcadeCubePortrait(avatar),sprite=createTidalWaveSprite(avatar),waveStyle={skin:avatar,scale:1};
  let phase='buffering',run=newTidalWave(),trace=[],trail=[],token,frame=null,recordingUrl;
+ let finishSave=null;
  let primingAudio=false,quiet=false,closed=false,held=false,announceAttempt=false;
  let burstAt=-Infinity,lastPaintedTime=0,lastInputTime=0,nextSync=0;
  let playClock=createTidalRunClock(),pendingImpact=false;
@@ -159,8 +160,9 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   return cubeInstructions[run.cube.nextOrb];
  }
  function show(next,message){
-  phase=next;output.textContent=message;back.hidden=next!=='crash'&&next!=='clear';
-  action.hidden=next==='running';
+  const waiting=next==='loading'||next==='buffering';
+  phase=next;resultPanel.loading(waiting?message:'');output.textContent=waiting?'':message;back.hidden=next!=='crash'&&next!=='clear';
+  action.hidden=next==='running'||waiting;
   updateControls();
   action.disabled=next==='loading'||next==='buffering';
   if(action.disabled)setGameAction(action,'Loading…');
@@ -189,7 +191,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   scheduleFrame();
   resultPanel.controls(actions);
   if(result==='crash')resultPanel.retryOnCrash(start,burstAt);
-  onResult(attempt,{ticks:run.tick,trace:trace.slice()}).then(receipt=>{
+  finishSave=onResult(attempt,{ticks:run.tick,trace:trace.slice()}).then(receipt=>{
    if(closed||token!==attempt||!receipt)return;
    if(receipt.newBest)resultPanel.best(receipt.percent+'%');
    if(!receipt.cleared)return;
@@ -327,6 +329,8 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    if(!closed)video.currentTime=0;
   },()=>{});
   try{
+   if(finishSave)await finishSave;
+   if(closed||phase!=='loading')return;
    const [session]=await Promise.all([onStart(tidalVideoMode),priming]);
    if(closed||phase!=='loading')return;
    token=session.token;announceAttempt=true;

@@ -17,7 +17,7 @@ function line(ctx,x,y,toX,toY){
  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(toX,toY);ctx.stroke();
 }
 
-export function createBreakwaterArt(ctx,skin,playerLimit){
+export function createBreakwaterArt(ctx,skin,playerLimit,blade){
  const {ceiling,floor,height,end,hazards}=breakwaterCourse;
  let viewHeight=0,sky;
  const tiles=ctx.createLinearGradient(0,ceiling,0,floor);
@@ -82,17 +82,14 @@ export function createBreakwaterArt(ctx,skin,playerLimit){
   const glow=ctx.createRadialGradient(x,y,r*.5,x,y,r*1.65);
   glow.addColorStop(0,'#ffc37448');glow.addColorStop(1,'#ffc37400');
   disk(ctx,x,y,r*1.65);ctx.fillStyle=glow;ctx.fill();
-  disk(ctx,x,y,r);ctx.fillStyle='#251f27';ctx.fill();
-  ctx.save();ctx.translate(x,y);ctx.rotate(reduced?0:time*3.8+saw.x*.013);
-  for(let i=0;i<9;i++){
-   ctx.rotate(tau/9);
-   polygon(ctx,[[r*.52,-r*.18],[r*.95,-r*.24],[r*.93,r*.33],[r*.62,r*.15]]);
-   ctx.fillStyle=i%2?'#9c6a42':'#d89a58';ctx.fill();
+  if(blade?.naturalWidth){
+   ctx.save();ctx.translate(x,y);ctx.rotate(reduced?0:time*3.8+saw.x*.013);
+   // The source is 191×192 and its outer tooth tips sit 96 pixels from the hub.
+   const scale=r/96;
+   ctx.drawImage(blade,-blade.naturalWidth*scale/2,-blade.naturalHeight*scale/2,blade.naturalWidth*scale,blade.naturalHeight*scale);
+   ctx.restore();
   }
-  ctx.restore();
-  disk(ctx,x,y,r);ctx.strokeStyle=debug?hitboxInk:amber;ctx.lineWidth=1.6;ctx.stroke();
-  disk(ctx,x,y,r*.28);ctx.fillStyle='#ffe4a8';ctx.fill();
-  disk(ctx,x,y,r*.14);ctx.fillStyle='#633e36';ctx.fill();
+  if(debug){disk(ctx,x,y,r);ctx.strokeStyle=hitboxInk;ctx.lineWidth=1.2;ctx.stroke();}
  }
 
  function exit(width,left){

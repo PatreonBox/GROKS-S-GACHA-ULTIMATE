@@ -370,7 +370,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  controls.listenToKeyEvents(canvas);
  const offset=new THREE.Vector3(),pointer=new THREE.Vector2(),ray=new THREE.Raycaster();
  const motion=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let selected='tower',hovered=null,build=null,preview=null,previewOpen=false;
+ let selected='tower',hovered=null,build=null,preview=null,previewOpen=false,residentIndexOpen=false;
  let frame=0,last=0,elapsed=0,inView=true,disposed=false,candidate=null,roomHoverAt=0;
  const roomClickDistance=7;
  const fingers=new Set(),listeners=new AbortController(),signal=listeners.signal;
@@ -847,7 +847,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  }
  function render(now){
   frame=0;
-  if(document.hidden||!inView||disposed||previewOpen)return;
+  if(document.hidden||!inView||disposed||previewOpen||residentIndexOpen)return;
   if(last&&now-last<(renderer.software?80:1000/45-1)){frame=requestAnimationFrame(render);return;}
   const walkTime=last?Math.min(.25,(now-last)/1000):0;
   const delta=Math.min(renderer.software ? .16 : .05,walkTime);
@@ -880,7 +880,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   frame=requestAnimationFrame(render);
  }
  function wake(){
-  if(frame||document.hidden||!inView||disposed||previewOpen)return;
+  if(frame||document.hidden||!inView||disposed||previewOpen||residentIndexOpen)return;
   last=0;frame=requestAnimationFrame(render);
  }
  function setBuildingPreview(canvas,kind){
@@ -893,6 +893,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   previewOpen=Boolean(canvas);
   wake();
  }
+ function setResidentIndexOpen(open){residentIndexOpen=open;wake();}
  const viewport=new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;wake()});
  viewport.observe(canvas);
  document.addEventListener('visibilitychange',wake,{signal});
@@ -911,5 +912,5 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   renderer.dispose();renderer.forceContextLoss?.();
  }
  const insideResidents=id=>[...occupants].filter(([,home])=>home===id).map(([resident])=>resident);
- return {insideResidents,insideHouse:id=>insideResidents(id)[0]??null,select,setCube,setPlot,setInterior,setBuild,setTrailMode,setBuildingPreview,productionOrigin,popProduction,fireSpike,panMode,zoom,reset,dispose};
+ return {insideResidents,insideHouse:id=>insideResidents(id)[0]??null,select,setCube,setPlot,setInterior,setBuild,setTrailMode,setBuildingPreview,setResidentIndexOpen,productionOrigin,popProduction,fireSpike,panMode,zoom,reset,dispose};
 }

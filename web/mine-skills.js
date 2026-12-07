@@ -3,11 +3,10 @@ export const scratchArt='/assets/mine/shopkeeper.webp';
 
 const coin='/assets/packs/coin.png',tap='#ffdb82',auto='#87eff7',forge='#ceaeff';
 const trackColors=[tap,auto,forge];
-const xs=[17,50,83];
 const minutes=count=>count*60_000;
 function branch(column,art,id,name,parent,price,requires,effects,description){
  return {id,name,parents:parent?[parent].flat():[],price,requires,description,
-  art:art.startsWith('/')?art:mineIcon(art),x:xs[column],color:trackColors[column],...effects};
+  art:art.startsWith('/')?art:mineIcon(art),color:trackColors[column],...effects};
 }
 const hit=(...args)=>branch(0,...args);
 const run=(...args)=>branch(1,...args);
@@ -108,6 +107,28 @@ const layers=[
  ]
 ];
 
-export const mineSkills=layers.flatMap((row,i)=>row.map(skill=>({
- ...skill,row:i,purchaseXp:Math.min(120,10+Math.floor(6*Math.log10(skill.price)))
-})));
+// Map positions are independent of purchase order. The outer paths trace the
+// cube, then the branches wind inward and spread around the central upgrades.
+const mapPositions=[
+ [[48,0]],
+ [[24,.86],[55,1.4],[80,.75]],
+ [[18,1.98],[45,2.57],[84,1.85]],
+ [[18,3.14],[62,3.64],[84,3.02]],
+ [[22,4.32],[49,4.96],[80,4.39]],
+ [[28,5.68],[52,6.33],[75,5.65]],
+ [[17,6.7],[41,7.34],[83,6.78]],
+ [[29,7.96],[17,8.96],[77,8.04]],
+ [[54,8.60],[54,9.59],[84,9.12]],
+ [[26,10.23],[50,10.99],[80,10.28]],
+ [[17,11.34],[42,12.04],[76,11.73]],
+ [[18,12.77],[48,13.27],[84,12.82]],
+ [[19,13.85],[49,14.72],[77,13.8]],
+ [[19,15.08],[57,15.97],[82,15.15]],
+ [[28,16.76],[57,17.38],[82,16.4]],
+ [[17,18.17],[48,18.77],[82,18.44]]
+];
+
+export const mineSkills=layers.flatMap((layer,i)=>layer.map((skill,j)=>{
+ const [x,row]=mapPositions[i][j];
+ return {...skill,x,row,purchaseXp:Math.min(120,10+Math.floor(6*Math.log10(skill.price)))};
+}));

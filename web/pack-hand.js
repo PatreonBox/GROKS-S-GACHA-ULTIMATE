@@ -5,16 +5,46 @@ const squares=Array.from({length:18},(_,i)=>{
  return '<i style="--x:'+x+'%;--y:'+(30+(i*19)%65)+'%;--size:'+(3+(i*5)%8)+'px;--rise:-'+(32+(i*9)%77)+'px;--drift:'+(i%2?1:-1)*(8+(i*7)%39)+'px;--duration:'+(6+(i*7)%8)+'s;--delay:-'+(i*.81).toFixed(2)+'s"></i>';
 }).join('');
 export const packAmbience='<div class="pack-ambience" aria-hidden="true">'+squares+'</div>';
+export const packEffects='<div class="pack-effects" aria-hidden="true"></div>';
 export const cardExitFraction=.52;
 
+export function packBurst(anchor,{x=.5,y=.5,count=12,spread=1}={}){
+ const effects=anchor.closest('.opening-theater')?.querySelector('.pack-effects');
+ if(!effects||!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const bounds=anchor.getBoundingClientRect(),layer=effects.getBoundingClientRect();
+ const originX=bounds.left-layer.left+bounds.width*x,originY=bounds.top-layer.top+bounds.height*y;
+ const distance=Math.min(122,Math.max(40,bounds.width*.54))*spread;
+ while(effects.childElementCount+count>54)effects.firstElementChild.remove();
+ const particles=Array.from({length:count},(_,i)=>{
+  const spark=document.createElement('i');
+  spark.style.left=originX+'px';spark.style.top=originY+'px';
+  spark.style.width=(4+(i*7)%9)+'px';
+  if(i%5===0)spark.dataset.star='';
+  return spark;
+ });
+ effects.append(...particles);
+ particles.forEach((spark,i)=>{
+  const angle=(i+Math.random()*.45)*2*Math.PI/count;
+  const flight=distance*(.42+Math.random()*.58);
+  const x=Math.cos(angle)*flight,y=Math.sin(angle)*flight;
+  const rotate=(i%2?1:-1)*(60+(i*27)%115);
+  const animation=spark.animate([
+   {transform:'translate(-50%,-50%) rotate(45deg) scale(.25)',opacity:0},
+   {offset:.16,transform:'translate('+x*.23+'px,'+y*.23+'px) rotate(50deg) scale(1)',opacity:1},
+   {transform:'translate('+x+'px,'+(y+15)+'px) rotate('+rotate+'deg) scale(.38)',opacity:0}
+  ],{duration:390+(i*37)%240,easing:'cubic-bezier(.16,.68,.23,1)'});
+  animation.finished.then(()=>spark.remove(),()=>spark.remove());
+ });
+}
+
 export function packCards(items,{dealing=false,flipped}={}){
- return '<div class="pack-hand"><div class="hand-grid" style="--hand:'+items.length+'">'+items.map(({row,rarity,html,fresh,drawIndex},i)=>{
+ return '<div class="pack-hand"><div class="hand-grid" style="--hand:'+items.length+'">'+items.map(({row,rarity,html,mystery,drawIndex},i)=>{
   const turned=flipped?.has(drawIndex);
   return '<div class="pack-card" '+(dealing?'data-unseen':'data-landed')+(turned?' data-flipped':'')+
    '><div class="pack-card-stock card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
    '<button type="button" class="pack-card-back gd-card-back" data-pack-flip="'+i+'"'+(dealing||turned?' disabled':'')+
    (turned?' aria-hidden="true"':'')+' aria-label="Flip card '+(i+1)+'">'+
-   cardBackMark({id:row[0],difficulty:row[6]},rarity,{fresh,deferScene:dealing,scene:dealing})+
+   cardBackMark({id:row[0],difficulty:row[6]},rarity,{mystery,deferScene:dealing,scene:dealing})+
    '</button><div class="pack-card-front"'+(turned?'':' inert')+'>'+(turned?html:'<template>'+html+'</template>')+'</div></div></div>';
  }).join('')+'</div></div>';
 }

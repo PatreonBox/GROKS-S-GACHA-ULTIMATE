@@ -7,6 +7,7 @@ import {applyCubeFace} from './cube-appearance.js';
 import {campaignStages} from './campaign.js';
 import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
 import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
+import {createResidentPreview,residentPreviewMarkup,residentSilhouette,residentStatus} from './kingdom-resident-preview.js';
 import {createRoomControls,interiorChooser,interiorControls} from './kingdom-room.js';
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
@@ -45,25 +46,21 @@ const computerSpec={name:'Computer',price:computerCost.coins};
 const visitorsFrom=wallet=>(wallet.discoveredVisitors||[]).map(guest=>({...guest,...visitorSlots[guest.slot],skin:visitorCube(guest)}));
 
 function visitorCard(slot,guest){
- const gate=slot.stars+' rating'+(slot.earnedStars?' + '+slot.earnedStars+' lifetime Stars':'');
- if(!guest){
-  return '<article class="visitor-card visitor-mystery"><div class="visitor-unknown" aria-hidden="true">?</div>'+
-   '<div class="visitor-name"><strong>???</strong><small>Undiscovered</small></div>'+
-   '<span class="visitor-locked">'+ico('lock')+gate+'</span></article>';
- }
- const name=escape(guest.name),channel=guest.channel?'https://www.youtube.com/@'+encodeURIComponent(guest.channel):null;
- const creator=channel?'<a href="'+channel+'" target="_blank" rel="noopener">'+name+' '+ico('external')+'</a>':'<strong>'+name+'</strong>';
- const feat=guest.feat?(guest.video?'<a href="'+escape(guest.video)+'" target="_blank" rel="noopener">'+escape(guest.feat)+'</a>':escape(guest.feat)):
-  guest.audience?escape(guest.audience)+' subscribers':'';
- const cubeHint=guest.skin.name;
- return '<article class="visitor-card"><img class="visitor-skin" data-visitor-face="'+slot.slot+'" src="'+guest.skin.icon+'" alt="" title="'+cubeHint+'">'+
-  '<div class="visitor-name">'+creator+'<small>'+(feat?feat+' · ':'')+'+'+guest.skillBonus+'% Stars</small></div>'+
-  (guest.visiting?'<button type="button" class="outline" data-visit="'+escape(guest.id)+'" aria-label="Inspect '+escape(guest.name)+'">Staying</button>':
-   '<span class="visitor-locked">'+(guest.eligible?'Waiting for housing':ico('lock')+gate)+'</span>')+'</article>';
+ const face=guest?'<img data-visitor-face="'+slot.slot+'" src="'+guest.skin.icon+'" alt="">':
+  '<img src="'+residentSilhouette+'" alt="">'+ico('lock');
+ const subtitle=guest?'+'+guest.skillBonus+'% Stars':'Undiscovered';
+ const status=residentStatus(slot,guest);
+ return '<article class="visitor-card'+(!guest?' visitor-mystery':'')+'">'+
+  '<button type="button" data-visitor-preview="'+slot.slot+'" aria-haspopup="dialog">'+
+  '<span class="visitor-skin" aria-hidden="true">'+face+'</span>'+
+  '<span class="visitor-name"><strong>'+gdText(guest?.name||'???')+'</strong><small>'+subtitle+'</small></span>'+
+  '<span class="visitor-status"'+(guest?.visiting?' data-staying':'')+'>'+status+'</span>'+
+  '<span class="visitor-view" aria-hidden="true">'+gdText('3D')+'</span>'+
+  '<span class="gd-text-label"> Open 3D preview</span></button></article>';
 }
 
 export function createKingdom(root,sound,applyWallet,rewards){
- let room,wallet,world,ui,coins=0,cube,selection='tower',visit=0,pan=false,keys;
+ let room,wallet,world,ui,residentPreview,coins=0,cube,selection='tower',visit=0,pan=false,keys;
  let plot=kingdomStats(),visitors=[],discoveries=[],plotSignature='',snap=true,build=null,placing=false,upgrading=false;
  let buildingKind='house',productionKind='forge',expanding=false,editing=false,ambience,visitorDue,refreshingVisitors=false;
  let clockOffset=0,finishing=false,finishRetryAt=0;
@@ -398,25 +395,29 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const residentsUnit=(plot.housingCapacity||residentCount)===1?' resident':' residents';
   ui.residents.textContent=occupancy+residentsUnit;
   const residentLabel=plot.housingCapacity?residentCount+' of '+plot.housingCapacity+residentsUnit:ui.residents.textContent;
-  ui.visitors.title=residentLabel+' · Open visitor index';
+  ui.visitors.title=residentLabel+' · Open residents index';
   ui.visitors.setAttribute('aria-label',ui.visitors.title);
   paintVisitorHint();
   ui.discoveries.textContent=discoveries.length+' / '+visitorSlots.length+' discovered';
   ui.indexProgress.value=discoveries.length;
   const discovered=new Map(discoveries.map(guest=>[guest.slot,guest]));
-  const focused=document.activeElement?.dataset?.visit;
+  const focused=document.activeElement?.dataset?.visitorPreview;
   ui.guestRows.innerHTML=rarities.map(rarity=>{
    const slots=visitorSlots.filter(slot=>slot.rarity===rarity);
    const found=slots.filter(slot=>discovered.has(slot.slot)).length;
-   return '<section class="visitor-tier" style="--rarity:'+cubeRarities[rarity]+'"><h3>'+rarity+
+   return '<section class="visitor-tier" style="--rarity:'+cubeRarities[rarity]+'"><h3>'+gdText(rarity)+
     '<small>'+found+' / '+slots.length+'</small></h3>'+slots.map(slot=>visitorCard(slot,discovered.get(slot.slot))).join('')+'</section>';
   }).join('');
   for(const img of ui.guestRows.querySelectorAll('[data-visitor-face]'))applyCubeFace(img,discovered.get(Number(img.dataset.visitorFace)).skin);
-  if(focused)[...ui.guestRows.querySelectorAll('[data-visit]')].find(node=>node.dataset.visit===focused)?.focus({preventScroll:true});
+  if(focused!==undefined)focusResident(focused);
+  residentPreview.refresh(discovered.get(residentPreview.slot));
   world?.setPlot(buildings,visitors,plot.tower.level,plot.land.level,plot.tower.construction,plot.removedTrees,plot.trail);
   welcomeVisitors();
   paintSelection();
   paintConstruction();
+ }
+ function focusResident(slot){
+  ui.guestRows.querySelector('[data-visitor-preview="'+slot+'"]')?.focus({preventScroll:true});
  }
  function setWallet(next){
   wallet=next;
@@ -986,7 +987,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<span class="kingdom-star-currency" id="kingdomStarBadge" title="Stars earned by playing GD">'+star+'<span>Stars <b id="kingdomStarCount">0</b></span></span>'+
    '<span class="kingdom-mana" id="kingdomManaBadge">'+mana+'<span>Mana <b data-plot-mana id="kingdomManaCount">0</b></span></span></div></div>'+
    '<div class="kingdom-plot-stats"><span role="img" aria-label="1 building" title="1 building">'+ico('buildings')+'<b data-plot-buildings>1 building</b></span>'+
-   '<button type="button" data-visitor-index aria-label="1 resident · Open visitor index" aria-haspopup="dialog" title="1 resident · Open visitor index">'+ico('residents')+'<b data-residents>1 resident</b></button>'+
+   '<button type="button" data-visitor-index aria-label="1 resident · Open residents index" aria-haspopup="dialog" title="1 resident · Open residents index">'+ico('residents')+'<b data-residents>1 resident</b></button>'+
    '<span class="kingdom-daylight"><i aria-hidden="true"></i><b data-daylight-name></b> <time></time></span></div>'+
    '<div class="kingdom-arrival" role="status" hidden><img alt=""><strong></strong></div>'+
    '<div class="tower-construction-meter" data-tower-progress hidden><div><strong>Tower Level 2</strong><b data-tower-countdown>1:00</b></div>'+
@@ -1032,10 +1033,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
    interiorControls+'<details class="kingdom-player-stats"><summary>Stats</summary><dl class="kingdom-stats" aria-label="Player stats"><div><dt>'+coin+'Coins</dt><dd data-plot-coins></dd></div>'+
    '<div><dt><img src="/assets/packs/gem.png" alt="">Gems</dt><dd data-plot-gems></dd></div>'+
    '<div><dt>'+ico('battle')+'Campaign clears</dt><dd data-plot-clears></dd></div></dl></details></div>'+
-   interiorChooser+'<dialog class="kingdom-guest-index" aria-labelledby="guestTitle"><div class="guest-index-heading"><h2 id="guestTitle">Visitor index</h2>'+
-   '<button type="button" class="iconbtn" data-close-visitors aria-label="Close visitor index">'+ico('x')+'</button></div>'+
+   interiorChooser+'<dialog class="kingdom-guest-index" aria-labelledby="guestTitle"><div class="guest-index-heading"><h2 id="guestTitle">'+gdText('Residents Index')+'</h2>'+
+   '<button type="button" class="iconbtn" data-close-visitors aria-label="Close residents index" autofocus>'+ico('x')+'</button></div>'+
    '<div class="visitor-collection"><b data-visitor-count></b><progress aria-label="Visitors discovered" max="'+visitorSlots.length+'" value="0"></progress></div>'+
-   '<p data-guest-hint></p><div class="visitor-list" data-visitor-rows></div></dialog>'+
+   '<p data-guest-hint></p><div class="visitor-list" data-visitor-rows></div></dialog>'+residentPreviewMarkup+
    '<dialog class="kingdom-build-menu" aria-labelledby="buildModeTitle"><div class="build-menu-header">'+
    '<h2 id="buildModeTitle">Build Mode</h2><button type="button" class="iconbtn" data-build="close" aria-label="Close Build Mode">'+ico('x')+'</button></div>'+
    '<p class="kingdom-notice" data-build-error role="status" data-error></p>'+
@@ -1105,6 +1106,15 @@ export function createKingdom(root,sound,applyWallet,rewards){
    visitors:get('[data-visitor-index]'),guestDialog:get('.kingdom-guest-index'),guestRows:get('[data-visitor-rows]'),
    discoveries:get('[data-visitor-count]'),indexProgress:get('.visitor-collection progress')
   };
+  const residentDialog=get('.kingdom-resident-preview');
+  residentPreview=createResidentPreview(residentDialog);
+  residentDialog.addEventListener('close',()=>{
+   if(ui?.guestDialog.open&&residentPreview?.dialog===residentDialog&&!residentDialog.open)focusResident(residentPreview.slot);
+  });
+  const indexDialog=ui.guestDialog;
+  indexDialog.addEventListener('close',()=>{
+   if(ui?.guestDialog===indexDialog&&!indexDialog.open)world?.setResidentIndexOpen(false);
+  });
   room=createRoomControls(root,{getState:()=>({wallet,plot,world,cube,visitors,discoveries}),applyWallet,select,clock,sound,collectStars:(id,button,notify)=>collectProduction('computer',id,rewardOrigin(button),notify),isCollecting:id=>collecting.has(id)});
   ui.stats.addEventListener('toggle',()=>{if(ui?.stats.open)setSuggestionsOpen(false)});
   ui.objects.addEventListener('change',()=>select(ui.objects.value));
@@ -1114,10 +1124,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(ui?.buildDialog===buildMenu&&!buildMenu.open)world?.setBuildingPreview(null);
   });
   root.onclick=event=>{
-   if(event.target===ui.guestDialog){ui.guestDialog.close();return}
-   if(event.target===ui.buildDialog){
-    const box=ui.buildDialog.getBoundingClientRect();
-    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)ui.buildDialog.close();
+   if(event.target===ui.guestDialog||event.target===residentDialog||event.target===ui.buildDialog){
+    const box=event.target.getBoundingClientRect();
+    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)event.target.close();
     return;
    }
    const button=event.target.closest('button');
@@ -1134,9 +1143,16 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(button===ui.suggestionToggle){setSuggestionsOpen(ui.suggestions.hidden);return}
    if(button===ui.detailToggle){setSuggestionsOpen(false);inspectOpen=!inspectOpen;paintPicker();return}
    if(button===ui.fire){testSpike();return}
-   if(button===ui.visitors){paintVisitorHint();ui.guestDialog.showModal();return}
+   if(button===ui.visitors){paintVisitorHint();ui.guestDialog.showModal();world?.setResidentIndexOpen(true);return}
    if(button.matches('[data-close-visitors]')){ui.guestDialog.close();return}
-   if(button.dataset.visit){ui.guestDialog.close();select('visitor:'+button.dataset.visit);return}
+   if(button.hasAttribute('data-visitor-preview')){
+    const slot=Number(button.dataset.visitorPreview);
+    residentPreview.open(visitorSlots[slot],discoveries.find(guest=>guest.slot===slot));return;
+   }
+   if(button.hasAttribute('data-close-resident')){residentDialog.close();return}
+   if(button.dataset.findResident){
+    residentDialog.close();ui.guestDialog.close();select('visitor:'+button.dataset.findResident);return;
+   }
    if(button.dataset.trackUpgrade){
     trackedUpgrade=button.dataset.trackUpgrade;paintSuggestions();
     ui.suggestions.scrollTop=0;
@@ -1202,7 +1218,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   if(!on){
    if(root.hidden)return;
    root.hidden=true;visit++;
-   room?.dispose();room=null;retryEntry.clear();keys?.abort();ambience?.dispose();ambience=null;editing=false;world?.dispose();world=null;ui=null;build=null;
+   room?.dispose();room=null;retryEntry.clear();keys?.abort();ambience?.dispose();ambience=null;editing=false;world?.dispose();world=null;ui=null;residentPreview=null;build=null;
    placing=false;upgrading=false;expanding=false;inspectOpen=false;shotReport=null;inspectorNotice=null;trailDraft=null;trailBusy=false;root.replaceChildren();
    return;
   }
@@ -1217,7 +1233,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
     onGraphicsChange:state=>{if(visit===route)updateGraphicsNotice(ui.graphics,state);},
     onCollect:collectProduction,onSpikeHit:recordSpikeHit,onInteriorPick:hit=>room?.pick(hit),onInteriorPlacement:point=>room?.positionPlacement(point),
     onHouseEntry:claimOnEntry,onOccupancy:()=>room?.refresh()});
-   world.select(selection);paintPlot();paintBuild();room?.refresh();
+   world.setResidentIndexOpen(ui.guestDialog.open);world.select(selection);paintPlot();paintBuild();room?.refresh();
    ui.loading.hidden=true;
   }catch(error){
    if(visit!==route)return;

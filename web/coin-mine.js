@@ -57,8 +57,12 @@ function drawBranches(canvas,nodes,mine,selection,upgrade){
   for(const parentId of skill.parents){
    if(!positions.has(parentId))continue;
    const powered=skillOwned(mine,parentId),reached=skillOwned(mine,skill.id);
-   const [x,y]=positions.get(parentId),midY=y+(endY-y)*.56;
-   graph.beginPath();graph.moveTo(x,y);graph.bezierCurveTo(x,midY,endX,midY,endX,endY);
+   const [x,y]=positions.get(parentId),midY=(y+endY)/2;
+   const corner=Math.min(18,Math.abs(endX-x)/2,Math.abs(endY-y)/2);
+   graph.beginPath();graph.moveTo(x,y);
+   graph.arcTo(x,midY,endX,midY,corner);
+   graph.arcTo(endX,midY,endX,endY,corner);
+   graph.lineTo(endX,endY);
    graph.lineWidth=reached?9:6;graph.strokeStyle=reached?skill.color+'54':'#1a1c2b';graph.stroke();
    graph.lineWidth=reached||selection===skill.id?2.5:1.5;
    graph.strokeStyle=unknown?'#6f7889':reached?skill.color:powered?skill.color+'a0':selection===skill.id?skill.color+'c2':skill.color+'80';
@@ -196,7 +200,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    const focused=view.map.contains(document.activeElement)&&document.activeElement.dataset.selectSkill;
    view.nodeLayer.innerHTML=visible.map(skill=>skillNode(skill,!revealed.has(skill.id))).join('');
    view.nodes=visible.map((skill,i)=>({skill,button:view.nodeLayer.children[i],unknown:!revealed.has(skill.id)}));
-   view.map.style.setProperty('--mine-last-row',visible.at(-1).row);
+   view.map.style.setProperty('--mine-last-row',Math.max(...visible.map(skill=>skill.row)));
    if(focused)view.nodes.find(({skill})=>skill.id===focused)?.button.focus({preventScroll:true});
   }
   const chosen=view.nodes.find(({skill})=>skill.id===selected)||view.nodes[0];
@@ -465,7 +469,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<div class="mine-machine-grid">'+mineMachines.map(machineCard).join('')+'</div></section>'+
    '<section class="mine-tree" tabindex="-1"><div class="mine-section-head"><div><h2>'+gdText('Mine skill tree')+'</h2><p>'+gdText('Choose a skill to see its requirements.')+'</p></div>'+
    '<div class="mine-tree-stats"><strong data-mine-skills></strong><span data-mine-work></span></div></div>'+
-   '<div class="mine-tree-layout"><div class="mine-map" role="group" aria-label="Mine skill branches"><canvas aria-hidden="true"></canvas>'+
+   '<div class="mine-tree-layout"><div class="mine-map" role="group" aria-label="Mine skill branches"><div class="mine-map-cube" aria-hidden="true"></div><canvas aria-hidden="true"></canvas>'+
    '<div class="mine-nodes"></div></div><div class="mine-inspector"><span class="mine-inspector-art"></span>'+
    '<h3></h3><b data-skill-effect></b><ul class="mine-requirements" data-requirement></ul><button class="primary sheet-control gd-sprite-button" type="button" data-buy-skill disabled></button></div></div></section>'+
    '</div>';

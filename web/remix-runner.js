@@ -1,3 +1,4 @@
+import {drillSprites} from './drill-sprites.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {gdText,setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
@@ -60,7 +61,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0;
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
   {loop:!course.musicSync,continuous:limbo});
- const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX):
+ const saw=breakwater?new Image():null;
+ if(saw)saw.src=drillSprites.saw;
+ const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):
   createRemixArt(ctx,remix,course,()=>{if(!closed&&phase!=='running')draw()},avatar);
  let paint=makeArt();
  const guideInfo=remixGuide({...remix,mode:course.mode},avatar.icon,{endless});
@@ -203,7 +206,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    const n=displayed(),wrong=remix.mark==='KEY'&&s.x>=course.end;
    setGdText(readout,n+'%');finalSave=persist(n,key);
    const retryHint=breakwater?'Hit '+(s.contact==='ramp'?'a ramp.':s.contact==='saw'?'a saw.':'the '+s.contact+'.'):
-    wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'Try again.';
+    wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'';
    message.textContent=retryHint;
   }
   action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice),'retry');
@@ -307,12 +310,16 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   resultPanel.reset();attemptLabel.removeAttribute('data-crashed');
   if(phase!=='ready')sound.stop();
   sound.playGameStart({level:.62});
-  phase='starting';message.textContent='Preparing attempt…';buttons.replaceChildren();
+  phase='starting';message.textContent='';buttons.replaceChildren();resultPanel.loading('Preparing attempt');
   sound.prepareGame('gdDeath');
   sound.prepareGame('gdComplete');
   const audioReady=music?.prime();
   try {
    if(finalSave)await finalSave;
+   if(saw){
+    if(saw.complete&&!saw.naturalWidth)saw.src=drillSprites.saw;
+    await saw.decode();
+   }
    const session=breakwater||isPractice?null:await onStart(mode);
    if(course.musicSync)await audioReady;
    if(closed)return;
@@ -333,7 +340,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   } catch(error){
    if(closed)return;
    music?.pause();
-   phase='ready';message.textContent=error.message;action('Try again',()=>start(isPractice),'retry').focus({preventScroll:true});
+   resultPanel.loading();phase='ready';message.textContent=error.message;action('Try again',()=>start(isPractice),'retry').focus({preventScroll:true});
   }
  }
  function pause(){

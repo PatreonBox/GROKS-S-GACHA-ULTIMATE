@@ -7,7 +7,8 @@ export function wrapper(pack,mode='sealed'){
  return '<span class="mesh-pack" data-model-mode="'+mode+'" data-rarity="'+pack.name.toLowerCase()+
   '" aria-hidden="true" style="--pack-poster:url('+coinPackPoster(pack.id)+');--pack-reverse:url('+coinPackPoster(pack.id,true)+');--shape:'+(pack.id==='godly'?'.53':'.61')+';--lip:'+(pack.id==='godly'?'18%':'7.7%')+'">'+
   '<span class="pack-poster-stack"><i></i><i></i></span><span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip"></i>'+
-  (pack.id==='godly'?'<i class="pack-photo-halo"></i>':'')+'</span></span>';
+  (pack.id==='godly'?'<i class="pack-photo-halo"></i>':'')+'</span>'+
+  (mode==='sealed'?'<i class="pack-foil-glint"></i>':'')+'</span>';
 }
 
 // Shop and opening share one WebGL canvas. The topmost live view owns it.
@@ -57,6 +58,34 @@ export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
   releaseSeal(){element.classList.add('strip-released');update({releasedAt:performance.now()})},
   dispose(){const index=views.indexOf(state);if(index>=0){views.splice(index,1);refresh()}}
  };
+}
+
+export function bindOpeningFollow(target,model,reduced){
+ const theater=target.closest('.opening-theater');
+ const wrapper=target.firstElementChild,events=new AbortController(),options={signal:events.signal};
+ let frame=0,position=null;
+ const limit=value=>Math.max(-1,Math.min(1,value));
+ function paint(){
+  frame=0;
+  let x=0,y=0;
+  if(position&&!reduced()){
+   const bounds=target.getBoundingClientRect();
+   x=limit((position.x-bounds.left-bounds.width/2)/Math.max(120,bounds.width*.9));
+   y=limit((position.y-bounds.top-bounds.height/2)/Math.max(120,bounds.height*.74));
+  }
+  model.rotate(-4+x*15,4-y*11);
+  wrapper.style.setProperty('--glint-x',50+x*35+'%');
+  wrapper.style.setProperty('--glint-y',50+y*30+'%');
+ }
+ function follow(point){
+  position=point;
+  if(!frame)frame=requestAnimationFrame(paint);
+ }
+ theater.addEventListener('pointermove',event=>{
+  if(event.pointerType==='mouse'&&!event.buttons&&!reduced())follow({x:event.clientX,y:event.clientY});
+ },options);
+ theater.addEventListener('pointerleave',()=>follow(null),options);
+ return ()=>{events.abort();cancelAnimationFrame(frame)};
 }
 
 export function bindTurntable(stage,item='pack',onTurn){

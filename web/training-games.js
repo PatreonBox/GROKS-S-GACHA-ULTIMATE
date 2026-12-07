@@ -167,7 +167,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  async function start(){
   if(!canvas||!['ready','done'].includes(phase))return;
-  resultPanel.reset();phase='starting';actions.replaceChildren();
+  resultPanel.reset();phase='starting';actions.replaceChildren();label.textContent='';resultPanel.loading('Preparing attempt');
   sound.playGameStart({level:.62});sound.prepareGame('gdDeath');
   if(portal){
    for(const clip of ['campaignAttacks','portalBloop1','portalBloop2'])sound.prepareGame(clip);
@@ -179,7 +179,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    ticks=0;trace=[];recordedAxis=0;verified=0;checkpoint=null;pendingProof=null;retryAt=0;
    run=makeDrill(kind,seededRandom(started.seed),started.version??1);flashAt=-Infinity;render();resultPanel.attempt();play();
    if(guide.open)pause();
-  }catch(e){if(dialog.open){phase='ready';label.textContent=e.message;button('Try again',start,'retry')}}
+  }catch(e){if(dialog.open){resultPanel.loading();phase='ready';label.textContent=e.message;button('Try again',start,'retry')}}
  }
  function keydown(e){
   if(phase!=='running')return;

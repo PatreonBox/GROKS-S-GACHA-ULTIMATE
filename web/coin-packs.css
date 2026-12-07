@@ -129,6 +129,43 @@
 .pack-photo-seal{clip-path:polygon(var(--cut-x) var(--foil-top,0%),var(--end) var(--foil-top,0%),var(--end) var(--lip),var(--cut-x) var(--lip))}
 .pack-photo-strip{clip-path:polygon(var(--start) var(--foil-top,0%),var(--cut-x) var(--foil-top,0%),var(--cut-x) var(--lip),var(--start) var(--lip))}
 
+#packReveal .pack-foil-glint{
+ position:absolute;z-index:1;inset:0 auto 0 50%;height:100%;aspect-ratio:var(--shape);overflow:hidden;
+ transform:translateX(-50%) perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg));
+ mask:var(--pack-poster) center / 100% 100% no-repeat;
+ clip-path:inset(calc(var(--lip) + 3%) 9% 6%);mix-blend-mode:screen;
+}
+#packReveal .mesh-pack[data-stack="2"]>.pack-foil-glint{left:47%}
+#packReveal .mesh-pack[data-stack="3"]>.pack-foil-glint{left:44%}
+#packReveal .pack-foil-glint::before,#packReveal .pack-foil-glint::after{position:absolute;inset:0;content:""}
+#packReveal .pack-foil-glint::before{
+ background:radial-gradient(ellipse 36% 28% at var(--glint-x,50%) var(--glint-y,46%),#fff9d748,transparent);
+}
+#packReveal .pack-foil-glint::after{
+ width:66%;height:145%;inset:-25% auto auto -80%;
+ background:linear-gradient(90deg,transparent,#fff4c51f 28%,#fff9e064 49%,#fff 51%,#d8f9ff76 54%,transparent 78%);
+ animation:pack-foil-sweep 5.2s cubic-bezier(.23,.51,.39,1) infinite;
+}
+#packReveal [data-pack-phase="peeling"] .pack-foil-glint{opacity:0;transition:opacity .16s ease}
+@keyframes pack-foil-sweep{
+ 0%,10%{transform:translateX(0) rotate(21deg);opacity:0}
+ 19%{opacity:.58}
+ 39%,100%{transform:translateX(290%) rotate(21deg);opacity:0}
+}
+#packReveal .pack-effects{position:fixed;inset:0;z-index:8;overflow:hidden;pointer-events:none}
+#packReveal .pack-effects i{
+ position:absolute;aspect-ratio:1;background:var(--foil,#a6f6ff);opacity:0;
+ box-shadow:inset 0 0 0 1px #f8ffffa3,0 0 8px var(--foil,#a6f6ff);
+}
+#packReveal .pack-effects i:nth-child(3n){background:#f8ffff}
+#packReveal .pack-effects i:nth-child(3n + 1){background:#ffdb7d}
+#packReveal .pack-effects i[data-star]{
+ background:#fff5bf;clip-path:polygon(50% 0,63% 38%,100% 50%,63% 62%,50% 100%,37% 62%,0 50%,37% 38%);
+}
+@media(prefers-reduced-motion:reduce){
+ #packReveal :is(.pack-foil-glint,.pack-effects){display:none}
+}
+
 #packReveal .opening-theater{
  width:min(1690px,100%);align-content:start;
  padding:0 max(clamp(10px,2.5vw,34px),env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom));
@@ -150,7 +187,7 @@
  --gd-text-max:1em;min-height:0;padding:6px clamp(8px,1.1vw,16px);margin:0;border-radius:8px;
  color:#f6fbff;background:#111c32eb;border:1px solid #829dc875;line-height:1.18;text-wrap:balance;
 }
-#packReveal .pack-hand-hint{font-size:clamp(22px,2.85vw,34px)}
+#packReveal .pack-hand-hint{font-size:clamp(22px,3.1vw,38px)}
 #packReveal .opening-arena>.pack-hand-hint{justify-self:center;max-width:100%}
 #packReveal .tear-caption{font-size:clamp(19px,2.45vw,30px)}
 #packReveal .tear-target{--tear-width:min(63vw,44dvh,370px)}
@@ -166,7 +203,7 @@
 #packReveal .pack-card[data-extracting]{z-index:1;pointer-events:none}
 #packReveal .pack-card:not([data-landed]) .pack-card-back{box-shadow:none}
 :is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .collectible-card .game-card-stats{
- font-size:clamp(11px,9cqw,24px);font-weight:750;line-height:1.06;
+ font-size:clamp(12px,10.4cqw,26px);font-weight:750;line-height:1.06;
 }
 :is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .collectible-card .game-card-stats>.game-card-stat{
  display:grid;grid-template:'icon unit' auto 'value value' auto / auto minmax(0,1fr);
@@ -184,6 +221,7 @@
 :is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .game-card-stats .game-card-stat-value>span:first-child{
  grid-area:value;font:inherit;color:#f5f9ff;
 }
+:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .game-card-stats .long-stat>span:first-child{font-size:.84em}
 #packReveal .pack-card-front .game-card-odds{font-size:clamp(9px,6.6cqw,18px)}
 #packReveal .pack-card-front .game-card-art{flex:1 1 auto}
 #packReveal .pack-card-front .game-card-name{font-size:clamp(10px,10.3cqw,28px)}
@@ -192,7 +230,7 @@
 #packReveal .reveal-actions:not(:empty) button{min-height:50px;padding-inline:clamp(14px,2vw,25px);font-size:clamp(16px,1.55vw,22px)}
 
 #packReveal .pack-batch-layout{
- display:grid;grid-template-columns:clamp(174px,19vw,280px) minmax(0,1fr);
+ display:grid;grid-template-columns:clamp(194px,22vw,320px) minmax(0,1fr);
  align-items:start;gap:clamp(10px,2vw,24px);min-width:0;
 }
 #packReveal .pack-used{
@@ -236,7 +274,7 @@
   row-gap:10px;
  }
  #packReveal .pack-batch .hand-grid{--game-card-width:min(172px,calc((100cqw - var(--hand-gap)) / 2))}
- #packReveal .pack-batch-layout{grid-template-columns:clamp(86px,24vw,163px) minmax(0,1fr)}
+ #packReveal .pack-batch-layout{grid-template-columns:clamp(96px,27vw,175px) minmax(0,1fr)}
  #packReveal .pack-used-list button{padding-inline:3px}
 }
 @media(max-width:520px){
