@@ -195,6 +195,8 @@
 .mine-tree-stats{display:flex;gap:6px 11px;flex-wrap:wrap;font-size:clamp(10px,1.3vw,13px);color:#ffdfb9}
 .mine-tree-stats strong{color:#ffe18b}
 .mine-tree-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,.32fr);gap:10px}
+.mine-map-scroll{min-width:0}
+.mine-pan-hint{display:none}
 .mine-map{
  position:relative;min-height:clamp(1100px,98vw,1390px);isolation:isolate;overflow:hidden;
  border:2px solid #bf8755;border-radius:8px;box-shadow:inset 0 0 0 2px #603723;
@@ -262,10 +264,14 @@
  }
  .mine-inspector-art{grid-row:1/4;width:35px;height:35px}
  .mine-inspector :is(button,.mine-requirements){grid-column:2}
- .mine-node{width:42px}
+ .mine-node{width:44px}
  .mine-node-label{width:max-content;max-width:66px;white-space:normal}
 }
 @media(max-width:570px){
+ .mine-map-scroll{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:#daaa66 #302737}
+ .mine-map{min-width:570px}
+ .mine-pan-hint{display:inline}
+ .mine-node-label{max-width:76px;font-size:11px}
  .mine-goals{grid-template-columns:minmax(0,1fr)}
  .mine-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .mine-foundry .mine-scene{min-height:290px}
@@ -274,8 +280,6 @@
 }
 @media(max-width:365px){
  .mine-machine-grid{grid-template-columns:minmax(0,1fr)}
- .mine-node{width:37px}
- .mine-node-label{max-width:54px}
 }
 @media(prefers-reduced-motion:reduce){
  .mine-cursors b,.mine-cursors i::after,.mine-node-unlock::after{animation:none}
@@ -296,6 +300,13 @@ dialog.afk-dialog{width:min(560px,94vw);max-height:90dvh;overflow:auto;padding:c
 .afk-machines li{padding:9px;border:1px solid #d79c6566;background:#61361f;border-radius:7px}.afk-machines li>img{width:32px;height:32px;object-fit:contain}.afk-machines li>div{flex:1;min-width:0}
 .afk-machines progress{display:block;width:100%;height:7px;accent-color:#ffc764;margin:4px 0}.afk-machines em{color:#ffe08c;font-style:normal;font-size:.75rem}
 .afk-footer{justify-content:flex-end;flex-wrap:wrap}.afk-footer:has(button[hidden]){margin:0}.afk-dialog [data-afk-body] a{color:#ffe79c}
+@media(max-width:480px){
+ .afk-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 9px;align-items:center}
+ .afk-head>div{display:contents}
+ .afk-head h2{grid-area:1/2;overflow-wrap:anywhere}
+ .afk-head>button{grid-area:1/3;min-width:44px;min-height:44px}
+ .afk-head p{grid-column:1/-1;margin:0}
+}
 dialog.coin-code input{width:100%}
 dialog.coin-code label{color:#ffe1bc}
 dialog.coin-code .code-head button{width:42px;height:42px;padding:3px}

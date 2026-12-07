@@ -66,11 +66,6 @@ body:not([data-account="ready"]) > footer{display:none}
  .headwrap .brand img.brand-emblem{width:46px;height:46px}
  .brand-name{font-size:19px;white-space:normal}
 }
-@media(max-width:440px){
- .headwrap .brand{grid-column:1/-1}
- .headwrap .head-tools{grid-column:1/-1;grid-row:2;padding:0 0 6px}
- .headwrap nav{grid-row:3}
-}
 .live-arena .arena-home img.brand-emblem{
  width:clamp(35px,5.5vh,48px);
  height:auto;

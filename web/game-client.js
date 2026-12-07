@@ -204,7 +204,9 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  banState=banned?banKey(bannedUntil):null;
  discordRequired=Boolean(requiresSignIn);
  canAdmin=Boolean(signedIn&&admin&&!banned);
- document.getElementById('openAdminTools').hidden=!canAdmin;
+ for(const button of document.querySelectorAll('[data-open-admin]'))button.hidden=!canAdmin;
+ const adminPanel=document.getElementById('adminTools');
+ if(!canAdmin&&adminPanel.open)adminPanel.close();
  document.getElementById('gameBannedLogout').hidden=!(banned&&accountProvider==='discord');
  document.getElementById('gameGateIntro').hidden=Boolean(banned);
  document.getElementById('gameSignInGuide').hidden=Boolean(banned);

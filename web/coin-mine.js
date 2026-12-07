@@ -398,10 +398,10 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<section class="mine-machinery"><div class="mine-section-head"><div><h2>'+gdText('Machines')+'</h2><p>Boost output every '+mineMilestone+' machines of a kind.</p></div>'+
    '<div class="mine-quantity" role="group" aria-label="Machine purchase quantity">'+modes.map(value=>'<button type="button" data-mine-mode="'+value+'" aria-pressed="'+(value===mode)+'">'+gdText(modeTitle(value))+'</button>').join('')+'</div></div>'+
    '<div class="mine-machine-grid">'+mineMachines.map(machineCard).join('')+'</div></section>'+
-   '<section class="mine-tree" tabindex="-1"><div class="mine-section-head"><div><h2>'+gdText('Mine skill tree')+'</h2><p>Choose a node to see its boost and requirements.</p></div>'+
+   '<section class="mine-tree" tabindex="-1"><div class="mine-section-head"><div><h2>'+gdText('Mine skill tree')+'</h2><p><span class="mine-pan-hint">Swipe across the branches. </span>Choose a node to see its boost and requirements.</p></div>'+
    '<div class="mine-tree-stats"><strong data-mine-skills></strong><span>'+stat(mineRateCap)+'/s production cap</span></div></div>'+
-   '<div class="mine-tree-layout"><div class="mine-map" role="group" aria-label="Mine skill branches"><canvas aria-hidden="true"></canvas>'+
-   mineSkills.map(skillNode).join('')+'</div><div class="mine-inspector"><span class="mine-inspector-art"></span>'+
+   '<div class="mine-tree-layout"><div class="mine-map-scroll"><div class="mine-map" role="group" aria-label="Mine skill branches"><canvas aria-hidden="true"></canvas>'+
+   mineSkills.map(skillNode).join('')+'</div></div><div class="mine-inspector"><span class="mine-inspector-art"></span>'+
    '<h3></h3><b data-skill-effect></b><ul class="mine-requirements" data-requirement></ul><button class="primary sheet-control gd-sprite-button" type="button" data-buy-skill disabled></button></div></div></section>'+
    '<p class="mine-credit"><a href="https://www.gnome.org/">GNOME Project</a> Adwaita cursor, converted to PNG · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></p></div>';
   const by=selector=>body.querySelector(selector);
@@ -422,7 +422,16 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    skillBuy:by('[data-buy-skill]'),skillEffect:by('[data-skill-effect]'),requirement:by('[data-requirement]'),
    nodes:mineSkills.map(skill=>({skill,button:by('[data-select-skill="'+skill.id+'"]')}))
   };
-  resize=new ResizeObserver(()=>{if(active())drawBranches(view.branches,wallet?.mine,selected)});
+  const scrollport=by('.mine-map-scroll');
+  let mapWidth=0;
+  resize=new ResizeObserver(()=>{
+   if(!active())return;
+   drawBranches(view.branches,wallet?.mine,selected);
+   if(mapWidth===scrollport.clientWidth)return;
+   mapWidth=scrollport.clientWidth;
+   if(scrollport.scrollWidth>mapWidth)scrollport.scrollLeft=scrollport.scrollWidth*mineSkill(selected).x/100-mapWidth/2;
+  });
+  resize.observe(scrollport);
   resize.observe(view.branches.parentElement);
   view.goalInput.value=goal;
   view.goalInput.oninput=saveGoal;

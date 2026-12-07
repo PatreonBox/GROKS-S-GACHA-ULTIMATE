@@ -265,12 +265,19 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(link.hash===location.hash)window.dispatchEvent(new HashChangeEvent('hashchange'));
  });
  panel.querySelector('[data-close-admin]').addEventListener('click',()=>panel.close());
- async function open(pane){
+ async function open(pane,trigger){
   if(!canOpen()||panel.open)return;
+  const previousDialog=trigger?.closest('dialog[open]');
+  if(previousDialog)previousDialog.close();
+  else trigger?.focus({preventScroll:true});
   selectPane(pane);
   showStatus('');
   panel.showModal();
-  if(pane==='players'){search.elements.query.focus();return;}
+  panel.querySelector('.player-dialog-body').scrollTop=0;
+  if(pane==='players'){
+   if(!matchMedia('(pointer:coarse)').matches)search.elements.query.focus();
+   return;
+  }
   await loadBalances();
  }
  async function loadBalances(){
@@ -308,11 +315,9 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  }
  accessToggle.addEventListener('click',()=>updateAccess(gameAccess.locked?'open':'lock'));
  access.querySelector('[data-maintenance-refresh]').addEventListener('click',()=>updateAccess('refresh'));
- const menuButton=document.getElementById('openAdminTools');
- menuButton.addEventListener('click',()=>{
-  document.getElementById('playerSettings').close();
-  open('players');
- });
+ for(const trigger of document.querySelectorAll('[data-open-admin]')){
+  trigger.addEventListener('click',()=>open(trigger.dataset.openAdmin,trigger));
+ }
  for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.addEventListener('click',()=>{
   if(busy)return;
   selectPane(tab.dataset.adminTab);

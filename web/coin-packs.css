@@ -108,3 +108,7 @@
  .coin-pack-shop .odds-groups{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.mesh-pack.strip-released .pack-photo-strip{animation:none;visibility:hidden}}
+@media(pointer:coarse){
+ .coin-pack-shop .turn-handle{inset:0;margin:auto;width:min(72%,240px);height:calc(100% - 60px)}
+ .coin-pack-shop .turn-tools button{min-height:44px}
+}

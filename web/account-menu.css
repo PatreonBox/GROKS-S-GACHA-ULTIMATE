@@ -27,7 +27,7 @@
 .player-menu-heading strong,.player-menu-heading small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .player-menu-heading strong{color:#f1f7ff;font-size:17px;line-height:1.1}
 .player-menu-heading small{margin-top:4px;color:#afc2d9;font-size:13px}
-.player-dialog{width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 24px);background:#161e2d;border-color:#465772}
+.player-dialog{width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 24px);overscroll-behavior:contain;background:#161e2d;border-color:#465772}
 .player-dialog.bug-dialog{width:min(665px,calc(100% - 24px))}
 .player-dialog-head{
  position:sticky;
@@ -201,6 +201,25 @@
  .admin-form:not(.admin-luck-form,.admin-ban-duration),.admin-reset .admin-form{grid-template-columns:1fr}
  .admin-ban-duration{grid-template-columns:repeat(2,minmax(0,1fr))}
  .admin-ban-duration label:first-child{grid-column:1/-1}
+ .admin-balances{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:780px),(pointer:coarse) and (max-height:540px){
+ #adminTools[open]{
+  display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden;
+  inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));margin:auto;
+  width:min(760px,calc(100% - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right))));
+  max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));
+ }
+ #adminTools .player-dialog-head{position:static;flex:none;padding:4px 9px}
+ #adminTools .player-dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:10px}
+ #adminTools :is(.admin-form label,.admin-target-heading){min-width:0}
+ #adminTools :is(button,.admin-tabs a,.admin-kingdom-actions a,input,select){min-height:44px}
+ #adminTools .player-dialog-head button{width:44px;flex:none}
+ #adminTools .admin-tabs :is(button,a){line-height:1.18;white-space:normal}
+ #adminTools :is(.admin-target-heading,.admin-player-results) strong{overflow-wrap:anywhere}
+}
+@media(max-width:359px){
+ #adminTools .admin-tabs :is(button,a){font-size:11px;padding-inline:3px}
 }
 @media(prefers-reduced-motion:no-preference){
  .bug-receipt:not([hidden]){animation:report-received .22s ease-out}
@@ -233,10 +252,3 @@
 .profile-roles{margin-top:6px;gap:4px 8px}
 .profile-role{display:inline-flex;align-items:center;gap:4px;color:#e7e4f6;font-weight:700;font-size:.8rem}
 .profile-role img{height:1.5em;width:1.6em;object-fit:contain}
-
-@media(max-width:960px){
- .headwrap{position:relative}
- .headwrap:has(.player-menu:not([hidden])) .brand{margin-inline-end:calc(3 * var(--account-tool-width,42px) + 10px);white-space:normal}
- .headwrap .player-menu{position:absolute;inset-block-start:4px;inset-inline-end:clamp(12px,3vw,30px)}
- .headwrap .brand-name .gd-text-art{font-size:clamp(14px,3.6vw,21px);line-height:1.16}
-}

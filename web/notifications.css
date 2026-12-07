@@ -61,19 +61,6 @@ a.notification-item:hover,a.notification-item:focus-visible{background:#303957;c
  .discord-invite b{font-size:.72rem}
  .discord-invite small{font-size:.67rem}
 }
-@media(max-width:960px){
- .headwrap .brand{grid-column:1/-1}
- .headwrap .head-tools{grid-column:1/-1;grid-row:2;display:flex;width:100%;justify-content:flex-start;flex-wrap:wrap;padding:0 0 5px}
- .headwrap nav{grid-row:3}
- .head-tools .community-links{margin-right:auto}
-}
-@media(max-width:540px){
- .save-status .game-quick-tools{gap:4px}
-}
-@media(max-width:390px){
- .headwrap .head-tools .community-links{order:1;margin-top:1px}
-}
-
 .game-quick-tools{grid-template-columns:repeat(2,44px)}
 .game-quick-tools .notification-bell{grid-column:2}
 body:has(dialog:modal) #gameMusic{visibility:hidden}
@@ -108,3 +95,9 @@ body:has(dialog:modal) #gameMusic{visibility:hidden}
 .track-meter{display:inline-flex;align-items:flex-end;gap:2px;height:14px;flex:none}
 .track-meter i{width:3px;height:100%;background:#91eb58;transform-origin:center bottom;transform:scaleY(.12);border-radius:1px}
 @media(max-width:540px){.head-tools .community-links{--social-size:38px}.game-quick-tools:has(#nowPlaying:not([hidden])){grid-template-columns:minmax(0,72px) 40px 40px}}
+@media(max-width:960px){
+ .save-status{align-items:center;gap:4px 8px;padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+ .save-status .player-level{flex:1 1 205px;min-width:0;max-width:475px}
+ .save-status .game-quick-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;max-width:100%;gap:3px}
+ .save-status .game-quick-tools>.iconbtn{flex:none}
+}
