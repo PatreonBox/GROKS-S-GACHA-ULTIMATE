@@ -17,58 +17,58 @@ const layers=[
  [
   hit('hand','grip','Weighted Tap','pick',180,['cursor',4],{tap:.6},'+0.6 coins per tap'),
   run('clock','clockwork','Clockwork','pick',450,['cursor',8],{rate:25},'+25% machine income'),
-  make('gear','dies','Reinforced Dies','pick',710,['press',2],{doubles:['press']},'2× Saw Press output')
+  make('gear','dies','Reinforced Dies','grip',710,['press',2],{doubles:['press']},'2× Saw Press output')
  ],
  [
-  hit('pad','spring','Spring Load','grip',900,['cursor',14],{tap:1.2},'+1.2 coins per tap'),
+  hit('pad','spring','Spring Load',['grip','clockwork'],900,['cursor',14],{tap:1.2},'+1.2 coins per tap'),
   run('hand','redial','Turbo Cursor','clockwork',2_600,['cursor',20],{doubles:['cursor'],tap:.8},'2× Auto Cursor output and +0.8 coins per tap'),
   make('/card-art/backs/spider.webp','silkfeed','Silk Feed','dies',5_500,['spider',3],{doubles:['spider']},'2× Spider Grab output')
  ],
  [
-  hit('tools','hammer','Forge Hammer','spring',7_500,['press',12],{tap:3,tapRateBp:20},'+3 coins and 0.2% of base machine output per tap'),
-  run('orbs','relay','Relay Switch','redial',15_000,['spider',10],{rate:30},'+30% machine income'),
-  make('shopkeeper','network','Mint Network','silkfeed',29_000,['mint',4],{doubles:['mint']},'2× Shopkeeper output')
+  hit('tools','hammer','Forge Hammer',['spring','silkfeed'],7_500,['press',12],{tap:3,tapRateBp:20},'+3 coins and 0.2% of base machine output per tap'),
+  run('orbs','relay','Relay Switch',['redial','spring'],15_000,['spider',10],{rate:30},'+30% machine income'),
+  make('shopkeeper','network','Mint Network',['relay','hammer'],29_000,['mint',4],{doubles:['mint']},'2× Shopkeeper output')
  ],
  [
   hit('rocket','quickstrike','Quick Strike','hammer',40_000,['spider',14],{tap:7},'+7 coins per tap'),
   run('clock','shifts','Extra Shift','relay',64_000,['mint',8],{rate:55},'+55% machine income'),
-  make('silver','receipts','Golden Receipts','network',165_000,['mint',12],{tap:9,rate:35},'+9 coins per tap and +35% machine income')
+  make('silver','receipts','Golden Receipts',['shifts','network'],165_000,['mint',12],{tap:9,rate:35},'+9 coins per tap and +35% machine income')
  ],
  [
-  hit('crystal','diamond','Diamond Pick','quickstrike',480_000,['scratch',6],{tap:21,tapRateBp:30},'+21 coins and 0.3% of base machine output per tap'),
-  run('hand','swarm','Cursor Swarm','shifts',1_150_000,['cursor',40],{doubles:['cursor','spider'],rate:45},'2× Auto Cursor and Spider Grab output and +45% machine income'),
+  hit('crystal','diamond','Diamond Pick',['quickstrike','network'],480_000,['scratch',6],{tap:21,tapRateBp:30},'+21 coins and 0.3% of base machine output per tap'),
+  run('hand','swarm','Cursor Swarm','network',1_150_000,['cursor',40],{doubles:['cursor','spider'],rate:45},'2× Auto Cursor and Spider Grab output and +45% machine income'),
   make('ice','cooling','Crystal Cooling','receipts',1_850_000,['reactor',3],{doubles:['reactor']},'2× Crystal Reactor output')
  ],
  [
   hit('tools','titan','Titan Hammer','diamond',4_800_000,['reactor',8],{tap:95,tapRateBp:35},'+95 coins and 0.35% of base machine output per tap'),
-  run('fire','overdrive','Overdrive','swarm',8_500_000,['reactor',10],{rate:125},'+125% machine income'),
-  make('crystal','resonance','Crystal Resonance','cooling',18_000_000,['reactor',12],{doubles:['scratch'],rate:40},'2× Scratch output and +40% machine income')
+  run('fire','overdrive','Overdrive',['swarm','diamond'],8_500_000,['reactor',10],{rate:125},'+125% machine income'),
+  make('crystal','resonance','Crystal Resonance',['cooling','overdrive'],18_000_000,['reactor',12],{doubles:['scratch'],rate:40},'2× Scratch output and +40% machine income')
  ],
  [
-  hit('spark','prismtap','Prism Strike','titan',45_000_000,['reactor',16],{tap:160},'+160 coins per tap'),
+  hit('spark','prismtap','Prism Strike',['titan','overdrive'],45_000_000,['reactor',16],{tap:160},'+160 coins per tap'),
   run(scratchArt,'cycle','Scratch Cycle','overdrive',100_000_000,['scratch',20],{doubles:['scratch','mint'],workMs:minutes(30)},'2× Scratch and Shopkeeper output'),
   make('tools','prismdies','Prism Dies','resonance',180_000_000,['foundry',2],{doubles:['press','spider','mint']},'2× Saw Press, Spider Grab and Shopkeeper output')
  ],
  [
   hit('orbs','pulsedriver','Pulse Driver','prismtap',630_000_000,['reactor',25],{tap:460,tapRateBp:40},'+460 coins and 0.4% of base machine output per tap'),
-  run('moon','nightshift','Night Shift','cycle',1_350_000_000,['foundry',10],{rate:100},'+100% machine income'),
-  make('fire','fusion','Fusion Core','prismdies',2_500_000_000,['foundry',16],{doubles:['reactor','foundry']},'2× Crystal Reactor and Demon Foundry output')
+  run('moon','nightshift','Night Shift',['cycle','prismdies'],1_350_000_000,['foundry',10],{rate:100},'+100% machine income'),
+  make('fire','fusion','Fusion Core',['prismdies','nightshift'],2_500_000_000,['foundry',16],{doubles:['reactor','foundry']},'2× Crystal Reactor and Demon Foundry output')
  ],
  [
-  hit('pad','echo','Echo Strike','pulsedriver',6_000_000_000,['foundry',22],{tap:850,tapRateBp:50},'+850 coins and 0.5% of base machine output per tap'),
+  hit('pad','echo','Echo Strike',['pulsedriver','nightshift'],6_000_000_000,['foundry',22],{tap:850,tapRateBp:50},'+850 coins and 0.5% of base machine output per tap'),
   run('crystal','refraction','Refraction','nightshift',12_000_000_000,['reactor',35],{rate:150,workMs:minutes(75)},'+150% machine income'),
   make('fire','embercrew','Ember Crew','fusion',18_000_000_000,['foundry',25],{rate:90},'+90% machine income')
  ],
  [
-  hit('crystal','precision','Precision Cut','echo',38_000_000_000,['foundry',32],{tap:1750,tapRateBp:55},'+1,750 coins and 0.55% of base machine output per tap'),
-  run('moon','moonprint','Moonlight Mint','refraction',65_000_000_000,['foundry',34],{rate:170},'+170% machine income'),
-  make('/assets/faces/demon-extreme.webp','parallel','Parallel Foundry','embercrew',100_000_000_000,['foundry',38],
+  hit('crystal','precision','Precision Cut',['echo','refraction'],38_000_000_000,['foundry',32],{tap:1750,tapRateBp:55},'+1,750 coins and 0.55% of base machine output per tap'),
+  run('moon','moonprint','Moonlight Mint',['embercrew','refraction'],65_000_000_000,['foundry',34],{rate:170},'+170% machine income'),
+  make('/assets/faces/demon-extreme.webp','parallel','Parallel Foundry','moonprint',100_000_000_000,['foundry',38],
    {doubles:['foundry'],workMs:minutes(120)},'2× Demon Foundry output')
  ],
  [
   hit('tools','counterweight','Heavy Tap','precision',68_000_000_000,['foundry',34],
    {tap:3200,tapRateBp:35},'+3,200 coins and 0.35% of base machine output per tap'),
-  run('crown','archive','Golden Archive',['precision','moonprint','parallel'],285_000_000_000,['foundry',48],
+  run('crown','archive','Golden Archive',['parallel','moonprint'],285_000_000_000,['foundry',48],
    {tap:2400,rate:250,workMs:minutes(150)},'+2,400 coins per tap and +250% machine income'),
   make('gear','mirrorpress','Mirror Press','parallel',98_000_000_000,['press',40],
    {doubles:['press','reactor'],rate:65,gemCost:5},'2× Saw Press and Crystal Reactor output and +65% machine income')
@@ -78,7 +78,7 @@ const layers=[
    {tap:6000,tapRateBp:45,gemCost:8},'+6,000 coins and 0.45% of base machine output per tap'),
   run('crown','vaultseal','Royal Reserve','archive',1_450_000_000_000,['foundry',60],
    {tap:5000,rate:225,workMs:minutes(180)},'+5,000 coins per tap and +225% machine income'),
-  make(scratchArt,'catalyst','Scratch Catalyst',['mirrorpress','cycle'],210_000_000_000,['scratch',45],
+  make(scratchArt,'catalyst','Scratch Catalyst','mirrorpress',210_000_000_000,['scratch',45],
    {doubles:['scratch','mint'],rate:120},'2× Scratch and Shopkeeper output and +120% machine income')
  ],
  [
@@ -86,49 +86,44 @@ const layers=[
    {tap:9000,tapRateBp:50},'+9,000 coins and 0.5% of base machine output per tap'),
   run('clock','secondwind','Second Wind','vaultseal',600_000_000_000,['foundry',62],
    {rate:150,gemCost:10},'+150% machine income'),
-  make('fire','tempered','Tempered Foundry','catalyst',720_000_000_000,['foundry',52],
+  make('fire','tempered','Tempered Foundry',['catalyst','shockwave'],720_000_000_000,['foundry',52],
    {doubles:['reactor','foundry'],gemCost:12},'2× Crystal Reactor and Demon Foundry output')
  ],
  [
   hit('crystal','seismic','Seismic Tap',['shockwave','secondwind'],1_000_000_000_000,['foundry',54],
    {tap:15000,tapRateBp:60},'+15,000 coins and 0.6% of base machine output per tap'),
-  run('orbs','feedback','Feedback Loop','secondwind',1_350_000_000_000,['reactor',60],
+  run('orbs','feedback','Feedback Loop',['secondwind','seismic'],1_350_000_000_000,['reactor',60],
    {rate:180},'+180% machine income'),
-  make('silver','royaldies','Royal Dies','tempered',1_800_000_000_000,['foundry',64],
+  make('silver','royaldies','Royal Dies',['tempered','seismic'],1_800_000_000_000,['foundry',64],
    {doubles:['foundry','scratch','spider']},'2× Demon Foundry, Scratch and Spider Grab output')
  ],
  [
   hit('spark','goldenstrike','Golden Strike','seismic',2_400_000_000_000,['cursor',72],
    {tap:25000,tapRateBp:75,gemCost:15},'+25,000 coins and 0.75% of base machine output per tap'),
-  run('crystal','mintengine','Mint Engine',['feedback','royaldies'],3_150_000_000_000,['reactor',75],
+  run('crystal','mintengine','Mint Engine',['feedback','goldenstrike'],3_150_000_000_000,['reactor',75],
    {rate:200,gemCost:20},'+200% machine income'),
-  make('crown','grandforge','Grand Forge',['royaldies','feedback'],4_000_000_000_000,['foundry',75],
+  make('crown','grandforge','Grand Forge',['royaldies','goldenstrike'],4_000_000_000_000,['foundry',75],
    {doubles:['foundry'],rate:100},'2× Demon Foundry output and +100% machine income')
  ]
 ];
 
-// Map positions are independent of purchase order. The outer paths trace the
-// cube, then the branches wind inward and spread around the central upgrades.
-const mapPositions=[
- [[48,0]],
- [[24,.86],[55,1.4],[80,.75]],
- [[18,1.98],[45,2.57],[84,1.85]],
- [[18,3.14],[62,3.64],[84,3.02]],
- [[22,4.32],[49,4.96],[80,4.39]],
- [[28,5.68],[52,6.33],[75,5.65]],
- [[17,6.7],[41,7.34],[83,6.78]],
- [[29,7.96],[17,8.96],[77,8.04]],
- [[54,8.60],[54,9.59],[84,9.12]],
- [[26,10.23],[50,10.99],[80,10.28]],
- [[17,11.34],[42,12.04],[76,11.73]],
- [[18,12.77],[48,13.27],[84,12.82]],
- [[19,13.85],[49,14.72],[77,13.8]],
- [[19,15.08],[57,15.97],[82,15.15]],
- [[28,16.76],[57,17.38],[82,16.4]],
- [[17,18.17],[48,18.77],[82,18.44]]
-];
-
-export const mineSkills=layers.flatMap((layer,i)=>layer.map((skill,j)=>{
- const [x,row]=mapPositions[i][j];
- return {...skill,x,row,purchaseXp:Math.min(120,10+Math.floor(6*Math.log10(skill.price)))};
-}));
+// The opening traces the upper edge and eye sockets of Cube 4. Deeper rooms
+// turn back toward the middle at shared upgrades. Colors describe the reward.
+const positions={
+ pick:[18,0,10,0.02], grip:[51,0.1,26,0.13], clockwork:[16,1.31,10,1.4], dies:[82,0.47,43,0.04],
+ spring:[50,1.45,28,1.47], redial:[16,2.66,11,2.82], silkfeed:[82,1.58,59,0.14], hammer:[82,2.97,74,0.18],
+ relay:[47,2.93,44,1.67], network:[51,4.39,61,1.56], quickstrike:[82,4.76,90,0.03], shifts:[16,4.05,28,2.96],
+ receipts:[18,5.44,45,3.03], diamond:[82,5.79,89,1.55], swarm:[50,5.92,62,2.96], cooling:[18,6.82,11,4.38],
+ titan:[82,7.15,92,2.93], overdrive:[50,7.28,77,3.27], resonance:[19,8.2,28,4.48], prismtap:[82,8.55,91,4.4],
+ cycle:[49,8.73,63,4.41], prismdies:[16,9.62,45,4.44], pulsedriver:[82,9.97,92,5.85], nightshift:[50,10.07,45,5.92],
+ fusion:[16,11.04,27,5.91], echo:[82,11.35,76,5.91], refraction:[48,11.55,60,5.76], embercrew:[19,12.44,11,6.35],
+ precision:[54,12.93,62,7.25], moonprint:[18,13.83,29,7.25], parallel:[48,14.45,44,7.29], counterweight:[82,13.83,77,7.31],
+ archive:[17,15.23,12,8.04], mirrorpress:[49,15.95,36,8.69], kinetic:[83,15.23,92,7.23], vaultseal:[17,16.64,14,9.55],
+ catalyst:[49,17.37,52,8.73], shockwave:[83,16.66,90,8.68], secondwind:[17,18.05,29,10.03], tempered:[82,18.1,71,9.41],
+ seismic:[48,18.83,49,10.19], feedback:[17,19.52,24,11.58], royaldies:[82,19.56,87,10.54], goldenstrike:[49,20.33,58,11.59],
+ mintengine:[20,21.08,39,12.65], grandforge:[79,21.11,77,12.28],
+};
+export const mineSkills=layers.flat().map(skill=>{
+ const [x,row,wideX,wideRow]=positions[skill.id];
+ return {...skill,x,row,wideX,wideRow,purchaseXp:Math.min(120,10+Math.floor(6*Math.log10(skill.price)))};
+});

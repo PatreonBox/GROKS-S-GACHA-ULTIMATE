@@ -1,3 +1,4 @@
+import {prepareArmyStrength} from './army-strength.mjs';
 import {createHash} from 'node:crypto';
 import {mkdirSync,readdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createCardPool,difficulties,cardCategories} from '../web/pack-engine.js';
@@ -12,6 +13,7 @@ export async function prepareDiscoveryIndex(root){
  writeFileSync(new URL('web/data/start.json',root),JSON.stringify(seed));
  const pool=createCardPool(path=>path==='/data/demons.json'?demons:read(path));
  const lists=await Promise.all(cardCategories.map(pool));
+ prepareArmyStrength(root,lists);
  const ids=lists.map(rows=>new Set(rows.map(([id])=>id)));
  const totals=Object.fromEntries(difficulties.map((difficulty,tier)=>[difficulty,ids[tier].size]));
  const illustrated=new Set(artwork.flatMap(file=>{

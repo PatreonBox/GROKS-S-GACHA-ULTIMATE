@@ -30,17 +30,19 @@ export function cardStatIcon(kind){
 export function cardStat(kind,value,{maxHp,live=false}={}){
  const hp=kind==='hp',unit=hp?' HP':' ATK',tag=live?'small':'span';
  const vital=maxHp!==undefined;
- const label=vital?stat(value)+' / '+stat(maxHp):stat(value);
- return '<'+tag+' class="game-card-stat'+(hp?'':' fighter-atk')+'"'+
-  (vital?'':' title="'+rankFormat.format(value)+unit+'"')+'>'+cardStatIcon(kind)+
-  '<span class="game-card-stat-value'+(!vital&&label.length>5?' long-stat':'')+'"><span'+(vital?' data-vital':'')+'>'+label+'</span>'+
+ const title=vital?'Maximum HP '+rankFormat.format(maxHp):rankFormat.format(value)+unit;
+ return '<'+tag+' class="game-card-stat'+(hp?'':' fighter-atk')+'" title="'+title+'">'+cardStatIcon(kind)+
+  '<span class="game-card-stat-value"><span'+(vital?' data-vital':'')+'>'+stat(value)+'</span>'+
   '<span class="game-card-stat-unit">'+unit+'</span></span></'+tag+'>';
 }
 
 export function cardStats({hp,maxHp,attack}){
- if(hp!==undefined)return '<span class="fighter-numbers">'+
-  cardStat('hp',hp,{maxHp,live:true})+cardStat('attack',attack,{live:true})+'</span>';
- return '<span class="game-card-stats">'+cardStat('hp',maxHp)+cardStat('attack',attack)+'</span>';
+ const live=hp!==undefined;
+ // Size both halves together so the unit never shrinks compared with its value.
+ const length=Math.max(stat(maxHp).length,stat(attack).length);
+ const scale=Math.min(9.4,46/(3.12+length*.59)).toFixed(2);
+ return '<span class="game-card-stats'+(live?' fighter-numbers':'')+'" style="--stat-size:'+scale+'cqw">'+
+  cardStat('hp',live?hp:maxHp,{maxHp:live?maxHp:undefined,live})+cardStat('attack',attack,{live})+'</span>';
 }
 
 export function frameRank(difficulty,rank,stars,platformer){
@@ -87,7 +89,7 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
   (byline?'<small class="game-card-byline" title="'+escape(byline)+'">'+escape(byline)+'</small>':'')+
   odds+'<span class="collectible-footer"><span class="game-card-meta">'+rarityBadge(rarity)+
   '<small class="game-card-level">'+gdText('Lv '+level)+'</small></span>'+
-  (hp===undefined?'':'<span class="hp" aria-hidden="true"><i></i></span>')+cardStats({hp,maxHp,attack})+'</span></span>'+cardFrontInk(levelId,name);
+  (hp===undefined?'':'<span class="hp" aria-hidden="true"><i></i></span>')+cardStats({hp,maxHp,attack})+'</span></span>'+cardFrontInk(levelId);
 }
 
 export function readyCardArtwork(image){

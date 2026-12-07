@@ -1155,8 +1155,8 @@ test('mine milestones double at 20 and the extra branches have prerequisites',()
  assert.equal(mineSkills.filter(skill=>skill.gemCost>0).length,6);
  assert.equal(achievementById('mine-skills:5').goal,33);
  assert.equal(achievements.find(item=>item.id==='mine-skills').stages.at(-1).goal,mineSkills.length);
- assert.deepEqual(mineSkillRequirements({machines:{mint:8}},'receipts'),['Unlock Mint Network','Own 12 Shopkeepers']);
- assert.deepEqual(mineSkillRequirements({machines:{mint:12},skills:{network:true}},'receipts'),[]);
+ assert.deepEqual(mineSkillRequirements({machines:{mint:8}},'receipts'),['Unlock Extra Shift and Mint Network','Own 12 Shopkeepers']);
+ assert.deepEqual(mineSkillRequirements({machines:{mint:12},skills:{network:true,shifts:true}},'receipts'),[]);
 });
 
 test('Mine crew and tap skills scale active mining and retain fractional credit at high production',()=>{
@@ -2462,6 +2462,25 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
  assert.equal(first.result.demonKeys,trilogyStageKeys(tier,0));
  assert.ok(first.wallet.demonKeys>=before.demonKeys+first.result.demonKeys);
  assert.equal(repeat.result.demonKeys,0);
+});
+
+test('trilogy difficulty, preview and first-clear key budgets follow the same encounter order',async()=>{
+ const {seriesKeyBudget,seriesKeyPlan,seriesStageGems}=await import('../web/army-trilogy.js');
+ let prior={power:0,coins:0,gems:0,keys:0,finale:0};
+ for(const [i,series] of armySeries.entries()){
+  const {power,order}=series.challenge,prize=seriesFinaleReward(series),keys=seriesKeyBudget(series);
+  const plan=seriesKeyPlan({},series);
+  assert.equal(order,i+1);assert.ok(power>=prior.power);
+  assert.ok(prize.coins>=prior.coins&&prize.gems>=prior.gems&&keys>=prior.keys&&prize.demonKeys>=prior.finale);
+  assert.equal(plan.stages.reduce((a,b)=>a+b)+plan.finale,keys);
+  assert.ok(keys<=15&&seriesStageGems(series,2)>=seriesStageGems(series,0));
+  const older={armySeries:{[series.key]:3}};
+  const remaining=seriesKeyPlan(older,series);
+  assert.ok(remaining.earned+remaining.stages[2]+remaining.finale<=15);
+  assert.deepEqual(seriesKeyPlan({armySeries:{[series.key]:7}},series).stages,[0,0,0]);
+  prior={power,coins:prize.coins,gems:prize.gems,keys,finale:prize.demonKeys};
+ }
+ assert.equal(prior.keys,15);
 });
 
 test('Army trilogy rivals follow the stage and stay unique regardless of the deployed squad',async()=>{

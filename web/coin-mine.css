@@ -194,7 +194,7 @@
 .mine-inspector .mine-costs .gd-gem{width:16px;height:16px;object-fit:contain}
 .mine-machine button:hover:not(:disabled),.mine-inspector button:hover:not(:disabled){filter:brightness(1.12)}
 
-.mine-tree{scroll-margin-top:90px}
+.mine-tree{scroll-margin-top:90px;container:mine-tree / inline-size}
 .mine-tree .mine-section-head p,.mine-tree-stats{
  --gd-text-max:1em;font:normal clamp(12px,1.32vw,17px)/1.35 var(--gd-print-font);color:#ffedc9;
 }
@@ -299,7 +299,7 @@
 @media(max-width:570px){
  .mine-map{--mine-row:126px}
  .mine-node-label{max-width:32cqw;font-size:clamp(9px,3cqw,11px);padding-inline:3px}
- .mine-node[data-select-skill="pick"] .mine-node-label{max-width:47cqw}
+ .mine-node[data-select-skill="pick"] .mine-node-label{max-width:30cqw}
  .mine-goals{grid-template-columns:minmax(0,1fr)}
  .mine-machine-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .mine-foundry .mine-scene{min-height:290px}
@@ -307,6 +307,7 @@
  .mine-cursors i{--cursor-rest:calc(var(--cursor-contact) + 12px + var(--ring)*18px)}
 }
 @media(max-width:365px){
+ .mine-node-label{max-width:28cqw}
  .mine-machine-grid{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){
@@ -364,3 +365,9 @@ dialog.coin-code .primary{min-height:42px}
 .mine-scene[data-mine3d] .mine-token{opacity:0}
 .mine-scene .mine-hit{position:relative;z-index:1}
 .mine-readout strong{font-variant-numeric:tabular-nums}
+
+@container mine-tree (min-width:1000px){
+ .mine-map{height:calc(var(--mine-top) + var(--mine-row)*var(--mine-wide-last) + var(--mine-bottom))}
+ .mine-node{left:var(--wide-x);top:calc(var(--mine-top) + var(--mine-row)*var(--wide-row))}
+ .mine-node-label{max-width:min(14cqw,130px)}
+}

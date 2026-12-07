@@ -347,7 +347,7 @@ export function createArmyWorld(container,coverSource){
    print.element.style.zIndex=String(Math.round(10000-depth*10000));
    print.element.style.opacity=String(pose.alpha);
    if(print.hp!==unit.hp){
-    print.hp=unit.hp;print.vital.textContent=stat(unit.hp)+' / '+stat(unit.maxHp);
+    print.hp=unit.hp;print.vital.textContent=stat(unit.hp);
     print.element.style.setProperty('--hp',100*unit.hp/unit.maxHp+'%');
    }
    if(unit.hp)targets.set(unit,{quad,depth,x:(quad[0].x+quad[1].x)/2,y:Math.min(quad[0].y,quad[1].y)});

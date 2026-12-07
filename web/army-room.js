@@ -1,7 +1,7 @@
 import {gameRead} from './game-client.js';
 import {gdText,setGdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
-import {armyChapters,armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,trilogyStageKeys,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
+import {armyChapters,armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,seriesStageGems,seriesKeyPlan,seriesKeyBudget,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
 import {armySeriesPickerMarkup,createArmySeriesPicker} from './army-series-picker.js';
 import {stat} from './card-economy.js';
 import {difficulties,readCollection,pool} from './pack-engine.js';
@@ -24,7 +24,7 @@ const rosterPageSize=24;
 const benchmarkLabel='Unranked · Top Extreme encounter strength';
 const resultText={won:'Victory',lost:'Army defeated',draw:'Draw',retreated:'Army withdrew'};
 const currencies={coins:'coin',gems:'gem'};
-const money=(kind,n,{printed=false}={})=>{
+const money=(kind,n,{printed=true}={})=>{
  const label=kind==='demonKeys'?(n===1?'key':'keys'):n===1?currencies[kind]:kind;
  const image=kind==='demonKeys'?ico('demonKey'):'<img src="/assets/packs/'+currencies[kind]+'.png" alt="">';
  const amount=stat(n)+' '+label;
@@ -38,7 +38,7 @@ const panDirections={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
 
 export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet,rewards,onBattleChange}){
  let open=false,world=null,frame=0,readId=0,poolId=0;
- let inventory=[],deployment=[],sample=[],arena='foundry',tier=1,chapter=0,query='',ready=false,loaded=false,poolError=false,collectionError=false;
+ let inventory=[],deployment=[],sample=[],arena=armySeries[0].map,tier=1,chapter=0,query='',ready=false,loaded=false,poolError=false,collectionError=false;
  let trilogy=armySeries[0],lastTrilogy=trilogy,seriesPicker,skirmishTier=1,rosterPage=0;
  let equipment,retreatPrompt,equipmentOpener;
  let battle=null,phase='setup',countdown=0,accumulator=0,clock=0,renderAt=-1,previous=0,drag=null;
@@ -235,15 +235,15 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(chips.dataset.stamp===stamp)return;chips.dataset.stamp=stamp;
   const stages=trilogy?.stages||armyChapters,clears=stages.filter((_,i)=>progress(wallet,i)).length,info=el('series-info');
   el('mode-title').innerHTML=gdText(trilogy?'Army Trilogies':'Army Skirmish');
-  el('tier').textContent=trilogy?armySeries.length+' trios · '+clears+'/3 cleared':difficulties[tier]+' · '+clears+'/3 cleared';
+  setGdText(el('tier'),(trilogy?difficulties[trilogy.challenge.tier]+' · '+trilogy.challenge.order+' / '+armySeries.length:difficulties[tier])+' · '+clears+'/3 cleared');
   el('series-controls').hidden=!trilogy;
   for(const key of ['series','skirmish','browse-series'])root.querySelector('[data-army-act="'+key+'"]').disabled=!editable;
   root.querySelector('[data-army-act="series"]').setAttribute('aria-pressed',String(!!trilogy));
   root.querySelector('[data-army-act="skirmish"]').setAttribute('aria-pressed',String(!trilogy));
-  const bonus=trilogy&&seriesFinaleReward(trilogy);
+  const bonus=trilogy&&seriesFinaleReward(trilogy),keyPlan=trilogy&&seriesKeyPlan(wallet,trilogy);
   info.hidden=!trilogy;
-  info.innerHTML=trilogy?'<div><b>'+enc(trilogy.name)+'</b><small>'+(trilogy.group==='series'?'GD level series':'GD community trio')+'</small></div><div class="army-series-prize">'+
-   (clears===3?'<b>'+ico('check')+' Trilogy cleared</b>':'<small>First trilogy clear</small>'+money('coins',bonus.coins)+money('gems',bonus.gems)+money('demonKeys',bonus.demonKeys))+'</div>':'';
+  info.innerHTML=trilogy?'<div><b>'+gdText(trilogy.name)+'</b><small>'+gdText((trilogy.group==='series'?'GD level series':'GD community trio')+' · '+seriesKeyBudget(trilogy)+' keys across 3 clears')+'</small></div><div class="army-series-prize">'+
+   (clears===3?'<b>'+ico('check')+gdText('Trilogy cleared')+'</b>':'<small>'+gdText('Finale bonus')+'</small>'+money('coins',bonus.coins)+money('gems',bonus.gems)+money('demonKeys',keyPlan.finale))+'</div>':'';
   if(chips.dataset.lineup!==lineup){
    chips.dataset.lineup=lineup;
    chips.innerHTML=stages.map((stage,i)=>'<button type="button" data-army-chapter="'+i+'"><span class="army-chapter-icon"></span>'+
@@ -252,7 +252,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   stages.forEach((stage,i)=>{
    const button=chips.children[i],clear=progress(wallet,i),locked=!unlocked(wallet,i);
    const note=trilogy?(stage.note||stage.row[6])+' · '+stage.count+' rivals':stage.count+' rivals';
-   const firstKeys=trilogy&&!clear?trilogyStageKeys(stage.tier,i):0;
+   const firstKeys=trilogy&&!clear?keyPlan.stages[i]:0;
    button.disabled=locked||!editable;
    button.setAttribute('aria-pressed',String(i===chapter));
    button.title=locked?'Clear '+stages[i-1].name+' to unlock':stage.tactic?.description||stage.name;
@@ -264,9 +264,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  function lootPreview(){
   const box=el('spoils');
   const first=!progress(getWallet(),chapter),prize=first&&chapter===2&&trilogy?seriesFinaleReward(trilogy):{coins:0,gems:0,demonKeys:0};
-  const keys=first&&trilogy?trilogyStageKeys(tier,chapter)+prize.demonKeys:0;
+  const keyPlan=trilogy&&seriesKeyPlan(getWallet(),trilogy);
+  const keys=first&&trilogy?keyPlan.stages[chapter]+(chapter===2?keyPlan.finale:0):0;
   box.innerHTML=phase==='setup'&&battle?'<small>On clear</small>'+money('coins',armyLoot(battle).total+prize.coins)+
-   (first?'<span class="army-first-clear" title="First clear bonus">'+money('gems',chapterGems(tier,chapter)+prize.gems)+(keys?money('demonKeys',keys):'')+'</span>':''):'';
+   (first?'<span class="army-first-clear" title="First clear bonus">'+money('gems',(trilogy?seriesStageGems(trilogy,chapter):chapterGems(tier,chapter))+prize.gems)+(keys?money('demonKeys',keys):'')+'</span>':''):'';
   box.hidden=!box.innerHTML;
  }
  function mapControls(){

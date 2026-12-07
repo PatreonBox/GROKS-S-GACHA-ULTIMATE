@@ -171,3 +171,28 @@ dialog.rare-reveal[open]{
 }
 
 .rare-controls [hidden]{display:none}
+
+.card-flip-light{
+ position:absolute;inset:-3%;z-index:8;isolation:isolate;pointer-events:none;overflow:hidden;border-radius:5%;
+ background:radial-gradient(ellipse at center,transparent 22%,#090b2266 68%,#090b22bb 98%);
+ box-shadow:0 0 1.3em color-mix(in srgb,var(--flip-ink) 52%,transparent);
+}
+.card-flip-light::before,.card-flip-light::after{content:"";position:absolute;pointer-events:none}
+.card-flip-light::before{
+ inset:-35%;background:linear-gradient(112deg,transparent 38%,color-mix(in srgb,var(--flip-ink) 55%,transparent) 47%,white 50%,transparent 57%);
+ animation:foil-pass var(--flip-time) ease-in-out both;
+}
+.card-flip-light::after{
+ inset:0;background:radial-gradient(ellipse at center,#fff 0%,var(--flip-ink) 9%,transparent 46%);
+ animation:foil-focus var(--flip-time) ease-in both;
+}
+.card-flip-light>i{position:absolute;inset:0;transform:rotate(var(--ray));}
+.card-flip-light>i::before{
+ content:"";position:absolute;top:var(--radius);left:49%;width:2.6%;aspect-ratio:1;
+ background:var(--flip-ink);box-shadow:0 0 4px white;
+ animation:foil-mote var(--flip-time) ease-in both;
+}
+.card-flip-light[data-cue="prism"]{background:radial-gradient(ellipse,transparent 17%,#170e34bb 88%)}
+@keyframes foil-pass{from{transform:translateX(-75%)}to{transform:translateX(75%)}}
+@keyframes foil-focus{0%,37%{opacity:0;scale:.45}89%{opacity:.83;scale:1}100%{opacity:.15;scale:1.16}}
+@keyframes foil-mote{from{opacity:0;transform:rotate(45deg) scale(.45)}30%{opacity:1}to{top:49%;opacity:.85;transform:rotate(135deg) scale(.6)}}

@@ -24,3 +24,24 @@ export async function buildDrillAvatar(cube,mesh,canvases){
  }finally{disposeCubeModel(model);}
  return {mesh,...art};
 }
+
+// Bake the panel geometry once. Every tile shares a texture and a vertex buffer.
+export async function buildDrillPanel(mesh,{panelScale,panelMaxZ,panelTop}){
+ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+ const {scene}=await new GLTFLoader().loadAsync('/training-art/blue-panel.glb');
+ const object=scene.children[0],{geometry,material}=object;
+ const {position,uv}=geometry.attributes,indices=geometry.index;
+ const img=material.map.image,canvas=document.createElement('canvas');
+ canvas.width=img.width;canvas.height=img.height;canvas.getContext('2d').drawImage(img,0,0);
+ for(let i=0;i<indices.count;i+=3){
+  const points=[],coords=[];
+  for(let k=0;k<3;k++){
+   const j=indices.getX(i+k);
+   points.push([position.getX(j)*panelScale,-position.getZ(j)*panelScale,(position.getY(j)-panelMaxZ)*panelScale+panelTop]);
+   coords.push([uv.getX(j),uv.getY(j)]);
+  }
+  mesh.textureTriangle(points,coords);
+ }
+ img.close?.();material.map.dispose();material.dispose();geometry.dispose();
+ return {mesh,canvas};
+}

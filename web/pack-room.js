@@ -1,3 +1,4 @@
+import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
 import {conditionNames,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
@@ -821,7 +822,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }
   if(skip){
    if(hasProtectedDraw(pull,index))return;
-   const best=unopenedChestCards(pull,index).find(item=>automaticRevealTier(item)&&!opening.seenCards.has(item.drawIndex));
+   const best=unopenedChestCards(pull,index).find(item=>{const tier=automaticRevealTier(item);return tier&&!tier.buildup&&!opening.seenCards.has(item.drawIndex)});
    if(best&&!opening.seenRare.has(best.drawIndex))await openRare(best)?.done;
   }
   if(opening!==chestRun)return;
@@ -861,16 +862,16 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function automaticRevealTier(item){
   const tier=revealTier(item.percent,wallet?.rareRevealMinimum);
-  if(tier||!protectedItem(item))return tier;
+  if(!protectedItem(item)||tier&&!tier.buildup)return tier;
   const rarity=cardRarity(item.row,item.row[10]).id;
   return rareTiers[rarity==='secret'?3:rarity==='divine'?4:5];
  }
  function rarestHighlight(pull){
-  return pullCards(pull).find(automaticRevealTier);
+  return pullCards(pull).find(item=>{const tier=automaticRevealTier(item);return tier&&!tier.buildup});
  }
  function openRare(item,{source,skipAll}={}){
   const tier=automaticRevealTier(item);
-  if(!tier)return null;
+  if(!tier||tier.buildup)return null;
   activeRare?.scene.close();sound.stop({finishEffects:true});
   const scene=playRareReveal({
    tier,protectedReveal:protectedItem(item),mystery:isMystery(item),levelId:item.row[0],difficulty:item.row[6],rank:item.row[10]||0,finish:item.finish,source,onReveal:()=>discover([item]),
@@ -1051,12 +1052,17 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    animation.finished.then(()=>animations.delete(animation),()=>animations.delete(animation));
    return animation;
   }
-  function flip(i){
+  async function flip(i){
    const slot=slots[i],item=items[i];
    if(!current()||waiting||!slot?.hasAttribute('data-landed')||slot.hasAttribute('data-flipped'))return;
-   const cinematic=automaticRevealTier(item);
+   const tier=automaticRevealTier(item),cinematic=tier&&!tier.buildup;
    waiting=true;
    const back=slot.querySelector('.pack-card-back');back.disabled=true;back.setAttribute('aria-hidden','true');
+   const charge=track(chargeCardBack(slot,tier,reduced()));
+   if(charge){
+    try{await charge.finished}catch{return}
+    if(!current())return;
+   }
    const face=slot.querySelector('.pack-card-front template');face.replaceWith(face.content);
    slot.dataset.flipped='';sound.play('inspect');
    const rotation=track(flipPackCard(slot,reduced()));

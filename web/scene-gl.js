@@ -268,7 +268,7 @@ function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
   }
   flush();
  }
- function render(matrix,meshes,clear=[0,0,0,0],floor,actor){
+ function render(matrix,meshes,clear=[0,0,0,0],floor,actor,tiles){
   if(disposed||gl.isContextLost())return false;
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.clearColor(...clear);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -276,6 +276,17 @@ function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
   gl.bindTexture(gl.TEXTURE_2D,white);
   gl.uniform1i(hasPhoto,0);
   for(const mesh of meshes)geometryStream(mesh,'opaque');
+  if(tiles?.texture){
+   gl.uniform1i(hasPhoto,1);gl.bindTexture(gl.TEXTURE_2D,tiles.texture);
+   const translated=tiles.matrix;translated.set(matrix);
+   for(const y of tiles.offsets){
+    for(let i=0;i<4;i++)translated[i+12]=matrix[i+12]+matrix[i+4]*y;
+    gl.uniformMatrix4fv(perspective,false,translated);
+    geometryStream(tiles.mesh,'face');
+   }
+   gl.uniformMatrix4fv(perspective,false,matrix);
+   gl.uniform1i(hasPhoto,0);gl.bindTexture(gl.TEXTURE_2D,white);
+  }
   if(actor){
    gl.uniformMatrix4fv(perspective,false,actor.matrix);
    geometryStream(actor.mesh,'opaque');

@@ -5,14 +5,15 @@ import {seededRandom} from './game-replay.js';
 import {payout} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
 import {bandFor,gemTenths,gemBalance} from './card-economy.js';
+import {armyStrength} from './army-series-strength.js';
 import {seriesData} from './army-series-data.js';
 import {changeCoins,coinReward} from './coin-economy.js';
 import {rewardDemonKeys} from './demon-keys.js';
 
 export const armySignatureVersion=2;
-export const armyRewardVersion=1;
+export const armyRewardVersion=2;
 export {armyEncounterVersion};
-const armyCoins=(coins,version)=>version>=armyRewardVersion?coinReward(coins):coins;
+const armyCoins=(coins,version)=>version>=1?coinReward(coins):coins;
 export const armyChapters=[
  {name:'Vanguard',count:4,hp:.76,power:.64,coins:.72,bonus:1,gems:1},
  {name:'Siege Line',count:7,hp:.92,power:.86,coins:.92,bonus:2,gems:2},
@@ -54,16 +55,56 @@ export const armySeries=seriesData.map(([key,name,group,map,backdrop,rows],index
  });
  return {key,name,group,map,backdrop,stages,tier:Math.max(...stages.map(s=>s.tier))};
 });
+armySeries.sort((a,b)=>armyStrength[a.key]-armyStrength[b.key]||a.name.localeCompare(b.name));
+const easiestPower=armyStrength[armySeries[0].key],hardestPower=armyStrength[armySeries.at(-1).key];
+for(const [i,series] of armySeries.entries()){
+ const power=armyStrength[series.key];
+ const fraction=Math.max(0,Math.min(1,Math.log(power/easiestPower)/Math.log(hardestPower/easiestPower)));
+ const tier=Math.min(10,Math.max(1,Math.round(Math.log2(power/830))));
+ series.challenge={order:i+1,power,tier,fraction};
+}
 const seriesByKey=new Map(armySeries.map(series=>[series.key,series]));
 export const findArmySeries=key=>seriesByKey.get(key);
 export const seriesCleared=(wallet,key,chapter)=>Boolean((wallet?.armySeries?.[key]||0)&(1<<chapter));
 export const seriesUnlocked=(wallet,key,chapter)=>Boolean(findArmySeries(key)?.stages[chapter])&&
  (chapter===0||seriesCleared(wallet,key,chapter-1));
+// The entire three-chapter first-clear key budget includes the finale bonus.
+export const seriesKeyBudget=series=>4+Math.round(11*series.challenge.fraction);
+export function seriesStageKeys(series,chapter,version=armyRewardVersion){
+ if(version<2)return trilogyStageKeys(series.stages[chapter].tier,chapter);
+ const budget=seriesKeyBudget(series),steps=[[9],[7,14],[6,11]][chapter];
+ return 1+steps.filter(minimum=>budget>=minimum).length;
+}
+export function seriesStageGems(series,chapter,version=armyRewardVersion){
+ if(version<2)return chapterGems(series.stages[chapter].tier,chapter);
+ return [1,2,3][chapter]+Math.round(series.challenge.fraction*[3,4,6][chapter]);
+}
 export function seriesFinaleReward(series,tacticsVersion=armyTacticsVersion,rewardVersion=armyRewardVersion){
+ if(rewardVersion>=2){
+  const {power,fraction}=series.challenge,keys=seriesKeyBudget(series);
+  const stageKeys=series.stages.reduce((sum,_,i)=>sum+seriesStageKeys(series,i,rewardVersion),0);
+  const coins=armyCoins(Math.round(46*(power/1700)**.95*(tacticsVersion<armyTacticsVersion?3/2.1:1)),rewardVersion);
+  return {coins,gems:3+Math.round(29*fraction),demonKeys:keys-stageKeys};
+ }
  const tier=series.tier,foe=series.stages[2].row;
  const factor=tacticsVersion>=armyTacticsVersion?2.1:3;
  const coins=armyCoins(Math.round(payout(tier,{rank:foe[10],rewardGrade:.70},()=>.5)*factor),rewardVersion);
  return {coins,gems:2+Math.floor(tier*1.4),demonKeys:2+Math.floor(tier/3)};
+}
+
+// Older saves record cleared chapters as bits. Credit the keys those chapters
+// already paid when a player finishes an in-progress trilogy under the new rules.
+export function seriesKeyPlan(wallet,series,version=armyRewardVersion){
+ const earned=wallet?.armySeriesKeys?.[series.key]??series.stages.reduce((sum,stage,i)=>
+  sum+(seriesCleared(wallet,series.key,i)?trilogyStageKeys(stage.tier,i):0),0);
+ let remaining=version>=2?Math.max(0,seriesKeyBudget(series)-earned):Infinity;
+ const stages=series.stages.map((_,i)=>{
+  if(seriesCleared(wallet,series.key,i))return 0;
+  const amount=Math.min(remaining,seriesStageKeys(series,i,version));
+  remaining-=amount;return amount;
+ });
+ const finale=seriesCleared(wallet,series.key,2)?0:Math.min(remaining,seriesFinaleReward(series,armyTacticsVersion,version).demonKeys);
+ return {earned,stages,finale};
 }
 
 export function configureTrilogy(battle,chapter,seriesKey,rewardVersion=armyRewardVersion){
@@ -111,10 +152,12 @@ export function grantArmyLoot(wallet,battle){
  const first=status==='won'&&!(seriesKey?seriesCleared(wallet,seriesKey,chapter):chapterCleared(wallet,tier,chapter));
  const seriesComplete=Boolean(first&&series&&chapter===2);
  const prize=seriesComplete?seriesFinaleReward(series,battle.tacticsVersion,battle.rewardVersion):{coins:0,gems:0,demonKeys:0};
- const coins=changeCoins(wallet,earned+prize.coins),gems=first?chapterGems(tier,chapter)+prize.gems:0;
- const demonKeys=first&&series?rewardDemonKeys(wallet,trilogyStageKeys(tier,chapter)+prize.demonKeys):0;
+ const coins=changeCoins(wallet,earned+prize.coins),gems=first?(series?seriesStageGems(series,chapter,battle.rewardVersion):chapterGems(tier,chapter))+prize.gems:0;
+ const keyPlan=first&&series?seriesKeyPlan(wallet,series,battle.rewardVersion):null;
+ const demonKeys=keyPlan?rewardDemonKeys(wallet,keyPlan.stages[chapter]+(seriesComplete?keyPlan.finale:0)):0;
  wallet.gems=gemBalance(gemTenths(wallet.gems)+gemTenths(gems));
  if(first&&series){
+  wallet.armySeriesKeys??={};wallet.armySeriesKeys[seriesKey]=keyPlan.earned+demonKeys;
   wallet.armySeries??={};
   wallet.armySeries[seriesKey]=(wallet.armySeries[seriesKey]||0)|(1<<chapter);
  }else if(first){

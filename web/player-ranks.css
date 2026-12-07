@@ -176,7 +176,7 @@ body #playersPage .rank-back{
  background:url('/assets/battle/army/blue-grid.webp') center / cover no-repeat;
 }
 .profile-card-viewport>.pack-ambience{--foil:var(--showcase-accent);opacity:.6}
-.profile-card-viewport.dragging .profile-card-figure{transition:none}
+.profile-card-viewport.dragging .profile-card-figure,.profile-card-figure[data-turntable]{transition:none}
 .profile-card-viewport .turn-handle:focus-visible{outline-color:var(--showcase-accent)}
 .profile-card-figure{
  --stock-depth:clamp(4px,.72vmin,6px);--stock-corner:10px;

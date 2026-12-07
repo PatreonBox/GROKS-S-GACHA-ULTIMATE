@@ -199,26 +199,6 @@
 }
 #packReveal .pack-card[data-extracting]{z-index:1;pointer-events:none}
 #packReveal .pack-card:not([data-landed]) .pack-card-back{box-shadow:none}
-:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .collectible-card .game-card-stats{
- font-size:clamp(12px,10.4cqw,26px);font-weight:750;line-height:1.06;
-}
-:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .collectible-card .game-card-stats>.game-card-stat{
- display:grid;grid-template:'icon unit' auto 'value value' auto / auto minmax(0,1fr);
- align-content:center;align-items:center;justify-content:stretch;gap:.12em .22em;padding:.16em .26em;
-}
-:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .game-card-stats .game-card-stat-icon{
- grid-area:icon;width:.98em;height:.98em;
-}
-:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .collectible-card .game-card-stats .game-card-stat-value{
- display:contents;font-size:inherit;
-}
-:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .collectible-card .game-card-stats .game-card-stat-unit{
- grid-area:unit;position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;font:inherit;
-}
-:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .game-card-stats .game-card-stat-value>span:first-child{
- grid-area:value;font:inherit;color:#f5f9ff;
-}
-:is(.pack-card-front,.chest-card-front,.rare-deck,.result-card-grid) .game-card-stats .long-stat>span:first-child{font-size:.84em}
 #packReveal .pack-card-front .game-card-odds{font-size:clamp(9px,6.6cqw,18px)}
 #packReveal .pack-card-front .game-card-art{flex:1 1 auto}
 #packReveal .pack-card-front .game-card-name{font-size:clamp(10px,10.3cqw,28px)}

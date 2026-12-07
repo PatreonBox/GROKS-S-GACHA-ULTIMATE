@@ -146,7 +146,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   try{
    await pending;
    if(!key)savedRevealMinimum=value;
-   if(request===settingsRequest)settingsStatus.textContent=key?'Visibility saved.':'Cutscene preference saved.';
+   if(request===settingsRequest)settingsStatus.textContent=key?'Visibility saved.':'Reveal preference saved.';
   }catch(error){
    if(request===settingsRequest){
     if(key)input.checked=!value;

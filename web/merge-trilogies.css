@@ -122,3 +122,22 @@
  .trilogy-picker-head,.trilogy-picker-tools,.trilogy-picker-confirm{padding-block:3px}
  .trilogy-picker-head h2{font-size:19px}.trilogy-picker-head h2 .trilogy-emblem{width:41px}
 }
+
+#armyRoom .army-series-heading [data-army-tier],#armyRoom .army-series-info small,
+#armyRoom .army-chapters small,#armyRoom .army-money,#armyRoom [data-army-spoils]>small,
+.army-series-picker :is([data-trilogy-count],.trilogy-option small,.trilogy-level-meta,.trilogy-level-state,.army-money,.trilogy-preview-hero>span,.trilogy-preview-hero>p,[data-trilogy-prize]>small){
+ font:normal clamp(14px,1.28vw,19px)/1.28 var(--gd-print-font);
+}
+#armyRoom .army-series-info>div>b,.trilogy-option b,.trilogy-level-title h4{font-size:clamp(17px,1.55vw,23px)}
+#armyRoom .army-series-heading>div:first-child,#armyRoom .army-series-info>div,.trilogy-option>span{min-width:0}
+#armyRoom .army-series-info,#armyRoom .army-series-prize,[data-trilogy-prize]>div{flex-wrap:wrap;gap:6px 12px}
+#armyRoom .army-series-info small,[data-trilogy-prize]>small{white-space:normal}
+.army-money .gd-text-art{max-width:none}
+.army-series-picker .trilogy-level-ability,.army-series-picker .trilogy-level-counter{font-size:clamp(14px,1.2vw,18px);line-height:1.4}
+.army-series-picker .trilogy-option small{white-space:normal}
+@media(max-width:620px){
+ #armyRoom .army-chapters{grid-template-columns:1fr}
+ #armyRoom .army-chapters button{display:flex;min-height:56px;align-items:center}
+ #armyRoom .army-chapters button .army-card-art{width:64px;flex:none;height:42px}
+ .army-series-picker [data-trilogy-prize]{min-width:0}
+}

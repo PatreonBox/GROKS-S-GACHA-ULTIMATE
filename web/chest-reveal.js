@@ -1,3 +1,4 @@
+import {chargeCardBack} from './card-flip-light.js';
 import {ico} from './icons.js';
 import {cardRarities} from './card-rarity.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
@@ -106,6 +107,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  const pageSize=bulk?cardsPerPage:cards.length,pageCount=Math.ceil(cards.length/pageSize);
  const flipped=new Set(initialFlipped),knownLevels=new Set(initialFlipped.map(i=>cards[i].id));
  const tasks=new Set(),flights=[];
+ let activeCharge=null;
  let closed=false,flipping=false,submitting=false,world,frame=0,resize,resolve,rarityStarted,start,pausedAt;
  let nextBeat=0,lastDrawTime=0,interrupted=false;
  let page=0,buttons=[],slots=[];
@@ -141,6 +143,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  }
  function close(){
   if(closed)return;closed=true;
+  activeCharge?.cancel();
   tasks.forEach(clearTimeout);tasks.clear();
   flights.forEach(animation=>animation.cancel());
   canvas.removeEventListener('webglcontextlost',lostContext);
@@ -308,8 +311,22 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  if(openAll)openAll.onclick=()=>{if(!openAll.disabled)submit(onOpenAll)};
  previousPage.onclick=()=>navigate(-1);
  nextPage.onclick=()=>navigate(1);
- flipAll.onclick=()=>{
+ async function charge(slot,tier){
+  activeCharge=chargeCardBack(slot,tier,still);
+  if(activeCharge)try{await activeCharge.finished}catch{return false}finally{activeCharge=null}
+  return !closed;
+ }
+ flipAll.onclick=async()=>{
   if(flipping||submitting||dialog.dataset.phase!=='cards')return;
+  flipping=true;status();
+  // In a bulk opening give the visible hand one buildup, even with many pages.
+  let best,source;
+  for(const slot of slots){
+   const i=Number(slot.querySelector('[data-chest-card]').dataset.chestCard),tier=shouldPlayCutscene?.(i);
+   if(!flipped.has(i)&&tier?.buildup&&(!best||tier.n>best.n)){best=tier;source=slot}
+  }
+  if(!await charge(source,best))return;
+  flipping=false;
   const revealed=[];
   for(const i of cards.keys()){
    if(flipped.has(i))continue;
@@ -351,11 +368,13 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   front.inert=false;front.removeAttribute('aria-hidden');
   if(animateFinish)front.querySelector('.level-card')?.setAttribute('data-foil-revealed','');
  }
- function flipOne(button){
+ async function flipOne(button){
   const i=Number(button.dataset.chestCard);
   if(closed||dialog.dataset.phase!=='cards'||flipping||submitting||flipped.has(i))return;
-  const card=button.closest('.chest-card'),item=cards[i],cinematic=protectedChestRarity(item.rarity?.id)||Boolean(shouldPlayCutscene?.(i));
+  const card=button.closest('.chest-card'),item=cards[i],tier=shouldPlayCutscene?.(i);
+  const cinematic=protectedChestRarity(item.rarity?.id)||Boolean(tier&&!tier.buildup);
   flipping=true;status();playCue('sweep',.64);
+  if(tier?.buildup&&!cinematic&&!await charge(card,tier))return;
   if(cinematic&&!still)card.dataset.charging='';
   else if(!cinematic)card.dataset.flipped='';
   schedule(async()=>{

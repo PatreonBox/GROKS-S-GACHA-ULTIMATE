@@ -38,7 +38,7 @@ function nodeArt(skill){
 }
 function skillNode(skill,unknown){
  const color=unknown?'#7b8296':skill.color;
- return '<button type="button" class="mine-node" data-select-skill="'+skill.id+'" style="--node:'+color+';--node-x:'+skill.x+'%;--node-row:'+skill.row+'"'+
+ return '<button type="button" class="mine-node" data-select-skill="'+skill.id+'" style="--node:'+color+';--node-x:'+skill.x+'%;--node-row:'+skill.row+';--wide-x:'+skill.wideX+'%;--wide-row:'+skill.wideRow+'"'+
   (unknown?' data-state="unknown" aria-label="Hidden upgrade"':'')+'><span class="mine-node-icon">'+(unknown?gdText('???'):nodeArt(skill))+'</span>'+
   (!unknown&&skill.gemCost?'<span class="mine-node-gem" aria-hidden="true">'+gem+'</span>':'')+
   (unknown?'':'<span class="mine-node-lock" aria-hidden="true">'+ico('lock')+'</span><span class="mine-node-label">'+skill.name+'</span>')+'</button>';
@@ -57,11 +57,8 @@ function drawBranches(canvas,nodes,mine,selection,upgrade){
   for(const parentId of skill.parents){
    if(!positions.has(parentId))continue;
    const powered=skillOwned(mine,parentId),reached=skillOwned(mine,skill.id);
-   const [x,y]=positions.get(parentId),midY=(y+endY)/2;
-   const corner=Math.min(18,Math.abs(endX-x)/2,Math.abs(endY-y)/2);
+   const [x,y]=positions.get(parentId);
    graph.beginPath();graph.moveTo(x,y);
-   graph.arcTo(x,midY,endX,midY,corner);
-   graph.arcTo(endX,midY,endX,endY,corner);
    graph.lineTo(endX,endY);
    graph.lineWidth=reached?9:6;graph.strokeStyle=reached?skill.color+'54':'#1a1c2b';graph.stroke();
    graph.lineWidth=reached||selection===skill.id?2.5:1.5;
@@ -201,6 +198,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    view.nodeLayer.innerHTML=visible.map(skill=>skillNode(skill,!revealed.has(skill.id))).join('');
    view.nodes=visible.map((skill,i)=>({skill,button:view.nodeLayer.children[i],unknown:!revealed.has(skill.id)}));
    view.map.style.setProperty('--mine-last-row',Math.max(...visible.map(skill=>skill.row)));
+   view.map.style.setProperty('--mine-wide-last',Math.max(...visible.map(skill=>skill.wideRow)));
    if(focused)view.nodes.find(({skill})=>skill.id===focused)?.button.focus({preventScroll:true});
   }
   const chosen=view.nodes.find(({skill})=>skill.id===selected)||view.nodes[0];

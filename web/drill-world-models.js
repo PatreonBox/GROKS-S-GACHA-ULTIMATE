@@ -16,13 +16,9 @@ const HURT='#fa6b8c';
 const lit={light:1};
 const bar=(g,x,y,z,width,depth,height,color)=>g.box(x,y,z,width,depth,height,color,lit);
 
-export function paintDrillDeck(g,kind){
- const a=tones[kind];
- g.box(0,-1020,-14,490,2390,21,a.floor);
- for(const side of [-1,1]){
-  g.box(side*248,-1020,2,13,2390,8,'#353249');
-  g.box(side*248,-1020,6.4,3,2390,1,a.rail,{light:.65});
- }
+export function paintDrillDeck(g){
+ // The blue underlay also covers the first frame while the real panels load.
+ g.box(0,-1020,-127,486,2490,16,'#153d69');
 }
 function stripe(g,x,y,z,w,d,color){
  g.surface([[x-w/2,y-d/2,z],[x+w/2,y-d/2,z],[x+w/2,y+d/2,z],[x-w/2,y+d/2,z]],color,lit);
@@ -32,13 +28,10 @@ function runway(g,run,a,depthScale,software){
  for(let i=-1;i<18;i++){
   const y=lead-i*130,near=y>-1280;
   if(y>163||y<-drillDepth)continue;
-  stripe(g,0,y,-.5,468,near?2.2:3.5,'#52678b');
+
   for(const direction of [-1,1]){
    const x=direction*248;
-   if(near&&(!software||i<5||i%2===0)){
-    g.box(x,y,10,20,23,29,'#343855');
-    if(!software||i%2===0)g.box(direction*(312+26*(i%4)),y-40,8,45,32,40+(i%3)*12,'#302743',{light:.7});
-   }
+   if(near&&!software&&i%2===0)g.box(x,y,3,8,19,7,'#5288aa');
    stripe(g,x,y-54,8.5,4,91,a.rail);
    stripe(g,direction*213,y-56,1,3,41,a.rail);
   }

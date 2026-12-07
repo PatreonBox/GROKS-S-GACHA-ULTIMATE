@@ -1,3 +1,4 @@
+import {startCardTurntable} from './card-turntable.js';
 import {coinPackPoster,coinPackAsset,coinPackIcon} from './coin-pack-tiers.js';
 export {cardFace,cardBackMark} from './card-print.js';
 
@@ -103,16 +104,16 @@ export function bindOpeningFollow(target,model,reduced){
 export function bindTurntable(stage,item='pack',onTurn){
  const model=stage.querySelector('.package-float'),handle=stage.querySelector('.turn-handle');
  let yaw=-15,pitch=6,active=null,lastX,lastY;
- function rotate(horizontal,vertical){
+ function rotate(horizontal,vertical,automatic=false){
   yaw=horizontal;pitch=Math.max(-85,Math.min(85,vertical));
   model.style.setProperty('--yaw',yaw+'deg');model.style.setProperty('--pitch',pitch+'deg');
   onTurn?.(yaw,pitch);
   const angle=((Math.round(yaw)%360)+360)%360;
   const reflection=Math.sin((yaw+pitch*.55)*Math.PI/180);
   model.style.setProperty('--foil-reflection',(reflection*20).toFixed(1)+'%');
-  handle.setAttribute('aria-label','Rotate '+item+'. Horizontal angle '+angle+' degrees, vertical angle '+Math.round(pitch)+' degrees. Use arrow keys or drag.');
+  if(!automatic)handle.setAttribute('aria-label','Rotate '+item+'. Horizontal angle '+angle+' degrees, vertical angle '+Math.round(pitch)+' degrees. Use arrow keys or drag.');
  }
- function reset(){rotate(-15,6)}
+ function reset(){rotate(item==='card'?0:-15,item==='card'?0:6)}
  handle.onpointerdown=e=>{
   if(active!==null||e.button!==0)return;
   active=e.pointerId;lastX=e.clientX;lastY=e.clientY;
@@ -133,4 +134,8 @@ export function bindTurntable(stage,item='pack',onTurn){
  };
  stage.querySelector('[data-reset-view]').onclick=reset;
  reset();
+ if(item==='card'){
+  const stop=startCardTurntable(model,angle=>rotate(angle,0,true));
+  for(const event of ['pointerdown','keydown','click'])stage.addEventListener(event,stop,{capture:true,once:true});
+ }
 }

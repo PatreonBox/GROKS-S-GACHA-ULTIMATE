@@ -6,6 +6,7 @@ import {mintUnits,rippedSaleCoins} from './card-handling.js';
 import {statsFor} from './battle-engine.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
+import {startCardTurntable} from './card-turntable.js';
 import {paperModel} from './paper-model.js';
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -29,7 +30,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  document.body.append(dialog);
  const $=sel=>dialog.querySelector(sel),stage=$('.paper-stage'),orbit=$('.paper-orbit'),selector=$('[data-copy]'),model=paperModel(orbit);
  let card=record,w=wallet(),key=leadCopy(card),page=0,mode='turn',pending=false,question=null;
- let stiffness=1,yaw=-12,pitch=5,zoom=1,gesture=null,preview=null,frame=0,keyStart=null;
+ let stiffness=1,yaw=0,pitch=0,zoom=1,gesture=null,preview=null,frame=0,keyStart=null;
  const status=msg=>{$('.inspect-status').textContent=msg;};
  const state=()=>card.prints?.[key]||{};
  function pose(){orbit.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg) scale('+zoom+')';}
@@ -142,7 +143,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   if(pending||question||!hasCopy(card,k))return;
   cancelAnimationFrame(spring);key=k;mode='turn';preview=null;gesture=null;keyStart=null;reset();status('');draw();
  }
- function reset(){yaw=-12;pitch=5;zoom=1;pose();}
+ function reset(){yaw=0;pitch=0;zoom=1;pose();}
  function setZoom(z){zoom=clamp(z,.58,1.65);pose();}
  stage.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.0014));},{passive:false});
  const fingers=new Map();
@@ -284,5 +285,9 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  });
  dialog.addEventListener('cancel',e=>{if(pending)e.preventDefault();});
  dialog.addEventListener('close',()=>{resize.disconnect();cancelAnimationFrame(spring);cancelAnimationFrame(frame);question?.close();dialog.remove();onClose?.();},{once:true});
- draw();pose();dialog.showModal();model.resize(orbit.offsetWidth);drawPaper();stage.focus({preventScroll:true});return dialog;
+ draw();pose();dialog.showModal();model.resize(orbit.offsetWidth);drawPaper();stage.focus({preventScroll:true});
+ const stopTurn=startCardTurntable(orbit,angle=>{yaw=angle;pose()});
+ for(const event of ['pointerdown','wheel','keydown','click','change'])dialog.addEventListener(event,stopTurn,{capture:true,once:true,passive:true});
+ dialog.addEventListener('close',stopTurn,{once:true});
+ return dialog;
 }

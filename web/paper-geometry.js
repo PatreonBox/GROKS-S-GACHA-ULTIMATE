@@ -1,9 +1,15 @@
 // Coordinates use the card width as 100 units, so a drag has the same angle on screen and paper.
 export const height=137.5;
 const corner=3.8;
-const full=[[corner,0],[100-corner,0],[98.9,1.1],[100,corner],[100,height-corner],[98.9,height-1.1],
+const oldOutline=[[corner,0],[100-corner,0],[98.9,1.1],[100,corner],[100,height-corner],[98.9,height-1.1],
  [100-corner,height],[corner,height],[1.1,height-1.1],[0,height-corner],[0,corner],[1.1,1.1]];
-const factoryLines=[...full.map((a,i)=>[a,full[(i+1)%full.length]]),
+// Match the rounded print and stock walls, even on a large inspected card.
+const full=[[100-corner,corner,-90],[100-corner,height-corner,0],[corner,height-corner,90],[corner,corner,180]]
+ .flatMap(([cx,cy,start])=>Array.from({length:7},(_,i)=>{
+  const angle=(start+i*15)*Math.PI/180;
+  return [cx+corner*Math.cos(angle),cy+corner*Math.sin(angle)].map(n=>Number(n.toFixed(4)));
+ }));
+const factoryLines=[...[full,oldOutline].flatMap(poly=>poly.map((p,i)=>[p,poly[(i+1)%poly.length]])),
  [[0,0],[100,0]],[[100,0],[100,height]],[[100,height],[0,height]],[[0,height],[0,0]]];
 const round=n=>Math.round(n*10)/10;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));

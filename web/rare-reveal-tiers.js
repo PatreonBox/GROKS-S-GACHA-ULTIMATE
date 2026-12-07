@@ -1,6 +1,6 @@
 export const rareTiers=[
- {n:5000,name:'First Light',effect:'slit',ink:'#9beaff',flare:'#147eef',hit:840,ms:2050},
- {n:20000,name:'Prism Break',effect:'prism',ink:'#e9b1ff',flare:'#9151ff',hit:1060,ms:2400},
+ {n:5000,name:'Foil shine',buildup:true,effect:'slit',ink:'#9beaff',flare:'#147eef',ms:360},
+ {n:20000,name:'Prism glint',buildup:true,effect:'prism',ink:'#e9b1ff',flare:'#9151ff',ms:570},
  {n:100000,name:'Starfall',effect:'starfall',ink:'#ffe5ac',flare:'#ef6faa',hit:1390,ms:2840},
  {n:500000,name:'Eclipse',effect:'eclipse',ink:'#ffa6bb',flare:'#f42682',hit:2000,ms:3600},
  {n:1000000,name:'Singularity',effect:'singularity',ink:'#a9f3ff',flare:'#6d5dff',hit:2500,ms:4350},

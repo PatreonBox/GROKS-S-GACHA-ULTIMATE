@@ -1,84 +1,74 @@
+// Sample the displayed level art once per level. The print also carries the real
+// image as a soft wash, including when a remote fallback can't be read by canvas.
 const palettes=new Map();
-const cacheSize=600;
-const bins=24;
-const printSeed=id=>Math.imul(id,0x9e3779b1)>>>0;
+const bins=36;
 let reader;
 
-function fallback(id,title){
- const seed=printSeed(id||title.length);
- const hue=seed%360;
- return {
-  primary:'hsl('+hue+' 49% 30%)',
-  secondary:'hsl('+((hue+37+seed%86)%360)+' 47% 29%)',
-  angle:(131+seed%39)+'deg'
- };
+export function cardFrontInk(id){
+ const colors=palettes.get(id);
+ const angle=130+((Math.imul(id,2654435761)>>>0)%42);
+ return '<span class="card-front-ink" aria-hidden="true" style="--level-print-angle:'+angle+'deg'+
+  (colors?';--level-ink:'+colors[0]+';--level-accent:'+colors[1]:'')+'"></span>';
 }
 
-export function cardFrontInk(id,title){
- const {primary,secondary,angle}=palettes.get(id)??fallback(id,title);
- return '<span class="card-front-ink" aria-hidden="true" style="--level-ink:'+primary+
-  ';--level-accent:'+secondary+';--level-print-angle:'+angle+'"></span>';
-}
-
-function extractColors(image,id){
- const width=24,height=16;
+function sample(image){
  if(!reader){
   const canvas=document.createElement('canvas');
-  canvas.width=width;canvas.height=height;reader=canvas.getContext('2d',{willReadFrequently:true});
+  canvas.width=40;canvas.height=28;reader=canvas.getContext('2d',{willReadFrequently:true});
  }
  if(!reader)return null;
- reader.clearRect(0,0,width,height);
- reader.drawImage(image,0,0,width,height);
- const pixels=reader.getImageData(0,0,width,height).data,votes=new Float32Array(bins);
+ const {width,height}=reader.canvas;
+ reader.clearRect(0,0,width,height);reader.drawImage(image,0,0,width,height);
+ const pixels=reader.getImageData(0,0,width,height).data;
+ const histogram=Array.from({length:bins},()=>({weight:0,r:0,g:0,b:0}));
+ let luminance=0,count=0;
  for(let i=0;i<pixels.length;i+=4){
-  const r=pixels[i],g=pixels[i+1],b=pixels[i+2],max=Math.max(r,g,b),span=max-Math.min(r,g,b);
-  // Ignore black backgrounds and grey highlights. Favor the level decoration's color.
-  if(span<36||max<53||pixels[i+3]<160)continue;
-  const hue=max===r?(g-b)/span:max===g?2+(b-r)/span:4+(r-g)/span;
-  votes[Math.floor(((hue+6)%6)*bins/6)]+=span/255;
+  if(pixels[i+3]<160)continue;
+  const r=pixels[i],g=pixels[i+1],b=pixels[i+2],hi=Math.max(r,g,b),chroma=hi-Math.min(r,g,b);
+  luminance+=.21*r+.72*g+.07*b;count++;
+  if(chroma<22||hi<43)continue;
+  const h=hi===r?(g-b)/chroma:hi===g?2+(b-r)/chroma:4+(r-g)/chroma;
+  const bin=histogram[Math.floor(((h+6)%6)*bins/6)];
+  const weight=(chroma/255)**1.25;
+  bin.weight+=weight;bin.r+=weight*r;bin.g+=weight*g;bin.b+=weight*b;
  }
- const strongest=excluded=>{
-  let index=-1,weight=0;
-  for(let i=0;i<bins;i++){
-   const delta=Math.abs(i-excluded);
-   if(excluded>=0&&Math.min(delta,bins-delta)<3)continue;
-   const score=votes[i]+(votes[(i+bins-1)%bins]+votes[(i+1)%bins])*.45;
-   if(score>weight){index=i;weight=score}
-  }
-  return {index,weight};
+ if(!count)return null;
+ const peaks=histogram.map((bin,i)=>{
+  const prev=histogram[(i+bins-1)%bins],next=histogram[(i+1)%bins];
+  const sum=key=>bin[key]+.55*(prev[key]+next[key]);
+  const weight=sum('weight');
+  return {i,weight,rgb:['r','g','b'].map(key=>sum(key)/(weight||1))};
+ }).sort((a,b)=>b.weight-a.weight);
+ const main=peaks[0];
+ if(main.weight<count*.009){
+  const grey=Math.round(19+luminance/count*.43);
+  return ['rgb('+[grey,grey,grey].join(' ')+')','rgb('+[grey+24,grey+24,grey+24].join(' ')+')'];
+ }
+ const accent=peaks.find(p=>Math.min(Math.abs(p.i-main.i),bins-Math.abs(p.i-main.i))>=4&&p.weight>=main.weight*.18);
+ const ink=(rgb,minPeak,gain)=>{
+  const exposure=Math.max(gain,minPeak/Math.max(...rgb));
+  return 'rgb('+rgb.map(value=>Math.round(Math.min(255,value*exposure))).join(' ')+')';
  };
- const first=strongest(-1);
- if(first.weight<1.1){
-  const seed=printSeed(id),hue=seed%2?25+seed%27:186+seed%64;
-  return {primary:'hsl('+hue+' 18% '+(26+seed%7)+'%)',secondary:'hsl('+(hue+17)+' 13% '+(29+seed%7)+'%)'};
- }
- const second=strongest(first.index),hue=(first.index+.5)*360/bins;
- const accent=second.weight>=first.weight*.30?(second.index+.5)*360/bins:(hue+35)%360;
- return {primary:'hsl('+hue+' 64% 32%)',secondary:'hsl('+accent+' 57% 33%)'};
+ return [ink(main.rgb,137,.96),ink(accent?.rgb||main.rgb,166,accent ? .92 : 1.17)];
 }
 
 export function paintCardFront(image){
  const ink=image.closest('.collectible-card')?.querySelector('.card-front-ink');
- if(!ink)return;
+ if(!ink||!image.naturalWidth)return;
  const source=new URL(image.currentSrc||image.src,document.baseURI),id=Number(image.dataset.id);
  ink.style.setProperty('--level-watermark','url('+JSON.stringify(source.href)+')');
  let colors=palettes.get(id);
- // Artwork already uses the same-origin thumbnail proxy when available.
- if(!colors&&source.origin===document.location.origin){
+ if(!colors&&(source.origin===location.origin||image.crossOrigin==='anonymous')){
   try{
-   const sampled=extractColors(image,id);
-   if(sampled){
-    colors={...fallback(id,''),...sampled};
-    if(palettes.size===cacheSize)palettes.delete(palettes.keys().next().value);
+   colors=sample(image);
+   if(colors){
+    if(palettes.size>=1600)palettes.delete(palettes.keys().next().value);
     palettes.set(id,colors);
    }
-  }catch{
-   // Cross-origin redirects and unavailable canvas contexts keep the original ink.
-   reader=null;
-  }
+  }catch{reader=null}
  }
  if(colors){
-  ink.style.setProperty('--level-ink',colors.primary);
-  ink.style.setProperty('--level-accent',colors.secondary);
+  ink.style.setProperty('--level-ink',colors[0]);
+  ink.style.setProperty('--level-accent',colors[1]);
  }
 }

@@ -1,4 +1,4 @@
-import {armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleReward} from './army-trilogy.js';
+import {armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,seriesKeyPlan,seriesKeyBudget} from './army-trilogy.js';
 import {armyMaps,backdropSource} from './army-battle.js';
 import {difficulties} from './drop-access.js';
 import {ico} from './icons.js';
@@ -52,25 +52,25 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
     (ability.counter?'<p class="trilogy-level-counter">'+enc(ability.counter)+'</p>':'')+'</div></li>';
   }).join('');
   const currentStage=draft.stages.find((_,i)=>!seriesCleared(wallet,draft.key,i))||draft.stages.at(-1);
-  preview.innerHTML='<div class="trilogy-preview-hero" style="--trilogy-sky:url('+enc(coverSource(currentStage.row[0]))+'),url('+backdropSource(draft.backdrop)+');--trilogy-accent:'+accents[draft.tier]+'">'+
+  preview.innerHTML='<div class="trilogy-preview-hero" style="--trilogy-sky:url('+enc(coverSource(currentStage.row[0]))+'),url('+backdropSource(draft.backdrop)+');--trilogy-accent:'+accents[draft.challenge.tier]+'">'+
    '<span>'+(draft.group==='series'?'GD level series':'Community trilogy')+' · '+enc(armyMaps[draft.map].name)+'</span>'+
-   '<h3 tabindex="-1">'+gdText(draft.name)+'</h3><p>'+score+' / 3 cleared'+(isCurrent?' · Currently selected':'')+'</p></div>'+
+   '<h3 tabindex="-1">'+gdText(draft.name)+'</h3><p>'+gdText(difficulties[draft.challenge.tier]+' · #'+draft.challenge.order)+' · '+score+' / 3 cleared'+(isCurrent?' · Currently selected':'')+'</p></div>'+
    '<ol class="trilogy-levels" aria-label="Levels and abilities">'+body+'</ol>';
   const bonus=seriesFinaleReward(draft);
   prize.innerHTML=score===3?'<b>'+ico('check')+gdText('Trilogy cleared')+'</b>':
-   '<small>'+gdText('First trilogy clear','gold')+'</small><div>'+money('coins',bonus.coins)+money('gems',bonus.gems)+money('demonKeys',bonus.demonKeys)+'</div>';
+   '<small>'+gdText('Finale bonus','gold')+'</small><div>'+money('coins',bonus.coins)+money('gems',bonus.gems)+money('demonKeys',seriesKeyPlan(wallet,draft).finale)+'</div><small>'+gdText(seriesKeyBudget(draft)+' keys across 3 clears')+'</small>';
  }
 
  function renderList(){
   const wallet=getWallet(),terms=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const firstSteps=starters.getAttribute('aria-pressed')==='true';
-  const matches=armySeries.filter(series=>(!firstSteps||series.tier<=starterTier)&&terms.every(term=>haystacks.get(series).includes(term)));
+  const matches=armySeries.filter(series=>(!firstSteps||series.challenge.tier<=starterTier)&&terms.every(term=>haystacks.get(series).includes(term)));
   if(!matches.includes(draft))draft=matches[0];
-  count.textContent=matches.length+' of '+armySeries.length+' trilogies';
+  count.textContent=matches.length+' of '+armySeries.length+' trilogies · Easiest first';
   results.innerHTML=matches.length?matches.map(series=>{
    const score=clears(wallet,series),last=series.stages.at(-1);
-   return '<button type="button" class="trilogy-option" data-trilogy-key="'+series.key+'" aria-pressed="'+(series===draft)+'" style="--trilogy-accent:'+accents[series.tier]+'">'+
-    art(series,last)+'<span><b>'+enc(series.name)+'</b><small>'+enc(difficulties[series.tier])+' · '+score+' / 3 cleared</small></span><span data-trilogy-option-state>'+
+   return '<button type="button" class="trilogy-option" data-trilogy-key="'+series.key+'" aria-pressed="'+(series===draft)+'" style="--trilogy-accent:'+accents[series.challenge.tier]+'">'+
+    art(series,last)+'<span><b>'+enc(series.name)+'</b><small>'+'#'+series.challenge.order+' · '+enc(difficulties[series.challenge.tier])+' · '+score+' / 3 cleared</small></span><span data-trilogy-option-state>'+
     ico(score===3?'check':'right')+'</span></button>';
   }).join(''):'<p class="trilogy-no-results">No trilogies match this search.</p>';
   renderPreview();
@@ -130,7 +130,7 @@ export function createArmySeriesPicker(dialog,{getWallet,onSelect,coverSource,en
    const wallet=getWallet();
    for(const button of results.querySelectorAll('[data-trilogy-key]')){
     const series=findArmySeries(button.dataset.trilogyKey),score=clears(wallet,series);
-    button.querySelector('small').textContent=difficulties[series.tier]+' · '+score+' / 3 cleared';
+    button.querySelector('small').textContent='#'+series.challenge.order+' · '+difficulties[series.challenge.tier]+' · '+score+' / 3 cleared';
     button.querySelector('[data-trilogy-option-state]').innerHTML=ico(score===3?'check':'right');
    }
    renderPreview();
