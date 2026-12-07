@@ -323,7 +323,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    (badge?'<b class="combat-badge">'+badge+'</b>':'');
   return shell+playableCard(u,coverSource,{tag:'button',owned:enemy?null:byId(u.id),live:true,eager:true,
    classes:'fighter full-card '+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':''),
-   attrs:'data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp:'+(100*u.hp/u.maxHp)+'%" '+(locked?'disabled ':'')+
+   attrs:'data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp-ratio:'+(u.hp/u.maxHp)+'" '+(locked?'disabled ':'')+
     'aria-pressed="'+(picked||turn)+'" aria-label="'+enc(label+(orb?', '+orb.name+' primed for '+(primed.expires-b.seq)+' turns':'')+(riposte?', riposte ready':''))+'"',
    after:'<span class="fighter-state">'+state+'</span>'})+'</div></div>';
 
@@ -381,7 +381,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const card=live.querySelector('[data-unit="'+state.dataset.unit+'"]');
    const classes=state.className;
    if(card.className!==classes)card.className=classes;
-   card.style.setProperty('--hp',state.style.getPropertyValue('--hp'));
+   card.style.setProperty('--hp-ratio',state.style.getPropertyValue('--hp-ratio'));
    card.setAttribute('aria-label',state.getAttribute('aria-label'));
    card.setAttribute('aria-pressed',state.getAttribute('aria-pressed'));
    card.disabled=state.disabled;
@@ -517,7 +517,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(visible&&before?.status==='active'&&w.battle?.status==='retreated')sound.playGameReady('gdQuit',{level:.69});
    if(animate){
     if(!root.querySelector('.command'))render();
-    root.querySelector('.arena-view').classList.add('camera-locked');
     lockCommands(root.querySelector('.command'));
     root.querySelectorAll('.fighter,[data-retreat]').forEach(control=>control.disabled=true);
     stopPlayback=playCardTurn(root,before,w.battle,sound,finishPlayback,(index,element)=>{

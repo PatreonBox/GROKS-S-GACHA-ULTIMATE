@@ -70,8 +70,7 @@ export function createGeometry(){
   if(points.length<3)return;
   const rgbaColor=rgba(color),a=clamp((options.alpha??1)*rgbaColor[3]);
   if(a<.005)return;
-  const normal=unit(cross(delta(points[1],points[0]),delta(points[2],points[0])));
-  const light=options.light??(.53+.45*Math.abs(dot(normal,LIGHT)));
+  const light=options.light??(.53+.45*Math.abs(dot(unit(cross(delta(points[1],points[0]),delta(points[2],points[0]))),LIGHT)));
   const c=[clamp(rgbaColor[0]*light),clamp(rgbaColor[1]*light),clamp(rgbaColor[2]*light),a];
   const buffer=a>.995?opaque:translucent;
   for(let i=1;i<points.length-1;i++){
@@ -189,11 +188,18 @@ function programOf(gl){
  const error=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(error||'WebGL program failed.');
 }
 
-function webGLRendererFor(canvas){
+function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
  let gl,program;
  try{
-  gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,premultipliedAlpha:true,powerPreference:'low-power'});
+  gl=canvas.getContext('webgl',{alpha:true,antialias,depth:true,premultipliedAlpha:true,powerPreference:'low-power',failIfMajorPerformanceCaveat});
   if(!gl)return null;
+  if(failIfMajorPerformanceCaveat){
+   const info=gl.getExtension('WEBGL_debug_renderer_info');
+   const driver=info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+   if(/swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(driver||'')){
+    gl.getExtension('WEBGL_lose_context')?.loseContext();return null;
+   }
+  }
   program=programOf(gl);
  }catch{return null}
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
@@ -302,8 +308,9 @@ function webGLRendererFor(canvas){
  return {canvas,kind:'webgl',render,imageTexture,dispose};
 }
 
-export function rendererFor(canvas,{onGraphicsChange}={}){
- let renderer=webGLRendererFor(canvas)||softwareRendererFor(canvas);
+export function rendererFor(canvas,{onGraphicsChange,antialias=true,software=true,failIfMajorPerformanceCaveat=false}={}){
+ const graphics={antialias,failIfMajorPerformanceCaveat};
+ let renderer=webGLRendererFor(canvas,graphics)||(software?softwareRendererFor(canvas):null);
  if(!renderer)return null;
  const surface=renderer.canvas;
  let layer,closed=false,state=renderer.kind;
@@ -316,13 +323,13 @@ export function rendererFor(canvas,{onGraphicsChange}={}){
   event.preventDefault();
   if(closed||renderer?.kind!=='webgl')return;
   renderer.dispose();
-  layer?.hide();layer=graphicsLayer(surface);
-  renderer=softwareRendererFor(layer.canvas);
+  layer?.hide();layer=software?graphicsLayer(surface):null;
+  renderer=layer?softwareRendererFor(layer.canvas):null;
   report(renderer?'recovering':'unavailable');
  }
  function restored(){
   if(closed||state==='webgl')return;
-  const restored=webGLRendererFor(surface);
+  const restored=webGLRendererFor(surface,graphics);
   if(!restored){if(renderer)report('software');return;}
   renderer?.dispose();
   renderer=restored;

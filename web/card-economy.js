@@ -1,4 +1,6 @@
 import {compactStat,currencyLimit} from './display-numbers.js';
+import {cardRarity} from './card-rarity.js';
+import {dropChanceMaturity,dropUnlocks,rarityDropScale} from './drop-access.js';
 export const stat=n=>compactStat(Number(n)||0);
 export {holoPercent} from './card-finishes.js';
 import {impossibleTier,impossibleGems} from './impossible-cards.js';
@@ -9,6 +11,10 @@ export const rankOddsVersion=5;
 const tablesByVersion=new Map();
 const baseGodlyExtremeTickets=990000;
 const topTickets=version=>version>=5?160:200;
+const extremeTier={difficulty:'Extreme Demon'};
+const extremeUnlock=dropUnlocks.find(step=>step.name===extremeTier.difficulty).level;
+const extremeMaturity=dropUnlocks.findLast(step=>step.name===extremeTier.difficulty).level+dropChanceMaturity;
+const rankScale=(rank,level)=>level===undefined?1:level<extremeUnlock?0:rarityDropScale(cardRarity(extremeTier,rank||0).index,level);
 const extremeHp=[
  [1,10,300_000_000,82_000_000],[11,50,45_000_000,22_000_000],[51,150,13_000_000,7_000_000],
  [151,500,4_200_000,1_800_000],[501,1629,1_050_000,500_000]
@@ -32,32 +38,36 @@ function rankWeight(rank,last,version){
  const highRankAdjustment=version>=5?.78+.22*Math.min(1,(rank||last)/160):1;
  return Math.round(previous*highRankAdjustment);
 }
-export function extremeTable(rows,version=rankOddsVersion){
- let cache=tablesByVersion.get(version);
- if(!cache){cache=new WeakMap();tablesByVersion.set(version,cache)}
+export function extremeTable(rows,version=rankOddsVersion,playerLevel){
+ const level=playerLevel>=extremeMaturity?undefined:playerLevel;
+ const key=level===undefined?version:version+':'+level;
+ let cache=tablesByVersion.get(key);
+ if(!cache){cache=new WeakMap();tablesByVersion.set(key,cache)}
  if(cache.has(rows))return cache.get(rows);
  const last=rows.reduce((n,r)=>Math.max(n,r[10]||0),1);
  const top=[],weighted=[],ends=[],bands=[0,0,0,0,0];
  let total=0;
  for(const row of rows){
+  const scale=rankScale(row[10],level);
+  if(!scale)continue;
   if(version>=4&&row[10]===1){top.push(row);continue}
-  const weight=rankWeight(row[10],last,version);
+  const weight=Math.round(rankWeight(row[10],last,version)*scale);
   total+=weight;ends.push(total);weighted.push(row);bands[bandFor(row[10]||Infinity)]+=weight;
  }
- const table={weighted,top,ends,total,bands,last,version};cache.set(rows,table);return table;
+ const table={weighted,top,ends,total,bands,last,version,level,topWeight:Math.round(topTickets(version)*rankScale(1,level))};
+ cache.set(rows,table);return table;
 }
 function topShare(table,referenceTickets){
  if(!table.top.length)return 0;
  if(!table.total)return 1;
- return table.top.length*topTickets(table.version)/(3*referenceTickets);
+ return table.top.length*table.topWeight/(3*referenceTickets);
 }
-export function pickExtreme(rows,random,referenceTickets=baseGodlyExtremeTickets){
- const {weighted,top,ends,total,version}=extremeTable(rows);
+export function pickExtreme(rows,random,referenceTickets=baseGodlyExtremeTickets,playerLevel){
+ const {weighted,top,ends,total,topWeight}=extremeTable(rows,rankOddsVersion,playerLevel);
  if(!weighted.length)return top[random(top.length)];
  if(top.length){
-  const each=topTickets(version);
   const ticket=random(3*referenceTickets);
-  if(ticket<top.length*each)return top[Math.floor(ticket/each)];
+  if(ticket<top.length*topWeight)return top[Math.floor(ticket/topWeight)];
  }
  const ticket=random(total);
  let lo=0,hi=weighted.length-1;
@@ -67,7 +77,8 @@ export function pickExtreme(rows,random,referenceTickets=baseGodlyExtremeTickets
 export function extremeOdds(rank,table,tierPercent,referenceTickets=baseGodlyExtremeTickets){
  const share=topShare(table,referenceTickets);
  if(table.version>=4&&rank===1)return table.top.length?tierPercent*share/table.top.length:0;
- return table.total?tierPercent*(1-share)*rankWeight(rank,table.last,table.version)/table.total:0;
+ const weight=Math.round(rankWeight(rank,table.last,table.version)*rankScale(rank,table.level));
+ return table.total?tierPercent*(1-share)*weight/table.total:0;
 }
 export function extremeBandOdds(index,table,tierPercent,referenceTickets){
  const share=topShare(table,referenceTickets);

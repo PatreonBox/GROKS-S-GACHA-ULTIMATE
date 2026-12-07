@@ -23,7 +23,7 @@ import {createBattleRoom} from './battle-room.js';
 import {packArt,cardFace,wrapper,mountPack,bindTurntable} from './pack-model.js';
 import {bindPackTear} from './pack-tear.js';
 import {gachaResultSound} from './pack-sound.js';
-import {packAmbience,packHand,moveOpenWrapper,drawFromWrapper,flipPackCard} from './pack-hand.js';
+import {packAmbience,packHand,moveOpenWrapper,drawFromWrapper,flipPackCard,cardExitFraction} from './pack-hand.js';
 
 import {statsFor} from './battle-engine.js';
 import {createCubeShop} from './cube-shop.js';
@@ -37,7 +37,7 @@ import {createTrading} from './trading.js';
 import {packPlayerXp,packXpAllowance,packXpLimit,playerProgress} from './player-progression.js';
 import {battleNavigation} from './battle-navigation.js';
 import {featureLevel,features,packLevels} from './level-access.js';
-import {dropAccess,dropEligible,nextRarityUnlockText} from './drop-access.js';
+import {dropAccess,nextRarityUnlockText} from './drop-access.js';
 import {lockAttributes,lockBadge,lockedPage,setLevelLock,unlockIcon} from './level-lock.js';
 import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkillLock,mineSkills,quoteMachine,skillOwned} from './mine-economy.js';
 import {createPvpRoom} from './pvp-room.js';
@@ -433,11 +433,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function renderOdds(){
   const table=byId('oddsTable'),luck=effectiveLuckLevel(wallet),override=wallet?.luckOverride;
-  const stamp=[luck,override,playerLevel].join('/'),access=dropAccess(playerLevel);
+  const stamp=[luck,override,playerLevel].join('/');
   if(table.dataset.rollOdds===stamp)return;
   table.dataset.rollOdds=stamp;
   const odds=oddsFor(selected,luck,{playerLevel,luckOverride:override}),raw=oddsFor(selected,0,{playerLevel}),peak=mostLikelyDifficulty(odds);
-  byId('packDropAccess').innerHTML=gdText(nextRarityUnlockText(playerLevel));
+  byId('packDropAccess').innerHTML=gdText(nextRarityUnlockText(playerLevel)+(dropAccess(playerLevel).fullList?'':' New tiers start rare and improve over four levels.'));
   table.dataset.peak=peak.category;
   previewArtwork(byId('foilStage'),odds,peak.category);
   const row=o=>'<tr><th scope="row">'+faceIcon(o.category)+' '+enc(o.category)+'</th><td>'+formatDrawOdds(raw[cardCategories.indexOf(o.category)].percent)+'</td><td>'+formatDrawOdds(o.percent)+'</td></tr>';
@@ -451,7 +451,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const reference=extremeReferenceTickets();
   pool('Extreme Demon').then(rows=>{
    if(!dest?.isConnected||table.dataset.rollOdds!==stamp)return;
-   const ranks=extremeTable(access.rankFloor?rows.filter(row=>dropEligible(row,access)):rows),first=ranks.top[0];
+   const ranks=extremeTable(rows,undefined,playerLevel),first=ranks.top[0];
    const rankRow=(label,rate)=>'<tr><th>'+label+'</th><td>'+formatDrawOdds(rate(raw[10].percent))+'</td><td>'+formatDrawOdds(rate(odds[10].percent))+'</td></tr>';
    dest.innerHTML='<table class="pack-rate-table"><thead><tr><th>'+gdText('Rank or band')+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+
     (first?rankRow('#1 '+enc(first[1]),rate=>extremeOdds(1,ranks,rate,reference)):'')+
@@ -615,7 +615,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    '<span>Base <b>'+baseValue+'</b></span><span>Applied luck <b>'+oddsValue+'</b></span>':'<span>Recorded <b>'+oddsValue+'</b></span>')+'</small>':'';
   const byline=author?'by '+author:secret?'Impossible Levels List':'by Unknown',rarity=cardRarity(row,Number.isInteger(drawChance?.drawIndex)?row[10]||0:undefined);
   const edition=copy?editionOf(copy):serial||firstCardSerial(serials?.[shownFinish]);
-  const artwork='<img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" loading="'+(deal?'eager':'lazy')+
+  const artwork='<img class="art-face" src="'+cardFace(diff)+'" alt=""><img class="scene-shot" data-art-size="'+size+'" decoding="async" loading="'+(deal?'eager':'lazy')+
    '" src="'+enc(art)+'" data-id="'+id+'" alt="">';
   return '<button type="button" class="level-card game-card collectible-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
    (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+' data-finish="'+shownFinish+'"'+
@@ -1003,6 +1003,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   openingModel?.dispose();openingModel=mountPack(target.firstElementChild,p,'sealed',remaining,count);
   releaseTear=bindPackTear(target,{reduced,onProgress:(amount,fromRight)=>openingModel?.tear(amount,fromRight),onStart:()=>{
    stage='peeling';sound.play('tear');
+   target.closest('.opening-theater').dataset.packPhase='peeling';
    reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
   },onOpen:()=>{openingModel?.releaseSeal();dealPack(p)}});
  }
@@ -1053,6 +1054,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     const cinematic=automaticRevealTier(item);
     if(cinematic)waiting=true;
     const back=slot.querySelector('.pack-card-back');back.disabled=true;
+    const face=slot.querySelector('.pack-card-front template');
+    face.replaceWith(face.content);
     slot.dataset.flipped='';back.setAttribute('aria-hidden','true');
     sound.play('inspect');
     const rotation=track(flipPackCard(slot,reduceMotion));
@@ -1079,9 +1082,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      return;
     }
     const slot=slots[i],back=slot.querySelector('.pack-card-back');
-    openingModel.setCardsLeft(slots.length-i-1);
-    slot.removeAttribute('data-unseen');
     const sliding=track(drawFromWrapper(slot,pouch,reduceMotion));
+    slot.removeAttribute('data-unseen');
+    const clearMouth=()=>{if(current())openingModel.setCardsLeft(slots.length-i-1)};
+    if(sliding)later(clearMouth,sliding.effect.getTiming().duration*cardExitFraction);else clearMouth();
     if(!reduceMotion)sound.sweep(i,0);
     function place(){
      if(!current())return;

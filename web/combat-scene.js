@@ -91,11 +91,11 @@ function renderer(ctx,project){
   const view=points.map(project),depth=view.reduce((sum,p)=>sum+p[2],0)/view.length;
   faces.push({points:view,fill,edge,depth});
  };
- const trace=(points,color,width,glow=0)=>traces.push({points:points.map(project),color,width,glow});
+ const trace=(points,color,width)=>traces.push({points:points.map(project),color,width});
  const sprite=(img,point,size,hue,alpha,rotation,aspect=1)=>{
   if(!img.complete||!img.naturalWidth||alpha<=0)return;
   const [x,y,depth]=project(point);
-  sprites.push({img,x,y,depth,size:size*limit(1+depth/1200,.82,1.2),hue,alpha,rotation,aspect});
+  sprites.push({img,x,y,depth,size:size*limit(1+depth/1200,.82,1.2),alpha,rotation,aspect});
  };
  function path(points){
   ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
@@ -108,16 +108,15 @@ function renderer(ctx,project){
    if(face.edge){ctx.strokeStyle=face.edge;ctx.lineWidth=.7;ctx.stroke()}
   }
   sprites.sort((a,b)=>a.depth-b.depth);
-  for(const {img,x,y,size,hue,alpha,rotation,aspect} of sprites){
-   ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor=hsla(hue,100,70,.87);ctx.shadowBlur=11;
+  for(const {img,x,y,size,alpha,rotation,aspect} of sprites){
+   ctx.save();ctx.globalAlpha=alpha;
    const wide=size*aspect;
    ctx.translate(x,y);ctx.rotate(rotation);ctx.drawImage(img,-wide/2,-size/2,wide,size);ctx.restore();
   }
   for(const line of traces){
    path(line.points);ctx.strokeStyle=line.color;ctx.lineWidth=line.width;
-   ctx.shadowColor=line.color;ctx.shadowBlur=line.glow;ctx.stroke();
+   ctx.stroke();
   }
-  ctx.shadowBlur=0;
  }
  return {poly,trace,sprite,draw};
 }
@@ -1007,6 +1006,7 @@ function impact(mesh,g,q){
  }
 }
 
+const litRibbon={light:1},litFace={light:.89};
 function worldEffect(mesh,draw,rot,{origin=[0,0,0],scale=1}={}){
  const place=scale===1?point=>point:point=>point.map((n,i)=>n*scale+origin[i]);
  const length=p=>Math.hypot(...p)||1;
@@ -1014,17 +1014,24 @@ function worldEffect(mesh,draw,rot,{origin=[0,0,0],scale=1}={}){
  const depth=norm(rot.depth),right=norm(rot.right),down=norm(rot.down);
  function trace(points,color,width,glow=0){
   const c=rgba(color);
+  if(c[3]<.005||width<=0)return;
+  const glowColor=glow>0?[c[0],c[1],c[2],c[3]*.16]:null;
   for(let i=1;i<points.length;i++){
    const a=place(points[i-1]),b=place(points[i]),x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
-   const side=norm([y*depth[2]-z*depth[1],z*depth[0]-x*depth[2],x*depth[1]-y*depth[0]]);
-   const ribbon=r=>[a.map((n,k)=>n+side[k]*r),b.map((n,k)=>n+side[k]*r),
-    b.map((n,k)=>n-side[k]*r),a.map((n,k)=>n-side[k]*r)];
-   if(glow>0)mesh.surface(ribbon((width*.72+glow*.24)*scale),[...c.slice(0,3),c[3]*.16],{light:1});
-   mesh.surface(ribbon(width*scale/2),c,{light:1});
+   const sx=y*depth[2]-z*depth[1],sy=z*depth[0]-x*depth[2],sz=x*depth[1]-y*depth[0];
+   const length=Math.hypot(sx,sy,sz);
+   if(!length)continue;
+   function ribbon(radius,ink){
+    const factor=radius*scale/length,dx=sx*factor,dy=sy*factor,dz=sz*factor;
+    mesh.surface([[a[0]+dx,a[1]+dy,a[2]+dz],[b[0]+dx,b[1]+dy,b[2]+dz],
+     [b[0]-dx,b[1]-dy,b[2]-dz],[a[0]-dx,a[1]-dy,a[2]-dz]],ink,litRibbon);
+   }
+   if(glowColor)ribbon(width*.72+glow*.24,glowColor);
+   ribbon(width/2,c);
   }
  }
  function poly(points,fill,edge){
-  mesh.surface(points.map(place),fill,{light:.89});
+  mesh.surface(scale===1?points:points.map(place),fill,litFace);
   if(edge)trace([...points,points[0]],edge,.8);
  }
  function sprite(img,center,size,hue,alpha,rotation,aspect=1){
@@ -1070,11 +1077,9 @@ export function paintArmyCast(geometry,draw,rotation,cast,progress){
 
 export function combatScene(field,world){
  const stage=arenaWorldView(field);
- const canvas=stage?null:document.createElement('canvas');
- if(canvas){canvas.className='combat-fx combat-depth';canvas.setAttribute('aria-hidden','true');field.append(canvas)}
- const ctx=canvas?.getContext('2d');
- let frame=0,scene=null;
+ let canvas,ctx,frame=0,scene=null;
  function draw(now){
+  frame=0;
   if(!scene)return;
   const {width,height,project,duration,start}=scene,q=limit((now-start)/duration);
   ctx.clearRect(0,0,width,height);
@@ -1090,19 +1095,29 @@ export function combatScene(field,world){
   paintScene(worldEffect(geometry,draw,rotation),scene,q);
   return true;
  }
- function cast(a,b,event,{duration,at},targets=[]){
-  if(!ctx&&!stage)return;
-  const width=field.clientWidth,height=field.clientHeight,dpr=Math.min(1.75,window.devicePixelRatio||1);
-  if(!width||!height)return;
-  const w=Math.ceil(width*dpr),h=Math.ceil(height*dpr);
-  if(canvas){
-   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineCap='round';ctx.lineJoin='round';
+ function drawCanvas(){
+  if(!scene)return;
+  if(!canvas){
+   canvas=document.createElement('canvas');canvas.className='combat-fx combat-depth';canvas.setAttribute('aria-hidden','true');
+   ctx=canvas.getContext('2d');field.append(canvas);
   }
+  if(!ctx)return;
+  const {width,height}=scene;
+  const dpr=Math.min(1,window.devicePixelRatio||1,Math.sqrt(240_000/(width*height)));
+  const w=Math.ceil(width*dpr),h=Math.ceil(height*dpr);
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineCap='round';ctx.lineJoin='round';
+  canvas.hidden=false;scene.project=arenaProjection(field,world);
+  frame=requestAnimationFrame(draw);
+ }
+ function cast(a,b,event,{duration,at},targets=[]){
+  const width=field.clientWidth,height=field.clientHeight;
+  if(!width||!height)return;
+  cancelAnimationFrame(frame);frame=0;
+  if(canvas)canvas.hidden=true;
   const g=effectGeometry(a,b,event,at,world.clientWidth,targets);
-  scene={width,height,project:canvas?arenaProjection(field,world):null,g,at,duration,start:performance.now()};
-  if(stage)stage.setEffect(drawDepth);
-  else if(!frame)frame=requestAnimationFrame(draw);
+  scene={width,height,g,at,duration,start:performance.now()};
+  if(!stage?.setEffect(drawDepth,drawCanvas))drawCanvas();
  }
  function stop(){cancelAnimationFrame(frame);frame=0;scene=null;stage?.setEffect(null);canvas?.remove()}
  return {cast,stop};

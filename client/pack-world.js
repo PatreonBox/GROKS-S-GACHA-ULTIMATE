@@ -4,6 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const radians=THREE.MathUtils.degToRad;
 const clamp=THREE.MathUtils.clamp;
 const loader=new GLTFLoader();
+const smoothstep=THREE.MathUtils.smoothstep;
 
 function releaseAsset(scene){
  const textures=new Set(),materials=new Set(),geometries=new Set();
@@ -40,9 +41,9 @@ export function packStudio(){
  const canvas=document.createElement('canvas');
  canvas.className='pack-model-canvas';canvas.setAttribute('aria-hidden','true');
  let renderer;
- try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})}
+ try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'low-power'})}
  catch{return {show(){}}}
- renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.8));
+ renderer.setClearColor(0,0);
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,16);
  camera.position.z=4;
  scene.environment=studioLight();scene.environmentIntensity=.72;
@@ -54,9 +55,10 @@ export function packStudio(){
  const cardGeometry=new THREE.BoxGeometry(1,1,1);
  const cardMaterials=[0xcecfde,0x343145,0xf3dfab,0x383c55].map(color=>new THREE.MeshStandardMaterial({color,roughness:.66}));
  let state=null,source=null,front=null,lip,halfWidth,stock=null;
- let seal=null,flat=null,normals=null,pouch=null,pouchRest=null;
+ let seal=null,flat=null,normals=null,lastPeel=null,pouch=null,pouchRim=[];
  let frame=0,generation=0,lost=false,lastCount=0,lastCurl='';
- const observer=new ResizeObserver(schedule);
+ let sized=false,fitCount=0,bufferWidth=0,bufferHeight=0,bufferRatio=0;
+ const observer=new ResizeObserver(()=>{sized=false;schedule()});
  function schedule(){if(!frame&&!lost&&state)frame=requestAnimationFrame(draw)}
  canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault();lost=true;state?.element.removeAttribute('data-rendered');
@@ -64,7 +66,7 @@ export function packStudio(){
  canvas.addEventListener('webglcontextrestored',()=>{lost=false;schedule()});
  function clearModel(){
   seal?.geometry.dispose();pouch?.geometry.dispose();
-  rig.clear();front=null;stock=null;seal=null;pouch=null;flat=null;normals=null;pouchRest=null;source=null;lastCount=0;lastCurl='';
+  rig.clear();front=null;stock=null;seal=null;pouch=null;flat=null;normals=null;lastPeel=null;pouchRim=[];source=null;lastCount=0;lastCurl='';
  }
  function trimCache(){
   for(const [key,entry] of cache){
@@ -92,12 +94,20 @@ export function packStudio(){
   lip=source.userData.lip;halfWidth=source.userData.halfWidth;
   if(state.mode!=='preview'){
    pouch=front.getObjectByName('Pouch');pouch.geometry=pouch.geometry.clone();
-   pouchRest=pouch.geometry.attributes.position.array.slice();
+   const body=pouch.geometry.attributes.position;
+   if(state.mode==='sealed')body.setUsage(THREE.DynamicDrawUsage);
+   // The sealed sides and bottom stay still while the mouth yields behind the cut.
+   for(let i=0;i<body.count;i++){
+    const y=body.getY(i),yieldAt=smoothstep(y,lip-.16,lip);
+    if(yieldAt)pouchRim.push({i,x:body.getX(i),y,z:body.getZ(i),yieldAt});
+   }
    const strip=front.getObjectByName('Seal');
    if(state.mode==='open'){strip.visible=false}
    else{
     seal=strip;seal.geometry=strip.geometry.clone();
-    flat=seal.geometry.attributes.position.array.slice();normals=seal.geometry.attributes.normal.array.slice();
+    const {position,normal}=seal.geometry.attributes;
+    position.setUsage(THREE.DynamicDrawUsage);normal.setUsage(THREE.DynamicDrawUsage);
+    flat=position.array.slice();normals=normal.array.slice();lastPeel=new Float32Array(position.count);
    }
    stock=new THREE.Group();
    for(let i=0;i<state.cardCount;i++){
@@ -112,7 +122,7 @@ export function packStudio(){
   lastCount=1;
  }
  function pile(){
-  const count=state.mode==='open'?1:Math.min(5,Math.max(1,state.count));
+  const count=state.mode==='open'?1:Math.min(3,Math.max(1,state.count));
   while(lastCount<count){rig.add(source.clone(true));lastCount++}
   while(lastCount>count){rig.remove(rig.children[lastCount-1]);lastCount--}
   for(let i=1;i<count;i++){
@@ -128,21 +138,21 @@ export function packStudio(){
   const stamp=p+'/'+d;
   if(!pouch||stamp===lastCurl)return;
   lastCurl=stamp;
-  const span=halfWidth*2,body=pouch.geometry.attributes.position;
+  const span=halfWidth*2,invSpan=d/span,body=pouch.geometry.attributes.position,open=smoothstep(p,.86,1);
   // Only the section behind the moving tear can relax and open around the cards.
-  for(let i=0;i<body.count;i++){
-   const k=i*3,x=pouchRest[k],y=pouchRest[k+1],z=pouchRest[k+2];
-   const u=.5+d*x/span;
-   const loose=Math.max(THREE.MathUtils.smoothstep(p-u,0,.17),THREE.MathUtils.smoothstep(p,.86,1));
-   const rim=loose*THREE.MathUtils.smoothstep(y,lip-.16,lip);
+  for(const {i,x,y,z,yieldAt} of pouchRim){
+   const rim=Math.max(smoothstep(p-.5-x*invSpan,0,.17),open)*yieldAt;
    body.setXYZ(i,x,y-.031*rim,z+Math.sign(z)*.016*rim);
   }
   body.needsUpdate=true;
-  if(!seal)return;
+  if(!seal||state.releasedAt&&p===1)return;
   const pos=seal.geometry.attributes.position,nor=seal.geometry.attributes.normal;
   for(let i=0;i<pos.count;i++){
    const k=i*3,x=flat[k],y=flat[k+1],z=flat[k+2];
-   const u=.5+d*x/span,peel=Math.max(0,p-u),angle=peel*1.69;
+   const peel=Math.max(0,p-.5-x*invSpan);
+   if(!peel&&!lastPeel[i])continue;
+   lastPeel[i]=peel;
+   const angle=peel*1.69;
    const lever=peel*span,lift=y-lip,c=Math.cos(angle),s=Math.sin(angle);
    pos.setXYZ(i,x+d*(lever*(1-c)+lift*s),y+lever*s*.34+lift*(c-1),z+.072*peel*peel);
    const nx=normals[k],ny=normals[k+1];
@@ -150,18 +160,28 @@ export function packStudio(){
   }
   pos.needsUpdate=true;nor.needsUpdate=true;
  }
+ function fitCamera(extra){
+  if(sized&&fitCount===extra)return true;
+  const host=state.element,hostWidth=host.clientWidth,hostHeight=host.clientHeight;
+  const width=canvas.clientWidth,height=canvas.clientHeight;
+  if(!width||!height||!hostWidth||!hostHeight)return false;
+  const preview=state.mode==='preview';
+  const ratio=Math.min(devicePixelRatio||1,preview?1.6:1.25,Math.sqrt((preview?480_000:260_000)/(width*height)));
+  if(width!==bufferWidth||height!==bufferHeight||ratio!==bufferRatio){
+   renderer.setDrawingBufferSize(width,height,ratio);bufferWidth=width;bufferHeight=height;bufferRatio=ratio;
+  }
+  const visibleHeight=Math.max(1.025,(halfWidth*2+extra*.052)*hostHeight/hostWidth);
+  const h=height/hostHeight*visibleHeight,w=h*width/height;
+  camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();
+  sized=true;fitCount=extra;
+  return true;
+ }
  function draw(now){
   frame=0;
   if(lost||!source||!state||!state.element.isConnected)return;
-  const width=canvas.clientWidth,height=canvas.clientHeight;
-  if(!width||!height)return;
-  const host=state.element,size=renderer.getSize(new THREE.Vector2());
-  if(width!==size.x||height!==size.y)renderer.setSize(width,height,false);
   pile();
   const extra=lastCount-1;
-  const visibleHeight=Math.max(1.025,(halfWidth*2+extra*.052)*host.clientHeight/Math.max(1,host.clientWidth));
-  const h=height/Math.max(1,host.clientHeight)*visibleHeight,w=h*width/height;
-  camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();
+  if(!fitCamera(extra))return;
   const p=state.progress;
   rig.position.set(-extra*.018,0,0);
   // Screen-space pitch stays under the pointer even after the pack turns over.
@@ -176,10 +196,10 @@ export function packStudio(){
   bend();
   if(seal){
    const fly=state.releasedAt?clamp((now-state.releasedAt)/425,0,1):0;
-   seal.visible=fly<1;
+   seal.visible=state.mode!=='open'&&fly<1;
    seal.position.set(-state.direction*fly*.73,.17*Math.sin(Math.PI*fly)-.22*fly*fly,.2*fly);
    seal.rotation.set(.8*fly,.4*fly,-state.direction*fly*1.65);
-   if(state.releasedAt&&fly<1)schedule();
+   if(seal.visible&&state.releasedAt)schedule();
   }
   renderer.render(scene,camera);
   state.element.setAttribute('data-rendered','');
@@ -187,10 +207,14 @@ export function packStudio(){
  return {show(next){
   if(state===next){schedule();return}
   generation++;const ticket=generation;
+  const reuse=source&&state?.mode==='sealed'&&next?.mode==='open'&&state.asset===next.asset&&state.cardCount===next.cardCount;
+  if(reuse)next.direction=state.direction;
   observer.disconnect();state?.element.removeAttribute('data-rendered');
-  clearModel();canvas.remove();state=next;
+  if(!reuse)clearModel();
+  canvas.remove();state=next;sized=false;
   if(!state)return;
   state.element.append(canvas);observer.observe(state.element);
+  if(reuse){schedule();return}
   asset(state.asset).then(model=>{
    if(ticket!==generation||!state?.element.isConnected)return;
    build(model);schedule();

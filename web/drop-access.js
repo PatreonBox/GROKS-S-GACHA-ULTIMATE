@@ -41,6 +41,17 @@ const version8Steps=Object.freeze([
 export const dropAccessVersion=11;
 const steps=Object.freeze(version8Steps.map((step,index)=>Object.freeze({...step,level:step.level+index})));
 export const dropUnlocks=steps.slice(1);
+const chanceScales=[.1,.22,.42,.68,1];
+export const dropChanceMaturity=chanceScales.length-1;
+const difficultyUnlockLevels=difficulties.map((_,tier)=>steps.find(step=>step.tier>=tier).level);
+const rarityUnlockLevels=Array.from({length:steps.at(-1).rarity+1},(_,rarity)=>steps.find(step=>step.rarity>=rarity).level);
+function unlockedChance(level,unlock){
+ if(level<unlock)return 0;
+ if(unlock===0)return 1;
+ return chanceScales[Math.min(dropChanceMaturity,Math.floor(level)-unlock)];
+}
+export const difficultyDropScale=(tier,level)=>unlockedChance(level,difficultyUnlockLevels[tier]);
+export const rarityDropScale=(rarity,level)=>unlockedChance(level,rarityUnlockLevels[rarity]);
 export const dropAccess=(level,version=dropAccessVersion)=>{
  const table=version<7?previousSteps:version===7?version7Steps:version<dropAccessVersion?version8Steps:steps;
  return table.findLast(step=>level>=step.level)||table[0];

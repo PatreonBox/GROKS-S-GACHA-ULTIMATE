@@ -4194,6 +4194,51 @@ test('Difficulty caps apply to refocused banner and coin rolls at every unlock t
  assert.match(dropAccessSummary(27),/Level 28 unlocks Impossible/);
 });
 
+test('New unlocks ease into the banner table and share consistent draw and quote odds',async()=>{
+ const catalogue=await demonCatalogue(pool);
+ for(const id of ['standard','special','pro'])for(const luck of [0,400]){
+  const rate=level=>bannerOdds(id,level,{luck})[4].percent;
+  assert.equal(rate(9),0);
+  for(let level=10;level<=14;level++)assert.ok(rate(level)>rate(level-1));
+  assert.ok(rate(10)<rate(28)*.1);
+  assert.ok(rate(13)<rate(28)*.65);
+ }
+ const wallet={playerXp:playerXpAt(12),luck:120,bonus:0};
+ const sheet=await bannerOddsBreakdown(pool,wallet,'standard');
+ const legendary=sheet.filter(row=>row.index===4);
+ const weights=bannerOdds('standard',12,{luck:wallet.luck});
+ assert.deepEqual(legendary.map(row=>row.category),['Insane Demon','Extreme Demon']);
+ assert.ok(Math.abs(legendary.reduce((total,row)=>total+row.adjusted,0)-weights[4].percent)<1e-10);
+ assert.ok(legendary[1].adjusted<legendary[0].adjusted*.08);
+ const opening=rollDemonBanner('standard',1,wallet,{catalogue},n=>n-1);
+ assert.equal(opening.rows[0][6],'Extreme Demon');
+ assert.equal(opening.drawGroupPercents[0],legendary[1].adjusted);
+});
+
+test('Coin packs hold back new difficulty and rank odds while preserving saved openings',async()=>{
+ const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
+ const pack=packs.find(pack=>pack.id==='epic');
+ const quote=(playerLevel,version)=>oddsFor(pack,0,{playerLevel,version})[8].percent;
+ assert.deepEqual([7,8,9,10,11,12,28].map(level=>quote(level)),[0,.005,.011,.021,.034,.05,.05]);
+ const oldPercent=quote(8,11);
+ assert.ok(oldPercent>quote(8));
+ const opening=rollPacks(pack,1,{playerXp:playerXpAt(8),luck:0,bonus:0},pools,n=>n-1);
+ assert.equal(opening.rows[0][6],'Hard Demon');
+ assert.equal(opening.drawDifficultyPercents[0],quote(8));
+ const saved=orderedPull({...opening,packOddsVersion:11,drawDifficultyPercents:undefined});
+ assert.equal(saved[0].difficultyPercent,oldPercent);
+
+ const ancient=packs.find(pack=>pack.id==='mythic'),ranks=pools[10],tier=oddsFor(ancient,0,{playerLevel:20})[10].percent;
+ const rankRate=(rank,level)=>extremeOdds(rank,extremeTable(ranks,undefined,level),tier);
+ assert.equal(rankRate(75,20),0);
+ assert.ok(rankRate(76,20)>0&&rankRate(76,20)<rankRate(76,24));
+ assert.ok(rankRate(1,24)>0&&rankRate(1,24)<rankRate(1,28));
+ const run=rollPacks(ancient,1,{playerXp:playerXpAt(20),luck:0,bonus:0},pools,
+  n=>n===1_000_000?n-1:n===10_000?n-1:0);
+ assert.ok(run.rows[0][10]>=76);
+ assert.ok(Math.abs(orderedPull(run)[0].percent-rankRate(run.rows[0][10],20))<1e-12);
+});
+
 test('Banner previews cover ten difficulties and use eligible levels with art',async()=>{
  const f=fixture(),player=await f.open(),categories=difficulties.slice(1);
  const previews=async level=>{

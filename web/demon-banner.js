@@ -6,7 +6,7 @@ import {rankOddsVersion} from './card-economy.js';
 import {defaultOpeningXp,playerProgress} from './player-progression.js';
 import {featureLevel} from './level-access.js';
 import {bannerImpossibleOneIn,impossibleCategory} from './impossible-cards.js';
-import {difficulties,dropAccess,dropAccessSummary,dropEligible,dropUnlocks,proportionalWeights} from './drop-access.js';
+import {difficulties,difficultyDropScale,dropAccess,dropAccessSummary,dropEligible,dropUnlocks,proportionalWeights,rarityDropScale} from './drop-access.js';
 
 
 export const demonBanners={
@@ -25,6 +25,12 @@ const sharedWeights=[
  {'Insane Demon':15_625,'Extreme Demon':3_333}
 ];
 const baseWeights=[...sharedWeights.map(group=>Object.values(group).reduce((a,b)=>a+b,0)),2_150,700,300,100,55,22,8];
+const regularWeight=baseWeights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
+function bannerDifficultyWeight(index,category,level){
+ const weight=sharedWeights[index]?.[category];
+ if(weight===undefined)return 1;
+ return level===undefined?weight:Math.round(weight*difficultyDropScale(difficulties.indexOf(category),level));
+}
 export const featuredOddsMultiplier=10;
 export const bannerSlideDifficulties=Object.freeze(difficulties.slice(1));
 export const keyBannerLevelCap=100;
@@ -48,21 +54,26 @@ export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,group
  const unit=tickets/1_000_000;
  const weights=baseWeights.map((weight,i)=>{
   if(i>maximum||groups&&!groups[i].length)return 0;
-  if(!allRarities&&sharedWeights[i])weight=Object.entries(sharedWeights[i]).reduce((sum,[category,value])=>
-   sum+(difficulties.indexOf(category)<=access.tier?value:0),0);
+  if(!allRarities){
+   weight=sharedWeights[i]?Object.keys(sharedWeights[i]).reduce((sum,category)=>
+    sum+bannerDifficultyWeight(i,category,level),0):Math.round(weight*rarityDropScale(i,level));
+  }
   return unit*(i<legendaryIndex||!weight?weight:Math.max(1,Math.round(weight*multiplier))*(id==='pro'?proOddsMultiplier:1));
  });
  weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?tickets/bannerImpossibleOneIn(id):0);
  let premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);
  const ceiling=Math.floor(tickets*.99),rebalance=premium>ceiling;
  if(id==='pro'||maximum<impossibleIndex||rebalance||groups?.some(group=>!group.length)){
-  const regular=weights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
   // Huge overrides keep an ordinary draw pool and leave the Vault ticket fixed.
   if(rebalance){
    const scaled=proportionalWeights(weights.slice(legendaryIndex,impossibleIndex),ceiling-weights[impossibleIndex]);
    weights.splice(legendaryIndex,scaled.length,...scaled);
    premium=ceiling;
   }
+  const regular=unit*regularWeight;
+  const withheld=regular-weights.slice(0,legendaryIndex).reduce((sum,weight)=>sum+weight,0);
+  // Give withheld Rare and Epic tickets to starter groups, never to other early unlocks.
+  weights[1]+=withheld*weights[1]/(weights[0]+weights[1]||1);
   for(let i=1;i<legendaryIndex;i++)weights[i]=Math.floor(weights[i]*(tickets-premium)/regular);
  }
  weights[0]=tickets-weights.slice(1).reduce((sum,weight)=>sum+weight,0);
@@ -83,12 +94,12 @@ export function maxBannerDraws(wallet,id){
 const catalogueCache=new WeakMap();
 // Choose a difficulty by its authored chance before choosing a level within it.
 // Adding more levels to the Card Index must not make that difficulty easier to roll.
-function difficultyPools(groups){
+function difficultyPools(groups,level){
  return groups.map((group,index)=>{
   const pools=new Map();
   for(const row of group){
    const category=row[6];
-   if(!pools.has(category))pools.set(category,{category,weight:sharedWeights[index]?.[category]??1,rows:[]});
+   if(!pools.has(category))pools.set(category,{category,weight:bannerDifficultyWeight(index,category,level),rows:[]});
    pools.get(category).rows.push(row);
   }
   const parts=[...pools.values()],total=parts.reduce((sum,part)=>sum+part.weight,0);
@@ -177,19 +188,20 @@ export async function prepareDemonTest(args,getPool){
  return {...prepared,selection:{card,candidates,finish}};
 }
 
-function availableBannerGroups(catalogue,access){
+function availableBannerGroups(catalogue,level){
+ const access=dropAccess(level);
  if(access.fullList)return catalogue;
  const cache=catalogue.filtered??=new Map();
- if(!cache.has(access.level)){
+ if(!cache.has(level)){
   const groups=catalogue.groups.map(group=>group.filter(row=>dropEligible(row,access)));
-  cache.set(access.level,{groups,buckets:difficultyPools(groups)});
+  cache.set(level,{groups,buckets:difficultyPools(groups,level)});
  }
- return cache.get(access.level);
+ return cache.get(level);
 }
 
 export async function bannerShowcaseLevels(getPool,hasArt,wallet){
  const level=playerProgress(wallet?.playerXp).level;
- const available=availableBannerGroups(await demonCatalogue(getPool),dropAccess(level)),{groups}=available;
+ const available=availableBannerGroups(await demonCatalogue(getPool),level),{groups}=available;
  const luck=effectiveLuckLevel(wallet),options={groups,luck,luckOverride:wallet.luckOverride};
  const standard=bannerDistribution(bannerOdds('standard',level,options),available);
  const pro=bannerDistribution(bannerOdds('pro',level,options),available);
@@ -261,7 +273,7 @@ function bannerDistribution(odds,{buckets},target=null,floor=0){
 export async function bannerOddsBreakdown(getPool,wallet,id,targetId,{details=false}={}){
  const {catalogue,target}=await prepareDemonPull({banner:id,targetId},getPool);
  const level=playerProgress(wallet.playerXp).level,access=dropAccess(level);
- const available=availableBannerGroups(catalogue,access),{groups}=available;
+ const available=availableBannerGroups(catalogue,level),{groups}=available;
  const luck=effectiveLuckLevel(wallet),focus=target&&dropEligible(target,access)?target:null;
  const raw=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);
  const adjusted=bannerDistribution(bannerOdds(id,level,{luck,groups,luckOverride:wallet.luckOverride}),available,focus);
@@ -294,7 +306,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   if(!candidates.length)throw Error('This difficulty is locked. '+dropAccessSummary(level));
   selection={...selection,candidates};
  }
- const available=availableBannerGroups(catalogue,access),{groups}=available;
+ const available=availableBannerGroups(catalogue,level),{groups}=available;
  const luck=effectiveLuckLevel(wallet),pity=bannerPity(wallet,id);
  const odds=bannerOdds(id,level,{luck,groups,luckOverride:wallet.luckOverride});
  const rawTable=bannerDistribution(bannerOdds(id,level,{base:true,groups}),available);

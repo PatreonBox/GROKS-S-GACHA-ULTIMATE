@@ -55,7 +55,7 @@ function bannerOddsTable(label,group,rows){
 function bannerOddsMarkup(id,{rows,level,luckPercent,luckOverride,levelMultiplier,featured,guarantees}){
  const ranked=row=>row.category==='Extreme Demon'||row.category===impossibleCategory;
  const ordinary=rows.filter(row=>!ranked(row)),ranks=rows.filter(ranked);
- return '<div class="banner-odds-summary"><p>Chance per card, before guarantees.</p><dl>'+
+ return '<div class="banner-odds-summary"><p>Chance per card, before guarantees. Newly unlocked tiers start rare and improve over four levels. Vault odds are fixed.</p><dl>'+
   '<div><dt>Level '+exactAmount(level)+'</dt><dd>×'+oddsNumber.format(levelMultiplier)+'</dd></div>'+
   '<div><dt>Gacha Luck'+(luckOverride!=null?' · testing':'')+'</dt><dd>'+compactStat(luckPercent,oddsNumber)+'%</dd></div>'+
   '</dl></div>'+(featured?'<div class="banner-odds-featured"><strong>Featured · '+esc(featured.name)+'</strong>'+

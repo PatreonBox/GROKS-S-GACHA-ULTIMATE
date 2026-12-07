@@ -28,7 +28,7 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
  const tag=enemy?'button':'div';
  const state=down?'KNOCKED OUT':active?(enemy?'RIVAL TURN':'YOUR TURN'):selected&&!enemy?'UP NEXT':'';
  const flags=[unit.shield?'Shield '+stat(unit.shield):'',unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
- const style='--unit:'+tint+';--hp:'+(100*unit.hp/unit.maxHp)+'%';
+ const style='--unit:'+tint+';--hp-ratio:'+(unit.hp/unit.maxHp);
  const target=enemy?'data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
  return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
   '<div class="arena-card-body card-stock"'+(down?' data-fallen':'')+'>'+cardChassis(unit)+
@@ -141,7 +141,7 @@ function syncBoard(current,next){
  for(const fresh of next.querySelectorAll('[data-unit]')){
   const old=current.querySelector('[data-unit="'+fresh.dataset.unit+'"]');
   old.className=fresh.className;
-  old.style.setProperty('--hp',fresh.style.getPropertyValue('--hp'));
+  old.style.setProperty('--hp-ratio',fresh.style.getPropertyValue('--hp-ratio'));
   if(old.tagName==='BUTTON'){
    old.disabled=fresh.disabled;
    old.setAttribute('aria-label',fresh.getAttribute('aria-label'));old.setAttribute('aria-pressed',fresh.getAttribute('aria-pressed'));

@@ -139,6 +139,10 @@
 }
 .combat-depth{z-index:11}
 .combat-contact{z-index:12}
+.live-arena .full-card[data-unit] .hp i{
+ width:100%;transform:scaleX(var(--hp-ratio,1));transform-origin:left;transition:transform .17s ease;
+}
+@media(prefers-reduced-motion:reduce){.live-arena .full-card[data-unit] .hp i{transition:none}}
 .arena-view.cinematic-active::after{
  content:"";position:absolute;inset:0;pointer-events:none;z-index:9;
  background:radial-gradient(ellipse at 50% 44%,transparent 24%,#08091148 66%,#070813b3),

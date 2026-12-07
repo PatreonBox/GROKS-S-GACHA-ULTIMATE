@@ -528,13 +528,14 @@ test('Live demon art uses public verification or level-matched completion videos
 test('An enemy knockout plays the short GD death cue even with the combat bank loaded',async t=>{
  let finishFade;
  const fade=new Promise(resolve=>{finishFade=resolve});
- const particles=[],clips=[],globals={document:globalThis.document,window:globalThis.window,matchMedia:globalThis.matchMedia,Image:globalThis.Image};
- const node={classList:{add(){},remove(){}},style:{setProperty(){}},dataset:{},append(){},remove(){},setAttribute(){},
+ const particles=[],clips=[],globals={document:globalThis.document,window:globalThis.window,matchMedia:globalThis.matchMedia,Image:globalThis.Image,ResizeObserver:globalThis.ResizeObserver};
+ const node={classList:{add(){},remove(){}},style:{setProperty(){}},dataset:{unit:'enemies-0'},offsetWidth:80,offsetHeight:30,offsetLeft:0,offsetTop:0,append(){},remove(){},setAttribute(){},
   getBoundingClientRect:()=>({left:0,top:0,width:80,height:30}),querySelector:()=>({src:'/test.webp'}),closest:()=>node};
  const field={...node,clientWidth:120,querySelector:()=>({querySelectorAll:()=>[]})};
  globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>{const particle={...node,dataset:{},getAnimations:()=>[{finished:fade}]};particles.push(particle);return particle},createTextNode:text=>text});
  globalThis.matchMedia=()=>({matches:true});
  globalThis.Image=class {};
+ globalThis.ResizeObserver=class {observe(){}disconnect(){}};
  globalThis.window=Object.assign(new EventTarget(),{AudioContext:class {
   state='running';currentTime=0;
   createDynamicsCompressor(){return {connect(){},threshold:{},knee:{},ratio:{},attack:{},release:{}}}
@@ -547,7 +548,7 @@ test('An enemy knockout plays the short GD death cue even with the combat bank l
  try{
   const sound=createPackSound();
   await Promise.all([sound.prepareGame('gdDeath'),sound.prepareGame('combatReactions')]);
-  const root={querySelector:selector=>selector==='.battle-lanes'?field:selector.includes('enemies-0')?node:null};
+  const root={querySelector:selector=>selector==='.battle-lanes'?field:null,querySelectorAll:()=>[node]};
   const before={allies:[],enemies:[{id:14,name:'Rival'}]},after={events:[{kind:'knockout',side:'enemies',index:0,amount:11}]};
   const bounties=[];
   let finished=false;
@@ -564,15 +565,17 @@ test('An enemy knockout plays the short GD death cue even with the combat bank l
 });
 
 test('Battle rage only rolls on a surviving low-health crossing and observes a cooldown across turns',t=>{
- const globals={document:globalThis.document,matchMedia:globalThis.matchMedia,Image:globalThis.Image};
+ const globals={document:globalThis.document,matchMedia:globalThis.matchMedia,Image:globalThis.Image,ResizeObserver:globalThis.ResizeObserver};
  const particles=[],cues=[];
- const element=()=>({dataset:{},style:{setProperty(){}},classList:{add(){},remove(){}},offsetHeight:90,offsetWidth:70,
-  getBoundingClientRect:()=>({left:0,top:0,width:70,height:90}),append(){},remove(){this.removed=true},setAttribute(){},querySelector:()=>({src:'face'})});
+ const element=()=>({dataset:{},style:{setProperty(){}},classList:{add(){},remove(){}},offsetHeight:90,offsetWidth:70,offsetLeft:0,offsetTop:0,
+  getBoundingClientRect:()=>({left:0,top:0,width:70,height:90}),append(){},remove(){this.removed=true},setAttribute(){},querySelector:()=>({src:'face'}),closest:()=>null});
  const unit=element(),world={querySelectorAll:()=>[]},field={...element(),clientWidth:340,querySelector:()=>world};
- const root={querySelector:selector=>selector==='.battle-lanes'?field:selector.includes('data-unit')?unit:null};
+ unit.dataset.unit='enemies-0';
+ const root={querySelector:selector=>selector==='.battle-lanes'?field:null,querySelectorAll:()=>[unit]};
  const sound={preloadCampaignAttacks(){},preloadCombatSupport(){},playCombatSupport(cue){cues.push(cue);return true},playCampaignAttack(){return true}};
  globalThis.document={createElement(){const el=element();particles.push(el);return el},createTextNode:text=>text};
  globalThis.matchMedia=()=>({matches:true});globalThis.Image=class {};
+ globalThis.ResizeObserver=class {observe(){}disconnect(){}};
  t.mock.timers.enable({apis:['setTimeout']});
  let now=10_000,roll=0;
  t.mock.method(performance,'now',()=>now);t.mock.method(Math,'random',()=>roll);

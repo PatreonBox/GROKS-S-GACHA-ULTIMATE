@@ -5,13 +5,14 @@ const squares=Array.from({length:18},(_,i)=>{
  return '<i style="--x:'+x+'%;--y:'+(30+(i*19)%65)+'%;--size:'+(3+(i*5)%8)+'px;--rise:-'+(32+(i*9)%77)+'px;--drift:'+(i%2?1:-1)*(8+(i*7)%39)+'px;--duration:'+(6+(i*7)%8)+'s;--delay:-'+(i*.81).toFixed(2)+'s"></i>';
 }).join('');
 export const packAmbience='<div class="pack-ambience" aria-hidden="true">'+squares+'</div>';
+export const cardExitFraction=.52;
 
 export function packHand(items,wrapper){
  return '<div class="pack-draw-layout"><div class="pack-pouch" aria-hidden="true">'+wrapper+'</div>'+
   '<div class="pack-hand"><div class="hand-grid" style="--hand:'+items.length+'">'+items.map(({row,rarity,html},i)=>
    '<div class="pack-card" data-unseen><div class="pack-card-stock card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
    '<button type="button" class="pack-card-back gd-card-back" data-pack-flip="'+i+'" disabled aria-label="Flip card '+(i+1)+'">'+
-   cardBackMark({id:row[0],difficulty:row[6]},rarity)+'</button><div class="pack-card-front" inert>'+html+'</div></div></div>'
+   cardBackMark({id:row[0],difficulty:row[6]},rarity)+'</button><div class="pack-card-front" inert><template>'+html+'</template></div></div></div>'
   ).join('')+'</div></div></div><p class="pack-hand-hint" role="status"></p>';
 }
 
@@ -41,11 +42,11 @@ export function drawFromWrapper(slot,pouch,reduced){
  // The exposed portion grows by exactly the distance the card has cleared the mouth.
  return slot.animate([
   {transform:pose(x,y,scale),clipPath:'inset(0 0 100% 0)',easing:'cubic-bezier(.3,0,.56,1)'},
-  {offset:.52,transform:pose(x,y-lift,scale),clipPath:'inset(0 0 0% 0)',easing:'cubic-bezier(.36,0,.56,1)'},
+  {offset:cardExitFraction,transform:pose(x,y-lift,scale),clipPath:'inset(0 0 0% 0)',easing:'cubic-bezier(.36,0,.56,1)'},
   {offset:.70,transform:pose(beside,y-lift-3,scale,side*5),clipPath:'inset(0 0 0% 0)',easing:'cubic-bezier(.22,.55,.26,1)'},
   {offset:.94,transform:pose(x*.015,-2,1.008,-side*.6),clipPath:'inset(0 0 0% 0)'},
   {transform:pose(0,0,1),clipPath:'inset(0 0 0% 0)'}
- ],{duration:670,easing:'linear'});
+ ],{duration:550,easing:'linear'});
 }
 
 export function flipPackCard(slot,reduced){

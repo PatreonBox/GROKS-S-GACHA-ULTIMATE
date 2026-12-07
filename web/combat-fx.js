@@ -10,10 +10,15 @@ export function combatEffects(field){
  prepareImpactParticles();
  if(!atlas){atlas=new Image();atlas.src='/assets/battle/school-fx.webp';atlas.decode?.().catch(()=>{})}
  const canvas=document.createElement('canvas');canvas.className='combat-fx combat-contact';canvas.setAttribute('aria-hidden','true');field.append(canvas);
- const ctx=canvas.getContext('2d');let traces=[],impacts=[],charges=[],frame=0,width=0,height=0;
+ const ctx=canvas.getContext('2d');let traces=[],impacts=[],charges=[],frame=0,width=0,height=0,ratio=0;
+ let sizeDirty=true;
+ const sizeObserver=new ResizeObserver(()=>{sizeDirty=true});
+ sizeObserver.observe(field);
  function resize(){
-  const rect=field.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
-  if(width===rect.width&&height===rect.height)return;width=rect.width;height=rect.height;
+  sizeDirty=false;
+  const rect=field.getBoundingClientRect(),dpr=Math.min(1.5,devicePixelRatio||1,Math.sqrt(360_000/(rect.width*rect.height)));
+  if(width===rect.width&&height===rect.height&&ratio===dpr)return;
+  width=rect.width;height=rect.height;ratio=dpr;
   canvas.width=Math.ceil(width*dpr);canvas.height=Math.ceil(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
  }
  function line(pts,color,w=2){ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()}
@@ -53,6 +58,7 @@ export function combatEffects(field){
   ctx.globalAlpha=1;ctx.shadowBlur=0;
  }
  function loop(now){
+  if(sizeDirty)resize();
   ctx.clearRect(0,0,width,height);
   traces=traces.filter(t=>now<t.start+t.ms);impacts=impacts.filter(t=>now<t.start+t.ms);charges=charges.filter(t=>now<t.start+t.ms);
   for(const charge of charges)paintCharge(ctx,charge,now);
@@ -60,7 +66,7 @@ export function combatEffects(field){
   for(const hit of impacts)paintImpact(ctx,hit,now);
   frame=traces.length||impacts.length||charges.length?requestAnimationFrame(loop):0;
  }
- function schedule(){resize();if(!frame)frame=requestAnimationFrame(loop)}
+ function schedule(){if(!frame)frame=requestAnimationFrame(loop)}
  function launch(a,b,event,ms){
   if(!ctx)return;
   const type=event.school||'ward';
@@ -77,5 +83,5 @@ export function combatEffects(field){
   if(impacts.length>=12)impacts.shift();
   impacts.push(makeImpact(point,event,cardWidth,origin,maxHp));schedule();
  }
- return {launch,charge,impact,stop(){cancelAnimationFrame(frame);traces=[];impacts=[];charges=[];canvas.remove()}};
+ return {launch,charge,impact,stop(){cancelAnimationFrame(frame);sizeObserver.disconnect();traces=[];impacts=[];charges=[];canvas.remove()}};
 }

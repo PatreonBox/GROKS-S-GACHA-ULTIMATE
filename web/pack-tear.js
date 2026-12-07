@@ -1,11 +1,10 @@
 // A single cut runs across the crimp. Both a tap and a drag finish the same seal.
 export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
  const events=new AbortController(),options={signal:events.signal};
- let pointer=null,frame=0,amount=0,startX=0,distance=1,dragged=false,opening=false;
+ let pointer=null,frame=0,amount=0,startX=0,distance=1,dragged=false,opening=false,fromRight=false;
  function show(value){
   amount=value;
-  button.style.setProperty('--tear',String(value));
-  onProgress?.(value,button.classList.contains('rip-from-right'));
+  onProgress?.(value,fromRight);
  }
  function animate(to,duration,done){
   cancelAnimationFrame(frame);
@@ -37,7 +36,7 @@ export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
  }
  button.addEventListener('pointerdown',event=>{
   if(opening||pointer!==null||event.button!==0||!event.isPrimary)return;
-  cancelAnimationFrame(frame);
+  cancelAnimationFrame(frame);frame=0;
   const bounds=button.getBoundingClientRect();
   pointer=event.pointerId;startX=event.clientX;distance=Math.max(1,bounds.width*.72);dragged=false;
   button.setPointerCapture(pointer);
@@ -46,9 +45,10 @@ export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
   if(opening||pointer!==event.pointerId)return;
   const dx=event.clientX-startX;
   if(!dragged&&Math.abs(dx)<6)return;
-  if(!dragged){dragged=true;button.classList.toggle('rip-from-right',dx<0)}
-  const travel=button.classList.contains('rip-from-right')?-dx:dx;
-  show(Math.max(0,Math.min(1,travel/distance)));
+  if(!dragged){dragged=true;fromRight=dx<0;button.classList.toggle('rip-from-right',fromRight)}
+  const travel=fromRight?-dx:dx;
+  amount=Math.max(0,Math.min(1,travel/distance));
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;show(amount)});
  },options);
  button.addEventListener('pointerup',event=>{
   if(!clearPointer(event)||opening||!dragged)return;

@@ -8,7 +8,7 @@ import {anchorCopy,takeCopies} from './card-copies.js';
 import {gameRead,gameCommand} from './game-client.js';
 import {changeCoins,coinLimit,normalizeCoinWallet} from './coin-economy.js';
 import {packStockLimit} from './pack-stock.js';
-import {dropAccess,dropAccessVersion,dropEligible,difficulties,proportionalWeights} from './drop-access.js';
+import {dropAccess,dropEligible,difficulties,difficultyDropScale,proportionalWeights} from './drop-access.js';
 import {playerProgress} from './player-progression.js';
 import {packLevels} from './level-access.js';
 import {effectiveLuckLevel,luckCap,luckStep} from './luck-setting.js';
@@ -36,7 +36,8 @@ export const packs=[
   base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
 ].map(pack=>({...pack,name:coinPackNames[pack.id]}));
 
-export const packOddsVersion=dropAccessVersion;
+const progressivePackOddsVersion=12;
+export const packOddsVersion=progressivePackOddsVersion;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV4={
@@ -163,6 +164,21 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
  }
  if(playerLevel!==undefined){
   const {tier}=dropAccess(playerLevel,version);
+  if(version>=progressivePackOddsVersion){
+   const scales=odds.map((_,i)=>i===impossibleTier?Number(i<=tier):difficultyDropScale(i,playerLevel));
+   const available=odds.map(({weight},i)=>weight&&scales[i]?Math.max(1,Math.round(weight*scales[i])):0);
+   const reserve=TICKETS-available.reduce((sum,weight)=>sum+weight,0);
+   if(!reserve)return odds;
+   // Route the unearned tickets to established difficulties without amplifying a new unlock.
+   const established=available.map((weight,i)=>scales[i]===1&&i!==impossibleTier?weight:0);
+   const existing=established.reduce((sum,weight)=>sum+weight,0);
+   const weights=existing
+    ?proportionalWeights(established,existing+reserve).map((weight,i)=>weight||available[i])
+    :proportionalWeights(available,TICKETS);
+   // Odds can be requested for a pack the player cannot purchase yet.
+   if(!available.some(Boolean))weights[tier]=TICKETS;
+   return odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/10000}));
+  }
   if(tier<odds.length-1){
    const allowed=odds.map(({weight},i)=>i<=tier?weight:0);
    if(!allowed.some(Boolean))allowed[tier]=TICKETS;
@@ -181,12 +197,12 @@ export function extremeReferenceTickets(luck=0,{secrets=true,version=packOddsVer
 export const mostLikelyDifficulty=odds=>odds.reduce((best,tier)=>tier.weight>best.weight?tier:best);
 // Probability of one exact level and finish, expressed as a percentage per dealt card.
 export function cardDrawPercent(row,levels,tierPercent,{
- holo=false,finish=holo?'holo':'standard',hasFinishRoll=true,finishOddsVersion=finishVersion,version=rankOddsVersion,reference=extremeReferenceTickets()
+ holo=false,finish=holo?'holo':'standard',hasFinishRoll=true,finishOddsVersion=finishVersion,version=rankOddsVersion,reference=extremeReferenceTickets(),playerLevel
 }={}){
  const size=row[6]===impossibleCategory?impossibleCount:levels?.length;
  if(!size||!Number.isFinite(tierPercent))return null;
  const level=row[6]==='Extreme Demon'&&version>=2
-  ?extremeOdds(row[10],extremeTable(levels,version),tierPercent,reference)
+  ?extremeOdds(row[10],extremeTable(levels,version,playerLevel),tierPercent,reference)
   :tierPercent/size;
  return level*finishPercent(finish,hasFinishRoll?finishOddsVersion:0)/100;
 }
@@ -204,7 +220,6 @@ export function inventoryOdds(extremes,packId,luck=0,playerLevel,luckOverride){
  const reference=extremeReferenceTickets(),ranks=new Map(extremes.map(row=>[row[0],row]));
  const packSet=packs.filter(pack=>(packId==='all'||pack.id===packId)&&(playerLevel===undefined||playerLevel>=packLevels[pack.id]));
  const access=playerLevel===undefined?null:dropAccess(playerLevel);
- const levels=access?.rankFloor?extremes.filter(row=>dropEligible(row,access)):extremes;
  function averageRates(luckLevel,override){
   const rates=cardCategories.map(()=>0);
   for(const pack of packSet)oddsFor(pack,luckLevel,{playerLevel,luckOverride:override}).forEach((tier,i)=>{rates[i]+=tier.percent/packSet.length});
@@ -215,7 +230,7 @@ export function inventoryOdds(extremes,packId,luck=0,playerLevel,luckOverride){
   const tier=cardCategories.indexOf(card.row[6]),finish=bestFinish(card);
   const row=tier===10?ranks.get(card.id):card.row;
   if(!row||!rates[tier]||access&&!dropEligible(row,access))return {...rarityOdds(card.row,0,finish,null,finishVersion),basePercent:0};
-  const exact=tier>=10?cardDrawPercent(row,levels,rates[tier],{finish,reference}):null;
+  const exact=tier>=10?cardDrawPercent(row,extremes,rates[tier],{finish,reference,playerLevel}):null;
   const drop=rarityOdds(row,rates[tier],finish,exact,finishVersion);
   return {...drop,basePercent:drop.percent*base[tier]/rates[tier]};
  };
@@ -274,9 +289,8 @@ export function randomBelow(limit){
 }
 export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
  if(!packs.includes(pack)||!Number.isSafeInteger(quantity)||quantity<1||quantity>packStockLimit)throw Error('Choose a valid pack quantity.');
- const playerLevel=playerProgress(wallet.playerXp).level,access=dropAccess(playerLevel);
+ const playerLevel=playerProgress(wallet.playerXp).level;
  const luck=effectiveLuckLevel(wallet),odds=oddsFor(pack,luck,{playerLevel,luckOverride:wallet.luckOverride}),bonus=Math.round(bonusChance(wallet.bonus)*100);
- const extremes=access.rankFloor&&pools[10]?pools[10].filter(row=>dropEligible(row,access)):pools[10];
  const referenceTickets=extremeReferenceTickets();
  const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[];
  for(let i=0;i<quantity;i++){
@@ -285,14 +299,14 @@ export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
   for(let j=0;j<size;j++){
    let ticket=random(TICKETS),index=0;
    while(ticket>=odds[index].weight){ticket-=odds[index].weight;index++}
-   const levels=index===10?extremes:pools[index];
+   const levels=pools[index];
    if(!levels?.length)throw Error('This card pack has no unlocked levels for that difficulty.');
-   const row=index===10?pickExtreme(levels,random,referenceTickets):levels[random(levels.length)];
+   const row=index===10?pickExtreme(levels,random,referenceTickets,playerLevel):levels[random(levels.length)];
    const finish=rollFinish(random(10000));
    rows.push(row);
    if(finish==='holo')holos.push(rows.length-1);
    if(finish==='antimatter')antimatters.push(rows.length-1);
-   drawPercents.push(cardDrawPercent(row,levels,odds[index].percent,{finish,reference:referenceTickets}));
+   drawPercents.push(cardDrawPercent(row,levels,odds[index].percent,{finish,reference:referenceTickets,playerLevel}));
    drawDifficultyPercents.push(odds[index].percent);
   }
  }
@@ -343,7 +357,8 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
  const finishOddsVersion=run.finishVersion??(Array.isArray(run.holos)?1:0),rankVersion=run.oddsVersion??1;
  const reference=extremeReferenceTickets(run.luckAtPurchase,options);
  const access=dropAccess(run.playerLevelAtPurchase,options.version);
- const extremes=!run.drawPercents&&access.rankFloor?legacyExtremes?.filter(row=>dropEligible(row,access)):legacyExtremes;
+ const rankLevel=options.version>=progressivePackOddsVersion?run.playerLevelAtPurchase:undefined;
+ const extremes=!run.drawPercents&&rankLevel===undefined&&access.rankFloor?legacyExtremes?.filter(row=>dropEligible(row,access)):legacyExtremes;
  let start=0;
  const holos=new Set(run.holos||[]),antimatters=new Set(run.antimatters||[]),bonuses=new Set(),newIds=new Set(run.newIds||[]);
  for(const size of run.sizes||[]){start+=size;if(size>baseHandSize(run))bonuses.add(start-1)}
@@ -359,7 +374,7 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
   const tier=cardCategories.indexOf(row[6]),holo=holos.has(i),finish=antimatters.has(i)?'antimatter':holo?'holo':'standard';
   const difficultyPercent=run.drawDifficultyPercents?.[i]??odds[tier]?.percent,usesRank=tier===11||(tier===10&&rankVersion>=2);
   const exact=usesRank?(run.drawPercents?.[i]??cardDrawPercent(row,extremes,difficultyPercent,{
-   finish,finishOddsVersion,version:rankVersion,reference
+   finish,finishOddsVersion,version:rankVersion,reference,playerLevel:rankLevel
   })):null;
   const drop=rarityOdds(row,difficultyPercent,finish,exact,finishOddsVersion);
   if(run.banner&&!drop.rank&&Number.isFinite(run.drawRarityPercents?.[i])){
