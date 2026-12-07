@@ -1,5 +1,5 @@
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
-import {setGdText} from './gd-text.js';
+import {gdText,setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,stepWaveTurns,runnerWaveVelocity} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
@@ -33,7 +33,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const instruction=ball?'Tap or press Space on either surface to flip gravity.':
   course.mode==='cube'?'Tap or press Space to jump.':course.mode==='wave'?'Hold Space, click, or touch to climb. Release to dive.':'Hold for thrust. Release to descend.';
  const orbHint=course.finale?' Tap again inside each pink orb.':'';
- dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><img class="runner-avatar" src="'+(ball?arcadeSprites.ball:avatar.icon)+'" alt=""><div><span>MINI GAMES · '+(breakwater?'PRACTICE':mode.toUpperCase())+' · '+course.mode.toUpperCase()+'</span><h2>'+name+'</h2>'+
+ dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><img class="runner-avatar" src="'+(ball?arcadeSprites.ball:avatar.icon)+'" alt=""><div><span>MINI GAMES · '+(breakwater?'PRACTICE':mode.toUpperCase())+' · '+course.mode.toUpperCase()+'</span><h2>'+gdText(name)+'</h2>'+
   remixMusicCredit(musicTrack,remix.id)+'</div></div><div class="minigame-actions">'+
   (musicTrack?'<button type="button" class="runner-music" data-music aria-label="Level music"></button>':'')+
   (breakwater?'<button type="button" class="runner-hitboxes" data-hitboxes aria-pressed="false">Hitboxes</button>':'')+

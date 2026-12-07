@@ -1,5 +1,3 @@
-import {watchGameMusic} from './game-music-focus.js';
-import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico} from './icons.js';
 
 export const remixTracks={
@@ -28,7 +26,6 @@ const originalSoundtracks={
  89886591:['BIKE · Tanger',newgrounds(1191782)],
  13519:['Polargeist · Step',newgrounds(523561)]
 };
-export const griefPoster='/assets/arcade/grief-finish.webp';
 const arcadeTracks={bike:'bike','future-funk':'future-funk','nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','golden-haze':'golden-haze'};
 export const remixTrackSource=track=>Object.hasOwn(arcadeTracks,track)?'/arcade-audio/'+arcadeTracks[track]+'.mp3':'/assets/audio/remix/'+track+'.mp3';
 
@@ -125,22 +122,4 @@ export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=fa
   reset(){pause();offset=0;lastCorrection=-Infinity;},
   close(){closed=true;pause();document.removeEventListener('gdlb-game-sound',applySound);}
  };
-}
-
-export function watchGrief(sound){
- const dialog=document.createElement('dialog');
- dialog.className='grief-screen';
- dialog.setAttribute('aria-label','Grief verification clip');
- dialog.innerHTML='<header><div><h2>Grief</h2><p>Doggie’s verification finish</p></div><button type="button" class="outline" aria-label="Close clip">'+ico('x')+'</button></header>'+
-  '<video controls playsinline preload="metadata" poster="'+griefPoster+'" src="/assets/arcade/grief-finish.mp4"></video>';
- const video=dialog.querySelector('video');
- const unwatchMusic=watchGameMusic(video);
- const syncVolume=()=>{video.muted=!sound.enabled;video.volume=musicVolume(.75);};
- const unwatchVolume=onAudioLevels(syncVolume);
- document.addEventListener('gdlb-game-sound',syncVolume);syncVolume();
- dialog.querySelector('button').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{unwatchMusic();unwatchVolume();document.removeEventListener('gdlb-game-sound',syncVolume);video.pause();dialog.remove()},{once:true});
- sound.stop();
- document.body.append(dialog);dialog.showModal();
- return dialog;
 }

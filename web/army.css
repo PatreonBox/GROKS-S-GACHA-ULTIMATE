@@ -34,7 +34,7 @@
 .army-field-head,.army-score{position:absolute;z-index:1;inset-inline:clamp(12px,2.3vw,25px);pointer-events:none}
 .army-field-head{top:clamp(12px,1.8vw,20px);align-items:flex-start;text-shadow:0 2px 16px #000b}
 .army-field-head small{display:block;text-transform:uppercase;color:#d8dfeb;font-size:10px;letter-spacing:.16em;font-weight:750}
-.army-field-head h2{margin:3px 0;color:#f6f7fb;font:800 clamp(29px,4.5vw,54px)/.98 var(--game-font)}
+.army-field-head h2{margin:3px 0;color:#f6f7fb;font:normal clamp(27px,4.1vw,50px)/1.03 var(--gd-print-font)}
 .army-timer{color:#f4f6ff;font-variant-numeric:tabular-nums;font-weight:800;background:#0e1424d6;border:1px solid #c0cdff3e;border-radius:6px;padding:5px 10px}
 .army-score{bottom:clamp(10px,1.7vw,20px);display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,1.7vw,22px)}
 .army-team{padding:7px 10px;background:#0b111fde;border:1px solid #7184ae63;border-radius:6px;color:#e9edf3}
@@ -45,12 +45,17 @@
 #armyRoom [data-side="0"]{--side:var(--army-teal)}
 #armyRoom [data-side="1"]{--side:var(--army-ember)}
 .army-countdown,.army-outcome{
- position:absolute;z-index:2;top:44%;left:50%;transform:translate(-50%,-50%);min-width:clamp(117px,24vw,224px);
- text-align:center;pointer-events:none;background:linear-gradient(143deg,#172738ed,#0f1526f2);color:#f3fffb;
- border:1px solid #a4ffe4a0;border-radius:12px;box-shadow:0 14px 64px #02050ac9,0 0 38px #68ffe92b;padding:12px 18px;
+ position:absolute;z-index:2;top:44%;left:50%;transform:translate(-50%,-50%);
+ text-align:center;pointer-events:none;color:#fff;
 }
-.army-countdown{font:800 clamp(53px,8.3vw,108px)/.92 var(--game-font);text-shadow:0 0 24px #82f3e480}
-.army-field[data-phase="paused"] .army-countdown{font-size:clamp(38px,6vw,70px)}
+.army-countdown{
+ --gd-text-max:1em;line-height:1;font-size:clamp(90px,min(23vw,28dvh),168px);
+ filter:drop-shadow(0 4px 1px #100c19bb);
+}
+.army-field[data-phase="paused"] .army-countdown{font-size:clamp(35px,8vw,75px)}
+.army-outcome{
+ padding:clamp(14px,2vw,24px);background:radial-gradient(ellipse,#191023e6 24%,#191023a8 56%,transparent 74%);
+}
 .army-outcome strong{display:block;color:var(--army-teal);font:800 clamp(41px,7vw,89px)/.95 var(--game-font);white-space:nowrap}
 .army-outcome small{display:block;margin-top:10px;font-size:clamp(12px,1.35vw,18px);line-height:1.18;color:#edf8ff}
 .army-strip,.army-command{padding:clamp(8px,1.1vw,13px) clamp(11px,1.8vw,20px)}
@@ -217,14 +222,16 @@ main:has(#armyRoom:not([hidden])){width:min(1710px,100%);padding-inline:max(clam
 .army-inspect>span>b{margin-left:5px;color:#e3eef8}
 .army-floaters{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .army-hit-number{
- position:absolute;top:0;left:0;padding:2px 5px;border:1px solid #ffac8e88;border-radius:5px;
- color:#fff0d6;background:#3c1b24ee;text-shadow:0 2px 2px #080a15;box-shadow:0 2px 5px #090715a0;
- font:800 clamp(16px,2vw,25px)/1 var(--gd-print-font);white-space:nowrap;
+ position:absolute;top:0;left:0;color:#fff4d8;white-space:nowrap;
+ font:normal clamp(14px,1.65vw,21px)/1 var(--gd-print-font);
+ -webkit-text-stroke:2.8px #28101f;paint-order:stroke fill;text-shadow:0 2px 1px #190b1e;
 }
-.army-hit-number.heavy{color:#ffe499;border-color:#ffcc82}
-.army-hit-number[data-impact=shield]{background:#17284a;color:#bdeaff;border-color:#88cfff;font-size:clamp(13px,1.6vw,18px)}
-.army-hit-number[data-impact=tactic]{background:#152435;color:#ddf4ff;border-color:#8ed8f5;font-size:clamp(12px,1.6vw,17px)}
-.army-hit-number[data-impact=ko]{padding:0;border:none;background:none;box-shadow:none}
+.army-hit-number[data-band=medium]{color:#ffe487}
+.army-hit-number[data-band=strong]{color:#ffab61}
+.army-hit-number[data-band=major]{color:#ff7e80}
+.army-hit-number[data-band=huge]{color:#ff93e4}
+.army-hit-number[data-impact=shield]{color:#9eeaff;font-size:clamp(13px,1.4vw,18px)}
+.army-hit-number[data-impact=tactic]{color:#e2faff;font-size:clamp(12px,1.4vw,17px)}
 .army-hit-number[data-impact=ko] img{display:block;width:clamp(23px,3vw,34px);height:auto;object-fit:contain;filter:drop-shadow(0 2px 2px #100812)}
 @media(max-width:855px){.army-field{height:clamp(370px,61vw,600px)}}
 @media(max-width:680px){

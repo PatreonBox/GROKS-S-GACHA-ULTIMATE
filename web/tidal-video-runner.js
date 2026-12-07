@@ -1,6 +1,6 @@
 import {watchGameMusic} from './game-music-focus.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
-import {setGdText} from './gd-text.js';
+import {gdText,setGdText} from './gd-text.js';
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico,setGameAction} from './icons.js';
 import {starterCube} from './cube-catalog.js';
@@ -97,7 +97,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  dialog.className='runner-modal tidal-video';
  dialog.setAttribute('aria-label',remix.name);
  dialog.style.setProperty('--remix',remix.color);
- dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><div><span>MINI GAMES · NORMAL</span><h2>Tidal Wave</h2></div></div>'+
+ dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><div><span>MINI GAMES · NORMAL</span><h2>'+gdText('Tidal Wave')+'</h2></div></div>'+
   '<div class="minigame-actions"><button type="button" data-tidal-audio aria-label="Video audio"></button>'+
   '<button type="button" data-tidal-close aria-label="Close level" title="Close level">'+ico('exit')+'</button></div></div>'+
   '<div class="tidal-stage-slot"><div class="runner-frame tidal-stage"><video playsinline preload="auto" aria-hidden="true"></video>'+

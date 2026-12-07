@@ -5,7 +5,7 @@ import {drillSprites} from './drill-sprites.js';
 import {orbSprites} from './combat-arts.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeSprites} from './arcade-sprites.js';
-export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>'+gdText('How to Play')+'</span></button>';
+export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-label="How to play" title="How to play" aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>'+gdText('How to Play')+'</span></button>';
 export const drillGuideId=kind=>'drill-'+kind+'-1';
 export const remixGuideId=remix=>'remix-'+remix.id;
 

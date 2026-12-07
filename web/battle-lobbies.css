@@ -159,3 +159,63 @@ body .drill-modal .drill-actions button {min-height:42px}
  #battleRoom .arena-pvp>span {display:none}
  #battleRoom .drill-choice button {max-width:155px}
 }
+
+/* Course selection shares the cabinet and the illustrated corners used in battle. */
+#battleRoom .mini-game-browser.gd-list-board{
+ --gd-board-pad:calc(var(--gd-rail-height) + 7px) calc(var(--gd-rail-width) + 8px);
+ overflow:visible;border:0;padding:var(--gd-board-pad);background:var(--gd-board-surface,#864928);
+}
+.mini-game-browser .remix-preview{
+ border:3px solid #392415;border-radius:6px;box-shadow:0 1px #c58b51;
+}
+.mini-game-browser .remix-preview::after,.demon-gacha .demon-hero::after{
+ content:"";position:absolute;z-index:2;right:0;bottom:0;pointer-events:none;
+ width:clamp(30px,4.2vw,66px);aspect-ratio:1;
+ background:url('/interface-art/frames/reward-corner.webp') left bottom / contain no-repeat;transform:scaleX(-1);
+}
+.mini-game-browser .remix-poster-copy h2{
+ max-width:15em;margin:.12em 0;font-size:clamp(29px,4.2vw,62px);line-height:1.08;
+ -webkit-text-stroke:0;
+}
+.mini-game-browser .remix-poster-copy p{max-width:42ch;font-size:clamp(16px,1.55vw,21px);line-height:1.34;color:#fff}
+.mini-game-browser .remix-poster-copy small{font-size:clamp(14px,1.35vw,18px)}
+.mini-game-browser .mini-mode-grid{gap:10px;margin-top:14px}
+.mini-game-browser .mini-mode-grid article{
+ --mode-tint:#315b32;min-width:0;min-height:96px;gap:6px 10px;padding:12px 14px;
+ border:2px solid #422817;border-radius:5px;color:white;
+ background:linear-gradient(110deg,var(--mode-tint),color-mix(in srgb,var(--mode-tint) 87%,transparent)),url('/assets/ui/rewards/blocks.png') center / 300px;
+ box-shadow:inset 0 2px #ffffff38,inset 0 -3px #0004,0 1px #c48e60;
+}
+.mini-game-browser .mini-mode-grid article:nth-child(2){--mode-tint:#314d88}
+.mini-game-browser .mini-mode-grid .breakwater-option{--mode-tint:#235e66}
+.mini-game-browser .mini-mode-grid h3{font-size:clamp(21px,2.2vw,29px)}
+.mini-game-browser .mini-mode-grid p,.mini-game-browser .mini-reward-window,.mini-game-browser .mini-remix-arena p{
+ font-size:clamp(15px,1.35vw,18px);line-height:1.32;color:#fff3df;
+}
+.mini-game-browser .mini-reward-window{margin:12px 0 19px}
+.mini-game-browser .mini-course-label{margin-bottom:10px}
+.mini-game-browser .mini-course-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:8px}
+.mini-game-browser .mini-course-grid button{min-height:105px;border:2px solid #45291c;border-radius:5px}
+.mini-game-browser .mini-course-grid button[aria-pressed=true]{border-color:#f9dc55;box-shadow:0 0 0 2px #312117}
+.mini-game-browser .mini-course-grid small{font:normal .83rem/1.1 var(--gd-print-font)}
+.mini-game-browser .mini-course-grid strong{font:normal clamp(16px,1.5vw,22px)/1.08 var(--gd-print-font);text-shadow:0 2px 1px #100c1c}
+.mini-game-browser .mini-remix-arena{border-color:#ad7048;color:#fff4dc}
+.mini-game-browser .mini-remix-arena summary{font:normal clamp(16px,1.5vw,21px) var(--gd-print-font);padding-block:7px}
+#battleRoom .campaign-heading,.campaign-focus-title{background:transparent;border:0}
+#battleRoom .training-hero .gym-kicker{font-size:clamp(15px,1.4vw,20px)}
+#battleRoom .trainee-copy p{margin:.4em 0;font-size:clamp(17px,1.8vw,24px);line-height:1.26}
+#battleRoom .trainee-copy small{display:block;margin:.4em 0;font-size:clamp(15px,1.55vw,21px);line-height:1.32}
+#battleRoom .trained-stats{gap:6px 8px;margin:9px 0;flex-wrap:wrap}
+#battleRoom .trained-stats b{padding:5px 8px;font-size:clamp(16px,1.55vw,22px);line-height:1.18;white-space:normal}
+#battleRoom .trained-stats img{width:1em;height:1em}
+#battleRoom .training-panel .drill-choice :is(p,small),#battleRoom .training-panel>p{font-size:clamp(15px,1.4vw,19px);line-height:1.37}
+@media (min-width:681px) and (max-width:920px){
+ .mini-game-browser .mini-mode-grid:has(.breakwater-option){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mini-game-browser .breakwater-option{grid-column:1/-1}
+}
+@media (max-width:600px){
+ .mini-game-browser .mini-course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mini-game-browser .mini-course-grid button{padding:6px;min-height:91px}
+ .mini-game-browser .mini-mode-grid article{padding:10px;min-height:83px}
+ #battleRoom .training-hero .trained-stats b{padding:4px 6px}
+}

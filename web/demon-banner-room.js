@@ -113,8 +113,8 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    const due=level>=unlock&&used===limit-1;
    const copy=level<unlock?limit+' draws · Locked':
     format(used)+' / '+format(limit)+(due?' · Next draw guaranteed':' draws');
-   return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><progress max="'+limit+
-    '" value="'+(level<unlock?0:used)+'" aria-label="'+label+' guarantee"></progress></div>';
+   return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><div class="gd-meter"><progress max="'+limit+
+    '" value="'+(level<unlock?0:used)+'" aria-label="'+label+' guarantee"></progress></div></div>';
   }).join('');
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=[1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])].map(value=>{
    const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
@@ -144,17 +144,17 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '</div><a class="outline demon-shop-link" href="#gacha/keys">'+demonKeyIcon+gdText('Key Shop')+'</a></div>'+
    '<section class="demon-hero" aria-label="'+displayName(banner)+' Demon Banner"><div class="demon-banner-art" aria-hidden="true"></div>'+
    '<div class="banner-intro">'+
-   '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner))+'</h2>'+
+   '<div class="demon-hero-copy"><h2>'+gdText(displayName(banner),'gold')+'</h2>'+
    (banner==='pro'?'<div class="banner-twenty">Up to <strong>'+proOddsMultiplier+'×</strong> Legendary–Apex odds</div>':'')+'</div>'+
    '<img class="banner-chest" src="'+bannerChestAsset(banner,banner==='pro'?'closed':'banner')+'" alt="" decoding="async">'+
    featured()+'</div>'+bannerCarouselMarkup()+'</section>'+
-   '<section class="banner-pull-controls" aria-label="Opening controls"><div class="banner-pull-heading"><h3>'+gdText('Guaranteed pulls')+'</h3>'+
+   '<section class="banner-pull-controls gd-list-board" aria-label="Opening controls"><div class="banner-pull-heading"><h3>'+gdText('Guaranteed pulls')+'</h3>'+
    '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+gdText('Odds & pity')+'</button>'+
     (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+gdText('Test opening')+'</button>':'')+'</div>'+
    '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div><p class="banner-note" role="status"></p></section></div>';
  }
  function shopMarkup(){
-  return '<section class="demon-key-shop"><div class="demon-key-header"><div><h2>'+gdText('Key Shop')+'</h2><p>Demon Keys open all three banners.</p></div>'+
+  return '<section class="demon-key-shop gd-list-board"><div class="demon-key-header"><div><h2>'+gdText('Key Shop')+'</h2><p>Demon Keys open all three banners.</p></div>'+
    '<a class="outline" href="#gacha/banners">'+ico('left')+gdText('Demon Banners')+'</a></div>'+
    '<p class="banner-note" data-key-shop-achievements hidden></p>'+
    '<article class="key-shop-regular"><div class="big-key"><img src="/interface-art/key-shop-demon-key.webp" alt=""></div>'+
@@ -164,7 +164,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '<button class="primary" type="submit">'+gdText('Buy')+currency(gem,'<span data-key-total>'+format(demonKeyPrice)+'</span>')+'</button></form>'+
    '<div class="key-shop-stock"><div><strong data-key-stock></strong>'+
    '<span>'+gdText('Restocks in')+' <time data-key-restock></time></span></div>'+
-   '<progress data-key-meter max="'+demonKeyDailyStock+'" aria-label="Daily Demon Key stock"></progress></div></article>'+
+   '<div class="gd-meter"><progress data-key-meter max="'+demonKeyDailyStock+'" aria-label="Daily Demon Key stock"></progress></div></div></article>'+
    '<p class="banner-note" role="status" data-key-shop-status></p></section>';
  }
  function renderShop(){

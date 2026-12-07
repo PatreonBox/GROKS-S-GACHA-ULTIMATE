@@ -12,7 +12,7 @@ const haystacks=new Map(armySeries.map(series=>[series,[series.name,...series.st
 const clears=(wallet,series)=>series.stages.filter((_,i)=>seriesCleared(wallet,series.key,i)).length;
 
 export const armySeriesPickerMarkup='<dialog class="army-series-picker" data-army-series-picker aria-labelledby="armyPickerTitle">'+
- '<header class="trilogy-picker-head"><h2 id="armyPickerTitle"><img class="trilogy-emblem" src="/interface-art/frames/gauntlets.webp" alt="">'+gdText('Select a trilogy','gold')+'</h2>'+
+ '<header class="trilogy-picker-head"><h2 id="armyPickerTitle"><img class="trilogy-emblem" src="/interface-art/frames/trilogies.webp" alt="">'+gdText('Select a trilogy','gold')+'</h2>'+
  '<button type="button" class="iconbtn" data-trilogy-close aria-label="Close trilogy picker">'+ico('x')+'</button></header>'+
  '<div class="trilogy-picker-tools"><label>'+ico('search')+'<input type="search" data-trilogy-search aria-label="Search trilogies" placeholder="Search trilogies or levels" maxlength="80"></label>'+
  '<button type="button" class="outline" data-trilogy-starters aria-pressed="false" title="Show trilogies through Easy Demon">'+gdText('Starter trilogies')+'</button></div>'+

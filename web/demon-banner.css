@@ -362,3 +362,46 @@ body dialog.banner-odds-dialog .banner-drop-loading.game-loading{
  .demon-toolbar .demon-controls button{padding-inline:8px}
  .key-shop-regular form button{padding-inline:8px}
 }
+
+.demon-gacha .demon-hero{
+ border:3px solid #eff9ff;border-radius:7px;
+ box-shadow:inset 0 0 0 2px #101827,0 0 0 2px #19121a,0 4px #241622;
+ padding:clamp(18px,3.4vw,47px);
+}
+.demon-gacha .demon-hero::before{
+ content:"";position:absolute;z-index:2;left:0;bottom:0;pointer-events:none;
+ width:clamp(30px,4.2vw,66px);aspect-ratio:1;background:url('/interface-art/frames/reward-corner.webp') left bottom / contain no-repeat;
+}
+.demon-gacha .banner-level-card{border:2px solid var(--banner);border-radius:6px;box-shadow:0 0 0 2px #121121}
+.demon-gacha .banner-level-card figcaption strong{
+ font:normal clamp(18px,2.2vw,30px)/1.12 var(--gd-print-font);text-shadow:0 2px 1px #080b18;
+}
+.demon-gacha .banner-level-card figcaption small,.demon-gacha .banner-featured small{font-size:clamp(14px,1.35vw,18px)}
+.demon-gacha .banner-pull-controls.gd-list-board,.demon-key-shop.gd-list-board{
+ margin-block:17px;padding:calc(var(--gd-rail-height) + 8px) calc(var(--gd-rail-width) + 9px);
+ border:0;border-radius:6px;background:#864928;
+}
+.demon-gacha .banner-pull-heading{gap:8px}
+.demon-gacha .banner-pull-heading h3{font-size:clamp(21px,2.8vw,34px)}
+.demon-gacha .banner-pull-controls .drop-access-note{margin-block:8px 12px;color:#fff3d3;font-size:clamp(16px,1.5vw,21px)}
+.demon-gacha .banner-pity>div{background:#4e2d23;border:2px solid #ae8050;border-radius:5px;padding:10px 12px}
+.demon-gacha .banner-pity>div>b{font:normal clamp(17px,1.7vw,23px)/1.15 var(--gd-print-font)}
+.demon-gacha .banner-pity span{font-size:clamp(14px,1.3vw,17px);color:#fff0d2}
+.demon-gacha .banner-pity .gd-meter{--meter-color:var(--pity-color);--xp-height:clamp(15px,1.6vw,20px)}
+.demon-gacha .banner-draw{font-size:clamp(16px,1.55vw,21px);min-height:49px}
+.demon-gacha .banner-note,.demon-key-shop.gd-list-board .demon-key-header p{font-size:clamp(16px,1.4vw,20px);color:#fff0ca}
+.demon-key-shop .key-shop-stock .gd-meter{--meter-color:#69deb6}
+.banner-odds-dialog .banner-odds-summary p,.banner-odds-dialog .banner-odds-guarantees p{font-size:clamp(14px,1.35vw,17px)}
+.banner-odds-dialog .banner-odds{font-size:clamp(13px,1.4vw,17px)}
+.banner-odds-dialog .banner-odds caption{font-size:1rem}
+@media(max-width:600px){
+ .demon-gacha .banner-pull-controls.gd-list-board,.demon-key-shop.gd-list-board{padding:calc(var(--gd-rail-height) + 5px) calc(var(--gd-rail-width) + 5px)}
+ .demon-gacha .banner-pity{grid-template-columns:minmax(0,1fr)}
+ .demon-gacha .demon-hero{padding:15px 12px 28px}
+ .demon-gacha .demon-controls .level-lock{font-size:clamp(13px,3.6vw,16px)}
+}
+@media(max-width:400px){
+ .demon-gacha .demon-toolbar{flex-wrap:wrap}
+ .demon-gacha .demon-controls{flex-basis:100%;width:100%}
+ .demon-gacha .demon-shop-link{align-self:flex-start}
+}

@@ -1,23 +1,43 @@
 .player-level{
- position:relative;display:flex;align-items:center;gap:10px;width:min(475px,100%);min-height:27px;
+ position:relative;display:flex;align-items:center;gap:10px;width:min(950px,100%);min-height:27px;
  color:#f1f4ff;font-family:var(--game-font);font-weight:800;
 }
 .player-level>b{font-size:1.1rem;white-space:nowrap}
 .player-level>strong{min-width:3.1ch;font-size:1.12rem;text-align:right;font-variant-numeric:tabular-nums}
-.xp-track{
- --xp-height:22px;--xp-rim:calc(var(--xp-height) * .20);
- box-sizing:border-box;position:relative;flex:1 1 auto;min-width:35px;height:var(--xp-height);
- padding:var(--xp-rim);border-radius:999px;background:#080c15;overflow:hidden;
+.xp-track,.gd-meter{
+ --xp-height:23px;--xp-rim:calc(var(--xp-height) * .24);
+ box-sizing:border-box;position:relative;min-width:0;height:var(--xp-height);
+ padding:var(--xp-rim);border-radius:999px;background:#090e17;overflow:hidden;
 }
-.xp-track::before{
+.xp-track{flex:1 1 auto}
+.xp-track::before,.gd-meter::before{
  content:"";position:absolute;z-index:2;inset:0;pointer-events:none;
- /* The 420 × 22 source has 12px end caps. Scale them with the rail height. */
- border:solid transparent;border-width:var(--xp-rim) calc(var(--xp-height) * 12 / 22);
- border-image-source:url('/assets/ui/rewards/xp-frame.png');border-image-slice:7 12;border-image-repeat:stretch;
+ /* Nine-slice the 840 × 42 grooves so the caps stay round at every width. */
+ border:solid transparent;border-width:var(--xp-rim) calc(var(--xp-height) * .55);
+ border-image-source:var(--meter-groove,url('/interface-art/bars/silver-groove.png'));
+ border-image-slice:10 23;border-image-repeat:stretch;
 }
 .xp-track i{
  display:block;width:clamp(0%,var(--xp-fill,0%),100%);height:100%;border-radius:999px;
- background:#1ebbef url('/assets/ui/rewards/xp-fill.png') left center / auto 100% repeat-x;
+ background:#16bbed url('/interface-art/bars/cyan-stripe.png') left center / auto 100% repeat-x;
+}
+.gd-meter{
+ --xp-height:17px;--meter-groove:url('/interface-art/bars/gold-groove.png');
+ --meter-stripes:url('/interface-art/bars/white-stripe.png');
+ grid-column:1/-1;align-self:center;flex:1 1 auto;width:100%;
+}
+:is(.banner-pity,.key-shop-stock,.achievement-track,[data-achievement-overall]) .gd-meter>progress{
+ display:block;appearance:none;width:100%;min-width:0;height:100%;margin:0;padding:0;
+ border:0;border-radius:999px;overflow:hidden;background:transparent;color:var(--meter-color,#ffcf53);
+}
+div.gd-meter>progress::-webkit-progress-bar{background:transparent}
+div.gd-meter>progress::-webkit-progress-value{
+ border-radius:inherit;background:var(--meter-color,#ffcf53) var(--meter-stripes) left center / auto 100% repeat-x;
+ background-blend-mode:multiply;
+}
+div.gd-meter>progress::-moz-progress-bar{
+ border-radius:inherit;background:var(--meter-color,#ffcf53) var(--meter-stripes) left center / auto 100% repeat-x;
+ background-blend-mode:multiply;
 }
 .player-level .xp-gain{
  position:absolute;z-index:2;inset:auto 40px 100% auto;pointer-events:none;padding:3px 8px;white-space:nowrap;
@@ -28,6 +48,7 @@
 .xp-track[data-xp-full] i{filter:brightness(1.17)}
 .xp-track::after{
  content:"";position:absolute;inset:0;pointer-events:none;background:#64d5fc;
+ mask:url('/interface-art/bars/progress-mask.png') center / 100% 100% no-repeat;
  opacity:0;transition:opacity .23s ease-out;
 }
 .xp-track[data-xp-full]::after{opacity:1;transition-duration:.07s}
@@ -200,7 +221,7 @@ body #playersPage .rank-back{
 }
 @media(max-width:680px){
  .save-status #playerProgress{
-  flex:1 0 min(100%,190px);min-width:min(100%,190px);
+  flex:1 0 100%;width:100%;min-width:0;
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   grid-template-areas:"mark level percent" "rail rail rail";gap:2px 5px;
  }

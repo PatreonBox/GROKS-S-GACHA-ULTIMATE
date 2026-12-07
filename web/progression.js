@@ -54,7 +54,7 @@ function gemReward(gems){
 }
 function stageProgress(item,stage,count,earned){
  const value=isEarned(stage,earned)?stage.goal:Math.min(stage.goal,count);
- return '<div class="achievement-track"><progress max="'+stage.goal+'" value="'+value+'" aria-label="'+item.name+' stage '+stage.stage+' progress"></progress>'+
+ return '<div class="achievement-track"><div class="gd-meter"><progress max="'+stage.goal+'" value="'+value+'" aria-label="'+item.name+' stage '+stage.stage+' progress"></progress></div>'+
   '<span>'+compactStat(value)+' / '+compactStat(stage.goal)+'</span></div>';
 }
 function communityCount(stats,stage){
@@ -174,7 +174,7 @@ export function createProgression(root){
  });
  function show(view,stage){
   if(!shell?.isConnected){
-   root.innerHTML='<section class="progression-room"><div class="progression-title"><div><h1>'+gdText('Progression')+'</h1></div><div data-achievement-overall></div></div>'+
+   root.innerHTML='<section class="progression-room gd-list-board"><div class="progression-title"><div><h1>'+gdText('Progression','gold')+'</h1></div><div data-achievement-overall></div></div>'+
     '<nav aria-label="Progression sections" class="progression-tabs">'+Object.entries(names).map(([key,name])=>'<a href="#progression'+(key==='overview'?'':'/'+key)+'" data-progress-view="'+key+'">'+ico(key)+gdText(name)+'</a>').join('')+'</nav>'+
     '<div data-progress-content></div></section>';
    shell=root.querySelector('.progression-room');
@@ -230,7 +230,7 @@ export function createProgression(root){
   if(result.textContent!==label)result.textContent=label;
   const prevFocus=board.contains(document.activeElement)?document.activeElement.dataset.achievementBadge:null;
   const html=count?[...sections].map(([group,entries])=>
-   '<section class="achievement-group"><h3>'+ico(groupIcons[group]||'crown')+group+'</h3><div class="achievement-grid">'+
+   '<section class="achievement-group"><h3>'+ico(groupIcons[group]||'crown')+gdText(group,'gold')+'</h3><div class="achievement-grid">'+
    entries.map(({item,stage})=>achievementTile(item,stage,progress,wallet)).join('')+'</div></section>'
   ).join(''):'<div class="achievement-empty"><h3>No matching stages</h3><button type="button" class="outline" data-clear-achievement-filters>Clear filters</button></div>';
   if(fill(board,html)&&prevFocus)board.querySelector('[data-achievement-badge="'+CSS.escape(prevFocus)+'"]')?.focus({preventScroll:true});
@@ -242,7 +242,7 @@ export function createProgression(root){
   const badges=achievements.filter(item=>item.stages.every(stage=>Object.hasOwn(earned,stage.id))).length;
   if(dialog.open)renderBadge();
   fill(summary,ico('achievements')+'<div><b>'+badges+' / '+achievements.length+'</b><span>Badges completed</span></div>'+
-   '<progress max="'+allStages.length+'" value="'+done.length+'" aria-label="Total achievement stages"></progress>'+
+   '<div class="gd-meter"><progress max="'+allStages.length+'" value="'+done.length+'" aria-label="Total achievement stages"></progress></div>'+
    '<small>'+done.length+' of '+allStages.length+' stages earned</small>');
   if(active==='achievements'){renderAchievements(progress,earned);return;}
   const xp=playerProgress(wallet.playerXp),future=nextUnlocks(xp.level);
@@ -252,16 +252,16 @@ export function createProgression(root){
   ).join('');
   const recent=done.toSorted((a,b)=>earned[b.id]-earned[a.id]).slice(0,3);
   const boosts=achievementBoosts(wallet),boostIcons={mine:'coinMine',battle:'battle',mana:'manaOrbs'};
-  fill(rootPanel,'<div class="progression-overview"><section class="progression-player"><h2>'+ico('playerXp')+gdText('Level '+compactStat(xp.level))+'</h2>'+
+  fill(rootPanel,'<div class="progression-overview"><section class="progression-player gd-reward-box"><h2>'+ico('playerXp')+gdText('Level '+compactStat(xp.level))+'</h2>'+
    '<div class="xp-track" role="progressbar" aria-label="Experience toward next level" aria-valuemin="0" aria-valuemax="'+xp.goal+'" aria-valuenow="'+xp.xp+'" style="--xp-fill:'+xp.ratio*100+'%"><i></i></div><p>'+compactStat(xp.xp)+' / '+compactStat(xp.goal)+' XP to Level '+compactStat(xp.level+1)+'</p>'+
    '<p class="drop-access-note">'+dropAccessSummary(xp.level)+'</p>'+
-   '<details class="progression-drop-ladder"'+(rootPanel.querySelector('.progression-drop-ladder')?.open?' open':'')+'><summary>Card drop levels</summary><ol>'+dropLadder+'</ol></details>'+
+   '<details class="progression-drop-ladder"'+(rootPanel.querySelector('.progression-drop-ladder')?.open?' open':'')+'><summary>'+gdText('Card drop levels')+'</summary><ol>'+dropLadder+'</ol></details>'+
    '<dl><div><dt>Arena wins</dt><dd>'+compactStat(progress.battle)+'</dd></div><div><dt>Army trilogies</dt><dd>'+compactStat(progress.army)+'</dd></div>'+
    '<div><dt>Training levels</dt><dd>'+compactStat(progress.training)+'</dd></div></dl></section>'+
    '<section class="progression-boosts"><h2>'+gdText('Boosts')+'</h2><ul>'+Object.entries(achievementBoostLabels).map(([key,label])=>
    '<li>'+ico(boostIcons[key]||'spark')+'<span>'+label+'</span><b>+'+compactPercent(boosts[key]||0)+'%</b></li>').join('')+'</ul></section>'+
    '<section class="progression-unlocks"><h2>'+gdText('Upcoming unlocks')+'</h2>'+(future.length?'<ul>'+future.map(item=>'<li>'+unlockIcon(item)+'<div><b>'+item.name+'</b><small>'+item.detail+'</small></div><span>'+gdText('Level '+item.level+'+')+'</span></li>').join('')+'</ul>':'<p>All game features are unlocked.</p>')+'</section></div>'+
-   '<section class="progression-recent"><div><h2>'+gdText('Recent badges')+'</h2><a class="outline" href="#progression/achievements">All badges</a></div>'+
+   '<section class="progression-recent"><div><h2>'+gdText('Recent badges')+'</h2><a class="outline" href="#progression/achievements">'+gdText('All badges')+'</a></div>'+
    (recent.length?'<div class="progression-recent-grid">'+recent.map(stage=>{
     const item=achievementById(stage.id);
     const metal=materialFor(item,stage);

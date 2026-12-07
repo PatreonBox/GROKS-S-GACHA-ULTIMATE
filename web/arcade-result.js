@@ -5,10 +5,14 @@ export function mountArcadeResult(viewport){
  const dialog=viewport.closest('dialog'),key='gdlb.arcadeAutoRetry';
  const toggle=document.createElement('button');
  toggle.type='button';toggle.className='arcade-auto-retry';toggle.setAttribute('role','switch');
- toggle.textContent='Auto retry';
- let enabled=true,pending=null,timer=0,skullTimer=0,skull=null;
- try{enabled=localStorage.getItem(key)!=='off';}catch{}
- const sync=()=>toggle.setAttribute('aria-checked',String(enabled));
+ toggle.setAttribute('aria-label','Auto retry');
+ toggle.innerHTML=gdText('Auto retry')+'<b class="retry-state" aria-hidden="true"></b>';
+ let enabled=false,pending=null,timer=0,skullTimer=0,skull=null;
+ try{enabled=localStorage.getItem(key)==='on';}catch{}
+ const sync=()=>{
+  toggle.setAttribute('aria-checked',String(enabled));
+  toggle.querySelector('.retry-state').textContent=enabled?'On':'Off';
+ };
  function syncActions(){if(placeholder)actions.hidden=Boolean(enabled&&pending);}
  function cancelRetry(){clearTimeout(timer);pending=null;syncActions();}
  function arm(){

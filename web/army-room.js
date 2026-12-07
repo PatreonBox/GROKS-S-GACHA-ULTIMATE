@@ -1,5 +1,5 @@
 import {gameRead} from './game-client.js';
-import {gdText} from './gd-text.js';
+import {gdText,setGdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {armyChapters,armySeries,findArmySeries,seriesCleared,seriesUnlocked,seriesFinaleReward,chapterCleared,chapterUnlocked,chapterGems,trilogyStageKeys,configureTrilogy,armyLoot,armyTrialIds,armyRivals,beginArmyRun,startArmyBattle,settleArmyBattle} from './army-trilogy.js';
 import {armySeriesPickerMarkup,createArmySeriesPicker} from './army-series-picker.js';
@@ -73,7 +73,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   '<section class="army-trilogy gd-list-board" aria-label="Army Trilogies"><div class="army-series-heading"><div><h2 data-army-mode-title>Army Trilogies</h2><span data-army-tier></span></div>'+
   '<div class="army-series-tabs" role="group" aria-label="Army challenge type"><button type="button" class="outline" data-army-act="series">'+gdText('Trilogies')+'</button><button type="button" class="outline" data-army-act="skirmish">'+gdText('Skirmish')+'</button></div></div>'+
   '<div class="army-series-summary" data-army-series-controls><div class="army-series-info" data-army-series-info></div>'+
-  '<button type="button" class="outline army-series-open" data-army-act="browse-series" aria-haspopup="dialog"><img class="trilogy-emblem" src="/interface-art/frames/gauntlets.webp" alt="">'+gdText('Select trilogy')+ico('right')+'</button></div>'+
+  '<button type="button" class="outline army-series-open" data-army-act="browse-series" aria-haspopup="dialog"><img class="trilogy-emblem" src="/interface-art/frames/trilogies.webp" alt="">'+gdText('Select trilogy')+ico('right')+'</button></div>'+
   '<div class="army-chapters" data-army-chapters role="group" aria-label="Trilogy levels"></div></section>'+
   '<div class="army-layout"><section class="army-stage" aria-label="Army battlefield">'+
   '<div class="army-field" data-army-field tabindex="0" aria-label="3D battlefield. Drag or use WASD or the arrow keys to pan. Pinch or use plus and minus to zoom."><div class="army-field-head"><div><small data-army-chapter-name></small><h2 data-army-mapname></h2></div><span class="army-timer" data-army-time>0:00</span></div>'+
@@ -394,7 +394,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(saved?.withdrawn&&battle.status==='fighting')battle.status='retreated';
   if(battle.status!=='fighting'){summary(battle.status);return}
   const next=!world||saved?.phase==='paused'?'paused':saved?.phase==='live'?'live':'countdown';
-  el('count').textContent=next==='paused'?'Paused':String(Math.ceil(countdown));
+  setGdText(el('count'),next==='paused'?'Paused':Math.ceil(countdown));
   setPhase(next);checkpoint();
   if(next==='countdown')countdownCue(Math.ceil(countdown));
  }
@@ -602,8 +602,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const {kind,amount,shield}=event;
   node.className='army-hit-number';
   node.dataset.impact=kind==='hit'?(amount?'damage':'shield'):kind;
-  node.classList.toggle('heavy',event.impact==='slam'||event.impact==='execute');
   if(kind==='hit'){
+   if(amount)node.dataset.band=amount>=100000?'huge':amount>=10000?'major':amount>=5000?'strong':amount>=1000?'medium':'light';
    node.textContent=amount?'−'+stat(amount):'−'+stat(shield)+' shield';
    node.title=(amount?amount.toLocaleString()+' HP':'')+(amount&&shield?' · ':'')+(shield?shield.toLocaleString()+' shield':'');
   }
@@ -654,8 +654,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(countdown<=0){
     setPhase('live');sound.play('charged',{level:.82});
     recentMove='Fight!';
-   }else if(count.textContent!==String(number)){
-    count.textContent=number;countdownCue(number);
+   }else if(count.dataset.gdValue!==String(number)){
+    setGdText(count,number);countdownCue(number);
    }
   }
   if(phase==='live'){
@@ -790,7 +790,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     case 'audio':sound.toggle();button.setAttribute('aria-pressed',String(sound.enabled));button.innerHTML=ico(sound.enabled?'volume':'muted');break;
     case 'edit':edit();break;
     case 'clear':deployment=[];sound.play('select');refreshSetup();el('search').focus();break;
-    case 'pause':sound.stop();el('count').textContent='Paused';setPhase('paused');checkpoint();break;
+    case 'pause':sound.stop();setGdText(el('count'),'Paused');setPhase('paused');checkpoint();break;
     case 'resume':setPhase('live');checkpoint();break;
     case 'retry':message('');refreshCollection();chooseRivals();break;
    }

@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {existsSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {gunzipSync} from 'node:zlib';
 
@@ -33,6 +33,8 @@ export function restoreAssets(root) {
  const restored=spawnSync('tar',['-xzf','-','--no-same-owner'],{cwd:root,input:archive,stdio:['pipe','inherit','inherit']});
  if(restored.error)throw restored.error;
  if(restored.status!==0)throw Error('The game asset bundle could not be extracted.');
+ // These retired assets are present in older media archives and local checkouts.
+ for(const file of ['grief-finish.webp','grief-finish.mp4'])rmSync(new URL('web/assets/arcade/'+file,root),{force:true});
  const demons=new URL('demons.json.gz',bundle);
  if(existsSync(demons))writeFileSync(new URL('web/data/demons.json',root),gunzipSync(readFileSync(demons)));
  expandStarLists(bundle,root);
