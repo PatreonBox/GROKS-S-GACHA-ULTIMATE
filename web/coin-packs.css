@@ -80,7 +80,8 @@
  --cut-left:calc(var(--left-tear)*100%);--cut-right:calc(100% - var(--right-tear)*100%);
  --pile-front:calc(50% - var(--pile-spread,0%) / 2);
 }
-.pack-model-canvas{position:absolute;display:block;left:-42%;top:-28%;width:184%;height:156%;pointer-events:none}
+.pack-model-canvas{position:absolute;display:block;left:-42%;top:-28%;width:184%;height:156%;pointer-events:none;visibility:hidden}
+.mesh-pack[data-rendered]>.pack-model-canvas{visibility:visible}
 .pack-photo,.pack-photo i{position:absolute;display:block;inset:0}
 .pack-photo{left:var(--pile-front);right:auto;height:100%;width:auto;aspect-ratio:var(--shape);translate:-50% 0;transform:perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg))}
 .pack-photo-body,.pack-photo-seal,.pack-photo-strip{background:var(--visible-print,var(--pack-poster)) center / 100% 100% no-repeat}

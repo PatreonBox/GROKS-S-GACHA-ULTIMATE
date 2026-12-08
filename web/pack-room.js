@@ -87,7 +87,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  let cards=[],filter='',category='all',collectionPage=0,collectionSort='difficulty';
  let rarityPack='all',rankedPool=null,rarityLoading=null,rarityFailure=false;
  let run=null,packIndex=0,stage='closed',timers=[],animationId=0,activeRare=null,lastSoundedPull;
- let historicalPull=null,displayedPull=null,releaseTear=null,openingHand=null;
+ let historicalPull=null,displayedPull=null,releaseTear=null,tearSound=null,openingHand=null;
  let previewModel=null,openingModel=null;
  const packRareSeen=new Set(),packFlipped=new Set();
  let batch=null;
@@ -99,6 +99,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  const stopTimers=(keepRare=false)=>{
   animationId++;timers.forEach(clearTimeout);timers=[];
   releaseTear?.();releaseTear=null;openingHand?.cancel();openingHand=null;
+  tearSound?.cancel();tearSound=null;
   openingModel?.dispose();openingModel=null;
   if(!keepRare){activeRare?.scene.close();activeRare=null;sound.stop({finishEffects:true})}
  };
@@ -374,6 +375,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    else history.show(body);
   }
   if(view==='shop'){
+   sound.preparePackTear();
    if(options.pack)selected=packs.find(item=>item.id===options.pack)||selected;
    shop();
   }
@@ -1017,10 +1019,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const target=reveal.querySelector('[data-tear]');
   target.focus({preventScroll:true});
   openingModel=mountPack(target.firstElementChild,p,'sealed',remaining,count);
+  sound.preparePackTear();
+  const ripping=tearSound=sound.createPackTearSound();
   const stopFollowing=bindOpeningFollow(target,openingModel,reduced);
   const sealHeight=parseFloat(target.firstElementChild.style.getPropertyValue('--lip'))/100;
   let lastSpark=0;
-  const stopTear=bindPackTear(target,{reduced,onProgress:(left,right,fromRight)=>{
+  const stopTear=bindPackTear(target,{reduced,onCut:ripping.advance,onProgress:(left,right,fromRight)=>{
    openingModel?.tear(left,right,fromRight);
    const total=left+right;
    if(total-lastSpark<.12||total>=1)return;
@@ -1029,7 +1033,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   },onStart:()=>{
    stopFollowing();
    stage='peeling';target.closest('.opening-theater').dataset.packPhase='peeling';
-   sound.play('tear');reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
+   reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
   },onOpen:()=>{
    openingModel?.releaseSeal();
    packBurst(target,{y:sealHeight,count:20,spread:1.12});
@@ -1154,7 +1158,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  async function tearAllPacks(){
   if(!run||batch||run.quantity<2||['saving','finale','summary'].includes(stage))return;
   const active=run,pack=packs.find(item=>item.id===active.packId);
-  stopTimers();stage='batch';sound.play('tear');
+  stopTimers();stage='batch';
+  tearSound=sound.createPackTearSound();tearSound.advance(1);
   batch={filter:-1,page:0,groups:Array.from({length:active.quantity},()=>[])};
   const selection=batch;
   const shells=batch.groups.map((_,i)=>'<button type="button" data-pack-filter="'+i+'" aria-label="Opened pack '+(i+1)+'" aria-pressed="false">'+
