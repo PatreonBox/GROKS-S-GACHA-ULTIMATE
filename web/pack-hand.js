@@ -1,4 +1,5 @@
 import {cardBackMark,cardStockEdges} from './card-print.js';
+import {finishLabels} from './card-finishes.js';
 
 const squares=Array.from({length:18},(_,i)=>{
  const edge=i%2===0,x=edge?3+(i*13)%27:70+(i*11)%27;
@@ -38,13 +39,14 @@ export function packBurst(anchor,{x=.5,y=.5,count=12,spread=1}={}){
 }
 
 export function packCards(items,{dealing=false,flipped}={}){
- return '<div class="pack-hand"><div class="hand-grid" style="--hand:'+items.length+'">'+items.map(({row,rarity,html,mystery,drawIndex},i)=>{
+ return '<div class="pack-hand"><div class="hand-grid" style="--hand:'+items.length+'">'+items.map(({row,rarity,html,mystery,drawIndex,finish='standard'},i)=>{
   const turned=flipped?.has(drawIndex);
+  const foil=finish==='standard'?'':' · '+finishLabels[finish];
   return '<div class="pack-card" '+(dealing?'data-unseen':'data-landed')+(turned?' data-flipped':'')+
-   '><div class="pack-card-stock card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
+   '><div class="pack-card-stock card-stock" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'">'+cardStockEdges+
    '<button type="button" class="pack-card-back gd-card-back" data-pack-flip="'+i+'"'+(dealing||turned?' disabled':'')+
-   (turned?' aria-hidden="true"':'')+' aria-label="Flip card '+(i+1)+'">'+
-   cardBackMark({id:row[0],difficulty:row[6]},rarity,{mystery})+
+   (turned?' aria-hidden="true"':'')+' aria-label="Flip card '+(i+1)+foil+'">'+
+   cardBackMark({id:row[0],difficulty:row[6],finish},rarity,{mystery,deferScene:dealing})+
    '</button><div class="pack-card-front"'+(turned?'':' inert')+'>'+(turned?html:'<template>'+html+'</template>')+'</div></div></div>';
  }).join('')+'</div></div>';
 }

@@ -68,9 +68,9 @@ function matchOpeningCard(dialog,source){
  }
 }
 
-export function playRareReveal({tier,levelId,difficulty,rank,finish,mystery,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal,protectedReveal=false}){
+export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',mystery,cardHTML,source,title,odds,oddsLabel,sound,toggleSound,observeArt,skipAll,onReveal,protectedReveal=false}){
  const effect=rareTiers.indexOf(tier),reduce=reducedMotion()||!Element.prototype.animate;
- const print={id:levelId,difficulty,rank},rarity=cardRarity(print,rank);
+ const print={id:levelId,difficulty,rank,finish},rarity=cardRarity(print,rank);
  const track=rareLevelTrack(levelId),src=track?.src,bed=bedSource(tier);
  const dialog=document.createElement('dialog'),prior=document.activeElement;
  dialog.className='rare-reveal';dialog.toggleAttribute('data-protected',protectedReveal);dialog.dataset.effect=tier.effect;
@@ -81,7 +81,7 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish,mystery,card
   '<div class="rare-environment" aria-hidden="true"></div><canvas aria-hidden="true"></canvas>'+
   '<div class="rare-impact" aria-hidden="true"></div>'+
   '<div class="rare-head" aria-hidden="true"><strong>'+odds+'</strong><small>'+oddsLabel+' · per card</small></div>'+
-  '<div class="rare-stage" aria-hidden="true" inert><div class="rare-float"><div class="rare-deck card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
+  '<div class="rare-stage" aria-hidden="true" inert><div class="rare-float"><div class="rare-deck card-stock" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'">'+cardStockEdges+
   '<div class="rare-back gd-card-back">'+cardBackMark(print,rarity,{mystery})+'</div>'+
   '<div class="rare-front"'+(source?.classList.contains('chest-card')?' data-chest-layout':'')+'>'+cardHTML+'</div></div></div></div>'+
   '<p class="rare-live" role="status" aria-live="polite"></p><div class="rare-footer">'+

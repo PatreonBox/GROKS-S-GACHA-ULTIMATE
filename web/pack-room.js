@@ -795,7 +795,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const {pull,index,bulk,seenCards}=opening,remaining=pull.quantity-index;
   const hand=bulk?unopenedChestCards(pull,index):pullCards(pull,index);
   const cards=hand.map(item=>({html:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
-   id:item.row[0],title:item.row[1],difficulty:item.row[6],mystery:isMystery(item),rarity:cardRarity(item.row,item.row[10])}));
+   id:item.row[0],title:item.row[1],difficulty:item.row[6],finish:item.finish,mystery:isMystery(item),rarity:cardRarity(item.row,item.row[10])}));
   prepareRareReveal(hand.slice(0,10),sound,wallet?.rareRevealMinimum);
   chestScene=openChestReveal({
    tier:pull.banner,cards,step:index+1,total:pull.quantity,bulkCount:bulk?remaining:1,sound,toggleSound,observeArt,
@@ -1092,7 +1092,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      const otherSlot=slots[index];
      if(other.row[0]!==item.row[0]||otherSlot.hasAttribute('data-flipped'))continue;
      const back=otherSlot.querySelector('.pack-card-back');
-     if(back.querySelector('[data-mystery]'))back.innerHTML=cardBackMark({id:other.row[0],difficulty:other.row[6]},cardRarity(other.row,other.row[10]));
+     if(back.querySelector('[data-mystery]'))back.innerHTML=cardBackMark({id:other.row[0],difficulty:other.row[6],finish:other.finish},other.rarity);
     }
     waiting=false;
     slot.querySelector('.pack-card-front').inert=false;
@@ -1132,6 +1132,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     if(!current())return;
     if(i===slots.length){
      for(const slot of slots){
+      const scene=slot.querySelector('[data-back-scene]');
+      if(scene)scene.replaceWith(scene.content);
       slot.dataset.landed='';slot.querySelector('.pack-card-back').disabled=false;
      }
      stage='choosing';theater.dataset.packPhase='choosing';caption('Flip a card · 0 / '+slots.length+' revealed');

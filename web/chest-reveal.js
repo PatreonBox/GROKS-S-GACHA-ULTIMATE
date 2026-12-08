@@ -2,6 +2,7 @@ import {chargeCardBack} from './card-flip-light.js';
 import {ico} from './icons.js';
 import {cardRarities} from './card-rarity.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
+import {finishLabels} from './card-finishes.js';
 import {bannerChestAsset,chestFormation,chestDropMotion,chestKeyColor,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity,phaseProgress} from './chest-motion.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 
@@ -71,15 +72,16 @@ function sceneMarkup(config,step,total,bulkCount,hasOpenAll,trapdoor){
   '<div class="chest-live" aria-live="polite" role="status"></div>';
 }
 
-function cardMarkup({html,id,difficulty,rarity,mystery},i,up){
+function cardMarkup({html,id,difficulty,rarity,mystery,finish='standard'},i,up){
  const rank=rarityOrder.indexOf(rarity?.id);
  const pulse=rank>=4&&(difficulty==='Extreme Demon'||difficulty==='Impossible');
+ const foil=finish==='standard'?'':' · '+finishLabels[finish];
  const accent=pulse?' data-rare-pulse style="--pulse-color:'+cardRarities[rank].color+';--pulse-glow:'+
   (.28+(rank-4)*.073).toFixed(2)+';--pulse-period:'+(2.9-(rank-4)*.145).toFixed(2)+'s;--pulse-delay:'+(i%5)*.19+'s"':'';
  return (
-   '<div class="chest-card"'+(up?' data-flipped':'')+accent+'><div class="chest-card-shell card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
-   '<button class="chest-card-back gd-card-back" type="button" disabled aria-label="Flip card '+(i+1)+'" data-chest-card="'+i+'">'+
-   cardBackMark({id,difficulty},rarity,{mystery})+'</button>'+
+   '<div class="chest-card"'+(up?' data-flipped':'')+accent+'><div class="chest-card-shell card-stock" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'">'+cardStockEdges+
+   '<button class="chest-card-back gd-card-back" type="button" disabled aria-label="Flip card '+(i+1)+foil+'" data-chest-card="'+i+'">'+
+   cardBackMark({id,difficulty,finish},rarity,{mystery})+'</button>'+
    '<div class="chest-card-front"'+(up?'':' inert aria-hidden="true"')+'>'+html+'</div></div></div>');
 }
 

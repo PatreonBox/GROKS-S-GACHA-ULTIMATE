@@ -63,7 +63,7 @@ export function showBestCard(root,card,localCover){
  const print='<div class="profile-card-face game-card collectible-card'+(physical?' inspected-print':'')+'">'+
   collectibleFront({...card,rank,rarity,artClass:'profile-card-cover unit-cover',localCover:image,eager:true,
    odds,finishes,edition:card.edition??firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>';
- const back='<div class="profile-card-back gd-card-back'+(physical?' inspected-back':'')+'">'+cardBackMark(card,rarity)+'</div>';
+ const back='<div class="profile-card-back gd-card-back'+(physical?' inspected-back':'')+'">'+cardBackMark({...card,finish:mode},rarity)+'</div>';
  const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
  const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];

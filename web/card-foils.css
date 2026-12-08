@@ -85,6 +85,28 @@
 .profile-best-card[data-finish="antimatter"] .profile-card-viewport{
  background:radial-gradient(ellipse at 28% 86%,#342749,transparent 65%),linear-gradient(135deg,#18142d,#162d41);
 }
+.gd-card-back-mark:is([data-finish="holo"],[data-finish="antimatter"]){
+ --back-blend:normal;
+ --back-thumbnail-blend:soft-light;
+ --back-thumbnail-opacity:.93;
+}
+.gd-card-back-mark[data-finish="holo"]{
+ --back-ink:repeating-linear-gradient(116deg,#fff1 0 .6px,transparent .85px 3.5px),
+  linear-gradient(117deg,#ba3b84,#d68058 17%,#dac05b 28%,#53ae89 40%,#429bbd 55%,#4f71ba 66%,#8654b2 81%,#c663a8);
+ --back-shine:linear-gradient(116deg,transparent 14%,#ffd0a82e 25%,#f4ffe060 33%,#8efff338 39%,transparent 46% 64%,#ff91ee52 74%,transparent 85%);
+}
+.gd-card-back-mark[data-finish="antimatter"]{
+ --back-ink:radial-gradient(ellipse at 13% 73%,#ed27d433,transparent 40%),
+  radial-gradient(ellipse at 86% 25%,#156af63b,transparent 38%),url('/card-art/backs/nebula-foil.webp');
+ --back-shine:radial-gradient(circle at 14% 28%,#fff 0 1px,#c7f6ff60 2px,transparent 6px),
+  radial-gradient(circle at 85% 69%,#fff 0 .8px,#fed8ff66 2px,transparent 5px),var(--galaxy-sheen);
+}
+/* The foil catches light underneath the printed emblems. */
+.gd-card-back-mark:is([data-finish="holo"],[data-finish="antimatter"])>.gd-card-back-print::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:var(--back-shine);background-size:135% 100%;
+ background-position:calc(50% + var(--foil-reflection,0%)) center;mix-blend-mode:screen;
+}
 .trade-card[data-finish="antimatter"] .trade-card-kind b{
  color:#f1d5ff;border:1px solid #8d70ba;background:linear-gradient(110deg,#231844,#110d24 58%,#263762);
 }

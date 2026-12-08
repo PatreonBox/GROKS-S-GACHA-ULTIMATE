@@ -21,6 +21,7 @@ import {cardFace,packArt} from '../web/pack-model.js';
 import {bindPackTear} from '../web/pack-tear.js';
 import {coinPackAsset,coinPackPoster} from '../web/coin-pack-tiers.js';
 import {cardBackMark} from '../web/card-print.js';
+import {packCards} from '../web/pack-hand.js';
 import {cardRarities} from '../web/card-rarity.js';
 import {thumbnailSources} from '../web/demon-back.js';
 import {api as levelApi} from '../server/api.mjs';
@@ -574,18 +575,35 @@ test('Each Extreme Demon has a distinct first-choice video and level-specific ar
  assert.ok(sources.includes('/api/thumbnail/13519/high'));
 });
 
-test('All card back rarities use emblems and branding without a printed background',()=>{
+test('Known card backs restore paper for every rarity and level art for Demons',()=>{
  for(const rarity of cardRarities){
   for(const difficulty of ['Easy','Extreme Demon','Impossible']){
    const back=cardBackMark({id:149992717,difficulty},rarity);
    assert.ok(back.includes('data-card-rarity="'+rarity.id+'"'));
    for(const image of ['gd-card-back-mode','gd-card-back-brand','gd-card-back-face'])assert.ok(back.includes(image));
-   assert.doesNotMatch(back,/gd-demon-print|--print-paper|data-back-scene/);
+   const paper=back.match(/--print-paper:url\((\/card-art\/backs\/paper-[\w-]+\.webp)\)/)?.[1];
+   assert.ok(paper);
+   assert.ok(readFileSync(new URL('../web'+paper,import.meta.url)).length>0);
+   if(difficulty==='Extreme Demon')assert.match(back,/<gd-demon-print data-level="149992717" data-extreme>/);
+   else assert.doesNotMatch(back,/gd-demon-print/);
   }
  }
- const mystery=cardBackMark({id:149992717,difficulty:'Extreme Demon'},undefined,{mystery:true});
- assert.match(mystery,/undiscovered\.webp/);
- assert.doesNotMatch(mystery,/gd-card-back-mode|demon-extreme\.webp/);
+});
+
+test('Face-down pack cards show each finish without printing undiscovered level art',()=>{
+ const row=[149992717,'Mystery level',null,null,null,null,'Extreme Demon'],rarity=cardRarities[9];
+ for(const finish of ['standard','holo','antimatter']){
+  const item={row,rarity,finish,mystery:true,html:'<div>Hidden front</div>'};
+  const hand=packCards([item],{dealing:true});
+  const back=hand.slice(hand.indexOf('<button'),hand.indexOf('</button>'));
+  assert.ok(back.includes('data-finish="'+finish+'"'));
+  assert.match(back,/undiscovered\.webp/);
+  assert.doesNotMatch(back,/gd-card-back-mode|demon-extreme\.webp|gd-demon-print|149992717/);
+  assert.match(hand,/<template><div>Hidden front<\/div><\/template>/);
+  const known=packCards([{...item,mystery:false}],{dealing:true});
+  assert.match(known,/<template data-back-scene><gd-demon-print data-level="149992717"/);
+ }
+ assert.match(cardBackMark({holo:true}),/data-finish="holo"/);
 });
 
 test('Live demon art uses public verification or level-matched completion videos',async t=>{
