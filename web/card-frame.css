@@ -306,15 +306,15 @@ img.game-card-stat-icon.sword {
  background-image:var(--back-ink,var(--print-paper,none));background-blend-mode:var(--back-blend,soft-light);
  background-position:center;background-size:cover;
 }
-.gd-card-back-print>gd-demon-print{
+.gd-card-back-print>:is(gd-demon-print,.gd-card-back-thumbnail){
  display:block;position:absolute;inset:0;container-type:size;overflow:hidden;
  opacity:var(--back-thumbnail-opacity,.72);mix-blend-mode:var(--back-thumbnail-blend,normal);
 }
-.gd-card-back-mark gd-demon-print img{
+.gd-card-back-mark :is(gd-demon-print,.gd-card-back-thumbnail)>img{
  left:50%;top:50%;width:100cqh;height:100cqw;max-width:none;max-height:none;object-fit:cover;
- transform:translate(-50%,-50%) rotate(-90deg);visibility:hidden;
+ transform:translate(-50%,-50%) rotate(-90deg);
 }
-.gd-card-back-mark gd-demon-print img[data-ready]{visibility:visible}
+.gd-card-back-mark gd-demon-print img:not([data-ready]){visibility:hidden}
 .gd-card-back-artwork{position:absolute;inset:max(0px,calc(3.4% - var(--printed-rim)));z-index:1}
 .gd-card-back-mark[data-mystery] .gd-card-back-face{opacity:1}
 .gd-card-back-brand{width:97.3%;height:97.3%}

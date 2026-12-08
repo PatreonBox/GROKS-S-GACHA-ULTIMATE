@@ -23,6 +23,7 @@ import {coinPackAsset,coinPackPoster} from '../web/coin-pack-tiers.js';
 import {cardBackMark} from '../web/card-print.js';
 import {packCards} from '../web/pack-hand.js';
 import {cardRarities} from '../web/card-rarity.js';
+import {impossibleCover} from '../web/impossible-cards.js';
 import {thumbnailSources} from '../web/demon-back.js';
 import {api as levelApi} from '../server/api.mjs';
 import {cubeCatalog,cubeSilhouetteUrl} from '../web/cube-catalog.js';
@@ -577,7 +578,7 @@ test('Each Extreme Demon has a distinct first-choice video and level-specific ar
 
 test('Known card backs restore paper for every rarity and level art for Demons',()=>{
  for(const rarity of cardRarities){
-  for(const difficulty of ['Easy','Extreme Demon','Impossible']){
+  for(const difficulty of ['Easy','Extreme Demon']){
    const back=cardBackMark({id:149992717,difficulty},rarity);
    assert.ok(back.includes('data-card-rarity="'+rarity.id+'"'));
    for(const image of ['gd-card-back-mode','gd-card-back-brand','gd-card-back-face'])assert.ok(back.includes(image));
@@ -588,6 +589,24 @@ test('Known card backs restore paper for every rarity and level art for Demons',
    else assert.doesNotMatch(back,/gd-demon-print/);
   }
  }
+});
+
+test('Each Impossible card back uses its own front cover once discovered',()=>{
+ const rows=JSON.parse(readFileSync(new URL('../web/data/impossible.json',import.meta.url)));
+ const covers=new Set();
+ for(const [id,,,,,,difficulty] of rows){
+  const card={id,difficulty,finish:'antimatter'};
+  const known=cardBackMark(card);
+  const cover=known.match(/class="gd-card-back-thumbnail"><img src="(\/assets\/impossible\/\d+\.avif)"/)?.[1];
+  assert.equal(cover,impossibleCover(id));
+  assert.ok(readFileSync(new URL('../web'+cover,import.meta.url)).length>0);
+  covers.add(cover);
+  assert.match(known,/data-finish="antimatter"/);
+  const mystery=cardBackMark(card,undefined,{mystery:true});
+  assert.match(mystery,/undiscovered\.webp/);
+  assert.doesNotMatch(mystery,/gd-card-back-thumbnail|\/assets\/impossible\//);
+ }
+ assert.equal(covers.size,rows.length);
 });
 
 test('Face-down pack cards show each finish without printing undiscovered level art',()=>{

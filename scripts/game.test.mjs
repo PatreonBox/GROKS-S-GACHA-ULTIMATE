@@ -2642,11 +2642,21 @@ test('Army orbit supports a complete turn and morale changes stay out of legacy 
 });
 
 test('the renamed campaign stages use four opponents from their own difficulty',async()=>{
- const names=['RETRY','Fire in the Hole','Area confirmed','Rock on the Ground','Insane Classics',
-  'REVIVE MOON','C','eight circles','Water Bound','LIMBO'];
- for(let i=0;i<names.length;i++){
+ const chapters=[
+  ['RETRY','Dream Signal','RAGE IN'],
+  ['Fire in the Hole','Through Time','Internal arena'],
+  ['Area confirmed','Alive town','Head Control'],
+  ['Rock on the Ground','Spray Load','Cyan surge'],
+  ['Insane Classics','Lunar Abyss','The Below'],
+  ['REVIVE MOON','Laser Room','encode'],
+  ['C','Human showdown','Heaven'],
+  ['eight circles','Temple Run','After the Circles'],
+  ['Magma Bound','That was not the wind.','Duelo servidor'],
+  ['Pan the sonic','Bleedlust','Hot sweat','Glungus','Harder machine','True Effect','8 Keys','2.1 Is harder','My emotions']
+ ];
+ assert.deepEqual(campaignStages.map(stage=>stage.name),chapters.flat());
+ for(let i=0;i<chapters.length;i++){
   const stage=stageFor(i+1),ids=new Set((await pool(difficulties[i+1])).map(row=>row[0]));
-  assert.equal(stage.name,names[i]);
   assert.equal(new Set(stage.team).size,4);
   for(const id of stage.team)assert.ok(ids.has(id),stage.name+' · '+id);
  }

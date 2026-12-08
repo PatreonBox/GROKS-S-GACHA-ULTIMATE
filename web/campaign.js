@@ -10,7 +10,7 @@ const chapters=[
  {name:'REVIVE MOON',team:[13519,55520,17235008,8660411],captain:'Death Moon',first:16_000,master:5_500,turns:12,shield:.2,allyShield:.14},
  {name:'C',team:[34085027,58270823,3264805,60887211],captain:'Ultra violence',first:45_000,master:15_000,turns:13,openCast:true,relay:2},
  {name:'eight circles',team:[6939821,40945673,44062068,4284013],captain:'Nine Circles',first:110_000,master:35_000,turns:13,teamShield:.18,power:1.08},
- {name:'Water Bound',team:[7054561,4957691,5155022,4706930],captain:'Supersonic',first:340_000,master:120_000,turns:14,shield:.28,charge:3,power:1.10},
+ {name:'Magma Bound',team:[7054561,4957691,5155022,4706930],captain:'Supersonic',first:340_000,master:120_000,turns:14,shield:.28,charge:3,power:1.10},
  {name:'Tie in a chess',team:[10565740,42584142,149992717,86407629],captain:'Tidal Wave',firstClear:30_000_000_000,master:1_200_000,turns:14,hp:1.16,power:1.12,shield:.25,openCast:true}
 ];
 // Each chapter keeps its original encounter and introduces two different squads.
@@ -18,39 +18,39 @@ const chapters=[
 const chapterEncounters=[
  [
   {name:'Dream Signal',team:[23356701,21923305,2867632,11280109],captain:'Dark Paradise'},
-  {name:'Rage Quit',team:[3945967,10970301,13935609,110044659],captain:'Rage Quit'}
+  {name:'RAGE IN',team:[3945967,10970301,13935609,110044659],captain:'Rage Quit'}
  ],
  [
   {name:'Through Time',team:[1244147,1512012,31280642,27319926],captain:'through time'},
-  {name:'Infernal Arena',team:[8477262,26095850,26248615,18533341],captain:'Infernal Arena'}
+  {name:'Internal arena',team:[8477262,26095850,26248615,18533341],captain:'Infernal Arena'}
  ],
  [
-  {name:'Ghost Town',team:[150245,29424929,25886024,27973097],captain:'GhostTown'},
-  {name:'Mind Control',team:[1629780,28794068,5131543,40638411],captain:'Mind Control'}
+  {name:'Alive town',team:[150245,29424929,25886024,27973097],captain:'GhostTown'},
+  {name:'Head Control',team:[1629780,28794068,5131543,40638411],captain:'Mind Control'}
  ],
  [
-  {name:'Payload',team:[37269362,29416734,28127292,29394058],captain:'Payload'},
-  {name:'Scarlet Surge',team:[28677296,4243988,43908596,4259126],captain:'Scarlet Surge'}
+  {name:'Spray Load',team:[37269362,29416734,28127292,29394058],captain:'Payload'},
+  {name:'Cyan surge',team:[28677296,4243988,43908596,4259126],captain:'Scarlet Surge'}
  ],
  [
   {name:'Lunar Abyss',team:[41736289,11698380,1566116,28806662],captain:'Lunar Abyss'},
-  {name:'The Beyond',team:[44121158,11398172,128453511,116116117],captain:'The Beyond'}
+  {name:'The Below',team:[44121158,11398172,128453511,116116117],captain:'The Beyond'}
  ],
  [
   {name:'Laser Room',team:[3543219,5098465,5904109,1777565],captain:'Laser Room'},
-  {name:'DeCode',team:[7116121,90475473,89886591,2997354],captain:'DeCode'}
+  {name:'encode',team:[7116121,90475473,89886591,2997354],captain:'DeCode'}
  ],
  [
-  {name:'Mechanical Showdown',team:[839175,18834999,13785846,27786218],captain:'Mechanical Showdown'},
-  {name:'HeLL',team:[764038,21761387,14975695,25706351],captain:'HeLL'}
+  {name:'Human showdown',team:[839175,18834999,13785846,27786218],captain:'Mechanical Showdown'},
+  {name:'Heaven',team:[764038,21761387,14975695,25706351],captain:'HeLL'}
  ],
  [
   {name:'Temple Run',team:[14880818,1864168,2891681,11402965],captain:'Forest Temple'},
   {name:'After the Circles',team:[17013102,4192768,6300721,5310094],captain:'Fairydust'}
  ],
  [
-  {name:'Magma Bound',team:[9145341,4545425,2241592,56568010],captain:'Magma Bound'},
-  {name:'Duelo Maestro',team:[73725400,59626284,8491232,23298409],captain:'Duelo Maestro'}
+  {name:'That was not the wind.',team:[9145341,4545425,2241592,56568010],captain:'Magma Bound'},
+  {name:'Duelo servidor',team:[73725400,59626284,8491232,23298409],captain:'Duelo Maestro'}
  ],
  [
   {name:'Amethyst',team:[4125776,142896409,126242564,119550490],captain:'Amethyst'},
@@ -77,20 +77,20 @@ const originalStages=chapters.flatMap((chapter,index)=>{
 // These lineups use the most-played classics in successive bands of the game's
 // ranked catalog. IDs 10, 20 and 30 retain the saves from the old Extreme finale.
 const extremeEncounters=[
- {id:31,captain:'PanaSonic',team:[30219145,20077821,7174110,33364327],range:[1500,900],enemyHp:270_000},
- {id:32,captain:'Bloodlust',team:[19759411,28220417,26681070,42584142],range:[800,200],enemyHp:470_000},
- {id:33,captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,185],enemyHp:740_000},
- {id:34,captain:'GLUNGUS ADVENTURES',team:[74391640,130183035,110913375,138615726],range:[184,175],enemyHp:1_080_000},
- {id:35,captain:'Hard Machine',team:[75813671,52374843,108141323,72744364],range:[174,165],enemyHp:1_550_000},
- {id:36,captain:'Trueffet',team:[88611404,65588448,58673581,71434979],range:[164,151],enemyHp:2_200_000},
- {id:10,captain:'LIMBO',team:[60978746,59075347,69685815,86084399],range:[150,81],enemyHp:3_200_000},
- {id:20,captain:'Acheron',team:[76962930,87665224,27690100,73667628],range:[80,21],enemyHp:4_900_000},
- {id:30,captain:'GRIEF',team:[4125776,86407629,119550490,149992717],range:[20,1],enemyHp:7_600_000}
+ {id:31,name:'Pan the sonic',captain:'PanaSonic',team:[30219145,20077821,7174110,33364327],range:[1500,900],enemyHp:270_000},
+ {id:32,name:'Bleedlust',captain:'Bloodlust',team:[19759411,28220417,26681070,42584142],range:[800,200],enemyHp:470_000},
+ {id:33,name:'Hot sweat',captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,185],enemyHp:740_000},
+ {id:34,name:'Glungus',captain:'GLUNGUS ADVENTURES',team:[74391640,130183035,110913375,138615726],range:[184,175],enemyHp:1_080_000},
+ {id:35,name:'Harder machine',captain:'Hard Machine',team:[75813671,52374843,108141323,72744364],range:[174,165],enemyHp:1_550_000},
+ {id:36,name:'True Effect',captain:'Trueffet',team:[88611404,65588448,58673581,71434979],range:[164,151],enemyHp:2_200_000},
+ {id:10,name:'8 Keys',captain:'LIMBO',team:[60978746,59075347,69685815,86084399],range:[150,81],enemyHp:3_200_000},
+ {id:20,name:'2.1 Is harder',captain:'Acheron',team:[76962930,87665224,27690100,73667628],range:[80,21],enemyHp:4_900_000},
+ {id:30,name:'My emotions',captain:'GRIEF',team:[4125776,86407629,119550490,149992717],range:[20,1],enemyHp:7_600_000}
 ];
 const regularStages=originalStages.filter(stage=>stage.tier<10);
 const extremeStages=extremeEncounters.map((stage,index)=>{
  const rewardScale=10**index;
- return {...stage,name:stage.captain,chapterName:'Extreme Demon Ascent',tier:10,part:index+1,
+ return {...stage,chapterName:'Extreme Demon Ascent',tier:10,part:index+1,
   number:regularStages.length+index+1,turns:18-Math.floor(index/2),
   charge:index<3?3:2,shield:index>=3?(6+(index-3)*2)/100:0,openCast:index>=6,
   clearCoins:5_000_000*rewardScale,masterCoins:1_000_000*rewardScale,

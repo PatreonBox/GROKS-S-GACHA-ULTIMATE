@@ -1,5 +1,6 @@
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {finishLabels,savedFinish} from './card-finishes.js';
+import {impossibleCover} from './impossible-cards.js';
 import './demon-back.js';
 
 const art='/card-art/backs/';
@@ -47,7 +48,9 @@ export function cardBackMark(card,rarity,{mystery=false,deferScene=false}={}){
  const id=Number(card.id)||0,difficulty=card.difficulty||'Auto',mode=cardMode(id);
  const saved=savedFinish(card),finish=Object.hasOwn(finishLabels,saved)?saved:'standard';
  const demon=!mystery&&id>0&&(difficulty==='Demon'||difficulty.endsWith(' Demon'));
- const scene=demon?'<gd-demon-print data-level="'+id+'"'+(difficulty==='Extreme Demon'?' data-extreme':'')+'></gd-demon-print>':'';
+ const cover=!mystery&&impossibleCover(id);
+ const scene=cover?'<span class="gd-card-back-thumbnail"><img src="'+cover+'" loading="lazy" decoding="async" alt=""></span>':
+  demon?'<gd-demon-print data-level="'+id+'"'+(difficulty==='Extreme Demon'?' data-extreme':'')+'></gd-demon-print>':'';
  const paper=mystery?'':'--print-paper:url('+art+'paper-'+(paperGroups[rarity.id]||rarity.id)+'.webp);';
  return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'"'+(mystery?' data-mystery':'')+
   ' aria-hidden="true" style="'+paper+'--back-face-width:'+(mystery?42:faceWidths.get(difficulty)||37)+'%">'+
