@@ -1,5 +1,4 @@
 import {moveArts,schoolArt,orbSprites} from './combat-arts.js';
-import {arenaWorldView} from './arena-world-view.js';
 import {rgba} from './scene-gl.js';
 import {drillSprites} from './drill-sprites.js';
 
@@ -67,58 +66,6 @@ export function combatWindup(event,impactMs){
  if(event.signature&&impactMs>=1360&&(event.cinematic||event.visual))return 'windupCinematic';
  if(event.signature&&impactMs>=560)return 'windupSignature';
  return moveArts[event.art]?.shape==='projectile'?'windupProjectile':'windupMelee';
-}
-
-function arenaProjection(field,world){
- const css=getComputedStyle(field),transform=getComputedStyle(world).transform;
- const model=new DOMMatrixReadOnly(transform==='none'?undefined:transform);
- const [cx,cy]=css.perspectiveOrigin.split(' ').map(Number.parseFloat);
- const perspective=Number.parseFloat(css.perspective)||1300;
- const originX=world.offsetWidth/2,originY=world.offsetHeight/2;
- const offsetX=world.offsetLeft+originX,offsetY=world.offsetTop+originY;
- return ([x,y,z])=>{
-  x-=originX;y-=originY;
-  const depth=model.m13*x+model.m23*y+model.m33*z;
-  const k=perspective/Math.max(perspective*.25,perspective-depth);
-  return [cx+(offsetX+model.m11*x+model.m21*y+model.m31*z-cx)*k,
-   cy+(offsetY+model.m12*x+model.m22*y+model.m32*z-cy)*k,depth];
- };
-}
-
-function renderer(ctx,project){
- const faces=[],traces=[],sprites=[];
- const poly=(points,fill,edge)=>{
-  const view=points.map(project),depth=view.reduce((sum,p)=>sum+p[2],0)/view.length;
-  faces.push({points:view,fill,edge,depth});
- };
- const trace=(points,color,width)=>traces.push({points:points.map(project),color,width});
- const sprite=(img,point,size,hue,alpha,rotation,aspect=1)=>{
-  if(!img.complete||!img.naturalWidth||alpha<=0)return;
-  const [x,y,depth]=project(point);
-  sprites.push({img,x,y,depth,size:size*limit(1+depth/1200,.82,1.2),alpha,rotation,aspect});
- };
- function path(points){
-  ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
-  for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
- }
- function draw(){
-  faces.sort((a,b)=>a.depth-b.depth);
-  for(const face of faces){
-   path(face.points);ctx.closePath();ctx.fillStyle=face.fill;ctx.fill();
-   if(face.edge){ctx.strokeStyle=face.edge;ctx.lineWidth=.7;ctx.stroke()}
-  }
-  sprites.sort((a,b)=>a.depth-b.depth);
-  for(const {img,x,y,size,alpha,rotation,aspect} of sprites){
-   ctx.save();ctx.globalAlpha=alpha;
-   const wide=size*aspect;
-   ctx.translate(x,y);ctx.rotate(rotation);ctx.drawImage(img,-wide/2,-size/2,wide,size);ctx.restore();
-  }
-  for(const line of traces){
-   path(line.points);ctx.strokeStyle=line.color;ctx.lineWidth=line.width;
-   ctx.stroke();
-  }
- }
- return {poly,trace,sprite,draw};
 }
 
 const waterProfile=[
@@ -1073,52 +1020,4 @@ export function paintArmyCast(geometry,draw,rotation,cast,progress){
  const g=effectGeometry(start,end,event,timing.at,410,[]);
  const space={origin:[unit.x,unit.y,13],scale};
  paintScene(worldEffect(geometry,draw,rotation,space),{g,at:timing.at},progress);
-}
-
-export function combatScene(field,world){
- const stage=arenaWorldView(field);
- let canvas,ctx,frame=0,scene=null;
- function draw(now){
-  frame=0;
-  if(!scene)return;
-  const {width,height,project,duration,start}=scene,q=limit((now-start)/duration);
-  ctx.clearRect(0,0,width,height);
-  if(q===1){scene=null;frame=0;return}
-  const mesh=renderer(ctx,project);
-  paintScene(mesh,scene,q);mesh.draw();
-  frame=requestAnimationFrame(draw);
- }
- function drawDepth(now,geometry,draw,rotation){
-  if(!scene)return false;
-  const q=limit((now-scene.start)/scene.duration);
-  if(q===1){scene=null;return false}
-  paintScene(worldEffect(geometry,draw,rotation),scene,q);
-  return true;
- }
- function drawCanvas(){
-  if(!scene)return;
-  if(!canvas){
-   canvas=document.createElement('canvas');canvas.className='combat-fx combat-depth';canvas.setAttribute('aria-hidden','true');
-   ctx=canvas.getContext('2d');field.append(canvas);
-  }
-  if(!ctx)return;
-  const {width,height}=scene;
-  const dpr=Math.min(1,window.devicePixelRatio||1,Math.sqrt(240_000/(width*height)));
-  const w=Math.ceil(width*dpr),h=Math.ceil(height*dpr);
-  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineCap='round';ctx.lineJoin='round';
-  canvas.hidden=false;scene.project=arenaProjection(field,world);
-  frame=requestAnimationFrame(draw);
- }
- function cast(a,b,event,{duration,at},targets=[]){
-  const width=field.clientWidth,height=field.clientHeight;
-  if(!width||!height)return;
-  cancelAnimationFrame(frame);frame=0;
-  if(canvas)canvas.hidden=true;
-  const g=effectGeometry(a,b,event,at,world.clientWidth,targets);
-  scene={width,height,g,at,duration,start:performance.now()};
-  if(!stage?.setEffect(drawDepth,drawCanvas))drawCanvas();
- }
- function stop(){cancelAnimationFrame(frame);frame=0;scene=null;stage?.setEffect(null);canvas?.remove()}
- return {cast,stop};
 }

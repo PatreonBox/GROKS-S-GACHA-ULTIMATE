@@ -35,6 +35,7 @@ import {readRoute} from '../web/demon-tiers.js';
 import {chestDropMotion,chestFormation,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
 import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-sound.js';
 import {playCardTurn} from '../web/card-combat.js';
+import {moveArt} from '../web/combat-arts.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
@@ -672,7 +673,7 @@ test('An enemy knockout plays the short GD death cue even with the combat bank l
   t.mock.timers.tick(1);
   assert.deepEqual(clips,[{url:'/assets/audio/gd-death.mp3?v=2',offset:.04,length:.82}]);
   assert.deepEqual(bounties,[0]);
-  assert.match(particles.find(el=>el.dataset.reaction==='knockdown').innerHTML,/ui\/skull\.webp/);
+  assert.equal(particles.find(el=>el.dataset.reaction==='knockdown').innerHTML,moveArt('skull'));
   assert.match(particles.find(el=>el.className==='damage-tag payout').innerHTML,/\+11 .*packs\/coin\.png/);
   t.mock.timers.tick(2_000);assert.equal(finished,false);
   finishFade();await fade;assert.equal(finished,true);

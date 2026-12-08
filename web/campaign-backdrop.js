@@ -23,7 +23,7 @@ function footageFor(stage){
  return clip?'/campaign-media/'+clip+'.mp4?v=2':null;
 }
 
-export function createCampaignBackdrop({sound,coverSource}){
+export function createCampaignBackdrop({sound}){
  let scene=null,prepared=null;
 
  function updateButton(clip){
@@ -122,25 +122,13 @@ export function createCampaignBackdrop({sound,coverSource}){
 
  function attach(arena,stage){
   detach();
-  if(!stage)return;
+  const src=footageFor(stage);
+  if(!src){cancelPreparation();return}
   const layer=document.createElement('div');
   layer.className='campaign-scenery';
   layer.setAttribute('aria-hidden','true');
-  const poster=document.createElement('img');
-  poster.alt='';
-  poster.decoding='async';
-  poster.addEventListener('error',()=>poster.remove(),{once:true});
-  const captain=stage.team.at(-1);
-  poster.src=clipsByCaptain.get(captain)==='rage-quit'?'/campaign-media/rage-quit.webp':coverSource(captain);
-  layer.append(poster);
   arena.prepend(layer);
-  arena.classList.add('has-campaign-scenery');
-  scene={arena,layer};
-  const src=footageFor(stage);
-  if(!src){
-   cancelPreparation();
-   return;
-  }
+  scene={layer};
 
   const reused=prepared?.src===src;
   const clip=reused?prepared:makeClip(src);
@@ -161,11 +149,10 @@ export function createCampaignBackdrop({sound,coverSource}){
 
  function detach(){
   if(!scene)return;
-  const {arena,layer,clip}=scene;
+  const {layer,clip}=scene;
   releaseClip(clip);
   clip?.button?.remove();
   layer.remove();
-  arena.classList.remove('has-campaign-scenery');
   scene=null;
  }
 

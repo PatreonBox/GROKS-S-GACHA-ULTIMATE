@@ -1,87 +1,170 @@
-import {makeImpact,paintCharge,paintImpact,prepareImpactParticles} from './combat-particles.js';
-import {schools} from './card-skills.js';
+import {arenaAtlas,arenaSprite,spriteCell} from './arena-sprites.js';
+import {schoolArt} from './combat-arts.js';
 
-const schoolSprites=new Map(['shatter','lance','siphon','chain','ward','rupture','surge','vortex'].map((name,i)=>[name,i]));
-let atlas;
 export const combatTraceContact=.62;
+const turn=2*Math.PI;
+const progress=n=>Math.max(0,Math.min(1,n));
+const ease=n=>n*n*(3-2*n);
+const signatureSprites={
+ tidal:'tide',railshot:'zap',execute:'blood',
+ leviathan:'tide',infernoBreath:'magma',obsidianChomp:'thorns',bloodWard:'redOrb',courtroomChalk:'pixel',
+ firewall:'magma',domain:'violetWard',artemis:'lunar',city:'gear',acu:'saw',amethyst:'crystal',
+ orbit:'orb',null:'abyss',paracosm:'portal',syringe:'eye',mirror:'shimmer',bladeArc:'scythe',
+ coilwell:'pulse',spectralKeel:'shimmer',waterfall:'tide',secondSun:'meteor',scrapTurbine:'gear',
+ keyCascade:'key',gateRelay:'portal',shockGrid:'zap',spikeQuake:'thorns',crossfire:'warmStreak',
+ prismBloom:'prism',rampart:'shield',starfall:'meteor',packetDrop:'pixel'
+};
+const spinning=new Set(['saw','gear','magma','scythe','blood','lunar','pixel']);
+const bolts=new Set(['storm','zap','warmStreak']);
+const support=new Set(['shield','violetWard','halo','redOrb']);
+const directed=new Set(['wave','tide','bullet','comet','meteor','shimmer']);
+let atlas;
 
-// Coordinates are in CSS pixels so impacts stay on the selected card at every viewport size.
+export function prepareArenaSprites(){
+ if(atlas)return;
+ const image=new Image();
+ image.decoding='async';
+ image.onerror=()=>{if(atlas===image)atlas=null};
+ image.src=arenaAtlas;
+ atlas=image;
+ image.decode?.().catch(()=>{});
+}
+
+function stamp(ctx,name,x,y,height,opacity=1,angle=0,width=height){
+ if(!atlas?.naturalWidth||opacity<=0)return;
+ const [col,row]=arenaSprite(name);
+ ctx.save();
+ ctx.globalAlpha=progress(opacity);
+ ctx.translate(x,y);ctx.rotate(angle);
+ ctx.drawImage(atlas,col*spriteCell,row*spriteCell,spriteCell,spriteCell,-width/2,-height/2,width,height);
+ ctx.restore();
+}
+
+function paintFlight(ctx,cast,q){
+ const {a,b,art,at,size,large}=cast;
+ const lead=large?.18:0;
+ const t=ease(progress((q-lead)/(at-lead)));
+ const fade=progress((q-lead)*13)*progress((1-q)/(1-at));
+ if(fade<=0)return;
+ const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+ const mote=art==='magma'||art==='meteor'||art==='warmStreak'?'goldChip':'chip';
+ const x=a.x+dx*t,y=a.y+dy*t;
+ if(len<5||support.has(art)){
+  stamp(ctx,art,x,y,size*(.72+.56*t),fade*.86,q*.38);
+  return;
+ }
+ if(bolts.has(art)){
+  // The thin trail and its leading edge are both taken from the game's spider dash.
+  const streak=art==='warmStreak'?art:'zap';
+  stamp(ctx,streak,(a.x+x)/2,(a.y+y)/2,size*2.5,fade*.90,angle,len*t*1.08);
+  stamp(ctx,art==='storm'?'orb':'arrow',x,y,size*.64,fade,angle);
+  return;
+ }
+ const tile=art==='wave'?'speed':art;
+ const turns=spinning.has(art)?q*8:directed.has(art)?angle:0;
+ const trailing=large?4:2;
+ for(let i=trailing;i>0;i--){
+  const tail=Math.max(0,t-i*.082),opacity=fade*(1-i/(trailing+1))*.67;
+  const echo=art==='wave'||art==='tide'||art==='key'||art==='portal'?tile:mote;
+  stamp(ctx,echo,a.x+dx*tail,a.y+dy*tail,size*(echo===tile?.70:.24),opacity,echo===tile?turns:i*.6+q*2);
+ }
+ stamp(ctx,tile,x,y,size,fade,turns);
+ if(large)for(const point of cast.targets){
+  const reach=Math.min(1,t*1.1);
+  stamp(ctx,tile,a.x+(point.x-a.x)*reach,a.y+(point.y-a.y)*reach,size*.55,fade*.65,turns);
+ }
+}
+
+function paintCharge(ctx,charge,q){
+ const {x,y,size,heavy,art}=charge,fade=Math.sin(q*Math.PI);
+ const ward=support.has(art),distance=size*(.52-q*.28);
+ stamp(ctx,ward?art:'ring',x,y,size*(1.02-q*.38),fade*(ward?.9:.65));
+ if(ward)return;
+ const count=heavy?4:2;
+ for(let i=0;i<count;i++){
+  const angle=q*3+i*turn/count;
+  stamp(ctx,heavy?'pixel':'chip',x+Math.cos(angle)*distance,y+Math.sin(angle)*distance,size*.21,fade,angle);
+ }
+}
+
+function paintImpact(ctx,hit,q){
+ const {x,y,size,kind,heavy,phase}=hit;
+ const spread=1-(1-q)**2,fade=1-q;
+ if(kind==='heal'||kind==='ward'){
+  stamp(ctx,kind==='heal'?'plus':'shield',x,y-(kind==='heal'?q*size*.30:0),size*(.62+.52*spread),fade*.9);
+ }else{
+  const frame=1+Math.min(8,Math.floor(q*9));
+  stamp(ctx,'burst'+frame,x,y,size*(kind==='knockout'?1.54:1.18),Math.min(1,fade*2.3));
+ }
+ const count=kind==='heal'?3:heavy?7:4;
+ for(let i=0;i<count;i++){
+  const angle=phase+i*turn/count;
+  const distance=size*(.17+spread*(.42+.10*(i%3)));
+  const name=kind==='heal'?'plus':kind==='knockout'?'goldChip':'chip';
+  stamp(ctx,name,x+Math.cos(angle)*distance,y+Math.sin(angle)*distance*.77,size*(.19-i%2*.04),fade,angle+q*2.6);
+ }
+}
+
 export function combatEffects(field){
- prepareImpactParticles();
- if(!atlas){atlas=new Image();atlas.src='/assets/battle/school-fx.webp';atlas.decode?.().catch(()=>{})}
- const canvas=document.createElement('canvas');canvas.className='combat-fx combat-contact';canvas.setAttribute('aria-hidden','true');field.append(canvas);
- const ctx=canvas.getContext('2d');let traces=[],impacts=[],charges=[],frame=0,width=0,height=0,ratio=0;
- let sizeDirty=true;
+ prepareArenaSprites();
+ const canvas=document.createElement('canvas');
+ canvas.className='combat-fx combat-sprites';
+ canvas.setAttribute('aria-hidden','true');
+ const ctx=canvas.getContext('2d');
+ if(!ctx)return null;
+ field.append(canvas);
+ let traces=[],charges=[],impacts=[],frame=0,sizeDirty=true,width=0,height=0,ratio=0;
  const sizeObserver=new ResizeObserver(()=>{sizeDirty=true});
  sizeObserver.observe(field);
  function resize(){
   sizeDirty=false;
-  const rect=field.getBoundingClientRect(),dpr=Math.min(1.5,devicePixelRatio||1,Math.sqrt(360_000/(rect.width*rect.height)));
+  const rect=field.getBoundingClientRect();
+  const dpr=Math.min(1.45,devicePixelRatio||1,Math.sqrt(440_000/Math.max(1,rect.width*rect.height)));
   if(width===rect.width&&height===rect.height&&ratio===dpr)return;
   width=rect.width;height=rect.height;ratio=dpr;
-  canvas.width=Math.ceil(width*dpr);canvas.height=Math.ceil(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
- }
- function line(pts,color,w=2){ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()}
- function ring(x,y,r,color,w=2){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke()}
- function blade(x,y,r,a,color){const pts=Array.from({length:25},(_,i)=>{const n=i*Math.PI/12+a,k=i%2?r*.73:r;return [x+Math.cos(n)*k,y+Math.sin(n)*k]});line(pts,color,3);ring(x,y,r*.38,'#fff')}
- function paint(t,now){
-  const q=(now-t.start)/t.ms;if(q<0||q>1)return;
-  const {a,b,type,color}=t,dx=b.x-a.x,dy=b.y-a.y,len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len,ny=dx/len;
-  const phase=Math.min(1,q/combatTraceContact),f=phase*phase*(3-2*phase),x=a.x+dx*f,y=a.y+dy*f;
-  const strength=t.big?1.4:1;
-  if(phase>0){
-   ctx.save();ctx.globalCompositeOperation='lighter';
-   for(let i=1;i<=6;i++){
-    const back=Math.max(0,f-i*.034),curve=Math.sin(i*.86+q*6)*strength;
-    ctx.globalAlpha=(1-i/7)*Math.min(1,8*q,5*(1-q))*.55;
-    ring(a.x+dx*back+nx*curve*5,a.y+dy*back+ny*curve*5,Math.max(2,(10-i)*strength),color,Math.max(1,(6-i)*.4));
-   }
-   ctx.restore();
-  }
-  ctx.globalAlpha=Math.min(1,q*10,(1-q)*6);ctx.lineJoin='bevel';ctx.lineCap='round';ctx.shadowColor=color;ctx.shadowBlur=6;
-  if(type==='chain'){
-   for(let j=0;j<2;j++){const pts=[];for(let i=0;i<=10;i++){const z=f*i/10,offset=i&&i<10?Math.sin(i*2.6+Math.floor(q*16)+j*2+t.seed%7)*12:0;pts.push([a.x+dx*z+nx*offset,a.y+dy*z+ny*offset])}line(pts,j?'#fff':color,j?1:4)}
-  }else if(type==='shatter'){blade(x,y,13*strength,q*13,color);blade(x-dx/len*19,y-dy/len*19,7,-q*15,'#ffcc9a')}
-  else if(type==='lance'||type==='rupture'){
-   const n=type==='lance'?3:5;for(let i=0;i<n;i++){const z=Math.max(0,f-i*.075),h=type==='lance'?(i-1)*6:Math.sin(i*2+q*4)*13,px=a.x+dx*z+nx*h,py=a.y+dy*z+ny*h;
-    const bx=px-dx/len*18,by=py-dy/len*18;line([[bx+nx*4,by+ny*4],[px,py],[bx-nx*4,by-ny*4]],i?color:'#fff',3)}
-  }else if(type==='surge'){const pts=[];for(let i=0;i<14;i++){const z=Math.max(0,f-i*.022),w=i%2?9:-9;pts.push([a.x+dx*z+nx*w,a.y+dy*z+ny*w])}line(pts,color,5);line(pts,'#fff',1.25)}
-  else if(type==='siphon'){for(let j=0;j<2;j++){const pts=[];for(let i=0;i<24;i++){const z=f*i/23,h=Math.sin(i*.55+q*16+j*Math.PI)*7;pts.push([a.x+dx*z+nx*h,a.y+dy*z+ny*h])}line(pts,j?color:'#ffc6e3',2)}}
-  else if(type==='ward'){for(let k=0;k<3;k++){const r=13+k*6;line(Array.from({length:7},(_,i)=>[x+Math.cos(i*Math.PI/3+q*2)*r,y+Math.sin(i*Math.PI/3+q*2)*r]),k?color:'#fff',1.6)}}
-  else{for(let k=0;k<2;k++){const pts=[];for(let i=0;i<25;i++){const r=i*.85,angle=i*.25+q*13+Math.PI*k;pts.push([x+Math.cos(angle)*r,y+Math.sin(angle)*r])}line(pts,color,2.5)}}
-  if(atlas.complete&&atlas.naturalWidth){
-   const index=schoolSprites.get(type)??0,cell=atlas.naturalWidth/4,size=(t.big?132:90)*(1+.12*Math.sin(q*Math.PI));
-   ctx.save();ctx.shadowBlur=0;ctx.translate(x,y);ctx.rotate(type==='shatter'||type==='vortex'?q*4:Math.atan2(dy,dx)+Math.PI/4);
-   ctx.drawImage(atlas,index%4*cell,Math.floor(index/4)*cell,cell,cell,-size/2,-size/2,size,size);ctx.restore();
-  }
-  if(q>.52){const burst=(q-.52)/.48;ring(b.x,b.y,4+burst*32*strength,color,Math.max(.6,3*(1-burst)));for(let i=0;i<(t.big?14:8);i++){const ang=i*2.4+t.seed*.03,r=8+burst*(24+(i%3)*7)*strength;line([[b.x+Math.cos(ang)*r,b.y+Math.sin(ang)*r],[b.x+Math.cos(ang)*(r+5),b.y+Math.sin(ang)*(r+5)]],i%2?color:'#fff',2)}}
-  ctx.globalAlpha=1;ctx.shadowBlur=0;
+  canvas.width=Math.max(1,Math.ceil(width*dpr));canvas.height=Math.max(1,Math.ceil(height*dpr));
+  ctx.setTransform(dpr,0,0,dpr,0,0);
  }
  function loop(now){
   if(sizeDirty)resize();
   ctx.clearRect(0,0,width,height);
-  traces=traces.filter(t=>now<t.start+t.ms);impacts=impacts.filter(t=>now<t.start+t.ms);charges=charges.filter(t=>now<t.start+t.ms);
-  for(const charge of charges)paintCharge(ctx,charge,now);
-  for(const t of traces)paint(t,now);
-  for(const hit of impacts)paintImpact(ctx,hit,now);
-  frame=traces.length||impacts.length||charges.length?requestAnimationFrame(loop):0;
+  traces=traces.filter(item=>now<item.start+item.ms);
+  charges=charges.filter(item=>now<item.start+item.ms);
+  impacts=impacts.filter(item=>now<item.start+item.ms);
+  for(const item of charges)paintCharge(ctx,item,progress((now-item.start)/item.ms));
+  for(const item of traces)paintFlight(ctx,item,progress((now-item.start)/item.ms));
+  for(const item of impacts)paintImpact(ctx,item,progress((now-item.start)/item.ms));
+  frame=traces.length||charges.length||impacts.length?requestAnimationFrame(loop):0;
  }
- function schedule(){if(!frame)frame=requestAnimationFrame(loop)}
- function launch(a,b,event,ms){
-  if(!ctx)return;
-  const type=event.school||'ward';
-  traces.push({a,b,type,color:schools[type]?.color||'#a5ffdb',big:event.signature,start:performance.now(),ms,seed:(event.seed||0)%41});
-  schedule();
+ function enqueue(queue,item){
+  if(queue.length>=8)queue.shift();
+  queue.push({...item,start:performance.now()});
+  if(!frame)frame=requestAnimationFrame(loop);
  }
+ const artFor=event=>event.art||schoolArt[event.school]||'shield';
  function charge(point,event,cardWidth,ms){
-  if(!ctx||ms<=0)return;
-  charges.push({...point,type:event.school||'lance',size:Math.max(38,cardWidth*.61),heavy:event.signature,start:performance.now(),ms});
-  schedule();
+  if(ms<=0)return;
+  enqueue(charges,{...point,art:artFor(event),ms,size:Math.max(32,Math.min(62,cardWidth*.53)),heavy:event.signature});
+ }
+ function launch(a,b,event,ms){
+  const size=Math.max(24,Math.min(51,(field.clientWidth||480)*.067));
+  enqueue(traces,{a,b,art:artFor(event),ms,at:combatTraceContact,size,targets:[]});
+ }
+ function cast(a,b,event,{duration,at},cardWidth,targets=[]){
+  const art=signatureSprites[event.visual]||signatureSprites[event.cinematic]||artFor(event);
+  charge(a,{art,signature:true},cardWidth,duration*.50);
+  enqueue(traces,{a,b,art,ms:duration,at,size:Math.max(43,Math.min(108,cardWidth*.76)),targets,large:true});
  }
  function impact(point,event,cardWidth,origin,maxHp){
-  if(!ctx)return;
-  if(impacts.length>=12)impacts.shift();
-  impacts.push(makeImpact(point,event,cardWidth,origin,maxHp));schedule();
+  const kind=event.kind==='knockout'||event.kind==='injury'?'knockout':event.kind==='heal'?'heal':
+   event.kind==='shield'||event.kind==='guard'||(!event.amount&&event.absorbed)?'ward':'damage';
+  const heavy=Boolean(event.signature||event.crit||event.riposte||event.kind==='execute'||kind==='knockout'||
+   maxHp&&event.amount/maxHp>=.35);
+  const size=Math.max(35,Math.min(100,cardWidth*.72))*(heavy?1.25:1);
+  const phase=origin?Math.atan2(point.y-origin.y,point.x-origin.x):0;
+  enqueue(impacts,{...point,size,kind,heavy,phase,ms:kind==='knockout'?580:heavy?465:350});
  }
- return {launch,charge,impact,stop(){cancelAnimationFrame(frame);sizeObserver.disconnect();traces=[];impacts=[];charges=[];canvas.remove()}};
+ return {launch,cast,charge,impact,stop(){
+  cancelAnimationFrame(frame);sizeObserver.disconnect();canvas.remove();
+ }};
 }

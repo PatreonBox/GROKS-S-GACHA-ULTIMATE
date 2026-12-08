@@ -1,7 +1,7 @@
 import {compactStat,combatLogText} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {arenaCharge,arenaDeck,arenaMoveContents,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
-import {createArenaViewport} from './arena-world-view.js';
+import {prepareArenaSprites} from './combat-fx.js';
 import {playCardTurn} from './card-combat.js';
 import {moveArts,schoolArt} from './combat-arts.js';
 import {ico} from './icons.js';
@@ -195,7 +195,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   '<form method="dialog"><button type="submit" class="outline" aria-label="Close battle log">'+ico('x')+'</button></form></div>'+
   '<div class="orders-body"></div>';
  const camera={flat:true};
- let viewport,displayed,latest,settings,stopPlayback,outcomeSounded,rankUpDialog,lastRankUpMatch=rankUpSeen();
+ let displayed,latest,settings,stopPlayback,outcomeSounded,rankUpDialog,lastRankUpMatch=rankUpSeen();
  function showPromotion(match){
   if(match.friendly||document.hidden||match.winner!==match.seat||lastRankUpMatch===match.id)return;
   const rating=match.ratings?.[match.seat];
@@ -224,8 +224,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    if(!dialog.isConnected)root.append(dialog);
    if(!dialog.open)dialog.showModal();
    bindArenaCamera(dialog,camera);
-   viewport??=createArenaViewport();
-   viewport?.attach(dialog.querySelector('.arena-view'));
+   prepareArenaSprites();
    for(const img of dialog.querySelectorAll('.unit-cover'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
   }else syncBoard(dialog.firstElementChild,next);
    dialog.querySelector('.pvp-match-message').textContent=message;
@@ -276,7 +275,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   if(event.target.matches?.('.unit-cover'))event.target.hidden=true;
  },true);
  dialog.addEventListener('load',event=>{
-  if(event.target.matches?.('.unit-cover')){event.target.classList.add('ready');viewport?.refresh();}
+  if(event.target.matches?.('.unit-cover'))event.target.classList.add('ready');
  },true);
  document.addEventListener('gdlb-game-sound',paintAudio);
  document.addEventListener('visibilitychange',()=>{
@@ -286,7 +285,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   render(match,options){
    latest=match;settings=options;
    if(displayed?.id!==match.id){
-    stopPlayback?.();stopPlayback=null;viewport?.detach();
+    stopPlayback?.();stopPlayback=null;
     displayed=match;outcomeSounded=match.winner!==null;paint(displayed,null,true);
    }else if(!stopPlayback)advance();
   },
@@ -298,7 +297,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    if(!dialog.open)return;
    stopPlayback?.();stopPlayback=null;displayed=latest=null;
    rankUpDialog?.close();rankUpDialog=null;
-   retreat.close();log.close();dialog.close();viewport?.detach();dialog.remove();
+   retreat.close();log.close();dialog.close();dialog.remove();
   }
  };
 }

@@ -14,7 +14,7 @@ import {arenas,arenaPlayerXp,battleDamageTotals,statsFor,saveSquad,enterArena,ba
 import {campaignStages,campaignSurvivorLabel,campaignStageLabel,stageFor,stageForBattle,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,arenaOrb,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
-import {createArenaViewport} from './arena-world-view.js';
+import {prepareArenaSprites} from './combat-fx.js';
 import {createCampaignBackdrop} from './campaign-backdrop.js';
 import {ico} from './icons.js';
 import {cardFace as face,cardStat,frameTint,playableCard} from './card-frame.js';
@@ -54,8 +54,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  const bountyTickets=new Map(),camera={flat:true};
  const lobbyPositions=new Map();
  let revealCampaignStage=false;
- let clearTicket=null,turnReward=null,arenaViewport;
- const campaignBackdrop=createCampaignBackdrop({sound,coverSource});
+ let clearTicket=null,turnReward=null;
+ const campaignBackdrop=createCampaignBackdrop({sound});
  const arcadeRankings=createArcadeRankings(enc);
  const mutedBtn=()=>'<button type="button" data-bsound aria-label="Battle audio" title="'+(sound.enabled?'Mute battle audio':'Enable battle audio')+'" aria-pressed="'+sound.enabled+'" class="iconbtn">'+ico(sound.enabled?'volume':'muted')+'</button>';
  const until=id=>wallet?.injuries?.[id]||0;
@@ -138,7 +138,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
   if(on&&visible&&changed){trainingGame?.close();runner?.close();if(playback)finishPlayback();if(squadEditor?.open)squadEditor.close();feedback='';render()}
   if(visible===on){if(on&&gym&&pendingFeed&&loaded)render();return}visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();if(playback)finishPlayback()}
-  if(!on){campaignBackdrop.detach();campaignBackdrop.cancelPreparation();arenaViewport?.detach();root.querySelector(':is(.orders-sheet,.battle-retreat)[open]')?.close();if(squadEditor?.open)squadEditor.close();feedback='';lastScreen='';return}
+  if(!on){campaignBackdrop.detach();campaignBackdrop.cancelPreparation();root.querySelector(':is(.orders-sheet,.battle-retreat)[open]')?.close();if(squadEditor?.open)squadEditor.close();feedback='';lastScreen='';return}
   loaded=false;collectionError=false;clockVersion='';lastInjured=Object.values(wallet?.injuries||{}).filter(n=>n>Date.now()).length;
   sound.preload();render();refreshCollection();loop=setInterval(timer,1000);
  }
@@ -397,7 +397,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    card.querySelector('.fighter-state').replaceWith(state.querySelector('.fighter-state'));
    card.closest('.arena-card-body').toggleAttribute('data-fallen',card.classList.contains('down'));
   }
-  arenaViewport?.refresh();
  }
  function rememberLobby(){
   const map=lastScreen==='campaign'&&root.querySelector('.campaign-map');
@@ -433,7 +432,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const encounter=wallet?.battle;
   const encounterView=encounter?.campaign?'campaign':'battle';
   const live=Boolean(encounter&&loaded&&battleView===encounterView);
-  if(!live)arenaViewport?.detach();
   const match=live&&(playback||wallet.battle),current=root.querySelector('.live-arena');
   if(!gym&&!arcadePage)onGuide?.((match?match.campaign:battleView==='campaign')?'battle-campaign':'battle-arenas');
   if(match&&current?.dataset.encounter===match.id){
@@ -466,10 +464,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   restoreLobby(screen,anchor);
   if(live){
    bindArenaCamera(root,camera);
-   if(arenaViewport===undefined)arenaViewport=createArenaViewport();
    const liveArena=root.querySelector('.live-arena');
    campaignBackdrop.attach(liveArena,stageForBattle(match));
-   arenaViewport?.attach(liveArena.querySelector('.arena-view'));
+   prepareArenaSprites();
   }
  }
  function showOrders(b){

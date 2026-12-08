@@ -3,7 +3,7 @@ import {gdText,setGdText} from './gd-text.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
 import {moveArt} from './combat-arts.js';
 
-export const arenaDeck='<div class="arena-deck" aria-hidden="true"></div>';
+export const arenaDeck='<div class="arena-deck" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
 
 export const cardChassis=card=>'<i class="arena-card-back gd-card-back" aria-hidden="true">'+cardBackMark(card)+'</i>'+cardStockEdges;
 

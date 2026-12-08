@@ -10,20 +10,15 @@
  border:0;
  border-radius:0;
  overflow:hidden;
- background:#101420;
+ background:#080a0d;
 }
-.pvp-match-view::backdrop { background:#101420 }
+.pvp-match-view::backdrop { background:#080a0d }
 body:has(.pvp-match-view[open]) { overflow:hidden }
 .pvp-match-view .pvp-live {
  box-sizing:border-box;
  position:relative;
  isolation:isolate;
- background:#0b1019;
-}
-.pvp-match-view .pvp-live::before{
- content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
- background:url('/assets/battle/army/blue-grid.webp') center / cover no-repeat;
- opacity:.2;
+ background:#080a0d;
 }
 .pvp-live .arena-board { grid-template-rows:minmax(0,1fr) }
 .pvp-live .arena-mast { grid-template-columns:1fr minmax(0,auto) 1fr }

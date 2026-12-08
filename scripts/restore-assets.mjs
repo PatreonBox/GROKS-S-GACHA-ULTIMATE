@@ -34,7 +34,10 @@ export function restoreAssets(root) {
  if(restored.error)throw restored.error;
  if(restored.status!==0)throw Error('The game asset bundle could not be extracted.');
  // These retired assets are present in older media archives and local checkouts.
- for(const file of ['grief-finish.webp','grief-finish.mp4'])rmSync(new URL('web/assets/arcade/'+file,root),{force:true});
+ for(const file of ['arcade/grief-finish.webp','arcade/grief-finish.mp4',
+  'battle/move-objects.webp','battle/school-fx.webp','battle/gd-impact-particles.webp']){
+  rmSync(new URL('web/assets/'+file,root),{force:true});
+ }
  const demons=new URL('demons.json.gz',bundle);
  if(existsSync(demons))writeFileSync(new URL('web/data/demons.json',root),gunzipSync(readFileSync(demons)));
  expandStarLists(bundle,root);
