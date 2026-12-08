@@ -601,7 +601,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    }catch(error){if(submit.isConnected)setText('codeFeedback',error.message)}finally{submit.disabled=false}
   };
  }
- function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,copy,paper,record}={}){
+ function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,copy,paper,record,collection=false}={}){
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const size=deal?'high':'small',shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
@@ -630,7 +630,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    damage.attrs+' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+';'+damage.cutout+'">'+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    collectibleFront({id,title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
-    rarity,...combat,edition,artClass:'scene-shot',artSize:size,localCover:localCover(id),eager:deal,flags,finishes,odds})+damage.art+'</button>';
+    rarity,...combat,edition,artClass:'scene-shot',artSize:size,localCover:localCover(id),eager:deal,flags,finishes,odds,collection})+damage.art+'</button>';
  }
  function inspectCard(button,row,owned){
   sound.play('inspect');
@@ -723,7 +723,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const max=Math.max(0,Math.ceil(sorted.length/24)-1);collectionPage=Math.min(collectionPage,max);
   setGdText(byId('ownedTotal'),number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
   const result=byId('binderResults'),visible=sorted.slice(collectionPage*24,collectionPage*24+24);
-  const print=c=>card(c.row,{record:c,copy:leadCopy(c),paper:c.prints?.[leadCopy(c)],copies:c.copies,holoCopies:c.holoCopies||0,antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null});
+  const print=c=>{
+   const copy=leadCopy(c);
+   return card(c.row,{record:c,copy,paper:c.prints?.[copy],copies:c.copies,holoCopies:c.holoCopies||0,
+    antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null,collection:true});
+  };
   const paging=max?'<div class="paging"><button data-binder="-1" '+(collectionPage===0?'disabled':'')+'>'+ico('left')+' Previous</button><span>Page '+(collectionPage+1)+' of '+(max+1)+'</span><button data-binder="1" '+(collectionPage===max?'disabled':'')+'>Next '+ico('right')+'</button></div>':'';
   const gallery=result.querySelector('.card-gallery');
   if(changedCard&&gallery&&visible.length){

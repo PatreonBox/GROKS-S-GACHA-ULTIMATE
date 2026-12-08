@@ -56,7 +56,12 @@
 }
 .collection-binder .card-gallery .game-card {
  --game-font:"GD Main",Barlow,system-ui,sans-serif;width:100%;height:auto;aspect-ratio:8 / 11;
- font-family:var(--game-font);
+ font-family:var(--game-font);content-visibility:auto;transition:none;
+}
+.collection-binder .card-gallery .game-card:hover {transform:none;z-index:auto}
+.collection-binder .card-gallery .game-card .scene-shot {transition:none}
+.collection-binder .card-gallery .game-card .card-art::after {
+ mix-blend-mode:normal;opacity:.36;
 }
 :is(.collection-binder,.gacha-history) .empty,.collection-index .index-empty {
  display:grid;justify-items:center;gap:8px;margin:0;padding:clamp(18px,3vw,34px);

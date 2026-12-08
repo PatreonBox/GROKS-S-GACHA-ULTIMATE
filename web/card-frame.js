@@ -67,7 +67,7 @@ export function cardQuantity(count,css='card-action-tag'){
 }
 
 export function collectibleFront({id,title,byline,difficulty,rank,stars,platformer,rarity,level,maxHp,attack,edition,
- artSize='small',artClass='unit-cover',localCover='',eager=false,flags='',finishes='',odds='',hp}){
+ artSize='small',artClass='unit-cover',localCover='',eager=false,flags='',finishes='',odds='',hp,collection=false}){
  const name=String(title??''),titleSize=Math.min(10.6,116/Math.max(1,Array.from(name).length));
  const serial=Number.isSafeInteger(edition)&&edition>0?
   '<span class="collectible-serial" title="Serial #'+edition+'"><span class="collectible-serial-caption">Serial</span>'+
@@ -81,7 +81,7 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
   '<span>Loading artwork</span><span>Artwork unavailable</span>':'Artwork unavailable')+'</span>';
  const badge=collectibleRank(difficulty,rank,stars,platformer);
  return '<span class="game-card-type"><img src="'+cardFace(difficulty)+'" alt=""><span title="'+escape(difficulty)+'">'+gdText(difficulty)+'</span></span>'+
-  '<span class="card-art game-card-art">'+shot+status+cardPrintSurface(rarity)+
+  '<span class="card-art game-card-art">'+shot+status+(collection?'':cardPrintSurface(rarity))+
   (finishes||badge?'<span class="game-card-art-foot">'+finishes+badge+'</span>':'')+
   (flags||serial?'<span class="game-card-flags">'+flags+serial+'</span>':'')+'</span>'+
   '<span class="game-card-copy"><strong class="game-card-name" title="'+escape(name)+
@@ -89,7 +89,7 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
   (byline?'<small class="game-card-byline" title="'+escape(byline)+'">'+escape(byline)+'</small>':'')+
   odds+'<span class="collectible-footer"><span class="game-card-meta">'+rarityBadge(rarity)+
   '<small class="game-card-level">'+gdText('Lv '+level)+'</small></span>'+
-  (hp===undefined?'':'<span class="hp" aria-hidden="true"><i></i></span>')+cardStats({hp,maxHp,attack})+'</span></span>'+cardFrontInk(levelId);
+  (hp===undefined?'':'<span class="hp" aria-hidden="true"><i></i></span>')+cardStats({hp,maxHp,attack})+'</span></span>'+(collection?'':cardFrontInk(levelId));
 }
 
 export function readyCardArtwork(image){

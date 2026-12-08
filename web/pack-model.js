@@ -1,5 +1,6 @@
 import {startCardTurntable} from './card-turntable.js';
 import {coinPackPoster,coinPackAsset,coinPackIcon} from './coin-pack-tiers.js';
+import {gdText} from './gd-text.js';
 export {cardFace,cardBackMark} from './card-print.js';
 
 export const packArt=pack=>coinPackIcon(pack.id);
@@ -9,7 +10,8 @@ export function wrapper(pack,mode='sealed'){
  return '<span class="mesh-pack" data-model-mode="'+mode+'" data-rarity="'+pack.name.toLowerCase()+
   '" aria-hidden="true" style="--pack-poster:url('+coinPackPoster(pack.id)+');--pack-reverse:url('+coinPackPoster(pack.id,true)+');--shape:'+(pack.id==='godly'?'.53':'.61')+';--lip:'+(pack.id==='godly'?'18%':'7.7%')+'">'+
   '<span class="pack-poster-stack"></span><span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip pack-photo-strip-left"></i><i class="pack-photo-strip pack-photo-strip-right"></i>'+
-  (pack.id==='godly'?'<i class="pack-photo-halo"></i>':'')+'</span>'+
+  (pack.id==='godly'?'<i class="pack-photo-halo"></i>':'')+
+  (mode==='preview'?'<span class="pack-reverse-print"><b>'+gdText('GD Kingdom')+'</b><img src="'+packArt(pack)+'" alt=""><b>'+gdText(pack.name)+'</b></span>':'')+'</span>'+
   (mode==='sealed'?'<i class="pack-foil-glint"></i>':'')+'</span>';
 }
 
@@ -31,7 +33,8 @@ function refresh(){
 }
 export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
  const state={element,asset:coinPackAsset(pack.id),mode,count:0,cardCount,cardsLeft:cardCount,yaw:mode==='preview'?-12:-4,pitch:mode==='preview'?8:4,
-  progress:mode==='open'?1:0,leftTear:0,rightTear:0,direction:1,releasedAt:0};
+  progress:mode==='open'?1:0,leftTear:0,rightTear:0,direction:1,releasedAt:0,reverse:{name:pack.name,icon:packArt(pack),dark:pack.dark}};
+ const stage=mode==='preview'?element.closest('.foil-stage'):null;
  views.push(state);refresh();
  function update(next){
   Object.assign(state,next);
@@ -58,6 +61,7 @@ export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
   rotate(yaw,pitch,highlight=null){
    const back=Math.cos(yaw*Math.PI/180)<0;
    element.toggleAttribute('data-back-facing',back);
+   stage?.toggleAttribute('data-back-facing',back);
    element.style.setProperty('--poster-yaw',(back?yaw-180:yaw)+'deg');
    element.style.setProperty('--poster-pitch',(mode==='preview'?pitch:-pitch)+'deg');
    update({yaw,pitch,highlight});
