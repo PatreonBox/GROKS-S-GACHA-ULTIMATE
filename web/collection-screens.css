@@ -60,9 +60,13 @@
 }
 .collection-binder .card-gallery .game-card:hover {transform:none;z-index:auto}
 .collection-binder .card-gallery .game-card .scene-shot {transition:none}
-.collection-binder .card-gallery .game-card .card-art::after {
- mix-blend-mode:normal;opacity:.36;
+.collection-binder .card-print-surface.varnished::after {transition:none;background-position:41% center}
+.collection-binder [data-collection-ink]::before {content:none}
+.collection-binder [data-collection-ink]::after {opacity:.28;mix-blend-mode:normal}
+.collection-binder [data-collection-ink][data-print-ready] {
+ background:var(--collection-print) center / 100% 100% no-repeat;
 }
+.collection-binder [data-collection-ink][data-print-ready]::after {content:none}
 :is(.collection-binder,.gacha-history) .empty,.collection-index .index-empty {
  display:grid;justify-items:center;gap:8px;margin:0;padding:clamp(18px,3vw,34px);
  color:#fff5dd;background:#2f1c1580;border:0;border-radius:4px;text-align:center;
