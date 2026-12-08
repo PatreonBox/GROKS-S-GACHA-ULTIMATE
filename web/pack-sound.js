@@ -301,51 +301,92 @@ export function createPackSound(){
  function preparePackTear(){
   return ctx?prepareGame('packTear'):preloadGame('packTear');
  }
+ const tearLoops=new WeakMap();
+ function tearLoop(track,start,duration){
+  if(tearLoops.has(track))return tearLoops.get(track);
+  const rate=track.sampleRate,first=Math.round((start+duration*.16)*rate),last=Math.round((start+duration*.79)*rate);
+  const overlap=Math.round(.028*rate),length=last-first-overlap;
+  const loop=ctx.createBuffer(track.numberOfChannels,length,rate);
+  for(let channel=0;channel<track.numberOfChannels;channel++){
+   const samples=track.getChannelData(channel),output=loop.getChannelData(channel);
+   output.set(samples.subarray(first+overlap,last));
+   for(let i=0;i<overlap;i++){
+    const blend=i/overlap,index=length-overlap+i;
+    output[index]=output[index]*(1-blend)+samples[first+i]*blend;
+   }
+  }
+  tearLoops.set(track,loop);
+  return loop;
+ }
  function createPackTearSound(){
   const scene=generation;
-  let cancelled=false,played=0,progress=0,pan=0,timer=0,nextAt=0,lastCut=0,loading=null,voice;
+  let cancelled=false,progress=0,cut=null,lastAt=-Infinity,streakAt=0,streakFrom=0;
+  let loading=null,scrape,finish,quietTimer;
   const active=()=>!cancelled&&generation===scene&&enabled&&!document.hidden&&audioPercent('sfx')>0;
+  function stopScrape(){
+   clearTimeout(quietTimer);
+   if(voices.has(scrape))fadeOut(scrape,.028);
+   scrape=null;
+  }
   function playCut(){
-   timer=0;
-   if(!active()||ctx?.state!=='running'||progress<=played)return;
+   if(!cut||!active()||ctx?.state!=='running')return;
+   const {at,complete,automatic,whole,previous,speed,pan}=cut;
+   cut=null;
+   if(performance.now()-at>(complete?240:80))return;
    const recorded=gameBuffers.get('packTear'),track=recorded||buffer;
    if(!track)return;
-   const now=ctx.currentTime,wait=nextAt-now;
-   if(wait>.008){timer=setTimeout(playCut,Math.ceil(wait*1000));return}
-   // Read through the recording as the cut advances. Only a complete tear gets its tail.
    const [start,duration]=recorded?[.064,.76]:cues.tear;
-   const span=duration*.91,offset=start+played*span;
-   const end=progress===1?start+duration:start+progress*span;
-   const length=Math.max(end-offset,.025),rate=progress===1?1:Math.min(2.2,Math.max(1,length/.12));
-   const seconds=length/rate,level=.81;
-   cueSerial++;
-   voice=emitClip(track,[offset,length],'pack',rate,pan,level);
-   const gain=voice.gain.gain,release=Math.min(.012,seconds*.24),attack=Math.min(.005,seconds*.2);
-   const started=voice.start;
-   nextAt=started+seconds;
-   gain.setValueAtTime(0,started);
-   gain.linearRampToValueAtTime(level,started+attack);
-   gain.setValueAtTime(level,nextAt-release);
-   gain.linearRampToValueAtTime(0,nextAt);
-   played=progress;
+   if(complete){
+    stopScrape();
+    const fraction=automatic ? previous*.91 : whole ? 0 : .79;
+    cueSerial++;
+    finish=emitClip(track,[start+duration*fraction,duration*(1-fraction)],'pack',1,pan,.81);
+    const gain=finish.gain.gain,now=finish.start;
+    gain.setValueAtTime(0,now);
+    gain.linearRampToValueAtTime(.81,now+.008);
+    return;
+   }
+   if(!voices.has(scrape)||scrape.stopping){
+    const loop=tearLoop(track,start,duration);
+    cueSerial++;
+    scrape=emitClip(loop,[0,loop.duration],'pack',.88,pan,0,loop.duration);
+   }
+   const now=ctx.currentTime,gain=scrape.gain.gain;
+   if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
+   else{gain.cancelScheduledValues(now);gain.setValueAtTime(gain.value,now)}
+   gain.setTargetAtTime(.76*Math.min(1,Math.sqrt(speed/1.6)),now,.012);
+   // Decay between strokes on the audio clock, even if input or animation stalls.
+   gain.setTargetAtTime(0,now+.048,.016);
+   scrape.source.playbackRate.setTargetAtTime(.81+Math.min(.29,speed*.12),now,.025);
+   clearTimeout(quietTimer);
+   quietTimer=setTimeout(stopScrape,420);
+  }
+  function pause(){
+   if(!cut?.complete)cut=null;
+   lastAt=-Infinity;
+   stopScrape();
   }
   return {
-   advance(next,position=.5){
+   advance(next,position=.5,automatic=false){
     if(next<=progress)return;
-    progress=next;pan=(position-.5)*.5;
-    if(!active()){played=progress;return}
-    lastCut=performance.now();
-    if(loading||timer)return;
+    const previous=progress,at=performance.now(),elapsed=at-lastAt;
+    progress=next;lastAt=at;
+    if(!active())return;
+    if(elapsed>125){streakAt=at;streakFrom=previous}
+    const speed=elapsed>125 ? Math.min(.75,(next-previous)*18) : (next-previous)*1000/Math.max(12,elapsed);
+    cut={at,complete:next===1,automatic,whole:streakFrom===0&&at-streakAt<195,previous,speed,pan:(position-.5)*.5};
+    if(loading)return;
     const ready=gameBuffers.has('packTear')?null:prepareGame('packTear');
     if(!ready&&!resuming){playCut();return}
     loading=Promise.all([ready,resuming]).then(()=>{
      loading=null;
-     if(performance.now()-lastCut<240)playCut();else played=progress;
+     playCut();
     });
    },
+   pause,
    cancel(){
-    cancelled=true;clearTimeout(timer);
-    if(voices.has(voice))fadeOut(voice);
+    cancelled=true;pause();cut=null;
+    if(voices.has(finish))fadeOut(finish);
    }
   };
  }

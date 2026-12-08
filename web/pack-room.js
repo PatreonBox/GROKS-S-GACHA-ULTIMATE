@@ -1024,7 +1024,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const stopFollowing=bindOpeningFollow(target,openingModel,reduced);
   const sealHeight=parseFloat(target.firstElementChild.style.getPropertyValue('--lip'))/100;
   let lastSpark=0;
-  const stopTear=bindPackTear(target,{reduced,onCut:ripping.advance,onProgress:(left,right,fromRight)=>{
+  const stopTear=bindPackTear(target,{reduced,onCut:ripping.advance,onPause:ripping.pause,onProgress:(left,right,fromRight)=>{
    openingModel?.tear(left,right,fromRight);
    const total=left+right;
    if(total-lastSpark<.12||total>=1)return;
@@ -1088,7 +1088,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      const otherSlot=slots[index];
      if(other.row[0]!==item.row[0]||otherSlot.hasAttribute('data-flipped'))continue;
      const back=otherSlot.querySelector('.pack-card-back');
-     if(back.querySelector('[data-mystery]'))back.innerHTML=cardBackMark({id:other.row[0],difficulty:other.row[6]},cardRarity(other.row,other.row[10]),{scene:!batch});
+     if(back.querySelector('[data-mystery]'))back.innerHTML=cardBackMark({id:other.row[0],difficulty:other.row[6]},cardRarity(other.row,other.row[10]));
     }
     waiting=false;
     slot.querySelector('.pack-card-front').inert=false;
@@ -1128,8 +1128,6 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     if(!current())return;
     if(i===slots.length){
      for(const slot of slots){
-      const scene=slot.querySelector('[data-back-scene]');
-      if(scene)scene.replaceWith(scene.content);
       slot.dataset.landed='';slot.querySelector('.pack-card-back').disabled=false;
      }
      stage='choosing';theater.dataset.packPhase='choosing';caption('Flip a card · 0 / '+slots.length+' revealed');
@@ -1159,7 +1157,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(!run||batch||run.quantity<2||['saving','finale','summary'].includes(stage))return;
   const active=run,pack=packs.find(item=>item.id===active.packId);
   stopTimers();stage='batch';
-  tearSound=sound.createPackTearSound();tearSound.advance(1);
+  tearSound=sound.createPackTearSound();tearSound.advance(1,.5,true);
   batch={filter:-1,page:0,groups:Array.from({length:active.quantity},()=>[])};
   const selection=batch;
   const shells=batch.groups.map((_,i)=>'<button type="button" data-pack-filter="'+i+'" aria-label="Opened pack '+(i+1)+'" aria-pressed="false">'+

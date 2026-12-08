@@ -44,7 +44,7 @@ export function packCards(items,{dealing=false,flipped}={}){
    '><div class="pack-card-stock card-stock" data-card-rarity="'+rarity.id+'">'+cardStockEdges+
    '<button type="button" class="pack-card-back gd-card-back" data-pack-flip="'+i+'"'+(dealing||turned?' disabled':'')+
    (turned?' aria-hidden="true"':'')+' aria-label="Flip card '+(i+1)+'">'+
-   cardBackMark({id:row[0],difficulty:row[6]},rarity,{mystery,deferScene:dealing,scene:dealing})+
+   cardBackMark({id:row[0],difficulty:row[6]},rarity,{mystery})+
    '</button><div class="pack-card-front"'+(turned?'':' inert')+'>'+(turned?html:'<template>'+html+'</template>')+'</div></div></div>';
  }).join('')+'</div></div>';
 }

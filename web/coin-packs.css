@@ -106,6 +106,9 @@
 .mesh-pack.strip-released .pack-photo-strip{animation:pack-poster-release .43s ease-in both}
 @keyframes pack-poster-release{to{transform:translate(calc(var(--grip-side)*-62%),14%) rotate(calc(var(--grip-side)*-64deg));opacity:0}}
 #packReveal .tear-target{width:var(--tear-width);height:auto;aspect-ratio:.63;transform:none;overflow:visible}
+#packReveal{user-select:none}
+#packReveal .tear-target:focus-visible{outline:none}
+#packReveal .tear-target:focus-visible+.tear-caption{border-color:#e9d9a5;box-shadow:0 0 10px #ffd17538}
 #packReveal .tear-target>.mesh-pack{position:absolute;inset:0}
 #packReveal .pack-pouch{aspect-ratio:.62}
 @media(max-width:720px){
@@ -138,11 +141,11 @@
 
 #packReveal .pack-foil-glint{
  position:absolute;z-index:1;inset:0 auto 0 var(--pile-front);height:100%;aspect-ratio:var(--shape);overflow:hidden;
- transform:translateX(-50%) perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg)) scale(var(--glint-scale,1));
- mask:var(--pack-poster) center / 100% 100% no-repeat;
- clip-path:inset(calc(var(--lip) + 3%) 9% 6%);mix-blend-mode:screen;
+ transform:translateX(-50%) perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg));
+ mask:var(--pack-poster) center / 100% 100% no-repeat,radial-gradient(ellipse 54% 55% at center,#000 54%,transparent);
+ mask-composite:intersect;mix-blend-mode:screen;
 }
-#packReveal .mesh-pack[data-rendered]>.pack-foil-glint{--glint-scale:var(--pack-visual-scale,1)}
+#packReveal .mesh-pack[data-rendered]>.pack-foil-glint{display:none}
 #packReveal .pack-foil-glint::before,#packReveal .pack-foil-glint::after{position:absolute;inset:0;content:""}
 #packReveal .pack-foil-glint::before{
  background:radial-gradient(ellipse 36% 28% at var(--glint-x,50%) var(--glint-y,46%),#fff9d748,transparent);

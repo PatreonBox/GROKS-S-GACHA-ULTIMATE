@@ -55,12 +55,12 @@ export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
  }
  setStack(count);setCardsLeft(cardCount);
  return {
-  rotate(yaw,pitch){
+  rotate(yaw,pitch,highlight=null){
    const back=Math.cos(yaw*Math.PI/180)<0;
    element.toggleAttribute('data-back-facing',back);
    element.style.setProperty('--poster-yaw',(back?yaw-180:yaw)+'deg');
    element.style.setProperty('--poster-pitch',(mode==='preview'?pitch:-pitch)+'deg');
-   update({yaw,pitch});
+   update({yaw,pitch,highlight});
   },
   setCardsLeft,
   stack:setStack,
@@ -89,7 +89,7 @@ export function bindOpeningFollow(target,model,reduced){
    x=limit((position.x-bounds.left-bounds.width/2)/Math.max(120,bounds.width*.9));
    y=limit((position.y-bounds.top-bounds.height/2)/Math.max(120,bounds.height*.74));
   }
-  model.rotate(-4+x*15,4+y*11);
+  model.rotate(-4+x*15,4+y*11,reduced()?null:{x,y});
   wrapper.style.setProperty('--glint-x',50+x*35+'%');
   wrapper.style.setProperty('--glint-y',50+y*30+'%');
  }
@@ -101,6 +101,7 @@ export function bindOpeningFollow(target,model,reduced){
   if(event.pointerType==='mouse'&&!event.buttons&&!reduced())follow({x:event.clientX,y:event.clientY});
  },options);
  theater.addEventListener('pointerleave',()=>follow(null),options);
+ paint();
  return ()=>{events.abort();cancelAnimationFrame(frame)};
 }
 

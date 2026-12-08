@@ -67,6 +67,7 @@ export function packStudio(){
  scene.add(new THREE.HemisphereLight(0xfff9f0,0x9cb3ce,1.35));
  const key=new THREE.DirectionalLight(0xfff5e0,1.7);key.position.set(-2,3,4);scene.add(key);
  const rim=new THREE.DirectionalLight(0xc5dcff,1.05);rim.position.set(2,1,-2);scene.add(rim);
+ const glint=new THREE.PointLight(0xfff1d7,0,.88);scene.add(glint);
  const rig=new THREE.Group();scene.add(rig);
  const cache=new Map(),pending=new Map();
  const printAnisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
@@ -202,7 +203,6 @@ export function packStudio(){
    renderer.setDrawingBufferSize(width,height,ratio);bufferWidth=width;bufferHeight=height;bufferRatio=ratio;
   }
   const visibleHeight=Math.max(1.025,(halfWidth*2+extra*pileStep(extra))*hostHeight/hostWidth);
-  host.style.setProperty('--pack-visual-scale',.94/visibleHeight);
   const h=height/hostHeight*visibleHeight,w=h*width/height;
   camera.left=-w/2;camera.right=w/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();
   sized=true;fitCount=extra;
@@ -219,6 +219,9 @@ export function packStudio(){
   // Screen-space pitch stays under the pointer even after the pack turns over.
   if(state.mode==='preview')rig.rotation.set(-radians(state.pitch),radians(state.yaw),radians(3),'XYZ');
   else rig.rotation.set(radians(state.pitch),radians(state.yaw),radians(1),'YXZ');
+  const highlight=state.mode==='sealed'&&state.highlight;
+  glint.intensity=highlight ? .065*(1-smoothstep(p,.02,.21)) : 0;
+  if(highlight)glint.position.set(rig.position.x+highlight.x*halfWidth*.92,-highlight.y*.39,.285);
   if(stock){
    stock.visible=state.cardsLeft>0&&p>.03;
    stock.children.forEach((card,index)=>{card.visible=index<state.cardsLeft});

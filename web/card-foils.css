@@ -28,13 +28,6 @@
 .gd-card-back:has(~ .holo-card),
 .card-stock:has(> :is(.chest-card-front,.rare-front) > .holo-card){
  --finish-edge:linear-gradient(120deg,#ff489b 0%,#ffbd32 16%,#d5ff69 28%,#37f6ce 44%,#59b5ff 60%,#b373ff 76%,#ff61c6 91%,#ffc98f);
- --back-blend:normal;
- --demon-ink-blend:soft-light;
- --back-ink:
-  repeating-linear-gradient(116deg,#ffffff11 0 .6px,transparent .85px 3.5px),
-  linear-gradient(117deg,#cf327f 0%,#ef6c3d 13%,#efc655 24%,#57bf85 36%,#4bced5 48%,#427acb 62%,#8955c0 74%,#dd6ab6 88%,#de8854);
- --holo-glaze:"";
- --holo-highlight:linear-gradient(116deg,transparent 14%,#ffd0a82e 25%,#f4ffe060 33%,#8efff338 39%,transparent 46% 64%,#ff91ee52 74%,transparent 85%);
  --finish-body:linear-gradient(150deg,#483451,#242739 49%,#172e3a 76%,#3c2d50);
  --finish-shadow:0 0 14px #a8c6ff40,inset 0 0 16px #aaaaff25;
 }
@@ -42,20 +35,7 @@
 .gd-card-back:has(~ .antimatter-card),
 .card-stock:has(> :is(.chest-card-front,.rare-front) > .antimatter-card){
  --finish-edge:conic-gradient(from 208deg,#6741bd,#b49dff 13%,#d5fdff 23%,#398be4 36%,#6a41ca 48%,#ffb3ef 65%,#a35ffa 79%,#5bcfff 92%,#6741bd);
- --galaxy-starlight:"";
- --back-blend:normal;
- --demon-ink-blend:soft-light;
- --galaxy-glint:radial-gradient(ellipse closest-side,#fff 13%,#edddffc7 43%,transparent);
- --back-ink:
-  radial-gradient(ellipse at 13% 73%,#ed27d433,transparent 40%),
-  radial-gradient(ellipse at 86% 25%,#156af63b,transparent 38%),
-  linear-gradient(128deg,#4318711f 10%,transparent 52%,#52075926),
-  url('/card-art/backs/nebula-foil.webp');
  --galaxy-sheen:linear-gradient(127deg,transparent 16%,#36ccff28 31%,#b8a2ff60 45%,#ff63d44d 51%,#844cff29 58%,transparent 73%);
- --galaxy-stars:
-  radial-gradient(circle at 11% 17%,#fff 0 .65px,transparent 1.35px),
-  radial-gradient(circle at 72% 36%,#c7f6ff 0 .65px,transparent 1.2px),
-  radial-gradient(circle at 36% 84%,#fed8ff 0 .85px,transparent 1.65px);
  --finish-body:linear-gradient(168deg,#341055d9,#0a1230e6 42%,#301150b8),url('/card-art/backs/nebula-foil.webp') center / cover;
  --finish-shadow:0 0 15px #9165ed55,inset 0 0 18px #a682ef32;
 }
@@ -84,7 +64,7 @@
  background:radial-gradient(ellipse at 28% 31%,#84538d66,transparent 56%),
   radial-gradient(ellipse at 75% 56%,#4fbe9a49,transparent 60%),#131c30;
 }
-.profile-best-card[data-finish="holo"] :is(.profile-card-face,.profile-card-back)::before{
+.profile-best-card[data-finish="holo"] .profile-card-face::before{
  content:"";position:absolute;inset:0;pointer-events:none;
  background:linear-gradient(123deg,transparent 34%,#e5e1ff48 45%,#b1ffe742 49%,#e5b9ff26 53%,transparent 62%);
  background-size:220% 100%;background-position:calc(50% + var(--foil-reflection,0%)) center;
@@ -92,7 +72,7 @@
 }
 @keyframes showcase-foil-shine{from{opacity:.42}to{opacity:.94}}
 @media(prefers-reduced-motion:reduce){
- .profile-best-card[data-finish="holo"] :is(.profile-card-face,.profile-card-back)::before{animation:none}
+ .profile-best-card[data-finish="holo"] .profile-card-face::before{animation:none}
 }
 .trade-card[data-finish="holo"] .trade-card-kind b{
  color:#171938;background:linear-gradient(115deg,#ffe0b4,#adf4e6 48%,#e9bbff);
@@ -105,27 +85,6 @@
 .profile-best-card[data-finish="antimatter"] .profile-card-viewport{
  background:radial-gradient(ellipse at 28% 86%,#342749,transparent 65%),linear-gradient(135deg,#18142d,#162d41);
 }
-/* The flecks sit over the ink so photographs, type and emblems share the same paper. */
-.gd-card-back-print::before{
- content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
- background:url('/card-art/backs/linen-grain.webp') repeat 0 0 / 76px 76px;
- box-shadow:inset 0 0 0 1px #28203a45;mix-blend-mode:soft-light;opacity:.58;
-}
-.gd-card-back-print{isolation:isolate}
-/* Foil is below the printed logo and face. */
-
-.gd-card-back-print::after{
- content:var(--galaxy-starlight,none);position:absolute;inset:0;pointer-events:none;
- background-image:var(--galaxy-glint),var(--galaxy-glint),var(--galaxy-glint),var(--galaxy-glint),var(--galaxy-stars),var(--galaxy-sheen);
- background-size:12px 2px,2px 14px,8px 2px,2px 10px,37px 53px,61px 83px,79px 113px,165% 100%;
- background-position:14% 29%,14% 29%,84% 67%,84% 67%,0 0,8px 9px,21px 19px,calc(50% + var(--foil-reflection,0%)) center;
- background-repeat:no-repeat,no-repeat,no-repeat,no-repeat,repeat,repeat,repeat,no-repeat;
- mix-blend-mode:screen;
-}
-.gd-card-back-print:where([data-finish="holo"] *,.gd-card-back:has(~ .holo-card) *,.card-stock:has(.chest-card-front>.holo-card,.rare-front>.holo-card) *)::after{
- content:var(--holo-glaze);background:var(--holo-highlight) calc(50% + var(--foil-reflection,0%)) center / 135% 100%;
-}
-.gd-card-back-artwork{z-index:1}
 .trade-card[data-finish="antimatter"] .trade-card-kind b{
  color:#f1d5ff;border:1px solid #8d70ba;background:linear-gradient(110deg,#231844,#110d24 58%,#263762);
 }

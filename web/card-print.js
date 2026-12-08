@@ -1,5 +1,4 @@
 import {cardRarities,cardRarity} from './card-rarity.js';
-import './demon-back.js';
 
 const art='/card-art/backs/';
 export const undiscoveredFace=art+'undiscovered.webp';
@@ -39,16 +38,12 @@ export function cardPrintSurface(rarity){
  return '<span class="card-print-surface'+(rarity.index>=firstVarnishedTier?' varnished':'')+'" aria-hidden="true"></span>';
 }
 
-export const backPaper=rarity=>art+'paper-'+(rarity.id==='impossible'?'elite':rarity.id)+'.webp';
-
-export function cardBackMark(card,rarity,{mystery=false,deferScene=false,scene=true}={}){
+export function cardBackMark(card,rarity,{mystery=false}={}){
  if(typeof card==='string')card={difficulty:card};
  rarity??=cardRarity(card);
  const id=Number(card.id)||0,difficulty=card.difficulty||'Auto',mode=cardMode(id);
- const demon=id>0&&(difficulty==='Demon'||difficulty.endsWith(' Demon'));
- const print=demon&&scene&&!mystery?'<gd-demon-print data-level="'+id+'"'+(difficulty==='Extreme Demon'?' data-extreme':'')+'></gd-demon-print>':'';
- return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'"'+(mystery?' data-mystery':'')+' aria-hidden="true" style="--print-paper:'+(demon||mystery?'none':'url('+backPaper(rarity)+')')+';--back-face-width:'+(mystery?42:faceWidths.get(difficulty)||37)+'%">'+
-  '<span class="gd-card-back-print">'+(deferScene&&print?'<template data-back-scene>'+print+'</template>':print)+'<span class="gd-card-back-artwork">'+
+ return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'"'+(mystery?' data-mystery':'')+' aria-hidden="true" style="--back-face-width:'+(mystery?42:faceWidths.get(difficulty)||37)+'%">'+
+  '<span class="gd-card-back-print"><span class="gd-card-back-artwork">'+
   (mystery?'':'<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">')+
   '<img class="gd-card-back-brand" src="'+art+'kingdom-winter.webp" alt="">'+
   '<img class="gd-card-back-face" src="'+(mystery?undiscoveredFace:cardFace(difficulty))+'" alt=""></span></span></span>';

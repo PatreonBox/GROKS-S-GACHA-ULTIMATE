@@ -21,6 +21,7 @@ import {cardFace,packArt} from '../web/pack-model.js';
 import {bindPackTear} from '../web/pack-tear.js';
 import {coinPackAsset,coinPackPoster} from '../web/coin-pack-tiers.js';
 import {cardBackMark} from '../web/card-print.js';
+import {cardRarities} from '../web/card-rarity.js';
 import {thumbnailSources} from '../web/demon-back.js';
 import {api as levelApi} from '../server/api.mjs';
 import {cubeCatalog,cubeSilhouetteUrl} from '../web/cube-catalog.js';
@@ -60,12 +61,13 @@ test('a pack tears from either edge and keeps both cuts until they meet',t=>{
  });
  for(const direction of [1,-1]){
   for(const quickOpen of [false,true]){
-   const button=new EventTarget(),progress=[];
-   let captured=false,starts=0,opens=0;
+   const button=new EventTarget(),progress=[],cuts=[];
+   let captured=false,starts=0,opens=0,pauses=0;
    Object.assign(button,{classList:{add(){}},setAttribute(){},
     getBoundingClientRect:()=>({width:100}),setPointerCapture(){captured=true},
     releasePointerCapture(){captured=false},hasPointerCapture:()=>captured});
-   const dispose=bindPackTear(button,{reduced:()=>true,onStart:()=>starts++,onOpen:()=>opens++,
+   const dispose=bindPackTear(button,{reduced:()=>true,onStart:()=>starts++,onOpen:()=>opens++,onPause:()=>pauses++,
+    onCut:(total,_position,automatic=false)=>cuts.push([total,automatic]),
     onProgress:(left,right,fromRight)=>progress.push(direction<0?[right,left,!fromRight]:[left,right,fromRight])});
    function send(type,x=0,detail=1){
     button.dispatchEvent(Object.assign(new Event(type),{pointerId:1,button:0,isPrimary:true,clientX:direction<0?100-x:x,detail}));
@@ -88,6 +90,8 @@ test('a pack tears from either edge and keeps both cuts until they meet',t=>{
    }
    send('click',0,0);
    assert.equal(starts,1);assert.equal(opens,1);
+   assert.equal(pauses,quickOpen&&direction<0?2:3);
+   assert.deepEqual(cuts,[[.5,false],[.75,false],[1,quickOpen]]);
    dispose();
   }
  }
@@ -563,13 +567,25 @@ test('Each Extreme Demon has a distinct first-choice video and level-specific ar
  assert.equal(new Set(first).size,ids.size);
  assert.equal(index[149992717][0],'gB8slBPlOjc');
  assert.equal(index[148598469][0],'FgjOM0ef1N8');
- assert.match(cardBackMark({id:149992717,difficulty:'Extreme Demon'}),/<gd-demon-print data-level="149992717" data-extreme>/);
- assert.doesNotMatch(cardBackMark({id:1,difficulty:'Easy'}),/gd-demon-print/);
  const sources=thumbnailSources(13519,['Xl4stg-bsxk','invalid url','Xl4stg-bsxk']);
  assert.deepEqual(sources.filter(url=>url.startsWith('https://i.ytimg.com/')),[
   'https://i.ytimg.com/vi/Xl4stg-bsxk/maxresdefault.jpg','https://i.ytimg.com/vi/Xl4stg-bsxk/mqdefault.jpg'
  ]);
  assert.ok(sources.includes('/api/thumbnail/13519/high'));
+});
+
+test('All card back rarities use emblems and branding without a printed background',()=>{
+ for(const rarity of cardRarities){
+  for(const difficulty of ['Easy','Extreme Demon','Impossible']){
+   const back=cardBackMark({id:149992717,difficulty},rarity);
+   assert.ok(back.includes('data-card-rarity="'+rarity.id+'"'));
+   for(const image of ['gd-card-back-mode','gd-card-back-brand','gd-card-back-face'])assert.ok(back.includes(image));
+   assert.doesNotMatch(back,/gd-demon-print|--print-paper|data-back-scene/);
+  }
+ }
+ const mystery=cardBackMark({id:149992717,difficulty:'Extreme Demon'},undefined,{mystery:true});
+ assert.match(mystery,/undiscovered\.webp/);
+ assert.doesNotMatch(mystery,/gd-card-back-mode|demon-extreme\.webp/);
 });
 
 test('Live demon art uses public verification or level-matched completion videos',async t=>{
