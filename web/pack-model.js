@@ -8,7 +8,7 @@ const maxPacksBehind=10;
 export function wrapper(pack,mode='sealed'){
  return '<span class="mesh-pack" data-model-mode="'+mode+'" data-rarity="'+pack.name.toLowerCase()+
   '" aria-hidden="true" style="--pack-poster:url('+coinPackPoster(pack.id)+');--pack-reverse:url('+coinPackPoster(pack.id,true)+');--shape:'+(pack.id==='godly'?'.53':'.61')+';--lip:'+(pack.id==='godly'?'18%':'7.7%')+'">'+
-  '<span class="pack-poster-stack"></span><span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip"></i>'+
+  '<span class="pack-poster-stack"></span><span class="pack-photo"><i class="pack-photo-inner"></i><i class="pack-photo-body"></i><i class="pack-photo-seal"></i><i class="pack-photo-strip pack-photo-strip-left"></i><i class="pack-photo-strip pack-photo-strip-right"></i>'+
   (pack.id==='godly'?'<i class="pack-photo-halo"></i>':'')+'</span>'+
   (mode==='sealed'?'<i class="pack-foil-glint"></i>':'')+'</span>';
 }
@@ -31,7 +31,7 @@ function refresh(){
 }
 export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
  const state={element,asset:coinPackAsset(pack.id),mode,count:0,cardCount,cardsLeft:cardCount,yaw:mode==='preview'?-12:-4,pitch:mode==='preview'?8:4,
-  progress:mode==='open'?1:0,direction:1,releasedAt:0};
+  progress:mode==='open'?1:0,leftTear:0,rightTear:0,direction:1,releasedAt:0};
  views.push(state);refresh();
  function update(next){
   Object.assign(state,next);
@@ -64,9 +64,12 @@ export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
   },
   setCardsLeft,
   stack:setStack,
-  tear(progress,fromRight){
-   element.style.setProperty('--peel',progress);element.toggleAttribute('data-from-right',fromRight);
-   update({progress,direction:fromRight?-1:1});
+  tear(leftTear,rightTear,fromRight){
+   const progress=leftTear+rightTear;
+   element.style.setProperty('--peel',progress);
+   element.style.setProperty('--left-tear',leftTear);
+   element.style.setProperty('--right-tear',rightTear);
+   update({progress,leftTear,rightTear,direction:fromRight?-1:1});
   },
   releaseSeal(){element.classList.add('strip-released');update({releasedAt:performance.now()})},
   dispose(){const index=views.indexOf(state);if(index>=0){views.splice(index,1);refresh()}}

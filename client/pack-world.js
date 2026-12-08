@@ -156,14 +156,16 @@ export function packStudio(){
   }
  }
  function bend(){
-  const {progress:p,direction:d}=state;
-  const stamp=p+'/'+d;
+  const {progress:p,leftTear,rightTear}=state;
+  const stamp=leftTear+'/'+rightTear+'/'+p;
   if(!pouch||stamp===lastCurl)return;
   lastCurl=stamp;
-  const span=halfWidth*2,invSpan=d/span,body=pouch.geometry.attributes.position,open=smoothstep(p,.86,1);
-  // Only the section behind the moving tear can relax and open around the cards.
+  const span=halfWidth*2,body=pouch.geometry.attributes.position,open=smoothstep(p,.86,1);
+  const leftCut=leftTear-.5,rightCut=rightTear-.5;
+  // The mouth follows both cuts and flexes just before the seal separates.
   for(const {i,x,y,z,yieldAt} of pouchRim){
-   const rim=Math.max(smoothstep(p-.5-x*invSpan,0,.17),open)*yieldAt;
+   const cut=Math.max(leftCut-x/span,rightCut+x/span);
+   const rim=Math.max(smoothstep(cut,0,.17),open)*yieldAt;
    body.setXYZ(i,x,y-.031*rim,z+Math.sign(z)*.016*rim);
   }
   body.needsUpdate=true;
@@ -171,7 +173,8 @@ export function packStudio(){
   const pos=seal.geometry.attributes.position,nor=seal.geometry.attributes.normal;
   for(let i=0;i<pos.count;i++){
    const k=i*3,x=flat[k],y=flat[k+1],z=flat[k+2];
-   const peel=Math.max(0,p-.5-x*invSpan);
+   const left=leftCut-x/span,right=rightCut+x/span;
+   const peel=Math.max(0,left,right),d=left>=right?1:-1;
    if(!peel&&!lastPeel[i])continue;
    lastPeel[i]=peel;
    const angle=peel*1.69;

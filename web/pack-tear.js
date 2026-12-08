@@ -1,10 +1,10 @@
-// The first drag chooses a side. Each subsequent grip starts at the existing cut.
+// Each edge keeps its cut when you let go and grab the seal again.
 export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
  const events=new AbortController(),options={signal:events.signal};
- let pointer=null,frame=0,amount=0,gripAmount=0,startX=0,distance=1;
+ let pointer=null,frame=0,left=0,right=0,grip=0,startX=0,distance=1;
  let dragged=false,opening=false,fromRight=false;
 
- function paint(){frame=0;onProgress?.(amount,fromRight)}
+ function paint(){frame=0;onProgress?.(left,right,fromRight)}
 
  function finish(){
   if(opening)return;
@@ -12,12 +12,14 @@ export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
   cancelAnimationFrame(frame);
   button.setAttribute('aria-disabled','true');
   onStart();
-  const from=amount,start=performance.now();
-  const duration=reduced()||from===1?0:Math.max(150,(1-from)*820);
+  const from=fromRight?right:left,target=1-(fromRight?left:right);
+  const remaining=target-from,start=performance.now();
+  const duration=reduced()||!remaining?0:Math.max(150,remaining*820);
   function advance(time){
    if(events.signal.aborted)return;
    const t=duration?Math.min(1,Math.max(0,(time-start)/duration)):1;
-   amount=from+(1-from)*t*t*(3-2*t);
+   const next=t===1?target:from+remaining*t*t*(3-2*t);
+   if(fromRight)right=next;else left=next;
    paint();
    if(t<1){frame=requestAnimationFrame(advance);return}
    button.classList.add('torn-open');
@@ -36,7 +38,6 @@ export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
   if(opening||pointer!==null||event.button!==0||!event.isPrimary)return;
   pointer=event.pointerId;
   startX=event.clientX;
-  gripAmount=amount;
   distance=Math.max(1,button.getBoundingClientRect().width*.72);
   dragged=false;
   button.setPointerCapture(pointer);
@@ -47,22 +48,21 @@ export function bindPackTear(button,{reduced,onStart,onOpen,onProgress}){
   if(!dragged){
    if(Math.abs(dx)<6)return;
    dragged=true;
-   if(gripAmount===0){
-    fromRight=dx<0;
-    button.classList.toggle('rip-from-right',fromRight);
-   }
+   fromRight=dx<0;
+   grip=fromRight?right:left;
   }
   const travel=fromRight?-dx:dx;
-  const next=Math.min(1,gripAmount+travel/distance);
-  if(next<=amount)return;
-  amount=next;
-  if(amount===1){finish();return}
+  const limit=1-(fromRight?left:right);
+  const next=Math.min(limit,grip+travel/distance);
+  if(next<=(fromRight?right:left))return;
+  if(fromRight)right=next;else left=next;
+  if(next===limit){finish();return}
   if(!frame)frame=requestAnimationFrame(paint);
  }
  button.addEventListener('pointermove',extend,options);
  button.addEventListener('pointerup',event=>{
   extend(event);
-  if(clearPointer(event)&&dragged&&amount>=.32)finish();
+  clearPointer(event);
  },options);
  function cancelDrag(event){
   if(clearPointer(event))dragged=true;

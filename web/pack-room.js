@@ -1011,7 +1011,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   reveal.innerHTML='<div class="opening-theater" data-pack-phase="sealed">'+packAmbience+packEffects+openingTools()+
    '<div class="opening-title"><h2 id="revealTitle">'+gdText(p.name+' Pack')+'</h2><p class="run-info">'+gdText('Pack '+(packIndex+1)+' of '+run.quantity+' · '+count+' cards')+'</p></div>'+
    '<div class="opening-arena"><div class="tear-scene"><button type="button" class="tear-target" data-tear aria-label="Peel open pack '+(packIndex+1)+'">'+wrapper(p)+
-   '</button><span class="tear-caption" role="status">'+gdText('Drag across the seal or tap to tear')+'</span></div></div>'+
+   '</button><span class="tear-caption" role="status">'+gdText('Tear from either edge or tap to open')+'</span></div></div>'+
    '<div class="reveal-actions"></div></div>';
   reveal.scrollTop=0;
   const target=reveal.querySelector('[data-tear]');
@@ -1020,11 +1020,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const stopFollowing=bindOpeningFollow(target,openingModel,reduced);
   const sealHeight=parseFloat(target.firstElementChild.style.getPropertyValue('--lip'))/100;
   let lastSpark=0;
-  const stopTear=bindPackTear(target,{reduced,onProgress:(amount,fromRight)=>{
-   openingModel?.tear(amount,fromRight);
-   if(amount-lastSpark<.12||amount===1)return;
-   lastSpark=amount;
-   packBurst(target,{x:(fromRight?1-amount:amount)*.86+.07,y:sealHeight,count:5,spread:.47});
+  const stopTear=bindPackTear(target,{reduced,onProgress:(left,right,fromRight)=>{
+   openingModel?.tear(left,right,fromRight);
+   const total=left+right;
+   if(total-lastSpark<.12||total>=1)return;
+   lastSpark=total;
+   packBurst(target,{x:(fromRight?1-right:left)*.86+.07,y:sealHeight,count:5,spread:.47});
   },onStart:()=>{
    stopFollowing();
    stage='peeling';target.closest('.opening-theater').dataset.packPhase='peeling';

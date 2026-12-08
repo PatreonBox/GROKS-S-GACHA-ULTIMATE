@@ -49,7 +49,7 @@ import worker from '../dist/server/index.js';
 
 const publicOrigin='https://gd-fixture.up.railway.app';
 
-test('a pack seal retains its cut across direction changes, cancellation and a new grip',t=>{
+test('a pack tears from either edge and keeps both cuts until they meet',t=>{
  let paint;
  const oldRequest=globalThis.requestAnimationFrame,oldCancel=globalThis.cancelAnimationFrame;
  globalThis.requestAnimationFrame=callback=>{paint=callback;return 1};
@@ -59,25 +59,37 @@ test('a pack seal retains its cut across direction changes, cancellation and a n
   if(oldCancel)globalThis.cancelAnimationFrame=oldCancel;else delete globalThis.cancelAnimationFrame;
  });
  for(const direction of [1,-1]){
-  const button=new EventTarget(),progress=[];
-  let captured=false,starts=0,opens=0;
-  Object.assign(button,{classList:{toggle(){},add(){}},setAttribute(){},
-   getBoundingClientRect:()=>({width:100}),setPointerCapture(){captured=true},
-   releasePointerCapture(){captured=false},hasPointerCapture:()=>captured});
-  const dispose=bindPackTear(button,{reduced:()=>true,onStart:()=>starts++,onOpen:()=>opens++,
-   onProgress:(value,right)=>{progress.push(value);assert.equal(right,direction<0)}});
-  function send(type,x=0){
-   button.dispatchEvent(Object.assign(new Event(type),{pointerId:1,button:0,isPrimary:true,clientX:x*direction,detail:1}));
-   const next=paint;paint=null;next?.(performance.now());
+  for(const quickOpen of [false,true]){
+   const button=new EventTarget(),progress=[];
+   let captured=false,starts=0,opens=0;
+   Object.assign(button,{classList:{add(){}},setAttribute(){},
+    getBoundingClientRect:()=>({width:100}),setPointerCapture(){captured=true},
+    releasePointerCapture(){captured=false},hasPointerCapture:()=>captured});
+   const dispose=bindPackTear(button,{reduced:()=>true,onStart:()=>starts++,onOpen:()=>opens++,
+    onProgress:(left,right,fromRight)=>progress.push(direction<0?[right,left,!fromRight]:[left,right,fromRight])});
+   function send(type,x=0,detail=1){
+    button.dispatchEvent(Object.assign(new Event(type),{pointerId:1,button:0,isPrimary:true,clientX:direction<0?100-x:x,detail}));
+    const next=paint;paint=null;next?.(performance.now());
+   }
+   send('pointerdown');send('pointermove',36);send('pointermove',10);send('pointerup',10);send('click');
+   assert.equal(opens,0);
+   assert.deepEqual(progress.at(-1),[.5,0,false]);
+   send('pointerdown',100);send('pointermove',82);send('pointercancel',82);send('click',82);
+   assert.equal(opens,0);
+   assert.deepEqual(progress.at(-1),[.5,.25,true]);
+   if(quickOpen){
+    if(direction>0){
+     send('pointerdown',50);send('pointerup',50);send('click',50);
+    }else send('click',0,0);
+    assert.deepEqual(progress.at(-1),[.5,.5,true]);
+   }else{
+    send('pointerdown',0);send('pointermove',18);send('pointerup',18);
+    assert.deepEqual(progress.at(-1),[.75,.25,false]);
+   }
+   send('click',0,0);
+   assert.equal(starts,1);assert.equal(opens,1);
+   dispose();
   }
-  send('pointerdown');send('pointermove',14);send('pointermove',7);
-  send('pointerup',7);send('click');
-  assert.equal(progress.at(-1),14/72);
-  send('pointerdown');send('pointermove',-10);send('pointercancel');send('click');
-  assert.equal(opens,0);assert.equal(progress.at(-1),14/72);
-  send('pointerdown');send('pointermove',17);send('pointermove',8);send('pointerup',8);send('click');
-  assert.deepEqual(progress,[14/72,31/72,1]);assert.equal(starts,1);assert.equal(opens,1);
-  dispose();
  }
 });
 
