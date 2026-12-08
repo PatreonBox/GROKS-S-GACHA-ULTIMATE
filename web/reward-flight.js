@@ -14,6 +14,10 @@ const ease=t=>t*t*(3-2*t);
 export const headerAmount=compactStat;
 const spriteLimit=15;
 const coinCadence=125;
+const layoutCadence=120;
+const canvasPixelBudget=1_100_000;
+const spriteSize=64;
+const spritePadding=12;
 export function rewardSpriteCount(kind,amount){
  if(!Number.isFinite(amount)||amount<=0)return 0;
  if(kind==='mana')return Math.min(9,3+Math.floor(Math.log2(Math.max(1,amount))));
@@ -27,31 +31,65 @@ export function rewardOrigin(element){
  return {x:clamp(r.left+r.width/2,20,innerWidth-20),y:clamp(r.top+r.height/2,18,innerHeight-22)};
 }
 
+function rewardArt(kind){
+ const {src,file,tint}=currencies[kind],source=src||('/assets/packs/'+file+'.png');
+ const icon=document.createElement('canvas'),glow=document.createElement('canvas');
+ icon.height=spriteSize+spritePadding*2;
+ glow.width=glow.height=128;
+ const ink=glow.getContext('2d'),gradient=ink.createRadialGradient(64,64,0,64,64,64);
+ gradient.addColorStop(0,tint+'9a');gradient.addColorStop(1,tint+'00');
+ ink.fillStyle=gradient;ink.fillRect(0,0,128,128);
+ const image=new Image();
+ const art={source,icon,glow,ready:false};
+ image.onload=()=>{
+  const width=Math.round(spriteSize*image.naturalWidth/image.naturalHeight);
+  icon.width=width+spritePadding*2;
+  const ctx=icon.getContext('2d');
+  ctx.shadowColor=tint;ctx.shadowBlur=spritePadding*.8;
+  ctx.drawImage(image,(icon.width-width)/2,spritePadding,width,spriteSize);
+  art.ready=true;
+ };
+ image.src=source;
+ return art;
+}
+
+function glintArt(){
+ const sheet=document.createElement('canvas');sheet.width=sheet.height=32;
+ const ctx=sheet.getContext('2d');
+ ctx.fillStyle='#fffcea';ctx.beginPath();
+ ctx.moveTo(16,0);ctx.lineTo(19,13);ctx.lineTo(32,16);ctx.lineTo(19,19);
+ ctx.lineTo(16,32);ctx.lineTo(13,19);ctx.lineTo(0,16);ctx.lineTo(13,13);
+ ctx.closePath();ctx.fill();
+ return sheet;
+}
+
 export function createRewardFlight(format=headerAmount){
- const totals=Object.fromEntries(Object.keys(currencies).map(kind=>[kind,0])),owed={...totals},images={};
+ const totals=Object.fromEntries(Object.keys(currencies).map(kind=>[kind,0])),owed={...totals},artwork={},meters=new Map(),destinations=new Map();
  const tickets=new Set(),bursts=[];
- let layer,canvas,ctx,meter,coveringDialog,raf=0,removeTimer=0,width=0,height=0;
+ let layer,canvas,ctx,meterStack,glint,coveringDialog,raf=0,removeTimer=0,width=0,height=0,nextLayout=0;
  let nextCoin=0,queuedCoin=null,lastCoinPulse=-Infinity;
  function visual(kind){
   return Math.max(0,kind==='mana'||kind==='stars'?totals[kind]-Math.round(owed[kind]/10):roundCoins(totals[kind]-owed[kind]/10));
  }
  function paint(kind){
   const el=document.getElementById(currencies[kind].count);
-  const value=visual(kind);
+  const value=visual(kind),label=format(value);
   if(el){
-   const label=format(value);
    if(el.textContent!==label)el.textContent=label;
-   el.title=exactAmount(value)+' '+currencies[kind].label;
+   const title=exactAmount(value)+' '+currencies[kind].label;
+   if(el.title!==title)el.title=title;
   }
-  if(meter?.dataset.kind===kind){
-   const counter=meter.querySelector('b'),label=format(value);
-   if(counter.textContent!==label)counter.textContent=label;
-  }
+  const counter=meters.get(kind)?.counter;
+  if(counter&&counter.textContent!==label)counter.textContent=label;
  }
  function balance(wallet){for(const kind of Object.keys(totals))if(Object.hasOwn(wallet,kind)){totals[kind]=wallet[kind]??0;paint(kind)}}
  function settle(ticket){
-  if(!tickets.delete(ticket))return;
-  owed[ticket.kind]-=ticket.units-ticket.landed;ticket.landed=ticket.units;paint(ticket.kind);
+  if(finish(ticket))paint(ticket.kind);
+ }
+ function finish(ticket){
+  if(!tickets.delete(ticket))return false;
+  owed[ticket.kind]-=ticket.units-ticket.landed;ticket.landed=ticket.units;
+  return true;
  }
  function reserve(kind,amount){
   const t={kind,units:Math.round(amount*10),landed:0};
@@ -60,38 +98,55 @@ export function createRewardFlight(format=headerAmount){
  function setup(){
   clearTimeout(removeTimer);if(layer)return;
   layer=document.createElement('div');layer.className='reward-layer';layer.setAttribute('aria-hidden','true');
-  canvas=document.createElement('canvas');meter=document.createElement('div');meter.className='reward-meter';meter.hidden=true;
-  meter.innerHTML='<img alt=""><b></b>';layer.append(canvas,meter);document.body.append(layer);
+  canvas=document.createElement('canvas');meterStack=document.createElement('div');meterStack.className='reward-meters';
+  layer.append(canvas,meterStack);document.body.append(layer);
   ctx=canvas.getContext('2d');
+  glint??=glintArt();
  }
- function topLayer(){
-  if(typeof layer.showPopover!=='function')return;
+ function topLayer(dialog){
+  if(dialog===coveringDialog)return;
+  coveringDialog=dialog;
+  if(!dialog||typeof layer.showPopover!=='function')return;
   if(layer.matches(':popover-open'))layer.hidePopover();
   layer.setAttribute('popover','manual');layer.showPopover();
  }
- function destination(kind,forced){
-  const badge=document.getElementById(currencies[kind].badge);
-  const rect=badge?.getBoundingClientRect();
-  const onScreen=rect?.width&&rect.top>=3&&rect.left>=0&&rect.bottom<=innerHeight&&rect.right<=innerWidth;
-  if(!forced&&onScreen){
-   meter.hidden=true;return {point:rewardOrigin(badge.querySelector('img')||badge),badge};
+ function meterFor(kind){
+  if(meters.has(kind))return meters.get(kind);
+  const badge=document.createElement('div');badge.className='reward-meter';badge.dataset.kind=kind;
+  const image=document.createElement('img'),counter=document.createElement('b');
+  image.src=artwork[kind].source;image.alt='';
+  badge.append(image,counter);meterStack.append(badge);
+  const meter={badge,image,counter};meters.set(kind,meter);paint(kind);
+  return meter;
+ }
+ function measureTargets(now){
+  // Badge positions may change while scrolling or opening dialogs. Sample them
+  // separately from the animation and wallet updates.
+  nextLayout=now+layoutCadence;
+  const dialog=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
+  topLayer(dialog);
+  const active=new Map();
+  for(const {kind,force} of bursts)active.set(kind,active.get(kind)||force);
+  const floating=[];
+  destinations.clear();
+  for(const [kind,force] of active){
+   if(force||dialog){floating.push(kind);continue;}
+   const badge=document.getElementById(currencies[kind].badge);
+   const rect=badge?.getBoundingClientRect();
+   const visible=rect?.width&&rect.top>=3&&rect.left>=0&&rect.bottom<=height&&rect.right<=width;
+   if(visible){
+    destinations.set(kind,{point:rewardOrigin(badge.querySelector('img')||badge),badge});
+   }else floating.push(kind);
   }
-  if(meter.dataset.kind!==kind){meter.dataset.kind=kind;meter.querySelector('img').src=images[kind].src}
-  if(kind==='demonKeys'&&onScreen){
-   meter.style.top=rect.top+'px';meter.style.right=Math.max(8,innerWidth-rect.right)+'px';
-  }else{meter.style.removeProperty('top');meter.style.removeProperty('right')}
-  meter.hidden=false;paint(kind);
-  return {point:rewardOrigin(meter.querySelector('img')),badge:meter};
+  for(const [kind,{badge}] of meters){
+   const hidden=!floating.includes(kind);
+   if(badge.hidden!==hidden)badge.hidden=hidden;
+  }
+  const fallback=floating.map(kind=>[kind,meterFor(kind)]);
+  for(const [kind,{badge,image}] of fallback)destinations.set(kind,{point:rewardOrigin(image),badge});
  }
- function star(x,y,r,opacity){
-  if(r<=0||opacity<=0)return;
-  ctx.globalAlpha=opacity;ctx.fillStyle='#fffcea';ctx.beginPath();
-  for(let j=0;j<8;j++){const a=j*Math.PI/4,k=j%2?r*.24:r;const px=x+Math.cos(a)*k,py=y+Math.sin(a)*k;if(j)ctx.lineTo(px,py);else ctx.moveTo(px,py)}
-  ctx.closePath();ctx.fill();ctx.globalAlpha=1;
- }
- function hit(b,badge){
-  if(!b.paid){settle(b.ticket);b.paid=true}
-  if(b.pulsed)return;b.pulsed=true;
+ function hit(b,badge,changed){
+  if(finish(b.ticket))changed.add(b.kind);
   if(b.streamed){
    const now=performance.now();
    if(now-lastCoinPulse<205)return;
@@ -107,20 +162,18 @@ export function createRewardFlight(format=headerAmount){
   }
   const w=innerWidth,h=innerHeight;
   if(w!==width||h!==height){
-   width=w;height=h;const d=Math.min(2,devicePixelRatio||1);
+   width=w;height=h;nextLayout=0;
+   const d=Math.min(1.5,devicePixelRatio||1,Math.sqrt(canvasPixelBudget/Math.max(1,w*h)));
    canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx?.setTransform(d,0,0,d,0,0);
   }
   ctx?.clearRect(0,0,w,h);
-  if(bursts.some(b=>b.kind==='demonKeys')){
-   const dialog=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
-   if(dialog&&dialog!==coveringDialog)topLayer();
-   coveringDialog=dialog;
-  }
+  if(now>=nextLayout&&bursts.length)measureTargets(now);
+  const changed=new Set();
   for(let i=bursts.length-1;i>=0;i--){
-   const b=bursts[i],age=now-b.at,{point:to,badge}=destination(b.kind,b.force||(b.kind==='demonKeys'?coveringDialog:document.querySelector('.fusion-show,[data-fusion-overlay]')));
+   const b=bursts[i],age=now-b.at,{point:to,badge}=destinations.get(b.kind)??{};
    const {x,y}=b.from,tint=currencies[b.kind].tint;
    if(!ctx||!to||b.reduce){
-    if(age>100||!ctx||!to){hit(b,badge);bursts.splice(i,1)}
+    if(age>100||!ctx||!to){hit(b,badge,changed);bursts.splice(i,1)}
     continue;
    }
    const sx=clamp(x,18,w-18),sy=clamp(y,20,h-28);
@@ -128,9 +181,9 @@ export function createRewardFlight(format=headerAmount){
    const total=mana?850:b.streamed?550:b.small?660:1060;
    if(!b.streamed&&age<total*.58){
     const k=age/(total*.58);
-    const glow=ctx.createRadialGradient(sx,sy,0,sx,sy,Math.max(1,22+32*k));
-    glow.addColorStop(0,tint+'9a');glow.addColorStop(1,tint+'00');
-    ctx.globalAlpha=(1-k)*.65;ctx.fillStyle=glow;ctx.fillRect(sx-60,sy-60,120,120);ctx.globalAlpha=1;
+    const diameter=44+64*k;
+    ctx.globalAlpha=(1-k)*.65;
+    ctx.drawImage(artwork[b.kind].glow,sx-diameter/2,sy-diameter/2,diameter,diameter);ctx.globalAlpha=1;
     if(mana){
      ctx.beginPath();ctx.arc(sx,sy,10+47*k,0,Math.PI*2);
      ctx.strokeStyle=tint;ctx.lineWidth=2.8*(1-k)+.4;ctx.globalAlpha=(1-k)**1.55;ctx.stroke();ctx.globalAlpha=1;
@@ -157,25 +210,32 @@ export function createRewardFlight(format=headerAmount){
      size=p.size*(1.14-.65*a);
      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+(side-px)*.05,py+(low-py)*.06);ctx.strokeStyle=tint;ctx.lineWidth=Math.max(1,size*.12);ctx.globalAlpha=.40;ctx.stroke();ctx.globalAlpha=1;
     }
-    const im=images[b.kind];
-    if(im?.complete&&im.naturalWidth){ctx.save();ctx.translate(px,py);ctx.rotate(p.twist*Math.sin(t*Math.PI));ctx.shadowColor=tint;ctx.shadowBlur=b.small?3:7;const ratio=im.naturalWidth/im.naturalHeight;ctx.drawImage(im,-size*ratio/2,-size/2,size*ratio,size);ctx.restore()}
-    star(px+size*.24,py-size*.28,size*.22,(.5+.5*Math.sin(14*t+p.phase))*.95);
+    const {icon,ready}=artwork[b.kind];
+    if(ready){
+     const scale=size/spriteSize,iw=icon.width*scale,ih=icon.height*scale;
+     ctx.save();ctx.translate(px,py);ctx.rotate(p.twist*Math.sin(t*Math.PI));
+     ctx.drawImage(icon,-iw/2,-ih/2,iw,ih);ctx.restore();
+    }
+    ctx.globalAlpha=(.5+.5*Math.sin(14*t+p.phase))*.95;
+    ctx.drawImage(glint,px+size*.02,py-size*.5,size*.44,size*.44);ctx.globalAlpha=1;
    }
    if(!b.small&&!b.streamed&&age<780){
-    const f=clamp(age/780,0,1);ctx.save();ctx.font='800 '+Math.round(23+4*Math.sin(f*Math.PI))+'px "GD Main", "Helvetica Neue", Arial, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#1c1832';ctx.fillStyle=tint;ctx.globalAlpha=Math.min(1,(1-f)*4,f*15);const text='+'+format(b.ticket.units/10),labelY=clamp(sy-27-25*f,24,h-12);ctx.strokeText(text,sx,labelY);ctx.fillText(text,sx,labelY);ctx.restore();
+    const f=clamp(age/780,0,1);ctx.save();ctx.font='800 '+Math.round(23+4*Math.sin(f*Math.PI))+'px "GD Main", "Helvetica Neue", Arial, sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#1c1832';ctx.fillStyle=tint;ctx.globalAlpha=Math.min(1,(1-f)*4,f*15);const text=b.label,labelY=clamp(sy-27-25*f,24,h-12);ctx.strokeText(text,sx,labelY);ctx.fillText(text,sx,labelY);ctx.restore();
    }
    const landed=Math.floor(b.ticket.units*(b.streamed?lifted:last/b.sprites.length));
-   if(landed>b.ticket.landed){owed[b.kind]-=landed-b.ticket.landed;b.ticket.landed=landed;paint(b.kind)}
-   if(last===b.sprites.length){hit(b,badge);bursts.splice(i,1)}
+   if(landed>b.ticket.landed){owed[b.kind]-=landed-b.ticket.landed;b.ticket.landed=landed;changed.add(b.kind)}
+   if(last===b.sprites.length){hit(b,badge,changed);bursts.splice(i,1)}
   }
+  for(const kind of changed)paint(kind);
   if(bursts.length||queuedCoin)raf=requestAnimationFrame(frame);
-  else {raf=0;removeTimer=setTimeout(cleanup,meter?.hidden?80:650)}
+  else {raf=0;removeTimer=setTimeout(cleanup,Array.from(meters.values()).some(meter=>!meter.badge.hidden)?650:80)}
  }
  function cleanup(){
-  clearTimeout(removeTimer);cancelAnimationFrame(raf);raf=0;layer?.remove();layer=null;meter=null;canvas=null;ctx=null;coveringDialog=null;width=height=0;
+  clearTimeout(removeTimer);cancelAnimationFrame(raf);raf=0;layer?.remove();layer=canvas=ctx=meterStack=coveringDialog=null;width=height=nextLayout=0;
+  meters.clear();destinations.clear();
  }
  function clear({keepKeys=false}={}){
-  queuedCoin=null;nextCoin=0;
+  queuedCoin=null;nextCoin=nextLayout=0;
   for(let i=bursts.length-1;i>=0;i--)if(!keepKeys||bursts[i].kind!=='demonKeys')bursts.splice(i,1);
   for(const ticket of tickets)if(!keepKeys||ticket.kind!=='demonKeys')settle(ticket);
   if(!bursts.length)cleanup();
@@ -195,11 +255,8 @@ export function createRewardFlight(format=headerAmount){
   const amount=ticket.units/10,count=streamed?1:rewardSpriteCount(ticket.kind,amount);
   if(!count||document.hidden||!origin){settle(ticket);return}
   setup();
-  if(ticket.kind==='demonKeys')topLayer();
-  if(!images[ticket.kind]){
-   const img=new Image(),currency=currencies[ticket.kind];
-   img.src=currency.src||('/assets/packs/'+currency.file+'.png');images[ticket.kind]=img;
-  }
+  artwork[ticket.kind]??=rewardArt(ticket.kind);
+  if(!destinations.has(ticket.kind)||front)nextLayout=0;
   const from=origin.getBoundingClientRect?rewardOrigin(origin):origin;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const spread=Math.min(26+count*5,innerWidth*.15);
@@ -218,7 +275,7 @@ export function createRewardFlight(format=headerAmount){
     occupied-=old.sprites.length;settle(old.ticket);bursts.splice(i,1);
    }
   }
-  bursts.push({ticket,kind:ticket.kind,small,streamed,force:front,from,sprites,reduce,at:performance.now()});
+  bursts.push({ticket,kind:ticket.kind,small,streamed,force:front,from,sprites,reduce,label:streamed?'':'+'+format(amount),at:performance.now()});
   if(!raf)raf=requestAnimationFrame(frame);
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});

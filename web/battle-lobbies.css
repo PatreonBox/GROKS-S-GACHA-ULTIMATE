@@ -212,13 +212,20 @@ body .arcade-rankings-tabs>button[aria-pressed=true]{--gd-plate:var(--gd-green)}
 .arcade-rankings-tabs img{width:1.35em;height:1.35em;object-fit:contain;flex:none}
 .arcade-rankings-results{min-height:40px}
 .arcade-rankings-results p{margin:0;color:#fff0d4}
-.arcade-rankings-results ol{list-style:none;display:grid;gap:4px;max-height:min(320px,45dvh);overflow:auto;padding:1px;margin:0}
+.arcade-rankings-results ol{
+ --ranking-row-height:42px;--ranking-row-gap:4px;
+ list-style:none;display:grid;grid-auto-rows:var(--ranking-row-height);gap:var(--ranking-row-gap);
+ max-block-size:calc(5 * var(--ranking-row-height) + 4 * var(--ranking-row-gap) + 2px);
+ box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
+ scrollbar-width:thin;scrollbar-color:#d8a369 #512d20;padding:1px;margin:0;
+}
+.arcade-rankings-results ol:focus-visible{outline:2px solid #ffe49a;outline-offset:2px}
 .arcade-rankings-results li{
  display:grid;grid-template-columns:2.5em 27px minmax(0,1fr) auto;align-items:center;gap:clamp(4px,1vw,10px);
- min-height:40px;padding:5px 8px;border:1px solid #ad7953;border-radius:5px;background:#492d22;color:#fff4dc;font-size:clamp(14px,1.5vw,19px);
+ min-width:0;padding:5px 8px;border:1px solid #ad7953;border-radius:5px;background:#492d22;color:#fff4dc;font-size:clamp(14px,1.5vw,19px);
 }
 .arcade-rankings-results li[data-mine]{border-color:#ffe187;background:#653d23}
-.arcade-rankings-results li strong{min-width:0;overflow-wrap:anywhere}
+.arcade-rankings-results li strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arcade-rankings-results small{color:#ffd78b;font:normal .73em var(--gd-print-font)}
 .arcade-rank-avatar{position:relative;width:27px;height:27px;display:grid;place-items:center;overflow:hidden;border-radius:5px;background:#23344c;color:white}
 .arcade-rank-avatar>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}

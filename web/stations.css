@@ -132,6 +132,9 @@
 .merge-reward [data-payout] {font-size:1.05em}
 .merge-actions {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
 .merge-actions button {min-width:0;min-height:62px;padding:8px 6px;gap:4px}
+:is(.merge-actions,.merge-modal-actions) .gd-sprite-button{
+ border-color:#fff6df;box-shadow:inset 0 2px #fff5,inset 0 -4px #17250c59,0 2px #292015;
+}
 .merge-actions button strong {font-size:clamp(15px,1.6vw,21px)}
 .merge-actions button small {font-size:clamp(12px,1.15vw,15px)}
 .merge-actions [data-fuse="all"]:enabled {--sprite-button-face:var(--gd-blue)}
@@ -234,9 +237,9 @@
 .index-claim-pill{
  position:absolute;z-index:2;top:-5px;right:-3px;pointer-events:none;box-sizing:border-box;
  gap:3px;min-height:25px;min-width:33px;max-width:100%;padding:2px 5px 3px;
- border:1px solid #101b0c;border-radius:7px;
- background:var(--gd-wide-green,url('/assets/ui/buttons/wide-green.webp')) center / 100% 100% no-repeat;
- color:white;box-shadow:0 1px 3px #05170575;
+ border:1px solid #eaffba;border-radius:6px;
+ background:linear-gradient(#84d031,#4e981e);
+ color:white;box-shadow:inset 0 1px #fff5,0 1px 2px #1c321766;
 }
 .index-claim-pill[hidden]{display:none}
 .index-claim-pill img{width:17px;height:17px;object-fit:contain}

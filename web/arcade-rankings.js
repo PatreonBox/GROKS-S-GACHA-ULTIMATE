@@ -26,10 +26,11 @@ export function createArcadeRankings(enc){
   function paint({rows,hidden}){
    if(hidden){results.innerHTML='<p>Leaderboard is temporarily hidden.</p>';return;}
    if(!rows.length){results.innerHTML='<p>'+(mode==='training'?'Clear a training obstacle to set the first record.':'Survive in Endless to set the first record.')+'</p>';return;}
-   results.innerHTML='<ol>'+rows.map(row=>'<li'+(row.mine?' data-mine':'')+'><b class="arcade-rank-place">'+gdText('#'+row.rank,'gold')+'</b>'+
+   const scroll=rows.length>5?' tabindex="0" aria-label="'+(mode==='training'?'Training ranks':'Endless ranks')+'"':'';
+   results.innerHTML='<ol'+scroll+'>'+rows.map(row=>'<li'+(row.mine?' data-mine':'')+'><b class="arcade-rank-place">'+gdText('#'+row.rank,'gold')+'</b>'+
     '<span class="arcade-rank-avatar" aria-hidden="true">'+enc(Array.from(row.name)[0]||'?')+
     (row.avatar?'<img src="'+enc(row.avatar)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</span>'+
-    '<strong>'+enc(row.name)+(row.mine?' <small>You</small>':'')+'</strong><b class="arcade-rank-score">'+
+    '<strong title=+enc(row.name)+>'+enc(row.name)+(row.mine?' <small>You</small>':'')+'</strong><b class="arcade-rank-score">'+
     gdText(mode==='training'?row.score+' cleared':duration(row.score))+'</b></li>').join('')+'</ol>';
   }
   async function show(){
