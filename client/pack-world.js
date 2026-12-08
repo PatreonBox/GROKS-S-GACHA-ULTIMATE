@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {printPackReverse} from './pack-reverse.js';
+import {tintPackBack} from '../web/pack-back-color.js';
 
 const radians=THREE.MathUtils.degToRad;
 const clamp=THREE.MathUtils.clamp;
 const loader=new GLTFLoader();
 const smoothstep=THREE.MathUtils.smoothstep;
 const pileStep=extra=>Math.min(.067,.23/Math.max(1,extra));
-const reversePrints=new WeakMap();
 
 function releaseAsset(scene){
  const textures=new Set(),materials=new Set(),geometries=new Set();
@@ -17,7 +16,6 @@ function releaseAsset(scene){
  });
  for(const material of materials){
   for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
-  reversePrints.get(material)?.dispose();
   material.dispose();
  }
  const images=new Set();
@@ -96,12 +94,12 @@ export function packStudio(){
    if(entry!==source&&key!==state?.asset){cache.delete(key);releaseAsset(entry)}
   }
  }
- async function asset(url,reverse){
+ async function asset(url){
   if(cache.has(url)){
    const entry=cache.get(url);cache.delete(url);cache.set(url,entry);return entry;
   }
   if(!pending.has(url)){
-   const task=loader.loadAsync(url+'.glb').then(async file=>{
+   const task=loader.loadAsync(url+'.glb').then(file=>{
     const entry=file.scene;
     if(url.endsWith('/godly'))separateHalo(entry);
     entry.traverse(obj=>{
@@ -110,8 +108,11 @@ export function packStudio(){
      obj.material.metalness*=.76;
      if(obj.material.map)obj.material.map.anisotropy=printAnisotropy;
     });
-    const material=entry.getObjectByName('Pouch').material;
-    reversePrints.set(material,await printPackReverse(material,reverse,entry.userData));
+    const print=entry.getObjectByName('Pouch')?.material.map,original=print?.image;
+    const tinted=tintPackBack(original,url);
+    if(tinted){
+     print.image=tinted;print.needsUpdate=true;original.close?.();
+    }
     cache.set(url,entry);trimCache();return entry;
    }).finally(()=>pending.delete(url));
    pending.set(url,task);
@@ -255,7 +256,7 @@ export function packStudio(){
   if(!state)return;
   state.element.append(canvas);observer.observe(state.element);
   if(reuse){schedule();return}
-  asset(state.asset,state.reverse).then(model=>{
+  asset(state.asset).then(model=>{
    if(ticket!==generation||!state?.element.isConnected)return;
    build(model);schedule();
   }).catch(()=>{if(ticket===generation){canvas.remove()}});

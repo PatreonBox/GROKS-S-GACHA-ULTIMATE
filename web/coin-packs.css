@@ -36,8 +36,6 @@
  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--foil) 48%,transparent);
 }
 .coin-pack-shop .foil-stage::before{opacity:.52}
-.coin-pack-shop .foil-stage[data-back-facing]{background:#151b29}
-.coin-pack-shop .foil-stage[data-back-facing]::before,.foil-stage[data-back-facing]>.pack-scene-caption{visibility:hidden}
 .coin-pack-shop .pack-scene-caption{
  left:10px;top:9px;max-width:calc(100% - 20px);padding:4px 8px;background:#191525ba;
  font-size:clamp(12px,1.5vw,19px);border-color:#fff3;border-radius:5px;pointer-events:none;
@@ -88,15 +86,6 @@
 .pack-photo{left:var(--pile-front);right:auto;height:100%;width:auto;aspect-ratio:var(--shape);translate:-50% 0;transform:perspective(850px) rotateX(var(--poster-pitch,0deg)) rotateY(var(--poster-yaw,0deg))}
 .pack-photo-body,.pack-photo-seal,.pack-photo-strip{background:var(--visible-print,var(--pack-poster)) center / 100% 100% no-repeat}
 .mesh-pack[data-back-facing]{--visible-print:var(--pack-reverse)}
-.pack-reverse-print{
- display:none;position:absolute;inset:calc(var(--lip) + 1%) 4% 8%;
- grid-template-rows:1fr 2fr 1fr;place-items:center;overflow:hidden;border-radius:2%;
- background:var(--ink);color:#fff5e4;
- font:1em/1 var(--game-font);text-transform:uppercase;text-align:center;text-shadow:0 1px 2px #141018;
-}
-.mesh-pack[data-back-facing] .pack-reverse-print{display:grid}
-.pack-reverse-print img{width:60%;height:auto;max-height:100%;object-fit:contain}
-.pack-reverse-print b:first-child{font-size:.73em}
 .pack-photo-body{clip-path:polygon(0 var(--lip),100% calc(var(--lip) - .3%),100% 100%,0 100%);transform:translateY(calc(var(--peel)*3%))}
 .pack-photo-seal{clip-path:polygon(var(--cut-left) var(--foil-top,0%),var(--cut-right) var(--foil-top,0%),var(--cut-right) var(--lip),var(--cut-left) var(--lip))}
 .pack-photo-strip{
