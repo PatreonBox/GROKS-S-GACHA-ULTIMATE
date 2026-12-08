@@ -316,7 +316,6 @@ gd-demon-print{display:block;position:absolute;inset:0;container-type:size;overf
 }
 .gd-card-back-mark gd-demon-print img[data-ready]{visibility:visible}
 .gd-card-back-brand{width:97.3%;height:97.3%}
-.gd-card-back-brand::after{content:none}
 
 /* Carry ink just under each face so the joins stay painted during a flip. */
 .card-stock{--underprint-z:calc(var(--stock-half) - .25px)}

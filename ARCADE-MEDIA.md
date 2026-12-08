@@ -35,7 +35,7 @@ All twelve active minigames use level captures or gameplay recordings for their 
 
 | Artwork | What the project records establish |
 | --- | --- |
-| Floating castle and turquoise GD Kingdom logo | Earlier project work identified this as AI artwork. The castle appears on the sign-in screen, in navigation and on card backs. |
+| Snowy castle and turquoise GD Kingdom logo | The project owner supplied the winter artwork used on sign-in, in navigation, and on card backs. Earlier project work identified the original summer castle art as AI artwork. |
 | Older pink-purple castle crest | Also identified as AI artwork in earlier project work. I found no current UI reference to the older crest. |
 | Army skirmish skies | Eleven illustrated options. Their generation method is undocumented. Army Trilogy stages use the selected level’s picture where available. |
 | Arena difficulty illustrations | The five Easy-through-Insane backdrops are illustrations. Their generation method is undocumented. |

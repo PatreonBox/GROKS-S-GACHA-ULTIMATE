@@ -10,7 +10,7 @@ export const features={
  merge:{level:5,name:'Merge station',href:'#gacha/merge',icon:'grid',art:'/assets/ui/merge-cards.png',detail:'Fuse duplicate cards and claim gems.'},
  demonSpecial:{level:5,name:'Special Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Choose a level to focus with Demon Keys.'},
  bulk:{level:7,name:'Open Max & 50-draw pulls',href:'#gacha/demon',art:'/assets/ui/bulk-like.png',detail:'Open 50 Demon Key draws, or use Open Max for packs and banners.'},
- kingdom:{level:8,name:'Kingdom',href:'#kingdom',icon:'kingdom',art:'/assets/ui/kingdom-castle.webp',detail:'Build a village and discover visiting creators.'},
+ kingdom:{level:8,name:'Kingdom',href:'#kingdom',icon:'kingdom',art:'/interface-art/branding/winter-castle.webp',detail:'Build a village and discover visiting creators.'},
  arena:{level:8,name:'Arena',href:'#battle/arena',icon:'arena',detail:'Fight opposing squads for coins and XP.'},
  pvp:{level:8,name:'PVP Arena',href:'#battle/pvp',icon:'pvp',detail:'Build a squad and battle players for Elo.'},
  army:{level:8,name:'Army mode',href:'#battle/army',icon:'battle',detail:'Deploy a squad in real-time battles.'},

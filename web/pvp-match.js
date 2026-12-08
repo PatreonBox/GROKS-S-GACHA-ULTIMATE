@@ -105,7 +105,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '<span class="pvp-sync-dots" aria-hidden="true"><i></i><i></i><i></i></span>':
   '<span class="pvp-clock"><b data-clock aria-label="Time remaining"></b> <small>to move</small></span>';
  return '<div class="live-arena pvp-live"><div class="arena-mast">'+
-  '<span class="arena-home"><img class="brand-emblem" src="/assets/gd-kingdom-castle-icon.png" width="96" height="96" alt=""></span>'+
+  '<span class="arena-home"><img class="brand-emblem" src="/interface-art/branding/winter-icon.png" width="96" height="96" alt=""></span>'+
   '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+gdText(match.friendly?'Friendly Card Battle':features.pvp.name)+'</h1></div>'+
   '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
   '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+(playing?' pvp-resolving':'')+

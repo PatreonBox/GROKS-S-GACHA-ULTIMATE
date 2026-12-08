@@ -1571,8 +1571,8 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   assert.match(page,/class="discord-signin"/);
   assert.match(page,/class="discord-symbol"/);
   assert.match(page,/<summary>How to log in with Discord<\/summary>/);
-  assert.match(page,/<h1 id="gameGateTitle"><img src="\/assets\/gd-kingdom-castle\.webp"[^>]+alt="GD Kingdom"/);
-  const logo=await fetch(base+'/assets/gd-kingdom-castle.webp');
+  assert.match(page,/<h1 id="gameGateTitle"><img src="\/interface-art\/branding\/winter-logo\.webp"[^>]+alt="GD Kingdom"/);
+  const logo=await fetch(base+'/interface-art/branding/winter-logo.webp');
   assert.equal(logo.status,200);
   assert.equal(logo.headers.get('content-type'),'image/webp');
   assert.match(page,/<main id="gameMain" hidden>/);
@@ -1672,7 +1672,11 @@ test('owner-only access and hidden player rankings can be lifted without changin
   child=await launch(port,volume,clientId,{...variables,GAME_OWNER_ONLY:'1'});
   const gate=await read('/');
   assert.equal(gate.status,401);
-  assert.match(await gate.text(),/GD Kingdom is temporarily private.[\s\S]*Owner sign-in with Discord/);
+  const gatePage=await gate.text();
+  assert.match(gatePage,/GD Kingdom is temporarily private.[\s\S]*Owner sign-in with Discord/);
+  assert.match(gatePage,/src="\/interface-art\/branding\/winter-logo\.webp"/);
+  assert.equal((await read('/interface-art/branding/winter-logo.webp')).headers.get('content-type'),'image/webp');
+  assert.equal((await read('/interface-art/branding/winter-icon.png')).headers.get('content-type'),'image/png');
   assert.equal((await read('/health')).status,200);
   assert.equal((await read('/signin-with-discord')).status,303);
   assert.equal((await read('/index.html',memberSession)).status,403);

@@ -50,8 +50,7 @@ export function cardBackMark(card,rarity,{mystery=false,deferScene=false,scene=t
  return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'"'+(mystery?' data-mystery':'')+' aria-hidden="true" style="--print-paper:'+(demon||mystery?'none':'url('+backPaper(rarity)+')')+';--back-face-width:'+(mystery?42:faceWidths.get(difficulty)||37)+'%">'+
   '<span class="gd-card-back-print">'+(deferScene&&print?'<template data-back-scene>'+print+'</template>':print)+'<span class="gd-card-back-artwork">'+
   (mystery?'':'<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">')+
-  '<svg class="gd-card-back-brand" viewBox="0 0 512 704" aria-hidden="true">'+
-   '<image href="'+art+'kingdom.webp" width="512" height="704" filter="url('+art+'kingdom-ink.svg#castle)"/></svg>'+
+  '<img class="gd-card-back-brand" src="'+art+'kingdom-winter.webp" alt="">'+
   '<img class="gd-card-back-face" src="'+(mystery?undiscoveredFace:cardFace(difficulty))+'" alt=""></span></span></span>';
 }
 

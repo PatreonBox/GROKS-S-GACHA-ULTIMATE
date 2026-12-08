@@ -70,7 +70,7 @@ export const sectionGuides={
   ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors or add a colored glow.'],
   ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Mini Games.']
  ]},
- 'kingdom':{title:'Your Kingdom',art:'/assets/ui/kingdom-castle.webp',steps:[
+ 'kingdom':{title:'Your Kingdom',art:'/interface-art/branding/winter-castle.webp',steps:[
   ['Look around','Drag to orbit the plot, use WASD or Pan to move around, and zoom with the scroll wheel, pinch, or the on-screen buttons.'],
    ['Place a building','Open Build Mode to preview a building and check its cost. Choose a clear spot, then press E or Place. Press R to rotate and Q to cancel.'],
    ['Draw a trail','In Build Mode, choose Draw trail and drag across the ground. Save it to replace the existing pavement. Follow trail controls how residents roam.'],
@@ -127,7 +127,7 @@ export const sectionGuides={
   ['Build your collection','Each distinct owned card adds its HP and three times its Attack to your Power. Training raises both stats.'],
   ['Raise your player level','Opening packs, beating rivals, training, and building earn player XP. The blue bar shows progress to your next level.']
  ]},
- 'saved-levels':{title:'Saved levels',art:'/assets/gd-kingdom-castle-icon.png',steps:[
+ 'saved-levels':{title:'Saved levels',art:'/interface-art/branding/winter-icon.png',steps:[
   ['Keep levels nearby','Use the bookmark on any level to add it here.'],
   ['Return to a favorite','Open a bookmarked level for its details, or click the bookmark again to remove it.']
  ]},

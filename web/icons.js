@@ -85,9 +85,10 @@ const uiArt={
  tradeFind:'trade-players',tradeIncoming:'trade-incoming',tradeOutgoing:'trade-outgoing',market:'trade-market',
  achievements:'silver-trophy',overview:'overview-dots',retry:'retry',
  volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',
- playerXp:'player-xp',kingdom:'kingdom-castle',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
+ playerXp:'player-xp',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
 };
 export function ico(k){
+ if(k==='kingdom')return '<img class="gd-ui-icon" src="/interface-art/branding/winter-castle.webp" alt="" aria-hidden="true">';
  if(k==='musicNote')return '<img class="gd-ui-icon" src="/interface-art/music-note.png" alt="" aria-hidden="true">';
  if(k==='check'||k==='cross')return '<img class="gd-ui-icon" src="/interface-art/status-'+k+'.png" alt="" aria-hidden="true">';
  if(k==='antimatter')return '<img class="gd-ui-icon" src="/card-art/antimatter-shard.webp" alt="" aria-hidden="true">';

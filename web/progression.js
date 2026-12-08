@@ -20,7 +20,7 @@ const allStages=achievements.flatMap(item=>item.stages);
 const difficultyFaces={Easy:'easy',Normal:'normal',Hard:'hard',Harder:'harder',Insane:'insane',
  'Easy Demon':'demon-easy','Medium Demon':'demon-medium','Hard Demon':'demon-hard',
  'Insane Demon':'demon-insane','Extreme Demon':'demon-extreme'};
-const groupArt={Cards:coinPackPoster('common'),Kingdom:'/assets/gd-kingdom-castle-icon.png'};
+const groupArt={Cards:coinPackPoster('common'),Kingdom:'/interface-art/branding/winter-icon.png'};
 const groupIcons={Battle:'battle',Training:'aim','Coin mine':'coinMine'};
 const names={overview:'Overview',achievements:'Achievements'};
 const trophy='<img class="achievement-trophy" src="/pvp-art/trophy-one.webp" alt="">';

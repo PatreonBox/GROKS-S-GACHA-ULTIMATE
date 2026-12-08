@@ -26,7 +26,7 @@ function cardPrint(markup){
 export function fusionPairHTML(leftHTML,rightHTML){
  return '<div class="fusion-pair-stage" aria-label="Duplicate cards to merge">'+
   '<div class="fusion-pair-print fusion-pair-left">'+cardPrint(leftHTML)+'</div>'+
-  '<span class="fusion-pair-joint" aria-hidden="true"><i></i></span>'+
+  '<img class="fusion-pair-joint" src="/interface-art/merge-plus.png" width="79" height="75" alt="">'+
   '<div class="fusion-pair-print fusion-pair-right">'+cardPrint(rightHTML)+'</div></div>';
 }
 
