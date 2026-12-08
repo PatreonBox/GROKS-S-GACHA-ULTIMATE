@@ -25,7 +25,7 @@ export function rewardEndlessRemix(wallet,run,remix,{ticks,status},now){
  if(demonKeys)wallet.remixEndlessKeyWindow={
   keys:endlessKeyLimit-keysRemaining+demonKeys,resetsAt:resetsAt??now+endlessKeyWindowMs
  };
- const xp=seconds=>Math.floor(seconds*(4+remix.tier)/16);
+ const xp=seconds=>Math.floor(seconds*(4+remix.tier)*(run.rewardVersion>=2?10:13)/208);
  const playerXpEarned=xp(survivedSeconds)-xp(previousSeconds);
  if(playerXpEarned)awardPlayerXp(wallet,playerXpEarned);
  const best=wallet.remixEndlessBest?.[remix.id]||0;

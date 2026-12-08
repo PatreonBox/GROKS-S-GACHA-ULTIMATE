@@ -184,7 +184,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
     operation==='unban'?player.name+' was unbanned.':
     operation==='luck'?(parameters.amount===null?'Restored earned Luck for '+player.name+'.':player.name+' now uses '+percent(parameters.amount)+' Gacha Luck.'):
     operation==='demonKeys'?'Added '+compactStat(parameters.amount,format)+' Demon '+(parameters.amount===1?'Key':'Keys')+' to '+player.name+'.':
-    operation==='reset'?'Reset '+player.name+' to Level 0.':'Changes saved for '+player.name+'.');
+    operation==='reset'?'Reset '+player.name+' to Level 0.'+(parameters.resetKingdom===false?' Kingdom kept.':''):'Changes saved for '+player.name+'.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
@@ -366,13 +366,14 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(!playerReset.hidden){closePlayerReset();return}
   closeBanForm();playerReset.hidden=false;resetPlayer.setAttribute('aria-expanded','true');
   playerReset.querySelector('[data-player-reset-prompt]').textContent=
-   'Reset '+selected.name+' to Level 0? This clears cards, balances, campaign clears, Coin Mine, Kingdom, and PvP rank.';
+   'Reset '+selected.name+' to Level 0? This clears game progress and leaderboard records. Uncheck Reset Kingdom to keep their village and its buildings.';
   playerReset.elements.confirmation.focus();
  };
  playerReset.querySelector('[data-cancel-player-reset]').onclick=()=>{closePlayerReset();resetPlayer.focus()};
  playerReset.addEventListener('submit',event=>{
   event.preventDefault();
-  if(!playerReset.hidden&&playerReset.elements.confirmation.value==='RESET')void changePlayer('reset',{confirmation:'RESET'});
+  if(!playerReset.hidden&&playerReset.elements.confirmation.value==='RESET')
+   void changePlayer('reset',{confirmation:'RESET',resetKingdom:playerReset.elements.resetKingdom.checked});
  });
  function closeBanForm(){
   ban.setAttribute('aria-expanded','false');confirm.hidden=true;
@@ -475,7 +476,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(busy)return;
   setBusy(true);
   try{
-   await run('admin.reset',{confirmation:reset.elements.confirmation.value});
+   await run('admin.reset',{confirmation:reset.elements.confirmation.value,resetKingdom:reset.elements.resetKingdom.checked});
    location.reload();
   }catch(error){showStatus(error.message,true);setBusy(false);}
  });

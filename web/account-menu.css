@@ -138,6 +138,10 @@
 .admin-reset summary{font-weight:750;color:#ffb5b8;cursor:pointer}
 .admin-reset p{color:#e5b8bd}
 .admin-reset .admin-form{grid-template-columns:minmax(0,1fr) auto}
+#adminTools .reset-kingdom-choice{
+ display:flex;align-items:center;gap:7px;grid-column:1/-1;margin-bottom:7px;
+ color:#fff1d8;font:normal 16px/1.2 var(--gd-print-font);
+}
 .admin-danger{color:#ffc1c3;border-color:#a45a68}
 .admin-dialog{width:min(760px,calc(100% - 16px))}
 .admin-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:12px}

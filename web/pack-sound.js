@@ -63,9 +63,17 @@ const gameSamples={cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audi
  unlockGauntlet:'/reward-media/unlockGauntlet.ogg',
  gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',gdUpgrade:'/reward-media/buy-item-geometry-dash.mp3',
  portalBloop1:'/assets/audio/floraphonic-bloop-1-184019.mp3',portalBloop2:'/assets/audio/floraphonic-bloop-2-186531.mp3',
+ forgeCharge:'/arcade-audio/training/forge-charge.mp3',forgeHammer1:'/arcade-audio/training/hammer-1.mp3',
+ forgeHammer2:'/arcade-audio/training/hammer-2.mp3',forgeHammer3:'/arcade-audio/training/hammer-3.mp3',
+ armyVictory:'/arcade-audio/army-victory.mp3',
  shards:'/reward-media/shards-sfx.mp3',campaignAttacks:'/campaign-sfx/campaign-attacks.mp3',combatSupport:'/campaign-sfx/support.mp3',combatReactions:'/campaign-sfx/reactions.mp3',
  expFly:'/assets/audio/exp-fly.mp3',levelSingle:'/assets/audio/player-level-up.mp3',levelMulti:'/assets/audio/player-level-multi.mp3',levelMilestone:'/assets/audio/player-level-milestone.mp3'};
 const gameCues={
+ forgeCharge:[[0,null],null,'gameStart','forgeCharge'],
+ forgeHammer1:[[0,null],null,'impact','forgeHammer1'],
+ forgeHammer2:[[0,null],null,'impact','forgeHammer2'],
+ forgeHammer3:[[0,null],null,'impact','forgeHammer3'],
+ armyVictory:[[0,null],null,'gameOutcome','armyVictory'],
  cardChomp:[[0,null],null,'feed','cardChomp'],
  gdPlay:[[.233,.83],'telegraph','gameStart','gdPlay'],
  gdDeath:[[.045,.94],'injury','gameOutcome','gdDeath'],

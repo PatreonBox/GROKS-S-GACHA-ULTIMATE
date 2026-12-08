@@ -150,10 +150,14 @@ const server=http.createServer(async(req,res)=>{
   }else if(restricted)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
-  const friends=account&&url.pathname==='/api/social'&&url.searchParams.get('view')==='suggestions'?discord.friendDirectory(request):null;
+  const view=url.searchParams.get('view');
+  const friends=account&&url.pathname==='/api/social'&&view==='suggestions'?discord.friendDirectory(request):null;
+  const showTestDirectory=ownerOnly&&(url.pathname==='/api/players'||url.pathname==='/api/social'||
+   url.pathname==='/api/pvp'&&['ranks','friendly'].includes(view)||
+   url.pathname==='/api/game'&&['profile','arcade-rankings'].includes(view));
   response??=await discord?.handle(request,url)??await worker.fetch(request,{
    DB,guestOnly:true,discordFriendStatus:friends?.status,discordFriendIds:()=>friends?.ids||[],discordRoles,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
-   ...(ownerOnly&&(url.pathname==='/api/players'||url.pathname==='/api/social'||url.pathname==='/api/pvp'&&['ranks','friendly'].includes(url.searchParams.get('view'))||url.pathname==='/api/game'&&url.searchParams.get('view')==='profile')?testers.directory(adminDiscordId):{}),
+   ...(showTestDirectory?testers.directory(adminDiscordId):{}),
    managePlaytest:discord&&((target,grant)=>{
     if(target)testers.change(target,grant,adminDiscordId);
     return {privateMode:ownerOnly,testers:testers.roster(adminDiscordId)};

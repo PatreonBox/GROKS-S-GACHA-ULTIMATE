@@ -113,10 +113,12 @@ export function stepDrill(run,dt,axis=0){
  if(!run.failed&&!gate.cleared&&at>=gate.distance){
   let margin=-1;
   if(run.kind==='saw'){
+   gate.opening=pace.opening;
    const [left,right]=sawPassage(gate,pace.opening);
    margin=(Math.min(run.x-left,right-run.x)-sawRadius)/((right-left)/2-sawRadius);
   }
   if(run.kind==='endurance'){
+   gate.inverted=run.inverted;
    const lane=gate.lanes.reduce((best,next)=>Math.abs(run.x-drillLanes[next])<Math.abs(run.x-drillLanes[best])?next:best);
    margin=1-Math.abs(run.x-drillLanes[lane])/pace.opening;
    resolve(run,gate,margin);

@@ -20,7 +20,7 @@ import {remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
 import {awardPackXp,awardPlayerXp,minePlayerXp,playerProgress} from './player-progression.js';
-import {featureLevel,features,packLevels,towerPlayerLevel} from './level-access.js';
+import {featureLevel,features,hasKeptKingdom,packLevels,towerPlayerLevel} from './level-access.js';
 import {buildCampfire,buildForge,buildGemMine,buildHouse,buildSpikeShooter,clearKingdomTree,collectForge,collectGemMine,expandLand,placeKingdomBuilding,settleKingdomConstruction,skipBuilding,upgradeCampfire,skipTower,storeKingdomBuilding,towerExperience,towerPlan,updateKingdomTrail,upgradeForge,upgradeHouse,upgradeSpikeShooter,upgradeTower} from './kingdom-rules.js';
 import {computerHouses,computerResident,stopHouseSession,enterHouse,repairHouseComputer,placeHouseComputer,assignHouseResident,playHouseComputer,upgradeHouseComputer,collectHouseStars} from './kingdom-computer.js';
 import {validTradeMinimum} from './trade-rules.js';
@@ -435,7 +435,7 @@ const rules={
   const version=kind==='endurance'?portalDrillVersion:1;
   requireRule(kind!=='endurance'||clientVersion===version,'Refresh the page to play the updated Portal of Confusion.');
   const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
-  w.drills={[token]:{id,kind,seed,version,start:now,endless:true,capacity:trainingCapacity(card.row)}};
+  w.drills={[token]:{id,kind,seed,version,rewardVersion:2,start:now,endless:true,capacity:trainingCapacity(card.row)}};
   return {token,seed,version};
  }},
  'drill.checkpoint':{run:({w,args:{token,proof},now})=>{
@@ -451,7 +451,7 @@ const rules={
   requireRule(card&&Number.isInteger(drill.seed),'Start a new training run.');
   const score=replayDrill(drill,proof,now).run.score;
   const result=grantTraining(w,token,score,now,card.row[6]);
-  const playerXpEarned=Math.min(36,score*2)+(result.newBest?8:0);
+  const playerXpEarned=Math.min(36,Math.floor(score*(drill.rewardVersion>=2?20/13:2)))+(result.newBest?8:0);
   awardPlayerXp(w,playerXpEarned);
   return {...result,playerXpEarned};
  }},
@@ -466,7 +466,7 @@ const rules={
   requireRule(clientVersion==null||clientVersion===remixPhysicsVersion,'Refresh the page to play the updated course.');
   const version=requestedMode===undefined?1:clientVersion??6;
   const liveKeys=id===86084399&&mode==='normal'&&version>=4;
-  w.remixRun={id,token,start:now,mode,version,keyVersion:id===86084399?(liveKeys?3:2):0};
+  w.remixRun={id,token,start:now,mode,version,rewardVersion:2,keyVersion:id===86084399?(liveKeys?3:2):0};
   if(video)w.remixRun.video=video;
   if(mode==='endless'){
    const seed=randomBelow(0x100000000);
@@ -524,8 +524,10 @@ const rules={
   }
   const cleared=percent===100;
   w.remixBest??={};
-  const prior=w.remixBest[run.id]||0,playerXpEarned=(finale||liveKeys)&&cleared?100:Math.max(0,Math.floor((percent-prior)*.3));
-  w.remixBest[run.id]=Math.max(prior,percent);
+  const prior=w.remixBest[run.id]||0,best=Math.max(prior,percent);
+  const recordXp=run.rewardVersion>=2?Math.floor(best*3/13)-Math.floor(prior*3/13):Math.floor((best-prior)*.3);
+  const playerXpEarned=(finale||liveKeys)&&cleared?100:recordXp;
+  w.remixBest[run.id]=best;
   if(limbo&&cleared){
    if(!w.limboKeysCleared)w.limboClearMode=run.version>=3?'wave':'ship';
    w.limboKeysCleared=true;
@@ -571,7 +573,7 @@ export async function prepareGameAction(name,args,getPool,hasArt=()=>true){
   initDemonKeys(w);
   const {tower:finishedTower,houses:finishedHouses,forges:finishedForges,defences:finishedDefences}=settleKingdomConstruction(w,now);
   const feature=Object.hasOwn(gatedActions,name)?features[gatedActions[name]]:null;
-  if(feature)requireLevel(w,feature.level,feature.name);
+  if(feature&&!(feature===features.kingdom&&hasKeptKingdom(w)))requireLevel(w,feature.level,feature.name);
   settleMine(w,now);
   return rule.run({w,records,changes,args,prepared,now,online,finishedTower,finishedHouses,finishedForges,finishedDefences,mintSerial})??null;
  }};

@@ -10,7 +10,7 @@ import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
 import {portalDrillVersion} from './drill-physics.js';
 
-import {skillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
+import {skillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
 import {allyEffects,castConditions,effectTargets} from './signature-rules.js';
 import {changeCoins,coinReward,roundCoins} from './coin-economy.js';
 
@@ -455,9 +455,16 @@ export function grantTraining(w,token,score,now,difficulty){
  if(!drill||!Number.isSafeInteger(score)||score<0||score>maximum)throw Error('This training result has already closed or is invalid.');
  const {id,kind}=drill,cap=drill.capacity??legacyDrillCap;
  delete w.drills[token];w.training??={};
- const previous=w.training[id],current=trainingOf(previous,cap),gained=Math.min(cap-current[kind],Math.floor(score/2));
+ const previous=w.training[id],current=trainingOf(previous,cap),modern=drill.rewardVersion>=2;
+ const credit=(current.drillCredit?.[kind]||0)+score*drillUnitsPerClear;
+ const gained=Math.min(cap-current[kind],Math.floor(modern?credit/drillUpgradeUnits:score/2));
  current[kind]+=gained;
- const growth=addCardXP(current,score*drillCardXpPerClear,difficulty);
+ if(modern){
+  const remaining=current[kind]<cap?credit%drillUpgradeUnits:0;
+  if(remaining)(current.drillCredit??={})[kind]=remaining;
+  else if(current.drillCredit)delete current.drillCredit[kind];
+ }
+ const growth=addCardXP(current,score*(modern?drillCardXpPerClear:8),difficulty);
  w.training[id]={...current};
  // A rank change can temporarily lower the usable cap without erasing earned levels.
  if(previous?.drillsVersion===1)for(const key of Object.keys(drillTypes)){
@@ -468,7 +475,7 @@ export function grantTraining(w,token,score,now,difficulty){
  if(newBest){
   w.drillBest??={};w.drillBest[id]??={};w.drillBest[id][kind]=score;
  }
- return {id,kind,gained,growth,progress:current,newBest};
+ return {id,kind,gained,growth,progress:current,newBest,score};
 }
 export const checkpointDrill = (token,proof) => gameCommand('drill.checkpoint',{token,proof},null);
 export async function finishDrill(token,proof){

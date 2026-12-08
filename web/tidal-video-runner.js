@@ -1,5 +1,6 @@
 import {watchGameMusic} from './game-music-focus.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
+import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
 import {gdText,setGdText} from './gd-text.js';
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {ico,setGameAction} from './icons.js';
@@ -98,7 +99,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  dialog.setAttribute('aria-label',remix.name);
  dialog.style.setProperty('--remix',remix.color);
  dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><div><span>MINI GAMES · NORMAL</span><h2>'+gdText('Tidal Wave')+'</h2></div></div>'+
-  '<div class="minigame-actions"><button type="button" data-tidal-audio aria-label="Video audio"></button>'+
+  '<div class="minigame-actions">'+arcadePauseButton+'<button type="button" data-tidal-audio aria-label="Video audio"></button>'+
   '<button type="button" data-tidal-close aria-label="Close level" title="Close level">'+ico('exit')+'</button></div></div>'+
   '<div class="tidal-stage-slot"><div class="runner-frame tidal-stage"><video playsinline preload="auto" aria-hidden="true"></video>'+
   '<canvas width="'+tidalWidth+'" height="'+tidalHeight+'" tabindex="0" aria-label="Tidal Wave course. Use Space, mouse, or touch to tap the orbs. Hold to climb in wave form."></canvas>'+
@@ -123,6 +124,8 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  let playClock=createTidalRunClock(),pendingImpact=false;
  let history=tidalFlightHistory();
  const trailPoint=(x,y)=>keepWavePoint(trail,x,y,tidalX);
+ const gamePause=mountArcadePause(dialog,{pause,resume:play,retry:start,leave:exitLevel,exit:exitLevel,
+  pauseRetry:resultPanel.pauseRetry});
  function syncAudio(){
   video.muted=quiet||!sound.enabled;
   video.volume=primingAudio?0:musicVolume(1);
@@ -162,13 +165,15 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  function show(next,message){
   const waiting=next==='loading'||next==='buffering';
   phase=next;resultPanel.loading(waiting?message:'');output.textContent=waiting?'':message;back.hidden=next!=='crash'&&next!=='clear';
-  action.hidden=next==='running'||waiting;
+  gamePause.running(next==='running');
+  action.hidden=next==='running'||next==='paused'||waiting;
   updateControls();
   action.disabled=next==='loading'||next==='buffering';
   if(action.disabled)setGameAction(action,'Loading…');
-  else if(next==='ready'||next==='paused')setGameAction(action,next==='paused'?'Resume':'Start','gamePlay');
+  else if(next==='ready')setGameAction(action,'Start','gamePlay');
   else setGameAction(action,next==='clear'?'Replay level':'Retry','retry');
   paint(performance.now(),Math.max(lastPaintedTime,run.tick*tidalStep));
+  if(next==='paused')gamePause.show();
  }
  function finish(result){
   if(phase!=='running')return;
@@ -301,14 +306,13 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
    if(announceAttempt){announceAttempt=false;resultPanel.attempt();}
    canvas.focus({preventScroll:true});scheduleFrame();
   }).catch(()=>{
-   if(!closed&&phase==='loading')show('paused','Press Resume to play the recording.');
+   if(!closed&&phase==='loading')show('paused','Choose Continue to play the recording.');
   });
  }
  const input=bindRunnerControls({surface:canvas,pad,dialog,isRunning:()=>phase==='running',onPress:time=>changeHeld(true,time),onHeld:changeHeld,onPause:pause});
  async function start(){
   if(!recordingUrl){prepareRecording();return;}
-  if(phase==='paused'){play();return;}
-  if(!['ready','crash','clear','error'].includes(phase))return;
+  if(!['ready','paused','crash','clear','error'].includes(phase))return;
   resultPanel.reset();
   size.removeAttribute('data-crashed');
   if(phase!=='ready')sound.stop();
@@ -360,7 +364,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  }
  video.addEventListener('error',()=>{if(!closed){video.pause();stopFrame();show('error','The recording could not load. Try again.')}});
  audio.onclick=()=>{quiet=!quiet;syncAudio();if(phase==='running')canvas.focus({preventScroll:true});};
- action.onclick=start;
+ action.onclick=()=>{if(phase==='crash'||phase==='clear')gamePause.confirm(start);else void start();};
  dialog.querySelector('[data-tidal-close]').onclick=exitLevel;
  dialog.addEventListener('close',()=>{
   closed=true;resultPanel.reset();stopFrame();input.dispose();

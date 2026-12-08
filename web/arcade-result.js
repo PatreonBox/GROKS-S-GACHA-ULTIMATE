@@ -25,6 +25,7 @@ export function mountArcadeResult(viewport){
   if(saved!==null&&delays.map(String).includes(saved))seconds=Number(saved);
  }catch{}
  delay.value=String(seconds);
+ const topDialog=()=>Array.from(document.querySelectorAll('dialog[open]')).at(-1);
  const sync=()=>{
   toggle.setAttribute('aria-checked',String(enabled));
   toggle.querySelector('.retry-state').textContent=enabled?'On':'Off';
@@ -33,7 +34,7 @@ export function mountArcadeResult(viewport){
  function cancelRetry(){suspend();pending=null;}
  function arm(){
   suspend();
-  if(!enabled||!pending||document.hidden||!document.hasFocus())return;
+  if(!enabled||!pending||document.hidden||!document.hasFocus()||topDialog()!==dialog)return;
   const due=pending.at+seconds*1000;
   function tick(){
    const left=Math.max(0,due-performance.now()),remaining=Math.ceil(left/100)/10;
@@ -50,7 +51,7 @@ export function mountArcadeResult(viewport){
   timer=setTimeout(()=>{
    suspend();
    if(!dialog.open||document.hidden||!document.hasFocus()||!pending)return;
-   if(Array.from(document.querySelectorAll('dialog[open]')).at(-1)!==dialog)return;
+   if(topDialog()!==dialog)return;
    const action=pending.action;pending=null;action();
   },Math.max(0,due-performance.now()));
  }
@@ -109,6 +110,7 @@ export function mountArcadeResult(viewport){
 
  return {
   loading,
+  pauseRetry:suspend,
   retryOnCrash(action,at=performance.now()){pending={action,at};arm();},
   showCrash(label){
    clearTimeout(skullTimer);skull=label;skull.setAttribute('data-crashed','');
@@ -159,7 +161,6 @@ export function arcadeExitSound(dialog,sound){
   played=true;
   sound.playGameReady('gdQuit',{level:.65,recordedOnly:true});
  }
- dialog.addEventListener('cancel',play);
  dialog.addEventListener('close',play,{once:true});
  return ()=>{play();dialog.close();};
 }

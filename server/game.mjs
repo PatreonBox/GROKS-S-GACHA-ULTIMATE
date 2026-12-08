@@ -10,7 +10,7 @@ import {createMergePlanner,validGemAmount} from '../web/card-economy.js';
 import {applySaveTransfer,prepareSaveTransfer} from './save-transfer.mjs';
 import {updatedCollectionRep,collectionRep,collectionPower,powerIsCurrent,playerPosition,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
 import {maxPlayerLevel,playerProgress,playerXpAtLevel} from '../web/player-progression.js';
-import {featureLevel} from '../web/level-access.js';
+import {featureLevel,hasKeptKingdom} from '../web/level-access.js';
 import {tradeLevelNotice} from '../web/trade-rules.js';
 import {discoveredVisitors,kingdomVisitors,settleKingdomVisitors} from './kingdom-visitors.mjs';
 import {kingdomDefences,kingdomForges,kingdomHouses,kingdomStats,maxTowerLevel,settleKingdomConstruction} from '../web/kingdom-rules.js';
@@ -28,7 +28,8 @@ import {social,socialPrivacy} from './social.mjs';
 import {trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,needsAchievementSeed,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
-import {resetWallet} from './save-reset.mjs';
+import {clearPlayerProgress,resetWallet,resetKingdomOption} from './save-reset.mjs';
+import {arcadeRankings,writeArcadeScore} from './arcade-rankings.mjs';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
@@ -181,7 +182,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
 }
 
-async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups}){
+async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups,arcadeScore}){
  const id=record.player_id,version=record.revision+1;
  // Concurrent retries share a request ID. Only the winning write may update cards.
  const writeId=crypto.randomUUID();
@@ -206,12 +207,8 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
   SELECT json_extract(value,'$.id'),json_extract(value,'$.finish'),json_extract(value,'$.next')
   FROM json_each(?) WHERE ${guard} ON CONFLICT(level_id,finish) DO UPDATE SET last_number=excluded.last_number`)
   .bind(editionUpdates,id,version,writeId));
- if(reset)statements.push(
-  db.prepare('DELETE FROM game_cards WHERE player_id=? AND '+guard).bind(id,id,version,writeId),
-  db.prepare('DELETE FROM game_scores WHERE player_id=? AND '+guard).bind(id,id,version,writeId),
-  db.prepare('DELETE FROM game_gacha_history WHERE player_id=? AND '+guard).bind(id,id,version,writeId),
-  db.prepare('DELETE FROM game_merge_history WHERE player_id=? AND '+guard).bind(id,id,version,writeId)
- );
+ if(reset)statements.push(...clearPlayerProgress(db,id,now,guard,[id,version,writeId]));
+ if(arcadeScore?.score>0)statements.push(writeArcadeScore(db,id,arcadeScore,now,guard,[id,version,writeId]));
  const cards=[...changes.values()];
  for(let i=0;i<cards.length;i+=250){
   const chunk=JSON.stringify(cards.slice(i,i+250));
@@ -299,6 +296,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const dailyClaim=action==='daily.reward.claim';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
+ const resetKingdom=reset&&resetKingdomOption(args.resetKingdom);
  const fingerprint=await digest(JSON.stringify([action,args]));
  let prepared;
  for(let attempt=0;attempt<4;attempt++){
@@ -338,15 +336,15 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const changes=new Map(),now=Date.now(),priorRewards=beforeReward(wallet);
   if(['army.begin','arena.begin'].includes(action)&&await hasArenaMatch(db,record.player_id))
    reject('Retreat or finish your active PvP match first.',409);
-  const priorOpening=wallet.lastPull?.id;
+  const priorOpening=wallet.lastPull?.id,priorRemix=wallet.remixRun;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
   const singlePrint=['card.touch','card.break','card.bend','card.selectCopy'].includes(action)&&
    powerIsCurrent(record)&&record.collection_rep!=null&&record.collection_rep<Number.MAX_SAFE_INTEGER&&!needsAchievementSeed(wallet);
   let result,records;
   if(reset){
-   wallet=resetWallet(wallet);
-   result={reset:true};
+   wallet=resetWallet(wallet,resetKingdom,now);
+   result={reset:true,resetKingdom};
   }else if(passiveMine){
    if(action==='mine.return')result=reserveAwayMine(wallet,now,args.awayMs);
    else if(action==='mine.afk.claim'){
@@ -409,7 +407,11 @@ async function play(db,session,command,getPool,hasArt,administrator){
    result={preview:result.preview,merge:wallet.lastMerge};
   }
   const reward=admin?undefined:commandReward(action,args,result,wallet,priorRewards);
-  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups})){
+  let arcadeScore;
+  if(action==='drill.finish')arcadeScore={mode:'training',course:result.kind,score:result.score};
+  if(['remix.finish','remix.checkpoint'].includes(action)&&priorRemix?.mode==='endless')
+   arcadeScore={mode:'endless',course:String(priorRemix.id),score:result.survivedSeconds};
+  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore})){
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward,opening};
   }
  }
@@ -474,7 +476,7 @@ export function gameRoutes(readJson,hasArt){
    campaignTotal:campaignStages.length};
   const visibility=await socialPrivacy(db,null,record.player_id,saved);
   const best=visibility.flexes?bestCardShowcase(await inventory(db,record.player_id),saved):null;
-  const plot=saved.shareKingdom!==false&&level>=featureLevel('kingdom')?kingdomStats(saved):null;
+  const plot=saved.shareKingdom!==false&&(level>=featureLevel('kingdom')||hasKeptKingdom(saved))?kingdomStats(saved):null;
 
   // Check the current settings again after reading the collection so a privacy change takes effect immediately.
   const current=await profile(db,owner,false);
@@ -488,7 +490,7 @@ export function gameRoutes(readJson,hasArt){
     basic:basic.name,signature:signature.name,
     art:impossibleCover(id)||(hasArt(id)?'/assets/shots/'+id+'.webp':'/api/thumbnail/'+id+'/small')};
   }
-  if(plot&&currentWallet.shareKingdom!==false&&playerProgress(currentWallet.playerXp).level>=featureLevel('kingdom')){
+  if(plot&&currentWallet.shareKingdom!==false&&(playerProgress(currentWallet.playerXp).level>=featureLevel('kingdom')||hasKeptKingdom(currentWallet))){
    result.kingdom={stars:plot.stars,towerLevel:plot.tower.level,landLevel:plot.land.level};
   }
   return result;
@@ -632,7 +634,7 @@ export function gameRoutes(readJson,hasArt){
      }
      if(saved.profileHidden&&!player.mine)reject('This player keeps their profile private.',403);
      const visibility=await socialPrivacy(db,viewer?.player_id,target,saved);
-     const shareKingdom=(player.mine||saved.shareKingdom!==false)&&playerProgress(saved.playerXp).level>=featureLevel('kingdom');
+     const shareKingdom=(player.mine||saved.shareKingdom!==false)&&(playerProgress(saved.playerXp).level>=featureLevel('kingdom')||hasKeptKingdom(saved));
      const shareBestCard=visibility.flexes;
      if(view==='kingdom'){
       if(!shareKingdom)reject('This Kingdom is unavailable to visit.',404);
@@ -682,6 +684,9 @@ export function gameRoutes(readJson,hasArt){
     return json({'daily-rewards':dailyRewardView(wallet)});
    }
    if(view==='cards')return json({cards:await inventory(db,record.player_id)});
+   if(view==='arcade-rankings')return json({'arcade-rankings':await arcadeRankings(db,record,url.searchParams,{
+    adminOwner,discordOnly:Number(requiresSignIn),testRankingOwners:env.testRankingOwners,hidden:env.playerLeaderboardHidden
+   })});
    if(view==='achievement-stats')return json({'achievement-stats':await achievementStatistics(db,{adminOwner,discordOnly:requiresSignIn})});
    if(view==='banner-odds'){
     const target=url.searchParams.get('target');

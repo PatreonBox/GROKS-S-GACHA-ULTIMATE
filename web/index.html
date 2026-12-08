@@ -331,6 +331,7 @@
      <button type="button" class="outline admin-danger" id="adminResetPlayer" aria-controls="adminPlayerReset" aria-expanded="false">Reset player progress</button>
      <form id="adminPlayerReset" hidden>
       <p data-player-reset-prompt></p>
+      <label class="reset-kingdom-choice"><input type="checkbox" name="resetKingdom" checked> Reset Kingdom</label>
       <div class="admin-ban-buttons">
        <label>Type RESET <input name="confirmation" type="text" pattern="RESET" autocomplete="off" required></label>
        <button type="button" class="outline" data-cancel-player-reset>Cancel</button>
@@ -375,8 +376,9 @@
   </form>
   <details class="admin-reset">
    <summary>Reset my game save</summary>
-   <p>Your cards, balances, upgrades, and campaign progress will be cleared.</p>
+   <p>This clears game progress and leaderboard records. Uncheck Reset Kingdom to keep your village and its buildings.</p>
    <form id="adminReset" class="admin-form">
+    <label class="reset-kingdom-choice"><input type="checkbox" name="resetKingdom" checked> Reset Kingdom</label>
     <label>Type RESET to confirm <input name="confirmation" required pattern="RESET" autocomplete="off"></label>
     <button class="outline admin-danger" type="submit">Reset my save</button>
    </form>

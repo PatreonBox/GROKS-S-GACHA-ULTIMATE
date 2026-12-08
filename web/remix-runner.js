@@ -1,5 +1,6 @@
 import {drillSprites} from './drill-sprites.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
+import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
 import {gdText,setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,stepWaveTurns,runnerWaveVelocity} from './remix-physics.js';
@@ -38,7 +39,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   remixMusicCredit(musicTrack,remix.id)+'</div></div><div class="minigame-actions">'+
   (musicTrack?'<button type="button" class="runner-music" data-music aria-label="Level music"></button>':'')+
   (breakwater?'<button type="button" class="runner-hitboxes" data-hitboxes aria-pressed="false">Hitboxes</button>':'')+
-  helpButton+'<button type="button" data-close aria-label="Close level">'+ico('exit')+'</button></div></div>'+
+  arcadePauseButton+helpButton+'<button type="button" data-close aria-label="Close level">'+ico('exit')+'</button></div></div>'+
   '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div></div>'+
   '<div class="runner-controls"><div class="runner-message" aria-live="polite"></div><button type="button" class="runner-touch game-touch" hidden>'+(ball?'Flip gravity':course.mode==='cube'?'Tap to jump':'Hold to climb')+'</button><div class="runner-buttons"></div></div>';
  document.body.append(dialog);dialog.showModal();
@@ -71,6 +72,10 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   tips:[guideInfo.tips[0],['Check the collision edges','The bright ramp edges and saw rings show where you can hit. Turn on Hitboxes to see those outlines and your wave’s collision circle.']],
   outcome:'Breakwater is a practice course.'});
  const guide=installMinigameGuide(dialog,guideInfo,pause);
+ let pausedFrom='running',pendingKey=null;
+ const leave=()=>{if(endless)sendEndlessResult();exitLevel();};
+ const gamePause=mountArcadePause(dialog,{pause,resume,retry:restart,leave,exit:leave,
+  pauseRetry:resultPanel.pauseRetry,leaveLabel:endless?'Save and leave':'Leave'});
  function resize(){
   if(closed)return;
   const {clientWidth:width,clientHeight:height}=viewport;
@@ -184,7 +189,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   const died=!won&&phase!=='paused';
   if(!(won&&musicTrack==='future-funk'&&!endless))music?.pause();
   keyFinale?.close();keyFinale=null;
-  phase=won?'won':'lost';pad.hidden=true;resetInput();buttons.replaceChildren();
+  phase=won?'won':'lost';gamePause.running(false);pad.hidden=true;resetInput();buttons.replaceChildren();
   if(won){clearAt=performance.now();resultPanel.clear();}
   if(died){
    s.trace.length=0;deathAt=performance.now();resultPanel.showCrash(attemptLabel);
@@ -209,9 +214,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'';
    message.textContent=retryHint;
   }
-  action(endless?'Try endless again':won?'Replay level':'Retry',()=>start(practice),'retry');
+  action(endless?'Try endless again':won?'Replay level':'Retry',()=>gamePause.confirm(()=>start(practice)),'retry');
   if(course.finale)action(practice?'Start full level':'Practice finale',()=>start(!practice));
-  action('Back to levels',exitLevel);resultPanel.controls(buttons);
+  action('Back to levels',leave);resultPanel.controls(buttons);
   if(died)resultPanel.retryOnCrash(()=>start(practice,true),deathAt);
   const animateResults=now=>particles.length||now-deathAt<arcadeDeathDuration*1000||now-clearAt<arcadeClearDuration*1000;
   let at=performance.now();
@@ -299,7 +304,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
-  phase='running';pad.hidden=false;buttons.replaceChildren();message.textContent=(launch?'Get ready. ':'')+instruction+orbHint;action('Pause',pause);
+  phase='running';gamePause.running(true);pad.hidden=false;buttons.replaceChildren();message.textContent=(launch?'Get ready. ':'')+instruction+orbHint;
   if(course.musicSync)music?.start({seek:songTime()});else music?.start();
   canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
   if(document.hidden)pause();
@@ -334,7 +339,10 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    }else setGdText(readout,'0%');
    practice=isPractice;s=newAttempt(course,practice?course.finale:0);resetInput();
    music?.reset();
-   if(limbo)keyFinale=openLimboFinale(viewport,session.keySeed,(slot,won)=>finish(won,slot));
+   pendingKey=null;
+   if(limbo)keyFinale=openLimboFinale(viewport,session.keySeed,(slot,won)=>{
+    if(phase==='paused')pendingKey=[won,slot];else finish(won,slot);
+   });
    attempt++;launch=automatic||course.musicSync?0:launchTime;setGdText(attemptLabel,'Attempt '+attempt);resultPanel.attempt();
    lastPercent=-1;draw();running();
   } catch(error){
@@ -344,13 +352,23 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   }
  }
  function pause(){
-  if(phase!=='running')return;
+  if(phase!=='running'&&phase!=='key')return;
   if(pendingWaveCrash){pendingWaveCrash=false;finish(false);return;}
-  music?.pause();
-  phase='paused';pad.hidden=true;resetInput();cancelAnimationFrame(frame);message.textContent='Paused · '+instruction;
-  limboBackdrop?.update(s.time,false);
-  buttons.replaceChildren();action('Resume',()=>running(),'gamePlay').focus({preventScroll:true});
-  if(endless)action('Finish and save',()=>finish(false));
+  music?.pause();pausedFrom=phase;
+  phase='paused';gamePause.running(false);pad.hidden=true;resetInput();cancelAnimationFrame(frame);
+  message.textContent='Paused';limboBackdrop?.update(s.time,false);
+  buttons.replaceChildren();gamePause.show();
+ }
+ function resume(){
+  if(pausedFrom!=='key'){running();return;}
+  phase='key';gamePause.running(true);
+  message.textContent='Choose a key slot or press 1–8.';
+  if(pendingKey)finish(...pendingKey);
+ }
+ function restart(){
+  if(endless)sendEndlessResult();
+  phase='lost';
+  void start(practice);
  }
  function hidden(){
   if(document.hidden){
@@ -385,7 +403,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const input=bindRunnerControls({surface:canvas,pad,dialog,isRunning:()=>phase==='running',
   onPress:time=>inputAt(time,true),onHeld:(_,time)=>inputAt(time,false),onPause:pause});
  document.addEventListener('visibilitychange',hidden);
- dialog.querySelector('[data-close]').onclick=exitLevel;
+ dialog.querySelector('[data-close]').onclick=leave;
  const hitboxButton=dialog.querySelector('[data-hitboxes]');
  if(hitboxButton)hitboxButton.onclick=()=>{
   hitboxes=!hitboxes;hitboxButton.setAttribute('aria-pressed',String(hitboxes));

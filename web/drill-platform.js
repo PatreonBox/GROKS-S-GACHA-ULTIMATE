@@ -9,7 +9,7 @@ const sections=[
  [145,219], [157,200], [163,187], [169,169], [173,157], [177,132]
 ];
 const faces=[];
-const colors=['#ffffff','#b8d9f4','#d1edff','#86abcd','#668aa9','#86abcd','#d1edff','#b8d9f4'];
+const shading=[1,.88,.82,.69,.54,.69,.82,.88];
 const profile=(y,w)=>{
  const inner=w-wallInset;
  return [[-w,y,top],[w,y,top],[w,y,lip],[inner,y,lip],[inner,y,bottom],
@@ -21,16 +21,17 @@ for(let i=1;i<sections.length;i++){
  for(let side=0;side<from.length;side++){
   const next=(side+1)%from.length;
   const points=[from[side],from[next],to[next],to[side]];
-  faces.push({points,color:colors[side],coords:points.map(point=>textureAcross(point,side)/textureSize)});
+  faces.push({points,shade:shading[side],coords:points.map(point=>textureAcross(point,side)/textureSize)});
  }
 }
 const near=profile(...sections.at(-1)),end=[near[0],near[1],near[4],near[5]];
-faces.push({points:end,color:'#8fb8dc',coords:end.map(p=>p[0]/textureSize),cap:true});
+faces.push({points:end,shade:.76,coords:end.map(p=>p[0]/textureSize),cap:true});
 
-export function paintDrillPlatform(g,texture,travel){
+export function paintDrillPlatform(g,texture,travel,floor){
  const phase=travel%textureSize;
- for(const {points,color,coords,cap} of faces){
-  if(texture)g.picture(texture,points,color,points.map((p,i)=>[coords[i],((cap?p[2]:p[1])-phase)/textureSize]));
-  else g.surface(points,'#275480',{light:color==='#ffffff'?1:.65});
+ for(const {points,shade,coords,cap} of faces){
+  const tint=floor.map(channel=>channel*shade);
+  if(texture)g.picture(texture,points,tint,points.map((p,i)=>[coords[i],((cap?p[2]:p[1])-phase)/textureSize]));
+  else g.surface(points,tint,{light:1});
  }
 }

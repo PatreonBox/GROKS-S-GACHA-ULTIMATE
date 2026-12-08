@@ -1,6 +1,7 @@
+import {drillAppearance} from './drill-appearance.js';
 import {paintDrillPlatform} from './drill-platform.js';
 import {drillPace,drillViewScale} from './drill-physics.js';
-import {createGeometry,rendererFor,orientation,viewMatrix,rgba} from './scene-gl.js';
+import {createGeometry,rendererFor,orientation,viewMatrix} from './scene-gl.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 import {paintDrillWorld,gravityRise,portalCubeHeight} from './drill-world-models.js';
 import {forgeImpactAge,recordForgeStrike} from './drill-forge-effects.js';
@@ -38,11 +39,11 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  surface.setAttribute('aria-label',canvas.getAttribute('aria-label'));
  const mesh=createGeometry(),reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let width=0,height=0,matrix=null,last=-Infinity,current=null,closed=false,actor=null;
- let strike=null,missAt=0,portalImpactAt=null,tailFrame=0,contactPlayed=false;
+ let strike=null,diedAt=null,tailFrame=0,contactPlayed=false,wallColor;
  let softwareBudget=150000,slowFrames=0,resizePending=false;
  const redraw=()=>{if(current)draw(current,true)};
  const load=url=>{const img=new Image();img.onload=redraw;img.src=url;return img};
- const kind=stage.dataset.drill,art=kind==='endurance'?{portals:drillSprites.portals.map(load)}:kind==='saw'?{saw:load(drillSprites.saw)}:{};
+ const kind=stage.dataset.drill,art=kind==='endurance'?{portals:drillSprites.portals.map(load)}:kind==='saw'?{saw:load(drillSprites.saw),arrow:load('/assets/ui/nav-arrow.webp')}:{};
  let travel=0,lastDistance=0;
  const panelImage=load('/training-art/blue-platform-tile.webp');
  const spikeAtlas=load('/training-art/spike-atlas.webp');
@@ -65,26 +66,22 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  }
  function draw(run,force=false){
   if(closed)return;
-  if(current!==run){travel=0;lastDistance=0;strike=null;portalImpactAt=null;cancelAnimationFrame(tailFrame)}
+  if(current!==run){travel=0;lastDistance=0;strike=null;diedAt=null;cancelAnimationFrame(tailFrame)}
   current=run;
   if(force||resizePending||width!==stage.clientWidth||height!==stage.clientHeight){resize();resizePending=false}
   if(!width||!height)return;
-  const now=performance.now(),clock=run.time+(run.failed&&strike?(now-missAt)/1000:0);
-  let portalImpact;
-  if(kind==='endurance'&&run.failed){
-   if(portalImpactAt===null){
-    portalImpactAt=now;
-    if(!reduce.matches){
-     function animateImpact(t){
-      if(closed||current!==run)return;
-      draw(run,t-portalImpactAt>=420);
-      if(t-portalImpactAt<420)tailFrame=requestAnimationFrame(animateImpact);
-     }
-     tailFrame=requestAnimationFrame(animateImpact);
-    }
+  const now=performance.now();
+  if(run.failed&&diedAt===null){
+   diedAt=now;
+   const duration=reduce.matches?200:700;
+   function animateImpact(t){
+    if(closed||current!==run)return;
+    draw(run,t-diedAt>=duration);
+    if(t-diedAt<duration)tailFrame=requestAnimationFrame(animateImpact);
    }
-   portalImpact=reduce.matches?.42:(now-portalImpactAt)/1000;
+   tailFrame=requestAnimationFrame(animateImpact);
   }
+  const deathAge=diedAt===null?undefined:(now-diedAt)/1000,clock=run.time+(deathAge||0);
   if(strike&&!contactPlayed&&strike.quality!=='miss'&&forgeImpactAge(strike,clock,reduce.matches)>=0){
    contactPlayed=true;onForgeContact?.(strike.quality);
   }
@@ -96,6 +93,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
    vanish:[width/2,height*(portrait?.295:.38)],lens:Math.min(width*.77,height*.86),rot:orientation(1.19,0,scale)});
   mesh.reset();
   const sprites=art.portals?{portals:art.portals.map(img=>renderer.imageTexture(img))}:{[kind]:renderer.imageTexture(art[kind])};
+  if(art.arrow)sprites.arrow=renderer.imageTexture(art.arrow);
   sprites.spike=renderer.imageTexture(spikeAtlas);
   sprites.portrait=renderer.imageTexture(cubePortrait);
   sprites.cubeColor=avatar.color;
@@ -107,12 +105,13 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   travel+=Math.max(0,run.dist-lastDistance)*drillViewScale(drillPace(kind,run.time).speed);
   lastDistance=run.dist;
   const texture=renderer.imageTexture(panelImage,{repeat:true});
-  paintDrillPlatform(mesh,texture,travel);
-  const model=software?null:actor;
+  const {wall,floor}=drillAppearance(kind,run.time,reduce.matches);
+  if(wallColor!==wall){wallColor=wall;stage.style.setProperty('--drill-wall',wall)}
+  paintDrillPlatform(mesh,texture,travel,floor);
+  const model=software||run.failed?null:actor;
   if(model)model.camera=matrix;
-  const bg=paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,portalImpact,software});
-  const tint=rgba(bg);
-  renderer.render(matrix,[mesh],[tint[0],tint[1],tint[2],.22],null,model);
+  paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,deathAge});
+  renderer.render(matrix,[mesh],undefined,null,model);
   if(software&&softwareBudget>70000){
    slowFrames=performance.now()-now>30?slowFrames+1:Math.max(0,slowFrames-1);
    if(slowFrames>=3){softwareBudget=Math.max(70000,Math.round(softwareBudget*.74));slowFrames=0;resizePending=true}
@@ -120,15 +119,6 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  }
  function strikeAt(run,charge,swung){
   strike=recordForgeStrike(run,charge,swung);contactPlayed=false;
-  if(!run.failed)return;
-  missAt=performance.now();
-  if(reduce.matches||!swung)return;
-  const finishSwing=()=>{
-   if(closed||current!==run)return;
-   draw(run);
-   if(performance.now()-missAt<480)tailFrame=requestAnimationFrame(finishSwing);
-  };
-  tailFrame=requestAnimationFrame(finishSwing);
  }
  function worldX(clientX){
   if(!matrix)return 0;

@@ -102,19 +102,19 @@ function ownedTrade(trade,viewer){
  return trade;
 }
 
-async function listTrades(db,viewer,view,page,now){
+async function listTrades(db,viewer,view,page,now,resetAt){
  const filters={incoming:"t.recipient_id=? AND t.status='pending' AND t.expires_at>?",
   outgoing:"t.sender_id=? AND t.status='pending' AND t.expires_at>?",
   history:"(t.sender_id=? OR t.recipient_id=?) AND (t.status<>'pending' OR t.expires_at<=?)"};
  const sortAt=view==='history'?"CASE WHEN t.status='pending' THEN t.expires_at ELSE COALESCE(t.resolved_at,t.created_at) END":'t.created_at';
  const {results}=await db.prepare(`WITH entries AS (
   SELECT t.*,CASE WHEN t.sender_id=? THEN t.recipient_id ELSE t.sender_id END AS other_id FROM game_trades t
-  WHERE ${filters[view]} ORDER BY ${sortAt} DESC,t.trade_id DESC LIMIT ? OFFSET ?
+  WHERE ${filters[view]} AND t.created_at>=? ORDER BY ${sortAt} DESC,t.trade_id DESC LIMIT ? OFFSET ?
  ) SELECT t.*,COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias,'Player '||substr(t.other_id,-4)) AS name,
   COALESCE(d.username,'') AS username,substr(p.owner,9) AS discord_id,d.avatar_hash,d.default_avatar_index FROM entries t JOIN game_profiles p ON p.player_id=t.other_id
   LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id LEFT JOIN game_scores s ON p.player_id=s.player_id
   ORDER BY ${sortAt} DESC,t.trade_id DESC`)
-  .bind(viewer,viewer,...(view==='history'?[viewer]:[]),now,listSize+1,page*listSize).all();
+  .bind(viewer,viewer,...(view==='history'?[viewer]:[]),now,resetAt,listSize+1,page*listSize).all();
  const count=saved=>JSON.parse(saved).reduce((sum,card)=>sum+card.count,0);
  return {trades:results.slice(0,listSize).map(row=>{
   const summary=tradeSummary(row,viewer,now),outgoing=summary.direction==='outgoing';
@@ -284,8 +284,12 @@ export async function trading(db,viewer,url,body,context){
   const enabled=tradePreferences(JSON.parse(viewer.wallet)).enabled;
   return {enabled,players:enabled?await tradingFriends(db,viewer.player_id,{discordEnabled:context.discordOnly,testRankingOwners:context.testRankingOwners}):[]};
  }
- if(['incoming','outgoing','history'].includes(view))return listTrades(db,viewer.player_id,view,page,now);
- if(view==='detail')return {trade:await describeTrade(db,ownedTrade(isUuid(id)&&await getTrade(db,id),viewer.player_id),viewer.player_id,now)};
+ if(['incoming','outgoing','history'].includes(view))return listTrades(db,viewer.player_id,view,page,now,JSON.parse(viewer.wallet).progressResetAt||0);
+ if(view==='detail'){
+  const trade=ownedTrade(isUuid(id)&&await getTrade(db,id),viewer.player_id);
+  if(trade.created_at<(JSON.parse(viewer.wallet).progressResetAt||0))reject('Trade not found.',404);
+  return {trade:await describeTrade(db,trade,viewer.player_id,now)};
+ }
  if(view==='market'){
   const secretIds=await ownedSecrets(db,viewer.player_id);
   if(difficulty===impossibleTier&&!secretIds.length)return {cards:[],more:false,hasSecrets:false};

@@ -186,6 +186,7 @@ export function technique(kit,school){
 export const signatureCost=(b,kit)=>b.remix===3979721&&b.kills>=2?1:kit.cost;
 export const remainingCooldown=(unit,b)=>Math.max(0,(unit.readyAt||0)-b.seq);
 export const legacyDrillCap=24;
+export const drillUpgradeUnits=13,drillUnitsPerClear=5;
 const drillCaps={Auto:2,Easy:3,Normal:5,Hard:10,Harder:15,Insane:20,
  'Easy Demon':25,'Medium Demon':32,'Hard Demon':40,'Insane Demon':45,'Extreme Demon':50,Impossible:100};
 const rankedDrillCaps=[[5,100],[20,80],[75,75],[150,70],[300,65],[600,60],[1000,55]];
@@ -209,6 +210,8 @@ export function trainingOf(record,capacity=legacyDrillCap){
   const level=Math.max(0,Math.floor(Number(record?.[kind])||0));
   // Carry the old percentage of Extreme mastery into the wider rank-based range.
   drills[kind]=oldExtreme?Math.ceil(Math.min(level,legacyDrillCap)*capacity/legacyDrillCap):Math.min(level,capacity);
+  const credit=record?.drillCredit?.[kind];
+  if(Number.isInteger(credit)&&credit>0&&credit<drillUpgradeUnits)(drills.drillCredit??={})[kind]=credit;
  }
  const xp=savedCardXP(record);
  if(xp)drills.xp=xp;

@@ -112,7 +112,7 @@ body dialog.drill-modal {border:4px solid #d5d7ff;border-radius:7px;background:#
 body .drill-modal .drill-rail {gap:9px;margin-bottom:5px}
 body .drill-modal .drill-rail>div>span {font:normal .85rem/1.35 var(--gd-print-font);color:var(--drill)}
 body .drill-modal .drill-foot {color:#fff5d9}
-body .drill-modal .drill-actions button {min-height:42px}
+body .drill-modal .drill-actions button:not(.game-play-button) {min-height:42px}
 #pvpRoom .pvp-lobby {
  position:relative;isolation:isolate;background:linear-gradient(100deg,#191541e6,#21266ee6 58%,#18456be6),url('/assets/arena/insane.webp') center 55% / cover;
  border:3px solid #a0d2ff;border-radius:8px;box-shadow:0 0 0 2px #161529,0 4px 0 #161529;
@@ -193,6 +193,40 @@ body .drill-modal .drill-actions button {min-height:42px}
  font-size:clamp(15px,1.35vw,18px);line-height:1.32;color:#fff3df;
 }
 .mini-game-browser .mini-reward-window{margin:12px 0 19px}
+.mini-game-browser .mini-mode-grid article{grid-template-columns:minmax(0,1fr)}
+.mini-game-browser .mini-mode-grid .remix-play{grid-column:1;grid-row:auto;justify-self:start;margin-top:4px}
+.arcade-rankings.gd-list-board{
+ margin-block:12px 16px;--gd-board-surface:#824727;
+ padding:calc(var(--gd-rail-height) + 7px) calc(var(--gd-rail-width) + 8px);
+}
+.arcade-rankings header{display:flex;align-items:center;gap:11px;margin-bottom:9px}
+.arcade-rankings header>img{width:clamp(33px,5vw,54px);height:auto}
+.arcade-rankings h3{margin:0;font:normal clamp(23px,3.3vw,36px)/1.13 var(--gd-print-font)}
+.arcade-rankings header p{margin:2px 0 0;color:#ffe5bc;font-size:1rem}
+.arcade-rankings-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+body .arcade-rankings-tabs>button{
+ --gd-plate:var(--gd-gray);display:flex;align-items:center;gap:.4em;min-height:44px;
+ font:normal clamp(14px,1.6vw,19px)/1.12 var(--gd-print-font);text-align:left;
+}
+body .arcade-rankings-tabs>button[aria-pressed=true]{--gd-plate:var(--gd-green)}
+.arcade-rankings-tabs img{width:1.35em;height:1.35em;object-fit:contain;flex:none}
+.arcade-rankings-results{min-height:40px}
+.arcade-rankings-results p{margin:0;color:#fff0d4}
+.arcade-rankings-results ol{list-style:none;display:grid;gap:4px;max-height:min(320px,45dvh);overflow:auto;padding:1px;margin:0}
+.arcade-rankings-results li{
+ display:grid;grid-template-columns:2.5em 27px minmax(0,1fr) auto;align-items:center;gap:clamp(4px,1vw,10px);
+ min-height:40px;padding:5px 8px;border:1px solid #ad7953;border-radius:5px;background:#492d22;color:#fff4dc;font-size:clamp(14px,1.5vw,19px);
+}
+.arcade-rankings-results li[data-mine]{border-color:#ffe187;background:#653d23}
+.arcade-rankings-results li strong{min-width:0;overflow-wrap:anywhere}
+.arcade-rankings-results small{color:#ffd78b;font:normal .73em var(--gd-print-font)}
+.arcade-rank-avatar{position:relative;width:27px;height:27px;display:grid;place-items:center;overflow:hidden;border-radius:5px;background:#23344c;color:white}
+.arcade-rank-avatar>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.arcade-rank-score{font-size:.9em;text-align:right;white-space:nowrap}
+#battleRoom .drill-choice .drill-start{
+ min-height:52px;padding:.46em .8em;gap:.5em;max-width:100%;font-size:clamp(15px,1.5vw,19px);text-align:left;
+}
+#battleRoom .drill-choice .drill-start .gd-ui-icon{width:1.45em;height:1.45em}
 .mini-game-browser .mini-course-label{margin-bottom:10px}
 .mini-game-browser .mini-course-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:8px}
 .mini-game-browser .mini-course-grid button{min-height:105px;border:2px solid #45291c;border-radius:5px}

@@ -28,8 +28,9 @@ import {tidalVideoId} from './tidal-video-rules.js';
 import {breakwaterMode} from './breakwater-course.js';
 import {playCardTurn} from './card-combat.js';
 
-import {skillsFor,drillTypes,trainingOf,trainingCapacity,trainingLabel} from './card-skills.js';
+import {skillsFor,drillTypes,drillUpgradeUnits,drillUnitsPerClear,trainingOf,trainingCapacity,trainingLabel} from './card-skills.js';
 import {openDrill} from './training-games.js';
+import {createArcadeRankings} from './arcade-rankings.js';
 import {equippedCube} from './cube-catalog.js';
 import {markGuide,newAreas,newBadge} from './guide-progress.js';
 import {drillGuideId,remixGuideId} from './minigame-guide.js';
@@ -55,6 +56,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let revealCampaignStage=false;
  let clearTicket=null,turnReward=null,arenaViewport;
  const campaignBackdrop=createCampaignBackdrop({sound,coverSource});
+ const arcadeRankings=createArcadeRankings(enc);
  const mutedBtn=()=>'<button type="button" data-bsound aria-label="Battle audio" title="'+(sound.enabled?'Mute battle audio':'Enable battle audio')+'" aria-pressed="'+sound.enabled+'" class="iconbtn">'+ico(sound.enabled?'volume':'muted')+'</button>';
  const until=id=>wallet?.injuries?.[id]||0;
  const healthy=id=>until(id)<=Date.now();
@@ -196,7 +198,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
  }
  function training(){
-  if(!owned.length)return '<section class="bt-panel training-empty gd-list-board"><img class="battle-mode-emblem" src="/assets/ui/training-zone.webp" alt=""><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a></section>';
+  if(!owned.length)return arcadeRankings.training()+'<section class="bt-panel training-empty gd-list-board"><img class="battle-mode-emblem" src="/assets/ui/training-zone.webp" alt=""><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a></section>';
   const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),kit=skillsFor(c.row),t=s.training,cap=s.drillCap;
   const controls='<button type="button" class="bt-primary training-pick-launch" data-training-pick aria-haspopup="dialog">'+ico('search')+gdText('Choose card')+'</button>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
@@ -207,24 +209,27 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const best=wallet.drillBest?.[c.id]?.[id]||0;
    const gain='+'+unit+(points?' · +'+stat(points)+(id==='endurance'?' HP':' ATK'):'');
    const tally=t[id]+' / '+cap+' upgrades';
+   const remaining=Math.ceil((drillUpgradeUnits-(t.drillCredit?.[id]||0))/drillUnitsPerClear);
    return '<article class="drill-choice" data-discipline="'+id+'" style="--drill:'+drill.color+'"><div class="drill-heading">'+
     '<span class="drill-seal"><img class="drill-symbol" src="'+drill.icon+'" alt=""></span><h3>'+gdText(drill.name)+'</h3></div>'+
     '<div class="drill-mastery"><small>'+gdText(tally)+(best?' · Best '+fmt(best):'')+'</small><progress value="'+t[id]+'" max="'+cap+'" aria-label="'+tally+'"></progress></div>'+
-    '<p>'+drill.goal+'</p><b>'+gdText(maxed?'Drill mastered':gain,'gold')+'</b><button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Train '+(id==='endurance'?'durability':drill.reward+'s'))+newBadge(drillGuideId(id))+'</button></article>';
+    '<p>'+drill.goal+'</p><b>'+gdText(maxed?'Drill mastered':gain,'gold')+'</b>'+
+    (maxed?'':'<small>'+remaining+' '+(remaining===1?'clear':'clears')+' to next upgrade</small>')+
+    '<button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+ico('gamePlay')+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Play '+drill.name)+newBadge(drillGuideId(id))+'</button></article>';
   }).join('');
   return '<section class="training-panel gd-list-board"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
    '<div class="trainee-copy"><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+gdText(c.row[6]+(s.stage&&s.stage!==c.row[6]?' · '+s.stage:''))+
    '</span><h2>'+gdText(c.row[1])+'</h2><p>'+gdText(kit.signatureName)+'</p><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+gdText(cap+' levels per drill')+'</b></div><small>'+gdText(trainingLabel(t))+'</small></div>'+controls+
-   '</div><div data-card-growth></div></section><div class="drill-library">'+drills+
-   '</div><p class="training-note">Each clear earns '+drillCardXpPerClear+' card XP. Every two clears earn one upgrade up to your card’s drill cap. Each copy keeps its own training.</p>';
+   '</div><div data-card-growth></div></section>'+arcadeRankings.training()+'<div class="drill-library">'+drills+
+   '</div><p class="training-note">Each clear earns '+drillCardXpPerClear+' card XP. It takes 13 clears to earn five upgrades. Clears carry over between attempts for each copy.</p>';
  }
  function drillsGame(kind){
   const card=byId(trainee);if(!card||trainingGame?.open)return;
   trainingGame=openDrill({kind,name:card.row[1],best:wallet.drillBest?.[card.id]?.[kind],sound,avatar:equippedCube(wallet),
    onStart:()=>startDrill(card.id,kind),onCheckpoint:checkpointDrill,
    onFinish:async(token,proof)=>{
-    const result=await finishDrill(token,proof);applyWallet(result.wallet);
+    const result=await finishDrill(token,proof);arcadeRankings.refresh();applyWallet(result.wallet);
     const finish=finishOf(preferredCopy(card));
     const old=statsFor(card.row,{...result.progress,[kind]:result.progress[kind]-result.gained},undefined,finish),next=statsFor(card.row,result.progress,undefined,finish);
     const growth=[result.growth.xp?'+'+fmt(result.growth.xp)+' card XP':'',
@@ -267,7 +272,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const bestTime=wallet.remixEndlessBest?.[r.id]||0,interval=endlessKeyInterval(r);
   const {keysRemaining,resetsAt}=endlessKeyStatus(wallet);
   const artwork=level=>enc(level.art||coverSource(level.levelId??level.id));
-  const playButton=(mode,label)=>'<button type="button" class="remix-play game-play-button" data-runner="'+mode+'" aria-label="Play '+label+'" title="Play '+label+'">'+ico('gamePlay')+'</button>';
+  const playButton=(mode,label)=>'<button type="button" class="remix-play game-play-button" data-runner="'+mode+'" aria-label="Play '+label+'">'+ico('gamePlay')+gdText('Play')+'</button>';
   const cards=remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(level.id===r.id)+'" style="--course-color:'+level.color+'">'+
    '<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+artwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join('');
   return '<section class="remix-browser mini-game-browser gd-list-board" style="--remix:'+r.color+'"><div class="remix-preview"><img class="scene-shot" data-id="'+(r.levelId??r.id)+'" src="'+artwork(r)+'" alt="">'+
@@ -276,7 +281,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<article><h3>'+gdText('Endless')+'</h3><p>'+ico('demonKey')+' 1 key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
    (r.id===tidalVideoId?'<article class="breakwater-option"><h3>'+gdText('Breakwater')+'</h3><p>Original practice course with ramps and moving saws</p>'+playButton(breakwaterMode,'Breakwater')+'</article>':'')+'</div>'+
    '<p class="mini-reward-window">'+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
-   '<h3 class="mini-course-label">'+gdText('Choose a course')+'</h3><div class="mini-course-grid" aria-label="Mini Games courses">'+cards+'</div>'+
+   arcadeRankings.endless(r.id,r.level)+'<h3 class="mini-course-label">'+gdText('Choose a course')+'</h3><div class="mini-course-grid" aria-label="Mini Games courses">'+cards+'</div>'+
    '<details class="mini-remix-arena"><summary>Remix Arena · '+win+' wins</summary><p>'+enc(r.rule)+' '+(saved===100?'Your normal clear gives +1 starting charge.':'Clear Normal for +1 starting charge.')+'</p>'+
    (ready?'<button type="button" class="outline" data-start>Enter remix arena</button>':'<a class="outline" href="#battle/arena">Set up your squad</a>')+' <button type="button" class="outline" data-preview-cue>Hear card sound</button></details></section>';
  }
@@ -451,6 +456,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   feedPicker?.closeWarning();
   root.innerHTML=heading+(live?content:'<div class="battle-content'+(screen&&lastScreen!==screen?' battle-enter':'')+'">'+content+'</div>')+
    '<div class="bt-feedback" role="status">'+enc(feedback)+'</div>';
+  if(gym||arcadePage)arcadeRankings.mount(root);
   lastScreen=screen;
   if(gym){
    mountFeeding();
@@ -559,7 +565,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(runner?.open)return;
    const stage=selection;
    const settle=command=>async(token,proof)=>{
-    const {wallet:next,result}=await command(token,proof);applyWallet(next);if(visible&&!playback)render();return result;
+    const {wallet:next,result}=await command(token,proof);
+    if(result?.survivedSeconds!==undefined)arcadeRankings.refresh();
+    applyWallet(next);if(visible&&!playback)render();return result;
    };
    const open=stage.id===tidalVideoId&&d.runner==='normal'?openTidalVideo:openRunner;
    runner=open(stage,{sound,avatar:equippedCube(wallet),mode:d.runner,onStart:mode=>startRemix(stage.id,mode),

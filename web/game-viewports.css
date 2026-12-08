@@ -23,10 +23,10 @@
 .drill-level img{width:19px;height:19px;object-fit:contain;flex:none}
 :is(.runner-frame,.drill-stage){position:relative;min-height:0;overflow:hidden;border-radius:10px;isolation:isolate}
 .runner-frame{border-color:color-mix(in srgb,var(--remix) 64%,#344769)}
-.drill-stage[data-drill]{background:linear-gradient(0deg,#0b121ff5 11%,#141a31ac 67%,#111627a8),var(--drill-sky) center 43%/cover}
-.drill-stage[data-drill="spike"]{--drill-sky:url('/assets/battle/army/molten-circuit.webp')}
-.drill-stage[data-drill="saw"]{--drill-sky:url('/assets/battle/army/purple-factory.webp')}
-.drill-stage[data-drill="endurance"]{--drill-sky:url('/assets/battle/army/amethyst-cave.webp')}
+.drill-stage[data-drill]{
+ background:var(--drill-wall,#3067b1) url('/training-art/bg-01.png') center / 100% 100% no-repeat;
+ background-blend-mode:soft-light;
+}
 :is(.runner-frame,.drill-stage) canvas{
  position:absolute;inset:0;display:block;width:100%;height:100%;border:0;aspect-ratio:auto;touch-action:none;
 }
@@ -208,3 +208,28 @@
 .arcade-retry-clock[hidden]{display:none}
 .arcade-retry-clock time{color:#a4ecff}
 .arcade-retry-clock .xp-track{width:100%;--xp-height:13px}
+
+body dialog.arcade-pause-menu[open]{
+ position:fixed;inset:0;margin:auto;display:block;text-align:center;
+ width:min(520px,calc(100% - 18px));max-width:none;max-height:calc(100dvh - 16px);
+ padding:30px 25px;color:#fff3d8;
+ background:linear-gradient(#9c572f,#6c3820);
+}
+.arcade-pause-menu::backdrop{background:#070b16bb}
+.arcade-pause-menu h2{margin:0 0 .55em;font-size:clamp(23px,6.4vw,36px);line-height:1.1}
+.arcade-pause-menu p{margin:0 0 1em;font-size:clamp(16px,3.4vw,19px);line-height:1.3}
+.arcade-pause-menu [hidden]{display:none}
+.arcade-pause-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+body .arcade-pause-actions>button{
+ min-height:48px;padding:7px 12px;display:inline-flex;align-items:center;justify-content:center;gap:.4em;
+ max-width:100%;font-size:clamp(16px,4.5vw,20px);line-height:1.1;
+}
+.arcade-pause-actions img{width:1.35em;height:1.35em;object-fit:contain}
+body .arcade-pause-actions [data-pause-continue]{--gd-plate:var(--gd-green)}
+body .arcade-pause-actions [data-pause-leave]{--gd-plate:var(--gd-blue)}
+body .arcade-pause-actions [data-pause-restart]{--gd-plate:var(--gd-orange);--gd-face-tint:#ffca9d}
+body .minigame-actions .arcade-pause-button{
+ border:1px solid #728aa9;border-radius:7px;background:#23334f;
+}
+body .minigame-actions .arcade-pause-button:disabled{opacity:.42}
+.arcade-pause-button>.gd-ui-icon{width:26px;height:26px;object-fit:contain}

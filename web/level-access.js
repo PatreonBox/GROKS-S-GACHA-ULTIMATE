@@ -31,6 +31,7 @@ const milestones=[
  }))
 ].sort((a,b)=>a.level-b.level);
 export const featureLevel=id=>Object.hasOwn(features,id)?features[id].level:0;
+export const hasKeptKingdom=wallet=>Boolean(wallet?.keptKingdom&&wallet.kingdom);
 export const nextUnlocks=(level,count=4)=>milestones.filter(item=>item.level>level).slice(0,count);
 export const unlockedBetween=(from,to)=>milestones.filter(item=>item.level>from&&item.level<=to);
 export const towerPlayerLevel=target=>target>=3?features.towerExpansion.level:features.kingdom.level;

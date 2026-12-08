@@ -38,7 +38,7 @@ import {createProgression} from './progression.js';
 import {createTrading} from './trading.js';
 import {packPlayerXp,packXpAllowance,packXpLimit,playerProgress} from './player-progression.js';
 import {battleNavigation} from './battle-navigation.js';
-import {featureLevel,features,packLevels} from './level-access.js';
+import {featureLevel,features,hasKeptKingdom,packLevels} from './level-access.js';
 import {dropAccess,nextRarityUnlockText} from './drop-access.js';
 import {lockAttributes,lockBadge,lockedPage,setLevelLock,unlockIcon} from './level-lock.js';
 import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkills,quoteMachine,quoteMineSkill} from './mine-economy.js';
@@ -151,7 +151,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  keyLink.insertAdjacentHTML('afterbegin',demonKeyIcon);
  const banners=createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError:e=>failure(e)});
  const history=createGachaHistory({enc});
- const locked=id=>playerLevel<featureLevel(id);
+ const locked=id=>!(id==='kingdom'&&hasKeptKingdom(wallet))&&playerLevel<featureLevel(id);
  const battleFeature=view=>view==='achievements'?'progression':view==='battle'?'arena':view;
  const routeIsLocked=view=>view!=='cubes'&&locked(battleFeature(view));
  const kingdomTab=byId('kingdomNew').closest('[data-tab]');
@@ -160,7 +160,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  function paintNavLocks(){
   for(const [feature,control] of navLocks){
    const required=featureLevel(feature),name=features[feature].name;
-   setLevelLock(control,required,playerLevel);
+   setLevelLock(control,required,locked(feature)?playerLevel:Math.max(required,playerLevel));
    control.setAttribute('aria-label',locked(feature)?'Locked until Level '+required:name);
    control.title=locked(feature)?'Requires Level '+required:'';
   }
@@ -173,12 +173,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  };
  const failure=e=>announce(e?.message||'Could not save this change. Please try again.');
  function applyWallet(w,{pans=[]}={}){
-  const first=!wallet,oldLuck=effectiveLuckLevel(wallet),previousLevel=playerLevel;
+  const first=!wallet,oldLuck=effectiveLuckLevel(wallet),previousLevel=playerLevel,keptKingdom=hasKeptKingdom(wallet);
   wallet=w;walletError='';refreshId++;
   if(typeof w.activePvpMatch==='boolean')pvpActive=w.activePvpMatch;
   if(Number.isFinite(w.kingdomClock))serverClockOffset=w.kingdomClock-Date.now();
   playerLevel=playerProgress(w.playerXp).level;
-  if(first||previousLevel!==playerLevel){
+  if(first||previousLevel!==playerLevel||keptKingdom!==hasKeptKingdom(wallet)){
    if(locked('bulk')&&quantity==='max')quantity=1;
    if(view==='shop'&&byId('buyPack')&&(previousLevel<featureLevel('bulk'))!==locked('bulk'))shop();
    paintNavLocks();

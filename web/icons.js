@@ -1,3 +1,5 @@
+import {gdText} from './gd-text.js';
+
 const paths={
  computer:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/>',
  badgeBugHunter:'<path d="m8 4 2 3m6-3-2 3M12 10v9M4 9l3 2m-4 3h4m-3 5 4-2m12-8-3 2m4 3h-4m3 5-4-2"/><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M7 11h10"/>',
@@ -103,6 +105,5 @@ export function setGameAction(button,label,icon){
  button.classList.toggle('game-play-button',play);
  button.setAttribute('aria-label',label);
  button.title=label;
- button.textContent=play?'':label;
- if(icon)button.insertAdjacentHTML('afterbegin',ico(icon)+(play?'':' '));
+ button.innerHTML=(icon?ico(icon):'')+gdText(label);
 }

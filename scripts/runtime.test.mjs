@@ -1506,9 +1506,20 @@ test('owner save adjustments are idempotent and private on player rankings',asyn
   assert.equal(pull.status,200);
   assert.equal((await pull.json()).opening.luckAtPurchase,luck);
   assert.equal((await command(adminId,'admin.reset',{confirmation:'reset'})).status,400);
+  sqlite.prepare("INSERT INTO game_arcade_scores VALUES(?,'training','saw',12,?)").run(owner,Date.now());
+  const kept=await command(adminId,'admin.reset',{confirmation:'RESET',resetKingdom:false});
+  assert.equal(kept.status,200);
+  assert.equal((await kept.json()).wallet.kingdom.towerLevel,3);
+  const {wallet:refreshed}=await (await call(adminId)).json();
+  assert.equal(refreshed.playerXp,0);
+  assert.equal(refreshed.demonKeys,0);
+  assert.equal(refreshed.keptKingdom,true);
+  assert.equal(sqlite.prepare('SELECT score FROM game_arcade_scores WHERE player_id=?').get(owner),undefined);
   const reset=await command(adminId,'admin.reset',{confirmation:'RESET'});
   assert.equal(reset.status,200);
-  assert.equal((await reset.json()).wallet.coins,150);
+  const {wallet:empty}=await reset.json();
+  assert.equal(empty.coins,150);
+  assert.equal(empty.kingdom,undefined);
   assert.deepEqual((await (await call(adminId,'/api/game?view=cards')).json()).cards,[]);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_scores WHERE player_id=?').get(owner).count,0);
   assert.equal((await (await call(memberId)).json()).wallet.coins,150);
@@ -2186,7 +2197,8 @@ test('Only the configured owner can set another player’s level and coins or ba
 });
 
 test('Owner reset clears only the chosen player and duplicate requests cannot wipe new progress',async t=>{
- const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),target=f.player('target',18,{wallet:{coins:9000,shareKingdom:false}}),
+ const f=tradeFixture(t),owner=f.player('owner',20,{admin:true}),target=f.player('target',18,{wallet:{coins:9000,shareKingdom:false,kingdom:{towerLevel:2,houses:[]},
+   drillBest:{1:{saw:35}},remixEndlessBest:{86407629:101},dailyRewards:{lastClaim:Date.now()}}}),
   other=f.player('other',16,{wallet:{coins:723}});
  const path='/api/admin/players',reset={id:target.id,action:'reset',confirmation:'RESET',requestId:crypto.randomUUID()};
  const opening={action:'pack.buy',args:{packId:'common',quantity:1},requestId:crypto.randomUUID()};
@@ -2199,15 +2211,31 @@ test('Owner reset clears only the chosen player and duplicate requests cannot wi
  const arena=f.sqlite.prepare('INSERT INTO game_pvp_players(player_id,elo,wins,placements,match_id) VALUES(?,?,5,3,?)');
  arena.run(target.id,700,match);arena.run(other.id,950,match);
  f.sqlite.prepare("INSERT INTO game_merge_history(player_id,merge_id,merged_at,receipt,group_count) VALUES(?,?,?,'{}',0)").run(target.id,'fixture',now);
+ const arcade=f.sqlite.prepare('INSERT INTO game_arcade_scores VALUES(?,?,?,?,?)');
+ arcade.run(target.id,'training','saw',35,now);arcade.run(target.id,'endless','86407629',101,now);
+ arcade.run(other.id,'training','saw',20,now);
+ const pathSaw='/api/game?view=arcade-rankings&mode=training&course=saw';
+ const rankScores=async()=>((await f.json(other,pathSaw))['arcade-rankings'].rows).map(row=>row.score);
+ assert.deepEqual(await rankScores(),[35,20]);
  f.sqlite.prepare("INSERT INTO game_scores(player_id,alias,tier,survivors,turns,score,posted_at) VALUES(?,'Fixture',1,3,4,10,?)").run(target.id,now);
  await f.json(target,path,reset,403);
  await f.json(owner,path,{...reset,confirmation:'reset'},400);
  await f.json(owner,path,{...reset,id:owner.id},400);
+ await f.json(owner,path,{...reset,resetKingdom:'false'},400);
+ reset.resetKingdom=false;
  for(const {player} of await Promise.all([f.json(owner,path,reset),f.json(owner,path,reset)])){
   assert.equal(player.level,0);assert.equal(player.coins,150);assert.equal(player.demonKeys,0);
  }
  const {wallet}=await f.json(target);
  assert.equal(wallet.playerXp,0);assert.equal(wallet.shareKingdom,false);
+ assert.equal(wallet.kingdom.towerLevel,2);
+ assert.equal(wallet.demonKeys,0);
+ assert.equal(wallet.dailyRewards,undefined);
+ assert.equal(wallet.drillBest,undefined);
+ assert.equal(wallet.remixEndlessBest,undefined);
+ assert.deepEqual(await rankScores(),[20]);
+ assert.equal(f.sqlite.prepare('SELECT score FROM game_arcade_scores WHERE player_id=?').get(target.id),undefined);
+ await f.json(owner,path,{...reset,resetKingdom:true},409);
  assert.equal(wallet.lastPull,undefined);
  assert.deepEqual((await f.json(target,'/api/game?view=cards')).cards,[]);
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS count FROM game_gacha_history WHERE player_id=?').get(target.id).count,0);

@@ -49,11 +49,11 @@ const remixTips={
 
 export function drillGuide(kind,drill){
  return {...drillGuides[kind],id:drillGuideId(kind),name:drill.name,icon:drill.icon,color:drill.color,
-  outcome:'Each clear earns 6 XP. Every two clears earn an upgrade up to your card’s cap.'};
+  outcome:'Each clear earns 6 card XP. Thirteen clears earn five upgrades up to your card’s cap.'};
 }
 export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const mode=modes[remix.mode];
- const tip=endless?['Watch the next section','Endless keeps generating new obstacles. Pause if you need a break or choose Finish and save to bank your progress.']:remixTips[remix.mark];
+ const tip=endless?['Watch the next section','Endless keeps generating new obstacles. Pause if you need a break or choose Save and leave to bank your progress.']:remixTips[remix.mark];
  return {id:remixGuideId(remix),name:remix.name,color:remix.color,icon:arcadeSprites[remix.mode]||cubeIcon,
   keys:['Space','↑','W'],touch:mode.touch,tips:[mode.basics,tip],
   outcome:endless?'Survive for XP and Demon Keys. All courses share a 10-key limit per six-hour window.':
@@ -68,7 +68,7 @@ export function installMinigameGuide(owner,guide,pause){
  const portals=guide.portals?'<div class="guide-portals">'+guide.portals.map(([color,rule],i)=>
   '<div><img src="'+drillSprites.portals[i]+'" alt=""><b>'+color+'</b><span>'+rule+'</span></div>').join('')+'</div>':'';
  help.innerHTML='<div class="help-header"><img class="help-game-icon" src="'+guide.icon+'" alt=""><div><p>'+gdText('How to Play')+'</p><h2>'+gdText(guide.name)+'</h2></div><button type="button" class="help-close" aria-label="Close tutorial">'+ico('x')+'</button></div>'+
-  '<div class="help-body"><dl class="guide-controls"><div><dt>Keyboard</dt><dd>'+guide.keys.map(key=>'<kbd>'+key+'</kbd>').join('')+'</dd></div><div><dt>Touch</dt><dd>'+guide.touch+'</dd></div></dl>'+
+  '<div class="help-body"><dl class="guide-controls"><div><dt>Keyboard</dt><dd>'+guide.keys.map(key=>'<kbd>'+key+'</kbd>').join('')+'</dd></div><div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Touch</dt><dd>'+guide.touch+'</dd></div></dl>'+
   '<div class="guide-tips">'+guide.tips.map(([title,text,image])=>'<section>'+(image?'<img src="'+image+'" alt="">':'')+'<h3>'+gdText(title)+'</h3><p>'+text+'</p></section>').join('')+'</div>'+portals+'</div>'+
   '<div class="help-footer"><p>'+guide.outcome+'</p><button type="button" class="guide-primary" autofocus>'+gdText('Got it')+'</button></div>';
  if(guide.icon===arcadeSprites.wave){

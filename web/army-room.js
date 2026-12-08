@@ -516,7 +516,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    '</small><div class="army-result-loot"></div>';
   payoutState='saving';setPhase('done');checkpoint();
   if(status==='retreated')sound.playGameReady('gdQuit',{level:.69});
-  else sound.play(status==='won'?'victory':status==='lost'?'loss':'guard',{level:.85});
+  else if(status==='won'){
+   const completed=battle;
+   sound.playGameReady('armyVictory',{level:.82,recordedOnly:true},()=>open&&battle===completed&&phase==='done');
+  }else sound.play(status==='lost'?'loss':'guard',{level:.85});
   credit(battle);
  }
  function play(cue,unit,level,duration=.10,fallback=null,rate=1){
@@ -886,7 +889,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    built=true;
   }
   el('mode-links').innerHTML=battleNavigation('army',playerProgress(getWallet()?.playerXp).level);
-  sound.preload();sound.preloadCombatSupport();world=createArmyWorld(el('field'),coverSource);
+  sound.preload();sound.preloadCombatSupport();sound.prepareGame('armyVictory');world=createArmyWorld(el('field'),coverSource);
   if(world){
    previous=0;renderAt=-1;frame=requestAnimationFrame(tick);
   }else message('The 3D renderer could not start in this browser.');

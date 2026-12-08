@@ -6,7 +6,7 @@ const caps=new Map(difficulties.map((difficulty,tier)=>[difficulty,[5,20,20,20,2
 caps.set(impossibleCategory,50);
 export const cardLevelCap=difficulty=>caps.get(difficulty)??50;
 export const xpAt=level=>25*(level-1)*level/2;
-export const drillCardXpPerClear=8;
+export const drillCardXpPerClear=6;
 const fuel=[10,15,25,40,65,100,155,240,360,550,825,1200];
 
 export const savedCardXP=progress=>Math.min(xpAt(cardLevelCap()),Math.max(0,Math.floor(Number(progress?.xp)||0)));

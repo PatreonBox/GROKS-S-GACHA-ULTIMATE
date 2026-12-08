@@ -64,7 +64,7 @@ const visibility=`
  ${unbannedSql('p')} AND p.leaderboard_excluded=0 AND p.owner<>? AND (?=0 OR p.owner LIKE 'discord:%')
  AND json_extract(p.wallet,'$.legacyTransfer.id') IS NULL`;
 
-function rankScope({adminOwner,discordOnly,testRankingOwners}){
+export function rankScope({adminOwner,discordOnly,testRankingOwners}){
  return testRankingOwners?{where:`${unbannedSql('p')} AND p.owner IN (SELECT value FROM json_each(?))`,args:[JSON.stringify(testRankingOwners)]}:
   {where:visibility,args:[adminOwner,discordOnly]};
 }

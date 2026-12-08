@@ -18,7 +18,7 @@ import {discoveryDifficulties} from '../dist/discovery-index.mjs';
 import {collectibleTotal} from '../web/data/discovery-index.js';
 import {updateAchievements as awardStages} from '../web/progression-rules.js';
 import {newWallet} from '../web/game-rules.js';
-import {arenaPlayerXp,battleDamageTotals,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
+import {arenaPlayerXp,battleDamageTotals,grantTraining,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
 import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
 import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
@@ -2152,8 +2152,11 @@ test('minigame rewards are derived by replaying legal controls',async()=>{
  f.store(player.id,w=>{w.playerXp=playerXpAt(4)});
  const row=(await pool('Easy'))[0];
  f.addCards(player.id,[row]);
+ const board='/api/game?view=arcade-rankings&mode=training&course=saw';
+ const ranks=async()=>(await f.call(board,player).then(res=>res.json()))['arcade-rankings'].rows;
  const drill=await f.command(player,'drill.begin',{id:row[0],kind:'saw'}).then(res=>res.json()).then(data=>data.result);
  assert.equal((await f.command(player,'drill.finish',{token:drill.token,proof:99})).status,400);
+ assert.deepEqual(await ranks(),[]);
  const run=makeDrill('saw',seededRandom(drill.seed)),aim=activeDrillGate(run).x;
  drillInput(run,'aim',aim);
  const ticks=300;
@@ -2166,8 +2169,9 @@ test('minigame rewards are derived by replaying legal controls',async()=>{
  assert.equal(saved.status,200);
  const training=await saved.json();
  assert.equal(training.wallet.drillBest[row[0]].saw,run.score);
- assert.equal(training.result.growth.xp,run.score*8);
- assert.equal(training.result.playerXpEarned,Math.min(36,run.score*2)+8);
+ assert.equal(training.result.growth.xp,run.score*6);
+ assert.deepEqual((await ranks()).map(({rank,score,mine})=>({rank,score,mine})),[{rank:1,score:run.score,mine:true}]);
+ assert.equal(training.result.playerXpEarned,Math.min(36,Math.floor(run.score*20/13))+8);
  assert.equal(nonAchievementXp(training.wallet),playerXpAt(4)+training.result.playerXpEarned);
  assert.equal((await f.command(player,'drill.finish',{token:drill.token,proof:{ticks,trace:[]}})).status,400);
  const remix=findRemix(6508283),course=makeCourse(remix,{legacy:true}),runner=newAttempt(course);
@@ -2180,6 +2184,21 @@ test('minigame rewards are derived by replaying legal controls',async()=>{
  const {result}=await record.json();
  assert(result.percent<100);
  assert.equal(result.demonKeys,0);
+});
+
+test('Training carries partial upgrade credit between attempts',()=>{
+ const wallet={},id=1,kind='saw';
+ const score=clears=>{
+  wallet.drills={fixture:{id,kind,capacity:10,rewardVersion:2}};
+  return grantTraining(wallet,'fixture',clears,0,'Easy');
+ };
+ assert.equal(score(1).gained,0);
+ assert.equal(score(2).gained,1);
+ assert.equal(score(4).gained,1);
+ assert.equal(score(6).gained,3);
+ assert.equal(wallet.training[id].saw,5);
+ assert.equal(wallet.training[id].xp,78);
+ assert.equal(wallet.training[id].drillCredit?.saw,undefined);
 });
 
 test('Portal training keeps accelerating through gravity flips and banks legacy replays',async()=>{
@@ -2356,7 +2375,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
   assert.equal(result.terminal,false);
   assert.equal(result.keysRemaining,0);
   assert.equal(result.resetsAt,reset);
-  assert.equal(result.playerXpEarned,8);
+  assert.equal(result.playerXpEarned,6);
   assert.equal(wallet.demonKeys,before.demonKeys+1);
  }
  const repeated=await f.command(player,'remix.checkpoint',first).then(response=>response.json());
@@ -2371,10 +2390,14 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  assert.equal(receipt.terminal,true);
  assert.equal(receipt.newBest,true);
  assert.equal(receipt.demonKeys,0);
- assert.equal(receipt.playerXpEarned,9);
+ assert.equal(receipt.playerXpEarned,7);
  assert.equal(wallet.remixEndlessBest[remix.id],20);
  assert.equal(wallet.remixBest?.[remix.id],undefined);
  assert.equal((await f.command(player,'remix.finish',second)).status,400);
+ const board='/api/game?view=arcade-rankings&course='+remix.id;
+ const standings=await f.call(board+'&mode=endless',player).then(res=>res.json());
+ assert.deepEqual(standings['arcade-rankings'].rows.map(row=>row.score),[20]);
+ assert.equal((await f.call(board+'&mode=normal',player)).status,400);
  const another=await open(86084399);
  assert.equal(another.keysRemaining,0);
  assert.equal((await f.command(player,'remix.finale',{token:another.token})).status,400);

@@ -11,7 +11,7 @@ import {initDemonKeys,keyLimit,rewardDemonKeys} from '../web/demon-keys.js';
 import {maxBanMinutes} from '../web/admin-rules.js';
 import {activeBan} from './ban-status.mjs';
 import {setLuckOverride} from './admin-luck.mjs';
-import {resetWallet,clearPlayerProgress} from './save-reset.mjs';
+import {resetWallet,clearPlayerProgress,resetKingdomOption} from './save-reset.mjs';
 import {rankingVersion} from './player-rankings.mjs';
 
 function managePlayer(record){
@@ -30,6 +30,7 @@ async function moderate(db,actor,body){
  if(!['level','coins','demonKeys','luck','ban','unban','reset'].includes(action))reject('Choose a valid player action.');
  const reset=action==='reset';
  if(reset&&body.confirmation!=='RESET')reject('Type RESET to confirm this player’s save reset.');
+ const resetKingdom=reset&&resetKingdomOption(body.resetKingdom);
  if(action==='ban'&&durationMinutes!==null&&(!Number.isSafeInteger(durationMinutes)||durationMinutes<1||durationMinutes>maxBanMinutes))
   reject('Enter a ban duration between 1 minute and 365 days.');
  if(action==='coins'&&!validCoinAmount(amount))reject('Enter a coin amount with at most one decimal place.');
@@ -43,19 +44,17 @@ async function moderate(db,actor,body){
   if(previous){
    const saved=JSON.parse(previous.result);
    if(previous.player_id!==id||previous.action!==action||['demonKeys','luck'].includes(action)&&saved.amount!==amount||
-    action==='ban'&&(saved.durationMinutes??null)!==durationMinutes)
+    action==='ban'&&(saved.durationMinutes??null)!==durationMinutes||reset&&(saved.resetKingdom??true)!==resetKingdom)
     reject('This request has already been used.',409);
    return managePlayer(await findPlayer(db,id));
   }
   const now=Date.now(),writeId=crypto.randomUUID(),previousWallet=normalizeWallet(JSON.parse(record.wallet));
-  const wallet=reset?resetWallet(previousWallet):previousWallet;
+  const wallet=reset?resetWallet(previousWallet,resetKingdom,now):previousWallet;
   if(reset){
    wallet.cardsRevision=record.revision+1;
-   for(const field of ['profileHidden','shareKingdom','shareBestCard','shareBadges','marketExcluded']){
-    if(Object.hasOwn(previousWallet,field))wallet[field]=previousWallet[field];
-   }
   }
   const result={previous:action==='coins'?wallet.coins:action==='level'||reset?playerProgress(previousWallet.playerXp).level:record.banned_at};
+  if(reset)result.resetKingdom=resetKingdom;
   let banned=record.banned_at,until=record.banned_until;
   if(action==='level'){
    await seedAchievements(db,id,wallet,now);

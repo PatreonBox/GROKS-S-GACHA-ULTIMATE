@@ -1,4 +1,5 @@
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
+import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
 import {gdText,setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
 import {createDrillViewport} from './drill-world-view.js';
@@ -10,6 +11,7 @@ import {activeDrillGate,activeDrillPace,drillPace,drillStep,makeDrill,stepDrill}
 import {seededRandom,drillInput} from './game-replay.js';
 
 const laneNames=['Left','Center','Right'];
+const hammerSamples=['forgeHammer1','forgeHammer2','forgeHammer3'];
 import {compactStat as compact} from './display-numbers.js';
 const leftKeys=new Set(['ArrowLeft','KeyA']),rightKeys=new Set(['ArrowRight','KeyD']);
 const instructions={
@@ -22,7 +24,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
  const labels=forge?['Hold to charge']:saw?['Left','Right']:laneNames;
- dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
+ dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+arcadePauseButton+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
   '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score></b><span data-speed></span><span data-best></span></div>'+
   '<div class="drill-banner" data-banner hidden></div>'+
   (!forge&&!saw?'<div class="drill-gravity" data-gravity hidden>'+gdText('Reverse gravity')+'</div>':'')+
@@ -38,13 +40,15 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const pad=dialog.querySelector('.drill-touch'),banner=dialog.querySelector('[data-banner]'),score=dialog.querySelector('[data-score]'),speed=dialog.querySelector('[data-speed]'),record=dialog.querySelector('[data-best]');
  const meter=dialog.querySelector('.forge-charge'),meterLabel=dialog.querySelector('[data-forge-state]');
  const gravity=dialog.querySelector('[data-gravity]');
- const view=createDrillViewport(field.querySelector('canvas'),field,avatar);
+ const view=createDrillViewport(field.querySelector('canvas'),field,avatar,playForgeImpact);
  const canvas=view?.canvas;
  const resultPanel=mountArcadeResult(field),exitLevel=arcadeExitSound(dialog,sound);
  let run=makeDrill(kind),phase='ready',frame=0,last=0,carry=0,token=null,closeOnSaved=false,bankReason='',flashAt=-Infinity;
  const keys=new Set(),pointerDirs=new Map();
  let pointer=null,ticks=0,trace=[],recordedAxis=0,verified=0,checkpoint=null,pendingProof=null,retryAt=0;
  const guide=installMinigameGuide(dialog,drillGuide(kind,drill),pause);
+ const gamePause=mountArcadePause(dialog,{pause,resume:play,retry:()=>bank('restart'),
+  leave:exit,exit,pauseRetry:resultPanel.pauseRetry,leaveLabel:'Bank and exit'});
  function render(force=false){
   view?.draw(run,force);
   const pace=activeDrillPace(run),gate=activeDrillGate(run);
@@ -78,9 +82,21 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   sound.playGameReady(cue,{...options,recordedOnly:true},
    ()=>phase==='running'&&run===attempt&&performance.now()-at<140);
  }
+ function playForgeImpact(quality){
+  const attempt=run,hit=run.lastGate;
+  if(!hit)return;
+  const cue=hammerSamples[(hit.index-1)%hammerSamples.length];
+  sound.playGameReady(cue,{level:quality==='perfect'?.86:.74,recordedOnly:true},
+   ()=>dialog.open&&run===attempt&&phase==='running');
+ }
  function control(kind,value=null){
-  const previousLane=run.lane;
+  const previousLane=run.lane,wasHeld=run.held;
   drillInput(run,kind,value);
+  if(forge&&kind==='press'&&!wasHeld&&run.held){
+   const attempt=run,at=performance.now();
+   sound.playGameReady('forgeCharge',{level:.68,recordedOnly:true},
+    ()=>phase==='running'&&run===attempt&&run.held&&performance.now()-at<180);
+  }
   if(run.lane!==previousLane){
    const left=run.lane<previousLane;
    playPortalCue(left?'portalBloop1':'portalBloop2',{level:.68,pan:left?-.24:.24});
@@ -95,13 +111,12 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  function pause(){
   if(phase!=='running')return;
-  phase='paused';pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
-  label.textContent='Paused · '+instructions[kind];
-  button('Resume',play,'gamePlay').focus({preventScroll:true});button('Bank and exit',()=>bank('stopped',true));render();
+  phase='paused';gamePause.running(false);pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
+  label.textContent='Paused';render();gamePause.show();
  }
  function play(){
-  phase='running';pad.hidden=false;last=0;carry=0;actions.replaceChildren();
-  button('Pause',pause);label.textContent=instructions[kind];canvas.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+  phase='running';gamePause.running(true);pad.hidden=false;last=0;carry=0;actions.replaceChildren();
+  label.textContent=instructions[kind];canvas.focus({preventScroll:true});frame=requestAnimationFrame(loop);
  }
  function saveCheckpoint(){
   if(checkpoint)return checkpoint;
@@ -121,7 +136,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  async function bank(reason,exit=false){
   if(phase==='saving')return;
   const endedAt=performance.now();
-  bankReason=reason;closeOnSaved=exit;phase='saving';pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
+  bankReason=reason;closeOnSaved=exit;phase='saving';gamePause.running(false);pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
   label.textContent='Saving run…';render();
   try{
    if(checkpoint||pendingProof)await saveCheckpoint();
@@ -131,8 +146,9 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    if(closeOnSaved){dialog.close();return}
    phase='done';
    if(run.score>best){best=run.score;resultPanel.best(compact(best)+' cleared')}
+   if(reason==='restart'){void start();return;}
    label.textContent=compact(run.score)+' cleared · '+compact(run.perfect)+' perfect · '+outcome;
-   button('Run again',start,'retry');button('Back to Upgrades',exitLevel);resultPanel.controls(actions);render();
+   button('Run again',()=>gamePause.confirm(start),'retry');button('Back to Upgrades',exitLevel);resultPanel.controls(actions);render();
    if(reason==='crash')resultPanel.retryOnCrash(start,endedAt);
   }catch(e){
    if(dialog.open){
@@ -171,6 +187,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   if(!canvas||!['ready','done'].includes(phase))return;
   resultPanel.reset();phase='starting';actions.replaceChildren();label.textContent='';resultPanel.loading('Preparing attempt');
   sound.playGameStart({level:.62});sound.prepareGame('gdDeath');
+  if(forge)for(const clip of ['forgeCharge',...hammerSamples])sound.prepareGame(clip);
   if(portal){
    for(const clip of ['campaignAttacks','portalBloop1','portalBloop2'])sound.prepareGame(clip);
   }
@@ -234,7 +251,6 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const hidden=()=>{if(document.hidden)pause()};
  const resize=new ResizeObserver(()=>{if(phase!=='running')render(true)});
  dialog.addEventListener('keydown',keydown);
- dialog.addEventListener('cancel',e=>{e.preventDefault();exit()});
  window.addEventListener('keyup',keyup);window.addEventListener('blur',pause);document.addEventListener('visibilitychange',hidden);
  dialog.querySelector('[data-exit]').onclick=exit;
  dialog.addEventListener('close',()=>{
