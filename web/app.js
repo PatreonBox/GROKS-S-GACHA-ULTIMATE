@@ -18,7 +18,7 @@ import {ico,ratingLabel,ratingIcon} from './icons.js';
 import {createPackRoom} from './pack-room.js';
 import {createPackSound} from './pack-sound.js';
 import {setupBackgroundMusic} from './background-music.js';
-import {createRewardFlight} from './reward-flight.js';
+import {coinSaleReceipt,createRewardFlight} from './reward-flight.js';
 import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
 import {gameSession,gameCommand,setupGameAdmin} from './game-client.js';
@@ -118,7 +118,14 @@ document.querySelectorAll('[data-gd-title], .headwrap nav .nav-label, .headwrap 
 setupAchievementBanners(sound,rewardFlights);
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=ico(i.dataset.icon));
 function storeRows(rows){for(const r of rows)if(!r[15])rowMap.set(r[0],r)}
-function announce(s){const t=document.querySelector('.toast');t.textContent=s;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),1600)}
+function announce(message,{coins}={}){
+ const toast=document.querySelector('.toast'),sale=Number.isFinite(coins);
+ toast.classList.toggle('is-coin-sale',sale);
+ if(sale)toast.innerHTML=coinSaleReceipt(coins);
+ else toast.textContent=message;
+ toast.classList.add('on');
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('on'),sale?2600:1600);
+}
 function shotSources(id,large,videoId){
  const local=localImages.has(id)?'/assets/shots/'+id+'.webp':'';
  const sources=levelImageSources(id,large?'high':'small',local);

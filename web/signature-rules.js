@@ -1,4 +1,5 @@
 import {mainListMoves,extraLevelMoves,bonusMoves,classicCampaignMoves,previousBossMoves} from './main-list-moves.js';
+import {arenaDemonRiders} from './top-demon-attacks.js';
 
 const enemyLabels={
  target:'the target',allOthers:'all other enemies',allEnemies:'every enemy',neighbors:'enemies beside the target',
@@ -50,6 +51,8 @@ export function signatureProfile([rank,id,name,art,pose,power,effects,opts={}]) 
  return {rank,id,name,art,pose,power,effects,detail,...opts};
 }
 export const levelSignatures=new Map([...mainListMoves,...extraLevelMoves].map(row=>[row[1],signatureProfile(row)]));
+export const arenaLevelSignatures=new Map(mainListMoves.filter(([,id])=>arenaDemonRiders.has(id))
+ .map(([rank,id,name,art,pose,power,,options])=>[id,signatureProfile([rank,id,name,art,pose,power,arenaDemonRiders.get(id),options])]));
 export const previousLevelSignatures=new Map(levelSignatures);
 for(const [,id] of classicCampaignMoves)previousLevelSignatures.delete(id);
 for(const row of previousBossMoves)previousLevelSignatures.set(row[1],signatureProfile(row));

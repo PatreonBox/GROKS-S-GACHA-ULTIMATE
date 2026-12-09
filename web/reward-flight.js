@@ -1,5 +1,6 @@
 import {compactStat,exactAmount} from './display-numbers.js';
 import {roundCoins} from './coin-economy.js';
+import {gdText} from './gd-text.js';
 
 // Receipts are already saved. Only the displayed balance waits for the sprites to arrive.
 const currencies={
@@ -12,6 +13,10 @@ const currencies={
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const ease=t=>t*t*(3-2*t);
 export const headerAmount=compactStat;
+export function coinSaleReceipt(amount){
+ return '<span class="coin-sale-receipt">'+gdText('Copy sold')+
+  '<img src="/assets/packs/coin.png" alt="">'+gdText('+'+exactAmount(amount)+' coins','gold')+'</span>';
+}
 const spriteLimit=15;
 const coinCadence=125;
 const layoutCadence=120;

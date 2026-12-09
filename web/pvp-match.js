@@ -11,6 +11,7 @@ import {previewDuelGuard,previewDuelStrike} from './pvp-rules.js';
 import {stat} from './card-economy.js';
 import {frameTint,playableCard} from './card-frame.js';
 import {features} from './level-access.js';
+import {topDemonAttacks} from './top-demon-attacks.js';
 
 const signed=n=>(n>0?'+':'')+compactStat(n);
 const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
@@ -159,9 +160,11 @@ function combatReplay(before,after,move){
  const candidate=move.art||actor.basicArt||schoolArt[move.school];
  const art=Object.hasOwn(moveArts,candidate)?candidate:'prism';
  const name=move.name||(move.guard?'Guard':move.signature?actor.special:actor.basic);
+ const scene=!move.guard&&topDemonAttacks.get(actor.id);
  const attack={kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,
   side:team(defender),index:move.to,from:move.guard?undefined:move.from,amount:move.amount,signature:move.signature,
-  absorbed:move.absorbed,rawDamage:move.rawDamage};
+  absorbed:move.absorbed,rawDamage:move.rawDamage,castKey:move.turn,
+  ...(scene?{arenaScene:actor.id,signatureRank:scene.rank}:{})};
  const events=[attack],knockouts=[];
  for(const [side,squad] of after.sides.entries())for(const [index,card] of squad.cards.entries()){
   const old=before.sides[side].cards[index],isTarget=side===defender&&index===move.to;

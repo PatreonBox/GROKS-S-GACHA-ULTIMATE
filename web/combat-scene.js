@@ -59,7 +59,7 @@ export function attackTiming(event,reduced){
   (event.signature?[event.native?1540:event.tier>=10?1390:event.tier>=6?1060:825,.63,accents[shape]||'battleWind']:
    [shape==='projectile'?530:465,.58]);
  const tempo=event.style===1?.78:event.style===2?1.19:1;
- return {duration:Math.round(duration*tempo),at,windup,impact};
+ return {duration:Math.round((event.signature&&event.arenaScene?Math.max(1620,duration):duration)*tempo),at,windup,impact};
 }
 
 export function combatWindup(event,impactMs){

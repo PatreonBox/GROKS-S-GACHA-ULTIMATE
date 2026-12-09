@@ -636,7 +636,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   sound.play('inspect');
   if(owned){
    openCardInspector({record:owned,wallet:()=>wallet,cover:localCover,sound,
-    command:async(action,args)=>{
+    command:async(action,args,origin)=>{
      let data;
      try{data=await gameCommand(action,args);}
      catch(error){
@@ -646,10 +646,13 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
       }
       throw error;
      }
+     const sold=action==='card.sellRipped',paid=sold?data.result.paid:0;
+     const ticket=paid>0?rewards.reserve('coins',paid):null;
      applyWallet(data.wallet);
+     if(ticket)rewards.launch(ticket,origin,{small:true});
      cards=cards.map(c=>c.id===args.id?data.result.card:c).filter(c=>c.copies>0);
      if(view==='collection')binder(args.id);
-     if(action==='card.sellRipped')announce('Ripped copy sold for '+formatCoins(data.result.paid)+' coins.');
+     if(sold&&!data.result.card.copies)announce('Copy sold',{coins:paid});
      return data;
     },
     onDetails:(c,key)=>openLevel(c.row,{serials:c.serials,serial:editionOf(key),owned:{playerLevel,training:copyProgress(c,wallet,key),finish:finishOf(key)}})

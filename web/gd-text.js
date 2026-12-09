@@ -14,7 +14,7 @@ const palettes = {
 
 const entities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
 const escapeText = value => value.replace(/[&<>"']/g, character => entities[character]);
-const printedPunctuation = new Set('.:·…-–—−_?@=/~+');
+const printedPunctuation = new Set('.,:·…-–—−_?@=/~+');
 
 /** Uses the supplied bitmap lettering and keeps the heading's original text available to assistive technology. */
 export function gdText(value, color = 'white') {

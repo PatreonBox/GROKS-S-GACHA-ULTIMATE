@@ -8,6 +8,7 @@ import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {startCardTurntable} from './card-turntable.js';
 import {paperModel} from './paper-model.js';
+import {coinSaleReceipt,rewardOrigin} from './reward-flight.js';
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const angleOf=(dx,dy)=>Math.round(Math.atan2(dy,dx)*180/Math.PI);
@@ -112,11 +113,11 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
    q.querySelector('[data-no]').onclick=()=>q.close();q.querySelector('[data-yes]').onclick=()=>q.close('yes');q.showModal();q.querySelector('[data-no]').focus();
   });
  }
- async function save(action,extra={}){
+ async function save(action,extra={},origin){
   if(pending)return false;
   pending=true;dialog.setAttribute('aria-busy','true');dialog.querySelector('.inspect-layout').inert=true;
   try{
-   const response=await command(action,{id:card.id,copy:key,revision:w.cardsRevision||0,...extra});
+   const response=await command(action,{id:card.id,copy:key,revision:w.cardsRevision||0,...extra},origin);
    w=response.wallet;card=response.result.card;
    if(!hasCopy(card,key)){key=leadCopy(card);page=0;mode='turn';preview=null;}
    if(!card.copies){dialog.close();return response;}
@@ -279,8 +280,8 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   if(b.hasAttribute('data-sell')&&copyCondition(card,key)===3){
    const price=formatCoins(rippedSaleCoins(card,key))+' coins';
    if(!await confirmAction('Sell ripped copy?','Remove '+copyLabel(key)+' from your collection for '+price+'?', 'Sell copy'))return;
-   const sold=await save('card.sellRipped',{confirmed:true});
-   if(sold)status('Sold for '+formatCoins(sold.result.paid)+' coins.');
+   const sold=await save('card.sellRipped',{confirmed:true},rewardOrigin(b));
+   if(sold&&dialog.open)$('.inspect-status').innerHTML=coinSaleReceipt(sold.result.paid);
   }
  });
  dialog.addEventListener('cancel',e=>{if(pending)e.preventDefault();});

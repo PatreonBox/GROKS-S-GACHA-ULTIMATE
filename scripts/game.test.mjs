@@ -21,7 +21,10 @@ import {newWallet} from '../web/game-rules.js';
 import {arenaPlayerXp,battleDamageTotals,grantTraining,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
 import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
-import {skillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
+import {skillsFor,arenaSkillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
+import {topDemonAttacks} from '../web/top-demon-attacks.js';
+import {arenaSprite,signatureSprite} from '../web/arena-sprites.js';
+import {paintDemonCast} from '../web/demon-cast.js';
 import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
 import {drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,stepDrill} from '../web/drill-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
@@ -2868,7 +2871,7 @@ test('named signature moves cast in both engines and draw finite 3D geometry',as
   for(const foe of battle.enemies)foe.hp=foe.maxHp=Math.max(5_000_000,battle.allies[0].attack*40);
   battle.enemies[0].shield=1_000_000;
   playTurn({battle,coins:0},battle.id,battle.seq,'pulse',0,0,random);
-  assert.ok(battle.events.some(e=>e.kind==='pulse'&&e.visual===visual&&e.name===name),name);
+  assert.ok(battle.events.some(e=>e.kind==='pulse'&&e.arenaScene===id&&e.name===topDemonAttacks.get(id).signature),name);
   if(visual==='bloodWard'){
    assert.ok(battle.events.some(e=>e.name==='Damage nullified'&&e.side==='allies'));
    assert.ok(battle.events.some(e=>e.kind==='retaliate'&&e.side==='allies'&&e.amount===0&&e.evasion==='Damage nullified'));
@@ -2892,6 +2895,41 @@ test('named signature moves cast in both engines and draw finite 3D geometry',as
  const run={players,rivals:rivals.map(row=>({row})),map:'harbor',chapter:0,tier:10,seed:485};
  assert.deepEqual(beginArmyRun(run).teams[0].map(u=>u.kit.signatureName),previousBossMoves.map(row=>row[2]));
  assert.deepEqual(beginArmyRun({...run,signatureVersion:armySignatureVersion}).teams[0].map(u=>u.kit.signatureName),profiles.map(row=>row[1]));
+});
+
+test('every bundled Main List top 75 card casts its own three-phase GD signature in Arena',async()=>{
+ const ranked=(await pool('Extreme Demon')).filter(row=>row[10]>0&&row[10]<=75).sort((a,b)=>a[10]-b[10]);
+ assert.deepEqual([...topDemonAttacks.keys()],ranked.map(row=>row[0]));
+ const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
+ for(const key of ['basic','signature','quip'])assert.equal(new Set([...topDemonAttacks.values()].map(scene=>scene[key])).size,75);
+ const frames=new Set();
+ for(const [id,scene] of topDemonAttacks){
+  const row=ranked[scene.rank-1],kit=arenaSkillsFor(row);
+  assert.equal(kit.signatureScene,id);
+  assert.equal(kit.native.rank,row[10]);
+  assert.ok(kit.detail&&!kit.detail.includes('undefined'),row[1]);
+  assert.equal(arenaSkillsFor(row,personalSignatureChoices[0]).signatureScene,undefined);
+  const battle=makeBattle([row,...rivals.slice(1)],rivals,10,random);
+  battle.charge=3;
+  for(const foe of battle.enemies)foe.hp=foe.maxHp=battle.allies[0].attack*40;
+  playTurn({battle,coins:0},battle.id,battle.seq,'pulse',0,0,random);
+  const first=battle.events.find(event=>event.kind==='pulse');
+  assert.equal(first?.arenaScene,id,row[1]);
+  assert.equal(first.name,kit.native.copy?arenaSkillsFor(rivals[0]).signatureName:scene.signature);
+  const draws=[];
+  const stamp=(tile,...args)=>{
+   assert.ok(tile==='prism'||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
+   assert.ok(args.every(Number.isFinite),row[1]);
+   draws.push([tile,...args].map(v=>typeof v==='number'?Math.round(v):v).join(','));
+  };
+  const trace={a:{x:150,y:240},b:{x:250,y:120},angle:Math.atan2(-120,100),size:90,at:.65,scene,large:true,targets:[]};
+  for(const t of [.18,.42,.62,.77,.93]){
+   const before=draws.length;paintDemonCast(stamp,trace,t);
+   assert.ok(draws.length>before,row[1]+' at '+t);
+  }
+  frames.add(draws.join('|'));
+ }
+ assert.equal(frames.size,75);
 });
 
 test('each Extreme Demon can equip two card-specific signatures without changing existing moves',async()=>{

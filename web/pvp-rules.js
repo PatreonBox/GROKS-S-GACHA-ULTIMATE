@@ -1,5 +1,5 @@
 import {statsFor} from './battle-engine.js';
-import {skillsFor} from './card-skills.js';
+import {arenaSkillsFor} from './card-skills.js';
 import {ratingChange} from './pvp-ranks.js';
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -7,7 +7,7 @@ export const turnMs=180000;
 const nativeStatsVersion=1;
 export const duelStatsVersion=2;
 export function arenaCard(row,training,loan=false,finish){
- const stats=statsFor(row,training,undefined,finish),kit=skillsFor(row);
+ const stats=statsFor(row,training,undefined,finish),kit=arenaSkillsFor(row);
  const {maxHp,attack,level,stage}=stats;
  return {id:row[0],name:row[1],creator:row[2],difficulty:row[6],stars:row[7],platformer:row[8]==='Platformer',
   rank:row[10]||0,level,stage,statsVersion:duelStatsVersion,hp:maxHp,maxHp,attack,shield:0,loan,

@@ -1,0 +1,139 @@
+const tau=Math.PI*2;
+const bound=t=>Math.max(0,Math.min(1,t));
+const smooth=t=>{const n=bound(t);return n*n*(3-2*n)};
+const triangle=t=>1-4*Math.abs(t%1-.5);
+const steered=new Set(['dart','ship','scythe','tide','rail','speed','comet','fire','meteor','warmStreak','zap']);
+const rolling=new Set(['cube','gear','saw','circleSeal','prism','planet']);
+const twins=[-1,1],solo=[1];
+
+function windup(stamp,trace,q){
+ const {a,b,scene,size,angle,at}=trace,[shape,tile,count]=scene.windup;
+ const charge=bound(q/(at*.48)),end=bound((q-at*.28)/(at*.29));
+ const fade=smooth(charge)*(1-smooth(end));
+ if(fade<=0)return;
+ for(let i=0;i<count;i++){
+  const fraction=count===1?.5:i/(count-1),lane=fraction-.5;
+  const appear=smooth(charge*1.7-fraction*.62),r=size*(.9-.42*charge);
+  const theta=fraction*tau*(count-1)/count+charge*1.05;
+  let x,y,angleAt=0;
+  switch(shape){
+   case 'row':
+    x=a.x+lane*size*2.05;y=a.y-size*(.62+.13*appear);break;
+   case 'frame':
+    x=a.x+(i%2?1:-1)*r;y=a.y+(i<2?-1:1)*r;angleAt=i*Math.PI/2;break;
+   case 'aim':
+    x=b.x+Math.cos(theta)*r*.80;y=b.y+Math.sin(theta)*r*.74;break;
+   case 'twins': {
+    const card=i%2?a:b,side=i<2?-1:1;
+    x=card.x+Math.sin(angle)*r*side;y=card.y-Math.cos(angle)*r*side;break;
+   }
+   case 'orbit':
+    x=a.x+Math.cos(theta+charge)*size*.76;y=a.y+Math.sin(theta+charge)*size*.55;break;
+   default:
+    x=a.x+Math.cos(theta)*r;y=a.y+Math.sin(theta)*r;angleAt=theta;
+  }
+  stamp(tile,x,y,size*(.24+.21*appear),fade*appear*.90,angleAt);
+ }
+}
+
+function travelOffset(path,t,scale){
+ switch(path){
+  case 'wave':return scale*triangle(t*3)*Math.sin(Math.PI*t)*.66;
+  case 'stairs':return scale*Math.abs(Math.sin(t*Math.PI*4))*.50*(1-t*.42);
+  case 'bounce':return scale*Math.abs(Math.sin(t*Math.PI*3))*(1-t)*.91;
+  case 'orbit':return scale*Math.sin(t*tau*1.4)*Math.sin(Math.PI*t)*.87;
+  case 'rise':return -scale*Math.sin(t*Math.PI)*.85;
+  case 'split':return scale*Math.sin(t*Math.PI)*.72;
+  case 'mirror':return scale*Math.sin(t*tau)*.61;
+  case 'blink':return scale*triangle(Math.floor(t*6)/6*2)*Math.sin(t*Math.PI)*.51;
+  default:return 0;
+ }
+}
+
+function flight(stamp,trace,q,short){
+ const {a,b,angle,size,at,scene}=trace,[shape,tile,count]=scene.flight;
+ const start=short?0:at*.29;
+ const elapsed=bound((q-start)/(at-start)),fade=smooth(elapsed*5)*(1-smooth((q-at)/(1-at)));
+ if(fade<=0)return;
+ const dx=b.x-a.x,dy=b.y-a.y,nx=-Math.sin(angle),ny=Math.cos(angle);
+ const t=shape==='stairs'||shape==='bounce'?elapsed:smooth(elapsed);
+ const lanes=!short&&(shape==='split'||shape==='mirror')?twins:solo;
+ const copies=short?Math.min(3,count):count,trail=short?.055:shape==='rush'?.094:.072;
+ for(let i=copies-1;i>=0;i--){
+  const f=Math.max(0,t-i*trail),before=Math.max(0,f-.025);
+  const offset=travelOffset(shape,f,size),previous=travelOffset(shape,before,size);
+  const opacity=fade*(1-i/copies*.79);
+  const baseX=a.x+dx*f,baseY=a.y+dy*f;
+  for(const lane of lanes){
+   const x=baseX+nx*offset*lane,y=baseY+ny*offset*lane;
+   const direction=before===f?angle:Math.atan2(dy*(f-before)+ny*(offset-previous)*lane,dx*(f-before)+nx*(offset-previous)*lane);
+   const rotation=steered.has(tile)?direction:rolling.has(tile)?(q*5-i*.42)*lane:0;
+   const height=size*(i===0?(shape==='rush'?1.06:.85):.55-i/copies*.24);
+   stamp(tile,x,y,height,opacity*(lane<0?.72:1),rotation);
+  }
+ }
+ if(shape==='pin'&&!short){
+  const length=Math.hypot(dx,dy)*t;
+  stamp(tile==='rail'?'speed':'zap',a.x+dx*t*.52,a.y+dy*t*.52,size*.82,fade*.66,angle,Math.max(1,length));
+ }
+}
+
+function contactOffset(shape,f,t,size,angle){
+ const spin=f*tau+angle*.32;
+ const spread=(.22+.76*smooth(t))*size;
+ switch(shape){
+  case 'walls':return [(f-.5)*spread*2.40,(f%(.22)-.11)*size*3,spin];
+  case 'pierce':return [Math.cos(angle)*(f-.42)*spread*2.7,Math.sin(angle)*(f-.42)*spread*2.7,angle];
+  case 'wash':return [(f-.5)*spread*2.7,-Math.sin(f*Math.PI)*size*(.12+t*.53),spin*.16];
+  case 'fold':return [Math.sign(f-.5)*spread*.64,(f*2%1-.5)*spread*1.45,f>.5?Math.PI:0];
+  case 'seal':return [Math.cos(spin)*spread*.79,Math.sin(spin)*spread*.79,0];
+  case 'well':{
+   const orbit=spin+t*3.8,r=size*(.70+.19*f)*(1-t*.77);
+   return [Math.cos(orbit)*r,Math.sin(orbit)*r*.83,orbit];
+  }
+  case 'trap':return [(f*2%1-.5)*spread*2.1,Math.sign(f-.5)*size*(.80-.63*smooth(t)),f>.5?Math.PI:0];
+  case 'box':{
+   const side=Math.floor(f*4),line=(f*4%1-.5)*2;
+   return [spread*(side%2===0?(side===0?-1:1):line),spread*(side%2===1?(side===1?-1:1):line),side*Math.PI/2];
+  }
+  case 'reset':return [(f-.5)*spread*2.3,(Math.floor(f*14)%2?.22:-.22)*size,0];
+  case 'bless':return [(f-.5)*spread*1.8,-size*(.24+t*.55+Math.sin(f*Math.PI)*.18),0];
+  default:return [Math.cos(spin)*spread,Math.sin(spin)*spread*.72,spin];
+ }
+}
+
+function contact(stamp,trace,q){
+ const {a,b,angle,at,size,scene,targets}=trace,[shape,tile,count]=scene.impact;
+ if(q<at)return;
+ const time=bound((q-at)/(1-at)),fade=(1-time)**1.1;
+ const point=shape==='bless'?a:b;
+ const burst=1+Math.min(8,Math.floor(time*10));
+ if(shape==='rings'||shape==='wash'||shape==='well'||shape==='bless'){
+  for(let i=0;i<2;i++){
+   const expansion=smooth(time*1.65-i*.24);
+   stamp(shape==='well'?'circleSeal':'ring',point.x,point.y,size*(.5+expansion*(i?1.52:1.04)),
+    fade*(i?.44:.66),angle*time,size*(.72+expansion*1.58));
+  }
+ }else{
+  stamp('burst'+burst,b.x,b.y,size*(.91+time*.55),Math.min(1,fade*1.48),angle);
+ }
+ for(let i=0;i<count;i++){
+  const [x,y,turn]=contactOffset(shape,i/count,time,size,angle);
+  stamp(tile,point.x+x,point.y+y,size*(.27+((i%3)*.075))*(1-time*.36),fade,turn);
+ }
+ // Echoes follow the targets the battle engine actually hit.
+ const reach=smooth(time*2.35)*.84;
+ for(const target of targets){
+  const heading=Math.atan2(target.y-b.y,target.x-b.x);
+  const x=b.x+(target.x-b.x)*reach,y=b.y+(target.y-b.y)*reach;
+  stamp(scene.flight[1],x,y,size*(.26+reach*.12),fade*.60,heading);
+ }
+}
+
+export function paintDemonCast(stamp,trace,phase){
+ if(trace.large){
+  windup(stamp,trace,phase);
+  contact(stamp,trace,phase);
+ }
+ flight(stamp,trace,phase,!trace.large);
+}

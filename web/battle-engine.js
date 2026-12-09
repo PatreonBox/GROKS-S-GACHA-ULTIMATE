@@ -10,7 +10,8 @@ import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
 import {portalDrillVersion} from './drill-physics.js';
 
-import {skillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
+import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
+import {topDemonAttacks} from './top-demon-attacks.js';
 import {allyEffects,castConditions,effectTargets} from './signature-rules.js';
 import {changeCoins,coinReward,roundCoins} from './coin-economy.js';
 
@@ -118,7 +119,7 @@ function strongestOther(units,exclude){
 export function enemyIntent(b){
  const index=active(b.enemies,b.enemyTurn);
  if(index<0||b.status!=='active')return null;
- const caster=b.enemies[index],kit=skillsFor(caster);
+ const caster=b.enemies[index],kit=arenaSkillsFor(caster);
  const opensWithCast=b.seq===0&&stageForBattle(b)?.openCast;
  const charged=(opensWithCast||b.seq%3===1||b.seq%5===4)&&remainingCooldown(caster,b)===0;
  const focus=charged||(b.tier>=4&&(b.tier>=8||b.seq%2===0));
@@ -128,7 +129,7 @@ export function enemyIntent(b){
   name:staggered?'Staggered':charged?kit.signatureName:kit.basicName};
 }
 export function tacticDescription(b,unit){
- const choice=b.techniques?.[unit.id]||0,kit=skillsFor(unit,choice);
+ const choice=b.techniques?.[unit.id]||0,kit=arenaSkillsFor(unit,choice);
  return {kit,cost:signatureCost(b,kit),wait:remainingCooldown(unit,b)};
 }
 // A normal hit leaves a jump orb for a different teammate's signature.
@@ -204,7 +205,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
     const finisher=b[attackingSide][stealer];
     notes.push(finisher.name+(source&&source!==finisher?' stole the takedown on ':' executed ')+u.name+'.');
     damage(side,index,u.hp,{kind:'execute',from:stealer,school:'rupture',art:'scythe',name:execution.name,
-     seed:execution.id,signature:true,cinematic:'execute',pierce:1});
+     seed:execution.id,signature:true,cinematic:'execute',arenaScene:execution.id,pierce:1});
    }
   }
   return amount;
@@ -282,8 +283,8 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  }
  function cast(side,from,to,signature,scale){
   const allied=side==='allies',other=allied?'enemies':'allies';
-  const caster=b[side][from],victim=b[other][to],equipped=allied?tacticDescription(b,caster).kit:skillsFor(caster);
-  const borrowed=signature&&mirroredSkill(equipped,victim),ability=borrowed||equipped;
+  const caster=b[side][from],victim=b[other][to],equipped=allied?tacticDescription(b,caster).kit:arenaSkillsFor(caster);
+  const borrowed=signature&&mirroredSkill(equipped,victim,arenaSkillsFor),ability=borrowed||equipped;
   const native=signature?ability.native:null,rules=native&&!native.legacy?native:null;
   const school=signature?ability.signature:ability.basic,art=signature?ability.signatureArt:ability.basicArt;
   const strength=technique(ability,school).mult;
@@ -294,8 +295,10 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const style=signature?ability.style:0,reversing=style===3&&caster.hp*2<caster.maxHp;
   const castKey=b.events.length,startHp=victim.hp;
   const pierce=rider==='green'?.65:rules?.pierce||0;
+  const arenaScene=signature?equipped.signatureScene:topDemonAttacks.has(equipped.card)?equipped.card:null;
   const fx={kind,from,school,art,name,signature,cinematic,tier:caster.tier,style,seed:ability.seed,castKey,pierce,
    ...(native?{pose:native.pose,visual:native.visual,signatureRank:native.rank,native:true}:{}),
+   ...(arenaScene?{arenaScene}:{}),
    ...(borrowed?{copiedFrom:victim.name}:{})};
   const wasMarked=victim.marked,wasWeak=victim.weak,hadShield=victim.shield>0;
   const conditions=rules?castConditions(caster,victim,allied?intent.charged&&to===intent.index:move==='pulse'&&to===actorIndex):null;
@@ -404,7 +407,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
     delete caster.staggerUntil;
     emit('interrupt','enemies',intent.index,0,{name:'Staggered'});notes.push(caster.name+' staggered and missed its attack.');
    }else{
-    if(intent.charged)caster.readyAt=seq+skillsFor(caster).cooldown;
+    if(intent.charged)caster.readyAt=seq+arenaSkillsFor(caster).cooldown;
     const pressure=.72+.039*b.tier;
     let scale=pressure*(move==='guard'?.29:1);
     if(b.remix===86407629&&b.seq%3===0)scale*=.5;

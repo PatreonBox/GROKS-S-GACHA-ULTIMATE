@@ -144,6 +144,11 @@
 .cast-title small,.cast-title strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cast-title small{font-weight:750;color:var(--cast-color);font-size:.82rem}
 .cast-title strong{font:800 clamp(22px,3.4vw,40px)/.98 var(--game-font)}
+.cast-title.is-ranked{border-inline-start:3px solid var(--cast-color);padding-inline-end:12px}
+.cast-title.is-ranked strong{font-size:clamp(17px,2.65vw,36px);white-space:normal;--gd-text-max:1em;line-height:1.05}
+.cast-title.is-ranked em{display:block;color:#e1ecf0;font:normal clamp(11px,1.28vw,17px)/1.13 var(--gd-print-font);margin-top:3px}
+.battle-lanes:has(>.cast-title.is-ranked) .versus{opacity:0}
+.technique-card .technique-quip,.card-move-detail .technique-quip{color:#ffda9a}
 .damage-tag.execution-tag{background:#352049;color:#f4deff;border-color:#e4a6ff;text-shadow:0 0 9px #e18bff}
 .live-intent .intent-glyph .move-art{width:100%}
 .live-intent.is-charged .intent-glyph .move-art{border-color:#ffbf7f}

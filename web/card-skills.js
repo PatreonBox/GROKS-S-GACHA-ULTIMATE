@@ -1,7 +1,8 @@
 import {savedCardXP} from './card-growth.js';
 import {schoolArt} from './combat-arts.js';
 import {levelMoves} from './level-moves.js';
-import {levelSignatures,bonusSignatures} from './signature-rules.js';
+import {levelSignatures,arenaLevelSignatures,bonusSignatures} from './signature-rules.js';
+import {topDemonAttacks} from './top-demon-attacks.js';
 import {hasPersonalSignatures,personalSignature,personalSignatureChoices,personalSignatureGroup} from './extreme-signatures.js';
 import {drillSprites} from './drill-sprites.js';
 
@@ -152,15 +153,24 @@ export function skillsFor(u,choice=0,signatures=levelSignatures){
   group:form,style:styleIndex,detail:[formDetail,riders[extra],style.rule].filter(Boolean).join(' ')};
 }
 
+export function arenaSkillsFor(u,choice=0){
+ const kit=skillsFor(u,choice),scene=topDemonAttacks.get(kit.card);
+ if(!scene)return kit;
+ const basic={...kit,basicName:scene.basic,basicArt:scene.art};
+ if(!kit.native||kit.native!==levelSignatures.get(kit.card))return basic;
+ const native={...(arenaLevelSignatures.get(kit.card)||kit.native),name:scene.signature,rank:scene.rank};
+ return {...withLevelSignature(basic,native),signatureName:scene.signature,signatureScene:kit.card};
+}
+
 export function techniquesFor(u){
  const choices=Array.from({length:bonusStart+bonusSignatures.length},(_,i)=>i).filter(i=>validTechnique(u,i));
  if(hasPersonalSignatures(u))choices.push(...personalSignatureChoices);
- return choices.map(choice=>({choice,...skillsFor(u,choice)}));
+ return choices.map(choice=>({choice,...arenaSkillsFor(u,choice)}));
 }
 
-export function mirroredSkill(kit,target){
+export function mirroredSkill(kit,target,resolve=skillsFor){
  if(!kit.native?.copy||!target)return null;
- const other=target.kit||skillsFor(target);
+ const other=target.kit||resolve(target);
  return other.native?.copy?null:other;
 }
 

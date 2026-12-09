@@ -2,7 +2,8 @@ import {arenaCharge,arenaMoveContents,arenaOrb} from './arena-stage.js';
 import {gdText} from './gd-text.js';
 import {combatLogText} from './display-numbers.js';
 import {enemyIntent,tacticDescription,forecastMove,liveOrb,linkOrbs,liveRiposte,riposteBonus} from './battle-engine.js';
-import {technique,hasOpening,techniquesFor,techniqueStyles,signatureCost,signatureDetail,mirroredSkill,execution} from './card-skills.js';
+import {arenaSkillsFor,technique,hasOpening,techniquesFor,techniqueStyles,signatureCost,signatureDetail,mirroredSkill,execution} from './card-skills.js';
+import {topDemonAttacks} from './top-demon-attacks.js';
 import {moveArt,moveArts} from './combat-arts.js';
 import {stat} from './card-economy.js';
 import {ico} from './icons.js';
@@ -16,7 +17,7 @@ function commands(b,actor,target){
  const coverPct=Math.round(riposteBonus(intent.charged)*100);
  const enabledBreak=intent.charged&&b.charge>0;
  const title=name=>name.startsWith(a.name+' · ')?name.slice(a.name.length+3):name;
- const borrowed=mirroredSkill(kit,victim),signature=borrowed||kit;
+ const borrowed=mirroredSkill(kit,victim,arenaSkillsFor),signature=borrowed||kit;
  const details=borrowed?'Copies '+borrowed.signatureName+'. '+signatureDetail(borrowed):signatureDetail(kit);
  const moves=[
   {id:'strike',charge:0,label:'Attack',name:title(kit.basicName),art:kit.basicArt,reason:'',bonus:!!riposte,note:riposte?'+'+ripostePct+'% riposte · +1 charge':'+1 charge',detail:technique(kit,kit.basic).text+' Primes the '+linkOrbs[a.role].name+' for two turns.'+(riposte?' Uses the open riposte for +'+ripostePct+'% damage.':'')},
@@ -101,10 +102,10 @@ export function techniqueView(b,actor,enc){
  const entries=ordered.map(m=>{
   const group=m.group||'Level moves',active=equipped===m.choice,style=m.style||0;
   const prefix=card.name+' · ',name=m.signatureName.startsWith(prefix)?m.signatureName.slice(prefix.length):m.signatureName;
-  const ranked=!m.choice&&m.native?.rank;
+  const ranked=!m.choice&&m.native?.rank,scene=topDemonAttacks.get(m.signatureScene);
   return '<article class="technique-card'+(ranked||group===personalSignatureGroup?' list-signature':'')+'" data-form="'+group+'" data-style="'+style+'" '+(style===activeStyle?'':'hidden ')+'style="--move:'+moveArts[m.signatureArt].color+'">'+
    moveArt(m.signatureArt)+'<div><small>'+enc(ranked?'Main List #'+ranked:group===personalSignatureGroup?'Personal signature':m.group||(!m.choice?'Signature':'Alternate signature'))+' · '+signatureCost(b,m)+' charge</small>'+
-   '<strong>'+enc(name)+'</strong><p>'+enc(signatureDetail(m))+'</p></div>'+
+   '<strong>'+enc(name)+'</strong>'+(scene?'<p class="technique-quip">'+enc(scene.quip)+'</p>':'')+'<p>'+enc(signatureDetail(m))+'</p></div>'+
    '<button type="button" class="outline" data-technique-choice="'+m.choice+'" '+(active?'disabled':'')+' aria-label="'+enc((active?'Equipped ':'Equip ')+name)+'">'+(active?'Equipped':'Equip')+'</button></article>';
  }).join('');
  const basic=base.basicName.startsWith(card.name+' · ')?base.basicName.slice(card.name.length+3):base.basicName;

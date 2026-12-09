@@ -6,6 +6,8 @@ import {combatEffects,combatTraceContact} from './combat-fx.js';
 import {moveArt,moveArts,schoolArt} from './combat-arts.js';
 import {attackTiming,combatWindup} from './combat-scene.js';
 import {impactImpulse,recoilFrames,tumbleFrames} from './card-motion.js';
+import {gdText} from './gd-text.js';
+import {topDemonAttacks} from './top-demon-attacks.js';
 
 const reactions={
  hit:{text:'Ow!',color:'#ffe4a7'},
@@ -71,20 +73,25 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  }
  function title(evt,caster,timing){
   if(reduce||!evt.signature)return;
-  const art=evt.art||schoolArt[evt.school]||'prism',color=moveArts[art]?.color||moveArts.prism.color;
-  const card=particle('cast-title'+(evt.cinematic||evt.visual||evt.copiedFrom?' is-major':''),field);
+  const scene=topDemonAttacks.get(evt.arenaScene),art=evt.art||schoolArt[evt.school]||'prism';
+  const color=scene?.color||moveArts[art]?.color||moveArts.prism.color;
+  const card=particle('cast-title'+(scene||evt.cinematic||evt.visual||evt.copiedFrom?' is-major':'')+(scene?' is-ranked':''),field);
   card.style.setProperty('--cast-color',color);
-  card.innerHTML=moveArt(art)+'<span><small></small><strong></strong></span>';
+  card.innerHTML=moveArt(art)+'<span><small></small><strong></strong>'+(scene?'<em></em>':'')+'</span>';
+  const rank=scene?.rank||evt.signatureRank;
   card.querySelector('small').textContent=caster+(evt.copiedFrom?' · Copied from '+evt.copiedFrom:
-   evt.signatureRank?' · Main List #'+stat(evt.signatureRank):'');
+   rank?' · Main List #'+stat(rank):'');
   const prefix=caster+' · ';
-  card.querySelector('strong').textContent=evt.name.startsWith(prefix)?evt.name.slice(prefix.length):evt.name;
+  const move=evt.name.startsWith(prefix)?evt.name.slice(prefix.length):evt.name,name=card.querySelector('strong');
+  if(scene){name.innerHTML=gdText(move);card.querySelector('em').textContent=scene.quip;}
+  else name.textContent=move;
   const anim=card.animate([
    {opacity:0,transform:'translate(-50%,-8px) scale(.94)'},
    {offset:.12,opacity:1,transform:'translate(-50%,0) scale(1)'},
    {offset:.71,opacity:1,transform:'translate(-50%,0) scale(1)'},
    {opacity:0,transform:'translate(-50%,-5px) scale(.98)'}
-  ],{duration:timing.duration,easing:'ease-out',fill:'both'});animations.push(anim);
+  ],{duration:timing.duration,easing:'ease-out',fill:'both'});
+  anim.onfinish=()=>card.remove();animations.push(anim);
  }
  const center=el=>boxes.get(el).center;
  function panAt(el){return Math.max(-.55,Math.min(.55,(center(el).x/Math.max(1,fieldWidth)-.5)*1.4));}
@@ -262,9 +269,9 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     }else support(windup,origin,'sweep',evt.signature?.68:.53);
     if(!reduce){
      const start=boxes.get(origin).point,end=boxes.get(dest).point;
-     const arrivals=evt.signature&&evt.native?after.events
-      .filter(e=>e.kind==='follow'&&e.side===side&&e.castKey===evt.castKey)
-      .flatMap(e=>{const target=boxes.get(unit(e.side,e.index));return target?[target.center]:[]}).slice(0,4):[];
+     const arrivals=evt.signature&&(evt.native||evt.arenaScene)?[...new Set(after.events
+      .filter(e=>e.kind==='follow'&&e.side===side&&e.index!==index&&e.castKey===evt.castKey)
+      .flatMap(e=>{const target=boxes.get(unit(e.side,e.index));return target?[target.center]:[]}))].slice(0,3):[];
      if(evt.signature)effects?.cast(center(origin),center(dest),evt,timing,boxes.get(origin).width,arrivals);
      title(evt,caster,timing);
      const dx=end.x-start.x,dy=end.y-start.y,dir=side==='enemies'?-1:1;
