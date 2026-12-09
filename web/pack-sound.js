@@ -404,19 +404,32 @@ export function createPackSound(){
   }
  }
  function playArenaCue(name,{rate=1,pan=0,level=1,sale=false}={}){
-  if(!enabled||!name||document.hidden||ctx?.state!=='running')return;
+  if(!enabled||!name||document.hidden||!ctx)return;
   const music=Object.hasOwn(gdArenaStings,name),core=Object.hasOwn(gdArenaCore,name);
   const bank=music?'arenaStings':core?'arenaCore':'arenaElements';
-  const track=gameBuffers.get(bank),clip=(music?gdArenaStings:core?gdArenaCore:gdArenaElements)[name];
-  if(!track||!clip||audioPercent(music?'music':'sfx')===0)return;
-  const now=performance.now();
-  if(music){
-   if(now-(lastArenaSting.get(name)??-Infinity)<16_000)return;
-   lastArenaSting.set(name,now);
+  const clip=(music?gdArenaStings:core?gdArenaCore:gdArenaElements)[name],channel=music?'music':'sfx';
+  if(!clip||audioPercent(channel)===0)return;
+  const scene=generation,lane=music?'arenaMusic':sale?'saleSfx':'arenaSfx';
+  let cancelled=false;
+  const play=()=>{
+   const track=gameBuffers.get(bank),now=performance.now();
+   if(cancelled||!enabled||document.hidden||ctx.state!=='running'||generation!==scene||!track||!audioPercent(channel))return;
+   if(music){
+    if(now-(lastArenaSting.get(name)??-Infinity)<16_000)return;
+    lastArenaSting.set(name,now);
+   }
+   cueSerial++;
+   return emitClip(track,clip,lane,rate,pan,level);
+  };
+  let voice=play();
+  if(!voice){
+   if(music)return;
+   const until=performance.now()+175,loading=prepareGame(bank);
+   if(!loading&&!resuming)return;
+   // A fast first turn can reach contact while its already-requested audio decodes.
+   Promise.all([loading,resuming]).then(()=>{if(performance.now()<=until)voice=play()});
   }
-  cueSerial++;
-  const voice=emitClip(track,clip,music?'arenaMusic':sale?'saleSfx':'arenaSfx',rate,pan,level);
-  return ()=>{if(voices.has(voice))fadeOut(voice,music?.095:.025)};
+  return ()=>{cancelled=true;if(voices.has(voice))fadeOut(voice,music?.095:.025)};
  }
  function prepareSaleSound(){
   return ctx?prepareGame('arenaCore'):preloadGame('arenaCore');
