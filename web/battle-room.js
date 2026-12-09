@@ -46,7 +46,7 @@ const arenaArt=['easy','normal','hard','harder','insane'];
 const demonArenaLevels=[13519,118509879,4284013,4706930,10565740];
 const payoutRange=t=>arenas[t-1].map(amount=>short(coinReward(amount))).join('–');
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
- let gym=false,arcadePage=false,trainee=0,trainingPicker=null,trainingGame=null,relay=null,seqSeen=-1;
+ let gym=false,arcadePage=false,trainee=0,trainingPicker=null,trainingGame=null;
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',squadEditor=null;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
@@ -95,7 +95,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   playerLevel=playerProgress(w.playerXp).level;
   if(!visible)return;
   if(playback&&(w.battle?.id!==playback.id||w.battle?.seq!==playback.seq+1))finishPlayback();
-  if(w.battle?.seq!==seqSeen){seqSeen=w.battle?.seq;relay=null}
   if(w.battle?.id!==knownBattle){
    knownBattle=w.battle?.id||'';target=0;
    Object.assign(camera,{flat:true,yaw:undefined,pitch:undefined,zoom:1});
@@ -240,7 +239,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     const gains=delta+(growth?' · '+growth:'');feedback=card.row[1]+' gained '+gains;return gains;
    },onClose:()=>{trainingGame=null;if(visible)render()}});
  }
- function activeActor(b){return relay!==null&&b.allies[relay]?.hp&&(b.relayAt||0)<=b.seq?relay:b.turn}
  function slot(c,i){
   if(!c)return '<button class="squad-slot game-card empty-slot" data-edit>'+ico('addCopy')+''+gdText('Equip card '+(i+1))+'</button>';
   const s=ownedStats(c,wallet.squadFinishes?.[c.id]),rest=until(c.id);
@@ -312,9 +310,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function tile(u,index,side,b){
   const enemy=side==='enemies',live=b.status==='active',picked=enemy&&index===target&&u.hp>0&&live;
-  const turn=!enemy&&index===activeActor(b)&&live,incoming=enemy&&index===b.enemyTurn&&live;
-  const locked=playback||!live||!u.hp||(!enemy&&(b.relayAt||0)>b.seq);
-  const label=(live&&u.hp?(enemy?'Target ':'Fight with '):'')+u.name+', '+stat(u.hp)+' of '+stat(u.maxHp)+' HP';
+  const turn=!enemy&&index===b.turn&&live,incoming=enemy&&index===b.enemyTurn&&live;
+  const locked=playback||!live||!u.hp;
+  const label='Target '+u.name+', '+stat(u.hp)+' of '+stat(u.maxHp)+' HP';
   const key=enemy&&b.remix===86084399&&index===keyTarget(b),boss=enemy&&b.remix===u.id;
   const badge=!u.hp?(enemy?'DEFEATED':'INJURED'):key?'GREEN KEY':turn?'YOUR TURN':incoming?'UP NEXT':boss?'REMIX BOSS':u.captain?'CAPTAIN':'';
   const primed=enemy&&liveOrb(u,b.seq),orb=primed&&linkOrbs[primed.role];
@@ -328,10 +326,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    (flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
    (riposte?'<span class="riposte-flag" title="Riposte · +'+Math.round(riposte.boost*100)+'% attack · '+(riposte.expires-b.seq)+' turns">↶ +'+Math.round(riposte.boost*100)+'%</span>':'')+
    (badge?'<b class="combat-badge">'+badge+'</b>':'');
-  return shell+playableCard(u,coverSource,{tag:'button',owned:enemy?null:byId(u.id),live:true,eager:true,
+  return shell+playableCard(u,coverSource,{tag:enemy?'button':'div',owned:enemy?null:byId(u.id),live:true,eager:true,
    classes:'fighter full-card '+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':''),
-   attrs:'data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp-ratio:'+(u.hp/u.maxHp)+'" '+(locked?'disabled ':'')+
-    'aria-pressed="'+(picked||turn)+'" aria-label="'+enc(label+(orb?', '+orb.name+' primed for '+(primed.expires-b.seq)+' turns':'')+(riposte?', riposte ready':''))+'"',
+   attrs:'data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp-ratio:'+(u.hp/u.maxHp)+'"'+(enemy?(locked?' disabled':'')+
+    ' aria-pressed="'+picked+'" aria-label="'+enc(label+(orb?', '+orb.name+' primed for '+(primed.expires-b.seq)+' turns':'')+(riposte?', riposte ready':''))+'"':
+    turn?' aria-current="true"':''),
    after:'<span class="fighter-state">'+state+'</span>'})+'</div></div>';
 
  }
@@ -348,15 +347,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function arena(b){
   if(!b.enemies[target]?.hp)target=b.enemies.findIndex(e=>e.hp>0);
-  const done=b.status!=='active',actor=activeActor(b),remix=findRemix(b.remix);
+  const done=b.status!=='active',actor=b.turn,remix=findRemix(b.remix);
   const stage=stageForBattle(b);
   const difficulty=difficulties[b.tier],easy=!stage&&!b.remix&&difficulty==='Easy';
   const title=stage?.name||remix?.name||difficulty+' arena';
   const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/interface-art/branding/winter-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+gdText(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('largeInfo')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' '+gdText('Packs')+'</a></div></div>';
   const side=(units,key,title,tip)=>'<div class="battle-side" data-team="'+key+'"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
-  const relayWait=Math.max(0,(b.relayAt||0)-b.seq);
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
-  const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+side(b.enemies,'enemies','Opposing squad',done?'':'Choose a target')+center+side(b.allies,'allies','Your squad',done?'':relayWait?'Relay ready in '+relayWait+(relayWait===1?' turn':' turns'):'Choose an ally to relay')+'</div></div></div>';
+  const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+side(b.enemies,'enemies','Opposing squad',done?'':'Choose a target')+center+side(b.allies,'allies','Your squad',done?'':b.allies[actor].name+' takes this turn')+'</div></div></div>';
   const earnings='<div class="arena-earnings" aria-label="Battle earnings" aria-live="polite">'+
    '<span class="arena-coins"><img src="/assets/packs/coin.png" alt=""><b>'+fmt(b.earned)+'</b> <span>coins</span></span>'+
    '<span class="arena-xp">'+ico('playerXp')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP</span></span></div>';
@@ -390,9 +388,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const classes=state.className;
    if(card.className!==classes)card.className=classes;
    card.style.setProperty('--hp-ratio',state.style.getPropertyValue('--hp-ratio'));
-   card.setAttribute('aria-label',state.getAttribute('aria-label'));
-   card.setAttribute('aria-pressed',state.getAttribute('aria-pressed'));
-   card.disabled=state.disabled;
+   if(state instanceof HTMLButtonElement){
+    card.setAttribute('aria-label',state.getAttribute('aria-label'));
+    card.setAttribute('aria-pressed',state.getAttribute('aria-pressed'));
+    card.disabled=state.disabled;
+   }else if(state.hasAttribute('aria-current'))card.setAttribute('aria-current','true');
+   else card.removeAttribute('aria-current');
    card.querySelector('[data-vital]').textContent=state.querySelector('[data-vital]').textContent;
    card.querySelector('.fighter-state').replaceWith(state.querySelector('.fighter-state'));
    card.closest('.arena-card-body').toggleAttribute('data-fallen',card.classList.contains('down'));
@@ -474,7 +475,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(live.querySelector('dialog[open]'))return;
   const stage=stageForBattle(b);
   const objectives=stage?[stage.turns+' turns or fewer',campaignSurvivorLabel(b.allies.length),...stageRules(stage)]:[];
-  live.insertAdjacentHTML('beforeend',ordersView(b,activeActor(b),target,enc,objectives));
+  live.insertAdjacentHTML('beforeend',ordersView(b,b.turn,target,enc,objectives));
   const sheet=live.querySelector('.battle-orders'),tabs=[...sheet.querySelectorAll('[data-orders-pane]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{
    for(const button of tabs)button.setAttribute('aria-pressed',String(button===tab));
@@ -494,7 +495,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
  }
  function showMoveLibrary(b){
-  const live=root.querySelector('.live-arena'),actor=activeActor(b);
+  const live=root.querySelector('.live-arena'),actor=b.turn;
   live.insertAdjacentHTML('beforeend',techniqueView(b,actor,enc));
   const sheet=live.querySelector('.signature-library');
   const style=sheet.querySelector('[data-technique-style]'),form=sheet.querySelector('[data-technique-filter]');
@@ -524,7 +525,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(animate){
     if(!root.querySelector('.command'))render();
     lockCommands(root.querySelector('.command'));
-    root.querySelectorAll('.fighter,[data-retreat]').forEach(control=>control.disabled=true);
+    root.querySelectorAll('button.fighter,[data-retreat]').forEach(control=>control.disabled=true);
     stopPlayback=playCardTurn(root,before,w.battle,sound,finishPlayback,(index,element)=>{
      const ticket=bountyTickets.get(index);
      if(!bountyTickets.delete(index))return;
@@ -583,21 +584,15 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const b=wallet.battle;if(!b)return;
   if('moveLibrary'in d){showMoveLibrary(b);return}
   if('techniqueChoice'in d){
-   const chosen=Number(d.techniqueChoice),actor=activeActor(b);
+   const chosen=Number(d.techniqueChoice),actor=b.turn;
    el.closest('dialog').close();sound.play('select');
    commit(()=>equipTechnique(b.id,b.seq,actor,chosen),'equip-technique');
    return;
   }
   if('unit'in d){
    const [side,slot]=d.unit.split('-'),index=Number(slot);
-   if(b.status!=='active'||!b[side][index]?.hp)return;
-   if(side==='enemies'){
-    if(target===index)return;
-    target=index;
-   }else{
-    if((b.relayAt||0)>b.seq||activeActor(b)===index)return;
-    relay=index===b.turn?null:index;
-   }
+   if(b.status!=='active'||side!=='enemies'||!b.enemies[index]?.hp||target===index)return;
+   target=index;
    sound.play('select');render();return;
   }
   if('retreat'in d){showRetreat();return}
@@ -610,7 +605,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     return next;
    },'leave');return;
   }
-  if('move'in d||'withdraw'in d){if(d.move==='break')target=enemyIntent(b).index;root.querySelector(':is(.orders-sheet,.battle-retreat)[open]')?.close();commit(()=>battleAction(b.id,b.seq,d.move||'retreat',target,activeActor(b)),'turn')}
+  if('move'in d||'withdraw'in d){if(d.move==='break')target=enemyIntent(b).index;root.querySelector(':is(.orders-sheet,.battle-retreat)[open]')?.close();commit(()=>battleAction(b.id,b.seq,d.move||'retreat',target),'turn')}
  };
  document.addEventListener('keydown',e=>{
   if(!visible||gym||arcadePage||!loaded||busy||e.repeat||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||wallet?.battle?.status!=='active'||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea,[contenteditable="true"]'))return;

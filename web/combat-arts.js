@@ -1,4 +1,6 @@
 import {moveSpriteStyle} from './arena-sprites.js';
+import {rankedMoveStyle} from './ranked-move-art.js';
+import {levelImageSources} from './level-art.js';
 
 // The palette also drives the Army Mode meshes and combat readouts.
 const artwork = [
@@ -37,6 +39,24 @@ export const schoolArt = {
  ward:'shield',rupture:'thorns',surge:'wave',vortex:'abyss'
 };
 
-export function moveArt(id){
+const tactics={disrupt:0,cover:1,guard:2};
+const detailArt={finisher:'thorns',interrupt:'key',refund:'orb',barrier:'shield',flurry:'pulse',repair:'plus',expose:'prism',ricochet:'storm'};
+
+export function skillArtwork(kit,kind){
+ return {level:kit.card,kind,ranked:kind==='basic'||Boolean(kit.signatureScene),detail:kit.rider};
+}
+
+export function moveArt(id,illustration){
+ if(illustration){
+  const {level,kind,ranked,detail}=illustration;
+  const style=ranked&&rankedMoveStyle(level,kind);
+  if(style)return '<span class="move-art has-move-crop" aria-hidden="true" style="'+style+'"></span>';
+  if(Number.isSafeInteger(level)&&level>0){
+   const [cover]=levelImageSources(level,'small');
+   const motif=kind==='signature'?(detailArt[detail]||id):id;
+   return '<span class="move-art has-level-art is-'+kind+'" aria-hidden="true" style="--skill-cover:url('+cover+');'+moveSpriteStyle(motif)+'"></span>';
+  }
+ }
+ if(Object.hasOwn(tactics,id))return '<span class="move-art has-tactics-art" aria-hidden="true" style="--art-x:'+tactics[id]*50+'%"></span>';
  return '<span class="move-art" aria-hidden="true" style="'+moveSpriteStyle(id)+'"></span>';
 }

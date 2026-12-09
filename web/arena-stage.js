@@ -16,9 +16,9 @@ export function arenaCharge(charge,max){
  return '<span class="console-charge" title="Yellow Orb charge" aria-label="'+charge+' of '+max+' charge">'+orbs+'<b aria-hidden="true">'+charge+'/'+max+'</b></span>';
 }
 
-export function arenaMoveContents({label,name,art,impact,note,key},enc){
+export function arenaMoveContents({label,name,art,artwork,impact,note,key},enc){
  return '<span class="move-copy"><span class="move-key"><b>'+enc(label)+'</b><kbd>'+key+'</kbd></span>'+
-  '<strong>'+enc(name)+'</strong><span class="move-math">'+enc(impact)+'</span><small>'+enc(note)+'</small></span>'+moveArt(art);
+  '<strong>'+enc(name)+'</strong><span class="move-math">'+enc(impact)+'</span><small>'+enc(note)+'</small></span>'+moveArt(art,artwork);
 }
 
 export const cameraTools='<div class="camera-tools" role="group" aria-label="Arena camera">'+

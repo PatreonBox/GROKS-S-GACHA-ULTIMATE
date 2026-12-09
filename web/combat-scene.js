@@ -2,6 +2,7 @@ import {moveArts,schoolArt,orbSprites} from './combat-arts.js';
 import {rgba} from './scene-gl.js';
 import {drillSprites} from './drill-sprites.js';
 import {arenaUltimates} from './arena-ultimates.js';
+import {bloopId,bloopTiming} from './bloop-breach.js';
 
 const TAU=2*Math.PI;
 const limit=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
@@ -57,6 +58,7 @@ export function attackTiming(event,reduced){
  if(reduced)return {duration:170,at:.43};
  const ultimate=event.signature&&arenaUltimates.get(event.arenaScene);
  if(ultimate)return {duration:ultimate.duration,at:ultimate.at,ultimate};
+ if(event.signature&&event.arenaScene===bloopId)return {...bloopTiming};
  const art=moveArts[event.art],shape=art?.shape;
  const [duration,at,windup,impact]=timing[event.cinematic]||signatureTiming[event.visual]||
   (event.signature?[event.native?1540:event.tier>=10?1390:event.tier>=6?1060:825,.63,accents[shape]||'battleWind']:

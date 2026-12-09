@@ -28,7 +28,8 @@ import {paintDemonCast} from '../web/demon-cast.js';
 import {arenaUltimates} from '../web/arena-ultimates.js';
 import {paintUltimateBasic,paintUltimateCast} from '../web/ultimate-sprites.js';
 import {arenaSoundFor} from '../web/arena-sounds.js';
-import {gdArenaCore,gdArenaElements,gdArenaStings} from '../web/gd-arena-clips.js';
+import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues} from '../web/gd-arena-clips.js';
+import {moveArt,skillArtwork} from '../web/combat-arts.js';
 import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
 import {drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,stepDrill} from '../web/drill-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
@@ -2131,11 +2132,18 @@ test('arena scores use server-owned turns and reject client-only records',async(
  let response=await f.command(player,'arena.begin',{ids,tier:1,remixId:null,campaign:false});
  assert.equal(response.status,200);
  let {battle}= (await response.json()).wallet;
+ const changedActor=await f.command(player,'arena.move',{id:battle.id,seq:battle.seq,move:'strike',target:0,actor:1});
+ assert.equal(changedActor.status,400);
+ assert.equal((await f.wallet(player)).battle.seq,battle.seq);
  for(let turn=0;battle.status==='active'&&turn<15;turn++){
-  const target=battle.enemies.findIndex(u=>u.hp>0);
-  response=await f.command(player,'arena.move',{id:battle.id,seq:battle.seq,move:'strike',target,actor:battle.turn});
+  const target=battle.enemies.findIndex(u=>u.hp>0),actor=battle.turn;
+  response=await f.command(player,'arena.move',{id:battle.id,seq:battle.seq,move:'strike',target});
   assert.equal(response.status,200);
   battle=(await response.json()).wallet.battle;
+  const attack=battle.events.find(event=>event.kind==='strike');
+  assert.equal(attack.from,actor);
+  assert.equal(attack.index,target);
+  if(battle.status==='active')assert.equal(battle.turn,(actor+1)%ids.length);
  }
  assert.equal(battle.status,'won');
  assert.equal(battle.earned,roundCoins(battle.enemies.reduce((total,enemy)=>total+coinReward(enemy.bounty),0)));
@@ -2906,11 +2914,17 @@ test('every bundled Main List top 75 card casts its own three-phase GD signature
  assert.deepEqual([...topDemonAttacks.keys()],ranked.map(row=>row[0]));
  const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
  for(const key of ['basic','signature','quip'])assert.equal(new Set([...topDemonAttacks.values()].map(scene=>scene[key])).size,75);
- const frames=new Set();
+ const frames=new Set(),artwork=new Set();
  for(const [id,scene] of topDemonAttacks){
   const row=ranked[scene.rank-1],kit=arenaSkillsFor(row);
   assert.equal(kit.signatureScene,id);
   assert.equal(kit.native.rank,row[10]);
+  for(const kind of ['basic','signature']){
+   const icon=moveArt(kit[kind+'Art'],skillArtwork(kit,kind));
+   assert.match(icon,/has-move-crop/);
+   assert.ok(fs.existsSync('web'+icon.match(/url\(([^)]+)/)[1]));
+   artwork.add(icon);
+  }
   assert.ok(kit.detail&&!kit.detail.includes('undefined'),row[1]);
   assert.equal(arenaSkillsFor(row,personalSignatureChoices[0]).signatureScene,undefined);
   const battle=makeBattle([row,...rivals.slice(1)],rivals,10,random);
@@ -2934,11 +2948,12 @@ test('every bundled Main List top 75 card casts its own three-phase GD signature
   frames.add(draws.join('|'));
  }
  assert.equal(frames.size,75);
+ assert.equal(artwork.size,150);
 });
 
 test('the first ten ranked Arena cards use distinct sprite cinematics and contact soundtracks',()=>{
  assert.deepEqual([...arenaUltimates.keys()],[...topDemonAttacks.keys()].slice(0,10));
- const effects={...gdArenaCore,...gdArenaElements},scores=new Set();
+ const effects={...gdArenaCore,...gdArenaElements,...gdBloopCues},scores=new Set();
  for(const [id,scene] of topDemonAttacks){
   const event={arenaScene:id,signature:true,kind:'pulse',art:scene.art};
   const score=arenaSoundFor(event),basic=arenaSoundFor({...event,signature:false});

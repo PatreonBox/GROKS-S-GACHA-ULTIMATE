@@ -64,3 +64,9 @@ export const gdArenaStings={
  menace:[7.3200,1.3800],
  amethyst:[8.7500,1.4300],
 };
+export const gdBloopCues={
+ bloopPing:[0.0500,0.8000], // GD SFX 24331
+ bloopCall:[0.9000,1.3400], // GD SFX 16435
+ bloopBite:[2.2900,0.8800], // GD SFX 16493
+ bloopDepth:[3.2200,1.1500], // GD SFX 17849
+};

@@ -73,7 +73,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  function particle(type,host){
   const e=document.createElement('i');e.className=type;e.setAttribute('aria-hidden','true');host.append(e);particles.push(e);return e;
  }
- function title(evt,caster,timing,casterCard){
+ function title(evt,caster,timing,casterCard,level){
   if(reduce||!evt.signature)return;
   const {ultimate,duration}=timing;
   const scene=topDemonAttacks.get(evt.arenaScene),art=ultimate&&evt.copiedFrom?'abyss':evt.art||schoolArt[evt.school]||'prism';
@@ -81,7 +81,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const card=particle('cast-title'+(scene||evt.cinematic||evt.visual||evt.copiedFrom?' is-major':'')+
    (scene?' is-ranked':'')+(ultimate?' is-ultimate':''),field);
   card.style.setProperty('--cast-color',color);
-  card.innerHTML=moveArt(art)+'<span><small></small><strong></strong>'+(scene?'<em></em>':'')+'</span>';
+  card.innerHTML=moveArt(art,{level,kind:'signature',ranked:scene&&evt.kind!=='execute'})+'<span><small></small><strong></strong>'+(scene?'<em></em>':'')+'</span>';
   const rank=scene?.rank||evt.signatureRank;
   card.querySelector('small').textContent=(ultimate?'Ultimate · ':'')+caster+(evt.copiedFrom?' · Copying '+evt.copiedFrom:
    rank?' · Main List #'+stat(rank):'');
@@ -339,7 +339,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
       .filter(e=>e.kind==='follow'&&e.side===side&&e.index!==index&&e.castKey===evt.castKey)
       .flatMap(e=>{const target=boxes.get(unit(e.side,e.index));return target?[target.center]:[]}))].slice(0,3):[];
      if(evt.signature)effects?.cast(center(origin),center(dest),evt,timing,boxes.get(origin).width,arrivals);
-     title(evt,caster,timing,origin);
+     title(evt,caster,timing,origin,before[team][from].id);
      const dx=end.x-start.x,dy=end.y-start.y,dir=side==='enemies'?-1:1;
      const reach=Math.max(1,Math.hypot(dx,dy)),nx=-dy/reach,ny=dx/reach;
      const style=evt.school||'lance',big=timing.ultimate?1.48:evt.signature?1.35:1;

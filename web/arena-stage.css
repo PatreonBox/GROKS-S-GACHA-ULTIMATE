@@ -132,6 +132,24 @@
  background:#10171c url('/interface-art/arena/gd-combat.webp') var(--art-x) var(--art-y)/800% 600% no-repeat;
  border:1px solid #52646e;border-radius:5px;
 }
+.move-art.has-move-crop{
+ background-image:var(--skill-sheet);background-size:600% 500%;
+}
+.move-art.has-level-art{
+ position:relative;
+ background:linear-gradient(145deg,#080d1933,#080d19bd),var(--skill-cover) 42% 52%/cover no-repeat,#111b25;
+}
+.move-art.has-level-art::after{
+ content:"";position:absolute;inset:22% 11% 7% 28%;
+ background:url('/interface-art/arena/gd-combat.webp') var(--art-x) var(--art-y)/800% 600% no-repeat;
+}
+.move-art.has-level-art.is-signature{background-position:center,66% 47%}
+.move-art.has-level-art.is-signature::after{inset:11% 18% 20% 12%}
+.move-art.has-tactics-art{
+ background-image:url('/interface-art/arena/cover-and-disrupt.webp');
+ background-position:var(--art-x) 50%;background-size:300% 100%;
+}
+.live-arena .fighter[data-unit^="allies-"]{cursor:default}
 .cast-title{
  position:absolute;left:50%;top:clamp(10px,3.5%,25px);z-index:13;
  display:flex;align-items:center;gap:9px;min-width:0;max-width:94%;
@@ -576,7 +594,8 @@
 .live-arena .console-move:is([data-charge="3"],[data-charge="4"],[data-ultimate]){--action-color:#f7ae69}
 .live-arena .console-move:is(:disabled,.has-riposte){box-shadow:none}
 .live-arena .console-move.has-riposte{border-color:#c2a0e8}
-.live-arena .console-move:disabled{filter:saturate(.65) brightness(.72);opacity:.82}
+.live-arena .console-move:disabled{opacity:.88}
+.live-arena .console-move:disabled .move-copy{opacity:.63}
 .live-arena .command.is-resolving .console-move{opacity:.67}
 .live-arena .console-move :is(strong,.move-math){color:#f7fcff;text-shadow:0 1px #020509}
 .live-arena .console-move small{color:#b5c8cc}

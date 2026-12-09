@@ -91,7 +91,7 @@ export const sectionGuides={
  ]},
  'battle-arenas':{title:'Battle arenas',art:'/assets/ui/arena-swords.webp',steps:[
   ['Choose a difficulty','Equip one to four cards and choose an arena. Stronger opponents award more coins.'],
-  ['Watch enemy intent','Click a rival card to target it. Use an ally card to relay the turn, then pick your move from Turn controls.']
+  ['Watch enemy intent','Your squad takes turns in order. Select a rival card to target it, then pick a move from Turn controls.']
  ]},
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Deploy up to ten units','Pick a map, difficulty, and squad. You can deploy duplicate levels when you own enough copies.'],

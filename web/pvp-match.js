@@ -40,11 +40,11 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
     (state?'<b class="combat-badge">'+state+'</b>':'')+'</span>'})+'</div></div>';
 }
 
-function moveButton({id,label,title,art,impact,note,key,charge,disabled,enc}){
+function moveButton({id,label,title,art,artwork,impact,note,key,charge,disabled,enc}){
  const color=moveArts[art]?.color||'#8ce6f2';
  return '<button type="button" class="console-move" data-pvp="'+id+'" data-charge="'+charge+'"'+(label==='Ultimate'?' data-ultimate':'')+' style="--move:'+color+'" '+
   (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note)+'">'+
-  arenaMoveContents({label,name:title,art,impact,note,key},enc)+'</button>';
+  arenaMoveContents({label,name:title,art:id==='guard'?'guard':art,artwork,impact,note,key},enc)+'</button>';
 }
 
 function moves(match,target,disabled,status,enc){
@@ -55,8 +55,8 @@ function moves(match,target,disabled,status,enc){
   return amount?stat(Math.min(amount,victim.hp))+' DMG'+(amount>=victim.hp?' · KO':''):'Shield absorbs hit';
  };
  const deck=[
-  {id:'strike',charge:0,label:'Attack',title:name(actor.basic),art:actor.basicArt||'prism',impact:damage(false),note:'+1 charge',disabled:!canAct,key:1,enc},
-  {id:'signature',charge:2,label:arenaUltimates.has(actor.id)?'Ultimate':'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],impact:home.energy<2?'Needs 2 charge':damage(true),
+  {id:'strike',charge:0,label:'Attack',title:name(actor.basic),art:actor.basicArt||'prism',artwork:{level:actor.id,kind:'basic',ranked:true},impact:damage(false),note:'+1 charge',disabled:!canAct,key:1,enc},
+  {id:'signature',charge:2,label:arenaUltimates.has(actor.id)?'Ultimate':'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],artwork:{level:actor.id,kind:'signature',ranked:true},impact:home.energy<2?'Needs 2 charge':damage(true),
    note:'2 charge'+(signatureNotes[actor.school]?' · '+signatureNotes[actor.school]:''),disabled:!canAct||home.energy<2,key:2,enc},
   {id:'guard',charge:0,label:'Defense',title:'Guard',art:'shield',impact:'+'+stat(previewDuelGuard(actor,match.statsVersion))+' shield',note:'+2 charge',
    disabled:!canAct,key:3,enc}

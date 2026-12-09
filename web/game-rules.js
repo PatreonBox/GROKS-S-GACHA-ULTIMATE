@@ -411,7 +411,8 @@ const rules={
  'arena.move':{run:({w,args:{id,seq,move,target,actor},now})=>{
   requireRule(key(id)&&within(seq,0,100000)&&(within(target,0,3)||move==='retreat')&&(actor==null||within(actor,0,3)),'Choose a valid arena move.');
   const previousXp=arenaPlayerXp(w.battle);
-  const battle=playTurn(w,id,seq,move,target,now,randomUnit,actor);
+  requireRule(actor==null||actor===w.battle?.turn,'This ally is waiting for its turn.');
+  const battle=playTurn(w,id,seq,move,target,now,randomUnit);
   if(battle.campaignReceipt?.first){
    const keys=rewardDemonKeys(w,campaignKeyReward(stageForBattle(battle)));
    battle.campaignReceipt.demonKeys=keys;

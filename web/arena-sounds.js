@@ -1,5 +1,6 @@
 import {topDemonAttacks} from './top-demon-attacks.js';
 import {arenaUltimates} from './arena-ultimates.js';
+import {bloopId} from './bloop-breach.js';
 
 // Ordered charge, anticipation, release, hit, impact layer, and aftermath for each cinematic.
 const scores=new Map([
@@ -18,7 +19,7 @@ const soundtrack=new Map([
  [117692518,'blast'],[138781722,'killstealer'],[110534288,'baseAfterBase'],[107805281,'menace']
 ]);
 const punchlines=new Map([
- [117692518,'error'],[135661111,'waterTerror'],[116174063,'victory'],[145709435,'error'],
+ [117692518,'error'],[116174063,'victory'],[145709435,'error'],
  [89496627,'fireCall'],[134541844,'cluck'],[75206202,'cheer'],[94359172,'fireRush'],
  [90477539,'groan'],[114990369,'cluck'],[48991380,'demonLine']
 ]);
@@ -57,6 +58,11 @@ const arts={
 
 export function arenaSoundFor(event){
  const scene=topDemonAttacks.get(event.arenaScene),ultimate=event.signature&&event.kind!=='follow'&&arenaUltimates.get(event.arenaScene);
+ if(event.arenaScene===bloopId){
+  if(!event.signature)return {release:'bloopPing',hit:'bubbles'};
+  if(event.kind==='follow')return {hit:'splash'};
+  return {charge:'bloopCall',build:'bloopPing',release:'surf',hit:'bloopBite',accent:'bloopDepth',tail:'bubbles'};
+ }
  if(ultimate){
   const [charge,build,release,hit,accent,tail,music]=scores.get(event.arenaScene);
   const beats=ultimate.scene==='ballPit'?{name:'bounce',count:4}:null;

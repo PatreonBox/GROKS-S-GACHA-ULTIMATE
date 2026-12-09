@@ -148,13 +148,12 @@ export function liveRiposte(unit,seq){
  return unit?.hp>0&&riposte&&seq<riposte.expires?riposte:null;
 }
 
-export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.random,requestedActor){
+export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.random){
  const b=wallet.battle;
  if(!b||b.id!==id||b.seq!==seq||b.status!=='active')throw Error('This turn has already been resolved.');
  if(!['strike','pulse','guard','break','retreat'].includes(move))throw Error('Choose a battle action.');
- const actorIndex=requestedActor??b.turn,actor=b.allies[actorIndex];
- const swap=actorIndex!==b.turn;
- if(!actor?.hp||(swap&&(b.relayAt||0)>seq))throw Error('That teammate cannot relay this turn.');
+ const actorIndex=b.turn,actor=b.allies[actorIndex];
+ if(!actor?.hp)throw Error('This turn has already been resolved.');
  const intent=enemyIntent(b),foeTarget=b.enemies[target],{kit,cost,wait}=tacticDescription(b,actor),key=b.remix===86084399?keyTarget(b):-1;
  if(move!=='retreat'&&!foeTarget?.hp)throw Error('Choose a standing enemy.');
  if(move==='pulse'&&(wait||b.charge<cost))throw Error(wait?'That signature is cooling down.':'Build more charge first.');
@@ -163,7 +162,6 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  if(b.damageDealt==null||b.damageTaken==null)Object.assign(b,battleDamageTotals(b));
  b.events=[];b.seq++;
  if(move==='retreat'){b.status='retreated';b.log.unshift('Squad withdrew with all earned bounties.');return b}
- if(swap)b.relayAt=seq+(stageForBattle(b)?.relay||3);
  let interrupted=false;
  const emit=(kind,side,index,amount,extra={})=>b.events.push({kind,side,index,amount,...extra});
  const notes=[];
@@ -429,9 +427,9 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
 
 // Resolve a copy at the midpoint damage roll. The preview uses the same shields,
 // riders, knockouts and enemy targeting as the committed turn.
-export function forecastMove(b,move,target,actor){
+export function forecastMove(b,move,target){
  const preview={coins:0,battle:structuredClone(b)};
- playTurn(preview,b.id,b.seq,move,target,0,()=>.5,actor);
+ playTurn(preview,b.id,b.seq,move,target,0,()=>.5);
  const events=preview.battle.events;
  const damage=events.filter(e=>['strike','pulse','follow','retaliate','execute'].includes(e.kind));
  return {
@@ -446,7 +444,7 @@ export function forecastMove(b,move,target,actor){
 const walletFrom = async (action,args) => (await gameCommand(action,args)).wallet;
 export const saveSquad = (ids,finishes) => walletFrom('arena.squad',{ids,finishes});
 export const enterArena = (ids,tier,remixId=null,{campaign=false}={}) => walletFrom('arena.begin',{ids,tier,remixId,campaign});
-export const battleAction = (id,seq,move,target,actor) => gameCommand('arena.move',{id,seq,move,target,actor},undefined,{deferReward:true});
+export const battleAction = (id,seq,move,target) => gameCommand('arena.move',{id,seq,move,target},undefined,{deferReward:true});
 export const equipTechnique = (id,seq,actor,choice) => walletFrom('arena.technique',{id,seq,actor,choice});
 export const leaveResults = id => walletFrom('arena.leave',{id});
 export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{

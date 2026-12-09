@@ -68,7 +68,8 @@ function flight(stamp,trace,q,short){
    const x=baseX+nx*offset*lane,y=baseY+ny*offset*lane;
    const direction=before===f?angle:Math.atan2(dy*(f-before)+ny*(offset-previous)*lane,dx*(f-before)+nx*(offset-previous)*lane);
    const rotation=steered.has(tile)?direction:rolling.has(tile)?(q*5-i*.42)*lane:0;
-   const height=size*(i===0?(shape==='rush'?1.06:.85):.55-i/copies*.24);
+   const lead=short?.90:shape==='rush'||shape==='rise'?1.47:1.22;
+   const height=size*(i===0?lead:.52-i/copies*.23);
    stamp(tile,x,y,height,opacity*(lane<0?.72:1),rotation);
   }
  }
@@ -107,6 +108,11 @@ function contact(stamp,trace,q){
  if(q<at)return;
  const time=bound((q-at)/(1-at)),fade=(1-time)**1.1;
  const point=shape==='bless'?a:b;
+ // The authored prop leads the impact. The surrounding sprites carry its motion out from contact.
+ const power=1-smooth(time*1.85);
+ const sweep=shape==='pierce'||shape==='wash'||shape==='walls';
+ stamp(tile,point.x,point.y,size*(1.08+.46*smooth(time*2)),power*.90,
+  sweep?angle:shape==='well'?angle*time*.4:0);
  const burst=1+Math.min(8,Math.floor(time*10));
  if(shape==='rings'||shape==='wash'||shape==='well'||shape==='bless'){
   for(let i=0;i<2;i++){
