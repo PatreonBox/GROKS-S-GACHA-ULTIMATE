@@ -151,7 +151,10 @@ export function createRewardFlight(format=headerAmount){
   for(const [kind,{badge,image}] of fallback)destinations.set(kind,{point:rewardOrigin(image),badge});
  }
  function hit(b,badge,changed){
-  if(finish(b.ticket))changed.add(b.kind);
+  if(finish(b.ticket)){
+   changed.add(b.kind);
+   b.onLand?.();
+  }
   if(b.streamed){
    const now=performance.now();
    if(now-lastCoinPulse<205)return;
@@ -255,7 +258,7 @@ export function createRewardFlight(format=headerAmount){
   setup();
   if(!raf)raf=requestAnimationFrame(frame);
  }
- function launch(ticket,origin,{small=false,front=false,streamed=false}={}){
+ function launch(ticket,origin,{small=false,front=false,streamed=false,onLand}={}){
   if(!tickets.has(ticket))return;
   const amount=ticket.units/10,count=streamed?1:rewardSpriteCount(ticket.kind,amount);
   if(!count||document.hidden||!origin){settle(ticket);return}
@@ -280,7 +283,7 @@ export function createRewardFlight(format=headerAmount){
     occupied-=old.sprites.length;settle(old.ticket);bursts.splice(i,1);
    }
   }
-  bursts.push({ticket,kind:ticket.kind,small,streamed,force:front,from,sprites,reduce,label:streamed?'':'+'+format(amount),at:performance.now()});
+  bursts.push({ticket,kind:ticket.kind,small,streamed,force:front,from,sprites,reduce,onLand,label:streamed?'':'+'+format(amount),at:performance.now()});
   if(!raf)raf=requestAnimationFrame(frame);
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});

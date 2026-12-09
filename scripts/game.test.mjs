@@ -23,8 +23,12 @@ import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
 import {skillsFor,arenaSkillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
 import {topDemonAttacks} from '../web/top-demon-attacks.js';
-import {arenaSprite,signatureSprite} from '../web/arena-sprites.js';
+import {arenaSprite,signatureSprite,ultimateSprite} from '../web/arena-sprites.js';
 import {paintDemonCast} from '../web/demon-cast.js';
+import {arenaUltimates} from '../web/arena-ultimates.js';
+import {paintUltimateBasic,paintUltimateCast} from '../web/ultimate-sprites.js';
+import {arenaSoundFor} from '../web/arena-sounds.js';
+import {gdArenaCore,gdArenaElements,gdArenaStings} from '../web/gd-arena-clips.js';
 import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
 import {drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,stepDrill} from '../web/drill-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
@@ -2930,6 +2934,46 @@ test('every bundled Main List top 75 card casts its own three-phase GD signature
   frames.add(draws.join('|'));
  }
  assert.equal(frames.size,75);
+});
+
+test('the first ten ranked Arena cards use distinct sprite cinematics and contact soundtracks',()=>{
+ assert.deepEqual([...arenaUltimates.keys()],[...topDemonAttacks.keys()].slice(0,10));
+ const effects={...gdArenaCore,...gdArenaElements},scores=new Set();
+ for(const [id,scene] of topDemonAttacks){
+  const event={arenaScene:id,signature:true,kind:'pulse',art:scene.art};
+  const score=arenaSoundFor(event),basic=arenaSoundFor({...event,signature:false});
+  for(const [key,clip] of Object.entries({...score,music:undefined})){
+   if(typeof clip==='string')assert.ok(effects[clip],key+' '+clip);
+  }
+  for(const clip of Object.values(basic))if(clip)assert.ok(effects[clip],clip);
+  if(score.music)assert.ok(gdArenaStings[score.music]);
+  if(score.beats)assert.ok(effects[score.beats.name]);
+  scores.add([score.charge,score.release,score.hit,score.accent].join('/'));
+  const ultimate=arenaUltimates.get(id);
+  if(!ultimate)continue;
+  const timing=attackTiming(event,false);
+  assert.equal(timing.ultimate,ultimate);
+  assert.equal(attackTiming(event,true).duration,170);
+  assert.ok(timing.duration>=2100&&timing.duration<=2600);
+  assert.ok(score.charge&&score.release&&score.hit&&score.accent);
+  const trace={a:{x:250,y:640},b:{x:441,y:212},angle:Math.atan2(-428,191),size:110,at:timing.at,
+   ultimate,scene,targets:[{x:551,y:213}]};
+  const atlasTiles=new Set();
+  let stamps=0;
+  const stamp=(tile,...args)=>{
+   assert.ok(tile==='prism'||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
+   assert.ok(args.every(Number.isFinite),scene.signature);
+   if(ultimateSprite(tile))atlasTiles.add(tile);
+   stamps++;
+  };
+  for(const phase of [.12,.35,timing.at,timing.at+.16,.94]){
+   stamps=0;paintUltimateCast(stamp,trace,phase);
+   assert.ok(stamps>=8&&stamps<=50,scene.signature+' at '+phase+' used '+stamps+' sprites');
+  }
+  assert.ok(atlasTiles.size>=5,scene.signature);
+  stamps=0;paintUltimateBasic(stamp,trace,.54);assert.equal(stamps,2);
+ }
+ assert.ok(scores.size>=60);
 });
 
 test('each Extreme Demon can equip two card-specific signatures without changing existing moves',async()=>{

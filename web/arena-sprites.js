@@ -4,6 +4,7 @@ export const spriteCell=128;
 export const spriteColumns=8;
 export const signatureAtlas='/interface-art/arena/gd-signatures.webp';
 export const signatureCell=96;
+export const ultimateAtlas='/interface-art/arena/gd-ultimates.webp';
 const rows=[
  'wave bullet scythe crystal saw eye shield pulse',
  'portal storm magma lunar thorns gear comet abyss',
@@ -21,9 +22,19 @@ const signatureNames=[
  'heart gem'
 ];
 const signatureTiles=new Map(signatureNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
+const ultimateNames=[
+ 'gearFrame cross redRing monoGate crimsonGlow whiteCrack fog mirrorShine',
+ 'tower elevator arch arrowPink blackDisk violetRing haloStar spaceStreak',
+ 'geode gemShard crystalBloom volcano ember1 ember2 ember3 cinder',
+ 'waveCrest splash1 splash2 splash3 splash4 splash5 splash6 waterRibbon',
+ 'reticle greenGate limeRail greenChip orbRing planetoid starlight bluePhase',
+ 'iceSpire auroraBand iceFlare iceFlake whiteBeam whiteOrb spikeRail jawBlock'
+];
+const ultimateTiles=new Map(ultimateNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
 
 export function arenaSprite(name){return tiles.get(name)||tiles.get('prism')}
 export function signatureSprite(name){return signatureTiles.get(name)}
+export function ultimateSprite(name){return ultimateTiles.get(name)}
 
 export function moveSpriteStyle(name){
  const [x,y]=arenaSprite(name);

@@ -4,6 +4,7 @@ import {combatLogText} from './display-numbers.js';
 import {enemyIntent,tacticDescription,forecastMove,liveOrb,linkOrbs,liveRiposte,riposteBonus} from './battle-engine.js';
 import {arenaSkillsFor,technique,hasOpening,techniquesFor,techniqueStyles,signatureCost,signatureDetail,mirroredSkill,execution} from './card-skills.js';
 import {topDemonAttacks} from './top-demon-attacks.js';
+import {arenaUltimates} from './arena-ultimates.js';
 import {moveArt,moveArts} from './combat-arts.js';
 import {stat} from './card-economy.js';
 import {ico} from './icons.js';
@@ -18,10 +19,11 @@ function commands(b,actor,target){
  const enabledBreak=intent.charged&&b.charge>0;
  const title=name=>name.startsWith(a.name+' · ')?name.slice(a.name.length+3):name;
  const borrowed=mirroredSkill(kit,victim,arenaSkillsFor),signature=borrowed||kit;
+ const ultimate=arenaUltimates.has(kit.signatureScene)||kit.cost>=3||cost>=3;
  const details=borrowed?'Copies '+borrowed.signatureName+'. '+signatureDetail(borrowed):signatureDetail(kit);
  const moves=[
   {id:'strike',charge:0,label:'Attack',name:title(kit.basicName),art:kit.basicArt,reason:'',bonus:!!riposte,note:riposte?'+'+ripostePct+'% riposte · +1 charge':'+1 charge',detail:technique(kit,kit.basic).text+' Primes the '+linkOrbs[a.role].name+' for two turns.'+(riposte?' Uses the open riposte for +'+ripostePct+'% damage.':'')},
-  {id:'pulse',charge:cost,ultimate:kit.cost>=3||cost>=3,label:kit.cost>=3||cost>=3?'Ultimate':'Signature',name:title(kit.signatureName),art:signature.signatureArt,reason:wait?'Ready in '+wait+(wait===1?' turn':' turns'):b.charge<cost?'Needs '+cost+' charge':'',note:cost+' charge'+(linked?' · Orb link':borrowed?' · Copy':boost?' · +20% opening':''),detail:details+(linked?' Triggers '+linkOrbs[orb.role].name+'.':'')},
+  {id:'pulse',charge:cost,ultimate,label:ultimate?'Ultimate':'Signature',name:title(kit.signatureName),art:signature.signatureArt,reason:wait?'Ready in '+wait+(wait===1?' turn':' turns'):b.charge<cost?'Needs '+cost+' charge':'',note:cost+' charge'+(linked?' · Orb link':borrowed?' · Copy':boost?' · +20% opening':''),detail:details+(linked?' Triggers '+linkOrbs[orb.role].name+'.':'')},
   {id:'break',charge:1,label:'Disrupt',name:'Break cast',art:'disrupt',reason:enabledBreak?'':intent.charged?'Needs 1 charge':'No charged cast',note:'1 charge · 3T seal',detail:'Auto-aim at '+b.enemies[intent.index].name+', cancel its charged attack, and seal its signature for three turns.'},
   {id:'guard',charge:0,label:'Cover',name:'Protect ally',art:'shield',reason:'',note:intent.staggered?'Heal · +1 charge':'Sets +'+coverPct+'% riposte',detail:'Restore '+(b.remix===10565740?'22':'12')+'% HP to '+b.allies[intent.aim].name+' and reduce incoming damage by 71%. Gain one charge. If the protected ally survives the cast, the next basic hit on its caster gains +'+coverPct+'% damage for three turns.'}
  ];

@@ -12,6 +12,7 @@ import {stat} from './card-economy.js';
 import {frameTint,playableCard} from './card-frame.js';
 import {features} from './level-access.js';
 import {topDemonAttacks} from './top-demon-attacks.js';
+import {arenaUltimates} from './arena-ultimates.js';
 
 const signed=n=>(n>0?'+':'')+compactStat(n);
 const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
@@ -41,7 +42,7 @@ function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
 
 function moveButton({id,label,title,art,impact,note,key,charge,disabled,enc}){
  const color=moveArts[art]?.color||'#8ce6f2';
- return '<button type="button" class="console-move" data-pvp="'+id+'" data-charge="'+charge+'" style="--move:'+color+'" '+
+ return '<button type="button" class="console-move" data-pvp="'+id+'" data-charge="'+charge+'"'+(label==='Ultimate'?' data-ultimate':'')+' style="--move:'+color+'" '+
   (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note)+'">'+
   arenaMoveContents({label,name:title,art,impact,note,key},enc)+'</button>';
 }
@@ -55,7 +56,7 @@ function moves(match,target,disabled,status,enc){
  };
  const deck=[
   {id:'strike',charge:0,label:'Attack',title:name(actor.basic),art:actor.basicArt||'prism',impact:damage(false),note:'+1 charge',disabled:!canAct,key:1,enc},
-  {id:'signature',charge:2,label:'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],impact:home.energy<2?'Needs 2 charge':damage(true),
+  {id:'signature',charge:2,label:arenaUltimates.has(actor.id)?'Ultimate':'Signature',title:name(actor.special),art:actor.signatureArt||schoolArt[actor.school],impact:home.energy<2?'Needs 2 charge':damage(true),
    note:'2 charge'+(signatureNotes[actor.school]?' · '+signatureNotes[actor.school]:''),disabled:!canAct||home.energy<2,key:2,enc},
   {id:'guard',charge:0,label:'Defense',title:'Guard',art:'shield',impact:'+'+stat(previewDuelGuard(actor,match.statsVersion))+' shield',note:'+2 charge',
    disabled:!canAct,key:3,enc}

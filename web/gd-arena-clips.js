@@ -1,0 +1,66 @@
+// Audio sprite offsets and lengths in seconds. The IDs come from the GD SFX library.
+export const gdArenaCore={
+ click:[0.0500,0.1325], // GD SFX 474
+ bounce:[0.2325,0.4000], // GD SFX 6769
+ groan:[0.6825,1.2600], // GD SFX 4538
+ jump:[1.9925,0.3600], // GD SFX 4328
+ coinPop:[2.4025,0.5400], // GD SFX 520
+ stone:[2.9925,1.2000], // GD SFX 537
+ fireCall:[4.2425,1.8360], // GD SFX 4451
+ air:[6.1285,0.8500], // GD SFX 3116
+ notification:[7.0285,0.9200], // GD SFX 566
+ debris:[7.9985,1.0400], // GD SFX 4290
+ lock:[9.0885,0.4900], // GD SFX 1072
+ splash:[9.6285,0.6000], // GD SFX 1992
+ plasma:[10.2785,0.5900], // GD SFX 20117
+ spark:[10.9185,0.3472], // GD SFX 6340
+ portalPop:[11.3157,0.4134], // GD SFX 23311
+ mechanism:[11.7791,0.8500], // GD SFX 4846
+ ledge:[12.6791,0.2846], // GD SFX 458
+ gate:[13.0137,1.0299], // GD SFX 1313
+ metal:[14.0936,0.4700], // GD SFX 872
+ saw:[14.6136,0.4815], // GD SFX 2099
+ bell:[15.1451,0.8200], // GD SFX 2853
+ switch:[16.0151,0.2437], // GD SFX 2338
+};
+export const gdArenaElements={
+ chain:[0.0500,0.8900], // GD SFX 1032
+ bubbles:[0.9900,0.6700], // GD SFX 2782
+ fireRush:[1.7100,0.9200], // GD SFX 1611
+ glass:[2.6800,0.8400], // GD SFX 2032
+ crystal:[3.5700,0.8200], // GD SFX 6337
+ iceCast:[4.4400,1.0800], // GD SFX 7761
+ iceBreak:[5.5700,1.1000], // GD SFX 20797
+ surf:[6.7200,1.2300], // GD SFX 20602
+ beam:[8.0000,0.8500], // GD SFX 14934
+ rewind:[8.9000,1.1200], // GD SFX 24241
+ glitch:[10.0700,0.6600], // GD SFX 24180
+ portal:[10.7800,1.0300], // GD SFX 23301
+ slam:[11.8600,0.7600], // GD SFX 4292
+ subDrop:[12.6700,1.2200], // GD SFX 6261
+ cluck:[13.9400,0.5045], // GD SFX 3533
+ error:[14.4945,0.3461], // GD SFX 13011
+ scan:[14.8906,0.5400], // GD SFX 2299
+ electric:[15.4806,0.8500], // GD SFX 7630
+ drum:[16.3806,0.8400], // GD SFX 9465
+ roar:[17.2706,1.1100], // GD SFX 783
+ demonLine:[18.4306,1.8800], // GD SFX 5107
+ cheer:[20.3606,0.8700], // GD SFX 6897
+ victory:[21.2806,1.1000], // GD SFX 5300
+ boom:[22.4306,1.0100], // GD SFX 1740
+ waveCharge:[23.4906,0.6196], // GD SFX 23310
+ mineral:[24.1602,0.8700], // GD SFX 22870
+ waterTerror:[25.0802,1.3800], // GD SFX 16440
+ warmZap:[26.5102,0.5200], // GD SFX 5585
+ eerie:[27.0802,0.6100], // GD SFX 16286
+};
+// Game soundtrack excerpts. Amethyst uses Waterflame’s Ricochet Love (Newgrounds 233860).
+export const gdArenaStings={
+ stalemate:[0.0500,1.4200],
+ tidal:[1.5200,1.4700],
+ blast:[3.0400,1.3200],
+ killstealer:[4.4100,1.4800],
+ baseAfterBase:[5.9400,1.3300],
+ menace:[7.3200,1.3800],
+ amethyst:[8.7500,1.4300],
+};

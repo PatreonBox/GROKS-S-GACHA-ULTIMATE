@@ -147,6 +147,24 @@
 .cast-title.is-ranked{border-inline-start:3px solid var(--cast-color);padding-inline-end:12px}
 .cast-title.is-ranked strong{font-size:clamp(17px,2.65vw,36px);white-space:normal;--gd-text-max:1em;line-height:1.05}
 .cast-title.is-ranked em{display:block;color:#e1ecf0;font:normal clamp(11px,1.28vw,17px)/1.13 var(--gd-print-font);margin-top:3px}
+.cast-title.is-ultimate{
+ isolation:isolate;overflow:hidden;width:max-content;max-width:min(90%,620px);min-width:min(310px,80%);
+ padding:8px clamp(13px,2.1vw,24px) 9px clamp(7px,1vw,10px);gap:clamp(7px,1vw,13px);
+ border-width:1px 1px 4px 4px;border-color:var(--cast-color);background:#100f1a;
+ box-shadow:0 7px 0 #070810a8,0 0 26px color-mix(in srgb,var(--cast-color) 34%,transparent);
+}
+.cast-title.is-ultimate::before{
+ content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(90deg,#101019 8%,#131522ec 42%,#08091357);
+}
+.cast-title .ultimate-cut-in-art{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;opacity:.78}
+.cast-title.is-ultimate .move-art{width:clamp(35px,5vw,62px);border-color:var(--cast-color)}
+.cast-title.is-ultimate strong{font-size:clamp(16px,3vw,42px);line-height:1.05;white-space:normal}
+.cast-title.is-ultimate small{white-space:normal;text-wrap:balance}
+.arena-view .damage-tag.ultimate-damage{
+ color:#fff6d0;background:color-mix(in srgb,var(--hit-ink) 25%,#28101a);border-color:var(--hit-ink);
+ font-size:clamp(21px,3vw,42px);text-shadow:0 2px #120c13;box-shadow:0 3px #08080d,0 0 18px var(--hit-ink);
+}
 .battle-lanes:has(>.cast-title.is-ranked) .versus{opacity:0}
 .technique-card .technique-quip,.card-move-detail .technique-quip{color:#ffda9a}
 .damage-tag.execution-tag{background:#352049;color:#f4deff;border-color:#e4a6ff;text-shadow:0 0 9px #e18bff}
@@ -671,6 +689,9 @@ body .live-arena .camera-tools [data-camera="level"][aria-pressed="true"]{--gd-p
  .live-arena .cast-title .move-art{width:28px}
  .live-arena .cast-title strong{font-size:clamp(15px,4vw,22px);line-height:1.1;white-space:normal;overflow-wrap:anywhere}
  .live-arena .cast-title small{font-size:11px;line-height:1.15}
+ .live-arena .cast-title.is-ultimate{width:max-content;max-width:89%;min-width:0;padding:6px 9px}
+ .live-arena .cast-title.is-ultimate .move-art{width:34px}
+ .live-arena .arena-view .damage-tag.ultimate-damage{font-size:clamp(16px,4vw,22px)}
  .live-arena .arena-view .damage-tag{font-size:clamp(13px,3.8vw,19px);padding:2px 3px}
  .live-arena .full-card :is(.game-card-byline,.collectible-footer>.game-card-meta){display:none}
  .live-arena .full-card.collectible-card>.game-card-art{aspect-ratio:16/9;flex:0 1 auto;min-height:0}

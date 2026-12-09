@@ -44,7 +44,7 @@ import {lockAttributes,lockBadge,lockedPage,setLevelLock,unlockIcon} from './lev
 import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkills,quoteMachine,quoteMineSkill} from './mine-economy.js';
 import {createPvpRoom} from './pvp-room.js';
 import {markGuide,newAreas,seenGuide} from './guide-progress.js';
-import {gameCommand,gameRead} from './game-client.js';
+import {gameCommand,gameRead,showAward} from './game-client.js';
 import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
 import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
 import {demonBanners} from './demon-banner.js';
@@ -635,10 +635,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  function inspectCard(button,row,owned){
   sound.play('inspect');
   if(owned){
+   if(Object.values(owned.prints||{}).some(print=>print.condition===3))sound.prepareSaleSound();
    openCardInspector({record:owned,wallet:()=>wallet,cover:localCover,sound,
     command:async(action,args,origin)=>{
+     const sold=action==='card.sellRipped';
      let data;
-     try{data=await gameCommand(action,args);}
+     try{data=await gameCommand(action,args,undefined,{deferReward:sold});}
      catch(error){
       if(/collection changed|no longer in your collection/i.test(error.message)){
        const [latest,inventory]=await Promise.all([readWallet(),readCollection()]);
@@ -646,10 +648,14 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
       }
       throw error;
      }
-     const sold=action==='card.sellRipped',paid=sold?data.result.paid:0;
+     const paid=sold?data.result.paid:0;
      const ticket=paid>0?rewards.reserve('coins',paid):null;
      applyWallet(data.wallet);
-     if(ticket)rewards.launch(ticket,origin,{small:true});
+     if(sold)showAward({...data,reward:{...data.reward,coin:false}});
+     if(ticket){
+      sound.playSaleSound(false,origin?(origin.x/Math.max(1,innerWidth)-.5)*.9:0);
+      rewards.launch(ticket,origin,{small:true,onLand:()=>sound.playSaleSound(true,.24)});
+     }
      cards=cards.map(c=>c.id===args.id?data.result.card:c).filter(c=>c.copies>0);
      if(view==='collection')binder(args.id);
      if(sold&&!data.result.card.copies)announce('Copy sold',{coins:paid});
