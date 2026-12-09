@@ -1,7 +1,7 @@
 import {campaignAttackClips} from './campaign-attack-sound.js';
 import {combatSupportClips} from './combat-support-sounds.js';
 import {combatReactionClips} from './combat-reaction-sounds.js';
-import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues} from './gd-arena-clips.js';
+import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues,gdShieldCues} from './gd-arena-clips.js';
 import {startRareScore} from './rare-scores.js';
 import {setGameMusicActive} from './game-music-focus.js';
 import {audioPercent,onAudioLevels} from './audio-levels.js';
@@ -68,7 +68,7 @@ const gameSamples={cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audi
  forgeHammer2:'/arcade-audio/training/hammer-2.mp3',forgeHammer3:'/arcade-audio/training/hammer-3.mp3',
  armyVictory:'/arcade-audio/army-victory.mp3',
  shards:'/reward-media/shards-sfx.mp3',campaignAttacks:'/campaign-sfx/campaign-attacks.mp3',combatSupport:'/campaign-sfx/support.mp3',combatReactions:'/campaign-sfx/reactions.mp3',
- arenaCore:'/campaign-sfx/gd-arena-core.mp3',arenaElements:'/campaign-sfx/gd-arena-elements.mp3',arenaStings:'/campaign-sfx/gd-stings.mp3',arenaBloop:'/campaign-sfx/gd-bloop.mp3',
+ arenaCore:'/campaign-sfx/gd-arena-core.mp3',arenaElements:'/campaign-sfx/gd-arena-elements.mp3',arenaStings:'/campaign-sfx/gd-stings.mp3',arenaBloop:'/campaign-sfx/gd-bloop.mp3',arenaShields:'/campaign-sfx/gd-shields.mp3',
  expFly:'/assets/audio/exp-fly.mp3',levelSingle:'/assets/audio/player-level-up.mp3',levelMulti:'/assets/audio/player-level-multi.mp3',levelMilestone:'/assets/audio/player-level-milestone.mp3'};
 const gameCues={
  forgeCharge:[[0,null],null,'gameStart','forgeCharge'],
@@ -402,16 +402,16 @@ export function createPackSound(){
   else preloadGame('campaignAttacks');
  }
  function preloadCombatSupport(){
-  for(const bank of ['combatSupport','combatReactions','gdDeath','arenaCore','arenaElements','arenaStings','arenaBloop']){
+  for(const bank of ['arenaShields','combatSupport','combatReactions','gdDeath','arenaCore','arenaElements','arenaStings','arenaBloop']){
    if(ctx)prepareGame(bank);
    else preloadGame(bank);
   }
  }
  function playArenaCue(name,{rate=1,pan=0,level=1,sale=false,onUnavailable}={}){
   if(!enabled||!name||document.hidden||!ctx)return;
-  const music=Object.hasOwn(gdArenaStings,name),bloop=Object.hasOwn(gdBloopCues,name),core=Object.hasOwn(gdArenaCore,name);
-  const bank=music?'arenaStings':bloop?'arenaBloop':core?'arenaCore':'arenaElements';
-  const clip=(music?gdArenaStings:bloop?gdBloopCues:core?gdArenaCore:gdArenaElements)[name],channel=music?'music':'sfx';
+  const music=Object.hasOwn(gdArenaStings,name),bloop=Object.hasOwn(gdBloopCues,name),shield=Object.hasOwn(gdShieldCues,name),core=Object.hasOwn(gdArenaCore,name);
+  const bank=music?'arenaStings':bloop?'arenaBloop':shield?'arenaShields':core?'arenaCore':'arenaElements';
+  const clip=(music?gdArenaStings:bloop?gdBloopCues:shield?gdShieldCues:core?gdArenaCore:gdArenaElements)[name],channel=music?'music':'sfx';
   if(!clip||audioPercent(channel)===0)return;
   const scene=generation,lane=music?'arenaMusic':sale?'saleSfx':'arenaSfx';
   let cancelled=false;

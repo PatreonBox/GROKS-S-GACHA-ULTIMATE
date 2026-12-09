@@ -1,5 +1,5 @@
 import {bestFinish,finishLabels} from './card-finishes.js';
-import {copyAt,copyProgress,editionOf,finishCount,preferredCopy,finishOf,visiblePaper} from './card-copies.js';
+import {copyAt,copyCondition,copyProgress,editionOf,finishCount,preferredCopy,finishOf,visiblePaper} from './card-copies.js';
 import {deployedCopyPrint} from './card-serials.js';
 import {copiesByFinish} from './trade-rules.js';
 
@@ -13,7 +13,7 @@ export function armyPrint(card,wallet,index=0){
  const print=deployedCopyPrint(card,index);
  const offset=index-(print.finish==='antimatter'?0:finishCount(card,'antimatter')+(print.finish==='standard'?finishCount(card,'holo'):0));
  const key=copyAt(card,print.finish,offset);
- return {...print,training:copyProgress(card,wallet||{},key)};
+ return {...print,training:copyProgress(card,wallet||{},key),condition:copyCondition(card,key)};
 }
 
 // Legacy ID-only squads use their best owned print. Explicit selections must still be owned.

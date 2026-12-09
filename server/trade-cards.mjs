@@ -42,9 +42,9 @@ function lockedForTrade(wallet,id,now){
  return '';
 }
 
-export function tradeCard(row,finish,wallet,progress=wallet?.training?.[row[0]]){
+export function tradeCard(row,finish,wallet,progress=wallet?.training?.[row[0]],condition){
  const id=row[0],difficulty=row[6],tier=cardCategories.indexOf(difficulty);
- const base=statsFor(row),stats=statsFor(row,progress,undefined,finish);
+ const base=statsFor(row),stats=statsFor(row,progress,undefined,finish,condition);
  const moves=skillsFor(row);
  return {id,title:row[1],creator:row[2]||'',difficulty,tier,finish,rank:tier>=10?row[10]||0:0,
   attack:stats.attack,hp:stats.maxHp,level:stats.level,role:stats.role,basePower:combatPower(base),
@@ -112,10 +112,10 @@ export async function browseCollection(db,playerId,wallet,{term,minimum,difficul
    const paperCopies=keys.map(key=>copySnapshot(card,wallet,key));
    const serials=cardSerials(card,type).filter(number=>!excluded.has(type+':s'+number));
    const copyStats=Object.fromEntries(paperCopies.map(copy=>{
-    const {attack,maxHp:hp,level}=statsFor(card.row,copy.training,undefined,type);
+    const {attack,maxHp:hp,level}=statsFor(card.row,copy.training,undefined,type,copy.condition);
     return [copy.key,{attack,hp,level}];
    }));
-   return [{...tradeCard(card.row,type,wallet,paperCopies[0]?.training||{}),owned,locked,paperCopies,copyStats,...(serials.length?{serials}:{})}];
+   return [{...tradeCard(card.row,type,wallet,paperCopies[0]?.training||{},paperCopies[0]?.condition),owned,locked,paperCopies,copyStats,...(serials.length?{serials}:{})}];
   });
  });
  return {cards,more:results.length>tradePageSize};

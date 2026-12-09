@@ -1,8 +1,9 @@
 import {tutorialRetreatMessage} from './tutorial-rules.js';
-import {shieldBadge} from './arena-vitals.js';
+import {greenKey,shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
 import {shieldRatio} from './combat-shield.js';
+import {fallenMarkup} from './arena-defeat.js';
 import {arenaLoadout} from './arena-loadout.js';
-import {copyProgress,finishOf,preferredCopy} from './card-copies.js';
+import {copyCondition,finishOf,preferredCopy} from './card-copies.js';
 import {openSquadEditor} from './squad-editor.js';
 import {squadPrint} from './squad-print.js';
 import {compactStat,exactAmount} from './display-numbers.js';
@@ -14,7 +15,7 @@ import {openTrainingPicker} from './training-picker.js';
 import {stat} from './card-economy.js';
 import {coinReward} from './coin-economy.js';
 import {difficulties,cardCategories,readCollection,readWallet,feedLevelCard} from './pack-engine.js';
-import {arenas,arenaPlayerXp,battleDamageTotals,statsFor,saveSquad,enterArena,battleAction,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
+import {arenas,arenaPlayerXp,battleDamageTotals,ownedPrintStats,statsFor,saveSquad,enterArena,battleAction,leaveResults,startRemix,recordRemix,checkpointRemix,enemyIntent,liveOrb,linkOrbs,liveRiposte,startDrill,checkpointDrill,finishDrill} from './battle-engine.js';
 import {campaignStages,campaignSurvivorLabel,campaignStageLabel,stageFor,stageForBattle,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,arenaOrb,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
@@ -140,7 +141,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(visible&&!on)rememberLobby();
   const changed=battleView!==next;
   battleView=next;gym=next==='training';arcadePage=next==='arcade';
-  if(on&&['campaign','arena'].includes(next)){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
+  if(on&&['campaign','battle'].includes(next)){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
   const route=on&&gym?trainingCard||null:null;
   if(route!==feedRoute){
    feedPicker?.closeWarning();feedRoute=route;pendingFeed=route;
@@ -157,7 +158,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function ownedStats(c,finish){
   const key=preferredCopy(c,finish);
-  return statsFor(c.row,copyProgress(c,wallet||{},key),undefined,finishOf(key));
+  return ownedPrintStats(c,wallet||{},key);
  }
  function chooseTrainee(){
   if(trainingPicker?.dialog.open||!owned.length)return;
@@ -212,11 +213,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function training(){
   if(!owned.length)return arcadeRankings.training()+'<section class="bt-panel training-empty gd-list-board"><img class="battle-mode-emblem" src="/assets/ui/training-zone.webp" alt=""><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a></section>';
-  const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),loadout=arenaLoadout(c.row),t=s.training,cap=s.drillCap;
+  const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),t=s.training,cap=s.drillCap;
+  const key=preferredCopy(c),finish=finishOf(key),condition=copyCondition(c,key);
   const controls='<button type="button" class="bt-primary training-pick-launch" data-training-pick aria-haspopup="dialog">'+ico('search')+gdText('Choose card')+'</button>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
    const maxed=t[id]>=cap,mastered=maxed&&cardGrowth(t,c.row[6]).maxed,injured=!healthy(c.id);
-   const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)},undefined,finishOf(preferredCopy(c)));
+   const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)},undefined,finish,condition);
    const unit=id==='endurance'?'0.1s durability':'1 '+drill.reward;
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
    const best=wallet.drillBest?.[c.id]?.[id]||0;
@@ -232,9 +234,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }).join('');
   return '<section class="training-panel gd-list-board"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
    '<div class="trainee-copy"><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+gdText(c.row[6]+(s.stage&&s.stage!==c.row[6]?' · '+s.stage:''))+
-   '</span><h2>'+gdText(c.row[1])+'</h2><div class="training-moves">'+loadout.map(({id,label,kit,level})=>{
+   '</span><h2>'+gdText(c.row[1])+'</h2><div class="training-moves">'+arenaLoadout(c.row).filter(move=>move.level<=s.level).map(({id,label,kit})=>{
     const name=id==='strike'?kit.basicName:kit.signatureName;
-    return '<span class="'+(s.level<level?'move-locked':'')+'" title="'+enc(name)+'">'+gdText(label+(level>1?' · Lv '+level:'')+(s.level<level?' · Locked':''))+'</span>';
+    return '<span>'+gdText(label+' · '+name)+'</span>';
    }).join('')+'</div><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+gdText(cap+' levels per drill')+'</b></div><small>'+gdText(trainingLabel(t))+'</small></div>'+controls+
    '</div><div data-card-growth></div></section>'+arcadeRankings.training()+'<div class="drill-library">'+drills+
@@ -246,9 +248,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    onStart:()=>startDrill(card.id,kind),onCheckpoint:checkpointDrill,
    onFinish:async(token,proof)=>{
     const result=await finishDrill(token,proof);arcadeRankings.refresh();applyWallet(result.wallet);
-    const finish=finishOf(preferredCopy(card));
+    const key=preferredCopy(card),finish=finishOf(key),condition=copyCondition(card,key);
     const before={...result.progress,xp:(result.progress.xp||0)-result.growth.xp,[kind]:result.progress[kind]-result.gained};
-    const old=statsFor(card.row,before,undefined,finish),next=statsFor(card.row,result.progress,undefined,finish);
+    const old=statsFor(card.row,before,undefined,finish,condition),next=statsFor(card.row,result.progress,undefined,finish,condition);
     return {...result,hpGain:next.maxHp-old.maxHp,attackGain:next.attack-old.attack};
    },onClose:()=>{trainingGame=null;if(visible)render()}});
  }
@@ -327,23 +329,22 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const locked=playback||!live||!u.hp;
   const label='Target '+u.name+', '+stat(u.hp)+' of '+stat(u.maxHp)+' HP';
   const key=enemy&&b.remix===86084399&&index===keyTarget(b),boss=enemy&&b.remix===u.id;
-  const badge=!u.hp?(enemy?'DEFEATED':'INJURED'):key?'GREEN KEY':turn?'YOUR TURN':incoming?'UP NEXT':boss?'REMIX BOSS':u.captain?'CAPTAIN':'';
   const primed=enemy&&liveOrb(u,b.seq),orb=primed&&linkOrbs[primed.role];
   const threatened=!enemy&&b.status==='active'&&enemyIntent(b)?.aim===index;
   const seal=(u.sealedUntil||0)-b.seq,riposte=enemy&&liveRiposte(u,b.seq);
   const flags=[seal>0?'Sealed '+seal+'T':'',u.marked?'Marked':'',u.weak?'Weak':'',
    u.staggerUntil>b.seq+1?'Staggered':'',u.evade===1?'Nullify ready':u.evade?'Dodge ready':'',u.fury?'Attack boosted':''].filter(Boolean);
   const shell='<div class="arena-slot" style="--unit:'+colors[u.tier]+'"><i class="arena-socket" aria-hidden="true"></i>'+
-   '<div class="arena-card-body card-stock"'+(!u.hp?' data-fallen':'')+'>'+cardChassis(u);
+   upNext(incoming&&u.hp)+(key&&u.hp?greenKey:'')+
+   '<div class="arena-card-body card-stock"'+fallenMarkup(u)+'>'+cardChassis(u);
   const shield=u.hp?u.shield:0;
   const state=shieldBadge(shield)+(orb?'<span class="tile-orb" style="--orb:'+orb.color+'" title="'+orb.name+' · '+(primed.expires-b.seq)+' turns">'+arenaOrb(orb.sprite)+'<b>'+(primed.expires-b.seq)+'</b></span>':'')+
    (flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
-   (riposte?'<span class="riposte-flag" title="Riposte · +'+Math.round(riposte.boost*100)+'% attack · '+(riposte.expires-b.seq)+' turns">↶ +'+Math.round(riposte.boost*100)+'%</span>':'')+
-   (badge?'<b class="combat-badge">'+badge+'</b>':'');
+   (riposte?'<span class="riposte-flag" title="Riposte · +'+Math.round(riposte.boost*100)+'% attack · '+(riposte.expires-b.seq)+' turns">↶ +'+Math.round(riposte.boost*100)+'%</span>':'');
   return shell+playableCard(u,coverSource,{tag:enemy?'button':'div',owned:enemy?null:byId(u.id),live:true,eager:true,
    classes:'fighter full-card '+(picked?'targeted ':'')+(turn?'acting ':'')+(!u.hp?'down ':'')+(boss?'remix-boss ':'')+(threatened?'threatened':''),
    attrs:'data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp-ratio:'+(u.hp/u.maxHp)+';--shield-ratio:'+shieldRatio(shield,u.maxHp)+'"'+(enemy?(locked?' disabled':'')+
-    ' aria-pressed="'+picked+'" aria-label="'+enc(label+(orb?', '+orb.name+' primed for '+(primed.expires-b.seq)+' turns':'')+(riposte?', riposte ready':''))+'"':
+    ' aria-pressed="'+picked+'" aria-label="'+enc(label+(key?', green key':'')+(orb?', '+orb.name+' primed for '+(primed.expires-b.seq)+' turns':'')+(riposte?', riposte ready':''))+'"':
     turn?' aria-current="true"':''),
    after:'<span class="fighter-state">'+state+'</span>'})+'</div></div>';
 
@@ -411,7 +412,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    else card.removeAttribute('aria-current');
    card.querySelector('[data-vital]').textContent=state.querySelector('[data-vital]').textContent;
    card.querySelector('.fighter-state').replaceWith(state.querySelector('.fighter-state'));
-   card.closest('.arena-card-body').toggleAttribute('data-fallen',card.classList.contains('down'));
+   syncFallenCard(card,state);
   }
  }
  function rememberLobby(){

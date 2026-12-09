@@ -1,7 +1,7 @@
 import {cardShowcaseLimit} from '../web/profile-showcase-rules.js';
 import {computerPlan,computerResident,visitorResident} from '../web/kingdom-computer.js';
 import {houseResidentCapacity} from '../web/kingdom-house-layout.js';
-import {statsFor} from '../web/battle-engine.js';
+import {ownedPrintStats} from '../web/battle-engine.js';
 import {visiblePaper,copyCondition,editionOf,finishOf,leadCopy} from '../web/card-copies.js';
 import {cardSerials} from '../web/card-serials.js';
 import {schools,skillsFor} from '../web/card-skills.js';
@@ -39,7 +39,7 @@ export function showcaseCards(records,wallet){
  const entries=records.filter(card=>card.copies>0&&Array.isArray(card.row)).map(card=>{
   if(!wallet.showcaseCards?.includes(card.id))return {card,...strongestOwnedPrint(card,wallet)};
   const key=leadCopy(card);
-  const stats=statsFor(card.row,wallet.training?.[card.id],undefined,finishOf(key));
+  const stats=ownedPrintStats(card,wallet,key);
   return {card,stats,key,power:combatPower(stats)};
  });
  const byId=new Map(entries.map(entry=>[entry.card.id,entry]));

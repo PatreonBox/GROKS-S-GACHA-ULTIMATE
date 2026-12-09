@@ -25,6 +25,8 @@ import {skillsFor,arenaSkillsFor} from '../web/card-skills.js';
 import {topDemonAttacks} from '../web/top-demon-attacks.js';
 import {arenaSprite,motifSprite,signatureSprite,ultimateSprite} from '../web/arena-sprites.js';
 import {areaContacts} from '../web/card-combat.js';
+import {defeatFromHit} from '../web/arena-defeat.js';
+import {maxPracticeProgress,openPvpPractice,practiceCatalogue} from '../web/pvp-practice.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
 import {paintBasicContact,paintDemonCast,paintRankedBasic} from '../web/demon-cast.js';
 import {arenaUltimates} from '../web/arena-ultimates.js';
@@ -3034,6 +3036,8 @@ test('The Bloop groups its actual area hits and knockouts without defeating a su
  const {hits,fallen}=areaContacts(battle.events).get(cast.castKey);
  assert.deepEqual(hits.map(event=>event.index),[1,2,3]);
  assert.deepEqual(fallen.map(event=>event.index),[0,1,2]);
+ assert.ok(fallen.every(event=>event.defeat==='swallowed'));
+ assert.equal(battle.enemies[3].defeat,undefined);
  assert.equal(battle.enemies.filter(e=>e.hp>0).length,1);
  const champion=arenaCard(caster,{xp:xpAt(38)}),enemies=rivals.map(row=>arenaCard(row));
  Object.assign(enemies[3],{hp:500_000_000,maxHp:500_000_000});
@@ -3042,6 +3046,55 @@ test('The Bloop groups its actual area hits and knockouts without defeating a su
  applyMove(duel,{kind:'ultimate',target:0});
  assert.equal(duel.lastAction.area,true);
  assert.equal(duel.sides[1].cards.filter(e=>e.hp>0).length,1);
+ assert.deepEqual(enemies.map(card=>card.defeat),['swallowed','swallowed','swallowed',undefined]);
+ assert.ok(duel.lastAction.changes.filter(card=>card.hp===0).every(card=>card.defeat==='swallowed'));
+});
+
+test('lethal attacks use their element and fire changes to ash only at high overkill',async()=>{
+ assert.equal(defeatFromHit({arenaScene:135661111},90,100),'flip');
+ assert.equal(defeatFromHit({arenaScene:119544028,signature:true},0,100),'void');
+ assert.equal(defeatFromHit({arenaScene:86407629},75,100),'soaked');
+ assert.equal(defeatFromHit({art:'magma'},44,100),'burned');
+ assert.equal(defeatFromHit({art:'magma'},45,100),'ashes');
+ const flamewall=(await pool('Extreme Demon')).find(row=>row[0]===126242564);
+ const [easy,rival]=await pool('Easy');
+ const battle=makeBattle([flamewall],[easy,rival],10,()=>.5);
+ battle.allies[0].attack=150;
+ Object.assign(battle.enemies[0],{hp:100,maxHp:100});
+ playTurn({battle,coins:0},battle.id,0,'strike',0,0,()=>.5);
+ assert.equal(battle.enemies[0].defeat,'burned');
+ for(const [shield,defeat] of [[0,'ashes'],[1,'burned']]){
+  const caster={...arenaCard(flamewall),attack:145},target={...arenaCard(easy),hp:100,maxHp:100,shield};
+  const duel=newDuel([{cards:[caster]},{cards:[target]}],0);
+  applyMove(duel,{kind:'strike',target:0});
+  assert.equal(target.defeat,defeat,'the shield absorbs damage before the ash threshold');
+ }
+});
+
+test('admin PvP practice offers the draw pools in every finish and runs a local max-level fight',async()=>{
+ const rows=await Promise.all([...difficulties,'Impossible'].map(pool));
+ const catalogue=practiceCatalogue(rows);
+ assert.equal(catalogue.length,new Set(rows.flat().map(row=>row[0])).size);
+ const unusual=catalogue.find(card=>card.row[6]==='Impossible');
+ assert.deepEqual([unusual.copies,unusual.holoCopies,unusual.antimatterCopies],[3,1,1]);
+ let saved;
+ const lab=await openPvpPractice(()=>pool('Extreme Demon'),()=>catalogue,null,next=>{saved=structuredClone(next)});
+ await lab.perform({action:'squad',ids:[unusual.id],finishes:{[unusual.id]:'antimatter'}});
+ const [bloop]=catalogue.filter(c=>c.id===135661111);
+ await lab.perform({action:'squad',side:'rival',ids:[bloop.id]});
+ const {match,deck}=await lab.perform({action:'practice'});
+ const stats=statsFor(unusual.row,maxPracticeProgress(unusual.row),undefined,'antimatter');
+ assert.equal(deck[0].level,cardLevelCap(unusual.row[6]));
+ assert.deepEqual([deck[0].maxHp,deck[0].attack],[stats.maxHp,stats.attack]);
+ assert.deepEqual(match.sides.map(side=>side.energy),[4,4]);
+ assert.ok(match.friendly);
+ const turn={action:'move',match:match.id,revision:match.revision,move:{kind:'signature',target:0}};
+ const {match:acted,stats:rank}=await lab.perform(turn);
+ assert.ok(acted.lastAction);assert.equal(acted.ratings,undefined);
+ assert.deepEqual(rank,{elo:0,wins:0,losses:0,placements:0});
+ await assert.rejects(lab.perform(turn),/changed/);
+ const reopened=await openPvpPractice(()=>pool('Extreme Demon'),()=>catalogue,saved,()=>{});
+ assert.equal(reopened.state().match.revision,acted.revision);
 });
 
 test('the first ten ranked Arena cards use distinct sprite cinematics and contact soundtracks',()=>{
@@ -5095,6 +5148,25 @@ test('premium finishes boost combat stats from the owned copy while prior Army r
   const old=beginArmyRun({...run,statsVersion:3,encounterVersion:2,players}).teams[0][0];
   assert.deepEqual([old.maxHp,old.attack],[standard.maxHp,standard.attack]);
   assert.equal(trade.basePower,tradeCard(row,'standard').basePower);
+ }
+});
+
+test('wear follows the deployed print in each combat mode and leaves older snapshots intact',async()=>{
+ const {armyPrint,squadPrint}=await import('../web/squad-print.js');
+ const {strongestOwnedPrint}=await import('../server/player-rankings.mjs');
+ const [row]=await pool('Extreme Demon'),id=row[0],progress={xp:xpAt(14)},wallet={training:{[id]:progress}};
+ const healthy=statsFor(row,progress);
+ for(const [condition,factor] of [[1,.85],[2,.7],[3,.2]]){
+  const card={id,row,copies:1,prints:{'standard:u1':{condition}}};
+  const print=squadPrint(card),army=armyPrint(card,wallet);
+  const expected=[healthy.maxHp,healthy.attack].map(amount=>Math.round(amount*factor));
+  const campaign=makeBattle([row],[row],10,()=>.5,wallet.training,{[id]:print}).allies[0];
+  const duel=arenaCard(row,progress,false,print.finish,print.paper.condition);
+  const fighter=makeArmyBattle([{row,...army}],[{row}],'harbor',10).teams[0][0];
+  const {stats:best}=strongestOwnedPrint(card,wallet);
+  for(const unit of [campaign,duel,fighter,best])assert.deepEqual([unit.maxHp,unit.attack],expected);
+  assert.equal(statsFor(row,progress,4,'standard',condition).attack,healthy.attack);
+  if(condition===3)assert.equal(strongestOwnedPrint({...card,copies:2},wallet).key,'standard:u2');
  }
 });
 

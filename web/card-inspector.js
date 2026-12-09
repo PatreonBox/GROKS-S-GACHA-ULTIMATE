@@ -98,8 +98,8 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   $('[data-use]').disabled=active||pending;$('[data-use]').hidden=card.copies<=1;
   $('[data-mode]').setAttribute('aria-pressed',String(mode==='touch'));$('[data-break]').setAttribute('aria-pressed',String(mode==='break'));
   $('[data-sell]').hidden=!sale;$('[data-sell]').innerHTML=sale?ico('coin')+' '+gdText('Sell for '+sale):'';
-  $('[data-wear]').textContent=condition===3?(mark.pieces?.length||2)+' pieces':mark.wear?'Paper stress '+Math.round(mark.wear/375*100)+'%':'';
-  const hint=mode==='touch'?'Drag anywhere to fold. Release lightly to let it spring back, or fold firmly to leave a crease.':
+  $('[data-wear]').textContent=condition?(100-remainingPercent[condition])+'% less HP and ATK':mark.wear?'Paper stress '+Math.round(mark.wear/375*100)+'%':'';
+  const hint=mode==='touch'?'Drag to flex the card. Release to let it spring back.':
    mode==='break'?'Drag slowly to fold. Pull sharply and release to tear. Ease back to relax the paper. Keyboard: hold Space, then release.':'Drag to turn the card. Scroll or pinch to zoom.';
   $('[data-tip]').textContent=hint;stage.setAttribute('aria-label',hint+(mode==='touch'?' Press Space to flex the center.':''));
   stage.dataset.handlingMode=mode;choices();model.setPrint(card,w,key,cover);drawPaper();
@@ -126,13 +126,13 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   finally{pending=false;preview=null;dialog.removeAttribute('aria-busy');dialog.querySelector('.inspect-layout').inert=false;if(dialog.open)draw();}
  }
  async function handleDrag(g){
-  if(pending||question||mode==='turn')return;
-  const breaking=mode==='break'&&g.force>=tearThreshold(stiffness);
-  const force=breaking?g.force:g.bend??(mode==='touch'?g.force:0);
+  if(pending||question||mode!=='break')return;
+  const breaking=g.force>=tearThreshold(stiffness);
+  const force=breaking?g.force:g.bend??g.force;
   if(force<55){status('The paper sprang back.');return;}
   const angle=breaking?g.angle:((g.angle+270)%360)-180,oldBreaks=state().breaks||0;
-  const response=await save(breaking?'card.break':'card.touch',{x:g.x,y:g.y,angle,force,depth:g.depth,
-   ...(breaking?{confirmed:copyCondition(card,key)!==3,curve:g.curve||0}:{})});
+  const response=await save('card.break',{x:g.x,y:g.y,angle,force,depth:g.depth,
+   confirmed:true,...(breaking?{curve:g.curve||0}:{fold:true})});
   if(!response)return;
   const mark=state();
   if(breaking){
@@ -225,18 +225,24 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   if(!cancel&&g?.id===e.pointerId&&g.project)measurePull(g,e,false);
   trace.removeAttribute('d');fingers.delete(e.pointerId);gesture=null;stage.classList.remove('handling');
   if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);
-  const keepCrease=!cancel&&g?.id===e.pointerId&&g.bend>=55;
+  const keepCrease=!cancel&&g?.id===e.pointerId&&g.kind==='break'&&g.bend>=55;
   if(!keepCrease)preview=null;
-  if(!cancel&&fold&&g?.bend<55&&!matchMedia('(prefers-reduced-motion: reduce)').matches)settleFold(fold);
+  if(!cancel&&fold&&!keepCrease&&!matchMedia('(prefers-reduced-motion: reduce)').matches)settleFold(fold);
   else drawPaper();
-  if(!cancel&&g?.id===e.pointerId&&g.kind!=='turn')void handleDrag(g);
+  if(!cancel&&g?.id===e.pointerId){
+   if(g.kind==='break')void handleDrag(g);
+   if(g.kind==='touch')status('The paper sprang back.');
+  }
  }
  stage.onpointerup=e=>release(e,false);stage.onpointercancel=e=>release(e,true);
  stage.onkeydown=e=>{
   if(e.key===' '&&mode!=='turn'){
    e.preventDefault();
    if(!e.repeat&&!pending&&!question){
-    if(mode==='touch')void handleDrag({...model.midpoint(),force:100,angle:-48,depth:1});
+    if(mode==='touch'){
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)settleFold({...model.midpoint(),angle:-48,side:1,inset:19,depth:48});
+     status('The paper sprang back.');
+    }
     else{keyStart=e.timeStamp;status('Hold to build tension, then release.');}
    }
    return;

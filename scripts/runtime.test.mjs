@@ -35,7 +35,6 @@ import {readRoute} from '../web/demon-tiers.js';
 import {chestDropMotion,chestFormation,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
 import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-sound.js';
 import {playCardTurn} from '../web/card-combat.js';
-import {moveArt} from '../web/combat-arts.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
@@ -643,13 +642,11 @@ test('Live demon art uses public verification or level-matched completion videos
 });
 
 test('An enemy knockout plays the short GD death cue even with the combat bank loaded',async t=>{
- let finishFade;
- const fade=new Promise(resolve=>{finishFade=resolve});
  const particles=[],clips=[],globals={document:globalThis.document,window:globalThis.window,matchMedia:globalThis.matchMedia,Image:globalThis.Image,ResizeObserver:globalThis.ResizeObserver};
  const node={classList:{add(){},remove(){}},style:{setProperty(){}},dataset:{unit:'enemies-0'},offsetWidth:80,offsetHeight:30,offsetLeft:0,offsetTop:0,append(){},remove(){},setAttribute(){},
   getBoundingClientRect:()=>({left:0,top:0,width:80,height:30}),querySelector:()=>({src:'/test.webp'}),closest:()=>node};
  const field={...node,clientWidth:120,querySelector:()=>({querySelectorAll:()=>[]})};
- globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>{const particle={...node,dataset:{},getAnimations:()=>[{finished:fade}]};particles.push(particle);return particle},createTextNode:text=>text});
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false,createElement:()=>{const particle={...node,dataset:{}};particles.push(particle);return particle},createTextNode:text=>text});
  globalThis.matchMedia=()=>({matches:true});
  globalThis.Image=class {};
  globalThis.ResizeObserver=class {observe(){}disconnect(){}};
@@ -673,10 +670,10 @@ test('An enemy knockout plays the short GD death cue even with the combat bank l
   t.mock.timers.tick(1);
   assert.deepEqual(clips,[{url:'/assets/audio/gd-death.mp3?v=2',offset:.04,length:.82}]);
   assert.deepEqual(bounties,[0]);
-  assert.equal(particles.find(el=>el.dataset.reaction==='knockdown').innerHTML,moveArt('skull'));
+  assert.equal(node.dataset.defeat,'flip');
+  assert.ok(!particles.some(el=>el.dataset.reaction==='knockdown'));
   assert.match(particles.find(el=>el.className==='damage-tag payout').innerHTML,/\+11 .*packs\/coin\.png/);
-  t.mock.timers.tick(2_000);assert.equal(finished,false);
-  finishFade();await fade;assert.equal(finished,true);
+  t.mock.timers.tick(2_000);assert.equal(finished,true);
   stop();
  }finally{Object.assign(globalThis,globals);}
 });
@@ -2613,17 +2610,20 @@ test('trade copy selection skips ripped stock, pages large stacks, and rechecks 
  assert.equal(f.owned(b,id).prints['standard:u1'].condition,2);
 });
 
-test('freehand paper gestures remember the point and direction, allow further tears and isolate sibling copies',async t=>{
+test('touch springs back while deliberate folds and tears wear only the chosen print',async t=>{
  const f=tradeFixture(t),[row]=await tradePool('Easy'),id=row[0],owner=f.player('paper_gesture'),copy='standard:u2';
  f.card(owner,row,2);
  let revision=0;
  async function gesture(action,args={},status=200){
   const response=await f.command(owner,action,{id,copy,revision,x:41.6,y:76.9,angle:-37,depth:1,force:100,...args},status);
-  if(response.wallet)revision=response.wallet.cardsRevision;
+  if(response.wallet)revision=response.wallet.cardsRevision??0;
   return response.result?.card?.prints?.[copy];
  }
  let mark;
- for(let i=0;i<8;i++)mark=await gesture('card.touch');
+ for(let i=0;i<8;i++)assert.equal(await gesture('card.touch'),undefined);
+ assert.equal(revision,0);
+ assert.equal(f.owned(owner,id).prints,undefined);
+ for(let i=0;i<8;i++)mark=await gesture('card.break',{confirmed:true,fold:true});
  assert.equal(mark.condition,2);assert.equal(mark.folds[0].x,41.6);assert.equal(mark.folds[0].angle,-37);
  await gesture('card.break',{confirmed:false},400);
  await gesture('card.break',{confirmed:true,x:-1},400);

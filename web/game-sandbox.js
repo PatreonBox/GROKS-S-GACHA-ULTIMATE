@@ -1,5 +1,5 @@
 import {newWallet,prepareGameAction} from './game-rules.js';
-import {normalizeWallet,pool,orderedPull} from './pack-engine.js';
+import {cardCategories,normalizeWallet,pool,orderedPull} from './pack-engine.js';
 import {makeBattle} from './battle-engine.js';
 import {arenaCard} from './pvp-rules.js';
 import {initDemonKeys} from './demon-keys.js';
@@ -7,6 +7,7 @@ import {playerProgress,playerXpAtLevel} from './player-progression.js';
 import {xpAt} from './card-growth.js';
 import {bannerOddsBreakdown,bannerShowcaseLevels} from './demon-banner.js';
 import {gdText} from './gd-text.js';
+import {openPvpPractice,practiceCatalogue} from './pvp-practice.js';
 
 const tests={
  welcome:['New player tutorial','#gacha/demon'],
@@ -14,7 +15,8 @@ const tests={
  tour:['Level 1 feature tour','#gacha/collection'],
  combat:['Move unlocks and shields','#battle/arena'],
  collection:['My Cards pagination','#gacha/collection'],
- pvp:['First PvP lesson','#battle/pvp']
+ pvp:['First PvP lesson','#battle/pvp'],
+ 'pvp-max':['Max-level PvP test','#battle/pvp']
 };
 const keys=[149992717,135661111,148598469,127323087,86407629,142896409,133175713,144988390];
 const allowed=new Set([
@@ -29,10 +31,14 @@ export async function createGameSandbox(url){
  let saved=null;
  try{if(!reset)saved=JSON.parse(sessionStorage.getItem(storage));}catch{}
  let wallet=normalizeWallet(saved?.wallet||newWallet()),cards=saved?.cards||[],history=saved?.history||[],revision=saved?.revision||0;
+ let practiceSave=saved?.practiceSave;
  initDemonKeys(wallet);
  const account={signedIn:true,accountProvider:'discord',playerProfile:{displayName:'Admin Tester',username:'practice'}};
  const state=()=>({wallet:structuredClone(wallet),saveRevision:revision,...account});
- const persist=()=>{try{sessionStorage.setItem(storage,JSON.stringify({wallet,cards,history,revision}))}catch{}};
+ const persist=()=>{try{sessionStorage.setItem(storage,JSON.stringify({wallet,cards,history,revision,practiceSave}))}catch{}};
+ const practice=test==='pvp-max'?await openPvpPractice(()=>pool('Extreme Demon'),
+  async()=>practiceCatalogue(await Promise.all(cardCategories.map(pool))),practiceSave,
+  next=>{practiceSave=next;persist()}):null;
  const collectible=(row,i)=>({row,id:row[0],copies:1,holoCopies:0,antimatterCopies:0,last:Date.now()-i});
  async function apply(action,args){
   if(!allowed.has(action))throw Error('This action is unavailable in the local test save.');
@@ -51,6 +57,7 @@ export async function createGameSandbox(url){
   return {...state(),result,opening:opening&&structuredClone(opening)};
  }
  if(!saved){
+  if(practice){wallet.playerXp=playerXpAtLevel(8);wallet.tutorial={phase:'done'};}
   if(test==='campaign'||test==='tour'){
    await apply('tutorial.start',{});
    await apply('demon.pull',{banner:'standard',quantity:10});
@@ -87,6 +94,10 @@ export async function createGameSandbox(url){
   async request(path,options={}){
    if(options.signal?.aborted)throw options.signal.reason;
    const url=new URL(path,location.origin),view=url.searchParams.get('view')||'wallet',post=options.method==='POST';
+   if(url.pathname==='/api/pvp'&&practice){
+    if(post)return practice.perform(JSON.parse(options.body));
+    return view==='queue'?{searching:0}:practice.state();
+   }
    if(url.pathname==='/api/pvp'&&!post){
     if(view==='queue')return {searching:0};
     return {status:'idle',searching:0,stats:{elo:0,wins:0,losses:0,placements:0},
@@ -98,6 +109,7 @@ export async function createGameSandbox(url){
     return apply(action,args);
    }
    if(view==='wallet')return state();
+   if(view==='practice-catalog'&&practice)return {[view]:await practice.catalogue()};
    if(view==='cards')return {cards:structuredClone(cards)};
    if(view==='banner-odds')return {[view]:await bannerOddsBreakdown(pool,wallet,url.searchParams.get('banner')||'standard')};
    if(view==='banner-levels')return {[view]:await bannerShowcaseLevels(pool,()=>true,wallet)};

@@ -1,10 +1,11 @@
-import {copyProgress,finishOf,preferredCopy} from './card-copies.js';
+import {preferredCopy} from './card-copies.js';
 import {openSquadEditor} from './squad-editor.js';
 import {gdText} from './gd-text.js';
-import {arenaRequest,arenaRankDistribution} from './game-client.js';
+import {arenaRequest,arenaRankDistribution,gameRead} from './game-client.js';
 import {arenaRanks,arenaRank,eloCap,trophyIcon} from './pvp-ranks.js';
 import {readCollection,strongestMergeFirst} from './pack-engine.js';
-import {statsFor} from './battle-engine.js';
+import {ownedPrintStats,statsFor} from './battle-engine.js';
+import {maxPracticeProgress} from './pvp-practice.js';
 import {ico} from './icons.js';
 
 import {compactStat,exactAmount} from './display-numbers.js';
@@ -64,17 +65,16 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
   }
  }
 
- function openSquad(deck){
+ function openSquad(deck,{practice=false,rival=false}={}){
   if(squad?.open)return;
   const training=getTraining?.()||{};
   squad=openSquadEditor({
-   title:'Edit PvP squad',initial:deck.filter(card=>!card.loan),coverSource,enc,
-   loadCards:async()=>(await readCollection()).sort(strongestMergeFirst),
-   statsFor:(card,finish)=>{
-    const key=preferredCopy(card,finish);
-    return statsFor(card.row,copyProgress(card,{training},key),undefined,finishOf(key));
-   },
-   onSave:async(ids,finishes)=>onSave(await arenaRequest({action:'squad',ids,finishes})),
+   title:rival?'Edit rival test squad':practice?'Edit your test squad':'Edit PvP squad',
+   initial:deck.filter(card=>!card.loan),coverSource,enc,
+   loadCards:async()=>[...await (practice?gameRead('practice-catalog'):readCollection())].sort(strongestMergeFirst),
+   statsFor:(card,finish)=>practice?statsFor(card.row,maxPracticeProgress(card.row),undefined,finish):
+    ownedPrintStats(card,{training},preferredCopy(card,finish)),
+   onSave:async(ids,finishes)=>onSave(await arenaRequest({action:'squad',ids,finishes,...(rival?{side:'rival'}:{})})),
    onClose:()=>{squad=null;}
   });
  }

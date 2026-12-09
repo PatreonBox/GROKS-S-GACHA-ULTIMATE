@@ -59,6 +59,7 @@ export const copyProgress=(card,w,key)=>key===leadCopy(card)?w.training?.[card.i
 export const conditionNames=['Mint','Bent','Severely bent','Ripped'];
 export const remainingPercent=[100,85,70,20];
 export const copyCondition=(card,key)=>card.prints?.[key]?.condition||0;
+export const conditionMultiplier=condition=>(remainingPercent[condition]??100)/100;
 export function visiblePaper(mark,{geometry=false}={}){
  if(!mark?.condition)return undefined;
  if(geometry)return {condition:mark.condition,corners:mark.corners,tearCorner:mark.tearCorner,folds:mark.folds,pieces:mark.pieces};
@@ -131,15 +132,16 @@ export function bendPaper(card,w,key,{force,corner,direction,acknowledged,confir
  card.leadCopy??=leadCopy(card);writeMark(card,key,next);
  return next;
 }
-// Touching wears the paper at the actual contact point. Tearing is a separate, deliberate action.
+// The Touch preview always springs back. Permanent handling is enabled in Break Card mode.
 export function handlePaperGesture(action,card,w,key,args){
  const {x,y,angle,force,depth}=args;
  if(!Number.isFinite(x)||x<0||x>100||!Number.isFinite(y)||y<0||y>height||
   !Number.isInteger(angle)||Math.abs(angle)>180||!Number.isInteger(force)||force<1||force>100||![1,-1].includes(depth))
   throw Error('Choose a point and drag on the card.');
+ if(action==='touch')return null;
  const mark={...card.prints?.[key]},strength=flexStrength(card,w,key);
- if(action==='break'){
-  if(mark.condition!==3&&args.confirmed!==true)throw Error('Confirm breaking this copy.');
+ if(mark.condition!==3&&args.confirmed!==true)throw Error('Confirm breaking this copy.');
+ if(args.fold!==true){
   if(force<tearThreshold(strength))return null;
   const curve=args.curve??0;
   if(!Number.isFinite(curve)||Math.abs(curve)>18)throw Error('Choose a stroke on the card.');

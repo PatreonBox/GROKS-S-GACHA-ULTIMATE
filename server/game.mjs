@@ -340,8 +340,9 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
   const singlePrint=['card.touch','card.break','card.bend','card.selectCopy'].includes(action)&&
-   powerIsCurrent(record)&&record.collection_rep!=null&&record.collection_rep<Number.MAX_SAFE_INTEGER&&!needsAchievementSeed(wallet);
-  let result,records;
+   powerIsCurrent(record)&&record.collection_power<Number.MAX_SAFE_INTEGER&&record.collection_rep!=null&&
+   record.collection_rep<Number.MAX_SAFE_INTEGER&&!needsAchievementSeed(wallet);
+  let result,records,priorPrintPower=0;
   if(reset){
    wallet=resetWallet(wallet,resetKingdom,now);
    result={reset:true,resetKingdom};
@@ -368,6 +369,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    if(singlePrint){
     const entry=Number.isSafeInteger(args.id)&&await one(db,'SELECT card FROM game_cards WHERE player_id=? AND level_id=?',record.player_id,args.id);
     records=entry?[JSON.parse(entry.card)]:[];
+    priorPrintPower=collectionPower(records,wallet);
    }else if(prepared.cards)records=await inventory(db,record.player_id);
    const deferDemonKeys=testOpening;
    await seedAchievements(db,record.player_id,wallet,now,records,deferDemonKeys);
@@ -389,8 +391,10 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(!passiveMine)releaseAchievementKeys(wallet);
   let power=record.collection_power,rep=record.collection_rep;
   if(reset){power=0;rep=0;}
-  // Moving training between two copies and handling the paper preserve the strongest print's combat power.
-  else if(singlePrint)rep=updatedCollectionRep(records,changes,rep);
+  else if(singlePrint){
+   if(changes.size)power=Math.min(Number.MAX_SAFE_INTEGER,power-priorPrintPower+collectionPower(records,wallet,changes));
+   rep=updatedCollectionRep(records,changes,rep);
+  }
   else if(!powerIsCurrent(record)||changes.size||wallet.trainingRevision!==trainingVersion){
    records??=await inventory(db,record.player_id);
    power=collectionPower(records,wallet,changes);

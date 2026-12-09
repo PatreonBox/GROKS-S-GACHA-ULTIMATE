@@ -1,7 +1,7 @@
 import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
-import {conditionNames,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
+import {conditionNames,copyCondition,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {cardImageSources,levelImageSources,nextLevelImage} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
@@ -607,7 +607,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const size=deal?'high':'small',shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
-  const combat=statsFor(row,record?copyProgress(record,wallet||{},copy||leadCopy(record)):undefined,undefined,shownFinish);
+  const key=record&&(copy||leadCopy(record));
+  const combat=statsFor(row,key?copyProgress(record,wallet||{},key):undefined,undefined,shownFinish,key?copyCondition(record,key):paper?.condition);
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
    (antimatter?'<span class="antimatter-label">'+ico('antimatter')+' Antimatter'+(antimatterCopies>1?' ×'+antimatterCopies:'')+'</span>':'')+

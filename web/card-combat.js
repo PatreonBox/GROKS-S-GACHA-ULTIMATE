@@ -1,4 +1,5 @@
 import {updateShield} from './arena-vitals.js';
+import {defeatMode} from './arena-defeat.js';
 import {campaignImpactCue} from './campaign-attack-sound.js';
 import {isCombatSpell} from './combat-reaction-sounds.js';
 import {stat} from './card-economy.js';
@@ -6,7 +7,7 @@ import {arenaPoint} from './arena-stage.js';
 import {combatEffects,combatTraceContact} from './combat-fx.js';
 import {moveArt,moveArts,schoolArt} from './combat-arts.js';
 import {attackTiming,combatWindup} from './combat-scene.js';
-import {impactImpulse,recoilFrames,tumbleFrames} from './card-motion.js';
+import {defeatFrames,impactImpulse,recoilFrames} from './card-motion.js';
 import {gdText} from './gd-text.js';
 import {topDemonAttacks} from './top-demon-attacks.js';
 import {arenaSoundFor} from './arena-sounds.js';
@@ -20,7 +21,8 @@ const reactions={
  interrupt:{face:'insane',text:'Missed the orb!',color:'#ffcdaa'},
  riposte:{face:'harder',text:'My turn!',color:'#eec8ff'}
 };
-const supportCues={shield:'portalPop',heal:'notification',interrupt:'lock',rage:'groan'};
+const supportCues={heal:'notification',interrupt:'lock',rage:'groan'};
+const defeatCues={soaked:'splash',burned:'fireRush',ashes:'fireRush',void:'subDrop'};
 const fallingKinds=new Set(['knockout','injury']);
 
 export function areaContacts(events){
@@ -52,8 +54,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  sound.preloadCombatSupport();
  const timers=[],animations=[],particles=[],arenaAudio=[];
  const grouped=areaContacts(after.events);
- const skullMs=reduce?400:720;
- let ended=false,offset=0,visualEnd=0,timelineDone=false,visibleSkulls=0;
+ let ended=false,offset=0,visualEnd=0,timelineDone=false;
  const later=(time,fn)=>timers.push(setTimeout(()=>{if(!ended)fn()},time));
  const units=new Map([...root.querySelectorAll('[data-unit]')].map(card=>[card.dataset.unit,card]));
  const unit=(side,index)=>units.get(side+'-'+index);
@@ -81,10 +82,10 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  const say=(str)=>{const v=root.querySelector('[data-cast]');if(v)v.textContent=str};
  const amount=stat;
  const rest='var(--card-rest)';
- function motion(el,frames,ms,easing='cubic-bezier(.27,.52,.38,1)'){
+ function motion(el,frames,ms,easing='cubic-bezier(.27,.52,.38,1)',fill='none'){
   if(!el||reduce)return;
   const body=el.closest('.arena-card-body')||el;
-  const a=body.animate(frames,{duration:ms,easing});animations.push(a);return a;
+  const a=body.animate(frames,{duration:ms,easing,fill});animations.push(a);return a;
  }
  function particle(type,host){
   const e=document.createElement('i');e.className=type;e.setAttribute('aria-hidden','true');host.append(e);particles.push(e);return e;
@@ -136,6 +137,12 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    if(!sound.playCombatSupport(cue,options))sound.play(fallback,options);
   });
  }
+ function shieldSound(el,blocked=false,quiet=false){
+  const level=(blocked?.33:.43)*(quiet?.65:1);
+  gdSound(blocked?'shieldDeflect':'shieldEquip',el,level,1,()=>{
+   gdSound('metal',el,level*.5);
+  });
+ }
  function castAudio(evt,origin,dest,timing,impact,launchAt){
   const score=arenaSoundFor(evt),windup=combatWindup(evt,impact);
   const {ultimate,duration}=timing;
@@ -164,30 +171,16 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  }
  function react(el,mood){
   activeReactions.get(el)?.remove();
-  const knockedOut=mood==='knockdown',point=center(el);
-  const tag=particle('card-reaction'+(knockedOut?' is-knockout':''),field);
+  const point=center(el),tag=particle('card-reaction',field);
   activeReactions.set(el,tag);tag.dataset.reaction=mood;
   const style=tag.style;
   style.top=Math.max(27,point.y-Math.min(48,boxes.get(el).height*.34))+'px';
-  if(knockedOut){
-   tag.innerHTML=moveArt('skull');
-   style.setProperty('--skull-time',skullMs+'ms');
-  }else{
-   const {face,text,color}=reactions[mood];
-   const src=face?'/assets/faces/'+face+'.webp':el.querySelector('.game-card-type>img')?.src;
-   if(src){const img=new Image();img.alt='';img.src=src;tag.append(img);}
-   style.setProperty('--mood',color);tag.append(document.createTextNode(text));
-  }
-  const half=Math.min(fieldWidth/2,knockedOut?27:100);
+  const {face,text,color}=reactions[mood];
+  const src=face?'/assets/faces/'+face+'.webp':el.querySelector('.game-card-type>img')?.src;
+  if(src){const img=new Image();img.alt='';img.src=src;tag.append(img);}
+  style.setProperty('--mood',color);tag.append(document.createTextNode(text));
+  const half=Math.min(fieldWidth/2,100);
   style.left=Math.max(half,Math.min(fieldWidth-half,point.x))+'px';
-  if(knockedOut){
-   visibleSkulls++;
-   const clear=()=>{if(ended)return;tag.remove();visibleSkulls--;finishIfReady()};
-   const fade=tag.getAnimations?.()[0];
-   if(fade)fade.finished.then(clear,clear);
-   else later(skullMs,clear);
-   return;
-  }
   if(mood==='angry')support('rage',el,'cardAngry',.28);
   if(reduce){later(pace(340),()=>tag.remove());return}
   const drift=mood==='angry'?' rotate(7deg)':'';
@@ -206,12 +199,16 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  function contact(evt,to,impactSound,maxHp){
   if(evt.evasion){support('softDodge',to,'sweep',.20);return}
   const score=arenaSoundFor(evt),follow=evt.kind==='follow';
-  const hitCue=evt.amount?score?.hit:evt.absorbed?'metal':null;
+  if(evt.absorbed){
+   shieldSound(to,true,follow||Boolean(evt.amount));
+   if(!evt.amount)return;
+  }
+  const hitCue=evt.amount?score?.hit:null;
   const rate=follow?1.04+((evt.index+(evt.seed||0)%3)%4)*.044:1;
   const fallback=()=>{
    const cue=campaignImpactCue(evt,maxHp);
    if(!cue)return;
-   const recording=evt.kind==='execute'?'slash':!evt.amount&&evt.absorbed?'block':evt.riposte?'punchImpact':
+   const recording=evt.kind==='execute'?'slash':evt.riposte?'punchImpact':
     (cue==='punch'||cue==='combatHit')?(evt.signature?'heavyPunch':'punch'):
     evt.signature&&evt.kind!=='follow'&&isCombatSpell(evt.art)?'spellImpact':null;
    const options={pan:panAt(to),level:follow?.49:evt.signature?.88:.72};
@@ -230,7 +227,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   values[side][index]=value;hp(to,value,u.maxHp);
   if(evt.shield!==undefined||!value)updateShield(to,value>0?evt.shield:0,u.maxHp);
   if(defend){
-   if(damage>0)support('heal',to,'heal');
+   if(kind==='heal'&&damage>0)support('heal',to,'heal');
   }else if(!evt.area)contact(evt,to,impactSound,u.maxHp);
   if(kind!=='guard'||damage){
    const pop=particle('damage-tag '+(defend?'repair':kind==='execute'?'execution-tag':''),to);
@@ -264,29 +261,38 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   const {point,width}=boxes.get(to);
   const impact=impactImpulse(origin&&boxes.get(origin).point,point,width,side,share,evt.signature,blocked);
   impacts.set(to,impact);
+  if(!value)return;
   const body=to.closest('.arena-card-body');body.classList.add('is-reeling');
   motion(to,recoilFrames(impact,rest),pace(blocked?285:evt.signature?520:375),'linear').onfinish=()=>body.classList.remove('is-reeling');
  }
- function fall(evt,dest,announce=true){
+ function fall(evt,dest,announce=true,focus=dest){
   const {side,index,kind}=evt,unitName=before[side][index].name;
-  if(announce)sound.play(kind,{pan:panAt(dest),level:kind==='knockout'?.73:.58});
+  const mode=defeatMode(evt),body=dest.closest('.arena-card-body');
+  if(announce&&mode!=='swallowed'){
+   if(defeatCues[mode])gdSound(defeatCues[mode],dest,.32);
+   else sound.play(kind,{pan:panAt(dest),level:kind==='knockout'?.63:.48});
+  }
   dest.classList.add('finishing');
-  dest.closest('.arena-card-body').classList.remove('is-reeling');
+  body.classList.remove('is-reeling');activeReactions.get(dest)?.remove();
   if(kind==='knockout'&&before[side][index].id===before.remix){
    if(before.remix===86407629)sound.play('waveCut');
    if(before.remix===10565740)sound.play('bloodDrip');
   }
-  if(kind==='injury')particle('damage-tag payout',dest).textContent='INJURED';
-  else if(evt.amount>0)particle('damage-tag payout',dest).innerHTML='+'+amount(evt.amount)+' <img class="bounty-coin" src="/assets/packs/coin.png" alt="coins">';
+  if(kind==='knockout'&&evt.amount>0)particle('damage-tag payout',dest).innerHTML='+'+amount(evt.amount)+' <img class="bounty-coin" src="/assets/packs/coin.png" alt="coins">';
   if(kind==='knockout')onBounty?.(index,dest);
-  if(announce)say(kind==='knockout'&&evt.sourceName?evt.sourceName+' defeated '+unitName:unitName+(kind==='knockout'?' defeated':' entered recovery'));
-  react(dest,'knockdown');
+  if(announce)say(kind==='knockout'&&evt.sourceName?evt.sourceName+' knocked out '+unitName:unitName+(kind==='knockout'?' knocked out':' entered recovery'));
   const {point,width}=boxes.get(dest);
-  effects?.impact(center(dest),evt,width);
-  if(!reduce){
-   const impact=impacts.get(dest)||impactImpulse(null,point,width,side,1,true,false);
-   motion(dest,tumbleFrames(impact,rest),pace(590));
-  }
+  effects?.impact(center(dest),evt,width,center(focus));
+  const settle=()=>{
+   body.setAttribute('data-fallen','');body.dataset.defeat=mode;
+   dest.classList.add('down');
+  };
+  if(reduce){settle();return}
+  const impact=impacts.get(dest)||impactImpulse(null,point,width,side,1,true,false);
+  const spot=boxes.get(focus).point,anchor={x:spot.x-point.x,y:spot.y-point.y+(mode==='swallowed'?-width*.19:0)};
+  const end=mode==='soaked'?'translateZ(3px) rotateX(19deg) rotateY(-8deg) rotateZ(169deg) skewX(-5deg) scale(.96,.86)':'var(--card-fallen)';
+  const animation=motion(dest,defeatFrames(impact,mode,rest,end,anchor),pace(615),'cubic-bezier(.37,.2,.45,1)','forwards');
+  animation.onfinish=()=>{settle();animation.cancel()};
  }
  for(const evt of after.events){
   const {kind,side,index,from}=evt,dest=unit(side,index);
@@ -322,7 +328,8 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     }
     const tag=particle('damage-tag '+(kind==='shield'?'repair':'payout'),dest);
     tag.textContent=kind==='shield'?'+'+amount(evt.amount)+' shield':evt.name;
-    support(kind,dest,kind==='shield'?'guard':'interrupt');say(kind==='shield'?unitName+' · Barrier':evt.name);
+    if(kind==='shield')shieldSound(dest);else support(kind,dest,'interrupt');
+    say(kind==='shield'?unitName+' · Barrier':evt.name);
     if(kind==='interrupt')react(dest,'interrupt');
     if(kind==='shield')effects?.impact(center(dest),evt,boxes.get(dest).width);
     else effects?.launch(center(dest),center(dest),{art:'disrupt'},pace(210));
@@ -344,7 +351,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    if(kind==='guard'){
     say(unitName+' · Cover');
     effects?.charge(center(dest),{art:'shield'},boxes.get(dest).width,duration*.65);
-    support('shield',dest,'guard');
+    shieldSound(dest);
     react(dest,'block');
     motion(dest,[{transform:rest},{offset:.46,transform:'translate3d(0,0,54px) '+rest+' scale(1.065) rotateY(-10deg)'},{transform:rest}],duration);
    }else if(origin){
@@ -406,7 +413,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    let count=0;
    for(const lost of group.fallen){
     const target=unit(lost.side,lost.index);
-    if(target)fall(lost,target,count++===0);
+    if(target)fall(lost,target,count++===0,dest);
    }
    if(count>1)say(count+' cards knocked out by '+evt.name);
   });
@@ -421,7 +428,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   world.querySelectorAll('.is-reeling,.casting,.finishing').forEach(el=>el.classList.remove('is-reeling','casting','finishing'));
  }
  function finishIfReady(){
-  if(ended||!timelineDone||visibleSkulls)return;
+  if(ended||!timelineDone)return;
   const moving=animations.filter(animation=>animation.pending||animation.playState==='running');
   if(moving.length){Promise.allSettled(moving.map(animation=>animation.finished)).then(finishIfReady);return;}
   stop(false);onFinish();

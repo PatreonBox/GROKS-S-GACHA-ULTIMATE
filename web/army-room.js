@@ -155,12 +155,12 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  function slots(){
   const prints=deployment.map(deployedPrint);
-  const stamp=prints.map(c=>[c.row[0],c.finish,c.edition,JSON.stringify(c.training)].join('/')).join(',');
+  const stamp=prints.map(c=>[c.row[0],c.finish,c.edition,c.condition,JSON.stringify(c.training)].join('/')).join(',');
   if(stamp===slotsStamp)return;slotsStamp=stamp;
   el('total').textContent=deployment.length+' / '+armyLimit;
   el('slots').innerHTML=Array.from({length:armyLimit},(_,i)=>{
    const c=prints[i],n=String(i+1).padStart(2,'0');
-   return c?playableCard(c,coverSource,{tag:'button',stats:armyStats(c.row,c.training,undefined,undefined,c.finish),classes:'army-slot-print',
+   return c?playableCard(c,coverSource,{tag:'button',stats:armyStats(c.row,c.training,undefined,undefined,c.finish,c.condition),classes:'army-slot-print',
     attrs:'data-army-remove="'+i+'" title="Remove '+enc(c.row[1])+'" aria-label="Remove '+enc(c.row[1])+'"',
     flags:'<span class="card-action-tag">'+n+' ×</span>'})
     :'<span class="army-empty-slot" aria-label="Empty slot '+(i+1)+'">'+n+'</span>';
@@ -193,7 +193,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   list.innerHTML=filtered.slice(rosterPage*rosterPageSize,(rosterPage+1)*rosterPageSize).map(c=>{
    const id=c.row[0],name=enc(c.row[1]),canAdd=deployment.length<armyLimit&&limit(c)>0;
    const print=armyPrint(c,getWallet()),kit=skillsFor(c.row);
-   const detail=armyStats(c.row,print.training,kit,undefined,print.finish),skill=enc(kit.signatureName);
+   const detail=armyStats(c.row,print.training,kit,undefined,print.finish,print.condition),skill=enc(kit.signatureName);
    return playableCard({...c,...print},coverSource,{tag:'button',stats:detail,classes:'army-pick',
     attrs:'data-army-add="'+id+'" '+(canAdd?'':'disabled')+' aria-label="Deploy '+name+'" title="'+detail.role+' · '+skill+'"',
     flags:cardQuantity(limit(c))});
@@ -315,8 +315,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(id!==readId||!open)return;
    const old=inventory;
    const stats=new Map(records.map(card=>{
-    const {training,finish}=armyPrint(card,getWallet());
-    return [card.id,armyStats(card.row,training,undefined,undefined,finish)];
+    const {training,finish,condition}=armyPrint(card,getWallet());
+    return [card.id,armyStats(card.row,training,undefined,undefined,finish,condition)];
    }));
    inventory=records.length?records.sort((a,b)=>{
     const x=stats.get(a.id),y=stats.get(b.id);

@@ -66,7 +66,6 @@ body:has(.pvp-match-view[open]) { overflow:hidden }
  .pvp-live .live-field .fighter-data strong { font-size:clamp(9px,2.85vw,15px) }
  .pvp-live .live-field .status-ribbon { font-size:8px;padding:1px 2px }
  .pvp-live .live-field .fighter-numbers small { font-size:clamp(8px,2vw,10px) }
- .pvp-live .live-field .combat-badge { font-size:clamp(6px,1.7vw,9px) }
  .pvp-live .pvp-match-result h2 { grid-area:title }
  .pvp-live .pvp-match-result>.pvp-trophy { width:2.5rem;height:2rem;grid-area:cup }
  .pvp-live .pvp-match-result p { font-size:.8rem }

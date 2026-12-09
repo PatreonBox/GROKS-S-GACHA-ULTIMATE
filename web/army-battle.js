@@ -34,8 +34,8 @@ const casts=new Set(['interrupt','watch','key']);
 const openings=new Set(['strike','slam','shot']);
 const spawnX=388;
 
-export function armyStats(row,training,kit=skillsFor(row),version,finish){
- const {tier,role,level,maxHp,attack}=statsFor(row,training,version,finish);
+export function armyStats(row,training,kit=skillsFor(row),version,finish,condition){
+ const {tier,role,level,maxHp,attack}=statsFor(row,training,version,finish,condition);
  return {tier,role,level,maxHp,attack,style:unitStyle(Number(row[0]),kit)};
 }
 
@@ -49,7 +49,7 @@ function legacyArmyStrength(row,stats){
 
 function fighter(card,side,index,map,count,random,signatures,statsVersion,encounterVersion){
  const {row,training}=card,finish=card.finish||bestFinish(card),kit=skillsFor(row,0,signatures);
- const stats=armyStats(row,training,kit,statsVersion,finish),melee=stats.style==='Melee';
+ const stats=armyStats(row,training,kit,statsVersion,finish,card.condition),melee=stats.style==='Melee';
  if(encounterVersion<cardStrengthVersion)Object.assign(stats,legacyArmyStrength(row,stats));
  else if(card.statReference){
   const {maxHp,attack}=statsFor(card.statReference,training,statsVersion);

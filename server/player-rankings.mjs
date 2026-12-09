@@ -1,25 +1,28 @@
 import {unbannedSql} from './ban-status.mjs';
-import {copyProgress,finishOf,hasCopy,leadCopy,preferredCopy,printValue} from '../web/card-copies.js';
-import {combatPower,combatStatsVersion,statsFor} from '../web/battle-engine.js';
-import {bestFinish} from '../web/card-finishes.js';
+import {copyAt,copyCondition,finishOf,hasCopy,leadCopy,printValue} from '../web/card-copies.js';
+import {combatPower,combatStatsVersion,ownedPrintStats,statsFor} from '../web/battle-engine.js';
 import {copiesByFinish,tradeUnits} from '../web/trade-rules.js';
 import {playerProgress} from '../web/player-progression.js';
 
 export {combatPower};
 
-// An untrained premium print can still be stronger than a trained Standard print.
+// Compare trained and worn prints with the best mint example of each finish.
 export function strongestOwnedPrint(card,wallet){
- let key=leadCopy(card),stats=statsFor(card.row,copyProgress(card,wallet,key),undefined,finishOf(key)),power=combatPower(stats);
- const premium=preferredCopy(card,bestFinish(card));
+ let key=leadCopy(card),stats=ownedPrintStats(card,wallet,key),power=combatPower(stats);
  function consider(candidate){
   if(candidate===key)return;
-  const candidateStats=statsFor(card.row,copyProgress(card,wallet,candidate),undefined,finishOf(candidate));
+  const candidateStats=ownedPrintStats(card,wallet,candidate);
   const candidatePower=combatPower(candidateStats);
   if(candidatePower>power){stats=candidateStats;power=candidatePower;key=candidate;}
  }
- consider(premium);
- for(const [candidate,mark] of Object.entries(card.prints||{})){
-  if(mark.training&&hasCopy(card,candidate))consider(candidate);
+ for(const candidate of Object.keys(card.prints||{})){
+  if(hasCopy(card,candidate))consider(candidate);
+ }
+ for(const [finish,count] of Object.entries(copiesByFinish(card))){
+  for(let i=0;i<count;i++){
+   const candidate=copyAt(card,finish,i);
+   if(candidate&&!copyCondition(card,candidate)){consider(candidate);break;}
+  }
  }
  return {stats,power,key};
 }

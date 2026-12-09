@@ -1,6 +1,8 @@
 import {pvpLesson} from './pvp-tutorial.js';
-import {shieldBadge} from './arena-vitals.js';
+import {shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
 import {shieldRatio} from './combat-shield.js';
+import {defeatMode,fallenMarkup} from './arena-defeat.js';
+import {createTutorialPointer} from './tutorial-pointer.js';
 import {compactStat,combatLogText} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {arenaCharge,arenaDeck,arenaMoveContents,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
@@ -10,7 +12,7 @@ import {moveArts,schoolArt,skillArtwork} from './combat-arts.js';
 import {ico} from './icons.js';
 import {arenaRank,trophyIcon} from './pvp-ranks.js';
 import {showPvpRankUp} from './pvp-rank-up.js';
-import {duelMoves,duelStatsVersion,previewDuelGuard,previewDuelStrike} from './pvp-rules.js';
+import {duelMoves,fixedDuelMovesVersion,previewDuelGuard,previewDuelStrike} from './pvp-rules.js';
 import {stat} from './card-economy.js';
 import {frameTint,playableCard} from './card-frame.js';
 import {features} from './level-access.js';
@@ -28,19 +30,18 @@ function rankUpSeen(){
  try{return sessionStorage.getItem(rankUpStorage);}catch{return null;}
 }
 
-function unitTile(unit,index,side,{selected,active,enabled,enc,coverSource}){
+function unitTile(unit,index,side,{selected,active,upcoming,enabled,enc,coverSource}){
  const enemy=side==='enemies',down=unit.hp===0,tint=frameTint(unit.difficulty);
  const tag=enemy?'button':'div';
- const state=down?'KNOCKED OUT':active?(enemy?'RIVAL TURN':'YOUR TURN'):selected&&!enemy?'UP NEXT':'';
  const flags=[unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
- const style='--unit:'+tint+';--hp-ratio:'+(unit.hp/unit.maxHp)+';--shield-ratio:'+shieldRatio(unit.shield,unit.maxHp);
- const target=enemy?'data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):'';
+ const style='--unit:'+tint+';--hp-ratio:'+(unit.hp/unit.maxHp)+';--shield-ratio:'+shieldRatio(down?0:unit.shield,unit.maxHp);
+ const target=enemy?'data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):active?' aria-current="true"':'';
  return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
-  '<div class="arena-card-body card-stock"'+(down?' data-fallen':'')+'>'+cardChassis(unit)+
+  upNext(upcoming&&!down)+'<div class="arena-card-body card-stock"'+fallenMarkup(unit)+'>'+cardChassis(unit)+
   playableCard(unit,coverSource,{tag,live:true,eager:true,classes:'fighter full-card'+(selected?(enemy?' targeted':' pvp-selected-ally'):'')+(active?' acting':'')+(down?' down':''),
    attrs:'data-unit="'+side+'-'+index+'" style="'+style+'" '+target,
-   after:'<span class="fighter-state">'+shieldBadge(unit.shield)+(flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
-    (state?'<b class="combat-badge">'+state+'</b>':'')+'</span>'})+'</div></div>';
+   after:'<span class="fighter-state">'+shieldBadge(down?0:unit.shield)+(!down&&flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
+    '</span>'})+'</div></div>';
 }
 
 function moveButton({id,label,title,art,artwork,impact,note,key,charge,disabled,enc}){
@@ -53,15 +54,15 @@ function moveButton({id,label,title,art,artwork,impact,note,key,charge,disabled,
 function moves(match,target,disabled,status,enc){
  const home=match.sides[match.seat],away=match.sides[1-match.seat],actor=home.cards[home.cursor],victim=away.cards[target];
  const name=heading(actor),canAct=!disabled&&match.turn===match.seat;
- const deck=duelMoves(actor,match.statsVersion).map(skill=>{
-  const {id,key,label,art,school,level,cost,kit}=skill,locked=(actor.level??1)<level;
+ const deck=duelMoves(actor,match.statsVersion).filter(skill=>skill.level<=(actor.level??1)).map(skill=>{
+  const {id,key,label,art,school,cost,kit}=skill;
   const damage=previewDuelStrike(actor,victim,id,match.statsVersion);
-  const impact=locked?'Unlocks at card Lv '+level:home.energy<cost?'Needs '+cost+' charge':
+  const impact=home.energy<cost?'Needs '+cost+' charge':
    damage?stat(Math.min(damage,victim.hp))+' DMG'+(damage>=victim.hp?' · KO':''):'Shield absorbs hit';
   const effect=skill.area?'Hits all other rivals for '+Math.round(skill.area*100)+'% ATK':signatureNotes[school];
-  const note=locked?'Card Lv '+actor.level+' / '+level:cost?cost+' charge'+(effect?' · '+effect:''):'+1 charge';
+  const note=cost?cost+' charge'+(effect?' · '+effect:''):'+1 charge';
   const artwork=kit?skillArtwork(kit,skill.kind):{level:actor.id,kind:cost?'signature':'basic',ranked:true};
-  return {id,key,label,art,artwork,title:name(skill.name),impact,note,charge:cost,disabled:!canAct||locked||home.energy<cost,enc};
+  return {id,key,label,art,artwork,title:name(skill.name),impact,note,charge:cost,disabled:!canAct||home.energy<cost,enc};
  });
  deck.push({id:'guard',charge:0,label:'Defense',title:'Guard',art:'shield',impact:'+'+stat(previewDuelGuard(actor,match.statsVersion))+' shield',
   note:'+2 charge · shields active ally',disabled:!canAct,key:4,enc});
@@ -78,9 +79,9 @@ function result(match,busy,enc){
   '<h2>'+gdText(won?'PvP lesson complete':'Practice finished','gold')+'</h2><p>'+enc(match.reason)+'</p>'+
   '<button type="button" data-pvp="dismiss" class="bt-primary">'+gdText('Back to Arena')+'</button></section>';
  if(match.friendly)return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Friendly match result">'+
-  ico('pvp')+'<h2>'+gdText(won?'Victory':'Defeat',won?'gold':'white')+'</h2><p>'+enc(match.reason)+'</p><strong>'+gdText('Friendly card battle')+'</strong>'+
+  ico('pvp')+'<h2>'+gdText(won?'Victory':'Defeat',won?'gold':'white')+'</h2><p>'+enc(match.reason)+'</p><strong>'+gdText(match.sandboxPractice?'Admin test fight':'Friendly card battle')+'</strong>'+
   '<p>Rank and placements stay unchanged.</p><button type="button" class="bt-primary" data-pvp="dismiss" '+(busy?'disabled':'')+'>'+
-  ico('exit')+' '+gdText('Back to arena')+'</button></section>';
+  ico('exit')+' '+gdText(match.sandboxPractice?'Back to test lobby':'Back to arena')+'</button></section>';
  const rating=match.ratings[match.seat],rank=arenaRank(rating.after);
  return '<section class="command live-console pvp-match-result'+(won?' pvp-victory':'')+'" aria-label="Match result">'+
   trophyIcon(rank)+'<h2>'+gdText(won?'Victory':'Defeat',won?'gold':'white')+'</h2><p>'+enc(match.reason)+'</p>'+
@@ -94,7 +95,7 @@ function result(match,busy,enc){
 
 function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverSource}){
  const {seat,turn,turns,placement}=match,home=match.sides[seat],away=match.sides[1-seat],finished=match.winner!==null;
- const mode=match.tutorial?'PVP TUTORIAL':match.friendly?'UNRATED • FRIENDLY CARD BATTLE':placement?'PRACTICE PLACEMENT':match.placementSeats?.[seat]?'LIVE PLACEMENT MATCH':'LIVE RANKED MATCH';
+ const mode=match.tutorial?'PVP TUTORIAL':match.sandboxPractice?'ADMIN TEST · UNRATED':match.friendly?'UNRATED • FRIENDLY CARD BATTLE':placement?'PRACTICE PLACEMENT':match.placementSeats?.[seat]?'LIVE PLACEMENT MATCH':'LIVE RANKED MATCH';
  const busy=Boolean(pending||playing||reconnecting);
  const stageTurn=playing?.side??turn;
  const title=finished?'Match finished':reconnecting?'Reconnecting…':pending==='move'?'Sending move…':
@@ -107,15 +108,16 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   '<div class="formation">'+team.cards.map((unit,index)=>unitTile(unit,index,enemy?'enemies':'allies',{
    selected:!finished&&unit.hp>0&&index===(enemy?target:selectedAlly),
    active:!finished&&(stageTurn===seat)!==enemy&&index===(playing?.from??team.cursor),
+   upcoming:!finished&&enemy&&index===(playing?.side===1-seat?playing.from:team.cursor),
    enabled:!finished&&!busy,enc,coverSource
   })).join('')+'</div></div>';
  const buttonBusy=pending==='dismiss';
- const clock=match.tutorial?'<b>'+gdText('Practice')+'</b>':finished?'<b>Turn '+turns+'</b>':playing||pending==='move'||reconnecting||placement&&!viewerTurn?
+ const clock=match.tutorial||match.sandboxPractice?'<b>'+gdText('Practice')+'</b>':finished?'<b>Turn '+turns+'</b>':playing||pending==='move'||reconnecting||placement&&!viewerTurn?
   '<span class="pvp-sync-dots" aria-hidden="true"><i></i><i></i><i></i></span>':
   '<span class="pvp-clock"><b data-clock aria-label="Time remaining"></b> <small>to move</small></span>';
  return '<div class="live-arena pvp-live"><div class="arena-mast">'+
   '<span class="arena-home"><img class="brand-emblem" src="/interface-art/branding/winter-icon.png" width="96" height="96" alt=""></span>'+
-  '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+gdText(match.tutorial?'PvP practice':match.friendly?'Friendly Card Battle':features.pvp.name)+'</h1></div>'+
+  '<div class="mast-title"><small>'+mode+(match.balanced?' · SQUADS BALANCED':'')+'</small><h1 id="pvpMatchTitle">'+gdText(match.sandboxPractice?'Max-level PvP test':match.tutorial?'PvP practice':match.friendly?'Friendly Card Battle':features.pvp.name)+'</h1></div>'+
   '<div class="mast-tools"><button type="button" class="iconbtn" data-pvp-audio aria-label="Battle audio" aria-pressed="'+sound.enabled+'">'+ico(sound.enabled?'volume':'muted')+'</button></div></div>'+
   '<div class="arena-grid"><div class="live-intent pvp-turn'+(viewerTurn?' pvp-your-turn':'')+(playing?' pvp-resolving':'')+
   (pending==='move'?' pvp-sending':'')+'"'+(reconnecting?' data-pvp-offline':'')+'>'+
@@ -158,7 +160,8 @@ function syncBoard(current,next){
    old.disabled=fresh.disabled;
    old.setAttribute('aria-label',fresh.getAttribute('aria-label'));old.setAttribute('aria-pressed',fresh.getAttribute('aria-pressed'));
   }
-  old.closest('.arena-card-body').toggleAttribute('data-fallen',old.classList.contains('down'));
+  syncFallenCard(old,fresh);
+  if(fresh.hasAttribute('aria-current'))old.setAttribute('aria-current','true');else old.removeAttribute('aria-current');
   old.style.setProperty('--shield-ratio',fresh.style.getPropertyValue('--shield-ratio'));
   old.querySelector('[data-vital]').textContent=fresh.querySelector('[data-vital]').textContent;
   old.querySelector('.fighter-state').replaceWith(fresh.querySelector('.fighter-state'));
@@ -173,7 +176,7 @@ function combatReplay(before,after,move){
  const candidate=move.art||actor.basicArt||schoolArt[move.school];
  const art=Object.hasOwn(moveArts,candidate)?candidate:'prism';
  const name=move.name||(move.guard?'Guard':move.signature?actor.special:actor.basic);
- const sceneId=move.arenaScene??((before.statsVersion??0)<duelStatsVersion&&!move.guard?actor.id:null);
+ const sceneId=move.arenaScene??((before.statsVersion??0)<fixedDuelMovesVersion&&!move.guard?actor.id:null);
  const scene=topDemonAttacks.get(sceneId);
  const attack={kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,
   side:team(defender),index:move.to,from:move.guard?undefined:move.from,amount:move.amount,signature:move.signature,ultimate:move.ultimate,visual:move.visual,
@@ -191,7 +194,7 @@ function combatReplay(before,after,move){
    events.push({kind:card.shield>old.shield?'shield':'status',side:team(side),index,
     amount:Math.abs(card.shield-old.shield),shield:card.shield,name:'Shield absorbed the hit'});
   }
-  if(!card.hp&&old.hp)knockouts.push({kind:'knockout',side:team(side),index,amount:0,sourceName:actor.name,castKey:move.turn});
+  if(!card.hp&&old.hp)knockouts.push({kind:'knockout',side:team(side),index,amount:0,sourceName:actor.name,castKey:move.turn,defeat:defeatMode(card)});
  }
  if(move.knockout&&rival.hp&&!knockouts.length)knockouts.push({kind:'knockout',side:team(defender),index:move.to,amount:0,sourceName:actor.name});
  return {before:{allies:before.sides[before.seat].cards,enemies:before.sides[1-before.seat].cards},events:[...events,...knockouts]};
@@ -219,6 +222,19 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   '<div class="orders-body"></div>';
  const camera={flat:true};
  let displayed,latest,settings,stopPlayback,outcomeSounded,rankUpDialog,lastRankUpMatch=rankUpSeen();
+ const pointer=createTutorialPointer();
+ let tutorialTargeted=false,tutorialLogSeen=false,pointerFrame=0;
+ function paintPointer(scroll=false){
+  if(!dialog.open||!displayed?.tutorial||displayed.winner!==null||stopPlayback||settings.pending){pointer.hide();return}
+  const step=Math.floor(displayed.turns/2),host=log.open?log:dialog;
+  const selector=log.open?'button[type=submit]':step===0&&!tutorialTargeted?'[data-target]:enabled':
+   step===1?'[data-pvp=guard]':step===2?'[data-pvp=signature]':step>=3&&!tutorialLogSeen?'[data-pvp-log]':'[data-pvp=strike]';
+  pointer.update(host.querySelector(selector),host,{scroll});
+ }
+ function queuePointer(){
+  if(!dialog.open||!displayed?.tutorial||pointerFrame)return;
+  pointerFrame=requestAnimationFrame(()=>{pointerFrame=0;paintPointer()});
+ }
  function showPromotion(match){
   if(match.friendly||document.hidden||match.winner!==match.seat||lastRankUpMatch===match.id)return;
   const rating=match.ratings?.[match.seat];
@@ -263,6 +279,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   if((!confirm||match.winner!==null)&&retreat.open)retreat.close();
   if(focus?.pvp&&!retreat.open)dialog.querySelector('[data-pvp="'+CSS.escape(focus.pvp)+'"]')?.focus({preventScroll:true});
   if(focus?.target!==undefined)dialog.querySelector('[data-target="'+CSS.escape(focus.target)+'"]')?.focus({preventScroll:true});
+  if(playing)pointer.hide();else paintPointer(true);
   const promotion=!playing&&showPromotion(match);
   if(!playing&&match.winner!==null&&!outcomeSounded){
    outcomeSounded=true;
@@ -291,8 +308,14 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
  for(const event of ['pointerdown','keydown'])dialog.addEventListener(event,wakeBattleAudio,true);
  dialog.addEventListener('click',event=>{
   if(event.target.closest('[data-pvp-audio]')){sound.toggle?.();paintAudio();}
-  if(event.target.closest('[data-pvp-log]')&&!log.open)log.showModal();
+  if(event.target.closest('[data-target]:enabled'))tutorialTargeted=true;
+  if(event.target.closest('[data-pvp-log]')&&!log.open){
+   log.showModal();tutorialLogSeen=true;paintPointer();
+  }
  });
+ log.addEventListener('close',()=>paintPointer(true));
+ dialog.addEventListener('scroll',queuePointer,true);
+ window.addEventListener('resize',queuePointer);
  dialog.addEventListener('keydown',event=>{
   const command=keys[event.key];
   if(event.target.closest('.battle-retreat,.battle-orders')||!command||event.repeat||event.altKey||event.ctrlKey||event.metaKey)return;
@@ -315,6 +338,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    latest=match;settings=options;
    if(displayed?.id!==match.id){
     stopPlayback?.();stopPlayback=null;
+    tutorialTargeted=false;tutorialLogSeen=false;
     displayed=match;outcomeSounded=match.winner!==null;paint(displayed,null,true);
    }else if(!stopPlayback)advance();
   },
@@ -326,7 +350,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    if(!dialog.open)return;
    stopPlayback?.();stopPlayback=null;displayed=latest=null;
    rankUpDialog?.close();rankUpDialog=null;
-   retreat.close();log.close();dialog.close();dialog.remove();
+   pointer.hide();retreat.close();log.close();dialog.close();dialog.remove();
   }
  };
 }

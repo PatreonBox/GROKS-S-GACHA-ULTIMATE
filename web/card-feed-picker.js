@@ -1,5 +1,5 @@
 import {tradePoints as worth} from './trade-card-view.js';
-import {finishOf,leadCopy} from './card-copies.js';
+import {copyCondition,finishOf,leadCopy} from './card-copies.js';
 import {compactStat} from './display-numbers.js';
 import {ico} from './icons.js';
 import {gdText,setGdText} from './gd-text.js';
@@ -62,9 +62,9 @@ export function createFeedPicker({card,enc,onFeed}){
   const gains=el('[data-stat-gains]');
   if(growth.maxed)gains.replaceChildren();
   else{
-   const finish=finishOf(leadCopy(card));
-   const current=statsFor(card.row,progress,undefined,finish);
-   const next=statsFor(card.row,{...progress,xp:crossesLevel?preview.xp:xpAt(growth.level+1)},undefined,finish);
+   const key=leadCopy(card),finish=finishOf(key),condition=copyCondition(card,key);
+   const current=statsFor(card.row,progress,undefined,finish,condition);
+   const next=statsFor(card.row,{...progress,xp:crossesLevel?preview.xp:xpAt(growth.level+1)},undefined,finish,condition);
    const hp=next.maxHp-current.maxHp,attack=next.attack-current.attack;
    gains.innerHTML=(crossesLevel?'':'<small>'+gdText('Next level')+'</small>')+
     '<span>'+cardStatIcon('hp')+' '+gdText('+'+stat(hp)+' HP')+'</span><span>'+cardStatIcon('attack')+' '+gdText('+'+stat(attack)+' ATK')+'</span>';

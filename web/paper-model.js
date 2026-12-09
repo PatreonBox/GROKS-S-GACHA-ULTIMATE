@@ -1,9 +1,9 @@
 import {playableCard,readyCardArtwork} from './card-frame.js';
 import {cardBackMark} from './card-print.js';
 import {cardRarity} from './card-rarity.js';
-import {editionOf,finishOf,copyProgress} from './card-copies.js';
+import {editionOf,finishOf} from './card-copies.js';
 import {finishClass} from './card-finishes.js';
-import {statsFor} from './battle-engine.js';
+import {ownedPrintStats} from './battle-engine.js';
 import {height,contains,area,insidePoint,perimeterEdges,edgePath,preparePaperFolds,facetMatrix,fragments,oldFolds} from './paper-geometry.js';
 
 const percent=n=>Number(n.toFixed(3))+'%';
@@ -61,7 +61,7 @@ export function paperModel(orbit){
   const printKey=[card.id,key,JSON.stringify(copyProgress(card,w,key)||{})].join('/');
   if(printKey!==activeCopy){
    const row=card.row,finish=finishOf(key),rarity=cardRarity(row,row[10]);
-   const face=playableCard({...card,paper:undefined,paperCopies:undefined,finish,edition:editionOf(key)},cover,{stats:statsFor(row,copyProgress(card,w,key),undefined,finish),eager:true,artSize:'high',classes:'inspected-print'});
+   const face=playableCard({...card,paper:undefined,paperCopies:undefined,finish,edition:editionOf(key)},cover,{stats:ownedPrintStats(card,w,key),eager:true,artSize:'high',classes:'inspected-print'});
    const back='<span class="gd-card-back inspected-back '+finishClass(finish)+'" data-finish="'+finish+'" data-card-rarity="'+rarity.id+'">'+cardBackMark({id:card.id,difficulty:row[6],finish},rarity)+'</span>';
    setArtwork(printKey,face,back);
   }

@@ -70,3 +70,7 @@ export const gdBloopCues={
  bloopBite:[2.2900,0.8800], // GD SFX 16493
  bloopDepth:[3.2200,1.1500], // GD SFX 17849
 };
+export const gdShieldCues={
+ shieldEquip:[.05,.679], // Plate Equip Light Shield, GD SFX 11346
+ shieldDeflect:[.80,.746], // Shield Metal Deflect, GD SFX 1464
+};

@@ -109,7 +109,7 @@ async function deckFor(db,record,row,{inventory,getPool}){
   if(copy){
    const print=squadPrint(copy,finishes?.[id]);
    const training=copyProgress(copy,wallet,preferredCopy(copy,print.finish));
-   chosen.set(id,{...arenaCard(copy.row,training,false,print.finish),...print});
+   chosen.set(id,{...arenaCard(copy.row,training,false,print.finish,print.paper?.condition),...print});
   }
   if(chosen.size===4)break;
  }
