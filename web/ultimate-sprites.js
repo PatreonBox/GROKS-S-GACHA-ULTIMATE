@@ -152,7 +152,9 @@ function shoreBreak(g){
   stamp(pane?'waterRibbon':'waveCrest',crest.x,crest.y,width,charge*(pane?.50:.85),angle+Math.PI/2+sine(along)*.14,s*(1.39-pane*.12));
  }
  const p=point(advance,s*.67*Math.sin(advance*Math.PI*4)*Math.sin(advance*Math.PI));
- stamp('dart',p.x,p.y,s*.76,fade,angle-.20);
+ const face=point(advance,s*.17);
+ stamp('shoreCrest',face.x,face.y,s*1.67,fade*.80,angle,s*2.16);
+ stamp('foamArrow',p.x,p.y,s*.82,fade,angle-.20);
  if(fall>=0){
   const frame=1+Math.min(5,Math.floor(fall*9));
   stamp('splash'+frame,b.x,b.y,s*(1.52+fall*.91),(1-fall)*.99,angle-Math.PI/2,s*(2.7+fall*.43));
@@ -242,13 +244,4 @@ export function paintUltimateCast(stamp,trace,q){
   for(const target of targets)stamp(scene.flight[1],mix(b.x,target.x,t),mix(b.y,target.y,t),s*(.23+.24*t),
    (1-fall)*.72,Math.atan2(target.y-b.y,target.x-b.x));
  }
-}
-
-export function paintUltimateBasic(stamp,trace,q){
- const {a,b,size,at,ultimate,angle}=trace,flight=ease(clamp(q/at));
- const alpha=ease(q*8)*(1-ease((q-at)/(1-at)));
- const lead=mix(Math.max(0,flight-.13),flight,.58);
- stamp(ultimate.glyph,mix(a.x,b.x,lead),mix(a.y,b.y,lead),size*1.3,alpha*.74,angle);
- const tail=Math.max(0,lead-.19);
- stamp(ultimate.impact,mix(a.x,b.x,tail),mix(a.y,b.y,tail),size*.78,alpha*.50,-angle);
 }

@@ -1,6 +1,7 @@
 import {topDemonAttacks} from './top-demon-attacks.js';
 import {arenaUltimates} from './arena-ultimates.js';
 import {bloopId} from './bloop-breach.js';
+import {rankedBasicArt} from './ranked-basic-art.js';
 
 // Ordered charge, anticipation, release, hit, impact layer, and aftermath for each cinematic.
 const scores=new Map([
@@ -25,7 +26,8 @@ const punchlines=new Map([
 ]);
 const travel={
  wave:'waveCharge',stairs:'jump',bounce:'bounce',pin:'plasma',split:'air',mirror:'glitch',
- orbit:'portalPop',rise:'waterTerror',rush:'fireRush',blink:'switch'
+ orbit:'portalPop',rise:'waterTerror',rush:'fireRush',blink:'switch',rewind:'rewind',comet:'air',
+ sink:'subDrop',ricochet:'bounce',ripple:'bubbles',lunge:'air',rail:'beam',pendulum:'chain'
 };
 const launchMotif={
  dart:'waveCharge',ship:'air',robot:'ledge',cube:'jump',tide:'splash',iceShard:'iceCast',
@@ -33,7 +35,9 @@ const launchMotif={
  scythe:'metal',rail:'beam',portal:'portal',miniGate:'portalPop',redGate:'waveCharge',
  block:'mechanism',swing:'air',switchOff:'click',prism:'mineral',saw:'saw',chain:'chain',
  comet:'portal',fire:'fireRush',meteor:'fireRush',ufo:'scan',zap:'spark',warmStreak:'warmZap',
- planet:'portal',lunar:'air',abyss:'rewind',gear:'mechanism'
+ planet:'portal',lunar:'air',abyss:'rewind',gear:'mechanism',retry:'rewind',blackDisk:'subDrop',
+ elevator:'switch',geode:'mineral',foamArrow:'waveCharge',frostArrow:'iceCast',limeArrow:'beam',
+ redDart:'waveCharge',violetArrow:'portalPop',pinkComet:'air',emberComet:'fireRush',note:'bell',door:'gate'
 };
 const hits={
  reset:'glitch',trap:'slam',well:'boom',fold:'gate',shatter:'glass',walls:'stone',
@@ -44,7 +48,9 @@ const hitMotif={
  saw:'saw',iceShard:'iceBreak',purpleShard:'crystal',lock:'lock',chain:'chain',
  door:'gate',cinder:'boom',magma:'stone',blood:'metal',note:'bell',teeth:'slam',
  block:'debris',spike:'metal',retry:'rewind',speed:'spark',eye:'eerie',switchOff:'click',
- zap:'electric',gear:'mechanism',gem:'glass',heart:'notification',goldChip:'mineral',star:'drum'
+ zap:'electric',gear:'mechanism',gem:'glass',heart:'notification',goldChip:'mineral',star:'drum',
+ pinkSpiral:'glass',shoreCrest:'surf',deepFoam:'splash',auroraBand:'iceBreak',cross:'glitch',
+ violetRing:'subDrop',greenChip:'electric',arch:'gate',jawBlock:'slam'
 };
 const arts={
  wave:['waveCharge','splash'],bullet:['plasma','electric'],crystal:['mineral','glass'],
@@ -72,10 +78,14 @@ export function arenaSoundFor(event){
   const [release,hit]=arts[event.art]||[];
   return release?{release,hit}:null;
  }
+ if(!event.signature){
+  const basic=rankedBasicArt.get(event.arenaScene);
+  return {release:launchMotif[basic.projectile]||travel[basic.path]||arts[scene.art]?.[0],
+   hit:hitMotif[basic.impact]||hits[basic.pattern]||arts[scene.art]?.[1]};
+ }
  const [path,tile]=scene.flight,[shape,burst]=scene.impact;
  const release=launchMotif[tile]||travel[path];
  const hit=hitMotif[burst]||hits[shape];
- if(!event.signature)return {release,hit:arts[scene.art]?.[1]||hit};
  const build=scene.windup[1]==='switchOn'?'click':launchMotif[scene.windup[1]];
  const beats=build==='click'?{name:'click',count:scene.windup[2]}:null;
  return {charge:build,release,hit,accent:hits[shape]===hit?null:hits[shape],

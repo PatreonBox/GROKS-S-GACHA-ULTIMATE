@@ -1,3 +1,4 @@
+import {shieldFraction} from './combat-shield.js';
 import {mainListMoves,extraLevelMoves,bonusMoves,classicCampaignMoves,previousBossMoves} from './main-list-moves.js';
 import {arenaDemonRiders} from './top-demon-attacks.js';
 
@@ -29,7 +30,7 @@ function effectText([kind,target,amount,condition]){
   heal:'Heals '+ally+' for '+p+' ATK',
   mend:'Restores '+p+' of max HP to '+ally,
   drain:'Heals '+ally+' for '+p+' of the opening HP damage',
-  shield:'Shields '+ally+' for '+p+' ATK',
+  shield:'Shields '+ally+' for '+percent(shieldFraction(amount))+' of their max HP',
   steal:'Steals up to '+p+' of the remaining shield from '+enemy,
   evade:amount===1?'Nullifies the next direct hit on '+ally:'Reduces the next direct hit on '+ally+' by '+p,
   fury:'Gives '+ally+' +'+p+' damage on their next attack',

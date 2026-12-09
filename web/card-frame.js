@@ -89,7 +89,7 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
   (byline?'<small class="game-card-byline" title="'+escape(byline)+'">'+escape(byline)+'</small>':'')+
   odds+'<span class="collectible-footer"><span class="game-card-meta">'+rarityBadge(rarity)+
   '<small class="game-card-level">'+gdText('Lv '+level)+'</small></span>'+
-  (hp===undefined?'':'<span class="hp" aria-hidden="true"><i></i></span>')+cardStats({hp,maxHp,attack})+'</span></span>'+cardFrontInk(levelId,collection);
+  (hp===undefined?'':'<span class="hp" aria-hidden="true"><i></i><i class="hp-shield"></i></span>')+cardStats({hp,maxHp,attack})+'</span></span>'+cardFrontInk(levelId,collection);
 }
 
 export function readyCardArtwork(image){

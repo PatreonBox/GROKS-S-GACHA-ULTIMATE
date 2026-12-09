@@ -32,7 +32,7 @@ export function createSectionGuides(trigger){
  function offer(){
   cancelAnimationFrame(frame);
   frame=requestAnimationFrame(()=>{
-   if(document.body.dataset.account==='ready'&&!document.documentElement.dataset.levelUpPending&&current&&!locked&&!sectionGuides[current].onDemand&&!seenGuide(current))show();
+   if(document.body.dataset.account==='ready'&&!document.documentElement.dataset.levelUpPending&&!document.body.hasAttribute('data-tutorial-active')&&current&&!locked&&!sectionGuides[current].onDemand&&!seenGuide(current))show();
   });
  }
  function select(id,{locked:isLocked=false}={}){

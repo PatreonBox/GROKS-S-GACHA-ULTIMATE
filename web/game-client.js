@@ -15,6 +15,7 @@ let canAdmin=false;
 let banState=null;
 let notifications;
 let friends;
+let sandbox;
 let checkGameAccess;
 let ordered = Promise.resolve();
 
@@ -41,12 +42,13 @@ function schedulePackPresence(delay=0){
 function closePackPresence(){
  packPresenceVersion++;
  clearTimeout(packPresenceTimer);
- if(!packStockKnown)return;
+ if(!packStockKnown||sandbox)return;
  const body=new Blob([JSON.stringify({tab:packTab,visible:false})],{type:'application/json'});
  navigator.sendBeacon(packPresenceRoute,body);
 }
 
 async function exchange(url, options) {
+ if(sandbox)return sandbox.request(url,options);
  const response = await fetch(url, {cache:'no-store', credentials:'same-origin', ...options});
  const result = await response.json().catch(() => ({}));
  if(result.maintenance)checkGameAccess?.();
@@ -75,7 +77,13 @@ export function gameSession() {
  if (!opening) {
   const begin = () => exchange('/api/game',{headers:{'X-Mine-Visit':'1'}});
   opening = (navigator.locks ? navigator.locks.request('gdlb-session', begin) : begin())
-   .then(data => {
+   .then(async data => {
+    const url=new URL(location.href);
+    if(data.admin&&data.signedIn&&!data.banned&&url.searchParams.has('gd-test')){
+     const {createGameSandbox}=await import('./game-sandbox.js');
+     sandbox=await createGameSandbox(url);
+     data=sandbox.session;
+    }
     renderAccount(data);
     showAward(data);
     if(data.playerProfile?.autoRefresh)refreshDiscordProfile(true);
@@ -141,11 +149,11 @@ export function gameCommand(action, args = {}, notice = 'changed', {deferReward=
   const data=await submit('/api/game',{action,args:input,requestId});
   renderAccount(data);
   if(!deferReward)showAward(data);
-  if(notice)updates?.postMessage(notice);
+  if(notice&&!sandbox)updates?.postMessage(notice);
   return data;
  });
 }
-export function broadcastArenaState(){updates?.postMessage('arena-state')}
+export function broadcastArenaState(){if(!sandbox)updates?.postMessage('arena-state')}
 export function onOtherTab(fn) { updates?.addEventListener('message', fn); }
 
 export function tradeRead(view,params={}){
@@ -221,8 +229,8 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
   else if(!hadStock)schedulePackPresence();
  }
  document.body.dataset.account=locked?'locked':'ready';
- friends?.setAccount(Boolean(signedIn&&!locked&&accountProvider==='discord'),wallet);
- notifications?.setAccount({signedIn:Boolean(signedIn&&!locked),discord:accountProvider==='discord'&&!locked,
+ friends?.setAccount(Boolean(!sandbox&&signedIn&&!locked&&accountProvider==='discord'),wallet);
+ notifications?.setAccount({signedIn:Boolean(!sandbox&&signedIn&&!locked),discord:!sandbox&&accountProvider==='discord'&&!locked,
   username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
  document.getElementById('accountGate').hidden=!locked;
  document.getElementById('gameMain').hidden=locked;
@@ -240,8 +248,11 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
   account.dataset.provider=accountProvider||'';
   saveLinks(accountProvider);
  }
- if(logout)logout.hidden=accountProvider!=='discord'||!signedIn;
+ if(logout)logout.hidden=Boolean(sandbox)||accountProvider!=='discord'||!signedIn;
  renderPlayerMenu(accountProvider==='discord'&&signedIn&&!banned,playerProfile);
+ if(sandbox){
+  for(const id of ['openBugReport','openFriends','playerProfileRefresh'])document.getElementById(id).hidden=true;
+ }
  if(!transfer||!wallet)return;
  const receipt=wallet.legacyTransfer;
  if(receipt)transfer.hidden=true;

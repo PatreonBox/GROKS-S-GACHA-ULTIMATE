@@ -57,7 +57,7 @@ export function setupLevelUps(dialog,sound){
  async function show(){
   timer=0;
   if(!pending||active||document.hidden||document.body.dataset.account!=='ready')return;
-  if(playerXpIsAnimating()||document.querySelector('dialog[open],[data-fusion-pending]')){schedule(140);return}
+  if(playerXpIsAnimating()||document.querySelector('dialog[open],[data-fusion-pending],.arena-view.camera-locked')){schedule(140);return}
   const batch=active=pending;
   pending=null;
   dialog.dataset.phase='charging';

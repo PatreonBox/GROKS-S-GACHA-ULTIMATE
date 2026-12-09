@@ -1,3 +1,4 @@
+import {startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
 import {handleOwnedCopy} from './card-handling.js';
 import {anchorCopy,copyProgress,preferredCopy} from './card-copies.js';
 import {armyPrint,squadFinishes,squadPrint} from './squad-print.js';
@@ -9,13 +10,13 @@ import {settleMine,creditMineTaps,mineTapBatch,buyMineMachine,buyMineSkill,mineM
 import {changeCoins,coinEconomyVersion,startingCoins} from './coin-economy.js';
 import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining} from './battle-engine.js';
 import {campaignKeyReward,stageFor,stageForBattle,stageUnlocked,configureCampaignBattle} from './campaign.js';
-import {trainingCapacity,drillTypes,validTechnique} from './card-skills.js';
+import {trainingCapacity,drillTypes} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
 import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
-import {portalDrillVersion} from './drill-physics.js';
+import {drillAccuracy,drillVersion} from './drill-physics.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
@@ -112,6 +113,7 @@ function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mi
  const pull=rollDemonBanner(banner,quantity,wallet,prepared);
  wallet.demonKeys-=keyCost;
  saveDemonOpening(wallet,records,changes,pull,now,mintSerial);
+ tutorialPull(wallet,banner,quantity);
 }
 
 export function saveDemonOpening(wallet,records,changes,pull,now,mintSerial){
@@ -192,6 +194,9 @@ function armyPlayers(wallet,records,ids,starterRows,now) {
 }
 
 const rules={
+ 'tutorial.start':{run:({w})=>startTutorial(w)},
+ 'tutorial.next':{run:({w,args:{step}})=>finishTutorialStep(w,step)},
+ 'tutorial.skip':{run:({w})=>skipTutorial(w)},
  'collection.seen':{run:({w,now,args:{through}})=>{
   requireRule(within(through,0,now),'Collection timestamp is invalid.');
   w.collectionSeenThrough=Math.max(w.collectionSeenThrough||0,through);
@@ -385,6 +390,7 @@ const rules={
   readySquad(w,ids,now);
   w.squadFinishes=squadFinishes(owned,ids,finishes);
   w.squad=[...ids];
+  if(w.tutorial?.phase==='squad')w.tutorial.phase='battle';
  }},
  'arena.begin':{cards:true,prepare:arenaSetup,run:({w,records,args:{ids,tier,campaign},prepared:{enemies,remix},now})=>{
   if(remix)requireLevel(w,featureLevel('arcade'),features.arcade.name);
@@ -402,6 +408,7 @@ const rules={
   const hpBoost=achievementBoost(w,'battle');
   for(const ally of w.battle.allies)ally.hp=ally.maxHp+=Math.floor(ally.maxHp*hpBoost/100);
   if(campaign)configureCampaignBattle(w.battle,tier);
+  prepareTutorialBattle(w,w.battle,campaign&&tier===1);
   if(remix){
    w.battle.remix=remix.id;
    w.battle.charge=(remix.id===6508283?2:1)+Number(w.remixBest?.[remix.id]===100);
@@ -419,24 +426,19 @@ const rules={
    w.campaign[battle.campaign].demonKeys=keys;
   }
   awardPlayerXp(w,arenaPlayerXp(battle)-previousXp);
+  tutorialVictory(w,battle);
  }},
- 'arena.technique':{run:({w,args:{id,seq,actor,choice}})=>{
-  const battle=w.battle,unit=battle?.allies[actor];
-  requireRule(key(id)&&within(seq,0,100000)&&within(actor,0,3)&&battle?.id===id&&battle.seq===seq&&battle.status==='active'&&unit?.hp,
-   'This battle has moved on.');
-  requireRule(validTechnique(unit,choice),'Choose one of this card’s moves.');
-  battle.techniques??={};
-  if(choice)battle.techniques[unit.id]=choice;else delete battle.techniques[unit.id];
- }},
+ 'arena.technique':{run:()=>requireRule(false,'Card moves are fixed. Level up the card to unlock them.')},
  'arena.leave':{run:({w,args:{id}})=>{if(w.battle?.id===id&&w.battle?.status!=='active')w.battle=null;}},
  'drill.begin':{cards:true,run:({w,records,args:{id,kind,version:clientVersion},now})=>{
   const card=records.find(entry=>entry.id===id);
   requireRule(levelId(id)&&Object.hasOwn(drillTypes,kind)&&card?.copies>0,'Choose an owned card and a drill.');
   requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');
-  const version=kind==='endurance'?portalDrillVersion:1;
-  requireRule(kind!=='endurance'||clientVersion===version,'Refresh the page to play the updated Portal of Confusion.');
+  const currentVersion=drillVersion(kind),legacy=clientVersion===undefined&&kind!=='endurance';
+  requireRule(legacy||clientVersion===currentVersion,'Refresh the page to play the updated training course.');
+  const version=legacy?1:currentVersion;
   const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
-  w.drills={[token]:{id,kind,seed,version,rewardVersion:2,start:now,endless:true,capacity:trainingCapacity(card.row)}};
+  w.drills={[token]:{id,kind,seed,version,rewardVersion:legacy?2:3,start:now,endless:true,capacity:trainingCapacity(card.row)}};
   return {token,seed,version};
  }},
  'drill.checkpoint':{run:({w,args:{token,proof},now})=>{
@@ -450,11 +452,12 @@ const rules={
   const drill=key(token)&&Object.hasOwn(w.drills||{},token)&&w.drills[token];
   const card=drill&&records.find(entry=>entry.id===drill.id&&entry.copies>0);
   requireRule(card&&Number.isInteger(drill.seed),'Start a new training run.');
-  const score=replayDrill(drill,proof,now).run.score;
-  const result=grantTraining(w,token,score,now,card.row[6]);
-  const playerXpEarned=Math.min(36,Math.floor(score*(drill.rewardVersion>=2?20/13:2)))+(result.newBest?8:0);
+  const run=replayDrill(drill,proof,now).run,{score,perfect}=run;
+  const accuracy=drillAccuracy(run),result=grantTraining(w,token,score,now,card.row[6],accuracy);
+  const accuracyXp=drill.rewardVersion>=3?Math.floor(score*accuracy/150):0;
+  const playerXpEarned=Math.min(36,Math.floor(score*(drill.rewardVersion>=2?20/13:2))+accuracyXp)+(result.newBest?8:0);
   awardPlayerXp(w,playerXpEarned);
-  return {...result,playerXpEarned};
+  return {...result,perfect,accuracy,failed:run.failed,playerXpEarned};
  }},
  'remix.begin':{run:({w,args:{id,mode:requestedMode,version:clientVersion},now})=>{
   const remix=levelId(id)&&findRemix(id);

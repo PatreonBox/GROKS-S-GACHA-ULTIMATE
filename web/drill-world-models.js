@@ -1,7 +1,7 @@
 import {paintDrillDeath} from './drill-appearance.js';
 import {drawDrillBlock} from './drill-block.js';
 import {drawDrillSpike} from './drill-spike.js';
-import {activeDrillPace,drillDepth,drillLanes,drillPace,drillViewScale,portalSlot,sawPassage,sawRadius,sawTrackEdge} from './drill-physics.js';
+import {activeDrillPace,drillDepth,drillLanes,drillPace,drillViewScale,portalSlot,sawEdge,sawPassage,sawRadius,sawWallSize,sawWheelDepth,sawWheelHeight} from './drill-physics.js';
 
 import {forgeImpactAge,paintForgeFracture,paintForgeHammer} from './drill-forge-effects.js';
 
@@ -37,11 +37,22 @@ function blockWall(g,spike,start,end,y,base,dir=1,unit=42){
   if(width>=unit-.01)drawDrillSpike(g,spike,x,y,base+dir*unit,unit,unit,dir*unit);
  }
 }
-function sawGate(g,gate,y,opening,{spike,arrow}){
- const [left,right]=sawPassage(gate,gate.opening??opening);
+function sawGate(g,gate,y,opening,edge,{spike,arrow}){
+ const [left,right]=sawPassage(gate,gate.opening??opening,edge);
  if(!gate.cleared&&y>-1150)sprite(g,arrow,(left+right)/2,y+5,66,37,37,Math.PI/2);
- blockWall(g,spike,left,-sawTrackEdge,y,0);
- blockWall(g,spike,right,sawTrackEdge,y,0);
+ blockWall(g,spike,left,-edge,y,0,1,sawWallSize);
+ blockWall(g,spike,right,edge,y,0,1,sawWallSize);
+}
+function paintSaw(g,sprites,x,y,z,spin,scale=1){
+ const radius=sawRadius*scale,face={pitch:Math.PI/2,roll:spin,segments:32};
+ const depth=sawWheelDepth*scale,front=y+depth/2;
+ const skin=sprites.cubeColor||'#65f6e1';
+ g.ring(x,y,z,radius,0,depth,'#b4c8d3',{...face,teeth:true});
+ g.ring(x,y+depth*.21,z,radius*.79,radius*.67,depth*.74,'#dfedf5',face);
+ sprite(g,sprites.saw,x,front+.15,z,radius*1.88,radius*1.88,spin,'#e6fbff');
+ g.ring(x,front+.5,z,radius*.45,0,1.8*scale,'#172638',{...face,segments:20,light:1});
+ g.ring(x,front+1.35*scale,z,radius*.45,radius*.36,1.6*scale,skin,{...face,segments:20,light:1});
+ sprite(g,sprites.portrait,x,front+2.3*scale,z,radius*.65,radius*.65,0);
 }
 const portalLight=['#ffe658','#62ff95','#5cecff'];
 function laneGate(g,gate,y,textures,inverted,clampedLane,spike){
@@ -101,7 +112,7 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
  for(const gate of run.gates){
   const y=(run.dist-gate.distance)*depthScale;
   if(y<-drillDepth)continue;
-  if(kind==='saw')sawGate(g,gate,y,pace.opening,sprites);
+  if(kind==='saw')sawGate(g,gate,y,pace.opening,sawEdge(run),sprites);
   if(kind==='endurance')laneGate(g,gate,y,sprites.portals,gate.inverted??run.inverted,gate===run.event?.gate?clampLane:undefined,sprites.spike);
   if(kind==='spike')forgeGate(g,gate,y,run,next,pace,sprites.spike,strike,clock,reduce);
   if(!gate.cleared)next=false;
@@ -109,21 +120,20 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
  const bob=reduce?0:Math.sin(time*12)*2;
  const skin=sprites.cubeColor||'#65f6e1';
  if(run.failed){
-  const z=(kind==='saw'?34:portalCubeHeight)+(run.lift||0)*gravityRise;
+  const z=(kind==='saw'?sawWheelHeight:portalCubeHeight)+(run.lift||0)*gravityRise;
+  if(kind==='saw'&&run.failure==='fall'&&!reduce){
+   const age=deathAge??0;
+   if(age<.66)paintSaw(g,sprites,x+Math.sign(x)*age*85,-age*207,z-550*age**2,
+    run.dist*.039+age*15,1-age*.53);
+   return;
+  }
   if(clamped)paintPortalClamp(g,x,z,deathAge??0,sprites.spike);
   paintDrillDeath(g,x,z,deathAge??0,skin,reduce);
   return;
  }
  if(kind==='saw'){
   const spin=reduce?0:run.dist*.039;
-  const z=34+bob;
-  g.ring(x,0,z,sawRadius*.68,7,13,skin,{pitch:Math.PI/2,roll:spin,segments:20});
-  if(sprites.saw)sprite(g,sprites.saw,x,8,z,sawRadius*2,sawRadius*2,spin,'#e6fbff');
-  else g.ring(x,8,z,sawRadius,12,6,skin,{pitch:Math.PI/2,roll:spin,segments:20,teeth:true});
-  g.ring(x,11,z,sawRadius*.49,0,3,'#121b30',{pitch:Math.PI/2,segments:20,light:1});
-  g.ring(x,13,z,sawRadius*.49,sawRadius*.40,2,skin,{pitch:Math.PI/2,segments:20,light:1});
-  if(actor)actor.place(x,15,z,0,.42);
-  else sprite(g,sprites.portrait,x,15,z,sawRadius*.62,sawRadius*.62,0,'#ffffff');
+  paintSaw(g,sprites,x,0,sawWheelHeight+bob,spin);
  }else if(kind==='endurance'){
   const lift=run.lift||0,z=portalCubeHeight+lift*gravityRise,roll=run.inverted?Math.PI:0;
   const stride=reduce?0:Math.min(1,Math.max(0,(Math.abs(run.v)-38)/670));

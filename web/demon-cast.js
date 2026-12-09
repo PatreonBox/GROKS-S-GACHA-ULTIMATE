@@ -2,8 +2,9 @@ const tau=Math.PI*2;
 const bound=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>{const n=bound(t);return n*n*(3-2*n)};
 const triangle=t=>1-4*Math.abs(t%1-.5);
-const steered=new Set(['dart','ship','scythe','tide','rail','speed','comet','fire','meteor','warmStreak','zap']);
-const rolling=new Set(['cube','gear','saw','circleSeal','prism','planet']);
+const steered=new Set(['dart','ship','scythe','tide','rail','speed','comet','fire','meteor','warmStreak','zap',
+ 'pinkComet','emberComet','foamArrow','frostArrow','redDart','violetArrow','limeArrow','whiteBeam']);
+const rolling=new Set(['cube','gear','saw','circleSeal','prism','planet','retry','pinkSpiral']);
 const twins=[-1,1],solo=[1];
 
 function windup(stamp,trace,q){
@@ -46,6 +47,13 @@ function travelOffset(path,t,scale){
   case 'split':return scale*Math.sin(t*Math.PI)*.72;
   case 'mirror':return scale*Math.sin(t*tau)*.61;
   case 'blink':return scale*triangle(Math.floor(t*6)/6*2)*Math.sin(t*Math.PI)*.51;
+  case 'comet':return scale*Math.sin(Math.PI*t)*.72*(1-t*.34);
+  case 'rewind':return scale*(Math.sin(t*tau)*.46+Math.sin(t*tau*3)*.12)*Math.sin(t*Math.PI);
+  case 'sink':return scale*Math.sin(Math.PI*t)*(.77+.23*t);
+  case 'ricochet':return scale*Math.abs(triangle(t*2.25))*Math.sin(Math.PI*t)*.73;
+  case 'pendulum':return -scale*Math.sin(t*Math.PI)*Math.cos(t*.55)*.85;
+  case 'lunge':return scale*Math.sin(Math.PI*t)*(.28-t*.69);
+  case 'ripple':return scale*Math.sin(t*tau*2)*Math.sin(Math.PI*t)*.27;
   default:return 0;
  }
 }
@@ -142,4 +150,37 @@ export function paintDemonCast(stamp,trace,phase){
   contact(stamp,trace,phase);
  }
  flight(stamp,trace,phase,!trace.large);
+}
+
+export function paintRankedBasic(stamp,{a,b,angle,size,at,basic},phase){
+ const {path,projectile,trail}=basic;
+ const t=smooth(phase/at),fade=smooth(phase*12)*(1-smooth((phase-at)/(1-at)));
+ const dx=b.x-a.x,dy=b.y-a.y,nx=-Math.sin(angle),ny=Math.cos(angle);
+ const split=path==='split'||path==='mirror';
+ const position=(f,side)=>{
+  const spread=travelOffset(path,f,size*1.22)*side;
+  return [a.x+dx*f+nx*spread,a.y+dy*f+ny*spread];
+ };
+ for(const side of split?twins:solo){
+  for(let i=5;i>0;i--){
+   const f=t-i*.068;
+   if(f<=0)continue;
+   const [x,y]=position(f,side);
+   stamp(trail,x,y,size*(1.02-i*.13),fade*(.72-i*.082),angle+i*.16+phase*1.2);
+  }
+  const [x,y]=position(t,side),[px,py]=position(Math.max(0,t-.033),side);
+  const turn=steered.has(projectile)?Math.atan2(y-py,x-px):rolling.has(projectile)?t*3.7*side:0;
+  stamp(projectile,x,y,size*(split?.89:1.30),fade,turn);
+ }
+}
+
+export function paintBasicContact(stamp,{x,y,size,phase,basic,heavy},time){
+ const {pattern,impact,trail}=basic,fade=(1-time)**1.35;
+ const expansion=smooth(time*2),angle=phase;
+ stamp(impact,x,y,size*(.78+.56*expansion),fade,pattern==='pierce'||pattern==='wash'?angle:0);
+ const count=heavy?8:5;
+ for(let i=0;i<count;i++){
+  const [dx,dy,turn]=contactOffset(pattern,i/count,time,size,angle);
+  stamp(i%2?trail:impact,x+dx,y+dy,size*(.36-(i%3)*.045),fade*.79,turn);
+ }
 }

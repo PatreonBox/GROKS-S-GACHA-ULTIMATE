@@ -1,6 +1,6 @@
 import {drillAppearance} from './drill-appearance.js';
 import {paintDrillPlatform} from './drill-platform.js';
-import {drillPace,drillViewScale} from './drill-physics.js';
+import {drillPace,drillViewScale,sawWheelHeight} from './drill-physics.js';
 import {createGeometry,rendererFor,orientation,viewMatrix} from './scene-gl.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 import {paintDrillWorld,gravityRise,portalCubeHeight} from './drill-world-models.js';
@@ -48,7 +48,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  const panelImage=load('/training-art/blue-platform-tile.webp');
  const spikeAtlas=load('/training-art/spike-atlas.webp');
  const cubePortrait=arcadeCubePortrait(avatar,redraw);
- if(renderer.kind==='webgl'){
+ if(renderer.kind==='webgl'&&kind!=='saw'){
   import('/drill-avatar.js').then(({buildDrillAvatar})=>buildDrillAvatar(avatar,createGeometry())).then(({mesh,faceCanvas,glowCanvas})=>{
    if(closed)return;
    actor=drillActor(mesh,faceCanvas,glowCanvas);
@@ -123,7 +123,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  function worldX(clientX){
   if(!matrix)return 0;
   const bounds=surface.getBoundingClientRect(),q=2*(clientX-bounds.left)/bounds.width-1;
-  const z=(kind==='endurance'?portalCubeHeight:34)+(current?.lift||0)*gravityRise;
+  const z=(kind==='endurance'?portalCubeHeight:sawWheelHeight)+(current?.lift||0)*gravityRise;
   return (q*(matrix[11]*z+matrix[15])-matrix[8]*z-matrix[12])/(matrix[0]-q*matrix[3]);
  }
  function close(){

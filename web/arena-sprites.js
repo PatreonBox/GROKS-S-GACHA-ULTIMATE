@@ -5,6 +5,7 @@ export const spriteColumns=8;
 export const signatureAtlas='/interface-art/arena/gd-signatures.webp';
 export const signatureCell=96;
 export const ultimateAtlas='/interface-art/arena/gd-ultimates.webp';
+export const motifAtlas='/interface-art/arena/gd-move-motifs.webp';
 const rows=[
  'wave bullet scythe crystal saw eye shield pulse',
  'portal storm magma lunar thorns gear comet abyss',
@@ -31,10 +32,26 @@ const ultimateNames=[
  'iceSpire auroraBand iceFlare iceFlake whiteBeam whiteOrb spikeRail jawBlock'
 ];
 const ultimateTiles=new Map(ultimateNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
+const motifNames=[
+ 'foamArrow shoreCrest pinkComet pinkDust redDart frostArrow pinkSpiral waveFoam',
+ 'violetArrow emberComet frostDust limeArrow violetDust deepFoam emberDust magicSpiral'
+];
+const motifTiles=new Map(motifNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
 
 export function arenaSprite(name){return tiles.get(name)||tiles.get('prism')}
 export function signatureSprite(name){return signatureTiles.get(name)}
 export function ultimateSprite(name){return ultimateTiles.get(name)}
+export function motifSprite(name){return motifTiles.get(name)}
+
+export function combatSpriteStyle(name){
+ const sheets=[
+  [motifAtlas,motifTiles,motifNames.length],[ultimateAtlas,ultimateTiles,ultimateNames.length],
+  [signatureAtlas,signatureTiles,signatureNames.length],[arenaAtlas,tiles,rows.length]
+ ];
+ const [path,cells,rowsCount]=sheets.find(([,map])=>map.has(name))||sheets.at(-1);
+ const [x,y]=cells.get(name)||arenaSprite('prism');
+ return `--sprite-image:url(${path});--sprite-x:${x*100/7}%;--sprite-y:${y*100/(rowsCount-1)}%;--sprite-size:800% ${rowsCount*100}%`;
+}
 
 export function moveSpriteStyle(name){
  const [x,y]=arenaSprite(name);

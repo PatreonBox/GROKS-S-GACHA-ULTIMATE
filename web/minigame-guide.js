@@ -16,7 +16,7 @@ const drillGuides={
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
   ['Steer early','Aim between the spiked blocks and move toward the center of the opening before the wall reaches you. You can also steer with your mouse.'],
-  ['Leave room for the teeth','Keep the whole blade inside the opening. The gaps get tighter and the track keeps speeding up.']
+  ['Stay on the track','Leave room for the teeth. The side is safe wherever there is no wall, but steering off the platform drops the saw.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],
@@ -49,7 +49,7 @@ const remixTips={
 
 export function drillGuide(kind,drill){
  return {...drillGuides[kind],id:drillGuideId(kind),name:drill.name,icon:drill.icon,color:drill.color,
-  outcome:'Each clear earns 6 card XP. Thirteen clears earn five upgrades up to your card’s cap.'};
+  outcome:'Each clear earns 6 card XP. Perfects raise your accuracy and speed up XP and drill upgrades.'};
 }
 export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const mode=modes[remix.mode];

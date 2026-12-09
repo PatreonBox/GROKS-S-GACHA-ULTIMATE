@@ -78,7 +78,9 @@ const tabArt={banners:'/assets/faces/demon-hard.webp',collection:'/assets/ui/my-
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
 
-export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide,sound,rewards,initialWallet,onBattleChange=()=>{}}){
+const collectionPageSize=6*5;
+
+export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide,sound,rewards,initialWallet,onBattleChange=()=>{},onWallet=()=>{}}){
  const root=byId('arcade'),reveal=byId('packReveal'),code=byId('coinCode');
  let pvpActive=Boolean(initialWallet?.activePvpMatch);
  const battleChanged=()=>queueMicrotask(onBattleChange);
@@ -205,7 +207,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   byId('gemLink').setAttribute('aria-label',byId('gemLink').title+(locked('upgrades')?'':'. Open Gem Upgrades'));
   if(view==='upgrades'&&!routeLocked)renderUpgrades();
   if(view==='results')resultsPage();
-  refreshActivity();
+  refreshActivity();onWallet(w);
  }
  function refreshCoins(force=false,pans=[]){
   if(!wallet)return;
@@ -729,9 +731,9 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    for(const c of sorted)chances.set(c.id,{...chance(c),rarityIndex:cardRarity(c).index});
   }
   sorted.sort((a,b)=>(rarity?comparePullRarity(chances.get(a.id),chances.get(b.id)):collectionSort==='copies'?b.copies-a.copies:collectionSort==='difficulty'?compareMergeStrength(a.row,b.row,cardCategories):0)||b.last-a.last||a.id-b.id);
-  const max=Math.max(0,Math.ceil(sorted.length/24)-1);collectionPage=Math.min(collectionPage,max);
+  const max=Math.max(0,Math.ceil(sorted.length/collectionPageSize)-1);collectionPage=Math.min(collectionPage,max);
   setGdText(byId('ownedTotal'),number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
-  const result=byId('binderResults'),visible=sorted.slice(collectionPage*24,collectionPage*24+24);
+  const result=byId('binderResults'),visible=sorted.slice(collectionPage*collectionPageSize,(collectionPage+1)*collectionPageSize);
   const print=c=>{
    const copy=leadCopy(c);
    return card(c.row,{record:c,copy,paper:c.prints?.[copy],copies:c.copies,holoCopies:c.holoCopies||0,

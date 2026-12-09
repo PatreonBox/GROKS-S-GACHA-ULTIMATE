@@ -58,6 +58,9 @@ const reserves=[
 ];
 
 const authored=new Map([
+ [135661111,[
+  ['Undertow Ambush','wave','stream',1.40,[['weak','target',.29],['hit','neighbors',.23,'shielded']],{visual:'waterfall',school:'vortex'}],
+  ['Deepwater Ward','shield','pulse',1.22,[['shield','sideAllies',.30],['shield','self',.21]],{school:'ward'}]]],
  [149992717,[
   ['Mourning Chorus','abyss','spiral',1.43,[['hit','markedOthers',.41],['mark','allOthers',.20],['hit','target',.24,'half']],{visual:'domain',school:'rupture'}],
   ['Graveside Shelter','halo','pulse',1.21,[['shield','allAllies',.23],['drain','otherHurtAlly',.35,'selfHalf']],{visual:'rampart',school:'ward'}]]],

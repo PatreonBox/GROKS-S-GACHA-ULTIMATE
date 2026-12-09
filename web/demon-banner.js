@@ -12,7 +12,7 @@ import {difficulties,difficultyDropScale,dropAccess,dropAccessSummary,dropEligib
 export const demonBanners={
  standard:{id:'standard',name:'Standard',level:0,cost:1,packId:'legendary',xp:defaultOpeningXp,pityStep:0},
  special:{id:'special',name:'Special',level:featureLevel('demonSpecial'),cost:2,packId:'mythic',xp:defaultOpeningXp,pityStep:1},
- pro:{id:'pro',name:'Pro',level:featureLevel('demonPro'),cost:5,packId:'godly',xp:defaultOpeningXp,pityStep:2}
+ pro:{id:'pro',name:'Pro',level:featureLevel('demonPro'),cost:5,packId:'godly',xp:defaultOpeningXp,pityStep:4}
 };
 export const demonPity={legendary:50,mythic:200};
 export const bannerPrice=(id,count)=>demonBanners[id]?.cost*count;

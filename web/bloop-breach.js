@@ -1,5 +1,6 @@
 export const bloopId=135661111;
 export const bloopJaws='/interface-art/arena/bloop-jaws.webp';
+export const bloopEmblem='/interface-art/arena/bloop-emblem.webp';
 export const bloopTiming={duration:2470,at:.69};
 
 const clamp=n=>Math.max(0,Math.min(1,n));
@@ -22,15 +23,18 @@ export function paintBloopBreach(ctx,stamp,image,{a,b,at,size,angle,targets},pha
  const rise=ease((phase-.14)/.36);
  const surge=ease((phase-.33)/(at-.33));
  const fade=rise*(1-wash);
- const facing=Math.abs(b.x-a.x)>size*.7?(a.x<b.x?-1:1):(b.x<width*.5?1:-1);
- const x=mix(a.x,b.x,surge)-facing*size*.55*wash;
- const y=mix(a.y+size*.52,b.y,surge)+size*.85*wash;
+ const hitLine=[b,...targets],left=Math.min(...hitLine.map(point=>point.x)),right=Math.max(...hitLine.map(point=>point.x));
+ const middle=(left+right)/2,centerY=hitLine.reduce((sum,point)=>sum+point.y,0)/hitLine.length;
+ const facing=Math.abs(middle-a.x)>size*.7?(a.x<middle?-1:1):(middle<width*.5?1:-1);
+ const x=mix(a.x,middle,surge)-facing*size*.55*wash;
+ const y=mix(a.y+size*.52,centerY,surge)+size*.85*wash;
  const mawHeight=Math.min(size*3.65,height*.72,width*1.04)*(.64+rise*.36);
- const mawWidth=mawHeight*image.naturalWidth/image.naturalHeight/2;
+ const portraitWidth=mawHeight*image.naturalWidth/image.naturalHeight/2;
+ const mawWidth=mix(portraitWidth,Math.max(portraitWidth,Math.min(width*.92,right-left+size*1.05)),surge);
 
  for(let i=0;i<3;i++){
   const ping=ease((phase-i*.08)/.14)*(1-ease((phase-.25-i*.055)/.22));
-  stamp('orbRing',b.x,b.y,size*(.82+i*.46+phase*.71),ping*(.75-i*.16));
+  stamp('orbRing',middle,centerY,size*(.82+i*.46+phase*.71),ping*(.75-i*.16),0,Math.max(size,right-left)*(.85+i*.21));
  }
  stamp('waterRibbon',x,y+mawHeight*.24,size*.84,fade*.53,angle,mawWidth*1.65);
  stamp('waveCrest',x,y+mawHeight*.35,mawHeight*.49,fade*.85,-facing*.08,mawWidth*1.68);

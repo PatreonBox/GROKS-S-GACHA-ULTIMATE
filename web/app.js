@@ -22,6 +22,7 @@ import {coinSaleReceipt,createRewardFlight} from './reward-flight.js';
 import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
 import {gameSession,gameCommand,setupGameAdmin} from './game-client.js';
+import {createStarterTutorial} from './starter-tutorial.js';
 import {createSectionGuides} from './game-introduction.js';
 import {setGuideProgress} from './guide-progress.js';
 import {playerBoard} from './player-board.js';
@@ -66,7 +67,7 @@ const isTierList=()=>section==='demons'&&activeTier!=='extreme';
 let section='leaderboard',layout=stored('gdlb.view','list'),page=0,serial=0,timer,toastTimer,queryAbort,localWorker,offline=false,nextPage=null,cursors=[null],liveTotal=null;
 let seed,localImages=new Set(),heroImages=new Set(),initialRows=[],rankRows=new Map(),demonRecords=[],demonLoading=null,current=[],currentDetails=null,statusMode='archive';
 const pageSize=20, rowMap=new Map(),sourceDate='22 Nov 2026';
-let arcade,guides,dailyRewards;
+let arcade,guides,dailyRewards,tutorial;
 const ranks=playerBoard($('podrows'),$('playersPage'),id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'');
 const isArchiveBoard=()=>section==='leaderboard'&&!playerRanks()&&!dailyRewardsPage();
 const browsingLevels=()=>isArchiveBoard()||isStarList()||section==='demons';
@@ -523,7 +524,7 @@ function levelBattleDetails(row,{serials,serial,odds,owned,finish=owned?.finish}
    (training?'<p>'+trainingLabel(s.training)+'</p>':'')+
    (odds?'<p class="card-detail-odds">'+esc(odds)+'</p>':'')+
    (editions?'<div class="card-detail-editions">'+editions+'</div>':'')+'</section>'+
-   cardMoveDetails({...s,id,name:card[1]},esc);
+   cardMoveDetails({...s,id,name:card[1],difficulty:card[6]},esc);
  }
  draw(row,owned?.training);
  Promise.all([readWallet().catch(()=>null),row[6]==='Extreme Demon'?cardPool(row[6]).catch(()=>[]):[]]).then(([wallet,extremes])=>{
@@ -581,19 +582,22 @@ async function start(){
   if(session.banned||session.requiresSignIn&&!session.signedIn)return;
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
   setGuideProgress(session.wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
+  tutorial=createStarterTutorial({
+   wallet:session.wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce
+  });
   guides=createSectionGuides($('gameGuide'));
   arcade=createPackRoom({
    sound,rewards:rewardFlights,initialWallet:session.wallet,levelCover:cover,
    localCover:id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'',
    openLevel:(row,cardInfo)=>{storeRows([row]);showDetails(row[0],undefined,cardInfo)},
-   announce,onGuide:guides.select,onBattleChange:syncBattleRoute,
+   announce,onGuide:guides.select,onBattleChange:syncBattleRoute,onWallet:tutorial.update,
   });
   syncBattleRoute();
   dailyRewards=createDailyRewards({
    root:$('dailyRewards'),entry:$('dailyRewardsEntry'),applyWallet:arcade.applyWallet,openPull:arcade.openPull,rewards:rewardFlights
   });
   await Promise.all([arcade.mineReady,Promise.race([cardRanks,new Promise(resolve=>setTimeout(resolve,1500))])]);
-  init();
+  await init();tutorial.show();
  }catch(error){
   $('gameGateLoading').hidden=true;
   $('gameAuthError').textContent=error.message;

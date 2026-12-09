@@ -83,10 +83,6 @@
 .banner-pity>div{display:grid;grid-template-columns:1fr auto;gap:6px 3px;align-items:baseline;padding:9px 10px;border:1px solid #424962;border-radius:8px;background:#111827}
 .banner-pity>div>b{color:var(--pity-color,#ffe6a9)}
 .banner-pity span{color:#ced6e8;font-size:12px}
-.banner-pity progress{grid-column:1/-1;width:100%;height:6px;border:0;border-radius:99px;background:#313445;appearance:none;accent-color:var(--pity-color)}
-.banner-pity progress::-webkit-progress-bar{background:#313445;border-radius:99px}
-.banner-pity progress::-webkit-progress-value{background:var(--pity-color);border-radius:99px}
-.banner-pity progress::-moz-progress-bar{background:var(--pity-color);border-radius:99px}
 .banner-draw-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));gap:8px;margin-top:14px}
 .banner-draw{justify-content:space-between;text-align:left;gap:5px}
 .banner-draw.primary{border-color:var(--banner);background:var(--banner);color:#132131}
@@ -387,7 +383,13 @@ body dialog.banner-odds-dialog .banner-drop-loading.game-loading{
 .demon-gacha .banner-pity>div{background:#4e2d23;border:2px solid #ae8050;border-radius:5px;padding:10px 12px}
 .demon-gacha .banner-pity>div>b{font:normal clamp(17px,1.7vw,23px)/1.15 var(--gd-print-font)}
 .demon-gacha .banner-pity span{font-size:clamp(14px,1.3vw,17px);color:#fff0d2}
-.demon-gacha .banner-pity .gd-meter{--meter-color:var(--pity-color);--xp-height:clamp(15px,1.6vw,20px)}
+.demon-gacha .banner-pity .gd-meter{
+ --meter-color:var(--pity-color);--xp-height:clamp(15px,1.6vw,20px);
+ --pity-fill:linear-gradient(to bottom,color-mix(in srgb,var(--pity-color),white 28%) 0 42%,var(--pity-color) 43% 73%,color-mix(in srgb,var(--pity-color),black 35%) 74%);
+ background:#151321;
+}
+.demon-gacha .banner-pity progress::-webkit-progress-value{background:var(--pity-fill)}
+.demon-gacha .banner-pity progress::-moz-progress-bar{background:var(--pity-fill)}
 .demon-gacha .banner-draw{font-size:clamp(16px,1.55vw,21px);min-height:49px}
 .demon-gacha .banner-note,.demon-key-shop.gd-list-board .demon-key-header p{font-size:clamp(16px,1.4vw,20px);color:#fff0ca}
 .demon-key-shop .key-shop-stock .gd-meter{--meter-color:#69deb6}

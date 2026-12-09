@@ -111,7 +111,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   controls.querySelector('.banner-pity').innerHTML=bannerGuarantees(banner).map(({counter,rarity,limit,unlock})=>{
    const label=rarity.label+'+',used=Math.max(0,Math.min(pity[counter],limit-1));
    const due=level>=unlock&&used===limit-1;
-   const copy=level<unlock?limit+' draws · Locked':
+   const copy=level<unlock?format(limit)+' draws · Lv '+unlock:
     format(used)+' / '+format(limit)+(due?' · Next draw guaranteed':' draws');
    return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><div class="gd-meter"><progress max="'+limit+
     '" value="'+(level<unlock?0:used)+'" aria-label="'+label+' guarantee"></progress></div></div>';

@@ -2,10 +2,17 @@ export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
 export const drillStep=1/120;
 export const sawRadius=32;
-export const sawTrackEdge=235;
+const legacySawEdge=235;
+export const sawTrackEdge=245;
+export const sawWallSize=42;
+export const sawWheelHeight=34;
+export const sawWheelDepth=12;
 export const sawMinHalfGap=sawRadius+25;
 export const gravityPortals=['yellow','green','blue'];
 export const portalDrillVersion=3;
+export const sawDrillVersion=2;
+export const drillVersion=kind=>kind==='saw'?sawDrillVersion:kind==='endurance'?portalDrillVersion:1;
+export const sawEdge=run=>run.version>=sawDrillVersion?sawTrackEdge:legacySawEdge;
 export const portalSlot=(gate,lane)=>(gate.index+lane-1)%gravityPortals.length;
 const spawns={spike:335,saw:390,endurance:365};
 const limit=(value,low,high)=>Math.min(high,Math.max(low,value));
@@ -26,9 +33,10 @@ export function activeDrillPace(run){
  if(run.kind==='endurance'&&run.inverted&&run.version===2)pace.speed=spawns.endurance;
  return pace;
 }
-export function sawPassage(gate,opening){
- return [Math.max(-sawTrackEdge,gate.x-opening),Math.min(sawTrackEdge,gate.x+opening)];
+export function sawPassage(gate,opening,edge=sawTrackEdge){
+ return [Math.max(-edge,gate.x-opening),Math.min(edge,gate.x+opening)];
 }
+export const drillAccuracy=({score,perfect,failed})=>Math.round((100*perfect+65*(score-perfect))/(score+Number(Boolean(failed))||1));
 // Reframe distant gates once the run outgrows the default two-second sightline.
 export const drillViewScale=speed=>Math.min(1,drillDepth/(speed*2.4));
 
@@ -69,7 +77,10 @@ export function setDrillLane(run,lane){
 }
 export function directDrillLane(run,lane){setDrillLane(run,run.inverted?2-lane:lane)}
 export function shiftDrillLane(run,direction){setDrillLane(run,run.lane+(run.inverted?-direction:direction))}
-export function steerDrill(run,goal){run.aim=limit(goal,-(sawTrackEdge-sawRadius),sawTrackEdge-sawRadius)}
+export function steerDrill(run,goal){
+ const reach=sawEdge(run)+(run.version>=sawDrillVersion?76:-sawRadius);
+ run.aim=limit(goal,-reach,reach);
+}
 export function pressForge(run){
  if(run.held||run.failed)return;
  run.held=true;
@@ -78,14 +89,26 @@ export function releaseForge(run){
  if(!run.held)return;
  run.held=false;run.pressed=true;
 }
-function resolve(run,gate,margin){
+function resolve(run,gate,margin,reason='collision'){
  const quality=margin<0?'miss':margin>=.57?'perfect':'hit';
  run.event={quality,gate};
- if(quality==='miss'){run.failed=true;return}
+ if(quality==='miss'){run.failed=true;run.failure=reason;return}
  gate.cleared=true;gate.clearedAt=run.time;gate.quality=quality;
  run.score++;
  if(quality==='perfect')run.perfect++;
  run.lastGate=gate;
+}
+function stepSaw(run,gate,at,pace){
+ const edge=sawEdge(run),reach=(sawWallSize+sawWheelDepth)*.5/drillViewScale(pace.speed);
+ if(Math.abs(run.x)>edge+2){resolve(run,gate,-1,'fall');return;}
+ if(at<gate.distance-reach)return;
+ gate.opening??=pace.opening;
+ const [left,right]=sawPassage(gate,gate.opening,edge);
+ const rim=sawRadius-2;
+ const clearance=Math.min(left>-edge?run.x-left:Infinity,right<edge?right-run.x:Infinity)-rim;
+ const margin=clearance/((right-left)/2-rim);
+ gate.margin=Math.min(gate.margin??1,margin);
+ if(margin<0||at>=gate.distance+reach)resolve(run,gate,gate.margin);
 }
 function stepForge(run,gate,dt,pace){
  if(run.held)run.charge=Math.min(1,run.charge+dt*(1.48+slowTime(run.time)*.0055));
@@ -110,11 +133,14 @@ export function stepDrill(run,dt,axis=0){
   run.x+=run.v*dt;
   if(run.kind==='endurance')run.lift+=(Number(run.inverted)-run.lift)*Math.min(1,dt*7);
  }
- if(!run.failed&&!gate.cleared&&at>=gate.distance){
+ if(run.kind==='saw'&&run.version>=sawDrillVersion){
+  stepSaw(run,gate,at,pace);
+  if(run.failed)run.dist=at;
+ }else if(!run.failed&&!gate.cleared&&at>=gate.distance){
   let margin=-1;
   if(run.kind==='saw'){
    gate.opening=pace.opening;
-   const [left,right]=sawPassage(gate,pace.opening);
+   const [left,right]=sawPassage(gate,pace.opening,sawEdge(run));
    margin=(Math.min(run.x-left,right-run.x)-sawRadius)/((right-left)/2-sawRadius);
   }
   if(run.kind==='endurance'){

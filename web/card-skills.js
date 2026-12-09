@@ -1,3 +1,4 @@
+import {shieldFraction} from './combat-shield.js';
 import {savedCardXP} from './card-growth.js';
 import {schoolArt} from './combat-arts.js';
 import {levelMoves} from './level-moves.js';
@@ -21,7 +22,7 @@ const riders={
  interrupt:'Interrupts a charged cast when aimed at its caster.',
  ricochet:'Adds a hit on a second enemy for 42% of ATK.',
  repair:'Heals the most injured ally for 40% of ATK.',
- barrier:'Gives every standing ally a shield worth 18% of ATK.',
+ barrier:'Gives every standing ally a shield worth 11% of their max HP.',
  expose:'Leaves the target marked for the next direct hit.',
  finisher:'Hits 45% harder below 40% target HP.',
  refund:'Restores one charge on use.',
@@ -186,7 +187,7 @@ export function technique(kit,school){
   lance:'Deals '+percent+'% extra damage when consuming a mark.',
   siphon:'Heals the most injured ally for '+percent+'% of damage dealt.',
   chain:'Arcs to a second enemy for '+percent+'% of damage dealt.',
-  ward:'Shields the most injured ally for '+percent+'% of ATK.',
+  ward:'Shields the most injured ally for '+Math.round(shieldFraction(percent/100)*100)+'% of their max HP.',
   rupture:'Marks the target. Its next direct hit takes '+percent+'% extra damage.',
   surge:'Hits targets above 70% HP for '+percent+'% more damage.',
   vortex:'Weakens the target’s next attack by '+percent+'%.'

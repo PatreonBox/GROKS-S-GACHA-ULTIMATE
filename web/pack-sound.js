@@ -100,6 +100,9 @@ const gameCues={
  orb:[[.55,.36],'charged','gameMove'],
  portal:[[1.05,.76],'miniPortal','gamePortal'],
  drillPortal:[campaignAttackClips.whoosh,'portalWhoosh','gamePortal','campaignAttacks'],
+ drillClear:[gdArenaCore.portalPop,'charged','drillLane','arenaCore'],
+ drillPerfect:[gdArenaCore.bell,'extraAccent','drillLane','arenaCore'],
+ drillFall:[gdArenaCore.groan,'injury','impact','arenaCore'],
  portalBloop1:[[.044,.185],'dodge','drillLane','portalBloop1'],
  portalBloop2:[[.032,.13],'dodge','drillLane','portalBloop2'],
  forge:[[2.05,.42],'forge','gameMove'],
@@ -282,7 +285,8 @@ export function createPackSound(){
  function preloadGame(bank,src=gameSamples[bank]){
   if(!enabled||!src||gameBuffers.has(bank))return;
   if(!gameFiles.has(bank)){
-   const file=fetch(src).then(response=>{
+   const priority=src.startsWith('/campaign-sfx/')?'high':'auto';
+   const file=fetch(src,{priority}).then(response=>{
     if(!response.ok)throw Error('Extra audio unavailable');
     return response.arrayBuffer();
    }).catch(()=>{gameFiles.delete(bank);return null});
@@ -403,7 +407,7 @@ export function createPackSound(){
    else preloadGame(bank);
   }
  }
- function playArenaCue(name,{rate=1,pan=0,level=1,sale=false}={}){
+ function playArenaCue(name,{rate=1,pan=0,level=1,sale=false,onUnavailable}={}){
   if(!enabled||!name||document.hidden||!ctx)return;
   const music=Object.hasOwn(gdArenaStings,name),bloop=Object.hasOwn(gdBloopCues,name),core=Object.hasOwn(gdArenaCore,name);
   const bank=music?'arenaStings':bloop?'arenaBloop':core?'arenaCore':'arenaElements';
@@ -421,15 +425,22 @@ export function createPackSound(){
    cueSerial++;
    return emitClip(track,clip,lane,rate,pan,level);
   };
-  let voice=play();
+  let voice=play(),fallbackTimer;
   if(!voice){
    if(music)return;
    const until=performance.now()+175,loading=prepareGame(bank);
    if(!loading&&!resuming)return;
-   // A fast first turn can reach contact while its already-requested audio decodes.
-   Promise.all([loading,resuming]).then(()=>{if(performance.now()<=until)voice=play()});
+   // Keep a cold download from swallowing the contact sound or playing it late.
+   if(onUnavailable)fallbackTimer=setTimeout(()=>{
+    cancelled=true;
+    if(enabled&&!document.hidden&&generation===scene)onUnavailable();
+   },175);
+   Promise.all([loading,resuming]).then(()=>{
+    if(performance.now()<=until)voice=play();
+    if(voice)clearTimeout(fallbackTimer);
+   });
   }
-  return ()=>{cancelled=true;if(voices.has(voice))fadeOut(voice,music?.095:.025)};
+  return ()=>{cancelled=true;clearTimeout(fallbackTimer);if(voices.has(voice))fadeOut(voice,music?.095:.025)};
  }
  function prepareSaleSound(){
   return ctx?prepareGame('arenaCore'):preloadGame('arenaCore');

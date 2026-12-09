@@ -13,25 +13,29 @@ import {armyFrame,armyStats,armyTacticsVersion,makeArmyBattle,stepArmy} from '..
 import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,configureTrilogy,replayArmy,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
 import {arenaRank,arenaRanks,leaderboardTrophy,ratingChange} from '../web/pvp-ranks.js';
-import {applyMove,arenaCard,duelStatsVersion,newDuel,placementMove,previewDuelGuard,previewDuelStrike,squadStrength} from '../web/pvp-rules.js';
+import {applyMove,arenaCard,duelStatsVersion,legalMove,newDuel,placementMove,previewDuelGuard,previewDuelStrike,squadStrength} from '../web/pvp-rules.js';
 import {discoveryDifficulties} from '../dist/discovery-index.mjs';
 import {collectibleTotal} from '../web/data/discovery-index.js';
 import {updateAchievements as awardStages} from '../web/progression-rules.js';
 import {newWallet} from '../web/game-rules.js';
-import {arenaPlayerXp,battleDamageTotals,grantTraining,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
+import {arenaPlayerXp,battleDamageTotals,tacticDescription,grantTraining,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
 import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
-import {skillsFor,arenaSkillsFor,validTechnique,techniquesFor} from '../web/card-skills.js';
+import {skillsFor,arenaSkillsFor} from '../web/card-skills.js';
 import {topDemonAttacks} from '../web/top-demon-attacks.js';
-import {arenaSprite,signatureSprite,ultimateSprite} from '../web/arena-sprites.js';
-import {paintDemonCast} from '../web/demon-cast.js';
+import {arenaSprite,motifSprite,signatureSprite,ultimateSprite} from '../web/arena-sprites.js';
+import {areaContacts} from '../web/card-combat.js';
+import {rankedBasicArt} from '../web/ranked-basic-art.js';
+import {paintBasicContact,paintDemonCast,paintRankedBasic} from '../web/demon-cast.js';
 import {arenaUltimates} from '../web/arena-ultimates.js';
-import {paintUltimateBasic,paintUltimateCast} from '../web/ultimate-sprites.js';
+import {paintUltimateCast} from '../web/ultimate-sprites.js';
 import {arenaSoundFor} from '../web/arena-sounds.js';
 import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues} from '../web/gd-arena-clips.js';
 import {moveArt,skillArtwork} from '../web/combat-arts.js';
-import {personalSignatureChoices,personalSignatureGroup} from '../web/extreme-signatures.js';
-import {drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,stepDrill} from '../web/drill-physics.js';
+import {personalSignatureChoices} from '../web/extreme-signatures.js';
+import {arenaLoadout} from '../web/arena-loadout.js';
+import {shieldRatio,wardShield} from '../web/combat-shield.js';
+import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,sawDrillVersion,sawTrackEdge,stepDrill} from '../web/drill-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
 import {findRemix,remixes} from '../web/remixes.js';
@@ -2216,6 +2220,63 @@ test('Training carries partial upgrade credit between attempts',()=>{
  assert.equal(wallet.training[id].drillCredit?.saw,undefined);
 });
 
+test('Saw Weave only hits walls that exist and falls past the visible platform',()=>{
+ const setup=x=>{
+  const run=makeDrill('saw',seededRandom(42),sawDrillVersion),gate=activeDrillGate(run);
+  gate.x=162;run.x=run.aim=x;run.dist=gate.distance-32;
+  return run;
+ };
+ const open=setup(sawTrackEdge-4);
+ for(let i=0;i<25&&!open.score&&!open.failed;i++)stepDrill(open,drillStep);
+ assert.equal(open.failed,false);
+ assert.equal(open.score,1);
+ const wall=setup(26);
+ for(let i=0;i<25&&!wall.failed;i++)stepDrill(wall,drillStep);
+ assert.equal(wall.failure,'collision');
+ const fall=setup(sawTrackEdge+4);fall.dist=0;
+ stepDrill(fall,drillStep);
+ assert.equal(fall.failure,'fall');
+ assert.equal(fall.score,0);
+});
+
+test('Accuracy improves mastery and verified XP in all three training courses',async()=>{
+ const f=fixture(),row=(await pool('Easy'))[0],seed=146;
+ for(const [kind,version] of [['spike',1],['saw',sawDrillVersion],['endurance',portalDrillVersion]]){
+  const player=await f.open();
+  f.store(player.id,w=>{w.playerXp=playerXpAt(4)});f.addCards(player.id,[row]);
+  const session=(await f.command(player,'drill.begin',{id:row[0],kind,version}).then(res=>res.json())).result;
+  const run=makeDrill(kind,seededRandom(seed),version),trace=[];
+  let gate,ticks=0;
+  for(;ticks<2400&&run.score<3&&!run.failed;ticks++){
+   const next=activeDrillGate(run),pace=activeDrillPace(run);
+   const input=(action,value)=>{drillInput(run,action,value);trace.push([ticks,action,value]);};
+   if(next!==gate){
+    if(kind==='saw')input('aim',Math.max(-185,Math.min(185,next.x)));
+    if(kind==='endurance')input('lane',run.inverted?2-next.lanes[0]:next.lanes[0]);
+    gate=next;
+   }
+   if(kind==='spike'){
+    const distance=(gate.distance-run.dist)/pace.speed;
+    const target=gate.charge+(run.score===1?pace.opening*.67:0);
+    if(!run.held&&distance<=.64)input('press',null);
+    if(run.held&&run.charge>=target)input('release',null);
+   }
+   stepDrill(run,drillStep);
+  }
+  assert.equal(run.score,3,kind);
+  assert.ok(run.perfect>=2,kind);
+  f.store(player.id,w=>Object.assign(w.drills[session.token],{seed,start:Date.now()-ticks*drillStep*1000-850}));
+  const response=await f.command(player,'drill.finish',{token:session.token,proof:{ticks,trace}});
+  assert.equal(response.status,200,kind);
+  const {result}=await response.json();
+  const accuracy=drillAccuracy(run);
+  assert.equal(result.accuracy,accuracy,kind);
+  assert.equal(result.perfect,run.perfect,kind);
+  assert.equal(result.growth.xp,18+Math.floor(9*accuracy/100),kind);
+  assert.equal(result.progress.drillCredit[kind],(15+Math.floor(6*accuracy/100))%13,kind);
+ }
+});
+
 test('Portal training keeps accelerating through gravity flips and banks legacy replays',async()=>{
  const f=fixture();
  const row=(await pool('Easy'))[0];
@@ -2878,11 +2939,11 @@ test('named signature moves cast in both engines and draw finite 3D geometry',as
  const rotation={depth:[0,0,1],right:[1,0,0],down:[0,1,0]},random=()=>.5;
  for(const [id,name,visual] of profiles){
   const row=extreme.get(id),battle=makeBattle([row,...rivals.slice(1)],rivals,10,random);
-  battle.seq=1;battle.charge=3;
+  battle.seq=1;battle.charge=3;battle.allies[0].level=38;
   battle.allies[0].hp=Math.round(battle.allies[0].maxHp*.42);
   for(const foe of battle.enemies)foe.hp=foe.maxHp=Math.max(5_000_000,battle.allies[0].attack*40);
   battle.enemies[0].shield=1_000_000;
-  playTurn({battle,coins:0},battle.id,battle.seq,'pulse',0,0,random);
+  playTurn({battle,coins:0},battle.id,battle.seq,'ultimate',0,0,random);
   assert.ok(battle.events.some(e=>e.kind==='pulse'&&e.arenaScene===id&&e.name===topDemonAttacks.get(id).signature),name);
   if(visual==='bloodWard'){
    assert.ok(battle.events.some(e=>e.name==='Damage nullified'&&e.side==='allies'));
@@ -2909,34 +2970,38 @@ test('named signature moves cast in both engines and draw finite 3D geometry',as
  assert.deepEqual(beginArmyRun({...run,signatureVersion:armySignatureVersion}).teams[0].map(u=>u.kit.signatureName),profiles.map(row=>row[1]));
 });
 
-test('every bundled Main List top 75 card casts its own three-phase GD signature in Arena',async()=>{
+test('every bundled Main List top 75 card uses its own basic motion and three-phase GD signature',async()=>{
  const ranked=(await pool('Extreme Demon')).filter(row=>row[10]>0&&row[10]<=75).sort((a,b)=>a[10]-b[10]);
  assert.deepEqual([...topDemonAttacks.keys()],ranked.map(row=>row[0]));
  const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
  for(const key of ['basic','signature','quip'])assert.equal(new Set([...topDemonAttacks.values()].map(scene=>scene[key])).size,75);
- const frames=new Set(),artwork=new Set();
+ assert.deepEqual([...rankedBasicArt.keys()],[...topDemonAttacks.keys()]);
+ const frames=new Set(),basics=new Set(),artwork=new Set();
  for(const [id,scene] of topDemonAttacks){
   const row=ranked[scene.rank-1],kit=arenaSkillsFor(row);
   assert.equal(kit.signatureScene,id);
   assert.equal(kit.native.rank,row[10]);
   for(const kind of ['basic','signature']){
    const icon=moveArt(kit[kind+'Art'],skillArtwork(kit,kind));
-   assert.match(icon,/has-move-crop/);
+   assert.match(icon,/has-motif-art/);
+   assert.doesNotMatch(icon,/skill-cover|ranked-moves-|\/assets\/shots\//);
    assert.ok(fs.existsSync('web'+icon.match(/url\(([^)]+)/)[1]));
    artwork.add(icon);
   }
   assert.ok(kit.detail&&!kit.detail.includes('undefined'),row[1]);
-  assert.equal(arenaSkillsFor(row,personalSignatureChoices[0]).signatureScene,undefined);
+  const personal=arenaSkillsFor(row,personalSignatureChoices[0]);
+  assert.equal(personal.signatureScene,undefined);
+  assert.match(moveArt(personal.signatureArt,skillArtwork(personal,'signature')),/has-motif-art/);
   const battle=makeBattle([row,...rivals.slice(1)],rivals,10,random);
-  battle.charge=3;
+  battle.charge=3;battle.allies[0].level=38;
   for(const foe of battle.enemies)foe.hp=foe.maxHp=battle.allies[0].attack*40;
-  playTurn({battle,coins:0},battle.id,battle.seq,'pulse',0,0,random);
+  playTurn({battle,coins:0},battle.id,battle.seq,'ultimate',0,0,random);
   const first=battle.events.find(event=>event.kind==='pulse');
   assert.equal(first?.arenaScene,id,row[1]);
   assert.equal(first.name,kit.native.copy?arenaSkillsFor(rivals[0]).signatureName:scene.signature);
   const draws=[];
   const stamp=(tile,...args)=>{
-   assert.ok(tile==='prism'||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
+   assert.ok(tile==='prism'||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
    assert.ok(args.every(Number.isFinite),row[1]);
    draws.push([tile,...args].map(v=>typeof v==='number'?Math.round(v):v).join(','));
   };
@@ -2946,9 +3011,37 @@ test('every bundled Main List top 75 card casts its own three-phase GD signature
    assert.ok(draws.length>before,row[1]+' at '+t);
   }
   frames.add(draws.join('|'));
+  draws.length=0;
+  const basic=rankedBasicArt.get(id);
+  for(const t of [.20,.43,.63,.81])paintRankedBasic(stamp,{...trace,basic},t);
+  paintBasicContact(stamp,{x:250,y:120,size:90,phase:trace.angle,basic,heavy:false},.25);
+  basics.add(draws.join('|'));
  }
  assert.equal(frames.size,75);
+ assert.equal(basics.size,75);
  assert.equal(artwork.size,150);
+ assert.deepEqual(rankedBasicArt.get(114283297),{path:'comet',projectile:'pinkComet',trail:'pinkDust',pattern:'shatter',impact:'pinkSpiral'});
+});
+
+test('The Bloop groups its actual area hits and knockouts without defeating a surviving card',async()=>{
+ const caster=(await pool('Extreme Demon')).find(row=>row[0]===135661111);
+ const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
+ const battle=makeBattle([caster],rivals,10,random);
+ battle.charge=3;battle.allies[0].level=38;
+ Object.assign(battle.enemies[3],{hp:500_000_000,maxHp:500_000_000});
+ playTurn({battle,coins:0},battle.id,0,'ultimate',0,0,random);
+ const cast=battle.events.find(event=>event.kind==='pulse');
+ const {hits,fallen}=areaContacts(battle.events).get(cast.castKey);
+ assert.deepEqual(hits.map(event=>event.index),[1,2,3]);
+ assert.deepEqual(fallen.map(event=>event.index),[0,1,2]);
+ assert.equal(battle.enemies.filter(e=>e.hp>0).length,1);
+ const champion=arenaCard(caster,{xp:xpAt(38)}),enemies=rivals.map(row=>arenaCard(row));
+ Object.assign(enemies[3],{hp:500_000_000,maxHp:500_000_000});
+ const duel=newDuel([{cards:[champion]},{cards:enemies}],0);
+ duel.sides[0].energy=3;
+ applyMove(duel,{kind:'ultimate',target:0});
+ assert.equal(duel.lastAction.area,true);
+ assert.equal(duel.sides[1].cards.filter(e=>e.hp>0).length,1);
 });
 
 test('the first ten ranked Arena cards use distinct sprite cinematics and contact soundtracks',()=>{
@@ -2976,7 +3069,7 @@ test('the first ten ranked Arena cards use distinct sprite cinematics and contac
   const atlasTiles=new Set();
   let stamps=0;
   const stamp=(tile,...args)=>{
-   assert.ok(tile==='prism'||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
+   assert.ok(tile==='prism'||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
    assert.ok(args.every(Number.isFinite),scene.signature);
    if(ultimateSprite(tile))atlasTiles.add(tile);
    stamps++;
@@ -2986,48 +3079,92 @@ test('the first ten ranked Arena cards use distinct sprite cinematics and contac
    assert.ok(stamps>=8&&stamps<=50,scene.signature+' at '+phase+' used '+stamps+' sprites');
   }
   assert.ok(atlasTiles.size>=5,scene.signature);
-  stamps=0;paintUltimateBasic(stamp,trace,.54);assert.equal(stamps,2);
  }
  assert.ok(scores.size>=60);
 });
 
-test('each Extreme Demon can equip two card-specific signatures without changing existing moves',async()=>{
+test('Extreme Demons have fixed moves with universal Level 20 and 38 gates',async()=>{
  const extremes=await pool('Extreme Demon'),rivals=(await pool('Easy')).slice(0,4);
- const [strike,reserve]=personalSignatureChoices;
  for(const card of extremes){
-  const first=skillsFor(card,strike),second=skillsFor(card,reserve);
-  assert.ok(validTechnique(card,strike)&&validTechnique(card,reserve),card[1]);
-  assert.equal(first.group,personalSignatureGroup);
-  assert.equal(second.group,personalSignatureGroup);
-  assert.notEqual(first.signatureName,second.signatureName);
-  assert.notDeepEqual(first.native.effects,second.native.effects);
-  assert.ok(![first.detail,second.detail].some(detail=>detail.includes('undefined')),card[1]);
+  const moves=arenaLoadout(card);
+  assert.deepEqual(moves.map(move=>move.level),[1,20,38]);
+  assert.notEqual(moves[1].kit.signatureName,moves[2].kit.signatureName,card[1]);
+  assert.ok(!moves[1].kit.detail.includes('undefined'),card[1]);
  }
- assert.ok(personalSignatureChoices.every(choice=>!validTechnique(rivals[0],choice)));
+ assert.deepEqual(arenaLoadout(rivals[0]).map(move=>move.level),[1,1]);
 
  const tidal=extremes.find(card=>card[0]===86407629);
  assert.equal(skillsFor(tidal).signatureName,'Shorebreak');
- assert.equal(skillsFor(tidal,1).signatureName,'Undertow');
- assert.deepEqual(techniquesFor(tidal).filter(option=>option.group===personalSignatureGroup).map(option=>option.signatureName),
-  ['Rip Current','Breakwater Shelter']);
  const random=()=>.5,battle=makeBattle([tidal,...rivals.slice(1)],rivals,10,random);
- battle.charge=3;battle.techniques={[tidal[0]]:strike};
+ battle.charge=3;battle.techniques={[tidal[0]]:301};
  for(const [i,enemy] of battle.enemies.entries())enemy.hp=enemy.maxHp=10_000_000_000+i;
- playTurn({battle,coins:0},battle.id,battle.seq,'pulse',0,0,random);
+ const actor=battle.allies[0];
+ for(const [level,signatureLocked,ultimateLocked] of [[1,true,true],[19,true,true],[20,false,true],[37,false,true],[38,false,false]]){
+  actor.level=level;
+  assert.equal(tacticDescription(battle,actor,'pulse').locked,signatureLocked);
+  assert.equal(tacticDescription(battle,actor,'ultimate').locked,ultimateLocked);
+ }
+ actor.level=19;
+ assert.throws(()=>playTurn({battle,coins:0},battle.id,0,'pulse',0,0,random),/level 20/);
+ actor.level=37;
+ assert.throws(()=>playTurn({battle,coins:0},battle.id,0,'ultimate',0,0,random),/level 38/);
+ assert.equal(battle.seq,0);
+ actor.level=20;
+ playTurn({battle,coins:0},battle.id,0,'pulse',0,0,random);
  assert.ok(battle.events.some(event=>event.kind==='pulse'&&event.name==='Rip Current'&&event.index===0));
  assert.ok(battle.events.some(event=>event.kind==='follow'&&event.name==='Rip Current'&&event.index===3));
- assert.ok(battle.events.some(event=>event.kind==='status'&&event.name==='Weakened'&&event.index===0));
 
  const f=fixture(),player=await f.open(),squad=[tidal,...rivals.slice(1)];
  f.addCards(player.id,squad);
  const game=await f.command(player,'arena.begin',{ids:squad.map(row=>row[0]),tier:1,remixId:null,campaign:true});
  assert.equal(game.status,200);
  const {wallet:{battle:{id,seq}}}=await game.json();
- const equip=await f.command(player,'arena.technique',{id,seq,actor:0,choice:reserve});
- assert.equal(equip.status,200);
- assert.equal((await equip.json()).wallet.battle.techniques[tidal[0]],reserve);
- const invalid=await f.command(player,'arena.technique',{id,seq,actor:1,choice:reserve});
- assert.notEqual(invalid.status,200);
+ const equip=await f.command(player,'arena.technique',{id,seq,actor:0,choice:301});
+ assert.equal(equip.status,400);
+ assert.equal((await f.wallet(player)).battle.techniques,undefined);
+});
+
+test('the starter tutorial grants one ten-pull gift and requires an actual Campaign victory',async()=>{
+ const f=fixture(),player=await f.open('first-tutorial-player');
+ const initial=await f.wallet(player);
+ const command=async (action,args={})=>{
+  const response=await f.command(player,action,args);
+  const data=await response.json();
+  assert.equal(response.status,200,JSON.stringify(data));
+  return data;
+ };
+ const started=await command('tutorial.start');
+ assert.equal(started.wallet.demonKeys,initial.demonKeys+10);
+ assert.equal((await command('tutorial.start')).wallet.demonKeys,started.wallet.demonKeys);
+ assert.equal((await f.command(player,'tutorial.next',{step:0})).status,400);
+ const pulled=await command('demon.pull',{banner:'standard',quantity:10});
+ assert.equal(pulled.opening.quantity,10);
+ assert.equal(pulled.wallet.tutorial.phase,'squad');
+ assert.equal(pulled.wallet.playerXp,0);
+ assert.ok(pulled.wallet.tutorial.pendingXp>=50);
+ const ids=[...new Set(pulled.opening.rows.map(row=>row[0]))].slice(0,4);
+ await command('arena.squad',{ids,finishes:{}});
+ f.store(player.id,w=>{w.playerXp=0});
+ let {wallet:{battle}}=await command('arena.begin',{ids,tier:1,remixId:null,campaign:true});
+ assert.equal(battle.tutorial,true);
+ assert.equal((await f.command(player,'arena.move',{id:battle.id,seq:0,move:'retreat',target:0})).status,400);
+ for(let turn=0;turn<15&&battle.status==='active';turn++){
+  const target=battle.enemies.findIndex(card=>card.hp);
+  ({wallet:{battle}}=await command('arena.move',{id:battle.id,seq:battle.seq,move:'strike',target}));
+ }
+ assert.equal(battle.status,'won');
+ let wallet=await f.wallet(player);
+ assert.equal(wallet.playerXp,playerXpAt(1));
+ assert.equal(wallet.tutorial.phase,'tour');
+ assert.equal(wallet.tutorial.step,0);
+ const pendingXp=wallet.tutorial.pendingXp;
+ for(let step=0;step<8;step++)wallet=(await command('tutorial.next',{step})).wallet;
+ assert.equal(wallet.tutorial.phase,'done');
+ assert.equal(wallet.playerXp,playerXpAt(1)+pendingXp);
+ assert.equal((await f.command(player,'tutorial.start',{})).status,400);
+ const skip=await f.open('skip-tutorial-player');
+ assert.equal((await f.command(skip,'tutorial.skip',{})).status,200);
+ assert.equal((await f.wallet(skip)).tutorial.phase,'skipped');
 });
 
 test('campaign first clears and replays award different bounties once',async()=>{
@@ -4046,14 +4183,14 @@ test('launch rewards reveal one day ahead and pay each of the seven days once',a
  f.sqlite.close();
 });
 
-test('Demon banner guarantees scale from Legendary and Mythic through Ancient and Exotic',async()=>{
+test('Pro pity reaches Celestial+ at 50 draws and Secret+ at 200',async()=>{
  const catalogue=await demonCatalogue(pool);
- const floors={standard:['legendary','mythic'],special:['mythic','ancient'],pro:['ancient','exotic']};
+ const floors={standard:['legendary','mythic'],special:['mythic','ancient'],pro:['celestial','secret']};
  for(const [id,[lower,upper]] of Object.entries(floors)){
   const rules=bannerGuarantees(id);
   assert.deepEqual(rules.map(goal=>[goal.limit,goal.rarity.id]),[[50,lower],[200,upper]]);
-  assert.deepEqual(rules.map(goal=>goal.unlock),{standard:[10,14],special:[14,16],pro:[16,18]}[id]);
-  const wallet={playerXp:playerXpAt(20),bonus:0,luck:0,demonBanner:{pity:{}}};
+  assert.deepEqual(rules.map(goal=>goal.unlock),{standard:[10,14],special:[14,16],pro:[20,22]}[id]);
+  const wallet={playerXp:playerXpAt(22),bonus:0,luck:0,demonBanner:{pity:{}}};
   const run=rollDemonBanner(id,200,wallet,{catalogue},()=>0);
   assert.deepEqual(run.guarantees,[[49,lower],[99,lower],[149,lower],[199,upper]].map(([draw,tier])=>({draw,tier})));
   for(const {draw,tier} of run.guarantees)assert.equal(cardRarity(run.rows[draw*5]).id,tier);
@@ -4150,7 +4287,7 @@ test('paid Pro banner draws can reach each advertised guarantee at its unlock le
  const pull=()=>f.command(player,'demon.pull',{banner:'pro',quantity:1});
  setup(6);
  assert.equal((await pull()).status,400);
- for(const [level,rarity] of [[16,'ancient'],[18,'exotic']]){
+ for(const [level,rarity] of [[20,'celestial'],[22,'secret']]){
   setup(level);
   const res=await pull();
   assert.equal(res.status,200);
@@ -4972,17 +5109,28 @@ test('PvP uses native card damage and shields while preserving existing duel rul
  const duel=newDuel(sides(native,opponent),0);
  const [actor,target]=duel.sides.map(side=>side.cards[0]);
  const gain=previewDuelGuard(actor,duel.statsVersion);
- assert.equal(gain,Math.min(Math.round(actor.attack*.95),Math.round(actor.maxHp*.32)));
+ assert.equal(gain,Math.round(actor.maxHp*.12));
  assert.ok(gain>55);
- assert.equal(previewDuelGuard(actor,1),gain,'existing native-stat duels retain their guard cap');
+ assert.equal(shieldRatio(20_000_000,1_200_000_000),1/60);
+ const legacyGain=Math.min(Math.round(actor.attack*.95),Math.round(actor.maxHp*.32));
+ assert.equal(previewDuelGuard(actor,1),legacyGain,'existing native-stat duels retain their guard cap');
  applyMove(duel,{kind:'guard'});assert.equal(actor.shield,gain);
  const damage=previewDuelStrike(target,actor,false);
  applyMove(duel,{kind:'strike',target:0});
  assert.equal(duel.lastAction.amount,damage);assert.equal(actor.hp,stats.maxHp-damage);
  assert.equal(duel.lastAction.rawDamage,target.attack);
- actor.school='ward';actor.shield=0;
- applyMove(duel,{kind:'signature',target:0});
- assert.equal(actor.shield,Math.min(Math.round(actor.attack*.58),Math.round(actor.maxHp*.32)));
+ actor.shield=0;
+ actor.level=19;
+ assert.equal(legalMove(duel,{kind:'signature',target:0}),false);
+ actor.level=20;
+ assert.equal(legalMove(duel,{kind:'signature',target:0}),true);
+ assert.equal(legalMove(duel,{kind:'ultimate',target:0}),false);
+ actor.level=38;
+ assert.equal(legalMove(duel,{kind:'ultimate',target:0}),true);
+ applyMove(duel,{kind:'ultimate',target:0});
+ assert.equal(duel.lastAction.ultimate,true);
+ assert.equal(duel.sides[0].energy,0);
+ assert.equal(wardShield({maxHp:1000},.55),128);
 
  const old={maxHp:160,hp:160,attack:42,shield:48};
  const legacy=newDuel(sides({...native,...old},{...opponent,...old}),0);

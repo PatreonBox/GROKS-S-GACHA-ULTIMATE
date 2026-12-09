@@ -1,3 +1,6 @@
+import {tutorialRetreatMessage} from './tutorial-rules.js';
+import {arenaLoadout,fixedMoveVersion} from './arena-loadout.js';
+import {wardShield} from './combat-shield.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {finishCombatMultiplier} from './card-finishes.js';
 import {addCardXP,cardGrowth,drillCardXpPerClear,legacyCardLevelCap} from './card-growth.js';
@@ -8,7 +11,7 @@ import {stageForBattle,settleCampaignClear,campaignBounty,scaleCampaignXp} from 
 import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
-import {portalDrillVersion} from './drill-physics.js';
+import {drillVersion} from './drill-physics.js';
 
 import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
 import {topDemonAttacks} from './top-demon-attacks.js';
@@ -35,6 +38,7 @@ const titles=['Runner','Striker','Sentinel'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const weakestExtremeHp=extremeStage(0).hp;
 const directHits=new Set(['strike','pulse','retaliate']);
+const areaTargets=new Set(['allEnemies','allOthers','neighbors','markedOthers','shieldedOthers','weakOthers']);
 const nextBasicStaggered=(u,seq)=>(u.staggerUntil||0)>seq;
 
 export function statsFor(row,progress,version=combatStatsVersion,finish='standard'){
@@ -99,7 +103,7 @@ export function makeBattle(rows,enemies,tier,random=Math.random,training={},prin
   u.bounty=payout(tier,u,random);
  });
  return {id:crypto.randomUUID(),seq:0,tier,allies:rows.map(r=>({...fighter(r,false,training[r[0]],prints[r[0]]?.finish),...prints[r[0]]})),enemies:opponents,
-  economyVersion:3,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,damageDealt:0,damageTaken:0,status:'active',events:[],log:[]};
+  economyVersion:3,movesVersion:fixedMoveVersion,turn:0,enemyTurn:0,charge:1,earned:0,kills:0,damageDealt:0,damageTaken:0,status:'active',events:[],log:[]};
 }
 export function battleDamageTotals(b){
  const lostHp=team=>team.reduce((sum,unit)=>sum+Math.max(0,unit.maxHp-unit.hp),0);
@@ -128,9 +132,21 @@ export function enemyIntent(b){
  return {index,aim,charged,staggered,school:charged?kit.signature:kit.basic,art:charged?kit.signatureArt:kit.basicArt,
   name:staggered?'Staggered':charged?kit.signatureName:kit.basicName};
 }
-export function tacticDescription(b,unit){
- const choice=b.techniques?.[unit.id]||0,kit=arenaSkillsFor(unit,choice);
- return {kit,cost:signatureCost(b,kit),wait:remainingCooldown(unit,b)};
+export function battleLoadout(b,unit){
+ if(b.movesVersion>=fixedMoveVersion)return arenaLoadout(unit);
+ const kit=arenaSkillsFor(unit,b.techniques?.[unit.id]||0);
+ return [
+  {id:'strike',key:1,label:'Attack',level:1,kit},
+  {id:'pulse',key:2,label:'Signature',level:1,kit}
+ ];
+}
+
+export function tacticDescription(b,unit,move='pulse'){
+ const slot=battleLoadout(b,unit).find(entry=>entry.id===move);
+ if(!slot)return null;
+ const {kit,level}=slot;
+ const cost=move==='strike'?0:move==='ultimate'?kit.cost:signatureCost(b,kit);
+ return {kit,cost,level,wait:move==='strike'?0:remainingCooldown(unit,b),locked:(unit.level??1)<level};
 }
 // A normal hit leaves a jump orb for a different teammate's signature.
 export const linkOrbs={
@@ -151,12 +167,17 @@ export function liveRiposte(unit,seq){
 export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.random){
  const b=wallet.battle;
  if(!b||b.id!==id||b.seq!==seq||b.status!=='active')throw Error('This turn has already been resolved.');
- if(!['strike','pulse','guard','break','retreat'].includes(move))throw Error('Choose a battle action.');
+ if(!['strike','pulse','ultimate','guard','break','retreat'].includes(move))throw Error('Choose a battle action.');
  const actorIndex=b.turn,actor=b.allies[actorIndex];
  if(!actor?.hp)throw Error('This turn has already been resolved.');
- const intent=enemyIntent(b),foeTarget=b.enemies[target],{kit,cost,wait}=tacticDescription(b,actor),key=b.remix===86084399?keyTarget(b):-1;
+ const intent=enemyIntent(b),foeTarget=b.enemies[target],special=move==='pulse'||move==='ultimate';
+ const tactic=tacticDescription(b,actor,special?move:'strike'),key=b.remix===86084399?keyTarget(b):-1;
+ if(move==='retreat'&&b.tutorial)throw Error(tutorialRetreatMessage);
  if(move!=='retreat'&&!foeTarget?.hp)throw Error('Choose a standing enemy.');
- if(move==='pulse'&&(wait||b.charge<cost))throw Error(wait?'That signature is cooling down.':'Build more charge first.');
+ if(!tactic)throw Error('This card has no ultimate move.');
+ const {kit,cost,wait,locked,level}=tactic;
+ if(special&&locked)throw Error('This move unlocks at card level '+level+'.');
+ if(special&&(wait||b.charge<cost))throw Error(wait?'That move is cooling down.':'Build more charge first.');
  if(move==='break'&&(!intent.charged||target!==intent.index||b.charge<1))throw Error('Disrupt needs one charge and must target the charging enemy.');
  if(!b.economyVersion){for(const u of b.enemies)if(u.hp>0)u.bounty=clamp(Math.round(u.bounty*.4),...arenas[b.tier-1]);b.economyVersion=2}
  if(b.damageDealt==null||b.damageTaken==null)Object.assign(b,battleDamageTotals(b));
@@ -183,6 +204,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const overflow=b.campaign&&rawDamage>amount?{rawDamage}:{};
   emit(extra.kind,side,index,amount,{...extra,...overflow,absorbed,shield:u.shield,...(evasion?{evasion}:{})});
   const source=b[attackingSide][extra.from],credit=source?{sourceId:source.id,sourceName:source.name}:{};
+  if(extra.castKey!==undefined&&(extra.area||extra.signature&&directHits.has(extra.kind)))credit.castKey=extra.castKey;
   if(!u.hp){
    if(side==='enemies'){
     const reward=b.campaign?campaignBounty(u.bounty,false,b.campaignRewardVersion??1):b.economyVersion>=3?coinReward(u.bounty):u.bounty;
@@ -208,10 +230,12 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   }
   return amount;
  }
- function restore(side,index,raw,kind){
+ function restore(side,index,raw,kind,strength){
   const u=b[side][index];if(!u?.hp)return;
   if(kind==='shield'){
-   const past=u.shield||0;u.shield=Math.min(Math.round(u.maxHp*.32),past+Math.round(raw));
+   const past=u.shield||0;
+   const gained=b.movesVersion>=fixedMoveVersion&&strength!==undefined?wardShield(u,strength):Math.round(raw);
+   u.shield=Math.min(Math.round(u.maxHp*.32),past+gained);
    if(u.shield>past)emit('shield',side,index,u.shield-past,{shield:u.shield});
   }else{
    const gain=Math.min(u.maxHp-u.hp,Math.round(raw));u.hp+=gain;if(gain||kind==='guard')emit(kind,side,index,gain);
@@ -226,11 +250,11 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
     const u=b[team][index];
     const status=(name,extra)=>emit('status',team,index,0,{name,art:profile.art,castKey,...extra});
     switch(kind){
-     case 'hit':splash(index,amount);break;
+     case 'hit':splash(index,amount,areaTargets.has(target));break;
      case 'heal':restore(team,index,attack*amount,'heal');break;
      case 'mend':restore(team,index,u.maxHp*amount,'heal');break;
      case 'drain':restore(team,index,dealt*amount,'heal');break;
-     case 'shield':restore(team,index,attack*amount,'shield');break;
+     case 'shield':restore(team,index,attack*amount,'shield',amount);break;
      case 'evade':{
       u.evade=Math.max(u.evade||0,amount);
       status(u.evade===1?'Nullify ready':'Dodge ready',{cue:u.evade===1?'ward':'dodge'});
@@ -281,7 +305,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  }
  function cast(side,from,to,signature,scale){
   const allied=side==='allies',other=allied?'enemies':'allies';
-  const caster=b[side][from],victim=b[other][to],equipped=allied?tacticDescription(b,caster).kit:arenaSkillsFor(caster);
+  const caster=b[side][from],victim=b[other][to],equipped=allied?kit:arenaSkillsFor(caster);
   const borrowed=signature&&mirroredSkill(equipped,victim,arenaSkillsFor),ability=borrowed||equipped;
   const native=signature?ability.native:null,rules=native&&!native.legacy?native:null;
   const school=signature?ability.signature:ability.basic,art=signature?ability.signatureArt:ability.basicArt;
@@ -294,12 +318,12 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const castKey=b.events.length,startHp=victim.hp;
   const pierce=rider==='green'?.65:rules?.pierce||0;
   const arenaScene=signature?equipped.signatureScene:topDemonAttacks.has(equipped.card)?equipped.card:null;
-  const fx={kind,from,school,art,name,signature,cinematic,tier:caster.tier,style,seed:ability.seed,castKey,pierce,
+  const fx={kind,from,school,art,name,signature,ultimate:allied&&move==='ultimate',cinematic,tier:caster.tier,style,seed:ability.seed,castKey,pierce,
    ...(native?{pose:native.pose,visual:native.visual,signatureRank:native.rank,native:true}:{}),
    ...(arenaScene?{arenaScene}:{}),
    ...(borrowed?{copiedFrom:victim.name}:{})};
   const wasMarked=victim.marked,wasWeak=victim.weak,hadShield=victim.shield>0;
-  const conditions=rules?castConditions(caster,victim,allied?intent.charged&&to===intent.index:move==='pulse'&&to===actorIndex):null;
+  const conditions=rules?castConditions(caster,victim,allied?intent.charged&&to===intent.index:special&&to===actorIndex):null;
   let power=caster.attack*(signature?ability.power:ability.basicPower)*scale*(.97+.06*random());
   const riposte=allied&&!signature&&liveRiposte(victim,seq);
   if(riposte){
@@ -316,7 +340,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   if((rider==='finisher'||rider==='encore')&&victim.hp/victim.maxHp<.4)power*=rider==='encore'?1.65:1.45;
   notes.push(caster.name+(borrowed?' copied '+victim.name+'’s '+name:' used '+name+' on '+victim.name)+'.');
   const dealt=damage(other,to,power,fx),help=mostHurt(b[side]);
-  const splash=(i,mult)=>damage(other,i,mult*caster.attack*scale,{...fx,kind:'follow',cinematic:null});
+  const splash=(i,mult,area=false)=>damage(other,i,mult*caster.attack*scale,{...fx,kind:'follow',cinematic:null,...(area?{area:true}:{})});
   if(rules){
    conditions.knockout=dealt>=startHp;
    resolveEffects(rules,{side,other,from,to,attack:caster.attack*scale,dealt,conditions,splash,castKey});
@@ -326,7 +350,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   if(school==='chain'&&adjacent>=0&&adjacent!==to)splash(adjacent,dealt/Math.max(1,caster.attack*scale)*strength);
   if(school==='siphon')restore(side,help,dealt*strength,'heal');
   if(reversing)restore(side,from,dealt*.18,'heal');
-  if(school==='ward')restore(side,help,caster.attack*strength,'shield');
+  if(school==='ward')restore(side,help,caster.attack*strength,'shield',strength);
   if(victim.hp){
    if(school==='rupture'||rider==='expose'||rider==='watch'){victim.marked=true;victim.markValue=school==='rupture'?strength:.25}
    if(school==='vortex'||rider==='hive'){victim.weak=true;victim.weakValue=school==='vortex'?strength:.35}
@@ -335,14 +359,14 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   if(rider==='repair')restore(side,help,caster.attack*.40,'heal');
   if(rider==='blood'&&caster.hp<caster.maxHp*.50)restore(side,from,caster.attack*.55,'heal');
   if(rider==='checkpoint')restore(side,help,b[side][help].maxHp*.14,'heal');
-  if(rider==='hive'||rider==='barrier')b[side].forEach((_,i)=>restore(side,i,caster.attack*.18,'shield'));
+  if(rider==='hive'||rider==='barrier')b[side].forEach((_,i)=>restore(side,i,caster.attack*.18,'shield',.18));
   if(rider==='ricochet'&&adjacent>=0&&adjacent!==to)splash(adjacent,.42);
-  if(rider==='tidal'||rider==='collapse')b[other].forEach((u,i)=>{if(i!==to&&u.hp)splash(i,rider==='tidal'?.32:hadShield?.52:.26)});
+  if(rider==='tidal'||rider==='collapse')b[other].forEach((u,i)=>{if(i!==to&&u.hp)splash(i,rider==='tidal'?.32:hadShield?.52:.26,true)});
   if(rider==='undertow'){const weak=mostHurt(b[other],to);if(weak>=0)splash(weak,.43)}
   if(rider==='bloom'||(signature&&ability.form==='backline')){
    const strong=strongestOther(b[other],to);if(strong>=0)splash(strong,rider==='bloom'?.40:.32);
   }
-  if(signature&&ability.form==='crossfire')b[other].forEach((u,i)=>{if(i!==to&&u.hp)splash(i,.18)});
+  if(signature&&ability.form==='crossfire')b[other].forEach((u,i)=>{if(i!==to&&u.hp)splash(i,.18,true)});
   if(rider==='harvest'&&!victim.hp)restore(side,from,caster.attack*.45,'heal');
   if(rider==='flurry'||rider==='rings'){for(let n=0;n<2&&victim.hp;n++)splash(to,rider==='rings'?.36:.23)}
   if(allied&&(rider==='refund'||rider==='checkpoint'||(rider==='key'&&to===intent.index)))b.charge=Math.min(3,b.charge+1);
@@ -365,7 +389,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
    notes.push(foeTarget.name+'’s signature was sealed.');
   }
  }else{
-  const special=move==='pulse',chargeGain=b.remix===34085027&&b.seq%2===0?2:1;
+  const chargeGain=b.remix===34085027&&b.seq%2===0?2:1;
   b.charge=clamp(b.charge+(special?-cost:chargeGain)+(target===key?1:0),0,3);
   if(special)actor.readyAt=seq+kit.cooldown;
   const arenaPower=!special&&b.remix===4284013&&b.seq%3===0?1.35:special&&b.remix===44062068&&foeTarget.hp/foeTarget.maxHp<.30?2:1;
@@ -379,7 +403,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
    emit('link','enemies',target,0,{name:effect.name,school:effect.school});
    damage('enemies',target,actor.attack*.35,extra);
    if(orb.role==='Runner')b.charge=Math.min(3,b.charge+1);
-   if(orb.role==='Sentinel')restore('allies',intent.aim,actor.attack*.45,'shield');
+   if(orb.role==='Sentinel')restore('allies',intent.aim,actor.attack*.45,'shield',.45);
    if(orb.role==='Striker'){
     const neighbor=active(b.enemies,target+1);
     if(neighbor>=0&&neighbor!==target)damage('enemies',neighbor,actor.attack*.35,extra);
@@ -406,7 +430,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
     emit('interrupt','enemies',intent.index,0,{name:'Staggered'});notes.push(caster.name+' staggered and missed its attack.');
    }else{
     if(intent.charged)caster.readyAt=seq+arenaSkillsFor(caster).cooldown;
-    const pressure=.72+.039*b.tier;
+    const pressure=b.tutorial?.61:.72+.039*b.tier;
     let scale=pressure*(move==='guard'?.29:1);
     if(b.remix===86407629&&b.seq%3===0)scale*=.5;
     cast('enemies',intent.index,intent.aim,intent.charged,scale);
@@ -445,19 +469,17 @@ const walletFrom = async (action,args) => (await gameCommand(action,args)).walle
 export const saveSquad = (ids,finishes) => walletFrom('arena.squad',{ids,finishes});
 export const enterArena = (ids,tier,remixId=null,{campaign=false}={}) => walletFrom('arena.begin',{ids,tier,remixId,campaign});
 export const battleAction = (id,seq,move,target) => gameCommand('arena.move',{id,seq,move,target},undefined,{deferReward:true});
-export const equipTechnique = (id,seq,actor,choice) => walletFrom('arena.technique',{id,seq,actor,choice});
 export const leaveResults = id => walletFrom('arena.leave',{id});
-export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{
- id,kind,...(kind==='endurance'?{version:portalDrillVersion}:{})
-},null)).result;
-export function grantTraining(w,token,score,now,difficulty){
+export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{id,kind,version:drillVersion(kind)},null)).result;
+export function grantTraining(w,token,score,now,difficulty,accuracy=0){
  const drill=w.drills?.[token];
  const maximum=drill?.endless?Math.max(0,Math.floor((now-drill.start)/450)+2):8;
  if(!drill||!Number.isSafeInteger(score)||score<0||score>maximum)throw Error('This training result has already closed or is invalid.');
  const {id,kind}=drill,cap=drill.capacity??legacyDrillCap;
  delete w.drills[token];w.training??={};
  const previous=w.training[id],current=trainingOf(previous,cap),modern=drill.rewardVersion>=2;
- const credit=(current.drillCredit?.[kind]||0)+score*drillUnitsPerClear;
+ const masteryBonus=drill.rewardVersion>=3?Math.floor(score*2*accuracy/100):0;
+ const credit=(current.drillCredit?.[kind]||0)+score*drillUnitsPerClear+masteryBonus;
  const gained=Math.min(cap-current[kind],Math.floor(modern?credit/drillUpgradeUnits:score/2));
  current[kind]+=gained;
  if(modern){
@@ -465,7 +487,9 @@ export function grantTraining(w,token,score,now,difficulty){
   if(remaining)(current.drillCredit??={})[kind]=remaining;
   else if(current.drillCredit)delete current.drillCredit[kind];
  }
- const growth=addCardXP(current,score*(modern?drillCardXpPerClear:8),difficulty);
+ const baseXp=score*(modern?drillCardXpPerClear:8);
+ const accuracyXp=drill.rewardVersion>=3?Math.floor(score*3*accuracy/100):0;
+ const growth=addCardXP(current,baseXp+accuracyXp,difficulty);
  w.training[id]={...current};
  // A rank change can temporarily lower the usable cap without erasing earned levels.
  if(previous?.drillsVersion===1)for(const key of Object.keys(drillTypes)){
@@ -476,7 +500,7 @@ export function grantTraining(w,token,score,now,difficulty){
  if(newBest){
   w.drillBest??={};w.drillBest[id]??={};w.drillBest[id][kind]=score;
  }
- return {id,kind,gained,growth,progress:current,newBest,score};
+ return {id,kind,gained,growth,progress:current,newBest,score,accuracyXp:Math.max(0,growth.xp-baseXp)};
 }
 export const checkpointDrill = (token,proof) => gameCommand('drill.checkpoint',{token,proof},null);
 export async function finishDrill(token,proof){

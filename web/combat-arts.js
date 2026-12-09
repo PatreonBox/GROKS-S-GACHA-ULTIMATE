@@ -1,6 +1,8 @@
-import {moveSpriteStyle} from './arena-sprites.js';
-import {rankedMoveStyle} from './ranked-move-art.js';
-import {levelImageSources} from './level-art.js';
+import {combatSpriteStyle,moveSpriteStyle} from './arena-sprites.js';
+import {arenaUltimates} from './arena-ultimates.js';
+import {bloopId,bloopEmblem} from './bloop-breach.js';
+import {rankedBasicArt} from './ranked-basic-art.js';
+import {topDemonAttacks} from './top-demon-attacks.js';
 
 // The palette also drives the Army Mode meshes and combat readouts.
 const artwork = [
@@ -49,13 +51,16 @@ export function skillArtwork(kit,kind){
 export function moveArt(id,illustration){
  if(illustration){
   const {level,kind,ranked,detail}=illustration;
-  const style=ranked&&rankedMoveStyle(level,kind);
-  if(style)return '<span class="move-art has-move-crop" aria-hidden="true" style="'+style+'"></span>';
-  if(Number.isSafeInteger(level)&&level>0){
-   const [cover]=levelImageSources(level,'small');
-   const motif=kind==='signature'?(detailArt[detail]||id):id;
-   return '<span class="move-art has-level-art is-'+kind+'" aria-hidden="true" style="--skill-cover:url('+cover+');'+moveSpriteStyle(motif)+'"></span>';
-  }
+  const scene=ranked?topDemonAttacks.get(level):undefined;
+  const basic=kind==='basic'?rankedBasicArt.get(level):undefined;
+  const hero=kind==='signature'&&scene&&arenaUltimates.get(level);
+  const emblem=basic?.projectile||hero?.glyph||scene?.flight[1]||detailArt[detail]||id;
+  const wake=basic?.trail||hero?.impact||scene?.windup[1];
+  const color=scene?.color||moveArts[id]?.color||'#9cb7cd';
+  const beast=kind==='signature'&&ranked&&level===bloopId;
+  return '<span class="move-art has-motif-art'+(kind==='signature'?' is-skill-signature':'')+'" aria-hidden="true" style="--skill-ink:'+color+'">'+
+   (wake?'<i class="skill-wake" style="'+combatSpriteStyle(wake)+'"></i>':'')+
+   (beast?'<img class="skill-emblem" src="'+bloopEmblem+'" alt="">':'<i class="skill-emblem" style="'+combatSpriteStyle(emblem)+'"></i>')+'</span>';
  }
  if(Object.hasOwn(tactics,id))return '<span class="move-art has-tactics-art" aria-hidden="true" style="--art-x:'+tactics[id]*50+'%"></span>';
  return '<span class="move-art" aria-hidden="true" style="'+moveSpriteStyle(id)+'"></span>';

@@ -1,3 +1,5 @@
+import {sawTrackEdge} from './drill-physics.js';
+
 // Sections of the supplied Blue Panel Horizon after a quarter-turn. Extrude the
 // straight section into the distance and keep its curved end only at the near edge.
 const scale=490/(2*.244385);
@@ -5,7 +7,7 @@ const top=-.65,lip=top-(.11499-.09692)*scale,bottom=top-(.11499+.118896)*scale;
 const wallInset=(.244385-.241455)*scale;
 const textureSize=430;
 const sections=[
- [-4700,245], [96,245], [102,244], [118,240], [134,231],
+ [-4700,sawTrackEdge], [96,sawTrackEdge], [102,244], [118,240], [134,231],
  [145,219], [157,200], [163,187], [169,169], [173,157], [177,132]
 ];
 const faces=[];

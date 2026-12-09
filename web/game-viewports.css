@@ -141,6 +141,21 @@
 .arcade-result-actions>button{pointer-events:auto;touch-action:manipulation;max-width:100%}
 .runner-status>span{font-size:clamp(14px,1.5vw,23px);line-height:1.15}
 .runner-result:has(~.arcade-result-actions){padding-bottom:clamp(48px,7dvh,78px)}
+.drill-summary{
+ position:absolute;z-index:5;inset:clamp(28px,14%,105px) 12px auto;margin-inline:auto;width:min(520px,calc(100% - 24px));
+ box-sizing:border-box;max-height:calc(100% - 89px);overflow:auto;padding:clamp(8px,2dvh,18px);
+ color:#ffedcb;background:#241b19f5;border:2px solid #e3b36e;border-radius:9px;box-shadow:0 4px 0 #130e10,0 6px 16px #0009;
+ font:normal clamp(12px,min(2vw,2.7dvh),20px)/1.17 var(--gd-print-font);
+}
+.drill-summary[hidden]{display:none}
+.drill-summary h3{margin:0 0 .37em;text-align:center;color:#ffe185;font-size:1.46em;line-height:1.1}
+.drill-summary dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.30em .45em}
+.drill-summary dl div{display:grid;align-content:start;gap:.16em;background:#442b23;border:1px solid #9c704a;border-radius:4px;padding:.26em .45em}
+.drill-summary dt{font-size:.75em;color:#ffe0a1}
+.drill-summary dd{margin:0;color:#f2faff}
+.drill-summary p{margin:.48em 0 0;text-align:center;color:#bdeff1;font-size:.82em}
+.drill-stage:has(.drill-summary:not([hidden])) .drill-readout{visibility:hidden}
+@media(max-height:460px){.drill-summary{inset:5px 12px auto;max-height:calc(100% - 40px)}}
 @media(max-height:420px){
  .arcade-result-actions>button{min-height:32px}
  .runner-result-clear,.runner-result-best img{max-height:19dvh;width:auto;max-width:76%;object-fit:contain}

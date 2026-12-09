@@ -1,3 +1,7 @@
+import {markGuide,seenGuide} from './guide-progress.js';
+import {confirmTutorialSkip} from './starter-tutorial.js';
+import {tutorialRetreatMessage} from './tutorial-rules.js';
+import {newPvpTutorial,pvpTutorialGuide,pvpTutorialIntro,pvpTutorialMove} from './pvp-tutorial.js';
 import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {arenaRequest,onOtherTab,broadcastArenaState} from './game-client.js';
@@ -13,6 +17,7 @@ const number=n=>compactStat(Number(n));
 const searchCount=n=>Number.isSafeInteger(n)?number(n)+(n===1?' player searching':' players searching'):'Live count unavailable';
 export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,onBattleChange}){
  let open=false,version=0,pending='',listen,joining=false,timer,clock,data,target=0,confirmForfeit=false,offset=0,message='',reconnecting=false;
+ let lessonLobby,intro;
  const matchView=createPvpMatch(root,{enc,coverSource,sound,onPaint:tick});
  const routeLocked=()=>joining||data?.status==='battle';
  const tools=createPvpLobbyTools({coverSource,enc,getTraining,onSave:next=>{
@@ -39,7 +44,8 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    '<div class="pvp-queue-count"'+(data.searching>0?' data-active':'')+'><span data-pvp-queue-count role="status">'+searchCount(data.searching)+'</span></div>'+
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
    '<div class="pvp-lobby-actions">'+play+edit+'</div>'+
-   (!queued&&placing?'<div class="pvp-practice-action">'+action('practice',gdText(pending==='practice'?'Starting practice…':'Practice placement'))+'</div>':'')+
+   (!queued?'<div class="pvp-practice-action">'+action('learn',gdText('Learn PvP'))+
+    (placing?action('practice',gdText(pending==='practice'?'Starting practice…':'Practice placement')):'')+'</div>':'')+
    (!queued&&placing?'<small class="pvp-placement-help">Live and practice matches count toward your first three placements.</small>':'')+
    '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(data.deck.length+' / 4 ready')+'</span></div>'+
    '<div class="pvp-grid">'+data.deck.map(card).join('')+
@@ -85,7 +91,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   label.parentElement.toggleAttribute('data-active',searching>0);
  }
  async function refresh(body,immediate=false){
-  if(!open||pending||(!body&&listen))return;
+  if(!open||pending||lessonLobby||(!body&&listen))return;
   if(body)cancelListen();
   const generation=version,controller=body?null:new AbortController(),startedAt=performance.now();
   if(controller)listen=controller;
@@ -113,7 +119,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    onBattleChange?.(active);
    if(wasActive!==active)broadcastArenaState();
    if(body||changed)draw();
-   if(next.status==='idle')schedule(3000);
+   if(next.status==='idle'){offerLesson();schedule(3000)}
    if(next.status==='queued')schedule(1000);
    if(next.status==='battle')schedule(match&&performance.now()-startedAt<150&&!changed?300:40);
   }catch(error){
@@ -125,17 +131,63 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    draw();schedule(reconnecting?900:40);
   }
  }
+ async function startLesson(){
+  const previous=data,current=version;
+  cancelListen();pending='tutorial';draw();
+  try{
+   const match=await newPvpTutorial();
+   if(!open||version!==current)return;
+   lessonLobby=previous;target=0;message='';confirmForfeit=false;
+   data={...previous,match,status:'battle'};
+   onBattleChange?.(true);
+  }catch(error){message=error.message}
+  finally{if(open&&version===current){pending='';draw();if(!lessonLobby)schedule(1500)}}
+ }
+ function endLesson(){
+  if(!lessonLobby)return;
+  markGuide(pvpTutorialGuide);
+  data=lessonLobby;lessonLobby=null;message='';target=0;
+  onBattleChange?.(false);draw();schedule(200);
+ }
+ function offerLesson(manual=false){
+  if(!open||!data||data.status!=='idle'||intro?.open||document.querySelector('dialog[open]'))return;
+  const {wins,losses,placements}=data.stats;
+  if(!manual&&(seenGuide(pvpTutorialGuide)||wins||losses||placements))return;
+  intro=pvpTutorialIntro();document.body.append(intro);
+  intro.querySelector('[data-start-pvp-tutorial]').onclick=()=>{intro.close();startLesson()};
+  intro.querySelector('[data-skip-pvp-tutorial]').onclick=async()=>{
+   if(await confirmTutorialSkip()){markGuide(pvpTutorialGuide);intro?.close();}
+  };
+  intro.addEventListener('cancel',event=>{
+   event.preventDefault();intro.querySelector('[data-skip-pvp-tutorial]').click();
+  });
+  intro.addEventListener('close',()=>{intro.remove();intro=null},{once:true});
+  intro.showModal();
+ }
  root.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!open||pending||!button||button.disabled)return;
   if(button.hasAttribute('data-target')){target=Number(button.dataset.target);draw();return;}
   const cmd=button.dataset.pvp,m=data?.match;
   if(!cmd)return;
+  if(cmd==='learn'){offerLesson(true);return;}
+  if(lessonLobby){
+   if(cmd==='dismiss'){endLesson();return;}
+   if(cmd==='skip-tutorial'){confirmTutorialSkip().then(skip=>{if(skip)endLesson()});return;}
+   if(cmd==='confirm'){message=tutorialRetreatMessage;draw();return;}
+   try{
+    sound.unlock?.();
+    data.match=pvpTutorialMove(m,{kind:cmd,target});
+    data.status=data.match.winner===null?'battle':'finished';
+    message='';
+   }catch(error){message=error.message}
+   draw();return;
+  }
   if(cmd==='ranks'){tools.openRanks(data.stats);return;}
   if(cmd==='edit'){tools.openSquad(data.deck);return;}
   if(cmd==='confirm'||cmd==='cancel'){confirmForfeit=cmd==='confirm';draw();return;}
   sound.unlock?.();
-  if(['strike','signature','guard'].includes(cmd))refresh({action:'move',match:m.id,revision:m.revision,move:{kind:cmd,target}});
+  if(['strike','signature','ultimate','guard'].includes(cmd))refresh({action:'move',match:m.id,revision:m.revision,move:{kind:cmd,target}});
   else refresh({action:cmd,...(m?{match:m.id,revision:m.revision}:{})});
  });
  document.addEventListener('visibilitychange',()=>{
@@ -155,7 +207,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    if(next===open||!next&&routeLocked())return;
    open=next;version++;pending='';cancelListen();clearInterval(clock);root.hidden=!next;
    if(!next){
-    tools.close();matchView.close();
+    tools.close();matchView.close();intro?.close();
     if(data?.status==='queued')arenaRequest({action:'leave'}).then(state=>{
      if(!open&&state.status==='battle')location.hash='#battle/pvp';
     }).catch(()=>{});

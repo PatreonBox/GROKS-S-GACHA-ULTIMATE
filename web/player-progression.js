@@ -41,7 +41,13 @@ export function playerProgress(totalXp){
 export const maxPlayerLevel=playerProgress(Number.MAX_SAFE_INTEGER).level;
 
 export function awardPlayerXp(wallet,amount){
- if(amount>0)wallet.playerXp=Math.min(Number.MAX_SAFE_INTEGER,(wallet.playerXp||0)+Math.floor(amount));
+ if(!(amount>0))return;
+ const lesson=wallet.tutorial;
+ if(lesson&&['pull','squad','battle','tour'].includes(lesson.phase)){
+  lesson.pendingXp=Math.min(Number.MAX_SAFE_INTEGER,(lesson.pendingXp||0)+Math.floor(amount));
+  return;
+ }
+ wallet.playerXp=Math.min(Number.MAX_SAFE_INTEGER,(wallet.playerXp||0)+Math.floor(amount));
 }
 
 export function minePlayerXp(wallet,taps,now){

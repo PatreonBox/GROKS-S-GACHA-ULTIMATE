@@ -322,24 +322,18 @@ export function setupAchievementBanners(sound,flights){
   const tickets=keyTickets.splice(0),keys=tickets.reduce((sum,ticket)=>sum+ticket.units/10,0);
   const many=unlocked.length>1,label=many?unlocked.length+' achievement stages earned':item?'Achievement stage earned':'Achievement rewards';
   const showing=current={since:performance.now()};
-  const boost=item?(many?'Permanent boosts earned':boostLabel(item.boost)):'';
-  const payout='<span class="achievement-rewards">'+(xp?'<b>'+ico('playerXp')+' +'+compactStat(xp)+' XP</b>':'')+
-   (boost?'<span>'+boost+'</span>':'')+keyReward(keys)+gemReward(gems)+'</span>';
   const icon=item?trophy:ico('demonKey');
-  const detail=many?label:item?item.name:'Achievement rewards';
-  const stageMeta=item&&!many?'<span class="achievement-toast-stage">'+difficulty(item)+
-   '<span>'+materialFor(item,item)+' · Stage '+item.stage+' of '+item.stageCount+'</span></span>':'';
+  const detail=many?label:item?item.name+' · Stage '+item.stage+' / '+item.stageCount:compactStat(keys)+' Demon '+(keys===1?'Key':'Keys');
   banner.href='#progression/achievements'+(item&&!many?'/'+item.id:'');
   banner.innerHTML='<span class="achievement-toast-icon">'+icon+'</span><div><strong>'+
-   gdText(item?'Congrats!':'Keys received')+'</strong><span class="achievement-toast-detail">'+detail+'</span>'+stageMeta+
-   payout+'</div>'+ico('right');
+   gdText(item?'Congrats!':'Keys received')+'</strong><span class="achievement-toast-detail">'+gdText(detail)+'</span></div>'+ico('right');
   announcement.textContent=label+'. '+(item?item.name+', stage '+item.stage+'. ':'')+
    [xp?xp+' XP':'',keys?keys+' Demon '+(keys===1?'Key':'Keys'):'',gems?gems+' Gems':''].filter(Boolean).join(' and ')+' earned.';
-  banner.toggleAttribute('data-key-payout',keys>0);
+  banner.toggleAttribute('data-key-payout',!item&&keys>0);
   banner.dataset.phase='enter';banner.hidden=false;
   if(banner.hasAttribute('popover'))banner.showPopover();
   if(tickets.length){
-   const origin=banner.querySelector('.achievement-keys')||banner;
+   const origin=banner.querySelector('.achievement-toast-icon');
    if(tickets.length===1)flights.launch(tickets[0],origin);
    else{
     for(const ticket of tickets)flights.settle(ticket);

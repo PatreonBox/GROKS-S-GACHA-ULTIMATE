@@ -44,7 +44,7 @@ const attacks=[
  [138704906,'Definitely Easy','Paracosm Catfish','The easy demon was a different file.','#9ed6ff','portal',
   ['aim','miniGate',4],['split','dart',5],['rings','miniGate',7]], // Ultra Paracosm
  [114283297,'Pink Comet','Galaxy CPS Tax','Space cannot hear your mouse.','#f7a3f8','comet',
-  ['orbit','pinkOrb',6],['rush','comet',6],['shatter','pinkOrb',8]], // andromeda
+  ['orbit','pinkOrb',6],['orbit','pinkComet',6],['shatter','pinkSpiral',8]], // andromeda
  [112313819,'Dedication Stamp','Six-Year Seal','It only took six years to send.','#ffc68f','eye',
   ['frame','book',4],['split','swing',5],['seal','circleSeal',6]], // Anathema
  [120012581,'Hold the Circle','You So Defeated','The dual wave takes it personally.','#ff9eae','saw',
