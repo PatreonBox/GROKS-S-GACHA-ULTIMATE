@@ -364,7 +364,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  }
  video.addEventListener('error',()=>{if(!closed){video.pause();stopFrame();show('error','The recording could not load. Try again.')}});
  audio.onclick=()=>{quiet=!quiet;syncAudio();if(phase==='running')canvas.focus({preventScroll:true});};
- action.onclick=()=>{if(phase==='crash'||phase==='clear')gamePause.confirm(start);else void start();};
+ action.onclick=()=>gamePause.restart(start);
  dialog.querySelector('[data-tidal-close]').onclick=exitLevel;
  dialog.addEventListener('close',()=>{
   closed=true;resultPanel.reset();stopFrame();input.dispose();

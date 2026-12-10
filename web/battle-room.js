@@ -71,7 +71,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function wakeBattleAudio(event){
   sound.unlock(event);
   if(!gym&&!arcadePage&&wallet?.battle?.status==='active'){
-   sound.preloadCampaignAttacks();sound.preloadCombatSupport();
+   sound.preloadCampaignAttacks();sound.preloadCombatSupport();sound.prepareGame('combatVictory');
   }
  }
  for(const event of ['click','keydown','pointerdown'])root.addEventListener(event,wakeBattleAudio,true);
@@ -92,7 +92,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   if(presenting){
    if(match.status==='lost')sound.play('loss');
-   if(match.status==='won'&&!coin)sound.play('victory');
+   if(match.status==='won')sound.playGameReady('combatVictory',{level:.82,recordedOnly:true},()=>visible&&wallet?.battle?.id===match.id);
    if(receipt)sound.claimReward({...receipt,coin});
   }
  }
@@ -226,7 +226,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)},undefined,finish,condition);
    const unit=id==='endurance'?'0.1s durability':'1 '+drill.reward;
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
-   const best=(merge?wallet.difficultyBest:wallet.drillBest?.[c.id]?.[id])||0;
+   const best=(merge?wallet.difficultyBest:wallet.drillBest?.[c.id]?.[drill.course??id])||0;
    const gain='+'+unit+(points?' · +'+stat(points)+(id==='endurance'?' HP':' ATK'):'');
    const tally=t[id]+' / '+cap+' upgrades';
    const remaining=Math.ceil((drillUpgradeUnits-(t.drillCredit?.[id]||0))/drillUnitsPerClear);
@@ -248,7 +248,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    }).join('')+'</div><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+gdText(cap+' levels per drill')+'</b></div><small>'+gdText(trainingLabel(t))+'</small></div>'+controls+
    '</div><div data-card-growth></div></section>'+arcadeRankings.training()+'<div class="drill-library">'+drills+
-   '</div><p class="training-note">Saw Weave and Portal of Confusion earn '+drillCardXpPerClear+' card XP per clear plus an accuracy bonus.</p>';
+   '</div><p class="training-note">Saw Run and Portal of Confusion earn '+drillCardXpPerClear+' card XP per clear plus an accuracy bonus.</p>';
  }
  function withTrainingStats(result,card,kind){
   if(!result.progress||!card)return result;
@@ -274,7 +274,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    return;
   }
   if(!card)return;
-  trainingGame=openDrill({kind,name:card.row[1],best:wallet.drillBest?.[card.id]?.[kind],sound,avatar:equippedCube(wallet),
+  trainingGame=openDrill({kind,name:card.row[1],best:wallet.drillBest?.[card.id]?.[drillTypes[kind].course??kind],sound,avatar:equippedCube(wallet),
    onStart:()=>startDrill(card.id,kind),onCheckpoint:checkpointDrill,
    onFinish:async(token,proof)=>{
     const result=await finishDrill(token,proof);arcadeRankings.refresh();applyWallet(result.wallet);

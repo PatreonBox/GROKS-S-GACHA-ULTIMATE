@@ -265,7 +265,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
    if(!dialog.isConnected)root.append(dialog);
    if(!dialog.open)dialog.showModal();
    bindArenaCamera(dialog,camera);
-   sound.preloadCampaignAttacks();sound.preloadCombatSupport();
+   sound.preloadCampaignAttacks();sound.preloadCombatSupport();sound.prepareGame('combatVictory');
    prepareArenaSprites();
    for(const img of dialog.querySelectorAll('.unit-cover'))if(img.complete&&img.naturalWidth)img.classList.add('ready');
   }else syncBoard(dialog.firstElementChild,next);
@@ -285,7 +285,8 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
   const promotion=!playing&&showPromotion(match);
   if(!playing&&match.winner!==null&&!outcomeSounded){
    outcomeSounded=true;
-   if(!promotion)sound.playGame?.(match.winner===match.seat?'gdComplete':'gdDeath',{level:.52});
+   if(match.winner===match.seat)sound.playGameReady?.('combatVictory',{level:.73,recordedOnly:true},()=>dialog.open&&displayed?.id===match.id);
+   else if(!promotion)sound.playGame?.('gdDeath',{level:.52});
   }
   onPaint?.();
  }

@@ -27,6 +27,10 @@
  background:var(--drill-wall,#3067b1) url('/training-art/bg-01.png') center / 100% 100% no-repeat;
  background-blend-mode:soft-light;
 }
+.drill-stage[data-drill="saw"]{
+ background-image:linear-gradient(180deg,#08132a 5%,transparent 64%,#183d65aa),url('/training-art/saw-run-bg.png');
+ background-size:cover,cover;background-position:center,center 71%;background-blend-mode:normal,multiply;
+}
 :is(.runner-frame,.drill-stage) canvas{
  position:absolute;inset:0;display:block;width:100%;height:100%;border:0;aspect-ratio:auto;touch-action:none;
 }
@@ -242,7 +246,7 @@ body .arcade-pause-actions>button{
 .arcade-pause-actions img{width:1.35em;height:1.35em;object-fit:contain}
 body .arcade-pause-actions [data-pause-continue]{--gd-plate:var(--gd-green)}
 body .arcade-pause-actions [data-pause-leave]{--gd-plate:var(--gd-blue)}
-body .arcade-pause-actions [data-pause-restart]{--gd-plate:var(--gd-orange);--gd-face-tint:#ffca9d}
+body .arcade-pause-actions [data-pause-retry]{--gd-plate:var(--gd-orange);--gd-face-tint:#ffca9d}
 body .minigame-actions .arcade-pause-button{
  border:1px solid #728aa9;border-radius:7px;background:#23334f;
 }

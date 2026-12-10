@@ -1,3 +1,5 @@
+import {sawRunContact,sawRunGate,sawRunVersion} from './saw-run-physics.js';
+
 export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
 export const drillStep=1/120;
@@ -10,9 +12,10 @@ export const sawWheelDepth=12;
 export const sawMinHalfGap=sawRadius+25;
 export const gravityPortals=['yellow','green','blue'];
 export const portalDrillVersion=3;
-export const sawDrillVersion=2;
+export const sawWeaveVersion=2;
+export const sawDrillVersion=sawRunVersion;
 export const drillVersion=kind=>kind==='saw'?sawDrillVersion:kind==='endurance'?portalDrillVersion:1;
-export const sawEdge=run=>run.version>=sawDrillVersion?sawTrackEdge:legacySawEdge;
+export const sawEdge=run=>run.version>=sawWeaveVersion?sawTrackEdge:legacySawEdge;
 export const portalSlot=(gate,lane)=>(gate.index+lane-1)%gravityPortals.length;
 const spawns={spike:335,saw:390,endurance:365};
 const limit=(value,low,high)=>Math.min(high,Math.max(low,value));
@@ -40,10 +43,11 @@ export const drillAccuracy=({score,perfect,failed})=>Math.round((100*perfect+65*
 // Reframe distant gates once the run outgrows the default two-second sightline.
 export const drillViewScale=speed=>Math.min(1,drillDepth/(speed*2.4));
 
-function nextGate(run,distance){
+function nextGate(run,distance,speed){
  const {kind,random,serial,gates}=run,previous=gates.at(-1);
  if(kind==='spike')return {index:serial,distance,charge:.29+random()*.49,cleared:false};
  if(kind==='saw'){
+  if(run.version>=sawRunVersion)return sawRunGate(run,distance,speed);
   const a=previous?.x||0;
   const options=[-163,-106,-48,32,99,162].filter(x=>Math.abs(x-a)>43&&Math.abs(x-a)<218);
   return {index:serial,distance,x:options[Math.floor(random()*options.length)],cleared:false};
@@ -56,7 +60,8 @@ function nextGate(run,distance){
 export function makeDrill(kind,random=Math.random,version=kind==='endurance'?portalDrillVersion:1){
  const run={kind,random,dist:0,time:0,x:0,aim:0,v:0,lane:1,score:0,perfect:0,charge:0,
   held:false,pressed:false,failed:false,event:null,lastGate:null,serial:1,gates:[],inverted:false,lift:0,version};
- run.gates.push(nextGate(run,spawns[kind]*2.15));
+ if(kind==='saw'&&version>=sawRunVersion)run.trackSeed=Math.floor(random()*0x100000000);
+ run.gates.push(nextGate(run,spawns[kind]*2.15,spawns[kind]));
  fillCourse(run);
  return run;
 }
@@ -66,7 +71,7 @@ function fillCourse(run){
  while(run.gates.at(-1).distance<horizon){
   const last=run.gates.at(-1);
   run.serial++;
-  run.gates.push(nextGate(run,last.distance+speed*interval*(.92+.16*run.random())));
+  run.gates.push(nextGate(run,last.distance+speed*interval*(.92+.16*run.random()),speed));
  }
 }
 export function activeDrillGate(run){
@@ -78,7 +83,7 @@ export function setDrillLane(run,lane){
 export function directDrillLane(run,lane){setDrillLane(run,run.inverted?2-lane:lane)}
 export function shiftDrillLane(run,direction){setDrillLane(run,run.lane+(run.inverted?-direction:direction))}
 export function steerDrill(run,goal){
- const reach=sawEdge(run)+(run.version>=sawDrillVersion?76:-sawRadius);
+ const reach=sawEdge(run)+(run.version>=sawWeaveVersion?76:-sawRadius);
  run.aim=limit(goal,-reach,reach);
 }
 export function pressForge(run){
@@ -98,7 +103,7 @@ function resolve(run,gate,margin,reason='collision'){
  if(quality==='perfect')run.perfect++;
  run.lastGate=gate;
 }
-function stepSaw(run,gate,at,pace){
+function stepSawWeave(run,gate,at,pace){
  const edge=sawEdge(run),reach=(sawWallSize+sawWheelDepth)*.5/drillViewScale(pace.speed);
  if(Math.abs(run.x)>edge+2){resolve(run,gate,-1,'fall');return;}
  if(at<gate.distance-reach)return;
@@ -133,8 +138,11 @@ export function stepDrill(run,dt,axis=0){
   run.x+=run.v*dt;
   if(run.kind==='endurance')run.lift+=(Number(run.inverted)-run.lift)*Math.min(1,dt*7);
  }
- if(run.kind==='saw'&&run.version>=sawDrillVersion){
-  stepSaw(run,gate,at,pace);
+ if(run.kind==='saw'&&run.version>=sawWeaveVersion){
+  if(run.version>=sawRunVersion){
+   const result=sawRunContact(run,gate,at);
+   if(result)resolve(run,gate,result.margin,result.reason);
+  }else stepSawWeave(run,gate,at,pace);
   if(run.failed)run.dist=at;
  }else if(!run.failed&&!gate.cleared&&at>=gate.distance){
   let margin=-1;

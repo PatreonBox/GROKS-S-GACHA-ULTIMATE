@@ -40,10 +40,11 @@ import {moveArt,skillArtwork} from '../web/combat-arts.js';
 import {personalSignatureChoices} from '../web/extreme-signatures.js';
 import {arenaLoadout} from '../web/arena-loadout.js';
 import {shieldRatio,wardShield} from '../web/combat-shield.js';
-import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,sawDrillVersion,sawTrackEdge,stepDrill} from '../web/drill-physics.js';
+import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,sawDrillVersion,sawWeaveVersion,sawTrackEdge,stepDrill} from '../web/drill-physics.js';
+import {sawRunBarriers,sawRunCourse,sawRunRoad} from '../web/saw-run-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
-import {difficultyDropMs,difficultyHeight,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,extremeFace,newDifficultyBoard,simulateDifficultyDrop} from '../web/level-difficulty-physics.js';
+import {difficultyDropMs,difficultyHeight,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,extremeFace,highestDropFace,illFace,newDifficultyBoard,simulateDifficultyDrop} from '../web/level-difficulty-physics.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
@@ -2254,7 +2255,7 @@ test('Training carries partial upgrade credit between attempts',()=>{
 
 test('Saw Weave only hits walls that exist and falls past the visible platform',()=>{
  const setup=x=>{
-  const run=makeDrill('saw',seededRandom(42),sawDrillVersion),gate=activeDrillGate(run);
+  const run=makeDrill('saw',seededRandom(42),sawWeaveVersion),gate=activeDrillGate(run);
   gate.x=162;run.x=run.aim=x;run.dist=gate.distance-32;
   return run;
  };
@@ -2266,6 +2267,24 @@ test('Saw Weave only hits walls that exist and falls past the visible platform',
  for(let i=0;i<25&&!wall.failed;i++)stepDrill(wall,drillStep);
  assert.equal(wall.failure,'collision');
  const fall=setup(sawTrackEdge+4);fall.dist=0;
+ stepDrill(fall,drillStep);
+ assert.equal(fall.failure,'fall');
+ assert.equal(fall.score,0);
+});
+
+test('Saw Run moves the laser across both lanes and falls at the edge of the curved track',()=>{
+ const setup=()=>makeDrill('saw',seededRandom(42),sawDrillVersion);
+ const run=setup(),row=run.gates[1].rows[0];
+ assert.equal(row.type,'laser');
+ assert.notEqual(sawRunRoad(350,run.trackSeed).x,sawRunRoad(950,run.trackSeed).x);
+ const [earlier]=sawRunBarriers(run,row,0),[later]=sawRunBarriers(run,row,1);
+ assert.notEqual(earlier.left,later.left);
+ run.time=1;run.dist=row.distance-54;run.gates[0].cleared=true;
+ run.aim=run.x=(later.left+later.right)/2;
+ stepDrill(run,drillStep);
+ assert.equal(run.failure,'collision');
+ const fall=setup();
+ fall.aim=fall.x=sawRunRoad(fall.dist,fall.trackSeed).edge+2;
  stepDrill(fall,drillStep);
  assert.equal(fall.failure,'fall');
  assert.equal(fall.score,0);
@@ -2291,7 +2310,12 @@ test('Accuracy improves mastery and verified XP for obstacle drills, including s
    const next=activeDrillGate(run),pace=activeDrillPace(run);
    const input=(action,value)=>{drillInput(run,action,value);trace.push([ticks,action,value]);};
    if(next!==gate){
-    if(kind==='saw')input('aim',Math.max(-185,Math.min(185,next.x)));
+    if(kind==='saw'){
+     const row=next.rows[0],time=run.time+(row.distance-run.dist)/pace.speed;
+     const [left,right]=sawRunBarriers(run,row,time),edge=sawRunRoad(row.distance,run.trackSeed).edge;
+     const aim=right?(left.right+right.left)/2:left.left+edge>edge-left.right?(left.left-edge)/2:(left.right+edge)/2;
+     input('aim',aim);
+    }
     if(kind==='endurance')input('lane',run.inverted?2-next.lanes[0]:next.lanes[0]);
     gate=next;
    }
@@ -2308,12 +2332,17 @@ test('Accuracy improves mastery and verified XP for obstacle drills, including s
   f.store(player.id,w=>Object.assign(w.drills[session.token],{seed,start:Date.now()-ticks*drillStep*1000-850}));
   const saved=await f.command(player,'drill.finish',{token:session.token,proof:{ticks,trace}});
   assert.equal(saved.status,200,kind);
-  const {result}=await saved.json();
+  const {result,wallet}=await saved.json();
   const accuracy=drillAccuracy(run);
   assert.equal(result.accuracy,accuracy,kind);
   assert.equal(result.perfect,run.perfect,kind);
   assert.equal(result.growth.xp,18+Math.floor(9*accuracy/100),kind);
   assert.equal(result.progress.drillCredit[kind],(15+Math.floor(6*accuracy/100))%13,kind);
+  if(kind==='saw'){
+   assert.equal(wallet.drillBest[row[0]][sawRunCourse],3);
+   const rank=await f.call('/api/game?view=arcade-rankings&mode=training&course='+sawRunCourse,player).then(r=>r.json());
+   assert.equal(rank['arcade-rankings'].rows[0].score,3);
+  }
  }
 });
 
@@ -2390,7 +2419,7 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
   const {result,wallet}=await res.json();
   assert.equal(result.score,merged.board.score);
   assert.equal(result.growth.after,50);
-  assert.equal(result.progress.spike,80);
+  assert.equal(result.progress.spike,65);
   assert.equal(wallet.difficultyResume,null);
  }
  assert.equal((await send('finish',finish)).status,400);
@@ -2399,12 +2428,45 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
  assert.deepEqual(legacyRanks['arcade-rankings'].rows,[]);
 });
 
-test('Difficulty collisions agree with animated playback and keep Extreme Demon faces in the tank',()=>{
+test('Level Difficulty migrates a saved drop queue and awards ILL only after two Extreme Demon faces merge',async()=>{
+ const f=fixture(),player=await f.open(),row=(await pool('Extreme Demon')).find(card=>card[10]===1);
+ f.addCards(player.id,[row]);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
+ const send=(action,args)=>f.command(player,'difficulty.'+action,args);
+ const begin={id:row[0],version:difficultyMergeVersion};
+ const {result:fresh}=await (await send('begin',begin)).json();
+ const radius=difficultyFaces[extremeFace].radius;
+ f.store(player.id,w=>{
+  const run=w.difficultyRun;
+  Object.assign(run,{version:1,level:50,mastery:80,queue:[6,6,5],bag:[6,5,3],extremeAt:702});
+  Object.assign(run.board,{serial:2,highest:extremeFace,score:710,pieces:[
+   {id:1,tier:extremeFace,x:210,y:difficultyHeight-radius,angle:0},
+   {id:2,tier:extremeFace,x:210,y:difficultyHeight-3*radius,angle:0}
+  ]});
+ });
+ const {result:resumed}=await (await send('begin',begin)).json();
+ assert.equal(resumed.seq,1);
+ assert.equal(resumed.board.score,710);
+ assert.equal(resumed.tier,highestDropFace);
+ assert.ok(resumed.next.every(tier=>tier<=highestDropFace));
+ assert.equal(resumed.mastery,65);
+ const {result:merged}=await (await send('drop',{token:fresh.token,seq:resumed.seq,x:64})).json();
+ assert.equal(merged.ill,true);
+ assert.equal(merged.mastery,100);
+ assert.ok(merged.board.pieces.some(piece=>piece.tier===illFace));
+ f.store(player.id,w=>{w.difficultyRun.board.overflow=true;});
+ const {result}=await (await send('finish',{token:fresh.token,seq:merged.seq})).json();
+ assert.equal(result.score,710+difficultyFaces[illFace].points);
+ assert.equal(result.progress.spike,100);
+ assert.equal(result.growth.after,50);
+});
+
+test('Difficulty collisions agree with animated playback and keep ILL faces in the tank',()=>{
  let board=newDifficultyBoard();
  for(let i=0;i<3;i++){
   const x=i===1?82:124;
-  const local=simulateDifficultyDrop(board,extremeFace,x,true);
-  const server=simulateDifficultyDrop(board,extremeFace,x);
+  const local=simulateDifficultyDrop(board,illFace,x,true);
+  const server=simulateDifficultyDrop(board,illFace,x);
   assert.deepEqual(local.board,server.board);
   assert.equal(local.merges.length,0);
   assert.equal(server.board.pieces.length,i+1);
@@ -4087,7 +4149,7 @@ test('current cube courses have flat ground and full-clear replays with early an
   for(const direction of [-1,1]){
    const runner=newAttempt(course),trace=[];
    const inputs=jumps.map((g,i)=>g.x-course.speed*.34+10*direction*(i%2?1:-1));
-   if(course.finale)inputs.push(2807,...course.orbs.map(orb=>orb.x-1));
+   if(course.finale)inputs.push(course.finaleJump,...course.orbs.map(orb=>orb.x-1));
    let next=0,ticks=0,result;
    do{
     if(runner.x>=inputs[next]){
@@ -4096,7 +4158,7 @@ test('current cube courses have flat ground and full-clear replays with early an
     result=advanceRunner(runner,course,remix,STEP);ticks++;
    }while(result==='running');
    assert.equal(result,'clear',remix.level);
-   assert.equal(replayRemix(remix,{version:7,start:0},{ticks,trace},ticks*STEP*1000),100);
+   assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
   }
   const endlessly=createEndlessCourse(remix,42);
   for(const x of [0,5900,14500]){
@@ -4123,21 +4185,52 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
  }
 });
 
-test('Future Funk clears when all three pink orbs are tapped along the finale route',()=>{
+test('Future Funk clears in Normal and Practice when all three pink orbs hit the ending beats',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
- for(const missed of [-1,0,2]){
-  const runner=newAttempt(course,course.finale);
-  const inputs=[2807,...course.orbs.filter((_,i)=>i!==missed).map(orb=>orb.x-1)];
-  let next=0,result;
+ assert.deepEqual(course.orbs.map(({x})=>Math.round((course.musicOffset+x/course.speed)*100)),[3255,3305,3355]);
+ assert.equal(course.orbs.at(-1).x/course.end,.99);
+ const prefix=[193,445,691,937,1181,1425,1659,1902,2150,2394];
+ for(const {practice,missed} of [{practice:false,missed:-1},...[-1,0,1,2].map(missed=>({practice:true,missed}))]){
+  const runner=newAttempt(course,practice?course.finale:0),trace=[];
+  const inputs=[...(practice?[]:prefix),course.finaleJump,...course.orbs.filter((_,i)=>i!==missed).map(orb=>orb.x)];
+  let next=0,ticks=0,result;
   do{
    if(runner.x>=inputs[next]){
     pressRunner(runner);runner.held=false;next++;
+    trace.push([ticks,'press',null],[ticks,'held',false]);
    }
    result=advanceRunner(runner,course,remix,STEP);
+   ticks++;
   }while(result==='running');
   assert.equal(result,missed>=0?'crash':'clear');
   if(missed<0)assert.deepEqual([...runner.orbs],[0,1,2]);
+  if(!practice)assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},runner.time*1000),100);
+ }
+});
+
+test('iSpy rolls in ball mode and has a reachable route that requires every blue gravity orb',()=>{
+ const remix=findRemix(89886591),course=makeCourse(remix);
+ assert.equal(course.mode,'ball');
+ assert.equal(makeCourse(remix,{version:9}).mode,'cube');
+ assert.equal(createEndlessCourse(remix,243).mode,'ball');
+ assert.equal(createEndlessCourse(remix,243,9).mode,'cube');
+ for(const miss of [false,true]){
+  const runner=newAttempt(course),trace=[],orbs=new Map(course.orbs.map(orb=>[orb.id,orb.x]));
+  const inputs=course.gates.flatMap(gate=>orbs.has(gate.index)&&!(miss&&gate.index===1)?[gate.x,orbs.get(gate.index)]:[gate.x]);
+  let next=0,ticks=0,result;
+  do{
+   if(runner.x>=inputs[next]){
+    pressRunner(runner);runner.held=false;next++;
+    trace.push([ticks,'press',null],[ticks,'held',false]);
+   }
+   result=advanceRunner(runner,course,remix,STEP);ticks++;
+  }while(result==='running');
+  assert.equal(result,miss?'crash':'clear');
+  if(!miss){
+   assert.equal(runner.orbs.size,course.requiredOrbs);
+   assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},runner.time*1000),100);
+  }
  }
 });
 

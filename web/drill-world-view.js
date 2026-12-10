@@ -8,6 +8,8 @@ import {forgeImpactAge,recordForgeStrike} from './drill-forge-effects.js';
 import {drillSprites} from './drill-sprites.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
+import {sawRunVersion} from './saw-run-physics.js';
+import {paintSawRun} from './saw-run-view.js';
 
 // Compose the actor pose with the playfield camera. Its detailed mesh stays on the GPU.
 function drillActor(mesh,faceCanvas,glowCanvas){
@@ -88,9 +90,12 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   if(!force&&renderer.kind==='software'&&now-last<29)return;
   last=now;
   const scale=Math.min(width/540,height/280),portrait=width<height;
+  const sawRun=kind==='saw'&&run.version>=sawRunVersion;
   const cameraX=kind==='endurance'?0:run.x*(portrait?.24:.56);
-  matrix=viewMatrix({width,height,origin:[cameraX,0,run.lift*gravityRise*.70],center:[width/2,height*(portrait?.72:.78)],
-   vanish:[width/2,height*(portrait?.295:.38)],lens:Math.min(width*.77,height*.86),rot:orientation(1.19,0,scale)});
+  const center=height*(portrait?.72:.78),lens=Math.min(width*.77,height*.86),pitch=sawRun?1.10:1.19;
+  const vanish=sawRun?height*(portrait?.18:.22)+lens/Math.tan(pitch):height*(portrait?.295:.38);
+  matrix=viewMatrix({width,height,origin:[cameraX,0,run.lift*gravityRise*.70],center:[width/2,center],
+   vanish:[width/2,vanish],lens,rot:orientation(pitch,0,scale)});
   mesh.reset();
   const sprites=art.portals?{portals:art.portals.map(img=>renderer.imageTexture(img))}:{[kind]:renderer.imageTexture(art[kind])};
   if(art.arrow)sprites.arrow=renderer.imageTexture(art.arrow);
@@ -102,15 +107,19 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
    if(actor.faceCanvas)actor.faceTexture=renderer.imageTexture(actor.faceCanvas);
    if(actor.glowCanvas)actor.glowTexture=renderer.imageTexture(actor.glowCanvas);
   }
-  travel+=Math.max(0,run.dist-lastDistance)*drillViewScale(drillPace(kind,run.time).speed);
+  const pace=drillPace(kind,run.time);
+  travel+=Math.max(0,run.dist-lastDistance)*drillViewScale(pace.speed);
   lastDistance=run.dist;
   const texture=renderer.imageTexture(panelImage,{repeat:true});
   const {wall,floor}=drillAppearance(kind,run.time,reduce.matches);
   if(wallColor!==wall){wallColor=wall;stage.style.setProperty('--drill-wall',wall)}
-  paintDrillPlatform(mesh,texture,travel,floor);
   const model=software||run.failed?null:actor;
   if(model)model.camera=matrix;
-  paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,deathAge});
+  if(sawRun)paintSawRun(mesh,run,pace,texture,floor,sprites,{reduced:reduce.matches,deathAge});
+  else{
+   paintDrillPlatform(mesh,texture,travel,floor);
+   paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,deathAge});
+  }
   renderer.render(matrix,[mesh],undefined,null,model);
   if(software&&softwareBudget>70000){
    slowFrames=performance.now()-now>30?slowFrames+1:Math.max(0,slowFrames-1);

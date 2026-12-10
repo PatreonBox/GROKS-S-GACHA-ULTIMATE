@@ -18,7 +18,7 @@ import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {drillAccuracy,drillVersion} from './drill-physics.js';
 import {difficultyMergeVersion} from './level-difficulty-physics.js';
-import {difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,verifyDifficultyRun} from './level-difficulty-run.js';
+import {difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,updateDifficultyRun,verifyDifficultyRun} from './level-difficulty-run.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
@@ -458,7 +458,10 @@ const rules={
  'difficulty.begin':{cards:true,run:({w,records,args:{id,version},now})=>{
   requireRule(version===difficultyMergeVersion,'Refresh the page to play Level Difficulty.');
   const saved=w.difficultyRun;
-  if(saved?.version===version&&(saved.seq>0||saved.cardId===id))return difficultyRunView(saved,w);
+  if(saved&&(saved.seq>0||saved.cardId===id)){
+   updateDifficultyRun(saved,records.find(entry=>entry.id===saved.cardId&&entry.copies>0));
+   return difficultyRunView(saved,w);
+  }
   const card=records.find(entry=>entry.id===id&&entry.copies>0);
   requireRule(levelId(id)&&card,'Choose an owned training card.');
   requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');

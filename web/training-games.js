@@ -16,7 +16,7 @@ import {compactStat as compact} from './display-numbers.js';
 const leftKeys=new Set(['ArrowLeft','KeyA']),rightKeys=new Set(['ArrowRight','KeyD']);
 const instructions={
  spike:'Hold Space or Charge. Release at the gold notch when the wall enters range.',
- saw:'Use A/D or drag through the openings. Keep the saw on the platform.',
+ saw:'Use A/D or drag to steer. Dodge the red laser blocks and stay inside the lit rails.',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
 export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){
@@ -170,7 +170,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    best=Math.max(best,outcome.score);
    if(reason==='restart'){void start();return;}
    label.textContent='';showSummary(outcome);
-   button('Run again',()=>gamePause.confirm(start),'retry');button('Back to Upgrades',exitLevel);resultPanel.controls(actions);render();
+   button('Run again',()=>gamePause.restart(start),'retry');button('Back to Upgrades',exitLevel);resultPanel.controls(actions);render();
    if(reason==='crash')resultPanel.retryOnCrash(start,falling?performance.now():endedAt);
   }catch(e){
    if(dialog.open){

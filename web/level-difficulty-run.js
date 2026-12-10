@@ -1,24 +1,36 @@
 import {cardLevelCap} from './card-growth.js';
 import {trainingCapacity} from './card-skills.js';
-import {difficultyDropMs,difficultyMergeVersion,difficultyWidth,extremeFace,newDifficultyBoard,simulateDifficultyDrop} from './level-difficulty-physics.js';
-
-export const difficultyGoalLevel=80;
+import {difficultyDropMs,difficultyMergeVersion,difficultyWidth,extremeDifficultyLevel,extremeFace,highestDropFace,illDifficultyLevel,illFace,newDifficultyBoard,simulateDifficultyDrop} from './level-difficulty-physics.js';
 
 export function openDifficultyRun(wallet,card){
  return wallet.difficultyRun??={
   token:crypto.randomUUID(),version:difficultyMergeVersion,seq:0,readyAt:0,cardId:card.id,name:card.row[1],
-  level:Math.min(difficultyGoalLevel,cardLevelCap(card.row[6])),
-  mastery:Math.min(difficultyGoalLevel,trainingCapacity(card.row)),
+  levelCap:cardLevelCap(card.row[6]),masteryCap:trainingCapacity(card.row),
   board:newDifficultyBoard(),queue:[0,0,1],bag:[],history:[],undone:false
  };
 }
 
+export function updateDifficultyRun(run,card){
+ if(run.version===1){
+  run.queue=run.queue.map(tier=>Math.min(tier,highestDropFace));
+  run.bag=run.bag.filter(tier=>tier<=highestDropFace);
+  for(const remembered of run.history)remembered.tier=Math.min(remembered.tier,highestDropFace);
+  run.levelCap=run.level;
+  run.masteryCap=run.mastery;
+  delete run.level;delete run.mastery;
+  run.version=difficultyMergeVersion;
+  run.seq++;
+ }
+ if(card){run.levelCap=cardLevelCap(card.row[6]);run.masteryCap=trainingCapacity(card.row);}
+}
+
 export function difficultyRunView(run,wallet){
+ const ill=run.illAt!==undefined,goal=ill?illDifficultyLevel:extremeDifficultyLevel;
  return {
   token:run.token,seq:run.seq,cardId:run.cardId,name:run.name,board:run.board,tier:run.queue[0],
   next:run.queue.slice(1,3),seen:wallet.difficultySeen??1,best:wallet.difficultyBest??0,
-  undone:run.undone,canUndo:!run.undone&&run.history.length===2,extreme:run.extremeAt!==undefined,
-  level:run.level,mastery:run.mastery
+  undone:run.undone,canUndo:!run.undone&&run.history.length===2,extreme:run.extremeAt!==undefined,ill,
+  level:Math.min(goal,run.levelCap),mastery:Math.min(goal,run.masteryCap)
  };
 }
 
@@ -32,7 +44,7 @@ export function verifyDifficultyRun(wallet,token,seq){
 function drawFace(run,randomBelow){
  if(!run.bag.length){
   // Stronger faces enter the drop pool as the player builds the stack.
-  const top=Math.min(6,Math.max(2,run.board.highest-1));
+  const top=Math.min(highestDropFace,Math.max(2,run.board.highest-1));
   const pair=Array.from({length:top+1},(_,tier)=>[tier,tier]).flat();
   run.bag=pair;
  }
@@ -53,7 +65,8 @@ export function placeDifficultyFace(wallet,run,x,now,randomBelow){
  run.readyAt=now+difficultyDropMs;
  run.seq++;
  wallet.difficultySeen=(wallet.difficultySeen??1)|run.board.seen;
- if(run.board.highest===extremeFace)run.extremeAt??=run.board.score;
+ if(run.board.highest>=extremeFace)run.extremeAt??=run.board.score;
+ if(run.board.highest===illFace)run.illAt??=run.board.score;
  return difficultyRunView(run,wallet);
 }
 

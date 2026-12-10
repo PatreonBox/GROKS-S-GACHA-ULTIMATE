@@ -34,7 +34,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const ball=course.mode==='ball';
  const instruction=ball?'Tap or press Space on either surface to flip gravity.':
   course.mode==='cube'?'Tap or press Space to jump.':course.mode==='wave'?'Hold Space, click, or touch to climb. Release to dive.':'Hold for thrust. Release to descend.';
- const orbHint=course.finale?' Tap again inside each pink orb.':'';
+ const orbHint=course.finale?' Tap again inside each pink orb.':ball&&remix.mark==='BLINK'?' Tap a blue orb in midair to flip back.':'';
  dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><img class="runner-avatar" src="'+(ball?arcadeSprites.ball:avatar.icon)+'" alt=""><div><span>MINI GAMES · '+(breakwater?'PRACTICE':mode.toUpperCase())+' · '+course.mode.toUpperCase()+'</span><h2>'+gdText(name)+'</h2>'+
   remixMusicCredit(musicTrack,remix.id)+'</div></div><div class="minigame-actions">'+
   (musicTrack?'<button type="button" class="runner-music" data-music aria-label="Level music"></button>':'')+
@@ -187,14 +187,15 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  function finish(won,key=null){
   const died=!won&&phase!=='paused';
-  if(!(won&&musicTrack==='future-funk'&&!endless))music?.pause();
+  const finishMusic=won&&musicTrack==='future-funk'&&!endless&&music?.playing;
+  if(!finishMusic)music?.pause();
   keyFinale?.close();keyFinale=null;
   phase=won?'won':'lost';gamePause.running(false);pad.hidden=true;resetInput();buttons.replaceChildren();
   if(won){clearAt=performance.now();resultPanel.clear();}
   if(died){
    s.trace.length=0;deathAt=performance.now();resultPanel.showCrash(attemptLabel);
   }
-  if(won||died){
+  if(won&&!finishMusic||died){
    const endedAttempt=s,outcome=phase;
    sound.playGameReady(won?'gdComplete':'gdDeath',{level:won ? .80 : .76,recordedOnly:true},()=>!closed&&phase===outcome&&s===endedAttempt);
   }
@@ -211,10 +212,10 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    const n=displayed(),wrong=remix.mark==='KEY'&&s.x>=course.end;
    setGdText(readout,n+'%');finalSave=persist(n,key);
    const retryHint=breakwater?'Hit '+(s.contact==='ramp'?'a ramp.':s.contact==='saw'?'a saw.':'the '+s.contact+'.'):
-    wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':'';
+    wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':s.x>=course.end&&course.requiredOrbs?'Tap each blue orb.':'';
    message.textContent=retryHint;
   }
-  action(endless?'Try endless again':won?'Replay level':'Retry',()=>gamePause.confirm(()=>start(practice)),'retry');
+  action(endless?'Try endless again':won?'Replay level':'Retry',()=>gamePause.restart(()=>start(practice)),'retry');
   if(course.finale)action(practice?'Start full level':'Practice finale',()=>start(!practice));
   action('Back to levels',leave);resultPanel.controls(buttons);
   if(died)resultPanel.retryOnCrash(()=>start(practice,true),deathAt);
@@ -249,7 +250,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   // its last known button state in one paint.
   const elapsed=frameTime>.075?1/30:frameTime;
   last=now;
-  if(course.musicSync&&frameTime>elapsed)music?.align(songTime()+carry+elapsed);
+  if(course.musicSync&&frameTime>elapsed)music?.align(songTime()+carry+elapsed,course.finale ? .04 : undefined);
   if(launch){
    launch=Math.max(0,launch-elapsed);
    if(!launch){
@@ -269,7 +270,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    ticks++;carry-=STEP;stepParticles(STEP);
    if(s.passed!==passed&&course.mode!=='cube')burst(s.x-10,s.y,5,avatar.color);
    if(s.event==='orb'){
-    burst(s.lastOrb.x,s.lastOrb.y,15,'#ff9ed8');
+    burst(s.lastOrb.x,s.lastOrb.y,15,s.lastOrb.gravity?'#68ddff':'#ff9ed8');
    }else if(s.event==='jump'){
     burst(s.x,s.y+9,6,avatar.color);
    }else if(s.event==='mini'||s.event==='flip'){
@@ -300,7 +301,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  // The last orb lands on the recording's ending. Finale practice starts at that same musical position.
  function songTime(){
-  return s.time+(course.finale&&musicTrack==='future-funk'?23.5+(practice?course.finale/course.speed:0):0);
+  return s.time+(course.musicOffset??0)+(practice?course.finale/course.speed:0);
  }
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();

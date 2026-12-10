@@ -416,7 +416,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   }
   const reward=admin?undefined:commandReward(action,args,result,wallet,priorRewards);
   let arcadeScore;
-  if(action==='drill.finish')arcadeScore={mode:'training',course:result.kind,score:result.score};
+  if(action==='drill.finish')arcadeScore={mode:'training',course:result.course,score:result.score};
   if(action==='difficulty.finish')arcadeScore={mode:'training',course:difficultyMergeCourse,score:result.score};
   if(['remix.finish','remix.checkpoint'].includes(action)&&priorRemix?.mode==='endless')
    arcadeScore={mode:'endless',course:String(priorRemix.id),score:result.survivedSeconds};

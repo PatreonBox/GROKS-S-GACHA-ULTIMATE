@@ -1,7 +1,7 @@
 import {difficultyAim,difficultyFaces,difficultyHeight,difficultyLine,difficultySpawn,difficultyWidth,extremeFace} from './level-difficulty-physics.js';
 
 const ratioLimit=1.65;
-const glows=['#a9defe','#81ddff','#9ef66d','#ffe78c','#ffb664','#e9b7ff','#f0acff','#fff281','#ffc973','#ff8ddb','#ffcb7b'];
+const glows=['#a9defe','#81ddff','#9ef66d','#ffe78c','#ffb664','#e9b7ff','#f0acff','#fff281','#ffc973','#ff8ddb','#ffcb7b','#c6a6ff'];
 
 function shadedToken(face){
  const token=document.createElement('canvas');
@@ -20,7 +20,7 @@ function shadedToken(face){
 }
 
 function drawBurst(ctx,event,elapsed){
- const {x,y,tier,points}=event,progress=elapsed/620,extreme=tier===extremeFace,color=glows[tier];
+ const {x,y,tier,points}=event,progress=elapsed/620,extreme=tier>=extremeFace,color=glows[tier];
  if(progress<0||progress>1)return;
  const radius=difficultyFaces[tier].radius;
  ctx.save();

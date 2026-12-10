@@ -97,9 +97,9 @@ export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=fa
   startedAt??=performance.now();
   play();
  }
- function align(seconds){
+ function align(seconds,tolerance=.16){
   const now=performance.now();
-  if(startedAt===null||Math.abs(position()-seconds)<.16||now-lastCorrection<800)return;
+  if(startedAt===null||Math.abs(position()-seconds)<tolerance||now-lastCorrection<800)return;
   lastCorrection=now;start({seek:seconds});
  }
  function applySound(){
@@ -119,6 +119,7 @@ export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=fa
  sync();
  return {
   prime,start,align,pause,
+  get playing(){return Boolean(stopCue);},
   reset(){pause();offset=0;lastCorrection=-Infinity;},
   close(){closed=true;pause();document.removeEventListener('gdlb-game-sound',applySound);}
  };

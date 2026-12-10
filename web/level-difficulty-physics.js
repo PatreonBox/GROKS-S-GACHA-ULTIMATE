@@ -1,10 +1,13 @@
-export const difficultyMergeVersion=1;
+export const difficultyMergeVersion=2;
 export const difficultyMergeCourse='level-difficulty';
 export const difficultyWidth=420;
 export const difficultyHeight=516;
 export const difficultyLine=98;
 export const difficultyDropMs=400;
 export const difficultyPointsPerUpgrade=24;
+export const highestDropFace=5;
+export const extremeDifficultyLevel=65;
+export const illDifficultyLevel=100;
 
 export const difficultyFaces=[
  ['NA','unrated',13,'#8697b4'],
@@ -17,10 +20,12 @@ export const difficultyFaces=[
  ['Medium Demon','demon-medium',57,'#ffd340'],
  ['Hard Demon','demon-hard',66,'#fe873a'],
  ['Insane Demon','demon-insane',78,'#f25991'],
- ['Extreme Demon','demon-extreme',94,'#f74651']
+ ['Extreme Demon','demon-extreme',94,'#f74651'],
+ ['ILL','impossible',112,'#693bc9']
 ].map(([name,art,radius,color],tier)=>({name,icon:'/assets/faces/'+art+'.webp',radius,color,points:tier*(tier+1)/2}));
 
-export const extremeFace=difficultyFaces.length-1;
+export const illFace=difficultyFaces.length-1;
+export const extremeFace=illFace-1;
 export const newDifficultyBoard=()=>({pieces:[],score:0,seen:1,highest:0,serial:0,overflow:false});
 const round=value=>Math.round(value*1000)/1000;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -70,7 +75,7 @@ function contacts(pieces,result,merges,tick){
    const b=pieces[j],reach=a.radius+b.radius;
    const dx=b.x-a.x,dy=b.y-a.y,distance2=dx*dx+dy*dy;
    if(distance2>reach*reach)continue;
-   if(a.tier===b.tier&&a.tier<extremeFace){
+   if(a.tier===b.tier&&a.tier<illFace){
     const tier=a.tier+1,x=(a.x+b.x)/2,y=(a.y+b.y)/2,points=difficultyFaces[tier].points;
     const merged=body({tier,x,y,id:++result.serial,angle:(a.angle+b.angle)/2},(a.vx+b.vx)*.34,(a.vy+b.vy)*.30-.8);
     walls(merged);

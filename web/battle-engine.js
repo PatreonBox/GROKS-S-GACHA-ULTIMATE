@@ -14,7 +14,8 @@ import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
 import {drillVersion} from './drill-physics.js';
-import {difficultyPointsPerUpgrade} from './level-difficulty-physics.js';
+import {sawRunCourse,sawRunVersion} from './saw-run-physics.js';
+import {difficultyPointsPerUpgrade,extremeDifficultyLevel,illDifficultyLevel} from './level-difficulty-physics.js';
 
 import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
 import {arenaAttackScenes} from './arena-move-catalog.js';
@@ -508,6 +509,7 @@ export function grantTraining(w,token,score,now,difficulty,accuracy=0){
  const maximum=drill?.endless?Math.max(0,Math.floor((now-drill.start)/450)+2):8;
  if(!drill||!Number.isSafeInteger(score)||score<0||score>maximum)throw Error('This training result has already closed or is invalid.');
  const {id,kind}=drill,cap=drill.capacity??legacyDrillCap,modern=drill.rewardVersion>=2;
+ const course=kind==='saw'&&drill.version>=sawRunVersion?sawRunCourse:kind;
  delete w.drills[token];
  const masteryBonus=drill.rewardVersion>=3?Math.floor(score*2*accuracy/100):0;
  const baseXp=score*(modern?drillCardXpPerClear:8);
@@ -515,25 +517,26 @@ export function grantTraining(w,token,score,now,difficulty,accuracy=0){
  const result=advanceTraining(w,{id,kind,cap,difficulty},{
   units:score*drillUnitsPerClear+masteryBonus,xp:baseXp+accuracyXp,legacyLevels:modern?undefined:Math.floor(score/2)
  });
- const newBest=drill.endless&&score>(w.drillBest?.[id]?.[kind]||0);
+ const newBest=drill.endless&&score>(w.drillBest?.[id]?.[course]||0);
  if(newBest){
-  w.drillBest??={};w.drillBest[id]??={};w.drillBest[id][kind]=score;
+  w.drillBest??={};w.drillBest[id]??={};w.drillBest[id][course]=score;
  }
- return {id,kind,...result,newBest,score,accuracyXp:Math.max(0,result.growth.xp-baseXp)};
+ return {id,kind,course,...result,newBest,score,accuracyXp:Math.max(0,result.growth.xp-baseXp)};
 }
 export function grantDifficultyTraining(w,run,card){
- const {score}=run.board,id=run.cardId,extreme=run.extremeAt!==undefined;
+ const {score}=run.board,id=run.cardId,extreme=run.extremeAt!==undefined,ill=run.illAt!==undefined;
  const newBest=score>(w.difficultyBest||0);
  if(newBest)w.difficultyBest=score;
  let training;
  if(card){
-  const extra=Math.max(0,score-(run.extremeAt??score));
+  const milestone=ill?illDifficultyLevel:extreme?extremeDifficultyLevel:0;
+  const extra=Math.max(0,score-(run.illAt??run.extremeAt??score));
   training=advanceTraining(w,{id,kind:'spike',cap:trainingCapacity(card.row),difficulty:card.row[6]},{
    units:Math.floor(score*drillUpgradeUnits/difficultyPointsPerUpgrade),xp:score*drillCardXpPerClear,
-   minimumLevel:extreme?run.level:1,minimumMastery:extreme?run.mastery+Math.floor(extra/difficultyPointsPerUpgrade):0
+   minimumLevel:milestone||1,minimumMastery:milestone+Math.floor(extra/difficultyPointsPerUpgrade)
   });
  }
- return {id,kind:'spike',score,extreme,newBest,unowned:!card,...training,
+ return {id,kind:'spike',score,extreme,ill,newBest,unowned:!card,...training,
   playerXpEarned:Math.min(48,Math.floor(score/12))+(newBest?8:0)};
 }
 export const checkpointDrill = (token,proof) => gameCommand('drill.checkpoint',{token,proof},null);

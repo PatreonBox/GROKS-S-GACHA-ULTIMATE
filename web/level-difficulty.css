@@ -83,7 +83,7 @@ body dialog.difficulty-game{
 .difficulty-outcome button,.difficulty-recovery button{justify-self:start}
 .difficulty-index{display:block;margin:13px 0 0;padding:0;border:0;background:none}
 .difficulty-index h3{margin:0 0 6px;font-size:.88rem}
-.difficulty-index ol{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.difficulty-index ol{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
 .difficulty-index li{
  display:grid;place-content:center;place-items:center;gap:4px;min-height:57px;padding:4px 2px;
  border:1px solid #345468;border-radius:6px;background:#111e30;text-align:center;font-size:.6rem;

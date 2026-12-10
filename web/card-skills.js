@@ -7,6 +7,7 @@ import {arenaAttackScenes,authoredBasicSchools} from './arena-move-catalog.js';
 import {hasPersonalSignatures,personalSignature,personalSignatureChoices,personalSignatureGroup} from './extreme-signatures.js';
 import {drillSprites} from './drill-sprites.js';
 import {difficultyMergeCourse,extremeFace,difficultyFaces} from './level-difficulty-physics.js';
+import {sawRunCourse} from './saw-run-physics.js';
 
 export const schools={
  shatter:{name:'Breaker',basic:'Saw Cut',signature:'Blade Mill',color:'#ff995d',text:'Shreds shields for 30% extra damage.'},
@@ -220,8 +221,9 @@ export function trainingCapacity(card){
 }
 export const drillTypes={
  spike:{name:'Level Difficulty',reward:'spike',unit:'spikes',color:'#ffb176',icon:difficultyFaces[extremeFace].icon,course:difficultyMergeCourse,
-  goal:'Drop matching difficulty faces and merge up to Extreme Demon to level your card.'},
- saw:{name:'Saw Weave',reward:'saw',unit:'saws',color:'#77dffd',icon:drillSprites.saw,goal:'Steer through the gates as speed climbs and the openings tighten.'},
+  goal:'Merge matching faces. Extreme Demon and ILL guarantee card upgrade milestones.'},
+ saw:{name:'Saw Run',reward:'saw',unit:'saws',color:'#77dffd',icon:drillSprites.saw,course:sawRunCourse,
+  goal:'Steer through the winding track, dodge moving laser blocks, and keep your saw on the road as it speeds up.'},
  endurance:{name:'Portal of Confusion',reward:'endurance',unit:'seconds',color:'#c2a4ff',icon:drillSprites.portals[2],goal:'Switch lanes and thread the open portals as the track speeds up.'}
 };
 export function trainingOf(record,capacity=legacyDrillCap){

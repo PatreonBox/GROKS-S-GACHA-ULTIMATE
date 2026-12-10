@@ -44,13 +44,14 @@ const panels=[
 ];
 const materials=['#f4f8ff','#425365','#10151c'];
 
-export function drawDrillBlock(mesh,x,y,z,width,depth,height,showLeft=true,showRight=true){
- const points=vertices.map(([u,v,w])=>[x+u*width/2,y+v*depth/2,z+w*height/2]);
+export function drawDrillBlock(mesh,x,y,z,width,depth,height,showLeft=true,showRight=true,{colors=materials,skew=0,light}={}){
+ const points=vertices.map(([u,v,w])=>[x+u*width/2+v*skew,y+v*depth/2,z+w*height/2]);
+ const lighting=light===undefined?undefined:{light};
  for(let side=0;side<panels.length;side++){
   // Joining cubes share these surfaces. The far side always faces away from the camera.
   if(side===2||(side===0&&!showLeft)||(side===1&&!showRight))continue;
   for(const [material,a,b,c,d] of panels[side]){
-   mesh.surface([points[a],points[b],points[c],points[d]],materials[material]);
+   mesh.surface([points[a],points[b],points[c],points[d]],colors[material],lighting);
   }
  }
 }

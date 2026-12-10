@@ -6,8 +6,8 @@ import {orbSprites} from './combat-arts.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeSprites} from './arcade-sprites.js';
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-label="How to play" title="How to play" aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>'+gdText('How to Play')+'</span></button>';
-export const drillGuideId=kind=>'drill-'+kind+(kind==='spike'?'-2':'-1');
-export const remixGuideId=remix=>'remix-'+remix.id;
+export const drillGuideId=kind=>'drill-'+kind+(kind==='spike'||kind==='saw'?'-2':'-1');
+export const remixGuideId=remix=>'remix-'+remix.id+(remix.mark==='BLINK'?'-2':'');
 
 const drillGuides={
  spike:{keys:['←','→','Space'],touch:'Drag to aim, then lift your finger. You can also tap the playfield.',pauseLabel:'Save & Exit',tips:[
@@ -16,8 +16,8 @@ const drillGuides={
   ['Continue later','Every settled drop is saved to your account. Choose Save & Exit to return to the same board later.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
-  ['Steer early','Aim between the spiked blocks and move toward the center of the opening before the wall reaches you. You can also steer with your mouse.'],
-  ['Stay on the track','Leave room for the teeth. The side is safe wherever there is no wall, but steering off the platform drops the saw.']
+  ['Look through the turns','Follow the lit rails through the bends. Line up early for the gaps in the block structures.'],
+  ['Watch the laser blocks','The red blocks slide across the road. Leave space for them to move as you pass. Steering beyond either rail drops the saw.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],
@@ -27,7 +27,7 @@ const drillGuides={
 
 const modes={
  cube:{touch:'Tap the playfield or Tap to jump.',basics:['Jump over spikes','Press to jump. Let go between jumps to control your timing.']},
- ball:{touch:'Tap the playfield or Flip gravity.',basics:['Roll on either surface','Tap when the ball touches the floor or ceiling to flip gravity. Wait until it lands before flipping again.']},
+ ball:{touch:'Tap the playfield or Flip gravity.',basics:['Roll on either surface','Tap when the ball touches the floor or ceiling to flip gravity.']},
  wave:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the wave','Hold to climb diagonally. Release to dive. Use short pulses to stay between the sloped walls.']},
  ship:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the ship','Hold for thrust and release to descend. Start changing height early to allow for momentum.']}
 };
@@ -38,7 +38,7 @@ const remixTips={
  RINGS:['Thread all nine rings','Use the numbered rings to line up the middle of each opening. Look ahead to the next slope.'],
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
  HIVE:['Steer around the bees','Aim for the open side of each bee. The bigger bees take up more room.'],
- BLINK:['Watch the ground','Look for the far edge of each pit while the eye flashes. Some landings have a spike just beyond the edge.'],
+ BLINK:['Flip back with blue orbs','Flip at the arrows. Tap the blue orb in midair to return to the surface you rolled off.',arcadeSprites.blueOrb],
  SNOOZE:['Read the next surface','Flip before spikes block the surface you’re rolling on. Give the ball time to reach the opposite side.'],
  '8 BIT':['Clear each cluster in one jump','Aim to be at the top of your jump over the middle of a spike cluster. Check both edges before jumping a pit.'],
  MINI:['Adjust after the pink portal','The mini wave is smaller and changes height faster. Shorten your taps after crossing the portal.',drillSprites.mini],
@@ -50,12 +50,12 @@ const remixTips={
 
 export function drillGuide(kind,drill){
  return {...drillGuides[kind],id:drillGuideId(kind),name:drill.name,icon:drill.icon,color:drill.color,
-  outcome:kind==='spike'?'Merging Extreme Demon secures card level and spike mastery up to 80, limited by the card’s caps. Keep playing to raise your score.':
+  outcome:kind==='spike'?'Extreme Demon secures up to level 65 and 65 spike mastery. Merge two for ILL and a level 100 milestone. Each card’s caps apply.':
    'Each clear earns 6 card XP. Perfects raise your accuracy and speed up XP and drill upgrades.'};
 }
 export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const mode=modes[remix.mode];
- const tip=endless?['Watch the next section','Endless keeps generating new obstacles. Pause if you need a break or choose Save and leave to bank your progress.']:remixTips[remix.mark];
+ const tip=endless&&remix.mark!=='BLINK'?['Watch the next section','Endless keeps generating new obstacles. Pause if you need a break or choose Save and leave to bank your progress.']:remixTips[remix.mark];
  return {id:remixGuideId(remix),name:remix.name,color:remix.color,icon:arcadeSprites[remix.mode]||cubeIcon,
   keys:['Space','↑','W'],touch:mode.touch,tips:[mode.basics,tip],
   outcome:endless?'Survive for XP and Demon Keys. All courses share a 10-key limit per six-hour window.':

@@ -4,7 +4,7 @@ import {ico} from './icons.js';
 import {helpButton,installMinigameGuide,drillGuide} from './minigame-guide.js';
 import {drillTypes} from './card-skills.js';
 import {createDifficultyArt} from './level-difficulty-art.js';
-import {difficultyFaces,difficultyMergeVersion,difficultyWidth,extremeFace,simulateDifficultyDrop} from './level-difficulty-physics.js';
+import {difficultyFaces,difficultyMergeVersion,difficultyWidth,extremeFace,illFace,simulateDifficultyDrop} from './level-difficulty-physics.js';
 
 const center=difficultyWidth/2;
 const format=value=>exactAmount(value||0);
@@ -49,7 +49,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  const guide=installMinigameGuide(dialog,drillGuide('spike',drillTypes.spike),()=>{});
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let run,receipt,wallet,pending,failed,closing=false,aim=center,pointer=null,frame=0,animation,shown,busy=false,bursts=[];
- let seen=-1,queued='',status='',milestonePlayed=false;
+ let seen=-1,queued='',status='',milestonePlayed=0;
 
  function redraw(now=performance.now()){
   art.draw({pieces:shown??run?.board.pieces??[],aim:run&&!busy&&!run.board.overflow&&!receipt?aim:null,
@@ -92,7 +92,8 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   undo.disabled=!run?.canUndo||busy||Boolean(receipt||failed);
   get('[data-undo-left]').textContent=run?.undone?'0':'1';
   setGdText(drop,'Drop'+(run&&!receipt?' '+difficultyFaces[run.tier].name:''));
-  milestone.textContent=receipt?'':run?.extreme?'Extreme Demon reached! Level '+run.level+' and '+run.mastery+' spike mastery secured.':
+  milestone.textContent=receipt?'':run?.ill?'ILL reached! Level '+run.level+' and '+run.mastery+' spike mastery secured.':
+   run?.extreme?'Level '+run.level+' and '+run.mastery+' spike mastery secured. Merge two Extreme Demons for ILL.':
    run?'Merge up to Extreme Demon for card level '+run.level+' and '+run.mastery+' spike mastery.':'';
   milestone.toggleAttribute('data-secured',Boolean(run?.extreme&&!receipt));
   notice.textContent=failed?.error??status;
@@ -132,8 +133,8 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
     while(nextMerge<merges.length&&merges[nextMerge].tick<=tick){
      const event=merges[nextMerge++];
      bursts.push({event,at:now});
-     if(event.tier===extremeFace&&!milestonePlayed){
-      milestonePlayed=true;playCue('gdUnlocked',{level:.58});
+     if(event.tier>=extremeFace&&event.tier>milestonePlayed){
+      milestonePlayed=event.tier;playCue(event.tier===illFace?'combatVictory':'gdUnlocked',{level:.58});
      }else playCue(event.tier>=7?'drillPerfect':'drillClear',{level:.38,rate:.91+event.tier*.052});
     }
     bursts=bursts.filter(effect=>now-effect.at<620);
@@ -165,13 +166,15 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   }else{
    const data=remote.value;
    wallet=data.wallet;
-   const firstExtreme=!run?.extreme&&data.result.extreme;
+   const milestoneFace=data.result.ill?illFace:data.result.extreme?extremeFace:0;
    const firstOverflow=!run?.board.overflow&&data.result.board?.overflow;
    if(action==='finish'){receipt=data.result;playCue('gdComplete',{level:.49});}
    else{
     run=data.result;receipt=null;
-    if(action==='begin')milestonePlayed=run.extreme;
-    if(firstExtreme&&!milestonePlayed){milestonePlayed=true;playCue('gdUnlocked',{level:.56});}
+    if(action==='begin')milestonePlayed=milestoneFace;
+    if(milestoneFace>milestonePlayed){
+     milestonePlayed=milestoneFace;playCue(milestoneFace===illFace?'combatVictory':'gdUnlocked',{level:.56});
+    }
     if(firstOverflow&&action==='drop')playCue('gdDeath',{level:.32});
     if(action==='undo')playCue('portal',{level:.46,rate:.88});
    }
