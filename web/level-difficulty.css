@@ -1,0 +1,119 @@
+body dialog.difficulty-game{
+ width:min(840px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 20px);
+ box-sizing:border-box;padding:clamp(12px,2.3vw,24px);margin:auto;overflow:auto;
+ color:#f0f9ff;border:3px solid #5eabbf;border-radius:13px;
+ background:radial-gradient(ellipse at 25% 0%,#234760,transparent 60%),#142738;
+ box-shadow:0 0 0 3px #080f1b,0 10px 0 #090f1d,0 20px 65px #010408a0;
+}
+.difficulty-game::backdrop{background:#080d18dc}
+.difficulty-game [hidden]{display:none!important}
+.difficulty-head,.difficulty-actions,.difficulty-queue,.difficulty-controls,.difficulty-recovery{
+ display:flex;align-items:center;gap:8px;
+}
+.difficulty-head{justify-content:space-between;margin:0 0 14px;gap:10px}
+.difficulty-head h2{margin:0;color:#eefbff;font-size:clamp(1.15rem,3.6vw,2.1rem);line-height:1.16}
+.difficulty-head p{margin:3px 0 0;color:#a9dce6;font-size:.92rem}
+.difficulty-actions button,.difficulty-controls button,.difficulty-outcome button,.difficulty-recovery button{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:43px;padding:6px 10px;
+ font-size:clamp(.68rem,1.7vw,.95rem);line-height:1.22;
+}
+.difficulty-game button img,.difficulty-game button svg{width:19px;height:19px;flex:none;object-fit:contain}
+.difficulty-layout{display:grid;grid-template-columns:minmax(0,1.47fr) minmax(0,1fr);gap:14px;align-items:start}
+.difficulty-tank{
+ padding:10px 13px 12px;position:relative;min-width:0;border-radius:10px;
+ background:#122033;box-shadow:0 4px 0 #090f19;
+}
+.difficulty-tank::after{
+ content:"";position:absolute;inset:0;pointer-events:none;border:11px solid transparent;
+ border-image:url('/interface-art/frames/list-cabinet.webp') 44 38 42 / 12px 14px stretch;
+}
+.difficulty-field{
+ position:relative;aspect-ratio:420 / 516;width:100%;touch-action:none;outline:none;overflow:hidden;
+ background:#132743 url('/assets/ui/mine-grid.webp') center / 100% 100% no-repeat;
+ background-blend-mode:multiply;
+ isolation:isolate;
+}
+.difficulty-field::after{
+ content:"";position:absolute;inset:auto 0 0;height:6px;z-index:1;pointer-events:none;
+ background:#2de5e0;box-shadow:0 -2px 0 #9bf2f6,inset 0 -2px 0 #2079ac;
+}
+.difficulty-field:focus-visible{outline:2px solid #b4ffed;outline-offset:-2px}
+[data-playing] .difficulty-field{cursor:crosshair}
+.difficulty-danger{
+ position:absolute;top:18.992%;height:2px;inset-inline:0;opacity:.78;z-index:1;pointer-events:none;
+ background:repeating-linear-gradient(90deg,#ffba5b 0 9px,transparent 9px 17px);
+ filter:drop-shadow(0 1px 1px #351414);
+}
+.difficulty-field[data-full] .difficulty-danger{
+ background:repeating-linear-gradient(90deg,#ff6574 0 9px,transparent 9px 17px);opacity:1;
+}
+.difficulty-field canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.difficulty-field .difficulty-model{opacity:0}
+.difficulty-field[data-modeled] .difficulty-model{opacity:1}
+.difficulty-field .difficulty-ink{z-index:2}
+.difficulty-console{display:grid;gap:10px;min-width:0}
+.difficulty-scores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.difficulty-scores>div,.difficulty-queue,.difficulty-outcome{
+ padding:8px 10px;border:1px solid #4c788d;border-radius:8px;background:#101f32;
+}
+.difficulty-scores>div>span,.difficulty-queue>span{font-size:.79rem;color:#b5e2f2;line-height:1.2}
+.difficulty-scores strong{display:block;margin-top:3px;font-size:clamp(1.2rem,3.1vw,1.8rem);line-height:1.15}
+.difficulty-scores>div:first-child{border-inline-start:3px solid #f5bb63}
+.difficulty-scores>div:nth-child(2){border-inline-start:3px solid #69e9d3}
+.difficulty-queue{justify-content:space-between;min-height:51px}
+.difficulty-queue div{display:flex;gap:7px;min-height:33px;align-items:center}
+.difficulty-queue img{width:33px;height:33px;padding:3px;object-fit:contain;border:1px solid #396775;border-radius:7px;background:#1b3449}
+.difficulty-controls{align-items:stretch;flex-wrap:wrap}
+.difficulty-controls button{flex:1 1 auto}
+.difficulty-controls [data-difficulty-undo]:enabled{--gd-plate:var(--gd-teal)}
+.difficulty-controls [data-undo-left]{
+ display:grid;place-items:center;min-width:18px;height:18px;border:1px solid #c7fff2;border-radius:50%;
+ color:#f1ffff;background:#17394b;font:700 .73rem/1 system-ui,sans-serif;
+}
+.difficulty-milestone,.difficulty-status,.difficulty-outcome p{margin:0;font-size:.9rem;line-height:1.35;color:#cce5ef}
+.difficulty-milestone:empty,.difficulty-status:empty{display:none}
+.difficulty-milestone[data-secured]{color:#ffe5a0}
+.difficulty-status:not(:empty){font-weight:650}
+.difficulty-outcome{display:grid;gap:9px}
+.difficulty-outcome h3{margin:0;font-size:1.14rem}
+.difficulty-outcome dl{margin:0;display:grid;gap:6px}
+.difficulty-outcome dl>div{display:flex;justify-content:space-between;gap:5px;align-items:center}
+.difficulty-outcome dt{color:#badce9;font-size:.8rem}
+.difficulty-outcome dd{margin:0;text-align:right;font-size:.86rem}
+.difficulty-outcome button,.difficulty-recovery button{justify-self:start}
+.difficulty-index{display:block;margin:13px 0 0;padding:0;border:0;background:none}
+.difficulty-index h3{margin:0 0 6px;font-size:.88rem}
+.difficulty-index ol{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.difficulty-index li{
+ display:grid;place-content:center;place-items:center;gap:4px;min-height:57px;padding:4px 2px;
+ border:1px solid #345468;border-radius:6px;background:#111e30;text-align:center;font-size:.6rem;
+}
+.difficulty-index li[data-known]{border-color:var(--face)}
+.difficulty-index li img{width:25px;height:25px;object-fit:contain}
+.difficulty-index li[data-locked] img{width:17px;height:17px;opacity:.72}
+.difficulty-index li[data-locked] span{display:none}
+@media(max-width:640px){
+ body dialog.difficulty-game{width:calc(100% - 12px);max-height:calc(100dvh - 14px);padding:9px}
+ .difficulty-head{margin-bottom:8px}
+ .difficulty-head h2{font-size:clamp(.87rem,4.2vw,1.12rem)}
+ .difficulty-head p{font-size:.76rem}
+ .difficulty-actions{gap:4px}
+ .difficulty-actions .minigame-help span{display:none}
+ .difficulty-actions button{min-height:38px;padding:4px 6px}
+ .difficulty-layout{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .difficulty-console{display:contents}
+ .difficulty-scores{grid-area:1/1}
+ .difficulty-scores>div,.difficulty-queue{padding:4px 6px}
+ .difficulty-queue{grid-area:1/2;gap:5px;min-height:0}
+ .difficulty-queue div{gap:3px}
+ .difficulty-queue img{width:29px;height:29px}
+ .difficulty-tank{grid-row:2;grid-column:1/-1;justify-self:center;width:min(100%,calc(max(230px,100dvh - 300px) * .814 + 18px));padding:7px 9px 9px}
+ .difficulty-tank::after{border-image-width:9px 10px}
+ .difficulty-controls,.difficulty-milestone,.difficulty-status,.difficulty-recovery,.difficulty-outcome{grid-column:1/-1}
+ .difficulty-milestone,.difficulty-status,.difficulty-outcome p{font-size:.78rem}
+ .difficulty-index{margin-top:8px}
+ .difficulty-index ol{gap:3px}
+ .difficulty-index li{min-height:33px;padding:3px 1px}
+ .difficulty-index li span{display:none}
+ .difficulty-index li img{width:min(20px,100%);height:20px}
+}

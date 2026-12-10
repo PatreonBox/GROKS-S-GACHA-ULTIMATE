@@ -53,6 +53,7 @@ export function commandReward(action,args,result,wallet,before) {
    keys ||= result?.demonKeys>0;
    break;
   case 'drill.finish': training=result?.gained>0;xp=result?.playerXpEarned>0;break;
+  case 'difficulty.finish': training=result?.gained>0||result?.growth?.xp>0;xp=result?.playerXpEarned>0;break;
   case 'remix.finish':
   case 'remix.checkpoint':
    xp=result?.playerXpEarned>0;

@@ -10,6 +10,7 @@ import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cardGrowth,drillCardXpPerClear} from './card-growth.js';
+import {gameCommand} from './game-client.js';
 import {createFeedPicker} from './card-feed-picker.js';
 import {openTrainingPicker} from './training-picker.js';
 import {stat} from './card-economy.js';
@@ -36,6 +37,8 @@ import {playCardTurn} from './card-combat.js';
 
 import {drillTypes,drillUpgradeUnits,drillUnitsPerClear,trainingOf,trainingCapacity,trainingLabel} from './card-skills.js';
 import {openDrill} from './training-games.js';
+import {openLevelDifficulty} from './level-difficulty.js';
+import {difficultyPointsPerUpgrade} from './level-difficulty-physics.js';
 import {createArcadeRankings} from './arcade-rankings.js';
 import {equippedCube} from './cube-catalog.js';
 import {markGuide,newAreas,newBadge} from './guide-progress.js';
@@ -211,25 +214,31 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
  }
  function training(){
-  if(!owned.length)return arcadeRankings.training()+'<section class="bt-panel training-empty gd-list-board"><img class="battle-mode-emblem" src="/assets/ui/training-zone.webp" alt=""><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a></section>';
+  const saved=wallet.difficultyResume;
+  const resume='<button type="button" class="outline drill-start" data-drill="spike">'+ico('gamePlay')+gdText('Resume Level Difficulty')+'</button>';
+  if(!owned.length)return arcadeRankings.training()+'<section class="bt-panel training-empty gd-list-board"><img class="battle-mode-emblem" src="/assets/ui/training-zone.webp" alt=""><h2>'+gdText('Choose your first trainee')+'</h2><p>Open a pack to get a level card you can upgrade.</p><a class="bt-primary" href="#gacha">'+gdText('Open packs')+'</a>'+(saved?resume:'')+'</section>';
   const c=byId(trainee)||owned[0];trainee=c.id;const s=ownedStats(c),t=s.training,cap=s.drillCap;
   const key=preferredCopy(c),finish=finishOf(key),condition=copyCondition(c,key);
   const controls='<button type="button" class="bt-primary training-pick-launch" data-training-pick aria-haspopup="dialog">'+ico('search')+gdText('Choose card')+'</button>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
+   const merge=id==='spike',resumeMerge=merge&&saved;
    const maxed=t[id]>=cap,mastered=maxed&&cardGrowth(t,c.row[6]).maxed,injured=!healthy(c.id);
    const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)},undefined,finish,condition);
    const unit=id==='endurance'?'0.1s durability':'1 '+drill.reward;
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
-   const best=wallet.drillBest?.[c.id]?.[id]||0;
+   const best=(merge?wallet.difficultyBest:wallet.drillBest?.[c.id]?.[id])||0;
    const gain='+'+unit+(points?' · +'+stat(points)+(id==='endurance'?' HP':' ATK'):'');
    const tally=t[id]+' / '+cap+' upgrades';
    const remaining=Math.ceil((drillUpgradeUnits-(t.drillCredit?.[id]||0))/drillUnitsPerClear);
+   const workLeft=merge?difficultyPointsPerUpgrade-Math.floor((t.drillCredit?.spike||0)*difficultyPointsPerUpgrade/drillUpgradeUnits):remaining;
+   const detail=resumeMerge?'<small>Saved with '+fmt(saved.score)+' points · '+enc(saved.name)+'</small>':
+    maxed?'':'<small>'+workLeft+' '+(merge?'points':workLeft===1?'clear':'clears')+' to next upgrade</small>';
    return '<article class="drill-choice" data-discipline="'+id+'" style="--drill:'+drill.color+'"><div class="drill-heading">'+
     '<span class="drill-seal"><img class="drill-symbol" src="'+drill.icon+'" alt=""></span><h3>'+gdText(drill.name)+'</h3></div>'+
     '<div class="drill-mastery"><small>'+gdText(tally)+(best?' · Best '+fmt(best):'')+'</small><progress value="'+t[id]+'" max="'+cap+'" aria-label="'+tally+'"></progress></div>'+
     '<p>'+drill.goal+'</p><b>'+gdText(maxed?'Drill mastered':gain,'gold')+'</b>'+
-    (maxed?'':'<small>'+remaining+' '+(remaining===1?'clear':'clears')+' to next upgrade</small>')+
-    '<button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+ico('gamePlay')+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Play '+drill.name)+newBadge(drillGuideId(id))+'</button></article>';
+    detail+(resumeMerge?resume:
+     '<button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+ico('gamePlay')+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Play '+drill.name)+newBadge(drillGuideId(id))+'</button>')+'</article>';
   }).join('');
   return '<section class="training-panel gd-list-board"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
    '<div class="trainee-copy"><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+gdText(c.row[6]+(s.stage&&s.stage!==c.row[6]?' · '+s.stage:''))+
@@ -239,18 +248,37 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    }).join('')+'</div><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+gdText(cap+' levels per drill')+'</b></div><small>'+gdText(trainingLabel(t))+'</small></div>'+controls+
    '</div><div data-card-growth></div></section>'+arcadeRankings.training()+'<div class="drill-library">'+drills+
-   '</div><p class="training-note">Each clear earns '+drillCardXpPerClear+' card XP. Higher accuracy earns bonus XP and fills drill mastery faster.</p>';
+   '</div><p class="training-note">Saw Weave and Portal of Confusion earn '+drillCardXpPerClear+' card XP per clear plus an accuracy bonus.</p>';
+ }
+ function withTrainingStats(result,card,kind){
+  if(!result.progress||!card)return result;
+  const key=preferredCopy(card),finish=finishOf(key),condition=copyCondition(card,key);
+  const before={...result.progress,xp:(result.progress.xp||0)-result.growth.xp,[kind]:result.progress[kind]-result.gained};
+  const old=statsFor(card.row,before,undefined,finish,condition),next=statsFor(card.row,result.progress,undefined,finish,condition);
+  return {...result,hpGain:next.maxHp-old.maxHp,attackGain:next.attack-old.attack};
  }
  function drillsGame(kind){
-  const card=byId(trainee);if(!card||trainingGame?.open)return;
+  if(trainingGame?.open)return;
+  const card=byId(trainee);
+  if(kind==='spike'){
+   const cardId=wallet.difficultyResume?.id??card?.id;
+   if(!cardId)return;
+   trainingGame=openLevelDifficulty({cardId,sound,async command(action,args,requestId){
+    const data=await gameCommand('difficulty.'+action,args,action==='finish'?'changed':null,{requestId});
+    if(action==='finish'){
+     arcadeRankings.refresh();
+     data.result=withTrainingStats(data.result,byId(data.result.id),kind);
+    }
+    return data;
+   },onClose(next){trainingGame=null;if(next)applyWallet(next);if(visible)render();}});
+   return;
+  }
+  if(!card)return;
   trainingGame=openDrill({kind,name:card.row[1],best:wallet.drillBest?.[card.id]?.[kind],sound,avatar:equippedCube(wallet),
    onStart:()=>startDrill(card.id,kind),onCheckpoint:checkpointDrill,
    onFinish:async(token,proof)=>{
     const result=await finishDrill(token,proof);arcadeRankings.refresh();applyWallet(result.wallet);
-    const key=preferredCopy(card),finish=finishOf(key),condition=copyCondition(card,key);
-    const before={...result.progress,xp:(result.progress.xp||0)-result.growth.xp,[kind]:result.progress[kind]-result.gained};
-    const old=statsFor(card.row,before,undefined,finish,condition),next=statsFor(card.row,result.progress,undefined,finish,condition);
-    return {...result,hpGain:next.maxHp-old.maxHp,attackGain:next.attack-old.attack};
+    return withTrainingStats(result,card,kind);
    },onClose:()=>{trainingGame=null;if(visible)render()}});
  }
  function slot(c,i){

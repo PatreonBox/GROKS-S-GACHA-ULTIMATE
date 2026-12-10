@@ -30,6 +30,7 @@ import {achievementActionEvents,achievementStatistics,needsAchievementSeed,refre
 import {playerModeration} from './player-moderation.mjs';
 import {clearPlayerProgress,resetWallet,resetKingdomOption} from './save-reset.mjs';
 import {arcadeRankings,writeArcadeScore} from './arcade-rankings.mjs';
+import {difficultyMergeCourse} from '../web/level-difficulty-physics.js';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
@@ -138,10 +139,11 @@ async function savePackPresence(db,owner,{tab,visible}){
 }
 
 function visibleWallet(wallet){
- const {tapLimit,minePlayerXp,drills,remixRun,armyRun,armyReceipt,...review}=wallet;
+ const {tapLimit,minePlayerXp,drills,remixRun,armyRun,armyReceipt,difficultyRun,...review}=wallet;
  const feedReservations=activeFeedCopies(wallet);
  const now=Date.now();
- return {...review,...(feedReservations.length?{feedReservations}:{}),activeArmyRunId:armyRun?.id??null,kingdomClock:now,...(wallet.kingdom?.towerConstruction?{towerClock:now}:{}),...kingdomVisitors(wallet,now)};
+ const difficultyResume=difficultyRun?.seq>0?{id:difficultyRun.cardId,name:difficultyRun.name,score:difficultyRun.board.score}:null;
+ return {...review,...(feedReservations.length?{feedReservations}:{}),difficultyResume,activeArmyRunId:armyRun?.id??null,kingdomClock:now,...(wallet.kingdom?.towerConstruction?{towerClock:now}:{}),...kingdomVisitors(wallet,now)};
 }
 async function inventory(db,id){
  const {results}=await db.prepare('SELECT card FROM game_cards WHERE player_id=?').bind(id).all();
@@ -339,7 +341,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(['army.begin','arena.begin'].includes(action)&&await hasArenaMatch(db,record.player_id))
    reject('Retreat or finish your active PvP match first.',409);
   const priorOpening=wallet.lastPull?.id,priorRemix=wallet.remixRun;
-  const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish'].includes(action);
+  const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish','difficulty.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
   const singlePrint=['card.touch','card.break','card.bend','card.selectCopy'].includes(action)&&
    powerIsCurrent(record)&&record.collection_power<Number.MAX_SAFE_INTEGER&&record.collection_rep!=null&&
@@ -415,6 +417,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const reward=admin?undefined:commandReward(action,args,result,wallet,priorRewards);
   let arcadeScore;
   if(action==='drill.finish')arcadeScore={mode:'training',course:result.kind,score:result.score};
+  if(action==='difficulty.finish')arcadeScore={mode:'training',course:difficultyMergeCourse,score:result.score};
   if(['remix.finish','remix.checkpoint'].includes(action)&&priorRemix?.mode==='endless')
    arcadeScore={mode:'endless',course:String(priorRemix.id),score:result.survivedSeconds};
   if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore})){

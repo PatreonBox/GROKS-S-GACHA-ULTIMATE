@@ -333,6 +333,23 @@ img.game-card-stat-icon.sword {
 .stock-facet{
  transform:translate(-50%,-50%) rotateZ(calc(var(--rim-turn) * var(--rim-sign,1))) rotateX(var(--facet-pitch,90deg));
 }
+@media (pointer:coarse){
+ #packReveal .pack-card-stock,#packReveal .pack-card[data-flipped]>.pack-card-stock,
+ .chest-card>.chest-card-shell,.chest-card[data-flipped]>.chest-card-shell,.rare-reveal .rare-deck{
+  transform:none;transform-style:flat;
+ }
+ :is(.pack-card-stock,.chest-card-shell,.rare-deck).card-stock::before,
+ :is(.pack-card-stock,.chest-card-shell,.rare-deck).card-stock::after,
+ :is(.pack-card-stock,.chest-card-shell,.rare-deck)>.card-stock-edge{display:none}
+ #packReveal :is(.pack-card-front,.pack-card-back),
+ .chest-card :is(.chest-card-front,.chest-card-back),.rare-deck :is(.rare-front,.rare-back){
+  transform:none;-webkit-backface-visibility:visible;backface-visibility:visible;
+ }
+ #packReveal .pack-card:not([data-flipped]) .pack-card-front,
+ #packReveal .pack-card[data-flipped] .pack-card-back,
+ .chest-card:not([data-flipped]) .chest-card-front,.chest-card[data-flipped] .chest-card-back,
+ .rare-reveal[data-revealed] .rare-back{visibility:hidden}
+}
 .stock-sw,.stock-se{--facet-pitch:-90deg}
 
 .card-gallery {

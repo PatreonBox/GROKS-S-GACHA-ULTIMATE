@@ -13,7 +13,8 @@ export function writeArcadeScore(db,playerId,{mode,course,score},now,guard,param
 export async function arcadeRankings(db,viewer,params,options){
  const mode=params.get('mode'),course=params.get('course');
  const remix=mode==='endless'?findRemix(Number(course)):null;
- if(mode==='training'?!Object.hasOwn(drillTypes,course):!remix||remix.retired||String(remix.id)!==course)
+ const trainingCourse=Object.hasOwn(drillTypes,course)||Object.values(drillTypes).some(drill=>drill.course===course);
+ if(mode==='training'?!trainingCourse:!remix||remix.retired||String(remix.id)!==course)
   reject('Choose a training game or an Endless course.');
  if(options.hidden&&!options.testRankingOwners)return {rows:[],hidden:true};
  const scope=rankScope(options);

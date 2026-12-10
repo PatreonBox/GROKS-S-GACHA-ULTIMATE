@@ -8,7 +8,7 @@ import {createMergePlanner,extremeTable,gemTenths,gemBalance,levelRewardTenths} 
 import {starterCube,cubeCatalogVersion,claimCube,ownsCube,saveCubeColors} from './cube-catalog.js';
 import {settleMine,creditMineTaps,mineTapBatch,buyMineMachine,buyMineSkill,mineMachines} from './mine-economy.js';
 import {changeCoins,coinEconomyVersion,startingCoins} from './coin-economy.js';
-import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining} from './battle-engine.js';
+import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining,grantDifficultyTraining} from './battle-engine.js';
 import {campaignKeyReward,stageFor,stageForBattle,stageUnlocked,configureCampaignBattle} from './campaign.js';
 import {trainingCapacity,drillTypes} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
@@ -17,6 +17,8 @@ import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
 import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {drillAccuracy,drillVersion} from './drill-physics.js';
+import {difficultyMergeVersion} from './level-difficulty-physics.js';
+import {difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,verifyDifficultyRun} from './level-difficulty-run.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
@@ -55,6 +57,7 @@ const gatedActions={
  'kingdom.tower.skip':'kingdom','kingdom.building.store':'kingdom','kingdom.building.place':'kingdom','kingdom.tree.clear':'kingdom',
  'trade.settings':'trading',
  'upgrade.buy':'upgrades','card.feed':'training','drill.begin':'training',
+ 'difficulty.begin':'training','difficulty.drop':'training','difficulty.undo':'training','difficulty.finish':'training',
  'card.merge':'merge','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
 };
 const randomUnit = () => randomBelow(0x100000000)/0x100000000;
@@ -452,7 +455,31 @@ const rules={
  }},
  'arena.technique':{run:()=>requireRule(false,'Card moves are fixed. Level up the card to unlock them.')},
  'arena.leave':{run:({w,args:{id}})=>{if(w.battle?.id===id&&w.battle?.status!=='active')w.battle=null;}},
+ 'difficulty.begin':{cards:true,run:({w,records,args:{id,version},now})=>{
+  requireRule(version===difficultyMergeVersion,'Refresh the page to play Level Difficulty.');
+  const saved=w.difficultyRun;
+  if(saved?.version===version&&(saved.seq>0||saved.cardId===id))return difficultyRunView(saved,w);
+  const card=records.find(entry=>entry.id===id&&entry.copies>0);
+  requireRule(levelId(id)&&card,'Choose an owned training card.');
+  requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');
+  delete w.difficultyRun;
+  return difficultyRunView(openDifficultyRun(w,card),w);
+ }},
+ 'difficulty.drop':{run:({w,args:{token,seq,x},now})=>
+  placeDifficultyFace(w,verifyDifficultyRun(w,token,seq),x,now,randomBelow)},
+ 'difficulty.undo':{run:({w,args:{token,seq}})=>
+  undoDifficultyFaces(w,verifyDifficultyRun(w,token,seq))},
+ 'difficulty.finish':{cards:true,run:({w,records,args:{token,seq}})=>{
+  const run=verifyDifficultyRun(w,token,seq);
+  requireRule(run.board.overflow,'Finish the board before banking this score.');
+  const card=records.find(entry=>entry.id===run.cardId&&entry.copies>0);
+  const result=grantDifficultyTraining(w,run,card);
+  delete w.difficultyRun;
+  awardPlayerXp(w,result.playerXpEarned);
+  return result;
+ }},
  'drill.begin':{cards:true,run:({w,records,args:{id,kind,version:clientVersion},now})=>{
+  requireRule(kind!=='spike','Refresh the page to play Level Difficulty.');
   const card=records.find(entry=>entry.id===id);
   requireRule(levelId(id)&&Object.hasOwn(drillTypes,kind)&&card?.copies>0,'Choose an owned card and a drill.');
   requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');

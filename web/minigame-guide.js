@@ -6,13 +6,14 @@ import {orbSprites} from './combat-arts.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeSprites} from './arcade-sprites.js';
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-label="How to play" title="How to play" aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>'+gdText('How to Play')+'</span></button>';
-export const drillGuideId=kind=>'drill-'+kind+'-1';
+export const drillGuideId=kind=>'drill-'+kind+(kind==='spike'?'-2':'-1');
 export const remixGuideId=remix=>'remix-'+remix.id;
 
 const drillGuides={
- spike:{keys:['Space'],touch:'Hold the playfield or Hold to charge.',tips:[
-  ['Charge to the notch','Hold until the power meter reaches the gold notch.'],
-  ['Release in range','Let go when Strike Zone lights up. Releasing too early, too late, or off the notch ends the run.']
+ spike:{keys:['←','→','Space'],touch:'Drag to aim, then lift your finger. You can also tap the playfield.',pauseLabel:'Save & Exit',tips:[
+  ['Merge matching faces','Drop a face onto one with the same difficulty. Each merge makes a bigger face and adds points.'],
+  ['Keep the stack below the line','A face resting above the line ends the run. You can undo two drops once.'],
+  ['Continue later','Every settled drop is saved to your account. Choose Save & Exit to return to the same board later.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
   ['Steer early','Aim between the spiked blocks and move toward the center of the opening before the wall reaches you. You can also steer with your mouse.'],
@@ -49,7 +50,8 @@ const remixTips={
 
 export function drillGuide(kind,drill){
  return {...drillGuides[kind],id:drillGuideId(kind),name:drill.name,icon:drill.icon,color:drill.color,
-  outcome:'Each clear earns 6 card XP. Perfects raise your accuracy and speed up XP and drill upgrades.'};
+  outcome:kind==='spike'?'Merging Extreme Demon secures card level and spike mastery up to 80, limited by the card’s caps. Keep playing to raise your score.':
+   'Each clear earns 6 card XP. Perfects raise your accuracy and speed up XP and drill upgrades.'};
 }
 export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const mode=modes[remix.mode];
@@ -68,7 +70,7 @@ export function installMinigameGuide(owner,guide,pause){
  const portals=guide.portals?'<div class="guide-portals">'+guide.portals.map(([color,rule],i)=>
   '<div><img src="'+drillSprites.portals[i]+'" alt=""><b>'+color+'</b><span>'+rule+'</span></div>').join('')+'</div>':'';
  help.innerHTML='<div class="help-header"><img class="help-game-icon" src="'+guide.icon+'" alt=""><div><p>'+gdText('How to Play')+'</p><h2>'+gdText(guide.name)+'</h2></div><button type="button" class="help-close" aria-label="Close tutorial">'+ico('x')+'</button></div>'+
-  '<div class="help-body"><dl class="guide-controls"><div><dt>Keyboard</dt><dd>'+guide.keys.map(key=>'<kbd>'+key+'</kbd>').join('')+'</dd></div><div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Touch</dt><dd>'+guide.touch+'</dd></div></dl>'+
+  '<div class="help-body"><dl class="guide-controls"><div><dt>Keyboard</dt><dd>'+guide.keys.map(key=>'<kbd>'+key+'</kbd>').join('')+'</dd></div><div><dt>'+(guide.pauseLabel??'Pause')+'</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Touch</dt><dd>'+guide.touch+'</dd></div></dl>'+
   '<div class="guide-tips">'+guide.tips.map(([title,text,image])=>'<section>'+(image?'<img src="'+image+'" alt="">':'')+'<h3>'+gdText(title)+'</h3><p>'+text+'</p></section>').join('')+'</div>'+portals+'</div>'+
   '<div class="help-footer"><p>'+guide.outcome+'</p><button type="button" class="guide-primary" autofocus>'+gdText('Got it')+'</button></div>';
  if(guide.icon===arcadeSprites.wave){

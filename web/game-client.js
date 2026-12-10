@@ -113,6 +113,7 @@ async function submit(url,body) {
  const options = {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
  if(['pack.buy','demon.pull','admin.gacha.open','daily.reward.claim'].includes(body.action))options.keepalive=true;
  if(body.action==='mine.return'||body.action==='mine.collect')options.signal=AbortSignal.timeout(10000);
+ if(body.action.startsWith('difficulty.')&&AbortSignal.timeout)options.signal=AbortSignal.timeout(12000);
  try { return await exchange(url,options); }
  catch (error) {
   if (!(error instanceof TypeError)) throw error;

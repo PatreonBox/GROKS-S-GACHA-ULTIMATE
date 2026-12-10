@@ -1,6 +1,7 @@
 import {startCardTurntable} from './card-turntable.js';
 import {coinPackPoster,coinPackAsset,coinPackIcon} from './coin-pack-tiers.js';
 import {tintedPackBackPoster} from './pack-back-color.js';
+import {touchCardSurfaces} from './card-flip-light.js';
 export {cardFace,cardBackMark} from './card-print.js';
 
 export const packArt=pack=>coinPackIcon(pack.id);
@@ -36,7 +37,7 @@ export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
  if(mode==='preview')tintedPackBackPoster(state.asset,coinPackPoster(pack.id,true))?.then(poster=>{
   if(poster&&element.isConnected)element.style.setProperty('--pack-reverse','url("'+poster+'")');
  });
- views.push(state);refresh();
+ if(!touchCardSurfaces()){views.push(state);refresh();}
  function update(next){
   Object.assign(state,next);
   if(views.at(-1)===state)refresh();

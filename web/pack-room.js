@@ -1092,7 +1092,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    const back=slot.querySelector('.pack-card-back');back.disabled=true;back.setAttribute('aria-hidden','true');
    const charge=track(chargeCardBack(slot,tier,reduced()));
    if(charge){
-    try{await charge.finished}catch{return}
+    await charge.finished.catch(()=>{});
     if(!current())return;
    }
    const face=slot.querySelector('.pack-card-front template');face.replaceWith(face.content);
@@ -1126,7 +1126,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      (batch&&(reveal.querySelector('[data-pack-page="1"]:enabled')||reveal.querySelector('.pack-used-list button:not([data-complete])')));
     nextControl?.focus({preventScroll:true});
    }
-   if(rotation)rotation.finished.then(revealFace,()=>{});else void revealFace();
+   if(rotation)rotation.finished.then(revealFace,revealFace);else void revealFace();
   }
   openingHand={flip,cancel,get waiting(){return waiting}};
   return {slots,current,track};
@@ -1165,20 +1165,22 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
     }
     const slot=slots[i],sliding=track(drawFromWrapper(slot,pouch,reduceMotion));
     slot.removeAttribute('data-unseen');
+    let mouthCleared=false;
     const clearMouth=()=>{
-     if(!current())return;
+     if(mouthCleared||!current())return;
+     mouthCleared=true;
      openingModel?.setCardsLeft(slots.length-i-1);
      const lip=parseFloat(pouch.firstElementChild.style.getPropertyValue('--lip'))/100;
      packBurst(pouch,{y:lip+.035,count:8,spread:.72});
     };
     if(sliding)later(clearMouth,sliding.effect.getTiming().duration*cardExitFraction);else clearMouth();
     if(!reduceMotion)sound.sweep(i,0);
-    const place=()=>{delete slot.dataset.extracting;extract(i+1)};
-    if(sliding){slot.dataset.extracting='';sliding.finished.then(place,()=>{});}else place();
+    const place=()=>{clearMouth();delete slot.dataset.extracting;extract(i+1)};
+    if(sliding){slot.dataset.extracting='';sliding.finished.then(place,place);}else place();
    }
    caption('Drawing cards…');
    const move=track(moveOpenWrapper(pouch,origin,reduceMotion));
-   if(move)move.finished.then(()=>extract(0),()=>{});else extract(0);
+   if(move)move.finished.then(()=>extract(0),()=>extract(0));else extract(0);
   },reduced()?0:445);
  }
  const batchPageSize=8;

@@ -1,5 +1,6 @@
 import {cardBackMark,cardStockEdges} from './card-print.js';
 import {finishLabels} from './card-finishes.js';
+import {flipTouchCard,touchCardSurfaces} from './card-flip-light.js';
 
 const squares=Array.from({length:18},(_,i)=>{
  const edge=i%2===0,x=edge?3+(i*13)%27:70+(i*11)%27;
@@ -92,6 +93,7 @@ export function drawFromWrapper(slot,pouch,reduced){
 
 export function flipPackCard(slot,reduced){
  if(reduced||!slot.animate)return null;
+ if(touchCardSurfaces())return flipTouchCard(slot.querySelector('.pack-card-back'),slot.querySelector('.pack-card-front'));
  return slot.querySelector('.pack-card-stock').animate([
   {transform:'rotateY(0deg)'},
   {offset:.48,transform:'translateZ(23px) rotateY(92deg) rotateZ(-2deg)'},

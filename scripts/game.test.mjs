@@ -43,6 +43,7 @@ import {shieldRatio,wardShield} from '../web/combat-shield.js';
 import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,sawDrillVersion,sawTrackEdge,stepDrill} from '../web/drill-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
+import {difficultyDropMs,difficultyHeight,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,extremeFace,newDifficultyBoard,simulateDifficultyDrop} from '../web/level-difficulty-physics.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
@@ -2270,12 +2271,20 @@ test('Saw Weave only hits walls that exist and falls past the visible platform',
  assert.equal(fall.score,0);
 });
 
-test('Accuracy improves mastery and verified XP in all three training courses',async()=>{
+test('Accuracy improves mastery and verified XP for obstacle drills, including saved Spike Timings runs',async()=>{
  const f=fixture(),row=(await pool('Easy'))[0],seed=146;
  for(const [kind,version] of [['spike',1],['saw',sawDrillVersion],['endurance',portalDrillVersion]]){
   const player=await f.open();
   f.store(player.id,w=>{w.playerXp=playerXpAt(4)});f.addCards(player.id,[row]);
-  const session=(await f.command(player,'drill.begin',{id:row[0],kind,version}).then(res=>res.json())).result;
+  const response=await f.command(player,'drill.begin',{id:row[0],kind,version});
+  let session;
+  if(kind==='spike'){
+   assert.equal(response.status,400);
+   session={token:crypto.randomUUID()};
+   f.store(player.id,w=>{
+    w.drills={[session.token]:{id:row[0],kind,version,rewardVersion:3,endless:true,capacity:3}};
+   });
+  }else session=(await response.json()).result;
   const run=makeDrill(kind,seededRandom(seed),version),trace=[];
   let gate,ticks=0;
   for(;ticks<2400&&run.score<3&&!run.failed;ticks++){
@@ -2297,15 +2306,112 @@ test('Accuracy improves mastery and verified XP in all three training courses',a
   assert.equal(run.score,3,kind);
   assert.ok(run.perfect>=2,kind);
   f.store(player.id,w=>Object.assign(w.drills[session.token],{seed,start:Date.now()-ticks*drillStep*1000-850}));
-  const response=await f.command(player,'drill.finish',{token:session.token,proof:{ticks,trace}});
-  assert.equal(response.status,200,kind);
-  const {result}=await response.json();
+  const saved=await f.command(player,'drill.finish',{token:session.token,proof:{ticks,trace}});
+  assert.equal(saved.status,200,kind);
+  const {result}=await saved.json();
   const accuracy=drillAccuracy(run);
   assert.equal(result.accuracy,accuracy,kind);
   assert.equal(result.perfect,run.perfect,kind);
   assert.equal(result.growth.xp,18+Math.floor(9*accuracy/100),kind);
   assert.equal(result.progress.drillCredit[kind],(15+Math.floor(6*accuracy/100))%13,kind);
  }
+});
+
+test('Level Difficulty saves exact faces and score, with one rewind of the last two placements',async t=>{
+ const f=fixture(),player=await f.open(),other=await f.open(),row=(await pool('Easy'))[0];
+ const start=Date.now();
+ t.mock.timers.enable({apis:['Date'],now:start});
+ f.addCards(player.id,[row]);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
+ const begin={id:row[0],version:difficultyMergeVersion};
+ const send=(action,args,key)=>f.command(player,'difficulty.'+action,args,key);
+ assert.equal((await f.command(other,'difficulty.begin',begin)).status,400);
+ const fresh=(await (await send('begin',begin)).json()).result;
+ assert.deepEqual([fresh.tier,fresh.next,fresh.seen],[0,[0,1],1]);
+ assert.ok(!Object.hasOwn(fresh,'bag'));
+ const first={token:fresh.token,seq:0,x:210};
+ assert.equal((await send('drop',{...first,x:-1})).status,400);
+ assert.equal((await send('undo',first)).status,400);
+ const key=crypto.randomUUID();
+ const placements=await Promise.all([send('drop',first,key),send('drop',first,key)]);
+ for(const placement of placements){
+  assert.equal(placement.status,200);
+  assert.equal((await placement.json()).result.seq,1);
+ }
+ assert.equal((await send('drop',first)).status,400);
+ assert.equal((await send('drop',{...first,seq:1})).status,400);
+ t.mock.timers.setTime(start+difficultyDropMs);
+ const placed=await send('drop',{...first,seq:1,score:1_000_000_000});
+ assert.equal(placed.status,200);
+ const {wallet,result:merged}=await placed.json();
+ assert.equal(merged.board.score,1);
+ assert.deepEqual(merged.board.pieces.map(p=>p.tier),[1]);
+ assert.equal(wallet.difficultyResume.score,1);
+ assert.ok(!Object.hasOwn(wallet,'difficultyRun'));
+ assert.equal((await send('finish',{...first,seq:2})).status,400);
+ const resumed=(await (await send('begin',begin)).json()).result;
+ assert.deepEqual(resumed,merged);
+ const undone=(await (await send('undo',{...first,seq:2})).json()).result;
+ assert.deepEqual([undone.board.score,undone.board.pieces.length,undone.tier,undone.next,undone.undone],[0,0,0,[0,1],true]);
+ assert.equal((await send('undo',{...first,seq:3})).status,400);
+ const rerun=(await (await send('begin',begin)).json()).result;
+ assert.deepEqual(rerun,undone);
+});
+
+test('Level Difficulty grants the Extreme Demon milestone once and ranks only banked server scores',async t=>{
+ const f=fixture(),player=await f.open(),row=(await pool('Extreme Demon')).find(card=>card[10]===1);
+ const start=Date.now();
+ t.mock.timers.enable({apis:['Date'],now:start});
+ f.addCards(player.id,[row]);
+ f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
+ const send=(action,args,key)=>f.command(player,'difficulty.'+action,args,key);
+ const {result:fresh}=await (await send('begin',{id:row[0],version:difficultyMergeVersion})).json();
+ const tier=extremeFace-1;
+ f.store(player.id,w=>{
+  const run=w.difficultyRun;
+  run.queue[0]=tier;
+  Object.assign(run.board,{serial:1,highest:tier,score:650,pieces:[{id:1,tier,x:210,y:difficultyHeight-difficultyFaces[tier].radius,angle:0}]});
+ });
+ const {result:merged}=await (await send('drop',{token:fresh.token,seq:0,x:210})).json();
+ assert.equal(merged.extreme,true);
+ assert.equal(merged.board.overflow,false);
+ assert.equal(merged.board.score,650+difficultyFaces[extremeFace].points);
+ assert.deepEqual(merged.board.pieces.map(p=>p.tier),[extremeFace]);
+ const scoreBoard='/api/game?view=arcade-rankings&mode=training&course='+difficultyMergeCourse;
+ const rankings=async()=>(await f.call(scoreBoard,player).then(res=>res.json()))['arcade-rankings'].rows;
+ assert.deepEqual(await rankings(),[]);
+ t.mock.timers.setTime(start+difficultyDropMs);
+ assert.equal((await send('drop',{token:fresh.token,seq:1,x:20})).status,200);
+ f.store(player.id,w=>{w.difficultyRun.board.overflow=true;});
+ const finish={token:fresh.token,seq:2,score:999_999};
+ const request=crypto.randomUUID();
+ for(const res of await Promise.all([send('finish',finish,request),send('finish',finish,request)])){
+  assert.equal(res.status,200);
+  const {result,wallet}=await res.json();
+  assert.equal(result.score,merged.board.score);
+  assert.equal(result.growth.after,50);
+  assert.equal(result.progress.spike,80);
+  assert.equal(wallet.difficultyResume,null);
+ }
+ assert.equal((await send('finish',finish)).status,400);
+ assert.deepEqual((await rankings()).map(rank=>rank.score),[merged.board.score]);
+ const legacyRanks=await f.call('/api/game?view=arcade-rankings&mode=training&course=spike',player).then(r=>r.json());
+ assert.deepEqual(legacyRanks['arcade-rankings'].rows,[]);
+});
+
+test('Difficulty collisions agree with animated playback and keep Extreme Demon faces in the tank',()=>{
+ let board=newDifficultyBoard();
+ for(let i=0;i<3;i++){
+  const x=i===1?82:124;
+  const local=simulateDifficultyDrop(board,extremeFace,x,true);
+  const server=simulateDifficultyDrop(board,extremeFace,x);
+  assert.deepEqual(local.board,server.board);
+  assert.equal(local.merges.length,0);
+  assert.equal(server.board.pieces.length,i+1);
+  assert.deepEqual(local.frames.at(-1).pieces,server.board.pieces);
+  board=server.board;
+ }
+ assert.equal(board.overflow,true);
 });
 
 test('Portal training keeps accelerating through gravity flips and banks legacy replays',async()=>{

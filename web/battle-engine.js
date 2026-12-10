@@ -5,7 +5,7 @@ import {defeatFromHit} from './arena-defeat.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {finishCombatMultiplier} from './card-finishes.js';
 import {conditionMultiplier,copyCondition,copyProgress,finishOf} from './card-copies.js';
-import {addCardXP,cardGrowth,drillCardXpPerClear,legacyCardLevelCap} from './card-growth.js';
+import {addCardXP,cardGrowth,cardLevelCap,drillCardXpPerClear,legacyCardLevelCap,xpAt} from './card-growth.js';
 import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
 
@@ -14,6 +14,7 @@ import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
 import {drillVersion} from './drill-physics.js';
+import {difficultyPointsPerUpgrade} from './level-difficulty-physics.js';
 
 import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
 import {arenaAttackScenes} from './arena-move-catalog.js';
@@ -479,36 +480,61 @@ export const enterArena = (ids,tier,remixId=null,{campaign=false}={}) => walletF
 export const battleAction = (id,seq,move,target) => gameCommand('arena.move',{id,seq,move,target},undefined,{deferReward:true});
 export const leaveResults = id => walletFrom('arena.leave',{id});
 export const startDrill = async (id,kind) => (await gameCommand('drill.begin',{id,kind,version:drillVersion(kind)},null)).result;
-export function grantTraining(w,token,score,now,difficulty,accuracy=0){
- const drill=w.drills?.[token];
- const maximum=drill?.endless?Math.max(0,Math.floor((now-drill.start)/450)+2):8;
- if(!drill||!Number.isSafeInteger(score)||score<0||score>maximum)throw Error('This training result has already closed or is invalid.');
- const {id,kind}=drill,cap=drill.capacity??legacyDrillCap;
- delete w.drills[token];w.training??={};
- const previous=w.training[id],current=trainingOf(previous,cap),modern=drill.rewardVersion>=2;
- const masteryBonus=drill.rewardVersion>=3?Math.floor(score*2*accuracy/100):0;
- const credit=(current.drillCredit?.[kind]||0)+score*drillUnitsPerClear+masteryBonus;
- const gained=Math.min(cap-current[kind],Math.floor(modern?credit/drillUpgradeUnits:score/2));
+function advanceTraining(w,{id,kind,cap,difficulty},{units,xp,legacyLevels,minimumMastery=0,minimumLevel=1}){
+ const current=trainingOf(w.training?.[id],cap);
+ const before=current[kind],credit=(current.drillCredit?.[kind]||0)+units;
+ const levels=legacyLevels??Math.floor(credit/drillUpgradeUnits);
+ const gained=Math.min(cap-before,Math.max(levels,minimumMastery-before));
  current[kind]+=gained;
- if(modern){
+ if(legacyLevels===undefined){
   const remaining=current[kind]<cap?credit%drillUpgradeUnits:0;
   if(remaining)(current.drillCredit??={})[kind]=remaining;
   else if(current.drillCredit)delete current.drillCredit[kind];
  }
- const baseXp=score*(modern?drillCardXpPerClear:8);
- const accuracyXp=drill.rewardVersion>=3?Math.floor(score*3*accuracy/100):0;
- const growth=addCardXP(current,baseXp+accuracyXp,difficulty);
+ const milestoneXp=xpAt(Math.min(minimumLevel,cardLevelCap(difficulty)))-(current.xp||0);
+ const growth=addCardXP(current,Math.max(xp,milestoneXp),difficulty);
+ w.training??={};
+ const previous=w.training[id];
  w.training[id]={...current};
  // A rank change can temporarily lower the usable cap without erasing earned levels.
  if(previous?.drillsVersion===1)for(const key of Object.keys(drillTypes)){
   w.training[id][key]=Math.max(current[key],previous[key]||0);
  }
  w.trainingRevision=(w.trainingRevision||0)+1;
+ return {gained,growth,progress:current};
+}
+export function grantTraining(w,token,score,now,difficulty,accuracy=0){
+ const drill=w.drills?.[token];
+ const maximum=drill?.endless?Math.max(0,Math.floor((now-drill.start)/450)+2):8;
+ if(!drill||!Number.isSafeInteger(score)||score<0||score>maximum)throw Error('This training result has already closed or is invalid.');
+ const {id,kind}=drill,cap=drill.capacity??legacyDrillCap,modern=drill.rewardVersion>=2;
+ delete w.drills[token];
+ const masteryBonus=drill.rewardVersion>=3?Math.floor(score*2*accuracy/100):0;
+ const baseXp=score*(modern?drillCardXpPerClear:8);
+ const accuracyXp=drill.rewardVersion>=3?Math.floor(score*3*accuracy/100):0;
+ const result=advanceTraining(w,{id,kind,cap,difficulty},{
+  units:score*drillUnitsPerClear+masteryBonus,xp:baseXp+accuracyXp,legacyLevels:modern?undefined:Math.floor(score/2)
+ });
  const newBest=drill.endless&&score>(w.drillBest?.[id]?.[kind]||0);
  if(newBest){
   w.drillBest??={};w.drillBest[id]??={};w.drillBest[id][kind]=score;
  }
- return {id,kind,gained,growth,progress:current,newBest,score,accuracyXp:Math.max(0,growth.xp-baseXp)};
+ return {id,kind,...result,newBest,score,accuracyXp:Math.max(0,result.growth.xp-baseXp)};
+}
+export function grantDifficultyTraining(w,run,card){
+ const {score}=run.board,id=run.cardId,extreme=run.extremeAt!==undefined;
+ const newBest=score>(w.difficultyBest||0);
+ if(newBest)w.difficultyBest=score;
+ let training;
+ if(card){
+  const extra=Math.max(0,score-(run.extremeAt??score));
+  training=advanceTraining(w,{id,kind:'spike',cap:trainingCapacity(card.row),difficulty:card.row[6]},{
+   units:Math.floor(score*drillUpgradeUnits/difficultyPointsPerUpgrade),xp:score*drillCardXpPerClear,
+   minimumLevel:extreme?run.level:1,minimumMastery:extreme?run.mastery+Math.floor(extra/difficultyPointsPerUpgrade):0
+  });
+ }
+ return {id,kind:'spike',score,extreme,newBest,unowned:!card,...training,
+  playerXpEarned:Math.min(48,Math.floor(score/12))+(newBest?8:0)};
 }
 export const checkpointDrill = (token,proof) => gameCommand('drill.checkpoint',{token,proof},null);
 export async function finishDrill(token,proof){

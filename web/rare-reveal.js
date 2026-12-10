@@ -3,6 +3,7 @@ import {rareLevelTrack} from './rare-level-tracks.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
 import {cardRarity} from './card-rarity.js';
 import {rareTiers,revealTier} from './rare-reveal-tiers.js';
+import {touchCardSurfaces} from './card-flip-light.js';
 
 export {rareTiers,revealTier};
 
@@ -44,11 +45,13 @@ function pose([x,y,z,rx,ry,rz,scale]){
 function turnCard(deck,tier){
  const [entry,ready,landed]=motions[tier.effect];
  const direction=Math.sign(ready[4]),turn=.17*tier.hit+135;
+ const showPose=touchCardSurfaces()?([x,y,,,ry,rz,scale])=>
+  'translate('+x*.55+'px,'+y*.65+'px) rotate('+rz+'deg) scale('+scale*Math.max(.045,Math.abs(Math.cos(ry*Math.PI/180)))+','+scale+')':pose;
  return deck.animate([
-  {transform:pose(entry),easing:'cubic-bezier(.18,.68,.31,1)'},
-  {offset:(tier.hit-turn)/tier.ms,transform:pose(ready),easing:'cubic-bezier(.52,.03,.79,.52)'},
-  {offset:tier.hit/tier.ms,transform:pose([0,0,9,2,90*direction,0,.98]),easing:'cubic-bezier(.10,.71,.27,1)'},
-  {offset:(tier.hit+turn)/tier.ms,transform:pose(landed),easing:'cubic-bezier(.23,.67,.37,1)'},
+  {transform:showPose(entry),easing:'cubic-bezier(.18,.68,.31,1)'},
+  {offset:(tier.hit-turn)/tier.ms,transform:showPose(ready),easing:'cubic-bezier(.52,.03,.79,.52)'},
+  {offset:tier.hit/tier.ms,transform:showPose([0,0,9,2,90*direction,0,.98]),easing:'cubic-bezier(.10,.71,.27,1)'},
+  {offset:(tier.hit+turn)/tier.ms,transform:showPose(landed),easing:'cubic-bezier(.23,.67,.37,1)'},
   {offset:(tier.hit+turn+475)/tier.ms,transform:'none'},
   {transform:'none'}
  ],{duration:tier.ms,fill:'forwards'});
@@ -205,11 +208,12 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',m
   return {done,close};
  }
  animation=turnCard(deck,tier);
- animation.finished.then(()=>{
+ const finishTurn=()=>{
   if(closed)return;
   dialog.dataset.hover='';
   if(protectedReveal){reveal();button.hidden=false;button.disabled=false;button.focus({preventScroll:true})}
- },()=>{});
+ };
+ animation.finished.then(finishTurn,()=>{deck.style.transform='none';finishTurn();});
  playBed({fallback:true});
  impact=setTimeout(reveal,tier.hit);
  function draw(now){

@@ -39,7 +39,11 @@ body dialog.card-inspector[open]{box-sizing:border-box;display:flex;flex-directi
 .pulp-shadow{stroke:#715f55;stroke-width:1.02;opacity:.7}
 .pulp-edge{stroke:#d3bea0;stroke-width:.55}
 .pulp-fuzz{stroke:#f5e6ca;stroke-width:.78;stroke-dasharray:.17 1.4 .55 2.3;opacity:.85}
-.paper-side{pointer-events:none;backface-visibility:hidden;border-radius:3.8% / 2.76%;overflow:hidden;display:block}
+.paper-side{pointer-events:none;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:3.8% / 2.76%;overflow:hidden;display:block}
+@media(pointer:coarse){
+ .paper-orbit:not(.folding-stock):not([data-touch-back]) .paper-back,
+ .paper-orbit:not(.folding-stock)[data-touch-back] .paper-front{visibility:hidden}
+}
 .paper-front{transform:translateZ(var(--ink-depth))}
 .paper-back{transform:rotateY(180deg) translateZ(var(--ink-depth))}
 .paper-side .inspected-print,.paper-side .inspected-back{box-sizing:border-box;position:absolute;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none}

@@ -1,3 +1,18 @@
+export const touchCardSurfaces=()=>matchMedia('(pointer: coarse)').matches;
+
+// Some touch compositors flatten nested 3D stock before it is painted. Turn
+// the two printed faces independently so the stock never covers their art.
+export function flipTouchCard(back,front){
+ const timing={duration:440,easing:'cubic-bezier(.3,.62,.29,1)'};
+ const base={transform:'scaleX(1)',opacity:1,visibility:'visible'};
+ const edge={transform:'translateY(-4px) scaleX(.045)',opacity:1,visibility:'visible'};
+ const hidden={...edge,opacity:0};
+ const out=back.animate([base,{...edge,offset:.48},{...hidden,offset:.5},hidden],timing);
+ const turn=front.animate([hidden,{...hidden,offset:.49},{...edge,offset:.51},base],timing);
+ turn.finished.then(()=>out.cancel(),()=>out.cancel());
+ return turn;
+}
+
 // A short, local cue on the unopened card. The caller owns the flip and can
 // cancel this animation with the rest of its hand when the opening closes.
 export function chargeCardBack(slot,tier,reduced){

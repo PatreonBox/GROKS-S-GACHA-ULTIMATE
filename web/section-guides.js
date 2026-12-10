@@ -100,8 +100,8 @@ export const sectionGuides={
  ]},
  'training-zone':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Feed spare cards','Choose Level up card to feed standard copies. Stronger cards give more XP. Only spare cards keeps one of each by default. Feed all starts with the weakest and stops at the cap. Review any top-15 cards before confirming.'],
-  ['Choose a card and drill','Spike Timings raises attack, Saw Weave trains saws, and Portal of Confusion raises durability.'],
-  ['Beat your best','Clear obstacles to earn XP and upgrades. Use How to Play inside a drill for its controls and timing.']
+  ['Choose a card and drill','Merge faces in Level Difficulty to train spikes, weave gates to train saws, or thread portals to train durability.'],
+  ['Beat your best','Earn card XP and drill upgrades. Use How to Play inside each game for its controls.']
  ]},
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
   ['Choose a course','Each course has its own cube, wave, or ship controls. Open How to Play in the game to review them.'],

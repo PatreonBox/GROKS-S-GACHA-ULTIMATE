@@ -9,6 +9,7 @@ import {ico} from './icons.js';
 import {startCardTurntable} from './card-turntable.js';
 import {paperModel} from './paper-model.js';
 import {coinSaleReceipt,rewardOrigin} from './reward-flight.js';
+import {touchCardSurfaces} from './card-flip-light.js';
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const angleOf=(dx,dy)=>Math.round(Math.atan2(dy,dx)*180/Math.PI);
@@ -34,7 +35,11 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
  let stiffness=1,yaw=0,pitch=0,zoom=1,gesture=null,preview=null,frame=0,keyStart=null;
  const status=msg=>{$('.inspect-status').textContent=msg;};
  const state=()=>card.prints?.[key]||{};
- function pose(){orbit.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg) scale('+zoom+')';}
+ const touch=touchCardSurfaces();
+ function pose(){
+  if(touch)orbit.toggleAttribute('data-touch-back',Math.cos(yaw*Math.PI/180)<0);
+  orbit.style.transform='rotateX('+pitch+'deg) rotateY('+yaw+'deg) scale('+zoom+')';
+ }
  function drawPaper(){cancelAnimationFrame(frame);frame=0;model.render(preview);}
  function requestDraw(){if(!frame)frame=requestAnimationFrame(drawPaper);}
  let spring=0;

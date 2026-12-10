@@ -1,4 +1,4 @@
-import {chargeCardBack} from './card-flip-light.js';
+import {chargeCardBack,flipTouchCard,touchCardSurfaces} from './card-flip-light.js';
 import {ico} from './icons.js';
 import {cardRarities} from './card-rarity.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
@@ -315,7 +315,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  nextPage.onclick=()=>navigate(1);
  async function charge(slot,tier){
   activeCharge=chargeCardBack(slot,tier,still);
-  if(activeCharge)try{await activeCharge.finished}catch{return false}finally{activeCharge=null}
+  if(activeCharge){await activeCharge.finished.catch(()=>{});activeCharge=null;}
   return !closed;
  }
  flipAll.onclick=async()=>{
@@ -364,9 +364,15 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   if(dialog.hasAttribute('data-complete')&&!event.target.closest('button, a, nav'))submit(advance);
  });
  window.addEventListener('pagehide',close);
- function revealFront(card,animateFinish=true){
+ function turnFront(card,animate){
+  const flip=animate&&!still&&!card.hasAttribute('data-flipped');
   card.dataset.flipped='';
   const front=card.querySelector('.chest-card-front');
+  if(flip&&front.animate&&touchCardSurfaces())flipTouchCard(card.querySelector('.chest-card-back'),front);
+  return front;
+ }
+ function revealFront(card,animateFinish=true){
+  const front=turnFront(card,animateFinish);
   front.inert=false;front.removeAttribute('aria-hidden');
   if(animateFinish)front.querySelector('.level-card')?.setAttribute('data-foil-revealed','');
  }
@@ -378,7 +384,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   flipping=true;status();playCue('sweep',.64);
   if(tier?.buildup&&!cinematic&&!await charge(card,tier))return;
   if(cinematic&&!still)card.dataset.charging='';
-  else if(!cinematic)card.dataset.flipped='';
+  else if(!cinematic)turnFront(card,true);
   schedule(async()=>{
    if(closed)return;
    try{await onCard?.(i,card,cinematic)}

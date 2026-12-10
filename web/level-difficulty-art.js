@@ -1,0 +1,115 @@
+import {difficultyAim,difficultyFaces,difficultyHeight,difficultyLine,difficultySpawn,difficultyWidth,extremeFace} from './level-difficulty-physics.js';
+
+const ratioLimit=1.65;
+const glows=['#a9defe','#81ddff','#9ef66d','#ffe78c','#ffb664','#e9b7ff','#f0acff','#fff281','#ffc973','#ff8ddb','#ffcb7b'];
+
+function shadedToken(face){
+ const token=document.createElement('canvas');
+ token.width=token.height=180;
+ const ctx=token.getContext('2d');
+ const gleam=ctx.createRadialGradient(62,47,4,90,91,89);
+ gleam.addColorStop(0,'#bedbfb');
+ gleam.addColorStop(.2,face.color);
+ gleam.addColorStop(.68,face.color);
+ gleam.addColorStop(1,'#14243b');
+ ctx.fillStyle=gleam;ctx.beginPath();ctx.arc(90,90,86,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#081321';ctx.lineWidth=5;ctx.stroke();
+ ctx.strokeStyle='#dcf3ff73';ctx.lineWidth=3;
+ ctx.beginPath();ctx.arc(90,90,76,0,Math.PI*2);ctx.stroke();
+ return token;
+}
+
+function drawBurst(ctx,event,elapsed){
+ const {x,y,tier,points}=event,progress=elapsed/620,extreme=tier===extremeFace,color=glows[tier];
+ if(progress<0||progress>1)return;
+ const radius=difficultyFaces[tier].radius;
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.strokeStyle=color;ctx.globalAlpha=(1-progress)*.85;ctx.lineWidth=extreme?5:2;
+ ctx.rotate(Math.PI/4);
+ const size=(.72+progress*2.5)*radius;
+ ctx.strokeRect(-size/2,-size/2,size,size);
+ ctx.rotate(-Math.PI/4);
+ ctx.fillStyle=color;
+ const count=extreme?26:9+tier;
+ for(let i=0;i<count;i++){
+  const direction=i*Math.PI*2/count,travel=radius*(.6+progress*(.9+i%3*.39));
+  const edge=Math.max(2,(1-progress)*(3+tier*.41));
+  ctx.save();ctx.translate(Math.cos(direction)*travel,Math.sin(direction)*travel);ctx.rotate(direction+progress*1.4);
+  ctx.fillRect(-edge/2,-edge/2,edge,edge);ctx.restore();
+ }
+ ctx.globalAlpha=Math.min(1,(1-progress)*2);
+ ctx.font='900 '+(extreme?27:20)+'px Arial, sans-serif';ctx.textAlign='center';
+ ctx.strokeStyle='#131d2e';ctx.lineWidth=5;
+ const caption='+'+points,captionY=-radius*.68-progress*47;
+ ctx.strokeText(caption,0,captionY);ctx.fillText(caption,0,captionY);
+ ctx.restore();
+}
+
+export function createDifficultyArt(field){
+ const canvas=field.querySelector('.difficulty-ink'),modelCanvas=field.querySelector('.difficulty-model');
+ const ctx=canvas.getContext('2d'),sprites=difficultyFaces.map(shadedToken);
+ let previous,world,closed=false;
+ const prints=difficultyFaces.map(face=>{
+  const sprite=new Image();
+  sprite.onload=()=>{if(previous)draw(previous);};
+  sprite.src=face.icon;
+  return sprite;
+ });
+ function token(piece,opacity=1){
+  const {x,y,tier,angle}=piece,{radius}=difficultyFaces[tier],print=prints[tier];
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=opacity;
+  ctx.drawImage(sprites[tier],-radius,-radius,radius*2,radius*2);
+  if(print.naturalWidth){
+   const w=radius*1.53,h=w*print.naturalHeight/print.naturalWidth;
+   ctx.drawImage(print,-w/2,-h/2,w,h);
+  }
+  ctx.restore();
+ }
+ function draw(state){
+  previous=state;
+  if(closed)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const density=Math.min(ratioLimit,devicePixelRatio||1),pw=Math.round(w*density),ph=Math.round(h*density);
+  if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
+  ctx.setTransform(pw/difficultyWidth,0,0,ph/difficultyHeight,0,0);
+  ctx.clearRect(0,0,difficultyWidth,difficultyHeight);
+  let modeled=false;
+  if(world){
+   try{modeled=world.draw(state.pieces,w,h);}catch{fallback();}
+  }
+  field.toggleAttribute('data-modeled',modeled);
+  if(!modeled)state.pieces.forEach(piece=>token(piece));
+  if(state.aim!==null){
+   const x=difficultyAim(state.aim,state.tier),y=difficultySpawn(state.tier);
+   ctx.save();ctx.strokeStyle='#b3f5fda8';ctx.lineWidth=1.5;ctx.setLineDash([4,6]);ctx.beginPath();
+   ctx.moveTo(x,y+difficultyFaces[state.tier].radius);ctx.lineTo(x,difficultyHeight);ctx.stroke();ctx.restore();
+   token({x,y,tier:state.tier,angle:0},.81);
+  }
+  if(state.danger){
+   ctx.fillStyle='#ff5d6c2e';ctx.fillRect(0,0,difficultyWidth,difficultyLine);
+  }
+  for(const burst of state.bursts)drawBurst(ctx,burst.event,state.elapsed-burst.at);
+ }
+ function fallback(){
+  world?.destroy();world=null;
+  field.removeAttribute('data-modeled');
+ }
+ function contextLost(event){
+  event.preventDefault();
+  fallback();
+  if(previous)draw(previous);
+ }
+ modelCanvas.addEventListener('webglcontextlost',contextLost);
+ const resize=new ResizeObserver(()=>{if(previous)draw(previous);});
+ resize.observe(field);
+ import('/difficulty-world.js').then(({difficultyWorld})=>{
+  if(closed)return;
+  world=difficultyWorld(modelCanvas,()=>{if(previous)draw(previous);});
+  if(previous)draw(previous);
+ }).catch(()=>{});
+ return {draw,destroy(){
+  closed=true;resize.disconnect();modelCanvas.removeEventListener('webglcontextlost',contextLost);fallback();
+ }};
+}
