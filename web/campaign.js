@@ -1,17 +1,30 @@
 import {compactStat} from './display-numbers.js';
 import {changeCoins} from './coin-economy.js';
 
+const slowerXpVersion=7;
+export const campaignRewardVersion=8;
+export const campaignEnemyStrength=.60;
+const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30],5:[13,36],6:[13,36],7:[13,36],8:[13,36]};
+function scaledReward(coins,version=campaignRewardVersion){
+ const [numerator,denominator]=rewardScales[version===true?1:version]||rewardScales[campaignRewardVersion];
+ return coins*numerator/denominator;
+}
+const legacyFirstMultiplier=30,legacyRepeatMultiplier=2;
+export const campaignFirstMultiplier=scaledReward(legacyFirstMultiplier);
+export const campaignRepeatMultiplier=scaledReward(legacyRepeatMultiplier);
+export const campaignBounty=(bounty,first,version)=>Math.floor(scaledReward(bounty*(first?legacyFirstMultiplier:legacyRepeatMultiplier),version));
+
 const chapters=[
- {name:'RETRY',team:[4454123,26618473,11945914,6508283],captain:'ReTraY',first:60,master:30,turns:10,hp:.62,power:.52,charge:2},
- {name:'Fire in the Hole',team:[11940,215705,28255647,26949498],captain:'Spooky Light',first:150,master:60,turns:10,hp:.82,power:.76,shield:.18},
- {name:'Area confirmed',team:[28179535,20635816,28200611,27732941],captain:'OuterSpace',first:540,master:180,turns:11,hp:.90,power:.90,teamShield:.12},
- {name:'Rock on the Ground',team:[28225110,27483789,7485599,27448202],captain:'Magmatic Sanctuary',first:2_200,master:750,turns:11,hp:.96,power:.94},
+ {name:'RETRY',team:[4454123,26618473,11945914,6508283],captain:'ReTraY',first:60,master:30,turns:10,charge:2},
+ {name:'Fire in the Hole',team:[11940,215705,28255647,26949498],captain:'Spooky Light',first:150,master:60,turns:10,shield:.18},
+ {name:'Area confirmed',team:[28179535,20635816,28200611,27732941],captain:'OuterSpace',first:540,master:180,turns:11,teamShield:.12},
+ {name:'Rock on the Ground',team:[28225110,27483789,7485599,27448202],captain:'Magmatic Sanctuary',first:2_200,master:750,turns:11},
  {name:'Insane Classics',team:[11274262,3010126,1799065,12057578],captain:'Unity',first:7_200,master:2_000,turns:12,openCast:true},
  {name:'REVIVE MOON',team:[13519,55520,17235008,8660411],captain:'Death Moon',first:16_000,master:5_500,turns:12,shield:.2,allyShield:.14},
  {name:'C',team:[34085027,58270823,3264805,60887211],captain:'Ultra violence',first:45_000,master:15_000,turns:13,openCast:true},
- {name:'eight circles',team:[6939821,40945673,44062068,4284013],captain:'Nine Circles',first:110_000,master:35_000,turns:13,teamShield:.18,power:1.08},
- {name:'Magma Bound',team:[7054561,4957691,5155022,4706930],captain:'Supersonic',first:340_000,master:120_000,turns:14,shield:.28,charge:3,power:1.10},
- {name:'Tie in a chess',team:[10565740,42584142,149992717,86407629],captain:'Tidal Wave',firstClear:30_000_000_000,master:1_200_000,turns:14,hp:1.16,power:1.12,shield:.25,openCast:true}
+ {name:'eight circles',team:[6939821,40945673,44062068,4284013],captain:'Nine Circles',first:110_000,master:35_000,turns:13,teamShield:.18},
+ {name:'Magma Bound',team:[7054561,4957691,5155022,4706930],captain:'Supersonic',first:340_000,master:120_000,turns:14,shield:.28,charge:3},
+ {name:'Tie in a chess',team:[10565740,42584142,149992717,86407629],captain:'Tidal Wave',firstClear:30_000_000_000,master:1_200_000,turns:14,shield:.25,openCast:true}
 ];
 // Each chapter keeps its original encounter and introduces two different squads.
 // The last slot is always the captain and supplies the stage artwork.
@@ -58,43 +71,37 @@ const chapterEncounters=[
   {name:'Tacos',team:[148598469,119544028,127323087,149992717],captain:'GRIEF'}
  ]
 ];
-const variants=[
- {variant:'Easy',hpScale:1,powerScale:1},
- {variant:'Medium',hpScale:1.14,powerScale:1.10},
- {variant:'Hard',hpScale:1.30,powerScale:1.22}
-];
+const variants=['Easy','Medium','Hard'];
 const originalStages=chapters.flatMap((chapter,index)=>{
  const tier=index+1;
  return [chapter,...chapterEncounters[index]].map((encounter,slot)=>{
-  const {variant,hpScale,powerScale}=variants[slot];
-  return {...chapter,...encounter,tier,variant,chapterName:chapter.name,
+  return {...chapter,...encounter,tier,variant:variants[slot],chapterName:chapter.name,
    // Original IDs 1–10 keep their chapter progress, clears and medals.
    id:tier+slot*chapters.length,number:index*variants.length+slot+1,
-   hp:(chapter.hp??1)*hpScale,power:(chapter.power??1)*powerScale,
    turns:chapter.turns-slot};
  });
 });
 // These lineups use the most-played classics in successive bands of the game's
 // ranked catalog. IDs 10, 20 and 30 retain the saves from the old Extreme finale.
 const extremeEncounters=[
- {id:31,name:'Pan the sonic',captain:'PanaSonic',team:[30219145,20077821,7174110,33364327],range:[1500,900],enemyHp:270_000},
- {id:32,name:'Bleedlust',captain:'Bloodlust',team:[19759411,28220417,26681070,42584142],range:[800,200],enemyHp:470_000},
- {id:33,name:'Hot sweat',captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,185],enemyHp:740_000},
- {id:34,name:'Glungus',captain:'GLUNGUS ADVENTURES',team:[74391640,130183035,110913375,138615726],range:[184,175],enemyHp:1_080_000},
- {id:35,name:'Harder machine',captain:'Hard Machine',team:[75813671,52374843,108141323,72744364],range:[174,165],enemyHp:1_550_000},
- {id:36,name:'True Effect',captain:'Trueffet',team:[88611404,65588448,58673581,71434979],range:[164,151],enemyHp:2_200_000},
- {id:10,name:'8 Keys',captain:'LIMBO',team:[60978746,59075347,69685815,86084399],range:[150,81],enemyHp:3_200_000},
- {id:20,name:'2.1 Is harder',captain:'Acheron',team:[76962930,87665224,27690100,73667628],range:[80,21],enemyHp:4_900_000},
- {id:30,name:'My emotions',captain:'GRIEF',team:[4125776,86407629,119550490,149992717],range:[20,1],enemyHp:7_600_000}
+ {id:31,name:'Pan the sonic',captain:'PanaSonic',team:[30219145,20077821,7174110,33364327],range:[1500,900],maxCoins:6_000_000,knockoutBounty:36_000},
+ {id:32,name:'Bleedlust',captain:'Bloodlust',team:[19759411,28220417,26681070,42584142],range:[800,200],maxCoins:45_000_000,knockoutBounty:100_000},
+ {id:33,name:'Hot sweat',captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,185],maxCoins:150_000_000,knockoutBounty:250_000},
+ {id:34,name:'Glungus',captain:'GLUNGUS ADVENTURES',team:[74391640,130183035,110913375,138615726],range:[184,175],maxCoins:900_000_000,knockoutBounty:480_000},
+ {id:35,name:'Harder machine',captain:'Hard Machine',team:[75813671,52374843,108141323,72744364],range:[174,165],maxCoins:4_000_000_000,knockoutBounty:760_000},
+ {id:36,name:'True Effect',captain:'Trueffet',team:[88611404,65588448,58673581,71434979],range:[164,151],maxCoins:24_000_000_000,knockoutBounty:1_100_000},
+ {id:10,name:'8 Keys',captain:'LIMBO',team:[60978746,59075347,69685815,86084399],range:[150,81],maxCoins:150_000_000_000,knockoutBounty:1_500_000},
+ {id:20,name:'2.1 Is harder',captain:'Acheron',team:[76962930,87665224,27690100,73667628],range:[80,21],maxCoins:500_000_000_000,knockoutBounty:2_200_000},
+ {id:30,name:'My emotions',captain:'GRIEF',team:[4125776,86407629,119550490,149992717],range:[20,1],maxCoins:1_000_000_000_000,knockoutBounty:3_200_000}
 ];
 const regularStages=originalStages.filter(stage=>stage.tier<10);
 const extremeStages=extremeEncounters.map((stage,index)=>{
- const rewardScale=10**index;
+ const masterCoins=stage.maxCoins/10;
+ const firstBounties=campaignBounty(stage.knockoutBounty*stage.team.length,true);
  return {...stage,chapterName:'Extreme Demon Ascent',tier:10,part:index+1,
   number:regularStages.length+index+1,turns:18-Math.floor(index/2),
   charge:index<3?3:2,shield:index>=3?(6+(index-3)*2)/100:0,openCast:index>=6,
-  clearCoins:5_000_000*rewardScale,masterCoins:1_000_000*rewardScale,
-  knockoutBounty:36_000*rewardScale,keys:rewardScale};
+  clearCoins:stage.maxCoins-masterCoins-firstBounties,masterCoins,keys:10**index};
 });
 export const campaignStages=[...regularStages,...extremeStages];
 const chapterKeyRewards=[2,2,2,3,4,5,5,5,6,10];
@@ -103,17 +110,7 @@ export const campaignStageLabel=stage=>stage.part?'Part '+stage.part+' of 9':({E
 const stagesById=new Map(campaignStages.map(stage=>[stage.id,stage]));
 const originalsById=new Map(originalStages.map(stage=>[stage.id,stage]));
 
-// Active encounters settle with the rules and opponents they started with.
-const slowerXpVersion=7;
-export const campaignRewardVersion=slowerXpVersion;
-const rewardScales={1:[1,1],2:[2,5],3:[13,25],4:[13,30],5:[13,36],6:[13,36],7:[13,36]};
-function scaledReward(coins,version=campaignRewardVersion){
- const [numerator,denominator]=rewardScales[version===true?1:version]||rewardScales[campaignRewardVersion];
- return coins*numerator/denominator;
-}
-const legacyFirstMultiplier=30,legacyRepeatMultiplier=2;
-export const campaignFirstMultiplier=scaledReward(legacyFirstMultiplier);
-export const campaignRepeatMultiplier=scaledReward(legacyRepeatMultiplier);
+// Campaign IDs 10, 20 and 30 still resolve their original lineups for old battles.
 export const stageFor=(id,version=campaignRewardVersion)=>(version<6?originalsById:stagesById).get(Number(id));
 export const stageForBattle=b=>stageFor(b.campaign,b.campaignRewardVersion??1);
 export function campaignFirstCoins(stage,version=campaignRewardVersion){
@@ -125,7 +122,12 @@ export function campaignMasterCoins(stage,first,version=campaignRewardVersion){
  if(schedule.masterCoins!==undefined)return first?schedule.masterCoins:schedule.masterCoins/10;
  return campaignBounty(schedule.master,first,version);
 }
-export const campaignBounty=(bounty,first,version)=>Math.floor(scaledReward(bounty*(first?legacyFirstMultiplier:legacyRepeatMultiplier),version));
+const remainingCoins=(stage,b)=>Math.max(0,(stage.maxCoins??Infinity)-b.earned);
+export function campaignKnockoutCoins(b,enemy){
+ const stage=stageForBattle(b);
+ const amount=campaignBounty(stage.knockoutBounty??enemy.bounty,false,b.campaignRewardVersion??1);
+ return Math.min(amount,remainingCoins(stage,b));
+}
 export const scaleCampaignXp=(xp,version)=>version>=slowerXpVersion?Math.floor(xp*5/7):xp;
 export const campaignSurvivorGoal=size=>Math.min(3,size||3);
 export function campaignSurvivorLabel(size){
@@ -153,15 +155,12 @@ export function configureCampaignBattle(b,stageId=b.tier){
  const stage=stageFor(stageId);
  b.campaign=stage.id;b.campaignRewardVersion=campaignRewardVersion;b.charge=stage.charge||b.charge;
  const bossIndex=b.enemies.length-1;
- // Normalize the team as a whole. Later captains keep their rank advantage
- // without a single top-ten card multiplying the fight's entire difficulty.
- const strength=stage.enemyHp?stage.enemyHp/(b.enemies.reduce((sum,u)=>sum+u.maxHp,0)/b.enemies.length):1;
  if(stage.openCast)b.enemyTurn=bossIndex;
  for(const [i,u] of b.enemies.entries()){
   const captain=i===bossIndex;
-  u.maxHp=Math.round(u.maxHp*strength*(stage.hp||1)*(captain?1.24:1));
+  u.maxHp=Math.round(u.maxHp*campaignEnemyStrength);
   u.hp=u.maxHp;
-  u.attack=Math.round(u.attack*strength*(stage.power||1)*(captain?1.14:1));
+  u.attack=Math.round(u.attack*campaignEnemyStrength);
   const shield=(stage.teamShield||0)+(captain?(stage.shield||0):0);
   if(shield)u.shield=Math.round(u.maxHp*shield);
   if(stage.knockoutBounty)u.bounty=stage.knockoutBounty;
@@ -182,13 +181,14 @@ export function settleCampaignClear(w,b,survivors){
  const earnedMedals=medalCount(record)-medalCount(prior);
  const first=!prior,mastered=medalCount(record)===3&&medalCount(prior)<3;
  // Award the first-clear multiplier and any rounding remainder when the player wins.
- const bounties=b.enemies.reduce((total,unit)=>total+(unit.hp?0:unit.bounty),0);
- const bountyBonus=Math.max(0,campaignBounty(bounties,first,version)-b.earned);
- const clearPrize=first?campaignFirstCoins(stage,version):0;
- const masteryPrize=mastered?campaignMasterCoins(stage,first,version):0;
+ const bounties=b.enemies.reduce((total,unit)=>total+(unit.hp?0:stage.knockoutBounty??unit.bounty),0);
+ const room=remainingCoins(stage,b);
+ const clearPrize=first?Math.min(campaignFirstCoins(stage,version),room):0;
+ const masteryPrize=mastered?Math.min(campaignMasterCoins(stage,first,version),room-clearPrize):0;
+ const bountyBonus=Math.min(Math.max(0,campaignBounty(bounties,first,version)-b.earned),room-clearPrize-masteryPrize);
  record.clearPrize=first?clearPrize:prior.clearPrize??campaignFirstCoins(stage,record.firstVersion);
  if(prior?.demonKeys!==undefined)record.demonKeys=prior.demonKeys;
- if(masteryPrize)record.masteryPrize=masteryPrize;
+ if(mastered)record.masteryPrize=masteryPrize;
  else if(prior?.masteryPrize!==undefined)record.masteryPrize=prior.masteryPrize;
  w.campaign[b.campaign]=record;
  const coins=changeCoins(w,clearPrize+masteryPrize+bountyBonus);

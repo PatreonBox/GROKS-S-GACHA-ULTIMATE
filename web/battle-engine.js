@@ -9,7 +9,7 @@ import {addCardXP,cardGrowth,drillCardXpPerClear,legacyCardLevelCap} from './car
 import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
 
-import {stageForBattle,settleCampaignClear,campaignBounty,scaleCampaignXp} from './campaign.js';
+import {stageForBattle,settleCampaignClear,campaignKnockoutCoins,scaleCampaignXp} from './campaign.js';
 import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
@@ -102,8 +102,8 @@ export function payout(tier,unit,random){
  const share=tier===10?.95*grade**1.55+.05*random():.65*grade+.35*random();
  return clamp(Math.round(low+(high-low)*share),low,high);
 }
-export function makeBattle(rows,enemies,tier,random=Math.random,training={},prints={}){
- const opponents=enemies.map(r=>fighter(r,true));
+export function makeBattle(rows,enemies,tier,random=Math.random,training={},prints={},{campaign=false}={}){
+ const opponents=enemies.map(r=>fighter(r,!campaign));
  opponents.forEach((u,i)=>{
   const r=enemies[i],grade=Number(r[11]),withinStars=tier<=5?(r[7]===5||r[7]===7||r[7]===9?.8:.35):.5;
   u.rewardGrade=r[12]>0?.85+.15*(1-Math.min(1,r[12]/150)):clamp(withinStars*.55+((grade>0?grade/(tier>=6?35:10):.5)*.45),0,1);
@@ -215,7 +215,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   if(!u.hp){
    u.defeat=credit.defeat=defeatFromHit(extra,rawDamage-amount,u.maxHp);
    if(side==='enemies'){
-    const reward=b.campaign?campaignBounty(u.bounty,false,b.campaignRewardVersion??1):b.economyVersion>=3?coinReward(u.bounty):u.bounty;
+    const reward=b.campaign?campaignKnockoutCoins(b,u):b.economyVersion>=3?coinReward(u.bounty):u.bounty;
     const bounty=changeCoins(wallet,reward);
     b.kills++;
     b.earned=roundCoins(b.earned+bounty);
@@ -438,7 +438,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
     emit('interrupt','enemies',intent.index,0,{name:'Staggered'});notes.push(caster.name+' staggered and missed its attack.');
    }else{
     if(intent.charged)caster.readyAt=seq+arenaSkillsFor(caster).cooldown;
-    const pressure=b.tutorial?.61:.72+.039*b.tier;
+    const pressure=b.tutorial?.61:b.campaignRewardVersion>=8?1:.72+.039*b.tier;
     let scale=pressure*(move==='guard'?.29:1);
     if(b.remix===86407629&&b.seq%3===0)scale*=.5;
     cast('enemies',intent.index,intent.aim,intent.charged,scale);

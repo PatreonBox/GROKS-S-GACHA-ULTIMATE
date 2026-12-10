@@ -1,6 +1,6 @@
 import {arenaAtlas,arenaSprite,motifAtlas,motifSprite,spriteCell,signatureAtlas,signatureSprite,signatureCell,ultimateAtlas,ultimateSprite,propAtlas,propSprite,propCell} from './arena-sprites.js';
 import {schoolArt} from './combat-arts.js';
-import {paintBasicContact,paintDemonCast,paintRankedBasic} from './demon-cast.js';
+import {paintBasicContact,paintCombatContact,paintDemonCast,paintRankedBasic} from './demon-cast.js';
 import {arenaAttackScene} from './arena-move-catalog.js';
 import {arenaUltimateFor} from './arena-ultimates.js';
 import {paintUltimateCast} from './ultimate-sprites.js';
@@ -105,28 +105,33 @@ function paintCharge(ctx,charge,q){
  }
 }
 
-function paintImpact(ctx,hit,q){
- const {x,y,size,kind,heavy,phase,hero,basic,art}=hit;
+function paintImpact(stamp,hit,q){
+ const {x,y,size,kind,phase,hero,basic}=hit;
  const spread=1-(1-q)**2,fade=1-q;
- if(basic){paintBasicContact(stamp.bind(null,ctx),hit,q);return;}
- if(kind==='heal'||kind==='ward'){
-  stamp(ctx,kind==='heal'?'plus':'shield',x,y-(kind==='heal'?q*size*.30:0),size*(.62+.52*spread),fade*.9);
- }else{
-  const frame=1+Math.min(8,Math.floor(q*9));
-  stamp(ctx,'burst'+frame,x,y,size*(kind==='knockout'?1.54:1.18),Math.min(1,fade*2.3));
-  if(hero)stamp(ctx,hero.impact,x,y,size*(.86+spread*.67),fade*.82,phase);
-  else if(kind==='damage')stamp(ctx,art,x,y,size*(.63+spread*.48),fade*.83,phase);
+ if(basic){paintBasicContact(stamp,hit,q);return;}
+ if(kind==='damage'){
+  if(hero)stamp(hero.impact,x,y,size*(.86+spread*.67),fade*.82,phase);
+  else paintCombatContact(stamp,hit,q);
+  return;
  }
- const count=kind==='heal'?3:heavy?7:4;
- for(let i=0;i<count;i++){
-  const angle=phase+i*turn/count;
-  const distance=size*(.17+spread*(.42+.10*(i%3)));
-  const name=kind==='heal'?'plus':kind==='knockout'?'goldChip':'chip';
-  stamp(ctx,name,x+Math.cos(angle)*distance,y+Math.sin(angle)*distance*.77,size*(.19-i%2*.04),fade,angle+q*2.6);
+ if(kind==='ward'){
+  const distance=size*(.24+spread*.62);
+  stamp('shield',x,y,size*(.68+spread*.27),fade*.90,phase*.16);
+  for(let i=-1;i<=1;i++){
+   const angle=phase+Math.PI+i*.60;
+   stamp('whiteCrack',x+Math.cos(angle)*distance,y+Math.sin(angle)*distance,size*.29,fade*.72,angle);
+  }
+  return;
+ }
+ stamp('plus',x,y-q*size*.32,size*(.55+.38*spread),fade*.9);
+ for(let i=-1;i<=1;i++){
+  const dx=i*size*(.25+spread*.20),rise=size*(.18+q*.75+(i%2?.12:0));
+  stamp('plus',x+dx,y-rise,size*.19,fade*.72);
  }
 }
 
-function paintDefeat(ctx,{x,y,focus,size,mode},q){
+function paintDefeat(ctx,hit,q){
+ const {x,y,focus,size,mode}=hit;
  const fade=1-q,eased=ease(q);
  if(mode==='soaked'){
   stamp(ctx,'splash'+(1+Math.min(5,Math.floor(q*6))),x,y-size*.18,size*1.3,fade);
@@ -151,7 +156,7 @@ function paintDefeat(ctx,{x,y,focus,size,mode},q){
   stamp(ctx,'deepFoam',x+(focus.x-x)*eased,y+(focus.y-y)*eased,size*1.12,fade,-q*.4);
   return;
  }
- stamp(ctx,'burst'+(1+Math.min(8,Math.floor(q*9))),x,y,size*.89,fade*.85);
+ paintCombatContact(stamp.bind(null,ctx),{...hit,finishing:true},q);
 }
 
 export function combatEffects(field){
@@ -218,7 +223,7 @@ export function combatEffects(field){
   }
   for(const item of impacts){
    const q=progress((now-item.start)/item.ms);
-   if(item.mode)paintDefeat(ctx,item,q);else paintImpact(ctx,item,q);
+   if(item.mode)paintDefeat(ctx,item,q);else paintImpact(paintSprite,item,q);
   }
   frame=traces.length||charges.length||impacts.length?requestAnimationFrame(loop):0;
  }
@@ -258,12 +263,12 @@ export function combatEffects(field){
   const heavy=Boolean(event.signature||event.crit||event.riposte||event.kind==='execute'||kind==='knockout'||
    maxHp&&event.amount/maxHp>=.35);
   const size=Math.max(35,Math.min(100,cardWidth*.72))*(heavy?1.25:1);
+  const phase=origin?Math.atan2(point.y-origin.y,point.x-origin.x):0;
   if(kind==='knockout'){
    const mode=event.defeat||'flip';
-   enqueue(impacts,{...point,size,mode,focus:mode==='swallowed'?(origin??point):point,ms:mode==='flip'?400:660});
+   enqueue(impacts,{...point,size,mode,phase,heavy,art:artFor(event),focus:mode==='swallowed'?(origin??point):point,ms:mode==='flip'?355:660});
    return;
   }
-  const phase=origin?Math.atan2(point.y-origin.y,point.x-origin.x):0;
   const hero=kind==='damage'&&heroAtlas?.naturalWidth&&arenaUltimateFor(event);
   const basic=kind==='damage'&&event.kind!=='follow'&&!event.signature&&rankedBasicArt.get(event.arenaScene);
   enqueue(impacts,{...point,size,kind,heavy,phase,hero,basic,art:artFor(event),ms:heavy?465:390});

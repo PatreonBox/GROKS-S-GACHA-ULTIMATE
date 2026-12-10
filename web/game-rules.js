@@ -425,7 +425,7 @@ const rules={
   w.squad=[...ids];
   const training=Object.fromEntries(ids.map(id=>[id,copyProgress(owned.get(id),w,preferredCopy(owned.get(id),w.squadFinishes?.[id]))]));
   const prints=Object.fromEntries(ids.map(id=>[id,squadPrint(owned.get(id),w.squadFinishes?.[id])]));
-  w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,training,prints);
+  w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,training,prints,{campaign});
   w.squadFinishes=Object.fromEntries(w.battle.allies.map(unit=>[unit.id,unit.finish]));
   const hpBoost=achievementBoost(w,'battle');
   for(const ally of w.battle.allies)ally.hp=ally.maxHp+=Math.floor(ally.maxHp*hpBoost/100);

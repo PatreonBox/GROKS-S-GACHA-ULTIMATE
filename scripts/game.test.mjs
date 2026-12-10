@@ -30,7 +30,7 @@ import {defeatFromHit} from '../web/arena-defeat.js';
 import {defeatFrames} from '../web/card-motion.js';
 import {maxPracticeProgress,openPvpPractice,practiceCatalogue} from '../web/pvp-practice.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
-import {paintBasicContact,paintDemonCast,paintRankedBasic} from '../web/demon-cast.js';
+import {paintBasicContact,paintCombatContact,paintDemonCast,paintRankedBasic} from '../web/demon-cast.js';
 import {paintLightFlyby,paintLimboShuffle,paintTidalAttack} from '../web/arena-flybys.js';
 import {arenaUltimates} from '../web/arena-ultimates.js';
 import {paintUltimateCast} from '../web/ultimate-sprites.js';
@@ -47,8 +47,8 @@ import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
-import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
-import {campaignOutcome} from '../web/campaign-view.js';
+import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
+import {campaignOutcome,campaignView} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
 import {creditMineTaps,mineAwayLimit,mineCheckpointMs,mineEarnings,mineMachines,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineNextMachine,mineSavingsGoal,mineSkill,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,quoteMineSkill,settleMine} from '../web/mine-economy.js';
 import {reserveAwayMine} from '../web/afk-mine.js';
@@ -2777,7 +2777,7 @@ test('the renamed campaign stages use four opponents from their own difficulty',
  for(const [,id,name] of classicCampaignMoves)assert.equal(skillsFor({id,name}).signatureName,name);
 });
 
-test('nine Extreme campaign encounters ascend in rank and combat strength and credit tenfold stage rewards',async()=>{
+test('Extreme campaign stages use sixty percent card stats and individually capped rewards',async()=>{
  const stages=campaignStages.filter(stage=>stage.tier===10);
  const rows=await pool('Extreme Demon'),byId=new Map(rows.map(row=>[row[0],row]));
  const legacy={campaign:Object.fromEntries(Array.from({length:30},(_,index)=>[index+1,{firstVersion:5,tempo:true,squad:true}]))};
@@ -2794,11 +2794,15 @@ test('nine Extreme campaign encounters ascend in rank and combat strength and cr
   assert.ok(ranks.every(rank=>rank<=stage.range[0]&&rank>=stage.range[1]));
   assert.ok(Math.max(...ranks)<previousEasiest);
   previousEasiest=Math.min(...ranks);
-  const battle=makeBattle(rows.slice(0,4),enemies,10,()=>0);
+  const battle=makeBattle(rows.slice(0,4),enemies,10,()=>0,{},{},{campaign:true});
   configureCampaignBattle(battle,stage.id);
+  for(const [index,enemy] of battle.enemies.entries()){
+   const stats=statsFor(enemies[index]);
+   assert.equal(enemy.hp,Math.round(stats.maxHp*.60),enemy.name);
+   assert.equal(enemy.attack,Math.round(stats.attack*.60),enemy.name);
+  }
   const hp=battle.enemies.reduce((sum,u)=>sum+u.hp,0),attack=battle.enemies.reduce((sum,u)=>sum+u.attack,0);
   assert.ok(hp>previousHP&&attack>previousAttack);
-  if(i)assert.ok(hp<previousHP*2);
   previousHP=hp;previousAttack=attack;
   legacy.campaign[stage.id]??={firstVersion:6};
   function victory(){
@@ -2809,22 +2813,21 @@ test('nine Extreme campaign encounters ascend in rank and combat strength and cr
    return done;
   }
   const first=victory();
-  assert.equal(first.campaignReceipt.clearPrize,5_000_000*10**i);
-  assert.equal(first.campaignReceipt.masteryPrize,1_000_000*10**i);
   assert.equal(campaignFirstCoins(stage),first.campaignReceipt.clearPrize);
   assert.equal(campaignMasterCoins(stage,true),first.campaignReceipt.masteryPrize);
-  if(previousPaid)assert.equal(first.earned,previousPaid*10);
+  assert.equal(first.earned,stage.maxCoins);
+  if(previousPaid)assert.ok(first.earned>previousPaid&&first.earned<previousPaid*10);
   previousPaid=first.earned;
   const replay=victory();
   assert.equal(replay.campaignReceipt.clearPrize,0);
   assert.equal(replay.campaignReceipt.masteryPrize,0);
-  assert.equal(replay.earned,104_000*10**i);
+  assert.equal(replay.earned,campaignBounty(stage.knockoutBounty*stage.team.length,false,campaignRewardVersion));
   assert.ok(Number.isSafeInteger(wallet.coins));
  }
  assert.equal(Object.keys(legacy.campaign).length,36);
 });
 
-test('Extreme campaign start, settlement and replay use the new lineups and first-clear key schedule',async()=>{
+test('the campaign API applies the finale coin cap, including knockouts and three-star mastery',async()=>{
  const f=fixture(),player=await f.open(),rows=(await pool('Extreme Demon')).slice(0,4);
  f.addCards(player.id,rows);
  f.store(player.id,w=>{w.campaign={29:{firstVersion:5}}});
@@ -2835,6 +2838,12 @@ test('Extreme campaign start, settlement and replay use the new lineups and firs
   assert.equal(start.status,200);
   let {battle}=(await start.json()).wallet;
   assert.deepEqual(battle.enemies.map(unit=>unit.id),stage.team);
+  for(const enemy of battle.enemies){
+   const row=(await pool('Extreme Demon')).find(card=>card[0]===enemy.id);
+   const stats=statsFor(row);
+   assert.equal(enemy.hp,Math.round(stats.maxHp*.60));
+   assert.equal(enemy.attack,Math.round(stats.attack*.60));
+  }
   for(let i=0;i<24&&battle.status==='active';i++){
    const response=await f.command(player,'arena.move',{id:battle.id,seq:battle.seq,move:'strike',actor:battle.turn,target:battle.enemies.findIndex(unit=>unit.hp>0)});
    assert.equal(response.status,200);
@@ -2847,14 +2856,15 @@ test('Extreme campaign start, settlement and replay use the new lineups and firs
  const first=(await win(stageFor(31),ids.slice(0,1))).campaignReceipt;
  assert.equal(first.survivors,1);
  assert.equal(first.medals,3);
- assert.equal(first.clearPrize,5_000_000);
+ assert.equal(first.clearPrize,3_840_000);
  assert.equal(first.demonKeys,1);
  f.store(player.id,w=>{w.campaign[20]={firstVersion:5,clearPrize:13_000_000_000}});
  const before=(await f.wallet(player)).coins;
  const finale=await win(stageFor(30));
- assert.equal(finale.campaignReceipt.clearPrize,500_000_000_000_000);
+ assert.equal(finale.campaignReceipt.clearPrize,899_861_333_334);
+ assert.equal(finale.campaignReceipt.masteryPrize,100_000_000_000);
  assert.equal(finale.campaignReceipt.demonKeys,100_000_000);
- assert.equal(finale.earned,756_000_000_000_000);
+ assert.equal(finale.earned,1_000_000_000_000);
  assert.equal((await f.wallet(player)).coins,before+finale.earned);
  const replay=(await win(stageFor(30))).campaignReceipt;
  assert.equal(replay.clearPrize,0);
@@ -3348,7 +3358,7 @@ test('campaign first clears and replays award different bounties once',async()=>
  const first=await clear(),second=await clear();
  assert.equal(first.battle.earned,Math.floor(first.base*65/6)+650+325);
  assert.equal(first.battle.campaignReceipt.clearPrize,650);
- assert.equal(first.battle.campaignRewardVersion,7);
+ assert.equal(first.battle.campaignRewardVersion,campaignRewardVersion);
  assert.equal(first.battle.campaignReceipt.demonKeys,2);
  assert.equal(arenaPlayerXp(first.battle),85);
  assert.equal(arenaPlayerXp({...first.battle,campaignRewardVersion:6}),120);
@@ -3408,6 +3418,39 @@ test('the final campaign stage pays its scaled prize once and preserves active l
  const updated={campaign:30,campaignRewardVersion:4,seq:12,earned:13,enemies:[{hp:0,bounty:15}]};
  settleCampaignClear({coins:13},updated,3);
  assert.deepEqual([updated.campaignReceipt.clearPrize,updated.campaignReceipt.masteryPrize,updated.earned],[13_000_000_000,15_600_000,13_015_600_195]);
+});
+
+test('previously credited Extreme bounties count toward the new cap without removing saved coins',()=>{
+ const oldPrize=500_000_000_000_000,stage=stageFor(30);
+ const base={campaign:stage.id,campaignRewardVersion:7,seq:12,enemies:[...stage.team].map(()=>({hp:0,bounty:3_600_000_000_000}))};
+ for(const alreadyPaid of [750_000_000_000,2_000_000_000_000]){
+  const battle={...base,earned:alreadyPaid},wallet={coins:alreadyPaid};
+  const expected=Math.max(0,stage.maxCoins-alreadyPaid);
+  assert.equal(campaignKnockoutCoins(battle,battle.enemies[0]),expected?2_311_111:0);
+  settleCampaignClear(wallet,battle,4);
+  assert.equal(battle.campaignReceipt.coins,expected);
+  assert.equal(wallet.coins,alreadyPaid+expected);
+ }
+ const preview=campaignView({campaign:{30:{clearPrize:oldPrize,masteryPrize:100_000_000_000_000,firstVersion:7,tempo:true,squad:true}}},
+ 30,{action:'',face:()=>'',colors:[]});
+ assert.match(preview,/title="1,000,000,000,000 coins including bounties and mastery"/);
+ assert.doesNotMatch(preview,/500T|100T|500,000,000,000,000/);
+});
+
+test('water, fire, lightning, shards and piercing impacts use visibly distinct GD sprites',()=>{
+ const sets=[];
+ for(const art of ['wave','magma','storm','crystal','bullet','abyss','gear','lunar']){
+  const sprites=[];
+  paintCombatContact((tile,...args)=>{
+   assert.ok(args.every(Number.isFinite));
+   assert.ok(propSprite(tile)||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'));
+   assert.doesNotMatch(tile,/^burst/);
+   sprites.push(tile);
+  },{x:135,y:105,size:105,phase:.67,art,heavy:true},.28);
+  assert.ok(sprites.length>=8);
+  sets.push(sprites.join('/'));
+ }
+ assert.equal(new Set(sets).size,sets.length);
 });
 
 function addTowerTwoBuildings(kingdom,now){

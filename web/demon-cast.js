@@ -7,6 +7,37 @@ const steered=new Set(['dart','ship','scythe','tide','rail','speed','comet','fir
  'tdDart','ghostShip','lightShip','jetNozzle','plungeCurrent']);
 const rolling=new Set(['cube','gear','saw','circleSeal','prism','planet','retry','pinkSpiral','nodeChip','solarDisk','schafEye']);
 const twins=[-1,1],solo=[1];
+// Each contact uses GD objects from the same effect family as the traveling move.
+const contactThemes={
+ wave:['wash','splash3','iceFlake','waterRibbon'],
+ bullet:['pierce','greenChip','limeArrow','limeRail'],
+ scythe:['slice','whiteCrack','warmStreak','whiteBeam'],
+ crystal:['shatter','crystalBloom','gemShard','mirrorShine'],
+ saw:['rings','gearFrame','whiteCrack','spikeRail'],
+ eye:['seal','circleSeal','goldChip','reticle'],
+ shield:['box','shield','whiteCrack','bluePhase'],
+ pulse:['reset','bluePhase','pixel','whiteBeam'],
+ portal:['fold','arch','key','bluePhase'],
+ storm:['lash','zap','iceFlake','whiteBeam'],
+ magma:['embers','ember2','cinder','volcano'],
+ lunar:['slice','lunar','starlight','whiteBeam'],
+ thorns:['trap','spikeRail','greenChip','spike'],
+ gear:['box','gearFrame','nodeChip','whiteCrack'],
+ comet:['pierce','haloStar','starlight','whiteBeam'],
+ abyss:['well','bluePhase','violetDust','circleSeal'],
+ echo:['reset','whiteOrb','frostDust','whiteBeam'],
+ halo:['bless','haloStar','goldChip','whiteOrb'],
+ prism:['shatter','iceFlare','iceShard','mirrorShine'],
+ meteor:['embers','volcano','cinder','ember2'],
+ orb:['rings','orbRing','whiteOrb','bluePhase'],
+ blood:['slice','redDart','cinder','warmStreak'],
+ chalk:['box','whiteCrack','pixel','monoGate'],
+ disrupt:['seal','lock','corner','reticle']
+};
+const contactAccents={
+ walls:'spikeRail',pierce:'whiteBeam',wash:'waterRibbon',fold:'monoGate',seal:'reticle',well:'circleSeal',
+ trap:'corner',box:'gearFrame',reset:'whiteCrack',bless:'haloStar',rings:'orbRing',shatter:'mirrorShine'
+};
 
 function windup(stamp,trace,q){
  const {a,b,scene,size,angle,at}=trace,[shape,tile,count]=scene.windup;
@@ -117,6 +148,12 @@ function contactOffset(shape,f,t,size,angle){
   }
   case 'reset':return [(f-.5)*spread*2.3,(Math.floor(f*14)%2?.22:-.22)*size,0];
   case 'bless':return [(f-.5)*spread*1.8,-size*(.24+t*.55+Math.sin(f*Math.PI)*.18),0];
+  case 'slice':{
+   const forward=(f-.35)*spread*2.45,side=Math.sin(f*Math.PI)*spread*.44*(f<.5?1:-1);
+   return [Math.cos(angle)*forward-Math.sin(angle)*side,Math.sin(angle)*forward+Math.cos(angle)*side,angle-f*.8];
+  }
+  case 'embers':return [(f-.5)*spread*2.12,-t*size*.68-Math.sin(f*Math.PI)*spread*.45,spin+t*1.3];
+  case 'lash':return [(f-.5)*spread*2.35,Math.sin(Math.floor(f*13)*2)*spread*.43,spin];
   default:return [Math.cos(spin)*spread,Math.sin(spin)*spread*.72,spin];
  }
 }
@@ -131,19 +168,14 @@ function contact(stamp,trace,q){
  const sweep=shape==='pierce'||shape==='wash'||shape==='walls';
  stamp(tile,point.x,point.y,size*(1.08+.46*smooth(time*2)),power*.90,
   sweep?angle:shape==='well'?angle*time*.4:0);
- const burst=1+Math.min(8,Math.floor(time*10));
- if(shape==='rings'||shape==='wash'||shape==='well'||shape==='bless'){
-  for(let i=0;i<2;i++){
-   const expansion=smooth(time*1.65-i*.24);
-   stamp(shape==='well'?'circleSeal':'ring',point.x,point.y,size*(.5+expansion*(i?1.52:1.04)),
-    fade*(i?.44:.66),angle*time,size*(.72+expansion*1.58));
-  }
- }else{
-  stamp('burst'+burst,b.x,b.y,size*(.91+time*.55),Math.min(1,fade*1.48),angle);
- }
+ const accent=contactAccents[shape],reachAtImpact=smooth(time*2.1);
+ const accentHeight=size*(.62+reachAtImpact*.88);
+ if(accent&&accent!==tile)stamp(accent,point.x,point.y,accentHeight,fade*.66,
+  sweep?angle:angle*time*.6,sweep?size*(1+reachAtImpact*1.50):accentHeight);
  for(let i=0;i<count;i++){
   const [x,y,turn]=contactOffset(shape,i/count,time,size,angle);
-  stamp(tile,point.x+x,point.y+y,size*(.27+((i%3)*.075))*(1-time*.36),fade,turn);
+  const fragment=i%3===0?tile:i%2===0?scene.windup[1]:scene.flight[1];
+  stamp(fragment,point.x+x,point.y+y,size*(.24+((i%3)*.075))*(1-time*.39),fade,turn);
  }
  // Echoes follow the targets the battle engine actually hit.
  const reach=smooth(time*2.35)*.84;
@@ -197,5 +229,22 @@ export function paintBasicContact(stamp,{x,y,size,phase,basic,heavy},time){
  for(let i=0;i<count;i++){
   const [dx,dy,turn]=contactOffset(pattern,i/count,time,size,angle);
   stamp(i%2?trail:impact,x+dx,y+dy,size*(.36-(i%3)*.045),fade*.79,turn);
+ }
+}
+
+export function paintCombatContact(stamp,{x,y,size,phase,art,heavy,finishing=false},time){
+ const [shape,emblem,mote,accent]=contactThemes[art]??contactThemes.prism;
+ const fade=(1-time)**1.52,expansion=smooth(time*2);
+ const directed=shape==='pierce'||shape==='slice'||shape==='lash';
+ if(!finishing){
+  const core=shape==='wash'?'splash'+(1+Math.min(5,Math.floor(time*6))):emblem;
+  stamp(core,x,y,size*(.62+expansion*.53),fade*.89,directed?phase:time*.35);
+  const height=size*(directed?.32:.64+expansion*.67);
+  stamp(accent,x,y,height,fade*.70,directed?phase:0,directed?size*(.88+expansion*1.26):height);
+ }
+ const count=heavy?8:5;
+ for(let i=0;i<count;i++){
+  const [dx,dy,turn]=contactOffset(shape,(i+.45)/count,time,size,phase);
+  stamp(i%3===0?emblem:mote,x+dx,y+dy,size*(.16+(i%3)*.06)*(1-time*.32),fade*.82,turn+time*.65);
  }
 }

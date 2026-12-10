@@ -267,7 +267,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(reduce||(!damage&&!blocked))return;
   const {point,width}=boxes.get(to);
   const impact=impactImpulse(origin&&boxes.get(origin).point,point,width,side,share,evt.signature,blocked);
-  impacts.set(to,impact);
+  impacts.set(to,{...impact,art:evt.art,school:evt.school});
   if(!value)return;
   const body=to.closest('.arena-card-body');body.classList.add('is-reeling');
   motion(to,recoilFrames(impact,rest),pace(blocked?285:evt.signature?520:375),'linear').onfinish=()=>body.classList.remove('is-reeling');
@@ -289,13 +289,13 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(kind==='knockout')onBounty?.(index,dest);
   if(announce)say(kind==='knockout'&&evt.sourceName?evt.sourceName+' knocked out '+unitName:unitName+(kind==='knockout'?' knocked out':' entered recovery'));
   const {point,width}=boxes.get(dest);
-  effects?.impact(center(dest),evt,width,center(focus));
+  const impact=impacts.get(dest)||impactImpulse(null,point,width,side,1,true,false);
+  effects?.impact(center(dest),{...evt,art:impact.art,school:impact.school},width,center(focus));
   const settle=()=>{
    body.setAttribute('data-fallen','');body.dataset.defeat=mode;
    dest.classList.add('down');
   };
   if(reduce){settle();return}
-  const impact=impacts.get(dest)||impactImpulse(null,point,width,side,1,true,false);
   const spot=boxes.get(focus).point,anchor={x:spot.x-point.x,y:spot.y-point.y+(mode==='swallowed'?-width*.19:0)};
   const end=mode==='soaked'?'var(--card-soaked)':'var(--card-fallen)';
   const animation=motion(dest,defeatFrames(impact,mode,rest,end,anchor),pace(615),'cubic-bezier(.37,.2,.45,1)','forwards');
