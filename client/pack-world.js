@@ -7,6 +7,7 @@ const clamp=THREE.MathUtils.clamp;
 const loader=new GLTFLoader();
 const smoothstep=THREE.MathUtils.smoothstep;
 const pileStep=extra=>Math.min(.067,.23/Math.max(1,extra));
+const idlePull={grip:.5,sweep:0,rise:0,force:0};
 
 function releaseAsset(scene){
  const textures=new Set(),materials=new Set(),geometries=new Set();
@@ -168,11 +169,11 @@ export function packStudio(){
    pack.rotation.z=-i*.014;
   }
  }
- function bend(){
+ function bend(pull,gust,age){
   const {progress:p,leftTear,rightTear}=state;
-  const stamp=leftTear+'/'+rightTear+'/'+p;
-  if(!pouch||stamp===lastCurl)return;
-  lastCurl=stamp;
+  const stamp=leftTear+'/'+rightTear+'/'+p+'/'+state.direction+'/'+state.pullAt;
+  if(!pouch||(!gust&&stamp===lastCurl))return;
+  lastCurl=gust?'':stamp;
   const span=halfWidth*2,body=pouch.geometry.attributes.position,open=smoothstep(p,.86,1);
   const leftCut=leftTear-.5,rightCut=rightTear-.5;
   // The mouth follows both cuts and flexes just before the seal separates.
@@ -182,7 +183,7 @@ export function packStudio(){
    body.setXYZ(i,x,y-.031*rim,z+Math.sign(z)*.016*rim);
   }
   body.needsUpdate=true;
-  if(!seal||state.releasedAt&&p===1)return;
+  if(!seal)return;
   const pos=seal.geometry.attributes.position,nor=seal.geometry.attributes.normal;
   for(let i=0;i<pos.count;i++){
    const k=i*3,x=flat[k],y=flat[k+1],z=flat[k+2];
@@ -190,9 +191,14 @@ export function packStudio(){
    const peel=Math.max(0,left,right),d=left>=right?1:-1;
    if(!peel&&!lastPeel[i])continue;
    lastPeel[i]=peel;
-   const angle=peel*1.69;
+   const pulled=d===state.direction,force=pulled?pull.force:0;
+   const angle=peel*(1.69+.62*force);
    const lever=peel*span,lift=y-lip,c=Math.cos(angle),s=Math.sin(angle);
-   pos.setXYZ(i,x+d*(lever*(1-c)+lift*s),y+lever*s*.34+lift*(c-1),z+.072*peel*peel);
+   const loose=peel*peel;
+   const wave=pulled?Math.sin(age*.042+(x/span+.5-pull.grip)*11)*gust:0;
+   pos.setXYZ(i,x+d*(lever*(1-c)+lift*s)+(pulled?pull.sweep*.19*loose:0),
+    y+lever*s*.34+lift*(c-1)+(pulled?loose*(pull.rise*.22+force*.10+wave*.075):0),
+    z+loose*(.072+force*.085+wave*.12));
    const nx=normals[k],ny=normals[k+1];
    nor.setXYZ(i,c*nx+d*s*ny,-d*s*nx+c*ny,normals[k+2]);
   }
@@ -234,13 +240,19 @@ export function packStudio(){
    stock.position.y=-.030+.018*THREE.MathUtils.smoothstep(p,.77,1);
    front.rotation.z=-state.direction*Math.sin(p*Math.PI)*.032;
   }
-  bend();
+  const pull=state.pull??idlePull;
+  const age=Math.max(0,(state.releasedAt||now)-(state.pullAt??now));
+  const gust=state.releasedAt?0:pull.force*clamp(1-age/260,0,1);
+  bend(pull,gust,age);
   if(seal){
    const fly=state.releasedAt?clamp((now-state.releasedAt)/425,0,1):0;
+   const drift=pull.sweep||-state.direction*.52;
+   const flutter=Math.sin(fly*25)*Math.sin(fly*Math.PI)*pull.force;
    seal.visible=state.mode!=='open'&&fly<1;
-   seal.position.set(-state.direction*fly*.73,.17*Math.sin(Math.PI*fly)-.22*fly*fly,.2*fly);
-   seal.rotation.set(.8*fly,.4*fly,-state.direction*fly*1.65);
-   if(seal.visible&&state.releasedAt)schedule();
+   seal.position.set(drift*fly*(.69+pull.force*.32),(.17+pull.rise*.18+pull.force*.10)*Math.sin(Math.PI*fly)-.22*fly*fly+flutter*.045,
+    .2*fly+flutter*.065);
+   seal.rotation.set(.8*fly+flutter*.49,drift*.62*fly+flutter*.24,drift*fly*(1.65+pull.force*.71));
+   if(seal.visible&&(state.releasedAt||gust>0))schedule();
   }
   renderer.render(scene,camera);
   state.element.setAttribute('data-rendered','');

@@ -625,6 +625,12 @@
 .live-arena .console-move.has-riposte{border-color:#c2a0e8}
 .live-arena .console-move:disabled{opacity:.88}
 .live-arena .console-move:disabled .move-copy{opacity:.63}
+.live-arena .console-move[data-cooldown]{position:relative;opacity:1;border-color:#454952}
+.live-arena .console-move .move-cooldown{
+ position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:4px 5px;
+ border-radius:inherit;background:#05070be3;color:#f8f7ff;pointer-events:none;text-align:center;
+ font-size:clamp(9px,1.25vw,16px);line-height:1.16;
+}
 .live-arena .command.is-resolving .console-move{opacity:.67}
 .live-arena .console-move :is(strong,.move-math){color:#f7fcff;text-shadow:0 1px #020509}
 .live-arena .console-move small{color:#b5c8cc}

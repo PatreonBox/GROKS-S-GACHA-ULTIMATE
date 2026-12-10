@@ -3,8 +3,10 @@ import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
 export const endlessDuration=300;
-export const remixPhysicsVersion=8;
+const tileSpikeVersion=9;
+export const remixPhysicsVersion=tileSpikeVersion;
 const waveGrid=8;
+const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
 const BALL_RADIUS=12,BALL_GRAVITY=1600;
 const bTrackSeconds=23.952;
@@ -254,8 +256,15 @@ function funkCourse(remix,version){
   [1560,33,25],[1588,28,25],[1812,40,27],[2122,28,24],[2150,34,23],[2408,42,29],[2435,30,24],[2630,35,25]]){
   course.hazards.push(spike(x,groundAt(course,x),h,w));
  }
+ const finalWidth=22,finalRise=85,finalX=3191;
+ const finalBase=version>=tileSpikeVersion?FLOOR-finalRise+finalWidth:FLOOR;
  course.hazards.push(spike(2860,FLOOR,52,30),spike(2994,FLOOR,39,38),
-  spike(3111,FLOOR,60,32),spike(3191,FLOOR,85,22),spike(3097,CEILING,49,50,true));
+  spike(3111,FLOOR,60,32),spike(finalX,finalBase,finalRise,finalWidth),spike(3097,CEILING,49,50,true));
+ if(finalBase<FLOOR){
+  // A block carries the last spike to the 99% orb's original jump clearance.
+  const left=finalX-finalWidth/2,right=finalX+finalWidth/2;
+  course.hazards.push(shape([[left,finalBase],[right,finalBase],[right,FLOOR],[left,FLOOR]],'block'));
+ }
  function addOrb(x,y,tight=false){course.orbs.push({x,y,rx:tight?15:21,ry:tight?20:26,power:orbPower,tight})}
  // These centers are aligned to the jump physics and an achievable chain of separate taps.
  const first=2895,second=3038,third=end*.99,start=2807;
@@ -265,7 +274,13 @@ function funkCourse(remix,version){
  return course;
 }
 
-function indexCourse(course){
+function indexCourse(course,version){
+ if(version>=tileSpikeVersion)course.hazards=course.hazards.map(hazard=>{
+  if(hazard.kind!=='spike'&&hazard.kind!=='ceiling')return hazard;
+  const width=Math.min(spikeTile,hazard.maxX-hazard.minX);
+  const height=Math.min(width,hazard.maxY-hazard.minY);
+  return spike(hazard.points[1][0],hazard.points[0][1],height,width,hazard.kind==='ceiling');
+ });
  course.hazards.sort((a,b)=>a.minX-b.minX);
  course.hazardReach=course.hazards.reduce((wide,{minX,maxX})=>Math.max(wide,maxX-minX),0);
  return course;
@@ -298,7 +313,7 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
   course.tunnel=waveTunnel(course.tunnel);course.hazards=tunnelWalls(course.tunnel);
  }
  if((remix.mark==='MINI'&&version>=4)||(remix.mark==='RINGS'&&version>=7)||['99%','BLINK'].includes(remix.mark))course.musicSync=true;
- return indexCourse({...course,legacy,waveVersion:version});
+ return indexCourse({...course,legacy,waveVersion:version},version);
 }
 
 export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
@@ -374,7 +389,7 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
    course.tunnel=wave&&version>=8?waveTunnel(nodes):nodes;
    course.hazards=tunnelWalls(course.tunnel);
   }
-  indexCourse(course);
+  indexCourse(course,version);
  }
  course.ensure=ensure;ensure(0);
  return course;

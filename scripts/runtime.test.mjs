@@ -52,7 +52,7 @@ import worker from '../dist/server/index.js';
 
 const publicOrigin='https://gd-fixture.up.railway.app';
 
-test('a pack tears from either edge and keeps both cuts until they meet',t=>{
+test('a pack keeps both cuts and animates the seal using the grip and pull',t=>{
  let paint;
  const oldRequest=globalThis.requestAnimationFrame,oldCancel=globalThis.cancelAnimationFrame;
  globalThis.requestAnimationFrame=callback=>{paint=callback;return 1};
@@ -97,6 +97,36 @@ test('a pack tears from either edge and keeps both cuts until they meet',t=>{
    dispose();
   }
  }
+ function pullSeal(startX,endX,endY,elapsed){
+  const button=new EventTarget(),poses=[];
+  let opened=false;
+  Object.assign(button,{classList:{add(){}},setAttribute(){},getBoundingClientRect:()=>({left:10,width:100}),
+   setPointerCapture(){},hasPointerCapture:()=>false});
+  const dispose=bindPackTear(button,{reduced:()=>false,onStart(){},onOpen(){opened=true},
+   onProgress:(left,right,fromRight,pull)=>poses.push({left,right,fromRight,...pull})});
+  function move(type,clientX,clientY,timeStamp){
+   const event=Object.assign(new Event(type),{pointerId:1,button:0,isPrimary:true,clientX,clientY});
+   Object.defineProperty(event,'timeStamp',{value:timeStamp});
+   button.dispatchEvent(event);
+  }
+  move('pointerdown',startX,80,1000);
+  move('pointermove',endX,endY,1000+elapsed);
+  assert.equal(opened,false,'the lid is still peeling at the end of a fast drag');
+  const advance=paint;paint=null;advance?.(performance.now()+220);
+  dispose();
+  return {...poses.at(-1),opened};
+ }
+ const gentle=pullSeal(20,51,57,220),fast=pullSeal(20,51,57,20);
+ assert.equal(fast.fromRight,false);
+ assert.equal(fast.grip,.1);
+ assert.equal(fast.rise,.23);
+ assert.equal(fast.left,gentle.left);
+ assert.ok(fast.force>gentle.force);
+ const yank=pullSeal(102,189,-33,20);
+ assert.equal(yank.fromRight,true);
+ assert.equal(yank.left,0);
+ assert.equal(yank.right,1);
+ assert.equal(yank.opened,true);
 });
 
 test('Breakwater sweeps through thin edges and leaves the open notch of a concave ramp clear',()=>{

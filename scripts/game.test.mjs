@@ -3858,12 +3858,28 @@ test('current cube courses have flat ground and full-clear replays with early an
  }
 });
 
+test('current normal and Endless spikes fit a tile and earlier layouts keep their original hitboxes',()=>{
+ const triangular=course=>course.hazards.filter(({kind})=>kind==='spike'||kind==='ceiling');
+ for(const id of [6508283,13519,44062068]){
+  const remix=findRemix(id),previous=triangular(makeCourse(remix,{version:8}));
+  assert.ok(previous.some(s=>s.maxY-s.minY>s.maxX-s.minX));
+  for(const course of [makeCourse(remix),createEndlessCourse(remix,42)]){
+   const spikes=triangular(course);
+   assert.ok(spikes.length>0);
+   for(const s of spikes){
+    const width=s.maxX-s.minX;
+    assert.ok(width<=30&&s.maxY-s.minY<=width);
+   }
+  }
+ }
+});
+
 test('Future Funk clears when all three pink orbs are tapped along the finale route',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
- for(const missed of [false,true]){
+ for(const missed of [-1,0,2]){
   const runner=newAttempt(course,course.finale);
-  const inputs=[2807,...course.orbs.slice(missed?1:0).map(orb=>orb.x-1)];
+  const inputs=[2807,...course.orbs.filter((_,i)=>i!==missed).map(orb=>orb.x-1)];
   let next=0,result;
   do{
    if(runner.x>=inputs[next]){
@@ -3871,8 +3887,8 @@ test('Future Funk clears when all three pink orbs are tapped along the finale ro
    }
    result=advanceRunner(runner,course,remix,STEP);
   }while(result==='running');
-  assert.equal(result,missed?'crash':'clear');
-  if(!missed)assert.deepEqual([...runner.orbs],[0,1,2]);
+  assert.equal(result,missed>=0?'crash':'clear');
+  if(missed<0)assert.deepEqual([...runner.orbs],[0,1,2]);
  }
 });
 

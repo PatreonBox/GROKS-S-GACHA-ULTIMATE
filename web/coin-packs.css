@@ -89,12 +89,17 @@
 .pack-photo-body{clip-path:polygon(0 var(--lip),100% calc(var(--lip) - .3%),100% 100%,0 100%);transform:translateY(calc(var(--peel)*3%))}
 .pack-photo-seal{clip-path:polygon(var(--cut-left) var(--foil-top,0%),var(--cut-right) var(--foil-top,0%),var(--cut-right) var(--lip),var(--cut-left) var(--lip))}
 .pack-photo-strip{
+ --strip-sweep:0;--strip-rise:0;--strip-force:0;
  clip-path:polygon(var(--edge) var(--foil-top,0%),var(--cut) var(--foil-top,0%),var(--cut) var(--lip),var(--edge) var(--lip));
  transform-origin:var(--cut) var(--lip);
- transform:translateY(calc(var(--grip-tear)*-2%)) rotate(calc(var(--grip-side)*var(--grip-tear)*17deg));
+ transform:translate(calc(var(--strip-sweep)*var(--grip-tear)*12%),calc(var(--grip-tear)*(-2% - var(--strip-rise)*16% - var(--strip-force)*5%)))
+  rotate(calc(var(--grip-side)*var(--grip-tear)*(17deg + var(--strip-force)*14deg))) rotateX(calc(var(--strip-rise)*var(--grip-tear)*-52deg));
 }
 .pack-photo-strip-left{--edge:0%;--cut:var(--cut-left);--grip-tear:var(--left-tear);--grip-side:1}
 .pack-photo-strip-right{--edge:100%;--cut:var(--cut-right);--grip-tear:var(--right-tear);--grip-side:-1}
+.mesh-pack[data-tear-side="left"] .pack-photo-strip-left,.mesh-pack[data-tear-side="right"] .pack-photo-strip-right{
+ --strip-sweep:var(--pull-sweep,0);--strip-rise:var(--pull-rise,0);--strip-force:var(--pull-force,0);
+}
 .pack-photo .pack-photo-inner{
  inset:calc(var(--lip) + 3% - var(--cards-left,0) * .55%) 9% auto;height:calc(1% + var(--cards-left,0) * .55%);
  border-radius:2px 2px 0 0;background:repeating-linear-gradient(#c8c8d6 0 1px,#424557 1px 2px);opacity:var(--peel)
@@ -103,8 +108,16 @@
 .mesh-pack[data-rendered]>.pack-photo{visibility:hidden}
 .mesh-pack[data-model-mode="open"]{--peel:1}
 .mesh-pack[data-model-mode="open"] :is(.pack-photo-strip,.pack-photo-seal){visibility:hidden}
-.mesh-pack.strip-released .pack-photo-strip{animation:pack-poster-release .43s ease-in both}
-@keyframes pack-poster-release{to{transform:translate(calc(var(--grip-side)*-62%),14%) rotate(calc(var(--grip-side)*-64deg));opacity:0}}
+.mesh-pack.strip-released .pack-photo-strip{
+ --strip-off:calc(var(--pull-sweep,0)*76% - var(--grip-side)*18%);
+ --strip-turn:calc(var(--pull-sweep,0)*100deg - var(--grip-side)*25deg);
+ animation:pack-poster-release .43s ease-in both;
+}
+@keyframes pack-poster-release{
+ 43%{transform:translate(calc(var(--strip-off)*.44),calc(-7% - var(--pull-rise,0)*17% - var(--pull-force,0)*5%))
+  rotate(calc(var(--strip-turn)*.48)) rotateX(calc(18deg + var(--pull-force,0)*43deg))}
+ to{transform:translate(var(--strip-off),19%) rotate(var(--strip-turn)) rotateX(-24deg);opacity:0}
+}
 #packReveal .tear-target{width:var(--tear-width);height:auto;aspect-ratio:.63;transform:none;overflow:visible}
 #packReveal{user-select:none}
 #packReveal .tear-target:focus-visible{outline:none}

@@ -230,6 +230,7 @@
  white-space:nowrap;
  vertical-align:middle;
 }
+.game-card-stat-line {display:inline-flex;min-width:0;align-items:center;gap:inherit}
 .game-card-stat-value {min-width:0;overflow:hidden;text-overflow:ellipsis}
 img.game-card-stat-icon {
  flex:none;
@@ -516,12 +517,13 @@ img.game-card-stat-icon.sword {
 }
 .game-card.collectible-card .game-card-stats{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:2px;
- font-size:clamp(9px,var(--stat-size,7cqw),30px);font-weight:750;line-height:1.1;
+ font-size:clamp(9px,9.4cqw,30px);font-weight:750;line-height:1.1;
 }
 .collectible-card .game-card-stats>.game-card-stat{
  gap:.18em;padding:.17em .14em;border:1px solid #bdd5ed40;border-radius:3px;background:#0b1320eb;
- justify-content:center;
+ justify-content:center;container-type:inline-size;
 }
+.collectible-card .game-card-stats .game-card-stat-line{font-size:min(1em,var(--stat-fit,15cqw))}
 .collectible-card .collectible-footer .game-card-stat{color:#ffb2bc}
 .collectible-card .collectible-footer .fighter-atk{color:#9de8ff}
 .collectible-card .collectible-footer .game-card-stat-value{display:inline-flex;align-items:baseline;gap:.17em;white-space:nowrap}

@@ -46,7 +46,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  const kind=stage.dataset.drill,art=kind==='endurance'?{portals:drillSprites.portals.map(load)}:kind==='saw'?{saw:load(drillSprites.saw),arrow:load('/assets/ui/nav-arrow.webp')}:{};
  let travel=0,lastDistance=0;
  const panelImage=load('/training-art/blue-platform-tile.webp');
- const spikeAtlas=load('/training-art/spike-atlas.webp');
+ const spikeAtlas=load(drillSprites.spikeAtlas);
  const cubePortrait=arcadeCubePortrait(avatar,redraw);
  if(renderer.kind==='webgl'&&kind!=='saw'){
   import('/drill-avatar.js').then(({buildDrillAvatar})=>buildDrillAvatar(avatar,createGeometry())).then(({mesh,faceCanvas,glowCanvas})=>{

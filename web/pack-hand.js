@@ -9,7 +9,7 @@ export const packAmbience='<div class="pack-ambience" aria-hidden="true">'+squar
 export const packEffects='<div class="pack-effects" aria-hidden="true"></div>';
 export const cardExitFraction=.52;
 
-export function packBurst(anchor,{x=.5,y=.5,count=12,spread=1}={}){
+export function packBurst(anchor,{x=.5,y=.5,count=12,spread=1,windX=0,windY=0}={}){
  const effects=anchor.closest('.opening-theater')?.querySelector('.pack-effects');
  if(!effects||!Element.prototype.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const bounds=anchor.getBoundingClientRect(),layer=effects.getBoundingClientRect();
@@ -27,7 +27,7 @@ export function packBurst(anchor,{x=.5,y=.5,count=12,spread=1}={}){
  particles.forEach((spark,i)=>{
   const angle=(i+Math.random()*.45)*2*Math.PI/count;
   const flight=distance*(.42+Math.random()*.58);
-  const x=Math.cos(angle)*flight,y=Math.sin(angle)*flight;
+  const x=Math.cos(angle)*flight+windX*distance,y=Math.sin(angle)*flight+windY*distance;
   const rotate=(i%2?1:-1)*(60+(i*27)%115);
   const animation=spark.animate([
    {transform:'translate(-50%,-50%) rotate(45deg) scale(.25)',opacity:0},

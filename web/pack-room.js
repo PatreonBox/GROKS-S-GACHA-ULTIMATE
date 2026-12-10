@@ -1040,19 +1040,21 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const stopFollowing=bindOpeningFollow(target,openingModel,reduced);
   const sealHeight=parseFloat(target.firstElementChild.style.getPropertyValue('--lip'))/100;
   let lastSpark=0;
-  const stopTear=bindPackTear(target,{reduced,onCut:ripping.advance,onPause:ripping.pause,onProgress:(left,right,fromRight)=>{
-   openingModel?.tear(left,right,fromRight);
+  const stopTear=bindPackTear(target,{reduced,onCut:ripping.advance,onPause:ripping.pause,onProgress:(left,right,fromRight,pull)=>{
+   openingModel?.tear(left,right,fromRight,pull);
    const total=left+right;
    if(total-lastSpark<.12||total>=1)return;
    lastSpark=total;
-   packBurst(target,{x:(fromRight?1-right:left)*.86+.07,y:sealHeight,count:5,spread:.47});
+   packBurst(target,{x:(fromRight?1-right:left)*.86+.07,y:sealHeight,count:4+Math.round(pull.force*4),spread:.43+pull.force*.29,
+    windX:pull.sweep*.55,windY:-pull.rise*.65});
   },onStart:()=>{
    stopFollowing();
    stage='peeling';target.closest('.opening-theater').dataset.packPhase='peeling';
    reveal.querySelector('.tear-caption').innerHTML=gdText('Opening…');
-  },onOpen:()=>{
+  },onOpen:(pull,edge)=>{
    openingModel?.releaseSeal();
-   packBurst(target,{y:sealHeight,count:20,spread:1.12});
+   packBurst(target,{x:edge*.86+.07,y:sealHeight,count:16+Math.round(pull.force*9),spread:.9+pull.force*.44,
+    windX:pull.sweep*.65,windY:-pull.rise*.72-.2});
    dealPack(p);
   }});
   releaseTear=()=>{stopFollowing();stopTear()};

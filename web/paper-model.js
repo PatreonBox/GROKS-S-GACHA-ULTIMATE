@@ -1,7 +1,7 @@
 import {playableCard,readyCardArtwork} from './card-frame.js';
 import {cardBackMark} from './card-print.js';
 import {cardRarity} from './card-rarity.js';
-import {editionOf,finishOf} from './card-copies.js';
+import {copyCondition,copyProgress,editionOf,finishOf} from './card-copies.js';
 import {finishClass} from './card-finishes.js';
 import {ownedPrintStats} from './battle-engine.js';
 import {height,contains,area,insidePoint,perimeterEdges,edgePath,preparePaperFolds,facetMatrix,fragments,oldFolds} from './paper-geometry.js';
@@ -58,7 +58,7 @@ export function paperModel(orbit){
   activeCopy=key;orbit.replaceChildren();nodes=[];paintedWidth=0;
  }
  function setPrint(card,w,key,cover){
-  const printKey=[card.id,key,JSON.stringify(copyProgress(card,w,key)||{})].join('/');
+  const printKey=[card.id,key,copyCondition(card,key),JSON.stringify(copyProgress(card,w,key)||{})].join('/');
   if(printKey!==activeCopy){
    const row=card.row,finish=finishOf(key),rarity=cardRarity(row,row[10]);
    const face=playableCard({...card,paper:undefined,paperCopies:undefined,finish,edition:editionOf(key)},cover,{stats:ownedPrintStats(card,w,key),eager:true,artSize:'high',classes:'inspected-print'});

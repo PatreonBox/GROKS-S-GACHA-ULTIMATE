@@ -68,12 +68,16 @@ export function mountPack(element,pack,mode='preview',count=1,cardCount=0){
   },
   setCardsLeft,
   stack:setStack,
-  tear(leftTear,rightTear,fromRight){
+  tear(leftTear,rightTear,fromRight,pull){
    const progress=leftTear+rightTear;
    element.style.setProperty('--peel',progress);
    element.style.setProperty('--left-tear',leftTear);
    element.style.setProperty('--right-tear',rightTear);
-   update({progress,leftTear,rightTear,direction:fromRight?-1:1});
+   element.dataset.tearSide=fromRight?'right':'left';
+   element.style.setProperty('--pull-sweep',pull.sweep);
+   element.style.setProperty('--pull-rise',pull.rise);
+   element.style.setProperty('--pull-force',pull.force);
+   update({progress,leftTear,rightTear,direction:fromRight?-1:1,pull,pullAt:performance.now()});
   },
   releaseSeal(){element.classList.add('strip-released');update({releasedAt:performance.now()})},
   dispose(){const index=views.indexOf(state);if(index>=0){views.splice(index,1);refresh()}}

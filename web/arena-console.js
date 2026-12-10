@@ -20,9 +20,9 @@ function commands(b,actor,target){
    artwork:skillArtwork(kit,'basic'),reason:'',bonus:!!riposte,note:riposte?'+'+ripostePct+'% riposte · +1 charge':'+1 charge',
    detail:technique(kit,kit.basic).text+' If the enemy survives, primes the '+linkOrbs[a.role].name+' for two turns.'};
   const borrowed=mirroredSkill(kit,victim,arenaSkillsFor),boost=hasOpening(kit.trigger,a,victim,b.enemies);
-  return {id,key,charge:cost,ultimate:id==='ultimate',label,name:title(kit.signatureName),art:kit.signatureArt,
+  return {id,key,charge:cost,cooldown:wait,ultimate:id==='ultimate',label,name:title(kit.signatureName),art:kit.signatureArt,
    artwork:skillArtwork(kit,'signature'),
-   reason:wait?'Cooldown · '+wait+'T':b.charge<cost?'Needs '+cost+' charge':'',
+   reason:wait?'Cooldown: '+wait+(wait===1?' Turn':' Turns'):b.charge<cost?'Needs '+cost+' charge':'',
    note:cost+' charge'+(linked?' · Orb link':borrowed?' · Mirror':boost?' · +20% opening':''),
    detail:(borrowed?'Copies '+borrowed.signatureName+'. '+signatureDetail(borrowed):signatureDetail(kit))+
     (linked?' Triggers the '+linkOrbs[orb.role].name+'.':'')+' Special attacks share this card’s cooldown.'};
@@ -55,7 +55,11 @@ export function consoleView(b,actor,target,enc){
   const impact=m.reason||(m.id==='guard'?(f.incoming?'~'+stat(f.incoming)+' incoming':'Safe this turn'):'~'+stat(f.dealt)+' DMG'+(f.knockouts?' · KO':''));
   const answer=f?(f.stopsCast?'Stops the enemy cast':f.injuries?'An ally may fall':'Enemy reply ~'+stat(f.incoming)+' DMG'):'';
   const key=String(m.key);
-  return '<button class="console-move'+(m.bonus?' has-riposte':'')+'" data-move="'+m.id+'" data-charge="'+m.charge+'"'+(m.ultimate?' data-ultimate':'')+' style="--move:'+m.color+'" '+(m.reason?'disabled ':'')+'title="'+enc(m.detail+(answer?' '+answer+'.':''))+'" aria-label="'+enc(m.label+' · '+m.name+'. '+impact+'. '+m.note+'. '+m.detail)+'">'+arenaMoveContents({...m,art:m.id==='guard'?'cover':m.art,impact,key},enc)+'</button>';
+  const cooldown=m.cooldown?'<span class="move-cooldown" aria-hidden="true">'+gdText(m.reason)+'</span>':'';
+  return '<button class="console-move'+(m.bonus?' has-riposte':'')+'" data-move="'+m.id+'" data-charge="'+m.charge+'"'+(m.ultimate?' data-ultimate':'')+
+   (m.cooldown?' data-cooldown="'+m.cooldown+'"':'')+' style="--move:'+m.color+'" '+(m.reason?'disabled ':'')+
+   'title="'+enc((m.cooldown?m.reason+'. ':'')+m.detail+(answer?' '+answer+'.':''))+'" aria-label="'+enc(m.label+' · '+m.name+'. '+impact+'. '+m.note+'. '+m.detail)+'">'+
+   arenaMoveContents({...m,art:m.id==='guard'?'cover':m.art,impact:m.cooldown?'':impact,key},enc)+cooldown+'</button>';
  }).join('');
  return '<section class="command live-console" aria-label="Turn controls"><div class="console-heading"><h2>'+gdText('Turn controls')+'</h2>'+arenaCharge(b.charge,3)+'</div><div class="command-matchup"><span class="cmd-names"><b title="'+enc(a.name)+'">'+enc(a.name)+'</b><span class="aim-symbol" aria-hidden="true">›</span><strong title="'+enc(victim.name)+'">'+enc(victim.name)+'</strong></span><button class="outline move-library-button" data-move-library>'+ico('list')+' '+gdText('Moves')+'</button></div><div class="command-rack">'+deck+'</div><div class="command-foot"><p class="link-readout" style="--orb:'+link.color+'">'+arenaOrb(link.sprite)+enc(orbLine)+'</p></div></section>';
 }

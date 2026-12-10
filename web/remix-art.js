@@ -107,7 +107,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  });
  if(course.orbs.length)arcadeCutout(arcadeSprites.pinkOrb).then(sprite=>{pinkOrb=sprite;onReady?.();});
  if(hive)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
- const spikeSprite=image(drillSprites.spike,onReady);
+ const spikeAtlas=image(drillSprites.spikeAtlas,onReady);
  const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt?image(drillSprites.mini,onReady):null;
  const tiles=tilePattern(ctx,theme,tint),wall=ctx.createLinearGradient(0,0,0,H);
  wall.addColorStop(0,'#0c1327');wall.addColorStop(.34,theme.wall);wall.addColorStop(.63,theme.wall);wall.addColorStop(1,'#091222');
@@ -242,12 +242,16 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   material([[0,bank],[x,bank],[x,viewHeight-top],[0,viewHeight-top]],[[0,bank],[x,bank]],1);
  }
  function shard(obstacle){
-  const p=obstacle.points.map(([x,y])=>[drawX(x),y]),[a,b,c]=p;
-  if(spikeSprite.naturalWidth){
-   const h=Math.abs(a[1]-b[1]),w=Math.abs(c[0]-a[0]);
-   ctx.save();ctx.translate(b[0],(a[1]+b[1])/2);
+  const p=obstacle.points.map(([x,y])=>[drawX(x),y]),[left,tip,right]=p;
+  if(spikeAtlas.naturalWidth){
+   const width=right[0]-left[0],height=Math.abs(left[1]-tip[1]);
+   ctx.save();
+   tracePath(ctx,p);ctx.closePath();ctx.clip();
+   ctx.translate(tip[0],left[1]);
    if(obstacle.kind==='ceiling')ctx.scale(1,-1);
-   ctx.drawImage(spikeSprite,-w/2,-h/2,w,h);ctx.restore();
+   // The atlas holds the flat triangular face in its left half.
+   ctx.drawImage(spikeAtlas,0,0,spikeAtlas.naturalWidth/2,spikeAtlas.naturalHeight,-width/2,-height,width,height);
+   ctx.restore();
   }else path(ctx,p,theme.wall,theme.light,1.5);
  }
  function drawBee(obstacle){

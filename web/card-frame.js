@@ -31,17 +31,20 @@ export function cardStat(kind,value,{maxHp,live=false}={}){
  const hp=kind==='hp',unit=hp?' HP':' ATK',tag=live?'small':'span';
  const vital=maxHp!==undefined;
  const title=vital?'Maximum HP '+rankFormat.format(maxHp):rankFormat.format(value)+unit;
- return '<'+tag+' class="game-card-stat'+(hp?'':' fighter-atk')+'" title="'+title+'">'+cardStatIcon(kind)+
+ return '<'+tag+' class="game-card-stat'+(hp?'':' fighter-atk')+'" title="'+title+'"><span class="game-card-stat-line">'+cardStatIcon(kind)+
   '<span class="game-card-stat-value"><span'+(vital?' data-vital':'')+'>'+stat(value)+'</span>'+
-  '<span class="game-card-stat-unit">'+unit+'</span></span></'+tag+'>';
+  '<span class="game-card-stat-unit">'+unit+'</span></span></span></'+tag+'>';
 }
 
+// Allow for the wider Kingdom Print glyphs when the same card is used in different panels.
+const statRoom=text=>Array.from(text).reduce((room,char)=>room+(/[0-9]/.test(char)?.87:'.,'.includes(char)?.29:.94),0);
 export function cardStats({hp,maxHp,attack}){
  const live=hp!==undefined;
- // Size both halves together so the unit never shrinks compared with its value.
- const length=Math.max(stat(maxHp).length,stat(attack).length);
- const scale=Math.min(9.4,46/(3.12+length*.59)).toFixed(2);
- return '<span class="game-card-stats'+(live?' fighter-numbers':'')+'" style="--stat-size:'+scale+'cqw">'+
+ const health=stat(maxHp);
+ const hpRoom=live&&maxHp>=1000?Math.max(statRoom(health),statRoom('999.9'+health.replace(/^[\d.,]+/,''))):statRoom(health);
+ const textRoom=Math.max(hpRoom+1.7,statRoom(stat(attack))+2.54);
+ const fit=(100/(1.39+textRoom)).toFixed(2);
+ return '<span class="game-card-stats'+(live?' fighter-numbers':'')+'" style="--stat-fit:'+fit+'cqw">'+
   cardStat('hp',live?hp:maxHp,{maxHp:live?maxHp:undefined,live})+cardStat('attack',attack,{live})+'</span>';
 }
 
