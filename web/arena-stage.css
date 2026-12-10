@@ -105,7 +105,7 @@
 .card-edge-left,.card-edge-right{height:100%;width:var(--depth);top:0;transform:rotateY(90deg)}
 .card-edge-left{left:0}.card-edge-right{left:100%}
 .arena-card-body .full-card{width:100%;cursor:pointer;backface-visibility:hidden;transform:translateZ(.2px)}
-.arena-card-body .full-card.down{opacity:.67}
+.arena-card-body[data-fallen]>.full-card{visibility:hidden}
 .arena-world .versus{display:flex;justify-content:center;align-items:center;gap:12px;touch-action:none;position:relative;transform:translateZ(13px);margin:16px 0}
 .arena-world .versus::before,.arena-world .versus::after{display:none}
 .arena-view.is-overhead .arena-slot{--card-rest:translateZ(0px)}

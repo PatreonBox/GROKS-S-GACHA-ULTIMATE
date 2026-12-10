@@ -26,6 +26,7 @@ import {topDemonAttacks} from '../web/top-demon-attacks.js';
 import {arenaSprite,motifSprite,signatureSprite,ultimateSprite} from '../web/arena-sprites.js';
 import {areaContacts} from '../web/card-combat.js';
 import {defeatFromHit} from '../web/arena-defeat.js';
+import {defeatFrames} from '../web/card-motion.js';
 import {maxPracticeProgress,openPvpPractice,practiceCatalogue} from '../web/pvp-practice.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
 import {paintBasicContact,paintDemonCast,paintRankedBasic} from '../web/demon-cast.js';
@@ -3085,6 +3086,13 @@ test('lethal attacks use their element and fire changes to ash only at high over
   applyMove(duel,{kind:'strike',target:0});
   assert.equal(target.defeat,defeat,'the shield absorbs damage before the ash threshold');
  }
+});
+
+test('card flips keep the two 3D faces intact and fade cards that disappear',()=>{
+ const impact={x:0,y:24,twist:1,force:1};
+ const frames=mode=>defeatFrames(impact,mode,'translateZ(0px)','rotateY(180deg)');
+ for(const mode of ['flip','burned','soaked'])assert.ok(frames(mode).every(frame=>!Object.hasOwn(frame,'opacity')));
+ for(const mode of ['ashes','swallowed','void'])assert.equal(frames(mode).at(-1).opacity,0);
 });
 
 test('admin PvP practice offers the draw pools in every finish and runs a local max-level fight',async()=>{

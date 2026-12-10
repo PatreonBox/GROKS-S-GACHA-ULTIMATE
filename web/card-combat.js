@@ -90,6 +90,12 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
  function particle(type,host){
   const e=document.createElement('i');e.className=type;e.setAttribute('aria-hidden','true');host.append(e);particles.push(e);return e;
  }
+ function damageTag(kind,card){
+  const tag=particle('damage-tag '+kind,field),point=center(card);
+  tag.style.left=point.x+'px';
+  tag.style.top=(point.y+(kind==='payout'?.07:-.14)*boxes.get(card).height)+'px';
+  return tag;
+ }
  function title(evt,caster,timing,level){
   if(reduce||!evt.signature)return;
   const {ultimate,duration}=timing;
@@ -230,7 +236,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    if(kind==='heal'&&damage>0)support('heal',to,'heal');
   }else if(!evt.area)contact(evt,to,impactSound,u.maxHp);
   if(kind!=='guard'||damage){
-   const pop=particle('damage-tag '+(defend?'repair':kind==='execute'?'execution-tag':''),to);
+   const pop=damageTag(defend?'repair':kind==='execute'?'execution-tag':'',to);
    pop.textContent=kind==='execute'?'FINISHED · −'+amount(damage):defend?'+'+amount(damage)+' HP':
     evt.evasion?(damage?'DODGE · −'+amount(damage):'NULLIFIED'):damage?'−'+amount(damage):evt.absorbed?'BLOCK':'MISS';
    if(evt.riposte&&origin)pop.classList.add('riposte-tag');
@@ -278,7 +284,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
    if(before.remix===86407629)sound.play('waveCut');
    if(before.remix===10565740)sound.play('bloodDrip');
   }
-  if(kind==='knockout'&&evt.amount>0)particle('damage-tag payout',dest).innerHTML='+'+amount(evt.amount)+' <img class="bounty-coin" src="/assets/packs/coin.png" alt="coins">';
+  if(kind==='knockout'&&evt.amount>0)damageTag('payout',dest).innerHTML='+'+amount(evt.amount)+' <img class="bounty-coin" src="/assets/packs/coin.png" alt="coins">';
   if(kind==='knockout')onBounty?.(index,dest);
   if(announce)say(kind==='knockout'&&evt.sourceName?evt.sourceName+' knocked out '+unitName:unitName+(kind==='knockout'?' knocked out':' entered recovery'));
   const {point,width}=boxes.get(dest);
@@ -314,19 +320,19 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
     if(kind==='heal'||kind==='follow'){hit(evt,dest,origin);return}
     if(evt.shield!==undefined)updateShield(dest,evt.shield,before[side][index].maxHp);
     if(kind==='link'){
-     const tag=particle('damage-tag payout',dest);tag.textContent=evt.name+' link';
+     const tag=damageTag('payout',dest);tag.textContent=evt.name+' link';
      say(evt.name+' activated');sound.play('charged',{level:.72});
      effects?.launch(center(dest),center(dest),{school:evt.school,signature:true},pace(290));
      return;
     }
     if(kind==='status'){
-     const tag=particle('damage-tag tactic-tag',dest);tag.textContent=evt.name;
+     const tag=damageTag('tactic-tag',dest);tag.textContent=evt.name;
      if(evt.cue==='dodge'||evt.name==='Nullify ready')support('softDodge',dest,'sweep',.15);
      else if(evt.name==='Signature sealed')support('interrupt',dest,'interrupt',.37);
      else if(evt.cue)sound.play(evt.cue,{level:.37});
      return;
     }
-    const tag=particle('damage-tag '+(kind==='shield'?'repair':'payout'),dest);
+    const tag=damageTag(kind==='shield'?'repair':'payout',dest);
     tag.textContent=kind==='shield'?'+'+amount(evt.amount)+' shield':evt.name;
     if(kind==='shield')shieldSound(dest);else support(kind,dest,'interrupt');
     say(kind==='shield'?unitName+' · Barrier':evt.name);

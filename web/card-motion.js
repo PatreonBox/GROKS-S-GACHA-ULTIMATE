@@ -35,10 +35,13 @@ export function defeatFrames(impact,mode,rest,end,anchor){
  const soaks=mode==='soaked',ashes=mode==='ashes';
  const pose=(distance,lift,turn,scale)=>'translate3d('+distance*x+'px,'+distance*y+'px,'+lift+'px) '+rest+
   ' rotateY('+turn+'deg) scale('+scale+')';
- return [
-  {transform:pose(0,0,0,1),opacity:1},
-  {offset:.22,transform:pose(.42,18+12*force,38,1.04),opacity:1},
-  {offset:.63,transform:pose(.51,14,146,ashes?.73:soaks?.88:.96),opacity:ashes?.65:1},
-  {transform:ashes?pose(0,4,180,.39):end,opacity:ashes?0:1}
+ const frames=[
+  {transform:pose(0,0,0,1)},
+  {offset:.22,transform:pose(.42,18+12*force,38,1.04)},
+  {offset:.63,transform:pose(.51,14,146,ashes?.73:soaks?.88:.96)},
+  {transform:ashes?pose(0,4,180,.39):end}
  ];
+ // Opacity animation flattens the two faces into a single mirrored surface.
+ if(ashes)frames.forEach((frame,i)=>{frame.opacity=[1,1,.65,0][i]});
+ return frames;
 }
