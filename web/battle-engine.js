@@ -16,7 +16,7 @@ import {keyTarget} from './remixes.js';
 import {drillVersion} from './drill-physics.js';
 
 import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
-import {topDemonAttacks} from './top-demon-attacks.js';
+import {arenaAttackScenes} from './arena-move-catalog.js';
 import {allyEffects,castConditions,effectTargets} from './signature-rules.js';
 import {changeCoins,coinReward,roundCoins} from './coin-economy.js';
 
@@ -325,10 +325,10 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const style=signature?ability.style:0,reversing=style===3&&caster.hp*2<caster.maxHp;
   const castKey=b.events.length,startHp=victim.hp;
   const pierce=rider==='green'?.65:rules?.pierce||0;
-  const arenaScene=signature?equipped.signatureScene:topDemonAttacks.has(equipped.card)?equipped.card:null;
+  const arenaScene=signature?equipped.signatureScene:arenaAttackScenes.has(equipped.card)?equipped.card:null;
   const fx={kind,from,school,art,name,signature,ultimate:allied&&move==='ultimate',cinematic,tier:caster.tier,style,seed:ability.seed,castKey,pierce,
    ...(native?{pose:native.pose,visual:native.visual,signatureRank:native.rank,native:true}:{}),
-   ...(arenaScene?{arenaScene}:{}),
+   ...(arenaScene?{arenaScene,moveSlot:signature?equipped.arenaSlot:'strike'}:{}),
    ...(borrowed?{copiedFrom:victim.name}:{})};
   const wasMarked=victim.marked,wasWeak=victim.weak,hadShield=victim.shield>0;
   const conditions=rules?castConditions(caster,victim,allied?intent.charged&&to===intent.index:special&&to===actorIndex):null;

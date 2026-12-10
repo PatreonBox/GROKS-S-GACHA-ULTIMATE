@@ -74,3 +74,26 @@ export const gdShieldCues={
  shieldEquip:[.05,.679], // Plate Equip Light Shield, GD SFX 11346
  shieldDeflect:[.80,.746], // Shield Metal Deflect, GD SFX 1464
 };
+// Trimmed and level-matched from the Geometry Dash SFX library.
+export const gdArenaPhysical={
+ cutAir:[0.050,0.400], // GD SFX 19241 · Fast Whoosh With Swish Element 01
+ railPass:[0.520,0.720], // GD SFX 20777 · Bullet Whiz-by Short 01
+ beamCut:[1.310,0.930], // GD SFX 6073 · Beam 01
+ steelSnap:[2.310,0.540], // GD SFX 3313 · Metallic Handling Slam 01
+ coldMetal:[2.920,0.530], // GD SFX 10696 · Metallic Impact 03
+ hardStop:[3.520,0.800], // GD SFX 4293 · Rock Impact 01B
+ switchDry:[4.390,0.500], // GD SFX 3135 · Soft Metal Clicks 02
+ softRelay:[4.960,0.420], // GD SFX 19201 · Small Whoosh Circular Motion 01
+ warmCharge:[5.450,1.000], // GD SFX 10740 · Futuristic Energy Loop 01
+ undertow:[6.520,1.450], // GD SFX 10730 · Coastal Diving Ambience Loop 01
+ shoreRoll:[8.040,1.360], // GD SFX 20603 · Water Splash 02
+ waterSlap:[9.470,0.610], // GD SFX 18422 · Water Impact A 07
+ deepWater:[10.150,1.300], // GD SFX 10734 · Depth Charge Explosion 01
+ glassShear:[11.520,0.310], // GD SFX 10643 · Glass Tap 01
+ phaseGlitch:[11.900,0.700], // GD SFX 5397 · Distorted Bit Crush Noise 01
+ jetThrust:[12.670,0.980], // GD SFX 10741 · Futuristic Engine Loop 01
+ emberRush:[13.720,0.730], // GD SFX 6332 · Flame 01
+ resonantHit:[14.520,0.740], // GD SFX 8183 · Reverb Impact 03
+ heavySwing:[15.330,0.590], // GD SFX 19179 · Metallic Heavy Deep 01
+ gateSlide:[15.990,1.000], // GD SFX 10676 · Large Sliding Hatch Close 01
+};

@@ -2,7 +2,7 @@ import {combatSpriteStyle,moveSpriteStyle} from './arena-sprites.js';
 import {arenaUltimates} from './arena-ultimates.js';
 import {bloopId,bloopEmblem} from './bloop-breach.js';
 import {rankedBasicArt} from './ranked-basic-art.js';
-import {topDemonAttacks} from './top-demon-attacks.js';
+import {arenaAttackScene} from './arena-move-catalog.js';
 
 // The palette also drives the Army Mode meshes and combat readouts.
 const artwork = [
@@ -45,15 +45,15 @@ const tactics={disrupt:0,cover:1,guard:2};
 const detailArt={finisher:'thorns',interrupt:'key',refund:'orb',barrier:'shield',flurry:'pulse',repair:'plus',expose:'prism',ricochet:'storm'};
 
 export function skillArtwork(kit,kind){
- return {level:kit.card,kind,ranked:kind==='basic'||Boolean(kit.signatureScene),detail:kit.rider};
+ return {level:kit.card,kind,ranked:kind==='basic'||Boolean(kit.signatureScene),slot:kit.arenaSlot,detail:kit.rider};
 }
 
 export function moveArt(id,illustration){
  if(illustration){
-  const {level,kind,ranked,detail}=illustration;
-  const scene=ranked?topDemonAttacks.get(level):undefined;
+  const {level,kind,ranked,slot,detail}=illustration;
+  const scene=ranked?arenaAttackScene(level,slot):undefined;
   const basic=kind==='basic'?rankedBasicArt.get(level):undefined;
-  const hero=kind==='signature'&&scene&&arenaUltimates.get(level);
+  const hero=kind==='signature'&&slot!=='pulse'&&scene&&arenaUltimates.get(level);
   const emblem=basic?.projectile||hero?.glyph||scene?.flight[1]||detailArt[detail]||id;
   const wake=basic?.trail||hero?.impact||scene?.windup[1];
   const color=scene?.color||moveArts[id]?.color||'#9cb7cd';

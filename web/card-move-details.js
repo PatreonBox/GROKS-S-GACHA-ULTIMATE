@@ -3,7 +3,7 @@ import {arenaLoadout} from './arena-loadout.js';
 import {execution,signatureDetail,technique} from './card-skills.js';
 import {moveArt,skillArtwork} from './combat-arts.js';
 import {stat} from './card-economy.js';
-import {topDemonAttacks} from './top-demon-attacks.js';
+import {arenaAttackScene} from './arena-move-catalog.js';
 import {gdText} from './gd-text.js';
 
 export function cardMoveDetails(card,enc,{loadout=arenaLoadout(card),cost=slot=>slot.kit.cost}={}){
@@ -14,7 +14,7 @@ export function cardMoveDetails(card,enc,{loadout=arenaLoadout(card),cost=slot=>
   const info=basic?damage+' · +1 charge':damage+' · '+cost(slot)+' charge · '+kit.cooldown+'-turn cooldown';
   const orb=linkOrbs[card.role];
   const description=basic?technique(kit,kit.basic).text+(orb?' Primes the '+orb.name+' for a teammate’s special attack.':''):signatureDetail(kit);
-  const quip=!basic&&topDemonAttacks.get(kit.signatureScene)?.quip;
+  const quip=!basic&&arenaAttackScene(kit.signatureScene,kit.arenaSlot)?.quip;
   const unlock=level>1?' · '+(locked?'Unlocks at Lv '+level:'Unlocked at Lv '+level):'';
   return '<article class="card-move-detail'+(locked?' is-locked':'')+'" data-move-slot="'+id+'">'+
    moveArt(kit[kind+'Art'],skillArtwork(kit,kind))+

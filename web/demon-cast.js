@@ -3,8 +3,9 @@ const bound=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>{const n=bound(t);return n*n*(3-2*n)};
 const triangle=t=>1-4*Math.abs(t%1-.5);
 const steered=new Set(['dart','ship','scythe','tide','rail','speed','comet','fire','meteor','warmStreak','zap',
- 'pinkComet','emberComet','foamArrow','frostArrow','redDart','violetArrow','limeArrow','whiteBeam']);
-const rolling=new Set(['cube','gear','saw','circleSeal','prism','planet','retry','pinkSpiral']);
+ 'pinkComet','emberComet','foamArrow','frostArrow','redDart','violetArrow','limeArrow','whiteBeam',
+ 'tdDart','ghostShip','lightShip','jetNozzle','plungeCurrent']);
+const rolling=new Set(['cube','gear','saw','circleSeal','prism','planet','retry','pinkSpiral','nodeChip','solarDisk','schafEye']);
 const twins=[-1,1],solo=[1];
 
 function windup(stamp,trace,q){
@@ -84,6 +85,15 @@ function flight(stamp,trace,q,short){
  if(shape==='pin'&&!short){
   const length=Math.hypot(dx,dy)*t;
   stamp(tile==='rail'?'speed':'zap',a.x+dx*t*.52,a.y+dy*t*.52,size*.82,fade*.66,angle,Math.max(1,length));
+ }
+ if(scene.grand&&!short&&q<at){
+  const startFade=smooth(elapsed*3)*(1-smooth((elapsed-.79)/.21));
+  for(let i=0;i<6;i++){
+   const f=(i+1)/7,side=i%2?-1:1,offset=side*size*(.61+(i%3)*.095);
+   const mark=Math.max(0,1-Math.abs(t-f)*2.3);
+   stamp(scene.windup[1],a.x+dx*f+nx*offset,a.y+dy*f+ny*offset,size*(.38+mark*.37),
+    startFade*mark*.73,angle+side*q*.17);
+  }
  }
 }
 
@@ -170,7 +180,12 @@ export function paintRankedBasic(stamp,{a,b,angle,size,at,basic},phase){
   }
   const [x,y]=position(t,side),[px,py]=position(Math.max(0,t-.033),side);
   const turn=steered.has(projectile)?Math.atan2(y-py,x-px):rolling.has(projectile)?t*3.7*side:0;
-  stamp(projectile,x,y,size*(split?.89:1.30),fade,turn);
+  if((path==='rail'||path==='pin')&&t>0){
+   const from=position(Math.max(0,t-.38),side),length=Math.hypot(x-from[0],y-from[1]);
+   const tile=trail==='pinkDust'?'pinkComet':trail;
+   stamp(tile,(x+from[0])/2,(y+from[1])/2,size*.63,fade*.71,angle,Math.max(1,length));
+  }
+  stamp(projectile,x,y,size*(split?.93:1.35),fade,turn);
  }
 }
 

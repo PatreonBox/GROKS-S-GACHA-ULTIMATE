@@ -6,6 +6,8 @@ export const signatureAtlas='/interface-art/arena/gd-signatures.webp';
 export const signatureCell=96;
 export const ultimateAtlas='/interface-art/arena/gd-ultimates.webp';
 export const motifAtlas='/interface-art/arena/gd-move-motifs.webp';
+export const propAtlas='/interface-art/arena/gd-arena-props.webp';
+export const propCell=160;
 const rows=[
  'wave bullet scythe crystal saw eye shield pulse',
  'portal storm magma lunar thorns gear comet abyss',
@@ -37,15 +39,25 @@ const motifNames=[
  'violetArrow emberComet frostDust limeArrow violetDust deepFoam emberDust magicSpiral'
 ];
 const motifTiles=new Map(motifNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
+// Props isolate game objects from the Tidal Wave clip, ILL showcase art, and the GD sheets.
+const propNames=[
+ 'tdDart tdSaw tdGate tdBoost tdFoam1 tdFoam2 tdFoam3 tdFoam4',
+ 'windowGhost cortexGate crushCrystal ironJaw schafEye darkSpire oxygenWall carmineGate',
+ 'birthdayCake taxSpike ghostShip plungeCurrent solarDisk flowerOrb jetNozzle nodeChip',
+ 'lightShip rainbowShard',
+ 'key-blue key-violet key-lime key-pink key-amber key-red key-teal key-gold'
+];
+const propTiles=new Map(propNames.flatMap((row,y)=>row.split(' ').map((name,x)=>[name,[x,y]])));
 
 export function arenaSprite(name){return tiles.get(name)||tiles.get('prism')}
 export function signatureSprite(name){return signatureTiles.get(name)}
 export function ultimateSprite(name){return ultimateTiles.get(name)}
 export function motifSprite(name){return motifTiles.get(name)}
+export function propSprite(name){return propTiles.get(name)}
 
 export function combatSpriteStyle(name){
  const sheets=[
-  [motifAtlas,motifTiles,motifNames.length],[ultimateAtlas,ultimateTiles,ultimateNames.length],
+  [propAtlas,propTiles,propNames.length],[motifAtlas,motifTiles,motifNames.length],[ultimateAtlas,ultimateTiles,ultimateNames.length],
   [signatureAtlas,signatureTiles,signatureNames.length],[arenaAtlas,tiles,rows.length]
  ];
  const [path,cells,rowsCount]=sheets.find(([,map])=>map.has(name))||sheets.at(-1);

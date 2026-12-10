@@ -1,93 +1,132 @@
-import {topDemonAttacks} from './top-demon-attacks.js';
-import {arenaUltimates} from './arena-ultimates.js';
+import {arenaAttackScene} from './arena-move-catalog.js';
+import {arenaUltimateFor} from './arena-ultimates.js';
 import {bloopId} from './bloop-breach.js';
 import {rankedBasicArt} from './ranked-basic-art.js';
 
-// Ordered charge, anticipation, release, hit, impact layer, and aftermath for each cinematic.
+// Charge, lead-in, release, contact, accent, tail, and optional soundtrack excerpt.
 const scores=new Map([
- [149992717,['rewind','switch','waveCharge','stone','subDrop','glitch','stalemate']],
- [148598469,['scan','chain','air','metal','slam','roar']],
- [127323087,['eerie','mechanism','ledge','gate','debris','groan']],
- [119544028,['subDrop','rewind','portalPop','boom','drum','portal']],
- [119550490,['mineral','bell','air','glass','crystal','debris','amethyst']],
- [126242564,['fireCall','roar','fireRush','boom','stone','fireRush']],
- [86407629,['surf','bubbles','waveCharge','surf','splash','bubbles','tidal']],
- [142896409,['scan','spark','beam','electric','plasma','warmZap']],
- [133175713,['portal','bounce','jump','plasma','bell','notification']],
- [144988390,['iceCast','waveCharge','portalPop','iceBreak','glass','mineral']]
+ [149992717,['rewind','switchDry','phaseGlitch','hardStop','subDrop','coldMetal','stalemate']],
+ [148598469,['coldMetal','chain','heavySwing','steelSnap','slam','gateSlide']],
+ [127323087,['undertow','mechanism','gateSlide','hardStop','debris','chain']],
+ [119544028,['subDrop','rewind','warmCharge','resonantHit','deepWater','undertow']],
+ [119550490,['mineral','glassShear','cutAir','glass','crystal','debris','amethyst']],
+ [126242564,['emberRush','fireRush','heavySwing','boom','stone','emberRush']],
+ [86407629,['undertow','warmCharge','railPass','shoreRoll','deepWater','waterSlap','tidal']],
+ [142896409,['warmCharge','spark','beamCut','electric','plasma','coldMetal']],
+ [133175713,['softRelay','switchDry','cutAir','resonantHit','glassShear','warmCharge']],
+ [144988390,['iceCast','glassShear','cutAir','iceBreak','glass','mineral']]
 ]);
-const soundtrack=new Map([
- [117692518,'blast'],[138781722,'killstealer'],[110534288,'baseAfterBase'],[107805281,'menace']
+const tracks=new Map([[117692518,'blast'],[138781722,'killstealer'],[110534288,'baseAfterBase'],[107805281,'menace']]);
+
+const featured=new Map([
+ [5098465,[
+  {release:'railPass',hit:'steelSnap',accent:'glassShear'},
+  {charge:'jetThrust',build:'switchDry',release:'cutAir',hit:'coldMetal',accent:'beamCut',tail:'gateSlide'}]],
+ [86407629,[
+  {release:'cutAir',hit:'waterSlap',accent:'shoreRoll'},
+  {charge:'undertow',build:'switchDry',release:'railPass',hit:'shoreRoll',accent:'waterSlap'}]],
+ [86084399,[
+  {release:'switchDry',hit:'glassShear'},
+  {charge:'warmCharge',release:'railPass',hit:'coldMetal',accent:'glassShear',beats:{name:'switchDry',count:5}}]],
+ [2100000001,[
+  {release:'switchDry',hit:'glassShear'},
+  {charge:'warmCharge',build:'switchDry',release:'cutAir',hit:'steelSnap',accent:'phaseGlitch'}]],
+ [2100000002,[
+  {release:'phaseGlitch',hit:'switchDry'},
+  {charge:'phaseGlitch',build:'softRelay',release:'beamCut',hit:'electric',accent:'resonantHit'}]],
+ [2100000003,[
+  {release:'heavySwing',hit:'hardStop'},
+  {charge:'gateSlide',build:'coldMetal',release:'heavySwing',hit:'hardStop',accent:'steelSnap'}]],
+ [2100000004,[
+  {release:'railPass',hit:'coldMetal'},
+  {charge:'chain',build:'mechanism',release:'heavySwing',hit:'steelSnap',accent:'slam'}]],
+ [2100000005,[
+  {release:'softRelay',hit:'glassShear'},
+  {charge:'warmCharge',build:'glassShear',release:'softRelay',hit:'resonantHit',accent:'crystal'}]],
+ [2100000006,[
+  {release:'undertow',hit:'coldMetal'},
+  {charge:'subDrop',build:'gateSlide',release:'heavySwing',hit:'coldMetal',accent:'resonantHit'}]],
+ [2100000007,[
+  {release:'jetThrust',hit:'coldMetal'},
+  {charge:'undertow',build:'coldMetal',release:'railPass',hit:'deepWater',accent:'steelSnap'}]],
+ [2100000008,[
+  {release:'railPass',hit:'electric'},
+  {charge:'steelSnap',build:'warmCharge',release:'beamCut',hit:'electric',accent:'coldMetal'}]],
+ [2100000009,[
+  {release:'softRelay',hit:'glassShear'},
+  {charge:'warmCharge',build:'switchDry',release:'softRelay',hit:'glass',accent:'glassShear'}]],
+ [2100000010,[
+  {release:'cutAir',hit:'crystal'},
+  {charge:'subDrop',build:'glassShear',release:'cutAir',hit:'crystal',accent:'coldMetal'}]]
 ]);
-const punchlines=new Map([
- [117692518,'error'],[116174063,'victory'],[145709435,'error'],
- [89496627,'fireCall'],[134541844,'cluck'],[75206202,'cheer'],[94359172,'fireRush'],
- [90477539,'groan'],[114990369,'cluck'],[48991380,'demonLine']
-]);
+
 const travel={
- wave:'waveCharge',stairs:'jump',bounce:'bounce',pin:'plasma',split:'air',mirror:'glitch',
- orbit:'portalPop',rise:'waterTerror',rush:'fireRush',blink:'switch',rewind:'rewind',comet:'air',
- sink:'subDrop',ricochet:'bounce',ripple:'bubbles',lunge:'air',rail:'beam',pendulum:'chain'
+ wave:'cutAir',stairs:'switchDry',bounce:'softRelay',pin:'railPass',split:'cutAir',mirror:'softRelay',
+ orbit:'softRelay',rise:'undertow',rush:'jetThrust',blink:'switchDry',rewind:'phaseGlitch',comet:'cutAir',
+ sink:'undertow',ricochet:'railPass',ripple:'softRelay',lunge:'heavySwing',rail:'railPass',pendulum:'heavySwing'
 };
 const launchMotif={
- dart:'waveCharge',ship:'air',robot:'ledge',cube:'jump',tide:'splash',iceShard:'iceCast',
- greenOrb:'spark',blueOrb:'bubbles',pinkOrb:'bounce',yellowOrb:'notification',
- scythe:'metal',rail:'beam',portal:'portal',miniGate:'portalPop',redGate:'waveCharge',
- block:'mechanism',swing:'air',switchOff:'click',prism:'mineral',saw:'saw',chain:'chain',
- comet:'portal',fire:'fireRush',meteor:'fireRush',ufo:'scan',zap:'spark',warmStreak:'warmZap',
- planet:'portal',lunar:'air',abyss:'rewind',gear:'mechanism',retry:'rewind',blackDisk:'subDrop',
- elevator:'switch',geode:'mineral',foamArrow:'waveCharge',frostArrow:'iceCast',limeArrow:'beam',
- redDart:'waveCharge',violetArrow:'portalPop',pinkComet:'air',emberComet:'fireRush',note:'bell',door:'gate'
+ dart:'cutAir',ship:'railPass',robot:'steelSnap',cube:'cutAir',tide:'shoreRoll',iceShard:'iceCast',
+ greenOrb:'spark',blueOrb:'softRelay',pinkOrb:'cutAir',yellowOrb:'warmCharge',
+ scythe:'heavySwing',rail:'beamCut',portal:'warmCharge',miniGate:'gateSlide',redGate:'coldMetal',
+ block:'mechanism',swing:'cutAir',switchOff:'switchDry',prism:'glassShear',saw:'saw',chain:'chain',
+ comet:'railPass',fire:'emberRush',meteor:'fireRush',ufo:'jetThrust',zap:'electric',warmStreak:'warmZap',
+ planet:'warmCharge',lunar:'softRelay',abyss:'undertow',gear:'mechanism',retry:'rewind',blackDisk:'subDrop',
+ elevator:'gateSlide',geode:'mineral',foamArrow:'cutAir',frostArrow:'iceCast',limeArrow:'beamCut',
+ redDart:'railPass',violetArrow:'beamCut',pinkComet:'cutAir',emberComet:'fireRush',note:'softRelay',door:'gateSlide',
+ ghostShip:'undertow',plungeCurrent:'shoreRoll',solarDisk:'emberRush',flowerOrb:'softRelay',
+ jetNozzle:'jetThrust',nodeChip:'switchDry',key:'coldMetal',rainbowShard:'glassShear'
 };
 const hits={
- reset:'glitch',trap:'slam',well:'boom',fold:'gate',shatter:'glass',walls:'stone',
- wash:'surf',pierce:'electric',rings:'crystal',seal:'lock',box:'debris',bless:'notification'
+ reset:'phaseGlitch',trap:'steelSnap',well:'resonantHit',fold:'gateSlide',shatter:'glass',
+ walls:'hardStop',wash:'waterSlap',pierce:'coldMetal',rings:'resonantHit',seal:'lock',box:'debris',bless:'glassShear'
 };
 const hitMotif={
- blueOrb:'splash',pinkOrb:'bubbles',redOrb:'warmZap',greenOrb:'portalPop',yellowOrb:'bell',greyOrb:'switch',
+ blueOrb:'waterSlap',pinkOrb:'glassShear',redOrb:'warmZap',greenOrb:'electric',yellowOrb:'resonantHit',greyOrb:'steelSnap',
  saw:'saw',iceShard:'iceBreak',purpleShard:'crystal',lock:'lock',chain:'chain',
- door:'gate',cinder:'boom',magma:'stone',blood:'metal',note:'bell',teeth:'slam',
- block:'debris',spike:'metal',retry:'rewind',speed:'spark',eye:'eerie',switchOff:'click',
- zap:'electric',gear:'mechanism',gem:'glass',heart:'notification',goldChip:'mineral',star:'drum',
- pinkSpiral:'glass',shoreCrest:'surf',deepFoam:'splash',auroraBand:'iceBreak',cross:'glitch',
- violetRing:'subDrop',greenChip:'electric',arch:'gate',jawBlock:'slam'
+ door:'gateSlide',cinder:'emberRush',magma:'stone',blood:'coldMetal',note:'resonantHit',teeth:'steelSnap',
+ block:'debris',spike:'coldMetal',retry:'phaseGlitch',speed:'electric',eye:'resonantHit',switchOff:'switchDry',
+ zap:'electric',gear:'steelSnap',gem:'glass',heart:'glassShear',goldChip:'mineral',star:'resonantHit',
+ pinkSpiral:'glass',shoreCrest:'shoreRoll',deepFoam:'waterSlap',auroraBand:'iceBreak',cross:'phaseGlitch',
+ violetRing:'resonantHit',greenChip:'electric',arch:'gateSlide',jawBlock:'steelSnap',whiteCrack:'glass',
+ whiteOrb:'glassShear',plungeCurrent:'shoreRoll',solarDisk:'stone',nodeChip:'phaseGlitch',
+ flowerOrb:'glassShear',monoGate:'coldMetal',crystalBloom:'crystal'
 };
 const arts={
- wave:['waveCharge','splash'],bullet:['plasma','electric'],crystal:['mineral','glass'],
- saw:['saw','metal'],eye:['scan','glitch'],shield:['portalPop','metal'],pulse:['switch','plasma'],
- portal:['portal','gate'],storm:['spark','electric'],magma:['fireRush','stone'],lunar:['air','bell'],
- thorns:['ledge','metal'],gear:['mechanism','slam'],comet:['waveCharge','plasma'],
- abyss:['rewind','boom'],echo:['eerie','glitch'],halo:['bell','notification'],
- prism:['portalPop','crystal'],meteor:['fireRush','debris'],orb:['bounce','splash'],
- blood:['air','metal'],chalk:['click','ledge'],scythe:['air','metal'],disrupt:['scan','lock']
+ wave:['cutAir','waterSlap'],bullet:['railPass','coldMetal'],crystal:['glassShear','glass'],
+ saw:['saw','steelSnap'],eye:['softRelay','resonantHit'],shield:['heavySwing','steelSnap'],pulse:['switchDry','electric'],
+ portal:['warmCharge','gateSlide'],storm:['beamCut','electric'],magma:['emberRush','hardStop'],lunar:['cutAir','resonantHit'],
+ thorns:['heavySwing','coldMetal'],gear:['mechanism','steelSnap'],comet:['railPass','coldMetal'],
+ abyss:['undertow','resonantHit'],echo:['softRelay','phaseGlitch'],halo:['warmCharge','glassShear'],
+ prism:['cutAir','crystal'],meteor:['heavySwing','hardStop'],orb:['softRelay','glassShear'],
+ blood:['cutAir','coldMetal'],chalk:['switchDry','hardStop'],scythe:['heavySwing','steelSnap'],disrupt:['switchDry','lock']
 };
 
 export function arenaSoundFor(event){
- const scene=topDemonAttacks.get(event.arenaScene),ultimate=event.signature&&event.kind!=='follow'&&arenaUltimates.get(event.arenaScene);
- if(event.arenaScene===bloopId){
-  if(!event.signature)return {release:'bloopPing',hit:'bubbles'};
-  if(event.kind==='follow')return {hit:'splash'};
-  return {charge:'bloopCall',build:'bloopPing',release:'surf',hit:'bloopBite',accent:'bloopDepth',tail:'bubbles'};
+ const {arenaScene:id,signature,kind,moveSlot}=event;
+ const scene=arenaAttackScene(id,moveSlot),ultimate=arenaUltimateFor(event);
+ if(id===bloopId){
+  if(!signature)return {release:'bloopPing',hit:'waterSlap'};
+  if(kind==='follow')return {hit:'waterSlap'};
+  return {charge:'bloopCall',build:'bloopPing',release:'shoreRoll',hit:'bloopBite',accent:'bloopDepth',tail:'undertow'};
  }
  if(ultimate){
-  const [charge,build,release,hit,accent,tail,music]=scores.get(event.arenaScene);
-  const beats=ultimate.scene==='ballPit'?{name:'bounce',count:4}:null;
+  const [charge,build,release,hit,accent,tail,music]=scores.get(id);
+  const beats=ultimate.scene==='ballPit'?{name:'switchDry',count:3}:null;
   return {charge,build,release,hit,accent,tail,music,beats};
  }
- if(!scene){
-  const [release,hit]=arts[event.art]||[];
-  return release?{release,hit}:null;
+ const preset=featured.get(id)?.[signature?1:0];
+ if(preset)return preset;
+ const [fallbackRelease,fallbackHit]=arts[scene?.art||event.art]||[];
+ if(!scene)return fallbackRelease?{release:fallbackRelease,hit:fallbackHit}:null;
+ if(!signature){
+  const basic=rankedBasicArt.get(id);
+  return {release:launchMotif[basic.projectile]||travel[basic.path]||fallbackRelease,
+   hit:hitMotif[basic.impact]||hits[basic.pattern]||fallbackHit};
  }
- if(!event.signature){
-  const basic=rankedBasicArt.get(event.arenaScene);
-  return {release:launchMotif[basic.projectile]||travel[basic.path]||arts[scene.art]?.[0],
-   hit:hitMotif[basic.impact]||hits[basic.pattern]||arts[scene.art]?.[1]};
- }
- const [path,tile]=scene.flight,[shape,burst]=scene.impact;
- const release=launchMotif[tile]||travel[path];
- const hit=hitMotif[burst]||hits[shape];
- const build=scene.windup[1]==='switchOn'?'click':launchMotif[scene.windup[1]];
- const beats=build==='click'?{name:'click',count:scene.windup[2]}:null;
- return {charge:build,release,hit,accent:hits[shape]===hit?null:hits[shape],
-  tail:punchlines.get(event.arenaScene),music:soundtrack.get(event.arenaScene),beats};
+ const [path,projectile]=scene.flight,[pattern,burst]=scene.impact;
+ const release=launchMotif[projectile]||travel[path]||fallbackRelease;
+ const hit=hitMotif[burst]||hits[pattern]||fallbackHit;
+ return {charge:launchMotif[scene.windup[1]]||'warmCharge',release,hit,
+  accent:hits[pattern]===hit?null:hits[pattern],music:tracks.get(id)};
 }

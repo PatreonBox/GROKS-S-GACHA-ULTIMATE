@@ -1,7 +1,8 @@
 import {moveArts,schoolArt,orbSprites} from './combat-arts.js';
 import {rgba} from './scene-gl.js';
 import {drillSprites} from './drill-sprites.js';
-import {arenaUltimates} from './arena-ultimates.js';
+import {arenaUltimateFor} from './arena-ultimates.js';
+import {arenaAttackScene} from './arena-move-catalog.js';
 import {bloopId,bloopTiming} from './bloop-breach.js';
 
 const TAU=2*Math.PI;
@@ -56,9 +57,15 @@ const accents={
 
 export function attackTiming(event,reduced){
  if(reduced)return {duration:170,at:.43};
- const ultimate=event.signature&&arenaUltimates.get(event.arenaScene);
+ const ultimate=arenaUltimateFor(event);
  if(ultimate)return {duration:ultimate.duration,at:ultimate.at,ultimate};
  if(event.signature&&event.arenaScene===bloopId)return {...bloopTiming};
+ if(event.arenaScene===86407629)return event.signature?{duration:1640,at:.64}:{duration:660,at:.60};
+ if(event.arenaScene===5098465)return event.signature?{duration:1390,at:.65}:{duration:545,at:.60};
+ const scene=arenaAttackScene(event.arenaScene,event.moveSlot);
+ if(event.signature&&scene?.grand&&event.ultimate){
+  return {duration:scene.list==='Impossible List'?2270:1980,at:.67};
+ }
  const art=moveArts[event.art],shape=art?.shape;
  const [duration,at,windup,impact]=timing[event.cinematic]||signatureTiming[event.visual]||
   (event.signature?[event.native?1540:event.tier>=10?1390:event.tier>=6?1060:825,.63,accents[shape]||'battleWind']:

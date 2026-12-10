@@ -23,17 +23,19 @@ import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
 import {skillsFor,arenaSkillsFor} from '../web/card-skills.js';
 import {topDemonAttacks} from '../web/top-demon-attacks.js';
-import {arenaSprite,motifSprite,signatureSprite,ultimateSprite} from '../web/arena-sprites.js';
+import {arenaAttackScenes,arenaAttackScene} from '../web/arena-move-catalog.js';
+import {arenaSprite,motifSprite,propSprite,signatureSprite,ultimateSprite} from '../web/arena-sprites.js';
 import {areaContacts} from '../web/card-combat.js';
 import {defeatFromHit} from '../web/arena-defeat.js';
 import {defeatFrames} from '../web/card-motion.js';
 import {maxPracticeProgress,openPvpPractice,practiceCatalogue} from '../web/pvp-practice.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
 import {paintBasicContact,paintDemonCast,paintRankedBasic} from '../web/demon-cast.js';
+import {paintLightFlyby,paintLimboShuffle,paintTidalAttack} from '../web/arena-flybys.js';
 import {arenaUltimates} from '../web/arena-ultimates.js';
 import {paintUltimateCast} from '../web/ultimate-sprites.js';
 import {arenaSoundFor} from '../web/arena-sounds.js';
-import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues} from '../web/gd-arena-clips.js';
+import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues,gdArenaPhysical} from '../web/gd-arena-clips.js';
 import {moveArt,skillArtwork} from '../web/combat-arts.js';
 import {personalSignatureChoices} from '../web/extreme-signatures.js';
 import {arenaLoadout} from '../web/arena-loadout.js';
@@ -2994,7 +2996,7 @@ test('every bundled Main List top 75 card uses its own basic motion and three-ph
  assert.deepEqual([...topDemonAttacks.keys()],ranked.map(row=>row[0]));
  const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
  for(const key of ['basic','signature','quip'])assert.equal(new Set([...topDemonAttacks.values()].map(scene=>scene[key])).size,75);
- assert.deepEqual([...rankedBasicArt.keys()],[...topDemonAttacks.keys()]);
+ assert.deepEqual([...rankedBasicArt.keys()].slice(0,75),[...topDemonAttacks.keys()]);
  const frames=new Set(),basics=new Set(),artwork=new Set();
  for(const [id,scene] of topDemonAttacks){
   const row=ranked[scene.rank-1],kit=arenaSkillsFor(row);
@@ -3020,7 +3022,7 @@ test('every bundled Main List top 75 card uses its own basic motion and three-ph
   assert.equal(first.name,kit.native.copy?arenaSkillsFor(rivals[0]).signatureName:scene.signature);
   const draws=[];
   const stamp=(tile,...args)=>{
-   assert.ok(tile==='prism'||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
+   assert.ok(tile==='prism'||propSprite(tile)||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'),tile);
    assert.ok(args.every(Number.isFinite),row[1]);
    draws.push([tile,...args].map(v=>typeof v==='number'?Math.round(v):v).join(','));
   };
@@ -3123,7 +3125,7 @@ test('admin PvP practice offers the draw pools in every finish and runs a local 
 
 test('the first ten ranked Arena cards use distinct sprite cinematics and contact soundtracks',()=>{
  assert.deepEqual([...arenaUltimates.keys()],[...topDemonAttacks.keys()].slice(0,10));
- const effects={...gdArenaCore,...gdArenaElements,...gdBloopCues},scores=new Set();
+ const effects={...gdArenaCore,...gdArenaElements,...gdBloopCues,...gdArenaPhysical},scores=new Set();
  for(const [id,scene] of topDemonAttacks){
   const event={arenaScene:id,signature:true,kind:'pulse',art:scene.art};
   const score=arenaSoundFor(event),basic=arenaSoundFor({...event,signature:false});
@@ -3188,8 +3190,8 @@ test('Extreme Demons have fixed moves with universal Level 20 and 38 gates',asyn
  assert.equal(battle.seq,0);
  actor.level=20;
  playTurn({battle,coins:0},battle.id,0,'pulse',0,0,random);
- assert.ok(battle.events.some(event=>event.kind==='pulse'&&event.name==='Rip Current'&&event.index===0));
- assert.ok(battle.events.some(event=>event.kind==='follow'&&event.name==='Rip Current'&&event.index===3));
+ assert.ok(battle.events.some(event=>event.kind==='pulse'&&event.name==='Riptide Relay'&&event.index===0));
+ assert.ok(battle.events.some(event=>event.kind==='follow'&&event.name==='Riptide Relay'&&event.index===1));
 
  const f=fixture(),player=await f.open(),squad=[tidal,...rivals.slice(1)];
  f.addCards(player.id,squad);
@@ -3199,6 +3201,82 @@ test('Extreme Demons have fixed moves with universal Level 20 and 38 gates',asyn
  const equip=await f.command(player,'arena.technique',{id,seq,actor:0,choice:301});
  assert.equal(equip.status,400);
  assert.equal((await f.wallet(player)).battle.techniques,undefined);
+});
+
+test('each Extended List and Impossible card has its own playable Arena kit, sprites and contact cues',async()=>{
+ const extended=(await pool('Extreme Demon')).filter(row=>row[10]>=76&&row[10]<=150);
+ const impossible=await pool('Impossible'),cards=[...extended,...impossible];
+ assert.equal(extended.length,75);assert.equal(impossible.length,10);
+ const names=[new Set(),new Set(),new Set()];
+ const sounds={...gdArenaCore,...gdArenaElements,...gdArenaPhysical};
+ const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
+ const isSprite=tile=>tile==='prism'||propSprite(tile)||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism');
+ for(const row of cards){
+  const id=row[0],moves=arenaLoadout(row);
+  assert.deepEqual(moves.map(m=>m.level),[1,20,38]);
+  assert.equal(arenaAttackScenes.get(id).list,row[6]==='Impossible'?'Impossible List':'Extended List');
+  const basic=rankedBasicArt.get(id);
+  assert.ok([basic.projectile,basic.trail,basic.impact].every(isSprite),row[1]);
+  for(const [i,move] of moves.entries()){
+   const {kit}=move,slot=move.id,name=i?kit.signatureName:kit.basicName;
+   names[i].add(name);
+   const scene=arenaAttackScene(id,slot);
+   assert.ok([scene.windup[1],scene.flight[1],scene.impact[1]].every(isSprite),name);
+   const battle=makeBattle([row],rivals,10,random);
+   battle.charge=3;battle.allies[0].level=38;
+   for(const foe of battle.enemies)foe.hp=foe.maxHp=battle.allies[0].attack*50;
+   playTurn({battle,coins:0},battle.id,0,slot,2,0,random);
+   const hit=battle.events.find(e=>e.kind===(i?'pulse':'strike'));
+   assert.equal(hit?.arenaScene,id,name);
+   assert.equal(hit.index,2,name);
+   assert.equal(hit.name,name);
+   assert.ok(hit.amount>0,name);
+   const score=arenaSoundFor(hit);
+   assert.ok(sounds[score.release]&&sounds[score.hit],name);
+  }
+ }
+ for(const slot of names)assert.equal(slot.size,cards.length);
+});
+
+test('Tidal Wave foam hits the chosen target and all actual casualties in one contact',async()=>{
+ const tidal=(await pool('Extreme Demon')).find(row=>row[0]===86407629);
+ const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
+ const battle=makeBattle([tidal],rivals,10,random);
+ battle.charge=3;battle.allies[0].level=38;
+ playTurn({battle,coins:0},battle.id,0,'ultimate',2,0,random);
+ const hit=battle.events.find(e=>e.kind==='pulse'),contacts=areaContacts(battle.events).get(hit.castKey);
+ assert.equal(hit.index,2);
+ assert.deepEqual(contacts.hits.map(e=>e.index),[0,1,3]);
+ assert.deepEqual(contacts.fallen.map(e=>e.index),[2,0,1,3]);
+ assert.ok(contacts.fallen.every(e=>e.defeat==='soaked'));
+ assert.ok(attackTiming(hit,false).ultimate);
+ const events=[];
+ const stamp=(tile,x,y,...args)=>{assert.ok([x,y,...args].every(Number.isFinite));events.push({tile,x,y});};
+ const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},globalAlpha:1};
+ const a={x:212,y:538},b={x:350,y:175},targets=[{x:90,y:175},{x:205,y:175},{x:488,y:175}];
+ const trace={a,b,targets,angle:Math.atan2(b.y-a.y,b.x-a.x),size:100,at:.66,large:true,slot:'ultimate'};
+ paintTidalAttack(ctx,stamp,trace,.66);
+ for(const target of [b,...targets]){
+  assert.ok(events.some(p=>p.tile.startsWith('tdFoam')&&Math.abs(p.x-target.x)<1&&p.y>target.y));
+ }
+ assert.ok(events.some(p=>p.tile==='tdDart'&&p.x===b.x&&p.y===b.y));
+ events.length=0;
+ paintLightFlyby(ctx,stamp,trace,.66);
+ assert.ok(events.some(p=>p.tile==='lightShip'&&p.x===b.x&&p.y===b.y));
+ assert.equal(arenaSoundFor({arenaScene:5098465,signature:true}).release,'cutAir');
+ assert.equal(arenaSoundFor({arenaScene:5098465,signature:false}).hit,'steelSnap');
+ events.length=0;
+ paintLimboShuffle(ctx,stamp,trace,.34);
+ assert.equal(new Set(events.map(p=>p.tile)).size,8);
+
+ const home=arenaCard(tidal),away=rivals.map(row=>arenaCard(row));
+ home.level=38;
+ const duel=newDuel([{cards:[home]},{cards:away}],0);
+ duel.friendly=true;duel.sides[0].energy=4;
+ applyMove(duel,{kind:'ultimate',target:2});
+ assert.equal(duel.lastAction.moveSlot,'ultimate');assert.equal(duel.lastAction.to,2);
+ assert.equal(duel.lastAction.area,true);
+ assert.ok(duel.sides[1].cards.every(card=>!card.hp&&card.defeat==='soaked'));
 });
 
 test('the starter tutorial grants one ten-pull gift and requires an actual Campaign victory',async()=>{

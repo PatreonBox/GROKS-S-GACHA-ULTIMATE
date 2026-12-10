@@ -2,8 +2,8 @@ import {shieldFraction} from './combat-shield.js';
 import {savedCardXP} from './card-growth.js';
 import {schoolArt} from './combat-arts.js';
 import {levelMoves} from './level-moves.js';
-import {levelSignatures,arenaLevelSignatures,bonusSignatures} from './signature-rules.js';
-import {topDemonAttacks} from './top-demon-attacks.js';
+import {levelSignatures,arenaLevelSignatures,bonusSignatures,arenaSignatures,arenaExclusiveUltimates} from './signature-rules.js';
+import {arenaAttackScenes,authoredBasicSchools} from './arena-move-catalog.js';
 import {hasPersonalSignatures,personalSignature,personalSignatureChoices,personalSignatureGroup} from './extreme-signatures.js';
 import {drillSprites} from './drill-sprites.js';
 
@@ -155,12 +155,20 @@ export function skillsFor(u,choice=0,signatures=levelSignatures){
 }
 
 export function arenaSkillsFor(u,choice=0){
- const kit=skillsFor(u,choice),scene=topDemonAttacks.get(kit.card);
+ const kit=skillsFor(u,choice),scene=arenaAttackScenes.get(kit.card);
  if(!scene)return kit;
- const basic={...kit,basicName:scene.basic,basicArt:scene.art};
+ const basic={...kit,basicName:scene.basic,basicArt:scene.art,basic:authoredBasicSchools.get(kit.card)??kit.basic};
+ const exclusive=arenaExclusiveUltimates.get(kit.card);
+ if(!choice&&exclusive)return {...withLevelSignature(basic,exclusive),signatureScene:kit.card};
  if(!kit.native||kit.native!==levelSignatures.get(kit.card))return basic;
  const native={...(arenaLevelSignatures.get(kit.card)||kit.native),name:scene.signature,rank:scene.rank};
  return {...withLevelSignature(basic,native),signatureName:scene.signature,signatureScene:kit.card};
+}
+
+export function arenaSignatureFor(u,basic){
+ const native=arenaSignatures.get(basic.card);
+ if(native)return {...withLevelSignature(basic,native),signatureScene:basic.card,arenaSlot:'pulse'};
+ return (u.difficulty??u[6])==='Extreme Demon'?arenaSkillsFor(u,300):basic;
 }
 
 export function techniquesFor(u){

@@ -1,0 +1,55 @@
+// The Impossible Levels List cards use local catalog IDs, since their published copies can change.
+// https://impossiblelevels.com/
+// Each charged move defines its name, pose, power, sprite sequence, effects and combat school.
+export const impossibleArenaMoves=[
+ [2100000001,'One-Frame Opening','portal','rupture','#ff7275','Both inputs. Same frame.',
+  ['blink','windowGhost','redGate','fold','whiteCrack'],
+  ['Dual Alignment','stream',1.29,['mirror','redDart','fold','windowGhost'],[['mark','target',.28],['hit','next',.22]],'rupture'],
+  ['Six-Thousand-Frame Window','sweep',1.83,['split','windowGhost','walls','redGate'],[['hit','neighbors',.31],['hit','target',.27,'marked']], 'lance',{pierce:.21}]],
+ [2100000002,'Input Buffer','storm','chain','#98ff9c','Your buffer has its own buffer.',
+  ['rewind','cortexGate','rainbowShard','reset','switchOff'],
+  ['Memory Overflow','pulse',1.21,['blink','cortexGate','reset','cross'],[['weak','target',.30],['mark','next',.20]],'vortex'],
+  ['Cortex Breakpoint','fan',1.59,['split','cortexGate','shatter','rainbowShard'],[['hit','allOthers',.30],['weak','allEnemies',.19]],'chain']],
+ [2100000003,'Pressure Plate','gear','shatter','#e9f2f7','The gap gets exactly one pixel.',
+  ['lunge','crushCrystal','corner','box','whiteCrack'],
+  ['Opposed Pistons','slam',1.38,['mirror','crushCrystal','box','spikeRail'],[['strip','target',.54],['hit','target',.23,'shielded']], 'shatter'],
+  ['Crush the Gap','slam',1.82,['split','crushCrystal','box','gearFrame'],[['hit','neighbors',.32],['strip','allEnemies',.38]], 'shatter',{pierce:.22}]],
+ [2100000004,'Iron Flyby','thorns','lance','#ffaa64','That was the unbuffed gap.',
+  ['pin','ship','emberDust','trap','ironJaw'],
+  ['Clubstep Clamp','sweep',1.32,['lunge','ironJaw','trap','teeth'],[['hit','target',.31,'shielded'],['shield','self',.34]],'ward'],
+  ['Iron Jaw Lockdown','slam',1.87,['mirror','ironJaw','trap','spikeRail'],[['hit','next',.43],['mark','target',.29]], 'shatter',{pierce:.14}]],
+ [2100000005,'Schafs Signal','orb','chain','#e8c8ff','Who let the duals out of the pen?',
+  ['orbit','schafEye','violetDust','rings','yellowOrb'],
+  ['True Orbit Sync','orbit',1.22,['mirror','pinkOrb','rings','schafEye'],[['hit','next',.29],['shield','otherHurtAlly',.32]],'chain'],
+  ['Flock of False Orbs','spiral',1.63,['orbit','schafEye','rings','orbRing'],[['hit','allOthers',.27],['heal','otherHurtAlly',.27]],'ward']],
+ [2100000006,'Black Wool Slide','abyss','vortex','#d1d7ee','Only the spikes have the lights on.',
+  ['sink','darkSpire','fog','fold','monoGate'],
+  ['Monochrome Ewe','sweep',1.30,['mirror','whiteOrb','seal','darkSpire'],[['weak','target',.35],['mark','next',.22]],'vortex'],
+  ['Where the Color Went','orbit',1.75,['rewind','darkSpire','well','whiteCrack'],[['hit','weakOthers',.44],['weak','allEnemies',.22],['purge','self',1]],'vortex']],
+ [2100000007,'Airlock Tap','bullet','lance','#c9f2fb','Take one breath for both ships.',
+  ['pin','oxygenWall','whiteBeam','pierce','whiteOrb'],
+  ['Twin Airlocks','stream',1.30,['split','ship','trap','oxygenWall'],[['hit','next',.31],['mark','target',.20]],'lance'],
+  ['Last Breath Volley','fan',1.69,['ricochet','oxygenWall','pierce','whiteCrack'],[['hit','allOthers',.33],['hit','target',.31,'half']], 'lance']],
+ [2100000008,'Carmine Tracer','blood','lance','#ff698c','You saw the tracer. The shot was earlier.',
+  ['rail','redDart','carmineGate','pierce','redRing'],
+  ['Ruby Chamber','stream',1.36,['pin','carmineGate','pierce','redDart'],[['strip','target',.42],['hit','next',.25]], 'lance',{pierce:.17}],
+  ['Carmine Crossfire','fan',1.82,['split','redDart','pierce','carmineGate'],[['hit','neighbors',.38],['mark','allOthers',.22]], 'lance',{pierce:.25}]],
+ [2100000009,'Candle Tap','halo','siphon','#7bdfff','Make a wish on both inputs.',
+  ['bounce','birthdayCake','starlight','bless','bluePhase'],
+  ['Cake Split','spiral',1.15,['mirror','blueOrb','bless','birthdayCake'],[['mend','otherHurtAlly',.12],['purge','self',1]],'siphon'],
+  ['Birthday Portal Party','fan',1.53,['orbit','birthdayCake','bless','rainbowShard'],[['hit','allOthers',.24],['mend','allAllies',.10],['shield','hurtAlly',.34]],'ward']],
+ [2100000010,'Offshore Feint','crystal','rupture','#c68eff','This gem is an expense.',
+  ['rewind','taxSpike','goldChip','shatter','purpleShard'],
+  ['Write-Off','sweep',1.31,['mirror','taxSpike','fold','gemShard'],[['steal','target',.66],['drain','self',.22,'shielded']], 'siphon'],
+  ['Audit Evasion','spiral',1.76,['split','taxSpike','shatter','violetRing'],[['steal','target',.76],['hit','shieldedOthers',.36,'shielded'],['fury','self',.22]],'shatter']]
+];
+
+export const showcaseArenaMoves=[
+ [86407629,'Foam Cutter','wave','lance','#60dcff','Surf’s up. Watch the hitbox.',
+  ['wave','tdDart','tdFoam1','wash','tdFoam2'],
+  ['Riptide Relay','stream',1.34,['split','tdDart','wash','tdGate'],[['hit','next',.36],['mark','target',.23]],'surge'],
+  ['Beach Day Cancellation','stream',1.64,['wave','tdBoost','wash','tdFoam3'],[['hit','allOthers',.32]],'surge']],
+ [5098465,'Flash Step','comet','lance','#e1f4ff','Straight fly through a two-block gap.',
+  ['rail','lightShip','whiteBeam','pierce','whiteCrack'],
+  ['Light-Speed Chase','stream',1.52,['pin','lightShip','pierce','spikeRail'],[['mark','target',.22],['hit','next',.24]],'lance']]
+];

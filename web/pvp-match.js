@@ -17,7 +17,7 @@ import {duelMoves,fixedDuelMovesVersion,previewDuelGuard,previewDuelStrike} from
 import {stat} from './card-economy.js';
 import {frameTint,playableCard} from './card-frame.js';
 import {features} from './level-access.js';
-import {topDemonAttacks} from './top-demon-attacks.js';
+import {arenaAttackScene} from './arena-move-catalog.js';
 
 const signed=n=>(n>0?'+':'')+compactStat(n);
 const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
@@ -45,10 +45,10 @@ function unitTile(unit,index,side,{selected,active,upcoming,enabled,enc,coverSou
     '</span>'})+'</div></div>';
 }
 
-function moveButton({id,label,title,art,artwork,impact,note,key,charge,disabled,enc}){
+function moveButton({id,label,title,art,artwork,impact,note,detail,key,charge,disabled,enc}){
  const color=moveArts[art]?.color||'#8ce6f2';
  return '<button type="button" class="console-move" data-pvp="'+id+'" data-charge="'+charge+'"'+(label==='Ultimate'?' data-ultimate':'')+' style="--move:'+color+'" '+
-  (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note)+'">'+
+  (disabled?'disabled ':'')+'title="'+enc(label+' · '+title+' · '+impact+' · '+note+(detail?' · '+detail:''))+'">'+
   arenaMoveContents({label,name:title,art:id==='guard'?'guard':art,artwork,impact,note,key},enc)+'</button>';
 }
 
@@ -60,10 +60,12 @@ function moves(match,target,disabled,status,enc){
   const damage=previewDuelStrike(actor,victim,id,match.statsVersion);
   const impact=home.energy<cost?'Needs '+cost+' charge':
    damage?stat(Math.min(damage,victim.hp))+' DMG'+(damage>=victim.hp?' · KO':''):'Shield absorbs hit';
-  const effect=skill.area?'Hits all other rivals for '+Math.round(skill.area*100)+'% ATK':signatureNotes[school];
+  const effect=skill.rule?skill.rule.detail.split('. ')[1]?.replace(/\.$/,''):
+   skill.area?'Hits all other rivals for '+Math.round(skill.area*100)+'% ATK':signatureNotes[school];
   const note=cost?cost+' charge'+(effect?' · '+effect:''):'+1 charge';
   const artwork=kit?skillArtwork(kit,skill.kind):{level:actor.id,kind:cost?'signature':'basic',ranked:true};
-  return {id,key,label,art,artwork,title:name(skill.name),impact,note,charge:cost,disabled:!canAct||home.energy<cost,enc};
+  return {id,key,label,art,artwork,title:name(skill.name),impact,note,detail:skill.rule?.detail,
+   charge:cost,disabled:!canAct||home.energy<cost,enc};
  });
  deck.push({id:'guard',charge:0,label:'Defense',title:'Guard',art:'shield',impact:'+'+stat(previewDuelGuard(actor,match.statsVersion))+' shield',
   note:'+2 charge · shields active ally',disabled:!canAct,key:4,enc});
@@ -177,13 +179,13 @@ function combatReplay(before,after,move){
  const art=Object.hasOwn(moveArts,candidate)?candidate:'prism';
  const name=move.name||(move.guard?'Guard':move.signature?actor.special:actor.basic);
  const sceneId=move.arenaScene??((before.statsVersion??0)<fixedDuelMovesVersion&&!move.guard?actor.id:null);
- const scene=topDemonAttacks.get(sceneId);
+ const scene=arenaAttackScene(sceneId,move.moveSlot);
  const attack={kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,
   side:team(defender),index:move.to,from:move.guard?undefined:move.from,amount:move.amount,signature:move.signature,ultimate:move.ultimate,visual:move.visual,
   absorbed:move.absorbed,rawDamage:move.rawDamage,shield:after.sides[defender].cards[move.to].shield,castKey:move.turn,
-  ...(scene?{arenaScene:sceneId,signatureRank:scene.rank}:{})};
+  ...(scene?{arenaScene:sceneId,moveSlot:move.moveSlot,signatureRank:scene.rank}:{})};
  const events=[attack],knockouts=[];
- const area=move.area||move.signature&&move.school==='chain';
+ const area=move.area??(move.signature&&move.school==='chain');
  for(const [side,squad] of after.sides.entries())for(const [index,card] of squad.cards.entries()){
   const old=before.sides[side].cards[index],isTarget=side===defender&&index===move.to;
   const collateral=area&&side===defender&&!isTarget&&old.hp>0&&(old.hp>card.hp||old.shield>card.shield);

@@ -1,7 +1,7 @@
 import {bloopId} from './bloop-breach.js';
 import {rankedBasicArt} from './ranked-basic-art.js';
 
-const waterLevels=new Set([86407629,95851008]);
+const waterLevels=new Set([86407629,95851008,113220284,110991117]);
 const gravityLevels=new Set([119544028,127997391,49896559]);
 const fireVisuals=new Set(['firewall','infernoBreath']);
 const waterVisuals=new Set(['tidal','waterfall','leviathan']);

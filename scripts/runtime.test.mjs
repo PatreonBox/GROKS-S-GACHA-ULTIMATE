@@ -716,7 +716,8 @@ test('Battle rage only rolls on a surviving low-health crossing and observes a c
  const unit=element(),world={querySelectorAll:()=>[]},field={...element(),clientWidth:340,querySelector:()=>world};
  unit.dataset.unit='enemies-0';
  const root={querySelector:selector=>selector==='.battle-lanes'?field:null,querySelectorAll:()=>[unit]};
- const sound={preloadCampaignAttacks(){},preloadCombatSupport(){},playCombatSupport(cue){cues.push(cue);return true},playCampaignAttack(){return true}};
+ const sound={preloadCampaignAttacks(){},preloadCombatSupport(){},playArenaCue(cue){cues.push(cue);return ()=>{}},
+  playCombatSupport(){return true},playCampaignAttack(){return true}};
  globalThis.document={createElement(){const el=element();particles.push(el);return el},createTextNode:text=>text};
  globalThis.matchMedia=()=>({matches:true});globalThis.Image=class {};
  globalThis.ResizeObserver=class {observe(){}disconnect(){}};
@@ -730,7 +731,7 @@ test('Battle rage only rolls on a surviving low-health crossing and observes a c
   const stop=playCardTurn(root,before,{events:[event]},sound,()=>{});
   t.mock.timers.tick(100);
   const mood=particles.find(el=>el.dataset.reaction)?.dataset.reaction;
-  assert.equal(cues.includes('rage'),mood==='angry');
+  assert.equal(cues.includes('resonantHit'),mood==='angry');
   stop();return mood;
  }
  try{

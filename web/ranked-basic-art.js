@@ -1,3 +1,5 @@
+import {authoredArenaBasics} from './arena-move-catalog.js';
+
 // One-point moves use their own GD props, path and impact, keyed to the level rather than its rank.
 // Level ID, flight path, projectile, trail, impact shape, impact sprite.
 const moves=[
@@ -78,5 +80,6 @@ const moves=[
  [120255728,'stairs','gear','speed','seal','lock'],
 ];
 
-export const rankedBasicArt=new Map(moves.map(([id,path,projectile,trail,pattern,impact])=>
+const authored=[...authoredArenaBasics].map(([id,entry])=>[id,...entry]);
+export const rankedBasicArt=new Map([...moves,...authored].map(([id,path,projectile,trail,pattern,impact])=>
  [id,{path,projectile,trail,pattern,impact}]));
