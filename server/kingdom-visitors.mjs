@@ -1,7 +1,7 @@
-import {kingdomDefences,kingdomHouses,kingdomHousingCapacity,kingdomRating,visitorSlots,housePlan} from '../web/kingdom-rules.js';
+import {kingdomDefences,kingdomHouses,kingdomHousingCapacity,kingdomRating,housePlan} from '../web/kingdom-rules.js';
 import {computerResident,stopHouseSession,visitorResident} from '../web/kingdom-computer.js';
 import {houseResidentCapacity} from '../web/kingdom-house-layout.js';
-import {visitorEligible} from '../web/kingdom-visitor-catalog.js';
+import {availableVisitorSlots,visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {kingdomCreators} from './kingdom-creator-catalog.mjs';
 
 const visitWindow=300_000;
@@ -25,10 +25,10 @@ function visitorPlan(wallet,now,newEligibility=false){
  const capacity=Math.max(0,kingdomHousingCapacity(houses,now)-1);
  const lifetimeStars=wallet.kingdom?.earnedStars||0;
  const residences=houses.toSorted((a,b)=>(a.builtAt||0)-(b.builtAt||0));
- const seed=residences[0]?.id||'kingdom',eligible=visitorSlots.filter(spec=>visitorEligible(spec,rating,lifetimeStars));
+ const seed=residences[0]?.id||'kingdom',eligible=availableVisitorSlots.filter(spec=>visitorEligible(spec,rating,lifetimeStars));
  const eligibleSlots=new Set(eligible.map(spec=>spec.slot));
  let nextAt=null;
- for(const {slot,stars,earnedStars} of visitorSlots){
+ for(const {slot,stars,earnedStars} of availableVisitorSlots){
   const known=schedule[slot],canArrive=eligibleSlots.has(slot);
   if(!canArrive){
    if(known>now)schedule[slot]=null;
@@ -82,7 +82,7 @@ export function settleKingdomVisitors(wallet,now,newEligibility=false){
 export function kingdomVisitors(wallet,now=Date.now()){
  const {schedule,eligibleSlots,staying,nextAt}=visitorPlan(wallet,now);
  const active=new Set(staying);
- const visitors=visitorSlots.filter(({slot})=>schedule[slot]!=null&&schedule[slot]<=now).map(({slot,skillBonus})=>({
+ const visitors=availableVisitorSlots.filter(({slot})=>schedule[slot]!=null&&schedule[slot]<=now).map(({slot,skillBonus})=>({
   ...kingdomCreators[slot],slot,skillBonus,arrivedAt:schedule[slot],
   visiting:active.has(slot),eligible:eligibleSlots.has(slot)
  }));

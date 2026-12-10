@@ -20,9 +20,7 @@
 .campaign-focus h3{font:800 clamp(31px,3.75vw,53px)/1.1 var(--game-font);margin:11px 0 6px}
 .campaign .gd-text-word{max-width:100%;white-space:normal}
 .campaign-captain{font-size:clamp(1rem,1.3vw,1.15rem);color:#d0c8db;margin:0 0 9px}.campaign-captain b{color:#fff}
-.campaign-rules,.campaign-goals{list-style:none;padding:0}
-.campaign-rules{margin:0 0 10px;color:#ffe18a;font-size:clamp(16px,1.55vw,22px);line-height:1.35;display:flex;gap:4px 15px;flex-wrap:wrap}
-.campaign-goals{margin:0 0 15px;display:grid;gap:5px;max-width:32rem}
+.campaign-goals{list-style:none;padding:0;margin:0 0 15px;display:grid;gap:5px;max-width:32rem}
 .campaign-goals li{display:flex;align-items:center;gap:8px;min-height:26px;font-size:clamp(1rem,1.35vw,1.17rem);line-height:1.22;color:#f2effa}
 .campaign-goals li img{flex:none;width:19px;height:19px;object-fit:contain}
 .campaign-goals li:not(.earned) img{filter:grayscale(1);opacity:.68}.campaign-goals li strong{color:#94ffd4;font-size:.8rem;margin-left:auto}

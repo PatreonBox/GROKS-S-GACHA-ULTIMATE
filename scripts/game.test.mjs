@@ -47,7 +47,7 @@ import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
-import {campaignStages,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
+import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome,campaignView} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
 import {creditMineTaps,mineAwayLimit,mineCheckpointMs,mineEarnings,mineMachines,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineNextMachine,mineSavingsGoal,mineSkill,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,quoteMineSkill,settleMine} from '../web/mine-economy.js';
@@ -61,7 +61,7 @@ import {featureLevel,levelCue,packLevels,unlockedBetween} from '../web/level-acc
 import {buildingFootprint,buildingPlacementError,campfirePrice,collectForge,forgePlan,gemMine,gemMinePlan,housePlacementError,housePlan,insideFootprint,kingdomBounds,kingdomDaylight,kingdomStats,kingdomTrail,visitorSlots} from '../web/kingdom-rules.js';
 import {computerPlan} from '../web/kingdom-computer.js';
 import {houseGeometry,houseResidentCapacity,houseRoomCells} from '../web/kingdom-house-layout.js';
-import {visitorEligible} from '../web/kingdom-visitor-catalog.js';
+import {availableVisitorSlots,visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {spikeDamage,spikeKind,spikePlan,spikePrice} from '../web/kingdom-defences.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from '../web/kingdom-suggestions.js';
 import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds} from '../web/limbo-keys.js';
@@ -1948,7 +1948,7 @@ function topResidentPlot(now,houses){
  };
 }
 
-test('all visitor slots are attainable and admission requires the rating and lifetime Stars',()=>{
+test('Town Visits are available through two stars and future tiers keep distinct rating requirements',()=>{
  const houses=[];
  for(let z=-9;z<=10;z++)for(let x=-10;x<=10;x++){
   const spot={x,z,rotation:0};
@@ -1957,14 +1957,22 @@ test('all visitor slots are attainable and admission requires the rating and lif
  assert.equal(visitorSlots.length,kingdomCreators.length);
  const kingdom=topResidentPlot(Date.now(),[]);
  const top=kingdomStats({kingdom});
- assert.equal(top.stars,1.80);
+ assert.equal(top.stars,2);
  assert.deepEqual([1,2,3,4].map(houseResidentCapacity),[1,1,2,2]);
  assert.equal(top.housingCapacity,8);
- assert.ok(visitorSlots.every(slot=>visitorEligible(slot,top.stars,560)));
- assert.equal(visitorEligible(visitorSlots[17],top.stars,559),false);
- for(const slot of [10,12])assert.equal(visitorEligible(visitorSlots[slot],1.65,560),false);
- assert.deepEqual(visitorSlots.slice(0,10).map(slot=>slot.rarity),['Common','Common','Uncommon','Uncommon','Uncommon','Rare','Rare','Epic','Epic','Legendary']);
- assert(kingdomStats({kingdom:{houses:houses.slice(0,17),towerLevel:5}}).stars===5);
+ assert.deepEqual(availableVisitorSlots.map(slot=>slot.rarity),['Common','Common','Uncommon','Uncommon','Uncommon','Rare','Rare']);
+ assert.ok(availableVisitorSlots.every(slot=>visitorEligible(slot,top.stars,48)));
+ assert.equal(visitorEligible(visitorSlots[6],top.stars,47),false);
+ assert.equal(visitorEligible(visitorSlots[6],1.99,560),false);
+ for(const [rarity,minimum] of [['Epic',3],['Legendary',3.5],['Mythic',4]]){
+  const slots=visitorSlots.filter(slot=>slot.rarity===rarity);
+  assert.equal(Math.min(...slots.map(slot=>slot.stars)),minimum);
+  assert.ok(slots.every(slot=>!visitorEligible(slot,5,560)));
+ }
+ const {discoveredVisitors,visitorRefreshAt}=kingdomVisitors({kingdom});
+ assert.deepEqual(discoveredVisitors.map(guest=>guest.slot),availableVisitorSlots.map(slot=>slot.slot));
+ assert.equal(visitorRefreshAt,null);
+ assert.equal(kingdomStats({kingdom:{houses:houses.slice(0,17),towerLevel:5}}).stars,2);
 });
 
 test('house computers charge once, track the assigned player, and keep partial Star cycles through upgrades, storage and moves',async t=>{
@@ -1972,7 +1980,7 @@ test('house computers charge once, track the assigned player, and keep partial S
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
  const houses=[{id:'one',kind:'house',x:7,z:7,rotation:0},{id:'two',kind:'house',x:8,z:-7,rotation:0}];
- f.store(player.id,w=>{w.coins=100_000;w.playerXp=playerXpAt(10);w.kingdom={houses,mana:200,visitorSchedule:Array.from({length:18},(_,i)=>i===17?start-60_000:null)};});
+ f.store(player.id,w=>{w.coins=100_000;w.playerXp=playerXpAt(10);w.kingdom={houses,mana:200};});
  const send=(action,args,requestId)=>f.command(player,'kingdom.'+action,args,requestId);
  const spot={houseId:'one',cell:2,rotation:3},key=crypto.randomUUID();
  assert.equal((await send('computer.place',{...spot,cell:6})).status,400);
@@ -1992,22 +2000,23 @@ test('house computers charge once, track the assigned player, and keep partial S
  let saved=await f.wallet(player),plan=computerPlan(saved.kingdom.houses[0]);
  assert.equal(plan.remainingMs,30_000);assert.equal(plan.stored,0);
  f.store(player.id,w=>Object.assign(w.kingdom,topResidentPlot(start,w.kingdom.houses)));
- assert.equal((await act('house.assign',{resident:'visitor:17'})).status,200);
- plan=computerPlan((await f.wallet(player)).kingdom.houses[0]);assert.equal(plan.playing,false);assert.equal(plan.bonus,200);
- assert.equal((await act('computer.play',{resident:'visitor:17',playing:true})).status,200);
+ assert.equal((await act('house.assign',{resident:'visitor:17'})).status,400);
+ assert.equal((await act('house.assign',{resident:'visitor:5'})).status,200);
+ plan=computerPlan((await f.wallet(player)).kingdom.houses[0]);assert.equal(plan.playing,false);assert.equal(plan.bonus,25);
+ assert.equal((await act('computer.play',{resident:'visitor:5',playing:true})).status,200);
  t.mock.timers.setTime(start+45_000);
  assert.equal((await act('computer.upgrade')).status,200);
  assert.equal((await act('computer.upgrade')).status,400);
  saved=await f.wallet(player);assert.ok(saved.kingdom.houses[0].computer.construction);assert.equal(computerPlan(saved.kingdom.houses[0]).playing,false);
  t.mock.timers.setTime(start+65_000);
- assert.equal((await act('computer.play',{resident:'visitor:17',playing:true})).status,200);
+ assert.equal((await act('computer.play',{resident:'visitor:5',playing:true})).status,200);
  saved=await f.wallet(player);plan=computerPlan(saved.kingdom.houses[0]);
- assert.equal(saved.coins,25_000);assert.equal(saved.kingdom.mana,50);assert.equal(plan.rate,6);assert.equal(plan.remainingMs,2500);
- t.mock.timers.setTime(start+67_500);
+ assert.equal(saved.coins,25_000);assert.equal(saved.kingdom.mana,50);assert.equal(plan.rate,2.5);assert.equal(plan.remainingMs,9500);
+ t.mock.timers.setTime(start+74_500);
  const claimKey=crypto.randomUUID(),claims=await Promise.all([send('computer.collect',{houseId:'one'},claimKey),send('computer.collect',{houseId:'one'},claimKey)]);
  for(const res of claims){const {wallet,result}=await res.json();assert.equal(result.earned,1);assert.equal(wallet.kingdom.stars,1);assert.equal(wallet.kingdom.earnedStars,561);}
  assert.equal((await act('computer.collect')).status,400);
- t.mock.timers.setTime(start+72_500);
+ t.mock.timers.setTime(start+86_500);
  const moved=await send('computer.place',{houseId:'two',sourceHouseId:'one',cell:5,rotation:1});
  assert.equal(moved.status,200);
  saved=(await moved.json()).wallet;
@@ -2027,34 +2036,35 @@ test('Housing reconciles crowded legacy plots and Tower Level 3 allows a second 
  const cmd=(name,args)=>f.command(owner,'kingdom.'+name,args);
  f.store(owner.id,w=>{
   w.playerXp=playerXpAt(20);w.coins=100_000;
-  const kingdom=topResidentPlot(start,[{resident:'visitor:10',roommate:'visitor:7'},{resident:'visitor:12'}]);
+  const kingdom=topResidentPlot(start,[{resident:'visitor:10',roommate:'visitor:3'},{resident:'visitor:0'}]);
+  for(const house of kingdom.houses.slice(1))house.level=2;
   w.kingdom={...kingdom,mana:200};
   w.kingdom.defences=kingdom.defences.slice(0,3).map((building,i)=>({...building,level:i<2?1:4}));
  });
  const clean=await f.wallet(owner);
- assert.equal(kingdomStats(clean).stars,1.65);
- assert.equal(clean.discoveredVisitors.length,visitorSlots.length);
- assert.equal(clean.discoveredVisitors.filter(guest=>guest.visiting).length,7);
- for(const name of ['Sunix','Riot'])assert.equal(clean.discoveredVisitors.find(guest=>guest.name===name).visiting,false);
+ assert.equal(kingdomStats(clean).stars,1.49);
+ assert.equal(clean.discoveredVisitors.length,availableVisitorSlots.length);
+ assert.deepEqual(clean.discoveredVisitors.filter(guest=>guest.visiting).map(guest=>guest.slot),[1,2,3,4]);
+ assert.equal(clean.discoveredVisitors[0].eligible,true);
  assert.equal(clean.kingdom.houses[0].resident,undefined);
- assert.equal(clean.kingdom.houses[0].roommate,'visitor:7');
+ assert.equal(clean.kingdom.houses[0].roommate,'visitor:3');
  assert.equal(clean.kingdom.houses[1].resident,undefined);
  const first=await cmd('house.enter',{houseId:'home0',resident:'cube'});
  assert.equal((await first.json()).result.slot,'resident');
- const crowded=await cmd('house.enter',{houseId:'home0',resident:'visitor:8'});
+ const crowded=await cmd('house.enter',{houseId:'home0',resident:'visitor:4'});
  assert.equal((await crowded.json()).result.claimed,false);
- assert.equal((await cmd('house.assign',{houseId:'home1',resident:'visitor:12'})).status,400);
- assert.equal((await cmd('house.enter',{houseId:'home1',resident:'visitor:8'})).status,200);
+ assert.equal((await cmd('house.assign',{houseId:'home1',resident:'visitor:0'})).status,400);
+ assert.equal((await cmd('house.enter',{houseId:'home1',resident:'visitor:4'})).status,200);
  f.store(owner.id,w=>{w.kingdom.towerLevel=3;});
  for(const houseId of ['home0','home1'])assert.equal((await cmd('computer.place',{houseId,cell:1})).status,200);
  assert.equal((await cmd('computer.place',{houseId:'home2',cell:1})).status,400);
  t.mock.timers.setTime(start+10_000);
- for(const [houseId,resident] of [['home0','visitor:7'],['home1','visitor:8']])
+ for(const [houseId,resident] of [['home0','visitor:3'],['home1','visitor:4']])
   assert.equal((await cmd('computer.play',{houseId,resident,playing:true})).status,200);
  const active=(await f.wallet(owner)).kingdom.houses;
- assert.equal(computerPlan(active[0]).rate,2.5);
- assert.equal(computerPlan(active[1]).rate,1.95);
- assert.equal(active[0].computer.resident,'visitor:7');
+ assert.equal(computerPlan(active[0]).rate,1.15);
+ assert.equal(computerPlan(active[1]).rate,1.2);
+ assert.equal(active[0].computer.resident,'visitor:3');
 });
 
 test('feature and pack gates derive from player XP and cannot be opened early',async()=>{
@@ -2749,7 +2759,7 @@ test('the renamed campaign stages use four opponents from their own difficulty',
   ['C','Human showdown','Heaven'],
   ['eight circles','Temple Run','After the Circles'],
   ['Magma Bound','That was not the wind.','Duelo servidor'],
-  ['Pan the sonic','Bleedlust','Hot sweat','Glungus','Harder machine','True Effect','8 Keys','2.1 Is harder','My emotions']
+  ['Niwha','Pan the sonic','Bleedlust','Hot sweat','Glungus','Harder machine','True Effect','8 Keys','2.1 Is harder','My emotions']
  ];
  assert.deepEqual(campaignStages.map(stage=>stage.name),chapters.flat());
  for(let i=0;i<chapters.length;i++){
@@ -2757,10 +2767,14 @@ test('the renamed campaign stages use four opponents from their own difficulty',
   assert.equal(new Set(stage.team).size,4);
   for(const id of stage.team)assert.ok(ids.has(id),stage.name+' · '+id);
  }
- assert.equal(campaignStages.length,36);
+ assert.equal(campaignStages.length,37);
+ const opener=stageFor(37);
+ const extremes=await pool('Extreme Demon');
+ assert.deepEqual(opener.team.map(id=>extremes.find(row=>row[0]===id)[1].toLowerCase()),['acu','niwa','cataclysm','rauchkammer']);
+ assert.equal(campaignStageLabel(opener),'Part 1 of 10');
  const finale=stageFor(30);
- assert.deepEqual([finale.number,finale.part,finale.captain,finale.team.at(-1)],[36,9,'GRIEF',149992717]);
- assert.equal(new Set(campaignStages.map(s=>s.team.at(-1))).size,36);
+ assert.deepEqual([finale.number,finale.part,finale.captain,finale.team.at(-1)],[37,10,'GRIEF',149992717]);
+ assert.equal(new Set(campaignStages.map(s=>s.team.at(-1))).size,37);
  const fresh={campaign:{}},legacy={campaign:{1:{tempo:true,squad:false}}};
  assert.equal(stageUnlocked(legacy,2),false);
  assert.equal(stageUnlocked(legacy,11),true);
@@ -2782,7 +2796,8 @@ test('Extreme campaign stages use sixty percent card stats and individually capp
  const rows=await pool('Extreme Demon'),byId=new Map(rows.map(row=>[row[0],row]));
  const legacy={campaign:Object.fromEntries(Array.from({length:30},(_,index)=>[index+1,{firstVersion:5,tempo:true,squad:true}]))};
  const wallet={coins:0,campaign:{29:{}}};
- assert.equal(stages.length,9);
+ assert.equal(stages.length,10);
+ assert.equal(stageUnlocked({campaign:{29:{},31:{}}},31),true);
  let previousHP=0,previousAttack=0,previousPaid=0,previousEasiest=Infinity;
  for(const [i,stage] of stages.entries()){
   assert.equal(stage.part,i+1);
@@ -2825,7 +2840,7 @@ test('Extreme campaign stages use sixty percent card stats and individually capp
   assert.equal(replay.earned,campaignBounty(stage.knockoutBounty*stage.team.length,false,campaignRewardVersion));
   assert.ok(Number.isSafeInteger(wallet.coins));
  }
- assert.equal(Object.keys(legacy.campaign).length,36);
+ assert.equal(Object.keys(legacy.campaign).length,37);
 });
 
 test('the campaign API applies the finale coin cap, including knockouts and three-star mastery',async()=>{
@@ -2854,6 +2869,10 @@ test('the campaign API applies the finale coin cap, including knockouts and thre
   return battle;
  }
  assert.equal((await begin(32)).status,400);
+ assert.equal((await begin(31)).status,400);
+ const opener=await win(stageFor(37));
+ assert.equal(opener.earned,3_000_000);
+ assert.equal(opener.campaignReceipt.demonKeys,1);
  const first=(await win(stageFor(31),ids.slice(0,1))).campaignReceipt;
  assert.equal(first.survivors,1);
  assert.equal(first.medals,3);
@@ -3395,8 +3414,8 @@ test('campaign replay victory reports the total after the final one-coin adjustm
 
 test('the final campaign stage pays its scaled prize once and preserves active legacy battles',()=>{
  const keys=[2,2,2,3,4,5,5,5,6,10];
- assert.equal(campaignStages.length,36);
- for(const stage of campaignStages)assert.equal(campaignKeyReward(stage),stage.part?10**(stage.part-1):keys[stage.tier-1]);
+ assert.equal(campaignStages.length,37);
+ for(const stage of campaignStages)assert.equal(campaignKeyReward(stage),stage.part?10**Math.max(0,stage.part-2):keys[stage.tier-1]);
  assert.match(stageFor(30).captain,/grief/i);
  const w={coins:80};
  const battle={campaign:10,campaignRewardVersion:2,seq:15,earned:80,enemies:[{hp:0,bounty:100}]};
@@ -3435,6 +3454,8 @@ test('previously credited Extreme bounties count toward the new cap without remo
  const preview=campaignView({campaign:{30:{clearPrize:oldPrize,masteryPrize:100_000_000_000_000,firstVersion:7,tempo:true,squad:true}}},
  30,{action:'',face:()=>'',colors:[]});
  assert.match(preview,/title="200,000,000,000 coins including bounties and mastery"/);
+ assert.match(preview,/Win the battle/);
+ assert.doesNotMatch(preview,/campaign-rules|Captain starts with|Rivals use 60%/);
  assert.doesNotMatch(preview,/500T|100T|500,000,000,000,000/);
 });
 
@@ -5152,31 +5173,31 @@ test('Computers bank three hours of Stars, stop, and return to play after collec
  const f=fixture(),p=await f.open(),houseId='pc-house';
  f.store(p.id,w=>{
   w.playerXp=playerXpAt(8);
-  w.kingdom={mana:200,...topResidentPlot(start,[{id:houseId,resident:'visitor:17',computer:{
+  w.kingdom={mana:200,...topResidentPlot(start,[{id:houseId,resident:'visitor:6',computer:{
    level:2,cell:1,rotation:0,stored:0,work:0,since:start,safeMs:period+60_000
   }}])};
  });
  const act=(action,args={},receipt)=>f.command(p,'kingdom.computer.'+action,{houseId,...args},receipt);
- assert.equal((await act('play',{resident:'visitor:17',playing:true})).status,200);
+ assert.equal((await act('play',{resident:'visitor:6',playing:true})).status,200);
  t.mock.timers.setTime(start+period-1);
  const nearly=computerPlan((await f.wallet(p)).kingdom.houses[0]);
- assert.equal(nearly.playing,true);assert.equal(nearly.stored,1079);
+ assert.equal(nearly.playing,true);assert.equal(nearly.stored,827);
  t.mock.timers.setTime(start+4*period);
  const saved=(await f.wallet(p)).kingdom.houses[0];
  assert.equal(saved.computer.playing,false);assert.equal(saved.computer.waitingForClaim,true);
  assert.equal(saved.computer.safeMs,60_000);assert.equal(saved.computer.broken,undefined);
- assert.equal(computerPlan(saved).stored,1080);assert.equal(computerPlan(saved).full,true);
- assert.equal((await act('play',{resident:'visitor:17',playing:true})).status,400);
+ assert.equal(computerPlan(saved).stored,828);assert.equal(computerPlan(saved).full,true);
+ assert.equal((await act('play',{resident:'visitor:6',playing:true})).status,400);
  const receipt=crypto.randomUUID();
  const responses=await Promise.all([act('collect',{},receipt),act('collect',{},receipt)]);
  for(const response of responses){
   const {wallet,result}=await response.json();
-  assert.equal(result.earned,1080);assert.equal(wallet.kingdom.stars,1080);
+  assert.equal(result.earned,828);assert.equal(wallet.kingdom.stars,828);
   assert.equal(wallet.kingdom.houses[0].computer.playing,true);
   assert.equal(wallet.kingdom.houses[0].computer.waitingForClaim,undefined);
  }
  t.mock.timers.setTime(start+4*period+30_000);
- assert.equal(computerPlan((await f.wallet(p)).kingdom.houses[0]).stored,3);
+ assert.equal(computerPlan((await f.wallet(p)).kingdom.houses[0]).stored,2);
 });
 
 test('nearby houses can start close together and move before a larger upgrade',async t=>{

@@ -8,11 +8,12 @@ import {campaignStages} from './campaign.js';
 import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
 import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
 import {createResidentPreview,residentPreviewMarkup,residentSilhouette,residentStatus} from './kingdom-resident-preview.js';
+import {availableVisitorSlots,visitorAvailable,visitorSlots} from './kingdom-visitor-catalog.js';
 import {createRoomControls,interiorChooser,interiorControls} from './kingdom-room.js';
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
 import {gameCommand,gameRead,showAward} from './game-client.js';
-import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorSlots,visitorWelcomeMs} from './kingdom-rules.js';
+import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorWelcomeMs} from './kingdom-rules.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {spikeIcon,spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {playerProgress} from './player-progression.js';
@@ -41,9 +42,14 @@ const upgradeControl='<div class="kingdom-upgrade"><strong data-upgrade-name></s
  '<small data-upgrade-status></small><progress aria-label="Upgrade progress" hidden></progress>'+
  '<button type="button" class="outline" data-skip-construction hidden></button></div>';
 const cameraButton=(action,icon,label)=>'<button type="button" data-camera="'+action+'" title="'+label+'" aria-label="'+label+'">'+ico(icon)+'</button>';
-const rarities=[...new Set(visitorSlots.map(slot=>slot.rarity))];
+const visitorTiers=[...new Set(visitorSlots.map(slot=>slot.rarity))].map(rarity=>{
+ const slots=visitorSlots.filter(slot=>slot.rarity===rarity);
+ const available=slots.filter(visitorAvailable);
+ return {rarity,available,minimum:Math.min(...slots.map(slot=>slot.stars)),comingSoon:available.length<slots.length};
+});
 const computerSpec={name:'Computer',price:computerCost.coins};
-const visitorsFrom=wallet=>(wallet.discoveredVisitors||[]).map(guest=>({...guest,...visitorSlots[guest.slot],skin:visitorCube(guest)}));
+const visitorsFrom=wallet=>(wallet.discoveredVisitors||[]).filter(guest=>visitorAvailable(visitorSlots[guest.slot]))
+ .map(guest=>({...guest,...visitorSlots[guest.slot],skin:visitorCube(guest)}));
 
 function visitorCard(slot,guest){
  const face=guest?'<img data-visitor-face="'+slot.slot+'" src="'+guest.skin.icon+'" alt="">':
@@ -398,15 +404,17 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.visitors.title=residentLabel+' · Open residents index';
   ui.visitors.setAttribute('aria-label',ui.visitors.title);
   paintVisitorHint();
-  ui.discoveries.textContent=discoveries.length+' / '+visitorSlots.length+' discovered';
+  ui.discoveries.textContent=discoveries.length+' / '+availableVisitorSlots.length+' discovered';
   ui.indexProgress.value=discoveries.length;
   const discovered=new Map(discoveries.map(guest=>[guest.slot,guest]));
   const focused=document.activeElement?.dataset?.visitorPreview;
-  ui.guestRows.innerHTML=rarities.map(rarity=>{
-   const slots=visitorSlots.filter(slot=>slot.rarity===rarity);
-   const found=slots.filter(slot=>discovered.has(slot.slot)).length;
+  ui.guestRows.innerHTML=visitorTiers.map(({rarity,available,minimum,comingSoon})=>{
+   const found=available.filter(slot=>discovered.has(slot.slot)).length;
+   const count=available.length?'<small>'+found+' / '+available.length+'</small>':'';
    return '<section class="visitor-tier" style="--rarity:'+cubeRarities[rarity]+'"><h3>'+gdText(rarity)+
-    '<small>'+found+' / '+slots.length+'</small></h3>'+slots.map(slot=>visitorCard(slot,discovered.get(slot.slot))).join('')+'</section>';
+    '<small class="visitor-tier-rating">'+amount(minimum)+'+ ★</small>'+count+'</h3>'+
+    available.map(slot=>visitorCard(slot,discovered.get(slot.slot))).join('')+
+    (comingSoon?'<p class="visitor-coming-soon">'+gdText('Coming Soon')+'</p>':'')+'</section>';
   }).join('');
   for(const img of ui.guestRows.querySelectorAll('[data-visitor-face]'))applyCubeFace(img,discovered.get(Number(img.dataset.visitorFace)).skin);
   if(focused!==undefined)focusResident(focused);
@@ -1035,7 +1043,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<div><dt>'+ico('battle')+'Campaign clears</dt><dd data-plot-clears></dd></div></dl></details></div>'+
    interiorChooser+'<dialog class="kingdom-guest-index" aria-labelledby="guestTitle"><div class="guest-index-heading"><h2 id="guestTitle">'+gdText('Residents Index')+'</h2>'+
    '<button type="button" class="iconbtn" data-close-visitors aria-label="Close residents index" autofocus>'+ico('x')+'</button></div>'+
-   '<div class="visitor-collection"><b data-visitor-count></b><progress aria-label="Visitors discovered" max="'+visitorSlots.length+'" value="0"></progress></div>'+
+   '<div class="visitor-collection"><b data-visitor-count></b><progress aria-label="Visitors discovered" max="'+availableVisitorSlots.length+'" value="0"></progress></div>'+
    '<p data-guest-hint></p><div class="visitor-list" data-visitor-rows></div></dialog>'+residentPreviewMarkup+
    '<dialog class="kingdom-build-menu" aria-labelledby="buildModeTitle"><div class="build-menu-header">'+
    '<h2 id="buildModeTitle">Build Mode</h2><button type="button" class="iconbtn" data-build="close" aria-label="Close Build Mode">'+ico('x')+'</button></div>'+
@@ -1146,8 +1154,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
    if(button===ui.visitors){paintVisitorHint();ui.guestDialog.showModal();world?.setResidentIndexOpen(true);return}
    if(button.matches('[data-close-visitors]')){ui.guestDialog.close();return}
    if(button.hasAttribute('data-visitor-preview')){
-    const slot=Number(button.dataset.visitorPreview);
-    residentPreview.open(visitorSlots[slot],discoveries.find(guest=>guest.slot===slot));return;
+    const slot=visitorSlots[Number(button.dataset.visitorPreview)];
+    if(visitorAvailable(slot))residentPreview.open(slot,discoveries.find(guest=>guest.slot===slot.slot));
+    return;
    }
    if(button.hasAttribute('data-close-resident')){residentDialog.close();return}
    if(button.dataset.findResident){

@@ -84,6 +84,7 @@ const originalStages=chapters.flatMap((chapter,index)=>{
 // These lineups use the most-played classics in successive bands of the game's
 // ranked catalog. IDs 10, 20 and 30 retain the saves from the old Extreme finale.
 const extremeEncounters=[
+ {id:37,name:'Niwha',captain:'Rauchkammer',team:[61079355,87425029,3979721,146399247],range:[1650,1501],maxCoins:3_000_000,knockoutBounty:24_000,charge:2},
  {id:31,name:'Pan the sonic',captain:'PanaSonic',team:[30219145,20077821,7174110,33364327],range:[1500,900],maxCoins:6_000_000,knockoutBounty:36_000},
  {id:32,name:'Bleedlust',captain:'Bloodlust',team:[19759411,28220417,26681070,42584142],range:[800,200],maxCoins:45_000_000,knockoutBounty:100_000},
  {id:33,name:'Hot sweat',captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,185],maxCoins:150_000_000,knockoutBounty:250_000},
@@ -96,17 +97,19 @@ const extremeEncounters=[
 ];
 const regularStages=originalStages.filter(stage=>stage.tier<10);
 const extremeStages=extremeEncounters.map((stage,index)=>{
+ // Niwha is a new opener. Keep the established stages on their original reward and battle schedule.
+ const scheduleIndex=Math.max(0,index-1);
  const masterCoins=stage.maxCoins/10;
  const firstBounties=campaignBounty(stage.knockoutBounty*stage.team.length,true);
  return {...stage,chapterName:'Extreme Demon Ascent',tier:10,part:index+1,
-  number:regularStages.length+index+1,turns:18-Math.floor(index/2),
-  charge:index<3?3:2,shield:index>=3?(6+(index-3)*2)/100:0,openCast:index>=6,
-  clearCoins:stage.maxCoins-masterCoins-firstBounties,masterCoins,keys:10**index};
+  number:regularStages.length+index+1,turns:18-Math.floor(scheduleIndex/2),
+  charge:stage.charge??(scheduleIndex<3?3:2),shield:scheduleIndex>=3?(6+(scheduleIndex-3)*2)/100:0,openCast:scheduleIndex>=6,
+  clearCoins:stage.maxCoins-masterCoins-firstBounties,masterCoins,keys:10**scheduleIndex};
 });
 export const campaignStages=[...regularStages,...extremeStages];
 const chapterKeyRewards=[2,2,2,3,4,5,5,5,6,10];
 export const campaignKeyReward=stage=>stage?.keys??(stage?.number===30?30:(chapterKeyRewards[stage?.tier-1]??0));
-export const campaignStageLabel=stage=>stage.part?'Part '+stage.part+' of 9':({Easy:'Part I',Medium:'Part II',Hard:'Part III'})[stage.variant];
+export const campaignStageLabel=stage=>stage.part?'Part '+stage.part+' of '+extremeStages.length:({Easy:'Part I',Medium:'Part II',Hard:'Part III'})[stage.variant];
 const stagesById=new Map(campaignStages.map(stage=>[stage.id,stage]));
 const originalsById=new Map(originalStages.map(stage=>[stage.id,stage]));
 

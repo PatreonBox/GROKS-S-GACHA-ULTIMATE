@@ -1,5 +1,5 @@
 import {compactStat,exactAmount} from './display-numbers.js';
-import {campaignEnemyStrength,campaignKeyReward,campaignStageLabel,campaignStages,campaignSurvivorLabel,medalCount,stageFor,stageForBattle,stageUnlocked,stageCleared,stageRules,campaignFirstCoins,campaignMasterCoins,campaignFirstMultiplier,campaignRepeatMultiplier,campaignRewardVersion} from './campaign.js';
+import {campaignKeyReward,campaignStageLabel,campaignStages,campaignSurvivorLabel,medalCount,stageFor,stageForBattle,stageUnlocked,stageCleared,campaignFirstCoins,campaignMasterCoins,campaignFirstMultiplier,campaignRepeatMultiplier,campaignRewardVersion} from './campaign.js';
 import {arenaPlayerXp} from './battle-engine.js';
 import {difficulties} from './pack-engine.js';
 import {ico,ratingIcon} from './icons.js';
@@ -36,7 +36,6 @@ export function campaignView(w,tier,{action,face,colors}){
   }).join('');
   return '<section class="campaign-chapter"><h3><img src="'+face(difficulties[chapter.tier])+'" alt="">'+gdText(chapter.chapterName)+'<small>'+difficulties[chapter.tier]+'</small></h3>'+fights+'</section>';
  }).join('');
- const rules=[...stageRules(stage),'Rivals use '+Math.round(campaignEnemyStrength*100)+'% of their Level 1 HP and ATK'];
  const limit=stage.maxCoins?'<span class="campaign-prize-limit" title="'+exactAmount(stage.maxCoins)+' coins including bounties and mastery">'+
   coin+' <b>'+number(stage.maxCoins)+'</b> max on a 3-star first clear</span>':'';
  return '<section class="campaign gd-list-board" aria-label="Battle campaign"><header class="campaign-heading"><h2>'+ico('crown')+gdText('Campaign','gold')+'</h2>'+
@@ -44,7 +43,6 @@ export function campaignView(w,tier,{action,face,colors}){
   '<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'">'+arenaScenery(campaignScene(stage),'campaign-art')+
   '<header class="campaign-focus-title"><small class="campaign-tier"><img src="'+face(difficulties[stage.tier])+'" alt=""> Stage '+stage.number+' · '+difficulties[stage.tier]+' · '+campaignStageLabel(stage)+'</small>'+
   '<h3>'+gdText(stage.name)+'</h3><p class="campaign-captain">Captain <b>'+stage.captain+'</b></p></header>'+action+'<div class="campaign-focus-body">'+
-  '<ul class="campaign-rules">'+rules.map(rule=>'<li>'+gdText(rule,'gold')+'</li>').join('')+'</ul>'+
   '<ul class="campaign-goals">'+goals.map(([done,label])=>'<li class="'+(done?'earned':'')+'">'+ratingIcon()+
    '<span>'+label+'</span>'+(done?'<strong>Earned</strong>':'')+'</li>').join('')+'</ul>'+
   '<div class="campaign-prizes">'+limit+'<span title="'+exactAmount(clearPrize)+' coins">'+coin+' <b>'+number(clearPrize)+'</b> first clear'+(cleared?' '+ico('check'):'')+'</span>'+

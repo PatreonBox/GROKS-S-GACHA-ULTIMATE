@@ -1,6 +1,7 @@
 import {compactStat} from './display-numbers.js';
 import {houseGeometry,houseResidentCapacity} from './kingdom-house-layout.js';
 import {settleHouseComputers,stopHouseSession,computerCost,computerLimit,computerUpgradeCost} from './kingdom-computer.js';
+import {kingdomRatingCap} from './kingdom-visitor-catalog.js';
 export {visitorSlots} from './kingdom-visitor-catalog.js';
 import {kingdomForest,treeWithin} from './kingdom-forest.js';
 import {achievementBoost} from './achievement-boosts.js';
@@ -18,7 +19,7 @@ export const gemMine={towerLevel:2,coins:coinPrice(15_000),mana:800,interval:300
 export const visitorWelcomeMs=20_000;
 export const houseUpgrades=[{mana:30,buildMs:10_000,stars:.02},
  {coins:coinPrice(100_000),mana:200,buildMs:30_000,stars:.03,towerLevel:2},
- {coins:coinPrice(200_000),mana:400,buildMs:60_000,stars:.04,towerLevel:4}];
+ {coins:coinPrice(200_000),mana:400,buildMs:60_000,stars:.09,towerLevel:4}];
 const houseHp=[150,220,310,430];
 export const houseStars=level=>(30+houseUpgrades.slice(0,level-1).reduce((sum,tier)=>sum+Math.round(tier.stars*100),0))/100;
 export const forgeUpgrade={coins:coinPrice(100_000),mana:300,buildMs:30_000,towerLevel:2};
@@ -170,7 +171,7 @@ export const kingdomHousingCapacity=(houses,now)=>houses.reduce((sum,home)=>sum+
 export function kingdomRating(houses,now,defences=[]){
  const residential=houses.reduce((sum,house)=>sum+Math.round(houseStars(housePlan(house,now).level)*100),0);
  const military=defences.reduce((sum,building)=>sum+Math.round(spikeStars(spikePlan(building,now).level)*100),0);
- return Math.min(500,residential+military)/100;
+ return Math.min(kingdomRatingCap,(residential+military)/100);
 }
 const towerInvestment=(kingdom,level)=>kingdom?.towerInvestment??towerTiers.slice(0,level).reduce((sum,tier)=>sum+previousCoinPrice(tier.price),0);
 const landInvestment=(kingdom,level)=>kingdom?.landInvestment??Array.from({length:level},(_,i)=>previousCoinPrice(landCost(i))).reduce((sum,price)=>sum+price,0);
