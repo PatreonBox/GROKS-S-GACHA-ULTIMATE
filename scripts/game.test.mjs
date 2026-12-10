@@ -4831,6 +4831,70 @@ test('Owner-only Gacha testing saves the chosen card and finish through the regu
  assert.deepEqual(regularPull.antimatters,[]);
 });
 
+test('owner card commands grant the complete catalog once and max levels on existing copies',async t=>{
+ const discord='123456789012345678',f=fixture({discordUser:discord,adminDiscordId:discord});
+ const other=fixture({discordUser:'123456789012345679',adminDiscordId:discord});
+ t.after(()=>{f.sqlite.close();other.sqlite.close();});
+ const owner=await f.open(),member=await other.open();
+ const grant='admin.cards.grant',max='admin.cards.max';
+ for(const action of [grant,max]){
+  assert.equal((await other.command(member,action)).status,403);
+  assert.equal((await f.command(owner,action,{playerId:member.id})).status,400);
+ }
+ const empty=await (await f.command(owner,max)).json();
+ assert.deepEqual(empty.result,{maxed:0,total:0});
+ const catalogue=new Map((await Promise.all([...difficulties,'Impossible'].map(pool))).flat().map(row=>[row[0],row]));
+ const ranked=catalogue.get(149992717),auto=(await pool('Auto'))[0];
+ const card={id:ranked[0],row:ranked,copies:1_000_002,holoCopies:1,antimatterCopies:1,
+  leadCopy:'holo:s13',serials:{holo:[13]},prints:{'standard:u1':{condition:1,training:{xp:80,saw:7}}}};
+ const saveCard=f.sqlite.prepare('INSERT INTO game_cards(player_id,level_id,card) VALUES(?,?,?)');
+ saveCard.run(owner.id,card.id,JSON.stringify(card));
+ saveCard.run(owner.id,auto[0],JSON.stringify({id:auto[0],row:auto,copies:0,indexReward:15}));
+ f.store(owner.id,w=>{w.training={[card.id]:{xp:25,spike:3}};});
+ const requestId=crypto.randomUUID();
+ const grants=await Promise.all([f.command(owner,grant,{},requestId),f.command(owner,grant,{},requestId)]);
+ for(const response of grants){
+  assert.equal(response.status,200);
+  const {result,wallet,opening}=await response.json();
+  assert.deepEqual(result,{granted:catalogue.size-1,total:catalogue.size});
+  assert.equal(wallet.lastPull,undefined);
+  assert.equal(opening,undefined);
+ }
+ const loadCards=async()=>(await (await f.call('/api/game?view=cards',owner)).json()).cards;
+ const granted=await loadCards();
+ assert.deepEqual(new Set(granted.map(c=>c.id)),new Set(catalogue.keys()));
+ assert.deepEqual(granted.find(c=>c.id===card.id),card);
+ assert.equal(granted.find(c=>c.id===auto[0]).indexReward,15);
+ assert.equal(granted.find(c=>c.id===2100000001).copies,1);
+ assert.equal((await (await f.command(owner,grant)).json()).result.granted,0);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM game_card_editions').get().n,0);
+ assert.equal(f.sqlite.prepare('SELECT leaderboard_excluded FROM game_profiles WHERE player_id=?').get(owner.id).leaderboard_excluded,1);
+
+ const response=await f.command(owner,max);
+ assert.equal(response.status,200);
+ const {result,wallet}=await response.json();
+ assert.deepEqual(result,{maxed:catalogue.size,total:catalogue.size});
+ const {copyProgress,chooseCopy,receiveCopies,takeCopies,leadCopy}=await import('../web/card-copies.js');
+ const cards=await loadCards();
+ for(const c of cards)assert.equal(cardGrowth(copyProgress(c,wallet,leadCopy(c)),c.row[6]).maxed,true);
+ const existing=cards.find(c=>c.id===card.id);
+ assert.equal(existing.prints['standard:u1'].condition,1);
+ assert.equal(copyProgress(existing,wallet,'standard:u1').saw,7);
+ assert.equal(copyProgress(existing,wallet,'holo:s13').spike,3);
+ const xp=xpAt(cardLevelCap('Extreme Demon'));
+ assert.equal(copyProgress(existing,wallet,'standard:u1000000').xp,xp);
+ assert.equal(copyProgress(existing,wallet,'antimatter:u1').xp,xp);
+ assert.equal(Object.keys(existing.prints).length,1,'large stacks keep compact training data');
+ assert.equal((await (await f.command(owner,max)).json()).result.maxed,0);
+
+ chooseCopy(existing,wallet,'standard:u1000000');
+ assert.equal(wallet.training[card.id].xp,xp);
+ receiveCopies(existing,wallet,'standard',[],[],1);
+ assert.equal(copyProgress(existing,wallet,'standard:u1000001'),undefined);
+ takeCopies(existing,wallet,'standard',1,{keys:['standard:u1000000']});
+ assert.equal(wallet.training[card.id].xp,xp);
+});
+
 test('Exotic and higher editions mint unique serials across simultaneous pulls, merges and retries',async t=>{
  const f=fixture(),a=await f.open('serial-player-a'),b=await f.open('serial-player-b');
  const godly=packs.find(pack=>pack.id==='godly');

@@ -258,7 +258,16 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(['battle','campaign','training','arcade'].includes(view))battle.refreshCollection();
   if(view==='army')army.refreshCollection();
  });
- document.addEventListener('gdlb-admin-wallet',event=>applyWallet(event.detail));
+ document.addEventListener('gdlb-admin-wallet',event=>{
+  const changed=(event.detail.cardsRevision||0)!==(wallet?.cardsRevision||0);
+  applyWallet(event.detail);
+  if(!changed)return;
+  if(view==='collection')loadCollection();
+  if(!routeLocked&&['index','vault'].includes(view))stations.show(view,wallet);
+  if(['battle','campaign','training','arcade'].includes(view))battle.refreshCollection();
+  if(view==='army')army.refreshCollection();
+  if(view==='pvp')multiplayer.refreshLobby();
+ });
  document.addEventListener('gdlb-settings-wallet',event=>applyWallet(event.detail));
  window.addEventListener('pagehide',()=>{
   visitGeneration++;mineInitialized=false;

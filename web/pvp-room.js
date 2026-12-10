@@ -210,14 +210,15 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   if(document.hidden){cancelListen();matchView.snap();}
   else if(open)refresh(undefined,true);
  });
- function refreshRating(){
+ function refreshLobby(){
   if(!open||data?.status!=='idle'||pending)return;
   cancelListen();refresh(undefined,true);
  }
- document.addEventListener('gdlb-arena-rating-changed',refreshRating);
- document.addEventListener('gdlb-friendly-ready',refreshRating);
- onOtherTab(event=>{if(event.data==='arena-rating')refreshRating();});
+ document.addEventListener('gdlb-arena-rating-changed',refreshLobby);
+ document.addEventListener('gdlb-friendly-ready',refreshLobby);
+ onOtherTab(event=>{if(['arena-rating','admin-cards'].includes(event.data))refreshLobby();});
  return {
+  refreshLobby,
   get routeLocked(){return routeLocked();},
   show(next){
    if(next===open||!next&&routeLocked())return;

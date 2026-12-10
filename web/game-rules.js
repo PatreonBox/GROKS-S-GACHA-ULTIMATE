@@ -1,6 +1,6 @@
 import {startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
 import {handleOwnedCopy} from './card-handling.js';
-import {anchorCopy,copyProgress,preferredCopy} from './card-copies.js';
+import {anchorCopy,copyProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
 import {armyPrint,squadFinishes,squadPrint} from './squad-print.js';
 import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
@@ -326,6 +326,28 @@ const rules={
  'admin.gacha.open':{cards:true,prepare:prepareDemonTest,run:({w,records,changes,args,prepared,now})=>{
   const {pity,...pull}=rollDemonBanner(args.banner,1,w,prepared);
   saveOpening(w,records,changes,{...pull,adminTest:true,keyCost:0},now);
+ }},
+ 'admin.cards.grant':{cards:true,prepare:async (_args,getPool)=>{
+  const pools=await allPools(getPool,cardCategories);
+  return new Map(pools.flat().map(row=>[row[0],row]));
+ },run:({records,changes,prepared,now})=>{
+  const owned=new Map(records.map(card=>[card.id,card]));
+  for(const [id,row] of prepared){
+   const card=owned.get(id);
+   if(card?.copies>0)continue;
+   changes.set(id,{...card,id,row,copies:1,holoCopies:0,antimatterCopies:0,last:now});
+  }
+  return {granted:changes.size,total:prepared.size};
+ }},
+ 'admin.cards.max':{cards:true,run:({w,records,changes})=>{
+  let total=0;
+  for(const card of records){
+   if(!card.copies)continue;
+   total++;
+   if(maxOwnedCopyLevels(card,w))changes.set(card.id,card);
+  }
+  if(changes.size)w.trainingRevision=(w.trainingRevision||0)+1;
+  return {maxed:changes.size,total};
  }},
  // Legacy clients can acknowledge an opening that has already been credited.
  'pack.advance':{run:({args})=>{

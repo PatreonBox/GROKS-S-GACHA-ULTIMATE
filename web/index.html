@@ -360,6 +360,15 @@
    <div><dt>Gems</dt><dd data-admin-balance="gems">—</dd></div>
    <div><dt>Demon Keys</dt><dd data-admin-balance="demonKeys">—</dd></div>
   </dl>
+  <section class="admin-collection" aria-label="My card commands">
+   <h3 data-gd-title>My card commands</h3>
+   <p class="admin-note">Add one normal copy of each missing card. Max levels upgrades all your current copies, including foils.</p>
+   <div class="admin-sandbox-actions">
+    <button type="button" class="primary" data-admin-cards="grant">Give all cards</button>
+    <button type="button" class="outline" data-admin-cards="max">Max all card levels</button>
+   </div>
+   <p class="player-form-status" data-admin-card-status role="status"></p>
+  </section>
   <div data-admin-luck="mine"></div>
   <form id="adminAdjustment" class="admin-form">
    <label>Action
@@ -409,6 +418,7 @@
    </form>
    <div class="admin-kingdom-actions">
     <button type="button" class="outline" id="adminArenaPreview" disabled>Preview rank up</button>
+    <button type="button" class="outline" data-admin-tab="mine">My card commands</button>
     <a class="primary" href="/?gd-test=pvp-max&restart=1" target="_blank" rel="noopener">Max-level PvP test</a>
    </div>
   </section>

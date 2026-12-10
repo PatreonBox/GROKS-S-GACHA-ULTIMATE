@@ -62,9 +62,10 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const panel=document.getElementById('adminTools');
  if(!panel)return;
  const status=document.getElementById('adminToolsStatus');
+ const cardStatus=panel.querySelector('[data-admin-card-status]');
  const adjustment=document.getElementById('adminAdjustment'),reset=document.getElementById('adminReset');
  const amount=adjustment.elements.amount,action=adjustment.elements.adjustment;
- const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#adminResetPlayer,[data-admin-unban],[data-admin-invite-player]');
+ const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#adminResetPlayer,[data-admin-unban],[data-admin-invite-player],[data-admin-cards]');
  const search=document.getElementById('adminPlayerSearch'),results=document.getElementById('adminPlayerResults');
  const target=document.getElementById('adminTarget'),edit=document.getElementById('adminPlayerAdjustment');
  const ban=document.getElementById('adminPlayerBan'),confirm=document.getElementById('adminBanConfirmation');
@@ -122,7 +123,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   myLuck.show(wallet);
   paintKingdom();
  }
- function showStatus(message,error=false){status.textContent=message;status.dataset.error=String(error);}
+ function showStatus(message,error=false,area=status){area.textContent=message;area.dataset.error=String(error);}
  function setBusy(value){
   busy=value;
   for(const button of buttons)button.disabled=value;
@@ -424,6 +425,22 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    amount.value='';
    showStatus('Saved.');
   }catch(error){showStatus(error.message,true);}
+  finally{setBusy(false);}
+ });
+ for(const button of panel.querySelectorAll('[data-admin-cards]'))button.addEventListener('click',async()=>{
+  if(busy||!canOpen())return;
+  const kind=button.dataset.adminCards;
+  setBusy(true);
+  showStatus(kind==='grant'?'Adding missing cards…':'Setting cards to their level caps…',false,cardStatus);
+  try{
+   const {wallet,result}=await run('admin.cards.'+kind,{});
+   showBalances(wallet);
+   const total=exactAmount(result.total);
+   if(kind==='grant'){
+    showStatus(result.granted?'Added '+exactAmount(result.granted)+' missing cards. All '+total+' catalog cards are owned.':
+     'You already own all '+total+' catalog cards.',false,cardStatus);
+   }else showStatus(result.total?'All '+total+' owned cards are at their level caps.':'Your collection is empty. Give yourself cards first.',false,cardStatus);
+  }catch(error){showStatus(error.message,true,cardStatus);}
   finally{setBusy(false);}
  });
  rankInput.addEventListener('change',()=>{eloInput.value=rankInput.value;});

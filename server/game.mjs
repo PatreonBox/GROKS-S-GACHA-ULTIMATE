@@ -290,11 +290,13 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const requestId=providedId.toLowerCase();
  const testing=action==='admin.kingdom.finish';
  const testOpening=action==='admin.gacha.open';
- const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening;
+ const cardAdmin=action==='admin.cards.grant'||action==='admin.cards.max';
+ const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening||cardAdmin;
  const reset=action==='admin.reset';
  const passiveMine=['mine.collect','mine.return','mine.afk.claim'].includes(action);
  const dailyClaim=action==='daily.reward.claim';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
+ if(cardAdmin&&Object.keys(args).length)reject('This card command applies to your own save.');
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
  const resetKingdom=reset&&resetKingdomOption(args.resetKingdom);
  const fingerprint=await digest(JSON.stringify([action,args]));
@@ -351,7 +353,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    else if(action==='mine.afk.claim'){
     try{result=claimAwayMine(wallet,now);}catch(error){reject(error.message);}
    }else result={receipt:settleMine(wallet,now)};
-  }else if(admin&&!testOpening){
+  }else if(admin&&!testOpening&&!cardAdmin){
    await seedAchievements(db,record.player_id,wallet,now);
    settleMine(wallet,now);
    settleKingdomVisitors(wallet,now);
@@ -382,7 +384,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    try{result=prepared.apply(wallet,records?.map(card=>({...card}))||[],changes,now,true,editionDraft?.mint);}
    catch(error){reject(error instanceof TypeError?'Choose a valid game action.':error.message);}
    if(kingdomAction)settleKingdomVisitors(wallet,now,true);
-   updateAchievements(wallet,{records:changes.size&&!singlePrint?records:undefined,changes,deferDemonKeys,
+   if(!cardAdmin)updateAchievements(wallet,{records:changes.size&&!singlePrint?records:undefined,changes,deferDemonKeys,
     wins:Number(action==='arena.move'&&battleWasActive&&wallet.battle?.status==='won'),
     trained:trainingAction?Math.max(0,trainingLevels(wallet)-lastTraining):0,
     events:achievementActionEvents(wallet,action,result,before),

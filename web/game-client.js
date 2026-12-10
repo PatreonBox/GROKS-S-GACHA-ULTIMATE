@@ -274,8 +274,10 @@ export function setupGameAdmin(sound){
   maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
    method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
   }),run:async(action,args)=>{
-  const data=await gameCommand(action,args);
-  if(action==='admin.adjust'||action==='admin.kingdom.finish')document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
+  const cards=action.startsWith('admin.cards.');
+  const data=await gameCommand(action,args,cards?'admin-cards':'changed');
+  if(cards||action==='admin.adjust'||action==='admin.kingdom.finish')
+   document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
   return data;
  }});
 }

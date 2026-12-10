@@ -1,6 +1,6 @@
 import {fragments,tearPieces,tearLines,contains,height} from './paper-geometry.js';
 import {bestFinish,finishLabels} from './card-finishes.js';
-import {cardGrowth} from './card-growth.js';
+import {cardGrowth,cardLevelCap,xpAt} from './card-growth.js';
 import {cardRarity} from './card-rarity.js';
 
 // Unnumbered prints use inclusive ranges. A million identical pulls need one range.
@@ -55,7 +55,34 @@ export function preferredCopy(card,finish){
  const lead=leadCopy(card);
  return !finish||finishOf(lead)===finish||!finishCount(card,finish)?lead:firstPrint(card,finish);
 }
-export const copyProgress=(card,w,key)=>key===leadCopy(card)?w.training?.[card.id]:card.prints?.[key]?.training;
+function copyXpFloor(card,key,progress){
+ const maxed=card.maxedCopies;
+ if(!maxed||!key||progress?.xp>=maxed.xp)return progress;
+ const stock=maxed[finishOf(key)],serial=editionOf(key);
+ const included=stock&&(serial?stock.serials.includes(serial):Number(key.split(':u')[1])<=stock.through);
+ return included?{...progress,xp:maxed.xp}:progress;
+}
+export function copyProgress(card,w,key){
+ const progress=key===leadCopy(card)?w.training?.[card.id]:card.prints?.[key]?.training;
+ return copyXpFloor(card,key,progress);
+}
+export function maxOwnedCopyLevels(card,w){
+ const xp=xpAt(cardLevelCap(card.row[6])),progress=w.training?.[card.id];
+ const changed=!(progress?.xp>=xp);
+ if(changed){
+  card.leadCopy??=leadCopy(card);
+  (w.training??={})[card.id]={...progress,xp};
+ }
+ if(card.copies===1)return changed;
+ // Remember only the current stock. New unnumbered copies start above these IDs.
+ const maxed={xp};
+ for(const finish of Object.keys(finishLabels)){
+  if(finishCount(card,finish)>0)maxed[finish]={through:shelf(card,finish).last,serials:[...numbers(card,finish)]};
+ }
+ if(JSON.stringify(maxed)===JSON.stringify(card.maxedCopies))return changed;
+ card.maxedCopies=maxed;
+ return true;
+}
 export const conditionNames=['Mint','Bent','Severely bent','Ripped'];
 export const remainingPercent=[100,85,70,20];
 export const copyCondition=(card,key)=>card.prints?.[key]?.condition||0;
@@ -98,10 +125,11 @@ export function chooseCopy(card,w,key){
  const old=leadCopy(card);
  if(old!==key){
   const previous={...card.prints?.[old]};
-  if(w.training?.[card.id])previous.training={...w.training[card.id]};else delete previous.training;
+  const trained=copyProgress(card,w,old);
+  if(trained)previous.training={...trained};else delete previous.training;
   writeMark(card,old,previous);
   const selected={...card.prints?.[key]};
-  setTraining(w,card.id,selected.training);delete selected.training;writeMark(card,key,selected);
+  setTraining(w,card.id,copyXpFloor(card,key,selected.training));delete selected.training;writeMark(card,key,selected);
  }
  card.leadCopy=key;
 }
@@ -239,13 +267,16 @@ export function takeCopies(card,w,f,count,{keys,protect,keepLegacyTraining=false
   card.serials={...card.serials};card.serials[f]=serials.filter(n=>!cut.has(n));
   if(!card.serials[f].length)delete card.serials[f];
   if(!Object.keys(card.serials).length)delete card.serials;
+  const maxed=card.maxedCopies?.[f];
+  if(maxed)card.maxedCopies={...card.maxedCopies,[f]:{...maxed,serials:maxed.serials.filter(n=>!cut.has(n))}};
  }
  card.copies-=count;if(f!=='standard')card[f+'Copies']-=count;
+ if(!card.copies)delete card.maxedCopies;
  for(const key of Object.keys(card.prints||{}))if(!hasCopy(card,key))writeMark(card,key,null);
  if(old&&!hasCopy(card,old)){
   delete card.leadCopy;const next=leadCopy(card);
   if(next){
-   const mark={...card.prints?.[next]};setTraining(w,card.id,mark.training);delete mark.training;writeMark(card,next,mark);card.leadCopy=next;
+   const mark={...card.prints?.[next]};setTraining(w,card.id,copyXpFloor(card,next,mark.training));delete mark.training;writeMark(card,next,mark);card.leadCopy=next;
   }else if(!keepLegacyTraining&&w.training?.[card.id])setTraining(w,card.id,null);
  }else if(old)card.leadCopy=old;
 }
