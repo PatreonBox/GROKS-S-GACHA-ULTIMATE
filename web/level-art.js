@@ -1,4 +1,5 @@
 import {impossibleCover} from './impossible-cards.js';
+import {arenaScenePath} from './arena-scenes.js';
 
 export function levelImageSources(id,size,local=''){
  const secret=impossibleCover(id);
@@ -9,6 +10,10 @@ export function levelImageSources(id,size,local=''){
 }
 
 export function cardImageSources(id,size,local=''){
+ if(size==='arena'){
+  const sources=levelImageSources(id,'high',local),scene=arenaScenePath(id);
+  return sources.length===1?sources:[...new Set([scene,sources[0],local,...sources.slice(1)].filter(Boolean))];
+ }
  const sources=levelImageSources(id,size,local);
  if(!local||!sources.includes(local)||sources[0]===local)return sources;
  return [local,...sources.filter(source=>source!==local)];

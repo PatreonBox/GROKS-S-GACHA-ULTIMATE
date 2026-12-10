@@ -37,13 +37,18 @@
  .tutorial-coach h2{font-size:17px}
 }
 .pvp-tutorial-lesson{
- position:relative;z-index:1021;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;
- border:1px solid #72bcbb;border-radius:6px;background:#133435;color:#dcfffc;padding:8px 12px;font:13px/1.25 system-ui,sans-serif;
+ position:relative;z-index:1021;box-sizing:border-box;
+ display:grid;justify-items:start;gap:4px;
+ border:1px solid #5d9b98;border-radius:6px;background:#11292d;color:#dcfffc;padding:7px 9px;font:12px/1.2 system-ui,sans-serif;
 }
+.pvp-tutorial-lesson>div{min-width:0}
 .pvp-tutorial-lesson small,.pvp-tutorial-lesson strong{display:block;margin-bottom:2px}
 .pvp-tutorial-lesson small{color:#fff0a3}
-.pvp-tutorial-lesson p{margin:3px 0}
-.pvp-tutorial-lesson button{flex:none}
+.pvp-tutorial-lesson p{margin:2px 0}
+.pvp-tutorial-lesson button{justify-self:end;min-height:28px;padding-block:3px}
+@media(max-width:720px) and (orientation:portrait){
+ .pvp-tutorial-lesson{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px}
+}
 .admin-sandbox-actions{display:flex;flex-wrap:wrap;gap:8px}
 .sandbox-banner{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;padding:5px 12px;background:#143744;color:#d3f9ff}
 .sandbox-banner .outline{padding:3px 8px;font-size:12px;min-height:28px}

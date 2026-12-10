@@ -19,6 +19,7 @@ import {arenas,arenaPlayerXp,battleDamageTotals,ownedPrintStats,statsFor,saveSqu
 import {campaignStages,campaignSurvivorLabel,campaignStageLabel,stageFor,stageForBattle,stageCleared,stageUnlocked,stageRules} from './campaign.js';
 import {campaignView,campaignOutcome} from './campaign-view.js';
 import {arenaDeck,arenaOrb,cardChassis,cameraTools,bindArenaCamera} from './arena-stage.js';
+import {arenaScenery,campaignScene,tierScene} from './arena-scenes.js';
 import {prepareArenaSprites} from './combat-fx.js';
 import {createCampaignBackdrop} from './campaign-backdrop.js';
 import {ico} from './icons.js';
@@ -47,8 +48,6 @@ const short=compactStat;
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const coin='<img src="/assets/packs/coin.png" class="battle-coin" alt="coins">';
 const colors=cardCategories.map(frameTint);
-const arenaArt=['easy','normal','hard','harder','insane'];
-const demonArenaLevels=[13519,118509879,4284013,4706930,10565740];
 const payoutRange=t=>arenas[t-1].map(amount=>short(coinReward(amount))).join('–');
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
  let gym=false,arcadePage=false,trainee=0,trainingPicker=null,trainingGame=null;
@@ -307,18 +306,16 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const edit='<button type="button" class="'+(ready?'outline':'bt-primary')+'" data-edit>'+gdText('Edit squad')+'</button>';
   const openPacks=!owned.length?'<a href="#gacha" class="outline">'+gdText('Open packs')+'</a>':'';
   const actions='<div class="battle-entry-actions">'+enter+edit+openPacks+'</div>';
-  const demonLevel=demonArenaLevels[tier-6];
-  const backdrop=demonLevel?coverSource(demonLevel):'/assets/arena/'+arenaArt[tier-1]+'.webp';
   const poster='<section class="arena-poster'+(tier>=6?' demon-poster':'')+'" style="--arena:'+colors[tier]+'"><div class="arena-copy">'+
    '<h2>'+gdText(difficulties[tier]+' arena','gold')+'</h2>'+actions+'<div class="arena-difficulty">'+selector+'</div>'+
    '<div class="bounty">'+coin+'<b>'+payoutRange(tier)+'</b> coins per enemy</div></div>'+
-   '<div class="arena-medal"><img src="'+face(difficulties[tier])+'" alt=""></div><img class="arena-banner-art" src="'+enc(backdrop)+'"'+(demonLevel?' data-shot="'+demonLevel+'"':'')+' alt=""></section>';
+   '<div class="arena-medal"><img src="'+face(difficulties[tier])+'" alt=""></div>'+arenaScenery(tierScene(tier),'arena-banner-art')+'</section>';
   const activeStage=campaignTier&&stageUnlocked(wallet,campaignTier)?campaignTier:
    (campaignStages.find(stage=>stageUnlocked(wallet,stage.id)&&!stageCleared(wallet,stage.id))||campaignStages.at(-1)).id;
   if(campaign)campaignTier=activeStage;
   const pvp='<a class="arena-pvp" href="#battle/pvp">'+ico('pvp')+'<strong>'+gdText('PVP Arena')+'</strong>'+
    '<span>'+gdText('Ranked battles')+'</span>'+ico('right')+'</a>';
-  const front=campaign?campaignView(wallet,activeStage,{action:actions,coverSource,face,enc,colors}):poster+pvp;
+  const front=campaign?campaignView(wallet,activeStage,{action:actions,face,colors}):poster+pvp;
   const squadStatus=ready?team.length+' / 4 ready':!owned.length?'Collect a card to enter.':'Equip at least one ready card.';
   return front+'<section class="bt-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(squadStatus)+'</span></div><div class="squad-grid">'+
    Array.from({length:4},(_,i)=>slot(byId(team[i]),i)).join('')+'</div></section>'+recovery();
@@ -364,12 +361,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(!b.enemies[target]?.hp)target=b.enemies.findIndex(e=>e.hp>0);
   const done=b.status!=='active',actor=b.turn,remix=findRemix(b.remix);
   const stage=stageForBattle(b);
-  const difficulty=difficulties[b.tier],easy=!stage&&!b.remix&&difficulty==='Easy';
+  const difficulty=difficulties[b.tier];
+  const scene=stage?campaignScene(stage):remix?(remix.levelId??remix.id):tierScene(b.tier);
+  const columns=Math.max(b.enemies.length,b.allies.length);
   const title=stage?.name||remix?.name||difficulty+' arena';
   const mast='<div class="arena-mast"><a class="arena-home" href="#leaderboard" aria-label="Return to levels"><img class="brand-emblem" src="/interface-art/branding/winter-icon.png" width="96" height="96" alt=""></a><div class="mast-title"><small>'+(stage?'CAMPAIGN · STAGE '+stage.number+' · '+campaignStageLabel(stage):remix?'REMIX ARENA':'BATTLE MODE')+'</small><h1>'+gdText(title)+'</h1></div><div class="mast-tools"><button type="button" class="iconbtn arena-help" data-section-help aria-label="Battle help" title="Battle help" aria-haspopup="dialog">'+ico('largeInfo')+'</button>'+mutedBtn()+arenaActivities(playerLevel)+'<a class="outline leave-field" href="#gacha">'+ico('exit')+' '+gdText('Packs')+'</a></div></div>';
   const side=(units,key,title,tip)=>'<div class="battle-side" data-team="'+key+'"><h3><span>'+title+'</span><small>'+enc(tip)+'</small></h3><div class="formation">'+units.map((u,i)=>tile(u,i,key,b)).join('')+'</div></div>';
   const center='<div class="versus" title="Drag to orbit, scroll to zoom, or double-click here to reset."><span data-cast aria-live="polite">'+(playback?'WINDUP':done?'ARENA CLOSED':'TURN '+(b.seq+1))+'</span></div>';
-  const field='<div class="battlefield live-field" style="--arena:'+colors[b.tier]+'"><div class="battle-lanes arena-view"><div class="arena-world">'+side(b.enemies,'enemies','Opposing squad',done?'':'Choose a target')+center+side(b.allies,'allies','Your squad',done?'':b.allies[actor].name+' takes this turn')+'</div></div></div>';
+  const field='<div class="battlefield live-field" style="--board-columns:'+columns+'"><div class="battle-lanes arena-view"><div class="arena-world">'+side(b.enemies,'enemies','Opposing squad',done?'':'Choose a target')+center+side(b.allies,'allies','Your squad',done?'':b.allies[actor].name+' takes this turn')+'</div></div></div>';
   const earnings='<div class="arena-earnings" aria-label="Battle earnings" aria-live="polite">'+
    '<span class="arena-coins"><img src="/assets/packs/coin.png" alt=""><b>'+fmt(b.earned)+'</b> <span>coins</span></span>'+
    '<span class="arena-xp">'+ico('playerXp')+'<b>'+fmt(arenaPlayerXp(b))+'</b> <span>XP</span></span></div>';
@@ -382,7 +381,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const tools='<div class="console-toolbar"><div class="arena-actions"><button class="outline" data-orders aria-haspopup="dialog" '+(playback?'disabled':'')+'>'+ico('list')+
    ' '+gdText(done?'Battle log':'Tactics & log')+'</button>'+(!done?'<button class="outline" data-retreat '+(b.tutorial?'data-tutorial-retreat title="'+tutorialRetreatMessage+'"':'aria-haspopup="dialog"')+' '+(playback?'disabled':'')+'>'+ico('exit')+' '+gdText('Retreat')+'</button>':'')+
    '</div>'+cameraTools+'</div>';
-  return '<section class="live-arena'+(easy?' easy-arena':'')+'" data-encounter="'+enc(b.id)+'" aria-label="Battle arena">'+mast+'<div class="arena-grid">'+intel+'<div class="arena-board">'+arenaDeck+field+earnings+'</div>'+controls+tools+'</div></section>';
+  return '<section class="live-arena" data-encounter="'+enc(b.id)+'" aria-label="Battle arena">'+mast+'<div class="arena-grid">'+intel+'<div class="arena-board" style="--arena:'+colors[b.tier]+'">'+arenaScenery(scene)+arenaDeck+field+earnings+'</div>'+controls+tools+'</div></section>';
  }
  function syncArena(live,markup){
   const template=document.createElement('template');template.innerHTML=markup;

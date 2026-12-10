@@ -40,7 +40,7 @@ import {shieldRatio,wardShield} from '../web/combat-shield.js';
 import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDrill,portalDrillVersion,sawDrillVersion,sawTrackEdge,stepDrill} from '../web/drill-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
-import {findRemix,remixes} from '../web/remixes.js';
+import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
@@ -78,6 +78,7 @@ import {rareTiers,revealTier} from '../web/rare-reveal-tiers.js';
 import {cubeCatalog,cubeRewardForAchievement,cubeWithColors,neutralCubeColors,ownsCube,playerCube,saveCubeColors,visitorCube} from '../web/cube-catalog.js';
 import {paintIconPixels} from '../web/cube-appearance.js';
 import {cardImageSources,levelImageSources,nextLevelImage} from '../web/level-art.js';
+import {arenaScenePath,campaignScene,pvpScene,tierScene} from '../web/arena-scenes.js';
 import {iconKitShapes} from '../web/icon-kit-data.js';
 import {kingdomCreators} from '../server/kingdom-creator-catalog.mjs';
 import {buildDrillAvatar} from '../client/drill-avatar.js';
@@ -929,6 +930,21 @@ test('collectible prints load their own bundled artwork before remote thumbnails
  assert.deepEqual(cardImageSources(id,'high',local),[local,...remote]);
  assert.deepEqual(cardImageSources(id,'high'),remote);
  assert.deepEqual(cardImageSources(2100000001,'high',local),['/assets/impossible/1.avif']);
+});
+
+test('Arena stages and modes have bundled scenery and battle cards prefer the sharpest available print',()=>{
+ const campaign=campaignStages.map(campaignScene),tiers=difficulties.slice(1).map((_,i)=>tierScene(i+1));
+ const rivals=[{}, {tutorial:true}, {sandboxPractice:true}].map(pvpScene);
+ const remixed=remixCatalog.map(course=>course.levelId??course.id);
+ for(const ids of [campaign,tiers,rivals])assert.equal(new Set(ids).size,ids.length);
+ for(const id of new Set([...campaign,...tiers,...rivals,...remixed])){
+  const scene=arenaScenePath(id);
+  assert.ok(scene&&fs.statSync('web'+scene).size>0,String(id));
+ }
+ assert.equal(cardImageSources(29394058,'arena','/assets/shots/29394058.webp')[0],'/arena-scenes/29394058.avif');
+ assert.deepEqual(cardImageSources(3150,'arena','/assets/shots/3150.webp').slice(0,2),
+  ['/api/thumbnail/3150/high','/assets/shots/3150.webp']);
+ assert.deepEqual(cardImageSources(2100000001,'arena','/assets/shots/1.webp'),['/assets/impossible/1.avif']);
 });
 
 test('the Extreme Demons menu total includes every main-list placement in the bundled AREDL snapshot',()=>{

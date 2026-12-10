@@ -167,7 +167,8 @@ export function combatEffects(field){
  function resize(){
   sizeDirty=false;
   const rect=field.getBoundingClientRect();
-  const dpr=Math.min(1.45,devicePixelRatio||1,Math.sqrt(440_000/Math.max(1,rect.width*rect.height)));
+  const sharperScale=Math.sqrt(1_800_000/Math.max(1,rect.width*rect.height));
+  const dpr=Math.min(2,devicePixelRatio||1,Math.max(1,sharperScale));
   if(width===rect.width&&height===rect.height&&ratio===dpr)return;
   width=rect.width;height=rect.height;ratio=dpr;
   canvas.width=Math.max(1,Math.ceil(width*dpr));canvas.height=Math.max(1,Math.ceil(height*dpr));

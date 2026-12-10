@@ -5,14 +5,14 @@
 .campaign-heading>div{gap:clamp(8px,2vw,18px);color:#c9c5d7;font-size:.87rem}
 .campaign-heading b{color:#f4f5ff}
 .campaign-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
-.campaign-focus{position:relative;min-height:400px;display:grid;grid-template-rows:1fr auto 1fr;align-items:end;border-radius:13px;overflow:hidden;isolation:isolate;border:1px solid color-mix(in srgb,var(--chapter) 50%,#302c43);background:#1b1a2c}
+.campaign-focus{position:relative;min-height:425px;display:grid;grid-template-rows:minmax(132px,1fr) auto auto;align-items:end;border-radius:13px;overflow:hidden;isolation:isolate;border:1px solid color-mix(in srgb,var(--chapter) 50%,#302c43);background:#101722}
 .campaign-focus .battle-entry-actions{align-self:center;justify-self:center;justify-content:center;flex-wrap:wrap;margin:0;padding:12px;gap:12px}
 .campaign-focus .battle-entry-actions :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding-inline:20px}
 .campaign-focus .battle-entry-actions .bt-primary{min-height:59px;padding-inline:26px;font-size:1.18rem}
-.campaign-art{position:absolute;width:100%;height:100%;object-fit:cover;object-position:58% center;inset:0;z-index:-2}
+.campaign-art{position:absolute;width:100%;height:100%;object-fit:cover;object-position:55% 38%;inset:0;z-index:-2}
 .campaign-focus::after{content:"";position:absolute;inset:0;z-index:-1;background:
- linear-gradient(0deg,#10111bef 10%,#10111bb8 64%,#10111b58),
- linear-gradient(90deg,#10111bec,#10111b13 85%)}
+ linear-gradient(0deg,#101722 0%,#101722ed 16%,#101722a6 42%,#1017221f 67%,#080d18a8 100%),
+ linear-gradient(90deg,#060a166b,transparent 72%)}
 .campaign-focus-title{min-width:0;align-self:start;padding:clamp(14px,2.2vw,24px) clamp(16px,2.6vw,29px) 0}
 .campaign-focus-body{min-width:0;padding:clamp(16px,2.6vw,29px);width:100%}
 .campaign-tier{display:inline-flex;align-items:center;gap:6px;border:1px solid #97eeea67;border-radius:6px;background:#122432d9;color:var(--chapter);padding:5px 9px;font-weight:750;font-size:clamp(.95rem,1.3vw,1.12rem)}
@@ -269,17 +269,19 @@
 
 /* The portraits and the command rail keep their measurements through an entire turn. */
 .live-arena {
- --rail-width:clamp(208px,23vw,284px);
- --tile-gap:clamp(8px,1.2vw,18px);
+ --arena-width:min(1740px,100%);
+ --rail-width:clamp(216px,22vw,336px);
+ --tile-gap:clamp(8px,1.15vw,18px);
 }
-.live-arena .arena-mast,.live-arena .arena-grid{width:min(1280px,100%)}
+.live-arena .arena-mast,.live-arena .arena-grid{width:var(--arena-width)}
+.live-arena .arena-mast{padding-block:clamp(4px,.8dvh,9px)}
 .live-arena .arena-grid{
  grid-template-columns:minmax(0,1fr) var(--rail-width);
  grid-template-rows:auto minmax(0,1fr) auto;
  grid-template-areas:"intent intent" "field commands" "toolbar toolbar";
- gap:clamp(6px,1.35dvh,12px);
+ gap:clamp(5px,1dvh,10px);
 }
-.live-arena :is(.live-intent,.arena-closed){grid-area:intent;height:clamp(52px,8.5dvh,64px)}
+.live-arena :is(.live-intent,.arena-closed){grid-area:intent;min-height:clamp(31px,5.4dvh,51px)}
 .live-arena .intent-copy :is(strong,span){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .live-arena .intent-answer{flex:none;width:min(37%,360px);justify-content:end}
 .arena-board{
@@ -299,28 +301,35 @@
 .live-arena .live-console{grid-area:commands;min-width:0}
 .live-arena .console-toolbar{grid-area:toolbar}
 .live-field .arena-view{
- --board-columns:4;
- --board-padding:clamp(10px,2.1vw,29px);
+ --board-padding:clamp(8px,1.7vw,24px);
  --row-gaps:calc((var(--board-columns) - 1) * var(--tile-gap));
- --card-rows:2;
- --label-room:clamp(94px,16dvh,146px);
- --height-fit:calc((100cqh - var(--label-room)) * 8 / 11 / var(--card-rows));
- --tile-width:min(var(--game-card-width),max(38px,var(--height-fit)),calc((100cqw - 2 * var(--board-padding) - var(--row-gaps)) / var(--board-columns)));
- padding:clamp(10px,2dvh,21px) var(--board-padding);
+ --board-pad-block:clamp(6px,1.15dvh,12px);
+ --squad-caption:clamp(17px,2.9dvh,24px);
+ --next-room:clamp(18px,2.8dvh,21px);
+ --turn-height:clamp(21px,4dvh,34px);
+ --turn-margin:clamp(3px,.72dvh,7px);
+ --label-room:calc(2 * (var(--board-pad-block) + var(--squad-caption) + var(--turn-margin)) + var(--next-room) + var(--turn-height));
+ --height-fit:calc((100cqh - var(--label-room)) * 8 / 22);
+ --width-fit:calc((100cqw - 2 * var(--board-padding) - var(--row-gaps)) / var(--board-columns));
+ --tile-width:min(244px,max(32px,var(--height-fit)),var(--width-fit));
+ padding:var(--board-pad-block) var(--board-padding);
+ min-height:100%;justify-content:safe center;
  gap:0;
 }
 .live-field .arena-world{
  --game-card-width:var(--tile-width);
  --game-card-height:calc(var(--game-card-width) / (var(--game-card-ratio)));
- width:min(100%,calc(var(--board-columns) * var(--tile-width) + var(--row-gaps)));
+ flex:none;width:min(100%,max(310px,calc(var(--board-columns) * var(--tile-width) + var(--row-gaps))));
 }
-.live-field .arena-world .formation{grid-template-columns:repeat(var(--board-columns),var(--tile-width));gap:var(--tile-gap)}
-.live-field .arena-world .battle-side[data-team="enemies"] .formation{padding-block-start:clamp(13px,1.3vw,17px)}
+.live-field .arena-world .battle-side{max-width:none}
+.live-field .arena-world .formation{display:flex;justify-content:center;gap:var(--tile-gap)}
+.live-field .formation>.arena-slot{flex:0 0 var(--tile-width)}
+.live-field .arena-world .battle-side[data-team="enemies"] .formation{padding-block-start:var(--next-room)}
 .live-field .battle-side h3{
- min-height:15px;margin:0 0 clamp(6px,1.25dvh,11px);padding-inline:5px;white-space:nowrap;
+ height:var(--squad-caption);min-height:0;margin:0;align-items:center;white-space:nowrap;
 }
 .live-field .battle-side h3 small{overflow:hidden;text-overflow:ellipsis}
-.live-field .arena-world .versus{height:clamp(26px,4.6dvh,37px);margin:clamp(7px,1.45dvh,13px) 0}
+.live-field .arena-world .versus{height:var(--turn-height);min-height:0;margin:var(--turn-margin) 0}
 .live-field .fighter.full-card{padding:5px}
 .live-field .unit-cover{object-fit:cover;object-position:center}
 .live-field .full-card .battle-card-top{min-height:17px;margin:0 1px 4px}
@@ -379,14 +388,13 @@
 }
 @media(max-height:620px) and (min-width:641px){
  .live-arena .arena-grid{gap:5px}
- .live-arena .arena-view{padding-block:11px}
  .live-arena .live-console{padding:7px 9px}
  .live-arena .command{gap:6px}
  .command-foot{min-height:28px}
 }
 @media(max-width:640px){
  .live-arena{--tile-gap:7px}
- .live-field .arena-view{--board-padding:7px;padding-block:10px}
+ .live-field .arena-view{--board-padding:7px}
  .live-field .fighter.full-card{padding:3px}
  .live-field .fighter-data{padding:4px 1px 1px}
  .live-field .full-card .battle-card-top{margin:0 0 3px;min-height:14px;font-size:10px}
@@ -399,20 +407,18 @@
  .live-field .riposte-flag{top:19px;left:3px}
  .live-field .tile-orb{left:3px;bottom:44%;font-size:8px}
  .live-field .formation{row-gap:8px}
- .live-field .arena-world .versus{margin:8px 0}
  .live-field .arena-world .versus span{padding-inline:4px;max-width:88%}
  .card-reaction{font-size:11px;padding:2px 4px}
 }
 @media(max-height:480px) and (orientation:landscape){
  .live-arena{--rail-width:clamp(144px,24vw,208px)}
  .live-arena .arena-grid{gap:4px}
- .live-arena :is(.live-intent,.arena-closed){height:40px}
+ .live-arena :is(.live-intent,.arena-closed){min-height:33px}
  .live-arena .arena-mast :is(a.outline,button),.live-arena .console-toolbar .outline{min-height:26px;padding-block:3px}
  .live-arena .arena-mast .iconbtn{width:28px;height:28px}
- .live-arena .arena-view{padding-block:8px}
- .live-field .arena-world .versus{height:24px;margin-block:5px}
+ .live-field .arena-view{--board-pad-block:5px;--turn-height:20px;--turn-margin:3px;--squad-caption:15px}
  .live-field .arena-world .versus span{padding-block:2px}
- .live-field .battle-side h3{min-height:12px;margin-bottom:5px;line-height:1}
+ .live-field .battle-side h3{line-height:1}
  .live-field .fighter.full-card{padding:3px}
  .live-field .full-card .battle-card-top{min-height:12px;margin-bottom:2px}
  .live-field .full-card .fighter-data{padding:2px 1px 0}
@@ -447,7 +453,7 @@
 }
 
 .arena-actions{display:flex;align-items:center;gap:7px;flex:none}
-.live-arena .console-toolbar .arena-actions .outline{min-height:42px;padding:7px 12px;white-space:nowrap}
+.live-arena .console-toolbar .arena-actions .outline{min-height:36px;padding:5px 9px;white-space:nowrap}
 .arena-actions [data-orders]{background:#234050;color:#f1fbff;border-color:#7ca9bd}
 .arena-actions [data-orders]:hover{background:#2e5368}
 .arena-actions [data-retreat],.battle-retreat [data-withdraw]{color:#ffd4c7;border-color:#9f5e59;background:#40272f}
@@ -557,8 +563,15 @@
 }
 .live-arena .arena-board{
  position:relative;isolation:isolate;padding:3px;border:1px solid #495b60;border-radius:5px;
- background:#10171c url('/interface-art/arena/gd-board.webp') center/cover;
+ background:color-mix(in srgb,var(--arena) 10%,#10171c);
  box-shadow:inset 0 0 0 2px #070b0f,inset 0 0 0 3px #293a41;
+}
+.arena-landscape,.live-arena .arena-board::before{
+ position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);pointer-events:none;
+}
+.arena-landscape{object-fit:cover;object-position:50% 47%;z-index:-2}
+.live-arena .arena-board::before{
+ content:"";z-index:-1;background:linear-gradient(180deg,#080e17d1,#080e1778 25%,#080e174d 50%,#080e177b 75%,#080e17df);
 }
 .live-arena :is(.live-field,.arena-view){background:none;box-shadow:none}
 .live-arena .live-field::before{content:none}
@@ -577,8 +590,8 @@
 .live-arena .battle-side h3 small{color:#b5c6c9;font-size:clamp(8px,1.15vw,13px)}
 .live-arena .battle-side[data-team=allies] h3>span{color:#baff9d}
 .live-arena .live-console{overflow-x:hidden;scrollbar-color:#536a70 #10161a}
-.live-arena .console-heading{align-items:center}
-.live-arena .console-heading h2{--gd-text-max:1em;min-width:0;font-size:clamp(16px,1.65vw,23px);line-height:1}
+.live-arena .console-heading{align-items:center;flex-wrap:wrap}
+.live-arena .console-heading h2{--gd-text-max:1em;min-width:0;font-size:clamp(15px,1.4vw,22px);line-height:1}
 .live-arena .console-charge{display:inline-flex;box-shadow:none;gap:2px;border:4px solid transparent;
  border-image:var(--arena-teal) 28 fill / 4px stretch;background:none;padding:1px 2px;min-height:21px;color:#adfff4}
 .live-arena .console-charge .arena-orb{width:clamp(10px,1.32vw,17px)}
@@ -682,7 +695,7 @@ body .live-arena .camera-tools [data-camera="level"][aria-pressed="true"]{--gd-p
  .live-arena .mast-title small{font-size:11px;letter-spacing:.04em}
  .live-arena .arena-mast .iconbtn{width:44px;height:44px;flex:none}
  .live-arena .arena-grid{
-  flex:1 0 auto;grid-template:"intent" auto "field" minmax(clamp(322px,43dvh,412px),1fr) "commands" auto "toolbar" auto / minmax(0,1fr);gap:6px;
+  flex:1 0 auto;grid-template:"intent" auto "field" minmax(clamp(346px,47dvh,460px),1fr) "commands" auto "toolbar" auto / minmax(0,1fr);gap:6px;
  }
  .live-arena :is(.live-intent,.arena-closed){min-height:47px;height:auto;padding:5px 7px}
  .live-arena .intent-copy{grid-template-columns:minmax(0,1fr);gap:2px}
@@ -692,11 +705,9 @@ body .live-arena .camera-tools [data-camera="level"][aria-pressed="true"]{--gd-p
  .live-arena .intent-answer{width:auto;max-width:34%;line-height:1.18}
  .live-arena .intent-answer>span[data-brief]{font-size:0}
  .live-arena .intent-answer>span[data-brief]::after{content:attr(data-brief);font-size:12px}
- .live-arena .live-field{overflow:hidden}
- .live-arena .live-field .arena-view{--label-room:90px;padding-block:8px}
- .live-arena .arena-world .versus{height:24px;margin-block:5px}
+ .live-field .arena-view{--board-pad-block:7px;--turn-height:24px;--turn-margin:4px;--squad-caption:20px}
  .live-arena .arena-world .versus>span{font-size:15px;line-height:1.08}
- .live-arena .battle-side h3{min-height:15px;margin:0 0 4px;gap:5px;font-size:12px;letter-spacing:.035em;line-height:1.15}
+ .live-arena .battle-side h3{gap:5px;font-size:12px;letter-spacing:.035em;line-height:1.15}
  .live-arena .battle-side h3 small{font-size:11px;text-align:right}
  .live-arena .arena-earnings,.live-arena .arena-earnings b{font-size:13px}
  .live-arena .live-console{overflow:visible;padding:7px}
@@ -739,55 +750,7 @@ body .live-arena .camera-tools [data-camera="level"][aria-pressed="true"]{--gd-p
  .live-arena{--rail-width:clamp(220px,35vw,318px)}
  .live-arena .arena-grid{grid-template-rows:auto minmax(0,1fr) auto}
  .live-arena .command .command-rack{grid-template-columns:repeat(2,minmax(0,1fr))}
- .live-arena .live-field .arena-view{--label-room:87px}
- .live-arena .live-field{overflow:hidden}
  .live-arena .command-matchup .move-library-button{min-height:34px;font-size:11px}
-}
-
-/* Keep the center line of Easy Arena clear of the controls and unused squad slots. */
-.easy-arena .arena-mast,.easy-arena .arena-grid{width:min(1100px,100%)}
-.easy-arena .arena-mast{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
-.easy-arena .arena-mast .arena-home{grid-area:1/1}
-.easy-arena .mast-title{grid-area:1/2;text-align:center}
-.easy-arena .mast-tools{grid-area:1/3;justify-self:end}
-.easy-arena .live-field .arena-view{
- --label-room:115px;height:100%;min-height:0;padding-block:8px;perspective-origin:50% 50%;
-}
-.easy-arena .arena-world .formation{display:flex;justify-content:center}
-.easy-arena .formation>.arena-slot{flex:0 0 var(--tile-width)}
-.easy-arena .battle-side h3{justify-content:center;margin-bottom:4px}
-.easy-arena .arena-world .versus{height:28px;margin-block:5px}
-@media(min-width:721px),(orientation:landscape){
- .easy-arena .arena-grid{
-  grid-template:"intent" auto "field" minmax(0,1fr) "commands" auto "toolbar" auto / minmax(0,1fr);
- }
- .easy-arena .command{
-  display:grid;align-items:center;gap:6px 12px;padding:7px 9px;
-  grid-template:"heading matchup" auto "moves moves" auto "link link" auto / minmax(0,1fr) minmax(0,1fr);
- }
- .easy-arena .command .console-heading{grid-area:heading;justify-content:start;gap:8px}
- .easy-arena .command-matchup{grid-area:matchup;justify-self:end;max-width:100%}
- .easy-arena .command-matchup .cmd-names{display:flex;gap:4px;align-items:center}
- .easy-arena .command .command-rack{
-  grid-area:moves;grid-template-columns:repeat(4,minmax(0,1fr));
- }
- .easy-arena .command .move-copy>strong{font-size:clamp(13px,1.45vw,18px)}
- .easy-arena .command-foot{grid-area:link;min-height:0}
- .easy-arena .live-console.outcome{
-  display:grid;align-content:center;justify-self:center;width:100%;max-width:760px;min-height:0;gap:5px 12px;
-  grid-template:"result metrics" auto "actions metrics" auto / minmax(0,.85fr) minmax(0,1.15fr);
- }
- .easy-arena .arena-outcome-heading{grid-area:result}
- .easy-arena .outcome-actions{grid-area:actions;justify-content:center}
- .easy-arena .battle-summary{grid-area:metrics;grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media(max-width:720px) and (orientation:portrait){
- .easy-arena .mast-title h1{font-size:clamp(16px,4.8vw,27px)}
-}
-@media(max-height:500px) and (orientation:landscape){
- .live-arena.easy-arena{display:flex;flex-direction:column;align-items:center;overflow-y:auto;overscroll-behavior:contain}
- .easy-arena .arena-mast{flex:none}
- .easy-arena .arena-grid{flex:1 0 auto;grid-template-rows:auto minmax(max(276px,62dvh),1fr) auto auto}
 }
 
 .signature-library .card-kit{padding:12px 16px 20px}

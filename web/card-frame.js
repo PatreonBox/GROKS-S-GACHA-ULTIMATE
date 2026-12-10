@@ -110,7 +110,7 @@ if(typeof document!=='undefined'){
  },true);
 }
 // All playable views print the same face as the binder. Controls and live HP belong to the view.
-export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='div',classes='',attrs='',flags='',after='',eager=false,artSize='small'}={}){
+export function playableCard(card,cover,{stats=card,owned=card,live=false,tag='div',classes='',attrs='',flags='',after='',eager=false,artSize=live?'arena':'small'}={}){
  const row=card.row,id=row?.[0]??card.id,difficulty=row?.[6]??card.difficulty;
  const title=row?.[1]??card.title??card.name,creator=row?.[2]??card.creator;
  const rank=displayCardRank(card),rarity=cardRarity(card,rank);

@@ -5,11 +5,12 @@ import {difficulties} from './pack-engine.js';
 import {ico,ratingIcon} from './icons.js';
 import {gdText} from './gd-text.js';
 import {legacyCampaignKeyReward} from './demon-keys.js';
+import {arenaScenery,campaignScene} from './arena-scenes.js';
 
 const number=compactStat;
 const coin='<img src="/assets/packs/coin.png" alt="">';
 
-export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
+export function campaignView(w,tier,{action,face,colors}){
  const stage=stageFor(tier),record=w.campaign?.[tier],cleared=stageCleared(w,tier),mastered=medalCount(record)===3;
  const clearPrize=cleared?record.clearPrize??campaignFirstCoins(stage,record.firstVersion??1):campaignFirstCoins(stage);
  const keyPrize=cleared?(record.demonKeys??legacyCampaignKeyReward):campaignKeyReward(stage);
@@ -37,7 +38,7 @@ export function campaignView(w,tier,{action,coverSource,face,enc,colors}){
  const rules=stageRules(stage);
  return '<section class="campaign gd-list-board" aria-label="Battle campaign"><header class="campaign-heading"><h2>'+ico('crown')+gdText('Campaign','gold')+'</h2>'+
   '<div><span><b>'+stages+' / '+campaignStages.length+'</b> cleared</span><span>'+ratingIcon()+' <b>'+medals+' / '+campaignStages.length*3+'</b></span></div></header>'+
-  '<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'"><img class="campaign-art" data-shot="'+stage.team.at(-1)+'" src="'+enc(coverSource(stage.team.at(-1)))+'" alt="">'+
+  '<div class="campaign-layout"><article class="campaign-focus" style="--chapter:'+colors[stage.tier]+'">'+arenaScenery(campaignScene(stage),'campaign-art')+
   '<header class="campaign-focus-title"><small class="campaign-tier"><img src="'+face(difficulties[stage.tier])+'" alt=""> Stage '+stage.number+' · '+difficulties[stage.tier]+' · '+campaignStageLabel(stage)+'</small>'+
   '<h3>'+gdText(stage.name)+'</h3><p class="campaign-captain">Captain <b>'+stage.captain+'</b></p></header>'+action+'<div class="campaign-focus-body">'+
   '<ul class="campaign-rules">'+rules.map(rule=>'<li>'+gdText(rule,'gold')+'</li>').join('')+'</ul>'+

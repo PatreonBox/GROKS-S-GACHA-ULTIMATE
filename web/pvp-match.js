@@ -6,6 +6,7 @@ import {createTutorialPointer} from './tutorial-pointer.js';
 import {compactStat,combatLogText} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {arenaCharge,arenaDeck,arenaMoveContents,bindArenaCamera,cameraTools,cardChassis} from './arena-stage.js';
+import {arenaScenery,pvpScene} from './arena-scenes.js';
 import {prepareArenaSprites} from './combat-fx.js';
 import {playCardTurn} from './card-combat.js';
 import {moveArts,schoolArt,skillArtwork} from './combat-arts.js';
@@ -95,6 +96,7 @@ function result(match,busy,enc){
 
 function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverSource}){
  const {seat,turn,turns,placement}=match,home=match.sides[seat],away=match.sides[1-seat],finished=match.winner!==null;
+ const columns=Math.max(home.cards.length,away.cards.length);
  const mode=match.tutorial?'PVP TUTORIAL':match.sandboxPractice?'ADMIN TEST · UNRATED':match.friendly?'UNRATED • FRIENDLY CARD BATTLE':placement?'PRACTICE PLACEMENT':match.placementSeats?.[seat]?'LIVE PLACEMENT MATCH':'LIVE RANKED MATCH';
  const busy=Boolean(pending||playing||reconnecting);
  const stageTurn=playing?.side??turn;
@@ -126,13 +128,14 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
   enc(title)+'</strong>'+
   '<span data-cast>'+enc(playing?.name||combatLogText(match.log.at(-1)||''))+'</span></div><div class="intent-answer">'+
   clock+'</div></div>'+
-  '<div class="arena-board">'+arenaDeck+'<div class="battlefield live-field" style="--arena:#79cbdc"><div class="battle-lanes arena-view">'+
+  '<div class="arena-board" style="--arena:#79cbdc">'+arenaScenery(pvpScene(match))+arenaDeck+'<div class="battlefield live-field" style="--board-columns:'+columns+'"><div class="battle-lanes arena-view">'+
   '<div class="arena-world">'+side(away,true)+'<div class="versus"><span>TURN '+Math.max(1,turns+(finished?0:1))+
   '</span></div>'+side(home,false)+'</div></div></div></div>'+
-  (finished?result(match,buttonBusy,enc):moves(match,target,busy,status,enc))+
+  '<div class="pvp-rail">'+(match.tutorial?pvpLesson(match):'')+
+  (finished?result(match,buttonBusy,enc):moves(match,target,busy,status,enc))+'</div>'+
   '<div class="console-toolbar"><div class="arena-actions"><button type="button" class="outline" data-pvp-log data-orders>'+
   ico('list')+' '+gdText('Battle log')+'</button>'+(finished?'':'<button type="button" class="outline" data-pvp="confirm" data-retreat'+(match.tutorial?' data-tutorial-retreat':'')+'>'+ico('exit')+' '+gdText('Retreat')+'</button>')+'</div>'+
-  '<p class="pvp-match-message"></p><span class="pvp-match-announcer" role="status"></span>'+cameraTools+'</div></div>'+(match.tutorial?pvpLesson(match):'')+'</div>';
+  '<p class="pvp-match-message"></p><span class="pvp-match-announcer" role="status"></span>'+cameraTools+'</div></div></div>';
 }
 
 function viewerTurnLabel(match){
@@ -143,15 +146,12 @@ function syncBoard(current,next){
  const oldLesson=current.querySelector('.pvp-tutorial-lesson'),newLesson=next.querySelector('.pvp-tutorial-lesson');
  if(oldLesson&&newLesson){if(oldLesson.innerHTML!==newLesson.innerHTML)oldLesson.replaceWith(newLesson);}
  else if(oldLesson)oldLesson.remove();
- else if(newLesson)current.append(newLesson);
+ else if(newLesson)current.querySelector('.pvp-rail').prepend(newLesson);
  for(const selector of ['.live-intent','.live-console']){
   current.querySelector(selector).replaceWith(next.querySelector(selector));
  }
- for(const selector of ['.versus span','.arena-actions button[data-retreat]']){
-  const old=current.querySelector(selector),fresh=next.querySelector(selector);
-  if(old&&fresh)old.textContent=fresh.textContent;
-  else if(old&&!fresh)old.remove();
- }
+ current.querySelector('.versus span').textContent=next.querySelector('.versus span').textContent;
+ if(!next.querySelector('.arena-actions button[data-retreat]'))current.querySelector('.arena-actions button[data-retreat]')?.remove();
  for(const fresh of next.querySelectorAll('[data-unit]')){
   const old=current.querySelector('[data-unit="'+fresh.dataset.unit+'"]');
   old.className=fresh.className;
@@ -323,12 +323,6 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
  });
  dialog.addEventListener('cancel',event=>{if(event.target===dialog)event.preventDefault();});
  retreat.addEventListener('cancel',event=>{event.preventDefault();retreat.querySelector('[data-pvp=cancel]').click();});
- dialog.addEventListener('error',event=>{
-  if(event.target.matches?.('.unit-cover'))event.target.hidden=true;
- },true);
- dialog.addEventListener('load',event=>{
-  if(event.target.matches?.('.unit-cover'))event.target.classList.add('ready');
- },true);
  document.addEventListener('gdlb-game-sound',paintAudio);
  document.addEventListener('visibilitychange',()=>{
   if(dialog.open&&displayed&&!stopPlayback)showPromotion(displayed);
