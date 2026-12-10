@@ -32,13 +32,13 @@ export function defeatFrames(impact,mode,rest,end,anchor){
   return [{transform:rest,opacity:1},{offset:.34,transform:pull(.16,spin*.24,.87),opacity:1},
    {offset:.74,transform:pull(.81,spin*.7,.31),opacity:.74},{transform:pull(1,spin,.04),opacity:0}];
  }
- const soaks=mode==='soaked',ashes=mode==='ashes',direction=twist===1?180:-180;
- const pose=(distance,lift,pitch,roll,scale)=>'translate3d('+distance*x+'px,'+distance*y+'px,'+lift+'px) '+rest+
-  ' rotateX('+pitch+'deg) rotateZ('+roll*direction+'deg) scale('+scale+')';
+ const soaks=mode==='soaked',ashes=mode==='ashes';
+ const pose=(distance,lift,turn,scale)=>'translate3d('+distance*x+'px,'+distance*y+'px,'+lift+'px) '+rest+
+  ' rotateY('+turn+'deg) scale('+scale+')';
  return [
-  {transform:rest,opacity:1},
-  {offset:.22,transform:pose(.42,18+12*force,soaks?22:8,.15,1.04),opacity:1},
-  {offset:.63,transform:pose(.51,14,-9,.82,ashes?.73:soaks?.88:.96),opacity:ashes?.65:.84},
-  {transform:ashes?pose(0,4,10,1,.39):end,opacity:ashes?0:1}
+  {transform:pose(0,0,0,1),opacity:1},
+  {offset:.22,transform:pose(.42,18+12*force,38,1.04),opacity:1},
+  {offset:.63,transform:pose(.51,14,146,ashes?.73:soaks?.88:.96),opacity:ashes?.65:1},
+  {transform:ashes?pose(0,4,180,.39):end,opacity:ashes?0:1}
  ];
 }

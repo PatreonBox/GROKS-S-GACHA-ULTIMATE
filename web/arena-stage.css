@@ -64,7 +64,8 @@
 .arena-world .formation{position:relative;transform-style:preserve-3d;grid-template-columns:repeat(4,minmax(0,188px));gap:clamp(13px,2.25vw,25px)}
 .arena-socket,.arena-card-back,.card-edge{position:absolute;pointer-events:none}
 .arena-slot{--face-yaw:0deg;--depth:11px;--card-rest:translateZ(18px) rotateX(-12deg) rotateY(var(--face-yaw));
- --card-fallen:translateZ(3px) rotateX(4deg) rotateY(var(--face-yaw)) rotateZ(180deg);
+ --card-fallen:translate3d(0px,0px,0px) var(--card-rest) rotateY(180deg);
+ --card-soaked:var(--card-fallen) scale(.96,.86) skewX(-5deg);
  position:relative;display:grid;min-width:0;transform-style:preserve-3d}
 .arena-slot:first-child{--face-yaw:8deg}.arena-slot:nth-child(2){--face-yaw:3deg}
 .arena-slot:nth-child(3){--face-yaw:-3deg}.arena-slot:nth-child(4){--face-yaw:-8deg}
@@ -74,15 +75,15 @@
 .arena-slot:has(.targeted) .arena-socket{border-color:#ffc0a4;box-shadow:inset 0 0 10px #ffd68f66,0 0 17px #ffad785e}
 .arena-card-body{position:relative;display:grid;transform-style:preserve-3d;transform:var(--card-rest)}
 .arena-card-body[data-fallen]{transform:var(--card-fallen)}
-.arena-card-body[data-defeat="soaked"]{--card-fallen:translateZ(3px) rotateX(19deg) rotateY(-8deg) rotateZ(169deg) skewX(-5deg) scale(.96,.86)}
-.arena-card-body[data-defeat="burned"] .full-card{filter:sepia(.85) brightness(.58) saturate(1.65)}
-.arena-card-body[data-defeat="soaked"] .full-card{filter:brightness(.78) saturate(.4)}
-.arena-card-body:is([data-defeat="burned"],[data-defeat="soaked"])::after{
+.arena-card-body[data-defeat="soaked"]{transform:var(--card-soaked)}
+.arena-card-body[data-defeat="burned"] .arena-card-back{filter:sepia(.85) brightness(.58) saturate(1.65)}
+.arena-card-body[data-defeat="soaked"] .arena-card-back{filter:brightness(.78) saturate(.4)}
+.arena-card-body:is([data-defeat="burned"],[data-defeat="soaked"]) .arena-card-back::after{
  position:absolute;content:"";inset:auto 12% 4% auto;width:64%;aspect-ratio:1;pointer-events:none;
- transform:translateZ(calc(var(--stock-half) + 1px));background-repeat:no-repeat;
+ z-index:1;background-repeat:no-repeat;
 }
-.arena-card-body[data-defeat="burned"]::after{opacity:.7;background:url('/interface-art/arena/gd-ultimates.webp') 100% 40%/800% 600% no-repeat}
-.arena-card-body[data-defeat="soaked"]::after{opacity:.62;background:url('/interface-art/arena/gd-move-motifs.webp') 71.42857% 100%/800% 200% no-repeat}
+.arena-card-body[data-defeat="burned"] .arena-card-back::after{opacity:.7;background:url('/interface-art/arena/gd-ultimates.webp') 100% 40%/800% 600% no-repeat}
+.arena-card-body[data-defeat="soaked"] .arena-card-back::after{opacity:.62;background:url('/interface-art/arena/gd-move-motifs.webp') 71.42857% 100%/800% 200% no-repeat}
 .arena-card-body:is([data-defeat="ashes"],[data-defeat="swallowed"],[data-defeat="void"]){visibility:hidden}
 .arena-up-next{
  position:absolute;bottom:calc(100% + 3px);right:0;z-index:2;transform:translateZ(24px);

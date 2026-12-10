@@ -290,7 +290,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   if(reduce){settle();return}
   const impact=impacts.get(dest)||impactImpulse(null,point,width,side,1,true,false);
   const spot=boxes.get(focus).point,anchor={x:spot.x-point.x,y:spot.y-point.y+(mode==='swallowed'?-width*.19:0)};
-  const end=mode==='soaked'?'translateZ(3px) rotateX(19deg) rotateY(-8deg) rotateZ(169deg) skewX(-5deg) scale(.96,.86)':'var(--card-fallen)';
+  const end=mode==='soaked'?'var(--card-soaked)':'var(--card-fallen)';
   const animation=motion(dest,defeatFrames(impact,mode,rest,end,anchor),pace(615),'cubic-bezier(.37,.2,.45,1)','forwards');
   animation.onfinish=()=>{settle();animation.cancel()};
  }
