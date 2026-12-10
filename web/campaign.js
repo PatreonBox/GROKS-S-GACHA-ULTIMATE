@@ -91,8 +91,8 @@ const extremeEncounters=[
  {id:35,name:'Harder machine',captain:'Hard Machine',team:[75813671,52374843,108141323,72744364],range:[174,165],maxCoins:4_000_000_000,knockoutBounty:760_000},
  {id:36,name:'True Effect',captain:'Trueffet',team:[88611404,65588448,58673581,71434979],range:[164,151],maxCoins:24_000_000_000,knockoutBounty:1_100_000},
  {id:10,name:'8 Keys',captain:'LIMBO',team:[60978746,59075347,69685815,86084399],range:[150,81],maxCoins:150_000_000_000,knockoutBounty:1_500_000},
- {id:20,name:'2.1 Is harder',captain:'Acheron',team:[76962930,87665224,27690100,73667628],range:[80,21],maxCoins:500_000_000_000,knockoutBounty:2_200_000},
- {id:30,name:'My emotions',captain:'GRIEF',team:[4125776,86407629,119550490,149992717],range:[20,1],maxCoins:1_000_000_000_000,knockoutBounty:3_200_000}
+ {id:20,name:'2.1 Is harder',captain:'Acheron',team:[76962930,87665224,27690100,73667628],range:[80,21],maxCoins:175_000_000_000,knockoutBounty:2_200_000},
+ {id:30,name:'My emotions',captain:'GRIEF',team:[4125776,86407629,119550490,149992717],range:[20,1],maxCoins:200_000_000_000,knockoutBounty:3_200_000}
 ];
 const regularStages=originalStages.filter(stage=>stage.tier<10);
 const extremeStages=extremeEncounters.map((stage,index)=>{

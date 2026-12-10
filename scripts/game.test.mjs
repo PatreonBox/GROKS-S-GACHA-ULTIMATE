@@ -2861,10 +2861,10 @@ test('the campaign API applies the finale coin cap, including knockouts and thre
  f.store(player.id,w=>{w.campaign[20]={firstVersion:5,clearPrize:13_000_000_000}});
  const before=(await f.wallet(player)).coins;
  const finale=await win(stageFor(30));
- assert.equal(finale.campaignReceipt.clearPrize,899_861_333_334);
- assert.equal(finale.campaignReceipt.masteryPrize,100_000_000_000);
+ assert.equal(finale.campaignReceipt.clearPrize,179_861_333_334);
+ assert.equal(finale.campaignReceipt.masteryPrize,20_000_000_000);
  assert.equal(finale.campaignReceipt.demonKeys,100_000_000);
- assert.equal(finale.earned,1_000_000_000_000);
+ assert.equal(finale.earned,200_000_000_000);
  assert.equal((await f.wallet(player)).coins,before+finale.earned);
  const replay=(await win(stageFor(30))).campaignReceipt;
  assert.equal(replay.clearPrize,0);
@@ -3423,7 +3423,7 @@ test('the final campaign stage pays its scaled prize once and preserves active l
 test('previously credited Extreme bounties count toward the new cap without removing saved coins',()=>{
  const oldPrize=500_000_000_000_000,stage=stageFor(30);
  const base={campaign:stage.id,campaignRewardVersion:7,seq:12,enemies:[...stage.team].map(()=>({hp:0,bounty:3_600_000_000_000}))};
- for(const alreadyPaid of [750_000_000_000,2_000_000_000_000]){
+ for(const alreadyPaid of [150_000_000_000,2_000_000_000_000]){
   const battle={...base,earned:alreadyPaid},wallet={coins:alreadyPaid};
   const expected=Math.max(0,stage.maxCoins-alreadyPaid);
   assert.equal(campaignKnockoutCoins(battle,battle.enemies[0]),expected?2_311_111:0);
@@ -3433,7 +3433,7 @@ test('previously credited Extreme bounties count toward the new cap without remo
  }
  const preview=campaignView({campaign:{30:{clearPrize:oldPrize,masteryPrize:100_000_000_000_000,firstVersion:7,tempo:true,squad:true}}},
  30,{action:'',face:()=>'',colors:[]});
- assert.match(preview,/title="1,000,000,000,000 coins including bounties and mastery"/);
+ assert.match(preview,/title="200,000,000,000 coins including bounties and mastery"/);
  assert.doesNotMatch(preview,/500T|100T|500,000,000,000,000/);
 });
 
