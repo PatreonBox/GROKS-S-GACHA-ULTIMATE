@@ -2816,7 +2816,8 @@ test('Extreme campaign stages use sixty percent card stats and individually capp
   assert.equal(campaignFirstCoins(stage),first.campaignReceipt.clearPrize);
   assert.equal(campaignMasterCoins(stage,true),first.campaignReceipt.masteryPrize);
   assert.equal(first.earned,stage.maxCoins);
-  if(previousPaid)assert.ok(first.earned>previousPaid&&first.earned<previousPaid*10);
+  if(stage.id===20)assert.equal(first.earned,30_000_000_000);
+  else if(previousPaid)assert.ok(first.earned>previousPaid&&first.earned<previousPaid*10);
   previousPaid=first.earned;
   const replay=victory();
   assert.equal(replay.campaignReceipt.clearPrize,0);
