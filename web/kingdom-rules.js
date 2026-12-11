@@ -23,7 +23,7 @@ export const houseUpgrades=[{mana:30,buildMs:10_000,stars:.02},
 const houseHp=[150,220,310,430];
 export const houseStars=level=>(30+houseUpgrades.slice(0,level-1).reduce((sum,tier)=>sum+Math.round(tier.stars*100),0))/100;
 export const forgeUpgrade={coins:coinPrice(100_000),mana:300,buildMs:30_000,towerLevel:2};
-export const towerUpgradeMana=500;
+export const towerUpgradeMana=550;
 const forgeTiers=[{rate:1,capacity:300},{rate:3,capacity:1200}];
 export const manaIcon='/assets/kingdom/mana-orbs.webp';
 export const campfireKind='campfire',campfirePrice=2500;
@@ -47,12 +47,17 @@ export function buildingLimitError(kind,plot,restore=false){
  if(!restore&&plot.storage.filter(item=>item.kind===kind).length+placed>=limit)return 'Place your stored '+(kind==='forge'?'Mana Forge':'Campfire')+' back on the plot.';
  return '';
 }
-export function towerRequirements({tower,houses,forges,gemMines,defences,campfires}){
+export function towerRequirements({tower,houses,forges,gemMines,defences,campfires,now=Date.now()}){
  const requirements=[{value:houses.length,goal:tower.limit,unit:'GD Houses'}];
+ const advancedHomes=houses.filter(h=>housePlan(h,now).level>=2).length;
+ if(tower.level===1)requirements.push({value:advancedHomes,goal:1,unit:'Level 2 GD House'});
  if(tower.level===2)requirements.push(...[
   [forges.length,'Mana Forge'],[gemMines.length,'Gem Mine'],[defences.length,'Spike Shooter'],
   [campfires.length,'Campfire'],[houses.filter(h=>h.computer&&!h.computer.construction).length,'finished Computer']
  ].map(([value,unit])=>({value,goal:1,unit})));
+ if(tower.level===3)requirements.push({value:advancedHomes,goal:2,unit:'Level 2 GD Houses'},
+  {value:forges.filter(forge=>forgePlan(forge,now).level>=2).length,goal:1,unit:'Level 2 Mana Forge'},
+  {value:defences.filter(defence=>spikePlan(defence,now).level>=2).length,goal:1,unit:'Level 2 Spike Shooter'});
  return requirements;
 }
 export const buildingSpecs={
@@ -101,10 +106,12 @@ export function updateKingdomTrail(wallet,{points,follow}){
 }
 export const maxTowerLevel=4;
 const towerTiers=[
- {limit:2,price:0,hp:1000},{limit:3,price:coinPrice(50_000),mana:towerUpgradeMana,buildMs:60_000,xp:150,hp:1500},
- {limit:3,price:coinPrice(100_000),mana:2_500,buildMs:180_000,xp:600,hp:2200},
- {limit:4,price:coinPrice(1_000_000),mana:5000,buildMs:300_000,xp:1000,hp:3000},{limit:17,price:coinPrice(7_500_000),mana:towerUpgradeMana,hp:4000}
+ {limit:2,price:0,hp:1000},{limit:3,price:coinPrice(60_000),mana:towerUpgradeMana,buildMs:90_000,xp:150,hp:1500},
+ {limit:3,price:coinPrice(120_000),mana:2900,buildMs:240_000,xp:600,hp:2200},
+ {limit:4,price:coinPrice(1_120_000),mana:5900,buildMs:420_000,xp:1000,hp:3000},
+ {limit:17,price:coinPrice(7_500_000),mana:500,hp:4000}
 ];
+const historicalTowerPrices=[0,50_000,100_000,1_000_000,7_500_000];
 export const towerExperience=level=>towerTiers[level-1]?.xp||0;
 export const kingdomHouses=wallet=>wallet?.kingdom?.houses||[];
 export const kingdomForges=wallet=>wallet?.kingdom?.forges||[];
@@ -173,7 +180,7 @@ export function kingdomRating(houses,now,defences=[]){
  const military=defences.reduce((sum,building)=>sum+Math.round(spikeStars(spikePlan(building,now).level)*100),0);
  return Math.min(kingdomRatingCap,(residential+military)/100);
 }
-const towerInvestment=(kingdom,level)=>kingdom?.towerInvestment??towerTiers.slice(0,level).reduce((sum,tier)=>sum+previousCoinPrice(tier.price),0);
+const towerInvestment=(kingdom,level)=>kingdom?.towerInvestment??historicalTowerPrices.slice(0,level).reduce((sum,price)=>sum+price,0);
 const landInvestment=(kingdom,level)=>kingdom?.landInvestment??Array.from({length:level},(_,i)=>previousCoinPrice(landCost(i))).reduce((sum,price)=>sum+price,0);
 export function kingdomStats(wallet,now=Date.now()){
  const houses=kingdomHouses(wallet),forges=kingdomForges(wallet),gemMines=kingdomGemMines(wallet),defences=kingdomDefences(wallet),storage=kingdomStorage(wallet);
@@ -192,7 +199,7 @@ export function kingdomStats(wallet,now=Date.now()){
   const furniture=building.computer?computerCost.coins+((building.computer.level===2||building.computer.construction?.level===2)?computerUpgradeCost.coins:0):0;
   return sum+base+upgrade+furniture;
  },0)+towerInvestment(wallet?.kingdom,tower.construction?.level??tower.level)+landInvestment(wallet?.kingdom,land.level);
- return {houses,forges,gemMines,defences,campfires,storage,buildings,tower,land,stars,value,houseLots,defenceLots,housingCapacity:kingdomHousingCapacity(houses,now),removedTrees,trail:kingdomTrail(wallet),
+ return {houses,forges,gemMines,defences,campfires,storage,buildings,tower,land,stars,value,houseLots,defenceLots,now,housingCapacity:kingdomHousingCapacity(houses,now),removedTrees,trail:kingdomTrail(wallet),
   trees:plotTrees(buildings,removedTrees,land.bounds),mana:wallet?.kingdom?.mana||0,houseCost:housePrice*2**houseLots};
 }
 
@@ -212,7 +219,8 @@ export function settleTower(wallet,now){
  delete kingdom.towerConstruction;
  const level=construction.level??2,tier=towerTiers[level-1];
  kingdom.towerLevel=level;
- const price=kingdom.towerInvestment===undefined?previousCoinPrice(tier.price):tier.price;
+ const previous=historicalTowerPrices[level-1];
+ const price=construction.price??(kingdom.towerInvestment===undefined?previous:coinPrice(previous));
  return {level,limit:tier.limit,price,completed:true};
 }
 
@@ -304,11 +312,11 @@ export function upgradeTower(wallet,expectedLevel,now){
  if(!next)throw Error('Your tower is at its highest level.');
  if(houses.length<limit)throw Error('Fill the current house lots before upgrading.');
  const missing=towerRequirements(kingdomStats(wallet,now)).filter(item=>item.value<item.goal);
- if(missing.length)throw Error('Place each Tower Level 2 building first. Still needed: '+missing.map(item=>item.unit).join(', ')+'.');
+ if(missing.length)throw Error('Complete the tower requirements first. Still needed: '+missing.map(item=>item.unit).join(', ')+'.');
  payUpgrade(wallet,next.mana,next.price);
  wallet.kingdom.towerInvestment=towerInvestment(wallet.kingdom,level)+next.price;
  if(next.buildMs){
-  const schedule={level:level+1,startedAt:now,endsAt:now+next.buildMs};
+  const schedule={level:level+1,startedAt:now,endsAt:now+next.buildMs,price:next.price};
   wallet.kingdom={...wallet.kingdom,towerConstruction:schedule};
   return {level:level+1,limit:next.limit,price:next.price,construction:schedule};
  }

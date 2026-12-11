@@ -82,7 +82,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(!width||!height)return;
   const dpr=Math.min(2,devicePixelRatio||1);
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
-  const scale=Math.min(width/(width<520?378:700),height/(courseHeight+18));
+  const cube=course.mode==='cube';
+  const minimum=width<520?(cube?336:378):(cube?604:700);
+  const scale=Math.min(width/minimum,height/(courseHeight+(cube?-30:18)));
   viewWidth=width/scale;viewHeight=height/scale;
   ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
   draw();

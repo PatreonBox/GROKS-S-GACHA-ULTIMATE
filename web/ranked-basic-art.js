@@ -16,7 +16,7 @@ const moves=[
  [109780665,'stairs','robot','corner','reset','switchOff'],
  [117692518,'wave','dart','warmStreak','box','pixel'],
  [110816181,'blink','switchOff','switchOn','seal','lock'],
- [135661111,'ripple','blueOrb','ring','wash','deepFoam'],
+ [135661111,'ripple','shoreCrest','waterRibbon','wash','deepFoam'],
  [116174063,'bounce','cube','spike','trap','teeth'],
  [62912799,'rail','violetArrow','circleSeal','pierce','purpleShard'],
  [138781722,'lunge','scythe','blood','shatter','redGate'],

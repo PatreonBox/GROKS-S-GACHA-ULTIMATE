@@ -328,7 +328,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const castKey=b.events.length,startHp=victim.hp;
   const pierce=rider==='green'?.65:rules?.pierce||0;
   const arenaScene=signature?equipped.signatureScene:arenaAttackScenes.has(equipped.card)?equipped.card:null;
-  const fx={kind,from,school,art,name,signature,ultimate:allied&&move==='ultimate',cinematic,tier:caster.tier,style,seed:ability.seed,castKey,pierce,
+  const fx={kind,from,school,art,name,signature,ultimate:allied&&move==='ultimate',cinematic,tier:caster.tier,style,seed:ability.seed,castKey,pierce,sourceCard:caster.id,
    ...(native?{pose:native.pose,visual:native.visual,signatureRank:native.rank,native:true}:{}),
    ...(arenaScene?{arenaScene,moveSlot:signature?equipped.arenaSlot:'strike'}:{}),
    ...(borrowed?{copiedFrom:victim.name}:{})};

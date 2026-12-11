@@ -3,6 +3,17 @@ import {batchStaticParts} from './building-geometry.js';
 
 const lights=['#4fe1ff','#64f2bf','#bb8bff','#ffb963','#ff76ac'];
 
+function muzzleCollar(){
+ const outside=new THREE.Shape(),opening=new THREE.Path();
+ for(let i=0;i<8;i++){
+  const angle=(i+.5)*Math.PI/4;
+  const point=(path,rx,ry,sign)=>path[i?'lineTo':'moveTo'](rx*Math.cos(angle),sign*ry*Math.sin(angle));
+  point(outside,.61,.49,1);point(opening,.43,.32,-1);
+ }
+ outside.closePath();opening.closePath();outside.holes.push(opening);
+ return new THREE.ExtrudeGeometry(outside,{depth:.16,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:1});
+}
+
 export function makeSpikeShooter(level=1,icon){
  const model=new THREE.Group(),barrel=new THREE.Group(),accent=lights[level-1];
  const finish=(color,options={})=>new THREE.MeshStandardMaterial({color,roughness:.68,metalness:.27,...options});
@@ -31,15 +42,18 @@ export function makeSpikeShooter(level=1,icon){
   if(level>=2)block(model,level>=4?bright:rim,.92*side,.72,-.14,.10,.22,.53);
  }
  barrel.name='spike-barrel';barrel.position.y=1.19;model.add(barrel);
- block(barrel,steel,0,0,-.36,1.18,.78,1.11);
- block(barrel,dark,0,0,.48,.80,.66,1.07);
- block(barrel,steel,0,0,.976,1.10,.86,.27);
- block(barrel,new THREE.MeshBasicMaterial({color:'#0a1226'}),0,0,1.116,.73,.51,.018);
- block(barrel,bright,0,.34,.978,1.10,.065,.29);
- const crest=part(barrel,mark,new THREE.PlaneGeometry(.52,.52),0,.003,1.132);
- crest.castShadow=false;
- block(barrel,rim,0,.443,-.47,.73,.12,.59);
- block(barrel,bright,0,.523,-.47,.46,.06,.38);
+ block(barrel,dark,0,0,-.44,1.22,.76,1.03);
+ block(barrel,steel,0,0,.33,.87,.65,1.20);
+ block(barrel,dark,0,0,.81,.94,.73,.32);
+ part(barrel,rim,muzzleCollar(),0,0,.92);
+ for(const side of [-1,1]){
+  block(barrel,steel,side*.54,0,-.25,.27,.54,.91);
+  block(barrel,bright,side*.68,.17,-.15,.03,.076,.44);
+  block(barrel,dark,side*.38,-.37,.23,.20,.14,.81);
+ }
+ part(barrel,mark,new THREE.PlaneGeometry(.49,.49),0,.006,.984);
+ block(barrel,rim,0,.40,-.46,.80,.12,.62);
+ block(barrel,bright,0,.48,-.46,.49,.047,.39);
  if(level>=2){
   for(const side of [-1,1]){
    const magazine=block(barrel,dark,side*.70,.12,-.42,.36,.62,.70);

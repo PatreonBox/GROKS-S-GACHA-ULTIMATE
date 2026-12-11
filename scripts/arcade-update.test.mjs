@@ -10,13 +10,13 @@ import {collectibleFront} from '../web/card-frame.js';
 import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
-import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,STEP} from '../web/remix-physics.js';
+import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,STEP,tunnelAt} from '../web/remix-physics.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
 import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
 import {activeDrillGate,drillPace,drillStep,makeDrill,sawRadius,stepDrill} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunContact,sawRunRoad,sawRunRotor,sawRunVersion} from '../web/saw-run-physics.js';
-import {moveSawOverTerrain,sawTerrainAt} from '../web/saw-run-terrain.js';
+import {moveSawOverTerrain,sawBridgePose,sawBridgeSupports,sawTerrainAt} from '../web/saw-run-terrain.js';
 import {drillInput,replayDrill,seededRandom} from '../web/game-replay.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
 import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
@@ -151,8 +151,8 @@ test('Saw Run has one centered perspective on a straight track at every viewport
  for(const distance of [0,770,8740,42000]){
   const road=sawRunRoad(distance,run.trackSeed,run.version);
   assert.equal(road.x,0);
-  assert.equal(road.edge,edge);
-  assert.equal(road.z,sawTerrainAt(distance,run.trackSeed).height);
+  assert.ok(road.edge<=edge);
+  assert.equal(road.z,sawTerrainAt(distance,run.trackSeed,run.version).height);
  }
  assert.deepEqual(sawRunRoad(770,run.trackSeed,5),{x:0,z:0,edge});
  assert.ok(sawRunRoad(770,run.trackSeed,run.version).z<0);
@@ -237,22 +237,25 @@ test('Saw Run rotors collide only where the spinning arm reaches',()=>{
 
 test('The terrain Saw Run banks rotor clears and older Saw Run sessions still replay',()=>{
  const seed=146;
- for(const version of [4,5,sawRunVersion]){
+ for(const version of [4,5,6,sawRunVersion]){
   const run=makeDrill('saw',seededRandom(seed),version),trace=[];
   const goal=version===4?3:4;
-  let gate,ticks=0;
-  for(;ticks<1400&&run.score<goal&&!run.failed;ticks++){
+  let gate,ticks=0,lastAim,planned;
+  for(;ticks<2200&&run.score<goal&&!run.failed;ticks++){
    const next=activeDrillGate(run);
    if(next!==gate){
     const row=next.rows[0],speed=drillPace('saw',run.time,version).speed;
     const edge=sawRunRoad(row.distance,run.trackSeed,version).edge;
     const walls=sawRunBarriers(run,row,run.time+(row.distance-run.dist)/speed);
-    const aim=row.type==='rotor'?-row.direction*166:
+    planned=row.type==='rotor'?-row.direction*Math.min(166,edge-31):
      row.type==='fork'?(walls[0].right+walls[1].left)/2:
      walls.length===2?(walls[0].right+walls[1].left)/2:
      walls[0].left+edge>edge-walls[0].right?(walls[0].left-edge)/2:(walls[0].right+edge)/2;
-    trace.push([ticks,'aim',aim]);drillInput(run,'aim',aim);gate=next;
+    gate=next;
    }
+   const bridge=sawTerrainAt(run.dist+175,run.trackSeed,version).bridge;
+   const aim=bridge&&run.dist>bridge.start-360&&run.dist<bridge.end?0:planned;
+   if(aim!==lastAim){trace.push([ticks,'aim',aim]);drillInput(run,'aim',aim);lastAim=aim;}
    stepDrill(run,drillStep);
   }
   assert.equal(run.score,goal,'course version '+version);
@@ -267,8 +270,8 @@ test('The terrain Saw Run banks rotor clears and older Saw Run sessions still re
 test('Saw Run speeds up and narrows its switchbacks',()=>{
  const run=makeDrill('saw',()=>.32,sawRunVersion),pace=drillPace('saw',0,run.version);
  const fast=drillPace('saw',90,run.version);assert.ok(fast.speed>pace.speed&&fast.interval<pace.interval);
- assert.equal(pace.speed,1.2*drillPace('saw',0,5).speed);
- assert.equal(fast.speed,1.2*drillPace('saw',90,5).speed);
+ assert.equal(pace.speed,1.3*drillPace('saw',0,5).speed);
+ assert.equal(fast.speed,1.3*drillPace('saw',90,5).speed);
  const gate=sawRunGate({...run,serial:6},300,pace.speed);
  assert.deepEqual(gate.rows.map(r=>r.type),['switchback','switchback']);
  const gap=distance=>{const [l,r]=sawRunBarriers(run,{...gate.rows[0],distance},0);return r.left-l.right;};
@@ -278,29 +281,60 @@ test('Saw Run speeds up and narrows its switchbacks',()=>{
 });
 
 test('Seeded Saw Run ramps arc over empty gaps and land before the next obstacle',()=>{
- const starts=new Set();
- for(let seed=0;seed<18;seed++)for(const speed of [468,720,1100,1416]){
+ const starts=new Set(),widths=new Set();let height=0,checked=0;
+ for(let seed=0;seed<34;seed++)for(const speed of [507,720,1100,1534]){
   const run=makeDrill('saw',seededRandom(seed),sawRunVersion);
-  let takeoff=0,landed=0;
-  while(run.dist<15400){
+  let takeoff=null,landed=0;
+  while(run.dist<17800){
    const grounded=run.sawGrounded,at=run.dist+speed*drillStep;
-   const floor=sawTerrainAt(at,run.trackSeed);
+   const floor=sawTerrainAt(at,run.trackSeed,run.version);
+   widths.add(floor.columns);
    assert.ok(Math.abs(floor.grade)<.77);
    assert.ok(moveSawOverTerrain(run,at,drillStep,speed));
    if(grounded&&!run.sawGrounded){
-    assert.equal(floor.deck,false);
-    takeoff=floor.start;starts.add(takeoff);
-    assert.ok(run.sawVy>0);
-   }else if(!grounded&&run.sawGrounded){
+    if(!floor.deck){
+     takeoff=floor.start;starts.add(takeoff);
+     assert.ok(run.sawVy>320);
+    }else if(floor.bridge){
+     checked++;
+     assert.ok(at>=floor.bridge.start&&at<floor.bridge.end);
+    }
+   }else if(!grounded&&run.sawGrounded&&takeoff!==null){
     assert.equal(run.sawHeight,floor.height);
-    assert.ok(at<takeoff+1160);
-    landed++;
+    assert.ok(at<takeoff+1450);
+    landed++;takeoff=null;
    }
+   if(takeoff!==null)height=Math.max(height,run.sawHeight-sawTerrainAt(takeoff,run.trackSeed,run.version).startHeight);
    run.dist=at;run.time+=drillStep;
   }
   assert.ok(landed>=2);
  }
- assert.ok(starts.size>=8);
+ assert.ok(starts.size>=8&&height>75&&checked>100);
+ assert.deepEqual([...widths].sort(),[3,5]);
+});
+
+test('The standalone Saw Run deck turns as one piece and supports the visible lanes',()=>{
+ const run=makeDrill('saw',seededRandom(146),sawRunVersion),at=5877;
+ const {bridge}=sawTerrainAt(at,run.trackSeed,run.version);
+ const {width,depth,angle}=sawBridgePose(bridge,0,run.trackSeed,run.version);
+ const later=sawBridgePose(bridge,.4,run.trackSeed,run.version);
+ assert.notEqual(angle,later.angle);
+ assert.deepEqual([later.width,later.depth],[width,depth]);
+ assert.equal(sawBridgeSupports(bridge,bridge.center,0,run),true);
+ assert.equal(sawBridgeSupports(bridge,bridge.start+.1,0,run),false);
+});
+
+test('Quanteuse Processing adds ten seconds of continuous navigable spike-lined tunnel',()=>{
+ const remix=findRemix(37456092),course=makeCourse(remix),previous=makeCourse(remix,{version:11});
+ assert.ok(Math.abs((course.end-previous.end)/course.speed-10)<1e-8);
+ assert.ok(course.hazards.filter(h=>h.kind.endsWith('Tooth')).length>180);
+ const ship=newAttempt(course);let result;
+ do{
+  const {top,bottom}=tunnelAt(course,ship.x+38);
+  ship.held=ship.y+ship.vy*.15>(top+bottom)/2;
+  result=advanceRunner(ship,course,remix,STEP);
+ }while(result==='running');
+ assert.equal(result,'clear');
 });
 
 test('Town Visits above two stars stay locked even with a legacy resident slot',()=>{

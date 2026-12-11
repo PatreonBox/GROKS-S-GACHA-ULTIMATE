@@ -2,13 +2,13 @@ import {
  AmbientLight,Color,DirectionalLight,Group,Mesh,MeshBasicMaterial,MeshStandardMaterial,
  OrthographicCamera,PlaneGeometry,Scene,SphereGeometry,SRGBColorSpace,TextureLoader,TorusGeometry,WebGLRenderer
 } from 'three';
-import {difficultyFaces,difficultyHeight,difficultyWidth} from '../web/level-difficulty-physics.js';
+import {difficultyFaces,difficultySideRoom,difficultySpillFloor,difficultyWidth} from '../web/level-difficulty-physics.js';
 
 export function difficultyWorld(canvas,onPrint){
  const renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
  renderer.setClearColor(0,0);
  renderer.setPixelRatio(Math.min(1.65,devicePixelRatio||1));
- const scene=new Scene(),camera=new OrthographicCamera(0,difficultyWidth,difficultyHeight,0,1,1600);
+ const scene=new Scene(),camera=new OrthographicCamera(-difficultySideRoom,difficultyWidth+difficultySideRoom,difficultySpillFloor,0,1,1600);
  camera.position.z=720;
  const key=new DirectionalLight(0xe5f7ff,2.15),rim=new DirectionalLight(0x5aa3ec,1.0);
  key.position.set(-225,330,510);rim.position.set(140,-220,120);
@@ -46,7 +46,8 @@ export function difficultyWorld(canvas,onPrint){
    const {group,face,map}=model;
    const shape=map.image?map.image.height/map.image.width:1;
    face.scale.set(1.52,1.52*shape,1);
-   group.position.set(x,difficultyHeight-y,0);group.rotation.z=-angle;
+   group.position.set(x,difficultySpillFloor-y,0);group.rotation.z=-angle;
+   group.scale.setScalar(radius*(piece.scale??1));
   }
   for(const [id,model] of meshes){
    if(active.has(id))continue;

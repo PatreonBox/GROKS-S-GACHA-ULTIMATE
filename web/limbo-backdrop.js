@@ -1,4 +1,4 @@
-import {limboShuffleAt} from './limbo-keys.js';
+import {limboShuffleAt,limboShuffleSpeed} from './limbo-keys.js';
 
 export function mountLimboBackdrop(viewport){
  const layer=document.createElement('div');
@@ -10,6 +10,7 @@ export function mountLimboBackdrop(viewport){
  video.playsInline=true;
  video.preload='auto';
  video.src='/arcade-video/limbo-shuffle.mp4';
+ video.playbackRate=limboShuffleSpeed;
  layer.append(video);
  viewport.classList.add('limbo-stage');
  viewport.prepend(layer);
@@ -33,9 +34,10 @@ export function mountLimboBackdrop(viewport){
     if(video.currentTime>0)video.currentTime=0;
     return;
    }
-   if(!playing||position<nextSync||video.readyState<1||video.seeking)return;
+   if(!playing||position<nextSync||video.readyState<1||video.seeking||video.ended)return;
    nextSync=position+.35;
-   if(Math.abs(video.currentTime-position)>.22)video.currentTime=Math.max(0,Math.min(position,video.duration));
+   const target=Math.max(0,Math.min(position*limboShuffleSpeed,video.duration));
+   if(Math.abs(video.currentTime-target)>.22)video.currentTime=target;
   },
   close(){video.pause();video.removeAttribute('src');video.load();layer.remove();}
  };

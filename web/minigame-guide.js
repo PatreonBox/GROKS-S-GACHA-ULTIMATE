@@ -6,18 +6,18 @@ import {orbSprites} from './combat-arts.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeSprites} from './arcade-sprites.js';
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-label="How to play" title="How to play" aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>'+gdText('How to Play')+'</span></button>';
-export const drillGuideId=kind=>'drill-'+kind+(kind==='saw'?'-3':kind==='spike'?'-2':'-1');
+export const drillGuideId=kind=>'drill-'+kind+(kind==='saw'?'-4':kind==='spike'?'-3':'-1');
 export const remixGuideId=remix=>'remix-'+remix.id+(remix.mark==='BLINK'?'-2':'');
 
 const drillGuides={
  spike:{keys:['←','→','Space'],touch:'Drag to aim, then lift your finger. You can also tap the playfield.',pauseLabel:'Save & Exit',tips:[
   ['Merge matching faces','Drop a face onto one with the same difficulty. Each merge makes a bigger face and adds points.'],
-  ['Keep the stack below the line','A face resting above the line ends the run. You can undo two drops once.'],
-  ['Continue later','Every settled drop is saved to your account. Choose Save & Exit to return to the same board later.']
+  ['Keep faces inside the cup','Faces can rise above the rim. If one falls down the outside and past the cup, the run ends. You can undo two drops once.'],
+  ['Continue later','Every drop is saved to your account. Choose Save & Exit to return to the same board later.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
   ['Roll into the ramps','Gold arrows mark jumps. The saw takes off automatically. Keep steering in the air to land between the rails.'],
-  ['Read the moving blocks','Line up early for block gaps and give sliding or spinning red blocks room as you pass.']
+  ['Read the moving track','Move toward the center before the road narrows. Use the middle of the rotating platforms and steer around sliding blocks.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],

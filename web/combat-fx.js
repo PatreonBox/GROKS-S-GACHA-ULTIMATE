@@ -5,7 +5,8 @@ import {arenaAttackScene} from './arena-move-catalog.js';
 import {arenaUltimateFor} from './arena-ultimates.js';
 import {paintUltimateCast} from './ultimate-sprites.js';
 import {rankedBasicArt} from './ranked-basic-art.js';
-import {bloopId,bloopJaws,paintBloopBreach,paintSonarPing} from './bloop-breach.js';
+import {bloopId,bloopJaws,paintBloopBreach,paintSonarPing,paintWaterFront} from './bloop-breach.js';
+import {isRatchetBreach,paintRatchetBreach,paintRatchetContact} from './ratchet-breach.js';
 import {paintLightFlyby,paintLimboShuffle,paintTidalAttack} from './arena-flybys.js';
 import {paintArenaImpactLines} from './arena-impact-lines.js';
 import {arenaParticleProfile,drawArenaParticle,loadArenaParticles,paintArenaBurst,paintArenaGather,paintArenaWake} from './arena-particles.js';
@@ -27,6 +28,8 @@ const spinning=new Set(['saw','gear','magma','scythe','blood','lunar','pixel']);
 const bolts=new Set(['storm','zap','warmStreak']);
 const support=new Set(['shield','violetWard','halo','redOrb']);
 const directed=new Set(['wave','tide','bullet','comet','meteor','shimmer']);
+const flightSprites={wave:'shoreCrest',abyss:'darkSpire',pulse:'switchOn',orb:'greenGate',eye:'schafEye',
+ portal:'arch',echo:'note',gear:'gearFrame',magma:'emberComet',crystal:'iceShard',thorns:'spike',halo:'haloStar'};
 let atlas,rankedAtlas,heroAtlas,motifs,jaws,props;
 
 function preload(source,clear){
@@ -49,6 +52,7 @@ export function prepareArenaSprites(){
 }
 
 function stamp(ctx,name,x,y,height,opacity=1,angle=0,width=height){
+ if(name==='gear')name='gearFrame';
  const prop=propSprite(name),motif=!prop&&motifSprite(name),hero=!prop&&!motif&&ultimateSprite(name);
  const ranked=!prop&&!motif&&!hero&&signatureSprite(name);
  const image=prop?props:motif?motifs:hero?heroAtlas:ranked?rankedAtlas:atlas,cell=prop?propCell:ranked?signatureCell:spriteCell;
@@ -80,7 +84,7 @@ function paintFlight(ctx,cast,q){
   stamp(ctx,'arrow',x,y,size*.56,fade,angle);
   return;
  }
- const tile=art==='wave'?'speed':art;
+ const tile=flightSprites[art]||art;
  const turns=spinning.has(art)?q*8:directed.has(art)?angle:0;
  stamp(ctx,tile,x,y,size,fade,turns);
  if(large)for(const point of cast.targets){
@@ -95,16 +99,20 @@ function paintCharge(ctx,particle,charge,q){
  paintArenaGather(particle,charge,q);
 }
 
-function paintImpact(stamp,particle,hit,q){
+function paintImpact(ctx,stamp,particle,hit,q){
  const {x,y,size,kind,phase,hero,basic}=hit;
  const spread=1-(1-q)**2,fade=1-q;
- if(kind==='damage'){
+ if(hit.ratchet)paintRatchetContact(ctx,hit,size,phase,q);
+ else if(hit.bloop&&kind==='damage'){
+  paintWaterFront(ctx,x,y,size*(.59+spread*.62),fade*.78,phase);
+  stamp('waterRibbon',x,y,size*.52,fade*.76,phase,size*(.96+spread*.44));
+ }else if(kind==='damage'){
   if(basic)paintBasicContact(stamp,hit,q);
   else if(hero)stamp(hero.impact,x,y,size*(.73+spread*.51),fade*.72,phase);
   else paintCombatContact(stamp,hit,q);
  }else if(kind==='ward')stamp('shield',x,y,size*(.60+spread*.26),fade*.85,phase*.16);
  else stamp('plus',x,y-q*size*.32,size*(.49+.24*spread),fade*.88);
- paintArenaBurst(particle,{...hit,angle:phase,fragmentsOnly:kind!=='damage'||Boolean(hero)},q);
+ paintArenaBurst(particle,{...hit,angle:phase,fragmentsOnly:kind!=='damage'||Boolean(hero)||hit.bloop||hit.ratchet},q);
 }
 
 function paintDefeat(ctx,particle,hit,q){
@@ -181,15 +189,16 @@ export function combatEffects(field){
   for(const item of charges)paintCharge(ctx,particle,item,progress((now-item.start)/item.ms));
   for(const item of traces){
    const phase=progress((now-item.start)/item.ms);
-   if(item.level===86407629&&props?.naturalWidth)paintTidalAttack(ctx,paintSprite,item,phase);
+   if(item.ratchet)paintRatchetBreach(ctx,item,phase);
+   else if(item.level===86407629&&props?.naturalWidth)paintTidalAttack(ctx,paintSprite,item,phase);
    else if(item.level===5098465&&props?.naturalWidth)paintLightFlyby(ctx,paintSprite,item,phase);
    else if(item.large&&item.level===86084399&&props?.naturalWidth)paintLimboShuffle(ctx,paintSprite,item,phase);
-   else if(item.bloop&&!item.large&&atlas?.naturalWidth)paintSonarPing(paintSprite,item,phase);
-   else if(item.basic&&rankedAtlas?.naturalWidth)paintRankedBasic(paintSprite,item,phase);
-   else if(item.bloop&&item.large&&jaws?.naturalWidth){
+   else if(item.bloop&&item.large&&item.scene&&item.slot!=='pulse'&&jaws?.naturalWidth){
     paintSpotlight(item,phase);
     paintBloopBreach(ctx,paintSprite,jaws,item,phase,width,height);
-   }else if(item.large&&item.ultimate&&heroAtlas?.naturalWidth){
+   }else if(item.bloop)paintSonarPing(ctx,paintSprite,item,phase);
+   else if(item.basic&&rankedAtlas?.naturalWidth)paintRankedBasic(paintSprite,item,phase);
+   else if(item.large&&item.ultimate&&heroAtlas?.naturalWidth){
     paintSpotlight(item,phase);
     paintUltimateCast(paintSprite,item,phase);
    }else{
@@ -200,19 +209,19 @@ export function combatEffects(field){
     else paintFlight(ctx,item,phase);
    }
    if(!motion?.matches){
-    const showcase=item.bloop||item.level===86407629||item.level===5098465||item.level===86084399;
+    const showcase=item.ratchet||item.bloop||item.level===86407629||item.level===5098465||item.level===86084399;
     if(!showcase)paintArenaWake(particle,item,phase);
     if(item.contactFx&&phase>=item.at){
      const point=item.scene.impact[0]==='bless'?item.a:item.b;
      paintArenaBurst(particle,{...point,size:item.size,profile:item.profile,angle:item.angle,heavy:true,
       fragmentsOnly:showcase||Boolean(item.ultimate)},(phase-item.at)/(1-item.at));
     }
-    paintArenaImpactLines(ctx,item,phase);
+    if(!item.bloop&&!item.ratchet)paintArenaImpactLines(ctx,item,phase);
    }
   }
   for(const item of impacts){
    const q=progress((now-item.start)/item.ms);
-   if(item.mode)paintDefeat(ctx,particle,item,q);else paintImpact(paintSprite,particle,item,q);
+   if(item.mode)paintDefeat(ctx,particle,item,q);else paintImpact(ctx,paintSprite,particle,item,q);
   }
   frame=traces.length||charges.length||impacts.length?requestAnimationFrame(loop):0;
  }
@@ -221,11 +230,12 @@ export function combatEffects(field){
   queue.push({...item,start:performance.now()});
   if(!frame)frame=requestAnimationFrame(loop);
  }
- const artFor=event=>event.art||schoolArt[event.school]||'shield';
+ const isBloop=event=>event.arenaScene===bloopId||event.sourceCard===bloopId;
+ const artFor=event=>isRatchetBreach(event)?'gear':isBloop(event)?'wave':event.art||schoolArt[event.school]||'shield';
  const profile=(event,art,pattern,kind)=>arenaParticleProfile(art,pattern,
   (event.seed||0)^Math.imul(event.arenaScene||0,0x85ebca6b)^Math.imul(++castCount,0x9e3779b9),kind);
  function charge(point,event,cardWidth,ms){
-  if(ms<=0)return;
+  if(ms<=0||isRatchetBreach(event)||isBloop(event))return;
   const art=artFor(event),basic=event.kind!=='follow'&&!event.signature&&rankedBasicArt.get(event.arenaScene);
   enqueue(charges,{...point,art,ms,size:Math.max(32,Math.min(62,cardWidth*.53)),heavy:event.signature,basic,
    profile:profile(event,art,basic?.pattern)});
@@ -236,18 +246,18 @@ export function combatEffects(field){
   const basic=event.kind!=='follow'&&!event.signature&&rankedBasicArt.get(event.arenaScene);
   const art=artFor(event);
   enqueue(traces,{a,b,art,ms,at:combatTraceContact,size:basic?size*1.20:size,targets:[],scene,angle,basic,
-   level:event.arenaScene,bloop:event.arenaScene===bloopId,profile:profile(event,art,basic?.pattern??scene?.impact[0])});
+   level:event.arenaScene,bloop:isBloop(event),ratchet:isRatchetBreach(event),profile:profile(event,art,basic?.pattern??scene?.impact[0])});
  }
  function cast(a,b,event,{duration,at},cardWidth,targets=[]){
   const art=signatureSprites[event.visual]||signatureSprites[event.cinematic]||artFor(event);
   const scene=arenaAttackScene(event.arenaScene,event.moveSlot),angle=Math.atan2(b.y-a.y,b.x-a.x);
   const ultimate=arenaUltimateFor(event);
   if(!scene)charge(a,{...event,art,signature:true},cardWidth,duration*.50);
-  const bloop=event.arenaScene===bloopId;
+  const bloop=isBloop(event),ratchet=isRatchetBreach(event);
   const size=ultimate||bloop||scene?.grand?Math.max(62,Math.min(157,cardWidth*1.04)):
    scene?Math.max(42,Math.min(118,cardWidth*.81)):Math.max(43,Math.min(108,cardWidth*.76));
-  enqueue(traces,{a,b,art,ms:duration,at,size,targets,large:true,scene,angle,ultimate,bloop,level:event.arenaScene,slot:event.moveSlot,
-   contactFx:Boolean(scene&&scene.impact[0]!=='bless'),profile:profile(event,scene?.art??art,scene?.impact[0])});
+  enqueue(traces,{a,b,art,ms:duration,at,size,targets,large:true,scene,angle,ultimate,bloop,ratchet,level:event.arenaScene,slot:event.moveSlot,
+   contactFx:!ratchet&&Boolean(scene&&scene.impact[0]!=='bless'),profile:profile(event,bloop?'wave':scene?.art??art,scene?.impact[0])});
  }
  function impact(point,event,cardWidth,origin,maxHp){
   const kind=event.kind==='knockout'||event.kind==='injury'?'knockout':event.kind==='heal'?'heal':
@@ -267,7 +277,7 @@ export function combatEffects(field){
   }
   const hero=kind==='damage'&&heroAtlas?.naturalWidth&&arenaUltimateFor(event);
   const basic=kind==='damage'&&event.kind!=='follow'&&!event.signature&&rankedBasicArt.get(event.arenaScene);
-  enqueue(impacts,{...point,size,kind,heavy,phase,hero,basic,art,
+  enqueue(impacts,{...point,size,kind,heavy,phase,hero,basic,art,bloop:isBloop(event),ratchet:isRatchetBreach(event),
    profile:profile(event,art,basic?.pattern??scene?.impact[0],kind),ms:heavy?465:390});
  }
  return {launch,cast,charge,impact,stop(){

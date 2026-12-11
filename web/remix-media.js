@@ -41,7 +41,8 @@ export function remixMusicCredit(track,levelId){
    track==='reverie'?' · '+link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0'):'';
  const credit=(track==='limbo'||track==='future-funk')&&original?link(original[1],title)+' · Finale excerpt':
   id?link(newgrounds(id),title)+' · Excerpt':title;
- return '<p class="runner-track">'+ico('musicNote')+' '+credit+license+'<span data-track-status role="status"></span></p>';
+ const icon=levelId===86407629||levelId===119550490?'':ico('musicNote')+' ';
+ return '<p class="runner-track">'+icon+credit+license+'<span data-track-status role="status"></span></p>';
 }
 
 export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=false}={}){

@@ -18,6 +18,7 @@ const epilogue=bundled('epilogue',723714,noncommercial);
 const reverie=bundled('reverie',787986,attributionOnly);
 // Kayoszx grants reuse with credit in the author's note on the original track.
 const stalemate=excerpt('stalemate','Stalemate · Kayoszx',482872,newgrounds(482872));
+export const griefRecording='/reveal-media/tracks/grief.mp3';
 
 const soundtrackByLevel=new Map([
  [3979721,speedOfLight],   // Cataclysm
@@ -37,7 +38,7 @@ const soundtrackByLevel=new Map([
  [4545425,stalemate],      // Stalemate
  [26539891,stalemate],     // Phantoms Manor
  [37398911,stalemate],     // Stalemate Redux
- [149992717,stalemate],    // GRIEF
+ [149992717,{title:'GRIEF · Soundtrack excerpt',src:griefRecording}],
  [95999072,excerpt('dreamy','Dreamy · EspiDev',761839,attributionOnly)], // poocu4ever
  [85133223,excerpt('parfait','Parfait · EspiDev',763176,attributionOnly)], // poocubed
  [107805281,excerpt('menace','Menace · TheRealMannyHeffley',1304920,attributionOnly)],

@@ -625,7 +625,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const condition=paper?.condition||0,damage=paperScars(paper,{cutGaps:Boolean(record)});
   const flags=(condition?'<span class="print-wear">'+conditionNames[condition]+'</span>':'')+cardQuantity(copies,'card-copies')+
    (bonus?'<span class="bonus-tag">'+gem+'Bonus</span>':'')+
-   (remix?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">'+ico('musicNote')+'</span>':'');
+   (remix&&remix.mark!=='SURF'&&remix.mark!=='GEO'?'<span class="remix-stamp" title="'+enc(remix.mark)+'" aria-label="'+enc(remix.mark)+'">'+ico('musicNote')+'</span>':'');
   const adjusted=drawChance?.rollPercent??drawChance?.percent;
   const oddsValue=Number.isFinite(adjusted)?formatDrawOdds(adjusted):'';
   const baseValue=Number.isFinite(drawChance?.basePercent)?formatDrawOdds(drawChance.basePercent):'';

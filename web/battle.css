@@ -81,7 +81,6 @@ button.full-card:enabled:hover{border-color:white;box-shadow:0 0 0 1px #ffffff80
 .full-card.acting{outline:2px solid #85f1d8;outline-offset:2px}.full-card.targeted{outline:2px solid #ffb17a;outline-offset:2px}
 .versus{margin:9px 0 6px;min-height:19px}.versus span{font:700 12px/1.1 var(--game-font);text-transform:uppercase;letter-spacing:.09em;text-align:center;color:#e1d7e8}
 .cast-controls{display:flex;justify-content:space-between;align-items:center;min-height:110px;gap:10px}.cast-controls strong{font:800 28px var(--game-font);text-transform:uppercase}
-.pulse-orb{position:absolute;pointer-events:none;z-index:12;opacity:0;width:24px;height:24px;border:3px solid #fff;border-radius:50%;background:#d7a2ff;box-shadow:0 0 0 5px #9e61f4a0,0 0 25px 6px #b996ff}
 .damage-tag{position:absolute;pointer-events:none;z-index:12;top:36%;left:50%;font:800 clamp(19px,2.4vw,34px)/1 var(--game-font);color:#fff;background:#5c2430;border:1px solid #ffb69d;padding:2px 5px;white-space:nowrap;border-radius:4px;animation:bt-pop .65s ease both;font-style:normal}.damage-tag.repair{background:#134335;border-color:#9affce}.damage-tag.payout{top:57%;color:#fff2a9;background:#4c3c1e}
 .battle-navigation{
  display:grid;grid-template-columns:minmax(115px,1.24fr) minmax(0,5fr);

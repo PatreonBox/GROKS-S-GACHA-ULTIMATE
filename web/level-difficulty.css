@@ -23,20 +23,21 @@ body dialog.difficulty-game{
  padding:10px 13px 12px;position:relative;min-width:0;border-radius:10px;
  background:#122033;box-shadow:0 4px 0 #090f19;
 }
-.difficulty-tank::after{
- content:"";position:absolute;inset:0;pointer-events:none;border:11px solid transparent;
- border-image:url('/interface-art/frames/list-cabinet.webp') 44 38 42 / 12px 14px stretch;
-}
 .difficulty-field{
- position:relative;aspect-ratio:420 / 516;width:100%;touch-action:none;outline:none;overflow:hidden;
- background:#132743 url('/assets/ui/mine-grid.webp') center / cover no-repeat;
- background-blend-mode:multiply;
+ position:relative;aspect-ratio:530 / 586;width:100%;touch-action:none;outline:none;overflow:hidden;
+ background:linear-gradient(#0b1827,#122337 54%,#0c1726);
  isolation:isolate;
+}
+.difficulty-field::before{
+ content:"";position:absolute;inset:var(--cup-rim) var(--cup-edge) calc(100% - var(--cup-base));
+ border:3px solid #75a489;border-top:0;border-radius:0 0 7px 7px;
+ background:#18344a url('/assets/ui/mine-grid.webp') center / cover no-repeat;
+ background-blend-mode:multiply;box-shadow:0 8px 10px #040c17a0;
 }
 .difficulty-field:focus-visible{outline:2px solid #b4ffed;outline-offset:-2px}
 [data-playing] .difficulty-field{cursor:crosshair}
 .difficulty-danger{
- position:absolute;top:18.992%;height:2px;inset-inline:0;opacity:.78;z-index:1;pointer-events:none;
+ position:absolute;top:var(--cup-rim);height:2px;inset-inline:var(--cup-edge);opacity:.78;z-index:1;pointer-events:none;
  background:repeating-linear-gradient(90deg,#ffba5b 0 9px,transparent 9px 17px);
  filter:drop-shadow(0 1px 1px #351414);
 }
@@ -104,7 +105,6 @@ body dialog.difficulty-game{
  .difficulty-queue div{gap:3px}
  .difficulty-queue img{width:29px;height:29px}
  .difficulty-tank{grid-row:2;grid-column:1/-1;justify-self:center;width:min(100%,calc(max(230px,100dvh - 300px) * .814 + 18px));padding:7px 9px 9px}
- .difficulty-tank::after{border-image-width:9px 10px}
  .difficulty-controls,.difficulty-milestone,.difficulty-status,.difficulty-recovery,.difficulty-outcome{grid-column:1/-1}
  .difficulty-milestone,.difficulty-status,.difficulty-outcome p{font-size:.78rem}
  .difficulty-index{margin-top:8px}

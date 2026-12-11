@@ -2,10 +2,11 @@ import {arenaAttackScene} from './arena-move-catalog.js';
 import {arenaUltimateFor} from './arena-ultimates.js';
 import {bloopId} from './bloop-breach.js';
 import {rankedBasicArt} from './ranked-basic-art.js';
+import {isRatchetBreach} from './ratchet-breach.js';
 
 // Charge, lead-in, release, contact, accent, tail, and optional soundtrack excerpt.
 const scores=new Map([
- [149992717,['rewind','switchDry','phaseGlitch','hardStop','subDrop','coldMetal','stalemate']],
+ [149992717,['rewind','switchDry','phaseGlitch','hardStop','subDrop','coldMetal','grief']],
  [148598469,['coldMetal','chain','heavySwing','steelSnap','slam','gateSlide']],
  [127323087,['undertow','mechanism','gateSlide','hardStop','debris','chain']],
  [119544028,['subDrop','rewind','warmCharge','resonantHit','deepWater','undertow']],
@@ -105,7 +106,8 @@ const arts={
 export function arenaSoundFor(event){
  const {arenaScene:id,signature,kind,moveSlot}=event;
  const scene=arenaAttackScene(id,moveSlot),ultimate=arenaUltimateFor(event);
- if(id===bloopId){
+ if(isRatchetBreach(event))return {charge:'mechanism',build:'switchDry',release:'heavySwing',hit:'steelSnap',accent:'coldMetal'};
+ if(id===bloopId||event.sourceCard===bloopId){
   if(!signature)return {release:'bloopPing',hit:'waterSlap'};
   if(kind==='follow')return {hit:'waterSlap'};
   return {charge:'bloopCall',build:'bloopPing',release:'shoreRoll',hit:'bloopBite',accent:'bloopDepth',tail:'undertow'};

@@ -1,5 +1,5 @@
 import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion} from './saw-run-physics.js';
-import {moveSawOverTerrain,terrainSawRunVersion} from './saw-run-terrain.js';
+import {moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion} from './saw-run-terrain.js';
 
 export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
@@ -26,7 +26,7 @@ export function drillPace(kind,elapsed,version){
  const seconds=slowTime(elapsed),chase=kind==='saw'&&version>=4;
  const terrain=kind==='saw'&&version>=terrainSawRunVersion;
  return {
-  speed:chase?Math.min(1180,spawns.saw+elapsed*8.1)*(terrain?1.2:1):spawns[kind]+elapsed*4.3,
+  speed:chase?Math.min(1180,spawns.saw+elapsed*8.1)*(version>=segmentedSawRunVersion?1.30:terrain?1.2:1):spawns[kind]+elapsed*4.3,
   interval:chase?Math.max(.90,1.46-seconds*.0056):(kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068),
   opening:kind==='saw'?Math.max(sawMinHalfGap,126-elapsed*.68):kind==='spike'?.142-seconds*.00087:69-seconds*.24,
   strike:.55-seconds*.0024

@@ -18,7 +18,7 @@ import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {drillAccuracy,drillVersion} from './drill-physics.js';
 import {difficultyMergeVersion} from './level-difficulty-physics.js';
-import {difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,updateDifficultyRun,verifyDifficultyRun} from './level-difficulty-run.js';
+import {advanceDifficultyRun,difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,updateDifficultyRun,verifyDifficultyRun} from './level-difficulty-run.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
@@ -57,7 +57,7 @@ const gatedActions={
  'kingdom.tower.skip':'kingdom','kingdom.building.store':'kingdom','kingdom.building.place':'kingdom','kingdom.tree.clear':'kingdom',
  'trade.settings':'trading',
  'upgrade.buy':'upgrades','card.feed':'training','drill.begin':'training',
- 'difficulty.begin':'training','difficulty.drop':'training','difficulty.undo':'training','difficulty.finish':'training',
+ 'difficulty.begin':'training','difficulty.drop':'training','difficulty.sync':'training','difficulty.undo':'training','difficulty.finish':'training',
  'card.merge':'merge','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
 };
 const randomUnit = () => randomBelow(0x100000000)/0x100000000;
@@ -459,22 +459,25 @@ const rules={
   requireRule(version===difficultyMergeVersion,'Refresh the page to play Level Difficulty.');
   const saved=w.difficultyRun;
   if(saved&&(saved.seq>0||saved.cardId===id)){
-   updateDifficultyRun(saved,records.find(entry=>entry.id===saved.cardId&&entry.copies>0));
-   return difficultyRunView(saved,w);
+   updateDifficultyRun(saved,records.find(entry=>entry.id===saved.cardId&&entry.copies>0),now);
+   return advanceDifficultyRun(w,saved,now);
   }
   const card=records.find(entry=>entry.id===id&&entry.copies>0);
   requireRule(levelId(id)&&card,'Choose an owned training card.');
   requireRule((w.injuries?.[id]||0)<=now,'This card is recovering.');
   delete w.difficultyRun;
-  return difficultyRunView(openDifficultyRun(w,card),w);
+  return difficultyRunView(openDifficultyRun(w,card,now),w,now);
  }},
  'difficulty.drop':{run:({w,args:{token,seq,x},now})=>
   placeDifficultyFace(w,verifyDifficultyRun(w,token,seq),x,now,randomBelow)},
- 'difficulty.undo':{run:({w,args:{token,seq}})=>
-  undoDifficultyFaces(w,verifyDifficultyRun(w,token,seq))},
- 'difficulty.finish':{cards:true,run:({w,records,args:{token,seq}})=>{
+ 'difficulty.sync':{run:({w,args:{token,seq},now})=>
+  advanceDifficultyRun(w,verifyDifficultyRun(w,token,seq),now)},
+ 'difficulty.undo':{run:({w,args:{token,seq},now})=>
+  undoDifficultyFaces(w,verifyDifficultyRun(w,token,seq),now)},
+ 'difficulty.finish':{cards:true,run:({w,records,args:{token,seq},now})=>{
   const run=verifyDifficultyRun(w,token,seq);
-  requireRule(run.board.overflow,'Finish the board before banking this score.');
+  advanceDifficultyRun(w,run,now);
+  requireRule(run.board.overflow,'Play until a face falls out of the cup before banking.');
   const card=records.find(entry=>entry.id===run.cardId&&entry.copies>0);
   const result=grantDifficultyTraining(w,run,card);
   delete w.difficultyRun;

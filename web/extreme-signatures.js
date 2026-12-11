@@ -58,6 +58,9 @@ const reserves=[
 ];
 
 const authored=new Map([
+ [110534288,[
+  ['Ratchet Breach','gear','slam',1.47,[['strip','target',.72],['hit','target',.32,'shielded']],{visual:'ratchetBreach',school:'shatter',pierce:.24}],
+  ['Pinned Foundation','gear','fan',1.23,[['shield','sideAllies',.30],['weak','target',.27,'charging']],{school:'ward'}]]],
  [135661111,[
   ['Undertow Ambush','wave','stream',1.40,[['weak','target',.29],['hit','neighbors',.23,'shielded']],{visual:'waterfall',school:'vortex'}],
   ['Deepwater Ward','shield','pulse',1.22,[['shield','sideAllies',.30],['shield','self',.21]],{school:'ward'}]]],

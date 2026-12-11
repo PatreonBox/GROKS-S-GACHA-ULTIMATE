@@ -1,4 +1,5 @@
-import {difficultyAim,difficultyFaces,difficultyHeight,difficultyLine,difficultySpawn,difficultyWidth,extremeFace} from './level-difficulty-physics.js';
+import {difficultyAim,difficultyFaces,difficultyHeight,difficultyLine,difficultySceneWidth,difficultySideRoom,difficultySpawn,difficultySpillFloor,difficultyWidth,extremeFace} from './level-difficulty-physics.js';
+import {arenaParticleAtlas} from './arena-particles.js';
 
 const ratioLimit=1.65;
 const glows=['#a9defe','#81ddff','#9ef66d','#ffe78c','#ffb664','#e9b7ff','#f0acff','#fff281','#ffc973','#ff8ddb','#ffcb7b','#c6a6ff'];
@@ -19,17 +20,20 @@ function shadedToken(face){
  return token;
 }
 
-function drawBurst(ctx,event,elapsed){
- const {x,y,tier,points}=event,progress=elapsed/620,extreme=tier>=extremeFace,color=glows[tier];
+function drawBurst(ctx,event,elapsed,smoke){
+ const {x,y,tier,points}=event,progress=elapsed/780,extreme=tier>=extremeFace,color=glows[tier];
  if(progress<0||progress>1)return;
  const radius=difficultyFaces[tier].radius;
  ctx.save();
  ctx.translate(x,y);
- ctx.strokeStyle=color;ctx.globalAlpha=(1-progress)*.85;ctx.lineWidth=extreme?5:2;
- ctx.rotate(Math.PI/4);
- const size=(.72+progress*2.5)*radius;
- ctx.strokeRect(-size/2,-size/2,size,size);
- ctx.rotate(-Math.PI/4);
+ if(smoke.naturalWidth)for(let i=0;i<8;i++){
+  const time=Math.max(0,progress-i*.018),angle=i*2.399+event.id*.71;
+  const lift=radius*(.34+time*1.35),size=radius*(.54+time*1.24);
+  ctx.save();ctx.translate(Math.cos(angle)*lift,Math.sin(angle)*lift*.4-time*48);
+  ctx.rotate(angle+time*.68);ctx.globalAlpha=Math.sin(Math.PI*time)*.48*(1-time*.72);
+  ctx.drawImage(smoke,(i%2?4:3)*129,3*129,129,129,-size/2,-size/2,size,size);
+  ctx.restore();
+ }
  ctx.fillStyle=color;
  const count=extreme?26:9+tier;
  for(let i=0;i<count;i++){
@@ -50,6 +54,9 @@ export function createDifficultyArt(field){
  const canvas=field.querySelector('.difficulty-ink'),modelCanvas=field.querySelector('.difficulty-model');
  const ctx=canvas.getContext('2d'),sprites=difficultyFaces.map(shadedToken);
  let previous,world,closed=false;
+ const smoke=new Image();
+ smoke.src=arenaParticleAtlas;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const prints=difficultyFaces.map(face=>{
   const sprite=new Image();
   sprite.onload=()=>{if(previous)draw(previous);};
@@ -57,8 +64,8 @@ export function createDifficultyArt(field){
   return sprite;
  });
  function token(piece,opacity=1){
-  const {x,y,tier,angle}=piece,{radius}=difficultyFaces[tier],print=prints[tier];
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=opacity;
+  const {x,y,tier,angle,scale=1}=piece,{radius}=difficultyFaces[tier],print=prints[tier];
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.globalAlpha=opacity;
   ctx.drawImage(sprites[tier],-radius,-radius,radius*2,radius*2);
   if(print.naturalWidth){
    const w=radius*1.53,h=w*print.naturalHeight/print.naturalWidth;
@@ -73,14 +80,23 @@ export function createDifficultyArt(field){
   if(!w||!h)return;
   const density=Math.min(ratioLimit,devicePixelRatio||1),pw=Math.round(w*density),ph=Math.round(h*density);
   if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
-  ctx.setTransform(pw/difficultyWidth,0,0,ph/difficultyHeight,0,0);
-  ctx.clearRect(0,0,difficultyWidth,difficultyHeight);
+  ctx.setTransform(pw/difficultySceneWidth,0,0,ph/difficultySpillFloor,pw*difficultySideRoom/difficultySceneWidth,0);
+  ctx.clearRect(-difficultySideRoom,0,difficultySceneWidth,difficultySpillFloor);
+  const grow=new Map();
+  if(!reduced.matches)for(const {event,at} of state.bursts){
+   const q=(state.elapsed-at)/205;
+   if(q<0||q>=1)continue;
+   grow.set(event.id,q<.49?.57+1.12*q:.93+Math.sin((1-q)*Math.PI)*.18);
+   if(q<.4)for(const before of event.from)
+    token({...before,x:before.x+(event.x-before.x)*q*2.5,y:before.y+(event.y-before.y)*q*2.5,scale:1-q*1.5},.64*(1-q*2.5));
+  }
+  const pieces=grow.size?state.pieces.map(p=>grow.has(p.id)?{...p,scale:grow.get(p.id)}:p):state.pieces;
   let modeled=false;
   if(world){
-   try{modeled=world.draw(state.pieces,w,h);}catch{fallback();}
+   try{modeled=world.draw(pieces,w,h);}catch{fallback();}
   }
   field.toggleAttribute('data-modeled',modeled);
-  if(!modeled)state.pieces.forEach(piece=>token(piece));
+  if(!modeled)pieces.forEach(piece=>token(piece));
   if(state.aim!==null){
    const x=difficultyAim(state.aim,state.tier),y=difficultySpawn(state.tier);
    ctx.save();ctx.strokeStyle='#b3f5fda8';ctx.lineWidth=1.5;ctx.setLineDash([4,6]);ctx.beginPath();
@@ -88,9 +104,9 @@ export function createDifficultyArt(field){
    token({x,y,tier:state.tier,angle:0},.81);
   }
   if(state.danger){
-   ctx.fillStyle='#ff5d6c2e';ctx.fillRect(0,0,difficultyWidth,difficultyLine);
+   ctx.fillStyle='#ff5d6c20';ctx.fillRect(-difficultySideRoom,difficultyHeight,difficultySceneWidth,difficultySpillFloor-difficultyHeight);
   }
-  for(const burst of state.bursts)drawBurst(ctx,burst.event,state.elapsed-burst.at);
+  if(!reduced.matches)for(const burst of state.bursts)drawBurst(ctx,burst.event,state.elapsed-burst.at,smoke);
  }
  function fallback(){
   world?.destroy();world=null;

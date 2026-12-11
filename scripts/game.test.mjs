@@ -45,7 +45,8 @@ import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDr
 import {sawRunBarriers,sawRunCourse,sawRunRoad} from '../web/saw-run-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
-import {difficultyDropMs,difficultyHeight,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,extremeFace,highestDropFace,illFace,newDifficultyBoard,simulateDifficultyDrop} from '../web/level-difficulty-physics.js';
+import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,extremeFace,highestDropFace,illFace,newDifficultyBoard,simulateDifficultyDrop,stepDifficultyBoard} from '../web/level-difficulty-physics.js';
+import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
@@ -1634,7 +1635,7 @@ test('Extreme bands outrank the prior trained band and the highest pulls are rar
  }
 });
 
-test('house lots unlock after the 75K coin and 500 Mana one-minute tower upgrade',async t=>{
+test('house lots unlock after a finished Level 2 home and the 90K coin, 550 Mana tower upgrade',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
@@ -1668,25 +1669,27 @@ test('house lots unlock after the 75K coin and 500 Mana one-minute tower upgrade
  assert.deepEqual(full.discoveredVisitors,[]);
  const unfunded=await f.command(player,'kingdom.tower',{level:1});
  assert.equal(unfunded.status,400);
- assert.match((await unfunded.json()).error,/500 Mana/);
- f.store(player.id,w=>{w.kingdom.mana=521});
+ assert.match((await unfunded.json()).error,/Level 2 GD House/);
+ f.store(player.id,w=>{w.kingdom.houses[0].level=2});
+ assert.match((await (await f.command(player,'kingdom.tower',{level:1})).json()).error,/550 Mana/);
+ f.store(player.id,w=>{w.kingdom.mana=571});
  const upgradeRequest=crypto.randomUUID();
  const starts=await Promise.all([f.command(player,'kingdom.tower',{level:1},upgradeRequest),f.command(player,'kingdom.tower',{level:1},upgradeRequest)]);
  for(const response of starts){
   assert.equal(response.status,200);
   const {wallet,result}=await response.json();
-  assert.deepEqual(result.tower.construction,{level:2,startedAt:start,endsAt:start+60_000});
-  assert.equal(wallet.coins,30_000);
+  assert.deepEqual(result.tower.construction,{level:2,startedAt:start,endsAt:start+90_000,price:90_000});
+  assert.equal(wallet.coins,15_000);
   assert.equal(wallet.kingdom.mana,21);
   assert.equal(nonAchievementXp(wallet),playerXpAt(8)+110);
   assert.equal(kingdomStats(wallet).tower.limit,2);
  }
  const third={x:-8,z:-7,rotation:0,expectedPrice:30_000};
  assert.equal((await f.command(player,'kingdom.tower',{level:1})).status,400);
- t.mock.timers.setTime(start+59_999);
+ t.mock.timers.setTime(start+89_999);
  assert.equal((await f.command(player,'kingdom.tower.finish')).status,400);
  assert.equal((await f.command(player,'kingdom.house',third)).status,400);
- t.mock.timers.setTime(start+60_000);
+ t.mock.timers.setTime(start+90_000);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,3);
  const finishRequest=crypto.randomUUID();
  const completions=await Promise.all([f.command(player,'kingdom.tower.finish',{},finishRequest),f.command(player,'kingdom.tower.finish',{},finishRequest)]);
@@ -1697,9 +1700,11 @@ test('house lots unlock after the 75K coin and 500 Mana one-minute tower upgrade
   assert.equal(wallet.kingdom.towerLevel,2);
   assert.equal(wallet.kingdom.towerConstruction,undefined);
   assert.equal(nonAchievementXp(wallet),playerXpAt(8)+110+150);
-  assert.equal(wallet.coins,30_000);
-  assert.equal(kingdomStats(wallet).value,97_500);
+  assert.equal(wallet.coins,15_000);
+  assert.equal(kingdomStats(wallet).value,112_500);
  }
+ assert.equal((await f.command(player,'kingdom.house',third)).status,400);
+ f.store(player.id,w=>{w.coins+=15_000;});
  assert.equal((await f.command(player,'kingdom.house',third)).status,200);
 });
 
@@ -2373,7 +2378,11 @@ test('Level Difficulty saves exact faces and score, with one rewind of the last 
  t.mock.timers.setTime(start+difficultyDropMs);
  const placed=await send('drop',{...first,seq:1,score:1_000_000_000});
  assert.equal(placed.status,200);
- const {wallet,result:merged}=await placed.json();
+ const {result:falling}=await placed.json();
+ assert.equal(falling.board.score,0);
+ assert.equal(falling.board.pieces.length,2);
+ t.mock.timers.setTime(start+1750);
+ const {wallet,result:merged}=await (await send('sync',{token:fresh.token,seq:2})).json();
  assert.equal(merged.board.score,1);
  assert.deepEqual(merged.board.pieces.map(p=>p.tier),[1]);
  assert.equal(wallet.difficultyResume.score,1);
@@ -2400,9 +2409,11 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
  f.store(player.id,w=>{
   const run=w.difficultyRun;
   run.queue[0]=tier;
-  Object.assign(run.board,{serial:1,highest:tier,score:650,pieces:[{id:1,tier,x:210,y:difficultyHeight-difficultyFaces[tier].radius,angle:0}]});
+  run.board=copyDifficultyBoard({...run.board,serial:1,highest:tier,score:650,pieces:[{id:1,tier,x:210,y:difficultyHeight-difficultyFaces[tier].radius}]});
  });
- const {result:merged}=await (await send('drop',{token:fresh.token,seq:0,x:210})).json();
+ assert.equal((await send('drop',{token:fresh.token,seq:0,x:210})).status,200);
+ t.mock.timers.setTime(start+1750);
+ const {result:merged}=await (await send('sync',{token:fresh.token,seq:1})).json();
  assert.equal(merged.extreme,true);
  assert.equal(merged.board.overflow,false);
  assert.equal(merged.board.score,650+difficultyFaces[extremeFace].points);
@@ -2410,9 +2421,9 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
  const scoreBoard='/api/game?view=arcade-rankings&mode=training&course='+difficultyMergeCourse;
  const rankings=async()=>(await f.call(scoreBoard,player).then(res=>res.json()))['arcade-rankings'].rows;
  assert.deepEqual(await rankings(),[]);
- t.mock.timers.setTime(start+difficultyDropMs);
  assert.equal((await send('drop',{token:fresh.token,seq:1,x:20})).status,200);
- f.store(player.id,w=>{w.difficultyRun.board.overflow=true;});
+ f.store(player.id,w=>{Object.assign(w.difficultyRun.board.pieces.at(-1),{x:-18,y:difficultyHeight+40,vy:1});});
+ t.mock.timers.setTime(start+1800);
  const finish={token:fresh.token,seq:2,score:999_999};
  const request=crypto.randomUUID();
  for(const res of await Promise.all([send('finish',finish,request),send('finish',finish,request)])){
@@ -2429,8 +2440,9 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
  assert.deepEqual(legacyRanks['arcade-rankings'].rows,[]);
 });
 
-test('Level Difficulty migrates a saved drop queue and awards ILL only after two Extreme Demon faces merge',async()=>{
+test('Level Difficulty migrates a saved drop queue and awards ILL only after two Extreme Demon faces merge',async t=>{
  const f=fixture(),player=await f.open(),row=(await pool('Extreme Demon')).find(card=>card[10]===1);
+ const start=Date.now();t.mock.timers.enable({apis:['Date'],now:start});
  f.addCards(player.id,[row]);
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
  const send=(action,args)=>f.command(player,'difficulty.'+action,args);
@@ -2451,7 +2463,9 @@ test('Level Difficulty migrates a saved drop queue and awards ILL only after two
  assert.equal(resumed.tier,highestDropFace);
  assert.ok(resumed.next.every(tier=>tier<=highestDropFace));
  assert.equal(resumed.mastery,65);
- const {result:merged}=await (await send('drop',{token:fresh.token,seq:resumed.seq,x:64})).json();
+ assert.equal((await send('drop',{token:fresh.token,seq:resumed.seq,x:64})).status,200);
+ t.mock.timers.setTime(start+1400);
+ const {result:merged}=await (await send('sync',{token:fresh.token,seq:resumed.seq+1})).json();
  assert.equal(merged.ill,true);
  assert.equal(merged.mastery,100);
  assert.ok(merged.board.pieces.some(piece=>piece.tier===illFace));
@@ -2462,7 +2476,7 @@ test('Level Difficulty migrates a saved drop queue and awards ILL only after two
  assert.equal(result.growth.after,50);
 });
 
-test('Difficulty collisions agree with animated playback and keep ILL faces in the tank',()=>{
+test('Difficulty allows high stacks and only ends when a face falls away from the open cup',()=>{
  let board=newDifficultyBoard();
  for(let i=0;i<3;i++){
   const x=i===1?82:124;
@@ -2474,7 +2488,16 @@ test('Difficulty collisions agree with animated playback and keep ILL faces in t
   assert.deepEqual(local.frames.at(-1).pieces,server.board.pieces);
   board=server.board;
  }
- assert.equal(board.overflow,true);
+ assert.equal(board.overflow,false);
+ assert.ok(board.pieces.some(p=>p.y-difficultyFaces[p.tier].radius<difficultyLine));
+ const outside=copyDifficultyBoard({...newDifficultyBoard(),sleeping:false,pieces:[{id:1,tier:0,x:-27,y:20}]});
+ stepDifficultyBoard(outside,37);
+ assert.ok(outside.pieces[0].y>difficultyLine);
+ assert.equal(outside.pieces[0].angle,0);
+ assert.equal(outside.overflow,false);
+ stepDifficultyBoard(outside,190);
+ assert.equal(outside.overflow,true);
+ assert.ok(outside.pieces[0].y-difficultyFaces[0].radius>difficultyHeight);
 });
 
 test('Portal training keeps accelerating through gravity flips and banks legacy replays',async()=>{
@@ -3332,7 +3355,8 @@ test('the first ten ranked Arena cards use distinct sprite cinematics and contac
    if(typeof clip==='string')assert.ok(effects[clip],key+' '+clip);
   }
   for(const clip of Object.values(basic))if(clip)assert.ok(effects[clip],clip);
-  if(score.music)assert.ok(gdArenaStings[score.music]);
+  if(score.music==='grief')assert.equal(rareLevelTrack(id).src,griefRecording);
+  else if(score.music)assert.ok(gdArenaStings[score.music]);
   if(score.beats)assert.ok(effects[score.beats.name]);
   scores.add([score.charge,score.release,score.hit,score.accent].join('/'));
   const ultimate=arenaUltimates.get(id);
@@ -3361,13 +3385,27 @@ test('the first ten ranked Arena cards use distinct sprite cinematics and contac
  assert.ok(scores.size>=60);
 });
 
-test('Extreme Demons have fixed moves with universal Level 20 and 38 gates',async()=>{
+test('High demons have fixed moves and unlock Level 20 signatures and optional Level 38 Extreme ultimates',async()=>{
  const extremes=await pool('Extreme Demon'),rivals=(await pool('Easy')).slice(0,4);
+ const named=new Set();let without=0;
  for(const card of extremes){
+  const [strike,signature,ultimate]=arenaLoadout(card);
+  assert.deepEqual([strike.level,signature.level],[1,20]);
+  assert.ok(!signature.kit.detail.includes('undefined'),card[1]);
+  named.add(signature.kit.signatureName);
+  if(ultimate){
+   assert.deepEqual([ultimate.level,ultimate.kit.cost],[38,3]);
+   assert.notEqual(signature.kit.signatureName,ultimate.kit.signatureName,card[1]);
+  }else without++;
+ }
+ assert.ok(without>0&&named.size>=extremes.length*.96);
+ const insane=(await pool('Insane Demon')).map(arenaLoadout);
+ assert.ok(insane.some(moves=>moves[2]?.kit.cost===3));
+ assert.ok(insane.some(moves=>!moves[2]));
+ for(const difficulty of ['Easy Demon','Medium Demon','Hard Demon'])for(const card of await pool(difficulty)){
   const moves=arenaLoadout(card);
-  assert.deepEqual(moves.map(move=>move.level),[1,20,38]);
-  assert.notEqual(moves[1].kit.signatureName,moves[2].kit.signatureName,card[1]);
-  assert.ok(!moves[1].kit.detail.includes('undefined'),card[1]);
+  assert.equal(moves.length,2);
+  assert.ok(moves[1].kit.cost<=2);
  }
  assert.deepEqual(arenaLoadout(rivals[0]).map(move=>move.level),[1,1]);
 
@@ -3671,15 +3709,15 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  f.store(player.id,w=>{w.playerXp=playerXpAt(15);});
  assert.match((await (await command('tower',{level:2})).json()).error,/finished Computer/);
  f.store(player.id,w=>addTowerTwoBuildings(w.kingdom,start));
- assert.match((await (await command('tower',{level:2})).json()).error,/2\.5K Mana/);
- f.store(player.id,w=>{w.kingdom.mana=2600;});
+ assert.match((await (await command('tower',{level:2})).json()).error,/2\.9K Mana/);
+ f.store(player.id,w=>{w.kingdom.mana=3000;});
  assert.equal((await command('house',{x:8,z:-7,rotation:0,expectedPrice:60_000})).status,400);
  const upgrade=await command('tower',{level:2}).then(r=>r.json());
- assert.deepEqual(upgrade.result.tower.construction,{level:3,startedAt:start,endsAt:start+180_000});
- assert.equal(upgrade.wallet.coins,75_000);
+ assert.deepEqual(upgrade.result.tower.construction,{level:3,startedAt:start,endsAt:start+240_000,price:180_000});
+ assert.equal(upgrade.wallet.coins,45_000);
  assert.equal(upgrade.wallet.kingdom.mana,100);
  assert.equal((await command('tower.skip',{maxGems:11})).status,400);
- t.mock.timers.setTime(start+60_000);
+ t.mock.timers.setTime(start+120_000);
  const requestId=crypto.randomUUID();
  for(const result of await Promise.all([command('tower.skip',{maxGems:8},requestId),command('tower.skip',{maxGems:8},requestId)])){
   const {wallet,result:receipt}=await result.json();
@@ -3695,9 +3733,16 @@ test('Level 3 tower requires Level 15 and the new costs, requires every Tower 2 
  const fourth=await command('house',{x:8,z:-7,rotation:.5,expectedPrice:60_000});
  assert.equal(fourth.status,400);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,3);
- f.store(player.id,w=>{w.coins=2_000_000;w.kingdom.mana=5500;w.gems=25;});
- assert.equal((await command('tower',{level:3})).status,200);
- assert.equal((await command('tower.skip',{maxGems:20})).status,200);
+ f.store(player.id,w=>{w.coins=2_000_000;w.kingdom.mana=6000;w.gems=35;});
+ assert.match((await (await command('tower',{level:3})).json()).error,/Level 2 Mana Forge.*Level 2 Spike Shooter/);
+ f.store(player.id,w=>{
+  w.kingdom.houses[0].level=w.kingdom.houses[1].level=2;
+  w.kingdom.forges[0].level=w.kingdom.defences[0].level=2;
+ });
+ const last=await (await command('tower',{level:3})).json();
+ assert.equal(last.result.tower.construction.price,1_680_000);
+ assert.equal(last.result.tower.construction.endsAt,start+540_000);
+ assert.equal((await command('tower.skip',{maxGems:28})).status,200);
  assert.equal(kingdomStats(await f.wallet(player)).tower.limit,4);
  const newLot=await command('house',{x:8,z:-7,rotation:.5,expectedPrice:60_000});
  assert.equal(newLot.status,200);
@@ -3753,10 +3798,11 @@ test('suggested Kingdom upgrades follow current gates, costs and construction ti
  const locked=options(start,12_000,14).find(item=>item.id==='tower:3');
  assert.equal(locked.ready,false);
  assert.match(kingdomSuggestionStatus(locked,start),/14 \/ 15 player level/);
- assert.match(kingdomSuggestionStatus(locked,start),/12K \/ 150K coins/);
+ assert.match(kingdomSuggestionStatus(locked,start),/12K \/ 180K coins/);
  assert.match(kingdomSuggestionStatus(locked,start),/Campfire/);
  addTowerTwoBuildings(kingdom,start);
- assert.equal(recommendedKingdomUpgrade(options(start,150_000,15)).id,'tower:3');
+ kingdom.mana=2900;
+ assert.equal(recommendedKingdomUpgrade(options(start,180_000,15)).id,'tower:3');
  kingdom.towerConstruction={level:3,startedAt:start,endsAt:start+180_000};
  const tracked=recommendedKingdomUpgrade(options(start+90_000,100_000,15));
  assert.equal(tracked.progress,.5);
@@ -3997,8 +4043,8 @@ test('LIMBO verifies the mini-wave during the eight-key shuffle and pays the fir
  assert.ok(limboMiniAt<limboShuffleAt);
  assert.ok(Math.abs(course.end/course.speed-limboTrackSeconds)<STEP);
  assert.equal(limboShuffleAt,5.8);
- assert.equal(limboShuffleMs.reduce((sum,ms)=>sum+ms,0),8640);
- assert.ok(limboShuffleAt+8.64<limboTrackSeconds);
+ assert.ok(Math.abs(limboShuffleMs.reduce((sum,ms)=>sum+ms,0)*1.3-8640)<.0001);
+ assert.ok(limboShuffleAt+8.64/1.3<limboTrackSeconds);
  let ticks=0,outcome;
  do{
   const {top,bottom}=tunnelAt(course,runner.x+9);
@@ -4197,7 +4243,8 @@ test('Future Funk clears in Normal and Practice when all three pink orbs hit the
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
  const beats=c=>c.orbs.map(({x})=>Math.round((c.musicOffset+x/c.speed)*100));
- assert.deepEqual(beats(course),[2855,2905,2955]);
+ assert.deepEqual(beats(course),[3256,3306,3356]);
+ assert.deepEqual(beats(makeCourse(remix,{version:11})),[2855,2905,2955]);
  assert.deepEqual(beats(makeCourse(remix,{version:10})),[3255,3305,3355]);
  assert.equal(course.orbs.at(-1).x/course.end,.99);
  const prefix=course.gates.filter(g=>g.x<course.finale).map(g=>g.x-course.speed*.24);

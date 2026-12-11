@@ -1,4 +1,4 @@
-import {VIEW_HEIGHT as H,CEILING,FLOOR,tunnelAt,hazardsBetween} from './remix-physics.js';
+import {VIEW_HEIGHT as H,CEILING,FLOOR,beatPlatformY,tunnelAt,hazardsBetween} from './remix-physics.js';
 import {drillSprites} from './drill-sprites.js';
 import {arcadeCutout,arcadeSprites} from './arcade-sprites.js';
 import {starterCube} from './cube-catalog.js';
@@ -241,6 +241,21 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    }
   }
  }
+ function beatPlatforms(s){
+  for(const platform of course.beatPlatforms??[]){
+   const a=drawX(platform.left)+1,b=drawX(platform.right)-1,y=beatPlatformY(course,platform,s.x);
+   if(b<0||a>W)continue;
+   const bottom=y+22;
+   path(ctx,[[a,y],[b,y],[b-8,bottom],[a+8,bottom]],'#141723','#f3ecff',1.4);
+   for(let x=a+10,i=0;x<b-8;x+=23,i++){
+    path(ctx,[[x-4,bottom],[x+7,y],[x+16,bottom]],null,i%2?'#a9a1b5':'#6d6981',1.3);
+   }
+   for(const x of [a+13,b-13]){
+    path(ctx,[[x,-top-12],[x-5,y*.41],[x+4,y*.72],[x,y+7]],null,'#8b839a',2);
+    path(ctx,[[x-4,y+3],[x+4,y+3],[x+4,y+11],[x-4,y+11]],'#201d2d','#e2d9f7',1.2);
+   }
+  }
+ }
  function ledge(obstacle){
   const p=obstacle.points.map(([x,y])=>[drawX(x),y]);
   const bottom=obstacle.kind==='bank',rim=bottom?p.slice(0,2):p.slice(2);
@@ -256,6 +271,11 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  }
  function shard(obstacle){
   const p=obstacle.points.map(([x,y])=>[drawX(x),y]),[left,tip,right]=p;
+  if(obstacle.kind==='roofTooth'||obstacle.kind==='bankTooth'){
+   path(ctx,p,'#142a29',theme.light,1.1);
+   path(ctx,[[left[0]+3,left[1]],[tip[0],tip[1]],[right[0]-4,right[1]]],null,tint+'96',1.2);
+   return;
+  }
   if(spikeAtlas.naturalWidth){
    const width=right[0]-left[0],height=Math.abs(left[1]-tip[1]);
    ctx.save();
@@ -411,7 +431,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   tileShift=((s.x-player)%tileStep+tileStep)%tileStep;
   backdrop(s,reduced);
   ctx.save();ctx.translate(0,top);atmosphere(s,reduced);
-  if(course.mode==='cube')floor();else tunnelStart();
+  if(course.mode==='cube'){floor();beatPlatforms(s)}else tunnelStart();
   for(const obstacle of hazardsBetween(course,s.x-player-30,s.x-player+W+30)){
    if(obstacle.kind==='bank'||obstacle.kind==='roof')ledge(obstacle);
    else if(obstacle.kind==='bee')drawBee(obstacle);

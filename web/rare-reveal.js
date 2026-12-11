@@ -88,8 +88,9 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',m
   '<div class="rare-back gd-card-back">'+cardBackMark(print,rarity,{mystery})+'</div>'+
   '<div class="rare-front"'+(source?.classList.contains('chest-card')?' data-chest-layout':'')+'>'+cardHTML+'</div></div></div></div>'+
   '<p class="rare-live" role="status" aria-live="polite"></p><div class="rare-footer">'+
-  (track?'<div class="rare-track-credit"><a class="rare-track" target="_blank" rel="noopener noreferrer">'+
-   '<span></span>'+ico('external')+'</a><a class="rare-track-license" target="_blank" rel="noopener noreferrer">License</a></div>':'')+
+  (track?'<div class="rare-track-credit">'+(track.href?'<a class="rare-track" target="_blank" rel="noopener noreferrer">'+
+   '<span></span>'+ico('external')+'</a><a class="rare-track-license" target="_blank" rel="noopener noreferrer">License</a>':
+   '<span class="rare-track"><span></span></span>')+'</div>':'')+
   '<div class="rare-controls">'+
   (skipAll&&!protectedReveal?'<button type="button" class="outline" data-rare-all>Skip opening</button>':'')+
   '<button type="button" class="outline" data-rare-mute></button>'+
@@ -97,11 +98,13 @@ export function playRareReveal({tier,levelId,difficulty,rank,finish='standard',m
  const deck=dialog.querySelector('.rare-deck'),button=dialog.querySelector('[data-rare-close]'),announce=dialog.querySelector('.rare-live');
  const mute=dialog.querySelector('[data-rare-mute]'),credit=dialog.querySelector('.rare-track'),canvas=dialog.querySelector('canvas');
  if(credit){
-  credit.href=track.href;
   credit.querySelector('span').textContent=track.title;
-  const license=dialog.querySelector('.rare-track-license');
-  license.href=track.license||track.href;
-  license.title='Excerpt of '+track.title;
+  if(track.href){
+   credit.href=track.href;
+   const license=dialog.querySelector('.rare-track-license');
+   license.href=track.license||track.href;
+   license.title='Excerpt of '+track.title;
+  }
  }
  const art=deck.querySelector('.scene-shot'),hero=dialog.querySelector('.rare-hero');
  function setBackdrop(){hero.src=art.currentSrc||art.src}

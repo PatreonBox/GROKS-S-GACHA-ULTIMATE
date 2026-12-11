@@ -4,7 +4,7 @@ import {ico} from './icons.js';
 import {helpButton,installMinigameGuide,drillGuide} from './minigame-guide.js';
 import {drillTypes} from './card-skills.js';
 import {createDifficultyArt} from './level-difficulty-art.js';
-import {difficultyFaces,difficultyMergeVersion,difficultyWidth,extremeFace,illFace,simulateDifficultyDrop} from './level-difficulty-physics.js';
+import {copyDifficultyBoard,difficultyFaces,difficultyHeight,difficultyLine,difficultyMergeVersion,difficultySceneWidth,difficultySideRoom,difficultySpillFloor,difficultyTickMs,difficultyWidth,extremeFace,illFace,stepDifficultyBoard} from './level-difficulty-physics.js';
 
 const center=difficultyWidth/2;
 const format=value=>exactAmount(value||0);
@@ -47,12 +47,15 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  const milestone=get('[data-difficulty-milestone]'),index=get('[data-difficulty-index]'),notice=get('[data-difficulty-status]');
  const recovery=get('[data-difficulty-recovery]'),retry=get('[data-difficulty-retry]'),reload=get('[data-difficulty-reload]');
  const guide=installMinigameGuide(dialog,drillGuide('spike',drillTypes.spike),()=>{});
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let run,receipt,wallet,pending,failed,closing=false,aim=center,pointer=null,frame=0,animation,shown,busy=false,bursts=[];
- let seen=-1,queued='',status='',milestonePlayed=0;
+ field.style.setProperty('--cup-edge',difficultySideRoom/difficultySceneWidth*100+'%');
+ field.style.setProperty('--cup-rim',difficultyLine/difficultySpillFloor*100+'%');
+ field.style.setProperty('--cup-base',difficultyHeight/difficultySpillFloor*100+'%');
+ let run,receipt,wallet,pending,failed,closing=false,aim=center,pointer=null,frame=0,live=null,busy=false,bursts=[];
+ let simAt=0,nextDrop=0,nextSync=0;
+ let seen=-1,queued='',status='',milestonePlayed=0,lastMergeId=0;
 
  function redraw(now=performance.now()){
-  art.draw({pieces:shown??run?.board.pieces??[],aim:run&&!busy&&!run.board.overflow&&!receipt?aim:null,
+  art.draw({pieces:live?.pieces??[],aim:run&&!busy&&!live?.overflow&&!receipt?aim:null,
    tier:run?.tier??0,danger:!receipt&&run?.board.overflow,bursts,elapsed:now});
  }
  function indexFor(mask){
@@ -82,13 +85,13 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   const full=run?.board.overflow;
   dialog.toggleAttribute('data-playing',Boolean(run&&!full&&!receipt));
   field.toggleAttribute('data-full',Boolean(full&&!receipt));
-  setGdText(score,format(receipt?.score??run?.board.score));
-  setGdText(best,format(Math.max(run?.best??0,receipt?.score??0,run?.board.score??0)));
+  setGdText(score,format(receipt?.score??live?.score));
+  setGdText(best,format(Math.max(run?.best??0,receipt?.score??0,live?.score??0)));
   card.textContent=run?.name??'';
   const order=run&&!receipt?run.next.join('/'):'';
   if(queued!==order){queued=order;next.innerHTML=order?run.next.map(portrait).join(''):'';}
-  indexFor(run?.seen??1);
-  drop.disabled=!run||busy||Boolean(full||receipt||failed);
+  indexFor((run?.seen??1)|(live?.seen??0));
+  drop.disabled=!run||busy||performance.now()<nextDrop||Boolean(live?.overflow||full||receipt||failed);
   undo.disabled=!run?.canUndo||busy||Boolean(receipt||failed);
   get('[data-undo-left]').textContent=run?.undone?'0':'1';
   setGdText(drop,'Drop'+(run&&!receipt?' '+difficultyFaces[run.tier].name:''));
@@ -102,7 +105,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   outcome.hidden=!full&&!receipt;
   if(receipt)outcome.innerHTML=finishMarkup(receipt);
   else if(full){
-   outcome.innerHTML='<h3>'+gdText('Stack Full','gold')+'</h3><p>'+
+   outcome.innerHTML='<h3>'+gdText('Spilled','gold')+'</h3><p>'+
     (run.canUndo?'Undo the last two drops or end the run.':'Bank your score and the card’s training rewards.')+
     '</p><button class="bt-primary" type="button" data-difficulty-finish '+(busy||failed?'disabled':'')+'>'+
     gdText('Bank Score')+'</button>';
@@ -112,54 +115,37 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  function playCue(name,options){
   sound.playGameReady(name,options,()=>dialog.open&&!document.hidden);
  }
- function animate(simulation){
-  if(reduced.matches)return Promise.resolve();
-  const {frames,merges}=simulation,start=performance.now(),last=frames.at(-1).tick;
-  let sample=0,nextMerge=0;
-  const rate=Math.max(.087,last/1450);
-  return new Promise(resolve=>{
-   animation=resolve;
-   function step(now){
-    const tick=Math.min(last,(now-start)*rate);
-    while(sample+1<frames.length&&frames[sample+1].tick<=tick)sample++;
-    const base=frames[sample],target=frames[sample+1];
-    if(target){
-     const ratio=(tick-base.tick)/(target.tick-base.tick),positions=new Map(target.pieces.map(p=>[p.id,p]));
-     shown=base.pieces.map(p=>{
-      const to=positions.get(p.id);
-      return to?{...p,x:p.x+(to.x-p.x)*ratio,y:p.y+(to.y-p.y)*ratio,angle:p.angle+(to.angle-p.angle)*ratio}:p;
-     });
-    }else shown=base.pieces;
-    while(nextMerge<merges.length&&merges[nextMerge].tick<=tick){
-     const event=merges[nextMerge++];
-     bursts.push({event,at:now});
-     if(event.tier>=extremeFace&&event.tier>milestonePlayed){
-      milestonePlayed=event.tier;playCue(event.tier===illFace?'combatVictory':'gdUnlocked',{level:.58});
-     }else playCue(event.tier>=7?'drillPerfect':'drillClear',{level:.38,rate:.91+event.tier*.052});
-    }
-    bursts=bursts.filter(effect=>now-effect.at<620);
-    redraw(now);
-    if(tick<last)frame=requestAnimationFrame(step);
-    else{animation=null;resolve();fadeBursts();}
-   }
-   frame=requestAnimationFrame(step);
-  });
+ function merge(event,now){
+  if(event.id<=lastMergeId)return;
+  lastMergeId=event.id;
+  bursts.push({event,at:now});
+  if(event.tier>=extremeFace&&event.tier>milestonePlayed){
+   milestonePlayed=event.tier;playCue(event.tier===illFace?'combatVictory':'gdUnlocked',{level:.58});
+  }else playCue(event.tier>=7?'drillPerfect':'drillClear',{level:.38,rate:.91+event.tier*.052});
  }
- function fadeBursts(){
-  if(!bursts.length)return;
-  frame=requestAnimationFrame(now=>{
-   bursts=bursts.filter(effect=>now-effect.at<620);
-   redraw(now);fadeBursts();
-  });
+ function loop(now){
+  const count=Math.min(25,Math.floor((now-simAt)/difficultyTickMs));
+  const moving=live&&!receipt&&!live.sleeping&&!live.overflow&&count>0;
+  if(count>0)simAt=count===25?now:simAt+count*difficultyTickMs;
+  const merges=live?.serial;
+  if(moving)stepDifficultyBoard(live,count,event=>merge(event,now));
+  if(live?.overflow&&run&&!run.board.overflow&&!busy&&!failed&&now>=nextSync){
+   nextSync=now+320;void send('sync',{token:run.token,seq:run.seq});
+  }
+  const animating=bursts.length>0;
+  if(animating)bursts=bursts.filter(effect=>now-effect.at<780);
+  if(merges!==live?.serial||drop.disabled&&run&&!busy&&!receipt&&!failed&&!live?.overflow&&now>=nextDrop)render();
+  else if(moving||animating)redraw(now);
+  frame=requestAnimationFrame(loop);
  }
- async function send(action,args,simulate=()=>Promise.resolve(),requestId=crypto.randomUUID()){
+ async function send(action,args,requestId=crypto.randomUUID()){
   if(pending)return;
   pending={action,args,requestId};failed=null;busy=true;
-  status=action==='begin'?'Loading saved board…':action==='finish'?'Banking score…':'';
+  status=action==='begin'?'Loading saved board…':action==='finish'?'Banking score…':closing?'Saving this board…':'';
   render();
-  const [remote]=await Promise.allSettled([command(action,args,requestId),simulate()]);
+  const [remote]=await Promise.allSettled([command(action,args,requestId)]);
   if(!dialog.open)return;
-  pending=null;busy=false;shown=null;status='';
+  pending=null;busy=false;status='';
   if(remote.status==='rejected'){
    failed={action,args,requestId,error:remote.reason.message};
    bursts=[];
@@ -170,38 +156,50 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    const firstOverflow=!run?.board.overflow&&data.result.board?.overflow;
    if(action==='finish'){receipt=data.result;playCue('gdComplete',{level:.49});}
    else{
-    run=data.result;receipt=null;
+    const now=performance.now(),board=data.result.board;
+    if(action==='begin'||action==='undo'){
+     bursts=[];lastMergeId=board.serial;
+    }else if(live&&board.tick>live.tick){
+     stepDifficultyBoard(live,Math.min(180,board.tick-live.tick),event=>merge(event,now));
+    }
+    run=data.result;receipt=null;live=copyDifficultyBoard(run.board);
+    simAt=now;nextDrop=simAt+(run.waitMs||0);
     if(action==='begin')milestonePlayed=milestoneFace;
     if(milestoneFace>milestonePlayed){
      milestonePlayed=milestoneFace;playCue(milestoneFace===illFace?'combatVictory':'gdUnlocked',{level:.56});
     }
-    if(firstOverflow&&action==='drop')playCue('gdDeath',{level:.32});
+    if(firstOverflow)playCue('gdDeath',{level:.32});
     if(action==='undo')playCue('portal',{level:.46,rate:.88});
    }
   }
   render();
-  if(closing){dialog.close();return;}
+  if(closing){
+   if(failed)closing=false;
+   else if(action==='sync'||receipt)dialog.close();
+   else void send('sync',{token:run.token,seq:run.seq});
+   return;
+  }
   if(!failed&&action==='begin'){field.focus({preventScroll:true});guide.welcome();}
  }
  function begin(id=run?.cardId??cardId){
-  aim=center;shown=null;bursts=[];
+  aim=center;bursts=[];
   void send('begin',{id,version:difficultyMergeVersion});
  }
  function dropFace(){
   if(drop.disabled)return;
-  cancelAnimationFrame(frame);
   const x=Math.round(aim);
   playCue('gdPlay',{level:.27,rate:1.27});
-  void send('drop',{token:run.token,seq:run.seq,x},()=>animate(simulateDifficultyDrop(run.board,run.tier,x,true)));
+  void send('drop',{token:run.token,seq:run.seq,x});
  }
  function moveAim(event){
   const box=field.getBoundingClientRect();
-  aim=Math.max(0,Math.min(difficultyWidth,(event.clientX-box.left)*difficultyWidth/box.width));
+  aim=Math.max(0,Math.min(difficultyWidth,(event.clientX-box.left)*difficultySceneWidth/box.width-difficultySideRoom));
   redraw();
  }
  function exit(){
-  if(pending){closing=true;status='Saving this move…';notice.textContent=status;return;}
-  dialog.close();
+  if(!run||receipt||failed){dialog.close();return;}
+  closing=true;status='Saving this board…';notice.textContent=status;
+  if(!pending)void send('sync',{token:run.token,seq:run.seq});
  }
  field.addEventListener('pointermove',event=>{
   if(!drop.disabled&&!guide.open&&(event.pointerType==='mouse'||event.pointerId===pointer))moveAim(event);
@@ -228,7 +226,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  drop.onclick=dropFace;
  undo.onclick=()=>{void send('undo',{token:run.token,seq:run.seq});};
  get('[data-difficulty-close]').onclick=exit;
- retry.onclick=()=>{if(failed)void send(failed.action,failed.args,undefined,failed.requestId);};
+ retry.onclick=()=>{if(failed)void send(failed.action,failed.args,failed.requestId);};
  reload.onclick=()=>begin();
  outcome.onclick=event=>{
   const button=event.target.closest('button');
@@ -237,9 +235,10 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  };
  dialog.addEventListener('cancel',event=>{event.preventDefault();exit();});
  dialog.addEventListener('close',()=>{
-  cancelAnimationFrame(frame);animation?.();art.destroy();dialog.remove();onClose(wallet);
+  cancelAnimationFrame(frame);art.destroy();dialog.remove();onClose(wallet);
  },{once:true});
  dialog.showModal();
+ simAt=performance.now();frame=requestAnimationFrame(loop);
  begin(cardId);
  return {get open(){return dialog.open;},close:exit};
 }

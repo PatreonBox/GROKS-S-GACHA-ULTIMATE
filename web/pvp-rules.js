@@ -54,7 +54,7 @@ export function duelMoves(actor,version){
  return arenaLoadout(actor).map(({id,key,label,level,kit})=>{
   const basic=id==='strike',kind=basic?'basic':'signature';
   const profile=kit.native;
-  const native=!basic&&authoredArenaSignatures.has(kit.card)&&profile&&!profile.legacy?profile:null;
+  const native=!basic&&(authoredArenaSignatures.has(kit.card)||profile?.levelTechnique)&&profile&&!profile.legacy?profile:null;
   const rule=native&&signatureProfile([native.rank,kit.card,native.name,native.art,native.pose,kit.power,
    native.effects.filter(([type])=>duelEffects.has(type)),{pierce:native.pierce}]);
   return {id:id==='pulse'?'signature':id,key,label,level,kind,kit,
@@ -160,7 +160,7 @@ export function applyMove(state,move,record=true){
  const special=!!skill?.cost,ultimate=move.kind==='ultimate';
  const before=record?cardStates(state):null;
  const name=guard?'Guard':skill.name;
- const event={side:i,from:side.cursor,to:guard?side.cursor:move.target,guard,signature:special,ultimate,
+ const event={side:i,from:side.cursor,to:guard?side.cursor:move.target,guard,signature:special,ultimate,sourceCard:actor.id,
   school:guard?'ward':skill.school,art:guard?'shield':skill.art,amount:0,name,
   ...(skill?.arenaScene?{arenaScene:skill.arenaScene}:{}),
   ...(skill?.kit?.arenaSlot?{moveSlot:skill.kit.arenaSlot}:{}),
