@@ -11,8 +11,9 @@ import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
 import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,STEP} from '../web/remix-physics.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
-import {followSaw} from '../web/saw-run-view.js';
-import {drillPace,makeDrill} from '../web/drill-physics.js';
+import {sawRoadPoint,sawRunCamera} from '../web/saw-run-camera.js';
+import {paintSawRun} from '../web/saw-run-view.js';
+import {drillPace,makeDrill,sawRadius} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunRoad,sawRunVersion} from '../web/saw-run-physics.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
 import {assignHouseResident} from '../web/kingdom-computer.js';
@@ -97,18 +98,67 @@ test('iSpy ball can land, roll off either face, and still crash into the side',(
  assert.equal(status,'crash');
 });
 
-test('Saw Run follows steering and bends, speeds up, and narrows its switchbacks',()=>{
- const run=makeDrill('saw',()=>.32,sawRunVersion),pace=drillPace('saw',0,run.version);
- const before=followSaw(run,pace);Object.assign(run,{x:98,dist:450,time:.2,v:115});
- const after=followSaw(run,pace,before);
- assert.ok(after.x>0&&after.x<run.x);assert.notEqual(before.angle,after.angle);
- const fast=drillPace('saw',90,run.version);assert.ok(fast.speed>pace.speed&&fast.interval<pace.interval);
- for(let dist=0;dist<4200;dist+=48){
-  const corner={...run,dist};
-  const view=followSaw(corner,fast);
-  assert.ok(Math.abs(view.angle)<.24,'Camera keeps the horizon steady on fast turns');
-  assert.equal(followSaw({...corner,v:-630},fast).angle,view.angle,'Steering changes position without whipping the camera');
+function projectSawPoint(matrix,point){
+ const [x,y,z]=point;
+ const at=i=>x*matrix[i]+y*matrix[i+4]+z*matrix[i+8]+matrix[i+12];
+ return [at(0)/at(3),at(1)/at(3),at(3)];
+}
+
+test('Saw Run camera moves behind the player and frames them on turns at each aspect ratio',()=>{
+ for(const [width,height] of [[1180,600],[390,700],[1280,210]]){
+  const run=makeDrill('saw',()=>.32,sawRunVersion);
+  let prior,lastEye;
+  const turns=[];
+  for(let i=0;i<540;i++){
+   Object.assign(run,{x:168*Math.sin(i/19),dist:i*13,time:i/60,v:530*Math.cos(i/19)});
+   const camera=sawRunCamera(run,width,height,prior);
+   const wheel=sawRoadPoint(camera.player,run.x,0,sawRadius);
+   const [x,y,depth]=projectSawPoint(camera.matrix,wheel);
+   assert.ok(Math.abs(x)<.28&&y>-.55&&y<-.26&&depth>200);
+   const behind=(camera.eye[0]-wheel[0])*-camera.player.sin+(camera.eye[1]-wheel[1])*camera.player.cos;
+   assert.ok(behind>260,'camera trails the blade through each bend');
+   const worldEye=[camera.eye[0]+sawRunRoad(run.dist,run.trackSeed,run.version).x,camera.eye[1]-run.dist];
+   if(lastEye)assert.ok(worldEye[1]<lastEye[1]+4,'camera travels down the course with the wheel');
+   if(i%60===0)turns.push(camera.follow.angle);
+   lastEye=worldEye;prior=camera.follow;
+  }
+  assert.ok(Math.max(...turns)-Math.min(...turns)>.8,'camera rotates with the actual course');
  }
+});
+
+test('Saw Run has perpendicular track rails and a rigid blade on fast curves',()=>{
+ const run=makeDrill('saw',()=>.41,sawRunVersion);
+ Object.assign(run,{dist:5840,x:120,time:90,v:180});
+ const camera=sawRunCamera(run,1000,550),frame=camera.road(run.dist+230);
+ const left=sawRoadPoint(frame,-frame.edge,0,0),right=sawRoadPoint(frame,frame.edge,0,0);
+ const back=sawRoadPoint(frame,0,30,0),front=sawRoadPoint(frame,0,-30,0);
+ const span=right.map((n,i)=>n-left[i]),direction=front.map((n,i)=>n-back[i]);
+ assert.ok(Math.abs(Math.hypot(...span)-2*frame.edge)<1e-9);
+ assert.ok(Math.abs(span.reduce((n,value,i)=>n+value*direction[i],0))<1e-8);
+ const portrait=Symbol(),hub=sawRoadPoint(camera.player,run.x,0,sawRadius);
+ let bladeFaces=0,portraits=0;
+ const mesh={surface(points,color){
+  assert.ok(points.flat().every(Number.isFinite));
+  if(color==='#728795'){
+   bladeFaces++;
+   assert.ok(points.every(p=>Math.hypot(...p.map((n,i)=>n-hub[i]))<=sawRadius+.001));
+  }
+ },beam(){},picture(texture,points){
+  if(texture!==portrait)return;
+  portraits++;
+  assert.ok(points.every(p=>Math.hypot(...p.map((n,i)=>n-hub[i]))<15));
+  const width=Math.hypot(...points[1].map((n,i)=>n-points[0][i]));
+  const height=Math.hypot(...points[3].map((n,i)=>n-points[0][i]));
+  assert.ok(Math.abs(width-17)<1e-9&&Math.abs(height-17)<1e-9);
+ }};
+ paintSawRun(mesh,run,run,drillPace('saw',run.time,run.version),camera,{portrait},{reduced:false});
+ assert.ok(bladeFaces>50);
+ assert.equal(portraits,2);
+});
+
+test('Saw Run speeds up and narrows its switchbacks',()=>{
+ const run=makeDrill('saw',()=>.32,sawRunVersion),pace=drillPace('saw',0,run.version);
+ const fast=drillPace('saw',90,run.version);assert.ok(fast.speed>pace.speed&&fast.interval<pace.interval);
  const gate=sawRunGate({...run,serial:6},300,pace.speed);
  assert.deepEqual(gate.rows.map(r=>r.type),['switchback','switchback']);
  const gap=distance=>{const [l,r]=sawRunBarriers(run,{...gate.rows[0],distance},0);return r.left-l.right;};

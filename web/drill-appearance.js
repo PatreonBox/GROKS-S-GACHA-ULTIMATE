@@ -18,22 +18,22 @@ const shards=Array.from({length:22},(_,i)=>{
  return {dx:Math.cos(angle)*force,dy:Math.sin(angle)*force*.77,dz:62+i%6*24,size:2+i%4};
 });
 
-export function paintDrillDeath(g,x,z,age,color,reduced){
+export function paintDrillDeath(g,x,z,age,color,reduced,y=0){
  if(age>.68||reduced&&age>.18)return;
  const elapsed=reduced?.095:age;
  const fade=Math.max(0,1-elapsed/.68),r=12+elapsed*144;
- g.ring(x,12,z,r,Math.max(3,r-3.6),2,'#f9ffff',{pitch:Math.PI/2,segments:24,light:1,alpha:fade*.88});
+ g.ring(x,y+12,z,r,Math.max(3,r-3.6),2,'#f9ffff',{pitch:Math.PI/2,segments:24,light:1,alpha:fade*.88});
  if(reduced)return;
  const echo=6+elapsed*116;
- g.ring(x,15,z,echo,Math.max(2,echo-2.3),1.5,color,{pitch:Math.PI/2,segments:20,light:1,alpha:fade*.8});
+ g.ring(x,y+15,z,echo,Math.max(2,echo-2.3),1.5,color,{pitch:Math.PI/2,segments:20,light:1,alpha:fade*.8});
  if(elapsed<.14){
   const flash=13+elapsed*56;
-  g.box(x,16,z,flash,flash*.24,flash,'#fff5d5',{yaw:elapsed*10,roll:.77,light:1,alpha:(1-elapsed/.14)*.8});
+  g.box(x,y+16,z,flash,flash*.24,flash,'#fff5d5',{yaw:elapsed*10,roll:.77,light:1,alpha:(1-elapsed/.14)*.8});
  }
  for(const [i,{dx,dy,dz,size}] of shards.entries()){
   const height=Math.max(3,z+dz*elapsed-225*elapsed**2);
   const spin=(i%2?1:-1)*elapsed*8.3;
-  g.box(x+dx*elapsed,13+dy*elapsed,height,size,size,size,i%3===0?'#fff2ce':i%3===1?color:'#d7faff',
+  g.box(x+dx*elapsed,y+13+dy*elapsed,height,size,size,size,i%3===0?'#fff2ce':i%3===1?color:'#d7faff',
    {roll:spin,pitch:spin*.63,yaw:spin*.44,light:1,alpha:fade});
  }
 }

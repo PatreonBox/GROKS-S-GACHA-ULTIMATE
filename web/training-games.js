@@ -52,7 +52,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const gamePause=mountArcadePause(dialog,{pause,resume:play,retry:()=>bank('restart'),
   leave:exit,exit,pauseRetry:resultPanel.pauseRetry,leaveLabel:'Bank and exit'});
  function render(force=false){
-  view?.draw(run,force);
+  view?.draw(run,force,saw&&phase==='running'?carry:0);
   const pace=activeDrillPace(run),gate=activeDrillGate(run);
   setGdText(score,compact(run.score)+' cleared');
   setGdText(speed,Math.round(pace.speed/drillPace(kind,0).speed*100)+'% speed');

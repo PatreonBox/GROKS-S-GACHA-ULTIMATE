@@ -1,153 +1,168 @@
 import {drawDrillBlock} from './drill-block.js';
 import {paintDrillDeath} from './drill-appearance.js';
-import {drillDepth,drillViewScale,sawRadius,sawWheelDepth} from './drill-physics.js';
-import {sawRunBarriers,sawRunRoad,sawRunVersion} from './saw-run-physics.js';
+import {drillDepth,sawRadius} from './drill-physics.js';
+import {sawRoadPoint} from './saw-run-camera.js';
+import {sawRunBarriers} from './saw-run-physics.js';
 
-const ledge='#123d5c',rail='#6df4f1';
-const barrierColors=['#a9d9f4','#2a526d','#112537'];
-const tunnelColors=['#9ff8ed','#287688','#112c44'];
-const laserColors=['#ff777b','#9a1935','#401226'];
+const deck='#375670',panel='#223b54',ledge='#13354d',rail='#71dcdd';
+const barriers=['#a9d9f4','#2a526d','#112537'];
+const tunnel=['#9ff8ed','#287688','#112c44'];
+const laser=['#ff777b','#9a1935','#401226'];
+const lit={light:1};
+const rowStep=78;
+const lerpPoint=(a,b,t)=>a.map((value,i)=>value+(b[i]-value)*t);
 
-export function followSaw(run,pace,previous){
- const lead=Math.max(180,Math.min(270,pace.speed*.48)),scale=drillViewScale(pace.speed);
- const here=sawRunRoad(run.dist,run.trackSeed,run.version),ahead=sawRunRoad(run.dist+lead,run.trackSeed,run.version);
- const target=.30*Math.atan2(ahead.x-here.x,lead*scale);
- if(!previous)return {x:run.x,angle:target,time:run.time};
- const dt=Math.max(0,run.time-previous.time);
- return {x:previous.x+(run.x-previous.x)*(1-Math.exp(-12*dt)),
-  angle:previous.angle+(target-previous.angle)*(1-Math.exp(-5*dt)),time:run.time};
-}
-
-function paintRoad(g,course,texture,floor){
- const {start,step,view,rear}=course,first=Math.floor((start-rear)/step);
- const side=(p,sign,z=0)=>[p.x+sign*p.edge,p.y,p.z+z];
- let previous=view(first*step);
- for(let n=first+1;;n++){
-  const next=view(n*step);
-  const top=[side(previous,-1),side(previous,1),side(next,1),side(next,-1)];
-  if(texture&&!course.tiled){
-   const near=(n-1)/2,far=n/2;
-   g.picture(texture,top,floor,[[0,near],[2,near],[2,far],[0,far]]);
-  }else g.surface(top,floor,{light:1});
-  if(course.tiled){
-   const columns=5,corner=(p,t)=>[p.x+p.edge*t,p.y,p.z+.9];
-   const inset=(p,q)=>p.map((v,j)=>v+(q[j]-v)*.043);
-   for(let i=0;i<columns;i++){
-    const l=-1+2*i/columns,r=l+2/columns;
-    const a=corner(previous,l),b=corner(previous,r),c=corner(next,r),d=corner(next,l);
-    const inner=[inset(a,c),inset(b,d),inset(c,a),inset(d,b)];
-    for(const point of inner)point[2]+=.18;
-    g.surface([a,b,c,d],n%6===0?'#588a9d':'#456679');
-    if(texture&&next.y>-890)g.picture(texture,inner,n%6===0?'#b6dada':'#93b9c9');
-    else g.surface(inner,(n+i)%2?'#203b51':'#1e384e');
+function paintRoad(g,road,start,rear,far){
+ let at=Math.floor((start-rear)/rowStep)*rowStep;
+ let near=road(at);
+ while(at<start+far){
+  at+=rowStep;
+  const next=road(at);
+  const edge=(frame,side,height)=>sawRoadPoint(frame,side*frame.edge,0,height);
+  const top=[edge(near,-1,0),edge(near,1,0),edge(next,1,0),edge(next,-1,0)];
+  g.surface(top,deck,lit);
+  if(at<start+1450){
+   for(let col=0;col<5;col++){
+    const left=col*2/5-1,right=left+2/5;
+    const panelEdge=(frame,offset,inset)=>sawRoadPoint(frame,frame.edge*offset+inset,0,1.4);
+    const startInset=col===0?7:2,endInset=col===4?-7:-2;
+    const a=panelEdge(near,left,startInset),b=panelEdge(near,right,endInset);
+    const c=panelEdge(next,right,endInset),d=panelEdge(next,left,startInset);
+    g.surface([lerpPoint(a,d,.024),lerpPoint(b,c,.024),lerpPoint(c,b,.024),lerpPoint(d,a,.024)],panel,lit);
    }
   }
-  for(const dir of [-1,1]){
-   g.surface([side(previous,dir),side(next,dir),side(next,dir,-37),side(previous,dir,-37)],ledge);
-   const inset=p=>[p.x+dir*(p.edge-5),p.y,p.z+.6];
-   g.surface([side(previous,dir,.6),side(next,dir,.6),inset(next),inset(previous)],rail,{light:n%4===0?1:.65});
+  for(const side of [-1,1]){
+   g.surface([edge(near,side,0),edge(next,side,0),edge(next,side,-38),edge(near,side,-38)],ledge);
+   const inside=frame=>sawRoadPoint(frame,side*(frame.edge-5),0,1.1);
+   g.surface([edge(near,side,1.1),edge(next,side,1.1),inside(next),inside(near)],rail,{light:at<start+1700?1:.55});
   }
-  if(next.y<-drillDepth)break;
-  previous=next;
+  near=next;
  }
 }
 
-function blockRow(g,point,left,right,height,depth,colors,skew,bright){
- const tiles=Math.max(1,Math.ceil((right-left)/56)),width=(right-left)/tiles;
- for(let i=0;i<tiles;i++)drawDrillBlock(g,point.x+left+(i+.5)*width,point.y,point.z+height/2,width,depth,height,
-  i===0,i===tiles-1,{colors,skew,light:bright?1:undefined});
+function block(g,frame,lateral,height,width,depth,blockHeight,colors,left=true,right=true){
+ const p=sawRoadPoint(frame,lateral,0,height);
+ drawDrillBlock(g,...p,width,depth,blockHeight,left,right,{colors,yaw:frame.turn});
 }
 
-function paintStructure(g,run,course,row,reduced){
- const {view,scale,start}=course,p=view(row.distance),d=row.depth*scale;
- const behind=view(row.distance+row.depth/2),ahead=view(row.distance-row.depth/2);
- const skew=(ahead.x-behind.x)/2;
- const barriers=sawRunBarriers(run,row,run.time);
- const tunnel=row.type==='tunnel'||row.type==='portico';
- for(const {left,right,height,laser} of barriers){
-  blockRow(g,p,left,right,height,d,laser?laserColors:tunnel?tunnelColors:barrierColors,skew,laser);
-  if(laser){
-   const faceY=p.y+d/2+1,mid=p.x+(left+right)/2;
-   g.beam([p.x+left+skew,faceY,p.z+height*.68],[p.x+right+skew,faceY,p.z+height*.68],4,'#fff4e4',{light:1});
-   g.beam([p.x-p.edge,faceY,p.z+1.5],[p.x+p.edge,faceY,p.z+1.5],2,'#8b465e',{light:.78});
-   if(!reduced&&row.distance<start+1400)g.box(mid,p.y,p.z+height/2,right-left+13,d+12,height+12,'#ff354d',{light:1,alpha:.15});
-   for(const dir of [-1,1])drawDrillBlock(g,p.x+dir*(p.edge+19),p.y,p.z-15,38,d,30,true,true,{colors:laserColors,skew});
-  }
+function blockRow(g,frame,left,right,base,height,depth,colors){
+ const tiles=Math.max(1,Math.ceil((right-left)/56)),width=(right-left)/tiles;
+ for(let i=0;i<tiles;i++)
+  block(g,frame,left+(i+.5)*width,base+height/2,width,depth,height,colors,i===0,i===tiles-1);
+}
+
+function paintStructure(g,run,frame,row,time,reduced){
+ const walls=sawRunBarriers(run,row,time),depth=row.depth/frame.cos;
+ const isTunnel=row.type==='tunnel'||row.type==='portico';
+ for(const {left,right,height,laser:hazard} of walls){
+  blockRow(g,frame,left,right,0,height,depth,hazard?laser:isTunnel?tunnel:barriers);
+  if(!hazard)continue;
+  const front=depth/2+1.1;
+  const a=sawRoadPoint(frame,left+1,front,height*.69),b=sawRoadPoint(frame,right-1,front,height*.69);
+  g.beam(a,b,2.5,'#ffdfcb',lit);
+  if(!reduced)g.beam(a,b,7,'#ff4058',{light:1,alpha:.27});
+ }
+ if(row.type==='laser'||row.type==='shutter'){
+  for(const side of [-1,1])block(g,frame,side*(frame.edge+16),-15,32,depth,30,laser);
  }
  if(row.type==='fork'||row.type==='pillars'){
-  const middle=barriers[1],c=p.x+(middle.left+middle.right)/2;
-  drawDrillBlock(g,c,p.y,p.z+middle.height+10,middle.right-middle.left+11,d+8,20,true,true,{colors:tunnelColors,skew});
-  for(const dir of [-1,1]){
-   const lane=c+dir*(p.edge*.52);
-   g.beam([lane-dir*13,p.y+d+13,p.z+2],[lane,p.y+d+29,p.z+2],3,rail,{light:1});
-   g.beam([lane,p.y+d+29,p.z+2],[lane+dir*13,p.y+d+13,p.z+2],3,rail,{light:1});
-  }
+  const {left,right,height}=walls[1];
+  block(g,frame,(left+right)/2,height+9,right-left+8,depth+8,18,tunnel);
  }
- if(tunnel){
-  const [left,right]=barriers;
-  const roof={...p,z:p.z+left.height};
-  blockRow(g,roof,left.right-37,right.left+37,31,d,tunnelColors,skew,false);
-  g.beam([p.x+left.right-16,p.y+d/2+1,roof.z+16],[p.x+right.left+16,p.y+d/2+1,roof.z+16],3,'#aaffef',{light:1});
+ if(isTunnel){
+  const [left,right]=walls;
+  const a=left.right-29,b=right.left+29;
+  blockRow(g,frame,a,b,left.height,27,depth,tunnel);
+  g.beam(sawRoadPoint(frame,a,depth/2+1,left.height+14),
+   sawRoadPoint(frame,b,depth/2+1,left.height+14),2.5,'#aaffef',lit);
  }
 }
 
-function paintTrestles(g,{view,start,scale}){
+function paintTrestles(g,road,start,far){
  const spacing=485;
- for(let at=Math.ceil((start-155)/spacing)*spacing;(at-start)*scale<drillDepth;at+=spacing){
-  const {x,y,z,edge}=view(at);
+ for(let at=Math.ceil((start-200)/spacing)*spacing;at<start+far;at+=spacing){
+  const frame=road(at),outer=frame.edge-24;
   for(const side of [-1,1]){
-   const bank=x+side*(edge-20);
-   drawDrillBlock(g,bank,y,z-72,65,52,81,true,true,{colors:barrierColors});
-   drawDrillBlock(g,bank,y,z-137,47,43,49,true,true,{colors:tunnelColors});
-   g.beam([bank,y+26,z-53],[bank,y+26,z-97],3,rail,{light:1});
+   block(g,frame,side*outer,-74,62,54,86,barriers);
+   block(g,frame,side*outer,-136,44,39,45,tunnel);
   }
-  g.beam([x-edge+26,y,z-83],[x+edge-26,y,z-83],9,'#224c69');
+  g.beam(sawRoadPoint(frame,-outer,0,-91),sawRoadPoint(frame,outer,0,-91),11,'#254a62');
  }
 }
 
-function paintBlade(g,sprites,x,y,z,heading,bank,spin,scale=1){
- const radius=sawRadius*scale,depth=sawWheelDepth*scale;
- const pitch=-heading,roll=Math.PI/2+bank;
- const face={pitch,roll,yaw:spin,segments:32};
- const skin=sprites.cubeColor||'#65f6e1';
- g.ring(x,y,z,radius,0,depth,'#d0e2eb',{...face,teeth:true});
- const u=[Math.sin(pitch)*Math.sin(roll),Math.cos(pitch),Math.sin(pitch)*Math.cos(roll)];
- const v=[-Math.cos(roll),0,Math.sin(roll)];
- const normal=[Math.cos(pitch)*Math.sin(roll),-Math.sin(pitch),Math.cos(pitch)*Math.cos(roll)];
- const position=(h,dx=0,dy=0)=>[x,y,z].map((n,i)=>n+normal[i]*h+u[i]*dx+v[i]*dy);
+const teeth=14,turn=Math.PI*2;
+const toothProfile=Array.from({length:teeth},(_,i)=>[
+ [i, .82], [i+.18, .96], [i+.37, 1], [i+.57, .82]
+]).flat();
+const hubProfile=Array.from({length:28},(_,i)=>i*turn/28);
+
+function paintBlade(g,sprites,center,heading,lean,spin,scale=1){
+ const c=Math.cos(heading),s=Math.sin(heading),tilt=Math.sin(lean),up=Math.cos(lean);
+ // The disc turns about a rigid axle. Its hub faces stay round as the saw steers.
+ const point=(forward,vertical,axle)=>[
+  center[0]+scale*(s*forward+c*(up*axle-tilt*vertical)),
+  center[1]+scale*(-c*forward+s*(up*axle-tilt*vertical)),
+  center[2]+scale*(up*vertical+tilt*axle)
+ ];
+ const radial=(angle,radius,axle)=>point(Math.cos(angle)*radius,Math.sin(angle)*radius,axle);
+ const tip=toothProfile.map(([phase,radius])=>({
+  angle:spin+phase*turn/teeth,radius:sawRadius*radius
+ }));
+ const rotate=side=>tip.map(({angle,radius})=>({
+  face:radial(angle,radius-2.2,side*5.2),
+  edge:radial(angle,radius,side*2.9)
+ }));
+ const left=rotate(-1),right=rotate(1);
+ const sides=[[left,point(0,0,-5.2)],[right,point(0,0,5.2)]];
+ for(let i=0;i<tip.length;i++){
+  const next=(i+1)%tip.length;
+  g.surface([left[i].edge,left[next].edge,right[next].edge,right[i].edge],'#8596a6');
+  for(const [row,hub] of sides){
+   const a=row[i],b=row[next];
+   g.surface([a.edge,b.edge,b.face,a.face],i%4===1?'#e4f0f5':'#bacbd4');
+   g.surface([a.face,b.face,hub],'#728795');
+  }
+ }
+ const accent=sprites.cubeColor||rail;
  for(const side of [-1,1]){
-  const hubDepth=side*(depth/2+.75*scale);
-  g.ring(...position(hubDepth),radius*.73,radius*.56,1.7*scale,'#526e84',face);
-  g.ring(...position(hubDepth),radius*.45,0,2.5*scale,'#132b41',{...face,segments:18});
-  g.ring(...position(hubDepth+side*scale),radius*.46,radius*.36,1.8*scale,skin,{...face,segments:18,light:1});
-  const size=radius*.33;
-  const art=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b])=>position(hubDepth+side*2.1*scale,a*size*side,b*size));
-  g.picture(sprites.portrait,art);
+  const rim=hubProfile.map(angle=>radial(angle,16,side*6.6));
+  const inset=hubProfile.map(angle=>radial(angle,11.6,side*7.15));
+  const cap=point(0,0,side*7.15);
+  for(let i=0;i<rim.length;i++){
+   const next=(i+1)%rim.length;
+   g.surface([rim[i],rim[next],inset[next],inset[i]],accent,{light:.87});
+   g.surface([inset[i],inset[next],cap],'#132b42',lit);
+  }
+  g.picture(sprites.portrait,[[-1,1],[1,1],[1,-1],[-1,-1]]
+   .map(([u,v])=>point(side*u*8.5,v*8.5,side*7.35)));
  }
 }
 
-export function paintSawRun(g,run,pace,texture,floor,sprites,{reduced,deathAge,rear}){
- const {dist:start,trackSeed,x,time}=run,scale=drillViewScale(pace.speed);
- const origin=sawRunRoad(start,trackSeed,run.version);
- function view(distance){
-  const road=sawRunRoad(distance,trackSeed,run.version);
-  return {x:road.x-origin.x,y:(start-distance)*scale,z:road.z-origin.z,edge:road.edge};
+export function paintSawRun(g,run,pose,pace,camera,sprites,{reduced,deathAge}){
+ const {dist,x,v,time}=pose,{road,player,rear}=camera;
+ const far=Math.max(drillDepth,pace.speed*2.4)+180;
+ paintRoad(g,road,dist,rear,far);
+ paintTrestles(g,road,dist,far);
+ const {gates,lastGate}=run;
+ const rows=lastGate&&!gates.includes(lastGate)?[lastGate,...gates]:gates;
+ for(const gate of rows)for(const row of gate.rows){
+  if(row.distance>=dist-rear&&row.distance<=dist+far)paintStructure(g,run,road(row.distance),row,time,reduced);
  }
- const tiled=run.version>=sawRunVersion;
- // Tiles stay at fixed positions as the view compresses to show more of a fast run.
- const course={view,start,scale,step:tiled?84:96/scale,tiled,rear};
- paintRoad(g,course,texture,floor);
- paintTrestles(g,course);
- for(const gate of run.gates)for(const row of gate.rows){
-  const distance=(row.distance-start)*scale;
-  if(distance>=-170&&distance<=drillDepth)paintStructure(g,run,course,row,reduced);
- }
- const heading=Math.atan2((view(start+12).x-view(start-12).x)/24+.34*run.v/pace.speed,scale);
- const bank=Math.max(-.16,Math.min(.16,run.v*.00039));
- const spin=time===0?0:-start/sawRadius;
- if(!run.failed)paintBlade(g,sprites,x,0,sawRadius,heading,bank,spin);
- else if(run.failure==='fall'&&!reduced){
+ const lean=reduced?0:Math.max(-.12,Math.min(.12,-v*.00027));
+ const heading=player.turn+Math.max(-.16,Math.min(.16,v/pace.speed*.18));
+ const spin=reduced?0:-dist/sawRadius;
+ const wheel=sawRoadPoint(player,x,0,sawRadius);
+ if(!run.failed){
+  if(Math.abs(x)+14<player.edge){
+   const shadow=hubProfile.map(angle=>sawRoadPoint(player,x+14*Math.cos(angle),24*Math.sin(angle),2.8));
+   g.surface(shadow,'#0e2032',{light:1,alpha:.44});
+  }
+  paintBlade(g,sprites,wheel,heading,lean,spin);
+ }else if(run.failure==='fall'&&!reduced){
   const age=deathAge??0;
-  if(age<.69)paintBlade(g,sprites,x+Math.sign(x)*age*101,-age*208,sawRadius-490*age**2,heading,bank+age*2.6,spin-age*18,1-age*.39);
- }else paintDrillDeath(g,x,sawRadius,deathAge??0,sprites.cubeColor,reduced);
+  if(age<.69){
+   const dropping=sawRoadPoint(player,x+Math.sign(x)*age*101,-age*208,sawRadius-490*age**2);
+   paintBlade(g,sprites,dropping,heading,lean+age*2.6,spin-age*18,1-age*.39);
+  }
+ }else paintDrillDeath(g,wheel[0],wheel[2],deathAge??0,sprites.cubeColor,reduced,wheel[1]);
 }
