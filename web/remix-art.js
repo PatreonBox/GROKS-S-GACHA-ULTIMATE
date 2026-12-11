@@ -6,6 +6,7 @@ import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {drawWave,drawWaveTrail} from './remix-wave.js';
 import {arcadeExitPose,drawArcadeClear,drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
 import {createShipPaint,drawArcadeShip,shipTrailPoint} from './arcade-ship.js';
+import {arenaScenePath} from './arena-scenes.js';
 
 export const maxRunnerPlayerX=154;
 
@@ -98,8 +99,8 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  const theme=styles[remix.mark],tint=remix.color;
  const funk=remix.mark==='99%',hive=remix.mark==='HIVE',spy=remix.mark==='BLINK'&&course.mode==='ball';
  const limboScenery=remix.mark==='KEY'&&course.musicSync;
- const backdropArt=spy?'facets':course.mode==='wave'?'circuit':course.mode==='ball'?'observatory':null;
- const scene=limboScenery?null:image(funk?arcadeSprites.funk:backdropArt?'/arcade-art/'+backdropArt+'-backdrop.webp':remix.art||'/assets/shots/'+remix.id+'.webp',onReady);
+ const scene=limboScenery?null:image(funk?arcadeSprites.funk:
+  remix.art||arenaScenePath(remix.levelId??remix.id)||'/assets/shots/'+remix.id+'.webp',onReady);
  const normalBlock=image('/arcade-art/normal-block.webp',onReady);
  const ship=course.mode==='ship',ball=course.mode==='ball';
  const icon=ball?image(arcadeSprites.ball,onReady):course.mode==='wave'?null:arcadeCubePortrait(skin,onReady,{glow:!ship});
@@ -144,7 +145,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    const spacing=265,phase=s.x*.20%spacing;
    for(let x=-phase;x<W+spacing;x+=spacing){
     const y=viewHeight*.47,blink=reduced?1:.26+.74*Math.abs(Math.sin(s.time*.52+x*.002));
-    ctx.save();ctx.translate(x+24,y);ctx.scale(1,blink);
+    ctx.save();ctx.globalAlpha=scene?.naturalWidth ? .32 : 1;ctx.translate(x+24,y);ctx.scale(1,blink);
     ctx.beginPath();ctx.moveTo(-66,0);ctx.quadraticCurveTo(0,-54,66,0);ctx.quadraticCurveTo(0,51,-66,0);
     ctx.fillStyle='#601639';ctx.fill();ctx.strokeStyle='#bd77a7';ctx.lineWidth=1.5;ctx.stroke();
     circle(ctx,0,0,17,'#260e2d','#ce8cb4',2);circle(ctx,-4,-4,3,'#f1cfde');ctx.restore();

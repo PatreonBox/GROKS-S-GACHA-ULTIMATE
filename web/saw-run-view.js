@@ -3,7 +3,7 @@ import {paintDrillDeath} from './drill-appearance.js';
 import {drillDepth,sawRadius} from './drill-physics.js';
 import {sawBladeFrame} from './saw-run-camera.js';
 import {sawRunBarriers,sawRunRoad,sawRunRotor} from './saw-run-physics.js';
-import {sawBridgePose,sawBridgeSupports,sawDeckSupports,sawTerrainAt,openDeckSawRunVersion,segmentedSawRunVersion,terrainSawRunVersion} from './saw-run-terrain.js';
+import {sawBridgePose,sawBridgeSupports,sawDeckHeight,sawTerrainAt,openDeckSawRunVersion,segmentedSawRunVersion,terrainSawRunVersion,bankedSawRunVersion} from './saw-run-terrain.js';
 
 const deck='#294c73',panel='#142844',ledge='#142c4b',rail='#67eee3';
 const barriers=['#c3ebff','#355c88','#142543'];
@@ -20,10 +20,15 @@ export function sawViewHeight({dist,trackSeed,sawHeight,version}){
  return Math.max(smooth,sawHeight-(version>=segmentedSawRunVersion?163:92));
 }
 
-function paintLip(g,y,z,edge,launch){
+function paintLip(g,y,z,edge,launch,marked=false){
  const rim=launch?'#ffcb76':'#83ffe3',side=launch?1:-1;
- g.surface([[-edge,y,z],[edge,y,z],[edge,y,z-36],[-edge,y,z-36]],ledge);
- g.beam([-edge,y,z],[edge,y,z],4,rim,lit);
+ const depth=marked?64:36;
+ g.surface([[-edge,y,z],[edge,y,z],[edge,y,z-depth],[-edge,y,z-depth]],ledge);
+ g.beam([-edge,y,z],[edge,y,z],marked?7:4,rim,lit);
+ if(marked){
+  g.surface([[-edge,y+side*.5,z-5],[edge,y+side*.5,z-5],[edge,y+side*.5,z-26],[-edge,y+side*.5,z-26]],launch?'#663929':'#174f63',lit);
+  g.beam([-edge,y,z-34],[edge,y,z-34],2.5,launch?'#ee8656':'#4baec1');
+ }
  for(let x=-edge+27;x<edge-17;x+=42){
   g.surface([[x-9,y+side*.4,z-5],[x+3,y+side*.4,z-5],[x-5,y+side*.4,z-18],[x-17,y+side*.4,z-18]],rim,lit);
  }
@@ -32,19 +37,20 @@ function paintLip(g,y,z,edge,launch){
 function paintRoad(g,{tile,arrows},run,dist,rear,far,offset,time){
  const edge=at=>sawRunRoad(at,run.trackSeed,run.version).edge;
  const terrain=run.version>=terrainSawRunVersion;
+ const banks=run.version>=bankedSawRunVersion;
  const flat={deck:true,end:Infinity,height:0,grade:0};
  let at=Math.floor((dist-rear)/rowStep)*rowStep;
  while(at<dist+far){
   const floor=terrain?sawTerrainAt(at,run.trackSeed,run.version):flat;
   const {bridge,hole}=floor;
   if(bridge&&at>=bridge.start&&at<bridge.end){
-   paintLip(g,dist-bridge.start,bridge.height-offset,edge(bridge.start),false);
+   if(!banks)paintLip(g,dist-bridge.start,bridge.height-offset,edge(bridge.start),false);
    paintMovingBridge(g,tile,run,bridge,time,dist,offset,floor.columns);
-   paintLip(g,dist-bridge.end,bridge.height-offset,edge(bridge.end),false);
+   if(!banks)paintLip(g,dist-bridge.end,bridge.height-offset,edge(bridge.end),false);
    at=bridge.end;continue;
   }
   if(!floor.deck){
-   paintLip(g,dist-floor.start,floor.startHeight-offset,edge(at),true);
+   paintLip(g,dist-floor.start,floor.startHeight-offset,edge(at),true,banks);
    at=floor.end;continue;
   }
   const boundary=Math.min(bridge&&at<bridge.start?bridge.start:Infinity,hole&&(at<hole.end)?at<hole.start?hole.start:hole.end:Infinity);
@@ -54,17 +60,25 @@ function paintRoad(g,{tile,arrows},run,dist,rear,far,offset,time){
   const face=(x0,x1,x2,x3,a=0)=>[[x0,y,z+a],[x1,y,z+a],[x2,next,zNext+a],[x3,next,zNext+a]];
   const split=hole&&at>=hole.start&&at<hole.end;
   if(split){
-   const {left,right}=hole,rim='#ffba71';
+   const {left,right}=hole,rim=banks?'#ff9b65':'#ffba71';
    g.surface(face(-nearEdge,left,left,-farEdge),deck,lit);
    g.surface(face(right,nearEdge,farEdge,right),deck,lit);
    for(const x of [left,right]){
-    g.surface([[x,y,z],[x,next,zNext],[x,next,zNext-34],[x,y,z-34]],ledge);
-    g.beam([x,y,z+1.8],[x,next,zNext+1.8],3,rim,lit);
+    const depth=banks?67:34,outer=x+Math.sign(x)*7;
+    g.surface([[x,y,z],[x,next,zNext],[x,next,zNext-depth],[x,y,z-depth]],banks?'#472536':ledge);
+    g.beam([x,y,z+1.8],[x,next,zNext+1.8],banks?5:3,rim,lit);
+    if(banks)g.surface(face(x,outer,outer,x,2.4),'#d3674c',lit);
    }
-   if(at===hole.start)g.beam([left,y,z+1.8],[right,y,z+1.8],4,rim,lit);
-   if(end===hole.end)g.beam([left,next,zNext+1.8],[right,next,zNext+1.8],4,rim,lit);
+   if(at===hole.start){
+    g.beam([left,y,z+1.8],[right,y,z+1.8],banks?7:4,rim,lit);
+    if(banks)g.surface([[left,y,z],[right,y,z],[right,y,z-54],[left,y,z-54]],'#472536');
+   }
+   if(end===hole.end){
+    g.beam([left,next,zNext+1.8],[right,next,zNext+1.8],banks?7:4,rim,lit);
+    if(banks)g.surface([[left,next,zNext],[right,next,zNext],[right,next,zNext-54],[left,next,zNext-54]],'#472536');
+   }
   }else g.surface(face(-nearEdge,nearEdge,farEdge,-farEdge),floor.ramp?'#365876':deck,lit);
-  if(floor.lip&&at===floor.start)paintLip(g,y,z,nearEdge,false);
+  if(floor.lip&&at===floor.start)paintLip(g,y,z,nearEdge,false,banks);
   if(length>17&&at<dist+1720){
    const tint=at<dist+680?'#dae9ff':'#91b5e2';
    const columns=floor.columns??5;
@@ -92,6 +106,14 @@ function paintRoad(g,{tile,arrows},run,dist,rear,far,offset,time){
     else g.surface(marks,'#d0a754',lit);
    }
   }
+  if(banks&&hole&&at<=hole.start-76&&end>hole.start-76){
+   const marker=dist-hole.start+76,markHeight=z+(hole.start-76-at)*floor.grade+3;
+   for(const side of [-1,1]){
+    const mid=side*(nearEdge+hole.right)*.5;
+    g.beam([mid-14,marker+10,markHeight],[mid,marker-5,markHeight],4,'#9affec',lit);
+    g.beam([mid,marker-5,markHeight],[mid+14,marker+10,markHeight],4,'#9affec',lit);
+   }
+  }
   at=end;
  }
 }
@@ -101,21 +123,27 @@ function rowPoint(frame,lateral,back,height){
 }
 
 function paintMovingBridge(g,texture,run,bridge,time,dist,offset,columns){
- const {width,depth,angle}=sawBridgePose(bridge,time,run.trackSeed,run.version);
+ const {width,depth,angle,tilt}=sawBridgePose(bridge,time,run.trackSeed,run.version);
+ const roll=Math.cos(tilt),rise=Math.sin(tilt),banks=run.version>=bankedSawRunVersion;
  const frame={x:0,y:dist-bridge.center,z:bridge.height-offset,angle,cos:Math.cos(angle),sin:Math.sin(angle)};
  const corners=[[-width,depth],[width,depth],[width,-depth],[-width,-depth]];
- const point=([x,y],z=0)=>rowPoint(frame,x,y,z);
- g.surface(corners.map(c=>point(c)),'#285c73',lit);
+ const point=([x,y],z=0)=>rowPoint(frame,x*roll,y,z+x*rise);
+ g.surface(corners.map(c=>point(c)),banks?'#216765':'#285c73',lit);
  for(let i=0;i<corners.length;i++){
   const a=corners[i],b=corners[(i+1)%corners.length];
-  g.surface([point(a),point(b),point(b,-37),point(a,-37)],'#113748',lit);
-  g.beam(point(a,2),point(b,2),4,i%2?'#67eee3':'#ffdb86',lit);
+  g.surface([point(a),point(b),point(b,-37),point(a,-37)],banks?'#164453':'#113748',lit);
+  g.beam(point(a,2),point(b,2),banks?5:4,i%2?'#67eee3':'#ffdb86',lit);
  }
  const across=2*width/columns,along=depth*.5;
  for(let row=0;row<4;row++)for(let col=0;col<columns;col++){
   const a=-width+col*across,b=-depth+row*along;
   const points=[[a+4,b+along-4],[a+across-4,b+along-4],[a+across-4,b+4],[a+4,b+4]].map(c=>point(c,1.9));
-  if(texture)g.picture(texture,points,'#a9ffea');else g.surface(points,'#193c4d',lit);
+  if(texture)g.picture(texture,points,banks&&col===(columns-1)/2?'#defff3':'#a9ffea');
+  else g.surface(points,'#193c4d',lit);
+ }
+ if(banks)for(const side of [-1,1]){
+  const x=side*width/columns;
+  g.beam(point([x,-depth+14],2.6),point([x,depth-14],2.6),2.2,'#7af8e9',lit);
  }
  drawDrillBlock(g,0,frame.y,frame.z-75,90,88,78,true,true,{colors:supports});
 }
@@ -277,10 +305,10 @@ export function paintSawRun(g,run,pose,pace,camera,sprites,{reduced,deathAge}){
  if(!run.failed){
   const floor=terrain?sawTerrainAt(dist,run.trackSeed,run.version):null;
   const bridge=floor?.bridge,overBridge=bridge&&dist>=bridge.start&&dist<bridge.end;
-  const supported=openDeck?sawDeckSupports(floor,dist,x,pose):
-   overBridge?sawBridgeSupports(bridge,dist,x,{...pose,trackSeed:run.trackSeed,version:run.version}):(!floor||floor.deck)&&Math.abs(x)+14<road(dist).edge;
-  if(supported){
-   const z=(floor?.height||0)-offset+4.3,grade=floor?.grade||0;
+  const supported=overBridge?sawBridgeSupports(bridge,dist,x,pose):(!floor||floor.deck)&&Math.abs(x)+14<road(dist).edge;
+  const level=openDeck?sawDeckHeight(floor,dist,x,pose):supported?floor?.height??0:null;
+  if(level!==null){
+   const z=level-offset+4.3,grade=floor?.grade||0;
    const shadow=hubProfile.map(angle=>[x+14*Math.cos(angle),24*Math.sin(angle),z-24*Math.sin(angle)*grade]);
    g.surface(shadow,'#081524',{light:1,alpha:.45/(1+Math.max(0,height-z)*.021)});
    const landing=time-pose.sawLandedAt;

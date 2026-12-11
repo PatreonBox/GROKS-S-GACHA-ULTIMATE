@@ -17,7 +17,7 @@ import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
 import {activeDrillGate,drillPace,drillStep,makeDrill,sawRadius,stepDrill} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunContact,sawRunRoad,sawRunRotor,sawRunVersion} from '../web/saw-run-physics.js';
-import {moveSawOverTerrain,sawBridgePose,sawBridgeSupports,sawDeckSupports,sawTerrainAt} from '../web/saw-run-terrain.js';
+import {moveSawOverTerrain,openDeckSawRunVersion,sawBridgePose,sawBridgeSupports,sawDeckHeight,sawDeckSupports,sawTerrainAt} from '../web/saw-run-terrain.js';
 import {drillInput,replayDrill,replayRemix,seededRandom} from '../web/game-replay.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
 import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
@@ -290,7 +290,7 @@ test('Saw Run rotors collide only where the spinning arm reaches',()=>{
 
 test('The terrain Saw Run banks rotor clears and older Saw Run sessions still replay',()=>{
  const seed=146;
- for(const version of [4,5,6,7,sawRunVersion]){
+ for(const version of [4,5,6,7,openDeckSawRunVersion,sawRunVersion]){
   const run=makeDrill('saw',seededRandom(seed),version),trace=[];
   const goal=version===4?3:4;
   let gate,ticks=0,lastAim,planned;
@@ -320,19 +320,21 @@ test('The terrain Saw Run banks rotor clears and older Saw Run sessions still re
  }
 });
 
-test('Saw Run reaches 500 percent with alternating lanes on its three-block track',()=>{
+test('Saw Run gives earlier obstacles more room before reaching 500 percent',()=>{
  const run=makeDrill('saw',()=>.32,sawRunVersion),pace=drillPace('saw',0,run.version);
  const fast=drillPace('saw',90,run.version);assert.ok(fast.speed>pace.speed&&fast.interval<pace.interval);
- assert.equal(pace.speed,1.3*drillPace('saw',0,5).speed);
- assert.equal(fast.speed,1.3*drillPace('saw',90,5).speed);
- assert.equal(drillPace('saw',180,run.version).speed/drillPace('saw',0).speed,5);
- assert.equal(drillPace('saw',300,run.version).speed,drillPace('saw',180,run.version).speed);
+ assert.ok(pace.speed<drillPace('saw',0,openDeckSawRunVersion).speed);
+ assert.ok(fast.speed<drillPace('saw',90,openDeckSawRunVersion).speed);
+ assert.ok(fast.interval>drillPace('saw',90,openDeckSawRunVersion).interval);
+ assert.equal(drillPace('saw',240,run.version).speed/drillPace('saw',0).speed,5);
+ assert.equal(drillPace('saw',300,run.version).speed,drillPace('saw',240,run.version).speed);
  const gate=sawRunGate({...run,serial:5},300,pace.speed);
  assert.deepEqual(gate.rows.map(r=>r.type),['switchback','switchback']);
  assert.equal(gate.rows[0].direction,-gate.rows[1].direction);
  const narrow=Array.from({length:60},(_,i)=>i*120).find(distance=>sawRunRoad(distance,run.trackSeed,run.version).columns===3);
  const [l,r]=sawRunBarriers(run,{...gate.rows[0],distance:narrow},0);
- assert.ok(r.left-l.right>80);
+ assert.ok(r.left-l.right>100);
+ assert.ok(sawRunRoad(narrow,run.trackSeed,run.version).edge>sawRunRoad(narrow,run.trackSeed,openDeckSawRunVersion).edge);
  assert.ok(l.right>0||r.left<0,'the switchback closes the center lane');
  const old=makeDrill('saw',()=>.32,3);assert.equal(old.trackSeed,run.trackSeed);
  assert.ok(sawRunRoad(40000,run.trackSeed,3).edge>sawRunRoad(40000,run.trackSeed,4).edge);
@@ -340,7 +342,7 @@ test('Saw Run reaches 500 percent with alternating lanes on its three-block trac
 
 test('Seeded Saw Run ramps arc over empty gaps and land before the next obstacle',()=>{
  const starts=new Set(),widths=new Set(),holes=new Set();let height=0,checked=0;
- for(let seed=0;seed<34;seed++)for(const speed of [507,720,1100,1534,1950]){
+ for(let seed=0;seed<34;seed++)for(const speed of [448.5,720,1100,1534,1950]){
   const run=makeDrill('saw',seededRandom(seed),sawRunVersion);
   let takeoff=null,landed=0;
   while(run.dist<17800){
@@ -353,14 +355,13 @@ test('Seeded Saw Run ramps arc over empty gaps and land before the next obstacle
    widths.add(floor.columns);
    assert.ok(Math.abs(floor.grade)<.77);
    assert.ok(moveSawOverTerrain(run,at,drillStep,speed));
-   if(grounded&&!run.sawGrounded){
-    if(!floor.deck){
-     takeoff=floor.start;starts.add(takeoff);
-     assert.ok(run.sawVy>320);
-    }else if(floor.bridge){
-     checked++;
-     assert.ok(at>=floor.bridge.start&&at<floor.bridge.end);
-    }
+   if(floor.bridge&&at>=floor.bridge.start&&at<floor.bridge.end){
+    checked++;
+    assert.ok(run.sawGrounded,'the marked center carries the saw across the bank');
+   }
+   if(grounded&&!run.sawGrounded&&!floor.deck){
+    takeoff=floor.start;starts.add(takeoff);
+    assert.ok(run.sawVy>320);
    }else if(!grounded&&run.sawGrounded&&takeoff!==null){
     assert.equal(run.sawHeight,floor.height);
     assert.ok(at<takeoff+1450);
@@ -375,16 +376,26 @@ test('Seeded Saw Run ramps arc over empty gaps and land before the next obstacle
  assert.deepEqual([...widths].sort(),[3,5]);
 });
 
-test('The standalone Saw Run deck turns as one piece and supports the visible lanes',()=>{
+test('The Saw Run bank tips the full deck and leaves a supported line through the center',()=>{
  const run=makeDrill('saw',seededRandom(146),sawRunVersion);
  const bridge=Array.from({length:120},(_,i)=>sawTerrainAt(i*160,run.trackSeed,run.version).bridge).find(Boolean);
  assert.ok(bridge);
- const {width,depth,angle}=sawBridgePose(bridge,0,run.trackSeed,run.version);
- const later=sawBridgePose(bridge,.4,run.trackSeed,run.version);
- assert.notEqual(angle,later.angle);
- assert.deepEqual([later.width,later.depth],[width,depth]);
- assert.equal(sawBridgeSupports(bridge,bridge.center,0,run),true);
- assert.equal(sawBridgeSupports(bridge,bridge.start+.1,0,run),false);
+ run.time=(Math.PI/2-bridge.phase+Math.PI*2)/1.20;
+ const {tilt,width}=sawBridgePose(bridge,run.time,run.trackSeed,run.version);
+ assert.ok(tilt>.20);
+ const floor=sawTerrainAt(bridge.center,run.trackSeed,run.version);
+ const left=sawDeckHeight(floor,bridge.center,-width*.62,run);
+ const right=sawDeckHeight(floor,bridge.center,width*.62,run);
+ assert.ok(left<bridge.height-18&&right>bridge.height+18);
+ run.dist=bridge.center;run.x=width*.62;
+ assert.equal(moveSawOverTerrain(run,run.dist+4,drillStep,480),true);
+ assert.ok(run.sawGrounded&&run.sawHeight>bridge.height+18);
+ for(const time of [0,run.time,run.time+Math.PI/1.20]){
+  run.time=time;
+  assert.ok(sawBridgeSupports(bridge,bridge.start+.1,0,run));
+  assert.ok(sawBridgeSupports(bridge,bridge.end-.1,0,run));
+  assert.equal(sawBridgeSupports(bridge,bridge.center,width+20,run),false);
+ }
 });
 
 test('Saw Run can steer off a launch, return in flight, and land only on the deck',()=>{

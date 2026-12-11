@@ -9,7 +9,7 @@ import {copyDifficultyBoard,difficultyFaces,difficultyHeight,difficultyLine,diff
 const center=difficultyWidth/2;
 const format=value=>exactAmount(value||0);
 const portrait=tier=>'<img src="'+difficultyFaces[tier].icon+'" alt="'+difficultyFaces[tier].name+'" draggable="false">';
-const demonSounds=difficultyFaces.slice(6,illFace).map(face=>face.name);
+const faceSounds=difficultyFaces.slice(1,illFace).map(face=>face.name);
 
 export function openLevelDifficulty({cardId,sound,command,onClose}){
  const dialog=document.createElement('dialog');
@@ -53,9 +53,10 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  field.style.setProperty('--cup-base',difficultyHeight/difficultySpillFloor*100+'%');
  let run,receipt,wallet,pending,failed,closing=false,aim=center,pointer=null,frame=0,live=null,busy=false,bursts=[];
  let simAt=0,nextDrop=0,nextSync=0;
- let seen=-1,queued='',status='',milestonePlayed=0,lastMergeId=0;
+ let seen=-1,queued='',status='',milestonePlayed=0,burstRevision=0;
  let nextBurstAt=0,comboUntil=0;
- sound.prepareCardFaces?.(demonSounds);
+ const mergedPairs=new Set();
+ sound.prepareCardFaces(faceSounds);
 
  function redraw(now=performance.now()){
   art.draw({pieces:live?.pieces??[],aim:run&&!busy&&!live?.overflow&&!receipt?aim:null,
@@ -119,11 +120,13 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   sound.playGameReady(name,options,()=>dialog.open&&!document.hidden);
  }
  function clearBursts(){
-  bursts=[];nextBurstAt=0;comboUntil=0;combo.hidden=true;
+  bursts=[];nextBurstAt=0;comboUntil=0;combo.hidden=true;burstRevision++;mergedPairs.clear();
  }
  function merge(event,now){
-  if(event.id<=lastMergeId)return;
-  lastMergeId=event.id;
+  const [a,b]=event.from.map(piece=>piece.id).sort((a,b)=>a-b);
+  const pair=a+':'+b;
+  if(mergedPairs.has(pair))return;
+  mergedPairs.add(pair);
   const at=Math.max(now,nextBurstAt);
   bursts.push({event,at});
   nextBurstAt=at+(event.combo>1?195:155);
@@ -135,8 +138,10 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    burst.played=true;
    const {tier,x,combo:chain}=burst.event,pan=(x/center-1)*.6;
    const chime=()=>playCue(tier>=6?'drillPerfect':'drillClear',{level:.4,pan,rate:Math.min(1.45,.96+tier*.032+chain*.045)});
-   const demon=demonSounds[Math.min(tier,extremeFace)-6];
-   if(demon&&sound.playCardFace)sound.playCardFace(demon,{level:.4,pan},chime);else chime();
+   const revision=burstRevision;
+   if(tier===illFace)playCue('combatVictory',{level:.4,pan});
+   else sound.playCardFace(difficultyFaces[tier].name,{level:.4,pan,merge:true,
+    isCurrent:()=>dialog.open&&!closing&&revision===burstRevision},chime);
    if(chain>1){
     combo.innerHTML=gdText(chain+'× Combo','gold');
     combo.hidden=false;comboUntil=now+1020;
@@ -181,11 +186,8 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    if(action==='finish'){receipt=data.result;playCue('gdComplete',{level:.49});}
    else{
     const now=performance.now(),board=data.result.board;
-    if(action==='begin'||action==='undo'){
-     clearBursts();lastMergeId=board.serial;
-    }else if(live&&board.tick>live.tick){
-     stepDifficultyBoard(live,Math.min(180,board.tick-live.tick),event=>merge(event,now));
-    }
+    if(action==='begin'||action==='undo')clearBursts();
+    else for(const event of data.result.merges??[])merge(event,now);
     run=data.result;receipt=null;live=copyDifficultyBoard(run.board);
     simAt=now;nextDrop=simAt+(run.waitMs||0);
     if(action==='begin')milestonePlayed=milestoneFace;

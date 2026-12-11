@@ -17,7 +17,7 @@ const drillGuides={
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
   ['Roll into the ramps','Gold arrows mark jumps. The saw takes off automatically. Keep steering in the air to land between the rails.'],
-  ['Read the track ahead','Follow the marked lanes around center holes. Cross rotating decks near the middle and look ahead for switchbacks.']
+  ['Read the track ahead','Go around orange-rimmed holes. Follow the center stripes across banked decks, then look ahead for switchbacks.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],
@@ -34,7 +34,7 @@ const modes={
 const remixTips={
  SURF:['Follow the surf','Look ahead to the next narrow bend. Stay inside the channel until the cut.'],
  DRAIN:['Stay between the walls','Use short taps to stay near the middle of the two-block passage. Start rising or falling before each slope.'],
- KEY:['Track the green key','Look ahead to the next opening. Hold through long climbs and use short taps at tight reversals. At the finish, choose the green key’s slot or press 1–8.'],
+ KEY:['Track the green key','Read the triangular slopes. Use shorter taps after the mini portal while you track the green key. At the finish, choose its slot or press 1–8.'],
  RINGS:['Thread all nine rings','Use the numbered rings to line up the middle of each opening. Look ahead to the next slope.'],
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
  HIVE:['Steer around the bees','Aim for the open side of each bee. The bigger bees take up more room.'],

@@ -1,5 +1,5 @@
 import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion} from './saw-run-physics.js';
-import {moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion} from './saw-run-terrain.js';
+import {moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion} from './saw-run-terrain.js';
 
 export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
@@ -25,10 +25,13 @@ const slowTime=elapsed=>Math.min(elapsed,105);
 export function drillPace(kind,elapsed,version){
  const seconds=slowTime(elapsed),chase=kind==='saw'&&version>=4;
  const terrain=kind==='saw'&&version>=terrainSawRunVersion;
+ const banks=kind==='saw'&&version>=bankedSawRunVersion;
  const speedLimit=version>=openDeckSawRunVersion?spawns.saw*5/1.30:1180;
  return {
-  speed:chase?Math.min(speedLimit,spawns.saw+elapsed*8.1)*(version>=segmentedSawRunVersion?1.30:terrain?1.2:1):spawns[kind]+elapsed*4.3,
-  interval:chase?Math.max(.90,1.46-seconds*.0056):(kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068),
+  speed:banks?Math.min(spawns.saw*5,spawns.saw*1.15+elapsed*7.2):
+   chase?Math.min(speedLimit,spawns.saw+elapsed*8.1)*(version>=segmentedSawRunVersion?1.30:terrain?1.2:1):spawns[kind]+elapsed*4.3,
+  interval:banks?Math.max(1.06,1.63-seconds*.0054):chase?Math.max(.90,1.46-seconds*.0056):
+   (kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068),
   opening:kind==='saw'?Math.max(sawMinHalfGap,126-elapsed*.68):kind==='spike'?.142-seconds*.00087:69-seconds*.24,
   strike:.55-seconds*.0024
  };
@@ -66,7 +69,7 @@ export function makeDrill(kind,random=Math.random,version=kind==='endurance'?por
  if(kind==='saw'&&version>=firstSawRunVersion)run.trackSeed=Math.floor(random()*0x100000000);
  if(kind==='saw'&&version>=terrainSawRunVersion)Object.assign(run,{sawHeight:0,sawVy:0,sawGrounded:true});
  const speed=drillPace(kind,0,version).speed;
- run.gates.push(nextGate(run,speed*2.15,speed));
+ run.gates.push(nextGate(run,speed*(kind==='saw'&&version>=bankedSawRunVersion?2.5:2.15),speed));
  fillCourse(run);
  return run;
 }
@@ -138,8 +141,9 @@ export function stepDrill(run,dt,axis=0){
  const at=run.dist+pace.speed*dt;
  if(run.kind==='spike')stepForge(run,gate,dt,pace);
  else{
-  if(axis&&run.kind==='saw')steerDrill(run,run.aim+axis*dt*540);
-  run.v+=((run.aim-run.x)*(run.kind==='saw'?112:181)-run.v*(run.kind==='saw'?16:23))*dt;
+  const saw=run.kind==='saw',banks=saw&&run.version>=bankedSawRunVersion;
+  if(axis&&saw)steerDrill(run,run.aim+axis*dt*(banks?500:540));
+  run.v+=((run.aim-run.x)*(saw?112:181)-run.v*(banks?19:saw?16:23))*dt;
   run.x+=run.v*dt;
   if(run.kind==='endurance')run.lift+=(Number(run.inverted)-run.lift)*Math.min(1,dt*7);
  }

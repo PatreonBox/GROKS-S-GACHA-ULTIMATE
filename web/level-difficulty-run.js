@@ -30,10 +30,10 @@ export function updateDifficultyRun(run,card,now){
  if(card){run.levelCap=cardLevelCap(card.row[6]);run.masteryCap=trainingCapacity(card.row);}
 }
 
-export function difficultyRunView(run,wallet,now){
+export function difficultyRunView(run,wallet,now,merges=[]){
  const ill=run.illAt!==undefined,goal=ill?illDifficultyLevel:extremeDifficultyLevel;
  return {
-  token:run.token,seq:run.seq,cardId:run.cardId,name:run.name,board:run.board,tier:run.queue[0],
+  token:run.token,seq:run.seq,cardId:run.cardId,name:run.name,board:run.board,merges,tier:run.queue[0],
   waitMs:Math.max(0,run.readyAt-now),
   next:run.queue.slice(1,3),seen:wallet.difficultySeen??1,best:wallet.difficultyBest??0,
   undone:run.undone,canUndo:!run.undone&&run.history.length===2,extreme:run.extremeAt!==undefined,ill,
@@ -51,12 +51,13 @@ export function verifyDifficultyRun(wallet,token,seq){
 export function advanceDifficultyRun(wallet,run,now){
  const elapsed=Math.floor((now-(run.simulatedAt??now))/difficultyTickMs);
  const steps=Math.min(1200,Math.max(0,elapsed));
- stepDifficultyBoard(run.board,steps);
+ const merges=[];
+ stepDifficultyBoard(run.board,steps,event=>merges.push(event));
  run.simulatedAt=run.board.sleeping||elapsed>steps?now:(run.simulatedAt??now)+steps*difficultyTickMs;
  wallet.difficultySeen=(wallet.difficultySeen??1)|run.board.seen;
  if(run.board.highest>=extremeFace)run.extremeAt??=run.board.score;
  if(run.board.highest===illFace)run.illAt??=run.board.score;
- return difficultyRunView(run,wallet,now);
+ return difficultyRunView(run,wallet,now,merges);
 }
 
 function drawFace(run,randomBelow){
@@ -72,8 +73,8 @@ function drawFace(run,randomBelow){
 export function placeDifficultyFace(wallet,run,x,now,randomBelow){
  if(!Number.isSafeInteger(x)||x<0||x>difficultyWidth)throw Error('Choose a position inside the playfield.');
  if(now<run.readyAt)throw Error('Wait for the next drop.');
- advanceDifficultyRun(wallet,run,now);
- if(run.board.overflow)return difficultyRunView(run,wallet,now);
+ const advanced=advanceDifficultyRun(wallet,run,now);
+ if(run.board.overflow)return advanced;
  const tier=run.queue.shift();
  if(!run.undone){
   run.history.push({board:copyDifficultyBoard(run.board),tier});
@@ -85,7 +86,7 @@ export function placeDifficultyFace(wallet,run,x,now,randomBelow){
  run.simulatedAt=now;
  run.seq++;
  wallet.difficultySeen=(wallet.difficultySeen??1)|run.board.seen;
- return difficultyRunView(run,wallet,now);
+ return difficultyRunView(run,wallet,now,advanced.merges);
 }
 
 export function undoDifficultyFaces(wallet,run,now){

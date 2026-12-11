@@ -13,7 +13,8 @@ const speedPortalVersion=14;
 const distinctPlatformsVersion=15;
 const limboSlopesVersion=16;
 const limboChambersVersion=17;
-export const remixPhysicsVersion=limboChambersVersion;
+const limboWideMiniVersion=18;
+export const remixPhysicsVersion=limboWideMiniVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -256,11 +257,14 @@ const limboChamberTurns=[
  [30,113,114],[30.30,164,104],[30.68,134,140]
 ];
 
-function limboChamberTunnel(course){
+function limboChamberTunnel(course,wideMini){
  const opening={top:CEILING,bottom:FLOOR};
  const nodes=[{x:-VIEW_WIDTH,...opening},{x:course.waveRunway,...opening}];
  for(const [time,center,gap] of limboChamberTurns){
-  const x=arcadeDistanceAt(course,time),top=center-gap/2,bottom=center+gap/2;
+  const widen=wideMini?3*spikeTile*clamp((time-limboMiniAt+.22)/.58,0,1):0;
+  const half=(gap+widen)/2;
+  const y=widen?clamp(center,CEILING-waveGrid+half,FLOOR+2*waveGrid-half):center;
+  const x=arcadeDistanceAt(course,time),top=y-half,bottom=y+half;
   const previous=nodes.at(-1);
   const rise=Math.max(Math.abs(top-previous.top),Math.abs(bottom-previous.bottom));
   // Give the mini-wave room to change direction inside long diagonals.
@@ -282,7 +286,7 @@ function chartedWave(remix,version){
  if(remix.mark==='KEY'){
   if(openMini)course.miniAt=limboMiniAt*course.speed;
   if(version>=limboSlopesVersion){
-   course.tunnel=version>=limboChambersVersion?limboChamberTunnel(course):limboSlopedTunnel(course);
+   course.tunnel=version>=limboChambersVersion?limboChamberTunnel(course,version>=limboWideMiniVersion):limboSlopedTunnel(course);
    course.hazards=tunnelWalls(course.tunnel,true);
    return course;
   }

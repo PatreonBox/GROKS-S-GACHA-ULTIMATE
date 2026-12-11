@@ -2391,11 +2391,13 @@ test('Level Difficulty saves exact faces and score, with one rewind of the last 
  const {wallet,result:merged}=await (await send('sync',{token:fresh.token,seq:2})).json();
  assert.equal(merged.board.score,1);
  assert.deepEqual(merged.board.pieces.map(p=>p.tier),[1]);
+ const {merges,...saved}=merged;
+ assert.deepEqual(merges.map(({tier,from})=>[tier,...from.map(face=>face.tier)]),[[1,0,0]]);
  assert.equal(wallet.difficultyResume.score,1);
  assert.ok(!Object.hasOwn(wallet,'difficultyRun'));
  assert.equal((await send('finish',{...first,seq:2})).status,400);
  const resumed=(await (await send('begin',begin)).json()).result;
- assert.deepEqual(resumed,merged);
+ assert.deepEqual(resumed,{...saved,merges:[]});
  const undone=(await (await send('undo',{...first,seq:2})).json()).result;
  assert.deepEqual([undone.board.score,undone.board.pieces.length,undone.tier,undone.next,undone.undone],[0,0,0,[0,1],true]);
  assert.equal((await send('undo',{...first,seq:3})).status,400);
@@ -4066,7 +4068,7 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO requires steering through its tighter chambers and pays the verified key clear once',async t=>{
+test('LIMBO keeps the opening turns, widens the mini-wave and pays the verified key clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
@@ -4090,11 +4092,18 @@ test('LIMBO requires steering through its tighter chambers and pays the verified
  const approach=course.tunnel.filter(node=>node.x>course.speed*1.1&&node.x<course.miniAt-70);
  assert.ok(Math.max(...approach.map(node=>node.top))>=Math.min(...approach.map(node=>node.bottom)));
  const width=({top,bottom})=>bottom-top;
+ const previous=makeCourse(remix,{version:17});
+ for(const node of approach)assert.equal(width(node),width(tunnelAt(previous,node.x)));
  const shuffleEnds=limboShuffleAt+limboShuffleMs.reduce((sum,ms)=>sum+ms,0)/1000;
- const shuffle=course.tunnel.filter(node=>node.x>=limboShuffleAt*course.speed&&node.x<=shuffleEnds*course.speed).map(width);
- const finale=course.tunnel.filter(node=>node.x>course.speed*13&&node.x<course.end).map(width);
- assert.ok(Math.min(...shuffle)>=96&&Math.min(...shuffle)<=104&&Math.max(...shuffle)-Math.min(...shuffle)>=32);
- assert.ok(Math.min(...finale)>=80&&Math.min(...finale)<Math.min(...shuffle));
+ const shuffle=course.tunnel.filter(node=>node.x>=limboShuffleAt*course.speed&&node.x<=shuffleEnds*course.speed);
+ const finale=course.tunnel.filter(node=>node.x>course.speed*13&&node.x<course.end);
+ for(const section of [shuffle,finale]){
+  const widths=section.map(width),extra=section.map(node=>width(node)-width(tunnelAt(previous,node.x)));
+  const roofs=section.map(node=>node.top);
+  assert.ok(extra.reduce((sum,value)=>sum+value,0)/extra.length>=80);
+  assert.ok(Math.min(...widths)>=168&&Math.max(...widths)-Math.min(...widths)>=28);
+  assert.ok(Math.max(...roofs)-Math.min(...roofs)>=40);
+ }
  assert.ok(limboMiniAt<limboShuffleAt);
  assert.ok(course.duration>=30);
  assert.equal(limboShuffleAt,5.8);
