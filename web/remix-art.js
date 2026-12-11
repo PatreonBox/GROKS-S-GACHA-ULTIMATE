@@ -112,9 +112,10 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  if(hive)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
  const spikeAtlas=image(drillSprites.spikeAtlas,onReady);
  const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt?image(drillSprites.mini,onReady):null;
+ const speedAtlas=course.speedPortals?.length?image('/arcade-art/speed-portals.webp',onReady):null;
  const tiles=tilePattern(ctx,theme,tint),wall=ctx.createLinearGradient(0,0,0,H);
  wall.addColorStop(0,'#0c1327');wall.addColorStop(.34,theme.wall);wall.addColorStop(.63,theme.wall);wall.addColorStop(1,'#091222');
- let drawX=0,W=0,viewHeight=0,top=0,player=0,sky,shade,tileShift=0;
+ let drawX=0,W=0,viewHeight=0,top=0,player=0,sky,shade,tileShift=0,cameraLift=0,cameraTime=0;
 
  function backdrop(s,reduced){
   if(limboScenery){
@@ -202,9 +203,12 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  function material(points,rim,toward){
   path(ctx,points,wall);
   if(tiles){
-   ctx.save();tracePath(ctx,points);ctx.closePath();ctx.clip();
-   ctx.translate(-tileShift,0);ctx.fillStyle=tiles;ctx.fillRect(0,-top,W+tileStep,viewHeight);
-   ctx.restore();
+   const [a,b]=rim,left=Math.max(0,Math.min(a[0],b[0])),right=Math.min(W,Math.max(a[0],b[0]));
+   if(right>left){
+    ctx.save();tracePath(ctx,points);ctx.closePath();ctx.clip();
+    ctx.translate(-tileShift,0);ctx.fillStyle=tiles;ctx.fillRect(left+tileShift,-top,right-left,viewHeight);
+    ctx.restore();
+   }
   }
   const [a,b]=rim;
   if(funk){
@@ -272,21 +276,17 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  }
  function shard(obstacle){
   const p=obstacle.points.map(([x,y])=>[drawX(x),y]),[left,tip,right]=p;
-  if(obstacle.kind==='roofTooth'||obstacle.kind==='bankTooth'){
-   path(ctx,p,'#142a29',theme.light,1.1);
-   path(ctx,[[left[0]+3,left[1]],[tip[0],tip[1]],[right[0]-4,right[1]]],null,tint+'96',1.2);
-   return;
-  }
+  const tooth=obstacle.kind==='roofTooth'||obstacle.kind==='bankTooth';
   if(spikeAtlas.naturalWidth){
-   const width=right[0]-left[0],height=Math.abs(left[1]-tip[1]);
+   const width=right[0]-left[0],base=(left[1]+right[1])/2,height=Math.abs(base-tip[1]);
    ctx.save();
    tracePath(ctx,p);ctx.closePath();ctx.clip();
-   ctx.translate(tip[0],left[1]);
-   if(obstacle.kind==='ceiling')ctx.scale(1,-1);
+   ctx.transform(1,(right[1]-left[1])/width,0,tip[1]>base?-1:1,tip[0],base);
    // The atlas holds the flat triangular face in its left half.
    ctx.drawImage(spikeAtlas,0,0,spikeAtlas.naturalWidth/2,spikeAtlas.naturalHeight,-width/2,-height,width,height);
    ctx.restore();
   }else path(ctx,p,theme.wall,theme.light,1.5);
+  if(tooth)path(ctx,p,tint+'35',theme.light,1.15);
  }
  function drawBee(obstacle){
   const {x,y,radius}=obstacle,px=drawX(x);
@@ -328,6 +328,21 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    ctx.fillStyle=i%2?palette:'#effbff';ctx.fillRect(x-1.3,y-1.3,2.6,2.6);
   }
   ctx.restore();
+ }
+ function speedPortals(){
+  for(const portal of course.speedPortals??[]){
+   const x=drawX(portal.x);
+   if(x<-48||x>W+48)continue;
+   const {top,bottom}=tunnelAt(course,portal.x),y=(top+bottom)/2;
+   const color=['','#72deff','#89ff57','#ff94ee'][portal.tier];
+   if(speedAtlas?.naturalWidth)ctx.drawImage(speedAtlas,(portal.tier-1)*160,0,160,136,x-26,y-25,52,44);
+   else for(let i=0;i<portal.tier;i++){
+    const arrow=x+(i-(portal.tier-1)/2)*9;
+    path(ctx,[[arrow-8,y-17],[arrow+5,y],[arrow-8,y+17]],null,color,3);
+   }
+   const text=portal.tier+'×';
+   ctx.save();ctx.textAlign='center';label(ctx,text,x,y+32,13,color);ctx.restore();
+  }
  }
  function gateMarks(s,reduced){
   if(course.mode==='cube'){
@@ -435,10 +450,16 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  }
  return function draw(s,{phase,particles,reduced,width,height,deathAge,clearAge}){
   if(width!==W||height!==viewHeight){
-   W=width;viewHeight=height;top=(height-H)*.49;player=Math.min(maxRunnerPlayerX,width*.23);
+   W=width;viewHeight=height;player=Math.min(maxRunnerPlayerX,width*.23);
    sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,'#0b1021');sky.addColorStop(.73,'#181b32');sky.addColorStop(1,tint+'66');
    shade=ctx.createLinearGradient(0,0,0,height);shade.addColorStop(0,'#080d1f62');shade.addColorStop(.48,'#080d1f28');shade.addColorStop(1,'#080b18c6');
   }
+  if(course.cameraFollow){
+   const target=clamp((FLOOR-9-s.y)*.43,-14,72),dt=s.time-cameraTime;
+   cameraLift=dt>=0?cameraLift+(target-cameraLift)*(1-Math.exp(-dt*9)):target;
+   cameraTime=s.time;
+  }
+  top=(viewHeight-H)*.49+cameraLift;
   drawX=x=>player+x-s.x;
   tileShift=((s.x-player)%tileStep+tileStep)%tileStep;
   backdrop(s,reduced);
@@ -451,8 +472,10 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    else shard(obstacle);
   }
   const clock=reduced?0:s.time;
+  if(speedAtlas)speedPortals();
   if(course.miniAt)portal(drawX(course.miniAt),126,'#ffa0fc',clock,miniPortal,16);
-  const portalY=course.mode==='cube'?FLOOR-46:127;
+  const exit=course.mode==='wave'&&course.speedPortals?tunnelAt(course,course.end):null;
+  const portalY=exit?(exit.top+exit.bottom)/2:course.mode==='cube'?FLOOR-46:127;
   if(!course.endless)portal(drawX(course.end),portalY,'#ffd58c',clock,exitPortal,19);
   orbs(s,reduced);
   if(phase==='won'){

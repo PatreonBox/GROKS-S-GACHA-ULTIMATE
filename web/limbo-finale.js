@@ -62,7 +62,7 @@ export function openLimboFinale(viewport,seed,submit){
    arrange();
   }
   if(step===swaps.length){
-   setPhase('flight','Finish the mini-wave');return;
+   setPhase('flight','Finish the wave');return;
   }
   setPhase('shuffle','Keep flying. Follow the key.');
   const progress=Math.min(1,(now-started)/limboShuffleMs[step]);

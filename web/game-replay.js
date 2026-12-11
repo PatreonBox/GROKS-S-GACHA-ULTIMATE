@@ -1,6 +1,6 @@
 import {makeDrill,stepDrill,drillStep,pressForge,releaseForge,steerDrill,directDrillLane,shiftDrillLane} from './drill-physics.js';
 import {makeCourse,createEndlessCourse,newAttempt,pressRunner,advanceRunner,STEP} from './remix-physics.js';
-import {newTidalWave,stepTidalWave,tidalInput,tidalLength,tidalStep,tidalVideoVersion} from './tidal-video-rules.js';
+import {newTidalWave,stepTidalWave,tidalInput,tidalLengthFor,tidalStep,tidalVideoVersion} from './tidal-video-rules.js';
 
 const maxUnverifiedEndlessSeconds=300;
 
@@ -94,15 +94,16 @@ export function replayRemix(remix,session,proof,now,{finale=false}={}) {
 }
 
 export function replayTidalVideo(session,proof,now){
- if(![2,4,5,6,7,tidalVideoVersion].includes(session.video))throw Error('This recording attempt has expired. Start a new Tidal Wave attempt.');
+ if(![2,4,5,6,7,8,tidalVideoVersion].includes(session.video))throw Error('This recording attempt has expired. Start a new Tidal Wave attempt.');
+ const length=tidalLengthFor(session.video);
  const run=newTidalWave(session.video);
  const result=replay(proof,{
-  duration:now-session.start,step:tidalStep,maxSeconds:tidalLength+tidalStep,
+  duration:now-session.start,step:tidalStep,maxSeconds:length+tidalStep,
   apply:(kind,value)=>tidalInput(run,kind,value),
   advance:()=>stepTidalWave(run)
  });
  if(!result)throw Error('Finish the attempt before saving it.');
- return result==='clear'?100:Math.min(99,Math.floor(run.tick*tidalStep/tidalLength*100));
+ return result==='clear'?100:Math.min(99,Math.floor(run.tick*tidalStep/length*100));
 }
 
 export function replayEndlessRemix(remix,session,proof,now){

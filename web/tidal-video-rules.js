@@ -5,12 +5,15 @@ import {shoreFps,firstShoreFrame,shoreInsets} from './tidal-shore-samples.js';
 export {shoreFps as tidalVideoFps};
 export const tidalVideoId=86407629;
 export const tidalStep=1/120;
-export const tidalLength=27.067;
+export const tidalRecordingLength=27.067;
+export const tidalOutroTick=Math.ceil(tidalRecordingLength/tidalStep);
+export const tidalLength=31.4;
 export const tidalStart=tidalPortalContactAt;
 export const tidalWidth=800,tidalHeight=500,tidalX=304;
 export const tidalWaveCeiling=40,tidalWaveFloor=422; // Fixed boundaries used by older replays.
-export const tidalVideoMode='video-timed-wave';
-export const tidalVideoVersion=8;
+export const tidalVideoMode='video-wave-outro';
+export const tidalVideoVersion=9;
+export const tidalLengthFor=version=>version>=9?tidalLength:tidalRecordingLength;
 const legacyWaveStart=3.67,speedBoostAt=4.60,flightInsetDuration=.30;
 const waveOffsets=[false,true].map(mini=>[false,true].map(held=>waveVerticalOffsets(held,mini)));
 export const tidalPortals=[
@@ -21,6 +24,7 @@ export const tidalPortals=[
 // Measured by tracking horizontal movement across six bands of the shipped recording.
 export function tidalScrollSpeed(time,version=tidalVideoVersion){
  if(time<(version>=6?tidalStart:legacyWaveStart))return 0;
+ if(version>=9&&time>tidalOutroTick*tidalStep)return 608;
  return time<speedBoostAt?392:902;
 }
 
@@ -52,6 +56,20 @@ export function tidalShoreY(tick,upper){
  return upper?depth:tidalHeight-depth;
 }
 
+const outroBanks=[
+ [0,25,478],[.55,58,439],[1.12,132,377],[1.73,60,311],[2.31,103,411],
+ [2.94,143,350],[3.53,63,310],[4.1,77,428],[4.55,50,454],[5.7,50,454]
+];
+export function tidalFlightEdge(tick,upper,version=tidalVideoVersion){
+ if(version<9||tick<=tidalOutroTick)return tidalShoreY(tick,upper);
+ const time=(tick-tidalOutroTick)*tidalStep,edge=upper?1:2;
+ for(let i=1;i<outroBanks.length;i++){
+  const before=outroBanks[i-1],after=outroBanks[i];
+  if(time<=after[0])return before[edge]+(after[edge]-before[edge])*(time-before[0])/(after[0]-before[0]);
+ }
+ return outroBanks.at(-1)[edge];
+}
+
 function firstContact(previousGap,nextGap){
  if(nextGap>0||nextGap>previousGap)return Infinity;
  return previousGap>0?previousGap/(previousGap-nextGap):0;
@@ -61,8 +79,8 @@ function hitShore(run,beforeY,stride,from,to){
  // The forward tip is solid. Decorative rear fins can rotate when the player
  // presses or releases without expanding the hitbox on the very same tick.
  const reach=waveOffsets[Number(run.mini)][0][1];
- const ceiling=firstContact(beforeY-reach-tidalShoreY(from,true),run.y-reach-tidalShoreY(to,true));
- const floor=firstContact(tidalShoreY(from,false)-beforeY-reach,tidalShoreY(to,false)-run.y-reach);
+ const ceiling=firstContact(beforeY-reach-tidalFlightEdge(from,true,run.version),run.y-reach-tidalFlightEdge(to,true,run.version));
+ const floor=firstContact(tidalFlightEdge(from,false,run.version)-beforeY-reach,tidalFlightEdge(to,false,run.version)-run.y-reach);
  const fraction=Math.min(ceiling,floor);
  if(!Number.isFinite(fraction))return false;
  run.y=beforeY+(run.y-beforeY)*fraction;
@@ -152,7 +170,7 @@ export function stepTidalWave(run,notePoint){
    });
    run.turns.length=0;
    if(crashed)return 'crash';
-   return time>=tidalLength?'clear':null;
+   return time>=tidalLengthFor(run.version)?'clear':null;
   }
   const beforeY=run.y;
   run.distance+=stride;
@@ -181,5 +199,5 @@ export function stepTidalWave(run,notePoint){
    }
   }
  }
- return time>=tidalLength?'clear':null;
+ return time>=tidalLengthFor(run.version)?'clear':null;
 }

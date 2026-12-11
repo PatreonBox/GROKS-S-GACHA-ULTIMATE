@@ -38,7 +38,7 @@ import {chestOpeningSound,createPackSound,gachaResultSound} from '../web/pack-so
 import {playCardTurn} from '../web/card-combat.js';
 import {beforeReward,commandReward} from '../server/reward-cues.mjs';
 import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
-import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
+import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalLengthFor,tidalOutroTick,tidalFlightEdge,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
 import {createTidalRunClock,recordTidalHold,tidalFlightHistory} from '../web/tidal-video-runner.js';
 import {deployedCopyPrint} from '../web/card-serials.js';
 import {STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from '../web/remix-physics.js';
@@ -149,7 +149,7 @@ test('Breakwater stops at first contact with a sliding saw even when it reverses
 });
 
 test('current wave ramps use the same 45-degree geometry for play and replay',()=>{
- const gridEdge=([x0,y0],[x1,y1])=>x0===x1||y0===y1||Math.abs(x1-x0)===Math.abs(y1-y0);
+ const gridEdge=([x0,y0],[x1,y1])=>x0===x1||y0===y1||Math.abs(Math.abs(x1-x0)-Math.abs(y1-y0))<1e-8;
  for(const hazard of breakwaterCourse.hazards.filter(h=>h.kind!=='saw')){
   assert.ok(hazard.points.every((p,i)=>gridEdge(p,hazard.points.at(i-1))));
  }
@@ -556,31 +556,34 @@ test('The 14.93s spray stays open until the wave tip reaches the moving dark sho
  }
 });
 
-test('Updated Tidal Wave replays to the end and still verifies earlier overlay attempts',()=>{
+test('Tidal Wave clears the playable outro and still verifies earlier recordings',()=>{
  const run=newTidalWave(),trace=[];
  let result;
  while(!result){
   if(run.form==='cube'&&introTaps.includes(run.tick))tapTidalOrb(run,trace);
   if(run.form==='wave'){
-   const center=(tidalWaveCeiling+tidalWaveFloor)/2;
-   const held=run.y>center+(run.held?-95:95);
+   const outro=run.tick>=tidalOutroTick;
+   const center=outro?(tidalFlightEdge(run.tick+2,true)+tidalFlightEdge(run.tick+2,false))/2:(tidalWaveCeiling+tidalWaveFloor)/2;
+   const margin=outro?54:95;
+   const held=run.y>center+(run.held?-margin:margin);
    if(run.held!==held)recordTidalHold(run,trace,held,(run.tick+.25)*tidalStep);
   }
   result=stepTidalWave(run);
  }
  assert.equal(result,'clear');
+ assert.ok(run.tick*tidalStep>=30);
  assert.equal(run.portal,tidalPortals.length);
- assert.equal(replayTidalVideo({start:0,video:tidalVideoVersion},{ticks:run.tick,trace},30000),100);
+ assert.equal(replayTidalVideo({start:0,video:tidalVideoVersion},{ticks:run.tick,trace},tidalLength*1000),100);
  assert.throws(()=>replayTidalVideo({start:0,video:3},{},5000),/expired/);
  const legacyTrace=[53,83].flatMap(tick=>[[tick,'held',true],[tick,'held',false]]);
  assert.equal(replayTidalVideo({start:0,video:4},{ticks:512,trace:legacyTrace},5000),15);
  assert.equal(replayTidalVideo({start:0,video:5},{ticks:113,trace:[]},5000),3);
- for(const version of [6,7]){
+ for(const version of [6,7,8]){
   const earlier=newTidalWave(version),inputs=[];
   do{if(earlier.form==='cube'&&introTaps.includes(earlier.tick))tapTidalOrb(earlier,inputs);}
   while(!stepTidalWave(earlier));
   assert.equal(earlier.crashReason,'floor');
-  assert.equal(replayTidalVideo({start:0,video:version},{ticks:earlier.tick,trace:inputs},30000),Math.floor(earlier.tick*tidalStep/tidalLength*100));
+  assert.equal(replayTidalVideo({start:0,video:version},{ticks:earlier.tick,trace:inputs},30000),Math.floor(earlier.tick*tidalStep/tidalLengthFor(version)*100));
  }
 });
 

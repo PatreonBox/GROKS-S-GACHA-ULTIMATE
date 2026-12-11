@@ -61,7 +61,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  let launch=0,ticks=0,trace=[],traceStart=0,token=null,keyFinale,finalSave;
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0;
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
-  {loop:!course.musicSync,continuous:limbo});
+  {loop:course.musicLoop||!course.musicSync,continuous:limbo});
  const saw=breakwater?new Image():null;
  if(saw)saw.src=drillSprites.saw;
  const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):
@@ -282,6 +282,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     burst(s.x,s.y+9,6,avatar.color);
    }else if(s.event==='mini'||s.event==='flip'){
     burst(s.x,s.y,21,'#ffa0fc');
+   }else if(s.event==='speed'){
+    burst(s.x,s.y,10,color);
    }
    if(course.mode==='wave'){
     if(!s.trace.length)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
@@ -349,7 +351,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(limbo)keyFinale=openLimboFinale(viewport,session.keySeed,(slot,won)=>{
     if(phase==='paused')pendingKey=[won,slot];else finish(won,slot);
    });
-   attempt++;launch=automatic||course.musicSync?0:launchTime;setGdText(attemptLabel,'Attempt '+attempt);resultPanel.attempt();
+   attempt++;launch=automatic||course.musicSync||course.waveRunway?0:launchTime;setGdText(attemptLabel,'Attempt '+attempt);resultPanel.attempt();
    lastPercent=-1;draw();running();
   } catch(error){
    if(closed)return;
@@ -395,14 +397,12 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    }
   }
   if(pendingWaveCrash)return;
-  advanceTo(at);
-  if(phase!=='running')return;
+  advanceTo(at,course.mode==='wave');
+  if(phase!=='running'||pendingWaveCrash)return;
   if(course.mode==='wave'){
    if((s.waveTurns.at(-1)?.[1]??s.held)!==pressed){
     control('wave',[Math.max(s.waveTurns.at(-1)?.[0]??0,Math.min(1,carry/STEP)),pressed]);
    }
-   advanceTo(now,true);
-   if(phase==='running'&&!pendingWaveCrash)draw(now);
   }else if(pressed)control('press');
   else if(s.held)control('held',false);
  }

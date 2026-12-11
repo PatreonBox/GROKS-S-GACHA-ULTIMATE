@@ -1,5 +1,6 @@
 import {coastsOnRunway,waveRise,waveRunwaySeconds} from './remix-wave.js';
 import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-keys.js';
+import {arcadeDistanceAt,arcadeSpeed,speedChart} from './arcade-speeds.js';
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
 export const endlessDuration=300;
@@ -8,11 +9,13 @@ const rhythmCourseVersion=10;
 const contactVersion=11;
 const rebuiltArcadeVersion=12;
 const openRunwayVersion=13;
-export const remixPhysicsVersion=openRunwayVersion;
+const speedPortalVersion=14;
+export const remixPhysicsVersion=speedPortalVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
 const cubeGravity=1920,cubeJump=456;
+const cubeReach=3.4*spikeTile,cubeApex=54;
 const BALL_RADIUS=12,BALL_GRAVITY=1600;
 const bTrackSeconds=23.952;
 const bloodbathBlock=30,bloodbathGateGap=bloodbathBlock*1.2;
@@ -152,17 +155,108 @@ function arcadeWaveTunnel(nodes,remix,version){
 function setWaveWalls(course,nodes,remix,version){
  let tunnel=arcadeWaveTunnel(nodes,remix,version);
  if(version>=openRunwayVersion){
-  const runway=course.waveRunway=Math.round(course.speed*waveRunwaySeconds);
+  const runway=course.waveRunway=version>=speedPortalVersion?course.speed*.7:Math.round(course.speed*waveRunwaySeconds);
   if(nodes[0].x===0){
    const join=runway+211,{top,bottom}=tunnelAt({tunnel},join);
-   const roof=join-Math.round(top),bank=join-(VIEW_HEIGHT-Math.round(bottom));
+   const grounded=version>=speedPortalVersion;
+   const topStart=grounded?CEILING:0,bottomStart=grounded?FLOOR:VIEW_HEIGHT;
+   const rise=grounded?top-topStart:Math.round(top),drop=grounded?bottom-bottomStart:Math.round(bottom)-VIEW_HEIGHT;
+   const roof=join-(grounded?Math.abs(rise):rise),bank=join-(grounded?Math.abs(drop):-drop);
+   const roofSign=grounded?Math.sign(rise):1,bankSign=grounded?Math.sign(drop):-1;
    const cuts=[...new Set([runway,roof,bank,join])].sort((a,b)=>a-b);
-   const entrance=cuts.map(x=>({x,top:Math.max(0,x-roof),bottom:VIEW_HEIGHT-Math.max(0,x-bank)}));
+   const entrance=cuts.map(x=>({x,top:topStart+roofSign*Math.max(0,x-roof),bottom:bottomStart+bankSign*Math.max(0,x-bank)}));
+   if(grounded)entrance.unshift({x:-VIEW_WIDTH,top:topStart,bottom:bottomStart});
    tunnel=[...entrance,...tunnel.filter(node=>node.x>join)];
   }
  }
  course.tunnel=tunnel;
  course.hazards=tunnelWalls(tunnel);
+}
+
+const waveCharts={
+ RINGS:{seconds:32,portals:[[5,2],[10,3],[25,2],[29,1]],width:61,
+  hills:[76,101,84,69,91,109,77,95],valleys:[191,176,213,196,177,205,193,217]},
+ GEO:{seconds:31.5,portals:[[8,2],[16,1],[22,2],[28,1]],width:58,
+  hills:[98,79,115,99,75,88,113],valleys:[196,189,175,205,170,213,185]},
+ MINI:{seconds:31,portals:[[6,2],[13,1],[25,2],[28,1]],width:62,mini:15,
+  hills:[112,101,88,115,98,79,106],valleys:[173,188,204,171,189,210,185]},
+ SURF:{seconds:31.5,portals:[[7,2],[15,1],[21,2],[27,1]],width:61,
+  hills:[101,81,109,91,73,105],valleys:[191,173,187,210,194,182]},
+ KEY:{seconds:31,portals:[[15,2],[22,1]]}
+};
+
+function chartedWave(remix){
+ const chart=waveCharts[remix.mark]??waveCharts.SURF;
+ const course={mode:'wave',...speedChart(chart.seconds,chart.portals),gates:[],orbs:[],gaps:[],
+  waveRunway:arcadeSpeed[1]*.7,musicSync:true,musicLoop:['GEO','KEY','MINI'].includes(remix.mark)};
+ if(remix.mark==='KEY'){
+  // Long, staggered triangles leave the center of the room visible during the keys.
+  course.tunnel=[{x:-VIEW_WIDTH,top:CEILING,bottom:FLOOR}];
+  for(let x=0;x<course.end+VIEW_WIDTH;x+=480)course.tunnel.push({x,top:CEILING,bottom:FLOOR});
+  course.hazards=tunnelWalls(course.tunnel);
+  const heights=[91,94,104,88,112,96,106,90,109,99,85,116];
+  const beats=[1.24,1.05,1.36,1.18,1.46,1.16];
+  for(let time=1.16,index=0;time<course.duration-1.1;time+=beats[index++%beats.length]){
+   const x=arcadeDistanceAt(course,time),height=heights[index%heights.length];
+   const roof=index%2===1,edge=roof?CEILING:FLOOR;
+   const tip=edge+(roof?height:-height);
+   course.hazards.push(shape([[x-height,edge],[x,tip],[x+height,edge]],roof?'roofTooth':'bankTooth'));
+  }
+  return course;
+ }
+ const {width,hills,valleys}=chart;
+ const first=course.waveRunway+125,initial=171;
+ const node=(x,y)=>({x,top:y-width,bottom:y+width});
+ const roof=first-(initial-width-CEILING),bank=first-(FLOOR-initial-width);
+ const tunnel=[{x:-VIEW_WIDTH,top:CEILING,bottom:FLOOR},
+  {x:roof,top:CEILING,bottom:FLOOR},
+  {x:bank,top:CEILING+bank-roof,bottom:FLOOR},node(first,initial)];
+ let x=first,y=initial;
+ for(let i=0;x<course.end+VIEW_WIDTH;i++){
+  const phase=Math.floor(i/(hills.length*2));
+  const points=i%2===0?hills:valleys;
+  const next=points[(Math.floor(i/2)+phase)%points.length];
+  x+=Math.abs(y-next);y=next;tunnel.push(node(x,y));
+ }
+ course.tunnel=tunnel;
+ course.hazards=tunnelWalls(tunnel);
+ if(chart.mini)course.miniAt=arcadeDistanceAt(course,chart.mini);
+ if(remix.mark==='RINGS'){
+  course.gates=Array.from({length:9},(_,i)=>({x:arcadeDistanceAt(course,3.5+i*3.18)}));
+ }
+ return course;
+}
+
+const processingHalfGap=21,processingTooth=18,processingHalfWidth=processingHalfGap+processingTooth;
+function processingPassage(course,gates,from,to){
+ const node=(x,y,half=processingHalfWidth)=>({x,top:y-half,bottom:y+half});
+ const centers=gates.map(gate=>({...gate,y:99+gate.value*64}));
+ const entry=centers[0];
+ course.gates=centers;
+ course.tunnel=[
+  node(from,entry.y,from===0?98:processingHalfWidth),
+  ...centers.flatMap(({x,y})=>[node(x-66,y),node(x+67,y)]),
+  node(to,centers.at(-1).y)
+ ];
+ course.hazards=tunnelWalls(course.tunnel);
+ const spacing=48;
+ for(let x=Math.ceil((from+15)/spacing)*spacing;x+15<to;x+=spacing){
+  if(x<entry.x-50&&from===0)continue;
+  const {top,bottom}=tunnelAt(course,x),center=(top+bottom)/2;
+  for(const [edge,kind,tip] of [['top','roofTooth',center-processingHalfGap],['bottom','bankTooth',center+processingHalfGap]]){
+   course.hazards.push(shape([[x-13,tunnelAt(course,x-13)[edge]],[x,tip],[x+13,tunnelAt(course,x+13)[edge]]],kind));
+  }
+ }
+}
+
+function processingFlight(remix,legacy){
+ const previous=tunnelCourse(remix,legacy);
+ const speed=arcadeSpeed[1],end=speed*(previous.end/previous.speed+10);
+ const pattern=[...remix.pattern,.49,.61,.34,.50,.67,.41,.59,.46,.57];
+ const gates=pattern.map((value,index)=>({x:365+index*346,value}));
+ const course={mode:'ship',speed,end,orbs:[],gaps:[],musicSync:true};
+ processingPassage(course,gates,0,end+VIEW_WIDTH);
+ return course;
 }
 
 function shipTeeth(course){
@@ -253,22 +347,24 @@ function bloodbathChamber(course,gates,from,to){
 
 function bloodbathLayout(course,gates,from,to,version){
  if(version<6){bloodbathChamber(course,gates,from,to);return;}
- const node=(x,y)=>({x,top:y-bloodbathBlock,bottom:y+bloodbathBlock});
+ const half=version>=speedPortalVersion?37.5:bloodbathBlock;
+ const plateau=version>=speedPortalVersion?86:60;
+ const node=(x,y)=>({x,top:y-half,bottom:y+half});
  course.gates=gates.map(gate=>({...gate,y:bloodbathTerraces[gate.index%bloodbathTerraces.length]}));
- // Matching floor and ceiling bends keep two blocks of space even between terraces.
+ // Matching floor and ceiling bends maintain the clearance between terraces.
  course.tunnel=[
   node(from,course.gates[0].y),
-  ...course.gates.flatMap(({x,y})=>[node(x-60,y),node(x+60,y)]),
+  ...course.gates.flatMap(({x,y})=>[node(x-plateau,y),node(x+plateau,y)]),
   node(to,course.gates.at(-1).y)
  ];
  course.hazards=tunnelWalls(course.tunnel);
 }
 
 function bloodbathFlight(seconds,version){
- const speed=266,end=speed*seconds;
+ const speed=version>=speedPortalVersion?arcadeSpeed[3]:266,end=speed*seconds;
  const course={mode:'ship',speed,end,orbs:[],gaps:[]};
  const centers=version<6?bloodbathCenters:bloodbathTerraces;
- const gates=centers.map((_,index)=>({x:416+index*275,index}));
+ const gates=centers.map((_,index)=>({x:(416+index*275)*speed/266,index}));
  bloodbathLayout(course,gates,0,end+VIEW_WIDTH,version);
  return course;
 }
@@ -299,23 +395,34 @@ const nightmareWalls=[
  {heights:[2,4,4,3,2],pad:1,width:8,spikes:[1,2]}
 ];
 
-function nightmareChamber(course,gates,from,to){
+const nightmareRooms=[
+ {heights:[1,2,3,4,2],pad:1,width:7,spikes:[2]},
+ {heights:[3,4,2,2],pad:1,width:6,spikes:[0,3]},
+ {heights:[2,3,2,3,2],pad:2,width:7,spikes:[2]},
+ {heights:[2,2,4,3],pad:1,width:7,spikes:[0,3]},
+ {heights:[3,3,1,3,2],pad:1,width:8,spikes:[1,3]},
+ {heights:[1,3,4,3,2],pad:1,width:7,spikes:[1,3]}
+];
+
+function nightmareChamber(course,gates,from,to,version){
  const {top,bottom}=ballPassage(course,from,to),tile=30;
+ const squared=version>=speedPortalVersion,rooms=squared?nightmareRooms:nightmareWalls;
  function wall(x,tilesWide,tilesHigh,ceiling){
   const height=tilesHigh*tile;
   course.hazards.push({...block(x,ceiling?top:bottom-height,tilesWide*tile,height),tile});
  }
  course.gates=gates.map(gate=>{
-  const {x,index,value}=gate,ceiling=index%2===1;
-  const {heights,pad,width,spikes}=nightmareWalls[(index+Math.max(0,value-1))%nightmareWalls.length];
-  wall(x-118,width,pad,!ceiling);
+  const {index,value}=gate,ceiling=index%2===1;
+  const x=squared?Math.round(gate.x/tile)*tile:gate.x;
+  const {heights,pad,width,spikes}=rooms[(index+Math.max(0,value-1))%rooms.length];
+  wall(x-(squared?120:118),width,pad,!ceiling);
   for(const [i,depth] of heights.entries()){
    const left=x+i*tile;
    wall(left,1,depth,ceiling);
-   if(spikes.includes(i))course.hazards.push(spike(left+tile/2,ceiling?top+depth*tile:bottom-depth*tile,19,23,ceiling));
+   if(spikes.includes(i))course.hazards.push(spike(left+tile/2,ceiling?top+depth*tile:bottom-depth*tile,19,squared?tile:23,ceiling));
   }
-  course.hazards.push(spike(x-25,ceiling?top:bottom,26,24,ceiling));
-  return {...gate,ceiling,flipAt:x-138};
+  course.hazards.push(spike(x-(squared?tile/2:25),ceiling?top:bottom,26,squared?tile:24,ceiling));
+  return {...gate,x,ceiling,flipAt:x-138};
  });
 }
 
@@ -323,7 +430,7 @@ function ballCourse(r,version){
  const gates=r.pattern.map((value,index)=>({index,x:371+index*353,value}));
  const end=gates.at(-1).x+245;
  const course={mode:'ball',gates,end,speed:250,orbs:[],gaps:[]};
- if(r.mark==='SNOOZE'&&version>=openRunwayVersion)nightmareChamber(course,gates,0,end+VIEW_WIDTH);
+ if(r.mark==='SNOOZE'&&version>=openRunwayVersion)nightmareChamber(course,gates,0,end+VIEW_WIDTH,version);
  else ballChamber(course,gates,0,end+VIEW_WIDTH);
  return course;
 }
@@ -401,16 +508,34 @@ const cubeCharts={
  '99%':[[316,'triple'],[550,'landing'],[808,'bridge'],[1041,'tall'],[1296,'leap'],
   [1530,'triple'],[1765,'landing'],[2013,'bridge'],[2261,'tall'],[2502,'bridge']]
 };
+const funkTerraces=[
+ [0,246],[653,246],[744,200],[875,200],[951,170],[1130,170],
+ [1207,197],[1378,197],[1452,165],[1630,165],[1686,188],[1870,188],
+ [1942,210],[2110,210],[2190,186],[2348,186],[2438,213],[2590,213]
+];
+
+function cubeJumpPhysics(speed){
+ const flight=cubeReach/speed;
+ return {gravity:8*cubeApex/(flight*flight),velocity:4*cubeApex/flight};
+}
+
 function addCubeShape(course,x,pattern,version){
  const {gap,spikes}=cubeShapes[pattern];
- const spacing=version>=contactVersion?(course.speed<300?.54:.70):1;
+ const spacing=version>=speedPortalVersion?(pattern==='bridge'?.44:.54):version>=contactVersion?(course.speed<300?.54:.70):1;
  if(gap)course.gaps.push([x+gap[0]*spacing,x+gap[1]*spacing]);
- for(const [offset,height] of spikes)course.hazards.push(spike(x+offset*spacing,FLOOR,height,version>=contactVersion?24:25));
+ for(const [offset,height] of spikes){
+  const at=x+offset*spacing,base=course.cameraFollow?groundAt(course,at)??FLOOR:FLOOR;
+  course.hazards.push(spike(at,base,height,version>=contactVersion?24:25));
+ }
 }
 function flatCubeCourse(r,version){
  const chart=cubeCharts[r.mark],gates=chart.map(([x])=>({x,value:1}));
  const end=gates.at(-1).x+221,speed=r.mark==='8 BIT'?277:r.mark==='99%'?316:305;
  const course={mode:'cube',gates,end,speed,gaps:[],hazards:[],orbs:[],floor:[{x:0,y:FLOOR},{x:end+VIEW_WIDTH,y:FLOOR}]};
+ if(r.mark==='99%'&&version>=speedPortalVersion){
+  course.cameraFollow=true;
+  course.floor=[...funkTerraces.map(([x,y])=>({x,y})),{x:3184,y:FLOOR},{x:end+VIEW_WIDTH,y:FLOOR}];
+ }
  for(const [x,pattern] of chart)addCubeShape(course,x,pattern,version);
  return course;
 }
@@ -480,30 +605,43 @@ function funkFinaleCourse(remix,version){
 }
 
 function funkBeatCourse(remix,version){
+ const current=version>=speedPortalVersion;
  const course=flatCubeCourse(remix,version),end=3200,finale=2576,finaleJump=2781;
  const beat=.5,lastOrb=end*.99,lastBeat=33.56,beatWidth=course.speed*beat;
  const centers=[lastOrb-2*beatWidth,lastOrb-beatWidth,lastOrb];
  Object.assign(course,{end,finale,finaleJump,beat,beatOrigin:lastOrb,musicOffset:lastBeat-lastOrb/course.speed,requiredOrbs:3,
-  beatPlatforms:[{left:2580,right:2683,base:FLOOR,lead:3,steps:4,drop:13},
-   {left:2683,right:2804,base:FLOOR,lead:3,steps:4,drop:13}]});
- if(version>=openRunwayVersion)course.musicLead={seconds:2,until:lastOrb/course.speed-8*beat};
- course.floor[1].x=end+VIEW_WIDTH;
+  beatPlatforms:[{left:2580,right:2683,base:current?213:FLOOR,lead:current?4:3,steps:4,drop:13},
+   {left:2683,right:2804,base:current?227:FLOOR,lead:current?3.5:3,steps:4,drop:13}]});
+ if(version>=openRunwayVersion){
+  const advance=current?1.3:0;
+  course.musicLead={seconds:2+advance,until:lastOrb/course.speed-8*beat-advance};
+ }
+ course.floor.at(-1).x=end+VIEW_WIDTH;
  course.gaps.push([2580,3184]);
  course.gates.push(...centers.map(x=>({x,value:1})));
  for(const [x,base,count] of [[2836,280,3],[2940,270,1],[3017,261,2],[3100,251,2]]){
   for(let i=0;i<count;i++)course.hazards.push(spike(x+i*24,base,23,24));
   course.hazards.push(block(x-12,base,count*24,VIEW_HEIGHT-base));
  }
- for(const [x,y,count] of [[2869,109,1],[3010,78,2]]){
+ const ceilingSpikes=current?[[2830,101,1],[3001,60,2]]:[[2869,109,1],[3010,78,2]];
+ for(const [x,y,count] of ceilingSpikes){
   course.hazards.push(block(x-13,CEILING,count*26,y-CEILING));
   for(let i=0;i<count;i++)course.hazards.push(spike(x+i*26,y,23,26,true));
  }
  course.hazards.push(block(3188,198,17,FLOOR-198),spike(3196,198,16,17));
  const launchY=groundAt(course,finaleJump)-CUBE_RADIUS,powers=[525,548,510];
+ const jump=current?cubeJumpPhysics(course.speed):{velocity:cubeJump,gravity:cubeGravity};
+ if(current){
+  const first=(centers[0]-finaleJump)/course.speed;
+  const firstY=launchY-jump.velocity*first+.5*jump.gravity*first*first;
+  powers[0]=jump.gravity*beat/2+(firstY-184)/beat;
+  powers[1]=jump.gravity*beat/2+(184-161)/beat;
+  powers[2]=660;
+ }
  let previous=finaleJump,y=launchY;
  for(const [i,x] of centers.entries()){
   const dt=(x-previous)/course.speed;
-  y-=(i?powers[i-1]:cubeJump)*dt-.5*cubeGravity*dt**2;
+  y-=(i?powers[i-1]:jump.velocity)*dt-.5*jump.gravity*dt**2;
   course.orbs.push({x,y,rx:i===2?15:21,ry:i===2?20:25,power:powers[i],tight:i===2});
   previous=x;
  }
@@ -511,6 +649,7 @@ function funkBeatCourse(remix,version){
 }
 
 function indexCourse(course,version){
+ if(course.mode==='cube'&&version>=speedPortalVersion)course.cubePhysics??=cubeJumpPhysics(course.speed);
  if(version>=tileSpikeVersion)course.hazards=course.hazards.map(hazard=>{
   if(hazard.kind!=='spike'&&hazard.kind!=='ceiling')return hazard;
   const width=Math.min(spikeTile,hazard.maxX-hazard.minX);
@@ -535,7 +674,8 @@ export function* hazardsBetween(course,left,right){
 
 export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVersion}={}){
  let course;
- if(remix.mark==='KEY'){
+ if(remix.mode==='wave'&&version>=speedPortalVersion)course=chartedWave(remix);
+ else if(remix.mark==='KEY'){
   course=version>=4?limboFlight(remix):tunnelCourse(version<3?{...remix,...limboShip}:{...remix,duration:legacyLimboApproachSeconds},legacy);
  }else if(remix.mark==='DRAIN'){
   const previous=cubeCourse({...remix,mode:'cube'},legacy);
@@ -544,6 +684,7 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
  else if(remix.mark==='BLINK')course=version>=rhythmCourseVersion?spyCourse(version):version>=7?flatCubeCourse(remix):cubeCourse(remix,legacy);
  else if(remix.mode==='ball')course=version>=4?ballCourse(remix,version):cubeCourse({...remix,mode:'cube'},legacy);
  else if(remix.mark==='99%')course=version>=rhythmCourseVersion?funkFinaleCourse(remix,version):funkCourse(remix,version);
+ else if(remix.mark==='CIRCUIT'&&version>=speedPortalVersion)course=processingFlight(remix,legacy);
  else if(remix.mark==='CIRCUIT'&&version>=rebuiltArcadeVersion){
   const previous=tunnelCourse(remix,legacy),pattern=[...remix.pattern,.49,.61,.34,.50,.67,.41,.59,.46,.57];
   course=tunnelCourse({...remix,pattern,duration:previous.end/previous.speed+10},legacy);
@@ -551,7 +692,7 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
  }
  else if(remix.mode==='cube'&&version>=7&&cubeCharts[remix.mark])course=flatCubeCourse(remix,version);
  else course=remix.mode==='cube'?cubeCourse(remix,legacy):tunnelCourse(remix,legacy);
- if(course.mode==='wave'&&version>=8)setWaveWalls(course,course.tunnel,remix,version);
+ if(course.mode==='wave'&&version>=8&&!course.speedPortals)setWaveWalls(course,course.tunnel,remix,version);
  if((remix.mark==='MINI'&&version>=4)||(remix.mark==='RINGS'&&version>=7)||['99%','BLINK'].includes(remix.mark))course.musicSync=true;
  return indexCourse({...course,legacy,waveVersion:version},version);
 }
@@ -559,15 +700,17 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
 export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
  const rules=remix.mark==='KEY'?{...remix,...limboShip}:remix;
  const bloodbath=remix.mark==='DRAIN'&&version>=5;
+ const fastBloodbath=bloodbath&&version>=speedPortalVersion;
  const spy=remix.mark==='BLINK'&&version>=rhythmCourseVersion;
  const nightmare=remix.mark==='SNOOZE'&&version>=openRunwayVersion;
+ const processing=remix.mark==='CIRCUIT'&&version>=speedPortalVersion;
  const oldMode=rules.mode==='ball'&&version<4||remix.mark==='DRAIN'&&!bloodbath||remix.mark==='BLINK'&&!spy;
  const {tier,pattern}=rules,mode=oldMode?'cube':rules.mode;
  const wave=mode==='wave',cube=mode==='cube',ball=mode==='ball';
- const speed=ball?(spy?282:250):(wave?280:mode==='ship'?240:249)+tier*(wave?4:2.6);
- const firstX=cube?430:ball?371:405,spacing=cube?329:ball?353:311;
+ const speed=fastBloodbath?arcadeSpeed[3]:processing?arcadeSpeed[1]:ball?(spy?282:250):(wave?280:mode==='ship'?240:249)+tier*(wave?4:2.6);
+ const firstX=cube?430:ball?371:405,spacing=fastBloodbath?545:cube?329:ball?353:311;
  const course={mode,speed,end:Infinity,endless:true,firstGate:0,gates:[],hazards:[],orbs:[],gaps:[]};
- if(nightmare)course.waveVersion=version;
+ if(nightmare||version>=speedPortalVersion)course.waveVersion=version;
  let anchor=-Infinity;
  function random(index,salt){
   let h=(seed^Math.imul(index+1,0x9e3779b1)^Math.imul(salt,0x85ebca77))>>>0;
@@ -586,11 +729,13 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
   course.hazards=[];course.firstGate=first;
   if(bloodbath){
    bloodbathLayout(course,gates,begin,tail,version);
+  }else if(processing){
+   processingPassage(course,gates,begin,tail);
   }else if(spy){
    spyChamber(course,gates,begin,tail,version);
   }else if(ball){
    course.gates=gates;
-   if(nightmare)nightmareChamber(course,gates,begin,tail);
+   if(nightmare)nightmareChamber(course,gates,begin,tail,version);
    else ballChamber(course,gates,begin,tail);
   }else if(cube){
    course.floor=[{x:begin,y:FLOOR}];
@@ -665,9 +810,9 @@ function circleTouches(poly,x,y,r){
  }
  return inside;
 }
-export function runnerWaveVelocity(course,held,mini){
+export function runnerWaveVelocity(course,held,mini,speed=course.speed){
  const oldMini=mini&&!(course.waveVersion>=3);
- return oldMini?waveRise(course.speed,held)*(course.legacy?1.19:1.37):waveRise(course.speed,held,mini);
+ return oldMini?waveRise(speed,held)*(course.legacy?1.19:1.37):waveRise(speed,held,mini);
 }
 function rollBall(s,course,dt,beforeY){
  if(s.queued>0){
@@ -714,12 +859,28 @@ export function stepWaveTurns(state,dt,step,onCorner){
 }
 
 export function advanceRunner(s,course,remix,dt,onCorner){
- if(!s.waveTurns?.length)return stepRunner(s,course,remix,dt);
- return stepWaveTurns(s,dt,span=>stepRunner(s,course,remix,span),onCorner);
+ if(!s.waveTurns?.length)return stepCourse(s,course,remix,dt);
+ return stepWaveTurns(s,dt,span=>stepCourse(s,course,remix,span),onCorner);
 }
-function stepRunner(s,course,remix,dt){
+function stepCourse(s,course,remix,dt){
+ if(!course.speedPortals)return stepRunner(s,course,remix,dt);
+ let speed=course.speed,event=null;
+ for(const portal of course.speedPortals){
+  if(portal.x<=s.x){speed=portal.speed;continue}
+  const span=(portal.x-s.x)/speed;
+  if(span>dt)break;
+  const status=stepRunner(s,course,remix,span,speed);
+  if(status!=='running')return status;
+  s.x=portal.x;
+  dt-=span;speed=portal.speed;event=s.event||'speed';
+ }
+ const status=dt>0?stepRunner(s,course,remix,dt,speed):'running';
+ s.event=s.event||event;
+ return status;
+}
+function stepRunner(s,course,remix,dt,speed=course.speed){
  const beforeX=s.x,beforeY=s.y;
- s.time+=dt;s.x+=course.speed*dt;s.event=null;
+ s.time+=dt;s.x+=speed*dt;s.event=null;
  course.ensure?.(s.x);
  if(course.miniAt&&s.x>=course.miniAt&&!s.mini){s.mini=true;s.event='mini'}
  if(course.mode==='cube'){
@@ -729,10 +890,10 @@ function stepRunner(s,course,remix,dt){
    const orb=course.orbs[candidate];s.orbs.add(candidate);s.vy=-orb.power;s.ground=false;
    s.queued=0;s.event='orb';s.lastOrb=orb;
   }else if(s.ground&&(s.queued>0||s.held)){
-   s.vy=-(course.waveVersion>=contactVersion?cubeJump:JUMP);s.ground=false;s.queued=0;s.event='jump';
+   s.vy=-(course.cubePhysics?.velocity??(course.waveVersion>=contactVersion?cubeJump:JUMP));s.ground=false;s.queued=0;s.event='jump';
   }
   const beforeFloor=groundAt(course,beforeX),floor=groundAt(course,s.x);
-  s.vy+=(course.waveVersion>=contactVersion?cubeGravity:GRAVITY)*dt;s.y+=s.vy*dt;
+  s.vy+=(course.cubePhysics?.gravity??(course.waveVersion>=contactVersion?cubeGravity:GRAVITY))*dt;s.y+=s.vy*dt;
   const supported=floor!==null&&(s.ground||(s.vy>=0&&
    beforeY+CUBE_RADIUS<=(beforeFloor??floor)+3&&s.y+CUBE_RADIUS>=floor));
   if(supported){
@@ -746,12 +907,15 @@ function stepRunner(s,course,remix,dt){
   const runway=course.mode==='wave'&&beforeX<course.waveRunway;
   if(course.mode==='wave'){
    if(runway&&s.held)s.waveSteered=true;
-   s.vy=coastsOnRunway(course,s,s.held,beforeX)?0:runnerWaveVelocity(course,s.held,s.mini);
+   s.vy=coastsOnRunway(course,s,s.held,beforeX)?0:runnerWaveVelocity(course,s.held,s.mini,speed);
   }
   else s.vy=clamp(s.vy+(s.held?(course.legacy?-920:-890):730)*dt,-225,235);
   s.y+=s.vy*dt;
-  if(runway)s.y=clamp(s.y,CEILING,VIEW_HEIGHT-CEILING);
-  const angle=Math.atan2(s.vy,course.speed);
+  if(runway){
+   const grounded=course.waveVersion>=speedPortalVersion;
+   s.y=clamp(s.y,grounded?CEILING+7:CEILING,grounded?FLOOR-7:VIEW_HEIGHT-CEILING);
+  }
+  const angle=Math.atan2(s.vy,speed);
   s.angle=course.mode==='ship'&&!course.legacy?mix(s.angle,angle,1-Math.exp(-dt*14)):angle;
   s.radius=s.mini?4.3:course.mode==='wave'?6:7.5;
  }

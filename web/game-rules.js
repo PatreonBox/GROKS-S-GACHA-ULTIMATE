@@ -40,7 +40,7 @@ export function newWallet() {
 const levelId = value => Number.isSafeInteger(value)&&value>0;
 const key = value => typeof value==='string'&&value.length>0&&value.length<=80;
 const within = (value,min,max) => Number.isSafeInteger(value)&&value>=min&&value<=max;
-const tidalAttemptVersions=new Map([[tidalVideoMode,tidalVideoVersion],['video-shoreline',7],['video-contact',6]]);
+const tidalAttemptVersions=new Map([[tidalVideoMode,tidalVideoVersion],['video-timed-wave',8],['video-shoreline',7],['video-contact',6]]);
 function requireRule(valid,message) {if(!valid)throw Error(message);}
 function requireLevel(wallet,level,name){
  requireRule(level===0||playerProgress(wallet.playerXp).level>=level,'Reach Level '+level+' to unlock '+name+'.');
@@ -577,7 +577,7 @@ const rules={
   }else{
    percent=run.video?replayTidalVideo(run,proof,now):replayRemix(remix,run,proof,now);
    if(limbo&&percent===100){
-    if(liveKeys)requireRule(within(proof?.key,0,7),'Choose the key after finishing the mini-wave.');
+    if(liveKeys)requireRule(within(proof?.key,0,7),'Choose the key after finishing the wave.');
     percent=liveKeys&&proof.key===limboPattern(run.keySeed).answer?100:99;
    }
   }

@@ -10,14 +10,15 @@ import {collectibleFront} from '../web/card-frame.js';
 import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
-import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,VIEW_HEIGHT} from '../web/remix-physics.js';
+import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR} from '../web/remix-physics.js';
+import {arcadeSpeed} from '../web/arcade-speeds.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
 import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
 import {activeDrillGate,drillPace,drillStep,makeDrill,sawRadius,stepDrill} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunContact,sawRunRoad,sawRunRotor,sawRunVersion} from '../web/saw-run-physics.js';
 import {moveSawOverTerrain,sawBridgePose,sawBridgeSupports,sawTerrainAt} from '../web/saw-run-terrain.js';
-import {drillInput,replayDrill,seededRandom} from '../web/game-replay.js';
+import {drillInput,replayDrill,replayRemix,seededRandom} from '../web/game-replay.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
 import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
 import {assignHouseResident} from '../web/kingdom-computer.js';
@@ -94,18 +95,20 @@ test('Normal award flames use the full-size face and demons can switch to the ma
  assert.equal(levelRating(97493518,'Easy Demon').baseLabel,'Easy Demon');
 });
 
-test('current wave corridors are pointed and Breakwater has a full 45-degree route',()=>{
- const diagonal=(dx,dy)=>assert.ok(dx>0&&dx===Math.abs(dy));
+test('30-second wave courses and Breakwater have true 45-degree terrain',()=>{
+ const diagonal=(dx,dy)=>assert.ok(dx>0&&Math.abs(dx-Math.abs(dy))<1e-8);
  for(const remix of remixes.filter(r=>r.mode==='wave')){
+  assert.ok(makeCourse(remix).duration>=30,remix.level);
   for(const course of [makeCourse(remix),createEndlessCourse(remix,29)]){
    if(course.mode!=='wave')continue;
    for(let i=1;i<course.tunnel.length;i++){
     const a=course.tunnel[i-1],b=course.tunnel[i];
-    if(a.top>0||b.top>0)diagonal(b.x-a.x,b.top-a.top);
-    if(a.bottom<VIEW_HEIGHT||b.bottom<VIEW_HEIGHT)diagonal(b.x-a.x,b.bottom-a.bottom);
+    if(a.top!==b.top)diagonal(b.x-a.x,b.top-a.top);
+    if(a.bottom!==b.bottom)diagonal(b.x-a.x,b.bottom-a.bottom);
    }
   }
  }
+ assert.ok(breakwaterCourse.end/breakwaterCourse.speed>=30);
  for(const h of breakwaterCourse.hazards.filter(h=>h.kind!=='saw'))
   for(let i=1;i<h.points.length;i++)diagonal(h.points[i][0]-h.points[i-1][0],h.points[i][1]-h.points[i-1][1]);
  // Explore both directions on a four-frame input grid using the actual moving saws and swept collisions.
@@ -123,29 +126,49 @@ test('current wave corridors are pointed and Breakwater has a full 45-degree rou
  assert.ok(cleared);
 });
 
-test('Wave retries get an open runway and coast until the first input',()=>{
+test('Wave retries coast over a grounded 0.7-second runway',()=>{
  for(const remix of remixes.filter(r=>r.mode==='wave')){
   for(const course of [makeCourse(remix),createEndlessCourse(remix,29)]){
    if(course.mode!=='wave')continue;
-   assert.ok(course.waveRunway/course.speed>1.1,remix.level);
-   assert.deepEqual([...hazardsBetween(course,0,course.waveRunway-.01)],[],remix.level);
+   assert.ok(Math.abs(course.waveRunway/course.speed-.7)<1e-9,remix.level);
+   const opening=[...hazardsBetween(course,0,course.waveRunway-.01)];
+   assert.ok(opening.some(h=>h.kind==='bank'&&h.minY===FLOOR),remix.level);
+   assert.ok(opening.every(h=>h.kind==='bank'&&h.minY===FLOOR||h.kind==='roof'&&h.maxY===CEILING),remix.level);
    const original=newAttempt(course);
    original.held=true;
-   for(let step=0;step<190;step++)assert.equal(advanceRunner(original,course,remix,STEP),'running');
+   for(let step=0;step<124;step++)assert.equal(advanceRunner(original,course,remix,STEP),'running');
    assert.ok(original.y<newAttempt(course).y);
    const retry=newAttempt(course),initial=retry.y;
-   for(let step=0;step<190;step++)assert.equal(advanceRunner(retry,course,remix,STEP),'running');
+   for(let step=0;step<124;step++)assert.equal(advanceRunner(retry,course,remix,STEP),'running');
    assert.equal(retry.y,initial);
    assert.equal(retry.angle,0);
   }
  }
  assert.ok(breakwaterCourse.hazards.every(({left})=>left>=breakwaterCourse.waveRunway));
  const practice=newAttempt(breakwaterCourse);
- for(let step=0;step<190;step++)assert.equal(stepBreakwaterWave(practice,STEP),'running');
+ for(let step=0;step<124;step++)assert.equal(stepBreakwaterWave(practice,STEP),'running');
  assert.equal(practice.y,newAttempt(breakwaterCourse).y);
  const previous=makeCourse(findRemix(4284013),{version:12}),run=newAttempt(previous);
  advanceRunner(run,previous,findRemix(4284013),STEP);
  assert.equal(run.angle,Math.PI/4);
+});
+
+test('normal wave clears traverse the same speed portals during play and replay',()=>{
+ for(const remix of remixes.filter(r=>r.mode==='wave'&&r.mark!=='KEY')){
+  const course=makeCourse(remix),wave=newAttempt(course),trace=[];
+  let status,ticks=0,turns=0;
+  do{
+   const {top,bottom}=tunnelAt(course,wave.x+8);
+   const held=wave.y>(top+bottom)/2+(wave.held?-12:12);
+   if(held!==wave.held){wave.waveTurns.push([0,held]);trace.push([ticks,'wave',[0,held]]);}
+   status=advanceRunner(wave,course,remix,STEP);ticks++;
+   if(wave.event==='speed')turns++;
+  }while(status==='running');
+  assert.equal(status,'clear',remix.level);
+  assert.equal(turns,course.speedPortals.length,remix.level);
+  assert.ok(Math.abs(wave.time-course.duration)<=STEP,remix.level);
+  assert.equal(replayRemix(remix,{version:course.waveVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
+ }
 });
 
 test('iSpy ball can land, roll off either face, and still crash into the side',()=>{
@@ -350,10 +373,17 @@ test('The standalone Saw Run deck turns as one piece and supports the visible la
  assert.equal(sawBridgeSupports(bridge,bridge.start+.1,0,run),false);
 });
 
-test('Quanteuse Processing adds ten seconds of continuous navigable spike-lined tunnel',()=>{
+test('Quanteuse Processing has a navigable 1.4-block gap at normal speed',()=>{
  const remix=findRemix(37456092),course=makeCourse(remix),previous=makeCourse(remix,{version:11});
- assert.ok(Math.abs((course.end-previous.end)/course.speed-10)<1e-8);
- assert.ok(course.hazards.filter(h=>h.kind.endsWith('Tooth')).length>180);
+ assert.equal(course.speed,arcadeSpeed[1]);
+ assert.equal(createEndlessCourse(remix,29).speed,course.speed);
+ assert.ok(Math.abs(course.end/course.speed-previous.end/previous.speed-10)<1e-8);
+ const bank=new Map(course.hazards.filter(h=>h.kind==='bankTooth').map(h=>h.points[1]));
+ assert.ok(bank.size>110);
+ for(const roof of course.hazards.filter(h=>h.kind==='roofTooth')){
+  const [x,y]=roof.points[1];
+  assert.ok(Math.abs(bank.get(x)-y-42)<1e-9);
+ }
  const ship=newAttempt(course);let result;
  do{
   const {top,bottom}=tunnelAt(course,ship.x+38);

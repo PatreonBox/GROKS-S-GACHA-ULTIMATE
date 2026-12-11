@@ -1,4 +1,4 @@
-import {coastsOnRunway,waveAngle,waveRise,waveRunwaySeconds} from './remix-wave.js';
+import {coastsOnRunway,waveAngle,waveRise} from './remix-wave.js';
 
 export const breakwaterMode='breakwater';
 export const breakwaterColor='#70f2d2';
@@ -6,7 +6,7 @@ export const breakwaterRadius=11;
 const ceiling=33,floor=407,height=440,speed=840;
 export const breakwaterBlock=16;
 const snap=n=>Math.round(n/breakwaterBlock)*breakwaterBlock;
-const waveRunway=snap(speed*waveRunwaySeconds),end=12320+waveRunway;
+const waveRunway=snap(speed*.7),end=26080+waveRunway;
 // Triangular peaks share their vertices with collision. Fold and shelf add
 // a second peak at different heights while keeping each playable face diagonal.
 const crest=1,fold=.63,shelf=.80;
@@ -31,6 +31,16 @@ function saw(x,y,radius,travel,halfCycle,phase=0){
  return {kind:'saw',x,y,radius,travel,halfCycle,phase,left:x-radius,right:x+radius,
   top:y-travel-radius,bottom:y+travel+radius};
 }
+
+const outerBanks=[
+ [12400,440,168,fold,true],[13040,540,207,shelf],[13760,470,181,crest,true],
+ [14320,410,155,fold],[14960,520,214,shelf,true],[15680,460,197,crest],
+ [16320,480,190,fold,true],[16960,480,168,shelf],[17600,515,198,crest,true],
+ [18240,555,209,fold],[18960,460,158,shelf,true],[19520,525,203,crest],
+ [20240,450,170,fold,true],[20880,500,199,shelf],[21520,470,198,crest,true],
+ [22240,505,185,fold],[22880,545,213,shelf,true],[23600,460,170,crest],
+ [24160,470,194,fold,true],[24800,510,215,shelf],[25440,440,138,crest,true]
+];
 
 // An original layout in world coordinates. The same outlines drive rendering and collision.
 export const breakwaterCourse={
@@ -57,7 +67,10 @@ export const breakwaterCourse={
   bank(9840,420,196,shelf,true),saw(10140,328,30,24,.50,1),
   bank(10390,495,211,crest),saw(10710,127,29,40,.57,.4),
   bank(10940,540,220,fold,true),
-  bank(11550,430,202,shelf),saw(11700,124,24,24,.50,.8)
+  bank(11550,430,202,shelf),saw(11700,124,24,24,.50,.8),
+  ...outerBanks.map(args=>bank(...args)),
+  saw(13440,123,24,24,.58),saw(15360,318,25,26,.56,.5),saw(18020,322,24,32,.62,.3),
+  saw(19900,127,26,25,.52),saw(21780,321,25,33,.58,.7),saw(24390,333,27,28,.61,.2)
  ].sort((a,b)=>a.left-b.left)
 };
 

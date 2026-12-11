@@ -49,7 +49,7 @@ import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,dif
 import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
-import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
+import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,hazardsBetween,remixPhysicsVersion} from '../web/remix-physics.js';
 import {remixMusicTime} from '../web/remix-media.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
@@ -4037,35 +4037,40 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO verifies the mini-wave during the eight-key shuffle and pays the first clear once',async t=>{
+test('LIMBO verifies the full-size wave during the eight-key shuffle and pays the first clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
  const remix=findRemix(86084399),course=makeCourse(remix),runner=newAttempt(course),trace=[];
  assert.equal(course.mode,'wave');
- assert.equal(course.miniAt/course.speed,limboMiniAt);
+ assert.equal(course.miniAt,undefined);
+ const old=makeCourse(remix,{version:13});
+ assert.equal(old.miniAt/old.speed,limboMiniAt);
  assert.ok(limboMiniAt<limboShuffleAt);
- assert.ok(Math.abs(course.end/course.speed-limboTrackSeconds)<STEP);
+ assert.ok(course.duration>=30);
  assert.equal(limboShuffleAt,5.8);
  assert.ok(Math.abs(limboShuffleMs.reduce((sum,ms)=>sum+ms,0)*1.3-8640)<.0001);
  assert.ok(limboShuffleAt+8.64/1.3<limboTrackSeconds);
  let ticks=0,outcome;
  do{
-  const {top,bottom}=tunnelAt(course,runner.x+9);
-  const held=runner.y>(top+bottom)/2+(runner.held?-25:25);
+  const {top,bottom}=tunnelAt(course,runner.x+8);
+  const triangles=[...hazardsBetween(course,runner.x-10,runner.x+64)].filter(h=>h.kind.endsWith('Tooth'));
+  const nearest=triangles.reduce((best,h)=>!best||Math.abs(h.points[1][0]-runner.x)<Math.abs(best.points[1][0]-runner.x)?h:best,null);
+  const center=nearest?.kind==='roofTooth'?(nearest.maxY+bottom)/2:nearest?(top+nearest.minY)/2:(top+bottom)/2;
+  const held=runner.y>center+(runner.held?-12:12);
   if(held!==runner.held){runner.held=held;trace.push([ticks,'held',held]);}
   outcome=advanceRunner(runner,course,remix,STEP);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
- assert.equal(runner.mini,true);
+ assert.equal(runner.mini,false);
  const {result:attempt}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal',version:remixPhysicsVersion}).then(r=>r.json());
  assert.equal((await f.command(player,'remix.finale',{token:attempt.token,proof:{ticks:0,trace:[]}})).status,400);
  const {answer,starting,swaps}=limboPattern(attempt.keySeed);
  assert.equal(new Set(starting).size,8);
  assert.equal(swaps.length,16);
  assert.equal((await f.command(player,'remix.finish',{token:attempt.token,proof:{key:answer}})).status,400);
- t.mock.timers.setTime(start+Math.ceil(limboTrackSeconds*1000));
+ t.mock.timers.setTime(start+Math.ceil(ticks*STEP*1000));
  const requestId=crypto.randomUUID(),args={token:attempt.token,proof:{ticks,trace,key:answer}};
  assert.equal((await f.command(player,'remix.finish',{token:attempt.token,proof:{ticks,trace}})).status,400);
  const wins=await Promise.all([f.command(player,'remix.finish',args,requestId),f.command(player,'remix.finish',args,requestId)]);
@@ -4121,12 +4126,13 @@ test('The Nightmare uses solid square walls and ledges in Normal and Endless',()
  }
 });
 
-test('Bloodbath keeps two blocks of clearance through every turn and replays a full ship clear',()=>{
+test('Bloodbath keeps 2.5 blocks of clearance at 3× and replays a full ship clear',()=>{
  const remix=findRemix(10565740),course=makeCourse(remix),old=makeCourse(remix,{version:4}),gated=makeCourse(remix,{version:5});
  assert.equal(course.mode,'ship');
  assert.equal(old.mode,'cube');
  assert.equal(course.end/course.speed-old.end/old.speed,8);
- assert.equal(course.end,gated.end);
+ assert.equal(course.speed,468);
+ assert.equal(course.end/course.speed,gated.end/gated.speed);
  assert.ok(gated.hazards.some(hazard=>hazard.kind==='block'));
  assert.ok(gated.hazards.some(hazard=>hazard.kind==='spike'));
  assert.ok(gated.gates.every(gate=>gate.gap===1.2*30));
@@ -4134,7 +4140,7 @@ test('Bloodbath keeps two blocks of clearance through every turn and replays a f
   const begin=route.tunnel[0].x,end=route.tunnel.at(-1).x;
   for(let x=begin;x<end;x+=11){
    const {top,bottom}=tunnelAt(route,x);
-   assert.ok(Math.abs(bottom-top-60)<1e-10,`Passage changes width at ${x}`);
+   assert.ok(Math.abs(bottom-top-75)<1e-10,`Passage changes width at ${x}`);
   }
   assert.ok(route.hazards.every(({kind})=>kind==='roof'||kind==='bank'));
  }
@@ -4147,6 +4153,7 @@ test('Bloodbath keeps two blocks of clearance through every turn and replays a f
  }
  const endless=createEndlessCourse(remix,42),boundary=endless.gates[10].x;
  assert.equal(endless.mode,'ship');
+ assert.equal(endless.speed,course.speed);
  assert.equal(createEndlessCourse(remix,42,4).mode,'cube');
  assert.ok(createEndlessCourse(remix,42,5).gates.every(gate=>gate.gap===1.2*30));
  const shared=tunnelAt(endless,boundary+130);
@@ -4209,22 +4216,25 @@ test('Nine Circles uses its bundled artist recording and starts with the wave',(
  const remix=findRemix(4284013),course=makeCourse(remix);
  assert.equal(remix.music,'nine-circles');
  assert.equal(course.musicSync,true);
- assert.ok(course.end/course.speed<34.59);
+ assert.equal(course.duration,32);
+ assert.equal(course.gates.length,9);
+ assert.equal(course.speedPortals.find(p=>p.tier===3).speed/course.speed,1.5);
  const mp3=fs.readFileSync(new URL('../web/arcade-audio/nine-circles.mp3',import.meta.url));
  assert.equal(mp3.subarray(0,3).toString(),'ID3');
  assert.ok(mp3.subarray(0,220).includes(Buffer.from('NIGHTkilla')));
 });
 
-test('current cube courses have flat ground and full-clear replays with early and late inputs',()=>{
+test('cube courses jump about 3.4 spike widths and clear with early and late inputs',()=>{
  for(const remix of remixes.filter(r=>r.mode==='cube')){
   const course=makeCourse(remix),previous=makeCourse(remix,{version:6});
-  assert.ok(course.floor.every(node=>node.y===course.floor[0].y));
+  assert.equal(course.floor.some(node=>node.y!==course.floor[0].y),remix.mark==='99%');
+  assert.ok(Math.abs(course.speed*2*course.cubePhysics.velocity/course.cubePhysics.gravity-102)<1e-9);
   assert.ok(course.gaps.length>=5);
   assert.ok(previous.floor.some(node=>node.y!==previous.floor[0].y));
   const jumps=course.gates.filter(g=>!course.finale||g.x<course.finale);
   for(const direction of [-1,1]){
    const runner=newAttempt(course),trace=[];
-   const inputs=jumps.map((g,i)=>g.x-course.speed*.24+10*direction*(i%2?1:-1));
+   const inputs=jumps.map((g,i)=>g.x-55+4*direction*(i%2?1:-1));
    if(course.finale)inputs.push(course.finaleJump,...course.orbs.map(orb=>orb.x-1));
    let next=0,ticks=0,result;
    do{
@@ -4265,15 +4275,16 @@ test('Future Funk clears in Normal and Practice when all three pink orbs hit the
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
  const previous=makeCourse(remix,{version:12});
- assert.equal(remixMusicTime(course,0)-remixMusicTime(previous,0),2);
+ assert.ok(Math.abs(remixMusicTime(course,0)-remixMusicTime(previous,0)-3.3)<1e-8);
+ assert.ok(Math.abs(makeCourse(remix,{version:13}).musicLead.until-course.musicLead.until-1.3)<1e-8);
  assert.equal(remixMusicTime(course,course.finale/course.speed),remixMusicTime(previous,previous.finale/previous.speed));
- assert.ok(Math.abs(remixMusicTime(course,course.musicLead.until-.001)-remixMusicTime(course,course.musicLead.until)-1.999)<1e-7);
+ assert.ok(Math.abs(remixMusicTime(course,course.musicLead.until-.001)-remixMusicTime(course,course.musicLead.until)-3.299)<1e-7);
  const beats=c=>c.orbs.map(({x})=>Math.round(remixMusicTime(c,x/c.speed)*100));
  assert.deepEqual(beats(course),[3256,3306,3356]);
  assert.deepEqual(beats(makeCourse(remix,{version:11})),[2855,2905,2955]);
  assert.deepEqual(beats(makeCourse(remix,{version:10})),[3255,3305,3355]);
  assert.equal(course.orbs.at(-1).x/course.end,.99);
- const prefix=course.gates.filter(g=>g.x<course.finale).map(g=>g.x-course.speed*.24);
+ const prefix=course.gates.filter(g=>g.x<course.finale).map(g=>g.x-55);
  for(const {practice,missed} of [{practice:false,missed:-1},...[-1,0,1,2].map(missed=>({practice:true,missed}))]){
   const runner=newAttempt(course,practice?course.finale:0),trace=[];
   const inputs=[...(practice?[]:prefix),course.finaleJump,...course.orbs.filter((_,i)=>i!==missed).map(orb=>orb.x)];
