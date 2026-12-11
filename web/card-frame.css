@@ -317,7 +317,7 @@ img.game-card-stat-icon.sword {
 }
 .gd-card-back-mark gd-demon-print img:not([data-ready]){visibility:hidden}
 .gd-card-back-artwork{position:absolute;inset:max(0px,calc(3.4% - var(--printed-rim)));z-index:1}
-.gd-card-back-mark[data-mystery] .gd-card-back-face{opacity:1}
+.gd-card-back-mark[data-mystery] .gd-card-back-face{--back-face-width:42%;opacity:1}
 .gd-card-back-brand{width:97.3%;height:97.3%}
 
 /* Carry ink just under each face so the joins stay painted during a flip. */
@@ -701,9 +701,14 @@ body:has(#arcade:not([hidden]) .result-sheet) > :is(header,.save-status,footer),
 [data-card-artwork][hidden]+.card-art-status>span:last-child{display:block}
 
 /* One transparent sprite sheet is shared by the binder, decks, arena and level browser. */
-.rated-level-face{display:inline-block;aspect-ratio:1;flex:none;background-image:url('/level-rating-art/faces.webp');background-size:1000% 1900%;background-repeat:no-repeat}
+.rated-level-face{position:relative;display:inline-block;aspect-ratio:1;flex:none}
+.rated-level-face::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:url('/level-rating-art/faces.webp') var(--rating-face-position) / 1000% 1900% no-repeat;
+ transform:scale(var(--rating-face-fit,.82)) var(--rating-face-align,translate(0));
+}
 .game-card .game-card-type>.rated-level-face{width:clamp(12px,10cqw,26px);height:clamp(12px,10cqw,26px)}
-.gd-card-back-mark .rated-level-face{position:absolute;display:block}
+.gd-card-back-mark .rated-level-face{position:absolute;display:block;--rating-face-fit:1}
 .game-card .game-card-copy.has-gddl-tier{position:relative}
 .game-card.collectible-card .has-gddl-tier>.game-card-name,.game-card.collectible-card .has-gddl-tier>.game-card-byline{
  max-width:calc(100% - clamp(17px,16cqw,42px));

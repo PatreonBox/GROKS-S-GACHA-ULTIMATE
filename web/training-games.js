@@ -16,7 +16,7 @@ import {compactStat as compact} from './display-numbers.js';
 const leftKeys=new Set(['ArrowLeft','KeyA']),rightKeys=new Set(['ArrowRight','KeyD']);
 const instructions={
  spike:'Hold Space or Charge. Release at the gold notch when the wall enters range.',
- saw:'Use A/D or drag to steer. Dodge the red laser blocks and stay inside the lit rails.',
+ saw:'Use A/D or drag to steer. Slip past spinning platforms and red laser blocks.',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
 export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){

@@ -16,8 +16,8 @@ const drillGuides={
   ['Continue later','Every settled drop is saved to your account. Choose Save & Exit to return to the same board later.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
-  ['Look through the turns','Follow the lit rails through the bends. Line up early for the gaps in the block structures.'],
-  ['Watch the laser blocks','The red blocks slide across the road. Leave space for them to move as you pass. Steering beyond either rail drops the saw.']
+  ['Aim for the gaps','The track runs straight ahead. Line up for openings in the blocks and stay inside the lit rails.'],
+  ['Read the moving blocks','Red blocks slide across the track or sweep around on spinning platforms. Give them room as you pass.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],

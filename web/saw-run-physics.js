@@ -1,5 +1,6 @@
 export const firstSawRunVersion=3;
-export const sawRunVersion=4;
+const straightSawRunVersion=5;
+export const sawRunVersion=straightSawRunVersion;
 export const sawRunCourse='saw-run';
 export const sawRunBlade={halfWidth:9,halfLength:31};
 
@@ -7,6 +8,7 @@ const turn=2*Math.PI;
 const sections=['tunnel','laser','slalom','chicane','tunnel','laser','chicane','slalom'];
 
 export function sawRunRoad(distance,seed,version=firstSawRunVersion){
+ if(version>=straightSawRunVersion)return {x:0,z:0,edge:218};
  const phase=seed/0x100000000*turn;
  const side=seed%2?1:-1;
  return {
@@ -27,17 +29,43 @@ export function sawRunGate(run,distance,speed){
  return {index,distance,rows,cleared:false};
 }
 
-const courseSections=['tunnel','laser','fork','chicane','shutter','switchback','pillars','slalom','portico','laser','fork','shutter'];
+const curvedSections=['tunnel','laser','fork','chicane','shutter','switchback','pillars','slalom','portico','laser','fork','shutter'];
+const straightSections=['tunnel','laser','fork','rotor','shutter','switchback','rotor','pillars','portico','laser','rotor','shutter'];
 function obstacleGroup(run,index,distance,speed){
  // Introduce the obstacles in order. Later groups rotate with the seed.
+ const courseSections=run.version>=straightSawRunVersion?straightSections:curvedSections;
  const loop=Math.floor((index-1)/courseSections.length);
  const type=courseSections[(index-1+loop*(1+run.trackSeed%5))%courseSections.length];
  const direction=run.random()<.5?-1:1,phase=run.random()*turn;
- const rows=[{distance,type,direction,phase,depth:type==='laser'?46:38}];
+ const depth=type==='rotor'?204:type==='laser'?46:38;
+ const rows=[{distance,type,direction,phase,depth}];
  if(['chicane','switchback','portico'].includes(type)){
   rows.push({distance:distance+Math.max(166,speed*.39),type,direction:type==='portico'?direction:-direction,phase,depth:38});
  }
  return {index,distance,rows,cleared:false};
+}
+
+export function sawRunRotor(row,time){
+ const pressure=Math.min(1,row.distance/38000);
+ return {
+  x:row.direction*(27+pressure*26),
+  angle:row.phase+row.direction*time*(1.36+pressure*.82),
+  halfLength:84+pressure*9,halfDepth:13+pressure*3,height:59
+ };
+}
+
+// Separation along the two track axes and the two axes of the spinning block.
+function rotorClearance(row,time,x,ahead,bladeWidth){
+ const rotor=sawRunRotor(row,time),dx=x-rotor.x;
+ const {halfLength:long,halfDepth:thin}=rotor,bladeLength=sawRunBlade.halfLength;
+ const cos=Math.cos(rotor.angle),sin=Math.sin(rotor.angle);
+ const c=Math.abs(cos),s=Math.abs(sin);
+ return Math.max(
+  Math.abs(dx)-bladeWidth-long*c-thin*s,
+  Math.abs(ahead)-bladeLength-long*s-thin*c,
+  Math.abs(dx*cos+ahead*sin)-long-bladeWidth*c-bladeLength*s,
+  Math.abs(-dx*sin+ahead*cos)-thin-bladeWidth*s-bladeLength*c
+ );
 }
 
 function modernBarriers(run,row,time,edge){
@@ -61,6 +89,7 @@ function modernBarriers(run,row,time,edge){
 }
 
 export function sawRunBarriers(run,row,time){
+ if(row.type==='rotor')return [];
  const {edge}=sawRunRoad(row.distance,run.trackSeed,run.version);
  if(run.version>=4)return modernBarriers(run,row,time,edge);
  if(row.type==='laser'){
@@ -77,11 +106,18 @@ export function sawRunBarriers(run,row,time){
 
 export function sawRunContact(run,gate,distance){
  if(Math.abs(run.x)>sawRunRoad(distance,run.trackSeed,run.version).edge)return {margin:-1,reason:'fall'};
+ const bladeWidth=run.version>=straightSawRunVersion?14:sawRunBlade.halfWidth;
  for(const row of gate.rows){
-  const reach=sawRunBlade.halfLength+row.depth/2;
-  if(Math.abs(row.distance-distance)>reach)continue;
+  const ahead=row.distance-distance,reach=sawRunBlade.halfLength+row.depth/2;
+  if(Math.abs(ahead)>reach)continue;
+  if(row.type==='rotor'){
+   const margin=rotorClearance(row,run.time,run.x,ahead,bladeWidth)/59;
+   if(margin<0)return {margin};
+   gate.margin=Math.min(gate.margin??1,margin);
+   continue;
+  }
   for(const {left,right} of sawRunBarriers(run,row,run.time)){
-   const margin=(Math.max(left-run.x,run.x-right)-sawRunBlade.halfWidth)/59;
+   const margin=(Math.max(left-run.x,run.x-right)-bladeWidth)/59;
    if(margin<0)return {margin};
    gate.margin=Math.min(gate.margin??1,margin);
   }

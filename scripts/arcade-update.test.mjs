@@ -5,16 +5,18 @@ import {gunzipSync} from 'node:zlib';
 import {arenaLoadout} from '../web/arena-loadout.js';
 import {arenaAttackScene} from '../web/arena-move-catalog.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
-import {levelRating} from '../web/level-ratings.js';
+import {levelFaceMarkup,levelRating} from '../web/level-ratings.js';
 import {collectibleFront} from '../web/card-frame.js';
+import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
 import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,STEP} from '../web/remix-physics.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
-import {sawRoadPoint,sawRunCamera} from '../web/saw-run-camera.js';
+import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun} from '../web/saw-run-view.js';
-import {drillPace,makeDrill,sawRadius} from '../web/drill-physics.js';
-import {sawRunGate,sawRunBarriers,sawRunRoad,sawRunVersion} from '../web/saw-run-physics.js';
+import {activeDrillGate,drillPace,drillStep,makeDrill,sawRadius,stepDrill} from '../web/drill-physics.js';
+import {sawRunGate,sawRunBarriers,sawRunContact,sawRunRoad,sawRunRotor,sawRunVersion} from '../web/saw-run-physics.js';
+import {drillInput,replayDrill,seededRandom} from '../web/game-replay.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
 import {assignHouseResident} from '../web/kingdom-computer.js';
 
@@ -51,6 +53,27 @@ test('card print uses real rated faces, GD awards and recorded GDDL tiers',()=>{
  assert.match(regular,/Mythic · Insane/);
  assert.doesNotMatch(regular,/printed-gddl-tier/);
  assert.notEqual(levelRating(97493518,'Easy Demon').quality,levelRating(106517747,'Easy Demon').quality);
+});
+
+test('plain, Featured and Epic difficulty sprites keep their own artwork at a common face size',()=>{
+ const insanes=[
+  [72956745,'',0,120,60],
+  [269500,'Featured',11.11111,100,60],
+  [37925002,'Epic',22.22222,94,67]
+ ];
+ for(const [id,award,column,sourceSize,sourceCenter] of insanes){
+  const rating=levelRating(id,'Insane'),markup=levelFaceMarkup(rating);
+  assert.equal(rating.qualityName,award);
+  assert.match(markup,new RegExp('style="--rating-face-position:'+column.toFixed(5)+'% 16\\.66667%'));
+  const transform=markup.match(/translate\([^,]+,(-?[\d.]+)%\) scale\(([\d.]+)\)/);
+  const shift=Number(transform?.[1]??0),scale=Number(transform?.[2]??1);
+  assert.ok(Math.abs(sourceSize*scale-120)<.01,award);
+  assert.ok(Math.abs((sourceCenter-60)*scale+120*shift/100)<.002,award);
+  const back=cardBackMark({id,difficulty:'Insane'});
+  assert.ok(back.includes(levelFaceMarkup(rating,'gd-card-back-face')));
+  assert.doesNotMatch(back,/--back-face-width/);
+ }
+ assert.doesNotMatch(cardBackMark({id:37925002,difficulty:'Insane'},undefined,{mystery:true}),/rated-level-face/);
 });
 
 test('current wave corridors are pointed and Breakwater has a full 45-degree route',()=>{
@@ -104,56 +127,116 @@ function projectSawPoint(matrix,point){
  return [at(0)/at(3),at(1)/at(3),at(3)];
 }
 
-test('Saw Run camera moves behind the player and frames them on turns at each aspect ratio',()=>{
+test('Saw Run has one centered perspective on a straight track at every viewport size',()=>{
+ const run=makeDrill('saw',()=>.32,sawRunVersion);
+ const edge=sawRunRoad(0,run.trackSeed,run.version).edge;
+ for(const distance of [0,770,8740,42000])
+  assert.deepEqual(sawRunRoad(distance,run.trackSeed,run.version),{x:0,z:0,edge});
  for(const [width,height] of [[1180,600],[390,700],[1280,210]]){
-  const run=makeDrill('saw',()=>.32,sawRunVersion);
-  let prior,lastEye;
-  const turns=[];
-  for(let i=0;i<540;i++){
-   Object.assign(run,{x:168*Math.sin(i/19),dist:i*13,time:i/60,v:530*Math.cos(i/19)});
-   const camera=sawRunCamera(run,width,height,prior);
-   const wheel=sawRoadPoint(camera.player,run.x,0,sawRadius);
-   const [x,y,depth]=projectSawPoint(camera.matrix,wheel);
-   assert.ok(Math.abs(x)<.28&&y>-.55&&y<-.26&&depth>200);
-   const behind=(camera.eye[0]-wheel[0])*-camera.player.sin+(camera.eye[1]-wheel[1])*camera.player.cos;
-   assert.ok(behind>260,'camera trails the blade through each bend');
-   const worldEye=[camera.eye[0]+sawRunRoad(run.dist,run.trackSeed,run.version).x,camera.eye[1]-run.dist];
-   if(lastEye)assert.ok(worldEye[1]<lastEye[1]+4,'camera travels down the course with the wheel');
-   if(i%60===0)turns.push(camera.follow.angle);
-   lastEye=worldEye;prior=camera.follow;
-  }
-  assert.ok(Math.max(...turns)-Math.min(...turns)>.8,'camera rotates with the actual course');
+  const {matrix}=sawRunCamera(width,height);
+  const [middle,y,depth]=projectSawPoint(matrix,[0,0,sawRadius]);
+  assert.equal(middle,0);
+  assert.ok(y<-.3&&y>-.43&&depth>330,'saw holds its place behind the course');
+  const [left]=projectSawPoint(matrix,[-149,0,sawRadius]),[right]=projectSawPoint(matrix,[149,0,sawRadius]);
+  assert.ok(left<0&&right>0&&right<.88);
+  assert.equal(right,-left);
+  const near=projectSawPoint(matrix,[edge,-150,0]),far=projectSawPoint(matrix,[edge,-1200,0]);
+  assert.ok(near[0]>far[0]&&near[1]<far[1]&&near[2]<far[2],'rails converge in perspective');
+  const horizontal=matrix[0]*width,vertical=Math.hypot(matrix[5],matrix[9])*height;
+  assert.ok(Math.abs(horizontal-vertical)<.0002,'both axes use the same focal length');
+ }
+ assert.notEqual(sawRunRoad(350,run.trackSeed,4).x,sawRunRoad(950,run.trackSeed,4).x);
+});
+
+test('Saw Run paints the GD tiles and a rigid saw alongside the spinning blocks',()=>{
+ const run=makeDrill('saw',()=>.41,sawRunVersion);
+ Object.assign(run,{dist:5840,x:120,time:90,v:180});
+ const pace=drillPace('saw',run.time,run.version);
+ const gate=sawRunGate({...run,serial:4},run.dist+380,pace.speed);
+ run.gates=[gate];
+ const portrait=Symbol(),tile=Symbol(),hub=[run.x,0,sawRadius],camera=sawRunCamera(1000,550);
+ function render(time){
+  let bladeFaces=0,portraits=0,deckTiles=0;
+  const rotorTiles=[];
+  const mesh={surface(points,color){
+   assert.ok(points.flat().every(Number.isFinite));
+   if(color==='#728795'){
+    bladeFaces++;
+    assert.ok(points.every(p=>Math.hypot(...p.map((n,i)=>n-hub[i]))<=sawRadius+.001));
+   }
+  },beam(){},ring(){},picture(texture,points,color){
+   if(texture===tile){
+    if(color==='#8cefff')rotorTiles.push(points);
+    else deckTiles++;
+   }
+   if(texture!==portrait)return;
+   portraits++;
+   assert.ok(points.every(p=>Math.hypot(...p.map((n,i)=>n-hub[i]))<15));
+   const width=Math.hypot(...points[1].map((n,i)=>n-points[0][i]));
+   const height=Math.hypot(...points[3].map((n,i)=>n-points[0][i]));
+   assert.ok(Math.abs(width-17)<1e-9&&Math.abs(height-17)<1e-9);
+  }};
+  paintSawRun(mesh,run,{...run,time},pace,camera,{portrait,tile},{reduced:false});
+  assert.ok(bladeFaces>50&&deckTiles>50);
+  assert.equal(portraits,2);
+  assert.equal(rotorTiles.length,9);
+  const [[a,b]]=rotorTiles;
+  const heading=Math.atan2(b[1]-a[1],b[0]-a[0]),{angle}=sawRunRotor(gate.rows[0],time);
+  assert.ok(Math.abs(Math.sin(heading-angle))<1e-10);
+  return [a,b];
+ }
+ assert.notDeepEqual(render(run.time),render(run.time+.5));
+});
+
+test('Saw Run rotors collide only where the spinning arm reaches',()=>{
+ const run=makeDrill('saw',()=>.32,sawRunVersion),row={distance:38000,type:'rotor',direction:1,phase:0,depth:204};
+ const {x}=sawRunRotor(row,0);
+ const gate=()=>({rows:[row]});
+ run.x=x-64;
+ assert.ok(sawRunContact(run,gate(),row.distance).margin<0,'the arm blocks the lane while across the road');
+ run.time=(Math.PI/2)/2.18;
+ const opening=gate();
+ assert.equal(sawRunContact(run,opening,row.distance),undefined,'the same lane opens as the arm turns');
+ assert.ok(opening.margin>0);
+ run.x=x;run.time=0;
+ assert.equal(sawRunContact(run,gate(),row.distance-70),undefined,'the thin side leaves room before contact');
+ run.time=(Math.PI/2)/2.18;
+ assert.ok(sawRunContact(run,gate(),row.distance-70).margin<0,'the lengthwise arm reaches down the track');
+ for(const time of [0,.5,1.5,2.3]){
+  run.time=time;run.x=-187;
+  const safe=gate();
+  assert.equal(sawRunContact(run,safe,row.distance),undefined);
+  assert.ok(sawRunContact(run,safe,row.distance+144).margin>0,'the far lane can always clear the rotor');
  }
 });
 
-test('Saw Run has perpendicular track rails and a rigid blade on fast curves',()=>{
- const run=makeDrill('saw',()=>.41,sawRunVersion);
- Object.assign(run,{dist:5840,x:120,time:90,v:180});
- const camera=sawRunCamera(run,1000,550),frame=camera.road(run.dist+230);
- const left=sawRoadPoint(frame,-frame.edge,0,0),right=sawRoadPoint(frame,frame.edge,0,0);
- const back=sawRoadPoint(frame,0,30,0),front=sawRoadPoint(frame,0,-30,0);
- const span=right.map((n,i)=>n-left[i]),direction=front.map((n,i)=>n-back[i]);
- assert.ok(Math.abs(Math.hypot(...span)-2*frame.edge)<1e-9);
- assert.ok(Math.abs(span.reduce((n,value,i)=>n+value*direction[i],0))<1e-8);
- const portrait=Symbol(),hub=sawRoadPoint(camera.player,run.x,0,sawRadius);
- let bladeFaces=0,portraits=0;
- const mesh={surface(points,color){
-  assert.ok(points.flat().every(Number.isFinite));
-  if(color==='#728795'){
-   bladeFaces++;
-   assert.ok(points.every(p=>Math.hypot(...p.map((n,i)=>n-hub[i]))<=sawRadius+.001));
+test('The straight Saw Run banks rotor clears and older Saw Run sessions still replay',()=>{
+ const seed=146;
+ for(const version of [4,sawRunVersion]){
+  const run=makeDrill('saw',seededRandom(seed),version),trace=[];
+  const goal=version===4?3:4;
+  let gate,ticks=0;
+  for(;ticks<1400&&run.score<goal&&!run.failed;ticks++){
+   const next=activeDrillGate(run);
+   if(next!==gate){
+    const row=next.rows[0],speed=drillPace('saw',run.time,version).speed;
+    const edge=sawRunRoad(row.distance,run.trackSeed,version).edge;
+    const walls=sawRunBarriers(run,row,run.time+(row.distance-run.dist)/speed);
+    const aim=row.type==='rotor'?-row.direction*166:
+     row.type==='fork'?(walls[0].right+walls[1].left)/2:
+     walls.length===2?(walls[0].right+walls[1].left)/2:
+     walls[0].left+edge>edge-walls[0].right?(walls[0].left-edge)/2:(walls[0].right+edge)/2;
+    trace.push([ticks,'aim',aim]);drillInput(run,'aim',aim);gate=next;
+   }
+   stepDrill(run,drillStep);
   }
- },beam(){},picture(texture,points){
-  if(texture!==portrait)return;
-  portraits++;
-  assert.ok(points.every(p=>Math.hypot(...p.map((n,i)=>n-hub[i]))<15));
-  const width=Math.hypot(...points[1].map((n,i)=>n-points[0][i]));
-  const height=Math.hypot(...points[3].map((n,i)=>n-points[0][i]));
-  assert.ok(Math.abs(width-17)<1e-9&&Math.abs(height-17)<1e-9);
- }};
- paintSawRun(mesh,run,run,drillPace('saw',run.time,run.version),camera,{portrait},{reduced:false});
- assert.ok(bladeFaces>50);
- assert.equal(portraits,2);
+  assert.equal(run.score,goal,'course version '+version);
+  const fourth=run.gates.find(g=>g.index===4);
+  assert.equal(fourth.rows[0].type,version===4?'chicane':'rotor');
+  const {run:verified}=replayDrill({kind:'saw',version,seed,start:0},{ticks,trace},ticks*drillStep*1000);
+  assert.equal(verified.score,run.score);
+  assert.equal(verified.perfect,run.perfect);
+ }
 });
 
 test('Saw Run speeds up and narrows its switchbacks',()=>{

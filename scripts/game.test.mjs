@@ -2272,11 +2272,11 @@ test('Saw Weave only hits walls that exist and falls past the visible platform',
  assert.equal(fall.score,0);
 });
 
-test('Saw Run moves the laser across both lanes and falls at the edge of the curved track',()=>{
+test('Saw Run moves the laser across both lanes and falls at the edge of the track',()=>{
  const setup=()=>makeDrill('saw',seededRandom(42),sawDrillVersion);
  const run=setup(),row=run.gates[1].rows[0];
  assert.equal(row.type,'laser');
- assert.notEqual(sawRunRoad(350,run.trackSeed).x,sawRunRoad(950,run.trackSeed).x);
+ assert.equal(sawRunRoad(350,run.trackSeed,run.version).x,sawRunRoad(950,run.trackSeed,run.version).x);
  const [earlier]=sawRunBarriers(run,row,0),[later]=sawRunBarriers(run,row,1);
  assert.notEqual(earlier.left,later.left);
  run.time=1;run.dist=row.distance-54;run.gates[0].cleared=true;
@@ -2284,7 +2284,7 @@ test('Saw Run moves the laser across both lanes and falls at the edge of the cur
  stepDrill(run,drillStep);
  assert.equal(run.failure,'collision');
  const fall=setup();
- fall.aim=fall.x=sawRunRoad(fall.dist,fall.trackSeed).edge+2;
+ fall.aim=fall.x=sawRunRoad(fall.dist,fall.trackSeed,fall.version).edge+2;
  stepDrill(fall,drillStep);
  assert.equal(fall.failure,'fall');
  assert.equal(fall.score,0);
@@ -2312,7 +2312,7 @@ test('Accuracy improves mastery and verified XP for obstacle drills, including s
    if(next!==gate){
     if(kind==='saw'){
      const row=next.rows[0],time=run.time+(row.distance-run.dist)/pace.speed;
-     const [left,right]=sawRunBarriers(run,row,time),edge=sawRunRoad(row.distance,run.trackSeed).edge;
+     const [left,right]=sawRunBarriers(run,row,time),edge=sawRunRoad(row.distance,run.trackSeed,run.version).edge;
      const aim=right?(left.right+right.left)/2:left.left+edge>edge-left.right?(left.left-edge)/2:(left.right+edge)/2;
      input('aim',aim);
     }

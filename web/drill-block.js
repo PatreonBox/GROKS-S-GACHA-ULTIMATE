@@ -44,7 +44,7 @@ const panels=[
 ];
 const materials=['#f4f8ff','#425365','#10151c'];
 
-export function drawDrillBlock(mesh,x,y,z,width,depth,height,showLeft=true,showRight=true,{colors=materials,yaw=0,light}={}){
+export function drawDrillBlock(mesh,x,y,z,width,depth,height,showLeft=true,showRight=true,{colors=materials,yaw=0,light,showFar=false}={}){
  const c=Math.cos(yaw),s=Math.sin(yaw);
  const points=vertices.map(([u,v,w])=>{
   const side=u*width/2,back=v*depth/2;
@@ -52,8 +52,8 @@ export function drawDrillBlock(mesh,x,y,z,width,depth,height,showLeft=true,showR
  });
  const lighting=light===undefined?undefined:{light};
  for(let side=0;side<panels.length;side++){
-  // Joining cubes share these surfaces. The far side always faces away from the camera.
-  if(side===2||(side===0&&!showLeft)||(side===1&&!showRight))continue;
+  // Joining cubes share their end faces. Only rotating blocks expose their far face.
+  if((side===2&&!showFar)||(side===0&&!showLeft)||(side===1&&!showRight))continue;
   for(const [material,a,b,c,d] of panels[side]){
    mesh.surface([points[a],points[b],points[c],points[d]],colors[material],lighting);
   }

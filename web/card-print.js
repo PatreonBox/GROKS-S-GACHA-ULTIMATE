@@ -12,9 +12,6 @@ const modes=new Map([['Cube','cube'],['Ship','ship'],['Wave','wave'],['Ball','ba
 const cardModes=new Map();
 const cardMode=id=>cardModes.get(id)||'star';
 const modeArt=mode=>art+mode+(mode==='star'?'.png':'.webp');
-// The horns and transparent corners make demon faces look smaller at equal widths.
-const faceWidths=new Map([['Demon',40],['Easy Demon',39],['Medium Demon',40],['Hard Demon',40],
- ['Insane Demon',42],['Extreme Demon',43],['Impossible',39]]);
 const paperGroups={celestial:'extreme',secret:'extreme',divine:'elite',apex:'elite',impossible:'elite'};
 
 export function indexCardModes(records){
@@ -52,9 +49,9 @@ export function cardBackMark(card,rarity,{mystery=false,deferScene=false}={}){
  const cover=!mystery&&impossibleCover(id);
  const scene=cover?'<span class="gd-card-back-thumbnail"><img src="'+cover+'" loading="lazy" decoding="async" alt=""></span>':
   demon?'<gd-demon-print data-level="'+id+'"'+(difficulty==='Extreme Demon'?' data-extreme':'')+'></gd-demon-print>':'';
- const paper=mystery?'':'--print-paper:url('+art+'paper-'+(paperGroups[rarity.id]||rarity.id)+'.webp);';
+ const paper=mystery?'':' style="--print-paper:url('+art+'paper-'+(paperGroups[rarity.id]||rarity.id)+'.webp)"';
  return '<span class="gd-card-back-mark" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'"'+(mystery?' data-mystery':'')+
-  ' aria-hidden="true" style="'+paper+'--back-face-width:'+(mystery?42:faceWidths.get(difficulty)||37)+'%">'+
+  ' aria-hidden="true"'+paper+'>'+
   '<span class="gd-card-back-print">'+(deferScene&&scene?'<template data-back-scene>'+scene+'</template>':scene)+'<span class="gd-card-back-artwork">'+
   (mystery?'':'<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">')+
   '<img class="gd-card-back-brand" src="'+art+'kingdom-winter.webp" alt="">'+

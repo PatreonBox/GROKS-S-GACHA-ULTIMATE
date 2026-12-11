@@ -8,6 +8,11 @@ const byTier=[0,1,2,3,4,5,6,7,8,9,10,11,11,12,13,14,14,15,15,16,17,18,19,20,21,2
 const standard=['Unrated','Auto','Easy','Normal','Hard','Harder','Insane'];
 const baseDemons={'Easy Demon':4,'Medium Demon':7,'Hard Demon':11,'Insane Demon':15,'Extreme Demon':20,Demon:11};
 const qualityNames=['','Featured','Epic','Legendary','Mythic'];
+// Face size and center inside the existing 120-pixel cells. The grade artwork
+// extends around the face, so each fitted sprite needs its own alignment.
+const plainCell=[120,60,60];
+const awardCells=[plainCell,[100,60,60],[94,60,67]];
+const decoratedStandardCell=[97,59,59];
 const tierInks=["#dddfee","#d5d3e9","#d3cbe7","#d3c3e4","#d4bbe2","#d5b0de","#dba7dc","#db9fd1","#d991c1","#da86b0","#db7698","#dc6a7d","#dd5a5a","#dc514c","#da493e","#da4534","#d93e26","#dc3f23","#c03a1b","#b23415","#a23010","#9b2b0c","#932b0b","#892608","#832607","#752105","#6c1e04","#601a02","#5a1802","#521700","#4f0a01","#4a0207","#470313","#42041e","#400427","#3d0630","#380635","#300636","#250630"];
 let ratings;
 function index(){
@@ -32,7 +37,10 @@ export function levelFaceMarkup(rating,classes=''){
  const {face,quality}=rating;
  if(face<0)return '';
  const col=(face%2)*5+quality,row=Math.floor(face/2);
- return '<i aria-hidden="true" class="rated-level-face '+classes+'" style="background-position:'+
-  (col*100/9).toFixed(5)+'% '+(row*100/18).toFixed(5)+'%"></i>';
+ const position=(col*100/9).toFixed(5)+'% '+(row*100/18).toFixed(5)+'%';
+ const [size,x,y]=awardCells[quality]??(face<standard.length?decoratedStandardCell:plainCell);
+ const offset=value=>((60-value)*100/size).toFixed(3)+'%';
+ const align=size===120?'':';--rating-face-align:translate('+offset(x)+','+offset(y)+') scale('+(120/size).toFixed(5)+')';
+ return '<i aria-hidden="true" class="rated-level-face '+classes+'" style="--rating-face-position:'+position+align+'"></i>';
 }
 export function levelTierInk(tier){return tierInks[Math.min(tier,39)-1]||'#584059'}

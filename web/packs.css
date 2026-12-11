@@ -187,9 +187,11 @@
 .gd-card-back-mark img{position:absolute;display:block;object-fit:contain}
 .gd-card-back-brand{position:absolute;z-index:1;inset:1.35%}
 .gd-card-back-face{
+ --back-face-width:36%;
  z-index:2;left:50%;top:49%;width:var(--back-face-width);height:auto;transform:translate(-50%,-50%);
  opacity:.9;filter:drop-shadow(0 2px 1px #081024a8);
 }
+.gd-card-back-mark:not([data-mystery]) img.gd-card-back-face{width:calc(var(--back-face-width) * .95)}
 .gd-card-back-mode{left:-8%;bottom:1%;width:47%;height:auto;opacity:.35;filter:grayscale(1);rotate:-17deg}
 /* The narrower print area still gives the star 1.4× its former physical width. */
 .gd-card-back-mode[data-card-mode="star"]{
