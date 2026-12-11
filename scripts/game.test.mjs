@@ -4066,7 +4066,7 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO verifies the triangular approach and sloped mini-wave and pays the key clear once',async t=>{
+test('LIMBO requires steering through its tighter chambers and pays the verified key clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
@@ -4075,16 +4075,26 @@ test('LIMBO verifies the triangular approach and sloped mini-wave and pays the k
  assert.equal(course.mode,'wave');
  assert.equal(course.miniAt/course.speed,limboMiniAt);
  assert.ok(course.hazards.every(h=>h.kind==='roof'||h.kind==='bank'));
- const portal=tunnelAt(course,course.miniAt),approach=course.tunnel.filter(node=>node.x>course.waveRunway&&node.x<course.miniAt);
- assert.ok(approach.some(node=>node.top>=portal.top+24&&node.bottom<=portal.bottom-24));
- const old=makeCourse(remix,{version:15});
+ const easier=makeCourse(remix,{version:16});
+ function centerTaps(layout){
+  const wave=newAttempt(layout);
+  let status,tick=0;
+  do{
+   if(tick%12===0)wave.held=wave.y>134+(wave.held?-20:20);
+   status=advanceRunner(wave,layout,remix,STEP);tick++;
+  }while(status==='running');
+  return status;
+ }
+ assert.equal(centerTaps(easier),'clear');
+ assert.equal(centerTaps(course),'crash');
+ const approach=course.tunnel.filter(node=>node.x>course.speed*1.1&&node.x<course.miniAt-70);
+ assert.ok(Math.max(...approach.map(node=>node.top))>=Math.min(...approach.map(node=>node.bottom)));
  const width=({top,bottom})=>bottom-top;
  const shuffleEnds=limboShuffleAt+limboShuffleMs.reduce((sum,ms)=>sum+ms,0)/1000;
- const shuffle=course.tunnel.filter(node=>node.x>=limboShuffleAt*course.speed&&node.x<=shuffleEnds*course.speed);
- const opening=shuffle.map(width);
- assert.equal(width(tunnelAt(old,course.speed*8)),width(portal));
- assert.ok(Math.min(...opening)>=130&&Math.max(...opening)-Math.min(...opening)>=75);
- assert.ok(shuffle.filter(node=>node.top>portal.top&&node.bottom<portal.bottom).length>8);
+ const shuffle=course.tunnel.filter(node=>node.x>=limboShuffleAt*course.speed&&node.x<=shuffleEnds*course.speed).map(width);
+ const finale=course.tunnel.filter(node=>node.x>course.speed*13&&node.x<course.end).map(width);
+ assert.ok(Math.min(...shuffle)>=96&&Math.min(...shuffle)<=104&&Math.max(...shuffle)-Math.min(...shuffle)>=32);
+ assert.ok(Math.min(...finale)>=80&&Math.min(...finale)<Math.min(...shuffle));
  assert.ok(limboMiniAt<limboShuffleAt);
  assert.ok(course.duration>=30);
  assert.equal(limboShuffleAt,5.8);
@@ -4092,10 +4102,12 @@ test('LIMBO verifies the triangular approach and sloped mini-wave and pays the k
  assert.ok(limboShuffleAt+8.64/1.3<limboTrackSeconds);
  let ticks=0,outcome;
  do{
-  if(ticks%12===0){
-   const {top,bottom}=tunnelAt(course,runner.x+16);
-   const held=runner.y>(top+bottom)/2+(runner.held?-24:24);
-   if(held!==runner.held){runner.held=held;trace.push([ticks,'held',held]);}
+  if(ticks%8===0){
+   const distance=8*STEP*course.speed,ahead=runner.x+distance;
+   const {top,bottom}=tunnelAt(course,ahead);
+   const height=distance+Math.min(distance,Math.max(0,ahead-course.miniAt));
+   const room=runner.held?runner.y-height-top:bottom-runner.y-height;
+   if(room<14){runner.held=!runner.held;trace.push([ticks,'held',runner.held]);}
   }
   outcome=advanceRunner(runner,course,remix,STEP);ticks++;
  }while(outcome==='running');

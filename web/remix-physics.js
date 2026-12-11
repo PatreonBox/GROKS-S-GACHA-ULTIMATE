@@ -12,7 +12,8 @@ const openRunwayVersion=13;
 const speedPortalVersion=14;
 const distinctPlatformsVersion=15;
 const limboSlopesVersion=16;
-export const remixPhysicsVersion=limboSlopesVersion;
+const limboChambersVersion=17;
+export const remixPhysicsVersion=limboChambersVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -231,6 +232,48 @@ function limboSlopedTunnel(course){
  return tunnel;
 }
 
+// Each turn gives the time, height of the flight line, and vertical clearance.
+const limboChamberTurns=[
+ // Full-size wave. Start with broad turns, then alternate between banks.
+ [1.16,105,126],[1.54,174,130],[1.96,83,122],[2.36,186,116],[2.74,97,116],
+ [3.18,177,128],[3.53,130,108],[3.75,75,106],[4.18,185,112],[4.59,87,118],
+ [5.05,132,142],[5.43,132,142],
+ // Mini-wave and the key shuffle. Stagger the short turns between wider pockets.
+ [5.82,168,112],[6.13,95,112],[6.56,187,112],[6.96,101,112],[7.36,174,112],
+ [7.61,149,98],[7.87,100,112],[8.30,190,112],[8.70,94,112],[9,154,96],
+ [9.26,126,116],[9.67,82,112],[10.14,189,112],[10.54,96,112],[10.93,172,114],
+ [11.21,122,104],[11.65,174,112],[12.08,78,112],[12.52,174,124],[12.90,134,134],
+ // A narrower closing run with both long diagonals and quick reversals.
+ [13.24,172,114],[13.66,79,114],[14.11,188,114],[14.43,106,114],[14.66,147,84],
+ [14.93,100,114],[15.39,188,114],[15.84,79,114],[16.25,178,114],[16.64,86,114],
+ [16.86,137,82],[17.12,122,94],[17.51,185,114],[17.91,93,114],[18.30,161,114],
+ [18.73,79,114],[19.22,184,114],[19.64,79,114],[20.10,184,114],[20.48,96,114],
+ [20.86,174,114],[21.12,127,82],[21.40,163,114],[21.73,88,114],[22.16,189,114],
+ [22.56,100,114],[22.95,187,114],[23.39,83,114],[23.75,143,108],[24.13,89,114],
+ [24.55,186,114],[24.91,93,114],[25.16,135,82],[25.44,104,114],[25.89,189,114],
+ [26.31,82,114],[26.69,173,114],[26.96,113,94],[27.26,159,82],[27.62,97,114],
+ [28.06,187,114],[28.44,96,114],[28.80,174,114],[29.21,79,114],[29.66,188,114],
+ [30,113,114],[30.30,164,104],[30.68,134,140]
+];
+
+function limboChamberTunnel(course){
+ const opening={top:CEILING,bottom:FLOOR};
+ const nodes=[{x:-VIEW_WIDTH,...opening},{x:course.waveRunway,...opening}];
+ for(const [time,center,gap] of limboChamberTurns){
+  const x=arcadeDistanceAt(course,time),top=center-gap/2,bottom=center+gap/2;
+  const previous=nodes.at(-1);
+  const rise=Math.max(Math.abs(top-previous.top),Math.abs(bottom-previous.bottom));
+  // Give the mini-wave room to change direction inside long diagonals.
+  if(previous.x>course.miniAt&&rise>=70){
+   const room=Math.min(16,(x-previous.x-rise)/2-4);
+   if(room>=8)nodes.push({x:(previous.x+x)/2,top:(previous.top+top)/2-room,bottom:(previous.bottom+bottom)/2+room});
+  }
+  nodes.push({x,top,bottom});
+ }
+ nodes.push({x:course.end,...opening},{x:course.end+VIEW_WIDTH,...opening});
+ return waveTunnel(nodes);
+}
+
 function chartedWave(remix,version){
  const chart=waveCharts[remix.mark]??waveCharts.SURF;
  const openMini=remix.mark==='KEY'&&version>=distinctPlatformsVersion;
@@ -239,7 +282,7 @@ function chartedWave(remix,version){
  if(remix.mark==='KEY'){
   if(openMini)course.miniAt=limboMiniAt*course.speed;
   if(version>=limboSlopesVersion){
-   course.tunnel=limboSlopedTunnel(course);
+   course.tunnel=version>=limboChambersVersion?limboChamberTunnel(course):limboSlopedTunnel(course);
    course.hazards=tunnelWalls(course.tunnel,true);
    return course;
   }
