@@ -140,7 +140,7 @@ test('Breakwater sweeps through thin edges and leaves the open notch of a concav
 
 test('Breakwater stops at first contact with a sliding saw even when it reverses during the step',()=>{
  const saw={kind:'saw',x:28,y:80,radius:3,travel:30,halfCycle:.5,phase:0,left:25,right:31,top:47,bottom:113};
- const course={...breakwaterCourse,speed:56,ceiling:0,floor:200,end:200,hazards:[saw]};
+ const course={...breakwaterCourse,speed:56,ceiling:0,floor:200,end:200,hazards:[saw],waveRunway:0};
  const wave={x:0,y:80,time:0,held:false};
  assert.equal(stepBreakwaterWave(wave,1,course),'crash');
  assert.equal(wave.contact,'saw');
@@ -332,11 +332,12 @@ test('a press and release between wave ticks survive rendering and server verifi
  const preview={...run,waveTurns:run.waveTurns.slice()};
  advanceRunner(preview,course,remix,STEP/2);
  assert.equal(run.waveTurns.length,2);
- assert.ok(Math.abs(preview.y-initial)<1e-8);
+ const ascent=runnerWaveVelocity(course,true,false)*STEP*.25;
+ assert.ok(Math.abs(preview.y-initial-ascent)<1e-8);
  advanceRunner(run,course,remix,STEP,(x,y)=>corners.push([x,y]));
  assert.equal(corners.length,2);
- assert.ok(Math.abs(run.y-initial)<1e-8);
- assert.ok(Math.abs(corners[0][1]-initial-runnerWaveVelocity(course,false,false)*STEP*.25)<1e-8);
+ assert.ok(Math.abs(run.y-initial-ascent)<1e-8);
+ assert.equal(corners[0][1],initial);
  assert.ok(corners[1][1]<corners[0][1]);
  assert.equal(run.held,false);
  let ticks=1;

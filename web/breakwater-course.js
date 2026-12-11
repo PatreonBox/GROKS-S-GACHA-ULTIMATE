@@ -1,16 +1,17 @@
-import {waveAngle,waveRise} from './remix-wave.js';
+import {coastsOnRunway,waveAngle,waveRise,waveRunwaySeconds} from './remix-wave.js';
 
 export const breakwaterMode='breakwater';
 export const breakwaterColor='#70f2d2';
 export const breakwaterRadius=11;
-const ceiling=33,floor=407,height=440;
+const ceiling=33,floor=407,height=440,speed=840;
 export const breakwaterBlock=16;
 const snap=n=>Math.round(n/breakwaterBlock)*breakwaterBlock;
+const waveRunway=snap(speed*waveRunwaySeconds),end=12320+waveRunway;
 // Triangular peaks share their vertices with collision. Fold and shelf add
 // a second peak at different heights while keeping each playable face diagonal.
 const crest=1,fold=.63,shelf=.80;
 function bank(position,span,rise,profile,upper=false){
- const x=snap(position),width=snap(span),depth=Math.min(snap(rise),width/2);
+ const x=snap(position)+waveRunway,width=snap(span),depth=Math.min(snap(rise),width/2);
  const second=width/2-depth,firstHeight=Math.ceil(depth*profile/breakwaterBlock)*breakwaterBlock;
  const points=[[0,0]];
  if(second===0)points.push([depth,depth]);
@@ -26,14 +27,15 @@ function bank(position,span,rise,profile,upper=false){
   points:points.map(([u,v])=>[x+u,edge+(upper?v:-v)])};
 }
 function saw(x,y,radius,travel,halfCycle,phase=0){
+ x+=waveRunway;
  return {kind:'saw',x,y,radius,travel,halfCycle,phase,left:x-radius,right:x+radius,
   top:y-travel-radius,bottom:y+travel+radius};
 }
 
 // An original layout in world coordinates. The same outlines drive rendering and collision.
 export const breakwaterCourse={
- mode:'wave',speed:840,height,ceiling,floor,end:12320,gates:[],
- tunnel:[{x:0,top:ceiling,bottom:floor},{x:12320,top:ceiling,bottom:floor}],
+ mode:'wave',speed,height,ceiling,floor,end,waveRunway,gates:[],
+ tunnel:[{x:0,top:ceiling,bottom:floor},{x:end,top:ceiling,bottom:floor}],
  hazards:[
   bank(550,350,142,crest),
   bank(1000,390,151,fold,true),saw(1290,335,23,32,.55),
@@ -63,7 +65,7 @@ export const breakwaterCourse={
 for(const upper of [false,true]){
  const kind=upper?'ceiling':'floor';
  const landmarks=breakwaterCourse.hazards.filter(h=>h.kind===kind);
- let from=0;
+ let from=waveRunway;
  for(const next of [...landmarks,{left:breakwaterCourse.end}]){
   while(next.left>from){
    const width=Math.min(96,next.left-from),depth=width/2,edge=upper?ceiling:floor;
@@ -135,6 +137,16 @@ export function stepBreakwaterWave(state,dt,course=breakwaterCourse){
  if(state.contact)return 'crash';
  const {x,y,time,held}=state,r=breakwaterRadius;
  if(x>=course.end)return 'clear';
+ if(x<course.waveRunway){
+  if(held)state.waveSteered=true;
+  const coast=coastsOnRunway(course,state),distance=Math.min(course.waveRunway-x,course.speed*dt);
+  const duration=distance/course.speed;
+  state.vy=coast?0:waveRise(course.speed,held);
+  state.angle=coast?0:waveAngle(held,false);
+  state.y=clamp(y+state.vy*duration,course.ceiling+r+1,course.floor-r-1);
+  state.x=Math.min(course.waveRunway,x+distance);state.time+=duration;
+  return dt-duration>1e-9?stepBreakwaterWave(state,dt-duration,course):'running';
+ }
  const dx=Math.min(course.end-x,course.speed*dt),dy=waveRise(dx,held),duration=dx/course.speed;
  const boundary=held?course.ceiling+r:course.floor-r;
  let contact=(boundary-y)/dy;

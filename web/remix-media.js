@@ -29,6 +29,11 @@ const originalSoundtracks={
 const arcadeTracks={bike:'bike','future-funk':'future-funk','nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','golden-haze':'golden-haze'};
 export const remixTrackSource=track=>Object.hasOwn(arcadeTracks,track)?'/arcade-audio/'+arcadeTracks[track]+'.mp3':'/assets/audio/remix/'+track+'.mp3';
 
+export function remixMusicTime(course,elapsed){
+ const lead=course.musicLead;
+ return elapsed+(course.musicOffset??0)+(lead&&elapsed<lead.until?lead.seconds:0);
+}
+
 export function remixMusicCredit(track,levelId){
  const original=originalSoundtracks[levelId];
  const title=remixTracks[track];

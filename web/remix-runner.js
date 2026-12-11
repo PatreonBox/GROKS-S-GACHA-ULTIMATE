@@ -7,13 +7,13 @@ import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessC
 import {openLimboFinale} from './limbo-finale.js';
 import {mountLimboBackdrop} from './limbo-backdrop.js';
 import {arcadeSprites} from './arcade-sprites.js';
-import {keepWavePoint,waveAngle} from './remix-wave.js';
+import {coastsOnRunway,keepWavePoint,waveAngle} from './remix-wave.js';
 import {createRemixArt,maxRunnerPlayerX} from './remix-art.js';
 import {arcadeClearDuration,arcadeDeathDuration} from './arcade-effects.js';
 import {shipTrailPoint} from './arcade-ship.js';
 import {helpButton,installMinigameGuide,remixGuide} from './minigame-guide.js';
 import {starterCube} from './cube-catalog.js';
-import {remixMusic,remixMusicCredit} from './remix-media.js';
+import {remixMusic,remixMusicCredit,remixMusicTime} from './remix-media.js';
 import {bindRunnerControls} from './remix-controls.js';
 import {breakwaterCourse,breakwaterColor,breakwaterMode,stepBreakwaterWave} from './breakwater-course.js';
 import {createBreakwaterArt} from './breakwater-art.js';
@@ -97,7 +97,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     state.waveTurns=s.waveTurns.slice();
     if(carry>0)stepFlight(state,carry);
     const held=s.waveTurns.at(-1)?.[1]??s.held;
-    state.angle=breakwater?waveAngle(held,false):Math.atan2(runnerWaveVelocity(course,held,state.mini),course.speed);
+    state.angle=coastsOnRunway(course,state,held)?0:
+     breakwater?waveAngle(held,false):Math.atan2(runnerWaveVelocity(course,held,state.mini),course.speed);
    }else{
     state.x+=carry*course.speed;state.y+=carry*s.vy;
    }
@@ -252,7 +253,11 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   // its last known button state in one paint.
   const elapsed=frameTime>.075?1/30:frameTime;
   last=now;
-  if(course.musicSync&&frameTime>elapsed)music?.align(songTime()+carry+elapsed,course.finale ? .04 : undefined);
+  if(course.musicSync&&music){
+   const from=songProgress()+carry,to=from+elapsed;
+   if(from<course.musicLead?.until&&to>=course.musicLead.until)music.start({seek:remixMusicTime(course,to)});
+   else if(frameTime>elapsed)music.align(remixMusicTime(course,to),course.finale?.04:undefined);
+  }
   if(launch){
    launch=Math.max(0,launch-elapsed);
    if(!launch){
@@ -264,8 +269,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   carry+=elapsed;
   while(carry>=STEP&&phase==='running'){
    if(course.mode==='wave'){
-    const {x,y,time,vy,angle,passed,held,mini,radius,contact,event}=s;
-    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,radius,contact,event,waveTurns:s.waveTurns.slice()}});
+    const {x,y,time,vy,angle,passed,held,mini,radius,contact,event,waveSteered}=s;
+    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,radius,contact,event,waveSteered,waveTurns:s.waveTurns.slice()}});
     if(waveHistory.length>55)waveHistory.shift();
    }
    const {passed,x,y}=s,status=course.mode==='wave'?stepFlight(s,STEP,(x,y)=>keepWavePoint(s.trace,x,y,maxRunnerPlayerX)):advanceRunner(s,course,remix,STEP);
@@ -301,14 +306,12 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(progress!==lastPercent){setGdText(readout,progress);lastPercent=progress}
   frame=requestAnimationFrame(tick);
  }
- // The last orb lands on the recording's ending. Finale practice starts at that same musical position.
- function songTime(){
-  return s.time+(course.musicOffset??0)+(practice?course.finale/course.speed:0);
- }
+ // Practice skips the opening phrase while keeping the same finale clock.
+ function songProgress(){return s.time+(practice?course.finale/course.speed:0);}
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
   phase='running';gamePause.running(true);pad.hidden=false;buttons.replaceChildren();message.textContent=(launch?'Get ready. ':'')+instruction+orbHint;
-  if(course.musicSync)music?.start({seek:songTime()});else music?.start();
+  if(course.musicSync)music?.start({seek:remixMusicTime(course,songProgress())});else music?.start();
   canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
   if(document.hidden)pause();
  }

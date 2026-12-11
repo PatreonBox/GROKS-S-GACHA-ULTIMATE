@@ -39,7 +39,7 @@ const remixTips={
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
  HIVE:['Steer around the bees','Aim for the open side of each bee. The bigger bees take up more room.'],
  BLINK:['Flip back with blue orbs','Flip at the arrows. Tap the blue orb in midair to return to the surface you rolled off.',arcadeSprites.blueOrb],
- SNOOZE:['Read the next surface','Flip before spikes block the surface you’re rolling on. Give the ball time to reach the opposite side.'],
+ SNOOZE:['Read the block walls','Flip early to pass the square stacks. Roll along the flat ledges, then flip again before the next spike row.'],
  '8 BIT':['Clear each cluster in one jump','Aim to be at the top of your jump over the middle of a spike cluster. Check both edges before jumping a pit.'],
  MINI:['Adjust after the pink portal','The mini wave is smaller and changes height faster. Shorten your taps after crossing the portal.',drillSprites.mini],
  GEO:['Read the crystal edges','The purple slopes are the tunnel walls. Use quick taps to change direction through tight bends.'],

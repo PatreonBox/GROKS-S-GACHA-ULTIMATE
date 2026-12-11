@@ -5,9 +5,12 @@ const outerBody=[[23,0],[-12,17],[-17,16],[-10,0],[-17,-16],[-12,-17]];
 const outerPoints=[...outerTail,...outerBody];
 const miniScale=.62;
 export const waveIconScale=.59;
+export const waveRunwaySeconds=1.15;
 
 export const waveRise=(speed,held,mini=false)=>(held?-1:1)*speed*(mini?2:1);
 export const waveAngle=(held,mini)=>Math.atan(waveRise(1,held,mini));
+export const coastsOnRunway=(course,state,held=state.held,x=state.x)=>
+ x<course.waveRunway&&!state.waveSteered&&!held;
 
 export function waveVerticalOffsets(held,mini){
  const angle=waveAngle(held,mini), sin=Math.sin(angle), cos=Math.cos(angle);

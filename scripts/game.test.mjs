@@ -50,6 +50,7 @@ import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
 import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,remixPhysicsVersion} from '../web/remix-physics.js';
+import {remixMusicTime} from '../web/remix-media.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome,campaignView} from '../web/campaign-view.js';
@@ -2631,6 +2632,10 @@ test('Normal waves keep their angle and mini speed while earlier arcade runs ret
  }
  const limbo=findRemix(86084399),course=makeCourse(limbo),wave=newAttempt(course);
  advanceRunner(wave,course,limbo,STEP);
+ assert.equal(wave.angle,0);
+ wave.held=true;advanceRunner(wave,course,limbo,STEP);
+ assert.equal(wave.angle,-Math.PI/4);
+ wave.held=false;advanceRunner(wave,course,limbo,STEP);
  assert.equal(wave.angle,Math.PI/4);
  assert.equal(course.mode,'wave');
  assert.equal(makeCourse(limbo,{version:2}).mode,'ship');
@@ -4078,25 +4083,42 @@ test('LIMBO verifies the mini-wave during the eight-key shuffle and pays the fir
  assert.equal((await f.command(player,'remix.finish',args)).status,400);
 });
 
-test('The Nightmare ball flips between surfaces and clears its original arcade course',()=>{
+test('The Nightmare uses solid square walls and ledges in Normal and Endless',()=>{
  const remix=findRemix(13519),course=makeCourse(remix),ball=newAttempt(course);
  assert.equal(course.mode,'ball');
  assert.equal(makeCourse(remix,{version:3}).mode,'cube');
- assert.equal(createEndlessCourse(remix,25).mode,'ball');
  assert.equal(createEndlessCourse(remix,25,2).mode,'cube');
+ assert.ok(!makeCourse(remix,{version:12}).hazards.some(h=>h.kind==='block'));
+ const stacks=course.hazards.filter(h=>h.kind==='block');
+ assert.ok(stacks.length>=course.gates.length*4);
+ assert.ok(stacks.every(h=>(h.maxX-h.minX)%h.tile===0&&(h.maxY-h.minY)%h.tile===0));
+ const wall=stacks.find(h=>h.maxY===tunnelAt(course,h.minX).bottom);
+ const late=newAttempt(course,wall.minX-25);
+ Object.assign(late,{y:wall.minY+8,ground:false});
+ let collision;
+ do{collision=advanceRunner(late,course,remix,STEP);}while(collision==='running'&&late.x<wall.minX);
+ assert.equal(collision,'crash');
+ assert.ok(late.x<wall.minX);
  const ground=ball.y;
  advanceRunner(ball,course,remix,STEP);
  assert.equal(ball.y,ground);
- let outcome,flips=0;
- do{
-  const gate=course.gates.find(gate=>gate.x+45>ball.x);
-  if(gate&&gate.x-ball.x<149&&gate.x-ball.x>125&&ball.ground&&ball.gravity===(gate.index%2?-1:1)){
-   pressRunner(ball);flips++;
-  }
-  outcome=advanceRunner(ball,course,remix,STEP);
- }while(outcome==='running');
- assert.equal(outcome,'clear');
- assert.equal(flips,course.gates.length);
+ function play(layout,state,seconds=45){
+  const flipped=new Set();let result;
+  do{
+   const next=layout.gates.find(gate=>!flipped.has(gate.index)&&gate.flipAt<=state.x);
+   if(next&&state.ground&&state.gravity===(next.ceiling?-1:1)){
+    pressRunner(state);state.held=false;flipped.add(next.index);
+   }
+   result=advanceRunner(state,layout,remix,STEP);
+  }while(result==='running'&&state.time<seconds);
+  return {result,flips:flipped.size};
+ }
+ assert.deepEqual(play(course,ball),{result:'clear',flips:course.gates.length});
+ for(const seed of [25,42,13519]){
+  const endless=createEndlessCourse(remix,seed);
+  assert.equal(endless.mode,'ball');
+  assert.equal(play(endless,newAttempt(endless)).result,'running');
+ }
 });
 
 test('Bloodbath keeps two blocks of clearance through every turn and replays a full ship clear',()=>{
@@ -4242,7 +4264,11 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
 test('Future Funk clears in Normal and Practice when all three pink orbs hit the ending beats',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
- const beats=c=>c.orbs.map(({x})=>Math.round((c.musicOffset+x/c.speed)*100));
+ const previous=makeCourse(remix,{version:12});
+ assert.equal(remixMusicTime(course,0)-remixMusicTime(previous,0),2);
+ assert.equal(remixMusicTime(course,course.finale/course.speed),remixMusicTime(previous,previous.finale/previous.speed));
+ assert.ok(Math.abs(remixMusicTime(course,course.musicLead.until-.001)-remixMusicTime(course,course.musicLead.until)-1.999)<1e-7);
+ const beats=c=>c.orbs.map(({x})=>Math.round(remixMusicTime(c,x/c.speed)*100));
  assert.deepEqual(beats(course),[3256,3306,3356]);
  assert.deepEqual(beats(makeCourse(remix,{version:11})),[2855,2905,2955]);
  assert.deepEqual(beats(makeCourse(remix,{version:10})),[3255,3305,3355]);

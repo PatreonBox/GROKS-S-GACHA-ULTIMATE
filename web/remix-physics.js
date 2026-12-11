@@ -1,4 +1,4 @@
-import {waveRise} from './remix-wave.js';
+import {coastsOnRunway,waveRise,waveRunwaySeconds} from './remix-wave.js';
 import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-keys.js';
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
@@ -7,7 +7,8 @@ const tileSpikeVersion=9;
 const rhythmCourseVersion=10;
 const contactVersion=11;
 const rebuiltArcadeVersion=12;
-export const remixPhysicsVersion=rebuiltArcadeVersion;
+const openRunwayVersion=13;
+export const remixPhysicsVersion=openRunwayVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -63,8 +64,8 @@ function tunnelWalls(nodes){
  const hazards=[];
  for(let i=1;i<nodes.length;i++){
   const a=nodes[i-1],b=nodes[i];
-  hazards.push(shape([[a.x,0],[b.x,0],[b.x,b.top],[a.x,a.top]],'roof'),
-   shape([[a.x,a.bottom],[b.x,b.bottom],[b.x,VIEW_HEIGHT],[a.x,VIEW_HEIGHT]],'bank'));
+  if(a.top>0||b.top>0)hazards.push(shape([[a.x,0],[b.x,0],[b.x,b.top],[a.x,a.top]],'roof'));
+  if(a.bottom<VIEW_HEIGHT||b.bottom<VIEW_HEIGHT)hazards.push(shape([[a.x,a.bottom],[b.x,b.bottom],[b.x,VIEW_HEIGHT],[a.x,VIEW_HEIGHT]],'bank'));
  }
  return hazards;
 }
@@ -146,6 +147,22 @@ function triangularTunnel(nodes,remix){
 function arcadeWaveTunnel(nodes,remix,version){
  if(version>=rebuiltArcadeVersion)return triangularTunnel(nodes,remix);
  return version>=contactVersion?pointedTunnel(nodes):waveTunnel(nodes);
+}
+
+function setWaveWalls(course,nodes,remix,version){
+ let tunnel=arcadeWaveTunnel(nodes,remix,version);
+ if(version>=openRunwayVersion){
+  const runway=course.waveRunway=Math.round(course.speed*waveRunwaySeconds);
+  if(nodes[0].x===0){
+   const join=runway+211,{top,bottom}=tunnelAt({tunnel},join);
+   const roof=join-Math.round(top),bank=join-(VIEW_HEIGHT-Math.round(bottom));
+   const cuts=[...new Set([runway,roof,bank,join])].sort((a,b)=>a-b);
+   const entrance=cuts.map(x=>({x,top:Math.max(0,x-roof),bottom:VIEW_HEIGHT-Math.max(0,x-bank)}));
+   tunnel=[...entrance,...tunnel.filter(node=>node.x>join)];
+  }
+ }
+ course.tunnel=tunnel;
+ course.hazards=tunnelWalls(tunnel);
 }
 
 function shipTeeth(course){
@@ -256,10 +273,15 @@ function bloodbathFlight(seconds,version){
  return course;
 }
 
-function ballChamber(course,gates,from,to){
+function ballPassage(course,from,to){
  const top=39,bottom=243;
  course.tunnel=[{x:from,top,bottom},{x:to,top,bottom}];
  course.hazards=tunnelWalls(course.tunnel);
+ return {top,bottom};
+}
+
+function ballChamber(course,gates,from,to){
+ const {top,bottom}=ballPassage(course,from,to);
  for(const [i,gate] of gates.entries()){
   const down=(gate.index??i)%2===1,edge=down?top:bottom;
   for(let j=0;j<gate.value;j++){
@@ -268,19 +290,47 @@ function ballChamber(course,gates,from,to){
  }
 }
 
-function ballCourse(r){
+const nightmareWalls=[
+ {heights:[2,3,3,2],pad:1,width:7,spikes:[1]},
+ {heights:[3,4,3],pad:1,width:6,spikes:[0]},
+ {heights:[2,3,3,3,2],pad:2,width:8,spikes:[2]},
+ {heights:[3,2,4,3],pad:1,width:7,spikes:[0,2]},
+ {heights:[3,3,2,3],pad:2,width:6,spikes:[0,3]},
+ {heights:[2,4,4,3,2],pad:1,width:8,spikes:[1,2]}
+];
+
+function nightmareChamber(course,gates,from,to){
+ const {top,bottom}=ballPassage(course,from,to),tile=30;
+ function wall(x,tilesWide,tilesHigh,ceiling){
+  const height=tilesHigh*tile;
+  course.hazards.push({...block(x,ceiling?top:bottom-height,tilesWide*tile,height),tile});
+ }
+ course.gates=gates.map(gate=>{
+  const {x,index,value}=gate,ceiling=index%2===1;
+  const {heights,pad,width,spikes}=nightmareWalls[(index+Math.max(0,value-1))%nightmareWalls.length];
+  wall(x-118,width,pad,!ceiling);
+  for(const [i,depth] of heights.entries()){
+   const left=x+i*tile;
+   wall(left,1,depth,ceiling);
+   if(spikes.includes(i))course.hazards.push(spike(left+tile/2,ceiling?top+depth*tile:bottom-depth*tile,19,23,ceiling));
+  }
+  course.hazards.push(spike(x-25,ceiling?top:bottom,26,24,ceiling));
+  return {...gate,ceiling,flipAt:x-138};
+ });
+}
+
+function ballCourse(r,version){
  const gates=r.pattern.map((value,index)=>({index,x:371+index*353,value}));
  const end=gates.at(-1).x+245;
  const course={mode:'ball',gates,end,speed:250,orbs:[],gaps:[]};
- ballChamber(course,gates,0,end+VIEW_WIDTH);
+ if(r.mark==='SNOOZE'&&version>=openRunwayVersion)nightmareChamber(course,gates,0,end+VIEW_WIDTH);
+ else ballChamber(course,gates,0,end+VIEW_WIDTH);
  return course;
 }
 const spyFlips=['flip','orb','flip','flip','orb','flip','orb','flip','flip','orb'];
 
 function spyChamber(course,gates,from,to,version){
- const top=39,bottom=243;
- course.tunnel=[{x:from,top,bottom},{x:to,top,bottom}];
- course.hazards=tunnelWalls(course.tunnel);
+ const {top,bottom}=ballPassage(course,from,to);
  course.orbs=[];
  course.gates=gates.map(gate=>{
   const {x,index}=gate,usesOrb=spyFlips[index%spyFlips.length]==='orb';
@@ -436,6 +486,7 @@ function funkBeatCourse(remix,version){
  Object.assign(course,{end,finale,finaleJump,beat,beatOrigin:lastOrb,musicOffset:lastBeat-lastOrb/course.speed,requiredOrbs:3,
   beatPlatforms:[{left:2580,right:2683,base:FLOOR,lead:3,steps:4,drop:13},
    {left:2683,right:2804,base:FLOOR,lead:3,steps:4,drop:13}]});
+ if(version>=openRunwayVersion)course.musicLead={seconds:2,until:lastOrb/course.speed-8*beat};
  course.floor[1].x=end+VIEW_WIDTH;
  course.gaps.push([2580,3184]);
  course.gates.push(...centers.map(x=>({x,value:1})));
@@ -491,7 +542,7 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
   course=version<5?previous:bloodbathFlight(previous.end/previous.speed+8,version);
  }else if(remix.mark==='HIVE'&&version>=4)course=beeFlight(remix);
  else if(remix.mark==='BLINK')course=version>=rhythmCourseVersion?spyCourse(version):version>=7?flatCubeCourse(remix):cubeCourse(remix,legacy);
- else if(remix.mode==='ball')course=version>=4?ballCourse(remix):cubeCourse({...remix,mode:'cube'},legacy);
+ else if(remix.mode==='ball')course=version>=4?ballCourse(remix,version):cubeCourse({...remix,mode:'cube'},legacy);
  else if(remix.mark==='99%')course=version>=rhythmCourseVersion?funkFinaleCourse(remix,version):funkCourse(remix,version);
  else if(remix.mark==='CIRCUIT'&&version>=rebuiltArcadeVersion){
   const previous=tunnelCourse(remix,legacy),pattern=[...remix.pattern,.49,.61,.34,.50,.67,.41,.59,.46,.57];
@@ -500,9 +551,7 @@ export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVers
  }
  else if(remix.mode==='cube'&&version>=7&&cubeCharts[remix.mark])course=flatCubeCourse(remix,version);
  else course=remix.mode==='cube'?cubeCourse(remix,legacy):tunnelCourse(remix,legacy);
- if(course.mode==='wave'&&version>=8){
-  course.tunnel=arcadeWaveTunnel(course.tunnel,remix,version);course.hazards=tunnelWalls(course.tunnel);
- }
+ if(course.mode==='wave'&&version>=8)setWaveWalls(course,course.tunnel,remix,version);
  if((remix.mark==='MINI'&&version>=4)||(remix.mark==='RINGS'&&version>=7)||['99%','BLINK'].includes(remix.mark))course.musicSync=true;
  return indexCourse({...course,legacy,waveVersion:version},version);
 }
@@ -511,12 +560,14 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
  const rules=remix.mark==='KEY'?{...remix,...limboShip}:remix;
  const bloodbath=remix.mark==='DRAIN'&&version>=5;
  const spy=remix.mark==='BLINK'&&version>=rhythmCourseVersion;
+ const nightmare=remix.mark==='SNOOZE'&&version>=openRunwayVersion;
  const oldMode=rules.mode==='ball'&&version<4||remix.mark==='DRAIN'&&!bloodbath||remix.mark==='BLINK'&&!spy;
  const {tier,pattern}=rules,mode=oldMode?'cube':rules.mode;
  const wave=mode==='wave',cube=mode==='cube',ball=mode==='ball';
  const speed=ball?(spy?282:250):(wave?280:mode==='ship'?240:249)+tier*(wave?4:2.6);
  const firstX=cube?430:ball?371:405,spacing=cube?329:ball?353:311;
  const course={mode,speed,end:Infinity,endless:true,firstGate:0,gates:[],hazards:[],orbs:[],gaps:[]};
+ if(nightmare)course.waveVersion=version;
  let anchor=-Infinity;
  function random(index,salt){
   let h=(seed^Math.imul(index+1,0x9e3779b1)^Math.imul(salt,0x85ebca77))>>>0;
@@ -539,7 +590,8 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
    spyChamber(course,gates,begin,tail,version);
   }else if(ball){
    course.gates=gates;
-   ballChamber(course,gates,begin,tail);
+   if(nightmare)nightmareChamber(course,gates,begin,tail);
+   else ballChamber(course,gates,begin,tail);
   }else if(cube){
    course.floor=[{x:begin,y:FLOOR}];
    if(version<7)for(const g of gates)if(g.index%3===1){
@@ -580,8 +632,8 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
    }
    mouth(tail,(CEILING+FLOOR)/2,(FLOOR-CEILING)/2);
    course.gates=gates.map(g=>({...g,x:g.x+12}));
-   course.tunnel=wave&&version>=8?arcadeWaveTunnel(nodes,remix,version):nodes;
-   course.hazards=tunnelWalls(course.tunnel);
+   if(wave&&version>=8)setWaveWalls(course,nodes,remix,version);
+   else{course.tunnel=nodes;course.hazards=tunnelWalls(nodes);}
    if(remix.mark==='CIRCUIT'&&version>=rebuiltArcadeVersion)shipTeeth(course);
   }
   indexCourse(course,version);
@@ -691,9 +743,14 @@ function stepRunner(s,course,remix,dt){
   s.radius=CUBE_RADIUS;
  }else if(course.mode==='ball')rollBall(s,course,dt,beforeY);
  else{
-  if(course.mode==='wave')s.vy=runnerWaveVelocity(course,s.held,s.mini);
+  const runway=course.mode==='wave'&&beforeX<course.waveRunway;
+  if(course.mode==='wave'){
+   if(runway&&s.held)s.waveSteered=true;
+   s.vy=coastsOnRunway(course,s,s.held,beforeX)?0:runnerWaveVelocity(course,s.held,s.mini);
+  }
   else s.vy=clamp(s.vy+(s.held?(course.legacy?-920:-890):730)*dt,-225,235);
   s.y+=s.vy*dt;
+  if(runway)s.y=clamp(s.y,CEILING,VIEW_HEIGHT-CEILING);
   const angle=Math.atan2(s.vy,course.speed);
   s.angle=course.mode==='ship'&&!course.legacy?mix(s.angle,angle,1-Math.exp(-dt*14)):angle;
   s.radius=s.mini?4.3:course.mode==='wave'?6:7.5;

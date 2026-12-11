@@ -18,7 +18,7 @@ function line(ctx,x,y,toX,toY){
 }
 
 export function createBreakwaterArt(ctx,skin,playerLimit,blade){
- const {ceiling,floor,height,end,hazards}=breakwaterCourse;
+ const {ceiling,floor,height,end,hazards,waveRunway}=breakwaterCourse;
  let viewHeight=0,sky;
  const tiles=ctx.createLinearGradient(0,ceiling,0,floor);
  tiles.addColorStop(0,'#263d45');tiles.addColorStop(.5,'#192b35');tiles.addColorStop(1,'#263d45');
@@ -54,12 +54,14 @@ export function createBreakwaterArt(ctx,skin,playerLimit,blade){
  }
 
  function outerRails(left,width,top,tall){
+  const start=Math.max(0,waveRunway-left);
+  if(start>=width)return;
   ctx.fillStyle='#0b1721';
-  ctx.fillRect(0,-top,width,ceiling+top);ctx.fillRect(0,floor,width,tall-top-floor);
+  ctx.fillRect(start,-top,width-start,ceiling+top);ctx.fillRect(start,floor,width-start,tall-top-floor);
   ctx.strokeStyle='#88b8a366';ctx.lineWidth=1.5;
-  line(ctx,0,ceiling,width,ceiling);line(ctx,0,floor,width,floor);
+  line(ctx,start,ceiling,width,ceiling);line(ctx,start,floor,width,floor);
   ctx.fillStyle='#6ea29863';
-  for(let x=-(left%44);x<width;x+=44){
+  for(let x=Math.ceil((left+start)/44)*44-left;x<width;x+=44){
    ctx.fillRect(x,ceiling-7,12,2);ctx.fillRect(x,floor+5,12,2);
   }
  }
@@ -136,7 +138,8 @@ export function createBreakwaterArt(ctx,skin,playerLimit,blade){
   if(hitboxes){
    ctx.strokeStyle=hitboxInk;
    ctx.lineWidth=1.2;
-   line(ctx,0,ceiling,width,ceiling);line(ctx,0,floor,width,floor);
+   const start=Math.max(0,waveRunway-left);
+   if(start<width){line(ctx,start,ceiling,width,ceiling);line(ctx,start,floor,width,floor);}
    if(phase==='running'||phase==='paused'||phase==='ready'){disk(ctx,player,s.y,breakwaterRadius);ctx.stroke();}
   }
   for(const particle of particles){

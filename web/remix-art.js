@@ -263,6 +263,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   material(p,rim,bottom?1:-1);
  }
  function tunnelStart(){
+  if(course.waveRunway)return;
   const first=course.tunnel[0],x=drawX(first.x);
   if(x<=0)return;
   const {top:roof,bottom:bank}=first;
@@ -294,9 +295,15 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    ctx.drawImage(bee,px-width*.56,y-height*.58,width,height);
   }else circle(ctx,px,y,radius,'#ffc63b','#251608',2);
  }
- function drawBlock({minX,minY,maxX,maxY}){
+ function drawBlock({minX,minY,maxX,maxY,tile}){
   const left=drawX(minX),right=drawX(maxX),w=right-left,h=maxY-minY;
   if(normalBlock.naturalWidth){
+   if(tile){
+    for(let y=minY;y<maxY;y+=tile)for(let x=left;x<right-.01;x+=tile){
+     ctx.drawImage(normalBlock,x,y,tile,tile);
+    }
+    return;
+   }
    ctx.drawImage(normalBlock,left,minY,w,h);return;
   }
   ctx.fillStyle=theme.wall;ctx.fillRect(left,minY,w,h);
@@ -341,10 +348,15 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   for(let i=Math.max(0,s.passed-(course.firstGate||0)-3);i<course.gates.length;i++){
    const g=course.gates[i];
    const number=g.index??i;
-   if(drawX(g.x)>W+50)break;
-   const x=drawX(g.x);if(x<-50||x>W+50)continue;
+   const x=drawX(g.flipAt??g.x);if(x>W+50)break;
+   if(x<-50)continue;
    const {top,bottom}=tunnelAt(course,g.x),mid=(top+bottom)/2;
    const color=s.passed>number?tint+'45':tint+'a9';
+   if(g.flipAt!==undefined){
+    const y=g.ceiling?top+22:bottom-22,direction=g.ceiling?1:-1;
+    path(ctx,[[x-7,y],[x,y+direction*8],[x+7,y]],null,color,2.2);
+    continue;
+   }
    path(ctx,[[x-10,top+7],[x+5,top+7],[x+11,top+13]],null,color,2);
    path(ctx,[[x-10,bottom-7],[x+5,bottom-7],[x+11,bottom-13]],null,color,2);
    if(spy){

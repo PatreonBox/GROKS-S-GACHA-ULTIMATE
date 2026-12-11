@@ -10,7 +10,7 @@ import {collectibleFront} from '../web/card-frame.js';
 import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
-import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,STEP,tunnelAt} from '../web/remix-physics.js';
+import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,VIEW_HEIGHT} from '../web/remix-physics.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
 import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
@@ -101,7 +101,8 @@ test('current wave corridors are pointed and Breakwater has a full 45-degree rou
    if(course.mode!=='wave')continue;
    for(let i=1;i<course.tunnel.length;i++){
     const a=course.tunnel[i-1],b=course.tunnel[i];
-    diagonal(b.x-a.x,b.top-a.top);diagonal(b.x-a.x,b.bottom-a.bottom);
+    if(a.top>0||b.top>0)diagonal(b.x-a.x,b.top-a.top);
+    if(a.bottom<VIEW_HEIGHT||b.bottom<VIEW_HEIGHT)diagonal(b.x-a.x,b.bottom-a.bottom);
    }
   }
  }
@@ -120,6 +121,31 @@ test('current wave corridors are pointed and Breakwater has a full 45-degree rou
   states=[...next.values()];
  }
  assert.ok(cleared);
+});
+
+test('Wave retries get an open runway and coast until the first input',()=>{
+ for(const remix of remixes.filter(r=>r.mode==='wave')){
+  for(const course of [makeCourse(remix),createEndlessCourse(remix,29)]){
+   if(course.mode!=='wave')continue;
+   assert.ok(course.waveRunway/course.speed>1.1,remix.level);
+   assert.deepEqual([...hazardsBetween(course,0,course.waveRunway-.01)],[],remix.level);
+   const original=newAttempt(course);
+   original.held=true;
+   for(let step=0;step<190;step++)assert.equal(advanceRunner(original,course,remix,STEP),'running');
+   assert.ok(original.y<newAttempt(course).y);
+   const retry=newAttempt(course),initial=retry.y;
+   for(let step=0;step<190;step++)assert.equal(advanceRunner(retry,course,remix,STEP),'running');
+   assert.equal(retry.y,initial);
+   assert.equal(retry.angle,0);
+  }
+ }
+ assert.ok(breakwaterCourse.hazards.every(({left})=>left>=breakwaterCourse.waveRunway));
+ const practice=newAttempt(breakwaterCourse);
+ for(let step=0;step<190;step++)assert.equal(stepBreakwaterWave(practice,STEP),'running');
+ assert.equal(practice.y,newAttempt(breakwaterCourse).y);
+ const previous=makeCourse(findRemix(4284013),{version:12}),run=newAttempt(previous);
+ advanceRunner(run,previous,findRemix(4284013),STEP);
+ assert.equal(run.angle,Math.PI/4);
 });
 
 test('iSpy ball can land, roll off either face, and still crash into the side',()=>{
