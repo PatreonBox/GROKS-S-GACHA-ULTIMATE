@@ -213,10 +213,8 @@ const hubProfile=Array.from({length:28},(_,i)=>i*turn/28);
 function paintBlade(g,sprites,center,heading,lean,spin,scale=1,camera){
  const c=Math.cos(heading),s=Math.sin(heading),tilt=Math.sin(lean),up=Math.cos(lean);
  const aligned=camera?sawBladeFrame(camera,center):null;
- // The disc turns about a rigid axle. Its hub faces stay round as the saw steers.
- const point=aligned?(forward,vertical,axle)=>aligned(
-  scale*(s*forward+c*axle),scale*vertical,scale*(c*forward-s*axle)
- ):(forward,vertical,axle)=>[
+ // Keep the axle across the track and the rolling disc pointed straight ahead.
+ const point=aligned?(forward,vertical,axle)=>aligned(scale*axle,scale*vertical,scale*forward):(forward,vertical,axle)=>[
   center[0]+scale*(s*forward+c*(up*axle-tilt*vertical)),
   center[1]+scale*(-c*forward+s*(up*axle-tilt*vertical)),
   center[2]+scale*(up*vertical+tilt*axle)

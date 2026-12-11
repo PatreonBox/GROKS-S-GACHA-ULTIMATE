@@ -221,15 +221,17 @@ test('Saw Run has one centered perspective on a straight track at every viewport
  assert.notEqual(sawRunRoad(350,run.trackSeed,4).x,sawRunRoad(950,run.trackSeed,4).x);
 });
 
-test('Saw Run paints GD tiles and an upright blade alongside the spinning blocks',()=>{
+test('Saw Run paints GD tiles and a blade aligned straight down the track',()=>{
  const run=makeDrill('saw',()=>.41,sawRunVersion);
  Object.assign(run,{dist:5840,x:120,time:90,v:180});
  run.sawHeight=sawTerrainAt(run.dist,run.trackSeed).height;
  const pace=drillPace('saw',run.time,run.version);
  const gate=sawRunGate({...run,serial:4},run.dist+380,pace.speed);
  run.gates=[gate];
- const portrait=Symbol(),tile=Symbol(),hub=[run.x,0,sawRadius+run.sawHeight-sawViewHeight(run)],camera=sawRunCamera(1000,550);
- function render(time){
+ const portrait=Symbol(),tile=Symbol();
+ function render(time,x,width,height){
+  const pose={...run,time,x},hub=[x,0,sawRadius+pose.sawHeight-sawViewHeight(pose)],camera=sawRunCamera(width,height);
+  const middle=projectSawPoint(camera.matrix,hub)[0];
   let bladeFaces=0,portraits=0,deckTiles=0;
   const rotorTiles=[];
   const mesh={surface(points,color){
@@ -248,8 +250,10 @@ test('Saw Run paints GD tiles and an upright blade alongside the spinning blocks
    const [a,b,c,d]=points.map(point=>projectSawPoint(camera.matrix,point));
    assert.ok(Math.abs(a[0]-d[0])<1e-7&&Math.abs(b[0]-c[0])<1e-7);
    assert.ok(Math.abs(a[1]-d[1])>.02&&Math.abs(b[1]-c[1])>.02);
+   assert.ok(Math.abs(a[0]-b[0])<.002,'the blade face does not turn sideways');
+   assert.equal(Math.sign((a[0]+b[0])/2-middle),portraits===1?-1:1);
   }};
-  paintSawRun(mesh,run,{...run,time},pace,camera,{portrait,tile},{reduced:false});
+  paintSawRun(mesh,run,pose,pace,camera,{portrait,tile},{reduced:false});
   assert.ok(bladeFaces>50&&deckTiles>50);
   assert.equal(portraits,2);
   assert.equal(rotorTiles.length,9);
@@ -258,7 +262,8 @@ test('Saw Run paints GD tiles and an upright blade alongside the spinning blocks
   assert.ok(Math.abs(Math.sin(heading-angle))<1e-10);
   return [a,b];
  }
- assert.notDeepEqual(render(run.time),render(run.time+.5));
+ assert.notDeepEqual(render(run.time,0,1000,550),render(run.time+.5,120,1000,550));
+ render(run.time,-120,390,700);
 });
 
 test('Saw Run rotors collide only where the spinning arm reaches',()=>{

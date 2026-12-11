@@ -49,7 +49,7 @@ import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,dif
 import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
-import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,groundAt,beatPlatformY,hazardsBetween,remixPhysicsVersion} from '../web/remix-physics.js';
+import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,groundAt,beatPlatformY,remixPhysicsVersion} from '../web/remix-physics.js';
 import {remixMusicTime} from '../web/remix-media.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
@@ -4066,7 +4066,7 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO verifies the open mini-wave after its opening triangles and pays the key clear once',async t=>{
+test('LIMBO verifies the triangular approach and sloped mini-wave and pays the key clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
@@ -4074,11 +4074,17 @@ test('LIMBO verifies the open mini-wave after its opening triangles and pays the
  const remix=findRemix(86084399),course=makeCourse(remix),runner=newAttempt(course),trace=[];
  assert.equal(course.mode,'wave');
  assert.equal(course.miniAt/course.speed,limboMiniAt);
- const old=makeCourse(remix,{version:14});
- assert.equal(old.miniAt,undefined);
- const triangles=course.hazards.filter(h=>h.kind.endsWith('Tooth'));
- assert.deepEqual(triangles,old.hazards.filter(h=>h.kind.endsWith('Tooth')&&h.maxX<=course.miniAt-40));
- assert.deepEqual(tunnelAt(course,course.miniAt),tunnelAt(course,course.end));
+ assert.ok(course.hazards.every(h=>h.kind==='roof'||h.kind==='bank'));
+ const portal=tunnelAt(course,course.miniAt),approach=course.tunnel.filter(node=>node.x>course.waveRunway&&node.x<course.miniAt);
+ assert.ok(approach.some(node=>node.top>=portal.top+24&&node.bottom<=portal.bottom-24));
+ const old=makeCourse(remix,{version:15});
+ const width=({top,bottom})=>bottom-top;
+ const shuffleEnds=limboShuffleAt+limboShuffleMs.reduce((sum,ms)=>sum+ms,0)/1000;
+ const shuffle=course.tunnel.filter(node=>node.x>=limboShuffleAt*course.speed&&node.x<=shuffleEnds*course.speed);
+ const opening=shuffle.map(width);
+ assert.equal(width(tunnelAt(old,course.speed*8)),width(portal));
+ assert.ok(Math.min(...opening)>=130&&Math.max(...opening)-Math.min(...opening)>=75);
+ assert.ok(shuffle.filter(node=>node.top>portal.top&&node.bottom<portal.bottom).length>8);
  assert.ok(limboMiniAt<limboShuffleAt);
  assert.ok(course.duration>=30);
  assert.equal(limboShuffleAt,5.8);
@@ -4086,12 +4092,11 @@ test('LIMBO verifies the open mini-wave after its opening triangles and pays the
  assert.ok(limboShuffleAt+8.64/1.3<limboTrackSeconds);
  let ticks=0,outcome;
  do{
-  const {top,bottom}=tunnelAt(course,runner.x+8);
-  const triangles=[...hazardsBetween(course,runner.x-10,runner.x+64)].filter(h=>h.kind.endsWith('Tooth'));
-  const nearest=triangles.reduce((best,h)=>!best||Math.abs(h.points[1][0]-runner.x)<Math.abs(best.points[1][0]-runner.x)?h:best,null);
-  const center=nearest?.kind==='roofTooth'?(nearest.maxY+bottom)/2:nearest?(top+nearest.minY)/2:(top+bottom)/2;
-  const held=runner.y>center+(runner.held?-12:12);
-  if(held!==runner.held){runner.held=held;trace.push([ticks,'held',held]);}
+  if(ticks%12===0){
+   const {top,bottom}=tunnelAt(course,runner.x+16);
+   const held=runner.y>(top+bottom)/2+(runner.held?-24:24);
+   if(held!==runner.held){runner.held=held;trace.push([ticks,'held',held]);}
+  }
   outcome=advanceRunner(runner,course,remix,STEP);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');

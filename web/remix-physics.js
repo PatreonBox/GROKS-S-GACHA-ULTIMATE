@@ -11,7 +11,8 @@ const rebuiltArcadeVersion=12;
 const openRunwayVersion=13;
 const speedPortalVersion=14;
 const distinctPlatformsVersion=15;
-export const remixPhysicsVersion=distinctPlatformsVersion;
+const limboSlopesVersion=16;
+export const remixPhysicsVersion=limboSlopesVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -65,12 +66,22 @@ function spike(x,base,height,width=26,down=false){
 function block(x,y,width,height){
  return shape([[x,y],[x+width,y],[x+width,y+height],[x,y+height]],'block');
 }
-function tunnelWalls(nodes){
+function lineContinues(a,b,c,edge){
+ return c&&Math.abs((b[edge]-a[edge])*(c.x-b.x)-(c[edge]-b[edge])*(b.x-a.x))<1e-8;
+}
+function tunnelWalls(nodes,mergeEdges=false){
  const hazards=[];
+ let roof=nodes[0],bank=nodes[0];
  for(let i=1;i<nodes.length;i++){
-  const a=nodes[i-1],b=nodes[i];
-  if(a.top>0||b.top>0)hazards.push(shape([[a.x,0],[b.x,0],[b.x,b.top],[a.x,a.top]],'roof'));
-  if(a.bottom<VIEW_HEIGHT||b.bottom<VIEW_HEIGHT)hazards.push(shape([[a.x,a.bottom],[b.x,b.bottom],[b.x,VIEW_HEIGHT],[a.x,VIEW_HEIGHT]],'bank'));
+  const b=nodes[i],next=mergeEdges?nodes[i+1]:null;
+  if(!lineContinues(roof,b,next,'top')){
+   if(roof.top>0||b.top>0)hazards.push(shape([[roof.x,0],[b.x,0],[b.x,b.top],[roof.x,roof.top]],'roof'));
+   roof=b;
+  }
+  if(!lineContinues(bank,b,next,'bottom')){
+   if(bank.bottom<VIEW_HEIGHT||b.bottom<VIEW_HEIGHT)hazards.push(shape([[bank.x,bank.bottom],[b.x,b.bottom],[b.x,VIEW_HEIGHT],[bank.x,VIEW_HEIGHT]],'bank'));
+   bank=b;
+  }
  }
  return hazards;
 }
@@ -187,6 +198,39 @@ const waveCharts={
  KEY:{seconds:31,portals:[[15,2],[22,1]]}
 };
 
+// Each span sets the depth and offset of the triangular ceiling and floor ramps.
+// Staggered peaks move the flight line. Paired peaks tighten the whole passage.
+const limboApproachSlopes=[
+ [154,32,40,-20,10],[162,38,29,19,-20],[128,32,34,-8,-8],
+ [168,35,43,19,20],[152,39,28,-20,10],[184,30,44,24,-27]
+];
+const limboMiniSlopes=[
+ [156,39,32,-20,10],[144,44,40,0,0],[178,34,45,21,-22],[126,37,38,8,-7],
+ [176,43,42,-18,-18],[152,28,39,24,-19],[190,45,38,23,17],[132,34,44,-9,7]
+];
+
+function limboSlopedTunnel(course){
+ const tunnel=[{x:-VIEW_WIDTH,top:CEILING,bottom:FLOOR},{x:course.waveRunway,top:CEILING,bottom:FLOOR}];
+ function addSection(start,stop,slopes){
+  for(let x=start,i=0;x<stop;i++){
+   const [span,roofDepth,bankDepth,roofShift,bankShift]=slopes[i%slopes.length];
+   if(x+span>stop)break;
+   const roof=x+span/2+roofShift,bank=x+span/2+bankShift;
+   const corners=[x,roof-roofDepth,roof,roof+roofDepth,bank-bankDepth,bank,bank+bankDepth,x+span];
+   for(const at of [...new Set(corners)].sort((a,b)=>a-b)){
+    if(at<=tunnel.at(-1).x)continue;
+    tunnel.push({x:at,top:CEILING+Math.max(0,roofDepth-Math.abs(at-roof)),
+     bottom:FLOOR-Math.max(0,bankDepth-Math.abs(at-bank))});
+   }
+   x+=span;
+  }
+ }
+ addSection(course.waveRunway+32,course.miniAt-66,limboApproachSlopes);
+ addSection(course.miniAt+40,course.end-60,limboMiniSlopes);
+ tunnel.push({x:course.end+VIEW_WIDTH,top:CEILING,bottom:FLOOR});
+ return tunnel;
+}
+
 function chartedWave(remix,version){
  const chart=waveCharts[remix.mark]??waveCharts.SURF;
  const openMini=remix.mark==='KEY'&&version>=distinctPlatformsVersion;
@@ -194,6 +238,11 @@ function chartedWave(remix,version){
   waveRunway:arcadeSpeed[1]*.7,musicSync:true,musicLoop:['GEO','KEY','MINI'].includes(remix.mark)};
  if(remix.mark==='KEY'){
   if(openMini)course.miniAt=limboMiniAt*course.speed;
+  if(version>=limboSlopesVersion){
+   course.tunnel=limboSlopedTunnel(course);
+   course.hazards=tunnelWalls(course.tunnel,true);
+   return course;
+  }
   course.tunnel=[{x:-VIEW_WIDTH,top:CEILING,bottom:FLOOR}];
   for(let x=0;x<course.end+VIEW_WIDTH;x+=480)course.tunnel.push({x,top:CEILING,bottom:FLOOR});
   course.hazards=tunnelWalls(course.tunnel);
