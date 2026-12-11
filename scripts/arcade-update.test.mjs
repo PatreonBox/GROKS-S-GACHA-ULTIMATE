@@ -15,6 +15,7 @@ import {followSaw} from '../web/saw-run-view.js';
 import {drillPace,makeDrill} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunRoad,sawRunVersion} from '../web/saw-run-physics.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
+import {assignHouseResident} from '../web/kingdom-computer.js';
 
 test('all 300 bundled ranks load their own arena moves by level ID',()=>{
  const rows=JSON.parse(gunzipSync(readFileSync(new URL('../media/demons.json.gz',import.meta.url))));
@@ -102,12 +103,27 @@ test('Saw Run follows steering and bends, speeds up, and narrows its switchbacks
  const after=followSaw(run,pace,before);
  assert.ok(after.x>0&&after.x<run.x);assert.notEqual(before.angle,after.angle);
  const fast=drillPace('saw',90,run.version);assert.ok(fast.speed>pace.speed&&fast.interval<pace.interval);
+ for(let dist=0;dist<4200;dist+=48){
+  const corner={...run,dist};
+  const view=followSaw(corner,fast);
+  assert.ok(Math.abs(view.angle)<.24,'Camera keeps the horizon steady on fast turns');
+  assert.equal(followSaw({...corner,v:-630},fast).angle,view.angle,'Steering changes position without whipping the camera');
+ }
  const gate=sawRunGate({...run,serial:6},300,pace.speed);
  assert.deepEqual(gate.rows.map(r=>r.type),['switchback','switchback']);
  const gap=distance=>{const [l,r]=sawRunBarriers(run,{...gate.rows[0],distance},0);return r.left-l.right;};
  assert.ok(gap(40000)<gap(300)&&gap(40000)>36);
  const old=makeDrill('saw',()=>.32,3);assert.equal(old.trackSeed,run.trackSeed);
  assert.ok(sawRunRoad(40000,run.trackSeed,3).edge>sawRunRoad(40000,run.trackSeed,4).edge);
+});
+
+test('Town Visits above two stars stay locked even with a legacy resident slot',()=>{
+ const home={id:'home',level:4};
+ const wallet={kingdom:{houses:[home],stayingVisitorSlots:[6,7,9,16]}};
+ const assign=slot=>assignHouseResident(wallet,{houseId:home.id,resident:'visitor:'+slot},0);
+ for(const slot of [7,9,16])assert.throws(()=>assign(slot),/resident staying/);
+ assert.equal(home.resident,undefined);
+ assert.equal(assign(6).resident,'visitor:6');
 });
 
 test('arena impact lines land on the actual secondary targets after contact',()=>{

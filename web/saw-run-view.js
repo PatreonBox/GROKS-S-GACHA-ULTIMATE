@@ -1,7 +1,7 @@
 import {drawDrillBlock} from './drill-block.js';
 import {paintDrillDeath} from './drill-appearance.js';
 import {drillDepth,drillViewScale,sawRadius,sawWheelDepth} from './drill-physics.js';
-import {sawRunBarriers,sawRunRoad} from './saw-run-physics.js';
+import {sawRunBarriers,sawRunRoad,sawRunVersion} from './saw-run-physics.js';
 
 const ledge='#123d5c',rail='#6df4f1';
 const barrierColors=['#a9d9f4','#2a526d','#112537'];
@@ -9,13 +9,13 @@ const tunnelColors=['#9ff8ed','#287688','#112c44'];
 const laserColors=['#ff777b','#9a1935','#401226'];
 
 export function followSaw(run,pace,previous){
- const lead=Math.min(148,pace.speed*.24),scale=drillViewScale(pace.speed);
+ const lead=Math.max(180,Math.min(270,pace.speed*.48)),scale=drillViewScale(pace.speed);
  const here=sawRunRoad(run.dist,run.trackSeed,run.version),ahead=sawRunRoad(run.dist+lead,run.trackSeed,run.version);
- const target=Math.atan2(ahead.x-here.x+run.v*.045,lead*scale);
+ const target=.30*Math.atan2(ahead.x-here.x,lead*scale);
  if(!previous)return {x:run.x,angle:target,time:run.time};
  const dt=Math.max(0,run.time-previous.time);
- return {x:previous.x+(run.x-previous.x)*(1-Math.exp(-10*dt)),
-  angle:previous.angle+(target-previous.angle)*(1-Math.exp(-7*dt)),time:run.time};
+ return {x:previous.x+(run.x-previous.x)*(1-Math.exp(-12*dt)),
+  angle:previous.angle+(target-previous.angle)*(1-Math.exp(-5*dt)),time:run.time};
 }
 
 function paintRoad(g,course,texture,floor){
@@ -133,7 +133,9 @@ export function paintSawRun(g,run,pace,texture,floor,sprites,{reduced,deathAge})
   const road=sawRunRoad(distance,trackSeed,run.version);
   return {x:road.x-origin.x,y:(start-distance)*scale,z:road.z-origin.z,edge:road.edge};
  }
- const course={view,start,scale,step:96/scale,tiled:run.version>=4};
+ const tiled=run.version>=sawRunVersion;
+ // Tiles stay at fixed positions as the view compresses to show more of a fast run.
+ const course={view,start,scale,step:tiled?84:96/scale,tiled};
  paintRoad(g,course,texture,floor);
  paintTrestles(g,course);
  for(const gate of run.gates)for(const row of gate.rows){

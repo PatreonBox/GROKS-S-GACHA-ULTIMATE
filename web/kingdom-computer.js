@@ -2,7 +2,7 @@ import {compactStat} from './display-numbers.js';
 import {houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
 import {changeCoins} from './coin-economy.js';
 import {equippedCube} from './cube-catalog.js';
-import {visitorSlots} from './kingdom-visitor-catalog.js';
+import {visitorAvailable,visitorSlots} from './kingdom-visitor-catalog.js';
 
 export const computerCost={coins:30_000,mana:60};
 export const computerUpgradeCost={coins:45_000,mana:90};
@@ -29,7 +29,9 @@ function residentSlot(resident){
 }
 export function residentBonus(resident){return residentSlot(resident)?.skillBonus??0}
 function arrived(wallet,resident){
- return resident==='cube'||Boolean(wallet.kingdom?.stayingVisitorSlots?.includes(residentSlot(resident)?.slot));
+ if(resident==='cube')return true;
+ const slot=residentSlot(resident);
+ return visitorAvailable(slot)&&Boolean(wallet.kingdom?.stayingVisitorSlots?.includes(slot.slot));
 }
 function houseOnPlot(wallet,id){
  const house=housesOf(wallet).find(item=>item.id===id);

@@ -8,7 +8,7 @@ import {campaignStages} from './campaign.js';
 import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
 import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
 import {createResidentPreview,residentPreviewMarkup,residentSilhouette,residentStatus} from './kingdom-resident-preview.js';
-import {availableVisitorSlots,visitorAvailable,visitorSlots} from './kingdom-visitor-catalog.js';
+import {availableVisitorSlots,kingdomRatingCap,visitorAvailable,visitorSlots} from './kingdom-visitor-catalog.js';
 import {createRoomControls,interiorChooser,interiorControls} from './kingdom-room.js';
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
@@ -389,8 +389,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const {buildings,stars,value}=plot;
   ui.value.textContent=amount(value);
   ui.value.title=exactAmount(value)+' coins';
-  ui.starValue.textContent=amount(stars)+' / 5';
-  ui.stars.setAttribute('aria-label','Kingdom rating '+stars+' out of 5');
+  ui.starValue.textContent=amount(stars)+' / '+kingdomRatingCap;
+  ui.stars.setAttribute('aria-label','Kingdom rating '+stars+' out of '+kingdomRatingCap);
   ui.starFills.forEach((fill,i)=>fill.style.width=Math.max(0,Math.min(100,Math.round((stars-i)*100)))+'%');
   const buildingCount=buildings.length+1+plot.houses.filter(h=>h.computer).length;
   ui.buildings.textContent=buildingCount+(buildingCount===1?' building':' buildings');
@@ -414,7 +414,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    return '<section class="visitor-tier" style="--rarity:'+cubeRarities[rarity]+'"><h3>'+gdText(rarity)+
     '<small class="visitor-tier-rating">'+amount(minimum)+'+ ★</small>'+count+'</h3>'+
     available.map(slot=>visitorCard(slot,discovered.get(slot.slot))).join('')+
-    (comingSoon?'<p class="visitor-coming-soon">'+gdText('Coming Soon')+'</p>':'')+'</section>';
+    (comingSoon?'<p class="visitor-coming-soon">'+ico('lock')+gdText('Coming Soon')+'</p>':'')+'</section>';
   }).join('');
   for(const img of ui.guestRows.querySelectorAll('[data-visitor-face]'))applyCubeFace(img,discovered.get(Number(img.dataset.visitorFace)).skin);
   if(focused!==undefined)focusResident(focused);
@@ -989,9 +989,9 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<p class="kingdom-graphics" role="status" hidden></p>'+
    '<div class="kingdom-heading"><h1>'+gdText('Your Kingdom')+'</h1><div class="kingdom-summary">'+
    '<span class="kingdom-value">'+coin+'<span>Kingdom value <b data-plot-value>0</b></span></span>'+
-   '<span class="kingdom-quality"><span class="kingdom-stars" role="img" aria-label="Kingdom rating 0 out of 5">'+
-   Array.from({length:5},()=>'<span>'+star+'<i>'+star+'</i></span>').join('')+
-   '</span><b data-plot-rating>0 / 5</b></span>'+
+   '<span class="kingdom-quality"><span class="kingdom-stars" role="img" aria-label="Kingdom rating 0 out of '+kingdomRatingCap+'">'+
+   Array.from({length:kingdomRatingCap},()=>'<span>'+star+'<i>'+star+'</i></span>').join('')+
+   '</span><b data-plot-rating>0 / '+kingdomRatingCap+'</b></span>'+
    '<span class="kingdom-star-currency" id="kingdomStarBadge" title="Stars earned by playing GD">'+star+'<span>Stars <b id="kingdomStarCount">0</b></span></span>'+
    '<span class="kingdom-mana" id="kingdomManaBadge">'+mana+'<span>Mana <b data-plot-mana id="kingdomManaCount">0</b></span></span></div></div>'+
    '<div class="kingdom-plot-stats"><span role="img" aria-label="1 building" title="1 building">'+ico('buildings')+'<b data-plot-buildings>1 building</b></span>'+

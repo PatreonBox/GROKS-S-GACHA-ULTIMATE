@@ -262,9 +262,11 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .visitor-tier h3 small{color:#f7dbc2;font-variant-numeric:tabular-nums}
 .visitor-tier h3 .visitor-tier-rating{color:var(--rarity);white-space:nowrap}
 .visitor-coming-soon{
+ display:flex;align-items:center;gap:8px;min-height:42px;
  margin:0;padding:8px 12px;border:1px solid #64748b;border-inline-start:3px solid var(--rarity);
  border-radius:8px;background:#182336;color:#e6eef9;font-size:.95rem;
 }
+.visitor-coming-soon .gd-ui-icon{width:19px;height:19px;flex:none}
 .visitor-card>button{
  --thumbnail:3rem;
  display:grid;width:100%;min-height:68px;grid-template-columns:var(--thumbnail) minmax(0,1fr) minmax(0,13rem) auto;

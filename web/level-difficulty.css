@@ -29,13 +29,9 @@ body dialog.difficulty-game{
 }
 .difficulty-field{
  position:relative;aspect-ratio:420 / 516;width:100%;touch-action:none;outline:none;overflow:hidden;
- background:#132743 url('/assets/ui/mine-grid.webp') center / 100% 100% no-repeat;
+ background:#132743 url('/assets/ui/mine-grid.webp') center / cover no-repeat;
  background-blend-mode:multiply;
  isolation:isolate;
-}
-.difficulty-field::after{
- content:"";position:absolute;inset:auto 0 0;height:6px;z-index:1;pointer-events:none;
- background:#2de5e0;box-shadow:0 -2px 0 #9bf2f6,inset 0 -2px 0 #2079ac;
 }
 .difficulty-field:focus-visible{outline:2px solid #b4ffed;outline-offset:-2px}
 [data-playing] .difficulty-field{cursor:crosshair}
