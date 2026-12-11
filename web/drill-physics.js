@@ -1,4 +1,4 @@
-import {sawRunContact,sawRunGate,sawRunVersion} from './saw-run-physics.js';
+import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion} from './saw-run-physics.js';
 
 export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
@@ -21,17 +21,17 @@ const spawns={spike:335,saw:390,endurance:365};
 const limit=(value,low,high)=>Math.min(high,Math.max(low,value));
 const slowTime=elapsed=>Math.min(elapsed,105);
 
-export function drillPace(kind,elapsed){
- const seconds=slowTime(elapsed);
+export function drillPace(kind,elapsed,version){
+ const seconds=slowTime(elapsed),chase=kind==='saw'&&version>=4;
  return {
-  speed:spawns[kind]+elapsed*4.3,
-  interval:(kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068),
+  speed:chase?Math.min(1180,spawns.saw+elapsed*8.1):spawns[kind]+elapsed*4.3,
+  interval:chase?Math.max(.90,1.46-seconds*.0056):(kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068),
   opening:kind==='saw'?Math.max(sawMinHalfGap,126-elapsed*.68):kind==='spike'?.142-seconds*.00087:69-seconds*.24,
   strike:.55-seconds*.0024
  };
 }
 export function activeDrillPace(run){
- const pace=drillPace(run.kind,run.time);
+ const pace=drillPace(run.kind,run.time,run.version);
  // Keep the fixed inverted speed for older runs until their replay is banked.
  if(run.kind==='endurance'&&run.inverted&&run.version===2)pace.speed=spawns.endurance;
  return pace;
@@ -47,7 +47,7 @@ function nextGate(run,distance,speed){
  const {kind,random,serial,gates}=run,previous=gates.at(-1);
  if(kind==='spike')return {index:serial,distance,charge:.29+random()*.49,cleared:false};
  if(kind==='saw'){
-  if(run.version>=sawRunVersion)return sawRunGate(run,distance,speed);
+  if(run.version>=firstSawRunVersion)return sawRunGate(run,distance,speed);
   const a=previous?.x||0;
   const options=[-163,-106,-48,32,99,162].filter(x=>Math.abs(x-a)>43&&Math.abs(x-a)<218);
   return {index:serial,distance,x:options[Math.floor(random()*options.length)],cleared:false};
@@ -60,13 +60,13 @@ function nextGate(run,distance,speed){
 export function makeDrill(kind,random=Math.random,version=kind==='endurance'?portalDrillVersion:1){
  const run={kind,random,dist:0,time:0,x:0,aim:0,v:0,lane:1,score:0,perfect:0,charge:0,
   held:false,pressed:false,failed:false,event:null,lastGate:null,serial:1,gates:[],inverted:false,lift:0,version};
- if(kind==='saw'&&version>=sawRunVersion)run.trackSeed=Math.floor(random()*0x100000000);
+ if(kind==='saw'&&version>=firstSawRunVersion)run.trackSeed=Math.floor(random()*0x100000000);
  run.gates.push(nextGate(run,spawns[kind]*2.15,spawns[kind]));
  fillCourse(run);
  return run;
 }
 function fillCourse(run){
- const {speed,interval}=drillPace(run.kind,run.time);
+ const {speed,interval}=drillPace(run.kind,run.time,run.version);
  const horizon=run.dist+drillDepth/drillViewScale(speed);
  while(run.gates.at(-1).distance<horizon){
   const last=run.gates.at(-1);
@@ -139,7 +139,7 @@ export function stepDrill(run,dt,axis=0){
   if(run.kind==='endurance')run.lift+=(Number(run.inverted)-run.lift)*Math.min(1,dt*7);
  }
  if(run.kind==='saw'&&run.version>=sawWeaveVersion){
-  if(run.version>=sawRunVersion){
+  if(run.version>=firstSawRunVersion){
    const result=sawRunContact(run,gate,at);
    if(result)resolve(run,gate,result.margin,result.reason);
   }else stepSawWeave(run,gate,at,pace);
@@ -165,6 +165,8 @@ export function stepDrill(run,dt,axis=0){
  }
  if(run.failed)return;
  run.dist=at;
- if(run.gates[0].distance<run.dist-230/drillViewScale(pace.speed))run.gates.shift();
+ const oldest=run.gates[0],chase=run.kind==='saw'&&run.version>=4;
+ const lastRow=chase?oldest.rows.at(-1).distance:oldest.distance;
+ if((!chase||oldest.cleared)&&lastRow<run.dist-230/drillViewScale(pace.speed))run.gates.shift();
  fillCourse(run);
 }

@@ -7,6 +7,7 @@ import {paintUltimateCast} from './ultimate-sprites.js';
 import {rankedBasicArt} from './ranked-basic-art.js';
 import {bloopId,bloopJaws,paintBloopBreach,paintSonarPing} from './bloop-breach.js';
 import {paintLightFlyby,paintLimboShuffle,paintTidalAttack} from './arena-flybys.js';
+import {paintArenaImpactLines} from './arena-impact-lines.js';
 
 export const combatTraceContact=.62;
 const turn=2*Math.PI;
@@ -167,6 +168,7 @@ export function combatEffects(field){
  const ctx=canvas.getContext('2d');
  if(!ctx)return null;
  const paintSprite=stamp.bind(null,ctx);
+ const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
  field.append(canvas);
  let traces=[],charges=[],impacts=[],frame=0,sizeDirty=true,width=0,height=0,ratio=0;
  const sizeObserver=new ResizeObserver(()=>{sizeDirty=true});
@@ -220,6 +222,7 @@ export function combatEffects(field){
     }
     else paintFlight(ctx,item,phase);
    }
+   if(!motion?.matches)paintArenaImpactLines(ctx,item,phase);
   }
   for(const item of impacts){
    const q=progress((now-item.start)/item.ms);

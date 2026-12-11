@@ -139,16 +139,16 @@ export const mainListMoves=[
  [137,75286957,"Crimson Flow","scythe","spiral",1.46,[["drain","self",.46],["drain","otherHurtAlly",.29,"selfHalf"],["mark","lowestOther",.33,"half"]],{visual:'bladeArc',school:'siphon'}], // Shukketsu
  [138,123674931,"Glitched Backbeat","echo","fan",1.32,[["hit","next",.28],["hit","next",.27,"marked"],["stagger","strongestOther",4,"charging"],["haste","self",1]],{visual:'shockGrid',school:'chain'}], // Breakcore
  [139,137334994,"What Was That?","abyss","orbit",1.31,[["purge","self",1],["mark","neighbors",.27,"half"],["evade","hurtAlly",.44,"knockout"]],{visual:'keyCascade',school:'vortex',cooldown:4}], // idontknowwhatthisis
- [140,88442157,"Thermal Runaway","magma","slam",1.63,[["hit","markedOthers",.43],["weak","target",.37,"full"],["hit","target",.29,"selfHalf"]],{visual:'secondSun',school:'surge'}], // Critical Heat
- [141,87130877,"Unbalanced Flywheel","saw","spiral",1.36,[["stagger","lowestOther",5],["hit","neighbors",.24],["shield","self",.43,"charging"]],{visual:'scrapTurbine',school:'shatter'}], // WOBBLING MACHINE (Solo)
- [142,93732702,"Faceted Hammer","crystal","slam",1.56,[["steal","shieldedOthers",.70],["hit","target",.49,"marked"]],{visual:'prismBloom',school:'shatter'}], // Crystal Crusher (Solo)
- [143,110705712,"Little False Key","portal","orbit",1.18,[["lock","target",1,"charging"],["evade","otherHurtAlly",.49],["charge","self",1,"marked"]],{visual:'keyCascade',school:'vortex',cooldown:4}], // limbo but uwu ig idk
- [144,71885708,"Silkstep","halo","sweep",1.23,[["evade","allAllies",.25],["mend","otherHurtAlly",.11],["haste","self",2,"selfHalf"]],{visual:'rampart',school:'ward'}], // Graceful
- [145,113364415,"Corner of Your Eye","eye","spiral",1.31,[["weak","allOthers",.26],["lock","weakOthers",2,"marked"],["mark","target",.32,"charging"]],{visual:'coilwell',school:'vortex',cooldown:6}], // paranoia (amplitron)
- [146,115380769,"Starlight Escort","lunar","orbit",1.28,[["hit","strongestOther",.35],["shield","otherHurtAlly",.57],["fury","sideAllies",.25,"knockout"]],{visual:'starfall',school:'ward'}], // Starlit Stroll
- [147,87071894,"Rage Fault","meteor","slam",1.66,[["fury","self",.48,"selfHalf"],["stagger","target",5],["hit","next",.46,"knockout"]],{visual:'spikeQuake',school:'rupture'}], // The Paroxysm of Rage
- [148,112242564,"Echo Transfusion","echo","pulse",1.44,[["drain","allAllies",.13],["hit","lowestOther",.38,"marked"],["mend","self",.17,"knockout"]],{visual:'shockGrid',school:'siphon'}], // Blood Echo
- [149,79771070,"Skyline Glimmer","comet","stream",1.29,[["hit","target",.35,"full"],["evade","sideAllies",.39],["haste","otherHurtAlly",1,"knockout"]],{visual:'spectralKeel',school:'surge'}], // Aerial Gleam
+ [140,79771070,"Skyline Glimmer","comet","stream",1.29,[["hit","target",.35,"full"],["evade","sideAllies",.39],["haste","otherHurtAlly",1,"knockout"]],{visual:'spectralKeel',school:'surge'}], // Aerial Gleam
+ [141,88442157,"Thermal Runaway","magma","slam",1.63,[["hit","markedOthers",.43],["weak","target",.37,"full"],["hit","target",.29,"selfHalf"]],{visual:'secondSun',school:'surge'}], // Critical Heat
+ [142,87130877,"Unbalanced Flywheel","saw","spiral",1.36,[["stagger","lowestOther",5],["hit","neighbors",.24],["shield","self",.43,"charging"]],{visual:'scrapTurbine',school:'shatter'}], // WOBBLING MACHINE (Solo)
+ [143,93732702,"Faceted Hammer","crystal","slam",1.56,[["steal","shieldedOthers",.70],["hit","target",.49,"marked"]],{visual:'prismBloom',school:'shatter'}], // Crystal Crusher (Solo)
+ [144,110705712,"Little False Key","portal","orbit",1.18,[["lock","target",1,"charging"],["evade","otherHurtAlly",.49],["charge","self",1,"marked"]],{visual:'keyCascade',school:'vortex',cooldown:4}], // limbo but uwu ig idk
+ [145,71885708,"Silkstep","halo","sweep",1.23,[["evade","allAllies",.25],["mend","otherHurtAlly",.11],["haste","self",2,"selfHalf"]],{visual:'rampart',school:'ward'}], // Graceful
+ [146,113364415,"Corner of Your Eye","eye","spiral",1.31,[["weak","allOthers",.26],["lock","weakOthers",2,"marked"],["mark","target",.32,"charging"]],{visual:'coilwell',school:'vortex',cooldown:6}], // paranoia (amplitron)
+ [147,115380769,"Starlight Escort","lunar","orbit",1.28,[["hit","strongestOther",.35],["shield","otherHurtAlly",.57],["fury","sideAllies",.25,"knockout"]],{visual:'starfall',school:'ward'}], // Starlit Stroll
+ [148,87071894,"Rage Fault","meteor","slam",1.66,[["fury","self",.48,"selfHalf"],["stagger","target",5],["hit","next",.46,"knockout"]],{visual:'spikeQuake',school:'rupture'}], // The Paroxysm of Rage
+ [149,112242564,"Echo Transfusion","echo","pulse",1.44,[["drain","allAllies",.13],["hit","lowestOther",.38,"marked"],["mend","self",.17,"knockout"]],{visual:'shockGrid',school:'siphon'}], // Blood Echo
  [150,127023313,"Hard Disconnect","storm","pulse",1.30,[["lock","target",3],["stagger","strongestOther",5,"charging"],["steal","target",.59,"shielded"]],{visual:'packetDrop',school:'vortex',pierce:.28}], // DISCONNECT
 ];
 

@@ -6,17 +6,24 @@ export const breakwaterRadius=11;
 const ceiling=33,floor=407,height=440;
 export const breakwaterBlock=16;
 const snap=n=>Math.round(n/breakwaterBlock)*breakwaterBlock;
-const crest=(w,d)=>[[d,d],[w-d,d]];
-const fold=(w,d)=>[[d-32,d-32],[d-32,d],[w-d+32,d],[w-d+32,d-32]];
-const shelf=(w,d)=>[[d-48,d-48],[d-16,d-48],[d+32,d],[w-d,d]];
-
+// Triangular peaks share their vertices with collision. Fold and shelf add
+// a second peak at different heights while keeping each playable face diagonal.
+const crest=1,fold=.63,shelf=.80;
 function bank(position,span,rise,profile,upper=false){
- const x=snap(position),width=snap(span);
- const depth=Math.min(snap(rise),Math.floor((width/2-32)/breakwaterBlock)*breakwaterBlock);
+ const x=snap(position),width=snap(span),depth=Math.min(snap(rise),width/2);
+ const second=width/2-depth,firstHeight=Math.ceil(depth*profile/breakwaterBlock)*breakwaterBlock;
+ const points=[[0,0]];
+ if(second===0)points.push([depth,depth]);
+ else if(firstHeight<depth){
+  const valley=firstHeight-second;
+  if(valley>0)points.push([firstHeight,firstHeight],[firstHeight+second,valley],[width-depth,depth]);
+  else points.push([depth,depth],[width/2,depth-second],[width-depth,depth]);
+ }else points.push([depth,depth],[width/2,depth-second],[width-depth,depth]);
+ points.push([width,0]);
  const edge=upper?ceiling:floor;
  return {kind:upper?'ceiling':'floor',left:x,right:x+width,
   top:upper?edge:edge-depth,bottom:upper?edge+depth:edge,
-  points:[[0,0],...profile(width,depth),[width,0]].map(([u,v])=>[x+u,edge+(upper?v:-v)])};
+  points:points.map(([u,v])=>[x+u,edge+(upper?v:-v)])};
 }
 function saw(x,y,radius,travel,halfCycle,phase=0){
  return {kind:'saw',x,y,radius,travel,halfCycle,phase,left:x-radius,right:x+radius,
@@ -51,6 +58,24 @@ export const breakwaterCourse={
   bank(11550,430,202,shelf),saw(11700,124,24,24,.50,.8)
  ].sort((a,b)=>a.left-b.left)
 };
+
+// Shallow teeth join the large banks across the rest of both banks.
+for(const upper of [false,true]){
+ const kind=upper?'ceiling':'floor';
+ const landmarks=breakwaterCourse.hazards.filter(h=>h.kind===kind);
+ let from=0;
+ for(const next of [...landmarks,{left:breakwaterCourse.end}]){
+  while(next.left>from){
+   const width=Math.min(96,next.left-from),depth=width/2,edge=upper?ceiling:floor;
+   const tip=upper?edge+depth:edge-depth;
+   breakwaterCourse.hazards.push({kind,left:from,right:from+width,top:Math.min(edge,tip),bottom:Math.max(edge,tip),
+    points:[[from,edge],[from+depth,tip],[from+width,edge]]});
+   from+=width;
+  }
+  from=next.right;
+ }
+}
+breakwaterCourse.hazards.sort((a,b)=>a.left-b.left);
 
 const clamp=(value,minimum,maximum)=>Math.max(minimum,Math.min(maximum,value));
 function sweepDisk(x,y,dx,dy,radius){

@@ -8,6 +8,16 @@ const barrierColors=['#a9d9f4','#2a526d','#112537'];
 const tunnelColors=['#9ff8ed','#287688','#112c44'];
 const laserColors=['#ff777b','#9a1935','#401226'];
 
+export function followSaw(run,pace,previous){
+ const lead=Math.min(148,pace.speed*.24),scale=drillViewScale(pace.speed);
+ const here=sawRunRoad(run.dist,run.trackSeed,run.version),ahead=sawRunRoad(run.dist+lead,run.trackSeed,run.version);
+ const target=Math.atan2(ahead.x-here.x+run.v*.045,lead*scale);
+ if(!previous)return {x:run.x,angle:target,time:run.time};
+ const dt=Math.max(0,run.time-previous.time);
+ return {x:previous.x+(run.x-previous.x)*(1-Math.exp(-10*dt)),
+  angle:previous.angle+(target-previous.angle)*(1-Math.exp(-7*dt)),time:run.time};
+}
+
 function paintRoad(g,course,texture,floor){
  const {start,step,view}=course,first=Math.floor((start-210)/step);
  const side=(p,sign,z=0)=>[p.x+sign*p.edge,p.y,p.z+z];
@@ -15,10 +25,23 @@ function paintRoad(g,course,texture,floor){
  for(let n=first+1;;n++){
   const next=view(n*step);
   const top=[side(previous,-1),side(previous,1),side(next,1),side(next,-1)];
-  if(texture){
+  if(texture&&!course.tiled){
    const near=(n-1)/2,far=n/2;
    g.picture(texture,top,floor,[[0,near],[2,near],[2,far],[0,far]]);
   }else g.surface(top,floor,{light:1});
+  if(course.tiled){
+   const columns=5,corner=(p,t)=>[p.x+p.edge*t,p.y,p.z+.9];
+   const inset=(p,q)=>p.map((v,j)=>v+(q[j]-v)*.043);
+   for(let i=0;i<columns;i++){
+    const l=-1+2*i/columns,r=l+2/columns;
+    const a=corner(previous,l),b=corner(previous,r),c=corner(next,r),d=corner(next,l);
+    const inner=[inset(a,c),inset(b,d),inset(c,a),inset(d,b)];
+    for(const point of inner)point[2]+=.18;
+    g.surface([a,b,c,d],n%6===0?'#588a9d':'#456679');
+    if(texture&&next.y>-890)g.picture(texture,inner,n%6===0?'#b6dada':'#93b9c9');
+    else g.surface(inner,(n+i)%2?'#203b51':'#1e384e');
+   }
+  }
   for(const dir of [-1,1]){
    g.surface([side(previous,dir),side(next,dir),side(next,dir,-37),side(previous,dir,-37)],ledge);
    const inset=p=>[p.x+dir*(p.edge-5),p.y,p.z+.6];
@@ -40,7 +63,7 @@ function paintStructure(g,run,course,row,reduced){
  const behind=view(row.distance+row.depth/2),ahead=view(row.distance-row.depth/2);
  const skew=(ahead.x-behind.x)/2;
  const barriers=sawRunBarriers(run,row,run.time);
- const tunnel=row.type==='tunnel';
+ const tunnel=row.type==='tunnel'||row.type==='portico';
  for(const {left,right,height,laser} of barriers){
   blockRow(g,p,left,right,height,d,laser?laserColors:tunnel?tunnelColors:barrierColors,skew,laser);
   if(laser){
@@ -49,6 +72,15 @@ function paintStructure(g,run,course,row,reduced){
    g.beam([p.x-p.edge,faceY,p.z+1.5],[p.x+p.edge,faceY,p.z+1.5],2,'#8b465e',{light:.78});
    if(!reduced&&row.distance<start+1400)g.box(mid,p.y,p.z+height/2,right-left+13,d+12,height+12,'#ff354d',{light:1,alpha:.15});
    for(const dir of [-1,1])drawDrillBlock(g,p.x+dir*(p.edge+19),p.y,p.z-15,38,d,30,true,true,{colors:laserColors,skew});
+  }
+ }
+ if(row.type==='fork'||row.type==='pillars'){
+  const middle=barriers[1],c=p.x+(middle.left+middle.right)/2;
+  drawDrillBlock(g,c,p.y,p.z+middle.height+10,middle.right-middle.left+11,d+8,20,true,true,{colors:tunnelColors,skew});
+  for(const dir of [-1,1]){
+   const lane=c+dir*(p.edge*.52);
+   g.beam([lane-dir*13,p.y+d+13,p.z+2],[lane,p.y+d+29,p.z+2],3,rail,{light:1});
+   g.beam([lane,p.y+d+29,p.z+2],[lane+dir*13,p.y+d+13,p.z+2],3,rail,{light:1});
   }
  }
  if(tunnel){
@@ -96,12 +128,12 @@ function paintBlade(g,sprites,x,y,z,heading,bank,spin,scale=1){
 
 export function paintSawRun(g,run,pace,texture,floor,sprites,{reduced,deathAge}){
  const {dist:start,trackSeed,x,time}=run,scale=drillViewScale(pace.speed);
- const origin=sawRunRoad(start,trackSeed);
+ const origin=sawRunRoad(start,trackSeed,run.version);
  function view(distance){
-  const road=sawRunRoad(distance,trackSeed);
+  const road=sawRunRoad(distance,trackSeed,run.version);
   return {x:road.x-origin.x,y:(start-distance)*scale,z:road.z-origin.z,edge:road.edge};
  }
- const course={view,start,scale,step:94/scale};
+ const course={view,start,scale,step:96/scale,tiled:run.version>=4};
  paintRoad(g,course,texture,floor);
  paintTrestles(g,course);
  for(const gate of run.gates)for(const row of gate.rows){

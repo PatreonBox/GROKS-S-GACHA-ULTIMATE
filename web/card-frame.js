@@ -1,3 +1,4 @@
+import {levelRating,levelFaceMarkup,levelTierInk} from './level-ratings.js';
 import {paperScars} from './paper-scars.js';
 import {extremeStage,stat} from './card-economy.js';
 import {ico,ratingIcon,ratingLabel} from './icons.js';
@@ -83,12 +84,18 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
  const status='<span class="card-art-status" aria-hidden="true">'+(shot?
   '<span>Loading artwork</span><span>Artwork unavailable</span>':'Artwork unavailable')+'</span>';
  const badge=collectibleRank(difficulty,rank,stars,platformer);
- return '<span class="game-card-type"><img src="'+cardFace(difficulty)+'" alt=""><span title="'+escape(difficulty)+'">'+gdText(difficulty)+'</span></span>'+
+ const rating=levelRating(levelId,difficulty,rank);
+ const face=levelFaceMarkup(rating)||'<img src="'+cardFace(difficulty)+'" alt="">';
+ const tierLabel=rating.demon?(rating.tier?'GDDL tier '+rating.tier:'GDDL tier pending'):'';
+ const detail=[rating.qualityName,rating.label,tierLabel].filter(Boolean).join(' · ');
+ const tierMark=tierLabel?'<span class="printed-gddl-tier" style="--tier-ink:'+levelTierInk(rating.tier)+
+  '" title="'+tierLabel+'" aria-label="'+tierLabel+'">'+gdText(rating.tier||'?')+'</span>':'';
+ return '<span class="game-card-type" title="'+escape(detail)+'">'+face+'<span>'+gdText(rating.label)+'</span></span>'+
   '<span class="card-art game-card-art">'+shot+status+cardPrintSurface(rarity)+
   (finishes||badge?'<span class="game-card-art-foot">'+finishes+badge+'</span>':'')+
   (flags||serial?'<span class="game-card-flags">'+flags+serial+'</span>':'')+'</span>'+
-  '<span class="game-card-copy"><strong class="game-card-name" title="'+escape(name)+
-  '" style="--printed-title-size:'+titleSize+'cqw">'+gdText(name)+'</strong>'+
+  '<span class="game-card-copy'+(tierMark?' has-gddl-tier':'')+'">'+tierMark+'<strong class="game-card-name" title="'+escape(name)+
+  '" style="--printed-title-size:'+(tierMark?titleSize*.83:titleSize)+'cqw">'+gdText(name)+'</strong>'+
   (byline?'<small class="game-card-byline" title="'+escape(byline)+'">'+escape(byline)+'</small>':'')+
   odds+'<span class="collectible-footer"><span class="game-card-meta">'+rarityBadge(rarity)+
   '<small class="game-card-level">'+gdText('Lv '+level)+'</small></span>'+

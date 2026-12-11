@@ -1,4 +1,5 @@
-import {cardRarities,cardRarity} from './card-rarity.js';
+import {levelRating,levelFaceMarkup} from './level-ratings.js';
+import {cardRarities,cardRarity,displayCardRank} from './card-rarity.js';
 import {finishLabels,savedFinish} from './card-finishes.js';
 import {impossibleCover} from './impossible-cards.js';
 import './demon-back.js';
@@ -57,7 +58,8 @@ export function cardBackMark(card,rarity,{mystery=false,deferScene=false}={}){
   '<span class="gd-card-back-print">'+(deferScene&&scene?'<template data-back-scene>'+scene+'</template>':scene)+'<span class="gd-card-back-artwork">'+
   (mystery?'':'<img class="gd-card-back-mode" data-card-mode-id="'+id+'" data-card-mode="'+mode+'" src="'+modeArt(mode)+'" alt="">')+
   '<img class="gd-card-back-brand" src="'+art+'kingdom-winter.webp" alt="">'+
-  '<img class="gd-card-back-face" src="'+(mystery?undiscoveredFace:cardFace(difficulty))+'" alt=""></span></span></span>';
+  ((!mystery&&levelFaceMarkup(levelRating(id,difficulty,displayCardRank(card)),'gd-card-back-face'))||
+   '<img class="gd-card-back-face" src="'+(mystery?undiscoveredFace:cardFace(difficulty))+'" alt="">')+'</span></span></span>';
 }
 
 const stockEdges=['left','right','top','bottom'].map(side=>

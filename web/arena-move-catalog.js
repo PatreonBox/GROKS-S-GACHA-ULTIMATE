@@ -2,6 +2,7 @@ import {mainListMoves} from './main-list-moves.js';
 import {topDemonAttacks} from './top-demon-attacks.js';
 import {extendedArenaMoves} from './extended-arena-moves.js';
 import {impossibleArenaMoves,showcaseArenaMoves} from './special-arena-moves.js';
+import {rankedArenaKits} from './ranked-arena-kits.js';
 
 const extendedRows=new Map(mainListMoves.slice(75).map(row=>[row[1],row]));
 const artLayouts={
@@ -55,7 +56,51 @@ function addSpecial([id,basic,art,school,color,quip,attack,signature,ultimate],r
  authoredArenaUltimates.set(id,specialRow(base,ultimate??signature));
 }
 
+// Each motif pairs the level's projectile with its own trail and contact sprite.
+const rankedMotifs={
+ abyss:   ['vortex', '#ac93df','darkSpire','fog','well','blackDisk','spiral'],
+ bullet:  ['lance',  '#c6edff','redDart','whiteBeam','pierce','spikeRail','stream'],
+ comet:   ['surge',  '#ffbd75','emberComet','spaceStreak','pierce','starlight','stream'],
+ crystal: ['shatter','#aaddff','iceShard','frostDust','shatter','crystalBloom','slam'],
+ echo:    ['chain',  '#9edcb4','note','bluePhase','rings','circleSeal','pulse'],
+ eye:     ['rupture','#ff8f9c','schafEye','redRing','trap','teeth','orbit'],
+ gear:    ['shatter','#c8d7dc','gear','gearFrame','box','jawBlock','slam'],
+ halo:    ['ward',   '#ffe39b','haloStar','starlight','bless','whiteOrb','orbit'],
+ lunar:   ['siphon', '#c3aeff','planetoid','bluePhase','fold','monoGate','orbit'],
+ magma:   ['rupture','#ff8955','emberComet','cinder','walls','volcano','fan'],
+ meteor:  ['shatter','#ffb15b','meteor','emberDust','shatter','ember3','slam'],
+ orb:     ['chain',  '#a7ffc8','greenOrb','orbRing','rings','flowerOrb','pulse'],
+ portal:  ['vortex', '#c5a1ff','miniGate','violetDust','fold','monoGate','spiral'],
+ prism:   ['ward',   '#8feedd','rainbowShard','mirrorShine','shatter','gemShard','fan'],
+ pulse:   ['surge',  '#80ecd9','whiteOrb','auroraBand','rings','switchOn','pulse'],
+ saw:     ['shatter','#e2b69a','saw','gearFrame','trap','spikeRail','sweep'],
+ scythe:  ['lance',  '#e3ded1','scythe','warmStreak','pierce','whiteCrack','sweep'],
+ storm:   ['chain',  '#8dafff','frostArrow','whiteBeam','reset','zap','fan'],
+ thorns:  ['rupture','#9ee376','spike','greenChip','trap','ironJaw','sweep'],
+ wave:    ['surge',  '#79dcff','foamArrow','waterRibbon','wash','shoreCrest','stream']
+};
+const rankedRiders={
+ lance:   [[['mark','target',.26]],[['hit','next',.38],['hit','target',.24,'marked']]],
+ shatter: [[['strip','target',.52]],[['hit','neighbors',.32],['strip','allEnemies',.35]]],
+ chain:   [[['hit','next',.29]],[['hit','allOthers',.28],['mark','next',.23]]],
+ ward:    [[['shield','hurtAlly',.32]],[['shield','sideAllies',.34],['purge','self',1]]],
+ siphon:  [[['drain','self',.25]],[['weak','target',.32],['mend','hurtAlly',.12]]],
+ vortex:  [[['weak','target',.27]],[['hit','weakOthers',.41],['weak','neighbors',.23]]],
+ rupture: [[['mark','target',.27]],[['strip','target',.59],['hit','target',.3,'shielded']]],
+ surge:   [[['fury','self',.24]],[['hit','neighbors',.32],['fury','self',.25]]]
+};
+function addRanked([rank,id,art,path,basic,signature,ultimate]){
+ const [school,color,projectile,trail,pattern,burst,pose]=rankedMotifs[art];
+ const [setup,finisher]=rankedRiders[school];
+ const sequence=artLayouts[pose],alternate=sequence[1]===path?'mirror':sequence[1];
+ addSpecial([id,basic,art,school,color,ultimate,
+  [path,projectile,trail,pattern,burst],
+  [signature,pose,1.29,[path,projectile,pattern,trail],setup,school],
+  [ultimate,pose,1.71,[alternate,burst,pattern,projectile],finisher,school]],rank,'AREDL');
+}
+
 for(const moves of extendedArenaMoves)addExtended(moves);
+for(const row of rankedArenaKits)addRanked(row);
 impossibleArenaMoves.forEach((moves,i)=>addSpecial(moves,i+1,'Impossible List'));
 addSpecial(showcaseArenaMoves[0],topDemonAttacks.get(86407629).rank,'Main List');
 addSpecial(showcaseArenaMoves[1],null,null);

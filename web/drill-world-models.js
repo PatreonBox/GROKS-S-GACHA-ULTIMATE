@@ -55,9 +55,8 @@ function paintSaw(g,sprites,x,y,z,spin,scale=1){
  sprite(g,sprites.portrait,x,front+2.3*scale,z,radius*.65,radius*.65,0);
 }
 const portalLight=['#ffe658','#62ff95','#5cecff'];
-function laneGate(g,gate,y,textures,inverted,clampedLane,spike){
+function laneGate(g,gate,y,textures,inverted,spike){
  for(const [i,x] of drillLanes.entries()){
-  if(i===clampedLane)continue;
   if(!gate.lanes.includes(i)){
    blockWall(g,spike,x-63,x+63,y,inverted?gravityRise+43:0,inverted?-1:1);
    continue;
@@ -67,19 +66,6 @@ function laneGate(g,gate,y,textures,inverted,clampedLane,spike){
    sprite(g,textures[slot],x,y+1,75,78,130);
    g.ring(x,y,1,58,50,2,color,{segments:12,light:1});
   }else g.ring(x,y,75,49,39,10,color,{pitch:Math.PI/2,segments:12,light:1});
- }
-}
-function paintPortalClamp(g,x,z,impact,spike){
- const closing=Math.min(1,impact/.16),ease=1-(1-closing)**3;
- const rebound=Math.max(0,1-Math.abs(impact-.20)*18)*5;
- const gap=35-24*ease+rebound;
- for(const dir of [-1,1]){
-  const tile=24;
-  blockWall(g,spike,x-1.5*tile,x+1.5*tile,2,z+dir*(gap+tile*2),-dir,tile);
- }
- if(impact>.08&&impact<.32)for(const dir of [-1,1]){
-  const burst=(impact-.08)*88;
-  g.pyramid(x+dir*(42+burst),8,z+17+burst,9,9,12,'#ffe398',{yaw:Math.PI/4});
  }
 }
 function paintPortalSwoosh(g,x,z,velocity,stride){
@@ -106,14 +92,12 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
  const {kind,time,x}=run,pace=activeDrillPace(run),speed=pace.speed;
  const depthScale=drillViewScale(drillPace(kind,time).speed);
  const {strike,actor,deathAge}=visual,clock=visual.clock??time;
- const clamped=kind==='endurance'&&run.failed&&run.inverted;
- const clampLane=clamped?drillLanes.reduce((best,lane,i)=>Math.abs(x-lane)<Math.abs(x-drillLanes[best])?i:best,0):undefined;
  let next=true;
  for(const gate of run.gates){
   const y=(run.dist-gate.distance)*depthScale;
   if(y<-drillDepth)continue;
   if(kind==='saw')sawGate(g,gate,y,pace.opening,sawEdge(run),sprites);
-  if(kind==='endurance')laneGate(g,gate,y,sprites.portals,gate.inverted??run.inverted,gate===run.event?.gate?clampLane:undefined,sprites.spike);
+  if(kind==='endurance')laneGate(g,gate,y,sprites.portals,gate.inverted??run.inverted,sprites.spike);
   if(kind==='spike')forgeGate(g,gate,y,run,next,pace,sprites.spike,strike,clock,reduce);
   if(!gate.cleared)next=false;
  }
@@ -127,7 +111,6 @@ export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
     run.dist*.039+age*15,1-age*.53);
    return;
   }
-  if(clamped)paintPortalClamp(g,x,z,deathAge??0,sprites.spike);
   paintDrillDeath(g,x,z,deathAge??0,skin,reduce);
   return;
  }

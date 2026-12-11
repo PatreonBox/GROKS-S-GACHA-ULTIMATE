@@ -43,3 +43,5 @@ All twelve active minigames use level captures or gameplay recordings for their 
 | Card thumbnails and GD-style symbols | The level thumbnails come from level captures. Card lettering uses the supplied alphabet and the serial badge uses the supplied hash image. The percent sign uses Pusab by Bagel & Co. |
 
 The eleven selectable Army skies are Ultraviolet Shoals, Molten Circuit, Classic Blue, Amethyst Cave, Stormfall, Sunlit Surf, Orbital Void, Golden Temple, Purple Factory, Crystal Skyline and Foundry Skyline.
+
+Card difficulty portraits use the supplied UHD Demons in Between artwork by Krintop, with the tier mapping and frame definitions from [Demons in Between](https://github.com/hiimjasmine00/DemonsInBetween). The portrait and colored GDDL tile use the rounded [GD Demon Ladder](https://gdladder.com/) rating (Diversion and community contributors, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Featured, Epic, Legendary and Mythic treatments use GD rating metadata from [GDHistory](https://history.geometrydash.eu/), the ladder and the [rated-level archive](https://huggingface.co/datasets/yusp48/geometry-dash-levels).

@@ -1,22 +1,25 @@
-export const sawRunVersion=3;
+export const firstSawRunVersion=3;
+export const sawRunVersion=4;
 export const sawRunCourse='saw-run';
 export const sawRunBlade={halfWidth:9,halfLength:31};
 
 const turn=2*Math.PI;
 const sections=['tunnel','laser','slalom','chicane','tunnel','laser','chicane','slalom'];
 
-export function sawRunRoad(distance,seed){
+export function sawRunRoad(distance,seed,version=firstSawRunVersion){
  const phase=seed/0x100000000*turn;
  const side=seed%2?1:-1;
  return {
   x:side*(278*Math.sin(distance/435)+119*Math.sin(distance/1000+phase)),
   z:41*Math.sin(distance/640+phase)+26*Math.sin(distance/1030),
-  edge:216+15*Math.cos(distance/356+phase)
+  edge:216+15*Math.cos(distance/356+phase)-(version>=4?Math.min(32,Math.max(0,distance)/720):0)
  };
 }
 
 export function sawRunGate(run,distance,speed){
- const index=run.serial,type=sections[(index-1)%sections.length];
+ const index=run.serial;
+ if(run.version>=4)return obstacleGroup(run,index,distance,speed);
+ const type=sections[(index-1)%sections.length];
  const direction=run.random()<.5?1:-1;
  const phase=run.random()*turn;
  const rows=[{distance,type,direction,phase,depth:type==='laser'?54:44}];
@@ -24,8 +27,42 @@ export function sawRunGate(run,distance,speed){
  return {index,distance,rows,cleared:false};
 }
 
+const courseSections=['tunnel','laser','fork','chicane','shutter','switchback','pillars','slalom','portico','laser','fork','shutter'];
+function obstacleGroup(run,index,distance,speed){
+ // Introduce the obstacles in order. Later groups rotate with the seed.
+ const loop=Math.floor((index-1)/courseSections.length);
+ const type=courseSections[(index-1+loop*(1+run.trackSeed%5))%courseSections.length];
+ const direction=run.random()<.5?-1:1,phase=run.random()*turn;
+ const rows=[{distance,type,direction,phase,depth:type==='laser'?46:38}];
+ if(['chicane','switchback','portico'].includes(type)){
+  rows.push({distance:distance+Math.max(166,speed*.39),type,direction:type==='portico'?direction:-direction,phase,depth:38});
+ }
+ return {index,distance,rows,cleared:false};
+}
+
+function modernBarriers(run,row,time,edge){
+ const {type,direction,phase,distance}=row;
+ const pressure=Math.min(1,distance/38000);
+ const wall=(left,right,height,laser=false)=>({left,right,height,laser});
+ if(type==='laser'){
+  const half=39+pressure*6,mid=(edge-half-15)*Math.sin(phase+time*(1.62+pressure*.49));
+  return [wall(mid-half,mid+half,66,true)];
+ }
+ if(type==='fork'||type==='pillars'){
+  const half=type==='fork'?41:27,mid=direction*(type==='fork'?16:45),outer=type==='fork'?17:31;
+  return [wall(-edge,-edge+outer,67),wall(mid-half,mid+half,type==='fork'?106:83),wall(edge-outer,edge,67)];
+ }
+ const shutter=type==='shutter',tunnel=type==='tunnel'||type==='portico';
+ const center=shutter?Math.sin(phase+time*(1.06+.22*pressure))*69:
+  direction*(tunnel?52:type==='switchback'?68:79);
+ const gap=(tunnel?91:shutter?90:type==='slalom'?83:87)-pressure*21;
+ const height=tunnel?107:shutter?76:type==='switchback'?90:61;
+ return [wall(-edge,center-gap,height,shutter),wall(center+gap,edge,height,shutter)];
+}
+
 export function sawRunBarriers(run,row,time){
- const {edge}=sawRunRoad(row.distance,run.trackSeed);
+ const {edge}=sawRunRoad(row.distance,run.trackSeed,run.version);
+ if(run.version>=4)return modernBarriers(run,row,time,edge);
  if(row.type==='laser'){
   const halfWidth=47;
   const x=Math.sin(row.phase+time*(1.56+Math.min(.72,row.distance/39000)))*(edge-halfWidth-14);
@@ -39,7 +76,7 @@ export function sawRunBarriers(run,row,time){
 }
 
 export function sawRunContact(run,gate,distance){
- if(Math.abs(run.x)>sawRunRoad(distance,run.trackSeed).edge)return {margin:-1,reason:'fall'};
+ if(Math.abs(run.x)>sawRunRoad(distance,run.trackSeed,run.version).edge)return {margin:-1,reason:'fall'};
  for(const row of gate.rows){
   const reach=sawRunBlade.halfLength+row.depth/2;
   if(Math.abs(row.distance-distance)>reach)continue;

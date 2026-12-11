@@ -2564,7 +2564,7 @@ test('Meme Arcade rewards a verified Tidal Wave cut once, including an older cle
  assert.equal(outcome,'clear');
  assert.equal(remix.finish,94);
  async function start(){
-  const {result}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal'}).then(r=>r.json());
+  const {result}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal',version:remixPhysicsVersion}).then(r=>r.json());
   f.store(player.id,w=>{w.remixRun.start-=ticks*STEP*1000+1000;});
   return {token:result.token,proof:{ticks,trace}};
  }
@@ -2622,7 +2622,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
   w.remixEndlessKeyWindow={keys:9,resetsAt:reset};
  });
  const open=async id=>{
-  const response=await f.command(player,'remix.begin',{id,mode:'endless'});
+  const response=await f.command(player,'remix.begin',{id,mode:'endless',version:remixPhysicsVersion});
   assert.equal(response.status,200);
   return (await response.json()).result;
  };
@@ -2684,7 +2684,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
 });
 
 test('Endless course generation and checkpoint replays can run beyond five minutes',()=>{
- const remix=findRemix(86407629),session={seed:2026,start:0};
+ const remix=findRemix(86407629),session={seed:2026,start:0,version:remixPhysicsVersion};
  const course=createEndlessCourse(remix,session.seed),runner=newAttempt(course),wallet={playerXp:0};
  const milestoneTicks=Math.round(10/STEP);
  let ticks=0;
@@ -4000,7 +4000,7 @@ test('LIMBO verifies the mini-wave during the eight-key shuffle and pays the fir
  }while(outcome==='running');
  assert.equal(outcome,'clear');
  assert.equal(runner.mini,true);
- const {result:attempt}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal'}).then(r=>r.json());
+ const {result:attempt}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal',version:remixPhysicsVersion}).then(r=>r.json());
  assert.equal((await f.command(player,'remix.finale',{token:attempt.token,proof:{ticks:0,trace:[]}})).status,400);
  const {answer,starting,swaps}=limboPattern(attempt.keySeed);
  assert.equal(new Set(starting).size,8);
@@ -4148,7 +4148,7 @@ test('current cube courses have flat ground and full-clear replays with early an
   const jumps=course.gates.filter(g=>!course.finale||g.x<course.finale);
   for(const direction of [-1,1]){
    const runner=newAttempt(course),trace=[];
-   const inputs=jumps.map((g,i)=>g.x-course.speed*.34+10*direction*(i%2?1:-1));
+   const inputs=jumps.map((g,i)=>g.x-course.speed*.24+10*direction*(i%2?1:-1));
    if(course.finale)inputs.push(course.finaleJump,...course.orbs.map(orb=>orb.x-1));
    let next=0,ticks=0,result;
    do{
@@ -4188,9 +4188,11 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
 test('Future Funk clears in Normal and Practice when all three pink orbs hit the ending beats',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
- assert.deepEqual(course.orbs.map(({x})=>Math.round((course.musicOffset+x/course.speed)*100)),[3255,3305,3355]);
+ const beats=c=>c.orbs.map(({x})=>Math.round((c.musicOffset+x/c.speed)*100));
+ assert.deepEqual(beats(course),[2855,2905,2955]);
+ assert.deepEqual(beats(makeCourse(remix,{version:10})),[3255,3305,3355]);
  assert.equal(course.orbs.at(-1).x/course.end,.99);
- const prefix=[193,445,691,937,1181,1425,1659,1902,2150,2394];
+ const prefix=course.gates.filter(g=>g.x<course.finale).map(g=>g.x-course.speed*.24);
  for(const {practice,missed} of [{practice:false,missed:-1},...[-1,0,1,2].map(missed=>({practice:true,missed}))]){
   const runner=newAttempt(course,practice?course.finale:0),trace=[];
   const inputs=[...(practice?[]:prefix),course.finaleJump,...course.orbs.filter((_,i)=>i!==missed).map(orb=>orb.x)];

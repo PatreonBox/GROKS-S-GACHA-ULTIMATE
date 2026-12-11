@@ -699,3 +699,18 @@ body:has(#arcade:not([hidden]) .result-sheet) > :is(header,.save-status,footer),
 [data-card-artwork].ready+.card-art-status,.card-art-status>span:last-child,
 [data-card-artwork][hidden]+.card-art-status>span:first-child{display:none}
 [data-card-artwork][hidden]+.card-art-status>span:last-child{display:block}
+
+/* One transparent sprite sheet is shared by the binder, decks, arena and level browser. */
+.rated-level-face{display:inline-block;aspect-ratio:1;flex:none;background-image:url('/level-rating-art/faces.webp');background-size:1000% 1900%;background-repeat:no-repeat}
+.game-card .game-card-type>.rated-level-face{width:clamp(12px,10cqw,26px);height:clamp(12px,10cqw,26px)}
+.gd-card-back-mark .rated-level-face{position:absolute;display:block}
+.game-card .game-card-copy.has-gddl-tier{position:relative}
+.game-card.collectible-card .has-gddl-tier>.game-card-name,.game-card.collectible-card .has-gddl-tier>.game-card-byline{
+ max-width:calc(100% - clamp(17px,16cqw,42px));
+}
+.printed-gddl-tier{
+ position:absolute;right:0;top:clamp(2px,1.5cqw,5px);display:grid;place-items:center;box-sizing:border-box;
+ width:clamp(16px,15cqw,40px);aspect-ratio:1;border:1px solid #0a0910;border-radius:16%;
+ background:var(--tier-ink);box-shadow:inset 1px 2px #ffffff29,inset -1px -2px #0006;
+ color:#fff;font-size:clamp(9px,8cqw,21px);line-height:1;pointer-events:auto;
+}

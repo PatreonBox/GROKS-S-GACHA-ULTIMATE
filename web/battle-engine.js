@@ -14,7 +14,7 @@ import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
 import {drillVersion} from './drill-physics.js';
-import {sawRunCourse,sawRunVersion} from './saw-run-physics.js';
+import {sawRunCourse,firstSawRunVersion} from './saw-run-physics.js';
 import {difficultyPointsPerUpgrade,extremeDifficultyLevel,illDifficultyLevel} from './level-difficulty-physics.js';
 
 import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
@@ -509,7 +509,7 @@ export function grantTraining(w,token,score,now,difficulty,accuracy=0){
  const maximum=drill?.endless?Math.max(0,Math.floor((now-drill.start)/450)+2):8;
  if(!drill||!Number.isSafeInteger(score)||score<0||score>maximum)throw Error('This training result has already closed or is invalid.');
  const {id,kind}=drill,cap=drill.capacity??legacyDrillCap,modern=drill.rewardVersion>=2;
- const course=kind==='saw'&&drill.version>=sawRunVersion?sawRunCourse:kind;
+ const course=kind==='saw'&&drill.version>=firstSawRunVersion?sawRunCourse:kind;
  delete w.drills[token];
  const masteryBonus=drill.rewardVersion>=3?Math.floor(score*2*accuracy/100):0;
  const baseXp=score*(modern?drillCardXpPerClear:8);

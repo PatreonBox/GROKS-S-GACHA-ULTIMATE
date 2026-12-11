@@ -72,7 +72,7 @@ function sceneMarkup(config,step,total,bulkCount,hasOpenAll,trapdoor){
   '<div class="chest-live" aria-live="polite" role="status"></div>';
 }
 
-function cardMarkup({html,id,difficulty,rarity,mystery,finish='standard'},i,up){
+function cardMarkup({html,id,difficulty,rank:levelRank,rarity,mystery,finish='standard'},i,up){
  const rank=rarityOrder.indexOf(rarity?.id);
  const pulse=rank>=4&&(difficulty==='Extreme Demon'||difficulty==='Impossible');
  const foil=finish==='standard'?'':' · '+finishLabels[finish];
@@ -81,7 +81,7 @@ function cardMarkup({html,id,difficulty,rarity,mystery,finish='standard'},i,up){
  return (
    '<div class="chest-card"'+(up?' data-flipped':'')+accent+'><div class="chest-card-shell card-stock" data-card-rarity="'+rarity.id+'" data-finish="'+finish+'">'+cardStockEdges+
    '<button class="chest-card-back gd-card-back" type="button" disabled aria-label="Flip card '+(i+1)+foil+'" data-chest-card="'+i+'">'+
-   cardBackMark({id,difficulty,finish},rarity,{mystery})+'</button>'+
+   cardBackMark({id,difficulty,rank:levelRank,finish},rarity,{mystery})+'</button>'+
    '<div class="chest-card-front"'+(up?'':' inert aria-hidden="true"')+'>'+html+'</div></div></div>');
 }
 
