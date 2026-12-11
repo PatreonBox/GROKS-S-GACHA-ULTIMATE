@@ -128,8 +128,11 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   if(wallColor!==wall){wallColor=wall;stage.style.setProperty('--drill-wall',wall)}
   const model=software||run.failed?null:actor;
   if(model)model.camera=matrix;
-  if(sawRun)paintSawRun(mesh,run,pace,texture,floor,sprites,{reduced:reduce.matches,deathAge});
-  else{
+  if(sawRun){
+   // Keep the near edge below the viewport, including on tall phone screens.
+   const rear=chaseView?Math.max(210,.56*lens/(scale*drillViewScale(pace.speed))):210;
+   paintSawRun(mesh,run,pace,texture,floor,sprites,{reduced:reduce.matches,deathAge,rear});
+  }else{
    paintDrillPlatform(mesh,texture,travel,floor);
    paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,deathAge});
   }

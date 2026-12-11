@@ -19,7 +19,7 @@ export function followSaw(run,pace,previous){
 }
 
 function paintRoad(g,course,texture,floor){
- const {start,step,view}=course,first=Math.floor((start-210)/step);
+ const {start,step,view,rear}=course,first=Math.floor((start-rear)/step);
  const side=(p,sign,z=0)=>[p.x+sign*p.edge,p.y,p.z+z];
  let previous=view(first*step);
  for(let n=first+1;;n++){
@@ -126,7 +126,7 @@ function paintBlade(g,sprites,x,y,z,heading,bank,spin,scale=1){
  }
 }
 
-export function paintSawRun(g,run,pace,texture,floor,sprites,{reduced,deathAge}){
+export function paintSawRun(g,run,pace,texture,floor,sprites,{reduced,deathAge,rear}){
  const {dist:start,trackSeed,x,time}=run,scale=drillViewScale(pace.speed);
  const origin=sawRunRoad(start,trackSeed,run.version);
  function view(distance){
@@ -135,7 +135,7 @@ export function paintSawRun(g,run,pace,texture,floor,sprites,{reduced,deathAge})
  }
  const tiled=run.version>=sawRunVersion;
  // Tiles stay at fixed positions as the view compresses to show more of a fast run.
- const course={view,start,scale,step:tiled?84:96/scale,tiled};
+ const course={view,start,scale,step:tiled?84:96/scale,tiled,rear};
  paintRoad(g,course,texture,floor);
  paintTrestles(g,course);
  for(const gate of run.gates)for(const row of gate.rows){
