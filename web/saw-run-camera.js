@@ -19,5 +19,15 @@ export function sawRunCamera(width,height){
   0,c*up,s*zScale,s,
   0,-(rear*s+eyeHeight*c)*up,eyeDepth*zScale-zOffset,eyeDepth
  ]);
- return {matrix,rear:rear+150};
+ return {matrix,rear:rear+150,eye:[0,rear,eyeHeight],up:[0,s,c]};
+}
+
+// Keep the blade upright on screen while retaining its thickness and scene depth.
+export function sawBladeFrame(camera,center){
+ const [x,y,z]=center,[,eyeY,eyeZ]=camera.eye,[,s,c]=camera.up;
+ const depth=-(y-eyeY)*c+(z-eyeZ)*s;
+ return (across,up,forward)=>{
+  const along=forward/depth;
+  return [x+x*along+across,y+(y-eyeY)*along+s*up,z+(z-eyeZ)*along+c*up];
+ };
 }

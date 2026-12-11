@@ -14,7 +14,7 @@ import {impossibleCategory,impossibleCount} from './impossible-cards.js';
 import {extremeStage} from './card-economy.js';
 import {keyTarget} from './remixes.js';
 import {drillVersion} from './drill-physics.js';
-import {sawRunCourse,firstSawRunVersion} from './saw-run-physics.js';
+import {sawRunCourse,sawRunXpScale,firstSawRunVersion} from './saw-run-physics.js';
 import {difficultyPointsPerUpgrade,extremeDifficultyLevel,illDifficultyLevel} from './level-difficulty-physics.js';
 
 import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
@@ -512,10 +512,11 @@ export function grantTraining(w,token,score,now,difficulty,accuracy=0){
  const course=kind==='saw'&&drill.version>=firstSawRunVersion?sawRunCourse:kind;
  delete w.drills[token];
  const masteryBonus=drill.rewardVersion>=3?Math.floor(score*2*accuracy/100):0;
- const baseXp=score*(modern?drillCardXpPerClear:8);
+ const rawXp=score*(modern?drillCardXpPerClear:8),xpScale=sawRunXpScale(kind,drill.version);
+ const baseXp=Math.floor(rawXp*xpScale);
  const accuracyXp=drill.rewardVersion>=3?Math.floor(score*3*accuracy/100):0;
  const result=advanceTraining(w,{id,kind,cap,difficulty},{
-  units:score*drillUnitsPerClear+masteryBonus,xp:baseXp+accuracyXp,legacyLevels:modern?undefined:Math.floor(score/2)
+  units:score*drillUnitsPerClear+masteryBonus,xp:Math.floor((rawXp+accuracyXp)*xpScale),legacyLevels:modern?undefined:Math.floor(score/2)
  });
  const newBest=drill.endless&&score>(w.drillBest?.[id]?.[course]||0);
  if(newBest){

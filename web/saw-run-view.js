@@ -1,8 +1,9 @@
 import {drawDrillBlock} from './drill-block.js';
 import {paintDrillDeath} from './drill-appearance.js';
 import {drillDepth,sawRadius} from './drill-physics.js';
+import {sawBladeFrame} from './saw-run-camera.js';
 import {sawRunBarriers,sawRunRoad,sawRunRotor} from './saw-run-physics.js';
-import {sawBridgePose,sawBridgeSupports,sawTerrainAt,segmentedSawRunVersion,terrainSawRunVersion} from './saw-run-terrain.js';
+import {sawBridgePose,sawBridgeSupports,sawDeckSupports,sawTerrainAt,openDeckSawRunVersion,segmentedSawRunVersion,terrainSawRunVersion} from './saw-run-terrain.js';
 
 const deck='#294c73',panel='#142844',ledge='#142c4b',rail='#67eee3';
 const barriers=['#c3ebff','#355c88','#142543'];
@@ -35,7 +36,7 @@ function paintRoad(g,{tile,arrows},run,dist,rear,far,offset,time){
  let at=Math.floor((dist-rear)/rowStep)*rowStep;
  while(at<dist+far){
   const floor=terrain?sawTerrainAt(at,run.trackSeed,run.version):flat;
-  const {bridge}=floor;
+  const {bridge,hole}=floor;
   if(bridge&&at>=bridge.start&&at<bridge.end){
    paintLip(g,dist-bridge.start,bridge.height-offset,edge(bridge.start),false);
    paintMovingBridge(g,tile,run,bridge,time,dist,offset,floor.columns);
@@ -46,18 +47,30 @@ function paintRoad(g,{tile,arrows},run,dist,rear,far,offset,time){
    paintLip(g,dist-floor.start,floor.startHeight-offset,edge(at),true);
    at=floor.end;continue;
   }
-  const boundary=bridge&&at<bridge.start?bridge.start:Infinity;
+  const boundary=Math.min(bridge&&at<bridge.start?bridge.start:Infinity,hole&&(at<hole.end)?at<hole.start?hole.start:hole.end:Infinity);
   const end=Math.min(floor.end,boundary,(Math.floor(at/rowStep)+1)*rowStep),length=end-at;
   const y=dist-at,next=dist-end,nearEdge=edge(at),farEdge=edge(end);
   const z=floor.height-offset,zNext=z+floor.grade*length;
   const face=(x0,x1,x2,x3,a=0)=>[[x0,y,z+a],[x1,y,z+a],[x2,next,zNext+a],[x3,next,zNext+a]];
-  g.surface(face(-nearEdge,nearEdge,farEdge,-farEdge),floor.ramp?'#365876':deck,lit);
+  const split=hole&&at>=hole.start&&at<hole.end;
+  if(split){
+   const {left,right}=hole,rim='#ffba71';
+   g.surface(face(-nearEdge,left,left,-farEdge),deck,lit);
+   g.surface(face(right,nearEdge,farEdge,right),deck,lit);
+   for(const x of [left,right]){
+    g.surface([[x,y,z],[x,next,zNext],[x,next,zNext-34],[x,y,z-34]],ledge);
+    g.beam([x,y,z+1.8],[x,next,zNext+1.8],3,rim,lit);
+   }
+   if(at===hole.start)g.beam([left,y,z+1.8],[right,y,z+1.8],4,rim,lit);
+   if(end===hole.end)g.beam([left,next,zNext+1.8],[right,next,zNext+1.8],4,rim,lit);
+  }else g.surface(face(-nearEdge,nearEdge,farEdge,-farEdge),floor.ramp?'#365876':deck,lit);
   if(floor.lip&&at===floor.start)paintLip(g,y,z,nearEdge,false);
   if(length>17&&at<dist+1720){
    const tint=at<dist+680?'#dae9ff':'#91b5e2';
    const columns=floor.columns??5;
    for(let col=0;col<columns;col++){
     const left=col*2/columns-1,right=left+2/columns,inset=col===0?7:2,end=col===columns-1?7:2;
+    if(split&&left*nearEdge+inset<hole.right&&right*nearEdge-end>hole.left)continue;
     const points=[
      [left*nearEdge+inset,y-2,z+1.3+2*floor.grade],[right*nearEdge-end,y-2,z+1.3+2*floor.grade],
      [right*farEdge-end,next+2,zNext+1.3-2*floor.grade],[left*farEdge+inset,next+2,zNext+1.3-2*floor.grade]
@@ -150,7 +163,7 @@ function paintStructure(g,texture,run,row,time,y,z,edge,reduced){
  if(row.type==='rotor'){paintRotor(g,texture,row,time,y,z,reduced);return}
  const frame={x:0,y,z,angle:0,cos:1,sin:0},depth=row.depth;
  const walls=sawRunBarriers(run,row,time);
- const isTunnel=row.type==='tunnel'||row.type==='portico';
+ const isTunnel=row.type==='tunnel'||row.type==='portico'||row.type==='gantry';
  for(const {left,right,height,laser:hazard} of walls){
   blockRow(g,frame,left,right,0,height,depth,hazard?laser:isTunnel?tunnel:barriers);
   if(hazard)laserStrip(g,frame,left,right,depth,height,reduced);
@@ -197,10 +210,13 @@ const toothProfile=Array.from({length:teeth},(_,i)=>[
 ]).flat();
 const hubProfile=Array.from({length:28},(_,i)=>i*turn/28);
 
-function paintBlade(g,sprites,center,heading,lean,spin,scale=1){
+function paintBlade(g,sprites,center,heading,lean,spin,scale=1,camera){
  const c=Math.cos(heading),s=Math.sin(heading),tilt=Math.sin(lean),up=Math.cos(lean);
+ const aligned=camera?sawBladeFrame(camera,center):null;
  // The disc turns about a rigid axle. Its hub faces stay round as the saw steers.
- const point=(forward,vertical,axle)=>[
+ const point=aligned?(forward,vertical,axle)=>aligned(
+  scale*(s*forward+c*axle),scale*vertical,scale*(c*forward-s*axle)
+ ):(forward,vertical,axle)=>[
   center[0]+scale*(s*forward+c*(up*axle-tilt*vertical)),
   center[1]+scale*(-c*forward+s*(up*axle-tilt*vertical)),
   center[2]+scale*(up*vertical+tilt*axle)
@@ -239,8 +255,8 @@ function paintBlade(g,sprites,center,heading,lean,spin,scale=1){
  }
 }
 
-export function paintSawRun(g,run,pose,pace,{rear},sprites,{reduced,deathAge}){
- const {dist,x,v,time}=pose,{tile}=sprites;
+export function paintSawRun(g,run,pose,pace,camera,sprites,{reduced,deathAge}){
+ const {dist,x,v,time}=pose,{tile}=sprites,{rear}=camera;
  const road=at=>sawRunRoad(at,run.trackSeed,run.version),terrain=run.version>=terrainSawRunVersion;
  const offset=sawViewHeight(pose),height=(pose.sawHeight??0)-offset;
  const far=Math.max(drillDepth,pace.speed*2.4)+180;
@@ -256,13 +272,15 @@ export function paintSawRun(g,run,pose,pace,{rear},sprites,{reduced,deathAge}){
   }
  }
  const lean=reduced||terrain?0:Math.max(-.06,Math.min(.06,-v*.00018));
+ const openDeck=run.version>=openDeckSawRunVersion,bladeCamera=openDeck?camera:null;
  const heading=run.version>=segmentedSawRunVersion?.31:terrain?.18+Math.max(-.025,Math.min(.025,v/pace.speed*.045)):
   .29+Math.max(-.06,Math.min(.06,v/pace.speed*.10));
  const spin=reduced?0:-dist/sawRadius;
  if(!run.failed){
   const floor=terrain?sawTerrainAt(dist,run.trackSeed,run.version):null;
   const bridge=floor?.bridge,overBridge=bridge&&dist>=bridge.start&&dist<bridge.end;
-  const supported=overBridge?sawBridgeSupports(bridge,dist,x,{...pose,trackSeed:run.trackSeed,version:run.version}):(!floor||floor.deck)&&Math.abs(x)+14<road(dist).edge;
+  const supported=openDeck?sawDeckSupports(floor,dist,x,pose):
+   overBridge?sawBridgeSupports(bridge,dist,x,{...pose,trackSeed:run.trackSeed,version:run.version}):(!floor||floor.deck)&&Math.abs(x)+14<road(dist).edge;
   if(supported){
    const z=(floor?.height||0)-offset+4.3,grade=floor?.grade||0;
    const shadow=hubProfile.map(angle=>[x+14*Math.cos(angle),24*Math.sin(angle),z-24*Math.sin(angle)*grade]);
@@ -271,12 +289,12 @@ export function paintSawRun(g,run,pose,pace,{rear},sprites,{reduced,deathAge}){
    if(!reduced&&landing>=0&&landing<.24)
     g.ring(x,landing*pace.speed*.42,z,16+landing*106,13+landing*106,1.8,'#dafcf9',{light:1,alpha:.53*(1-landing/.24)});
   }
-  paintBlade(g,sprites,[x,0,sawRadius+height],heading,lean,spin);
+  paintBlade(g,sprites,[x,0,sawRadius+height],heading,lean,spin,1,bladeCamera);
  }else if(run.failure==='fall'&&!reduced){
   const age=deathAge??0;
   if(age<.69){
    const dropping=[x+Math.sign(x)*age*101,-age*208,sawRadius+height-490*age**2];
-   paintBlade(g,sprites,dropping,heading,lean+age*2.6,spin-age*18,1-age*.39);
+   paintBlade(g,sprites,dropping,heading,lean+age*2.6,spin-age*18,1-age*.39,bladeCamera);
   }
  }else paintDrillDeath(g,x,sawRadius+height,deathAge??0,sprites.cubeColor,reduced);
 }

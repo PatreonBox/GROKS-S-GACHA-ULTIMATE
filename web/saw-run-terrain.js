@@ -1,5 +1,6 @@
 export const terrainSawRunVersion=6;
 export const segmentedSawRunVersion=7;
+export const openDeckSawRunVersion=8;
 export const sawRunGravity=1740;
 const length=2560;
 const profiles=[
@@ -36,12 +37,25 @@ function sectorPiece(sector,seed,version){
 
 function bridgeIn(sector,seed,version){
  if(version<segmentedSawRunVersion||sector<=0)return null;
+ if(version>=openDeckSawRunVersion&&hasLaneHole(sector,seed))return null;
  const {points,gap}=sectorPiece(sector,seed,version);
  if(gap!==undefined)return null;
  const flat=points.find(([x,z],i)=>points[i+1]?.[1]===z&&points[i+1][0]-x>=435);
  if(!flat)return null;
  const [x,height]=flat,center=sector*length+x+217;
  return {center,height,start:center-164,end:center+164,phase:(seed%619)*.016+sector*1.17};
+}
+
+const hasLaneHole=(sector,seed)=>sector%4===1+seed%2||sector%7===5;
+
+function laneHole(sector,seed,version){
+ if(version<openDeckSawRunVersion||sector<=1||!hasLaneHole(sector,seed))return null;
+ const {points,gap}=sectorPiece(sector,seed,version);
+ if(gap!==undefined)return null;
+ const flat=points.find(([x,z],i)=>points[i+1]?.[1]===z&&points[i+1][0]-x>=435);
+ if(!flat)return null;
+ const origin=sector*length+Math.max(flat[0],530);
+ return {start:origin+43,end:origin+297,left:-43,right:43};
 }
 
 export function sawTerrainAt(distance,seed,version=terrainSawRunVersion){
@@ -57,7 +71,7 @@ export function sawTerrainAt(distance,seed,version=terrainSawRunVersion){
  const taper=narrow?Math.max(0,Math.min(1,(local-315)/205,(2310-local)/250)):0;
  return {deck:i!==gap,start,end,height:z+(distance-start)*grade,grade,ramp:i+1===gap,
   startHeight:z,lip:i===gap+1,edge:218-87.2*taper,columns:taper>.35?3:5,
-  bridge:bridgeIn(sector,seed,version)};
+  bridge:bridgeIn(sector,seed,version),hole:laneHole(sector,seed,version)};
 }
 
 export function sawBridgePose(bridge,time,seed,version){
@@ -72,6 +86,15 @@ export function sawBridgeSupports(bridge,distance,x,run){
  return Math.abs(x*cos+back*sin)<=width&&Math.abs(back*cos-x*sin)<=depth;
 }
 
+const overBridge=(floor,distance)=>floor.bridge&&distance>=floor.bridge.start&&distance<floor.bridge.end;
+
+export function sawDeckSupports(floor,distance,x,run){
+ if(overBridge(floor,distance))return sawBridgeSupports(floor.bridge,distance,x,run);
+ const {hole}=floor;
+ const overHole=hole&&distance>=hole.start&&distance<hole.end&&x>hole.left&&x<hole.right;
+ return floor.deck&&Math.abs(x)<=floor.edge&&!overHole;
+}
+
 // Reserve the takeoff, all possible landing points and enough room to see the next obstacle.
 export function sawObstaclePosition(distance,seed,reach,secondRow,flat,version=terrainSawRunVersion){
  for(;;){
@@ -81,6 +104,10 @@ export function sawObstaclePosition(distance,seed,reach,secondRow,flat,version=t
    const bridge=bridgeIn(sector,seed,version);
    if(bridge&&end>=bridge.start-140&&distance-reach<bridge.end+210){
     distance=bridge.end+210+reach;end=distance+secondRow+reach;
+   }
+   const hole=laneHole(sector,seed,version);
+   if(hole&&end>=hole.start-162&&distance-reach<hole.end+210){
+    distance=hole.end+210+reach;end=distance+secondRow+reach;
    }
    if(gap===undefined)continue;
    const launch=sector*length+points[gap][0],clear=launch+(version>=segmentedSawRunVersion?1450:1160);
@@ -94,8 +121,38 @@ export function sawObstaclePosition(distance,seed,reach,secondRow,flat,version=t
  }
 }
 
+function rollOpenDeck(run,distance,dt,speed,floor){
+ const approach=sawTerrainAt(run.dist,run.trackSeed,run.version);
+ const supported=sawDeckSupports(floor,distance,run.x,run);
+ const gravity=1580+Math.max(0,speed-1180)*2.2;
+ let airborne=dt,atTakeoff=approach.height;
+ if(run.sawGrounded){
+  if(supported){run.sawHeight=floor.height;return true;}
+  const acrossLip=approach.ramp&&distance>=approach.end;
+  if(acrossLip){
+   atTakeoff+=(approach.end-run.dist)*approach.grade;
+   airborne=(distance-approach.end)/speed;
+  }
+  const bridge=overBridge(floor,distance)||overBridge(approach,run.dist);
+  run.sawHeight=atTakeoff;
+  run.sawVy=approach.ramp?Math.min(525,approach.grade*speed+265):
+   bridge?Math.min(154,92+speed*.065):approach.grade*speed;
+  run.sawGrounded=false;
+ }
+ const airborneHeight=run.sawHeight+run.sawVy*airborne-gravity*airborne**2*.5;
+ const wasAbove=run.sawHeight>=atTakeoff-.01;
+ if(supported&&wasAbove&&airborneHeight<=floor.height){
+  run.sawHeight=floor.height;run.sawVy=0;run.sawGrounded=true;run.sawLandedAt=run.time;
+ }else{
+  run.sawHeight=airborneHeight;
+  run.sawVy-=gravity*airborne;
+ }
+ return run.sawHeight>=floor.height-112;
+}
+
 export function moveSawOverTerrain(run,distance,dt,speed){
  const {version,trackSeed,x}=run,floor=sawTerrainAt(distance,trackSeed,version);
+ if(version>=openDeckSawRunVersion)return rollOpenDeck(run,distance,dt,speed,floor);
  const {bridge}=floor,segmented=version>=segmentedSawRunVersion;
  const onBridge=bridge&&distance>=bridge.start&&distance<bridge.end;
  const supported=onBridge?sawBridgeSupports(bridge,distance,x,run):floor.deck;

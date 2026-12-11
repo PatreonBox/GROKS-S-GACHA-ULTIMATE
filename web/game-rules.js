@@ -17,6 +17,7 @@ import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
 import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {drillAccuracy,drillVersion} from './drill-physics.js';
+import {sawRunXpScale} from './saw-run-physics.js';
 import {difficultyMergeVersion} from './level-difficulty-physics.js';
 import {advanceDifficultyRun,difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,updateDifficultyRun,verifyDifficultyRun} from './level-difficulty-run.js';
 import {remixPhysicsVersion} from './remix-physics.js';
@@ -510,7 +511,8 @@ const rules={
   const run=replayDrill(drill,proof,now).run,{score,perfect}=run;
   const accuracy=drillAccuracy(run),result=grantTraining(w,token,score,now,card.row[6],accuracy);
   const accuracyXp=drill.rewardVersion>=3?Math.floor(score*accuracy/150):0;
-  const playerXpEarned=Math.min(36,Math.floor(score*(drill.rewardVersion>=2?20/13:2))+accuracyXp)+(result.newBest?8:0);
+  const clearedXp=Math.floor(score*(drill.rewardVersion>=2?20/13:2))+accuracyXp;
+  const playerXpEarned=Math.min(36,Math.floor(clearedXp*sawRunXpScale(drill.kind,drill.version)))+(result.newBest?8:0);
   awardPlayerXp(w,playerXpEarned);
   return {...result,perfect,accuracy,failed:run.failed,playerXpEarned};
  }},

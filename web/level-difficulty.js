@@ -3,12 +3,13 @@ import {gdText,setGdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {helpButton,installMinigameGuide,drillGuide} from './minigame-guide.js';
 import {drillTypes} from './card-skills.js';
-import {createDifficultyArt} from './level-difficulty-art.js';
+import {createDifficultyArt,difficultyBurstDuration} from './level-difficulty-art.js';
 import {copyDifficultyBoard,difficultyFaces,difficultyHeight,difficultyLine,difficultyMergeVersion,difficultySceneWidth,difficultySideRoom,difficultySpillFloor,difficultyTickMs,difficultyWidth,extremeFace,illFace,stepDifficultyBoard} from './level-difficulty-physics.js';
 
 const center=difficultyWidth/2;
 const format=value=>exactAmount(value||0);
 const portrait=tier=>'<img src="'+difficultyFaces[tier].icon+'" alt="'+difficultyFaces[tier].name+'" draggable="false">';
+const demonSounds=difficultyFaces.slice(6,illFace).map(face=>face.name);
 
 export function openLevelDifficulty({cardId,sound,command,onClose}){
  const dialog=document.createElement('dialog');
@@ -21,7 +22,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   '<div class="difficulty-layout"><div class="difficulty-tank">'+
   '<div class="difficulty-field" tabindex="0" role="group" aria-label="Drop playfield" aria-describedby="difficultyControls">'+
   '<div class="difficulty-danger" aria-hidden="true"></div><canvas class="difficulty-model" aria-hidden="true"></canvas>'+
-  '<canvas class="difficulty-ink" aria-hidden="true"></canvas></div></div>'+
+  '<canvas class="difficulty-ink" aria-hidden="true"></canvas><div class="difficulty-combo" role="status" hidden></div></div></div>'+
   '<aside class="difficulty-console">'+
   '<div class="difficulty-scores"><div><span>'+gdText('Score')+'</span><strong data-difficulty-score></strong></div>'+
   '<div><span>'+gdText('Best')+'</span><strong data-difficulty-best></strong></div></div>'+
@@ -41,7 +42,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    '<ol aria-label="Difficulty faces" data-difficulty-index></ol></footer>';
  document.body.append(dialog);
  const get=selector=>dialog.querySelector(selector);
- const field=get('.difficulty-field'),outcome=get('[data-difficulty-outcome]'),art=createDifficultyArt(field);
+ const field=get('.difficulty-field'),outcome=get('[data-difficulty-outcome]'),art=createDifficultyArt(field),combo=get('.difficulty-combo');
  const drop=get('[data-difficulty-drop]'),undo=get('[data-difficulty-undo]'),score=get('[data-difficulty-score]');
  const best=get('[data-difficulty-best]'),next=get('[data-difficulty-next]'),card=get('[data-difficulty-card]');
  const milestone=get('[data-difficulty-milestone]'),index=get('[data-difficulty-index]'),notice=get('[data-difficulty-status]');
@@ -53,6 +54,8 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  let run,receipt,wallet,pending,failed,closing=false,aim=center,pointer=null,frame=0,live=null,busy=false,bursts=[];
  let simAt=0,nextDrop=0,nextSync=0;
  let seen=-1,queued='',status='',milestonePlayed=0,lastMergeId=0;
+ let nextBurstAt=0,comboUntil=0;
+ sound.prepareCardFaces?.(demonSounds);
 
  function redraw(now=performance.now()){
   art.draw({pieces:live?.pieces??[],aim:run&&!busy&&!live?.overflow&&!receipt?aim:null,
@@ -115,13 +118,34 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  function playCue(name,options){
   sound.playGameReady(name,options,()=>dialog.open&&!document.hidden);
  }
+ function clearBursts(){
+  bursts=[];nextBurstAt=0;comboUntil=0;combo.hidden=true;
+ }
  function merge(event,now){
   if(event.id<=lastMergeId)return;
   lastMergeId=event.id;
-  bursts.push({event,at:now});
-  if(event.tier>=extremeFace&&event.tier>milestonePlayed){
-   milestonePlayed=event.tier;playCue(event.tier===illFace?'combatVictory':'gdUnlocked',{level:.58});
-  }else playCue(event.tier>=7?'drillPerfect':'drillClear',{level:.38,rate:.91+event.tier*.052});
+  const at=Math.max(now,nextBurstAt);
+  bursts.push({event,at});
+  nextBurstAt=at+(event.combo>1?195:155);
+  if(event.tier>=extremeFace)milestonePlayed=Math.max(milestonePlayed,event.tier);
+ }
+ function updateBursts(now){
+  for(const burst of bursts){
+   if(burst.played||now<burst.at)continue;
+   burst.played=true;
+   const {tier,x,combo:chain}=burst.event,pan=(x/center-1)*.6;
+   const chime=()=>playCue(tier>=6?'drillPerfect':'drillClear',{level:.4,pan,rate:Math.min(1.45,.96+tier*.032+chain*.045)});
+   const demon=demonSounds[Math.min(tier,extremeFace)-6];
+   if(demon&&sound.playCardFace)sound.playCardFace(demon,{level:.4,pan},chime);else chime();
+   if(chain>1){
+    combo.innerHTML=gdText(chain+'× Combo','gold');
+    combo.hidden=false;comboUntil=now+1020;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+     combo.animate([{transform:'scale(.72)'},{transform:'scale(1.14)',offset:.38},{transform:'scale(1)'}],{duration:275});
+   }
+  }
+  if(now>=comboUntil&&!combo.hidden)combo.hidden=true;
+  bursts=bursts.filter(({event,at})=>now-at<difficultyBurstDuration(event));
  }
  function loop(now){
   const count=Math.min(25,Math.floor((now-simAt)/difficultyTickMs));
@@ -133,7 +157,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    nextSync=now+320;void send('sync',{token:run.token,seq:run.seq});
   }
   const animating=bursts.length>0;
-  if(animating)bursts=bursts.filter(effect=>now-effect.at<780);
+  if(animating||!combo.hidden)updateBursts(now);
   if(merges!==live?.serial||drop.disabled&&run&&!busy&&!receipt&&!failed&&!live?.overflow&&now>=nextDrop)render();
   else if(moving||animating)redraw(now);
   frame=requestAnimationFrame(loop);
@@ -148,7 +172,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   pending=null;busy=false;status='';
   if(remote.status==='rejected'){
    failed={action,args,requestId,error:remote.reason.message};
-   bursts=[];
+   clearBursts();
   }else{
    const data=remote.value;
    wallet=data.wallet;
@@ -158,7 +182,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    else{
     const now=performance.now(),board=data.result.board;
     if(action==='begin'||action==='undo'){
-     bursts=[];lastMergeId=board.serial;
+     clearBursts();lastMergeId=board.serial;
     }else if(live&&board.tick>live.tick){
      stepDifficultyBoard(live,Math.min(180,board.tick-live.tick),event=>merge(event,now));
     }
@@ -166,7 +190,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
     simAt=now;nextDrop=simAt+(run.waitMs||0);
     if(action==='begin')milestonePlayed=milestoneFace;
     if(milestoneFace>milestonePlayed){
-     milestonePlayed=milestoneFace;playCue(milestoneFace===illFace?'combatVictory':'gdUnlocked',{level:.56});
+     milestonePlayed=milestoneFace;playCue(milestoneFace===illFace?'combatVictory':'gdUnlocked',{level:.4});
     }
     if(firstOverflow)playCue('gdDeath',{level:.32});
     if(action==='undo')playCue('portal',{level:.46,rate:.88});
@@ -182,13 +206,13 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   if(!failed&&action==='begin'){field.focus({preventScroll:true});guide.welcome();}
  }
  function begin(id=run?.cardId??cardId){
-  aim=center;bursts=[];
+  aim=center;clearBursts();
   void send('begin',{id,version:difficultyMergeVersion});
  }
  function dropFace(){
   if(drop.disabled)return;
   const x=Math.round(aim);
-  playCue('gdPlay',{level:.27,rate:1.27});
+  playCue('portalBloop2',{level:.4,rate:.92+run.tier*.055,pan:(x/center-1)*.6});
   void send('drop',{token:run.token,seq:run.seq,x});
  }
  function moveAim(event){

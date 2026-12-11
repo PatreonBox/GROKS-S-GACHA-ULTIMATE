@@ -10,7 +10,8 @@ const contactVersion=11;
 const rebuiltArcadeVersion=12;
 const openRunwayVersion=13;
 const speedPortalVersion=14;
-export const remixPhysicsVersion=speedPortalVersion;
+const distinctPlatformsVersion=15;
+export const remixPhysicsVersion=distinctPlatformsVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -36,6 +37,7 @@ function segment(nodes,x){
 const mix=(x,y,t)=>x+(y-x)*t;
 
 export function beatPlatformY(course,platform,x){
+ if(!platform.steps)return platform.base;
  const elapsed=(x-course.beatOrigin)/(course.speed*course.beat)+platform.lead;
  const beats=clamp(elapsed,0,platform.steps),step=Math.floor(beats);
  const drop=clamp((beats-step)*2.8,0,1);
@@ -185,12 +187,13 @@ const waveCharts={
  KEY:{seconds:31,portals:[[15,2],[22,1]]}
 };
 
-function chartedWave(remix){
+function chartedWave(remix,version){
  const chart=waveCharts[remix.mark]??waveCharts.SURF;
- const course={mode:'wave',...speedChart(chart.seconds,chart.portals),gates:[],orbs:[],gaps:[],
+ const openMini=remix.mark==='KEY'&&version>=distinctPlatformsVersion;
+ const course={mode:'wave',...speedChart(chart.seconds,openMini?[]:chart.portals),gates:[],orbs:[],gaps:[],
   waveRunway:arcadeSpeed[1]*.7,musicSync:true,musicLoop:['GEO','KEY','MINI'].includes(remix.mark)};
  if(remix.mark==='KEY'){
-  // Long, staggered triangles leave the center of the room visible during the keys.
+  if(openMini)course.miniAt=limboMiniAt*course.speed;
   course.tunnel=[{x:-VIEW_WIDTH,top:CEILING,bottom:FLOOR}];
   for(let x=0;x<course.end+VIEW_WIDTH;x+=480)course.tunnel.push({x,top:CEILING,bottom:FLOOR});
   course.hazards=tunnelWalls(course.tunnel);
@@ -198,6 +201,7 @@ function chartedWave(remix){
   const beats=[1.24,1.05,1.36,1.18,1.46,1.16];
   for(let time=1.16,index=0;time<course.duration-1.1;time+=beats[index++%beats.length]){
    const x=arcadeDistanceAt(course,time),height=heights[index%heights.length];
+   if(openMini&&x+height>course.miniAt-40)break;
    const roof=index%2===1,edge=roof?CEILING:FLOOR;
    const tip=edge+(roof?height:-height);
    course.hazards.push(shape([[x-height,edge],[x,tip],[x+height,edge]],roof?'roofTooth':'bankTooth'));
@@ -534,6 +538,7 @@ function flatCubeCourse(r,version){
  const course={mode:'cube',gates,end,speed,gaps:[],hazards:[],orbs:[],floor:[{x:0,y:FLOOR},{x:end+VIEW_WIDTH,y:FLOOR}]};
  if(r.mark==='99%'&&version>=speedPortalVersion){
   course.cameraFollow=true;
+  if(version>=distinctPlatformsVersion)return course;
   course.floor=[...funkTerraces.map(([x,y])=>({x,y})),{x:3184,y:FLOOR},{x:end+VIEW_WIDTH,y:FLOOR}];
  }
  for(const [x,pattern] of chart)addCubeShape(course,x,pattern,version);
@@ -604,20 +609,43 @@ function funkFinaleCourse(remix,version){
  return course;
 }
 
+function descendingFunk(course){
+ const drops=[12,10,11,13,9,12,10,12,9,10],gaps=[52,46,55,44,49,56,47,51,45,52];
+ const platforms=[],edges=[];
+ let left=-VIEW_WIDTH,base=111;
+ for(const [i,{x}] of course.gates.entries()){
+  const right=x-19;
+  platforms.push({left,right,base});
+  if(i%3!==1)course.hazards.push(spike(right-9,base,21,18));
+  left=right+gaps[i];base+=drops[i];
+  edges.push([right,left]);
+ }
+ platforms.push(
+  {left,right:2643,base,lead:4.2,steps:4,drop:7},
+  {left:2671,right:2804,base:244,lead:3.5,steps:4,drop:7},
+  {left:3184,right:course.end+VIEW_WIDTH,base:260}
+ );
+ course.beatPlatforms=platforms;
+ course.gaps=[...edges,[2643,2671],[2804,3184]];
+ course.detachedLedges=true;
+ course.musicContinuous=true;
+}
+
 function funkBeatCourse(remix,version){
- const current=version>=speedPortalVersion;
+ const current=version>=speedPortalVersion,detached=version>=distinctPlatformsVersion;
  const course=flatCubeCourse(remix,version),end=3200,finale=2576,finaleJump=2781;
  const beat=.5,lastOrb=end*.99,lastBeat=33.56,beatWidth=course.speed*beat;
  const centers=[lastOrb-2*beatWidth,lastOrb-beatWidth,lastOrb];
  Object.assign(course,{end,finale,finaleJump,beat,beatOrigin:lastOrb,musicOffset:lastBeat-lastOrb/course.speed,requiredOrbs:3,
   beatPlatforms:[{left:2580,right:2683,base:current?213:FLOOR,lead:current?4:3,steps:4,drop:13},
    {left:2683,right:2804,base:current?227:FLOOR,lead:current?3.5:3,steps:4,drop:13}]});
- if(version>=openRunwayVersion){
+ if(detached)descendingFunk(course);
+ else if(version>=openRunwayVersion){
   const advance=current?1.3:0;
   course.musicLead={seconds:2+advance,until:lastOrb/course.speed-8*beat-advance};
  }
  course.floor.at(-1).x=end+VIEW_WIDTH;
- course.gaps.push([2580,3184]);
+ if(!detached)course.gaps.push([2580,3184]);
  course.gates.push(...centers.map(x=>({x,value:1})));
  for(const [x,base,count] of [[2836,280,3],[2940,270,1],[3017,261,2],[3100,251,2]]){
   for(let i=0;i<count;i++)course.hazards.push(spike(x+i*24,base,23,24));
@@ -628,7 +656,7 @@ function funkBeatCourse(remix,version){
   course.hazards.push(block(x-13,CEILING,count*26,y-CEILING));
   for(let i=0;i<count;i++)course.hazards.push(spike(x+i*26,y,23,26,true));
  }
- course.hazards.push(block(3188,198,17,FLOOR-198),spike(3196,198,16,17));
+ course.hazards.push(block(3188,198,17,(detached?260:FLOOR)-198),spike(3196,198,16,17));
  const launchY=groundAt(course,finaleJump)-CUBE_RADIUS,powers=[525,548,510];
  const jump=current?cubeJumpPhysics(course.speed):{velocity:cubeJump,gravity:cubeGravity};
  if(current){
@@ -674,7 +702,7 @@ export function* hazardsBetween(course,left,right){
 
 export function makeCourse(remix,{legacy=false,version=legacy?1:remixPhysicsVersion}={}){
  let course;
- if(remix.mode==='wave'&&version>=speedPortalVersion)course=chartedWave(remix);
+ if(remix.mode==='wave'&&version>=speedPortalVersion)course=chartedWave(remix,version);
  else if(remix.mark==='KEY'){
   course=version>=4?limboFlight(remix):tunnelCourse(version<3?{...remix,...limboShip}:{...remix,duration:legacyLimboApproachSeconds},legacy);
  }else if(remix.mark==='DRAIN'){

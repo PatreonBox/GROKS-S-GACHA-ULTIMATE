@@ -17,7 +17,7 @@ const drillGuides={
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
   ['Roll into the ramps','Gold arrows mark jumps. The saw takes off automatically. Keep steering in the air to land between the rails.'],
-  ['Read the moving track','Move toward the center before the road narrows. Use the middle of the rotating platforms and steer around sliding blocks.']
+  ['Read the track ahead','Follow the marked lanes around center holes. Cross rotating decks near the middle and look ahead for switchbacks.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],
@@ -34,7 +34,7 @@ const modes={
 const remixTips={
  SURF:['Follow the surf','Look ahead to the next narrow bend. Stay inside the channel until the cut.'],
  DRAIN:['Stay between the walls','Use short taps to stay near the middle of the two-block passage. Start rising or falling before each slope.'],
- KEY:['Track the green key','Enter the pink portal and keep flying the mini-wave while eight keys swap places. At the end, tap the green key’s final slot or press 1–8.'],
+ KEY:['Track the green key','Fly through the opening triangles, then enter the pink portal into the flat mini-wave stretch. At the end, choose the green key’s slot or press 1–8.'],
  RINGS:['Thread all nine rings','Use the numbered rings to line up the middle of each opening. Look ahead to the next slope.'],
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
  HIVE:['Steer around the bees','Aim for the open side of each bee. The bigger bees take up more room.'],
@@ -51,7 +51,7 @@ const remixTips={
 export function drillGuide(kind,drill){
  return {...drillGuides[kind],id:drillGuideId(kind),name:drill.name,icon:drill.icon,color:drill.color,
   outcome:kind==='spike'?'Extreme Demon secures up to level 65 and 65 spike mastery. Merge two for ILL and a level 100 milestone. Each card’s caps apply.':
-   'Each clear earns 6 card XP. Perfects raise your accuracy and speed up XP and drill upgrades.'};
+   kind==='saw'?'Clear obstacles for card XP and mastery. Perfect clears improve your rewards.':'Each clear earns 6 card XP. Perfects raise your accuracy and speed up XP and drill upgrades.'};
 }
 export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const mode=modes[remix.mode];

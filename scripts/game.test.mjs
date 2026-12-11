@@ -45,11 +45,11 @@ import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDr
 import {sawRunBarriers,sawRunCourse,sawRunRoad} from '../web/saw-run-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
-import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,extremeFace,highestDropFace,illFace,newDifficultyBoard,simulateDifficultyDrop,stepDifficultyBoard} from '../web/level-difficulty-physics.js';
+import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,difficultyWidth,extremeFace,highestDropFace,illFace,newDifficultyBoard,simulateDifficultyDrop,stepDifficultyBoard} from '../web/level-difficulty-physics.js';
 import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
-import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,hazardsBetween,remixPhysicsVersion} from '../web/remix-physics.js';
+import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,groundAt,beatPlatformY,hazardsBetween,remixPhysicsVersion} from '../web/remix-physics.js';
 import {remixMusicTime} from '../web/remix-media.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
@@ -2293,6 +2293,9 @@ test('Saw Run moves the laser across both lanes and falls at the edge of the tra
  const fall=setup();
  fall.aim=fall.x=sawRunRoad(fall.dist,fall.trackSeed,fall.version).edge+2;
  stepDrill(fall,drillStep);
+ assert.equal(fall.failed,false);
+ assert.equal(fall.sawGrounded,false);
+ for(let i=0;i<140&&!fall.failed;i++)stepDrill(fall,drillStep);
  assert.equal(fall.failure,'fall');
  assert.equal(fall.score,0);
 });
@@ -2343,7 +2346,9 @@ test('Accuracy improves mastery and verified XP for obstacle drills, including s
   const accuracy=drillAccuracy(run);
   assert.equal(result.accuracy,accuracy,kind);
   assert.equal(result.perfect,run.perfect,kind);
-  assert.equal(result.growth.xp,18+Math.floor(9*accuracy/100),kind);
+  const scale=kind==='saw'?5/7:1;
+  assert.equal(result.growth.xp,Math.floor((18+Math.floor(9*accuracy/100))*scale),kind);
+  assert.equal(result.playerXpEarned,Math.floor((4+Math.floor(3*accuracy/150))*scale)+8,kind);
   assert.equal(result.progress.drillCredit[kind],(15+Math.floor(6*accuracy/100))%13,kind);
   if(kind==='saw'){
    assert.equal(wallet.drillBest[row[0]][sawRunCourse],3);
@@ -2423,7 +2428,7 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
  const rankings=async()=>(await f.call(scoreBoard,player).then(res=>res.json()))['arcade-rankings'].rows;
  assert.deepEqual(await rankings(),[]);
  assert.equal((await send('drop',{token:fresh.token,seq:1,x:20})).status,200);
- f.store(player.id,w=>{Object.assign(w.difficultyRun.board.pieces.at(-1),{x:-18,y:difficultyHeight+40,vy:1});});
+ f.store(player.id,w=>{Object.assign(w.difficultyRun.board.pieces.at(-1),{x:-18,y:difficultyHeight+40,vy:1,side:-1});});
  t.mock.timers.setTime(start+1800);
  const finish={token:fresh.token,seq:2,score:999_999};
  const request=crypto.randomUUID();
@@ -2499,6 +2504,30 @@ test('Difficulty allows high stacks and only ends when a face falls away from th
  stepDifficultyBoard(outside,190);
  assert.equal(outside.overflow,true);
  assert.ok(outside.pieces[0].y-difficultyFaces[0].radius>difficultyHeight);
+});
+
+test('Difficulty contains a compressed stack and stages a chain of two merges',()=>{
+ const stressed=copyDifficultyBoard({...newDifficultyBoard(),sleeping:false,serial:12,
+  pieces:Array.from({length:12},(_,i)=>({id:i+1,tier:i%2?illFace:extremeFace,x:210+i*.02,y:difficultyHeight-3,vy:20}))});
+ for(let i=0;i<160&&!stressed.overflow;i++){
+  stepDifficultyBoard(stressed,1);
+  for(const piece of stressed.pieces){
+   const {x,y,side,tier}=piece,{radius}=difficultyFaces[tier];
+   if(side===0)assert.ok(y+radius<=difficultyHeight+1e-8);
+   if(y>=difficultyLine){
+    if(side===0)assert.ok(x>=radius&&x<=difficultyWidth-radius);
+    else assert.ok(side<0?x<=-radius:x>=difficultyWidth+radius);
+   }
+  }
+ }
+ const chain=copyDifficultyBoard({...newDifficultyBoard(),sleeping:false,serial:3,
+  pieces:[{id:1,tier:0,x:165,y:503},{id:2,tier:0,x:185,y:503},{id:3,tier:1,x:210,y:498}]});
+ const merges=[];
+ stepDifficultyBoard(chain,160,event=>merges.push(event));
+ assert.deepEqual(merges.map(({tier,combo})=>[tier,combo]),[[1,1],[2,2]]);
+ assert.ok(merges[1].tick-merges[0].tick>=16);
+ assert.deepEqual(chain.pieces.map(p=>p.tier),[2]);
+ assert.equal(chain.score,difficultyFaces[1].points+difficultyFaces[2].points);
 });
 
 test('Portal training keeps accelerating through gravity flips and banks legacy replays',async()=>{
@@ -4037,16 +4066,19 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO verifies the full-size wave during the eight-key shuffle and pays the first clear once',async t=>{
+test('LIMBO verifies the open mini-wave after its opening triangles and pays the key clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
  const remix=findRemix(86084399),course=makeCourse(remix),runner=newAttempt(course),trace=[];
  assert.equal(course.mode,'wave');
- assert.equal(course.miniAt,undefined);
- const old=makeCourse(remix,{version:13});
- assert.equal(old.miniAt/old.speed,limboMiniAt);
+ assert.equal(course.miniAt/course.speed,limboMiniAt);
+ const old=makeCourse(remix,{version:14});
+ assert.equal(old.miniAt,undefined);
+ const triangles=course.hazards.filter(h=>h.kind.endsWith('Tooth'));
+ assert.deepEqual(triangles,old.hazards.filter(h=>h.kind.endsWith('Tooth')&&h.maxX<=course.miniAt-40));
+ assert.deepEqual(tunnelAt(course,course.miniAt),tunnelAt(course,course.end));
  assert.ok(limboMiniAt<limboShuffleAt);
  assert.ok(course.duration>=30);
  assert.equal(limboShuffleAt,5.8);
@@ -4063,7 +4095,7 @@ test('LIMBO verifies the full-size wave during the eight-key shuffle and pays th
   outcome=advanceRunner(runner,course,remix,STEP);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
- assert.equal(runner.mini,false);
+ assert.equal(runner.mini,true);
  const {result:attempt}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal',version:remixPhysicsVersion}).then(r=>r.json());
  assert.equal((await f.command(player,'remix.finale',{token:attempt.token,proof:{ticks:0,trace:[]}})).status,400);
  const {answer,starting,swaps}=limboPattern(attempt.keySeed);
@@ -4227,7 +4259,7 @@ test('Nine Circles uses its bundled artist recording and starts with the wave',(
 test('cube courses jump about 3.4 spike widths and clear with early and late inputs',()=>{
  for(const remix of remixes.filter(r=>r.mode==='cube')){
   const course=makeCourse(remix),previous=makeCourse(remix,{version:6});
-  assert.equal(course.floor.some(node=>node.y!==course.floor[0].y),remix.mark==='99%');
+  assert.equal(Boolean(course.detachedLedges),remix.mark==='99%');
   assert.ok(Math.abs(course.speed*2*course.cubePhysics.velocity/course.cubePhysics.gravity-102)<1e-9);
   assert.ok(course.gaps.length>=5);
   assert.ok(previous.floor.some(node=>node.y!==previous.floor[0].y));
@@ -4275,10 +4307,19 @@ test('Future Funk clears in Normal and Practice when all three pink orbs hit the
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
  const previous=makeCourse(remix,{version:12});
- assert.ok(Math.abs(remixMusicTime(course,0)-remixMusicTime(previous,0)-3.3)<1e-8);
- assert.ok(Math.abs(makeCourse(remix,{version:13}).musicLead.until-course.musicLead.until-1.3)<1e-8);
+ assert.equal(course.musicLead,undefined);
+ assert.ok(course.musicContinuous);
+ assert.equal(remixMusicTime(course,0),remixMusicTime(previous,0));
  assert.equal(remixMusicTime(course,course.finale/course.speed),remixMusicTime(previous,previous.finale/previous.speed));
- assert.ok(Math.abs(remixMusicTime(course,course.musicLead.until-.001)-remixMusicTime(course,course.musicLead.until)-3.299)<1e-7);
+ for(let time=0;time<course.end/course.speed;time+=.25){
+  assert.ok(Math.abs(remixMusicTime(course,time+.25)-remixMusicTime(course,time)-.25)<1e-10);
+ }
+ for(let i=1;i<course.beatPlatforms.length;i++){
+  const prev=course.beatPlatforms[i-1],next=course.beatPlatforms[i];
+  assert.ok(prev.right<next.left);
+  assert.equal(groundAt(course,(prev.right+next.left)/2),null);
+  assert.ok(beatPlatformY(course,prev,prev.right)<beatPlatformY(course,next,next.left));
+ }
  const beats=c=>c.orbs.map(({x})=>Math.round(remixMusicTime(c,x/c.speed)*100));
  assert.deepEqual(beats(course),[3256,3306,3356]);
  assert.deepEqual(beats(makeCourse(remix,{version:11})),[2855,2905,2955]);

@@ -235,7 +235,7 @@ export const drillTypes={
  spike:{name:'Level Difficulty',reward:'spike',unit:'spikes',color:'#ffb176',icon:difficultyFaces[extremeFace].icon,course:difficultyMergeCourse,
   goal:'Merge matching faces. Extreme Demon and ILL guarantee card upgrade milestones.'},
  saw:{name:'Saw Run',reward:'saw',unit:'saws',color:'#77dffd',icon:drillSprites.saw,course:sawRunCourse,
-  goal:'Steer through the winding track, dodge moving laser blocks, and keep your saw on the road as it speeds up.'},
+  goal:'Steer around moving lasers and gaps. Use the ramps to jump and land on the next deck.'},
  endurance:{name:'Portal of Confusion',reward:'endurance',unit:'seconds',color:'#c2a4ff',icon:drillSprites.portals[2],goal:'Switch lanes and thread the open portals as the track speeds up.'}
 };
 export function trainingOf(record,capacity=legacyDrillCap){

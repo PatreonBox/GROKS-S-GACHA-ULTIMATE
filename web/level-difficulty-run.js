@@ -1,6 +1,6 @@
 import {cardLevelCap} from './card-growth.js';
 import {trainingCapacity} from './card-skills.js';
-import {copyDifficultyBoard,difficultyDropMs,difficultyMergeVersion,difficultyTickMs,difficultyWidth,extremeDifficultyLevel,extremeFace,highestDropFace,illDifficultyLevel,illFace,newDifficultyBoard,spawnDifficultyFace,stepDifficultyBoard} from './level-difficulty-physics.js';
+import {copyDifficultyBoard,difficultyDropMs,difficultyMergeVersion,difficultyTickMs,difficultyWidth,extremeDifficultyLevel,extremeFace,highestDropFace,illDifficultyLevel,illFace,newDifficultyBoard,repairDifficultyBoard,spawnDifficultyFace,stepDifficultyBoard} from './level-difficulty-physics.js';
 
 export function openDifficultyRun(wallet,card,now){
  return wallet.difficultyRun??={
@@ -20,7 +20,7 @@ export function updateDifficultyRun(run,card,now){
   delete run.level;delete run.mastery;
  }
  if(run.version<difficultyMergeVersion){
-  const migrate=board=>copyDifficultyBoard({...board,overflow:false,sleeping:!board.pieces.length});
+  const migrate=board=>repairDifficultyBoard({...board,sleeping:!board.pieces.length});
   run.board=migrate(run.board);
   for(const snapshot of run.history)snapshot.board=migrate(snapshot.board);
   run.simulatedAt=now;

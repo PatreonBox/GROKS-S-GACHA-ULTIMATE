@@ -254,7 +254,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    for(let x=a+10,i=0;x<b-8;x+=23,i++){
     path(ctx,[[x-4,bottom],[x+7,y],[x+16,bottom]],null,i%2?'#a9a1b5':'#6d6981',1.3);
    }
-   for(const x of [a+13,b-13]){
+   if(platform.steps)for(const x of [a+13,b-13]){
     path(ctx,[[x,-top-12],[x-5,y*.41],[x+4,y*.72],[x,y+7]],null,'#8b839a',2);
     path(ctx,[[x-4,y+3],[x+4,y+3],[x+4,y+11],[x-4,y+11]],'#201d2d','#e2d9f7',1.2);
    }
@@ -464,7 +464,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   tileShift=((s.x-player)%tileStep+tileStep)%tileStep;
   backdrop(s,reduced);
   ctx.save();ctx.translate(0,top);atmosphere(s,reduced);
-  if(course.mode==='cube'){floor();beatPlatforms(s)}else tunnelStart();
+  if(course.mode==='cube'){if(!course.detachedLedges)floor();beatPlatforms(s)}else tunnelStart();
   for(const obstacle of hazardsBetween(course,s.x-player-30,s.x-player+W+30)){
    if(obstacle.kind==='bank'||obstacle.kind==='roof')ledge(obstacle);
    else if(obstacle.kind==='bee')drawBee(obstacle);

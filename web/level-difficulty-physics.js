@@ -1,4 +1,4 @@
-export const difficultyMergeVersion=3;
+export const difficultyMergeVersion=4;
 export const difficultyMergeCourse='level-difficulty';
 export const difficultyWidth=420;
 export const difficultyHeight=516;
@@ -30,9 +30,12 @@ export const difficultyFaces=[
 
 export const illFace=difficultyFaces.length-1;
 export const extremeFace=illFace-1;
-export const newDifficultyBoard=()=>({pieces:[],score:0,seen:1,highest:0,serial:0,overflow:false,tick:0,quiet:0,sleeping:true});
+const mergeSpacing=17,comboWindow=68;
+export const newDifficultyBoard=()=>({pieces:[],score:0,seen:1,highest:0,serial:0,overflow:false,tick:0,quiet:0,sleeping:true,
+ combo:0,lastMergeTick:null});
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 const turn=2*Math.PI;
+const cupSide=x=>x<0?-1:x>difficultyWidth?1:0;
 export function difficultyAim(x,tier){
  const inset=difficultyFaces[tier].radius+2;
  return clamp(x,inset,difficultyWidth-inset);
@@ -41,13 +44,14 @@ export const difficultySpawn=tier=>Math.min(difficultyLine-13,Math.max(32,diffic
 
 export function copyDifficultyBoard(board){
  return {...board,tick:board.tick??0,quiet:board.quiet??0,sleeping:board.sleeping??!board.pieces.length,
-  pieces:board.pieces.map(p=>({angle:0,vx:0,vy:0,spin:0,...p}))};
+  combo:board.combo??0,lastMergeTick:board.lastMergeTick??null,
+  pieces:board.pieces.map(p=>({angle:0,vx:0,vy:0,spin:0,side:cupSide(p.x),...p}))};
 }
 
 export function spawnDifficultyFace(board,tier,x){
- board.pieces.push({tier,x:difficultyAim(x,tier),y:difficultySpawn(tier),id:++board.serial,angle:0,vx:0,vy:0,spin:0});
+ board.pieces.push({tier,x:difficultyAim(x,tier),y:difficultySpawn(tier),id:++board.serial,angle:0,vx:0,vy:0,spin:0,side:0});
  board.seen|=1<<tier;board.highest=Math.max(board.highest,tier);
- board.sleeping=false;board.quiet=0;
+ board.sleeping=false;board.quiet=0;board.combo=0;
 }
 
 function wallImpulse(p,nx,ny,r){
@@ -59,30 +63,36 @@ function wallImpulse(p,nx,ny,r){
  p.vx-=ny*friction;p.vy+=nx*friction;p.spin-=friction*2/r;
 }
 
-function rim(p,x,r){
- const offset=p.x-x;
- if(Math.abs(offset)>=r||p.y>=difficultyHeight)return;
- if(p.y>=difficultyLine){
-  const side=offset<0?-1:1;
-  p.x=x+side*r;
-  wallImpulse(p,side,0,r);
- }else{
-  const dy=p.y-difficultyLine,d=Math.hypot(offset,dy);
-  if(d<=0||d>=r)return;
-  const nx=offset/d,ny=dy/d;
-  p.x=x+nx*r;p.y=difficultyLine+ny*r;
-  wallImpulse(p,nx,ny,r);
- }
+function rim(p,x,direction,r){
+ const above=Math.max(0,difficultyLine-p.y);
+ const reach=Math.sqrt(Math.max(0,r*r-above*above));
+ if(direction*(p.x-x)>=reach)return;
+ p.x=x+direction*reach;
+ wallImpulse(p,direction*reach/r,-above/r,r);
 }
 
 function cup(p){
  const r=difficultyFaces[p.tier].radius;
- rim(p,0,r);rim(p,difficultyWidth,r);
- if(p.x>0&&p.x<difficultyWidth&&p.y>=difficultyHeight-r&&p.y<=difficultyHeight){
+ p.side??=cupSide(p.x);
+ // A disk can change sides only with its full diameter above the open rim.
+ if(p.y+r<=difficultyLine){p.side=cupSide(p.x);return;}
+ if(p.side){
+  rim(p,p.side<0?0:difficultyWidth,p.side,r);
+  return;
+ }
+ rim(p,0,1,r);rim(p,difficultyWidth,-1,r);
+ // Resolve from the original side even if a stacked contact pushed the center through the slab.
+ if(p.y>difficultyHeight-r){
   p.y=difficultyHeight-r;
   wallImpulse(p,0,-1,r);
-  p.vx*=.993;p.spin*=.993;
  }
+}
+
+export function repairDifficultyBoard(source){
+ const board=copyDifficultyBoard(source);
+ for(const p of board.pieces)cup(p);
+ board.overflow=board.overflow&&board.pieces.some(hasSpilled);
+ return board;
 }
 
 function separate(a,b,nx,ny,overlap,ra,rb){
@@ -104,20 +114,24 @@ function contacts(board,onMerge){
   const a=pieces[i],ra=difficultyFaces[a.tier].radius;
   for(let j=i+1;j<pieces.length;j++){
    const b=pieces[j],rb=difficultyFaces[b.tier].radius,reach=ra+rb;
+   if(a.side!==b.side&&Math.max(a.y,b.y)>=difficultyLine)continue;
    const dx=b.x-a.x,dy=b.y-a.y;
    if(Math.abs(dx)>reach||Math.abs(dy)>reach)continue;
    const d2=dx*dx+dy*dy;
    if(d2>reach*reach)continue;
-   if(a.tier===b.tier&&a.tier<illFace){
+   const since=board.lastMergeTick==null?Infinity:board.tick-board.lastMergeTick;
+   if(a.tier===b.tier&&a.tier<illFace&&since>=mergeSpacing){
     const tier=a.tier+1,x=(a.x+b.x)*.5,y=(a.y+b.y)*.5,points=difficultyFaces[tier].points;
     const id=++board.serial;
     const delta=Math.atan2(Math.sin(a.angle-b.angle),Math.cos(a.angle-b.angle));
-    const merged={tier,x,y,id,angle:b.angle+delta*.5,spin:(a.spin+b.spin)*.25,
+    const merged={tier,x,y,id,side:a.side===b.side?a.side:cupSide(x),angle:b.angle+delta*.5,spin:(a.spin+b.spin)*.25,
      vx:(a.vx+b.vx)*.38,vy:(a.vy+b.vy)*.29};
     cup(merged);
     pieces[i]=merged;pieces.splice(j,1);
     board.score+=points;board.seen|=1<<tier;board.highest=Math.max(board.highest,tier);
-    onMerge?.({tick:board.tick,tier,id,x:merged.x,y:merged.y,points,from:[{...a},{...b}]});
+    board.combo=since<=comboWindow?(board.combo??0)+1:1;
+    board.lastMergeTick=board.tick;
+    onMerge?.({tick:board.tick,tier,id,x:merged.x,y:merged.y,points,combo:board.combo,from:[{...a},{...b}]});
     break;
    }
    const d=Math.sqrt(d2);
@@ -125,6 +139,8 @@ function contacts(board,onMerge){
   }
  }
 }
+
+const hasSpilled=p=>p.side!==0&&p.y-difficultyFaces[p.tier].radius>difficultyHeight+22;
 
 export function stepDifficultyBoard(board,count,onMerge){
  for(let step=0;step<count&&!board.sleeping&&!board.overflow;step++){
@@ -140,7 +156,7 @@ export function stepDifficultyBoard(board,count,onMerge){
    contacts(board,onMerge);
   }
   for(const p of board.pieces)cup(p);
-  board.overflow=board.pieces.some(p=>p.y-difficultyFaces[p.tier].radius>difficultyHeight+22);
+  board.overflow=board.pieces.some(hasSpilled);
   const stable=serial===board.serial&&board.pieces.every(p=>
    Math.abs(p.vx)+Math.abs(p.vy)+Math.abs(p.spin)*difficultyFaces[p.tier].radius<.23);
   board.quiet=stable?board.quiet+1:0;

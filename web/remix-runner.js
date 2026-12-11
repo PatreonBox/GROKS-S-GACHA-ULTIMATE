@@ -251,7 +251,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   const frameTime=(now-last)/1000;
   // A stalled tab did not show those frames. Never fly a quarter second on
   // its last known button state in one paint.
-  const elapsed=frameTime>.075?1/30:frameTime;
+  const elapsed=frameTime>.075&&!course.musicContinuous?1/30:frameTime;
   last=now;
   if(course.musicSync&&music){
    const from=songProgress()+carry,to=from+elapsed;

@@ -1,10 +1,11 @@
-import {sawObstaclePosition,sawTerrainAt,terrainSawRunVersion,segmentedSawRunVersion} from './saw-run-terrain.js';
+import {sawObstaclePosition,sawTerrainAt,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion} from './saw-run-terrain.js';
 
 export const firstSawRunVersion=3;
 const straightSawRunVersion=5;
-export const sawRunVersion=segmentedSawRunVersion;
+export const sawRunVersion=openDeckSawRunVersion;
 export const sawRunCourse='saw-run';
 export const sawRunBlade={halfWidth:9,halfLength:31};
+export const sawRunXpScale=(kind,version)=>kind==='saw'&&version>=openDeckSawRunVersion?5/7:1;
 
 const turn=2*Math.PI;
 const sections=['tunnel','laser','slalom','chicane','tunnel','laser','chicane','slalom'];
@@ -37,15 +38,18 @@ export function sawRunGate(run,distance,speed){
 
 const curvedSections=['tunnel','laser','fork','chicane','shutter','switchback','pillars','slalom','portico','laser','fork','shutter'];
 const straightSections=['tunnel','laser','fork','rotor','shutter','switchback','rotor','pillars','portico','laser','rotor','shutter'];
+const openDeckSections=['tunnel','laser','fork','rotor','switchback','gantry','chicane','slalom','rotor','pillars','portico','stagger','laser','switchback'];
 function obstacleGroup(run,index,distance,speed){
  // Introduce the obstacles in order. Later groups rotate with the seed.
- const courseSections=run.version>=straightSawRunVersion?straightSections:curvedSections;
+ const openDeck=run.version>=openDeckSawRunVersion;
+ const courseSections=openDeck?openDeckSections:run.version>=straightSawRunVersion?straightSections:curvedSections;
  const loop=Math.floor((index-1)/courseSections.length);
  const type=courseSections[(index-1+loop*(1+run.trackSeed%5))%courseSections.length];
  const direction=run.random()<.5?-1:1,phase=run.random()*turn;
  const segmented=run.version>=segmentedSawRunVersion;
  const depth=type==='rotor'?204:type==='laser'?46:38;
- const secondRow=['chicane','switchback','portico'].includes(type)?Math.max(166,speed*(segmented?.57:.39)):0;
+ const double=['chicane','switchback','portico'].includes(type);
+ const secondRow=double?Math.max(166,speed*(openDeck?.68:segmented?.57:.39)):0;
  if(run.version>=terrainSawRunVersion){
   const reach=depth/2+sawRunBlade.halfLength,previous=run.gates.at(-1)?.rows.at(-1);
   if(previous)distance=Math.max(distance,previous.distance+previous.depth/2+sawRunBlade.halfLength+speed*(segmented?.64:.53)+reach);
@@ -98,6 +102,18 @@ function modernBarriers(run,row,time,edge){
   const half=(type==='fork'?41:27)*ratio,mid=direction*(type==='fork'?16:45)*ratio,outer=(type==='fork'?17:31)*ratio;
   return [wall(-edge,-edge+outer,67),wall(mid-half,mid+half,type==='fork'?106:83),wall(edge-outer,edge,67)];
  }
+ if(run.version>=openDeckSawRunVersion){
+  if(type==='switchback'||type==='chicane'){
+   const lane=direction*edge*.56,half=edge*.33;
+   return [wall(-edge,lane-half,type==='switchback'?75:95),wall(lane+half,edge,57)];
+  }
+  if(type==='gantry')return [wall(-edge,-edge*.42,105),wall(edge*.42,edge,105)];
+  if(type==='stagger'){
+   const main=direction>0?wall(-edge,0,92):wall(0,edge,92);
+   const pillar=direction*edge*.76;
+   return [main,wall(pillar-10,pillar+10,112)];
+  }
+ }
  const shutter=type==='shutter',tunnel=type==='tunnel'||type==='portico';
  const shift=segmented?edge/218:1,center=(shutter?Math.sin(phase+time*(1.06+.22*pressure))*(terrain?62:69):
   direction*(tunnel?52:type==='switchback'?68:79))*Math.min(1,shift);
@@ -124,7 +140,8 @@ export function sawRunBarriers(run,row,time){
 }
 
 export function sawRunContact(run,gate,distance){
- if(Math.abs(run.x)>sawRunRoad(distance,run.trackSeed,run.version).edge){
+ const openDeck=run.version>=openDeckSawRunVersion;
+ if(!openDeck&&Math.abs(run.x)>sawRunRoad(distance,run.trackSeed,run.version).edge){
   const bridge=run.version>=segmentedSawRunVersion?sawTerrainAt(distance,run.trackSeed,run.version).bridge:null;
   if(!bridge||distance<bridge.start||distance>=bridge.end)return {margin:-1,reason:'fall'};
  }
@@ -132,13 +149,16 @@ export function sawRunContact(run,gate,distance){
  for(const row of gate.rows){
   const ahead=row.distance-distance,reach=sawRunBlade.halfLength+row.depth/2;
   if(Math.abs(ahead)>reach)continue;
+  const elevation=openDeck?run.sawHeight-sawRunRoad(row.distance,run.trackSeed,run.version).z:0;
   if(row.type==='rotor'){
+   if(elevation>=sawRunRotor(row,run.time).height+3)continue;
    const margin=rotorClearance(row,run.time,run.x,ahead,bladeWidth)/59;
    if(margin<0)return {margin};
    gate.margin=Math.min(gate.margin??1,margin);
    continue;
   }
-  for(const {left,right} of sawRunBarriers(run,row,run.time)){
+  for(const {left,right,height} of sawRunBarriers(run,row,run.time)){
+   if(elevation>=height)continue;
    const margin=(Math.max(left-run.x,run.x-right)-bladeWidth)/59;
    if(margin<0)return {margin};
    gate.margin=Math.min(gate.margin??1,margin);

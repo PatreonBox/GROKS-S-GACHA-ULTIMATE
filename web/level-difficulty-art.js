@@ -3,6 +3,7 @@ import {arenaParticleAtlas} from './arena-particles.js';
 
 const ratioLimit=1.65;
 const glows=['#a9defe','#81ddff','#9ef66d','#ffe78c','#ffb664','#e9b7ff','#f0acff','#fff281','#ffc973','#ff8ddb','#ffcb7b','#c6a6ff'];
+export const difficultyBurstDuration=event=>event.combo>1?1060:780;
 
 function shadedToken(face){
  const token=document.createElement('canvas');
@@ -21,11 +22,16 @@ function shadedToken(face){
 }
 
 function drawBurst(ctx,event,elapsed,smoke){
- const {x,y,tier,points}=event,progress=elapsed/780,extreme=tier>=extremeFace,color=glows[tier];
+ const {x,y,tier,points}=event,progress=elapsed/difficultyBurstDuration(event),extreme=tier>=extremeFace,color=glows[tier];
  if(progress<0||progress>1)return;
  const radius=difficultyFaces[tier].radius;
  ctx.save();
  ctx.translate(x,y);
+ if(event.combo>1){
+  ctx.beginPath();ctx.arc(0,0,radius*(.65+progress*1.48),0,Math.PI*2);
+  ctx.strokeStyle=color;ctx.globalAlpha=.74*(1-progress)**2;ctx.lineWidth=2.5;
+  ctx.stroke();ctx.globalAlpha=1;
+ }
  if(smoke.naturalWidth)for(let i=0;i<8;i++){
   const time=Math.max(0,progress-i*.018),angle=i*2.399+event.id*.71;
   const lift=radius*(.34+time*1.35),size=radius*(.54+time*1.24);
@@ -43,7 +49,7 @@ function drawBurst(ctx,event,elapsed,smoke){
   ctx.fillRect(-edge/2,-edge/2,edge,edge);ctx.restore();
  }
  ctx.globalAlpha=Math.min(1,(1-progress)*2);
- ctx.font='900 '+(extreme?27:20)+'px Arial, sans-serif';ctx.textAlign='center';
+ ctx.font='900 '+(extreme?27:20)+'px "GD Main", Arial, sans-serif';ctx.textAlign='center';
  ctx.strokeStyle='#131d2e';ctx.lineWidth=5;
  const caption='+'+points,captionY=-radius*.68-progress*47;
  ctx.strokeText(caption,0,captionY);ctx.fillText(caption,0,captionY);
@@ -84,11 +90,15 @@ export function createDifficultyArt(field){
   ctx.clearRect(-difficultySideRoom,0,difficultySceneWidth,difficultySpillFloor);
   const grow=new Map();
   if(!reduced.matches)for(const {event,at} of state.bursts){
-   const q=(state.elapsed-at)/205;
-   if(q<0||q>=1)continue;
-   grow.set(event.id,q<.49?.57+1.12*q:.93+Math.sin((1-q)*Math.PI)*.18);
+   const q=(state.elapsed-at)/(event.combo>1?470:290);
+   if(q<0){grow.set(event.id,.57);continue;}
+   if(q>=1)continue;
+   const scale=q<.49?.57+1.12*q:1+Math.sin((1-q)*Math.PI*3)*.115*(1-q);
+   grow.set(event.id,scale);
    if(q<.4)for(const before of event.from)
     token({...before,x:before.x+(event.x-before.x)*q*2.5,y:before.y+(event.y-before.y)*q*2.5,scale:1-q*1.5},.64*(1-q*2.5));
+   if(q>=.4&&!state.pieces.some(piece=>piece.id===event.id))
+    token({...event,angle:0,scale},.76*(1-q));
   }
   const pieces=grow.size?state.pieces.map(p=>grow.has(p.id)?{...p,scale:grow.get(p.id)}:p):state.pieces;
   let modeled=false;
