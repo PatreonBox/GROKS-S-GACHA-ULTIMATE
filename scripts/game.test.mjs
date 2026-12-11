@@ -31,6 +31,7 @@ import {defeatFrames} from '../web/card-motion.js';
 import {maxPracticeProgress,openPvpPractice,practiceCatalogue} from '../web/pvp-practice.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
 import {paintBasicContact,paintCombatContact,paintDemonCast,paintRankedBasic} from '../web/demon-cast.js';
+import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
 import {paintLightFlyby,paintLimboShuffle,paintTidalAttack} from '../web/arena-flybys.js';
 import {arenaUltimates} from '../web/arena-ultimates.js';
 import {paintUltimateCast} from '../web/ultimate-sprites.js';
@@ -3631,14 +3632,21 @@ test('water, fire, lightning, shards and piercing impacts use visibly distinct G
  const sets=[];
  for(const art of ['wave','magma','storm','crystal','bullet','abyss','gear','lunar']){
   const sprites=[];
+  const hit={x:135,y:105,size:105,phase:.67,art,heavy:true};
   paintCombatContact((tile,...args)=>{
    assert.ok(args.every(Number.isFinite));
    assert.ok(propSprite(tile)||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism'));
    assert.doesNotMatch(tile,/^burst/);
    sprites.push(tile);
-  },{x:135,y:105,size:105,phase:.67,art,heavy:true},.28);
-  assert.ok(sprites.length>=8);
-  sets.push(sprites.join('/'));
+  },hit,.28);
+  assert.equal(sprites.length,2);
+  const debris=[];
+  paintArenaBurst((tile,ink,...args)=>{
+   assert.ok(args.every(Number.isFinite));
+   debris.push(tile);
+  },{...hit,angle:hit.phase,profile:arenaParticleProfile(art,null,2)},.28);
+  assert.ok(debris.length>=10&&new Set(debris).size>=3);
+  sets.push([...sprites,...debris].join('/'));
  }
  assert.equal(new Set(sets).size,sets.length);
 });

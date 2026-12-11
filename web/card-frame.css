@@ -700,14 +700,28 @@ body:has(#arcade:not([hidden]) .result-sheet) > :is(header,.save-status,footer),
 [data-card-artwork][hidden]+.card-art-status>span:first-child{display:none}
 [data-card-artwork][hidden]+.card-art-status>span:last-child{display:block}
 
-/* One transparent sprite sheet is shared by the binder, decks, arena and level browser. */
-.rated-level-face{position:relative;display:inline-block;aspect-ratio:1;flex:none}
+/* These widths follow the face itself. An award flame may extend past that edge. */
+.rated-level-face{position:relative;display:inline-block;aspect-ratio:1;flex:none;--rating-face-fit:.984}
 .rated-level-face::before{
- content:"";position:absolute;inset:0;pointer-events:none;
- background:url('/level-rating-art/faces.webp') var(--rating-face-position) / 1000% 1900% no-repeat;
- transform:scale(var(--rating-face-fit,.82)) var(--rating-face-align,translate(0));
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:url('/level-rating-art/faces.webp') var(--rating-visible-position,var(--rating-face-position)) / 1000% 1900% no-repeat;
+ transform:scale(var(--rating-face-fit)) var(--rating-face-align,translate(0));
 }
-.game-card .game-card-type>.rated-level-face{width:clamp(12px,10cqw,26px);height:clamp(12px,10cqw,26px)}
+.rated-level-face[data-rating-image]::before{background:var(--rating-normal-image) center/contain no-repeat}
+.rated-level-face[data-rating-fire]::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:url('/level-rating-art/award-flames.webp') var(--rating-fire-position,0%) center / 200% 100% no-repeat;
+ transform:scale(calc(1.78 * var(--rating-face-fit)));
+}
+.rated-level-face[data-rating-fire="mythic"]{--rating-fire-position:100%}
+[data-classic-demons] .rated-level-face{--rating-visible-position:var(--rating-classic-position,var(--rating-face-position))}
+.demon-classic-label,[data-classic-demons] .demon-subtier-label{display:none}
+[data-classic-demons] .demon-classic-label{display:inline}
+.game-card .game-card-type>.rated-level-face,
+.game-card.collectible-card:not(.game-card-compact)>.game-card-type>.rated-level-fallback{
+ width:clamp(12px,10cqw,26px);height:clamp(12px,10cqw,26px)
+}
+.rated-level-fallback{object-fit:contain}
 .gd-card-back-mark .rated-level-face{position:absolute;display:block;--rating-face-fit:1}
 .game-card .game-card-copy.has-gddl-tier{position:relative}
 .game-card.collectible-card .has-gddl-tier>.game-card-name,.game-card.collectible-card .has-gddl-tier>.game-card-byline{

@@ -9,8 +9,9 @@ import {drillSprites} from './drill-sprites.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {firstSawRunVersion} from './saw-run-physics.js';
+import {moveSawOverTerrain,terrainSawRunVersion} from './saw-run-terrain.js';
 import {sawRunCamera} from './saw-run-camera.js';
-import {paintSawRun} from './saw-run-view.js';
+import {paintSawRun,sawViewHeight} from './saw-run-view.js';
 
 // Compose the actor pose with the playfield camera. Its detailed mesh stays on the GPU.
 function drillActor(mesh,faceCanvas,glowCanvas){
@@ -47,8 +48,9 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  const redraw=()=>{if(current)draw(current,true,drawAhead)};
  const load=url=>{const img=new Image();img.onload=redraw;img.src=url;return img};
  const kind=stage.dataset.drill,art=kind==='endurance'?{portals:drillSprites.portals.map(load)}:kind==='saw'?{saw:load(drillSprites.saw),arrow:load('/assets/ui/nav-arrow.webp')}:{};
- let travel=0,lastDistance=0,sawCamera=null;
+ let travel=0,lastDistance=0,sawCamera=null,sawZ=sawRadius;
  const sawTile=kind==='saw'?load('/arcade-art/normal-block.webp'):null;
+ const sawArrows=kind==='saw'?load('/training-art/ramp-arrows.webp'):null;
  const panelImage=load('/training-art/blue-platform-tile.webp');
  const spikeAtlas=load(drillSprites.spikeAtlas);
  const cubePortrait=arcadeCubePortrait(avatar,redraw);
@@ -97,7 +99,14 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   let camera,pose;
   if(sawRun){
    // Draw between simulation ticks. Input and server replays still use the fixed-step state.
-   pose=ahead&&!run.failed?{...run,dist:run.dist+pace.speed*ahead,x:run.x+run.v*ahead,time:run.time+ahead}:run;
+   pose=run;
+   if(ahead&&!run.failed){
+    const dist=run.dist+pace.speed*ahead;
+    pose={...run,x:run.x+run.v*ahead,time:run.time+ahead};
+    if(run.version>=terrainSawRunVersion&&!moveSawOverTerrain(pose,dist,ahead,pace.speed))pose=run;
+    else pose.dist=dist;
+   }
+   sawZ=sawRadius+(pose.sawHeight??0)-sawViewHeight(pose);
    camera=sawCamera??=sawRunCamera(width,height);
    matrix=camera.matrix;
   }else{
@@ -109,7 +118,10 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   }
   mesh.reset();
   const sprites={portrait:renderer.imageTexture(cubePortrait),cubeColor:avatar.color};
-  if(sawRun)sprites.tile=renderer.imageTexture(sawTile);
+  if(sawRun){
+   sprites.tile=renderer.imageTexture(sawTile);
+   sprites.arrows=renderer.imageTexture(sawArrows);
+  }
   else{
    if(art.portals)sprites.portals=art.portals.map(img=>renderer.imageTexture(img));
    if(art.arrow)sprites.arrow=renderer.imageTexture(art.arrow);
@@ -144,7 +156,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
  function worldX(clientX){
   if(!matrix)return 0;
   const bounds=surface.getBoundingClientRect(),q=2*(clientX-bounds.left)/bounds.width-1;
-  if(kind==='saw'&&current?.version>=firstSawRunVersion)return q*(matrix[11]*sawRadius+matrix[15])/matrix[0];
+  if(kind==='saw'&&current?.version>=firstSawRunVersion)return q*(matrix[11]*sawZ+matrix[15])/matrix[0];
   const z=(kind==='endurance'?portalCubeHeight:sawWheelHeight)+(current?.lift||0)*gravityRise;
   return (q*(matrix[11]*z+matrix[15])-matrix[8]*z-matrix[12])/(matrix[0]-q*matrix[3]);
  }

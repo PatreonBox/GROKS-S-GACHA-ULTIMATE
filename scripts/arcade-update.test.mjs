@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib';
 import {arenaLoadout} from '../web/arena-loadout.js';
 import {arenaAttackScene} from '../web/arena-move-catalog.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
-import {levelFaceMarkup,levelRating} from '../web/level-ratings.js';
+import {levelDifficultyMarkup,levelFaceMarkup,levelRating} from '../web/level-ratings.js';
 import {collectibleFront} from '../web/card-frame.js';
 import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
@@ -13,11 +13,13 @@ import {remixes,findRemix} from '../web/remixes.js';
 import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,STEP} from '../web/remix-physics.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
 import {sawRunCamera} from '../web/saw-run-camera.js';
-import {paintSawRun} from '../web/saw-run-view.js';
+import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
 import {activeDrillGate,drillPace,drillStep,makeDrill,sawRadius,stepDrill} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunContact,sawRunRoad,sawRunRotor,sawRunVersion} from '../web/saw-run-physics.js';
+import {moveSawOverTerrain,sawTerrainAt} from '../web/saw-run-terrain.js';
 import {drillInput,replayDrill,seededRandom} from '../web/game-replay.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
+import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
 import {assignHouseResident} from '../web/kingdom-computer.js';
 
 test('all 300 bundled ranks load their own arena moves by level ID',()=>{
@@ -76,6 +78,22 @@ test('plain, Featured and Epic difficulty sprites keep their own artwork at a co
  assert.doesNotMatch(cardBackMark({id:37925002,difficulty:'Insane'},undefined,{mystery:true}),/rated-level-face/);
 });
 
+test('Normal award flames use the full-size face and demons can switch to the matching stock tier',()=>{
+ for(const [id,fire] of [[129492629,'legendary'],[150769793,'mythic']]){
+  const face=levelFaceMarkup(levelRating(id,'Insane'));
+  assert.ok(face.includes('data-rating-fire="'+fire+'"'));
+  assert.ok(face.includes('/assets/faces/insane.webp'));
+  assert.doesNotMatch(face,/--rating-face-align/);
+ }
+ const demon=levelRating(149992717,'Extreme Demon',1);
+ assert.equal(demon.label,'Infinite Demon');
+ assert.equal(demon.baseLabel,'Extreme Demon');
+ assert.ok(levelFaceMarkup(demon).includes('--rating-classic-position'));
+ assert.match(levelDifficultyMarkup(demon,String,String),/demon-subtier-label.*Infinite Demon.*demon-classic-label.*Extreme Demon/);
+ assert.equal(levelRating(117692518,'Impossible').baseLabel,'Impossible Demon');
+ assert.equal(levelRating(97493518,'Easy Demon').baseLabel,'Easy Demon');
+});
+
 test('current wave corridors are pointed and Breakwater has a full 45-degree route',()=>{
  const diagonal=(dx,dy)=>assert.ok(dx>0&&dx===Math.abs(dy));
  for(const remix of remixes.filter(r=>r.mode==='wave')){
@@ -130,8 +148,14 @@ function projectSawPoint(matrix,point){
 test('Saw Run has one centered perspective on a straight track at every viewport size',()=>{
  const run=makeDrill('saw',()=>.32,sawRunVersion);
  const edge=sawRunRoad(0,run.trackSeed,run.version).edge;
- for(const distance of [0,770,8740,42000])
-  assert.deepEqual(sawRunRoad(distance,run.trackSeed,run.version),{x:0,z:0,edge});
+ for(const distance of [0,770,8740,42000]){
+  const road=sawRunRoad(distance,run.trackSeed,run.version);
+  assert.equal(road.x,0);
+  assert.equal(road.edge,edge);
+  assert.equal(road.z,sawTerrainAt(distance,run.trackSeed).height);
+ }
+ assert.deepEqual(sawRunRoad(770,run.trackSeed,5),{x:0,z:0,edge});
+ assert.ok(sawRunRoad(770,run.trackSeed,run.version).z<0);
  for(const [width,height] of [[1180,600],[390,700],[1280,210]]){
   const {matrix}=sawRunCamera(width,height);
   const [middle,y,depth]=projectSawPoint(matrix,[0,0,sawRadius]);
@@ -151,10 +175,11 @@ test('Saw Run has one centered perspective on a straight track at every viewport
 test('Saw Run paints the GD tiles and a rigid saw alongside the spinning blocks',()=>{
  const run=makeDrill('saw',()=>.41,sawRunVersion);
  Object.assign(run,{dist:5840,x:120,time:90,v:180});
+ run.sawHeight=sawTerrainAt(run.dist,run.trackSeed).height;
  const pace=drillPace('saw',run.time,run.version);
  const gate=sawRunGate({...run,serial:4},run.dist+380,pace.speed);
  run.gates=[gate];
- const portrait=Symbol(),tile=Symbol(),hub=[run.x,0,sawRadius],camera=sawRunCamera(1000,550);
+ const portrait=Symbol(),tile=Symbol(),hub=[run.x,0,sawRadius+run.sawHeight-sawViewHeight(run)],camera=sawRunCamera(1000,550);
  function render(time){
   let bladeFaces=0,portraits=0,deckTiles=0;
   const rotorTiles=[];
@@ -210,9 +235,9 @@ test('Saw Run rotors collide only where the spinning arm reaches',()=>{
  }
 });
 
-test('The straight Saw Run banks rotor clears and older Saw Run sessions still replay',()=>{
+test('The terrain Saw Run banks rotor clears and older Saw Run sessions still replay',()=>{
  const seed=146;
- for(const version of [4,sawRunVersion]){
+ for(const version of [4,5,sawRunVersion]){
   const run=makeDrill('saw',seededRandom(seed),version),trace=[];
   const goal=version===4?3:4;
   let gate,ticks=0;
@@ -242,12 +267,40 @@ test('The straight Saw Run banks rotor clears and older Saw Run sessions still r
 test('Saw Run speeds up and narrows its switchbacks',()=>{
  const run=makeDrill('saw',()=>.32,sawRunVersion),pace=drillPace('saw',0,run.version);
  const fast=drillPace('saw',90,run.version);assert.ok(fast.speed>pace.speed&&fast.interval<pace.interval);
+ assert.equal(pace.speed,1.2*drillPace('saw',0,5).speed);
+ assert.equal(fast.speed,1.2*drillPace('saw',90,5).speed);
  const gate=sawRunGate({...run,serial:6},300,pace.speed);
  assert.deepEqual(gate.rows.map(r=>r.type),['switchback','switchback']);
  const gap=distance=>{const [l,r]=sawRunBarriers(run,{...gate.rows[0],distance},0);return r.left-l.right;};
  assert.ok(gap(40000)<gap(300)&&gap(40000)>36);
  const old=makeDrill('saw',()=>.32,3);assert.equal(old.trackSeed,run.trackSeed);
  assert.ok(sawRunRoad(40000,run.trackSeed,3).edge>sawRunRoad(40000,run.trackSeed,4).edge);
+});
+
+test('Seeded Saw Run ramps arc over empty gaps and land before the next obstacle',()=>{
+ const starts=new Set();
+ for(let seed=0;seed<18;seed++)for(const speed of [468,720,1100,1416]){
+  const run=makeDrill('saw',seededRandom(seed),sawRunVersion);
+  let takeoff=0,landed=0;
+  while(run.dist<15400){
+   const grounded=run.sawGrounded,at=run.dist+speed*drillStep;
+   const floor=sawTerrainAt(at,run.trackSeed);
+   assert.ok(Math.abs(floor.grade)<.77);
+   assert.ok(moveSawOverTerrain(run,at,drillStep,speed));
+   if(grounded&&!run.sawGrounded){
+    assert.equal(floor.deck,false);
+    takeoff=floor.start;starts.add(takeoff);
+    assert.ok(run.sawVy>0);
+   }else if(!grounded&&run.sawGrounded){
+    assert.equal(run.sawHeight,floor.height);
+    assert.ok(at<takeoff+1160);
+    landed++;
+   }
+   run.dist=at;run.time+=drillStep;
+  }
+  assert.ok(landed>=2);
+ }
+ assert.ok(starts.size>=8);
 });
 
 test('Town Visits above two stars stay locked even with a legacy resident slot',()=>{
@@ -265,4 +318,20 @@ test('arena impact lines land on the actual secondary targets after contact',()=
  const trace={b:{x:25,y:37},at:.6,size:45,large:true,angle:.2,art:'bullet',targets:[{x:135,y:81}]};
  paintArenaImpactLines(ctx,trace,.54);assert.ok(!points.some(([x,y])=>x===110&&y===44));
  paintArenaImpactLines(ctx,trace,.91);assert.ok(points.some(([x,y])=>x===110&&y===44));
+});
+
+test('Arena UHD effects choose different sprites and movement for gear, fire and water',()=>{
+ const marks=new Map();
+ for(const [art,family] of [['gear','gear'],['magma','fire'],['wave','water'],['storm','electric']]){
+  const fx=arenaParticleProfile(art,'box',0);
+  assert.equal(fx.family,family);
+  assert.notEqual(fx.sprite,arenaParticleProfile(art,'box',1).sprite);
+  const output=[];
+  paintArenaBurst((...stamp)=>output.push(stamp),{profile:fx,x:50,y:50,size:40,angle:.2,heavy:true},.45);
+  assert.ok(output.length>=10&&output.every(stamp=>stamp.slice(2).every(Number.isFinite)));
+  assert.ok(new Set(output.map(stamp=>stamp[0])).size>=3);
+  marks.set(family,output);
+ }
+ assert.equal(new Set([...marks.values()].map(stamps=>stamps[0][0])).size,4);
+ assert.notDeepEqual(marks.get('gear')[3].slice(2,4),marks.get('water')[3].slice(2,4));
 });

@@ -1,6 +1,8 @@
 const clamp=n=>Math.max(0,Math.min(1,n));
 const edges=new Set(['shatter','walls','trap','slice','embers']);
-const rails=new Set(['pierce','lash','box','reset']);
+const rails=new Set(['pierce','lash','reset']);
+const rings=new Set(['well','fold','abyss','rings','seal']);
+const reticles=new Set(['pierce','trap','seal']);
 const inks={wave:'#69e2ff',tide:'#69e2ff',magma:'#ff8655',meteor:'#ffb462',storm:'#8eabff',
  crystal:'#b8ebff',orb:'#a8ffb6',lunar:'#bfafff',blood:'#ff6b83',gear:'#d1e3ed',thorns:'#a4eb79'};
 
@@ -17,7 +19,7 @@ export function paintArenaImpactLines(ctx,trace,phase){
  ctx.translate(b.x,b.y);
  if(phase<at){
   const lead=clamp((phase/at-.58)/.42);
-  if(large&&lead>0){
+  if(large&&lead>0&&reticles.has(pattern)){
    const r=size*(.52+.43*(1-lead));
    ctx.rotate(angle);ctx.globalAlpha=lead*.69;
    ctx.beginPath();
@@ -37,7 +39,13 @@ export function paintArenaImpactLines(ctx,trace,phase){
  const span=size*(large?.86:.64),r=span*(.2+Math.sqrt(t));
  ctx.save();ctx.rotate(angle);
  ctx.beginPath();
- if(edges.has(pattern)){
+ const metal=pattern==='box'||trace.profile?.family==='gear';
+ if(metal){
+  for(let i=0;i<4;i++){
+   const x=i%2?r:-r,y=i<2?r:-r,arm=r*.32;
+   ctx.moveTo(x-Math.sign(x)*arm,y);ctx.lineTo(x,y);ctx.lineTo(x,y-Math.sign(y)*arm);
+  }
+ }else if(edges.has(pattern)){
   for(let i=0;i<7;i++){
    const a=(i-3)*.37,stretch=i%2?.76:1;
    ctx.moveTo(Math.cos(a)*r*.19,Math.sin(a)*r*.19);
@@ -50,7 +58,7 @@ export function paintArenaImpactLines(ctx,trace,phase){
    const y=i*span*.13,tip=r*(i===0?1.32:.75);
    ctx.moveTo(-span*.56+r*.14,y);ctx.lineTo(tip,y*.72);
   }
- }else{
+ }else if(rings.has(pattern)){
   const radius=['well','fold','abyss'].includes(pattern)?span*(.18+.77*(1-t)):r;
   for(let i=0;i<5;i++){
    const a=i*Math.PI*2/5+t*.45;
@@ -58,7 +66,7 @@ export function paintArenaImpactLines(ctx,trace,phase){
    ctx.ellipse(0,0,radius,radius*.66,0,a,a+.71);
   }
  }
- stroke(ctx,color,large?3.5:2.1);
+ stroke(ctx,color,large?2.6:1.7);
  ctx.restore();
  if(trace.targets?.length){
   const reach=clamp(t/.44);

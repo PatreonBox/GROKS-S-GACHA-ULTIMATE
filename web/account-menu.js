@@ -1,3 +1,4 @@
+import {demonSubtiersEnabled,setDemonSubtiers} from './visual-settings.js';
 import {setupProfileShowcase} from './profile-editor.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {ico} from './icons.js';
@@ -43,6 +44,9 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  const rareReveal=document.getElementById('rareRevealMinimum'),settingsStatus=document.getElementById('playerSettingsStatus');
  const settingsControls=[...privacy,rareReveal];
  const sliders=settings.querySelectorAll('[data-volume]');
+ const subtiers=settings.querySelector('#demonSubtiers');
+ subtiers.checked=demonSubtiersEnabled();
+ subtiers.addEventListener('change',()=>setDemonSubtiers(subtiers.checked));
  const ambience=settings.querySelector('#kingdomAmbience');
  ambience.addEventListener('change',()=>setKingdomAmbience(ambience.checked));
  function updateAudioSettings(){

@@ -6,7 +6,7 @@ import {orbSprites} from './combat-arts.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeSprites} from './arcade-sprites.js';
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-label="How to play" title="How to play" aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>'+gdText('How to Play')+'</span></button>';
-export const drillGuideId=kind=>'drill-'+kind+(kind==='spike'||kind==='saw'?'-2':'-1');
+export const drillGuideId=kind=>'drill-'+kind+(kind==='saw'?'-3':kind==='spike'?'-2':'-1');
 export const remixGuideId=remix=>'remix-'+remix.id+(remix.mark==='BLINK'?'-2':'');
 
 const drillGuides={
@@ -16,8 +16,8 @@ const drillGuides={
   ['Continue later','Every settled drop is saved to your account. Choose Save & Exit to return to the same board later.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
-  ['Aim for the gaps','The track runs straight ahead. Line up for openings in the blocks and stay inside the lit rails.'],
-  ['Read the moving blocks','Red blocks slide across the track or sweep around on spinning platforms. Give them room as you pass.']
+  ['Roll into the ramps','Gold arrows mark jumps. The saw takes off automatically. Keep steering in the air to land between the rails.'],
+  ['Read the moving blocks','Line up early for block gaps and give sliding or spinning red blocks room as you pass.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],

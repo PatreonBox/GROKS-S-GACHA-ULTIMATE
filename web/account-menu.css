@@ -246,6 +246,9 @@
 
 .audio-mix{display:grid;gap:.8rem;border:1px solid #49455b;border-radius:.65rem;padding:.8rem 1rem 1rem;margin:.6rem 0}
 .audio-mix legend{padding:0 .4rem;font-weight:700}.audio-mix label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.25rem .6rem}.audio-mix input[type=range]{grid-column:1/-1;width:100%;accent-color:#92e9ab;cursor:pointer}.audio-mix input[type=checkbox]{justify-self:end}.audio-mix output{font-variant-numeric:tabular-nums;color:#abedba}
+.visual-options{min-inline-size:0;border:1px solid #49455b;border-radius:.65rem;padding:0 .85rem .2rem;margin:.6rem 0}
+.visual-options legend{padding:0 .4rem;font-weight:700}
+.visual-options .profile-privacy{margin:0;border:0;background:none;padding:.55rem .1rem}
 .bug-hunter-badge{
  display:inline-flex;align-items:center;gap:.3rem;width:max-content;margin-top:.2rem;padding:.12rem .43rem;
  border:1px solid #b98052;border-radius:999px;background:linear-gradient(145deg,#614329,#332a32);

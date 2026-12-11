@@ -1,4 +1,4 @@
-import {levelRating,levelFaceMarkup} from './level-ratings.js';
+import {levelRating,levelFaceMarkup,levelDifficultyMarkup} from './level-ratings.js';
 import {compactStat} from './display-numbers.js';
 import {createBoardFilter} from './board-filter.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
@@ -53,12 +53,10 @@ document.addEventListener('copy',event=>{
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>n==null?'—':Number(n).toLocaleString('en-US');
 const small=n=>n==null?'—':compactStat(Number(n));
-const faces={'Auto':'auto','Easy':'easy','Normal':'normal','Hard':'hard','Harder':'harder','Insane':'insane','Easy Demon':'demon-easy','Medium Demon':'demon-medium','Hard Demon':'demon-hard','Insane Demon':'demon-insane','Extreme Demon':'demon-extreme','Demon':'demon','Unrated':'unrated'};
 function badge(d,format=esc,id=0,rank=0){
  const rating=levelRating(id,d,rank);
- const face=levelFaceMarkup(rating,'face')||'<img class="face" alt="" src="/assets/faces/'+(faces[d]||'unrated')+'.webp">';
- const detail=[rating.qualityName,rating.label,rating.tier?'GDDL tier '+rating.tier:''].filter(Boolean).join(' · ');
- return '<span class="badge" title="'+esc(detail)+'">'+face+format(rating.label||'Unrated')+'</span>';
+ const face=levelFaceMarkup(rating,'face')||'<img class="face rated-level-fallback" alt="" src="'+cardFace(d||'Unrated')+'">';
+ return '<span class="badge">'+face+levelDifficultyMarkup(rating,format,esc)+'</span>';
 }
 const author=r=>r[2]||(+r[3]>0?'Player '+r[3]:'Creator unlisted');
 function stored(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback}catch{return fallback}}

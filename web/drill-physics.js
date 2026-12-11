@@ -1,4 +1,5 @@
 import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion} from './saw-run-physics.js';
+import {moveSawOverTerrain,terrainSawRunVersion} from './saw-run-terrain.js';
 
 export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
@@ -23,8 +24,9 @@ const slowTime=elapsed=>Math.min(elapsed,105);
 
 export function drillPace(kind,elapsed,version){
  const seconds=slowTime(elapsed),chase=kind==='saw'&&version>=4;
+ const terrain=kind==='saw'&&version>=terrainSawRunVersion;
  return {
-  speed:chase?Math.min(1180,spawns.saw+elapsed*8.1):spawns[kind]+elapsed*4.3,
+  speed:chase?Math.min(1180,spawns.saw+elapsed*8.1)*(terrain?1.2:1):spawns[kind]+elapsed*4.3,
   interval:chase?Math.max(.90,1.46-seconds*.0056):(kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068),
   opening:kind==='saw'?Math.max(sawMinHalfGap,126-elapsed*.68):kind==='spike'?.142-seconds*.00087:69-seconds*.24,
   strike:.55-seconds*.0024
@@ -61,7 +63,9 @@ export function makeDrill(kind,random=Math.random,version=kind==='endurance'?por
  const run={kind,random,dist:0,time:0,x:0,aim:0,v:0,lane:1,score:0,perfect:0,charge:0,
   held:false,pressed:false,failed:false,event:null,lastGate:null,serial:1,gates:[],inverted:false,lift:0,version};
  if(kind==='saw'&&version>=firstSawRunVersion)run.trackSeed=Math.floor(random()*0x100000000);
- run.gates.push(nextGate(run,spawns[kind]*2.15,spawns[kind]));
+ if(kind==='saw'&&version>=terrainSawRunVersion)Object.assign(run,{sawHeight:0,sawVy:0,sawGrounded:true});
+ const speed=drillPace(kind,0,version).speed;
+ run.gates.push(nextGate(run,speed*2.15,speed));
  fillCourse(run);
  return run;
 }
@@ -140,7 +144,8 @@ export function stepDrill(run,dt,axis=0){
  }
  if(run.kind==='saw'&&run.version>=sawWeaveVersion){
   if(run.version>=firstSawRunVersion){
-   const result=sawRunContact(run,gate,at);
+   const safe=run.version<terrainSawRunVersion||moveSawOverTerrain(run,at,dt,pace.speed);
+   const result=safe?sawRunContact(run,gate,at):{margin:-1,reason:'fall'};
    if(result)resolve(run,gate,result.margin,result.reason);
   }else stepSawWeave(run,gate,at,pace);
   if(run.failed)run.dist=at;

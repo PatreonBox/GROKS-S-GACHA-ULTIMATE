@@ -1,4 +1,4 @@
-import {levelRating,levelFaceMarkup,levelTierInk} from './level-ratings.js';
+import {levelRating,levelFaceMarkup,levelDifficultyMarkup,levelTierInk} from './level-ratings.js';
 import {paperScars} from './paper-scars.js';
 import {extremeStage,stat} from './card-economy.js';
 import {ico,ratingIcon,ratingLabel} from './icons.js';
@@ -85,12 +85,11 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
   '<span>Loading artwork</span><span>Artwork unavailable</span>':'Artwork unavailable')+'</span>';
  const badge=collectibleRank(difficulty,rank,stars,platformer);
  const rating=levelRating(levelId,difficulty,rank);
- const face=levelFaceMarkup(rating)||'<img src="'+cardFace(difficulty)+'" alt="">';
+ const face=levelFaceMarkup(rating)||'<img class="rated-level-fallback" src="'+cardFace(difficulty)+'" alt="">';
  const tierLabel=rating.demon?(rating.tier?'GDDL tier '+rating.tier:'GDDL tier pending'):'';
- const detail=[rating.qualityName,rating.label,tierLabel].filter(Boolean).join(' · ');
  const tierMark=tierLabel?'<span class="printed-gddl-tier" style="--tier-ink:'+levelTierInk(rating.tier)+
   '" title="'+tierLabel+'" aria-label="'+tierLabel+'">'+gdText(rating.tier||'?')+'</span>':'';
- return '<span class="game-card-type" title="'+escape(detail)+'">'+face+'<span>'+gdText(rating.label)+'</span></span>'+
+ return '<span class="game-card-type">'+face+'<span>'+levelDifficultyMarkup(rating,gdText,escape)+'</span></span>'+
   '<span class="card-art game-card-art">'+shot+status+cardPrintSurface(rarity)+
   (finishes||badge?'<span class="game-card-art-foot">'+finishes+badge+'</span>':'')+
   (flags||serial?'<span class="game-card-flags">'+flags+serial+'</span>':'')+'</span>'+
