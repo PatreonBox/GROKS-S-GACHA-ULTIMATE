@@ -5,7 +5,8 @@ import {execution,hasOpening,mirroredSkill,skillsFor,technique} from './card-ski
 import {allyEffects,castConditions,effectTargets,previousLevelSignatures} from './signature-rules.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {attackTiming} from './combat-scene.js';
-import {armyEncounterVersion,cardStrengthVersion,encounterRange} from './army-encounters.js';
+import {armyEncounterVersion,armyIncomingWeakVersion,cardStrengthVersion,encounterRange} from './army-encounters.js';
+import {weakDamageBonus} from './combat-status.js';
 
 export const armyLimit=10;
 export const armySpeed=.8;
@@ -220,6 +221,9 @@ function hit(unit,target,raw,pierce,battle,events,art,{impact='splash',cue,force
   raw*=1-target.evade;force*=blocked?0:.55;delete target.evade;
   events.push({kind:'tactic',unit:target,name:blocked?'Damage nullified':'Dodge',cue:blocked?'ward':'armyEvade'});
  }
+ if(target.weak&&raw>0&&battle.encounterVersion>=armyIncomingWeakVersion){
+  raw*=1+weakDamageBonus;target.weak=false;target.weakValue=0;
+ }
  const shield=Math.min(target.shield,Math.round(raw*(1-pierce)));
  target.shield-=shield;
  const amount=Math.min(target.hp,Math.max(0,Math.round(raw)-shield));
@@ -253,7 +257,7 @@ function resolve(cast,battle,events){
  const atk=unit.attack*pressure,care=unit.attack/pressure,time=battle.time;
  let power=atk*(signature?kit.power:kit.basicPower)*(.97+.06*battle.random());
  if(signature&&hasOpening(kit.trigger,unit,target,foes))power*=1.20;
- if(unit.weak){power*=1-unit.weakValue;unit.weak=false;unit.weakValue=0}
+ if(unit.weak&&battle.encounterVersion<armyIncomingWeakVersion){power*=1-unit.weakValue;unit.weak=false;unit.weakValue=0}
  if(unit.fury){power*=1+unit.fury;delete unit.fury}
  if(marked){power*=(1+target.markValue)*(!native&&school==='lance'?1+strength:1);target.marked=false;target.markValue=0}
  if(!native&&school==='shatter'&&shielded){target.shield=0;power*=1+strength}

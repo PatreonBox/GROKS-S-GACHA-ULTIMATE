@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Tidal Wave Cut Short | Tidal Wave soundtrack excerpt | Recording audio in Normal, audio excerpt in Endless |
 | Amethyst Crystal Run | Ricochet Love · Waterflame | Excerpt |
-| Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | Excerpt |
+| Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | 24-second excerpt starting at 2:11 |
 | LIMBO Lost Keys | Isolation · NightHawk22 | Finale excerpt |
 | Nine Circles, Count Them | NK – Nine Circles · Rukkus | Bundled excerpt in Normal and Endless |
 | Future Funk 99% | What’s a Future Funk? · LemKuuja | Ending excerpt, synchronized to the final orbs and finale practice |
@@ -14,7 +14,7 @@
 | iSpy a Blink | BIKE · Tanger | Bundled excerpt in Normal and Endless |
 | The Snooze Button (The Nightmare) | Polargeist · Step | Excerpt |
 | ReTraY in 8 Bits | Golden Haze (Prev) · Detious | Excerpt |
-| Cataclysm, Mini Version | At the Speed of Light · Dimrain47 | Excerpt |
+| Cataclysm, Mini Version | At the Speed of Light · Dimrain47 | 36-second excerpt starting at 0:00 |
 | Quanteuse Processing | Blast Processing · Waterflame | Excerpt |
 
 Waterflame’s Blast Processing is trimmed to a 46-second excerpt with fades. [Original recording](https://www.newgrounds.com/audio/listen/507560) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
@@ -23,7 +23,9 @@ Rukkus’s NK – Nine Circles uses a 16-bar excerpt starting at 0:38.92. The pr
 
 Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The project owner confirmed permission to use the track. [Original recording](https://www.newgrounds.com/audio/listen/523561)
 
-The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk) and a 31-second excerpt starting at 0:13.2 of [BIKE](https://tangermusic.bandcamp.com/track/bike).
+The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of What’s a Future Funk? The Normal course enters that excerpt one second later and stretches the lead-in to preserve the three final beats. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
+
+iSpy a Blink uses a 31-second excerpt starting at 0:13.2 of BIKE. [BIKE](https://tangermusic.bandcamp.com/track/bike)
 
 The training spikes use Bloxitoo’s [Geometry Dash Spike](https://sketchfab.com/3d-models/geometry-dash-spike-cc3c302fe62248bf9084045f930c4e9e), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GD Kingdom packs the mesh’s UVs into a texture atlas and renders it in profile for the 2D courses. The training gates use Khalfanel’s [Geometry Dash Blocks](https://sketchfab.com/3d-models/geometry-dash-blocks-0102c61cf0314663a8f3b76cae3eafa0), also under CC BY 4.0. The renderer merges coplanar triangle pairs into quads and shades the inset panels. The drill decks, hammer, and portal frames are procedural game geometry.
 

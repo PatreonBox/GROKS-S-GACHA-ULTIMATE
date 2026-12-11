@@ -4,7 +4,7 @@ import {ico} from './icons.js';
 import {helpButton,installMinigameGuide,drillGuide} from './minigame-guide.js';
 import {drillTypes} from './card-skills.js';
 import {createDifficultyArt,difficultyBurstDuration} from './level-difficulty-art.js';
-import {copyDifficultyBoard,difficultyFaces,difficultyHeight,difficultyLine,difficultyMergeVersion,difficultySceneWidth,difficultySideRoom,difficultySpillFloor,difficultyTickMs,difficultyWidth,extremeFace,illFace,stepDifficultyBoard} from './level-difficulty-physics.js';
+import {copyDifficultyBoard,difficultyFaces,difficultyMergeVersion,difficultyTickMs,difficultyWidth,extremeFace,illFace,stepDifficultyBoard} from './level-difficulty-physics.js';
 
 const center=difficultyWidth/2;
 const format=value=>exactAmount(value||0);
@@ -48,19 +48,17 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  const milestone=get('[data-difficulty-milestone]'),index=get('[data-difficulty-index]'),notice=get('[data-difficulty-status]');
  const recovery=get('[data-difficulty-recovery]'),retry=get('[data-difficulty-retry]'),reload=get('[data-difficulty-reload]');
  const guide=installMinigameGuide(dialog,drillGuide('spike',drillTypes.spike),()=>{});
- field.style.setProperty('--cup-edge',difficultySideRoom/difficultySceneWidth*100+'%');
- field.style.setProperty('--cup-rim',difficultyLine/difficultySpillFloor*100+'%');
- field.style.setProperty('--cup-base',difficultyHeight/difficultySpillFloor*100+'%');
  let run,receipt,wallet,pending,failed,closing=false,aim=center,pointer=null,frame=0,live=null,busy=false,bursts=[];
  let simAt=0,nextDrop=0,nextSync=0;
  let seen=-1,queued='',status='',milestonePlayed=0,burstRevision=0;
  let nextBurstAt=0,comboUntil=0;
  const mergedPairs=new Set();
  sound.prepareCardFaces(faceSounds);
+ sound.prepareGame('difficultyDrop');
 
  function redraw(now=performance.now()){
   art.draw({pieces:live?.pieces??[],aim:run&&!busy&&!live?.overflow&&!receipt?aim:null,
-   tier:run?.tier??0,danger:!receipt&&run?.board.overflow,bursts,elapsed:now});
+   tier:run&&!live?.overflow&&!receipt?run.tier:null,danger:Boolean(live?.overflow),bursts,elapsed:now});
  }
  function indexFor(mask){
   if(seen===mask)return;
@@ -86,7 +84,8 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    '<button class="bt-primary" type="button" data-difficulty-new>'+ico('retry')+gdText('Play Again')+'</button>';
  }
  function render(){
-  const full=run?.board.overflow;
+  const full=Boolean(live?.overflow||run?.board.overflow);
+  const confirmed=run?.board.overflow;
   dialog.toggleAttribute('data-playing',Boolean(run&&!full&&!receipt));
   field.toggleAttribute('data-full',Boolean(full&&!receipt));
   setGdText(score,format(receipt?.score??live?.score));
@@ -111,7 +110,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   else if(full){
    outcome.innerHTML='<h3>'+gdText('Spilled','gold')+'</h3><p>'+
     (run.canUndo?'Undo the last two drops or end the run.':'Bank your score and the card’s training rewards.')+
-    '</p><button class="bt-primary" type="button" data-difficulty-finish '+(busy||failed?'disabled':'')+'>'+
+   '</p><button class="bt-primary" type="button" data-difficulty-finish '+(busy||failed||!confirmed?'disabled':'')+'>'+
     gdText('Bank Score')+'</button>';
   }else outcome.replaceChildren();
   redraw();
@@ -154,17 +153,17 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  }
  function loop(now){
   const count=Math.min(25,Math.floor((now-simAt)/difficultyTickMs));
-  const moving=live&&!receipt&&!live.sleeping&&!live.overflow&&count>0;
+  const moving=live&&(!receipt||live.overflow)&&!live.sleeping&&count>0;
   if(count>0)simAt=count===25?now:simAt+count*difficultyTickMs;
-  const merges=live?.serial;
-  if(moving)stepDifficultyBoard(live,count,event=>merge(event,now));
+  const merges=live?.serial,spilled=live?.overflow;
+  if(moving)stepDifficultyBoard(live,count,event=>merge(event,now),{settleSpill:true});
   if(live?.overflow&&run&&!run.board.overflow&&!busy&&!failed&&now>=nextSync){
    nextSync=now+320;void send('sync',{token:run.token,seq:run.seq});
   }
   const animating=bursts.length>0;
   if(animating||!combo.hidden)updateBursts(now);
-  if(merges!==live?.serial||drop.disabled&&run&&!busy&&!receipt&&!failed&&!live?.overflow&&now>=nextDrop)render();
-  else if(moving||animating)redraw(now);
+  if(spilled!==live?.overflow||merges!==live?.serial||drop.disabled&&run&&!busy&&!receipt&&!failed&&!live?.overflow&&now>=nextDrop)render();
+  else if(moving||animating||art.reframing)redraw(now);
   frame=requestAnimationFrame(loop);
  }
  async function send(action,args,requestId=crypto.randomUUID()){
@@ -188,8 +187,11 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
     const now=performance.now(),board=data.result.board;
     if(action==='begin'||action==='undo')clearBursts();
     else for(const event of data.result.merges??[])merge(event,now);
-    run=data.result;receipt=null;live=copyDifficultyBoard(run.board);
+    const keepSpill=action==='sync'&&live?.overflow&&board.overflow&&live.serial===board.serial&&live.score===board.score;
+    run=data.result;receipt=null;
+    if(!keepSpill)live=copyDifficultyBoard(run.board);
     simAt=now;nextDrop=simAt+(run.waitMs||0);
+    if(action==='drop'&&run.seq>args.seq)playCue('difficultyDrop',{level:.52,pan:(args.x/center-1)*.36});
     if(action==='begin')milestonePlayed=milestoneFace;
     if(milestoneFace>milestonePlayed){
      milestonePlayed=milestoneFace;playCue(milestoneFace===illFace?'combatVictory':'gdUnlocked',{level:.4});
@@ -212,14 +214,14 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   void send('begin',{id,version:difficultyMergeVersion});
  }
  function dropFace(){
-  if(drop.disabled)return;
+  if(drop.disabled||live?.overflow)return;
   const x=Math.round(aim);
   playCue('portalBloop2',{level:.4,rate:.92+run.tier*.055,pan:(x/center-1)*.6});
   void send('drop',{token:run.token,seq:run.seq,x});
  }
  function moveAim(event){
   const box=field.getBoundingClientRect();
-  aim=Math.max(0,Math.min(difficultyWidth,(event.clientX-box.left)*difficultySceneWidth/box.width-difficultySideRoom));
+  aim=Math.max(0,Math.min(difficultyWidth,art.worldX((event.clientX-box.left)/box.width)));
   redraw();
  }
  function exit(){

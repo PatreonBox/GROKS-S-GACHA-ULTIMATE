@@ -3,8 +3,9 @@ import {armyStageAbilities} from './army-stage-abilities.js';
 
 // Version 1 introduced captain signatures. Version 2 fights at card-sheet strength.
 export const cardStrengthVersion=2;
-// Version 3 uses the deployed print's stats. Older runs keep their saved rules.
-export const armyEncounterVersion=3;
+// Version 3 uses the deployed print's stats. Version 4 applies Weak to incoming hits.
+export const armyIncomingWeakVersion=4;
+export const armyEncounterVersion=armyIncomingWeakVersion;
 export const encounterRange=195;
 const patterns={
  surge:{
@@ -34,7 +35,7 @@ const patterns={
  },
  vortex:{
   school:'vortex',art:'abyss',power:1.18,cooldown:7.7,effects:[['weak','target',.28],['stagger','target',.8]],style:'Ranged',role:'Runner',reach:195,
-  description:'Pushes the target back and weakens their next attack.',
+  description:'Pushes the target back and makes their next hit taken 30% stronger.',
   counter:'Use a mix of ranged attacks and melee to keep pressure up through the push.'
  },
  mark:{
@@ -72,7 +73,7 @@ const variants={
  104672501:{power:1.28,reach:231,radius:173,effects:[['hit','nearbyEnemies',.42]],
   description:'A long-range cannon fires a stronger salvo into up to two nearby opponents.'},
  4125776:{reach:175,cooldown:8.05,effects:[['lock','target',2.6],['weak','target',.16,'charging']],
-  description:'Silences a fighter for longer and weakens its next attack if it was charging.'},
+  description:'Silences a fighter for longer and applies Weak if it was charging.'},
  40945673:{power:1.48,role:'Sentinel',effects:[['stagger','target',.86]],
   description:'The mechanical skull knocks its target back and cancels a basic attack in progress.'},
  47620786:{cooldown:6.9,firstCast:.82,effects:[['weak','target',.22],['stagger','target',.8],['mark','target',.12]],
@@ -80,7 +81,7 @@ const variants={
  73725400:{reach:223,radius:235,cooldown:8.15,effects:[['hit','nearbyEnemies',.28]],
   description:'A wider circus barrage reaches two opponents farther from the first target.'},
  8660411:{style:'Melee',reach:79,power:1.26,effects:[['weak','target',.35],['stagger','target',.8]],
-  description:'A close-range crescent pushes the target back and weakens their next hit by 35%.'},
+  description:'A close-range crescent pushes the target back and makes them take 30% more damage from the next hit.'},
  14975695:{power:1.04,effects:[['mend','otherHurtAlly',.15],['shield','self',.24]],
   description:'Restores up to 15% maximum HP to the most injured teammate and grants the captain a small shield.'},
  60978746:{style:'Ranged',reach:197,speed:1.19,firstCast:.66,cooldown:5.5,

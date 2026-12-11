@@ -13,6 +13,7 @@ import {ico} from './icons.js';
 import {playableCard} from './card-frame.js';
 import {features} from './level-access.js';
 import {createTutorialPointer} from './tutorial-pointer.js';
+import {combatTarget} from './combat-status.js';
 
 const number=n=>compactStat(Number(n));
 const searchCount=n=>Number.isSafeInteger(n)?number(n)+(n===1?' player searching':' players searching'):'Live count unavailable';
@@ -74,7 +75,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
   if(data?.match){
    tools.close();
    const rival=data.match.sides[1-data.match.seat];
-   if(!rival.cards[target]?.hp)target=rival.cards.findIndex(c=>c.hp>0);
+   target=combatTarget(rival.cards,target);
    matchView.render(data.match,{target,pending,confirm:confirmForfeit,message,reconnecting});
    return;
   }

@@ -25,9 +25,14 @@ export function difficultyWorld(canvas,onPrint){
   return {skin,band,map,print};
  });
  let width=0,height=0;
- function draw(pieces,w,h){
+ function draw(pieces,w,h,{left,width:span,top,bottom}){
   if(!w||!h||renderer.getContext().isContextLost())return false;
   if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false);}
+  const upper=difficultySpillFloor-top,lower=difficultySpillFloor-bottom;
+  if(camera.left!==left||camera.top!==upper||camera.bottom!==lower){
+   camera.left=left;camera.right=left+span;camera.top=upper;camera.bottom=lower;
+   camera.updateProjectionMatrix();
+  }
   const active=new Set();
   for(const piece of pieces){
    active.add(piece.id);

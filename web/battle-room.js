@@ -1,5 +1,6 @@
 import {tutorialRetreatMessage} from './tutorial-rules.js';
-import {greenKey,shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
+import {debuffBadges,greenKey,shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
+import {combatTarget} from './combat-status.js';
 import {shieldRatio} from './combat-shield.js';
 import {fallenMarkup} from './arena-defeat.js';
 import {arenaLoadout} from './arena-loadout.js';
@@ -351,13 +352,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function tile(u,index,side,b){
   const enemy=side==='enemies',live=b.status==='active',picked=enemy&&index===target&&u.hp>0&&live;
   const turn=!enemy&&index===b.turn&&live,incoming=enemy&&index===b.enemyTurn&&live;
-  const locked=playback||!live||!u.hp;
+  const locked=playback||!live||!u.hp||(enemy&&combatTarget(b.enemies,index)!==index);
   const label='Target '+u.name+', '+stat(u.hp)+' of '+stat(u.maxHp)+' HP';
   const key=enemy&&b.remix===86084399&&index===keyTarget(b),boss=enemy&&b.remix===u.id;
   const primed=enemy&&liveOrb(u,b.seq),orb=primed&&linkOrbs[primed.role];
   const threatened=!enemy&&b.status==='active'&&enemyIntent(b)?.aim===index;
   const seal=(u.sealedUntil||0)-b.seq,riposte=enemy&&liveRiposte(u,b.seq);
-  const flags=[seal>0?'Sealed '+seal+'T':'',u.marked?'Marked':'',u.weak?'Weak':'',
+  const flags=[seal>0?'Sealed '+seal+'T':'',
    u.staggerUntil>b.seq+1?'Staggered':'',u.evade===1?'Nullify ready':u.evade?'Dodge ready':'',u.fury?'Attack boosted':''].filter(Boolean);
   const shell='<div class="arena-slot" style="--unit:'+colors[u.tier]+'"><i class="arena-socket" aria-hidden="true"></i>'+
    upNext(incoming&&u.hp)+(key&&u.hp?greenKey:'')+
@@ -371,7 +372,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    attrs:'data-unit="'+side+'-'+index+'" style="--unit:'+colors[u.tier]+';--hp-ratio:'+(u.hp/u.maxHp)+';--shield-ratio:'+shieldRatio(shield,u.maxHp)+'"'+(enemy?(locked?' disabled':'')+
     ' aria-pressed="'+picked+'" aria-label="'+enc(label+(key?', green key':'')+(orb?', '+orb.name+' primed for '+(primed.expires-b.seq)+' turns':'')+(riposte?', riposte ready':''))+'"':
     turn?' aria-current="true"':''),
-   after:'<span class="fighter-state">'+state+'</span>'})+'</div></div>';
+   after:'<span class="fighter-state">'+state+'</span>'})+debuffBadges(u,'arena-'+side+'-'+index)+'</div></div>';
 
  }
  function battleSummary(b){
@@ -386,7 +387,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    stat('lost','Allies lost',lost,ico('skull'))+stat('turns','Turns played',turns,'<img src="/interface-art/arena/time.webp" alt="">')+'</dl>';
  }
  function arena(b){
-  if(!b.enemies[target]?.hp)target=b.enemies.findIndex(e=>e.hp>0);
+  target=combatTarget(b.enemies,target);
   const done=b.status!=='active',actor=b.turn,remix=findRemix(b.remix);
   const stage=stageForBattle(b);
   const difficulty=difficulties[b.tier];
@@ -622,7 +623,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('moveLibrary'in d){showMoveLibrary(b);return}
   if('unit'in d){
    const [side,slot]=d.unit.split('-'),index=Number(slot);
-   if(b.status!=='active'||side!=='enemies'||!b.enemies[index]?.hp||target===index)return;
+   if(b.status!=='active'||side!=='enemies'||combatTarget(b.enemies,index)!==index||target===index)return;
    target=index;
    sound.play('select');render();return;
   }

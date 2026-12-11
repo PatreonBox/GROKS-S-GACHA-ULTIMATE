@@ -26,7 +26,7 @@ const originalSoundtracks={
  89886591:['BIKE · Tanger',newgrounds(1191782)],
  13519:['Polargeist · Step',newgrounds(523561)]
 };
-const arcadeTracks={bike:'bike','future-funk':'future-funk','nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','golden-haze':'golden-haze'};
+const arcadeTracks={bike:'bike','future-funk':'future-funk','nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','speed-of-light':'bloodbath','golden-haze':'golden-haze'};
 export const remixTrackSource=track=>Object.hasOwn(arcadeTracks,track)?'/arcade-audio/'+arcadeTracks[track]+'.mp3':'/assets/audio/remix/'+track+'.mp3';
 
 export function remixMusicTime(course,elapsed){
@@ -50,9 +50,9 @@ export function remixMusicCredit(track,levelId){
  return '<p class="runner-track">'+icon+credit+license+'<span data-track-status role="status"></span></p>';
 }
 
-export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=false}={}){
+export function remixMusic(track,sound,button,isRunning,{loop=true,continuous=false,excerpt}={}){
  if(!Object.hasOwn(remixTracks,track))return null;
- const src=remixTrackSource(track),volume=continuous?.56:.48;
+ const src=excerpt?'/arcade-audio/'+excerpt+'.mp3':remixTrackSource(track),volume=continuous?.56:.48;
  const status=button.closest('.runner-bar')?.querySelector('[data-track-status]');
  let enabled=true,failed=false,pending=false,closed=false,request=0;
  let startedAt=null,offset=0,stopCue=null,lastCorrection=-Infinity;

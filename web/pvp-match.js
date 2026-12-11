@@ -1,5 +1,6 @@
 import {pvpLesson} from './pvp-tutorial.js';
-import {shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
+import {debuffBadges,shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
+import {combatTarget,weakDamagePercent} from './combat-status.js';
 import {shieldRatio} from './combat-shield.js';
 import {defeatMode,fallenMarkup} from './arena-defeat.js';
 import {createTutorialPointer} from './tutorial-pointer.js';
@@ -22,7 +23,7 @@ import {arenaAttackScene} from './arena-move-catalog.js';
 const signed=n=>(n>0?'+':'')+compactStat(n);
 const heading=actor=>name=>name?.startsWith(actor.name+' · ')?name.slice(actor.name.length+3):name;
 const signatureNotes={chain:'Hits all other rivals',siphon:'Heals the most injured ally',ward:'Shields the most injured ally',
- rupture:'Mark boosts the next hit by 20%',vortex:'Weak reduces the next attack by 28%',
+ rupture:'Mark draws the next attack and increases its damage by 20%',vortex:'Weak increases the next hit taken by '+weakDamagePercent+'%',
  surge:'Deals 16% more above 70% HP',shatter:'Removes 65% of target shield',lance:'Deals 45% more to marked rivals'};
 const keys={1:'strike',2:'signature',3:'ultimate',4:'guard'};
 const rankUpStorage='gdlb-arena-rank-up';
@@ -34,15 +35,14 @@ function rankUpSeen(){
 function unitTile(unit,index,side,{selected,active,upcoming,enabled,enc,coverSource}){
  const enemy=side==='enemies',down=unit.hp===0,tint=frameTint(unit.difficulty);
  const tag=enemy?'button':'div';
- const flags=[unit.marked?'Marked':'',unit.weakened?'Weakened':''].filter(Boolean);
  const style='--unit:'+tint+';--hp-ratio:'+(unit.hp/unit.maxHp)+';--shield-ratio:'+shieldRatio(down?0:unit.shield,unit.maxHp);
  const target=enemy?'data-target="'+index+'" aria-pressed="'+selected+'" aria-label="'+enc('Target '+unit.name+', '+unit.hp+' of '+unit.maxHp+' HP')+'"'+(enabled&&!down?'':' disabled'):active?' aria-current="true"':'';
  return '<div class="arena-slot" style="--unit:'+tint+'"><i class="arena-socket" aria-hidden="true"></i>'+
   upNext(upcoming&&!down)+'<div class="arena-card-body card-stock"'+fallenMarkup(unit)+'>'+cardChassis(unit)+
   playableCard(unit,coverSource,{tag,live:true,eager:true,classes:'fighter full-card'+(selected?(enemy?' targeted':' pvp-selected-ally'):'')+(active?' acting':'')+(down?' down':''),
    attrs:'data-unit="'+side+'-'+index+'" style="'+style+'" '+target,
-   after:'<span class="fighter-state">'+shieldBadge(down?0:unit.shield)+(!down&&flags.length?'<span class="status-ribbon">'+flags.join(' · ')+'</span>':'')+
-    '</span>'})+'</div></div>';
+   after:'<span class="fighter-state">'+shieldBadge(down?0:unit.shield)+'</span>'})+
+   debuffBadges(unit,'pvp-'+side+'-'+index)+'</div></div>';
 }
 
 function moveButton({id,label,title,art,artwork,impact,note,detail,key,charge,disabled,enc}){
@@ -105,7 +105,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
  const title=finished?'Match finished':reconnecting?'Reconnecting…':pending==='move'?'Sending move…':
   playing?'Resolving '+(playing.side===seat?'your move':'rival move'):viewerTurnLabel(match);
  const status=reconnecting?'Moves pause while the game reconnects.':pending==='move'?'Waiting for the server to confirm.':
-  playing?'The move is playing out.':turn===seat?'Select a rival and choose a move.':'Waiting for '+away.alias+' to choose a move.';
+  playing?'The move is playing out.':turn===seat?(away.cards.some(card=>card.hp&&card.marked)?'Marked rivals take priority. Choose a move.':'Select a rival and choose a move.'):'Waiting for '+away.alias+' to choose a move.';
  const selectedAlly=playing?.side===seat?playing.from:home.cursor;
  const viewerTurn=turn===seat,side=(team,enemy)=>'<div class="battle-side" data-team="'+(enemy?'enemies':'allies')+'"><h3><span>'+(enemy?'Opposing squad':'Your squad')+'</span>'+
   '<small title="'+enc(team.alias)+'">'+enc(team.alias)+(match.friendly?'':' · '+compactStat(team.elo)+' Elo')+'</small></h3>'+
@@ -113,7 +113,7 @@ function matchMarkup(match,{target,pending,playing,reconnecting,sound,enc,coverS
    selected:!finished&&unit.hp>0&&index===(enemy?target:selectedAlly),
    active:!finished&&(stageTurn===seat)!==enemy&&index===(playing?.from??team.cursor),
    upcoming:!finished&&enemy&&index===(playing?.side===1-seat?playing.from:team.cursor),
-   enabled:!finished&&!busy,enc,coverSource
+   enabled:!finished&&!busy&&(!enemy||combatTarget(team.cards,index)===index),enc,coverSource
   })).join('')+'</div></div>';
  const buttonBusy=pending==='dismiss';
  const clock=match.tutorial||match.sandboxPractice?'<b>'+gdText('Practice')+'</b>':finished?'<b>Turn '+turns+'</b>':playing||pending==='move'||reconnecting||placement&&!viewerTurn?
@@ -180,7 +180,7 @@ function combatReplay(before,after,move){
  const name=move.name||(move.guard?'Guard':move.signature?actor.special:actor.basic);
  const sceneId=move.arenaScene??((before.statsVersion??0)<fixedDuelMovesVersion&&!move.guard?actor.id:null);
  const scene=arenaAttackScene(sceneId,move.moveSlot);
- const attack={kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,
+ const attack={kind:move.guard?'guard':move.signature?'pulse':'strike',name,art,school:move.school,sourceCard:move.sourceCard??actor.id,
   side:team(defender),index:move.to,from:move.guard?undefined:move.from,amount:move.amount,signature:move.signature,ultimate:move.ultimate,visual:move.visual,
   absorbed:move.absorbed,rawDamage:move.rawDamage,shield:after.sides[defender].cards[move.to].shield,castKey:move.turn,
   ...(scene?{arenaScene:sceneId,moveSlot:move.moveSlot,signatureRank:scene.rank}:{})};
@@ -255,7 +255,7 @@ export function createPvpMatch(root,{enc,coverSource,sound,onPaint}){
  function paint(match,playing,newMatch=false){
   const {target,pending,confirm,message,reconnecting}=settings;
   const rivals=match.sides[1-match.seat].cards;
-  const selection=rivals[target]?.hp?target:rivals.findIndex(card=>card.hp>0);
+  const selection=combatTarget(rivals,target);
   const template=document.createElement('template');
   template.innerHTML=matchMarkup(match,{target:selection,pending,playing,reconnecting,sound,enc,coverSource});
   const next=template.content.firstElementChild;

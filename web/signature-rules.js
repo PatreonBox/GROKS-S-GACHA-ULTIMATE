@@ -1,4 +1,5 @@
 import {shieldFraction} from './combat-shield.js';
+import {weakDamagePercent} from './combat-status.js';
 import {mainListMoves,extraLevelMoves,bonusMoves,classicCampaignMoves,previousBossMoves} from './main-list-moves.js';
 import {arenaDemonRiders} from './top-demon-attacks.js';
 import {authoredArenaSignatures,authoredArenaUltimates} from './arena-move-catalog.js';
@@ -25,7 +26,7 @@ function effectText([kind,target,amount,condition]){
  const label={
   hit:'Hits '+enemy+' for '+p+' ATK',
   mark:'Marks '+enemy+' for '+p+' extra damage from the next direct hit',
-  weak:'Weakens '+enemy+' by '+p+' for their next attack',
+  weak:'Makes '+enemy+' take '+weakDamagePercent+'% more damage from their next hit',
   strip:'Removes '+p+' of remaining shields from '+enemy,
   lock:'Locks signatures for '+amount+(amount===1?' turn':' turns')+' on '+enemy,
   heal:'Heals '+ally+' for '+p+' ATK',

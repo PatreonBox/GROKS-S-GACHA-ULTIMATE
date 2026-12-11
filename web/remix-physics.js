@@ -14,7 +14,8 @@ const distinctPlatformsVersion=15;
 const limboSlopesVersion=16;
 const limboChambersVersion=17;
 const limboWideMiniVersion=18;
-export const remixPhysicsVersion=limboWideMiniVersion;
+const soundtrackTuningVersion=19;
+export const remixPhysicsVersion=soundtrackTuningVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -447,7 +448,7 @@ function bloodbathChamber(course,gates,from,to){
 
 function bloodbathLayout(course,gates,from,to,version){
  if(version<6){bloodbathChamber(course,gates,from,to);return;}
- const half=version>=speedPortalVersion?37.5:bloodbathBlock;
+ const half=version>=soundtrackTuningVersion?37.5-.15*bloodbathBlock:version>=speedPortalVersion?37.5:bloodbathBlock;
  const plateau=version>=speedPortalVersion?86:60;
  const node=(x,y)=>({x,top:y-half,bottom:y+half});
  course.gates=gates.map(gate=>({...gate,y:bloodbathTerraces[gate.index%bloodbathTerraces.length]}));
@@ -732,7 +733,8 @@ function funkBeatCourse(remix,version){
  const course=flatCubeCourse(remix,version),end=3200,finale=2576,finaleJump=2781;
  const beat=.5,lastOrb=end*.99,lastBeat=33.56,beatWidth=course.speed*beat;
  const centers=[lastOrb-2*beatWidth,lastOrb-beatWidth,lastOrb];
- Object.assign(course,{end,finale,finaleJump,beat,beatOrigin:lastOrb,musicOffset:lastBeat-lastOrb/course.speed,requiredOrbs:3,
+ const musicExcerpt=version>=soundtrackTuningVersion?'future-funk-finale':null;
+ Object.assign(course,{end,finale,finaleJump,beat,beatOrigin:lastOrb,musicOffset:musicExcerpt?0:lastBeat-lastOrb/course.speed,musicExcerpt,requiredOrbs:3,
   beatPlatforms:[{left:2580,right:2683,base:current?213:FLOOR,lead:current?4:3,steps:4,drop:13},
    {left:2683,right:2804,base:current?227:FLOOR,lead:current?3.5:3,steps:4,drop:13}]});
  if(detached)descendingFunk(course);

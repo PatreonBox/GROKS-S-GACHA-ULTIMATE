@@ -2,6 +2,7 @@ import {cardLevelCap,xpAt} from './card-growth.js';
 import {finishLabels} from './card-finishes.js';
 import {trainingCapacity} from './card-skills.js';
 import {applyMove,arenaCard,duelResult,legalMove,newDuel} from './pvp-rules.js';
+import {combatTarget} from './combat-status.js';
 
 const defaults=[
  [149992717,135661111,86407629,126242564],
@@ -41,7 +42,7 @@ export async function openPvpPractice(loadRanked,loadCatalogue,saved,onChange){
   status:match?(match.winner===null?'battle':'finished'):'idle',...(match?{match:structuredClone(match)}:{})
  });
  function playRival(){
-  const target=match.sides[0].cards.findIndex(card=>card.hp>0);
+  const target=combatTarget(match.sides[0].cards);
   const kind=moveOrder.find(kind=>legalMove(match,{kind,target}));
   applyMove(match,kind?{kind,target}:{kind:'guard'});
  }

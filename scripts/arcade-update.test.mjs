@@ -22,6 +22,8 @@ import {drillInput,replayDrill,replayRemix,seededRandom} from '../web/game-repla
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
 import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
 import {assignHouseResident} from '../web/kingdom-computer.js';
+import {fallbackArenaArt} from '../web/arena-fallback-art.js';
+import {applyMove,legalMove,newDuel,previewDuelStrike} from '../web/pvp-rules.js';
 
 test('all 300 bundled ranks load their own arena moves by level ID',()=>{
  const rows=JSON.parse(gunzipSync(readFileSync(new URL('../media/demons.json.gz',import.meta.url))));
@@ -44,6 +46,30 @@ test('all 300 bundled ranks load their own arena moves by level ID',()=>{
  }
  assert.ok(names.size>295);
  assert.equal(rankedArenaKits.length,150);
+});
+
+test('Arena presets give Niwa separate flow attacks and vary other fallback casts',()=>{
+ const slots=['strike','pulse','ultimate'];
+ const niwa=slots.map(slot=>fallbackArenaArt(87425029,'thorns',slot));
+ assert.deepEqual(niwa.map(move=>move.projectile),['limeArrow','violetArrow','frostArrow']);
+ const others=Array.from({length:16},(_,index)=>fallbackArenaArt(87425030+index,'thorns','pulse'));
+ assert.ok(new Set(others.map(move=>JSON.stringify(move.flight))).size>6);
+ assert.ok(others.every(move=>!['schafEye','eye','spike'].includes(move.projectile)));
+});
+
+test('Arena marks direct the next hit and Weak amplifies incoming damage by 30 percent',()=>{
+ const card={id:87425029,name:'niwa',level:1,difficulty:'Extreme Demon',attack:100,hp:1000,maxHp:1000,shield:0};
+ const duel=newDuel([{cards:[{...card,weakened:true}]},{cards:[{...card},{...card,marked:.20,weakened:true}]}],0);
+ const [actor]=duel.sides[0].cards,[safe,marked]=duel.sides[1].cards;
+ assert.equal(legalMove(duel,{kind:'strike',target:0}),false);
+ assert.equal(legalMove(duel,{kind:'strike',target:1}),true);
+ assert.equal(previewDuelStrike(actor,marked,'strike',duel.statsVersion),156);
+ applyMove(duel,{kind:'strike',target:1});
+ assert.equal(safe.hp,1000);
+ assert.equal(marked.hp,844);
+ assert.equal(marked.marked,false);
+ assert.equal(marked.weakened,false);
+ assert.equal(actor.weakened,true);
 });
 
 test('card print uses real rated faces, GD awards and recorded GDDL tiers',()=>{

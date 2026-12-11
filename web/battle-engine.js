@@ -1,6 +1,7 @@
 import {tutorialRetreatMessage} from './tutorial-rules.js';
 import {arenaLoadout,fixedMoveVersion} from './arena-loadout.js';
 import {wardShield} from './combat-shield.js';
+import {combatTarget,weakDamageBonus} from './combat-status.js';
 import {defeatFromHit} from './arena-defeat.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {finishCombatMultiplier} from './card-finishes.js';
@@ -136,7 +137,7 @@ export function enemyIntent(b){
  const opensWithCast=b.seq===0&&stageForBattle(b)?.openCast;
  const charged=(opensWithCast||b.seq%3===1||b.seq%5===4)&&remainingCooldown(caster,b)===0;
  const focus=charged||(b.tier>=4&&(b.tier>=8||b.seq%2===0));
- const aim=focus?mostHurt(b.allies):active(b.allies,(b.seq+index)%b.allies.length);
+ const aim=combatTarget(b.allies,focus?mostHurt(b.allies):active(b.allies,(b.seq+index)%b.allies.length));
  const staggered=!charged&&nextBasicStaggered(caster,b.seq+1);
  return {index,aim,charged,staggered,school:charged?kit.signature:kit.basic,art:charged?kit.signatureArt:kit.basicArt,
   name:staggered?'Staggered':charged?kit.signatureName:kit.basicName};
@@ -183,6 +184,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  const tactic=tacticDescription(b,actor,special?move:'strike'),key=b.remix===86084399?keyTarget(b):-1;
  if(move==='retreat'&&b.tutorial)throw Error(tutorialRetreatMessage);
  if(move!=='retreat'&&!foeTarget?.hp)throw Error('Choose a standing enemy.');
+ if((move==='strike'||special)&&combatTarget(b.enemies,target)!==target)throw Error('Choose a marked enemy.');
  if(!tactic)throw Error('This card has no ultimate move.');
  const {kit,cost,wait,locked,level}=tactic;
  if(special&&locked)throw Error('This move unlocks at card level '+level+'.');
@@ -204,6 +206,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
    raw*=1-u.evade;delete u.evade;
    emit('status',side,index,0,{name:evasion,atContact:true});
   }
+  if(u.weak&&raw>0){raw*=1+weakDamageBonus;u.weak=false;u.weakValue=0;}
   const incoming=Math.max(0,Math.round(raw)),shieldable=Math.round(incoming*(1-(extra.pierce||0)));
   const absorbed=Math.min(u.shield||0,shieldable);
   u.shield=(u.shield||0)-absorbed;
@@ -287,8 +290,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
       u.markValue=Math.max(amount,u.marked?u.markValue||.25:0);u.marked=true;
       status('Marked');break;
      case 'weak':
-      u.weakValue=Math.max(amount,u.weak?u.weakValue||.35:0);u.weak=true;
-      status('Weakened');break;
+      u.weak=true;status('Weak');break;
      case 'strip':
       if(u.shield>0){u.shield=Math.round(u.shield*(1-amount));status('Shield stripped',{shield:u.shield})}
       break;
@@ -342,7 +344,6 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   }
   if(reversing)power*=1.28;
   if(signature&&hasOpening(ability.trigger,caster,victim,b[other]))power*=1.20;
-  if(caster.weak){power*=1-(caster.weakValue||.35);caster.weak=false;caster.weakValue=0}
   if(caster.fury){power*=1+caster.fury;delete caster.fury}
   if(wasMarked){power*=(1+(victim.markValue||.25))*(!rules&&school==='lance'?1+strength:1);victim.marked=false;victim.markValue=0}
   if(!rules&&school==='shatter'&&hadShield){victim.shield=0;power*=1+strength}
@@ -363,8 +364,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   if(school==='ward')restore(side,help,caster.attack*strength,'shield',strength);
   if(victim.hp){
    if(school==='rupture'||rider==='expose'||rider==='watch'){victim.marked=true;victim.markValue=school==='rupture'?strength:.25}
-   if(school==='vortex'||rider==='hive'){victim.weak=true;victim.weakValue=school==='vortex'?strength:.35}
-   if(style===2){victim.weakValue=Math.max(victim.weak?victim.weakValue||.35:0,.20);victim.weak=true}
+   if(school==='vortex'||rider==='hive'||style===2)victim.weak=true;
   }
   if(rider==='repair')restore(side,help,caster.attack*.40,'heal');
   if(rider==='blood'&&caster.hp<caster.maxHp*.50)restore(side,from,caster.attack*.55,'heal');

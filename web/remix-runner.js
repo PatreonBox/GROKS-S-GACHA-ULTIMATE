@@ -61,7 +61,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  let launch=0,ticks=0,trace=[],traceStart=0,token=null,keyFinale,finalSave;
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0;
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
-  {loop:course.musicLoop||!course.musicSync,continuous:limbo});
+  {loop:musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync),continuous:limbo,excerpt:course.musicExcerpt});
  const saw=breakwater?new Image():null;
  if(saw)saw.src=drillSprites.saw;
  const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):

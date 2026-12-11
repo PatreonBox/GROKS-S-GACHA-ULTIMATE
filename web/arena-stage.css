@@ -340,6 +340,37 @@
 .live-field [data-vital]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .live-field .fighter-atk{flex:none;white-space:nowrap}
 .fighter-state{position:absolute;inset:0;pointer-events:none}
+.arena-debuffs{
+ position:absolute;right:5px;top:26px;z-index:4;display:grid;justify-items:end;gap:3px;
+ transform:translateZ(calc(var(--stock-half,0px) + 1px));pointer-events:none;
+}
+.arena-debuffs[hidden]{display:none}
+.arena-card-body:has(.fighter-shield:not([hidden]))>.arena-debuffs{top:50px}
+.arena-debuff-item{position:relative}
+.live-arena .arena-debuff{
+ display:flex;align-items:center;gap:4px;padding:2px 5px;min-height:22px;pointer-events:auto;
+ border:1px solid #dfbb67;border-radius:4px;background:#362911f5;font-size:10px;line-height:1;
+}
+.live-arena .arena-debuff[data-effect="weak"]{border-color:#f18ca9;background:#421a31f5}
+.arena-debuff:focus-visible{outline:2px solid #eefaff;outline-offset:1px}
+.arena-debuff-icon{display:block;width:15px;height:15px;overflow:hidden}
+.arena-debuff-icon img{display:block;width:100%;height:auto}
+.arena-debuff[data-effect="weak"] img{transform:translateY(-37%)}
+.arena-debuff-tip{
+ position:absolute;right:0;top:calc(100% + 4px);z-index:5;width:132px;
+ padding:6px 7px;border:1px solid #84aec0;border-radius:5px;background:#111a2bf5;color:white;
+ font-size:10px;line-height:1.35;opacity:0;pointer-events:none;
+}
+.arena-debuff-item:is(:hover,:focus-within){z-index:5}
+.arena-debuff-item:is(:hover,:focus-within) .arena-debuff-tip{opacity:1}
+.arena-card-body:has(.arena-debuffs:not([hidden])) .fighter-state .status-ribbon{right:auto;left:5px;max-width:45%}
+@media(max-width:560px){
+ .arena-debuffs{top:20px;right:3px;gap:2px}
+ .arena-card-body:has(.fighter-shield:not([hidden]))>.arena-debuffs{top:38px}
+ .live-arena .arena-debuff{gap:2px;padding:2px 3px;min-height:17px;font-size:8px}
+ .arena-debuff-icon{width:11px;height:11px}
+ .arena-debuff-tip{width:114px}
+}
 .live-field .status-ribbon{top:24px;left:auto;right:5px;max-width:calc(100% - 10px)}
 .live-field .full-card:has(.riposte-flag) .status-ribbon{max-width:54%}
 .live-field .tile-orb{right:auto;left:7px;bottom:40%;padding:2px 4px}

@@ -45,7 +45,7 @@ import {drillAccuracy,drillStep,drillPace,activeDrillGate,activeDrillPace,makeDr
 import {sawRunBarriers,sawRunCourse,sawRunRoad} from '../web/saw-run-physics.js';
 import {gravityRise,paintDrillWorld,portalCubeHeight} from '../web/drill-world-models.js';
 import {seededRandom,drillInput,replayDrill,replayRemix,replayEndlessRemix} from '../web/game-replay.js';
-import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,difficultyWidth,extremeFace,highestDropFace,illFace,newDifficultyBoard,simulateDifficultyDrop,stepDifficultyBoard} from '../web/level-difficulty-physics.js';
+import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,difficultyMergeCourse,difficultyMergeVersion,difficultyFaces,difficultyWidth,extremeFace,highestDropFace,illFace,newDifficultyBoard,simulateDifficultyDrop,spawnDifficultyFace,stepDifficultyBoard} from '../web/level-difficulty-physics.js';
 import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
@@ -2506,6 +2506,21 @@ test('Difficulty allows high stacks and only ends when a face falls away from th
  stepDifficultyBoard(outside,190);
  assert.equal(outside.overflow,true);
  assert.ok(outside.pieces[0].y-difficultyFaces[0].radius>difficultyHeight);
+ const spilled=copyDifficultyBoard(outside);
+ const y=spilled.pieces[0].y;
+ stepDifficultyBoard(outside,10);
+ assert.equal(outside.pieces[0].y,y,'the saved board stops scoring at the spill');
+ stepDifficultyBoard(spilled,3,null,{settleSpill:true});
+ assert.ok(spilled.pieces[0].y>y&&spilled.overflow);
+ stepDifficultyBoard(spilled,80,null,{settleSpill:true});
+ assert.equal(spilled.pieces.length,0,'the visible spill keeps falling out of view');
+ assert.equal(spilled.score,outside.score);
+
+ const tall=copyDifficultyBoard({...newDifficultyBoard(),serial:1,pieces:[{id:1,tier:illFace,x:210,y:58}]});
+ spawnDifficultyFace(tall,0,210);
+ assert.equal(tall.pieces[1].y+difficultyFaces[0].radius,58-difficultyFaces[illFace].radius-6);
+ spawnDifficultyFace(tall,0,36);
+ assert.equal(tall.pieces[2].y,32,'an empty lane keeps the ordinary drop height');
 });
 
 test('Difficulty contains a compressed stack and stages a chain of two merges',()=>{
@@ -4184,7 +4199,7 @@ test('The Nightmare uses solid square walls and ledges in Normal and Endless',()
  }
 });
 
-test('Bloodbath keeps 2.5 blocks of clearance at 3× and replays a full ship clear',()=>{
+test('Bloodbath keeps 2.2 blocks of clearance at 3× and replays a full ship clear',()=>{
  const remix=findRemix(10565740),course=makeCourse(remix),old=makeCourse(remix,{version:4}),gated=makeCourse(remix,{version:5});
  assert.equal(course.mode,'ship');
  assert.equal(old.mode,'cube');
@@ -4194,15 +4209,16 @@ test('Bloodbath keeps 2.5 blocks of clearance at 3× and replays a full ship cle
  assert.ok(gated.hazards.some(hazard=>hazard.kind==='block'));
  assert.ok(gated.hazards.some(hazard=>hazard.kind==='spike'));
  assert.ok(gated.gates.every(gate=>gate.gap===1.2*30));
- function checkClearance(route){
+ function checkClearance(route,width=66){
   const begin=route.tunnel[0].x,end=route.tunnel.at(-1).x;
   for(let x=begin;x<end;x+=11){
    const {top,bottom}=tunnelAt(route,x);
-   assert.ok(Math.abs(bottom-top-75)<1e-10,`Passage changes width at ${x}`);
+   assert.ok(Math.abs(bottom-top-width)<1e-10,`Passage changes width at ${x}`);
   }
   assert.ok(route.hazards.every(({kind})=>kind==='roof'||kind==='bank'));
  }
  checkClearance(course);
+ checkClearance(makeCourse(remix,{version:18}),75);
  assert.ok(Math.max(...course.tunnel.map(node=>node.top))>Math.min(...course.tunnel.map(node=>node.bottom)));
  const between=(course.gates[0].x+course.gates[1].x)/2,{top,bottom}=tunnelAt(course,between);
  for(const y of [top+1,bottom-1]){
@@ -4332,11 +4348,13 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
 test('Future Funk clears in Normal and Practice when all three pink orbs hit the ending beats',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
- const previous=makeCourse(remix,{version:12});
+ const previous=makeCourse(remix,{version:18});
  assert.equal(course.musicLead,undefined);
  assert.ok(course.musicContinuous);
- assert.equal(remixMusicTime(course,0),remixMusicTime(previous,0));
- assert.equal(remixMusicTime(course,course.finale/course.speed),remixMusicTime(previous,previous.finale/previous.speed));
+ assert.equal(course.musicExcerpt,'future-funk-finale');
+ assert.equal(remixMusicTime(course,0),0);
+ assert.ok(Math.abs(remixMusicTime(course,course.finale/course.speed)+previous.musicOffset-
+  remixMusicTime(previous,previous.finale/previous.speed))<1e-10);
  for(let time=0;time<course.end/course.speed;time+=.25){
   assert.ok(Math.abs(remixMusicTime(course,time+.25)-remixMusicTime(course,time)-.25)<1e-10);
  }
@@ -4347,7 +4365,8 @@ test('Future Funk clears in Normal and Practice when all three pink orbs hit the
   assert.ok(beatPlatformY(course,prev,prev.right)<beatPlatformY(course,next,next.left));
  }
  const beats=c=>c.orbs.map(({x})=>Math.round(remixMusicTime(c,x/c.speed)*100));
- assert.deepEqual(beats(course),[3256,3306,3356]);
+ assert.deepEqual(beats(course),[903,953,1003]);
+ assert.deepEqual(beats(previous),[3256,3306,3356]);
  assert.deepEqual(beats(makeCourse(remix,{version:11})),[2855,2905,2955]);
  assert.deepEqual(beats(makeCourse(remix,{version:10})),[3255,3305,3355]);
  assert.equal(course.orbs.at(-1).x/course.end,.99);

@@ -20,9 +20,11 @@ export function updateDifficultyRun(run,card,now){
   delete run.level;delete run.mastery;
  }
  if(run.version<difficultyMergeVersion){
-  const migrate=board=>repairDifficultyBoard({...board,sleeping:!board.pieces.length});
-  run.board=migrate(run.board);
-  for(const snapshot of run.history)snapshot.board=migrate(snapshot.board);
+  if(run.version<4){
+   const migrate=board=>repairDifficultyBoard({...board,sleeping:!board.pieces.length});
+   run.board=migrate(run.board);
+   for(const snapshot of run.history)snapshot.board=migrate(snapshot.board);
+  }
   run.simulatedAt=now;
   run.version=difficultyMergeVersion;
   run.seq++;

@@ -9,6 +9,7 @@ import {demonTechnique} from './demon-techniques.js';
 import {drillSprites} from './drill-sprites.js';
 import {difficultyMergeCourse,extremeFace,difficultyFaces} from './level-difficulty-physics.js';
 import {sawRunCourse} from './saw-run-physics.js';
+import {weakDamagePercent} from './combat-status.js';
 
 export const schools={
  shatter:{name:'Breaker',basic:'Saw Cut',signature:'Blade Mill',color:'#ff995d',text:'Shreds shields for 30% extra damage.'},
@@ -18,7 +19,7 @@ export const schools={
  ward:{name:'Warden',basic:'Shield Bash',signature:'Portal Aegis',color:'#85f1cc',text:'Shields the most injured ally for 52% of ATK.'},
  rupture:{name:'Tracker',basic:'Fault Spike',signature:'Faultline',color:'#ff8179',text:'Marks its target. The next direct hit gains 25% damage.'},
  surge:{name:'Wave rider',basic:'Wave Dash',signature:'Crest Break',color:'#77e1ff',text:'Hits targets above 70% HP for 30% more damage.'},
- vortex:{name:'Controller',basic:'Gravity Hook',signature:'Gravity Well',color:'#c3a0ff',text:'Weakens the target’s next attack by 35%.'}
+ vortex:{name:'Controller',basic:'Gravity Hook',signature:'Gravity Well',color:'#c3a0ff',text:'The target takes '+weakDamagePercent+'% more damage from the next hit.'}
 };
 const keys=Object.keys(schools);
 const riders={
@@ -102,7 +103,7 @@ export const techniqueStyles=['Standard','Quickdraw','Overdrive','Comeback'];
 const styles=[
  {power:1,cost:2,wait:0,rule:''},
  {power:.74,cost:1,wait:2,rule:'Costs less charge and takes two extra turns to cool down.'},
- {power:1.24,cost:3,wait:1,rule:'Weakens a surviving target’s next attack by at least 20%.'},
+ {power:1.24,cost:3,wait:1,rule:'A surviving target takes '+weakDamagePercent+'% more damage from the next hit.'},
  {power:.90,cost:2,wait:0,rule:'Below half HP, deals 28% more damage and heals the caster for 18% of damage dealt.'}
 ];
 const bonusStart=formCount*styles.length+2;
@@ -212,7 +213,7 @@ export function technique(kit,school){
   ward:'Shields the most injured ally for '+Math.round(shieldFraction(percent/100)*100)+'% of their max HP.',
   rupture:'Marks the target. Its next direct hit takes '+percent+'% extra damage.',
   surge:'Hits targets above 70% HP for '+percent+'% more damage.',
-  vortex:'Weakens the target’s next attack by '+percent+'%.'
+  vortex:'The target takes '+weakDamagePercent+'% more damage from the next hit.'
  };
  return {mult:percent/100,text:descriptions[school]};
 }

@@ -65,6 +65,7 @@ const gameSamples={cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audi
  unlockGauntlet:'/reward-media/unlockGauntlet.ogg',
  gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',gdUpgrade:'/reward-media/buy-item-geometry-dash.mp3',
  portalBloop1:'/assets/audio/floraphonic-bloop-1-184019.mp3',portalBloop2:'/assets/audio/floraphonic-bloop-2-186531.mp3',
+ difficultyDrop:'/arcade-audio/training/sub-drop.mp3',
  forgeCharge:'/arcade-audio/training/forge-charge.mp3',forgeHammer1:'/arcade-audio/training/hammer-1.mp3',
  forgeHammer2:'/arcade-audio/training/hammer-2.mp3',forgeHammer3:'/arcade-audio/training/hammer-3.mp3',
  combatVictory:'/arcade-audio/combat-victory.mp3',
@@ -107,6 +108,7 @@ const gameCues={
  drillFall:[gdArenaCore.groan,'injury','impact','arenaCore'],
  portalBloop1:[[.044,.185],'dodge','drillLane','portalBloop1'],
  portalBloop2:[[.032,.13],'dodge','drillLane','portalBloop2'],
+ difficultyDrop:[[0,null],null,'dropFace','difficultyDrop'],
  forge:[[2.05,.42],'forge','gameMove'],
  mintTap:[[.025,.198],'mine','coin','mint'],
  mintUnlock:[[.445,.46],'extraAccent','coin','mint'],
@@ -155,7 +157,7 @@ const channels={
 const levelImpact={unlockGauntlet:1.60,levelSingle:.24,levelMulti:.16,levelMilestone:.40};
 const musicLanes=new Set(['levelMusic','rareMusic','rareBed','chest','arenaMusic']);
 const pageLanes=new Set(['achievement','claim','keys','mana','quit','unlock','navigation','levelMusic','xp','level']);
-const limits={feed:1,discovery:1,menu:1,pack:1,paper:2,land:2,cardFace:1,mergeFace:4,cardFoil:1,gachaResult:1,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,mana:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,xp:1,attack:2,impact:2,campaignMove:2,campaignImpact:3,combatSupport:3,combatReaction:1,combatCountdown:1,arenaSfx:5,arenaMusic:1,saleSfx:2,stinger:1,meme:1,gameMove:2,gamePortal:1,drillLane:1,gameStart:1,gameOutcome:1,levelMusic:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3,merge:1};
+const limits={feed:1,discovery:1,menu:1,pack:1,paper:2,land:2,cardFace:1,mergeFace:4,dropFace:1,cardFoil:1,gachaResult:1,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,mana:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,xp:1,attack:2,impact:2,campaignMove:2,campaignImpact:3,combatSupport:3,combatReaction:1,combatCountdown:1,arenaSfx:5,arenaMusic:1,saleSfx:2,stinger:1,meme:1,gameMove:2,gamePortal:1,drillLane:1,gameStart:1,gameOutcome:1,levelMusic:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3,merge:1};
 
 export function createPackSound(){
  let enabled=true,ctx=null,master=null,buffer=null,bytes=null,decoding=null,resuming=null;

@@ -1,4 +1,4 @@
-import {difficultyAim,difficultyFaces,difficultyHeight,difficultyLine,difficultySceneWidth,difficultySideRoom,difficultySpawn,difficultySpillFloor,difficultyWidth,extremeFace} from './level-difficulty-physics.js';
+import {difficultyAim,difficultyFaces,difficultyHeight,difficultyLine,difficultySceneWidth,difficultySideRoom,difficultySpawn,difficultySpillFloor,difficultySpillViewBottom,difficultyWidth,extremeFace} from './level-difficulty-physics.js';
 import {arenaParticleAtlas} from './arena-particles.js';
 
 const ratioLimit=1.65;
@@ -59,7 +59,8 @@ function drawBurst(ctx,event,elapsed,smoke){
 export function createDifficultyArt(field){
  const canvas=field.querySelector('.difficulty-ink'),modelCanvas=field.querySelector('.difficulty-model');
  const ctx=canvas.getContext('2d'),sprites=difficultyFaces.map(shadedToken);
- let previous,world,closed=false;
+ let previous,world,closed=false,lastFrame=null,reframing=false;
+ const view={left:-difficultySideRoom,width:difficultySceneWidth,top:0,bottom:difficultySpillFloor};
  const smoke=new Image();
  smoke.src=arenaParticleAtlas;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -79,6 +80,25 @@ export function createDifficultyArt(field){
   }
   ctx.restore();
  }
+ function frameCup(state){
+  let highest=difficultyLine;
+  for(const piece of state.pieces)highest=Math.min(highest,piece.y-difficultyFaces[piece.tier].radius);
+  const headroom=19+(state.tier===null?0:2*difficultyFaces[state.tier].radius);
+  const top=Math.min(0,highest-headroom),bottom=state.danger?difficultySpillViewBottom:difficultySpillFloor;
+  const elapsed=lastFrame===null?Infinity:Math.max(0,state.elapsed-lastFrame);
+  const blend=reduced.matches?1:1-Math.exp(-elapsed/105);
+  lastFrame=state.elapsed;
+  const follow=(value,target)=>Math.abs(value-target)<.35?target:value+(target-value)*blend;
+  view.top=follow(view.top,top);view.bottom=follow(view.bottom,bottom);
+  const height=view.bottom-view.top;
+  view.width=difficultySceneWidth*height/difficultySpillFloor;
+  view.left=(difficultyWidth-view.width)/2;
+  field.style.setProperty('--cup-edge',-view.left/view.width*100+'%');
+  field.style.setProperty('--cup-rim',(difficultyLine-view.top)/height*100+'%');
+  field.style.setProperty('--cup-base',(difficultyHeight-view.top)/height*100+'%');
+  reframing=view.top!==top||view.bottom!==bottom;
+  return height;
+ }
  function draw(state){
   previous=state;
   if(closed)return;
@@ -86,8 +106,9 @@ export function createDifficultyArt(field){
   if(!w||!h)return;
   const density=Math.min(ratioLimit,devicePixelRatio||1),pw=Math.round(w*density),ph=Math.round(h*density);
   if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
-  ctx.setTransform(pw/difficultySceneWidth,0,0,ph/difficultySpillFloor,pw*difficultySideRoom/difficultySceneWidth,0);
-  ctx.clearRect(-difficultySideRoom,0,difficultySceneWidth,difficultySpillFloor);
+  const height=frameCup(state),sx=pw/view.width,sy=ph/height;
+  ctx.setTransform(sx,0,0,sy,-view.left*sx,-view.top*sy);
+  ctx.clearRect(view.left,view.top,view.width,height);
   const grow=new Map();
   if(!reduced.matches)for(const {event,at} of state.bursts){
    const q=(state.elapsed-at)/(event.combo>1?470:290);
@@ -103,18 +124,18 @@ export function createDifficultyArt(field){
   const pieces=grow.size?state.pieces.map(p=>grow.has(p.id)?{...p,scale:grow.get(p.id)}:p):state.pieces;
   let modeled=false;
   if(world){
-   try{modeled=world.draw(pieces,w,h);}catch{fallback();}
+   try{modeled=world.draw(pieces,w,h,view);}catch{fallback();}
   }
   field.toggleAttribute('data-modeled',modeled);
   if(!modeled)pieces.forEach(piece=>token(piece));
   if(state.aim!==null){
-   const x=difficultyAim(state.aim,state.tier),y=difficultySpawn(state.tier);
+   const x=difficultyAim(state.aim,state.tier),y=difficultySpawn(state.tier,x,state.pieces);
    ctx.save();ctx.strokeStyle='#b3f5fda8';ctx.lineWidth=1.5;ctx.setLineDash([4,6]);ctx.beginPath();
    ctx.moveTo(x,y+difficultyFaces[state.tier].radius);ctx.lineTo(x,difficultyHeight);ctx.stroke();ctx.restore();
    token({x,y,tier:state.tier,angle:0},.81);
   }
   if(state.danger){
-   ctx.fillStyle='#ff5d6c20';ctx.fillRect(-difficultySideRoom,difficultyHeight,difficultySceneWidth,difficultySpillFloor-difficultyHeight);
+   ctx.fillStyle='#ff5d6c20';ctx.fillRect(view.left,difficultyHeight,view.width,view.bottom-difficultyHeight);
   }
   if(!reduced.matches)for(const burst of state.bursts)drawBurst(ctx,burst.event,state.elapsed-burst.at,smoke);
  }
@@ -135,7 +156,7 @@ export function createDifficultyArt(field){
   world=difficultyWorld(modelCanvas,()=>{if(previous)draw(previous);});
   if(previous)draw(previous);
  }).catch(()=>{});
- return {draw,destroy(){
+ return {draw,get reframing(){return reframing},worldX:fraction=>view.left+fraction*view.width,destroy(){
   closed=true;resize.disconnect();modelCanvas.removeEventListener('webglcontextlost',contextLost);fallback();
  }};
 }

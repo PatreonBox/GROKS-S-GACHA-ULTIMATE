@@ -1,6 +1,7 @@
 import {arenaLoadout} from './arena-loadout.js';
 import {bloopId} from './bloop-breach.js';
 import {wardShield} from './combat-shield.js';
+import {combatTarget,weakDamageBonus} from './combat-status.js';
 import {defeatFromHit} from './arena-defeat.js';
 import {statsFor} from './battle-engine.js';
 import {arenaSkillsFor} from './card-skills.js';
@@ -71,18 +72,21 @@ export function legalMove(state,move){
  if(move.kind==='guard')return true;
  if(!Number.isInteger(move.target))return false;
  const actor=side.cards[side.cursor],skill=duelMoves(actor,state.statsVersion).find(item=>item.id===move.kind);
- return Boolean(skill&&(actor.level??1)>=skill.level&&side.energy>=skill.cost&&state.sides[1-state.turn].cards[move.target]?.hp>0);
+ return Boolean(skill&&(actor.level??1)>=skill.level&&side.energy>=skill.cost&&
+  combatTarget(state.sides[1-state.turn].cards,move.target)===move.target);
 }
-function hit(card,amount,event){
+const damageTaken=(card,raw)=>Math.round(raw*(card.weakened?1+weakDamageBonus:1));
+function hit(card,raw,event){
+ const amount=damageTaken(card,raw);
+ if(amount>0)card.weakened=false;
  const absorbed=Math.min(card.shield,Math.round(amount*(1-(event.pierce||0))));card.shield-=absorbed;
  const damage=Math.min(card.hp,amount-absorbed);card.hp-=damage;
  if(!card.hp)card.defeat=defeatFromHit(event,amount-absorbed-damage,card.maxHp);
- return damage;
+ return {damage,amount,absorbed};
 }
 function strikePower(actor,target,skill){
  const special=skill.cost>0;
  let power=actor.attack*skill.power;
- if(actor.weakened)power*=1-(typeof actor.weakened==='number'?actor.weakened:.28);
  if(actor.fury)power*=1+actor.fury;
  if(target.marked)power*=1+(typeof target.marked==='number'?target.marked:!skill.rule&&special&&skill.school==='lance'?.45:.20);
  if(!skill.rule&&special&&skill.school==='surge'&&target.hp>target.maxHp*.70)power*=1.16;
@@ -95,7 +99,7 @@ export function previewDuelStrike(actor,target,kind,version){
  const id=kind===true?'signature':kind===false?'strike':kind;
  const skill=duelMoves(actor,version).find(item=>item.id===id);
  if(!skill)return 0;
- const power=strikePower(actor,target,skill);
+ const power=damageTaken(target,strikePower(actor,target,skill));
  return Math.max(0,power-Math.min(remainingShield(target,skill),Math.round(power*(1-(skill.rule?.pierce||0)))));
 }
 function shieldTotal(card,gained,version){
@@ -126,14 +130,13 @@ function resolveDuelEffects(state,side,foe,actor,skill,event,conditions,opening)
    const card=cards[index];
    switch(type){
     case 'hit':{
-     const power=Math.round(actor.attack*amount),shield=card.shield;
-     const damage=hit(card,power,{...event,pierce:0});
-     if(card===target){event.amount+=damage;event.rawDamage+=power;event.absorbed+=shield-card.shield;}
+     const reply=hit(card,Math.round(actor.attack*amount),{...event,pierce:0});
+     if(card===target){event.amount+=reply.damage;event.rawDamage+=reply.amount;event.absorbed+=reply.absorbed;}
      else if(sweepTargets.has(aim))event.area=true;
      break;
     }
     case 'mark':card.marked=Math.max(card.marked===true?.20:card.marked||0,amount);break;
-    case 'weak':card.weakened=Math.max(card.weakened===true?.28:card.weakened||0,amount);break;
+    case 'weak':card.weakened=true;break;
     case 'strip':card.shield=Math.round(card.shield*(1-amount));break;
     case 'heal':case 'mend':case 'drain':{
      const base=type==='heal'?actor.attack:type==='mend'?card.maxHp:opening;
@@ -173,15 +176,13 @@ export function applyMove(state,move,record=true){
   const target=foe.cards[move.target],power=strikePower(actor,target,skill);
   const conditions=skill.rule&&castConditions({...actor,weak:actor.weakened},{...target,weak:target.weakened},
    move.target===foe.cursor&&foe.energy>=2);
-  if(actor.weakened)actor.weakened=false;
   if(actor.fury)delete actor.fury;
   if(target.marked)target.marked=false;
   target.shield=remainingShield(target,skill);
   const pierce=skill.rule?.pierce||0;
   if(pierce)event.pierce=pierce;
-  event.absorbed=Math.min(target.shield,Math.round(power*(1-pierce)));
-  const damage=hit(target,power,event);
-  event.amount=damage;event.rawDamage=power;
+  const {damage,amount,absorbed}=hit(target,power,event);
+  event.amount=damage;event.rawDamage=amount;event.absorbed=absorbed;
   side.energy=clamp(side.energy+(special?-skill.cost:1),0,4);
   if(conditions){
    conditions.knockout=!target.hp;
@@ -234,7 +235,7 @@ function choices(state){
  const moves=[{kind:'guard'}],side=state.sides[state.turn],actor=side.cards[side.cursor];
  const usable=duelMoves(actor,state.statsVersion).filter(skill=>skill.level<=(actor.level??1)&&skill.cost<=side.energy);
  state.sides[1-state.turn].cards.forEach((card,target)=>{
-  if(card.hp)for(const {id:kind} of usable)moves.push({kind,target});
+  if(combatTarget(state.sides[1-state.turn].cards,target)===target)for(const {id:kind} of usable)moves.push({kind,target});
  });
  return moves;
 }
