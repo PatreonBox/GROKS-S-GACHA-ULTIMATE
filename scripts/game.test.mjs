@@ -4286,6 +4286,14 @@ test('Bloodbath narrows the 3× passage by 0.22 blocks and replays a full ship c
    const release=newAttempt(layout);
    advanceRunner(release,layout,remix,step);
    assert.ok(Math.abs(release.vy-.9582*3600*.48*step)<1e-9);
+   for(const held of [true,false]){
+    const previous=makeCourse(remix,{version:27});
+    const oldShip=newAttempt(previous),newShip=newAttempt(layout);
+    for(const ship of [oldShip,newShip])Object.assign(ship,{held,vy:held?180:-180});
+    advanceRunner(oldShip,previous,remix,step);
+    advanceRunner(newShip,layout,remix,step);
+    assert.ok(Math.abs(newShip.vy)<Math.abs(oldShip.vy));
+   }
   }
   let outcome,ticks=0;
   do{

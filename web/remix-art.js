@@ -96,12 +96,12 @@ function triangleTiles(ctx,atlas,color){
  return ctx.createPattern(canvas,'repeat');
 }
 
-export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=null){
+export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  const theme=styles[remix.mark],tint=remix.color;
  const funk=remix.mark==='99%',hive=remix.mark==='HIVE',spy=remix.mark==='BLINK'&&course.mode==='ball';
  const limboScenery=remix.mark==='KEY'&&course.musicSync;
- const liveBackdrop=spy&&Boolean(course.videoBackdrop);
- const scene=limboScenery||liveBackdrop?null:image(course.poster??(funk?arcadeSprites.funk:course.blackBanks?'/arcade-art/level-89886591.webp':
+ const videoBackdrop=Boolean(course.videoBackdrop);
+ const scene=limboScenery||videoBackdrop?null:image(course.poster??(funk?arcadeSprites.funk:course.blackBanks?'/arcade-art/level-89886591.webp':
   remix.art||arenaScenePath(remix.levelId??remix.id)||'/assets/shots/'+remix.id+'.webp'),onReady);
  const normalBlock=image('/arcade-art/normal-block.webp',onReady);
  const ship=course.mode==='ship'||Boolean(course.dualAt),ball=course.mode==='ball',ufo=course.mode==='ufo';
@@ -143,7 +143,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    ctx.fillStyle='#0d06106e';ctx.fillRect(0,0,W,viewHeight);
    return;
   }
-  if(funk&&!video){
+  if(funk&&!videoBackdrop){
    ctx.fillStyle='#050508';ctx.fillRect(0,0,W,viewHeight);
    if(scene?.naturalWidth){
     const width=W+42,sourceHeight=scene.naturalHeight*.427;
@@ -153,18 +153,17 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    }
    return;
   }
-  if(liveBackdrop)ctx.clearRect(0,0,W,viewHeight);
+  if(videoBackdrop)ctx.clearRect(0,0,W,viewHeight);
   else{ctx.fillStyle=sky;ctx.fillRect(0,0,W,viewHeight);}
-  const movie=!reduced&&video?.readyState>=2&&s.time>0;
-  const picture=movie?video:scene,w0=movie?video.videoWidth:scene?.naturalWidth,h0=movie?video.videoHeight:scene?.naturalHeight;
+  const w0=scene?.naturalWidth,h0=scene?.naturalHeight;
   if(w0&&h0){
    const cover=Math.max((W+50)/w0,viewHeight/h0),w=w0*cover,h=h0*cover;
-   const slide=reduced||movie?0:(course.endless?Math.cos(s.x/840):1-2*s.x/course.end)*Math.min(72,(w-W)/2);
-   ctx.drawImage(picture,(W-w)/2+slide,(viewHeight-h)*.49,w,h);
+   const slide=reduced?0:(course.endless?Math.cos(s.x/840):1-2*s.x/course.end)*Math.min(72,(w-W)/2);
+   ctx.drawImage(scene,(W-w)/2+slide,(viewHeight-h)*.49,w,h);
   }
   ctx.fillStyle=shade;ctx.fillRect(0,0,W,viewHeight);
-  if(liveBackdrop||movie){
-   ctx.fillStyle=spy?'#0809129c':'#0b062756';ctx.fillRect(0,0,W,viewHeight);
+  if(videoBackdrop){
+   ctx.fillStyle=spy?'#08091286':'#0b062732';ctx.fillRect(0,0,W,viewHeight);
   }
   for(let i=0;i<28;i++){
    const y=19+(i*87)%(Math.max(1,viewHeight-38)),x=((47+i*141-s.x*.19+(reduced?0:s.time*5*(i%3)))%(W+40)+W+40)%(W+40)-20;

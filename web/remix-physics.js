@@ -3,7 +3,7 @@ import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-
 import {arcadeDistanceAt,arcadeSpeed,gdArcadeSpeed,gdCubePhysics,gdStep,gdFlightVelocity,
  gdBallPhysics,gdBallSpin,gdUfoImpulse,speedChart} from './arcade-speeds.js';
 import {amethystFlightChart,amethystIntroPhysics,amethystGatePhysics,amethystRhythmLayout,amethystRhythmMotion,amethystPillarChart,amethystPillarOrbs,
- amethystSeconds,stepUfoArc,ufoPhysics} from './remix-ufo.js';
+ amethystSeconds,gdUfoOrbVelocity,stepUfoArc,ufoPhysics} from './remix-ufo.js';
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
 export const endlessDuration=300;
@@ -27,7 +27,8 @@ const readableNineCirclesVersion=25;
 const naturalFunkTempoVersion=25;
 const referenceMotionVersion=26;
 const referenceFlightVersion=27;
-export const remixPhysicsVersion=referenceFlightVersion;
+const landingVersion=28;
+export const remixPhysicsVersion=landingVersion;
 export const remixStep=(remix,version=remixPhysicsVersion)=>
  version>=referenceFlightVersion||remix?.mode==='cube'&&version>=referenceMotionVersion?gdStep:STEP;
 export const endlessPickupInterval=10,endlessPickupLimit=20;
@@ -38,6 +39,7 @@ const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
 const cubeGravity=1920,cubeJump=456;
 const cubeReach=3.4*spikeTile,cubeApex=54;
 const BALL_RADIUS=12,BALL_GRAVITY=1600;
+const shipBraking=1.55;
 const bTrackSeconds=23.952;
 const bloodbathBlock=30,bloodbathGateGap=bloodbathBlock*1.2;
 const bloodbathCenters=[139,104,147,91,133,171,128,158,108,146,95,130,168,119,153];
@@ -1235,7 +1237,7 @@ function funkBeatCourse(remix,version){
 }
 
 function amethystPillarCourse(endless,seed,version){
- const reference=version>=referenceFlightVersion,layout=reference?amethystRhythmLayout():null;
+ const reference=version>=referenceFlightVersion,layout=reference?amethystRhythmLayout(version>=landingVersion):null;
  const pillarsChart=layout?.pillars??amethystPillarChart;
  const orbChart=layout?layout.notes.filter(note=>note.orb).map(note=>({...note,gravity:note.orb==='blue'})):amethystPillarOrbs;
  const speed=reference?gdArcadeSpeed[1]:arcadeSpeed[1],length=speed*amethystSeconds;
@@ -1635,7 +1637,23 @@ export function runnerWaveVelocity(course,held,mini,speed=course.speed,gravity=1
  const oldMini=mini&&!(course.waveVersion>=3);
  return gravity*(oldMini?waveRise(speed,held)*(course.legacy?1.19:1.37):waveRise(speed,held,mini));
 }
-function rollBall(s,course,dt,beforeY){
+function blockLanding(course,fromX,fromY,x,y,radius,gravity){
+ const travel=(y-fromY)*gravity;
+ if(travel<=0)return null;
+ let landing=null;
+ for(const hit of hazardsBetween(course,fromX-radius,x+radius)){
+  if(hit.kind!=='block'||x-radius>=hit.maxX)continue;
+  const face=gravity>0?hit.minY-radius:hit.maxY+radius;
+  const distance=(face-fromY)*gravity;
+  if(distance<-1e-6||distance>travel)continue;
+  const contactX=mix(fromX,x,Math.max(0,distance)/travel);
+  if(contactX+radius<=hit.minX||contactX-radius>=hit.maxX)continue;
+  if(landing===null||(face-landing)*gravity<0)landing=face;
+ }
+ return landing;
+}
+
+function rollBall(s,course,dt,beforeX,beforeY){
  const reference=course.waveVersion>=referenceFlightVersion,tier=course.speedTier??1;
  if(s.queued>0){
   const orb=s.ground?null:course.orbs.find(o=>!s.orbs.has(o.id)&&Math.abs(s.x-o.x)<=o.rx&&Math.abs(s.y-o.y)<=o.ry);
@@ -1651,7 +1669,10 @@ function rollBall(s,course,dt,beforeY){
  s.y+=s.vy*dt;
  const tunnel=tunnelAt(course,s.x),down=s.gravity>0;
  let edge=down?tunnel.bottom-BALL_RADIUS:tunnel.top+BALL_RADIUS;
- if(course.waveVersion>=contactVersion&&s.vy*s.gravity>=0){
+ if(course.waveVersion>=landingVersion){
+  const landing=blockLanding(course,beforeX,beforeY,s.x,s.y,BALL_RADIUS,s.gravity);
+  if(landing!==null&&(landing-edge)*s.gravity<0)edge=landing;
+ }else if(course.waveVersion>=contactVersion&&s.vy*s.gravity>=0){
   for(const hit of hazardsBetween(course,s.x-BALL_RADIUS,s.x+BALL_RADIUS)){
    if(hit.kind!=='block'||s.x<hit.minX||s.x>=hit.maxX+BALL_RADIUS)continue;
    const surface=down?hit.minY-BALL_RADIUS:hit.maxY+BALL_RADIUS;
@@ -1713,6 +1734,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
  }
  const mode=s.dual?'ship':course.mode;
  const reference=course.waveVersion>=referenceFlightVersion;
+ const edgeLandings=course.waveVersion>=landingVersion;
  if(course.miniAt&&s.x>=course.miniAt&&!s.mini&&!s.dual){s.mini=true;s.event='mini'}
  if(course.formPortals)for(const {x,mini,gravity} of course.formPortals){
   if(x<=beforeX||x>s.x)continue;
@@ -1732,15 +1754,18 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
   const beforeFloor=groundAt(course,beforeX),floor=groundAt(course,s.x);
   s.vy=Math.min(physics?.fallLimit??Infinity,s.vy+(physics?.gravity??(course.waveVersion>=contactVersion?cubeGravity:GRAVITY))*dt);
   s.y+=s.vy*dt;
-  const supported=floor!==null&&(s.ground||(s.vy>=0&&
+  const onFloor=s.ground&&(!edgeLandings||beforeFloor!==null&&Math.abs(beforeY+feet-beforeFloor)<1e-6);
+  const supported=floor!==null&&(onFloor||(s.vy>=0&&
    beforeY+feet<=(beforeFloor??floor)+3&&s.y+feet>=floor));
-  if(supported){
+  const landing=edgeLandings?blockLanding(course,beforeX,beforeY,s.x,s.y,feet,1):null;
+  const onBlock=landing!==null&&(!supported||landing<floor-feet);
+  if(supported||onBlock){
    const flat=s.ground?s.groundAngle:Math.round(s.angle/(Math.PI/2))*Math.PI/2;
-   const slope=!course.legacy&&beforeFloor!==null?Math.atan2(floor-groundAt(course,beforeX,s.x),s.x-beforeX):0;
-   s.y=floor-feet;s.vy=0;s.ground=true;s.groundAngle=flat;s.angle=flat+slope;
+   const slope=!onBlock&&!course.legacy&&beforeFloor!==null?Math.atan2(floor-groundAt(course,beforeX,s.x),s.x-beforeX):0;
+   s.y=onBlock?landing:floor-feet;s.vy=0;s.ground=true;s.groundAngle=flat;s.angle=flat+slope;
   }else{s.ground=false;s.angle+=dt*(physics?.spin??(s.vy<0?6.9:5.4))}
   s.radius=CUBE_RADIUS;
- }else if(mode==='ball')rollBall(s,course,dt,beforeY);
+ }else if(mode==='ball')rollBall(s,course,dt,beforeX,beforeY);
  else if(mode==='ufo'){
   const ufo=course.ufoPhysics??ufoPhysics;
   if(course.ufoLoop&&Math.floor(s.x/course.ufoLoop)>Math.floor(beforeX/course.ufoLoop)){
@@ -1749,7 +1774,8 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
   if(s.queued>0){
    const orb=course.orbs.find(o=>!s.orbs.has(o.id)&&Math.abs(s.x-o.x)<=o.rx&&Math.abs(s.y-o.y)<=o.ry);
    if(orb?.gravity)s.gravity=-s.gravity;
-   const impulse=-s.gravity*(orb?.power??(reference?gdUfoImpulse(s.mini):ufo.power));
+   const impulse=orb&&edgeLandings?gdUfoOrbVelocity(orb.gravity,s.gravity):
+    -s.gravity*(orb?.power??(reference?gdUfoImpulse(s.mini):ufo.power));
    if(!reference||orb||s.vy*s.gravity>impulse*s.gravity)s.vy=impulse;
    s.queued=0;
    s.event=orb?'orb':'jump';
@@ -1777,7 +1803,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
    if(runway&&s.held)s.waveSteered=true;
    s.vy=coastsOnRunway(course,s,s.held,beforeX)?0:runnerWaveVelocity(course,s.held,s.mini,speed,s.gravity);
   }
-  else if(reference)s.vy=gdFlightVelocity(s.vy,dt,s.gravity,s.mini,false,s.held);
+  else if(reference)s.vy=gdFlightVelocity(s.vy,dt,s.gravity,s.mini,false,s.held,edgeLandings?shipBraking:1);
   else s.vy=clamp(s.vy+(s.held?(course.legacy?-920:-890):730)*dt,-225,235);
   s.y+=s.vy*dt;
   if(runway){

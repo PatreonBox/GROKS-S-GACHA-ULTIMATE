@@ -258,6 +258,18 @@ test('Amethyst uses reference flap arcs through paired crystal pillars',()=>{
  ufo.y=100;ufo.vy=380;
  assert.equal(advanceRunner(ufo,course,remix,step),'running');
  assert.equal(ufo.vy,384);
+ const blue=course.orbs.find(orb=>orb.gravity),pink=course.orbs.find(orb=>!orb.gravity);
+ for(const [orb,kick] of [[blue,.4],[pink,-.42]]){
+  const state=newAttempt(course,orb.x);
+  Object.assign(state,{x:0,y:140});
+  const layout={...course,orbs:[{...orb,x:course.speed*step,y:state.y}]};
+  pressRunner(state);
+  assert.equal(advanceRunner(state,layout,remix,step),'running');
+  assert.equal(state.event,'orb');
+  assert.equal(state.gravity,orb.gravity?-1:1);
+  const impulse=11.1800318*60*kick+.9582*3600*.6*step;
+  assert.ok(Math.abs(state.vy-state.gravity*impulse)<1e-9);
+ }
 });
 
 test('Amethyst clears on early and late taps and rejects a constant hop cadence',()=>{
@@ -341,13 +353,16 @@ test('Nine Circles uses the reference speed tiers and gives mini-wave more time 
 });
 
 test('iSpy ball can land, roll off either face, and still crash into the side',()=>{
- const remix=findRemix(89886591),course=makeCourse(remix);
+ const remix=findRemix(89886591),course=makeCourse(remix),step=remixStep(remix);
  const tile={kind:'block',minX:100,maxX:200,minY:115,maxY:145,points:[[100,115],[200,115],[200,145],[100,145]]};
  Object.assign(course,{hazards:[tile],hazardReach:100,orbs:[],gates:[],tunnel:[{x:0,top:20,bottom:240},{x:500,top:20,bottom:240}]});
  for(const gravity of [1,-1]){
-  const run=newAttempt(course,115),surface=gravity===1?103:157;
-  Object.assign(run,{y:surface-gravity*4,gravity,vy:gravity*108,ground:false});
-  while(run.x<205)assert.equal(advanceRunner(run,course,remix,STEP),'running');
+  const run=newAttempt(course,90),surface=gravity===1?103:157;
+  Object.assign(run,{y:surface-gravity,gravity,vy:gravity*600,ground:false});
+  assert.equal(advanceRunner(run,course,remix,step),'running');
+  assert.ok(run.x<tile.minX);
+  assert.equal(run.y,surface);assert.equal(run.ground,true);
+  while(run.x<205)assert.equal(advanceRunner(run,course,remix,step),'running');
   assert.equal(run.y,surface);assert.equal(run.ground,true);
   while(run.x<225)assert.equal(advanceRunner(run,course,remix,STEP),'running');
   assert.ok((run.y-surface)*gravity>0);
@@ -355,6 +370,15 @@ test('iSpy ball can land, roll off either face, and still crash into the side',(
  const side=newAttempt(course,86);Object.assign(side,{y:130,ground:false});
  let status;do{status=advanceRunner(side,course,remix,STEP);}while(status==='running'&&side.x<108);
  assert.equal(status,'crash');
+ const cubeRemix=findRemix(6508283),cubeCourse=makeCourse(cubeRemix);
+ Object.assign(cubeCourse,{hazards:[tile],hazardReach:100,gates:[],gaps:[]});
+ const cube=newAttempt(cubeCourse,88),surface=tile.minY-cubeCourse.cubePhysics.groundHalf;
+ Object.assign(cube,{y:surface-1,vy:600,ground:false});
+ assert.equal(advanceRunner(cube,cubeCourse,cubeRemix,step),'running');
+ assert.ok(cube.x<tile.minX);
+ assert.equal(cube.y,surface);
+ while(cube.x<225)assert.equal(advanceRunner(cube,cubeCourse,cubeRemix,step),'running');
+ assert.ok(cube.y>surface&&cube.y<FLOOR-cubeCourse.cubePhysics.groundHalf);
 });
 
 function projectSawPoint(matrix,point){

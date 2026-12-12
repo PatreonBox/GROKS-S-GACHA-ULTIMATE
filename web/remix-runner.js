@@ -69,10 +69,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const loopMusic=musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync);
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
   {loop:loopMusic,continuous:limbo,excerpt:course.musicExcerpt});
- const liveBackdrop=ball&&Boolean(course.videoBackdrop);
- const background=course.videoBackdrop&&(!liveBackdrop||!reduced)?
-  arcadeBackdropVideo(course.videoBackdrop,course.videoLead,!liveBackdrop):null;
- if(liveBackdrop){
+ const background=course.videoBackdrop&&!reduced?
+  arcadeBackdropVideo(course.videoBackdrop,course.videoLead,!ball):null;
+ if(course.videoBackdrop){
   viewport.classList.add('runner-video-stage');
   viewport.style.setProperty('--runner-poster','url("'+course.poster+'")');
   if(background){
@@ -85,7 +84,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const saw=breakwater?new Image():null;
  if(saw)saw.src=drillSprites.saw;
  const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):
-  createRemixArt(ctx,remix,course,()=>{if(!closed&&phase!=='running')draw()},avatar,liveBackdrop?null:background?.video);
+  createRemixArt(ctx,remix,course,()=>{if(!closed&&phase!=='running')draw()},avatar);
  let paint=makeArt();
  const guideInfo=remixGuide({...remix,mode:course.mode},avatar.icon,{endless});
  if(breakwater)Object.assign(guideInfo,{id:breakwaterMode,name,color,

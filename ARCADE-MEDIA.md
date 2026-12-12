@@ -35,9 +35,11 @@ Breakwater practice and the three card-training drills have no assigned level so
 
 All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. iSpy uses a muted cut of the owner’s Medal recording and a still from the same clip when reduced motion is on. Amethyst uses the owner’s silent Medal clip behind the crystal platforms. Its supplied UFO cutout shows the equipped cube through the tinted canopy. iSpy and Amethyst use the cyan arrow from the owner’s supplied sprite sheet. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
 
+The Amethyst, Future Funk, and iSpy backdrops use the native 1,152-pixel width of the supplied Medal recordings at 30 frames per second. The videos play in separate layers under the game canvas with matching stills for reduced motion.
+
 The arcade’s size, gravity, speed, dual and orb portals use crops from the supplied `GJ_GameSheet02-uhd` sheet. The wall textures use the supplied `game_bg_*` art. Nine Circles layers the arcade spike sprite over those textures and changes the tint with the music.
 
-The arcade uses the supplied 2.2 physics reference for cube jump arcs, ball launches and roll rates, wave speeds, ship thrust and speed caps, and UFO flap arcs. Current courses step at 240 Hz. Tidal Wave’s recording keeps its media clock and runs two cube physics steps per tick. Course geometry, orb strengths and collision shapes are tuned for the arcade. Earlier runs retain their original replay settings.
+The supplied GD-Decompiled snapshot documents the player's contact fields and bounding boxes. The arcade uses swept contacts to land cubes and balls on overlapping block faces. Ship acceleration and speed caps are based on the 2.2 reference, with faster braking while travelling against the input. UFO blue orbs flip gravity and push toward the new ground, and pink orbs give a softer hop. Current courses step at 240 Hz. Tidal Wave’s recording uses its media clock and runs two cube physics steps per tick. Earlier runs use their original replay settings. [GD orb physics](https://boomlings.dev/reference/player_physics/orbs_and_pads)
 
 | Artwork | What the project records establish |
 | --- | --- |

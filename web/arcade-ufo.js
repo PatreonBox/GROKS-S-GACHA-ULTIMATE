@@ -29,9 +29,9 @@ export function drawArcadeUfo(ctx,sprite,skin,cube){
  if(cube?.naturalWidth){
   ctx.save();
   ctx.beginPath();ctx.ellipse(0,1,13,14,0,0,2*Math.PI);ctx.clip();
-  const fit=12/Math.max(cube.naturalWidth,cube.naturalHeight);
+  const fit=14.25/Math.max(cube.naturalWidth,cube.naturalHeight);
   const w=cube.naturalWidth*fit,h=cube.naturalHeight*fit;
-  ctx.drawImage(cube,-w/2,1-h,w,h);
+  ctx.drawImage(cube,-w/2,4-h,w,h);
   ctx.restore();
  }
  if(glow){ctx.shadowColor=glow;ctx.shadowBlur=6;}
