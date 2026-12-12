@@ -52,8 +52,9 @@ function circle(ctx,x,y,r,fill,stroke,width=1){
 
 const wallSize=224,triangleSize=64;
 const wallColumns={diamond:0,brick:1,circuit:2,hex:3,facet:4,pixel:5};
-const rimFrame={ring:0,pink:1,blue:2,dual:3,normal:4,ufo:5,mini:6,invert:7,restore:8};
+const rimFrame={pink:1,blue:2,dual:3,normal:4,ufo:5,mini:6,invert:7,restore:8};
 const rimWidth=100,rimHeight=180;
+const ringSpriteTop=(rimHeight-rimWidth)/2,ringMarkerSize=38;
 function wallPattern(ctx,atlas,theme){
  const tile=document.createElement('canvas');
  tile.width=tile.height=wallSize;
@@ -360,14 +361,12 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   portalSprite(x,y,frame,height);
  }
  function speedPortals(){
-  for(const portal of course.speedPortals??[]){
+  if(!speedAtlas?.naturalWidth)return;
+  for(const portal of course.speedPortals){
    const x=drawX(portal.x);
    if(x<-48||x>W+48)continue;
    const {top,bottom}=tunnelAt(course,portal.x),y=(top+bottom)/2;
-   const color=['','#72deff','#89ff57','#ff94ee'][portal.tier];
-   if(speedAtlas.naturalWidth)ctx.drawImage(speedAtlas,(portal.tier-1)*160,0,160,136,x-27,y-27,54,46);
-   const text=portal.tier+'×';
-   ctx.save();ctx.textAlign='center';label(ctx,text,x,y+32,13,color);ctx.restore();
+   ctx.drawImage(speedAtlas,(portal.tier-1)*160,0,160,136,x-27,y-23,54,46);
   }
  }
  function cueArrow(x,y,direction,clock,near=false){
@@ -394,14 +393,16 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
  }
  function nineRings(s){
+  if(!portalRims?.naturalWidth)return;
+  const radius=ringMarkerSize/2;
   for(const [i,gate] of course.gates.entries()){
    const x=drawX(gate.x);
-   if(x>W+30)break;
-   if(x<-30)continue;
+   if(x>W+radius)break;
+   if(x<-radius)continue;
    const {top,bottom}=tunnelAt(course,gate.x),y=(top+bottom)/2;
-   ctx.save();ctx.globalAlpha=s.passed>i?.5:.9;
-   portalSprite(x,y,'ring',(bottom-top)*.69);ctx.restore();
-   label(ctx,String(i+1),x+(bottom-top)*.17,y+3,12,'#ffe6bb');
+   ctx.save();ctx.globalAlpha=s.passed>i?.26:.57;
+   ctx.drawImage(portalRims,0,ringSpriteTop,rimWidth,rimWidth,x-radius,y-radius,ringMarkerSize,ringMarkerSize);
+   ctx.restore();
   }
  }
  function orbs(s,reduced){
@@ -544,7 +545,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    else if(obstacle.kind==='block')drawBlock(obstacle);
    else shard(obstacle);
   }
-  if(speedAtlas)speedPortals();
+  speedPortals();
   if(course.miniAt){
    const entry=tunnelAt(course,course.miniAt);
    portal(drawX(course.miniAt),(entry.top+entry.bottom)/2,'#ffa0fc','mini');
