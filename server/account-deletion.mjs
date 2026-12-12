@@ -40,6 +40,8 @@ export function accountDeletion(sqlite,{origin,account,forgotSessions,clearedCoo
    if(!record)reject('Open the game to find your account.',404);
    if(activeBan(record,now))reject('This account is currently restricted.',403);
    const id=record.player_id;
+   // Disband the room before a cascading deletion removes any reserved cards.
+   sqlite.prepare('DELETE FROM krillion_rooms WHERE code IN (SELECT code FROM krillion_seats WHERE player_id=?)').run(id);
    sqlite.prepare(`INSERT INTO game_account_deletions(discord_id,available_at) VALUES(?,?)
     ON CONFLICT(discord_id) DO UPDATE SET available_at=excluded.available_at`).run(discordId,until);
    sqlite.prepare('DELETE FROM game_trades WHERE sender_id=? OR recipient_id=?').run(id,id);

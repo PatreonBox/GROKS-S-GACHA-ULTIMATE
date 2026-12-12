@@ -126,3 +126,19 @@
  .minesweeper-dialog .minefield .minefield-actions .gd-ui-icon{width:14px}
  .minesweeper-dialog .minefield-score{flex:1;display:flex;justify-content:center;gap:7px}
 }
+.arcade-game-dialog.minesweeper-dialog.dark-mine{
+ background:linear-gradient(#032452a8,#030e29c7),url('/arcade-art/circuit-backdrop.webp') center/cover;outline-color:#1c5f99
+}
+.minesweeper-dialog.dark-mine :is(.arcade-game-header,.arcade-outcome,.minefield-guide,.minefield-play),
+.minesweeper-dialog.dark-mine .minefield :is(.minefield-guide p,.minefield-guide h3,.minefield-guide h4,.minefield-status,.minefield-swipe,.minefield-legend b,.minefield-score span,.minefield-score strong){
+ color:#effaff
+}
+.minesweeper-dialog.dark-mine :is(.minefield-guide,.minefield-play){background:#06152be8;border-color:#67ceff;box-shadow:0 3px #030916}
+.minesweeper-dialog.dark-mine .minefield :is(.minefield-legend li,.minefield-score,kbd){background:#183654}
+.minesweeper-dialog.dark-mine .minefield-scroll{background:#0368a9;border-color:#65defb}
+.minesweeper-dialog.dark-mine .minefield-cell{background:#052461 url('/arcade-art/normal-block.webp') center/100% 100%;border:0;box-shadow:none}
+.minesweeper-dialog.dark-mine .minefield-cell[data-state=open]{background:#06122c}
+.minesweeper-dialog.dark-mine .minefield-cell[data-state=flagged]{background-color:#56450c;box-shadow:inset 0 0 0 2px #fec345}
+.minesweeper-dialog.dark-mine .minefield.with-numbers .minefield-number{color:#adfaff}
+.minesweeper-dialog.dark-mine .minefield-cell:is([data-state=triggered],[data-state=wrong]){background:#ff7385}
+.minesweeper-dialog.dark-mine .minefield-cell[data-state=mine]{background:#afdbff}

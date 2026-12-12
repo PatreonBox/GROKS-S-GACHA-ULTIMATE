@@ -11,6 +11,7 @@ import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {cardGrowth,drillCardXpPerClear} from './card-growth.js';
+import {krillionFeature,openKrillion} from './krillion.js';
 import {gameCommand} from './game-client.js';
 import {createFeedPicker} from './card-feed-picker.js';
 import {openTrainingPicker} from './training-picker.js';
@@ -30,7 +31,7 @@ import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './ar
 
 import {remixes,findPlayableRemix,keyTarget,remixKeyReward} from './remixes.js';
 import {arcadeKeysLeft} from './arcade-keys.js';
-import {arcadeCategories,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
+import {keyTimer,resetClock,arcadeCategories,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
 import {openRunner} from './remix-runner.js';
 import {openTidalVideo} from './tidal-video-runner.js';
@@ -104,6 +105,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function timer(){
   if(!visible||document.hidden||!wallet)return;
+  if(arcadePage){
+   const timer=root.querySelector('[data-key-reset]');
+   if(timer){
+    const value=resetClock();
+    if(value>timer.textContent&&!runner?.open)render();
+    timer.textContent=value;
+   }
+  }
   const recovering=Object.values(wallet.injuries||{}).filter(n=>n>Date.now()).length;
   if(recovering<lastInjured){sound.play('heal');feedback='Recovery complete. Your healed cards are ready.';if(!playback)render()}
   lastInjured=recovering;
@@ -323,7 +332,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<div class="mini-mode-grid"><article><h3>'+newBadge(remixGuideId(r))+gdText('Normal')+'</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+gdText(saved+'%')+'</p>'+playButton('normal','Normal')+'</article>'+
    '<article><h3>'+gdText('Endless')+'</h3><p>'+ico('demonKey')+' Collect a key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
    (r.id===tidalVideoId?'<article class="breakwater-option"><h3>'+gdText('Breakwater')+'</h3><p>Original practice course with ramps and moving saws</p>'+playButton(breakwaterMode,'Breakwater')+'</article>':'')+'</div>'+
-   '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,r.id)+' / 5 left for '+enc(r.level)+' today · '+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
+   '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,r.id)+' / 5 left for '+enc(r.level)+' today · '+keyTimer()+' · '+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
    arcadeRankings.endless(r.id,r.level)+
    '<details class="mini-remix-arena"><summary>Remix Arena · '+win+' wins</summary><p>'+enc(r.rule)+' '+(saved===100?'Your normal clear gives +1 starting charge.':'Clear Normal for +1 starting charge.')+'</p>'+
    (ready?'<button type="button" class="outline" data-start>Enter remix arena</button>':'<a class="outline" href="#battle/arena">Set up your squad</a>')+' <button type="button" class="outline" data-preview-cue>Hear card sound</button></details>';
@@ -331,6 +340,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function remixArtwork(level){return enc(level.art||coverSource(level.levelId??level.id));}
  function arcadeLobby(ready){
   const game=selectedArcadeGame(),geometry=arcadeCategory==='geometry-dash';
+  if(arcadeCategory==='fun')return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="fun">'+arcadeTabs('fun')+krillionFeature()+'</section>';
   const legacy=geometry?remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(!game&&level.id===selection.id)+'" style="--course-color:'+level.color+'">'+
    '<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+remixArtwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join(''):'';
   const games=(geometry?[]:arcadePuzzleGames).map(choice=>arcadeTile(choice,choice===game)).join('');
@@ -482,8 +492,14 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const remix=hub&&hub.querySelector('.mini-remix-arena');
   if(remix)remix.open=position?.remixOpen??false;
   const control=anchor&&root.querySelector(anchor.selector);
-  // Selecting a different preview can change the list's position on the page.
-  const top=control?window.scrollY+control.getBoundingClientRect().top-anchor.top:position?.top;
+  // Shorter banners can shrink the document below the current scroll position.
+  // Leave only the missing space after the board, without moving the controls.
+  if(hub&&position?.top){
+   const shortfall=position.top+document.documentElement.clientHeight-document.documentElement.scrollHeight;
+   const wrapper=root.querySelector('.battle-content');
+   if(shortfall>0)wrapper.style.paddingBottom=(parseFloat(getComputedStyle(wrapper).paddingBottom)+shortfall)+'px';
+  }
+  const top=hub?position?.top:control?window.scrollY+control.getBoundingClientRect().top-anchor.top:position?.top;
   if(top!==undefined&&Math.abs(window.scrollY-top)>.5)window.scrollTo({top,behavior:'instant'});
   control?.focus({preventScroll:true});
  }
@@ -611,6 +627,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('previewCue'in d&&selection){sound.stop();sound.play(selection.cue);return}
   if(arcadePage&&Object.hasOwn(arcadeCategories,d.arcadeCategory)&&d.arcadeCategory!==arcadeCategory){
    arcadeCategory=d.arcadeCategory;sound.play('select');render(el);return;
+  }
+  if(arcadePage&&arcadeCategory==='fun'&&d.krillion&&!runner?.open){
+   runner=openKrillion({sound,mode:d.krillion,applyWallet});
+   runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)refreshCollection()},{once:true});
+   return;
   }
   if(arcadePage&&d.arcadeGame){
    if(arcadeCategory!=='puzzle')return;

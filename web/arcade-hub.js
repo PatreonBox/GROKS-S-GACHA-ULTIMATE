@@ -3,22 +3,22 @@ import {mountNonogram} from './puzzle-nonogram.js';
 import {arcadeTrack} from './arcade-track.js';
 import {gameCommand,gameSession} from './game-client.js';
 import {arcadeKeysLeft,puzzlePayout} from './arcade-keys.js';
-import {nonogramPuzzle,inks} from './puzzle-nonogram-data.js';
+import {nonogramPuzzle,inks,nonogramPuzzleCount} from './puzzle-nonogram-data.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 
 export const arcadeDifficulties=['easy','normal','hard'];
 const label=value=>value[0].toUpperCase()+value.slice(1);
-export const arcadeCategories={'geometry-dash':{name:'Geometry Dash',icon:'minigames'},puzzle:{name:'Puzzle',icon:'grid'}};
+export const arcadeCategories={'geometry-dash':{name:'Geometry Dash',icon:'category-gd.png'},puzzle:{name:'Puzzle',icon:'category-puzzle.webp'},fun:{name:'Fun',icon:'category-fun.png'}};
 export const arcadePuzzleGames=[
- {id:'nonogram',title:'Nonogram',mode:'Pixel art',description:'Pick your paint and follow the colored clues. Discover 12 pictures in each of four collections per difficulty.',
+ {id:'nonogram',title:'Nonogram',mode:'Pixel art',description:'Pick your paint and follow the colored clues. Discover '+nonogramPuzzleCount+' pictures in each of four collections per difficulty.',
   accent:'#8ce7ff',sizes:['5 × 5','10 × 10','15 × 15'],mount:mountNonogram},
  {id:'minesweeper',title:'Minesweeper',mode:'Mine hunt',description:'Read the faces, flag the mines and open every safe tile. Your first tap is always safe.',
   accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','30 × 16 · 99 mines'],mount:mountMinesweeper}
 ];
 export function arcadeTabs(category){
  return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category">'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
-  '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'">'+ico(icon)+gdText(name)+'</button>').join('')+'</div>';
+  '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'"><img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+'</button>').join('')+'</div>';
 }
 function sprite(category,index){
  const {solution,colors,size}=nonogramPuzzle('normal',category,index);
@@ -33,6 +33,13 @@ export function arcadeTile(game,active){
  return '<button type="button" data-arcade-game="'+game.id+'" aria-pressed="'+active+'" style="--course-color:'+game.accent+'">'+
   gameArt(game)+'<span><small>'+game.mode+'</small><strong>'+game.title+'</strong></span></button>';
 }
+export function resetClock(now=Date.now()){
+ const left=86400-Math.floor(now/1000)%86400;
+ return [Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(v=>String(v).padStart(2,'0')).join(':');
+}
+export function keyTimer(){
+ return '<span class="key-clock" title="Midnight UTC">Reset in <time data-key-reset>'+resetClock()+'</time></span>';
+}
 export function arcadeFeatured(game,difficulty,wallet){
  const {title,description,sizes}=game;
  return '<div class="arcade-featured" data-feature="'+game.id+'"><div class="remix-preview arcade-featured-art">'+gameArt(game)+
@@ -42,7 +49,7 @@ export function arcadeFeatured(game,difficulty,wallet){
    '<img src="/assets/faces/'+id+'.webp" alt=""><span>'+gdText(label(id))+
    '<small>'+sizes[i]+'</small><small>'+ico('demonKey')+' +'+puzzlePayout[id]+'</small></span></button>').join('')+'</div>'+
   '<button type="button" class="game-play-button primary" data-arcade-play aria-label="Play '+title+'">'+ico('gamePlay')+gdText('Play')+'</button></div>'+
-  '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,game.id)+' / 5 Demon Keys left for '+title+' today · Resets at midnight UTC</p></div>';
+  '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,game.id)+' / 5 Demon Keys left for '+title+' today · '+keyTimer()+'</p></div>';
 }
 
 const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.52],
@@ -54,11 +61,27 @@ export function openArcadeGame(game,{difficulty,sound,applyWallet}){
  dialog.innerHTML=`<header class="arcade-game-header">
   <button type="button" class="outline" data-help-toggle aria-expanded="true">${ico('info')}<span>Hide info</span></button>
   <h2 id="arcadeGameTitle">${gdText(game.title)}</h2><strong>${label(difficulty)}</strong>
+  ${game.id==='minesweeper'?'<button type="button" class="outline" data-mine-theme></button>':''}
   <button type="button" class="outline" data-zoom aria-pressed="false">Zoom</button>
   <button type="button" class="iconbtn" data-arcade-close aria-label="Back to Mini Games">${ico('exit')}</button></header>
-  <div class="arcade-outcome" role="status"></div><div data-arcade-game-root></div>`;
- const root=dialog.querySelector('[data-arcade-game-root]'),result=dialog.querySelector('.arcade-outcome');
+  <div class="arcade-outcome"><span role="status"></span> · ${keyTimer()}</div><div data-arcade-game-root></div>`;
+ const root=dialog.querySelector('[data-arcade-game-root]'),result=dialog.querySelector('.arcade-outcome [role=status]');
+ const clock=dialog.querySelector('[data-key-reset]');
+ const ticking=setInterval(()=>{clock.textContent=resetClock()},1000);
  dialog.querySelector('[data-arcade-close]').onclick=()=>dialog.close();
+ const theme=dialog.querySelector('[data-mine-theme]');
+ if(theme){
+  let dark=false;
+  try{dark=localStorage.getItem('gdk.mine.dark')==='1'}catch{}
+  function paintTheme(){
+   dialog.classList.toggle('dark-mine',dark);
+   theme.setAttribute('aria-pressed',String(dark));
+   theme.setAttribute('aria-label','Dark mode');
+   theme.textContent=dark?'☀ Light':'☾ Dark';
+  }
+  theme.onclick=()=>{dark=!dark;paintTheme();try{localStorage.setItem('gdk.mine.dark',dark?'1':'0')}catch{}};
+  paintTheme();
+ }
  const zoom=dialog.querySelector('[data-zoom]');
  zoom.onclick=()=>{
   const on=dialog.classList.toggle('zoom-board');
@@ -136,7 +159,7 @@ export function openArcadeGame(game,{difficulty,sound,applyWallet}){
    retry.onclick=()=>start(category);root.append(retry);
   }
  }
- dialog.addEventListener('close',()=>{cleanup?.();music.destroy();dialog.remove()},{once:true});
+ dialog.addEventListener('close',()=>{clearInterval(ticking);cleanup?.();music.destroy();dialog.remove()},{once:true});
  document.body.append(dialog);dialog.showModal();
  sound.playGameStart({level:.4});music.play();void start();
  return dialog;

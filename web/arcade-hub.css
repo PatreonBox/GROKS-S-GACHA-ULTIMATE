@@ -1,7 +1,7 @@
 .arcade-category-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px}
 .arcade-category-tabs button,.arcade-difficulties button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
 .arcade-category-tabs button[aria-pressed=true],.arcade-difficulties button[aria-pressed=true]{
- --gd-plate:var(--gd-green);--gd-ink:#152600;--gd-letter-shadow:0 1px #efffb0
+ --gd-plate:var(--gd-green);--gd-ink:#fff;--gd-letter-shadow:0 2px #193605
 }
 .arcade-category-tabs .gd-ui-icon{width:24px;height:24px;object-fit:contain}
 .arcade-hub .arcade-course-grid{margin-bottom:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -135,4 +135,31 @@
  .minesweeper-dialog .minefield[data-size="16"] .minefield-grid{--mine-cell:clamp(16px,calc((100cqw - 16px)/16 - 1px),36px)}
  .arcade-game-dialog.minesweeper-dialog.zoom-board .minefield .minefield-grid{--mine-cell:36px}
  .arcade-game-dialog.minesweeper-dialog.zoom-board .minefield-scroll{max-height:calc(100dvh - 286px)}
+}
+.arcade-hub{overflow-anchor:none}
+.arcade-hub .arcade-category-tabs{
+ display:grid;grid-template-columns:1.48fr 1fr .85fr;gap:clamp(6px,1vw,13px);
+ width:min(100%,870px);margin-block:3px 18px
+}
+.arcade-hub .arcade-category-tabs button{
+ min-width:0;min-height:66px;font-size:clamp(14px,1.55vw,21px);padding:6px;gap:clamp(6px,1vw,14px)
+}
+.arcade-hub .arcade-category-tabs .gd-ui-icon{width:39px;height:39px;filter:drop-shadow(0 2px 0 #1a162880);flex:none}
+.arcade-hub .arcade-category-tabs button[aria-pressed=true]{outline:2px solid #ffe68e;outline-offset:2px}
+.arcade-hub .arcade-difficulties button[aria-pressed=true] small,.arcade-game-dialog button.primary,.arcade-game-dialog .minefield-actions button[aria-pressed=true]{
+ color:white;--gd-ink:white;text-shadow:0 1px 0 #17380a,1px 0 #17380a,-1px 0 #17380a,0 -1px #17380a
+}
+.key-clock{display:inline-block;font-variant-numeric:tabular-nums}
+.minesweeper-dialog:not(.dark-mine) .key-clock time{color:#194d7a}
+.key-clock time{color:#ffec8a;font-weight:800}
+.arcade-game-dialog [data-mine-theme]{font-size:14px;padding:5px 12px;min-height:42px}
+@media(max-width:720px){
+ .arcade-hub .arcade-category-tabs{grid-template-columns:1.45fr 1fr .9fr;margin-bottom:13px}
+ .arcade-hub .arcade-category-tabs button{flex-direction:column;font-size:clamp(10px,2.75vw,16px);gap:6px;line-height:1.12;padding:6px 2px}
+ .arcade-hub .arcade-category-tabs .gd-ui-icon{width:31px;height:31px}
+ .arcade-game-dialog.minesweeper-dialog .arcade-game-header{grid-template-columns:1fr auto auto}
+ .minesweeper-dialog .arcade-game-header h2{grid-column:1;grid-row:1}
+ .minesweeper-dialog .arcade-game-header strong{grid-column:2;grid-row:1;font-size:14px}
+ .arcade-game-dialog .arcade-game-header [data-mine-theme]{grid-column:2;grid-row:2}
+ .arcade-game-dialog .arcade-game-header button:is([data-mine-theme],[data-help-toggle],[data-zoom]){font-size:13px;padding:4px 8px}
 }

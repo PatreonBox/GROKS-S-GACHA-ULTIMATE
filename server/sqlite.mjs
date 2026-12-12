@@ -24,6 +24,15 @@ export function openGameDatabase(filename) {
 
  // The game uses the same prepared queries and atomic writes on D1 and SQLite.
  const DB={
+  // Small, synchronous multiplayer transitions share one SQLite snapshot.
+  immediate(fn){
+   sqlite.exec('BEGIN IMMEDIATE');
+   try{
+    const result=fn(sqlite);
+    if(result?.then)throw Error('A synchronous transaction cannot await work.');
+    sqlite.exec('COMMIT');return result;
+   }catch(error){sqlite.exec('ROLLBACK');throw error}
+  },
   prepare(sql){return {bind(...args){
    const statement=sqlite.prepare(sql);
    return {run:()=>({meta:statement.run(...args)}),all:()=>({results:statement.all(...args)})};

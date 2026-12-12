@@ -3030,3 +3030,153 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
  }
  assert.equal((await f.command(player,'puzzle.finish',{token,answer})).result.demonKeys,3);
 });
+
+import {questionBank,matchAnswer,scoreAnswer} from '../server/krillion-data.mjs';
+import {balanced as stakesBalance} from '../server/krillion-cards.mjs';
+import {cue as jumpCue} from '../web/krillion-track.js';
+const krBank=questionBank(path=>JSON.parse(readFileSync(new URL('../web'+path,import.meta.url))));
+const krApi='/api/krillion';
+function krFixture(t,n=2){
+ const f=tradeFixture(t);
+ const users=Array.from({length:n},(_,i)=>f.player('runner'+i,40));
+ const act=(u,action,r,extra={},status)=>f.json(u,krApi,action?{action,code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:undefined,status);
+ async function room(wager=false){
+  let {room:r}=await act(users[0],'host',null,{wager});
+  for(const u of users.slice(1))r=(await act(u,'join',r)).room;
+  if(wager)for(const u of users){
+   const {cards}=await f.json(u,krApi+'?cards=1');
+   const card=cards.find(x=>!x.locked);
+   assert.ok(card,JSON.stringify(cards));
+   const {id,finish,copies}=card;
+   r=(await act(u,'stake',r,{card:{id,finish,key:copies[0].key}})).room;
+  }
+  return r;
+ }
+ async function start(r){
+  for(const u of users)r=(await act(u,'ready',r,{ready:true})).room;
+  return (await act(users[0],'start',r)).room;
+ }
+ async function play(r,winners=users){
+  const bank=await krBank;
+  for(let i=0;i<5;i++){
+   assert.equal(r.phase,'question');
+   assert.equal(r.index,i);
+   assert.equal(r.question.text,bank.get(r.question.id).text);
+   const answer=bank.get(r.question.id).names.values().next().value;
+   for(const [j,u] of users.entries()){
+    r=(await act(u,'answer',r,{answer:winners.includes(u)?answer:''})).room;
+    if(j===0&&users.length>1){
+     const opponent=(await act(users[1])).room;
+     assert.equal(opponent.answers,undefined);
+     assert.equal(opponent.prompts,undefined);
+     assert.equal(opponent.players[0].answered,true);
+     assert.equal(opponent.history.length,i);
+     assert.equal(opponent.question.names,undefined);
+     await act(u,'answer',r,{answer:'retry'},409);
+    }
+   }
+   assert.equal(r.phase,'reveal');
+   const stats=r.history.at(-1);
+   assert.equal(stats.samples,users.length);
+   assert.equal(stats.scores[0].percentage,100*winners.length/users.length);
+   assert.ok(stats.median!==null);
+   for(const u of users)r=(await act(u,'next',r)).room;
+  }
+  return r;
+ }
+ return {...f,act,users,room,start,play};
+}
+
+test('GDKrillion scores only conservative typo matches, has 20 prompts and reserves the rare recording',async()=>{
+ const b=await krBank,q=b.get('main');
+ assert.equal(b.size,20);
+ assert.ok(b.get('anydemon').keys.length>10000);
+ assert.ok(matchAnswer(q,'Stero Madness').corrected);
+ assert.equal(matchAnswer(q,'Stereo'),null);
+ assert.equal(matchAnswer(q,'Theory of Everything 3'),null);
+ assert.equal(matchAnswer(q,'Stereo Madness').corrected,false);
+ const wide=b.get('anydemon');
+ const hundred=scoreAnswer(wide,{key:wide.keys.at(-1),corrected:false},new Map(),0);
+ assert.equal(hundred.distance,100);
+ assert.equal(scoreAnswer(wide,{key:wide.keys.at(-1),corrected:true},new Map(),0).distance,99);
+ for(let x=0;x<100;x++)assert.notEqual(jumpCue(x),'gdklegend');
+ assert.equal(jumpCue(100),'gdklegend');
+ assert.equal(stakesBalance([40,60,100].map(value=>({stake:{value}}))),true);
+ assert.equal(stakesBalance([39,100].map(value=>({stake:{value}}))),false);
+});
+test('GDKrillion solo first answers, daily rewards, timeouts and reconnects',async t=>{
+ const f=krFixture(t,1),[u]=f.users;
+ let r=(await f.act(u,'solo')).room;
+ assert.equal(r.solo,true);
+ assert.equal(r.question.level,'Easy');
+ assert.equal((await f.act(u)).room.code,r.code);
+ assert.equal((await f.act(u)).room.players[0].leaves,undefined);
+ await f.act(u,'focus',r,{away:true},400);
+ r=await f.play(r);
+ assert.equal(r.winner,u.id);assert.equal(r.keys,1);
+ assert.equal((await f.act(u)).keys,4);
+ await f.act(u,'leave',r);
+ r=(await f.act(u,'solo')).room;
+ f.sqlite.prepare('UPDATE krillion_rooms SET game=json_set(game,\'$.deadline\',0),deadline=0').run();
+ const timeout=(await f.act(u)).room;
+ assert.equal(timeout.phase,'reveal');assert.equal(timeout.history[0].scores[0].name,'Time up');
+ await f.act(u,'answer',r,{answer:'late'},409);
+});
+test('GDKrillion four-way ties allow only tied players to throw again and hide moves',async t=>{
+ const f=krFixture(t,4),[a,b,c,d]=f.users;
+ const lobby=await f.room();
+ await f.act(f.player('extra'),'join',lobby,{},400);
+ let r=await f.play(await f.start(lobby));
+ assert.equal(r.phase,'duel');
+ assert.equal(new Set(r.players.map(x=>x.ft)).size,1);
+ r=(await f.act(a,'answer',r,{answer:'rock'})).room;
+ assert.equal((await f.act(d)).room.answers,undefined);
+ for(const p of [b,c,d])r=(await f.act(p,'answer',r,{answer:p===b?'rock':'scissors'})).room;
+ assert.deepEqual(r.contenders,[a.id,b.id]);
+ await f.act(d,'answer',r,{answer:'paper'},400);
+ await f.act(b,'answer',r,{answer:'paper'});
+ r=(await f.act(a,'answer',r,{answer:'rock'})).room;
+ assert.equal(r.winner,b.id);
+});
+test('GDKrillion wagers lock physical copies and settle a four-player pot exactly once',async t=>{
+ const f=krFixture(t,4),[a,b]=f.users;
+ const [row]=await tradePool('Easy');
+ for(const u of f.users)f.card(u,row,2,1);
+ let lobby=await f.room(true);
+ assert.equal(lobby.balanced,true);
+ await f.act(b,'start',lobby,{},400);
+ let r=await f.start(lobby);
+ assert.throws(()=>f.sqlite.prepare("UPDATE game_cards SET card='{}' WHERE player_id=?").run(a.id),/krillion_locked/);
+ assert.throws(()=>f.sqlite.prepare('DELETE FROM game_cards WHERE player_id=?').run(b.id),/krillion_locked/);
+ await f.act(b,'leave',r,{},400);
+ r=await f.play(r,[a]);
+ assert.equal(r.winner,a.id);
+ assert.equal(f.owned(a,row[0]).copies,5);
+ assert.equal(f.owned(b,row[0]).copies,1);
+ assert.equal((await f.act(a)).remaining,2);
+ await f.act(a,'next',r);assert.equal(f.owned(a,row[0]).copies,5);
+});
+test('GDKrillion void after four focus losses returns cards, counts starts and allows casual play after the limit',async t=>{
+ const f=krFixture(t),[a,b]=f.users,[row]=await tradePool('Easy');
+ for(const u of f.users)f.card(u,row,2);
+ for(let i=0;i<3;i++){
+  let r=await f.start(await f.room(true));
+  for(let j=0;j<4;j++){
+   await f.act(a,'focus',r,{away:true});
+   await f.act(a,'focus',r,{away:true});
+   r=(await f.act(a,'focus',r,{away:false})).room;
+   if(j===2)await f.act(b,'void',r,{},400);
+  }
+  assert.equal(r.players[0].leaves,4);
+  await f.act(a,'void',r,{},400);
+  r=(await f.act(b,'void',r)).room;
+  assert.equal(r.winner,null);
+  assert.equal(f.owned(b,row[0]).copies,2);
+  for(const u of f.users)await f.act(u,'leave',r);
+ }
+ await f.act(a,'host',null,{wager:true},400);
+ assert.equal((await f.act(a)).remaining,0);
+ assert.equal((await f.room(false)).wager,false);
+ f.sqlite.prepare('UPDATE krillion_daily SET day=day-1').run();
+ assert.equal((await f.act(a)).remaining,3);
+});

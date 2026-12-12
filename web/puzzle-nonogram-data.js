@@ -21,7 +21,10 @@ const designs={
   ['Insane Demon','OPK','1.2.1/12121/K111K/1KKK1/.2K2.'],
   ['Extreme Demon','RYK','2.1.2/11111/2K1K2/1KKK1/.K1K.'],
   ['Auto','WCK','.111./1K1K1/11111/1KKK1/.121.'],
-  ['Unrated','WBK','.111./1KKK1/11KK1/11111/.1K1.']
+  ['Unrated','WBK','.111./1KKK1/11KK1/11111/.1K1.'],
+  ['Wink','CYK','.111./1K111/111KK/1KK11/.11K.'],
+  ['Happy Demon','VPK','2...2/21112/1K1K1/11211/.KKK.'],
+  ['Blushing','PCW','.111./1K1K1/21112/11311/.111.']
  ],
  cubes:[
   ['Starter','LCG','11111/1K1K1/11111/1KKK1/22222'],
@@ -29,13 +32,16 @@ const designs={
   ['Split','BCW','11112/1K122/11222/122K2/22222'],
   ['Core','VCW','11111/12221/12321/12221/11111'],
   ['X Factor','YOK','21112/12121/11211/12121/21112'],
-  ['Gears','VPC','1.1.1/.222./12321/.222./1.1.1'],
+  ['Gears','VPC','22222/1K1K1/12121/1K3K1/22222'],
   ['Pulse','CRW','11111/11211/12121/21112/33333'],
   ['Skull','WVK','.111./11111/1K1K1/11211/.1.1.'],
   ['Neon Cat','PLC','1...1/11111/1K1K1/11211/.111.'],
-  ['Twin Peaks','BWC','11111/12121/21212/11111/33333'],
+  ['Glacier','BCW','11111/1K1K1/11111/13331/22222'],
   ['Hollow','GYC','22222/21.12/2.3.2/21.12/22222'],
-  ['Cyclone','OPR','11112/22212/21112/21222/21111']
+  ['Cyclone','OPR','11112/22212/21112/21222/21111'],
+  ['Laser Eyes','RKW','11111/13331/12221/11111/22222'],
+  ['Mint','GCW','22222/1K1K1/11111/1KK11/111K1'],
+  ['Gold Rush','YOW','11111/1K1K1/12121/1KKK1/22222']
  ],
  currency:[
   ['Gold Coin','YOW','.222./21112/21312/21112/.222.'],
@@ -49,7 +55,10 @@ const designs={
   ['Ice Shard','CBW','..3../.131./11322/.122./..2..'],
   ['Poison Drop','LGP','..2../.212./21112/21132/.222.'],
   ['Shadow Shard','VPK','1...1/11.11/12221/.212./..2..'],
-  ['Treasure','YRO','.111./12221/11311/12321/11111']
+  ['Treasure','YRO','.111./12221/11311/12321/11111'],
+  ['Diamond Shard','CWV','..2../.211./21113/.113./..3..'],
+  ['Chest Key','YOW','111../1.1../111../...21/...22'],
+  ['Heart','RPW','.1.1./13111/11112/.112./..2..']
  ],
  controls:[
   ['Play','LYG','1..../12.../1221./12.../1....'],
@@ -63,10 +72,40 @@ const designs={
   ['Jump Pad','YOK','..2../.212./21.12/...../11111'],
   ['Portal','CBW','.111./12.21/12.21/12.21/.111.'],
   ['Volume','VWP','..1../.11.2/111.2/.11.2/..1..'],
-  ['Home','OYW','..1../.111./11111/.222./.232.']
+  ['Home','OYW','..1../.111./11111/.222./.232.'],
+  ['Spike','WRK','..1../..1../.121./.121./13331'],
+  ['Plus','GCW','..1../..1../11111/..2../..2..'],
+  ['Rewind','YOW','..1.2/.1122/11122/.1122/..1.2']
  ]
 };
-export const nonogramPuzzleCount=12;
+export const nonogramPuzzleCount=designs.cubes.length;
+
+// Draw the rim, eye sockets and mouth on the target grid, so a 15 × 15
+// portrait has sharper features than a scaled 5 × 5 stamp.
+function portrait(n,x,y,i,pal){
+ const t=n===10?2:3,mirror=Math.min(x,n-1-x),bottom=n-y-1;
+ if(!x||!y||!mirror||!bottom)return 'K';
+ const brow=Math.floor(n*.25),mouth=n-brow-2;
+ const iris=mirror>=brow&&mirror<brow+t;
+ if(i===8&&y<=2&&mirror<=2)return pal[2];
+ if((i===1||i===5||i===12)&&y===brow-1&&mirror>=brow-1&&mirror<brow+t-1)return 'K';
+ if(iris&&y>=brow&&y<brow+t+(i===7?1:0)){
+  if(i===12||i===9)return pal[2];
+  if(i&&i!==14&&mirror===brow&&y===brow)return 'W';
+  return 'K';
+ }
+ if(i===12&&y===brow+1&&mirror>=1&&mirror<brow)return pal[2];
+ if(i===8&&mirror===Math.floor(n/2)&&y===mouth-1)return pal[1];
+ if(mirror>=brow-1&&y>=mouth&&y<mouth+(n===15?2:1)){
+  if(i===5||i===1||i===7)return (x+y)%2===0?'K':'W';
+  if(i===13&&mirror<n/3)return pal[0];
+  return 'K';
+ }
+ if(i===13&&mirror===brow&&y===mouth-1)return 'K';
+ if(bottom===1||i===14&&mirror<=1||i===5&&(mirror===1||y===1))return pal[1];
+ if(i===9&&y===1||i===8&&mirror===1&&y===mouth-1)return pal[2];
+ return pal[0];
+}
 export function nonogramClues(line){
  const clues=[];
  let previous=0;
@@ -87,7 +126,8 @@ export function nonogramPuzzle(difficulty,category,index){
   const u=Math.floor(x/scale),v=Math.floor(y/scale);
   const base=rows5[v][u];
   let tone=palette[Number(base)-1]||base;
-  if(scale>1&&base!=='.'){
+  if(scale>1&&category==='cubes'&&[0,1,5,7,8,9,12,13,14].includes(index))tone=portrait(size,x,y,index,palette);
+  else if(scale>1&&base!=='.'){
    // Inset rim, face highlights and bevels are actual paint clues.
    if(category==='cubes'&&(x===0||x===size-1||y===0||y===size-1))tone='K';
    else if(category==='faces'){

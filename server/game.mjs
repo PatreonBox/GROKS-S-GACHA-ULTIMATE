@@ -16,6 +16,7 @@ import {applySaveTransfer,prepareSaveTransfer} from './save-transfer.mjs';
 import {updatedCollectionRep,collectionRep,collectionPower,powerIsCurrent,playerPosition,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
 import {maxPlayerLevel,playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {featureLevel,hasKeptKingdom} from '../web/level-access.js';
+import {krillionRequest} from './krillion.mjs';
 import {tradeLevelNotice} from '../web/trade-rules.js';
 import {discoveredVisitors,kingdomVisitors,settleKingdomVisitors} from './kingdom-visitors.mjs';
 import {kingdomDefences,kingdomForges,kingdomHouses,kingdomStats,maxTowerLevel,settleKingdomConstruction} from '../web/kingdom-rules.js';
@@ -631,6 +632,12 @@ export function gameRoutes(readJson,hasArt){
     const record=await profile(db,session.owner,false);
     return json(await adminArenaRank(db,record,request.method==='POST'?await readBody(request,1024):null));
    }
+   if(url.pathname==='/api/krillion'){
+    if(!owner)reject('Sign in to play GDKrillion.',401);
+    const record=await profile(db,owner,false);
+    if(!record)reject('Open the game to start your save.',401);
+    return json(await krillionRequest(db,record,request,url,request.method==='POST'?await readBody(request,2048):null,readJson));
+   }
    if(url.pathname==='/api/pvp'){
     if(!owner)reject('Sign in to play in PVP Arena.',401);
     const record=await profile(db,owner,false);
@@ -781,6 +788,7 @@ export function gameRoutes(readJson,hasArt){
    reject('Unknown save view.');
   }catch(error){
    if(error instanceof GameRequestError)return json({error:error.message,...error.details},error.status);
+   if(error.message?.includes('krillion_locked'))return json({error:'That card is in a GDKrillion wager. Try again after the match.'},409);
    console.error('Game API failed:',error.message);
    return json({error:'The game server could not save this change. Try again.'},503);
   }

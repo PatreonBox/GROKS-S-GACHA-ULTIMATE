@@ -65,6 +65,13 @@ const gameSamples={cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audi
  unlockGauntlet:'/reward-media/unlockGauntlet.ogg',
  gdQuit:'/reward-media/quit-sound-effect.mp3',gdUnlocked:'/reward-media/unlocked-sfx.mp3',gdUpgrade:'/reward-media/buy-item-geometry-dash.mp3',
  placeFlag:'/arcade-audio/place-flag.mp3',
+ gdkninja:'/arcade-audio/gdk-ninja.mp3',
+ gdkretro:'/arcade-audio/gdk-retro.mp3',
+ gdkpad:'/arcade-audio/gdk-pad.mp3',
+ gdkboing:'/arcade-audio/gdk-boing.mp3',
+ gdkhigh:'/arcade-audio/gdk-high.mp3',
+ gdklegend:'/arcade-audio/gdk-legend.mp3',
+
  portalBloop1:'/assets/audio/floraphonic-bloop-1-184019.mp3',portalBloop2:'/assets/audio/floraphonic-bloop-2-186531.mp3',
  difficultyDrop:'/arcade-audio/training/sub-drop.mp3',
  forgeCharge:'/arcade-audio/training/forge-charge.mp3',forgeHammer1:'/arcade-audio/training/hammer-1.mp3',
@@ -75,6 +82,13 @@ const gameSamples={cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audi
  arenaPhysical:'/campaign-sfx/gd-arena-physical.mp3',
  expFly:'/assets/audio/exp-fly.mp3',levelSingle:'/assets/audio/player-level-up.mp3',levelMulti:'/assets/audio/player-level-multi.mp3',levelMilestone:'/assets/audio/player-level-milestone.mp3'};
 const gameCues={
+ gdkninja:[[0,null],null,'gameMove','gdkninja'],
+ gdkretro:[[0,null],null,'gameMove','gdkretro'],
+ gdkpad:[[0,null],null,'gameMove','gdkpad'],
+ gdkboing:[[0,null],null,'gameMove','gdkboing'],
+ gdkhigh:[[0,null],null,'gameMove','gdkhigh'],
+ gdklegend:[[0,null],null,'gameMove','gdklegend'],
+
  forgeCharge:[[0,null],null,'gameStart','forgeCharge'],
  forgeHammer1:[[0,null],null,'impact','forgeHammer1'],
  forgeHammer2:[[0,null],null,'impact','forgeHammer2'],

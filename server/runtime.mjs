@@ -4,7 +4,7 @@ import {statSync} from 'node:fs';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import worker,{settleInactivePvp} from '../dist/server/index.js';
+import worker,{settleInactivePvp,settleKrillion} from '../dist/server/index.js';
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
@@ -52,6 +52,7 @@ const extendDeadlines=sqlite.prepare('UPDATE game_pvp_matches SET deadline=deadl
 let arenaAccess=new AbortController();
 const arenaTimer=setInterval(()=>{
  if(maintenance.get().locked_at!==null)return;
+ settleKrillion(DB).catch(error=>console.error('GDKrillion deadline failed:',error.message));
  settleInactivePvp(DB).catch(error=>console.error('Arena deadline update failed:',error.message));
 },4000).unref();
 const maintenanceResponse=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -73,7 +74,10 @@ function manageMaintenance(request,url,owner){
   if(lockedAt!==null){
    sqlite.exec('BEGIN IMMEDIATE');
    try{
-    extendDeadlines.run(Math.max(0,now-lockedAt));
+    const pause=Math.max(0,now-lockedAt);
+    extendDeadlines.run(pause);
+    sqlite.prepare(`UPDATE krillion_rooms SET deadline=deadline+?,revision=revision+1,
+     game=json_set(game,'$.deadline',deadline+?,'$.revision',revision+1)`).run(pause,pause);
     openGame.run();
     sqlite.exec('COMMIT');
     arenaAccess=new AbortController();
@@ -123,7 +127,7 @@ const server=http.createServer(async(req,res)=>{
   const headers=new Headers(req.headers);
   headers.delete('oai-authenticated-user-id');
   const hasBody=!['GET','HEAD'].includes(req.method);
-  const watchingArena=req.method==='GET'&&url.pathname==='/api/pvp'&&url.searchParams.has('after');
+  const watchingArena=req.method==='GET'&&['/api/pvp','/api/krillion'].includes(url.pathname)&&url.searchParams.has('after');
   const watchController=watchingArena?new AbortController():null;
   if(watchController)res.once('close',()=>watchController.abort());
   const signal=watchController?AbortSignal.any([watchController.signal,arenaAccess.signal]):undefined;
@@ -146,7 +150,7 @@ const server=http.createServer(async(req,res)=>{
    }
    request.headers.delete('authorization');
   }
-  const lockedApi=url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/auth/')&&(!owner||url.pathname==='/api/pvp');
+  const lockedApi=url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/auth/')&&(!owner||url.pathname==='/api/pvp'||url.pathname==='/api/krillion');
   const lockResponse=()=>{
    const state=maintenanceState(maintenance.get());
    if(state.locked)return maintenanceResponse({error:'GD Kingdom is temporarily locked for maintenance.',maintenance:true,...state},503);

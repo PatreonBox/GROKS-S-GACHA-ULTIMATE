@@ -1,5 +1,5 @@
 import {ico} from './icons.js';
-import {inks,nonogramCategories,nonogramClues,nonogramPuzzle} from './puzzle-nonogram-data.js';
+import {inks,nonogramPuzzleCount,nonogramCategories,nonogramClues,nonogramPuzzle} from './puzzle-nonogram-data.js';
 import {gdText} from './gd-text.js';
 
 export function mountNonogram(root,{run,playSound,start,testing,finish}){
@@ -27,9 +27,9 @@ export function mountNonogram(root,{run,playSound,start,testing,finish}){
    ${toolbar.map(([key,name])=>`<button class="outline" type="button" data-tool="${key}">${name}</button>`).join('')}
    <button type="button" class="primary" data-next>New puzzle</button>
   </div>
-  <div class="puzzle-status"><strong>${nonogramCategories[category].label} · ${index+1}/12</strong><span role="status"></span></div>
+  <div class="puzzle-status"><strong>${nonogramCategories[category].label} · ${index+1}/${nonogramPuzzleCount}</strong><span role="status"></span></div>
   <div class="nono-scroll"><div role="grid" class="nonogram-board" aria-label="Color Nonogram" style="--n:${size};--left:${maxRuns(rows)};--top:${maxRuns(columns)}">
-   <div role="row"><div class="nono-size">${size}×${size}</div>${columns.map(line=>`<div role="columnheader">${clues(line)}</div>`).join('')}</div>
+   <div role="row"><div class="nono-size" title="${size} × ${size}">${size}×${size}</div>${columns.map(line=>`<div role="columnheader">${clues(line)}</div>`).join('')}</div>
    ${rows.map((line,y)=>`<div role="row"><div role="rowheader">${clues(line)}</div>${columns.map((_,x)=>`<div role="gridcell"><button type="button" class="nonogram-cell" data-cell="${y*size+x}" tabindex="${x+y?-1:0}"></button></div>`).join('')}</div>`).join('')}
   </div></div>
  </div></div>`;
