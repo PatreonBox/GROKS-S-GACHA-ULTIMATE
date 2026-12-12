@@ -49,9 +49,10 @@ import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,dif
 import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
-import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,groundAt,beatPlatformY,beePosition,remixPhysicsVersion} from '../web/remix-physics.js';
+import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,groundAt,beatPlatformY,beePosition,
+ remixPhysicsVersion,remixStep} from '../web/remix-physics.js';
 import {remixMusicTime} from '../web/remix-media.js';
-import {rewardEndlessRemix} from '../web/remix-endless.js';
+import {rewardEndlessRemix,endlessMilestones} from '../web/remix-endless.js';
 import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome,campaignView} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
@@ -4141,8 +4142,11 @@ test('LIMBO reveals keys at the mini portal, finishes after the outro and pays t
  const approach=course.tunnel.filter(node=>node.x>course.speed*1.1&&node.x<course.miniAt-70);
  assert.ok(Math.max(...approach.map(node=>node.top))>=Math.min(...approach.map(node=>node.bottom)));
  const width=({top,bottom})=>bottom-top;
- const previous=makeCourse(remix,{version:23});
- for(const node of approach)assert.deepEqual({top:node.top,bottom:node.bottom},tunnelAt(previous,node.x));
+ const previous=makeCourse(remix,{version:23}),paced=makeCourse(remix,{version:25});
+ for(let time=.7;time<limboMiniAt-.24;time+=.03){
+  const now=tunnelAt(course,time*course.speed),before=tunnelAt(paced,time*paced.speed);
+  assert.ok(Math.abs(now.top-before.top)<=8&&Math.abs(now.bottom-before.bottom)<=8);
+ }
  const {at,duration}=limboShuffle.at(-1),shuffleEnds=at+duration;
  const shuffle=course.tunnel.filter(node=>node.x>=20*course.speed&&node.x<=course.end);
  const mini=course.tunnel.filter(node=>node.x>=course.miniAt&&node.x<=course.end);
@@ -4314,11 +4318,11 @@ test('the server scores cube attempts using the same layout version as the clien
   const begin=await f.command(player,'remix.begin',args);
   assert.equal(begin.status,200);
   const {result:{token}}=await begin.json();
-  const course=makeCourse(remix,{version}),run=newAttempt(course);
+  const course=makeCourse(remix,{version}),run=newAttempt(course),step=remixStep(remix,version);
   let ticks=0;
-  while(advanceRunner(run,course,remix,STEP)==='running')ticks++;
+  while(advanceRunner(run,course,remix,step)==='running')ticks++;
   ticks++;
-  f.store(player.id,w=>{assert.equal(w.remixRun.version,version);w.remixRun.start-=ticks*STEP*1000;});
+  f.store(player.id,w=>{assert.equal(w.remixRun.version,version);w.remixRun.start-=ticks*step*1000;});
   const receipt=await f.command(player,'remix.finish',{token,proof:{ticks,trace:[]}});
   assert.equal(receipt.status,200);
   assert.equal((await receipt.json()).result.percent,Math.floor(run.x/course.end*100));
@@ -4331,33 +4335,39 @@ test('Nine Circles uses its bundled artist recording and starts with the wave',(
  assert.equal(course.musicSync,true);
  assert.equal(course.duration,32);
  assert.equal(course.gates.length,9);
- assert.equal(course.speedPortals.find(p=>p.tier===3).speed/course.speed,1.5);
+ assert.ok(Math.abs(course.speedPortals.find(p=>p.tier===3).speed-468.000156)<1e-6);
  const mp3=fs.readFileSync(new URL('../web/arcade-audio/nine-circles.mp3',import.meta.url));
  assert.equal(mp3.subarray(0,3).toString(),'ID3');
  assert.ok(mp3.subarray(0,220).includes(Buffer.from('NIGHTkilla')));
 });
 
-test('cube courses jump about 3.4 spike widths and clear with early and late inputs',()=>{
+test('arcade cubes use the shared reference motion and clear with early and late inputs',()=>{
  for(const remix of remixes.filter(r=>r.mode==='cube')){
   const course=makeCourse(remix),previous=makeCourse(remix,{version:6});
   assert.equal(Boolean(course.detachedLedges),remix.mark==='99%');
-  assert.ok(Math.abs(course.speed*2*course.cubePhysics.velocity/course.cubePhysics.gravity-102)<1e-9);
+  const step=remixStep(remix),physics=course.cubePhysics;
+  assert.equal(step,1/240);
+  assert.equal(physics.velocity,11.1800318*60);
+  assert.equal(physics.gravity,.958199024*60**2);
+  assert.equal(endlessMilestones(Math.round(10/step)-1,remix,remixPhysicsVersion),0);
+  assert.equal(endlessMilestones(Math.round(10/step),remix,remixPhysicsVersion),1);
   assert.ok(course.gaps.length>=5);
   assert.ok(previous.floor.some(node=>node.y!==previous.floor[0].y));
-  const jumps=course.gates.filter(g=>!course.finale||g.x<course.finale);
+  const jumps=course.gates.map(g=>g.x-(course.finale?0:55));
+  if(course.finale)jumps.push(course.finaleJump);
+  jumps.sort((a,b)=>a-b);
   for(const direction of [-1,1]){
    const runner=newAttempt(course),trace=[];
-   const inputs=jumps.map((g,i)=>g.x-55+4*direction*(i%2?1:-1));
-   if(course.finale)inputs.push(course.finaleJump,...course.orbs.map(orb=>orb.x-1));
+   const inputs=jumps.map((x,i)=>x+4*direction*(i%2?1:-1));
    let next=0,ticks=0,result;
    do{
     if(runner.x>=inputs[next]){
      pressRunner(runner);runner.held=false;trace.push([ticks,'press',null],[ticks,'held',false]);next++;
     }
-    result=advanceRunner(runner,course,remix,STEP);ticks++;
+    result=advanceRunner(runner,course,remix,step);ticks++;
    }while(result==='running');
    assert.equal(result,'clear',remix.level);
-   assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
+   assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},ticks*step*1000),100);
   }
   const endlessly=createEndlessCourse(remix,42);
   for(const x of [0,5900,14500]){
@@ -4384,8 +4394,8 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
  }
 });
 
-test('Future Funk clears the full descending chart on the native recording in Normal and Practice',()=>{
- const remix=findRemix(44062068),course=makeCourse(remix);
+test('Future Funk keeps its previous descending chart available to earlier replays',()=>{
+ const remix=findRemix(44062068),version=25,course=makeCourse(remix,{version});
  assert.equal(course.orbs.length,3);
  const previous=makeCourse(remix,{version:18}),original=makeCourse(remix,{version:19});
  const shorter=makeCourse(remix,{version:20});
@@ -4433,7 +4443,37 @@ test('Future Funk clears the full descending chart on the native recording in No
   }while(result==='running');
   assert.equal(result,missed>=0?'crash':'clear');
   if(missed<0)assert.deepEqual([...runner.orbs],[0,1,2]);
-  if(!practice)assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},runner.time*1000),100);
+  if(!practice)assert.equal(replayRemix(remix,{version,start:0},{ticks,trace},runner.time*1000),100);
+ }
+});
+
+test('Future Funk starts at 3:57, requires three pink orbs from 4:20 and clears at 4:23',()=>{
+ const remix=findRemix(44062068),course=makeCourse(remix),step=remixStep(remix);
+ assert.equal(course.mode,'cube');
+ assert.equal(course.duration,26);
+ assert.equal(course.musicExcerpt,'future-funk-357');
+ assert.equal(course.musicLoop,false);
+ assert.equal(course.videoBackdrop,'/arcade-video/future-funk-medal.mp4');
+ assert.equal(course.videoLead,2.024);
+ assert.equal(remixMusicTime(course,0),0);
+ assert.deepEqual(course.orbs.map(orb=>Math.round(100*orb.x/course.speed)),[2300,2328,2358]);
+ assert.ok(course.orbs.every(orb=>orb.power<.7*course.cubePhysics.velocity));
+ assert.ok(course.beatPlatforms.every((platform,i,all)=>!i||platform.base>all[i-1].base&&platform.left>all[i-1].right));
+ for(const {practice,miss} of [{practice:false,miss:-1},...[-1,0,1,2].map(miss=>({practice:true,miss}))]){
+  const runner=newAttempt(course,practice?course.finale:0),trace=[];
+  const cues=[...course.gates.map(gate=>gate.x),course.finaleJump].filter(x=>x>=runner.x&&x!==course.orbs[miss]?.x).sort((a,b)=>a-b);
+  let n=0,ticks=0,status;
+  do{
+   if(runner.x>=cues[n]){
+    pressRunner(runner);runner.held=false;n++;trace.push([ticks,'press',null],[ticks,'held',false]);
+   }
+   status=advanceRunner(runner,course,remix,step);ticks++;
+  }while(status==='running');
+  assert.equal(status,miss<0?'clear':'crash');
+  if(!practice){
+   assert.equal(ticks,26/step);
+   assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},ticks*step*1000),100);
+  }
  }
 });
 

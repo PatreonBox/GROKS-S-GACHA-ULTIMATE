@@ -38,7 +38,7 @@ const remixTips={
  DRAIN:['Stay between the walls','Use short taps to stay near the middle of the two-block passage. Start rising or falling before each slope.'],
  KEY:['Track the green key','Read the triangular slopes. Use shorter taps after the mini portal while you track the green key. At the finish, choose its slot or press 1–8.'],
  RINGS:['Watch the portals','Take shorter taps in mini-wave sections. After a gold gravity portal, hold to dive and release to climb. Cyan restores normal gravity.'],
- '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
+ '99%':['Tap the pink orbs','Tap again as you enter each orb to cross the final gap. Use Practice finale to repeat the ending.',orbSprites[0]],
  HIVE:['Steer around the bees','Watch the bees drift and choose the open side of each comb divider. Start changing height before the 3× turns.'],
  BLINK:['Flip back with blue orbs','Flip at the arrows. Tap the blue orb in midair to return to the surface you rolled off.',arcadeSprites.blueOrb],
  SNOOZE:['Read the block walls','Flip early to pass the square stacks. Roll along the flat ledges, then flip again before the next spike row.'],

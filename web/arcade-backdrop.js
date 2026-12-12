@@ -1,4 +1,4 @@
-export function arcadeBackdropVideo(src){
+export function arcadeBackdropVideo(src,lead=0){
  const video=document.createElement('video');
  video.muted=true;
  video.defaultMuted=true;
@@ -10,9 +10,9 @@ export function arcadeBackdropVideo(src){
   video,
   update(time,running,reduced){
    if(reduced||!Number.isFinite(video.duration))return;
-   const end=Math.max(0,video.duration-.06),target=Math.min(time,end);
+   const end=Math.max(0,video.duration-.06),target=Math.min(Math.max(0,time-lead),end);
    const restart=time+0.04<previous;
-   const play=running&&target<end;
+   const play=running&&time>=lead&&target<end;
    if(restart||!play&&playing||play&&!playing||playing&&time>=nextSync){
     if(!video.seeking&&(restart||Math.abs(video.currentTime-target)>.16))video.currentTime=target;
     nextSync=time+.35;

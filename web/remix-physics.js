@@ -1,6 +1,6 @@
 import {coastsOnRunway,waveRise,waveRunwaySeconds} from './remix-wave.js';
 import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-keys.js';
-import {arcadeDistanceAt,arcadeSpeed,speedChart} from './arcade-speeds.js';
+import {arcadeDistanceAt,arcadeSpeed,gdArcadeSpeed,gdCubePhysics,gdCubeStep,speedChart} from './arcade-speeds.js';
 import {amethystFlightChart,amethystIntroPhysics,amethystGatePhysics,amethystPillarChart,amethystPillarOrbs,
  amethystSeconds,stepUfoArc,ufoPhysics} from './remix-ufo.js';
 
@@ -24,7 +24,9 @@ const amethystGatesVersion=23;
 export const arcadeBalanceVersion=24;
 const readableNineCirclesVersion=25;
 const naturalFunkTempoVersion=25;
-export const remixPhysicsVersion=naturalFunkTempoVersion;
+const referenceMotionVersion=26;
+export const remixPhysicsVersion=referenceMotionVersion;
+export const remixStep=(remix,version=remixPhysicsVersion)=>remix?.mode==='cube'&&version>=referenceMotionVersion?gdCubeStep:STEP;
 export const endlessPickupInterval=10,endlessPickupLimit=20;
 const keyRadius=12,keyOffsets=[0,-18,18,-36,36,-54,54,-72,72];
 const waveGrid=8;
@@ -392,7 +394,8 @@ function nineCirclesCourse(course,version){
 function endlessWaveCourse(remix,seed,version){
  const style=waveRoomStyles[remix.mark]??waveRoomStyles.SURF;
  const eased=remix.mark==='RINGS'&&version>=readableNineCirclesVersion;
- const speed=arcadeSpeed[style.tier],width=style.seconds*speed;
+ const speeds=version>=referenceMotionVersion?gdArcadeSpeed:arcadeSpeed;
+ const speed=speeds[style.tier],width=style.seconds*speed;
  const course={mode:'wave',end:Infinity,endless:true,speed,waveVersion:version,waveRunway:speed*.7,
   musicSync:true,musicLoop:true,orbs:[],gaps:[]};
  const form=index=>style.forms[Math.max(0,index)%style.forms.length];
@@ -497,8 +500,9 @@ function chartedWave(remix,version){
  const openMini=remix.mark==='KEY'&&version>=distinctPlatformsVersion;
  const limboDrop=openMini&&version>=arcadeBalanceVersion;
  const duration=limboDrop?limboTrackSeconds:dualFinale?35.5:chart.seconds;
- const course={mode:'wave',...speedChart(duration,openMini?[]:chart.portals),gates:[],orbs:[],gaps:[],
-  waveRunway:arcadeSpeed[1]*.7,musicSync:true,musicLoop:!limboDrop&&['GEO','KEY','MINI'].includes(remix.mark)};
+ const speeds=version>=referenceMotionVersion?gdArcadeSpeed:arcadeSpeed;
+ const course={mode:'wave',...speedChart(duration,openMini?[]:chart.portals,speeds),gates:[],orbs:[],gaps:[],
+  waveRunway:speeds[1]*.7,musicSync:true,musicLoop:!limboDrop&&['GEO','KEY','MINI'].includes(remix.mark)};
  if(remix.mark==='RINGS'&&version>=arcadeLayoutsVersion)return nineCirclesCourse(course,version);
  if(remix.mark==='KEY'){
   if(openMini)course.miniAt=limboMiniAt*course.speed;
@@ -965,6 +969,7 @@ function funkCourse(remix,version){
 }
 
 function funkFinaleCourse(remix,version){
+ if(version>=referenceMotionVersion)return funkMedalCourse();
  if(version>=rebuiltArcadeVersion)return funkBeatCourse(remix,version);
  const current=version>=contactVersion,course=flatCubeCourse(remix,version),end=3200,finale=2697;
  const finaleJump=current?2781:2758,power=current?480:371;
@@ -990,6 +995,62 @@ function funkFinaleCourse(remix,version){
   course.orbs.push({x,y,rx:i===2?15:21,ry:i===2?20:25,power,tight:i===2});
   previous=x;
  }
+ return course;
+}
+
+// Each row gives a jump cue in the excerpt and either a spike count or a gap and drop in world units.
+const funkMedalJumps=[
+ [1.16,1],[2.44,64,10],[3.68,2],[4.285,1],[5.165,74,12],[6.285,3],
+ [7.425,66,9],[8.27,2],[8.93,1],[10.44,77,12],[11.775,3],[12.905,68,12],
+ [14.155,2],[15.305,75,11],[16.305,1],[17.285,69,12],[17.795,2],
+ [18.795,76,13],[19.79,3],[20.79,82,16],[21.79,3],[22.28,1]
+];
+const funkMedalOrbTimes=[23,23.28,23.58];
+const funkMedalMedia={
+ musicExcerpt:'future-funk-357',videoBackdrop:'/arcade-video/future-funk-medal.mp4',videoLead:2.024,
+ poster:'/arcade-art/future-funk-medal.webp'
+};
+
+function funkMedalCourse(){
+ const speed=gdArcadeSpeed[1],duration=26,end=duration*speed;
+ const {velocity,gravity,groundHalf}=gdCubePhysics,pinkPower=velocity*.68;
+ const course={mode:'cube',speed,duration,end,gates:[],orbs:[],hazards:[],gaps:[],beatPlatforms:[],
+  floor:[{x:-VIEW_WIDTH,y:FLOOR},{x:end+VIEW_WIDTH,y:FLOOR}],cubePhysics:gdCubePhysics,
+  cameraFollow:true,detachedLedges:true,musicSync:true,musicContinuous:true,musicLoop:false,
+  ...funkMedalMedia,finale:21.34*speed,finaleJump:22.845*speed,requiredOrbs:3};
+ let left=-VIEW_WIDTH,base=108;
+ function split(right,next,drop){
+  course.beatPlatforms.push({left,right,base});course.gaps.push([right,next]);
+  left=next;base+=drop;
+ }
+ function jump(time,spikesOrGap,drop){
+  const x=time*speed;
+  course.gates.push({x});
+  if(drop){
+   const edge=x+36;
+   course.hazards.push(spike(edge-11,base,25,22));
+   split(edge,edge+spikesOrGap,drop);
+  }else for(let i=0;i<spikesOrGap;i++){
+   const center=x+59+(i-(spikesOrGap-1)/2)*27;
+   course.hazards.push(spike(center,base,27,26));
+  }
+ }
+ for(const [time,spikesOrGap,drop] of funkMedalJumps)jump(time,spikesOrGap,drop);
+ const fall=(y,launch,seconds)=>{
+  const dt=Math.round(seconds/gdCubeStep)*gdCubeStep;
+  return y-launch*dt+.5*gravity*dt*(dt+gdCubeStep);
+ };
+ let y=fall(base-groundHalf,velocity,funkMedalOrbTimes[0]-course.finaleJump/speed);
+ for(const [i,time] of funkMedalOrbTimes.entries()){
+  if(i)y=fall(y,pinkPower,time-funkMedalOrbTimes[i-1]);
+  const x=time*speed;
+  course.gates.push({x});course.orbs.push({x,y,rx:17,ry:28,power:pinkPower});
+ }
+ const [first,,last]=course.orbs;
+ split(first.x-17,last.x+94,31);
+ jump(24.55,1);jump(25.18,2);
+ course.beatPlatforms.push({left,right:end+VIEW_WIDTH,base});
+ course.exitY=base-42;
  return course;
 }
 
@@ -1239,7 +1300,8 @@ function amethystCourse(endless,seed,version){
 }
 
 function indexCourse(course,version){
- if(course.mode==='cube'&&version>=speedPortalVersion)course.cubePhysics??=cubeJumpPhysics(course.speed);
+ if(course.mode==='cube'&&version>=speedPortalVersion)course.cubePhysics??=
+  version>=referenceMotionVersion?gdCubePhysics:cubeJumpPhysics(course.speed);
  if(version>=tileSpikeVersion)course.hazards=course.hazards.map(hazard=>{
   if(hazard.kind!=='spike'&&hazard.kind!=='ceiling')return hazard;
   const width=Math.min(spikeTile,hazard.maxX-hazard.minX);
@@ -1328,13 +1390,14 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
  const fastSpy=spy&&version>=flightRemixVersion;
  const hive=remix.mark==='HIVE'&&version>=flightRemixVersion;
  const funky=remix.mark==='99%'&&version>=arcadeLayoutsVersion,retray=remix.mark==='8 BIT'&&version>=arcadeLayoutsVersion;
- const speed=fastBloodbath||fastSpy||hive?arcadeSpeed[3]:processing?arcadeSpeed[1]:funky?316:retray?277:
+ const speed=fastBloodbath||fastSpy||hive?arcadeSpeed[3]:processing?arcadeSpeed[1]:funky?(version>=referenceMotionVersion?gdArcadeSpeed[1]:316):retray?277:
   ball?(spy?282:250):(wave?280:mode==='ship'?240:249)+tier*(wave?4:2.6);
  const firstX=fastSpy?615:hive?566:cube?430:ball?371:405;
  const spacing=fastSpy?586:hive?578:fastBloodbath?545:retray?387:cube?329:ball?353:311;
  const course={mode,speed,end:Infinity,endless:true,firstGate:0,gates:[],hazards:[],orbs:[],gaps:[]};
  if(nightmare||version>=speedPortalVersion)course.waveVersion=version;
  if(version>=arcadeLayoutsVersion)Object.assign(course,{musicSync:true,musicLoop:!funky});
+ if(funky&&version>=referenceMotionVersion)Object.assign(course,funkMedalMedia,{musicContinuous:true});
  let anchor=-Infinity;
  const random=(index,salt)=>roomRandom(seed,index,salt);
  const gate=index=>({index,x:firstX+index*spacing+Math.floor(random(index,1)*42),
@@ -1413,7 +1476,8 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
 export function newAttempt(course,position=0){
  const ball=course?.mode==='ball';
  const ufo=course?.mode==='ufo'?(course.ufoPhysics??ufoPhysics):null;
- const y=ufo?ufo.startY:course?.mode==='cube'||!course?(course?groundAt(course,position)||FLOOR:FLOOR)-CUBE_RADIUS:
+ const cubeHalf=course?.cubePhysics?.groundHalf??CUBE_RADIUS;
+ const y=ufo?ufo.startY:course?.mode==='cube'||!course?(course?groundAt(course,position)??FLOOR:FLOOR)-cubeHalf:
   ball?tunnelAt(course,position).bottom-BALL_RADIUS:(tunnelAt(course,position).top+tunnelAt(course,position).bottom)/2;
  return {x:position,y,vy:0,ground:!ufo,angle:0,groundAngle:0,passed:course?.gates.filter(g=>g.x<position).length||0,
   trace:[],waveTurns:course?.mode==='wave'?[]:undefined,held:false,queued:0,time:0,orbs:new Set(),event:null,
@@ -1449,7 +1513,8 @@ function pickupHeight(course,x,slot){
  if(course.mode==='cube'){
   const floor=groundAt(course,x);
   if(floor===null||groundAt(course,x-18)===null||groundAt(course,x+18)===null)return null;
-  return clear(floor-CUBE_RADIUS,18)?floor-CUBE_RADIUS:null;
+  const y=floor-(course.cubePhysics?.groundHalf??CUBE_RADIUS);
+  return clear(y,18)?y:null;
  }
  const {top,bottom}=tunnelAt(course,x),low=top+keyRadius,high=bottom-keyRadius;
  const center=(top+bottom)/2;
@@ -1574,23 +1639,25 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
   if(gravity!==undefined){s.gravity=gravity;s.event='gravityPortal';}
  }
  if(mode==='cube'){
+  const physics=course.cubePhysics,feet=physics?.groundHalf??CUBE_RADIUS;
   const candidate=course.orbs.findIndex((orb,i)=>!s.orbs.has(i)&&!s.ground&&
    Math.abs(s.x-orb.x)<=orb.rx&&Math.abs(s.y-orb.y)<=orb.ry);
   if(candidate>=0&&s.queued>0){
    const orb=course.orbs[candidate];s.orbs.add(candidate);s.vy=-orb.power;s.ground=false;
    s.queued=0;s.event='orb';s.lastOrb=orb;
   }else if(s.ground&&(s.queued>0||s.held)){
-   s.vy=-(course.cubePhysics?.velocity??(course.waveVersion>=contactVersion?cubeJump:JUMP));s.ground=false;s.queued=0;s.event='jump';
+   s.vy=-(physics?.velocity??(course.waveVersion>=contactVersion?cubeJump:JUMP));s.ground=false;s.queued=0;s.event='jump';
   }
   const beforeFloor=groundAt(course,beforeX),floor=groundAt(course,s.x);
-  s.vy+=(course.cubePhysics?.gravity??(course.waveVersion>=contactVersion?cubeGravity:GRAVITY))*dt;s.y+=s.vy*dt;
+  s.vy=Math.min(physics?.fallLimit??Infinity,s.vy+(physics?.gravity??(course.waveVersion>=contactVersion?cubeGravity:GRAVITY))*dt);
+  s.y+=s.vy*dt;
   const supported=floor!==null&&(s.ground||(s.vy>=0&&
-   beforeY+CUBE_RADIUS<=(beforeFloor??floor)+3&&s.y+CUBE_RADIUS>=floor));
+   beforeY+feet<=(beforeFloor??floor)+3&&s.y+feet>=floor));
   if(supported){
    const flat=s.ground?s.groundAngle:Math.round(s.angle/(Math.PI/2))*Math.PI/2;
    const slope=!course.legacy&&beforeFloor!==null?Math.atan2(floor-groundAt(course,beforeX,s.x),s.x-beforeX):0;
-   s.y=floor-CUBE_RADIUS;s.vy=0;s.ground=true;s.groundAngle=flat;s.angle=flat+slope;
-  }else{s.ground=false;s.angle+=s.vy<0?dt*6.9:dt*5.4}
+   s.y=floor-feet;s.vy=0;s.ground=true;s.groundAngle=flat;s.angle=flat+slope;
+  }else{s.ground=false;s.angle+=dt*(physics?.spin??(s.vy<0?6.9:5.4))}
   s.radius=CUBE_RADIUS;
  }else if(mode==='ball')rollBall(s,course,dt,beforeY);
  else if(mode==='ufo'){
@@ -1647,6 +1714,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
  const passedGate=()=>course.gates[s.passed-(course.firstGate||0)];
  while(passedGate()&&s.x>passedGate().x+29)s.passed++;
  collectEndlessKey(s,course,beforeX,beforeY);
- if(s.x>=course.end&&s.orbs.size<(course.requiredOrbs??(course.finale?course.orbs.length:0)))return 'crash';
- return s.x>=course.end?'clear':'running';
+ const reachedEnd=s.x>=course.end-(course.waveVersion>=referenceMotionVersion?1e-7:0);
+ if(reachedEnd&&s.orbs.size<(course.requiredOrbs??(course.finale?course.orbs.length:0)))return 'crash';
+ return reachedEnd?'clear':'running';
 }

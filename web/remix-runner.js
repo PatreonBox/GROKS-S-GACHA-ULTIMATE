@@ -4,7 +4,7 @@ import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
 import {gdText,setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
 import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,stepWaveTurns,
- runnerWaveVelocity,endlessPickupLimit} from './remix-physics.js';
+ runnerWaveVelocity,endlessPickupLimit,remixStep} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
 import {mountLimboBackdrop} from './limbo-backdrop.js';
 import {arcadeSprites} from './arcade-sprites.js';
@@ -33,6 +33,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const name=breakwater?'Breakwater':remix.name,musicTrack=breakwater?null:remix.music;
  const color=breakwater?breakwaterColor:remix.color,finishPercent=breakwater?100:remix.finish||100;
  let course=breakwater?breakwaterCourse:endless?createEndlessCourse(remix,remix.id):makeCourse(remix);
+ const step=breakwater?STEP:remixStep(remix,course.waveVersion);
  const dialog=document.createElement('dialog');
  dialog.className='runner-modal';dialog.setAttribute('aria-label',name);dialog.style.setProperty('--remix',color);
  const ball=course.mode==='ball',ufo=course.mode==='ufo';
@@ -68,7 +69,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const loopMusic=musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync);
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
   {loop:loopMusic,continuous:limbo,excerpt:course.musicExcerpt});
- const background=course.videoBackdrop?arcadeBackdropVideo(course.videoBackdrop):null;
+ const background=course.videoBackdrop?arcadeBackdropVideo(course.videoBackdrop,course.videoLead):null;
  const saw=breakwater?new Image():null;
  if(saw)saw.src=drillSprites.saw;
  const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):
@@ -110,7 +111,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     state.x+=carry*course.speed;state.y+=carry*s.vy;
    }
   }
-  const progress=endless?(interval?(ticks*STEP%interval)/interval:0):s.x/course.end;
+  const progress=endless?(interval?(ticks*step%interval)/interval:0):s.x/course.end;
   canvas.parentElement.style.setProperty('--runner-progress',Math.min(1,progress));
   const presentationTime=s.time+(phase==='running'?carry:0);
   const rhythm=phase==='running'&&!launch&&!reduced?
@@ -120,7 +121,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    const modeText=modePrefix+form+(state.gravity<0?' · INVERTED':'');
    if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
   }
-  background?.update(presentationTime,phase==='running',reduced);
+  background?.update(presentationTime+(practice?course.finale/course.speed:0),phase==='running',reduced);
   limboBackdrop?.update(presentationTime,phase==='running');
   paint(state,{phase,particles,reduced,width:viewWidth,height:viewHeight,hitboxes,deathAge:(now-deathAt)/1000,
    clearAge:(now-clearAt)/1000,rhythm,showKeys:keysRemaining>0});
@@ -150,7 +151,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  function proof(){return {ticks,trace:trace.slice(),from:traceStart}}
  function endlessProgress(){
-  const elapsed=ticks*STEP;
+  const elapsed=ticks*step;
   const available=keysRemaining>0&&s.pickedKeys<endlessPickupLimit;
   return clock(elapsed)+(available?' · Key in '+Math.ceil(interval-elapsed%interval)+'s':' · Key limit reached');
  }
@@ -161,8 +162,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   keysRemaining=result.keysRemaining??keysRemaining;
  }
  function collectCheckpoint(){
-  if(!endless||!token||checkpointSave||ticks*STEP+1e-7<nextCheckpoint)return;
-  nextCheckpoint=(Math.floor(ticks*STEP/interval)+1)*interval+keyCheckpointDelay;waveHistory.length=0;
+  if(!endless||!token||checkpointSave||ticks*step+1e-7<nextCheckpoint)return;
+  nextCheckpoint=(Math.floor(ticks*step/interval)+1)*interval+keyCheckpointDelay;waveHistory.length=0;
   const run=token,snapshot=proof();
   checkpointSave=Promise.resolve(onCheckpoint?.(run,snapshot)).then(result=>{
    if(token!==run||closed)return;
@@ -182,7 +183,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(token!==run||closed)return;
    updateEndlessReceipt(result);
    if(result.newBest&&phase==='lost')resultPanel.best(clock(result.survivedSeconds));
-   message.textContent='Survived '+clock(result.survivedSeconds??ticks*STEP)+' · +'+keysEarned+' Demon '+(keysEarned===1?'Key':'Keys')+' · +'+xpEarned+' XP';
+   message.textContent='Survived '+clock(result.survivedSeconds??ticks*step)+' · +'+keysEarned+' Demon '+(keysEarned===1?'Key':'Keys')+' · +'+xpEarned+' XP';
   }).catch(()=>{if(!closed&&token===run)message.textContent='Your endless result could not be saved.'});
   return finalSave;
  }
@@ -222,7 +223,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    sound.playGameReady(won?'gdComplete':'gdDeath',{level:won ? .80 : .76,recordedOnly:true},()=>!closed&&phase===outcome&&s===endedAttempt);
   }
   if(endless){
-   setGdText(readout,clock(ticks*STEP));
+   setGdText(readout,clock(ticks*step));
    message.textContent='Saving your endless run…';
    sendEndlessResult();
    if(won)burst(s.x,s.y,26,color);
@@ -286,7 +287,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    return;
   }
   carry+=elapsed;
-  while(carry>=STEP&&phase==='running'){
+  while(carry>=step&&phase==='running'){
    if(course.mode==='wave'){
     const {x,y,time,vy,angle,passed,held,mini,dual,gravity,radius,contact,event,waveSteered,pickedKeys,lastKey}=s;
     waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,dual,gravity,radius,contact,event,
@@ -294,10 +295,10 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     if(waveHistory.length>55)waveHistory.shift();
    }
    const {passed,x,y,pickedKeys}=s;
-   const status=course.mode==='wave'?stepFlight(s,STEP,(x,y)=>{
+   const status=course.mode==='wave'?stepFlight(s,step,(x,y)=>{
     if(!s.dual)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
-   }):advanceRunner(s,course,remix,STEP);
-   ticks++;carry-=STEP;stepParticles(STEP);
+   }):advanceRunner(s,course,remix,step);
+   ticks++;carry-=step;stepParticles(step);
    if(s.passed!==passed&&course.mode!=='cube')burst(s.x-10,s.y,5,avatar.color);
    if(s.pickedKeys>pickedKeys&&keysRemaining>0)burst(s.lastKey.x,s.lastKey.y,17,'#9ae6ff');
    if(s.event==='orb'){
@@ -321,7 +322,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(course.mode==='wave'&&!s.dual){
     if(!s.trace.length)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
     keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
-   }else if(Math.floor(s.time*64)!==Math.floor((s.time-STEP)*64)){
+   }else if(Math.floor(s.time*64)!==Math.floor((s.time-step)*64)){
     if(course.mode==='ship'||s.dual)noteTrail(...shipTrailPoint(s));else noteTrail(s.x,s.y);
    }
    if(status==='crash'){
@@ -400,7 +401,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(pendingWaveCrash){pendingWaveCrash=false;finish(false);return;}
   music?.pause();pausedFrom=phase;
   phase='paused';gamePause.running(false);pad.hidden=true;resetInput();cancelAnimationFrame(frame);
-  message.textContent='Paused';background?.update(s.time,false,reduced);limboBackdrop?.update(s.time,false);
+  message.textContent='Paused';background?.update(songProgress(),false,reduced);limboBackdrop?.update(s.time,false);
   buttons.replaceChildren();gamePause.show();
  }
  function resume(){
@@ -437,7 +438,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(phase!=='running'||pendingWaveCrash)return;
   if(course.mode==='wave'){
    if((s.waveTurns.at(-1)?.[1]??s.held)!==pressed){
-    control('wave',[Math.max(s.waveTurns.at(-1)?.[0]??0,Math.min(1,carry/STEP)),pressed]);
+    control('wave',[Math.max(s.waveTurns.at(-1)?.[0]??0,Math.min(1,carry/step)),pressed]);
    }
   }else if(pressed)control('press');
   else if(s.held)control('held',false);

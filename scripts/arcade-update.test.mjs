@@ -13,7 +13,7 @@ import {remixes,findRemix} from '../web/remixes.js';
 import {newAttempt,advanceRunner,pressRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR,
  runnerWaveVelocity,endlessPickupAt} from '../web/remix-physics.js';
 import {limboTrackSeconds} from '../web/limbo-keys.js';
-import {arcadeSpeed} from '../web/arcade-speeds.js';
+import {arcadeDistanceAt,arcadeSpeed,gdArcadeSpeed} from '../web/arcade-speeds.js';
 import {arcadeBeatAt} from '../web/arcade-rhythm.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
 import {sawRunCamera} from '../web/saw-run-camera.js';
@@ -303,11 +303,12 @@ test('Amethyst clears on early and late taps and rejects a constant hop cadence'
  }
 });
 
-test('Nine Circles keeps the speed chart and gives mini-wave more time between turns',()=>{
+test('Nine Circles uses the reference speed tiers and gives mini-wave more time between turns',()=>{
  const remix=findRemix(4284013),course=makeCourse(remix),previous=makeCourse(remix,{version:24});
  assert.equal(course.duration,32);
- assert.deepEqual(course.gates,previous.gates);
- assert.deepEqual(course.speedPortals,previous.speedPortals);
+ assert.deepEqual(course.gates.map(gate=>gate.x),course.gates.map((_,i)=>arcadeDistanceAt(course,3.5+i*3.18)));
+ assert.deepEqual(course.speedPortals.map(({time,tier})=>[time,tier]),previous.speedPortals.map(({time,tier})=>[time,tier]));
+ assert.ok(course.speedPortals.every(({speed,tier})=>speed===gdArcadeSpeed[tier]));
  assert.ok(course.formPortals.some(portal=>portal.mini));
  assert.ok(course.formPortals.some(portal=>portal.gravity===-1));
  assert.equal(makeCourse(remix,{version:21}).formPortals,undefined);

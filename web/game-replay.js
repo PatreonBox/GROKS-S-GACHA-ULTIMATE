@@ -1,5 +1,5 @@
 import {makeDrill,stepDrill,drillStep,pressForge,releaseForge,steerDrill,directDrillLane,shiftDrillLane} from './drill-physics.js';
-import {makeCourse,createEndlessCourse,newAttempt,pressRunner,advanceRunner,STEP} from './remix-physics.js';
+import {makeCourse,createEndlessCourse,newAttempt,pressRunner,advanceRunner,remixStep} from './remix-physics.js';
 import {newTidalWave,stepTidalWave,tidalInput,tidalLengthFor,tidalStep,tidalVideoVersion} from './tidal-video-rules.js';
 
 const maxUnverifiedEndlessSeconds=300;
@@ -78,11 +78,11 @@ export function replayDrill(session,proof,now) {
 }
 export function replayRemix(remix,session,proof,now,{finale=false}={}) {
  const version=session.version??1;
- const course=makeCourse(remix,{legacy:version<2,version}),runner=newAttempt(course);
+ const course=makeCourse(remix,{legacy:version<2,version}),runner=newAttempt(course),step=remixStep(remix,version);
  const result=replay(proof,{
-  duration:now-session.start,step:STEP,maxSeconds:180,
+  duration:now-session.start,step,maxSeconds:180,
   apply:(kind,value)=>runnerInput(runner,kind,value),
-  advance(){const status=advanceRunner(runner,course,remix,STEP);return status==='running'?null:status;}
+  advance(){const status=advanceRunner(runner,course,remix,step);return status==='running'?null:status;}
  });
  if (!result) throw Error('Finish the attempt before saving it.');
  if(finale){
@@ -113,14 +113,15 @@ export function replayEndlessRemix(remix,session,proof,now){
  if(ticks===previous)return {ticks,status:session.checkedStatus,pickedKeys:session.checkedState?.pickedKeys??0};
  if(session.checkedStatus)throw Error('This attempt has already ended.');
  if(!Array.isArray(proof.trace)||proof.trace.length>18000)throw Error('This run could not be verified.');
- const course=createEndlessCourse(remix,session.seed,session.version??2),saved=session.checkedState;
+ const version=session.version??2,step=remixStep(remix,version);
+ const course=createEndlessCourse(remix,session.seed,version),saved=session.checkedState;
  const runner=saved?{...saved,waveTurns:course.mode==='wave'?[]:undefined,orbs:new Set(saved.orbs),trace:[]}:newAttempt(course);
  // Previously verified controls cannot change the server checkpoint on a later request.
  const trace=previous?proof.trace.filter(event=>!(Array.isArray(event)&&Number.isInteger(event[0])&&event[0]>=0&&event[0]<previous)):proof.trace;
  const status=replay({ticks,trace},{
-  duration:now-session.start,step:STEP,maxSeconds:maxUnverifiedEndlessSeconds,offset:previous,
+  duration:now-session.start,step,maxSeconds:maxUnverifiedEndlessSeconds,offset:previous,
   apply:(kind,value)=>runnerInput(runner,kind,value),
-  advance(){const outcome=advanceRunner(runner,course,remix,STEP);return outcome==='running'?null:outcome;}
+  advance(){const outcome=advanceRunner(runner,course,remix,step);return outcome==='running'?null:outcome;}
  });
  session.checkedStatus=status??null;
  session.checkedState={...runner,trace:undefined,orbs:[...runner.orbs]};

@@ -1058,6 +1058,23 @@ test('The arcade serves the supplied portal and terrain atlases',async()=>{
  }
 });
 
+test('The Future Funk recording and video are seekable and the Medal poster loads',async()=>{
+ for(const [path,type] of [
+  ['/arcade-audio/future-funk-357.mp3','audio/mpeg'],['/arcade-video/future-funk-medal.mp4','video/mp4']
+ ]){
+  const original=readFileSync(new URL('../web'+path,import.meta.url));
+  const response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=0-31'}}));
+  assert.equal(response.status,206,path);
+  assert.equal(response.headers.get('Content-Type'),type);
+  assert.equal(response.headers.get('Content-Range'),`bytes 0-31/${original.length}`);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),original.subarray(0,32));
+ }
+ const poster='/arcade-art/future-funk-medal.webp',response=await worker.fetch(new Request(publicOrigin+poster));
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get('Content-Type'),'image/webp');
+ assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web'+poster,import.meta.url)));
+});
+
 test('Demon chest openings select the uploaded sound at the correct rarity boundaries',async()=>{
  for(const [sound,rarities] of [
   ['chestOpen01',['common','rare','legendary','exotic']],['chest07',['celestial','secret']],

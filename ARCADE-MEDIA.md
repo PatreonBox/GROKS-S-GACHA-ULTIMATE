@@ -9,7 +9,7 @@
 | Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | 24-second excerpt starting at 2:11 |
 | LIMBO Lost Keys | Isolation · NightHawk22 | Finale excerpt |
 | Nine Circles, Count Them | NK – Nine Circles · Rukkus | Bundled excerpt in Normal and Endless |
-| Future Funk 99% | What’s a Future Funk? · LemKuuja | Ending excerpt, synchronized to the final orbs and finale practice |
+| Future Funk 99% | What’s a Future Funk? · LemKuuja | 3:57–4:23 of the supplied recording, with the first pink orb at 4:20 |
 | According to B | Beep Beep · Schtiffles | Excerpt |
 | iSpy a Blink | BIKE · Tanger | Bundled excerpt in Normal and Endless |
 | The Snooze Button (The Nightmare) | Polargeist · Step | Excerpt |
@@ -23,7 +23,7 @@ Rukkus’s NK – Nine Circles uses a 16-bar excerpt starting at 0:38.92. The pr
 
 Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The project owner confirmed permission to use the track. [Original recording](https://www.newgrounds.com/audio/listen/523561)
 
-The project owner confirmed permission for both recordings. GD Kingdom uses the ending of What’s a Future Funk? at its original tempo. Normal starts 23.535 seconds into the bundled recording and finale practice starts at its corresponding position in the same recording. The ending accents meet the three pink orbs at 9.025, 9.525, and 10.025 seconds in the full course. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
+The project owner confirmed permission for the Future Funk music. GD Kingdom plays 3:57–4:23 of the supplied recording at its original tempo. The three pink orbs begin 23 seconds into the 26-second cube course. Finale practice seeks into the same excerpt. The silent Medal backdrop enters two seconds into the excerpt at its matched position and holds its last gameplay frame through the finish. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
 
 iSpy a Blink uses a 31-second excerpt starting at 0:13.2 of BIKE. [BIKE](https://tangermusic.bandcamp.com/track/bike)
 
@@ -36,6 +36,8 @@ Breakwater practice and the three card-training drills have no assigned level so
 All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. The iSpy playfield uses a crop from the owner’s Medal recording. Amethyst uses the owner’s silent Medal clip behind the crystal platforms. Its supplied UFO cutout shows the equipped cube through the tinted canopy. iSpy uses the cyan arrow from the owner’s supplied sprite sheet. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
 
 The arcade’s size, gravity, speed, dual and orb portals use crops from the supplied `GJ_GameSheet02-uhd` sheet. The wall textures use the supplied `game_bg_*` art. Nine Circles layers the arcade spike sprite over those textures and changes the tint with the music.
+
+The supplied 2.2 physics reference informs the cube launch, gravity, fall cap, rotation, and 240 Hz stepping in the arcade’s cube courses. Wave portal speeds use its frame-unit conversions.
 
 | Artwork | What the project records establish |
 | --- | --- |
