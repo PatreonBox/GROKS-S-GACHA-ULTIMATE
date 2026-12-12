@@ -10,8 +10,9 @@ import {collectibleFront} from '../web/card-frame.js';
 import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
-import {newAttempt,advanceRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR} from '../web/remix-physics.js';
+import {newAttempt,advanceRunner,pressRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR,runnerWaveVelocity} from '../web/remix-physics.js';
 import {arcadeSpeed} from '../web/arcade-speeds.js';
+import {arcadeBeatAt} from '../web/arcade-rhythm.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
 import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
@@ -121,16 +122,18 @@ test('Normal award flames use the full-size face and demons can switch to the ma
  assert.equal(levelRating(97493518,'Easy Demon').baseLabel,'Easy Demon');
 });
 
-test('30-second wave courses and Breakwater have true 45-degree terrain',()=>{
- const diagonal=(dx,dy)=>assert.ok(dx>0&&Math.abs(dx-Math.abs(dy))<1e-8);
+test('30-second wave courses and Breakwater match the wave slopes for each form',()=>{
+ const diagonal=(dx,dy,slope=1)=>assert.ok(dx>0&&Math.abs(slope*dx-Math.abs(dy))<1e-8);
  for(const remix of remixes.filter(r=>r.mode==='wave')){
   assert.ok(makeCourse(remix).duration>=30,remix.level);
   for(const course of [makeCourse(remix),createEndlessCourse(remix,29)]){
    if(course.mode!=='wave')continue;
    for(let i=1;i<course.tunnel.length;i++){
     const a=course.tunnel[i-1],b=course.tunnel[i];
-    if(a.top!==b.top)diagonal(b.x-a.x,b.top-a.top);
-    if(a.bottom!==b.bottom)diagonal(b.x-a.x,b.bottom-a.bottom);
+    if(course.dualAt&&a.x>=course.dualAt)break;
+    const slope=course.dualAt&&a.x>=course.miniAt?Math.abs(runnerWaveVelocity(course,false,true)/course.speed):1;
+    if(a.top!==b.top)diagonal(b.x-a.x,b.top-a.top,slope);
+    if(a.bottom!==b.bottom)diagonal(b.x-a.x,b.bottom-a.bottom,slope);
    }
   }
  }
@@ -182,19 +185,63 @@ test('Wave retries coast over a grounded 0.7-second runway',()=>{
 test('normal wave clears traverse the same speed portals during play and replay',()=>{
  for(const remix of remixes.filter(r=>r.mode==='wave'&&r.mark!=='KEY')){
   const course=makeCourse(remix),wave=newAttempt(course),trace=[];
-  let status,ticks=0,turns=0;
+  let status,ticks=0,turns=0,mini=false,dual=false;
   do{
-   const {top,bottom}=tunnelAt(course,wave.x+8);
-   const held=wave.y>(top+bottom)/2+(wave.held?-12:12);
+   const {top,bottom}=tunnelAt(course,wave.x+(wave.dual?44:8));
+   const slack=course.dualAt?4:12;
+   const held=wave.dual?wave.y+wave.vy*.16>bottom-22:
+    (wave.time>=.69||!course.dualAt)&&wave.y>(top+bottom)/2+(wave.held?-slack:slack);
    if(held!==wave.held){wave.waveTurns.push([0,held]);trace.push([ticks,'wave',[0,held]]);}
    status=advanceRunner(wave,course,remix,STEP);ticks++;
    if(wave.event==='speed')turns++;
+   mini||=wave.mini;dual||=wave.dual||false;
   }while(status==='running');
   assert.equal(status,'clear',remix.level);
+  if(course.dualAt){
+   assert.ok(mini&&dual);
+   assert.ok(course.hazards.some(hazard=>hazard.kind==='divider'));
+   assert.equal(makeCourse(remix,{version:19}).dualAt,undefined);
+  }
   assert.equal(turns,course.speedPortals.length,remix.level);
   assert.ok(Math.abs(wave.time-course.duration)<=STEP,remix.level);
   assert.equal(replayRemix(remix,{version:course.waveVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
  }
+});
+
+test('Amethyst flaps once per melody attack and replays a complete UFO flight',()=>{
+ const remix=findRemix(119550490),course=makeCourse(remix),ufo=newAttempt(course),trace=[];
+ assert.equal(makeCourse(remix,{version:19}).mode,'wave');
+ assert.equal(createEndlessCourse(remix,27,19).mode,'wave');
+ assert.equal(createEndlessCourse(remix,27).mode,'ufo');
+ assert.equal(course.mode,'ufo');
+ assert.ok(course.orbs.some(orb=>orb.portal&&orb.gravity));
+ assert.ok(course.orbs.some(orb=>orb.portal&&!orb.gravity));
+ assert.ok(course.gates.length>60);
+ let ticks=0,next=0,status;
+ do{
+  if(ufo.x>=course.gates[next]?.x){
+   pressRunner(ufo);trace.push([ticks,'press',null]);next++;
+  }
+  status=advanceRunner(ufo,course,remix,STEP);ticks++;
+ }while(status==='running');
+ assert.equal(status,'clear');
+ assert.equal(ufo.orbs.size,course.requiredOrbs);
+ assert.equal(replayRemix(remix,{version:course.waveVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
+ const untapped=newAttempt(course);
+ pressRunner(untapped);
+ advanceRunner(untapped,course,remix,STEP);
+ const velocity=untapped.vy;
+ advanceRunner(untapped,course,remix,STEP);
+ assert.ok(untapped.vy>velocity,'a held button does not repeatedly pulse the UFO');
+});
+
+test('Nine Circles rhythm decoration preserves its full collision and speed chart',()=>{
+ const remix=findRemix(4284013),course=makeCourse(remix),previous=makeCourse(remix,{version:19});
+ for(const field of ['tunnel','hazards','gates','speedPortals'])assert.deepEqual(course[field],previous[field]);
+ const beat=arcadeBeatAt(remix.music,.34);
+ assert.ok(beat?.pulse>.85);
+ assert.equal(arcadeBeatAt(remix.music,.62).pulse,0);
+ assert.equal(arcadeBeatAt(remix.music,90),null);
 });
 
 test('iSpy ball can land, roll off either face, and still crash into the side',()=>{

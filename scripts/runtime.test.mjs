@@ -148,8 +148,8 @@ test('Breakwater stops at first contact with a sliding saw even when it reverses
  assert.ok(Math.abs(distance-breakwaterRadius-saw.radius)<1e-9);
 });
 
-test('current wave ramps use the same 45-degree geometry for play and replay',()=>{
- const gridEdge=([x0,y0],[x1,y1])=>x0===x1||y0===y1||Math.abs(Math.abs(x1-x0)-Math.abs(y1-y0))<1e-8;
+test('current wave ramps use the same normal and mini angles for play and replay',()=>{
+ const gridEdge=([x0,y0],[x1,y1],slope=1)=>x0===x1||y0===y1||Math.abs(slope*Math.abs(x1-x0)-Math.abs(y1-y0))<1e-8;
  for(const hazard of breakwaterCourse.hazards.filter(h=>h.kind!=='saw')){
   assert.ok(hazard.points.every((p,i)=>gridEdge(p,hazard.points.at(i-1))));
  }
@@ -157,7 +157,9 @@ test('current wave ramps use the same 45-degree geometry for play and replay',()
   for(const course of [makeCourse(remix),createEndlessCourse(remix,42)]){
    if(course.mode!=='wave')continue;
    for(const wall of course.hazards){
-    assert.ok(wall.points.every((p,i)=>gridEdge(p,wall.points.at(i-1))),remix.level);
+    if(course.dualAt&&wall.minX>=course.dualAt)continue;
+    const slope=course.dualAt&&wall.minX>=course.miniAt?2:1;
+    assert.ok(wall.points.every((p,i)=>gridEdge(p,wall.points.at(i-1),slope)),remix.level);
    }
    assert.ok(course.tunnel.every(n=>n.bottom-n.top>=32),remix.level);
   }

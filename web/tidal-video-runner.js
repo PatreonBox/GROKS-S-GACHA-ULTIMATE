@@ -8,6 +8,7 @@ import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {bindRunnerControls} from './remix-controls.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveAngle} from './remix-wave.js';
+import {arcadeBeatAt} from './arcade-rhythm.js';
 import {arcadeDeathDuration,drawArcadeDeath} from './arcade-effects.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {tidalCubeRadius,tidalPortalApproachX} from './tidal-cube-intro.js';
@@ -154,6 +155,13 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
   lastPaintedTime=mediaTime;
   // Clear just the overlay, leaving the video and its clock under the player.
   ctx.clearRect(0,0,tidalWidth,tidalHeight);
+  if(!reduced&&phase==='running'){
+   const beat=arcadeBeatAt('tidal',mediaTime);
+   if(beat?.pulse){
+    ctx.save();ctx.globalAlpha=beat.pulse*.10;ctx.fillStyle=remix.color;
+    ctx.fillRect(0,0,tidalWidth,tidalHeight);ctx.restore();
+   }
+  }
   const isWave=run.form==='wave';
   if(run.tick>=tidalOutroTick)paintOutro(ctx,phase==='crash'?run.impactTime??time:Math.max(time,mediaTime));
   if(phase==='crash'){

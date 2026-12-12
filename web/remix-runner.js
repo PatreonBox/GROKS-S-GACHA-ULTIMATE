@@ -7,6 +7,7 @@ import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessC
 import {openLimboFinale} from './limbo-finale.js';
 import {mountLimboBackdrop} from './limbo-backdrop.js';
 import {arcadeSprites} from './arcade-sprites.js';
+import {arcadeBeatAt} from './arcade-rhythm.js';
 import {coastsOnRunway,keepWavePoint,waveAngle} from './remix-wave.js';
 import {createRemixArt,maxRunnerPlayerX} from './remix-art.js';
 import {arcadeClearDuration,arcadeDeathDuration} from './arcade-effects.js';
@@ -31,20 +32,21 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  let course=breakwater?breakwaterCourse:endless?createEndlessCourse(remix,remix.id):makeCourse(remix);
  const dialog=document.createElement('dialog');
  dialog.className='runner-modal';dialog.setAttribute('aria-label',name);dialog.style.setProperty('--remix',color);
- const ball=course.mode==='ball';
+ const ball=course.mode==='ball',ufo=course.mode==='ufo';
  const instruction=ball?'Tap or press Space on either surface to flip gravity.':
-  course.mode==='cube'?'Tap or press Space to jump.':course.mode==='wave'?'Hold Space, click, or touch to climb. Release to dive.':'Hold for thrust. Release to descend.';
- const orbHint=course.finale?' Tap again inside each pink orb.':ball&&remix.mark==='BLINK'?' Tap a blue orb in midair to flip back.':'';
- dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><img class="runner-avatar" src="'+(ball?arcadeSprites.ball:avatar.icon)+'" alt=""><div><span>MINI GAMES · '+(breakwater?'PRACTICE':mode.toUpperCase())+' · '+course.mode.toUpperCase()+'</span><h2>'+gdText(name)+'</h2>'+
+  course.mode==='cube'?'Tap or press Space to jump.':ufo?'Tap or press Space on each melody note to flap.':course.mode==='wave'?'Hold Space, click, or touch to climb. Release to dive.':'Hold for thrust. Release to descend.';
+ const orbHint=course.finale?' Tap again inside each pink orb.':ball&&remix.mark==='BLINK'?' Tap a blue orb in midair to flip back.':ufo?' Tap inside the colored orbs.':'';
+ dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><img class="runner-avatar" src="'+(ball||ufo?arcadeSprites[course.mode]:avatar.icon)+'" alt=""><div><span data-runner-mode>MINI GAMES · '+(breakwater?'PRACTICE':mode.toUpperCase())+' · '+course.mode.toUpperCase()+'</span><h2>'+gdText(name)+'</h2>'+
   remixMusicCredit(musicTrack,remix.id)+'</div></div><div class="minigame-actions">'+
   (musicTrack?'<button type="button" class="runner-music" data-music aria-label="Level music"></button>':'')+
   (breakwater?'<button type="button" class="runner-hitboxes" data-hitboxes aria-pressed="false">Hitboxes</button>':'')+
   arcadePauseButton+helpButton+'<button type="button" data-close aria-label="Close level">'+ico('exit')+'</button></div></div>'+
   '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div></div>'+
-  '<div class="runner-controls"><div class="runner-message" aria-live="polite"></div><button type="button" class="runner-touch game-touch" hidden>'+(ball?'Flip gravity':course.mode==='cube'?'Tap to jump':'Hold to climb')+'</button><div class="runner-buttons"></div></div>';
+  '<div class="runner-controls"><div class="runner-message" aria-live="polite"></div><button type="button" class="runner-touch game-touch" hidden>'+(ball?'Flip gravity':course.mode==='cube'?'Tap to jump':ufo?'Tap to flap':'Hold to climb')+'</button><div class="runner-buttons"></div></div>';
  document.body.append(dialog);dialog.showModal();
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d',{desynchronized:true}),message=dialog.querySelector('.runner-message'),buttons=dialog.querySelector('.runner-buttons');
- const pad=dialog.querySelector('.runner-touch');
+ const pad=dialog.querySelector('.runner-touch'),modeLabel=dialog.querySelector('[data-runner-mode]');
+ const modePrefix='MINI GAMES · '+(breakwater?'PRACTICE':mode.toUpperCase())+' · ';
  const readout=dialog.querySelector('.runner-progress'),attemptLabel=dialog.querySelector('.runner-attempt');
  setGdText(attemptLabel,'Ready');setGdText(readout,endless?'0:00':'0%');
  const viewport=dialog.querySelector('.runner-frame');
@@ -60,8 +62,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  let pendingWaveCrash=false,lastInputAt=0;
  let launch=0,ticks=0,trace=[],traceStart=0,token=null,keyFinale,finalSave;
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0;
+ const loopMusic=musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync);
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
-  {loop:musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync),continuous:limbo,excerpt:course.musicExcerpt});
+  {loop:loopMusic,continuous:limbo,excerpt:course.musicExcerpt});
  const saw=breakwater?new Image():null;
  if(saw)saw.src=drillSprites.saw;
  const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):
@@ -97,7 +100,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     state.waveTurns=s.waveTurns.slice();
     if(carry>0)stepFlight(state,carry);
     const held=s.waveTurns.at(-1)?.[1]??s.held;
-    state.angle=coastsOnRunway(course,state,held)?0:
+    if(!state.dual)state.angle=coastsOnRunway(course,state,held)?0:
      breakwater?waveAngle(held,false):Math.atan2(runnerWaveVelocity(course,held,state.mini),course.speed);
    }else{
     state.x+=carry*course.speed;state.y+=carry*s.vy;
@@ -106,9 +109,15 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   const progress=endless?(interval?(ticks*STEP%interval)/interval:0):s.x/course.end;
   canvas.parentElement.style.setProperty('--runner-progress',Math.min(1,progress));
   const presentationTime=s.time+(phase==='running'?carry:0);
+  const rhythm=phase==='running'&&!launch&&!reduced?
+   arcadeBeatAt(course.musicExcerpt??musicTrack,remixMusicTime(course,songProgress()+carry),loopMusic):null;
+  if(course.dualAt){
+   const form=state.dual?'DUAL SHIP':state.mini?'MINI WAVE':'WAVE';
+   if(modeLabel.textContent!==modePrefix+form)modeLabel.textContent=modePrefix+form;
+  }
   limboBackdrop?.update(presentationTime,phase==='running');
   paint(state,{phase,particles,reduced,width:viewWidth,height:viewHeight,hitboxes,deathAge:(now-deathAt)/1000,
-   clearAge:(now-clearAt)/1000});
+   clearAge:(now-clearAt)/1000,rhythm});
   keyFinale?.update(presentationTime);
  }
  function action(label,fn,icon){
@@ -215,7 +224,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    const n=displayed(),wrong=remix.mark==='KEY'&&s.x>=course.end;
    setGdText(readout,n+'%');finalSave=persist(n,key);
    const retryHint=breakwater?'Hit '+(s.contact==='ramp'?'a ramp.':s.contact==='saw'?'a saw.':'the '+s.contact+'.'):
-    wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':s.x>=course.end&&course.requiredOrbs?'Tap each blue orb.':'';
+    wrong?'Wrong key.':s.x>=course.end&&course.finale?'Tap all three pink orbs.':s.x>=course.end&&course.requiredOrbs?(ufo?'Tap each orb inside its portal.':'Tap each blue orb.'):'';
    message.textContent=retryHint;
   }
   action(endless?'Try endless again':won?'Replay level':'Retry',()=>gamePause.restart(()=>start(practice)),'retry');
@@ -269,11 +278,14 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   carry+=elapsed;
   while(carry>=STEP&&phase==='running'){
    if(course.mode==='wave'){
-    const {x,y,time,vy,angle,passed,held,mini,radius,contact,event,waveSteered}=s;
-    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,radius,contact,event,waveSteered,waveTurns:s.waveTurns.slice()}});
+    const {x,y,time,vy,angle,passed,held,mini,dual,radius,contact,event,waveSteered}=s;
+    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,dual,radius,contact,event,waveSteered,waveTurns:s.waveTurns.slice()}});
     if(waveHistory.length>55)waveHistory.shift();
    }
-   const {passed,x,y}=s,status=course.mode==='wave'?stepFlight(s,STEP,(x,y)=>keepWavePoint(s.trace,x,y,maxRunnerPlayerX)):advanceRunner(s,course,remix,STEP);
+   const {passed,x,y}=s;
+   const status=course.mode==='wave'?stepFlight(s,STEP,(x,y)=>{
+    if(!s.dual)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
+   }):advanceRunner(s,course,remix,STEP);
    ticks++;carry-=STEP;stepParticles(STEP);
    if(s.passed!==passed&&course.mode!=='cube')burst(s.x-10,s.y,5,avatar.color);
    if(s.event==='orb'){
@@ -282,14 +294,20 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     burst(s.x,s.y+9,6,avatar.color);
    }else if(s.event==='mini'||s.event==='flip'){
     burst(s.x,s.y,21,'#ffa0fc');
-   }else if(s.event==='speed'){
+   }else if(s.event==='dual'){
+    s.trace.length=0;
+    const axis=course.dualAxis;
+    burst(s.x,s.y,14,'#ffd58c');burst(s.x,2*axis-s.y,14,'#ffd58c');
+    message.textContent='Hold to bring the ships together. Release to spread them apart.';
+   }else if(s.event==='speed'||s.event==='ufoPortal'){
+    if(s.event==='ufoPortal')s.trace.length=0;
     burst(s.x,s.y,10,color);
    }
-   if(course.mode==='wave'){
+   if(course.mode==='wave'&&!s.dual){
     if(!s.trace.length)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
     keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
    }else if(Math.floor(s.time*64)!==Math.floor((s.time-STEP)*64)){
-    if(course.mode==='ship')noteTrail(...shipTrailPoint(s));else noteTrail(s.x,s.y);
+    if(course.mode==='ship'||s.dual)noteTrail(...shipTrailPoint(s));else noteTrail(s.x,s.y);
    }
    if(status==='crash'){
     if(deferImpact&&course.mode==='wave')pendingWaveCrash=true;else finish(false);
@@ -312,7 +330,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  function songProgress(){return s.time+(practice?course.finale/course.speed:0);}
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
-  phase='running';gamePause.running(true);pad.hidden=false;buttons.replaceChildren();message.textContent=(launch?'Get ready. ':'')+instruction+orbHint;
+  phase='running';gamePause.running(true);pad.hidden=false;buttons.replaceChildren();
+  message.textContent=s.dual?'Hold to bring the ships together. Release to spread them apart.':(launch?'Get ready. ':'')+instruction+orbHint;
   if(course.musicSync)music?.start({seek:remixMusicTime(course,songProgress())});else music?.start();
   canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
   if(document.hidden)pause();
@@ -393,7 +412,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     Object.assign(s,saved.state);ticks=saved.ticks;last=saved.at;carry=0;
     waveHistory.length=index;pendingWaveCrash=false;
     while(s.trace.length&&s.trace.at(-1)[0]>=s.x)s.trace.pop();
-    keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
+    if(s.dual)noteTrail(...shipTrailPoint(s));else keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
    }
   }
   if(pendingWaveCrash)return;

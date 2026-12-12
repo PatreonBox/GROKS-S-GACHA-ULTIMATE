@@ -18,7 +18,7 @@ export function mountArcadeResult(viewport){
  countdown.innerHTML='<b>'+gdText('Retry in')+' <time></time></b><div class="xp-track" role="progressbar" aria-label="Time until retry" aria-valuemin="0"><i></i></div>';
  viewport.append(countdown);
  const time=countdown.querySelector('time'),meter=countdown.querySelector('.xp-track');
- let seconds=3,enabled=false,pending=null,timer=0,clockFrame=0,skullTimer=0,skull=null;
+ let seconds=1,enabled=false,pending=null,timer=0,clockFrame=0,skullTimer=0,skull=null;
  try{
   enabled=localStorage.getItem(key)==='on';
   const saved=localStorage.getItem(delayKey);

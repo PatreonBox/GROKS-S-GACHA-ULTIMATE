@@ -29,6 +29,7 @@ const modes={
  cube:{touch:'Tap the playfield or Tap to jump.',basics:['Jump over spikes','Press to jump. Let go between jumps to control your timing.']},
  ball:{touch:'Tap the playfield or Flip gravity.',basics:['Roll on either surface','Tap when the ball touches the floor or ceiling to flip gravity.']},
  wave:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the wave','Hold to climb diagonally. Release to dive. Use short pulses to stay between the sloped walls.']},
+ ufo:{touch:'Tap the playfield or Tap to flap.',basics:['Flap on each note','Each tap gives one impulse. Release between notes. Flap as you cross the lit crystals.']},
  ship:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the ship','Hold for thrust and release to descend. Start changing height early to allow for momentum.']}
 };
 const remixTips={
@@ -37,12 +38,12 @@ const remixTips={
  KEY:['Track the green key','Read the triangular slopes. Use shorter taps after the mini portal while you track the green key. At the finish, choose its slot or press 1–8.'],
  RINGS:['Thread all nine rings','Use the numbered rings to line up the middle of each opening. Look ahead to the next slope.'],
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
- HIVE:['Steer around the bees','Aim for the open side of each bee. The bigger bees take up more room.'],
+ HIVE:['Steer around the bees','Watch the bees drift and choose the open side of each comb divider. Start changing height before the 3× turns.'],
  BLINK:['Flip back with blue orbs','Flip at the arrows. Tap the blue orb in midair to return to the surface you rolled off.',arcadeSprites.blueOrb],
  SNOOZE:['Read the block walls','Flip early to pass the square stacks. Roll along the flat ledges, then flip again before the next spike row.'],
  '8 BIT':['Clear each cluster in one jump','Aim to be at the top of your jump over the middle of a spike cluster. Check both edges before jumping a pit.'],
- MINI:['Adjust after the pink portal','The mini wave is smaller and changes height faster. Shorten your taps after crossing the portal.',drillSprites.mini],
- GEO:['Read the crystal edges','The purple slopes are the tunnel walls. Use quick taps to change direction through tight bends.'],
+ MINI:['Adjust after the pink portal','The mini wave climbs and dives twice as steeply. At the gold dual portal, hold to bring the ships together and release to spread them apart.',drillSprites.mini],
+ GEO:['Tap inside the portals','Blue orbs flip gravity. Pink orbs give a softer flap. Press as you pass through the orb, in time with the melody.',arcadeSprites.ufo],
  CIRCUIT:['Carry your momentum','Start lowering before a passage dips and lift just before it rises.'],
  LIFT:['Jump from the rising ledges','Use the slope to line up your jump, then release before reaching the next ledge.'],
  DUSK:['Make small corrections','The ship keeps drifting after you let go. Use short taps through the night tunnel.']
@@ -55,7 +56,7 @@ export function drillGuide(kind,drill){
 }
 export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const mode=modes[remix.mode];
- const tip=endless&&remix.mark!=='BLINK'?['Watch the next section','Endless keeps generating new obstacles. Pause if you need a break or choose Save and leave to bank your progress.']:remixTips[remix.mark];
+ const tip=endless&&!['BLINK','GEO','HIVE'].includes(remix.mark)?['Watch the next section','Endless keeps generating new obstacles. Pause if you need a break or choose Save and leave to bank your progress.']:remixTips[remix.mark];
  return {id:remixGuideId(remix),name:remix.name,color:remix.color,icon:arcadeSprites[remix.mode]||cubeIcon,
   keys:['Space','↑','W'],touch:mode.touch,tips:[mode.basics,tip],
   outcome:endless?'Survive for XP and Demon Keys. All courses share a 10-key limit per six-hour window.':

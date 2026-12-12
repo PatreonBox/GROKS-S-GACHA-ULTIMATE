@@ -26,7 +26,7 @@ const originalSoundtracks={
  89886591:['BIKE · Tanger',newgrounds(1191782)],
  13519:['Polargeist · Step',newgrounds(523561)]
 };
-const arcadeTracks={bike:'bike','future-funk':'future-funk','nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','speed-of-light':'bloodbath','golden-haze':'golden-haze'};
+const arcadeTracks={'ricochet-love':'amethyst-ufo',bike:'bike','future-funk':'future-funk','nine-circles':'nine-circles','blast-processing':'blast-processing',polargeist:'polargeist',limbo:'limbo-keys','beep-beep':'b-flight',cataclysm:'cataclysm','speed-of-light':'bloodbath','golden-haze':'golden-haze'};
 export const remixTrackSource=track=>Object.hasOwn(arcadeTracks,track)?'/arcade-audio/'+arcadeTracks[track]+'.mp3':'/assets/audio/remix/'+track+'.mp3';
 
 export function remixMusicTime(course,elapsed){
@@ -46,7 +46,7 @@ export function remixMusicCredit(track,levelId){
    track==='reverie'?' · '+link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0'):'';
  const credit=(track==='limbo'||track==='future-funk')&&original?link(original[1],title)+' · Finale excerpt':
   id?link(newgrounds(id),title)+' · Excerpt':title;
- const icon=levelId===86407629||levelId===119550490?'':ico('musicNote')+' ';
+ const icon=levelId===86407629?'':ico('musicNote')+' ';
  return '<p class="runner-track">'+icon+credit+license+'<span data-track-status role="status"></span></p>';
 }
 

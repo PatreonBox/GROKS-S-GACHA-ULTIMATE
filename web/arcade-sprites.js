@@ -1,5 +1,5 @@
 export const arcadeSprites={
- wave:'/assets/arcade/wave-arrow.png',ship:'/arcade-art/ship.png',ball:'/arcade-art/ball.png',
+ wave:'/assets/arcade/wave-arrow.png',ship:'/arcade-art/ship.png',ball:'/arcade-art/ball.png',ufo:'/arcade-art/ufo.png',
  pinkOrb:'/arcade-art/pink-orb.png',blueOrb:'/interface-art/arena/blue-orb.webp',key:'/arcade-art/limbo-key.png',bee:'/arcade-art/hive-bee.png',
  funk:'/arcade-art/future-funk.png'
 };

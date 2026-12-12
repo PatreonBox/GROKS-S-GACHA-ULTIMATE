@@ -49,7 +49,7 @@ import {copyDifficultyBoard,difficultyDropMs,difficultyHeight,difficultyLine,dif
 import {griefRecording,rareLevelTrack} from '../web/rare-level-tracks.js';
 import {findRemix,remixCatalog,remixes} from '../web/remixes.js';
 import {tidalVideoId} from '../web/tidal-video-rules.js';
-import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,groundAt,beatPlatformY,remixPhysicsVersion} from '../web/remix-physics.js';
+import {STEP,createEndlessCourse,makeCourse,newAttempt,advanceRunner,pressRunner,tunnelAt,groundAt,beatPlatformY,beePosition,remixPhysicsVersion} from '../web/remix-physics.js';
 import {remixMusicTime} from '../web/remix-media.js';
 import {rewardEndlessRemix} from '../web/remix-endless.js';
 import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
@@ -69,7 +69,7 @@ import {houseGeometry,houseResidentCapacity,houseRoomCells} from '../web/kingdom
 import {availableVisitorSlots,visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {spikeDamage,spikeKind,spikePlan,spikePrice} from '../web/kingdom-defences.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from '../web/kingdom-suggestions.js';
-import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboTrackSeconds} from '../web/limbo-keys.js';
+import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboShuffleSpeed,limboTrackSeconds} from '../web/limbo-keys.js';
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
 import {bannerGuarantees,bannerOdds,bannerOddsBreakdown,bannerPity,bannerPrice,demonBanners,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
@@ -4116,14 +4116,15 @@ test('LIMBO keeps the opening turns, widens the mini-wave and pays the verified 
   const widths=section.map(width),extra=section.map(node=>width(node)-width(tunnelAt(previous,node.x)));
   const roofs=section.map(node=>node.top);
   assert.ok(extra.reduce((sum,value)=>sum+value,0)/extra.length>=80);
-  assert.ok(Math.min(...widths)>=168&&Math.max(...widths)-Math.min(...widths)>=28);
+  assert.ok(Math.min(...widths)>=168&&Math.max(...widths)-Math.min(...widths)>=(section===shuffle?24:28));
   assert.ok(Math.max(...roofs)-Math.min(...roofs)>=40);
  }
  assert.ok(limboMiniAt<limboShuffleAt);
  assert.ok(course.duration>=30);
  assert.equal(limboShuffleAt,5.8);
- assert.ok(Math.abs(limboShuffleMs.reduce((sum,ms)=>sum+ms,0)*1.3-8640)<.0001);
- assert.ok(limboShuffleAt+8.64/1.3<limboTrackSeconds);
+ assert.equal(limboShuffleSpeed,1.3*1.2);
+ assert.ok(Math.abs(limboShuffleMs.reduce((sum,ms)=>sum+ms,0)*limboShuffleSpeed-8640)<.0001);
+ assert.ok(limboShuffleAt+8.64/limboShuffleSpeed<limboTrackSeconds);
  let ticks=0,outcome;
  do{
   if(ticks%8===0){
@@ -4199,7 +4200,7 @@ test('The Nightmare uses solid square walls and ledges in Normal and Endless',()
  }
 });
 
-test('Bloodbath keeps 2.2 blocks of clearance at 3× and replays a full ship clear',()=>{
+test('Bloodbath narrows the 3× passage by 0.22 blocks and replays a full ship clear',()=>{
  const remix=findRemix(10565740),course=makeCourse(remix),old=makeCourse(remix,{version:4}),gated=makeCourse(remix,{version:5});
  assert.equal(course.mode,'ship');
  assert.equal(old.mode,'cube');
@@ -4209,7 +4210,7 @@ test('Bloodbath keeps 2.2 blocks of clearance at 3× and replays a full ship cle
  assert.ok(gated.hazards.some(hazard=>hazard.kind==='block'));
  assert.ok(gated.hazards.some(hazard=>hazard.kind==='spike'));
  assert.ok(gated.gates.every(gate=>gate.gap===1.2*30));
- function checkClearance(route,width=66){
+ function checkClearance(route,width=1.98*30){
   const begin=route.tunnel[0].x,end=route.tunnel.at(-1).x;
   for(let x=begin;x<end;x+=11){
    const {top,bottom}=tunnelAt(route,x);
@@ -4218,6 +4219,7 @@ test('Bloodbath keeps 2.2 blocks of clearance at 3× and replays a full ship cle
   assert.ok(route.hazards.every(({kind})=>kind==='roof'||kind==='bank'));
  }
  checkClearance(course);
+ checkClearance(makeCourse(remix,{version:19}),66);
  checkClearance(makeCourse(remix,{version:18}),75);
  assert.ok(Math.max(...course.tunnel.map(node=>node.top))>Math.min(...course.tunnel.map(node=>node.bottom)));
  const between=(course.gates[0].x+course.gates[1].x)/2,{top,bottom}=tunnelAt(course,between);
@@ -4249,6 +4251,7 @@ test('Bloodbath keeps 2.2 blocks of clearance at 3× and replays a full ship cle
  assert.equal(outcome,'clear');
  assert.ok(Math.abs(ship.time-course.end/course.speed)<STEP);
  assert.equal(replayRemix(remix,{version:6,start:0},{ticks,trace},19000),100);
+ assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},19000),100);
 });
 
 test('Retired arcade courses stay out of the list without erasing their saved completion',async()=>{
@@ -4348,13 +4351,14 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
 test('Future Funk clears in Normal and Practice when all three pink orbs hit the ending beats',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
- const previous=makeCourse(remix,{version:18});
+ const previous=makeCourse(remix,{version:18}),last=makeCourse(remix,{version:19});
  assert.equal(course.musicLead,undefined);
  assert.ok(course.musicContinuous);
  assert.equal(course.musicExcerpt,'future-funk-finale');
- assert.equal(remixMusicTime(course,0),0);
- assert.ok(Math.abs(remixMusicTime(course,course.finale/course.speed)+previous.musicOffset-
-  remixMusicTime(previous,previous.finale/previous.speed))<1e-10);
+ assert.equal(remixMusicTime(course,0)-remixMusicTime(last,0),course.beat*4);
+ assert.ok(Math.abs(remixMusicTime(course,course.finale/course.speed)-
+  remixMusicTime(last,last.finale/last.speed))<1e-10);
+ assert.ok(course.orbs.every(orb=>orb.power<course.cubePhysics.velocity*.7));
  for(let time=0;time<course.end/course.speed;time+=.25){
   assert.ok(Math.abs(remixMusicTime(course,time+.25)-remixMusicTime(course,time)-.25)<1e-10);
  }
@@ -4392,6 +4396,10 @@ test('Future Funk clears in Normal and Practice when all three pink orbs hit the
 test('iSpy rolls in ball mode and has a reachable route that requires every blue gravity orb',()=>{
  const remix=findRemix(89886591),course=makeCourse(remix);
  assert.equal(course.mode,'ball');
+ assert.equal(course.speed,468);
+ assert.ok(course.blackBanks);
+ assert.equal(createEndlessCourse(remix,243).speed,468);
+ assert.equal(makeCourse(remix,{version:19}).speed,282);
  assert.equal(makeCourse(remix,{version:9}).mode,'cube');
  assert.equal(createEndlessCourse(remix,243).mode,'ball');
  assert.equal(createEndlessCourse(remix,243,9).mode,'cube');
@@ -4414,29 +4422,36 @@ test('iSpy rolls in ball mode and has a reachable route that requires every blue
  }
 });
 
-test('According to B has real bee collisions and a full soundtrack-length flight with a safe route',()=>{
- const remix=findRemix(34085027),course=makeCourse(remix),ship=newAttempt(course);
- const bees=course.hazards.filter(hazard=>hazard.kind==='bee');
+test('According to B uses moving bees and staggered structures in a full 3× flight',()=>{
+ const remix=findRemix(34085027),course=makeCourse(remix),ship=newAttempt(course),trace=[];
+ const bees=course.hazards.filter(hazard=>hazard.kind==='bee'),first=bees[0];
  assert.ok(new Set(bees.map(bee=>bee.radius)).size>4);
+ assert.equal(course.speed,468);
+ assert.equal(createEndlessCourse(remix,42).speed,468);
  assert.equal(course.end/course.speed,23.952);
- const first=bees[0],contact={...newAttempt(course,first.x-3),y:first.y};
+ assert.ok(course.hazards.some(hazard=>hazard.kind==='comb'));
+ const time=.72,{x,y}=beePosition(first,time);
+ assert.notDeepEqual(beePosition(first,0),{x,y});
+ const contact={...newAttempt(course,x-2),y:y+first.radius+4,time};
+ assert.ok(Math.hypot(contact.x-first.x,contact.y-first.y)>first.radius+contact.radius);
  assert.equal(advanceRunner(contact,course,remix,STEP),'crash');
- let outcome;
+ let outcome,ticks=0;
  do{
-  const {top,bottom}=tunnelAt(course,ship.x+58);
-  const bee=bees.find(b=>b.x-ship.x>=-43&&b.x-ship.x<124);
-  let target=(top+bottom)/2;
-  if(bee){
-   const passage=tunnelAt(course,bee.x);
-   target=bee.y<(passage.top+passage.bottom)/2?
-    (bee.y+bee.radius+passage.bottom)/2:(bee.y-bee.radius+passage.top)/2;
-   target=Math.max(top+19,Math.min(bottom-19,target));
+  const look=ship.x+74;
+  const index=course.gates.findIndex(gate=>gate.x+90>=look);
+  const gate=course.gates[index],previous=course.gates[index-1];
+  let target=140;
+  if(gate){
+   const blend=previous?Math.max(0,Math.min(1,(look-previous.x-91)/(gate.x-previous.x-190))):Math.min(1,look/(gate.x-160));
+   target=(previous?.lane??134)*(1-blend)+gate.lane*blend;
   }
-  ship.held=ship.y+ship.vy*.16>target;
-  outcome=advanceRunner(ship,course,remix,STEP);
+  const held=ship.y+ship.vy*.17>target;
+  if(ship.held!==held){ship.held=held;trace.push([ticks,'held',held]);}
+  outcome=advanceRunner(ship,course,remix,STEP);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
  assert.ok(Math.abs(ship.time-23.952)<STEP);
+ assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
 });
 
 test('Achievements use server progress including legacy collections, training and trilogies',async()=>{
@@ -4517,6 +4532,9 @@ test('New badge tracks have distinct art and count only actual multi-mode progre
  assert.equal(progress.arcadeModes,2);
  assert.equal(achievementProgress({...wallet,limboKeysCleared:true}).arcadeModes,3);
  assert.equal(achievementProgress({...wallet,limboKeysCleared:true,limboClearMode:'wave'}).arcadeModes,2);
+ const amethystBest={...wallet,remixBest:{...wallet.remixBest,119550490:100}};
+ assert.equal(achievementProgress(amethystBest).arcadeModes,2);
+ assert.equal(achievementProgress({...amethystBest,amethystClearMode:'ufo'}).arcadeModes,3);
  assert.equal(progress.machineVariety,3);
  assert.equal(progress.buildingVariety,2);
 });

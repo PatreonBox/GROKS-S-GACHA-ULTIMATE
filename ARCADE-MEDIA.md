@@ -5,7 +5,7 @@
 | Minigame | Music | In the game |
 | --- | --- | --- |
 | Tidal Wave Cut Short | Tidal Wave soundtrack excerpt | Recording audio in Normal, audio excerpt in Endless |
-| Amethyst Crystal Run | Ricochet Love · Waterflame | Excerpt |
+| Amethyst Crystal Run | Ricochet Love · Waterflame | 32 seconds from 0:24.67 of the supplied recording, with UFO cues on the melody |
 | Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | 24-second excerpt starting at 2:11 |
 | LIMBO Lost Keys | Isolation · NightHawk22 | Finale excerpt |
 | Nine Circles, Count Them | NK – Nine Circles · Rukkus | Bundled excerpt in Normal and Endless |
@@ -23,7 +23,7 @@ Rukkus’s NK – Nine Circles uses a 16-bar excerpt starting at 0:38.92. The pr
 
 Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The project owner confirmed permission to use the track. [Original recording](https://www.newgrounds.com/audio/listen/523561)
 
-The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of What’s a Future Funk? The Normal course enters that excerpt one second later and stretches the lead-in to preserve the three final beats. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
+The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of What’s a Future Funk? Normal and finale practice advance the same continuous excerpt by one four-beat bar. The shorter approach keeps all three pink orbs on the ending accents. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
 
 iSpy a Blink uses a 31-second excerpt starting at 0:13.2 of BIKE. [BIKE](https://tangermusic.bandcamp.com/track/bike)
 
@@ -33,7 +33,7 @@ Breakwater practice and the three card-training drills have no assigned level so
 
 ## Backgrounds and image provenance
 
-All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
+All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. The iSpy playfield uses a crop from the owner’s Medal recording. Amethyst uses the supplied UFO cutout with separate canopy and hull colors. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
 
 | Artwork | What the project records establish |
 | --- | --- |

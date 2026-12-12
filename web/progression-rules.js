@@ -268,7 +268,8 @@ export function achievementProgress(wallet,now=Date.now()){
  const arcadeModes=new Set(remixCatalog.filter(remix=>wallet.remixBest?.[remix.id]===100&&
   (remix.id!==86084399||wallet.limboKeysCleared)).map(remix=>
    remix.id===86084399?wallet.limboClearMode||'ship':
-    remix.mark==='DRAIN'?wallet.bloodbathClearMode||'cube':remix.mode==='ball'?'cube':remix.mode));
+    remix.mark==='DRAIN'?wallet.bloodbathClearMode||'cube':
+    remix.mark==='GEO'?wallet.amethystClearMode||'wave':remix.mode==='ball'?'cube':remix.mode));
  return {...progress,mine:Math.max(progress.mine||0,mineRate(wallet.mine)),
   battle:progress.battle||0,army:armyClears(wallet),training:progress.training||0,
   houses:homes.length,tower:towerPlan(wallet,now).level,land:landPlan(wallet).level,

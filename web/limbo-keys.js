@@ -3,7 +3,7 @@ export const limboTrackSeconds=23.16;
 export const limboWatchAt=4.78;
 export const limboMiniAt=5.28;
 export const limboShuffleAt=5.8;
-export const limboShuffleSpeed=1.3;
+export const limboShuffleSpeed=1.56;
 export const legacyLimboApproachSeconds=6.4;
 export const legacyLimboChoiceAt=11780;
 export const limboShuffleMs=[1350,1310,1260,1230,1190,1160,1130,1090,1060,1030,990,960,930,900,865,825].map(ms=>ms/(2*limboShuffleSpeed));

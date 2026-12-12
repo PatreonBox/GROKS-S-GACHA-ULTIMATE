@@ -20,7 +20,7 @@ import {drillAccuracy,drillVersion} from './drill-physics.js';
 import {sawRunXpScale} from './saw-run-physics.js';
 import {difficultyMergeVersion} from './level-difficulty-physics.js';
 import {advanceDifficultyRun,difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,updateDifficultyRun,verifyDifficultyRun} from './level-difficulty-run.js';
-import {remixPhysicsVersion} from './remix-physics.js';
+import {flightRemixVersion,remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
 import {awardPackXp,awardPlayerXp,minePlayerXp,playerProgress} from './player-progression.js';
@@ -594,6 +594,7 @@ const rules={
    w.limboKeysCleared=true;
   }
   if(remix.mark==='DRAIN'&&cleared&&prior<100&&run.version>=5)w.bloodbathClearMode='ship';
+  if(remix.mark==='GEO'&&cleared&&prior<100&&run.version>=flightRemixVersion)w.amethystClearMode='ufo';
   let demonKeys=0;
   if(cleared&&!w.remixKeyRewards?.[run.id]){
    demonKeys=rewardDemonKeys(w,remixKeyReward(remix));
