@@ -1,7 +1,8 @@
 import {coastsOnRunway,waveRise,waveRunwaySeconds} from './remix-wave.js';
 import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-keys.js';
 import {arcadeDistanceAt,arcadeSpeed,speedChart} from './arcade-speeds.js';
-import {amethystFlightChart,amethystIntroPhysics,amethystSeconds,ufoPhysics} from './remix-ufo.js';
+import {amethystFlightChart,amethystIntroPhysics,amethystGatePhysics,amethystPillarChart,amethystPillarOrbs,
+ amethystSeconds,stepUfoArc,ufoPhysics} from './remix-ufo.js';
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
 export const endlessDuration=300;
@@ -19,7 +20,8 @@ const soundtrackTuningVersion=19;
 export const flightRemixVersion=20;
 const fullLengthFunkVersion=21;
 const arcadeLayoutsVersion=22;
-export const remixPhysicsVersion=arcadeLayoutsVersion;
+const amethystGatesVersion=23;
+export const remixPhysicsVersion=amethystGatesVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -1046,7 +1048,59 @@ function funkBeatCourse(remix,version){
  return course;
 }
 
+function amethystPillarCourse(endless,seed,version){
+ const speed=arcadeSpeed[1],length=speed*amethystSeconds;
+ const course={mode:'ufo',speed,end:endless?Infinity:length,duration:amethystSeconds,endless,gaps:[],waveVersion:version,
+  musicSync:true,musicLoop:endless,ufoLoop:endless?length:0,ufoPhysics:amethystGatePhysics,pairedGates:true,
+  musicExcerpt:'amethyst-intro',videoBackdrop:'/arcade-video/amethyst-medal.mp4',poster:'/arcade-art/amethyst-medal.webp'};
+ function layOut(first,last){
+  const gates=[],orbs=[],pillars=[];
+  const tunnel=[{x:first?first*length:-VIEW_WIDTH,top:CEILING,bottom:FLOOR}];
+  function pillar(x,edge,width,roof,tooth){
+   const rim=edge+(tooth?(roof?-10:10):0),cap=13,bodyWidth=width-8;
+   if(roof){
+    if(rim-cap>CEILING)pillars.push({...block(x-bodyWidth/2,CEILING,bodyWidth,rim-cap-CEILING),pillar:true});
+    pillars.push({...block(x-width/2,rim-cap,width,cap),pillarCap:true});
+   }else{
+    if(rim+cap<FLOOR)pillars.push({...block(x-bodyWidth/2,rim+cap,bodyWidth,FLOOR-rim-cap),pillar:true});
+    pillars.push({...block(x-width/2,rim,width,cap),pillarCap:true});
+   }
+   if(tooth)pillars.push(spike(x,rim,10,18,roof));
+  }
+  for(let phrase=first;phrase<=last;phrase++){
+   const origin=phrase*length;
+   for(const [i,[center,upper,lower,width]] of amethystPillarChart.entries()){
+    const x=origin+center,index=phrase*amethystPillarChart.length+i;
+    const shift=endless?Math.round((roomRandom(seed,index,1)-.5)*6):0;
+    const top=clamp(upper+shift,CEILING+13,upper+3);
+    const bottom=clamp(lower+shift,lower-3,FLOOR-8);
+    gates.push({x,index,top,bottom});
+    tunnel.push({x,top:CEILING,bottom:FLOOR});
+    pillar(x,top,width,true,i%5===2&&top>CEILING+26);
+    pillar(x,bottom,width,false,i%5===3&&bottom<FLOOR-26);
+   }
+   for(const [i,orb] of amethystPillarOrbs.entries()){
+    orbs.push({...orb,id:phrase*amethystPillarOrbs.length+i,x:origin+orb.x,rx:20,ry:32,portal:true,
+     power:course.ufoPhysics.power*(orb.gravity?1:.79)});
+   }
+  }
+  tunnel.push({x:(last+1)*length+VIEW_WIDTH,top:CEILING,bottom:FLOOR});
+  Object.assign(course,{gates,orbs,tunnel,firstGate:first*amethystPillarChart.length,hazards:[...tunnelWalls(tunnel),...pillars]});
+ }
+ layOut(0,endless?1:0);
+ if(endless){
+  let section=0;
+  course.ensure=x=>{
+   const next=Math.floor(x/length);
+   if(next===section)return;
+   section=next;layOut(Math.max(0,next-1),next+1);indexCourse(course,version);
+  };
+ }else course.requiredOrbs=course.orbs.length;
+ return course;
+}
+
 function amethystCourse(endless,seed,version){
+ if(version>=amethystGatesVersion)return amethystPillarCourse(endless,seed,version);
  const intro=version>=arcadeLayoutsVersion;
  const speed=arcadeSpeed[1],end=speed*amethystSeconds,chart=amethystFlightChart(intro);
  const course={mode:'ufo',speed,end:endless?Infinity:end,duration:amethystSeconds,endless,gaps:[],
@@ -1434,9 +1488,17 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
    s.event=orb?'orb':'jump';
    if(orb){s.lastOrb=orb;s.orbs.add(orb.id);}
   }
-  const gravity=s.gravity*ufo.gravity;
-  s.y+=s.vy*dt+.5*gravity*dt*dt;s.vy+=gravity*dt;
-  s.angle=clamp(s.vy/850,-.24,.24);
+  if(ufo.fallLimit){
+   const progress=course.ufoLoop?s.x%course.ufoLoop:s.x;
+   const airTime=s.vy===0?clamp(progress/speed-ufo.glide,0,dt):dt;
+   const arc=stepUfoArc(s.vy*s.gravity,ufo.gravity,ufo.fallLimit,airTime);
+   s.y+=arc.distance*s.gravity;s.vy=arc.velocity*s.gravity;
+   s.angle=mix(s.angle,clamp(s.vy/1050,-.24,.24),1-Math.exp(-18*dt));
+  }else{
+   const gravity=s.gravity*ufo.gravity;
+   s.y+=s.vy*dt+.5*gravity*dt*dt;s.vy+=gravity*dt;
+   s.angle=clamp(s.vy/850,-.24,.24);
+  }
  }else{
   const runway=mode==='wave'&&beforeX<course.waveRunway;
   if(mode==='wave'){

@@ -18,6 +18,35 @@ const introAttacks=[
 export const amethystSeconds=32;
 export const ufoPhysics={gravity:720,power:162,startY:95,radius:8};
 
+export const amethystGatePhysics={gravity:1150,power:298,fallLimit:355,glide:42/180,startY:110,radius:9};
+
+// Each entry gives the pillar center, the two clearance edges, and the cap width.
+export const amethystPillarChart=[
+ [356,148,234,44],[686,85,167,38],[973,144,222,42],[1242,77,153,34],
+ [1479,131,209,46],[1760,103,179,36],[2040,57,131,44],[2306,125,201,38],
+ [2621,66,140,42],[2902,139,213,34],[3176,109,211,46],[3407,121,192,36],
+ [3747,62,138,44],[4000,90,167,38],[4309,117,221,42],[4543,76,145,34],
+ [4883,113,182,46],[5210,156,227,36],[5554,103,183,44],[5784,53,121,38],
+ [6012,117,194,42],[6352,163,235,34],[6664,158,230,46],[6920,128,197,36],
+ [7260,130,199,28],[7485,100,175,38],[7688,80,148,42],[7940,141,212,34],
+ [8199,63,153,46],[8393,127,193,36],[8733,65,135,44],[9017,164,231,28],
+ [9304,82,150,42],[9528,140,204,34],[9750,128,194,28]
+];
+
+// Two soft flaps and two gravity changes mark turns in the opening soundtrack.
+export const amethystPillarOrbs=[
+ {x:1657.067,y:197.11,gravity:false},
+ {x:3518.667,y:154.12,gravity:true},
+ {x:5330.0,y:89.74,gravity:true},
+ {x:7371.867,y:142.41,gravity:false},
+];
+
+export function stepUfoArc(velocity,gravity,fallLimit,dt){
+ const accelerating=Math.min(dt,Math.max(0,(fallLimit-velocity)/gravity));
+ const distance=velocity*accelerating+.5*gravity*accelerating**2+fallLimit*(dt-accelerating);
+ return {distance,velocity:Math.min(fallLimit,velocity+gravity*accelerating)};
+}
+
 export const amethystIntroPhysics={gravity:600,power:170,startY:106,radius:8};
 
 function introImpulse(y,direction,span,gravity,power,index){

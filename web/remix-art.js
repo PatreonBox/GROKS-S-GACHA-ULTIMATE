@@ -137,7 +137,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
  });
  if((funk||ufo)&&course.orbs.length)arcadeCutout(arcadeSprites.pinkOrb).then(sprite=>{pinkOrb=sprite;onReady?.();});
  const blueOrb=spy||ufo?image(arcadeSprites.blueOrb,onReady):null;
- const flipArrow=spy||ufo&&course.poster?image('/arcade-art/gravity-arrow.png',onReady):null;
+ const flipArrow=spy||ufo&&course.poster&&!course.pairedGates?image('/arcade-art/gravity-arrow.png',onReady):null;
  if(hive)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
  const spikeAtlas=image(drillSprites.spikeAtlas,onReady);
  const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt||course.formPortals?image(drillSprites.mini,onReady):null;
@@ -331,8 +331,22 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    ctx.drawImage(bee,px-width*.56,y-height*.58,width,height);
   }else circle(ctx,px,y,radius,'#ffc63b','#251608',2);
  }
- function drawBlock({minX,minY,maxX,maxY,tile}){
+ function drawBlock({minX,minY,maxX,maxY,tile,pillar,pillarCap}){
   const left=drawX(minX),right=drawX(maxX),w=right-left,h=maxY-minY;
+  if(pillar||pillarCap){
+   ctx.save();ctx.beginPath();ctx.rect(left,minY,w,h);ctx.clip();
+   ctx.fillStyle=pillarCap?'#674888':'#211330';ctx.fillRect(left,minY,w,h);
+   if(normalBlock.naturalWidth){
+    ctx.globalAlpha=pillarCap?.58:.65;
+    for(let y=minY;y<maxY;y+=30)ctx.drawImage(normalBlock,left,y,w,30);
+    ctx.globalAlpha=1;
+   }
+   ctx.fillStyle=pillarCap?'#cc8bfc55':'#9d63e743';ctx.fillRect(left,minY,w,h);
+   ctx.fillStyle='#f5ddffd4';ctx.fillRect(left+2,minY+1,1.6,h);
+   ctx.strokeStyle=pillarCap?'#f2caff':'#b888d4';ctx.lineWidth=pillarCap?1.8:1.2;
+   ctx.strokeRect(left+1,minY+1,w-2,h-2);ctx.restore();
+   return;
+  }
   if(course.blackBanks){
    ctx.fillStyle='#000';ctx.fillRect(left,minY,w,h);
    ctx.strokeStyle='#a39bab';ctx.lineWidth=1.2;ctx.strokeRect(left,minY,w,h);return;
@@ -576,7 +590,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
   if(spy)spyArrows(s,reduced);
   if(rings&&!course.endless)nineRings(s);
-  if(ufo)rhythmMarks(s,reduced);
+  if(ufo&&!course.pairedGates)rhythmMarks(s,reduced);
   orbs(s,reduced);
   if(phase==='won'){
    const pose=arcadeExitPose(s,course.end,portalY,clearAge,reduced);

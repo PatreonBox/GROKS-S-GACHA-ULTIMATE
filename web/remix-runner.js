@@ -35,7 +35,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  dialog.className='runner-modal';dialog.setAttribute('aria-label',name);dialog.style.setProperty('--remix',color);
  const ball=course.mode==='ball',ufo=course.mode==='ufo';
  const instruction=ball?'Tap or press Space on either surface to flip gravity.':
-  course.mode==='cube'?'Tap or press Space to jump.':ufo?'Tap or press Space on each melody note to flap.':course.mode==='wave'?'Hold Space, click, or touch to climb. Release to dive.':'Hold for thrust. Release to descend.';
+  course.mode==='cube'?'Tap or press Space to jump.':ufo?'Tap for one hop. Let the UFO fall to line up the next gap.':course.mode==='wave'?'Hold Space, click, or touch to climb. Release to dive.':'Hold for thrust. Release to descend.';
  const orbHint=course.finale?' Tap again inside each pink orb.':ball&&remix.mark==='BLINK'?' Tap a blue orb in midair to flip back.':ufo?' Tap inside the colored orbs.':'';
  dialog.innerHTML='<div class="runner-bar"><div class="runner-title"><img class="runner-avatar" src="'+(ball||ufo?arcadeSprites[course.mode]:avatar.icon)+'" alt=""><div><span data-runner-mode>MINI GAMES · '+(breakwater?'PRACTICE':mode.toUpperCase())+' · '+course.mode.toUpperCase()+'</span><h2>'+gdText(name)+'</h2>'+
   remixMusicCredit(musicTrack,remix.id)+'</div></div><div class="minigame-actions">'+
@@ -295,7 +295,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(s.event==='orb'){
     burst(s.lastOrb.x,s.lastOrb.y,15,s.lastOrb.gravity?'#68ddff':'#ff9ed8');
    }else if(s.event==='jump'){
-    burst(s.x,s.y+9,6,avatar.color);
+    burst(s.x,s.y+9*(ufo?s.gravity:1),6,avatar.color);
    }else if(s.event==='mini'||s.event==='flip'){
     burst(s.x,s.y,21,'#ffa0fc');
    }else if(s.event==='gravityPortal'){

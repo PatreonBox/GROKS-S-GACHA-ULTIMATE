@@ -29,7 +29,7 @@ const modes={
  cube:{touch:'Tap the playfield or Tap to jump.',basics:['Jump over spikes','Press to jump. Let go between jumps to control your timing.']},
  ball:{touch:'Tap the playfield or Flip gravity.',basics:['Roll on either surface','Tap when the ball touches the floor or ceiling to flip gravity.']},
  wave:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the wave','Hold to climb diagonally. Release to dive. Use short pulses to stay between the sloped walls.']},
- ufo:{touch:'Tap the playfield or Tap to flap.',basics:['Flap on each note','Each tap gives one impulse. Release between notes. Flap as you cross the lit crystals.']},
+ ufo:{touch:'Tap the playfield or Tap to flap.',basics:['Hop through the gaps','Each tap gives one hop. Allow time to fall into low gaps, then tap again to reach higher openings.']},
  ship:{touch:'Hold the playfield or Hold to climb.',basics:['Fly the ship','Hold for thrust and release to descend. Start changing height early to allow for momentum.']}
 };
 const remixTips={
@@ -43,7 +43,7 @@ const remixTips={
  SNOOZE:['Read the block walls','Flip early to pass the square stacks. Roll along the flat ledges, then flip again before the next spike row.'],
  '8 BIT':['Clear each cluster in one jump','Aim to be at the top of your jump over the middle of a spike cluster. Check both edges before jumping a pit.'],
  MINI:['Adjust after the pink portal','The mini wave climbs and dives twice as steeply. At the gold dual portal, hold to bring the ships together and release to spread them apart.',drillSprites.mini],
- GEO:['Tap inside the portals','Blue orbs flip gravity. Pink orbs give a softer flap. Press as you pass through the orb, in time with the melody.',arcadeSprites.ufo],
+ GEO:['Tap inside the portals','Blue orbs flip gravity. Pink orbs give a softer flap. Tap while passing through an orb. Plan your next hop around the pillar ahead.',arcadeSprites.ufo],
  CIRCUIT:['Carry your momentum','Start lowering before a passage dips and lift just before it rises.'],
  LIFT:['Jump from the rising ledges','Use the slope to line up your jump, then release before reaching the next ledge.'],
  DUSK:['Make small corrections','The ship keeps drifting after you let go. Use short taps through the night tunnel.']
