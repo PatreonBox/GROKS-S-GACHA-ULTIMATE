@@ -1,67 +1,143 @@
-import {arcadeActionGames,mountArcadeAction} from './arcade-action.js';
 import {mountMinesweeper} from './puzzle-minesweeper.js';
 import {mountNonogram} from './puzzle-nonogram.js';
-import {audioPercent,musicVolume} from './audio-levels.js';
+import {arcadeTrack} from './arcade-track.js';
+import {gameCommand,gameSession} from './game-client.js';
+import {arcadeKeysLeft,puzzlePayout} from './arcade-keys.js';
+import {nonogramPuzzle,inks} from './puzzle-nonogram-data.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 
 export const arcadeDifficulties=['easy','normal','hard'];
-export const difficultyLabel=value=>value[0].toUpperCase()+value.slice(1);
+const label=value=>value[0].toUpperCase()+value.slice(1);
 export const arcadeCategories={'geometry-dash':{name:'Geometry Dash',icon:'minigames'},puzzle:{name:'Puzzle',icon:'grid'}};
 export const arcadePuzzleGames=[
- {id:'nonogram',title:'Nonogram',mode:'Picture logic',description:'Use row and column clues to uncover pixel art of cubes, difficulty faces, currencies, and UI icons.',
-  cover:'/arcade-art/circuit-backdrop.webp',mark:'/assets/cubes/170.webp',accent:'#8ce7ff',sizes:['5 × 5','10 × 10','15 × 15'],mount:mountNonogram},
- {id:'minesweeper',title:'Minesweeper',mode:'Logic and deduction',description:'Read the difficulty faces, flag hidden mines, and clear every safe tile. Use the face key to count neighboring mines.',
-  cover:'/arcade-art/facets-backdrop.webp',mark:'/assets/faces/normal.webp',accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','16 × 30 · 99 mines'],mount:mountMinesweeper}
+ {id:'nonogram',title:'Nonogram',mode:'Pixel art',description:'Pick your paint and follow the colored clues. Discover 12 pictures in each of four collections per difficulty.',
+  accent:'#8ce7ff',sizes:['5 × 5','10 × 10','15 × 15'],mount:mountNonogram},
+ {id:'minesweeper',title:'Minesweeper',mode:'Mine hunt',description:'Read the faces, flag the mines and open every safe tile. Your first tap is always safe.',
+  accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','30 × 16 · 99 mines'],mount:mountMinesweeper}
 ];
-export {arcadeActionGames};
-
 export function arcadeTabs(category){
  return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category">'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
   '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'">'+ico(icon)+gdText(name)+'</button>').join('')+'</div>';
 }
-
-const gameArt=game=>'<img class="arcade-cabinet-cover" src="'+game.cover+'" alt="">'+
- (game.mark?'<img class="arcade-cabinet-mark" src="'+game.mark+'" alt="">':'');
+function sprite(category,index){
+ const {solution,colors,size}=nonogramPuzzle('normal',category,index);
+ return '<svg viewBox="0 0 '+size+' '+size+'" shape-rendering="crispEdges" aria-hidden="true">'+solution.map((color,i)=>color?
+  '<rect width="1" height="1" x="'+i%size+'" y="'+Math.floor(i/size)+'" fill="'+inks[colors[color-1]][1]+'"/>':'').join('')+'</svg>';
+}
+const pictures=sprite('currency',2)+sprite('cubes',0)+sprite('currency',0);
+const gameArt=game=>'<div class="puzzle-art '+game.id+'-art" aria-hidden="true">'+(game.id==='nonogram'?pictures:
+ '<b>🚩</b><img src="/arcade-art/mine.webp" alt="">')+'</div>';
 
 export function arcadeTile(game,active){
  return '<button type="button" data-arcade-game="'+game.id+'" aria-pressed="'+active+'" style="--course-color:'+game.accent+'">'+
   gameArt(game)+'<span><small>'+game.mode+'</small><strong>'+game.title+'</strong></span></button>';
 }
-
-export function arcadeFeatured(game,difficulty){
+export function arcadeFeatured(game,difficulty,wallet){
  const {title,description,sizes}=game;
- return '<div class="arcade-featured"><div class="remix-preview arcade-featured-art">'+gameArt(game)+
+ return '<div class="arcade-featured" data-feature="'+game.id+'"><div class="remix-preview arcade-featured-art">'+gameArt(game)+
   '<div class="remix-poster-copy"><small>'+game.mode+'</small><h2>'+gdText(title,'gold')+'</h2><p>'+description+'</p></div></div>'+
   '<div class="arcade-launch"><div class="arcade-difficulties" role="group" aria-label="Difficulty">'+arcadeDifficulties.map((id,i)=>
    '<button class="outline" type="button" data-arcade-difficulty="'+id+'" aria-pressed="'+(difficulty===id)+'">'+
-   '<img src="/assets/faces/'+id+'.webp" alt=""><span>'+gdText(difficultyLabel(id))+
-   (sizes?'<small>'+sizes[i]+'</small>':'')+'</span></button>').join('')+'</div>'+
-  '<button type="button" class="game-play-button primary" data-arcade-play aria-label="Play '+title+'">'+ico('gamePlay')+gdText('Play')+'</button></div></div>';
+   '<img src="/assets/faces/'+id+'.webp" alt=""><span>'+gdText(label(id))+
+   '<small>'+sizes[i]+'</small><small>'+ico('demonKey')+' +'+puzzlePayout[id]+'</small></span></button>').join('')+'</div>'+
+  '<button type="button" class="game-play-button primary" data-arcade-play aria-label="Play '+title+'">'+ico('gamePlay')+gdText('Play')+'</button></div>'+
+  '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,game.id)+' / 5 Demon Keys left for '+title+' today · Resets at midnight UTC</p></div>';
 }
 
-const arcadeCues={mark:['portalBloop1',.55],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.50],reveal:['uiTap',.54],beat:['uiTap',.29]};
-
-export function openArcadeGame(game,{difficulty,sound,avatar}){
- const dialog=document.createElement('dialog');
- dialog.className='arcade-game-dialog '+(game.mount?'arcade-puzzle-dialog':'arcade-action-dialog');
- dialog.style.setProperty('--arcade-accent',game.accent);
+const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.52],
+ flag:['placeFlag',.8],reveal:['uiTap',.54],line:['drillPerfect',.42]};
+export function openArcadeGame(game,{difficulty,sound,applyWallet}){
+ const dialog=document.createElement('dialog'),music=arcadeTrack('sunlit-cafe',sound);
+ dialog.className='arcade-game-dialog arcade-puzzle-dialog '+game.id+'-dialog';
  dialog.setAttribute('aria-labelledby','arcadeGameTitle');
- dialog.innerHTML='<header class="arcade-game-header"><div><p>'+difficultyLabel(difficulty)+'</p><h2 id="arcadeGameTitle">'+gdText(game.title)+'</h2></div>'+
-  '<button type="button" class="iconbtn" data-arcade-close aria-label="Back to Mini Games">'+ico('exit')+'</button></header><div data-arcade-game-root></div>';
+ dialog.innerHTML=`<header class="arcade-game-header">
+  <button type="button" class="outline" data-help-toggle aria-expanded="true">${ico('info')}<span>Hide info</span></button>
+  <h2 id="arcadeGameTitle">${gdText(game.title)}</h2><strong>${label(difficulty)}</strong>
+  <button type="button" class="outline" data-zoom aria-pressed="false">Zoom</button>
+  <button type="button" class="iconbtn" data-arcade-close aria-label="Back to Mini Games">${ico('exit')}</button></header>
+  <div class="arcade-outcome" role="status"></div><div data-arcade-game-root></div>`;
+ const root=dialog.querySelector('[data-arcade-game-root]'),result=dialog.querySelector('.arcade-outcome');
  dialog.querySelector('[data-arcade-close]').onclick=()=>dialog.close();
+ const zoom=dialog.querySelector('[data-zoom]');
+ zoom.onclick=()=>{
+  const on=dialog.classList.toggle('zoom-board');
+  zoom.setAttribute('aria-pressed',String(on));zoom.textContent=on?'Fit':'Zoom';
+ };
+ const toggle=dialog.querySelector('[data-help-toggle]');
+ function info(hide){
+  dialog.classList.toggle('hide-info',hide);
+  toggle.setAttribute('aria-expanded',String(!hide));
+  toggle.querySelector('span').textContent=hide?'Show info':'Hide info';
+ }
+ info(matchMedia('(max-width:720px)').matches);
+ toggle.onclick=()=>info(!dialog.classList.contains('hide-info'));
  const playSound=kind=>{
-  const cue=arcadeCues[kind];
+  const cue=cues[kind];
   if(cue&&dialog.open)sound.playGameReady(cue[0],{level:cue[1]},()=>dialog.open);
  };
  let cleanup;
- dialog.addEventListener('close',()=>{cleanup?.();dialog.remove();},{once:true});
- document.body.append(dialog);
- dialog.showModal();
- try{
-  const mount=game.mount||mountArcadeAction;
-  cleanup=mount(dialog.querySelector('[data-arcade-game-root]'),{id:game.id,difficulty,sound,avatar,playSound,
-   musicVolume:(base=1)=>sound.enabled?musicVolume(base):0,sfxVolume:(base=1)=>sound.enabled?base*audioPercent('sfx')/100:0});
- }catch(error){dialog.close();throw error;}
+ async function start(category){
+  cleanup?.();cleanup=null;
+  result.textContent='';root.textContent='Preparing board…';
+  try{
+   const session=await gameSession();
+   const {result:run}=await gameCommand('puzzle.begin',{game:game.id,difficulty,category},null);
+   if(!dialog.open)return;
+   let assisted=false,done=false;
+   const report=message=>{if(dialog.open&&root.contains(board))result.textContent=message};
+   result.textContent=run.keysRemaining+' / 5 Demon Keys available today';
+   const board=document.createElement('div');
+   root.replaceChildren(board);
+   async function finish(answer){
+    if(done)return;
+    done=true;
+    if(assisted){report('Preview complete · No keys awarded');return}
+    const requestId=crypto.randomUUID();
+    async function save(){
+     report('Saving win…');
+     try{
+      const {result:reward,wallet}=await gameCommand('puzzle.finish',{token:run.token,answer},'changed',{requestId});
+      applyWallet(wallet);
+      report('Board clear! +'+reward.demonKeys+' Demon '+(reward.demonKeys===1?'Key':'Keys')+' · '+reward.keysRemaining+' / 5 left today');
+     }catch(e){
+      if(!root.contains(board))return;
+      report(e.message);
+      const retry=document.createElement('button');retry.className='outline';retry.textContent='Retry save';
+      retry.onclick=save;result.append(retry);
+     }
+    }
+    await save();
+   }
+   function testing(aside,reveal,complete){
+    if(!session.admin)return;
+    const controls=document.createElement('div');
+    controls.className='puzzle-testing';
+    controls.innerHTML='<strong>Owner preview</strong><button class="outline" type="button">Reveal all</button><button class="outline" type="button">Complete all</button>';
+    aside.prepend(controls);
+    controls.querySelectorAll('button').forEach((button,i)=>{
+     button.onclick=async()=>{
+      if(done||controls.inert)return;
+      controls.inert=board.inert=true;
+      try{
+       if(!assisted)await gameCommand('puzzle.preview',{token:run.token},null);
+       assisted=true;report('Owner preview · No keys awarded');
+       if(i){complete();controls.hidden=true}
+       else button.textContent=reveal()?'Hide answers':'Reveal all';
+      }catch(e){report(e.message)}
+      finally{controls.inert=board.inert=false}
+     };
+    });
+   }
+   cleanup=game.mount(board,{run,difficulty,playSound,start,finish,testing});
+  }catch(e){
+   root.textContent=e.message+' ';
+   const retry=document.createElement('button');retry.className='outline';retry.textContent='Try again';
+   retry.onclick=()=>start(category);root.append(retry);
+  }
+ }
+ dialog.addEventListener('close',()=>{cleanup?.();music.destroy();dialog.remove()},{once:true});
+ document.body.append(dialog);dialog.showModal();
+ sound.playGameStart({level:.4});music.play();void start();
  return dialog;
 }

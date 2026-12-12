@@ -441,3 +441,25 @@ body dialog.banner-odds-dialog .banner-drop-loading.game-loading{
  .demon-gacha .demon-controls{flex-basis:100%;width:100%}
  .demon-gacha .demon-shop-link{align-self:flex-start}
 }
+.gacha-invite{margin-top:16px;min-width:0;overflow-wrap:anywhere}
+.gacha-invite h3{display:flex;align-items:center;gap:8px;font-size:clamp(18px,1.45vw,23px);margin:0}
+.gacha-invite h3 img{width:1.4em;object-fit:contain}
+.gacha-invite p{margin:.65rem 0}
+.gacha-invite strong{display:block;color:#fff7bc}
+.gacha-invite button{margin:8px 8px 0 0;min-height:42px}
+.gacha-invite input{display:block;width:100%;max-width:100%;min-width:0;padding:9px;border-radius:5px}
+body .arc-heading .arc-nav a[data-gacha-tab]{min-width:0;white-space:normal;text-align:center;line-height:1.15;gap:4px;padding:6px 5px;position:relative}
+body .arc-heading .arc-nav .gacha-tab-art{flex:none}
+body .arc-heading .arc-nav .nav-label{min-width:0;max-width:100%}
+body .arc-heading .arc-nav .gacha-tab-alert{position:absolute;right:4px;top:2px;height:15px;filter:drop-shadow(0 1px #35001b)}
+@media(min-width:1281px){
+ body .arc-heading .arc-nav a[data-gacha-tab]{display:grid;grid-template-columns:1fr;justify-items:center;align-content:center;container-type:inline-size}
+ body .arc-heading .arc-nav .nav-label .gd-text-art{font-size:clamp(10px,7.7cqw,15px)}
+ body .arc-heading .arc-nav .gacha-tab-art>:not(.nav-alert){width:23px;height:23px;object-fit:contain}
+}
+@media(max-width:680px){
+ body .arc-heading .arc-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body .arc-heading .arc-nav a[data-gacha-tab]{display:flex;flex-direction:column}
+ body .arc-heading .arc-nav .nav-short .gd-text-art{font-size:clamp(10px,2.7vw,13px)}
+ body .arc-heading .arc-nav .gacha-tab-art>:not(.nav-alert){width:19px;height:19px;object-fit:contain}
+}

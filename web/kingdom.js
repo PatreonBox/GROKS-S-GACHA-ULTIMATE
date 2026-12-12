@@ -109,7 +109,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  };
  const priceFor=kind=>kind==='computer'?computerCost.coins:kind==='house'?plot.houseCost:buildingSpecs[kind].price;
  const purchaseProblem=kind=>kind==='computer'?
-  (computerHouses(wallet).length>=computerLimit(plot.tower.level)?(plot.tower.level<3?'Computer slots full. Tower Level 3 unlocks a second computer.':'Both computer slots are filled.'):
+  (computerHouses(wallet).length>=computerLimit(plot.tower.level,wallet.kingdom)?(plot.tower.level<3?'Computer slots full. Tower Level 3 unlocks a second computer.':'Both computer slots are filled.'):
    !plot.houses.some(h=>!h.upgrade&&!h.computer)?'Build an available GD House first.':
    plot.mana<computerCost.mana?'Need '+(computerCost.mana-plot.mana)+' more Mana.':''):kind===mineKind?gemMineBuildError(plot)||(plot.mana<gemMine.mana?
   'Need '+amount(gemMine.mana-plot.mana)+' more Mana.':''):
@@ -712,7 +712,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ui.lotMeter.setAttribute('aria-label',ui.capacityLabel.textContent);
   }
   if(pc){
-   const used=computerHouses(wallet).length,cap=computerLimit(tower.level);ui.capacityLabel.textContent='Computer slots';
+   const used=computerHouses(wallet).length,cap=computerLimit(tower.level,wallet.kingdom);ui.capacityLabel.textContent='Computer slots';
    ui.limits.textContent=used+' / '+cap+' claimed';ui.available.textContent=Math.max(0,cap-used)+' available';ui.lotMeter.max=cap;ui.lotMeter.value=used;
    ui.lotMeter.setAttribute('aria-label','Computer slots claimed');
   }

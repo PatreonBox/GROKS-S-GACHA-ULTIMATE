@@ -1,4 +1,4 @@
-import {rewardDemonKeys} from './demon-keys.js';
+import {creditArcadeKeys,arcadeKeysLeft} from './arcade-keys.js';
 import {awardPlayerXp} from './player-progression.js';
 import {arcadeBalanceVersion,endlessPickupInterval,endlessPickupLimit,remixPhysicsVersion,remixStep} from './remix-physics.js';
 
@@ -12,8 +12,12 @@ export const endlessSeconds=(ticks,remix,version)=>Math.floor(ticks*remixStep(re
 export const endlessMilestones=(ticks,remix,version)=>Math.floor(
  endlessSeconds(ticks,remix,version)/endlessKeyInterval(remix,version));
 
-export function endlessKeyStatus(wallet,now=Date.now()){
+export function endlessKeyStatus(wallet,now=Date.now(),id){
  const tally=wallet.remixEndlessKeyWindow;
+ if(id!=null){
+  const global=endlessKeyStatus(wallet,now),left=arcadeKeysLeft(wallet,id,now);
+  return {...global,keysRemaining:Math.min(left,global.keysRemaining)};
+ }
  if(!tally||tally.resetsAt<=now)return {keysRemaining:endlessKeyLimit,resetsAt:null};
  return {keysRemaining:Math.max(0,endlessKeyLimit-tally.keys),resetsAt:tally.resetsAt};
 }
@@ -27,7 +31,7 @@ export function rewardEndlessRemix(wallet,run,remix,{ticks,status,pickedKeys=0},
  const earned=pickups?pickedKeys-(run.checkedPickups||0):
   endlessMilestones(ticks,remix,version)-endlessMilestones(previous,remix,version);
  if(pickups)run.checkedPickups=pickedKeys;
- const demonKeys=earned>0&&keysRemaining?rewardDemonKeys(wallet,Math.min(earned,keysRemaining)):0;
+ const demonKeys=earned>0&&keysRemaining?creditArcadeKeys(wallet,remix.id,Math.min(earned,keysRemaining),now):0;
  if(demonKeys)wallet.remixEndlessKeyWindow={
   keys:endlessKeyLimit-keysRemaining+demonKeys,resetsAt:resetsAt??now+endlessKeyWindowMs
  };
@@ -37,5 +41,5 @@ export function rewardEndlessRemix(wallet,run,remix,{ticks,status,pickedKeys=0},
  const best=wallet.remixEndlessBest?.[remix.id]||0;
  if(survivedSeconds>best)(wallet.remixEndlessBest??={})[remix.id]=survivedSeconds;
  run.checkedTicks=ticks;
- return {mode:'endless',verifiedTicks:ticks,survivedSeconds,demonKeys,playerXpEarned,...endlessKeyStatus(wallet,now),terminal:Boolean(status)};
+ return {mode:'endless',verifiedTicks:ticks,survivedSeconds,demonKeys,playerXpEarned,...endlessKeyStatus(wallet,now,remix.id),terminal:Boolean(status)};
 }

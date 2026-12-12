@@ -1519,7 +1519,7 @@ test('Discord VIP+ displays as the higher profile tier and refreshes when remove
 
  const upgraded=await lookup(member);
  assert.deepEqual(upgraded.badges,['vip-plus','supporter']);
- assert.match(profileRoles(upgraded),/roles\/vip\.webp" alt="">VIP\+<\/span>/);
+ assert.match(profileRoles(upgraded),/interface-art\/vip-plus\.png" alt="">VIP\+<\/span>/);
  time+=300_001;assigned=[vip,alias,supporter];
  const both=await lookup(member);
  assert.deepEqual(both.badges,['vip-plus','supporter']);
@@ -2938,4 +2938,95 @@ test('touch springs back while deliberate folds and tears wear only the chosen p
  const stillRipped=await gesture('card.touch',{x:30,y:44,angle:10});assert.equal(stillRipped.condition,3);
  assert.deepEqual(stillRipped.pieces,second.pieces);
  assert.equal(f.owned(owner,id).prints['standard:u1'],undefined);
+});
+
+test('Discord invitations only pay once per new identity, cap at ten and notify the inviter',async t=>{
+ const f=tradeFixture(t),a=f.player('inviter'),old=f.player('existing');
+ const status=async who=>(await f.json(who,'/api/game?view=gacha-announcements'))['gacha-announcements'].invite;
+ const {code}=await status(a);
+ assert.match(code,/^[a-f0-9]{20}$/);
+ const wallet=()=>JSON.parse(f.sqlite.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(a.id).wallet);
+ await f.json(a,'/api/game');
+ const before=wallet().demonKeys;
+ let user;
+ const auth=createDiscordAuth(f.sqlite,{origin:publicOrigin,clientId:'1570000000000000000'},async url=>
+  Response.json(url.endsWith('/oauth2/token')?{access_token:'fixture'}:{id:user,username:'new.discord'}));
+ const go=request=>auth.handle(request,new URL(request.url));
+ async function signup(id,invite=code){
+  user=id;
+  const begin=go(new Request(publicOrigin+'/signin-with-discord?ref='+invite));
+  const state=new URL(begin.headers.get('Location')).searchParams.get('state');
+  const finish=await go(new Request(publicOrigin+'/api/auth/discord/callback?'+new URLSearchParams({state,code:'fixture-code'}),
+   {headers:{Cookie:begin.headers.get('Set-Cookie').split(';')[0]}}));
+  assert.equal(finish.headers.getSetCookie().length,2);
+ }
+ await signup(old.discord);await signup(a.discord);
+ await signup('1620000000000000001','invalid');await signup('1620000000000000001');
+ assert.equal((await status(a)).invited,0);
+ await signup('1620000000000000002');await signup('1620000000000000002');
+ assert.equal(wallet().demonKeys,before+10);
+ assert.equal((await status(a)).invited,1);
+ for(let i=3;i<=12;i++)await signup(String(1620000000000000000n+BigInt(i)));
+ assert.equal(wallet().demonKeys,before+100);
+ assert.equal((await status(a)).invited,10);
+ const notes=await f.json(a,'/api/game?view=notifications');
+ assert.equal(notes.list.filter(item=>item.kind==='referral'&&!item.read).length,10);
+});
+
+test('Max Kingdom restores stored property, fills valid lots once, seats four players and controls rage',async t=>{
+ const {kingdomStats,buildingPlacementError}=await import('../web/kingdom-rules.js');
+ const {residentRage,computerPlan}=await import('../web/kingdom-computer.js');
+ const f=tradeFixture(t),member=f.player('guest'),owner=f.player('owner',35,{admin:true,wallet:{kingdom:{
+  houses:[{id:'home',kind:'house',x:7,z:1,rotation:0,level:1,builtAt:Date.now()}],
+  storage:[{id:'stored',kind:'forge',level:1,storedMana:42,collectedAt:Date.now()}]}}});
+ await f.command(member,'admin.kingdom.max',{},403);
+ await f.command(member,'admin.kingdom.rage',{enabled:false},403);
+ const first=await f.command(owner,'admin.kingdom.max',{});
+ const second=await f.command(owner,'admin.kingdom.max',{});
+ const plot=kingdomStats(second.wallet);
+ assert.equal(plot.buildings.length,12);assert.equal(plot.storage.length,0);
+ assert.deepEqual(plot.buildings.map(b=>b.id),kingdomStats(first.wallet).buildings.map(b=>b.id));
+ assert.equal(plot.houses[0].id,'home');assert.equal(plot.forges[0].id,'stored');
+ assert.equal(plot.tower.level,4);assert.equal(plot.land.level,5);
+ assert.equal(new Set(plot.houses.map(h=>h.computer.resident)).size,4);
+ for(const home of plot.houses)assert.ok(home.computer.level===2&&home.level===4&&home.computer.playing);
+ for(const b of plot.buildings)assert.equal(buildingPlacementError(plot.buildings.filter(other=>other!==b),b,plot.land.bounds,plot.trees),'');
+ const calm=await f.command(owner,'admin.kingdom.rage',{enabled:false});
+ for(const home of calm.wallet.kingdom.houses){
+  home.computer.safeMs=1;
+  assert.ok(computerPlan(home,Date.now()+5000).playing);
+  assert.equal(residentRage(calm.wallet,home.resident),0);
+ }
+ const lively=await f.command(owner,'admin.kingdom.rage',{enabled:true});
+ assert.ok(lively.wallet.kingdom.houses.every(h=>!h.computer.calm&&h.computer.playing));
+});
+
+test('Puzzle wins validate server boards, enforce separate daily caps, and exclude previews',async t=>{
+ const {nonogramPuzzle}=await import('../web/puzzle-nonogram-data.js');
+ const {createMinefield,revealMinefieldCell}=await import('../web/puzzle-minesweeper.js');
+ const {seededRandom}=await import('../web/game-replay.js');
+ const f=tradeFixture(t),player=f.player('puzzler'),owner=f.player('owner',30,{admin:true});
+ const begin=async(who,game,difficulty)=>(await f.command(who,'puzzle.begin',{game,difficulty})).result;
+ const picture=run=>nonogramPuzzle(run.difficulty,run.category,run.index).solution.join('');
+ const preview=await begin(owner,'nonogram','easy');
+ await f.command(owner,'puzzle.preview',{token:preview.token});
+ await f.command(owner,'puzzle.finish',{token:preview.token,answer:picture(preview)},400);
+ for(const [difficulty,amount] of [['easy',1],['normal',2],['hard',2],['normal',0]]){
+  const run=await begin(player,'nonogram',difficulty);
+  const token=run.token;
+  await f.command(player,'puzzle.preview',{token},403);
+  await f.command(player,'puzzle.finish',{token,answer:'invalid'},400);
+  const body={token,answer:picture(run)};
+  const {result}=await f.command(player,'puzzle.finish',body);
+  assert.equal(result.demonKeys,amount);
+  await f.command(player,'puzzle.finish',body,400);
+ }
+ const {seed,token}=await begin(player,'minesweeper','hard');
+ await f.command(player,'puzzle.finish',{token,answer:[0]},400);
+ const board=createMinefield('hard'),answer=[0];
+ revealMinefieldCell(board,0,seededRandom(seed));
+ for(let cell=0;cell<board.tiles.length;cell++){
+  if(board.counts[cell]>=0&&board.tiles[cell]===0){answer.push(cell*2);revealMinefieldCell(board,cell);}
+ }
+ assert.equal((await f.command(player,'puzzle.finish',{token,answer})).result.demonKeys,3);
 });

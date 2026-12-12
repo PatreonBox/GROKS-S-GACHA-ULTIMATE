@@ -1,251 +1,142 @@
 import {ico} from './icons.js';
-import {nonogramCategories,nonogramClues,nonogramPuzzle,nonogramPuzzleCount,nonogramSizes} from './puzzle-nonogram-data.js';
+import {inks,nonogramCategories,nonogramClues,nonogramPuzzle} from './puzzle-nonogram-data.js';
+import {gdText} from './gd-text.js';
 
-const unknown=0,fill=1,cross=2;
-const cellStates=['unknown','fill','cross'];
-const cellLabels=['unmarked','filled','marked empty'];
-
-function clueMarkup(counts){
- return counts.map(count=>'<span aria-hidden="true">'+count+'</span>').join('');
-}
-
-function boardMarkup(puzzle){
- const {size,rows,columns}=puzzle;
- const splits=size>5;
- const rowClueSlots=Math.max(...rows.map(row=>row.length));
- const columnClueSlots=Math.max(...columns.map(column=>column.length));
- const rowMarkup=rows.map((clue,row)=>{
-  const cells=columns.map((_,column)=>{
-   const xEdge=splits&&column!==0&&column%5===0?' is-group-edge-x':'';
-   const yEdge=splits&&row!==0&&row%5===0?' is-group-edge-y':'';
-   const index=row*size+column;
-   return '<div role="gridcell" class="nonogram-gridcell'+xEdge+yEdge+'"><button type="button" class="puzzle-cell nonogram-cell" data-cell="'+index+'" tabindex="'+(index===0?'0':'-1')+'" style="--nonogram-delay:'+((row+column)*11)+'ms"></button></div>';
-  }).join('');
-  return '<div role="row" class="nonogram-grid-row"><div role="rowheader" class="nonogram-row-clue" aria-label="Row '+(row+1)+' clues: '+clue.join(', ')+'">'+clueMarkup(clue)+'</div>'+cells+'</div>';
- }).join('');
- const columnMarkup=columns.map((clue,index)=>'<div role="columnheader" class="nonogram-col-clue" aria-label="Column '+(index+1)+' clues: '+clue.join(', ')+'">'+clueMarkup(clue)+'</div>').join('');
- return '<div class="nonogram-board" role="grid" aria-label="'+size+' by '+size+' Nonogram" style="--nonogram-size:'+size+';--nonogram-max:'+Math.min(650,size*58+60)+'px;--nonogram-row-slots:'+rowClueSlots+';--nonogram-col-slots:'+columnClueSlots+'"><div role="row" class="nonogram-grid-row"><div role="gridcell" class="nonogram-corner" aria-label="Puzzle size">'+size+'×'+size+'</div>'+columnMarkup+'</div>'+rowMarkup+'</div>';
-}
-
-export function mountNonogram(root,{difficulty,playSound=()=>{}}){
- const size=nonogramSizes[difficulty];
- const games=new Map();
- const listeners=new AbortController();
- const listen=(node,type,handler)=>node.addEventListener(type,handler,{signal:listeners.signal});
- let mode=fill,puzzle,state,board,cells,rowClues,colClues,focusIndex=0;
-
- root.innerHTML='<div class="puzzle-play-layout nonogram-layout">'+
-  '<aside class="puzzle-help">'+
-  '<h3>'+ico('info')+' How to play</h3>'+
-  '<p>Fill connected groups of squares to match the clues and reveal hidden pixel art.</p>'+
-  '<p>For a clue like <strong>3 1</strong>, fill three squares together, leave at least one gap, then fill one more. A <strong>0</strong> means the line stays empty.</p>'+
-  '<p>Tap to use the selected tool. Right-click to cross out a cell. Select an active mark again to erase it.</p>'+
-  '<p>Use arrow keys to move between cells, <kbd>F</kbd> to fill, <kbd>X</kbd> to cross out, and <kbd>Backspace</kbd> to erase.</p>'+
-  '</aside>'+
-  '<section class="puzzle-playfield nonogram-playfield">'+
-  '<div class="puzzle-controls nonogram-tools">'+
-  '<label><span>Category</span><select class="puzzle-choice nonogram-category">'+Object.entries(nonogramCategories).map(([key,{label}])=>'<option value="'+key+'">'+label+'</option>').join('')+'</select></label>'+
-  '<label><span>Puzzle</span><select class="puzzle-choice nonogram-puzzle">'+Array.from({length:nonogramPuzzleCount},(_,index)=>'<option value="'+index+'">Puzzle '+(index+1)+'</option>').join('')+'</select></label>'+
-  '<button type="button" class="outline nonogram-zoom" aria-label="Bigger tiles" aria-pressed="false">'+ico('zoomIn')+' <span>Bigger tiles</span></button>'+
-  '</div>'+
-  '<div class="puzzle-controls nonogram-tools">'+
-  '<button type="button" class="outline" data-nonogram-mode="fill" aria-pressed="true"><span class="nonogram-tool-swatch" aria-hidden="true"></span> Fill</button>'+
-  '<button type="button" class="outline" data-nonogram-mode="cross" aria-label="Cross out" aria-pressed="false">'+ico('cross')+' Cross</button>'+
-  '<button type="button" class="outline nonogram-undo" disabled>Undo</button>'+
-  '<button type="button" class="outline nonogram-check">'+ico('check')+' Check</button>'+
-  '<button type="button" class="outline nonogram-restart">'+ico('retry')+' Reset</button>'+
-  '</div>'+
-  '<div class="nonogram-feedback">'+
-  '<span class="nonogram-status" role="status"></span>'+
-  '<span class="nonogram-lines"></span>'+
-  '</div>'+
-  '<div class="nonogram-viewport"></div>'+
-  '</section></div>';
-
- const category=root.querySelector('.nonogram-category');
- const number=root.querySelector('.nonogram-puzzle');
- const viewport=root.querySelector('.nonogram-viewport');
- const status=root.querySelector('.nonogram-status');
- const lines=root.querySelector('.nonogram-lines');
- const undoButton=root.querySelector('.nonogram-undo');
- const checkButton=root.querySelector('.nonogram-check');
- const zoom=root.querySelector('.nonogram-zoom');
- const modeButtons=root.querySelectorAll('[data-nonogram-mode]');
-
- function updateCell(index){
-  const button=cells[index];
-  const value=state.marks[index];
-  button.dataset.state=cellStates[value];
-  button.setAttribute('aria-label','Row '+(Math.floor(index/size)+1)+', column '+(index%size+1)+', '+cellLabels[value]);
+export function mountNonogram(root,{run,playSound,start,testing,finish}){
+ const {difficulty,category,index}=run;
+ const {size,colors,solution,rows,columns,title}=nonogramPuzzle(difficulty,category,index);
+ const paint=[null,...colors.map(id=>inks[id])];
+ const tone=n=>'--paint:'+paint[n][1]+';--ink:'+('WCYL'.includes(colors[n-1])?'#07162f':'white');
+ const clues=line=>line.map(({color,count})=>`<b style="${tone(color)}" title="${paint[color][0]}" aria-label="${count} ${paint[color][0]}">${count}</b>`).join('')||'0';
+ const maxRuns=list=>Math.max(...list.map(row=>row.length));
+ const toolbar=[['cross','Cross'],['undo','Undo'],['check','Check'],['reset','Reset']];
+ root.innerHTML=`<div class="puzzle-play-layout nonogram-layout">
+ <aside class="puzzle-help">
+  <h3>${ico('info')} ${gdText('How to play')}</h3>
+  <p>Choose a color, then tap or drag to paint. Colors are never filled automatically.</p>
+  <p>Each clue gives a run of that color. Leave a gap between runs of the same color. Different colors can touch. Zero means empty.</p>
+  <p>Tap again to erase. Right-click or choose Cross to mark an empty square.</p>
+  <p>Use arrows to move, number keys to pick paint, Space to paint and X to cross.</p>
+  <label>Collection<select aria-label="Next collection" data-collection>
+   <option value="">Surprise me</option>${Object.entries(nonogramCategories).map(([key,item])=>`<option value="${key}">${item.label}</option>`).join('')}
+  </select></label>
+ </aside>
+ <div class="puzzle-playfield">
+  <div class="puzzle-controls">
+   <div class="nono-paints" role="group" aria-label="Choose paint">${paint.slice(1).map(([name],i)=>`<button data-ink="${i+1}" type="button" style="${tone(i+1)}" aria-label="${name}" title="${name} · ${i+1}">${i+1}</button>`).join('')}</div>
+   ${toolbar.map(([key,name])=>`<button class="outline" type="button" data-tool="${key}">${name}</button>`).join('')}
+   <button type="button" class="primary" data-next>New puzzle</button>
+  </div>
+  <div class="puzzle-status"><strong>${nonogramCategories[category].label} · ${index+1}/12</strong><span role="status"></span></div>
+  <div class="nono-scroll"><div role="grid" class="nonogram-board" aria-label="Color Nonogram" style="--n:${size};--left:${maxRuns(rows)};--top:${maxRuns(columns)}">
+   <div role="row"><div class="nono-size">${size}×${size}</div>${columns.map(line=>`<div role="columnheader">${clues(line)}</div>`).join('')}</div>
+   ${rows.map((line,y)=>`<div role="row"><div role="rowheader">${clues(line)}</div>${columns.map((_,x)=>`<div role="gridcell"><button type="button" class="nonogram-cell" data-cell="${y*size+x}" tabindex="${x+y?-1:0}"></button></div>`).join('')}</div>`).join('')}
+  </div></div>
+ </div></div>`;
+ const board=root.querySelector('.nonogram-board'),cells=[...board.querySelectorAll('button')];
+ const message=root.querySelector('[role="status"]'),headers=[...board.querySelectorAll('[role="rowheader"],[role="columnheader"]')];
+ const buttons=[...root.querySelectorAll('[data-ink]')],tool=id=>root.querySelector('[data-tool="'+id+'"]');
+ const state=solution.map(()=>0),undo=[];
+ let color=1,done=false,preview=false,focus=0,drag=null,matched=0;
+ const collection=root.querySelector('select');
+ root.querySelector('[data-next]').onclick=()=>start(collection.value);
+ function choose(value){
+  color=value;
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i+1===color)));
+  tool('cross').setAttribute('aria-pressed',String(value<0));
  }
-
- function lineMatches(indices,expected){
-  return nonogramClues(indices.map(index=>state.marks[index]===fill)).join(',')===expected.join(',');
+ buttons.forEach((button,i)=>button.onclick=()=>choose(i+1));
+ tool('cross').onclick=()=>choose(-1);
+ function renderCell(i){
+  const button=cells[i],val=preview?solution[i]:state[i];
+  button.style.background=val>0?paint[val][1]:'';
+  button.textContent=val===-1?'×':'';
+  button.classList.remove('wrong');
+  button.setAttribute('aria-label',`Row ${Math.floor(i/size)+1}, column ${i%size+1}, ${val>0?paint[val][0]:val?'crossed':'blank'}`);
  }
-
- function updateClues(){
-  let matched=0;
-  rowClues.forEach((node,row)=>{
-   const match=lineMatches(puzzle.columns.map((_,column)=>row*size+column),puzzle.rows[row]);
-   node.classList.toggle('is-complete',match);
-   matched+=Number(match);
-  });
-  colClues.forEach((node,column)=>{
-   const match=lineMatches(puzzle.rows.map((_,row)=>row*size+column),puzzle.columns[column]);
-   node.classList.toggle('is-complete',match);
-   matched+=Number(match);
-  });
-  lines.textContent=matched+' / '+size*2+' lines match';
+ function refresh(){
+  tool('undo').disabled=!undo.length||done||preview;
+  const answer=state.map(v=>Math.max(0,v));
+  const matches=[...columns,...rows].map((clue,i)=>{
+   const line=i<size?answer.filter((_,j)=>j%size===i):answer.slice((i-size)*size,(i-size+1)*size);
+   const hit=JSON.stringify(clue)===JSON.stringify(nonogramClues(line));
+   headers[i].classList.toggle('nono-match',hit);return hit;
+  }).filter(Boolean).length;
+  message.textContent=matches+' / '+size*2+' lines';
+  if(answer.every((v,i)=>v===solution[i])&&!done){
+   done=true;drag=null;preview=false;
+   cells.forEach((_,i)=>{state[i]=answer[i];renderCell(i)});
+   board.classList.add('nono-solved');message.textContent=title+' complete!';
+   root.querySelectorAll('[data-tool]').forEach(el=>el.disabled=true);
+   playSound('win');finish(answer.join(''));
+  }else if(matches>matched&&undo.length)playSound('line');
+  matched=matches;
  }
-
- function showSolved(animate=false){
-  board.classList.add('is-solved');
-  const categoryArt=nonogramCategories[category.value];
-  cells.forEach((button,index)=>{
-   button.setAttribute('aria-disabled','true');
-   if(puzzle.art[index]==='+')button.classList.add('nonogram-accent');
-  });
-  undoButton.disabled=checkButton.disabled=true;
-  status.innerHTML='<img src="'+categoryArt.icon+'" alt=""> <strong>'+puzzle.title+' revealed!</strong>';
-  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   const solvedBoard=board;
-   const burst=document.createElement('span');
-   burst.className='nonogram-burst';
-   burst.setAttribute('aria-hidden','true');
-   burst.innerHTML=Array.from({length:14},(_,index)=>{
-    const angle=index*2*Math.PI/14,radius=26+(index%4)*11;
-    const x=Math.round(Math.cos(angle)*radius),y=Math.round(Math.sin(angle)*radius);
-    return '<i style="--nonogram-px:'+x+'px;--nonogram-py:'+y+'px"></i>';
-   }).join('');
-   listen(burst,'animationend',event=>{
-    if(event.target!==burst)return;
-    burst.remove();
-    solvedBoard.classList.remove('is-revealing');
-   });
-   solvedBoard.classList.add('is-revealing');
-   solvedBoard.append(burst);
-  }
+ function remember(){
+  if(undo.length>=180)undo.shift();
+  undo.push(state.slice());
  }
-
- function start(reset=false){
-  const key=category.value+':'+number.value;
-  puzzle=nonogramPuzzle(difficulty,category.value,Number(number.value));
-  if(reset||!games.has(key))games.set(key,{marks:new Uint8Array(size*size),history:[],solved:false});
-  state=games.get(key);
-  viewport.innerHTML=boardMarkup(puzzle);
-  viewport.scrollTo(0,0);
-  board=viewport.querySelector('.nonogram-board');
-  board.style.setProperty('--nonogram-color',nonogramCategories[category.value].color);
-  cells=[...board.querySelectorAll('.nonogram-cell')];
-  rowClues=[...board.querySelectorAll('.nonogram-row-clue')];
-  colClues=[...board.querySelectorAll('.nonogram-col-clue')];
-  focusIndex=0;
-  cells.forEach((_,index)=>updateCell(index));
-  updateClues();
-  undoButton.disabled=!state.history.length;
-  checkButton.disabled=false;
-  status.textContent='Match the clues to reveal the picture.';
-  if(state.solved)showSolved();
+ function paintCell(i,value){
+  if(done||preview||state[i]===value)return;
+  state[i]=value;renderCell(i);playSound(value?'mark':'clear');refresh();
  }
-
- function focusCell(index,moveFocus=false){
-  cells[focusIndex].tabIndex=-1;
-  cells[index].tabIndex=0;
-  focusIndex=index;
-  if(moveFocus)cells[index].focus();
+ function select(i,value){
+  if(done||preview)return;
+  remember();paintCell(i,state[i]===value?0:value);
  }
-
- function assign(index,value){
-  if(state.solved)return;
-  const before=state.marks[index];
-  const next=value===before?unknown:value;
-  if(next===before)return;
-  state.history.push({index,before});
-  state.marks[index]=next;
-  undoButton.disabled=false;
-  status.textContent='Match the clues to reveal the picture.';
-  updateCell(index);
-  updateClues();
-  if(state.marks.every((mark,i)=>(mark===fill)===puzzle.solution[i])){
-   state.solved=true;
-   showSolved(true);
-   playSound('win');
-  }else playSound(next===unknown?'clear':'mark');
- }
-
- function getCell(target){
-  return target.closest('.nonogram-cell');
- }
-
- listen(viewport,'click',event=>{
-  const cell=getCell(event.target);
-  if(!cell)return;
-  const index=Number(cell.dataset.cell);
-  focusCell(index);
-  assign(index,mode);
- });
-
- listen(viewport,'contextmenu',event=>{
-  const cell=getCell(event.target);
-  if(!cell)return;
-  event.preventDefault();
-  const index=Number(cell.dataset.cell);
-  focusCell(index);
-  assign(index,cross);
- });
-
- listen(viewport,'keydown',event=>{
-  const cell=getCell(event.target);
-  if(!cell||event.altKey||event.ctrlKey||event.metaKey)return;
-  const index=Number(cell.dataset.cell);
-  const row=Math.floor(index/size),column=index%size;
-  const key=event.key.toLowerCase();
-  const neighbors={arrowleft:column>0?index-1:index,arrowright:column<size-1?index+1:index,
-   arrowup:row>0?index-size:index,arrowdown:row<size-1?index+size:index,home:row*size,end:(row+1)*size-1};
-  const shortcuts={f:fill,x:cross,backspace:unknown,delete:unknown};
-  if(Object.hasOwn(neighbors,key)){
-   event.preventDefault();
-   focusCell(neighbors[key],true);
-  }else if(Object.hasOwn(shortcuts,key)){
-   event.preventDefault();
-   if(!event.repeat)assign(index,shortcuts[key]);
-  }
- });
-
- for(const button of modeButtons)listen(button,'click',()=>{
-  mode=button.dataset.nonogramMode==='fill'?fill:cross;
-  for(const option of modeButtons)option.setAttribute('aria-pressed',String(option===button));
- });
-
- listen(category,'change',()=>{number.value='0';start();});
- listen(number,'change',()=>start());
- listen(zoom,'click',()=>{
-  const enlarged=viewport.classList.toggle('is-zoomed');
-  zoom.setAttribute('aria-pressed',String(enlarged));
-  const label=enlarged?'Fit tiles':'Bigger tiles';
-  zoom.setAttribute('aria-label',label);
-  zoom.querySelector('span').textContent=label;
- });
- listen(root.querySelector('.nonogram-restart'),'click',()=>{start(true);playSound('clear');});
- listen(undoButton,'click',()=>{
-  const last=state.history.pop();
-  if(!last)return;
-  state.marks[last.index]=last.before;
-  updateCell(last.index);
-  updateClues();
-  status.textContent='Match the clues to reveal the picture.';
-  undoButton.disabled=!state.history.length;
-  playSound('clear');
- });
- listen(checkButton,'click',()=>{
-  const mistakes=state.marks.reduce((count,mark,index)=>count+Number(mark!==unknown&&((mark===fill)!==puzzle.solution[index])),0);
-  status.textContent=mistakes?mistakes+' '+(mistakes===1?'mark needs':'marks need')+' another look.':'Your marks fit the clues so far.';
-  playSound(mistakes?'error':'reveal');
- });
- start();
-
- return ()=>{
-  listeners.abort();
-  root.replaceChildren();
+ tool('undo').onclick=()=>{
+  if(!undo.length||preview||done)return;
+  undo.pop().forEach((value,i)=>{state[i]=value;renderCell(i)});refresh();
  };
+ tool('check').onclick=()=>{
+  if(done||preview)return;
+  let errors=0;
+  state.forEach((v,i)=>{
+   const wrong=!!v&&Math.max(0,v)!==solution[i];if(wrong)errors++;
+   cells[i].classList.toggle('wrong',wrong);
+  });
+  message.textContent=errors?errors+' incorrect marks':'No mistakes so far';
+  playSound(errors?'clear':'line');
+ };
+ tool('reset').onclick=()=>{
+  if(done||preview)return;
+  remember();state.fill(0);cells.forEach((_,i)=>renderCell(i));refresh();playSound('clear');
+ };
+ board.oncontextmenu=e=>e.preventDefault();
+ board.onpointerdown=e=>{
+  const button=e.target.closest('button');
+  if(e.pointerType==='touch'&&root.closest('.zoom-board'))return;
+  if(!button||!e.isPrimary||done||preview||e.button!==0&&e.button!==2)return;
+  e.preventDefault();
+  const i=Number(button.dataset.cell),value=e.button===2?-1:color;
+  button.focus({preventScroll:true});board.setPointerCapture(e.pointerId);remember();
+  drag={id:e.pointerId,value:state[i]===value?0:value};paintCell(i,drag.value);
+ };
+ board.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const button=document.elementFromPoint(e.clientX,e.clientY)?.closest('.nonogram-cell');
+  if(button&&board.contains(button))paintCell(Number(button.dataset.cell),drag.value);
+ };
+ board.onlostpointercapture=board.onpointercancel=board.onpointerup=()=>{drag=null};
+ board.onclick=e=>{if((e.detail===0||e.pointerType==='touch'&&root.closest('.zoom-board'))&&e.target.matches('button'))select(Number(e.target.dataset.cell),color)};
+ board.onfocusin=e=>{
+  if(!e.target.matches('button'))return;
+  cells[focus].tabIndex=-1;focus=Number(e.target.dataset.cell);cells[focus].tabIndex=0;
+ };
+ board.onkeydown=e=>{
+  const key=e.key.toLowerCase();
+  if(key==='x'||key==='f'||key==='backspace')select(focus,key==='x'?-1:key==='f'?color:0);
+  else if(Number(key)>0&&Number(key)<paint.length)choose(Number(key));
+  else if(key.startsWith('arrow')){
+   const next=focus+({arrowleft:-1,arrowright:1,arrowup:-size,arrowdown:size})[key];
+   if(Math.abs(next-focus)!==1||Math.floor(next/size)===Math.floor(focus/size))cells[next]?.focus();
+  }else return;
+  e.preventDefault();
+ };
+ testing(root.querySelector('aside'),()=>{
+  preview=!preview;cells.forEach((_,i)=>renderCell(i));refresh();return preview;
+ },()=>{
+  preview=false;solution.forEach((v,i)=>{state[i]=v;renderCell(i)});refresh();
+ });
+ choose(1);cells.forEach((_,i)=>renderCell(i));refresh();
 }

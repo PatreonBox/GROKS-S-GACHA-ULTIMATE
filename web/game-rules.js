@@ -1,3 +1,5 @@
+import {beginPuzzle,finishPuzzle} from './puzzle-rules.js';
+import {creditArcadeKeys} from './arcade-keys.js';
 import {startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
 import {handleOwnedCopy} from './card-handling.js';
 import {anchorCopy,copyProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
@@ -60,7 +62,7 @@ const gatedActions={
  'trade.settings':'trading',
  'upgrade.buy':'upgrades','card.feed':'training','drill.begin':'training',
  'difficulty.begin':'training','difficulty.drop':'training','difficulty.sync':'training','difficulty.undo':'training','difficulty.finish':'training',
- 'card.merge':'merge','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
+ 'card.merge':'merge','puzzle.begin':'arcade','puzzle.finish':'arcade','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
 };
 const randomUnit = () => randomBelow(0x100000000)/0x100000000;
 async function allPools(getPool,categories) {
@@ -531,6 +533,12 @@ const rules={
   awardPlayerXp(w,playerXpEarned);
   return {...result,perfect,accuracy,failed:run.failed,playerXpEarned};
  }},
+ 'puzzle.preview':{run:({w,args})=>{
+  requireRule(w.puzzleRun&&w.puzzleRun.token===args.token,'This puzzle has ended.');
+  delete w.puzzleRun;
+ }},
+ 'puzzle.begin':{run:beginPuzzle},
+ 'puzzle.finish':{run:finishPuzzle},
  'remix.begin':{run:({w,args:{id,mode:requestedMode,version:clientVersion},now})=>{
   const remix=levelId(id)&&findPlayableRemix(id);
   const video=id===tidalVideoId?tidalAttemptVersions.get(requestedMode):null;
@@ -548,7 +556,7 @@ const rules={
    const seed=randomBelow(0x100000000);
    w.remixRun.seed=seed;
    w.remixRun.startingBest=w.remixEndlessBest?.[id]||0;
-   return {token,mode,seed,interval:endlessKeyInterval(remix,version),...endlessKeyStatus(w,now)};
+   return {token,mode,seed,interval:endlessKeyInterval(remix,version),...endlessKeyStatus(w,now,id)};
   }
   if(liveKeys){
    const keySeed=randomBelow(0x100000000);
@@ -612,7 +620,7 @@ const rules={
   if(remix.mark==='GEO'&&cleared&&prior<100&&run.version>=flightRemixVersion)w.amethystClearMode='ufo';
   let demonKeys=0;
   if(cleared&&!w.remixKeyRewards?.[run.id]){
-   demonKeys=rewardDemonKeys(w,remixKeyReward(remix));
+   demonKeys=creditArcadeKeys(w,run.id,remixKeyReward(remix),now);
    if(demonKeys)(w.remixKeyRewards??={})[run.id]=demonKeys;
   }
   awardPlayerXp(w,playerXpEarned);

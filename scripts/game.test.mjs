@@ -2830,7 +2830,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  t.mock.timers.setTime(reset);
  const fresh=await open(34085027);
  assert.equal(fresh.interval,10);
- assert.equal(fresh.keysRemaining,20);
+ assert.equal(fresh.keysRemaining,5);
  assert.equal(fresh.resetsAt,null);
 });
 
@@ -2863,7 +2863,7 @@ test('Endless rooms carry each course form and platform style across generated s
  assert.equal(retray.beatPlatforms,undefined);
 });
 
-test('Endless replays skip missed keys, grant twenty pickups and continue beyond five minutes',()=>{
+test('Endless replays skip missed keys, cap a course at five daily keys and continue beyond five minutes',()=>{
  const remix=findRemix(86407629),session={seed:2026,start:0,version:remixPhysicsVersion};
  const course=createEndlessCourse(remix,session.seed),runner=newAttempt(course),wallet={playerXp:0};
  const step=remixStep(remix),milestoneTicks=Math.round(10/step);
@@ -2880,12 +2880,12 @@ test('Endless replays skip missed keys, grant twenty pickups and continue beyond
   const result=rewardEndlessRemix(wallet,session,remix,replayEndlessRemix(remix,session,{from,ticks,trace},elapsed*1000),elapsed*1000);
   assert.equal(result.survivedSeconds,elapsed);
   assert.equal(result.terminal,false);
-  assert.equal(result.demonKeys,elapsed>10&&elapsed<=210?1:0);
+  assert.equal(result.demonKeys,elapsed>10&&elapsed<=60?1:0);
   assert.equal(session.checkedPickups,runner.pickedKeys);
   assert.equal(session.checkedState.x,runner.x);
  }
  assert.equal(wallet.remixEndlessBest[remix.id],310);
- assert.equal(wallet.remixEndlessKeyWindow.keys,20);
+ assert.equal(wallet.remixEndlessKeyWindow.keys,5);
  assert.equal(wallet.playerXp,271);
 });
 
@@ -4303,8 +4303,8 @@ test('LIMBO reveals keys at the mini portal, finishes after the outro and pays t
   assert.equal(result.playerXpEarned,100);
   assert.equal(result.newBest,true);
   assert.equal(result.cleared,true);
-  assert.equal(result.demonKeys,10);
-  assert.equal(wallet.remixKeyRewards[remix.id],10);
+  assert.equal(result.demonKeys,5);
+  assert.equal(wallet.remixKeyRewards[remix.id],5);
   assert.equal(wallet.limboClearMode,'wave');
   assert.equal(nonAchievementXp(wallet),playerXpAt(4)+100);
   assert.ok(wallet.achievements.limbo);

@@ -20,7 +20,7 @@ export const findRemix=id=>remixCatalog.find(r=>r.id===Number(id));
 export const remixes=[86407629,10565740,34085027,86084399].map(findRemix);
 export const findPlayableRemix=id=>remixes.find(course=>course.id===Number(id));
 // Base payouts follow the arcade course, whose difficulty can differ from its arena.
-const keyRewards={6508283:2,119550490:4,4284013:4,61079355:4,86407629:2,3979721:6,44062068:8,86084399:10};
+const keyRewards={6508283:2,119550490:4,4284013:4,61079355:4,86407629:2,3979721:6,44062068:8,86084399:5};
 export const remixKeyReward=remix=>keyRewards[remix.id]??3;
 export const pulseCost=b=>b.remix===3979721&&b.kills>=2?1:2;
 export function keyTarget(b){

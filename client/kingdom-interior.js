@@ -181,7 +181,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
    controls.target.copy(viewBeforeReplay.target);camera.position.copy(viewBeforeReplay.position);
    camera.zoom=viewBeforeReplay.zoom;camera.updateProjectionMatrix();controls.update();viewBeforeReplay=null;
   }
-  playing=Boolean(state.playing&&player?.skin?.id);visual.rage=Number(state.rage)||0;
+  playing=Boolean(state.playing&&player?.skin?.id);visual.rage=Number(state.rage)||0;visual.calm=state.calm;visual.slamAt=state.slamAt;
   const hasComputer=Boolean(deskCell),nextComputer=level===2?2:1;
   if(hasComputer&&stationLevel!==nextComputer){
    for(const actor of actors)actor.standing.add(actor.resident);

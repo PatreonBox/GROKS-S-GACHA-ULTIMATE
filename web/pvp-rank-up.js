@@ -1,4 +1,5 @@
-import {compactStat} from './display-numbers.js';
+import {gdText} from './gd-text.js';
+
 import {arenaRank,arenaRanks,eloCap,trophyIcon} from './pvp-ranks.js';
 
 const accents={
@@ -8,9 +9,9 @@ const accents={
 let activeDialog;
 
 function particles(){
- return Array.from({length:30},(_,index)=>{
-  const angle=index*Math.PI*2/30;
-  const reach=30+(index*13)%22;
+ return Array.from({length:52},(_,index)=>{
+  const angle=index*Math.PI*2/52;
+  const reach=28+(index*13)%41;
   const x=(Math.cos(angle)*reach).toFixed(2);
   const y=(Math.sin(angle)*reach).toFixed(2);
   return '<i style="--x:'+x+';--y:'+y+';--delay:'+(index%6)*37+'ms"></i>';
@@ -20,6 +21,7 @@ function particles(){
 const rankSong='/pvp-art/unlockPath.ogg';
 // The fanfare's final chord lands 2.30 seconds after the opening notes.
 const revealAt=2300;
+const formatElo=points=>points.toLocaleString('en-US');
 
 export function showPvpRankUp({before,after,preview=false},sound){
  if(activeDialog?.open||![before,after].every(elo=>Number.isSafeInteger(elo)&&elo>=0&&elo<=eloCap))return null;
@@ -35,19 +37,19 @@ export function showPvpRankUp({before,after,preview=false},sound){
  dialog.setAttribute('aria-labelledby','pvpRankUpTitle');
  dialog.style.setProperty('--rank-accent',accents[prior?.color||'gray']);
  dialog.style.setProperty('--rank-fill',(after-rank.start)/(ceiling-rank.start));
- dialog.innerHTML='<div class="pvp-rank-up-panel"><p class="pvp-rank-up-caption">'+(preview?'Arena rank preview':'PVP Arena')+'</p>'+
-  '<h2 id="pvpRankUpTitle"><span data-before>Previous rank</span><img data-after src="/pvp-art/rank-up.png" alt="Rank up"></h2>'+
-  '<div class="pvp-rank-up-stage" aria-hidden="true"><div class="pvp-rank-up-aura"></div>'+
+ dialog.innerHTML='<div class="pvp-rank-up-panel gd-list-board"><p class="pvp-rank-up-caption">'+gdText(preview?'Arena rank preview':'PVP Arena','gold')+'</p>'+
+  '<h2 id="pvpRankUpTitle"><span data-before>'+gdText('Previous rank')+'</span><img data-after src="/pvp-art/rank-up.png" alt="Rank up"></h2>'+
+  '<div class="pvp-rank-up-stage" aria-hidden="true"><div class="rank-rays"></div><div class="pvp-rank-up-aura"></div><div data-after class="rank-ring"></div>'+
   '<div data-after class="pvp-rank-up-sparks">'+particles()+'</div>'+
   '<div data-before class="pvp-rank-up-prize">'+(prior?trophyIcon(prior):'')+'</div><div data-after class="pvp-rank-up-prize">'+trophyIcon(rank)+'</div></div>'+
-  '<div class="pvp-rank-up-standing" aria-live="polite" aria-atomic="true"><strong data-before>'+(prior?.name||'Unranked')+'</strong>'+
-  '<span data-before>'+compactStat(startingElo)+' Elo</span><strong data-after>'+rank.name+'</strong><span data-after>'+compactStat(after)+' Elo</span></div>'+
+  '<div class="pvp-rank-up-standing" aria-live="polite" aria-atomic="true"><strong data-before>'+gdText(prior?.name||'Unranked')+'</strong>'+
+  '<span data-before>'+formatElo(startingElo)+' Elo</span><strong data-after>'+gdText(rank.name,'gold')+'</strong><span data-after>'+formatElo(after)+' Elo</span></div>'+
   '<div class="pvp-rank-up-progress"><div data-before class="pvp-rank-up-earned" aria-hidden="true">'+
-  '<div class="pvp-rank-up-track"><span></span></div><div class="pvp-rank-up-range"><span>'+compactStat(startingElo)+' Elo</span><span>'+compactStat(rank.start)+' Elo</span></div></div>'+
+  '<div class="pvp-rank-up-track"><span></span></div><div class="pvp-rank-up-range"><span>'+formatElo(startingElo)+' Elo</span><span>'+formatElo(rank.start)+' Elo</span></div></div>'+
   '<div data-after class="pvp-rank-up-current"><div class="pvp-rank-up-track" role="progressbar" aria-label="Progress through '+rank.name+'" aria-valuemin="'+rank.start+
   '" aria-valuemax="'+ceiling+'" aria-valuenow="'+after+'"><span></span></div>'+
-  '<div class="pvp-rank-up-range"><span>'+compactStat(rank.start)+'</span><span>'+compactStat(ceiling)+' · '+(next?.name||'Maximum Elo')+'</span></div></div></div>'+
-  '<button type="button" class="pvp-rank-up-continue" autofocus>Show new rank</button></div>';
+  '<div class="pvp-rank-up-range"><span>'+formatElo(rank.start)+'</span><span>'+formatElo(ceiling)+' · '+(next?.name||'Maximum Elo')+'</span></div></div></div>'+
+  '<button type="button" class="pvp-rank-up-continue primary" autofocus>'+gdText('Show new rank')+'</button></div>';
  const button=dialog.querySelector('button');
  let startedAt,stopSong,songReady=false,revealTimer;
  function playSong(){
@@ -64,7 +66,8 @@ export function showPvpRankUp({before,after,preview=false},sound){
   }
   dialog.style.setProperty('--rank-accent',accents[rank.color]);
   dialog.dataset.phase='earned';
-  button.textContent='Continue';
+  button.innerHTML=gdText('Continue');
+  sound?.playGameReady?.('gdBonus',{level:.32},()=>dialog.open);
  }
  dialog.addEventListener('click',event=>{
   if(dialog.dataset.phase==='earned'){dialog.close();return;}

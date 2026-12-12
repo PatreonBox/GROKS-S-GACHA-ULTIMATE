@@ -182,7 +182,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(verified>traceStart){traceStart=verified;trace=trace.filter(input=>input[0]>=traceStart)}
    updateEndlessReceipt(result);
    if(phase==='running'&&result?.demonKeys){
-    message.textContent='+'+result.demonKeys+' Demon '+(result.demonKeys===1?'Key':'Keys')+' · '+keysRemaining+' left in this six-hour window';
+    message.textContent='+'+result.demonKeys+' Demon '+(result.demonKeys===1?'Key':'Keys')+' · '+keysRemaining+' left for this course';
     sound.playGameReady('gdDemonKey',{level:.63},()=>!closed&&run===token&&phase==='running');
    }
   }).catch(()=>{}).finally(()=>{checkpointSave=null});
@@ -473,7 +473,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   document.removeEventListener('visibilitychange',hidden);dialog.remove();
  },{once:true});
  resize();message.textContent=breakwater?instruction:
-  (endless?'Steer into the Demon Keys along the track. The key limit is shared across all courses.':remix.hint)+' '+instruction;
+  (endless?'Steer into Demon Keys. Each course pays up to five per UTC day across Normal and Endless.':remix.hint)+' '+instruction;
  action(endless?'Start endless':'Start level',()=>start(),'gamePlay').focus({preventScroll:true});
  if(course.finale)action('Practice finale',()=>start(true));
  guide.welcome();

@@ -1,3 +1,5 @@
+import {maxKingdom,toggleKingdomRage} from './kingdom-admin.mjs';
+import {inviteDetails} from './referrals.mjs';
 import {activeFeedCopies} from '../web/card-feeding.js';
 import {recordPackPresence,validPackTab} from '../web/pack-stock.js';
 import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet} from '../web/pack-engine.js';
@@ -143,7 +145,7 @@ async function savePackPresence(db,owner,{tab,visible}){
 }
 
 function visibleWallet(wallet){
- const {tapLimit,minePlayerXp,drills,remixRun,armyRun,armyReceipt,difficultyRun,playtimeSession,...review}=wallet;
+ const {tapLimit,minePlayerXp,drills,remixRun,puzzleRun,armyRun,armyReceipt,difficultyRun,playtimeSession,...review}=wallet;
  const feedReservations=activeFeedCopies(wallet);
  const now=Date.now();
  const difficultyResume=difficultyRun?.seq>0?{id:difficultyRun.cardId,name:difficultyRun.name,score:difficultyRun.board.score}:null;
@@ -298,14 +300,16 @@ async function play(db,session,command,getPool,hasArt,administrator){
     !args||typeof args!=='object'||Array.isArray(args))reject('Choose a valid game action.');
  if(!isUuid(providedId))reject('Invalid game request.');
  const requestId=providedId.toLowerCase();
+ const kingdomControls=action==='admin.kingdom.max'||action==='admin.kingdom.rage';
  const testing=action==='admin.kingdom.finish';
  const testOpening=action==='admin.gacha.open';
  const cardAdmin=action==='admin.cards.grant'||action==='admin.cards.max';
  const unlockAdmin=action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
- const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening||cardAdmin||unlockAdmin;
+ const admin=action==='admin.adjust'||action==='admin.reset'||testing||kingdomControls||testOpening||cardAdmin||unlockAdmin;
  const reset=action==='admin.reset';
  const passiveMine=['mine.collect','mine.return','mine.afk.claim'].includes(action);
  const dailyClaim=action==='daily.reward.claim';
+ if(action==='puzzle.preview'&&!administrator)reject('Only the owner can preview answers.',403);
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
  if(action==='gacha.announcements.remove'&&!administrator&&(args.all===true||args.id!==undefined))
   reject('Only the owner can remove individual announcements or clear the entire feed.',403);
@@ -372,7 +376,10 @@ async function play(db,session,command,getPool,hasArt,administrator){
    await seedAchievements(db,record.player_id,wallet,now);
    settleMine(wallet,now);
    settleKingdomVisitors(wallet,now);
-   if(testing)result=finishAdminConstruction(wallet,now);
+   if(kingdomControls){
+    try{result=action==='admin.kingdom.max'?maxKingdom(wallet,now):toggleKingdomRage(wallet,args.enabled,now)}
+    catch(e){reject(e.message)}
+   }else if(testing)result=finishAdminConstruction(wallet,now);
    else if(action==='admin.cubes.unlock')result=unlockAllCubes(wallet);
    else if(action==='admin.achievements.unlock'){
     const unlocked=updateAchievements(wallet,{unlockAll:true},now).length;
@@ -744,7 +751,11 @@ export function gameRoutes(readJson,hasArt){
     })});
    }
    if(view==='gacha-activity')return json({activity:await gachaActivity(db,record)});
-   if(view==='gacha-announcements')return json({'gacha-announcements':await gachaAnnouncements(db,record,admin)});
+   if(view==='gacha-announcements'){
+    const feed=await gachaAnnouncements(db,record,admin);
+    if(env.discordUser&&record)feed.invite=await inviteDetails(db,record);
+    return json({'gacha-announcements':feed});
+   }
    if(view==='merge-history')return json({'merge-history':await mergeHistory(db,record.player_id,url.searchParams)});
    if(view==='gacha-history'&&JSON.parse(record.wallet).pending)await refreshAchievementWallet(db,record);
    if(view==='gacha-history')return json({'gacha-history':await gachaHistory(db,record.player_id,{

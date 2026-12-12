@@ -1,3 +1,4 @@
+import {seededRandom} from './game-replay.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {difficultyFaces} from './level-difficulty-physics.js';
@@ -86,8 +87,8 @@ export function revealMinefieldCell(board,cell,random=Math.random){
 }
 
 const faceImage=count=>`<img src="${difficultyFaces[count].icon}" alt="" draggable="false">`;
-const mineImage='<img src="/interface-art/mine/gd/gear.webp" alt="" draggable="false">';
-const cellArt={covered:'',flagged:ico('badgeFlags'),mine:mineImage,triggered:mineImage,wrong:ico('cross')};
+const mineImage='<img src="/arcade-art/mine.webp" alt="" draggable="false">';
+const cellArt={covered:'',flagged:'🚩',mine:mineImage,triggered:mineImage,wrong:ico('cross')};
 const faceArt=difficultyFaces.slice(0,9).map((_,count)=>count?faceImage(count)+`<span class="minefield-number" aria-hidden="true">${count}</span>`:'');
 const guide=()=>`<aside class="minefield-guide" aria-label="Minesweeper rules and face key">
  <h3>${ico('info')}${gdText('How to play')}</h3><p>Reveal every safe tile. Your first reveal always opens a safe area.</p>
@@ -97,17 +98,20 @@ const guide=()=>`<aside class="minefield-guide" aria-label="Minesweeper rules an
  <ul class="minefield-legend">${difficultyFaces.slice(1,9).map((face,i)=>`<li>${faceImage(i+1)}<span>${face.name}</span><b aria-label="${i+1} nearby ${i?'mines':'mine'}">${i+1}</b></li>`).join('')}</ul>
  </aside>`;
 
-export function mountMinesweeper(root,{difficulty,playSound=()=>{}}={}){
+export function mountMinesweeper(root,{difficulty,playSound=()=>{},finish,run,start,testing}={}){
  let board=createMinefield(difficulty),cursor=0,startedAt=0,clock=0,flagMode=false;
+ const random=seededRandom(run.seed),moves=[];
+ let preview=false;
  let press=null,skipClick=null;
  root.innerHTML=`<div class="minefield" data-size="${board.columns}" data-phase="ready">
  ${guide()}
  <div class="minefield-play">
   <div class="minefield-tools">
-   <div class="minefield-score"><span>${ico('badgeFlags')} Mines left</span><strong data-mine-count>${board.mines}</strong></div>
+   <div class="minefield-score"><span>🚩 Mines left</span><strong data-mine-count>${board.mines}</strong></div>
    <div class="minefield-score"><span>${ico('clock')} Time</span><strong data-mine-time>0:00</strong></div>
    <div class="minefield-actions">
-    <button type="button" class="outline" data-mine-mode aria-pressed="false">${ico('badgeFlags')}${gdText('Flag Mode')}</button>
+    <button type="button" class="outline" data-mine-numbers aria-pressed="false">${gdText('Numbers')}</button>
+    <button type="button" class="outline" data-mine-mode aria-pressed="false">🚩${gdText('Flag Mode')}</button>
     <button type="button" class="primary" data-mine-reset>${ico('retry')}${gdText('New Board')}</button>
    </div>
   </div>
@@ -141,7 +145,8 @@ export function mountMinesweeper(root,{difficulty,playSound=()=>{}}={}){
  function paintCell(index){
   const button=cells[index],tile=board.tiles[index],count=board.counts[index];
   let state=tile===open?'open':tile===flagged?'flagged':'covered';
-  if(board.phase==='lost'){
+  if(preview)state=count===-1?'mine':'open';
+  else if(board.phase==='lost'){
    if(index===board.triggered)state='triggered';
    else if(count===-1&&tile!==flagged)state='mine';
    else if(count!==-1&&tile===flagged)state='wrong';
@@ -188,15 +193,18 @@ export function mountMinesweeper(root,{difficulty,playSound=()=>{}}={}){
  }
 
  function mark(index){
-  if(!flagMinefieldCell(board,index))return;
+  if(preview||!flagMinefieldCell(board,index))return;
+  moves.push(index*2+1);
   paintCell(index);
   countReadout.textContent=board.mines-board.flags;
-  playSound(board.tiles[index]===flagged?'mark':'clear');
+  playSound(board.tiles[index]===flagged?'flag':'clear');
  }
 
  function reveal(index){
+  if(preview)return;
   const before=board.phase;
-  const changes=revealMinefieldCell(board,index);
+  const changes=revealMinefieldCell(board,index,random);
+  if(changes.length)moves.push(index*2);
   if(before==='ready'&&board.phase!=='ready'){
    startedAt=performance.now();
    clock=setInterval(paintTime,250);
@@ -212,7 +220,7 @@ export function mountMinesweeper(root,{difficulty,playSound=()=>{}}={}){
    if(board.phase==='won'){
     status.textContent=`Board clear! All safe tiles revealed in ${timeReadout.textContent}.`;
     effect(cells[index],'win');
-    playSound('win');
+    playSound('win');finish(moves);
    }else{
     status.textContent='Mine hit! Start a new board to try again.';
     effect(cells[board.triggered],'error');
@@ -236,21 +244,26 @@ export function mountMinesweeper(root,{difficulty,playSound=()=>{}}={}){
  }
 
  flagButton.addEventListener('click',()=>setMode(!flagMode),{signal});
- reset.addEventListener('click',()=>{
-  clearPress();
+ reset.addEventListener('click',()=>start(),{signal});
+ const numbers=root.querySelector('[data-mine-numbers]');
+ numbers.onclick=()=>numbers.setAttribute('aria-pressed',String(panel.classList.toggle('with-numbers')));
+ testing(root.querySelector('.minefield-guide'),()=>{
+  if(board.phase==='ready')placeMines(board,Math.floor(board.tiles.length/2),random);
+  preview=!preview;
+  cells.forEach((_,i)=>paintCell(i));
+  status.textContent=preview?'Answers shown. Hide them to continue.':'Find all the safe tiles.';
+  return preview;
+ },()=>{
+  if(board.phase==='ready')placeMines(board,Math.floor(board.tiles.length/2),random);
+  preview=false;
   clearInterval(clock);
-  skipClick=null;
-  board=createMinefield(difficulty);
-  panel.dataset.phase=board.phase;
-  setMode(false);
-  countReadout.textContent=board.mines;
-  timeReadout.textContent='0:00';
-  status.textContent='Reveal a tile to start.';
-  for(let index=0;index<cells.length;index++)paintCell(index);
-  setCursor(0);
-  boardView.scrollLeft=0;
-  boardView.scrollTop=0;
- },{signal});
+  board.phase=panel.dataset.phase='won';board.flags=board.mines;board.remaining=0;
+  board.tiles.set(board.counts.map(count=>count===-1?flagged:open));
+  countReadout.textContent='0';
+  cells.forEach((_,i)=>paintCell(i));
+  status.textContent='Board clear! All safe tiles revealed.';
+  effect(cells[cursor],'win');playSound('win');finish();
+ });
  grid.addEventListener('focusin',event=>{
   const index=cellIndex(event.target);
   if(index!==null)setCursor(index);

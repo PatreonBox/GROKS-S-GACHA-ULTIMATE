@@ -15,6 +15,7 @@ let opening;
 let legacy;
 let discordRequired=false;
 let canAdmin=false;
+export const isGameOwner=()=>canAdmin;
 let banState=null;
 let notifications;
 let friends;
@@ -118,7 +119,7 @@ async function submit(url,body) {
  const options = {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
  if(['pack.buy','demon.pull','admin.gacha.open','daily.reward.claim'].includes(body.action))options.keepalive=true;
  if(body.action==='mine.return'||body.action==='mine.collect')options.signal=AbortSignal.timeout(10000);
- if(body.action.startsWith('difficulty.')&&AbortSignal.timeout)options.signal=AbortSignal.timeout(12000);
+ if(body.action?.startsWith('difficulty.')&&AbortSignal.timeout)options.signal=AbortSignal.timeout(12000);
  try { return await exchange(url,options); }
  catch (error) {
   if (!(error instanceof TypeError)) throw error;
@@ -295,7 +296,7 @@ export function setupGameAdmin(sound){
   }),run:async(action,args)=>{
   const cards=action.startsWith('admin.cards.');
   const data=await gameCommand(action,args,cards?'admin-cards':'changed');
-  if(cards||['admin.adjust','admin.kingdom.finish','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
+  if(cards||['admin.adjust','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
    document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
   return data;
  }});

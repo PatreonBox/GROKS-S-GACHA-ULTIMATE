@@ -1,328 +1,108 @@
 export const nonogramSizes={easy:5,normal:10,hard:15};
-
 export const nonogramCategories={
- faces:{label:'Difficulty Faces',icon:'/assets/faces/easy.webp',color:'#ff9fbb'},
- cubes:{label:'Cubes',icon:'/cube-faces/kit-1.webp',color:'#81eaff'},
- currency:{label:'Currencies',icon:'/assets/kingdom/mana-orbs.webp',color:'#ffe08b'},
- controls:{label:'UI Icons',icon:'/assets/ui/game-play.webp',color:'#c5ef87'}
+ faces:{label:'Difficulty Faces'},cubes:{label:'Cubes'},currency:{label:'Currencies'},controls:{label:'UI Icons'}
 };
-
-// Each non-dot pixel counts as a filled cell. The accent colors appear after completion.
-const puzzles={
- easy:{
-  faces:[
-   ['Moon Grin',
-    '.###.',
-    '##.##',
-    '#####',
-    '#...#',
-    '.###.'],
-   ['Sleepy Spark',
-    '.###.',
-    '#####',
-    '.#.#.',
-    '#####',
-    '..+..']
-  ],
-  cubes:[
-   ['Pocket Bot',
-    '#####',
-    '#.#.#',
-    '#####',
-    '#...#',
-    '+++++'],
-   ['Blockberry',
-    '.+#+.',
-    '#####',
-    '##.##',
-    '#...#',
-    '#####']
-  ],
-  currency:[
-   ['Star Token',
-    '..+..',
-    '.###.',
-    '#####',
-    '.###.',
-    '.#.#.'],
-   ['Tiny Shard',
-    '..+..',
-    '.#+..',
-    '##+++',
-    '.#+#.',
-    '..#..']
-  ],
-  controls:[
-   ['Play Switch',
-    '#....',
-    '###..',
-    '+++++',
-    '###..',
-    '#....'],
-   ['Quick Pause',
-    '##.++',
-    '##.++',
-    '##.++',
-    '##.++',
-    '##.++']
-  ]
- },
- normal:{
-  faces:[
-   ['Cavern Grin',
-    '.#......#.',
-    '###....###',
-    '##########',
-    '###.##.###',
-    '###.##.###',
-    '##########',
-    '##......##',
-    '###....###',
-    '.+######+.',
-    '..++++++..'],
-   ['Bashful Comet',
-    '..######..',
-    '.########.',
-    '##########',
-    '##..##..##',
-    '##..##..##',
-    '+########+',
-    '+##....##+',
-    '###.++.+##',
-    '.########.',
-    '...####...']
-  ],
-  cubes:[
-   ['Bubble Block',
-    '..++++++++',
-    '.+++++++++',
-    '##########',
-    '#..####..#',
-    '#.#####.##',
-    '##########',
-    '###....###',
-    '####..####',
-    '##########',
-    '+########+'],
-   ['Sparky Squire',
-    '......+...',
-    '.....+++..',
-    '......+...',
-    '##########',
-    '#++####..#',
-    '#++####..#',
-    '##########',
-    '#...##...#',
-    '###....###',
-    '##########']
-  ],
-  currency:[
-   ['Shard Stack',
-    '........+.',
-    '...+...+++',
-    '..+++...+.',
-    '.#+###....',
-    '##+####...',
-    '.#+####.+.',
-    '..+#...###',
-    '...#..###+',
-    '......+##.',
-    '.......#..'],
-   ['Double Token',
-    '..++++....',
-    '.+####+...',
-    '+######+..',
-    '+##.##++..',
-    '+##.######',
-    '.+#####..#',
-    '..++###..#',
-    '...#######',
-    '....#####.',
-    '.....###..']
-  ],
-  controls:[
-   ['Scroll Arrow',
-    '...++++...',
-    '...+##+...',
-    '...+##+...',
-    '...+##+...',
-    '...+##+...',
-    '+++####+++',
-    '.+######+.',
-    '..+####+..',
-    '...+##+...',
-    '....++....'],
-   ['Sound Beacon',
-    '....##....',
-    '...###..+.',
-    '..####...+',
-    '######..++',
-    '##.###..#+',
-    '##.###..#+',
-    '######..++',
-    '..####...+',
-    '...###..+.',
-    '....##....']
-  ]
- },
- hard:{
-  faces:[
-   ['Eclipse Guardian',
-    '.++.........++.',
-    '.#++.......++#.',
-    '###++.....++###',
-    '#####+++++#####',
-    '.#############.',
-    '####.#####.####',
-    '####..###..####',
-    '#####.###.#####',
-    '+#############+',
-    '+##.........##+',
-    '###.+.....+.###',
-    '.###.......###.',
-    '.#####...#####.',
-    '..###########..',
-    '....+++++++....'],
-   ['Cloud Jester',
-    '.....++#.......',
-    '....++###.+....',
-    '...#######++...',
-    '...###+#####...',
-    '..###########..',
-    '.#############.',
-    '#####..###..###',
-    '###.##.####.###',
-    '#############++',
-    '+###########+++',
-    '#####.....#####',
-    '.####.+++.####.',
-    '..###########..',
-    '...++####+++...',
-    '.....+++++.....']
-  ],
-  cubes:[
-   ['Micro Mech',
-    '........+......',
-    '.......+++.....',
-    '........+......',
-    '..+++++##++++++',
-    '.++++++##++++++',
-    '###############',
-    '###.#######.###',
-    '#..+..#####+###',
-    '###.#######.###',
-    '###############',
-    '#..###...###..#',
-    '#####..+..#####',
-    '####...+...####',
-    '#+###########+#',
-    '###############'],
-   ['Clockwork Cube',
-    '..+++++++++....',
-    '.++######+++...',
-    '++##.##.##+++..',
-    '###########+++.',
-    '###.####.###+++',
-    '###.####.###+..',
-    '############+..',
-    '#..........#+..',
-    '#.########.#++.',
-    '#.###..###.#+++',
-    '#.###..###.#.++',
-    '#.########.#..+',
-    '#..........#..+',
-    '############+++',
-    '.+++++++++++++.']
-  ],
-  currency:[
-   ['Nebula Crystal',
-    '.......+.......',
-    '......+#+......',
-    '.....+#++#.....',
-    '....+##++##....',
-    '...+###++###...',
-    '..+####++####..',
-    '.+#####++#####.',
-    '+######++######',
-    '.+############.',
-    '..+##########..',
-    '...+########...',
-    '....+######....',
-    '.....+####.....',
-    '......+##......',
-    '.......+.......'],
-   ['Observatory Medal',
-    '....+++++++....',
-    '..++#######++..',
-    '.+###########+.',
-    '.+####...####+.',
-    '+####..+..####+',
-    '+##...+++...##+',
-    '+###.+++++.###+',
-    '+####..+..####+',
-    '+####.+++..###+',
-    '+#############+',
-    '.+###########+.',
-    '.++#######++++.',
-    '..+###...###...',
-    '..+##.....##...',
-    '..++.......++..']
-  ],
-  controls:[
-   ['Replay Switch',
-    '....++++++.....',
-    '..+++####+++...',
-    '.++########++..',
-    '++###....###++.',
-    '+##.......###++',
-    '...........##++',
-    '.........######',
-    '+##.......####.',
-    '+##........##..',
-    '+##............',
-    '+###........##+',
-    '++###......##++',
-    '.++#########++.',
-    '..++#######++..',
-    '....+++++++....'],
-   ['Music Dial',
-    '....+++++++....',
-    '..+++#####+++..',
-    '.++########+++.',
-    '.+####.....##+.',
-    '+####.+++++###+',
-    '+###..+...+###+',
-    '+##...+...+###+',
-    '+##...+...+###+',
-    '+##.+++..++###+',
-    '+#..+++..++###+',
-    '.+###########+.',
-    '.+###########+.',
-    '..++#######++..',
-    '...+++++++++...',
-    '.....+++++.....']
-  ]
- }
+export const inks={
+ K:['Ink','#172037'],W:['Ice','#c2f4ff'],C:['Cyan','#00bfe8'],B:['Blue','#3052ed'],
+ L:['Lime','#7bd418'],G:['Jade','#079369'],Y:['Gold','#ffcf1c'],O:['Orange','#ff8215'],
+ R:['Red','#ef2848'],P:['Pink','#fa4bae'],V:['Violet','#893cda']
 };
-
+// Rows are palette indices. A dot always means unpainted paper.
+const designs={
+ faces:[
+  ['Easy','CBP','.111./12121/11111/1KKK1/.131.'],
+  ['Normal','LGK','.111./1K1K1/11111/1K1K1/.1K1.'],
+  ['Hard','YOK','.111./1K1K1/11111/11K11/.111.'],
+  ['Harder','ORK','.111./K111K/1K1K1/11K11/.111.'],
+  ['Insane','PVK','.111./KK1KK/11111/1KKK1/.K1K.'],
+  ['Easy Demon','VCK','1.1.1/11111/K212K/11K11/.K1K.'],
+  ['Medium Demon','PWK','1...1/11111/K212K/1KKK1/.121.'],
+  ['Hard Demon','RWK','1.1.1/11111/K212K/1K2K1/.K2K.'],
+  ['Insane Demon','OPK','1.2.1/12121/K111K/1KKK1/.2K2.'],
+  ['Extreme Demon','RYK','2.1.2/11111/2K1K2/1KKK1/.K1K.'],
+  ['Auto','WCK','.111./1K1K1/11111/1KKK1/.121.'],
+  ['Unrated','WBK','.111./1KKK1/11KK1/11111/.1K1.']
+ ],
+ cubes:[
+  ['Starter','LCG','11111/1K1K1/11111/1KKK1/22222'],
+  ['Meltdown','ROK','22222/K111K/1K1K1/1KKK1/K1K1K'],
+  ['Split','BCW','11112/1K122/11222/122K2/22222'],
+  ['Core','VCW','11111/12221/12321/12221/11111'],
+  ['X Factor','YOK','21112/12121/11211/12121/21112'],
+  ['Gears','VPC','1.1.1/.222./12321/.222./1.1.1'],
+  ['Pulse','CRW','11111/11211/12121/21112/33333'],
+  ['Skull','WVK','.111./11111/1K1K1/11211/.1.1.'],
+  ['Neon Cat','PLC','1...1/11111/1K1K1/11211/.111.'],
+  ['Twin Peaks','BWC','11111/12121/21212/11111/33333'],
+  ['Hollow','GYC','22222/21.12/2.3.2/21.12/22222'],
+  ['Cyclone','OPR','11112/22212/21112/21222/21111']
+ ],
+ currency:[
+  ['Gold Coin','YOW','.222./21112/21312/21112/.222.'],
+  ['Silver Coin','WCY','.111./12221/12321/12221/.111.'],
+  ['Diamond','CWV','.222./21112/11111/.313./..3..'],
+  ['Demon Key','WCY','.111./.1.1./.111./..2../..22.'],
+  ['Mana Orbs','CBW','.11../.21../...../11.11/22.22'],
+  ['Star','YOW','..1../11111/.131./.121./12.21'],
+  ['Moon','YOW','.11../12.../12.../112.1/.111.'],
+  ['Fire Shard','ROY','..1../.11.1/11211/12221/.333.'],
+  ['Ice Shard','CBW','..3../.131./11322/.122./..2..'],
+  ['Poison Drop','LGP','..2../.212./21112/21132/.222.'],
+  ['Shadow Shard','VPK','1...1/11.11/12221/.212./..2..'],
+  ['Treasure','YRO','.111./12221/11311/12321/11111']
+ ],
+ controls:[
+  ['Play','LYG','1..../12.../1221./12.../1....'],
+  ['Pause','YOK','11.11/11.11/11.11/11.11/22.22'],
+  ['Stop','ROK','22222/21112/21112/21112/22222'],
+  ['Fast Forward','CWB','1.2../1122./11122/1122./1.2..'],
+  ['Music','LPK','.1111/.1..1/.1..1/22.22/22.22'],
+  ['Info','CBW','.111./11311/11111/11311/.131.'],
+  ['Exit','RWK','21112/12121/11211/12121/21112'],
+  ['Check','LGW','....1/...11/1.11./111../.2...'],
+  ['Jump Pad','YOK','..2../.212./21.12/...../11111'],
+  ['Portal','CBW','.111./12.21/12.21/12.21/.111.'],
+  ['Volume','VWP','..1../.11.2/111.2/.11.2/..1..'],
+  ['Home','OYW','..1../.111./11111/.222./.232.']
+ ]
+};
+export const nonogramPuzzleCount=12;
 export function nonogramClues(line){
- const runs=[];
- let length=0;
- for(const filled of line){
-  if(filled)length++;
-  else if(length){runs.push(length);length=0;}
+ const clues=[];
+ let previous=0;
+ for(const color of line){
+  if(color){
+   if(color===previous)clues.at(-1).count++;
+   else clues.push({color,count:1});
+  }
+  previous=color;
  }
- if(length)runs.push(length);
- return runs.length?runs:[0];
+ return clues;
 }
-
 export function nonogramPuzzle(difficulty,category,index){
- const [title,...art]=puzzles[difficulty][category][index];
- const solution=art.join('').split('').map(pixel=>pixel!=='.');
- const size=art.length;
- const rows=art.map((_,row)=>nonogramClues(solution.slice(row*size,(row+1)*size)));
- const columns=art.map((_,column)=>nonogramClues(art.map(row=>row[column]!=='.')));
- return {title,size,art:art.join(''),solution,rows,columns};
+ const size=nonogramSizes[difficulty],scale=size/5;
+ const [title,palette,pattern]=designs[category][index],rows5=pattern.split('/');
+ const art=[];
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=Math.floor(x/scale),v=Math.floor(y/scale);
+  const base=rows5[v][u];
+  let tone=palette[Number(base)-1]||base;
+  if(scale>1&&base!=='.'){
+   // Inset rim, face highlights and bevels are actual paint clues.
+   if(category==='cubes'&&(x===0||x===size-1||y===0||y===size-1))tone='K';
+   else if(category==='faces'){
+    if(base==='K'&&v<3&&y%scale===0&&x%scale===0)tone='W';
+    if(base==='1'&&(u===0||u===4||v===4)&&y%scale===scale-1)tone=palette[1];
+    if(v===0&&u===1&&y===0)tone='W';
+   }else if(base==='1'&&scale===3&&y%scale===2&&rows5[v+1]?.[u]!=='1')tone=palette[1];
+   else if(base==='1'&&y%scale===0&&rows5[v-1]?.[u]!=='1'&&category!=='cubes')tone=palette[2];
+   if(scale===3&&base==='1'&&x%3===0&&rows5[v][u-1]!==base&&category==='cubes')tone=palette[2];
+  }
+  art.push(tone);
+ }
+ const colors=[...new Set(art.filter(pixel=>pixel!=='.'))];
+ const solution=art.map(pixel=>colors.indexOf(pixel)+1);
+ const rows=Array.from({length:size},(_,row)=>nonogramClues(solution.slice(row*size,row*size+size)));
+ const columns=Array.from({length:size},(_,col)=>nonogramClues(solution.filter((_,i)=>i%size===col)));
+ return {title,size,solution,colors,rows,columns};
 }
-
-export const nonogramPuzzleCount=2;

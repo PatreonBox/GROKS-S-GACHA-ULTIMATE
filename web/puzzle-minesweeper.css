@@ -88,3 +88,41 @@
  .minefield-actions button{flex:1 0 auto;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){.minefield-burst{display:none}}
+.minesweeper-dialog .arcade-game-header,.minesweeper-dialog .arcade-outcome{color:#0c2542}
+.minesweeper-dialog .minefield :is(.minefield-guide,.minefield-play){
+ padding:10px;background:#f9fcffe8;border:2px solid #244263;box-shadow:0 3px #8799af;color:#102640
+}
+.minesweeper-dialog .minefield :is(.minefield-guide p,.minefield-guide h3,.minefield-guide h4,.minefield-status,.minefield-swipe,.minefield-legend b,.minefield-score span,.minefield-score strong){color:#152e49}
+.minesweeper-dialog .minefield :is(.minefield-legend li,.minefield-score,kbd){background:#e0edf8}
+.minesweeper-dialog .minefield-guide p{font-size:13px;line-height:1.3}
+.minesweeper-dialog .minefield-guide h4{margin-top:8px}
+.minesweeper-dialog .minefield-scroll{
+ width:fit-content;max-width:100%;margin-inline:auto;box-sizing:border-box;
+ background:#99b5c9;padding:4px;border-color:#446483
+}
+@media(min-width:900px){
+ .arcade-game-dialog.minesweeper-dialog:has(.minefield[data-size="9"]){max-width:880px}
+ .arcade-game-dialog.minesweeper-dialog:has(.minefield[data-size="16"]){max-width:clamp(930px,calc(100dvh + 85px),1320px)}
+ .arcade-game-dialog.minesweeper-dialog.hide-info:has(.minefield[data-size="16"]){max-width:clamp(690px,calc(100dvh - 165px),1060px)}
+}
+.minesweeper-dialog .minefield-grid{--mine-cell:clamp(25px,min((100cqw - 17px)/var(--mine-columns) - 1px,(100dvh - 268px)/16),61px)}
+.minesweeper-dialog .minefield[data-size="9"] .minefield-grid{--mine-cell:clamp(25px,min((100cqw - 17px)/9 - 1px,(100dvh - 246px)/9),74px)}
+.minesweeper-dialog .minefield-cell{
+ font:normal calc(.64*var(--mine-cell))/1 "Apple Color Emoji","Segoe UI Emoji",sans-serif;text-shadow:none;color:#111;
+ background:linear-gradient(150deg,#fff,#ccdeeb);border:2px solid;border-color:white #7995af #7995af white;box-shadow:inset 0 0 0 1px #d7e8f2;
+}
+.minesweeper-dialog .minefield-cell:is([data-state=open],[data-state=mine]){background:#f8fcff;box-shadow:none;border:0}
+.minesweeper-dialog .minefield-cell:is([data-state=triggered],[data-state=wrong]){background:#ff725c}
+.minesweeper-dialog .minefield-cell[data-state=flagged]{background:#fff3c1}
+.minefield:not(.with-numbers) .minefield-number{display:none}
+.minefield.with-numbers .minefield-cell[data-state=open] img{display:none}
+.minefield.with-numbers .minefield-number{position:static;text-shadow:none;color:#10244a;font-size:calc(.65*var(--mine-cell))}
+.minefield .minefield-actions button[aria-pressed=true]{--gd-plate:var(--gd-green);outline:2px solid #042449}
+@media(max-width:720px){
+ .minesweeper-dialog .minefield-guide{grid-row:1}
+ .minesweeper-dialog .minefield-play{grid-row:auto}
+ .minesweeper-dialog .minefield .minefield-actions{flex:1;gap:6px}
+ .minesweeper-dialog .minefield .minefield-actions button{padding:5px 6px;font-size:11px;min-height:40px}
+ .minesweeper-dialog .minefield .minefield-actions .gd-ui-icon{width:14px}
+ .minesweeper-dialog .minefield-score{flex:1;display:flex;justify-content:center;gap:7px}
+}

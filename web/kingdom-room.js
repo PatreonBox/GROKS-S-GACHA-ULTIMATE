@@ -3,7 +3,7 @@ import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} 
 import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
 import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
 import {playerCube} from './cube-catalog.js';
-import {gameCommand} from './game-client.js';
+import {gameCommand,isGameOwner} from './game-client.js';
 import {ico} from './icons.js';
 import {gdText} from './gd-text.js';
 
@@ -28,6 +28,7 @@ export const interiorControls='<section class="kingdom-room-panel" aria-label="H
  '<div data-pc-installed><h3 data-pc-name></h3><p data-pc-condition></p><label>Player<select data-room-pc-player></select></label><p data-room-rate></p>'+
  '<progress data-room-meter max="1" aria-label="Production progress"></progress><small data-room-time></small>'+
  '<div class="room-actions">'+button('play','Play GD')+button('collect','Collect Stars')+button('skip','Finish now')+button('replay','Watch the smash')+
+ button('desk-slam','Rage now')+button('screen-smash','Screen smash')+button('keys-smash','Keyboard smash')+
  button('repair','Repair computer')+button('position','Move desk')+button('upgrade','Upgrade computer')+button('relocate','Move to another house')+'</div></div></section>'+
  '<section data-pane="placement" hidden><h3>'+gdText('Floor tiles')+'</h3><div class="room-cells" role="group" aria-label="Desk position"></div></section>'+
  '<p class="room-feedback" role="status" data-room-message></p></section>'+
@@ -51,7 +52,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  const placement=get('.room-placement-hud'),placementTitle=get('[data-room-placement-title]'),placementCost=get('[data-room-placement-cost]');
  const placementNotice=get('[data-room-placement-notice]'),placeLabel=get('[data-room-place-label]');
  let houseId=null,pane='house',draft=null,moveSource,working=false,disposed=false,pan=false,replay=null,lastDamage,lastDrawnRage,inspected,preferredPlayer;
- let placementPosition;
+ let placementPosition,slamAt;
  const state=()=>getState();
  const activeHouse=()=>state().plot.houses.find(h=>h.id===houseId);
  const label=house=>'GD House '+(state().plot.houses.findIndex(h=>h.id===house.id)+1);
@@ -92,7 +93,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   state().world?.setInterior({house:{...house,level:housePlan(house,clock()).level},cell:draft?.cell??pc?.cell??null,rotation:draft?.rotation??pc?.rotation??0,
    level:source?.computer?.level??pc?.construction?.level??pc?.level??1,occupants,player,
    playing:!draft&&Boolean(plan?.playing),placing:Boolean(draft),construction:!draft&&pc?.construction,
-   broken:!draft&&pc?.broken,replay:!draft&&replay,rage:lastDrawnRage});
+   broken:!draft&&pc?.broken,replay:!draft&&replay,rage:lastDrawnRage,calm:pc?.calm,slamAt});
  }
  function positionPlacement(point){
   if(!draft)return;
@@ -118,7 +119,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    if(source!==house&&house.computer)return 'This house already has a computer.';
   }else{
    if(house.computer)return 'This house already has a computer.';
-   if(computerHouses(wallet).length>=computerLimit(plot.tower.level))return 'All computer slots are filled.';
+   if(computerHouses(wallet).length>=computerLimit(plot.tower.level,wallet.kingdom))return 'All computer slots are filled.';
    if(wallet.coins<computerCost.coins||plot.mana<computerCost.mana)return 'You need more coins or Mana.';
   }
   return '';
@@ -158,7 +159,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(!houseId)return;
   const house=activeHouse();if(!house){close();return;}
   const {wallet,plot}=state(),pc=house.computer,assigned=houseResidents(house),inside=present(house);
-  const owned=computerHouses(wallet).length,capacity=computerLimit(plot.tower.level),player=playerFor(house);
+  const owned=computerHouses(wallet).length,capacity=computerLimit(plot.tower.level,wallet.kingdom),player=playerFor(house);
   const hp=housePlan(house,clock()),slots=houseResidentCapacity(hp.level),cells=houseRoomCells(hp.level);
   const people=[...new Set([...inside,...assigned])].map(id=>findResident(id)).filter(Boolean);
   if(!people.some(r=>r.id===inspected))inspected=people[0]?.id;
@@ -217,9 +218,12 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    playerInput.closest('label').hidden=assigned.length<2;
    get('[data-pc-name]').textContent='Computer · Level '+pc.level+' ('+(pc.level===2?60:30)+' Hz)';
    get('[data-pc-condition]').textContent=busy?(pc.construction.level===1?'Installing the workstation':'Upgrading the workstation'):broken?
-    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):'Working · 1 in 1,000 smash chance per minute played';
+    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):pc.calm?'Working · Rage and damage off':'Working · 1 in 1,000 smash chance per minute played';
    action('play').hidden=busy||Boolean(broken);action('play').textContent=pc.playing?'Stop playing':'Play GD';
    action('play').disabled=working||!player;action('skip').hidden=!busy;
+   for(const key of ['desk-slam','screen-smash','keys-smash']){
+    action(key).hidden=!isGameOwner()||!pc.playing||pc.calm||!!broken;
+   }
    action('replay').hidden=action('repair').hidden=!broken;
    action('repair').textContent='Repair · '+costText(price);action('repair').disabled=working||!canPay(price);
    action('upgrade').hidden=busy||Boolean(broken)||pc.level===2;
@@ -251,7 +255,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  }
  function open(id,placing=false,source,focus='house'){
   const house=state().plot.houses.find(h=>h.id===id);if(!house)return;
-  if(houseId!==id){pan=false;replay=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
+  if(houseId!==id){pan=false;replay=null;slamAt=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
   houseId=id;pane=focus;draft=placing?{source,cell:house.computer?.cell??1,rotation:house.computer?.rotation??0}:null;
   message.textContent='';panel.hidden=false;frame.classList.add('inside-house');
   if(placing)positionPlacement(null);
@@ -259,7 +263,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   (placing?action('cancel'):action('exit')).focus({preventScroll:true});
  }
  function close(){
-  houseId=null;draft=null;replay=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
+  houseId=null;draft=null;replay=null;slamAt=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
   state().world?.setInterior(null);
  }
  function choose(source){
@@ -311,6 +315,15 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(key==='play'||key==='resident-play')togglePlay(house,key==='resident-play'?inspected:playerFor(house));
   if(key==='upgrade')command('kingdom.computer.upgrade',{houseId},'Computer upgrade started.');
   if(key==='repair')command('kingdom.computer.repair',{houseId,at:house.computer.broken.at},'Computer repaired.',()=>{replay=null;});
+  if(['desk-slam','screen-smash','keys-smash'].includes(key)&&isGameOwner()&&house.computer?.playing&&!house.computer.calm){
+   const resident=computerResident(house);
+   replay=null;slamAt=null;
+   if(key==='desk-slam')slamAt=Date.now();
+   else startReplay({seed:Date.now()%100000,resident,actor:house.computer.actor,level:2,damage:key==='screen-smash'?'screen':'keyboard'});
+   const take=slamAt||replay.startedAt;
+   setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&activeHouse()===house&&(slamAt||replay?.startedAt)===take),key==='desk-slam'?940:700);
+   preview();message.textContent='Trailer preview · No damage saved.';return true;
+  }
   if(key==='replay'){startReplay(house.computer.broken);preview();}
   if(key==='skip'){
    const site=house.computer.construction;

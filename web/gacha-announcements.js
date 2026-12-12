@@ -37,6 +37,14 @@ export function createGachaAnnouncements({enc,applyWallet}){
     screen.list.innerHTML=data.entries.length?'<ol class="announcement-list">'+data.entries.map(item=>entry(item,data.admin)).join('')+'</ol>':
      '<p class="announcement-empty">'+(data.sandbox?'Announcements are unavailable in the admin test save.':'No Exotic or higher pulls have been announced yet.')+'</p>';
    }
+   const invite=screen.invite;
+   invite.hidden=!data.invite;
+   if(data.invite){
+    const {code,invited,maximum}=data.invite;
+    invite.querySelector('strong').textContent=invited+' / '+maximum+' invited';
+    invite.querySelector('code').textContent=code;
+    invite.querySelector('input').value=location.origin+'/signin-with-discord?ref='+code;
+   }
    screen.share.checked=data.sharing;
    screen.clear.disabled=!data.entries.some(item=>item.mine);
    screen.clearAll.hidden=!data.admin;
@@ -63,10 +71,27 @@ export function createGachaAnnouncements({enc,applyWallet}){
    '<div class="announcement-tools"><label><input type="checkbox" data-announcement-share disabled> Share my future pulls</label>'+
    '<button type="button" class="outline" data-announcement-clear disabled>'+gdText('Clear mine')+'</button>'+
    '<button type="button" class="outline" data-announcement-clear-all hidden>'+gdText('Clear all')+'</button></div>'+
-   '<div data-announcement-rows></div><p role="status" data-announcement-status>Loading announcements…</p></section>';
+   '<div data-announcement-rows></div><p role="status" data-announcement-status>Loading announcements…</p></section>'+
+   '<section class="gacha-invite gd-list-board" hidden><h3>'+ico('demonKey')+gdText('Invite a friend')+'</h3>'+
+   '<p>Invite a friend from your link to earn +10 Free Demon Keys!</p><strong></strong>'+
+   '<button type="button" class="primary" data-invite-open aria-expanded="false">'+gdText('Invite a friend')+'</button>'+
+   '<div hidden><p>Only first-time Discord sign-ins count. Earn up to 100 keys.</p>'+
+   '<p>Referral code <code></code></p><input readonly aria-label="Your invite link">'+
+   '<button type="button" class="outline" data-copy-invite>Copy link</button><span role="status"></span></div></section>';
   const select=selector=>host.querySelector(selector);
   const screen={controller:new AbortController(),list:select('[data-announcement-rows]'),share:select('[data-announcement-share]'),
    clear:select('[data-announcement-clear]'),clearAll:select('[data-announcement-clear-all]'),status:select('[data-announcement-status]')};
+  const invite=screen.invite=select('.gacha-invite'),details=invite.querySelector('div'),link=invite.querySelector('input');
+  select('[data-invite-open]').onclick=event=>{
+   details.hidden=!details.hidden;
+   event.currentTarget.setAttribute('aria-expanded',String(!details.hidden));
+   if(!details.hidden)link.select();
+  };
+  select('[data-copy-invite]').onclick=async()=>{
+   const notice=invite.querySelector('[role=status]');
+   try{await navigator.clipboard.writeText(link.value);notice.textContent='Link copied!'}
+   catch{link.focus();link.select();notice.textContent='Copy the selected link.'}
+  };
   active=screen;
 
   async function change(action,args){

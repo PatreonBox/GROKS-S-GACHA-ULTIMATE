@@ -6,7 +6,7 @@ export const features={
  shop:{level:2,name:'Coin packs',href:'#gacha/packs',art:'/assets/packs/coin.png',detail:'Spend coins on Common, Uncommon and Rare packs.'},
  mine:{level:3,name:'Coin mine',href:'#gacha/mine',icon:'mine',art:'/assets/ui/coin-mine.webp',detail:'Tap for coins and build machines for steady income.'},
  training:{level:3,name:'Upgrades',href:'#battle/training',icon:'buildTools',art:'/assets/ui/build-tools.webp',detail:'Run drills and strengthen your cards.'},
- arcade:{level:4,name:'Mini Games',href:'#battle/arcade',icon:'minigames',art:'/assets/ui/mini-games.webp',detail:'Play action games and puzzles, or earn Demon Keys in Endless courses.'},
+ arcade:{level:4,name:'Mini Games',href:'#battle/arcade',icon:'minigames',art:'/assets/ui/mini-games.webp',detail:'Play four Geometry Dash courses and two puzzles to earn Demon Keys.'},
  merge:{level:5,name:'Merge station',href:'#gacha/merge',icon:'grid',art:'/assets/ui/merge-cards.png',detail:'Fuse duplicate cards and claim gems.'},
  demonSpecial:{level:5,name:'Special Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Choose a level to focus with Demon Keys.'},
  bulk:{level:7,name:'Open Max & 50-draw pulls',href:'#gacha/demon',art:'/assets/ui/bulk-like.png',detail:'Open 50 Demon Key draws, or use Open Max for packs and banners.'},

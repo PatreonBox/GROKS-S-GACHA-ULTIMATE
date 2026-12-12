@@ -19,10 +19,12 @@ const instructions={
  saw:'Use A/D or drag to steer. Gold ramps launch you. Go around orange-rimmed holes.',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
+import {arcadeTrack} from './arcade-track.js';
 export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){
  const drill=drillTypes[kind],forge=kind==='spike',saw=kind==='saw',portal=kind==='endurance';
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
+ const music=saw?arcadeTrack('sonic-wave-full',sound):null;
  const labels=forge?['Hold to charge']:saw?['Left','Right']:laneNames;
  dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+arcadePauseButton+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
   '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score></b><span data-speed></span><span data-best></span></div>'+
@@ -130,11 +132,11 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  function pause(){
   if(phase!=='running')return;
-  phase='paused';gamePause.running(false);pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
+  phase='paused';music?.pause();gamePause.running(false);pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
   label.textContent='Paused';render();gamePause.show();
  }
  function play(){
-  phase='running';gamePause.running(true);pad.hidden=false;last=0;carry=0;actions.replaceChildren();
+  phase='running';music?.play();gamePause.running(true);pad.hidden=false;last=0;carry=0;actions.replaceChildren();
   label.textContent=instructions[kind];canvas.focus({preventScroll:true});frame=requestAnimationFrame(loop);
  }
  function saveCheckpoint(){
@@ -155,7 +157,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  async function bank(reason,exit=false){
   if(phase==='saving')return;
   const endedAt=performance.now();
-  bankReason=reason;closeOnSaved=exit;phase='saving';gamePause.running(false);pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
+  bankReason=reason;closeOnSaved=exit;phase='saving';music?.pause();gamePause.running(false);pad.hidden=true;clearInputs();cancelAnimationFrame(frame);actions.replaceChildren();
   label.textContent='Saving run…';render();
   const falling=reason==='crash'&&run.failure==='fall'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fallTime=falling?new Promise(resolve=>setTimeout(resolve,660)):null;
@@ -208,7 +210,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  async function start(){
   if(!canvas||!['ready','done'].includes(phase))return;
-  resultPanel.reset();phase='starting';actions.replaceChildren();summary.hidden=true;label.textContent='';resultPanel.loading('Preparing attempt');
+  resultPanel.reset();phase='starting';music?.rewind();actions.replaceChildren();summary.hidden=true;label.textContent='';resultPanel.loading('Preparing attempt');
   sound.playGameStart({level:.62});sound.prepareGame('gdDeath');sound.prepareGame('arenaCore');
   if(forge)for(const clip of ['forgeCharge',...hammerSamples])sound.prepareGame(clip);
   if(portal){
@@ -277,7 +279,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  window.addEventListener('keyup',keyup);window.addEventListener('blur',pause);document.addEventListener('visibilitychange',hidden);
  dialog.querySelector('[data-exit]').onclick=exit;
  dialog.addEventListener('close',()=>{
-  phase='closed';resultPanel.reset();resize.disconnect();cancelAnimationFrame(frame);view?.close();
+  phase='closed';music?.destroy();resultPanel.reset();resize.disconnect();cancelAnimationFrame(frame);view?.close();
   window.removeEventListener('keyup',keyup);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',hidden);
   sound.stop({finishEffects:true});dialog.remove();onClose();
  },{once:true});

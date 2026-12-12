@@ -555,7 +555,7 @@ export function placeKingdomBuilding(wallet,args,now){
  const kind=item.kind||'house',spot={x:Math.round(x*100)/100,z:Math.round(z*100)/100,rotation,kind};
  if(mode==='restore'){
   const blocked=buildingLimitError(kind,plot,true);if(blocked)throw Error(blocked);
-  if(item.computer&&plot.houses.filter(house=>house.computer).length>=computerLimit(plot.tower.level))
+  if(item.computer&&plot.houses.filter(house=>house.computer).length>=computerLimit(plot.tower.level,wallet.kingdom))
    throw Error('This house has a computer. Upgrade the tower or store another furnished house first.');
  }
  if(typeof x!=='number'||typeof z!=='number')throw Error('Choose a position on your plot.');

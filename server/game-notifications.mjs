@@ -48,7 +48,7 @@ export async function playerNotifications(db,player,body){
  }
  const {results}=await db.prepare(`WITH unread AS (
   SELECT COUNT(*) AS count FROM game_notifications WHERE player_id=? AND read_at IS NULL
- ) SELECT unread.count AS unread,n.id,n.kind,n.trade_id,n.created_at,n.read_at,
+ ) SELECT unread.count AS unread,n.id,CASE WHEN n.referral_bonus>0 THEN 'referral' ELSE n.kind END AS kind,n.trade_id,n.created_at,n.read_at,
   COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias) AS player_name
   FROM unread LEFT JOIN game_notifications n ON n.player_id=?
   LEFT JOIN game_trades t ON t.trade_id=n.trade_id

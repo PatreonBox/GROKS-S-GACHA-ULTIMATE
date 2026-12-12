@@ -1,3 +1,4 @@
+import {recordSignup} from './referrals.mjs';
 import {createHash,randomBytes} from 'node:crypto';
 import {accountDeletion} from './account-deletion.mjs';
 
@@ -32,6 +33,10 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
  if(!snowflake(clientId))throw Error('DISCORD_CLIENT_ID must be a Discord application ID.');
  if(guildId&&!snowflake(guildId))throw Error('The official Discord server must have a valid ID.');
  const redirectUri=origin+callback;
+ const inviteIdentity=id=>hash('gdkingdom/referrals/'+id);
+ // Account recreation cannot earn another referral, including deletions from before this release.
+ const remember=sqlite.prepare('INSERT OR IGNORE INTO game_invite_signups(identity_hash) VALUES(?)');
+ for(const row of sqlite.prepare('SELECT discord_id FROM game_account_deletions').all())remember.run(inviteIdentity(row.discord_id));
  const clearFlow=()=>cookie(flowCookie,'',0);
  const accountToken=request=>cookieValue(request,sessionCookie);
  // A short-lived, session-bound list contains only friends who already play the game.
@@ -55,11 +60,13 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
 
  function begin(request,url,profileSessionHash=null,automatic=false,membershipCheck=false,friendsCheck=false){
   const token=secret(),state=secret(),verifier=secret(),now=Date.now();
+  const ref=url.searchParams.get('ref');
+  const referral=!profileSessionHash&&!account(request)&&/^[0-9a-f]{20}$/.test(ref||'')?ref:null;
   const prior=cookieValue(request,flowCookie);
   sqlite.prepare('DELETE FROM game_discord_flows WHERE expires_at<=? OR token_hash=?').run(now,prior?hash(prior):'');
-  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check)
-   VALUES(?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
-   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck),Number(friendsCheck));
+  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check,referral_code)
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
+   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck),Number(friendsCheck),referral);
   const target=new URL(issuer+'/oauth2/authorize');
   target.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
    scope:friendsCheck?'identify relationships.read':membershipCheck?'identify guilds.members.read':'identify',state,code_challenge:hash(verifier,'base64url'),code_challenge_method:'S256'});
@@ -130,7 +137,7 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
  async function finish(request,url){
   const token=cookieValue(request,flowCookie),state=url.searchParams.get('state')||'';
   const flow=token&&/^[a-f0-9]{64}$/.test(state)&&sqlite.prepare(
-   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check'
+   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check,referral_code'
   ).get(hash(token),hash(state),Date.now());
   const next=new URL(flow?.return_to||'/#gacha',origin);
   const profileSession=flow?.profile_session_hash;
@@ -183,19 +190,26 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
    if(nowBlocked)return nowBlocked;
    if(profileSession&&!account(request))return failed('failed');
    const avatarHash=typeof avatar==='string'&&/^(?:a_)?[a-f0-9]{32}$/.test(avatar)?avatar:null;
-   sqlite.prepare(`INSERT INTO game_discord_profiles(discord_id,username,display_name,avatar_hash,default_avatar_index)
-    VALUES(?,?,?,?,?) ON CONFLICT(discord_id) DO UPDATE SET username=excluded.username,
-    display_name=excluded.display_name,avatar_hash=excluded.avatar_hash,default_avatar_index=excluded.default_avatar_index`)
-    .run(id,handle,displayText(global_name)||handle,avatarHash,defaultAvatar(id,discriminator));
+   const session=secret(),now=Date.now();
+   sqlite.exec('BEGIN IMMEDIATE');
+   try{
+    if(!profileSession)recordSignup(sqlite,inviteIdentity(id),id,flow.referral_code,now);
+    sqlite.prepare(`INSERT INTO game_discord_profiles(discord_id,username,display_name,avatar_hash,default_avatar_index)
+     VALUES(?,?,?,?,?) ON CONFLICT(discord_id) DO UPDATE SET username=excluded.username,
+     display_name=excluded.display_name,avatar_hash=excluded.avatar_hash,default_avatar_index=excluded.default_avatar_index`)
+     .run(id,handle,displayText(global_name)||handle,avatarHash,defaultAvatar(id,discriminator));
+    if(!profileSession){
+     sqlite.prepare('DELETE FROM game_discord_sessions WHERE expires_at<=?').run(now);
+     sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)').run(hash(session),id,now+sessionSeconds*1000);
+     removeSession(accountToken(request));
+    }
+    sqlite.exec('COMMIT');
+   }catch(error){sqlite.exec('ROLLBACK');throw error}
    if(profileSession){
     if(membershipOnly)next.searchParams.set('discord_membership',membership||'unavailable');
     return redirect(next.href,[clearFlow()]);
    }
    if(membership==='not-member')next.searchParams.set('discord_membership',membership);
-   const session=secret(),now=Date.now();
-   sqlite.prepare('DELETE FROM game_discord_sessions WHERE expires_at<=?').run(now);
-   sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)').run(hash(session),id,now+sessionSeconds*1000);
-   removeSession(accountToken(request));
    return redirect(next.href,[clearFlow(),cookie(sessionCookie,session,sessionSeconds)]);
   }catch{
    return failed('failed');

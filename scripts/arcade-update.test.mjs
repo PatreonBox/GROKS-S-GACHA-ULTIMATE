@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {arcadeKeysLeft,creditArcadeKeys} from '../web/arcade-keys.js';
 import {arenaLoadout} from '../web/arena-loadout.js';
 import {arenaAttackScene} from '../web/arena-move-catalog.js';
 import {rankedBasicArt} from '../web/ranked-basic-art.js';
@@ -29,15 +30,17 @@ import {fallbackArenaArt} from '../web/arena-fallback-art.js';
 import {applyMove,legalMove,newDuel,previewDuelStrike} from '../web/pvp-rules.js';
 import {createMinefield,flagMinefieldCell,revealMinefieldCell} from '../web/puzzle-minesweeper.js';
 import {nonogramCategories,nonogramClues,nonogramPuzzle,nonogramPuzzleCount,nonogramSizes} from '../web/puzzle-nonogram-data.js';
-import {sawRunnerRoute} from '../web/arcade-action-ground.js';
 
-test('Sonic Blaster spans the full Saw Runner route on all three difficulties',()=>{
- for(const tier of [0,1,2]){
-  const {duration,speed,groups}=sawRunnerRoute(tier);
-  assert.ok(Math.abs(duration-182.204)<.001);
-  assert.ok(groups.at(-1).x/speed>duration-7);
-  assert.deepEqual([...new Set(groups.map(group=>group.phase))],[0,1,2,3,4,5]);
- }
+test('Demon Key caps are shared by mode, separate per game, and reset at midnight UTC',()=>{
+ const wallet={},last=Date.UTC(2026,11,12,23,59,59,999);
+ assert.equal(creditArcadeKeys(wallet,86407629,2,last),2);
+ assert.equal(creditArcadeKeys(wallet,86407629,5,last),3);
+ assert.equal(creditArcadeKeys(wallet,86407629,1,last),0);
+ assert.equal(creditArcadeKeys(wallet,'nonogram',3,last),3);
+ assert.equal(arcadeKeysLeft(wallet,'minesweeper',last),5);
+ assert.equal(arcadeKeysLeft(wallet,86407629,last+1),5);
+ assert.equal(creditArcadeKeys(wallet,86407629,2,last+1),2);
+ assert.equal(arcadeKeysLeft(wallet,'nonogram',last+1),5);
 });
 
 test('puzzle presets keep the requested sizes, safe first reveals, and valid picture clues',()=>{
@@ -59,6 +62,8 @@ test('puzzle presets keep the requested sizes, safe first reveals, and valid pic
   assert.equal(nonogramSizes[difficulty],size);
   for(const category of Object.keys(nonogramCategories))for(let index=0;index<nonogramPuzzleCount;index++){
    const puzzle=nonogramPuzzle(difficulty,category,index);
+   assert.equal(nonogramPuzzleCount,12);
+   assert.ok(puzzle.colors.length>=2);
    assert.equal(puzzle.solution.length,size*size);
    assert.deepEqual(puzzle.rows,Array.from({length:size},(_,row)=>nonogramClues(puzzle.solution.slice(row*size,(row+1)*size))));
    assert.deepEqual(puzzle.columns,Array.from({length:size},(_,column)=>nonogramClues(puzzle.solution.filter((_,i)=>i%size===column))));

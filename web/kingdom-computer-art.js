@@ -331,7 +331,10 @@ function reactionForAttempt(index,offset,rage){
 }
 const events={
  deskSlam(p,pose,force){
-  const lift=bump(p,.03,.33),slam=bump(p,.34,.19)+.67*bump(p,.64,.17);
+  const lift=bump(p,.03,.33)+.5*bump(p,.52,.13);
+  const slam=bump(p,.34,.19)+.78*bump(p,.64,.17);
+  const recoil=gate(p,.4,.83,.05)*Math.sin(turn*9*p)*(1-p);
+  pose.roll+=force*(.19*lift+.22*recoil);pose.yaw+=.17*recoil;pose.z+=.13*lift-.07*slam;
   pose.y+=.34*lift*force-.09*slam;pose.pitch+=(.50*lift-.65*slam)*force;
   pose.w+=.19*slam*force;pose.h-=.25*slam*force;
  },
@@ -573,16 +576,20 @@ export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion
   }
   reaction=rig.reaction;
  }
- const p=clamp01((local-playLength)/(attemptLength-playLength));
+ const sinceSlam=(Date.now()-state.slamAt)/2400;
+ const trailer=!state.calm&&sinceSlam>=0&&sinceSlam<1;
+ if(trailer)reaction='deskSlam';
+ else if(state.calm&&angryReactions.includes(reaction))reaction='deepBreath';
+ const p=trailer?sinceSlam:clamp01((local-playLength)/(attemptLength-playLength));
  const pose=rig.pose,breathe=reducedMotion?0:Math.sin(t*2.45);
- const temper=clamp01((Number(state.rage)||0)/100),force=.86+.49*temper;
+ const temper=trailer?1:clamp01((Number(state.rage)||0)/100),force=.86+.56*temper;
  pose.x=0;pose.y=.006*breathe;pose.z=0;pose.yaw=0;pose.roll=0;pose.w=1;pose.h=1;
  const taps=reducedMotion||reaction?0:Math.max(0,Math.sin(t*10.1))**3;
  pose.pitch=-.075-.035*taps+.012*breathe;
  if(reaction&&!reducedMotion)events[reaction](p,pose,force);
  if(reaction==='deskSlam'&&!reducedMotion){
   const knock=bump(p,.43,.15)+.7*bump(p,.73,.15);
-  rig.keyboard.position.y=.03*knock*force;rig.keyboard.rotation.z=.09*knock;
+  rig.keyboard.position.y=.066*knock*force;rig.keyboard.rotation.z=.19*knock;
  }
  sit(body,rig.seat,pose);
  const won=positive.has(reaction),quiet=restrained.has(reaction);
@@ -591,7 +598,7 @@ export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion
  screen.outcome=reaction&&!reducedMotion?gate(p,0,.78)*(won?1:-1):0;
  const show=Boolean(reaction)&&!reducedMotion&&p>.11&&p<.86;
  rig.anger.visible=show&&!won&&!quiet;rig.joy.visible=show&&won;rig.stress.visible=show&&quiet;
- const sparkPhase=reaction==='deskSlam'?(p-.43)/.49:(p-.18)/.53;
+ const sparkPhase=reaction==='deskSlam'?(p<.72?(p-.43)/.29:(p-.72)/.28):(p-.18)/.53;
  animateRageSparks(rig,rig.anger.visible&&temper>.27&&sparkPhase>0&&sparkPhase<1,sparkPhase,temper);
  if(show){
   const effect=won?rig.joy:quiet?rig.stress:rig.anger;

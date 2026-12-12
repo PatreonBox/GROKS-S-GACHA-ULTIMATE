@@ -54,3 +54,85 @@
  .puzzle-play-layout{grid-template-columns:minmax(0,1fr);gap:8px}
  .puzzle-play-layout .puzzle-playfield{grid-row:1}
 }
+.arcade-hub .mini-course-grid button[data-arcade-game]::after,.arcade-hub .arcade-featured-art::before{display:none}
+.arcade-hub :is([data-arcade-game=nonogram],[data-feature=nonogram] .arcade-featured-art){
+ background:linear-gradient(105deg,#031d4aeb 10%,#01537999 60%,#2cd8de5c),url('/arcade-art/circuit-backdrop.webp') center/cover
+}
+.arcade-hub :is([data-arcade-game=minesweeper],[data-feature=minesweeper] .arcade-featured-art),.arcade-game-dialog.minesweeper-dialog{
+ background:linear-gradient(105deg,#fff9,#f0f8ff80),url('/arcade-art/circles.png') center bottom/cover
+}
+.arcade-hub .puzzle-art{
+ position:absolute;inset:0 2% 0 56%;display:flex;justify-content:center;align-items:center;gap:5%;pointer-events:none;
+ container-type:size
+}
+.arcade-hub .puzzle-art :is(img,svg,b){position:static;display:block;flex:none;width:28%;height:auto;max-height:80%;object-fit:contain;filter:drop-shadow(0 4px 0 #09234c99)}
+.arcade-hub .puzzle-art svg:nth-child(2){width:34%;transform:rotate(-8deg)}
+.arcade-hub .minesweeper-art img{width:44%;transform:rotate(9deg)}
+.arcade-hub .minesweeper-art b{font:normal min(32cqw,59cqh)/1 "Apple Color Emoji","Segoe UI Emoji",sans-serif;transform:rotate(-13deg)}
+.arcade-hub .arcade-featured-art .remix-poster-copy{max-width:55%}
+.arcade-hub [data-feature=minesweeper] .remix-poster-copy :is(small,p),.arcade-hub .arcade-course-grid [data-arcade-game=minesweeper] :is(small,strong){
+ color:#13233d;text-shadow:0 1px #fff;-webkit-text-stroke:0
+}
+.arcade-hub .arcade-difficulties{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.arcade-hub .arcade-difficulties button{min-height:83px;font-size:clamp(13px,1.5vw,21px);min-width:0;padding:8px;position:relative}
+.arcade-hub .arcade-difficulties button[aria-pressed=true]{outline:3px solid #ffdc2f;outline-offset:2px;box-shadow:0 0 15px #ffed69a6}
+.arcade-hub .arcade-difficulties button[aria-pressed=true]::after{
+ content:"✓";position:absolute;right:-5px;top:-8px;display:grid;place-items:center;color:#112006;
+ background:#ffe13a;border:2px solid #191814;border-radius:50%;font:bold 16px/21px system-ui;width:22px;height:22px
+}
+.arcade-difficulties button small img{height:1.2em;width:1.4em;vertical-align:middle;object-fit:contain}
+.arcade-hub .arcade-difficulties button>img{width:clamp(30px,3.3vw,48px);height:auto}
+.arcade-hub .arcade-launch{align-items:stretch;margin-top:18px}
+.arcade-hub .arcade-launch .game-play-button{min-width:16%;font-size:1.2rem}
+.arcade-game-dialog.arcade-puzzle-dialog{width:min(1360px,calc(100% - 14px));padding:clamp(8px,1vw,14px);border:3px solid #fff;outline:3px solid #0f182b;box-shadow:0 8px #090c1b99}
+.arcade-game-header{margin:0}
+.arcade-game-header h2{font-size:clamp(17px,2.45vw,34px)}
+.arcade-game-header strong{margin-right:auto}
+.arcade-game-header [data-help-toggle]{font-size:14px;display:flex;align-items:center;gap:6px;min-height:42px}
+.arcade-outcome{text-align:center;margin:4px auto 9px;font-weight:bold;font-size:14px}
+.arcade-game-dialog.hide-info :is(.puzzle-play-layout,.minefield){grid-template-columns:minmax(0,1fr)}
+.arcade-game-dialog.hide-info aside,.puzzle-testing[hidden]{display:none}
+.puzzle-testing{display:grid;gap:6px;margin-bottom:10px}
+.puzzle-testing button{font-size:14px;min-height:38px}
+@media(max-width:850px){
+ .arcade-hub .arcade-difficulties button{flex-direction:column;text-align:center;gap:2px;padding:5px 2px}
+ .arcade-hub .arcade-difficulties{gap:9px}
+ .arcade-hub .arcade-launch{flex-direction:column}
+ .arcade-hub .arcade-featured-art .remix-poster-copy{max-width:65%}
+ .arcade-hub .puzzle-art{left:67%}
+ .arcade-hub .puzzle-art svg:nth-child(3){display:none}
+ .arcade-hub .puzzle-art svg:nth-child(2){width:48%}
+ .arcade-hub .arcade-course-grid button[data-arcade-game]{align-items:end}
+ .arcade-hub .arcade-course-grid .puzzle-art{inset:2% 0 45%}
+}
+@media(max-width:540px){
+ .arcade-game-header{gap:4px;flex-wrap:wrap}
+ .arcade-game-header h2{order:-1;max-width:73%;font-size:clamp(16px,5.2vw,22px)}
+ .arcade-game-header .iconbtn{order:-1;margin-left:auto}
+ .arcade-game-header strong{width:38%;margin-left:auto;text-align:right;margin-right:4px}
+ .arcade-hub .arcade-featured-art .remix-poster-copy{max-width:100%;padding-top:74px}
+ .arcade-hub .arcade-featured-art .puzzle-art{inset:4px 5% auto;height:76px}
+ .arcade-hub .arcade-featured-art .remix-poster-copy h2{font-size:clamp(19px,6vw,31px)}
+ .arcade-hub .arcade-featured-art .remix-poster-copy p{font-size:15px}
+ .arcade-hub .arcade-difficulties button{font-size:clamp(10px,2.9vw,14px)}
+ .arcade-hub .arcade-difficulties button small{font-size:11px}
+}
+.arcade-game-header [data-zoom]{min-height:42px;padding:4px 12px}
+.arcade-game-header [data-zoom][aria-pressed=true]{--gd-plate:var(--gd-green)}
+.arcade-game-dialog.zoom-board .nonogram-board{--cell:clamp(35px,5vw,80px)}
+.arcade-game-dialog.zoom-board .nonogram-cell{touch-action:manipulation}
+.arcade-game-dialog.zoom-board .minefield .minefield-grid{--mine-cell:clamp(35px,4vw,80px)}
+@media(max-width:720px){
+ .arcade-game-header{display:grid;grid-template-columns:1fr auto auto;gap:5px}
+ .arcade-game-header h2{grid-column:1/3;grid-row:1;max-width:100%}
+ .arcade-game-header .iconbtn{grid-column:3;grid-row:1}
+ .arcade-game-header strong{width:auto;margin:0;text-align:center}
+ .arcade-game-header [data-help-toggle]{justify-self:start}
+ .arcade-game-dialog .nonogram-board{--chip:clamp(11px,3.55cqw,16px);--cell:clamp(11px,calc((100cqw - var(--gutter) - 16px)/var(--n)),74px)}
+ .arcade-game-dialog.minesweeper-dialog .minefield-tools{display:grid;grid-template-columns:1fr 1fr}
+ .arcade-game-dialog.minesweeper-dialog .minefield-actions{grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(3,1fr);margin:0}
+ .arcade-game-dialog.minesweeper-dialog .minefield-actions button{min-width:0;justify-content:center;white-space:normal}
+ .minesweeper-dialog .minefield[data-size="16"] .minefield-grid{--mine-cell:clamp(16px,calc((100cqw - 16px)/16 - 1px),36px)}
+ .arcade-game-dialog.minesweeper-dialog.zoom-board .minefield .minefield-grid{--mine-cell:36px}
+ .arcade-game-dialog.minesweeper-dialog.zoom-board .minefield-scroll{max-height:calc(100dvh - 286px)}
+}

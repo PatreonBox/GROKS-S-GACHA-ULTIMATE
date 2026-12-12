@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {activeBan} from './ban-status.mjs';
 import {GameRequestError,reject} from './game-http.mjs';
 
@@ -50,6 +51,8 @@ export function accountDeletion(sqlite,{origin,account,forgotSessions,clearedCoo
    sqlite.prepare(`DELETE FROM game_discord_flows WHERE profile_session_hash IN (
     SELECT token_hash FROM game_discord_sessions WHERE discord_id=?)`).run(discordId);
    sessions=sqlite.prepare('DELETE FROM game_discord_sessions WHERE discord_id=? RETURNING token_hash').all(discordId);
+   sqlite.prepare('INSERT OR IGNORE INTO game_invite_signups(identity_hash) VALUES(?)')
+    .run(createHash('sha256').update('gdkingdom/referrals/'+discordId).digest('hex'));
    sqlite.prepare('DELETE FROM game_discord_profiles WHERE discord_id=?').run(discordId);
    sqlite.prepare('DELETE FROM game_bug_reports WHERE discord_id=?').run(discordId);
    sqlite.prepare('DELETE FROM game_bug_report_cooldowns WHERE discord_id=?').run(discordId);

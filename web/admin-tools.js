@@ -81,6 +81,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  rankInput.replaceChildren(...arenaRanks.map(({name,start})=>new Option(name,String(start))));
  eloInput.max=eloCap;
  const kingdomEdit=document.getElementById('adminKingdomAdjustment'),kingdomFinish=document.getElementById('adminKingdomFinish');
+ const maxButton=document.getElementById('adminKingdomMax'),rageButton=document.getElementById('adminKingdomRage');
  const kingdomProgress=document.getElementById('adminKingdomProgress');
  const kingdomStatsFields=[...panel.querySelectorAll('[data-admin-kingdom]')];
  const access=panel.querySelector('[data-admin-pane="maintenance"]');
@@ -109,6 +110,9 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    kingdomProgress.querySelector('small').textContent=kingdomSuggestionStatus(next,now);
    kingdomProgress.querySelector('progress').value=next.progress;
   }
+  const rage=currentWallet.kingdom?.rageEnabled!==false;
+  rageButton.textContent=rage?'Cube rage on':'Cube rage off';
+  rageButton.setAttribute('aria-pressed',String(rage));
   kingdomFinish.disabled=busy||!(currentWallet.kingdom?.towerConstruction||plot.buildings.some(item=>item.upgrade||item.computer?.construction));
  }
 
@@ -491,6 +495,21 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  });
+ async function controlKingdom(action,args){
+  if(busy||!currentWallet)return;
+  setBusy(true);
+  try{
+   const {wallet,result}=await run('admin.kingdom.'+action,args);
+   showBalances(wallet);
+   showStatus(action==='max'?result.buildings+' buildings ready. '+result.computers+' cubes playing GD. Open a house and choose Computer for trailer controls.':
+    result.enabled?'Cube rage on.':'Cube rage off. Computers are protected.');
+  }catch(error){showStatus(error.message,true)}
+  finally{setBusy(false)}
+ }
+ maxButton.onclick=()=>{
+  if(window.confirm('Max your Kingdom and fill every building slot? Buildings may move to fit. Each house gets a resident playing GD. This changes your save.'))controlKingdom('max',{});
+ };
+ rageButton.onclick=()=>controlKingdom('rage',{enabled:currentWallet?.kingdom?.rageEnabled===false});
  kingdomFinish.addEventListener('click',async()=>{
   if(busy)return;
   setBusy(true);
