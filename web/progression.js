@@ -13,6 +13,7 @@ import {mysteryCubeIcon} from './cube-appearance.js';
 import {gameRead} from './game-client.js';
 import {cubeRewardForAchievement,ownsCube} from './cube-catalog.js';
 import {coinPackPoster} from './coin-pack-tiers.js';
+import {noLiferAchievement} from './playtime-rules.js';
 
 const percent=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const groups=[...new Set(achievements.map(item=>item.group))];
@@ -66,8 +67,11 @@ function achievementMeter(max,value,label){
 }
 function stageProgress(item,stage,count,earned){
  const value=isEarned(stage,earned)?stage.goal:Math.min(stage.goal,count);
+ const hours=ms=>Math.floor(ms/3_600_000)+'h',minutes=Math.floor(value/60_000)%60;
+ const progress=item.id===noLiferAchievement?hours(value)+(minutes?' '+minutes+'m':'')+' / '+hours(stage.goal):
+  compactStat(value)+' / '+compactStat(stage.goal);
  return '<div class="achievement-track">'+achievementMeter(stage.goal,value,item.name+' stage '+stage.stage+' progress')+
-  '<span>'+compactStat(value)+' / '+compactStat(stage.goal)+'</span></div>';
+  '<span>'+progress+'</span></div>';
 }
 function communityCount(stats,stage){
  const owners=stats.earned[stage.id]||0,share=stats.players?owners/stats.players*100:0;
@@ -109,9 +113,19 @@ function filterSelect(key,label,values,selected){
 
 export function createProgression(root){
  let wallet,active=null,rootPanel,summary,shell,board,filters,result;
+ let playtime;
  let selection={category:'all',difficulty:'all',status:'all'};
  let openedBadge,opener,linkedStage,statistics,statisticsRequest,statisticsError,statisticsUpdated=0;
  const renderCache=new WeakMap();
+ function readProgress(){
+  const progress=achievementProgress(wallet);
+  if(playtime?.progressResetAt===(wallet.progressResetAt??null))progress.playtimeMs=Math.max(progress.playtimeMs||0,playtime.playtimeMs);
+  return progress;
+ }
+ document.addEventListener('gdlb-playtime-progress',event=>{
+  playtime=event.detail;
+  if(active)render();
+ });
  const dialog=document.createElement('dialog');
  dialog.className='achievement-dialog';
  dialog.setAttribute('aria-labelledby','achievementBadgeTitle');
@@ -132,7 +146,7 @@ export function createProgression(root){
  function renderBadge(){
   if(!openedBadge||!wallet)return;
   const item=openedBadge,earned=wallet.achievements||{};
-  const count=achievementCount(item,achievementProgress(wallet));
+  const count=achievementCount(item,readProgress());
   const won=item.stages.filter(stage=>isEarned(stage,earned));
   const highest=won.at(-1),next=item.stages.find(stage=>!isEarned(stage,earned));
   const metal=materialFor(item,highest||item.stages[0]);
@@ -249,7 +263,7 @@ export function createProgression(root){
  }
  function render(){
   if(!active||!shell?.isConnected||!wallet)return;
-  const progress=achievementProgress(wallet),earned=wallet.achievements||{};
+  const progress=readProgress(),earned=wallet.achievements||{};
   const done=allStages.filter(stage=>Object.hasOwn(earned,stage.id));
   const badges=achievements.filter(item=>item.stages.every(stage=>Object.hasOwn(earned,stage.id))).length;
   if(dialog.open)renderBadge();

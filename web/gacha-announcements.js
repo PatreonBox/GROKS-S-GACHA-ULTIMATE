@@ -10,7 +10,7 @@ import {cardFace} from './pack-model.js';
 export function createGachaAnnouncements({enc,applyWallet}){
  let active;
 
- function entry({id,player,openedAt,card,mine},admin){
+ function entry({id,player,openedAt,card},admin){
   const rarity=cardRarities.find(rarity=>rarity.id===card.rarity);
   const rating=levelRating(card.id,card.difficulty,card.rank);
   const face=levelFaceMarkup(rating,'announcement-face')||'<img class="announcement-face" src="'+cardFace(card.difficulty)+'" alt="">';
@@ -19,7 +19,7 @@ export function createGachaAnnouncements({enc,applyWallet}){
    '<span class="announcement-card"><strong>'+gdText(card.name)+'</strong><span>'+rarityBadge(rarity)+
    (card.finish==='standard'?'':'<span>'+finishLabels[card.finish]+'</span>')+'</span></span>'+
    '<span class="announcement-player"><b>'+enc(player)+'</b><time datetime="'+new Date(openedAt).toISOString()+'">'+historyDate(openedAt)+'</time></span>'+
-   (mine||admin?'<button type="button" class="outline announcement-remove" data-remove-announcement="'+id+'" aria-label="'+
+   (admin?'<button type="button" class="outline announcement-remove" data-remove-announcement="'+id+'" aria-label="'+
     enc('Remove announcement for '+card.name)+'">'+gdText('Remove')+'</button>':'')+'</li>';
  }
 

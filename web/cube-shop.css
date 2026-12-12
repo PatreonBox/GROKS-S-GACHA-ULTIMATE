@@ -84,7 +84,7 @@
 .cube-equipped>img,.cube-art>img,.cube-color-view :is(img,canvas){
  filter:drop-shadow(0 0 2px var(--icon-glow,transparent)) drop-shadow(0 0 10px var(--icon-glow,transparent)) drop-shadow(0 5px 6px #070a16a6);
 }
-.cube-equipped>img[data-kit="133"],.cube-art>img[data-kit="133"],.cube-color-dialog[data-kit="133"] .cube-color-view :is(img,canvas){filter:none}
+.cube-equipped>img[data-sprite-portrait],.cube-art>img[data-sprite-portrait],.cube-color-dialog[data-sprite-portrait] .cube-color-view :is(img,canvas){filter:none}
 .cube-card-copy{
  display:flex;align-items:flex-start;flex:1;flex-direction:column;gap:5px;padding:6px 5px 4px;
  container-type:inline-size;

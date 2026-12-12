@@ -36,6 +36,11 @@ const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
  friendSuggestions:process.env.DISCORD_FRIEND_SUGGESTIONS==='1',ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
+discord?.clearExpiredDeletions();
+const deletionTimer=discord&&setInterval(()=>{
+ try{discord.clearExpiredDeletions();}
+ catch(error){console.error('Expired account deletion cleanup failed:',error.message);}
+},60*60*1000).unref();
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
 const maintenance=sqlite.prepare('SELECT locked_at, generation FROM game_maintenance WHERE id=1');
@@ -81,13 +86,13 @@ const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
 const gateLogo='/interface-art/branding/winter-logo.webp',gateIcon='/interface-art/branding/winter-icon.png';
-const privatePage=(hasTesters,restricted)=>`<!doctype html>
+const privatePage=(hasTesters,restricted,notice)=>`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GD Kingdom · Private</title><link rel="icon" type="image/png" href="${gateIcon}"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101019;color:#f2eaff;font:1rem/1.5 system-ui,sans-serif}
 main{width:min(25rem,calc(100% - 5rem));padding:2rem;border:1px solid #3e3452;border-radius:1rem;background:#1c1828}
 h1{margin:0}h1 img{display:block;width:min(100%,16rem);height:auto;margin:0 auto 1rem}p{margin:0 0 1.25rem;color:#d9cbe9}a{display:inline-block;padding:.65rem 1rem;border-radius:.45rem;background:#c4a2ff;color:#170e26;font-weight:700}a:focus-visible{outline:2px solid #fff;outline-offset:3px}
-</style></head><body><main><h1><img src="${gateLogo}" width="600" height="600" alt="GD Kingdom"></h1><p>${privateMessage}</p>${restricted?
+</style></head><body><main><h1><img src="${gateLogo}" width="600" height="600" alt="GD Kingdom"></h1><p>${privateMessage}</p>${notice?'<p>'+notice+'</p>':''}${restricted?
  '<p>A playtest invitation is required for this Discord account.</p>':hasTesters?
  '<p>Sign in with the Discord account invited to playtest.</p>':''}<a href="/signin-with-discord">${hasTesters?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a></main></body></html>`;
 
@@ -95,7 +100,10 @@ function privateResponse(request,url,account){
  const status=account?403:401;
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
  if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html')){
-  const html=request.method==='GET'?privatePage(testers.roster(adminDiscordId).length>0,Boolean(account)||url.searchParams.get('discord')==='restricted'):null;
+  const reason=url.searchParams.get('discord');
+  const notice=url.searchParams.has('account_deleted')?'Your account was deleted. You can create another account with this Discord account in 3 days.':
+   reason==='cooldown'?'Wait until the 3-day cooldown ends to create a game account with this Discord account.':'';
+  const html=request.method==='GET'?privatePage(testers.roster(adminDiscordId).length>0,Boolean(account)||reason==='restricted',notice):null;
   return new Response(html,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  }
  return new Response(request.method==='HEAD'?null:JSON.stringify({error:privateMessage}),{
@@ -123,7 +131,7 @@ const server=http.createServer(async(req,res)=>{
   const account=discord?.account(request);
   const owner=Boolean(account&&/^\d{17,20}$/.test(adminDiscordId)&&account.id===adminDiscordId);
   const discordEntry=discord&&(request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname)||
-   request.method==='POST'&&url.pathname==='/api/auth/discord/logout');
+   request.method==='POST'&&['/api/auth/discord/logout','/api/auth/discord/delete-account'].includes(url.pathname));
   const denied=()=>ownerOnly&&!discordEntry&&!owner&&!testers.allowed(account?.id);
   const botProfile=url.pathname==='/api/discord/profile';
   const restricted=denied();
@@ -189,5 +197,5 @@ const server=http.createServer(async(req,res)=>{
 });
 server.listen(port,'0.0.0.0',()=>console.log('GD Lvl battles is listening on port '+port));
 for(const signal of ['SIGTERM','SIGINT']){
- process.once(signal,()=>{clearInterval(reportTimer);clearInterval(arenaTimer);server.close(()=>sqlite.close());});
+ process.once(signal,()=>{clearInterval(reportTimer);clearInterval(arenaTimer);clearInterval(deletionTimer);server.close(()=>sqlite.close());});
 }

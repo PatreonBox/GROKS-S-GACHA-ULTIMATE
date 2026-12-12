@@ -156,12 +156,48 @@
  .trade-card-search button{grid-column:1/-1;justify-self:end}
 }
 
-.trade-card .game-card-flags>.trade-new-sticker{position:static;width:clamp(24px,19cqw,46px);height:auto;object-fit:contain;align-self:flex-start}
-.trade-card-main>.trade-discovery{margin:0 0 .25rem;color:#c6cde1;font-weight:700;font-size:.83rem;overflow-wrap:anywhere}
-.trade-card-main>.trade-discovery[data-new="true"]{color:#9cf1b0}
+.trade-badges{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.trade-badge{
+ --badge-light:#a3afd0;--badge-top:#505d80;--badge-base:#293749;
+ display:inline-flex;align-items:center;gap:4px;padding:3px 5px;
+ max-width:100%;border:1px solid var(--badge-light);border-radius:5px;
+ background:linear-gradient(180deg,var(--badge-top),var(--badge-base));
+ box-shadow:inset 0 1px #ffffff40,0 2px #081c19;font-size:.72rem;line-height:1.3;
+}
+.trade-badge .gd-ui-icon{width:1.15em;height:1.15em;flex:none;object-fit:contain}
+.trade-badge .gd-text-art{min-width:0}
+.trade-badge[data-badge="new"]{--badge-light:#b6ff72;--badge-top:#477d2b;--badge-base:#1c4b21}
+.trade-badge[data-badge="holo"]{--badge-light:#8be8ff;--badge-top:#225f95;--badge-base:#2c426c;background:linear-gradient(105deg,#284d91,#20556f 50%,#663f85)}
+.trade-badge[data-badge="antimatter"]{--badge-light:#f6a3ff;--badge-top:#71337a;--badge-base:#351d56;background:linear-gradient(105deg,#51226d,#6b245c 58%,#372869)}
+.trade-badge[data-badge="in-trade"]{--badge-light:#ffd57c;--badge-top:#885921;--badge-base:#4d3217}
+.trade-point-comparison{
+ display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:clamp(5px,1.4vw,12px);
+ margin:10px 0;color:#fffae0;text-align:center;
+}
+.trade-point-comparison>div{
+ display:flex;align-items:center;justify-content:center;gap:5px 9px;flex-wrap:wrap;
+ min-width:0;padding:8px 5px;border:2px solid #8cda92;border-radius:7px;
+ background:linear-gradient(#286347,#144530);box-shadow:0 2px #09291a;
+ font-size:clamp(.72rem,1.6vw,.95rem)
+}
+.trade-point-comparison>div:last-child{border-color:#8acde4;background:linear-gradient(#26637a,#143650)}
+.trade-point-comparison .gd-ui-icon{width:1.25em;height:1.25em;object-fit:contain}
+.trade-point-comparison strong{font-size:clamp(.94rem,2.35vw,1.35rem);color:#fff2a8;overflow-wrap:anywhere}
+.trade-point-versus{align-self:center;font-size:clamp(.87rem,1.8vw,1.2rem)}
+.trade-counter-note,.trade-receipt-note{
+ display:block;margin-top:12px;padding:10px;border:1px solid #8bcd87;border-radius:7px;
+ background:#185837;color:#f6ffdf
+}
+.trade-counter-note small{color:var(--trade-muted);font-size:.77rem}
+.trade-counter-note textarea{
+ display:block;box-sizing:border-box;margin-top:6px;padding:8px 10px;width:100%;min-height:72px;resize:vertical;
+ border:2px solid #86bf81;border-radius:5px;background:#0c3827;color:#fffde8;font:1rem/1.4 system-ui,sans-serif
+}
+.trade-counter-note textarea:focus-visible{outline:2px solid #e7ff99;outline-offset:2px}
+.trade-receipt-note p{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:1rem/1.45 system-ui,sans-serif}
 
 /* Keep the supplied green window corners at their original proportions while the center expands. */
-body dialog.trade-room,body dialog.trade-room dialog.trade-dialog {
+body dialog.trade-room,body dialog.trade-room :is(dialog.trade-dialog,dialog.trade-conflict-dialog) {
  --trade-panel-sprite:url('/interface-art/trading-panel.png');
  --trade-bg:#196339;--trade-line:#80c780;--trade-muted:#e1f6d6;
  --game-font:var(--gd-print-font);
@@ -182,6 +218,15 @@ body dialog.trade-room dialog.trade-dialog{
  width:min(94vw,1320px);max-height:90dvh;margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;
 }
 body dialog.trade-room dialog.trade-dialog:has(.trade-settings){width:min(94vw,550px)}
+body dialog.trade-room dialog.trade-conflict-dialog{
+ width:min(520px,calc(100vw - 16px));max-height:calc(100dvh - 16px);
+ margin:auto;padding:clamp(10px,3vw,18px);overflow:auto;color:#fff9d2
+}
+.trade-conflict-dialog::backdrop{background:#051009b8}
+.trade-conflict-dialog h2{display:flex;align-items:center;gap:6px;margin:0;font-size:clamp(1.1rem,4.4vw,1.55rem)}
+.trade-conflict-dialog h2 .gd-ui-icon{width:1.35em;height:1.35em}
+.trade-conflict-dialog p{margin:8px 0 0;font:1rem/1.45 system-ui,sans-serif}
+.trade-conflict-dialog p strong{color:#ffef96}
 body .trade-room .player-dialog-head{background:#177338;border-color:#124b27;color:#fff}
 body .trade-room .player-dialog-body{background:transparent}
 .trade-room .trade-content{min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px 6px 8px 3px;scrollbar-gutter:stable}
@@ -201,7 +246,7 @@ body .trade-room .trade-tabs{margin:0;gap:6px;align-content:start}
  box-shadow:inset 0 2px #95e99383,0 2px #0e4e27;border-radius:11px;
 }
 .trade-room .trade-tabs .gd-text-art,.trade-room .trade-window-tools .gd-text-art{font-size:clamp(.67rem,1.25vw,1.04rem)}
-.trade-room :is(.trade-search label,.trade-minimum,.trade-side-total strong,.trade-card-role,.trade-discovery,.trade-card dd){color:#efffe3}
+.trade-room :is(.trade-search label,.trade-minimum,.trade-card-role,.trade-card dd){color:#efffe3}
 .trade-room :is(.trade-list-row,.trade-empty,.trade-card,.trade-adjust button,.trade-receipt-reference,.trade-settings .profile-privacy){
  background:#154b31;color:#f2ffe6;border-color:#7bbb7c;
 }
@@ -220,7 +265,6 @@ body .trade-room .trade-tabs{margin:0;gap:6px;align-content:start}
 .trade-room .trade-card-main{color:#e6ffe2}
 .trade-room .trade-card dl div{background:#0e3a27}
 .trade-room :is(.trade-card dt,.trade-creator,.trade-moves,.trade-moves small,.trade-moves p,.trade-adjust,.trade-receipt-reference small){color:#d5f3cc}
-.trade-room .trade-card-main>.trade-discovery[data-new=true]{color:#cafe7e}
 .trade-room .trade-card-main>.trade-print-list{font-size:.76rem;color:#efffe3;overflow-wrap:anywhere}
 .trade-print-list ul{margin:.3rem 0;padding-inline-start:1.25rem}
 .trade-room :is(.trade-receipt-banner,.trade-receipt-banner[data-state=completed])>span{background:none}

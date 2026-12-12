@@ -36,7 +36,7 @@ async function studioMesh(cube,renderer){
    }
   }
  }finally{geometry.dispose();material.dispose();faceGeometry?.dispose();}
- if(cube.kit==='133'&&cube.palette.glowEnabled){
+ if(usesSpritePortrait(cube)&&cube.palette.glowEnabled){
   const rim=await cubeGlowCanvas(cube),texture=renderer.imageTexture(rim);
   const {width,height,centerY,depth}=sculpture;
   const x=width/2*rim.width/(rim.width-2*cubeGlowPadding),y=height/2*rim.height/(rim.height-2*cubeGlowPadding),z=depth/2;

@@ -67,6 +67,20 @@
 .player-form-status{margin:10px 0}
 .player-form-status:empty{display:none}
 .player-form-status[data-error="true"]{color:#ffb1b1}
+.account-deletion{
+ --gd-board-pad:calc(var(--gd-rail-height) + 6px) calc(var(--gd-rail-width) + 6px);
+ margin-top:16px;font-size:.875rem
+}
+.account-deletion h3{display:flex;align-items:center;gap:8px;margin:0;font-size:1.2rem}
+.account-deletion h3 img{width:25px;height:25px;object-fit:contain}
+.account-deletion p{margin:7px 0 10px}
+.account-deletion label{display:block;margin:0 0 5px;overflow-wrap:anywhere}
+.account-deletion-controls{display:flex;flex-wrap:wrap;gap:7px}
+.account-deletion-controls input{
+ flex:1 1 10rem;min-width:0;min-height:42px;padding:7px 9px;color:#fff;
+ background:#302018;border:1px solid #d0a66b;border-radius:6px;font:inherit
+}
+.account-deletion-controls button{--gd-plate:var(--gd-orange);min-height:42px;font-size:.8rem}
 .bug-dialog fieldset{display:grid;min-width:0;margin:0;padding:0;border:0;gap:11px}
 .bug-report-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px}
 .bug-dialog label{display:grid;min-width:0;gap:4px;color:#edf3ff;font-size:14px;font-weight:700}

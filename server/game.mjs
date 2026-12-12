@@ -3,6 +3,8 @@ import {recordPackPresence,validPackTab} from '../web/pack-stock.js';
 import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet} from '../web/pack-engine.js';
 import {coinEconomyVersion,coinLimit,coinsFromSalePoints,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
 import {newWallet,prepareGameAction} from '../web/game-rules.js';
+import {unlockAllCubes} from '../web/cube-catalog.js';
+import {recordPlaytime} from './playtime.mjs';
 import {campaignStages,stageCleared} from '../web/campaign.js';
 import {claimAwayMine,reserveAwayMine} from '../web/afk-mine.js';
 import {mineEarnings,settleMine} from '../web/mine-economy.js';
@@ -25,7 +27,7 @@ import {trading} from './trading.mjs';
 import {friendlyMatches} from './friendly-matches.mjs';
 import {directoryPlayer,findPlayer} from './player-directory.mjs';
 import {social,socialPrivacy} from './social.mjs';
-import {trainingLevels} from '../web/progression-rules.js';
+import {achievementById,trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,needsAchievementSeed,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
 import {clearPlayerProgress,resetWallet,resetKingdomOption} from './save-reset.mjs';
@@ -140,7 +142,7 @@ async function savePackPresence(db,owner,{tab,visible}){
 }
 
 function visibleWallet(wallet){
- const {tapLimit,minePlayerXp,drills,remixRun,armyRun,armyReceipt,difficultyRun,...review}=wallet;
+ const {tapLimit,minePlayerXp,drills,remixRun,armyRun,armyReceipt,difficultyRun,playtimeSession,...review}=wallet;
  const feedReservations=activeFeedCopies(wallet);
  const now=Date.now();
  const difficultyResume=difficultyRun?.seq>0?{id:difficultyRun.cardId,name:difficultyRun.name,score:difficultyRun.board.score}:null;
@@ -298,13 +300,16 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const testing=action==='admin.kingdom.finish';
  const testOpening=action==='admin.gacha.open';
  const cardAdmin=action==='admin.cards.grant'||action==='admin.cards.max';
- const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening||cardAdmin;
+ const unlockAdmin=action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
+ const admin=action==='admin.adjust'||action==='admin.reset'||testing||testOpening||cardAdmin||unlockAdmin;
  const reset=action==='admin.reset';
  const passiveMine=['mine.collect','mine.return','mine.afk.claim'].includes(action);
  const dailyClaim=action==='daily.reward.claim';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
- if(action==='gacha.announcements.remove'&&args.all===true&&!administrator)reject('Only the owner can clear all announcements.',403);
+ if(action==='gacha.announcements.remove'&&!administrator&&(args.all===true||args.id!==undefined))
+  reject('Only the owner can remove individual announcements or clear the entire feed.',403);
  if(cardAdmin&&Object.keys(args).length)reject('This card command applies to your own save.');
+ if(unlockAdmin&&Object.keys(args).length)reject('This unlock command applies to your own save.');
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
  const resetKingdom=reset&&resetKingdomOption(args.resetKingdom);
  const fingerprint=await digest(JSON.stringify([action,args]));
@@ -366,6 +371,11 @@ async function play(db,session,command,getPool,hasArt,administrator){
    settleMine(wallet,now);
    settleKingdomVisitors(wallet,now);
    if(testing)result=finishAdminConstruction(wallet,now);
+   else if(action==='admin.cubes.unlock')result=unlockAllCubes(wallet);
+   else if(action==='admin.achievements.unlock'){
+    const unlocked=updateAchievements(wallet,{unlockAll:true},now).length;
+    result={unlocked,total:Object.keys(wallet.achievements).filter(achievementById).length};
+   }
    else{
     settleKingdomConstruction(wallet,now);
     if(args?.field==='level')updateAchievements(wallet,{visitors:discoveredVisitors(wallet,now).length},now);
@@ -581,6 +591,11 @@ export function gameRoutes(readJson,hasArt){
    if(url.pathname==='/api/game'&&view==='pack-presence'){
     if(request.method!=='POST')reject('Method not supported.',405);
     return json(await savePackPresence(db,session.owner,await readBody(request,1024)));
+   }
+   if(url.pathname==='/api/game'&&view==='playtime'){
+    if(request.method!=='POST')reject('Method not supported.',405);
+    const {wallet,...clock}=await recordPlaytime(db,session.owner,await readBody(request,1024));
+    return json(wallet?{...clock,wallet:visibleWallet(wallet),...account}:clock);
    }
    if(url.pathname==='/api/game'&&view==='notifications'){
     const record=owner&&await profile(db,session.owner,false);

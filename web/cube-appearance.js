@@ -1,4 +1,4 @@
-import {cubeSilhouetteUrl,defaultCubeColors,neutralCubeColors} from './cube-catalog.js';
+import {cubeSilhouetteUrl,defaultCubeColors,usesSpritePortrait} from './cube-catalog.js';
 import {ico} from './icons.js';
 
 export function mysteryCubeIcon(cube){
@@ -59,7 +59,8 @@ export function cubeFaceCanvas(cube){
 
 export function cubeFaceUrl(cube){
  const {primary,secondary}=paletteOf(cube);
- if(cube.kit!=='133'&&primary===neutralCubeColors.primary&&secondary===neutralCubeColors.secondary)return Promise.resolve(cube.icon);
+ const defaults=defaultCubeColors(cube);
+ if(cube.kit!=='133'&&primary===defaults.primary&&secondary===defaults.secondary)return Promise.resolve(cube.icon);
  return remember(faceUrls,faceKey(cube),async()=>(await cubeFaceCanvas(cube)).toDataURL());
 }
 
@@ -67,7 +68,7 @@ export function applyCubeFace(image,cube){
  const key=[faceKey(cube),paletteOf(cube).glow,paletteOf(cube).glowEnabled].join(':');
  image.dataset.appearance=key;
  image.src=cube.icon;
- (cube.kit==='133'?cubeSpriteUrl(cube):cubeFaceUrl(cube)).then(url=>{
+ (usesSpritePortrait(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube)).then(url=>{
   if(image.dataset.appearance===key&&image.getAttribute('src')!==url)image.src=url;
  }).catch(()=>{/* Keep the catalog illustration when the mask is unavailable. */});
 }
@@ -99,7 +100,7 @@ export function cubeGlowCanvas(cube){
 
 export function cubeSpriteUrl(cube){
  const palette=paletteOf(cube),{glow,glowEnabled}=palette;
- if(cube.kit==='133'&&Object.entries(defaultCubeColors(cube)).every(([key,value])=>palette[key]===value))return Promise.resolve(cube.icon);
+ if(usesSpritePortrait(cube)&&Object.entries(defaultCubeColors(cube)).every(([key,value])=>palette[key]===value))return Promise.resolve(cube.icon);
  return remember(spriteUrls,faceKey(cube)+':'+(glowEnabled?glow:''),async()=>{
   const [face,halo]=await Promise.all([cubeFaceCanvas(cube),cubeGlowCanvas(cube)]);
   const size=Math.max(face.width,face.height)+2*cubeGlowPadding;

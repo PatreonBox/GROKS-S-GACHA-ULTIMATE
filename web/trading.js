@@ -9,8 +9,8 @@ import {ico} from './icons.js';
 import {features} from './level-access.js';
 import {lockedPage} from './level-lock.js';
 import {art as socialArt} from './friends-views.js';
-import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeCardLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
-import {escapeTrade as esc,tradeCardHTML,tradeNumber,tradePoints} from './trade-card-view.js';
+import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeCardLimit,tradeCounterMessageLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
+import {escapeTrade as esc,liveTradeBadge,tradeCardHTML,tradeNumber,tradePoints} from './trade-card-view.js';
 
 const tabs=[
  ['find','Find player','tradeFind'],['incoming','Incoming','tradeIncoming'],['outgoing','Outgoing','tradeOutgoing'],
@@ -20,11 +20,10 @@ const statuses={pending:'Pending',completed:'Completed',declined:'Declined',canc
 const directions=['give','get'];
 const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
 const total=cards=>cards.reduce((sum,card)=>sum+card.count,0);
-const visibleDiscoveries=cards=>tradeDiscoveries(cards).map(card=>{
- if(typeof card.recipientKnown==='boolean')return card;
- const {newCopies,...hidden}=card;
- return hidden;
-});
+const exactPoints=units=>(units/1000).toLocaleString(undefined,{maximumFractionDigits:3})+' points';
+const ownsLevel=card=>card.recipientOwnsCard??card.recipientKnown;
+const visibleDiscoveries=cards=>tradeDiscoveries(cards,ownsLevel).map((card,index)=>
+ typeof ownsLevel(card)==='boolean'?card:cards[index]);
 const balanceLabel='Both sides must be within '+tradeMaxGap+'% in trade value.';
 const balancePercent=gap=>tradeNumber(Math.ceil(gap*10)/10)+'%';
 const time=ms=>'<time datetime="'+new Date(ms).toISOString()+'">'+esc(date.format(ms))+'</time>';
@@ -43,6 +42,10 @@ const finishOptions=(empty=false)=>(empty?'<option value="">All finishes</option
 const difficultyOptions=(mode,hasSecrets)=>'<option value="'+(mode==='setting'?'0':'')+'">Any difficulty</option>'+
  cardCategories.map((name,i)=>mode==='setting'&&!i||i===cardCategories.length-1&&!hasSecrets?'':'<option value="'+i+'">'+(mode==='setting'?threshold(i):name)+'</option>').join('');
 const pagination=(page,more)=>page||more?'<div class="trade-pagination"><button type="button" class="outline" data-trade-page="-1" '+(page?'':'disabled')+'>'+ico('left')+' Previous</button><span>Page '+(page+1)+'</span><button type="button" class="outline" data-trade-page="1" '+(more?'':'disabled')+'>Next '+ico('right')+'</button></div>':'';
+const pointComparison=(give=0,get=0)=>'<div class="trade-point-comparison" role="group" aria-label="Trade points">'+
+ '<div>'+ico('tradeOutgoing')+'<span>'+gdText('Your side')+'</span><strong data-side-value="give" title="'+exactPoints(give)+'">'+tradePoints(give)+'</strong></div>'+
+ '<span class="trade-point-versus">'+gdText('VS','gold')+'</span>'+
+ '<div>'+ico('tradeIncoming')+'<span>'+gdText('Their side')+'</span><strong data-side-value="get" title="'+exactPoints(get)+'">'+tradePoints(get)+'</strong></div></div>';
 
 export function createTrading(root,{coverSource,syncWallet}){
  let active;
@@ -73,7 +76,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  let settings=tradePreferences(),settingsVersion=0,recentCounts='',busy=false,viewPage=0,dialogState,nextExpiry=Infinity;
  let query='',found=null,searchVersion=0,marketTerm='',marketTier='',marketFinish='standard';
  let partner,draft,available=[],hasSecrets=false;
- let filterTimer=0;
+ let filterTimer=0,overlapPrompt;
  const current=request=>isOpen&&request===readVersion;
  const modalCurrent=request=>isOpen&&dialog.open&&request===modalVersion;
  const drawCards=(cards,controls=()=>'',moves=true,marketView=false,recipient='')=>'<div class="trade-card-grid">'+cards.map(card=>tradeCardHTML(card,cover,controls(card),moves,marketView,recipient)).join('')+'</div>';
@@ -149,15 +152,17 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  function composeSide(side,label,button){
   return '<section class="trade-side trade-panel" data-trade-side="'+side+'"><div class="trade-side-heading"><div><h3>'+gdText(label)+'</h3><small>'+esc(threshold(partner.minimum[side]))+'</small></div>'+
    '<button type="button" class="outline" data-add-from="'+side+'" '+(side==='get'&&partner.canBrowse===false?'disabled':'')+'>'+gdText(button)+'</button></div><div data-draft-cards></div><div class="trade-side-total">'+
-   '<span data-side-count></span><span>Trade value <strong data-side-value></strong></span></div></section>';
+   '<span data-side-count></span></div></section>';
  }
  function drawComposer(){
-  const {player}=partner;
-  content.innerHTML='<section class="trade-composer"><div class="trade-composer-head"><div><button class="outline trade-back" type="button" data-trade-back>'+ico('left')+' '+gdText('Find player')+'</button>'+
-   '<div class="trade-partner">'+avatar(player)+'<div><h2>'+gdText('Trade with '+player.name)+'</h2><p>'+esc(accountName(player))+(player.username?' · ':'')+'Level '+player.level+'</p></div></div></div></div>'+
+  const {player}=partner,counter=Boolean(draft.counterOf);
+  content.innerHTML='<section class="trade-composer"><div class="trade-composer-head"><div><button class="outline trade-back" type="button" data-trade-back>'+ico('left')+' '+gdText(counter?'Back to offer':'Find player')+'</button>'+
+   '<div class="trade-partner">'+avatar(player)+'<div><h2>'+gdText((counter?'Counter offer to ':'Trade with ')+player.name)+'</h2><p>'+esc(accountName(player))+(player.username?' · ':'')+'Level '+player.level+'</p></div></div></div></div>'+
+   pointComparison()+
    '<div class="trade-columns">'+composeSide('give','You offer','Add your cards')+composeSide('get','You receive','Browse their cards')+'</div>'+
+   (counter?'<label class="trade-counter-note">'+gdText('Message')+' <small>Optional</small><textarea data-counter-message rows="3" maxlength="'+tradeCounterMessageLimit+'"></textarea></label>':'')+
    '<div class="trade-send"><div><p class="trade-balance" data-trade-balance aria-live="polite"></p><p>Bent cards keep their condition and level. Sell ripped cards in My Cards.</p><p class="trade-action-status" data-trade-status role="status"></p></div>'+
-   '<button class="primary" type="button" data-propose>Send offer</button></div></section>';
+   '<button class="primary" type="button" data-propose>'+gdText(counter?'Send counter offer':'Send offer')+'</button></div></section>';
   paintDraft();
  }
  function paintDraft(){
@@ -166,12 +171,14 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   for(const [i,side] of directions.entries()){
    const panel=content.querySelector('[data-trade-side="'+side+'"]'),cards=visibleDiscoveries([...draft[side].values()]),count=total(cards);
    panel.querySelector('[data-side-count]').textContent=count+' / '+tradeCardLimit+' cards';
-   panel.querySelector('[data-side-value]').textContent=tradePoints(i===0?give:get);
+   panel.querySelector('[data-add-from]').disabled=busy||side==='get'&&partner.canBrowse===false;
+   const value=content.querySelector('[data-side-value="'+side+'"]'),units=i===0?give:get;
+   value.textContent=tradePoints(units);value.title=exactPoints(units);
    panel.querySelector('[data-draft-cards]').innerHTML=cards.length?drawCards(cards,card=>{
     const key=tradeKey(card);
-    return '<div class="trade-adjust"><button type="button" class="outline" data-card-amount="-1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Remove one '+esc(card.title)+'">−</button><b>'+card.count+'</b>'+
-     '<button type="button" class="outline" data-card-amount="1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Add one '+esc(card.title)+'" '+(card.count>=card.stock.length||count>=tradeCardLimit?'disabled':'')+'>+</button></div>';
-   },false,false,side==='give'?partner.player.name:'you'):textStatus(side==='give'?'Choose the cards you’ll offer.':partner.canBrowse===false?'This player keeps their inventory private. They can send you an offer.':'Choose the cards you want in return.');
+    return '<div class="trade-adjust"><button type="button" class="outline" data-card-amount="-1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Remove one '+esc(card.title)+'" '+(busy?'disabled':'')+'>−</button><b>'+card.count+'</b>'+
+     '<button type="button" class="outline" data-card-amount="1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Add one '+esc(card.title)+'" '+(busy||card.count>=card.stock.length||count>=tradeCardLimit?'disabled':'')+'>+</button></div>';
+   },false,false,side==='give'?partner.player.name:'you'):textStatus(side==='give'?'Choose the cards you’ll offer.':partner.canBrowse===false?'This player keeps their inventory private.':'Choose the cards you want in return.');
   }
   const hasBoth=draft.give.size>0&&draft.get.size>0,balance=tradeBalance(give,get);
   const label=content.querySelector('[data-trade-balance]');
@@ -179,11 +186,13 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   label.textContent=!hasBoth?balanceLabel:balance.allowed?'Balanced · '+balancePercent(balance.gap)+' apart':
    'Add at least '+tradePoints(balance.shortfall)+' to '+(give<get?'your offer':'your request')+' to reach the '+tradeMaxGap+'% limit.';
   content.querySelector('[data-propose]').disabled=busy||!hasBoth||!balance.allowed;
+  const note=content.querySelector('[data-counter-message]');
+  if(note)note.disabled=busy;
  }
  function changeDraft(side,key,amount,source=draft[side].get(key),selectedCopy){
   if(!source)return;
   const prev=draft[side].get(key),chosen=[...(prev?.paperCopies||[])];
-  const candidates=source.stock||source.paperCopies;
+  const candidates=source.stock||source.paperCopies||[];
   if(amount>0){
    if(total([...draft[side].values()])>=tradeCardLimit)return;
    const add=selectedCopy||candidates.find(copy=>!chosen.some(item=>item.key===copy.key));
@@ -193,28 +202,75 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
    const index=chosen.findIndex(copy=>copy.key===selectedCopy.key);
    if(index<0)return;
    chosen.splice(index,1);
+  }else if(prev?.count>1&&!chosen.length){
+   draft[side].set(key,{...prev,count:prev.count-1});
+   paintDraft();
+   return;
   }else chosen.pop();
   if(chosen.length){
    const copyStats={...prev?.copyStats,...source.copyStats};
    const stock=[...new Map([...(prev?.stock||[]),...candidates].map(copy=>[copy.key,copy])).values()];
-   draft[side].set(key,{...source,...copyStats[chosen[0].key],stock,copyStats,paperCopies:chosen,count:chosen.length});
+   const copyTradingParties={...prev?.copyTradingParties};
+   for(const copy of candidates)copyTradingParties[copy.key]=source.copyTradingParties?.[copy.key]||0;
+   const tradingParties=Math.max(...chosen.map(copy=>copyTradingParties[copy.key]||0));
+   draft[side].set(key,{...source,...copyStats[chosen[0].key],stock,copyStats,copyTradingParties,tradingParties,paperCopies:chosen,count:chosen.length});
   }else draft[side].delete(key);
   paintDraft();
  }
  async function propose(){
   if(busy||!partner||!content.querySelector('[data-propose]:enabled'))return;
   busy=true;paintDraft();
-  const status=content.querySelector('[data-trade-status]');
-  status.textContent='Sending offer…';
-  const simple=side=>[...draft[side].values()].map(({id,finish,count,paperCopies})=>({id,finish,count,keys:paperCopies.map(copy=>copy.key)}));
+  const status=content.querySelector('[data-trade-status]'),counterOf=draft.counterOf;
+  const active=()=>isOpen&&status.isConnected;
+  status.textContent=counterOf?'Sending counter offer…':'Sending offer…';
+  const simple=side=>[...draft[side].values()].map(({id,finish,count,paperCopies})=>({
+   id,finish,count,...(paperCopies?.length===count?{keys:paperCopies.map(copy=>copy.key)}:{})
+  }));
+  const bundle={offered:simple('give'),requested:simple('get')};
   try{
-   const {trade}=await tradeCommand('propose',{player:partner.player.id,offered:simple('give'),requested:simple('get')});
-   if(!isOpen||!status.isConnected)return;
+   const result=await sendWithOverlap(counterOf?'counter':'propose',counterOf?
+    {...bundle,id:counterOf,message:content.querySelector('[data-counter-message]').value.trim()}:
+    {...bundle,player:partner.player.id},active);
+   if(!active())return;
+   if(!result){status.textContent='';return;}
    activate('outgoing');
-   openTrade(trade.id,trade);
+   openTrade(result.trade.id,result.trade);
    refresh();
   }catch(error){if(status.isConnected)status.textContent=error.message;}
   finally{busy=false;paintDraft();}
+ }
+ function confirmOverlap(parties){
+  const prompt=document.createElement('dialog');
+  prompt.className='trade-conflict-dialog';
+  prompt.setAttribute('aria-labelledby','trade-conflict-title');
+  prompt.setAttribute('aria-describedby','trade-conflict-info');
+  prompt.innerHTML='<h2 id="trade-conflict-title">'+ico('trade')+gdText('Being traded')+'</h2>'+
+   '<p id="trade-conflict-info">This card is currently being traded! There '+(parties===1?'is':'are')+' <strong>'+parties+
+   (parties===1?' other party':' other parties')+'</strong> with open offers for the selected cards. Trades are first come, first served. Are you sure you wish to proceed?</p>'+
+   '<div class="trade-dialog-foot"><button type="button" class="outline" autofocus>'+gdText('Go back')+'</button>'+
+   '<button type="button" class="primary">'+gdText('Proceed')+'</button></div>';
+  room.append(prompt);
+  overlapPrompt=prompt;
+  const [back,proceed]=prompt.querySelectorAll('button');
+  back.onclick=()=>prompt.close('back');
+  proceed.onclick=()=>prompt.close('proceed');
+  return new Promise(resolve=>{
+   prompt.addEventListener('close',()=>{
+    prompt.remove();overlapPrompt=null;
+    resolve(isOpen&&prompt.returnValue==='proceed');
+   },{once:true});
+   prompt.showModal();
+  });
+ }
+ async function sendWithOverlap(action,args,active){
+  let confirmed=0;
+  while(active()){
+   const result=await tradeCommand(action,{...args,overlapConfirmed:confirmed});
+   if(!result.conflictParties)return result;
+   if(!active()||!await confirmOverlap(result.conflictParties))return null;
+   confirmed=result.conflictParties;
+  }
+  return null;
  }
  function openDialog(name){
   title.innerHTML=gdText(name);body.replaceChildren();
@@ -239,7 +295,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   body.querySelector('[data-picked-count]').textContent=count+' / '+tradeCardLimit+' selected';
   const lines=visibleDiscoveries([...selected.values()]),included=new Map(lines.map(card=>[tradeKey(card),card]));
   const selectedIds=new Set(lines.map(card=>card.id));
-  const preview=cards.map(card=>included.get(tradeKey(card))||{...card,...(typeof card.recipientKnown==='boolean'?{newCopies:Number(!card.recipientKnown&&!selectedIds.has(card.id))}:{})});
+  const preview=cards.map(card=>included.get(tradeKey(card))||{...card,...(typeof ownsLevel(card)==='boolean'?{newCopies:Number(!ownsLevel(card)&&!selectedIds.has(card.id))}:{})});
   body.querySelector('[data-picker-results]').innerHTML=(cards.length?drawCards(preview,card=>{
    const key=tradeKey(card),chosen=selected.get(key)?.count||0;
    const other=side==='give'?'get':'give',overlap=draft[other].has(key);
@@ -255,7 +311,8 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   const output=body.querySelector('[data-picker-results]');
   output.innerHTML=loadingMarkup('Loading copies…');
   try{
-   const {cards}=await tradeRead('collection',{id:partner.player.id,side,q:card.id,finish:card.finish,copyPage:page});
+   const {cards}=await tradeRead('collection',{id:partner.player.id,side,q:card.id,finish:card.finish,copyPage:page,
+    ...(draft.counterOf?{counterOf:draft.counterOf}:{})});
    if(!modalCurrent(request))return;
    const current=cards.find(item=>tradeKey(item)===key);
    state.printCard=current||card;
@@ -272,7 +329,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
    const selected=chosen.has(copy.key);
    return '<button type="button" class="trade-list-row" data-physical-copy="'+esc(copy.key)+'" aria-pressed="'+selected+'" '+(!selected&&count>=tradeCardLimit?'disabled':'')+'>'+
     '<strong>'+esc(copyLabel(copy.key))+'</strong><span>Lv '+card.copyStats[copy.key].level+' · '+conditionNames[copy.condition||0]+'</span>'+
-    '<span class="trade-list-meta">'+(selected?'Selected':'Add')+'</span></button>';
+    liveTradeBadge(card.copyTradingParties?.[copy.key])+'<span class="trade-list-meta">'+(selected?'Selected':'Add')+'</span></button>';
   }).join('');
   const pages=Math.ceil(card.owned/tradeCardLimit);
   body.querySelector('[data-picker-results]').innerHTML='<div class="trade-copy-head"><button class="outline" type="button" data-copy-back>'+ico('left')+' Back to cards</button><h3>'+gdText(card.title)+'</h3></div>'+
@@ -284,7 +341,8 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   state.printCard=null;
   body.querySelector('[data-picker-results]').innerHTML=loadingMarkup('Loading cards…');
   try{
-   const {cards,more}=await tradeRead('collection',{id:partner.player.id,side:state.side,q:state.term,finish:state.finish,page:state.page,...(state.difficulty?{tier:state.difficulty}:{})});
+   const {cards,more}=await tradeRead('collection',{id:partner.player.id,side:state.side,q:state.term,finish:state.finish,page:state.page,
+    ...(state.difficulty?{tier:state.difficulty}:{}),...(draft.counterOf?{counterOf:draft.counterOf}:{})});
    if(modalCurrent(request)){available=cards;state.more=more;paintPicker(cards);}
   }catch(error){if(modalCurrent(request))body.querySelector('[data-picker-results]').innerHTML=textStatus(error.message);}
  }
@@ -306,7 +364,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
    const empty={incoming:'You have no incoming trades.',outgoing:'You have no outgoing trades.',history:'Your trade history is empty.'};
    const markup=(trades.length?'<ul class="trade-list">'+trades.map(trade=>'<li><button class="trade-list-row" type="button" data-trade-open="'+trade.id+'">'+
     avatar(trade.player)+'<span class="trade-player-name"><strong>'+esc(trade.player.name)+'</strong>'+
-    '<small>'+trade.giveCount+(trade.status==='completed'?' given · ':' offered · ')+trade.getCount+(trade.status==='completed'?' received':' requested')+
+    '<small>'+(trade.counterOf?'Counter offer · ':'')+trade.giveCount+(trade.status==='completed'?' given · ':' offered · ')+trade.getCount+(trade.status==='completed'?' received':' requested')+
     '</small></span><span class="trade-state" data-state="'+trade.status+'">'+statuses[trade.status]+'</span><span class="trade-list-meta">'+
     (trade.status==='pending'?'Expires '+time(trade.expiresAt):time(trade.resolvedAt||trade.createdAt))+'</span>'+ico('right')+'</button></li>').join('')+'</ul>':textStatus(empty[view]))+pagination(viewPage,more);
    const focused=output.contains(document.activeElement)&&document.activeElement.dataset.tradeOpen;
@@ -315,25 +373,32 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   }catch(error){if(current(request)&&!quiet)output.innerHTML=textStatus(error.message);}
  }
  function receiptSide(label,cards,recipient){
-  return '<section class="trade-panel trade-receipt-side"><div class="trade-side-heading"><div><h3>'+label+' <span>('+total(cards)+')</span></h3><small>Trade value '+tradePoints(tradeBundleTotal(cards))+'</small></div></div>'+
+  return '<section class="trade-panel trade-receipt-side"><div class="trade-side-heading"><h3>'+gdText(label)+' <span>('+total(cards)+')</span></h3></div>'+
    drawCards(cards,undefined,true,false,recipient)+'</section>';
  }
  function drawTrade(trade){
   dialogState={type:'detail',trade};
-  const {status,player,direction,createdAt,expiresAt,resolvedAt}=trade,done=status==='completed';
+  const {status,player,direction,createdAt,expiresAt,resolvedAt,counterOf,counteredBy,message}=trade,done=status==='completed';
   title.innerHTML=gdText('Trade with '+player.name);
-  const message=status==='pending'?(direction==='incoming'?'Offer received':'Offer sent'):'Trade '+status;
+  const offer=counterOf?'Counter offer':'Offer';
+  const statusLabel=counteredBy?'Countered':status==='pending'?offer+(direction==='incoming'?' received':' sent'):'Trade '+status;
   const meta=status==='pending'?'Expires '+time(expiresAt):time(resolvedAt||createdAt);
   const labels=done?['You gave','You got']:status==='pending'?['You offer','You receive']:['You offered','You requested'];
-  const balance=tradeBalance(tradeBundleTotal(trade.give),tradeBundleTotal(trade.get));
+  const {give,get}=trade.totals||{give:tradeBundleTotal(trade.give),get:tradeBundleTotal(trade.get)};
+  const balance=tradeBalance(give,get);
   const outsideLimit=Number.isFinite(balance.gap)&&!balance.allowed;
   const ripped=[...trade.give,...trade.get].some(card=>card.paperCopies?.some(print=>print.condition===3));
-  body.innerHTML='<div class="trade-receipt-banner" data-state="'+status+'"><span>'+ico(done?'check':'exchange')+'</span><div><strong>'+message+'</strong><small>'+meta+'</small></div></div>'+
+  body.innerHTML='<div class="trade-receipt-banner" data-state="'+status+'"><span>'+ico(done?'check':'trade')+'</span><div><strong>'+gdText(statusLabel)+'</strong><small>'+meta+'</small></div></div>'+
    '<div class="trade-receipt-reference">'+avatar(player)+'<div><b>'+esc(player.name)+'</b>'+playerHandle(player)+'</div><span>#'+trade.id.slice(0,8).toUpperCase()+'</span></div>'+
-   '<div class="trade-columns">'+receiptSide(labels[0],trade.give,player.name)+receiptSide(labels[1],trade.get,'you')+'</div>'+
+   (message?'<div class="trade-receipt-note"><strong>'+gdText('Counter message')+'</strong><p>'+esc(message)+'</p></div>':'')+
+   pointComparison(give,get)+
+   '<div class="trade-columns">'+receiptSide(labels[0],visibleDiscoveries(trade.give),player.name)+receiptSide(labels[1],visibleDiscoveries(trade.get),'you')+'</div>'+
    (status==='pending'?(ripped?'<p class="trade-balance trade-receipt-balance" data-balanced="false">A copy in this offer is ripped and cannot be traded.</p>':outsideLimit?'<p class="trade-balance trade-receipt-balance" data-balanced="false">This offer is outside the '+tradeMaxGap+'% value limit.</p>':'')+
     '<div class="trade-dialog-foot"><p class="trade-action-status" data-resolve-status role="status"></p>'+(direction==='incoming'?'<button type="button" class="outline" data-resolve="decline">Decline</button>'+
+    '<button type="button" class="outline" data-counter-trade '+(settings.enabled?'':'disabled')+'>'+ico('trade')+gdText('Counter offer')+'</button>'+
     '<button type="button" class="primary" data-resolve="accept" '+(settings.enabled&&!outsideLimit&&!ripped?'':'disabled')+'>Accept trade</button>':'<button type="button" class="outline" data-resolve="cancel">Cancel offer</button>')+'</div>':'');
+  if(counteredBy)body.insertAdjacentHTML('beforeend','<div class="trade-dialog-foot"><button type="button" class="outline" data-trade-open="'+
+   esc(counteredBy)+'">'+ico('tradeIncoming')+gdText('View counter offer')+'</button></div>');
  }
  async function openTrade(id,cached,linked=false){
   const request=openDialog('Trade details');
@@ -347,16 +412,43 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
    }
   }catch(error){if(modalCurrent(request))body.innerHTML=textStatus(error.message);}
  }
+ async function beginCounter(){
+  const trade=dialogState?.trade,request=modalVersion;
+  if(busy||trade?.status!=='pending'||trade.direction!=='incoming')return;
+  busy=true;
+  const buttons=[...body.querySelectorAll(':is([data-counter-trade],[data-resolve]):enabled')];
+  for(const button of buttons)button.disabled=true;
+  const status=body.querySelector('[data-resolve-status]');
+  status.textContent='Loading counter offer…';
+  try{
+   const match=await tradeRead('partner',{id:trade.player.id});
+   if(!modalCurrent(request))return;
+   partner=match;
+   const prepare=cards=>new Map(cards.map(card=>[tradeKey(card),{...card,stock:card.paperCopies||[]}]));
+   draft={counterOf:trade.id,give:prepare(trade.give),get:prepare(trade.get)};
+   dialog.close();
+   content.scrollTop=0;
+   drawComposer();
+   content.querySelector('[data-add-from="give"]').focus({preventScroll:true});
+  }catch(error){if(modalCurrent(request))status.textContent=error.message;}
+  finally{
+   busy=false;
+   for(const button of buttons)button.disabled=false;
+   paintDraft();
+  }
+ }
  async function resolve(action){
   if(busy||dialogState?.type!=='detail')return;
   const {trade}=dialogState,request=modalVersion;
   busy=true;
-  const buttons=[...body.querySelectorAll('[data-resolve]:enabled')];
+  const buttons=[...body.querySelectorAll(':is([data-counter-trade],[data-resolve]):enabled')];
   for(const button of buttons)button.disabled=true;
   const status=body.querySelector('[data-resolve-status]');
   status.textContent=action==='accept'?'Exchanging cards…':'Saving…';
   try{
-   const result=await tradeCommand(action,{id:trade.id});
+   const result=action==='accept'?await sendWithOverlap(action,{id:trade.id},()=>modalCurrent(request)):
+    await tradeCommand(action,{id:trade.id});
+   if(!result){if(modalCurrent(request))status.textContent='';return;}
    if(action==='accept')syncWallet();
    if(modalCurrent(request)){
     drawTrade(result.trade);
@@ -367,7 +459,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   }catch(error){if(modalCurrent(request))status.textContent=error.message;}
   finally{
    busy=false;
-   for(const button of buttons)button.disabled=button.dataset.resolve==='accept'&&!settings.enabled;
+   for(const button of buttons)button.disabled=!settings.enabled&&(button.dataset.resolve==='accept'||button.hasAttribute('data-counter-trade'));
   }
  }
  function drawMarket(){
@@ -530,11 +622,17 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   if(button.hasAttribute('data-trade-settings')){openSettings();return;}
   if(button.dataset.tradeTab){activate(button.dataset.tradeTab);return;}
   if(button.dataset.tradePlayer){choosePlayer(button.dataset.tradePlayer);return;}
-  if(button.hasAttribute('data-trade-back')){activate('find');content.querySelector('[data-find-player] input')?.focus();return;}
+  if(button.hasAttribute('data-trade-back')){
+   const original=draft?.counterOf;
+   if(original){activate('incoming');openTrade(original);}
+   else{activate('find');content.querySelector('[data-find-player] input')?.focus();}
+   return;
+  }
   if(button.hasAttribute('data-trade-friends-reload')){loadFriends();return;}
   if(button.dataset.addFrom){picker(button.dataset.addFrom);return;}
   if(button.hasAttribute('data-propose')){propose();return;}
   if(button.dataset.tradeOpen){openTrade(button.dataset.tradeOpen);return;}
+  if(button.hasAttribute('data-counter-trade')){beginCounter();return;}
   if(button.dataset.resolve){resolve(button.dataset.resolve);return;}
   if(button.hasAttribute('data-reload-trades')){loadList();refresh();return;}
   if(button.dataset.tradePage){
@@ -579,5 +677,5 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  else if(partnerId)choosePlayer(partnerId);
  const timer=setInterval(refresh,12000);
  document.addEventListener('visibilitychange',refresh);
- return {dispose(){isOpen=false;clearInterval(timer);clearTimeout(filterTimer);document.removeEventListener('visibilitychange',refresh);if(dialog.open)dialog.close();if(room.open)room.close();},refresh};
+ return {dispose(){isOpen=false;clearInterval(timer);clearTimeout(filterTimer);document.removeEventListener('visibilitychange',refresh);if(overlapPrompt?.open)overlapPrompt.close();if(dialog.open)dialog.close();if(room.open)room.close();},refresh};
 }

@@ -203,6 +203,17 @@
    <button type="button" class="outline" id="openAdminTools" data-open-admin="players" aria-haspopup="dialog" aria-controls="adminTools" hidden>Admin tools</button>
    <form id="gameSignOut" method="post" action="/api/auth/discord/logout" hidden><button type="submit" class="outline"><i data-icon="exit"></i> Sign out</button></form>
   </div>
+  <form class="gd-list-board account-deletion" id="deleteAccountForm" aria-labelledby="deleteAccountTitle" hidden>
+   <h3 id="deleteAccountTitle"><i data-icon="trash"></i><span data-gd-title>Delete account</span></h3>
+   <p>This permanently deletes your GD Kingdom save and cards. Pending trades are cancelled.</p>
+   <p><strong>You can use this Discord account to create a new save after 3 days.</strong></p>
+   <label for="deleteAccountUsername" data-delete-account-label>Type your Discord username to confirm.</label>
+   <div class="account-deletion-controls">
+    <input id="deleteAccountUsername" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
+    <button type="submit" class="outline" disabled><span data-gd-title>Delete my account</span></button>
+   </div>
+   <p class="player-form-status" data-delete-account-status role="status"></p>
+  </form>
  </div>
 </dialog>
 <dialog class="player-dialog bug-dialog" id="bugReport" aria-labelledby="bugReportTitle">
@@ -363,12 +374,14 @@
    <div><dt>Gems</dt><dd data-admin-balance="gems">—</dd></div>
    <div><dt>Demon Keys</dt><dd data-admin-balance="demonKeys">—</dd></div>
   </dl>
-  <section class="admin-collection" aria-label="My card commands">
-   <h3 data-gd-title>My card commands</h3>
+  <section class="admin-collection" aria-label="My save commands">
+   <h3 data-gd-title>My save commands</h3>
    <p class="admin-note">Add one normal copy of each missing card. Max levels upgrades all your current copies, including foils.</p>
    <div class="admin-sandbox-actions">
     <button type="button" class="primary" data-admin-cards="grant">Give all cards</button>
     <button type="button" class="outline" data-admin-cards="max">Max all card levels</button>
+    <button type="button" class="outline" data-admin-unlock="cubes">Unlock all cubes</button>
+    <button type="button" class="outline" data-admin-unlock="achievements">Unlock all achievements</button>
    </div>
    <p class="player-form-status" data-admin-card-status role="status"></p>
   </section>

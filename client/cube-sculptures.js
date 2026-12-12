@@ -9,7 +9,7 @@ import {cubeFaceProfile,sculptedFaceGeometry} from './cube-face-surface.js';
 const styles={
  frame:{ids:'0 1 3 5 6 13 16 25 49 83 84 89 139 151 199 409',depth:.63,rim:.039,bevel:.036,roughness:.54,metalness:.10},
  rings:{ids:'30 31',depth:.48,rim:.053,bevel:.042,roughness:.43,metalness:.17},
- blades:{ids:'35 111 133 289',depth:.42,rim:.033,bevel:.030,roughness:.45,metalness:.14},
+ blades:{ids:'35 111 133 289 308',depth:.42,rim:.033,bevel:.030,roughness:.45,metalness:.14},
  face:{ids:'4 11 12 39 46 56 62 100 107 159 291 467 483',depth:.56,rim:.035,bevel:.054,roughness:.66,metalness:.02},
  creature:{ids:'90 95 98 109 115 121 123 127 132 181 232 240 394 458 459 459-bgram 459-sunix',depth:.49,rim:.033,bevel:.046,roughness:.64,metalness:.02},
  shades:{ids:'268 296 371',depth:.53,rim:.036,bevel:.059,roughness:.46,metalness:.06}

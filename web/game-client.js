@@ -5,6 +5,8 @@ import {monitorGameAccess} from './game-maintenance.js';
 import {renderPlayerProgress} from './player-progress-view.js';
 import {setupNotifications} from './notifications.js';
 import {setupFriends} from './friends.js';
+import {trackPlaytime} from './playtime.js';
+import {noLiferAchievement} from './playtime-rules.js';
 
 const updates = typeof window !== 'undefined' && typeof BroadcastChannel === 'function'
  ? new BroadcastChannel('gdlb-online-updates') : null;
@@ -17,9 +19,11 @@ let notifications;
 let friends;
 let sandbox;
 let checkGameAccess;
+let enablePlaytime;
 let ordered = Promise.resolve();
 
 const packPresenceRoute='/api/game?view=pack-presence';
+const playtimeRoute='/api/game?view=playtime';
 const packTab=typeof document!=='undefined'?crypto.randomUUID():null;
 let packStockKnown=null,packPresenceTimer,packPresenceVersion=0;
 function schedulePackPresence(delay=0){
@@ -230,6 +234,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
   else if(!hadStock)schedulePackPresence();
  }
  document.body.dataset.account=locked?'locked':'ready';
+ if(wallet||locked)enablePlaytime?.(Boolean(!locked&&wallet&&!sandbox&&!Object.hasOwn(wallet.achievements||{},noLiferAchievement)));
  friends?.setAccount(Boolean(!sandbox&&signedIn&&!locked&&accountProvider==='discord'),wallet);
  notifications?.setAccount({signedIn:Boolean(!sandbox&&signedIn&&!locked),discord:!sandbox&&accountProvider==='discord'&&!locked,
   username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
@@ -252,7 +257,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  if(logout)logout.hidden=Boolean(sandbox)||accountProvider!=='discord'||!signedIn;
  renderPlayerMenu(accountProvider==='discord'&&signedIn&&!banned,playerProfile);
  if(sandbox){
-  for(const id of ['openBugReport','openFriends','playerProfileRefresh'])document.getElementById(id).hidden=true;
+  for(const id of ['openBugReport','openFriends','playerProfileRefresh','deleteAccountForm'])document.getElementById(id).hidden=true;
  }
  if(!transfer||!wallet)return;
  const receipt=wallet.legacyTransfer;
@@ -270,6 +275,17 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  }).catch(()=>{});
 }
 
+function deleteAccount(username){
+ return queue(async()=>{
+  if(sandbox)throw Error('Close the test save to manage your account.');
+  const {availableAt}=await exchange('/api/auth/discord/delete-account',{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({username}),signal:AbortSignal.timeout(12000)});
+  if(!Number.isSafeInteger(availableAt))throw Error('Account deletion could not be confirmed.');
+  updates?.postMessage('changed');
+  location.replace('/?account_deleted=1#gacha');
+ });
+}
+
 export function setupGameAdmin(sound){
  setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
   maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
@@ -277,13 +293,28 @@ export function setupGameAdmin(sound){
   }),run:async(action,args)=>{
   const cards=action.startsWith('admin.cards.');
   const data=await gameCommand(action,args,cards?'admin-cards':'changed');
-  if(cards||action==='admin.adjust'||action==='admin.kingdom.finish')
+  if(cards||['admin.adjust','admin.kingdom.finish','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
    document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
   return data;
  }});
 }
 
 if (typeof document !== 'undefined') {
+ enablePlaytime=trackPlaytime({
+  checkIn:(payload,current)=>queue(()=>current()?exchange(playtimeRoute,{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(8000)
+  }):null),
+  leave:payload=>{if(!sandbox)navigator.sendBeacon(playtimeRoute,new Blob([JSON.stringify(payload)],{type:'application/json'}));},
+  onUpdate:data=>{
+   if(data.wallet){
+    renderAccount(data);
+    showAward(data);
+    document.dispatchEvent(new CustomEvent('gdlb-settings-wallet',{detail:data.wallet}));
+    updates?.postMessage('changed');
+   }
+   document.dispatchEvent(new CustomEvent('gdlb-playtime-progress',{detail:data}));
+  }
+ });
  checkGameAccess=monitorGameAccess({wasBanned:()=>banState!==null,onBan:showBan});
  checkGameAccess();
  document.addEventListener('visibilitychange',()=>document.hidden?closePackPresence():schedulePackPresence());
@@ -302,7 +333,7 @@ if (typeof document !== 'undefined') {
  });
  onOtherTab(event=>{if(event.data==='social')friends.refresh();});
  setupPlayerMenu({loadStats:()=>gameRead('profile'),loadShowcase:()=>gameRead('profile-showcase'),
-  searchCards:q=>gameRead('profile-card-search',{q}),saveShowcase:(kind,ids)=>gameCommand('profile.'+kind,{ids}),sendReport:body=>submit('/api/game/report',body),
+  searchCards:q=>gameRead('profile-card-search',{q}),saveShowcase:(kind,ids)=>gameCommand('profile.'+kind,{ids}),sendReport:body=>submit('/api/game/report',body),deleteAccount,
   loadSettings:async()=>{
    const {profileHidden,shareKingdom,rareRevealMinimum}=await gameRead('wallet');
    return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,rareRevealMinimum};
@@ -330,10 +361,18 @@ if (typeof document !== 'undefined') {
  onOtherTab(event=>{if(['notifications','trade'].includes(event.data))notifications.refresh();});
  if(membershipResult)url.searchParams.delete('discord_membership');
  if(url.searchParams.get('save')==='local')url.searchParams.delete('save');
+ const authError=document.getElementById('gameAuthError');
+ if(url.searchParams.has('account_deleted')){
+  url.searchParams.delete('account_deleted');
+  if(authError)authError.textContent='Your account was deleted. You can create another account with this Discord account in 3 days.';
+ }
  if(error){
   url.searchParams.delete('discord');
-  const message=document.getElementById('gameAuthError');
-  if(message)message.textContent=error==='cancelled'?'Discord sign-in was cancelled.':'Discord sign-in could not finish. Try again.';
+  const until=Number(url.searchParams.get('discord_retry_at'));
+  url.searchParams.delete('discord_retry_at');
+  if(authError)authError.textContent=error==='cooldown'&&Number.isFinite(until)&&until>Date.now()&&until<=Date.now()+4*24*60*60*1000?
+   'You can create another account with this Discord account after '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(until)+'.':
+   error==='cancelled'?'Discord sign-in was cancelled.':'Discord sign-in could not finish. Try again.';
  }
  if(profileError){
   url.searchParams.delete('discord_profile');

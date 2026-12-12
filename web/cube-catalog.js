@@ -8,7 +8,8 @@ export const cubeRarities={
 
 export const neutralCubeColors=Object.freeze({primary:'#ffffff',secondary:'#b0b0b0',glow:'#a88bff',glowEnabled:false});
 const cube133Colors=Object.freeze({primary:'#beb5ff',secondary:'#3c3c3c',glow:'#beb5ff',glowEnabled:true});
-export const defaultCubeColors=cube=>cube.kit==='133'?cube133Colors:neutralCubeColors;
+const cube308Colors=Object.freeze({...neutralCubeColors,secondary:'#e0e0e0'});
+export const defaultCubeColors=cube=>cube.kit==='133'?cube133Colors:cube.kit==='308'?cube308Colors:neutralCubeColors;
 
 // The wallet ID stays stable when a shop cube gets a different icon number.
 const previousCubes=[
@@ -48,10 +49,10 @@ const kitAdditions=[
  ['133','Epic','card-demon-medium:discovery:3'],['139','Epic','tower-3'],['181','Epic','trade-first:2'],
  ['232','Epic','trained-roster:2'],['291','Epic','mine-1m'],['371','Legendary','gem-upgrade-pair:2'],
  ['409','Legendary','three-drill-levels:2'],['458','Legendary','arena-knockouts'],['459','Legendary','army-trilogy:30'],
- ['483','Mythic','extreme-apex-index']
+ ['483','Mythic','extreme-apex-index'],['308','Mythic','no-lifer']
 ];
 const kitFace=kit=>'/cube-faces/kit-'+kit+'.webp';
-export const usesSpritePortrait=cube=>cube.kit==='133';
+export const usesSpritePortrait=cube=>cube.kit==='133'||cube.kit==='308';
 export const cubeSilhouetteUrl=cube=>usesSpritePortrait(cube)?'/cube-faces/kit-'+cube.kit+'-silhouette.png':'/assets/cube-silhouettes/'+cube.kit+'.png';
 const previousAchievements={'232':'army-one:2'};
 
@@ -75,6 +76,11 @@ export function ownsCube(wallet,id){
  const achievementId=cubesById.get(id)?.achievementId,earned=wallet?.achievements||{};
  return id===starterCube.id||Boolean(legacyStarter||wallet?.ownedCubes?.includes(id)||
   achievementId&&(Object.hasOwn(earned,achievementId)||Object.hasOwn(previousAchievements,id)&&Object.hasOwn(earned,previousAchievements[id])));
+}
+export function unlockAllCubes(wallet){
+ const unlocked=cubeCatalog.filter(cube=>!ownsCube(wallet,cube.id)).length;
+ wallet.ownedCubes=[...new Set([...(wallet.ownedCubes||[]),...cubesById.keys()])];
+ return {unlocked,total:cubeCatalog.length};
 }
 
 const isHex=color=>typeof color==='string'&&/^#[\da-f]{6}$/i.test(color);

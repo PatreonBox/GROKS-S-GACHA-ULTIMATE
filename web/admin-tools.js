@@ -65,7 +65,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const cardStatus=panel.querySelector('[data-admin-card-status]');
  const adjustment=document.getElementById('adminAdjustment'),reset=document.getElementById('adminReset');
  const amount=adjustment.elements.amount,action=adjustment.elements.adjustment;
- const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#adminResetPlayer,[data-admin-unban],[data-admin-invite-player],[data-admin-cards]');
+ const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#adminResetPlayer,[data-admin-unban],[data-admin-invite-player],[data-admin-cards],[data-admin-unlock]');
  const search=document.getElementById('adminPlayerSearch'),results=document.getElementById('adminPlayerResults');
  const target=document.getElementById('adminTarget'),edit=document.getElementById('adminPlayerAdjustment');
  const ban=document.getElementById('adminPlayerBan'),confirm=document.getElementById('adminBanConfirmation');
@@ -440,6 +440,18 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
     showStatus(result.granted?'Added '+exactAmount(result.granted)+' missing cards. All '+total+' catalog cards are owned.':
      'You already own all '+total+' catalog cards.',false,cardStatus);
    }else showStatus(result.total?'All '+total+' owned cards are at their level caps.':'Your collection is empty. Give yourself cards first.',false,cardStatus);
+  }catch(error){showStatus(error.message,true,cardStatus);}
+  finally{setBusy(false);}
+ });
+ for(const button of panel.querySelectorAll('[data-admin-unlock]'))button.addEventListener('click',async()=>{
+  if(busy||!canOpen())return;
+  const kind=button.dataset.adminUnlock,label=kind==='cubes'?'cubes':'achievement stages';
+  setBusy(true);
+  showStatus('Unlocking '+label+'…',false,cardStatus);
+  try{
+   const {wallet,result}=await run('admin.'+kind+'.unlock',{});
+   showBalances(wallet);
+   showStatus('All '+exactAmount(result.total)+' '+label+' unlocked.',false,cardStatus);
   }catch(error){showStatus(error.message,true,cardStatus);}
   finally{setBusy(false);}
  });

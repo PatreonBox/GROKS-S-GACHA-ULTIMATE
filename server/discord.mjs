@@ -1,4 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
+import {accountDeletion} from './account-deletion.mjs';
 
 const issuer='https://discord.com';
 export const officialGuildId='1575128305231859732';
@@ -36,6 +37,9 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
  // A short-lived, session-bound list contains only friends who already play the game.
  // The access token is used once during the consent callback and never stored.
  const friendMatches=new Map();
+ const deletion=accountDeletion(sqlite,{origin,account,
+  forgotSessions:hashes=>{for(const key of hashes)friendMatches.delete(key);},
+  clearedCookies:()=>[clearFlow(),cookie(sessionCookie,'',0)]});
  function friendDirectory(request){
   const token=accountToken(request);
   if(!friendSuggestions||!token)return {status:'unavailable',ids:[]};
@@ -136,6 +140,12 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
    next.searchParams.set(friendsOnly?'discord_friends':membershipOnly?'discord_membership':profileSession?'discord_profile':'discord',reason);
    return redirect(next.href,[clearFlow()]);
   }
+  function recreationBlocked(id){
+   const until=deletion.status(id);
+   if(!until)return null;
+   next.searchParams.set('discord_retry_at',until);
+   return failed('cooldown');
+  }
   if(!flow||url.searchParams.getAll('iss').some(value=>value!==issuer))return failed('failed');
   const boundAccount=profileSession&&hash(accountToken(request)||'')===profileSession?account(request):null;
   if(profileSession&&!boundAccount)return failed('failed');
@@ -160,6 +170,8 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
    if(!snowflake(id)||!handle)return failed('failed');
    if(ownerOnlyDiscordId!==null&&id!==ownerOnlyDiscordId&&!allowTester?.(id,handle))return failed('restricted');
    if(boundAccount&&boundAccount.id!==id)return failed('mismatch');
+   const blocked=recreationBlocked(id);
+   if(blocked)return blocked;
    if(friendsOnly){
     if(!friendSuggestions||!String(scope||'').split(' ').includes('relationships.read'))return failed('failed');
     if(!await syncFriends(request,profileSession,access_token))return failed('failed');
@@ -167,6 +179,8 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
     return redirect(next.href,[clearFlow()]);
    }
    const membership=guildId&&flow.membership_check?await checkMembership(id,access_token):null;
+   const nowBlocked=recreationBlocked(id);
+   if(nowBlocked)return nowBlocked;
    if(profileSession&&!account(request))return failed('failed');
    const avatarHash=typeof avatar==='string'&&/^(?:a_)?[a-f0-9]{32}$/.test(avatar)?avatar:null;
    sqlite.prepare(`INSERT INTO game_discord_profiles(discord_id,username,display_name,avatar_hash,default_avatar_index)
@@ -203,7 +217,7 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
  }
 
  return {
-  account,friendDirectory,
+  account,friendDirectory,clearExpiredDeletions:deletion.cleanup,
   user:request=>account(request)?.id??null,
   handle(request,url){
    if(url.pathname==='/signin-with-discord'&&request.method==='GET')return begin(request,url,null,false,Boolean(guildId));
@@ -211,6 +225,7 @@ export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDisco
    if(url.pathname==='/api/auth/discord/profile'&&request.method==='POST')return beginProfileRefresh(request,url);
    if(url.pathname==='/api/auth/discord/friends'&&request.method==='POST')return beginFriendSync(request,url);
    if(url.pathname==='/api/auth/discord/membership'&&request.method==='POST'&&guildId)return beginMembershipCheck(request,url);
+   if(url.pathname==='/api/auth/discord/delete-account')return deletion.handle(request);
    if(url.pathname==='/api/auth/discord/logout'&&request.method==='POST'){
     if(request.headers.get('origin')!==origin)return new Response('Open the game to sign out.',{status:403});
     removeSession(accountToken(request));

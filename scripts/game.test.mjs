@@ -85,6 +85,7 @@ import {createKingdomWalker,kingdomCubeAnimations} from '../client/kingdom-walke
 import {routeKingdomTrail} from '../client/kingdom-trail.js';
 import {rareTiers,revealTier} from '../web/rare-reveal-tiers.js';
 import {cubeCatalog,cubeRewardForAchievement,cubeWithColors,neutralCubeColors,ownsCube,playerCube,saveCubeColors,visitorCube} from '../web/cube-catalog.js';
+import {noLiferAchievement,playtimeGoalMs,playtimeHeartbeatMs} from '../web/playtime-rules.js';
 import {paintIconPixels} from '../web/cube-appearance.js';
 import {cardImageSources,levelImageSources,nextLevelImage} from '../web/level-art.js';
 import {arenaScenePath,campaignScene,pvpScene,tierScene} from '../web/arena-scenes.js';
@@ -335,10 +336,11 @@ test('Gacha announcements share the latest 20 qualifying real pulls and enforce 
  assert.equal(entry.card.finish,'holo');
  assert.equal(entry.mine,false);
  assert.equal((await feed(player)).entries[0].mine,true);
- assert.equal((await f.command(other,'gacha.announcements.remove',{id:entry.id})).status,200);
+ assert.equal((await f.command(other,'gacha.announcements.remove',{id:entry.id})).status,403);
  assert.equal((await feed(other)).entries[0].id,entry.id);
  assert.equal((await f.command(other,'gacha.announcements.remove',{all:true})).status,403);
- assert.equal((await f.command(player,'gacha.announcements.remove',{id:entry.id})).status,200);
+ assert.equal((await f.command(player,'gacha.announcements.remove',{id:entry.id})).status,403);
+ assert.equal((await f.command(player,'gacha.announcements.remove')).status,200);
  assert.equal((await feed(other)).entries.length,0);
  assert.equal((await f.call('/api/game?view=gacha-history&opening='+openings[0].id,player)).status,200);
 
@@ -360,7 +362,10 @@ test('Gacha announcements share the latest 20 qualifying real pulls and enforce 
  const discord='123456789012345678';
  Object.assign(account,{discordUser:discord,adminDiscordId:discord});
  const owner=await f.open();
- assert.equal((await feed(owner)).admin,true);
+ const moderation=await feed(owner);
+ assert.equal(moderation.admin,true);
+ assert.equal((await f.command(owner,'gacha.announcements.remove',{id:moderation.entries[0].id})).status,200);
+ assert.deepEqual((await feed(owner)).entries,moderation.entries.slice(1));
  assert.equal((await f.command(owner,'gacha.announcements.remove',{all:true})).status,200);
  assert.equal((await feed(owner)).entries.length,0);
 });
@@ -1022,7 +1027,7 @@ test('the Extreme Demons menu total includes every main-list placement in the bu
 
 test('the supplied cube kit has sculpted faces, painted details and independent palette channels',async()=>{
  const stock=cubeCatalog;
- assert.equal(stock.length,53);
+ assert.equal(stock.length,54);
  assert.equal(new Set(stock.map(cube=>cube.id)).size,stock.length);
  assert.equal(new Set(stock.map(cube=>cube.kit)).size,stock.length);
  assert(stock.every(cube=>cube.kit===cube.number&&cube.name==='Cube #'+cube.number));
@@ -1039,7 +1044,7 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
   assert(fs.existsSync(new URL('../web/cube-faces/kit-'+kit+'.webp',import.meta.url)));
  }
  const thickness=new Set();
- const illustratedKits=new Set(['98','107','109','115','127','159','240','268','296','371','458']);
+ const illustratedKits=new Set(['98','107','109','115','127','159','240','268','296','308','371','458']);
  for(const cube of [...stock.map(cube=>cubeWithColors(cube)),...guests]){
   const {geometry,faceGeometry,material,depth,width,height,centerY}=cubeSculpture(cube);
   const {position,normal,uv}=(faceGeometry||geometry).attributes;
@@ -4632,7 +4637,7 @@ test('According to B uses moving bees and staggered structures in a full 3× fli
 });
 
 test('Achievements use server progress including legacy collections, training and trilogies',async()=>{
- assert.equal(achievements.length,68);
+ assert.equal(achievements.length,69);
  assert.equal(new Set(achievements.map(item=>item.id)).size,achievements.length);
  const stages=achievements.flatMap(item=>item.stages);
  assert(stages.length>150);
@@ -4670,6 +4675,86 @@ test('Achievements use server progress including legacy collections, training an
  assert.ok(!unlockedBetween(0,1).some(item=>item.name==='Progression'));
 });
 
+test('No Lifer awards Mythic Cube #308 at 288 hours without overlapping, idle or offline playtime',async t=>{
+ const f=fixture(),member=await f.open('playtime-member');
+ t.after(()=>f.sqlite.close());
+ let now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ const first=crypto.randomUUID(),second=crypto.randomUUID();
+ const url='/api/game?view=playtime';
+ const post=(session,state='playing',extra={})=>f.call(url,{...member,body:{session,state,...extra}});
+ const heartbeat=async(...args)=>{
+  const response=await post(...args);
+  assert.equal(response.status,200);
+  return response.json();
+ };
+ assert.equal((await post(first,'playing',{duration:playtimeGoalMs})).status,400);
+ assert.equal((await f.call(url,{body:{session:first,state:'playing'}})).status,401);
+ assert.equal((await heartbeat(first)).playtimeMs,0);
+ now+=playtimeHeartbeatMs;
+ const overlaps=await Promise.all([heartbeat(first),heartbeat(first),heartbeat(second)]);
+ assert.deepEqual(overlaps.slice(0,2).map(value=>value.playtimeMs),[playtimeHeartbeatMs,playtimeHeartbeatMs]);
+ now+=4000;
+ await heartbeat(second,'leave');
+ assert.equal((await heartbeat(first,'leave')).playtimeMs,playtimeHeartbeatMs+4000);
+ now+=24*60*60*1000;
+ assert.equal((await heartbeat(second)).playtimeMs,playtimeHeartbeatMs+4000);
+ now+=60_000;
+ assert.equal((await heartbeat(second)).playtimeMs,playtimeHeartbeatMs+4000);
+ now+=playtimeHeartbeatMs;
+ assert.equal((await heartbeat(second)).playtimeMs,2*playtimeHeartbeatMs+4000);
+ now+=10_000;
+ assert.equal((await heartbeat(second,'idle')).playtimeMs,2*playtimeHeartbeatMs+4000);
+ assert.equal((await heartbeat(first)).playtimeMs,2*playtimeHeartbeatMs+4000);
+ f.store(member.id,w=>{w.achievementProgress.playtimeMs=playtimeGoalMs-playtimeHeartbeatMs;});
+ now+=playtimeHeartbeatMs-1;
+ const short=await heartbeat(first);
+ assert.equal(short.playtimeMs,playtimeGoalMs-1);
+ assert.equal(short.complete,false);
+ assert(!ownsCube(await f.wallet(member),'308'));
+ now++;
+ const reached=await heartbeat(first,'leave');
+ assert.equal(reached.playtimeMs,288*3_600_000);
+ assert.equal(reached.complete,true);
+ assert.equal(reached.wallet.achievements[noLiferAchievement],now);
+ assert.equal(reached.wallet.playtimeSession,undefined);
+ assert(ownsCube(reached.wallet,'308'));
+ assert.equal(cubeRewardForAchievement(noLiferAchievement).rarity,'Mythic');
+ const repeated=await heartbeat(second);
+ assert.equal(repeated.wallet,undefined);
+ assert.equal(repeated.complete,true);
+ assert.equal((await f.wallet(member)).achievementRewards[noLiferAchievement],now);
+});
+
+test('Owner unlock commands apply only to the owner and do not duplicate achievement prizes',async t=>{
+ const discord='123456789012345678',f=fixture({discordUser:discord,adminDiscordId:discord});
+ const other=fixture({discordUser:'123456789012345679',adminDiscordId:discord});
+ t.after(()=>{f.sqlite.close();other.sqlite.close();});
+ const owner=await f.open(),member=await other.open();
+ const cubes='admin.cubes.unlock',badges='admin.achievements.unlock';
+ for(const action of [cubes,badges]){
+  assert.equal((await other.command(member,action)).status,403);
+  assert.equal((await f.command(owner,action,{playerId:member.id})).status,400);
+ }
+ f.store(owner.id,w=>{awardStages(w,{wins:1},1000);});
+ const cubeResult=await (await f.command(owner,cubes)).json();
+ assert.equal(cubeResult.result.total,cubeCatalog.length);
+ assert(cubeCatalog.every(cube=>ownsCube(cubeResult.wallet,cube.id)));
+ assert.equal(cubeResult.wallet.achievements[noLiferAchievement],undefined);
+ assert.equal((await (await f.command(owner,cubes)).json()).result.unlocked,0);
+ const id=crypto.randomUUID(),earned=await (await f.command(owner,badges,{},id)).json();
+ const stageIds=achievements.flatMap(item=>item.stages.map(stage=>stage.id));
+ assert.equal(earned.result.total,stageIds.length);
+ assert.equal(earned.wallet.achievements['battle-first'],1000);
+ assert(stageIds.every(key=>Object.hasOwn(earned.wallet.achievements,key)));
+ assert.deepEqual((await (await f.command(owner,badges,{},id)).json()).result,earned.result);
+ const repeat=await (await f.command(owner,badges)).json();
+ assert.equal(repeat.result.unlocked,0);
+ for(const field of ['achievementRewardXp','achievementBonusBp','achievementKeysPaid','achievementRewards','gems'])
+  assert.deepEqual(repeat.wallet[field],earned.wallet[field],field);
+ assert.equal(f.sqlite.prepare('SELECT leaderboard_excluded FROM game_profiles WHERE player_id=?').get(owner.id).leaderboard_excluded,1);
+});
+
 test('Badge materials follow the stage count and added stages preserve earned milestones',async()=>{
  const materials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
  for(let total=1;total<=7;total++){
@@ -4694,7 +4779,7 @@ test('Badge materials follow the stage count and added stages preserve earned mi
 });
 
 test('New badge tracks have distinct art and count only actual multi-mode progress',()=>{
- assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,63);
+ assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,64);
  for(const badge of achievements.filter(item=>!item.icon)){
   const sprite={crown:'crown',battle:'arena-swords',aim:'search-lens'}[badge.symbol];
   if(sprite)assert.ok(ico(badge.symbol).includes('/assets/ui/'+sprite+'.webp'));

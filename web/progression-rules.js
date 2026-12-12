@@ -13,6 +13,7 @@ import {tidalVideoId} from './tidal-video-rules.js';
 import {difficulties} from './drop-access.js';
 import {seriesData} from './army-series-data.js';
 import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
+import {noLiferAchievement,playtimeGoalMs} from './playtime-rules.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
 export const achievementVersion=11;
@@ -234,6 +235,8 @@ export const achievements=[
   goal=>'Discover '+n(goal)+' different Extreme Demon cards ranked in the AREDL top 100.',{icon:'/assets/faces/demon-extreme.webp'}),
  track('Cards','extreme-apex-index','The Sharp End','extremeTop25',[[3,'Extreme Demon','Radiant']],
   goal=>'Discover '+n(goal)+' different Extreme Demon cards ranked in the AREDL top 25.',{icon:'/assets/faces/demon-extreme.webp'}),
+ track('Cards',noLiferAchievement,'No Lifer','playtimeMs',[[playtimeGoalMs,'Extreme Demon','Radiant']],
+  ()=>'Accumulate 12 days (288 hours) of active playtime.',{symbol:'badgeClock',href:'#gacha/cubes'}),
  track('Training','three-drill-levels','Triple Threat','tripleDrill',[[10,'Hard'],[30,'Insane'],[60,'Insane Demon']],
   goal=>'Reach Level '+n(goal)+' in Spike, Saw and Endurance training on the same card.',{symbol:'badgeThreeDrills',color:'#f1affa'}),
  extendTrack('Coin mine','machine-variety','Clockwork Orchestra','machineVariety',[[3,'Normal'],[4,'Harder'],[5,'Insane']],
@@ -326,7 +329,8 @@ function updateCollection(state,records,discoveryDifficulties){
  Object.assign(state,{byDifficulty,indexed,unique,demons,holos,antimatter,index,extremeTop100,extremeTop25});
 }
 
-export function updateAchievements(wallet,{records,changes,discoveryDifficulties,wins=0,traded=0,train=false,trained=0,events={},visitors,deferDemonKeys=Boolean(wallet.pending)}={},now=Date.now()){
+export function updateAchievements(wallet,{records,changes,discoveryDifficulties,wins=0,traded=0,train=false,trained=0,events={},visitors,
+  unlockAll=false,deferDemonKeys=Boolean(wallet.pending)}={},now=Date.now()){
  const state=wallet.achievementProgress??={};
  if(records){
   const owned=new Map(records.map(card=>[card.id,card]));
@@ -343,7 +347,7 @@ export function updateAchievements(wallet,{records,changes,discoveryDifficulties
  const progress=achievementProgress(wallet,now),earned=wallet.achievements??={},rewards=wallet.achievementRewards??={};
  const awarded=[];
  function collectStages(item,count){
-  let known=count;
+  let known=unlockAll?item.goal:count;
   for(const stage of item.stages)if(Object.hasOwn(earned,stage.id))known=Math.max(known,stage.goal);
   for(const stage of item.stages){
    if(known<stage.goal)continue;

@@ -3,7 +3,7 @@ import {playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {cardCategories,normalizeWallet} from '../web/pack-engine.js';
 import {impossibleCategory,impossibleCover,impossibleTier} from '../web/impossible-cards.js';
 import {finishLabels} from '../web/card-finishes.js';
-import {tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeKey,tradeLevel,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm,validTradeMinimum} from '../web/trade-rules.js';
+import {copiesByFinish,tradeBalance,tradeBundleTotal,tradeCounterMessageLimit,tradeDiscoveries,tradeKey,tradeLevel,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm,validTradeMinimum} from '../web/trade-rules.js';
 import {isUuid,one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
@@ -12,6 +12,7 @@ import {updatedCollectionRep,collectionPower,discordAvatar,rankingVersion} from 
 import {browseCollection,exchangeCards,readBundle,snapshotBundle,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
 import {seedAchievements,updateAchievements} from './progression.mjs';
 import {addMarketQuotes,browseMarket,marketQuotes,tradeSamples} from './trade-market.mjs';
+import {annotateTradeOverlaps,tradeOverlapCheck} from './trade-overlaps.mjs';
 
 const offerLifetime=48*86_400_000;
 const offerLimit=25;
@@ -48,15 +49,27 @@ function statusAt(trade,now){return trade.status==='pending'&&trade.expires_at<=
 function tradeSummary(row,viewer,now){
  const outgoing=row.sender_id===viewer;
  return {id:row.trade_id,direction:outgoing?'outgoing':'incoming',status:statusAt(row,now),createdAt:row.created_at,
-  expiresAt:row.expires_at,resolvedAt:row.resolved_at??(row.expires_at<=now?row.expires_at:null)};
+  expiresAt:row.expires_at,resolvedAt:row.resolved_at??(row.expires_at<=now?row.expires_at:null),
+  ...(row.counter_of?{counterOf:row.counter_of}:{})};
 }
 
-async function knownTradeLevels(db,recipient,cards){
- if(!cards.length)return new Set();
+async function tradeOwnership(db,recipient,cards){
+ if(!cards.length)return new Map();
  const ids=[...new Set(cards.map(card=>card.id))];
- const {results}=await db.prepare(`SELECT level_id FROM game_cards
+ const {results}=await db.prepare(`SELECT level_id,json_extract(card,'$.copies') AS copies,
+  json_extract(card,'$.holoCopies') AS holoCopies,json_extract(card,'$.antimatterCopies') AS antimatterCopies FROM game_cards
   WHERE player_id=? AND level_id IN (SELECT value FROM json_each(?))`).bind(recipient,payload(ids)).all();
- return new Set(results.map(row=>row.level_id));
+ return new Map(results.map(row=>[row.level_id,row]));
+}
+
+function recipientKnowledge(card,collection){
+ const held=collection.get(card.id);
+ return {...card,recipientKnown:collection.has(card.id),recipientOwnsCard:(held?.copies||0)>0,
+  recipientFinishKnown:copiesByFinish(held)[card.finish]>0};
+}
+
+function discoveries(cards,collection){
+ return tradeDiscoveries(cards.map(card=>recipientKnowledge(card,collection)));
 }
 
 // Old receipts have no discovery snapshot. Earlier openings and outgoing cards can prove a duplicate.
@@ -82,19 +95,27 @@ async function legacyTradeDiscoveries(db,recipient,incoming,outgoing,at){
 async function describeTrade(db,trade,viewer,now){
  const summary=tradeSummary(trade,viewer,now),outgoing=summary.direction==='outgoing';
  const other=await findPlayer(db,outgoing?trade.recipient_id:trade.sender_id);
+ if(!other)reject('Trade not found.',404);
  let offered=JSON.parse(trade.offered),requested=JSON.parse(trade.requested);
  if(summary.status==='pending'){
-  const [recipientLevels,senderLevels]=await Promise.all([knownTradeLevels(db,trade.recipient_id,offered),knownTradeLevels(db,trade.sender_id,requested)]);
-  offered=tradeDiscoveries(offered,card=>recipientLevels.has(card.id));
-  requested=tradeDiscoveries(requested,card=>senderLevels.has(card.id));
+  const [recipientCards,senderCards,offeredWithOverlaps,requestedWithOverlaps]=await Promise.all([
+   tradeOwnership(db,trade.recipient_id,offered),tradeOwnership(db,trade.sender_id,requested),
+   annotateTradeOverlaps(db,trade.sender_id,offered,now,trade.trade_id,true),
+   annotateTradeOverlaps(db,trade.recipient_id,requested,now,trade.trade_id,true)
+  ]);
+  offered=discoveries(offeredWithOverlaps,recipientCards);
+  requested=discoveries(requestedWithOverlaps,senderCards);
  }else if(summary.status==='completed'&&[...offered,...requested].some(card=>card.newCopies===undefined)){
   [offered,requested]=await Promise.all([legacyTradeDiscoveries(db,trade.recipient_id,offered,requested,trade.resolved_at),
    legacyTradeDiscoveries(db,trade.sender_id,requested,offered,trade.resolved_at)]);
  }
  let give=outgoing?offered:requested;
  const visibility=await socialPrivacy(db,viewer,other.player_id);
- if(!visibility.inventory)give=give.map(({newCopies,recipientKnown,...card})=>card);
- return {...summary,player:directoryPlayer(other),give,get:outgoing?requested:offered};
+ if(!visibility.inventory)give=give.map(({newCopies,recipientKnown,recipientOwnsCard,recipientFinishKnown,...card})=>card);
+ const get=outgoing?requested:offered;
+ const counteredBy=summary.status==='cancelled'&&await one(db,'SELECT trade_id FROM game_trades WHERE counter_of=?',trade.trade_id);
+ return {...summary,player:directoryPlayer(other),give,get,totals:{give:tradeBundleTotal(give),get:tradeBundleTotal(get)},
+  ...(trade.message?{message:trade.message}:{}),...(counteredBy?{counteredBy:counteredBy.trade_id}:{})};
 }
 
 function ownedTrade(trade,viewer){
@@ -143,46 +164,81 @@ function requireBalance(give,get){
  }
 }
 
+async function confirmOverlap(db,confirmed,{sql,params}){
+ const {parties:conflictParties}=await one(db,sql,...params);
+ if(conflictParties<=(confirmed??0))return null;
+ // An older open game tab has no confirmation UI.
+ if(confirmed===undefined)reject('A copy is already in another trade. Refresh to review the overlap.',409,{conflictParties});
+ return {conflictParties};
+}
+
 async function proposal(db,viewer,args,requestId,context){
- const {inventory,adminOwner,discordOnly}=context,{player}=args;
- if(!isUuid(player)||player===viewer.player_id)reject('Choose another player to trade with.');
+ const {inventory,adminOwner,discordOnly}=context,{counterOf,overlapConfirmed}=args;
+ if(!counterOf&&(!isUuid(args.player)||args.player===viewer.player_id))reject('Choose another player to trade with.');
  const [offered,requested]=tradeBundles(args.offered,args.requested);
  for(let attempt=0;attempt<4;attempt++){
   const previous=await getTrade(db,requestId);
   if(previous){
-   if(previous.sender_id!==viewer.player_id||previous.recipient_id!==player)reject('This proposal is unavailable.',409);
-   return describeTrade(db,previous,viewer.player_id,Date.now());
+   if(previous.sender_id!==viewer.player_id||(previous.counter_of??null)!==(counterOf??null)||
+    !counterOf&&previous.recipient_id!==args.player)reject('This proposal is unavailable.',409);
+   return {trade:await describeTrade(db,previous,viewer.player_id,Date.now())};
   }
+  const original=counterOf?ownedTrade(await getTrade(db,counterOf),viewer.player_id):null,now=Date.now();
+  if(original&&original.recipient_id!==viewer.player_id)reject('Only the recipient can counter this offer.',403);
+  if(original&&statusAt(original,now)!=='pending'){
+   if(await getTrade(db,requestId))continue;
+   reject('This offer is no longer open for a counter.',409);
+  }
+  const player=original?.sender_id??args.player;
   const [sender,recipient]=await Promise.all([findPlayer(db,viewer.player_id),findPlayer(db,player)]);
-  const {mine,theirs}=readyPair(sender,recipient,discordOnly),now=Date.now();
+  const {mine,theirs}=readyPair(sender,recipient,discordOnly);
   const a=JSON.parse(sender.wallet),b=JSON.parse(recipient.wallet);
-  if(!(await socialPrivacy(db,sender.player_id,player,b)).inventory)reject('This player keeps their inventory private.',403);
+  const hasInventory=(await socialPrivacy(db,sender.player_id,player,b)).inventory;
+  if(!hasInventory&&!original)reject('This player keeps their inventory private.',403);
+  const exposed=new Map((original?JSON.parse(original.offered):[]).map(card=>[tradeKey(card),card]));
+  const permittedRequest=hasInventory?requested:requested.map(card=>{
+   const known=exposed.get(tradeKey(card)),keys=known?.paperCopies?.map(copy=>copy.key);
+   if(!known||card.count>known.count||card.keys?.some(key=>!keys?.includes(key))){
+    reject('Only copies already shown in the original trade are available to counter.',403);
+   }
+   return {...card,...(keys&&!card.keys?{keys:keys.slice(0,card.count)}:{})};
+  });
   const [left,right]=await Promise.all([inventory(db,sender.player_id),inventory(db,recipient.player_id)]);
   const known=new Set(left.filter(card=>card.copies>0).map(card=>card.id));
-  if(requested.some(card=>impossibleCover(card.id)&&!known.has(card.id)))reject('That card is unavailable.',404);
+  if(requested.some(card=>impossibleCover(card.id)&&!known.has(card.id)&&!exposed.has(tradeKey(card))))reject('That card is unavailable.',404);
   const leftCards=new Map(left.map(card=>[card.id,card])),rightCards=new Map(right.map(card=>[card.id,card]));
-  const selections=[tradeDiscoveries(snapshotBundle(offered,leftCards,a,theirs.minimum,now),card=>rightCards.has(card.id)),
-   tradeDiscoveries(snapshotBundle(requested,rightCards,b,mine.minimum,now),card=>leftCards.has(card.id))];
+  const selections=[discoveries(snapshotBundle(offered,leftCards,a,theirs.minimum,now),rightCards),
+   discoveries(snapshotBundle(permittedRequest,rightCards,b,mine.minimum,now),leftCards)];
   requireBalance(...selections);
+  const overlap=tradeOverlapCheck([sender.player_id,player],selections,now,counterOf);
+  const conflict=await confirmOverlap(db,overlapConfirmed,overlap);
+  if(conflict)return conflict;
   const quotes=await addMarketQuotes(db,selections.flat(),now),offer=quotes.slice(0,offered.length),want=quotes.slice(offered.length);
   const eligible=Number(marketTrusted(sender,a,adminOwner)&&marketTrusted(recipient,b,adminOwner));
   const items=[...offer.map(card=>({...card,side:'offered'})),...want.map(card=>({...card,side:'requested'}))];
   // Profile revisions guard sharing settings. Friendship changes use their own table.
-  const needsFriend=b.social?.inventory==='friends';
+  const needsFriend=hasInventory&&b.social?.inventory==='friends';
   const friendshipGuard=needsFriend?' AND EXISTS(SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=? AND accepted=1)':'';
   const pair=needsFriend?[sender.player_id,player].sort():[];
+  const counterGuard=original?` AND EXISTS(SELECT 1 FROM game_trades WHERE trade_id=? AND ${openOffer})`:'';
+  const cancelOriginal=original?[db.prepare(`UPDATE game_trades SET status='cancelled',resolved_at=?,resolution_id=?
+   WHERE trade_id=? AND status='pending' AND EXISTS(SELECT 1 FROM game_trades WHERE trade_id=? AND counter_of=?)`)
+   .bind(now,requestId,counterOf,requestId,counterOf)]:[];
   const [entry]=await db.batch([
-   db.prepare(`INSERT INTO game_trades(trade_id,sender_id,recipient_id,offered,requested,created_at,expires_at,market_eligible)
-    SELECT ?,?,?,?,?,?,?,? WHERE ${currentProfile} AND ${currentProfile}${friendshipGuard}
+   db.prepare(`INSERT INTO game_trades(trade_id,sender_id,recipient_id,offered,requested,created_at,expires_at,market_eligible,counter_of,message)
+    SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${currentProfile} AND ${currentProfile}${friendshipGuard}${counterGuard}
+     AND (${overlap.sql})<=?
      AND (SELECT COUNT(*) FROM game_trades WHERE sender_id=? AND status='pending' AND expires_at>?)<?
     ON CONFLICT(trade_id) DO NOTHING`)
-    .bind(requestId,sender.player_id,player,payload(offer),payload(want),now,now+offerLifetime,eligible,
-     sender.player_id,sender.revision,player,recipient.revision,...pair,sender.player_id,now,offerLimit),
+    .bind(requestId,sender.player_id,player,payload(offer),payload(want),now,now+offerLifetime,eligible,counterOf??null,args.message??null,
+     sender.player_id,sender.revision,player,recipient.revision,...pair,...(original?[counterOf,now]:[]),
+     ...overlap.params,overlapConfirmed??0,sender.player_id,now,offerLimit),
    db.prepare(`INSERT OR IGNORE INTO game_trade_items(trade_id,side,level_id,tier,finish)
     SELECT ?,json_extract(value,'$.side'),json_extract(value,'$.id'),json_extract(value,'$.tier'),json_extract(value,'$.finish')
-    FROM json_each(?) WHERE changes()=1`).bind(requestId,payload(items))
+    FROM json_each(?) WHERE changes()=1`).bind(requestId,payload(items)),
+   ...cancelOriginal
   ]);
-  if(entry.meta.changes)return describeTrade(db,await getTrade(db,requestId),viewer.player_id,now);
+  if(entry.meta.changes)return {trade:await describeTrade(db,await getTrade(db,requestId),viewer.player_id,now)};
   if((await overview(db,sender,now)).outgoing>=offerLimit&&!await getTrade(db,requestId)){
    reject('Cancel an outgoing offer before sending another. You have '+offerLimit+' open offers.',409);
   }
@@ -203,7 +259,7 @@ function transferWrites(db,{record,wallet,records,changes},tradeId,writeId,now){
   .bind(player,payload([...changes.values()]),tradeId,writeId)];
 }
 
-async function acceptTrade(db,trade,context,now){
+async function acceptTrade(db,trade,context,now,overlapConfirmed){
  const {inventory,adminOwner,discordOnly}=context,id=trade.trade_id;
  const [sender,recipient]=await Promise.all([findPlayer(db,trade.sender_id),findPlayer(db,trade.recipient_id)]);
  const {mine,theirs}=readyPair(sender,recipient,discordOnly);
@@ -215,8 +271,10 @@ async function acceptTrade(db,trade,context,now){
  const gave=snapshotBundle(offered,leftCards,a,theirs.minimum,now,savedOffer),got=snapshotBundle(requested,rightCards,b,mine.minimum,now,savedRequest);
  requireBalance(gave,got);
  verifyTradeSerials(savedOffer,gave);verifyTradeSerials(savedRequest,got);
- const receipts=await addMarketQuotes(db,[...tradeDiscoveries(gave,card=>rightCards.has(card.id)),
-  ...tradeDiscoveries(got,card=>leftCards.has(card.id))],now),writeId=crypto.randomUUID();
+ const overlap=tradeOverlapCheck([sender.player_id,recipient.player_id],[gave,got],now,id);
+ const conflict=await confirmOverlap(db,overlapConfirmed,overlap);
+ if(conflict)return conflict;
+ const receipts=await addMarketQuotes(db,[...discoveries(gave,rightCards),...discoveries(got,leftCards)],now),writeId=crypto.randomUUID();
  const withRows=(cards,collection)=>cards.map(card=>({...card,row:collection.get(card.id).row}));
  const aChanges=exchangeCards(a,leftCards,gave,withRows(got,rightCards),now);
  const bChanges=exchangeCards(b,rightCards,got,withRows(gave,leftCards),now);
@@ -226,9 +284,9 @@ async function acceptTrade(db,trade,context,now){
  updateAchievements(b,{records:right,changes:bChanges,traded:1,events},now);
  const eligible=Number(trade.market_eligible&&marketTrusted(sender,a,adminOwner)&&marketTrusted(recipient,b,adminOwner));
  const writes=[db.prepare(`UPDATE game_trades SET status='completed',resolved_at=?,resolution_id=?,offered=?,requested=?,market_eligible=?
-   WHERE trade_id=? AND ${openOffer} AND ${currentProfile} AND ${currentProfile}`)
+   WHERE trade_id=? AND ${openOffer} AND ${currentProfile} AND ${currentProfile} AND (${overlap.sql})<=?`)
   .bind(now,writeId,payload(receipts.slice(0,gave.length)),payload(receipts.slice(gave.length)),eligible,id,now,
-   sender.player_id,sender.revision,recipient.player_id,recipient.revision),
+   sender.player_id,sender.revision,recipient.player_id,recipient.revision,...overlap.params,overlapConfirmed??0),
  ...transferWrites(db,{record:sender,wallet:a,records:left,changes:aChanges},id,writeId,now),
  ...transferWrites(db,{record:recipient,wallet:b,records:right,changes:bChanges},id,writeId,now)];
  if(eligible)writes.push(db.prepare(`UPDATE game_trade_items AS i SET sample=(
@@ -236,10 +294,10 @@ async function acceptTrade(db,trade,context,now){
    AND json_extract(value,'$.id')=i.level_id AND json_extract(value,'$.finish')=i.finish
   ) WHERE i.trade_id=? AND ${resolvedTrade}`).bind(payload(tradeSamples(receipts.slice(0,gave.length),receipts.slice(gave.length))),id,id,writeId));
  const [change]=await db.batch(writes);
- return Boolean(change.meta.changes);
+ return {updated:Boolean(change.meta.changes)};
 }
 
-async function resolveTrade(db,viewer,id,action,context){
+async function resolveTrade(db,viewer,id,action,context,overlapConfirmed){
  if(!isUuid(id))reject('Trade not found.',404);
  const status={accept:'completed',decline:'declined',cancel:'cancelled'}[action];
  for(let attempt=0;attempt<4;attempt++){
@@ -247,13 +305,14 @@ async function resolveTrade(db,viewer,id,action,context){
   const permitted=action==='cancel'?trade.sender_id:trade.recipient_id;
   if(permitted!==viewer.player_id)reject('This action is unavailable for this trade.',403);
   const current=statusAt(trade,now);
-  if(current===status)return describeTrade(db,trade,viewer.player_id,now);
+  if(current===status)return {trade:await describeTrade(db,trade,viewer.player_id,now)};
   if(current!=='pending')reject('This offer is already '+current+'.',409);
-  const updated=action==='accept'?await acceptTrade(db,trade,context,now):Boolean((await db.prepare(`UPDATE game_trades
+  const result=action==='accept'?await acceptTrade(db,trade,context,now,overlapConfirmed):{updated:Boolean((await db.prepare(`UPDATE game_trades
    SET status=?,resolved_at=? WHERE trade_id=? AND ${openOffer}
     AND EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND ${unbannedSql()})`)
-   .bind(status,now,id,now,viewer.player_id).run()).meta.changes);
-  if(updated)return describeTrade(db,await getTrade(db,id),viewer.player_id,now);
+   .bind(status,now,id,now,viewer.player_id).run()).meta.changes)};
+  if(result.conflictParties)return result;
+  if(result.updated)return {trade:await describeTrade(db,await getTrade(db,id),viewer.player_id,now)};
  }
  reject('This trade changed. Refresh and try again.',409);
 }
@@ -272,8 +331,16 @@ export async function trading(db,viewer,url,body,context){
  if(body){
   const {action,args,requestId}=body;
   if(!isUuid(requestId)||!args||typeof args!=='object'||Array.isArray(args))reject('Choose a valid trade action.');
-  if(action==='propose')return {trade:await proposal(db,viewer,args,requestId,context)};
-  if(['accept','decline','cancel'].includes(action))return {trade:await resolveTrade(db,viewer,args.id,action,context)};
+  const {overlapConfirmed}=args;
+  if(overlapConfirmed!==undefined&&(!Number.isSafeInteger(overlapConfirmed)||overlapConfirmed<0))reject('Choose a valid trade confirmation.');
+  if(action==='propose')return proposal(db,viewer,{player:args.player,offered:args.offered,requested:args.requested,overlapConfirmed},requestId,context);
+  if(action==='counter'){
+   if(!isUuid(args.id))reject('Trade not found.',404);
+   const message=args.message===undefined?'':typeof args.message==='string'?args.message.trim():null;
+   if(message===null||message.length>tradeCounterMessageLimit)reject('A counter message can be up to '+tradeCounterMessageLimit+' characters.');
+   return proposal(db,viewer,{offered:args.offered,requested:args.requested,counterOf:args.id,message,overlapConfirmed},requestId,context);
+  }
+  if(['accept','decline','cancel'].includes(action))return resolveTrade(db,viewer,args.id,action,context,overlapConfirmed);
   reject('Choose a valid trade action.');
  }
  const page=Number(params.get('page')||0),term=(params.get('q')||'').trim().slice(0,80),id=params.get('id')||'';
@@ -310,10 +377,23 @@ export async function trading(db,viewer,url,body,context){
  if(!['give','get'].includes(side))reject('Choose which collection to view.');
  const own=side==='give',record=own?viewer:other;
  if(!own&&!visibility.inventory)reject('This player keeps their inventory private.',403);
+ const counterOf=params.get('counterOf');
+ if(counterOf!==null){
+  const original=ownedTrade(isUuid(counterOf)&&await getTrade(db,counterOf),viewer.player_id);
+  if(original.recipient_id!==viewer.player_id||original.sender_id!==other.player_id||statusAt(original,now)!=='pending'){
+   reject('This offer is no longer open for a counter.',409);
+  }
+ }
  const {cards,more}=await browseCollection(db,record.player_id,JSON.parse(record.wallet),
   {term,finish,page,now,difficulty,copyPage:params.has('copyPage')?Number(params.get('copyPage')):undefined,secretIds:await ownedSecrets(db,viewer.player_id),minimum:own?theirs.minimum:mine.minimum});
- const [quotes,known]=await Promise.all([addMarketQuotes(db,cards,now),own&&!visibility.inventory?null:knownTradeLevels(db,own?other.player_id:viewer.player_id,cards)]);
+ const [quotes,tagged,known]=await Promise.all([
+  marketQuotes(db,cards,now),annotateTradeOverlaps(db,record.player_id,cards,now,counterOf),
+  own&&!visibility.inventory?null:tradeOwnership(db,own?other.player_id:viewer.player_id,cards)
+ ]);
  const currentVisibility=await socialPrivacy(db,viewer.player_id,other.player_id);
  if(!own&&!currentVisibility.inventory)reject('This player keeps their inventory private.',403);
- return {cards:known&&(!own||currentVisibility.inventory)?quotes.map(card=>({...card,recipientKnown:known.has(card.id)})):quotes,more};
+ return {cards:tagged.map(card=>{
+  const quoted={...card,market:quotes.get(tradeKey(card))};
+  return known&&(!own||currentVisibility.inventory)?recipientKnowledge(quoted,known):quoted;
+ }),more};
 }

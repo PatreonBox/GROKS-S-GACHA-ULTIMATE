@@ -1260,6 +1260,86 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
  }finally{sqlite.close();}
 });
 
+test('Discord account deletion removes the save and sessions, and blocks recreation for three days',async t=>{
+ const {DB,sqlite}=openGameDatabase(':memory:');
+ t.after(()=>sqlite.close());
+ const user='1580000000000000021',friend='1580000000000000022';
+ const player=crypto.randomUUID(),other=crypto.randomUUID(),guest=crypto.randomUUID(),match=crypto.randomUUID();
+ const makeProfile=sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)');
+ const makeDiscord=sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)');
+ for(const [id,owner,handle] of [[player,user,'fixture.user'],[other,friend,'fixture.friend']]){
+  makeProfile.run(id,'discord:'+owner,JSON.stringify({coins:42}),Date.now());
+  makeDiscord.run(owner,handle,handle);
+ }
+ makeProfile.run(guest,'guest:fixture', '{}',Date.now());
+ const token='2'.repeat(64),backup='3'.repeat(64),friendToken='4'.repeat(64);
+ const session=value=>'__Host-gdlb-discord-session='+value;
+ const makeSession=sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)');
+ for(const [value,id] of [[token,user],[backup,user],[friendToken,friend]])
+  makeSession.run(createHash('sha256').update(value).digest('hex'),id,Date.now()+60_000);
+ sqlite.prepare('INSERT INTO game_cards(player_id,level_id,card) VALUES(?,?,?)').run(player,17,'{}');
+ const addTrade=sqlite.prepare(`INSERT INTO game_trades(trade_id,sender_id,recipient_id,offered,requested,status,created_at,expires_at,market_eligible)
+  VALUES(?,?,?,'[]','[]',?,?,?,0)`);
+ const pending=crypto.randomUUID(),completed=crypto.randomUUID(),now=Date.now();
+ addTrade.run(pending,player,other,'pending',now,now+60_000);
+ addTrade.run(completed,other,player,'completed',now,now+60_000);
+ sqlite.prepare(`INSERT INTO game_trade_items(trade_id,side,level_id,tier,finish) VALUES(?,'offered',17,0,'standard')`).run(pending);
+ sqlite.prepare('INSERT INTO game_pvp_matches(id,player_a,player_b,state,deadline) VALUES(?,?,?,?,?)').run(match,player,other,'{}',now+60_000);
+ const join=sqlite.prepare('INSERT INTO game_pvp_players(player_id,match_id) VALUES(?,?)');
+ join.run(player,match);join.run(other,match);
+ const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId:'1570000000000000000'},async url=>
+  Response.json(url.endsWith('/oauth2/token')?{access_token:'fixture'}:{id:user,username:'changed.handle'}));
+ const run=request=>auth.handle(request,new URL(request.url));
+ const deleteUrl=new URL('/api/auth/discord/delete-account',publicOrigin);
+ const remove=(username,value=token,origin=publicOrigin)=>run(new Request(deleteUrl,{
+  method:'POST',headers:{Origin:origin,Cookie:session(value),'Content-Type':'application/json'},body:JSON.stringify({username})
+ }));
+ const lookup=(value)=>auth.account(new Request(publicOrigin,{headers:{Cookie:session(value)}}));
+ assert.equal((await remove('fixture.user','9'.repeat(64))).status,401);
+ assert.equal((await remove('fixture.user',token,'https://elsewhere.example')).status,403);
+ assert.equal((await remove('fixture.friend')).status,400);
+ assert.equal((await run(new Request(deleteUrl,{headers:{Cookie:session(token)}}))).status,405);
+ assert.equal(lookup(token).id,user);
+ const start=Date.now(),deleted=await remove('fixture.user');
+ assert.equal(deleted.status,200);
+ const {availableAt}=await deleted.json(),threeDays=3*24*60*60*1000;
+ assert.ok(availableAt>=start+threeDays&&availableAt<=Date.now()+threeDays);
+ assert.ok(deleted.headers.getSetCookie().every(cookie=>cookie.includes('Max-Age=0')));
+ assert.equal(lookup(token),null);
+ assert.equal(lookup(backup),null);
+ assert.equal((await remove('fixture.user',backup)).status,401);
+ assert.equal(lookup(friendToken).id,friend);
+ for(const table of ['game_cards','game_trade_items','game_trades','game_notifications','game_pvp_matches'])
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM '+table).get().count,0,table);
+ assert.equal(sqlite.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(other).wallet,'{"coins":42}');
+ assert.equal(sqlite.prepare('SELECT match_id FROM game_pvp_players WHERE player_id=?').get(other).match_id,null);
+ assert.equal(makeProfile.run(player,'discord:'+user,'{}',now).changes,0);
+ assert.equal(sqlite.prepare('UPDATE game_profiles SET owner=? WHERE player_id=?').run('discord:'+user,guest).changes,0);
+
+ async function signIn(){
+  const begin=run(new Request(new URL('/signin-with-discord',publicOrigin)));
+  const state=new URL(begin.headers.get('Location')).searchParams.get('state');
+  return run(new Request(new URL('/api/auth/discord/callback?'+new URLSearchParams({state,code:'fixture-code'}),publicOrigin),
+   {headers:{Cookie:begin.headers.get('Set-Cookie').split(';')[0]}}));
+ }
+ const blocked=await signIn(),blockedUrl=new URL(blocked.headers.get('Location'));
+ assert.equal(blockedUrl.searchParams.get('discord'),'cooldown');
+ assert.equal(Number(blockedUrl.searchParams.get('discord_retry_at')),availableAt);
+ assert.equal(blocked.headers.getSetCookie().length,1);
+ assert.equal(sqlite.prepare('SELECT 1 FROM game_discord_profiles WHERE discord_id=?').get(user),undefined);
+ sqlite.prepare('UPDATE game_account_deletions SET available_at=? WHERE discord_id=?').run(Date.now()-1,user);
+ const reopened=await signIn(),activeCookie=reopened.headers.getSetCookie()[1].split(';')[0];
+ const request=new Request(new URL('/api/game',publicOrigin),{headers:{Cookie:activeCookie}});
+ const active=auth.account(request);
+ assert.equal(active.profile.username,'changed.handle');
+ const created=await worker.fetch(request,{DB,guestOnly:true,discordEnabled:true,discordUser:active.id,discordProfile:active.profile});
+ assert.equal(created.status,200);
+ assert.equal((await created.json()).wallet.coins,150);
+ const createdId=sqlite.prepare('SELECT player_id FROM game_profiles WHERE owner=?').get('discord:'+user).player_id;
+ assert.notEqual(createdId,player);
+ assert.equal(auth.clearExpiredDeletions().changes,1);
+});
+
 test('private Discord sign-in accepts the configured owner only',async()=>{
  const {sqlite}=openGameDatabase(':memory:');
  const ownerId='1580000000000000001';
@@ -2193,6 +2273,25 @@ test('Trade discoveries follow each recipient, aggregate finishes and freeze at 
  assert.equal((await f.send(recipient,'accept',{id:trade.id})).trade.get[0].newCopies,1);
 });
 
+test('Trade previews and receipts distinguish newly acquired Holo and Antimatter finishes',async t=>{
+ const f=tradeFixture(t),buyer=f.player('foil_buyer'),seller=f.player('foil_seller');
+ const [wanted,payment]=await tradePool('Easy');
+ f.card(buyer,wanted,2,1);f.card(buyer,payment,1,0,1);
+ f.card(seller,wanted,3,1,1);
+ const browse=await f.read(buyer,'collection',{id:seller.id,side:'get',q:String(wanted[0])});
+ assert.deepEqual(Object.fromEntries(browse.cards.map(card=>[card.finish,
+  [card.recipientKnown,card.recipientOwnsCard,card.recipientFinishKnown]])),
+ {standard:[true,true,true],holo:[true,true,true],antimatter:[true,true,false]});
+ const {trade}=await f.send(buyer,'propose',{player:seller.id,offered:[tradeLine(payment,'antimatter')],requested:[tradeLine(wanted,'antimatter')]});
+ assert.equal(trade.get[0].newCopies,0);
+ assert.equal(trade.get[0].recipientFinishKnown,false);
+ const {trade:receipt}=await f.send(seller,'accept',{id:trade.id,overlapConfirmed:0});
+ assert.equal(f.owned(buyer,wanted[0]).antimatterCopies,1);
+ assert.equal(receipt.give[0].recipientFinishKnown,false);
+ assert.equal((await f.read(buyer,'detail',{id:trade.id})).trade.get[0].recipientFinishKnown,false);
+ assert.ok(trade.totals.give>0&&trade.totals.get>0);
+});
+
 test('Older receipts use dated evidence for duplicate labels and keep unknown discoveries unmarked',async t=>{
  const f=tradeFixture(t),a=f.player('fern'),b=f.player('oak');
  const [left,right]=await tradePool('Easy');f.card(a,left,1);f.card(b,right,1);
@@ -2242,9 +2341,13 @@ test('Competing offers cannot exchange the same copy twice and unresolved offers
  const f=tradeFixture(t),[give,get,newCard]=await tradePool('Normal');
  const sender=f.player('sender',15,{wallet:{squad:[give[0]],training:{[give[0]]:{xp:500}}}}),a=f.player('first'),b=f.player('second');
  f.card(sender,give,1);f.card(a,get,1);f.card(b,get,1);
- const proposal=async target=>(await f.send(sender,'propose',{player:target.id,offered:[tradeLine(give)],requested:[tradeLine(get)]})).trade;
- const [offerA,offerB]=await Promise.all([proposal(a),proposal(b)]);
- const accept=(account,id)=>f.call(account,'/api/trades',{action:'accept',args:{id},requestId:crypto.randomUUID()});
+ const proposal=(target,overlapConfirmed=0)=>f.send(sender,'propose',{player:target.id,offered:[tradeLine(give)],
+  requested:[tradeLine(get)],overlapConfirmed});
+ const {trade:offerA}=await proposal(a);
+ assert.deepEqual(await proposal(b),{conflictParties:1});
+ const {trade:offerB}=await proposal(b,1);
+ assert.deepEqual(await f.send(a,'accept',{id:offerA.id,overlapConfirmed:0}),{conflictParties:1});
+ const accept=(account,id)=>f.call(account,'/api/trades',{action:'accept',args:{id,overlapConfirmed:1},requestId:crypto.randomUUID()});
  const results=await Promise.all([accept(a,offerA.id),accept(b,offerB.id)]);
  assert.deepEqual(results.map(res=>res.status).sort(),[200,409]);
  const wallet=(await f.json(sender)).wallet;
@@ -2266,6 +2369,85 @@ test('Competing offers cannot exchange the same copy twice and unresolved offers
  f.sqlite.prepare('UPDATE game_trades SET expires_at=? WHERE trade_id=?').run(Date.now()-1,expired.id);
  await f.send(loser,'accept',{id:expired.id},409);
  assert.equal((await f.read(loser,'detail',{id:expired.id})).trade.status,'expired');
+});
+
+test('Trade conflicts follow exact copies and deduplicate parties across incoming and outgoing trades',async t=>{
+ const f=tradeFixture(t),seller=f.player('overlap_seller'),first=f.player('overlap_first'),
+  second=f.player('overlap_second'),third=f.player('overlap_third');
+ const [held,payment]=await tradePool('Easy');
+ f.card(seller,held,2);f.card(first,payment,1);f.card(second,payment,1);f.card(third,payment,2);
+ const line=(row,key)=>({...tradeLine(row),keys:['standard:u'+key]});
+ await f.send(seller,'propose',{player:first.id,offered:[line(held,1)],requested:[line(payment,1)],overlapConfirmed:0});
+ const buy=(player,key,overlapConfirmed=0)=>f.send(player,'propose',{player:seller.id,offered:[line(payment,1)],
+  requested:[line(held,key)],overlapConfirmed});
+ const reverse=await buy(first,1,1);
+ assert.equal(reverse.trade.status,'pending');
+ assert.equal((await buy(second,2)).trade.status,'pending');
+ assert.deepEqual(await buy(third,1),{conflictParties:1});
+ assert.deepEqual(await buy(third,2),{conflictParties:1});
+ const bundle=await f.send(third,'propose',{player:seller.id,offered:[tradeLine(payment,'standard',2)],
+  requested:[{...tradeLine(held,'standard',2),keys:['standard:u1','standard:u2']}],overlapConfirmed:0});
+ assert.deepEqual(bundle,{conflictParties:2});
+ const picked=await f.read(third,'collection',{side:'get',id:seller.id,q:String(held[0]),finish:'standard'});
+ assert.equal(picked.cards[0].tradingParties,2);
+ assert.deepEqual(picked.cards[0].copyTradingParties,{'standard:u1':1,'standard:u2':1});
+ assert.deepEqual((await f.read(third,'outgoing')).trades,[]);
+ const legacy=await f.send(third,'propose',{player:seller.id,offered:[line(payment,1)],requested:[line(held,1)]},409);
+ assert.equal(legacy.conflictParties,1);
+});
+
+test('Simultaneous initial proposals require confirmation after the first one wins the write',async t=>{
+ const f=tradeFixture(t),sender=f.player('concurrent_copy'),a=f.player('concurrent_a'),b=f.player('concurrent_b');
+ const [give,get]=await tradePool('Easy');
+ f.card(sender,give,1);f.card(a,get,1);f.card(b,get,1);
+ const submit=target=>f.send(sender,'propose',{player:target.id,offered:[tradeLine(give)],
+  requested:[tradeLine(get)],overlapConfirmed:0});
+ const results=await Promise.all([submit(a),submit(b)]);
+ assert.equal(results.filter(result=>result.trade?.status==='pending').length,1);
+ assert.equal(results.filter(result=>result.conflictParties===1).length,1);
+ assert.equal((await f.read(sender,'outgoing')).trades.length,1);
+});
+
+test('Counter offers replace pending trades once and accept only disclosed copies of a private inventory',async t=>{
+ const f=tradeFixture(t),sender=f.player('private_counter',15,{wallet:{social:{inventory:'private'}}}),
+  recipient=f.player('counter_recipient'),stranger=f.player('counter_stranger');
+ const [left,right]=await tradePool('Easy');
+ const line=(row,key)=>({...tradeLine(row),keys:['standard:u'+key]});
+ f.card(sender,left,2);f.card(recipient,right,2);
+ const {trade}=await f.send(sender,'propose',{player:recipient.id,offered:[line(left,1)],requested:[line(right,1)]});
+ const args={id:trade.id,offered:[line(right,2)],requested:[line(left,1)],message:'  I can offer this print instead.  ',overlapConfirmed:0};
+ await f.send(stranger,'counter',args,404);
+ await f.send(sender,'counter',args,403);
+ await f.send(recipient,'counter',{...args,message:'x'.repeat(281)},400);
+ await f.send(recipient,'counter',{...args,requested:[line(left,2)]},403);
+ const requestId=crypto.randomUUID();
+ const [first,second]=await Promise.all([f.send(recipient,'counter',args,200,requestId),f.send(recipient,'counter',args,200,requestId)]);
+ assert.deepEqual(first,second);
+ const counter=first.trade;
+ assert.equal(counter.counterOf,trade.id);
+ assert.equal(counter.message,'I can offer this print instead.');
+ assert.equal(counter.give[0].paperCopies[0].key,'standard:u2');
+ const previous=(await f.read(sender,'detail',{id:trade.id})).trade;
+ assert.equal(previous.status,'cancelled');
+ assert.equal(previous.counteredBy,counter.id);
+ assert.equal((await f.read(sender,'incoming')).trades[0].id,counter.id);
+ await f.send(recipient,'accept',{id:trade.id},409);
+ await f.send(recipient,'counter',args,409);
+ assert.equal((await f.send(sender,'accept',{id:counter.id,overlapConfirmed:0})).trade.status,'completed');
+});
+
+test('Accepting an offer and countering it concurrently commit only one outcome',async t=>{
+ const f=tradeFixture(t),sender=f.player('race_original'),recipient=f.player('race_counter'),[left,right]=await tradePool('Easy');
+ f.card(sender,left,1);f.card(recipient,right,1);
+ const {trade}=await f.send(sender,'propose',{player:recipient.id,offered:[tradeLine(left)],requested:[tradeLine(right)]});
+ const attempt=(action,args)=>f.call(recipient,'/api/trades',{action,args,requestId:crypto.randomUUID()});
+ const results=await Promise.all([attempt('accept',{id:trade.id,overlapConfirmed:0}),
+  attempt('counter',{id:trade.id,offered:[tradeLine(right)],requested:[tradeLine(left)],overlapConfirmed:0})]);
+ assert.deepEqual(results.map(res=>res.status).sort(),[200,409]);
+ const won=results[0].ok;
+ assert.equal((await f.read(sender,'detail',{id:trade.id})).trade.status,won?'completed':'cancelled');
+ assert.equal((await f.read(sender,'incoming')).trades.length,won?0:1);
+ assert.equal(f.owned(sender,left[0]).copies,won?0:1);
 });
 
 test('Market prices need five trading pairs, respond to overpayment, and stay separate by finish',async t=>{
@@ -2617,7 +2799,7 @@ test('owned copy actions persist separate training, reject stale bends and pay a
 test('a pending offer detects new damage and a fresh receipt transfers the priced copy with its creases',async t=>{
  const f=tradeFixture(t),[give,get]=await tradePool('Normal'),a=f.player('paper_trade_a'),b=f.player('paper_trade_b');
  f.card(a,give,2);f.card(b,get,1);
- const proposal=()=>f.send(a,'propose',{player:b.id,offered:[tradeLine(give)],requested:[tradeLine(get)]});
+ const proposal=(overlapConfirmed=0)=>f.send(a,'propose',{player:b.id,offered:[tradeLine(give)],requested:[tradeLine(get)],overlapConfirmed});
  const {trade:initial}=await proposal(),id=give[0],copy='standard:u2';
  let rev=0,damaged;
  do{
@@ -2625,12 +2807,12 @@ test('a pending offer detects new damage and a fresh receipt transfers the price
   rev=damaged.wallet.cardsRevision;
  }while(!damaged.result.card.prints[copy].condition);
  const {error}=await f.send(b,'accept',{id:initial.id},409);assert.match(error,/condition changed/);
- const {trade:fresh}=await proposal();
+ const {trade:fresh}=await proposal(1);
  assert.equal(fresh.give[0].paperCopies[0].condition,1);
  // Another pull must not substitute the newer mint copy for the offered creased one.
  const stack=f.owned(a,id);stack.copies++;
  f.sqlite.prepare('UPDATE game_cards SET card=? WHERE player_id=? AND level_id=?').run(JSON.stringify(stack),a.id,id);
- const {trade:receipt}=await f.send(b,'accept',{id:fresh.id});
+ const {trade:receipt}=await f.send(b,'accept',{id:fresh.id,overlapConfirmed:1});
  const from=receipt.get[0].paperCopies[0],received=f.owned(b,id);
  assert.equal(from.condition,1);assert.deepEqual(received.prints['standard:u1'].corners,from.corners);
  assert.equal(f.owned(a,id).copies,2);assert.equal(f.owned(a,id).prints,undefined);
@@ -2659,7 +2841,7 @@ test('trade copy selection skips ripped stock, pages large stacks, and rechecks 
  assert.equal(new Set(prints.map(p=>p.key)).size,24);
  assert.ok(prints.every(p=>p.condition!==3));
  assert.deepEqual(readRoute('#trading/player/'+a.id),{section:'trading',tier:'trading',partner:a.id});
- const offer=key=>({player:b.id,offered:[{...tradeLine(left),keys:[key]}],requested:[tradeLine(right)]});
+ const offer=(key,overlapConfirmed=0)=>({player:b.id,offered:[{...tradeLine(left),keys:[key]}],requested:[tradeLine(right)],overlapConfirmed});
  assert.match((await f.send(a,'propose',offer('standard:u26'),409)).error,/Ripped/);
  const pending=(await f.send(a,'propose',offer('standard:u25'))).trade;
  stack.prints['standard:u25']={condition:3};put(a,stack);
@@ -2667,9 +2849,9 @@ test('trade copy selection skips ripped stock, pages large stacks, and rechecks 
  assert.equal(f.owned(a,id).copies,26);
  const other=f.owned(b,right[0]);
  other.prints={'standard:u1':{condition:1}};put(b,other);
- const exact=(await f.send(a,'propose',offer('standard:u1'))).trade;
+ const exact=(await f.send(a,'propose',offer('standard:u1',1))).trade;
  assert.equal(exact.give[0].paperCopies[0].condition,2);
- const receipt=(await f.send(b,'accept',{id:exact.id})).trade;
+ const receipt=(await f.send(b,'accept',{id:exact.id,overlapConfirmed:1})).trade;
  assert.equal(receipt.get[0].paperCopies[0].key,'standard:u1');
  assert.equal(receipt.get[0].paperCopies[0].condition,2);
  assert.equal(receipt.get[0].paperCopies[0].training.xp,300);

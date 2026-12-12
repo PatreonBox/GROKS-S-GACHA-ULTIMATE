@@ -27,9 +27,13 @@ export function renderPlayerMenu(signedIn, profile) {
   else if(img.getAttribute('src')!==profile.avatarUrl){img.hidden=true;img.src=profile.avatarUrl;}
  }
  document.getElementById('playerProfileRefresh').hidden=Boolean(handle);
+ const deletion=document.getElementById('deleteAccountForm');
+ deletion.dataset.username=handle||'';
+ deletion.hidden=!handle;
+ deletion.querySelector('[data-delete-account-label]').textContent=handle?'Type your Discord username ('+handle+') to confirm.':'';
 }
 
-export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,saveRareReveal,loadShowcase,searchCards,saveShowcase}) {
+export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,saveRareReveal,loadShowcase,searchCards,saveShowcase,deleteAccount}) {
  const menu=document.getElementById('playerMenu');
  if(!menu)return;
  const profile=document.getElementById('playerProfile');
@@ -43,6 +47,38 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  const settings=document.getElementById('playerSettings'),privacy=settings.querySelectorAll('[data-profile-privacy]');
  const rareReveal=document.getElementById('rareRevealMinimum'),settingsStatus=document.getElementById('playerSettingsStatus');
  const settingsControls=[...privacy,rareReveal];
+ const deletion=document.getElementById('deleteAccountForm'),username=deletion.elements.username;
+ const deleteButton=deletion.querySelector('[type="submit"]'),deleteStatus=deletion.querySelector('[data-delete-account-status]');
+ let deleting=false;
+ function updateDeletion(){
+  deleteButton.disabled=deleting||!username.value||username.value!==deletion.dataset.username;
+ }
+ deletion.addEventListener('input',updateDeletion);
+ settings.addEventListener('close',()=>{
+  if(deleting)return;
+  deletion.reset();
+  deleteStatus.textContent='';
+  updateDeletion();
+ });
+ deletion.addEventListener('submit',async event=>{
+  event.preventDefault();
+  updateDeletion();
+  if(deleteButton.disabled||deletion.hidden)return;
+  deleting=true;
+  username.disabled=true;
+  updateDeletion();
+  deleteStatus.dataset.error='false';
+  deleteStatus.textContent='Deleting your account…';
+  try{
+   await deleteAccount(username.value);
+  }catch(error){
+   deleteStatus.dataset.error='true';
+   deleteStatus.textContent=error.message;
+   deleting=false;
+   username.disabled=false;
+   updateDeletion();
+  }
+ });
  const sliders=settings.querySelectorAll('[data-volume]');
  const subtiers=settings.querySelector('#demonSubtiers');
  subtiers.checked=demonSubtiersEnabled();
