@@ -1,0 +1,56 @@
+.arcade-category-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px}
+.arcade-category-tabs button,.arcade-difficulties button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.arcade-category-tabs button[aria-pressed=true],.arcade-difficulties button[aria-pressed=true]{
+ --gd-plate:var(--gd-green);--gd-ink:#152600;--gd-letter-shadow:0 1px #efffb0
+}
+.arcade-category-tabs .gd-ui-icon{width:24px;height:24px;object-fit:contain}
+.arcade-hub .arcade-course-grid{margin-bottom:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.arcade-hub[data-arcade-pane=puzzle] .arcade-course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.arcade-course-grid button .arcade-cabinet-mark{
+ inset:auto 9% 11% auto;width:auto;height:69%;max-width:55%;object-fit:contain;opacity:.88;filter:drop-shadow(0 3px 8px #030911)
+}
+.arcade-hub .arcade-featured-art{min-height:clamp(160px,21vw,275px)}
+.arcade-featured-art .arcade-cabinet-mark{
+ position:absolute;inset:auto clamp(14px,13vw,160px) 10% auto;width:auto;height:80%;max-width:52%;object-fit:contain;
+ filter:drop-shadow(0 4px 12px color-mix(in srgb,var(--remix),#02040d 35%));opacity:.86
+}
+.arcade-featured-art .remix-poster-copy small:last-child{color:var(--remix)}
+.arcade-launch{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:12px}
+.arcade-difficulties{display:flex;flex-wrap:wrap;gap:8px}
+.arcade-difficulties button{padding:7px 12px;min-width:110px;text-align:left;font-size:.85rem}
+.arcade-difficulties button>img{width:30px;height:30px;object-fit:contain;flex:none}
+.arcade-difficulties small{display:block;font:600 .76rem/1.2 system-ui,sans-serif;margin-top:4px}
+.arcade-launch .game-play-button{min-height:50px;flex:none}
+.arcade-game-dialog{
+ box-sizing:border-box;width:min(1120px,calc(100% - 22px));max-height:calc(100dvh - 22px);padding:clamp(10px,2vw,21px);margin:auto;
+ color:#f3f7ff;background:#121927;border:1px solid color-mix(in srgb,var(--arcade-accent) 68%,#667389);border-radius:11px;
+ overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 60px #030713bb,inset 0 1px #f5f5ff2c;
+}
+.arcade-game-dialog::backdrop{background:#060a12e6}
+.arcade-game-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px}
+.arcade-game-header h2{margin:0;font-size:clamp(1.5rem,4.3vw,2.7rem);line-height:1.03}
+.arcade-game-header p{margin:0 0 5px;color:var(--arcade-accent);font-weight:750;font-size:.8rem}
+.arcade-game-header .iconbtn{width:44px;height:44px;flex:none;display:grid;place-items:center}
+.arcade-game-header .gd-ui-icon{width:24px;height:24px}
+.arcade-game-dialog [data-arcade-game-root]{min-width:0}
+.puzzle-play-layout{display:grid;grid-template-columns:minmax(155px,215px) minmax(0,1fr);gap:12px;align-items:start}
+.puzzle-playfield{min-width:0}
+.puzzle-help{padding:13px;background:#1e2b40;border:1px solid #5a7191;border-radius:7px}
+.puzzle-help :is(h3,h4){margin:0 0 7px;color:#fff1bf;font-size:1rem}
+.puzzle-help p{margin:0 0 10px;font-size:.86rem;line-height:1.4;color:#d8e7fb}
+.puzzle-help :last-child{margin-bottom:0}
+.puzzle-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.puzzle-controls :is(button,select){min-height:40px}
+.puzzle-status{min-height:1.4em;margin:8px 0;color:#c8e7ff}
+@media(max-width:590px){
+ .arcade-hub .arcade-course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .arcade-hub .arcade-course-grid button{min-height:82px}
+ .arcade-launch{align-items:stretch;flex-direction:column;gap:9px}
+ .arcade-difficulties{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .arcade-difficulties button{min-width:0;flex-direction:column;text-align:center;padding:6px 2px;gap:4px;font-size:.7rem}
+ .arcade-difficulties button>img{width:24px;height:24px}
+ .arcade-difficulties small{font-size:.66rem}
+ .arcade-game-dialog{width:calc(100% - 10px);max-height:calc(100dvh - 10px)}
+ .puzzle-play-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+ .puzzle-play-layout .puzzle-playfield{grid-row:1}
+}

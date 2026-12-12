@@ -1,5 +1,5 @@
 import {drillTypes} from '../web/card-skills.js';
-import {findRemix} from '../web/remixes.js';
+import {findPlayableRemix} from '../web/remixes.js';
 import {discordAvatar,rankScope} from './player-rankings.mjs';
 import {reject} from './game-http.mjs';
 
@@ -12,9 +12,9 @@ export function writeArcadeScore(db,playerId,{mode,course,score},now,guard,param
 
 export async function arcadeRankings(db,viewer,params,options){
  const mode=params.get('mode'),course=params.get('course');
- const remix=mode==='endless'?findRemix(Number(course)):null;
+ const remix=mode==='endless'?findPlayableRemix(course):null;
  const trainingCourse=Object.hasOwn(drillTypes,course)||Object.values(drillTypes).some(drill=>drill.course===course);
- if(mode==='training'?!trainingCourse:!remix||remix.retired||String(remix.id)!==course)
+ if(mode==='training'?!trainingCourse:!remix||String(remix.id)!==course)
   reject('Choose a training game or an Endless course.');
  if(options.hidden&&!options.testRankingOwners)return {rows:[],hidden:true};
  const scope=rankScope(options);

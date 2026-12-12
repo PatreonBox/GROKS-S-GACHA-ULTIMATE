@@ -1,0 +1,47 @@
+.arcade-action{display:grid;gap:8px;min-width:0;color:#fff5e5}
+.arcade-action [hidden]{display:none}
+.arcade-action-hud,.arcade-action-indicators,.arcade-action-hud-buttons,.arcade-action-footer{
+ display:flex;align-items:center;gap:.55rem;min-width:0
+}
+.arcade-action-hud,.arcade-action-footer{justify-content:space-between}
+.arcade-action-indicators,.arcade-action-hud,.arcade-action-hud-buttons{flex-wrap:wrap}
+.arcade-action-indicators>span{
+ background:#131d30;border:1px solid #526583;border-radius:4px;padding:.3rem .5rem;font-size:.78rem;color:#e3ebfa
+}
+.arcade-action-indicators b{color:var(--action-accent)}
+.arcade-action-track{display:inline-flex;align-items:center;gap:.3rem;color:#e6edff;font-size:.78rem;text-decoration:underline;text-underline-offset:.16em}
+.arcade-action-track img{width:.95rem;height:.95rem;object-fit:contain}
+.arcade-action-icon{width:38px;height:36px;display:grid;place-items:center;padding:3px}
+.arcade-action-icon :is(svg,img){width:1.2rem;height:1.2rem;object-fit:contain;pointer-events:none}
+.arcade-action-stage{position:relative;border:1px solid var(--action-accent);border-radius:8px;overflow:hidden;background:#10182a}
+.arcade-action-stage canvas{display:block;width:100%;height:auto;aspect-ratio:15/7;touch-action:none;user-select:none}
+.arcade-action-stage canvas:focus{outline:0}
+.arcade-action-stage canvas:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.arcade-action-overlay{
+ position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:10px;background:linear-gradient(#0b1122ac,#050b17f5)
+}
+.arcade-action-message{display:grid;justify-items:center;text-align:center;gap:8px;width:min(100%,28rem);min-width:0}
+.arcade-action-message h3{margin:0;color:var(--action-accent);font-size:clamp(1rem,3vw,1.65rem);line-height:1.2}
+.arcade-action-message p,.arcade-action-footer p{margin:0;color:#dce5f6;font-size:clamp(.74rem,2.6vw,.9rem);line-height:1.35}
+.arcade-action-message button,.arcade-action-touch{min-height:40px;font-size:.82rem}
+.arcade-action-message button :is(svg,img){width:1.15rem;height:1.15rem;object-fit:contain}
+.arcade-action progress{
+ appearance:none;width:100%;height:9px;background:#161d31;border:1px solid #7890b7;border-radius:9px;overflow:hidden
+}
+.arcade-action progress::-webkit-progress-bar{background:#161d31}
+.arcade-action progress::-webkit-progress-value{background:var(--action-accent)}
+.arcade-action progress::-moz-progress-bar{background:var(--action-accent)}
+.arcade-action-touch{display:none;touch-action:none;user-select:none;white-space:nowrap}
+.arcade-action-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (pointer:coarse), (max-width:700px){
+ .arcade-action-footer{align-items:stretch;flex-direction:column;gap:.45rem}
+ .arcade-action-footer p span{display:none}
+ .arcade-action-touch{display:block;width:100%;min-height:46px}
+}
+@media (max-width:440px){
+ .arcade-action-message{gap:.32rem}
+ .arcade-action-indicators,.arcade-action-hud,.arcade-action-hud-buttons{gap:.28rem}
+ .arcade-action-indicators>span{padding:.23rem .33rem;font-size:.72rem}
+ .arcade-action-track{font-size:.7rem}
+ .arcade-action-icon{width:32px;height:31px}
+}

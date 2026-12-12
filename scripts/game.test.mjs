@@ -2155,7 +2155,7 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
  const f=fixture(),player=await f.open();
  const command=(action,args)=>f.command(player,action,args);
  for(const [action,args,level] of [['mine.tap',{},3],['drill.begin',{id:1,kind:'saw'},3],
-  ['remix.begin',{id:13519},4],['card.merge',{},5],['cube.equip',{id:'02'},8],['kingdom.house',{x:8,z:7,rotation:0},8],
+  ['remix.begin',{id:34085027},4],['card.merge',{},5],['cube.equip',{id:'02'},8],['kingdom.house',{x:8,z:7,rotation:0},8],
   ['army.begin',{map:'harbor',chapter:0,tier:1,ids:[1]},8],['upgrade.buy',{key:'luck',expectedLevel:0},10]]){
   const resp=await command(action,args);
   assert.equal(resp.status,400);
@@ -2308,7 +2308,7 @@ test('minigame rewards are derived by replaying legal controls',async()=>{
  assert.equal(training.result.playerXpEarned,Math.min(36,Math.floor(run.score*20/13))+8);
  assert.equal(nonAchievementXp(training.wallet),playerXpAt(4)+training.result.playerXpEarned);
  assert.equal((await f.command(player,'drill.finish',{token:drill.token,proof:{ticks,trace:[]}})).status,400);
- const remix=findRemix(6508283),course=makeCourse(remix,{legacy:true}),runner=newAttempt(course);
+ const remix=findRemix(34085027),course=makeCourse(remix,{legacy:true}),runner=newAttempt(course);
  const attempt=await f.command(player,'remix.begin',{id:remix.id}).then(res=>res.json()).then(data=>data.result);
  let frames=0;
  do{frames++;}while(advanceRunner(runner,course,remix,STEP)==='running');
@@ -2828,7 +2828,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  assert.equal(another.keysRemaining,0);
  assert.equal((await f.command(player,'remix.finale',{token:another.token})).status,400);
  t.mock.timers.setTime(reset);
- const fresh=await open(6508283);
+ const fresh=await open(34085027);
  assert.equal(fresh.interval,10);
  assert.equal(fresh.keysRemaining,20);
  assert.equal(fresh.resetsAt,null);
@@ -4421,35 +4421,35 @@ test('Bloodbath narrows the 3× passage by 0.22 blocks and replays a full ship c
  }
 });
 
-test('Retired arcade courses stay out of the list without erasing their saved completion',async()=>{
- const f=fixture(),player=await f.open(),ids=[61079355,75867791];
- assert.equal(remixes.length,12);
+test('Only the four featured courses allow new Mini Games attempts and Endless rankings',async()=>{
+ const f=fixture(),player=await f.open(),active=[86407629,10565740,34085027,86084399];
+ assert.deepEqual(remixes.map(remix=>remix.id),active);
+ const ids=remixCatalog.map(remix=>remix.id).filter(id=>!active.includes(id));
  const quanteuse=findRemix(37456092); // Keep this published arcade ID for existing clears and keys.
  assert.equal(quanteuse.name,'Quanteuse Processing');
  assert.equal(quanteuse.levelId,117692518);
  assert.equal(quanteuse.art,'/arcade-art/level-117692518.webp');
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);w.remixBest=Object.fromEntries(ids.map(id=>[id,100]));});
- for(const id of ids){
-  assert(!remixes.some(remix=>remix.id===id));
-  assert.equal((await f.command(player,'remix.begin',{id,mode:'normal'})).status,400);
+ for(const id of [...active,...ids]){
+  const status=active.includes(id)?200:400;
+  for(const mode of ['normal','endless'])
+   assert.equal((await f.command(player,'remix.begin',{id,mode})).status,status);
+  assert.equal((await f.call('/api/game?view=arcade-rankings&mode=endless&course='+id,player)).status,status);
  }
+ const arena=await f.command(player,'arena.begin',{remixId:quanteuse.id,tier:quanteuse.tier,campaign:false});
+ assert.match((await arena.json()).error,/valid remix arena/);
  assert.deepEqual((await f.wallet(player)).remixBest,Object.fromEntries(ids.map(id=>[id,100])));
 });
 
-test('the server scores cube attempts using the same layout version as the client',async()=>{
+test('the server still replays pending archived cube attempts with the original layout version',async()=>{
  const f=fixture(),player=await f.open(),remix=findRemix(6508283);
- f.store(player.id,w=>{w.playerXp=playerXpAt(4);});
  for(const version of [6,remixPhysicsVersion]){
-  const args={id:remix.id,mode:'normal'};
-  if(version===remixPhysicsVersion)args.version=version;
-  const begin=await f.command(player,'remix.begin',args);
-  assert.equal(begin.status,200);
-  const {result:{token}}=await begin.json();
+  const token=crypto.randomUUID();
   const course=makeCourse(remix,{version}),run=newAttempt(course),step=remixStep(remix,version);
   let ticks=0;
   while(advanceRunner(run,course,remix,step)==='running')ticks++;
   ticks++;
-  f.store(player.id,w=>{assert.equal(w.remixRun.version,version);w.remixRun.start-=ticks*step*1000;});
+  f.store(player.id,w=>{w.playerXp=playerXpAt(4);w.remixRun={id:remix.id,token,mode:'normal',version,rewardVersion:2,start:Date.now()-ticks*step*1000};});
   const receipt=await f.command(player,'remix.finish',{token,proof:{ticks,trace:[]}});
   assert.equal(receipt.status,200);
   assert.equal((await receipt.json()).result.percent,Math.floor(run.x/course.end*100));
@@ -4468,8 +4468,8 @@ test('Nine Circles uses its bundled artist recording and starts with the wave',(
  assert.ok(mp3.subarray(0,220).includes(Buffer.from('NIGHTkilla')));
 });
 
-test('arcade cubes use the shared reference motion and clear with early and late inputs',()=>{
- for(const remix of remixes.filter(r=>r.mode==='cube')){
+test('archived arcade cubes use the shared reference motion and clear with early and late inputs',()=>{
+ for(const remix of remixCatalog.filter(r=>r.mode==='cube'&&!r.retired)){
   const course=makeCourse(remix),previous=makeCourse(remix,{version:6});
   assert.equal(Boolean(course.detachedLedges),remix.mark==='99%');
   const step=remixStep(remix),physics=course.cubePhysics;
@@ -4829,12 +4829,12 @@ test('New badge tracks have distinct art and count only actual multi-mode progre
  const progress=achievementProgress(wallet);
  assert.equal(progress.upgradePair,11);
  assert.equal(progress.tripleDrill,5);
- assert.equal(progress.arcadeModes,2);
- assert.equal(achievementProgress({...wallet,limboKeysCleared:true}).arcadeModes,3);
- assert.equal(achievementProgress({...wallet,limboKeysCleared:true,limboClearMode:'wave'}).arcadeModes,2);
- const amethystBest={...wallet,remixBest:{...wallet.remixBest,119550490:100}};
- assert.equal(achievementProgress(amethystBest).arcadeModes,2);
- assert.equal(achievementProgress({...amethystBest,amethystClearMode:'ufo'}).arcadeModes,3);
+ assert.equal(progress.arcadeModes,1);
+ assert.equal(achievementProgress({...wallet,limboKeysCleared:true}).arcadeModes,1);
+ const shipBest={...wallet,remixBest:{...wallet.remixBest,34085027:100}};
+ assert.equal(achievementProgress(shipBest).arcadeModes,2);
+ assert.deepEqual(achievements.find(item=>item.id==='arcade-clears').stages.map(stage=>stage.goal),[2,3,4]);
+ assert.deepEqual(achievements.find(item=>item.id==='arcade-modes').stages.map(stage=>stage.goal),[1,2]);
  assert.equal(progress.machineVariety,3);
  assert.equal(progress.buildingVariety,2);
 });

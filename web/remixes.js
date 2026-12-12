@@ -15,8 +15,10 @@ export const remixCatalog=[
  {id:61079355,level:'Acu',name:'Acu Air Time',creator:'neigefeu',tier:10,mode:'cube',color:'#a6eaff',pattern:[1,2,1,1,2,1,2],quote:'Air time approved.',hint:'Jump in short bursts as the mint-blue platforms lift and dip.',rule:'Standard arena rules.',mark:'LIFT',cue:'lastJump',music:'epilogue',art:'/arcade-art/level-61079355.webp',retired:true},
  {id:75867791,level:'poocu',name:'Poocu Night Flight',creator:'Liisp',tier:9,mode:'ship',color:'#c6bafe',pattern:[.56,.45,.38,.63,.52,.38,.56],quote:'Made it before sunrise.',hint:'Use short lifts to stay between the reflections in the night tunnel.',rule:'Standard arena rules.',mark:'DUSK',cue:'alarmSnooze',music:'reverie',art:'/arcade-art/level-75867791.webp',retired:true}
 ];
-export const remixes=remixCatalog.filter(course=>!course.retired);
 export const findRemix=id=>remixCatalog.find(r=>r.id===Number(id));
+// Saved runs and cards still resolve through the full catalog.
+export const remixes=[86407629,10565740,34085027,86084399].map(findRemix);
+export const findPlayableRemix=id=>remixes.find(course=>course.id===Number(id));
 // Base payouts follow the arcade course, whose difficulty can differ from its arena.
 const keyRewards={6508283:2,119550490:4,4284013:4,61079355:4,86407629:2,3979721:6,44062068:8,86084399:10};
 export const remixKeyReward=remix=>keyRewards[remix.id]??3;

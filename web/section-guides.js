@@ -105,8 +105,9 @@ export const sectionGuides={
   ['Beat your best','Earn card XP and drill upgrades. Use How to Play inside each game for its controls.']
  ]},
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
-  ['Choose a course','Each course has its own cube, wave, or ship controls. Open How to Play in the game to review them.'],
-  ['Play Normal or Endless','Clear Normal for the first-clear keys and extra starting charge in its arena. In Endless, collect keys along the track and earn XP as you survive. All courses share '+endlessKeyLimit+' Demon Keys per '+endlessKeyResetHours+'-hour window.']
+  ['Geometry Dash','Try the original action games on Easy, Normal, or Hard. Tidal Wave, Bloodbath, B, and LIMBO have Normal and Endless courses with their own controls.'],
+  ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Each game has three board sizes.'],
+  ['Earn Demon Keys','Clear a Normal course for first-clear keys and extra starting charge in its arena. Collect more keys and earn XP in Endless. The four courses share '+endlessKeyLimit+' Demon Keys per '+endlessKeyResetHours+'-hour window.']
  ]},
  'daily-rewards':{title:'Daily rewards',art:'/assets/ui/daily-reward.webp',onDemand:true,steps:[
   ['Claim a reward','Use the claim button for today’s reward. The seven-day calendar tracks your claims, and the timer shows when the next reward unlocks.'],

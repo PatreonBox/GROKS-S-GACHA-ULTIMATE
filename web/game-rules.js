@@ -12,7 +12,7 @@ import {arenaPlayerXp,combatStatsVersion,makeBattle,playTurn,grantTraining,grant
 import {campaignKeyReward,stageFor,stageForBattle,stageUnlocked,configureCampaignBattle} from './campaign.js';
 import {trainingCapacity,drillTypes} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
-import {findRemix,remixKeyReward} from './remixes.js';
+import {findPlayableRemix,findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
 import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
@@ -164,7 +164,7 @@ export function finalizeOpening(wallet,run,now){
 
 async function arenaSetup({tier,remixId,campaign},getPool) {
  requireRule(typeof campaign==='boolean'&&Number.isSafeInteger(tier)&&(campaign?stageFor(tier):within(tier,1,10)),'Choose a battle difficulty.');
- const remix=findRemix(remixId);
+ const remix=findPlayableRemix(remixId);
  requireRule(remixId==null||remix&&remix.tier===tier&&!campaign,'Choose a valid remix arena.');
  const byId=new Map((await getPool(difficulties[campaign?stageFor(tier).tier:tier])).map(row=>[row[0],row]));
  if(campaign) return {enemies:stageFor(tier).team.map(id=>byId.get(id)),remix};
@@ -532,10 +532,10 @@ const rules={
   return {...result,perfect,accuracy,failed:run.failed,playerXpEarned};
  }},
  'remix.begin':{run:({w,args:{id,mode:requestedMode,version:clientVersion},now})=>{
-  const remix=levelId(id)&&findRemix(id);
+  const remix=levelId(id)&&findPlayableRemix(id);
   const video=id===tidalVideoId?tidalAttemptVersions.get(requestedMode):null;
   const mode=video?'normal':requestedMode??'normal';
-  requireRule(remix&&!remix.retired,'Choose a featured level.');
+  requireRule(remix,'Choose a featured level.');
   requireRule(id!==tidalVideoId||!['video','video-sync','video-orbs','video-overlay','video-rhythm'].includes(requestedMode),'Refresh the page to play the updated Tidal Wave.');
   requireRule(video||requestedMode===undefined||requestedMode==='normal'||requestedMode==='endless','Choose Normal or Endless mode.');
   const token=crypto.randomUUID();

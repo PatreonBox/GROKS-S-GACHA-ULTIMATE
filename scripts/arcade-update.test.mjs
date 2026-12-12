@@ -9,7 +9,7 @@ import {levelDifficultyMarkup,levelFaceMarkup,levelRating} from '../web/level-ra
 import {collectibleFront} from '../web/card-frame.js';
 import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
-import {remixes,findRemix} from '../web/remixes.js';
+import {remixCatalog,findRemix} from '../web/remixes.js';
 import {newAttempt,advanceRunner,pressRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR,
  runnerWaveVelocity,endlessPickupAt,remixStep} from '../web/remix-physics.js';
 import {limboTrackSeconds} from '../web/limbo-keys.js';
@@ -27,6 +27,44 @@ import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
 import {assignHouseResident} from '../web/kingdom-computer.js';
 import {fallbackArenaArt} from '../web/arena-fallback-art.js';
 import {applyMove,legalMove,newDuel,previewDuelStrike} from '../web/pvp-rules.js';
+import {createMinefield,flagMinefieldCell,revealMinefieldCell} from '../web/puzzle-minesweeper.js';
+import {nonogramCategories,nonogramClues,nonogramPuzzle,nonogramPuzzleCount,nonogramSizes} from '../web/puzzle-nonogram-data.js';
+import {sawRunnerRoute} from '../web/arcade-action-ground.js';
+
+test('Sonic Blaster spans the full Saw Runner route on all three difficulties',()=>{
+ for(const tier of [0,1,2]){
+  const {duration,speed,groups}=sawRunnerRoute(tier);
+  assert.ok(Math.abs(duration-182.204)<.001);
+  assert.ok(groups.at(-1).x/speed>duration-7);
+  assert.deepEqual([...new Set(groups.map(group=>group.phase))],[0,1,2,3,4,5]);
+ }
+});
+
+test('puzzle presets keep the requested sizes, safe first reveals, and valid picture clues',()=>{
+ for(const [difficulty,rows,columns,mines] of [['easy',9,9,10],['normal',16,16,40],['hard',16,30,99]]){
+  const board=createMinefield(difficulty),start=columns+1,random=seededRandom(4720);
+  assert.deepEqual([board.rows,board.columns,board.mines],[rows,columns,mines]);
+  flagMinefieldCell(board,start);
+  assert.deepEqual(revealMinefieldCell(board,start,random),[]);
+  assert.equal(board.phase,'ready');
+  flagMinefieldCell(board,start);
+  assert.ok(revealMinefieldCell(board,start,random).length>=9);
+  assert.equal(board.counts[start],0);
+  assert.equal(board.counts.filter(count=>count===-1).length,mines);
+  for(let index=0;index<board.tiles.length;index++)if(board.counts[index]>=0)revealMinefieldCell(board,index);
+  assert.equal(board.phase,'won');
+  assert.equal(board.flags,mines);
+ }
+ for(const [difficulty,size] of [['easy',5],['normal',10],['hard',15]]){
+  assert.equal(nonogramSizes[difficulty],size);
+  for(const category of Object.keys(nonogramCategories))for(let index=0;index<nonogramPuzzleCount;index++){
+   const puzzle=nonogramPuzzle(difficulty,category,index);
+   assert.equal(puzzle.solution.length,size*size);
+   assert.deepEqual(puzzle.rows,Array.from({length:size},(_,row)=>nonogramClues(puzzle.solution.slice(row*size,(row+1)*size))));
+   assert.deepEqual(puzzle.columns,Array.from({length:size},(_,column)=>nonogramClues(puzzle.solution.filter((_,i)=>i%size===column))));
+  }
+ }
+});
 
 test('all 300 bundled ranks load their own arena moves by level ID',()=>{
  const rows=JSON.parse(gunzipSync(readFileSync(new URL('../media/demons.json.gz',import.meta.url))));
@@ -124,9 +162,11 @@ test('Normal award flames use the full-size face and demons can switch to the ma
  assert.equal(levelRating(97493518,'Easy Demon').baseLabel,'Easy Demon');
 });
 
+const replayCourses=remixCatalog.filter(remix=>!remix.retired);
+
 test('Wave courses match each form’s angle and leave flats at wide mini-wave transitions',()=>{
  const diagonal=(dx,dy,slope=1)=>assert.ok(dx>0&&Math.abs(slope*dx-Math.abs(dy))<1e-8);
- for(const remix of remixes.filter(r=>r.mode==='wave')){
+ for(const remix of replayCourses.filter(r=>r.mode==='wave')){
   const normal=makeCourse(remix);
   if(remix.mark==='KEY')assert.equal(normal.duration,limboTrackSeconds);
   else assert.ok(normal.duration>=30,remix.level);
@@ -162,7 +202,7 @@ test('Wave courses match each form’s angle and leave flats at wide mini-wave t
 });
 
 test('Endless keys sit along every course and remain in place when terrain streams in',()=>{
- for(const remix of remixes)for(const seed of [11,29,2026]){
+ for(const remix of replayCourses)for(const seed of [11,29,2026]){
   const course=createEndlessCourse(remix,seed),replay=createEndlessCourse(remix,seed);
   for(const slot of [1,2,5,10,20,28]){
    course.ensure(course.speed*(slot*10-1.5));
@@ -175,7 +215,7 @@ test('Endless keys sit along every course and remain in place when terrain strea
 });
 
 test('Wave retries coast over a grounded 0.7-second runway',()=>{
- for(const remix of remixes.filter(r=>r.mode==='wave')){
+ for(const remix of replayCourses.filter(r=>r.mode==='wave')){
   for(const course of [makeCourse(remix),createEndlessCourse(remix,29)]){
    if(course.mode!=='wave')continue;
    assert.ok(Math.abs(course.waveRunway/course.speed-.7)<1e-9,remix.level);
@@ -202,7 +242,7 @@ test('Wave retries coast over a grounded 0.7-second runway',()=>{
 });
 
 test('normal wave clears traverse the same speed portals during play and replay',()=>{
- for(const remix of remixes.filter(r=>r.mode==='wave'&&r.mark!=='KEY')){
+ for(const remix of replayCourses.filter(r=>r.mode==='wave'&&r.mark!=='KEY')){
   const course=makeCourse(remix),wave=newAttempt(course),step=remixStep(remix),trace=[];
   let status,ticks=0,turns=0,mini=false,dual=false,inverted=false;
   do{

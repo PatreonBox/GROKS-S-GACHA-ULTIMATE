@@ -28,7 +28,8 @@ import {ico} from './icons.js';
 import {cardFace as face,cardStat,frameTint,playableCard} from './card-frame.js';
 import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './arena-console.js';
 
-import {remixes,findRemix,keyTarget,remixKeyReward} from './remixes.js';
+import {remixes,findPlayableRemix,keyTarget,remixKeyReward} from './remixes.js';
+import {arcadeActionGames,arcadeCategories,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
 import {openRunner} from './remix-runner.js';
 import {openTidalVideo} from './tidal-video-runner.js';
@@ -58,6 +59,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',squadEditor=null;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
+ let arcadeCategory='geometry-dash',actionChoice=null,puzzleChoice=arcadePuzzleGames[0];
+ const arcadeLevels=new Map();
+ const selectedArcadeGame=()=>arcadeCategory==='puzzle'?puzzleChoice:actionChoice;
  let playerLevel=0,feedPicker=null,feedRoute=null,pendingFeed=null;
  const bountyTickets=new Map(),camera={flat:true};
  const lobbyPositions=new Map();
@@ -118,8 +122,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    Object.assign(camera,{flat:true,yaw:undefined,pitch:undefined,zoom:1});
    if(w.battle?.campaign)campaignTier=w.battle.campaign;
    else if(w.battle?.remix){
-    const featured=findRemix(w.battle.remix);
-    if(featured&&!featured.retired)selection=featured;
+    const featured=findPlayableRemix(w.battle.remix);
+    if(featured)selection=featured;
    }
    else if(w.battle)tier=w.battle.tier;
   }
@@ -312,23 +316,30 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    saved===100?'Clear again to earn '+keys+' Demon Keys':'+'+keys+' Demon Keys on a first clear';
   const bestTime=wallet.remixEndlessBest?.[r.id]||0,interval=endlessKeyInterval(r);
   const {keysRemaining,resetsAt}=endlessKeyStatus(wallet);
-  const artwork=level=>enc(level.art||coverSource(level.levelId??level.id));
   const playButton=(mode,label)=>'<button type="button" class="remix-play game-play-button" data-runner="'+mode+'" aria-label="Play '+label+'">'+ico('gamePlay')+gdText('Play')+'</button>';
-  const cards=remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(level.id===r.id)+'" style="--course-color:'+level.color+'">'+
-   '<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+artwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join('');
-  return '<section class="remix-browser mini-game-browser gd-list-board" style="--remix:'+r.color+'"><div class="remix-preview"><img class="scene-shot" data-id="'+(r.levelId??r.id)+'" src="'+artwork(r)+'" alt="">'+
+  return '<div class="remix-preview"><img class="scene-shot" data-id="'+(r.levelId??r.id)+'" src="'+remixArtwork(r)+'" alt="">'+
    '<div class="remix-poster-copy"><small>'+r.mode.toUpperCase()+' · '+difficulties[r.tier]+'</small><h2>'+gdText(r.name,'gold')+'</h2><p>'+enc(r.hint)+'</p><small>Based on '+enc(r.originalLevel||r.level)+' by '+enc(r.creator)+'</small></div></div>'+
    '<div class="mini-mode-grid"><article><h3>'+newBadge(remixGuideId(r))+gdText('Normal')+'</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+gdText(saved+'%')+'</p>'+playButton('normal','Normal')+'</article>'+
    '<article><h3>'+gdText('Endless')+'</h3><p>'+ico('demonKey')+' Collect a key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
    (r.id===tidalVideoId?'<article class="breakwater-option"><h3>'+gdText('Breakwater')+'</h3><p>Original practice course with ramps and moving saws</p>'+playButton(breakwaterMode,'Breakwater')+'</article>':'')+'</div>'+
    '<p class="mini-reward-window">'+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
-   arcadeRankings.endless(r.id,r.level)+'<h3 class="mini-course-label">'+gdText('Choose a course')+'</h3><div class="mini-course-grid" aria-label="Mini Games courses">'+cards+'</div>'+
+   arcadeRankings.endless(r.id,r.level)+
    '<details class="mini-remix-arena"><summary>Remix Arena · '+win+' wins</summary><p>'+enc(r.rule)+' '+(saved===100?'Your normal clear gives +1 starting charge.':'Clear Normal for +1 starting charge.')+'</p>'+
-   (ready?'<button type="button" class="outline" data-start>Enter remix arena</button>':'<a class="outline" href="#battle/arena">Set up your squad</a>')+' <button type="button" class="outline" data-preview-cue>Hear card sound</button></details></section>';
+   (ready?'<button type="button" class="outline" data-start>Enter remix arena</button>':'<a class="outline" href="#battle/arena">Set up your squad</a>')+' <button type="button" class="outline" data-preview-cue>Hear card sound</button></details>';
+ }
+ function remixArtwork(level){return enc(level.art||coverSource(level.levelId??level.id));}
+ function arcadeLobby(ready){
+  const game=selectedArcadeGame(),geometry=arcadeCategory==='geometry-dash';
+  const legacy=geometry?remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(!game&&level.id===selection.id)+'" style="--course-color:'+level.color+'">'+
+   '<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+remixArtwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join(''):'';
+  const games=(geometry?arcadeActionGames:arcadePuzzleGames).map(choice=>arcadeTile(choice,choice===game)).join('');
+  return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="'+arcadeCategory+'" style="--remix:'+(game?.accent||selection.color)+'">'+
+   arcadeTabs(arcadeCategory)+'<div class="mini-course-grid arcade-course-grid" aria-label="'+arcadeCategories[arcadeCategory].name+' games">'+legacy+games+'</div>'+
+   (game?arcadeFeatured(game,arcadeLevels.get(game.id)||'normal'):remixPicker(selection,ready))+'</section>';
  }
  function lobby(){
   const team=wallet.squad||[],ready=team.length>=1&&team.length<=4&&team.every(id=>healthy(id)&&byId(id));
-  if(arcadePage)return remixPicker(selection,ready);
+  if(arcadePage)return arcadeLobby(ready);
   const selector='<label class="arena-label" for="arenaChoice">'+gdText('Arena difficulty')+'</label><select id="arenaChoice" aria-label="Arena difficulty">'+difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'" '+(tier===i+1?'selected':'')+'>'+d+'</option>').join('')+'</select>';
   const campaign=battleView==='campaign';
   const enter=ready?'<button type="button" class="bt-primary" data-start '+(busy?'disabled':'')+'>'+gdText(campaign?'Enter stage':'Enter battle')+'</button>':'';
@@ -445,13 +456,15 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function rememberLobby(){
   const map=lastScreen==='campaign'&&root.querySelector('.campaign-map');
-  const remix=lastScreen==='arcade'&&root.querySelector('.mini-remix-arena');
-  if(map||remix)lobbyPositions.set(lastScreen,{top:window.scrollY,mapTop:map?map.scrollTop:0,remixOpen:remix?remix.open:false});
+  const hub=lastScreen==='arcade'&&root.querySelector('.arcade-hub');
+  const remix=hub&&hub.querySelector('.mini-remix-arena');
+  if(map||hub)lobbyPositions.set(lastScreen,{top:window.scrollY,mapTop:map?map.scrollTop:0,
+   remixOpen:remix?remix.open:lobbyPositions.get(lastScreen)?.remixOpen??false});
  }
  function restoreLobby(screen,anchor){
   const map=screen==='campaign'&&root.querySelector('.campaign-map');
-  const remix=screen==='arcade'&&root.querySelector('.mini-remix-arena');
-  if(!map&&!remix)return;
+  const hub=screen==='arcade'&&root.querySelector('.arcade-hub');
+  if(!map&&!hub)return;
   const position=lobbyPositions.get(screen);
   if(map){
    map.scrollTop=position?.mapTop??0;
@@ -465,6 +478,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     revealCampaignStage=false;
    }
   }
+  const remix=hub&&hub.querySelector('.mini-remix-arena');
   if(remix)remix.open=position?.remixOpen??false;
   const control=anchor&&root.querySelector(anchor.selector);
   // Selecting a different preview can change the list's position on the page.
@@ -489,7 +503,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const focused=root.contains(document.activeElement)?document.activeElement:null;
   const activeLink=focused?.closest('.battle-navigation [data-battle-link]')?.dataset.battleLink;
   const previous=selectedControl||focused;
-  const key=screen===lastScreen&&['stage','remix-id','runner'].find(attr=>previous?.hasAttribute('data-'+attr));
+  const key=screen===lastScreen&&['stage','remix-id','runner','arcade-category','arcade-game','arcade-difficulty','arcade-play'].find(attr=>previous?.hasAttribute('data-'+attr));
   const anchor=key?{selector:'[data-'+key+'="'+CSS.escape(previous.getAttribute('data-'+key))+'"]',top:previous.getBoundingClientRect().top}:null;
   rememberLobby();
   const heading=live?'':'<div class="bt-heading"><h1>'+gdText(gym?'Upgrades':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1></div>'+
@@ -594,8 +608,28 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    campaignTier=Number(d.stage);sound.play('select');render(el);return;
   }
   if('previewCue'in d&&selection){sound.stop();sound.play(selection.cue);return}
+  if(arcadePage&&Object.hasOwn(arcadeCategories,d.arcadeCategory)&&d.arcadeCategory!==arcadeCategory){
+   arcadeCategory=d.arcadeCategory;sound.play('select');render(el);return;
+  }
+  if(arcadePage&&d.arcadeGame){
+   const isPuzzle=arcadeCategory==='puzzle';
+   const game=(isPuzzle?arcadePuzzleGames:arcadeActionGames).find(choice=>choice.id===d.arcadeGame);
+   if(game){if(isPuzzle)puzzleChoice=game;else actionChoice=game;sound.play('select');render(el);}
+   return;
+  }
+  if(arcadePage&&arcadeDifficulties.includes(d.arcadeDifficulty)&&selectedArcadeGame()){
+   arcadeLevels.set(selectedArcadeGame().id,d.arcadeDifficulty);sound.play('select');render(el);return;
+  }
+  if(arcadePage&&'arcadePlay'in d&&selectedArcadeGame()&&!runner?.open){
+   const game=selectedArcadeGame();
+   runner=openArcadeGame(game,{difficulty:arcadeLevels.get(game.id)||'normal',sound,avatar:equippedCube(wallet)});
+   runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)root.querySelector('[data-arcade-play]')?.focus({preventScroll:true});},{once:true});
+   return;
+  }
   if(d.remixId&&arcadePage){
-   selection=findRemix(Number(d.remixId));sound.play('select');render(el);return;
+   const remix=findPlayableRemix(Number(d.remixId));
+   if(remix){selection=remix;actionChoice=null;sound.play('select');render(el);}
+   return;
   }
   if('runner'in d&&selection){
    if(runner?.open)return;

@@ -1,0 +1,99 @@
+.nonogram-playfield{min-width:0}
+.nonogram-layout .puzzle-help h3{display:flex;align-items:center;gap:.36em}
+.nonogram-layout .puzzle-help h3 .gd-ui-icon{width:1.15em;height:1.15em;object-fit:contain}
+.nonogram-layout .puzzle-help kbd{padding:0 3px;border:1px solid #61778a;border-radius:3px;background:#142339}
+.nonogram-tools label{display:grid;gap:3px;min-width:0;font-size:.8rem;font-weight:700}
+.nonogram-tools :is(button,select){min-height:42px}
+.nonogram-tools button{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;font-size:.85rem}
+.nonogram-tools select{max-width:100%;border:1px solid #7695aa;border-radius:5px;background:#172a3d;padding:0 5px;color:#f4f9ff}
+.nonogram-tools :is(img,svg),.nonogram-status img{width:1.1em;height:1.1em;object-fit:contain}
+.nonogram-tools button[aria-pressed=true]{--gd-plate:var(--gd-green);--gd-ink:#162700;--gd-letter-shadow:0 1px #eeffb9}
+.nonogram-tool-swatch{width:.73em;height:.73em;border:1px solid #d5f8ff;background:#71dff3;border-radius:2px}
+.nonogram-feedback{display:flex;align-items:center;justify-content:space-between;gap:.35rem 1rem;flex-wrap:wrap;padding:5px 0;color:#cae7f6;font-size:.86rem}
+.nonogram-status{display:flex;justify-content:flex-start;align-items:center;gap:.38em;min-height:1.5em}
+.nonogram-status strong{color:#ddffa1}
+.nonogram-lines{color:#aac6d3}
+.nonogram-viewport{overflow:auto;max-width:100%;padding:2px 1px 6px;scrollbar-width:thin}
+.nonogram-board{
+ --nonogram-gutter:max(1.85rem,calc(var(--nonogram-row-slots) * .8em + .4em));
+ display:grid;position:relative;grid-template-columns:var(--nonogram-gutter) repeat(var(--nonogram-size),minmax(0,1fr));
+ width:min(100%,var(--nonogram-max));margin-inline:auto;gap:1px;padding:3px;
+ border:1px solid #79bcdf85;border-radius:6px;background:#173245;
+ font:700 clamp(.68rem,1.26vw,.86rem)/1.04 ui-monospace,monospace;
+}
+.nonogram-viewport.is-zoomed .nonogram-board{
+ min-width:calc(var(--nonogram-size) * 32px + var(--nonogram-gutter) + 8px);
+}
+.nonogram-grid-row{display:contents}
+.nonogram-corner,.nonogram-row-clue,.nonogram-col-clue{
+ display:flex;align-items:center;justify-content:center;background:#0e2639;color:#c8eaff;
+}
+.nonogram-corner{align-items:end;padding-bottom:.4em;color:#97b2c0}
+.nonogram-row-clue{gap:.19em;justify-content:flex-end;padding-right:.36em;white-space:nowrap}
+.nonogram-col-clue{
+ flex-direction:column;justify-content:flex-end;gap:.13em;
+ min-height:calc(var(--nonogram-col-slots) * 1.11em + .55em);padding-bottom:.29em;
+}
+.nonogram-row-clue.is-complete,.nonogram-col-clue.is-complete{background:#193b33;color:#c5f38e}
+.nonogram-gridcell{position:relative;aspect-ratio:1;min-width:0;background:#0d2334}
+.nonogram-gridcell.is-group-edge-x{border-inline-start:2px solid #53798d}
+.nonogram-gridcell.is-group-edge-y{border-top:2px solid #53798d}
+.nonogram-board .nonogram-cell{
+ position:relative;display:block;width:100%;height:100%;min-width:0;min-height:0;padding:0;
+ border:1px solid #e1f6ff12;border-radius:0;background:linear-gradient(#1d384a,#112b3e);color:white;
+}
+.nonogram-board .nonogram-cell:focus-visible{outline:2px solid white;outline-offset:-2px;z-index:1}
+.nonogram-board .nonogram-cell[data-state=fill]{
+ border-color:#e4fcff6b;background:linear-gradient(#c1f6ff,#36b5d0);
+ box-shadow:inset 0 1px 2px #ffffff62;
+}
+.nonogram-board .nonogram-cell[data-state=cross]::after{
+ content:"×";position:absolute;inset:0;display:grid;place-items:center;color:#ffacb3;
+ font-size:clamp(.75rem,1.5vw,1.2rem);line-height:1;pointer-events:none;
+}
+@media(hover:hover){
+ .nonogram-board:not(.is-solved) .nonogram-cell:hover{border-color:#f5faffb0}
+}
+.nonogram-board.is-solved{border-color:#d5fba2}
+.nonogram-board.is-solved .nonogram-cell{cursor:default}
+.nonogram-board.is-solved .nonogram-cell[data-state=fill]{
+ background:linear-gradient(#fff9,var(--nonogram-color)),var(--nonogram-color);
+}
+.nonogram-board.is-revealing .nonogram-cell[data-state=fill]{animation:nonogram-reveal .4s var(--nonogram-delay) ease-out}
+.nonogram-board.is-solved .nonogram-cell[data-state=fill].nonogram-accent{
+ background:linear-gradient(#fffadd,#fff5),var(--nonogram-color);
+}
+.nonogram-board.is-solved .nonogram-cell[data-state=cross]::after{opacity:.14}
+.nonogram-burst{
+ position:absolute;top:54%;left:54%;pointer-events:none;z-index:2;
+ animation:nonogram-burst-fade .8s ease-out both;
+}
+.nonogram-burst i{
+ display:block;position:absolute;top:-2px;left:-2px;width:5px;height:5px;
+ background:var(--nonogram-color);box-shadow:0 0 5px #fff9;
+ animation:nonogram-spark .66s ease-out both;
+}
+.nonogram-burst i:nth-child(3n){background:#fff;animation-delay:.07s}
+@keyframes nonogram-spark{
+ from{transform:translate(0,0) rotate(0)}
+ to{transform:translate(var(--nonogram-px),var(--nonogram-py)) rotate(115deg) scale(.25)}
+}
+@keyframes nonogram-burst-fade{65%{opacity:1}to{opacity:0}}
+@keyframes nonogram-reveal{
+ 0%{filter:brightness(1.85);box-shadow:0 0 12px #fff9,inset 0 0 8px #fff}
+ 100%{filter:brightness(1);box-shadow:inset 0 1px 2px #fff4}
+}
+@media(max-width:580px){
+ .nonogram-tools .puzzle-choice{font-size:1rem}
+ .nonogram-tools :is(button,select){min-height:44px}
+ .nonogram-tools button{gap:4px;padding-inline:7px}
+}
+@media(max-width:375px){
+ .nonogram-tools button{padding-inline:5px;font-size:.79rem}
+ .nonogram-tools .nonogram-zoom{align-self:end;min-width:44px;justify-content:center}
+ .nonogram-tools .nonogram-zoom span{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .nonogram-board.is-revealing .nonogram-cell[data-state=fill]{animation:none}
+ .nonogram-burst{visibility:hidden}
+}

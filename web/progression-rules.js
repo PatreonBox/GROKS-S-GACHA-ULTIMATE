@@ -8,7 +8,7 @@ import {campaignStages,medalCount,stageCleared} from './campaign.js';
 import {cubeCatalog,ownsCube,starterCube} from './cube-catalog.js';
 import {awardPlayerXp} from './player-progression.js';
 import {keyLimit,releaseAchievementKeys} from './demon-keys.js';
-import {remixCatalog} from './remixes.js';
+import {remixes} from './remixes.js';
 import {tidalVideoId} from './tidal-video-rules.js';
 import {difficulties} from './drop-access.js';
 import {seriesData} from './army-series-data.js';
@@ -16,7 +16,7 @@ import {discoveryTotals,collectibleTotal} from './data/discovery-index.js';
 import {noLiferAchievement,playtimeGoalMs} from './playtime-rules.js';
 
 export {achievementBoostLabels,achievementBoosts} from './achievement-boosts.js';
-export const achievementVersion=11;
+export const achievementVersion=12;
 const medalMaterials=['Wood','Brass','Bronze','Silver','Gold','Platinum','Diamond'];
 export const achievementMaterial=(stage,total)=>medalMaterials[Math.max(0,5-total)+stage-1];
 export const achievementChallenge=stage=>stage.challenge??stage.difficulty;
@@ -169,7 +169,7 @@ export const achievements=[
   [[33,'Insane Demon','Platinum'],[36,'Extreme Demon','Diamond']],goal=>'Clear '+n(goal)+' of the '+campaignStages.length+' campaign stages.',{symbol:'crown'}),
  extendTrack('Battle','campaign-master','Three Stars Strong','masteries',[[3,'Normal'],[15,'Insane'],[30,'Extreme Demon']],
   [[33,'Extreme Demon','Platinum'],[36,'Extreme Demon','Radiant']],goal=>'Earn all three medals on '+n(goal)+' campaign '+plural(goal,'stage')+'.',{icon:'/assets/gd-star.png'}),
- track('Battle','arcade-clears','Remix Royalty','remixes',[[2,'Normal'],[7,'Harder'],[14,'Insane Demon']],
+ track('Battle','arcade-clears','Remix Royalty','remixes',[[2,'Normal'],[3,'Harder'],[4,'Insane Demon']],
   goal=>'Reach 100% in '+n(goal)+' different featured arcade '+plural(goal,'level')+'.',{href:'#battle/arcade',symbol:'aim'}),
  track('Battle','demon-arena','Demon Rounds','demonWins',[[5,'Hard'],[50,'Insane'],[250,'Hard Demon']],
   goal=>'Win '+n(goal)+' arena '+plural(goal,'battle')+' at Easy Demon difficulty or higher.',{symbol:'badgeDemonGuard'}),
@@ -223,8 +223,8 @@ export const achievements=[
   goal=>'Complete '+n(goal)+' '+plural(goal,'trade')+' with a Holo or Antimatter card on both sides.',{href:'#trading',symbol:'badgeParcel',color:'#ffc9a1'}),
  track('Battle','full-squad-wins','Everyone Comes Home','fullSquadWins',[[5,'Normal'],[35,'Harder'],[150,'Medium Demon']],
   goal=>'Win '+n(goal)+' Arena battles with all four squad members still standing.',{symbol:'badgePartyShield',color:'#ffc283'}),
- track('Battle','arcade-modes','Portal Hopper','arcadeModes',[[2,'Hard'],[3,'Easy Demon']],
-  goal=>goal===3?'Clear a Mini Game in each mode: Cube, Ship and Wave.':'Clear Mini Games in '+n(goal)+' different movement modes.',{href:'#battle/arcade',symbol:'badgePortals',color:'#aff1c9'}),
+ track('Battle','arcade-modes','Portal Hopper','arcadeModes',[[1,'Hard'],[2,'Easy Demon']],
+  goal=>goal===2?'Clear both a Ship and a Wave course in Mini Games.':'Clear a Ship or Wave course in Mini Games.',{href:'#battle/arcade',symbol:'badgePortals',color:'#aff1c9'}),
  track('Battle','extreme-campaign-clear','Past the Red Line','extremeCampaign',[[extremeCampaignStages.length,'Extreme Demon','Diamond']],
   ()=>'Clear all nine stages of the Extreme Demon campaign chapter.',{symbol:'crown',href:'#battle'}),
  track('Battle','extreme-campaign-medals','The Final Crown','extremeMasteries',[[extremeCampaignStages.length,'Extreme Demon','Radiant']],
@@ -268,11 +268,8 @@ export function achievementProgress(wallet,now=Date.now()){
  const campaign=campaignStages.map(stage=>wallet.campaign?.[stage.id]);
  const extremes=extremeCampaignStages.map(stage=>wallet.campaign?.[stage.id]);
  const gemMines=Boolean(kingdom?.gemMines?.length||storage.some(building=>building.kind==='gem-mine'));
- const arcadeModes=new Set(remixCatalog.filter(remix=>wallet.remixBest?.[remix.id]===100&&
-  (remix.id!==86084399||wallet.limboKeysCleared)).map(remix=>
-   remix.id===86084399?wallet.limboClearMode||'ship':
-    remix.mark==='DRAIN'?wallet.bloodbathClearMode||'cube':
-    remix.mark==='GEO'?wallet.amethystClearMode||'wave':remix.mode==='ball'?'cube':remix.mode));
+ const arcadeModes=new Set(remixes.filter(remix=>wallet.remixBest?.[remix.id]===100&&
+  (remix.mark!=='KEY'||wallet.limboKeysCleared)).map(remix=>remix.mode));
  return {...progress,mine:Math.max(progress.mine||0,mineRate(wallet.mine)),
   battle:progress.battle||0,army:armyClears(wallet),training:progress.training||0,
   houses:homes.length,tower:towerPlan(wallet,now).level,land:landPlan(wallet).level,
