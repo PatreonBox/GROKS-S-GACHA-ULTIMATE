@@ -307,7 +307,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    }
    const {passed,x,y,pickedKeys}=s;
    const status=course.mode==='wave'?stepFlight(s,step,(x,y)=>{
-    if(!s.dual)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
+    if(!s.dual||course.dualWave)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
    }):advanceRunner(s,course,remix,step);
    ticks++;carry-=step;stepParticles(step);
    if(s.passed!==passed&&course.mode!=='cube')burst(s.x-10,s.y,5,avatar.color);
@@ -321,16 +321,17 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    }else if(s.event==='gravityPortal'){
     burst(s.x,s.y,17,s.gravity<0?'#ffdb58':'#7de7ff');
     message.textContent=s.gravity<0?'Hold to dive. Release to climb.':instruction;
-   }else if(s.event==='dual'){
-    s.trace.length=0;
+   }else if(s.event==='dual'||s.event==='dualExit'){
+    if(!course.dualWave)s.trace.length=0;
     const axis=course.dualAxis;
-    burst(s.x,s.y,14,'#ffd58c');burst(s.x,2*axis-s.y,14,'#ffd58c');
-    message.textContent='Hold to bring the ships together. Release to spread them apart.';
-   }else if(s.event==='speed'||s.event==='ufoPortal'){
+    const tint=s.event==='dual'?'#ffd58c':'#7de7ff';
+    burst(s.x,s.y,14,tint);burst(s.x,2*axis-s.y,14,tint);
+    message.textContent=course.dualWave?instruction:'Hold to bring the ships together. Release to spread them apart.';
+   }else if(s.event==='speed'||s.event==='ufoPortal'||s.event==='wavePortal'){
     if(s.event==='ufoPortal')s.trace.length=0;
     burst(s.x,s.y,10,color);
    }
-   if(course.mode==='wave'&&!s.dual){
+   if(course.mode==='wave'&&(!s.dual||course.dualWave)){
     if(!s.trace.length)keepWavePoint(s.trace,x,y,maxRunnerPlayerX);
     keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
    }else if(Math.floor(s.time*64)!==Math.floor((s.time-step)*64)){
@@ -358,7 +359,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
   phase='running';gamePause.running(true);pad.hidden=false;buttons.replaceChildren();
-  message.textContent=s.dual?'Hold to bring the ships together. Release to spread them apart.':
+  message.textContent=s.dual&&!course.dualWave?'Hold to bring the ships together. Release to spread them apart.':
    course.mode==='wave'&&s.gravity<0?'Hold to dive. Release to climb.':(launch?'Get ready. ':'')+instruction+orbHint;
   if(course.musicSync)music?.start({seek:remixMusicTime(course,songProgress())});else music?.start();
   canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
@@ -441,7 +442,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     Object.assign(s,saved.state);ticks=saved.ticks;last=saved.at;carry=0;
     waveHistory.length=index;pendingWaveCrash=false;
     while(s.trace.length&&s.trace.at(-1)[0]>=s.x)s.trace.pop();
-    if(s.dual)noteTrail(...shipTrailPoint(s));else keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
+    if(s.dual&&!course.dualWave)noteTrail(...shipTrailPoint(s));else keepWavePoint(s.trace,s.x,s.y,maxRunnerPlayerX);
    }
   }
   if(pendingWaveCrash)return;

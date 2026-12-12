@@ -12,11 +12,11 @@ export const gdCubePhysics=Object.freeze({
  groundHalf:15,spin:Math.PI*1.5
 });
 const flightGravity=.9582*gdFrameRate**2;
-const ballJumpScale=.6;
 export const gdBallPhysics=Object.freeze({
- gravity:flightGravity*ballJumpScale,fallLimit:15*gdFrameRate,
- launch:{1:gdCubePhysics.velocity*ballJumpScale,3:11.230032*gdFrameRate*ballJumpScale}
+ gravity:flightGravity*.6,fallLimit:15*gdFrameRate
 });
+export const ballFlipVelocity=(tier,legacy=false)=>
+ (tier===3?11.230032*gdFrameRate:gdCubePhysics.velocity)*(legacy?.6:.3);
 
 // Flight velocities are relative to gravity, including the asymmetric caps.
 export function gdFlightVelocity(velocity,dt,gravity,mini,ufo,held=false,braking=1){

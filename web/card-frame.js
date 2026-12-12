@@ -1,6 +1,7 @@
 import {levelRating,levelFaceMarkup,levelDifficultyMarkup,levelTierInk} from './level-ratings.js';
 import {paperScars} from './paper-scars.js';
 import {extremeStage,stat} from './card-economy.js';
+import {compactCombatStat} from './display-numbers.js';
 import {ico,ratingIcon,ratingLabel} from './icons.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {cardFace,cardPrintSurface} from './card-print.js';
@@ -33,7 +34,7 @@ export function cardStat(kind,value,{maxHp,live=false}={}){
  const vital=maxHp!==undefined;
  const title=vital?'Maximum HP '+rankFormat.format(maxHp):rankFormat.format(value)+unit;
  return '<'+tag+' class="game-card-stat'+(hp?'':' fighter-atk')+'" title="'+title+'"><span class="game-card-stat-line">'+cardStatIcon(kind)+
-  '<span class="game-card-stat-value"><span'+(vital?' data-vital':'')+'>'+stat(value)+'</span>'+
+  '<span class="game-card-stat-value"><span'+(vital?' data-vital':'')+'>'+(live?stat(value):compactCombatStat(value))+'</span>'+
   '<span class="game-card-stat-unit">'+unit+'</span></span></span></'+tag+'>';
 }
 
@@ -41,9 +42,9 @@ export function cardStat(kind,value,{maxHp,live=false}={}){
 const statRoom=text=>Array.from(text).reduce((room,char)=>room+(/[0-9]/.test(char)?.87:'.,'.includes(char)?.29:.94),0);
 export function cardStats({hp,maxHp,attack}){
  const live=hp!==undefined;
- const health=stat(maxHp);
+ const format=live?stat:compactCombatStat,health=format(maxHp);
  const hpRoom=live&&maxHp>=1000?Math.max(statRoom(health),statRoom('999.9'+health.replace(/^[\d.,]+/,''))):statRoom(health);
- const textRoom=Math.max(hpRoom+1.7,statRoom(stat(attack))+2.54);
+ const textRoom=Math.max(hpRoom+1.7,statRoom(format(attack))+2.54);
  const fit=(100/(1.39+textRoom)).toFixed(2);
  return '<span class="game-card-stats'+(live?' fighter-numbers':'')+'" style="--stat-fit:'+fit+'cqw">'+
   cardStat('hp',live?hp:maxHp,{maxHp:live?maxHp:undefined,live})+cardStat('attack',attack,{live})+'</span>';

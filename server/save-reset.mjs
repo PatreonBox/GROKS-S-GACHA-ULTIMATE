@@ -29,7 +29,7 @@ export function resetWallet(previous,resetKingdom=true,now=Date.now()){
 export function clearPlayerProgress(db,id,now,guard,params){
  const guarded=(sql,...args)=>db.prepare(sql+' AND '+guard).bind(...args,...params);
  return [
-  ...['game_cards','game_scores','game_gacha_history','game_merge_history','game_arcade_scores'].map(table=>
+  ...['game_cards','game_scores','game_gacha_history','game_gacha_announcements','game_merge_history','game_arcade_scores'].map(table=>
    guarded('DELETE FROM '+table+' WHERE player_id=?',id)),
   guarded("UPDATE game_requests SET result=json_object('saveReset',1,'action',json_extract(result,'$.action')) WHERE player_id=?",id),
   guarded("UPDATE game_trades SET status='cancelled',resolved_at=? WHERE status='pending' AND (sender_id=? OR recipient_id=?)",now,id,id),

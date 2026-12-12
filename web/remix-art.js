@@ -131,6 +131,14 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  const speedAtlas=course.speedPortals?.length?image('/arcade-art/speed-portals.webp',onReady):null;
  const portalRims=rings||course.miniAt||course.formPortals||course.dualAt||course.ufoLoop||course.orbs.some(orb=>orb.portal)?
   image('/arcade-art/gd-portal-rims.webp',onReady):null;
+ const suppliedPortals={};
+ if(rings){
+  suppliedPortals.invert=image('/arcade-art/portal-gravity-invert.png',onReady);
+  suppliedPortals.restore=image('/arcade-art/portal-gravity-normal.png',onReady);
+  suppliedPortals.wave=image('/arcade-art/portal-wave.png',onReady);
+  if(course.dualWave)suppliedPortals.single=image('/arcade-art/portal-dual-exit.png',onReady);
+ }
+ if(course.dualAt||course.dualWave)suppliedPortals.dual=image('/arcade-art/portal-dual-entry.png',onReady);
  const demonKey=course.keySpots?image('/interface-art/key-shop-demon-key.webp',onReady):null;
  const wall=ctx.createLinearGradient(0,0,0,H);
  let beat=null;
@@ -347,7 +355,12 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   ctx.strokeStyle=theme.light;ctx.lineWidth=1.8;ctx.strokeRect(left,minY,w,h);
  }
  function portalSprite(x,y,frame,height){
-  if(frame==='exit'){
+  const supplied=suppliedPortals[frame];
+  if(supplied){
+   if(!supplied.naturalWidth)return;
+   const width=height*supplied.naturalWidth/supplied.naturalHeight;
+   ctx.drawImage(supplied,x-width/2,y-height/2,width,height);
+  }else if(frame==='exit'){
    if(!exitPortal?.naturalWidth)return;
    const width=height*exitPortal.naturalWidth/exitPortal.naturalHeight;
    ctx.drawImage(exitPortal,x-width/2,y-height/2,width,height);
@@ -487,9 +500,15 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    for(const height of y)drawArcadeDeath(ctx,{x:player,y:height,age:deathAge,skin,scale:s.mini?.48:.74,reduced});
    return;
   }
-  if(course.mode==='wave'&&!s.dual){
+  if(course.mode==='wave'&&(!s.dual||course.dualWave)){
    drawWaveTrail(ctx,s.trace,{skin,mini:s.mini,scroll:s.x-at,tip:[s.x,s.y]});
    drawWave(ctx,{x:at,y:s.y,angle:s.angle,mini:s.mini,skin,sprite:waveSprite});
+   if(s.dual){
+    const mirror=y=>2*course.dualAxis-y;
+    const reflected=s.trace.map(([x,y])=>[x,mirror(y)]);
+    drawWaveTrail(ctx,reflected,{skin,mini:s.mini,scroll:s.x-at,tip:[s.x,mirror(s.y)]});
+    drawWave(ctx,{x:at,y:mirror(s.y),angle:-s.angle,mini:s.mini,skin,sprite:waveSprite});
+   }
    return;
   }
   if(ship){
@@ -574,7 +593,9 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   }
   for(const form of course.formPortals??[]){
    const {top,bottom}=tunnelAt(course,form.x),y=(top+bottom)/2;
-   if(form.mini!==undefined)portal(drawX(form.x),y,form.mini?'#ffa0fc':'#83f3a6',form.mini?'mini':'normal',102);
+   if(form.wave)portal(drawX(form.x),y,'#7eeafa','wave',128);
+   else if(form.dual!==undefined)portal(drawX(form.x),y,form.dual?'#ffc44d':'#7eeafa',form.dual?'dual':'single',119);
+   else if(form.mini!==undefined)portal(drawX(form.x),y,form.mini?'#ffa0fc':'#83f3a6',form.mini?'mini':'normal',102);
    else portal(drawX(form.x),y,form.gravity<0?'#ffcf50':'#7eeafa',form.gravity<0?'invert':'restore',103);
   }
   if(course.dualAt){

@@ -2,6 +2,7 @@ const oddsNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const nearOneNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:6});
 const wholeNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
 const fullNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
+const combatNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const units=['','K','M','B','T','Q','Qi','Sx','Sp','Oc','No'];
 const ones=['','U','D','T','Qa','Qi','Sx','Sp','O','N'];
 const tens=['','Dc','Vg','Tg','Qag','Qig','Sxg','Spg','Og','Ng','Ce'];
@@ -32,13 +33,14 @@ function magnitude(value){
  const unit=Math.min(Math.floor(Math.log10(Math.abs(value))/3),lastUnit);
  return unit<lastUnit&&Math.abs(value)/1000**unit>=999.95?unit+1:unit;
 }
-export function compactStat(value,smallFormat=fullNumber){
+export function compactStat(value,smallFormat=fullNumber,largeFormat=fullNumber){
  if(!Number.isFinite(value))return '—';
  if(Math.abs(value)<1000)return smallFormat.format(value);
  if(Math.abs(value)>currencyLimit)return value.toExponential(1).replace(/\.0e/,'e');
  const unit=magnitude(value);
- return fullNumber.format(value/1000**unit)+suffix(unit);
+ return largeFormat.format(value/1000**unit)+suffix(unit);
 }
+export const compactCombatStat=value=>compactStat(value,fullNumber,combatNumber);
 
 export function combatLogText(line){
  // Saved matches keep their original battle log and full precision for replays.

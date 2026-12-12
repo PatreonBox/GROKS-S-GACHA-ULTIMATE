@@ -114,6 +114,7 @@ export async function createGameSandbox(url){
    if(view==='banner-odds')return {[view]:await bannerOddsBreakdown(pool,wallet,url.searchParams.get('banner')||'standard')};
    if(view==='banner-levels')return {[view]:await bannerShowcaseLevels(pool,()=>true,wallet)};
    if(view==='gacha-activity')return {activity:{latest:history[0]?.openedAt||0}};
+   if(view==='gacha-announcements')return {[view]:{entries:[],sharing:false,admin:false,sandbox:true}};
    if(view==='gacha-history'){
     const opening=url.searchParams.get('opening'),source=url.searchParams.get('source');
     if(opening)return {[view]:{opening:structuredClone(history.find(run=>run.id===opening))}};

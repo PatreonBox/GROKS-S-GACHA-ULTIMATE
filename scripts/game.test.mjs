@@ -308,6 +308,63 @@ test('Gacha history saves completed openings once, paginates equal timestamps an
  assert.equal((await list('&before=bad')).status,400);
 });
 
+test('Gacha announcements share the latest 20 qualifying real pulls and enforce removal permissions',async t=>{
+ const account={},f=fixture(account),player=await f.open(),other=await f.open();
+ const feed=async session=>{
+  const response=await f.call('/api/game?view=gacha-announcements',session);
+  assert.equal(response.status,200);
+  return (await response.json())['gacha-announcements'];
+ };
+ const forcedPity=session=>f.store(session.id,w=>{
+  w.playerXp=playerXpAt(28);w.demonKeys=100;
+  w.demonBanner.pity={pro:{mythic:199}};
+ });
+ const openPro=(session,requestId)=>f.command(session,'demon.pull',{banner:'pro',quantity:1},requestId);
+ t.mock.method(crypto,'getRandomValues',array=>{array.fill(0);return array;});
+ assert.deepEqual(await feed(other),{entries:[],sharing:true,admin:false});
+ forcedPity(player);
+ const request=crypto.randomUUID();
+ const replies=await Promise.all([openPro(player,request),openPro(player,request)]);
+ const openings=await Promise.all(replies.map(async res=>{assert.equal(res.status,200);return (await res.json()).opening;}));
+ assert.equal(openings[0].id,openings[1].id);
+ const [entry]= (await feed(other)).entries;
+ assert.equal((await feed(other)).entries.length,1);
+ assert.equal(entry.card.name,openings[0].rows[0][1]);
+ assert.equal(entry.card.difficulty,'Extreme Demon');
+ assert.equal(entry.card.rarity,'secret');
+ assert.equal(entry.card.finish,'holo');
+ assert.equal(entry.mine,false);
+ assert.equal((await feed(player)).entries[0].mine,true);
+ assert.equal((await f.command(other,'gacha.announcements.remove',{id:entry.id})).status,200);
+ assert.equal((await feed(other)).entries[0].id,entry.id);
+ assert.equal((await f.command(other,'gacha.announcements.remove',{all:true})).status,403);
+ assert.equal((await f.command(player,'gacha.announcements.remove',{id:entry.id})).status,200);
+ assert.equal((await feed(other)).entries.length,0);
+ assert.equal((await f.call('/api/game?view=gacha-history&opening='+openings[0].id,player)).status,200);
+
+ assert.equal((await f.command(player,'gacha.announcements.sharing',{enabled:false})).status,200);
+ forcedPity(player);
+ assert.equal((await openPro(player)).status,200);
+ assert.deepEqual(await feed(player),{entries:[],sharing:false,admin:false});
+ assert.equal((await f.command(player,'gacha.announcements.sharing',{enabled:true})).status,200);
+ for(let i=0;i<22;i++){
+  const session=i%2?other:player;
+  forcedPity(session);
+  assert.equal((await openPro(session)).status,200);
+ }
+ const latest=(await feed(player)).entries;
+ assert.equal(latest.length,20);
+ assert.ok(latest.every((row,index)=>!index||latest[index-1].id>row.id));
+ assert.equal((await f.command(player,'gacha.announcements.remove')).status,200);
+ assert.deepEqual((await feed(player)).entries,latest.filter(row=>!row.mine));
+ const discord='123456789012345678';
+ Object.assign(account,{discordUser:discord,adminDiscordId:discord});
+ const owner=await f.open();
+ assert.equal((await feed(owner)).admin,true);
+ assert.equal((await f.command(owner,'gacha.announcements.remove',{all:true})).status,200);
+ assert.equal((await feed(owner)).entries.length,0);
+});
+
 test('History migration restores the last completed opening without inventing a date',async()=>{
  const f=fixture(),player=await f.open(),admin=await f.open();
  const id=crypto.randomUUID(),row=(await pool('Hard'))[0];
@@ -1635,6 +1692,17 @@ test('Extreme bands outrank the prior trained band and the highest pulls are rar
  for(const rank of [1,4,10,50]){
   assert.ok(extremeOdds(rank,current,99)<extremeOdds(rank,old,99));
  }
+});
+
+test('Adjacent ranked Exotic cards keep distinct fully trained stats and retain their original base strength',async()=>{
+ const rows=(await pool('Extreme Demon')).filter(row=>row[10]>=213&&row[10]<=230);
+ const pairs=(version)=>rows.map(row=>{
+  const stats=statsFor(row,maxPracticeProgress(row),version);
+  return [stats.maxHp,stats.attack].join(':');
+ });
+ assert.equal(new Set(pairs(5)).size,1);
+ assert.equal(new Set(pairs()).size,rows.length);
+ for(const row of rows)assert.deepEqual(statsFor(row).maxHp,statsFor(row,undefined,5).maxHp);
 });
 
 test('house lots unlock after a finished Level 2 home and the 90K coin, 550 Mana tower upgrade',async t=>{
@@ -2966,7 +3034,7 @@ test('Army preview and issued units use card-sheet HP, attack, levels and drills
  assert.deepEqual(values(ratedBoss),values(statsFor(published)));
  // Reconstruct the lineup in the original field report. Active version-one saves must still replay it.
  const reportAcu=[...acu];reportAcu[10]=1632; // Placement saved with this version-one fight.
- const oldRun={...run,encounterVersion:1,rivals:[...run.rivals.slice(0,8),{row:reportAcu},{row:stage}]};
+ const oldRun={...run,encounterVersion:1,statsVersion:5,rivals:[...run.rivals.slice(0,8),{row:reportAcu},{row:stage}]};
  const old=beginArmyRun(oldRun);
  assert.deepEqual(old.teams[1].slice(-2).map(unit=>unit.maxHp),[6101,5739]);
  assert.equal(old.teams[1].at(-1).kit.signatureName,boss.kit.signatureName);
@@ -4511,7 +4579,7 @@ test('iSpy rolls in ball mode and has a reachable route that requires every blue
  assert.ok(course.spyCues.length>course.gates.length);
  const launch=newAttempt(course);
  pressRunner(launch);advanceRunner(launch,course,remix,step);
- assert.ok(Math.abs(launch.vy+(11.230032*60+.9582*3600*step)*.6)<1e-9);
+ assert.ok(Math.abs(launch.vy+11.230032*60*.3+.9582*3600*step*.6)<1e-9);
  for(const {miss,shift} of [{miss:false,shift:-9},{miss:false,shift:9},{miss:true,shift:0}]){
   const runner=newAttempt(course),trace=[];
   const inputs=[...course.spyCues,...course.orbs.slice(Number(miss))].map(cue=>cue.x+shift).sort((a,b)=>a-b);
@@ -5470,6 +5538,7 @@ test('Owner-only Gacha testing saves the chosen card and finish through the regu
   assert.deepEqual(after.demonBanner.pity,pity);
  }
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM game_card_editions').get().n,0);
+ assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM game_gacha_announcements').get().n,0);
  assert.equal(f.sqlite.prepare('SELECT leaderboard_excluded FROM game_profiles WHERE player_id=?').get(owner.id).leaderboard_excluded,1);
  // The ordinary endpoint cannot set a result, even for the test owner.
  const paid=await regular.command(member,'demon.pull',{banner:'standard',quantity:1,levelId,finish:'antimatter'});

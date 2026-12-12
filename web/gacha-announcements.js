@@ -1,0 +1,112 @@
+import {cardRarities,rarityBadge} from './card-rarity.js';
+import {finishLabels} from './card-finishes.js';
+import {gameCommand,gameRead} from './game-client.js';
+import {gdText} from './gd-text.js';
+import {historyDate} from './gacha-history.js';
+import {ico} from './icons.js';
+import {levelFaceMarkup,levelRating} from './level-ratings.js';
+import {cardFace} from './pack-model.js';
+
+export function createGachaAnnouncements({enc,applyWallet}){
+ let active;
+
+ function entry({id,player,openedAt,card,mine},admin){
+  const rarity=cardRarities.find(rarity=>rarity.id===card.rarity);
+  const rating=levelRating(card.id,card.difficulty,card.rank);
+  const face=levelFaceMarkup(rating,'announcement-face')||'<img class="announcement-face" src="'+cardFace(card.difficulty)+'" alt="">';
+  return '<li class="announcement-entry" data-card-rarity="'+rarity.id+'">'+
+   '<span class="announcement-difficulty" role="img" aria-label="'+enc(rating.label)+'" title="'+enc(rating.label)+'">'+face+'</span>'+
+   '<span class="announcement-card"><strong>'+gdText(card.name)+'</strong><span>'+rarityBadge(rarity)+
+   (card.finish==='standard'?'':'<span>'+finishLabels[card.finish]+'</span>')+'</span></span>'+
+   '<span class="announcement-player"><b>'+enc(player)+'</b><time datetime="'+new Date(openedAt).toISOString()+'">'+historyDate(openedAt)+'</time></span>'+
+   (mine||admin?'<button type="button" class="outline announcement-remove" data-remove-announcement="'+id+'" aria-label="'+
+    enc('Remove announcement for '+card.name)+'">'+gdText('Remove')+'</button>':'')+'</li>';
+ }
+
+ async function load(screen,force=false){
+  if(screen!==active||screen.reading&&!force)return;
+  screen.reading?.abort();
+  const reading=new AbortController();
+  screen.reading=reading;
+  try{
+   const data=await gameRead('gacha-announcements',{},AbortSignal.any([reading.signal,screen.controller.signal,AbortSignal.timeout(12000)]));
+   if(screen!==active||reading.signal.aborted)return;
+   const signature=JSON.stringify(data);
+   if(signature!==screen.signature){
+    screen.signature=signature;
+    screen.list.innerHTML=data.entries.length?'<ol class="announcement-list">'+data.entries.map(item=>entry(item,data.admin)).join('')+'</ol>':
+     '<p class="announcement-empty">'+(data.sandbox?'Announcements are unavailable in the admin test save.':'No Exotic or higher pulls have been announced yet.')+'</p>';
+   }
+   screen.share.checked=data.sharing;
+   screen.clear.disabled=!data.entries.some(item=>item.mine);
+   screen.clearAll.hidden=!data.admin;
+   screen.clearAll.disabled=!data.entries.length;
+   screen.share.disabled=Boolean(data.sandbox);
+   screen.status.textContent='';
+  }catch(error){
+   if(screen===active&&!reading.signal.aborted)screen.status.textContent=error.message;
+  }finally{if(screen.reading===reading)screen.reading=null;}
+ }
+
+ function leave(){
+  if(!active)return;
+  active.controller.abort();
+  clearInterval(active.timer);
+  active=null;
+ }
+
+ function show(host){
+  leave();
+  host.innerHTML='<section class="gacha-announcements gd-list-board" aria-labelledby="announcementTitle">'+
+   '<div class="station-heading"><h2 id="announcementTitle">'+ico('bell')+gdText('Gacha Announcements')+'</h2></div>'+
+   '<p>See the latest 20 Exotic and higher pulls from all players.</p>'+
+   '<div class="announcement-tools"><label><input type="checkbox" data-announcement-share disabled> Share my future pulls</label>'+
+   '<button type="button" class="outline" data-announcement-clear disabled>'+gdText('Clear mine')+'</button>'+
+   '<button type="button" class="outline" data-announcement-clear-all hidden>'+gdText('Clear all')+'</button></div>'+
+   '<div data-announcement-rows></div><p role="status" data-announcement-status>Loading announcements…</p></section>';
+  const select=selector=>host.querySelector(selector);
+  const screen={controller:new AbortController(),list:select('[data-announcement-rows]'),share:select('[data-announcement-share]'),
+   clear:select('[data-announcement-clear]'),clearAll:select('[data-announcement-clear-all]'),status:select('[data-announcement-status]')};
+  active=screen;
+
+  async function change(action,args){
+   if(screen.changing)return;
+   screen.changing=true;
+   screen.reading?.abort();
+   screen.share.disabled=true;
+   host.setAttribute('aria-busy','true');
+   try{
+    const {wallet}=await gameCommand('gacha.announcements.'+action,args,'announcements');
+    if(wallet)applyWallet(wallet);
+    await load(screen,true);
+   }catch(error){
+    if(screen===active){
+     if(action==='sharing')screen.share.checked=!args.enabled;
+     screen.share.disabled=false;
+     screen.status.textContent=error.message;
+    }
+   }finally{
+    screen.changing=false;
+    host.removeAttribute('aria-busy');
+   }
+  }
+
+  screen.share.onchange=()=>change('sharing',{enabled:screen.share.checked});
+  screen.clear.onclick=()=>{
+   if(window.confirm('Remove your pulls from Gacha Announcements?'))change('remove',{});
+  };
+  screen.clearAll.onclick=()=>{
+   if(window.confirm('Clear Gacha Announcements for everyone?'))change('remove',{all:true});
+  };
+  screen.list.onclick=event=>{
+   const button=event.target.closest('[data-remove-announcement]');
+   if(button)change('remove',{id:Number(button.dataset.removeAnnouncement)});
+  };
+  const refresh=()=>{if(!document.hidden&&!screen.changing)load(screen);};
+  document.addEventListener('visibilitychange',refresh,{signal:screen.controller.signal});
+  screen.timer=setInterval(refresh,15000);
+  load(screen);
+ }
+
+ return {show,leave};
+}

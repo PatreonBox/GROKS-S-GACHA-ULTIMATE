@@ -29,7 +29,8 @@ export const arenas=[
 ];
 const finishStatsVersion=4;
 const conditionStatsVersion=5;
-export const combatStatsVersion=conditionStatsVersion;
+const variedStatsVersion=6;
+export const combatStatsVersion=variedStatsVersion;
 export const combatPower=stats=>stats.maxHp+3*stats.attack;
 export function arenaPlayerXp(battle){
  if(!battle)return 0;
@@ -46,6 +47,13 @@ const weakestExtremeHp=extremeStage(0).hp;
 const directHits=new Set(['strike','pulse','retaliate']);
 const areaTargets=new Set(['allEnemies','allOthers','neighbors','markedOthers','shieldedOthers','weakOthers']);
 const nextBasicStaggered=(u,seq)=>(u.staggerUntil||0)>seq;
+const fixedStrengthRanks=new Set([1,10,11,50,51,150,151,500,501,1629]);
+
+function rankedHealthOffset(id,hp){
+ const hash=Math.imul(id^(id>>>16),0x45d9f3b);
+ const share=(Math.imul(hash^(hash>>>16),0x45d9f3b)>>>0)/2**32;
+ return Math.round(hp*(share-.5)*.18);
+}
 
 export function statsFor(row,progress,version=combatStatsVersion,finish='standard',condition=0){
  const secret=row[6]===impossibleCategory,tier=secret?10:Math.max(0,difficulties.indexOf(row[6])),id=Number(row[0]),role=id%3;
@@ -54,6 +62,7 @@ export function statsFor(row,progress,version=combatStatsVersion,finish='standar
  const secretStrength=secret?Math.max(0,(impossibleCount-rank)/(impossibleCount-1)):0;
  const stage=secret?{name:'Impossible',hp:330_000_000+24_000_000*secretStrength,legacyStrength:1}:tier===10?extremeStage(rank):null;
  const modern=version>=2,ranked=modern&&stage;
+ const varied=version>=variedStatsVersion&&ranked&&!secret;
  const grade=clamp((Number(row[11])||0)/36,0,1),base=420*2**tier*(1+.10*grade);
  const rawHp=Math.round(ranked?stage.hp:secret?660000+40000*secretStrength:stage?550000*stage.legacyStrength:base*[1,.97,1.07][role]);
  const rawAttack=Math.round(ranked?stage.hp*.34:secret?226000+18000*secretStrength:stage?188000*stage.legacyStrength:base*.32*[1,1.07,.96][role]);
@@ -72,18 +81,27 @@ export function statsFor(row,progress,version=combatStatsVersion,finish='standar
  const late=Math.max(0,growth.level-legacyCardLevelCap),lateCap=Math.max(0,growth.cap-legacyCardLevelCap);
  // Extra levels give steady gains while preserving the gap to the next demon band.
  const strongerBandHp=ranked?stage.strongerBandHp:modern&&tier===9?weakestExtremeHp:undefined;
+ // Keep part of the gap between adjacent bands at max level so a tight band keeps its own stat curve.
  const lateRate=(rate,cap,upper)=>lateCap&&upper?
-  clamp((upper-1-cap)/(cap*lateCap),0,rate):rate;
+  clamp((upper-1-cap)*(varied?.66:1)/(cap*lateCap),0,rate):rate;
+ const strongerBandAttack=strongerBandHp&&Math.round(strongerBandHp*.34);
  const hpRate=lateRate(.01,hpCap,strongerBandHp);
- const attackRate=lateRate(.012,attackCap,strongerBandHp&&Math.round(strongerBandHp*.34));
+ const attackRate=lateRate(.012,attackCap,strongerBandAttack);
+ const maximumHp=Math.round(hpCap*(1+lateCap*hpRate)),maximumAttack=Math.round(attackCap*(1+lateCap*attackRate));
+ // Trade one attack for three HP out of the card's late-level growth.
+ const hpGrowth=Math.floor(rawHp*hpRate*lateCap),attackGrowth=Math.floor(rawAttack*attackRate*lateCap);
+ const ceilingOffset=varied&&!fixedStrengthRanks.has(rank)?clamp(rankedHealthOffset(id,hpCap),
+  -Math.min(hpGrowth,strongerBandAttack?3*Math.max(0,strongerBandAttack-1-maximumAttack):Infinity),
+  Math.min(3*attackGrowth,strongerBandHp?Math.max(0,strongerBandHp-1-maximumHp):Infinity)):0;
+ const hpOffset=Math.round(ceilingOffset*late/Math.max(1,lateCap)),attackOffset=Math.round(hpOffset/3);
  const finishFactor=version>=finishStatsVersion?finishCombatMultiplier(finish):1;
  const paperFactor=version>=conditionStatsVersion?conditionMultiplier(condition):1;
  const scale=amount=>Math.round(amount*finishFactor*paperFactor);
- const maxHp=scale(Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate)));
- const attack=scale(Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate)));
+ const maxHp=scale(Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate))+hpOffset);
+ const attack=scale(Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate))-attackOffset);
  return {tier,maxHp,attack,level:growth.level,levelHp:maxHp-scale(trainedHp),levelAttack:attack-scale(trainedAttack),
   role:titles[role],recovery:60+24*tier,drillCap,training,hpGain:scale(trainedHp)-scale(rawHp),attackGain:scale(trainedAttack)-scale(rawAttack),
-  ...(stage?{stage:stage.name,hpCap:scale(Math.round(hpCap*(1+lateCap*hpRate))),attackCap:scale(Math.round(attackCap*(1+lateCap*attackRate)))}:{})};
+  ...(stage?{stage:stage.name,hpCap:scale(maximumHp+ceilingOffset),attackCap:scale(maximumAttack-Math.round(ceilingOffset/3))}:{})};
 }
 export function ownedPrintStats(card,wallet,key){
  return statsFor(card.row,copyProgress(card,wallet,key),undefined,finishOf(key),copyCondition(card,key));

@@ -38,6 +38,7 @@ import {demonKeyRestockMs,keyLimit,releaseAchievementKeys,rewardDemonKeys} from 
 import {dailyRewardView,prepareDailyReward,restoreDailyReceipts} from './daily-rewards.mjs';
 import {archivedMergeRequest,mergeHistory,recordMerge} from './merge-history.mjs';
 import {gachaHistory,recordGachaOpening} from './gacha-history.mjs';
+import {announceGachaOpening,gachaAnnouncements,removeGachaAnnouncements} from './gacha-announcements.mjs';
 import {activeBan,banResponse,requireUnbanned,unbannedSql} from './ban-status.mjs';
 import {setLuckOverride} from './admin-luck.mjs';
 import {playtestTarget} from '../web/admin-rules.js';
@@ -184,7 +185,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
 }
 
-async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups,arcadeScore}){
+async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups,arcadeScore,announcementAdmin=false}){
  const id=record.player_id,version=record.revision+1;
  // Concurrent retries share a request ID. Only the winning write may update cards.
  const writeId=crypto.randomUUID();
@@ -219,7 +220,11 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
    ON CONFLICT(player_id,level_id) DO UPDATE SET card=excluded.card`).bind(id,chunk,id,version,writeId));
  }
  if(mergeGroups)statements.push(...recordMerge(db,id,wallet.lastMerge,mergeGroups,{fingerprint,preview:result.preview},now,guard,version,writeId));
- if(opening&&!opening.adminTest)statements.push(recordGachaOpening(db,id,opening,now,guard,version,writeId));
+ if(opening&&!opening.adminTest){
+  statements.push(recordGachaOpening(db,id,opening,now,guard,version,writeId));
+  if(wallet.shareGachaPulls!==false)statements.push(...announceGachaOpening(db,id,opening,now,guard,version,writeId));
+ }
+ if(action==='gacha.announcements.remove')statements.push(removeGachaAnnouncements(db,id,result,announcementAdmin,guard,version,writeId));
  statements.push(
   db.prepare(`INSERT INTO game_requests(player_id,request_id,result,created_at)
    SELECT ?,?,?,? WHERE ${guard}`).bind(id,requestId,JSON.stringify({action,fingerprint,coinEconomyVersion,result,reward,openingId:opening?.id,
@@ -298,6 +303,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const passiveMine=['mine.collect','mine.return','mine.afk.claim'].includes(action);
  const dailyClaim=action==='daily.reward.claim';
  if(admin&&!administrator)reject('Admin tools are unavailable for this account.',403);
+ if(action==='gacha.announcements.remove'&&args.all===true&&!administrator)reject('Only the owner can clear all announcements.',403);
  if(cardAdmin&&Object.keys(args).length)reject('This card command applies to your own save.');
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
  const resetKingdom=reset&&resetKingdomOption(args.resetKingdom);
@@ -420,7 +426,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(action==='difficulty.finish')arcadeScore={mode:'training',course:difficultyMergeCourse,score:result.score};
   if(['remix.finish','remix.checkpoint'].includes(action)&&priorRemix?.mode==='endless')
    arcadeScore={mode:'endless',course:String(priorRemix.id),score:result.survivedSeconds};
-  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore})){
+  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore,announcementAdmin:administrator})){
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward,opening};
   }
  }
@@ -721,6 +727,7 @@ export function gameRoutes(readJson,hasArt){
     })});
    }
    if(view==='gacha-activity')return json({activity:await gachaActivity(db,record)});
+   if(view==='gacha-announcements')return json({'gacha-announcements':await gachaAnnouncements(db,record,admin)});
    if(view==='merge-history')return json({'merge-history':await mergeHistory(db,record.player_id,url.searchParams)});
    if(view==='gacha-history'&&JSON.parse(record.wallet).pending)await refreshAchievementWallet(db,record);
    if(view==='gacha-history')return json({'gacha-history':await gachaHistory(db,record.player_id,{

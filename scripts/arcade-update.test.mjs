@@ -206,10 +206,11 @@ test('normal wave clears traverse the same speed portals during play and replay'
   const course=makeCourse(remix),wave=newAttempt(course),step=remixStep(remix),trace=[];
   let status,ticks=0,turns=0,mini=false,dual=false,inverted=false;
   do{
-   const {top,bottom}=tunnelAt(course,wave.x+(wave.dual?44:8));
+   const dualShips=wave.dual&&!course.dualWave;
+   const {top,bottom}=tunnelAt(course,wave.x+(dualShips?44:8));
    const slack=course.dualAt?4:course.formPortals?6:12,upright=wave.gravity>0;
    const rising=wave.held===upright;
-   const held=wave.dual?wave.y+wave.vy*.16>bottom-22:
+   const held=dualShips?wave.y+wave.vy*.16>bottom-22:
     (wave.time>=.685||!course.dualAt&&!course.formPortals)&&(wave.y>(top+bottom)/2+(rising?-slack:slack))===upright;
    if(held!==wave.held){wave.waveTurns.push([0,held]);trace.push([ticks,'wave',[0,held]]);}
    status=advanceRunner(wave,course,remix,step);ticks++;
@@ -217,7 +218,13 @@ test('normal wave clears traverse the same speed portals during play and replay'
    mini||=wave.mini;dual||=wave.dual||false;inverted||=wave.gravity<0;
   }while(status==='running');
   assert.equal(status,'clear',remix.level);
-  if(remix.mark==='RINGS')assert.ok(mini&&inverted);
+  if(remix.mark==='RINGS'){
+   assert.ok(mini&&inverted&&dual);
+   assert.equal(wave.dual,false);
+   assert.deepEqual(course.formPortals.filter(portal=>portal.dual!==undefined).map(portal=>portal.dual),[true,false]);
+   assert.ok(course.formPortals.some(portal=>portal.wave));
+   assert.ok(course.tunnel.every((node,index)=>!index||node.x>course.tunnel[index-1].x));
+  }
   if(course.dualAt){
    assert.ok(mini&&dual);
    assert.ok(course.hazards.some(hazard=>hazard.kind==='divider'));

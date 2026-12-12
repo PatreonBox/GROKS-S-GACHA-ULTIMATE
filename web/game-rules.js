@@ -301,6 +301,16 @@ const rules={
   requireRule(validRevealMinimum(args.minimum),'Choose a rare cutscene tier or Off.');
   w.rareRevealMinimum=args.minimum;
  }},
+ 'gacha.announcements.sharing':{run:({w,args})=>{
+  requireRule(typeof args.enabled==='boolean','Choose whether to share future pulls.');
+  w.shareGachaPulls=args.enabled;
+ }},
+ 'gacha.announcements.remove':{run:({args})=>{
+  const {id,all}=args;
+  requireRule((id===undefined||Number.isSafeInteger(id)&&id>0)&&(all===undefined||all===true&&id===undefined),
+   'Choose valid announcements to remove.');
+  return {id,all};
+ }},
  'trade.settings':{run:({w,args})=>{
   requireRule(typeof args.enabled==='boolean'&&validTradeMinimum(args.minimum),'Choose valid Trade settings.');
   w.trade={enabled:args.enabled,minimum:args.minimum};

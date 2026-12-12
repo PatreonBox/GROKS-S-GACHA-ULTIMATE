@@ -1,7 +1,7 @@
 import {coastsOnRunway,waveRise,waveRunwaySeconds} from './remix-wave.js';
 import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-keys.js';
 import {arcadeDistanceAt,arcadeSpeed,gdArcadeSpeed,gdCubePhysics,gdStep,gdFlightVelocity,
- gdBallPhysics,gdBallSpin,gdUfoImpulse,speedChart} from './arcade-speeds.js';
+ gdBallPhysics,ballFlipVelocity,gdBallSpin,gdUfoImpulse,speedChart} from './arcade-speeds.js';
 import {amethystFlightChart,amethystIntroPhysics,amethystGatePhysics,amethystRhythmLayout,amethystRhythmMotion,amethystPillarChart,amethystPillarOrbs,
  amethystSeconds,gdUfoOrbVelocity,stepUfoArc,ufoPhysics} from './remix-ufo.js';
 
@@ -28,7 +28,9 @@ const naturalFunkTempoVersion=25;
 const referenceMotionVersion=26;
 const referenceFlightVersion=27;
 const landingVersion=28;
-export const remixPhysicsVersion=landingVersion;
+const gentleBallVersion=29;
+const ninePortalsVersion=29;
+export const remixPhysicsVersion=ninePortalsVersion;
 export const remixStep=(remix,version=remixPhysicsVersion)=>
  version>=referenceFlightVersion||remix?.mode==='cube'&&version>=referenceMotionVersion?gdStep:STEP;
 export const endlessPickupInterval=10,endlessPickupLimit=20;
@@ -369,6 +371,24 @@ function appendNineMiniRoom(nodes,left,right,index,seed){
  nodes.push({x:right,...mouth});
 }
 
+function appendNineDualRoom(course,nodes,portals,left,right){
+ const mouth={top:CEILING,bottom:FLOOR};
+ const start=left+150,end=right-170;
+ course.dualWave=true;
+ course.dualAxis=waveMouth;
+ portals.push({x:start,dual:true},{x:end,dual:false});
+ nodes.push({x:start,...mouth});
+ const heights=[47,60,52,67,43,62];
+ let x=start+144;
+ for(const [i,height] of heights.entries()){
+  nodes.push({x:x-height,...mouth},
+   {x,top:CEILING+(i%3===1?0:height),bottom:FLOOR-(i%3===0?0:height)},
+   {x:x+height,...mouth});
+  x+=174+(i%3)*13;
+ }
+ nodes.push({x:end,...mouth},{x:right,...mouth});
+}
+
 function nineCirclesCourse(course,version){
  const style=waveRoomStyles.RINGS;
  const eased=version>=readableNineCirclesVersion;
@@ -378,11 +398,13 @@ function nineCirclesCourse(course,version){
   [23.1,27.4,true,-1,54],[27.4,32,false,1,58]
  ];
  const nodes=[{x:-VIEW_WIDTH,top:CEILING,bottom:FLOOR}],portals=[];
+ if(version>=ninePortalsVersion)portals.push({x:arcadeDistanceAt(course,.65),wave:true});
  let previous=[false,1];
  for(const [i,[start,end,mini,gravity,half]] of rooms.entries()){
   const x=arcadeDistanceAt(course,start),right=arcadeDistanceAt(course,end),form=[mini,gravity];
   recordWaveForm(portals,x,previous,form);
-  if(eased&&mini)appendNineMiniRoom(nodes,x,right,i,4284013);
+  if(version>=ninePortalsVersion&&i===rooms.length-1)appendNineDualRoom(course,nodes,portals,x,right);
+  else if(eased&&mini)appendNineMiniRoom(nodes,x,right,i,4284013);
   else{
    const loosen=mini&&version>=arcadeBalanceVersion;
    appendWaveRoom(nodes,x,right,style,i,4284013,{mini,half:half+(eased?6:loosen?10:0),
@@ -837,8 +859,9 @@ const blinkMedia={
  blackBanks:true,videoBackdrop:'/arcade-video/ispy-medal.mp4',poster:'/arcade-art/ispy-medal.webp'
 };
 
-function blinkChamber(course,gates,from,to,chart,seed){
+function blinkChamber(course,gates,from,to,chart,seed,version){
  const {top,bottom}=ballPassage(course,from,to),tile=30;
+ const gentler=version>=gentleBallVersion;
  const xToSeconds=x=>x/course.speed;
  function wall(x,width,depth,ceiling){
   course.hazards.push({...block(x,ceiling?top:bottom-depth,width,depth),tile});
@@ -856,24 +879,24 @@ function blinkChamber(course,gates,from,to,chart,seed){
   const variation=seed===null?index:Math.floor(roomRandom(seed,index,8)*9);
   const source=ceiling?top:bottom,sign=ceiling?1:-1;
   course.spyCues.push({x,y:source+sign*36,ceiling});
-  teeth(x+55,ceiling,1);
+  teeth(x+(gentler?72:55),ceiling,1);
   teeth(x-29,!ceiling,2);
   if(move==='return'){
-   const lead=68+variation%3*3,flight=xToSeconds(lead);
-   const distance=gdBallPhysics.launch[3]*flight+.5*gdBallPhysics.gravity*flight*(flight+gdStep);
+   const lead=(gentler?78:68)+variation%3*3,flight=xToSeconds(lead);
+   const distance=ballFlipVelocity(3,!gentler)*flight+.5*gdBallPhysics.gravity*flight*(flight+gdStep);
    course.orbs.push({id:index,x:x+lead,y:source+sign*(BALL_RADIUS+distance),
     rx:18,ry:28,gravity:true,power:150});
    wall(x+116,120,90,!ceiling);
    wall(x+116,120,30,ceiling);
   }else{
-   wall(x+98,60,move==='riser'?60:30,ceiling);
+   wall(x+(gentler?111:98),60,move==='riser'?60:30,ceiling);
    if(move==='riser'||move==='relay'){
     const landing=move==='riser'?60:30;
     wall(x+66,move==='relay'?(beat>.5?300:240):180,landing,!ceiling);
     if(move==='relay'){
      const next=x+beat*course.speed;
      course.spyCues.push({x:next,y:(ceiling?bottom:top)-sign*(landing+30),ceiling:!ceiling});
-     teeth(next+50,!ceiling,1,landing);
+     teeth(next+(gentler?65:50),!ceiling,1,landing);
     }
    }
   }
@@ -915,7 +938,7 @@ function spyCourse(version){
   const speed=gdArcadeSpeed[3],duration=31,end=speed*duration;
   const course={mode:'ball',speed,speedTier:3,duration,end,gaps:[],...blinkMedia};
   const gates=blinkChart.map(([time],index)=>({x:time*speed,index}));
-  blinkChamber(course,gates,0,end+VIEW_WIDTH,blinkChart,null);
+  blinkChamber(course,gates,0,end+VIEW_WIDTH,blinkChart,null,version);
   course.requiredOrbs=course.orbs.length;
   return course;
  }
@@ -1493,7 +1516,7 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
   }else if(hive){
    hivePassage(course,gates,begin,tail);
   }else if(spy){
-   if(referenceSpy)blinkChamber(course,gates,begin,tail,blinkChart,seed);
+   if(referenceSpy)blinkChamber(course,gates,begin,tail,blinkChart,seed,version);
    else spyChamber(course,gates,begin,tail,version);
   }else if(ball){
    course.gates=gates;
@@ -1660,7 +1683,7 @@ function rollBall(s,course,dt,beforeX,beforeY){
   if(s.ground||orb){
    s.gravity=-s.gravity;s.ground=false;s.queued=0;s.event=orb?'orb':'flip';
    if(orb){s.orbs.add(orb.id);s.lastOrb=orb;s.vy=s.gravity*orb.power;}
-   else if(reference)s.vy=s.gravity*gdBallPhysics.launch[tier];
+   else if(reference)s.vy=s.gravity*ballFlipVelocity(tier,course.waveVersion<gentleBallVersion);
   }
  }
  const acceleration=reference?gdBallPhysics.gravity:BALL_GRAVITY;
@@ -1732,14 +1755,16 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
  if(course.dualAt&&s.x>=course.dualAt&&!s.dual){
   s.dual=true;s.mini=false;s.y=beforeY=course.dualSpawn;s.vy=0;s.angle=0;s.event='dual';
  }
- const mode=s.dual?'ship':course.mode;
+ const mode=s.dual&&!course.dualWave?'ship':course.mode;
  const reference=course.waveVersion>=referenceFlightVersion;
  const edgeLandings=course.waveVersion>=landingVersion;
  if(course.miniAt&&s.x>=course.miniAt&&!s.mini&&!s.dual){s.mini=true;s.event='mini'}
- if(course.formPortals)for(const {x,mini,gravity} of course.formPortals){
+ if(course.formPortals)for(const {x,mini,gravity,dual,wave} of course.formPortals){
   if(x<=beforeX||x>s.x)continue;
   if(mini!==undefined){s.mini=mini;s.event='mini';}
   if(gravity!==undefined){s.gravity=gravity;s.event='gravityPortal';}
+  if(dual!==undefined){s.dual=dual;s.event=dual?'dual':'dualExit';}
+  if(wave)s.event='wavePortal';
  }
  if(mode==='cube'){
   const physics=course.cubePhysics,feet=physics?.groundHalf??CUBE_RADIUS;
