@@ -94,7 +94,7 @@ export function replayRemix(remix,session,proof,now,{finale=false}={}) {
 }
 
 export function replayTidalVideo(session,proof,now){
- if(![2,4,5,6,7,8,tidalVideoVersion].includes(session.video))throw Error('This recording attempt has expired. Start a new Tidal Wave attempt.');
+ if(![2,4,5,6,7,8,9,tidalVideoVersion].includes(session.video))throw Error('This recording attempt has expired. Start a new Tidal Wave attempt.');
  const length=tidalLengthFor(session.video);
  const run=newTidalWave(session.video);
  const result=replay(proof,{

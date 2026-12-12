@@ -2625,19 +2625,19 @@ test('Portal lane changes draw a fading trail behind the upright or inverted cub
 
 test('Meme Arcade rewards a verified Tidal Wave cut once, including an older clear',async()=>{
  const f=fixture(),player=await f.open();
- const remix=findRemix(86407629),course=makeCourse(remix),runner=newAttempt(course),trace=[];
+ const remix=findRemix(86407629),course=makeCourse(remix),runner=newAttempt(course),step=remixStep(remix),trace=[];
  f.store(player.id,w=>{w.playerXp=playerXpAt(4);w.ownedCubes=['02','13','39','22'];w.remixBest={[remix.id]:100};});
  let ticks=0,outcome;
  do{
   const {top,bottom}=tunnelAt(course,runner.x+9),held=runner.y>(top+bottom)/2;
   if(held!==runner.held){runner.held=held;trace.push([ticks,'held',held]);}
-  outcome=advanceRunner(runner,course,remix,STEP);ticks++;
+  outcome=advanceRunner(runner,course,remix,step);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
  assert.equal(remix.finish,94);
  async function start(){
   const {result}=await f.command(player,'remix.begin',{id:remix.id,mode:'normal',version:remixPhysicsVersion}).then(r=>r.json());
-  f.store(player.id,w=>{w.remixRun.start-=ticks*STEP*1000+1000;});
+  f.store(player.id,w=>{w.remixRun.start-=ticks*step*1000+1000;});
   return {token:result.token,proof:{ticks,trace}};
  }
  const args=await start(),before=await f.wallet(player),requestId=crypto.randomUUID();
@@ -2707,11 +2707,11 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  assert.equal(run.interval,10);
  assert.equal(run.keysRemaining,1);
  assert.equal(run.resetsAt,reset);
- const before=await f.wallet(player),intervalTicks=Math.round(run.interval/STEP);
+ const step=remixStep(remix),before=await f.wallet(player),intervalTicks=Math.round(run.interval/step);
  for(let tick=0;tick<2*intervalTicks;tick++){
   const {top,bottom}=tunnelAt(course,runner.x+12),offset=runner.y-(top+bottom)/2;
   if(Math.abs(offset)>5&&(offset>0)!==runner.held){runner.held=offset>0;trace.push([tick,'held',runner.held]);}
-  assert.equal(advanceRunner(runner,course,remix,STEP),'running');
+  assert.equal(advanceRunner(runner,course,remix,step),'running');
  }
  const first={token:run.token,proof:{ticks:intervalTicks,trace:trace.filter(event=>event[0]<intervalTicks)}};
  assert.equal((await f.command(player,'remix.checkpoint',first)).status,400);
@@ -2766,7 +2766,7 @@ test('Endless rooms carry each course form and platform style across generated s
   const layout=createEndlessCourse(remix,session.seed),wave=newAttempt(layout),trace=[];
   assert.equal(layout.mode,'wave');
   let mini=false,inverted=false;
-  const ticks=Math.round(40/STEP);
+  const step=remixStep(remix),ticks=Math.round(40/step);
   for(let tick=0;tick<ticks;tick++){
    if(wave.time>=.685){
     const {top,bottom}=tunnelAt(layout,wave.x+8),upright=wave.gravity>0;
@@ -2774,7 +2774,7 @@ test('Endless rooms carry each course form and platform style across generated s
     const held=(wave.y>(top+bottom)/2+(up?-6:6))===upright;
     if(held!==wave.held){wave.held=held;trace.push([tick,'held',held]);}
    }
-   assert.equal(advanceRunner(wave,layout,remix,STEP),'running');
+   assert.equal(advanceRunner(wave,layout,remix,step),'running');
    mini||=wave.mini;inverted||=wave.gravity<0;
   }
   assert.ok(mini,remix.level);
@@ -2792,7 +2792,7 @@ test('Endless rooms carry each course form and platform style across generated s
 test('Endless replays skip missed keys, grant twenty pickups and continue beyond five minutes',()=>{
  const remix=findRemix(86407629),session={seed:2026,start:0,version:remixPhysicsVersion};
  const course=createEndlessCourse(remix,session.seed),runner=newAttempt(course),wallet={playerXp:0};
- const milestoneTicks=Math.round(10/STEP);
+ const step=remixStep(remix),milestoneTicks=Math.round(10/step);
  let ticks=0;
  for(let elapsed=10;elapsed<=310;elapsed+=10){
   const from=ticks,trace=[];
@@ -2801,7 +2801,7 @@ test('Endless replays skip missed keys, grant twenty pickups and continue beyond
    const skipFirst=distance>-150&&distance<55?36:0;
    const offset=runner.y-(top+bottom)/2-skipFirst;
    if(Math.abs(offset)>5&&(offset>0)!==runner.held){runner.held=offset>0;trace.push([ticks,'held',runner.held]);}
-   assert.equal(advanceRunner(runner,course,remix,STEP),'running');
+   assert.equal(advanceRunner(runner,course,remix,step),'running');
   }
   const result=rewardEndlessRemix(wallet,session,remix,replayEndlessRemix(remix,session,{from,ticks,trace},elapsed*1000),elapsed*1000);
   assert.equal(result.survivedSeconds,elapsed);
@@ -4163,16 +4163,17 @@ test('LIMBO reveals keys at the mini portal, finishes after the outro and pays t
  assert.equal(course.duration,limboTrackSeconds);
  assert.equal(course.musicLoop,false);
  assert.ok(shuffleEnds>22&&course.duration-shuffleEnds>.5&&course.duration-shuffleEnds<1);
+ const step=remixStep(remix);
  let ticks=0,outcome;
  do{
-  if(ticks%8===0){
-   const distance=8*STEP*course.speed,ahead=runner.x+distance;
+  if(ticks%10===0){
+   const distance=10*step*course.speed,ahead=runner.x+distance;
    const {top,bottom}=tunnelAt(course,ahead);
    const height=distance+Math.min(distance,Math.max(0,ahead-course.miniAt));
    const room=runner.held?runner.y-height-top:bottom-runner.y-height;
    if(room<14){runner.held=!runner.held;trace.push([ticks,'held',runner.held]);}
   }
-  outcome=advanceRunner(runner,course,remix,STEP);ticks++;
+  outcome=advanceRunner(runner,course,remix,step);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
  assert.equal(runner.mini,true);
@@ -4182,7 +4183,7 @@ test('LIMBO reveals keys at the mini portal, finishes after the outro and pays t
  assert.equal(new Set(starting).size,8);
  assert.equal(swaps.length,16);
  assert.equal((await f.command(player,'remix.finish',{token:attempt.token,proof:{key:answer}})).status,400);
- t.mock.timers.setTime(start+Math.ceil(ticks*STEP*1000));
+ t.mock.timers.setTime(start+Math.ceil(ticks*step*1000));
  const requestId=crypto.randomUUID(),args={token:attempt.token,proof:{ticks,trace,key:answer}};
  assert.equal((await f.command(player,'remix.finish',{token:attempt.token,proof:{ticks,trace}})).status,400);
  const wins=await Promise.all([f.command(player,'remix.finish',args,requestId),f.command(player,'remix.finish',args,requestId)]);
@@ -4278,20 +4279,27 @@ test('Bloodbath narrows the 3× passage by 0.22 blocks and replays a full ship c
  assert.ok(endless.firstGate>0);
  assert.deepEqual(tunnelAt(endless,boundary+130),shared);
  checkClearance(endless);
- const ship=newAttempt(course),trace=[];
- let outcome,ticks=0;
- do{
-  if(ticks%20===0){
-   const {top,bottom}=tunnelAt(course,ship.x+70);
-   const held=ship.y+ship.vy*.22>(top+bottom)/2+(ship.held?-2:2);
-   if(held!==ship.held){ship.held=held;trace.push([ticks,'held',held]);}
+ for(const version of [6,remixPhysicsVersion]){
+  const layout=makeCourse(remix,{version}),ship=newAttempt(layout),trace=[],step=remixStep(remix,version);
+  const reference=version===remixPhysicsVersion,interval=reference?8:20;
+  if(reference){
+   const release=newAttempt(layout);
+   advanceRunner(release,layout,remix,step);
+   assert.ok(Math.abs(release.vy-.9582*3600*.48*step)<1e-9);
   }
-  outcome=advanceRunner(ship,course,remix,STEP);ticks++;
- }while(outcome==='running');
- assert.equal(outcome,'clear');
- assert.ok(Math.abs(ship.time-course.end/course.speed)<STEP);
- assert.equal(replayRemix(remix,{version:6,start:0},{ticks,trace},19000),100);
- assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},19000),100);
+  let outcome,ticks=0;
+  do{
+   if(ticks%interval===0){
+    const {top,bottom}=tunnelAt(layout,ship.x+layout.speed*(reference?.13:.15));
+    const held=ship.y+ship.vy*(reference?.16:.22)>(top+bottom)/2;
+    if(held!==ship.held){ship.held=held;trace.push([ticks,'held',held]);}
+   }
+   outcome=advanceRunner(ship,layout,remix,step);ticks++;
+  }while(outcome==='running');
+  assert.equal(outcome,'clear');
+  assert.ok(Math.abs(ship.time-layout.end/layout.speed)<step);
+  assert.equal(replayRemix(remix,{version,start:0},{ticks,trace},19000),100);
+ }
 });
 
 test('Retired arcade courses stay out of the list without erasing their saved completion',async()=>{
@@ -4478,27 +4486,34 @@ test('Future Funk starts at 3:57, requires three pink orbs from 4:20 and clears 
 });
 
 test('iSpy rolls in ball mode and has a reachable route that requires every blue gravity orb',()=>{
- const remix=findRemix(89886591),course=makeCourse(remix);
+ const remix=findRemix(89886591),course=makeCourse(remix),step=remixStep(remix);
  assert.equal(course.mode,'ball');
- assert.equal(course.speed,468);
+ assert.ok(Math.abs(course.speed-468)<.001);
+ assert.equal(course.duration,31);
+ assert.equal(course.videoBackdrop,'/arcade-video/ispy-medal.mp4');
+ assert.equal(course.poster,'/arcade-art/ispy-medal.webp');
  assert.ok(course.blackBanks);
- assert.equal(createEndlessCourse(remix,243).speed,468);
+ assert.equal(createEndlessCourse(remix,243).speed,course.speed);
  assert.equal(makeCourse(remix,{version:19}).speed,282);
  assert.ok(course.gates.length>makeCourse(remix,{version:21}).gates.length);
  assert.ok(new Set(course.hazards.filter(hazard=>hazard.kind==='block').map(block=>block.maxY-block.minY)).size>=3);
  assert.equal(makeCourse(remix,{version:9}).mode,'cube');
  assert.equal(createEndlessCourse(remix,243).mode,'ball');
  assert.equal(createEndlessCourse(remix,243,9).mode,'cube');
- for(const miss of [false,true]){
-  const runner=newAttempt(course),trace=[],orbs=new Map(course.orbs.map(orb=>[orb.id,orb.x]));
-  const inputs=course.gates.flatMap(gate=>orbs.has(gate.index)&&!(miss&&gate.index===1)?[gate.x,orbs.get(gate.index)]:[gate.x]);
+ assert.ok(course.spyCues.length>course.gates.length);
+ const launch=newAttempt(course);
+ pressRunner(launch);advanceRunner(launch,course,remix,step);
+ assert.ok(Math.abs(launch.vy+(11.230032*60+.9582*3600*step)*.6)<1e-9);
+ for(const {miss,shift} of [{miss:false,shift:-9},{miss:false,shift:9},{miss:true,shift:0}]){
+  const runner=newAttempt(course),trace=[];
+  const inputs=[...course.spyCues,...course.orbs.slice(Number(miss))].map(cue=>cue.x+shift).sort((a,b)=>a-b);
   let next=0,ticks=0,result;
   do{
    if(runner.x>=inputs[next]){
     pressRunner(runner);runner.held=false;next++;
     trace.push([ticks,'press',null],[ticks,'held',false]);
    }
-   result=advanceRunner(runner,course,remix,STEP);ticks++;
+   result=advanceRunner(runner,course,remix,step);ticks++;
   }while(result==='running');
   assert.equal(result,miss?'crash':'clear');
   if(!miss){
@@ -4509,7 +4524,7 @@ test('iSpy rolls in ball mode and has a reachable route that requires every blue
 });
 
 test('According to B uses moving bees and staggered structures in a full 3× flight',()=>{
- const remix=findRemix(34085027),course=makeCourse(remix),ship=newAttempt(course),trace=[];
+ const remix=findRemix(34085027),course=makeCourse(remix),ship=newAttempt(course),step=remixStep(remix),trace=[];
  const bees=course.hazards.filter(hazard=>hazard.kind==='bee'),first=bees[0];
  assert.ok(new Set(bees.map(bee=>bee.radius)).size>4);
  assert.equal(course.speed,468);
@@ -4520,7 +4535,7 @@ test('According to B uses moving bees and staggered structures in a full 3× fli
  assert.notDeepEqual(beePosition(first,0),{x,y});
  const contact={...newAttempt(course,x-2),y:y+first.radius+4,time};
  assert.ok(Math.hypot(contact.x-first.x,contact.y-first.y)>first.radius+contact.radius);
- assert.equal(advanceRunner(contact,course,remix,STEP),'crash');
+ assert.equal(advanceRunner(contact,course,remix,step),'crash');
  let outcome,ticks=0;
  do{
   const look=ship.x+74;
@@ -4533,11 +4548,11 @@ test('According to B uses moving bees and staggered structures in a full 3× fli
   }
   const held=ship.y+ship.vy*.17>target;
   if(ship.held!==held){ship.held=held;trace.push([ticks,'held',held]);}
-  outcome=advanceRunner(ship,course,remix,STEP);ticks++;
+  outcome=advanceRunner(ship,course,remix,step);ticks++;
  }while(outcome==='running');
  assert.equal(outcome,'clear');
- assert.ok(Math.abs(ship.time-23.952)<STEP);
- assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
+ assert.ok(Math.abs(ship.time-23.952)<step);
+ assert.equal(replayRemix(remix,{version:remixPhysicsVersion,start:0},{ticks,trace},ticks*step*1000),100);
 });
 
 test('Achievements use server progress including legacy collections, training and trilogies',async()=>{

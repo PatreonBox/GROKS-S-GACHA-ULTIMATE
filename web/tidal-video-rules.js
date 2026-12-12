@@ -1,6 +1,7 @@
 import {waveRise,waveVerticalOffsets} from './remix-wave.js';
 import {newTidalCube,newTidalContactCube,stepLegacyTidalCube,stepTidalOverlayCube,stepTidalContactCube,tidalOrbSequence,tidalOverlayCubeEnd,tidalPortalContactAt} from './tidal-cube-intro.js';
 import {shoreFps,firstShoreFrame,shoreInsets} from './tidal-shore-samples.js';
+import {gdStep} from './arcade-speeds.js';
 
 export {shoreFps as tidalVideoFps};
 export const tidalVideoId=86407629;
@@ -11,8 +12,9 @@ export const tidalLength=31.4;
 export const tidalStart=tidalPortalContactAt;
 export const tidalWidth=800,tidalHeight=500,tidalX=304;
 export const tidalWaveCeiling=40,tidalWaveFloor=422; // Fixed boundaries used by older replays.
-export const tidalVideoMode='video-wave-outro';
-export const tidalVideoVersion=9;
+export const tidalVideoMode='video-physics';
+const referenceCubeVersion=10;
+export const tidalVideoVersion=referenceCubeVersion;
 export const tidalLengthFor=version=>version>=9?tidalLength:tidalRecordingLength;
 const legacyWaveStart=3.67,speedBoostAt=4.60,flightInsetDuration=.30;
 const waveOffsets=[false,true].map(mini=>[false,true].map(held=>waveVerticalOffsets(held,mini)));
@@ -124,14 +126,15 @@ export function stepTidalWave(run,notePoint){
  run.pressed=false;
  const legacy=run.version===2||run.version===4;
  if(run.version>=6&&run.form!=='wave'){
-  const contact=stepTidalContactCube(run.cube,tidalStep,pressed,tidalHeight);
-  if(contact==='crash'){
-   run.crashReason=run.cube.crashReason;
-   return 'crash';
-  }
-  if(contact){
-   run.form=contact;
-   if(contact==='wave')run.y=run.cube.y;
+  const reference=run.version>=referenceCubeVersion,step=reference?gdStep:tidalStep;
+  for(let part=0;part<tidalStep/step;part++){
+   const contact=stepTidalContactCube(run.cube,step,part===0&&pressed,tidalHeight,reference);
+   if(contact==='crash'){
+    run.crashReason=run.cube.crashReason;
+    return 'crash';
+   }
+   if(contact)run.form=contact;
+   if(contact==='wave'){run.y=run.cube.y;break;}
   }
   return null;
  }

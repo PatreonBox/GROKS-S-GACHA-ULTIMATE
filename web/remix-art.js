@@ -100,7 +100,8 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
  const theme=styles[remix.mark],tint=remix.color;
  const funk=remix.mark==='99%',hive=remix.mark==='HIVE',spy=remix.mark==='BLINK'&&course.mode==='ball';
  const limboScenery=remix.mark==='KEY'&&course.musicSync;
- const scene=limboScenery?null:image(course.poster??(funk?arcadeSprites.funk:course.blackBanks?'/arcade-art/level-89886591.webp':
+ const liveBackdrop=spy&&Boolean(course.videoBackdrop);
+ const scene=limboScenery||liveBackdrop?null:image(course.poster??(funk?arcadeSprites.funk:course.blackBanks?'/arcade-art/level-89886591.webp':
   remix.art||arenaScenePath(remix.levelId??remix.id)||'/assets/shots/'+remix.id+'.webp'),onReady);
  const normalBlock=image('/arcade-art/normal-block.webp',onReady);
  const ship=course.mode==='ship'||Boolean(course.dualAt),ball=course.mode==='ball',ufo=course.mode==='ufo';
@@ -116,7 +117,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
  });
  if((funk||ufo)&&course.orbs.length)arcadeCutout(arcadeSprites.pinkOrb).then(sprite=>{pinkOrb=sprite;onReady?.();});
  const blueOrb=spy||ufo?image(arcadeSprites.blueOrb,onReady):null;
- const flipArrow=spy||Boolean(course.dualAt)||ufo&&!course.pairedGates?image('/arcade-art/gravity-arrow.png',onReady):null;
+ const flipArrow=spy||Boolean(course.dualAt)||ufo&&(!course.pairedGates||course.ufoCues)?image('/arcade-art/gravity-arrow.png',onReady):null;
  if(hive)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
  const spikeAtlas=image(drillSprites.spikeAtlas,({currentTarget})=>{
   if(rings)ringTiles=circleColors.map(color=>triangleTiles(ctx,currentTarget,color));
@@ -152,7 +153,8 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    }
    return;
   }
-  ctx.fillStyle=sky;ctx.fillRect(0,0,W,viewHeight);
+  if(liveBackdrop)ctx.clearRect(0,0,W,viewHeight);
+  else{ctx.fillStyle=sky;ctx.fillRect(0,0,W,viewHeight);}
   const movie=!reduced&&video?.readyState>=2&&s.time>0;
   const picture=movie?video:scene,w0=movie?video.videoWidth:scene?.naturalWidth,h0=movie?video.videoHeight:scene?.naturalHeight;
   if(w0&&h0){
@@ -161,7 +163,9 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    ctx.drawImage(picture,(W-w)/2+slide,(viewHeight-h)*.49,w,h);
   }
   ctx.fillStyle=shade;ctx.fillRect(0,0,W,viewHeight);
-  if(movie){ctx.fillStyle='#0b062756';ctx.fillRect(0,0,W,viewHeight);}
+  if(liveBackdrop||movie){
+   ctx.fillStyle=spy?'#0809129c':'#0b062756';ctx.fillRect(0,0,W,viewHeight);
+  }
   for(let i=0;i<28;i++){
    const y=19+(i*87)%(Math.max(1,viewHeight-38)),x=((47+i*141-s.x*.19+(reduced?0:s.time*5*(i%3)))%(W+40)+W+40)%(W+40)-20;
    ctx.fillStyle=i%3?tint+'54':'#e4f5ffad';ctx.fillRect(x,y,i%4===0?3:2,i%4===0?3:2);
@@ -384,6 +388,14 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
  }
  function spyArrows(s,reduced){
   const clock=reduced?0:s.time;
+  if(course.spyCues){
+   for(const cue of course.spyCues){
+    const x=drawX(cue.x);
+    if(x>W+24)break;
+    if(x>=-24)cueArrow(x,cue.y,cue.ceiling?-1:1,clock,Math.abs(cue.x-s.x)<course.speed*.085);
+   }
+   return;
+  }
   for(let i=Math.max(0,s.passed-(course.firstGate||0)-3);i<course.gates.length;i++){
    const gate=course.gates[i],x=drawX(gate.x);
    if(x>W+24)break;
@@ -425,6 +437,15 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
  }
  function rhythmMarks(s,reduced){
+  if(course.ufoCues){
+   const clock=reduced?0:s.time;
+   for(const cue of course.ufoCues){
+    const x=drawX(cue.x);
+    if(x>W+24)break;
+    if(x>=-24&&!cue.orb)cueArrow(x,cue.y+cue.gravity*23,cue.gravity,clock,Math.abs(cue.x-s.x)<course.speed*.07);
+   }
+   return;
+  }
   for(let i=Math.max(0,s.passed-course.firstGate-4);i<course.gates.length;i++){
    const g=course.gates[i],x=drawX(g.x);
    if(x>W+24)break;
@@ -576,7 +597,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
   if(spy)spyArrows(s,reduced);
   if(rings&&!course.endless)nineRings(s);
-  if(ufo&&!course.pairedGates)rhythmMarks(s,reduced);
+  if(ufo&&(!course.pairedGates||course.ufoCues))rhythmMarks(s,reduced);
   orbs(s,reduced);
   if(showKeys)demonKeys(s,reduced);
   if(phase==='won'){

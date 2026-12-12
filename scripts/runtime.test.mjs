@@ -41,7 +41,7 @@ import {remixMusic,remixTracks,remixTrackSource} from '../web/remix-media.js';
 import {newTidalWave,sampleTidalFlight,stepTidalWave,tidalInput,tidalHeight,tidalLength,tidalLengthFor,tidalOutroTick,tidalFlightEdge,tidalPortals,tidalScrollSpeed,tidalShoreY,tidalStart,tidalStep,tidalVideoVersion,tidalWaveCeiling,tidalWaveFloor} from '../web/tidal-video-rules.js';
 import {createTidalRunClock,recordTidalHold,tidalFlightHistory} from '../web/tidal-video-runner.js';
 import {deployedCopyPrint} from '../web/card-serials.js';
-import {STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from '../web/remix-physics.js';
+import {remixStep,makeCourse,createEndlessCourse,newAttempt,advanceRunner,runnerWaveVelocity} from '../web/remix-physics.js';
 import {findRemix,remixCatalog} from '../web/remixes.js';
 import {replayTidalVideo,replayRemix,runnerInput} from '../web/game-replay.js';
 import {drawWave,drawWaveTrail,keepWavePoint,waveVerticalOffsets} from '../web/remix-wave.js';
@@ -329,26 +329,26 @@ test('Tidal Wave collides at the first contact inside a tick, even if the player
 
 test('a press and release between wave ticks survive rendering and server verification',()=>{
  const remix=findRemix(4284013),course=makeCourse(remix),run=newAttempt(course);
- const initial=run.y,trace=[],corners=[];
+ const step=remixStep(remix),initial=run.y,trace=[],corners=[];
  for(const edge of [[.25,true],[.75,false]]){
   runnerInput(run,'wave',edge);trace.push([0,'wave',edge]);
  }
  const preview={...run,waveTurns:run.waveTurns.slice()};
- advanceRunner(preview,course,remix,STEP/2);
+ advanceRunner(preview,course,remix,step/2);
  assert.equal(run.waveTurns.length,2);
- const ascent=runnerWaveVelocity(course,true,false)*STEP*.25;
+ const ascent=runnerWaveVelocity(course,true,false)*step*.25;
  assert.ok(Math.abs(preview.y-initial-ascent)<1e-8);
- advanceRunner(run,course,remix,STEP,(x,y)=>corners.push([x,y]));
+ advanceRunner(run,course,remix,step,(x,y)=>corners.push([x,y]));
  assert.equal(corners.length,2);
  assert.ok(Math.abs(run.y-initial-ascent)<1e-8);
  assert.equal(corners[0][1],initial);
  assert.ok(corners[1][1]<corners[0][1]);
  assert.equal(run.held,false);
  let ticks=1;
- while(advanceRunner(run,course,remix,STEP)==='running')ticks++;
+ while(advanceRunner(run,course,remix,step)==='running')ticks++;
  ticks++;
  const expected=Math.min(99,Math.floor(100*run.x/course.end));
- assert.equal(replayRemix(remix,{start:0,version:course.waveVersion},{ticks,trace},ticks*STEP*1000+20),expected);
+ assert.equal(replayRemix(remix,{start:0,version:course.waveVersion},{ticks,trace},ticks*step*1000+20),expected);
  const cube=newAttempt(makeCourse(findRemix(6508283)));
  assert.throws(()=>runnerInput(cube,'wave',[.4,true]),/Invalid arcade controls/);
 });
@@ -582,7 +582,7 @@ test('Tidal Wave clears the playable outro and still verifies earlier recordings
  const legacyTrace=[53,83].flatMap(tick=>[[tick,'held',true],[tick,'held',false]]);
  assert.equal(replayTidalVideo({start:0,video:4},{ticks:512,trace:legacyTrace},5000),15);
  assert.equal(replayTidalVideo({start:0,video:5},{ticks:113,trace:[]},5000),3);
- for(const version of [6,7,8]){
+ for(const version of [6,7,8,9]){
   const earlier=newTidalWave(version),inputs=[];
   do{if(earlier.form==='cube'&&introTaps.includes(earlier.tick))tapTidalOrb(earlier,inputs);}
   while(!stepTidalWave(earlier));

@@ -1,3 +1,5 @@
+import {gdCubePhysics} from './arcade-speeds.js';
+
 export const tidalOverlayCubeEnd=1.6;
 export const tidalCubeRadius=15;
 
@@ -40,7 +42,7 @@ function reachesOrb(cube,orb){
  return x*x+y*y<=orb.radius*orb.radius;
 }
 
-export function stepTidalContactCube(cube,dt,pressed,height){
+export function stepTidalContactCube(cube,dt,pressed,height,reference=false){
  cube.x+=cubeSpeed*dt;
  const orb=contactOrbs[cube.nextOrb],approaching=!orb&&cube.x>=approachFloorStart;
  cube.orbContact=null;
@@ -51,24 +53,27 @@ export function stepTidalContactCube(cube,dt,pressed,height){
    cube.orbContact=orb.type;
    if(cube.tapBuffer>0){
     if(orb.type==='green')cube.gravity=-cube.gravity;
-    cube.vy=-(orb.type==='green'?greenJump:pinkJump)*cube.gravity;
+    const kick=reference?gdCubePhysics.velocity*(orb.type==='green'?.79:.63):orb.type==='green'?greenJump:pinkJump;
+    cube.vy=-kick*cube.gravity;
     cube.grounded=false;
     cube.tapBuffer=0;
     cube.nextOrb++;
    }
   }else if(cube.grounded&&cube.x<=launchFloorEnd&&cube.tapBuffer>0){
-   cube.vy=-pinkJump;cube.grounded=false;cube.tapBuffer=0;
+   cube.vy=-(reference?gdCubePhysics.velocity:pinkJump);cube.grounded=false;cube.tapBuffer=0;
   }
  }
  cube.tapBuffer=Math.max(0,cube.tapBuffer-dt);
- cube.vy+=cube.gravity*acceleration*dt;
+ const gravity=reference?gdCubePhysics.gravity:acceleration;
+ cube.vy+=cube.gravity*gravity*dt;
+ if(reference)cube.vy=cube.gravity*Math.min(gdCubePhysics.fallLimit,cube.vy*cube.gravity);
  cube.y+=cube.vy*dt;
  const support=approaching?portalY:cube.x<=launchFloorEnd?overlayStartY:null;
  cube.grounded=support!==null&&cube.gravity===1&&cube.y>=support&&cube.vy>=0;
  if(cube.grounded){
   cube.y=support;cube.vy=0;
   cube.angle=Math.round(cube.angle/(Math.PI/2))*(Math.PI/2);
- }else cube.angle+=cube.gravity*dt*8;
+ }else cube.angle+=cube.gravity*dt*(reference?gdCubePhysics.spin:8);
 
  const extent=tidalCubeRadius*(Math.abs(Math.sin(cube.angle))+Math.abs(Math.cos(cube.angle)));
  if(cube.y-extent<=0||cube.y+extent>=height){

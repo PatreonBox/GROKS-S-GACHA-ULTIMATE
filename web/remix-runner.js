@@ -3,7 +3,7 @@ import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
 import {gdText,setGdText} from './gd-text.js';
 import {ico,setGameAction} from './icons.js';
-import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,STEP,makeCourse,createEndlessCourse,newAttempt,advanceRunner,stepWaveTurns,
+import {VIEW_WIDTH as WIDTH,VIEW_HEIGHT as HEIGHT,makeCourse,createEndlessCourse,newAttempt,advanceRunner,stepWaveTurns,
  runnerWaveVelocity,endlessPickupLimit,remixStep} from './remix-physics.js';
 import {openLimboFinale} from './limbo-finale.js';
 import {mountLimboBackdrop} from './limbo-backdrop.js';
@@ -33,7 +33,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const name=breakwater?'Breakwater':remix.name,musicTrack=breakwater?null:remix.music;
  const color=breakwater?breakwaterColor:remix.color,finishPercent=breakwater?100:remix.finish||100;
  let course=breakwater?breakwaterCourse:endless?createEndlessCourse(remix,remix.id):makeCourse(remix);
- const step=breakwater?STEP:remixStep(remix,course.waveVersion);
+ const step=remixStep(remix,course.waveVersion);
  const dialog=document.createElement('dialog');
  dialog.className='runner-modal';dialog.setAttribute('aria-label',name);dialog.style.setProperty('--remix',color);
  const ball=course.mode==='ball',ufo=course.mode==='ufo';
@@ -69,11 +69,23 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const loopMusic=musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync);
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
   {loop:loopMusic,continuous:limbo,excerpt:course.musicExcerpt});
- const background=course.videoBackdrop?arcadeBackdropVideo(course.videoBackdrop,course.videoLead):null;
+ const liveBackdrop=ball&&Boolean(course.videoBackdrop);
+ const background=course.videoBackdrop&&(!liveBackdrop||!reduced)?
+  arcadeBackdropVideo(course.videoBackdrop,course.videoLead,!liveBackdrop):null;
+ if(liveBackdrop){
+  viewport.classList.add('runner-video-stage');
+  viewport.style.setProperty('--runner-poster','url("'+course.poster+'")');
+  if(background){
+   background.video.className='runner-backdrop-video';
+   background.video.poster=course.poster;
+   background.video.setAttribute('aria-hidden','true');
+   viewport.prepend(background.video);
+  }
+ }
  const saw=breakwater?new Image():null;
  if(saw)saw.src=drillSprites.saw;
  const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):
-  createRemixArt(ctx,remix,course,()=>{if(!closed&&phase!=='running')draw()},avatar,background?.video);
+  createRemixArt(ctx,remix,course,()=>{if(!closed&&phase!=='running')draw()},avatar,liveBackdrop?null:background?.video);
  let paint=makeArt();
  const guideInfo=remixGuide({...remix,mode:course.mode},avatar.icon,{endless});
  if(breakwater)Object.assign(guideInfo,{id:breakwaterMode,name,color,
@@ -263,7 +275,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   s.trace.push([x,y]);if(s.trace.length>(reduced?5:23))s.trace.shift();
  }
  function stepFlight(state,dt,onCorner){
-  if(breakwater)return stepWaveTurns(state,dt,span=>stepBreakwaterWave(state,span),onCorner);
+  if(breakwater)return stepWaveTurns(state,dt,span=>stepBreakwaterWave(state,span),onCorner,step);
   return advanceRunner(state,course,remix,dt,onCorner);
  }
  function advanceTo(now,deferImpact=false){

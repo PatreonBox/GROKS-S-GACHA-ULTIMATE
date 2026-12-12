@@ -1,7 +1,8 @@
 import {coastsOnRunway,waveRise,waveRunwaySeconds} from './remix-wave.js';
 import {legacyLimboApproachSeconds,limboMiniAt,limboTrackSeconds} from './limbo-keys.js';
-import {arcadeDistanceAt,arcadeSpeed,gdArcadeSpeed,gdCubePhysics,gdCubeStep,speedChart} from './arcade-speeds.js';
-import {amethystFlightChart,amethystIntroPhysics,amethystGatePhysics,amethystPillarChart,amethystPillarOrbs,
+import {arcadeDistanceAt,arcadeSpeed,gdArcadeSpeed,gdCubePhysics,gdStep,gdFlightVelocity,
+ gdBallPhysics,gdBallSpin,gdUfoImpulse,speedChart} from './arcade-speeds.js';
+import {amethystFlightChart,amethystIntroPhysics,amethystGatePhysics,amethystRhythmLayout,amethystRhythmMotion,amethystPillarChart,amethystPillarOrbs,
  amethystSeconds,stepUfoArc,ufoPhysics} from './remix-ufo.js';
 
 export const VIEW_WIDTH=900,VIEW_HEIGHT=300,CEILING=22,FLOOR=246,STEP=1/180;
@@ -25,8 +26,10 @@ export const arcadeBalanceVersion=24;
 const readableNineCirclesVersion=25;
 const naturalFunkTempoVersion=25;
 const referenceMotionVersion=26;
-export const remixPhysicsVersion=referenceMotionVersion;
-export const remixStep=(remix,version=remixPhysicsVersion)=>remix?.mode==='cube'&&version>=referenceMotionVersion?gdCubeStep:STEP;
+const referenceFlightVersion=27;
+export const remixPhysicsVersion=referenceFlightVersion;
+export const remixStep=(remix,version=remixPhysicsVersion)=>
+ version>=referenceFlightVersion||remix?.mode==='cube'&&version>=referenceMotionVersion?gdStep:STEP;
 export const endlessPickupInterval=10,endlessPickupLimit=20;
 const keyRadius=12,keyOffsets=[0,-18,18,-36,36,-54,54,-72,72];
 const waveGrid=8;
@@ -820,6 +823,61 @@ function ballCourse(r,version){
 const spyFlips=['flip','orb','flip','flip','orb','flip','orb','flip','flip','orb'];
 const spyRooms=['step','orb','raised','flip','orb-short','flip','orb','step','flip','orb-long',
  'flip','orb','step','raised','flip','orb'];
+const blinkChart=[
+ [.94,'cross'],[2.24,'riser'],[3.66,'return'],[5.08,'relay',.44],[6.09,'cross'],
+ [7.37,'return'],[8.66,'relay',.43],[9.52,'riser'],[10.95,'cross'],[11.94,'relay',.44],
+ [12.80,'return'],[14.23,'riser'],[15.23,'cross'],[16.52,'relay',.43],[17.79,'return'],
+ [18.64,'riser'],[19.46,'cross'],[20.36,'relay',.57],[21.51,'return'],[22.64,'cross'],
+ [23.80,'relay',.57],[24.93,'riser'],[26.08,'return'],[27.36,'relay',.44],
+ [28.37,'riser'],[29.66,'return']
+];
+const blinkMedia={
+ blackBanks:true,videoBackdrop:'/arcade-video/ispy-medal.mp4',poster:'/arcade-art/ispy-medal.webp'
+};
+
+function blinkChamber(course,gates,from,to,chart,seed){
+ const {top,bottom}=ballPassage(course,from,to),tile=30;
+ const xToSeconds=x=>x/course.speed;
+ function wall(x,width,depth,ceiling){
+  course.hazards.push({...block(x,ceiling?top:bottom-depth,width,depth),tile});
+ }
+ function teeth(x,ceiling,count,ledge=0){
+  for(let n=0;n<count;n++)course.hazards.push(spike(x+n*tile,ceiling?top+ledge:bottom-ledge,25,tile,ceiling));
+ }
+ const sides=[false];
+ for(const [,move] of chart)sides.push(sides.at(-1)!==['cross','riser'].includes(move));
+ const alternating=sides.at(-1);
+ course.spyCues=[];course.orbs=[];
+ course.gates=gates.map(gate=>{
+  const {index,x}=gate,slot=index%chart.length,[,move,beat=.46]=chart[slot];
+  const ceiling=sides[slot]!==Boolean(alternating&&Math.floor(index/chart.length)%2);
+  const variation=seed===null?index:Math.floor(roomRandom(seed,index,8)*9);
+  const source=ceiling?top:bottom,sign=ceiling?1:-1;
+  course.spyCues.push({x,y:source+sign*36,ceiling});
+  teeth(x+55,ceiling,1);
+  teeth(x-29,!ceiling,2);
+  if(move==='return'){
+   const lead=68+variation%3*3,flight=xToSeconds(lead);
+   const distance=gdBallPhysics.launch[3]*flight+.5*gdBallPhysics.gravity*flight*(flight+gdStep);
+   course.orbs.push({id:index,x:x+lead,y:source+sign*(BALL_RADIUS+distance),
+    rx:18,ry:28,gravity:true,power:150});
+   wall(x+116,120,90,!ceiling);
+   wall(x+116,120,30,ceiling);
+  }else{
+   wall(x+98,60,move==='riser'?60:30,ceiling);
+   if(move==='riser'||move==='relay'){
+    const landing=move==='riser'?60:30;
+    wall(x+66,move==='relay'?(beat>.5?300:240):180,landing,!ceiling);
+    if(move==='relay'){
+     const next=x+beat*course.speed;
+     course.spyCues.push({x:next,y:(ceiling?bottom:top)-sign*(landing+30),ceiling:!ceiling});
+     teeth(next+50,!ceiling,1,landing);
+    }
+   }
+  }
+  return {...gate,ceiling,usesOrb:move==='return',move};
+ });
+}
 
 function spyChamber(course,gates,from,to,version){
  const {top,bottom}=ballPassage(course,from,to),pace=course.speed/282;
@@ -851,6 +909,14 @@ function spyChamber(course,gates,from,to,version){
 }
 
 function spyCourse(version){
+ if(version>=referenceFlightVersion){
+  const speed=gdArcadeSpeed[3],duration=31,end=speed*duration;
+  const course={mode:'ball',speed,speedTier:3,duration,end,gaps:[],...blinkMedia};
+  const gates=blinkChart.map(([time],index)=>({x:time*speed,index}));
+  blinkChamber(course,gates,0,end+VIEW_WIDTH,blinkChart,null);
+  course.requiredOrbs=course.orbs.length;
+  return course;
+ }
  const speed=version>=flightRemixVersion?arcadeSpeed[3]:282,pace=speed/282;
  const rooms=version>=arcadeLayoutsVersion?spyRooms:spyFlips;
  const gates=rooms.map((_,index)=>({index,x:(326+index*(version>=contactVersion?286:306)+(index%3)*12)*pace}));
@@ -1037,8 +1103,8 @@ function funkMedalCourse(){
  }
  for(const [time,spikesOrGap,drop] of funkMedalJumps)jump(time,spikesOrGap,drop);
  const fall=(y,launch,seconds)=>{
-  const dt=Math.round(seconds/gdCubeStep)*gdCubeStep;
-  return y-launch*dt+.5*gravity*dt*(dt+gdCubeStep);
+ const dt=Math.round(seconds/gdStep)*gdStep;
+ return y-launch*dt+.5*gravity*dt*(dt+gdStep);
  };
  let y=fall(base-groundHalf,velocity,funkMedalOrbTimes[0]-course.finaleJump/speed);
  for(const [i,time] of funkMedalOrbTimes.entries()){
@@ -1169,12 +1235,16 @@ function funkBeatCourse(remix,version){
 }
 
 function amethystPillarCourse(endless,seed,version){
- const speed=arcadeSpeed[1],length=speed*amethystSeconds;
+ const reference=version>=referenceFlightVersion,layout=reference?amethystRhythmLayout():null;
+ const pillarsChart=layout?.pillars??amethystPillarChart;
+ const orbChart=layout?layout.notes.filter(note=>note.orb).map(note=>({...note,gravity:note.orb==='blue'})):amethystPillarOrbs;
+ const speed=reference?gdArcadeSpeed[1]:arcadeSpeed[1],length=speed*amethystSeconds;
  const course={mode:'ufo',speed,end:endless?Infinity:length,duration:amethystSeconds,endless,gaps:[],waveVersion:version,
-  musicSync:true,musicLoop:endless,ufoLoop:endless?length:0,ufoPhysics:amethystGatePhysics,pairedGates:true,
+  musicSync:true,musicLoop:endless,ufoLoop:endless?length:0,
+  ufoPhysics:reference?amethystRhythmMotion:amethystGatePhysics,pairedGates:true,exitY:layout?.exitY,
   musicExcerpt:'amethyst-intro',videoBackdrop:'/arcade-video/amethyst-medal.mp4',poster:'/arcade-art/amethyst-medal.webp'};
  function layOut(first,last){
-  const gates=[],orbs=[],pillars=[];
+  const gates=[],orbs=[],pillars=[],cues=[];
   const tunnel=[{x:first?first*length:-VIEW_WIDTH,top:CEILING,bottom:FLOOR}];
   function pillar(x,edge,width,roof,tooth){
    const rim=edge+(tooth?(roof?-10:10):0),cap=13,bodyWidth=width-8;
@@ -1189,8 +1259,8 @@ function amethystPillarCourse(endless,seed,version){
   }
   for(let phrase=first;phrase<=last;phrase++){
    const origin=phrase*length;
-   for(const [i,[center,upper,lower,width]] of amethystPillarChart.entries()){
-    const x=origin+center,index=phrase*amethystPillarChart.length+i;
+   for(const [i,[center,upper,lower,width]] of pillarsChart.entries()){
+    const x=origin+center,index=phrase*pillarsChart.length+i;
     const shift=endless?Math.round((roomRandom(seed,index,1)-.5)*6):0;
     const top=clamp(upper+shift,CEILING+13,upper+3);
     const bottom=clamp(lower+shift,lower-3,FLOOR-8);
@@ -1199,13 +1269,15 @@ function amethystPillarCourse(endless,seed,version){
     pillar(x,top,width,true,i%5===2&&top>CEILING+26);
     pillar(x,bottom,width,false,i%5===3&&bottom<FLOOR-26);
    }
-   for(const [i,orb] of amethystPillarOrbs.entries()){
-   orbs.push({...orb,id:phrase*amethystPillarOrbs.length+i,x:origin+orb.x,rx:20,ry:32,
-     power:course.ufoPhysics.power*(orb.gravity?1:.79)});
+   for(const [i,orb] of orbChart.entries()){
+    orbs.push({...orb,id:phrase*orbChart.length+i,x:origin+orb.x,rx:20,ry:32,
+     power:orb.power??course.ufoPhysics.power*(orb.gravity?1:.79)});
    }
+   if(layout)for(const note of layout.notes)cues.push({...note,x:origin+note.x});
   }
   tunnel.push({x:(last+1)*length+VIEW_WIDTH,top:CEILING,bottom:FLOOR});
-  Object.assign(course,{gates,orbs,tunnel,firstGate:first*amethystPillarChart.length,hazards:[...tunnelWalls(tunnel),...pillars]});
+  Object.assign(course,{gates,orbs,tunnel,firstGate:first*pillarsChart.length,hazards:[...tunnelWalls(tunnel),...pillars]});
+  if(layout)course.ufoCues=cues;
  }
  layOut(0,endless?1:0);
  if(endless){
@@ -1388,15 +1460,17 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
  const {tier,pattern}=rules,mode=oldMode?'cube':rules.mode;
  const wave=mode==='wave',cube=mode==='cube',ball=mode==='ball';
  const fastSpy=spy&&version>=flightRemixVersion;
+ const referenceSpy=spy&&version>=referenceFlightVersion;
  const hive=remix.mark==='HIVE'&&version>=flightRemixVersion;
  const funky=remix.mark==='99%'&&version>=arcadeLayoutsVersion,retray=remix.mark==='8 BIT'&&version>=arcadeLayoutsVersion;
- const speed=fastBloodbath||fastSpy||hive?arcadeSpeed[3]:processing?arcadeSpeed[1]:funky?(version>=referenceMotionVersion?gdArcadeSpeed[1]:316):retray?277:
+ const speed=referenceSpy?gdArcadeSpeed[3]:fastBloodbath||fastSpy||hive?arcadeSpeed[3]:processing?arcadeSpeed[1]:funky?(version>=referenceMotionVersion?gdArcadeSpeed[1]:316):retray?277:
   ball?(spy?282:250):(wave?280:mode==='ship'?240:249)+tier*(wave?4:2.6);
  const firstX=fastSpy?615:hive?566:cube?430:ball?371:405;
  const spacing=fastSpy?586:hive?578:fastBloodbath?545:retray?387:cube?329:ball?353:311;
  const course={mode,speed,end:Infinity,endless:true,firstGate:0,gates:[],hazards:[],orbs:[],gaps:[]};
  if(nightmare||version>=speedPortalVersion)course.waveVersion=version;
  if(version>=arcadeLayoutsVersion)Object.assign(course,{musicSync:true,musicLoop:!funky});
+ if(referenceSpy)Object.assign(course,blinkMedia,{speedTier:3});
  if(funky&&version>=referenceMotionVersion)Object.assign(course,funkMedalMedia,{musicContinuous:true});
  let anchor=-Infinity;
  const random=(index,salt)=>roomRandom(seed,index,salt);
@@ -1417,7 +1491,8 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
   }else if(hive){
    hivePassage(course,gates,begin,tail);
   }else if(spy){
-   spyChamber(course,gates,begin,tail,version);
+   if(referenceSpy)blinkChamber(course,gates,begin,tail,blinkChart,seed);
+   else spyChamber(course,gates,begin,tail,version);
   }else if(ball){
    course.gates=gates;
    if(nightmare)nightmareChamber(course,gates,begin,tail,version);
@@ -1561,14 +1636,19 @@ export function runnerWaveVelocity(course,held,mini,speed=course.speed,gravity=1
  return gravity*(oldMini?waveRise(speed,held)*(course.legacy?1.19:1.37):waveRise(speed,held,mini));
 }
 function rollBall(s,course,dt,beforeY){
+ const reference=course.waveVersion>=referenceFlightVersion,tier=course.speedTier??1;
  if(s.queued>0){
   const orb=s.ground?null:course.orbs.find(o=>!s.orbs.has(o.id)&&Math.abs(s.x-o.x)<=o.rx&&Math.abs(s.y-o.y)<=o.ry);
   if(s.ground||orb){
    s.gravity=-s.gravity;s.ground=false;s.queued=0;s.event=orb?'orb':'flip';
    if(orb){s.orbs.add(orb.id);s.lastOrb=orb;s.vy=s.gravity*orb.power;}
+   else if(reference)s.vy=s.gravity*gdBallPhysics.launch[tier];
   }
  }
- s.vy+=s.gravity*BALL_GRAVITY*dt;s.y+=s.vy*dt;
+ const acceleration=reference?gdBallPhysics.gravity:BALL_GRAVITY;
+ s.vy+=s.gravity*acceleration*dt;
+ if(reference)s.vy=s.gravity*Math.min(gdBallPhysics.fallLimit,s.vy*s.gravity);
+ s.y+=s.vy*dt;
  const tunnel=tunnelAt(course,s.x),down=s.gravity>0;
  let edge=down?tunnel.bottom-BALL_RADIUS:tunnel.top+BALL_RADIUS;
  if(course.waveVersion>=contactVersion&&s.vy*s.gravity>=0){
@@ -1581,15 +1661,15 @@ function rollBall(s,course,dt,beforeY){
  }
  s.ground=down?s.y>=edge:s.y<=edge;
  if(s.ground){s.y=edge;s.vy=0;}
- s.angle+=course.speed/BALL_RADIUS*dt*s.gravity;
+ s.angle+=(reference?gdBallSpin(tier):course.speed/BALL_RADIUS)*dt*s.gravity;
 }
 // Keep mouse edges at their actual position inside a physics tick for both play and replay.
-export function stepWaveTurns(state,dt,step,onCorner){
+export function stepWaveTurns(state,dt,step,onCorner,tickLength=STEP){
  const turns=state.waveTurns;
  if(!turns?.length)return step(dt);
  let elapsed=0,event=null;
  for(const [fraction,held] of turns){
-  const at=fraction*STEP;
+  const at=fraction*tickLength;
   if(at>dt)break;
   if(at>elapsed){
    const status=step(at-elapsed);
@@ -1606,7 +1686,7 @@ export function stepWaveTurns(state,dt,step,onCorner){
 
 export function advanceRunner(s,course,remix,dt,onCorner){
  if(!s.waveTurns?.length)return stepCourse(s,course,remix,dt);
- return stepWaveTurns(s,dt,span=>stepCourse(s,course,remix,span),onCorner);
+ return stepWaveTurns(s,dt,span=>stepCourse(s,course,remix,span),onCorner,remixStep(remix,course.waveVersion));
 }
 function stepCourse(s,course,remix,dt){
  if(!course.speedPortals)return stepRunner(s,course,remix,dt);
@@ -1632,6 +1712,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
   s.dual=true;s.mini=false;s.y=beforeY=course.dualSpawn;s.vy=0;s.angle=0;s.event='dual';
  }
  const mode=s.dual?'ship':course.mode;
+ const reference=course.waveVersion>=referenceFlightVersion;
  if(course.miniAt&&s.x>=course.miniAt&&!s.mini&&!s.dual){s.mini=true;s.event='mini'}
  if(course.formPortals)for(const {x,mini,gravity} of course.formPortals){
   if(x<=beforeX||x>s.x)continue;
@@ -1668,11 +1749,18 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
   if(s.queued>0){
    const orb=course.orbs.find(o=>!s.orbs.has(o.id)&&Math.abs(s.x-o.x)<=o.rx&&Math.abs(s.y-o.y)<=o.ry);
    if(orb?.gravity)s.gravity=-s.gravity;
-   s.vy=-s.gravity*(orb?.power??ufo.power);s.queued=0;
+   const impulse=-s.gravity*(orb?.power??(reference?gdUfoImpulse(s.mini):ufo.power));
+   if(!reference||orb||s.vy*s.gravity>impulse*s.gravity)s.vy=impulse;
+   s.queued=0;
    s.event=orb?'orb':'jump';
    if(orb){s.lastOrb=orb;s.orbs.add(orb.id);}
   }
-  if(ufo.fallLimit){
+  if(reference){
+   s.vy=gdFlightVelocity(s.vy,dt,s.gravity,s.mini,true);
+   s.y+=s.vy*dt;
+   const angle=s.gravity*Math.max(-.1,Math.atan2(s.vy*s.gravity,speed)*-.4);
+   s.angle=mix(s.angle,angle,1-Math.pow(1-.07,dt*60));
+  }else if(ufo.fallLimit){
    const progress=course.ufoLoop?s.x%course.ufoLoop:s.x;
    const airTime=s.vy===0?clamp(progress/speed-ufo.glide,0,dt):dt;
    const arc=stepUfoArc(s.vy*s.gravity,ufo.gravity,ufo.fallLimit,airTime);
@@ -1689,6 +1777,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
    if(runway&&s.held)s.waveSteered=true;
    s.vy=coastsOnRunway(course,s,s.held,beforeX)?0:runnerWaveVelocity(course,s.held,s.mini,speed,s.gravity);
   }
+  else if(reference)s.vy=gdFlightVelocity(s.vy,dt,s.gravity,s.mini,false,s.held);
   else s.vy=clamp(s.vy+(s.held?(course.legacy?-920:-890):730)*dt,-225,235);
   s.y+=s.vy*dt;
   if(runway){
@@ -1696,7 +1785,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
    s.y=clamp(s.y,grounded?CEILING+7:CEILING,grounded?FLOOR-7:VIEW_HEIGHT-CEILING);
   }
   const angle=Math.atan2(s.vy,speed);
-  s.angle=mode==='ship'&&!course.legacy?mix(s.angle,angle,1-Math.exp(-dt*14)):angle;
+  s.angle=mode==='ship'&&!course.legacy?mix(s.angle,angle,reference?1-Math.pow(1-.15,dt*60):1-Math.exp(-dt*14)):angle;
   s.radius=s.mini?4.3:mode==='wave'?6:7.5;
  }
  s.queued=Math.max(0,s.queued-dt);

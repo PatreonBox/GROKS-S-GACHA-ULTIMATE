@@ -40,7 +40,7 @@ const remixTips={
  RINGS:['Watch the portals','Take shorter taps in mini-wave sections. After a gold gravity portal, hold to dive and release to climb. Cyan restores normal gravity.'],
  '99%':['Tap the pink orbs','Tap again as you enter each orb to cross the final gap. Use Practice finale to repeat the ending.',orbSprites[0]],
  HIVE:['Steer around the bees','Watch the bees drift and choose the open side of each comb divider. Start changing height before the 3× turns.'],
- BLINK:['Flip back with blue orbs','Flip at the arrows. Tap the blue orb in midair to return to the surface you rolled off.',arcadeSprites.blueOrb],
+ BLINK:['Land, then flip again','Tap at the arrows to flip. Land on the ledge before the next flip. Tap blue orbs in midair to reverse early.',arcadeSprites.blueOrb],
  SNOOZE:['Read the block walls','Flip early to pass the square stacks. Roll along the flat ledges, then flip again before the next spike row.'],
  '8 BIT':['Clear each cluster in one jump','Aim to be at the top of your jump over the middle of a spike cluster. Check both edges before jumping a pit.'],
  MINI:['Adjust after the pink portal','The mini wave climbs and dives twice as steeply. At the gold dual portal, hold to bring the ships together and release to spread them apart.',drillSprites.mini],

@@ -25,7 +25,7 @@ Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The pro
 
 The project owner confirmed permission for the Future Funk music. GD Kingdom plays 3:57–4:23 of the supplied recording at its original tempo. The three pink orbs begin 23 seconds into the 26-second cube course. Finale practice seeks into the same excerpt. The silent Medal backdrop enters two seconds into the excerpt at its matched position and holds its last gameplay frame through the finish. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
 
-iSpy a Blink uses a 31-second excerpt starting at 0:13.2 of BIKE. [BIKE](https://tangermusic.bandcamp.com/track/bike)
+iSpy a Blink uses a 31-second excerpt starting at 0:13.2 of BIKE. Its 3× ball route cues ledge transfers, double flips and blue-orb reversals on the excerpt's beats. [BIKE](https://tangermusic.bandcamp.com/track/bike)
 
 The training spikes use Bloxitoo’s [Geometry Dash Spike](https://sketchfab.com/3d-models/geometry-dash-spike-cc3c302fe62248bf9084045f930c4e9e), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GD Kingdom packs the mesh’s UVs into a texture atlas and renders it in profile for the 2D courses. The training gates use Khalfanel’s [Geometry Dash Blocks](https://sketchfab.com/3d-models/geometry-dash-blocks-0102c61cf0314663a8f3b76cae3eafa0), also under CC BY 4.0. The renderer merges coplanar triangle pairs into quads and shades the inset panels. The drill decks, hammer, and portal frames are procedural game geometry.
 
@@ -33,11 +33,11 @@ Breakwater practice and the three card-training drills have no assigned level so
 
 ## Backgrounds and image provenance
 
-All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. The iSpy playfield uses a crop from the owner’s Medal recording. Amethyst uses the owner’s silent Medal clip behind the crystal platforms. Its supplied UFO cutout shows the equipped cube through the tinted canopy. iSpy uses the cyan arrow from the owner’s supplied sprite sheet. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
+All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. iSpy uses a muted cut of the owner’s Medal recording and a still from the same clip when reduced motion is on. Amethyst uses the owner’s silent Medal clip behind the crystal platforms. Its supplied UFO cutout shows the equipped cube through the tinted canopy. iSpy and Amethyst use the cyan arrow from the owner’s supplied sprite sheet. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
 
 The arcade’s size, gravity, speed, dual and orb portals use crops from the supplied `GJ_GameSheet02-uhd` sheet. The wall textures use the supplied `game_bg_*` art. Nine Circles layers the arcade spike sprite over those textures and changes the tint with the music.
 
-The supplied 2.2 physics reference informs the cube launch, gravity, fall cap, rotation, and 240 Hz stepping in the arcade’s cube courses. Wave portal speeds use its frame-unit conversions.
+The arcade uses the supplied 2.2 physics reference for cube jump arcs, ball launches and roll rates, wave speeds, ship thrust and speed caps, and UFO flap arcs. Current courses step at 240 Hz. Tidal Wave’s recording keeps its media clock and runs two cube physics steps per tick. Course geometry, orb strengths and collision shapes are tuned for the arcade. Earlier runs retain their original replay settings.
 
 | Artwork | What the project records establish |
 | --- | --- |

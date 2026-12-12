@@ -6,11 +6,26 @@ const gdFrameRate=60;
 export const gdArcadeSpeed=Object.freeze({
  1:.9*5.77000189*gdFrameRate,2:1.1*5.870002*gdFrameRate,3:1.3*6.000002*gdFrameRate
 });
-export const gdCubeStep=1/240;
+export const gdStep=1/240;
 export const gdCubePhysics=Object.freeze({
  velocity:11.1800318*gdFrameRate,gravity:.958199024*gdFrameRate**2,fallLimit:15*gdFrameRate,
  groundHalf:15,spin:Math.PI*1.5
 });
+const flightGravity=.9582*gdFrameRate**2;
+const ballJumpScale=.6;
+export const gdBallPhysics=Object.freeze({
+ gravity:flightGravity*ballJumpScale,fallLimit:15*gdFrameRate,
+ launch:{1:gdCubePhysics.velocity*ballJumpScale,3:11.230032*gdFrameRate*ballJumpScale}
+});
+
+// Flight velocities are relative to gravity, including the asymmetric caps.
+export function gdFlightVelocity(velocity,dt,gravity,mini,ufo,held=false){
+ const size=mini?.85:1;
+ const acceleration=flightGravity*(ufo?.6:held?-.4:.48)/size;
+ return gravity*Math.max(-8*gdFrameRate/size,Math.min(6.4*gdFrameRate/size,velocity*gravity+acceleration*dt));
+}
+export const gdUfoImpulse=mini=>(mini?8*.85:7)*gdFrameRate;
+export const gdBallSpin=tier=>(120*Math.PI/180)/(.2*(tier===3?.6657693:1));
 
 export function speedChart(duration,changes,speeds=arcadeSpeed){
  let speed=speeds[1],x=0,previous=0;

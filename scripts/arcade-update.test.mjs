@@ -11,7 +11,7 @@ import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
 import {newAttempt,advanceRunner,pressRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR,
- runnerWaveVelocity,endlessPickupAt} from '../web/remix-physics.js';
+ runnerWaveVelocity,endlessPickupAt,remixStep} from '../web/remix-physics.js';
 import {limboTrackSeconds} from '../web/limbo-keys.js';
 import {arcadeDistanceAt,arcadeSpeed,gdArcadeSpeed} from '../web/arcade-speeds.js';
 import {arcadeBeatAt} from '../web/arcade-rhythm.js';
@@ -203,7 +203,7 @@ test('Wave retries coast over a grounded 0.7-second runway',()=>{
 
 test('normal wave clears traverse the same speed portals during play and replay',()=>{
  for(const remix of remixes.filter(r=>r.mode==='wave'&&r.mark!=='KEY')){
-  const course=makeCourse(remix),wave=newAttempt(course),trace=[];
+  const course=makeCourse(remix),wave=newAttempt(course),step=remixStep(remix),trace=[];
   let status,ticks=0,turns=0,mini=false,dual=false,inverted=false;
   do{
    const {top,bottom}=tunnelAt(course,wave.x+(wave.dual?44:8));
@@ -212,7 +212,7 @@ test('normal wave clears traverse the same speed portals during play and replay'
    const held=wave.dual?wave.y+wave.vy*.16>bottom-22:
     (wave.time>=.685||!course.dualAt&&!course.formPortals)&&(wave.y>(top+bottom)/2+(rising?-slack:slack))===upright;
    if(held!==wave.held){wave.waveTurns.push([0,held]);trace.push([ticks,'wave',[0,held]]);}
-   status=advanceRunner(wave,course,remix,STEP);ticks++;
+   status=advanceRunner(wave,course,remix,step);ticks++;
    if(wave.event==='speed')turns++;
    mini||=wave.mini;dual||=wave.dual||false;inverted||=wave.gravity<0;
   }while(status==='running');
@@ -224,13 +224,13 @@ test('normal wave clears traverse the same speed portals during play and replay'
    assert.equal(makeCourse(remix,{version:19}).dualAt,undefined);
   }
   assert.equal(turns,course.speedPortals.length,remix.level);
-  assert.ok(Math.abs(wave.time-course.duration)<=STEP,remix.level);
-  assert.equal(replayRemix(remix,{version:course.waveVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
+  assert.ok(Math.abs(wave.time-course.duration)<=step,remix.level);
+  assert.equal(replayRemix(remix,{version:course.waveVersion,start:0},{ticks,trace},ticks*step*1000),100);
  }
 });
 
-test('Amethyst pairs crystal pillars around flappable gaps',()=>{
- const remix=findRemix(119550490),course=makeCourse(remix),old=makeCourse(remix,{version:22});
+test('Amethyst uses reference flap arcs through paired crystal pillars',()=>{
+ const remix=findRemix(119550490),course=makeCourse(remix),old=makeCourse(remix,{version:22}),step=remixStep(remix);
  assert.equal(makeCourse(remix,{version:19}).mode,'wave');
  assert.equal(createEndlessCourse(remix,27,19).mode,'wave');
  assert.equal(course.mode,'ufo');
@@ -241,8 +241,7 @@ test('Amethyst pairs crystal pillars around flappable gaps',()=>{
  assert.equal(course.requiredOrbs,4);
  assert.ok(course.orbs.every(orb=>!orb.portal));
  assert.equal(old.pairedGates,undefined);
- assert.ok(course.ufoPhysics.gravity>old.ufoPhysics.gravity*1.8);
- assert.ok(course.gates.filter(gate=>gate.bottom-gate.top<84).length>=30);
+ assert.ok(course.gates.filter(gate=>gate.bottom-gate.top<92).length>=20);
  for(const gate of course.gates){
   const lips=[...hazardsBetween(course,gate.x,gate.x)].filter(h=>h.pillarCap);
   assert.equal(lips.length,2);
@@ -251,26 +250,20 @@ test('Amethyst pairs crystal pillars around flappable gaps',()=>{
  }
  const ufo=newAttempt(course);
  pressRunner(ufo);
- assert.equal(advanceRunner(ufo,course,remix,STEP),'running');
- const firstSpeed=ufo.vy;
- for(let i=1;i<46;i++)assert.equal(advanceRunner(ufo,course,remix,STEP),'running');
- assert.ok(ufo.vy>firstSpeed&&Math.abs(ufo.vy)<12);
- assert.ok(ufo.y<72&&ufo.y>70);
- ufo.y=100;ufo.vy=course.ufoPhysics.fallLimit-2;
- assert.equal(advanceRunner(ufo,course,remix,STEP),'running');
- assert.equal(ufo.vy,course.ufoPhysics.fallLimit);
+ assert.equal(advanceRunner(ufo,course,remix,step),'running');
+ assert.equal(ufo.vy,-7*60+.9582*3600*.6*step);
+ for(let i=1;i<49;i++)assert.equal(advanceRunner(ufo,course,remix,step),'running');
+ assert.ok(Math.abs(ufo.vy)<3);
+ assert.ok(ufo.y<52&&ufo.y>50);
+ ufo.y=100;ufo.vy=380;
+ assert.equal(advanceRunner(ufo,course,remix,step),'running');
+ assert.equal(ufo.vy,384);
 });
 
 test('Amethyst clears on early and late taps and rejects a constant hop cadence',()=>{
- const remix=findRemix(119550490),course=makeCourse(remix);
- const hops=[
-  66,205,295,329,397,529,595,660,787,854,956,988,1022,1118,1177,1310,
-  1377,1459,1574,1674,1741,1866,1899,1996,2030,2160,2192,2290,2354,2389,2552,2585,
-  2684,2748,2814,2912,2945,3075,3206,3272,3337,3469,3533,3665,3763,3845,3927,4025,
-  4090,4189,4253,4351,4385,4515,4581,4613,4647,4777,4874,4908,4973,5104,5203,5269,
-  5301,5432,5497,5595,5677
- ];
- const phrase=Math.round(course.duration/STEP);
+ const remix=findRemix(119550490),course=makeCourse(remix),step=remixStep(remix);
+ const hops=course.ufoCues.map(({x})=>Math.round(x/course.speed/step));
+ const phrase=Math.round(course.duration/step);
  function fly(layout,wantsHop,limit){
   const state=newAttempt(layout),trace=[];
   let status='running',ticks=0;
@@ -278,18 +271,18 @@ test('Amethyst clears on early and late taps and rejects a constant hop cadence'
    if(wantsHop(ticks)){
     pressRunner(state);trace.push([ticks,'press',null]);
    }
-   status=advanceRunner(state,layout,remix,STEP);ticks++;
+   status=advanceRunner(state,layout,remix,step);ticks++;
   }
   return {state,status,ticks,trace};
  }
- for(const shift of [-3,0,3]){
-  const taps=new Set(hops.map(tick=>tick+shift));
+ for(const shift of [()=>-5,()=>0,()=>5,index=>index*17%9-4]){
+  const taps=new Set(hops.map((tick,index)=>tick+shift(index)));
   const {state,status,ticks,trace}=fly(course,tick=>taps.has(tick),phrase+1);
   assert.equal(status,'clear');
   assert.equal(state.orbs.size,4);
-  assert.equal(replayRemix(remix,{version:course.waveVersion,start:0},{ticks,trace},ticks*STEP*1000),100);
+  assert.equal(replayRemix(remix,{version:course.waveVersion,start:0},{ticks,trace},ticks*step*1000),100);
  }
- const steady=fly(course,tick=>tick>=66&&(tick-66)%93===0,phrase);
+ const steady=fly(course,tick=>tick>=hops[0]&&(tick-hops[0])%98===0,phrase);
  assert.equal(steady.status,'crash');
  assert.ok(steady.state.x<course.gates[5].x);
  const taps=new Set(hops);
@@ -299,7 +292,7 @@ test('Amethyst clears on early and late taps and rejects a constant hop cadence'
   assert.equal(status,'running');
   assert.ok(state.orbs.size>=12);
   const session={version:layout.waveVersion,seed,start:0};
-  assert.equal(replayEndlessRemix(remix,session,{ticks,trace},ticks*STEP*1000).ticks,ticks);
+  assert.equal(replayEndlessRemix(remix,session,{ticks,trace},ticks*step*1000).ticks,ticks);
  }
 });
 

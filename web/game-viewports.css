@@ -118,6 +118,9 @@
 .limbo-backdrop video{display:block;object-fit:cover;visibility:hidden;opacity:.68}
 .limbo-backdrop[data-clip] video{visibility:visible}
 .limbo-stage canvas{background:transparent}
+.runner-video-stage{background:#0b0b12 var(--runner-poster) center/cover no-repeat}
+.runner-backdrop-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.runner-video-stage canvas{background:transparent}
 .runner-result{position:absolute;inset:0;z-index:4;display:grid;place-items:center;overflow:hidden;pointer-events:none}
 .runner-result [hidden],.runner-result[hidden]{display:none}
 .runner-result-copy{position:relative;z-index:2;width:100%;display:grid;justify-items:center;align-content:center;gap:clamp(4px,2vh,16px)}

@@ -1,3 +1,5 @@
+import {gdArcadeSpeed,gdFlightVelocity,gdStep,gdUfoImpulse} from './arcade-speeds.js';
+
 // Melody attacks measured in the supplied Ricochet Love recording.
 const finaleStart=24.67;
 const finaleAttacks=[
@@ -19,6 +21,49 @@ export const amethystSeconds=32;
 export const ufoPhysics={gravity:720,power:162,startY:95,radius:8};
 
 export const amethystGatePhysics={gravity:1150,power:298,fallLimit:355,glide:42/180,startY:110,radius:9};
+
+export const amethystRhythmMotion={startY:93,radius:9};
+// Taps on the melody attacks and subdivision beats in the intro recording.
+const rhythmTaps=[
+ 88,175,274,370,439,529,632,706,793,922,1009,1095,1183,1274,1362,1447,1570,1664,1751,1836,
+ 1945,2055,2142,2232,2321,2447,2576,2665,2795,2890,2966,3054,3139,3228,3362,3451,3535,3602,
+ 3752,3845,3926,4013,4100,4188,4274,4363,4450,4560,4669,4777,4886,4975,5059,5148,5236,5347,
+ 5410,5498,5585,5695,5801,5912,5981,6108,6196,6288,6370,6456,6544,6631,6718,6849,6937,7068,
+ 7156,7248,7330,7418,7504,7634
+];
+const rhythmOrbs=new Map([[1362,'pink'],[2447,'blue'],[4274,'blue'],[5912,'pink']]);
+
+let rhythmLayout;
+export function amethystRhythmLayout(){
+ if(rhythmLayout)return rhythmLayout;
+ const scale=gdArcadeSpeed[1]*gdStep,end=Math.round(amethystSeconds/gdStep);
+ const notes=[],samples=[];
+ let y=amethystRhythmMotion.startY,velocity=0,gravity=1,next=0;
+ for(let tick=0;tick<=end;tick++){
+  samples.push(y);
+  if(tick===rhythmTaps[next]){
+   const orb=rhythmOrbs.get(tick),power=gdUfoImpulse(false)*(orb==='pink'?.78:1);
+   notes.push({x:tick*scale,y,gravity,orb,power});
+   if(orb==='blue')gravity=-gravity;
+   velocity=-gravity*power;
+   next++;
+  }
+  velocity=gdFlightVelocity(velocity,gdStep,gravity,false,true);
+  y+=velocity*gdStep;
+ }
+ const pillars=[];
+ for(let i=0;i<rhythmTaps.length-1;i++){
+  const start=rhythmTaps[i],span=rhythmTaps[i+1]-start;
+  if(rhythmOrbs.has(start)||i%7===1||i%7===4)continue;
+  const width=[30,38,34,44][i%4],half=Math.ceil((width/2+9)/scale);
+  const tick=start+Math.round(span*(i%4===1?.68:i%4===3?.36:.50));
+  const flight=samples.slice(tick-half,tick+half+1);
+  const margin=i<10?31:i%5===0?29:27;
+  pillars.push([tick*scale,Math.max(38,Math.min(...flight)-margin),Math.min(230,Math.max(...flight)+margin),width]);
+ }
+ rhythmLayout={pillars,notes,exitY:samples.at(-1)};
+ return rhythmLayout;
+}
 
 // Each entry gives the pillar center, the two clearance edges, and the cap width.
 export const amethystPillarChart=[
