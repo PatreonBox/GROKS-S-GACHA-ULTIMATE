@@ -119,15 +119,15 @@ function triangleTiles(ctx,color){
  return ctx.createPattern(canvas,'repeat');
 }
 
-export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
+export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=null){
  const theme=styles[remix.mark],tint=remix.color;
  const funk=remix.mark==='99%',hive=remix.mark==='HIVE',spy=remix.mark==='BLINK'&&course.mode==='ball';
  const limboScenery=remix.mark==='KEY'&&course.musicSync;
- const scene=limboScenery?null:image(funk?arcadeSprites.funk:course.blackBanks?'/arcade-art/level-89886591.webp':
-  remix.art||arenaScenePath(remix.levelId??remix.id)||'/assets/shots/'+remix.id+'.webp',onReady);
+ const scene=limboScenery?null:image(course.poster??(funk?arcadeSprites.funk:course.blackBanks?'/arcade-art/level-89886591.webp':
+  remix.art||arenaScenePath(remix.levelId??remix.id)||'/assets/shots/'+remix.id+'.webp'),onReady);
  const normalBlock=image('/arcade-art/normal-block.webp',onReady);
  const ship=course.mode==='ship'||Boolean(course.dualAt),ball=course.mode==='ball',ufo=course.mode==='ufo';
- const icon=ball?image(arcadeSprites.ball,onReady):ufo||course.mode==='wave'&&!ship?null:arcadeCubePortrait(skin,onReady,{glow:!ship});
+ const icon=ball?image(arcadeSprites.ball,onReady):course.mode==='wave'&&!ship?null:arcadeCubePortrait(skin,onReady,{glow:!ship&&!ufo});
  let paintedShip,paintedUfo,pinkOrb,bee;
  if(ufo)image(arcadeSprites.ufo,({currentTarget})=>{
   paintedUfo=createUfoPaint(currentTarget,skin);onReady?.();
@@ -135,11 +135,13 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
  if(ship)image(arcadeSprites.ship,({currentTarget})=>{
   paintedShip=createShipPaint(currentTarget,skin);onReady?.();
  });
- if(funk&&course.orbs.length)arcadeCutout(arcadeSprites.pinkOrb).then(sprite=>{pinkOrb=sprite;onReady?.();});
+ if((funk||ufo)&&course.orbs.length)arcadeCutout(arcadeSprites.pinkOrb).then(sprite=>{pinkOrb=sprite;onReady?.();});
  const blueOrb=spy||ufo?image(arcadeSprites.blueOrb,onReady):null;
+ const flipArrow=spy||ufo&&course.poster?image('/arcade-art/gravity-arrow.png',onReady):null;
  if(hive)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
  const spikeAtlas=image(drillSprites.spikeAtlas,onReady);
- const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt?image(drillSprites.mini,onReady):null;
+ const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt||course.formPortals?image(drillSprites.mini,onReady):null;
+ const gravityPortals=course.formPortals?[image(drillSprites.portals[0],onReady),image(drillSprites.portals[2],onReady)]:null;
  const speedAtlas=course.speedPortals?.length?image('/arcade-art/speed-portals.webp',onReady):null;
  const tiles=tilePattern(ctx,theme,tint),wall=ctx.createLinearGradient(0,0,0,H);
  const rings=remix.mark==='RINGS'?circleColors.map(color=>triangleTiles(ctx,color)):null;
@@ -165,13 +167,15 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    return;
   }
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,viewHeight);
-  if(scene?.complete&&scene.naturalWidth){
-   const cover=Math.max((W+50)/scene.naturalWidth,viewHeight/scene.naturalHeight);
-   const w=scene.naturalWidth*cover,h=scene.naturalHeight*cover;
-   const slide=reduced?0:(course.endless?Math.cos(s.x/840):1-2*s.x/course.end)*Math.min(72,(w-W)/2);
-   ctx.drawImage(scene,(W-w)/2+slide,(viewHeight-h)*.49,w,h);
+  const movie=!reduced&&video?.readyState>=2&&s.time>0;
+  const picture=movie?video:scene,w0=movie?video.videoWidth:scene?.naturalWidth,h0=movie?video.videoHeight:scene?.naturalHeight;
+  if(w0&&h0){
+   const cover=Math.max((W+50)/w0,viewHeight/h0),w=w0*cover,h=h0*cover;
+   const slide=reduced||movie?0:(course.endless?Math.cos(s.x/840):1-2*s.x/course.end)*Math.min(72,(w-W)/2);
+   ctx.drawImage(picture,(W-w)/2+slide,(viewHeight-h)*.49,w,h);
   }
   ctx.fillStyle=shade;ctx.fillRect(0,0,W,viewHeight);
+  if(movie){ctx.fillStyle='#0b062756';ctx.fillRect(0,0,W,viewHeight);}
   for(let i=0;i<28;i++){
    const y=19+(i*87)%(Math.max(1,viewHeight-38)),x=((47+i*141-s.x*.19+(reduced?0:s.time*5*(i%3)))%(W+40)+W+40)%(W+40)-20;
    ctx.fillStyle=i%3?tint+'54':'#e4f5ffad';ctx.fillRect(x,y,i%4===0?3:2,i%4===0?3:2);
@@ -380,47 +384,38 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    ctx.save();ctx.textAlign='center';label(ctx,text,x,y+32,13,color);ctx.restore();
   }
  }
- function gateMarks(s,reduced){
-  if(course.mode==='cube'){
-   if(!course.finale)return;
-   const marker=drawX(course.finale);
-   if(marker>-60&&marker<W-130){
-    label(ctx,'FINALE',marker+9,61,18,'#ffe7fa');
-    path(ctx,[[marker,71],[marker+70,71],[marker+80,63]],null,'#ff91cf',2);
-   }
-   const beatSpacing=course.beat*course.speed;
-   const origin=course.beatOrigin??0;
-   for(let x=origin+Math.floor((s.x-player-origin)/beatSpacing)*beatSpacing;x<=s.x+W;x+=beatSpacing){
-    const px=drawX(x),beat=Math.round((x-origin)/beatSpacing),near=Math.abs(x-s.x)<beatSpacing*.18;
-    ctx.fillStyle=!reduced&&near?'#fff2fa':tint+'96';ctx.fillRect(px,FLOOR+29,beat%4===0?4:2,beat%4===0?16:9);
-   }
-   return;
+ function cueArrow(x,y,direction,clock,near=false){
+  if(!flipArrow?.naturalWidth)return;
+  const drift=Math.sin(clock*6)*2.1;
+  ctx.save();ctx.translate(x,y+drift*direction);ctx.rotate(direction*Math.PI/2);
+  ctx.globalAlpha=near?1:.82;
+  ctx.drawImage(flipArrow,-6,-7.5,12,15);
+  for(let i=1;i<=3;i++){
+   const offset=i*6+clock*16%6,size=4-i*.65;
+   ctx.globalAlpha=(4-i)*.13;
+   ctx.drawImage(flipArrow,offset,-size/2,size,size);
   }
+  ctx.restore();
+ }
+ function spyArrows(s,reduced){
+  const clock=reduced?0:s.time;
   for(let i=Math.max(0,s.passed-(course.firstGate||0)-3);i<course.gates.length;i++){
-   const g=course.gates[i];
-   const number=g.index??i;
-   const x=drawX(g.flipAt??g.x);if(x>W+50)break;
-   if(x<-50)continue;
-   const {top,bottom}=tunnelAt(course,g.x),mid=(top+bottom)/2;
-   const color=s.passed>number?tint+'45':tint+'a9';
-   if(g.flipAt!==undefined){
-    const y=g.ceiling?top+22:bottom-22,direction=g.ceiling?1:-1;
-    path(ctx,[[x-7,y],[x,y+direction*8],[x+7,y]],null,color,2.2);
-    continue;
-   }
-   path(ctx,[[x-10,top+7],[x+5,top+7],[x+11,top+13]],null,color,2);
-   path(ctx,[[x-10,bottom-7],[x+5,bottom-7],[x+11,bottom-13]],null,color,2);
-   if(spy){
-    const tip=g.ceiling?top+43:bottom-43,sign=g.ceiling?1:-1;
-    path(ctx,[[x-8,tip-9*sign],[x,tip],[x+8,tip-9*sign]],null,g.usesOrb?'#71eaff':theme.light,2.3);
-   }
-   if(remix.mark==='RINGS'||!spy&&course.endless&&number%5===4){
-    const height=(bottom-top)*.38;
-    ctx.beginPath();ctx.ellipse(x,mid,13,height,0,0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.stroke();
-    ctx.beginPath();ctx.ellipse(x,mid,13,height,0,0,Math.PI*2);ctx.strokeStyle=theme.light;ctx.lineWidth=1;ctx.stroke();
-    label(ctx,String(number+1),x+19,mid+4,13,theme.light);
-   }
-   if(remix.mark==='HIVE')path(ctx,[[x-10,mid],[x-5,mid-9],[x+5,mid-9],[x+10,mid],[x+5,mid+9],[x-5,mid+9]],tint+'22',color,1.4);
+   const gate=course.gates[i],x=drawX(gate.x);
+   if(x>W+24)break;
+   if(x<-24)continue;
+   const {top,bottom}=tunnelAt(course,gate.x),y=gate.ceiling?top+42:bottom-42;
+   cueArrow(x,y,gate.ceiling?-1:1,clock,Math.abs(gate.x-s.x)<course.speed*.085);
+  }
+ }
+  function nineRings(s){
+  for(const [i,gate] of course.gates.entries()){
+   const x=drawX(gate.x);
+   if(x>W+30)break;
+   if(x<-30)continue;
+   const {top,bottom}=tunnelAt(course,gate.x),y=(top+bottom)/2;
+   ctx.beginPath();ctx.ellipse(x,y,13,(bottom-top)*.32,0,0,Math.PI*2);
+   ctx.strokeStyle=s.passed>i?'#ffcd7270':'#fff0b0be';ctx.lineWidth=1.7;ctx.stroke();
+   label(ctx,String(i+1),x+17,y+3,12,'#ffe6bb');
   }
  }
  function orbs(s,reduced){
@@ -447,12 +442,16 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    }
   }
  }
- function rhythmMarks(s){
+ function rhythmMarks(s,reduced){
   for(let i=Math.max(0,s.passed-course.firstGate-4);i<course.gates.length;i++){
    const g=course.gates[i],x=drawX(g.x);
    if(x>W+24)break;
    if(x<-24||course.orbs.some(orb=>orb.id===g.index))continue;
    const {top,bottom}=tunnelAt(course,g.x),near=Math.abs(g.x-s.x)<course.speed*.08;
+   if(course.poster){
+    cueArrow(x,g.y+28,1,reduced?0:s.time,near);
+    continue;
+   }
    path(ctx,[[x-7,top+6],[x,top+14],[x+7,top+6]],near?'#f9e2ff':'#c47bf2','#fff3ff80',.8);
    path(ctx,[[x-7,bottom-6],[x,bottom-14],[x+7,bottom-6]],near?'#f9e2ff':'#c47bf2','#fff3ff80',.8);
   }
@@ -493,7 +492,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   if(ufo){
    drawFlightTrail(ctx,s.trace,{skin,scroll:s.x-at,tip:[s.x,s.y],length:54,width:3,opacity:s.opacity??1});
    ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);ctx.scale(1,s.gravity);
-   drawArcadeUfo(ctx,paintedUfo,skin);ctx.restore();return;
+   drawArcadeUfo(ctx,paintedUfo,skin,icon);ctx.restore();return;
   }
   if(ball){
    ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);
@@ -553,6 +552,11 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    const entry=tunnelAt(course,course.miniAt);
    portal(drawX(course.miniAt),course.dualAt?(entry.top+entry.bottom)/2:126,'#ffa0fc',clock,miniPortal,16);
   }
+  for(const form of course.formPortals??[]){
+   const {top,bottom}=tunnelAt(course,form.x),y=(top+bottom)/2;
+   if(form.mini!==undefined)portal(drawX(form.x),y,form.mini?'#ffa0fc':'#83f3a6',clock,form.mini?miniPortal:null,16,.78);
+   else portal(drawX(form.x),y,form.gravity<0?'#ffcf50':'#7eeafa',clock,gravityPortals[form.gravity<0?0:1],16,.79);
+  }
   if(course.dualAt){
    const x=drawX(course.dualAt),y=course.dualAxis;
    portal(x,y,'#ffc44d',clock,null,22);
@@ -570,8 +574,9 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
    portal(drawX(course.end),portalY,'#ffd58c',clock,exitPortal,19,course.dualAt ? .63 : 1);
    if(course.dualAt)portal(drawX(course.end),2*course.dualAxis-portalY,'#ffd58c',clock,exitPortal,19,.63);
   }
-  if(spy)gateMarks(s,reduced);
-  if(ufo)rhythmMarks(s);
+  if(spy)spyArrows(s,reduced);
+  if(rings&&!course.endless)nineRings(s);
+  if(ufo)rhythmMarks(s,reduced);
   orbs(s,reduced);
   if(phase==='won'){
    const pose=arcadeExitPose(s,course.end,portalY,clearAge,reduced);

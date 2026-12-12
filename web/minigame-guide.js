@@ -36,7 +36,7 @@ const remixTips={
  SURF:['Follow the surf','Look ahead to the next narrow bend. Stay inside the channel until the cut.'],
  DRAIN:['Stay between the walls','Use short taps to stay near the middle of the two-block passage. Start rising or falling before each slope.'],
  KEY:['Track the green key','Read the triangular slopes. Use shorter taps after the mini portal while you track the green key. At the finish, choose its slot or press 1–8.'],
- RINGS:['Thread all nine rings','Use the numbered rings to line up the middle of each opening. Look ahead to the next slope.'],
+ RINGS:['Watch the portals','Take shorter taps in mini-wave sections. After a gold gravity portal, hold to dive and release to climb. Cyan restores normal gravity.'],
  '99%':['Tap the pink orbs','Tap again as you enter each of the three orbs. The last tap is at 99%. Use Practice finale to repeat the ending.',orbSprites[0]],
  HIVE:['Steer around the bees','Watch the bees drift and choose the open side of each comb divider. Start changing height before the 3× turns.'],
  BLINK:['Flip back with blue orbs','Flip at the arrows. Tap the blue orb in midair to return to the surface you rolled off.',arcadeSprites.blueOrb],
@@ -56,7 +56,12 @@ export function drillGuide(kind,drill){
 }
 export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const mode=modes[remix.mode];
- const tip=endless&&!['BLINK','GEO','HIVE'].includes(remix.mark)?['Watch the next section','Endless keeps generating new obstacles. Pause if you need a break or choose Save and leave to bank your progress.']:remixTips[remix.mark];
+ const endlessTips={
+  KEY:['Read the next chamber','LIMBO alternates full-size and mini-wave rooms. Shorten your taps after the mini portal.'],
+  MINI:['Match the steeper turns','The mini portal doubles the wave slope. Read the points ahead and use shorter taps.'],
+  '99%':['Look for the next landing','Jump over the spikes and across the gaps between the separate platforms.']
+ };
+ const tip=endless?(endlessTips[remix.mark]??remixTips[remix.mark]):remixTips[remix.mark];
  return {id:remixGuideId(remix),name:remix.name,color:remix.color,icon:arcadeSprites[remix.mode]||cubeIcon,
   keys:['Space','↑','W'],touch:mode.touch,tips:[mode.basics,tip],
   outcome:endless?'Survive for XP and Demon Keys. All courses share a 10-key limit per six-hour window.':

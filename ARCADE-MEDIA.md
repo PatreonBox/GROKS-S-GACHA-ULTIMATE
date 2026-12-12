@@ -5,7 +5,7 @@
 | Minigame | Music | In the game |
 | --- | --- | --- |
 | Tidal Wave Cut Short | Tidal Wave soundtrack excerpt | Recording audio in Normal, audio excerpt in Endless |
-| Amethyst Crystal Run | Ricochet Love · Waterflame | 32 seconds from 0:24.67 of the supplied recording, with UFO cues on the melody |
+| Amethyst Crystal Run | Ricochet Love · Waterflame | First 32 seconds of the supplied recording, with UFO cues on the melody |
 | Bloodbath Drain Plug | At the Speed of Light · Dimrain47 | 24-second excerpt starting at 2:11 |
 | LIMBO Lost Keys | Isolation · NightHawk22 | Finale excerpt |
 | Nine Circles, Count Them | NK – Nine Circles · Rukkus | Bundled excerpt in Normal and Endless |
@@ -33,7 +33,7 @@ Breakwater practice and the three card-training drills have no assigned level so
 
 ## Backgrounds and image provenance
 
-All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. The iSpy playfield uses a crop from the owner’s Medal recording. Amethyst uses the supplied UFO cutout with separate canopy and hull colors. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
+All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. The iSpy playfield uses a crop from the owner’s Medal recording. Amethyst uses the owner’s silent Medal clip behind the crystal platforms. Its supplied UFO cutout shows the equipped cube through the tinted canopy. iSpy uses the cyan arrow from the owner’s supplied sprite sheet. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
 
 | Artwork | What the project records establish |
 | --- | --- |

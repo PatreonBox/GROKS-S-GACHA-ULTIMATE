@@ -24,12 +24,21 @@ export function createUfoPaint(image,skin){
  return sprite;
 }
 
-export function drawArcadeUfo(ctx,sprite,skin){
+export function drawArcadeUfo(ctx,sprite,skin,cube){
  const {primary,secondary,glow}=flightPalette(skin);
+ if(cube?.naturalWidth){
+  ctx.save();
+  ctx.beginPath();ctx.ellipse(0,1,13,14,0,0,2*Math.PI);ctx.clip();
+  const fit=12/Math.max(cube.naturalWidth,cube.naturalHeight);
+  const w=cube.naturalWidth*fit,h=cube.naturalHeight*fit;
+  ctx.drawImage(cube,-w/2,1-h,w,h);
+  ctx.restore();
+ }
  if(glow){ctx.shadowColor=glow;ctx.shadowBlur=6;}
  if(sprite){ctx.drawImage(sprite,-17,-14,34,30);return;}
  ctx.beginPath();ctx.arc(0,1,12,Math.PI,2*Math.PI);
- ctx.fillStyle=secondary;ctx.fill();ctx.strokeStyle='#0b0d18';ctx.lineWidth=2;ctx.stroke();
+ ctx.save();ctx.globalAlpha*=.43;ctx.fillStyle=secondary;ctx.fill();ctx.restore();
+ ctx.strokeStyle='#0b0d18';ctx.lineWidth=2;ctx.stroke();
  ctx.beginPath();ctx.ellipse(0,4,16,6,0,0,2*Math.PI);
  ctx.fillStyle=primary;ctx.fill();ctx.stroke();
 }

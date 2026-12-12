@@ -158,7 +158,9 @@ test('current wave ramps use the same normal and mini angles for play and replay
    if(course.mode!=='wave')continue;
    for(const wall of course.hazards){
     if(course.dualAt&&wall.minX>=course.dualAt)continue;
-    const slope=course.dualAt&&wall.minX>=course.miniAt?2:1;
+    const mini=course.dualAt&&wall.minX>=course.miniAt||
+     course.formPortals?.findLast(p=>p.x<=wall.minX&&p.mini!==undefined)?.mini;
+    const slope=mini?2:1;
     assert.ok(wall.points.every((p,i)=>gridEdge(p,wall.points.at(i-1),slope)),remix.level);
    }
    assert.ok(course.tunnel.every(n=>n.bottom-n.top>=32),remix.level);

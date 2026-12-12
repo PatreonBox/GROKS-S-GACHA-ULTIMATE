@@ -2685,7 +2685,8 @@ test('Normal waves keep their angle and mini speed while earlier arcade runs ret
  assert.equal(wave.angle,Math.PI/4);
  assert.equal(course.mode,'wave');
  assert.equal(makeCourse(limbo,{version:2}).mode,'ship');
- assert.equal(createEndlessCourse(limbo,42).mode,'ship');
+ assert.equal(createEndlessCourse(limbo,42,21).mode,'ship');
+ assert.equal(createEndlessCourse(limbo,42).mode,'wave');
 });
 
 test('Endless Mini Games verify survival and award incremental keys and XP under one six-hour limit',async t=>{
@@ -2756,6 +2757,35 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  assert.equal(fresh.interval,30);
  assert.equal(fresh.keysRemaining,10);
  assert.equal(fresh.resetsAt,null);
+});
+
+test('Endless rooms carry each course form and platform style across generated sections',()=>{
+ for(const id of [4284013,3979721,86084399]){
+  const remix=findRemix(id),session={seed:27,start:0,version:remixPhysicsVersion};
+  const layout=createEndlessCourse(remix,session.seed),wave=newAttempt(layout),trace=[];
+  assert.equal(layout.mode,'wave');
+  let mini=false,inverted=false;
+  const ticks=Math.round(40/STEP);
+  for(let tick=0;tick<ticks;tick++){
+   if(wave.time>=.685){
+    const {top,bottom}=tunnelAt(layout,wave.x+8),upright=wave.gravity>0;
+    const up=wave.held===upright;
+    const held=(wave.y>(top+bottom)/2+(up?-6:6))===upright;
+    if(held!==wave.held){wave.held=held;trace.push([tick,'held',held]);}
+   }
+   assert.equal(advanceRunner(wave,layout,remix,STEP),'running');
+   mini||=wave.mini;inverted||=wave.gravity<0;
+  }
+  assert.ok(mini,remix.level);
+  if(remix.mark==='RINGS')assert.ok(inverted);
+  assert.equal(replayEndlessRemix(remix,session,{from:0,ticks,trace},40000).ticks,ticks);
+  assert.equal(session.checkedState.x,wave.x);
+ }
+ const funk=createEndlessCourse(findRemix(44062068),27),retray=createEndlessCourse(findRemix(6508283),27);
+ assert.ok(funk.detachedLedges);
+ assert.ok(funk.beatPlatforms.slice(0,7).every((platform,i)=>!i||platform.base>funk.beatPlatforms[i-1].base));
+ assert.ok(retray.speed<funk.speed);
+ assert.equal(retray.beatPlatforms,undefined);
 });
 
 test('Endless course generation and checkpoint replays can run beyond five minutes',()=>{
@@ -4165,6 +4195,8 @@ test('LIMBO keeps the opening turns, widens the mini-wave and pays the verified 
 test('The Nightmare uses solid square walls and ledges in Normal and Endless',()=>{
  const remix=findRemix(13519),course=makeCourse(remix),ball=newAttempt(course);
  assert.equal(course.mode,'ball');
+ assert.equal(course.end/course.speed,30);
+ assert.ok(makeCourse(remix,{version:21}).end<course.end);
  assert.equal(makeCourse(remix,{version:3}).mode,'cube');
  assert.equal(createEndlessCourse(remix,25,2).mode,'cube');
  assert.ok(!makeCourse(remix,{version:12}).hazards.some(h=>h.kind==='block'));
@@ -4407,6 +4439,8 @@ test('iSpy rolls in ball mode and has a reachable route that requires every blue
  assert.ok(course.blackBanks);
  assert.equal(createEndlessCourse(remix,243).speed,468);
  assert.equal(makeCourse(remix,{version:19}).speed,282);
+ assert.ok(course.gates.length>makeCourse(remix,{version:21}).gates.length);
+ assert.ok(new Set(course.hazards.filter(hazard=>hazard.kind==='block').map(block=>block.maxY-block.minY)).size>=3);
  assert.equal(makeCourse(remix,{version:9}).mode,'cube');
  assert.equal(createEndlessCourse(remix,243).mode,'ball');
  assert.equal(createEndlessCourse(remix,243,9).mode,'cube');

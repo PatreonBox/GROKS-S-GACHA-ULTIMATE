@@ -8,6 +8,7 @@ import {openLimboFinale} from './limbo-finale.js';
 import {mountLimboBackdrop} from './limbo-backdrop.js';
 import {arcadeSprites} from './arcade-sprites.js';
 import {arcadeBeatAt} from './arcade-rhythm.js';
+import {arcadeBackdropVideo} from './arcade-backdrop.js';
 import {coastsOnRunway,keepWavePoint,waveAngle} from './remix-wave.js';
 import {createRemixArt,maxRunnerPlayerX} from './remix-art.js';
 import {arcadeClearDuration,arcadeDeathDuration} from './arcade-effects.js';
@@ -65,10 +66,11 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const loopMusic=musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync);
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
   {loop:loopMusic,continuous:limbo,excerpt:course.musicExcerpt});
+ const background=course.videoBackdrop?arcadeBackdropVideo(course.videoBackdrop):null;
  const saw=breakwater?new Image():null;
  if(saw)saw.src=drillSprites.saw;
  const makeArt=()=>breakwater?createBreakwaterArt(ctx,avatar,maxRunnerPlayerX,saw):
-  createRemixArt(ctx,remix,course,()=>{if(!closed&&phase!=='running')draw()},avatar);
+  createRemixArt(ctx,remix,course,()=>{if(!closed&&phase!=='running')draw()},avatar,background?.video);
  let paint=makeArt();
  const guideInfo=remixGuide({...remix,mode:course.mode},avatar.icon,{endless});
  if(breakwater)Object.assign(guideInfo,{id:breakwaterMode,name,color,
@@ -101,7 +103,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     if(carry>0)stepFlight(state,carry);
     const held=s.waveTurns.at(-1)?.[1]??s.held;
     if(!state.dual)state.angle=coastsOnRunway(course,state,held)?0:
-     breakwater?waveAngle(held,false):Math.atan2(runnerWaveVelocity(course,held,state.mini),course.speed);
+     breakwater?waveAngle(held,false):Math.atan2(runnerWaveVelocity(course,held,state.mini,course.speed,state.gravity),course.speed);
    }else{
     state.x+=carry*course.speed;state.y+=carry*s.vy;
    }
@@ -111,10 +113,12 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   const presentationTime=s.time+(phase==='running'?carry:0);
   const rhythm=phase==='running'&&!launch&&!reduced?
    arcadeBeatAt(course.musicExcerpt??musicTrack,remixMusicTime(course,songProgress()+carry),loopMusic):null;
-  if(course.dualAt){
+  if(course.dualAt||course.formPortals){
    const form=state.dual?'DUAL SHIP':state.mini?'MINI WAVE':'WAVE';
-   if(modeLabel.textContent!==modePrefix+form)modeLabel.textContent=modePrefix+form;
+   const modeText=modePrefix+form+(state.gravity<0?' · INVERTED':'');
+   if(modeLabel.textContent!==modeText)modeLabel.textContent=modeText;
   }
+  background?.update(presentationTime,phase==='running',reduced);
   limboBackdrop?.update(presentationTime,phase==='running');
   paint(state,{phase,particles,reduced,width:viewWidth,height:viewHeight,hitboxes,deathAge:(now-deathAt)/1000,
    clearAge:(now-clearAt)/1000,rhythm});
@@ -278,8 +282,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   carry+=elapsed;
   while(carry>=STEP&&phase==='running'){
    if(course.mode==='wave'){
-    const {x,y,time,vy,angle,passed,held,mini,dual,radius,contact,event,waveSteered}=s;
-    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,dual,radius,contact,event,waveSteered,waveTurns:s.waveTurns.slice()}});
+    const {x,y,time,vy,angle,passed,held,mini,dual,gravity,radius,contact,event,waveSteered}=s;
+    waveHistory.push({at:now-carry*1000,ticks,state:{x,y,time,vy,angle,passed,held,mini,dual,gravity,radius,contact,event,waveSteered,waveTurns:s.waveTurns.slice()}});
     if(waveHistory.length>55)waveHistory.shift();
    }
    const {passed,x,y}=s;
@@ -294,6 +298,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
     burst(s.x,s.y+9,6,avatar.color);
    }else if(s.event==='mini'||s.event==='flip'){
     burst(s.x,s.y,21,'#ffa0fc');
+   }else if(s.event==='gravityPortal'){
+    burst(s.x,s.y,17,s.gravity<0?'#ffdb58':'#7de7ff');
+    message.textContent=s.gravity<0?'Hold to dive. Release to climb.':instruction;
    }else if(s.event==='dual'){
     s.trace.length=0;
     const axis=course.dualAxis;
@@ -331,7 +338,8 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
   phase='running';gamePause.running(true);pad.hidden=false;buttons.replaceChildren();
-  message.textContent=s.dual?'Hold to bring the ships together. Release to spread them apart.':(launch?'Get ready. ':'')+instruction+orbHint;
+  message.textContent=s.dual?'Hold to bring the ships together. Release to spread them apart.':
+   course.mode==='wave'&&s.gravity<0?'Hold to dive. Release to climb.':(launch?'Get ready. ':'')+instruction+orbHint;
   if(course.musicSync)music?.start({seek:remixMusicTime(course,songProgress())});else music?.start();
   canvas.focus({preventScroll:true});last=performance.now();carry=0;frame=requestAnimationFrame(tick);
   if(document.hidden)pause();
@@ -383,7 +391,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   if(pendingWaveCrash){pendingWaveCrash=false;finish(false);return;}
   music?.pause();pausedFrom=phase;
   phase='paused';gamePause.running(false);pad.hidden=true;resetInput();cancelAnimationFrame(frame);
-  message.textContent='Paused';limboBackdrop?.update(s.time,false);
+  message.textContent='Paused';background?.update(s.time,false,reduced);limboBackdrop?.update(s.time,false);
   buttons.replaceChildren();gamePause.show();
  }
  function resume(){
@@ -439,7 +447,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  dialog.addEventListener('close',()=>{
   closed=true;resultPanel.reset();
   if(endless)sendEndlessResult();
-  keyFinale?.close();limboBackdrop?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop({finishEffects:true});
+  keyFinale?.close();limboBackdrop?.close();background?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop({finishEffects:true});
   document.removeEventListener('visibilitychange',hidden);dialog.remove();
  },{once:true});
  resize();message.textContent=breakwater?instruction:

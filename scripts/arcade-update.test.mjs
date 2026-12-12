@@ -131,7 +131,8 @@ test('30-second wave courses and Breakwater match the wave slopes for each form'
    for(let i=1;i<course.tunnel.length;i++){
     const a=course.tunnel[i-1],b=course.tunnel[i];
     if(course.dualAt&&a.x>=course.dualAt)break;
-    const slope=course.dualAt&&a.x>=course.miniAt?Math.abs(runnerWaveVelocity(course,false,true)/course.speed):1;
+    const mini=course.dualAt&&a.x>=course.miniAt||course.formPortals?.findLast(p=>p.x<=a.x&&p.mini!==undefined)?.mini;
+    const slope=mini?Math.abs(runnerWaveVelocity(course,false,true)/course.speed):1;
     if(a.top!==b.top)diagonal(b.x-a.x,b.top-a.top,slope);
     if(a.bottom!==b.bottom)diagonal(b.x-a.x,b.bottom-a.bottom,slope);
    }
@@ -185,18 +186,20 @@ test('Wave retries coast over a grounded 0.7-second runway',()=>{
 test('normal wave clears traverse the same speed portals during play and replay',()=>{
  for(const remix of remixes.filter(r=>r.mode==='wave'&&r.mark!=='KEY')){
   const course=makeCourse(remix),wave=newAttempt(course),trace=[];
-  let status,ticks=0,turns=0,mini=false,dual=false;
+  let status,ticks=0,turns=0,mini=false,dual=false,inverted=false;
   do{
    const {top,bottom}=tunnelAt(course,wave.x+(wave.dual?44:8));
-   const slack=course.dualAt?4:12;
+   const slack=course.dualAt?4:course.formPortals?6:12,upright=wave.gravity>0;
+   const rising=wave.held===upright;
    const held=wave.dual?wave.y+wave.vy*.16>bottom-22:
-    (wave.time>=.69||!course.dualAt)&&wave.y>(top+bottom)/2+(wave.held?-slack:slack);
+    (wave.time>=.685||!course.dualAt&&!course.formPortals)&&(wave.y>(top+bottom)/2+(rising?-slack:slack))===upright;
    if(held!==wave.held){wave.waveTurns.push([0,held]);trace.push([ticks,'wave',[0,held]]);}
    status=advanceRunner(wave,course,remix,STEP);ticks++;
    if(wave.event==='speed')turns++;
-   mini||=wave.mini;dual||=wave.dual||false;
+   mini||=wave.mini;dual||=wave.dual||false;inverted||=wave.gravity<0;
   }while(status==='running');
   assert.equal(status,'clear',remix.level);
+  if(remix.mark==='RINGS')assert.ok(mini&&inverted);
   if(course.dualAt){
    assert.ok(mini&&dual);
    assert.ok(course.hazards.some(hazard=>hazard.kind==='divider'));
@@ -216,7 +219,14 @@ test('Amethyst flaps once per melody attack and replays a complete UFO flight',(
  assert.equal(course.mode,'ufo');
  assert.ok(course.orbs.some(orb=>orb.portal&&orb.gravity));
  assert.ok(course.orbs.some(orb=>orb.portal&&!orb.gravity));
- assert.ok(course.gates.length>60);
+ const oldUfo=makeCourse(remix,{version:21});
+ assert.ok(course.gates.length>50&&course.gates.length<oldUfo.gates.length);
+ assert.equal(course.gates[0].x/course.speed,.365);
+ assert.equal(course.musicExcerpt,'amethyst-intro');
+ assert.equal(course.videoBackdrop,'/arcade-video/amethyst-medal.mp4');
+ assert.ok(course.tunnel.every(node=>node.top===CEILING&&node.bottom===FLOOR));
+ assert.ok(course.hazards.some(hazard=>hazard.kind==='block'));
+ assert.ok(course.hazards.some(hazard=>hazard.kind==='spike'));
  let ticks=0,next=0,status;
  do{
   if(ufo.x>=course.gates[next]?.x){
@@ -235,9 +245,15 @@ test('Amethyst flaps once per melody attack and replays a complete UFO flight',(
  assert.ok(untapped.vy>velocity,'a held button does not repeatedly pulse the UFO');
 });
 
-test('Nine Circles rhythm decoration preserves its full collision and speed chart',()=>{
- const remix=findRemix(4284013),course=makeCourse(remix),previous=makeCourse(remix,{version:19});
- for(const field of ['tunnel','hazards','gates','speedPortals'])assert.deepEqual(course[field],previous[field]);
+test('Nine Circles keeps the speed chart and adds tighter mini and inverted rooms',()=>{
+ const remix=findRemix(4284013),course=makeCourse(remix),previous=makeCourse(remix,{version:21});
+ assert.equal(course.duration,32);
+ assert.deepEqual(course.gates,previous.gates);
+ assert.deepEqual(course.speedPortals,previous.speedPortals);
+ assert.ok(course.formPortals.some(portal=>portal.mini));
+ assert.ok(course.formPortals.some(portal=>portal.gravity===-1));
+ assert.ok(course.tunnel.some(({top,bottom})=>bottom-top===116));
+ assert.equal(previous.formPortals,undefined);
  const beat=arcadeBeatAt(remix.music,.34);
  assert.ok(beat?.pulse>.85);
  assert.equal(arcadeBeatAt(remix.music,.62).pulse,0);
