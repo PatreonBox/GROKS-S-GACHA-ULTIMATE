@@ -4348,16 +4348,23 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
  }
 });
 
-test('Future Funk clears in Normal and Practice when all three pink orbs hit the ending beats',()=>{
+test('Future Funk keeps the original length and clears in Normal and Practice on the ending beats',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
- const previous=makeCourse(remix,{version:18}),last=makeCourse(remix,{version:19});
+ const previous=makeCourse(remix,{version:18}),original=makeCourse(remix,{version:19});
+ const shorter=makeCourse(remix,{version:20});
+ assert.equal(course.end,original.end);
+ assert.equal(course.speed,original.speed);
+ assert.equal(course.finale,original.finale);
+ assert.equal(course.finaleJump,original.finaleJump);
+ assert.deepEqual(course.gates,original.gates);
+ assert.deepEqual(course.beatPlatforms.slice(0,12),original.beatPlatforms.slice(0,12));
+ assert.ok(shorter.end<course.end);
+ assert.equal(remixMusicTime(shorter,0),course.beat*4);
  assert.equal(course.musicLead,undefined);
  assert.ok(course.musicContinuous);
- assert.equal(course.musicExcerpt,'future-funk-finale');
- assert.equal(remixMusicTime(course,0)-remixMusicTime(last,0),course.beat*4);
- assert.ok(Math.abs(remixMusicTime(course,course.finale/course.speed)-
-  remixMusicTime(last,last.finale/last.speed))<1e-10);
+ assert.equal(course.musicExcerpt,'future-funk-full-length');
+ assert.equal(remixMusicTime(course,0),0);
  assert.ok(course.orbs.every(orb=>orb.power<course.cubePhysics.velocity*.7));
  for(let time=0;time<course.end/course.speed;time+=.25){
   assert.ok(Math.abs(remixMusicTime(course,time+.25)-remixMusicTime(course,time)-.25)<1e-10);

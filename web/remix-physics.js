@@ -17,7 +17,8 @@ const limboChambersVersion=17;
 const limboWideMiniVersion=18;
 const soundtrackTuningVersion=19;
 export const flightRemixVersion=20;
-export const remixPhysicsVersion=flightRemixVersion;
+const fullLengthFunkVersion=21;
+export const remixPhysicsVersion=fullLengthFunkVersion;
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -844,15 +845,17 @@ function descendingFunk(course,shift=0){
  course.musicContinuous=true;
 }
 
-function funkPinkFinale(course){
- // Advance the continuous excerpt by one four-beat bar. Space the same
- // opening jumps closer together so the last three accents still land on taps.
- const beat=.5,musicOffset=4*beat,shift=course.speed*musicOffset;
+function funkPinkFinale(course,version){
+ const shorter=version<fullLengthFunkVersion,beat=.5;
+ const musicOffset=shorter?4*beat:0,shift=course.speed*musicOffset;
  const lastOrb=3168-shift,beatWidth=course.speed*beat;
- const firstGate=course.gates[0].x,lastGate=course.gates.at(-1).x;
- for(const gate of course.gates)gate.x-=shift*(gate.x-firstGate)/(lastGate-firstGate);
+ if(shorter){
+  // Keep the published shorter chart available to replays that used it.
+  const firstGate=course.gates[0].x,lastGate=course.gates.at(-1).x;
+  for(const gate of course.gates)gate.x-=shift*(gate.x-firstGate)/(lastGate-firstGate);
+ }
  Object.assign(course,{end:lastOrb/.99,finale:2576-shift,finaleJump:2781-shift,beat,beatOrigin:lastOrb,
-  musicOffset,musicExcerpt:'future-funk-finale',requiredOrbs:3});
+  musicOffset,musicExcerpt:shorter?'future-funk-finale':'future-funk-full-length',requiredOrbs:3});
  descendingFunk(course,shift);
 
  const [first,second,third]=[lastOrb-2*beatWidth,lastOrb-beatWidth,lastOrb];
@@ -887,7 +890,7 @@ function funkPinkFinale(course){
 function funkBeatCourse(remix,version){
  const current=version>=speedPortalVersion,detached=version>=distinctPlatformsVersion;
  const course=flatCubeCourse(remix,version),end=3200,finale=2576,finaleJump=2781;
- if(version>=flightRemixVersion)return funkPinkFinale(course);
+ if(version>=flightRemixVersion)return funkPinkFinale(course,version);
  const beat=.5,lastOrb=end*.99,lastBeat=33.56,beatWidth=course.speed*beat;
  const centers=[lastOrb-2*beatWidth,lastOrb-beatWidth,lastOrb];
  const musicExcerpt=version>=soundtrackTuningVersion?'future-funk-finale':null;

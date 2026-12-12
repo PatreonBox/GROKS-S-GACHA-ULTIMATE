@@ -23,7 +23,7 @@ Rukkus’s NK – Nine Circles uses a 16-bar excerpt starting at 0:38.92. The pr
 
 Step’s Polargeist is trimmed to a 44-second excerpt for The Nightmare. The project owner confirmed permission to use the track. [Original recording](https://www.newgrounds.com/audio/listen/523561)
 
-The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of What’s a Future Funk? Normal and finale practice advance the same continuous excerpt by one four-beat bar. The shorter approach keeps all three pink orbs on the ending accents. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
+The project owner confirmed permission for both recordings. GD Kingdom uses 3:45 through the ending of What’s a Future Funk? Normal and finale practice use one continuous excerpt. Its opening starts one bar ahead of the earlier cut. The lead-in is retimed at the original pitch, so the three ending accents meet the pink orbs at 9.025, 9.525, and 10.025 seconds in the full course. [What’s a Future Funk?](https://soundcloud.com/lemkuuja/whats-a-future-funk)
 
 iSpy a Blink uses a 31-second excerpt starting at 0:13.2 of BIKE. [BIKE](https://tangermusic.bandcamp.com/track/bike)
 
