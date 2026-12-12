@@ -74,7 +74,7 @@ const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
 const colors=p=>'--foil:'+p.color+';--ink:'+p.dark;
 const setText=(sel,text)=>{const el=byId(sel);if(el)el.textContent=text};
-const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['announcements','Gacha Announcements','Feed','bell'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box']];
+const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box']];
 const tabArt={banners:'/assets/faces/demon-hard.webp',collection:'/assets/ui/my-cards-backpack.webp',index:'/assets/ui/card-index-book.webp'};
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
@@ -369,14 +369,22 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(tabLinks.some(([key])=>key===destination))markGuide(tabVisit(destination));
   root.innerHTML='<div class="arc-heading"><h1>'+gdText('Gacha')+'</h1><div class="arc-nav-tools">'+sectionNav()+'</div></div><div id="arcBody"></div>';
   if(['banners','keys','banner-test'].includes(view)){
-   const owner=!byId('openAdminTools').hidden;
-   if(view!=='keys'){prepareChestReveal();sound.preloadChestEffects();}
-   banners.show(byId('arcBody'),view,wallet,owner);
+   const owner=!byId('openAdminTools').hidden,host=byId('arcBody');
+   if(view==='keys')banners.show(host,view,wallet,owner);
+   else{
+    prepareChestReveal();sound.preloadChestEffects();
+    host.innerHTML='<div class="demon-banner-layout"><div class="demon-banner-main"></div><div class="demon-banner-feed"></div></div>';
+    const feed=host.querySelector('.demon-banner-feed');
+    banners.show(host.querySelector('.demon-banner-main'),view,wallet,owner);
+    announcements.show(feed);
+    if(options.showAnnouncements)requestAnimationFrame(()=>{
+     if(feed.isConnected)feed.scrollIntoView({block:'start'});
+    });
+   }
    if(view==='banner-test'&&owner)banners.openTest(options.testCategory);
   }
   if(['index','vault'].includes(view))stations.show(view,wallet);
   if(view==='merge')mergeStation.show(byId('arcBody'),wallet);
-  if(view==='announcements')announcements.show(byId('arcBody'));
   if(view==='results'){root.innerHTML='<div id="arcBody"></div>';resultsPage();window.scrollTo(0,0)}
   if(view==='history'){
    const isMerge=options.historyKind==='merge';

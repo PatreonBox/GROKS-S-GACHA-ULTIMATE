@@ -45,8 +45,9 @@ export function readRoute(hash) {
     if(slug==='history'&&detail==='merge')return {section:'gacha',tier:'history',historyKind:'merge',
      ...(entry==='legacy'||openingId.test(entry)?{mergeId:entry}:{})};
     if(slug==='history')return {section:'gacha',tier:slug,...(openingId.test(detail)?{opening:detail}:{})};
+    if(slug==='announcements')return {section:'gacha',tier:'banners',showAnnouncements:true};
     if(slug==='banner-test'&&detail==='impossible')return {section:'gacha',tier:slug,testCategory:'Impossible'};
-    return {section:'gacha',tier:['mine','collection','upgrades','results','index','merge','vault','cubes','keys','banner-test','announcements'].includes(slug)?slug:'banners'};
+    return {section:'gacha',tier:['mine','collection','upgrades','results','index','merge','vault','cubes','keys','banner-test'].includes(slug)?slug:'banners'};
   }
   if (page === 'stars') return {section: 'stars', tier: Object.hasOwn(starTiers, slug) ? slug : 'auto'};
   const section = ['demons', 'leaderboard', 'saved'].includes(page) ? page : 'leaderboard';
