@@ -18,6 +18,7 @@ import {discoveryDifficulties} from '../dist/discovery-index.mjs';
 import {collectibleTotal} from '../web/data/discovery-index.js';
 import {updateAchievements as awardStages} from '../web/progression-rules.js';
 import {newWallet} from '../web/game-rules.js';
+import {disclaimerVersion} from '../web/disclaimer-rules.js';
 import {arenaPlayerXp,battleDamageTotals,tacticDescription,grantTraining,makeBattle,playTurn,statsFor} from '../web/battle-engine.js';
 import {attackTiming,paintArmyCast} from '../web/combat-scene.js';
 import {classicCampaignMoves,previousBossMoves} from '../web/main-list-moves.js';
@@ -3425,6 +3426,35 @@ test('every bundled Main List top 75 card uses its own basic motion and three-ph
  assert.deepEqual(rankedBasicArt.get(114283297),{path:'comet',projectile:'pinkComet',trail:'pinkDust',pattern:'shatter',impact:'pinkSpiral'});
 });
 
+test('card showcases display the arena loadout and different art for each move',async()=>{
+ const {showcaseCards}=await import('../server/player-showcases.mjs');
+ const {arenaLoadout}=await import('../web/arena-loadout.js');
+ const {signatureDetail,technique}=await import('../web/card-skills.js');
+ const extremes=await pool('Extreme Demon'),[easy]=await pool('Easy');
+ const rows=[149992717,148598469,127323087,114283297].map(id=>extremes.find(row=>row[0]===id));
+ rows.push(easy);
+ const records=rows.map(row=>({id:row[0],row,copies:1}));
+ const cards=showcaseCards(records,{showcaseCards:records.map(card=>card.id)});
+ const emblems=card=>[card.basic,card.signature,card.ultimate].filter(Boolean).map(({art,artwork})=>
+  moveArt(art,artwork).match(/class="skill-emblem" (?:style|src)="([^"]+)"/)?.[1]);
+ for(const [index,card] of cards.entries()){
+  const [basic,signature,ultimate]=arenaLoadout(rows[index]);
+  assert.equal(card.basic.name,basic.kit.basicName);
+  assert.equal(card.basic.detail,technique(basic.kit,basic.kit.basic).text);
+  assert.equal(card.signature.name,signature.kit.signatureName);
+  assert.equal(card.signature.detail,signatureDetail(signature.kit));
+  assert.equal(card.signature.charge,signature.kit.cost);
+  assert.equal(card.ultimate?.name,ultimate?.kit.signatureName);
+  assert.equal(card.ultimate?.level,ultimate?.level);
+  const icons=emblems(card);
+  assert.ok(icons.every(Boolean),card.title);
+  assert.equal(new Set(icons).size,icons.length,card.title);
+ }
+ assert.deepEqual([cards[0].basic.name,cards[0].signature.name,cards[0].ultimate.name],
+  ['Practice Retry','Mourning Chorus','922-Hour Mirror']);
+ assert.equal(new Set(cards.slice(0,4).map(card=>emblems(card)[0])).size,4);
+});
+
 test('The Bloop groups its actual area hits and knockouts without defeating a surviving card',async()=>{
  const caster=(await pool('Extreme Demon')).find(row=>row[0]===135661111);
  const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
@@ -3684,6 +3714,11 @@ test('the starter tutorial grants one ten-pull gift and requires an actual Campa
   assert.equal(response.status,200,JSON.stringify(data));
   return data;
  };
+ assert.equal((await f.command(player,'tutorial.start',{})).status,409);
+ assert.equal((await f.command(player,'tutorial.skip',{})).status,409);
+ assert.equal((await f.command(player,'disclaimer.confirm',{version:disclaimerVersion-1})).status,400);
+ await command('disclaimer.confirm',{version:disclaimerVersion});
+ assert.equal((await f.wallet(player)).disclaimerVersion,disclaimerVersion);
  const started=await command('tutorial.start');
  assert.equal(started.wallet.demonKeys,initial.demonKeys+10);
  assert.equal((await command('tutorial.start')).wallet.demonKeys,started.wallet.demonKeys);
@@ -3714,6 +3749,8 @@ test('the starter tutorial grants one ten-pull gift and requires an actual Campa
  assert.equal(wallet.playerXp,playerXpAt(1)+pendingXp);
  assert.equal((await f.command(player,'tutorial.start',{})).status,400);
  const skip=await f.open('skip-tutorial-player');
+ assert.equal((await f.command(skip,'tutorial.skip',{})).status,409);
+ assert.equal((await f.command(skip,'disclaimer.confirm',{version:disclaimerVersion})).status,200);
  assert.equal((await f.command(skip,'tutorial.skip',{})).status,200);
  assert.equal((await f.wallet(skip)).tutorial.phase,'skipped');
 });

@@ -1,7 +1,8 @@
-import {arenaDemonUltimate,arenaSkillsFor,arenaSignatureFor} from './card-skills.js';
+import {arenaDemonUltimate,arenaSkillsFor,arenaSignatureFor,signatureDetail,technique} from './card-skills.js';
 import {cardLevelCap} from './card-growth.js';
 import {impossibleCategory} from './impossible-cards.js';
 import {authoredArenaSignatures} from './arena-move-catalog.js';
+import {skillArtwork} from './combat-arts.js';
 
 export const fixedMoveVersion=1;
 
@@ -26,4 +27,13 @@ export function arenaLoadout(card){
   });
  }
  return moves;
+}
+
+export function arenaMoveSummary({id,kit,level}){
+ const basic=id==='strike',kind=basic?'basic':'signature';
+ return {
+  name:kit[kind+'Name'],art:kit[kind+'Art'],artwork:skillArtwork(kit,kind),level,
+  detail:basic?technique(kit,kit.basic).text:signatureDetail(kit),
+  ...(!basic?{charge:kit.cost,cooldown:kit.cooldown}:{})
+ };
 }

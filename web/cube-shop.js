@@ -2,7 +2,7 @@ import {guardEditorClose} from './unsaved-changes.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
-import {cubeAppearanceKey,cubeCatalog,cubeRarities,cubeWithColors,equippedCube,defaultCubeColors,ownsCube,playerCube,readCubeColors,usesSpritePortrait} from './cube-catalog.js';
+import {cubeAppearanceKey,cubeCatalog,cubeRarities,cubeWithColors,equippedCube,defaultCubeColors,ownsCube,playerCube,readCubeColors,hasCustomCubeSprite} from './cube-catalog.js';
 import {cubeFaceUrl,cubeSpriteUrl,mysteryCubeIcon} from './cube-appearance.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {formatCoins} from './coin-economy.js';
@@ -52,7 +52,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    const previewRenderer=renderer||await getRenderer();
    if(!shown||!root.contains(image))return;
    const cube=playerCube(wallet,image.dataset.cubePreview),key=cubeAppearanceKey(cube);
-   if(!previewRenderer){image.src=await (usesSpritePortrait(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube));return;}
+   if(!previewRenderer){image.src=await (hasCustomCubeSprite(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube));return;}
    if(!portraits.has(key)){
     if(portraits.size>=96)portraits.delete(portraits.keys().next().value);
     portraits.set(key,await previewRenderer.portrait(cube));
@@ -65,7 +65,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
 
  function preview(cube,lazy=false){
   const {glow,glowEnabled}=cube.palette,src=portraits.get(cubeAppearanceKey(cube));
-  return '<img src="'+(src||cube.icon)+'" alt="" data-kit="'+cube.kit+'"'+(usesSpritePortrait(cube)?' data-sprite-portrait':'')+(src?' data-sculpted':' data-cube-preview="'+cube.id+'"')+(glowEnabled?' style="--icon-glow:'+glow+'"':'')+
+  return '<img src="'+(src||cube.icon)+'" alt="" data-kit="'+cube.kit+'"'+(src?' data-sculpted':' data-cube-preview="'+cube.id+'"')+(glowEnabled&&!hasCustomCubeSprite(cube)?' style="--icon-glow:'+glow+'"':'')+
    (lazy?' loading="lazy"':'')+' decoding="async">';
  }
  const customizeButton=cube=>'<button type="button" class="sheet-control cube-button cube-customize" data-customize="'+cube.id+'" aria-haspopup="dialog" aria-label="Customize '+cube.name+'">'+ico('paintbrush')+gdText('Customize')+'</button>';
@@ -153,9 +153,8 @@ export function createCubeShop({root,applyWallet,sound,announce}){
  function openColors(id,trigger){
   if(editor||!ownsCube(wallet,id))return;
   const cube=playerCube(wallet,id),dialog=document.createElement('dialog');
-  const sprite=usesSpritePortrait(cube);
+  const customSprite=hasCustomCubeSprite(cube);
   dialog.className='cube-color-dialog';dialog.dataset.kit=cube.kit;dialog.dataset.cubeRarity=cube.rarity;dialog.setAttribute('aria-labelledby','cubeColorTitle');
-  dialog.toggleAttribute('data-sprite-portrait',sprite);
   dialog.innerHTML='<form><div class="cube-color-heading"><h2 id="cubeColorTitle">'+gdText('Customize '+cube.name)+'</h2><button type="button" class="iconbtn" data-close-colors aria-label="Close">'+ico('x')+'</button></div>'+
    '<figure class="cube-color-preview"><div class="cube-color-view"><img alt="'+cube.name+' color preview" decoding="async">'+
    '<canvas hidden tabindex="0" role="img" aria-label="3D model of '+cube.name+'" aria-describedby="cubeOrbitHelp"></canvas></div>'+
@@ -168,7 +167,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   const status=dialog.querySelector('[data-color-status]'),save=dialog.querySelector('[data-save-colors]');
   const fields=colorNames.map(channel=>({channel,text:form.elements.namedItem(channel),picker:form.querySelector('[data-channel="'+channel+'"]')}));
   const glowToggle=form.elements.glowEnabled,glowColor=form.querySelector('[data-glow-color]'),glowField=fields.find(field=>field.channel==='glow');
-  let previewFrame=0,saving=false,posed=cube,yaw=sprite?0:.45,pitch=sprite?0:.29,drag;
+  let previewFrame=0,saving=false,posed=cube,yaw=.45,pitch=.29,drag;
   const draftColors=()=>readCubeColors({...Object.fromEntries(fields.map(({channel,text})=>[channel,text.value])),glowEnabled:glowToggle.checked});
   const changed=colors=>colors&&(colors.glowEnabled!==cube.palette.glowEnabled||colorNames.some(channel=>colors[channel]!==cube.palette[channel]));
   function previewSoon(){
@@ -184,7 +183,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
       if(!dialog.open)return;
       canvas.hidden=false;image.hidden=true;preview.querySelector('figcaption').hidden=false;
      }else{
-      const url=await (sprite?cubeSpriteUrl(posed):cubeFaceUrl(posed));if(dialog.open)image.src=url;
+      const url=await (customSprite?cubeSpriteUrl(posed):cubeFaceUrl(posed));if(dialog.open)image.src=url;
      }
     }catch{/* Keep the previous preview visible. */}
     finally{
@@ -196,7 +195,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   function update(){
    const colors=draftColors();
    glowColor.hidden=!glowToggle.checked;glowColor.disabled=saving||!glowToggle.checked;
-   preview.style.setProperty('--icon-glow',glowToggle.checked?glowField.picker.value:'transparent');
+   preview.style.setProperty('--icon-glow',glowToggle.checked&&!customSprite?glowField.picker.value:'transparent');
    save.disabled=saving||!changed(colors);
    if(colors){
     posed=cubeWithColors(cube,colors);

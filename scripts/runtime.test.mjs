@@ -31,6 +31,8 @@ import {mysteryCubeIcon} from '../web/cube-appearance.js';
 import {newWallet} from '../web/game-rules.js';
 import {campaignStages} from '../web/campaign.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
+import {arenaLoadout,arenaMoveSummary} from '../web/arena-loadout.js';
+import {tradeCardHTML} from '../web/trade-card-view.js';
 import {tradeBalance,tradeSearchTerm} from '../web/trade-rules.js';
 import {readRoute} from '../web/demon-tiers.js';
 import {chestDropMotion,chestFormation,chestKeyMotion,chestTimeline,chestTrapdoorMotion,protectedChestRarity} from '../web/chest-motion.js';
@@ -981,18 +983,19 @@ test('Every locked cube has its own silhouette in the production build',async()=
  const paths=new Set(),distinctModels=new Set();
  for(const cube of cubeCatalog){
   const path=cubeSilhouetteUrl(cube),markup=mysteryCubeIcon(cube);
+  assert.equal(path,'/assets/cube-silhouettes/'+cube.kit+'.png',cube.name);
   assert(markup.includes('src="'+path+'"'),cube.name);
   assert(markup.includes('src="/assets/ui/gold-lock.webp"'),cube.name);
   paths.add(path);
   const response=await worker.fetch(new Request(publicOrigin+path));
   assert.equal(response.status,200,cube.name);
   assert.equal(response.headers.get('content-type'),'image/png');
-  if(['30','35','240','459'].includes(cube.kit)){
+  if(['30','35','133','240','308','459'].includes(cube.kit)){
    distinctModels.add(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'));
   }
  }
  assert.equal(paths.size,cubeCatalog.length);
- assert.equal(distinctModels.size,4,'ring, blade, skull and bunny must have different outlines');
+ assert.equal(distinctModels.size,6,'Different cube models must have different outlines');
 });
 
 test('Campaign backgrounds and combat audio are served as seekable media',async()=>{
@@ -1503,6 +1506,30 @@ test('profile badges use verified guild roles and refresh after role changes',as
  assert.doesNotMatch(profileRoles({badges:['"><script>']}),/<script>/);
 });
 
+test('Discord VIP+ displays as the higher profile tier and refreshes when removed',async()=>{
+ const member='1580000000000000000',owner='1580000000000000001';
+ const directory=[{id:'1580000000000000002',name:'VIP'},{id:'1580000000000000003',name:'VIP+ 🏅'},
+  {id:'1580000000000000004',name:'✨ GDK VIP Plus'},{id:'1580000000000000005',name:'Early Supporter'}];
+ const [vip,plus,alias,supporter]=directory.map(role=>role.id);
+ let time=0,assigned=[plus,supporter];
+ const lookup=createRoleLookup({token:'test',guildId:officialGuildId,ownerId:owner},async url=>{
+  if(url.endsWith(officialGuildId))return Response.json({owner_id:owner,roles:directory});
+  return Response.json({user:{id:member},roles:assigned,premium_since:null});
+ },()=>time);
+
+ const upgraded=await lookup(member);
+ assert.deepEqual(upgraded.badges,['vip-plus','supporter']);
+ assert.match(profileRoles(upgraded),/roles\/vip\.webp" alt="">VIP\+<\/span>/);
+ time+=300_001;assigned=[vip,alias,supporter];
+ const both=await lookup(member);
+ assert.deepEqual(both.badges,['vip-plus','supporter']);
+ assert.doesNotMatch(profileRoles(both),/>VIP<\/span>/);
+ time+=300_001;assigned=[vip,supporter];
+ const standard=await lookup(member);
+ assert.deepEqual(standard.badges,['vip','supporter']);
+ assert.match(profileRoles(standard),/>VIP<\/span>/);
+});
+
 test('Discord membership ignores Bug Hunter roles and preserves historical badges and balances',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
  const userId='1580000000000000000',clientId='1570000000000000000',roleId='1580000000000000001';
@@ -1785,6 +1812,14 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   assert.equal(logo.status,200);
   assert.equal(logo.headers.get('content-type'),'image/webp');
   assert.match(page,/<main id="gameMain" hidden>/);
+  assert.match(page,/href="\/credits"/);
+  const credits=await fetch(base+'/credits');
+  assert.equal(credits.status,200);
+  assert.match(credits.headers.get('content-type'),/^text\/html/);
+  const creditsPage=await credits.text();
+  assert.match(creditsPage,/RobTop Games and Robert Topala/);
+  assert.match(creditsPage,/mailto:hongjinmog4@gmail\.com/);
+  assert.match(creditsPage,/I will take them down right away!/);
   const start=await fetch(base+'/api/game');
   assert.equal(start.headers.get('set-cookie'),null);
   assert.equal((await start.json()).requiresSignIn,true);
@@ -2282,12 +2317,16 @@ test('Trade previews and receipts distinguish newly acquired Holo and Antimatter
  assert.deepEqual(Object.fromEntries(browse.cards.map(card=>[card.finish,
   [card.recipientKnown,card.recipientOwnsCard,card.recipientFinishKnown]])),
  {standard:[true,true,true],holo:[true,true,true],antimatter:[true,true,false]});
+ const wantedMoves=arenaLoadout(wanted).map(slot=>({id:slot.id,label:slot.label,...arenaMoveSummary(slot)}));
+ assert.deepEqual(browse.cards[0].moves,JSON.parse(JSON.stringify(wantedMoves)));
  const {trade}=await f.send(buyer,'propose',{player:seller.id,offered:[tradeLine(payment,'antimatter')],requested:[tradeLine(wanted,'antimatter')]});
  assert.equal(trade.get[0].newCopies,0);
  assert.equal(trade.get[0].recipientFinishKnown,false);
+ assert.deepEqual(trade.get[0].moves,browse.cards[0].moves);
  const {trade:receipt}=await f.send(seller,'accept',{id:trade.id,overlapConfirmed:0});
  assert.equal(f.owned(buyer,wanted[0]).antimatterCopies,1);
  assert.equal(receipt.give[0].recipientFinishKnown,false);
+ assert.deepEqual(receipt.give[0].moves,browse.cards[0].moves);
  assert.equal((await f.read(buyer,'detail',{id:trade.id})).trade.get[0].recipientFinishKnown,false);
  assert.ok(trade.totals.give>0&&trade.totals.get>0);
 });
@@ -2297,13 +2336,17 @@ test('Older receipts use dated evidence for duplicate labels and keep unknown di
  const [left,right]=await tradePool('Easy');f.card(a,left,1);f.card(b,right,1);
  const {trade}=await f.send(a,'propose',{player:b.id,offered:[tradeLine(left)],requested:[tradeLine(right)]});
  const receipt=(await f.send(b,'accept',{id:trade.id})).trade;
- f.sqlite.prepare("UPDATE game_trades SET offered=json_remove(offered,'$[0].newCopies'),requested=json_remove(requested,'$[0].newCopies') WHERE trade_id=?").run(trade.id);
+ f.sqlite.prepare(`UPDATE game_trades SET offered=json_remove(offered,'$[0].newCopies','$[0].moves'),
+  requested=json_remove(requested,'$[0].newCopies','$[0].moves') WHERE trade_id=?`).run(trade.id);
  const opening=f.sqlite.prepare("INSERT INTO game_gacha_history(player_id,opening_id,opened_at,source,opening) VALUES(?,?,?,'packs',?)");
  opening.run(b.id,crypto.randomUUID(),receipt.resolvedAt-1,JSON.stringify({rows:[left]}));
  opening.run(a.id,crypto.randomUUID(),receipt.resolvedAt+1,JSON.stringify({rows:[right]}));
  const {trade:old}=await f.read(a,'detail',{id:trade.id});
  assert.equal(old.give[0].newCopies,0);
  assert.equal(old.get[0].newCopies,undefined);
+ const legacyMoveDetails=tradeCardHTML(old.get[0],()=>'',undefined,true);
+ assert.ok(legacyMoveDetails.includes('<b>'+old.get[0].basic+'</b>'));
+ assert.ok(legacyMoveDetails.includes('<b>'+old.get[0].signature+'</b>'));
 });
 
 test('Trade values block lopsided requests and recheck saved offers before any transfer',async t=>{
@@ -2844,7 +2887,13 @@ test('trade copy selection skips ripped stock, pages large stacks, and rechecks 
  const offer=(key,overlapConfirmed=0)=>({player:b.id,offered:[{...tradeLine(left),keys:[key]}],requested:[tradeLine(right)],overlapConfirmed});
  assert.match((await f.send(a,'propose',offer('standard:u26'),409)).error,/Ripped/);
  const pending=(await f.send(a,'propose',offer('standard:u25'))).trade;
+ assert.equal(pending.give[0].owned,24);
+ assert.equal(pending.get[0].owned,undefined);
+ const incoming=(await f.read(b,'detail',{id:pending.id})).trade;
+ assert.equal(incoming.give[0].owned,1);
+ assert.equal(incoming.get[0].owned,undefined);
  stack.prints['standard:u25']={condition:3};put(a,stack);
+ assert.equal((await f.read(a,'detail',{id:pending.id})).trade.give[0].owned,23);
  assert.match((await f.send(b,'accept',{id:pending.id},409)).error,/Ripped/);
  assert.equal(f.owned(a,id).copies,26);
  const other=f.owned(b,right[0]);
@@ -2852,6 +2901,7 @@ test('trade copy selection skips ripped stock, pages large stacks, and rechecks 
  const exact=(await f.send(a,'propose',offer('standard:u1',1))).trade;
  assert.equal(exact.give[0].paperCopies[0].condition,2);
  const receipt=(await f.send(b,'accept',{id:exact.id,overlapConfirmed:1})).trade;
+ assert.equal(receipt.give[0].owned,undefined);
  assert.equal(receipt.get[0].paperCopies[0].key,'standard:u1');
  assert.equal(receipt.get[0].paperCopies[0].condition,2);
  assert.equal(receipt.get[0].paperCopies[0].training.xp,300);

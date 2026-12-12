@@ -8,6 +8,7 @@ import {build} from 'esbuild';
 import {sceneBundles} from './scene-bundles.mjs';
 import {prepareDiscoveryIndex} from './discovery-index.mjs';
 import {prepareCubeSilhouettes} from './cube-silhouettes.mjs';
+import {publicCreditsPage} from '../web/game-credits.js';
 const source=new URL('../',import.meta.url),root=fileURLToPath(source);process.chdir(root);
 restoreAssets(source);
 prepareCubeSilhouettes(source);
@@ -61,6 +62,7 @@ function collect(dir){
  }
 }
 collect('web');
+assets['/credits']=['text/html; charset=utf-8','br',brotliCompressSync(Buffer.from(publicCreditsPage())).toString('base64')];
 for(const [route,source] of await sceneBundles(true)){
  assets[route]=['text/javascript','br',brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}).toString('base64')];
 }

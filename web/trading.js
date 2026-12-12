@@ -10,7 +10,7 @@ import {features} from './level-access.js';
 import {lockedPage} from './level-lock.js';
 import {art as socialArt} from './friends-views.js';
 import {marketDays,marketMinPairs,tradeBalance,tradeBundleTotal,tradeDiscoveries,tradeCardLimit,tradeCounterMessageLimit,tradeKey,tradeLevelNotice,tradeMaxGap,tradePreferences,tradeSearchTerm} from './trade-rules.js';
-import {escapeTrade as esc,liveTradeBadge,tradeCardHTML,tradeNumber,tradePoints} from './trade-card-view.js';
+import {escapeTrade as esc,liveTradeBadge,tradeCardHTML,tradeNumber,tradePoints,tradeStockBadge} from './trade-card-view.js';
 
 const tabs=[
  ['find','Find player','tradeFind'],['incoming','Incoming','tradeIncoming'],['outgoing','Outgoing','tradeOutgoing'],
@@ -178,7 +178,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
     const key=tradeKey(card);
     return '<div class="trade-adjust"><button type="button" class="outline" data-card-amount="-1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Remove one '+esc(card.title)+'" '+(busy?'disabled':'')+'>−</button><b>'+card.count+'</b>'+
      '<button type="button" class="outline" data-card-amount="1" data-side="'+side+'" data-card-key="'+key+'" aria-label="Add one '+esc(card.title)+'" '+(busy||card.count>=card.stock.length||count>=tradeCardLimit?'disabled':'')+'>+</button></div>';
-   },false,false,side==='give'?partner.player.name:'you'):textStatus(side==='give'?'Choose the cards you’ll offer.':partner.canBrowse===false?'This player keeps their inventory private.':'Choose the cards you want in return.');
+   },false,false,side==='give'?'them':'you'):textStatus(side==='give'?'Choose the cards you’ll offer.':partner.canBrowse===false?'This player keeps their inventory private.':'Choose the cards you want in return.');
   }
   const hasBoth=draft.give.size>0&&draft.get.size>0,balance=tradeBalance(give,get);
   const label=content.querySelector('[data-trade-balance]');
@@ -295,7 +295,11 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   body.querySelector('[data-picked-count]').textContent=count+' / '+tradeCardLimit+' selected';
   const lines=visibleDiscoveries([...selected.values()]),included=new Map(lines.map(card=>[tradeKey(card),card]));
   const selectedIds=new Set(lines.map(card=>card.id));
-  const preview=cards.map(card=>included.get(tradeKey(card))||{...card,...(typeof ownsLevel(card)==='boolean'?{newCopies:Number(!ownsLevel(card)&&!selectedIds.has(card.id))}:{})});
+  const preview=cards.map(card=>{
+   const line=included.get(tradeKey(card));
+   if(line)return {...line,owned:card.owned};
+   return {...card,...(typeof ownsLevel(card)==='boolean'?{newCopies:Number(!ownsLevel(card)&&!selectedIds.has(card.id))}:{})};
+  });
   body.querySelector('[data-picker-results]').innerHTML=(cards.length?drawCards(preview,card=>{
    const key=tradeKey(card),chosen=selected.get(key)?.count||0;
    const other=side==='give'?'get':'give',overlap=draft[other].has(key);
@@ -303,7 +307,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
    return '<button type="button" class="outline trade-card-add" data-pick-card="'+key+'" aria-label="Add '+esc(card.title)+' '+finishLabels[card.finish]+'" '+(disabled?'disabled':'')+'>'+
     (overlap?'On the other side':chosen?chosen+' selected'+(disabled?'':' · Add one'):'Add card')+'</button>'+
     (card.owned>1&&!card.locked&&!overlap?'<button type="button" class="outline trade-card-add" data-choose-copies="'+key+'">Choose copies</button>':'');
-  },true,false,side==='give'?partner.player.name:'you'):textStatus('No matching cards in this collection.'))+pagination(page,more);
+  },true,false,side==='give'?'them':'you'):textStatus('No matching cards in this collection.'))+pagination(page,more);
  }
  async function showCopies(card,page=0){
   const state=dialogState,side=state.side,key=tradeKey(card),request=++modalVersion;
@@ -332,7 +336,8 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
     liveTradeBadge(card.copyTradingParties?.[copy.key])+'<span class="trade-list-meta">'+(selected?'Selected':'Add')+'</span></button>';
   }).join('');
   const pages=Math.ceil(card.owned/tradeCardLimit);
-  body.querySelector('[data-picker-results]').innerHTML='<div class="trade-copy-head"><button class="outline" type="button" data-copy-back>'+ico('left')+' Back to cards</button><h3>'+gdText(card.title)+'</h3></div>'+
+  body.querySelector('[data-picker-results]').innerHTML='<div class="trade-copy-head"><button class="outline" type="button" data-copy-back>'+ico('left')+' Back to cards</button><h3>'+gdText(card.title)+'</h3>'+
+   (side==='give'?tradeStockBadge(card.owned,chosen.size):'')+'</div>'+
    '<div class="trade-copy-list">'+(rows||textStatus('These copies are no longer available.'))+'</div>'+
    (pages>1?'<div class="trade-pagination"><button class="outline" type="button" data-copy-page="-1" '+(page?'':'disabled')+'>Previous</button> Page '+(page+1)+' / '+pages+' <button class="outline" type="button" data-copy-page="1" '+(page+1<pages?'':'disabled')+'>Next</button></div>':'');
  }
@@ -392,7 +397,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
    '<div class="trade-receipt-reference">'+avatar(player)+'<div><b>'+esc(player.name)+'</b>'+playerHandle(player)+'</div><span>#'+trade.id.slice(0,8).toUpperCase()+'</span></div>'+
    (message?'<div class="trade-receipt-note"><strong>'+gdText('Counter message')+'</strong><p>'+esc(message)+'</p></div>':'')+
    pointComparison(give,get)+
-   '<div class="trade-columns">'+receiptSide(labels[0],visibleDiscoveries(trade.give),player.name)+receiptSide(labels[1],visibleDiscoveries(trade.get),'you')+'</div>'+
+   '<div class="trade-columns">'+receiptSide(labels[0],visibleDiscoveries(trade.give),'them')+receiptSide(labels[1],visibleDiscoveries(trade.get),'you')+'</div>'+
    (status==='pending'?(ripped?'<p class="trade-balance trade-receipt-balance" data-balanced="false">A copy in this offer is ripped and cannot be traded.</p>':outsideLimit?'<p class="trade-balance trade-receipt-balance" data-balanced="false">This offer is outside the '+tradeMaxGap+'% value limit.</p>':'')+
     '<div class="trade-dialog-foot"><p class="trade-action-status" data-resolve-status role="status"></p>'+(direction==='incoming'?'<button type="button" class="outline" data-resolve="decline">Decline</button>'+
     '<button type="button" class="outline" data-counter-trade '+(settings.enabled?'':'disabled')+'>'+ico('trade')+gdText('Counter offer')+'</button>'+

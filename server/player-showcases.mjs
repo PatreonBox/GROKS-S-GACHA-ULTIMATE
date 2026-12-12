@@ -4,7 +4,7 @@ import {houseResidentCapacity} from '../web/kingdom-house-layout.js';
 import {ownedPrintStats} from '../web/battle-engine.js';
 import {visiblePaper,copyCondition,editionOf,finishOf,leadCopy} from '../web/card-copies.js';
 import {cardSerials} from '../web/card-serials.js';
-import {schools,skillsFor} from '../web/card-skills.js';
+import {arenaLoadout,arenaMoveSummary} from '../web/arena-loadout.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {campfirePlan,forgePlan,housePlan,kingdomStats} from '../web/kingdom-rules.js';
 import {spikeKind,spikePlan} from '../web/kingdom-defences.js';
@@ -49,13 +49,13 @@ export function showcaseCards(records,wallet){
 }
 
 function cardDetails({card,key,power,stats:{attack,maxHp,level,stage,role}}){
- const [id,title,creator]=card.row,kit=skillsFor(card.row),finish=finishOf(key);
+ const [id,title,creator]=card.row,finish=finishOf(key);
+ const [basic,signature,ultimate]=arenaLoadout(card.row).map(arenaMoveSummary);
  const serials=cardSerials(card,finish);
  return {
   id,title,creator,difficulty:card.row[6],stars:card.row[7],platformer:card.row[8]==='Platformer',rank:card.row[10]||0,
   finish,power,attack,maxHp,level,stage,role,...(card.leadCopy?{edition:editionOf(key)}:{}),...(copyCondition(card,key)?{paper:visiblePaper(card.prints[key],{geometry:true})}:{}),...(serials.length?{serials}:{}),
-  basic:{name:kit.basicName,art:kit.basicArt,detail:schools[kit.basic].text},
-  signature:{name:kit.signatureName,art:kit.signatureArt,detail:kit.detail,charge:kit.cost,cooldown:kit.cooldown}
+  basic,signature,...(ultimate?{ultimate}:{})
  };
 }
 

@@ -1,6 +1,6 @@
 import {Box3,Vector3,Color} from 'three';
-import {cubeAppearanceKey,usesSpritePortrait} from '../web/cube-catalog.js';
-import {cubeFaceCanvas,cubeGlowCanvas,cubeGlowPadding,cubeSpriteUrl} from '../web/cube-appearance.js';
+import {cubeAppearanceKey,hasCustomCubeSprite} from '../web/cube-catalog.js';
+import {cubeFaceCanvas,cubeGlowCanvas,cubeGlowPadding} from '../web/cube-appearance.js';
 import {createGeometry} from '../web/scene-gl.js';
 import {softwareRendererFor} from '../web/scene-software.js';
 import {cubeSculpture} from './cube-sculptures.js';
@@ -36,7 +36,7 @@ async function studioMesh(cube,renderer){
    }
   }
  }finally{geometry.dispose();material.dispose();faceGeometry?.dispose();}
- if(usesSpritePortrait(cube)&&cube.palette.glowEnabled){
+ if(hasCustomCubeSprite(cube)&&cube.palette.glowEnabled){
   const rim=await cubeGlowCanvas(cube),texture=renderer.imageTexture(rim);
   const {width,height,centerY,depth}=sculpture;
   const x=width/2*rim.width/(rim.width-2*cubeGlowPadding),y=height/2*rim.height/(rim.height-2*cubeGlowPadding),z=depth/2;
@@ -62,14 +62,8 @@ export function createCubePortraitRenderer(){
   return capture();
  }
  return {
-  portrait(cube){if(usesSpritePortrait(cube))return cubeSpriteUrl(cube);return render(cube,()=>canvas.toDataURL('image/webp',.94));},
-  async view(target,cube,yaw,pitch){
-   if(usesSpritePortrait(cube)&&Math.abs(yaw)+Math.abs(pitch)<.001){
-    const image=new Image();image.src=await cubeSpriteUrl(cube);await image.decode();
-    target.width=target.height=size;
-    target.getContext('2d').drawImage(image,0,0,size,size);
-    return;
-   }
+  portrait(cube){return render(cube,()=>canvas.toDataURL('image/webp',.94));},
+  view(target,cube,yaw,pitch){
    return render(cube,()=>{
     if(target.width!==size||target.height!==size)target.width=target.height=size;
     const context=target.getContext('2d');

@@ -94,7 +94,7 @@ main{width:min(25rem,calc(100% - 5rem));padding:2rem;border:1px solid #3e3452;bo
 h1{margin:0}h1 img{display:block;width:min(100%,16rem);height:auto;margin:0 auto 1rem}p{margin:0 0 1.25rem;color:#d9cbe9}a{display:inline-block;padding:.65rem 1rem;border-radius:.45rem;background:#c4a2ff;color:#170e26;font-weight:700}a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style></head><body><main><h1><img src="${gateLogo}" width="600" height="600" alt="GD Kingdom"></h1><p>${privateMessage}</p>${notice?'<p>'+notice+'</p>':''}${restricted?
  '<p>A playtest invitation is required for this Discord account.</p>':hasTesters?
- '<p>Sign in with the Discord account invited to playtest.</p>':''}<a href="/signin-with-discord">${hasTesters?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a></main></body></html>`;
+ '<p>Sign in with the Discord account invited to playtest.</p>':''}<a href="/signin-with-discord">${hasTesters?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a> <a href="/credits">Credits</a></main></body></html>`;
 
 function privateResponse(request,url,account){
  const status=account?403:401;
@@ -135,7 +135,7 @@ const server=http.createServer(async(req,res)=>{
   const denied=()=>ownerOnly&&!discordEntry&&!owner&&!testers.allowed(account?.id);
   const botProfile=url.pathname==='/api/discord/profile';
   const restricted=denied();
-  const publicBrandAsset=['GET','HEAD'].includes(req.method)&&(url.pathname===gateLogo||url.pathname===gateIcon);
+  const publicPageAsset=['GET','HEAD'].includes(req.method)&&[gateLogo,gateIcon,'/credits'].includes(url.pathname);
   if(botProfile&&!restricted){
    const authorization=Buffer.from(request.headers.get('authorization')||'');
    if(!botAuthorization||authorization.length!==botAuthorization.length||!timingSafeEqual(authorization,botAuthorization)){
@@ -157,7 +157,7 @@ const server=http.createServer(async(req,res)=>{
    const ban=account&&!restricted&&activeBan(banFor.get('discord:'+account.id));
    response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
-  }else if(restricted&&!publicBrandAsset)response=privateResponse(request,url,account);
+  }else if(restricted&&!publicPageAsset)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
   const view=url.searchParams.get('view');

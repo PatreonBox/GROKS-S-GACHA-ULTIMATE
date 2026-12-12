@@ -1,6 +1,6 @@
 import {finishOf,hasCopy,copySnapshot,picksToSpend,takeCopies,receiveCopies,editionOf} from '../web/card-copies.js';
 import {statsFor} from '../web/battle-engine.js';
-import {skillsFor} from '../web/card-skills.js';
+import {arenaLoadout,arenaMoveSummary} from '../web/arena-loadout.js';
 import {finishOrder} from '../web/card-finishes.js';
 import {cardSerials} from '../web/card-serials.js';
 import {impossibleTier} from '../web/impossible-cards.js';
@@ -45,14 +45,17 @@ function lockedForTrade(wallet,id,now){
 export function tradeCard(row,finish,wallet,progress=wallet?.training?.[row[0]],condition){
  const id=row[0],difficulty=row[6],tier=cardCategories.indexOf(difficulty);
  const base=statsFor(row),stats=statsFor(row,progress,undefined,finish,condition);
- const moves=skillsFor(row);
+ const moves=arenaLoadout(row).map(slot=>({id:slot.id,label:slot.label,...arenaMoveSummary(slot)}));
  return {id,title:row[1],creator:row[2]||'',difficulty,tier,finish,rank:tier>=10?row[10]||0:0,
   attack:stats.attack,hp:stats.maxHp,level:stats.level,role:stats.role,basePower:combatPower(base),
-  basic:moves.basicName,signature:moves.signatureName,signatureDetail:moves.detail};
+  moves,basic:moves[0].name,signature:moves[1].name,signatureDetail:moves[1].detail};
 }
 
 function rippedCopies(card,finish){
  return new Set(Object.entries(card.prints||{}).filter(([key,mark])=>finishOf(key)===finish&&mark.condition===3&&hasCopy(card,key)).map(([key])=>key));
+}
+export function tradableCopies(card,finish){
+ return card?copiesByFinish(card)[finish]-rippedCopies(card,finish).size:0;
 }
 export function snapshotBundle(bundle,cards,wallet,minimum,now,reserved){
  return bundle.map(({id,finish,count,keys:chosen},index)=>{

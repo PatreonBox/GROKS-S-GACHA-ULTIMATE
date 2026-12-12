@@ -9,13 +9,18 @@ const roleNames={
  'cc1-winner':['cc1 winner','cc 1 winner','creator contest 1 winner'],
  'comm-figure':['community figure','community figurehead'],
  contrib:['contributor','contrib'],
+ 'vip-plus':['VIP+','VIP Plus','GDK VIP+','GDK VIP Plus','GD Kingdom VIP+','GD Kingdom VIP Plus'],
  vip:['VIP','GDK VIP'],
  booster:['booster','GDK booster','server booster'],
  supporter:['supporter','early supporter']
 };
-const normalize=name=>name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+const normalize=name=>name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9+]/g,'');
 const badgeByName=new Map(Object.entries(roleNames).flatMap(([key,names])=>names.map(name=>[normalize(name),key])));
 const priority=Object.keys(roleNames);
+function roleBadge(name){
+ const key=normalize(name);
+ return badgeByName.get(key)??badgeByName.get(key.replaceAll('+',''));
+}
 
 export function createRoleLookup({token,guildId,ownerId},send=fetch,now=Date.now){
  const members=new Map();
@@ -31,7 +36,7 @@ export function createRoleLookup({token,guildId,ownerId},send=fetch,now=Date.now
   if(guild?.expires>now()||retryGuildAt>now())return guild;
   inFlightGuild??=read('').then(value=>{
    if(!Array.isArray(value?.roles))throw Error('Missing role directory');
-   guild={owner:value.owner_id,byId:new Map(value.roles.map(role=>[role.id,badgeByName.get(normalize(role.name))])),expires:now()+600_000};
+   guild={owner:value.owner_id,byId:new Map(value.roles.map(role=>[role.id,roleBadge(role.name)])),expires:now()+600_000};
    return guild;
   }).catch(()=>{retryGuildAt=now()+30_000;return guild}).finally(()=>{inFlightGuild=null});
   return inFlightGuild;
@@ -47,6 +52,7 @@ export function createRoleLookup({token,guildId,ownerId},send=fetch,now=Date.now
    if(id===server?.owner)keys.add('server-owner');
    if(member.premium_since)keys.add('booster');
    for(const roleId of member.roles)keys.add(server?.byId.get(roleId));
+   if(keys.has('vip-plus'))keys.delete('vip');
    return {badges:priority.filter(key=>keys.has(key)),...(!server?{unavailable:true}:{})};
   }catch{return {badges:verifiedOwner,unavailable:true}}
  }

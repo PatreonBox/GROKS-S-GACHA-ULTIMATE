@@ -92,6 +92,8 @@
 .trade-card .trade-card-add{width:100%;min-height:36px;margin-top:8px;padding:3px 5px;font-size:.77rem}
 .trade-moves{margin-top:6px;color:#cfb9eb;font-size:.74rem}
 .trade-moves summary{padding:4px 0;font-weight:800;cursor:pointer}.trade-moves :is(b,small){display:block}.trade-moves small{margin-top:5px;color:#a9b8d2}.trade-moves p{margin:5px 0;color:#d8d8e8;line-height:1.35}
+.trade-move{display:grid;grid-template-columns:28px minmax(0,1fr);gap:6px;align-items:start;margin-top:6px;overflow-wrap:anywhere}
+.trade-move .move-art{width:28px}.trade-move small{margin-top:0}
 .trade-adjust{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:6px;color:#e7dcff;font-size:.85rem}
 .trade-adjust button{width:37px;height:36px;border:1px solid #4b486b;border-radius:6px;background:#22283d;color:#eee5fc;font-size:1.1rem;font-weight:800}
 .trade-pagination{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:12px;color:var(--trade-muted);font-size:.82rem}
@@ -166,10 +168,13 @@
 }
 .trade-badge .gd-ui-icon{width:1.15em;height:1.15em;flex:none;object-fit:contain}
 .trade-badge .gd-text-art{min-width:0}
+.trade-badge .gd-text-word{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .trade-badge[data-badge="new"]{--badge-light:#b6ff72;--badge-top:#477d2b;--badge-base:#1c4b21}
 .trade-badge[data-badge="holo"]{--badge-light:#8be8ff;--badge-top:#225f95;--badge-base:#2c426c;background:linear-gradient(105deg,#284d91,#20556f 50%,#663f85)}
 .trade-badge[data-badge="antimatter"]{--badge-light:#f6a3ff;--badge-top:#71337a;--badge-base:#351d56;background:linear-gradient(105deg,#51226d,#6b245c 58%,#372869)}
 .trade-badge[data-badge="in-trade"]{--badge-light:#ffd57c;--badge-top:#885921;--badge-base:#4d3217}
+.trade-badge[data-badge="spare"]{--badge-light:#9bffcc;--badge-top:#257756;--badge-base:#1a4836}
+.trade-badge[data-badge="last-copy"]{--badge-light:#ffbf8e;--badge-top:#844c35;--badge-base:#542c27}
 .trade-point-comparison{
  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:clamp(5px,1.4vw,12px);
  margin:10px 0;color:#fffae0;text-align:center;

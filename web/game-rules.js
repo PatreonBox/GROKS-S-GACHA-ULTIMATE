@@ -34,6 +34,7 @@ import {bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTes
 import {buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
 import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from './pack-stock.js';
 import {validRevealMinimum} from './rare-reveal-tiers.js';
+import {disclaimerVersion,hasAcceptedDisclaimer} from './disclaimer-rules.js';
 
 export function newWallet() {
  return {coins:startingCoins,coinEconomyVersion,upgradeVersion,gems:10,luck:0,bonus:0,pending:null,playerXp:0,cubeCatalogVersion,equippedCube:starterCube.id};
@@ -198,6 +199,10 @@ function armyPlayers(wallet,records,ids,starterRows,now) {
 }
 
 const rules={
+ 'disclaimer.confirm':{run:({w,args})=>{
+  requireRule(Object.keys(args).length===1&&args.version===disclaimerVersion,'Refresh the game to read the current disclaimer.');
+  if(!hasAcceptedDisclaimer(w))w.disclaimerVersion=disclaimerVersion;
+ }},
  'tutorial.start':{run:({w})=>startTutorial(w)},
  'tutorial.next':{run:({w,args:{step}})=>finishTutorialStep(w,step)},
  'tutorial.skip':{run:({w})=>skipTutorial(w)},

@@ -7,6 +7,7 @@ import {setupNotifications} from './notifications.js';
 import {setupFriends} from './friends.js';
 import {trackPlaytime} from './playtime.js';
 import {noLiferAchievement} from './playtime-rules.js';
+import {hasAcceptedDisclaimer} from './disclaimer-rules.js';
 
 const updates = typeof window !== 'undefined' && typeof BroadcastChannel === 'function'
  ? new BroadcastChannel('gdlb-online-updates') : null;
@@ -214,6 +215,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  const transfer=document.getElementById('gameTransfer');
  const status=document.getElementById('gameSaveNotice');
  const locked=banned||requiresSignIn&&!signedIn;
+ const waitingForDisclaimer=Boolean(wallet&&!hasAcceptedDisclaimer(wallet));
  banState=banned?banKey(bannedUntil):null;
  discordRequired=Boolean(requiresSignIn);
  canAdmin=Boolean(signedIn&&admin&&!banned);
@@ -234,12 +236,12 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
   else if(!hadStock)schedulePackPresence();
  }
  document.body.dataset.account=locked?'locked':'ready';
- if(wallet||locked)enablePlaytime?.(Boolean(!locked&&wallet&&!sandbox&&!Object.hasOwn(wallet.achievements||{},noLiferAchievement)));
+ if(wallet||locked)enablePlaytime?.(Boolean(!locked&&!waitingForDisclaimer&&wallet&&!sandbox&&!Object.hasOwn(wallet.achievements||{},noLiferAchievement)));
  friends?.setAccount(Boolean(!sandbox&&signedIn&&!locked&&accountProvider==='discord'),wallet);
  notifications?.setAccount({signedIn:Boolean(!sandbox&&signedIn&&!locked),discord:!sandbox&&accountProvider==='discord'&&!locked,
   username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
  document.getElementById('accountGate').hidden=!locked;
- document.getElementById('gameMain').hidden=locked;
+ document.getElementById('gameMain').hidden=locked||waitingForDisclaimer;
  document.getElementById('gameGateLoading').hidden=true;
  document.getElementById('gameAuthRetry').hidden=true;
  if(locked)for(const dialog of document.querySelectorAll('dialog[open]:not(#maintenanceGate)'))dialog.close();

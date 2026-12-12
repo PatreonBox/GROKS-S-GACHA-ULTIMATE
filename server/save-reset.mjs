@@ -12,7 +12,7 @@ export function resetWallet(previous,resetKingdom=true,now=Date.now()){
  const wallet=newWallet();
  wallet.demonKeys=0;wallet.demonBanner={};wallet.progressResetAt=now;
  wallet.achievementProgress={trades:0,foilTrades:0};
- for(const field of ['legacyTransfer','profileHidden','shareKingdom','shareBestCard','shareBadges','marketExcluded']){
+ for(const field of ['legacyTransfer','profileHidden','shareKingdom','shareBestCard','shareBadges','marketExcluded','disclaimerVersion']){
   if(Object.hasOwn(previous,field))wallet[field]=previous[field];
  }
  if(!resetKingdom&&previous.kingdom){

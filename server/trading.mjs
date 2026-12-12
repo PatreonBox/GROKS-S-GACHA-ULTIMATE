@@ -9,7 +9,7 @@ import {serializeWallet} from './wallet-storage.mjs';
 import {directoryPlayer,findPlayer,searchPlayers} from './player-directory.mjs';
 import {socialPrivacy,tradingFriends} from './social.mjs';
 import {updatedCollectionRep,collectionPower,discordAvatar,rankingVersion} from './player-rankings.mjs';
-import {browseCollection,exchangeCards,readBundle,snapshotBundle,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
+import {browseCollection,exchangeCards,readBundle,snapshotBundle,tradableCopies,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
 import {seedAchievements,updateAchievements} from './progression.mjs';
 import {addMarketQuotes,browseMarket,marketQuotes,tradeSamples} from './trade-market.mjs';
 import {annotateTradeOverlaps,tradeOverlapCheck} from './trade-overlaps.mjs';
@@ -53,13 +53,14 @@ function tradeSummary(row,viewer,now){
   ...(row.counter_of?{counterOf:row.counter_of}:{})};
 }
 
-async function tradeOwnership(db,recipient,cards){
+async function tradeOwnership(db,recipient,cards,full=false){
  if(!cards.length)return new Map();
  const ids=[...new Set(cards.map(card=>card.id))];
- const {results}=await db.prepare(`SELECT level_id,json_extract(card,'$.copies') AS copies,
-  json_extract(card,'$.holoCopies') AS holoCopies,json_extract(card,'$.antimatterCopies') AS antimatterCopies FROM game_cards
+ const fields=full?'card':`json_extract(card,'$.copies') AS copies,
+  json_extract(card,'$.holoCopies') AS holoCopies,json_extract(card,'$.antimatterCopies') AS antimatterCopies`;
+ const {results}=await db.prepare(`SELECT level_id,${fields} FROM game_cards
   WHERE player_id=? AND level_id IN (SELECT value FROM json_each(?))`).bind(recipient,payload(ids)).all();
- return new Map(results.map(row=>[row.level_id,row]));
+ return new Map(results.map(row=>[row.level_id,full?JSON.parse(row.card):row]));
 }
 
 function recipientKnowledge(card,collection){
@@ -96,13 +97,16 @@ async function describeTrade(db,trade,viewer,now){
  const summary=tradeSummary(trade,viewer,now),outgoing=summary.direction==='outgoing';
  const other=await findPlayer(db,outgoing?trade.recipient_id:trade.sender_id);
  if(!other)reject('Trade not found.',404);
- let offered=JSON.parse(trade.offered),requested=JSON.parse(trade.requested);
+ let offered=JSON.parse(trade.offered),requested=JSON.parse(trade.requested),viewerCopies;
  if(summary.status==='pending'){
+  const both=[...offered,...requested];
   const [recipientCards,senderCards,offeredWithOverlaps,requestedWithOverlaps]=await Promise.all([
-   tradeOwnership(db,trade.recipient_id,offered),tradeOwnership(db,trade.sender_id,requested),
+   tradeOwnership(db,trade.recipient_id,outgoing?offered:both,!outgoing),
+   tradeOwnership(db,trade.sender_id,outgoing?both:requested,outgoing),
    annotateTradeOverlaps(db,trade.sender_id,offered,now,trade.trade_id,true),
    annotateTradeOverlaps(db,trade.recipient_id,requested,now,trade.trade_id,true)
   ]);
+  viewerCopies=outgoing?senderCards:recipientCards;
   offered=discoveries(offeredWithOverlaps,recipientCards);
   requested=discoveries(requestedWithOverlaps,senderCards);
  }else if(summary.status==='completed'&&[...offered,...requested].some(card=>card.newCopies===undefined)){
@@ -110,6 +114,7 @@ async function describeTrade(db,trade,viewer,now){
    legacyTradeDiscoveries(db,trade.sender_id,requested,offered,trade.resolved_at)]);
  }
  let give=outgoing?offered:requested;
+ if(viewerCopies)give=give.map(card=>({...card,owned:tradableCopies(viewerCopies.get(card.id),card.finish)}));
  const visibility=await socialPrivacy(db,viewer,other.player_id);
  if(!visibility.inventory)give=give.map(({newCopies,recipientKnown,recipientOwnsCard,recipientFinishKnown,...card})=>card);
  const get=outgoing?requested:offered;

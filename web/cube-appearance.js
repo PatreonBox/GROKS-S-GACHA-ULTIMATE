@@ -1,4 +1,4 @@
-import {cubeSilhouetteUrl,defaultCubeColors,usesSpritePortrait} from './cube-catalog.js';
+import {cubeSilhouetteUrl,defaultCubeColors,hasCustomCubeSprite} from './cube-catalog.js';
 import {ico} from './icons.js';
 
 export function mysteryCubeIcon(cube){
@@ -68,7 +68,7 @@ export function applyCubeFace(image,cube){
  const key=[faceKey(cube),paletteOf(cube).glow,paletteOf(cube).glowEnabled].join(':');
  image.dataset.appearance=key;
  image.src=cube.icon;
- (usesSpritePortrait(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube)).then(url=>{
+ (hasCustomCubeSprite(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube)).then(url=>{
   if(image.dataset.appearance===key&&image.getAttribute('src')!==url)image.src=url;
  }).catch(()=>{/* Keep the catalog illustration when the mask is unavailable. */});
 }
@@ -100,7 +100,7 @@ export function cubeGlowCanvas(cube){
 
 export function cubeSpriteUrl(cube){
  const palette=paletteOf(cube),{glow,glowEnabled}=palette;
- if(usesSpritePortrait(cube)&&Object.entries(defaultCubeColors(cube)).every(([key,value])=>palette[key]===value))return Promise.resolve(cube.icon);
+ if(hasCustomCubeSprite(cube)&&Object.entries(defaultCubeColors(cube)).every(([key,value])=>palette[key]===value))return Promise.resolve(cube.icon);
  return remember(spriteUrls,faceKey(cube)+':'+(glowEnabled?glow:''),async()=>{
   const [face,halo]=await Promise.all([cubeFaceCanvas(cube),cubeGlowCanvas(cube)]);
   const size=Math.max(face.width,face.height)+2*cubeGlowPadding;

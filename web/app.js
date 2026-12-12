@@ -23,6 +23,8 @@ import {coinSaleReceipt,createRewardFlight} from './reward-flight.js';
 import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
 import {gameSession,gameCommand,setupGameAdmin} from './game-client.js';
+import {confirmGameDisclaimer} from './game-disclaimer.js';
+import {gameCredits} from './game-credits.js';
 import {createStarterTutorial} from './starter-tutorial.js';
 import {createSectionGuides} from './game-introduction.js';
 import {setGuideProgress} from './guide-progress.js';
@@ -548,14 +550,18 @@ function showSecretDetails(row,cardInfo){
  openModal();
  levelBattleDetails(row,cardInfo);
 }
-function showCredits(){currentDetails=null;$('detail').innerHTML='<div class="modalbody aboutbody"><h2 id="modalTitle">'+gdText('Credits')+'</h2><p>GD Kingdom by Groks.</p><h3>Level leaderboard</h3><p>The live board searches GDHistory’s archive across all difficulties. Deleted entries are filtered out. A rank is the position in your current sort and filters. Downloads and likes are counts observed by the archive.</p><h3>Star levels</h3><p>The six lists collect classic rated levels from the archive. The default order uses play-tested tiers from the <a class="sourcelink" href="'+esc(seed.starSources.tiers)+'" target="_blank" rel="noopener">Underrated Non-Demons List</a>. Higher tiers come first. Levels in the same tier share a rank and appear alphabetically. Unranked levels follow. The selection prioritizes documented levels and includes popular levels at each star value.</p><p>The <a class="sourcelink" href="'+esc(seed.starSources.harder)+'" target="_blank" rel="noopener">Hardest Harders</a> and <a class="sourcelink" href="'+esc(seed.starSources.insane)+'" target="_blank" rel="noopener">Hardest Insanes</a> sorts show published positions for matching versions. Checked on '+seed.starDate+'.</p><h3>Demon lists</h3><p>Easy, Medium, Hard and Insane each have a full catalogue, including classic and platformer levels. The GDDL difficulty sort uses community average tiers, highest first. Entries awaiting a score follow the scored levels. Choose a community list under the sort menu for its top 150. A level’s in-game difficulty can differ from the list that ranks it. The four catalogues were checked on '+seed.demonTierDate+'.</p><h3>Extreme Demons</h3><p>AREDL ranks rated Extreme Demons by difficulty. Main-list ranks are preserved when filtering. Two-player variants have separate list entries.</p><h3>Thumbnails and availability</h3><p>Card fronts use community gameplay images. Demon backs feature the video uploader’s thumbnail. Extreme Demon verification videos come from AREDL. Other level videos come from the GD Demon Ladder, the community difficulty lists, GDDP and the Platformer Demonlist. A level without a submitted image shows “No thumbnail.”</p><h3>Gacha</h3><p>Each card rolls its difficulty first and draws a level within it. Higher-ranked Extreme Demons have lower individual odds. Each pack has its own difficulty odds, and your player level determines which difficulties are unlocked. The pack shop shows your odds with your current Luck. At maximum pack Luck each card gets the better of two difficulty rolls. The card index and merge station award gems. Every drawn card has a 1 in 50 Holo chance. Online saves keep your coins, gems, upgrades and cards on the server. The pack room uses edited paper, coin and arcade recordings from <a class="sourcelink" href="https://mixkit.co/free-sound-effects/" target="_blank" rel="noopener">Mixkit</a> under its <a class="sourcelink" href="https://mixkit.co/license/modal/sfxFree/" target="_blank" rel="noopener">Sound Effects Free License</a>. Pack icons, the gem and the gold secret coin use Geometry Dash artwork from <a class="sourcelink" href="https://github.com/tzt345/GDBrowser" target="_blank" rel="noopener">GDBrowser</a>.</p><p>Difficulty portraits use Demons in Between by Krintop and the GD Demon Ladder tier table.</p><h3>Backup index</h3><p>If the archive is unavailable, you can browse '+small(seed.indexed)+' indexed levels. This collection combines 2024–2026 releases with records refreshed on '+sourceDate+'. Saved levels stay in this browser.</p><p><a class="sourcelink" target="_blank" rel="noopener" href="https://history.geometrydash.eu/">GDHistory</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://aredl.net/">AREDL</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://gdladder.com/">GD Demon Ladder</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://levelthumbs.prevter.me/">Level Thumbnails</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://huggingface.co/datasets/yusp48/geometry-dash-levels">Level dataset</a> · <a class="sourcelink" target="_blank" rel="noopener" href="https://github.com/jozsefsallai/GDBrowser">Difficulty icons</a></p></div>';openModal()}
+function showCredits(){
+ currentDetails=null;
+ $('detail').innerHTML='<div class="modalbody aboutbody"><h2 id="modalTitle">'+gdText('Credits')+'</h2>'+gameCredits()+'</div>';
+ openModal();
+}
 $('close').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}});
 document.addEventListener('click',e=>{
  if(!e.target.closest('[data-level-locked]'))return;
  e.preventDefault();e.stopImmediatePropagation();
 },true);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!seed)return;if(b.dataset.save){toggle(Number(b.dataset.save));return}if(b.dataset.open){showDetails(Number(b.dataset.open),b.dataset.uuid);return}if(b.dataset.tab)navigate(b.dataset.tab)});
-$('profileCredits').onclick=()=>seed&&showCredits();
+for(const button of document.querySelectorAll('[data-open-credits],#profileCredits'))button.onclick=showCredits;
 $('search').addEventListener('input',()=>{clearTimeout(timer);serial++;queryAbort?.abort();searching(true);timer=setTimeout(restart,260)});$('sort').onchange=$('retry').onclick=restart;
 $('difficulty').onchange=()=>{
  if(isTierList()){
@@ -584,14 +590,16 @@ async function start(){
  try{
   const session=await gameSession();
   if(session.banned||session.requiresSignIn&&!session.signedIn)return;
+  const wallet=await confirmGameDisclaimer(session.wallet,version=>gameCommand('disclaimer.confirm',{version}));
+  if(!wallet)return;
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
-  setGuideProgress(session.wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
+  setGuideProgress(wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
   tutorial=createStarterTutorial({
-   wallet:session.wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce
+   wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce
   });
   guides=createSectionGuides($('gameGuide'));
   arcade=createPackRoom({
-   sound,rewards:rewardFlights,initialWallet:session.wallet,levelCover:cover,
+   sound,rewards:rewardFlights,initialWallet:wallet,levelCover:cover,
    localCover:id=>localImages.has(id)?'/assets/shots/'+id+'.webp':'',
    openLevel:(row,cardInfo)=>{storeRows([row]);showDetails(row[0],undefined,cardInfo)},
    announce,onGuide:guides.select,onBattleChange:syncBattleRoute,onWallet:tutorial.update,

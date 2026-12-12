@@ -3,6 +3,7 @@ import {recordPackPresence,validPackTab} from '../web/pack-stock.js';
 import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet} from '../web/pack-engine.js';
 import {coinEconomyVersion,coinLimit,coinsFromSalePoints,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
 import {newWallet,prepareGameAction} from '../web/game-rules.js';
+import {hasAcceptedDisclaimer} from '../web/disclaimer-rules.js';
 import {unlockAllCubes} from '../web/cube-catalog.js';
 import {recordPlaytime} from './playtime.mjs';
 import {campaignStages,stageCleared} from '../web/campaign.js';
@@ -320,6 +321,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   requireUnbanned(record);
   const previous=await one(db,'SELECT result FROM game_requests WHERE player_id=? AND request_id=?',record.player_id,requestId);
   let wallet=normalizeWallet(JSON.parse(record.wallet));
+  if(action.startsWith('tutorial.')&&!hasAcceptedDisclaimer(wallet))reject('Read and confirm the game disclaimer before using the tutorial.',409);
   if(wallet.pending){
    await refreshAchievementWallet(db,record);
    continue;

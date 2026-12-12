@@ -64,7 +64,8 @@ export function showBestCard(root,card,localCover){
   collectibleFront({...card,rank,rarity,artClass:'profile-card-cover unit-cover',localCover:image,eager:true,
    odds,finishes,edition:card.edition??firstCardSerial(card.serials),byline:card.creator?'by '+card.creator:''})+'</div>';
  const back='<div class="profile-card-back gd-card-back'+(physical?' inspected-back':'')+'">'+cardBackMark({...card,finish:mode},rarity)+'</div>';
- const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art)+'<div><small>'+label+'</small><h4>'+escape(data.name)+'</h4>'+
+ const move=(data,label)=>'<article class="profile-move">'+moveArt(data.art,data.artwork)+'<div><small>'+label+
+  (data.level>card.level?' · Unlocks at Lv '+data.level:'')+'</small><h4>'+escape(data.name)+'</h4>'+
   '<p>'+escape(data.detail)+'</p>'+(data.charge?'<small>'+data.charge+' charge · '+data.cooldown+' turns to recharge</small>':'')+'</div></article>';
  const stats=[['HP',card.maxHp,'hp'],['ATK',card.attack,'attack'],['Power',card.power]];
  root.innerHTML='<section class="profile-best-card" aria-label="Showcased card" data-finish="'+mode+'" data-card-rarity="'+rarity.id+'">'+
@@ -77,7 +78,8 @@ export function showBestCard(root,card,localCover){
   (raw?'<p class="profile-base-odds" title="'+oddsScope+'">Base odds <b>'+raw+'</b></p>':'')+
   '<dl class="profile-card-stats">'+stats.map(([label,value,icon])=>'<div><dt>'+(icon?cardStatIcon(icon)+' ':'')+label+'</dt>'+
    '<dd title="'+exactAmount(value)+'">'+compactStat(value)+'</dd></div>').join('')+'</dl>'+
-  '<div class="profile-card-moves">'+move(card.basic,'Basic attack')+move(card.signature,'Signature move')+'</div></div></section>';
+  '<div class="profile-card-moves">'+move(card.basic,'Basic attack')+move(card.signature,'Signature move')+
+  (card.ultimate?move(card.ultimate,'Ultimate move'):'')+'</div></div></section>';
  if(physical){
   const figure=root.querySelector('.profile-paper-fragments'),model=paperModel(figure);
   model.setArtwork(card.id,print,back);model.setPaper(card.paper);

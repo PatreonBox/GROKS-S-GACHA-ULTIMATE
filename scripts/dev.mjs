@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {api} from '../server/api.mjs';
 import {mediaResponse} from '../server/media-range.mjs';
 import {sceneBundles} from './scene-bundles.mjs';
+import {publicCreditsPage} from '../web/game-credits.js';
 const source=new URL('../',import.meta.url);
 process.chdir(fileURLToPath(source));
 restoreAssets(source);
@@ -27,6 +28,9 @@ http.createServer(async(req,res)=>{
  try{
   const host=req.headers.host||('127.0.0.1:'+port);
   const u=new URL(req.url,'http://'+host);
+  if(u.pathname==='/credits'&&['GET','HEAD'].includes(req.method)){
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(req.method==='HEAD'?undefined:publicCreditsPage());return;
+  }
   if(['/api/game','/api/game/transfer','/api/players','/api/pvp','/api/social','/api/trades','/api/admin/players'].includes(u.pathname)){
    const chunks=[];let size=0;
    for await(const chunk of req){

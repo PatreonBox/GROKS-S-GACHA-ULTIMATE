@@ -20,7 +20,7 @@ const tests={
 };
 const keys=[149992717,135661111,148598469,127323087,86407629,142896409,133175713,144988390];
 const allowed=new Set([
- 'tutorial.start','tutorial.skip','tutorial.next','demon.pull','pack.advance','collection.seen','guide.seen','arena.squad','arena.begin','arena.move','arena.leave',
+ 'disclaimer.confirm','tutorial.start','tutorial.skip','tutorial.next','demon.pull','pack.advance','collection.seen','guide.seen','arena.squad','arena.begin','arena.move','arena.leave',
  'profile.privacy','profile.cards','profile.cube','profile.badges','settings.rare-reveal','card.touch','card.selectCopy'
 ]);
 

@@ -1,7 +1,7 @@
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {crc32,deflateSync} from 'node:zlib';
 import {Box3,Vector3} from 'three';
-import {cubeCatalog,cubeSilhouetteUrl,usesSpritePortrait} from '../web/cube-catalog.js';
+import {cubeCatalog,cubeSilhouetteUrl} from '../web/cube-catalog.js';
 import {createCubePortraitProjection} from '../client/cube-portrait-projection.js';
 import {cubeSculpture} from '../client/cube-sculptures.js';
 
@@ -63,7 +63,6 @@ export function prepareCubeSilhouettes(root){
  const projection=createCubePortraitProjection();
  mkdirSync(new URL('web/assets/cube-silhouettes/',root),{recursive:true});
  for(const cube of cubeCatalog){
-  if(usesSpritePortrait(cube))continue;
   writeFileSync(new URL('web'+cubeSilhouetteUrl(cube),root),silhouettePng(projectMask(cube,projection)));
  }
 }
