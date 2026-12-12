@@ -44,7 +44,7 @@ const remixTips={
  SNOOZE:['Read the block walls','Flip early to pass the square stacks. Roll along the flat ledges, then flip again before the next spike row.'],
  '8 BIT':['Clear each cluster in one jump','Aim to be at the top of your jump over the middle of a spike cluster. Check both edges before jumping a pit.'],
  MINI:['Adjust after the pink portal','The mini wave climbs and dives twice as steeply. At the gold dual portal, hold to bring the ships together and release to spread them apart.',drillSprites.mini],
- GEO:['Tap inside the portals','Blue orbs flip gravity. Pink orbs give a softer flap. Tap while passing through an orb. Plan your next hop around the pillar ahead.',arcadeSprites.ufo],
+ GEO:['Tap the colored orbs','Blue orbs flip gravity. Pink orbs give a softer flap. Tap while passing through an orb. Plan your next hop around the pillar ahead.',arcadeSprites.ufo],
  CIRCUIT:['Carry your momentum','Start lowering before a passage dips and lift just before it rises.'],
  LIFT:['Jump from the rising ledges','Use the slope to line up your jump, then release before reaching the next ledge.'],
  DUSK:['Make small corrections','The ship keeps drifting after you let go. Use short taps through the night tunnel.']

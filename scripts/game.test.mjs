@@ -69,7 +69,7 @@ import {houseGeometry,houseResidentCapacity,houseRoomCells} from '../web/kingdom
 import {availableVisitorSlots,visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {spikeDamage,spikeKind,spikePlan,spikePrice} from '../web/kingdom-defences.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from '../web/kingdom-suggestions.js';
-import {limboMiniAt,limboPattern,limboShuffleAt,limboShuffleMs,limboShuffleSpeed,limboTrackSeconds} from '../web/limbo-keys.js';
+import {limboMiniAt,limboPattern,limboShuffle,limboWatchAt,limboTrackSeconds} from '../web/limbo-keys.js';
 import {achievements,achievementById,achievementChallenge,achievementMaterial,achievementProgress,achievementXp} from '../web/progression-rules.js';
 import {ico} from '../web/icons.js';
 import {bannerGuarantees,bannerOdds,bannerOddsBreakdown,bannerPity,bannerPrice,demonBanners,demonCatalogue,demonPity,prepareDemonPull,rollDemonBanner} from '../web/demon-banner.js';
@@ -4117,7 +4117,7 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO keeps the opening turns, ends with the key shuffle and pays the verified clear once',async t=>{
+test('LIMBO reveals keys at the mini portal, finishes after the outro and pays the verified clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
@@ -4143,20 +4143,22 @@ test('LIMBO keeps the opening turns, ends with the key shuffle and pays the veri
  const width=({top,bottom})=>bottom-top;
  const previous=makeCourse(remix,{version:23});
  for(const node of approach)assert.deepEqual({top:node.top,bottom:node.bottom},tunnelAt(previous,node.x));
- const shuffleEnds=limboShuffleAt+limboShuffleMs.reduce((sum,ms)=>sum+ms,0)/1000;
- const shuffle=course.tunnel.filter(node=>node.x>=limboShuffleAt*course.speed&&node.x<=shuffleEnds*course.speed);
+ const {at,duration}=limboShuffle.at(-1),shuffleEnds=at+duration;
+ const shuffle=course.tunnel.filter(node=>node.x>=20*course.speed&&node.x<=course.end);
  const mini=course.tunnel.filter(node=>node.x>=course.miniAt&&node.x<=course.end);
  assert.ok(Math.min(...mini.map(width))>=192);
  assert.ok(Math.min(...shuffle.map(width))>=202);
  const roofs=shuffle.map(node=>node.top);
  assert.ok(Math.max(...roofs)-Math.min(...roofs)>=40);
- assert.ok(limboMiniAt<limboShuffleAt);
+ assert.equal(limboWatchAt,limboMiniAt);
+ assert.ok(limboShuffle[0].at-limboWatchAt>=1);
+ for(const [i,swap] of limboShuffle.entries())if(i){
+  assert.ok(limboShuffle[i-1].at+limboShuffle[i-1].duration<=swap.at);
+ }
  assert.equal(previous.duration,31);
  assert.equal(course.duration,limboTrackSeconds);
  assert.equal(course.musicLoop,false);
- assert.equal(limboShuffleSpeed,1.3*1.2);
- assert.ok(shuffleEnds-limboShuffleAt<6);
- assert.ok(Math.abs(shuffleEnds-course.duration)<1e-8);
+ assert.ok(shuffleEnds>22&&course.duration-shuffleEnds>.5&&course.duration-shuffleEnds<1);
  let ticks=0,outcome;
  do{
   if(ticks%8===0){
@@ -4382,7 +4384,7 @@ test('current normal and Endless spikes fit a tile and earlier layouts keep thei
  }
 });
 
-test('Future Funk keeps the original length and clears in Normal and Practice on the ending beats',()=>{
+test('Future Funk clears the full descending chart on the native recording in Normal and Practice',()=>{
  const remix=findRemix(44062068),course=makeCourse(remix);
  assert.equal(course.orbs.length,3);
  const previous=makeCourse(remix,{version:18}),original=makeCourse(remix,{version:19});
@@ -4397,8 +4399,9 @@ test('Future Funk keeps the original length and clears in Normal and Practice on
  assert.equal(remixMusicTime(shorter,0),course.beat*4);
  assert.equal(course.musicLead,undefined);
  assert.ok(course.musicContinuous);
- assert.equal(course.musicExcerpt,'future-funk-full-length');
- assert.equal(remixMusicTime(course,0),0);
+ assert.equal(makeCourse(remix,{version:24}).musicExcerpt,'future-funk-full-length');
+ assert.equal(course.musicExcerpt,undefined);
+ assert.ok(Math.abs(remixMusicTime(course,0)-23.535)<.001);
  assert.ok(course.orbs.every(orb=>orb.power<course.cubePhysics.velocity*.7));
  for(let time=0;time<course.end/course.speed;time+=.25){
   assert.ok(Math.abs(remixMusicTime(course,time+.25)-remixMusicTime(course,time)-.25)<1e-10);
@@ -4410,7 +4413,7 @@ test('Future Funk keeps the original length and clears in Normal and Practice on
   assert.ok(beatPlatformY(course,prev,prev.right)<beatPlatformY(course,next,next.left));
  }
  const beats=c=>c.orbs.map(({x})=>Math.round(remixMusicTime(c,x/c.speed)*100));
- assert.deepEqual(beats(course),[903,953,1003]);
+ assert.deepEqual(beats(course),[3256,3306,3356]);
  assert.deepEqual(beats(previous),[3256,3306,3356]);
  assert.deepEqual(beats(makeCourse(remix,{version:11})),[2855,2905,2955]);
  assert.deepEqual(beats(makeCourse(remix,{version:10})),[3255,3305,3355]);

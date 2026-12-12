@@ -239,6 +239,7 @@ test('Amethyst pairs crystal pillars around flappable gaps',()=>{
  assert.equal(course.videoBackdrop,'/arcade-video/amethyst-medal.mp4');
  assert.ok(course.pairedGates);
  assert.equal(course.requiredOrbs,4);
+ assert.ok(course.orbs.every(orb=>!orb.portal));
  assert.equal(old.pairedGates,undefined);
  assert.ok(course.ufoPhysics.gravity>old.ufoPhysics.gravity*1.8);
  assert.ok(course.gates.filter(gate=>gate.bottom-gate.top<84).length>=30);
@@ -302,15 +303,43 @@ test('Amethyst clears on early and late taps and rejects a constant hop cadence'
  }
 });
 
-test('Nine Circles keeps the speed chart and adds tighter mini and inverted rooms',()=>{
- const remix=findRemix(4284013),course=makeCourse(remix),previous=makeCourse(remix,{version:21});
+test('Nine Circles keeps the speed chart and gives mini-wave more time between turns',()=>{
+ const remix=findRemix(4284013),course=makeCourse(remix),previous=makeCourse(remix,{version:24});
  assert.equal(course.duration,32);
  assert.deepEqual(course.gates,previous.gates);
  assert.deepEqual(course.speedPortals,previous.speedPortals);
  assert.ok(course.formPortals.some(portal=>portal.mini));
  assert.ok(course.formPortals.some(portal=>portal.gravity===-1));
- assert.ok(course.tunnel.some(({top,bottom})=>bottom-top===116));
- assert.equal(previous.formPortals,undefined);
+ assert.equal(makeCourse(remix,{version:21}).formPortals,undefined);
+ const width=({top,bottom})=>bottom-top;
+ assert.equal(width(tunnelAt(previous,previous.end*.29)),126);
+ assert.equal(width(tunnelAt(course,course.end*.29)),FLOOR-CEILING);
+ for(const layout of [course,createEndlessCourse(remix,29)]){
+  const miniNodes=layout.tunnel.filter(node=>layout.formPortals.findLast(p=>p.x<=node.x&&p.mini!==undefined)?.mini);
+  assert.ok(Math.min(...miniNodes.map(width))>=168);
+ }
+ function reachesFirstExit(layout){
+  const end=layout.formPortals.find(portal=>portal.mini===false).x;
+  let states=[{wave:newAttempt(layout),changed:-Infinity}],tick=0;
+  while(states.length){
+   const next=new Map();
+   for(const {wave,changed} of states)for(const held of [wave.held,!wave.held]){
+    if(held!==wave.held&&tick-changed<36)continue;
+    const candidate={...wave,held};
+    const turned=held===wave.held?changed:tick;
+    let status='running';
+    for(let i=0;i<3&&status==='running';i++)status=advanceRunner(candidate,layout,remix,STEP);
+    if(status!=='running')continue;
+    if(candidate.x>=end)return true;
+    const lane=[Math.round(candidate.y*4),held,candidate.waveSteered].join(':');
+    if(!next.has(lane)||turned<next.get(lane).changed)next.set(lane,{wave:candidate,changed:turned});
+   }
+   states=[...next.values()];tick+=3;
+  }
+  return false;
+ }
+ assert.equal(reachesFirstExit(previous),false);
+ assert.equal(reachesFirstExit(course),true);
  const beat=arcadeBeatAt(remix.music,.34);
  assert.ok(beat?.pulse>.85);
  assert.equal(arcadeBeatAt(remix.music,.62).pulse,0);

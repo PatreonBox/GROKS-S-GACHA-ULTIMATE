@@ -252,7 +252,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  }
  function onClear(){
   if(!limbo){finish(true);return;}
-  music?.pause();phase='key';pad.hidden=true;resetInput();
+  phase='key';pad.hidden=true;resetInput();
   setGdText(readout,'99%');message.textContent='Choose a key slot or press 1–8.';
   buttons.replaceChildren();draw();keyFinale.choose();
  }

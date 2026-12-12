@@ -1,4 +1,4 @@
-import {limboPattern,limboWatchAt,limboShuffleAt,limboShuffleMs} from './limbo-keys.js';
+import {limboPattern,limboWatchAt,limboShuffle} from './limbo-keys.js';
 import {arcadeCutout,arcadeSprites} from './arcade-sprites.js';
 
 const column=slot=>slot%2;
@@ -16,7 +16,7 @@ export function openLimboFinale(viewport,seed,submit){
  const grid=scene.querySelector('.limbo-key-grid'),cue=scene.querySelector('.limbo-cue');
  const keys=[],buttons=[];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let step=0,started=limboShuffleAt*1000,phase='watch',timer;
+ let step=0,phase='watch',timer;
  scene.dataset.phase=phase;
 
  function place(node,x,y){node.style.transform='translate('+x*100+'%,'+y*100+'%)';}
@@ -54,16 +54,18 @@ export function openLimboFinale(viewport,seed,submit){
  function update(seconds){
   if(phase==='choose'||phase==='answer'||seconds<limboWatchAt)return;
   scene.hidden=false;
-  const now=seconds*1000;
-  if(now<started)return;
-  while(step<swaps.length&&now>=started+limboShuffleMs[step]){
+  if(seconds<limboShuffle[0].at)return;
+  while(step<swaps.length&&seconds>=limboShuffle[step].at+limboShuffle[step].duration){
    for(const [a,b] of swaps[step])[slots[a],slots[b]]=[slots[b],slots[a]];
-   started+=limboShuffleMs[step++];
-   arrange();
+   step++;arrange();
   }
-  if(step===swaps.length)return;
+  if(step===swaps.length){
+   setPhase('settle','Remember the final slot');return;
+  }
   setPhase('shuffle','Keep flying. Follow the key.');
-  const progress=Math.min(1,(now-started)/limboShuffleMs[step]);
+  const {at,duration}=limboShuffle[step];
+  if(seconds<at)return;
+  const progress=(seconds-at)/duration;
   const eased=progress**2*(3-2*progress),curve=.12*Math.sin(Math.PI*progress);
   swaps[step].forEach(([a,b],pair)=>{
    for(const [from,to] of [[a,b],[b,a]]){

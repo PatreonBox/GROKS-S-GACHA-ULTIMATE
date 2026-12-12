@@ -22,7 +22,9 @@ const fullLengthFunkVersion=21;
 const arcadeLayoutsVersion=22;
 const amethystGatesVersion=23;
 export const arcadeBalanceVersion=24;
-export const remixPhysicsVersion=arcadeBalanceVersion;
+const readableNineCirclesVersion=25;
+const naturalFunkTempoVersion=25;
+export const remixPhysicsVersion=naturalFunkTempoVersion;
 export const endlessPickupInterval=10,endlessPickupLimit=20;
 const keyRadius=12,keyOffsets=[0,-18,18,-36,36,-54,54,-72,72];
 const waveGrid=8;
@@ -342,8 +344,27 @@ function recordWaveForm(portals,x,previous,next){
  if(gravity!==oldGravity)portals.push({x:x+Number(mini!==wasMini)*32,gravity});
 }
 
+const nineMiniTurns=[[48,148],[54,171],[43,154],[50,180],[46,163],[56,176]];
+
+function appendNineMiniRoom(nodes,left,right,index,seed){
+ const mouth={top:CEILING,bottom:FLOOR};
+ const start=Math.floor(roomRandom(seed,index,4)*nineMiniTurns.length);
+ let x=left+165;
+ for(let turn=0;;turn++){
+  const [height,spacing]=nineMiniTurns[(start+turn)%nineMiniTurns.length],run=height/2;
+  if(x+run>right-120)break;
+  const fromRoof=(turn+index)%2===0;
+  nodes.push({x:x-run,...mouth},
+   {x,top:CEILING+(fromRoof?height:0),bottom:FLOOR-(fromRoof?0:height)},
+   {x:x+run,...mouth});
+  x+=spacing;
+ }
+ nodes.push({x:right,...mouth});
+}
+
 function nineCirclesCourse(course,version){
  const style=waveRoomStyles.RINGS;
+ const eased=version>=readableNineCirclesVersion;
  const rooms=[
   [0,5.05,false,1,58],[5.05,9.7,false,1,58],[9.7,14.2,true,1,53],
   [14.2,18.65,false,-1,58],[18.65,23.1,false,1,55],
@@ -354,9 +375,12 @@ function nineCirclesCourse(course,version){
  for(const [i,[start,end,mini,gravity,half]] of rooms.entries()){
   const x=arcadeDistanceAt(course,start),right=arcadeDistanceAt(course,end),form=[mini,gravity];
   recordWaveForm(portals,x,previous,form);
-  const loosen=mini&&version>=arcadeBalanceVersion;
-  appendWaveRoom(nodes,x,right,style,i,4284013,{mini,half:half+(loosen?10:0),
-   runway:i?0:course.waveRunway+20,shelves:!loosen});
+  if(eased&&mini)appendNineMiniRoom(nodes,x,right,i,4284013);
+  else{
+   const loosen=mini&&version>=arcadeBalanceVersion;
+   appendWaveRoom(nodes,x,right,style,i,4284013,{mini,half:half+(eased?6:loosen?10:0),
+    runway:i?(eased?x+112:0):course.waveRunway+20,shelves:!loosen});
+  }
   previous=form;
  }
  nodes.push({x:course.end+VIEW_WIDTH,top:CEILING,bottom:FLOOR});
@@ -367,6 +391,7 @@ function nineCirclesCourse(course,version){
 
 function endlessWaveCourse(remix,seed,version){
  const style=waveRoomStyles[remix.mark]??waveRoomStyles.SURF;
+ const eased=remix.mark==='RINGS'&&version>=readableNineCirclesVersion;
  const speed=arcadeSpeed[style.tier],width=style.seconds*speed;
  const course={mode:'wave',end:Infinity,endless:true,speed,waveVersion:version,waveRunway:speed*.7,
   musicSync:true,musicLoop:true,orbs:[],gaps:[]};
@@ -382,9 +407,10 @@ function endlessWaveCourse(remix,seed,version){
    const left=index*width,right=left+width,next=form(index),[mini]=next;
    const difficulty=Math.min(9,Math.floor(index/3)*2),variety=Math.floor(roomRandom(seed,index,2)*8)-3;
    const loosen=mini&&version>=arcadeBalanceVersion;
-   const half=(mini?style.miniHalf??style.half-4:style.half)-difficulty+variety+(loosen?10:0);
+   const half=(mini?style.miniHalf??style.half-4:style.half)-difficulty+variety+(eased?6:loosen?10:0);
    recordWaveForm(formPortals,left,form(index-1),next);
-   appendWaveRoom(tunnel,left,right,style,index,seed,{mini,half,runway:index?0:course.waveRunway+20,shelves:!loosen});
+   if(eased&&mini)appendNineMiniRoom(tunnel,left,right,index,seed);
+   else appendWaveRoom(tunnel,left,right,style,index,seed,{mini,half,runway:index?0:course.waveRunway+20,shelves:!loosen});
    gates.push({index,x:left+width*.5});
   }
   Object.assign(course,{tunnel,formPortals,gates,firstGate:first,hazards:tunnelWalls(tunnel,true)});
@@ -991,15 +1017,18 @@ function descendingFunk(course,shift=0){
 
 function funkPinkFinale(course,version){
  const shorter=version<fullLengthFunkVersion,beat=.5;
- const musicOffset=shorter?4*beat:0,shift=course.speed*musicOffset;
+ const shift=shorter?course.speed*4*beat:0;
  const lastOrb=3168-shift,beatWidth=course.speed*beat;
+ const nativeTempo=version>=naturalFunkTempoVersion;
+ const musicOffset=nativeTempo?33.56-lastOrb/course.speed:shorter?4*beat:0;
+ const musicExcerpt=nativeTempo?undefined:shorter?'future-funk-finale':'future-funk-full-length';
  if(shorter){
   // Keep the published shorter chart available to replays that used it.
   const firstGate=course.gates[0].x,lastGate=course.gates.at(-1).x;
   for(const gate of course.gates)gate.x-=shift*(gate.x-firstGate)/(lastGate-firstGate);
  }
  Object.assign(course,{end:lastOrb/.99,finale:2576-shift,finaleJump:2781-shift,beat,beatOrigin:lastOrb,
-  musicOffset,musicExcerpt:shorter?'future-funk-finale':'future-funk-full-length',requiredOrbs:3});
+  musicOffset,musicExcerpt,requiredOrbs:3});
  descendingFunk(course,shift);
 
  const [first,second,third]=[lastOrb-2*beatWidth,lastOrb-beatWidth,lastOrb];
@@ -1110,7 +1139,7 @@ function amethystPillarCourse(endless,seed,version){
     pillar(x,bottom,width,false,i%5===3&&bottom<FLOOR-26);
    }
    for(const [i,orb] of amethystPillarOrbs.entries()){
-    orbs.push({...orb,id:phrase*amethystPillarOrbs.length+i,x:origin+orb.x,rx:20,ry:32,portal:true,
+   orbs.push({...orb,id:phrase*amethystPillarOrbs.length+i,x:origin+orb.x,rx:20,ry:32,
      power:course.ufoPhysics.power*(orb.gravity?1:.79)});
    }
   }
