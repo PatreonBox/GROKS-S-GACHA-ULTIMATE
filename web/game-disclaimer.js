@@ -1,6 +1,6 @@
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
-import {gameCredits} from './game-credits.js';
+import {gameCreditsAndTerms} from './game-credits.js';
 import {disclaimerVersion,hasAcceptedDisclaimer} from './disclaimer-rules.js';
 
 export function confirmGameDisclaimer(wallet,confirm){
@@ -10,8 +10,8 @@ export function confirmGameDisclaimer(wallet,confirm){
  dialog.setAttribute('aria-labelledby','disclaimerTitle');
  dialog.innerHTML='<section class="gd-list-board disclaimer-board"><header>'+
   '<h2 id="disclaimerTitle">'+ico('info')+gdText('Game Disclaimer')+'</h2></header>'+
-  '<div class="disclaimer-scroll" tabindex="0" role="region" aria-label="Disclaimer and credits" autofocus>'+gameCredits()+'</div>'+
-  '<div class="disclaimer-actions"><div><p data-disclaimer-instruction>Scroll to the end to enable Confirm.</p><p role="status" data-disclaimer-status></p></div>'+
+  '<div class="disclaimer-scroll" tabindex="0" role="region" aria-label="Disclaimer, credits, and Terms of Play" autofocus>'+gameCreditsAndTerms()+'</div>'+
+  '<div class="disclaimer-actions"><div><p data-disclaimer-instruction>Scroll to the end of the Terms of Play to enable Confirm.</p><p role="status" data-disclaimer-status></p></div>'+
   '<button class="primary" type="button" disabled>'+gdText('Confirm')+'</button></div></section>';
  const scroller=dialog.querySelector('.disclaimer-scroll');
  const button=dialog.querySelector('button'),status=dialog.querySelector('[data-disclaimer-status]');
@@ -20,7 +20,7 @@ export function confirmGameDisclaimer(wallet,confirm){
  const update=()=>{
   if(!reachedEnd&&scroller.clientHeight>0&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-2){
    reachedEnd=true;
-   instruction.textContent='Confirm to continue.';
+   instruction.textContent='By selecting Confirm, you agree to the Terms of Play.';
   }
   button.disabled=submitting||!reachedEnd;
  };

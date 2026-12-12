@@ -1819,7 +1819,9 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   const creditsPage=await credits.text();
   assert.match(creditsPage,/RobTop Games and Robert Topala/);
   assert.match(creditsPage,/mailto:hongjinmog4@gmail\.com/);
-  assert.match(creditsPage,/I will take them down right away!/);
+  assert.match(creditsPage,/I will take them down right away![\s\S]*?<h3>Terms of Play<\/h3>/);
+  assert.match(creditsPage,/One account per person/);
+  assert.match(creditsPage,/Trade only in GD Kingdom/);
   const start=await fetch(base+'/api/game');
   assert.equal(start.headers.get('set-cookie'),null);
   assert.equal((await start.json()).requiresSignIn,true);

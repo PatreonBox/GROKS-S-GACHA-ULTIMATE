@@ -1,2 +1,2 @@
-export const disclaimerVersion=1;
+export const disclaimerVersion=2;
 export const hasAcceptedDisclaimer=wallet=>wallet?.disclaimerVersion>=disclaimerVersion;

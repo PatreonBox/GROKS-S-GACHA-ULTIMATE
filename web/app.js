@@ -24,7 +24,7 @@ import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
 import {gameSession,gameCommand,setupGameAdmin} from './game-client.js';
 import {confirmGameDisclaimer} from './game-disclaimer.js';
-import {gameCredits} from './game-credits.js';
+import {gameCreditsAndTerms} from './game-credits.js';
 import {createStarterTutorial} from './starter-tutorial.js';
 import {createSectionGuides} from './game-introduction.js';
 import {setGuideProgress} from './guide-progress.js';
@@ -552,7 +552,7 @@ function showSecretDetails(row,cardInfo){
 }
 function showCredits(){
  currentDetails=null;
- $('detail').innerHTML='<div class="modalbody aboutbody"><h2 id="modalTitle">'+gdText('Credits')+'</h2>'+gameCredits()+'</div>';
+ $('detail').innerHTML='<div class="modalbody aboutbody"><h2 id="modalTitle">'+gdText('Credits & Terms')+'</h2>'+gameCreditsAndTerms()+'</div>';
  openModal();
 }
 $('close').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}});

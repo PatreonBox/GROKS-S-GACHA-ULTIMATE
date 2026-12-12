@@ -21,6 +21,10 @@ dialog.game-disclaimer {
 .game-credits-copy .creator-contact{padding:10px 12px;background:#0a122b60;border:1px solid #ffd78955;border-radius:6px}
 .game-credits-copy .creator-contact h3{margin-top:0}
 .game-credits-copy .creator-contact p{margin-bottom:0}
+.game-terms-copy{margin-top:1rem;padding-top:.8rem;border-top:1px solid #ffd78966}
+.game-terms-copy h3{margin:0 0 .55em;font-size:1.2em}
+.game-terms-copy h4{margin:.8em 0 .18em;color:#ffe3a2;font-size:1em}
+.game-terms-copy > section:last-child p{margin-bottom:0}
 .disclaimer-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .disclaimer-actions p{margin:0;font-size:.86rem}
 .disclaimer-actions [data-disclaimer-status]:not(:empty){margin-top:.25rem;color:#ffdf9e}

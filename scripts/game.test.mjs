@@ -3715,6 +3715,7 @@ test('the starter tutorial grants one ten-pull gift and requires an actual Campa
   return data;
  };
  assert.equal((await f.command(player,'tutorial.start',{})).status,409);
+ f.store(player.id,w=>{w.disclaimerVersion=disclaimerVersion-1});
  assert.equal((await f.command(player,'tutorial.skip',{})).status,409);
  assert.equal((await f.command(player,'disclaimer.confirm',{version:disclaimerVersion-1})).status,400);
  await command('disclaimer.confirm',{version:disclaimerVersion});
