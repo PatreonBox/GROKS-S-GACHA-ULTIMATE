@@ -29,7 +29,7 @@ import {ico} from './icons.js';
 import {cardFace as face,cardStat,frameTint,playableCard} from './card-frame.js';
 import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './arena-console.js';
 
-import {remixes,findPlayableRemix,keyTarget,remixKeyReward} from './remixes.js';
+import {remixes,findRemix,findPlayableRemix,keyTarget,remixKeyReward} from './remixes.js';
 import {arcadeKeysLeft} from './arcade-keys.js';
 import {keyTimer,resetClock,arcadeCategories,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
