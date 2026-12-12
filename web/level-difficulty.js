@@ -1,3 +1,5 @@
+import {arcadeTrack} from './arcade-track.js';
+import {arcadeSettingsButton,mountArcadeSettings,prefersSteadyCup} from './arcade-settings.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText,setGdText} from './gd-text.js';
 import {ico} from './icons.js';
@@ -17,7 +19,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  dialog.setAttribute('aria-label','Level Difficulty');
  dialog.innerHTML=
   '<header class="difficulty-head"><div><h2>'+gdText('Level Difficulty')+'</h2><p data-difficulty-card></p></div>'+
-  '<div class="difficulty-actions">'+helpButton+'<button class="outline" type="button" data-difficulty-close>'+
+  '<div class="difficulty-actions">'+arcadeSettingsButton+helpButton+'<button class="outline" type="button" data-difficulty-close>'+
   ico('exit')+gdText('Save & Exit')+'</button></div></header>'+
   '<div class="difficulty-layout"><div class="difficulty-tank">'+
   '<div class="difficulty-field" tabindex="0" role="group" aria-label="Drop playfield" aria-describedby="difficultyControls">'+
@@ -53,11 +55,18 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  let seen=-1,queued='',status='',milestonePlayed=0,burstRevision=0;
  let nextBurstAt=0,comboUntil=0;
  const mergedPairs=new Set();
+ const music=arcadeTrack('music/creo-flow',sound);
+ let steady=prefersSteadyCup();
+ mountArcadeSettings(dialog,{music,sound,onMotion(value){
+  steady=value;
+  if(steady)combo.getAnimations().forEach(a=>a.cancel());
+  redraw();
+ }});
  sound.prepareCardFaces(faceSounds);
  sound.prepareGame('difficultyDrop');
 
  function redraw(now=performance.now()){
-  art.draw({pieces:live?.pieces??[],aim:run&&!busy&&!live?.overflow&&!receipt?aim:null,
+  art.draw({steady,pieces:live?.pieces??[],aim:run&&!busy&&!live?.overflow&&!receipt?aim:null,
    tier:run&&!live?.overflow&&!receipt?run.tier:null,danger:Boolean(live?.overflow),bursts,elapsed:now});
  }
  function indexFor(mask){
@@ -144,7 +153,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    if(chain>1){
     combo.innerHTML=gdText(chain+'× Combo','gold');
     combo.hidden=false;comboUntil=now+1020;
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if(!steady)
      combo.animate([{transform:'scale(.72)'},{transform:'scale(1.14)',offset:.38},{transform:'scale(1)'}],{duration:275});
    }
   }
@@ -263,9 +272,9 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  };
  dialog.addEventListener('cancel',event=>{event.preventDefault();exit();});
  dialog.addEventListener('close',()=>{
-  cancelAnimationFrame(frame);art.destroy();dialog.remove();onClose(wallet);
+  music.destroy();cancelAnimationFrame(frame);art.destroy();dialog.remove();onClose(wallet);
  },{once:true});
- dialog.showModal();
+ dialog.showModal();music.play();
  simAt=performance.now();frame=requestAnimationFrame(loop);
  begin(cardId);
  return {get open(){return dialog.open;},close:exit};

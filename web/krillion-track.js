@@ -20,20 +20,30 @@ const accents=['#fff760','#59ecff','#fc83eb','#9cfa62'];
 function paintSprite(ctx,im,x,y,size){
  if(im.complete&&im.naturalWidth)ctx.drawImage(im,x-size/2,y-size/2,size,size);
 }
+// The track and the scoreboard both use the server's cumulative height.
+// Only a new reveal animates. Returning to the room shows the settled ledges.
+export function climb(r){
+ const latest=r.phase==='reveal'?r.history.at(-1).scores:[];
+ return r.players.map(p=>{
+  const gain=latest.find(s=>s.id===p.id)?.distance||0;
+  return {from:p.ft-gain,to:p.ft,gain};
+ });
+}
+function windowFor(heights){
+ const low=Math.max(0,Math.min(...heights)-300);
+ return {low,high:Math.max(low+145,Math.max(...heights)+35)};
+}
 export function drawCourse(canvas,r,you,animate){
  const ctx=canvas.getContext('2d'),start=performance.now();
  const jumping=animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  let step=0,stopped=false;
  const repaint=()=>{if(!step&&!stopped)step=requestAnimationFrame(paint)};
- function sprite(path){
-  const img=new Image();img.onload=repaint;img.src=path;return img;
- }
- const faces=tiers.map(t=>sprite('/assets/faces/'+t[2]+'.webp')),block=sprite('/arcade-art/normal-block.webp');
- const last=r.history?.at(-1),end=['finished','duel'].includes(r.phase);
- const runners=r.players.map((p,i)=>({
-  portrait:arcadeCubePortrait(p.cube,repaint),color:accents[i],self:p.id===you,
-  distance:end?p.ft/(r.history.length||1):r.phase==='reveal'?last.scores.find(s=>s.id===p.id)?.distance||0:0
+ const block=new Image();block.onload=repaint;block.src='/arcade-art/normal-block.webp';
+ const runners=climb(r).map((run,i)=>({
+  ...run,portrait:arcadeCubePortrait(r.players[i].cube,repaint),color:accents[i],self:r.players[i].id===you
  }));
+ const begin=windowFor(runners.map(p=>p.from)),end=windowFor(runners.map(p=>p.to));
+ const duration=500+Math.max(...runners.map(p=>p.gain))*6;
  function paint(now){
   step=0;
   if(stopped||!canvas.isConnected)return;
@@ -44,55 +54,67 @@ export function drawCourse(canvas,r,you,animate){
    canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
   }
   ctx.setTransform(pixel,0,0,pixel,0,0);ctx.clearRect(0,0,w,h);
-  const floor=h-51,pad=Math.min(w*.06,38),pos=d=>pad+(w-2*pad)*d/100;
-  // A still skyline, giving the particles and the player sprites a clear silhouette.
-  for(let i=0;i<85;i++){
-   const a=1+i%3;
-   ctx.fillStyle=i%3?'#ffffff83':'#8ffaffb0';
-   ctx.fillRect((i*137.49)%w,(i*i*17.2)%floor,a,a);
+  const elapsed=jumping?(now-start)/duration:2,t=Math.max(0,Math.min(1,elapsed));
+  const progress=1-(1-t)**3;
+  const mix=(a,b)=>a+(b-a)*progress;
+  const low=mix(begin.low,end.low),high=mix(begin.high,end.high);
+  const lane=(w-44)/runners.length,size=Math.min(w<355?32:50,h*.152,lane*.6);
+  const bottom=h-21,top=size+34,range=high-low,scale=(bottom-top)/range;
+  const y=ft=>bottom-(ft-low)*scale;
+  const interval=[10,20,25,50,100,200,250,500,1000].find(n=>scale*n>=36)||1000;
+  // Distant stars and floating blocks move more slowly than the platforms.
+  for(let i=0;i<76;i++){
+   const x=(i*173.74)%w,v=(i*i*17.21+low*.27)%h,a=i%4?2:3;
+   ctx.fillStyle=i%3?'#ffffff8f':'#9afaffbe';ctx.fillRect(x,v,a,a);
+   if(i%11===0){ctx.fillRect(x-3,v+1,8,1);ctx.fillRect(x+1,v-3,1,8)}
   }
-  for(let i=0;i<Math.ceil(w/29);i++){
-   const y=floor-11-43*(Math.sin(31.2*i)+1)*.43;
-   ctx.fillStyle='#120a466b';ctx.fillRect(i*29,y,27,floor-y);
-   ctx.fillStyle='#a9beff58';ctx.fillRect(i*29,y,27,2);
-  }
-  tiers.forEach(([a,,face,color],i)=>{
-   const x=i?pos(a):0,b=tiers[i+1]?.[0],right=b?pos(b):w;
-   ctx.fillStyle=color+'6d';ctx.fillRect(x,floor,right-x,51);
-   ctx.fillStyle=color;ctx.fillRect(x,floor,right-x,4);
-   const middle=(x+right)/2;
-   paintSprite(ctx,faces[i],middle,floor+18,Math.min(25,right-x-1));
-   ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold '+(w<440?10:12)+'px system-ui';
-   ctx.fillText(a+(i===9?' +': ''),middle,h-5);
-  });
-  ctx.globalAlpha=.16;
-  for(let x=0;x<w;x+=48)paintSprite(ctx,block,x+24,floor+27,48);
+  ctx.globalAlpha=.14;
+  for(let i=0;i<11;i++)paintSprite(ctx,block,(i*141.3)%w,(i*77.4+low*.53)%(h+58)-29,22+i%3*14);
   ctx.globalAlpha=1;
-  ctx.fillStyle='#fff';ctx.fillRect(0,floor-1,w,1.5);
-  const size=Math.min(w<480?25:35,Math.floor((floor-7)/runners.length)-3);
-  runners.forEach(({portrait,distance:d,self,color},i)=>{
-   const t=jumping&&d?Math.max(0,Math.min(1,(now-start-i*88)/(410+9*d))):1;
-   const horizontal=v=>pos(d*v),vertical=v=>floor-size/2-3-i*(size+3)-4*v*(1-v)*(floor-(size+3)*runners.length)*(.2+d/140);
-   const x=horizontal(t),y=vertical(t);
-   if(t<1){
-    ctx.lineWidth=4;ctx.strokeStyle=color;ctx.beginPath();
-    for(let j=0;j<=20;j++){const k=Math.max(0,t-.2+j*.01);ctx.lineTo(horizontal(k),vertical(k))}
-    ctx.stroke();
-    for(let j=0;j<13;j++){
-     const k=Math.max(0,t-.01*j);
+  ctx.fillStyle='#070c3675';ctx.fillRect(0,0,40,h);
+  ctx.font='bold 11px system-ui';ctx.textAlign='right';
+  for(let ft=Math.ceil(low/interval)*interval;ft<=high;ft+=interval){
+   const v=Math.round(y(ft));
+   ctx.fillStyle='#c1f8ff';ctx.fillText(ft,30,v+4);ctx.fillRect(34,v-1,6,2);
+   ctx.fillStyle='#b5efff40';ctx.fillRect(40,v,w-40,1);
+  }
+  ctx.fillStyle='#adfbff';ctx.fillText('FT',28,16);
+  function ledge(x,v,width,color,alpha){
+   ctx.save();ctx.globalAlpha=alpha;
+   ctx.fillStyle='#111653';ctx.fillRect(x-width/2,v,width,18);
+   for(let i=-1;i<2;i++)paintSprite(ctx,block,x+i*width/3,v+width/6,width/3);
+   ctx.fillStyle=color+'86';ctx.fillRect(x-width/2,v,width,width/3);
+   ctx.shadowBlur=12;ctx.shadowColor=color;ctx.fillStyle=color;ctx.fillRect(x-width/2-1,v,width+2,4);
+   ctx.fillStyle='white';ctx.fillRect(x-width/2,v,width,1.6);ctx.restore();
+  }
+  runners.forEach(({portrait,from,to,self,color,gain},i)=>{
+   const x=42+lane*(i+.5),height=mix(from,to),v=y(height),width=Math.min(lane-5,size*2);
+   const flying=gain>0&&t<1;
+   const arc=flying?4*t*(1-t)*Math.min(27,h*.07):0;
+   const cy=v-size/2-2-arc;
+   if(flying){
+    ledge(x,y(from),width,color,1-progress);
+    const tail=ctx.createLinearGradient(x,cy,x,Math.max(cy+1,y(from)));
+    tail.addColorStop(0,color+'cb');tail.addColorStop(1,color+'00');
+    ctx.fillStyle=tail;ctx.fillRect(x-size*.29,cy,size*.58,y(from)-cy);
+    for(let j=0;j<18;j++){
      ctx.fillStyle=j%2?'white':color;
-     ctx.fillRect(horizontal(k)-4,vertical(k)+Math.sin(24*j+now*.007)*10,4,4);
+     ctx.fillRect(x+Math.sin(17*j)*size*.55,cy+(j/19)*(y(from)-cy),3,3);
     }
-    repaint();
+   }else if(gain&&elapsed<1.32){
+    const k=(elapsed-1)/.32;
+    ctx.fillStyle=color;
+    for(let j=0;j<18;j++)ctx.fillRect(x+Math.cos(4*j)*k*width*.68,v-Math.abs(Math.sin(4*j))*k*(1-k)*98,5*(1-k),5*(1-k));
    }
-   ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI*2*t*(d>60?2:1));
-   ctx.shadowBlur=self?12:4;ctx.shadowColor=color;paintSprite(ctx,portrait,0,0,size);ctx.restore();
-   ctx.fillStyle=color;ctx.textAlign=x>w*.71?'right':'left';ctx.font='bold 12px system-ui';
-   const side=x>w*.71?-1:1;
-   ctx.strokeStyle='#071234';ctx.lineWidth=3;
-   const tag=(self?'You':'P'+(i+1))+(t===1&&d?' · '+(+d.toFixed(1))+' ft':'');
-   ctx.strokeText(tag,x+side*(size/2+4),y+4);ctx.fillText(tag,x+side*(size/2+4),y+4);
+   ledge(x,y(to),width,color,flying ? .12+progress*.8 : 1);
+   ctx.save();ctx.translate(x,cy);if(flying)ctx.rotate(Math.PI*2*t*(gain>60?2:1));
+   ctx.shadowBlur=self?16:6;ctx.shadowColor=color;paintSprite(ctx,portrait,0,0,size);ctx.restore();
+   const label=(self?'You':'P'+(i+1))+' · '+Math.round(height)+' ft';
+   ctx.textAlign='center';ctx.font='900 '+(lane<95?11:14)+'px system-ui';
+   ctx.strokeStyle='#0b093c';ctx.lineWidth=4;ctx.lineJoin='round';ctx.fillStyle=color;
+   ctx.strokeText(label,x,cy-size/2-10,lane-3);ctx.fillText(label,x,cy-size/2-10,lane-3);
   });
+  if(elapsed<1.32)repaint();
  }
  const observer=new ResizeObserver(repaint);observer.observe(canvas);repaint();
  return ()=>{stopped=true;observer.disconnect();cancelAnimationFrame(step)};

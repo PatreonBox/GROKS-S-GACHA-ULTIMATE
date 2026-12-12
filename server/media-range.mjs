@@ -1,5 +1,5 @@
 export function mediaResponse(request,data,headers){
- const out=new Headers(headers),size=data.length,range=request.headers.get('Range');
+ const out=new Headers(headers),size=data.size??data.length,range=request.headers.get('Range');
  out.set('Accept-Ranges','bytes');
  let start=0,end=size-1,status=200;
  if(range){
@@ -16,5 +16,6 @@ export function mediaResponse(request,data,headers){
   out.set('Content-Range','bytes '+start+'-'+end+'/'+size);
  }
  out.set('Content-Length',String(end-start+1));
- return new Response(request.method==='HEAD'?null:data.subarray(start,end+1),{status,headers:out});
+ const body=request.method==='HEAD'?null:data instanceof Blob?data.slice(start,end+1):data.subarray(start,end+1);
+ return new Response(body,{status,headers:out});
 }

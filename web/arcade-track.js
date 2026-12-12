@@ -1,24 +1,73 @@
 import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {watchGameMusic} from './game-music-focus.js';
 
+const tracks={
+ 'sunlit-cafe':'Sunlit Café',
+ 'music/elevator-bossa-nova':'The Elevator Bossa Nova',
+ 'music/hallway':'You’re Walking Down the Hallway (Instrumental)',
+ 'music/creo-carnivores':'Creo — Carnivores',
+ 'music/creo-flow':'Creo — Flow',
+ 'music/unity':'TheFatRat — Unity',
+ 'music/holy-place-3':'Holy Place 3',
+ 'sonic-wave-full':'Sonic Wave'
+};
+const puzzles=['sunlit-cafe','music/elevator-bossa-nova','music/hallway','music/creo-carnivores'];
+const storageKey='gdk.puzzleMusic.v1';
+
 export function arcadeTrack(name,sound){
- const audio=new Audio('/arcade-audio/'+name+'.mp3'),release=watchGameMusic(audio);
- audio.loop=true;
- let active=false,closed=false;
+ const list=name==='puzzles'?puzzles:[name];
+ let index=0,repeat=list.length===1;
+ if(list.length>1){
+  try{
+   const saved=JSON.parse(localStorage.getItem(storageKey));
+   index=Math.max(0,list.indexOf(saved?.track));repeat=saved?.repeat===true;
+  }catch{}
+ }
+ const url=()=>'/arcade-audio/'+list[index]+'.mp3';
+ const audio=new Audio(),release=watchGameMusic(audio);
+ const events=new EventTarget(),controller=new AbortController();
+ const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:controller.signal});
+ let active=false,closed=false,blocked=false;
+ audio.preload='none';audio.src=url();audio.loop=repeat;
  function sync(){
   audio.volume=musicVolume(.68);
-  if(!active||closed||document.hidden||!sound.enabled||!audio.volume)audio.pause();
-  else if(audio.paused)audio.play().catch(()=>{});
+  if(!active||closed||document.hidden||!sound.enabled||!audio.volume){
+   audio.pause();return;
+  }
+  if(audio.paused){
+   const source=audio.src;
+   audio.play().catch(e=>{
+    if(!closed&&source===audio.src&&e.name==='NotAllowedError')blocked=true;
+   });
+  }
+ }
+ function save(){
+  if(list.length>1){
+   try{localStorage.setItem(storageKey,JSON.stringify({track:list[index],repeat}))}catch{}
+  }
+  events.dispatchEvent(new Event('change'));
+ }
+ function select(i){
+  if(closed||!Number.isInteger(i))return;
+  index=((i%list.length)+list.length)%list.length;
+  audio.src=url();save();sync();
  }
  const stopWatching=onAudioLevels(sync);
- document.addEventListener('visibilitychange',sync);
+ listen(audio,'ended',()=>{if(active&&!repeat)select(index+1)});
+ listen(audio,'playing',()=>{blocked=false});
+ listen(document,'visibilitychange',sync);
+ listen(document,'gdlb-game-sound',sync);
+ for(const event of ['pointerdown','keydown'])listen(document,event,()=>{if(blocked)sync()});
  return {
+  titles:list.map(key=>tracks[key]||key),
+  get index(){return index},get repeat(){return repeat},
+  select,toggleRepeat(){if(list.length>1){audio.loop=repeat=!repeat;save()}},
+  onChange(fn){listen(events,'change',fn)},
   play(){active=true;sync()},
   pause(){active=false;sync()},
   rewind(){audio.currentTime=0},
   destroy(){
-   closed=true;audio.pause();release();stopWatching();
-   document.removeEventListener('visibilitychange',sync);
+   closed=true;controller.abort();audio.pause();release();stopWatching();
    audio.removeAttribute('src');audio.load();
   }
  };

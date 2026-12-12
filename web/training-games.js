@@ -19,14 +19,15 @@ const instructions={
  saw:'Use A/D or drag to steer. Gold ramps launch you. Go around orange-rimmed holes.',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
+import {arcadeSettingsButton} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
 export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){
  const drill=drillTypes[kind],forge=kind==='spike',saw=kind==='saw',portal=kind==='endurance';
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
- const music=saw?arcadeTrack('sonic-wave-full',sound):null;
+ const music=saw||portal?arcadeTrack(saw?'sonic-wave-full':'music/unity',sound):null;
  const labels=forge?['Hold to charge']:saw?['Left','Right']:laneNames;
- dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+arcadePauseButton+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
+ dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+(music?arcadeSettingsButton:'')+arcadePauseButton+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
   '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score></b><span data-speed></span><span data-best></span></div>'+
   '<div class="drill-banner" data-banner hidden></div>'+
   (!forge&&!saw?'<div class="drill-gravity" data-gravity hidden>'+gdText('Reverse gravity')+'</div>':'')+
@@ -51,7 +52,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const keys=new Set(),pointerDirs=new Map();
  let pointer=null,ticks=0,trace=[],recordedAxis=0,verified=0,checkpoint=null,pendingProof=null,retryAt=0;
  const guide=installMinigameGuide(dialog,drillGuide(kind,drill),pause);
- const gamePause=mountArcadePause(dialog,{pause,resume:play,retry:()=>bank('restart'),
+ const gamePause=mountArcadePause(dialog,{sound,music,pause,resume:play,retry:()=>bank('restart'),
   leave:exit,exit,pauseRetry:resultPanel.pauseRetry,leaveLabel:'Bank and exit'});
  function render(force=false){
   view?.draw(run,force,saw&&phase==='running'?carry:0);
@@ -222,7 +223,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    if(!dialog.open){await onFinish(token,{ticks:0,trace:[]});return}
    ticks=0;trace=[];recordedAxis=0;verified=0;checkpoint=null;pendingProof=null;retryAt=0;
    run=makeDrill(kind,seededRandom(started.seed),started.version??1);flashAt=-Infinity;render();resultPanel.attempt();play();
-   if(guide.open)pause();
+   if(guide.open||gamePause.settings.open)pause();
   }catch(e){if(dialog.open){resultPanel.loading();phase='ready';label.textContent=e.message;button('Try again',start,'retry')}}
  }
  function keydown(e){

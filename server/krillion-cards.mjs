@@ -77,7 +77,8 @@ export function awardMatch(db,room,winner,now){
   const wallet=normalizeWallet(JSON.parse(record.wallet));
   const version=record.revision+1;
   if(won){
-   const keys=p.ft>=400?3:p.ft>=250?2:1;
+   const average=p.ft/(room.prompts?.length||5);
+   const keys=average>=80?3:average>=50?2:1;
    room.keys=creditArcadeKeys(wallet,'krillion',keys,now);
   }
   if(room.wager){

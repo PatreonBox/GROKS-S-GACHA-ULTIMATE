@@ -31,7 +31,7 @@ http.createServer(async(req,res)=>{
   if(u.pathname==='/credits'&&['GET','HEAD'].includes(req.method)){
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(req.method==='HEAD'?undefined:publicCreditsPage());return;
   }
-  if(['/api/game','/api/game/transfer','/api/players','/api/pvp','/api/social','/api/trades','/api/admin/players'].includes(u.pathname)){
+  if(['/api/game','/api/game/transfer','/api/players','/api/krillion','/api/pvp','/api/social','/api/trades','/api/admin/players'].includes(u.pathname)){
    const chunks=[];let size=0;
    for await(const chunk of req){
     size+=chunk.length;

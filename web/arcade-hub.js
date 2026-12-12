@@ -1,5 +1,6 @@
 import {mountMinesweeper} from './puzzle-minesweeper.js';
 import {mountNonogram} from './puzzle-nonogram.js';
+import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
 import {gameCommand,gameSession} from './game-client.js';
 import {arcadeKeysLeft,puzzlePayout} from './arcade-keys.js';
@@ -55,7 +56,7 @@ export function arcadeFeatured(game,difficulty,wallet){
 const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.52],
  flag:['placeFlag',.8],reveal:['uiTap',.54],line:['drillPerfect',.42]};
 export function openArcadeGame(game,{difficulty,sound,applyWallet}){
- const dialog=document.createElement('dialog'),music=arcadeTrack('sunlit-cafe',sound);
+ const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound);
  dialog.className='arcade-game-dialog arcade-puzzle-dialog '+game.id+'-dialog';
  dialog.setAttribute('aria-labelledby','arcadeGameTitle');
  dialog.innerHTML=`<header class="arcade-game-header">
@@ -63,7 +64,7 @@ export function openArcadeGame(game,{difficulty,sound,applyWallet}){
   <h2 id="arcadeGameTitle">${gdText(game.title)}</h2><strong>${label(difficulty)}</strong>
   ${game.id==='minesweeper'?'<button type="button" class="outline" data-mine-theme></button>':''}
   <button type="button" class="outline" data-zoom aria-pressed="false">Zoom</button>
-  <button type="button" class="iconbtn" data-arcade-close aria-label="Back to Mini Games">${ico('exit')}</button></header>
+  <div class="arcade-options">${arcadeSettingsButton}<button type="button" class="iconbtn" data-arcade-close aria-label="Back to Mini Games">${ico('exit')}</button></div></header>
   <div class="arcade-outcome"><span role="status"></span> · ${keyTimer()}</div><div data-arcade-game-root></div>`;
  const root=dialog.querySelector('[data-arcade-game-root]'),result=dialog.querySelector('.arcade-outcome [role=status]');
  const clock=dialog.querySelector('[data-key-reset]');
@@ -160,6 +161,7 @@ export function openArcadeGame(game,{difficulty,sound,applyWallet}){
   }
  }
  dialog.addEventListener('close',()=>{clearInterval(ticking);cleanup?.();music.destroy();dialog.remove()},{once:true});
+ mountArcadeSettings(dialog,{music,sound});
  document.body.append(dialog);dialog.showModal();
  sound.playGameStart({level:.4});music.play();void start();
  return dialog;

@@ -142,7 +142,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  let playClock=createTidalRunClock(),pendingImpact=false;
  let history=tidalFlightHistory();
  const trailPoint=(x,y)=>keepWavePoint(trail,x,y,tidalX);
- const gamePause=mountArcadePause(dialog,{pause,resume:play,retry:start,leave:exitLevel,exit:exitLevel,
+ const gamePause=mountArcadePause(dialog,{sound,pause,resume:play,retry:start,leave:exitLevel,exit:exitLevel,
   pauseRetry:resultPanel.pauseRetry});
  function syncAudio(){
   video.muted=quiet||!sound.enabled;

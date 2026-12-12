@@ -107,7 +107,7 @@ export const sectionGuides={
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
   ['Geometry Dash','Tidal Wave, Bloodbath, B, and LIMBO have Normal and Endless courses with their own controls.'],
   ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Each game has three board sizes.'],
-  ['Fun','In GDKrillion, rare GD answers launch your cube farther. Play solo or share a room code with up to three friends. The greatest total across five jumps wins.'],
+  ['Fun','In GDKrillion, rare answers launch your cube higher. Play solo or share a room code with up to three friends. Hosts can choose 1 to 30 prompts. The highest total wins.'],
   ['Card wagers','Only confirm a card if you are willing to lose it. All players must agree, and the winner gets every card. The daily limit is three wager starts.'],
   ['Earn Demon Keys','Earn up to five keys per game each UTC day. Puzzle wins pay 1, 2 or 3 keys on Easy, Normal or Hard. Normal course clears and Endless pickups share the course limit.'],
  ]},

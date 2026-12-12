@@ -1061,6 +1061,21 @@ test('The arcade serves the supplied portal and terrain atlases',async()=>{
  }
 });
 
+test('Arcade music streams the original recordings with correct seek ranges',async()=>{
+ for(const name of ['creo-flow','unity','holy-place-3','creo-carnivores','hallway','elevator-bossa-nova']){
+  const path='/arcade-audio/music/'+name+'.mp3';
+  const original=readFileSync(new URL('../web'+path,import.meta.url));
+  const head=await worker.fetch(new Request(publicOrigin+path,{method:'HEAD'}));
+  assert.equal(head.status,200,path);
+  assert.equal(head.headers.get('Content-Length'),String(original.length));
+  assert.equal((await head.arrayBuffer()).byteLength,0);
+  const response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=-64'}}));
+  assert.equal(response.status,206,path);
+  assert.equal(response.headers.get('Content-Type'),'audio/mpeg');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),original.subarray(-64));
+ }
+});
+
 test('The Future Funk recording and video are seekable and the Medal poster loads',async()=>{
  for(const [path,type] of [
   ['/arcade-audio/future-funk-357.mp3','audio/mpeg'],['/arcade-video/future-funk-medal.mp4','video/mp4']
@@ -3033,7 +3048,7 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
 
 import {questionBank,matchAnswer,scoreAnswer} from '../server/krillion-data.mjs';
 import {balanced as stakesBalance} from '../server/krillion-cards.mjs';
-import {cue as jumpCue} from '../web/krillion-track.js';
+import {cue as jumpCue,climb} from '../web/krillion-track.js';
 const krBank=questionBank(path=>JSON.parse(readFileSync(new URL('../web'+path,import.meta.url))));
 const krApi='/api/krillion';
 function krFixture(t,n=2){
@@ -3058,8 +3073,9 @@ function krFixture(t,n=2){
  }
  async function play(r,winners=users){
   const bank=await krBank;
-  for(let i=0;i<5;i++){
+  for(let i=0;i<r.rounds;i++){
    assert.equal(r.phase,'question');
+   const before=r.players.map(p=>p.ft);
    assert.equal(r.index,i);
    assert.equal(r.question.text,bank.get(r.question.id).text);
    const answer=bank.get(r.question.id).names.values().next().value;
@@ -3077,6 +3093,9 @@ function krFixture(t,n=2){
    }
    assert.equal(r.phase,'reveal');
    const stats=r.history.at(-1);
+   assert.equal(stats.examples,undefined);
+   assert.deepEqual(climb(r).map(p=>p.from),before);
+   assert.deepEqual(climb(r).map(p=>p.to),before.map((ft,j)=>ft+stats.scores[j].distance));
    assert.equal(stats.samples,users.length);
    assert.equal(stats.scores[0].percentage,100*winners.length/users.length);
    assert.ok(stats.median!==null);
@@ -3087,9 +3106,13 @@ function krFixture(t,n=2){
  return {...f,act,users,room,start,play};
 }
 
-test('GDKrillion scores only conservative typo matches, has 20 prompts and reserves the rare recording',async()=>{
+test('GDKrillion scores only conservative typo matches, has 42 prompts and reserves the rare recording',async()=>{
  const b=await krBank,q=b.get('main');
- assert.equal(b.size,20);
+ assert.equal(b.size,42);
+ assert.equal(b.get('forms').topic,'Gamemodes');
+ for(const [key,input] of [['forms','Swing Copter'],['soundCheck','Jumper'],['mainMusic','Step'],['world','Round One'],['treasure','Ice Shards'],['shards','Path of Fire']]){
+  assert.ok(matchAnswer(b.get(key),input),input);
+ }
  assert.ok(b.get('anydemon').keys.length>10000);
  assert.ok(matchAnswer(q,'Stero Madness').corrected);
  assert.equal(matchAnswer(q,'Stereo'),null);
@@ -3104,9 +3127,48 @@ test('GDKrillion scores only conservative typo matches, has 20 prompts and reser
  assert.equal(stakesBalance([40,60,100].map(value=>({stake:{value}}))),true);
  assert.equal(stakesBalance([39,100].map(value=>({stake:{value}}))),false);
 });
+test('GDKrillion host controls prompt count, resets consent and plays 30 distinct rounds',async t=>{
+ const f=krFixture(t),[host,guest]=f.users;
+ for(const rounds of [0,31,-1,1.5,'5',null])await f.act(host,'host',null,{rounds},400);
+ let {room:r}=await f.act(host,'host',null,{rounds:1});
+ assert.equal(r.rounds,1);
+ r=(await f.act(guest,'join',r)).room;
+ r=(await f.act(guest,'ready',r,{ready:true})).room;
+ await f.act(guest,'rounds',r,{rounds:10},400);
+ await f.act(host,'rounds',r,{rounds:31},400);
+ const old=r;
+ r=(await f.act(host,'rounds',r,{rounds:30})).room;
+ assert.ok(r.players.every(p=>!p.ready));
+ assert.equal((await f.act(guest)).room.rounds,30);
+ await f.act(guest,'ready',old,{ready:true},409);
+ r=await f.start(r);
+ await f.act(host,'rounds',r,{rounds:1},400);
+ r=await f.play(r,[host]);
+ assert.equal(r.phase,'finished');assert.equal(r.keys,1);
+ assert.equal(new Set(r.history.map(h=>h.prompt.id)).size,30);
+ assert.equal(r.players[0].ft,r.history.reduce((a,h)=>a+h.scores[0].distance,0));
+ assert.equal(r.players[1].ft,0);
+ assert.equal(r.winner,host.id);
+});
+test('GDKrillion one-prompt game uses average for rewards and keeps height on resume',async t=>{
+ const f=krFixture(t),[u,v]=f.users;
+ let {room:r}=await f.act(u,'host',null,{rounds:1});
+ r=await f.start((await f.act(v,'join',r)).room);
+ const q=(await krBank).get(r.question.id);
+ r=(await f.act(v,'answer',r,{answer:''})).room;
+ r=(await f.act(u,'answer',r,{answer:q.names.get(q.keys.at(-1))})).room;
+ const ft=r.players[0].ft;
+ assert.ok(ft>=50);
+ assert.equal((await f.act(u)).room.players[0].ft,ft);
+ r=(await f.act(v,'next',r)).room;
+ r=(await f.act(u,'next',r)).room;
+ assert.equal(r.keys,ft>=80?3:2);
+ assert.deepEqual(climb(r)[0],{from:ft,to:ft,gain:0});
+});
 test('GDKrillion solo first answers, daily rewards, timeouts and reconnects',async t=>{
  const f=krFixture(t,1),[u]=f.users;
- let r=(await f.act(u,'solo')).room;
+ let r=(await f.act(u,'solo',null,{rounds:1})).room;
+ assert.equal(r.rounds,5);
  assert.equal(r.solo,true);
  assert.equal(r.question.level,'Easy');
  assert.equal((await f.act(u)).room.code,r.code);

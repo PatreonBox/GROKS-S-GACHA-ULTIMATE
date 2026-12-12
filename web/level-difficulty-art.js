@@ -63,7 +63,6 @@ export function createDifficultyArt(field){
  const view={left:-difficultySideRoom,width:difficultySceneWidth,top:0,bottom:difficultySpillFloor};
  const smoke=new Image();
  smoke.src=arenaParticleAtlas;
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const prints=difficultyFaces.map(face=>{
   const sprite=new Image();
   sprite.onload=()=>{if(previous)draw(previous);};
@@ -86,17 +85,19 @@ export function createDifficultyArt(field){
   const headroom=19+(state.tier===null?0:2*difficultyFaces[state.tier].radius);
   const top=Math.min(0,highest-headroom),bottom=state.danger?difficultySpillViewBottom:difficultySpillFloor;
   const elapsed=lastFrame===null?Infinity:Math.max(0,state.elapsed-lastFrame);
-  const blend=reduced.matches?1:1-Math.exp(-elapsed/105);
+  const blend=1-Math.exp(-elapsed/105);
   lastFrame=state.elapsed;
   const follow=(value,target)=>Math.abs(value-target)<.35?target:value+(target-value)*blend;
-  view.top=follow(view.top,top);view.bottom=follow(view.bottom,bottom);
+  // One frame for every tier, independent of spawn height and the incoming face.
+  view.top=state.steady?-14:follow(view.top,top);
+  view.bottom=state.steady?difficultySpillFloor:follow(view.bottom,bottom);
   const height=view.bottom-view.top;
   view.width=difficultySceneWidth*height/difficultySpillFloor;
   view.left=(difficultyWidth-view.width)/2;
   field.style.setProperty('--cup-edge',-view.left/view.width*100+'%');
   field.style.setProperty('--cup-rim',(difficultyLine-view.top)/height*100+'%');
   field.style.setProperty('--cup-base',(difficultyHeight-view.top)/height*100+'%');
-  reframing=view.top!==top||view.bottom!==bottom;
+  reframing=!state.steady&&(view.top!==top||view.bottom!==bottom);
   return height;
  }
  function draw(state){
@@ -110,7 +111,7 @@ export function createDifficultyArt(field){
   ctx.setTransform(sx,0,0,sy,-view.left*sx,-view.top*sy);
   ctx.clearRect(view.left,view.top,view.width,height);
   const grow=new Map();
-  if(!reduced.matches)for(const {event,at} of state.bursts){
+  if(!state.steady)for(const {event,at} of state.bursts){
    const q=(state.elapsed-at)/(event.combo>1?470:290);
    if(q<0){grow.set(event.id,.57);continue;}
    if(q>=1)continue;
@@ -137,7 +138,7 @@ export function createDifficultyArt(field){
   if(state.danger){
    ctx.fillStyle='#ff5d6c20';ctx.fillRect(view.left,difficultyHeight,view.width,view.bottom-difficultyHeight);
   }
-  if(!reduced.matches)for(const burst of state.bursts)drawBurst(ctx,burst.event,state.elapsed-burst.at,smoke);
+  if(!state.steady)for(const burst of state.bursts)drawBurst(ctx,burst.event,state.elapsed-burst.at,smoke);
  }
  function fallback(){
   world?.destroy();world=null;

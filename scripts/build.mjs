@@ -49,7 +49,15 @@ function encodeCatalog(rows){
 function collect(dir){
  for(const item of fs.readdirSync(dir,{withFileTypes:true})){
   const file=path.join(dir,item.name);if(item.isDirectory()){collect(file);continue}
-  let route='/'+path.relative('web',file),data=fs.readFileSync(file);
+  let route='/'+path.relative('web',file).split(path.sep).join('/');
+  // Full songs stay on disk. The server opens just the requested range.
+  if(route.startsWith('/arcade-audio/music/')&&route.endsWith('.mp3')){
+   fs.mkdirSync('dist/music',{recursive:true});
+   fs.copyFileSync(file,path.join('dist/music',item.name));
+   assets[route]=['audio/mpeg','file',item.name];
+   continue;
+  }
+  let data=fs.readFileSync(file);
   if(route.endsWith('.gz')){route=route.slice(0,-3)+'.json';data=gunzipSync(data)}
   if(route.startsWith('/data/catalog-')){
    data=Buffer.from(JSON.stringify(encodeCatalog(JSON.parse(data))));
@@ -67,6 +75,7 @@ for(const [route,source] of await sceneBundles(true)){
  assets[route]=['text/javascript','br',brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}).toString('base64')];
 }
 const entry=`
+import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
 import {gameRoutes} from './server/game.mjs';
@@ -97,6 +106,10 @@ export default {async fetch(request,env){
  const data=Object.prototype.hasOwnProperty.call(assets,key)?assets[key]:null;
  if(!data)return new Response('Page not found',{status:404});
  const head={'Content-Type':data[0],'Cache-Control':key.startsWith('/assets/')||key.startsWith('/fonts/')?'public, max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'};
+ if(data[1]==='file'){
+  const song=await openAsBlob(new URL('../music/'+data[2],import.meta.url));
+  return mediaResponse(request,song,head);
+ }
  if(data[1])head['Content-Encoding']=data[1];
  const mediaAsset=/\\.(mp3|ogg|mp4)$/.test(key);
  const raw=request.method!=='HEAD'||mediaAsset?decode(data[2]):null;
@@ -105,7 +118,7 @@ export default {async fetch(request,env){
 }};
 `;
 const result=await build({stdin:{contents:entry,resolveDir:root,sourcefile:'worker.mjs'},bundle:true,
- format:'esm',platform:'browser',target:'es2023',minify:true,write:false});
+ format:'esm',platform:'browser',external:['node:fs'],target:'es2023',minify:true,write:false});
 const worker=result.outputFiles[0].text.replace('__GD_ASSETS__',()=>JSON.stringify(assets));
 fs.mkdirSync('dist/server',{recursive:true});
 fs.writeFileSync('dist/server/index.js',worker);

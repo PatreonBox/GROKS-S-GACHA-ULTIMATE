@@ -93,7 +93,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const guide=installMinigameGuide(dialog,guideInfo,pause);
  let pausedFrom='running',pendingKey=null;
  const leave=()=>{if(endless)sendEndlessResult();exitLevel();};
- const gamePause=mountArcadePause(dialog,{pause,resume,retry:restart,leave,exit:leave,
+ const gamePause=mountArcadePause(dialog,{sound,pause,resume,retry:restart,leave,exit:leave,
   pauseRetry:resultPanel.pauseRetry,leaveLabel:endless?'Save and leave':'Leave'});
  function resize(){
   if(closed)return;
