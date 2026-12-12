@@ -158,7 +158,7 @@ test('current wave ramps use the same normal and mini angles for play and replay
    if(course.mode!=='wave')continue;
    for(const wall of course.hazards){
     if(course.dualAt&&wall.minX>=course.dualAt)continue;
-    const mini=course.dualAt&&wall.minX>=course.miniAt||
+    const mini=wall.minX>=course.miniAt||
      course.formPortals?.findLast(p=>p.x<=wall.minX&&p.mini!==undefined)?.mini;
     const slope=mini?2:1;
     assert.ok(wall.points.every((p,i)=>gridEdge(p,wall.points.at(i-1),slope)),remix.level);
@@ -1047,6 +1047,15 @@ test('Arcade songs resolve locally and LIMBO plays continuously from the start o
   now+=500;button.onclick();assert.equal(record[2].at,6.3);
   music.close();assert.equal(stops,3);
  }finally{globalThis.document=oldDocument;}
+});
+
+test('The arcade serves the supplied portal and terrain atlases',async()=>{
+ for(const file of ['gd-portal-rims.webp','gd-wall-textures.webp','speed-portals.webp']){
+  const response=await worker.fetch(new Request(publicOrigin+'/arcade-art/'+file));
+  assert.equal(response.status,200,file);
+  assert.equal(response.headers.get('Content-Type'),'image/webp');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),readFileSync(new URL('../web/arcade-art/'+file,import.meta.url)));
+ }
 });
 
 test('Demon chest openings select the uploaded sound at the correct rarity boundaries',async()=>{

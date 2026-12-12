@@ -61,9 +61,7 @@ export function openLimboFinale(viewport,seed,submit){
    started+=limboShuffleMs[step++];
    arrange();
   }
-  if(step===swaps.length){
-   setPhase('flight','Finish the wave');return;
-  }
+  if(step===swaps.length)return;
   setPhase('shuffle','Keep flying. Follow the key.');
   const progress=Math.min(1,(now-started)/limboShuffleMs[step]);
   const eased=progress**2*(3-2*progress),curve=.12*Math.sin(Math.PI*progress);

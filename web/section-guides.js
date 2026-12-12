@@ -5,6 +5,7 @@ import {packStockLimit} from './pack-stock.js';
 import {features} from './level-access.js';
 import {demonKeyDailyStock,demonKeyPrice} from './demon-keys.js';
 import {demonPity} from './demon-banner.js';
+import {endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
 
 export const sectionGuides={
  'level-leaderboard':{title:'Level leaderboard',art:'/assets/faces/demon-extreme.webp',steps:[
@@ -105,7 +106,7 @@ export const sectionGuides={
  ]},
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
   ['Choose a course','Each course has its own cube, wave, or ship controls. Open How to Play in the game to review them.'],
-  ['Play Normal or Endless','Clear Normal for the first-clear keys and extra starting charge in its arena. In Endless, stay alive to earn XP and up to 10 Demon Keys per six-hour window.']
+  ['Play Normal or Endless','Clear Normal for the first-clear keys and extra starting charge in its arena. In Endless, collect keys along the track and earn XP as you survive. All courses share '+endlessKeyLimit+' Demon Keys per '+endlessKeyResetHours+'-hour window.']
  ]},
  'daily-rewards':{title:'Daily rewards',art:'/assets/ui/daily-reward.webp',onDemand:true,steps:[
   ['Claim a reward','Use the claim button for today’s reward. The seven-day calendar tracks your claims, and the timer shows when the next reward unlocks.'],

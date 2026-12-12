@@ -110,7 +110,7 @@ export function replayEndlessRemix(remix,session,proof,now){
  const ticks=proof?.ticks,previous=session.checkedTicks||0,from=proof?.from??0;
  if(!Number.isSafeInteger(ticks)||ticks<previous)throw Error('This attempt has already reached a later checkpoint.');
  if(!Number.isSafeInteger(from)||from<0||from>previous)throw Error('The last Endless checkpoint has not been verified.');
- if(ticks===previous)return {ticks,status:session.checkedStatus};
+ if(ticks===previous)return {ticks,status:session.checkedStatus,pickedKeys:session.checkedState?.pickedKeys??0};
  if(session.checkedStatus)throw Error('This attempt has already ended.');
  if(!Array.isArray(proof.trace)||proof.trace.length>18000)throw Error('This run could not be verified.');
  const course=createEndlessCourse(remix,session.seed,session.version??2),saved=session.checkedState;
@@ -124,5 +124,5 @@ export function replayEndlessRemix(remix,session,proof,now){
  });
  session.checkedStatus=status??null;
  session.checkedState={...runner,trace:undefined,orbs:[...runner.orbs]};
- return {ticks,status};
+ return {ticks,status,pickedKeys:runner.pickedKeys??0};
 }

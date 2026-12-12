@@ -5,6 +5,7 @@ import {drillSprites} from './drill-sprites.js';
 import {orbSprites} from './combat-arts.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeSprites} from './arcade-sprites.js';
+import {endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
 export const helpButton='<button type="button" class="minigame-help" data-minigame-help aria-label="How to play" title="How to play" aria-haspopup="dialog"><img class="gd-ui-icon" src="/assets/ui/info.webp" alt=""><span>'+gdText('How to Play')+'</span></button>';
 export const drillGuideId=kind=>'drill-'+kind+(kind==='saw'?'-4':kind==='spike'?'-3':'-1');
 export const remixGuideId=remix=>'remix-'+remix.id+(remix.mark==='BLINK'?'-2':'');
@@ -64,7 +65,8 @@ export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const tip=endless?(endlessTips[remix.mark]??remixTips[remix.mark]):remixTips[remix.mark];
  return {id:remixGuideId(remix),name:remix.name,color:remix.color,icon:arcadeSprites[remix.mode]||cubeIcon,
   keys:['Space','↑','W'],touch:mode.touch,tips:[mode.basics,tip],
-  outcome:endless?'Survive for XP and Demon Keys. All courses share a 10-key limit per six-hour window.':
+  outcome:endless?'Survive for XP and steer into Demon Keys to collect them. All courses share a '+endlessKeyLimit+
+   '-key limit per '+endlessKeyResetHours+'-hour window.':
    'A full Normal clear gives your squad one extra starting charge in this level’s arena.'};
 }
 

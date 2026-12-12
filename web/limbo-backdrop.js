@@ -1,4 +1,6 @@
-import {limboShuffleAt,limboShuffleSpeed} from './limbo-keys.js';
+import {limboTrackSeconds} from './limbo-keys.js';
+
+const clipStart=5.8;
 
 export function mountLimboBackdrop(viewport){
  const layer=document.createElement('div');
@@ -10,7 +12,12 @@ export function mountLimboBackdrop(viewport){
  video.playsInline=true;
  video.preload='auto';
  video.src='/arcade-video/limbo-shuffle.mp4';
- video.playbackRate=limboShuffleSpeed;
+ let rate=1;
+ video.onloadedmetadata=()=>{
+  if(!Number.isFinite(video.duration)||video.duration<=0)return;
+  rate=video.duration/(limboTrackSeconds-clipStart);
+  video.playbackRate=rate;
+ };
  layer.append(video);
  viewport.classList.add('limbo-stage');
  viewport.prepend(layer);
@@ -18,10 +25,10 @@ export function mountLimboBackdrop(viewport){
  let showing=false,playing=false,nextSync=0;
  return {
   update(time,running){
-   const position=time-limboShuffleAt,show=position>=-1e-7;
+   const position=time-clipStart,show=position>=-1e-7;
    if(show!==showing){
     showing=show;
-    layer.toggleAttribute('data-shuffle',showing);
+    layer.toggleAttribute('data-clip',showing);
     nextSync=0;
    }
    const move=showing&&running;
@@ -36,7 +43,7 @@ export function mountLimboBackdrop(viewport){
    }
    if(!playing||position<nextSync||video.readyState<1||video.seeking||video.ended)return;
    nextSync=position+.35;
-   const target=Math.max(0,Math.min(position*limboShuffleSpeed,video.duration));
+   const target=Math.max(0,Math.min(position*rate,video.duration));
    if(Math.abs(video.currentTime-target)>.22)video.currentTime=target;
   },
   close(){video.pause();video.removeAttribute('src');video.load();layer.remove();}

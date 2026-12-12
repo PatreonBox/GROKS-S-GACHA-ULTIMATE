@@ -10,7 +10,9 @@ import {collectibleFront} from '../web/card-frame.js';
 import {cardBackMark} from '../web/card-print.js';
 import {rankedArenaKits} from '../web/ranked-arena-kits.js';
 import {remixes,findRemix} from '../web/remixes.js';
-import {newAttempt,advanceRunner,pressRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR,runnerWaveVelocity} from '../web/remix-physics.js';
+import {newAttempt,advanceRunner,pressRunner,makeCourse,createEndlessCourse,hazardsBetween,STEP,tunnelAt,CEILING,FLOOR,
+ runnerWaveVelocity,endlessPickupAt} from '../web/remix-physics.js';
+import {limboTrackSeconds} from '../web/limbo-keys.js';
 import {arcadeSpeed} from '../web/arcade-speeds.js';
 import {arcadeBeatAt} from '../web/arcade-rhythm.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
@@ -122,19 +124,22 @@ test('Normal award flames use the full-size face and demons can switch to the ma
  assert.equal(levelRating(97493518,'Easy Demon').baseLabel,'Easy Demon');
 });
 
-test('30-second wave courses and Breakwater match the wave slopes for each form',()=>{
+test('Wave courses match each form’s angle and leave flats at wide mini-wave transitions',()=>{
  const diagonal=(dx,dy,slope=1)=>assert.ok(dx>0&&Math.abs(slope*dx-Math.abs(dy))<1e-8);
  for(const remix of remixes.filter(r=>r.mode==='wave')){
-  assert.ok(makeCourse(remix).duration>=30,remix.level);
-  for(const course of [makeCourse(remix),createEndlessCourse(remix,29)]){
+  const normal=makeCourse(remix);
+  if(remix.mark==='KEY')assert.equal(normal.duration,limboTrackSeconds);
+  else assert.ok(normal.duration>=30,remix.level);
+  for(const course of [normal,createEndlessCourse(remix,29)]){
    if(course.mode!=='wave')continue;
    for(let i=1;i<course.tunnel.length;i++){
     const a=course.tunnel[i-1],b=course.tunnel[i];
     if(course.dualAt&&a.x>=course.dualAt)break;
-    const mini=course.dualAt&&a.x>=course.miniAt||course.formPortals?.findLast(p=>p.x<=a.x&&p.mini!==undefined)?.mini;
+    const mini=a.x>=course.miniAt||course.formPortals?.findLast(p=>p.x<=a.x&&p.mini!==undefined)?.mini;
     const slope=mini?Math.abs(runnerWaveVelocity(course,false,true)/course.speed):1;
     if(a.top!==b.top)diagonal(b.x-a.x,b.top-a.top,slope);
     if(a.bottom!==b.bottom)diagonal(b.x-a.x,b.bottom-a.bottom,slope);
+    if(mini&&a.top===b.top&&a.bottom===b.bottom)assert.ok(a.bottom-a.top>=FLOOR-CEILING,remix.level);
    }
   }
  }
@@ -154,6 +159,19 @@ test('30-second wave courses and Breakwater match the wave slopes for each form'
   states=[...next.values()];
  }
  assert.ok(cleared);
+});
+
+test('Endless keys sit along every course and remain in place when terrain streams in',()=>{
+ for(const remix of remixes)for(const seed of [11,29,2026]){
+  const course=createEndlessCourse(remix,seed),replay=createEndlessCourse(remix,seed);
+  for(const slot of [1,2,5,10,20,28]){
+   course.ensure(course.speed*(slot*10-1.5));
+   replay.ensure(replay.speed*(slot*10+.3));
+   const key=endlessPickupAt(course,slot);
+   assert.ok(key&&Math.abs(key.x/course.speed-slot*10)<.3,remix.level);
+   assert.deepEqual(key,endlessPickupAt(replay,slot),remix.level);
+  }
+ }
 });
 
 test('Wave retries coast over a grounded 0.7-second runway',()=>{

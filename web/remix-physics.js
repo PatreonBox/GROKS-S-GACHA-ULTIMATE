@@ -21,7 +21,10 @@ export const flightRemixVersion=20;
 const fullLengthFunkVersion=21;
 const arcadeLayoutsVersion=22;
 const amethystGatesVersion=23;
-export const remixPhysicsVersion=amethystGatesVersion;
+export const arcadeBalanceVersion=24;
+export const remixPhysicsVersion=arcadeBalanceVersion;
+export const endlessPickupInterval=10,endlessPickupLimit=20;
+const keyRadius=12,keyOffsets=[0,-18,18,-36,36,-54,54,-72,72];
 const waveGrid=8;
 const spikeTile=30;
 const GRAVITY=1480,JUMP=510,CUBE_RADIUS=9;
@@ -268,10 +271,12 @@ function limboChamberTunnel(course,wideMini){
  const opening={top:CEILING,bottom:FLOOR};
  const nodes=[{x:-VIEW_WIDTH,...opening},{x:course.waveRunway,...opening}];
  for(const [time,center,gap] of limboChamberTurns){
+  const x=arcadeDistanceAt(course,time);
+  if(x>=course.end)break;
   const widen=wideMini?3*spikeTile*clamp((time-limboMiniAt+.22)/.58,0,1):0;
   const half=(gap+widen)/2;
   const y=widen?clamp(center,CEILING-waveGrid+half,FLOOR+2*waveGrid-half):center;
-  const x=arcadeDistanceAt(course,time),top=y-half,bottom=y+half;
+  const top=y-half,bottom=y+half;
   const previous=nodes.at(-1);
   const rise=Math.max(Math.abs(top-previous.top),Math.abs(bottom-previous.bottom));
   // Give the mini-wave room to change direction inside long diagonals.
@@ -305,7 +310,7 @@ function roomRandom(seed,index,salt){
 const waveMouth=(CEILING+FLOOR)/2;
 const waveMouthHalf=(FLOOR-CEILING)/2;
 
-function appendWaveRoom(nodes,left,right,style,index,seed,mini,half,runway=0){
+function appendWaveRoom(nodes,left,right,style,index,seed,{mini,half,runway=0,shelves=true}){
  const slope=mini?2:1,pad=Math.max(left+57,runway),join=(waveMouthHalf-half)/slope;
  const end=right-46-join;
  const add=(x,y=waveMouth,h=waveMouthHalf)=>{
@@ -323,7 +328,7 @@ function appendWaveRoom(nodes,left,right,style,index,seed,mini,half,runway=0){
   if(x+step+Math.abs(waveMouth-target)/slope>end)break;
   x+=step;y=target;add(x,y,half);
   const shelf=style.rest[(leg+shift+index)%style.rest.length];
-  if(shelf&&x+shelf+Math.abs(waveMouth-y)/slope<end){x+=shelf;add(x,y,half);}
+  if(shelves&&shelf&&x+shelf+Math.abs(waveMouth-y)/slope<end){x+=shelf;add(x,y,half);}
  }
  x+=Math.abs(waveMouth-y)/slope;
  add(x,waveMouth,half);
@@ -337,7 +342,7 @@ function recordWaveForm(portals,x,previous,next){
  if(gravity!==oldGravity)portals.push({x:x+Number(mini!==wasMini)*32,gravity});
 }
 
-function nineCirclesCourse(course){
+function nineCirclesCourse(course,version){
  const style=waveRoomStyles.RINGS;
  const rooms=[
   [0,5.05,false,1,58],[5.05,9.7,false,1,58],[9.7,14.2,true,1,53],
@@ -349,7 +354,9 @@ function nineCirclesCourse(course){
  for(const [i,[start,end,mini,gravity,half]] of rooms.entries()){
   const x=arcadeDistanceAt(course,start),right=arcadeDistanceAt(course,end),form=[mini,gravity];
   recordWaveForm(portals,x,previous,form);
-  appendWaveRoom(nodes,x,right,style,i,4284013,mini,half,i?0:course.waveRunway+20);
+  const loosen=mini&&version>=arcadeBalanceVersion;
+  appendWaveRoom(nodes,x,right,style,i,4284013,{mini,half:half+(loosen?10:0),
+   runway:i?0:course.waveRunway+20,shelves:!loosen});
   previous=form;
  }
  nodes.push({x:course.end+VIEW_WIDTH,top:CEILING,bottom:FLOOR});
@@ -374,9 +381,10 @@ function endlessWaveCourse(remix,seed,version){
   for(let index=first;index<=last;index++){
    const left=index*width,right=left+width,next=form(index),[mini]=next;
    const difficulty=Math.min(9,Math.floor(index/3)*2),variety=Math.floor(roomRandom(seed,index,2)*8)-3;
-   const half=(mini?style.miniHalf??style.half-4:style.half)-difficulty+variety;
+   const loosen=mini&&version>=arcadeBalanceVersion;
+   const half=(mini?style.miniHalf??style.half-4:style.half)-difficulty+variety+(loosen?10:0);
    recordWaveForm(formPortals,left,form(index-1),next);
-   appendWaveRoom(tunnel,left,right,style,index,seed,mini,half,index?0:course.waveRunway+20);
+   appendWaveRoom(tunnel,left,right,style,index,seed,{mini,half,runway:index?0:course.waveRunway+20,shelves:!loosen});
    gates.push({index,x:left+width*.5});
   }
   Object.assign(course,{tunnel,formPortals,gates,firstGate:first,hazards:tunnelWalls(tunnel,true)});
@@ -386,7 +394,30 @@ function endlessWaveCourse(remix,seed,version){
  return course;
 }
 
-function cataclysmFinale(course){
+function openWaveMouth(nodes,slope){
+ const last=nodes.at(-1),roofRise=CEILING-last.top,floorRise=FLOOR-last.bottom;
+ const corners=[...new Set([Math.abs(roofRise)/slope,Math.abs(floorRise)/slope])].sort((a,b)=>a-b);
+ for(const dx of corners)if(dx>0)nodes.push({x:last.x+dx,
+  top:last.top+Math.sign(roofRise)*Math.min(Math.abs(roofRise),dx*slope),
+  bottom:last.bottom+Math.sign(floorRise)*Math.min(Math.abs(floorRise),dx*slope)});
+}
+
+function limboDropCourse(course){
+ const approach=limboChamberTunnel(course,true),entry=tunnelAt({tunnel:approach},course.miniAt);
+ const nodes=approach.filter(node=>node.x<course.miniAt);
+ nodes.push({x:course.miniAt,...entry});
+ openWaveMouth(nodes,2);
+ const rooms=[[9.45,96],[13.5,98],[16.8,97],[20.05,101],[limboTrackSeconds,102]];
+ for(const [i,[time,half]] of rooms.entries()){
+  appendWaveRoom(nodes,nodes.at(-1).x,arcadeDistanceAt(course,time),waveRoomStyles.KEY,i,86084399,
+   {mini:true,half,shelves:false});
+ }
+ nodes.push({x:course.end+VIEW_WIDTH,top:CEILING,bottom:FLOOR});
+ course.tunnel=nodes;course.hazards=tunnelWalls(nodes,true);course.musicContinuous=true;
+ return course;
+}
+
+function cataclysmFinale(course,version){
  const axis=(CEILING+FLOOR)/2,portal=arcadeDistanceAt(course,29.1);
  const entry=tunnelAt(course,course.miniAt);
  const nodes=course.tunnel.filter(node=>node.x<course.miniAt);
@@ -395,7 +426,7 @@ function cataclysmFinale(course){
 
  // The mini-wave travels two vertical units for each horizontal unit.
  const miniSlope=Math.abs(waveRise(1,false,true)),turns=[86,190,100,207,83,174,111,198,91,187,78,171];
- const half=51;
+ const loosen=version>=arcadeBalanceVersion,half=loosen?60:51;
  const blend=(entry.bottom-entry.top)/2-half;
  let x=course.miniAt+blend/miniSlope,y=(entry.top+entry.bottom)/2;
  const point=(x,y)=>({x,top:y-half,bottom:y+half});
@@ -404,13 +435,9 @@ function cataclysmFinale(course){
   const next=turns[i%turns.length],width=Math.abs(y-next)/miniSlope;
   if(x+width>portal-170)break;
   x+=width;y=next;nodes.push(point(x,y));
-  if(i%5===3&&x+76<portal-170){x+=76;nodes.push(point(x,y));}
+  if(!loosen&&i%5===3&&x+76<portal-170){x+=76;nodes.push(point(x,y));}
  }
- const last=nodes.at(-1),roofRise=CEILING-last.top,floorRise=FLOOR-last.bottom;
- const corners=[...new Set([Math.abs(roofRise)/miniSlope,Math.abs(floorRise)/miniSlope])].sort((a,b)=>a-b);
- for(const dx of corners)if(dx>0)nodes.push({x:last.x+dx,
-  top:last.top+Math.sign(roofRise)*Math.min(Math.abs(roofRise),dx*miniSlope),
-  bottom:last.bottom+Math.sign(floorRise)*Math.min(Math.abs(floorRise),dx*miniSlope)});
+ openWaveMouth(nodes,miniSlope);
  nodes.push({x:portal,top:CEILING,bottom:FLOOR});
 
  // Two mirrored passages split around a solid spine. Hold to bring both
@@ -442,11 +469,14 @@ function chartedWave(remix,version){
  const chart=waveCharts[remix.mark]??waveCharts.SURF;
  const dualFinale=remix.mark==='MINI'&&version>=flightRemixVersion;
  const openMini=remix.mark==='KEY'&&version>=distinctPlatformsVersion;
- const course={mode:'wave',...speedChart(dualFinale?35.5:chart.seconds,openMini?[]:chart.portals),gates:[],orbs:[],gaps:[],
-  waveRunway:arcadeSpeed[1]*.7,musicSync:true,musicLoop:['GEO','KEY','MINI'].includes(remix.mark)};
- if(remix.mark==='RINGS'&&version>=arcadeLayoutsVersion)return nineCirclesCourse(course);
+ const limboDrop=openMini&&version>=arcadeBalanceVersion;
+ const duration=limboDrop?limboTrackSeconds:dualFinale?35.5:chart.seconds;
+ const course={mode:'wave',...speedChart(duration,openMini?[]:chart.portals),gates:[],orbs:[],gaps:[],
+  waveRunway:arcadeSpeed[1]*.7,musicSync:true,musicLoop:!limboDrop&&['GEO','KEY','MINI'].includes(remix.mark)};
+ if(remix.mark==='RINGS'&&version>=arcadeLayoutsVersion)return nineCirclesCourse(course,version);
  if(remix.mark==='KEY'){
   if(openMini)course.miniAt=limboMiniAt*course.speed;
+  if(limboDrop)return limboDropCourse(course);
   if(version>=limboSlopesVersion){
    course.tunnel=version>=limboChambersVersion?limboChamberTunnel(course,version>=limboWideMiniVersion):limboSlopedTunnel(course);
    course.hazards=tunnelWalls(course.tunnel,true);
@@ -483,7 +513,7 @@ function chartedWave(remix,version){
  course.tunnel=tunnel;
  course.hazards=tunnelWalls(tunnel);
  if(chart.mini)course.miniAt=arcadeDistanceAt(course,chart.mini);
- if(dualFinale)return cataclysmFinale(course);
+ if(dualFinale)return cataclysmFinale(course,version);
  if(remix.mark==='RINGS'){
   course.gates=Array.from({length:9},(_,i)=>({x:arcadeDistanceAt(course,3.5+i*3.18)}));
  }
@@ -1246,10 +1276,15 @@ function endlessFunkPlatforms(course,gates,from,to){
  course.gates=gates;
 }
 
+function withEndlessKeys(course,version){
+ if(version>=arcadeBalanceVersion)course.keySpots=new Map();
+ return course;
+}
+
 export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
- if(remix.mode==='wave'&&version>=arcadeLayoutsVersion)return endlessWaveCourse(remix,seed,version);
+ if(remix.mode==='wave'&&version>=arcadeLayoutsVersion)return withEndlessKeys(endlessWaveCourse(remix,seed,version),version);
  if(remix.mark==='GEO'){
-  if(version>=flightRemixVersion)return indexCourse(amethystCourse(true,seed,version),version);
+  if(version>=flightRemixVersion)return withEndlessKeys(indexCourse(amethystCourse(true,seed,version),version),version);
   remix={...remix,mode:'wave'};
  }
  const rules=remix.mark==='KEY'?{...remix,...limboShip}:remix;
@@ -1344,7 +1379,7 @@ export function createEndlessCourse(remix,seed,version=remixPhysicsVersion){
   indexCourse(course,version);
  }
  course.ensure=ensure;ensure(0);
- return course;
+ return withEndlessKeys(course,version);
 }
 export function newAttempt(course,position=0){
  const ball=course?.mode==='ball';
@@ -1352,7 +1387,9 @@ export function newAttempt(course,position=0){
  const y=ufo?ufo.startY:course?.mode==='cube'||!course?(course?groundAt(course,position)||FLOOR:FLOOR)-CUBE_RADIUS:
   ball?tunnelAt(course,position).bottom-BALL_RADIUS:(tunnelAt(course,position).top+tunnelAt(course,position).bottom)/2;
  return {x:position,y,vy:0,ground:!ufo,angle:0,groundAngle:0,passed:course?.gates.filter(g=>g.x<position).length||0,
-  trace:[],waveTurns:course?.mode==='wave'?[]:undefined,held:false,queued:0,time:0,orbs:new Set(),event:null,mini:false,radius:ufo?ufo.radius:ball?BALL_RADIUS:CUBE_RADIUS,gravity:1};
+  trace:[],waveTurns:course?.mode==='wave'?[]:undefined,held:false,queued:0,time:0,orbs:new Set(),event:null,
+  mini:false,radius:ufo?ufo.radius:ball?BALL_RADIUS:CUBE_RADIUS,gravity:1,
+  ...(course?.keySpots?{pickedKeys:0,lastKey:null}:{})};
 }
 
 export function pressRunner(state){
@@ -1373,6 +1410,57 @@ function circleTouches(poly,x,y,r,time){
   if((x-ax-dx*t)**2+(y-ay-dy*t)**2<rr)return true;
  }
  return inside;
+}
+
+function pickupHeight(course,x,slot){
+ const ball=course.mode==='ball',time=x/course.speed;
+ const hazards=[...hazardsBetween(course,x-20,x+20)];
+ const clear=(y,radius)=>!hazards.some(h=>circleTouches(h,x,y,radius,time))&&
+  !course.orbs.some(orb=>Math.hypot(orb.x-x,orb.y-y)<27);
+ if(course.mode==='cube'){
+  const floor=groundAt(course,x);
+  if(floor===null||groundAt(course,x-18)===null||groundAt(course,x+18)===null)return null;
+  return clear(floor-CUBE_RADIUS,18)?floor-CUBE_RADIUS:null;
+ }
+ const {top,bottom}=tunnelAt(course,x),low=top+keyRadius,high=bottom-keyRadius;
+ const center=(top+bottom)/2;
+ if(ball){
+  for(const y of slot%2?[high,low]:[low,high])if(clear(y,keyRadius))return y;
+ }
+ for(let offset=0;offset<=high-center;offset+=4){
+  if(clear(center-offset,keyRadius))return center-offset;
+  if(offset&&clear(center+offset,keyRadius))return center+offset;
+ }
+ return null;
+}
+
+export function endlessPickupAt(course,slot){
+ const spots=course.keySpots;
+ if(!spots||slot<1)return null;
+ if(spots.has(slot))return spots.get(slot);
+ const nominal=slot*course.speed*endlessPickupInterval;
+ let key=null;
+ for(const offset of keyOffsets){
+  const x=nominal+offset,y=pickupHeight(course,x,slot);
+  if(y!==null){key={slot,x,y};break;}
+ }
+ if(spots.size>=8)spots.delete(spots.keys().next().value);
+ spots.set(slot,key);
+ return key;
+}
+
+function collectEndlessKey(s,course,beforeX,beforeY){
+ if(!course.keySpots||s.pickedKeys>=endlessPickupLimit)return;
+ const spacing=course.speed*endlessPickupInterval,slot=Math.round(s.x/spacing);
+ const radius=keyRadius+s.radius;
+ if(slot<1||slot<=(s.lastKey?.slot??0)||Math.abs(s.x-slot*spacing)>72+radius)return;
+ const key=endlessPickupAt(course,slot);
+ if(!key)return;
+ const dx=s.x-beforeX,dy=s.y-beforeY;
+ const at=clamp(((key.x-beforeX)*dx+(key.y-beforeY)*dy)/(dx*dx+dy*dy),0,1);
+ if(Math.hypot(key.x-beforeX-dx*at,key.y-beforeY-dy*at)<=radius){
+  s.pickedKeys++;s.lastKey=key;
+ }
 }
 export function runnerWaveVelocity(course,held,mini,speed=course.speed,gravity=1){
  const oldMini=mini&&!(course.waveVersion>=3);
@@ -1529,6 +1617,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
  }
  const passedGate=()=>course.gates[s.passed-(course.firstGate||0)];
  while(passedGate()&&s.x>passedGate().x+29)s.passed++;
+ collectEndlessKey(s,course,beforeX,beforeY);
  if(s.x>=course.end&&s.orbs.size<(course.requiredOrbs??(course.finale?course.orbs.length:0)))return 'crash';
  return s.x>=course.end?'clear':'running';
 }

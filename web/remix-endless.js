@@ -1,14 +1,15 @@
 import {rewardDemonKeys} from './demon-keys.js';
 import {awardPlayerXp} from './player-progression.js';
-import {STEP} from './remix-physics.js';
+import {arcadeBalanceVersion,endlessPickupInterval,endlessPickupLimit,remixPhysicsVersion,STEP} from './remix-physics.js';
 
-export const endlessKeyLimit=10;
+export const endlessKeyLimit=endlessPickupLimit;
 export const endlessKeyResetHours=6;
 const endlessKeyWindowMs=endlessKeyResetHours*60*60*1000;
 
-export const endlessKeyInterval=remix=>30-Math.round(20*Math.max(0,Math.min(9,remix.tier-1))/9);
+export const endlessKeyInterval=(remix,version=remixPhysicsVersion)=>version>=arcadeBalanceVersion?
+ endlessPickupInterval:30-Math.round(20*Math.max(0,Math.min(9,remix.tier-1))/9);
 export const endlessSeconds=ticks=>Math.floor(ticks*STEP+1e-7);
-export const endlessMilestones=(ticks,remix)=>Math.floor(endlessSeconds(ticks)/endlessKeyInterval(remix));
+export const endlessMilestones=(ticks,remix,version)=>Math.floor(endlessSeconds(ticks)/endlessKeyInterval(remix,version));
 
 export function endlessKeyStatus(wallet,now=Date.now()){
  const tally=wallet.remixEndlessKeyWindow;
@@ -16,11 +17,14 @@ export function endlessKeyStatus(wallet,now=Date.now()){
  return {keysRemaining:Math.max(0,endlessKeyLimit-tally.keys),resetsAt:tally.resetsAt};
 }
 
-export function rewardEndlessRemix(wallet,run,remix,{ticks,status},now){
+export function rewardEndlessRemix(wallet,run,remix,{ticks,status,pickedKeys=0},now){
  const previous=run.checkedTicks||0;
  const survivedSeconds=endlessSeconds(ticks),previousSeconds=endlessSeconds(previous);
  const {keysRemaining,resetsAt}=endlessKeyStatus(wallet,now);
- const earned=endlessMilestones(ticks,remix)-endlessMilestones(previous,remix);
+ const pickups=run.version>=arcadeBalanceVersion;
+ const earned=pickups?pickedKeys-(run.checkedPickups||0):
+  endlessMilestones(ticks,remix,run.version??2)-endlessMilestones(previous,remix,run.version??2);
+ if(pickups)run.checkedPickups=pickedKeys;
  const demonKeys=earned>0&&keysRemaining?rewardDemonKeys(wallet,Math.min(earned,keysRemaining)):0;
  if(demonKeys)wallet.remixEndlessKeyWindow={
   keys:endlessKeyLimit-keysRemaining+demonKeys,resetsAt:resetsAt??now+endlessKeyWindowMs

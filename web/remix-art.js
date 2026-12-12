@@ -1,9 +1,11 @@
-import {VIEW_HEIGHT as H,CEILING,FLOOR,beatPlatformY,tunnelAt,hazardsBetween,beePosition} from './remix-physics.js';
+import {VIEW_HEIGHT as H,CEILING,FLOOR,beatPlatformY,tunnelAt,hazardsBetween,beePosition,
+ endlessPickupAt,endlessPickupInterval,endlessPickupLimit} from './remix-physics.js';
 import {drillSprites} from './drill-sprites.js';
 import {arcadeCutout,arcadeSprites} from './arcade-sprites.js';
 import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait} from './arcade-cube-art.js';
 import {drawWave,drawWaveTrail} from './remix-wave.js';
+import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeExitPose,drawArcadeClear,drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
 import {createShipPaint,drawArcadeShip,shipTrailPoint} from './arcade-ship.js';
 import {createUfoPaint,drawArcadeUfo} from './arcade-ufo.js';
@@ -48,58 +50,32 @@ function circle(ctx,x,y,r,fill,stroke,width=1){
  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
 }
 
-const tileStep=56;
-function tilePattern(ctx,theme,tint){
+const wallSize=224,triangleSize=64;
+const wallColumns={diamond:0,brick:1,circuit:2,hex:3,facet:4,pixel:5};
+const rimFrame={ring:0,pink:1,blue:2,dual:3,normal:4,ufo:5,mini:6,invert:7,restore:8};
+const rimWidth=100,rimHeight=180;
+function wallPattern(ctx,atlas,theme){
  const tile=document.createElement('canvas');
- tile.width=tile.height=tileStep;
- const paint=tile.getContext('2d'),soft=tint+'36',bright=theme.light+'86';
- const diamond=(x,y,r)=>[[x,y-r],[x+r,y],[x,y+r],[x-r,y],[x,y-r]];
- switch(theme.pattern){
-  case 'facet':
-   path(paint,[[0,10],[18,0],[36,20],[56,10],[39,56],[18,43],[0,56],[36,20],[18,43],[0,10]],null,'#bfc3d478',1);
-   path(paint,[[18,0],[18,43],[56,36],[36,20]],null,'#9295a34e',.9);
-   break;
-  case 'diamond':
-   for(const [x,y] of [[28,28],[0,0],[56,0],[56,56],[0,56]]){
-    path(paint,diamond(x,y,25),tint+'12',soft,1.4);
-    path(paint,diamond(x,y,13),null,soft);
-   }
-   paint.fillStyle=bright;paint.fillRect(26,26,4,4);
-   break;
-  case 'hex':
-   for(const [x,y] of [[28,14],[0,42],[56,42]]){
-    const points=[[x-24,y],[x-12,y-13],[x+12,y-13],[x+24,y],[x+12,y+13],[x-12,y+13],[x-24,y]];
-    path(paint,points,tint+'17',soft,1.5);
-    path(paint,[[x-17,y],[x-8,y-9],[x+8,y-9]],null,bright,1.2);
-   }
-   break;
-  case 'brick':
-   paint.fillStyle=tint+'19';paint.fillRect(2,2,52,24);paint.fillRect(2,30,24,24);paint.fillRect(30,30,24,24);
-   path(paint,[[2,25],[2,2],[54,2]],null,soft,1.3);
-   path(paint,[[2,53],[2,30],[26,30]],null,soft,1.3);
-   path(paint,[[30,53],[30,30],[54,30]],null,soft,1.3);
-   paint.fillStyle=bright;paint.fillRect(7,6,13,2);paint.fillRect(35,34,9,2);
-   break;
-  case 'pixel':
-   for(const [x,y] of [[2,2],[30,2],[2,30],[30,30]]){
-    paint.fillStyle=tint+'20';paint.fillRect(x,y,24,24);
-    path(paint,[[x,y+24],[x,y],[x+24,y]],null,soft,2.3);
-    paint.fillStyle=bright;paint.fillRect(x+4,y+4,5,5);
-   }
-   break;
-  default:
-   path(paint,[[0,28],[12,28],[21,19],[35,19],[44,28],[56,28]],null,soft,2);
-   path(paint,[[28,0],[28,12],[44,28],[44,44],[28,44],[28,56]],null,soft,1.2);
-   path(paint,[[12,28],[12,44],[28,44]],null,soft,1.2);
-   paint.fillStyle=bright;paint.fillRect(19,17,4,4);paint.fillRect(42,26,4,4);paint.fillRect(10,42,4,4);
- }
+ tile.width=tile.height=wallSize;
+ const paint=tile.getContext('2d');
+ paint.drawImage(atlas,wallColumns[theme.pattern]*wallSize,0,wallSize,wallSize,0,0,wallSize,wallSize);
+ paint.globalCompositeOperation='multiply';paint.fillStyle=theme.light;paint.fillRect(0,0,wallSize,wallSize);
  return ctx.createPattern(tile,'repeat');
 }
 
 const circleColors=['#ff7846','#f34434','#ffb24b','#c6344e'];
-function triangleTiles(ctx,color){
+function paintSpikeFace(ctx,atlas,points){
+ const [left,tip,right]=points;
+ const width=right[0]-left[0],base=(left[1]+right[1])/2,height=Math.abs(base-tip[1]);
+ ctx.save();
+ tracePath(ctx,points);ctx.closePath();ctx.clip();
+ ctx.transform(1,(right[1]-left[1])/width,0,tip[1]>base?-1:1,tip[0],base);
+ ctx.drawImage(atlas,0,0,atlas.naturalWidth/2,atlas.naturalHeight,-width/2,-height,width,height);
+ ctx.restore();
+}
+function triangleTiles(ctx,atlas,color){
  const canvas=document.createElement('canvas');
- canvas.width=64;canvas.height=64;
+ canvas.width=canvas.height=triangleSize;
  const tile=canvas.getContext('2d');
  for(let row=0;row<4;row++){
   const top=row*16,offset=row%2*16;
@@ -108,14 +84,14 @@ function triangleTiles(ctx,color){
    for(const up of [true,false]){
     const y=top+(up?16:0),tip=top+(up?0:16),left=x+(up?0:16);
     const face=[[left,y],[left+16,tip],[left+32,y]];
-    path(tile,face,color+(up?'35':'58'),'#150b22af',.95);
     const cy=(2*y+tip)/3,cx=left+16;
-    for(const [scale,alpha] of [[.76,'8b'],[.41,'a9']]){
-     path(tile,face.map(([x,y])=>[cx+(x-cx)*scale,cy+(y-cy)*scale]),null,color+alpha,.9);
+    for(const scale of [1,.72,.44]){
+     paintSpikeFace(tile,atlas,face.map(([x,y])=>[cx+(x-cx)*scale,cy+(y-cy)*scale]));
     }
    }
   }
  }
+ tile.globalCompositeOperation='multiply';tile.fillStyle=color;tile.fillRect(0,0,triangleSize,triangleSize);
  return ctx.createPattern(canvas,'repeat');
 }
 
@@ -128,7 +104,9 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
  const normalBlock=image('/arcade-art/normal-block.webp',onReady);
  const ship=course.mode==='ship'||Boolean(course.dualAt),ball=course.mode==='ball',ufo=course.mode==='ufo';
  const icon=ball?image(arcadeSprites.ball,onReady):course.mode==='wave'&&!ship?null:arcadeCubePortrait(skin,onReady,{glow:!ship&&!ufo});
- let paintedShip,paintedUfo,pinkOrb,bee;
+ const waveSprite=course.mode==='wave'?createTidalWaveSprite(skin,onReady):null;
+ const rings=remix.mark==='RINGS';
+ let paintedShip,paintedUfo,pinkOrb,bee,wallTiles,ringTiles,miniTiles;
  if(ufo)image(arcadeSprites.ufo,({currentTarget})=>{
   paintedUfo=createUfoPaint(currentTarget,skin);onReady?.();
  });
@@ -137,18 +115,25 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
  });
  if((funk||ufo)&&course.orbs.length)arcadeCutout(arcadeSprites.pinkOrb).then(sprite=>{pinkOrb=sprite;onReady?.();});
  const blueOrb=spy||ufo?image(arcadeSprites.blueOrb,onReady):null;
- const flipArrow=spy||ufo&&course.poster&&!course.pairedGates?image('/arcade-art/gravity-arrow.png',onReady):null;
+ const flipArrow=spy||Boolean(course.dualAt)||ufo&&!course.pairedGates?image('/arcade-art/gravity-arrow.png',onReady):null;
  if(hive)arcadeCutout(arcadeSprites.bee).then(sprite=>{bee=sprite;onReady?.();});
- const spikeAtlas=image(drillSprites.spikeAtlas,onReady);
- const exitPortal=image(drillSprites.exit,onReady),miniPortal=course.miniAt||course.formPortals?image(drillSprites.mini,onReady):null;
- const gravityPortals=course.formPortals?[image(drillSprites.portals[0],onReady),image(drillSprites.portals[2],onReady)]:null;
+ const spikeAtlas=image(drillSprites.spikeAtlas,({currentTarget})=>{
+  if(rings)ringTiles=circleColors.map(color=>triangleTiles(ctx,currentTarget,color));
+  if(course.dualAt)miniTiles=triangleTiles(ctx,currentTarget,'#f4c9bd');
+  onReady?.();
+ });
+ if(!course.blackBanks)image('/arcade-art/gd-wall-textures.webp',({currentTarget})=>{
+  wallTiles=wallPattern(ctx,currentTarget,theme);onReady?.();
+ });
+ const exitPortal=course.endless?null:image(drillSprites.exit,onReady);
  const speedAtlas=course.speedPortals?.length?image('/arcade-art/speed-portals.webp',onReady):null;
- const tiles=tilePattern(ctx,theme,tint),wall=ctx.createLinearGradient(0,0,0,H);
- const rings=remix.mark==='RINGS'?circleColors.map(color=>triangleTiles(ctx,color)):null;
- const miniTiles=course.dualAt?triangleTiles(ctx,'#f4c9bd'):null;
+ const portalRims=rings||course.miniAt||course.formPortals||course.dualAt||course.ufoLoop||course.orbs.some(orb=>orb.portal)?
+  image('/arcade-art/gd-portal-rims.webp',onReady):null;
+ const demonKey=course.keySpots?image('/interface-art/key-shop-demon-key.webp',onReady):null;
+ const wall=ctx.createLinearGradient(0,0,0,H);
  let beat=null;
  wall.addColorStop(0,'#0c1327');wall.addColorStop(.34,theme.wall);wall.addColorStop(.63,theme.wall);wall.addColorStop(1,'#091222');
- let drawX=0,W=0,viewHeight=0,top=0,player=0,sky,shade,tileShift=0,cameraLift=0,cameraTime=0;
+ let drawX=0,W=0,viewHeight=0,top=0,player=0,sky,shade,wallShift=0,triangleShift=0,cameraLift=0,cameraTime=0;
 
  function backdrop(s,reduced){
   if(limboScenery){
@@ -227,15 +212,19 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
   const colorIndex=(Math.floor((beat?.index??0)/2)+Math.abs(Math.floor(worldX/224)))%circleColors.length;
   const triangleRim=mini?'#ffbca9':rings?circleColors[colorIndex]:null;
-  const texture=mini?miniTiles:rings?rings[colorIndex]:tiles;
+  const triangles=mini?miniTiles:ringTiles?.[colorIndex];
   path(ctx,points,wall);
-  if(texture){
+  if(wallTiles||triangles){
    const [a,b]=rim,left=Math.max(0,Math.min(a[0],b[0])),right=Math.min(W,Math.max(a[0],b[0]));
    if(right>left){
     ctx.save();tracePath(ctx,points);ctx.closePath();ctx.clip();
-    ctx.translate(-tileShift,0);ctx.fillStyle=texture;ctx.fillRect(left+tileShift,-top,right-left,viewHeight);
-    if(triangleRim){
-     ctx.translate(tileShift,0);
+    if(wallTiles){
+     ctx.translate(-wallShift,0);ctx.globalAlpha=.32;ctx.fillStyle=wallTiles;
+     ctx.fillRect(left+wallShift,-top,right-left,viewHeight);ctx.translate(wallShift,0);
+    }
+    if(triangles){
+     ctx.translate(-triangleShift,0);ctx.globalAlpha=.68;ctx.fillStyle=triangles;
+     ctx.fillRect(left+triangleShift,-top,right-left,viewHeight);ctx.translate(triangleShift,0);
      const lift=beat?.pulse??0;
      for(const distance of [9,21,34]){
       ctx.globalAlpha=.36+lift*.38;
@@ -254,11 +243,6 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   path(ctx,[a,b,[b[0],b[1]+toward*8],[a[0],a[1]+toward*8]],tint+'50');
   path(ctx,rim.map(([x,y])=>[x,y+toward*10]),null,tint+'70',1);
   path(ctx,rim,null,tint+'32',10);path(ctx,rim,null,triangleRim??tint,3.4);path(ctx,rim,null,theme.light,1.25);
-  const left=Math.min(a[0],b[0]),right=Math.max(a[0],b[0]);
-  for(let x=Math.ceil((Math.max(left+8,0)+tileShift)/tileStep)*tileStep-tileShift;x<Math.min(right-8,W);x+=tileStep){
-   const y=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
-   path(ctx,[[x-3,y+toward*1],[x,y+toward*5],[x+3,y+toward*1]],null,theme.light,1.2);
-  }
  }
  function floor(){
   const start=drawX(0);
@@ -284,11 +268,15 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   for(const platform of course.beatPlatforms??[]){
    const a=drawX(platform.left)+1,b=drawX(platform.right)-1,y=beatPlatformY(course,platform,s.x);
    if(b<0||a>W)continue;
-   const bottom=y+22;
-   path(ctx,[[a,y],[b,y],[b-8,bottom],[a+8,bottom]],'#141723','#f3ecff',1.4);
-   for(let x=a+10,i=0;x<b-8;x+=23,i++){
-    path(ctx,[[x-4,bottom],[x+7,y],[x+16,bottom]],null,i%2?'#a9a1b5':'#6d6981',1.3);
+   const bottom=y+22,face=[[a,y],[b,y],[b-8,bottom],[a+8,bottom]];
+   path(ctx,face,'#141723');
+   if(normalBlock.naturalWidth){
+    ctx.save();tracePath(ctx,face);ctx.closePath();ctx.clip();
+    const firstTile=Math.max(0,Math.floor(-a/26));
+    for(let x=a+firstTile*26;x<Math.min(b,W);x+=26)ctx.drawImage(normalBlock,x,y,26,22);
+    ctx.restore();
    }
+   path(ctx,[...face,face[0]],null,'#f3ecff',1.4);
    if(platform.steps)for(const x of [a+13,b-13]){
     path(ctx,[[x,-top-12],[x-5,y*.41],[x+4,y*.72],[x,y+7]],null,'#8b839a',2);
     path(ctx,[[x-4,y+3],[x+4,y+3],[x+4,y+11],[x-4,y+11]],'#201d2d','#e2d9f7',1.2);
@@ -311,17 +299,10 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   material([[0,bank],[x,bank],[x,viewHeight-top],[0,viewHeight-top]],[[0,bank],[x,bank]],1);
  }
  function shard(obstacle){
-  const p=obstacle.points.map(([x,y])=>[drawX(x),y]),[left,tip,right]=p;
+  const p=obstacle.points.map(([x,y])=>[drawX(x),y]);
   const tooth=obstacle.kind==='roofTooth'||obstacle.kind==='bankTooth';
-  if(spikeAtlas.naturalWidth){
-   const width=right[0]-left[0],base=(left[1]+right[1])/2,height=Math.abs(base-tip[1]);
-   ctx.save();
-   tracePath(ctx,p);ctx.closePath();ctx.clip();
-   ctx.transform(1,(right[1]-left[1])/width,0,tip[1]>base?-1:1,tip[0],base);
-   // The atlas holds the flat triangular face in its left half.
-   ctx.drawImage(spikeAtlas,0,0,spikeAtlas.naturalWidth/2,spikeAtlas.naturalHeight,-width/2,-height,width,height);
-   ctx.restore();
-  }else path(ctx,p,theme.wall,theme.light,1.5);
+  if(spikeAtlas.naturalWidth)paintSpikeFace(ctx,spikeAtlas,p);
+  else path(ctx,p,theme.wall,theme.light,1.5);
   if(tooth)path(ctx,p,tint+'35',theme.light,1.15);
  }
  function drawBee(obstacle,time){
@@ -347,10 +328,6 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    ctx.strokeRect(left+1,minY+1,w-2,h-2);ctx.restore();
    return;
   }
-  if(course.blackBanks){
-   ctx.fillStyle='#000';ctx.fillRect(left,minY,w,h);
-   ctx.strokeStyle='#a39bab';ctx.lineWidth=1.2;ctx.strokeRect(left,minY,w,h);return;
-  }
   if(normalBlock.naturalWidth){
    if(tile){
     for(let y=minY;y<maxY;y+=tile)for(let x=left;x<right-.01;x+=tile){
@@ -365,23 +342,22 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   path(ctx,[[left+4,minY+h-4],[left+4,minY+4],[right-4,minY+4]],null,tint,1.5);
   ctx.strokeStyle=theme.light;ctx.lineWidth=1.8;ctx.strokeRect(left,minY,w,h);
  }
- function portal(x,y,palette,clock,sprite,wide=21,scale=1){
+ function portalSprite(x,y,frame,height){
+  if(frame==='exit'){
+   if(!exitPortal?.naturalWidth)return;
+   const width=height*exitPortal.naturalWidth/exitPortal.naturalHeight;
+   ctx.drawImage(exitPortal,x-width/2,y-height/2,width,height);
+  }else if(portalRims?.naturalWidth){
+   const width=height*rimWidth/rimHeight;
+   ctx.drawImage(portalRims,rimFrame[frame]*rimWidth,0,rimWidth,rimHeight,x-width/2,y-height/2,width,height);
+  }
+ }
+ function portal(x,y,palette,frame,height=130){
   if(x<-64||x>W+64)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-  const glow=ctx.createRadialGradient(0,0,7,0,0,54);
-  glow.addColorStop(0,palette+'6e');glow.addColorStop(1,palette+'00');circle(ctx,0,0,54,glow);
-  if(sprite?.naturalWidth){
-   const height=130,width=height*sprite.naturalWidth/sprite.naturalHeight;
-   ctx.drawImage(sprite,-width/2,-height/2,width,height);
-  }else for(let i=0;i<3;i++){
-   ctx.beginPath();ctx.ellipse(0,0,wide+i*4,57+i*6,0,0,Math.PI*2);
-   ctx.strokeStyle=i?palette+'44':palette;ctx.lineWidth=i?1.5:3;ctx.stroke();
-  }
-  for(let i=0;i<8;i++){
-   const a=clock*2.8+i*Math.PI/4,x=Math.cos(a)*(wide+7),y=Math.sin(a)*62;
-   ctx.fillStyle=i%2?palette:'#effbff';ctx.fillRect(x-1.3,y-1.3,2.6,2.6);
-  }
-  ctx.restore();
+  const radius=height*.42;
+  const glow=ctx.createRadialGradient(x,y,5,x,y,radius);
+  glow.addColorStop(0,palette+'64');glow.addColorStop(1,palette+'00');circle(ctx,x,y,radius,glow);
+  portalSprite(x,y,frame,height);
  }
  function speedPortals(){
   for(const portal of course.speedPortals??[]){
@@ -389,11 +365,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    if(x<-48||x>W+48)continue;
    const {top,bottom}=tunnelAt(course,portal.x),y=(top+bottom)/2;
    const color=['','#72deff','#89ff57','#ff94ee'][portal.tier];
-   if(speedAtlas?.naturalWidth)ctx.drawImage(speedAtlas,(portal.tier-1)*160,0,160,136,x-26,y-25,52,44);
-   else for(let i=0;i<portal.tier;i++){
-    const arrow=x+(i-(portal.tier-1)/2)*9;
-    path(ctx,[[arrow-8,y-17],[arrow+5,y],[arrow-8,y+17]],null,color,3);
-   }
+   if(speedAtlas.naturalWidth)ctx.drawImage(speedAtlas,(portal.tier-1)*160,0,160,136,x-27,y-27,54,46);
    const text=portal.tier+'×';
    ctx.save();ctx.textAlign='center';label(ctx,text,x,y+32,13,color);ctx.restore();
   }
@@ -421,15 +393,15 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    cueArrow(x,y,gate.ceiling?-1:1,clock,Math.abs(gate.x-s.x)<course.speed*.085);
   }
  }
-  function nineRings(s){
+ function nineRings(s){
   for(const [i,gate] of course.gates.entries()){
    const x=drawX(gate.x);
    if(x>W+30)break;
    if(x<-30)continue;
    const {top,bottom}=tunnelAt(course,gate.x),y=(top+bottom)/2;
-   ctx.beginPath();ctx.ellipse(x,y,13,(bottom-top)*.32,0,0,Math.PI*2);
-   ctx.strokeStyle=s.passed>i?'#ffcd7270':'#fff0b0be';ctx.lineWidth=1.7;ctx.stroke();
-   label(ctx,String(i+1),x+17,y+3,12,'#ffe6bb');
+   ctx.save();ctx.globalAlpha=s.passed>i?.5:.9;
+   portalSprite(x,y,'ring',(bottom-top)*.69);ctx.restore();
+   label(ctx,String(i+1),x+(bottom-top)*.17,y+3,12,'#ffe6bb');
   }
  }
  function orbs(s,reduced){
@@ -438,7 +410,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    if(s.orbs.has(o.id??i))continue;
    const r=17+(reduced?0:2*Math.sin(s.time*7+i));
    const color=o.gravity?'#43d0ff':'#ff50b2';
-   if(o.portal)portal(x,o.y,color,reduced?0:s.time,null,24,.70);
+   if(o.portal)portal(x,o.y,color,o.gravity?'blue':'pink',95);
    if(o.tight){
     path(ctx,[[x,38],[x,107]],null,'#ffb7eb77',1.4);
     label(ctx,'99%',x-21,34,24,'#fff2fa');
@@ -447,13 +419,8 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    const glow=ctx.createRadialGradient(x,o.y,3,x,o.y,32);
    glow.addColorStop(0,color+(near?'b0':'85'));glow.addColorStop(1,color+'00');
    circle(ctx,x,o.y,32,glow);
-   circle(ctx,x,o.y,r+5,null,near?'#ffffff':color+'ab',near?3:1.5);
    const sprite=o.gravity?(blueOrb?.naturalWidth?blueOrb:null):pinkOrb;
    if(sprite)ctx.drawImage(sprite,x-r-4,o.y-r-4,2*r+8,2*r+8);
-   else{
-    circle(ctx,x,o.y,19,null,theme.light,1.7);
-    circle(ctx,x,o.y,12,color,'#ffffff',2);
-   }
   }
  }
  function rhythmMarks(s,reduced){
@@ -466,8 +433,24 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
     cueArrow(x,g.y+28,1,reduced?0:s.time,near);
     continue;
    }
-   path(ctx,[[x-7,top+6],[x,top+14],[x+7,top+6]],near?'#f9e2ff':'#c47bf2','#fff3ff80',.8);
-   path(ctx,[[x-7,bottom-6],[x,bottom-14],[x+7,bottom-6]],near?'#f9e2ff':'#c47bf2','#fff3ff80',.8);
+   cueArrow(x,top+13,1,reduced?0:s.time,near);
+   cueArrow(x,bottom-13,-1,reduced?0:s.time,near);
+  }
+ }
+ function demonKeys(s,reduced){
+  if(!demonKey?.naturalWidth||s.pickedKeys>=endlessPickupLimit)return;
+  const spacing=course.speed*endlessPickupInterval,left=s.x-player-98,right=s.x-player+W+98;
+  for(let slot=Math.max(1,Math.ceil(left/spacing));slot<=Math.floor(right/spacing);slot++){
+   if(slot<=(s.lastKey?.slot??0))continue;
+   const key=endlessPickupAt(course,slot);
+   if(!key)continue;
+   const x=drawX(key.x),y=key.y;
+   if(x<-22||x>W+22)continue;
+   const radius=reduced?24:24+2*Math.sin(s.time*5);
+   const glow=ctx.createRadialGradient(x,y,3,x,y,radius);
+   glow.addColorStop(0,'#83d3ffaa');glow.addColorStop(1,'#83d3ff00');
+   circle(ctx,x,y,radius,glow);
+   ctx.drawImage(demonKey,x-16,y-9.6,32,19.2);
   }
  }
  function drawDivider(obstacle){
@@ -485,7 +468,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
   if(course.mode==='wave'&&!s.dual){
    drawWaveTrail(ctx,s.trace,{skin,mini:s.mini,scroll:s.x-at,tip:[s.x,s.y]});
-   drawWave(ctx,{x:at,y:s.y,angle:s.angle,mini:s.mini,skin});
+   drawWave(ctx,{x:at,y:s.y,angle:s.angle,mini:s.mini,skin,sprite:waveSprite});
    return;
   }
   if(ship){
@@ -530,7 +513,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
   ctx.restore();
  }
- return function draw(s,{phase,particles,reduced,width,height,deathAge,clearAge,rhythm}){
+ return function draw(s,{phase,particles,reduced,width,height,deathAge,clearAge,rhythm,showKeys}){
   beat=reduced?null:rhythm;
   if(width!==W||height!==viewHeight){
    W=width;viewHeight=height;player=Math.min(maxRunnerPlayerX,width*.23);
@@ -544,7 +527,8 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
   }
   top=(viewHeight-H)*.49+cameraLift;
   drawX=x=>player+x-s.x;
-  tileShift=((s.x-player)%tileStep+tileStep)%tileStep;
+  wallShift=((s.x-player)%wallSize+wallSize)%wallSize;
+  triangleShift=((s.x-player)%triangleSize+triangleSize)%triangleSize;
   backdrop(s,reduced);
   if(beat?.pulse){
    ctx.save();ctx.globalAlpha=beat.pulse*.11;
@@ -560,38 +544,38 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube,video=n
    else if(obstacle.kind==='block')drawBlock(obstacle);
    else shard(obstacle);
   }
-  const clock=reduced?0:s.time;
   if(speedAtlas)speedPortals();
   if(course.miniAt){
    const entry=tunnelAt(course,course.miniAt);
-   portal(drawX(course.miniAt),course.dualAt?(entry.top+entry.bottom)/2:126,'#ffa0fc',clock,miniPortal,16);
+   portal(drawX(course.miniAt),(entry.top+entry.bottom)/2,'#ffa0fc','mini');
   }
   for(const form of course.formPortals??[]){
    const {top,bottom}=tunnelAt(course,form.x),y=(top+bottom)/2;
-   if(form.mini!==undefined)portal(drawX(form.x),y,form.mini?'#ffa0fc':'#83f3a6',clock,form.mini?miniPortal:null,16,.78);
-   else portal(drawX(form.x),y,form.gravity<0?'#ffcf50':'#7eeafa',clock,gravityPortals[form.gravity<0?0:1],16,.79);
+   if(form.mini!==undefined)portal(drawX(form.x),y,form.mini?'#ffa0fc':'#83f3a6',form.mini?'mini':'normal',102);
+   else portal(drawX(form.x),y,form.gravity<0?'#ffcf50':'#7eeafa',form.gravity<0?'invert':'restore',103);
   }
   if(course.dualAt){
    const x=drawX(course.dualAt),y=course.dualAxis;
-   portal(x,y,'#ffc44d',clock,null,22);
-   if(x>=-30&&x<=W+30){
-    for(const offset of [-21,21])path(ctx,[[x-5,y+offset-5],[x+5,y+offset],[x-5,y+offset+5]],'#ffe4a0','#11182b',1.4);
+   portal(x,y,'#ffc44d','dual');
+   if(x>=-30&&x<=W+30&&flipArrow?.naturalWidth){
+    for(const offset of [-21,21])ctx.drawImage(flipArrow,x-5,y+offset-6,10,12);
    }
   }
   if(course.ufoLoop){
    const next=Math.max(course.ufoLoop,Math.ceil((s.x-player)/course.ufoLoop)*course.ufoLoop);
-   portal(drawX(next),134,'#b695ff',clock,null,19);
+   portal(drawX(next),134,'#b695ff','ufo');
   }
   const exit=course.mode==='wave'&&course.speedPortals?tunnelAt(course,course.end):null;
   const portalY=course.dualExitY??(exit?(exit.top+exit.bottom)/2:course.mode==='cube'?FLOOR-46:127);
   if(!course.endless){
-   portal(drawX(course.end),portalY,'#ffd58c',clock,exitPortal,19,course.dualAt ? .63 : 1);
-   if(course.dualAt)portal(drawX(course.end),2*course.dualAxis-portalY,'#ffd58c',clock,exitPortal,19,.63);
+   portal(drawX(course.end),portalY,'#ffd58c','exit',course.dualAt?82:130);
+   if(course.dualAt)portal(drawX(course.end),2*course.dualAxis-portalY,'#ffd58c','exit',82);
   }
   if(spy)spyArrows(s,reduced);
   if(rings&&!course.endless)nineRings(s);
   if(ufo&&!course.pairedGates)rhythmMarks(s,reduced);
   orbs(s,reduced);
+  if(showKeys)demonKeys(s,reduced);
   if(phase==='won'){
    const pose=arcadeExitPose(s,course.end,portalY,clearAge,reduced);
    if(pose.opacity>0){

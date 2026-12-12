@@ -533,7 +533,7 @@ const rules={
    const seed=randomBelow(0x100000000);
    w.remixRun.seed=seed;
    w.remixRun.startingBest=w.remixEndlessBest?.[id]||0;
-   return {token,mode,seed,interval:endlessKeyInterval(remix),...endlessKeyStatus(w,now)};
+   return {token,mode,seed,interval:endlessKeyInterval(remix,version),...endlessKeyStatus(w,now)};
   }
   if(liveKeys){
    const keySeed=randomBelow(0x100000000);
@@ -547,7 +547,7 @@ const rules={
   requireRule(key(token)&&run?.token===token&&run.mode==='endless','Start a new Endless attempt.');
   const remix=findRemix(run.id);
   const previous=run.checkedTicks||0,ticks=proof?.ticks;
-  requireRule(Number.isSafeInteger(ticks)&&(ticks===previous||endlessMilestones(ticks,remix)>endlessMilestones(previous,remix)),
+  requireRule(Number.isSafeInteger(ticks)&&(ticks===previous||endlessMilestones(ticks,remix,run.version??2)>endlessMilestones(previous,remix,run.version??2)),
    'Keep playing to reach the next Endless checkpoint.');
   return rewardEndlessRemix(w,run,remix,replayEndlessRemix(remix,run,proof,now),now);
  }},

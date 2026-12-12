@@ -2695,7 +2695,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  const f=fixture(),player=await f.open(),remix=findRemix(86407629);
  f.store(player.id,w=>{
   w.playerXp=playerXpAt(4);
-  w.remixEndlessKeyWindow={keys:9,resetsAt:reset};
+  w.remixEndlessKeyWindow={keys:19,resetsAt:reset};
  });
  const open=async id=>{
   const response=await f.command(player,'remix.begin',{id,mode:'endless',version:remixPhysicsVersion});
@@ -2754,8 +2754,8 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  assert.equal((await f.command(player,'remix.finale',{token:another.token})).status,400);
  t.mock.timers.setTime(reset);
  const fresh=await open(6508283);
- assert.equal(fresh.interval,30);
- assert.equal(fresh.keysRemaining,10);
+ assert.equal(fresh.interval,10);
+ assert.equal(fresh.keysRemaining,20);
  assert.equal(fresh.resetsAt,null);
 });
 
@@ -2788,7 +2788,7 @@ test('Endless rooms carry each course form and platform style across generated s
  assert.equal(retray.beatPlatforms,undefined);
 });
 
-test('Endless course generation and checkpoint replays can run beyond five minutes',()=>{
+test('Endless replays skip missed keys, grant twenty pickups and continue beyond five minutes',()=>{
  const remix=findRemix(86407629),session={seed:2026,start:0,version:remixPhysicsVersion};
  const course=createEndlessCourse(remix,session.seed),runner=newAttempt(course),wallet={playerXp:0};
  const milestoneTicks=Math.round(10/STEP);
@@ -2796,17 +2796,21 @@ test('Endless course generation and checkpoint replays can run beyond five minut
  for(let elapsed=10;elapsed<=310;elapsed+=10){
   const from=ticks,trace=[];
   for(;ticks<from+milestoneTicks;ticks++){
-   const {top,bottom}=tunnelAt(course,runner.x+12),offset=runner.y-(top+bottom)/2;
+   const {top,bottom}=tunnelAt(course,runner.x+12),distance=runner.x-course.speed*10;
+   const skipFirst=distance>-150&&distance<55?36:0;
+   const offset=runner.y-(top+bottom)/2-skipFirst;
    if(Math.abs(offset)>5&&(offset>0)!==runner.held){runner.held=offset>0;trace.push([ticks,'held',runner.held]);}
    assert.equal(advanceRunner(runner,course,remix,STEP),'running');
   }
   const result=rewardEndlessRemix(wallet,session,remix,replayEndlessRemix(remix,session,{from,ticks,trace},elapsed*1000),elapsed*1000);
   assert.equal(result.survivedSeconds,elapsed);
   assert.equal(result.terminal,false);
-  assert.equal(result.demonKeys,elapsed<=100?1:0);
+  assert.equal(result.demonKeys,elapsed>10&&elapsed<=210?1:0);
+  assert.equal(session.checkedPickups,runner.pickedKeys);
   assert.equal(session.checkedState.x,runner.x);
  }
  assert.equal(wallet.remixEndlessBest[remix.id],310);
+ assert.equal(wallet.remixEndlessKeyWindow.keys,20);
  assert.equal(wallet.playerXp,271);
 });
 
@@ -4113,7 +4117,7 @@ test('A Gem Mine unlocks at Tower Level 2, banks offline production, and caps an
  assert.equal((await command('gem-mine.collect',{id})).status,400);
 });
 
-test('LIMBO keeps the opening turns, widens the mini-wave and pays the verified key clear once',async t=>{
+test('LIMBO keeps the opening turns, ends with the key shuffle and pays the verified clear once',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open();
@@ -4137,24 +4141,22 @@ test('LIMBO keeps the opening turns, widens the mini-wave and pays the verified 
  const approach=course.tunnel.filter(node=>node.x>course.speed*1.1&&node.x<course.miniAt-70);
  assert.ok(Math.max(...approach.map(node=>node.top))>=Math.min(...approach.map(node=>node.bottom)));
  const width=({top,bottom})=>bottom-top;
- const previous=makeCourse(remix,{version:17});
- for(const node of approach)assert.equal(width(node),width(tunnelAt(previous,node.x)));
+ const previous=makeCourse(remix,{version:23});
+ for(const node of approach)assert.deepEqual({top:node.top,bottom:node.bottom},tunnelAt(previous,node.x));
  const shuffleEnds=limboShuffleAt+limboShuffleMs.reduce((sum,ms)=>sum+ms,0)/1000;
  const shuffle=course.tunnel.filter(node=>node.x>=limboShuffleAt*course.speed&&node.x<=shuffleEnds*course.speed);
- const finale=course.tunnel.filter(node=>node.x>course.speed*13&&node.x<course.end);
- for(const section of [shuffle,finale]){
-  const widths=section.map(width),extra=section.map(node=>width(node)-width(tunnelAt(previous,node.x)));
-  const roofs=section.map(node=>node.top);
-  assert.ok(extra.reduce((sum,value)=>sum+value,0)/extra.length>=80);
-  assert.ok(Math.min(...widths)>=168&&Math.max(...widths)-Math.min(...widths)>=(section===shuffle?24:28));
-  assert.ok(Math.max(...roofs)-Math.min(...roofs)>=40);
- }
+ const mini=course.tunnel.filter(node=>node.x>=course.miniAt&&node.x<=course.end);
+ assert.ok(Math.min(...mini.map(width))>=192);
+ assert.ok(Math.min(...shuffle.map(width))>=202);
+ const roofs=shuffle.map(node=>node.top);
+ assert.ok(Math.max(...roofs)-Math.min(...roofs)>=40);
  assert.ok(limboMiniAt<limboShuffleAt);
- assert.ok(course.duration>=30);
- assert.equal(limboShuffleAt,5.8);
+ assert.equal(previous.duration,31);
+ assert.equal(course.duration,limboTrackSeconds);
+ assert.equal(course.musicLoop,false);
  assert.equal(limboShuffleSpeed,1.3*1.2);
- assert.ok(Math.abs(limboShuffleMs.reduce((sum,ms)=>sum+ms,0)*limboShuffleSpeed-8640)<.0001);
- assert.ok(limboShuffleAt+8.64/limboShuffleSpeed<limboTrackSeconds);
+ assert.ok(shuffleEnds-limboShuffleAt<6);
+ assert.ok(Math.abs(shuffleEnds-course.duration)<1e-8);
  let ticks=0,outcome;
  do{
   if(ticks%8===0){

@@ -35,6 +35,8 @@ Breakwater practice and the three card-training drills have no assigned level so
 
 All twelve active minigames use level captures or gameplay recordings for their background. The framing, scrolling, obstacles, and collision paths belong to the GD Kingdom minigames. Nine Circles, Bloodbath, B, and ReTraY use bundled higher-resolution captures. The iSpy playfield uses a crop from the owner’s Medal recording. Amethyst uses the owner’s silent Medal clip behind the crystal platforms. Its supplied UFO cutout shows the equipped cube through the tinted canopy. iSpy uses the cyan arrow from the owner’s supplied sprite sheet. Quanteuse Processing uses a capture from Renn241’s level 117692518 in its tile, preview and flight. Breakwater’s practice tunnel is drawn in code. [Level capture source](https://levelthumbs.prevter.me/)
 
+The arcade’s size, gravity, speed, dual and orb portals use crops from the supplied `GJ_GameSheet02-uhd` sheet. The wall textures use the supplied `game_bg_*` art. Nine Circles layers the arcade spike sprite over those textures and changes the tint with the music.
+
 | Artwork | What the project records establish |
 | --- | --- |
 | Snowy castle and turquoise GD Kingdom logo | The project owner supplied the winter artwork used on sign-in, in navigation, and on card backs. Earlier project work identified the original summer castle art as AI artwork. |
