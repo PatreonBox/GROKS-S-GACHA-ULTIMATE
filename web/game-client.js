@@ -87,7 +87,7 @@ export function gameSession() {
     const url=new URL(location.href);
     if(data.admin&&data.signedIn&&!data.banned&&url.searchParams.has('gd-test')){
      const {createGameSandbox}=await import('./game-sandbox.js');
-     sandbox=await createGameSandbox(url);
+     sandbox=await createGameSandbox(url,data.wallet);
      data=sandbox.session;
     }
     renderAccount(data);
@@ -291,6 +291,9 @@ function deleteAccount(username){
 
 export function setupGameAdmin(sound){
  setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
+  launch:command=>exchange('/api/game?view=launch-reset',command?{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)
+  }:{}),
   maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
    method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
   }),run:async(action,args)=>{

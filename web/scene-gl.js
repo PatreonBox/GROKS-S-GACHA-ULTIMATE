@@ -306,12 +306,14 @@ function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
   if(releaseContext&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext();
  }
  canvas.dataset.renderer='webgl';
- return {canvas,kind:'webgl',render,imageTexture,dispose};
+ return {canvas,kind:'webgl',render,imageTexture,dispose,lost:()=>gl.isContextLost()};
 }
 
 export function rendererFor(canvas,{onGraphicsChange,antialias=true,software=true,failIfMajorPerformanceCaveat=false}={}){
  const graphics={antialias,failIfMajorPerformanceCaveat};
- let renderer=webGLRendererFor(canvas,graphics)||(software?softwareRendererFor(canvas):null);
+ const createGL=surface=>webGLRendererFor(surface,graphics)||
+  (antialias?webGLRendererFor(surface,{...graphics,antialias:false}):null);
+ let renderer=createGL(canvas)||(software?softwareRendererFor(canvas):null);
  if(!renderer)return null;
  const surface=renderer.canvas;
  let layer,closed=false,state=renderer.kind;
@@ -330,7 +332,7 @@ export function rendererFor(canvas,{onGraphicsChange,antialias=true,software=tru
  }
  function restored(){
   if(closed||state==='webgl')return;
-  const restored=webGLRendererFor(surface,graphics);
+  const restored=createGL(surface);
   if(!restored){if(renderer)report('software');return;}
   renderer?.dispose();
   renderer=restored;
@@ -347,6 +349,8 @@ export function rendererFor(canvas,{onGraphicsChange,antialias=true,software=tru
   imageTexture(image,options){return renderer?.imageTexture(image,options);},
   render(...args){
    if(closed||!renderer)return false;
+   if(renderer.kind==='webgl'&&renderer.lost?.())lost({preventDefault(){}});
+   if(!renderer)return false;
    if(renderer.kind==='software'&&layer){
     const {canvas}=renderer;
     if(canvas.width!==surface.width)canvas.width=surface.width;

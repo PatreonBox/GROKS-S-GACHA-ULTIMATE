@@ -26,7 +26,7 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
   <button type="button" class="primary" data-enable hidden>${gdText('Enable sound')}</button>
   ${row('music','Music')}${row('sfx','Sound effects')}
   ${music?`<section class="mix-track">
-   <div>${ico('musicNote')} ${gdText(playlist?'Puzzle playlist':'Soundtrack')}</div>
+   <div>${ico('musicNote')} ${gdText(playlist?music.title:'Soundtrack')}</div>
    ${playlist?`<div class="mix-picks">${music.titles.map((title,i)=>`<button type="button" data-song="${i}" aria-pressed="false"><span>${i+1}</span>${title}</button>`).join('')}</div>
     <label class="mix-option"><input type="checkbox" data-repeat>Repeat this song</label>`:`<strong>${music.titles[0]}</strong>`}
    </section>`:''}

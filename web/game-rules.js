@@ -16,6 +16,7 @@ import {trainingCapacity,drillTypes} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findPlayableRemix,findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
+import {laneUnlocked,replayLane} from './lane-battle.js';
 import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {drillAccuracy,drillVersion} from './drill-physics.js';
@@ -633,17 +634,20 @@ const rules={
   const {series,rivals,starterRows}=prepared;
   requireRule(encounterVersion===armyEncounterVersion,'Refresh the page to play the updated Army battles.');
   requireRule(series?seriesUnlocked(w,series.key,chapter):chapterUnlocked(w,tier,chapter),'Clear the previous Army stage first.');
+  if(series)requireRule(laneUnlocked(w,series,chapter),'Complete 30% of the previous difficulty first.');
   const run={id:crypto.randomUUID(),map,chapter,tier,seriesKey:series?.key,started:now,seed:randomBelow(0x100000000),
+   ...(series?{laneVersion:1,towerLevel:w.kingdom?.towerLevel||1}:{}),
    signatureVersion:armySignatureVersion,rewardVersion:armyRewardVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,
    encounterVersion:armyEncounterVersion,
    rivals,players:armyPlayers(w,records,ids,starterRows,now)};
   w.armyRun=run;
   return run;
  }},
- 'army.finish':{run:({w,args:{id,frames,withdrawn},now})=>{
+ 'army.finish':{run:({w,args:{id,frames,withdrawn,orders},now})=>{
   if(w.armyReceipt?.id===id)return w.armyReceipt.result;
   requireRule(key(id)&&w.armyRun?.id===id,'Start an Army battle before claiming rewards.');
-  const battle=replayArmy(w.armyRun,frames,withdrawn,now),result=grantArmyLoot(w,battle);
+  const battle=w.armyRun.laneVersion?replayLane(w.armyRun,orders,frames,withdrawn,now):replayArmy(w.armyRun,frames,withdrawn,now);
+  const result={...grantArmyLoot(w,battle),status:battle.status};
   awardPlayerXp(w,result.defeated*(2+2*battle.tier)+(battle.status==='won'?21+5*battle.tier:0)+(result.first?26:0));
   w.armyReceipt={id,result};
   delete w.armyRun;

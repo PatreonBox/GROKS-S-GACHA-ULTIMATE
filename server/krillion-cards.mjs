@@ -68,7 +68,7 @@ export function lockWagers(db,players,now){
 // This runs inside the room transition, after the row locks are released.
 // All players, card editions, daily keys and the result commit together.
 export function awardMatch(db,room,winner,now){
- const entrants=room.players.map(p=>({p,record:playerRow(db,p.id)}));
+ const entrants=room.players.filter(p=>!p.bot).map(p=>({p,record:playerRow(db,p.id)}));
  if(entrants.some(e=>!e.record||activeBan(e.record,now)))return false;
  room.keys=0;
  const active=room.players.filter(p=>!p.out).sort((a,b)=>b.ft-a.ft);

@@ -46,7 +46,7 @@ export function keyTimer(){
 export function arcadeFeatured(game,difficulty,wallet){
  const {title,description,sizes}=game;
  if(game.id==='wordle')return `<div class="arcade-featured" data-feature="wordle"><div class="remix-preview arcade-featured-art">${gameArt(game)}
-  <div class="remix-poster-copy"><small>Five letters · Six guesses</small><h2>${gdText(title,'gold')}</h2><p>${description}</p></div></div>
+  <div class="remix-poster-copy"><small>Five letters · Seven guesses</small><h2>${gdText(title,'gold')}</h2><p>${description}</p></div></div>
   <div class="kr-menu"><button class="primary" data-arcade-play="daily">${ico('gamePlay')}${gdText('Daily')} ${ico('demonKey')} +2</button>
   <button class="outline" data-arcade-play="endless">${gdText('Endless')} ${ico('demonKey')} +1</button></div>
   <p class="mini-reward-window">${arcadeKeysLeft(wallet,'wordle')} / 5 Demon Keys left today · ${keyTimer()}</p></div>`;

@@ -11,7 +11,7 @@ const modes={
  arcade:{...features.arcade,art:'/arcade-art/ship.png',notice:newAreas.remix},
  army:{...features.army,art:'/assets/ui/kingdom-residents.webp'}
 };
-const otherModes=['campaign','battle','training','arcade','army'];
+const otherModes=['campaign','battle','training','army'];
 
 function modeLink(key,level,current,compact){
  const {name,href,level:required=0,notice}=modes[key],locked=level<required;
@@ -24,6 +24,7 @@ function modeLink(key,level,current,compact){
 }
 
 export function battleNavigation(current,level){
+ if(current==='arcade')return '';
  return '<nav class="battle-navigation" aria-label="Battle modes">'+
   modeLink('pvp',level,current,false)+'<div class="battle-mode-group">'+
   otherModes.map(key=>modeLink(key,level,current,false)).join('')+'</div></nav>';

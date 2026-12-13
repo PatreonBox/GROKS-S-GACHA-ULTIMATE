@@ -3171,7 +3171,7 @@ test('GDKrillion one-prompt game uses average for rewards and keeps height on re
 test('GDKrillion solo first answers, daily rewards, timeouts and reconnects',async t=>{
  const f=krFixture(t,1),[u]=f.users;
  let r=(await f.act(u,'solo',null,{rounds:1})).room;
- assert.equal(r.rounds,5);
+ assert.equal(r.rounds,1);
  assert.equal(r.solo,true);
  assert.equal(r.question.level,'Easy');
  assert.equal((await f.act(u)).room.code,r.code);
@@ -3182,6 +3182,7 @@ test('GDKrillion solo first answers, daily rewards, timeouts and reconnects',asy
  assert.equal((await f.act(u)).keys,4);
  await f.act(u,'leave',r);
  r=(await f.act(u,'solo')).room;
+ assert.equal(r.rounds,5);
  f.sqlite.prepare('UPDATE krillion_rooms SET game=json_set(game,\'$.deadline\',0),deadline=0').run();
  const timeout=(await f.act(u)).room;
  assert.equal(timeout.phase,'reveal');assert.equal(timeout.history[0].scores[0].name,'Time up');
@@ -3319,4 +3320,114 @@ test('Infinite Charge is owner-only, validated and reversible',async t=>{
  await f.command(user,action,{enabled:true},403);
  await f.command(owner,action,{enabled:1},400);
  for(const enabled of [true,false])assert.equal((await f.command(owner,action,{enabled})).wallet.infiniteCharge,enabled);
+});
+test('Launch reset requires the owner, matching locked snapshot and a single permanent receipt',async t=>{
+ const f=krFixture(t,1),[u]=f.users,owner=f.player('launch',40,{admin:true}),path='/api/game?view=launch-reset';
+ const cmd={confirm:'RESET ALL PLAYTEST SAVES',count:2,lock:123};
+ await f.json(u,path,undefined,403);
+ await f.json(u,path,cmd,403);
+ await f.json(owner,path,cmd,409);
+ f.card(u,(await tradePool('Easy'))[0],2);
+ await f.act(u,'solo');
+ f.sqlite.exec('UPDATE game_maintenance SET locked_at=123');
+ assert.deepEqual(await f.json(owner,path),{count:2,lock:123,available:true});
+ await f.json(owner,path,{...cmd,confirm:'ok'},400);
+ await f.json(owner,path,{...cmd,count:1},409);
+ assert.equal(f.sqlite.prepare('SELECT count(*) n FROM game_cards').get().n,1);
+ assert.deepEqual(await f.json(owner,path,cmd),{count:2,available:false});
+ await f.json(owner,path,cmd,409);
+ assert.equal((await f.json(owner,path)).available,false);
+ for(const row of f.sqlite.prepare('SELECT * FROM game_profiles').all()){
+  const w=JSON.parse(row.wallet);
+  assert.equal(w.playerXp,0);
+  assert.equal(w.coins,newWallet().coins);
+  assert.equal(row.revision,w.cardsRevision);
+ }
+ for(const table of ['game_cards','krillion_rooms','krillion_seats'])assert.equal(f.sqlite.prepare('SELECT count(*) n FROM '+table).get().n,0);
+ assert.equal(f.sqlite.prepare('SELECT locked_at FROM game_maintenance').get().locked_at,123);
+});
+test('Wordle allows an optional hint after three guesses and a seventh guess',async t=>{
+ const f=krFixture(t),[a]=f.users,path='/api/game?view=geometry-words';
+ const daily=await f.json(a,path,{mode:'daily',action:'open'});
+ const answer=f.sqlite.prepare('SELECT answer FROM word_daily').get().answer;
+ const words=(await import('../server/word-bank.json',{with:{type:'json'}})).default.answers.map(row=>row[0]).filter(w=>w!==answer);
+ const send=(action,attempt,word,status)=>f.json(a,path,{action,token:daily.token,mode:'daily',attempt,word},status);
+ await send('hint',0,null,400);
+ for(let i=0;i<6;i++){
+  const response=await send('guess',i,words[i]);
+  assert.equal(response.done,false);
+  if(i===2){
+   assert.equal(response.initial,undefined);
+   assert.equal((await send('hint',3)).initial,answer[0]);
+  }
+ }
+ assert.equal((await send('guess',6,answer)).won,true);
+});
+test('Solo AI takes turns, hides its choice and counts only player guesses',async t=>{
+ const f=krFixture(t,1),[u]=f.users;
+ for(const ai of ['easy','normal','hard']){
+  let r=(await f.act(u,'solo',null,{kind:'guess',ai})).room;
+  assert.equal(r.phase,'vote');
+  r=(await f.act(u,'vote',r,{low:1,high:10})).room;
+  r=(await f.act(u,'choose',r,{cardId:r.guess.cards[0].id})).room;
+  assert.equal(r.guess.revealed,undefined);
+  const to='practice-rival';
+  r=(await f.act(u,'ask',r,{to,text:'Does the title have a vowel?'})).room;
+  if(r.phase==='reply')r=(await f.act(u,'reply',r,{reply:'Yes'})).room;
+  if(r.phase==='ask'){
+   const {secrets}=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
+   r=(await f.act(u,'guess',r,{to,cardId:secrets[to]})).room;
+   assert.equal(r.winner,u.id);
+  }
+  await f.act(u,'leave',r);
+ }
+ const board=await f.json(u,krApi+'?kind=guess&board=today');
+ assert.equal(board.total,1);
+ assert.equal((await f.json(u,krApi+'?kind=guess&board=week')).total,0);
+});
+test('Only listed lobbies enter the directory and a host can close spectator access',async t=>{
+ const f=krFixture(t),[a,b]=f.users;
+ let r=(await f.act(a,'host',null,{listed:true})).room;
+ const browse=mode=>f.json(b,krApi+'?browse='+mode);
+ assert.equal((await browse('watch')).rooms.length,1);
+ assert.equal((await browse('join')).rooms[0].code,r.code);
+ r=(await f.act(a,'visibility',r,{listed:true,allowWatch:false})).room;
+ assert.equal((await browse('watch')).rooms.length,0);
+ assert.equal((await browse('join')).rooms.length,1);
+ await f.json(b,krApi+'?watch='+r.code,undefined,403);
+});
+
+test('A 15-prompt solo run has no repeats and daily and weekly results are independent',async t=>{
+ const f=krFixture(t,1),[u]=f.users;
+ await f.act(u,'solo',null,{rounds:16},400);
+ const r=(await f.act(u,'solo',null,{rounds:15})).room;
+ const {prompts}=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
+ assert.equal(new Set(prompts).size,15);
+ const finished=await f.play(r);
+ assert.equal(finished.comparison,null);
+ const today=await f.json(u,krApi+'?board=today');
+ assert.equal(today.best,finished.players[0].ft);
+ assert.equal((await f.json(u,krApi+'?board=week')).total,0);
+ const prior=f.player('earlier',40),{recordScore,comparison,standings}=await import('../server/fun-scores.mjs');
+ const now=86400000*90000;
+ recordScore(f.sqlite,prior.id,115,1,now-86400000);
+ recordScore(f.sqlite,prior.id,127,3,now-7*86400000);
+ recordScore(f.sqlite,prior.id,129,3,now-8*86400000);
+ recordScore(f.sqlite,prior.id,210,6,now);
+ assert.equal(standings(f.sqlite,prior.id,'krillion',true,now).best,127);
+ assert.equal(standings(f.sqlite,prior.id,'guess',true,now).best,4);
+ assert.equal(standings(f.sqlite,prior.id,'krillion',false,now).best,210);
+ assert.equal(comparison(f.sqlite,u.id,210,now).percent,0);
+ assert.equal(comparison(f.sqlite,u.id,211,now).percent,100);
+});
+test('An owner can open a wager room to spectators without exposing stakes or enabling actions',async t=>{
+ const f=krFixture(t),[a,b]=f.users;
+ let r=(await f.act(a,'host',null,{wager:true,listed:true})).room;
+ assert.equal(r.allowWatch,false);
+ await f.json(b,krApi+'?watch='+r.code,undefined,403);
+ r=(await f.act(a,'visibility',r,{allowWatch:true,listed:true})).room;
+ const spectator=await f.json(b,krApi+'?watch='+r.code);
+ assert.equal(spectator.spectator,true);
+ assert.ok(spectator.room.players.every(p=>p.stake===null));
+ await f.json(b,krApi+'?watch='+r.code,{action:'ready',ready:true},403);
 });

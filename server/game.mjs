@@ -25,6 +25,7 @@ import {impossibleCover} from '../web/impossible-cards.js';
 import {earnedProfileBadges,selectedProfileBadges} from '../web/profile-showcase-rules.js';
 import {bestCardShowcase,kingdomShowcase,showcaseCards} from './player-showcases.mjs';
 import {GameRequestError,one,reject,isUuid} from './game-http.mjs';
+import {launchReset} from './launch-reset.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
 import {adminArenaRank,pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
@@ -638,6 +639,11 @@ export function gameRoutes(readJson,hasArt){
     if(target===env.discordUser||target==='@'+env.discordProfile?.username?.toLowerCase())reject('The owner already has access.');
     if(action!=='grant'&&action!=='revoke')reject('Choose whether to grant or revoke playtest access.');
     return json(env.managePlaytest(target,action==='grant'));
+   }
+   if(url.pathname==='/api/game'&&view==='launch-reset'){
+    if(!admin)reject('Only the game owner can access launch controls.',403);
+    const command=request.method==='POST'?await readBody(request,512):null;
+    return json(db.immediate(sql=>launchReset(sql,command)));
    }
    if(url.pathname==='/api/game'&&view==='admin-arena'){
     if(!admin)reject('Admin tools are unavailable for this account.',403);

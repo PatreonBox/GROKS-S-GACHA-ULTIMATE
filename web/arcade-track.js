@@ -7,19 +7,24 @@ const tracks={
  'music/hallway':'You’re Walking Down the Hallway (Instrumental)',
  'music/creo-carnivores':'Creo — Carnivores',
  'music/creo-flow':'Creo — Flow',
+ 'music/charlies-inferno':"Charlie’s Inferno (Instrumental)",
+ 'music/future-funk':'Future Funk',
+ 'music/epic-battle':'Epic Battle',
  'music/unity':'TheFatRat — Unity',
  'music/holy-place-3':'Holy Place 3',
  'sonic-wave-full':'Sonic Wave'
 };
-const puzzles=['sunlit-cafe','music/elevator-bossa-nova','music/hallway','music/creo-carnivores'];
+const puzzles=['sunlit-cafe','music/elevator-bossa-nova','music/hallway','music/creo-carnivores','music/charlies-inferno','music/future-funk','music/creo-flow'];
+const fun=['music/holy-place-3','music/epic-battle'];
 const storageKey='gdk.puzzleMusic.v1';
 
 export function arcadeTrack(name,sound){
- const list=name==='puzzles'?puzzles:[name];
+ const list=name==='puzzles'?puzzles:name==='fun'?fun:[name];
+ const key=name==='fun'?'gdk.funMusic.v1':storageKey;
  let index=0,repeat=list.length===1;
  if(list.length>1){
   try{
-   const saved=JSON.parse(localStorage.getItem(storageKey));
+   const saved=JSON.parse(localStorage.getItem(key));
    index=Math.max(0,list.indexOf(saved?.track));repeat=saved?.repeat===true;
   }catch{}
  }
@@ -43,7 +48,7 @@ export function arcadeTrack(name,sound){
  }
  function save(){
   if(list.length>1){
-   try{localStorage.setItem(storageKey,JSON.stringify({track:list[index],repeat}))}catch{}
+   try{localStorage.setItem(key,JSON.stringify({track:list[index],repeat}))}catch{}
   }
   events.dispatchEvent(new Event('change'));
  }
@@ -59,7 +64,7 @@ export function arcadeTrack(name,sound){
  listen(document,'gdlb-game-sound',sync);
  for(const event of ['pointerdown','keydown'])listen(document,event,()=>{if(blocked)sync()});
  return {
-  titles:list.map(key=>tracks[key]||key),
+  title:name==='fun'?'Fun playlist':'Puzzle playlist',titles:list.map(key=>tracks[key]||key),
   get index(){return index},get repeat(){return repeat},
   select,toggleRepeat(){if(list.length>1){audio.loop=repeat=!repeat;save()}},
   onChange(fn){listen(events,'change',fn)},

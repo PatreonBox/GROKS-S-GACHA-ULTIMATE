@@ -14,6 +14,7 @@ const tests={
  campaign:['First Campaign battle','#battle/campaign'],
  tour:['Level 1 feature tour','#gacha/collection'],
  combat:['Move unlocks and shields','#battle/arena'],
+ training:['Card training','#battle/training'],
  collection:['My Cards pagination','#gacha/collection'],
  pvp:['First PvP lesson','#battle/pvp'],
  'pvp-max':['Max-level PvP test','#battle/pvp']
@@ -21,10 +22,10 @@ const tests={
 const keys=[149992717,135661111,148598469,127323087,86407629,142896409,133175713,144988390];
 const allowed=new Set([
  'disclaimer.confirm','tutorial.start','tutorial.skip','tutorial.next','demon.pull','pack.advance','collection.seen','guide.seen','arena.squad','arena.begin','arena.move','arena.leave',
- 'profile.privacy','profile.cards','profile.cube','profile.badges','settings.rare-reveal','card.touch','card.selectCopy'
+ 'card.feed','drill.begin','drill.checkpoint','drill.finish','profile.privacy','profile.cards','profile.cube','profile.badges','settings.rare-reveal','card.touch','card.selectCopy'
 ]);
 
-export async function createGameSandbox(url){
+export async function createGameSandbox(url,ownerWallet){
  const test=url.searchParams.get('gd-test');
  if(!Object.hasOwn(tests,test))throw Error('Choose a game test in Admin tools.');
  const storage='gdlb.test.v1.'+test,reset=url.searchParams.has('restart');
@@ -63,11 +64,15 @@ export async function createGameSandbox(url){
    await apply('demon.pull',{banner:'standard',quantity:10});
    if(test==='tour'){wallet.playerXp=playerXpAtLevel(1);wallet.tutorial={phase:'tour',step:0,pendingXp:20};}
   }
-  if(['combat','collection','pvp'].includes(test)){
+  if(['combat','collection','pvp','training'].includes(test)){
    const ranked=new Map((await pool('Extreme Demon')).map(row=>[row[0],row]));
    const elite=keys.map(id=>ranked.get(id));
    const samples=test==='collection'?[...elite,...(await pool('Hard')).slice(0,38)]:elite;
    cards=samples.map(collectible);
+   if(test==='training'){
+    for(const c of cards)c.copies=4;
+    if(ownerWallet?.disclaimerVersion)wallet.disclaimerVersion=ownerWallet.disclaimerVersion;
+   }
    wallet.playerXp=playerXpAtLevel(8);wallet.tutorial={phase:'done'};
    wallet.squad=keys.slice(0,4);wallet.coins=123456;wallet.cardsRevision=1;
    wallet.guideSeen=['battle-arenas','my-cards','battle-campaign'];

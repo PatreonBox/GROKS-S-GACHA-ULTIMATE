@@ -1,7 +1,7 @@
 const messages={
  loading:'Loading 3D graphics.',
- software:'Graphics acceleration is unavailable. Using compatibility mode.',
- recovering:'Graphics were interrupted. Using compatibility mode.',
+ software:'',
+ recovering:'Restoring 3D graphics…',
  unavailable:'Graphics are temporarily unavailable.'
 };
 
@@ -19,11 +19,12 @@ export function graphicsLayer(surface){
  Object.assign(canvas.style,{position:'absolute',pointerEvents:'none',margin:'0',right:'auto',bottom:'auto'});
  return {canvas,show(){
   if(canvas.parentElement!==surface.parentElement)surface.before(canvas);
-  Object.assign(canvas.style,{
-   left:surface.offsetLeft+'px',top:surface.offsetTop+'px',
-   width:surface.clientWidth+'px',height:surface.clientHeight+'px'
-  });
-  surface.style.opacity='0';
+  const {offsetLeft,offsetTop,clientWidth,clientHeight}=surface;
+  if(canvas.style.width!==clientWidth+'px'||canvas.style.height!==clientHeight+'px'||
+   canvas.style.left!==offsetLeft+'px'||canvas.style.top!==offsetTop+'px'){
+   Object.assign(canvas.style,{left:offsetLeft+'px',top:offsetTop+'px',width:clientWidth+'px',height:clientHeight+'px'});
+  }
+  if(surface.style.opacity!=='0')surface.style.opacity='0';
  },hide(){
   canvas.remove();
   surface.style.opacity=opacity;

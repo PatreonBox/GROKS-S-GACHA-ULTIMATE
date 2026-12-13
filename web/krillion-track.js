@@ -49,7 +49,7 @@ export function drawCourse(canvas,r,you,animate){
   if(stopped||!canvas.isConnected)return;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return;
-  const pixel=Math.min(2,window.devicePixelRatio||1);
+  const pixel=Math.min(1.5,window.devicePixelRatio||1);
   if(canvas.width!==Math.round(w*pixel)||canvas.height!==Math.round(h*pixel)){
    canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
   }
@@ -63,12 +63,27 @@ export function drawCourse(canvas,r,you,animate){
   const y=ft=>bottom-(ft-low)*scale;
   const interval=[10,20,25,50,100,200,250,500,1000].find(n=>scale*n>=36)||1000;
   // Distant stars and floating blocks move more slowly than the platforms.
-  for(let i=0;i<76;i++){
+  const altitude=Math.max(...runners.map(p=>mix(p.from,p.to)));
+  const space=Math.min(1,altitude/450);
+  ctx.save();ctx.globalAlpha=space;
+  const sky=ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#01061b');sky.addColorStop(.65,'#11205a');sky.addColorStop(1,'#2f327b');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  if(altitude>165){
+   const px=w*.75,py=h*.76-Math.min(.6,(altitude-165)/750)*h,rad=Math.min(w,h)*.115;
+   const plan=ctx.createRadialGradient(px-rad*.37,py-rad*.46,1,px,py,rad);
+   plan.addColorStop(0,'#f1c5ff');plan.addColorStop(.62,'#995ed5');plan.addColorStop(1,'#311b66');
+   ctx.fillStyle=plan;ctx.beginPath();ctx.arc(px,py,rad,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#f5c1ff';ctx.lineWidth=3;
+   ctx.beginPath();ctx.ellipse(px,py,rad*1.64,rad*.25,-.36,-.4,Math.PI+.4);ctx.stroke();
+  }
+  ctx.restore();
+  for(let i=0;i<46+space*130;i++){
    const x=(i*173.74)%w,v=(i*i*17.21+low*.27)%h,a=i%4?2:3;
    ctx.fillStyle=i%3?'#ffffff8f':'#9afaffbe';ctx.fillRect(x,v,a,a);
    if(i%11===0){ctx.fillRect(x-3,v+1,8,1);ctx.fillRect(x+1,v-3,1,8)}
   }
-  ctx.globalAlpha=.14;
+  ctx.globalAlpha=.14*(1-space);
   for(let i=0;i<11;i++)paintSprite(ctx,block,(i*141.3)%w,(i*77.4+low*.53)%(h+58)-29,22+i%3*14);
   ctx.globalAlpha=1;
   ctx.fillStyle='#070c3675';ctx.fillRect(0,0,40,h);

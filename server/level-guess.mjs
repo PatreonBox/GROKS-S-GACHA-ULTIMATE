@@ -1,3 +1,4 @@
+import {rivalId,replyToQuestion,rivalMove,learn} from './guess-rival.mjs';
 import cards from './guess-levels.json' with {type:'json'};
 import {difficulties} from '../web/drop-access.js';
 import {reject} from './game-http.mjs';
@@ -27,11 +28,15 @@ function board(r,now){
   }
  }
  r.cards.sort((a,b)=>difficulties.indexOf(a.difficulty)-difficulties.indexOf(b.difficulty)||a.name.localeCompare(b.name));
+ if(r.ai){
+  r.secrets[rivalId]=r.cards[rand(r.cards.length)].id;
+  r.memory={asked:[],excluded:[]};
+ }
  phase(r,'choose',now);
 }
 function first(r,now){
  for(const p of live(r))r.secrets[p.id]??=r.cards[rand(r.cards.length)].id;
- r.actor=live(r)[rand(live(r).length)].id;
+ r.actor=r.ai?r.host:live(r)[rand(live(r).length)].id;
  phase(r,'ask',now);
 }
 function rotate(r,now){
@@ -42,9 +47,17 @@ function rotate(r,now){
   const next=r.players[(i+k)%r.players.length];
   if(!next.out){r.actor=next.id;break}
  }
+ if(r.ai&&r.actor===rivalId){
+  const move=rivalMove(r.cards,r.memory,r.ai);
+  if(move.question){
+   r.pending={from:rivalId,to:r.host,text:move.question};phase(r,'reply',now);return;
+  }
+  return guessMove(r,r.players[1],{action:'guess',to:r.host,cardId:move.id},now);
+ }
  phase(r,'ask',now);
 }
 function finishReply(r,answer,now){
+ if(r.ai&&r.pending.from===rivalId)learn(r.cards,r.memory,answer);
  r.clues.push({...r.pending,answer});
  return rotate(r,now);
 }
@@ -82,6 +95,7 @@ export function guessMove(r,p,cmd,now){
   const {low,high}=cmd;
   if(r.ballots[p.id])reject('Your vote is already in.',409);
   if(!Number.isInteger(low)||!Number.isInteger(high)||low<1||high>10||low>high)reject('Choose a range from Easy to Extreme Demon.');
+  if(r.ai)r.ballots[rivalId]=[low,high];
   r.ballots[p.id]=[low,high];
   if(live(r).every(p=>r.ballots[p.id]))board(r,now);
   return;
@@ -102,6 +116,7 @@ export function guessMove(r,p,cmd,now){
  if(!live(r).some(op=>op.id===to&&op!==p))reject('Select another active player.');
  if(action==='ask'){
   r.pending={from:p.id,to,text:validateQuestion(r,cmd.text)};
+  if(r.ai&&to===rivalId)return finishReply(r,replyToQuestion(r.cards.find(c=>c.id===r.secrets[rivalId]),r.pending.text),now);
   phase(r,'reply',now);return;
  }
  if(action==='guess'){

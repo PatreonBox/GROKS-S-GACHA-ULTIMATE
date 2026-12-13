@@ -87,7 +87,7 @@ button.full-card:enabled:hover{border-color:white;box-shadow:0 0 0 1px #ffffff80
  gap:clamp(8px,1.2vw,15px);width:min(100%,1250px);margin-bottom:clamp(12px,2vw,21px);
 }
 .battle-mode-group{
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;min-width:0;padding:5px;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;min-width:0;padding:5px;
  border:1px solid #343646;border-radius:12px;background:#14151f;
 }
 .battle-mode-link{

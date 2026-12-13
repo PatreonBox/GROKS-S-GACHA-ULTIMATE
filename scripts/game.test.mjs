@@ -9,6 +9,7 @@ import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,upgradePercent,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {allFeedLines,feedingOptions,feedPlanKey,feedQuote,feedValue,planFeeding,topFeedKey} from '../web/card-feeding.js';
 import {xpAt,addCardXP,cardGrowth,cardLevelCap} from '../web/card-growth.js';
+import {laneGroups,makeLane,laneOrder,stepLane,recoverLane,flowCost,laneTier} from '../web/lane-battle.js';
 import {armyFrame,armyStats,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,configureTrilogy,replayArmy,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
@@ -2933,10 +2934,14 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
   const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
   assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
-  while(battle.status==='fighting')stepArmy(battle,armyFrame);
-  assert.equal(battle.status,'won');
+  const lane=makeLane(run);
+  while(lane.status==='fighting'){
+   laneOrder(lane,0);
+   stepLane(lane);
+  }
+  assert.equal(lane.status,'won');
   f.store(player.id,w=>{w.armyRun.started-=300000;});
-  const receipt=await f.command(player,'army.finish',{id:run.id,frames:battle.frames,withdrawn:false});
+  const receipt=await f.command(player,'army.finish',{id:run.id,frames:lane.tick,orders:lane.orders,withdrawn:false});
   assert.equal(receipt.status,200);
   return receipt.json();
  };
@@ -2992,13 +2997,15 @@ test('Army trilogy rivals follow the stage and stay unique regardless of the dep
  f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
  f.addCards(player.id,[easy[0],extremes[0]]);
  const args={map:apocalyptic.map,chapter:0,tier:10,seriesKey:apocalyptic.key,encounterVersion:armyEncounterVersion};
+ assert.equal((await f.command(player,'army.begin',{...args,ids:[easy[0][0]]})).status,400);
+ f.store(player.id,w=>{w.armySeries=Object.fromEntries(armySeries.filter(s=>laneTier(s)<10).map(s=>[s.key,7]))});
  const fresh=await f.command(player,'army.begin',{...args,ids:[easy[0][0]]});
  assert.equal(fresh.status,200);
  const {result:run,wallet}=await fresh.json();
  assert.equal(wallet.activeArmyRunId,run.id);
  assert.deepEqual((await f.call('/api/game?view=army-run',player).then(r=>r.json()))['army-run'],run);
  assert.equal((await f.command(player,'army.begin',{...args,ids:[extremes[0][0]]})).status,400);
- const retreat=await f.command(player,'army.finish',{id:run.id,frames:0,withdrawn:true});
+ const retreat=await f.command(player,'army.finish',{id:run.id,frames:0,orders:[],withdrawn:true});
  assert.equal(retreat.status,200);
  assert.equal((await retreat.json()).wallet.activeArmyRunId,null);
  const strong=await f.command(player,'army.begin',{...args,ids:[extremes[0][0]]});
@@ -3019,7 +3026,7 @@ test('Army preview and issued units use card-sheet HP, attack, levels and drills
  const f=fixture(),player=await f.open(),extremes=await pool('Extreme Demon'),acu=extremes.find(row=>row[1]==='Acu');
  const series=armySeries.find(item=>item.key==='riot'),stage=series.stages[2].row;
  f.addCards(player.id,[acu]);
- f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.armySeries={riot:3};w.training={[acu[0]]:training};});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.armySeries={...Object.fromEntries(armySeries.filter(s=>laneTier(s)<10).map(s=>[s.key,7])),riot:3};w.training={[acu[0]]:training};});
  const request=await f.command(player,'army.begin',{map:series.map,chapter:2,tier:10,seriesKey:series.key,ids:[acu[0]],encounterVersion:armyEncounterVersion});
  assert.equal(request.status,200);
  const {result:run}=await request.json(),battle=beginArmyRun(run),boss=battle.teams[1].at(-1);
@@ -6509,4 +6516,29 @@ test('a tear follows its grip and grain, keeps both halves of the stock, and mis
  assert.ok(base<foil);
  assert.equal(handlePaperGesture('break',card,wallet,'antimatter:u1',{...args,force:base}),null);
  assert.equal(handlePaperGesture('break',card,wallet,key,{...args,force:base}).condition,3);
+});
+test('Trilogy gates require complete sets, and cash and cooldowns replay exactly',()=>{
+ const wallet={armySeries:{}};
+ for(const g of laneGroups(wallet)){
+  assert.ok(laneGroups(wallet)[g.tier-1].open);
+  for(const s of g.list.slice(0,g.needed))wallet.armySeries[s.key]=3;
+  if(g.tier<10)assert.equal(laneGroups(wallet)[g.tier].open,false);
+  for(const s of g.list.slice(0,g.needed))wallet.armySeries[s.key]=7;
+ }
+ const entry={row:armySeries[0].stages[0].row};
+ const run={seriesKey:armySeries[0].key,chapter:0,towerLevel:3,players:Array(10).fill(entry),rivals:Array(4).fill(entry)};
+ const sim=makeLane(run);
+ assert.ok(sim.towers[0].hp>makeLane({...run,towerLevel:1}).towers[0].hp);
+ assert.equal(laneOrder(sim,9),true);
+ assert.equal(laneOrder(sim,9),false);
+ while(sim.status==='fighting'){
+  if(sim.flow<7)laneOrder(sim,10);
+  if(sim.flow===7||sim.tick%140===0)laneOrder(sim,0);
+  stepLane(sim);
+ }
+ assert.equal(sim.flow,7);
+ assert.equal(flowCost(7),Infinity);
+ assert.deepEqual(recoverLane(run,sim.orders,sim.tick),sim);
+ assert.throws(()=>recoverLane(run,[[0,2],[0,2]],10));
+ assert.throws(()=>recoverLane(run,[[0,10],[0,10]],10));
 });

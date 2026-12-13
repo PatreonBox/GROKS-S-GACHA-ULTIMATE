@@ -290,7 +290,7 @@ function setSection(route){
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
  section=selected.section;activeTier=selected.tier;
  clearTimeout(timer);
- const topSection=section==='stars'||section==='demons'?'leaderboard':section;
+ const topSection=section==='battle'&&activeTier==='arcade'?'arcade':section==='stars'||section==='demons'?'leaderboard':section;
  document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===topSection);if(b.dataset.tab===topSection)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const onMenu=browsingLevels(),onRewards=dailyRewardsPage();
  $('showcase').hidden=!onMenu;drawTierNav(onMenu);
@@ -560,7 +560,7 @@ document.addEventListener('click',e=>{
  if(!e.target.closest('[data-level-locked]'))return;
  e.preventDefault();e.stopImmediatePropagation();
 },true);
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!seed)return;if(b.dataset.save){toggle(Number(b.dataset.save));return}if(b.dataset.open){showDetails(Number(b.dataset.open),b.dataset.uuid);return}if(b.dataset.tab)navigate(b.dataset.tab)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!seed)return;if(b.dataset.save){toggle(Number(b.dataset.save));return}if(b.dataset.open){showDetails(Number(b.dataset.open),b.dataset.uuid);return}if(b.dataset.tab==='arcade')location.hash='battle/arcade';else if(b.dataset.tab)navigate(b.dataset.tab)});
 for(const button of document.querySelectorAll('[data-open-credits],#profileCredits'))button.onclick=showCredits;
 $('search').addEventListener('input',()=>{clearTimeout(timer);serial++;queryAbort?.abort();searching(true);timer=setTimeout(restart,260)});$('sort').onchange=$('retry').onclick=restart;
 $('difficulty').onchange=()=>{

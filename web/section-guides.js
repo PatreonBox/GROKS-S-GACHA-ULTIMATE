@@ -95,19 +95,20 @@ export const sectionGuides={
   ['Watch enemy intent','Your squad takes turns in order. Select a rival card to target it, then pick a move from Turn controls.']
  ]},
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
-  ['Deploy up to ten units','Pick a map, difficulty, and squad. You can deploy duplicate levels when you own enough copies.'],
-  ['Move the camera','Drag the battlefield or use WASD to pan. Use the on-screen buttons to zoom or center the view.'],
-  ['Fight in real time','Units move and use their own skills after you start. Pick a trilogy and clear its stages to earn rewards.']
+  ['Deploy up to ten units','Equip cards, then pick a trilogy. Each stage has a boss. Beat all three stages to clear a trilogy.'],
+  ['Move the camera','Drag sideways or press A and D. Watch both towers. Units march and attack on their own.'],
+  ['Fight in real time','Spend cash on reinforcements or raise income up to level 7. Defeat the boss and destroy the enemy tower before yours falls.']
  ]},
- 'training-zone':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
-  ['Feed spare cards','Choose Level up card to feed standard copies. Stronger cards give more XP. Only spare cards keeps one of each by default. Feed all starts with the weakest and stops at the cap. Review any top-15 cards before confirming.'],
+ 'training-cards-2':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
+  ['Pick your trainee','Choose a card, then check its level, attack and HP. That card earns the upgrades from your drills.'],
+  ['Feed spare cards','Choose Level up card to feed standard copies. Stronger cards give more XP. The spare cards option keeps one of each by default. Feed all starts with the weakest and stops at the cap. Review any top-15 cards before confirming.'],
   ['Choose a card and drill','Merge faces in Level Difficulty to train spikes, weave gates to train saws, or thread portals to train durability.'],
   ['Beat your best','Earn card XP and drill upgrades. Use How to Play inside each game for its controls.']
  ]},
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
   ['Geometry Dash','Tidal Wave, Bloodbath, B, and LIMBO have Normal and Endless courses with their own controls.'],
-  ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Each game has three board sizes.'],
-  ['Fun','In GDKrillion, rare answers launch your cube higher. Play solo or share a room code with up to three friends. Hosts can choose 1 to 30 prompts. The highest total wins.'],
+  ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Solve a daily or endless Geometry Wordle with seven guesses.'],
+  ['Fun','In GDKrillion, rare answers launch your cube higher. Play solo or share a room code with up to three friends. Highest total wins. Play Harder or Easier solo or with friends.'],
   ['Card wagers','Only confirm a card if you are willing to lose it. All players must agree, and the winner gets every card. The daily limit is three wager starts.'],
   ['Earn Demon Keys','Earn up to five keys per game each UTC day. Puzzle wins pay 1, 2 or 3 keys on Easy, Normal or Hard. Normal course clears and Endless pickups share the course limit.'],
  ]},
@@ -139,7 +140,7 @@ export const sectionGuides={
 
 const gachaGuides={'banner-test':'demon-banners',banners:'demon-banners',keys:'demon-key-shop',shop:'pack-shop',collection:'my-cards',history:'gacha-history',index:'card-index',vault:'secret-vault',
  merge:'merge-station',mine:'coin-mine',upgrades:'gem-upgrades',results:'pack-results',cubes:'cube-shop'};
-const battleGuides={arena:'battle-arenas',pvp:'arena-multiplayer',campaign:'battle-campaign',army:'army-mode',training:'training-zone',arcade:'meme-levels'};
+const battleGuides={arena:'battle-arenas',pvp:'arena-multiplayer',campaign:'battle-campaign',army:'army-mode',training:'training-cards-2',arcade:'meme-levels'};
 const mainGuides={leaderboard:'level-leaderboard',stars:'star-levels',demons:'demon-lists',kingdom:'kingdom',saved:'saved-levels',trading:'trading',progression:'progression'};
 
 export function sectionGuideId(section,tier){

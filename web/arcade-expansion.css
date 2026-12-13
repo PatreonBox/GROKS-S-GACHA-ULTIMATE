@@ -158,3 +158,61 @@ body .kr-dialog .kr-scroll{height:calc(100dvh - 2 * var(--gd-rail-height));max-h
  .pvp-rank-table td[data-rank-start]{min-width:0}
  .pvp-rank-table tr th .pvp-trophy{display:none}
 }
+
+/* Letter tiles share a square drawing area, including the small course selector. */
+.arcade-hub .wordle-art .word-display{width:min(96cqw,390cqh);transform:rotate(-5deg);gap:2%;container-type:inline-size}
+.arcade-hub .word-display b{display:grid;place-items:center;width:17.2%;max-height:none;font-size:10cqw;line-height:1;filter:none}
+.arcade-hub .word-display b .gd-text-art{position:static;display:inline-flex;font-size:inherit}
+.arcade-hub .arcade-course-grid .wordle-art{left:59%;right:2%}
+.arcade-hub .arcade-course-grid [data-arcade-game=wordle]>span{max-width:56%;white-space:normal;text-align:left}
+.arcade-hub [data-feature=wordle] .wordle-art{left:53%}
+.gd-words .word-question{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.gd-words .words-clue{padding:0;gap:6px 10px}
+.gd-words [data-hint]{--gd-plate:var(--gd-green);padding:5px 10px;min-height:36px;font-size:13px;gap:5px}
+.gd-words [data-hint] img{width:23px;height:23px;object-fit:contain}
+.gd-words [data-hint][hidden]{display:none}
+.gd-words .words-keys [data-key]:not([class=hit],[class=near],[class=absent],[data-key=Enter],[data-key=Backspace]){background:#e6edf6;box-shadow:inset 0 -4px #abbad0,inset 0 3px white,0 2px #081932}
+.gd-words .words-keys [data-key].absent{background:#485166;box-shadow:inset 0 -4px #292e42,0 2px #081932}
+.gd-words .words-board{width:min(95%,calc((100dvh - 232px - 19dvh)*.71),440px);min-width:min(94%,157px)}
+.gd-words .words-board b{font-size:clamp(14px,3.4dvh,32px)}
+.gd-words .words-board b .gd-text-art{font-size:inherit}
+.gd-words .words-keys button[data-key]:not([class~="near"],[class~="hit"],[class~="absent"],[data-key=Enter],[data-key=Backspace]) .gd-text-art{filter:brightness(.25);text-shadow:none}
+.gd-words .words-keys [data-key] .gd-text-art{font-size:clamp(12px,2.25dvh,21px)}
+.gd-words .words-keys [data-key=Enter] .gd-text-art{font-size:clamp(10px,1.7dvh,16px)}
+.gd-words .words-frame section{padding-block:10px}
+@media(max-width:740px){
+ .arcade-hub [data-feature=wordle] .wordle-art{left:63%;right:2%}
+ .arcade-hub .arcade-course-grid .wordle-art{inset:2% 1% 45%}
+ .arcade-hub .arcade-course-grid [data-arcade-game=wordle]>span{max-width:100%}
+ .gd-words .words-board{width:min(90%,calc((100dvh - 296px - 19dvh)*.7))}
+ .gd-words .word-question{gap:5px}
+ .gd-words .words-keys [data-key]{min-height:clamp(35px,5.5dvh,50px)}
+}
+
+.kr-main .fun-desk{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:clamp(12px,2vw,34px);width:min(1240px,100%);align-self:center;margin:auto}
+.kr-main .fun-desk .kr-setup{width:100%;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:min(59dvh,605px);padding:clamp(15px,2vw,34px);gap:12px;margin:0}
+.fun-desk .kr-setup>img{width:clamp(46px,9dvh,94px)}
+.fun-desk .kr-setup h2{font-size:clamp(20px,2.3vw,38px)}
+.fun-desk .kr-setup :is(p,.kr-wager,.kr-count){margin:5px 0}
+.fun-desk .kr-setup>button{min-width:55%;min-height:54px}
+.fun-desk .kr-setup>details,.fun-desk [data-list],.fun-rooms{width:100%}
+.fun-scores [data-list]>strong,.ft-chart b,.fun-rows b{color:#ffe466}
+.fun-access{display:flex;gap:10px 22px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 0}
+.fun-access label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.fun-access input{width:24px;height:24px;accent-color:#8ce420}
+.fun-rows,.fun-rooms{overflow:auto;overscroll-behavior:contain;max-height:34dvh;scrollbar-color:#7ad6ff #091234}
+.fun-rows>div,.fun-rooms button{display:flex;align-items:center;gap:12px;padding:11px 12px;justify-content:space-between;margin:4px 0;border-radius:8px;background:#020b2c80}
+.fun-rooms button{width:98%;margin:7px auto}
+.fun-rows>div span,.fun-rooms button span:first-child{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.fun-rows .my-score{background:#146776;outline:1px solid #63f3ff;outline-offset:-1px}
+.fun-rows strong{color:#a6f6ff}
+.fun-desk .fun-scores:before{content:'';width:70px;height:70px;background:url('/assets/ui/history-clock.webp') center/contain no-repeat}
+.ft-chart{padding:12px 14px;background:#060e3466;border-radius:9px;margin:12px auto;width:95%}
+.ft-chart div{display:flex;gap:3px;align-items:end;height:64px;margin:9px 0}
+.ft-chart i{flex:1;border-radius:5px 5px 0 0}
+body [data-tab=arcade]{--gd-plate:var(--gd-blue)}
+@media(max-width:740px){
+ .kr-main .fun-desk{grid-template-columns:1fr}
+ .kr-main .fun-desk .kr-setup{min-height:0;gap:7px}
+ .fun-desk .fun-scores:before{display:none}
+}

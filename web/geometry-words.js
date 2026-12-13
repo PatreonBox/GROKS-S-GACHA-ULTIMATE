@@ -14,13 +14,12 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
  dialog.innerHTML=`<header class="arcade-game-header"><h2>${gdText('Geometry Wordle','gold')}</h2>
   <div class="arcade-options">${arcadeSettingsButton}<button class="iconbtn" data-exit aria-label="Back to puzzles">${ico('exit')}</button></div></header>
   <div class="words-frame"><aside><div class="words-select">${['daily','endless'].map(m=>`<button class="outline" data-mode="${m}">${gdText(m)}</button>`).join('')}</div>
-  <div class="words-clue"></div>
   <details${matchMedia('(min-width:741px) and (min-height:650px)').matches?' open':''}><summary>${gdText('How to play')}</summary>
-  <p>Find the five-letter level or creator in six guesses. After three tries, the first letter lights up.</p>
+  <p>Find the five-letter level or creator in seven guesses. After three guesses, tap Hint to reveal the first letter.</p>
   <div><b class="hit">✓</b> Right spot</div><div><b class="near">↔</b> Different spot</div><div><b class="absent">×</b> No more copies</div>
   <p>Daily wins give 2 keys. Endless wins give 1. Both share a limit of 5 keys per UTC day.</p></details>
   <div class="words-credit"></div></aside>
-  <section><div class="words-board" aria-label="Guess board"></div>
+  <section><div class="word-question"><div class="words-clue"></div><button type="button" class="outline" data-hint disabled><img src="/assets/ui/search-lens.webp" alt="">${gdText('Hint')}</button></div><div class="words-board" aria-label="Guess board"></div>
   <div class="words-note" role="status">Loading your board…</div>
   <div class="words-keys">${['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map((line,i)=>'<div>'+[...(i===2?['Enter']:[]),...line,...(i===2?['Backspace']:[])].map(key=>
    `<button type="button" data-key="${key}" aria-label="${key}">${gdText(key==='Backspace'?'Del':key)}</button>`).join('')+'</div>').join('')}</div>
@@ -45,8 +44,12 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   get('.words-clue').innerHTML=`<img src="${cardFace(difficulty)}" alt=""><strong>${gdText(category,'gold')}</strong>
    <span>${category==='Creator'?'Level by this creator':'Difficulty'} · ${difficulty}</span>
    ${initial?'<span>Starts with '+gdText(initial)+'</span>':''}`;
+  const hint=get('[data-hint]');
+  hint.disabled=!!initial||done||guesses.length<3;
+  hint.title=guesses.length<3?'Unlock after three guesses':'Reveal the first letter';
+  hint.hidden=done||!!initial;
   get('.words-credit').innerHTML=`${ico('demonKey')} ${state.left}/5 left · Reset in <time></time>`;updateClock();
-  get('.words-board').innerHTML=Array.from({length:6},(_,n)=>{
+  get('.words-board').innerHTML=Array.from({length:7},(_,n)=>{
    const entry=guesses[n],text=entry?.word||(n===guesses.length&&!done?letters:'');
    return Array.from({length:5},(_,i)=>{
     const mark=entry?.marks[i],letter=text[i]||'';
@@ -56,7 +59,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   }).join('');
   for(const button of keys.querySelectorAll('button'))button.className=colors[button.dataset.key]||'';
   keys.hidden=done;
-  note.textContent=done?(won?'Correct! +'+state.keys+' Demon Keys':'The answer was '+answer):'Guess '+(guesses.length+1)+' / 6';
+  note.textContent=done?(won?'Correct! +'+state.keys+' Demon Keys':'The answer was '+answer):'Guess '+(guesses.length+1)+' / 7';
   get('.words-over').innerHTML=done?`<strong>${gdText(answer,'gold')}</strong>
    <span>GD level ID ${id}</span><button class="primary" data-next-word>${gdText(mode==='daily'?'Play endless':'Next word')}</button>`:'';
  }
@@ -72,7 +75,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
    }
    if(result.won&&action==='guess')readWallet().then(applyWallet).catch(()=>{});
    if(!dialog.open)return;
-   letters='';mode=nextMode;state=result;offset=state.now-Date.now();render();
+   if(action!=='hint')letters='';mode=nextMode;state=result;offset=state.now-Date.now();render();
    if(action==='guess')sound.playGameReady(result.won?'gdComplete':'portalBloop2',{level:.55},()=>dialog.open);
   }catch(e){note.textContent=e.message}finally{busy=false}
  }
@@ -100,6 +103,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   if(!button)return;
   const d=button.dataset;
   if('exit'in d)dialog.close();
+  if('hint' in d)send('hint');
   if(d.key)type(d.key);
   if(d.mode&&(!state||d.mode!==mode))send('open',d.mode);
   if('nextWord'in d)send(mode==='daily'?'open':'next','endless');

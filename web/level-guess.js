@@ -32,7 +32,7 @@ export function guessScene({room:r,you,spectator},draft){
  let action='';
  if(phase==='finished'){
   action=`<h2>${gdText(r.winner===you?'You win!':r.winner?'Match complete':'Draw','gold')}</h2>
-   <p>${esc(r.reason)} ${r.winner?name(r.winner)+' wins '+r.keys+' keys'+(r.wager?' and the pot':'')+'.':''}</p>
+   <p>${esc(r.reason)} ${r.winner?r.winner==='practice-rival'?'Rival wins':name(r.winner)+' wins '+r.keys+' keys'+(r.wager?' and the pot':'')+'.':''}</p>
    ${r.players.map(p=>`<p>${name(p.id)} · <strong>${esc(card(g.revealed[p.id])?.name||'No pick')}</strong></p>`).join('')}
    ${button(spectator?'close':'leave','Return to Fun',true)}`;
  }else if(phase==='choose'){

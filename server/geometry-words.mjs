@@ -31,7 +31,7 @@ function today(sql,day){
 }
 export function playWords(sql,player,cmd,now=Date.now()){
  const {mode,action,token,attempt}=cmd;
- if(!['daily','endless'].includes(mode)||!['open','guess','next'].includes(action))reject('Choose a word game.');
+ if(!['daily','endless'].includes(mode)||!['open','guess','next','hint'].includes(action))reject('Choose a word game.');
  const row=sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(player);
  if(!row)reject('Open your save first.',401);
  const wallet=JSON.parse(row.wallet);
@@ -49,6 +49,10 @@ export function playWords(sql,player,cmd,now=Date.now()){
   const answer=daily?todayWord:draw(new Set([...used,todayWord]));
   game={day,token:crypto.randomUUID(),answer,guesses:[],used:daily?[]:[...used,answer],done:false,won:false,keys:0};
  }
+ if(action==='hint'){
+  if(game.done||game.guesses.length<3)reject('Make three guesses before using the hint.');
+  game.hint=true;
+ }
  if(action==='guess'){
   if(game.done)reject('This word is complete.',409);
   if(typeof cmd.word!=='string'||!/^[a-zA-Z]{5}$/.test(cmd.word))reject('Enter five letters.');
@@ -57,7 +61,7 @@ export function playWords(sql,player,cmd,now=Date.now()){
   if(game.guesses.includes(word))reject('You already tried that word.');
   game.guesses.push(word);
   game.won=word===game.answer;
-  game.done=game.won||game.guesses.length===6;
+  game.done=game.won||game.guesses.length>=7;
   if(game.won){
    game.keys=creditArcadeKeys(wallet,'wordle',daily?2:1,now);
    if(game.keys)sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?')
@@ -70,5 +74,5 @@ export function playWords(sql,player,cmd,now=Date.now()){
  return {mode,token:game.token,now,day,category,difficulty,total:answers.length,
   guesses:game.guesses.map(word=>({word,marks:colorGuess(game.answer,word)})),
   done:game.done,won:game.won,keys:game.keys,left:arcadeKeysLeft(wallet,'wordle',now),
-  ...(game.done?{answer:game.answer,id}:game.guesses.length>=3?{initial:game.answer[0]}:{})};
+  ...(game.done?{answer:game.answer,id}:game.hint?{initial:game.answer[0]}:{})};
 }

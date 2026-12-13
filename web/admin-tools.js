@@ -54,7 +54,7 @@ function luckControls(root,save){
  },busy(value){blocked=value;syncControls();}};
 }
 
-export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,playtest,maintenance,arena}){
+export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,playtest,maintenance,launch,arena}){
  const amountRules={coins:{min:0,max:coinLimit,step:.1},
   demonKeys:{min:1,max:keyLimit,step:1},
   level:{min:0,max:maxPlayerLevel,step:1},
@@ -320,6 +320,25 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
+ const launchButton=document.createElement('button');
+ launchButton.type='button';
+ launchButton.className='outline admin-danger';
+ launchButton.textContent='Launch reset · one use';
+ let review;
+ launchButton.addEventListener('click',async()=>{
+  if(!review?.available||!gameAccess?.locked)return;
+  const warning=`This permanently clears all ${review.count} saves, including yours, plus cards, currency, kingdoms, rankings, matches and rewards. Accounts and access restrictions stay in place.`;
+  if(!confirm(warning+' Continue?'))return;
+  const phrase=prompt('To use the one-time launch reset, type RESET ALL PLAYTEST SAVES');
+  if(phrase!=='RESET ALL PLAYTEST SAVES'){showStatus('Reset cancelled.');return}
+  setBusy(true);
+  try{
+   const receipt=await launch({lock:review.lock,count:review.count,confirm:phrase});
+   launchButton.remove();
+   showStatus(`Cleared ${receipt.count} saves. The game remains locked. Reload before reopening.`);
+  }catch(error){showStatus(error.message,true)}
+  finally{setBusy(false)}
+ });
  async function updateAccess(action){
   setBusy(true);
   showStatus('');
@@ -327,6 +346,13 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    gameAccess=await maintenance(action);
    accessStatus.textContent=gameAccess.locked?'Game locked for maintenance':'Game open to players';
    accessToggle.textContent=gameAccess.locked?'Reopen game':'Lock game';
+   launchButton.remove();
+   review=await launch();
+   if(review.available){
+    launchButton.disabled=!gameAccess.locked;
+    launchButton.textContent=gameAccess.locked?`Launch reset · ${review.count} saves · one use`:'Launch reset · lock game first';
+    accessControls.append(launchButton);
+   }
    if(action==='refresh')showStatus('Refresh sent to players.');
   }catch(error){
    showStatus(error.message,true);
