@@ -17,7 +17,7 @@ import {compactStat as compact} from './display-numbers.js';
 const leftKeys=new Set(['ArrowLeft','KeyA']),rightKeys=new Set(['ArrowRight','KeyD']);
 const instructions={
  spike:'Hold Space or Charge. Release at the gold notch when the wall enters range.',
- saw:'A/D or drag to steer. Pick a moving platform, dodge orange gaps and ride the pink ramps at 3× speed.',
+ saw:'Use A/D to steer or your mouse!',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
 import {arcadeSettingsButton} from './arcade-settings.js';
@@ -312,7 +312,7 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
   sound.stop({finishEffects:true});dialog.remove();onClose();
  },{once:true});
  dialog.showModal();resize.observe(field);
- label.textContent=canvas?instructions[kind]+' One miss ends the run.':'The 3D playfield is unavailable in this browser.';
+ label.textContent=canvas?instructions[kind]+(saw?'':' One miss ends the run.'):'The 3D playfield is unavailable in this browser.';
  if(canvas){button('Begin run',start,'gamePlay').focus({preventScroll:true});preview()}
  guide.welcome();
  return dialog;

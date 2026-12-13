@@ -1,8 +1,10 @@
-import {laneCard,laneLength} from './lane-battle.js';
+import {combatEffects} from './combat-fx.js';
+import {activeRivals,laneCard,laneLength} from './lane-battle.js';
 import {backdropSource} from './army-battle.js';
 import {cardImageSources} from './level-art.js';
-import {cardStockEdges} from './card-print.js';
+import {cardFace,cardStockEdges} from './card-print.js';
 import {playableCard} from './card-frame.js';
+import {difficulties} from './drop-access.js';
 import {cardRarity} from './card-rarity.js';
 import {moveArts} from './combat-arts.js';
 import {stat} from './card-economy.js';
@@ -31,6 +33,8 @@ function floorBlock(texture){
 
 export function createLaneField(canvas,coverSource,redraw){
  const stage=canvas.parentElement,layer=stage.querySelector('.lane-prints'),fx=stage.querySelector('.lane-effects');
+ let arena;
+ const played=new WeakSet();
  const ctx=canvas.getContext('2d'),sparks=fx.getContext('2d'),cards=new Map();
  let world,portrait,evil,homeLevel,awayLevel,backdrop,preview,closed=false,road=floorBlock(),lastScene='',hadEffects=false;
  let focus=0,follow=true,wide=true,span=2240,drag;
@@ -77,6 +81,7 @@ export function createLaneField(canvas,coverSource,redraw){
  function mount(unit){
   const element=document.createElement('div');
   element.className='army-print-plane'+(unit.boss?' lane-boss':'');
+  element.style.setProperty('--lane-emblem','url('+cardFace(difficulties[Math.min(10,unit.tier)])+')');
   element.style.setProperty('--side',unit.boss?'#ffd83f':accents[unit.side]);
   element.dataset.cardRarity=cardRarity(unit).id;
   element.innerHTML='<div class="army-paper card-stock" data-finish="'+(unit.finish||'standard')+'">'+cardStockEdges+
@@ -116,6 +121,8 @@ export function createLaneField(canvas,coverSource,redraw){
    el.style.transform='translate3d('+left+'px,'+(base-ch+1)+'px,0) scale('+ch/220+')';
    const z=u.boss?3000:Math.max(1,Math.round((u.side?laneLength-u.x:u.x)-offset));
    if(p.z!==z){el.style.zIndex=z;p.z=z}
+   const state=u.shield?'ward':u.marked||u.weak?'marked':u.fury?'charged':'';
+   if(state!==p.state){el.dataset.status=state;p.state=state}
    if(p.strike!==strike){
     p.paper.style.transform='skewX('+(-dir*strike*5)+'deg) rotateY('+dir*(9+strike*10)+'deg)';
     p.strike=strike;
@@ -130,44 +137,39 @@ export function createLaneField(canvas,coverSource,redraw){
   g.textAlign='center';g.font='normal '+limit(height*.15,13,24)+'px "Kingdom Print",sans-serif';
   const hits=new Map();
   for(const f of list){
-   const key=f.at+'/'+f.to+'/'+f.side;
-   const prior=hits.get(key);
-   if(prior){prior.damage+=f.damage;prior.bounty+=f.bounty;prior.ko||=f.ko;prior.signature||=f.signature;prior.count++}
-   else hits.set(key,{...f,count:1});
-  }
-  for(const f of hits.values()){
-   const from=x(f.from),to=x(f.to),age=tick-f.at,t=age/9,dir=f.side?-1:1;
+   const from=x(f.from),to=x(f.to),age=tick-f.at;
    if(Math.min(from,to)>w+100||Math.max(from,to)<-100)continue;
-   const y=base-height*.55,accent=moveArts[f.art]?.color||accents[f.side],cx=to-dir*height*.27;
-   g.globalAlpha=1-t;
-   if(f.ranged&&age<4){
-    const head=from+(cx-from)*Math.min(1,(age+1)/3);
-    g.strokeStyle=accent;g.lineWidth=7;g.beginPath();g.moveTo(from,y);g.lineTo(head,y);g.stroke();
-    g.strokeStyle='white';g.lineWidth=2;g.stroke();g.fillStyle='white';g.fillRect(head-5,y-5,10,10);
-   }else if(!f.ranged&&age<4){
-    g.beginPath();g.moveTo(cx-dir*height*.23,y-height*.3);
-    g.quadraticCurveTo(cx+dir*height*.36,y,cx-dir*height*.06,y+height*.25);
-    g.strokeStyle=accent;g.lineWidth=7;g.stroke();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
-   }
-   if(f.ranged&&age<2)continue;
-   if(f.signature){
-    g.save();g.translate(cx,y);g.rotate(t*2);
-    for(let j=0;j<2;j++){
-     const r=height*(.17+t*.52)*(1-.3*j);
-     g.rotate(Math.PI*.25);g.strokeStyle=j?'white':accent;g.lineWidth=4-j*2;g.strokeRect(-r,-r,r*2,r*2);
+   // Trigger once even if a render covers several simulation steps. Keep each
+   // card's own authored arena scene. Only nearby damage numbers are combined.
+   if(!played.has(f)&&age<5){
+    played.add(f);
+    arena??=combatEffects(stage);
+    const y=base-height*.52,a={x:from,y},b={x:to,y};
+    const move={...f,signature:!!f.signature,arenaScene:f.scene??f.sourceCard,moveSlot:f.slot,
+     kind:f.ko?'knockout':f.kind||'damage',amount:f.damage,absorbed:f.shield};
+    if(!f.label){
+     if(f.signature)arena?.cast(a,b,move,{duration:780,at:.42},height*.68);
+     else arena?.launch(a,b,move,345);
     }
-    g.restore();
+    if(!f.label||f.kind==='shield'||f.kind==='heal')arena?.impact(b,move,height*.68,a);
    }
-   const n=f.ko||f.signature?16:7;
-   for(let i=0;i<n;i++){
-    const a=i*2*Math.PI/n+f.at,r=height*(.08+t*(f.ko?.77:.41))*(i%2?.7:1);
-    g.fillStyle=i%3?accent:'#fff';
-    g.fillRect(cx+r*Math.cos(a),y+r*Math.sin(a)+12*t*t,4+4*(1-t),4+4*(1-t));
-   }
-   const label=f.bounty?'+'+f.bounty+' GD':'−'+stat(f.damage)+(f.count>1?' · '+f.count+' hits':'');
-   const tx=limit(to,42,w-42),ty=Math.max(64,y-height*.69-age*3);
-   g.lineWidth=4;g.strokeStyle='#06061d';g.fillStyle=f.bounty?'#ffe352':'#fff';
-   g.strokeText(label,tx,ty);g.fillText(label,tx,ty);
+   const key=f.at+'/'+Math.round(f.to/55)+'/'+f.side+'/'+(f.label||'');
+   const prior=hits.get(key);
+   if(prior&&!f.label){
+    prior.damage+=f.damage;prior.bounty+=f.bounty||0;prior.ko||=f.ko;prior.signature||=f.signature;
+   }else hits.set(key,{...f,bounty:f.bounty||0});
+  }
+  const printed=new Map();
+  for(const f of hits.values()){
+   const age=tick-f.at,t=age/(f.signature?21:12),tx=limit(x(f.to),55,w-55);
+   const key=Math.round(tx/110),row=printed.get(key)||0;
+   if(row>=3)continue;
+   printed.set(key,row+1);
+   g.globalAlpha=limit((1-t)*2,0,1);
+   const label=f.label||(f.bounty?'+'+f.bounty+' GD':f.shield&&!f.damage?'Blocked':'−'+stat(f.damage));
+   const ty=Math.max(55,base-height*1.12-age*2.4-row*24);
+   g.lineWidth=4;g.strokeStyle='#06061d';g.fillStyle=f.label?'#80ffe0':f.bounty?'#ffe352':f.signature?moveArts[f.art]?.color||'#affaff':'#fff';
+   g.strokeText(label,tx,ty,170);g.fillText(label,tx,ty,170);
   }
   g.globalAlpha=1;
  }
@@ -217,13 +219,14 @@ export function createLaneField(canvas,coverSource,redraw){
   const part=series.stages[chapter];
   if(preview?.id!==part.row[0])preview={...laneCard(part),boss:true,side:1};
   preview.x=laneLength-(w<650?480:270);
-  const group=s?[...s.units,...s.enemies.slice(0,s.next).filter(u=>u.hp)]:[preview];
+  const group=s?[...s.units,...activeRivals(s)]:[preview];
   const height=Math.min(h*.44,limit(171*size,wide?62:90,210));
   drawCards(group,x,w,base,height,s?.tick||0);
+  if(!s&&arena){arena.stop();arena=null}
   effects(s?.effects||[],s?.tick||0,x,w,h,base,height);
  }
  return {draw,move,autopan(full=false){wide=full;focus=0;follow=true;redraw()},dispose(){
-  closed=true;texture.onload=null;
+  arena?.stop();closed=true;texture.onload=null;
   if(backdrop)backdrop.img.onerror=backdrop.img.onload=null;
   cards.clear();layer.replaceChildren();
  }};

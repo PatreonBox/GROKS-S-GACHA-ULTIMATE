@@ -8,6 +8,7 @@ import {difficulties,readCollection,pool} from './pack-engine.js';
 import {battleNavigation} from './battle-navigation.js';
 import {playerProgress} from './player-progression.js';
 import {cardFace} from './card-print.js';
+import {cardRarities,cardRarity} from './card-rarity.js';
 import {armyPrint} from './squad-print.js';
 import {startCash,requiredFlow,canOrder,cashLimit,cashPerSecond,flowCost,laneCard,laneGroups,laneHz,laneOrder,laneTier,laneTimeout,laneUnlocked,makeLane,recoverLane,stepLane} from './lane-battle.js';
 import {createLaneField} from './lane-field.js';
@@ -34,8 +35,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const audio=laneAudio(sound);
  let countdown=0,lastNumber=0;
  const seconds=c=>(c.cooldown/laneHz).toFixed(1)+' s';
- const unitLabel=c=>enc(c.name)+' · Lv '+c.level+' · '+c.style+' · '+c.hp+' HP · '+c.attack+' ATK · '+c.cost+' GD · Respawn '+seconds(c);
- const printed=unit=>'<div class="lane-portrait">'+playableCard(unit,coverSource,{eager:true,artSize:'arena'})+'</div>';
+ const unitLabel=c=>enc(c.name)+' · Lv '+c.level+' · '+c.style+' · '+c.hp+' HP · '+c.attack+' ATK · '+c.cost+' GD · Respawn '+seconds(c)+
+  ' · '+(c.period/laneHz).toFixed(2)+' s per attack'+(c.kit?' · '+enc(c.kit.signatureName)+' ('+c.kit.cooldown+' s) · '+enc(c.kit.detail||''):'');
+ const printed=unit=>'<div class="lane-portrait" style="--lane-emblem:url('+cardFace(difficulties[Math.min(10,unit.tier)])+')">'+playableCard(unit,coverSource,{eager:true,artSize:'arena'})+'</div>';
  const set=(el,label)=>{if(el.textContent!==label)el.textContent=label};
  const syncAudio=()=>{
   const el=at('audio');if(!el)return;
@@ -89,7 +91,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     <div><b></b><span><i></i></span></div>
    </div>
    <div class="lane-tray">
-    <button class="lane-income" type="button" data-lane="income">${sprite('upgrade')}<b></b><small></small><span></span></button>
+    <button class="lane-income" type="button" data-lane="income">${sprite('bank')}<b></b><small></small><span></span></button>
     <div class="lane-slots"></div>
     <button class="lane-switch" type="button" data-lane="swap">${sprite('upgrade')}<b>${gdText('Row')}</b><small></small></button>
    </div>
@@ -97,7 +99,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    <p class="lane-feedback" role="status"></p>
    <div class="lane-progress"><strong></strong><span></span></div>
    <div class="lane-chapters"></div>
-   <p class="lane-guide">Each trilogy has three stages. The stage’s level card leads the final wave. Defeat the wave and break the enemy tower to win. Clear all three stages to finish a trilogy.</p>
+   <p class="lane-guide">Break the rival tower to win. Reinforcements keep coming, and the boss returns on a timer. Clear all three stages to finish a trilogy.</p>
    <dialog class="player-dialog lane-dialog" aria-label="Army setup">
     <div class="player-dialog-head"><h2></h2><button data-lane="close" aria-label="Close" class="lane-x">${ico('x')}</button></div>
     <div class="lane-dialog-body"></div>
@@ -129,7 +131,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const keys=keyPlan.stages[i]+(i===2?keyPlan.finale:0);
    const gems=seriesStageGems(series,i)+(i===2?seriesFinaleReward(series).gems:0);
    const prize=(keys?money('demonKeys',keys):'')+(gems?money('gems',gems):'');
-   return `<button data-stage-lane="${i}" aria-pressed="${chapter===i}" ${available&&!locked()?'':'disabled'}>${art(s.row[0])}<span><b>${number}-${i+1} · ${enc(s.name)}</b><small>${won?ico('check')+' Cleared':available?s.count+' rivals '+prize:'Clear '+number+'-'+i+' first'}</small></span>${face(s.tier)}</button>`;
+   return `<button data-stage-lane="${i}" aria-pressed="${chapter===i}" ${available&&!locked()?'':'disabled'}>${art(s.row[0])}<span><b>${number}-${i+1} · ${enc(s.name)}</b><small>${won?ico('check')+' Cleared':available?'Boss · '+prize:'Clear '+number+'-'+i+' first'}</small></span>${face(s.tier)}</button>`;
   }).join('');
   for(const key of ['select','equip','start'])at(key).hidden=!!run||!!previous;
   at('retreat').hidden=!previous&&lane?.status!=='fighting';
@@ -161,7 +163,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  function hud(){
   if(!open)return;
   const version=lane?.version,flow=lane?.flow??1,cash=Math.floor(lane?.cash??startCash(version));
-  const seconds=Math.ceil((laneTimeout-(lane?.tick||0))/laneHz),cap=cashLimit(flow,version);
+  const seconds=lane?.version>=5?Math.floor(lane.tick/laneHz):Math.ceil((laneTimeout-(lane?.tick||0))/laneHz),cap=cashLimit(flow,version);
   const stamp=[flow,cash,seconds,lane?.kills,lane?.tick,lane?.status,lane?.orders.length,!!countdown].join('-');
   if(stamp===lastStamp)return;
   lastStamp=stamp;
@@ -169,7 +171,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   $('.lane-meter i').style.transform='scaleX('+cash/cap+')';
   set($('.lane-rate'),`+${cashPerSecond(flow,version)} / s · Cap ${cap}`);
   set($('.lane-time'),lane?clock(seconds):'Preview');
-  set($('.lane-foes'),lane?`${lane.kills} / ${lane.enemies.length}`:series.stages[chapter].count+' rivals');
+  set($('.lane-foes'),lane?.version>=5?'Boss '+clock(Math.max(0,Math.ceil((lane.nextBoss-lane.tick)/laneHz))):lane?`${lane.kills} / ${lane.enemies.length}`:'Stage '+(chapter+1));
   const level=lane?.towerLevel||wallet().kingdom?.towerLevel||1;
   const homes=[1700+550*(level-1),740+220*laneTier(series)+225*chapter];
   root.querySelectorAll('.lane-health>div').forEach((el,i)=>{
@@ -180,7 +182,9 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const inc=at('income');
   set(inc.querySelector('b'),'Flow '+flow+'/7');
   set(inc.querySelector('small'),flow===7?'MAX':flowCost(flow,version)+' GD');
-  set(inc.querySelector('span'),flow===7?'Max income':version!==3?'Cap → '+cashLimit(flow+1,version):'+'+cashPerSecond(flow+1,version)+' / s');
+  const delay=lane?.version>=5?Math.max(0,Math.ceil((lane.flowReady-lane.tick)/laneHz)):0;
+  inc.classList.toggle('waiting',delay>0&&flow<7);
+  set(inc.querySelector('span'),flow===7?'Max income':delay?'Wait '+delay+' s':version!==3?'Cap → '+cashLimit(flow+1,version):'+'+cashPerSecond(flow+1,version)+' / s');
   if(inc.dataset.flow!==String(flow)||inc.dataset.version!==String(version)){
    inc.dataset.flow=String(flow);inc.dataset.version=String(version);
    inc.title=flow===7?'Maximum Flow':`Upgrade to +${cashPerSecond(flow+1,version)} GD/s · Cap ${cashLimit(flow+1,version)} GD`;
@@ -211,7 +215,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  async function refreshCollection(){
   if(!open||locked())return;
-  const q=++revision;
+  const q=++revision;printCache.clear();
   try{
    const records=await readCollection(),easy=records.length?[]:await pool('Easy');
    if(q!==revision||!open||locked())return;
@@ -225,52 +229,109 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    }
    if(!equipped.length){
     const healthy=roster.filter(c=>alive(c.id));
+    const starter=healthy.findIndex(c=>candidate(c).unit.cost<=startCash());
+    if(starter>0)healthy.unshift(healthy.splice(starter,1)[0]);
     equipped=healthy.length>10?[...healthy.slice(0,3),...healthy.slice(-7)]:healthy;
    }
    loaded=selectionLoaded=true;updateDeck();stage();
    if(!deck.length)say('All cards are recovering. Try again after they heal.');
+   else if(!deck.some(c=>c.cost<=startCash()))say('No starter equipped. Choose a card for 300 GD or less to deploy immediately.');
    else if(!$('.lane-feedback').textContent)say((records.length?'':'Using trial cards. ')+'Tap a slot to change your army. Start battle to deploy cards and upgrade Flow.');
   }catch(error){if(open&&q===revision)say(error.message)}
  }
  function dialog(title,html,report=false){
   const d=$('dialog');d.classList.toggle('lane-report',report);
-  d.querySelector('h2').innerHTML=gdText(title,report?'gold':'white');
-  $('.lane-dialog-body').innerHTML=html;
+  if(title!=='Equip army')printCache.clear();
+  d.classList.toggle('lane-win',report&&title==='Stage Clear');
+  d.classList.toggle('lane-collection',title==='Equip army');
+  d.setAttribute('aria-label',title);
+  d.querySelector('h2').innerHTML=d.classList.contains('lane-win')?
+   '<span class="lane-clear"><img src="/army-art/stage-clear.png" alt="Stage Clear!"></span>':gdText(title,report?'gold':'white');
+  $('.lane-dialog-body').innerHTML=html;$('.lane-dialog-body').scrollTop=0;
   if(!d.open)d.showModal();
  }
  function listSeries(){
   const groups=laneGroups(wallet()),g=groups[group-1];
   const earlier=groups.find(s=>s.complete<s.needed);
-  dialog('Select trilogy',`<p>Each stage sends a wave of rival level cards. Its featured card is the boss. Clear all three stages of a trilogy to count it toward the next difficulty.</p>
+  dialog('Select trilogy',`<p>Destroy the rival tower. Each stage’s featured card returns until a tower falls. Clear all three stages of a trilogy to count it toward the next difficulty.</p>
    <div class="lane-tiers">${groups.map(a=>`<button data-group="${a.tier}" aria-pressed="${a.tier===group}">${face(a.tier)}<span>${difficulties[a.tier]}<small>${a.open?a.complete+' / '+a.list.length:'Locked'}</small></span></button>`).join('')}</div>
    <p class="lane-hint">${!g.open?`${difficulties[earlier.tier]} · ${earlier.complete} of ${earlier.needed} required trilogies complete. Reach 30% to unlock ${difficulties[earlier.tier+1]}.`:
     group===10?'Last difficulty · '+g.complete+' cleared':`Clear ${g.needed} of ${g.list.length} trilogies (30%) to unlock ${difficulties[group+1]}. ${g.complete} cleared.`}</p>
    <div class="lane-series-list">${g.list.map(s=>`<button data-series="${s.challenge.order-1}" ${g.open?'':'disabled'} aria-pressed="${s===series}">${art(s.stages[2].row[0])}<span><b>${s.challenge.order}. ${enc(s.name)}</b><small>${complete(wallet(),s)} / 3 cleared</small></span></button>`).join('')}</div>`);
  }
+ const printCache=new Map();
+ function candidate(c){
+  const used=equipped.filter(e=>e.id===c.id).length;
+  let item=printCache.get(c);
+  if(item?.used!==used){
+   const unit=laneCard({row:c.row,...armyPrint(c,wallet(),Math.min(used,c.copies-1))});
+   const rarity=cardRarity(c).label;
+   const text=[c.id,c.row[1],c.row[2],c.row[6],rarity,unit.style,unit.kit.signatureName,unit.finish].join(' ').toLowerCase();
+   item={used,unit,rarity,text};
+   printCache.set(c,item);
+  }
+  return item;
+ }
  function equip(){
+  printCache.clear();
+  const select=(name,label,list)=>`<select aria-label="${label}" name="${name}"><option value="">${label}</option>${list.map(v=>`<option>${enc(v)}</option>`).join('')}</select>`;
+  const tiers=[...new Set(roster.map(c=>c.row[6]))];
+  const owned=new Set(roster.map(c=>cardRarity(c).label));
   dialog('Equip army',`<div class="lane-deck"></div><p class="lane-plan"></p>
-    <input type="search" placeholder="Find a card or difficulty" aria-label="Search your collection" maxlength="80">
+    <form class="lane-filters" role="search">
+     <input type="search" name="query" placeholder="Card, creator, ID or skill" aria-label="Search your collection" maxlength="80">
+     ${select('tier','Difficulty',tiers)}
+     ${select('rarity','Rarity',cardRarities.filter(r=>owned.has(r.label)).map(r=>r.label))}
+     ${select('style','Style',['Melee','Ranged'])}
+     ${select('stock','Collection',['Available','Equipped','Starters','Main list','Holo','Antimatter'])}
+     ${select('sort','Sort by',['GD cost','Level','Attack','HP','Fastest SPA','Respawn','Name','List rank'])}
+     ${button('reset-filters','Reset')}
+    </form>
     <div class="lane-roster"></div><div class="lane-pages">${button('prev','Prev')}<span></span>${button('next','Next')}${button('close','Done','lane-go')}</div>`);
-  page=0;results=roster;showCards();
+  $('.lane-filters').onsubmit=e=>e.preventDefault();
+  filterCards();
+ }
+ function filterCards(reset=true){
+  const {query,tier,rarity,style,stock,sort}=Object.fromEntries(new FormData($('.lane-filters')));
+  const words=query.trim().toLowerCase().split(/\s+/);
+  results=roster.filter(c=>{
+   if(tier&&c.row[6]!==tier)return false;
+   if(rarity&&rarity!==cardRarity(c).label)return false;
+   if(stock==='Main list'&&!(c.row[6]==='Extreme Demon'&&c.row[10]>0&&c.row[10]<=75))return false;
+   if(!query&&!style&&!stock)return true;
+   const {unit,used,text}=candidate(c);
+   if(style&&unit.style!==style)return false;
+   if(stock==='Available'&&(!alive(c.id)||used>=c.copies))return false;
+   if(stock==='Equipped'&&!used)return false;
+   if(stock==='Starters'&&unit.cost>startCash())return false;
+   if((stock==='Holo'||stock==='Antimatter')&&unit.finish!==stock.toLowerCase())return false;
+   return words.every(word=>text.includes(word));
+  });
+  if(sort){
+   const by={'GD cost':u=>u.cost,Level:u=>-u.level,Attack:u=>-u.attack,HP:u=>-u.hp,'Fastest SPA':u=>u.period,
+    Respawn:u=>u.cooldown,'List rank':u=>Number(u.row[10])||Infinity}[sort];
+   results.sort((a,b)=>(by?by(candidate(a).unit)-by(candidate(b).unit):0)||a.row[1].localeCompare(b.row[1]));
+  }
+  page=reset?0:Math.max(0,Math.min(page,Math.ceil(results.length/12)-1));
+  showCards();
  }
  function showCards(){
   const price=c=>`<span class="lane-pair"><b>${ico('coin')}${c.cost}</b><span>${ico('clock')}${seconds(c)}</span></span>`;
-  const hp=c=>`<span class="lane-power"><b>${c.hp} HP</b> <b>${c.attack} ATK</b></span>`;
-  $('.lane-plan').textContent=deck.length+' / 10 equipped · '+(deck.some(c=>c.cost<=startCash())?'Tap an equipped card to remove it.':'Bring a starter for '+startCash()+' GD or less.')+' Flow raises income and the GD cap.';
+  $('.lane-plan').textContent=deck.length+' / 10 equipped · '+results.length+' matches'+(deck.some(c=>c.cost<=startCash())?'':' · Bring a starter for '+startCash()+' GD or less');
   $('.lane-deck').innerHTML=Array.from({length:10},(_,i)=>{
    const c=deck[i];
    if(!c)return `<span>${i+1}</span>`;
    return `<button type="button" data-drop="${i}" title="Remove ${unitLabel(c)}" aria-label="Remove ${unitLabel(c)}">
     <span class="lane-thumb">${art(c.id)}<b>${i+1} ×</b></span><strong>${enc(c.name)}</strong>
-    <span>Lv ${c.level} · ${c.style}</span>${hp(c)}${price(c)}</button>`;
+    <span>Lv ${c.level} · ${c.style}</span>${price(c)}</button>`;
   }).join('');
   $('.lane-roster').innerHTML=results.slice(page*12,page*12+12).map((c,i)=>{
-   const used=equipped.filter(e=>e.id===c.id).length;
+   const {unit,used}=candidate(c);
    const available=alive(c.id)&&used<c.copies&&equipped.length<10;
-   const unit=laneCard({row:c.row,...armyPrint(c,wallet(),Math.min(used,c.copies-1))});
    return `<button type="button" data-add="${page*12+i}" title="${unitLabel(unit)}" ${available?'':'disabled'}>${printed(unit)}
-    <span class="lane-stock">${price(unit)}${hp(unit)}
-     <small>${unit.style} · ${(unit.period/laneHz).toFixed(2)} s / hit</small>
+    <span class="lane-stock">${price(unit)}
+     <small>${unit.style} · ${(unit.period/laneHz).toFixed(2)} SPA</small>
+     <small class="lane-skill">${enc(unit.kit.signatureName)} · ${unit.kit.cooldown}s</small>
      <small>${alive(c.id)?used+' / '+c.copies+' equipped':'Recovering'}</small></span></button>`;
   }).join('')||'<p>No matching cards.</p>';
   $('.lane-pages>span').textContent=(page+1)+' / '+Math.max(1,Math.ceil(results.length/12));
@@ -302,11 +363,12 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    remainder-=1000/laneHz;
    const next=lane.next;
    stepLane(lane,true);audio.tick(lane);changed=true;
-   if(lane.next!==next&&lane.next===lane.enemies.length){
+   if(lane.lastBoss===lane.tick||lane.next!==next&&lane.next===lane.enemies.length){
     const el=$('.lane-callout');
     el.dataset.end=String(lane.tick+48);el.hidden=false;el.innerHTML=gdText('Boss wave','gold')+' '+enc(lane.enemies.at(-1).name);
    }
-   const signature=lane.effects.find(f=>f.at===lane.tick&&f.signature);
+   const signature=lane.effects.find(f=>f.at===lane.tick&&f.signature&&
+    (f.boss||f.scene||f.visual));
    if(signature){
     const el=$('.lane-callout');
     el.hidden=false;el.innerHTML=gdText(signature.signature,'gold');
@@ -343,12 +405,18 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(open&&run===runData&&lane?.status==='fighting')$('.lane-stage')?.scrollIntoView({block:'start',behavior:'instant'});
   });
   const minFlow=Math.min(...lane.deck.map(c=>requiredFlow(c.cost,lane.version)));
-  say(minFlow>1?'Your first card needs Flow '+minFlow+'. Upgrade Flow on the left to increase your GD cap.':'Tap a card or press 1–5 to deploy. Upgrade Flow for more income and a higher cap. Defeat the boss and break the rival tower.');
+  say(minFlow>1?'Your first card needs Flow '+minFlow+'. Upgrade Flow on the left to increase your GD cap.':'Tap a card or press 1–5 to deploy. Upgrade Flow for more income and a higher cap. Break the rival tower to win.');
   if(lane.status!=='fighting')finish();
   else frame=requestAnimationFrame(tick);
  }
- async function launch(){
+ async function launch(confirmed=false){
   if(locked()||!equipped.length||!laneUnlocked(wallet(),series,chapter))return;
+  if(deck.every(c=>c.cost>cashLimit(1))&&!confirmed){
+   const need=Math.min(...deck.map(c=>requiredFlow(c.cost)));
+   dialog('No starter',`<p>Your first card needs Flow ${need}. Pick a starter to defend while you upgrade the bank.</p>
+    <div class="lane-actions">${button('starters','Find starter','lane-go')}${button('play-anyway','Start anyway')}</div>`);
+   return;
+  }
   audio.prepare();busy=true;stage();say('Preparing the rival wave…');onBattleChange?.();
   try{
    const {wallet:w,result}=await startArmyBattle({map:series.map,tier:series.stages[chapter].tier,chapter,seriesKey:series.key,ids:equipped.map(c=>c.id)});
@@ -357,7 +425,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  }
  async function finish(){
   if(busy||(!run&&!previous))return;
-  cancelAnimationFrame(frame);checkpointNow();
+  cancelAnimationFrame(frame);checkpointNow();audio.dispose();
   const id=(run||previous).id;
   $('dialog')?.close();
   countdown=0;$('.lane-countdown').hidden=$('.lane-callout').hidden=true;
@@ -366,10 +434,11 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   try{
    receipt=await gameCommand('army.finish',{id,frames:lane?.tick??0,orders:lane?.orders??[],withdrawn:withdrawn||!!previous});
   }catch(e){
-   busy=false;stage();say(e.message+' Retry to save the result.');return;
+   busy=false;stage();say(e.message+' Retry to save the result.');
+   const el=$('.lane-callout');el.hidden=false;el.textContent=e.message+' Retry to save the result.';return;
   }
   const {wallet:w,result}=receipt,won=result.status==='won',closed=withdrawn||previous;
-  const title=closed?'Retreated':won?result.seriesComplete?'Trilogy cleared!':'Stage cleared!':result.status==='draw'?'Time up':'Tower lost';
+  const title=closed?'Retreated':won?'Stage Clear':result.status==='draw'?'Time up':'Tower lost';
   const step=chapter,part=series.stages[step],time=clock(Math.floor((lane?.tick||0)/laneHz));
   const currency=['coins','gems','demonKeys'].filter(k=>result[k]>0);
   // Currency sounds come from the server receipt. Reserve just the visual flights.
@@ -379,7 +448,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   applyWallet(w);
   if(won&&chapter<2)choose(series,chapter+1);
   else field?.autopan(true);
-  stage();say(closed?'Retreated. Your surviving cards are ready for another battle.':title+' · '+result.defeated+' rivals defeated.');
+  stage();say(closed?'Retreated. Your surviving cards are ready for another battle.':won?'':title);
   audio.result(closed?'retreated':result.status);
   onBattleChange?.();
   if(open&&(!closed||currency.length)){
@@ -388,7 +457,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    dialog(title,`<div class="lane-summary">
     <header>${face(part.tier)}<strong>${series.challenge.order}-${step+1} · ${enc(part.name)}</strong></header>
     <div class="lane-medals">${series.stages.map((s,i)=>`<span class="${seriesCleared(w,series.key,i)?'earned':''}">${ico('star')}<b>${series.challenge.order}-${i+1}</b></span>`).join('')}</div>
-    <div>${result.defeated} / ${part.count} rivals defeated · ${time}</div>
+    <div>${result.totalDefeated??result.defeated} rivals defeated · ${time}</div>
     <div class="lane-loot">${currency.map(k=>money(k,result[k])).join('')}${result.playerXpEarned?'<strong>+'+result.playerXpEarned+' XP</strong>':''}${!currency.length&&!result.playerXpEarned?'Defeat a rival to earn rewards.':''}</div>
     <small>${won?result.first?'First clear bonus included':'Stage replay · First clear bonus already claimed':'Try a low-cost defender while you upgrade Flow.'}</small>
     <div class="lane-actions">${button('close','Back')}${button(action,next,'lane-go')}</div></div>`,true);
@@ -425,10 +494,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   }
  }
  root.addEventListener('input',e=>{
-  if(!e.target.matches('.lane-dialog input'))return;
-  const q=e.target.value.toLowerCase().trim();
-  results=roster.filter(c=>(c.row[1]+' '+c.row[6]).toLowerCase().includes(q));
-  page=0;showCards();
+  if(e.target.matches('.lane-filters input'))filterCards();
+ });
+ root.addEventListener('change',e=>{
+  if(e.target.matches('.lane-filters select'))filterCards();
  });
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');
@@ -453,6 +522,13 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(d.lane==='income'){order(10);return}
   if(d.slot!=null&&lane){order(+d.slot);return}
   if(locked())return;
+  if(d.lane==='starters'){
+   equip();$('.lane-filters [name=stock]').value='Starters';filterCards();
+   if(!results.length){$('.lane-filters [name=stock]').value='';$('.lane-filters [name=sort]').value='GD cost';filterCards()}
+   return;
+  }
+  if(d.lane==='play-anyway'){$('dialog').close();launch(true);return}
+  if(d.lane==='reset-filters'){$('.lane-filters').reset();filterCards();return}
   if(d.lane==='select'){group=laneTier(series);listSeries()}
   if(d.group){group=+d.group;listSeries()}
   if(d.series!=null){choose(armySeries[+d.series]);$('dialog').close();stage();say('Pick a stage and start your battle.')}
@@ -461,7 +537,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(d.lane==='next'||d.lane==='prev'){page+=d.lane==='next'?1:-1;showCards()}
   if(d.add!=null||d.drop!=null){
    if(d.drop!=null)equipped.splice(+d.drop,1);else equipped.push(results[+d.add]);
-   save(cardKey,equipped.map(c=>c.id));updateDeck();showCards();stage();
+   save(cardKey,equipped.map(c=>c.id));updateDeck();filterCards(false);stage();
+   say(deck.some(c=>c.cost<=startCash())?'':'Choose a starter for 300 GD or less to deploy immediately.');
   }
   if(d.lane==='start')launch();
  });
@@ -477,7 +554,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(open)document.addEventListener('gdlb-game-sound',syncAudio);
   else document.removeEventListener('gdlb-game-sound',syncAudio);
   if(!open){
-   checkpointNow();revision++;cancelAnimationFrame(frame);observer?.disconnect();$('dialog')?.close();field?.dispose();field=null;
+   checkpointNow();audio.dispose();revision++;cancelAnimationFrame(frame);observer?.disconnect();$('dialog')?.close();field?.dispose();field=null;
    root.replaceChildren();return;
   }
   build();
@@ -492,7 +569,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(!open||busy)return;
   if(w.activeArmyRunId&&!run&&!previous)restore();
   else if(!w.activeArmyRunId&&(run||previous)){
-   cancelAnimationFrame(frame);countdown=0;$('.lane-countdown').hidden=$('.lane-callout').hidden=true;lane=run=previous=null;stage();say('The battle ended in another tab.');refreshCollection();
+   cancelAnimationFrame(frame);audio.dispose();countdown=0;$('.lane-countdown').hidden=$('.lane-callout').hidden=true;lane=run=previous=null;stage();say('The battle ended in another tab.');refreshCollection();
   }else if(!run){updateDeck();stage()}
  }};
 }

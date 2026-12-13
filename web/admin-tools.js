@@ -66,7 +66,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const cardStatus=panel.querySelector('[data-admin-card-status]');
  const adjustment=document.getElementById('adminAdjustment'),reset=document.getElementById('adminReset');
  const amount=adjustment.elements.amount,action=adjustment.elements.adjustment;
- const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#adminResetPlayer,[data-admin-unban],[data-admin-invite-player],[data-admin-cards],[data-admin-unlock]');
+ const buttons=panel.querySelectorAll('button[type="submit"],#adminPlayerBan,#adminResetPlayer,#adminArmyComplete,#adminInfiniteCharge,[data-admin-unban],[data-admin-invite-player],[data-admin-cards],[data-admin-unlock]');
  const search=document.getElementById('adminPlayerSearch'),results=document.getElementById('adminPlayerResults');
  const target=document.getElementById('adminTarget'),edit=document.getElementById('adminPlayerAdjustment');
  const ban=document.getElementById('adminPlayerBan'),confirm=document.getElementById('adminBanConfirmation');
@@ -78,6 +78,17 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const playtestMode=panel.querySelector('[data-admin-playtest-mode]');
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
  const infinite=document.getElementById('adminInfiniteCharge');
+ document.getElementById('adminArmyComplete').onclick=async()=>{
+  if(busy||!currentWallet)return;
+  if(!await gameConfirm('Mark every Army trilogy complete on your save? This skips first-clear rewards. Any new Field Marshal badges still award their prizes.'))return;
+  if(busy)return;
+  setBusy(true);
+  try{
+   const {wallet,result}=await run('admin.army.complete',{});
+   showBalances(wallet);showStatus('All '+result.completed+' Army trilogies complete.');
+  }catch(error){showStatus(error.message,true)}
+  finally{setBusy(false)}
+ };
  infinite.onclick=async()=>{
   if(busy||!currentWallet)return;
   setBusy(true);

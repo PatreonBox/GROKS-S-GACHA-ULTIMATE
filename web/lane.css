@@ -204,3 +204,108 @@
  #armyRoom .lane-roster{grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
  .lane-stock small{font-size:13px}
 }
+
+/* Make the battle itself the viewport. The map and the two trays never scroll apart. */
+body:has(.lane-shell.lane-playing){overflow:hidden}
+#armyRoom .lane-shell.lane-playing{
+ position:fixed;inset:0;width:100%;height:100dvh;z-index:1050;isolation:isolate;
+ grid-template-rows:minmax(0,1fr) auto auto auto;display:grid;grid-template-columns:minmax(0,1fr);
+ background:#080e20;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+}
+.lane-playing>:not(.lane-stage,.lane-health,.lane-tray,.lane-actions,dialog){display:none!important}
+#armyRoom .lane-playing .lane-stage{margin:0;min-height:0;border-radius:0}
+#armyRoom .lane-playing .lane-stage canvas{height:100%;width:100%;touch-action:none}
+#armyRoom .lane-stage .combat-fx{position:absolute;inset:0;z-index:2;pointer-events:none;width:100%;height:100%}
+.lane-prints [data-status=ward] .army-print-front{box-shadow:0 0 12px 5px #4cf9ff}
+.lane-prints [data-status=charged] .army-print-front{box-shadow:0 0 13px 4px #ffe75e}
+.lane-prints [data-status=marked] .army-print-front{box-shadow:0 0 15px 3px #e04dff}
+#armyRoom .lane-playing .lane-tray{
+ margin:4px 0;grid-template-columns:1fr minmax(0,min(68%,70dvh,914px)) 1fr;
+ padding:clamp(9px,1.5dvh,17px) 9px;gap:clamp(4px,.8vw,12px)
+}
+#armyRoom .lane-playing>.lane-actions{padding:4px;gap:0;background:#101831}
+#armyRoom .lane-playing>.lane-actions button{max-width:275px;min-height:32px;padding:5px;font-size:clamp(11px,1.7dvh,16px)}
+#armyRoom .lane-playing>.lane-actions button img{height:1.5em;width:auto}
+#armyRoom .lane-playing .lane-income span{font:normal clamp(10px,1vw,16px)/1.15 var(--gd-print-font);color:#fff4b6}
+#armyRoom .lane-income.waiting .lane-icon{filter:saturate(.65) brightness(.82)}
+#armyRoom .lane-callout{top:22%;max-width:65%;pointer-events:none;font-size:clamp(11px,2dvh,20px)}
+#armyRoom .lane-collection{width:min(1500px,98vw);max-width:98vw;height:97dvh;max-height:97dvh}
+#armyRoom .lane-collection :is(.lane-plan,.lane-filters input,.lane-filters select,.lane-stock small,.lane-pair,.lane-deck button,.lane-power,.lane-pages,.lane-skill){
+ font-family:var(--gd-print-font);font-weight:normal
+}
+#armyRoom .lane-filters{
+ position:sticky;top:0;z-index:5;background:#64351f;padding:9px;border-radius:8px;
+ display:grid;grid-template-columns:1.8fr repeat(5,minmax(0,1fr)) .7fr;gap:7px;margin:0 0 10px;
+ box-shadow:0 3px 0 #351911
+}
+#armyRoom .lane-filters :is(input,select,button){
+ color:#fff;min-width:0;width:100%;font-size:clamp(11px,.94vw,15px);line-height:1.25;min-height:38px;box-sizing:border-box;
+ margin:0;padding:6px 8px;border-radius:7px
+}
+#armyRoom .lane-filters :is(input,select){background:#19293e;border:2px solid #96d7ff;box-shadow:inset 0 3px #081730;letter-spacing:.02em}
+#armyRoom .lane-filters input::placeholder{color:#c3d4eb;opacity:1}
+#armyRoom .lane-filters :focus-visible{outline:3px solid #fff566}
+#armyRoom .lane-collection .lane-plan{color:#ffebbd;margin:9px 0;font-size:clamp(12px,1vw,17px)}
+#armyRoom .lane-stock .lane-skill{font-size:clamp(10px,.85vw,14px);color:#ffdb83;overflow-wrap:anywhere}
+#armyRoom .lane-collection .lane-deck{grid-template-columns:repeat(10,minmax(0,1fr))}
+#armyRoom .lane-collection .lane-deck>*{min-height:66px;min-width:0}
+#armyRoom .lane-collection .lane-deck button{font-size:11px}
+#armyRoom .lane-collection .lane-deck button strong{font-size:clamp(11px,.86vw,14px)}
+#armyRoom .lane-collection .lane-deck .lane-pair{font-size:11px}
+.lane-win .player-dialog-head{position:relative;justify-content:center}
+.lane-win .player-dialog-head h2{width:100%;text-align:center;overflow:visible}
+.lane-win .lane-x{position:absolute;right:8px;top:4px}
+.lane-clear{display:inline-block;position:relative;width:min(80%,560px);isolation:isolate;margin:14px auto 4px}
+.lane-clear img{width:100%;height:auto;display:block;filter:drop-shadow(0 4px 0 #091f36) drop-shadow(0 0 12px #bfff6c88)}
+@media(prefers-reduced-motion:no-preference){
+ .lane-clear img{animation:clear-spring .64s cubic-bezier(.21,.83,.37,1.4) both}
+ .lane-clear:before,.lane-clear:after{
+  content:"";position:absolute;left:50%;top:48%;background:#faffaa;width:9px;height:9px;z-index:-1;
+  box-shadow:-8em -1em #fff,-5.4em 1.8em #48fff0,-3em -1.8em #fff871,1em 1.6em #fff,4em -1.9em #ffe349,7em 1em #a8ff69,9em -1.3em #fff;
+  animation:clear-stars 1.2s ease-out both
+ }
+ .lane-clear:after{animation-delay:.15s;rotate:10deg}
+}
+@keyframes clear-spring{0%{transform:scale(.32);opacity:0}58%{transform:scale(1.09);opacity:1}100%{transform:scale(1)}}
+@keyframes clear-stars{0%{transform:scale(.12);opacity:0}27%{opacity:1}100%{transform:scale(1.35);opacity:0}}
+@media(max-width:1050px){
+ #armyRoom .lane-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #armyRoom .lane-filters input{grid-column:span 2}
+ #armyRoom .lane-collection .lane-deck{display:flex;overflow-x:auto;padding:4px 0}
+ #armyRoom .lane-collection .lane-deck>*{flex:0 0 97px}
+}
+@media(max-width:620px){
+ #armyRoom .lane-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:5px}
+ #armyRoom .lane-filters input{grid-column:1/-1}
+ #armyRoom .lane-filters :is(input,select,button){padding:4px;min-height:33px;font-size:11px}
+ #armyRoom .lane-playing .lane-tray{padding:14px 4px;grid-template-columns:16% minmax(0,1fr) 10%}
+ #armyRoom .lane-income.waiting span{display:block}
+ #armyRoom .lane-playing .lane-hud{top:6px;left:5px;right:5px;gap:3px}
+ #armyRoom .lane-playing .lane-hud>div{padding:5px;font-size:12px}
+ #armyRoom .lane-playing .lane-rate{font-size:11px}
+ #armyRoom .lane-playing .lane-hud .lane-face{width:20px;height:20px}
+ #armyRoom .lane-playing .lane-callout{max-width:90%;width:max-content}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #armyRoom .lane-playing .lane-tray{margin:2px 0;padding:11px 7px 13px;grid-template-columns:1fr minmax(0,82dvh) 1fr}
+ #armyRoom .lane-playing .lane-health{padding:4px 10px}
+ #armyRoom .lane-playing .lane-tray button{font-size:11px;gap:2px;padding:0;min-height:0}
+ #armyRoom .lane-playing .lane-income .lane-icon,#armyRoom .lane-playing .lane-switch .lane-icon{width:28px}
+ #armyRoom .lane-playing .lane-slot .lane-price{font-size:10px}
+ #armyRoom .lane-playing .lane-slot .lane-portrait{width:min(100%,12dvh)}
+ #armyRoom .lane-playing .lane-hud{top:3px}
+ #armyRoom .lane-playing .lane-hud>div{padding:3px;font-size:12px}
+ #armyRoom .lane-playing .lane-callout{font-size:10px;padding:4px;top:28%}
+}
+@media(max-width:620px){
+ #armyRoom .lane-playing .lane-tray{grid-template-columns:1fr 1fr;gap:8px 5px;padding:16px 7px 20px}
+ #armyRoom .lane-playing>.lane-actions .lane-btn{flex-direction:row}
+}
+
+/* An unavailable archive shot still shows this card's difficulty on its stock. */
+#armyRoom .card-art-status{
+ background:var(--lane-emblem) center / auto 61% no-repeat,url('/assets/ui/rewards/blocks.png') center / cover #124577;
+ background-blend-mode:normal,soft-light
+}
+#armyRoom .card-art-status>span{display:none}
+#armyRoom .lane-collection :is(.game-card-byline,.game-card-meta,.game-card-stats){font-family:var(--gd-print-font)}

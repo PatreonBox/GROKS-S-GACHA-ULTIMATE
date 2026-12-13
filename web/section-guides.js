@@ -95,9 +95,9 @@ export const sectionGuides={
   ['Watch enemy intent','Your squad takes turns in order. Select a rival card to target it, then pick a move from Turn controls.']
  ]},
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
-  ['Deploy up to ten units','Equip cards, then pick a trilogy. Each stage has a boss. Beat all three stages to clear a trilogy.'],
+  ['Deploy up to ten units','Equip cards, then pick a trilogy. Destroy each rival tower to clear the trilogy. Bosses keep returning on the timer.'],
   ['Move the camera','Drag sideways or press A and D. Watch both towers. Units march and attack on their own.'],
-  ['Fight in real time','Bring a cheap starter. Raise Flow to increase your GD cap and income. Deploy stronger cards, defeat the boss and destroy the rival tower.']
+  ['Fight in real time','Start with a card costing 300 GD or less. Raise Flow at the bank to afford stronger cards. SPA is seconds per attack.']
  ]},
  'training-cards-2':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Pick your trainee','Choose a card, then check its level, attack and HP. That card earns the upgrades from your drills.'],

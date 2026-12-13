@@ -1,3 +1,4 @@
+import {armySeries} from '../web/army-trilogy.js';
 import {publicGameStats,equippedLook} from '../web/profile-cosmetics.js';
 import {maxKingdom,toggleKingdomRage} from './kingdom-admin.mjs';
 import {inviteDetails} from './referrals.mjs';
@@ -310,7 +311,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const cardAdmin=action==='admin.cards.grant'||action==='admin.cards.max';
  const unlockAdmin=action==='admin.training.unlock'||action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
  const chargeControl=action==='admin.arena.infiniteCharge';
- const admin=chargeControl||action==='admin.adjust'||action==='admin.reset'||testing||kingdomControls||testOpening||cardAdmin||unlockAdmin;
+ const armyComplete=action==='admin.army.complete';
+ const admin=armyComplete||chargeControl||action==='admin.adjust'||action==='admin.reset'||testing||kingdomControls||testOpening||cardAdmin||unlockAdmin;
  const reset=action==='admin.reset';
  const passiveMine=['mine.collect','mine.return','mine.afk.claim'].includes(action);
  const dailyClaim=action==='daily.reward.claim';
@@ -319,7 +321,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  if(action==='gacha.announcements.remove'&&!administrator&&(args.all===true||args.id!==undefined))
   reject('Only the owner can remove individual announcements or clear the entire feed.',403);
  if(cardAdmin&&Object.keys(args).length)reject('This card command applies to your own save.');
- if(unlockAdmin&&Object.keys(args).length)reject('This unlock command applies to your own save.');
+ if((unlockAdmin||armyComplete)&&Object.keys(args).length)reject('This unlock command applies to your own save.');
  if(reset&&args?.confirmation!=='RESET')reject('Type RESET to confirm this save reset.');
  const resetKingdom=reset&&resetKingdomOption(args.resetKingdom);
  const fingerprint=await digest(JSON.stringify([action,args]));
@@ -381,7 +383,12 @@ async function play(db,session,command,getPool,hasArt,administrator){
    await seedAchievements(db,record.player_id,wallet,now);
    settleMine(wallet,now);
    settleKingdomVisitors(wallet,now);
-   if(chargeControl){
+   if(armyComplete){
+    if(wallet.armyRun)reject('Finish or retreat from your Army battle first.');
+    wallet.armySeries??={};
+    for(const series of armySeries)wallet.armySeries[series.key]=7;
+    result={completed:armySeries.length};
+   }else if(chargeControl){
     if(typeof args.enabled!=='boolean')reject('Choose On or Off.');
     wallet.infiniteCharge=args.enabled;
     const b=wallet.battle;

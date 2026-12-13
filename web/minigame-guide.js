@@ -17,7 +17,8 @@ const drillGuides={
   ['Continue later','Every drop is saved to your account. Choose Save & Exit to return to the same board later.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
-  ['Roll into the ramps','Gold arrows mark jumps. The saw takes off automatically. Keep steering in the air to land between the rails.'],
+  ['Roll into the ramps','Gold arrows launch you. Pink arrows add a speed boost. Steer in the air to line up your landing.'],
+  ['Ride the rails','Follow a sliding deck across the gap. Some bridges have only one moving deck.'],
   ['Read the track ahead','Go around orange-rimmed holes. Follow the center stripes across banked decks, then look ahead for switchbacks.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[

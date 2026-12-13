@@ -2,6 +2,7 @@ import {musicVolume,onAudioLevels} from './audio-levels.js';
 import {watchGameMusic} from './game-music-focus.js';
 
 const tracks={
+ 'music/uphill':'Uphill Battle (Remix)',
  'sunlit-cafe':'Sunlit Café',
  'music/elevator-bossa-nova':'The Elevator Bossa Nova',
  'music/hallway':'You’re Walking Down the Hallway (Instrumental)',
@@ -26,9 +27,9 @@ const storageKey='gdk.puzzleMusic.v1';
 
 export function arcadeTrack(name,sound){
  const themed=name==='puzzles'||name==='fun';
- const list=name==='puzzles'?puzzles:name==='fun'?fun:[name,...puzzles.filter(id=>id!==name)];
+ const list=name==='music/uphill'?[name]:name==='puzzles'?puzzles:name==='fun'?fun:[name,...puzzles.filter(id=>id!==name)];
  const key=name==='fun'?'gdk.funMusic.v2':themed?storageKey+'.2':'gdk.courseMusic.'+name;
- let index=0,repeat=false;
+ let index=0,repeat=list.length===1;
  if(list.length>1){
   try{
    const saved=JSON.parse(localStorage.getItem(key));

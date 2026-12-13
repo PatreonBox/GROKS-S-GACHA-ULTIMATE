@@ -274,7 +274,7 @@ export function combatEffects(field){
  function impact(point,event,cardWidth,origin,maxHp){
   const kind=event.kind==='knockout'||event.kind==='injury'?'knockout':event.kind==='heal'?'heal':
    event.kind==='shield'||event.kind==='guard'||(!event.amount&&event.absorbed)?'ward':'damage';
-  const art=artFor(event),scene=event.signature&&signatureScene(event,art);
+  const art=artFor(event),scene=event.signature?signatureScene(event,art):null;
   if(scene&&event.kind!=='follow'&&kind==='damage'&&scene.impact[0]!=='bless')return;
   const heavy=Boolean(event.signature||event.crit||event.riposte||event.kind==='execute'||kind==='knockout'||
    maxHp&&event.amount/maxHp>=.35);

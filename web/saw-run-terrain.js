@@ -3,8 +3,9 @@ export const segmentedSawRunVersion=7;
 export const openDeckSawRunVersion=8;
 export const bankedSawRunVersion=9;
 export const twinSawRunVersion=10;
+export const shuttleSawRunVersion=11;
 export const sawRunGravity=1740;
-// A marked takeoff, long flat run-out and paired moving platforms repeat once per circuit.
+// A marked takeoff, long flat run-out and a moving bridge repeat once per circuit.
 const launchDeck={points:[[0,0],[284,0],[680,122],[2350,0],[2560,0]],gap:2,boost:true};
 const runway={points:[[0,0],[2560,0]],runway:true};
 const twinDeck={points:[[0,0],[2560,0]],twin:true};
@@ -54,7 +55,7 @@ function bridgeIn(sector,seed,version){
  if(piece.runway)return null;
  if(piece.twin){
   const center=sector*length+1190;
-  return {center,height:0,start:center-261,end:center+261,twin:true,phase:(seed%619)*.016+sector};
+  return {center,height:0,start:center-261,end:center+261,twin:true,single:version>=shuttleSawRunVersion&&(Math.floor(sector/8)+seed)%2===0,phase:(seed%619)*.016+sector};
  }
  if(version>=openDeckSawRunVersion&&hasLaneHole(sector,seed))return null;
  const {points,gap}=sectorPiece(sector,seed,version);
@@ -109,6 +110,7 @@ export function sawBridgePose(bridge,time,seed,version){
 }
 
 export function twinPlatforms(bridge,time){
+ if(bridge.single)return [{x:Math.sin(bridge.phase+time*1.15)*106,half:76,depth:269}];
  const phase=bridge.phase+time*1.42,drift=32*Math.sin(phase),spread=102+12*Math.sin(phase*1.5);
  return [-1,1].map(side=>({x:drift+side*spread,half:69,depth:269}));
 }

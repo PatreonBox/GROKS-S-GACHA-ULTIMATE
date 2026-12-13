@@ -22,7 +22,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  dialog.innerHTML=
   '<header class="difficulty-head"><div><h2>'+gdText('Level Difficulty')+'</h2><p data-difficulty-card></p></div>'+
   '<div class="difficulty-actions">'+arcadeSettingsButton+helpButton+'<button class="outline" type="button" data-difficulty-close>'+
-  ico('exit')+gdText('Save & Exit')+'</button></div></header>'+
+  '<img class="difficulty-save-icon" src="/training-art/save.png" alt="">'+gdText('Save & Exit')+'</button></div></header>'+
   '<div class="difficulty-layout"><div class="difficulty-tank">'+
   '<div class="difficulty-field" tabindex="0" role="group" aria-label="Drop playfield" aria-describedby="difficultyControls">'+
   '<div class="difficulty-danger" aria-hidden="true"></div><canvas class="difficulty-model" aria-hidden="true"></canvas>'+
@@ -50,6 +50,8 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    '<ol aria-label="Difficulty faces" data-difficulty-index></ol></footer>';
  document.body.append(dialog);
  const get=selector=>dialog.querySelector(selector);
+ get('.difficulty-console').prepend(get('.difficulty-head'));
+ get('.difficulty-console').append(get('.difficulty-index'));
  const field=get('.difficulty-field'),outcome=get('[data-difficulty-outcome]'),art=createDifficultyArt(field),combo=get('.difficulty-combo');
  const drop=get('[data-difficulty-drop]'),undo=get('[data-difficulty-undo]'),score=get('[data-difficulty-score]');
  const best=get('[data-difficulty-best]'),next=get('[data-difficulty-next]'),card=get('[data-difficulty-card]');

@@ -1,6 +1,7 @@
 import {impossibleCategory} from './impossible-cards.js';
-import {skillsFor} from './card-skills.js';
-import {armyStats} from './army-battle.js';
+import {arenaSkillsFor,skillsFor} from './card-skills.js';
+import {equipEncounterAbility,armyEncounterVersion} from './army-encounters.js';
+import {armyStats,lanePeriod,resolveLaneMove} from './army-battle.js';
 import {armySeries,beginArmyRun,findArmySeries,seriesUnlocked} from './army-trilogy.js';
 
 // The opening AlterGame stage teaches Easy. Subsequent groups use the
@@ -21,10 +22,11 @@ export const laneUnlocked=(wallet,series,chapter)=>seriesUnlocked(wallet,series.
 
 export const laneHz=20, laneLength=1920, laneTimeout=laneHz*210, flowSlot=10;
 // Server and client replay the exact economy captured when the run started.
-export const laneVersion=4;
+export const laneVersion=5;
+const orderLimit=version=>version>=5?2000:300;
 export const startCash=version=>version===1?350:version===2?225:300;
-export const cashPerSecond=(level,version)=>version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
-export const flowCost=(level,version)=>level>=7?Infinity:version===1?110+level*85:version===2?130+80*(level-1):200+115*(level-1);
+export const cashPerSecond=(level,version=laneVersion)=>version>=5?[44,62,83,110,145,185,235][level-1]:version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
+export const flowCost=(level,version=laneVersion)=>level>=7?Infinity:version>=5?[380,725,1210,1720,2300,3050][level-1]:version===1?110+level*85:version===2?130+80*(level-1):200+115*(level-1);
 const flowCaps=[450,950,1650,2450,3300,4250,5500];
 export const cashLimit=(level,version=laneVersion)=>version===1?1700+level*400:version===2?275+200*(level-1):version===3?6000:flowCaps[level-1];
 export function requiredFlow(cost,version){
@@ -49,7 +51,7 @@ function pricePrint(row,stats,premium){
 }
 export function laneCard(card,version=laneVersion){
  const {row,training,finish,condition}=card;
- const kit=skillsFor(row);
+ const kit=version>=5&&(row[6]==='Extreme Demon'||row[6]===impossibleCategory)?arenaSkillsFor(row):skillsFor(row);
  const stats=armyStats(row,training,kit,undefined,finish,condition);
  if(version!==1&&card.statReference){
   const reference=armyStats(card.statReference,training);
@@ -67,8 +69,13 @@ export function laneCard(card,version=laneVersion){
  const oldCost=80+45*tier+12*(level-1)+60*rarity+premium+vault;
  const {cost,cooldown}=version>=3?pricePrint(row,stats,premium):{cost:oldCost,cooldown:oldCooldown};
  const hp=Math.round((ranged?155:239)*power),attack=Math.round((ranged?51:43)*(power+Math.log2(stats.attack/stats.maxHp*3.2)*.38));
- return {id:row[0],name:row[1],row,art:kit.basicArt,finish,condition,edition:card.edition,paper:card.paper,tier,level,style,cost,cooldown,hp,maxHp:hp,attack,
+ const unit={id:row[0],name:row[1],row,art:kit.basicArt,finish,condition,edition:card.edition,paper:card.paper,tier,level,style,cost,cooldown,hp,maxHp:hp,attack,
   speed:3.8+(row[0]%7)*.25,reach:version===1?(ranged?215:53):(ranged?278:122),period:ranged?27:21};
+ if(version>=5){
+  Object.assign(unit,{kit,role:stats.role,ready:0,next:0,locked:0,kills:0,y:0,vx:0,vy:0,shield:0});
+  unit.period=Math.round(lanePeriod(unit)*laneHz);
+ }
+ return unit;
 }
 export function makeLane(run){
  const series=findArmySeries(run.seriesKey);
@@ -88,19 +95,37 @@ export function makeLane(run){
    attack:Math.round(unit.attack*pressure*(boss?1.36:.94)),timer:0,hit:0,
    spawn:12+i*(100-4*difficulty+spacing*5)+(boss?26:0)};
  });
- return {id:run.id,tick:0,series,difficulty,chapter:run.chapter,towerLevel,status:'fighting',orders:[],
+ const s={id:run.id,tick:0,series,difficulty,chapter:run.chapter,towerLevel,status:'fighting',orders:[],
   version,cash:startCash(version),flow:1,ready:deck.map(()=>0),deck,enemies,units:[],next:0,
   towers:[base(0,1700+550*(towerLevel-1)),base(laneLength,740+220*difficulty+225*run.chapter)],
   effects:[],kills:0};
+ if(version>=5){
+  const captain=enemies.at(-1),ability=series?.stages[run.chapter].ability;
+  if(ability){
+   equipEncounterAbility(captain,ability,run.chapter);
+   captain.reach=captain.style==='Melee'?122:278;
+   captain.period=Math.round(lanePeriod(captain)*laneHz);
+  }
+  // Snapshot before any combat. Every following wave starts at full health
+  // with no inherited statuses, cooldowns or bounties from the first wave.
+  Object.assign(s,{flowReady:5*laneHz,templates:enemies.map(e=>({...e})),extra:[],
+   nextBoss:captain.spawn,bossInterval:(28-Math.min(10,difficulty)-2*run.chapter)*laneHz,
+   nextFoot:captain.spawn+5*laneHz,footIndex:0,bosses:0});
+ }
+ return s;
 }
 export function canOrder(s,slot){
- if(s.status!=='fighting'||s.orders.length>=300||!Number.isInteger(slot))return false;
- if(slot===flowSlot)return s.cash>=flowCost(s.flow,s.version);
+ if(s.status!=='fighting'||s.orders.length>=orderLimit(s.version)||!Number.isInteger(slot))return false;
+ if(slot===flowSlot)return (s.version<5||s.tick>=s.flowReady)&&s.cash>=flowCost(s.flow,s.version);
  return slot>=0&&slot<s.deck.length&&s.ready[slot]<=s.tick&&s.cash>=s.deck[slot].cost&&s.deck[slot].cost<=cashLimit(s.flow,s.version)&&s.units.length<20;
 }
 export function laneOrder(s,slot){
  if(!canOrder(s,slot))return false;
- if(slot===flowSlot){s.cash-=flowCost(s.flow,s.version);s.flow++}
+ if(slot===flowSlot){
+  s.cash-=flowCost(s.flow,s.version);
+  if(s.version>=5)s.flowReady=s.tick+(6+2*s.flow)*laneHz;
+  s.flow++;
+ }
  else{
   const card=s.deck[slot];
   s.cash-=card.cost;s.ready[slot]=s.tick+card.cooldown;
@@ -115,6 +140,7 @@ export function stepLane(s,animate=false){
  s.cash=Math.min(cashLimit(s.flow,s.version),s.cash+cashPerSecond(s.flow,s.version)/laneHz);
  const next=s.enemies[s.next];
  if(next&&s.tick>=next.spawn)s.next++;
+ if(s.version>=5)return stepSiege(s,animate);
  if(animate)s.effects=s.effects.filter(f=>s.tick-f.at<9);
  const rivals=s.enemies.slice(0,s.next).filter(e=>e.hp>0);
  // On the shared lane, every ready unit chooses its target before damage
@@ -176,7 +202,8 @@ export function stepLane(s,animate=false){
  else if(s.tick>=laneTimeout)s.status='draw';
 }
 export function recoverLane(run,orders,ticks){
- if(!Number.isInteger(ticks)||ticks<0||ticks>laneTimeout||!Array.isArray(orders)||orders.length>300)
+ const version=run.laneVersion??laneVersion;
+ if(!Number.isSafeInteger(ticks)||ticks<0||(version<5&&ticks>laneTimeout)||!Array.isArray(orders)||orders.length>orderLimit(version))
   throw Error('Invalid Army replay.');
  const s=makeLane(run);
  let i=0;
@@ -200,6 +227,91 @@ export function replayLane(run,orders,ticks,withdrawn,now){
  if(s.status==='fighting')throw Error('Finish the Army battle first.');
  const battle=beginArmyRun(run);
  battle.status=s.status;
+ if(s.version>=5){
+  battle.towerDestroyed=s.status==='won'&&s.towers[1].hp===0;
+  battle.laneKills=s.kills;
+ }
  battle.teams[1].forEach((unit,i)=>{if(!s.enemies[i].hp)unit.hp=0});
  return battle;
+}
+
+export function activeRivals(s){
+ return s.enemies.slice(0,s.next).concat(s.extra||[]).filter(u=>u.hp>0);
+}
+function reinforce(s){
+ s.extra=s.extra.filter(u=>u.hp>0);
+ // Boss and regular clocks run independently. Never wait for the previous boss to die.
+ const spawn=template=>{
+  const power=1+Math.max(0,s.tick/laneHz-180)/40;
+  s.extra.push({...template,spawn:s.tick,attack:Math.round(template.attack*power)});
+ };
+ if(s.tick>=s.nextBoss){
+  if(s.bosses)spawn(s.templates.at(-1));
+  s.bosses++;
+  s.lastBoss=s.tick;
+  s.nextBoss+=s.bossInterval;
+ }
+ if(s.tick>=s.nextFoot&&s.templates.length>1){
+  spawn(s.templates[s.footIndex++%(s.templates.length-1)]);
+  s.nextFoot+=Math.round((5.5-.12*s.difficulty-.25*s.chapter)*laneHz);
+ }
+}
+function stepSiege(s,animate){
+ reinforce(s);
+ if(animate)s.effects=s.effects.filter(f=>s.tick-f.at<(f.signature?21:12));
+ const teams=[s.units,activeRivals(s)],strikes=[],time=s.tick/laneHz;
+ for(const [side,team] of teams.entries()){
+  const dir=side?-1:1;
+  team.sort((a,b)=>(b.x-a.x)*dir);
+  team.forEach((u,i)=>{u.index=i});
+ }
+ for(const [side,team] of teams.entries()){
+  const tower=s.towers[1-side],dir=side?-1:1,other=teams[1-side];
+  for(const u of team){
+   if(u.timer>0)u.timer--;
+   if(time<u.next)continue;
+   // Once in range of a tower, a newly spawned defender cannot make it invulnerable.
+   let target=tower;
+   if((tower.x-u.x)*dir>u.reach){
+    for(const foe of other)if((foe.x-u.x)*dir>=0&&(target.x-foe.x)*dir>0)target=foe;
+   }
+   const dist=(target.x-u.x)*dir;
+   if(dist>u.reach)u.x+=dir*Math.min(u.speed,dist-u.reach);
+   else if(!u.timer)strikes.push({u,target,tower:target===tower});
+  }
+ }
+ const battle={teams,time,lane:true,encounterVersion:armyEncounterVersion,tacticsVersion:0,random:()=>.5};
+ for(const {u,target,tower} of strikes){
+  if(!target.hp)continue;
+  u.timer=u.period;u.fire=s.tick;
+  const base={at:s.tick,from:u.x,side:u.side,sourceCard:u.id,ranged:u.style==='Ranged',boss:!!u.boss};
+  if(tower){
+   const damage=Math.min(target.hp,u.attack);
+   target.hit=s.tick;target.hp-=damage;
+   if(animate)s.effects.push({...base,to:target.x,damage,art:u.art,tower:true,ko:!target.hp});
+   continue;
+  }
+  battle.advantage=1+Math.max(-.45,Math.min(.45,(u.tier-target.tier)*.043+(u.level-target.level)*.006));
+  const {event,events}=resolveLaneMove(u,target,battle);
+  let named=event.signature?event.name:null;
+  for(const e of events){
+   if(e.kind==='ko'){
+    if(e.target.side===1){
+     s.kills++;
+     s.cash=Math.min(cashLimit(s.flow,s.version),s.cash+65+9*e.target.tier);
+    }
+   }else if(e.kind==='hit'){
+    e.target.hit=s.tick;
+    if(animate)s.effects.push({...base,to:e.x,damage:e.amount,art:e.art,signature:named,visual:event.visual,
+     scene:event.scene,slot:event.moveSlot,cinematic:event.cinematic,seed:event.seed,shield:e.shield,ko:!e.target.hp&&e.amount>0,bounty:!e.target.hp&&e.target.side===1?65+9*e.target.tier:0});
+    named=null;
+   }else if(animate){
+    const label=e.kind==='heal'?'+'+e.amount+' HP':e.kind==='shield'?'+'+e.amount+' Shield':e.name;
+    if(label)s.effects.push({...base,to:e.unit.x,side:e.unit.side,label,kind:e.kind});
+   }
+  }
+ }
+ s.units=s.units.filter(u=>u.hp);
+ if(!s.towers[0].hp)s.status='lost';
+ else if(!s.towers[1].hp)s.status='won';
 }

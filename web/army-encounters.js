@@ -5,7 +5,7 @@ import {armyStageAbilities} from './army-stage-abilities.js';
 export const cardStrengthVersion=2;
 // Version 3 uses the deployed print's stats. Version 4 applies Weak to incoming hits.
 export const armyIncomingWeakVersion=4;
-export const armyEncounterVersion=7; // Lane economy v4. Older clients must refresh before starting a run.
+export const armyEncounterVersion=8; // Continuous lane battles. Older clients must refresh before starting a run.
 export const encounterRange=195;
 const patterns={
  surge:{

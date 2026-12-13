@@ -254,3 +254,15 @@ body .minigame-actions .arcade-pause-button{
 }
 body .minigame-actions .arcade-pause-button:disabled{opacity:.42}
 .arcade-pause-button>.gd-ui-icon{width:26px;height:26px;object-fit:contain}
+
+/* Play to the window edges without needing a browser fullscreen permission. */
+body dialog:is(.runner-modal,.drill-modal,.difficulty-game,.arcade-game-dialog,.kr-dialog)[open]{
+ box-sizing:border-box;position:fixed;inset:0;margin:0;
+ width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;
+ border-radius:0;overscroll-behavior:contain;
+}
+body dialog:is(.runner-modal,.drill-modal)[open]{
+ padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+ gap:5px
+}
+body dialog.drill-modal .drill-foot strong{font:clamp(12px,1.7dvh,18px)/1.2 var(--gd-print-font)}

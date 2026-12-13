@@ -147,7 +147,7 @@ export function grantArmyLoot(wallet,battle){
  const unlocked=seriesKey?named&&named.tier===tier&&named.row[0]===battle.teams[1].at(-1)?.id&&seriesUnlocked(wallet,seriesKey,chapter):chapterUnlocked(wallet,tier,chapter);
  if(!stage||tier<1||tier>10||!unlocked||battle.teams[1].length!==stage.count||
     !['won','lost','draw','retreated'].includes(status)||
-    (status==='won'&&battle.teams[1].some(unit=>unit.hp)))throw Error('This Army result cannot be credited.');
+    (status==='won'&&!battle.towerDestroyed&&battle.teams[1].some(unit=>unit.hp)))throw Error('This Army result cannot be credited.');
  const {earned,defeated}=armyLoot(battle);
  const first=status==='won'&&!(seriesKey?seriesCleared(wallet,seriesKey,chapter):chapterCleared(wallet,tier,chapter));
  const seriesComplete=Boolean(first&&series&&chapter===2);
@@ -164,7 +164,8 @@ export function grantArmyLoot(wallet,battle){
   wallet.armyTrilogy??={};
   wallet.armyTrilogy[tier]=(wallet.armyTrilogy[tier]||0)|(1<<chapter);
  }
- return {coins,gems,demonKeys,defeated,first,seriesComplete};
+ // Reinforcements award battle cash only. Persistent rewards are limited to the opening roster.
+ return {coins,gems,demonKeys,defeated,first,seriesComplete,...(battle.laneKills!=null?{totalDefeated:battle.laneKills}:{})};
 }
 
 

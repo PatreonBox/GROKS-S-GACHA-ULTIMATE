@@ -1,8 +1,8 @@
-import {sawObstaclePosition,sawTerrainAt,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion,twinSawRunVersion} from './saw-run-terrain.js';
+import {sawObstaclePosition,sawTerrainAt,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion,twinSawRunVersion,shuttleSawRunVersion} from './saw-run-terrain.js';
 
 export const firstSawRunVersion=3;
 const straightSawRunVersion=5;
-export const sawRunVersion=twinSawRunVersion;
+export const sawRunVersion=shuttleSawRunVersion;
 export const sawRunCourse='saw-run';
 export const sawRunBlade={halfWidth:9,halfLength:31};
 export const sawRunXpScale=(kind,version)=>kind==='saw'&&version>=openDeckSawRunVersion?5/7:1;

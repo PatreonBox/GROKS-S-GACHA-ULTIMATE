@@ -101,11 +101,9 @@ function paintRoad(g,{tile,arrows},run,dist,rear,far,offset,time){
   if(floor.ramp&&at<=floor.end-67&&end>floor.end-67){
    const marker=(x,back)=>[x,dist-floor.end+back,z+(floor.end-at-back)*floor.grade+3.3];
    if(floor.booster){
-    for(const back of [100,160,220])for(const sign of [-1,1])
+    for(const back of [42,131,220])for(const sign of [-1,1])
      g.beam(marker(0,back),marker(sign*126,back+46),10,'#ff66e0',lit);
-    for(const sign of [-1,1])g.beam(marker(sign*178,26),marker(sign*178,266),8,'#fff296',lit);
-   }
-   for(const x of [-128,0,128]){
+   }else for(const x of [-128,0,128]){
     const marks=[marker(x-28,86),marker(x+28,86),marker(x+28,28),marker(x-28,28)];
     if(arrows)g.picture(arrows,[marks[3],marks[2],marks[1],marks[0]],'#ffe5a9');
     else g.surface(marks,'#d0a754',lit);
@@ -130,8 +128,14 @@ function rowPoint(frame,lateral,back,height){
 function paintMovingBridge(g,texture,run,bridge,time,dist,offset,columns){
  if(bridge.twin){
   const y=dist-bridge.center,z=bridge.height-offset;
+  for(const sign of [-1,1]){
+   const cy=y+sign*174;
+   g.beam([-214,cy,z-40],[214,cy,z-40],13,'#254c82',lit);
+   g.beam([-214,cy,z-33],[214,cy,z-33],4,'#7bfaff',lit);
+   for(const end of [-1,1])drawDrillBlock(g,end*211,cy,z-35,18,30,32,true,true,{colors:tunnel});
+  }
   for(const {x,half,depth} of twinPlatforms(bridge,time)){
-   const color=x<0?'#34fff3':'#f2a6ff';
+   const color=bridge.single||x<0?'#34fff3':'#f2a6ff';
    drawDrillBlock(g,x,y,z-23,half*2,depth*2,46,true,true,{colors:tunnel});
    for(let i=0;i<6;i++){
     const back=y+depth-i*depth/3-3,front=back-depth/3+6;
@@ -142,6 +146,8 @@ function paintMovingBridge(g,texture,run,bridge,time,dist,offset,columns){
     g.beam([x+side*half,y-depth,z+2],[x+side*half,y+depth,z+2],5,color,lit);
     g.beam([x+side*48,y+depth-24,z+4],[x,y+depth-60,z+4],7,color,lit);
    }
+   if(bridge.single)for(const side of [-1,1])for(const dy of [-1,1])
+    g.beam([x+side*24,y+dy*25,z+4],[x+side*50,y,z+4],6,'#ddffff',lit);
    g.beam([x-half,y+depth,z],[x+half,y+depth,z],6,color,lit);
   }
   return;
@@ -218,6 +224,15 @@ function paintStructure(g,texture,run,row,time,y,z,edge,reduced){
  for(const {left,right,height,laser:hazard} of walls){
   blockRow(g,frame,left,right,0,height,depth,hazard?laser:isTunnel?tunnel:barriers);
   if(hazard)laserStrip(g,frame,left,right,depth,height,reduced);
+  else if(!isTunnel&&right-left>=36){
+   // Face markers sit on the obstacle, inside its collision width.
+   const cx=(left+right)/2,cy=y+depth/2+1,cz=z+height*.53;
+   const r=Math.min(13,(right-left)*.27,height*.26);
+   for(const sign of [-1,1]){
+    g.beam([cx-r,cy,cz],[cx,cy,cz+r*sign],3.5,'#fff1a4',lit);
+    g.beam([cx,cy,cz+r*sign],[cx+r,cy,cz],3.5,'#fff1a4',lit);
+   }
+  }
  }
  if(row.type==='laser'||row.type==='shutter'){
   for(const side of [-1,1])drawDrillBlock(g,side*(edge+16),y,z-15,32,depth,30,true,true,{colors:laser});
@@ -230,6 +245,11 @@ function paintStructure(g,texture,run,row,time,y,z,edge,reduced){
   const [left,right]=walls;
   const a=left.right-29,b=right.left+29,base=left.height;
   blockRow(g,frame,a,b,base,27,depth,tunnel);
+  for(const [x,dir] of [[left.right,1],[right.left,-1]]){
+   const cy=y+depth/2+1;
+   g.beam([x,cy,z+3],[x,cy,z+base],4,'#75ffeb',lit);
+   for(const sign of [-1,1])g.beam([x-23*dir,cy,z+base*.5+12*sign],[x-10*dir,cy,z+base*.5],4,'#bafff3',lit);
+  }
   g.beam([a,y+depth/2+1,z+base+14],[b,y+depth/2+1,z+base+14],2.5,'#aaffef',lit);
  }
 }

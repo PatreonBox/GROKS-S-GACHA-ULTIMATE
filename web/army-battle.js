@@ -172,7 +172,7 @@ function separate(units,map){
  }
 }
 
-function plan(unit,target,battle,events){
+function prepareMove(unit,target,battle){
  const signature=battle.time>=unit.ready&&battle.time>=unit.locked;
  const kit=signature?(mirroredSkill(unit.kit,target)||unit.kit):unit.kit;
  const native=signature?kit.native:null,rider=signature?kit.rider:null;
@@ -182,6 +182,10 @@ function plan(unit,target,battle,events){
   pose:native?.pose,visual:native?.visual,native:!!native,
   copiedFrom:kit!==unit.kit?target.name:null};
  event.melee=unit.style==='Melee'&&(!signature||contactArts.has(event.art)||native?.pose==='slam'||native?.pose==='sweep');
+ return {unit,target,kit,event};
+}
+function plan(unit,target,battle,events){
+ const {kit,event}=prepareMove(unit,target,battle),signature=event.signature;
  const timing=attackTiming(event,false);
  const length=timing.duration/1000*(signature?.76:event.melee?.79:.72);
  const cast={unit,target,kit,event,started:battle.time,hit:battle.time+length*timing.at,length,timing};
@@ -243,18 +247,33 @@ function hit(unit,target,raw,pierce,battle,events,art,{impact='splash',cue,force
  return amount;
 }
 
+// Lanes share the card's real move, including native effects and copied moves.
+// Contact and the next attack tick are decided on the lane, not by arena poses.
+export function lanePeriod(card){
+ const duration=attackTiming({art:card.kit.basicArt,arenaScene:card.id,moveSlot:0},false).duration;
+ const roleDelay=card.role==='Runner'?-.1:card.role==='Sentinel'?.1:0;
+ return (card.style==='Ranged'?.82:.58)+duration/1000+roleDelay;
+}
+export function resolveLaneMove(unit,target,battle){
+ const cast=prepareMove(unit,target,battle),events=[];
+ cast.event.scene=cast.event.signature?cast.kit.signatureScene:cast.kit.card;
+ cast.event.moveSlot=cast.kit.arenaSlot;
+ if(cast.event.signature)unit.ready=battle.time+cast.kit.cooldown;
+ resolve({...cast,timing:{}},battle,events);
+ return {event:cast.event,events};
+}
 function resolve(cast,battle,events){
  const {unit,kit,event}=cast,allies=battle.teams[unit.side],foes=battle.teams[1-unit.side];
  const target=cast.target.hp?cast.target:null;
  if(!target)return;
- if(event.melee&&distance(unit,target)>106){
+ if(!battle.lane&&event.melee&&distance(unit,target)>106){
   events.push({kind:'miss',unit,target});return;
  }
  const {signature,school,art}=event,native=signature&&kit.native&&!kit.native.legacy?kit.native:null;
  const rider=signature?kit.rider:null,marked=target.marked,weak=target.weak,shielded=target.shield>0;
  const startHp=target.hp,conditions=castConditions(unit,target,!!target.pending?.event.signature);
- const strength=technique(kit,school).mult,pressure=1+Math.max(0,battle.time-27)*.056;
- const atk=unit.attack*pressure,care=unit.attack/pressure,time=battle.time;
+ const strength=technique(kit,school).mult,pressure=battle.lane?1:1+Math.max(0,battle.time-27)*.056;
+ const atk=unit.attack*pressure*(battle.lane?battle.advantage:1),care=unit.attack/pressure,time=battle.time;
  let power=atk*(signature?kit.power:kit.basicPower)*(.97+.06*battle.random());
  if(signature&&hasOpening(kit.trigger,unit,target,foes))power*=1.20;
  if(unit.weak&&battle.encounterVersion<armyIncomingWeakVersion){power*=1-unit.weakValue;unit.weak=false;unit.weakValue=0}
