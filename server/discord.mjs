@@ -28,11 +28,11 @@ function redirect(location,cookies=[]){
  return new Response(null,{status:303,headers});
 }
 
-export function createDiscordAuth(sqlite,{origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester,friendSuggestions=false},send=fetch){
+export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester,friendSuggestions=false},send=fetch){
  if(!clientId)return null;
  if(!snowflake(clientId))throw Error('DISCORD_CLIENT_ID must be a Discord application ID.');
  if(guildId&&!snowflake(guildId))throw Error('The official Discord server must have a valid ID.');
- const redirectUri=origin+callback;
+ const redirectUri=callbackOrigin+callback;
  const inviteIdentity=id=>hash('gdkingdom/referrals/'+id);
  // Account recreation cannot earn another referral, including deletions from before this release.
  const remember=sqlite.prepare('INSERT OR IGNORE INTO game_invite_signups(identity_hash) VALUES(?)');

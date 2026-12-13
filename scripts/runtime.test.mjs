@@ -5,6 +5,7 @@ import {once} from 'node:events';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
 import net from 'node:net';
+import {request as httpRequest} from 'node:http';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
@@ -1817,6 +1818,55 @@ async function stop(child){
   const done=once(child,'exit');child.kill();await done;
  }
 }
+
+test('domain change keeps the Discord exchange on its registered callback and the session on the game',async()=>{
+ const volume=await mkdtemp(join(tmpdir(),'gd-domain-'));
+ const port=await unusedPort(),current='https://games.example.com',domain='games.example.com';
+ const previous=new URL(publicOrigin).host,cb='/api/auth/discord/callback';
+ const send=(host,path,method='GET',cookie='')=>new Promise((resolve,reject)=>{
+  const req=httpRequest({host:'127.0.0.1',port,path,method,headers:{host,cookie,'x-forwarded-host':'untrusted.invalid'}},res=>{
+   res.resume();res.on('end',()=>resolve({status:res.statusCode,headers:res.headers}));
+  });
+  req.on('error',reject);req.end();
+ });
+ let child;
+ try{
+  child=await launch(port,volume,'1570000000000000000',{GAME_PUBLIC_ORIGIN:current,GAME_OWNER_ONLY:'1',
+   GAME_LEGACY_ORIGIN:publicOrigin,DISCORD_CALLBACK_ORIGIN:publicOrigin});
+  const old=await send(previous,'/?invite=ABC');
+  assert.equal(old.status,302);
+  assert.equal(old.headers.location,current+'/?invite=ABC');
+  assert.equal((await send(previous,'/api/game','POST')).status,421);
+  assert.equal((await send('foreign.invalid','/')).status,421);
+  assert.equal((await send('healthcheck.railway.app','/health')).status,200);
+  assert.equal((await send(previous,'/api/access')).status,200);
+  const gate=await send(domain,'/');
+  assert.equal(gate.status,401);
+  assert.equal(gate.headers['x-frame-options'],'DENY');
+  assert.match(gate.headers['strict-transport-security'],/^max-age=/);
+  const login=await send(domain,'/signin-with-discord');
+  const auth=new URL(login.headers.location),state=auth.searchParams.get('state');
+  assert.equal(auth.searchParams.get('redirect_uri'),publicOrigin+cb);
+  assert.equal(auth.searchParams.get('code_challenge_method'),'S256');
+  const flow=login.headers['set-cookie'][0];
+  assert.match(flow,/HttpOnly; Secure; SameSite=Lax/);
+  assert.doesNotMatch(flow,/Domain=/i);
+  const hop=await send(previous,cb+'?state='+state+'&error=access_denied&next=https://untrusted.invalid');
+  assert.equal(hop.status,303);
+  assert.equal(hop.headers['referrer-policy'],'no-referrer');
+  assert.match(hop.headers['cache-control'],/no-store/);
+  const target=new URL(hop.headers.location);
+  assert.equal(target.origin,current);assert.equal(target.pathname,cb);assert.equal(target.searchParams.has('next'),false);
+  const complete=async cookie=>new URL((await send(domain,cb+target.search,'GET',cookie)).headers.location);
+  assert.equal((await complete('')).searchParams.get('discord'),'failed');
+  const bound=await complete(flow.split(';')[0]);
+  assert.equal(bound.origin,current);assert.equal(bound.searchParams.get('discord'),'cancelled');
+  assert.equal((await complete(flow.split(';')[0])).searchParams.get('discord'),'failed');
+ }finally{
+  await stop(child);
+  await rm(volume,{recursive:true,force:true});
+ }
+});
 
 test('Railway serves the welcome guide and requires Discord for gameplay',async()=>{
  const volume=await mkdtemp(join(tmpdir(),'gd-discord-gate-'));

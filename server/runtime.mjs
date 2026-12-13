@@ -28,13 +28,24 @@ if((railway&&publicUrl.protocol!=='https:')||!['http:','https:'].includes(public
    publicUrl.username||publicUrl.password||publicUrl.pathname!=='/'||publicUrl.search||publicUrl.hash){
  throw Error('GAME_PUBLIC_ORIGIN must be a valid origin.');
 }
+// Only the configured hosts can participate in a domain migration. Never build
+// an authentication redirect from a Host or X-Forwarded-Host header.
+const oldOrigin=process.env.GAME_LEGACY_ORIGIN;
+const legacy=oldOrigin?new URL(oldOrigin):null;
+if(legacy&&(legacy.protocol!=='https:'||legacy.origin!==oldOrigin||legacy.origin===publicUrl.origin)){
+ throw Error('GAME_LEGACY_ORIGIN must be a separate HTTPS origin.');
+}
+const callbackOrigin=process.env.DISCORD_CALLBACK_ORIGIN||publicUrl.origin;
+if(callbackOrigin!==publicUrl.origin&&callbackOrigin!==legacy?.origin){
+ throw Error('Discord must return to the main or previous game address.');
+}
 const {DB,sqlite}=openGameDatabase(join(directory,'gd-lvl-battles.sqlite'));
 const adminDiscordId=process.env.GAME_ADMIN_DISCORD_ID||'';
 const discordRoles=createRoleLookup({token:process.env.GAME_DISCORD_ROLE_LOOKUP_TOKEN,guildId:officialGuildId,ownerId:adminDiscordId});
 const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
-const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
+const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,callbackOrigin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
  friendSuggestions:process.env.DISCORD_FRIEND_SUGGESTIONS==='1',ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
 discord?.clearExpiredDeletions();
 const deletionTimer=discord&&setInterval(()=>{
@@ -139,6 +150,36 @@ const server=http.createServer(async(req,res)=>{
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
    res.end(req.method==='HEAD'?undefined:JSON.stringify({status:'ok'}));
    return;
+  }
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+  const host=(req.headers.host||'').toLowerCase().replace(/:443$/,'');
+  if(legacy&&host===legacy.host){
+   // Keep bot reads and version polling available for existing tabs. Browsers
+   // returning from Discord need to finish on the host that set the PKCE cookie.
+   const read=req.method==='GET'||req.method==='HEAD';
+   if(!read||!['/api/access','/api/discord/profile'].includes(url.pathname)){
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Referrer-Policy','no-referrer');
+    if(!read){res.writeHead(421).end('Reload the game on its new address.');return;}
+    const isCallback=url.pathname==='/api/auth/discord/callback';
+    if(isCallback){
+     const response=new URL('/api/auth/discord/callback',publicUrl);
+     for(const [key,value] of url.searchParams){
+      if(['code','state','iss','error'].includes(key))response.searchParams.append(key,value);
+     }
+     res.writeHead(303,{Location:response.href}).end();return;
+    }
+    res.writeHead(302,{Location:url.href}).end();return;
+   }
+  }else if(legacy&&host!==publicUrl.host){
+   res.writeHead(421,{'Cache-Control':'no-store'}).end();return;
+  }
+  if(legacy&&host===publicUrl.host&&publicUrl.protocol==='https:'){
+   res.setHeader('Strict-Transport-Security','max-age=2592000');
   }
   const headers=new Headers(req.headers);
   headers.delete('oai-authenticated-user-id');
