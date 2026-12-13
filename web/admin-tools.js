@@ -328,8 +328,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  launchButton.addEventListener('click',async()=>{
   if(!review?.available||!gameAccess?.locked)return;
   const warning=`This permanently clears all ${review.count} saves, including yours, plus cards, currency, kingdoms, rankings, matches and rewards. Accounts and access restrictions stay in place.`;
-  if(!confirm(warning+' Continue?'))return;
-  const phrase=prompt('To use the one-time launch reset, type RESET ALL PLAYTEST SAVES');
+  if(!window.confirm(warning+' Continue?'))return;
+  const phrase=window.prompt('To use the one-time launch reset, type RESET ALL PLAYTEST SAVES');
   if(phrase!=='RESET ALL PLAYTEST SAVES'){showStatus('Reset cancelled.');return}
   setBusy(true);
   try{
