@@ -33,7 +33,7 @@ const ninePortalsVersion=29;
 export const remixPhysicsVersion=ninePortalsVersion;
 export const remixStep=(remix,version=remixPhysicsVersion)=>
  version>=referenceFlightVersion||remix?.mode==='cube'&&version>=referenceMotionVersion?gdStep:STEP;
-export const endlessPickupInterval=10,endlessPickupLimit=20;
+export const endlessPickupInterval=10,endlessPickupLimit=10;
 const keyRadius=12,keyOffsets=[0,-18,18,-36,36,-54,54,-72,72];
 const waveGrid=8;
 const spikeTile=30;

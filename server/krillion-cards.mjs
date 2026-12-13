@@ -88,6 +88,9 @@ export function awardMatch(db,room,winner,now){
   const wallet=normalizeWallet(JSON.parse(record.wallet));
   const version=record.revision+1;
   if(won&&(room.kind==='guess'?room.finalPick===room.secret&&!!room.finalPick:room.kind==='orb'||p.ft>0)){
+   if(room.kind==='orb'){
+    wallet.arcadeWins??={};wallet.arcadeWins.orb=(wallet.arcadeWins.orb||0)+1;
+   }
    const average=p.ft/(room.prompts?.length||5);
    const keys=average>=80?3:average>=50?2:1;
    const amount=creditArcadeKeys(wallet,room.kind||'krillion',room.kind==='guess'?2:room.kind==='orb'?(room.solo?1:2):keys,now);

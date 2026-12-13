@@ -3,7 +3,7 @@ import {setGdText} from './gd-text.js';
 
 const audioFile=file=>file.size>0&&(/^audio\//i.test(file.type)||/\.(mp3|m4a|wav|ogg|oga|flac|aac|opus|weba)$/i.test(file.name));
 const title=file=>file.name.replace(/\.[^.]+$/,'')||file.name;
-const loopKey='gdlb.loopPlaylist';
+const loopKey='gdlb.loopPlaylist',repeatKey='gdlb.repeatSong';
 
 function openPlaylist(){
  return new Promise((resolve,reject)=>{
@@ -28,7 +28,13 @@ export function setupBackgroundMusic(sound){
  const select=dialog.querySelector('select'),files=el('files'),play=el('play'),next=el('next'),remove=el('remove');
  const loop=el('loop'),status=el('status'),audio=new Audio(),otherMusic=new Set();
  let tracks=[],selected=null,url=null,playing=false,notice='',db,loading,busy=false,generation=0;
- try{loop.checked=localStorage.getItem(loopKey)==='on';}catch{}
+ const repeat=el('repeat');
+ try{loop.checked=localStorage.getItem(loopKey)==='on';repeat.checked=localStorage.getItem(repeatKey)==='on';}catch{}
+ audio.loop=repeat.checked;
+ repeat.onchange=()=>{
+  audio.loop=repeat.checked;
+  try{localStorage.setItem(repeatKey,repeat.checked?'on':'off');}catch{}
+ };
  audio.preload='none';
  const nowPlaying=document.getElementById('nowPlaying'),name=nowPlaying.querySelector('.track-name');
  const bars=[...nowPlaying.querySelectorAll('.track-meter i')],reduced=matchMedia('(prefers-reduced-motion: reduce)');

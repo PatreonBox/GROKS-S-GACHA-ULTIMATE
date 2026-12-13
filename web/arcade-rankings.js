@@ -27,7 +27,9 @@ export function createArcadeRankings(enc){
   const board=root.querySelector('[data-score-mode]');
   if(!board)return;
   const {scoreMode:mode}=board.dataset,results=board.querySelector('.arcade-rankings-results');
-  function paint({rows,hidden},course){
+  function paint({rows,hidden,myRank},course){
+   const place=root.querySelector('[data-endless-place]');
+   if(place)place.innerHTML=ico('crown')+(myRank?gdText('Top '+myRank,'gold'):hidden?'Private':'Unranked');
    const merge=course===difficultyMergeCourse;
    if(hidden){results.innerHTML='<p>Leaderboard is temporarily hidden.</p>';return;}
    if(!rows.length){results.innerHTML='<p>'+(merge?'Finish a Level Difficulty run to set the first record.':
@@ -36,7 +38,7 @@ export function createArcadeRankings(enc){
    results.innerHTML='<ol'+scroll+'>'+rows.map(row=>'<li'+(row.mine?' data-mine':'')+'><b class="arcade-rank-place">'+gdText('#'+row.rank,'gold')+'</b>'+
     '<span class="arcade-rank-avatar" aria-hidden="true">'+enc(Array.from(row.name)[0]||'?')+
     (row.avatar?'<img src="'+enc(row.avatar)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</span>'+
-    '<strong title="'+enc(row.name)+'">'+enc(row.name)+(row.mine?' <small>You</small>':'')+'</strong><b class="arcade-rank-score">'+
+    '<strong '+(row.id?'tabindex="0" role="button" data-profile-source="social" data-ranked-profile="'+enc(row.id)+'"':'')+' title="'+enc(row.name)+'">'+enc(row.name)+(row.mine?' <small>You</small>':'')+'</strong><b class="arcade-rank-score">'+
     gdText(merge?row.score+' pts':mode==='training'?row.score+' cleared':duration(row.score))+'</b></li>').join('')+'</ol>';
   }
   async function show(){

@@ -1,5 +1,5 @@
 import {reject} from './game-http.mjs';
-import {cubeCatalog} from '../web/cube-catalog.js';
+import {cubeCatalog,cubeWithColors} from '../web/cube-catalog.js';
 
 const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const alive=p=>!p.out&&p.hp>0;
@@ -23,6 +23,21 @@ function arm(r,now,retain=false){
  r.turn=nextId();
  r.deadline=now+(p.bot?2400:retain?Math.max(6500,r.deadline-now):35000);
 }
+export function rivalCube(players){
+ const choices=cubeCatalog.filter(c=>players.every(p=>p.cube?.kit!==c.kit));
+ const tones=['#a77dff','#ff427f','#20ddff','#ffad24','#7cf94c','#ef4bff','#00ffd0'];
+ const primary=tones[random(tones.length)];
+ return cubeWithColors(choices[random(choices.length)],{primary,secondary:random(2)?'#ffffff':'#22203c',glow:primary,glowEnabled:true});
+}
+export function dealItems(previous,phase,pool,pick=random){
+ const slots=Array.from({length:8},(_,i)=>previous[i]??null);
+ for(let draw=0;draw<2*(phase-1);draw++){
+  const i=slots.indexOf(null);
+  if(i===-1)break;
+  slots[i]=pool[pick(pool.length)];
+ }
+ return slots;
+}
 function refill(r){
  const o=r.core;
  o.cycle++;
@@ -33,10 +48,8 @@ function refill(r){
  o.bag=shuffle([...Array(red).fill('red'),...Array(yellow).fill('yellow')]);
  for(const p of active(r)){
   const pool=['scan','amp','drink',...(r.solo&&!p.bot?['cuffs']:[]),...(phase<3?['heal']:[])];
-  const deal=shuffle(pool);
-  // All five solo tools can appear. Every player has exactly four sockets.
-  p.items=deal.slice(0,4);
-  while(p.items.length<4)p.items.push(pool[random(pool.length)]);
+  p.items=dealItems(p.items,phase,pool);
+
  }
 }
 function next(r,now){
@@ -52,7 +65,7 @@ function next(r,now){
 export function addRivals(r,count=1){
  if(!Number.isInteger(count)||count<1||count>3)reject('Choose one to three AI cubes.');
  for(let i=0;i<count;i++)r.players.push({id:'cpu-'+i,bot:true,name:['Volt','Pixel','Echo'][i],style:i+1,
-  cube:{...cubeCatalog[[3,8,14][i]],palette:{primary:['#ff627d','#51fb86','#4cddff'][i],secondary:'#ffffff',glow:'#80fdff',glowEnabled:false}},ready:true,ft:0,leaves:0});
+  cube:rivalCube(r.players),ready:true,ft:0,leaves:0});
 }
 export function startOrbs(r,now){
  if(r.players.length<2||r.players.length>4)reject('Orb Roulette needs two to four cubes.');
@@ -80,8 +93,8 @@ export function orbMove(r,p,cmd,now){
  };
  if(cmd.action==='use'){
   const i=cmd.slot;
-  if(!Number.isInteger(i)||i<0||i>3||!p.items[i])reject('Choose an unused item.');
-  const item=p.items[i],detail={};
+  if(!Number.isInteger(i)||i<0||i>7||!p.items[i])reject('Choose an unused item.');
+  const item=p.items[i],detail={slot:i};
   if(item==='scan'){
    if(p.scan)reject('You have already scanned this orb.');
    p.scan=pulse;

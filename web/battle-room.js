@@ -1,3 +1,4 @@
+import {openStyleShop} from './profile-shop.js';
 import {tutorialRetreatMessage} from './tutorial-rules.js';
 import {debuffBadges,greenKey,shieldBadge,syncFallenCard,upNext} from './arena-vitals.js';
 import {combatTarget} from './combat-status.js';
@@ -331,10 +332,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const playButton=(mode,label)=>'<button type="button" class="remix-play game-play-button" data-runner="'+mode+'" aria-label="Play '+label+'">'+ico('gamePlay')+gdText('Play')+'</button>';
   return '<div class="remix-preview"><img class="scene-shot" data-id="'+(r.levelId??r.id)+'" src="'+remixArtwork(r)+'" alt="">'+
    '<div class="remix-poster-copy"><small>'+r.mode.toUpperCase()+' · '+difficulties[r.tier]+'</small><h2>'+gdText(r.name,'gold')+'</h2><p>'+enc(r.hint)+'</p><small>Based on '+enc(r.originalLevel||r.level)+' by '+enc(r.creator)+'</small></div></div>'+
-   '<div class="mini-mode-grid"><article><h3>'+newBadge(remixGuideId(r))+gdText('Normal')+'</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+gdText(saved+'%')+'</p>'+playButton('normal','Normal')+'</article>'+
-   '<article><h3>'+gdText('Endless')+'</h3><p>'+ico('demonKey')+' Collect a key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
+   '<div class="mini-mode-grid"><article class="'+(saved===100?'course-gold':'')+'"><h3>'+(saved===100?ico('star'):newBadge(remixGuideId(r)))+gdText('Normal',saved===100?'gold':'white')+'</h3><p>'+ico('demonKey')+' '+clearReward+' · Best '+gdText(saved+'%',saved===100?'gold':'white')+'</p>'+playButton('normal','Normal')+'</article>'+
+   '<article><h3><span data-endless-place>'+ico('crown')+' Unranked</span>'+gdText('Endless')+'</h3><p>'+ico('demonKey')+' Collect a key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
    (r.id===tidalVideoId?'<article class="breakwater-option"><h3>'+gdText('Breakwater')+'</h3><p>Original practice course with ramps and moving saws</p>'+playButton(breakwaterMode,'Breakwater')+'</article>':'')+'</div>'+
-   '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,r.id)+' / 5 left for '+enc(r.level)+' today · '+keyTimer()+' · '+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
+   '<p class="mini-reward-window">'+ico('demonKey')+arcadeKeysLeft(wallet,r.id)+' / 5 Normal keys left for '+enc(r.level)+' today · '+keyTimer()+' · '+ico('demonKey')+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
    arcadeRankings.endless(r.id,r.level);
  }
  function remixArtwork(level){return enc(level.art||coverSource(level.levelId??level.id));}
@@ -615,6 +616,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('closeOrders'in d){el.closest('dialog').close();return}
   if('orders'in d){if(!busy&&wallet?.battle)showOrders(wallet.battle);return}
   if(busy||!wallet)return;
+  if(arcadePage&&'arcadeShop'in d){openStyleShop(wallet,sound,w=>{applyWallet(w);render()});return}
   if('trainingPick'in d&&gym){chooseTrainee();return}
   if(d.store){trainingShop(d.store,wallet,sound,w=>{applyWallet(w);render()});return}
   if(d.drill){drillsGame(d.drill);return}
@@ -624,7 +626,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(arcadePage&&Object.hasOwn(arcadeCategories,d.arcadeCategory)&&d.arcadeCategory!==arcadeCategory){
    arcadeCategory=d.arcadeCategory;sound.play('select');render(el);return;
   }
-  if(arcadePage&&arcadeCategory==='fun'&&d.krillion&&!runner?.open){
+  if(arcadePage&&(arcadeCategory==='fun'||d.funKind==='words')&&d.krillion&&!runner?.open){
    runner=openKrillion({sound,mode:d.krillion,kind:d.funKind,applyWallet});
    runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)refreshCollection()},{once:true});
    return;

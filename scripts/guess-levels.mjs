@@ -1,10 +1,10 @@
 import {readFileSync,writeFileSync,readdirSync,mkdirSync,rmSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
+import {createCardPool} from '../web/pack-engine.js';
 import {DatabaseSync} from 'node:sqlite';
 import {difficulties} from '../web/drop-access.js';
 
-export function buildGuessIndex(){
- const tiers=[...difficulties,'Impossible','Unrated'];
+export async function buildGuessIndex(){
+ const tiers=difficulties;
  const decks=tiers.map(()=>[]),ids=new Set();
  const local=new Set(readdirSync('web/assets/shots').map(x=>parseInt(x)));
  function add([id,name,creator,,,,difficulty,,length]){
@@ -13,12 +13,8 @@ export function buildGuessIndex(){
   ids.add(id);
   decks[tier].push([id,name?.trim()||'Level '+id,creator?.trim()||'Anonymous',length||'Unlisted',+local.has(id)]);
  }
- const read=k=>JSON.parse(readFileSync('web/data/'+k+'.json','utf8'));
- for(const d of read('demons'))add([d.id,d.name,d.publisher,0,0,0,'Extreme Demon',10,d.stats?.[4]||d.tags?.find(t=>/^(XL|Long|Medium|Short|Tiny|Platformer)$/.test(t))]);
- for(const file of ['lists/insane','lists/hard','lists/medium','lists/easy','stars/auto','stars/easy','stars/normal','stars/hard','stars/harder','stars/insane','impossible'])
-  for(const row of read(file))add(row);
- for(const file of readdirSync('web/data').filter(n=>/^catalog-\d+\.gz$/.test(n)).sort())
-  for(const row of JSON.parse(gunzipSync(readFileSync('web/data/'+file))))add(row);
+ const cards=createCardPool(async url=>JSON.parse(readFileSync('web'+url,'utf8')));
+ for(const difficulty of tiers)for(const row of await cards(difficulty))add(row);
  mkdirSync('dist/server',{recursive:true});
  const target='dist/server/guess.sqlite';
  rmSync(target,{force:true});

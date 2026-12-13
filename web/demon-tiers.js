@@ -39,7 +39,7 @@ export function readRoute(hash) {
     return {section:'trading',tier:'trading',...(linked&&slug==='trade'?{trade:detail}:{}),...(linked&&slug==='player'?{partner:detail}:{})};
   }
   if(page==='cubes')return {section:'economy',tier:'cubes'};
-  const economy=['mine','upgrades','cubes'];
+  const economy=['mine','upgrades','cubes','soon'];
   if(page==='economy'||page==='gacha'&&economy.includes(slug))
    return {section:'economy',tier:economy.includes(slug)?slug:'mine'};
   if (page==='gacha'&&Object.hasOwn(packLevels,slug))return {section:'gacha',tier:'shop',pack:slug};

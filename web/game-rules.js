@@ -1,3 +1,4 @@
+import {orderLook} from './profile-cosmetics.js';
 import {beginPuzzle,finishPuzzle} from './puzzle-rules.js';
 import {creditArcadeKeys} from './arcade-keys.js';
 import {startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
@@ -63,7 +64,7 @@ const gatedActions={
  'kingdom.tower.skip':'kingdom','kingdom.building.store':'kingdom','kingdom.building.place':'kingdom','kingdom.tree.clear':'kingdom',
  'trade.settings':'trading',
  'upgrade.buy':'upgrades','card.feed':'training','drill.begin':'training',
- 'training.shop':'training','difficulty.tool':'training','difficulty.begin':'training','difficulty.drop':'training','difficulty.sync':'training','difficulty.undo':'training','difficulty.finish':'training',
+ 'profile.cosmetic':'arcade','training.shop':'training','difficulty.tool':'training','difficulty.begin':'training','difficulty.drop':'training','difficulty.sync':'training','difficulty.undo':'training','difficulty.finish':'training',
  'card.merge':'merge','puzzle.begin':'arcade','puzzle.finish':'arcade','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
 };
 const randomUnit = () => randomBelow(0x100000000)/0x100000000;
@@ -297,8 +298,9 @@ const rules={
   const earned=new Set(earnedProfileBadges(w).map(badge=>badge.id));
   saveShowcaseIds(w,'showcaseBadges',args.ids,earned,badgeShowcaseLimit);
  }},
+ 'profile.cosmetic':{run:({w,args})=>orderLook(w,args,requireRule)},
  'profile.privacy':{run:({w,args})=>{
-  const setting={hidden:'profileHidden',shareKingdom:'shareKingdom',shareBestCard:'shareBestCard',shareBadges:'shareBadges'};
+  const setting={hidden:'profileHidden',shareKingdom:'shareKingdom',shareBestCard:'shareBestCard',shareBadges:'shareBadges',shareArcade:'shareArcade',shareArmy:'shareArmy'};
   const entries=Object.entries(args);
   requireRule(entries.length&&entries.every(([key,value])=>Object.hasOwn(setting,key)&&typeof value==='boolean'),'Choose a profile visibility setting.');
   for(const [key,value] of entries){

@@ -1,4 +1,6 @@
-import {startOrbs,addRivals,orbMove,orbTimeout,offlineOrb,orbView} from './orb-match.mjs';
+import {equippedLook} from '../web/profile-cosmetics.js';
+import {raceView,raceGuess,wordSettings,resolveWordRound,startWordRound} from './geometry-words.mjs';
+import {rivalCube,startOrbs,addRivals,orbMove,orbTimeout,offlineOrb,orbView} from './orb-match.mjs';
 import {comparison,directory,permitted,mayWatch,recordScore,standings} from './fun-scores.mjs';
 import {rivalId} from './guess-rival.mjs';
 import {startGuess,guessView,guessMove,configureGuess,voteTier,guessTimeout,live} from './level-guess.mjs';
@@ -59,7 +61,7 @@ function player(sql,id){
  const r=playerRow(sql,id),w=JSON.parse(r.wallet);
  if(playerProgress(w.playerXp).level<featureLevel('arcade'))reject('Reach Level '+featureLevel('arcade')+' to play Mini Games.',403);
  const profile=sql.prepare(`SELECT display_name,username FROM game_discord_profiles WHERE discord_id=?`).get(r.owner.slice(8));
- return {id,level:playerProgress(w.playerXp).level,style:0,name:profile?.display_name||profile?.username||'Player '+id.slice(0,4),cube:equippedCube(w),ready:false,ft:0,away:false,leaves:0};
+ return {id,look:equippedLook(w),level:playerProgress(w.playerXp).level,style:0,name:profile?.display_name||profile?.username||'Player '+id.slice(0,4),cube:equippedCube(w),ready:false,ft:0,away:false,leaves:0};
 }
 function resetReady(room){
  room.terms++;
@@ -74,6 +76,7 @@ function ask(sql,room,now){
 }
 function begin(sql,room,bank,now){
  if(room.friendsOnly&&room.players.some(p=>!permitted(sql,room,p.id)))reject('Only friends of the host can start this match.',403);
+ if(room.kind==='words')return startWordRound(sql,room,now);
  if(room.kind==='guess')return startGuess(room,now);
  if(room.wager)lockWagers(sql,room.players,now);
  if(room.wager)sql.prepare('UPDATE krillion_seats SET seen_at=? WHERE code=?').run(now,room.code);
@@ -84,11 +87,11 @@ const ranked=group=>group.map(p=>p.ft);
 function end(sql,r,winner,reason,now){
  sql.prepare('UPDATE krillion_seats SET locked_level=NULL WHERE code=?').run(r.code);
  const abandoned=r.players.filter(p=>p.out);
- if((winner||r.wager&&abandoned.length)&&!awardMatch(sql,r,winner,now)){
+ if(r.kind!=='words'&&(winner||r.wager&&abandoned.length)&&!awardMatch(sql,r,winner,now)){
   winner=null;reason=r.wager?'A player is unavailable. Wagers released.':'A player is unavailable.';
  }
  for(const p of abandoned)sql.prepare('DELETE FROM krillion_seats WHERE code=? AND player_id=?').run(r.code,p.id);
- if(r.kind!=='guess'&&r.kind!=='orb'&&r.history?.length===r.prompts?.length&&reason!=='Wager ended after repeated focus changes.'){
+ if(r.kind!=='words'&&r.kind!=='guess'&&r.kind!=='orb'&&r.history?.length===r.prompts?.length&&reason!=='Wager ended after repeated focus changes.'){
   for(const p of live(r))recordScore(sql,p.id,p.ft,0,now);
   r.finishedAt=now;
  }
@@ -151,7 +154,10 @@ function advance(sql,r,bank,now){
  if(r.phase==='lobby'||r.phase==='finished'){
   sql.prepare('DELETE FROM krillion_rooms WHERE code=?').run(r.code);wake(r.code);return null;
  }
- if(r.kind==='guess')guessResult(sql,r,guessTimeout(r,now),now);
+ if(r.kind==='words'){
+  if(r.phase==='race')guessResult(sql,r,resolveWordRound(sql,r,now),now);
+  else startWordRound(sql,r,now);
+ }else if(r.kind==='guess')guessResult(sql,r,guessTimeout(r,now),now);
  else if(r.kind==='orb')guessResult(sql,r,orbTimeout(r,now),now);
  else if(r.phase==='duel')tieResult(sql,r,now);
  else if(r.phase==='question')reveal(sql,r,bank,now);
@@ -167,16 +173,16 @@ function advance(sql,r,bank,now){
 }
 
 function packet(sql,r,id,bank,now,spectator=false,knownBoard,kind){
- const base={now,remaining:playsLeft(sql,id,now),keys:arcadeKeysLeft(JSON.parse(playerRow(sql,id).wallet),(r?.kind??kind)||'krillion',now),you:id,spectator};
+ const base={now,remaining:playsLeft(sql,id,now),keys:arcadeKeysLeft(JSON.parse(playerRow(sql,id).wallet),(r?.kind??kind)==='words'?'wordle':(r?.kind??kind)||'krillion',now),you:id,spectator};
  if(!r)return {...base,room:null};
  const {code,phase,deadline,revision,solo,wager,host,terms,index,turn,history,contenders,duel,lastDuel,winner,reason,keys}=r;
  const players=r.players.map(p=>({
-  id:p.id,name:p.name,level:p.level,style:p.style,bot:!!p.bot,hp:p.hp,bound:p.bound,cube:p.cube,ready:p.ready,ft:p.ft,out:!!p.out,stake:spectator?null:stakeView(sql,p.stake,id),
+  id:p.id,name:p.name,level:p.level,look:p.look,style:p.style,bot:!!p.bot,hp:p.hp,bound:p.bound,cube:p.cube,ready:p.ready,ft:p.ft,out:!!p.out,stake:spectator?null:stakeView(sql,p.stake,id),
   answered:Object.hasOwn(r.answers||{},p.id),next:r.next?.includes(p.id),
   ...(wager?{leaves:p.leaves,away:p.away}:{})
  }));
  const question=phase==='question'?describe(bank.get(r.prompts[index])):undefined;
- return {...base,room:{kind:r.kind||'krillion',orb:r.kind==='orb'?orbView(r,id,spectator):undefined,guess:r.kind==='guess'?guessView(r,id,knownBoard):undefined,code,phase,deadline,revision,solo,wager,host,terms,players,turn,question,index,rounds:r.prompts?.length??r.rounds??5,
+ return {...base,room:{kind:r.kind||'krillion',maxPlayers:r.maxPlayers,minutes:r.minutes,race:raceView(r,spectator?null:id),orb:r.kind==='orb'?orbView(r,id,spectator):undefined,guess:r.kind==='guess'?guessView(r,id,knownBoard):undefined,code,phase,deadline,revision,solo,wager,host,terms,players,turn,question,index,rounds:r.prompts?.length??r.rounds??5,
   listed:!!r.listed,allowWatch:mayWatch(r),friendsOnly:!!r.friendsOnly,ai:r.ai,
   bans:r.host===id&&phase==='lobby'?r.bans:undefined,
   comparison:!spectator&&r.finishedAt?comparison(sql,id,r.players.find(p=>p.id===id)?.ft||0,r.finishedAt):undefined,
@@ -196,6 +202,7 @@ function forfeit(sql,r,p,now){
  if(r.kind==='guess')end(sql,r,null,'A teammate left the match.',now);
  else if(r.kind==='orb')guessResult(sql,r,offlineOrb(r,p,now),now);
  else if(active.length===1)end(sql,r,active[0].id,'Last player standing',now);
+ else if(r.phase==='race'&&active.every(x=>x.rows.length===7))guessResult(sql,r,resolveWordRound(sql,r,now),now);
  else if(r.phase==='duel'){
   r.contenders=r.contenders.filter(id=>id!==p.id);delete r.answers[p.id];
   if(r.contenders.length===1)end(sql,r,r.contenders[0],'Tiebreak forfeit',now);
@@ -216,12 +223,13 @@ function operate(sql,r,id,cmd,bank,now){
    if((cmd.kind||'krillion')!==(r.kind||'krillion'))reject('This code belongs to a different Fun game.');
    if(r.kind==='guess'&&!r.hostRole)reject('That room is from an older game. Create a new room.',409);
    if(!permitted(sql,r,id))reject('This room is closed to you.',403);
-   if(r.players.length>=(r.kind==='guess'?2:4))reject('That room is full.');
+   if(r.players.length>=(r.maxPlayers??(r.kind==='guess'?2:4)))reject('That room is full.');
    if(r.wager)checkWager(sql,id,now);
    r.players.push(p);resetReady(r);
   }else{
-   const kind=['orb','guess'].includes(cmd.kind)?cmd.kind:'krillion';
+   const kind=['orb','guess','words'].includes(cmd.kind)?cmd.kind:'krillion';
 
+   if(kind==='words'&&(action==='solo'||cmd.wager))reject('Word races need at least two players and do not accept wagers.');
    if(kind==='guess'&&cmd.wager)reject('Harder or Easier is cooperative. Cards cannot be wagered.');
    const solo=action==='solo',wager=!solo&&cmd.wager===true;
    if(wager)checkWager(sql,id,now);
@@ -231,12 +239,13 @@ function operate(sql,r,id,cmd,bank,now){
    r={code,kind,solo,wager,host:id,friendsOnly:!solo&&cmd.friendsOnly===true,listed:!solo&&cmd.listed===true,
     allowWatch:!solo&&(cmd.allowWatch===undefined?!wager:cmd.allowWatch===true),
     rounds:kind==='guess'?10:kind==='orb'?3:promptCount(cmd.rounds),terms:1,revision:0,phase:'lobby',players:[p]};
+   if(kind==='words')wordSettings(r,cmd);
    if(kind==='guess')configureGuess(r,cmd);
    if(solo&&kind==='orb')addRivals(r,cmd.bots);
    if(solo&&kind==='guess'){
     if(!['easy','normal','hard'].includes(cmd.ai))reject('Choose Easy, Normal or Hard.');
     r.ai=cmd.ai;
-    r.players.push({id:rivalId,bot:true,name:'AI · '+cmd.ai,cube:p.cube,ready:true,ft:0,leaves:0});
+    r.players.push({id:rivalId,bot:true,name:'AI · '+cmd.ai,cube:rivalCube(r.players),ready:true,ft:0,leaves:0});
    }
    if(solo)begin(sql,r,bank,now);
   }
@@ -283,7 +292,7 @@ function operate(sql,r,id,cmd,bank,now){
    voteTier(r,id,cmd.tier);p.ready=false;
   }else if(action==='style'&&Number.isInteger(cmd.style)&&cmd.style>=0&&cmd.style<5){
    p.style=cmd.style;
-  }else if(action==='rounds'&&r.host===id&&r.kind!=='guess'&&r.kind!=='orb'){
+  }else if(action==='rounds'&&r.host===id&&r.kind!=='words'&&r.kind!=='guess'&&r.kind!=='orb'){
    const rounds=promptCount(cmd.rounds);
    if(rounds!==(r.rounds??5)){r.rounds=rounds;resetReady(r)}
   }else if(action==='stake'&&r.wager){
@@ -310,6 +319,7 @@ function operate(sql,r,id,cmd,bank,now){
    if(action==='guess')recordScore(sql,p.id,0,1,now);
    guessResult(sql,r,result,now);
   }
+  else if(r.kind==='words')guessResult(sql,r,raceGuess(sql,r,p,cmd,now),now);
   else if(r.kind==='orb')guessResult(sql,r,orbMove(r,p,cmd,now),now);
   else if(action==='next'&&r.phase==='reveal'){
    if(!r.next.includes(id))r.next.push(id);
@@ -358,7 +368,7 @@ export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard){
 export async function krillionRequest(db,record,request,url,body,readJson){
  if(!db.immediate)reject('GDKrillion requires the game server.',503);
  if(!body&&url.searchParams.get('cards')==='1')return stakeChoices(db,record,url);
- const id=record.player_id,kind=['guess','orb'].includes(url.searchParams.get('kind'))?url.searchParams.get('kind'):'krillion';
+ const id=record.player_id,kind=['guess','orb','words'].includes(url.searchParams.get('kind'))?url.searchParams.get('kind'):'krillion';
  if(!body&&(url.searchParams.has('board')||url.searchParams.has('browse'))){
   return db.immediate(sql=>{
    player(sql,id);

@@ -19,9 +19,11 @@ export const arcadePuzzleGames=[
   accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','30 × 16 · 99 mines'],mount:mountMinesweeper},
  {id:'wordle',title:'Geometry Wordle',mode:'Word puzzle',description:'Find the five-letter GD level or creator. Play the daily challenge or keep going with 3,000 names in endless mode.',accent:'#b1fe77'}
 ];
+import {remixes} from './remixes.js';
 export function arcadeTabs(category){
- return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category">'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
-  '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'"><img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+'</button>').join('')+'</div>';
+ const totals={'geometry-dash':remixes.length,puzzle:arcadePuzzleGames.length,fun:3};
+ return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category"><button class="outline arcade-shop-link" data-arcade-shop>'+ico('shopBag')+gdText('Shop')+'</button>'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
+  '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'"><img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+'<small>'+totals[id]+' games</small></button>').join('')+'</div>';
 }
 function sprite(category,index){
  const {solution,colors,size}=nonogramPuzzle('normal',category,index);
@@ -48,8 +50,11 @@ export function arcadeFeatured(game,difficulty,wallet){
  if(game.id==='wordle')return `<div class="arcade-featured" data-feature="wordle"><div class="remix-preview arcade-featured-art">${gameArt(game)}
   <div class="remix-poster-copy"><small>Five letters · Seven guesses</small><h2>${gdText(title,'gold')}</h2><p>${description}</p></div></div>
   <div class="kr-menu"><button class="primary" data-arcade-play="daily">${ico('gamePlay')}${gdText('Daily')} ${ico('demonKey')} +2</button>
-  <button class="outline" data-arcade-play="endless">${gdText('Endless')} ${ico('demonKey')} +1</button></div>
-  <p class="mini-reward-window">${arcadeKeysLeft(wallet,'wordle')} / 5 Demon Keys left today · ${keyTimer()}</p></div>`;
+  <button class="outline" data-arcade-play="endless">${gdText('Endless')} ${ico('demonKey')} +1</button>
+  <button class="outline" data-krillion="host" data-fun-kind="words">${ico('gamePlay')}${gdText('Host race')}</button>
+  <button class="outline" data-krillion="join" data-fun-kind="words">${ico('slidePause')}${gdText('Join or resume')}</button>
+  <button class="outline" data-krillion="watch" data-fun-kind="words">${gdText('Spectate')}</button></div>
+  <p class="mini-reward-window">${ico('demonKey')}${arcadeKeysLeft(wallet,'wordle')} / 10 Demon Keys left today · ${keyTimer()}</p></div>`;
  return '<div class="arcade-featured" data-feature="'+game.id+'"><div class="remix-preview arcade-featured-art">'+gameArt(game)+
   '<div class="remix-poster-copy"><small>'+game.mode+'</small><h2>'+gdText(title,'gold')+'</h2><p>'+description+'</p></div></div>'+
   '<div class="arcade-launch"><div class="arcade-difficulties" role="group" aria-label="Difficulty">'+arcadeDifficulties.map((id,i)=>
@@ -57,7 +62,7 @@ export function arcadeFeatured(game,difficulty,wallet){
    '<img src="/assets/faces/'+id+'.webp" alt=""><span>'+gdText(label(id))+
    '<small>'+sizes[i]+'</small><small>'+ico('demonKey')+' +'+puzzlePayout[id]+'</small></span></button>').join('')+'</div>'+
   '<button type="button" class="game-play-button primary" data-arcade-play aria-label="Play '+title+'">'+ico('gamePlay')+gdText('Play')+'</button></div>'+
-  '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,game.id)+' / 5 Demon Keys left for '+title+' today · '+keyTimer()+'</p></div>';
+  '<p class="mini-reward-window">'+ico('demonKey')+arcadeKeysLeft(wallet,game.id)+' / 10 Demon Keys left for '+title+' today · '+keyTimer()+'</p></div>';
 }
 
 const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.52],
@@ -118,7 +123,7 @@ export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
    if(!dialog.open)return;
    let assisted=false,done=false;
    const report=message=>{if(dialog.open&&root.contains(board))result.textContent=message};
-   result.textContent=run.keysRemaining+' / 5 Demon Keys available today';
+   result.textContent=run.keysRemaining+' / 10 Demon Keys available today';
    const board=document.createElement('div');
    root.replaceChildren(board);
    async function finish(answer){
@@ -131,7 +136,7 @@ export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
      try{
       const {result:reward,wallet}=await gameCommand('puzzle.finish',{token:run.token,answer},'changed',{requestId});
       applyWallet(wallet);
-      report('Board clear! +'+reward.demonKeys+' Demon '+(reward.demonKeys===1?'Key':'Keys')+' · '+reward.keysRemaining+' / 5 left today');
+      report('Board clear! +'+reward.demonKeys+' Demon '+(reward.demonKeys===1?'Key':'Keys')+' · '+reward.keysRemaining+' / 10 left today');
      }catch(e){
       if(!root.contains(board))return;
       report(e.message);

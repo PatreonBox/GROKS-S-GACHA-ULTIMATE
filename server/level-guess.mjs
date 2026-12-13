@@ -4,7 +4,7 @@ import {difficulties} from '../web/drop-access.js';
 import {reject} from './game-http.mjs';
 
 export const live=r=>r.players.filter(p=>!p.out);
-const tiers=[...difficulties,'Impossible','Unrated'];
+const tiers=difficulties;
 const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const normalize=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const clueWords=new Set([...tiers,'Tiny','Short','Medium','Long','XL','Platformer','Unlisted'].map(normalize));

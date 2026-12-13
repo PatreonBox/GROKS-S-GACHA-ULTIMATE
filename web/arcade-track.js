@@ -25,9 +25,10 @@ const fun=['music/holy-place-3','music/epic-battle','music/tidal-wave-vorlex','m
 const storageKey='gdk.puzzleMusic.v1';
 
 export function arcadeTrack(name,sound){
- const list=name==='puzzles'?puzzles:name==='fun'?fun:[name];
- const key=name==='fun'?'gdk.funMusic.v1':storageKey;
- let index=0,repeat=list.length===1;
+ const themed=name==='puzzles'||name==='fun';
+ const list=name==='puzzles'?puzzles:name==='fun'?fun:[name,...puzzles.filter(id=>id!==name)];
+ const key=name==='fun'?'gdk.funMusic.v2':themed?storageKey+'.2':'gdk.courseMusic.'+name;
+ let index=0,repeat=false;
  if(list.length>1){
   try{
    const saved=JSON.parse(localStorage.getItem(key));
@@ -70,7 +71,7 @@ export function arcadeTrack(name,sound){
  listen(document,'gdlb-game-sound',sync);
  for(const event of ['pointerdown','keydown'])listen(document,event,()=>{if(blocked)sync()});
  return {
-  title:name==='fun'?'Fun playlist':'Puzzle playlist',titles:list.map(key=>tracks[key]||key),
+  title:name==='fun'?'Fun playlist':themed?'Puzzle playlist':'Training playlist',titles:list.map(key=>tracks[key]||key),
   get index(){return index},get repeat(){return repeat},
   select,toggleRepeat(){if(list.length>1){audio.loop=repeat=!repeat;save()}},
   onChange(fn){listen(events,'change',fn)},

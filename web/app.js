@@ -249,7 +249,7 @@ function indexDemons(){
  }
  indexCardModes(rankRows.values());
  const ranked=demonRecords.filter(d=>d.status==='MainList');
- extremeCount=ranked.length;
+ extremeCount=new Set(ranked.map(d=>d.id)).size;
  const count=$('tierNav').querySelector('[data-extreme-count]');
  if(count)count.textContent=small(extremeCount)+' levels';
  updateFeatured(ranked.slice(0,5));

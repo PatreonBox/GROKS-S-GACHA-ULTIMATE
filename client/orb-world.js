@@ -2,7 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cubeFaceUrl} from '../web/cube-appearance.js';
+import {makeKingdomCube,disposeCubeModel} from './kingdom-cubes.js';
 
 const colors={green:0x1cff7a,red:0xff324b,blue:0x19aaff,pink:0xff32bd,black:0x161123,yellow:0xffd928};
 const tau=Math.PI*2,V=T.Vector3;
@@ -84,11 +84,10 @@ export async function orbWorld(canvas,actions){
    for(const dy of [-1,1])
     box(hall,m,x,1.65+dy*.365,-5.56,.16,.98,.15).rotation.z=-.66*side*dy;
   }
-  for(let i=0;i<10;i++){
-   const x=side*(4+i*.65);
-   mesh(hall,new T.ConeGeometry(.45,1.2,4),edge,x,1.2,-3).rotation.y=.785;
-   box(hall,m,x,.62,-3,.6,.08,.55);
-  }
+  // The side rails join the pillars and sit below the sight line.
+  box(hall,edge,side*6.42,-.46,-3.85,6,1.52,1);
+  box(hall,brass,side*6.42,.32,-3.85,6,.08,1);
+  box(hall,m,side*6.42,.22,-3.34,6,.05,.02);
  }
  // Dark lacquer playing surface and machined inlays.
  const felt=lit(0x183743,.24,.75),rail=lit(0x622e29,.25,.38);
@@ -195,23 +194,28 @@ export async function orbWorld(canvas,actions){
   const o=mesh(arcs,new T.TorusGeometry(.965,.027,7,40,1.47),rune);
   o.rotation.z=tau*i/3;
  }
- const logoMap=texture(448,96,(c,w,h)=>{
-  c.fillStyle='#fffbe2';c.fillRect(0,0,w,h);c.fillStyle='#4b1712';c.font='bold 55px sans-serif';
-  c.textAlign='center';c.fillText('GD KINGDOM',w/2,68);
- });
  const items={scan:orb('blue',.338),amp:orb('black',.338),drink:model(drink,.89),cuffs:model(cuffs,1.05),heal:model(heal,1)};
- items.drink.rotation.z=-.17;items.cuffs.rotation.x=2.15;
+ items.cuffs.rotation.x=2.15;
  items.heal.children[0].rotation.y=-1.31;
- mesh(items.heal,new T.PlaneGeometry(.68,.148),flat(0xffffff,{map:logoMap}),0,.04,.055).rotation.x=-.49;
+ // Center each prop on its actual mesh bounds, regardless of the GLB pivot.
+ for(const key of ['drink','heal','cuffs']){
+  const prop=items[key],stand=new T.Group();
+  stand.add(prop);
+  const bounds=new T.Box3().setFromObject(prop,true);
+  prop.position.sub(bounds.getCenter(new V()));
+  stand.userData.rest=bounds.getSize(new V()).y/2+.158;
+  items[key]=stand;
+ }
  Object.values(items).forEach(x=>x.removeFromParent());
  const pads=[],targets=[],pickables=[];
  const empty=flat(0x475666);
  function hit(parent,x,y,z,w,h,d,what){
   const o=box(parent,empty,x,y,z,w,h,d);o.visible=false;o.userData=what;pickables.push(o);
  }
- for(let i=0;i<4;i++){
-  const x=(i-1.5)*1.44,z=2.06-Math.abs(i-1.5)*.055;
+ for(let i=0;i<8;i++){
+  const x=[-2.59,-1.47,1.47,2.59][i%4],z=i<4?1.32:2.34;
   const base=group(scene,x,.12,z),accent=flat(0x558ba8);
+  base.scale.setScalar(.78);
   shadow(base,0,-.068,0,2.6,2.4);
   box(base,black,0,0,0,1.32,.18,1.08,.055);
   box(base,accent,0,.09,0,1.26,.04,1.03,.036);
@@ -220,21 +224,21 @@ export async function orbWorld(canvas,actions){
   shadow(base,0,.15,0,1.13,.7);hit(base,0,.36,0,1.34,.86,1.06,{slot:i});
   pads.push({base,accent});
  }
- for(let i=0;i<3;i++){
+ for(let i=0;i<4;i++){
   const base=group(scene),cube=group(base,0,.89,0);
   const frame=flat(tierColors[i]),side=lit(tierColors[i],.45,.32);
   shadow(base,0,.052,0,2.8,2.35);
   disk(base,black,0,.11,0,.893,.15);disk(base,frame,0,.2,0,.812,.044);
   disk(base,edge,0,.23,0,.77,.04);
-  box(cube,side,0,0,0,1.1,1.1,1.1,.075);
-  box(cube,black,0,0,.516,1.07,1.07,.09,.035);
-  const face=flat(0xffffff,{transparent:true,alphaTest:.04});
-  mesh(cube,new T.PlaneGeometry(1.047,1.047),face,0,0,.569);
+  box(base,side,0,.81,-.58,1.45,1.43,.35,.155);
+  box(base,dark,0,.86,-.37,1.32,1.22,.16,.075);
+  for(const dir of [-1,1])box(base,side,dir*.69,.41,.07,.17,.32,.87,.08);
+  disk(base,black,0,-.43,0,.53,1.02);
   const bind=model(cuffs,2.07);cube.add(bind);bind.position.set(.02,-.17,.72);bind.rotation.set(2.12,.2,.14);bind.visible=false;
   const marker=mesh(base,new T.OctahedronGeometry(.127),gold,0,1.84,0);
   marker.scale.y=1.47;
   hit(base,0,.92,0,1.34,1.54,1.34,{seat:i});
-  targets.push({base,cube,face,frame,side,marker,bind});
+  targets.push({base,cube,frame,side,marker,bind});
  }
  const streak=mesh(scene,new T.CylinderGeometry(.048,.089,1,12),rune);
  const burst=group(scene);
@@ -259,27 +263,30 @@ export async function orbWorld(canvas,actions){
   else if(p?.seat!=null)actions.choose(targets[p.seat].id);
  }
  canvas.addEventListener('pointermove',over);canvas.addEventListener('pointerleave',leave);canvas.addEventListener('click',click);
- const textureLoader=new T.TextureLoader();
+
  function setPortrait(t,p){
   t.id=p.id;
-  const load=url=>{
-   if(!url||closed||p.id!==t.id)return;
-   const tex=track(textureLoader.load(url));tex.colorSpace=T.SRGBColorSpace;
-   t.face.map=tex;t.face.needsUpdate=true;
-  };
-  if(p.cube?.kit)cubeFaceUrl(p.cube).then(load).catch(()=>load(p.cube.icon));
-  else load(p.cube?.icon||'/assets/player-cube.png');
+  if(t.avatar){t.cube.remove(t.avatar);disposeCubeModel(t.avatar)}
+  const avatar=makeKingdomCube(p.cube);
+  const bounds=new T.Box3().setFromObject(avatar.children[0],true),size=bounds.getSize(new V());
+  const scale=1.18/Math.max(size.x,size.y,size.z);
+  avatar.scale.setScalar(scale);
+  avatar.position.copy(bounds.getCenter(new V())).multiplyScalar(-scale);
+  avatar.position.z+=.14;
+  t.cube.add(avatar);t.avatar=avatar;
  }
  function update(data,event,id){
   const r=data.room,o=r.orb;
-  const players=r.players.filter(p=>p.id!==data.you||data.spectator).slice(0,3);
+  const players=r.players.filter(p=>p.id!==data.you||data.spectator).slice(0,4);
   players.forEach((p,i)=>{
-   const t=targets[i],x=players.length===1?0:players.length===2?(i?2.39:-2.39):3*(i-1);
-   t.base.visible=true;t.base.position.set(x,0,x?-1.1:-2.64);t.base.rotation.y=-x*.127;
+   const t=targets[i],x=players.length===4?[-3.06,-1.14,1.14,3.06][i]:
+    players.length===1?0:players.length===2?(i?2.39:-2.39):3*(i-1);
+   const back=Math.abs(x)<1.5;
+   t.base.visible=true;t.base.position.set(x,back?.8:0,back?-2.7:-1.1);t.base.rotation.y=-x*.127;
    if(t.id!==p.id)setPortrait(t,p);
-   t.base.position.y=x?0:.72;t.alive=p.hp>0&&!p.out;
+   t.alive=p.hp>0&&!p.out;
    t.side.color.set(t.alive?tierColors[r.players.indexOf(p)]:0x3b4451);
-   t.face.color.set(t.alive?0xffffff:0x56545e);
+
    t.bind.visible=!!p.bound;
   });
   targets.slice(players.length).forEach(t=>t.base.visible=false);
@@ -290,7 +297,7 @@ export async function orbWorld(canvas,actions){
    to.copy(target?target.base.position:new V(0,0,3.3));to.y+=1;
    if(items[event.action]){
     fly.add(items[event.action].clone());
-    const old=pads.find(p=>p.key===event.action);
+    const old=pads[event.slot];
     from.copy(old&&event.actor===data.you?old.base.position:targets.find(t=>t.id===event.actor)?.base.position||new V(0,0,-2));from.y=.62;
     if(event.action!=='cuffs')to.copy(center.position);
    }
@@ -305,7 +312,7 @@ export async function orbWorld(canvas,actions){
  function resize(){
   const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
   renderer.setSize(w,h,false);camera.aspect=w/h;
-  camera.fov=34*Math.max(1,1.33/camera.aspect);camera.updateProjectionMatrix();
+  camera.fov=33.5*Math.max(1,1.46/camera.aspect);camera.updateProjectionMatrix();
  }
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  const up=new V(0,1,0),direction=new V();
@@ -322,8 +329,8 @@ export async function orbWorld(canvas,actions){
   lampLight.intensity=32*intensity;beam.uniforms.strength.value=.09*intensity;
   bulbGlow.material.opacity=.82*intensity;bulbMat.color.setScalar(intensity);
   ambient.intensity=.29+.29*intensity;front.intensity=.5+.42*intensity;
-  camera.position.set(Math.sin(t*.43)*.13+power*Math.sin(t*80)*.09,6.15+power*Math.cos(t*91)*.11,9.5);
-  camera.lookAt(0,1.06,0);
+  camera.position.set(Math.sin(t*.43)*.13+power*Math.sin(t*80)*.09,6.3+power*Math.cos(t*91)*.11,9.06);
+  camera.lookAt(0,.95,0);
   const activeColor=age<1.3&&move?.action==='scan'?(age<.46?'green':o.scan||'green'):
    age<.8&&move?.color?move.color:o.amp?'pink':o.scan||'green';
   const tint=colors[activeColor];
@@ -334,7 +341,7 @@ export async function orbWorld(canvas,actions){
   center.scale.setScalar(1+.022*Math.sin(t*3.8)+.15*Math.max(0,Math.sin(ease(elapsed*3)*Math.PI)));
   pads.forEach((p,i)=>{
    if(p.item){
-    p.item.position.y=.56+Math.sin(t*2.4+i)*.03+(i===hover?.1:0);
+    p.item.position.y=(p.item.userData.rest??(.55+Math.sin(t*2.4+i)*.03))+(i===hover?.1:0);
     p.item.rotation.y=.23*Math.sin(t*1.55+i);
    }
    p.accent.color.set(hover===i&&p.item?0xffea77:p.item?0x4de6df:0x304963);
@@ -378,6 +385,7 @@ export async function orbWorld(canvas,actions){
  return {update,select(id){selected=id},destroy(){
   closed=true;cancelAnimationFrame(frame);observer.disconnect();
   canvas.removeEventListener('pointermove',over);canvas.removeEventListener('pointerleave',leave);canvas.removeEventListener('click',click);
+  for(const t of targets)if(t.avatar)disposeCubeModel(t.avatar);
   resources.forEach(r=>r.dispose());renderer.dispose();renderer.forceContextLoss();
  }};
 }

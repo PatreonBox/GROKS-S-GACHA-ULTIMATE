@@ -65,7 +65,7 @@ export function remixGuide(remix,cubeIcon,{endless=false}={}){
  const tip=endless?(endlessTips[remix.mark]??remixTips[remix.mark]):remixTips[remix.mark];
  return {id:remixGuideId(remix),name:remix.name,color:remix.color,icon:arcadeSprites[remix.mode]||cubeIcon,
   keys:['Space','↑','W'],touch:mode.touch,tips:[mode.basics,tip],
-  outcome:endless?'Steer into Demon Keys and survive for XP. Each course pays up to five keys per UTC day across both modes. Endless courses also share a '+endlessKeyLimit+
+  outcome:endless?'Steer into Demon Keys and survive for XP. All Endless courses share a '+endlessKeyLimit+
    '-key limit per '+endlessKeyResetHours+'-hour window.':
    'Reach 100% to clear the course and earn available Demon Keys.'};
 }

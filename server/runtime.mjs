@@ -216,7 +216,7 @@ const server=http.createServer(async(req,res)=>{
   res.end();
  }
 });
-server.listen(port,'0.0.0.0',()=>console.log('GD Lvl battles is listening on port '+port));
+server.listen(port,process.env.GAME_PREVIEW_LOCAL==='1'?'127.0.0.1':'0.0.0.0',()=>console.log('GD Lvl battles is listening on port '+port));
 for(const signal of ['SIGTERM','SIGINT']){
  process.once(signal,()=>{clearInterval(reportTimer);clearInterval(arenaTimer);clearInterval(seasonTimer);clearInterval(deletionTimer);server.close(()=>sqlite.close());});
 }

@@ -1269,7 +1269,7 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
   insert.run(player_id,6508283,JSON.stringify({copies:0}));
   const stats=request('/api/game?view=profile',sessionCookie);
   assert.deepEqual((await (await worker.fetch(stats,configure(stats))).json()).profile,
-   {rep:0,repPlace:1,badges:[],coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:campaignStages.length});
+   {arcade:{clears:0,seconds:0,merge:0,saw:0,wordWins:0,orbWins:0},army:{trilogies:0,stages:0},look:{},rep:0,repPlace:1,badges:[],coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:campaignStages.length});
   assert.equal((await (await game(sessionCookie)).json()).wallet.coins,150);
   for(let i=0;i<2;i++){
    const guide=new Request(to('/api/game'),{method:'POST',headers:{Cookie:sessionCookie,
@@ -2823,9 +2823,9 @@ test('private tester seats bind to verified Discord identities and rankings show
  }finally{sqlite.close();}
 });
 
-test('music and sound effects default to 50% and can be adjusted independently all the way to silence',()=>{
+test('music defaults to 44% and effects to 50% and can be adjusted independently all the way to silence',()=>{
  const original=[audioPercent('music'),audioPercent('sfx')];let events=0;
- assert.deepEqual(original,[50,50]);
+ assert.deepEqual(original,[44,50]);
  const stop=onAudioLevels(()=>events++);
  try{
   setAudioPercent('sfx',25);setAudioPercent('music',0);
@@ -3055,7 +3055,7 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
  const preview=await begin(owner,'nonogram','easy');
  await f.command(owner,'puzzle.preview',{token:preview.token});
  await f.command(owner,'puzzle.finish',{token:preview.token,answer:picture(preview)},400);
- for(const [difficulty,amount] of [['easy',1],['normal',2],['hard',2],['normal',0]]){
+ for(const [difficulty,amount] of [['easy',1],['normal',2],['hard',3],['hard',3],['normal',1],['normal',0]]){
   const run=await begin(player,'nonogram',difficulty);
   const token=run.token;
   await f.command(player,'puzzle.preview',{token},403);
@@ -3558,7 +3558,10 @@ test('Harder or Easier votes select the full catalog, including cards beyond the
  r=(await f.act(b,'style',r,{style:3})).room;
  assert.equal(r.players[1].style,3);assert.equal(r.players[1].level,40);
  r=await f.start(r);
- assert.equal(r.guess.tier,-1);assert.ok(r.guess.total>300000);
+ assert.equal(r.guess.tier,-1);const menu=new Set();
+ for(const tier of ['Auto','Easy','Normal','Hard','Harder','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon'])
+  for(const row of await tradePool(tier))menu.add(row[0]);
+ assert.equal(r.guess.total,menu.size);
  const cardId=10565740;
  assert.ok(!r.guess.cards.some(c=>c.id===cardId));
  r=(await f.act(a,'choose',r,{cardId})).room;
@@ -3627,4 +3630,92 @@ test('Solo orbs support one to three AI rivals, single-use tools, skipped turns,
   assert.equal(r.orb.actor,r.players[2]?.id||a.id);assert.equal(r.players[1].bound,false);
   await f.act(a,'leave',r);
  }
+});
+
+import {dealItems} from '../server/orb-match.mjs';
+import {racePoints} from '../server/geometry-words.mjs';
+
+test('Orb stages draw with replacement, keep unused slots and refill after the eighth slot is used',async t=>{
+ const pool=['drink','scan'],pick=()=>1;
+ let slots=dealItems([],1,pool,pick);
+ assert.deepEqual(slots,Array(8).fill(null));
+ slots=dealItems(slots,2,pool,pick);
+ assert.deepEqual(slots.filter(Boolean),['scan','scan']);
+ slots=dealItems(slots,3,pool,()=>0);
+ assert.deepEqual(slots.filter(Boolean),['scan','scan','drink','drink','drink','drink']);
+ slots=dealItems(slots,3,pool,pick);
+ assert.equal(slots.length,8);assert.equal(slots[7],'scan');
+ slots[5]=null;assert.equal(dealItems(slots,3,pool,pick)[5],'scan');
+ const f=krFixture(t,1),[a]=f.users;
+ let r=(await f.act(a,'solo',null,{kind:'orb',bots:3})).room;
+ assert.equal(new Set(r.players.map(p=>p.cube.kit)).size,4);
+ assert.deepEqual(r.orb.items,Array(8).fill(null));
+ for(const count of [2,6,8]){
+  const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
+  raw.core.bag=['yellow'];
+  f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
+  r=(await f.act(a,'pulse',r,{target:a.id})).room;
+  assert.equal(r.orb.items.filter(Boolean).length,count);
+ }
+ await f.act(a,'use',r,{slot:8},400);
+ r=(await f.act(a,'use',r,{slot:7,target:r.players[1].id})).room;
+ assert.equal(r.orb.items[7],null);
+});
+test('Five-seat word race keeps words private, stops at the first solve and rejects late guesses',async t=>{
+ const f=krFixture(t,5),[a,b]=f.users,kind='words';
+ for(const options of [{maxPlayers:6},{minutes:2},{minutes:8},{rounds:11},{wager:true}])await f.act(a,'host',null,{kind,...options},400);
+ let r=(await f.act(a,'host',null,{kind,rounds:2,minutes:7,maxPlayers:5,listed:true})).room;
+ for(const u of f.users.slice(1))r=(await f.act(u,'join',r,{kind})).room;
+ const watcher=f.player('viewer',40);
+ await f.act(watcher,'join',r,{kind},400);
+ assert.equal((await f.json(watcher,krApi+'?browse=join&kind=words')).rooms.length,0);
+ r=await f.start(r);
+ assert.equal(r.players.length,5);assert.equal(r.phase,'race');
+ assert.equal(r.race.answer,undefined);assert.equal(r.race.used,undefined);
+ const state=()=>JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
+ const first=state().race.answer;
+ const testWord=first==='GRIEF'?'LIMBO':'GRIEF';
+ r=(await f.act(b,'word',r,{word:testWord,attempt:0})).room;
+ assert.equal(r.race.boards[1].rows[0].word,testWord);
+ for(const x of [await f.act(a),await f.json(watcher,krApi+'?watch='+r.code)]){
+  const row=x.room.race.boards[1].rows[0];
+  assert.equal(row.word,undefined);assert.equal(row.marks.length,5);
+  assert.equal(x.room.race.answer,undefined);
+ }
+ const previous=r;
+ r=(await f.act(a,'word',r,{word:first,attempt:0})).room;
+ assert.equal(r.phase,'intermission');assert.equal(r.race.answer,first);
+ await f.act(b,'word',previous,{word:first,attempt:1},409);
+ const expire=()=>f.sqlite.prepare('UPDATE krillion_rooms SET deadline=1,game=json_set(game,\'$.deadline\',1) WHERE code=?').run(r.code);
+ expire();r=(await f.act(a)).room;
+ assert.equal(r.race.round,2);assert.notEqual(first,state().race.answer);
+ const second=state().race.answer;
+ r=(await f.act(a,'word',r,{word:second,attempt:0})).room;
+ assert.equal(r.phase,'finished');assert.equal(r.winner,a.id);assert.equal(r.keys,1);
+ assert.equal((await f.act(a)).keys,9);
+});
+test('Word race timeout uses each player’s best row and shares a positive tie',async t=>{
+ assert.equal(racePoints(['hit','absent','near','near','hit']),6);
+ const f=krFixture(t,2),[a,b]=f.users,kind='words';
+ let r=(await f.act(a,'host',null,{kind,maxPlayers:2,rounds:1,minutes:3})).room;
+ r=(await f.act(b,'join',r,{kind})).room;r=await f.start(r);
+ f.sqlite.prepare("UPDATE krillion_rooms SET game=json_set(game,'$.race.answer','GRIEF') WHERE code=?").run(r.code);
+ for(const player of [a,b])r=(await f.act(player,'word',r,{word:'LIMBO',attempt:0})).room;
+ f.sqlite.prepare("UPDATE krillion_rooms SET deadline=1,game=json_set(game,'$.deadline',1) WHERE code=?").run(r.code);
+ r=(await f.act(b)).room;
+ assert.equal(r.phase,'finished');assert.equal(r.winner,null);
+ assert.deepEqual(r.race.results,[a.id,b.id]);assert.equal(r.race.boards[0].best,1);
+});
+test('Shop transactions validate prices, badges and privacy on the server',async t=>{
+ const f=krFixture(t),[a,b]=f.users;
+ const order=(id,buy,status=200)=>f.command(a,'profile.cosmetic',{id,type:'banner',buy,price:0},status);
+ await order('banner-1',false,400);await order('banner-10',true,400);
+ assert.equal((await order('banner-1',true)).wallet.gems,2);
+ assert.equal((await order('banner-1',true)).wallet.gems,2);
+ const view=()=>f.json(b,'/api/players?player='+a.id+'&source=social');
+ assert.equal((await view()).stats.look.banner,'banner-1');
+ await f.command(a,'profile.privacy',{shareArmy:false,shareArcade:false});
+ const publicView=(await view()).stats;
+ assert.equal(publicView.army,undefined);assert.equal(publicView.arcade,undefined);
+ assert.ok((await f.json(a,'/api/game?view=profile')).profile.army);
 });

@@ -18,7 +18,7 @@ export async function arcadeRankings(db,viewer,params,options){
   reject('Choose a training game or an Endless course.');
  if(options.hidden&&!options.testRankingOwners)return {rows:[],hidden:true};
  const scope=rankScope(options);
- const {results}=await db.prepare(`SELECT s.score,s.player_id,
+ const {results}=await db.prepare(`WITH ranked AS (SELECT s.score,s.player_id,s.recorded_at,
   COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),l.alias,'Player ' || substr(p.player_id,-4)) AS name,
   d.discord_id,d.avatar_hash,d.default_avatar_index,
   RANK() OVER (ORDER BY s.score DESC) AS rank
@@ -27,7 +27,8 @@ export async function arcadeRankings(db,viewer,params,options){
   LEFT JOIN game_scores l ON l.player_id=p.player_id
   WHERE s.mode=? AND s.course=? AND ${scope.where}
    AND (COALESCE(json_extract(p.wallet,'$.profileHidden'),0)=0 OR p.player_id=?)
-  ORDER BY s.score DESC,s.recorded_at,s.player_id LIMIT 25`)
-  .bind(mode,course,...scope.args,viewer.player_id).all();
- return {rows:results.map(row=>({rank:row.rank,name:row.name,avatar:discordAvatar(row),score:row.score,mine:row.player_id===viewer.player_id}))};
+  ), leaders AS (SELECT * FROM ranked ORDER BY score DESC,recorded_at,player_id LIMIT 25)
+  SELECT * FROM leaders UNION SELECT * FROM ranked WHERE player_id=? ORDER BY score DESC,recorded_at,player_id`)
+  .bind(mode,course,...scope.args,viewer.player_id,viewer.player_id).all();
+ return {myRank:results.find(row=>row.player_id===viewer.player_id)?.rank||null,rows:results.slice(0,25).map(row=>({id:row.player_id,rank:row.rank,name:row.name,avatar:discordAvatar(row),score:row.score,mine:row.player_id===viewer.player_id}))};
 }

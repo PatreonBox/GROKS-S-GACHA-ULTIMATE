@@ -37,10 +37,10 @@ test('Demon Key caps are shared by mode, separate per game, and reset at midnigh
  assert.equal(creditArcadeKeys(wallet,86407629,5,last),3);
  assert.equal(creditArcadeKeys(wallet,86407629,1,last),0);
  assert.equal(creditArcadeKeys(wallet,'nonogram',3,last),3);
- assert.equal(arcadeKeysLeft(wallet,'minesweeper',last),5);
+ assert.equal(arcadeKeysLeft(wallet,'minesweeper',last),10);
  assert.equal(arcadeKeysLeft(wallet,86407629,last+1),5);
  assert.equal(creditArcadeKeys(wallet,86407629,2,last+1),2);
- assert.equal(arcadeKeysLeft(wallet,'nonogram',last+1),5);
+ assert.equal(arcadeKeysLeft(wallet,'nonogram',last+1),10);
 });
 
 test('puzzle presets keep the requested sizes, safe first reveals, and valid picture clues',()=>{

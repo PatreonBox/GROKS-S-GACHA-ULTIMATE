@@ -74,7 +74,7 @@ export function guessScene(data,draft){
  <section class="guess-deck"><h3>${gdText(nameOf(g.tier))} · ${(g.total||0).toLocaleString()} cards</h3>
  <div class="guess-filters">
   <input type="search" aria-label="Filter levels" placeholder="Name, creator or ID" data-guess-filter="filter" value="${esc(draft.filter)}">
-  ${g.tier===-1?filterBy(g,draft,'difficulty','All difficulties',[...difficulties,'Impossible','Unrated']):''}
+  ${g.tier===-1?filterBy(g,draft,'difficulty','All difficulties',difficulties):''}
   ${filterBy(g,draft,'initial','Starts with',[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'])}
   ${filterBy(g,draft,'length','Any length',['Tiny','Short','Medium','Long','XL','Platformer','Unlisted'])}
   <select data-guess-filter="marked" aria-label="Crossed levels"><option value="">All cards</option><option value="remaining" ${draft.marked==='remaining'?'selected':''}>Remaining</option><option value="crossed" ${draft.marked==='crossed'?'selected':''}>Crossed</option></select>

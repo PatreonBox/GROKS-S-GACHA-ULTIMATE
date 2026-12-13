@@ -139,7 +139,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    roles.innerHTML=profileRoles(values.roles);
    if(values.bugHunter)hunterBadge.innerHTML=bugHunterBadge();
    for(const entry of stats.querySelectorAll('[data-player-stat]')){
-    const value=values[entry.dataset.playerStat]||0,total=values[entry.dataset.playerTotal];
+    const value=entry.dataset.playerStat.split(".").reduce((obj,key)=>obj?.[key],values)||0,total=values[entry.dataset.playerTotal];
     const exact=numberFormat.format(value)+(Number.isFinite(total)?' / '+numberFormat.format(total):'');
     entry.textContent=compactStat(value)+(Number.isFinite(total)?' / '+compactStat(total):'');
     if(entry.dataset.playerStat==='rep'){entry.textContent+=' pts';entry.title=exactAmount(value)+' trade points';}

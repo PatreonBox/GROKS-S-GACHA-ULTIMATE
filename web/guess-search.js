@@ -1,6 +1,6 @@
 // Keep all-level indexing and bulk crosses off the animation thread. Only one page returns to the DOM.
 import {difficulties} from './drop-access.js';
-const tiers=[...difficulties,'Impossible','Unrated'];
+const tiers=difficulties;
 const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
 const pageSize=12,entries=[];
 let state={},filters=[],loading=true,failed=false;

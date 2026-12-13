@@ -7,11 +7,11 @@ const tools={
  amp:['Amplify','Fuse the black orb with the core. Your next red pulse deals 2 HP. Yellow spends the boost.'],
  drink:['Heliopolis','Discard and reveal one charge. Keep your turn.'],
  cuffs:['Cuffs','Select a rival first. That AI cube skips its next turn. Solo only.'],
- heal:['Recovery','Restore 1 HP. Works at 2 or 3 HP in rounds 1 and 2.']
+ heal:['Recovery','Restore 1 HP. Works at 2 or 3 HP in stage 2.']
 };
 export const orbGuide=`<details class="kr-help"><summary>How to play &amp; rewards</summary>
  <p>Pick your own cube or a rival, then tap Pulse. Red costs the target 1 HP. Yellow is safe. A yellow on yourself gives you another turn. The timer plays for you if it runs out.</p>
- <p>Tap a pad to use it before your pulse. Empty cores refill with a new mix and four fresh tools. Recovery shuts down in round 3. After five refills, every charge is red.</p>
+ <p>Tap a pad to use it before your pulse. Start with no items. Draw two on the second load and four on every load from stage 3. You keep unused items, including duplicates, up to eight. Recovery shuts down in stage 3. After five loads, every charge is red.</p>
  ${Object.values(tools).map(([name,info])=>`<p><b>${name}</b> · ${info}</p>`).join('')}
  <p>Win 1 Demon Key solo or 2 with players, up to 5 a day. Only multiplayer rooms can wager cards. The last cube standing takes the pot.</p>
  <details><summary>Model credits</summary>
@@ -67,7 +67,7 @@ export function mountOrb(root,{send,sound}){
   <div class="orb-table"><canvas aria-label="Orb table. Select a cube or an item."></canvas><div class="orb-counts"></div>
    <div class="orb-read" aria-live="polite"></div><div class="orb-turn"></div></div>
   <div class="orb-buttons"></div><div class="orb-tip" role="status"></div>
-  <div class="orb-command"></div><div class="orb-info"></div>`;
+  <div class="orb-command"></div>`;
  const get=s=>root.querySelector(s);
  const seat=id=>packet.room.players.find(p=>p.id===id);
  const name=id=>esc(seat(id)?.name||'Cube');
@@ -118,17 +118,16 @@ export function mountOrb(root,{send,sound}){
    ${!alive(p)?'<b>'+gdText(p.out?'Left':'Out')+'</b>':active?`<button data-aim="${esc(p.id)}" aria-pressed="${selected===p.id}" class="${selected===p.id?'primary':'outline'}">${gdText(selected===p.id?'Selected':p.id===you?'Self':'Target')}</button>`:p.bound?'<b>Cuffed</b>':''}
   </article>`).join('');
   colorPortraits(get('.orb-seats'),r.players);
-  get('.orb-counts').innerHTML=`<b>${o.counts[0]} red</b><b>${o.counts[1]} yellow</b>`;
+  get('.orb-counts').innerHTML=`<b>${o.counts[0]} red</b><b>${o.counts[1]} yellow</b><b>Stage ${o.round} · ${o.items?.filter(Boolean).length??0}/8</b>`;
   get('.orb-read').innerHTML=(o.scan?`<b class="${o.scan}">Only you · ${o.scan}</b>`:'')+(o.amp?'<b>Pink · 2×</b>':'');
   get('.orb-turn').innerHTML=`<strong>${label}</strong> ${last?line(last,name):'Select a cube, then pulse.'}`;
-  get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>`<button data-pad="${i}" class="outline pad-${k}" ${!active||!k?'disabled':''} title="${tools[k]?.[1]||''}">${gdText(tools[k]?.[0]||'Used')}</button>`).join('');
-  tip(finished?'':!alive(me)||spectator?'Watching the table':!myTurn?'Wait for your turn. Select a player’s name to open their profile.':'Tap an item to use it or choose a target. A yellow on yourself keeps the turn.');
+  get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>!k?'':`<button data-pad="${i}" class="outline pad-${k}" ${!active||!k?'disabled':''} title="${tools[k]?.[1]||''}">${gdText(tools[k]?.[0]||'Used')}</button>`).join('');
+  tip(finished?'':o.round===1?'Stage 1 · Count the charges. You’ll draw two items on the next load.':!alive(me)||spectator?'Watching the table':!myTurn?'Wait for your turn. Select a player card to open their profile.':'Use an item or pick a target. Yellow on yourself keeps the turn.');
   get('.orb-command').innerHTML=finished?`<div class="orb-result">
    <strong>${gdText(r.winner?you===r.winner?'You win!':'Last cube standing':'Match void','gold')}</strong>
    <p>${r.winner?name(r.winner)+(r.keys?' · +'+r.keys+' Demon Key'+(r.keys===1?'':'s'):'')+(r.wager?' · Won the '+r.players.length+'-card pot':''):esc(r.reason)}</p>
    ${r.solo?button('replay','Play again',true):''} ${button(spectator?'close':'leave','Return to Fun')}</div>`:
    active?`<button class="primary" data-pulse ${selected?'':'disabled'}>${gdText(o.amp?'Pulse ×2':'Pulse')} · ${selected===you?'Self':name(selected)}</button>`:'';
-  get('.orb-info').innerHTML=`<details><summary>Recent moves</summary>${[...o.log].reverse().map(e=>`<div>${line(e,name)}</div>`).join('')||'No moves yet.'}</details>`;
  }
  return {
   update(data){

@@ -1,3 +1,4 @@
+import {publicGameStats,equippedLook} from '../web/profile-cosmetics.js';
 import {maxKingdom,toggleKingdomRage} from './kingdom-admin.mjs';
 import {inviteDetails} from './referrals.mjs';
 import {activeFeedCopies} from '../web/card-feeding.js';
@@ -184,7 +185,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
  const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  const cachedRep=position?.repUnits??record.collection_rep;
  const records=!powerIsCurrent(record)||cachedRep==null?await inventory(db,record.player_id):null;
- return {badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
+ return {...publicGameStats(wallet),look:equippedLook(wallet),badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
   coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
   ...(showBadges&&record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
@@ -730,6 +731,8 @@ export function gameRoutes(readJson,hasArt){
      if(!current||activeBan(current)||current.player_id!==target)reject('This player profile is unavailable.',404);
      if(currentWallet.profileHidden&&!player.mine)reject('This player keeps their profile private.',403);
      const allowed=await socialPrivacy(db,viewer?.player_id,target,currentWallet);
+     if(!player.mine&&currentWallet.shareArmy===false)delete stats.army;
+     if(!player.mine&&currentWallet.shareArcade===false)delete stats.arcade;
      if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}
      return json({player,stats,showcases:{kingdom:shareKingdom&&(player.mine||currentWallet.shareKingdom!==false),bestCard:allowed.flexes&&stats.copies>0}});
     }

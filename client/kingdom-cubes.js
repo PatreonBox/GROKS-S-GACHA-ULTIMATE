@@ -21,6 +21,8 @@ function addGlow(model,canvas,width,height,centerY,depth){
  const plane=new THREE.PlaneGeometry(w,h),front=plane.toNonIndexed(),back=plane.toNonIndexed();
  plane.dispose();
  front.translate(0,centerY,depth/2+.015);
+ const uv=back.getAttribute('uv');
+ for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));
  back.rotateY(Math.PI).translate(0,centerY,-depth/2-.015);
  model.add(new THREE.Mesh(front,halo),new THREE.Mesh(back,halo));
 }

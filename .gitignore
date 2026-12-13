@@ -5,5 +5,7 @@ node_modules/
 dist/
 web/assets/
 web/data/
-web/fonts/
+web/fonts/*
+!web/fonts/arcade/
 *.sqlite*
+preview-saves/

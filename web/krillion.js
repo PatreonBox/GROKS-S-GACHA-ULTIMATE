@@ -1,3 +1,4 @@
+import {mountRace,raceGuide} from './word-race.js';
 import {mountOrb,orbGuide} from './orb-table.js';
 import {guessGuide,guessScene,guessGrid} from './level-guess.js';
 import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
@@ -10,13 +11,13 @@ import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 export {krillionFeature} from './krillion-ui.js';
 
-const playing=r=>r&&['question','duel','reveal','choose','ask','reply','pulse'].includes(r.phase);
+const playing=r=>r&&['question','duel','reveal','choose','ask','reply','pulse','race','intermission'].includes(r.phase);
 const endpoint='/api/krillion';
 export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  let draft={text:'',page:0},watchCode='';
- let orbTable,index,boardId;
- const funTitle=()=>kind==='orb'?'Orb Roulette':kind==='guess'?'Harder or Easier?':'GDKrillion';
- const guide=()=>kind==='orb'?orbGuide:kind==='guess'?guessGuide:help;
+ let race,orbTable,index,boardId;
+ const funTitle=()=>kind==='words'?'Geometry Wordle':kind==='orb'?'Orb Roulette':kind==='guess'?'Harder or Easier?':'GDKrillion';
+ const guide=()=>kind==='words'?raceGuide:kind==='orb'?orbGuide:kind==='guess'?guessGuide:help;
  const dialog=document.createElement('dialog');
  dialog.className='kr-dialog gd-list-board';dialog.setAttribute('aria-label',funTitle());
  dialog.innerHTML=`<div class="kr-scroll"><header><div>${gdText(funTitle(),'gold')}</div><span class="kr-connection">Connecting</span>${arcadeSettingsButton}
@@ -32,7 +33,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  let ping=0;
  const time=()=>Date.now()+offset;
  const clockLabel=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
- const music=arcadeTrack('fun',sound);
+ const music=arcadeTrack(kind==='words'?'puzzles':'fun',sound);
  const settings=mountArcadeSettings(dialog,{music,sound,matchTime:()=>playing(data?.room)?clockLabel(Math.max(0,Math.ceil((data.room.deadline-time())/1000))):''});
  music.play();
  function clock(){
@@ -44,7 +45,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
     remaining.innerHTML=gdText(clockLabel(sec),'gold');
     remaining.parentElement.classList.toggle('urgent',sec<=5);
    }
-   const max=({question:25,reveal:9,lobby:600,duel:15,choose:600,ask:600,reply:600,pulse:35})[r.phase];
+   const max=({question:25,reveal:9,lobby:600,duel:15,choose:600,ask:600,reply:600,pulse:35,race:r.minutes*60,intermission:5})[r.phase];
    remaining.parentElement.style.setProperty('--left',Math.min(1,left/max));
   }
   find('time').textContent=resetClock(time());
@@ -118,12 +119,12 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  function status(){
   const {room:r,you}=data;
   const daily=find('.kr-daily');
-  daily.textContent=data.keys+' / 5 keys left'+(kind==='guess'?'':' · '+data.remaining+' / 3 wagers left');
+  daily.textContent=data.keys+(kind==='words'?' / 10 keys left':' / 5 keys left')+(['words','guess'].includes(kind)?'':' · '+data.remaining+' / 3 wagers left');
   const info=find('.kr-meta');
-  const label=r?.phase==='lobby'?'Lobby · '+r.players.length+(r.kind==='guess'?'/2':'/4'):
-   r?.phase==='pulse'?'Round '+r.orb.round+' / 3':r?.phase==='duel'?'Tiebreak':r?.phase==='finished'?'Results':r?.kind==='guess'?
+  const label=r?.phase==='lobby'?'Lobby · '+r.players.length+'/'+(r.maxPlayers??(r.kind==='guess'?2:4)):
+   r?.phase==='pulse'?'Stage '+r.orb.round+' / 3':r?.phase==='duel'?'Tiebreak':r?.phase==='finished'?'Results':r?.kind==='guess'?
    r.phase==='choose'?'Pick a level':(r.rounds-r.guess.clues.length-Number(r.phase==='reply'))+' questions left':
-   r?'Jump '+(r.index+1)+' / '+r.rounds:'';
+   r?.race?'Round '+r.race.round+' / '+r.rounds:r?'Jump '+(r.index+1)+' / '+r.rounds:'';
   if(info.dataset.label!==label){
    info.dataset.label=label;
    info.innerHTML=r?`<b>${gdText(data.spectator?'Watching':r.solo?'Solo':r.kind==='guess'?'Team':r.wager?'Card wager':'Friendly')}</b>
@@ -163,15 +164,16 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  function render(force=false){
   if(!dialog.open||!data)return;
   const {room:r,you}=data,me=r?.players.find(p=>p.id===you);
-  const key=r?[r.code,r.phase,r.turn,r.kind==='guess'?r.revision:'',me?.answered,me?.next,r.phase==='lobby'&&!page?r.revision:0].join('/'):'setup'+mode;
+  const key=r?[r.code,r.phase,r.turn,(r.kind==='guess'||r.kind==='words')?r.revision:'',me?.answered,me?.next,r.phase==='lobby'&&!page?r.revision:0].join('/'):'setup'+mode;
   if(!force&&key===revisionKey){status();return}
   const sameScene=revisionKey.split('/').slice(0,3).join('/')===key.split('/').slice(0,3).join('/');
   revisionKey=key;
   dispose?.();dispose=null;
+  if(!r?.race){race?.destroy();race=null}
   if(!r?.orb){orbTable?.destroy();orbTable=null}
   if(boardId&&boardId!==r?.guess?.boardId){index?.terminate();index=null;boardId=null}
   if(!r){
-   main.innerHTML=data.forfeited?'<p>Your seat is closed until the result is settled.</p>'+button('close','Return to Fun'):setup(mode,data,kind==='guess',guide(),kind==='orb');status();if(!data.forfeited){if(kind!=='orb')board();browse()}return;
+   main.innerHTML=data.forfeited?'<p>Your seat is closed until the result is settled.</p>'+button('close','Return to Fun'):setup(mode,data,kind==='guess',guide(),kind==='orb',kind==='words');status();if(!data.forfeited){if(kind!=='orb'&&kind!=='words')board();browse()}return;
   }
   if(r.phase!=='lobby')page=null;
   if(!sameScene&&!orbTable){find('.kr-scroll').scrollTop=0;error.textContent=''}
@@ -183,6 +185,16 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(!sameScene)draft={...draft,text:'',chosen:null};
   if(r.phase==='lobby'){
    main.innerHTML=row+(watcher?'<p>Watching a lobby. Waiting for the host…</p>'+controls:lobby(data))+guide();status();return;
+  }
+  if(r.race){
+   if(!race){
+    main.innerHTML='<section data-race-root></section><div class="kr-extras"><span data-race-nav></span>'+raceGuide+'</div>';
+    race=mountRace(find('[data-race-root]'),{send,sound});
+   }
+   find('[data-race-nav]').innerHTML=active?controls:'';
+   race.update(data);status();
+   if(!active&&!watcher&&refreshed!==r.code){refreshed=r.code;readWallet().then(applyWallet).catch(()=>{})}
+   return;
   }
   if(r.kind==='orb'&&r.orb){
    if(!orbTable){
@@ -277,7 +289,16 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   cancelPoll();waiting=true;error.textContent='';
   const r=data?.room;
   try{
-   const packet=await call('?kind='+kind,action?{action,kind,style:profileStyle(),code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
+   let packet=await call('?kind='+kind,action?{action,kind,style:profileStyle(),code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
+   const previous=packet.room;
+   if(!data&&!action&&previous&&(previous.kind!==kind||mode==='solo'||mode==='host'||mode==='watch')){
+    if(!previous.solo&&previous.phase!=='finished'&&!window.confirm(previous.wager&&previous.phase!=='lobby'?'Changing games forfeits your wager. Leave the current match?':'Leave your current room to open this game?')){
+     dialog.close();return;
+    }
+    const left=await call('',{action:'leave',code:previous.code,turn:previous.turn,confirm:true});
+    if(left.room)throw Error('Your round just changed. Please reconnect.');
+    packet=await call('?kind='+kind);
+   }
    if(action==='stake')page=null;
    accept(packet);
    if(action==='leave'&&!packet.room&&!busy)dialog.close();
@@ -326,7 +347,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   }
  });
  dialog.addEventListener('close',()=>{
-  orbTable?.destroy();index?.terminate();music.destroy();recordFocus(true,true);dispose?.();clearInterval(timer);cancelPoll();
+  race?.destroy();orbTable?.destroy();index?.terminate();music.destroy();recordFocus(true,true);dispose?.();clearInterval(timer);cancelPoll();
   for(const [el,event,fn] of listeners)el.removeEventListener(event,fn);
   dialog.remove();
  },{once:true});
@@ -384,6 +405,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(tile){e.preventDefault();toggleCard(tile)}
  });
  function rules(){
+  if(kind==='words')return Object.fromEntries(['minutes','maxPlayers','rounds'].map(k=>[k,Number(find('[name='+k+']')?.value)]));
   return {rounds:Number(find('[name=rounds]')?.value||5),tier:Number(find('[name=tier]')?.value??-1),hostRole:find('[name=hostRole]')?.value};
  }
  dialog.addEventListener('error',event=>{

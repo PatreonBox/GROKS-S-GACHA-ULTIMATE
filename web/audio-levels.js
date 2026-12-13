@@ -1,14 +1,14 @@
 const testAudio=typeof location!=='undefined'&&new URLSearchParams(location.search).has('gd-test');
 const preferenceStorage=()=>testAudio?sessionStorage:localStorage;
 const storageKey='gdlb.audioLevels';
-const defaultPercent=50;
+const defaultPercent=key=>key==='music'?44:50;
 const changes=new EventTarget();
 const valid=value=>Number.isInteger(value)&&value>=0&&value<=100;
 function readLevels(){
  let saved;
  try{saved=JSON.parse(preferenceStorage().getItem(storageKey));}catch{}
- const channel=key=>valid(saved?.[key])?saved[key]:defaultPercent;
- const previous=key=>channel(key)||(valid(saved?.previous?.[key])&&saved.previous[key])||defaultPercent;
+ const channel=key=>valid(saved?.[key])?saved[key]:defaultPercent(key);
+ const previous=key=>channel(key)||(valid(saved?.previous?.[key])&&saved.previous[key])||defaultPercent(key);
  return {sfx:channel('sfx'),music:channel('music'),previous:{sfx:previous('sfx'),music:previous('music')}};
 }
 const ambienceKey='gdlb.kingdomAmbience';

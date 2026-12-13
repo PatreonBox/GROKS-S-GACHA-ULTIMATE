@@ -183,7 +183,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    if(verified>traceStart){traceStart=verified;trace=trace.filter(input=>input[0]>=traceStart)}
    updateEndlessReceipt(result);
    if(phase==='running'&&result?.demonKeys){
-    message.textContent='+'+result.demonKeys+' Demon '+(result.demonKeys===1?'Key':'Keys')+' · '+keysRemaining+' left for this course';
+    message.textContent='+'+result.demonKeys+' Demon '+(result.demonKeys===1?'Key':'Keys')+' · '+keysRemaining+' left across all Endless courses';
     sound.playGameReady('gdDemonKey',{level:.63},()=>!closed&&run===token&&phase==='running');
    }
   }).catch(()=>{}).finally(()=>{checkpointSave=null});

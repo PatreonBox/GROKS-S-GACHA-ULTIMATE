@@ -110,7 +110,7 @@ export const sectionGuides={
   ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Solve a daily or endless Geometry Wordle with seven guesses.'],
   ['Fun','In GDKrillion, rare answers launch your cube higher. Play solo or share a room code with up to three friends. Highest total wins. In Harder or Easier, the Haver picks a level. The Guesser asks questions and makes one final guess in ten minutes.'],
   ['GDKrillion wagers','Only confirm a card if you are willing to lose it. All players must agree, and the winner gets every card. The daily limit is three wager starts.'],
-  ['Earn Demon Keys','Earn up to five keys per game each UTC day. Puzzle wins pay 1, 2 or 3 keys on Easy, Normal or Hard. Normal course clears and Endless pickups share the course limit.'],
+  ['Earn Demon Keys','Each puzzle pays up to 10 keys per UTC day. Fun games and Normal courses each pay up to 5. Endless courses share '+endlessKeyLimit+' keys every '+endlessKeyResetHours+' hours.'],
  ]},
  'daily-rewards':{title:'Daily rewards',art:'/assets/ui/daily-reward.webp',onDemand:true,steps:[
   ['Claim a reward','Use the claim button for today’s reward. The seven-day calendar tracks your claims, and the timer shows when the next reward unlocks.'],

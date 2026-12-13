@@ -4,6 +4,7 @@ import {rarityGroupLabel} from './card-rarity.js';
 
 export const features={
  shop:{level:2,name:'Coin packs',href:'#gacha/packs',art:'/assets/packs/coin.png',detail:'Spend coins on Common, Uncommon and Rare packs.'},
+ soon:{level:35,name:'Coming soon',href:'#economy/soon',icon:'clock',detail:'Coming soon'},
  mine:{level:3,name:'Coin mine',href:'#economy/mine',icon:'mine',art:'/assets/ui/coin-mine.webp',detail:'Tap for coins and build machines for steady income.'},
  training:{level:3,name:'Upgrades',href:'#battle/training',icon:'buildTools',art:'/assets/ui/build-tools.webp',detail:'Run drills and strengthen your cards.'},
  arcade:{level:4,name:'Mini Games',href:'#battle/arcade',icon:'minigames',art:'/assets/ui/mini-games.webp',detail:'Play four Geometry Dash courses and two puzzles to earn Demon Keys.'},

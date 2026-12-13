@@ -84,11 +84,11 @@ const originalStages=chapters.flatMap((chapter,index)=>{
 // These lineups use the most-played classics in successive bands of the game's
 // ranked catalog. IDs 10, 20 and 30 retain the saves from the old Extreme finale.
 const extremeEncounters=[
- {id:37,name:'Niwha',captain:'Rauchkammer',team:[61079355,87425029,3979721,146399247],range:[1650,1501],maxCoins:3_000_000,knockoutBounty:24_000,charge:2},
+ {id:37,name:'Niwha',captain:'Rauchkammer',team:[61079355,87425029,3979721,146399247],range:[1667,1501],maxCoins:3_000_000,knockoutBounty:24_000,charge:2},
  {id:31,name:'Pan the sonic',captain:'PanaSonic',team:[30219145,20077821,7174110,33364327],range:[1500,900],maxCoins:6_000_000,knockoutBounty:36_000},
  {id:32,name:'Bleedlust',captain:'Bloodlust',team:[19759411,28220417,26681070,42584142],range:[800,200],maxCoins:45_000_000,knockoutBounty:100_000},
- {id:33,name:'Hot sweat',captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,185],maxCoins:150_000_000,knockoutBounty:250_000},
- {id:34,name:'Glungus',captain:'GLUNGUS ADVENTURES',team:[74391640,130183035,110913375,138615726],range:[184,175],maxCoins:900_000_000,knockoutBounty:480_000},
+ {id:33,name:'Hot sweat',captain:'Cold Sweat',team:[54953085,58161496,69333212,63996127],range:[199,186],maxCoins:150_000_000,knockoutBounty:250_000},
+ {id:34,name:'Glungus',captain:'GLUNGUS ADVENTURES',team:[74391640,130183035,110913375,138615726],range:[185,175],maxCoins:900_000_000,knockoutBounty:480_000},
  {id:35,name:'Harder machine',captain:'Hard Machine',team:[75813671,52374843,108141323,72744364],range:[174,165],maxCoins:4_000_000_000,knockoutBounty:760_000},
  {id:36,name:'True Effect',captain:'Trueffet',team:[88611404,65588448,58673581,71434979],range:[164,151],maxCoins:24_000_000_000,knockoutBounty:1_100_000},
  {id:10,name:'8 Keys',captain:'LIMBO',team:[60978746,59075347,69685815,86084399],range:[150,81],maxCoins:150_000_000_000,knockoutBounty:1_500_000},

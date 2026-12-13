@@ -6,7 +6,7 @@ import {createCardPool,difficulties,cardCategories} from '../web/pack-engine.js'
 export async function prepareDiscoveryIndex(root){
  const read=path=>JSON.parse(readFileSync(new URL('web'+path,root),'utf8'));
  const demons=read('/data/demons.json'),seed=read('/data/start.json');
- seed.demonTiers.extreme.count=demons.filter(d=>d.status==='MainList').length;
+ seed.demonTiers.extreme.count=new Set(demons.filter(d=>d.status==='MainList').map(d=>d.id)).size;
  const artwork=readdirSync(new URL('web/assets/shots/',root));
  seed.heroImages=artwork
   .flatMap(file=>{const match=/^hero-(\d+)\.avif$/.exec(file);return match?[Number(match[1])]:[];});

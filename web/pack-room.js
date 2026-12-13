@@ -74,7 +74,7 @@ const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
 const colors=p=>'--foil:'+p.color+';--ink:'+p.dark;
 const setText=(sel,text)=>{const el=byId(sel);if(el)el.textContent=text};
-const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box']];
+const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box'],['soon','Coming soon','Soon','clock']];
 const tabArt={banners:'/assets/faces/demon-hard.webp',collection:'/assets/ui/my-cards-backpack.webp',index:'/assets/ui/card-index-book.webp'};
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
@@ -331,10 +331,10 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    activity=next;updateSectionAlerts();
   }).catch(()=>{if(request===activityRequest){activityKey='';activityRetryAt=Date.now()+15000;}});
  }
- const isEconomy=()=>['mine','upgrades','cubes'].includes(view);
+ const isEconomy=()=>['mine','upgrades','cubes','soon'].includes(view);
  function sectionNav(){
   const economy=isEconomy(),category=economy?'economy':'gacha';
-  const links=tabLinks.filter(([id])=>['mine','upgrades','cubes'].includes(id)===economy);
+  const links=tabLinks.filter(([id])=>['mine','upgrades','cubes','soon'].includes(id)===economy);
   return '<nav class="arc-nav" data-group="'+category+'" aria-label="'+(economy?'Economy':'Gacha')+' sections">'+links.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#'+category+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art"><span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+
    (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
@@ -405,6 +405,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    shop();
   }
   if(view==='mine'){coinMine.show(byId('arcBody'),wallet);if(wallet)coinMine.setCoins(displayedCoins,0,mineInitialized)}
+  if(view==='soon')byId('arcBody').innerHTML='<section class="gd-list-board economy-soon">'+ico('clock')+gdText('Coming soon','gold')+'</section>';
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
   if(view==='upgrades'){sound.prepareGame('gdUpgrade');renderUpgrades()}
   if(view==='collection'){

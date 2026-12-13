@@ -17,7 +17,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   <details${matchMedia('(min-width:741px) and (min-height:650px)').matches?' open':''}><summary>${gdText('How to play')}</summary>
   <p>Find the five-letter level or creator in seven guesses. After three guesses, tap Hint to reveal the first letter.</p>
   <div><b class="hit">✓</b> Right spot</div><div><b class="near">↔</b> Different spot</div><div><b class="absent">×</b> No more copies</div>
-  <p>Daily wins give 2 keys. Endless wins give 1. Both share a limit of 5 keys per UTC day.</p></details>
+  <p>Daily wins give 2 keys. Endless wins give 1. Both share a limit of 10 keys per UTC day.</p></details>
   <div class="words-credit"></div></aside>
   <section><div class="word-question"><div class="words-clue"></div><button type="button" class="outline" data-hint disabled><img src="/assets/ui/search-lens.webp" alt="">${gdText('Hint')}</button></div><div class="words-board" aria-label="Guess board"></div>
   <div class="words-note" role="status">Loading your board…</div>
@@ -48,7 +48,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   hint.disabled=!!initial||done||guesses.length<3;
   hint.title=guesses.length<3?'Unlock after three guesses':'Reveal the first letter';
   hint.hidden=done||!!initial;
-  get('.words-credit').innerHTML=`${ico('demonKey')} ${state.left}/5 left · Reset in <time></time>`;updateClock();
+  get('.words-credit').innerHTML=`${ico('demonKey')} ${state.left}/10 left · Reset in <time></time>`;updateClock();
   get('.words-board').innerHTML=Array.from({length:7},(_,n)=>{
    const entry=guesses[n],text=entry?.word||(n===guesses.length&&!done?letters:'');
    return Array.from({length:5},(_,i)=>{

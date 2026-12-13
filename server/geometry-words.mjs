@@ -76,3 +76,62 @@ export function playWords(sql,player,cmd,now=Date.now()){
   done:game.done,won:game.won,keys:game.keys,left:arcadeKeysLeft(wallet,'wordle',now),
   ...(game.done?{answer:game.answer,id}:game.hint?{initial:game.answer[0]}:{})};
 }
+
+// The room contains the answer. A client receives only its own letters.
+export function wordSettings(room,{minutes=5,maxPlayers=5,rounds=3}){
+ for(const [n,min,max,label] of [[minutes,3,7,'minutes'],[maxPlayers,2,5,'players'],[rounds,1,10,'rounds']]){
+  if(!Number.isInteger(n)||n<min||n>max)reject('Choose '+min+' to '+max+' '+label+'.');
+ }
+ Object.assign(room,{minutes,maxPlayers,rounds});
+}
+export function startWordRound(sql,r,now){
+ const used=r.race?.used||[];
+ const answer=draw(new Set([...used,today(sql,Math.floor(now/dayMs))]));
+ r.race={answer,used:[...used,answer],results:[],solved:r.race?.solved||[]};
+ for(const p of r.players){p.rows=[];p.wins??=0;p.best=0}
+ r.phase='race';r.turn=crypto.randomUUID();r.deadline=now+r.minutes*60000;
+}
+export function raceView(r,viewer){
+ const race=r.race;
+ if(!race)return;
+ const {category,difficulty}=byWord.get(race.answer);
+ return {category,difficulty,round:race.used.length,results:race.results,
+  answer:r.phase==='race'?undefined:race.answer,
+  boards:r.players.map(p=>({id:p.id,wins:p.wins,best:p.best,rows:p.rows.map(word=>({
+   word:p.id===viewer?word:undefined,marks:colorGuess(race.answer,word)
+  }))}))};
+}
+export function racePoints(marks){
+ return marks.reduce((sum,m)=>sum+(m==='hit'?2:m==='near'?1:0),0);
+}
+export function resolveWordRound(sql,r,now,solver){
+ const players=r.players.filter(p=>!p.out),best=Math.max(...players.map(p=>p.best));
+ const winners=solver?[solver]:players.filter(p=>best>0&&p.best===best);
+ for(const p of winners)p.wins++;
+ r.race.results=winners.map(p=>p.id);
+ if(solver)r.race.solved.push(solver.id);
+ if(r.race.used.length<r.rounds){
+  r.phase='intermission';r.turn=crypto.randomUUID();r.deadline=now+5000;return;
+ }
+ const high=Math.max(...players.map(p=>p.wins)),leaders=players.filter(p=>p.wins===high);
+ if(!high||leaders.length!==1)return {reason:'Match tied'};
+ const winner=leaders[0].id;
+ if(r.race.solved.includes(winner)){
+  const w=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(winner).wallet);
+  w.arcadeWins??={};w.arcadeWins.words=(w.arcadeWins.words||0)+1;
+  r.keys=creditArcadeKeys(w,'wordle',1,now);
+  sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?').run(serializeWallet(w),now,winner);
+ }
+ return {winner,reason:'Most rounds won'};
+}
+export function raceGuess(sql,r,p,cmd,now){
+ if(cmd.action!=='word'||r.phase!=='race'||p.rows.length>=7||cmd.attempt!==p.rows.length)reject('This guess has already closed.',409);
+ if(typeof cmd.word!=='string'||!/^[a-zA-Z]{5}$/.test(cmd.word))reject('Enter five letters.');
+ const word=cmd.word.toUpperCase();
+ if(!allowed.has(word))reject('Try a five-letter GD level or creator.');
+ if(p.rows.includes(word))reject('You already tried that word.');
+ p.rows.push(word);
+ p.best=Math.max(p.best,racePoints(colorGuess(r.race.answer,word)));
+ if(word===r.race.answer)return resolveWordRound(sql,r,now,p);
+ if(r.players.every(x=>x.out||x.rows.length===7))return resolveWordRound(sql,r,now);
+}

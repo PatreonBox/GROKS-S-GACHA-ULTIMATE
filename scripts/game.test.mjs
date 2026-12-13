@@ -1049,10 +1049,10 @@ test('Arena stages and modes have bundled scenery and battle cards prefer the sh
  assert.deepEqual(cardImageSources(2100000001,'arena','/assets/shots/1.webp'),['/assets/impossible/1.avif']);
 });
 
-test('the Extreme Demons menu total includes every main-list placement in the bundled AREDL snapshot',()=>{
+test('the Extreme Demons menu total includes every unique main-list level in the bundled AREDL snapshot',()=>{
  const read=name=>JSON.parse(fs.readFileSync(new URL('../web/data/'+name,import.meta.url),'utf8'));
  const ranked=read('demons.json').filter(item=>item.status==='MainList');
- assert.equal(read('start.json').demonTiers.extreme.count,ranked.length);
+ assert.equal(read('start.json').demonTiers.extreme.count,new Set(ranked.map(d=>d.id)).size);
  assert.deepEqual(ranked.slice().sort((a,b)=>a.position-b.position).slice(0,5).map(d=>d.position),[1,2,3,4,5]);
 });
 
@@ -2802,7 +2802,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  const f=fixture(),player=await f.open(),remix=findRemix(86407629);
  f.store(player.id,w=>{
   w.playerXp=playerXpAt(4);
-  w.remixEndlessKeyWindow={keys:19,resetsAt:reset};
+  w.remixEndlessKeyWindow={keys:9,resetsAt:reset};
  });
  const open=async id=>{
   const response=await f.command(player,'remix.begin',{id,mode:'endless',version:remixPhysicsVersion});
@@ -2862,7 +2862,7 @@ test('Endless Mini Games verify survival and award incremental keys and XP under
  t.mock.timers.setTime(reset);
  const fresh=await open(34085027);
  assert.equal(fresh.interval,10);
- assert.equal(fresh.keysRemaining,5);
+ assert.equal(fresh.keysRemaining,10);
  assert.equal(fresh.resetsAt,null);
 });
 
@@ -2912,12 +2912,12 @@ test('Endless replays skip missed keys, cap a course at five daily keys and cont
   const result=rewardEndlessRemix(wallet,session,remix,replayEndlessRemix(remix,session,{from,ticks,trace},elapsed*1000),elapsed*1000);
   assert.equal(result.survivedSeconds,elapsed);
   assert.equal(result.terminal,false);
-  assert.equal(result.demonKeys,elapsed>10&&elapsed<=60?1:0);
+  assert.equal(result.demonKeys,elapsed>10&&elapsed<=110?1:0);
   assert.equal(session.checkedPickups,runner.pickedKeys);
   assert.equal(session.checkedState.x,runner.x);
  }
  assert.equal(wallet.remixEndlessBest[remix.id],310);
- assert.equal(wallet.remixEndlessKeyWindow.keys,5);
+ assert.equal(wallet.remixEndlessKeyWindow.keys,10);
  assert.equal(wallet.playerXp,271);
 });
 

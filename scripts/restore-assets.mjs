@@ -7,8 +7,12 @@ function expandStarLists(bundle,root) {
  const additions=JSON.parse(readFileSync(new URL('star-list-additions.json',bundle),'utf8'));
  const seedFile=new URL('web/data/start.json',root);
  const seed=JSON.parse(readFileSync(seedFile,'utf8'));
- for(const [tier,extraRows] of Object.entries(additions)){
-  const file=new URL('web/data/stars/'+tier+'.json',root);
+ // Rated additions from GDHistory and AREDL, captured 13 December 2026.
+ const update=JSON.parse(gunzipSync(readFileSync(new URL('menu-update.json.gz',bundle))));
+ for(const [tier,rows] of Object.entries(additions))update['stars/'+tier]=rows.concat(update['stars/'+tier]||[]);
+ for(const [key,extraRows] of Object.entries(update)){
+  const [source,tier]=key.split('/');
+  const file=new URL('web/data/'+key+'.json',root);
   const rows=JSON.parse(readFileSync(file,'utf8'));
   const ids=new Set(rows.map(row=>row[0]));
   for(const row of extraRows){
@@ -16,9 +20,17 @@ function expandStarLists(bundle,root) {
    rows.push(row);
    ids.add(row[0]);
   }
-  seed.starCounts[tier]=rows.length;
+  if(source==='stars')seed.starCounts[tier]=rows.length;
+  else{
+   const info=seed.demonTiers[tier];
+   info.platformer=rows.filter(row=>row[8]==='Platformer').length;
+   info.count=rows.length;info.classic=rows.length-info.platformer;
+  }
   writeFileSync(file,JSON.stringify(rows));
  }
+ const ranked=JSON.parse(readFileSync(new URL('web/data/demons.json',root))).filter(d=>d.status==='MainList');
+ seed.demonTiers.extreme.count=new Set(ranked.map(d=>d.id)).size;
+ seed.starDate=seed.demonTierDate='13 Dec 2026';
  writeFileSync(seedFile,JSON.stringify(seed));
 }
 
@@ -38,7 +50,7 @@ export function restoreAssets(root) {
   'battle/move-objects.webp','battle/school-fx.webp','battle/gd-impact-particles.webp']){
   rmSync(new URL('web/assets/'+file,root),{force:true});
  }
- const demons=new URL('demons.json.gz',bundle);
+ const demons=new URL('aredl-update.json.gz',bundle);
  if(existsSync(demons))writeFileSync(new URL('web/data/demons.json',root),gunzipSync(readFileSync(demons)));
  expandStarLists(bundle,root);
 }
