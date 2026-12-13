@@ -6,7 +6,7 @@ import {skillArtwork} from './combat-arts.js';
 
 export const fixedMoveVersion=1;
 
-export function arenaLoadout(card){
+export function arenaLoadout(card,{includeUltimate=false}={}){
  const basic=arenaSkillsFor(card),difficulty=card.difficulty??card[6];
  const extreme=difficulty==='Extreme Demon'||difficulty===impossibleCategory;
  const insane=difficulty==='Insane Demon';
@@ -18,9 +18,9 @@ export function arenaLoadout(card){
   {id:'strike',key:1,label:'Attack',kit:basic,level:1},
   {id:'pulse',key:2,label:'Signature',kit:extreme||insane?signature:{...signature,cost:Math.min(2,signature.cost)},level:extreme?Math.ceil(cap*.40):1}
  ];
- if(ultimate){
+ if(ultimate||includeUltimate){
   const authored=authoredArenaSignatures.has(basic.card)&&!basic.native?.legacy;
-  const kit=insane||levelTechnique?arenaDemonUltimate(card,basic):basic;
+  const kit=!ultimate||insane||levelTechnique?arenaDemonUltimate(card,basic):basic;
   moves.push({
   id:'ultimate',key:3,label:'Ultimate',level:Math.ceil(cap*.75),
   kit:{...kit,cost:3,arenaSlot:'ultimate',power:authored||kit.native?.levelTechnique?kit.power:Math.max(1.64,kit.power)}

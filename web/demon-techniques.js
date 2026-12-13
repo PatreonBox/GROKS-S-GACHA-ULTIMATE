@@ -1,9 +1,10 @@
+import {taggedElement} from './arena-elements.js';
 import {signatureProfile} from './signature-rules.js';
 
 const families=[
- [/ocean|tidal|deluge|water|flood|sea\b|abyssal/i,'wave','surge','stream','Riptide','Undertow',
+ [/river|tsunami|aquatic|aqua|ocean|tidal|deluge|water|flood|sea\b|abyssal/i,'wave','surge','stream','Riptide','Undertow',
   [['hit','next',.28],['weak','target',.24,'full']],[['hit','neighbors',.32],['weak','target',.31]]],
- [/forge|magma|hell|volcan|flame|inferno|fire|burn|cinder/i,'magma','rupture','fan','Cinder','Eruption',
+ [/lava|solar flare|blaz|ember|desert|forge|magma|hell|volcan|flame|inferno|fire|burn|cinder/i,'magma','rupture','fan','Cinder','Eruption',
   [['mark','target',.25],['hit','shieldedOthers',.24]],[['strip','target',.62],['hit','allOthers',.23]]],
  [/moon|dusk|dream|eclipse|night|shade|sleep|noct/i,'lunar','siphon','orbit','Twilight','Moonfall',
   [['drain','hurtAlly',.27],['weak','target',.22,'shielded']],[['drain','self',.40],['mend','otherHurtAlly',.10]]],
@@ -11,19 +12,19 @@ const families=[
   [['strip','target',.49],['mark','next',.24,'shielded']],[['hit','shieldedOthers',.40],['shield','self',.33]]],
  [/factory|mechan|clock|gear|reactor|machine|turbo|robot|digital|core|base after|system/i,'gear','shatter','slam','Ratchet','Overdrive',
   [['strip','target',.55],['hit','target',.18,'shielded']],[['hit','neighbors',.34],['purge','self',1],['mark','target',.25]]],
- [/sound|echo|sonic|beat|rhythm|dance|funk|musical|reverb|chorus|silence/i,'echo','chain','pulse','Overtone','Resonance',
+ [/disco|song|melody|music|stereo|sound|echo|sonic|beat|rhythm|dance|funk|musical|reverb|chorus|silence/i,'echo','chain','pulse','Overtone','Resonance',
   [['hit','next',.31],['fury','self',.20,'full']],[['hit','neighbors',.37],['charge','self',1,'knockout']]],
- [/void|abyss|shadow|dark|null|phantom|hollow|fear|dread|ghost/i,'abyss','vortex','spiral','Silhouette','Blackout',
+ [/grief|horror|limbo|void|abyss|shadow|dark|null|phantom|hollow|fear|dread|ghost/i,'abyss','vortex','spiral','Silhouette','Blackout',
   [['weak','target',.29],['hit','weakOthers',.22]],[['lock','target',2,'charging'],['hit','markedOthers',.39],['weak','next',.25]]],
- [/thunder|storm|electric|volt|lightning|wind|gale|tempest|sky/i,'storm','chain','fan','Squall','Thunderhead',
+ [/neon|plasma|light speed|thunder|storm|electric|volt|lightning|wind|gale|tempest|sky/i,'storm','chain','fan','Squall','Thunderhead',
   [['hit','next',.31],['weak','strongestOther',.23]],[['hit','allOthers',.26],['fury','self',.24,'charging']]],
- [/garden|thorn|plant|forest|ivy|bloom|leaf|vine|jungle/i,'thorns','rupture','sweep','Bramble','Overgrowth',
+ [/poison|acid|swamp|garden|thorn|plant|forest|ivy|bloom|leaf|vine|jungle/i,'thorns','rupture','sweep','Bramble','Overgrowth',
   [['mark','target',.27],['hit','markedOthers',.24]],[['mark','allOthers',.22],['hit','target',.35,'marked']]],
- [/sacer|temple|palace|castle|royal|king\b|sanct|gold|vault|heaven/i,'halo','ward','orbit','Aegis','Sanctuary',
+ [/radiance|angel|lumi|sacer|temple|palace|castle|royal|king\b|sanct|gold|vault|heaven/i,'halo','ward','orbit','Aegis','Sanctuary',
   [['shield','hurtAlly',.31],['purge','self',1,'charging']],[['shield','sideAllies',.34],['drain','hurtAlly',.28]]],
  [/space|star|cosm|nebula|planet|astral|galax|solar|comet|orbit/i,'comet','lance','stream','Perihelion','Impact',
   [['mark','target',.23],['hit','highestHpOther',.25]],[['hit','highestHpOther',.39],['hit','target',.28,'full']]],
- [/mirage|door|gate|rift|paradox|fract|illusion|dimension|maze/i,'portal','vortex','sweep','Passage','Crossing',
+ [/teleport|time warp|puzzle|mirror|mirage|door|gate|rift|paradox|fract|illusion|dimension|maze/i,'portal','vortex','sweep','Passage','Crossing',
   [['weak','next',.26],['heal','hurtAlly',.28,'selfHalf']],[['steal','target',.62,'shielded'],['hit','lowestOther',.38]]],
  [/alert|hunter|assassin|kill|blade|blood|crimson|saw|riot|slaughter/i,'scythe','lance','sweep','Edge','Cleave',
   [['hit','lowestOther',.25],['mark','target',.26,'half']],[['hit','target',.32,'half'],['hit','lowestOther',.31],['charge','self',1,'knockout']]]
@@ -40,9 +41,17 @@ const custom=new Map([
  [73725400,['Big Top Finale','prism','fan',1.30,[['mark','allOthers',.21],['hit','lowestOther',.28]],'rupture']]
 ]);
 
+function familyFor(id,level,seed){
+ return families.find(([pattern])=>pattern.test(level))??families.find(f=>f[1]===taggedElement.get(id))??families[(seed>>>5)%families.length];
+}
+const elements={wave:'Water',magma:'Fire',lunar:'Moon',crystal:'Crystal',gear:'Metal',echo:'Sound',abyss:'Shadow',storm:'Lightning',thorns:'Nature',halo:'Light',comet:'Cosmic',portal:'Space',scythe:'Blood'};
+export function levelElement(kit,level){
+ return elements[familyFor(kit.card,level,kit.seed)[1]];
+}
+
 export function demonTechnique(kit,level,ultimate=false){
  const {card:id,seed}=kit;
- const family=families.find(([pattern])=>pattern.test(level))??families[(seed>>>5)%families.length];
+ const family=familyFor(id,level,seed);
  const [,art,school,pose,opening,ending,offers,finishers]=family;
  const [part,extra]=accents[(seed>>>(ultimate?21:13))%accents.length];
  const options={school,cost:ultimate?3:2,cooldown:ultimate?5:4,levelTechnique:true};

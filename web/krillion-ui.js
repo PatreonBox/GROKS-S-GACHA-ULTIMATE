@@ -15,35 +15,54 @@ export function krillionFeature(){
     <div class="kr-name">${title}</div>
     <p>Climb with your cube. Every correct answer adds height, and rarer picks launch you higher.</p>
    </div>
-   <div class="kr-flight" aria-hidden="true">
-    <svg viewBox="0 0 400 180" fill="none"><path d="M35 174 Q165 110 244 45" stroke="#59faff" stroke-width="6" stroke-dasharray="7 10"/></svg>
-    <img src="/assets/player-cube.png" alt=""><b>+100 ft</b>
-    <i></i><i></i><i></i>
+   <div class="kr-race" aria-hidden="true">
+    <svg viewBox="0 0 450 240" preserveAspectRatio="none"><path d="M0 217 Q61 80 135 156 Q184 27 232 99 Q300 -9 344 52" fill="none" stroke="#5fffff" stroke-width="5" stroke-dasharray="5 6"/></svg>
+    <div class="kr-step"><img src="/assets/faces/easy.webp" alt="">5 ft</div>
+    <div class="kr-step"><img src="/assets/faces/hard.webp" alt="">25 ft</div>
+    <div class="kr-step"><img src="/assets/faces/demon-extreme.webp" alt="">100 ft</div>
+    <img class="kr-launcher" src="/assets/player-cube.png" alt="">
+    <img class="kr-spark" src="/arcade-art/collectibles/GJ_starsIcon_001.png" alt="">
+    <img class="kr-gem" src="/arcade-art/collectibles/GJ_bigDiamond_001.png" alt="">
    </div>
   </div>
   <div class="kr-menu">
    <button class="primary" data-krillion="solo">${ico('gamePlay')}${gdText('Play solo')}</button>
    <button class="outline" data-krillion="host">${gdText('Host room')}</button>
    <button class="outline" data-krillion="join">${gdText('Join or resume')}</button>
+   <button class="outline" data-krillion="watch">${gdText('Spectate')}</button>
   </div>
-  <div class="kr-how">Play five solo prompts or host a room with up to 30. The highest total wins. Break ties with rock, paper, scissors.</div>`;
+  <div class="kr-how">Five solo jumps or up to 30 prompts with friends. Highest total wins.</div>
+  <div class="kr-banner guess-banner">
+   <div class="kr-poster"><span class="kr-eyebrow">Secret levels &nbsp; • &nbsp; 2–4 players</span>
+    <div class="kr-name">${gdText('Harder or Easier?','gold')}</div>
+    <p>Pick a secret level. Choose a rival, ask a question and guess their card before they find yours.</p></div>
+   <div class="guess-artwork" aria-hidden="true">
+    ${[[34221069,'hard','Glitch'],[10565740,'demon-extreme','Bloodbath'],[13519,'demon-easy','The Nightmare']].map(([id,face,title])=>`<div style="background-image:linear-gradient(transparent,#01030ff0),url('/assets/shots/${id}.webp')"><img src="/assets/faces/${face}.webp" alt="">${gdText(title)}</div>`).join('')}
+   </div>
+  </div>
+  <div class="kr-menu">
+   <button class="primary" data-fun-kind="guess" data-krillion="host">${ico('gamePlay')}${gdText('Host room')}</button>
+   <button class="outline" data-fun-kind="guess" data-krillion="join">${gdText('Join or resume')}</button>
+   <button class="outline" data-fun-kind="guess" data-krillion="watch">${gdText('Spectate')}</button>
+  </div>`;
 }
 export const help=`<details class="kr-help"><summary>Jump guide &amp; rewards</summary>
  <p>You have 25 seconds per question. Every jump adds to your height. Skipping or missing keeps you on the same platform. Rarity starts with catalog estimates and adjusts to players’ first answers. Everyone in the round uses the same odds. The percentages show each player’s first answer to that question.</p>
- <p>Some small answer sets top out below 100 ft. Only an exact match can reach <b>1 in Geodashillion</b> at 100 ft. One clear typo in a longer word may be corrected after you lock in.</p>
+ <p>Some small answer sets top out below 100 ft. Only an exact match can reach <b>1 in Geodashillion</b> at 100 ft. A close spelling match can appear after you submit. Choose it to fill the box, then lock in your answer.</p>
  <p>Finish solo or win with at least one valid answer to earn a Demon Key. Average 50 ft per prompt for two keys or 80 ft for three. You can earn five per UTC day. Extreme Demon starts at an 80 ft average.</p></details>`;
-const terms=`<p class="kr-terms">Winner takes all cards. Each player risks one copy worth at least 40% of the highest offer. Up to three starts per UTC day, including void matches. Disconnecting won’t stop play. Four focus losses by one player let others void the match. A focus change alone doesn’t prove cheating.</p>`;
+const terms=`<p class="kr-terms">Winner takes all cards. Each player risks one copy worth at least 40% of the highest offer. Up to three starts per UTC day, including void matches. Leaving forfeits your card. Reconnect within 75 seconds if you disconnect. Only friendly games allow spectators. Four focus losses by one player let others void the match. A focus change alone doesn’t prove cheating.</p>`;
 function countControl(count=5,inRoom=false){
  return `<label class="kr-count">${gdText('Prompts')}<select name="rounds" aria-label="Number of prompts" ${inRoom?'data-room-rounds':''}>${Array.from({length:30},(_,i)=>`<option value="${i+1}" ${i+1===count?'selected':''}>${i+1}</option>`).join('')}</select><span>1–30</span></label>`;
 }
-export function setup(mode,state){
+export function setup(mode,state,guess=false,guide=help){
+ const watch=mode==='watch';
  return `<div class="kr-setup">
-  <img src="/arcade-art/category-fun.png" alt=""><h2>${gdText(mode==='host'?'Host a room':mode==='join'?'Join a room':'Play solo')}</h2>
+  <img src="/arcade-art/category-fun.png" alt=""><h2>${gdText(mode==='host'?'Host a room':watch?'Spectate':mode==='join'?'Join a room':'Play solo')}</h2>
   ${mode==='host'?`<p>Invite up to three friends with your room code.</p>
-  ${countControl()}
+  ${guess?'':countControl()}
   <label class="kr-wager"><input type="checkbox" name="wager" ${!state.remaining?'disabled':''}> Card wager · Level 15+ &amp; trading enabled</label>
-  <div class="kr-risk">${terms}</div>${button('host','Create room',true)}`:mode==='join'?`<form data-kr-form="join"><input aria-label="Room code" name="code" placeholder="7-character code" autocomplete="off" maxlength="7" minlength="7" required><button class="primary">${gdText('Join')}</button></form><p>Ask the host for a room code.</p>${button('switch','Host a room')}`:button('solo','Start run',true)}
-  ${help}</div>`;
+  <div class="kr-risk">${terms}</div>${button('host','Create room',true)}`:mode==='join'||watch?`<form data-kr-form="${watch?'watch':'join'}"><input aria-label="Room code" name="code" placeholder="7-character code" autocomplete="off" maxlength="7" minlength="7" required><button class="primary">${gdText(watch?'Watch':'Join')}</button></form><p>${watch?'Enter a friendly match code. Wagers are private.':'Ask the host for a room code.'}</p>${button('switch','Host a room')}`:button('solo','Start run',true)}
+  ${guide}</div>`;
 }
 function cardLabel(s,own,outcome){
  const finish=displayFinish(s.finish);
@@ -55,9 +74,9 @@ function cardLabel(s,own,outcome){
 export function roster({room:r,you}){
  return r.players.map((p,i)=>{
   const self=p.id===you,locked=r.phase==='reveal'?p.next:p.answered;
-  const state=r.phase==='lobby'?p.ready?'Ready':'Not ready':r.phase==='finished'?r.winner===p.id?'Winner':'':r.phase==='duel'&&!r.contenders.includes(p.id)?'Watching':locked?'Locked':'';
+  const state=p.out?'Left match':r.phase==='lobby'?p.ready?'Ready':'Not ready':r.phase==='finished'?r.winner===p.id?'Winner':'':r.phase==='duel'&&!r.contenders.includes(p.id)?'Watching':locked?'Locked':'';
   return `<div class="kr-person ${self?'kr-self':''}" style="--player:var(--runner-${i})">
-   <div class="kr-person-top"><b>${self?'You':'P'+(i+1)} · ${esc(p.name)}</b><span>${r.phase==='lobby'?p.id===r.host?'<img src="/assets/ui/crown.webp" alt=""> '+gdText('Host','gold'):'':gdText(p.ft+' ft','gold')}</span></div>
+   <div class="kr-person-top"><b>${self?'You':'P'+(i+1)} · ${esc(p.name)}</b><span>${r.phase==='lobby'?p.id===r.host?'<img src="/assets/ui/crown.webp" alt=""> '+gdText('Host','gold'):'':r.kind==='guess'?(r.guess.actor===p.id?gdText('Turn','gold'):''):gdText(p.ft+' ft','gold')}</span></div>
    ${state?'<small class="kr-state">'+state+'</small>':''}
    ${r.wager&&r.phase!=='lobby'&&p.leaves?'<small class="kr-warning">'+(p.away?'Away':'Back')+' · '+p.leaves+' focus loss'+(p.leaves===1?'':'es')+'</small>':''}
    ${r.wager? p.stake?cardLabel(p.stake,self,r.phase==='finished'?(!r.winner||p.id===r.winner?'Kept':r.winner===you?'Won':'Transferred'):''):'<div class="kr-stake">No card selected</div>':''}
@@ -71,10 +90,10 @@ export function lobby({room:r,you}){
  return `<div class="kr-lobby">
   <div class="kr-invite">
    <div class="kr-actions"><span>${gdText('Room code')}</span><strong class="kr-code">${r.code}</strong>${button('copy','Copy')}</div>
-   ${r.host===you?countControl(r.rounds,true):'<b>'+gdText(r.rounds+' prompt'+(r.rounds===1?'':'s'))+'</b>'}
+   ${r.kind==='guess'?'':r.host===you?countControl(r.rounds,true):'<b>'+gdText(r.rounds+' prompt'+(r.rounds===1?'':'s'))+'</b>'}
   </div>
   ${r.wager?`${terms}<p>${max?'Minimum offer <strong>'+points(min)+'</strong> · Total <strong>'+points(r.players.reduce((n,p)=>n+(p.stake?.value||0),0))+'</strong>':'Choose an exact card copy.'} ${r.balanced?'All offers match.':'Waiting for matching offers.'}</p>`:'<p>No cards at risk. Everyone must be ready before the host starts.</p>'}
-  ${r.host===you?'<p class="kr-round-hint">Changing the prompt count clears everyone’s ready status.</p>':''}
+  ${r.host===you&&r.kind!=='guess'?'<p class="kr-round-hint">Changing the prompt count clears everyone’s ready status.</p>':''}
   <div class="kr-actions">${r.wager?button('cards',me.stake?'Change card':'Choose a card',!me.stake):''}
   ${button('ready',me.ready?'Unready':r.wager?'Confirm wager':'Ready',!me.ready,!me.ready&&r.wager&&!r.balanced)}
   ${r.host===you?button('start','Start match',true,r.players.length<2||!r.players.every(p=>p.ready)):''}
@@ -113,8 +132,8 @@ export function challenge(r,me){
  }
  return `${prompt(r.question)}
   ${me.answered?'<p class="kr-locked">Answer locked · Waiting for the other cubes</p>':`<form data-kr-form="answer">
-  <input name="answer" aria-label="Your answer" placeholder="Type your answer" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="64" required>
-  <button class="primary">${gdText('Lock in')}</button>${button('skip','Skip')}</form>`}`;
+  <input name="answer" aria-label="Your answer" aria-describedby="kr-answer-error" placeholder="Type your answer" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="64" required>
+  <button class="primary">${gdText('Lock in')}</button>${button('skip','Skip')}</form><div class="kr-answer-note" hidden><span id="kr-answer-error" role="status"></span></div>`}`;
 }
 export function stats(h,r,you){
  const mine=h.scores.find(s=>s.id===you);
@@ -123,7 +142,7 @@ export function stats(h,r,you){
  if(h.other)items.push({name:'Other answers',count:h.other,percentage:+(100*h.other/h.samples).toFixed(2)});
  const bars=items.map(item=>`<div><span style="width:${item.percentage}%"></span><b>${esc(item.name)}</b><em>${pct(item.percentage)}</em></div>`);
  return `<div class="kr-stats">
-  <div class="kr-result">${gdText(jumpName(mine.distance),mine.distance?'gold':'white')} <b>${gdText('+'+mine.distance+' ft')}</b></div>
+  <div class="kr-result">${!mine?gdText('Round results','gold'):gdText(jumpName(mine.distance),mine.distance?'gold':'white')} <b>${mine?gdText('+'+mine.distance+' ft'):''}</b></div>
   <div class="kr-row-results">${h.scores.map(s=>`<div><b>${s.id===you?'You':esc(r.players.find(p=>p.id===s.id)?.name)}</b> · ${esc(s.name)}${s.corrected?' (typo fixed)':''} ${s.percentage===null?'':'· '+pct(s.percentage)} ${s.id===you?'':'<strong>+'+s.distance+' ft</strong>'}</div>`).join('')}</div>
   <p>${h.samples?'Median '+h.median+' ft · '+h.samples+' first answer'+(h.samples===1?'':'s'):'No answers recorded yet'}</p>
   ${bars.length?`<div class="kr-bars" aria-label="Answer percentages">${bars.slice(0,3).join('')}</div>

@@ -2,7 +2,7 @@ import {coinPackNames} from './coin-pack-tiers.js';
 export {applyFeeding} from './card-feeding.js';
 import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,gemBalance,rankOddsVersion} from './card-economy.js';
 import {cardRarity,rarityGroupLabel} from './card-rarity.js';
-import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent} from './impossible-cards.js';
+import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent,vaultTickets} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
 import {anchorCopy,takeCopies} from './card-copies.js';
 import {gameRead,gameCommand} from './game-client.js';
@@ -37,7 +37,7 @@ export const packs=[
 ].map(pack=>({...pack,name:coinPackNames[pack.id]}));
 
 const progressivePackOddsVersion=12;
-export const packOddsVersion=progressivePackOddsVersion;
+export const packOddsVersion=13;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV4={
@@ -138,52 +138,54 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
   version>=10&&Number.isFinite(luckOverride)?luckOverride/100:packRerollChance(luckLevel);
  const rerolls=Math.abs(extra),whole=Math.floor(rerolls),fraction=rerolls-whole;
  const pickSide=cdf=>cdf**whole*(1-fraction*(1-cdf));
- const reserved=secrets&&pack.id==='godly'?godlySecretTickets(version):0;
+ const boosted=version>=13&&secrets&&pack.id==='godly';
+ const total=boosted?9*TICKETS:TICKETS;
+ const reserved=boosted?vaultTickets(total,'godly',extra*100):secrets&&pack.id==='godly'?godlySecretTickets(version):0;
  let baseCdf=0,prior=0,remaining=base.filter(pct=>pct>0).length;
  const odds=base.map((pct,index)=>{
   const category=difficulties[index];
   if(pct===0)return {category,weight:0,percent:0};
   remaining--;
-  baseCdf+=Math.round(pct*TICKETS/100);
-  const cdf=baseCdf/TICKETS;
-  const adjusted=extra<0?TICKETS*(1-(1-cdf)*pickSide(1-cdf)):baseCdf*pickSide(cdf);
-  const threshold=Math.min(TICKETS-remaining-(remaining?reserved:0),Math.max(prior+1,Math.round(adjusted)));
+  baseCdf+=Math.round(pct*total/100);
+  const cdf=baseCdf/total;
+  const adjusted=extra<0?total*(1-(1-cdf)*pickSide(1-cdf)):baseCdf*pickSide(cdf);
+  const threshold=Math.min(total-remaining-(remaining?reserved:0),Math.max(prior+1,Math.round(adjusted)));
   const weight=threshold-prior;
   prior=threshold;
-  return {category,weight,percent:weight/10000};
+  return {category,weight,percent:weight/(total/100)};
  });
  if(version===3&&pack.id==='mythic'){
   const insane=odds[9],extreme=odds[10],overflow=Math.max(0,extreme.weight-mythicExtremeCapV3*10000);
-  insane.weight+=overflow;insane.percent=insane.weight/10000;
-  extreme.weight-=overflow;extreme.percent=extreme.weight/10000;
+  insane.weight+=overflow;insane.percent=insane.weight/(total/100);
+  extreme.weight-=overflow;extreme.percent=extreme.weight/(total/100);
  }
  if(reserved){
   const extreme=odds[10];
-  extreme.weight-=reserved;extreme.percent=extreme.weight/10000;
-  odds.push({category:impossibleCategory,weight:reserved,percent:100*reserved/TICKETS});
+  extreme.weight-=reserved;extreme.percent=extreme.weight/(total/100);
+  odds.push({category:impossibleCategory,weight:reserved,percent:100*reserved/total});
  }
  if(playerLevel!==undefined){
   const {tier}=dropAccess(playerLevel,version);
   if(version>=progressivePackOddsVersion){
    const scales=odds.map((_,i)=>i===impossibleTier?Number(i<=tier):difficultyDropScale(i,playerLevel));
    const available=odds.map(({weight},i)=>weight&&scales[i]?Math.max(1,Math.round(weight*scales[i])):0);
-   const reserve=TICKETS-available.reduce((sum,weight)=>sum+weight,0);
+   const reserve=total-available.reduce((sum,weight)=>sum+weight,0);
    if(!reserve)return odds;
    // Route the unearned tickets to established difficulties without amplifying a new unlock.
    const established=available.map((weight,i)=>scales[i]===1&&i!==impossibleTier?weight:0);
    const existing=established.reduce((sum,weight)=>sum+weight,0);
    const weights=existing
     ?proportionalWeights(established,existing+reserve).map((weight,i)=>weight||available[i])
-    :proportionalWeights(available,TICKETS);
+    :proportionalWeights(available,total);
    // Odds can be requested for a pack the player cannot purchase yet.
-   if(!available.some(Boolean))weights[tier]=TICKETS;
-   return odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/10000}));
+   if(!available.some(Boolean))weights[tier]=total;
+   return odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/(total/100)}));
   }
   if(tier<odds.length-1){
    const allowed=odds.map(({weight},i)=>i<=tier?weight:0);
-   if(!allowed.some(Boolean))allowed[tier]=TICKETS;
-   const weights=proportionalWeights(allowed,TICKETS);
-   return odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/10000}));
+   if(!allowed.some(Boolean))allowed[tier]=total;
+   const weights=proportionalWeights(allowed,total);
+   return odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/(total/100)}));
   }
  }
  return odds;
@@ -297,7 +299,7 @@ export function rollPacks(pack,quantity,wallet,pools,random=randomBelow){
   const size=coinPackCards+Number(bonus>0&&random(10000)<bonus);
   sizes.push(size);
   for(let j=0;j<size;j++){
-   let ticket=random(TICKETS),index=0;
+   let ticket=random(odds.reduce((n,t)=>n+t.weight,0)),index=0;
    while(ticket>=odds[index].weight){ticket-=odds[index].weight;index++}
    const levels=pools[index];
    if(!levels?.length)throw Error('This card pack has no unlocked levels for that difficulty.');

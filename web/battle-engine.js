@@ -161,6 +161,7 @@ export function enemyIntent(b){
   name:staggered?'Staggered':charged?kit.signatureName:kit.basicName};
 }
 export function battleLoadout(b,unit){
+ if(b.infiniteCharge&&b.allies.includes(unit))return arenaLoadout(unit,{includeUltimate:true}).map(move=>({...move,level:1}));
  if(b.movesVersion>=fixedMoveVersion)return arenaLoadout(unit);
  const kit=arenaSkillsFor(unit,b.techniques?.[unit.id]||0);
  return [
@@ -174,7 +175,7 @@ export function tacticDescription(b,unit,move='pulse'){
  if(!slot)return null;
  const {kit,level}=slot;
  const cost=move==='strike'?0:move==='ultimate'?kit.cost:signatureCost(b,kit);
- return {kit,cost,level,wait:move==='strike'?0:remainingCooldown(unit,b),locked:(unit.level??1)<level};
+ return {kit,cost,level,wait:move==='strike'||b.infiniteCharge?0:remainingCooldown(unit,b),locked:(unit.level??1)<level};
 }
 // A normal hit leaves a jump orb for a different teammate's signature.
 export const linkOrbs={
@@ -419,7 +420,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
  }else{
   const chargeGain=b.remix===34085027&&b.seq%2===0?2:1;
   b.charge=clamp(b.charge+(special?-cost:chargeGain)+(target===key?1:0),0,3);
-  if(special)actor.readyAt=seq+kit.cooldown;
+  if(special&&!b.infiniteCharge)actor.readyAt=seq+kit.cooldown;
   const arenaPower=!special&&b.remix===4284013&&b.seq%3===0?1.35:special&&b.remix===44062068&&foeTarget.hp/foeTarget.maxHp<.30?2:1;
   const orb=liveOrb(foeTarget,seq);
   cast('allies',actorIndex,target,special,arenaPower);
@@ -474,6 +475,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
   const next=active(b.allies,actorIndex+1);
   if(next<0)b.status='lost';else b.turn=next;
  }
+ if(b.infiniteCharge)b.charge=3;
  b.log.unshift(notes.join(' '));b.log=b.log.slice(0,12);return b;
 }
 

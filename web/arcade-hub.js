@@ -1,10 +1,11 @@
+import {wordLetters,openWordGame} from './geometry-words.js';
 import {mountMinesweeper} from './puzzle-minesweeper.js';
 import {mountNonogram} from './puzzle-nonogram.js';
 import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
 import {gameCommand,gameSession} from './game-client.js';
 import {arcadeKeysLeft,puzzlePayout} from './arcade-keys.js';
-import {nonogramPuzzle,inks,nonogramPuzzleCount} from './puzzle-nonogram-data.js';
+import {nonogramPuzzle,inks} from './puzzle-nonogram-data.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 
@@ -12,10 +13,11 @@ export const arcadeDifficulties=['easy','normal','hard'];
 const label=value=>value[0].toUpperCase()+value.slice(1);
 export const arcadeCategories={'geometry-dash':{name:'Geometry Dash',icon:'category-gd.png'},puzzle:{name:'Puzzle',icon:'category-puzzle.webp'},fun:{name:'Fun',icon:'category-fun.png'}};
 export const arcadePuzzleGames=[
- {id:'nonogram',title:'Nonogram',mode:'Pixel art',description:'Pick your paint and follow the colored clues. Discover '+nonogramPuzzleCount+' pictures in each of four collections per difficulty.',
+ {id:'nonogram',title:'Nonogram',mode:'Pixel art',description:'Pick your paint and follow the colored clues. Discover 11 difficulty faces, 15 cubes, 15 currencies and 15 UI icons per difficulty.',
   accent:'#8ce7ff',sizes:['5 × 5','10 × 10','15 × 15'],mount:mountNonogram},
  {id:'minesweeper',title:'Minesweeper',mode:'Mine hunt',description:'Read the faces, flag the mines and open every safe tile. Your first tap is always safe.',
-  accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','30 × 16 · 99 mines'],mount:mountMinesweeper}
+  accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','30 × 16 · 99 mines'],mount:mountMinesweeper},
+ {id:'wordle',title:'Geometry Wordle',mode:'Word puzzle',description:'Find the five-letter GD level or creator. Play the daily challenge or keep going with 3,000 names in endless mode.',accent:'#b1fe77'}
 ];
 export function arcadeTabs(category){
  return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category">'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
@@ -27,7 +29,7 @@ function sprite(category,index){
   '<rect width="1" height="1" x="'+i%size+'" y="'+Math.floor(i/size)+'" fill="'+inks[colors[color-1]][1]+'"/>':'').join('')+'</svg>';
 }
 const pictures=sprite('currency',2)+sprite('cubes',0)+sprite('currency',0);
-const gameArt=game=>'<div class="puzzle-art '+game.id+'-art" aria-hidden="true">'+(game.id==='nonogram'?pictures:
+const gameArt=game=>'<div class="puzzle-art '+game.id+'-art" aria-hidden="true">'+(game.id==='wordle'?wordLetters():game.id==='nonogram'?pictures:
  '<b>🚩</b><img src="/arcade-art/mine.webp" alt="">')+'</div>';
 
 export function arcadeTile(game,active){
@@ -43,6 +45,11 @@ export function keyTimer(){
 }
 export function arcadeFeatured(game,difficulty,wallet){
  const {title,description,sizes}=game;
+ if(game.id==='wordle')return `<div class="arcade-featured" data-feature="wordle"><div class="remix-preview arcade-featured-art">${gameArt(game)}
+  <div class="remix-poster-copy"><small>Five letters · Six guesses</small><h2>${gdText(title,'gold')}</h2><p>${description}</p></div></div>
+  <div class="kr-menu"><button class="primary" data-arcade-play="daily">${ico('gamePlay')}${gdText('Daily')} ${ico('demonKey')} +2</button>
+  <button class="outline" data-arcade-play="endless">${gdText('Endless')} ${ico('demonKey')} +1</button></div>
+  <p class="mini-reward-window">${arcadeKeysLeft(wallet,'wordle')} / 5 Demon Keys left today · ${keyTimer()}</p></div>`;
  return '<div class="arcade-featured" data-feature="'+game.id+'"><div class="remix-preview arcade-featured-art">'+gameArt(game)+
   '<div class="remix-poster-copy"><small>'+game.mode+'</small><h2>'+gdText(title,'gold')+'</h2><p>'+description+'</p></div></div>'+
   '<div class="arcade-launch"><div class="arcade-difficulties" role="group" aria-label="Difficulty">'+arcadeDifficulties.map((id,i)=>
@@ -55,7 +62,8 @@ export function arcadeFeatured(game,difficulty,wallet){
 
 const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.52],
  flag:['placeFlag',.8],reveal:['uiTap',.54],line:['drillPerfect',.42]};
-export function openArcadeGame(game,{difficulty,sound,applyWallet}){
+export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
+ if(game.id==='wordle')return openWordGame({sound,applyWallet,mode});
  const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound);
  dialog.className='arcade-game-dialog arcade-puzzle-dialog '+game.id+'-dialog';
  dialog.setAttribute('aria-labelledby','arcadeGameTitle');

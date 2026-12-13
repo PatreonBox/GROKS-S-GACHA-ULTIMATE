@@ -60,9 +60,9 @@ test('puzzle presets keep the requested sizes, safe first reveals, and valid pic
  }
  for(const [difficulty,size] of [['easy',5],['normal',10],['hard',15]]){
   assert.equal(nonogramSizes[difficulty],size);
-  for(const category of Object.keys(nonogramCategories))for(let index=0;index<nonogramPuzzleCount;index++){
+  for(const category of Object.keys(nonogramCategories))for(let index=0;index<nonogramPuzzleCount(category);index++){
    const puzzle=nonogramPuzzle(difficulty,category,index);
-   assert.equal(nonogramPuzzleCount,15);
+   assert.equal(nonogramPuzzleCount(category),category==='faces'?11:15);
    assert.ok(puzzle.colors.length>=2);
    assert.equal(puzzle.solution.length,size*size);
    assert.deepEqual(puzzle.rows,Array.from({length:size},(_,row)=>nonogramClues(puzzle.solution.slice(row*size,(row+1)*size))));

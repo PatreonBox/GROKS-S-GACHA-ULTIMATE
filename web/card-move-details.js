@@ -1,4 +1,5 @@
 import {linkOrbs} from './battle-engine.js';
+import {levelElement} from './demon-techniques.js';
 import {arenaLoadout,arenaMoveSummary} from './arena-loadout.js';
 import {execution} from './card-skills.js';
 import {moveArt} from './combat-arts.js';
@@ -22,5 +23,5 @@ export function cardMoveDetails(card,enc,{loadout=arenaLoadout(card),cost=slot=>
    (quip?'<p class="technique-quip">'+enc(quip)+'</p>':'')+'<p class="card-move-meta">'+enc(info)+'</p><p>'+enc(description)+'</p></div></article>';
  }).join('');
  const passive=Number(card.id)===execution.id?'<p class="steal-rule"><b>'+execution.name+'</b> '+enc(execution.rule)+'</p>':'';
- return '<section class="card-kit"><h3>'+gdText('Attacks and abilities')+'</h3><div class="card-moves">'+entries+'</div>'+passive+'</section>';
+ return '<section class="card-kit"><h3>'+gdText(levelElement(loadout[0].kit,card.name??card[1])+' · Attacks and abilities')+'</h3><div class="card-moves">'+entries+'</div>'+passive+'</section>';
 }

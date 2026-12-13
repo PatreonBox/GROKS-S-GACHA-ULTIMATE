@@ -79,6 +79,7 @@ import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
 import {gameRoutes} from './server/game.mjs';
+export {settleSeason} from './server/arena-season.mjs';
 export {settleInactivePvp} from './server/pvp-arena.mjs';
 const assets=__GD_ASSETS__;
 function decode(value){

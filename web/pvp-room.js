@@ -5,6 +5,7 @@ import {newPvpTutorial,pvpTutorialGuide,pvpTutorialIntro,pvpTutorialMove} from '
 import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {arenaRequest,onOtherTab,broadcastArenaState} from './game-client.js';
+import {seasonStatus} from './arena-season.js';
 import {arenaRank,arenaRanks,eloCap,placementCount,trophyIcon} from './pvp-ranks.js';
 import {battleNavigation} from './battle-navigation.js';
 import {createPvpLobbyTools} from './pvp-lobby-tools.js';
@@ -31,7 +32,7 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
  }
  function standing(stats){
   const rank=arenaRank(stats.elo),next=arenaRanks[arenaRanks.indexOf(rank)+1],end=next?.start??eloCap;
-  return '<div class="pvp-standing">'+trophyIcon(rank)+'<div><strong>'+gdText(rank.name)+'</strong><span>'+number(stats.elo)+' Elo</span></div>'+
+  return '<div class="pvp-season-label">'+gdText('Season 1','gold')+' · <time>'+seasonStatus()+'</time></div><div class="pvp-standing">'+trophyIcon(rank)+'<div><strong>'+gdText(rank.name)+'</strong><span>'+number(stats.elo)+' Elo</span></div>'+
    '<button type="button" class="outline pvp-rank-info" data-pvp="ranks" aria-haspopup="dialog" aria-label="Ranks and Elo">'+ico('info')+'<span>'+gdText('Ranks')+'</span></button></div>'+
    '<progress class="pvp-rating-bar" max="'+(end-rank.start)+'" value="'+(stats.elo-rank.start)+'" aria-label="Arena rank progress"></progress>'+
    '<div class="pvp-rank-caption"><span>'+number(stats.wins)+' wins · '+number(stats.losses)+' losses</span><span>'+number(end)+' · '+(next?.name||'Maximum Elo')+'</span></div>';
@@ -64,6 +65,11 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    '</div><p>'+(queued?'Cancel matchmaking to edit your squad.':data.deck.some(card=>card.loan)?'Starter loans are available until you save your own team.':'Cards take turns in this order.')+'</p></section>';
  }
  function tick(){
+  const season=root.querySelector('.pvp-season-label time');
+  if(season){
+   const text=seasonStatus(Date.now()+offset);
+   if(season.textContent!==text)season.textContent=text;
+  }
   const item=root.querySelector('[data-clock]');
   if(!item||!data?.match)return;
   const seconds=Math.max(0,Math.ceil((data.match.deadline-Date.now()-offset)/1000));

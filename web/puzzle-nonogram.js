@@ -4,9 +4,9 @@ import {gdText} from './gd-text.js';
 
 export function mountNonogram(root,{run,playSound,start,testing,finish}){
  const {difficulty,category,index}=run;
- const {size,colors,solution,rows,columns,title}=nonogramPuzzle(difficulty,category,index);
+ const {size,colors,solution,rows,columns,title,reference}=nonogramPuzzle(difficulty,category,index);
  const paint=[null,...colors.map(id=>inks[id])];
- const tone=n=>'--paint:'+paint[n][1]+';--ink:'+('WCYL'.includes(colors[n-1])?'#07162f':'white');
+ const tone=n=>'--paint:'+paint[n][1]+';--ink:'+('WCYLADOT'.includes(colors[n-1])?'#07162f':'white');
  const clues=line=>line.map(({color,count})=>`<b style="${tone(color)}" title="${paint[color][0]}" aria-label="${count} ${paint[color][0]}">${count}</b>`).join('')||'0';
  const maxRuns=list=>Math.max(...list.map(row=>row.length));
  const toolbar=[['cross','Cross'],['undo','Undo'],['check','Check'],['reset','Reset']];
@@ -27,7 +27,7 @@ export function mountNonogram(root,{run,playSound,start,testing,finish}){
    ${toolbar.map(([key,name])=>`<button class="outline" type="button" data-tool="${key}">${name}</button>`).join('')}
    <button type="button" class="primary" data-next>New puzzle</button>
   </div>
-  <div class="puzzle-status"><strong>${nonogramCategories[category].label} · ${index+1}/${nonogramPuzzleCount}</strong><span role="status"></span></div>
+  <div class="puzzle-status"><strong>${nonogramCategories[category].label} · ${index+1}/${nonogramPuzzleCount(category)}</strong><span role="status"></span></div>
   <div class="nono-scroll"><div role="grid" class="nonogram-board" aria-label="Color Nonogram" style="--n:${size};--left:${maxRuns(rows)};--top:${maxRuns(columns)}">
    <div role="row"><div class="nono-size" title="${size} × ${size}">${size}×${size}</div>${columns.map(line=>`<div role="columnheader">${clues(line)}</div>`).join('')}</div>
    ${rows.map((line,y)=>`<div role="row"><div role="rowheader">${clues(line)}</div>${columns.map((_,x)=>`<div role="gridcell"><button type="button" class="nonogram-cell" data-cell="${y*size+x}" tabindex="${x+y?-1:0}"></button></div>`).join('')}</div>`).join('')}
@@ -67,6 +67,9 @@ export function mountNonogram(root,{run,playSound,start,testing,finish}){
    done=true;drag=null;preview=false;
    cells.forEach((_,i)=>{state[i]=answer[i];renderCell(i)});
    board.classList.add('nono-solved');message.textContent=title+' complete!';
+   if(reference){
+    const art=new Image(30,30);art.src=reference;art.alt='';art.style.objectFit='contain';message.prepend(art);
+   }
    root.querySelectorAll('[data-tool]').forEach(el=>el.disabled=true);
    playSound('win');finish(answer.join(''));
   }else if(matches>matched&&undo.length)playSound('line');

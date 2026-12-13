@@ -5,7 +5,7 @@ import {bannerLuckWeight,effectiveLuckLevel,effectiveLuckPercent} from './luck-s
 import {rankOddsVersion} from './card-economy.js';
 import {defaultOpeningXp,playerProgress} from './player-progression.js';
 import {featureLevel} from './level-access.js';
-import {bannerImpossibleOneIn,impossibleCategory} from './impossible-cards.js';
+import {vaultTickets,impossibleCategory} from './impossible-cards.js';
 import {difficulties,difficultyDropScale,dropAccess,dropAccessSummary,dropEligible,dropUnlocks,proportionalWeights,rarityDropScale} from './drop-access.js';
 
 
@@ -18,7 +18,7 @@ export const demonPity={legendary:50,mythic:200};
 export const bannerPrice=(id,count)=>demonBanners[id]?.cost*count;
 const legendaryIndex=4,impossibleIndex=12;
 // Keep the existing integer precision for the regular pools and for featured draws.
-const tickets=8_000_000;
+const tickets=72_000_000;
 const sharedWeights=[
  {Auto:194_000,Easy:176_000,Normal:158_000},{Hard:150_000,Harder:135_000},
  {Insane:86_000,'Easy Demon':40_000},{'Medium Demon':26_000,'Hard Demon':16_810},
@@ -49,7 +49,8 @@ export function bannerGuarantees(id){
 
 export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,groups,luckOverride}={}){
  if(!Object.hasOwn(demonBanners,id))throw Error('Choose a Demon banner.');
- const multiplier=base?1:Math.min(tickets,bannerLevelMultiplier(level)*bannerLuckWeight(Number.isFinite(luckOverride)?luckOverride:packRerollChance(luck)*100));
+ const luckPercent=base?0:Number.isFinite(luckOverride)?luckOverride:packRerollChance(luck)*100;
+ const multiplier=base?1:Math.min(8_000_000,bannerLevelMultiplier(level)*bannerLuckWeight(luckPercent));
  const access=dropAccess(level),maximum=allRarities?impossibleIndex:access.rarity;
  const unit=tickets/1_000_000;
  const weights=baseWeights.map((weight,i)=>{
@@ -60,11 +61,11 @@ export function bannerOdds(id,level=0,{luck=0,base=false,allRarities=false,group
   }
   return unit*(i<legendaryIndex||!weight?weight:Math.max(1,Math.round(weight*multiplier))*(id==='pro'?proOddsMultiplier:1));
  });
- weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?tickets/bannerImpossibleOneIn(id):0);
+ weights.push(maximum===impossibleIndex&&(!groups||groups[impossibleIndex].length)?vaultTickets(tickets,id,luckPercent):0);
  let premium=weights.slice(legendaryIndex).reduce((sum,weight)=>sum+weight,0);
  const ceiling=Math.floor(tickets*.99),rebalance=premium>ceiling;
  if(id==='pro'||maximum<impossibleIndex||rebalance||groups?.some(group=>!group.length)){
-  // Huge overrides keep an ordinary draw pool and leave the Vault ticket fixed.
+  // Huge overrides keep an ordinary draw pool and preserve the separate Vault cap.
   if(rebalance){
    const scaled=proportionalWeights(weights.slice(legendaryIndex,impossibleIndex),ceiling-weights[impossibleIndex]);
    weights.splice(legendaryIndex,scaled.length,...scaled);

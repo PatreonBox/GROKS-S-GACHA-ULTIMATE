@@ -162,7 +162,7 @@ export function arenaSkillsFor(u,choice=0){
  const kit=skillsFor(u,choice),scene=arenaAttackScenes.get(kit.card);
  const difficulty=u.difficulty??u[6];
  if(!scene){
-  if(choice||kit.native||!['Insane Demon','Extreme Demon'].includes(difficulty))return kit;
+  if(choice||kit.native||editions.has(kit.card)||levelMoves.has(kit.card)||!difficulty)return kit;
   const {native,...strike}=demonTechnique(kit,u.name??u[1]);
   return withLevelSignature({...kit,...strike},native);
  }

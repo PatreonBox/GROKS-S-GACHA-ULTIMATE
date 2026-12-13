@@ -76,6 +76,17 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const playtestForm=document.getElementById('adminPlaytestInvite'),testerList=panel.querySelector('.admin-playtest-list');
  const playtestMode=panel.querySelector('[data-admin-playtest-mode]');
  const arenaEdit=document.getElementById('adminArenaAdjustment'),rankInput=arenaEdit.elements.rank,eloInput=arenaEdit.elements.elo;
+ const infinite=document.getElementById('adminInfiniteCharge');
+ infinite.onclick=async()=>{
+  if(busy||!currentWallet)return;
+  setBusy(true);
+  try{
+   const {wallet}=await run('admin.arena.infiniteCharge',{enabled:!currentWallet.infiniteCharge});
+   showBalances(wallet);
+   showStatus(infinite.textContent);
+  }catch(error){showStatus(error.message,true)}
+  finally{setBusy(false)}
+ };
  const arenaPreview=document.getElementById('adminArenaPreview');
  const arenaControls=[rankInput,eloInput,arenaEdit.querySelector('button[type="submit"]'),arenaPreview];
  rankInput.replaceChildren(...arenaRanks.map(({name,start})=>new Option(name,String(start))));
@@ -118,6 +129,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
 
  function showBalances(wallet){
   currentWallet=wallet;
+  infinite.setAttribute('aria-pressed',String(!!wallet.infiniteCharge));
+  infinite.textContent='Infinite Charge · '+(wallet.infiniteCharge?'On':'Off');
   if(Number.isFinite(wallet.kingdomClock))clockOffset=wallet.kingdomClock-Date.now();
   for(const entry of panel.querySelectorAll('[data-admin-balance]')){
    const field=entry.dataset.adminBalance;

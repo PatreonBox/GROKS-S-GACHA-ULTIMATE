@@ -16,6 +16,7 @@ import {applySaveTransfer,prepareSaveTransfer} from './save-transfer.mjs';
 import {updatedCollectionRep,collectionRep,collectionPower,powerIsCurrent,playerPosition,rankedPlayer,playerStandings,rankingVersion} from './player-rankings.mjs';
 import {maxPlayerLevel,playerProgress,playerXpAtLevel} from '../web/player-progression.js';
 import {featureLevel,hasKeptKingdom} from '../web/level-access.js';
+import {playWords} from './geometry-words.mjs';
 import {krillionRequest} from './krillion.mjs';
 import {tradeLevelNotice} from '../web/trade-rules.js';
 import {discoveredVisitors,kingdomVisitors,settleKingdomVisitors} from './kingdom-visitors.mjs';
@@ -306,7 +307,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const testOpening=action==='admin.gacha.open';
  const cardAdmin=action==='admin.cards.grant'||action==='admin.cards.max';
  const unlockAdmin=action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
- const admin=action==='admin.adjust'||action==='admin.reset'||testing||kingdomControls||testOpening||cardAdmin||unlockAdmin;
+ const chargeControl=action==='admin.arena.infiniteCharge';
+ const admin=chargeControl||action==='admin.adjust'||action==='admin.reset'||testing||kingdomControls||testOpening||cardAdmin||unlockAdmin;
  const reset=action==='admin.reset';
  const passiveMine=['mine.collect','mine.return','mine.afk.claim'].includes(action);
  const dailyClaim=action==='daily.reward.claim';
@@ -377,7 +379,17 @@ async function play(db,session,command,getPool,hasArt,administrator){
    await seedAchievements(db,record.player_id,wallet,now);
    settleMine(wallet,now);
    settleKingdomVisitors(wallet,now);
-   if(kingdomControls){
+   if(chargeControl){
+    if(typeof args.enabled!=='boolean')reject('Choose On or Off.');
+    wallet.infiniteCharge=args.enabled;
+    const b=wallet.battle;
+    if(b?.status==='active'&&!!b.infiniteCharge!==args.enabled){
+     if(args.enabled){b.savedCharge=b.charge;b.charge=3}
+     else{b.charge=b.savedCharge??1;delete b.savedCharge}
+     b.infiniteCharge=args.enabled;
+    }
+    result={enabled:args.enabled};
+   }else if(kingdomControls){
     try{result=action==='admin.kingdom.max'?maxKingdom(wallet,now):toggleKingdomRage(wallet,args.enabled,now)}
     catch(e){reject(e.message)}
    }else if(testing)result=finishAdminConstruction(wallet,now);
@@ -632,6 +644,14 @@ export function gameRoutes(readJson,hasArt){
     const record=await profile(db,session.owner,false);
     return json(await adminArenaRank(db,record,request.method==='POST'?await readBody(request,1024):null));
    }
+   if(url.pathname==='/api/game'&&view==='geometry-words'){
+    if(!owner)reject('Sign in to play Geometry Wordle.',401);
+    if(request.method!=='POST')reject('Choose a game mode.',405);
+    const record=await profile(db,owner,false);
+    if(!record)reject('Open the game to start your save.',401);
+    const cmd=await readBody(request,512);
+    return json(db.immediate(sql=>playWords(sql,record.player_id,cmd)));
+   }
    if(url.pathname==='/api/krillion'){
     if(!owner)reject('Sign in to play GDKrillion.',401);
     const record=await profile(db,owner,false);
@@ -788,7 +808,7 @@ export function gameRoutes(readJson,hasArt){
    reject('Unknown save view.');
   }catch(error){
    if(error instanceof GameRequestError)return json({error:error.message,...error.details},error.status);
-   if(error.message?.includes('krillion_locked'))return json({error:'That card is in a GDKrillion wager. Try again after the match.'},409);
+   if(error.message?.includes('krillion_locked'))return json({error:'That card is in a Fun match wager. Try again after the match.'},409);
    console.error('Game API failed:',error.message);
    return json({error:'The game server could not save this change. Try again.'},503);
   }

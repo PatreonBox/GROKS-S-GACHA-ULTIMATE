@@ -19,7 +19,9 @@ export async function arenaStats(db,id){
 }
 const player=(db,id)=>one(db,'SELECT * FROM game_pvp_players WHERE player_id=?',id);
 const adminRankAction='pvp.elo';
+import {closeSeason,seasonReceipt} from './arena-season.mjs';
 export async function adminArenaRank(db,record,body){
+ closeSeason(db);
  if(!record)reject('Open the game before using admin tools.',401);
  const id=record.player_id;
  if(!body)return {stats:await arenaStats(db,id)};
@@ -137,7 +139,7 @@ export async function arenaDistribution(db,record,testOwners){
  const counts=Object.fromEntries(arenaRanks.map(rank=>[rank.start,0]));
  let total=0;
  for(const {elo,players} of results){counts[arenaRank(elo).start]+=players;total+=players;}
- return {total,counts};
+ return {total,counts,now:Date.now(),seasonResult:await seasonReceipt(db,record.player_id)};
 }
 async function practiceRival(cards,getPool,placement){
  const deck=[],used=new Set(),pools=new Map();
@@ -196,6 +198,7 @@ async function findOpponent(db,self,now){
  }
 }
 async function commitMove(db,match,state,now){
+ closeSeason(db);
  const token=crypto.randomUUID(),done=state.winner!==null;
  const deadline=now+(state.placement&&state.turn===1?practiceTurnMs:turnMs);
  const update=db.prepare('UPDATE game_pvp_matches SET state=?,revision=revision+1,deadline=?,finished=?,write_token=? WHERE id=? AND revision=? AND finished=0')

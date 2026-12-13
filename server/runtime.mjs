@@ -4,7 +4,7 @@ import {statSync} from 'node:fs';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import worker,{settleInactivePvp,settleKrillion} from '../dist/server/index.js';
+import worker,{settleSeason,settleInactivePvp,settleKrillion} from '../dist/server/index.js';
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
@@ -50,6 +50,11 @@ const refreshGame=sqlite.prepare('UPDATE game_maintenance SET generation=generat
 const banFor=sqlite.prepare('SELECT banned_at,banned_until FROM game_profiles WHERE owner=?');
 const extendDeadlines=sqlite.prepare('UPDATE game_pvp_matches SET deadline=deadline+?, revision=revision+1 WHERE finished=0');
 let arenaAccess=new AbortController();
+function seasonSweep(){
+ try{settleSeason(DB)}catch(error){console.error('Season payout failed:',error.message)}
+}
+seasonSweep();
+const seasonTimer=setInterval(seasonSweep,15000).unref();
 const arenaTimer=setInterval(()=>{
  if(maintenance.get().locked_at!==null)return;
  settleKrillion(DB).catch(error=>console.error('GDKrillion deadline failed:',error.message));
@@ -76,6 +81,7 @@ function manageMaintenance(request,url,owner){
    try{
     const pause=Math.max(0,now-lockedAt);
     extendDeadlines.run(pause);
+    sqlite.prepare('UPDATE krillion_seats SET seen_at=seen_at+? WHERE seen_at>0').run(pause);
     sqlite.prepare(`UPDATE krillion_rooms SET deadline=deadline+?,revision=revision+1,
      game=json_set(game,'$.deadline',deadline+?,'$.revision',revision+1)`).run(pause,pause);
     openGame.run();
@@ -201,5 +207,5 @@ const server=http.createServer(async(req,res)=>{
 });
 server.listen(port,'0.0.0.0',()=>console.log('GD Lvl battles is listening on port '+port));
 for(const signal of ['SIGTERM','SIGINT']){
- process.once(signal,()=>{clearInterval(reportTimer);clearInterval(arenaTimer);clearInterval(deletionTimer);server.close(()=>sqlite.close());});
+ process.once(signal,()=>{clearInterval(reportTimer);clearInterval(arenaTimer);clearInterval(seasonTimer);clearInterval(deletionTimer);server.close(()=>sqlite.close());});
 }

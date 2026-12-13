@@ -629,7 +629,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    arcadeCategory=d.arcadeCategory;sound.play('select');render(el);return;
   }
   if(arcadePage&&arcadeCategory==='fun'&&d.krillion&&!runner?.open){
-   runner=openKrillion({sound,mode:d.krillion,applyWallet});
+   runner=openKrillion({sound,mode:d.krillion,kind:d.funKind,applyWallet});
    runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)refreshCollection()},{once:true});
    return;
   }
@@ -644,7 +644,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   if(arcadePage&&'arcadePlay'in d&&selectedArcadeGame()&&!runner?.open){
    const game=selectedArcadeGame();
-   runner=openArcadeGame(game,{difficulty:arcadeLevels.get(game.id)||'normal',sound,applyWallet});
+   runner=openArcadeGame(game,{mode:d.arcadePlay,difficulty:arcadeLevels.get(game.id)||'normal',sound,applyWallet});
    runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)render();if(visible&&arcadePage)root.querySelector('[data-arcade-play]')?.focus({preventScroll:true});},{once:true});
    return;
   }

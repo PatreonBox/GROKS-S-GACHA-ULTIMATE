@@ -24,7 +24,7 @@ export function setKingdomAmbience(enabled){
  changes.dispatchEvent(new Event('change'));
 }
 export const audioPercent=channel=>levels[channel];
-export const musicVolume=base=>base*levels.music/100;
+export const musicVolume=base=>base*levels.music/100*.60;
 export function setAudioPercent(channel,value){
  if(!Object.hasOwn(levels.previous,channel)||!valid(value)||levels[channel]===value)return;
  levels={...levels,[channel]:value,previous:{...levels.previous,[channel]:value||levels[channel]}};

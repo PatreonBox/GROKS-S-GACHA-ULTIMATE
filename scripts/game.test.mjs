@@ -3264,7 +3264,7 @@ test('coin pack difficulties progress from Auto to Insane Demon at every Luck le
  const peaks=['Auto','Normal','Hard','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon'];
  for(const [i,pack] of packs.entries())for(let luck=0;luck<=500;luck++){
   const odds=oddsFor(pack,luck,{playerLevel:packLevels[pack.id]});
-  assert.equal(odds.reduce((sum,tier)=>sum+tier.weight,0),1_000_000);
+  assert.equal(odds.reduce((sum,tier)=>sum+tier.weight,0),pack.id==='godly'?9_000_000:1_000_000);
   assert.ok(odds.every(tier=>tier.weight>=0));
   assert.equal(mostLikelyDifficulty(odds).category,peaks[i]);
  }
@@ -3278,14 +3278,14 @@ test('Godly deals varied Demon difficulties, preserves the secret and keeps hist
  const godly=packs.at(-1),wallet={playerXp:playerXpAt(30),bonus:0,luck:0};
  const chance=luck=>oddsFor(godly,luck).slice(8).map(tier=>tier.percent);
  assert.deepEqual(chance(0),[23,71.99,4.009,.001]);
- assert.deepEqual(chance(200),[14.375,79.1854,5.9336,.001]);
- assert.deepEqual(oddsFor(godly,250,{version:8}).slice(8).map(tier=>tier.percent),chance(200));
- assert.deepEqual(chance(500),[5.75,86.3808,7.8582,.001]);
+ assert.deepEqual(chance(200),[14.375,79.1854,534014/90000,100/90000]);
+ assert.deepEqual(oddsFor(godly,250,{version:8}).slice(8).map(tier=>tier.percent),[14.375,79.1854,5.9336,.001]);
+ assert.deepEqual(chance(500),[5.75,86.3808,707228/90000,100/90000]);
  assert.deepEqual(chance(10000),chance(500));
  assert.equal(oddsFor(godly,0,{version:5}).at(-1).percent,.01);
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
  const tickets=[239_999,240_000,999_989,999_990];
- const run=rollPacks(godly,1,wallet,pools,n=>n===1_000_000?tickets.shift():n===10_000?9999:0);
+ const run=rollPacks(godly,1,wallet,pools,n=>n===9_000_000?9*tickets.shift():n===10_000?9999:0);
  assert.equal(run.packOddsVersion,packOddsVersion);
  assert.deepEqual(run.rows.map(row=>row[6]),['Hard Demon','Insane Demon','Extreme Demon','Impossible']);
  assert.deepEqual(run.drawDifficultyPercents,[23,71.99,4.009,.001]);
@@ -5154,7 +5154,7 @@ test('Difficulty and rank-band odds match the saved draw, its focus, its guarant
    assert.equal(Math.round(100/sheet.find(row=>row.index===5).base),465);
    assert.ok(sheet.slice(0,-1).every((row,i)=>!i||row.base<sheet[i-1].base));
   }
-  assert.equal(sheet.at(-1).adjusted,100/(id==='pro'?50_000:100_000));
+  assert.equal(sheet.at(-1).adjusted,100/(id==='pro'?40_000:90_000));
   const run=rollDemonBanner(id,1,wallet,{...prepared,selection:{card:target,finish:'holo'}},()=>0);
   const saved=orderedPull(JSON.parse(JSON.stringify(run))).find(card=>card.drawIndex===0);
   assert.match(saved.groupLabel,/#1500\+/);
@@ -5246,11 +5246,11 @@ test('Open Max unlocks at level 7 for both packs and partial Demon Key draws',as
  }
 });
 
-test('Impossible rates stay fixed on regular, featured and pity banner slots',async()=>{
+test('Boosted Impossible rates respect caps on regular, featured and pity banner slots',async()=>{
  const catalogue=await demonCatalogue(pool),level=playerXpAt(30);
  for(const banner of ['standard','special','pro']){
   const target=banner==='special'?catalogue.groups.at(-2)[0]:undefined;
-  const oneIn=banner==='pro'?50_000:100_000,rate=100/oneIn;
+  const oneIn=banner==='pro'?40_000:90_000,rate=100/oneIn;
   for(const due of [false,true]){
    const pity=due?{legendary:demonPity.legendary-1,mythic:demonPity.mythic-1}:{};
    const wallet={playerXp:level,luck:500,bonus:0,demonBanner:{pity:{[banner]:pity}}};
@@ -5267,17 +5267,21 @@ test('Impossible rates stay fixed on regular, featured and pity banner slots',as
 test('Demon banner groups, feature gates, key prices and pity are server-proven',async()=>{
  for(const level of [0,5,20,100,1000])for(const luck of [0,25,500,1_000_000]){
   const standard=bannerOdds('standard',level,{luck}),pro=bannerOdds('pro',level,{luck});
-  assert.equal(standard.reduce((total,group)=>total+group.weight,0),8_000_000);
-  assert.equal(pro.reduce((total,group)=>total+group.weight,0),8_000_000);
+  assert.equal(standard.reduce((total,group)=>total+group.weight,0),72_000_000);
+  assert.equal(pro.reduce((total,group)=>total+group.weight,0),72_000_000);
   const premium=standard.slice(4,-1).reduce((sum,tier)=>sum+tier.weight,0);
-  if(20*premium+pro.at(-1).weight<=7_920_000){
+  if(20*premium+pro.at(-1).weight<=71_280_000){
    for(const tier of standard.slice(4,-1))assert.equal(pro[tier.index].weight,20*tier.weight);
   }else{
-   assert.equal(pro.slice(4).reduce((sum,tier)=>sum+tier.weight,0),7_920_000);
+   assert.equal(pro.slice(4).reduce((sum,tier)=>sum+tier.weight,0),71_280_000);
    assert.ok(pro.every(tier=>tier.index<=dropAccess(level).rarity?tier.weight>0:tier.weight===0));
   }
-  assert.equal(standard.at(-1).percent,level>=28?100/100_000:0);
-  assert.equal(pro.at(-1).percent,level>=28?100/50_000:0);
+  for(const [odds,base,cap] of [[standard,100_000,90_000],[pro,50_000,40_000]]){
+   const rate=odds.at(-1).percent;
+   if(level<28)assert.equal(rate,0);
+   else if(!luck)assert.equal(rate,100/base);
+   else assert.ok(rate>100/base&&rate<=100/cap);
+  }
  }
  const catalogue=await demonCatalogue(pool);
  assert.equal(catalogue.groups.at(-1).length,10);
@@ -5472,7 +5476,7 @@ test('Difficulty caps apply to refocused banner and coin rolls at every unlock t
   assert.equal(bannerOdds('standard',level).findLast(tier=>tier.weight>0).index,maximum);
   for(const pack of packs){
    const odds=oddsFor(pack,wallet.luck,{playerLevel:level});
-   assert.equal(odds.reduce((sum,{weight})=>sum+weight,0),1_000_000);
+   assert.equal(odds.reduce((sum,{weight})=>sum+weight,0),pack.id==="godly"?9_000_000:1_000_000);
    assert.ok(odds.every(({weight},i)=>i<=access.tier||!weight));
    const result=rollPacks(pack,1,wallet,pools,range=>range-1);
    assert.ok(result.rows.every(row=>dropEligible(row,access)&&cardRarity(row,row[10]||0).index<=maximum));
@@ -5742,7 +5746,7 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  for(const {id} of [a,b])f.store(id,w=>{w.playerXp=playerXpAt(30);w.coins=godly.price;});
  let coinRolls=0;
  t.mock.method(crypto,'getRandomValues',array=>{
-  array.fill(array instanceof Uint32Array&&coinRolls++%3===0?959_900:0);
+  array.fill(array instanceof Uint32Array&&coinRolls++%3===0?9*959_900:0);
   return array;
  });
  const action={packId:godly.id,quantity:1},requestId=crypto.randomUUID();

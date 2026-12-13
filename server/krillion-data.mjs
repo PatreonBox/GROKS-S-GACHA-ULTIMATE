@@ -90,6 +90,35 @@ async function build(read){
  add('extremeCreator','Hard','Behind the Demon','Name the publisher of an Extreme Demon.',ranked.map(r=>r.publisher));
  add('starDemon','Hard','Crowd favorites','Name a community Demon with over 10 million downloads.',catalogDemons.filter(row=>row[4]>10000000).map(row=>row[1]));
 
+ add('duo','Easy','Dual controls','Name a classic main level that uses dual mode.',['Hexagon Force','Blast Processing','Theory of Everything 2','Geometrical Dominator','Deadlocked','Fingerdash','Dash'],aliases);
+ add('portals','Easy','Portal hopping','Name a portal effect that changes how you play.',['Gravity','Mirror','Size','Speed','Dual','Teleport','Gamemode','Mini','Reverse',...forms],{flip:'Gravity',teleportation:'Teleport'});
+ add('pad','Easy','Launch pads','Name a jump pad color.',['Yellow','Pink','Blue','Red','Spider','Magenta']);
+ add('shop','Easy','Shopping spree','Name a shopkeeper in Geometry Dash.',['The Shopkeeper','Scratch','Potbor','The Mechanic','The Diamond Shopkeeper'],{shopkeeper:'The Shopkeeper',mechanic:'The Mechanic',diamondshopkeeper:'The Diamond Shopkeeper'});
+ add('towerFloor','Easy','The Tower','Name one of the four Tower levels.',['The Tower','The Sewers','The Cellar','The Secret Hollow'],{tower:'The Tower',sewers:'The Sewers',cellar:'The Cellar',secrethollow:'The Secret Hollow'});
+ add('numberMain','Easy','Coins at the gate','Name a main level unlocked with secret coins.',robtopDemons,aliases);
+ add('boss','Normal','Boss rush','Name a classic main level with a boss fight.',['Deadlocked','Fingerdash','Dash','Geometrical Dominator']);
+ add('threeNames','Easy','Title trio','Name a three-word main level.',main.filter(x=>x.split(' ').length===3),aliases);
+ add('djvi','Normal','The DJVI set','Name a classic level with music by DJVI.',['Back on Track','Dry Out','Base After Base',"Can't Let Go",'Cycles','xStep']);
+ add('twoPointOne','Normal','Last stretch','Name a classic main level released after update 1.9.',['Geometrical Dominator','Deadlocked','Fingerdash','Dash']);
+ add('gauntlets','Normal','The gauntlet map','Name a gauntlet in Geometry Dash.',[...paths,'Bonus','Chaos','Time','Crystal','Magic','Spike','Monster','Doom','Death','Forest','Rune','Force','Spooky','Dragon','Water','Haunted','Acid','Witch','Power','Potion','Snake','Toxic','Halloween','Treasure','Ghost','Spider','Epic','Castle','World','Galaxy','Universe','Discord','Split','NCS I','NCS II','Space','Demon','Fantasy','Strange','Mystery','Surprise']);
+ add('trigger','Normal','Behind the editor','Name an editor trigger.', ['Move','Rotate','Scale','Alpha','Pulse','Shake','Follow','Follow Player Y','Spawn','Stop','Toggle','Color','Touch','Count','Instant Count','Collision','Random','Advanced Random','Zoom','Camera Offset','TimeWarp','Song','SFX','End','Start Pos','Pickup','Animate','Area Move','Keyframe','Gradient','Gravity','Start Time','Reset','Arrow','Options','Static','Camera Rotate','Camera Edge','Camera Mode','Event','Item Edit','Item Compare','Spawn Particle','Shader','Split Screen']);
+ for(const [i,d] of ['Easy','Normal','Hard','Harder','Insane'].entries())
+  add('stars'+i,'Normal',d+' levels','Name a community level with the '+d+' difficulty face.',titles(stars[i]));
+ for(const [id,topic,re,text] of [
+  ['cat','Cat club',/cat|kitten|meow|kitty/i,'“cat”, “kitten”, “kitty” or “meow”'],
+  ['moon','Night sky',/moon|night|star/i,'“night”, “star” or “moon”'],
+  ['song','Sound check',/song|music|beat|bass/i,'“song”, “music”, “beat” or “bass”'],
+  ['sweet','Sweet tooth',/candy|cake|sugar|sweet|choco/i,'“candy”, “cake”, “sugar”, “sweet” or “choco”'],
+  ['glow','Lights on',/glow|neon|flash/i,'“glow”, “neon” or “flash”'],
+  ['danger','Danger zone',/death|dead|doom/i,'“death”, “dead” or “doom”'],
+  ['jump','Off the ground',/jump|fly|bounce/i,'“jump”, “fly” or “bounce”']
+ ])add('theme'+id,'Normal',topic,'Name a level with '+text+' in its title.',levelMatch(re));
+ add('five','Normal','Five tiles','Name a level whose title is exactly five letters.',levelMatch(/^[a-z]{5}$/i));
+ add('revisit','Normal','The sequel','Name a level whose title ends with the digit 2.',levelMatch(/2$/));
+ add('quick','Hard','Over in a flash','Name a Demon listed as Short or Tiny.',catalogDemons.filter(r=>['Short','Tiny'].includes(r[8])).map(r=>r[1]));
+ add('meter','Hard','Precision','Name an Extreme Demon known for tight timings.',tag('Timings'));
+ add('newera','Hard','Update 2.2','Name an Extreme Demon tagged 2.2.',tag('2.2'));
+ add('popular','Hard','Household names','Name a Demon creator with a level over 10 million downloads.',catalogDemons.filter(r=>r[4]>10000000).map(r=>r[2]));
  return questions;
 }
 
@@ -105,6 +134,11 @@ function close(a,b){
 export function matchAnswer(q,input){
  const value=norm(input);
  if(q.index.has(value))return {key:q.keys[q.index.get(value)],corrected:false};
+ return null;
+}
+export function suggestAnswer(q,input){
+ const value=norm(input);
+ if(input.trim().length>value.length+8||/[^\p{L}\p{N} '\-.]/u.test(input))return null;
  if(value.length<5||value.length>64)return null;
  let key;
  for(const word of q.keys){
@@ -112,7 +146,7 @@ export function matchAnswer(q,input){
   if(key)return null;
   key=word;
  }
- return key?{key,corrected:true}:null;
+ return key?q.names.get(key):null;
 }
 export function median(values){
  const sorted=[...values].sort((a,b)=>a-b),n=sorted.length;

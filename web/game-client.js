@@ -296,7 +296,7 @@ export function setupGameAdmin(sound){
   }),run:async(action,args)=>{
   const cards=action.startsWith('admin.cards.');
   const data=await gameCommand(action,args,cards?'admin-cards':'changed');
-  if(cards||['admin.adjust','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
+  if(cards||['admin.adjust','admin.arena.infiniteCharge','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
    document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
   return data;
  }});

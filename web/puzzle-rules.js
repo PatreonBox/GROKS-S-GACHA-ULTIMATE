@@ -13,9 +13,9 @@ export function beginPuzzle({w,args:{game,difficulty,category},now}){
   if(category&&(!Object.hasOwn(nonogramCategories,category)||typeof category!=='string'))throw Error('Choose an art collection.');
   const categories=Object.keys(nonogramCategories);
   run.category=category||categories[random[0]%categories.length];
-  run.index=random[1]%nonogramPuzzleCount;
+  run.index=random[1]%nonogramPuzzleCount(run.category);
   const last=w.puzzleLast;
-  if(last?.category===run.category&&last.index===run.index&&last.difficulty===difficulty)run.index=(run.index+1)%nonogramPuzzleCount;
+  if(last?.category===run.category&&last.index===run.index&&last.difficulty===difficulty)run.index=(run.index+1)%nonogramPuzzleCount(run.category);
   w.puzzleLast={difficulty,category:run.category,index:run.index};
  }
  w.puzzleRun=run;

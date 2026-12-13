@@ -456,6 +456,7 @@ const rules={
    w.battle.remix=remix.id;
    w.battle.charge=(remix.id===6508283?2:1)+Number(w.remixBest?.[remix.id]===100);
   }
+  if(w.infiniteCharge)Object.assign(w.battle,{infiniteCharge:true,savedCharge:w.battle.charge,charge:3});
   for(const [id,until] of Object.entries(w.injuries||{}))if(until<=now)delete w.injuries[id];
  }},
  'arena.move':{run:({w,args:{id,seq,move,target,actor},now})=>{

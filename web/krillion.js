@@ -1,3 +1,4 @@
+import {guessGuide,guessScene} from './level-guess.js';
 import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
 import {setup,button,roster,lobby,picker,challenge,stats,results,recap,help} from './krillion-ui.js';
@@ -8,15 +9,18 @@ import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 export {krillionFeature} from './krillion-ui.js';
 
-const playing=r=>r&&['question','duel','reveal'].includes(r.phase);
+const playing=r=>r&&['question','duel','reveal','vote','choose','ask','reply'].includes(r.phase);
 const endpoint='/api/krillion';
-export function openKrillion({mode,sound,applyWallet}){
+export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
+ let draft={low:1,high:10,begin:null,text:''},watchCode='';
+ const funTitle=()=>kind==='guess'?'Harder or Easier?':'GDKrillion';
+ const guide=()=>kind==='guess'?guessGuide:help;
  const dialog=document.createElement('dialog');
- dialog.className='kr-dialog gd-list-board';dialog.setAttribute('aria-label','GDKrillion');
- dialog.innerHTML=`<div class="kr-scroll"><header><div>${gdText('GDKrillion','gold')}</div><span class="kr-connection">Connecting</span>${arcadeSettingsButton}
-  <button type="button" data-kr="close" aria-label="Close GDKrillion">${ico('exit')}</button></header>
+ dialog.className='kr-dialog gd-list-board';dialog.setAttribute('aria-label',funTitle());
+ dialog.innerHTML=`<div class="kr-scroll"><header><div>${gdText(funTitle(),'gold')}</div><span class="kr-connection">Connecting</span>${arcadeSettingsButton}
+  <button type="button" data-kr="close" aria-label="Close game">${ico('exit')}</button></header>
   <div class="kr-meta"></div><div class="kr-error" role="status"></div>
-  <div class="kr-main"><p>Loading the jump course…</p></div>
+  <div class="kr-main"><p>Connecting…</p></div>
   <footer><span>${ico('demonKey')}<span class="kr-daily"></span></span> <span>Reset in <time></time></span></footer></div>`;
  document.body.append(dialog);dialog.showModal();
  for(const name of jumps)sound.prepareGame(name);
@@ -38,7 +42,7 @@ export function openKrillion({mode,sound,applyWallet}){
     remaining.innerHTML=gdText(clockLabel(sec),'gold');
     remaining.parentElement.classList.toggle('urgent',sec<=5);
    }
-   const max=({question:25,reveal:9,lobby:600,duel:15})[r.phase];
+   const max=({question:25,reveal:9,lobby:600,duel:15,vote:35,choose:50,ask:40,reply:25})[r.phase];
    remaining.parentElement.style.setProperty('--left',Math.min(1,left/max));
   }
   find('time').textContent=resetClock(time());
@@ -49,7 +53,13 @@ export function openKrillion({mode,sound,applyWallet}){
   const response=await fetch(endpoint+query,{method:body?'POST':'GET',cache:'no-store',signal,
    ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const packet=await response.json();
-  if(!response.ok)throw Error(packet.error||'Could not reach the room.');
+  if(!response.ok){
+   const failure=new Error(packet.error||'Could not reach the room.');
+   failure.closed=response.status===403||response.status===404;
+   failure.invalidAnswer=response.status===422&&body?.action==='answer';
+   failure.suggestion=packet.suggestion;
+   throw failure;
+  }
   if(packet.now){
    const elapsed=Math.max(1,performance.now()-start-(packet.waited||0));
    ping=Math.round(ping ? .65*ping+.35*elapsed : elapsed);
@@ -59,6 +69,26 @@ export function openKrillion({mode,sound,applyWallet}){
   return packet;
  }
  function showError(e){error.textContent=e.message||String(e)}
+ function clearAnswerIssue(){
+  const note=find('.kr-answer-note');
+  if(!note)return;
+  note.hidden=true;note.querySelector('button')?.remove();
+  find('[name=answer]')?.removeAttribute('aria-invalid');
+ }
+ function showAnswerIssue(e,submitted){
+  const input=find('[name=answer]');
+  if(!input||input.value.trim()!==submitted)return;
+  clearAnswerIssue();
+  const note=find('.kr-answer-note');
+  input.setAttribute('aria-invalid','true');note.hidden=false;
+  note.querySelector('[role=status]').textContent=e.message;
+  if(typeof e.suggestion==='string'){
+   const use=document.createElement('button');
+   use.type='button';use.className='outline';use.dataset.kr='use-suggestion';
+   use.dataset.answer=e.suggestion;use.textContent='Use '+e.suggestion;note.append(use);
+  }
+  input.focus({preventScroll:true});
+ }
  function cancelPoll(){
   clearTimeout(again);pollController?.abort();pollController=null;
  }
@@ -69,11 +99,12 @@ export function openKrillion({mode,sound,applyWallet}){
   again=setTimeout(async()=>{
    const controller=pollController=new AbortController();
    try{
-    const packet=await call('?after='+r.revision+'&code='+r.code,null,controller.signal);
+    const packet=await call('?after='+r.revision+'&code='+r.code+(watchCode?'&watch='+encodeURIComponent(watchCode):''),null,controller.signal);
     if(controller.signal.aborted||!dialog.open)return;
     accept(packet);poll();
    }catch(e){
     if(controller.signal.aborted||!dialog.open)return;
+    if(watchCode&&e.closed){showError(e);find('.kr-connection').textContent='Closed';return}
     find('.kr-connection').textContent='Reconnecting…';poll(1300);
    }
   },ms);
@@ -83,10 +114,10 @@ export function openKrillion({mode,sound,applyWallet}){
   const daily=find('.kr-daily');
   daily.textContent=data.keys+' / 5 keys left · '+data.remaining+' / 3 wagers left';
   const info=find('.kr-meta');
-  const label=r?.phase==='lobby'?'Lobby · '+r.players.length+'/4':r?.phase==='duel'?'Tiebreak':r?.phase==='finished'?'Results':r?'Jump '+(r.index+1)+' / '+r.rounds:'';
+  const label=r?.phase==='lobby'?'Lobby · '+r.players.length+'/4':r?.phase==='duel'?'Tiebreak':r?.phase==='finished'?'Results':r?.kind==='guess'?({vote:'Vote',choose:'Choose',ask:'Turn',reply:'Reply'}[r.phase])+' · '+r.guess.round+'/6':r?'Jump '+(r.index+1)+' / '+r.rounds:'';
   if(info.dataset.label!==label){
    info.dataset.label=label;
-   info.innerHTML=r?`<b>${gdText(r.solo?'Solo':r.wager?'Card wager':'Friendly')}</b>
+   info.innerHTML=r?`<b>${gdText(data.spectator?'Watching':r.solo?'Solo':r.wager?'Card wager':'Friendly')}</b>
     <strong>${gdText(label)}</strong>
     ${r.phase==='finished'?'':'<span class="kr-clock"><img src="/assets/ui/history-clock.webp" alt=""><span class="kr-seconds"></span></span>'}`:'';
   }
@@ -94,42 +125,59 @@ export function openKrillion({mode,sound,applyWallet}){
   const row=find('.kr-roster'),notice=find('.kr-notice');
   if(row&&r)row.innerHTML=roster(data);
   if(notice&&r){
-   const possible=r.wager&&r.players.some(p=>p.id!==you&&p.leaves>=4);
-   notice.innerHTML=possible?button('void','Void wager · Keep cards'):r.wager?'Focus changes are visible to the room. Leaving won’t pause the match.':'';
+   const possible=r.wager&&r.players.some(p=>p.id!==you&&!p.out&&p.leaves>=4);
+   notice.innerHTML=possible?button('void','Void wager · Keep cards'):r.wager?'Focus changes are visible. Leaving forfeits your card. Reconnect within 75 seconds if disconnected.':'';
   }
  }
  function render(force=false){
   if(!dialog.open||!data)return;
   const {room:r,you}=data,me=r?.players.find(p=>p.id===you);
-  const key=r?[r.code,r.phase,r.turn,me?.answered,me?.next,r.phase==='lobby'&&!page?r.revision:0].join('/'):'setup'+mode;
+  const key=r?[r.code,r.phase,r.turn,r.kind==='guess'?r.revision:'',me?.answered,me?.next,r.phase==='lobby'&&!page?r.revision:0].join('/'):'setup'+mode;
   if(!force&&key===revisionKey){status();return}
   const sameScene=revisionKey.split('/').slice(0,3).join('/')===key.split('/').slice(0,3).join('/');
   revisionKey=key;
   dispose?.();dispose=null;
   if(!r){
-   main.innerHTML=setup(mode,data);status();return;
+   main.innerHTML=data.forfeited?'<p>Your seat is closed until the result is settled.</p>'+button('close','Return to Fun'):setup(mode,data,kind==='guess',guide());status();return;
   }
   if(r.phase!=='lobby')page=null;
   if(!sameScene){find('.kr-scroll').scrollTop=0;error.textContent=''}
   if(page){main.innerHTML=picker(page,term);status();return}
   const active=playing(r),reveal=r.phase==='reveal';
   const row='<div class="kr-roster"></div>';
+  const watcher=data.spectator;
+  const controls=watcher?button('close','Stop watching'):(r.wager?'':button('close','Minimize'))+button('forfeit',r.wager?'Forfeit wager':'Leave match');
+  if(!sameScene)draft={...draft,text:'',chosen:null};
+  if(r.phase==='lobby'){
+   main.innerHTML=row+(watcher?'<p>Watching a friendly lobby. Waiting for the host…</p>'+controls:lobby(data))+guide();status();return;
+  }
+  if(r.kind==='guess'){
+   main.innerHTML=row+guessScene(data,draft)+'<div class="kr-notice"></div><div class="kr-extras">'+(active?controls:'')+guessGuide+'</div>';
+   if(r.phase==='finished'&&!watcher&&refreshed!==r.code){refreshed=r.code;readWallet().then(applyWallet).catch(()=>{})}
+   status();return;
+  }
+  const height=me?.ft??Math.max(...r.players.map(p=>p.ft));
   const completed=r.history?.length||0;
-  const average=completed?me.ft/completed:0;
+  const average=completed?height/completed:0;
   const course=`<div class="kr-course">
-   <div class="kr-height"><span>${gdText('Total')}</span> <strong>${gdText(me.ft+' ft','gold')}</strong></div>
+   <div class="kr-height"><span>${gdText(watcher?'Leader':'Total')}</span> <strong>${gdText(height+' ft','gold')}</strong></div>
    <canvas aria-label="Total height in feet. ${r.players.map((p,i)=>(p.id===you?'You':'P'+(i+1))+' '+p.ft).join(', ')}"></canvas>
    <div class="kr-average">${completed?zone(average)+' · '+Number(average.toFixed(1))+' ft average':'Every jump adds to your height'}</div>
   </div>`;
-  if(r.phase==='lobby')main.innerHTML=row+lobby(data)+help;
-  else{
+  {
    let body;
-   if(r.phase==='finished')body=results(r,me);
+   if(watcher){
+    if(r.phase==='finished')body='<h2>'+gdText(r.winner?r.players.find(p=>p.id===r.winner).name+' wins':'Draw','gold')+'</h2>'+controls;
+    else if(reveal)body=stats(r.history.at(-1),r,you);
+    else if(r.phase==='duel')body='<h2>'+gdText('Tiebreak')+'</h2>';
+    else body='<h2>'+gdText(r.question.topic,'gold')+'</h2><p>'+r.question.text+'</p><p>Waiting for answers…</p>';
+   }
+   else if(r.phase==='finished')body=results(r,me);
    else if(reveal)body=stats(r.history.at(-1),r,you)+button('next',me.next?'Waiting…':r.index+1>=r.rounds?'See results':'Next jump',true,me.next);
    else body=challenge(r,me);
    main.innerHTML=`<div class="kr-stage">${course}<div class="kr-round">${body}</div></div>${r.solo?'':row}
-    ${active?'<div class="kr-notice"></div>':recap(r,me)}
-    <div class="kr-extras">${active&&r.solo?button('leave','End run'):active?button('close','Minimize'):''}${help}</div>`;
+    ${active?'<div class="kr-notice"></div>':watcher?'':recap(r,me)}
+    <div class="kr-extras">${active&&r.solo?button('leave','End run'):active?controls:''}${help}</div>`;
    for(const entry of main.querySelectorAll('[data-history]')){
     entry.addEventListener('toggle',()=>{
      const h=r.history[+entry.dataset.history];
@@ -141,7 +189,7 @@ export function openKrillion({mode,sound,applyWallet}){
    }
    const animate=reveal&&jumped!==r.turn;
    dispose=drawCourse(find('canvas'),r,you,animate);
-   if(animate){
+   if(animate&&!watcher){
     jumped=r.turn;
     const distance=r.history.at(-1).scores.find(s=>s.id===you).distance;
     sound.playGameReady(cue(distance),{level:.78,recordedOnly:true},()=>dialog.open&&data?.room?.turn===r.turn);
@@ -165,6 +213,9 @@ export function openKrillion({mode,sound,applyWallet}){
    data=packet;if(changed)status();else clock();return;
   }
   data=packet;
+  if(r&&kind!==r.kind){
+   kind=r.kind;find('header>div').innerHTML=gdText(funTitle(),'gold');dialog.setAttribute('aria-label',funTitle());
+  }
   if(r?.wager&&playing(r)&&(!old||!playing(old))){
    const p=r.players.find(p=>p.id===packet.you);
    focusState=p?.away||false;syncFocus();
@@ -176,12 +227,16 @@ export function openKrillion({mode,sound,applyWallet}){
   cancelPoll();waiting=true;error.textContent='';
   const r=data?.room;
   try{
-   const packet=await call('',action?{action,code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
+   const packet=await call('',action?{action,kind,code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
    if(action==='stake')page=null;
    accept(packet);
    if(action==='leave'&&!packet.room&&!busy)dialog.close();
    return packet;
   }catch(e){
+   if(e.invalidAnswer){
+    if(dialog.open&&data?.room?.turn===r?.turn)showAnswerIssue(e,extra.answer);
+    return;
+   }
    if(!data){main.innerHTML=button('retry','Reconnect',true)}
    else if(r){
     try{accept(await call())}catch{}
@@ -215,17 +270,27 @@ export function openKrillion({mode,sound,applyWallet}){
  const blurred=()=>{tabAway=true;syncFocus()},focused=()=>{tabAway=false;syncFocus()};
  const listeners=[[window,'blur',blurred],[window,'focus',focused],[document,'visibilitychange',syncFocus],[window,'pagehide',blurred]];
  for(const [el,event,fn] of listeners)el.addEventListener(event,fn);
+ dialog.addEventListener('cancel',event=>{
+  if(playing(data?.room)&&data.room.wager){
+   event.preventDefault();find('[data-kr="close"]').click();
+  }
+ });
  dialog.addEventListener('close',()=>{
   music.destroy();recordFocus(true,true);dispose?.();clearInterval(timer);cancelPoll();
   for(const [el,event,fn] of listeners)el.removeEventListener(event,fn);
   dialog.remove();
  },{once:true});
  dialog.addEventListener('change',async e=>{
+  if(e.target.name==='opponent')draft.target=e.target.value;
   if(!e.target.matches('[data-room-rounds]'))return;
   const select=e.target;
   select.disabled=true;
   await send('rounds',{rounds:Number(select.value)});
   if(select.isConnected){select.disabled=false;select.value=data.room.rounds}
+ });
+ dialog.addEventListener('input',event=>{
+  if(event.target.matches('[data-kr-form=ask] input'))draft.text=event.target.value;
+  if(event.target.matches('[data-kr-form=answer] [name=answer]'))clearAnswerIssue();
  });
  dialog.addEventListener('submit',e=>{
   e.preventDefault();
@@ -233,21 +298,52 @@ export function openKrillion({mode,sound,applyWallet}){
   const value=form.querySelector('input').value.trim();
   if(act==='cards')return selectCards(value,0);
   if(act==='join')return send(act,{code:value});
+  if(act==='ask')return send(act,{to:draft.target,text:value});
+  if(act==='watch'&&!waiting){
+   waiting=true;error.textContent='';
+   call('?watch='+encodeURIComponent(value)).then(packet=>{
+    watchCode=packet.room.code;accept(packet);
+   }).catch(showError).finally(()=>{waiting=false;poll()});
+   return;
+  }
   if(act==='answer'&&value)send(act,{answer:value});
  });
  dialog.addEventListener('click',async e=>{
+  const vote=e.target.closest('[data-tier]'),choice=e.target.closest('[data-card-choice]');
+  if(vote&&!waiting){
+   const tier=vote.dataset.tier;
+   if(tier==='all')Object.assign(draft,{low:1,high:10,begin:null});
+   else if(draft.begin==null)Object.assign(draft,{low:+tier,high:+tier,begin:+tier});
+   else Object.assign(draft,{low:Math.min(draft.begin,+tier),high:Math.max(draft.begin,+tier),begin:null});
+   return render(true);
+  }
+  if(choice&&!waiting){
+   draft.chosen=Number(choice.dataset.cardChoice);render(true);
+   find('.guess-controls').scrollIntoView({block:'nearest'});return;
+  }
   const btn=e.target.closest('button[data-kr]');
   if(!btn)return;
   const act=btn.dataset.kr,r=data?.room;
-  if(act==='close'){dialog.close();return}
+  if(act==='close'&&!(playing(r)&&r.wager)){dialog.close();return}
+  if(act==='forfeit'||act==='close'){
+   if(window.confirm(r.wager?'Forfeit your card and leave? You cannot rejoin.':'Leave this match? You cannot rejoin.'))return send('leave',{confirm:true});
+   return;
+  }
   if(waiting||busy)return;
   switch(act){
    case 'retry':return initial();
+   case 'vote':return send('vote',{low:draft.low,high:draft.high});
+   case 'choose':return send('choose',{cardId:draft.chosen});
+   case 'guess':return send('guess',{to:draft.target,cardId:draft.chosen});
+   case 'reply-Yes':case 'reply-No':case 'reply-Maybe':return send('reply',{reply:act.slice(6)});
+   case 'use-suggestion':{
+    const input=find('[name=answer]');input.value=btn.dataset.answer;clearAnswerIssue();input.focus();return;
+   }
    case 'switch':mode='host';return render(true);
    case 'copy':
     try{await navigator.clipboard.writeText(r.code);btn.innerHTML=gdText('Copied!')}catch{showError('Copy the seven characters above.')}
     return;
-   case 'host':return send(act,{wager:find('[name=wager]').checked,rounds:Number(find('[name=rounds]').value)});
+   case 'host':return send(act,{wager:find('[name=wager]').checked,rounds:Number(find('[name=rounds]')?.value||5)});
    case 'cards':return selectCards('',0);
    case 'prev':case 'more':return selectCards(term,page.page+(act==='prev'?-1:1));
    case 'back':page=null;return render(true);
@@ -268,7 +364,7 @@ export function openKrillion({mode,sound,applyWallet}){
  });
  async function initial(){
   const packet=await send();
-  if(!packet?.room&&packet&&mode==='solo')await send('solo');
+  if(!packet?.room&&packet&&!packet.forfeited&&mode==='solo')await send('solo');
  }
  initial();
  return dialog;

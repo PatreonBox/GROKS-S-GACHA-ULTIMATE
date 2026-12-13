@@ -2801,7 +2801,7 @@ test('music and sound effects default to 50% and can be adjusted independently a
  try{
   setAudioPercent('sfx',25);setAudioPercent('music',0);
   assert.equal(musicVolume(.75),0);assert.equal(audioPercent('sfx'),25);
-  setAudioPercent('music',40);assert.equal(musicVolume(.75),.30);
+  setAudioPercent('music',40);assert.equal(musicVolume(.75),.18);
   setAudioPercent('sfx',0);assert.equal(audioPercent('music'),40);
   setAudioPercent('music',101);assert.equal(audioPercent('music'),40);assert.ok(events>=4);
  }finally{stop();setAudioPercent('music',original[0]);setAudioPercent('sfx',original[1]);}
@@ -3046,7 +3046,7 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
  assert.equal((await f.command(player,'puzzle.finish',{token,answer})).result.demonKeys,3);
 });
 
-import {questionBank,matchAnswer,scoreAnswer} from '../server/krillion-data.mjs';
+import {questionBank,matchAnswer,suggestAnswer,scoreAnswer} from '../server/krillion-data.mjs';
 import {balanced as stakesBalance} from '../server/krillion-cards.mjs';
 import {cue as jumpCue,climb} from '../web/krillion-track.js';
 const krBank=questionBank(path=>JSON.parse(readFileSync(new URL('../web'+path,import.meta.url))));
@@ -3055,9 +3055,9 @@ function krFixture(t,n=2){
  const f=tradeFixture(t);
  const users=Array.from({length:n},(_,i)=>f.player('runner'+i,40));
  const act=(u,action,r,extra={},status)=>f.json(u,krApi,action?{action,code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:undefined,status);
- async function room(wager=false){
-  let {room:r}=await act(users[0],'host',null,{wager});
-  for(const u of users.slice(1))r=(await act(u,'join',r)).room;
+ async function room(wager=false,kind='krillion'){
+  let {room:r}=await act(users[0],'host',null,{wager,kind});
+  for(const u of users.slice(1))r=(await act(u,'join',r,{kind})).room;
   if(wager)for(const u of users){
    const {cards}=await f.json(u,krApi+'?cards=1');
    const card=cards.find(x=>!x.locked);
@@ -3106,15 +3106,18 @@ function krFixture(t,n=2){
  return {...f,act,users,room,start,play};
 }
 
-test('GDKrillion scores only conservative typo matches, has 42 prompts and reserves the rare recording',async()=>{
+test('GDKrillion suggests only conservative typo matches, has 72 prompts and reserves the rare recording',async()=>{
  const b=await krBank,q=b.get('main');
- assert.equal(b.size,42);
+ assert.equal(b.size,72);
+ assert.equal(new Set([...b.values()].map(q=>q.text)).size,72);
  assert.equal(b.get('forms').topic,'Gamemodes');
  for(const [key,input] of [['forms','Swing Copter'],['soundCheck','Jumper'],['mainMusic','Step'],['world','Round One'],['treasure','Ice Shards'],['shards','Path of Fire']]){
   assert.ok(matchAnswer(b.get(key),input),input);
  }
  assert.ok(b.get('anydemon').keys.length>10000);
- assert.ok(matchAnswer(q,'Stero Madness').corrected);
+ assert.equal(matchAnswer(q,'Stero Madness'),null);
+ assert.equal(suggestAnswer(q,'Stero Madness'),'Stereo Madness');
+ assert.equal(suggestAnswer(q,'Stereo Madness extra letters'),null);
  assert.equal(matchAnswer(q,'Stereo'),null);
  assert.equal(matchAnswer(q,'Theory of Everything 3'),null);
  assert.equal(matchAnswer(q,'Stereo Madness').corrected,false);
@@ -3241,4 +3244,79 @@ test('GDKrillion void after four focus losses returns cards, counts starts and a
  assert.equal((await f.room(false)).wager,false);
  f.sqlite.prepare('UPDATE krillion_daily SET day=day-1').run();
  assert.equal((await f.act(a)).remaining,3);
+});
+
+import {closeSeason,settleSeason} from '../server/arena-season.mjs';
+import {seasonOne,seasonPrize} from '../web/arena-season.js';
+import {arenaRanks as seasonRanks} from '../web/pvp-ranks.js';
+
+test('Season 1 freezes final Elo and pays each placed rank once across restarts',t=>{
+ const f=tradeFixture(t),sql=f.sqlite,db={immediate:fn=>fn(sql)},end=seasonOne.end;
+ const entries=seasonRanks.map((r,i)=>{
+  const u=f.player('season'+i,40,{wallet:{demonBanner:{},demonKeys:10,gems:25}});
+  sql.prepare('INSERT INTO game_pvp_players(player_id,elo,placements) VALUES(?,?,3)').run(u.id,r.start);
+  return u;
+ });
+ assert.equal(settleSeason(db,end-1),0);
+ closeSeason(db,end);
+ sql.prepare('UPDATE game_pvp_players SET elo=0').run();
+ assert.equal(settleSeason(db,end+1),29);
+ assert.equal(settleSeason({immediate:db.immediate},end+2),0);
+ for(const [i,u] of entries.entries()){
+  const w=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(u.id).wallet);
+  const {keys,gems}=seasonPrize(seasonRanks[i]);
+  assert.equal(w.demonKeys,10+keys);
+  assert.equal(w.gems,25+gems);
+ }
+});
+
+test('Harder or Easier supports four secret picks, read-only spectators, named targets and guessing',async t=>{
+ const f=krFixture(t,4),u=f.users,v=f.player('viewer',40);
+ let r=await f.start(await f.room(false,'guess'));
+ for(const a of u)r=(await f.act(a,'vote',r,{low:1,high:10})).room;
+ const cards=r.guess.cards;
+ for(const [i,a] of u.entries())r=(await f.act(a,'choose',r,{cardId:cards[i].id})).room;
+ const w=await f.json(v,krApi+'?watch='+r.code);
+ assert.equal(w.spectator,true);
+ assert.equal(w.room.guess.mine,undefined);
+ assert.equal(w.room.guess.revealed,undefined);
+ const actor=u.find(a=>a.id===r.guess.actor),to=u.find(a=>a!==actor);
+ await f.act(actor,'ask',r,{to:to.id,text:'Is it '+cards[0].name+'?'},422);
+ r=(await f.act(actor,'ask',r,{to:to.id,text:'Is the background blue?'})).room;
+ await f.act(actor,'reply',r,{reply:'Yes'},403);
+ r=(await f.act(to,'reply',r,{reply:'Maybe'})).room;
+ const now=u.find(a=>a.id===r.guess.actor);
+ r=(await f.act(now,'guess',r,{to:actor.id,cardId:cards[u.indexOf(actor)].id})).room;
+ assert.equal(r.winner,now.id);
+});
+
+for(const kind of ['krillion','guess'])test('Private wagers settle forfeits once in '+kind,async t=>{
+ const f=krFixture(t),[a,b]=f.users,v=f.player('viewer',40),[row]=await tradePool('Easy');
+ f.card(a,row,2,1);f.card(b,row,2,1);
+ const r=await f.start(await f.room(true,kind));
+ await f.json(v,krApi+'?watch='+r.code,undefined,403);
+ await f.act(a,'leave',r,{confirm:true});
+ await f.act(a,'join',r,{kind},404);
+ assert.equal((await f.act(b)).room.winner,b.id);
+ assert.equal(f.owned(a,row[0]).copies,1);
+ assert.equal(f.owned(b,row[0]).copies,3);
+});
+
+test('Geometry Wordle hides the daily word and credits the first solve exactly once',async t=>{
+ const f=krFixture(t),[a]=f.users,path='/api/game?view=geometry-words';
+ const daily=await f.json(a,path,{mode:'daily',action:'open'});
+ assert.equal(daily.answer,undefined);
+ const word=f.sqlite.prepare('SELECT answer FROM word_daily').get().answer;
+ const guess={mode:'daily',action:'guess',word,attempt:0,token:daily.token};
+ await f.json(a,path,{...guess,word:'QXZQX'},400);
+ assert.equal((await f.json(a,path,guess)).keys,2);
+ await f.json(a,path,guess,409);
+});
+
+test('Infinite Charge is owner-only, validated and reversible',async t=>{
+ const f=tradeFixture(t),owner=f.player('testowner',40,{admin:true}),user=f.player('normaluser',40);
+ const action='admin.arena.infiniteCharge';
+ await f.command(user,action,{enabled:true},403);
+ await f.command(owner,action,{enabled:1},400);
+ for(const enabled of [true,false])assert.equal((await f.command(owner,action,{enabled})).wallet.infiniteCharge,enabled);
 });

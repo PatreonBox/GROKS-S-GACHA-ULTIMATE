@@ -70,21 +70,32 @@ export function lockWagers(db,players,now){
 export function awardMatch(db,room,winner,now){
  const entrants=room.players.map(p=>({p,record:playerRow(db,p.id)}));
  if(entrants.some(e=>!e.record||activeBan(e.record,now)))return false;
- const incoming=room.wager?entrants.filter(({p})=>p.id!==winner).map(({p})=>({...p.stake,row:copyRow(db,p.id,p.stake.id).row})):[];
+ room.keys=0;
+ const active=room.players.filter(p=>!p.out).sort((a,b)=>b.ft-a.ft);
+ const transfers=new Map();
+ if(room.wager){
+  let cursor=0;
+  for(const p of room.players){
+   if(p.id===winner||!winner&&!p.out)continue;
+   const dest=winner||active[cursor++%active.length].id;
+   if(!transfers.has(dest))transfers.set(dest,[]);
+   transfers.get(dest).push({...p.stake,row:copyRow(db,p.id,p.stake.id).row});
+  }
+ }
  for(const {p,record} of entrants){
   const won=p.id===winner;
   if(!won&&!room.wager)continue;
   const wallet=normalizeWallet(JSON.parse(record.wallet));
   const version=record.revision+1;
-  if(won){
+  if(won&&(room.kind==='guess'?room.clues.length>0:p.ft>0)){
    const average=p.ft/(room.prompts?.length||5);
    const keys=average>=80?3:average>=50?2:1;
-   room.keys=creditArcadeKeys(wallet,'krillion',keys,now);
+   room.keys=creditArcadeKeys(wallet,room.kind==='guess'?'guess':'krillion',room.kind==='guess'?2:keys,now);
   }
   if(room.wager){
    const records=db.prepare('SELECT card FROM game_cards WHERE player_id=?').all(p.id).map(x=>JSON.parse(x.card));
    const owned=new Map(records.map(c=>[c.id,c]));
-   const changes=exchangeCards(wallet,owned,won?[]:[p.stake],won?incoming:[],now);
+   const changes=exchangeCards(wallet,owned,won||!winner&&!p.out?[]:[p.stake],transfers.get(p.id)||[],now);
    wallet.cardsRevision=version;
    const rep=updatedCollectionRep(records,changes,null),power=collectionPower(records,wallet,changes);
    db.prepare('UPDATE game_profiles SET collection_rep=?,collection_power=?,power_version=? WHERE player_id=?').run(rep,power,rankingVersion,p.id);

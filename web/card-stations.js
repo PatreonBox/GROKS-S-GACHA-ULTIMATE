@@ -147,7 +147,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   const perCard=levelRewardTenths(impossibleTier,0,0);
   return '<section class="vault" aria-label="Secret vault">'+
    '<div class="vault-head"><div><a class="outline" href="#gacha/index">Card index</a><h2>???</h2><p>Secret vault</p></div>'+
-   '<div class="vault-progress"><b>'+discovered.length+' / '+impossibleCount+' discovered</b><span>Any Impossible card per eligible pull at Level '+dropUnlocks.at(-1).level+'+ · Standard and Special: 1 in '+compactStat(bannerImpossibleOneIn('standard'))+' · Pro: 1 in '+compactStat(bannerImpossibleOneIn('pro'))+' · Godly packs (shop Level 30): 1 in '+compactStat(godlyImpossibleOneIn)+'</span>'+
+   '<div class="vault-progress"><b>'+discovered.length+' / '+impossibleCount+' discovered</b><span>Base odds per eligible pull at Level '+dropUnlocks.at(-1).level+'+ · Standard and Special: 1 in '+compactStat(bannerImpossibleOneIn('standard'))+' · Pro: 1 in '+compactStat(bannerImpossibleOneIn('pro'))+' · Godly packs (shop Level 30): 1 in '+compactStat(godlyImpossibleOneIn)+' · With Luck, up to 1 in 40K on Pro and 1 in 90K on other chests.</span>'+
    categoryPayout(impossibleTier,claimable.length)+'</div></div>'+
    '<div class="vault-grid">'+Array.from({length:impossibleCount},(_,i)=>{
     const slot=i+1,c=slots.get(slot);

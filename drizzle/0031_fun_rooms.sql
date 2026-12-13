@@ -1,0 +1,1 @@
+ALTER TABLE krillion_seats ADD COLUMN seen_at INTEGER NOT NULL DEFAULT 0;
