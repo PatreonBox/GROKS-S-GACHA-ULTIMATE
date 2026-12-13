@@ -1,6 +1,6 @@
-import {comparison,directory,mayWatch,recordScore,standings} from './fun-scores.mjs';
+import {comparison,directory,permitted,mayWatch,recordScore,standings} from './fun-scores.mjs';
 import {rivalId} from './guess-rival.mjs';
-import {startGuess,guessView,guessMove,guessExit,guessTimeout,live} from './level-guess.mjs';
+import {startGuess,guessView,guessMove,configureGuess,guessTimeout,live} from './level-guess.mjs';
 import {questionBank,suggestAnswer,describe,matchAnswer,scoreAnswer,median} from './krillion-data.mjs';
 import {awardMatch,lockWagers,stakeFor,stakeView,stakeChoices,checkWager,playsLeft,balanced,playerRow} from './krillion-cards.mjs';
 import {equippedCube} from '../web/cube-catalog.js';
@@ -72,16 +72,19 @@ function ask(sql,room,now){
  room.answers={};room.next=[];
 }
 function begin(sql,room,bank,now){
+ if(room.friendsOnly&&room.players.some(p=>!permitted(sql,room,p.id)))reject('Only friends of the host can start this match.',403);
+ if(room.kind==='guess')return startGuess(room,now);
  if(room.wager)lockWagers(sql,room.players,now);
  if(room.wager)sql.prepare('UPDATE krillion_seats SET seen_at=? WHERE code=?').run(now,room.code);
- if(room.kind==='guess')return startGuess(room,now);
  room.prompts=deck(sql,room,bank);room.index=0;room.history=[];ask(sql,room,now);
 }
 const ranked=group=>group.map(p=>p.ft);
 function end(sql,r,winner,reason,now){
  sql.prepare('UPDATE krillion_seats SET locked_level=NULL WHERE code=?').run(r.code);
  const abandoned=r.players.filter(p=>p.out);
- if((winner||r.wager&&abandoned.length)&&!awardMatch(sql,r,winner,now)){winner=null;reason='A player is unavailable. Wagers released.'}
+ if((winner||r.wager&&abandoned.length)&&!awardMatch(sql,r,winner,now)){
+  winner=null;reason=r.wager?'A player is unavailable. Wagers released.':'A player is unavailable.';
+ }
  for(const p of abandoned)sql.prepare('DELETE FROM krillion_seats WHERE code=? AND player_id=?').run(r.code,p.id);
  if(r.kind!=='guess'&&r.history?.length===r.prompts?.length&&reason!=='Wager ended after repeated focus changes.'){
   for(const p of live(r))recordScore(sql,p.id,p.ft,0,now);
@@ -160,8 +163,8 @@ function advance(sql,r,bank,now){
  persist(sql,r);return r;
 }
 
-function packet(sql,r,id,bank,now,spectator=false){
- const base={now,remaining:playsLeft(sql,id,now),keys:arcadeKeysLeft(JSON.parse(playerRow(sql,id).wallet),r?.kind==='guess'?'guess':'krillion',now),you:id,spectator};
+function packet(sql,r,id,bank,now,spectator=false,knownBoard,kind){
+ const base={now,remaining:playsLeft(sql,id,now),keys:arcadeKeysLeft(JSON.parse(playerRow(sql,id).wallet),(r?.kind??kind)==='guess'?'guess':'krillion',now),you:id,spectator};
  if(!r)return {...base,room:null};
  const {code,phase,deadline,revision,solo,wager,host,terms,index,turn,history,contenders,duel,lastDuel,winner,reason,keys}=r;
  const players=r.players.map(p=>({
@@ -170,8 +173,9 @@ function packet(sql,r,id,bank,now,spectator=false){
   ...(wager?{leaves:p.leaves,away:p.away}:{})
  }));
  const question=phase==='question'?describe(bank.get(r.prompts[index])):undefined;
- return {...base,room:{kind:r.kind||'krillion',guess:r.kind==='guess'?guessView(r,id):undefined,code,phase,deadline,revision,solo,wager,host,terms,players,turn,question,index,rounds:r.prompts?.length??r.rounds??5,
-  listed:!!r.listed,allowWatch:mayWatch(r),ai:r.ai,
+ return {...base,room:{kind:r.kind||'krillion',guess:r.kind==='guess'?guessView(r,id,knownBoard):undefined,code,phase,deadline,revision,solo,wager,host,terms,players,turn,question,index,rounds:r.prompts?.length??r.rounds??5,
+  listed:!!r.listed,allowWatch:mayWatch(r),friendsOnly:!!r.friendsOnly,ai:r.ai,
+  bans:r.host===id&&phase==='lobby'?r.bans:undefined,
   comparison:!spectator&&r.finishedAt?comparison(sql,id,r.players.find(p=>p.id===id)?.ft||0,r.finishedAt):undefined,
   balanced:!wager||balanced(r.players),
   // Only the reveal and final recap need answer distributions.
@@ -186,8 +190,8 @@ function forfeit(sql,r,p,now){
  if(r.wager)sql.prepare('UPDATE krillion_seats SET seen_at=0 WHERE code=? AND player_id=?').run(r.code,p.id);
  else sql.prepare('DELETE FROM krillion_seats WHERE code=? AND player_id=?').run(r.code,p.id);
  const active=live(r);
- if(active.length===1)end(sql,r,active[0].id,'Last player standing',now);
- else if(r.kind==='guess')guessResult(sql,r,guessExit(r,p.id,now),now);
+ if(r.kind==='guess')end(sql,r,null,'A teammate left the match.',now);
+ else if(active.length===1)end(sql,r,active[0].id,'Last player standing',now);
  else if(r.phase==='duel'){
   r.contenders=r.contenders.filter(id=>id!==p.id);delete r.answers[p.id];
   if(r.contenders.length===1)end(sql,r,r.contenders[0],'Tiebreak forfeit',now);
@@ -205,24 +209,28 @@ function operate(sql,r,id,cmd,bank,now){
    if(!row)reject('No open room with that code.',404);
    r=JSON.parse(row.game);
    if((cmd.kind||'krillion')!==(r.kind||'krillion'))reject('This code belongs to a different Fun game.');
-   if(r.players.length>=4)reject('That room already has four players.');
+   if(r.kind==='guess'&&!r.hostRole)reject('That room is from an older game. Create a new room.',409);
+   if(!permitted(sql,r,id))reject('This room is closed to you.',403);
+   if(r.players.length>=(r.kind==='guess'?2:4))reject('That room is full.');
    if(r.wager)checkWager(sql,id,now);
    r.players.push(p);resetReady(r);
   }else{
    const kind=cmd.kind==='guess'?'guess':'krillion';
 
+   if(kind==='guess'&&cmd.wager)reject('Harder or Easier is cooperative. Cards cannot be wagered.');
    const solo=action==='solo',wager=!solo&&cmd.wager===true;
    if(wager)checkWager(sql,id,now);
    let code=makeCode();
    while(sql.prepare('SELECT code FROM krillion_rooms WHERE code=?').get(code))code=makeCode();
    if(solo&&kind==='krillion'&&promptCount(cmd.rounds)>15)reject('Choose 1 to 15 solo prompts.');
-   r={code,kind,solo,wager,host:id,listed:!solo&&cmd.listed===true,
+   r={code,kind,solo,wager,host:id,friendsOnly:!solo&&cmd.friendsOnly===true,listed:!solo&&cmd.listed===true,
     allowWatch:!solo&&(cmd.allowWatch===undefined?!wager:cmd.allowWatch===true),
-    rounds:kind==='guess'?6:promptCount(cmd.rounds),terms:1,revision:0,phase:'lobby',players:[p]};
+    rounds:kind==='guess'?10:promptCount(cmd.rounds),terms:1,revision:0,phase:'lobby',players:[p]};
+   if(kind==='guess')configureGuess(r,cmd);
    if(solo&&kind==='guess'){
     if(!['easy','normal','hard'].includes(cmd.ai))reject('Choose Easy, Normal or Hard.');
     r.ai=cmd.ai;
-    r.players.push({id:rivalId,bot:true,name:'Rival · '+cmd.ai,cube:p.cube,ready:true,ft:0,leaves:0});
+    r.players.push({id:rivalId,bot:true,name:'AI · '+cmd.ai,cube:p.cube,ready:true,ft:0,leaves:0});
    }
    if(solo)begin(sql,r,bank,now);
   }
@@ -247,7 +255,23 @@ function operate(sql,r,id,cmd,bank,now){
  if(r.phase==='finished')return r;
  if(lobby){
   if(cmd.terms!==r.terms)reject('The room changed. Review the new lineup.',409);
-  if(action==='visibility'&&r.host===id&&typeof cmd.allowWatch==='boolean'&&typeof cmd.listed==='boolean'){
+  if(['kick','ban','unban','visibility','configure'].includes(action)&&r.host!==id)reject('Only the host can manage this room.',403);
+  if(action==='kick'||action==='ban'){
+   const other=r.players.find(x=>x.id===cmd.target&&x.id!==id);
+   if(!other)reject('Choose a guest in this room.');
+   if(action==='ban')(r.bans??=[]).push({id:other.id,name:other.name});
+   sql.prepare('DELETE FROM krillion_seats WHERE code=? AND player_id=?').run(r.code,other.id);
+   r.players=r.players.filter(x=>x!==other);
+   resetReady(r);
+  }else if(action==='unban'){
+   if(!r.bans?.some(b=>b.id===cmd.target))reject('That guest is not banned.');
+   r.bans=r.bans.filter(b=>b.id!==cmd.target);
+  }else if(action==='configure'&&r.kind==='guess'){
+   configureGuess(r,cmd);resetReady(r);
+  }else if(action==='visibility'&&r.host===id&&typeof cmd.allowWatch==='boolean'&&typeof cmd.listed==='boolean'){
+   if(r.kind==='guess'&&cmd.hostRole!==undefined)configureGuess(r,cmd);
+   if(typeof cmd.friendsOnly==='boolean')r.friendsOnly=cmd.friendsOnly;
+   if(r.friendsOnly&&r.players.some(other=>!permitted(sql,r,other.id)))reject('Remove non-friends before enabling Friends only.');
    r.allowWatch=cmd.allowWatch;r.listed=cmd.listed;resetReady(r);
   }else if(action==='rounds'&&r.host===id&&r.kind!=='guess'){
    const rounds=promptCount(cmd.rounds);
@@ -301,7 +325,7 @@ function operate(sql,r,id,cmd,bank,now){
  persist(sql,r);return r;
 }
 
-export function transition(sql,id,cmd,bank,now=Date.now()){
+export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard){
  const row=rowFor(sql,id);
  let r=row?JSON.parse(row.game):null;
  if(r?.players.find(p=>p.id===id)?.out){
@@ -310,9 +334,13 @@ export function transition(sql,id,cmd,bank,now=Date.now()){
  }
  if(r?.wager&&r.phase!=='finished'&&r.phase!=='lobby')
   sql.prepare('UPDATE krillion_seats SET seen_at=? WHERE player_id=? AND seen_at<=?').run(now,id,now-5000);
- if(r&&r.deadline<=now)r=advance(sql,r,bank,now);
+ // Pre-team rooms cannot be converted mid-turn. Return any locked stakes
+ // without a transfer and send the participants back to the updated lobby.
+ if(r?.kind==='guess'&&!r.hostRole){
+  sql.prepare('DELETE FROM krillion_rooms WHERE code=?').run(r.code);wake(r.code);r=null;
+ }else if(r&&r.deadline<=now)r=advance(sql,r,bank,now);
  else if(cmd)r=operate(sql,r,id,cmd,bank,now);
- return packet(sql,r,id,bank,now);
+ return packet(sql,r,id,bank,now,false,knownBoard);
 }
 
 export async function krillionRequest(db,record,request,url,body,readJson){
@@ -327,10 +355,11 @@ export async function krillionRequest(db,record,request,url,body,readJson){
   });
  }
  if(!body&&!url.searchParams.has('watch')&&!url.searchParams.has('after')){
-  const free=db.immediate(sql=>rowFor(sql,id)?null:packet(sql,null,id,null,Date.now()));
+  const free=db.immediate(sql=>rowFor(sql,id)?null:packet(sql,null,id,null,Date.now(),false,undefined,kind));
   if(free)return free;
  }
  const bank=await questionBank(readJson);
+ const knownBoard=url.searchParams.get('knownBoard');
  const watch=url.searchParams.get('watch')?.trim().toUpperCase();
  if(watch){
   if(body)reject('Spectators cannot play.',403);
@@ -340,13 +369,13 @@ export async function krillionRequest(db,record,request,url,body,readJson){
    player(sql,id);
    const record=sql.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(watch);
    const room=record&&JSON.parse(record.game);
-   if(!room||!mayWatch(room)||room.players.some(p=>p.id===id))reject('This match is closed to spectators.',403);
+   if(!room||!mayWatch(room)||!permitted(sql,room,id)||room.kind==='guess'&&!room.hostRole||room.players.some(p=>p.id===id))reject('This match is closed to spectators.',403);
    return room;
   };
   const current=db.immediate(read),start=Date.now();
   if(current.phase!=='finished'&&current.revision===Number(url.searchParams.get('after')))
    await wait(watch,Math.min(9000,current.deadline-start),request.signal);
-  return {...db.immediate(sql=>packet(sql,read(sql),id,bank,Date.now(),true)),waited:Date.now()-start};
+  return {...db.immediate(sql=>packet(sql,read(sql),id,bank,Date.now(),true,knownBoard)),waited:Date.now()-start};
  }
  let waited=0;
  if(!body&&url.searchParams.has('after')){
@@ -357,7 +386,7 @@ export async function krillionRequest(db,record,request,url,body,readJson){
    waited=Date.now()-start;
   }
  }
- return {...db.immediate(sql=>transition(sql,id,body,bank)),waited};
+ return {...db.immediate(sql=>transition(sql,id,body,bank,Date.now(),knownBoard)),waited};
 }
 export async function sweepRooms(db,readJson){
  const now=Date.now();

@@ -3271,27 +3271,102 @@ test('Season 1 freezes final Elo and pays each placed rank once across restarts'
  }
 });
 
-test('Harder or Easier supports four secret picks, read-only spectators, named targets and guessing',async t=>{
- const f=krFixture(t,4),u=f.users,v=f.player('viewer',40);
- let r=await f.start(await f.room(false,'guess'));
- for(const a of u)r=(await f.act(a,'vote',r,{low:1,high:10})).room;
- const cards=r.guess.cards;
- for(const [i,a] of u.entries())r=(await f.act(a,'choose',r,{cardId:cards[i].id})).room;
+test('Harder or Easier is a two-person team with private selection, one Guesser, capped questions and shared keys',async t=>{
+ const f=krFixture(t),[a,b]=f.users,v=f.player('viewer',40);
+ for(const bad of [{wager:true},{rounds:4},{rounds:16},{rounds:8.5},{tier:11},{hostRole:'admin'}])
+  await f.act(a,'host',null,{kind:'guess',...bad},400);
+ let lobby=await f.room(false,'guess');
+ await f.act(v,'join',lobby,{kind:'guess'},400);
+ await f.act(b,'configure',lobby,{tier:10},403);
+ lobby=(await f.act(a,'visibility',lobby,{rounds:5,tier:10,hostRole:'guesser',listed:true,allowWatch:true})).room;
+ let r=await f.start(lobby);
+ const cards=r.guess.cards,deadline=r.deadline;
+ assert.ok(deadline>Date.now()+598000&&deadline<=Date.now()+600000);
+ assert.equal(r.guess.haver,b.id);assert.equal(r.guess.guesser,a.id);
+ assert.equal(r.wager,false);assert.equal(r.rounds,5);
+ assert.ok(cards.length>150&&cards.every(c=>c.difficulty==='Extreme Demon'));
+ const cardId=cards[0].id;
+ await f.act(a,'choose',r,{cardId},403);
+ r=(await f.act(b,'choose',r,{cardId})).room;
+ assert.equal(r.guess.mine,cardId);
  const w=await f.json(v,krApi+'?watch='+r.code);
  assert.equal(w.spectator,true);
- assert.equal(w.room.guess.mine,undefined);
- assert.equal(w.room.guess.revealed,undefined);
- const actor=u.find(a=>a.id===r.guess.actor),to=u.find(a=>a!==actor);
- await f.act(actor,'ask',r,{to:to.id,text:'Is it '+cards[0].name+'?'},422);
- r=(await f.act(actor,'ask',r,{to:to.id,text:'Is the background blue?'})).room;
- await f.act(actor,'reply',r,{reply:'Yes'},403);
- r=(await f.act(to,'reply',r,{reply:'Maybe'})).room;
- const now=u.find(a=>a.id===r.guess.actor);
- r=(await f.act(now,'guess',r,{to:actor.id,cardId:cards[u.indexOf(actor)].id})).room;
- assert.equal(r.winner,now.id);
+ for(const view of [w,await f.act(a)]){
+  assert.equal(view.room.guess.mine,undefined);assert.equal(view.room.guess.revealed,undefined);
+  assert.equal(view.room.secret,undefined);
+ }
+ const noBoard=await f.json(a,krApi+'?knownBoard='+r.guess.boardId);
+ assert.equal(noBoard.room.guess.cards,undefined);
+ await f.act(b,'ask',r,{text:'Is it long?'},403);
+ await f.act(b,'guess',r,{cardId},403);
+ await f.act(a,'ask',r,{text:'Is it '+cards[0].name+'?'},422);
+ for(const reply of ['Maybe','Yes','No','Yes','No']){
+  r=(await f.act(a,'ask',r,{text:'Does it have two words?'})).room;
+  await f.act(a,'reply',r,{reply:'Yes'},403);
+  await f.act(a,'guess',r,{cardId},409);
+  await f.act(b,'reply',r,{reply:'Another reply'},400);
+  r=(await f.act(b,'reply',r,{reply})).room;
+  assert.equal(r.deadline,deadline);
+ }
+ await f.act(a,'ask',r,{text:'One more?'},409);
+ r=(await f.act(a,'guess',r,{cardId})).room;
+ assert.equal(r.phase,'finished');assert.equal(r.winner,a.id);
+ assert.equal(r.guess.revealed,cardId);
+ assert.deepEqual(r.guess.rewards,{[a.id]:2,[b.id]:2});
+ assert.equal((await f.act(b)).keys,3);
+ assert.equal((await f.act(a)).keys,3);
+ assert.equal((await f.json(a,krApi+'?board=today&kind=guess')).best,1);
+ assert.equal((await f.json(b,krApi+'?board=today&kind=guess')).best,0);
+});
+test('A wrong final guess, departure or expiry ends the team game without a payout',async t=>{
+ const f=krFixture(t),[a,b]=f.users;
+ for(const action of ['guess','leave','expired']){
+  let r=await f.start(await f.room(false,'guess'));
+  assert.equal(r.guess.haver,a.id);
+  const [c,d]=r.guess.cards;
+  r=(await f.act(a,'choose',r,{cardId:c.id})).room;
+  if(action==='guess')await f.act(b,'guess',r,{cardId:d.id});
+  else if(action==='leave')await f.act(b,'leave',r,{confirm:true});
+  else{
+   f.sqlite.prepare("UPDATE krillion_rooms SET game=json_set(game,'$.deadline',0),deadline=0 WHERE code=?").run(r.code);
+   await f.act(b,'guess',r,{cardId:c.id});
+  }
+  r=(await f.act(a)).room;
+  assert.equal(r.phase,'finished');assert.equal(r.winner,null);
+  assert.equal((await f.act(a)).keys,5);
+  if(action!=='leave')await f.act(b,'leave',r);
+  await f.act(a,'leave',r);
+ }
+});
+for(const kind of ['krillion','guess'])test('Only the host can limit access, kick, ban and restore a guest in '+kind,async t=>{
+ const f=krFixture(t),[a,b]=f.users;
+ let r=(await f.act(a,'host',null,{kind,listed:true,friendsOnly:true})).room;
+ const browse=mode=>f.json(b,krApi+'?kind='+kind+'&browse='+mode);
+ const watch=()=>krApi+'?watch='+r.code;
+ await f.act(b,'join',r,{kind},403);
+ await f.json(b,watch(),undefined,403);
+ assert.equal((await browse('join')).rooms.length,0);
+ f.sqlite.prepare('INSERT INTO game_friendships VALUES(?,?,?,?,?)').run(...[a.id,b.id].sort(),a.id,1,Date.now());
+ assert.equal((await browse('join')).rooms[0].code,r.code);
+ assert.equal((await f.json(b,watch())).spectator,true);
+ r=(await f.act(b,'join',r,{kind})).room;
+ for(const action of ['ban','kick','unban','visibility'])await f.act(b,action,r,{target:a.id},403);
+ r=(await f.act(a,'ready',r,{ready:true})).room;
+ r=(await f.act(a,'kick',r,{target:b.id})).room;
+ assert.equal(r.players[0].ready,false);assert.equal((await f.act(b)).room,null);
+ r=(await f.act(b,'join',r,{kind})).room;
+ r=(await f.act(a,'ban',r,{target:b.id})).room;
+ await f.act(b,'join',r,{kind},403);
+ assert.equal((await browse('join')).rooms.length,0);
+ assert.equal((await browse('watch')).rooms.length,0);
+ await f.json(b,watch(),undefined,403);
+ r=(await f.act(a,'unban',r,{target:b.id})).room;
+ r=(await f.act(b,'join',r,{kind})).room;
+ assert.equal(r.players.length,2);
 });
 
-for(const kind of ['krillion','guess'])test('Private wagers settle forfeits once in '+kind,async t=>{
+test('Private wagers settle forfeits once in GDKrillion',async t=>{
+ const kind='krillion';
  const f=krFixture(t),[a,b]=f.users,v=f.player('viewer',40),[row]=await tradePool('Easy');
  f.card(a,row,2,1);f.card(b,row,2,1);
  const r=await f.start(await f.room(true,kind));
@@ -3363,26 +3438,36 @@ test('Wordle allows an optional hint after three guesses and a seventh guess',as
  }
  assert.equal((await send('guess',6,answer)).won,true);
 });
-test('Solo AI takes turns, hides its choice and counts only player guesses',async t=>{
+test('Solo clues distinguish word counts, creator letters, grade comparisons and uncertain clues',async()=>{
+ const {replyToQuestion}=await import('../server/guess-rival.mjs');
+ const card={name:'Abyss of Darkness',creator:'Exen',difficulty:'Extreme Demon',length:'XL'};
+ for(const [question,answer] of [
+  ['Does it have two words?','No'],['Is it three words?','Yes'],['Does the creator start with E?','Yes'],
+  ['Is it harder than an Insane Demon?','Yes'],['Is it above Auto?','Yes'],['Is it a hard demon?','No'],
+  ['Is it XL?','Yes'],['Does it end with a vowel?','No'],['Is the music good?','Maybe']
+ ])assert.equal(replyToQuestion(card,question),answer,question);
+});
+test('Solo AI is the Haver with 150+ choices per tier, timed hints and one recorded guess per game',async t=>{
  const f=krFixture(t,1),[u]=f.users;
- for(const ai of ['easy','normal','hard']){
-  let r=(await f.act(u,'solo',null,{kind:'guess',ai})).room;
-  assert.equal(r.phase,'vote');
-  r=(await f.act(u,'vote',r,{low:1,high:10})).room;
-  r=(await f.act(u,'choose',r,{cardId:r.guess.cards[0].id})).room;
-  assert.equal(r.guess.revealed,undefined);
-  const to='practice-rival';
-  r=(await f.act(u,'ask',r,{to,text:'Does the title have a vowel?'})).room;
-  if(r.phase==='reply')r=(await f.act(u,'reply',r,{reply:'Yes'})).room;
-  if(r.phase==='ask'){
-   const {secrets}=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
-   r=(await f.act(u,'guess',r,{to,cardId:secrets[to]})).room;
-   assert.equal(r.winner,u.id);
-  }
+ for(let tier=0;tier<=10;tier++){
+  const ai=['easy','normal','hard'][tier%3];
+  let r=(await f.act(u,'solo',null,{kind:'guess',ai,tier,rounds:15})).room;
+  assert.equal(r.phase,'ask');assert.equal(r.guess.guesser,u.id);
+  assert.equal(new Set(r.guess.cards.map(c=>c.name.toLowerCase())).size,180);
+  assert.ok(r.guess.cards.every(c=>c.length&&c.length!=='Unknown'));
+  assert.equal(r.guess.mine,undefined);
+  assert.equal(Boolean(r.guess.hint),ai==='easy');
+  for(const text of ['Does it start with A?','Does the creator start with X?','Is it an Extreme Demon?','Is it XL?'])
+   r=(await f.act(u,'ask',r,{text})).room;
+  assert.equal(r.guess.clues.length,4);
+  assert.equal(Boolean(r.guess.hint),ai!=='hard');
+  const {secret}=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
+  r=(await f.act(u,'guess',r,{cardId:secret})).room;
+  assert.equal(r.winner,u.id);
   await f.act(u,'leave',r);
  }
  const board=await f.json(u,krApi+'?kind=guess&board=today');
- assert.equal(board.total,1);
+ assert.equal(board.total,1);assert.equal(board.best,11);
  assert.equal((await f.json(u,krApi+'?kind=guess&board=week')).total,0);
 });
 test('Only listed lobbies enter the directory and a host can close spectator access',async t=>{

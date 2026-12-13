@@ -90,8 +90,14 @@ export function createLaneField(canvas,coverSource,redraw){
  function drawCards(units,x,w,base,height,tick){
   const live=new Set(units);
   for(const [u,p] of cards)if(!live.has(u)){p.element.remove();cards.delete(u)}
-  for(const u of units){
-   const cx=x(u.x),dir=u.side?-1:1;
+  // Fan out teammates on screen without separating their hit positions.
+  const edge=[-Infinity,-Infinity];
+  const progress=u=>u.side?laneLength-u.x:u.x;
+  for(const u of units.slice().sort((a,b)=>progress(b)-progress(a))){
+   const center=x(u.x),dir=u.side?-1:1;
+   const offset=Math.min(height*.78,Math.max(0,edge[u.side]+height*.145+center*dir));
+   edge[u.side]=offset-center*dir;
+   const cx=center-offset*dir;
    const ch=height*(u.boss?1.22:1),cw=ch*8/11;
    let p=cards.get(u);
    if(cx<-cw||cx>w+cw){if(p)p.element.hidden=true;continue}
@@ -108,7 +114,7 @@ export function createLaneField(canvas,coverSource,redraw){
    // share the same baseline for ranged, close-range and boss units.
    const left=cx-cw/2+dir*strike*cw*.09;
    el.style.transform='translate3d('+left+'px,'+(base-ch+1)+'px,0) scale('+ch/220+')';
-   const z=u.boss?3000:Math.round(u.side?laneLength-u.x:u.x);
+   const z=u.boss?3000:Math.max(1,Math.round((u.side?laneLength-u.x:u.x)-offset));
    if(p.z!==z){el.style.zIndex=z;p.z=z}
    if(p.strike!==strike){
     p.paper.style.transform='skewX('+(-dir*strike*5)+'deg) rotateY('+dir*(9+strike*10)+'deg)';
@@ -122,7 +128,14 @@ export function createLaneField(canvas,coverSource,redraw){
   sparks.clearRect(0,0,w,h);hadEffects=!!list.length;
   const g=sparks;
   g.textAlign='center';g.font='normal '+limit(height*.15,13,24)+'px "Kingdom Print",sans-serif';
+  const hits=new Map();
   for(const f of list){
+   const key=f.at+'/'+f.to+'/'+f.side;
+   const prior=hits.get(key);
+   if(prior){prior.damage+=f.damage;prior.bounty+=f.bounty;prior.ko||=f.ko;prior.signature||=f.signature;prior.count++}
+   else hits.set(key,{...f,count:1});
+  }
+  for(const f of hits.values()){
    const from=x(f.from),to=x(f.to),age=tick-f.at,t=age/9,dir=f.side?-1:1;
    if(Math.min(from,to)>w+100||Math.max(from,to)<-100)continue;
    const y=base-height*.55,accent=moveArts[f.art]?.color||accents[f.side],cx=to-dir*height*.27;
@@ -151,7 +164,7 @@ export function createLaneField(canvas,coverSource,redraw){
     g.fillStyle=i%3?accent:'#fff';
     g.fillRect(cx+r*Math.cos(a),y+r*Math.sin(a)+12*t*t,4+4*(1-t),4+4*(1-t));
    }
-   const label=f.bounty?'+'+f.bounty+' GD':'−'+stat(f.damage);
+   const label=f.bounty?'+'+f.bounty+' GD':'−'+stat(f.damage)+(f.count>1?' · '+f.count+' hits':'');
    const tx=limit(to,42,w-42),ty=Math.max(64,y-height*.69-age*3);
    g.lineWidth=4;g.strokeStyle='#06061d';g.fillStyle=f.bounty?'#ffe352':'#fff';
    g.strokeText(label,tx,ty);g.fillText(label,tx,ty);

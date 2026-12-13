@@ -296,3 +296,31 @@
  #packReveal .hand-grid{--game-card-width:min(145px,39dvh,calc((100cqw - (var(--hand) - 1) * var(--hand-gap)) / var(--hand)))}
 }
 body:has(#packReveal[open]) .xp-notice{inset:auto 0 max(12px,env(safe-area-inset-bottom));}
+
+/* Let the odds table determine the height of both panels. */
+.coin-odds-row{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) clamp(310px,30%,420px);align-items:stretch}
+.coin-pack-feed{min-width:0;position:relative}
+.coin-pack-feed .gacha-announcements{
+ position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;min-width:0;margin:0;box-sizing:border-box;
+ --gd-board-pad:14px;font:16px/1.15 var(--game-font);padding:12px 13px
+}
+.coin-pack-feed .gacha-announcements .station-heading h2{font:19px/1.14 var(--gd-print-font);margin:0}
+.coin-pack-feed .gacha-announcements>p{margin:6px 0 9px}
+.coin-pack-feed .announcement-tools{gap:6px}
+.coin-pack-feed .announcement-tools label{flex:1 1 100%;gap:5px}
+.coin-pack-feed .announcement-tools button.outline,.coin-pack-feed .announcement-remove.outline{font-size:12px;min-height:30px;padding:4px 8px}
+.coin-pack-feed [data-announcement-rows]{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
+.coin-pack-feed .announcement-entry{padding:7px;gap:4px 7px}
+.coin-pack-feed .announcement-card>strong{font-size:14px}
+.coin-pack-feed .announcement-card,.coin-pack-feed .announcement-player{gap:2px}
+.coin-odds-row .odds-panel{min-height:316px;box-sizing:border-box}
+.coin-pack-shop .coin-odds-row .pack-rate-table :is(th,td){padding:8px 5px;font-size:clamp(10px,.89vw,14px)}
+.coin-odds-row .pack-rate-table th img{width:1.6em;height:1.6em}
+@media(max-width:1110px){
+ .coin-odds-row .odds-panel .odds-groups{grid-template-columns:1fr}
+}
+@media(max-width:790px){
+ .coin-odds-row{grid-template-columns:minmax(0,1fr)}
+ .coin-pack-feed .gacha-announcements{position:relative;height:385px}
+ .coin-pack-shop .coin-odds-row .pack-rate-table :is(th,td){font-size:clamp(10px,2.4vw,14px)}
+}

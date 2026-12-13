@@ -29,13 +29,13 @@ export function createGachaAnnouncements({enc,applyWallet}){
   const reading=new AbortController();
   screen.reading=reading;
   try{
-   const data=await gameRead('gacha-announcements',{},AbortSignal.any([reading.signal,screen.controller.signal,AbortSignal.timeout(12000)]));
+   const data=await gameRead('gacha-announcements',screen.coinPack?{feed:'coins'}:{},AbortSignal.any([reading.signal,screen.controller.signal,AbortSignal.timeout(12000)]));
    if(screen!==active||reading.signal.aborted)return;
    const signature=JSON.stringify(data);
    if(signature!==screen.signature){
     screen.signature=signature;
     screen.list.innerHTML=data.entries.length?'<ol class="announcement-list">'+data.entries.map(item=>entry(item,data.admin)).join('')+'</ol>':
-     '<p class="announcement-empty">'+(data.sandbox?'Announcements are unavailable in the admin test save.':'No Exotic or higher pulls have been announced yet.')+'</p>';
+     '<p class="announcement-empty">'+(data.sandbox?'Announcements are unavailable in the admin test save.':screen.coinPack?'No Ancient or higher cards announced yet.':'No Exotic or higher pulls have been announced yet.')+'</p>';
    }
    const invite=screen.invite;
    invite.hidden=!data.invite;
@@ -63,11 +63,11 @@ export function createGachaAnnouncements({enc,applyWallet}){
   active=null;
  }
 
- function show(host){
+ function show(host,coinPack=false){
   leave();
   host.innerHTML='<section class="gacha-announcements gd-list-board" aria-labelledby="announcementTitle">'+
-   '<div class="station-heading"><h2 id="announcementTitle">'+ico('bell')+gdText('Gacha Announcements')+'</h2></div>'+
-   '<p>See the latest 20 Exotic and higher pulls from all players.</p>'+
+   '<div class="station-heading"><h2 id="announcementTitle">'+ico('bell')+gdText(coinPack?'Card announcements:':'Gacha Announcements')+'</h2></div>'+
+   '<p>'+(coinPack?'Ancient+ pulls from Coin Packs':'Eligible for cards that are exotic+ (up to 20 users can be shown)')+'</p>'+
    '<div class="announcement-tools"><label><input type="checkbox" data-announcement-share disabled> Share my future pulls</label>'+
    '<button type="button" class="outline" data-announcement-clear disabled>'+gdText('Clear mine')+'</button>'+
    '<button type="button" class="outline" data-announcement-clear-all hidden>'+gdText('Clear all')+'</button></div>'+
@@ -79,7 +79,7 @@ export function createGachaAnnouncements({enc,applyWallet}){
    '<p>Referral code <code></code></p><input readonly aria-label="Your invite link">'+
    '<button type="button" class="outline" data-copy-invite>Copy link</button><span role="status"></span></div></section>';
   const select=selector=>host.querySelector(selector);
-  const screen={controller:new AbortController(),list:select('[data-announcement-rows]'),share:select('[data-announcement-share]'),
+  const screen={coinPack,controller:new AbortController(),list:select('[data-announcement-rows]'),share:select('[data-announcement-share]'),
    clear:select('[data-announcement-clear]'),clearAll:select('[data-announcement-clear-all]'),status:select('[data-announcement-status]')};
   const invite=screen.invite=select('.gacha-invite'),details=invite.querySelector('div'),link=invite.querySelector('input');
   select('[data-invite-open]').onclick=event=>{
@@ -101,7 +101,7 @@ export function createGachaAnnouncements({enc,applyWallet}){
    screen.share.disabled=true;
    host.setAttribute('aria-busy','true');
    try{
-    const {wallet}=await gameCommand('gacha.announcements.'+action,args,'announcements');
+    const {wallet}=await gameCommand('gacha.announcements.'+action,{...args,coinPack},'announcements');
     if(wallet)applyWallet(wallet);
     await load(screen,true);
    }catch(error){
@@ -118,10 +118,10 @@ export function createGachaAnnouncements({enc,applyWallet}){
 
   screen.share.onchange=()=>change('sharing',{enabled:screen.share.checked});
   screen.clear.onclick=()=>{
-   if(window.confirm('Remove your pulls from Gacha Announcements?'))change('remove',{});
+   if(window.confirm(coinPack?'Remove your shared Coin Pack pulls?':'Remove all your shared pulls?'))change('remove',{});
   };
   screen.clearAll.onclick=()=>{
-   if(window.confirm('Clear Gacha Announcements for everyone?'))change('remove',{all:true});
+   if(window.confirm(coinPack?'Remove all shared Coin Pack pulls for everyone?':'Clear all shared pulls for everyone?'))change('remove',{all:true});
   };
   screen.list.onclick=event=>{
    const button=event.target.closest('[data-remove-announcement]');

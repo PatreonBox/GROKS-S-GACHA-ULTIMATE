@@ -67,7 +67,7 @@ export function remixGuide(remix,cubeIcon,{endless=false}={}){
   keys:['Space','↑','W'],touch:mode.touch,tips:[mode.basics,tip],
   outcome:endless?'Steer into Demon Keys and survive for XP. Each course pays up to five keys per UTC day across both modes. Endless courses also share a '+endlessKeyLimit+
    '-key limit per '+endlessKeyResetHours+'-hour window.':
-   'A full Normal clear gives your squad one extra starting charge in this level’s arena.'};
+   'Reach 100% to clear the course and earn available Demon Keys.'};
 }
 
 export function installMinigameGuide(owner,guide,pause){

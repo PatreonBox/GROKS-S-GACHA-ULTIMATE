@@ -97,7 +97,7 @@ export const sectionGuides={
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Deploy up to ten units','Equip cards, then pick a trilogy. Each stage has a boss. Beat all three stages to clear a trilogy.'],
   ['Move the camera','Drag sideways or press A and D. Watch both towers. Units march and attack on their own.'],
-  ['Fight in real time','Bring a cheap starter. Upgrade Flow to raise income and your GD cap. Save for stronger cards, defeat the boss and destroy the rival tower.']
+  ['Fight in real time','Bring a cheap starter. Save GD for any card or upgrade Flow for faster income. Save for stronger cards, defeat the boss and destroy the rival tower.']
  ]},
  'training-cards-2':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Pick your trainee','Choose a card, then check its level, attack and HP. That card earns the upgrades from your drills.'],
@@ -108,8 +108,8 @@ export const sectionGuides={
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
   ['Geometry Dash','Tidal Wave, Bloodbath, B, and LIMBO have Normal and Endless courses with their own controls.'],
   ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Solve a daily or endless Geometry Wordle with seven guesses.'],
-  ['Fun','In GDKrillion, rare answers launch your cube higher. Play solo or share a room code with up to three friends. Highest total wins. Play Harder or Easier solo or with friends.'],
-  ['Card wagers','Only confirm a card if you are willing to lose it. All players must agree, and the winner gets every card. The daily limit is three wager starts.'],
+  ['Fun','In GDKrillion, rare answers launch your cube higher. Play solo or share a room code with up to three friends. Highest total wins. In Harder or Easier, the Haver picks a level. The Guesser asks questions and makes one final guess in ten minutes.'],
+  ['GDKrillion wagers','Only confirm a card if you are willing to lose it. All players must agree, and the winner gets every card. The daily limit is three wager starts.'],
   ['Earn Demon Keys','Earn up to five keys per game each UTC day. Puzzle wins pay 1, 2 or 3 keys on Easy, Normal or Hard. Normal course clears and Endless pickups share the course limit.'],
  ]},
  'daily-rewards':{title:'Daily rewards',art:'/assets/ui/daily-reward.webp',onDemand:true,steps:[

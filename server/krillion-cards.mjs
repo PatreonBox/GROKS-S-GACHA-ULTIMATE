@@ -83,14 +83,16 @@ export function awardMatch(db,room,winner,now){
   }
  }
  for(const {p,record} of entrants){
-  const won=p.id===winner;
+  const won=p.id===winner||Boolean(room.boardId&&winner&&!p.out);
   if(!won&&!room.wager)continue;
   const wallet=normalizeWallet(JSON.parse(record.wallet));
   const version=record.revision+1;
-  if(won&&(room.kind==='guess'?room.clues.length>0:p.ft>0)){
+  if(won&&(room.kind==='guess'?room.finalPick===room.secret&&!!room.finalPick:p.ft>0)){
    const average=p.ft/(room.prompts?.length||5);
    const keys=average>=80?3:average>=50?2:1;
-   room.keys=creditArcadeKeys(wallet,room.kind==='guess'?'guess':'krillion',room.kind==='guess'?2:keys,now);
+   const amount=creditArcadeKeys(wallet,room.kind==='guess'?'guess':'krillion',room.kind==='guess'?2:keys,now);
+   if(room.boardId)(room.teamKeys??={})[p.id]=amount;
+   if(p.id===winner)room.keys=amount;
   }
   if(room.wager){
    const records=db.prepare('SELECT card FROM game_cards WHERE player_id=?').all(p.id).map(x=>JSON.parse(x.card));

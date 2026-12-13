@@ -1,4 +1,4 @@
-import {guessGuide,guessScene} from './level-guess.js';
+import {guessGuide,guessScene,guessGrid} from './level-guess.js';
 import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
 import {setup,scoreRows,roomRows,button,roster,lobby,picker,challenge,stats,results,recap,help} from './krillion-ui.js';
@@ -9,10 +9,10 @@ import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 export {krillionFeature} from './krillion-ui.js';
 
-const playing=r=>r&&['question','duel','reveal','vote','choose','ask','reply'].includes(r.phase);
+const playing=r=>r&&['question','duel','reveal','choose','ask','reply'].includes(r.phase);
 const endpoint='/api/krillion';
 export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
- let draft={low:1,high:10,begin:null,text:''},watchCode='';
+ let draft={text:'',page:0},watchCode='';
  const funTitle=()=>kind==='guess'?'Harder or Easier?':'GDKrillion';
  const guide=()=>kind==='guess'?guessGuide:help;
  const dialog=document.createElement('dialog');
@@ -42,13 +42,15 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
     remaining.innerHTML=gdText(clockLabel(sec),'gold');
     remaining.parentElement.classList.toggle('urgent',sec<=5);
    }
-   const max=({question:25,reveal:9,lobby:600,duel:15,vote:35,choose:50,ask:40,reply:25})[r.phase];
+   const max=({question:25,reveal:9,lobby:600,duel:15,choose:600,ask:600,reply:600})[r.phase];
    remaining.parentElement.style.setProperty('--left',Math.min(1,left/max));
   }
   find('time').textContent=resetClock(time());
  }
  const timer=setInterval(clock,250);clock();
  async function call(query='',body,signal){
+  const loaded=data?.room?.guess;
+  if(loaded?.boardId&&loaded.cards)query+=(query?'&':'?')+'knownBoard='+encodeURIComponent(loaded.boardId);
   const start=performance.now();
   const response=await fetch(endpoint+query,{method:body?'POST':'GET',cache:'no-store',signal,
    ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -101,7 +103,9 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    try{
     const packet=await call('?after='+r.revision+'&code='+r.code+(watchCode?'&watch='+encodeURIComponent(watchCode):''),null,controller.signal);
     if(controller.signal.aborted||!dialog.open)return;
-    accept(packet);poll();
+    accept(packet);
+    if(!packet.room&&r.phase==='lobby')error.textContent='Your lobby seat is no longer available. The host may have removed you or the room expired.';
+    poll();
    }catch(e){
     if(controller.signal.aborted||!dialog.open)return;
     if(watchCode&&e.closed){showError(e);find('.kr-connection').textContent='Closed';return}
@@ -112,12 +116,15 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  function status(){
   const {room:r,you}=data;
   const daily=find('.kr-daily');
-  daily.textContent=data.keys+' / 5 keys left · '+data.remaining+' / 3 wagers left';
+  daily.textContent=data.keys+' / 5 keys left'+(kind==='guess'?'':' · '+data.remaining+' / 3 wagers left');
   const info=find('.kr-meta');
-  const label=r?.phase==='lobby'?'Lobby · '+r.players.length+'/4':r?.phase==='duel'?'Tiebreak':r?.phase==='finished'?'Results':r?.kind==='guess'?({vote:'Vote',choose:'Choose',ask:'Turn',reply:'Reply'}[r.phase])+' · '+r.guess.round+'/6':r?'Jump '+(r.index+1)+' / '+r.rounds:'';
+  const label=r?.phase==='lobby'?'Lobby · '+r.players.length+(r.kind==='guess'?'/2':'/4'):
+   r?.phase==='duel'?'Tiebreak':r?.phase==='finished'?'Results':r?.kind==='guess'?
+   r.phase==='choose'?'Pick a level':(r.rounds-r.guess.clues.length-Number(r.phase==='reply'))+' questions left':
+   r?'Jump '+(r.index+1)+' / '+r.rounds:'';
   if(info.dataset.label!==label){
    info.dataset.label=label;
-   info.innerHTML=r?`<b>${gdText(data.spectator?'Watching':r.solo?'Solo':r.wager?'Card wager':'Friendly')}</b>
+   info.innerHTML=r?`<b>${gdText(data.spectator?'Watching':r.solo?'Solo':r.kind==='guess'?'Team':r.wager?'Card wager':'Friendly')}</b>
     <strong>${gdText(label)}</strong>
     ${r.phase==='finished'?'':'<span class="kr-clock"><img src="/assets/ui/history-clock.webp" alt=""><span class="kr-seconds"></span></span>'}`:'';
   }
@@ -234,6 +241,8 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(!dialog.open)return;
   const old=data?.room,r=packet.room;
   if(old&&r?.code===old.code&&r.revision<old.revision)return;
+  if(r?.guess?.boardId&&old?.guess?.boardId===r.guess.boardId)r.guess.cards??=old.guess.cards;
+  if(r?.code!==old?.code)draft={text:'',page:0};
   if(old&&r?.code===old.code&&old.revision===r.revision){
    const changed=data.keys!==packet.keys||data.remaining!==packet.remaining;
    data=packet;if(changed)status();else clock();return;
@@ -253,7 +262,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   cancelPoll();waiting=true;error.textContent='';
   const r=data?.room;
   try{
-   const packet=await call('',action?{action,kind,code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
+   const packet=await call('?kind='+kind,action?{action,kind,code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
    if(action==='stake')page=null;
    accept(packet);
    if(action==='leave'&&!packet.room&&!busy)dialog.close();
@@ -308,14 +317,30 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  },{once:true});
  dialog.addEventListener('change',async e=>{
   if(e.target.name==='wager')find('[name=allowWatch]').checked=!e.target.checked;
-  if(e.target.name==='opponent')draft.target=e.target.value;
+  if(e.target.matches('select[data-guess-filter]'))return updateGrid(e.target);
   if(!e.target.matches('[data-room-rounds]'))return;
   const select=e.target;
   select.disabled=true;
   await send('rounds',{rounds:Number(select.value)});
   if(select.isConnected){select.disabled=false;select.value=data.room.rounds}
  });
+ function updateGrid(input){
+  if(!find('[data-guess-grid]'))return;
+  if(input){
+   draft[input.dataset.guessFilter]=input.value;draft.page=0;
+  }
+  find('[data-guess-grid]').innerHTML=guessGrid(data,draft);
+ }
+ function rules(){
+  return {rounds:Number(find('[name=rounds]')?.value||5),tier:Number(find('[name=tier]')?.value??-1),hostRole:find('[name=hostRole]')?.value};
+ }
+ dialog.addEventListener('error',event=>{
+  const image=event.target;
+  if(!image.matches?.('.guess-art[data-fallback]'))return;
+  image.classList.add('no-shot');image.src=image.dataset.fallback;delete image.dataset.fallback;
+ },true);
  dialog.addEventListener('input',event=>{
+  if(event.target.matches('input[data-guess-filter]'))return updateGrid(event.target);
   if(event.target.matches('[data-kr-form=ask] input'))draft.text=event.target.value;
   if(event.target.matches('[data-kr-form=answer] [name=answer]'))clearAnswerIssue();
  });
@@ -325,7 +350,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   const value=form.querySelector('input').value.trim();
   if(act==='cards')return selectCards(value,0);
   if(act==='join')return send(act,{code:value});
-  if(act==='ask')return send(act,{to:draft.target,text:value});
+  if(act==='ask')return send(act,{text:value});
   if(act==='watch'&&!waiting){
    waiting=true;error.textContent='';
    call('?watch='+encodeURIComponent(value)).then(packet=>{
@@ -341,14 +366,15 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    const form=find('form[data-kr-form]');
    form.querySelector('input').value=open.dataset.openRoom;form.requestSubmit();return;
   }
-  const vote=e.target.closest('[data-tier]'),choice=e.target.closest('[data-card-choice]');
-  if(vote&&!waiting){
-   const tier=vote.dataset.tier;
-   if(tier==='all')Object.assign(draft,{low:1,high:10,begin:null});
-   else if(draft.begin==null)Object.assign(draft,{low:+tier,high:+tier,begin:+tier});
-   else Object.assign(draft,{low:Math.min(draft.begin,+tier),high:Math.max(draft.begin,+tier),begin:null});
-   return render(true);
+  const manage=e.target.closest('[data-manage]');
+  if(manage&&!waiting&&!data?.spectator){
+   const {manage:action,target}=manage.dataset;
+   const member=data.room.players.find(p=>p.id===target);
+   if(action==='unban'||window.confirm(action==='ban'?'Ban '+member.name+' from this room? They cannot join or watch.':'Kick '+member.name+' from this room? They can join again.'))
+    return send(action,{target});
+   return;
   }
+  const choice=e.target.closest('[data-card-choice]');
   if(choice&&!waiting){
    draft.chosen=Number(choice.dataset.cardChoice);render(true);
    find('.guess-controls').scrollIntoView({block:'nearest'});return;
@@ -357,6 +383,9 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(!btn)return;
   const act=btn.dataset.kr,r=data?.room;
   if(act==='close'&&(data?.spectator||!(playing(r)&&r.wager))){dialog.close();return}
+  if(act==='previous-levels'||act==='next-levels'){
+   draft.page+=act==='previous-levels'?-1:1;return updateGrid();
+  }
   if(data?.spectator)return;
   if(act==='forfeit'||act==='close'){
    if(window.confirm(r.wager?'Forfeit your card and leave? You cannot rejoin.':'Leave this match? You cannot rejoin.'))return send('leave',{confirm:true});
@@ -365,9 +394,9 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(waiting||busy)return;
   switch(act){
    case 'retry':return initial();
-   case 'vote':return send('vote',{low:draft.low,high:draft.high});
+   case 'cancel-pick':draft.chosen=null;return render(true);
    case 'choose':return send('choose',{cardId:draft.chosen});
-   case 'guess':return send('guess',{to:draft.target,cardId:draft.chosen});
+   case 'guess':return send('guess',{cardId:draft.chosen});
    case 'reply-Yes':case 'reply-No':case 'reply-Maybe':return send('reply',{reply:act.slice(6)});
    case 'use-suggestion':{
     const input=find('[name=answer]');input.value=btn.dataset.answer;clearAnswerIssue();input.focus();return;
@@ -379,8 +408,8 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    case 'today':case 'week':return board(act);
    case 'browse':return browse();
    case 'host':case 'visibility':return send(act,{wager:!!find('[name=wager]')?.checked,listed:find('[name=listed]').checked,
-    allowWatch:find('[name=allowWatch]').checked,rounds:Number(find('[name=rounds]')?.value||5)});
-   case 'solo':return send(act,{ai:find('[name=ai]')?.value,rounds:Number(find('[name=rounds]')?.value||5)});
+    allowWatch:find('[name=allowWatch]').checked,friendsOnly:find('[name=friendsOnly]').checked,...rules()});
+   case 'solo':return send(act,{ai:find('[name=ai]')?.value,...rules()});
    case 'cards':return selectCards('',0);
    case 'prev':case 'more':return selectCards(term,page.page+(act==='prev'?-1:1));
    case 'back':page=null;return render(true);

@@ -785,8 +785,9 @@ export function gameRoutes(readJson,hasArt){
    }
    if(view==='gacha-activity')return json({activity:await gachaActivity(db,record)});
    if(view==='gacha-announcements'){
-    const feed=await gachaAnnouncements(db,record,admin);
-    if(env.discordUser&&record)feed.invite=await inviteDetails(db,record);
+    const coinPack=url.searchParams.get('feed')==='coins';
+    const feed=await gachaAnnouncements(db,record,admin,coinPack);
+    if(!coinPack&&env.discordUser&&record)feed.invite=await inviteDetails(db,record);
     return json({'gacha-announcements':feed});
    }
    if(view==='merge-history')return json({'merge-history':await mergeHistory(db,record.player_id,url.searchParams)});

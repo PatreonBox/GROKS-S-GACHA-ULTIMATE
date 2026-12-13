@@ -33,6 +33,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  const $=selector=>root.querySelector(selector);
  const audio=laneAudio(sound);
  let countdown=0,lastNumber=0;
+ const seconds=c=>(c.cooldown/laneHz).toFixed(1)+' s';
+ const unitLabel=c=>enc(c.name)+' · Lv '+c.level+' · '+c.style+' · '+c.hp+' HP · '+c.attack+' ATK · '+c.cost+' GD · Respawn '+seconds(c);
  const printed=unit=>'<div class="lane-portrait">'+playableCard(unit,coverSource,{eager:true,artSize:'arena'})+'</div>';
  const set=(el,label)=>{if(el.textContent!==label)el.textContent=label};
  const syncAudio=()=>{
@@ -146,10 +148,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const n=row*5+i,c=cards[n];
    if(!c)return `<button type="button" class="lane-slot lane-vacant" data-slot="${n}" ${locked()?'disabled':''}>${sprite('add')}Slot ${n+1}</button>`;
    const need=requiredFlow(c.cost,lane?.version);
-   const description=enc(c.name)+' · '+c.style+' · '+c.hp+' HP · '+c.attack+' ATK · '+c.cost+' GD · Flow '+need;
+   const description=unitLabel(c)+(need>1?' · Flow '+need:'');
    return `<button type="button" class="lane-slot" title="${description}" aria-label="${description}" data-slot="${n}">
-    ${printed(c)}<span class="lane-price">${ico('coin')}<strong></strong></span>
-    <span class="lane-required">${ico('lock')}Flow ${need}</span><i class="lane-ready"></i></button>`;
+    ${printed(c)}<span class="lane-price">${ico('coin')}${ico('clock')}<strong></strong></span>
+    ${need>1?`<span class="lane-required">${ico('lock')}Flow ${need}</span>`:''}<i class="lane-ready"></i></button>`;
   }).join('');
   at('swap').classList.toggle('lower',!!row);
   at('swap').querySelector('small').textContent=row?'6 – 10':'1 – 5';
@@ -178,10 +180,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const inc=at('income');
   set(inc.querySelector('b'),'Flow '+flow+'/7');
   set(inc.querySelector('small'),flow===7?'MAX':flowCost(flow,version)+' GD');
-  set(inc.querySelector('span'),flow===7?'Max income':'Cap → '+cashLimit(flow+1,version));
+  set(inc.querySelector('span'),flow===7?'Max income':version<3?'Cap → '+cashLimit(flow+1,version):'+'+cashPerSecond(flow+1,version)+' / s');
   if(inc.dataset.flow!==String(flow)||inc.dataset.version!==String(version)){
    inc.dataset.flow=String(flow);inc.dataset.version=String(version);
-   inc.title=flow===7?'Maximum Flow':`Upgrade to +${cashPerSecond(flow+1,version)} GD/s and a ${cashLimit(flow+1,version)} GD cap`;
+   inc.title=flow===7?'Maximum Flow':`Upgrade to +${cashPerSecond(flow+1,version)} GD/s`;
   }
   const blocked=!!countdown||!lane||!canOrder(lane,10);
   if(inc.disabled!==blocked)inc.disabled=blocked;
@@ -193,9 +195,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const cd=lane?Math.max(0,lane.ready[i]-lane.tick):0;
    el.querySelector('.lane-ready').style.transform='scaleX('+(cd/card.cooldown)+')';
    const chip=el.querySelector('.lane-required');
-   if(chip.hidden!==(card.cost<=cap))chip.hidden=card.cost<=cap;
+   if(chip&&chip.hidden!==(card.cost<=cap))chip.hidden=card.cost<=cap;
    el.classList.toggle('cap-locked',card.cost>cap);
-   set(el.querySelector('.lane-price strong'),cd?(cd/laneHz).toFixed(1)+' s':card.cost+' GD');
+   el.classList.toggle('cooling',cd>0);
+   set(el.querySelector('.lane-price strong'),cd?(Math.ceil(cd*10/laneHz)/10).toFixed(1)+' s':card.cost+' GD');
   });
  }
  function updateDeck(){
@@ -245,19 +248,30 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    <div class="lane-series-list">${g.list.map(s=>`<button data-series="${s.challenge.order-1}" ${g.open?'':'disabled'} aria-pressed="${s===series}">${art(s.stages[2].row[0])}<span><b>${s.challenge.order}. ${enc(s.name)}</b><small>${complete(wallet(),s)} / 3 cleared</small></span></button>`).join('')}</div>`);
  }
  function equip(){
-  dialog('Equip army',`<div class="lane-deck"></div><p>Equip up to ten cards. Bring a Flow 1 starter so you can defend while saving GD. Tap a card above to remove it.</p>
+  dialog('Equip army',`<div class="lane-deck"></div><p class="lane-plan"></p>
     <input type="search" placeholder="Find a card or difficulty" aria-label="Search your collection" maxlength="80">
     <div class="lane-roster"></div><div class="lane-pages">${button('prev','Prev')}<span></span>${button('next','Next')}${button('close','Done','lane-go')}</div>`);
   page=0;results=roster;showCards();
  }
  function showCards(){
-  $('.lane-deck').innerHTML=Array.from({length:10},(_,i)=>equipped[i]?`<button data-drop="${i}" title="Remove ${enc(equipped[i].row[1])}">${art(equipped[i].id)}<span>${i+1} ×</span></button>`:`<span>${i+1}</span>`).join('');
+  const price=c=>`<span class="lane-pair"><b>${ico('coin')}${c.cost}</b><span>${ico('clock')}${seconds(c)}</span></span>`;
+  const hp=c=>`<span class="lane-power"><b>${c.hp} HP</b> <b>${c.attack} ATK</b></span>`;
+  $('.lane-plan').textContent=deck.length+' / 10 equipped · '+(deck.some(c=>c.cost<=startCash())?'Tap an equipped card to remove it.':'Bring a starter for '+startCash()+' GD or less.')+' Flow upgrades speed up income.';
+  $('.lane-deck').innerHTML=Array.from({length:10},(_,i)=>{
+   const c=deck[i];
+   if(!c)return `<span>${i+1}</span>`;
+   return `<button type="button" data-drop="${i}" title="Remove ${unitLabel(c)}" aria-label="Remove ${unitLabel(c)}">
+    <span class="lane-thumb">${art(c.id)}<b>${i+1} ×</b></span><strong>${enc(c.name)}</strong>
+    <span>Lv ${c.level} · ${c.style}</span>${hp(c)}${price(c)}</button>`;
+  }).join('');
   $('.lane-roster').innerHTML=results.slice(page*12,page*12+12).map((c,i)=>{
    const used=equipped.filter(e=>e.id===c.id).length;
    const available=alive(c.id)&&used<c.copies&&equipped.length<10;
    const unit=laneCard({row:c.row,...armyPrint(c,wallet(),Math.min(used,c.copies-1))});
-   return `<button type="button" data-add="${page*12+i}" ${available?'':'disabled'}>${printed(unit)}
-    <span class="lane-stock"><b>${unit.cost} GD</b> · Flow ${requiredFlow(unit.cost)}<small>${unit.style} · ${alive(c.id)?used+' / '+c.copies:'Recovering'}</small></span></button>`;
+   return `<button type="button" data-add="${page*12+i}" title="${unitLabel(unit)}" ${available?'':'disabled'}>${printed(unit)}
+    <span class="lane-stock">${price(unit)}${hp(unit)}
+     <small>${unit.style} · ${(unit.period/laneHz).toFixed(2)} s / hit</small>
+     <small>${alive(c.id)?used+' / '+c.copies+' equipped':'Recovering'}</small></span></button>`;
   }).join('')||'<p>No matching cards.</p>';
   $('.lane-pages>span').textContent=(page+1)+' / '+Math.max(1,Math.ceil(results.length/12));
   at('prev').disabled=!page;at('next').disabled=page*12+12>=results.length;
@@ -329,7 +343,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(open&&run===runData&&lane?.status==='fighting')$('.lane-stage')?.scrollIntoView({block:'start',behavior:'instant'});
   });
   const minFlow=Math.min(...lane.deck.map(c=>requiredFlow(c.cost,lane.version)));
-  say(minFlow>1?'Your first card needs Flow '+minFlow+'. Upgrade Flow on the left to increase your GD cap.':'Tap a card or press 1–5 to deploy. Upgrade Flow for stronger cards. Defeat the boss and break the rival tower.');
+  say(minFlow>1?'Your first card needs Flow '+minFlow+'. Upgrade Flow on the left to increase your GD cap.':'Tap a card or press 1–5 to deploy. Upgrade Flow to earn GD faster. Defeat the boss and break the rival tower.');
   if(lane.status!=='fighting')finish();
   else frame=requestAnimationFrame(tick);
  }

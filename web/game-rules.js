@@ -16,7 +16,7 @@ import {trainingCapacity,drillTypes} from './card-skills.js';
 import {legacyLimboChoiceAt,limboPattern} from './limbo-keys.js';
 import {findPlayableRemix,findRemix,remixKeyReward} from './remixes.js';
 import {armyMaps,armyLimit,armyTacticsVersion} from './army-battle.js';
-import {laneUnlocked,replayLane} from './lane-battle.js';
+import {laneUnlocked,laneVersion,replayLane} from './lane-battle.js';
 import {armyTrialIds,armyEncounterVersion,armySignatureVersion,armyRewardVersion,armyRivals,findArmySeries,chapterUnlocked,seriesUnlocked,replayArmy,grantArmyLoot} from './army-trilogy.js';
 import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './game-replay.js';
 import {drillAccuracy,drillVersion} from './drill-physics.js';
@@ -317,7 +317,7 @@ const rules={
   const {id,all}=args;
   requireRule((id===undefined||Number.isSafeInteger(id)&&id>0)&&(all===undefined||all===true&&id===undefined),
    'Choose valid announcements to remove.');
-  return {id,all};
+  return {id,all,coinPack:args.coinPack===true};
  }},
  'trade.settings':{run:({w,args})=>{
   requireRule(typeof args.enabled==='boolean'&&validTradeMinimum(args.minimum),'Choose valid Trade settings.');
@@ -636,7 +636,7 @@ const rules={
   requireRule(series?seriesUnlocked(w,series.key,chapter):chapterUnlocked(w,tier,chapter),'Clear the previous Army stage first.');
   if(series)requireRule(laneUnlocked(w,series,chapter),'Complete 30% of the previous difficulty first.');
   const run={id:crypto.randomUUID(),map,chapter,tier,seriesKey:series?.key,started:now,seed:randomBelow(0x100000000),
-   ...(series?{laneVersion:2,towerLevel:w.kingdom?.towerLevel||1}:{}),
+   ...(series?{laneVersion,towerLevel:w.kingdom?.towerLevel||1}:{}),
    signatureVersion:armySignatureVersion,rewardVersion:armyRewardVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,
    encounterVersion:armyEncounterVersion,
    rivals,players:armyPlayers(w,records,ids,starterRows,now)};

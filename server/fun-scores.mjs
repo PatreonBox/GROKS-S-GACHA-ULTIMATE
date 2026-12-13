@@ -32,15 +32,27 @@ export function comparison(sql,id,score,now){
  return {total:others.length,percent:Math.floor(beaten*100/others.length),buckets,index:bucket(score),width};
 }
 
+export function permitted(sql,r,id){
+ if(r.bans?.some(b=>b.id===id))return false;
+ if(!r.friendsOnly||r.host===id)return true;
+ const [a,b]=[r.host,id].sort();
+ return !!sql.prepare('SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=? AND accepted=1').get(a,b);
+}
 export const mayWatch=r=>!r.solo&&(r.allowWatch??!r.wager);
 export function directory(sql,id,kind,watch,now=Date.now()){
  // Never return live game state or the codes of unlisted rooms.
  const rows=sql.prepare(`SELECT code,phase,json_extract(game,'$.players[0].name') AS name,
-   json_array_length(game,'$.players') AS count,json_extract(game,'$.wager') AS wager
+   json_array_length(game,'$.players') AS count,json_extract(game,'$.wager') AS wager,
+   json_extract(game,'$.friendsOnly') AS friendsOnly,json_extract(game,'$.kind') AS kind
    FROM krillion_rooms WHERE phase!='finished' AND deadline>? AND json_extract(game,'$.listed')=1
    AND json_extract(game,'$.kind')=? AND json_extract(game,'$.solo')=0
-   AND ${watch?"json_extract(game,'$.allowWatch')=1":"phase='lobby' AND json_array_length(game,'$.players')<4"}
+   AND (json_extract(game,'$.kind')!='guess' OR json_extract(game,'$.hostRole') IS NOT NULL)
+   AND ${watch?"json_extract(game,'$.allowWatch')=1":"phase='lobby' AND json_array_length(game,'$.players')<"+(kind==='guess'?2:4)}
+   AND NOT EXISTS(SELECT 1 FROM json_each(game,'$.bans') WHERE json_extract(value,'$.id')=?)
+   AND (coalesce(json_extract(game,'$.friendsOnly'),0)=0 OR EXISTS(
+    SELECT 1 FROM game_friendships WHERE accepted=1 AND player_a=min(?,json_extract(game,'$.host'))
+    AND player_b=max(?,json_extract(game,'$.host'))))
    AND NOT EXISTS(SELECT 1 FROM json_each(game,'$.players') WHERE json_extract(value,'$.id')=?)
-   ORDER BY (phase='lobby') ${watch?'ASC':'DESC'},deadline DESC LIMIT 24`).all(now,kind,id);
+   ORDER BY (phase='lobby') ${watch?'ASC':'DESC'},deadline DESC LIMIT 24`).all(now,kind,id,id,id,id);
  return {rooms:rows};
 }

@@ -27,7 +27,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
  const music=saw||portal?arcadeTrack(saw?'sonic-wave-full':'music/unity',sound):null;
  const labels=forge?['Hold to charge']:saw?['Left','Right']:laneNames;
- dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+(music?arcadeSettingsButton:'')+arcadePauseButton+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
+ dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+arcadeSettingsButton+arcadePauseButton+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
   '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score></b><span data-speed></span><span data-best></span></div>'+
   '<div class="drill-banner" data-banner hidden></div>'+
   (!forge&&!saw?'<div class="drill-gravity" data-gravity hidden>'+gdText('Reverse gravity')+'</div>':'')+

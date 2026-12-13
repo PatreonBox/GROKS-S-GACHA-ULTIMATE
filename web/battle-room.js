@@ -319,8 +319,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const injured=owned.filter(c=>!healthy(c.id));if(!injured.length)return '';
   return '<aside class="medbay"><strong>Recovery bay</strong><span>Cards heal automatically.</span>'+injured.map(c=>'<b>'+enc(c.row[1])+' <time data-until="'+until(c.id)+'">'+clock(until(c.id)-Date.now())+'</time></b>').join('')+'</aside>';
  }
- function remixPicker(r,ready){
-  const saved=wallet.remixBest?.[r.id]||0,win=wallet.remixWins?.[r.id]||0;
+ function remixPicker(r){
+  const saved=wallet.remixBest?.[r.id]||0;
   const earned=wallet.remixKeyRewards?.[r.id]||0,keys=Math.min(remixKeyReward(r),arcadeKeysLeft(wallet,r.id));
   const clearReward=!keys?'Daily key limit reached':earned?earned+' Demon '+(earned===1?'Key':'Keys')+' earned':
    saved===100?'Clear again to earn '+keys+' Demon Keys':'+'+keys+' Demon Keys on a first clear';
@@ -333,12 +333,10 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    '<article><h3>'+gdText('Endless')+'</h3><p>'+ico('demonKey')+' Collect a key every '+interval+'s · Best '+clock(bestTime*1000)+'</p>'+playButton('endless','Endless')+'</article>'+
    (r.id===tidalVideoId?'<article class="breakwater-option"><h3>'+gdText('Breakwater')+'</h3><p>Original practice course with ramps and moving saws</p>'+playButton(breakwaterMode,'Breakwater')+'</article>':'')+'</div>'+
    '<p class="mini-reward-window">'+arcadeKeysLeft(wallet,r.id)+' / 5 left for '+enc(r.level)+' today · '+keyTimer()+' · '+keysRemaining+' / '+endlessKeyLimit+' Endless keys available · '+(resetsAt?'Resets '+new Date(resetsAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Resets '+endlessKeyResetHours+' hours after your first key')+'</p>'+
-   arcadeRankings.endless(r.id,r.level)+
-   '<details class="mini-remix-arena"><summary>Remix Arena · '+win+' wins</summary><p>'+enc(r.rule)+' '+(saved===100?'Your normal clear gives +1 starting charge.':'Clear Normal for +1 starting charge.')+'</p>'+
-   (ready?'<button type="button" class="outline" data-start>Enter remix arena</button>':'<a class="outline" href="#battle/arena">Set up your squad</a>')+' <button type="button" class="outline" data-preview-cue>Hear card sound</button></details>';
+   arcadeRankings.endless(r.id,r.level);
  }
  function remixArtwork(level){return enc(level.art||coverSource(level.levelId??level.id));}
- function arcadeLobby(ready){
+ function arcadeLobby(){
   const game=selectedArcadeGame(),geometry=arcadeCategory==='geometry-dash';
   if(arcadeCategory==='fun')return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="fun">'+arcadeTabs('fun')+krillionFeature()+'</section>';
   const legacy=geometry?remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(!game&&level.id===selection.id)+'" style="--course-color:'+level.color+'">'+
@@ -346,11 +344,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const games=(geometry?[]:arcadePuzzleGames).map(choice=>arcadeTile(choice,choice===game)).join('');
   return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="'+arcadeCategory+'" style="--remix:'+(game?.accent||selection.color)+'">'+
    arcadeTabs(arcadeCategory)+'<div class="mini-course-grid arcade-course-grid" aria-label="'+arcadeCategories[arcadeCategory].name+' games">'+legacy+games+'</div>'+
-   (game?arcadeFeatured(game,arcadeLevels.get(game.id)||'normal',wallet):remixPicker(selection,ready))+'</section>';
+   (game?arcadeFeatured(game,arcadeLevels.get(game.id)||'normal',wallet):remixPicker(selection))+'</section>';
  }
  function lobby(){
   const team=wallet.squad||[],ready=team.length>=1&&team.length<=4&&team.every(id=>healthy(id)&&byId(id));
-  if(arcadePage)return arcadeLobby(ready);
+  if(arcadePage)return arcadeLobby();
   const selector='<label class="arena-label" for="arenaChoice">'+gdText('Arena difficulty')+'</label><select id="arenaChoice" aria-label="Arena difficulty">'+difficulties.slice(1).map((d,i)=>'<option value="'+(i+1)+'" '+(tier===i+1?'selected':'')+'>'+d+'</option>').join('')+'</select>';
   const campaign=battleView==='campaign';
   const enter=ready?'<button type="button" class="bt-primary" data-start '+(busy?'disabled':'')+'>'+gdText(campaign?'Enter stage':'Enter battle')+'</button>':'';
@@ -468,9 +466,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function rememberLobby(){
   const map=lastScreen==='campaign'&&root.querySelector('.campaign-map');
   const hub=lastScreen==='arcade'&&root.querySelector('.arcade-hub');
-  const remix=hub&&hub.querySelector('.mini-remix-arena');
-  if(map||hub)lobbyPositions.set(lastScreen,{top:window.scrollY,mapTop:map?map.scrollTop:0,
-   remixOpen:remix?remix.open:lobbyPositions.get(lastScreen)?.remixOpen??false});
+  if(map||hub)lobbyPositions.set(lastScreen,{top:window.scrollY,mapTop:map?map.scrollTop:0});
  }
  function restoreLobby(screen,anchor){
   const map=screen==='campaign'&&root.querySelector('.campaign-map');
@@ -489,8 +485,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     revealCampaignStage=false;
    }
   }
-  const remix=hub&&hub.querySelector('.mini-remix-arena');
-  if(remix)remix.open=position?.remixOpen??false;
   const control=anchor&&root.querySelector(anchor.selector);
   // Shorter banners can shrink the document below the current scroll position.
   // Leave only the missing space after the board, without moving the controls.
@@ -624,7 +618,6 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(d.stage&&stageUnlocked(wallet,Number(d.stage))){
    campaignTier=Number(d.stage);sound.play('select');render(el);return;
   }
-  if('previewCue'in d&&selection){sound.stop();sound.play(selection.cue);return}
   if(arcadePage&&Object.hasOwn(arcadeCategories,d.arcadeCategory)&&d.arcadeCategory!==arcadeCategory){
    arcadeCategory=d.arcadeCategory;sound.play('select');render(el);return;
   }

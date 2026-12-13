@@ -21,16 +21,33 @@ export const laneUnlocked=(wallet,series,chapter)=>seriesUnlocked(wallet,series.
 
 export const laneHz=20, laneLength=1920, laneTimeout=laneHz*210, flowSlot=10;
 // Server and client replay the exact economy captured when the run started.
-export const startCash=version=>version===1?350:225;
-export const cashPerSecond=(level,version)=>version===1?40+18*(level-1):40+20*(level-1);
-export const flowCost=(level,version)=>level>=7?Infinity:version===1?110+level*85:130+80*(level-1);
-export const cashLimit=(level,version)=>version===1?1700+level*400:275+200*(level-1);
+export const laneVersion=3;
+export const startCash=version=>version===1?350:version===2?225:300;
+export const cashPerSecond=(level,version)=>version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
+export const flowCost=(level,version)=>level>=7?Infinity:version===1?110+level*85:version===2?130+80*(level-1):200+115*(level-1);
+export const cashLimit=(level,version)=>version===1?1700+level*400:version===2?275+200*(level-1):6000;
 export function requiredFlow(cost,version){
  let level=1;
  while(level<7&&cost>cashLimit(level,version))level++;
  return level;
 }
-export function laneCard(card,version=2){
+// Each base print has stable handling, even across reconnects. In particular,
+// upgrades increase income, never the minimum Flow required to field a card.
+function pricePrint(row,stats,premium){
+ const {tier,level,style}=stats;
+ const vault=row[6]===impossibleCategory;
+ const rank=Math.max(1,row[10]||2000),ranged=style==='Ranged';
+ const seed=Math.imul(row[0],2654435761)>>>0;
+ const handling=seed%17;
+ const ranked=tier===10?Math.round(1200*Math.max(0,1-Math.log10(rank)/3.2)):0;
+ const price=vault?4000+(10-Math.min(10,rank))*52+10*(level-1):
+  [100,135,185,250,330,430,550,700,880,1090,1370][tier]+
+  (6+tier*2)*(level-1)+ranked+handling*3+(ranged?25:0);
+ const cost=5*Math.round((price+premium)/5);
+ const cooldown=2*Math.round(14+cost/28+(ranged?4:0)+((seed>>>8)%13));
+ return {cost,cooldown};
+}
+export function laneCard(card,version=laneVersion){
  const {row,training,finish,condition}=card;
  const kit=skillsFor(row);
  const stats=armyStats(row,training,kit,undefined,finish,condition);
@@ -43,11 +60,12 @@ export function laneCard(card,version=2){
  // arena stat curve so trained units can still be stopped by a group.
  const rarity=row[6]==='Impossible Demon'?5:tier===10&&row[10]>0?Math.max(0,4-Math.floor(Math.log10(row[10]+1))):0;
  const grade=Math.max(.25,Math.log2(stats.maxHp/420));
- const power=1+.32*grade+.12*(level-1);
- const cooldown=36+tier*6+Math.floor((level-1)*1.5);
+ const power=(1+.32*grade+.12*(level-1))*(version>=3&&row[6]===impossibleCategory?1.18:1);
+ const oldCooldown=36+tier*6+Math.floor((level-1)*1.5);
  const premium=version===1?0:(finish==='antimatter'?30:finish==='holo'?15:0);
  const vault=version!==1&&row[6]===impossibleCategory?Math.max(0,61-Math.max(1,row[10]||1)):0;
- const cost=80+45*tier+12*(level-1)+60*rarity+premium+vault;
+ const oldCost=80+45*tier+12*(level-1)+60*rarity+premium+vault;
+ const {cost,cooldown}=version>=3?pricePrint(row,stats,premium):{cost:oldCost,cooldown:oldCooldown};
  const hp=Math.round((ranged?155:239)*power),attack=Math.round((ranged?51:43)*(power+Math.log2(stats.attack/stats.maxHp*3.2)*.38));
  return {id:row[0],name:row[1],row,art:kit.basicArt,finish,condition,edition:card.edition,paper:card.paper,tier,level,style,cost,cooldown,hp,maxHp:hp,attack,
   speed:3.8+(row[0]%7)*.25,reach:version===1?(ranged?215:53):(ranged?278:122),period:ranged?27:21};
@@ -57,15 +75,18 @@ export function makeLane(run){
  const difficulty=series?laneTier(series):run.tier;
  const towerLevel=Math.min(5,Math.max(1,run.towerLevel||1));
  const base=(x,hp)=>({x,hp,maxHp:hp,hit:0});
- const pressure=.68+.055*difficulty+.105*run.chapter+(series?.challenge.fraction||0)*.3;
- const version=run.laneVersion??2;
+ const version=run.laneVersion??laneVersion;
+ // Stacked late waves hit together. Spread out their arrival so a cheaper
+ // line can buy time for a trained damage dealer.
+ const spacing=version>=3?Math.max(0,difficulty-5):0;
+ const pressure=(.68+.055*difficulty+.105*run.chapter+(series?.challenge.fraction||0)*.3)*(1-spacing*(.038+.009*run.chapter));
  const deck=run.players.map(card=>laneCard(card,version));
  const enemies=run.rivals.map((card,i)=>{
   const boss=i===run.rivals.length-1,unit=laneCard(card,version);
   const hp=Math.round(unit.hp*pressure*(boss?2.55:1));
   return {...unit,hp,maxHp:hp,boss,side:1,x:laneLength-40,speed:unit.speed*.79,
    attack:Math.round(unit.attack*pressure*(boss?1.36:.94)),timer:0,hit:0,
-   spawn:12+i*(100-4*difficulty)+(boss?26:0)};
+   spawn:12+i*(100-4*difficulty+spacing*5)+(boss?26:0)};
  });
  return {id:run.id,tick:0,series,difficulty,chapter:run.chapter,towerLevel,status:'fighting',orders:[],
   version,cash:startCash(version),flow:1,ready:deck.map(()=>0),deck,enemies,units:[],next:0,
@@ -96,6 +117,28 @@ export function stepLane(s,animate=false){
  if(next&&s.tick>=next.spawn)s.next++;
  if(animate)s.effects=s.effects.filter(f=>s.tick-f.at<9);
  const rivals=s.enemies.slice(0,s.next).filter(e=>e.hp>0);
+ // On the shared lane, every ready unit chooses its target before damage
+ // lands. Lethal blows can trade and a downed card pays out only once.
+ const strikes=[];
+ function strike(u,target,tower){
+    u.timer=u.period;
+    u.fire=s.tick;
+    const alive=target.hp>0;
+    target.hit=s.tick;
+    const advantage=target.tier==null?0:(u.tier-target.tier)*.043+((u.level||1)-(target.level||1))*.006;
+    const damage=Math.round(u.attack*(1+Math.max(-.45,Math.min(.45,advantage))));
+    target.hp=Math.max(0,target.hp-damage);
+    if(alive&&!target.hp&&target.side===1){
+     s.kills++;
+     s.cash=Math.min(cashLimit(s.flow,s.version),s.cash+65+9*target.tier);
+    }
+    const signature=u.boss&&s.tick>=(u.nextSignature||0)&&s.series?.stages[s.chapter].ability;
+    if(signature)u.nextSignature=s.tick+Math.round(signature.cooldown*laneHz);
+    if(animate)s.effects.push({at:s.tick,from:u.x,to:target.x,side:u.side,damage,
+     sourceCard:u.id,art:signature?.art||u.art,signature:signature?.name,
+     ranged:u.style==='Ranged',boss:!!u.boss,ko:alive&&!target.hp,tower:target===tower,
+     bounty:alive&&!target.hp&&target.side===1?65+9*target.tier:0});
+ }
  const fight=(party,opponents,dir)=>{
   let leader=null;
   for(const u of party){
@@ -106,26 +149,12 @@ export function stepLane(s,animate=false){
    for(const other of opponents)if(other.hp&&(other.x-target.x)*dir<0)target=other;
    const dist=(target.x-u.x)*dir;
    if(dist>u.reach){
-    // Leave room for the units in front while keeping one combat line.
-    const limit=leader?Math.max(0,(leader.x-u.x)*dir-(s.version===1?35:101)):Infinity;
+    // Retain the previous formation spacing only for old replays.
+    const limit=s.version<3&&leader?Math.max(0,(leader.x-u.x)*dir-(s.version===1?35:101)):Infinity;
     u.x+=dir*Math.min(u.speed,dist-u.reach,limit);
    }else if(!u.timer&&!(target===s.towers[1]&&s.next<s.enemies.length)){
-    u.timer=u.period;
-    u.fire=s.tick;
-    target.hit=s.tick;
-    const advantage=target.tier==null?0:(u.tier-target.tier)*.043+((u.level||1)-(target.level||1))*.006;
-    const damage=Math.round(u.attack*(1+Math.max(-.45,Math.min(.45,advantage))));
-    target.hp=Math.max(0,target.hp-damage);
-    if(!target.hp&&target.side===1){
-     s.kills++;
-     s.cash=Math.min(cashLimit(s.flow,s.version),s.cash+65+9*target.tier);
-    }
-    const signature=u.boss&&s.tick>=(u.nextSignature||0)&&s.series?.stages[s.chapter].ability;
-    if(signature)u.nextSignature=s.tick+Math.round(signature.cooldown*laneHz);
-    if(animate)s.effects.push({at:s.tick,from:u.x,to:target.x,side:u.side,damage,
-     sourceCard:u.id,art:signature?.art||u.art,signature:signature?.name,
-     ranged:u.style==='Ranged',boss:!!u.boss,ko:!target.hp,tower:target===tower,
-     bounty:!target.hp&&target.side===1?65+9*target.tier:0});
+    if(s.version>=3)strikes.push([u,target,tower]);
+    else strike(u,target,tower);
    }
    leader=u;
   }
@@ -134,11 +163,13 @@ export function stepLane(s,animate=false){
  // allows the vanguard to pass ranged cards when a formation stalls.
  const side=(party,other,dir)=>{
   party.sort((a,b)=>(b.x-a.x)*dir);
+  if(s.version>=3)return fight(party,other,dir);
   fight(party.filter(u=>u.reach<100),other,dir);
   fight(party.filter(u=>u.reach>=100),other,dir);
  };
  side(s.units,rivals,1);
  side(rivals,s.units,-1);
+ for(const args of strikes)strike(...args);
  s.units=s.units.filter(u=>u.hp);
  if(!s.towers[0].hp)s.status='lost';
  else if(!s.towers[1].hp&&s.kills===s.enemies.length)s.status='won';

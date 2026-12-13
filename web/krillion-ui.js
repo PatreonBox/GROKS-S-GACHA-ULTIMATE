@@ -1,3 +1,4 @@
+import {difficulties} from './drop-access.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {zone,jumpName} from './krillion-track.js';
@@ -8,6 +9,7 @@ export const button=(act,title,green=false,disabled=false)=>`<button type="butto
 const displayFinish=f=>f==='antimatter'?'Anti Matter':f==='holo'?'Holo':'Standard';
 const points=v=>Number(v).toLocaleString('en-US')+' pts';
 const title=gdText('GDKrillion','gold');
+const hostIcon='<img class="gd-ui-icon" src="/arcade-art/host-room.png" alt="">';
 export function krillionFeature(){
  return `<div class="kr-banner">
    <div class="kr-poster">
@@ -27,22 +29,22 @@ export function krillionFeature(){
   </div>
   <div class="kr-menu">
    <button class="primary" data-krillion="solo">${ico('gamePlay')}${gdText('Play solo')}</button>
-   <button class="outline" data-krillion="host">${gdText('Host room')}</button>
+   <button class="outline" data-krillion="host">${hostIcon}${gdText('Host room')}</button>
    <button class="outline" data-krillion="join">${gdText('Join or resume')}</button>
    <button class="outline" data-krillion="watch">${gdText('Spectate')}</button>
   </div>
 
   <div class="kr-banner guess-banner">
-   <div class="kr-poster"><span class="kr-eyebrow">Secret levels &nbsp; • &nbsp; 1–4 players</span>
+   <div class="kr-poster"><span class="kr-eyebrow">Secret levels &nbsp; • &nbsp; 1–2 players</span>
     <div class="kr-name">${gdText('Harder or Easier?','gold')}</div>
-    <p>Pick a secret level. Choose a rival, ask a question and guess their card before they find yours.</p></div>
+    <p>The Haver picks a level. The Guesser asks questions. Find the secret card together in ten minutes.</p></div>
    <div class="guess-artwork" aria-hidden="true">
     ${[[34221069,'hard','Glitch'],[10565740,'demon-extreme','Bloodbath'],[13519,'demon-easy','The Nightmare']].map(([id,face,title])=>`<div style="background-image:linear-gradient(transparent,#01030ff0),url('/assets/shots/${id}.webp')"><img src="/assets/faces/${face}.webp" alt="">${gdText(title)}</div>`).join('')}
    </div>
   </div>
   <div class="kr-menu">
-   <button class="primary" data-fun-kind="guess" data-krillion="solo">${gdText('Play vs AI')}</button>
-   <button class="outline" data-fun-kind="guess" data-krillion="host">${ico('gamePlay')}${gdText('Host room')}</button>
+   <button class="primary" data-fun-kind="guess" data-krillion="solo">${ico('gamePlay')}${gdText('Play solo')}</button>
+   <button class="outline" data-fun-kind="guess" data-krillion="host">${hostIcon}${gdText('Host room')}</button>
    <button class="outline" data-fun-kind="guess" data-krillion="join">${gdText('Join or resume')}</button>
    <button class="outline" data-fun-kind="guess" data-krillion="watch">${gdText('Spectate')}</button>
   </div>`;
@@ -55,26 +57,36 @@ const terms=`<p class="kr-terms">Winner takes all cards. Each player risks one c
 function countControl(count=5,inRoom=false,max=30){
  return `<label class="kr-count">${gdText('Prompts')}<select name="rounds" aria-label="Number of prompts" ${inRoom?'data-room-rounds':''}>${Array.from({length:max},(_,i)=>`<option value="${i+1}" ${i+1===count?'selected':''}>${i+1}</option>`).join('')}</select><span>1–${max}</span></label>`;
 }
-function privacy({listed=false,allowWatch=true}={},lobby=false){
+function guessSettings({tier=-1,hostRole='haver'}={},count=10,solo=false){
+ const select=(title,name,opts,value)=>`<label class="kr-count">${title}
+  <select name="${name}">${opts.map(([v,label])=>`<option value="${v}" ${v===value?'selected':''}>${label}</option>`).join('')}</select></label>`;
+ return `<div class="guess-settings">
+ ${solo?'':select('My role','hostRole',[['haver','Haver'],['guesser','Guesser']],hostRole)}
+ ${select('Difficulty','tier',[[-1,'Mixed'],...difficulties.map((d,i)=>[i,d])],tier)}
+ ${select('Questions','rounds',Array.from({length:11},(_,i)=>[i+5,i+5]),count)}
+ </div>`;
+}
+function privacy({listed=false,allowWatch=true,friendsOnly=false}={},lobby=false){
  return `<div class="fun-access">
  <label><input name="listed" type="checkbox" ${listed?'checked':''}> List publicly</label>
+ <label><input name="friendsOnly" type="checkbox" ${friendsOnly?'checked':''}> Friends only</label>
  <label><input name="allowWatch" type="checkbox" ${allowWatch?'checked':''}> Allow spectators</label>
  ${lobby?button('visibility','Apply changes'):''}</div>`;
 }
 export function setup(mode,state,guess=false,guide=help){
  const watch=mode==='watch',browse=watch||mode==='join';
- const title=mode==='host'?'Host a room':watch?'Spectate':browse?'Join a room':guess?'Play vs AI':'Play solo';
+ const title=mode==='host'?'Host a room':watch?'Spectate':browse?'Join a room':'Play solo';
  return `<div class="fun-desk"><div class="kr-setup">
-  <img src="/arcade-art/category-fun.png" alt=""><h2>${gdText(title,'gold')}</h2>
-  ${mode==='host'?`<p>Invite up to three players. Unlisted rooms need a code.</p>
-  ${guess?'':countControl()}
-  <label class="kr-wager"><input type="checkbox" name="wager" ${!state.remaining?'disabled':''}> Card wager · Level 15+ with trading</label>
-  <div class="kr-risk">${terms}</div>${privacy()}${button('host','Create room',true)}`:
+  <img src="/arcade-art/${mode==='host'?'host-room':'category-fun'}.png" alt=""><h2>${gdText(title,'gold')}</h2>
+  ${mode==='host'?`<p>${guess?'Invite one teammate. You have 10 minutes to find the secret card.':'Invite up to three players.'} Unlisted rooms need a code.</p>
+  ${guess?guessSettings():countControl()+`<label class="kr-wager"><input type="checkbox" name="wager" ${!state.remaining?'disabled':''}> Card wager · Level 15+ with trading</label>
+  <div class="kr-risk">${terms}</div>`}${privacy()}${button('host','Create room',true)}`:
   browse?`<form data-kr-form="${mode}"><input aria-label="Room code" name="code" placeholder="7-character code" autocomplete="off" maxlength="7" minlength="7" required><button class="primary">${gdText(watch?'Watch':'Join')}</button></form>
   <div class="kr-actions"><b>Public rooms</b>${button('browse','Refresh')}</div><div class="fun-rooms">Checking rooms…</div>${button('switch','Host a room')}`:
-  guess?`<p>Choose a secret card and take turns narrowing down the board.</p>
-  <label class="kr-count">Rival<select name="ai"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
-  <p>Ask about difficulty, length, creator or letters. Hard rivals use your answers to rule out cards.</p>${button('solo','Start match',true)}`:
+  guess?`<p>You’re the Guesser. The AI picks one secret card and answers your questions.</p>
+  <label class="kr-count">AI<select name="ai"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+  ${guessSettings({},10,true)}
+  <p>Ask about difficulty, length, creator or letters. Easy gives a starting clue, Normal gives one after four questions and Hard gives none.</p>${button('solo','Start match',true)}`:
   `<p>Find a rare answer to climb higher. Every jump counts toward your total.</p>${countControl(5,false,15)}${button('solo','Start run',true)}`}
   ${guide}</div>
   <section class="kr-setup fun-scores"><h2>${gdText('Leaderboard','gold')}</h2>
@@ -83,13 +95,13 @@ export function setup(mode,state,guess=false,guide=help){
   <div data-list>Loading scores…</div></section></div>`;
 }
 export function scoreRows(board,guess){
- const value=n=>n.toLocaleString('en-US')+(guess?' guesses':' ft');
+ const value=n=>n.toLocaleString('en-US')+(guess?n===1?' guess':' guesses':' ft');
  return `<p>${board.weekly?'Previous 7 days · Excludes today':'Today · Resets at midnight UTC'}</p>
  ${board.rank?`<strong>Your best · #${board.rank} · ${value(board.best)}</strong>`:''}
  <div class="fun-rows">${board.rows.map(row=>`<div class="${row.self?'my-score':''}"><b>#${row.rank}</b><span>${esc(row.name)}</span><strong>${value(row.score)}</strong></div>`).join('')||'<p>No scores yet.</p>'}</div>`;
 }
 export function roomRows(rooms,watch){
- return rooms.map(r=>`<button data-open-room="${esc(r.code)}" class="outline"><span>${esc(r.name)} · ${r.wager?'Wager':'Friendly'} · ${r.count}/4</span> ${gdText(watch?'Watch':'Join')}</button>`).join('')||'<p>No public rooms right now.</p>';
+ return rooms.map(r=>`<button data-open-room="${esc(r.code)}" class="outline"><span>${esc(r.name)} · ${r.friendsOnly?'Friends · ':''}${r.wager?'Wager':r.kind==='guess'?'Team':'Friendly'} · ${r.count}/${r.kind==='guess'?2:4}</span> ${gdText(watch?'Watch':'Join')}</button>`).join('')||'<p>No public rooms right now.</p>';
 }
 function distribution(c){
  if(!c)return '<p>Waiting for another player to finish today.</p>';
@@ -107,9 +119,11 @@ function cardLabel(s,own,outcome){
 export function roster({room:r,you,spectator}){
  return r.players.map((p,i)=>{
   const self=p.id===you,locked=r.phase==='reveal'?p.next:p.answered;
-  const state=p.out?'Left match':r.phase==='lobby'?p.ready?'Ready':'Not ready':r.phase==='finished'?r.winner===p.id?'Winner':'':r.phase==='duel'&&!r.contenders.includes(p.id)?'Watching':locked?'Locked':'';
+  const state=p.out?'Left match':r.phase==='lobby'?p.ready?'Ready':'Not ready':r.phase==='finished'?r.winner&&(p.id===r.winner||r.kind==='guess')?'Winner':'':r.phase==='duel'&&!r.contenders.includes(p.id)?'Watching':locked?'Locked':'';
   return `<div class="kr-person ${self?'kr-self':''}" style="--player:var(--runner-${i})">
-   <div class="kr-person-top"><b>${self?'You':'P'+(i+1)} · ${esc(p.name)}</b><span>${r.phase==='lobby'?p.id===r.host?'<img src="/assets/ui/crown.webp" alt=""> '+gdText('Host','gold'):'':r.kind==='guess'?(r.guess.actor===p.id?gdText('Turn','gold'):''):gdText(p.ft+' ft','gold')}</span></div>
+   <div class="kr-person-top"><b>${self?'You':'P'+(i+1)} · ${esc(p.name)}</b><span>${r.phase==='lobby'?p.id===r.host?'<img src="/assets/ui/crown.webp" alt=""> '+gdText('Host','gold'):'':r.kind==='guess'?' ':gdText(p.ft+' ft','gold')}</span></div>
+   ${r.kind==='guess'?'<small class="kr-job">'+gdText(p.id===r.guess.haver?'Haver':'Guesser','gold')+'</small>':''}
+   ${r.phase==='lobby'&&!spectator&&r.host===you&&!self?`<div class="kr-actions kr-manage"><button class="outline" data-manage="kick" data-target="${esc(p.id)}">Kick</button><button class="outline" data-manage="ban" data-target="${esc(p.id)}">Ban</button></div>`:''}
    ${state?'<small class="kr-state">'+state+'</small>':''}
    ${r.wager&&r.phase!=='lobby'&&p.leaves?'<small class="kr-warning">'+(p.away?'Away':'Back')+' · '+p.leaves+' focus loss'+(p.leaves===1?'':'es')+'</small>':''}
    ${r.wager&&!spectator? p.stake?cardLabel(p.stake,self,r.phase==='finished'?(!r.winner||p.id===r.winner?'Kept':r.winner===you?'Won':'Transferred'):''):'<div class="kr-stake">No card selected</div>':''}
@@ -125,9 +139,13 @@ export function lobby({room:r,you}){
    <div class="kr-actions"><span>${gdText('Room code')}</span><strong class="kr-code">${r.code}</strong>${button('copy','Copy')}</div>
    ${r.kind==='guess'?'':r.host===you?countControl(r.rounds,true):'<b>'+gdText(r.rounds+' prompt'+(r.rounds===1?'':'s'))+'</b>'}
   </div>
-  <p>${r.listed?'Public':'Code only'} · Spectators ${r.allowWatch?'allowed':'off'}</p>
-  ${r.host===you?`<details><summary>Room settings</summary>${privacy(r,true)}<p>Changing settings clears all ready checks.</p></details>`:''}
-  ${r.wager?`${terms}<p>${max?'Minimum offer <strong>'+points(min)+'</strong> · Total <strong>'+points(r.players.reduce((n,p)=>n+(p.stake?.value||0),0))+'</strong>':'Choose an exact card copy.'} ${r.balanced?'All offers match.':'Waiting for matching offers.'}</p>`:'<p>No cards at risk. Everyone must be ready before the host starts.</p>'}
+  ${r.kind==='guess'?`<p>${difficulties[r.guess.tier]||'Mixed'} · ${r.rounds} questions · 10 minutes</p>`:''}
+  <p>${r.friendsOnly?'Friends only · ':''}${r.listed?'Listed':'Code only'} · Spectators ${r.allowWatch?'allowed':'off'}</p>
+  ${r.host===you?`<details><summary>Room settings</summary>
+  ${r.kind==='guess'?guessSettings(r.guess,r.rounds):''}
+  ${privacy(r,true)}
+  ${(r.bans||[]).map(b=>`<button class="outline" data-manage="unban" data-target="${esc(b.id)}">Unban ${esc(b.name)}</button>`).join('')}<p>Changing settings clears all ready checks.</p></details>`:''}
+  ${r.wager?`${terms}<p>${max?'Minimum offer <strong>'+points(min)+'</strong> · Total <strong>'+points(r.players.reduce((n,p)=>n+(p.stake?.value||0),0))+'</strong>':'Choose an exact card copy.'} ${r.balanced?'All offers match.':'Waiting for matching offers.'}</p>`:'<p>Everyone must be ready before the host starts.</p>'}
   ${r.host===you&&r.kind!=='guess'?'<p class="kr-round-hint">Changing the prompt count clears everyone’s ready status.</p>':''}
   <div class="kr-actions">${r.wager?button('cards',me.stake?'Change card':'Choose a card',!me.stake):''}
   ${button('ready',me.ready?'Unready':r.wager?'Confirm wager':'Ready',!me.ready,!me.ready&&r.wager&&!r.balanced)}

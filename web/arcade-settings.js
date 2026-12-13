@@ -2,7 +2,8 @@ import {audioPercent,onAudioLevels,setAudioPercent,toggleAudioChannel} from './a
 import {ico} from './icons.js';
 import {gdText,setGdText} from './gd-text.js';
 
-export const arcadeSettingsButton='<button type="button" class="game-gear" aria-label="Game settings" aria-haspopup="dialog" title="Game settings" data-game-gear>'+ico('settingsCog')+'</button>';
+export const musicButton='<button type="button" class="game-gear" data-music-toggle aria-label="Mute music">'+ico('musicOn')+'</button>';
+export const arcadeSettingsButton=musicButton+'<button type="button" class="game-gear" aria-label="Game settings" aria-haspopup="dialog" title="Game settings" data-game-gear>'+ico('settingsCog')+'</button>';
 export const prefersSteadyCup=()=>{
  try{
   const value=localStorage.getItem('gdk.steadyCup');
@@ -34,10 +35,18 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
   ${matchTime?'<p data-match-time></p>':''}
   <button type="button" class="primary" data-done>${gdText('Done')}</button>`;
  const find=s=>sheet.querySelector(s);
+ const shortcuts=owner.querySelectorAll('[data-music-toggle]');
  const sliders=[...sheet.querySelectorAll('[data-gain]')];
  const ac=new AbortController();
  let interval;
  function sync(){
+  const muted=!sound.enabled||!audioPercent('music');
+  for(const btn of shortcuts){
+   if(btn.getAttribute('aria-pressed')===String(muted))continue;
+   btn.setAttribute('aria-pressed',String(muted));
+   btn.setAttribute('aria-label',btn.title=muted?'Unmute music':'Mute music');
+   btn.innerHTML=ico(muted?'musicOff':'musicOn');
+  }
   find('[data-enable]').hidden=sound.enabled;
   for(const input of sliders){
    const key=input.dataset.gain,value=audioPercent(key),enabled=value>0;
@@ -85,6 +94,14 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
    onMotion(toggle.checked);
   };
  }
+ for(const btn of shortcuts)btn.onclick=()=>{
+  if(!sound.enabled){
+   if(!audioPercent('music'))toggleAudioChannel('music');
+   sound.toggle();
+  }else toggleAudioChannel('music');
+  sync();
+ };
+ sync();
  const unwatch=onAudioLevels(sync);
  document.addEventListener('gdlb-game-sound',sync,{signal:ac.signal});
  find('[data-done]').onclick=find('[data-close-settings]').onclick=()=>sheet.close();

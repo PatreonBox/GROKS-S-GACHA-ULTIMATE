@@ -311,6 +311,35 @@ test('Gacha history saves completed openings once, paginates equal timestamps an
  assert.equal((await list('&before=bad')).status,400);
 });
 
+test('Coin announcements start at Ancient and keep their own 20 entries alongside Exotic+ Gacha',async()=>{
+ const {announceGachaOpening}=await import('../server/gacha-announcements.mjs');
+ const f=fixture(),player=await f.open(),viewer=await f.open();
+ const announce=async(coinCost,ranks)=>{
+  const rows=ranks.map((rank,i)=>[1000+i,'Level '+i,'Tester',0,0,0,'Extreme Demon',10,'XL',0,rank]);
+  const opening={id:crypto.randomUUID(),rows,coinCost};
+  const statements=announceGachaOpening(f.DB,player.id,opening,Date.now(),'? IS NOT NULL AND ?>=0 AND ? IS NOT NULL',0,'test');
+  if(statements.length)await f.DB.batch(statements);
+ };
+ const feed=async(coin=false)=>{
+  const res=await f.call('/api/game?view=gacha-announcements'+(coin?'&feed=coins':''),viewer);
+  assert.equal(res.status,200);
+  return (await res.json())['gacha-announcements'].entries.map(e=>e.card.rank);
+ };
+ await announce(100,[800,799,390]);
+ await announce(0,[450,310]);
+ assert.deepEqual(await feed(true),[390,799]);
+ assert.deepEqual(await feed(),[310,390]);
+ await announce(100,Array(25).fill(450));
+ assert.deepEqual(await feed(true),Array(20).fill(450));
+ assert.deepEqual(await feed(),[310,390]);
+ await announce(0,Array(22).fill(100));
+ assert.deepEqual(await feed(),Array(20).fill(100));
+ assert.deepEqual(await feed(true),Array(20).fill(450));
+ assert.equal((await f.command(player,'gacha.announcements.remove',{coinPack:true})).status,200);
+ assert.deepEqual(await feed(true),[]);
+ assert.equal((await feed()).length,20);
+});
+
 test('Gacha announcements share the latest 20 qualifying real pulls and enforce removal permissions',async t=>{
  const account={},f=fixture(account),player=await f.open(),other=await f.open();
  const feed=async session=>{
@@ -2934,7 +2963,7 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
   const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
   assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
-  assert.equal(run.laneVersion,2);
+  assert.equal(run.laneVersion,3);
   const lane=makeLane(run);
   while(lane.status==='fighting'){
    if(!laneOrder(lane,0)&&lane.flow<7)laneOrder(lane,10);
@@ -6546,22 +6575,22 @@ test('Trilogy gates require complete sets, and cash and cooldowns replay exactly
  assert.throws(()=>recoverLane(run,[[0,10],[0,10]],10));
 });
 
-test('Army Flow gates vault prints on client and replay while older battles retain their original economy',async()=>{
+test('Army v2 saves retain income gates and v1 saves retain original costs',async()=>{
  const [row]=JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../web/data/impossible.json',import.meta.url),'utf8'));
  const elite={row,training:{xp:xpAt(50)},finish:'antimatter',edition:7};
  const starter={row:armySeries[0].stages[0].row};
- const run={seriesKey:armySeries[0].key,chapter:0,towerLevel:3,players:[elite,starter],rivals:[starter,starter,starter,starter]};
+ const run={laneVersion:2,seriesKey:armySeries[0].key,chapter:0,towerLevel:3,players:[elite,starter],rivals:[starter,starter,starter,starter]};
  const s=makeLane(run),unit=s.deck[0];
  assert.equal(unit.finish,elite.finish);
  assert.equal(unit.edition,7);
- assert.ok(unit.cost>cashLimit(6)&&unit.cost<=cashLimit(7));
- assert.equal(requiredFlow(unit.cost),7);
+ assert.ok(unit.cost>cashLimit(6,2)&&unit.cost<=cashLimit(7,2));
+ assert.equal(requiredFlow(unit.cost,2),7);
  assert.equal(requiredFlow(laneCard(starter).cost),1);
  assert.throws(()=>recoverLane(run,[[0,0]],0),/Invalid deployment/);
  for(let i=1;i<=6;i++){
   assert.equal(s.flow,i);
-  assert.ok(flowCost(i)<=cashLimit(i));
-  while(s.cash<flowCost(i)&&s.status==='fighting')stepLane(s);
+  assert.ok(flowCost(i,2)<=cashLimit(i,2));
+  while(s.cash<flowCost(i,2)&&s.status==='fighting')stepLane(s);
   assert.equal(laneOrder(s,0),false);
   assert.ok(laneOrder(s,10));
  }
@@ -6588,4 +6617,37 @@ test('Army visual effects leave the server combat replay unchanged',()=>{
  }
  assert.ok(strike&&ko);
  assert.deepEqual({...s,effects:[]},recoverLane(run,s.orders,s.tick));
+});
+
+test('All ILL prints can deploy at base income with enough GD, with per-card recharge and no Flow unlock',async()=>{
+ const rows=JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../web/data/impossible.json',import.meta.url),'utf8'));
+ const players=rows.map(row=>({row,training:{xp:xpAt(50)}}));
+ const unit={row:armySeries[0].stages[0].row};
+ const run={seriesKey:armySeries[0].key,chapter:0,towerLevel:5,players,rivals:[unit]};
+ const s=makeLane(run);
+ assert.ok(s.deck.every(c=>c.cost>=4000&&c.cost<=5000&&requiredFlow(c.cost)===1));
+ assert.equal(new Set(s.deck.map(c=>c.cost)).size,rows.length);
+ assert.ok(new Set(s.deck.map(c=>c.cooldown)).size>4);
+ assert.ok(laneCard(unit).cooldown<Math.min(...s.deck.map(c=>c.cooldown)));
+ assert.equal(laneOrder(s,0),false);
+ while(s.cash<s.deck[0].cost&&s.status==='fighting')stepLane(s);
+ assert.equal(s.flow,1);
+ assert.ok(laneOrder(s,0));
+ assert.equal(s.ready[0],s.tick+s.deck[0].cooldown);
+ assert.deepEqual(recoverLane(run,s.orders,s.tick),s);
+});
+test('Overlapping melee allies swing together and lethal trades count one bounty',()=>{
+ const row=armySeries.flatMap(g=>g.stages).map(c=>c.row).find(row=>laneCard({row}).style==='Melee');
+ const card={row};
+ const s=makeLane({seriesKey:armySeries[0].key,chapter:0,players:[card,card],rivals:[card]});
+ s.cash=6000;
+ assert.ok(laneOrder(s,0));assert.ok(laneOrder(s,1));
+ s.enemies[0].spawn=1;s.enemies[0].x=162;s.enemies[0].hp=1;
+ const cash=s.cash;
+ stepLane(s,true);
+ assert.equal(s.effects.filter(f=>f.side===0).length,2);
+ assert.equal(s.effects.filter(f=>f.side===1).length,1);
+ assert.equal(s.effects.filter(f=>f.bounty).length,1);
+ assert.equal(s.kills,1);
+ assert.equal(s.cash,cash+4+65+9*s.enemies[0].tier);
 });

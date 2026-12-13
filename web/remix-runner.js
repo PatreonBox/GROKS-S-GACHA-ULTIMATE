@@ -1,3 +1,4 @@
+import {musicButton} from './arcade-settings.js';
 import {drillSprites} from './drill-sprites.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
@@ -44,7 +45,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   remixMusicCredit(musicTrack,remix.id)+'</div></div><div class="minigame-actions">'+
   (musicTrack?'<button type="button" class="runner-music" data-music aria-label="Level music"></button>':'')+
   (breakwater?'<button type="button" class="runner-hitboxes" data-hitboxes aria-pressed="false">Hitboxes</button>':'')+
-  arcadePauseButton+helpButton+'<button type="button" data-close aria-label="Close level">'+ico('exit')+'</button></div></div>'+
+  musicButton+arcadePauseButton+helpButton+'<button type="button" data-close aria-label="Close level">'+ico('exit')+'</button></div></div>'+
   '<div class="runner-frame"><canvas tabindex="0" aria-label="'+course.mode+' course. Use Space, Up, the mouse, or touch."></canvas><div class="runner-status"><span class="runner-attempt">READY</span><span class="runner-progress">'+(endless?'0:00':'0%')+'</span></div></div>'+
   '<div class="runner-controls"><div class="runner-message" aria-live="polite"></div><button type="button" class="runner-touch game-touch" hidden>'+(ball?'Flip gravity':course.mode==='cube'?'Tap to jump':ufo?'Tap to flap':'Hold to climb')+'</button><div class="runner-buttons"></div></div>';
  document.body.append(dialog);dialog.showModal();

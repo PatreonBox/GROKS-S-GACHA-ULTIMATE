@@ -103,7 +103,7 @@
 .lane-roster .lane-stock{font-size:clamp(10px,.93vw,14px);text-align:center}
 .lane-stock b{color:#ffe871}
 .lane-stock small{display:block;font:15px var(--game-font);margin-top:3px;color:#c5faff}
-.lane-roster button:disabled{opacity:.55}
+.lane-roster button:disabled{opacity:1;border-color:#d8ba92;background:#342421;cursor:default}
 .lane-roster button:enabled:hover{border-color:#c8ff91}
 #armyRoom .lane-report{width:min(520px,95vw)}
 .lane-summary{padding-top:14px;text-align:center;font:normal clamp(16px,1.4vw,21px) var(--game-font)}
@@ -131,7 +131,7 @@
 .lane-deck{grid-template-columns:repeat(10,minmax(0,1fr))}
 .lane-deck>*{position:relative;display:grid;place-items:center;aspect-ratio:1.25;border-radius:7px;border:2px dashed #ddb780;overflow:hidden;isolation:isolate;background:#402119;color:#ffe4b2;padding:0}
 .lane-deck button{border:2px solid #a5ff80;font-size:15px}
-.lane-deck button span{color:white;background:#17192cbd;border-radius:3px;padding:1px 4px}
+
 .lane-dialog input{width:100%;margin-bottom:9px}
 .lane-pages{margin-top:14px}
 @media(max-width:900px){
@@ -159,7 +159,7 @@
  .lane-pan{grid-column:1/-1;grid-row:2;justify-content:center;gap:12px;padding-top:2px}
  .lane-hud .lane-wave{gap:3px}.lane-foes{font-size:11px}
  .lane-shell .lane-price,.lane-shell .lane-required{font-size:clamp(8px,2.35vw,13px);gap:2px}
- .lane-price img,.lane-shell .lane-required img{display:none}
+ .lane-shell .lane-required img{display:none}
  .lane-shell .lane-actions .lane-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
  .lane-btn>.lane-icon,.lane-btn>.gd-ui-icon{margin:0}
  .lane-title h2{font-size:18px}
@@ -176,4 +176,31 @@
  .lane-dialog-body{padding:0 10px 12px}
  .lane-deck>*{aspect-ratio:1.5}
  .lane-pages .lane-btn{min-height:36px;padding:5px}
+}
+
+.lane-slot.cooling .lane-price{color:#a8fcff}
+.lane-slot.cooling .lane-price img:first-child,.lane-slot:not(.cooling) .lane-price img:nth-child(2){display:none}
+#armyRoom .lane-deck{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:9px}
+#armyRoom .lane-deck>*{aspect-ratio:auto;min-height:88px}
+#armyRoom .lane-deck button{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px;background:#14243c;font:14px/1.05 var(--game-font);color:white}
+.lane-thumb{position:relative;width:100%;height:34px;isolation:isolate}
+.lane-thumb b{position:absolute;top:1px;left:1px;font:13px var(--gd-print-font);background:#091023df;padding:2px 4px;border-radius:4px}
+.lane-deck strong{display:block;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:15px}
+.lane-stock{width:100%}
+.lane-stock .lane-pair,.lane-deck .lane-pair,.lane-power{display:flex;gap:.28em;align-items:center;justify-content:center;flex-wrap:wrap;color:#aff7ff;font:normal clamp(13px,1.1vw,16px)/1.05 var(--game-font)}
+.lane-pair b{color:#ffe871;margin-right:3px}
+.lane-pair>*,.lane-power b{display:inline-flex;gap:3px;align-items:center;white-space:nowrap}
+#armyRoom .lane-roster button{justify-content:flex-start}
+#armyRoom .lane-stock small{font-size:clamp(12px,1vw,14px);line-height:1.2}
+#armyRoom .lane-stock .lane-pair,#armyRoom .lane-roster .lane-power{font-size:clamp(12px,1vw,14px)}
+#armyRoom .lane-pair img{width:1em;height:1em;object-fit:contain}
+.lane-power b:first-child{color:#ffaaa5}
+.lane-power b:last-child{color:#97f4ff}
+.lane-roster .lane-power{margin:5px auto}
+#armyRoom .lane-dialog .lane-plan{font:17px/1.18 var(--game-font)}
+@media(max-width:820px){
+ #armyRoom .lane-deck{display:flex;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding-bottom:5px}
+ #armyRoom .lane-deck>*{flex:0 0 132px;scroll-snap-align:start}
+ #armyRoom .lane-roster{grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr))}
+ .lane-stock small{font-size:13px}
 }

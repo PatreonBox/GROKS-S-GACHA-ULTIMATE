@@ -206,7 +206,7 @@ body .kr-dialog .kr-scroll{height:calc(100dvh - 2 * var(--gd-rail-height));max-h
 .fun-rows>div span,.fun-rooms button span:first-child{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
 .fun-rows .my-score{background:#146776;outline:1px solid #63f3ff;outline-offset:-1px}
 .fun-rows strong{color:#a6f6ff}
-.fun-desk .fun-scores:before{content:'';width:70px;height:70px;background:url('/assets/ui/history-clock.webp') center/contain no-repeat}
+.fun-desk .fun-scores:before{content:'';width:70px;height:70px;background:url('/assets/ui/silver-trophy.webp') center/contain no-repeat}
 .ft-chart{padding:12px 14px;background:#060e3466;border-radius:9px;margin:12px auto;width:95%}
 .ft-chart div{display:flex;gap:3px;align-items:end;height:64px;margin:9px 0}
 .ft-chart i{flex:1;border-radius:5px 5px 0 0}
@@ -215,4 +215,44 @@ body [data-tab=arcade]{--gd-plate:var(--gd-blue)}
  .kr-main .fun-desk{grid-template-columns:1fr}
  .kr-main .fun-desk .kr-setup{min-height:0;gap:7px}
  .fun-desk .fun-scores:before{display:none}
+}
+
+/* Two-person secret levels */
+.kr-menu button img[src$="host-room.png"]{object-fit:contain;flex:none}
+.guess-settings,.guess-filters{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;width:100%}
+.kr-dialog .guess-settings .kr-count{margin:3px 0;gap:8px;padding:5px 9px;flex-wrap:wrap}
+.kr-dialog .guess-settings select,.kr-dialog .guess-filters select{font:inherit;min-width:0;max-width:100%;flex:0 1 auto;padding:6px 8px;background:#07162d;color:#fff;border:1px solid #88dfff;border-radius:6px}
+.kr-dialog .guess-filters input{max-width:245px;min-width:0}
+.kr-dialog .guess-pages{margin:10px 0;gap:10px}
+.guess-controls .guess-selection,.guess-controls .guess-secret{background:#122039;padding:9px;color:#ffe692;border:1px solid #e9b456;border-radius:8px;overflow-wrap:anywhere}
+.guess-controls .guess-question,.guess-log article{overflow-wrap:anywhere}
+.kr-dialog .guess-selection .kr-actions{margin-top:8px}
+.kr-dialog .guess-art.no-shot{object-fit:contain;background:radial-gradient(#37507d,#121f3b);padding:5px;box-sizing:border-box}
+.guess-end .guess-card{width:min(280px,100%);margin:12px auto}
+.guess-end .guess-card .guess-art{height:130px}
+.kr-dialog .kr-job{display:block;margin-top:4px}
+.kr-dialog .kr-manage{justify-content:flex-start;gap:7px;margin:6px 0}
+.kr-dialog .kr-manage .outline{font-size:.83rem;min-height:34px;padding:4px 13px}
+.kr-dialog [data-manage="ban"]{color:#ffacab}
+.kr-dialog .guess-layout{grid-template-columns:minmax(270px,30%) minmax(0,1fr)}
+.kr-dialog .guess-card>span,.kr-dialog .guess-card>small{line-height:1.14;white-space:normal;min-width:0}
+.kr-dialog .guess-card>span{font:17px var(--game-font)}
+.kr-dialog .guess-card>small{font:14px var(--game-font)}
+@media(max-width:920px){
+ .kr-dialog .guess-layout{grid-template-columns:1fr}
+ .kr-dialog .guess-controls{position:static}
+ .kr-dialog .guess-controls form{justify-content:center}
+}
+@media(max-width:620px){
+ .kr-dialog .guess-hand{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kr-dialog .guess-deck,.kr-dialog .guess-controls{padding:8px}
+ .kr-dialog header{gap:6px}
+ .kr-dialog header>div{min-width:0;font-size:clamp(12px,3.5vw,18px)}
+ .kr-dialog .kr-connection{display:none}
+ .kr-dialog .guess-pages{font-size:14px;gap:6px}
+ .kr-dialog .guess-pages button{min-height:37px;font-size:.76rem;padding:6px 9px}
+ .kr-dialog .guess-filters select{max-width:100%;font-size:14px}
+ .kr-menu:has([data-krillion=solo]) button:first-child{grid-column:auto}
+ .kr-menu:has([data-krillion=solo]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kr-menu:has([data-krillion=solo]) button img{width:25px;height:25px}
 }
