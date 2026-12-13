@@ -28,11 +28,51 @@ function redirect(location,cookies=[]){
  return new Response(null,{status:303,headers});
 }
 
+// Accept exactly one OAuth response. Never forward arbitrary provider input.
+function authorizationResult(params){
+ const state=params.get('state'),code=params.get('code'),error=params.get('error');
+ for(const field of ['state','code','error','iss'])if(params.getAll(field).length>1)return null;
+ if(!/^[a-f0-9]{64}$/.test(state||''))return null;
+ // Preserve only the flow identity for a direct callback so errors go to
+ // the correct in-game screen. An untrusted issuer never supplies a code.
+ if(params.has('iss')&&params.get('iss')!==issuer)return {stateHash:hash(state),invalid:true};
+ if(params.has('error')===params.has('code'))return null;
+ if(params.has('code')&&(!code||code.length>512))return null;
+ const cancelled=['access_denied','consent_required','interaction_required','login_required'].includes(error);
+ return {stateHash:hash(state),code,cancelled};
+}
+
 export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester,friendSuggestions=false},send=fetch){
  if(!clientId)return null;
  if(!snowflake(clientId))throw Error('DISCORD_CLIENT_ID must be a Discord application ID.');
  if(guildId&&!snowflake(guildId))throw Error('The official Discord server must have a valid ID.');
  const redirectUri=callbackOrigin+callback;
+ // Both hostnames terminate at this service. Keep the short-lived result in
+ // memory only until the initiating browser sends its host-only flow cookie.
+ // No Discord code or state is copied into the second URL, logs or database.
+ const relayed=callbackOrigin!==origin;
+ const pending=new Map();
+ const waiting=relayed&&sqlite.prepare('SELECT token_hash,expires_at FROM game_discord_flows WHERE state_hash=? AND expires_at>?');
+ function receiveRegisteredCallback(params){
+  if(!relayed)return false;
+  const result=authorizationResult(params),now=Date.now();
+  if(!result||result.invalid)return false;
+  const row=waiting.get(result.stateHash,now);
+  if(!row||pending.has(row.token_hash)||pending.size>=2048)return false;
+  const expires=Math.min(row.expires_at,now+60_000);
+  const timer=setTimeout(()=>pending.delete(row.token_hash),expires-now).unref();
+  pending.set(row.token_hash,{result,expires,timer});
+  return true;
+ }
+ function takeResult(token,params){
+  if(!relayed)return authorizationResult(params);
+  if(!token||params.size)return null;
+  const key=hash(token),entry=pending.get(key);
+  if(!entry)return null;
+  pending.delete(key);
+  clearTimeout(entry.timer);
+  return entry.expires>Date.now()?entry.result:null;
+ }
  const inviteIdentity=id=>hash('gdkingdom/referrals/'+id);
  // Account recreation cannot earn another referral, including deletions from before this release.
  const remember=sqlite.prepare('INSERT OR IGNORE INTO game_invite_signups(identity_hash) VALUES(?)');
@@ -63,6 +103,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
   const ref=url.searchParams.get('ref');
   const referral=!profileSessionHash&&!account(request)&&/^[0-9a-f]{20}$/.test(ref||'')?ref:null;
   const prior=cookieValue(request,flowCookie);
+  if(prior&&relayed)takeResult(prior,new URLSearchParams());
   sqlite.prepare('DELETE FROM game_discord_flows WHERE expires_at<=? OR token_hash=?').run(now,prior?hash(prior):'');
   sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check,referral_code)
    VALUES(?,?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
@@ -90,7 +131,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
   if(request.headers.get('origin')!==origin)return new Response('Open the game to check Discord membership.',{status:403});
   const active=account(request);
   if(!active)return redirect(origin+destination(url.searchParams.get('return_to')));
-  return begin(request,url,hash(accountToken(request)),url.searchParams.get('automatic')==='1',true);
+  return begin(request,url,hash(accountToken(request)),false,true);
  }
 
  function beginFriendSync(request,url){
@@ -135,17 +176,17 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
  }
 
  async function finish(request,url){
-  const token=cookieValue(request,flowCookie),state=url.searchParams.get('state')||'';
-  const flow=token&&/^[a-f0-9]{64}$/.test(state)&&sqlite.prepare(
+  const token=cookieValue(request,flowCookie),result=takeResult(token,url.searchParams);
+  const flow=token&&result&&sqlite.prepare(
    'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check,referral_code'
-  ).get(hash(token),hash(state),Date.now());
+  ).get(hash(token),result.stateHash,Date.now());
   const next=new URL(flow?.return_to||'/#gacha',origin);
   const profileSession=flow?.profile_session_hash;
   const membershipOnly=Boolean(profileSession&&flow.membership_check);
   const friendsOnly=Boolean(profileSession&&flow.friends_check);
   function failed(reason){
    next.searchParams.set(friendsOnly?'discord_friends':membershipOnly?'discord_membership':profileSession?'discord_profile':'discord',reason);
-   return redirect(next.href,[clearFlow()]);
+   return redirect(next.href,flow?[clearFlow()]:[]);
   }
   function recreationBlocked(id){
    const until=deletion.status(id);
@@ -153,13 +194,12 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    next.searchParams.set('discord_retry_at',until);
    return failed('cooldown');
   }
-  if(!flow||url.searchParams.getAll('iss').some(value=>value!==issuer))return failed('failed');
+  if(!flow||result.invalid)return failed('failed');
   const boundAccount=profileSession&&hash(accountToken(request)||'')===profileSession?account(request):null;
   if(profileSession&&!boundAccount)return failed('failed');
-  const error=url.searchParams.get('error');
-  if(['access_denied','consent_required','interaction_required','login_required'].includes(error))return failed('cancelled');
-  const code=url.searchParams.get('code');
-  if(!code||code.length>512)return failed('failed');
+  if(result.cancelled)return failed('cancelled');
+  const code=result.code;
+  if(!code)return failed('failed');
   try{
    // PKCE proves this server created the auth request. The verifier never leaves the server
    // except for the authorization-code exchange with Discord.
@@ -231,10 +271,10 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
  }
 
  return {
-  account,friendDirectory,clearExpiredDeletions:deletion.cleanup,
+  account,friendDirectory,receiveRegisteredCallback,clearExpiredDeletions:deletion.cleanup,
   user:request=>account(request)?.id??null,
   handle(request,url){
-   if(url.pathname==='/signin-with-discord'&&request.method==='GET')return begin(request,url,null,false,Boolean(guildId));
+   if(url.pathname==='/signin-with-discord'&&request.method==='GET')return begin(request,url);
    if(url.pathname===callback&&request.method==='GET')return finish(request,url);
    if(url.pathname==='/api/auth/discord/profile'&&request.method==='POST')return beginProfileRefresh(request,url);
    if(url.pathname==='/api/auth/discord/friends'&&request.method==='POST')return beginFriendSync(request,url);

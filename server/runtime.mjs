@@ -119,13 +119,26 @@ const privateMessage='GD Kingdom is temporarily private.';
 const gateLogo='/interface-art/branding/winter-logo.webp',gateIcon='/interface-art/branding/winter-icon.png';
 const privatePage=(hasTesters,restricted,notice)=>`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GD Kingdom · Private</title><link rel="icon" type="image/png" href="${gateIcon}"><style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101019;color:#f2eaff;font:1rem/1.5 system-ui,sans-serif}
-main{width:min(25rem,calc(100% - 5rem));padding:2rem;border:1px solid #3e3452;border-radius:1rem;background:#1c1828}
-h1{margin:0}h1 img{display:block;width:min(100%,16rem);height:auto;margin:0 auto 1rem}p{margin:0 0 1.25rem;color:#d9cbe9}a{display:inline-block;padding:.65rem 1rem;border-radius:.45rem;background:#c4a2ff;color:#170e26;font-weight:700}a:focus-visible{outline:2px solid #fff;outline-offset:3px}
-</style></head><body><main><h1><img src="${gateLogo}" width="600" height="600" alt="GD Kingdom"></h1><p>${privateMessage}</p>${notice?'<p>'+notice+'</p>':''}${restricted?
- '<p>A playtest invitation is required for this Discord account.</p>':hasTesters?
- '<p>Sign in with the Discord account invited to playtest.</p>':''}<a href="/signin-with-discord">${hasTesters?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a> <a href="/credits">Credits</a></main></body></html>`;
+<title>GD Kingdom · Private playtest</title><link rel="icon" type="image/png" href="${gateIcon}"><style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:1rem;color:#f4fbff;background:radial-gradient(ellipse at top,#183a62,#090e20 76%);font:1rem/1.5 system-ui,sans-serif}
+main{width:min(100%,31rem);padding:clamp(1rem,4vw,2rem);background:#101e38;border:1px solid #3e7299;border-radius:1.4rem;box-shadow:0 1rem 3rem #04091d66}
+header{display:flex;align-items:center;gap:1rem}h1,p{margin:0}h1{font-size:clamp(1.4rem,6vw,2rem);line-height:1.2}
+header img{width:clamp(3.8rem,15vw,5.6rem);height:auto}small{font-weight:750;letter-spacing:.09em;color:#80edff;text-transform:uppercase}
+p{margin-top:.85rem;color:#d8e7fb}strong{color:#fff}aside{margin:1.1rem 0;padding:1rem;border-radius:.8rem;background:#09142a;font-size:.95rem}aside p:first-child{margin:0}
+.notice{color:#ffde88}a{color:#93eaff;text-underline-offset:.2em}a:focus-visible{outline:3px solid #ffd45e;outline-offset:4px}
+.play{display:block;text-decoration:none;background:#a6ed64;color:#132514;padding:.8rem .5rem;border-radius:.65rem;border-bottom:4px solid #64a541;font-weight:800;text-align:center}
+.play:hover{background:#c1ff83}footer{text-align:center;margin-top:1rem;font-size:.9rem}
+</style></head><body><main>
+<header><img src="${gateLogo}" width="600" height="600" alt=""><div><small>Private playtest</small><h1>GD Kingdom</h1></div></header>
+<p>Collect level cards and build a kingdom in this unofficial Geometry Dash fan game by Groksy. GD Kingdom is independent of RobTop Games and Discord.</p>
+<p><strong>${privateMessage}</strong> ${hasTesters?'Only invited testers and the owner can play.':'Only the owner can play.'}</p>
+${notice?'<p class="notice" role="status">'+notice+'</p>':''}${restricted?'<p class="notice">A playtest invitation is required for this Discord account.</p>':''}
+<aside aria-label="Sign-in information"><p><strong>What you share</strong></p>
+<p>We use your Discord ID to find your save and your name and avatar for your player profile. Server membership is optional.</p>
+<p>Sign in on <strong>discord.com</strong>. Our server on Railway returns you here. GD Kingdom never asks for passwords, login codes or downloads.</p></aside>
+<a class="play" href="/signin-with-discord">${hasTesters?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a>
+<footer><a href="/credits">Credits, contact and terms</a></footer></main></body></html>`;
 
 function privateResponse(request,url,account){
  const status=account?403:401;
@@ -133,7 +146,11 @@ function privateResponse(request,url,account){
  if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html')){
   const reason=url.searchParams.get('discord');
   const notice=url.searchParams.has('account_deleted')?'Your account was deleted. You can create another account with this Discord account in 3 days.':
-   reason==='cooldown'?'Wait until the 3-day cooldown ends to create a game account with this Discord account.':'';
+   reason==='cooldown'?'Wait until the 3-day cooldown ends to create a game account with this Discord account.':
+   reason==='failed'?'This sign-in is invalid or expired. Close any old sign-in tabs before starting again.':
+   reason==='cancelled'?'You cancelled sign-in on Discord.':'';
+  headers['Content-Security-Policy']="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+  headers['Referrer-Policy']='no-referrer';
   const html=request.method==='GET'?privatePage(testers.roster(adminDiscordId).length>0,Boolean(account)||reason==='restricted',notice):null;
   return new Response(html,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  }
@@ -167,11 +184,9 @@ const server=http.createServer(async(req,res)=>{
     if(!read){res.writeHead(421).end('Reload the game on its new address.');return;}
     const isCallback=url.pathname==='/api/auth/discord/callback';
     if(isCallback){
-     const response=new URL('/api/auth/discord/callback',publicUrl);
-     for(const [key,value] of url.searchParams){
-      if(['code','state','iss','error'].includes(key))response.searchParams.append(key,value);
-     }
-     res.writeHead(303,{Location:response.href}).end();return;
+     const accepted=req.method==='GET'&&discord?.receiveRegisteredCallback(url.searchParams);
+     const path=accepted?'/api/auth/discord/callback':'/?discord=failed';
+     res.writeHead(303,{Location:publicUrl.origin+path}).end();return;
     }
     res.writeHead(302,{Location:url.href}).end();return;
    }

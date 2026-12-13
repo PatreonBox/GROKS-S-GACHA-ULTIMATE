@@ -92,7 +92,6 @@ export function gameSession() {
     }
     renderAccount(data);
     showAward(data);
-    if(data.playerProfile?.autoRefresh)refreshDiscordProfile(true);
     return data;
    })
    .catch(error => { opening = null; throw error; });
@@ -194,11 +193,10 @@ function saveLinks(provider) {
  link.href=target+'?return_to='+encodeURIComponent('/'+(location.hash||'#gacha'));
 }
 
-function refreshDiscordProfile(automatic=false) {
+function refreshDiscordProfile() {
  const form=document.getElementById('playerProfileRefresh');
  if(!form)return;
  const params=new URLSearchParams({return_to:'/'+(location.hash||'#gacha')});
- if(automatic)params.set('automatic','1');
  form.action='/api/auth/discord/profile?'+params;
  form.submit();
 }

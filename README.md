@@ -10,7 +10,9 @@ Use Node.js 24. Run `npm ci` and `npm run dev` for a preview. Run `npm test` to 
 
 The main game link is [geodashkingdom.com](https://geodashkingdom.com). Railway runs the server behind Cloudflare. Set `GAME_PUBLIC_ORIGIN` to the main HTTPS origin without a trailing slash. Set `GAME_LEGACY_ORIGIN` to the previous HTTPS origin to redirect old links. Keep the previous hostname attached while Discord uses it.
 
-If Discord has only the previous callback registered, set `DISCORD_CALLBACK_ORIGIN` to that previous origin. The same server returns the authorization response to the game domain, where the browser has the sign-in cookie. Once `https://geodashkingdom.com/api/auth/discord/callback` is registered with Discord, remove `DISCORD_CALLBACK_ORIGIN` to use it directly. Keep both registered during the switch so pending sign-ins can finish before the change. Local builds do not require these variables.
+If Discord has only the previous callback registered, set `DISCORD_CALLBACK_ORIGIN` to that previous origin. Both hosts must reach the same server process. The server holds the validated response in memory for at most 60 seconds and redirects to the game callback with no query string. Only the browser with the original sign-in cookie can complete that exchange. A restart during the handoff requires a fresh sign-in. Once `https://geodashkingdom.com/api/auth/discord/callback` is registered with Discord, remove `DISCORD_CALLBACK_ORIGIN` to use it directly. Local builds do not require these variables.
+
+Normal sign-in requests only Discord's `identify` permission. To claim the optional server membership reward, open Notifications and select **Verify Discord membership**. The game requests membership access only for that check.
 
 ## Run on Railway
 

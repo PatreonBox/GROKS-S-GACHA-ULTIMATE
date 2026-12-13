@@ -1459,7 +1459,7 @@ test('the official Discord membership grants 15 keys once and adds an unread not
  const run=(req)=>auth.handle(req,new URL(req.url));
  async function finish(opened,session,iss){
   const authorization=new URL(opened.headers.get('location'));
-  assert.equal(authorization.searchParams.get('scope'),'identify guilds.members.read');
+  assert.equal(authorization.searchParams.get('scope'),session?'identify guilds.members.read':'identify');
   const callback=new URL('/api/auth/discord/callback',publicOrigin);
   callback.search=new URLSearchParams({state:authorization.searchParams.get('state'),code:'fixture-code'});
   if(iss)callback.searchParams.set('iss',iss);
@@ -1482,12 +1482,13 @@ test('the official Discord membership grants 15 keys once and adds an unread not
   assert.equal(start.keyBonus,undefined);
   assert.equal(run(request('/api/auth/discord/membership',session,'POST','https://other.example')).status,403);
   member=true;
-  const beginCheck=()=>run(request('/api/auth/discord/membership?automatic=1',session,'POST'));
+  assert.equal(memberChecks,0);
+  const beginCheck=()=>run(request('/api/auth/discord/membership',session,'POST'));
   const wrongIssuer=await finish(beginCheck(),session,'https://other.example');
   assert.equal(new URL(wrongIssuer.headers.get('location')).searchParams.get('discord_membership'),'failed');
-  const automatic=beginCheck();
-  assert.equal(new URL(automatic.headers.get('location')).searchParams.get('prompt'),'none');
-  const checked=await finish(automatic,session);
+  const optIn=beginCheck();
+  assert.equal(new URL(optIn.headers.get('location')).searchParams.has('prompt'),false);
+  const checked=await finish(optIn,session);
   assert.equal(new URL(checked.headers.get('location')).searchParams.get('discord_membership'),'verified');
   assert.equal(checked.headers.getSetCookie().length,1);
   const credited=await Promise.all([read('/api/game',session),read('/api/game',session)]);
@@ -1500,10 +1501,13 @@ test('the official Discord membership grants 15 keys once and adds an unread not
   const next=loginAgain.headers.getSetCookie()[1].split(';')[0];
   assert.equal((await read('/api/game',next)).wallet.demonKeys,45);
   assert.equal((await read('/api/game?view=notifications',next)).unread,1);
-  assert.equal(memberChecks,2);
+  assert.equal(memberChecks,1);
   accountId='1580000000000000001';
   const existingMember=await finish(run(request('/signin-with-discord')));
-  const afterLogin=await read('/api/game',existingMember.headers.getSetCookie()[1].split(';')[0]);
+  const otherSession=existingMember.headers.getSetCookie()[1].split(';')[0];
+  assert.equal((await read('/api/game',otherSession)).discordMembershipVerified,false);
+  await finish(run(request('/api/auth/discord/membership',otherSession,'POST')),otherSession);
+  const afterLogin=await read('/api/game',otherSession);
   assert.ok(afterLogin.discordMembershipVerified);
   assert.equal(afterLogin.wallet.demonKeys,45);
   assert.deepEqual(afterLogin.keyBonus,{keys:15});
@@ -1584,6 +1588,11 @@ test('Discord membership ignores Bug Hunter roles and preserves historical badge
   const flow=opened.headers.get('set-cookie').split(';')[0];
   const login=await authRequest(request('/api/auth/discord/callback?state='+state+'&code=fixture-code',flow));
   const session=login.headers.getSetCookie()[1].split(';')[0];
+  assert.equal(memberChecks,0);
+  const check=authRequest(new Request(publicOrigin+'/api/auth/discord/membership',{method:'POST',headers:{Origin:publicOrigin,Cookie:session}}));
+  const checkState=new URL(check.headers.get('location')).searchParams.get('state');
+  const checkFlow=check.headers.get('set-cookie').split(';')[0];
+  await authRequest(request('/api/auth/discord/callback?state='+checkState+'&code=fixture-check',session+'; '+checkFlow));
   const original=await read(session);
   assert.equal(memberChecks,1);
   assert.deepEqual(original.keyBonus,{keys:15});
@@ -1843,11 +1852,13 @@ test('domain change keeps the Discord exchange on its registered callback and th
   const gate=await send(domain,'/');
   assert.equal(gate.status,401);
   assert.equal(gate.headers['x-frame-options'],'DENY');
+  assert.match(gate.headers['content-security-policy'],/default-src 'none'/);
   assert.match(gate.headers['strict-transport-security'],/^max-age=/);
   const login=await send(domain,'/signin-with-discord');
   const auth=new URL(login.headers.location),state=auth.searchParams.get('state');
   assert.equal(auth.searchParams.get('redirect_uri'),publicOrigin+cb);
   assert.equal(auth.searchParams.get('code_challenge_method'),'S256');
+  assert.equal(auth.searchParams.get('scope'),'identify');
   const flow=login.headers['set-cookie'][0];
   assert.match(flow,/HttpOnly; Secure; SameSite=Lax/);
   assert.doesNotMatch(flow,/Domain=/i);
@@ -1856,7 +1867,8 @@ test('domain change keeps the Discord exchange on its registered callback and th
   assert.equal(hop.headers['referrer-policy'],'no-referrer');
   assert.match(hop.headers['cache-control'],/no-store/);
   const target=new URL(hop.headers.location);
-  assert.equal(target.origin,current);assert.equal(target.pathname,cb);assert.equal(target.searchParams.has('next'),false);
+  assert.equal(target.href,current+cb);
+  assert.equal((await send(previous,cb+'?state='+state+'&code=second')).headers.location,current+'/?discord=failed');
   const complete=async cookie=>new URL((await send(domain,cb+target.search,'GET',cookie)).headers.location);
   assert.equal((await complete('')).searchParams.get('discord'),'failed');
   const bound=await complete(flow.split(';')[0]);
@@ -1866,6 +1878,57 @@ test('domain change keeps the Discord exchange on its registered callback and th
   await stop(child);
   await rm(volume,{recursive:true,force:true});
  }
+});
+
+test('Railway keeps Discord responses in memory until the correct browser returns once',async t=>{
+ const {sqlite}=openGameDatabase(':memory:');t.after(()=>sqlite.close());
+ const origin='https://game.example',callback='/api/auth/discord/callback';
+ let exchanges=0;
+ const auth=createDiscordAuth(sqlite,{origin,callbackOrigin:publicOrigin,clientId:'1570000000000000000',guildId:officialGuildId},
+  async (url,options)=>{
+   if(url.endsWith('/oauth2/token')){
+    exchanges++;
+    assert.equal(options.body.get('code'),'fixture-code');
+    assert.equal(options.body.get('redirect_uri'),publicOrigin+callback);
+    assert.equal(createHash('sha256').update(options.body.get('code_verifier')).digest('base64url'),first.challenge);
+    return Response.json({access_token:'fixture'});
+   }
+   assert.equal(url,'https://discord.com/api/v10/users/@me');
+   return Response.json({id:'1580000000000000001',username:'player'});
+  });
+ const call=(path,cookie='')=>{
+  const req=new Request(origin+path,{headers:{Cookie:cookie}});
+  return auth.handle(req,new URL(req.url));
+ };
+ const start=()=>{
+  const r=call('/signin-with-discord?return_to=%2F%23menu');
+  const q=new URL(r.headers.get('location')).searchParams;
+  return {cookie:r.headers.get('set-cookie').split(';')[0],state:q.get('state'),challenge:q.get('code_challenge')};
+ };
+ const first=start(),other=start();
+ const relay=query=>auth.receiveRegisteredCallback(new URLSearchParams(query));
+ const valid='state='+first.state+'&code=fixture-code&iss=https%3A%2F%2Fdiscord.com';
+ for(const bad of ['state=bad&code=a',valid+'&code=extra',valid+'&state='+first.state,valid+'&error=access_denied',
+  valid.replace('discord.com','other.example'),valid+'&iss=https://discord.com','state='+first.state+'&code=']){
+  assert.equal(relay(bad),false);
+ }
+ assert.ok(relay(valid));
+ assert.equal(relay(valid),false);
+ for(const [path,cookie] of [[callback,''],[callback,other.cookie],[callback+'?'+valid,first.cookie]]){
+  const denied=await call(path,cookie);
+  assert.equal(new URL(denied.headers.get('location')).searchParams.get('discord'),'failed');
+  assert.equal(denied.headers.has('set-cookie'),false);
+ }
+ assert.equal(exchanges,0);
+ const finish=await call(callback,first.cookie);
+ assert.equal(finish.headers.get('location'),origin+'/#menu');
+ assert.match(finish.headers.getSetCookie()[1],/^__Host-gdlb-discord-session=/);
+ assert.equal(exchanges,1);
+ assert.equal(relay(valid),false);
+ assert.equal((await call(callback,first.cookie)).headers.has('set-cookie'),false);
+ assert.equal(exchanges,1);
+ sqlite.prepare('UPDATE game_discord_flows SET expires_at=0').run();
+ assert.equal(relay('state='+other.state+'&code=expired'),false);
 });
 
 test('Railway serves the welcome guide and requires Discord for gameplay',async()=>{
@@ -2002,6 +2065,9 @@ test('owner-only access and hidden player rankings can be lifted without changin
   const gate=await read('/');
   assert.equal(gate.status,401);
   const gatePage=await gate.text();
+  assert.match(gatePage,/unofficial Geometry Dash fan game/);
+  assert.match(gatePage,/discord\.com/);
+  assert.doesNotMatch(gatePage,/<(?:script|form|input|iframe)\b/i);
   assert.match(gatePage,/GD Kingdom is temporarily private.[\s\S]*Owner sign-in with Discord/);
   assert.match(gatePage,/src="\/interface-art\/branding\/winter-logo\.webp"/);
   assert.equal((await read('/interface-art/branding/winter-logo.webp')).headers.get('content-type'),'image/webp');

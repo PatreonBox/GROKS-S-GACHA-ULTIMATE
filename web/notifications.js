@@ -54,22 +54,12 @@ export function setupNotifications({load,mark,membershipResult}){
  joined.hidden=true;
  invite.after(joined);
  let account=false,discordAccount=false,verified=false,claimed=false,changing=false,loading=false,serial=0,seenData=false,previous='',state=empty(),pollId;
- let confirmTimer,username='',checking=false,recheckInvite=false;
+ let confirmTimer,username='';
  let result=membershipResult;
  const hide=()=>{if(panel.matches(':popover-open'))panel.hidePopover();};
- function membershipAction(automatic){
+ function membershipAction(){
   const params=new URLSearchParams({return_to:'/'+(location.hash||'#gacha')});
-  if(automatic)params.set('automatic','1');
   check.action='/api/auth/discord/membership?'+params;
- }
- function checkAutomatically(){
-  if(!discordAccount||!username||verified||checking||document.hidden||!document.hasFocus())return;
-  const key='gdk-discord-checked:'+username;
-  if(!recheckInvite&&(membershipResult||tabFlag(key)))return;
-  recheckInvite=false;checking=true;
-  tabFlag(key,true);
-  membershipAction(true);
-  check.submit();
  }
  function paintMembership(){
   check.hidden=!discordAccount||verified;
@@ -166,23 +156,20 @@ export function setupNotifications({load,mark,membershipResult}){
   if(link.matches('a'))hide();
  });
  readAll.addEventListener('click',()=>{result=null;markRead({through:state.list[0]?.id});});
- check.addEventListener('submit',()=>membershipAction(false));
- invite.addEventListener('click',()=>{recheckInvite=true;});
- document.addEventListener('visibilitychange',()=>{refresh();checkAutomatically();});
- window.addEventListener('focus',()=>{refresh();checkAutomatically();});
+ check.addEventListener('submit',membershipAction);
+ document.addEventListener('visibilitychange',()=>refresh());
+ window.addEventListener('focus',()=>refresh());
  window.addEventListener('resize',()=>{if(panel.matches(':popover-open'))position();});
  return {refresh,setAccount({signedIn,discord,username:handle,membershipVerified,keyBonusClaimed}){
   const nextDiscord=Boolean(signedIn&&discord);
   if(discordAccount!==nextDiscord||(handle&&handle!==username)){
    verified=claimed=false;
-   checking=false;
    username=handle||'';
   }
   discordAccount=nextDiscord;
   if(typeof membershipVerified==='boolean')verified=membershipVerified;
   if(typeof keyBonusClaimed==='boolean')claimed=keyBonusClaimed;
   paintMembership();
-  if(membershipVerified===false)queueMicrotask(checkAutomatically);
   if(account===signedIn)return;
   account=signedIn;
   bell.hidden=!account;
