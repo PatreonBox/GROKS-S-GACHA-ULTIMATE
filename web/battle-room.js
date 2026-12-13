@@ -41,6 +41,7 @@ import {playCardTurn} from './card-combat.js';
 
 import {drillTypes,drillUpgradeUnits,drillUnitsPerClear,trainingOf,trainingCapacity,trainingLabel} from './card-skills.js';
 import {openDrill} from './training-games.js';
+import {trainingShop} from './training-shop.js';
 import {openLevelDifficulty} from './level-difficulty.js';
 import {difficultyPointsPerUpgrade} from './level-difficulty-physics.js';
 import {createArcadeRankings} from './arcade-rankings.js';
@@ -253,7 +254,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     '<div class="drill-mastery"><small>'+gdText(tally)+(best?' · Best '+fmt(best):'')+'</small><progress value="'+t[id]+'" max="'+cap+'" aria-label="'+tally+'"></progress></div>'+
     '<p>'+drill.goal+'</p><b>'+gdText(maxed?'Drill mastered':gain,'gold')+'</b>'+
     detail+(resumeMerge?resume:
-     '<button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+ico('gamePlay')+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Play '+drill.name)+newBadge(drillGuideId(id))+'</button>')+'</article>';
+     '<button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+ico('gamePlay')+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Play '+drill.name)+newBadge(drillGuideId(id))+'</button>')+
+    (merge||id==='saw'?'<button class="outline tool-link" data-store="'+id+'" '+(merge&&(resumeMerge||!wallet.trainingShop?.completed)?'disabled title="Bank your score to shop"':'')+'>'+ico('shopBag')+gdText('Shop')+' · '+fmt(wallet.trainingShop?.[merge?'points':'clears']||0)+(merge?' pts':' clears')+'</button>':'')+'</article>';
   }).join('');
   return '<section class="training-panel gd-list-board"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
    '<div class="trainee-copy"><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+gdText(c.row[6]+(s.stage&&s.stage!==c.row[6]?' · '+s.stage:''))+
@@ -289,7 +291,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    return;
   }
   if(!card)return;
-  trainingGame=openDrill({kind,name:card.row[1],best:wallet.drillBest?.[card.id]?.[drillTypes[kind].course??kind],sound,avatar:equippedCube(wallet),
+  trainingGame=openDrill({kind,getWallet:()=>wallet,applyWallet,name:card.row[1],best:wallet.drillBest?.[card.id]?.[drillTypes[kind].course??kind],sound,avatar:equippedCube(wallet),
    onStart:()=>startDrill(card.id,kind),onCheckpoint:checkpointDrill,
    onFinish:async(token,proof)=>{
     const result=await finishDrill(token,proof);arcadeRankings.refresh();applyWallet(result.wallet);
@@ -614,6 +616,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if('orders'in d){if(!busy&&wallet?.battle)showOrders(wallet.battle);return}
   if(busy||!wallet)return;
   if('trainingPick'in d&&gym){chooseTrainee();return}
+  if(d.store){trainingShop(d.store,wallet,sound,w=>{applyWallet(w);render()});return}
   if(d.drill){drillsGame(d.drill);return}
   if(d.stage&&stageUnlocked(wallet,Number(d.stage))){
    campaignTier=Number(d.stage);sound.play('select');render(el);return;

@@ -38,7 +38,10 @@ export function readRoute(hash) {
     const linked=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(detail);
     return {section:'trading',tier:'trading',...(linked&&slug==='trade'?{trade:detail}:{}),...(linked&&slug==='player'?{partner:detail}:{})};
   }
-  if (page === 'cubes') return {section:'gacha',tier:'cubes'};
+  if(page==='cubes')return {section:'economy',tier:'cubes'};
+  const economy=['mine','upgrades','cubes'];
+  if(page==='economy'||page==='gacha'&&economy.includes(slug))
+   return {section:'economy',tier:economy.includes(slug)?slug:'mine'};
   if (page==='gacha'&&Object.hasOwn(packLevels,slug))return {section:'gacha',tier:'shop',pack:slug};
   if (page === 'gacha'){
     if(slug==='packs'||slug==='shop')return {section:'gacha',tier:'shop'};
@@ -47,7 +50,7 @@ export function readRoute(hash) {
     if(slug==='history')return {section:'gacha',tier:slug,...(openingId.test(detail)?{opening:detail}:{})};
     if(slug==='announcements')return {section:'gacha',tier:'banners',showAnnouncements:true};
     if(slug==='banner-test'&&detail==='impossible')return {section:'gacha',tier:slug,testCategory:'Impossible'};
-    return {section:'gacha',tier:['mine','collection','upgrades','results','index','merge','vault','cubes','keys','banner-test'].includes(slug)?slug:'banners'};
+    return {section:'gacha',tier:['collection','results','index','merge','vault','keys','banner-test'].includes(slug)?slug:'banners'};
   }
   if (page === 'stars') return {section: 'stars', tier: Object.hasOwn(starTiers, slug) ? slug : 'auto'};
   const section = ['demons', 'leaderboard', 'saved'].includes(page) ? page : 'leaderboard';

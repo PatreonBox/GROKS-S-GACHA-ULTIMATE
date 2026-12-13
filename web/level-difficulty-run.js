@@ -1,3 +1,4 @@
+import {hammerMaxTier} from './training-upgrades.js';
 import {cardLevelCap} from './card-growth.js';
 import {trainingCapacity} from './card-skills.js';
 import {copyDifficultyBoard,difficultyDropMs,difficultyMergeVersion,difficultyTickMs,difficultyWidth,extremeDifficultyLevel,extremeFace,highestDropFace,illDifficultyLevel,illFace,newDifficultyBoard,repairDifficultyBoard,spawnDifficultyFace,stepDifficultyBoard} from './level-difficulty-physics.js';
@@ -6,7 +7,9 @@ export function openDifficultyRun(wallet,card,now){
  return wallet.difficultyRun??={
   token:crypto.randomUUID(),version:difficultyMergeVersion,seq:0,readyAt:0,simulatedAt:now,cardId:card.id,name:card.row[1],
   levelCap:cardLevelCap(card.row[6]),masteryCap:trainingCapacity(card.row),
-  board:newDifficultyBoard(),queue:[0,0,1],bag:[],history:[],undone:false
+  board:newDifficultyBoard(),queue:[0,0,1],bag:[],history:[],
+  undos:1+(wallet.trainingShop?.undo||0),hammers:wallet.trainingShop?.hammer||0,
+  bigger:wallet.trainingShop?.bigger||0,boostLeft:0
  };
 }
 
@@ -25,6 +28,9 @@ export function updateDifficultyRun(run,card,now){
    run.board=migrate(run.board);
    for(const snapshot of run.history)snapshot.board=migrate(snapshot.board);
   }
+  run.undos=run.undone?0:1;
+  run.hammers=run.bigger=run.boostLeft=0;
+  delete run.undone;
   run.simulatedAt=now;
   run.version=difficultyMergeVersion;
   run.seq++;
@@ -32,13 +38,15 @@ export function updateDifficultyRun(run,card,now){
  if(card){run.levelCap=cardLevelCap(card.row[6]);run.masteryCap=trainingCapacity(card.row);}
 }
 
+const queuedTier=(run,index)=>run.queue[index]+Number(index<run.boostLeft);
 export function difficultyRunView(run,wallet,now,merges=[]){
  const ill=run.illAt!==undefined,goal=ill?illDifficultyLevel:extremeDifficultyLevel;
  return {
-  token:run.token,seq:run.seq,cardId:run.cardId,name:run.name,board:run.board,merges,tier:run.queue[0],
+  token:run.token,seq:run.seq,cardId:run.cardId,name:run.name,board:run.board,merges,tier:queuedTier(run,0),
   waitMs:Math.max(0,run.readyAt-now),
-  next:run.queue.slice(1,3),seen:wallet.difficultySeen??1,best:wallet.difficultyBest??0,
-  undone:run.undone,canUndo:!run.undone&&run.history.length===2,extreme:run.extremeAt!==undefined,ill,
+  next:[queuedTier(run,1),queuedTier(run,2)],seen:wallet.difficultySeen??1,best:wallet.difficultyBest??0,
+  undos:run.undos,undone:!run.undos,canUndo:run.undos>0&&run.history.length>=2,
+  hammers:run.hammers,bigger:run.bigger,boostLeft:run.boostLeft,extreme:run.extremeAt!==undefined,ill,
   level:Math.min(goal,run.levelCap),mastery:Math.min(goal,run.masteryCap)
  };
 }
@@ -77,11 +85,12 @@ export function placeDifficultyFace(wallet,run,x,now,randomBelow){
  if(now<run.readyAt)throw Error('Wait for the next drop.');
  const advanced=advanceDifficultyRun(wallet,run,now);
  if(run.board.overflow)return advanced;
- const tier=run.queue.shift();
- if(!run.undone){
-  run.history.push({board:copyDifficultyBoard(run.board),tier});
-  if(run.history.length>2)run.history.shift();
+ const tier=queuedTier(run,0),base=run.queue.shift();
+ if(run.undos){
+  run.history.push({board:copyDifficultyBoard(run.board),tier:base,boostLeft:run.boostLeft});
+  if(run.history.length>run.undos*2)run.history.shift();
  }
+ if(run.boostLeft>0)run.boostLeft--;
  spawnDifficultyFace(run.board,tier,x);
  if(run.queue.length<3)run.queue.push(drawFace(run,randomBelow));
  run.readyAt=now+difficultyDropMs;
@@ -92,13 +101,35 @@ export function placeDifficultyFace(wallet,run,x,now,randomBelow){
 }
 
 export function undoDifficultyFaces(wallet,run,now){
- if(run.undone||run.history.length!==2)throw Error('You can undo the last two drops once per run.');
+ if(!run.undos||run.history.length<2)throw Error('You need a charge and two more drops.');
  advanceDifficultyRun(wallet,run,now);
- run.board=run.history[0].board;
- run.queue.unshift(...run.history.map(entry=>entry.tier));
- run.history=[];
- run.undone=true;
+ const last=run.history.splice(-2);
+ run.board=last[0].board;
+ run.boostLeft=last[0].boostLeft||0;
+ run.queue.unshift(...last.map(entry=>entry.tier));
+ run.undos--;
  run.simulatedAt=now;run.readyAt=now;
  run.seq++;
  return difficultyRunView(run,wallet,now);
+}
+
+export function useDifficultyTool(wallet,run,{tool,pieceId},now){
+ const advanced=advanceDifficultyRun(wallet,run,now);
+ if(run.board.overflow)return advanced;
+ if(tool==='hammer'){
+  if(!run.hammers)throw Error('No hammer charges left.');
+  const i=run.board.pieces.findIndex(p=>p.id===pieceId);
+  // A moving target can merge in transit. A miss never spends a charge.
+  if(i<0)return {...advanced,missed:true};
+  if(run.board.pieces[i].tier>hammerMaxTier)throw Error('Hammer works through Hard Demon.');
+  run.board.pieces.splice(i,1);
+  run.board.sleeping=false;run.board.quiet=0;
+  run.hammers--;
+ }else if(tool==='bigger'){
+  if(!run.bigger||run.boostLeft)throw Error('No size boost available.');
+  run.bigger--;run.boostLeft=10;
+ }else throw Error('Choose an available power-up.');
+ // Undo only rewinds drops made since the last tool, never a paid action.
+ run.history=[];run.seq++;run.simulatedAt=now;
+ return difficultyRunView(run,wallet,now,advanced.merges);
 }

@@ -22,7 +22,8 @@ import {replayDrill,replayRemix,replayEndlessRemix,replayTidalVideo} from './gam
 import {drillAccuracy,drillVersion} from './drill-physics.js';
 import {sawRunXpScale} from './saw-run-physics.js';
 import {difficultyMergeVersion} from './level-difficulty-physics.js';
-import {advanceDifficultyRun,difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,updateDifficultyRun,verifyDifficultyRun} from './level-difficulty-run.js';
+import {bankTraining,shopOrder} from './training-upgrades.js';
+import {useDifficultyTool,advanceDifficultyRun,difficultyRunView,openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,updateDifficultyRun,verifyDifficultyRun} from './level-difficulty-run.js';
 import {flightRemixVersion,remixPhysicsVersion} from './remix-physics.js';
 import {tidalVideoId,tidalVideoMode,tidalVideoVersion} from './tidal-video-rules.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessMilestones,rewardEndlessRemix} from './remix-endless.js';
@@ -62,7 +63,7 @@ const gatedActions={
  'kingdom.tower.skip':'kingdom','kingdom.building.store':'kingdom','kingdom.building.place':'kingdom','kingdom.tree.clear':'kingdom',
  'trade.settings':'trading',
  'upgrade.buy':'upgrades','card.feed':'training','drill.begin':'training',
- 'difficulty.begin':'training','difficulty.drop':'training','difficulty.sync':'training','difficulty.undo':'training','difficulty.finish':'training',
+ 'training.shop':'training','difficulty.tool':'training','difficulty.begin':'training','difficulty.drop':'training','difficulty.sync':'training','difficulty.undo':'training','difficulty.finish':'training',
  'card.merge':'merge','puzzle.begin':'arcade','puzzle.finish':'arcade','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
 };
 const randomUnit = () => randomBelow(0x100000000)/0x100000000;
@@ -475,6 +476,9 @@ const rules={
  }},
  'arena.technique':{run:()=>requireRule(false,'Card moves are fixed. Level up the card to unlock them.')},
  'arena.leave':{run:({w,args:{id}})=>{if(w.battle?.id===id&&w.battle?.status!=='active')w.battle=null;}},
+ 'training.shop':{run:({w,args})=>shopOrder(w,args)},
+ 'difficulty.tool':{run:({w,args,now})=>
+  useDifficultyTool(w,verifyDifficultyRun(w,args.token,args.seq),args,now)},
  'difficulty.begin':{cards:true,run:({w,records,args:{id,version},now})=>{
   requireRule(version===difficultyMergeVersion,'Refresh the page to play Level Difficulty.');
   const saved=w.difficultyRun;
@@ -490,8 +494,12 @@ const rules={
  }},
  'difficulty.drop':{run:({w,args:{token,seq,x},now})=>
   placeDifficultyFace(w,verifyDifficultyRun(w,token,seq),x,now,randomBelow)},
- 'difficulty.sync':{run:({w,args:{token,seq},now})=>
-  advanceDifficultyRun(w,verifyDifficultyRun(w,token,seq),now)},
+ 'difficulty.sync':{run:({w,args:{token,seq,leaving},now})=>{
+  const result=advanceDifficultyRun(w,verifyDifficultyRun(w,token,seq),now);
+  // An untouched board has no resume entry. Let returning players shop before the first drop.
+  if(leaving===true&&seq===0)delete w.difficultyRun;
+  return result;
+ }},
  'difficulty.undo':{run:({w,args:{token,seq},now})=>
   undoDifficultyFaces(w,verifyDifficultyRun(w,token,seq),now)},
  'difficulty.finish':{cards:true,run:({w,records,args:{token,seq},now})=>{
@@ -500,6 +508,7 @@ const rules={
   requireRule(run.board.overflow,'Play until a face falls out of the cup before banking.');
   const card=records.find(entry=>entry.id===run.cardId&&entry.copies>0);
   const result=grantDifficultyTraining(w,run,card);
+  bankTraining(w,false,run.board.score);
   delete w.difficultyRun;
   awardPlayerXp(w,result.playerXpEarned);
   return result;
@@ -513,8 +522,9 @@ const rules={
   requireRule(legacy||clientVersion===currentVersion,'Refresh the page to play the updated training course.');
   const version=legacy?1:currentVersion;
   const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
-  w.drills={[token]:{id,kind,seed,version,rewardVersion:legacy?2:3,start:now,endless:true,capacity:trainingCapacity(card.row)}};
-  return {token,seed,version};
+  const boostStart=kind==='saw'&&!legacy&&w.trainingShop?.boost===1&&w.trainingShop.enabled===true;
+  w.drills={[token]:{id,kind,seed,version,boostStart,rewardVersion:legacy?2:3,start:now,endless:true,capacity:trainingCapacity(card.row)}};
+  return {token,seed,version,boostStart};
  }},
  'drill.checkpoint':{run:({w,args:{token,proof},now})=>{
   const drill=key(token)&&Object.hasOwn(w.drills||{},token)&&w.drills[token];
@@ -529,6 +539,7 @@ const rules={
   requireRule(card&&Number.isInteger(drill.seed),'Start a new training run.');
   const run=replayDrill(drill,proof,now).run,{score,perfect}=run;
   const accuracy=drillAccuracy(run),result=grantTraining(w,token,score,now,card.row[6],accuracy);
+  if(drill.kind==='saw'&&drill.version>=3)bankTraining(w,true,score);
   const accuracyXp=drill.rewardVersion>=3?Math.floor(score*accuracy/150):0;
   const clearedXp=Math.floor(score*(drill.rewardVersion>=2?20/13:2))+accuracyXp;
   const playerXpEarned=Math.min(36,Math.floor(clearedXp*sawRunXpScale(drill.kind,drill.version)))+(result.newBest?8:0);

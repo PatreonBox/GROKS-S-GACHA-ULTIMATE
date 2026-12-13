@@ -97,7 +97,7 @@ export const sectionGuides={
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Deploy up to ten units','Equip cards, then pick a trilogy. Each stage has a boss. Beat all three stages to clear a trilogy.'],
   ['Move the camera','Drag sideways or press A and D. Watch both towers. Units march and attack on their own.'],
-  ['Fight in real time','Bring a cheap starter. Save GD for any card or upgrade Flow for faster income. Save for stronger cards, defeat the boss and destroy the rival tower.']
+  ['Fight in real time','Bring a cheap starter. Raise Flow to increase your GD cap and income. Deploy stronger cards, defeat the boss and destroy the rival tower.']
  ]},
  'training-cards-2':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Pick your trainee','Choose a card, then check its level, attack and HP. That card earns the upgrades from your drills.'],
@@ -147,7 +147,7 @@ export function sectionGuideId(section,tier){
  if(section==='leaderboard'&&tier==='daily-rewards')return 'daily-rewards';
  if(section==='progression'&&tier==='achievements')return 'achievements';
  if(section==='leaderboard'&&tier==='players')return 'player-ranks';
- if(section==='gacha')return gachaGuides[tier];
+ if(section==='gacha'||section==='economy')return gachaGuides[tier];
  if(section==='battle')return battleGuides[tier];
  return mainGuides[section];
 }

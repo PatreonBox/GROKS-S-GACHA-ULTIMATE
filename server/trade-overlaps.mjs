@@ -44,13 +44,25 @@ export async function annotateTradeOverlaps(db,holder,cards,now,except,selected=
 }
 
 // Reuse this query in the write transaction so concurrent offers cannot bypass confirmation.
+const matchingCopies=`${fromPending}
+  AND (COALESCE(json_array_length(${papers}),0)=0 OR EXISTS(
+   SELECT 1 FROM json_each(${papers}) p JOIN json_each(w.keys) k ON json_extract(p.value,'$.key')=k.value
+  ))`;
 export function tradeOverlapCheck(holders,bundles,now,except){
  const selected=bundles.flatMap((bundle,index)=>bundle.map(({id,finish,paperCopies})=>({
   holder:holders[index],id,finish,keys:paperCopies.map(copy=>copy.key)
  })));
  // Two overlapping legs between these same two players count as one competing pairing.
- return {sql:`${wanted} SELECT COUNT(DISTINCT CASE ${party} WHEN ? THEN ? ELSE ${party} END) AS parties ${fromPending}
-  AND (COALESCE(json_array_length(${papers}),0)=0 OR EXISTS(
-   SELECT 1 FROM json_each(${papers}) p JOIN json_each(w.keys) k ON json_extract(p.value,'$.key')=k.value
-  ))`,params:[JSON.stringify(selected),holders[1],holders[0],now,except??'']};
+ const matches=[JSON.stringify(selected),now,except??''];
+ return {sql:`${wanted} SELECT COUNT(DISTINCT CASE ${party} WHEN ? THEN ? ELSE ${party} END) AS parties ${matchingCopies}`,
+  params:[matches[0],holders[1],holders[0],now,except??''],matches};
+}
+
+// The acceptance guard must have succeeded in THIS transaction. Paper keys are scoped
+// by holder, level and finish, so other copies (including the other player's) stay valid.
+export function closeCompetingTrades(db,overlap,now,winner,writeId){
+ return db.prepare(`UPDATE game_trades SET status='cancelled',closed_reason='late',resolved_at=?
+  WHERE trade_id IN (${wanted} SELECT t.trade_id ${matchingCopies})
+   AND EXISTS(SELECT 1 FROM game_trades WHERE trade_id=? AND status='completed' AND resolution_id=?)`)
+  .bind(now,...overlap.matches,winner,writeId);
 }

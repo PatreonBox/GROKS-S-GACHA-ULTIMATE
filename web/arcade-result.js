@@ -110,7 +110,7 @@ export function mountArcadeResult(viewport){
 
  return {
   loading,
-  pauseRetry:suspend,
+  cancelRetry,pauseRetry:suspend,
   retryOnCrash(action,at=performance.now()){pending={action,at};arm();},
   showCrash(label){
    clearTimeout(skullTimer);skull=label;skull.setAttribute('data-crashed','');

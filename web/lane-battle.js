@@ -21,18 +21,18 @@ export const laneUnlocked=(wallet,series,chapter)=>seriesUnlocked(wallet,series.
 
 export const laneHz=20, laneLength=1920, laneTimeout=laneHz*210, flowSlot=10;
 // Server and client replay the exact economy captured when the run started.
-export const laneVersion=3;
+export const laneVersion=4;
 export const startCash=version=>version===1?350:version===2?225:300;
 export const cashPerSecond=(level,version)=>version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
 export const flowCost=(level,version)=>level>=7?Infinity:version===1?110+level*85:version===2?130+80*(level-1):200+115*(level-1);
-export const cashLimit=(level,version)=>version===1?1700+level*400:version===2?275+200*(level-1):6000;
+const flowCaps=[450,950,1650,2450,3300,4250,5500];
+export const cashLimit=(level,version=laneVersion)=>version===1?1700+level*400:version===2?275+200*(level-1):version===3?6000:flowCaps[level-1];
 export function requiredFlow(cost,version){
  let level=1;
  while(level<7&&cost>cashLimit(level,version))level++;
  return level;
 }
-// Each base print has stable handling, even across reconnects. In particular,
-// upgrades increase income, never the minimum Flow required to field a card.
+// Each base print has stable handling, even across reconnects.
 function pricePrint(row,stats,premium){
  const {tier,level,style}=stats;
  const vault=row[6]===impossibleCategory;

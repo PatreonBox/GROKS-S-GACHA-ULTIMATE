@@ -1,3 +1,5 @@
+import {trainingShop} from './training-shop.js';
+import {hammerMaxTier} from './training-upgrades.js';
 import {arcadeTrack} from './arcade-track.js';
 import {arcadeSettingsButton,mountArcadeSettings,prefersSteadyCup} from './arcade-settings.js';
 import {compactStat,exactAmount} from './display-numbers.js';
@@ -32,7 +34,10 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   '<div class="difficulty-controls" id="difficultyControls">'+
   '<button class="bt-primary" type="button" data-difficulty-drop disabled>'+gdText('Drop')+'</button>'+
   '<button class="outline" type="button" data-difficulty-undo disabled>'+ico('retry')+gdText('Undo 2 Drops')+
-  '<b data-undo-left aria-label="Uses left">1</b></button></div>'+
+  '<b data-undo-left aria-label="Uses left">1</b></button>'+
+  '<button class="outline" type="button" data-hammer disabled>'+ico('hammer')+gdText('Hammer')+'<b>0</b></button>'+
+  '<button class="outline" type="button" data-bigger disabled>'+ico('zoomIn')+gdText('+1 Bigger')+'<b>0</b></button>'+
+  '<button class="outline" type="button" data-drop-shop disabled>'+ico('shopBag')+gdText('Shop')+'<span></span></button></div>'+
   '<p class="difficulty-milestone" data-difficulty-milestone></p>'+
   '<div class="difficulty-outcome" data-difficulty-outcome aria-live="polite" hidden></div>'+
   '<div class="difficulty-status" role="status" data-difficulty-status></div>'+
@@ -50,6 +55,8 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  const milestone=get('[data-difficulty-milestone]'),index=get('[data-difficulty-index]'),notice=get('[data-difficulty-status]');
  const recovery=get('[data-difficulty-recovery]'),retry=get('[data-difficulty-retry]'),reload=get('[data-difficulty-reload]');
  const guide=installMinigameGuide(dialog,drillGuide('spike',drillTypes.spike),()=>{});
+ const hammer=get('[data-hammer]'),bigger=get('[data-bigger]'),shop=get('[data-drop-shop]');
+ let smashing=false;
  let run,receipt,wallet,pending,failed,closing=false,aim=center,pointer=null,frame=0,live=null,busy=false,bursts=[];
  let simAt=0,nextDrop=0,nextSync=0;
  let seen=-1,queued='',status='',milestonePlayed=0,burstRevision=0;
@@ -63,10 +70,10 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   redraw();
  }});
  sound.prepareCardFaces(faceSounds);
- sound.prepareGame('difficultyDrop');
+ sound.prepareGame('difficultyDrop');sound.prepareGame('forgeHammer2');
 
  function redraw(now=performance.now()){
-  art.draw({steady,pieces:live?.pieces??[],aim:run&&!busy&&!live?.overflow&&!receipt?aim:null,
+  art.draw({steady,pieces:live?.pieces??[],aim:!smashing&&run&&!busy&&!live?.overflow&&!receipt?aim:null,
    tier:run&&!live?.overflow&&!receipt?run.tier:null,danger:Boolean(live?.overflow),bursts,elapsed:now});
  }
  function indexFor(mask){
@@ -105,7 +112,19 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   indexFor((run?.seen??1)|(live?.seen??0));
   drop.disabled=!run||busy||performance.now()<nextDrop||Boolean(live?.overflow||full||receipt||failed);
   undo.disabled=!run?.canUndo||busy||Boolean(receipt||failed);
-  get('[data-undo-left]').textContent=run?.undone?'0':'1';
+  get('[data-undo-left]').textContent=run?.undos??1;
+  if(full||receipt||failed)smashing=false;
+  hammer.disabled=!run?.hammers||busy||full||!!receipt||!!failed;
+  bigger.disabled=!run?.bigger||busy||full||!!receipt||!!failed;
+  hammer.querySelector('b').textContent=run?.hammers||0;
+  bigger.querySelector('b').textContent=run?.boostLeft?run.boostLeft+' left':run?.bigger||0;
+  bigger.title='Raise your next 10 drops one tier. Using a tool starts a new undo history.';
+  hammer.title='Tap a face through Hard Demon. Using a tool starts a new undo history.';
+  hammer.setAttribute('aria-pressed',String(smashing));
+  field.toggleAttribute('data-smashing',smashing);
+  shop.disabled=!receipt||busy;
+  shop.title=receipt?'Buy permanent upgrades':'Bank your score before shopping';
+  shop.querySelector('span').textContent=format(wallet?.trainingShop?.points)+' pts';
   setGdText(drop,'Drop'+(run&&!receipt?' '+difficultyFaces[run.tier].name:''));
   milestone.textContent=receipt?'':run?.ill?'ILL reached! Level '+run.level+' and '+run.mastery+' spike mastery secured.':
    run?.extreme?'Level '+run.level+' and '+run.mastery+' spike mastery secured. Merge two Extreme Demons for ILL.':
@@ -180,7 +199,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   pending={action,args,requestId};failed=null;busy=true;
   status=action==='begin'?'Loading saved board…':action==='finish'?'Banking score…':closing?'Saving this board…':'';
   render();
-  const [remote]=await Promise.allSettled([command(action,args,requestId)]);
+  const [remote]=await Promise.allSettled([command(action,closing&&action==='sync'?{...args,leaving:true}:args,requestId)]);
   if(!dialog.open)return;
   pending=null;busy=false;status='';
   if(remote.status==='rejected'){
@@ -200,6 +219,13 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
     run=data.result;receipt=null;
     if(!keepSpill)live=copyDifficultyBoard(run.board);
     simAt=now;nextDrop=simAt+(run.waitMs||0);
+    if(action==='tool'&&!board.overflow){
+     if(run.missed)status='That face merged. Try again.';
+     else if(args.tool==='hammer'){
+      playCue('forgeHammer2',{level:.76});
+      if(!steady)field.animate([{filter:'brightness(1.65)'},{filter:'brightness(1)'}],{duration:210});
+     }else playCue('gdUnlocked',{level:.46});
+    }
     if(action==='drop'&&run.seq>args.seq)playCue('difficultyDrop',{level:.52,pan:(args.x/center-1)*.36});
     if(action==='begin')milestonePlayed=milestoneFace;
     if(milestoneFace>milestonePlayed){
@@ -222,7 +248,12 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   aim=center;clearBursts();
   void send('begin',{id,version:difficultyMergeVersion});
  }
+ function useTool(tool,pieceId){
+  smashing=false;
+  void send('tool',{token:run.token,seq:run.seq,tool,pieceId});
+ }
  function dropFace(){
+  if(smashing){smashing=false;render();}
   if(drop.disabled||live?.overflow)return;
   const x=Math.round(aim);
   playCue('portalBloop2',{level:.4,rate:.92+run.tier*.055,pan:(x/center-1)*.6});
@@ -242,7 +273,15 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   if(!drop.disabled&&!guide.open&&(event.pointerType==='mouse'||event.pointerId===pointer))moveAim(event);
  });
  field.addEventListener('pointerdown',event=>{
-  if(drop.disabled||guide.open||event.button!==0)return;
+  if(guide.open||event.button!==0)return;
+  if(smashing&&!hammer.disabled){
+   const box=field.getBoundingClientRect();
+   const x=art.worldX((event.clientX-box.left)/box.width),y=art.worldY((event.clientY-box.top)/box.height);
+   const face=live.pieces.find(p=>Math.hypot(x-p.x,y-p.y)<=difficultyFaces[p.tier].radius);
+   if(!face||face.tier>hammerMaxTier){status='Tap a face up to Hard Demon.';render();return}
+   useTool('hammer',face.id);return;
+  }
+  if(drop.disabled)return;
   pointer=event.pointerId;field.setPointerCapture?.(event.pointerId);moveAim(event);
  });
  field.addEventListener('pointerup',event=>{
@@ -260,8 +299,11 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    if(!event.repeat)dropFace();
   }
  });
+ shop.onclick=()=>{if(receipt&&!busy)trainingShop('spike',wallet,sound,next=>{wallet=next;render()})};
+ hammer.onclick=()=>{smashing=!smashing;status=smashing?'Tap a face up to Hard Demon. Tap Hammer again to cancel.':'';render()};
+ bigger.onclick=()=>useTool('bigger');
  drop.onclick=dropFace;
- undo.onclick=()=>{void send('undo',{token:run.token,seq:run.seq});};
+ undo.onclick=()=>{smashing=false;void send('undo',{token:run.token,seq:run.seq});};
  get('[data-difficulty-close]').onclick=exit;
  retry.onclick=()=>{if(failed)void send(failed.action,failed.args,failed.requestId);};
  reload.onclick=()=>begin();

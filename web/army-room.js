@@ -180,10 +180,10 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const inc=at('income');
   set(inc.querySelector('b'),'Flow '+flow+'/7');
   set(inc.querySelector('small'),flow===7?'MAX':flowCost(flow,version)+' GD');
-  set(inc.querySelector('span'),flow===7?'Max income':version<3?'Cap → '+cashLimit(flow+1,version):'+'+cashPerSecond(flow+1,version)+' / s');
+  set(inc.querySelector('span'),flow===7?'Max income':version!==3?'Cap → '+cashLimit(flow+1,version):'+'+cashPerSecond(flow+1,version)+' / s');
   if(inc.dataset.flow!==String(flow)||inc.dataset.version!==String(version)){
    inc.dataset.flow=String(flow);inc.dataset.version=String(version);
-   inc.title=flow===7?'Maximum Flow':`Upgrade to +${cashPerSecond(flow+1,version)} GD/s`;
+   inc.title=flow===7?'Maximum Flow':`Upgrade to +${cashPerSecond(flow+1,version)} GD/s · Cap ${cashLimit(flow+1,version)} GD`;
   }
   const blocked=!!countdown||!lane||!canOrder(lane,10);
   if(inc.disabled!==blocked)inc.disabled=blocked;
@@ -256,7 +256,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  function showCards(){
   const price=c=>`<span class="lane-pair"><b>${ico('coin')}${c.cost}</b><span>${ico('clock')}${seconds(c)}</span></span>`;
   const hp=c=>`<span class="lane-power"><b>${c.hp} HP</b> <b>${c.attack} ATK</b></span>`;
-  $('.lane-plan').textContent=deck.length+' / 10 equipped · '+(deck.some(c=>c.cost<=startCash())?'Tap an equipped card to remove it.':'Bring a starter for '+startCash()+' GD or less.')+' Flow upgrades speed up income.';
+  $('.lane-plan').textContent=deck.length+' / 10 equipped · '+(deck.some(c=>c.cost<=startCash())?'Tap an equipped card to remove it.':'Bring a starter for '+startCash()+' GD or less.')+' Flow raises income and the GD cap.';
   $('.lane-deck').innerHTML=Array.from({length:10},(_,i)=>{
    const c=deck[i];
    if(!c)return `<span>${i+1}</span>`;
@@ -343,7 +343,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    if(open&&run===runData&&lane?.status==='fighting')$('.lane-stage')?.scrollIntoView({block:'start',behavior:'instant'});
   });
   const minFlow=Math.min(...lane.deck.map(c=>requiredFlow(c.cost,lane.version)));
-  say(minFlow>1?'Your first card needs Flow '+minFlow+'. Upgrade Flow on the left to increase your GD cap.':'Tap a card or press 1–5 to deploy. Upgrade Flow to earn GD faster. Defeat the boss and break the rival tower.');
+  say(minFlow>1?'Your first card needs Flow '+minFlow+'. Upgrade Flow on the left to increase your GD cap.':'Tap a card or press 1–5 to deploy. Upgrade Flow for more income and a higher cap. Defeat the boss and break the rival tower.');
   if(lane.status!=='fighting')finish();
   else frame=requestAnimationFrame(tick);
  }

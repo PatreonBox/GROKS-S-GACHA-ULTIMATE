@@ -119,3 +119,45 @@ body dialog.difficulty-game{
  .difficulty-index li span{display:none}
  .difficulty-index li img{width:min(20px,100%);height:20px}
 }
+
+/* Shared power-up cabinet */
+.training-store::backdrop{background:#020712cc}
+body dialog.training-store{margin:auto;padding:0;width:min(580px,95vw);max-width:none;max-height:92dvh;background:none;border:0;color:white;overflow:auto}
+.training-store section.gd-list-board{--gd-board-surface:linear-gradient(#ad6237de,#74391def),url('/assets/ui/rewards/blocks.png') center/cover}
+.training-store header,.tool-funds,.tool-offers article,.training-store button,.tool-link,.saw-shop{display:flex;gap:10px;align-items:center}
+.training-store header{justify-content:space-between}
+.training-store h2{margin:0;font-size:clamp(18px,4.7vw,28px)}
+.training-store button{justify-content:center;min-height:43px;padding:6px 11px;font-size:15px}
+.training-store button[data-dismiss]{padding:0;border:0;background:none;box-shadow:none}
+.training-store button[data-dismiss] img{width:38px;height:38px}
+.training-store .tool-funds{margin:10px 0;color:#ffe5c7;background:#462615;border-radius:8px;padding:9px;font-size:19px}
+.training-store small{color:#a5ffe9;font-size:14px;font-weight:bold}
+.training-store .tool-funds small{margin-left:auto;color:#ffe7d1}
+.tool-offers article{padding:12px;background:#2b1d26bc;border:2px solid #f3ad63aa;border-radius:9px;line-height:1.35;font-size:15px;margin:9px 0}
+.tool-offers article>img{width:46px;height:46px;object-fit:contain}
+.tool-offers article strong{font-size:18px}
+.tool-offers article>div{flex:1}
+.tool-offers progress{width:100%;display:block;accent-color:#86f53c;height:10px;margin-top:4px}
+.tool-offers button{min-width:112px}
+.tool-offers button:disabled,.difficulty-game [data-drop-shop]:disabled,.drill-choice .tool-link:disabled,.drill-modal .saw-shop:disabled{filter:grayscale(1);opacity:.69}
+.tool-offers button img,.tool-funds img,.tool-link img,.saw-shop img{width:23px;height:23px;object-fit:contain}
+.training-store p{margin:12px 0 0;text-align:center;color:#fff0b6}
+body dialog.difficulty-game{background:linear-gradient(170deg,#075098dc,#092342f2),url('/assets/ui/rewards/blocks.png') center/cover}
+.difficulty-controls [data-drop-shop],.drill-choice .tool-link,.drill-modal .saw-shop{--gd-plate:var(--gd-violet);justify-content:center}
+.difficulty-controls [data-drop-shop]{width:100%}
+.difficulty-controls [data-drop-shop] span:last-child{color:#ffea8c;font-weight:bold}
+.difficulty-controls [data-hammer]:enabled{--gd-plate:var(--gd-orange)}
+.difficulty-controls [data-hammer][aria-pressed=true]{--gd-plate:var(--gd-green)}
+.difficulty-controls [data-bigger]:enabled{--gd-plate:var(--gd-blue)}
+.difficulty-game .difficulty-field[data-smashing]{cursor:pointer;box-shadow:inset 0 0 0 3px #ffc553}
+.drill-modal .drill-rail button.saw-shop{display:flex;width:auto;gap:6px;align-items:center;padding:6px 10px;min-height:38px}
+@media(max-width:680px){
+ .drill-modal .drill-rail button.saw-shop{width:38px;padding:4px}
+ .drill-modal .drill-rail .saw-shop .gd-text-art{display:none}
+}
+@media(max-width:540px){
+ .tool-offers article{display:grid;grid-template-columns:36px 1fr;font-size:14px;padding:8px}
+ .tool-offers article>img{width:36px;height:36px}
+ .tool-offers button{grid-column:1/-1;width:100%}
+ .tool-offers article strong,.training-store .tool-funds{font-size:16px}
+}

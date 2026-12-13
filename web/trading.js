@@ -16,7 +16,7 @@ const tabs=[
  ['find','Find player','tradeFind'],['incoming','Incoming','tradeIncoming'],['outgoing','Outgoing','tradeOutgoing'],
  ['history','History','clock'],['market','Market','market']
 ];
-const statuses={pending:'Pending',completed:'Completed',declined:'Declined',cancelled:'Cancelled',expired:'Expired'};
+const statuses={pending:'Pending',completed:'Accepted',declined:'Rejected',late:'Late',cancelled:'Cancelled',expired:'Expired'};
 const directions=['give','get'];
 const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
 const total=cards=>cards.reduce((sum,card)=>sum+card.count,0);
@@ -386,14 +386,15 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   const {status,player,direction,createdAt,expiresAt,resolvedAt,counterOf,counteredBy,message}=trade,done=status==='completed';
   title.innerHTML=gdText('Trade with '+player.name);
   const offer=counterOf?'Counter offer':'Offer';
-  const statusLabel=counteredBy?'Countered':status==='pending'?offer+(direction==='incoming'?' received':' sent'):'Trade '+status;
+  const statusLabel=counteredBy?'Countered':status==='pending'?offer+(direction==='incoming'?' received':' sent'):(statuses[status]||status);
+  const detail=status==='late'?'Another trade already claimed this copy.':done?'Cards exchanged.':status==='declined'?'Offer declined.':'';
   const meta=status==='pending'?'Expires '+time(expiresAt):time(resolvedAt||createdAt);
   const labels=done?['You gave','You got']:status==='pending'?['You offer','You receive']:['You offered','You requested'];
   const {give,get}=trade.totals||{give:tradeBundleTotal(trade.give),get:tradeBundleTotal(trade.get)};
   const balance=tradeBalance(give,get);
   const outsideLimit=Number.isFinite(balance.gap)&&!balance.allowed;
   const ripped=[...trade.give,...trade.get].some(card=>card.paperCopies?.some(print=>print.condition===3));
-  body.innerHTML='<div class="trade-receipt-banner" data-state="'+status+'"><span>'+ico(done?'check':'trade')+'</span><div><strong>'+gdText(statusLabel)+'</strong><small>'+meta+'</small></div></div>'+
+  body.innerHTML='<div class="trade-receipt-banner" role="status" data-state="'+status+'"><span>'+ico(done?'check':'trade')+'</span><div><strong>'+gdText(statusLabel)+'</strong><small>'+(detail?detail+' · ':'')+meta+'</small></div></div>'+
    '<div class="trade-receipt-reference">'+avatar(player)+'<div><b>'+esc(player.name)+'</b>'+playerHandle(player)+'</div><span>#'+trade.id.slice(0,8).toUpperCase()+'</span></div>'+
    (message?'<div class="trade-receipt-note"><strong>'+gdText('Counter message')+'</strong><p>'+esc(message)+'</p></div>':'')+
    pointComparison(give,get)+
@@ -464,6 +465,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   }catch(error){if(modalCurrent(request))status.textContent=error.message;}
   finally{
    busy=false;
+   if(modalCurrent(request)&&dialogState?.trade?.status==='pending')void checkTrade();
    for(const button of buttons)button.disabled=!settings.enabled&&(button.dataset.resolve==='accept'||button.hasAttribute('data-counter-trade'));
   }
  }
@@ -547,6 +549,26 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   Object.assign(dialogState,{page:0,term:form.elements.query.value.trim(),finish:form.elements.finish.value,difficulty:form.elements.tier.value});
   loadPicker();
  }
+ let checkingTrade=false;
+ async function checkTrade(){
+  const open=dialogState?.trade,request=modalVersion;
+  if(checkingTrade||busy||document.hidden||!modalCurrent(request)||open?.status!=='pending')return;
+  checkingTrade=true;
+  const current=()=>!busy&&modalCurrent(request)&&dialogState?.trade===open;
+  try{
+   const state=await tradeRead('status',{id:open.id});
+   if(!current()||state.status==='pending')return;
+   const {trade}=await tradeRead('detail',{id:open.id});
+   if(!current())return;
+   drawTrade(trade);
+   dialog.scrollTop=body.scrollTop=0;
+   if(trade.status==='completed')syncWallet();
+   if(['incoming','outgoing','history'].includes(section))loadList(true);
+   void refresh();
+  }catch{
+   // A transient disconnect leaves the current receipt intact for the next check.
+  }finally{checkingTrade=false}
+ }
  async function refresh(){
   if(refreshing||!isOpen||document.hidden||room.closest('#gameMain')?.hidden)return;
   refreshing=true;
@@ -579,8 +601,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
    }
    const next=[latest.incoming,latest.outgoing].join(':'),now=Date.now();
    if((recentCounts&&next!==recentCounts||now>=nextExpiry)&&['incoming','outgoing','history'].includes(section)&&!busy)loadList(true);
-   const open=dialogState?.trade;
-   if(!busy&&open?.status==='pending'&&open.expiresAt<=now)openTrade(open.id);
+   void checkTrade();
    recentCounts=next;
   }catch{
    // The next refresh or a direct action can recover from a transient connection error.
@@ -680,7 +701,7 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
  activate('find');refresh();
  if(tradeId)openTrade(tradeId,null,true);
  else if(partnerId)choosePlayer(partnerId);
- const timer=setInterval(refresh,12000);
+ const timer=setInterval(refresh,12000),statusTimer=setInterval(checkTrade,2200);
  document.addEventListener('visibilitychange',refresh);
- return {dispose(){isOpen=false;clearInterval(timer);clearTimeout(filterTimer);document.removeEventListener('visibilitychange',refresh);if(overlapPrompt?.open)overlapPrompt.close();if(dialog.open)dialog.close();if(room.open)room.close();},refresh};
+ return {dispose(){isOpen=false;clearInterval(timer);clearInterval(statusTimer);clearTimeout(filterTimer);document.removeEventListener('visibilitychange',refresh);if(overlapPrompt?.open)overlapPrompt.close();if(dialog.open)dialog.close();if(room.open)room.close();},refresh};
 }

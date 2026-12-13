@@ -2370,8 +2370,8 @@ test('Trade values block lopsided requests and recheck saved offers before any t
  const f=tradeFixture(t),a=f.player('balance_a'),b=f.player('balance_b');
  const [give,get]=await tradePool('Easy'),[rare]=await tradePool('Extreme Demon');
  f.card(a,give,2);f.card(b,get,3);f.card(b,rare,1,0,1);
- assert.deepEqual(tradeBalance(70,100),{allowed:true,gap:30,shortfall:0});
- assert.deepEqual(tradeBalance(100,69),{allowed:false,gap:31,shortfall:1});
+ assert.deepEqual(tradeBalance(75,100),{allowed:true,gap:25,shortfall:0});
+ assert.deepEqual(tradeBalance(100,74),{allowed:false,gap:26,shortfall:1});
  assert.equal(tradeSearchTerm(' balance_b '),'@balance_b');
  assert.equal(tradeSearchTerm(b.discord),b.discord);
  assert.equal(tradeSearchTerm('<@!'+b.discord+'>'),b.discord);
@@ -2379,14 +2379,14 @@ test('Trade values block lopsided requests and recheck saved offers before any t
  assert.deepEqual((await f.read(a,'find',{q:'balance_b'})).players.map(player=>player.id),[b.id]);
  const args={player:b.id,offered:[tradeLine(give,'standard',2)],requested:[tradeLine(get,'standard',2)]};
  const attempted=await f.send(a,'propose',{...args,requested:[{...tradeLine(rare,'antimatter'),basePower:0,market:{value:0}}]},409);
- assert.match(attempted.error,/within 30% in trade value/);
+ assert.match(attempted.error,/within 25% in trade value/);
  const {trade}=await f.send(a,'propose',args);
  assert.equal(trade.expiresAt-trade.createdAt,48*86_400_000);
  assert.deepEqual(readRoute('#trading/trade/'+trade.id),{section:'trading',tier:'trading',trade:trade.id});
  const stale=[{...trade.get[0],id:rare[0],count:1,finish:'antimatter',paperCopies:[{key:'antimatter:u1'}]}];
  f.sqlite.prepare('UPDATE game_trades SET requested=? WHERE trade_id=?').run(JSON.stringify(stale),trade.id);
  const rejected=await f.send(b,'accept',{id:trade.id},409);
- assert.match(rejected.error,/within 30% in trade value/);
+ assert.match(rejected.error,/within 25% in trade value/);
  assert.equal(f.owned(a,give[0]).copies,2);
  assert.equal(f.owned(b,rare[0]).antimatterCopies,1);
  assert.equal((await f.read(b,'detail',{id:trade.id})).trade.status,'pending');
@@ -2419,7 +2419,12 @@ test('Competing offers cannot exchange the same copy twice and unresolved offers
  assert.equal(f.owned(sender,get[0]).copies,1);
  assert.equal(Number(f.owned(a,get[0]).copies===0)+Number(f.owned(b,get[0]).copies===0),1);
  const open=results[0].ok?offerB:offerA,loser=results[0].ok?b:a;
- assert.equal((await f.send(loser,'decline',{id:open.id})).trade.status,'declined');
+ assert.equal((await f.read(loser,'status',{id:open.id})).status,'late');
+ assert.equal((await f.read(sender,'detail',{id:open.id})).trade.status,'late');
+ assert.deepEqual((await f.read(loser,'incoming')).trades,[]);
+ assert.equal((await f.read(loser,'history')).trades[0].status,'late');
+ assert.match((await f.send(loser,'decline',{id:open.id},409)).error,/Too late/);
+ await f.read(recipient,'status',{id:open.id},404);
  const returned=await f.send(sender,'propose',{player:loser.id,offered:[tradeLine(get)],requested:[tradeLine(get,'holo')]},409);
  assert.match(returned.error,/no longer available/);
  f.card(loser,newCard,1);
@@ -2437,12 +2442,13 @@ test('Trade conflicts follow exact copies and deduplicate parties across incomin
  const [held,payment]=await tradePool('Easy');
  f.card(seller,held,2);f.card(first,payment,1);f.card(second,payment,1);f.card(third,payment,2);
  const line=(row,key)=>({...tradeLine(row),keys:['standard:u'+key]});
- await f.send(seller,'propose',{player:first.id,offered:[line(held,1)],requested:[line(payment,1)],overlapConfirmed:0});
+ const sameCopy=await f.send(seller,'propose',{player:first.id,offered:[line(held,1)],requested:[line(payment,1)],overlapConfirmed:0});
  const buy=(player,key,overlapConfirmed=0)=>f.send(player,'propose',{player:seller.id,offered:[line(payment,1)],
   requested:[line(held,key)],overlapConfirmed});
  const reverse=await buy(first,1,1);
  assert.equal(reverse.trade.status,'pending');
- assert.equal((await buy(second,2)).trade.status,'pending');
+ const differentCopy=await buy(second,2);
+ assert.equal(differentCopy.trade.status,'pending');
  assert.deepEqual(await buy(third,1),{conflictParties:1});
  assert.deepEqual(await buy(third,2),{conflictParties:1});
  const bundle=await f.send(third,'propose',{player:seller.id,offered:[tradeLine(payment,'standard',2)],
@@ -2454,6 +2460,11 @@ test('Trade conflicts follow exact copies and deduplicate parties across incomin
  assert.deepEqual((await f.read(third,'outgoing')).trades,[]);
  const legacy=await f.send(third,'propose',{player:seller.id,offered:[line(payment,1)],requested:[line(held,1)]},409);
  assert.equal(legacy.conflictParties,1);
+ await f.send(seller,'accept',{id:reverse.trade.id,overlapConfirmed:1});
+ assert.equal((await f.read(first,'detail',{id:sameCopy.trade.id})).trade.status,'late');
+ assert.equal((await f.read(second,'detail',{id:differentCopy.trade.id})).trade.status,'pending');
+ const other=await f.send(seller,'accept',{id:differentCopy.trade.id,overlapConfirmed:0});
+ assert.equal(other.trade.status,'completed');
 });
 
 test('Simultaneous initial proposals require confirmation after the first one wins the write',async t=>{

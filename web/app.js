@@ -1,3 +1,4 @@
+import {movableTabs} from './main-tabs.js';
 import {levelRating,levelFaceMarkup,levelDifficultyMarkup} from './level-ratings.js';
 import {compactStat} from './display-numbers.js';
 import {createBoardFilter} from './board-filter.js';
@@ -40,18 +41,13 @@ import {discoveryTotals} from './data/discovery-index.js';
 import {loadingMarkup} from './loading.js';
 const $=id=>document.getElementById(id);
 const difficultyFilter=createBoardFilter($('difficulty')),sortFilter=createBoardFilter($('sort'));
-const gameArtwork='.game-card-art,.scene-shot,.arena-world,.chest-reveal canvas,.chest-fallback-box,.banner-chest,.rare-stage,.army-field canvas';
-for(const name of ['contextmenu','dragstart']){
- document.addEventListener(name,event=>{
-  if(event.target instanceof Element&&event.target.closest(gameArtwork))event.preventDefault();
+const editable='input,textarea,select,[contenteditable]:not([contenteditable="false"])';
+for(const type of ['selectstart','dragstart','copy']){
+ document.addEventListener(type,event=>{
+  if(event.target?.closest?.(editable)||type==='copy'&&document.activeElement?.closest(editable))return;
+  if(type!=='copy'||getSelection()?.toString())event.preventDefault();
  });
 }
-document.addEventListener('copy',event=>{
- if(document.activeElement?.closest('input,textarea,[contenteditable="true"]'))return;
- const node=getSelection()?.anchorNode;
- const element=node instanceof Element?node:node?.parentElement;
- if(element?.closest(gameArtwork))event.preventDefault();
-});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>n==null?'—':Number(n).toLocaleString('en-US');
 const small=n=>n==null?'—':compactStat(Number(n));
@@ -117,6 +113,7 @@ document.addEventListener('click',event=>{
  if(event.target.closest?.('#gameSound'))sound.toggle();
 });
 paintSoundControl();
+movableTabs(document.querySelector('.headwrap nav'),stored,write,announce);
 setupPlayerProgress(sound);
 setupLevelUps($('levelUp'),sound);
 document.querySelectorAll('[data-gd-title], .headwrap nav .nav-label, .headwrap nav .nav-short').forEach(label=>{
@@ -290,13 +287,14 @@ function setSection(route){
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
  section=selected.section;activeTier=selected.tier;
  clearTimeout(timer);
- const topSection=section==='battle'&&activeTier==='arcade'?'arcade':section==='stars'||section==='demons'?'leaderboard':section;
+ const topSection=section==='battle'&&activeTier==='arcade'?'arcade':section==='stars'||section==='demons'||section==='saved'?'leaderboard':section;
  document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===topSection);if(b.dataset.tab===topSection)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ document.querySelector('.saved-levels').hidden=section==='saved';
  const onMenu=browsingLevels(),onRewards=dailyRewardsPage();
  $('showcase').hidden=!onMenu;drawTierNav(onMenu);
  ranks.show(playerRanks()?'full':onMenu?'spotlight':null);
  archiveRefresh.schedule();demonRefresh.schedule();
- const inArcade=['gacha','battle','kingdom','trading','progression'].includes(section);
+ const inArcade=['gacha','economy','battle','kingdom','trading','progression'].includes(section);
  document.querySelector('.board').hidden=inArcade||playerRanks()||onRewards;
  const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,selected);
  dailyRewards.show(onRewards?'rewards':onMenu?'menu':null);
@@ -322,7 +320,7 @@ function setSection(route){
   sorts=[['rating','GDDL difficulty'],['downloads','Most downloaded'],['likes','Most liked'],['name','Name A–Z'],['newest','Newest ID']];
   if(meta.ranked)sorts.splice(1,0,['placement',meta.rankSource+' placements']);
  }else{
-  filters=[['All','All difficulties'],['All demons','All demons'],...Object.keys(faces).filter(x=>x!=='Demon').map(x=>[x,x])];
+  filters=[['All','All difficulties'],['All demons','All demons'],...['Unrated',...cardTiers].map(x=>[x,x])];
   sorts=baseSorts;filterLabel='Difficulty';
  }
  $('difficultyBox').hidden=isStarList()&&starTiers[activeTier].stars.length===1;
@@ -581,7 +579,7 @@ $('pageJump').onsubmit=event=>{
 };
 function changePage(delta){if(delta>0&&!nextPage||page+delta<0)return;if(section==='leaderboard'&&!offline&&delta>0)cursors[page+1]=nextPage;page+=delta;loadPage();if(document.querySelector('.board').getBoundingClientRect().top<0)document.querySelector('.board').scrollIntoView({block:'start'})}
 $('nextPage').onclick=()=>changePage(1);$('prevPage').onclick=()=>changePage(-1);
-document.addEventListener('keydown',e=>{if(e.key==='/'&&!dailyRewardsPage()&&!playerRanks()&&!['gacha','battle','kingdom','trading','progression'].includes(section)&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus()}});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!dailyRewardsPage()&&!playerRanks()&&!['gacha','economy','battle','kingdom','trading','progression'].includes(section)&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus()}});
 window.addEventListener('hashchange',()=>seed&&setSection(location.hash.slice(1)));
 async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);heroImages=new Set(seed.heroImages||seed.featured.map(x=>x.row[0]));initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">'+ico('retry')+' Retry</button>';$('retryInit').onclick=init}}
 async function start(){

@@ -1011,7 +1011,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    '<div class="kingdom-detail" id="kingdomObjectDetail" aria-labelledby="kingdomObjectName" hidden>'+
    '<div class="kingdom-detail-heading"><h2 id="kingdomObjectName"></h2><span data-plot-state></span></div><p data-object-description></p>'+
    '<p class="kingdom-furnishings" data-house-furnishings hidden>'+ico('computer')+'<span data-house-contents></span></p>'+
-   '<a href="#gacha/cubes" data-change-cube hidden>Change cube '+ico('right')+'</a>'+
+   '<a href="#economy/cubes" data-change-cube hidden>Change cube '+ico('right')+'</a>'+
    '<div class="room-actions"><button type="button" class="outline" data-edit-room hidden>Edit house</button>'+
    '<button type="button" class="outline" data-resident-play hidden>Play GD</button></div>'+
    '<progress class="gem-production" aria-label="Next gem progress" max="'+gemMine.interval+'" value="0" hidden></progress>'+

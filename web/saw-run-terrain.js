@@ -2,7 +2,13 @@ export const terrainSawRunVersion=6;
 export const segmentedSawRunVersion=7;
 export const openDeckSawRunVersion=8;
 export const bankedSawRunVersion=9;
+export const twinSawRunVersion=10;
 export const sawRunGravity=1740;
+// A marked takeoff, long flat run-out and paired moving platforms repeat once per circuit.
+const launchDeck={points:[[0,0],[284,0],[680,122],[2350,0],[2560,0]],gap:2,boost:true};
+const runway={points:[[0,0],[2560,0]],runway:true};
+const twinDeck={points:[[0,0],[2560,0]],twin:true};
+const flightLength=2140;
 const length=2560;
 const profiles=[
  {points:[[0,0],[144,0],[550,-168],[1300,-168],[1706,0],[2560,0]]},
@@ -32,6 +38,11 @@ const segmentedProfiles=new Map(profiles.map(profile=>{
 }));
 
 function sectorPiece(sector,seed,version){
+ if(version>=twinSawRunVersion){
+  if(sector%8===3)return launchDeck;
+  if(sector%8===4)return runway;
+  if(sector%8===5)return twinDeck;
+ }
  const piece=routePiece(sector,seed);
  return version>=segmentedSawRunVersion?segmentedProfiles.get(piece):piece;
 }
@@ -39,6 +50,12 @@ function sectorPiece(sector,seed,version){
 function bridgeIn(sector,seed,version){
  const banks=version>=bankedSawRunVersion;
  if(version<segmentedSawRunVersion||sector<0||(!banks&&sector===0))return null;
+ const piece=sectorPiece(sector,seed,version);
+ if(piece.runway)return null;
+ if(piece.twin){
+  const center=sector*length+1190;
+  return {center,height:0,start:center-261,end:center+261,twin:true,phase:(seed%619)*.016+sector};
+ }
  if(version>=openDeckSawRunVersion&&hasLaneHole(sector,seed))return null;
  const {points,gap}=sectorPiece(sector,seed,version);
  if(gap!==undefined)return null;
@@ -53,6 +70,8 @@ const hasLaneHole=(sector,seed)=>sector%4===1+seed%2||sector%7===5;
 
 function laneHole(sector,seed,version){
  if(version<openDeckSawRunVersion||sector<=1||!hasLaneHole(sector,seed))return null;
+ const piece=sectorPiece(sector,seed,version);
+ if(piece.runway||piece.twin)return null;
  const {points,gap}=sectorPiece(sector,seed,version);
  if(gap!==undefined)return null;
  const flat=points.find(([x,z],i)=>points[i+1]?.[1]===z&&points[i+1][0]-x>=435);
@@ -71,10 +90,11 @@ export function sawTerrainAt(distance,seed,version=terrainSawRunVersion){
  const [a,z]=points[i],[b,next]=points[i+1];
  const start=origin+a,end=origin+b,grade=(next-z)/(b-a);
  const local=distance-origin;
- const narrow=version>=segmentedSawRunVersion&&sector>0&&gap===undefined;
+ const piece=sectorPiece(sector,seed,version);
+ const narrow=version>=segmentedSawRunVersion&&sector>0&&gap===undefined&&!piece.runway&&!piece.twin;
  const banks=version>=bankedSawRunVersion;
  const taper=narrow?Math.max(0,Math.min(1,(local-(banks?260:315))/(banks?310:205),(2310-local)/(banks?320:250))):0;
- return {deck:i!==gap,start,end,height:z+(distance-start)*grade,grade,ramp:i+1===gap,
+ return {deck:i!==gap,start,end,height:z+(distance-start)*grade,grade,ramp:i+1===gap,booster:!!piece.boost&&i+1===gap,
   startHeight:z,lip:i===gap+1,edge:218-(banks?73:87.2)*taper,columns:taper>.35?3:5,
   bridge:bridgeIn(sector,seed,version),hole:laneHole(sector,seed,version)};
 }
@@ -88,7 +108,14 @@ export function sawBridgePose(bridge,time,seed,version){
  return {angle:.30*Math.sin(time*1.48+bridge.phase),tilt:0,width,depth:Math.min(118,153-width*.30)};
 }
 
+export function twinPlatforms(bridge,time){
+ const phase=bridge.phase+time*1.42,drift=32*Math.sin(phase),spread=102+12*Math.sin(phase*1.5);
+ return [-1,1].map(side=>({x:drift+side*spread,half:69,depth:269}));
+}
 function bridgeSurface(bridge,distance,x,run){
+ if(bridge.twin){
+  return twinPlatforms(bridge,run.time).some(p=>Math.abs(x-p.x)<=p.half&&Math.abs(distance-bridge.center)<=p.depth)?bridge.height:null;
+ }
  const {angle,tilt,width,depth}=sawBridgePose(bridge,run.time,run.trackSeed,run.version);
  const back=bridge.center-distance,cos=Math.cos(angle),sin=Math.sin(angle);
  const across=(x*cos+back*sin)/Math.cos(tilt),along=back*cos-x*sin;
@@ -123,15 +150,16 @@ export function sawObstaclePosition(distance,seed,reach,secondRow,flat,version=t
   for(let sector=Math.floor((distance-reach)/length);sector*length<=end;sector++){
    const {points,gap}=sectorPiece(sector,seed,version);
    const bridge=bridgeIn(sector,seed,version);
-   if(bridge&&end>=bridge.start-140&&distance-reach<bridge.end+210){
-    distance=bridge.end+210+reach;end=distance+secondRow+reach;
+   const lead=bridge?.twin?900:140,exit=bridge?.twin?815:210;
+   if(bridge&&end>=bridge.start-lead&&distance-reach<bridge.end+exit){
+    distance=bridge.end+exit+reach;end=distance+secondRow+reach;
    }
    const hole=laneHole(sector,seed,version);
    if(hole&&end>=hole.start-162&&distance-reach<hole.end+210){
     distance=hole.end+210+reach;end=distance+secondRow+reach;
    }
    if(gap===undefined)continue;
-   const launch=sector*length+points[gap][0],clear=launch+(version>=segmentedSawRunVersion?1450:1160);
+   const launch=sector*length+points[gap][0],clear=launch+(sectorPiece(sector,seed,version).boost?flightLength+1320:version>=segmentedSawRunVersion?1450:1160);
    if(end<launch-232||distance-reach>=clear)continue;
    distance=clear+reach;end=distance+secondRow+reach;
   }
@@ -145,6 +173,22 @@ export function sawObstaclePosition(distance,seed,reach,secondRow,flat,version=t
 function rollOpenDeck(run,distance,dt,speed,floor){
  const approach=sawTerrainAt(run.dist,run.trackSeed,run.version);
  const banks=run.version>=bankedSawRunVersion,surface=sawDeckHeight(floor,distance,run.x,run);
+ // Integrate the boost by distance. Every attainable approach speed lands on the same runway.
+ if(run.sawGrounded&&approach.booster&&distance>=approach.end&&Math.abs(run.x)<=approach.edge){
+  run.launchAt=approach.end;run.sawGrounded=false;run.sawBoostedAt=run.time;
+ }
+ if(run.launchAt!==undefined){
+  const t=(distance-run.launchAt)/flightLength;
+  if(t<1){
+   run.sawHeight=(1-t)*(122+770*t);
+   run.sawVy=(648-1540*t)*speed/flightLength;
+   return true;
+  }
+  delete run.launchAt;
+  if(surface===null)return false;
+  run.sawHeight=surface;run.sawVy=0;run.sawGrounded=true;run.sawLandedAt=run.sawBoostLandedAt=run.time;
+  return true;
+ }
  const gravity=1580+Math.max(0,speed-1180)*2.2;
  let airborne=dt,atTakeoff=approach.height;
  if(run.sawGrounded){

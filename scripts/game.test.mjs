@@ -2457,6 +2457,7 @@ test('Accuracy improves mastery and verified XP for obstacle drills, including s
   assert.equal(result.progress.drillCredit[kind],(15+Math.floor(6*accuracy/100))%13,kind);
   if(kind==='saw'){
    assert.equal(wallet.drillBest[row[0]][sawRunCourse],3);
+   assert.equal(wallet.trainingShop.clears,3);
    const rank=await f.call('/api/game?view=arcade-rankings&mode=training&course='+sawRunCourse,player).then(r=>r.json());
    assert.equal(rank['arcade-rankings'].rows[0].score,3);
   }
@@ -2543,6 +2544,7 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
   assert.equal(res.status,200);
   const {result,wallet}=await res.json();
   assert.equal(result.score,merged.board.score);
+  assert.equal(wallet.trainingShop.points,result.score);
   assert.equal(result.growth.after,50);
   assert.equal(result.progress.spike,65);
   assert.equal(wallet.difficultyResume,null);
@@ -2963,7 +2965,7 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
   const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
   assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
-  assert.equal(run.laneVersion,3);
+  assert.equal(run.laneVersion,4);
   const lane=makeLane(run);
   while(lane.status==='fighting'){
    if(!laneOrder(lane,0)&&lane.flow<7)laneOrder(lane,10);
@@ -6619,13 +6621,13 @@ test('Army visual effects leave the server combat replay unchanged',()=>{
  assert.deepEqual({...s,effects:[]},recoverLane(run,s.orders,s.tick));
 });
 
-test('All ILL prints can deploy at base income with enough GD, with per-card recharge and no Flow unlock',async()=>{
+test('Army v3 saves still deploy all ILL prints at base Flow',async()=>{
  const rows=JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../web/data/impossible.json',import.meta.url),'utf8'));
  const players=rows.map(row=>({row,training:{xp:xpAt(50)}}));
  const unit={row:armySeries[0].stages[0].row};
- const run={seriesKey:armySeries[0].key,chapter:0,towerLevel:5,players,rivals:[unit]};
+ const run={laneVersion:3,seriesKey:armySeries[0].key,chapter:0,towerLevel:5,players,rivals:[unit]};
  const s=makeLane(run);
- assert.ok(s.deck.every(c=>c.cost>=4000&&c.cost<=5000&&requiredFlow(c.cost)===1));
+ assert.ok(s.deck.every(c=>c.cost>=4000&&c.cost<=5000&&requiredFlow(c.cost,s.version)===1));
  assert.equal(new Set(s.deck.map(c=>c.cost)).size,rows.length);
  assert.ok(new Set(s.deck.map(c=>c.cooldown)).size>4);
  assert.ok(laneCard(unit).cooldown<Math.min(...s.deck.map(c=>c.cooldown)));
@@ -6640,7 +6642,7 @@ test('Overlapping melee allies swing together and lethal trades count one bounty
  const row=armySeries.flatMap(g=>g.stages).map(c=>c.row).find(row=>laneCard({row}).style==='Melee');
  const card={row};
  const s=makeLane({seriesKey:armySeries[0].key,chapter:0,players:[card,card],rivals:[card]});
- s.cash=6000;
+ s.cash=cashLimit(1);
  assert.ok(laneOrder(s,0));assert.ok(laneOrder(s,1));
  s.enemies[0].spawn=1;s.enemies[0].x=162;s.enemies[0].hp=1;
  const cash=s.cash;
@@ -6650,4 +6652,150 @@ test('Overlapping melee allies swing together and lethal trades count one bounty
  assert.equal(s.effects.filter(f=>f.bounty).length,1);
  assert.equal(s.kills,1);
  assert.equal(s.cash,cash+4+65+9*s.enemies[0].tier);
+});
+
+test('Army Flow raises the wallet limit each battle, with a reachable final tier and deterministic replay',async()=>{
+ const rows=JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../web/data/impossible.json',import.meta.url),'utf8'));
+ const players=rows.map(row=>({row,training:{xp:xpAt(50)}}));
+ const run={seriesKey:armySeries[0].key,chapter:0,towerLevel:5,players,rivals:[{row:armySeries[0].stages[0].row}]};
+ const s=makeLane(run);
+ assert.deepEqual([s.version,s.flow,s.cash],[4,1,300]);
+ assert.deepEqual(Array.from({length:7},(_,i)=>cashLimit(i+1)),[450,950,1650,2450,3300,4250,5500]);
+ assert.ok(s.deck.every(unit=>unit.cost>=4000&&unit.cost<=5000&&requiredFlow(unit.cost)>=6&&requiredFlow(unit.cost)<=7));
+ const expensive=s.deck.findIndex(unit=>unit.cost>cashLimit(6));
+ assert.ok(expensive>=0);
+ for(let i=1;i<=6;i++){
+  assert.equal(s.flow,i);
+  assert.ok(flowCost(i)<=cashLimit(i));
+  const limit=i===1?cashLimit(i):flowCost(i);
+  while(s.cash<limit&&s.status==='fighting')stepLane(s);
+  assert.equal(laneOrder(s,expensive),false);
+  assert.ok(laneOrder(s,10));
+ }
+ assert.equal(laneOrder(s,10),false);
+ while(s.cash<s.deck[expensive].cost&&s.status==='fighting')stepLane(s);
+ assert.ok(laneOrder(s,expensive));
+ assert.deepEqual(recoverLane(run,s.orders,s.tick),s);
+ assert.equal(makeLane(run).cash,300);
+});
+
+test('Economy routes preserve old links and locked machines only tease at 80% of both requirements',async()=>{
+ const {readRoute}=await import('../web/demon-tiers.js');
+ const {mineDiscovery}=await import('../web/mine-economy.js');
+ for(const [url,tier] of [['#economy','mine'],['#gacha/mine','mine'],['#gacha/upgrades','upgrades'],['#cubes','cubes']]){
+  assert.deepEqual(readRoute(url),{section:'economy',tier});
+ }
+ const reveal=(coins,cursor=0)=>mineDiscovery({coins,mine:{machines:{cursor}}});
+ const initial=reveal(0);
+ assert.equal(initial.filter(m=>m.visible).length,2);
+ assert.ok(initial.every(m=>!m.known));
+ assert.equal(reveal(initial[0].cost).filter(m=>m.visible).length,3);
+ const price=initial[1].cost;
+ assert.equal(reveal(price,9)[1].near,false);
+ assert.equal(reveal(price*.79,12)[1].near,false);
+ assert.equal(reveal(price*.8,10)[1].near,true);
+ assert.equal(reveal(price,11)[1].known,false);
+ assert.equal(reveal(price,12)[1].known,true);
+ assert.equal(reveal(price,12).filter(m=>m.visible).length,4);
+ assert.equal(reveal(0,1)[0].known,true);
+});
+
+test('Training shops debit each tier exactly once, enforce run locks and capture the selected Saw Run speed',async()=>{
+ const f=fixture(),p=await f.open(),row=(await pool('Easy'))[0];
+ f.addCards(p.id,[row]);
+ f.store(p.id,w=>{w.playerXp=playerXpAt(4);w.trainingShop={points:31000,totalPoints:31000,clears:149,totalClears:149};});
+ const buy=(id,level=0,enabled)=>f.command(p,'training.shop',{id,level,enabled,price:0});
+ const start=()=>f.command(p,'difficulty.begin',{id:row[0],version:difficultyMergeVersion});
+ assert.equal((await buy('hammer')).status,400);
+ assert.equal((await buy('boost')).status,400);
+ f.store(p.id,w=>Object.assign(w.trainingShop,{completed:true,clears:150,totalClears:150}));
+ const board=(await (await start()).json()).result;
+ assert.equal((await buy('bigger')).status,400);
+ assert.equal((await f.command(p,'difficulty.sync',{token:board.token,seq:0,leaving:true})).status,200);
+ for(const [name,level,balance] of [['hammer',0,29000],['hammer',1,25000],['undo',0,20000],['undo',1,12000],['bigger',0,0]]){
+  const res=await buy(name,level);
+  assert.equal(res.status,200,name);
+  const {wallet:{trainingShop:shop}}=await res.json();
+  assert.deepEqual([shop[name],shop.points,shop.totalPoints],[level+1,balance,31000]);
+  assert.equal((await buy(name,level)).status,400);
+ }
+ const fresh=(await (await start()).json()).result;
+ assert.deepEqual([fresh.hammers,fresh.undos,fresh.bigger],[2,3,1]);
+ assert.equal((await buy('boost',0,true)).status,400);
+ const boost=(await (await buy('boost')).json()).wallet.trainingShop;
+ assert.deepEqual([boost.clears,boost.enabled,boost.totalClears],[0,true,150]);
+ for(const enabled of [false,true]){
+  assert.equal((await buy('boost',1,enabled)).status,200);
+  const {result}=await (await f.command(p,'drill.begin',{id:row[0],kind:'saw',version:sawDrillVersion,boostStart:!enabled})).json();
+  assert.equal(result.boostStart,enabled);
+  assert.equal((await buy('boost',1,!enabled)).status,400);
+  assert.equal((await f.command(p,'drill.finish',{token:result.token,proof:{ticks:0,trace:[]}})).status,200);
+ }
+});
+
+test('Bigger balls covers ten consecutive drops including previews, undo restores its count and Hammer only spends on valid hits',async()=>{
+ const {openDifficultyRun,placeDifficultyFace,undoDifficultyFaces,useDifficultyTool}=await import('../web/level-difficulty-run.js');
+ const row=(await pool('Easy'))[0],wallet={trainingShop:{bigger:1,undo:2,hammer:2}};
+ const run=openDifficultyRun(wallet,{row,id:row[0]},0);
+ run.queue=[2,5,3,4,0,0,0,0,1,2,3,4,5];
+ const tool=(name,id,now=0)=>useDifficultyTool(wallet,run,{tool:name,pieceId:id},now);
+ const active=tool('bigger');
+ assert.deepEqual([active.tier,...active.next,active.boostLeft],[3,6,4,10]);
+ assert.throws(()=>tool('bigger'),/No size boost/);
+ const place=i=>placeDifficultyFace(wallet,run,70+140*(i%3),500*i,()=>0);
+ place(0);place(1);
+ const restored=undoDifficultyFaces(wallet,run,1000);
+ assert.deepEqual([restored.undos,restored.boostLeft,restored.tier,...restored.next],[2,10,3,6,4]);
+ for(let i=2;i<12;i++){
+  const next=place(i);
+  assert.equal(next.boostLeft,11-i);
+  assert.equal(next.tier,run.queue[0]+Number(i<11));
+  assert.equal(next.next[0],run.queue[1]+Number(i<10));
+  assert.equal(next.next[1],run.queue[2]+Number(i<9));
+ }
+ const now=5500;
+ run.board=newDifficultyBoard();
+ spawnDifficultyFace(run.board,9,110);
+ spawnDifficultyFace(run.board,8,310);
+ assert.ok(tool('hammer',99,now).missed);
+ assert.throws(()=>tool('hammer',1,now),/Hard Demon/);
+ assert.equal(run.hammers,2);
+ const hit=tool('hammer',2,now);
+ assert.equal(hit.hammers,1);
+ assert.deepEqual(hit.board.pieces.map(p=>p.tier),[9]);
+ assert.throws(()=>undoDifficultyFaces(wallet,run,now),/two more drops/);
+});
+
+test('Saw Run boost ramps triple speed, land on a clear runway and lead to two moving routes',async()=>{
+ const {sawTerrainAt,moveSawOverTerrain,sawDeckSupports,twinPlatforms,sawObstaclePosition}=await import('../web/saw-run-terrain.js');
+ for(const seed of [0,3,19,211])for(const boost of [true,false])for(const time of [0,80,260]){
+  const run=makeDrill('saw',seededRandom(seed),sawDrillVersion,boost);
+  run.time=time;
+  const floor=d=>sawTerrainAt(d,run.trackSeed,run.version);
+  const lip=3*2560+680;
+  run.dist=lip-1;
+  assert.ok(floor(run.dist).booster);
+  run.sawHeight=floor(run.dist).height;
+  let peak=0;
+  for(let i=0;i<280&&run.sawBoostLandedAt===undefined;i++){
+   const {speed}=activeDrillPace(run),at=run.dist+speed*drillStep;
+   if(i>0)assert.equal(speed,activeDrillPace({...run,launchAt:undefined}).speed*3);
+   run.time+=drillStep;
+   assert.ok(moveSawOverTerrain(run,at,drillStep,speed));
+   run.dist=at;
+   peak=Math.max(peak,run.sawHeight);
+  }
+  assert.ok(run.sawGrounded&&peak>250&&run.dist>=lip+2140&&run.dist<lip+2200);
+  assert.ok(sawObstaclePosition(lip,run.trackSeed,40,0,false,run.version)>run.dist+1000);
+  const at=5*2560+1190,deck=floor(at);
+  assert.ok(deck.bridge.twin);
+  assert.notDeepEqual(twinPlatforms(deck.bridge,time),twinPlatforms(deck.bridge,time+1));
+  for(const x of [-102,102])assert.equal(sawDeckSupports(deck,at,x,run),true);
+  assert.equal(sawDeckSupports(deck,at,0,{...run,time:0}),twinPlatforms(deck.bridge,0).some(p=>Math.abs(p.x)<=p.half));
+ }
+ const session={version:sawDrillVersion,kind:'saw',boostStart:true,seed:37,start:0};
+ const start=makeDrill('saw',seededRandom(session.seed),sawDrillVersion,true);
+ assert.equal(activeDrillPace(start).speed,390*2.5);
+ const play=(ticks,checkpoint)=>replayDrill({...session,checkpoint},{ticks,trace:[],from:checkpoint?.ticks||0},3000);
+ assert.deepEqual(play(100,play(50)),play(100));
 });

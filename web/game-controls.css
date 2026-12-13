@@ -412,3 +412,21 @@ body :is(#gameSound,[data-bsound],[data-pvp-audio],#armyRoom [data-army-act="aud
 body .game-quick-tools #gameSound{--speaker-size:38px;align-self:center;justify-self:center}
 #armyRoom [data-army-act=start] .gd-ui-icon{width:1.35em;height:1.35em;object-fit:contain}
 @media(max-width:540px),(max-height:570px){body :is([data-bsound],[data-pvp-audio],#armyRoom [data-army-act="audio"]){--speaker-size:31px}}
+
+/* Keep game controls draggable by their handlers, without native text and link dragging. */
+body,body *{-webkit-user-select:none;user-select:none}
+body :is(input,textarea,select,[contenteditable]:not([contenteditable=false])),body [contenteditable] *{-webkit-user-select:text;user-select:text}
+body img,body a{-webkit-user-drag:none}
+.headwrap nav .tab{touch-action:none;-webkit-touch-callout:none}
+.headwrap nav.sorting-tabs .tab{cursor:grabbing}
+.headwrap nav .tab.moving-tab{filter:brightness(1.28);transform:translateY(-5px);z-index:2}
+.headwrap nav .tab.target-tab{outline:3px solid #6dfff1;outline-offset:2px;filter:brightness(1.23)}
+.board-title .saved-levels{display:flex;align-items:center;gap:7px;margin-left:auto;padding:5px 11px;font-size:15px}
+.board-title .saved-levels[hidden]{display:none}
+.saved-levels img{width:23px;height:23px;object-fit:contain}
+.board-title:has(.saved-levels){flex-wrap:wrap;gap:10px}
+body .arc-heading .arc-nav[data-group=economy]{grid-template-columns:repeat(3,minmax(0,1fr))}
+body .arc-heading .arc-nav[data-group=gacha]{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:760px){
+ body .arc-heading .arc-nav[data-group=gacha]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

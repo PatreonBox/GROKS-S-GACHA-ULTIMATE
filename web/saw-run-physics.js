@@ -1,8 +1,8 @@
-import {sawObstaclePosition,sawTerrainAt,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion} from './saw-run-terrain.js';
+import {sawObstaclePosition,sawTerrainAt,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion,twinSawRunVersion} from './saw-run-terrain.js';
 
 export const firstSawRunVersion=3;
 const straightSawRunVersion=5;
-export const sawRunVersion=bankedSawRunVersion;
+export const sawRunVersion=twinSawRunVersion;
 export const sawRunCourse='saw-run';
 export const sawRunBlade={halfWidth:9,halfLength:31};
 export const sawRunXpScale=(kind,version)=>kind==='saw'&&version>=openDeckSawRunVersion?5/7:1;
@@ -38,12 +38,13 @@ export function sawRunGate(run,distance,speed){
 
 const curvedSections=['tunnel','laser','fork','chicane','shutter','switchback','pillars','slalom','portico','laser','fork','shutter'];
 const straightSections=['tunnel','laser','fork','rotor','shutter','switchback','rotor','pillars','portico','laser','rotor','shutter'];
+const twinSections=['tunnel','laser','fork','rotor','switchback','gantry','scissors','slalom','rotor','pillars','portico','stagger','laser','chicane','scissors'];
 const openDeckSections=['tunnel','laser','fork','rotor','switchback','gantry','chicane','slalom','rotor','pillars','portico','stagger','laser','switchback'];
 function obstacleGroup(run,index,distance,speed){
  // Introduce the obstacles in order. Later groups rotate with the seed.
  const openDeck=run.version>=openDeckSawRunVersion;
  const banks=run.version>=bankedSawRunVersion;
- const courseSections=openDeck?openDeckSections:run.version>=straightSawRunVersion?straightSections:curvedSections;
+ const courseSections=run.version>=twinSawRunVersion?twinSections:openDeck?openDeckSections:run.version>=straightSawRunVersion?straightSections:curvedSections;
  const loop=Math.floor((index-1)/courseSections.length);
  const type=courseSections[(index-1+loop*(1+run.trackSeed%5))%courseSections.length];
  const direction=run.random()<.5?-1:1,phase=run.random()*turn;
@@ -94,6 +95,11 @@ function modernBarriers(run,row,time,edge){
  const banks=run.version>=bankedSawRunVersion;
  const pressure=Math.min(segmented?.75:1,distance/(banks?47000:38000));
  const wall=(left,right,height,laser=false)=>({left,right,height,laser});
+ if(type==='scissors'){
+  const center=edge*(.51+.14*Math.sin(phase+time*1.46));
+  const drift=edge*.12*Math.cos(phase+time*1.46),half=edge*.115;
+  return [-1,1].map(side=>wall(side*center+drift-half,side*center+drift+half,86,true));
+ }
  if(type==='laser'){
   const half=(banks?32:39)+pressure*6-(terrain?3:0),sweep=banks?.92+pressure*.32:segmented?1.12+pressure*.38:1.62+pressure*.49;
   const mid=(edge-half-15)*Math.sin(phase+time*sweep);

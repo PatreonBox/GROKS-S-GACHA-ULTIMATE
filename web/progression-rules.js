@@ -83,7 +83,7 @@ const tracks={
  Battle:{symbol:'battle',color:'#ffab9e',href:'#battle',boost:'battle'},
  Training:{symbol:'spark',color:'#81dfda',href:'#battle/training',boost:'battle'},
  Kingdom:{symbol:'tower',color:'#a1e5aa',href:'#kingdom',boost:'mana'},
- 'Coin mine':{symbol:'mine',color:'#ffcc73',href:'#gacha/mine',boost:'mine'}
+ 'Coin mine':{symbol:'mine',color:'#ffcc73',href:'#economy/mine',boost:'mine'}
 };
 function track(group,id,name,stat,targets,describe,options={}){
  const defaults=tracks[group];
@@ -119,7 +119,7 @@ const extremeTier=difficulties.indexOf('Extreme Demon');
 const extremeCampaignStages=campaignStages.filter(stage=>stage.tier===extremeTier);
 const ownedCubeCount=wallet=>cubeCatalog.filter(cube=>ownsCube(wallet,cube.id)).length;
 const cubeWardrobe=track('Cards','cube-wardrobe','A Different Look','cubes',[[5,'Normal'],[15,'Hard'],[35,'Insane']],
- goal=>'Own '+n(goal)+' different cubes.',{href:'#gacha/cubes',icon:starterCube.icon});
+ goal=>'Own '+n(goal)+' different cubes.',{href:'#economy/cubes',icon:starterCube.icon});
 export const bannerAchievementStat={standard:'standardChests',special:'specialChests',pro:'proChests'};
 
 export const achievements=[
@@ -218,7 +218,7 @@ export const achievements=[
  track('Cards','foil-fusion','Refraction Lab','foilMerges',[[5,'Hard'],[35,'Insane'],[150,'Hard Demon']],
   goal=>'Produce '+n(goal)+' Holo or Antimatter '+plural(goal,'card')+' by merging duplicates.',{href:'#gacha/merge',symbol:'badgeRefraction',color:'#80ece7'}),
  track('Cards','gem-upgrade-pair','Reroute the Odds','upgradePair',[[10,'Hard'],[40,'Harder'],[90,'Hard Demon']],
-  goal=>'Raise both Gacha Luck and Extra Gacha Card to Level '+n(goal)+'.',{href:'#gacha/upgrades',symbol:'badgeDice',color:'#caf1ae'}),
+  goal=>'Raise both Gacha Luck and Extra Gacha Card to Level '+n(goal)+'.',{href:'#economy/upgrades',symbol:'badgeDice',color:'#caf1ae'}),
  track('Cards','foil-trades','Collector’s Post','foilTrades',[[3,'Hard'],[20,'Insane'],[75,'Medium Demon']],
   goal=>'Complete '+n(goal)+' '+plural(goal,'trade')+' with a Holo or Antimatter card on both sides.',{href:'#trading',symbol:'badgeParcel',color:'#ffc9a1'}),
  track('Battle','full-squad-wins','Everyone Comes Home','fullSquadWins',[[5,'Normal'],[35,'Harder'],[150,'Medium Demon']],
@@ -236,7 +236,7 @@ export const achievements=[
  track('Cards','extreme-apex-index','The Sharp End','extremeTop25',[[3,'Extreme Demon','Radiant']],
   goal=>'Discover '+n(goal)+' different Extreme Demon cards ranked in the AREDL top 25.',{icon:'/assets/faces/demon-extreme.webp'}),
  track('Cards',noLiferAchievement,'No Lifer','playtimeMs',[[playtimeGoalMs,'Extreme Demon','Radiant']],
-  ()=>'Accumulate 12 days (288 hours) of active playtime.',{symbol:'badgeClock',href:'#gacha/cubes'}),
+  ()=>'Accumulate 12 days (288 hours) of active playtime.',{symbol:'badgeClock',href:'#economy/cubes'}),
  track('Training','three-drill-levels','Triple Threat','tripleDrill',[[10,'Hard'],[30,'Insane'],[60,'Insane Demon']],
   goal=>'Reach Level '+n(goal)+' in Spike, Saw and Endurance training on the same card.',{symbol:'badgeThreeDrills',color:'#f1affa'}),
  extendTrack('Coin mine','machine-variety','Clockwork Orchestra','machineVariety',[[3,'Normal'],[4,'Harder'],[5,'Insane']],

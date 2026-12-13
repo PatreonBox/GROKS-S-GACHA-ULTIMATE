@@ -157,7 +157,7 @@ export function createDifficultyArt(field){
   world=difficultyWorld(modelCanvas,()=>{if(previous)draw(previous);});
   if(previous)draw(previous);
  }).catch(()=>{});
- return {draw,get reframing(){return reframing},worldX:fraction=>view.left+fraction*view.width,destroy(){
+ return {draw,get reframing(){return reframing},worldY:fraction=>view.top+fraction*(view.bottom-view.top),worldX:fraction=>view.left+fraction*view.width,destroy(){
   closed=true;resize.disconnect();modelCanvas.removeEventListener('webglcontextlost',contextLost);fallback();
  }};
 }

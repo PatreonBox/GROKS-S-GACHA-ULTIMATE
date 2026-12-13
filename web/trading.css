@@ -307,3 +307,11 @@ body .trade-room .trade-tabs{margin:0;gap:6px;align-content:start}
  .trade-room .trade-title .trade-settings-button .gd-text-art{display:none}
  .trade-room .trade-title .trade-settings-button .gd-ui-icon{width:24px;height:24px}
 }
+
+.trade-top-actions{display:grid;gap:6px;padding:6px 5px 9px}
+.trade-room .trade-top-actions .trade-card-add{--gd-plate:var(--gd-green);margin:0;min-height:38px;font-size:.82rem}
+.trade-room .trade-top-actions [data-choose-copies]{--gd-plate:var(--gd-blue)}
+.trade-room .trade-top-actions .trade-adjust{margin:0}
+.trade-room :is(.trade-receipt-banner,.trade-state)[data-state=late]{background:#653014;border-color:#ffa84b;color:#ffe2b5}
+.trade-room .trade-receipt-banner[data-state=declined]{background:#612238;border-color:#ff8392}
+.trade-room .trade-receipt-banner[data-state=completed]{background:#145635;border-color:#98f24e}

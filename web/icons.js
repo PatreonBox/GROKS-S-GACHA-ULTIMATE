@@ -74,7 +74,7 @@ export function ratingLabel(value,platformer=false){
  return '<span class="gd-rating" aria-label="'+label+'" title="'+label+'">'+count+' '+ratingIcon(platformer)+'</span>';
 }
 const uiArt={
- list:'menu-list',bookmark:'saved-folder',copy:'copy-level',slidePlay:'slide-play',slidePause:'slide-pause',
+ shopBag:'cube-shop-bag',list:'menu-list',bookmark:'saved-folder',copy:'copy-level',slidePlay:'slide-play',slidePause:'slide-pause',
  accountSettings:'account-settings',largeInfo:'info-large',trash:'trash',addCopy:'add-copy',removeCopy:'remove-copy',claim:'claim',
  zoomIn:'zoom-in',zoomOut:'zoom-out',musicOn:'music-on',musicOff:'music-off',audioOn:'audio-on',audioOff:'audio-off',
  settingsCog:'settings-cog',buildings:'building-wall',residents:'kingdom-residents',house:'house-tab',buildTools:'build-tools',
@@ -88,6 +88,8 @@ const uiArt={
  playerXp:'player-xp',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
 };
 export function ico(k){
+ const art={fire:'/interface-art/mine/gd/fire.webp',hammer:'/arcade-art/collectibles/GJ_hammerIcon_001.png',chart:'/assets/ui/economy-chart.png'};
+ if(Object.hasOwn(art,k))return '<img class="gd-ui-icon" src="'+art[k]+'" alt="" aria-hidden="true">';
  if(k==='kingdom')return '<img class="gd-ui-icon" src="/interface-art/branding/winter-castle.webp" alt="" aria-hidden="true">';
  if(k==='musicNote')return '<img class="gd-ui-icon" src="/interface-art/music-note.png" alt="" aria-hidden="true">';
  if(k==='check'||k==='cross')return '<img class="gd-ui-icon" src="/interface-art/status-'+k+'.png" alt="" aria-hidden="true">';

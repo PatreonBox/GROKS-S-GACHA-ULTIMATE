@@ -1,3 +1,4 @@
+import {trainingShop} from './training-shop.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
 import {gdText,setGdText} from './gd-text.js';
@@ -16,12 +17,12 @@ import {compactStat as compact} from './display-numbers.js';
 const leftKeys=new Set(['ArrowLeft','KeyA']),rightKeys=new Set(['ArrowRight','KeyD']);
 const instructions={
  spike:'Hold Space or Charge. Release at the gold notch when the wall enters range.',
- saw:'Use A/D or drag to steer. Gold ramps launch you. Go around orange-rimmed holes.',
+ saw:'A/D or drag to steer. Pick a moving platform, dodge orange gaps and ride the pink ramps at 3× speed.',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
 import {arcadeSettingsButton} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
-export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){
+export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,onCheckpoint,onFinish,onClose,avatar=starterCube}){
  const drill=drillTypes[kind],forge=kind==='spike',saw=kind==='saw',portal=kind==='endurance';
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
@@ -52,10 +53,26 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  const keys=new Set(),pointerDirs=new Map();
  let pointer=null,ticks=0,trace=[],recordedAxis=0,verified=0,checkpoint=null,pendingProof=null,retryAt=0;
  const guide=installMinigameGuide(dialog,drillGuide(kind,drill),pause);
+ const shop=document.createElement('button');
+ if(saw){
+  shop.className='outline saw-shop';setGameAction(shop,'Shop','shopBag');
+  dialog.querySelector('.minigame-actions').prepend(shop);
+  shop.onclick=()=>{
+   if(!['done','ready'].includes(phase))return;
+   resultPanel.cancelRetry();
+   trainingShop('saw',getWallet(),sound,next=>{applyWallet(next);if(phase==='ready')preview();});
+  };
+ }
+ function preview(){
+  const enabled=getWallet?.().trainingShop?.enabled;
+  if(saw)run=makeDrill(kind,Math.random,drillVersion(kind),enabled);
+  render(true);
+ }
  const gamePause=mountArcadePause(dialog,{sound,music,pause,resume:play,retry:()=>bank('restart'),
   leave:exit,exit,pauseRetry:resultPanel.pauseRetry,leaveLabel:'Bank and exit'});
  function render(force=false){
   view?.draw(run,force,saw&&phase==='running'?carry:0);
+  if(saw)shop.disabled=!['ready','done'].includes(phase);
   const pace=activeDrillPace(run),gate=activeDrillGate(run);
   setGdText(score,compact(run.score)+' cleared');
   setGdText(speed,Math.round(pace.speed/drillPace(kind,0).speed*100)+'% speed');
@@ -74,6 +91,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   }
   let caption='';
   if(phase==='saving'&&bankReason==='crash')caption=run.failure==='fall'?'Saw you later!':portal&&run.inverted?'Clamped!':'Run ended';
+  else if(phase==='running'&&run.launchAt!==undefined)caption='3x Boost!';
   else if(phase==='running'&&run.time-flashAt<.45&&run.lastGate)caption=run.lastGate.quality==='perfect'?'Perfect':'Clear';
   banner.hidden=!caption;
   if(caption)setGdText(banner,caption);
@@ -172,7 +190,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    phase='done';
    best=Math.max(best,outcome.score);
    if(reason==='restart'){void start();return;}
-   label.textContent='';showSummary(outcome);
+   label.textContent=saw?'+'+outcome.score+' clears · '+(getWallet().trainingShop?.clears||0)+' in shop':'';showSummary(outcome);
    button('Run again',()=>gamePause.restart(start),'retry');button('Back to Upgrades',exitLevel);resultPanel.controls(actions);render();
    if(reason==='crash')resultPanel.retryOnCrash(start,falling?performance.now():endedAt);
   }catch(e){
@@ -190,7 +208,10 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
   while(carry>=drillStep){
    if(axis!==recordedAxis){trace.push([ticks,'axis',axis]);recordedAxis=axis;}
    const charge=run.charge,released=run.pressed;
+   const flying=run.launchAt!==undefined;
    stepDrill(run,drillStep,axis);ticks++;carry-=drillStep;
+   if(!flying&&run.launchAt!==undefined)playPortalCue('drillPortal',{rate:1.45,level:.76});
+   if(flying&&run.sawBoostLandedAt===run.time)playPortalCue('drillPerfect',{level:.65,rate:.85});
    if(forge&&run.event)view?.strike(run,charge,released);
    if(run.event?.quality==='miss'){
     const lostAttempt=run;
@@ -211,7 +232,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  }
  async function start(){
   if(!canvas||!['ready','done'].includes(phase))return;
-  resultPanel.reset();phase='starting';music?.rewind();actions.replaceChildren();summary.hidden=true;label.textContent='';resultPanel.loading('Preparing attempt');
+  resultPanel.reset();phase='starting';shop.disabled=true;music?.rewind();actions.replaceChildren();summary.hidden=true;label.textContent='';resultPanel.loading('Preparing attempt');
   sound.playGameStart({level:.62});sound.prepareGame('gdDeath');sound.prepareGame('arenaCore');
   if(forge)for(const clip of ['forgeCharge',...hammerSamples])sound.prepareGame(clip);
   if(portal){
@@ -222,9 +243,9 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
    token=started.token;
    if(!dialog.open){await onFinish(token,{ticks:0,trace:[]});return}
    ticks=0;trace=[];recordedAxis=0;verified=0;checkpoint=null;pendingProof=null;retryAt=0;
-   run=makeDrill(kind,seededRandom(started.seed),started.version??1);flashAt=-Infinity;render();resultPanel.attempt();play();
+   run=makeDrill(kind,seededRandom(started.seed),started.version??1,started.boostStart);flashAt=-Infinity;render();resultPanel.attempt();play();
    if(guide.open||gamePause.settings.open)pause();
-  }catch(e){if(dialog.open){resultPanel.loading();phase='ready';label.textContent=e.message;button('Try again',start,'retry')}}
+  }catch(e){if(dialog.open){resultPanel.loading();phase='ready';shop.disabled=false;label.textContent=e.message;button('Try again',start,'retry')}}
  }
  function keydown(e){
   if(phase!=='running')return;
@@ -286,7 +307,7 @@ export function openDrill({kind,name,best=0,sound,onStart,onCheckpoint,onFinish,
  },{once:true});
  dialog.showModal();resize.observe(field);
  label.textContent=canvas?instructions[kind]+' One miss ends the run.':'The 3D playfield is unavailable in this browser.';
- if(canvas){button('Begin run',start,'gamePlay').focus({preventScroll:true});render(true)}
+ if(canvas){button('Begin run',start,'gamePlay').focus({preventScroll:true});preview()}
  guide.welcome();
  return dialog;
 }

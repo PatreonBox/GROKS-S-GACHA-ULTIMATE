@@ -6,7 +6,7 @@ import {mineCoin,purchaseMineMachine,purchaseMineSkill} from './pack-engine.js';
 import {rewardOrigin} from './reward-flight.js';
 import {formatCoins,roundCoins} from './coin-economy.js';
 import {
- mineMachines,mineSkills,mineMilestone,mineLevelCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
+ mineDiscovery,mineMachines,mineSkills,mineMilestone,mineLevelCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
  mineMachineRate,mineMachineLock,mineSkill,mineMilestoneProgress,mineUnlockProgress,mineTapBonus,mineNextMachine,
  mineEarnings,mineSavingsGoal,mineWorkLabel,quoteMachine,quoteMineSkill
 } from './mine-economy.js';
@@ -27,9 +27,9 @@ const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const goalKey='gdlb.mine-goal';
 
 function machineCard(machine){
- return '<article class="mine-machine" data-machine="'+machine.id+'" style="--machine:'+machine.color+'">'+
+ return '<article class="mine-machine" hidden data-machine="'+machine.id+'" style="--machine:'+machine.color+'">'+
   '<div class="mine-machine-head"><i><img src="'+machine.art+'" alt=""></i><b data-owned>0</b></div>'+
-  '<h3>'+gdText(machine.name)+'</h3><p>'+machine.action+'</p><strong data-output></strong>'+
+  '<div class="mine-secret"><strong>'+gdText('???')+'</strong><small></small></div><h3>'+gdText(machine.name)+'</h3><p>'+machine.action+'</p><strong data-output></strong>'+
   '<div class="mine-machine-milestone"><small data-milestone></small><progress max="1" value="0" aria-label="'+machine.name+' output milestone"></progress></div>'+
   '<button type="button" class="primary sheet-control gd-sprite-button" data-buy-machine="'+machine.id+'" disabled></button></article>';
 }
@@ -138,11 +138,13 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  }
  function paintUnlock(){
   const unlock=mineUnlockProgress(wallet.mine);
+  const unknown=unlock&&(!unlock.ready||coins<unlock.cost);
+  view.nextArt.classList.toggle('mine-silhouette',!!unknown);
   if(view.nextArt.dataset.machine!==(unlock?.machine.id||'')){
    view.nextArt.dataset.machine=unlock?.machine.id||'';
    view.nextArt.innerHTML=unlock?'<img src="'+unlock.machine.art+'" alt="">':ico('check');
   }
-  setGdText(view.nextName,unlock?.machine.name||'All machines unlocked');
+  setGdText(view.nextName,unknown?'???':unlock?.machine.name||'All machines unlocked');
   const goal=unlock?.ready?unlock.cost:unlock?.need||1;
   const value=unlock?(unlock.ready?Math.min(goal,coins):Math.min(goal,unlock.owned)):1;
   view.nextProgress.max=goal;
@@ -153,7 +155,20 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  function paintPurchases(){
   if(!active()||!wallet)return;
   const mine=wallet.mine,estimated={...wallet,coins};
-  for(const {machine,button} of view.machines){
+  const states=mineDiscovery(estimated);
+  for(const [i,{machine,button,element}] of view.machines.entries()){
+   const {known,visible,cost:firstPrice,near}=states[i];
+   if(element.hidden===visible)element.hidden=!visible;
+   if(!visible)continue;
+   element.classList.toggle('undiscovered',!known);
+   element.classList.toggle('mine-tease',near);
+   if(!known){
+    const lock=mineMachineLock(mine,machine.id);
+    const hint=lock&&!states[i-1]?.known?'Unlock the previous machine':lock;
+    text(element.querySelector('.mine-secret small'),hint||(near?'Almost there':'Save to reveal'));
+    setPrice(button,'Locked',true,firstPrice,'Mystery machine · '+number(firstPrice)+' coins');
+    continue;
+   }
    const level=machineOwned(mine,machine.id),lock=mineMachineLock(mine,machine.id);
    const {count,cost,affordable}=quoteMachine(estimated,machine.id,mode);
    if(lock||level>=mineLevelCap){setPrice(button,lock||'Max owned',true);continue}
@@ -312,7 +327,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   }
   const nextMachine=mineNextMachine(mine);
   view.goalShortcut.disabled=!nextMachine;
-  view.goalShortcut.title=nextMachine?'Use the price of the next '+nextMachine.name:'All machines maxed';
+  view.goalShortcut.title=nextMachine?'Use the next purchase price':'All machines maxed';
   paintGoal();
   paintUnlock();
   paintTree();
@@ -436,6 +451,33 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   }catch(error){announce(error.message)}
   finally{purchased=false;buying=false;paintPurchases()}
  }
+ function showStats(){
+  if(!wallet||view.stats?.open)return;
+  const panel=view.stats=document.createElement('dialog');
+  panel.className='training-store mine-stats';
+  panel.setAttribute('aria-label','Coin mine stats');
+  const mine=wallet.mine,rate=mineWalletRate(wallet);
+  const crew=mineMachines.filter(m=>machineOwned(mine,m.id));
+  const cells=[
+   ['coin','Balance',balanceLabel(coins)],
+   ['coinMine','Per tap',rateLabel(mineTapPower(mine))],
+   ['chart','Per second',rateLabel(rate)],
+   ['clock','Per hour',rateLabel(rate*3600)],
+   ['buildTools','Machines',number(crew.reduce((n,m)=>n+machineOwned(mine,m.id),0))],
+   ['skillTree','Skills',mineSkills.filter(s=>skillOwned(mine,s.id)).length+' / '+mineSkills.length],
+   ['clock','Time online with machines',mineWorkLabel(mine?.workMs||0)],
+   ['house','Away limit',mineAwayLimit/3600000+' hours']
+  ];
+  panel.innerHTML=`<section class="gd-list-board"><header><h2>${gdText('Coin mine stats')}</h2>
+   <button class="outline" data-dismiss aria-label="Close">${ico('exit')}</button></header>
+   <dl>${cells.map(([icon,label,value])=>`<div><dt>${ico(icon)}${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+   <h3>${gdText('Machine output','gold')}</h3>
+   ${crew.length?`<dl>${crew.map(m=>`<div><dt><img src="${m.art}" alt="">${m.name} ×${machineOwned(mine,m.id)}</dt><dd>${rateLabel(mineMachineRate(mine,m.id))} / s</dd></div>`).join('')}</dl>
+   <p>Individual rates exclude global bonuses.</p>`:'<p>Buy your first machine to earn while you play.</p>'}</section>`;
+  document.body.append(panel);
+  panel.querySelector('button').onclick=()=>panel.close();
+  panel.onclose=()=>panel.remove();panel.showModal();
+ }
  function show(body,next){
   root=body;
   treeMark=null;
@@ -446,7 +488,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<div class="mine-readout">'+coin+'<strong id="mineBalance">…</strong><span>coins</span></div>'+
    '<div class="mine-income"><b data-rate>0</b><span>coins per second</span><b class="mine-passive" data-mine-income hidden></b></div>'+
    '<p>Tap to earn coins. Your machines can store up to '+mineAwayLimit/3_600_000+' hours of earnings while you’re away.</p><p class="mine-tap-bonus" data-tap-bonus></p>'+
-   '<div class="mine-links"><button type="button" class="outline" id="codeEntry">'+gdText('Enter code')+'</button>'+
+   '<div class="mine-links"><button type="button" class="outline" data-mine-stats>'+ico('chart')+gdText('Stats')+'</button><button type="button" class="outline" id="codeEntry">'+gdText('Enter code')+'</button>'+
    '<button type="button" class="primary" data-tree-jump>'+ico('skillTree')+' '+gdText('Skill tree')+'</button></div>'+
    '</div><div class="mine-scene"><canvas class="mine-model" aria-hidden="true"></canvas><div class="mine-rings"></div><div class="mine-platform"></div><div class="mine-cursors" data-cursors aria-hidden="true"></div>'+
    '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span><i class="mine-aim" aria-hidden="true" hidden></i></button>'+
@@ -515,6 +557,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    if(button.id==='mineHit'){tapCoin(event,button);return}
    if(button.id==='codeEntry'){onCode();return}
    const data=button.dataset;
+   if('mineStats'in data){showStats();return}
    if('mineGoalNext'in data){
     const machine=mineNextMachine(wallet.mine);
     if(machine){view.goalInput.value=quoteMachine(wallet,machine.id).cost;saveGoal()}
@@ -534,6 +577,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   if(next)setWallet(next);else paintTree();
  }
  function leave(){
+  view?.stats?.close();
   clearTimeout(gainTimer);tapTotal=0;balancePulse?.cancel();balancePulse=null;
   clearTimeout(balanceTimer);cancelAnimationFrame(balanceFrame);
   balanceTimer=balanceFrame=0;balanceShown=balanceTarget=undefined;project=false;

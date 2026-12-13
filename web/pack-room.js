@@ -331,8 +331,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    activity=next;updateSectionAlerts();
   }).catch(()=>{if(request===activityRequest){activityKey='';activityRetryAt=Date.now()+15000;}});
  }
+ const isEconomy=()=>['mine','upgrades','cubes'].includes(view);
  function sectionNav(){
-  return '<nav class="arc-nav" aria-label="Gacha sections">'+tabLinks.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#gacha'+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art"><span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+
+  const economy=isEconomy(),category=economy?'economy':'gacha';
+  const links=tabLinks.filter(([id])=>['mine','upgrades','cubes'].includes(id)===economy);
+  return '<nav class="arc-nav" data-group="'+category+'" aria-label="'+(economy?'Economy':'Gacha')+' sections">'+links.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#'+category+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art"><span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+
    (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
  function page(next,options={}){
@@ -357,7 +360,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    return false;
   }
   if(routeLocked){
-   const heading=combat?'Battle mode':home?'Kingdom':'Gacha';
+   const heading=combat?'Battle mode':home?'Kingdom':isEconomy()?'Economy':'Gacha';
    root.innerHTML='<div class="arc-heading"><h1>'+gdText(heading)+'</h1>'+(!combat&&!home?'<div class="arc-nav-tools">'+sectionNav()+'</div>':'')+
     '</div>'+(combat?battleNavigation(next==='battle'?'battle':next,playerLevel):'')+lockedPage(features[feature],combat?'#battle':'#gacha');
    updateSectionAlerts();
@@ -367,7 +370,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   sound.preload();
   const destination=next==='vault'?'index':next;
   if(tabLinks.some(([key])=>key===destination))markGuide(tabVisit(destination));
-  root.innerHTML='<div class="arc-heading"><h1>'+gdText('Gacha')+'</h1><div class="arc-nav-tools">'+sectionNav()+'</div></div><div id="arcBody"></div>';
+  root.innerHTML='<div class="arc-heading"><h1>'+gdText(isEconomy()?'Economy':'Gacha')+'</h1><div class="arc-nav-tools">'+sectionNav()+'</div></div><div id="arcBody"></div>';
   if(['banners','keys','banner-test'].includes(view)){
    const owner=!byId('openAdminTools').hidden,host=byId('arcBody');
    if(view==='keys')banners.show(host,view,wallet,owner);
@@ -430,7 +433,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   byId('arcBody').innerHTML='<div class="coin-pack-shop"><div class="pack-shelf" role="group" aria-label="Choose a gacha pack">'+shelf+'</div>'+
    '<div class="shop-display" style="'+colors(pack)+'"><div class="foil-stage" id="foilStage"><div class="pack-scene-caption" id="packSceneCaption" hidden></div><div class="package-float" id="previewPile">'+wrapper(pack,'preview')+'</div><div class="turn-handle" role="group" tabindex="0"></div><div class="turn-tools"><span>Drag to rotate</span><button type="button" class="outline" data-reset-view aria-label="Reset pack rotation">Reset view</button></div></div>'+
    '<div class="pack-info"><h2>'+gdText(pack.name+' Pack')+'</h2><p class="pack-range" id="packPeak"></p><p class="pack-stock-detail" id="packStockDetail" title="Refills 1 pack per minute online or every 10 minutes away."></p><div class="quantity-label">'+gdText('Packs per pull')+'</div><div class="qty-options" role="group" aria-label="Packs per pull">'+quantityButtons+'</div><button class="primary purchase" id="buyPack"></button><div class="buy-hint" id="buyHint" role="status"></div><div class="pack-xp">'+ico('playerXp')+' <b>+'+packPlayerXp(pack.id)+' XP</b> per eligible pack</div><p class="pack-xp-allowance" id="packXpAllowance" title="All pack tiers share this rolling 60-minute allowance."></p><div class="gem-return">'+formatDrawOdds(holoPercent)+' Holo · '+formatDrawOdds(antimatterPercent)+' Antimatter per card</div>'+(pack.id==='godly'?'<a class="vault-shop-link" href="#gacha/vault">??? Secret vault</a>':'')+'</div></div>'+
-   '<div class="coin-odds-row"><section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>'+gdText('Difficulty odds')+'</h3>'+(pack.id==='godly'?'<span>Impossible · 10 in 1 million per eligible card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#gacha/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section><div class="coin-pack-feed"></div></div></div>';
+   '<div class="coin-odds-row"><section class="odds-panel" style="'+colors(pack)+'"><div class="odds-heading"><h3>'+gdText('Difficulty odds')+'</h3>'+(pack.id==='godly'?'<span>Impossible · 10 in 1 million per eligible card.</span>':'')+'<a id="luckStatus" class="luck-link" href="#economy/upgrades"></a></div><p class="drop-access-note" id="packDropAccess"></p><div class="odds-groups" id="oddsTable"></div><details class="rank-odds"><summary>Extreme Demon rank odds per card</summary><div id="rankOdds"></div></details></section><div class="coin-pack-feed"></div></div></div>';
   announcements.show(byId('arcBody').querySelector('.coin-pack-feed'),true);
   previewModel=mountPack(byId('previewPile').firstElementChild,pack,'preview');
   stockStamp='';updatePurchase();bindTurntable(byId('foilStage'),'pack',(yaw,pitch)=>previewModel?.rotate(yaw,pitch));
@@ -587,7 +590,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    '<b>'+gdText('Pull '+count+' '+plural(count))+'</b><span>'+coin+number(cost)+'</span>';
   byId('buyHint').innerHTML=walletError?enc(walletError):!wallet?'Loading wallet…':
    lockedPack?'Reach Level '+requirement+' for '+selected.name+' packs.':!availability.quantity?'Refills 1 pack per minute online or every 10 minutes away.':count>availability.quantity?'Wait for more stock or choose a smaller pull.':!count||cost>displayedCoins?'You need more coins. '+
-    (locked('mine')?'Earn coins in Battle mode.':'<a href="#gacha/mine">Visit the mine</a>'):'';
+    (locked('mine')?'Earn coins in Battle mode.':'<a href="#economy/mine">Visit the mine</a>'):'';
  }
  async function purchase(){
   if(busy||!wallet)return;

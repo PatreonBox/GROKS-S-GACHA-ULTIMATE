@@ -220,3 +220,19 @@ export function buyMineSkill(wallet,id,now=Date.now()){
  mine.skills[id]=true;
  return skill;
 }
+
+// Reveal two silhouettes beyond the furthest machine the player can use.
+// Visibility follows single purchases even when the bulk selector is active.
+export function mineDiscovery(wallet){
+ const {mine,coins}=wallet;
+ let last=-1;
+ const states=mineMachines.map((machine,i)=>{
+  const {id}=machine,owned=machineOwned(mine,id),cost=machinePriceAt(machine,0);
+  const parent=byId.get(id).parent;
+  const progress=parent?machineOwned(mine,parent.id)/machine.after:1;
+  const known=!!owned||progress>=1&&coins>=cost;
+  if(known)last=i;
+  return {known,cost,near:!known&&progress>=.8&&coins>=cost*.8};
+ });
+ return states.map((state,i)=>({...state,visible:i<=last+2}));
+}

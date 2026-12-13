@@ -1,6 +1,6 @@
 import {drillAppearance} from './drill-appearance.js';
 import {paintDrillPlatform} from './drill-platform.js';
-import {drillPace,drillViewScale,sawRadius,sawWheelHeight} from './drill-physics.js';
+import {activeDrillPace,drillViewScale,sawRadius,sawWheelHeight} from './drill-physics.js';
 import {createGeometry,rendererFor,orientation,viewMatrix} from './scene-gl.js';
 import {updateGraphicsNotice} from './graphics-view.js';
 import {paintDrillWorld,gravityRise,portalCubeHeight} from './drill-world-models.js';
@@ -95,7 +95,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   if(!force&&renderer.kind==='software'&&now-last<29)return;
   last=now;
   const sawRun=kind==='saw'&&run.version>=firstSawRunVersion;
-  const pace=drillPace(kind,run.time,run.version);
+  const pace=activeDrillPace(run);
   let camera,pose;
   if(sawRun){
    // Draw between simulation ticks. Input and server replays still use the fixed-step state.

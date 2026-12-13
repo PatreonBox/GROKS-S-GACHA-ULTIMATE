@@ -136,7 +136,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    '<button type="button" class="iconbtn" aria-label="Close Mana Orb help" autofocus>'+ico('x')+'</button></div>'+
    (shortage?'<p class="cube-mana-shortage">'+cube.name+' needs <b>'+compactStat(shortage)+' more Mana Orbs</b>.</p>':'')+steps+
    '<div class="cube-mana-actions"><a class="sheet-control cube-button cube-equip" href="#kingdom">'+gdText('Open Kingdom')+ico('right')+'</a>'+
-   (!hasForge&&wallet.coins<forgePrice?'<a class="sheet-control cube-button" href="#gacha/mine">'+gdText('Earn coins')+'</a>':'')+'</div>';
+   (!hasForge&&wallet.coins<forgePrice?'<a class="sheet-control cube-button" href="#economy/mine">'+gdText('Earn coins')+'</a>':'')+'</div>';
   const close=()=>dialog.close();
   dialog.querySelector('button').onclick=close;
   for(const link of dialog.querySelectorAll('a'))link.onclick=close;

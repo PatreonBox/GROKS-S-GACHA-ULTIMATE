@@ -12,7 +12,7 @@ import {updatedCollectionRep,collectionPower,discordAvatar,rankingVersion} from 
 import {browseCollection,exchangeCards,readBundle,snapshotBundle,tradableCopies,validCardId,validFinish,verifyTradeSerials} from './trade-cards.mjs';
 import {seedAchievements,updateAchievements} from './progression.mjs';
 import {addMarketQuotes,browseMarket,marketQuotes,tradeSamples} from './trade-market.mjs';
-import {annotateTradeOverlaps,tradeOverlapCheck} from './trade-overlaps.mjs';
+import {annotateTradeOverlaps,tradeOverlapCheck,closeCompetingTrades} from './trade-overlaps.mjs';
 
 const offerLifetime=48*86_400_000;
 const offerLimit=25;
@@ -45,7 +45,9 @@ function readyPair(viewer,other,discordOnly){
  return {mine,theirs};
 }
 
-function statusAt(trade,now){return trade.status==='pending'&&trade.expires_at<=now?'expired':trade.status;}
+function statusAt(trade,now){
+ if(trade.status==='cancelled'&&trade.closed_reason==='late')return 'late';
+ return trade.status==='pending'&&trade.expires_at<=now?'expired':trade.status;}
 function tradeSummary(row,viewer,now){
  const outgoing=row.sender_id===viewer;
  return {id:row.trade_id,direction:outgoing?'outgoing':'incoming',status:statusAt(row,now),createdAt:row.created_at,
@@ -292,6 +294,7 @@ async function acceptTrade(db,trade,context,now,overlapConfirmed){
    WHERE trade_id=? AND ${openOffer} AND ${currentProfile} AND ${currentProfile} AND (${overlap.sql})<=?`)
   .bind(now,writeId,payload(receipts.slice(0,gave.length)),payload(receipts.slice(gave.length)),eligible,id,now,
    sender.player_id,sender.revision,recipient.player_id,recipient.revision,...overlap.params,overlapConfirmed??0),
+ closeCompetingTrades(db,overlap,now,id,writeId),
  ...transferWrites(db,{record:sender,wallet:a,records:left,changes:aChanges},id,writeId,now),
  ...transferWrites(db,{record:recipient,wallet:b,records:right,changes:bChanges},id,writeId,now)];
  if(eligible)writes.push(db.prepare(`UPDATE game_trade_items AS i SET sample=(
@@ -311,6 +314,7 @@ async function resolveTrade(db,viewer,id,action,context,overlapConfirmed){
   if(permitted!==viewer.player_id)reject('This action is unavailable for this trade.',403);
   const current=statusAt(trade,now);
   if(current===status)return {trade:await describeTrade(db,trade,viewer.player_id,now)};
+  if(current==='late')reject('Too late. Another trade already took this copy.',409);
   if(current!=='pending')reject('This offer is already '+current+'.',409);
   const result=action==='accept'?await acceptTrade(db,trade,context,now,overlapConfirmed):{updated:Boolean((await db.prepare(`UPDATE game_trades
    SET status=?,resolved_at=? WHERE trade_id=? AND ${openOffer}
@@ -357,6 +361,11 @@ export async function trading(db,viewer,url,body,context){
   return {enabled,players:enabled?await tradingFriends(db,viewer.player_id,{discordEnabled:context.discordOnly,testRankingOwners:context.testRankingOwners}):[]};
  }
  if(['incoming','outgoing','history'].includes(view))return listTrades(db,viewer.player_id,view,page,now,JSON.parse(viewer.wallet).progressResetAt||0);
+ if(view==='status'){
+  const row=ownedTrade(isUuid(id)&&await one(db,'SELECT status,closed_reason,expires_at,created_at,sender_id,recipient_id FROM game_trades WHERE trade_id=?',id),viewer.player_id);
+  if(row.created_at<(JSON.parse(viewer.wallet).progressResetAt||0))reject('Trade not found.',404);
+  return {status:statusAt(row,now)};
+ }
  if(view==='detail'){
   const trade=ownedTrade(isUuid(id)&&await getTrade(db,id),viewer.player_id);
   if(trade.created_at<(JSON.parse(viewer.wallet).progressResetAt||0))reject('Trade not found.',404);

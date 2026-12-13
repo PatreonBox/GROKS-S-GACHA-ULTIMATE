@@ -21,7 +21,7 @@ import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
 import {activeDrillGate,drillPace,drillStep,makeDrill,sawRadius,stepDrill} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunContact,sawRunRoad,sawRunRotor,sawRunVersion} from '../web/saw-run-physics.js';
-import {moveSawOverTerrain,openDeckSawRunVersion,sawBridgePose,sawBridgeSupports,sawDeckHeight,sawDeckSupports,sawTerrainAt} from '../web/saw-run-terrain.js';
+import {bankedSawRunVersion,moveSawOverTerrain,openDeckSawRunVersion,sawBridgePose,sawBridgeSupports,sawDeckHeight,sawDeckSupports,sawTerrainAt} from '../web/saw-run-terrain.js';
 import {drillInput,replayDrill,replayEndlessRemix,replayRemix,seededRandom} from '../web/game-replay.js';
 import {paintArenaImpactLines} from '../web/arena-impact-lines.js';
 import {arenaParticleProfile,paintArenaBurst} from '../web/arena-particles.js';
@@ -585,10 +585,10 @@ test('Saw Run gives earlier obstacles more room before reaching 500 percent',()=
  assert.ok(sawRunRoad(40000,run.trackSeed,3).edge>sawRunRoad(40000,run.trackSeed,4).edge);
 });
 
-test('Seeded Saw Run ramps arc over empty gaps and land before the next obstacle',()=>{
+test('Saved v9 Saw Run ramps arc over empty gaps and land before the next obstacle',()=>{
  const starts=new Set(),widths=new Set(),holes=new Set();let height=0,checked=0;
  for(let seed=0;seed<34;seed++)for(const speed of [448.5,720,1100,1534,1950]){
-  const run=makeDrill('saw',seededRandom(seed),sawRunVersion);
+  const run=makeDrill('saw',seededRandom(seed),bankedSawRunVersion);
   let takeoff=null,landed=0;
   while(run.dist<17800){
    const grounded=run.sawGrounded,at=run.dist+speed*drillStep;

@@ -10,7 +10,7 @@ const routeControls={
  [banner]:['[data-select-banner="standard"]:enabled','.tab[data-tab="gacha"]:not([aria-current])'],
  '#gacha/collection':['[data-gacha-tab="collection"]'],
  '#gacha/history':['[data-gacha-tab="history"]'],
- '#gacha/cubes':['[data-gacha-tab="cubes"]'],
+ '#economy/cubes':['[data-gacha-tab="cubes"]','.tab[data-tab="economy"]'],
  '#progression':['#progressionTab:not([aria-current])'],
  '#leaderboard':['#mainMenuTab:not([aria-current])']
 };
@@ -26,7 +26,7 @@ const tour=[
  {title:'Player Level 1',text:'You cleared your first battle. Earn player XP from battles and pulls to unlock new areas.',focus:'#playerProgress',route:realm},
  {title:'My Cards',text:'Open any card to see its stats, moves, and unlock levels. Use search to find a specific level.',route:'#gacha/collection',selector:'#binderResults .card-gallery',focus:'#cardSearch'},
  {title:'Pull history',text:'See what you drew, which banner it came from, and the odds you rolled.',route:'#gacha/history',selector:'.history-content',focus:'.history-switch'},
- {title:'Cube shop',text:'Equip cubes here at Player Level 8. The shop uses Mana Orbs from your Kingdom.',route:'#gacha/cubes',focus:'.gacha-tabs a[href="#gacha/cubes"],a[href="#gacha/cubes"]'},
+ {title:'Cube shop',text:'Equip cubes here at Player Level 8. The shop uses Mana Orbs from your Kingdom.',route:'#economy/cubes',focus:'.gacha-tabs a[href="#economy/cubes"],a[href="#economy/cubes"]'},
  {title:'Progression',text:'Look here for your next unlocks. Arena and PvP open at Player Level 8.',route:'#progression',focus:'.progression-player'},
  {title:'Leaderboards',text:'The Menu has the difficulty lists and player rankings.',route:'#leaderboard',selector:'#mainMenuTab',focus:'#mainMenuTab'},
  {title:'Your profile',text:'Your rank, badges, and card showcase are here.',open:'#openPlayerProfile',dialog:'#playerProfile',focus:'.player-profile-heading'},

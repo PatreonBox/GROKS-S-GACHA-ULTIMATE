@@ -1,4 +1,4 @@
-export const difficultyMergeVersion=5;
+export const difficultyMergeVersion=6;
 export const difficultyMergeCourse='level-difficulty';
 export const difficultyWidth=420;
 export const difficultyHeight=516;
@@ -158,7 +158,11 @@ export function stepDifficultyBoard(board,count,onMerge,{settleSpill=false}={}){
   const serial=board.serial;
   for(const p of board.pieces){
    p.vy=Math.min(21,p.vy+.166);
-   p.vx*=.998;p.spin*=.988;
+   // Rolling resistance is strongest where a face rests on the floor.
+   const r=difficultyFaces[p.tier].radius;
+   const grounded=p.side===0&&p.y+r>=difficultyHeight-.5&&Math.abs(p.vy)<1;
+   p.vx*=grounded?.938:.992;
+   p.spin=clamp(p.spin*(grounded?.90:.958),-2.4/r,2.4/r);
    p.x+=p.vx;p.y+=p.vy;p.angle=(p.angle+p.spin)%turn;
   }
   for(let pass=0;pass<5;pass++){

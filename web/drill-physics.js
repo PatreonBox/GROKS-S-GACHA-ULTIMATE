@@ -1,5 +1,5 @@
 import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion} from './saw-run-physics.js';
-import {moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion} from './saw-run-terrain.js';
+import {moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion,twinSawRunVersion} from './saw-run-terrain.js';
 
 export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
@@ -36,8 +36,14 @@ export function drillPace(kind,elapsed,version){
   strike:.55-seconds*.0024
  };
 }
-export function activeDrillPace(run){
+function coursePace(run){
  const pace=drillPace(run.kind,run.time,run.version);
+ if(run.boostStart)pace.speed=Math.min(spawns.saw*5,spawns.saw*2.5+run.time*7.2);
+ return pace;
+}
+export function activeDrillPace(run){
+ const pace=coursePace(run);
+ if(run.launchAt!==undefined)pace.speed*=3;
  // Keep the fixed inverted speed for older runs until their replay is banked.
  if(run.kind==='endurance'&&run.inverted&&run.version===2)pace.speed=spawns.endurance;
  return pace;
@@ -63,18 +69,19 @@ function nextGate(run,distance,speed){
  const options=serial<4||serial%6===4?[main,(main+1+Math.floor(random()*2))%3]:[main];
  return {index:serial,distance,lanes:options,cleared:false};
 }
-export function makeDrill(kind,random=Math.random,version=kind==='endurance'?portalDrillVersion:1){
+export function makeDrill(kind,random=Math.random,version=kind==='endurance'?portalDrillVersion:1,boostStart=false){
  const run={kind,random,dist:0,time:0,x:0,aim:0,v:0,lane:1,score:0,perfect:0,charge:0,
   held:false,pressed:false,failed:false,event:null,lastGate:null,serial:1,gates:[],inverted:false,lift:0,version};
  if(kind==='saw'&&version>=firstSawRunVersion)run.trackSeed=Math.floor(random()*0x100000000);
  if(kind==='saw'&&version>=terrainSawRunVersion)Object.assign(run,{sawHeight:0,sawVy:0,sawGrounded:true});
- const speed=drillPace(kind,0,version).speed;
+ if(kind==='saw'&&version>=twinSawRunVersion&&boostStart)run.boostStart=true;
+ const speed=coursePace(run).speed;
  run.gates.push(nextGate(run,speed*(kind==='saw'&&version>=bankedSawRunVersion?2.5:2.15),speed));
  fillCourse(run);
  return run;
 }
 function fillCourse(run){
- const {speed,interval}=drillPace(run.kind,run.time,run.version);
+ const {speed,interval}=coursePace(run);
  const horizon=run.dist+drillDepth/drillViewScale(speed);
  while(run.gates.at(-1).distance<horizon){
   const last=run.gates.at(-1);

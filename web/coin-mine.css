@@ -371,3 +371,28 @@ dialog.coin-code .primary{min-height:42px}
  .mine-node{left:var(--wide-x);top:calc(var(--mine-top) + var(--mine-row)*var(--wide-row))}
  .mine-node-label{max-width:min(14cqw,130px)}
 }
+
+.mine-machine-grid .mine-machine[hidden],.mine-machine:not(.undiscovered) .mine-secret,
+.mine-machine.undiscovered :is(h3,p,[data-owned],[data-output],.mine-machine-milestone){display:none}
+.mine-machine-grid .mine-machine.undiscovered{
+ --machine:#9aaec4!important;border-color:#ffffff22;
+ background:linear-gradient(#243044e3,#192235ee),url('/assets/ui/rewards/blocks.png') center/cover;
+ justify-items:center;text-align:center
+}
+.mine-machine-grid .undiscovered .mine-machine-head{justify-content:center}
+.mine-machine-grid .undiscovered .mine-machine-head i{width:60px;height:60px;background:none;border:none;box-shadow:none}
+.mine-machine-grid .undiscovered .mine-machine-head img,.mine-unlock .mine-silhouette img{filter:brightness(0);opacity:.73}
+.mine-machine-grid .undiscovered .mine-machine-head img{width:55px;height:55px}
+.mine-machine-grid .mine-machine.mine-tease{border-color:#e0eaff81;box-shadow:inset 0 0 22px #cde7ff27}
+.mine-machine-grid .mine-machine.mine-tease .mine-machine-head img{filter:grayscale(1) brightness(.72) drop-shadow(0 0 3px #fff8);opacity:.8}
+.mine-secret{display:grid;gap:8px;align-content:center;flex:1}
+.mine-secret strong{font-size:clamp(20px,3vw,32px);opacity:.7}
+.mine-secret small{color:#c6d7e5;font-size:14px}
+.undiscovered button{width:100%}
+.mine-links [data-mine-stats] img,.mine-stats dt img{width:24px;height:24px;object-fit:contain}
+.mine-stats dl{margin:12px 0 0;padding:8px;background:#2b13179c;border-radius:9px}
+.mine-stats dl div,.mine-stats dt{display:flex;align-items:center;gap:8px}
+.mine-stats dl div{padding:6px 8px;justify-content:space-between}
+.mine-stats dl div+div{border-top:1px solid #ffefd51c}
+.mine-stats dd{margin:0;text-align:right;color:#90faec;font-weight:800}
+.mine-stats h3{margin:16px 0 0}
