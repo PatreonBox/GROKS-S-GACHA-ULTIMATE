@@ -9,7 +9,7 @@ import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,upgradePercent,rollPacks,packOddsVersion} from '../web/pack-engine.js';
 import {allFeedLines,feedingOptions,feedPlanKey,feedQuote,feedValue,planFeeding,topFeedKey} from '../web/card-feeding.js';
 import {xpAt,addCardXP,cardGrowth,cardLevelCap} from '../web/card-growth.js';
-import {laneGroups,makeLane,laneOrder,stepLane,recoverLane,flowCost,laneTier} from '../web/lane-battle.js';
+import {cashLimit,requiredFlow,laneCard,laneGroups,makeLane,laneOrder,stepLane,recoverLane,flowCost,laneTier} from '../web/lane-battle.js';
 import {armyFrame,armyStats,armyTacticsVersion,makeArmyBattle,stepArmy} from '../web/army-battle.js';
 import {armyEncounterVersion,armyRivals,armySeries,armySignatureVersion,beginArmyRun,configureTrilogy,replayArmy,seriesFinaleReward,trilogyStageKeys} from '../web/army-trilogy.js';
 import {armyOrbit} from '../web/army-world.js';
@@ -2934,9 +2934,10 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
   const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
   assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
+  assert.equal(run.laneVersion,2);
   const lane=makeLane(run);
   while(lane.status==='fighting'){
-   laneOrder(lane,0);
+   if(!laneOrder(lane,0)&&lane.flow<7)laneOrder(lane,10);
    stepLane(lane);
   }
   assert.equal(lane.status,'won');
@@ -2947,6 +2948,8 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
  };
  const before=await f.wallet(player),first=await play(),repeat=await play();
  assert.equal(first.result.demonKeys,trilogyStageKeys(tier,0));
+ assert.equal(first.result.playerXpEarned,first.wallet.playerXp-before.playerXp);
+ assert.ok(first.result.playerXpEarned>0);
  assert.ok(first.wallet.demonKeys>=before.demonKeys+first.result.demonKeys);
  assert.equal(repeat.result.demonKeys,0);
 });
@@ -6541,4 +6544,48 @@ test('Trilogy gates require complete sets, and cash and cooldowns replay exactly
  assert.deepEqual(recoverLane(run,sim.orders,sim.tick),sim);
  assert.throws(()=>recoverLane(run,[[0,2],[0,2]],10));
  assert.throws(()=>recoverLane(run,[[0,10],[0,10]],10));
+});
+
+test('Army Flow gates vault prints on client and replay while older battles retain their original economy',async()=>{
+ const [row]=JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../web/data/impossible.json',import.meta.url),'utf8'));
+ const elite={row,training:{xp:xpAt(50)},finish:'antimatter',edition:7};
+ const starter={row:armySeries[0].stages[0].row};
+ const run={seriesKey:armySeries[0].key,chapter:0,towerLevel:3,players:[elite,starter],rivals:[starter,starter,starter,starter]};
+ const s=makeLane(run),unit=s.deck[0];
+ assert.equal(unit.finish,elite.finish);
+ assert.equal(unit.edition,7);
+ assert.ok(unit.cost>cashLimit(6)&&unit.cost<=cashLimit(7));
+ assert.equal(requiredFlow(unit.cost),7);
+ assert.equal(requiredFlow(laneCard(starter).cost),1);
+ assert.throws(()=>recoverLane(run,[[0,0]],0),/Invalid deployment/);
+ for(let i=1;i<=6;i++){
+  assert.equal(s.flow,i);
+  assert.ok(flowCost(i)<=cashLimit(i));
+  while(s.cash<flowCost(i)&&s.status==='fighting')stepLane(s);
+  assert.equal(laneOrder(s,0),false);
+  assert.ok(laneOrder(s,10));
+ }
+ while(s.cash<unit.cost&&s.status==='fighting')stepLane(s);
+ assert.ok(laneOrder(s,0));
+ assert.deepEqual(recoverLane(run,s.orders,s.tick),s);
+ const legacy=makeLane({...run,laneVersion:1});
+ assert.equal(legacy.cash,350);
+ assert.equal(legacy.deck[0].cost,1358);
+ for(let n=0;n<510;n++)stepLane(legacy);
+ assert.equal(laneOrder(legacy,0),true);
+ assert.deepEqual(recoverLane({...run,laneVersion:1},legacy.orders,legacy.tick),legacy);
+});
+
+test('Army visual effects leave the server combat replay unchanged',()=>{
+ const entry={row:armySeries[0].stages[0].row};
+ const run={seriesKey:armySeries[0].key,chapter:0,players:[entry],rivals:Array(4).fill(entry)};
+ const s=makeLane(run);
+ let strike=false,ko=false;
+ while(s.status==='fighting'){
+  laneOrder(s,0);stepLane(s,true);
+  if(s.effects.some(f=>f.damage&&typeof f.ranged==='boolean'))strike=true;
+  if(s.effects.some(f=>f.ko))ko=true;
+ }
+ assert.ok(strike&&ko);
+ assert.deepEqual({...s,effects:[]},recoverLane(run,s.orders,s.tick));
 });

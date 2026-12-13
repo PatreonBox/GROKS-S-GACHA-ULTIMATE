@@ -636,7 +636,7 @@ const rules={
   requireRule(series?seriesUnlocked(w,series.key,chapter):chapterUnlocked(w,tier,chapter),'Clear the previous Army stage first.');
   if(series)requireRule(laneUnlocked(w,series,chapter),'Complete 30% of the previous difficulty first.');
   const run={id:crypto.randomUUID(),map,chapter,tier,seriesKey:series?.key,started:now,seed:randomBelow(0x100000000),
-   ...(series?{laneVersion:1,towerLevel:w.kingdom?.towerLevel||1}:{}),
+   ...(series?{laneVersion:2,towerLevel:w.kingdom?.towerLevel||1}:{}),
    signatureVersion:armySignatureVersion,rewardVersion:armyRewardVersion,statsVersion:combatStatsVersion,tacticsVersion:armyTacticsVersion,
    encounterVersion:armyEncounterVersion,
    rivals,players:armyPlayers(w,records,ids,starterRows,now)};
@@ -648,7 +648,9 @@ const rules={
   requireRule(key(id)&&w.armyRun?.id===id,'Start an Army battle before claiming rewards.');
   const battle=w.armyRun.laneVersion?replayLane(w.armyRun,orders,frames,withdrawn,now):replayArmy(w.armyRun,frames,withdrawn,now);
   const result={...grantArmyLoot(w,battle),status:battle.status};
+  const xpBefore=w.playerXp||0;
   awardPlayerXp(w,result.defeated*(2+2*battle.tier)+(battle.status==='won'?21+5*battle.tier:0)+(result.first?26:0));
+  result.playerXpEarned=(w.playerXp||0)-xpBefore;
   w.armyReceipt={id,result};
   delete w.armyRun;
   return result;

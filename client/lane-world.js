@@ -48,28 +48,3 @@ export function towerPortrait(level,enemy){
  cache.set(key,c);
  return c;
 }
-
-// Project both sides of a rigid card. Each face is affine under this
-// orthographic lens, including the change in visible edge as it lunges.
-const shape=new THREE.BoxGeometry(1,1,.1);
-const vertices=Array.from({length:24},(_,i)=>new THREE.Vector3().fromBufferAttribute(shape.attributes.position,i));
-const transform=new THREE.Matrix4(),pose=new THREE.Euler();
-const projected=vertices.map(()=>new THREE.Vector3());
-export function drawCard(ctx,texture,x,y,w,h,yaw,lean){
- transform.makeRotationFromEuler(pose.set(0,yaw,lean,'ZXY'));
- for(let i=0;i<24;i++){
-  const v=projected[i].copy(vertices[i]).applyMatrix4(transform);
-  v.x=x+w*v.x;v.y=y-h*v.y;
- }
- for(const offset of [yaw>0?0:4,16]){
-  const [a,b,c,d]=projected.slice(offset,offset+4);
-  if(offset===16){
-   ctx.save();
-   ctx.transform(b.x-a.x,b.y-a.y,c.x-a.x,c.y-a.y,a.x,a.y);
-   ctx.drawImage(texture,0,0,1,1);ctx.restore();
-  }else{
-   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(d.x,d.y);ctx.lineTo(c.x,c.y);
-   ctx.closePath();ctx.fillStyle='#172038';ctx.fill();
-  }
- }
-}

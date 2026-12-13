@@ -11,11 +11,17 @@ const tracks={
  'music/future-funk':'Future Funk',
  'music/epic-battle':'Epic Battle',
  'music/unity':'TheFatRat — Unity',
+ 'music/solitary':'Solitary — Lofi Hip Hop Beat',
+ 'music/tidal-wave-vorlex':'Dion Timmer — Shiawase VIP (Vorlex Remix) [Tidal Wave]',
+ 'music/crim3s-lost':'CRIM3S — Lost',
+ 'music/isolation':'Isolation',
+ 'music/electroman-sairk':'Waterflame — Electroman Adventures (Sairk Remake)',
+ 'music/creo-red-haze':'Creo — Red Haze',
  'music/holy-place-3':'Holy Place 3',
  'sonic-wave-full':'Sonic Wave'
 };
-const puzzles=['sunlit-cafe','music/elevator-bossa-nova','music/hallway','music/creo-carnivores','music/charlies-inferno','music/future-funk','music/creo-flow'];
-const fun=['music/holy-place-3','music/epic-battle'];
+const puzzles=['sunlit-cafe','music/elevator-bossa-nova','music/hallway','music/creo-carnivores','music/charlies-inferno','music/future-funk','music/creo-flow','music/solitary'];
+const fun=['music/holy-place-3','music/epic-battle','music/tidal-wave-vorlex','music/crim3s-lost','music/isolation','music/electroman-sairk','music/creo-red-haze'];
 const storageKey='gdk.puzzleMusic.v1';
 
 export function arcadeTrack(name,sound){

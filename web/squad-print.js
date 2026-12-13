@@ -13,7 +13,8 @@ export function armyPrint(card,wallet,index=0){
  const print=deployedCopyPrint(card,index);
  const offset=index-(print.finish==='antimatter'?0:finishCount(card,'antimatter')+(print.finish==='standard'?finishCount(card,'holo'):0));
  const key=copyAt(card,print.finish,offset);
- return {...print,training:copyProgress(card,wallet||{},key),condition:copyCondition(card,key)};
+ const paper=visiblePaper(card.prints?.[key]);
+ return {...print,training:copyProgress(card,wallet||{},key),condition:copyCondition(card,key),...(paper?{paper}:{})};
 }
 
 // Legacy ID-only squads use their best owned print. Explicit selections must still be owned.

@@ -97,7 +97,7 @@ export const sectionGuides={
  'army-mode':{title:'Army mode',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Deploy up to ten units','Equip cards, then pick a trilogy. Each stage has a boss. Beat all three stages to clear a trilogy.'],
   ['Move the camera','Drag sideways or press A and D. Watch both towers. Units march and attack on their own.'],
-  ['Fight in real time','Spend cash on reinforcements or raise income up to level 7. Defeat the boss and destroy the enemy tower before yours falls.']
+  ['Fight in real time','Bring a cheap starter. Upgrade Flow to raise income and your GD cap. Save for stronger cards, defeat the boss and destroy the rival tower.']
  ]},
  'training-cards-2':{title:'Upgrades',art:'/assets/ui/build-tools.webp',steps:[
   ['Pick your trainee','Choose a card, then check its level, attack and HP. That card earns the upgrades from your drills.'],
