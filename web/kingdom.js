@@ -14,6 +14,7 @@ import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
 import {gameCommand,gameRead,showAward} from './game-client.js';
 import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorWelcomeMs} from './kingdom-rules.js';
+import {treePlan} from './kingdom-forest.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {spikeIcon,spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
 import {playerProgress} from './player-progression.js';
@@ -79,6 +80,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  const duration=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
  const timerText=site=>duration(timeLeft(site));
  const guestFor=id=>visitors.find(guest=>id==='visitor:'+guest.id);
+ const treeJob=id=>plot.treeClearings.find(job=>job.id===id);
  const treeFor=id=>plot.trees.find(tree=>id===tree.id);
  const buildingKey=building=>(building.kind||'house')+':'+building.id;
  const buildingFor=id=>plot.buildings.find(building=>buildingKey(building)===id);
@@ -98,7 +100,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    return 'Collect '+stored+(stored===1?' gem':' gems');
   }
   const tree=treeFor(id);
-  if(tree)return tree.price<=200?'Small tree':tree.price>=500?'Large tree':'Tree';
+  if(tree)return treePlan(tree).name;
   const building=buildingFor(id);
   return building?buildingSpecs[building.kind||'house'].name:guestFor(id)?.name;
  }
@@ -233,6 +235,17 @@ export function createKingdom(root,sound,applyWallet,rewards){
   const home=pcHome(selection),pc=home&&computerPlan(home,clock());
   ui.collectMana.hidden=!forge;ui.collectGems.hidden=!mine;ui.collectStars.hidden=!pc;
   const bar=ui.mineProgress,note=ui.productionTime;
+  const job=treeJob(selection);
+  if(job){
+   const left=timeLeft(job);
+   bar.hidden=false;note.hidden=true;
+   bar.max=Math.max(1,job.endsAt-job.startedAt);
+   bar.value=Math.max(0,Math.min(bar.max,clock()-job.startedAt));
+   bar.setAttribute('aria-label','Tree clearing progress');
+   ui.state.textContent=left?left+'s left':'Finishing';
+   ui.description.textContent=left>1?'Builder at work':'Clearing the last leaves…';
+   return;
+  }
   bar.hidden=note.hidden=!forge&&!mine&&!pc;
   if(bar.hidden)return;
   let progress=0,remaining=0,unit='',full=false;
@@ -274,7 +287,8 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ['Housing',entries(houses)],['Production',[...entries(forges),...entries(gemMines),...houses.filter(h=>h.computer).map(h=>['computer:'+h.id,nameOf('computer:'+h.id)])]],['Defences',entries(defences)],['Outdoor',entries(campfires)],
    ['Visitors',visitors.map(guest=>['visitor:'+guest.id,guest.name])]
   ];
-  if(treeFor(selection))groups.push(['Landscape',[[selection,nameOf(selection)]]]);
+  const landscape=plot.trees.filter(tree=>tree.id===selection||treeJob(tree.id));
+  if(landscape.length)groups.push(['Landscape',landscape.map(({id})=>[id,nameOf(id)+(treeJob(id)?' · Clearing':'')])]);
   const html=groups.filter(([,options])=>options.length).map(([group,options])=>
    '<optgroup label="'+group+'">'+options.map(([id,label])=>'<option value="'+escape(id)+'">'+escape(label)+'</option>').join('')+'</optgroup>'
   ).join('');
@@ -327,11 +341,13 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.changeCube.hidden=selection!=='cube';
   ui.manage.hidden=!building;
   ui.move.disabled=ui.store.disabled=Boolean(build||editing||building?.upgrade||building?.computer?.construction||!world);
-  ui.clearTree.hidden=!tree;
-  if(tree){
+  ui.clearTree.hidden=!tree||Boolean(treeJob(selection));
+  if(!ui.clearTree.hidden){
    ui.clearTree.disabled=Boolean(build||editing);
    buildGate(ui.clearTree,{mana:tree.price},balances());
-   ui.clearTree.innerHTML=mana+'Remove tree · '+tree.price+' Mana';
+   const seconds=treePlan(tree).duration/1000;
+   ui.clearTree.innerHTML='Remove tree '+mana+tree.price+' '+ico('clock')+seconds+'s';
+   ui.clearTree.setAttribute('aria-label','Remove tree for '+tree.price+' Mana in '+seconds+' seconds');
   }
   paintProduction();
   paintInspectedUpgrade(option);
@@ -437,7 +453,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   for(const img of ui.guestRows.querySelectorAll('[data-visitor-face]'))applyCubeFace(img,discovered.get(Number(img.dataset.visitorFace)).skin);
   if(focused!==undefined)focusResident(focused);
   residentPreview.refresh(discovered.get(residentPreview.slot));
-  world?.setPlot(buildings,visitors,plot.tower.level,plot.land.level,plot.tower.construction,plot.removedTrees,plot.trail);
+  world?.setPlot(buildings,visitors,plot.tower.level,plot.land.level,plot.tower.construction,plot.removedTrees,plot.trail,plot.treeClearings);
   welcomeVisitors();
   paintSelection();
   paintConstruction();
@@ -447,6 +463,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  }
  function setWallet(next){
   wallet=next;
+  const previousTrees=plot.removedTrees,previousJobs=plot.treeClearings;
   const wasBuilding=Boolean(plot.tower.construction);
   const pendingHouses=new Set(plot.houses.filter(house=>house.upgrade).map(house=>house.id));
   const pendingForges=new Set(plot.forges.filter(forge=>forge.upgrade).map(forge=>forge.id));
@@ -465,18 +482,33 @@ export function createKingdom(root,sound,applyWallet,rewards){
   discoveries=visitorsFrom(wallet);visitors=discoveries.filter(guest=>guest.visiting);visitorDue=wallet.visitorRefreshAt;
   const signature=[plot.tower.level,plot.tower.construction?.endsAt,plot.land.level,JSON.stringify(plot.trail),
    ...plot.buildings.map(building=>[building.id,building.x,building.z,building.rotation,building.level,building.upgrade?.endsAt,building.collectedAt,building.storedMana,building.storedGems,building.productionMs,building.resident,building.roommate,JSON.stringify(building.computer)].join('@')),
-   ...plot.storage.map(item=>item.id),...plot.removedTrees,...discoveries.map(guest=>[guest.id,guest.visiting,guest.eligible,cubeAppearanceKey(guest.skin)].join('@'))].join('/');
-  if(signature!==plotSignature){
+   ...plot.storage.map(item=>item.id),...discoveries.map(guest=>[guest.id,guest.visiting,guest.eligible,cubeAppearanceKey(guest.skin)].join('@'))].join('/');
+  const forestChanged=JSON.stringify(previousTrees)!==JSON.stringify(plot.removedTrees)||
+   JSON.stringify(previousJobs)!==JSON.stringify(plot.treeClearings);
+  const clearedSelection=selection.startsWith('tree-')&&!treeFor(selection);
+  if(clearedSelection){
+   selection='tower';inspectOpen=false;inspectorNotice=null;
+   world?.select(null);
+  }
+  const plotChanged=signature!==plotSignature;
+  if(plotChanged){
    plotSignature=signature;
    if(Object.hasOwn(buildingSpecs,selection.split(':')[0])&&!buildingFor(selection))selection='tower';
-   if(selection.startsWith('visitor:')&&!guestFor(selection)||selection.startsWith('tree-')&&!treeFor(selection))selection='tower';
+   if(selection.startsWith('visitor:')&&!guestFor(selection))selection='tower';
    if(selection.startsWith('computer:')&&!pcHome(selection))selection='tower';
-   paintPlot();world?.select(selection);
-   if(build?.spot)build.error=placementError(build.spot);
+   paintPlot();if(!clearedSelection)world?.select(selection);
+  }else if(forestChanged&&ui){
+   world?.setForest({buildings:plot.buildings,landLevel:plot.land.level,construction:plot.tower.construction,
+    removedTrees:plot.removedTrees,treeClearings:plot.treeClearings,trail:plot.trail});
+   if(clearedSelection||treeFor(selection))paintSelection();else paintPicker();
   }
+  if(build?.spot&&(plotChanged||forestChanged))build.error=placementError(build.spot);
   if(ui){
    const selectedTree=treeFor(selection);
-   if(selectedTree)buildGate(ui.clearTree,{mana:selectedTree.price},balances());
+   if(previousJobs.some(job=>plot.removedTrees.includes(job.id))){
+    sound.playGameReady('gdUnlocked',{level:.42},()=>Boolean(ui)&&!document.hidden);
+   }
+   if(selectedTree&&!treeJob(selection))buildGate(ui.clearTree,{mana:selectedTree.price},balances());
    const ready=plot.houses.filter(house=>!house.upgrade&&pendingHouses.has(house.id));
    if(wasBuilding&&!plot.tower.construction){
     announce('Tower Level '+plot.tower.level+' complete · '+plot.tower.limit+' house lots · +'+towerExperience(plot.tower.level)+' XP',{id:'tower'});
@@ -564,7 +596,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const stopAt=item.computer?.playing?computerPlan(item,now).stopAt:null;
    return stopAt!==null&&stopAt<=now;
   });
-  if(tower?.endsAt<=now||plotEventDue)finishConstruction();
+  if(tower?.endsAt<=now||plotEventDue||wallet?.kingdom?.treeClearings?.some(job=>job.endsAt<=now))finishConstruction();
  }
  async function collectProduction(kind,id,point,notify){
   const claim=productionClaims[kind],computer=kind==='computer';
@@ -963,8 +995,10 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const {wallet:next}=await gameCommand(action,{id});
    applyWallet(next);
    if(epoch!==visit)return;
-   select('tower');
-   announce(action==='kingdom.tree.clear'?'Tree cleared.':'Building stored. You can place it again in Build Mode.');
+   if(action==='kingdom.building.store'){
+    select('tower');
+    announce('Building stored. You can place it again in Build Mode.');
+   }
    sound.play('buy',{level:.62});
   }catch(error){if(epoch===visit)announce(error.message,{id:object,error:true});}
   finally{if(epoch===visit){editing=false;paintSelection();}}

@@ -18,7 +18,7 @@ export function kingdomShowcase(wallet,clock=Date.now()){
  const residents=new Set(['cube',...visitors.map(guest=>visitorResident(guest.slot))]);
  return {
   clock,cube:cube.id,cubeColors:cube.palette,stars:plot.stars,landLevel:plot.land.level,
-  towerLevel:plot.tower.level,construction:plot.tower.construction,removedTrees:plot.removedTrees,trail:plot.trail,
+  towerLevel:plot.tower.level,construction:plot.tower.construction,removedTrees:plot.removedTrees,treeClearings:plot.treeClearings,trail:plot.trail,
   buildings:plot.buildings.map(({id,x,z,rotation,kind='house',...details})=>{
    const level=kind==='house'?housePlan(details,clock).level:
     kind==='campfire'?campfirePlan(details,clock).level:kind==='forge'?forgePlan(details,clock).level:kind===spikeKind?spikePlan(details,clock).level:1;

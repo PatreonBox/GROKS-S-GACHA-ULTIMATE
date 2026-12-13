@@ -144,7 +144,7 @@ export async function visitKingdom(root,plot,alias){
   tooltip.style.top=Math.max(33,point.y)+'px';
  }});
  function paint(){
-  world.setPlot([...items.values()],visitors,towerLevel,plot.landLevel,construction,plot.removedTrees,plot.trail);
+  world.setPlot([...items.values()],visitors,towerLevel,plot.landLevel,construction,plot.removedTrees,plot.trail,plot.treeClearings);
   rating.textContent=number.format(stars)+' / 5';
   inspect(selected);
  }
@@ -155,6 +155,12 @@ export async function visitKingdom(root,plot,alias){
   const label=daylight.querySelector('time');
   label.textContent=time;label.dateTime=time;
   let changed=false;
+  for(const job of plot.treeClearings||[]){
+   if(now<job.endsAt||plot.removedTrees.includes(job.id))continue;
+   plot.removedTrees.push(job.id);
+   if(selected===job.id)selected='tower';
+   changed=true;
+  }
   if(construction&&now>=construction.endsAt){towerLevel=construction.level??2;construction=null;changed=true}
   for(const building of items.values()){
    if(!(building.upgradeEndsAt<=now))continue;

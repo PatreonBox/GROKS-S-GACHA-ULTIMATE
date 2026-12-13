@@ -293,7 +293,7 @@ function adjustAdminWallet(wallet,args){
 }
 
 function finishAdminConstruction(wallet,now){
- const sites=[wallet.kingdom?.towerConstruction,...[...kingdomHouses(wallet),...kingdomForges(wallet),...kingdomDefences(wallet),...(wallet.kingdom?.campfires||[])].flatMap(item=>[item.upgrade,item.computer?.construction])].filter(Boolean);
+ const sites=[wallet.kingdom?.towerConstruction,...(wallet.kingdom?.treeClearings||[]),...[...kingdomHouses(wallet),...kingdomForges(wallet),...kingdomDefences(wallet),...(wallet.kingdom?.campfires||[])].flatMap(item=>[item.upgrade,item.computer?.construction])].filter(Boolean);
  if(!sites.length)reject('Start a Kingdom upgrade first.');
  for(const site of sites)site.endsAt=Math.min(site.endsAt,now);
  return settleKingdomConstruction(wallet,now);

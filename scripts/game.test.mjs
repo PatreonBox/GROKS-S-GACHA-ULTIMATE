@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import {test} from 'node:test';
 import {compactStat,combatLogText,formatDrawOdds} from '../web/display-numbers.js';
 import {sectionGuideId,sectionGuides} from '../web/section-guides.js';
-import {Group} from 'three';
+import {Group,Texture} from 'three';
+import {makeLandscape} from '../client/kingdom-model.js';
 import worker,{settleInactivePvp} from '../dist/server/index.js';
 import {createGameDatabase} from './game-preview-db.mjs';
 import {createCardPool,difficulties,fuseCollection,handFor,mostLikelyDifficulty,normalizeWallet,oddsFor,orderedPull,packs,quoteUpgrade,upgradePercent,rollPacks,packOddsVersion} from '../web/pack-engine.js';
@@ -4048,6 +4049,83 @@ test('suggested Kingdom upgrades follow current gates, costs and construction ti
  assert.equal(options(start+180_000,100_000,15).some(item=>item.id==='tower:3'),false);
 });
 
+test('Clearing a tree keeps the terrain and every neighbouring tree instance intact',()=>{
+ const previous=globalThis.document;
+ const context={fillRect(){},ellipse(){},beginPath(){},moveTo(){},bezierCurveTo(){},fill(){},stroke(){}};
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ try{
+  const loader={load:()=>new Texture()};
+  const {ground,surface,fadeTree}=makeLandscape(loader,kingdomBounds());
+  const original=[...ground.children],trees=original.filter(mesh=>mesh.isInstancedMesh).slice(0,3);
+  const matrices=trees.map(mesh=>mesh.instanceMatrix.array.slice());
+  fadeTree('tree-63',.4);
+  const fading=ground.children.filter(mesh=>!original.includes(mesh));
+  assert.equal(fading.length,3);
+  assert.ok(fading.every(mesh=>mesh.material.opacity===.6));
+  assert.equal(surface.parent,ground);
+  for(const [k,mesh] of trees.entries()){
+   const after=mesh.instanceMatrix.array,before=matrices[k];
+   let count=0;
+   for(let i=0;i<after.length;i+=16){
+    if(after[i+12]===0&&after[i+14]===0){count++;continue;}
+    assert.deepEqual(after.subarray(i,i+16),before.subarray(i,i+16));
+   }
+   assert.equal(count,fading[k].count);
+   assert.equal(mesh.material.opacity,1);
+  }
+  fadeTree('tree-64',.25);
+  fadeTree('tree-63',1);
+  assert.ok(fading.every(mesh=>!mesh.parent));
+  assert.equal(ground.children.length,original.length+3);
+  fadeTree('tree-64',1);
+  assert.deepEqual(ground.children,original);
+  for(const id of ['tree-63','tree-64'])fadeTree(id,0);
+  for(const [k,mesh] of trees.entries())assert.deepEqual(mesh.instanceMatrix.array,matrices[k]);
+
+  const soft=makeLandscape(loader,kingdomBounds(),true);
+  soft.fadeTree('tree-63',.4);
+  assert.equal(soft.ground.children.filter(mesh=>mesh.material.opacity<1).length,2);
+  soft.fadeTree('tree-63',1);
+  assert.equal(soft.ground.children.filter(mesh=>!mesh.visible).length,2);
+ }finally{
+  if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
+ }
+});
+
+test('Tree jobs persist across visits and clear independently by size without changing neighbours',async t=>{
+ const start=Date.now();
+ t.mock.timers.enable({apis:['Date'],now:start});
+ const f=fixture(),player=await f.open();
+ f.store(player.id,w=>{w.playerXp=playerXpAt(8);w.kingdom={mana:900,removedTrees:['tree-64']};});
+ const before=kingdomStats(await f.wallet(player)).trees;
+ const jobs=[];
+ for(const [price,duration] of [[500,20_000],[300,15_000],[100,10_000]]){
+  const {id}=before.find(tree=>tree.price===price);
+  const request=crypto.randomUUID();
+  for(let i=0;i<2;i++){
+   const r=await f.command(player,'kingdom.tree.clear',{id,endsAt:0},request).then(reply=>reply.json());
+   assert.equal(r.result.endsAt,start+duration);
+  }
+  jobs.push(id);
+ }
+ const snapshot=await f.wallet(player);
+ assert.equal(snapshot.kingdom.mana,0);
+ assert.equal(snapshot.kingdom.treeClearings.length,3);
+ for(const [elapsed,count] of [[9999,0],[10_000,1],[14_999,1],[15_000,2],[20_000,3]]){
+  t.mock.timers.setTime(start+elapsed);
+  const gone=jobs.slice(3-count);
+  const expected=before.filter(tree=>!gone.includes(tree.id));
+  assert.deepEqual(kingdomStats(snapshot).trees,expected);
+  const current=kingdomStats(await f.wallet(player));
+  assert.deepEqual(current.trees,expected);
+  assert.equal(current.treeClearings.length,3-count);
+ }
+ const final=await f.command(player,'kingdom.construction.finish').then(r=>r.json());
+ assert.deepEqual(final.wallet.kingdom.removedTrees,['tree-64',...jobs.reverse()]);
+ assert.equal(final.wallet.kingdom.treeClearings,undefined);
+ assert.equal(final.wallet.kingdom.mana,0);
+});
+
 test('Trees clear once and buildings move, store and restore without repurchasing',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
@@ -4062,11 +4140,21 @@ test('Trees clear once and buildings move, store and restore without repurchasin
  assert.match((await command('house',{x:tree.x,z:tree.z,rotation:0}).then(r=>r.json())).error,/tree/i);
  const removed=await command('tree.clear',{id:tree.id}).then(r=>r.json());
  assert.equal(removed.wallet.kingdom.mana,900);
- assert.ok(!kingdomStats(removed.wallet).trees.some(item=>item.id===tree.id));
+ assert.equal(removed.result.endsAt,start+10_000);
+ assert.ok(kingdomStats(removed.wallet).trees.some(item=>item.id===tree.id));
+ assert.match((await command('tree.clear',{id:tree.id}).then(r=>r.json())).error,/already clearing/i);
  assert.equal((await command('tree.clear',{id:tree.id})).status,400);
  const stored=await command('building.store',{id:'forge'}).then(r=>r.json());
  assert.equal(stored.wallet.kingdom.forges.length,0);
  assert.equal(stored.wallet.kingdom.storage[0].storedMana,15);
+ t.mock.timers.setTime(start+9999);
+ assert.match((await command('house',{x:tree.x,z:tree.z,rotation:0}).then(r=>r.json())).error,/tree/i);
+ t.mock.timers.setTime(start+10_000);
+ const done=await command('construction.finish').then(r=>r.json());
+ assert.deepEqual(done.wallet.kingdom.removedTrees,[tree.id]);
+ assert.equal(done.wallet.kingdom.treeClearings,undefined);
+ assert.ok(!kingdomStats(done.wallet).trees.some(item=>item.id===tree.id));
+ assert.equal((await command('tree.clear',{id:tree.id})).status,400);
  t.mock.timers.setTime(start+50_000);
  const back=await command('building.place',{id:'forge',mode:'restore',x:-8,z:7,rotation:1}).then(r=>r.json());
  assert.equal(back.wallet.kingdom.storage.length,0);

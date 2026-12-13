@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {kingdomForest} from '../web/kingdom-forest.js';
 import {towerPlot} from '../web/kingdom-rules.js';
 import {houseGeometry} from '../web/kingdom-house-layout.js';
 import {batchStaticParts} from './building-geometry.js';
@@ -216,9 +217,11 @@ function leafSpray(){
  return geometry;
 }
 
-function treeGrove(group,trees){
+// Keep one fixed set of instance slots per tree. Clearing a plot must never
+// advance the random sequence differently for any of its neighbours.
+function treeGrove(group){
  const random=randomFor(2011),matrix=new THREE.Object3D(),up=vertex(0,1,0),out=vertex(0,0,1);
- const limbParts=[],crownParts=[],leaves=[];
+ const limbParts=[],crownParts=[],leaves=[],ranges=new Map();
  const palettes=[
   ['#365b35','#597737','#9cac4e'],['#2f533b','#457a57','#85ae67'],
   ['#426b42','#649049','#abc06d'],['#304f43','#457360','#79a47b']
@@ -230,7 +233,9 @@ function treeGrove(group,trees){
   matrix.scale.set(radius,delta.length(),radius);matrix.updateMatrix();
   limbParts.push(matrix.matrix.clone());
  }
- for(const {x,z,height:h,shade} of trees){
+ const offsets=()=>[limbParts.length,crownParts.length,leaves.length];
+ for(const {id,x,z,height:h,shade} of kingdomForest){
+  const start=offsets();
   const earth=groundHeight(x,z),angle=random()*tau,c=Math.cos(angle),s=Math.sin(angle);
   const place=(dx,dy,dz)=>vertex(x+h*(dx*c+dz*s),earth+h*dy,z+h*(-dx*s+dz*c));
   const near=Math.hypot(x,z)<28,fork=place(.022,.34,.010),top=place(-.008,.79,-.027);
@@ -267,6 +272,7 @@ function treeGrove(group,trees){
     leaves.push([matrix.matrix.clone(),color]);
    }
   }
+  ranges.set(id,{start,end:offsets()});
  }
  const bark=woodGrain(918,'#8e765f','#503a28');
  bark.center.set(.5,.5);bark.rotation=Math.PI/2;
@@ -281,10 +287,54 @@ function treeGrove(group,trees){
  trunks.castShadow=true;trunks.receiveShadow=true;
  crowns.castShadow=true;crowns.receiveShadow=true;
  group.add(trunks,crowns,sprouts);
+ const batches=[trunks,crowns,sprouts],hidden=new THREE.Matrix4().makeScale(0,0,0);
+ const original=batches.map(mesh=>mesh.instanceMatrix.array.slice());
+ const fades=new Map(),masked=new Set();
+ return function fadeTree(id,progress){
+  const {start,end}=ranges.get(id);
+  const hide=progress>0;
+  if(hide!==masked.has(id)){
+   if(hide)masked.add(id);else masked.delete(id);
+   batches.forEach((mesh,k)=>{
+    if(end[k]===start[k])return;
+    const attribute=mesh.instanceMatrix;
+    if(hide)for(let i=start[k];i<end[k];i++)mesh.setMatrixAt(i,hidden);
+    else attribute.array.set(original[k].subarray(start[k]*16,end[k]*16),start[k]*16);
+    attribute.addUpdateRange(start[k]*16,(end[k]-start[k])*16);
+    attribute.needsUpdate=true;
+   });
+  }
+  // Only the dissolving tree needs transparent materials. Keep the rest of
+  // the forest opaque, batched and shadow casting, even with concurrent jobs.
+  let parts=fades.get(id);
+  if(progress<=0||progress>=1){
+   if(parts){
+    for(const mesh of parts){mesh.removeFromParent();mesh.material.dispose();mesh.dispose();}
+    fades.delete(id);
+   }
+   return;
+  }
+  if(!parts){
+   parts=[];
+   batches.forEach((source,k)=>{
+    const count=end[k]-start[k];
+    if(!count)return;
+    const finish=source.material.clone();
+    finish.transparent=true;finish.depthWrite=false;
+    const mesh=new THREE.InstancedMesh(source.geometry,finish,count);
+    mesh.instanceMatrix.array.set(original[k].subarray(start[k]*16,end[k]*16));
+    if(source.instanceColor)mesh.instanceColor=new THREE.InstancedBufferAttribute(
+     source.instanceColor.array.slice(start[k]*3,end[k]*3),3);
+    mesh.receiveShadow=source.receiveShadow;
+    group.add(mesh);parts.push(mesh);
+   });
+   fades.set(id,parts);
+  }
+  for(const mesh of parts)mesh.material.opacity=1-progress;
+ };
 }
 
-function vegetation(group,trees,bounds){
- treeGrove(group,trees);
+function vegetation(group,bounds){
  const random=randomFor(2015),matrix=new THREE.Object3D();
  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),material('#ffffff',{flatShading:true}),39);
  for(let i=0;i<rocks.count;i++){
@@ -314,20 +364,33 @@ function vegetation(group,trees,bounds){
  group.add(grass);
 }
 
-export function makeLandscape(loader,bounds,trees,software=false){
+export function makeLandscape(loader,bounds,software=false){
+ let fadeTree;
  const ground=new THREE.Group();
  const surface=makeGround(loader,bounds,software);
  ground.add(surface);
  if(software){
   surface.renderOrder=-4;
   const trunk=new THREE.CylinderGeometry(.15,.22,1,5),leaf=new THREE.IcosahedronGeometry(1,0);
-  const bark=material('#826745'),foliage=['#507b50','#759256','#4d8467','#376f65'].map(c=>material(c));
-  for(const tree of trees){
-   const {x,z,height,shade}=tree,y=groundHeight(x,z);
-   meshAt(ground,trunk,bark,x,y+height*.25,z).scale.y=height*.5;
-   meshAt(ground,leaf,foliage[shade],x,y+height*.69,z).scale.set(height*.27,height*.38,height*.25);
+  const models=new Map(),palette=['#507b50','#759256','#4d8467','#376f65'];
+  for(const {id,x,z,height,shade} of kingdomForest){
+   const y=groundHeight(x,z);
+   const stem=meshAt(ground,trunk,material('#826745'),x,y+height*.25,z);
+   const crown=meshAt(ground,leaf,material(palette[shade]),x,y+height*.69,z);
+   stem.scale.y=height*.5;crown.scale.set(height*.27,height*.38,height*.25);
+   models.set(id,[stem,crown]);
   }
- }else vegetation(ground,trees,bounds);
+  fadeTree=(id,progress)=>{
+   for(const mesh of models.get(id)){
+    mesh.visible=progress<1;
+    mesh.material.transparent=progress>0;
+    mesh.material.opacity=1-progress;
+   }
+  };
+ }else{
+  fadeTree=treeGrove(ground);
+  vegetation(ground,bounds);
+ }
  const random=randomFor(371),hills=['#6f9f99','#6e9b97','#7a9e96','#89adab'].map(color=>material(color,{flatShading:true}));
  const geometry=new THREE.IcosahedronGeometry(1,2);
  for(let i=0;i<20;i++){
@@ -335,7 +398,7 @@ export function makeLandscape(loader,bounds,trees,software=false){
   const hill=meshAt(ground,geometry,hills[i%hills.length],Math.cos(angle)*radius,-.9,Math.sin(angle)*radius,false);
   hill.rotation.y=angle;hill.scale.set(11+random()*9,2.7+random()*5.4,14+random()*9);
  }
- return {ground,surface,trees};
+ return {ground,surface,fadeTree};
 }
 
 function masonry(){

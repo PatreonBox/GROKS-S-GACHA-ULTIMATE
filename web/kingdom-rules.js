@@ -3,7 +3,7 @@ import {houseGeometry,houseResidentCapacity} from './kingdom-house-layout.js';
 import {settleHouseComputers,stopHouseSession,computerCost,computerLimit,computerUpgradeCost} from './kingdom-computer.js';
 import {kingdomRatingCap} from './kingdom-visitor-catalog.js';
 export {visitorSlots} from './kingdom-visitor-catalog.js';
-import {kingdomForest,treeWithin} from './kingdom-forest.js';
+import {kingdomForest,treeWithin,treePlan} from './kingdom-forest.js';
 import {achievementBoost} from './achievement-boosts.js';
 import {changeCoins,coinPrice,previousCoinPrice} from './coin-economy.js';
 
@@ -182,10 +182,31 @@ export function kingdomRating(houses,now,defences=[]){
 }
 const towerInvestment=(kingdom,level)=>kingdom?.towerInvestment??historicalTowerPrices.slice(0,level).reduce((sum,price)=>sum+price,0);
 const landInvestment=(kingdom,level)=>kingdom?.landInvestment??Array.from({length:level},(_,i)=>previousCoinPrice(landCost(i))).reduce((sum,price)=>sum+price,0);
+// Project completed work even on a read-only visit before the next wallet save.
+function forestState(kingdom,now){
+ const removedTrees=[...(kingdom?.removedTrees||[])],treeClearings=[];
+ for(const job of kingdom?.treeClearings||[]){
+  if(now<job.endsAt)treeClearings.push(job);
+  else if(!removedTrees.includes(job.id))removedTrees.push(job.id);
+ }
+ return {removedTrees,treeClearings};
+}
+function settleForest(kingdom,now){
+ if(!kingdom?.treeClearings?.length)return [];
+ const {removedTrees,treeClearings}=forestState(kingdom,now);
+ if(treeClearings.length===kingdom.treeClearings.length)return [];
+ const completed=removedTrees.slice(kingdom.removedTrees?.length||0);
+ kingdom.removedTrees=removedTrees;
+ if(treeClearings.length)kingdom.treeClearings=treeClearings;
+ else delete kingdom.treeClearings;
+ return completed;
+}
+
 export function kingdomStats(wallet,now=Date.now()){
  const houses=kingdomHouses(wallet),forges=kingdomForges(wallet),gemMines=kingdomGemMines(wallet),defences=kingdomDefences(wallet),storage=kingdomStorage(wallet);
  const campfires=kingdomCampfires(wallet);
- const buildings=[...houses,...forges,...gemMines,...defences,...campfires],removedTrees=wallet?.kingdom?.removedTrees||[];
+ const buildings=[...houses,...forges,...gemMines,...defences,...campfires];
+ const {removedTrees,treeClearings}=forestState(wallet?.kingdom,now);
  const tower=towerPlan(wallet,now),land=landPlan(wallet);
  const houseLots=houses.length+storage.filter(item=>(item.kind||'house')==='house').length;
  const defenceLots=defences.length+storage.filter(item=>item.kind===spikeKind).length;
@@ -199,7 +220,7 @@ export function kingdomStats(wallet,now=Date.now()){
   const furniture=building.computer?computerCost.coins+((building.computer.level===2||building.computer.construction?.level===2)?computerUpgradeCost.coins:0):0;
   return sum+base+upgrade+furniture;
  },0)+towerInvestment(wallet?.kingdom,tower.construction?.level??tower.level)+landInvestment(wallet?.kingdom,land.level);
- return {houses,forges,gemMines,defences,campfires,storage,buildings,tower,land,stars,value,houseLots,defenceLots,now,housingCapacity:kingdomHousingCapacity(houses,now),removedTrees,trail:kingdomTrail(wallet),
+ return {houses,forges,gemMines,defences,campfires,storage,buildings,tower,land,stars,value,houseLots,defenceLots,now,housingCapacity:kingdomHousingCapacity(houses,now),removedTrees,treeClearings,trail:kingdomTrail(wallet),
   trees:plotTrees(buildings,removedTrees,land.bounds),mana:wallet?.kingdom?.mana||0,houseCost:housePrice*2**houseLots};
 }
 
@@ -270,7 +291,7 @@ export function settleKingdomHouseLife(wallet,now){
    }
   }
  }
- return {computers,stored};
+ return {computers,stored,trees:settleForest(wallet.kingdom,now)};
 }
 
 export const towerSkipCost=(site,now=Date.now())=>site?Math.max(0,Math.ceil((site.endsAt-now)/15_000)):0;
@@ -574,8 +595,10 @@ export function placeKingdomBuilding(wallet,args,now){
 export function clearKingdomTree(wallet,id,now){
  const plot=kingdomStats(wallet,now),tree=plot.trees.find(item=>item.id===id);
  if(!tree)throw Error('Choose a standing tree inside your plot.');
+ if(plot.treeClearings.some(job=>job.id===id))throw Error('A builder is already clearing this tree.');
  if(plot.mana<tree.price)throw Error('You need '+tree.price+' Mana to clear this tree.');
  wallet.kingdom.mana=plot.mana-tree.price;
- wallet.kingdom.removedTrees=[...plot.removedTrees,id];
- return {id,mana:tree.price};
+ const job={id,startedAt:now,endsAt:now+treePlan(tree).duration};
+ (wallet.kingdom.treeClearings??=[]).push(job);
+ return {...job,mana:tree.price};
 }

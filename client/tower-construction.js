@@ -72,6 +72,50 @@ function strikingWorker(parent,mat,{x,y,z,heading=0,size=1,standingY=0,metal=tru
  };
 }
 
+// Finish the last strike just before the reveal. Time comes from the job
+// schedule so a late join or a background tab resumes at the correct stroke.
+export function makeTreeClearing(tree,schedule,floor){
+ const site=new THREE.Group(),crew=new THREE.Group(),mat=buildMaterials();
+ const {x,z,height}=tree,heading=Math.atan2(-x,-z),offset=height*.062,size=1.22;
+ const y=floor(x,z),dx=Math.sin(heading),dz=Math.cos(heading);
+ site.name='clearing-'+tree.id;
+ site.position.set(x,y,z);site.rotation.y=heading;site.add(crew);
+ const reach=offset+size*.56,side=-.29*size;
+ const standingY=floor(x+dx*reach+dz*side,z+dz*reach-dx*side)-y;
+ const strike=strikingWorker(crew,mat,{x:0,y:standingY+.35*size,z:offset,size,standingY,metal:false});
+ const leaf=new THREE.OctahedronGeometry(1),colors=[finish('#a8d955'),finish('#f2c757'),finish('#75ac3f')];
+ const leaves=Array.from({length:14},(_,i)=>{
+  const mesh=add(site,leaf,colors[i%3],0,0,0);
+  mesh.castShadow=false;mesh.visible=false;return mesh;
+ });
+ const workMs=schedule.endsAt-schedule.startedAt-1100;
+ const strokes=Math.max(1,Math.round(workMs*.00117));
+ function animate(now,reduced){
+  const age=now-schedule.startedAt;
+  const fall=THREE.MathUtils.clamp((age-workMs)/1100,0,1);
+  const cycles=THREE.MathUtils.clamp(age/Math.max(1,workMs),0,1)*(strokes-.33);
+  strike((cycles+Math.min(.29,fall*1.25))/1.17,reduced);
+  crew.visible=fall<.96;
+  if(!reduced&&fall>0){
+   const shrink=THREE.MathUtils.smoothstep(fall,.6,.96);
+   crew.scale.setScalar(1-shrink);
+   crew.position.set(side*shrink,standingY*shrink,reach*shrink+fall*.23);
+  }
+  for(const [i,bit] of leaves.entries()){
+   const t=fall*1.25-(i%5)*.06;
+   bit.visible=!reduced&&t>0&&t<1;
+   if(!bit.visible)continue;
+   const angle=2.4*i+t*.55,r=height*(.11+.037*(i%4)+.21*t);
+   bit.position.set(r*Math.cos(angle),height*(.52+.08*(i%5))*(1-t*t)+.16,r*Math.sin(angle));
+   bit.rotation.set(angle+t*5,i+t*4,t*6);
+   const scale=(.08+height*.012)*Math.sin(Math.PI*t);
+   bit.scale.set(scale,scale*.28,scale*.66);
+  }
+  return fall;
+ }
+ return {site,schedule,animate};
+}
+
 export function makeTowerConstruction(){
  const site=new THREE.Group();
  const materials=buildMaterials(),{timber,ends,striped,pale,iron}=materials;

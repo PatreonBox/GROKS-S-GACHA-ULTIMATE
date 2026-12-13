@@ -17,3 +17,10 @@ export const kingdomForest=woods.map(([x,z,height,shade],i)=>({
  price:100*Math.max(1,Math.min(6,1+Math.round((height-3)*1.55)))
 }));
 export const treeWithin=(tree,box)=>tree.x>=box.left&&tree.x<=box.right&&tree.z>=box.back&&tree.z<=box.front;
+
+// The same size bands drive the inspector and the server's construction clock.
+export function treePlan(tree){
+ if(tree.price<=200)return {name:'Small tree',duration:10_000};
+ if(tree.price>=500)return {name:'Large tree',duration:20_000};
+ return {name:'Medium tree',duration:15_000};
+}

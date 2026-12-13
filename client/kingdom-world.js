@@ -15,8 +15,8 @@ import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgePlan,gemMinePl
 import {spikeIcon,spikeKind,spikePlan} from '../web/kingdom-defences.js';
 import {kingdomNavigation} from './kingdom-navigation.js';
 import {createKingdomWalker} from './kingdom-walkers.js';
-import {treeWithin} from '../web/kingdom-forest.js';
-import {makeBuildingConstruction,makeTowerConstruction} from './tower-construction.js';
+import {kingdomForest,treeWithin} from '../web/kingdom-forest.js';
+import {makeBuildingConstruction,makeTowerConstruction,makeTreeClearing} from './tower-construction.js';
 import {routeKingdomTrail,trailPatrol} from './kingdom-trail.js';
 import {makeCampfire,campfireMotion} from './campfire-model.js';
 import {kingdomCameraMotion} from './kingdom-camera.js';
@@ -83,6 +83,7 @@ function skyBirds(){
 function release(root){
  const parts=new Set();
  root.traverse(item=>{
+  if(item.isInstancedMesh)parts.add(item);
   if(item.geometry)parts.add(item.geometry);
   if(item.material)for(const material of [item.material].flat()){
    parts.add(material);
@@ -148,7 +149,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  scene.add(projectile,testTarget);
  let testShot=null;
  let land=0,bounds=kingdomBounds(),forest=plotTrees([]),forestKey=forest.map(tree=>tree.id).join('/');
- let landscape=makeLandscape(loader,bounds,forest,renderer.software),grid=buildGrid(bounds);
+ let landscape=makeLandscape(loader,bounds,renderer.software),grid=buildGrid(bounds);
+ const treeJobs=new Map();
  let nav,navKey='',worksite;
  let savedTrail=[],trailMode=false,trailDraft=[],trailPointer=null,trailDirty=false;
  const foundationMaterial=new THREE.MeshStandardMaterial({color:'#475761',roughness:.95,side:THREE.DoubleSide});
@@ -179,6 +181,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   return mesh;
  }
  function removePicker(id){
+  if(hovered===id)hover(null);
   const mesh=picked.get(id).mesh;
   mesh.removeFromParent();mesh.geometry.dispose();picked.delete(id);
  }
@@ -201,9 +204,16 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   const key=nextForest.map(tree=>tree.id).join('/'),expanded=next!==land;
   if(!expanded&&key===forestKey){editTrees();return;}
   forest=nextForest;forestKey=key;
-  land=next;bounds=kingdomBounds(land);
-  landscape.ground.removeFromParent();release(landscape.ground);
-  landscape=makeLandscape(loader,bounds,forest,renderer.software);scene.add(landscape.ground);
+  if(expanded){
+   land=next;bounds=kingdomBounds(land);
+   landscape.ground.removeFromParent();release(landscape.ground);
+   landscape=makeLandscape(loader,bounds,renderer.software);scene.add(landscape.ground);
+  }
+  const standing=new Set(forest.map(tree=>tree.id));
+  for(const tree of kingdomForest){
+   if(!standing.has(tree.id))landscape.fadeTree(tree.id,1);
+   else if(!treeJobs.has(tree.id))landscape.fadeTree(tree.id,0);
+  }
   editTrees();
   if(!expanded)return;
   grid.grid.removeFromParent();release(grid.grid);
@@ -212,6 +222,36 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   Object.assign(sun.shadow.camera,{left:-shadowSpan,right:shadowSpan,top:shadowSpan,bottom:-shadowSpan});
   sun.shadow.camera.updateProjectionMatrix();
   setBuild(build);reset();
+ }
+ function setTreeJobs(schedules){
+  for(const [id,job] of treeJobs){
+   if(schedules.some(item=>item.id===id&&item.endsAt===job.schedule.endsAt)&&picked.has(id))continue;
+   job.site.removeFromParent();release(job.site);
+   job.meter.removeFromParent();release(job.meter);treeJobs.delete(id);
+   if(picked.has(id))landscape.fadeTree(id,0);
+  }
+  for(const schedule of schedules){
+   if(treeJobs.has(schedule.id)||!picked.has(schedule.id))continue;
+   const tree=forest.find(item=>item.id===schedule.id);
+   if(!tree)continue;
+   const job=makeTreeClearing(tree,schedule,groundHeight);
+   job.meter=ringFor();
+   job.meter.material.color.set('#ffd34d');
+   job.meter.renderOrder=2;
+   scene.add(job.site,job.meter);treeJobs.set(tree.id,job);
+  }
+ }
+ function animateTrees(now){
+  for(const [id,job] of treeJobs){
+   const fall=job.animate(now,motion);
+   job.site.visible=fall<1;
+   const {startedAt,endsAt}=job.schedule;
+   const progress=clamp((now-startedAt)/Math.max(1,endsAt-startedAt),0,1);
+   showRing(job.meter,id);
+   job.meter.geometry.setDrawRange(0,6*Math.ceil(progress*48));
+   job.meter.material.opacity=1-fall;
+   landscape.fadeTree(id,1-(1-fall)**2);
+  }
  }
  function setWorksite(schedule,towerLevel){
   if(worksite?.schedule.endsAt===schedule?.endsAt)return;
@@ -252,14 +292,9 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   mesh.receiveShadow=true;
   return mesh;
  }
- function setPlot(buildings,visitors,towerLevel,landLevel=0,construction=null,removedTrees=[],trail=kingdomTrail()){
+ function setForest({buildings,landLevel,construction,removedTrees,trail,treeClearings}){
   setLand(landLevel,plotTrees(buildings,removedTrees));
-  setWorksite(construction,towerLevel);
-  playingResidents.clear();
-  for(const house of buildings){
-   const player=house.computer?.resident||house.resident;
-   if(player&&house.computer?.playing)playingResidents.set(player,house.id);
-  }
+  setTreeJobs(treeClearings);
   const key=[landLevel,Boolean(construction),forestKey,JSON.stringify(trail),...buildings.map(item=>[item.id,item.x,item.z,item.rotation,item.level,item.resident,item.roommate].join(':'))].join('/');
   if(navKey!==key){
    const current=buildings.map(item=>(item.kind||'house')==='house'?{...item,level:housePlan(item,clock()).level}:item);
@@ -267,6 +302,15 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
    savedTrail=routeKingdomTrail(trail,nav,bounds);
    nav.trail=trail.follow?trailPatrol(savedTrail):null;
    trailDirty=true;
+  }
+ }
+ function setPlot(buildings,visitors,towerLevel,landLevel=0,construction=null,removedTrees=[],trail=kingdomTrail(),treeClearings=[]){
+  setForest({buildings,landLevel,construction,removedTrees,trail,treeClearings});
+  setWorksite(construction,towerLevel);
+  playingResidents.clear();
+  for(const house of buildings){
+   const player=house.computer?.resident||house.resident;
+   if(player&&house.computer?.playing)playingResidents.set(player,house.id);
   }
   const towerScale=1+Math.min(4,towerLevel-1)*.115;
   applyTowerLevel(tower,towerLevel);
@@ -585,6 +629,9 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  function showRing(ring,id){
   const marker=picked.get(id);
   ring.visible=Boolean(marker&&!marker.mesh.userData.inactive&&!build&&!trailMode);
+  if(ring===selectRing||ring===hoverRing){
+   if(treeJobs.has(id))ring.visible=false;
+  }
   if(!ring.visible)return;
   const {x,z}=marker.mesh.position;
   const key=x+':'+z+':'+marker.radius;
@@ -873,6 +920,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
    worksite.animate(elapsed,clamp((timestamp-startedAt)/(endsAt-startedAt),0,1),motion);
   }
   for(const work of buildingSites.values()){const {startedAt,endsAt}=work.schedule;work.animate(elapsed,clamp((timestamp-startedAt)/Math.max(1,endsAt-startedAt),0,1),motion);}
+  animateTrees(timestamp);
   animateProduction(timestamp);
   showRing(selectRing,selected);
   showRing(hoverRing,hovered===selected?null:hovered);
@@ -912,5 +960,5 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
   renderer.dispose();renderer.forceContextLoss?.();
  }
  const insideResidents=id=>[...occupants].filter(([,home])=>home===id).map(([resident])=>resident);
- return {insideResidents,insideHouse:id=>insideResidents(id)[0]??null,select,setCube,setPlot,setInterior,setBuild,setTrailMode,setBuildingPreview,setResidentIndexOpen,productionOrigin,popProduction,fireSpike,panMode,zoom,reset,dispose};
+ return {insideResidents,insideHouse:id=>insideResidents(id)[0]??null,select,setCube,setPlot,setForest,setInterior,setBuild,setTrailMode,setBuildingPreview,setResidentIndexOpen,productionOrigin,popProduction,fireSpike,panMode,zoom,reset,dispose};
 }
