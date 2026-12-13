@@ -1,5 +1,5 @@
 import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion} from './saw-run-physics.js';
-import {moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion,twinSawRunVersion} from './saw-run-terrain.js';
+import {sawTerrainAt,sawDeckHeight,moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion,twinSawRunVersion} from './saw-run-terrain.js';
 
 export const drillLanes=[-152,0,152];
 export const drillDepth=2250;
@@ -69,11 +69,12 @@ function nextGate(run,distance,speed){
  const options=serial<4||serial%6===4?[main,(main+1+Math.floor(random()*2))%3]:[main];
  return {index:serial,distance,lanes:options,cleared:false};
 }
-export function makeDrill(kind,random=Math.random,version=kind==='endurance'?portalDrillVersion:1,boostStart=false){
+export function makeDrill(kind,random=Math.random,version=kind==='endurance'?portalDrillVersion:1,boostStart=false,shield=false){
  const run={kind,random,dist:0,time:0,x:0,aim:0,v:0,lane:1,score:0,perfect:0,charge:0,
   held:false,pressed:false,failed:false,event:null,lastGate:null,serial:1,gates:[],inverted:false,lift:0,version};
  if(kind==='saw'&&version>=firstSawRunVersion)run.trackSeed=Math.floor(random()*0x100000000);
  if(kind==='saw'&&version>=terrainSawRunVersion)Object.assign(run,{sawHeight:0,sawVy:0,sawGrounded:true});
+ if(kind==='saw'&&version>=twinSawRunVersion&&shield)run.shield=true;
  if(kind==='saw'&&version>=twinSawRunVersion&&boostStart)run.boostStart=true;
  const speed=coursePace(run).speed;
  run.gates.push(nextGate(run,speed*(kind==='saw'&&version>=bankedSawRunVersion?2.5:2.15),speed));
@@ -158,7 +159,25 @@ export function stepDrill(run,dt,axis=0){
   if(run.version>=firstSawRunVersion){
    const safe=run.version<terrainSawRunVersion||moveSawOverTerrain(run,at,dt,pace.speed);
    const result=safe?sawRunContact(run,gate,at):{margin:-1,reason:'fall'};
-   if(result)resolve(run,gate,result.margin,result.reason);
+   if(result?.margin<0&&(run.shield||run.protectedUntil>run.time)){
+    if(run.shield){
+     run.shield=false;run.protectedUntil=run.time+.95;
+     run.event={quality:'shield',gate};
+    }
+    // Recover on the nearest supported strip, even on the split bridge.
+    if(!safe){
+     const floor=sawTerrainAt(at,run.trackSeed,run.version);
+     for(const x of [0,-102,102,-68,68]){
+      const y=sawDeckHeight(floor,at,x,run);
+      if(y===null)continue;
+      Object.assign(run,{aim:x,x,v:0,sawHeight:y,sawVy:0,sawGrounded:true});
+      break;
+     }
+    }else{
+     // Absorbing a wall is not a scored clear. Advance past that gate once.
+     gate.cleared=true;gate.clearedAt=run.time;gate.quality='shield';run.lastGate=gate;
+    }
+   }else if(result)resolve(run,gate,result.margin,result.reason);
   }else stepSawWeave(run,gate,at,pace);
   if(run.failed)run.dist=at;
  }else if(!run.failed&&!gate.cleared&&at>=gate.distance){

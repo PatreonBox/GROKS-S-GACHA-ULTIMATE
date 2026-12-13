@@ -1,5 +1,7 @@
 import {fetchDemonList} from '../server/api.mjs';
+import {buildGuessIndex} from './guess-levels.mjs';
 import {restoreAssets} from './restore-assets.mjs';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,6 +23,7 @@ if(process.argv.includes('--refresh-aredl')){
  }catch(error){console.warn('Using the bundled AREDL rankings:',error.message)}
 }
 await prepareDiscoveryIndex(source);
+buildGuessIndex();
 const types={'.glb':'model/gltf-binary','.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.svg':'image/svg+xml'};
 const assets={};
 function encodeNumbers(values,increasing=false){
@@ -63,7 +66,7 @@ function collect(dir){
    data=Buffer.from(JSON.stringify(encodeCatalog(JSON.parse(data))));
   }
   const ext=path.extname(route),textual=['.js','.css','.html','.json','.svg'].includes(ext);
-  const gameData=/^\/data\/(?:stars\/|lists\/|demons\.json$|impossible\.json$)/.test(route);
+  const gameData=/^\/data\/(?:picks-|stars\/|lists\/|demons\.json$|impossible\.json$)/.test(route);
   if(gameData)data=gzipSync(data,{level:9});
   else if(textual)data=brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:route.startsWith('/data/catalog-')?11:ext==='.json'?9:6}});
   assets[route]=[types[ext],gameData?'gzip':textual?'br':null,data.toString('base64')];
@@ -119,8 +122,11 @@ export default {async fetch(request,env){
 }};
 `;
 const result=await build({stdin:{contents:entry,resolveDir:root,sourcefile:'worker.mjs'},bundle:true,
- format:'esm',platform:'browser',external:['node:fs'],target:'es2023',minify:true,write:false});
+ format:'esm',platform:'browser',external:['node:fs','node:sqlite'],target:'es2023',minify:true,write:false});
 const worker=result.outputFiles[0].text.replace('__GD_ASSETS__',()=>JSON.stringify(assets));
 fs.mkdirSync('dist/server',{recursive:true});
 fs.writeFileSync('dist/server/index.js',worker);
+const releaseHash=createHash('sha256').update(worker).update(fs.readFileSync('server/runtime.mjs'));
+for(const name of fs.readdirSync('drizzle').filter(name=>name.endsWith('.sql')).sort())releaseHash.update(name).update(fs.readFileSync('drizzle/'+name));
+fs.writeFileSync('dist/server/version',releaseHash.digest('hex').slice(0,20));
 console.log('Bundled '+Object.keys(assets).length+' routes.');

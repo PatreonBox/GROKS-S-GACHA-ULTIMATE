@@ -1,0 +1,137 @@
+import {reject} from './game-http.mjs';
+import {cubeCatalog} from '../web/cube-catalog.js';
+
+const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+const alive=p=>!p.out&&p.hp>0;
+const active=r=>r.players.filter(alive);
+const nextId=()=>crypto.randomUUID();
+const colors=['red','yellow'];
+function shuffle(list){
+ for(let i=list.length-1;i>0;i--){
+  const j=random(i+1);
+  [list[i],list[j]]=[list[j],list[i]];
+ }
+ return list;
+}
+function log(r,action,actor,props={}){
+ const o=r.core;
+ o.log.push({seq:++o.seq,action,actor,...props});
+ if(o.log.length>8)o.log.shift();
+}
+function arm(r,now,retain=false){
+ const o=r.core,p=r.players[o.seat];
+ r.turn=nextId();
+ r.deadline=now+(p.bot?2400:retain?Math.max(6500,r.deadline-now):35000);
+}
+function refill(r){
+ const o=r.core;
+ o.cycle++;
+ const phase=Math.min(3,o.cycle);
+ // The final circuit builds pressure until one cube remains.
+ const red=o.cycle>5?6:phase+Math.ceil(active(r).length/2);
+ const yellow=o.cycle>5?0:Math.max(1,4-phase);
+ o.bag=shuffle([...Array(red).fill('red'),...Array(yellow).fill('yellow')]);
+ for(const p of active(r)){
+  const pool=['scan','amp','drink',...(r.solo&&!p.bot?['cuffs']:[]),...(phase<3?['heal']:[])];
+  const deal=shuffle(pool);
+  // All five solo tools can appear. Every player has exactly four sockets.
+  p.items=deal.slice(0,4);
+  while(p.items.length<4)p.items.push(pool[random(pool.length)]);
+ }
+}
+function next(r,now){
+ const o=r.core;
+ for(let i=0;i<r.players.length*2;i++){
+  o.seat=(o.seat+1)%r.players.length;
+  const p=r.players[o.seat];
+  if(!alive(p))continue;
+  if(p.bound){p.bound=false;log(r,'skip',p.id);continue}
+  arm(r,now);return;
+ }
+}
+export function addRivals(r,count=1){
+ if(!Number.isInteger(count)||count<1||count>3)reject('Choose one to three AI cubes.');
+ for(let i=0;i<count;i++)r.players.push({id:'cpu-'+i,bot:true,name:['Volt','Pixel','Echo'][i],style:i+1,
+  cube:{...cubeCatalog[[3,8,14][i]],palette:{primary:['#ff627d','#51fb86','#4cddff'][i],secondary:'#ffffff',glow:'#80fdff',glowEnabled:false}},ready:true,ft:0,leaves:0});
+}
+export function startOrbs(r,now){
+ if(r.players.length<2||r.players.length>4)reject('Orb Roulette needs two to four cubes.');
+ r.phase='pulse';r.core={cycle:0,seq:0,seat:r.solo?0:random(r.players.length),log:[],amp:false};
+ for(const p of r.players){p.hp=4;p.bound=false;p.items=[]}
+ refill(r);arm(r,now);
+}
+function finish(r){
+ const left=active(r);
+ if(left.length===1)return {winner:left[0].id,reason:'Last cube glowing!'};
+}
+export function offlineOrb(r,p,now){
+ const result=finish(r);
+ if(!result&&r.players[r.core.seat]===p){r.core.amp=false;next(r,now)}
+ return result;
+}
+export function orbMove(r,p,cmd,now){
+ const o=r.core;
+ if(r.phase!=='pulse'||!alive(p)||p!==r.players[o.seat])reject('Wait for your turn.',403);
+ const target=r.players.find(t=>t.id===cmd.target&&alive(t));
+ const pulse=o.bag[0];
+ const reveal=()=>{
+  o.bag.shift();
+  for(const player of r.players)delete player.scan;
+ };
+ if(cmd.action==='use'){
+  const i=cmd.slot;
+  if(!Number.isInteger(i)||i<0||i>3||!p.items[i])reject('Choose an unused item.');
+  const item=p.items[i],detail={};
+  if(item==='scan'){
+   if(p.scan)reject('You have already scanned this orb.');
+   p.scan=pulse;
+  }else if(item==='amp'){
+   if(o.amp)reject('The core is already charged.');
+   o.amp=true;
+  }else if(item==='drink'){
+   detail.color=pulse;detail.burp=random(10)===0;reveal();
+  }else if(item==='cuffs'){
+   if(!r.solo||!target?.bot||target.bound)reject('Choose an unbound AI cube.');
+   target.bound=true;detail.target=target.id;
+  }else if(item==='heal'){
+   if(o.cycle>=3||p.hp<=1||p.hp>=4)reject('Heal only works at 2 or 3 HP before round 3.');
+   p.hp++;
+  }else reject('Unknown item.');
+  p.items[i]=null;
+  log(r,item,p.id,detail);
+  if(!o.bag.length)refill(r);
+  arm(r,now,true);return;
+ }
+ if(cmd.action!=='pulse'||!target)reject('Pick yourself or a glowing cube.');
+ const damage=pulse==='red'?(o.amp?2:1):0;
+ target.hp=Math.max(0,target.hp-damage);
+ log(r,'pulse',p.id,{target:target.id,color:pulse,damage,amp:o.amp});
+ reveal();o.amp=false;
+ const result=finish(r);
+ if(result)return result;
+ if(!o.bag.length)refill(r);
+ if(target===p&&!damage)arm(r,now);else next(r,now);
+}
+export function orbTimeout(r,now){
+ const o=r.core,p=r.players[o.seat];
+ // AI sees only public totals and the result of its own scan.
+ const count=o.bag.filter(c=>c==='red').length;
+ const known=p.scan||(count===0?'yellow':count===o.bag.length?'red':null);
+ const rival=active(r).filter(q=>q!==p).sort((a,b)=>a.hp-b.hp)[0];
+ if(!rival)return finish(r);
+ if(p.bot){
+  const tool=p.hp>1&&p.hp<4&&o.cycle<3&&p.items.includes('heal')?'heal':
+   !known&&p.items.includes('scan')?'scan':
+   known==='red'&&!o.amp&&p.items.includes('amp')?'amp':null;
+  if(tool)return orbMove(r,p,{action:'use',slot:p.items.indexOf(tool)},now);
+ }
+ return orbMove(r,p,{action:'pulse',target:known==='yellow'?p.id:rival.id},now);
+}
+export function orbView(r,id,spectator){
+ const o=r.core;
+ if(!o)return;
+ const own=spectator?null:r.players.find(p=>p.id===id);
+ return {actor:r.players[o.seat].id,round:Math.min(3,o.cycle),cycle:o.cycle,amp:o.amp,
+  counts:colors.map(color=>o.bag.filter(c=>c===color).length),seq:o.seq,log:o.log,
+  items:own?.items,scan:own?.scan};
+}

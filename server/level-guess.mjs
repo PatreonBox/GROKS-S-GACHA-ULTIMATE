@@ -1,30 +1,46 @@
 import {replyToQuestion} from './guess-rival.mjs';
-import cards from './guess-levels.json' with {type:'json'};
+import {DatabaseSync} from 'node:sqlite';
 import {difficulties} from '../web/drop-access.js';
 import {reject} from './game-http.mjs';
 
 export const live=r=>r.players.filter(p=>!p.out);
-const byId=new Map(cards.map(c=>[c.id,c]));
-const pools=difficulties.map(d=>cards.filter(c=>c.difficulty===d).map(c=>c.id));
+const tiers=[...difficulties,'Impossible','Unrated'];
 const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const normalize=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-function mixedBoard(){
- const titles=new Set();
- return pools.flatMap(pool=>{
-  const left=pool.filter(id=>!titles.has(normalize(byId.get(id).name)));
-  return Array.from({length:16},()=>{
-   const id=left.splice(random(left.length),1)[0];
-   titles.add(normalize(byId.get(id).name));
-   return id;
-  });
- });
+const clueWords=new Set([...tiers,'Tiny','Short','Medium','Long','XL','Platformer','Unlisted'].map(normalize));
+let catalog;
+function library(){
+ if(catalog)return catalog;
+ const db=new DatabaseSync('dist/server/guess.sqlite',{readOnly:true});
+ const summary=db.prepare('SELECT tier,MIN(slot) start,count(*) size FROM cards GROUP BY tier').all();
+ const all={start:0,size:summary.reduce((s,row)=>s+row.size,0)};
+ const byId=db.prepare('SELECT * FROM cards WHERE id=?');
+ const bySlot=db.prepare('SELECT id FROM cards WHERE slot=?');
+ const titles=db.prepare('SELECT 1 FROM cards WHERE title=? AND (?=-1 OR tier=?) LIMIT 1');
+ const brief=db.prepare('SELECT * FROM cards WHERE slot>=? ORDER BY slot LIMIT ?');
+ return catalog={byId,bySlot,titles,brief,range:t=>t===-1?all:summary.find(a=>a.tier===t)};
+}
+function cardRow(row){
+ if(row)return {id:row.id,name:row.name,creator:row.creator,length:row.length,difficulty:tiers[row.tier],local:!!row.local};
+}
+const lookup=id=>Number.isSafeInteger(id)?cardRow(library().byId.get(id)):undefined;
+function contains(r,id){
+ if(r.picks)return r.picks.includes(id);
+ const card=lookup(id);
+ return card&&(r.tier===-1||card.difficulty===tiers[r.tier]);
 }
 export function configureGuess(r,{rounds=10,tier=-1,hostRole='haver'}){
  if(!Number.isInteger(rounds)||rounds<5||rounds>15)reject('Choose 5 to 15 questions.');
- if(!Number.isInteger(tier)||tier< -1||tier>=pools.length)reject('Choose a valid difficulty.');
+ if(!Number.isInteger(tier)||tier<(r.solo?-1:-2)||tier>=difficulties.length)reject('Choose a valid difficulty.');
  if(!['haver','guesser'].includes(hostRole))reject('Choose Haver or Guesser.');
+ if(tier!==r.tier)r.votes={};
  r.rounds=rounds;r.tier=tier;r.hostRole=r.solo?'guesser':hostRole;
 }
+export function voteTier(r,id,tier){
+ if(r.tier!==-2||!Number.isInteger(tier)||tier< -1||tier>=difficulties.length)reject('Choose an available tier.');
+ (r.votes??={})[id]=tier;
+}
+
 function roles(r){
  const guest=r.players.find(p=>p.id!==r.host)?.id;
  return r.hostRole==='guesser'?{guesser:r.host,haver:guest}:{haver:r.host,guesser:guest};
@@ -36,8 +52,13 @@ export function startGuess(r,now){
  if(r.players.length!==2||r.wager)reject('This game needs one Haver and one Guesser.');
  r.deadline=now+600_000;r.history=[];r.clues=[];
  r.boardId=crypto.randomUUID();
- r.picks=(r.tier<0?mixedBoard():pools[r.tier].slice()).sort((a,b)=>byId.get(a).name.localeCompare(byId.get(b).name,'en'));
- if(r.ai)r.secret=r.picks[random(r.picks.length)];
+ if(r.tier===-2){
+  const votes=r.players.map(p=>r.votes?.[p.id]);
+  if(votes.some(v=>v==null))reject('Both players must vote before starting.');
+  r.tier=votes[random(votes.length)];
+ }
+ const db=library(),range=db.range(r.tier);
+ if(r.ai)r.secret=db.bySlot.get(range.start+random(range.size)).id;
  phase(r,r.ai?'ask':'choose');
 }
 export function guessTimeout(){
@@ -50,13 +71,13 @@ function validateQuestion(r,raw){
  if(compact.length<3)reject('Type a question first.');
  if(/https?:|www\.|discord\.gg|@\w|[<>]/i.test(text))reject('Keep questions about the card. Links, mentions and markup are disabled.');
  // Check the entire board, never just the secret, so errors cannot reveal it.
- const candidate=normalize(text.replace(/^(?:is (?:the (?:level|card|name)|it|your (?:level|card))|could it be|did you (?:pick|choose))\s+/i,''));
+ const subject=text.replace(/^(?:is (?:the (?:level|card|name)|it|your (?:level|card))|could it be|did you (?:pick|choose))\s+/i,'');
+ const candidate=normalize(subject);
+ const clue=normalize(subject.replace(/^(?:an?|the)\s+/i,''));
  // A title like "Creator" is also a legitimate clue word. Match named
  // guesses rather than blocking any question containing that substring.
- if(r.picks.some(id=>{
-  const key=normalize(byId.get(id).name);
-  return key===candidate&&!difficulties.some(d=>normalize(d)===key);
- }))reject('Use your final guess to name a level.',422);
+ if(!clueWords.has(clue)&&library().titles.get(candidate,r.tier,r.tier))
+  reject('Use your final guess to name a level.',422);
  return text;
 }
 function reply(r,answer){
@@ -68,7 +89,7 @@ export function guessMove(r,p,cmd){
  if(action==='choose'){
   if(p.id!==haver)reject('Only the Haver picks a secret level.',403);
   if(r.phase!=='choose'||r.secret)reject('The card is already locked.',409);
-  if(!r.picks.includes(cardId))reject('Choose a level on this board.');
+  if(!contains(r,cardId))reject('Choose a level on this board.');
   r.secret=cardId;phase(r,'ask');return;
  }
  if(action==='reply'){
@@ -82,12 +103,12 @@ export function guessMove(r,p,cmd){
  if(action==='ask'){
   if(r.clues.length>=r.rounds)reject('No questions left. Make your final guess.',409);
   r.pending=validateQuestion(r,cmd.text);
-  if(r.ai)reply(r,replyToQuestion(byId.get(r.secret),r.pending));
+  if(r.ai)reply(r,replyToQuestion(lookup(r.secret),r.pending));
   else phase(r,'reply');
   return;
  }
  if(action==='guess'){
-  if(!r.picks.includes(cardId))reject('Choose a card from the board.');
+  if(!contains(r,cardId))reject('Choose a card from the board.');
   r.finalPick=cardId;
   return cardId===r.secret?{winner:guesser,reason:'You found the secret level!'}:{reason:'That was the wrong level.'};
  }
@@ -95,13 +116,18 @@ export function guessMove(r,p,cmd){
 }
 export function guessView(r,id,knownBoard){
  const {guesser,haver}=roles(r),finished=r.phase==='finished';
- const card=byId.get(r.secret);
+ const card=lookup(r.secret);
  let hint='';
  if(r.ai&&card&&!finished){
   if(r.ai==='easy')hint='Starts with '+card.name[0]+' · '+card.name.length+' characters'+(r.clues.length>=3?' · by '+card.creator:'');
   else if(r.ai==='normal'&&r.clues.length>=4)hint=card.name.length+' characters, including spaces';
  }
- return {guesser,haver,hostRole:r.hostRole,tier:r.tier,clues:r.clues||[],pending:r.pending,hint,
-  boardId:r.boardId,cards:!r.boardId||knownBoard===r.boardId?undefined:r.picks.map(key=>byId.get(key)),
+ const ready=r.boardId&&knownBoard!==r.boardId;
+ const range=r.boardId&&!r.picks?library().range(r.tier):null;
+ const visible=finished||id===haver;
+ return {guesser,haver,votes:r.players.map(p=>r.votes?.[p.id]??null),hostRole:r.hostRole,tier:r.tier,clues:r.clues||[],pending:r.pending,hint,
+  boardId:r.boardId,total:range?.size??r.picks?.length,legacy:!!r.picks,
+  cards:!ready?undefined:r.picks?r.picks.map(lookup).filter(Boolean):library().brief.all(range.start,Math.min(192,range.size)).map(cardRow),
+  secretCard:visible?card:undefined,attempt:finished?lookup(r.finalPick):undefined,
   ...(id===haver?{mine:r.secret}:{}),...(finished?{revealed:r.secret,finalPick:r.finalPick,rewards:r.teamKeys}:{})};
 }

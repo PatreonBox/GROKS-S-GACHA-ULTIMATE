@@ -502,13 +502,15 @@ const rules={
  }},
  'difficulty.undo':{run:({w,args:{token,seq},now})=>
   undoDifficultyFaces(w,verifyDifficultyRun(w,token,seq),now)},
- 'difficulty.finish':{cards:true,run:({w,records,args:{token,seq},now})=>{
+ 'difficulty.finish':{cards:true,run:({w,records,args:{token,seq,early},now})=>{
   const run=verifyDifficultyRun(w,token,seq);
   advanceDifficultyRun(w,run,now);
-  requireRule(run.board.overflow,'Play until a face falls out of the cup before banking.');
+  requireRule(run.board.overflow||early===true&&run.seq>0,'Drop a face before ending the game.');
   const card=records.find(entry=>entry.id===run.cardId&&entry.copies>0);
   const result=grantDifficultyTraining(w,run,card);
-  bankTraining(w,false,run.board.score);
+  result.early=!run.board.overflow;
+  result.banked=result.early?Math.floor(run.board.score*7/10):run.board.score;
+  bankTraining(w,false,result.banked);
   delete w.difficultyRun;
   awardPlayerXp(w,result.playerXpEarned);
   return result;
@@ -523,8 +525,9 @@ const rules={
   const version=legacy?1:currentVersion;
   const token=crypto.randomUUID(),seed=randomBelow(0x100000000);
   const boostStart=kind==='saw'&&!legacy&&w.trainingShop?.boost===1&&w.trainingShop.enabled===true;
-  w.drills={[token]:{id,kind,seed,version,boostStart,rewardVersion:legacy?2:3,start:now,endless:true,capacity:trainingCapacity(card.row)}};
-  return {token,seed,version,boostStart};
+  const shield=kind==='saw'&&!legacy&&w.trainingShop?.shield===1&&w.trainingShop.shieldOn===true;
+  w.drills={[token]:{id,kind,seed,version,boostStart,shield,rewardVersion:legacy?2:3,start:now,endless:true,capacity:trainingCapacity(card.row)}};
+  return {token,seed,version,boostStart,shield};
  }},
  'drill.checkpoint':{run:({w,args:{token,proof},now})=>{
   const drill=key(token)&&Object.hasOwn(w.drills||{},token)&&w.drills[token];

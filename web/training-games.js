@@ -65,14 +65,19 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
  }
  function preview(){
   const enabled=getWallet?.().trainingShop?.enabled;
-  if(saw)run=makeDrill(kind,Math.random,drillVersion(kind),enabled);
+  if(saw)run=makeDrill(kind,Math.random,drillVersion(kind),enabled,getWallet?.().trainingShop?.shieldOn);
   render(true);
  }
  const gamePause=mountArcadePause(dialog,{sound,music,pause,resume:play,retry:()=>bank('restart'),
   leave:exit,exit,pauseRetry:resultPanel.pauseRetry,leaveLabel:'Bank and exit'});
  function render(force=false){
   view?.draw(run,force,saw&&phase==='running'?carry:0);
-  if(saw)shop.disabled=!['ready','done'].includes(phase);
+  if(saw){
+   shop.disabled=!['ready','done'].includes(phase);
+   shop.dataset.reason='End your Saw Run first!';
+   dialog.classList.toggle('has-shield',!!run.shield);
+   dialog.classList.toggle('shield-save',run.protectedUntil>run.time);
+  }
   const pace=activeDrillPace(run),gate=activeDrillGate(run);
   setGdText(score,compact(run.score)+' cleared');
   setGdText(speed,Math.round(pace.speed/drillPace(kind,0).speed*100)+'% speed');
@@ -221,7 +226,8 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
    }
    if(run.event){
     flashAt=run.time;
-    if(!forge)playGrade(run.event.quality);
+    if(run.event.quality==='shield')playPortalCue('drillPortal',{level:.68,rate:.72});
+    else if(!forge)playGrade(run.event.quality);
     if(run.event.portal)playPortalCue('drillPortal',{rate:1.32,level:.55});
    }
   }
@@ -243,7 +249,7 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
    token=started.token;
    if(!dialog.open){await onFinish(token,{ticks:0,trace:[]});return}
    ticks=0;trace=[];recordedAxis=0;verified=0;checkpoint=null;pendingProof=null;retryAt=0;
-   run=makeDrill(kind,seededRandom(started.seed),started.version??1,started.boostStart);flashAt=-Infinity;render();resultPanel.attempt();play();
+   run=makeDrill(kind,seededRandom(started.seed),started.version??1,started.boostStart,started.shield);flashAt=-Infinity;render();resultPanel.attempt();play();
    if(guide.open||gamePause.settings.open)pause();
   }catch(e){if(dialog.open){resultPanel.loading();phase='ready';shop.disabled=false;label.textContent=e.message;button('Try again',start,'retry')}}
  }

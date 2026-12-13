@@ -161,3 +161,11 @@ body dialog.difficulty-game{background:linear-gradient(170deg,#075098dc,#092342f
  .tool-offers button{grid-column:1/-1;width:100%}
  .tool-offers article strong,.training-store .tool-funds{font-size:16px}
 }
+.difficulty-controls [data-end-round]{--gd-plate:var(--gd-orange)}
+.difficulty-controls [data-end-round][hidden]{display:none}
+.difficulty-controls [data-end-round]:not([hidden])~[data-drop-shop]{width:auto}
+body button[data-reason]:disabled,body .training-store button:disabled,body .difficulty-controls button:disabled,body .drill-choice button:disabled{pointer-events:auto;cursor:help}
+.tool-explain{position:fixed;z-index:99999;left:50%;bottom:12vh;transform:translateX(-50%);padding:10px 16px;background:#141c35;color:#ffe283;border:2px solid #ffcf53;border-radius:10px;font:600 17px var(--gd-print-font);text-align:center;box-shadow:0 4px 14px #0008;width:max-content;max-width:85vw;pointer-events:none}
+.drill-modal.has-shield .drill-stage,.drill-modal.shield-save .drill-stage{outline:2px solid #57e8ff;box-shadow:0 0 18px #00bdff8c}
+.drill-modal.has-shield .drill-stage:after,.drill-modal.shield-save .drill-stage:after{content:"Shield ×1";position:absolute;top:15%;right:4%;font:bold 15px var(--gd-print-font);background:#00294fec url(/orb/shield.png) no-repeat 5px center/23px auto;color:#84fbff;padding:6px 10px 6px 33px;border:1px solid;border-radius:8px;pointer-events:none}
+.drill-modal.shield-save .drill-stage:after{content:"Shield saved you!";background-color:#05738f;color:white}

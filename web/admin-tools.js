@@ -334,6 +334,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   setBusy(true);
   try{
    const receipt=await launch({lock:review.lock,count:review.count,confirm:phrase});
+   if(gameAccess.notice)accessStatus.textContent+=' · '+gameAccess.notice;
    launchButton.remove();
    showStatus(`Cleared ${receipt.count} saves. The game remains locked. Reload before reopening.`);
   }catch(error){showStatus(error.message,true)}
@@ -343,9 +344,10 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   setBusy(true);
   showStatus('');
   try{
-   gameAccess=await maintenance(action);
+   gameAccess=await maintenance(action,action==='warn'?access.querySelector('[data-warning-text]').value:undefined);
    accessStatus.textContent=gameAccess.locked?'Game locked for maintenance':'Game open to players';
    accessToggle.textContent=gameAccess.locked?'Reopen game':'Lock game';
+   if(gameAccess.notice)accessStatus.textContent+=' · '+gameAccess.notice;
    launchButton.remove();
    review=await launch();
    if(review.available){
@@ -359,6 +361,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   }finally{setBusy(false);}
  }
  accessToggle.addEventListener('click',()=>updateAccess(gameAccess.locked?'open':'lock'));
+ access.querySelector('[data-warn]').onclick=()=>updateAccess('warn');
+ access.querySelector('[data-clear-warn]').onclick=()=>updateAccess('clear');
  access.querySelector('[data-maintenance-refresh]').addEventListener('click',()=>updateAccess('refresh'));
  for(const trigger of document.querySelectorAll('[data-open-admin]')){
   trigger.addEventListener('click',()=>open(trigger.dataset.openAdmin,trigger));
@@ -488,7 +492,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  });
  for(const button of panel.querySelectorAll('[data-admin-unlock]'))button.addEventListener('click',async()=>{
   if(busy||!canOpen())return;
-  const kind=button.dataset.adminUnlock,label=kind==='cubes'?'cubes':'achievement stages';
+  const kind=button.dataset.adminUnlock,label=kind==='cubes'?'cubes':kind==='training'?'training upgrades':'achievement stages';
   setBusy(true);
   showStatus('Unlocking '+label+'…',false,cardStatus);
   try{

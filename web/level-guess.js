@@ -7,37 +7,37 @@ export const guessGuide=`<details class="kr-help"><summary>Rules &amp; rewards</
  <p>Work together to identify one secret level in ten minutes. The Haver picks a card. Only the Guesser types questions, and the Haver can answer Yes, No or Maybe.</p>
  <p>The Guesser can make one final guess at any point after the pick. Use up the last question and only that guess remains. A miss or timeout ends the match. A win earns each player up to 2 Demon Keys, with a daily limit of 5 each.</p></details>`;
 const face=d=>`<img class="guess-face" src="${cardFace(d)}" alt="">`;
-const pageSize=12;
-const nameOf=tier=>difficulties[tier]||'Mixed';
+
+const nameOf=tier=>difficulties[tier]||'All tiers';
 function tile(c,action,highlight){
  const source=c.local?'/assets/shots/'+c.id+'.webp':'/api/thumbnail/'+c.id+'/small';
- return `<button type="button" class="guess-card${highlight?' mine':''}" ${action?'data-card-choice="'+c.id+'"':'disabled'} aria-label="${esc(c.name)} · ${esc(c.creator)} · ${c.difficulty}">
+ return `<button type="button" class="guess-card${highlight?' mine':''}${c.crossed?' crossed':''}" data-guess-id="${c.id}" ${action?'data-card-choice="'+c.id+'"':''} aria-label="${esc(c.name)} · ${esc(c.creator)} · ${c.difficulty}">
   <img class="guess-art" loading="lazy" decoding="async" src="${source}" data-fallback="${cardFace(c.difficulty)}" alt="">
-  <span>${face(c.difficulty)} ${esc(c.name)}</span><small>${esc(c.creator)} · ${esc(c.length)}</small></button>`;
+  <span>${face(c.difficulty)} ${esc(c.name)}</span><small>${esc(c.creator)} · ${esc(c.length)}<br>#${c.id}</small></button>`;
 }
 function canPick(r,id,spectator){
  return !spectator&&(r.phase==='choose'&&id===r.guess.haver||r.phase==='ask'&&id===r.guess.guesser);
 }
 export function guessGrid({room:r,you,spectator},draft){
- const g=r.guess,q=(draft.filter||'').trim().toLowerCase();
- const filtered=g.cards.filter(c=>(!q||(c.name+' '+c.creator).toLowerCase().includes(q))&&
-  (!draft.initial||c.name[0].toUpperCase()===draft.initial)&&(!draft.length||c.length===draft.length)&&
-  (!draft.difficulty||c.difficulty===draft.difficulty));
- const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
- const page=draft.page=Math.min(pages-1,Math.max(0,draft.page||0));
- return `<div class="kr-actions guess-pages">${button('previous-levels','Prev',false,!page)}
-  <span>${page+1} / ${pages} · ${filtered.length} levels</span>${button('next-levels','Next',false,page+1>=pages)}</div>
-  <div class="guess-hand">${filtered.slice(page*pageSize,(page+1)*pageSize).map(c=>
-   tile(c,canPick(r,you,spectator),c.id===(draft.chosen||g.mine))).join('')||'<p>No levels match these filters.</p>'}</div>`;
+ const g=r.guess,v=draft.result;
+ if(!v)return '<p>Opening the level catalog…</p>';
+ if(v.failed)return '<p>Couldn’t load the level catalog. <button data-cross="retry">Retry</button></p>';
+ const {page,pages,count,cards,marked,loading}=v;
+ const action=(key,label,off=false)=>`<button type="button" class="${key==='mode'&&draft.cross?'primary':'outline'}" data-cross="${key}" ${off||loading?'disabled':''}>${gdText(label)}</button>`;
+ return `<div class="kr-actions guess-mark">${action('mode',draft.cross?'Cross mode on':'Cross mode')}${action('mark','Cross matches',!count)}${action('restore','Restore matches',!marked||!count)}${action('undo','Undo',!v.undo)}${action('reset','Reset',!marked)}</div>
+  <div class="kr-actions guess-pages">${button('previous-levels','Prev',false,!page)}
+  <span>${page+1} / ${pages} · ${count.toLocaleString()} found · ${marked.toLocaleString()} crossed${loading?' · Loading…':''}</span>${button('next-levels','Next',false,page+1>=pages)}</div>
+  <div class="guess-hand ${draft.cross?'marking':''}">${cards.map(c=>
+   tile(c,canPick(r,you,spectator)&&!c.crossed,c.id===(draft.chosen||g.mine))).join('')||'<p>No levels match these filters.</p>'}</div>`;
 }
 function filterBy(g,draft,key,label,values){
- return `<select aria-label="${label}" data-guess-filter="${key}"><option value="">${label}</option>${[...new Set(values)].sort().map(v=>
+ return `<select aria-label="${label}" data-guess-filter="${key}"><option value="">${label}</option>${values.map(v=>
   `<option ${v===draft[key]?'selected':''} value="${esc(v)}">${esc(v)}</option>`).join('')}</select>`;
 }
 export function guessScene(data,draft){
  const {room:r,you,spectator}=data,g=r.guess;
  const haver=!spectator&&you===g.haver,guesser=!spectator&&you===g.guesser;
- const name=id=>esc(r.players.find(p=>p.id===id)?.name),card=id=>g.cards?.find(c=>c.id===id);
+ const name=id=>esc(r.players.find(p=>p.id===id)?.name),card=id=>id&&([g.secretCard,g.attempt,draft.choice].find(c=>c?.id===id)||g.cards?.find(c=>c.id===id));
  const left=r.rounds-g.clues.length,selected=canPick(r,you,spectator)&&card(draft.chosen);
  const heading=text=>'<h2>'+gdText(text,'gold')+'</h2>';
  if(r.phase==='finished'){
@@ -71,12 +71,14 @@ export function guessScene(data,draft){
   ${guesser&&g.hint?'<p class="guess-secret">Clue · '+esc(g.hint)+'</p>':''}
   <div class="guess-log" aria-label="Question history">${[...g.clues].reverse().map((entry,i)=>`<article><strong>${g.clues.length-i}.</strong> ${esc(entry.text)} <b>${esc(entry.answer)}</b></article>`).join('')}</div>
  </div>
- <section class="guess-deck"><h3>${gdText(nameOf(g.tier))} · ${g.cards.length} cards</h3>
+ <section class="guess-deck"><h3>${gdText(nameOf(g.tier))} · ${(g.total||0).toLocaleString()} cards</h3>
  <div class="guess-filters">
-  ${guesser?`<input type="search" aria-label="Filter levels" placeholder="Level or creator" data-guess-filter="filter" value="${esc(draft.filter)}">`:''}
-  ${g.tier===-1?filterBy(g,draft,'difficulty','All difficulties',difficulties):''}
-  ${filterBy(g,draft,'initial','Starts with',g.cards.map(c=>c.name[0].toUpperCase()))}
-  ${filterBy(g,draft,'length','Any length',g.cards.map(c=>c.length))}
+  <input type="search" aria-label="Filter levels" placeholder="Name, creator or ID" data-guess-filter="filter" value="${esc(draft.filter)}">
+  ${g.tier===-1?filterBy(g,draft,'difficulty','All difficulties',[...difficulties,'Impossible','Unrated']):''}
+  ${filterBy(g,draft,'initial','Starts with',[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'])}
+  ${filterBy(g,draft,'length','Any length',['Tiny','Short','Medium','Long','XL','Platformer','Unlisted'])}
+  <select data-guess-filter="marked" aria-label="Crossed levels"><option value="">All cards</option><option value="remaining" ${draft.marked==='remaining'?'selected':''}>Remaining</option><option value="crossed" ${draft.marked==='crossed'?'selected':''}>Crossed</option></select>
  </div>
+ <p class="guess-tip">Right-click a card to cross it off or restore it. On touch, turn on Cross mode and tap. Cross matches applies to every filtered page. Only you see your marks.</p>
  <div data-guess-grid>${guessGrid(data,draft)}</div></section></div>`;
 }

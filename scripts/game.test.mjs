@@ -4811,11 +4811,13 @@ test('Owner unlock commands apply only to the owner and do not duplicate achieve
  t.after(()=>{f.sqlite.close();other.sqlite.close();});
  const owner=await f.open(),member=await other.open();
  const cubes='admin.cubes.unlock',badges='admin.achievements.unlock';
- for(const action of [cubes,badges]){
+ for(const action of [cubes,badges,'admin.training.unlock']){
   assert.equal((await other.command(member,action)).status,403);
   assert.equal((await f.command(owner,action,{playerId:member.id})).status,400);
  }
  f.store(owner.id,w=>{awardStages(w,{wins:1},1000);});
+ const {wallet:{trainingShop}}=await (await f.command(owner,'admin.training.unlock')).json();
+ assert.deepEqual([trainingShop.hammer,trainingShop.undo,trainingShop.bigger,trainingShop.enabled,trainingShop.shieldOn],[2,2,1,true,true]);
  const cubeResult=await (await f.command(owner,cubes)).json();
  assert.equal(cubeResult.result.total,cubeCatalog.length);
  assert(cubeCatalog.every(cube=>ownsCube(cubeResult.wallet,cube.id)));
@@ -6798,4 +6800,49 @@ test('Saw Run boost ramps triple speed, land on a clear runway and lead to two m
  assert.equal(activeDrillPace(start).speed,390*2.5);
  const play=(ticks,checkpoint)=>replayDrill({...session,checkpoint},{ticks,trace:[],from:checkpoint?.ticks||0},3000);
  assert.deepEqual(play(100,play(50)),play(100));
+});
+
+test('End game banks 70 percent of the authoritative score once, a spill banks 100 percent',async()=>{
+ const f=fixture(),p=await f.open(),row=(await pool('Easy'))[0];
+ f.addCards(p.id,[row]);
+ f.store(p.id,w=>w.playerXp=playerXpAt(4));
+ for(const [overflow,points] of [[false,864],[true,1235]]){
+  const res=await f.command(p,'difficulty.begin',{id:row[0],version:difficultyMergeVersion});
+  const {result:{token}}=await res.json();
+  const finish=(seq,early)=>f.command(p,'difficulty.finish',{token,seq,early,score:99999});
+  assert.equal((await finish(0,true)).status,400);
+  f.store(p.id,w=>{const r=w.difficultyRun;r.seq=2;r.board.score=1235;r.board.overflow=overflow;});
+  if(!overflow)assert.equal((await finish(2,false)).status,400);
+  const {result,wallet}=await (await finish(2,true)).json();
+  assert.equal(result.early,!overflow);assert.equal(result.banked,points);
+  assert.equal(wallet.trainingShop.points,overflow?2099:864);
+  assert.equal((await finish(2,true)).status,400);
+ }
+});
+
+test('Shielded Run costs 200 clears and protects once per run independently of Boost Start',async()=>{
+ const f=fixture(),p=await f.open(),row=(await pool('Easy'))[0];
+ f.addCards(p.id,[row]);
+ f.store(p.id,w=>{w.playerXp=playerXpAt(4);w.trainingShop={boost:1,enabled:false,clears:199,totalClears:349}});
+ const buy=(level=0,enabled)=>f.command(p,'training.shop',{id:'shield',level,enabled});
+ assert.equal((await buy()).status,400);
+ f.store(p.id,w=>{w.trainingShop.clears++});
+ const {wallet:{trainingShop:shop}}=await (await buy()).json();
+ assert.deepEqual([shop.clears,shop.shieldOn,shop.enabled],[0,true,false]);
+ for(const enabled of [true,false,true]){
+  assert.equal((await buy(1,enabled)).status,200);
+  const {result}=await (await f.command(p,'drill.begin',{id:row[0],kind:'saw',version:sawDrillVersion,shield:!enabled})).json();
+  assert.equal(result.shield,enabled);assert.equal(result.boostStart,false);
+  assert.equal((await buy(1,!enabled)).status,400);
+  assert.equal((await f.command(p,'drill.finish',{token:result.token,proof:{ticks:0,trace:[]}})).status,200);
+ }
+ for(const shield of [true,false]){
+  const run=makeDrill('saw',seededRandom(51),sawDrillVersion,false,shield);
+  let saved=0;
+  for(let i=0;i<6000&&!run.failed;i++){
+   stepDrill(run,drillStep,0);
+   if(run.event?.quality==='shield'){saved++;assert.equal(run.shield,false);assert.equal(run.failed,false)}
+  }
+  assert.equal(saved,Number(shield));assert.ok(run.failed);
+ }
 });

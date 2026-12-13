@@ -1011,6 +1011,17 @@ test('Campaign backgrounds and combat audio are served as seekable media',async(
  }
 });
 
+test('The release bundles the 3D table, sounds, level worker and Extreme Demon deck at their client routes',async()=>{
+ const urls={'/orb-world.js':'text/javascript','/orb/cores.glb':'model/gltf-binary','/orb/banner.webp':'image/webp',
+  '/orb/blank.mp3':'audio/mpeg','/guess-search.js':'text/javascript','/data/picks-10.json':'application/json','/orb/unread.png':'image/png'};
+ for(const [path,type] of Object.entries(urls)){
+  const response=await worker.fetch(new Request(publicOrigin+path));
+  assert.equal(response.status,200,path);
+  assert.equal(response.headers.get('content-type'),type,path);
+  assert.ok((await response.arrayBuffer()).byteLength>32,path);
+ }
+});
+
 test('Arcade songs resolve locally and LIMBO plays continuously from the start of the flight',async t=>{
  const clip=await worker.fetch(new Request(publicOrigin+'/arcade-video/limbo-shuffle.mp4',{headers:{Range:'bytes=0-31'}}));
  assert.equal(clip.status,206);
@@ -1876,10 +1887,17 @@ test('only the owner can lock play and issue refreshes, and the lock survives a 
  let child;
  try{
   child=await launch(port,volume,clientId,variables);
-  assert.deepEqual(await (await get(admin,ownerCookie)).json(),{locked:false,generation:0});
+  assert.deepEqual(await (await get(admin,ownerCookie)).json(),{locked:false,generation:1});
+  const notice=token=>fetch(base+admin+'?action=warn&text=Restart+soon',{method:'POST',headers:{Cookie:token,Origin:publicOrigin}});
+  assert.equal((await notice(memberCookie)).status,403);
+  assert.equal((await notice(ownerCookie)).status,200);
+  const access=await get('/api/access',memberCookie);
+  assert.ok(access.headers.get('X-GD-Build'));
+  assert.equal((await access.json()).notice,'Restart soon');
+  await post('clear',ownerCookie);
   assert.equal((await post('lock',memberCookie)).status,403);
   assert.equal((await post('lock',ownerCookie,'https://elsewhere.example')).status,403);
-  assert.deepEqual(await (await post('lock',ownerCookie)).json(),{locked:true,generation:0});
+  assert.deepEqual(await (await post('lock',ownerCookie)).json(),{locked:true,generation:1});
   const blocked=await get('/api/game',memberCookie);
   assert.equal(blocked.status,503);
   assert.equal((await blocked.json()).maintenance,true);
@@ -1889,18 +1907,18 @@ test('only the owner can lock play and issue refreshes, and the lock survives a 
   assert.equal((await get('/api/game',ownerCookie)).status,200);
   assert.equal((await get('/health')).status,200);
   assert.match(await (await get('/')).text(),/id="maintenanceGate"/);
-  assert.deepEqual(await (await get('/api/access',memberCookie)).json(),{locked:true,generation:0,owner:false,signedIn:true});
-  assert.deepEqual(await (await post('refresh',ownerCookie)).json(),{locked:true,generation:1});
+  assert.deepEqual(await (await get('/api/access',memberCookie)).json(),{locked:true,generation:1,owner:false,signedIn:true});
+  assert.deepEqual(await (await post('refresh',ownerCookie)).json(),{locked:true,generation:2});
   await stop(child);
   child=await launch(port,volume,clientId,variables);
-  assert.deepEqual(await (await get('/api/access',ownerCookie)).json(),{locked:false,generation:1,owner:true,signedIn:true});
+  assert.deepEqual(await (await get('/api/access',ownerCookie)).json(),{locked:false,generation:2,owner:true,signedIn:true});
   assert.equal((await get('/api/game',memberCookie)).status,503);
   const check=openGameDatabase(filename).sqlite;
   try{
    const deadline=Date.now()+60_000;
    check.prepare('INSERT INTO game_pvp_matches(id,player_a,state,deadline) VALUES(?,?,?,?)')
     .run('fixture',playerId,'{}',deadline);
-   assert.deepEqual(await (await post('open',ownerCookie)).json(),{locked:false,generation:1});
+   assert.deepEqual(await (await post('open',ownerCookie)).json(),{locked:false,generation:2});
    assert.ok(check.prepare("SELECT deadline FROM game_pvp_matches WHERE id='fixture'").get().deadline>deadline);
    assert.equal((await (await get('/api/game',memberCookie)).json()).wallet.coins,432);
   }finally{check.close();}
@@ -3464,7 +3482,8 @@ test('Solo AI is the Haver with 150+ choices per tier, timed hints and one recor
   const ai=['easy','normal','hard'][tier%3];
   let r=(await f.act(u,'solo',null,{kind:'guess',ai,tier,rounds:15})).room;
   assert.equal(r.phase,'ask');assert.equal(r.guess.guesser,u.id);
-  assert.equal(new Set(r.guess.cards.map(c=>c.name.toLowerCase())).size,180);
+  assert.equal(new Set(r.guess.cards.map(c=>c.id)).size,192);
+  assert.ok(r.guess.total>192&&r.guess.cards.every(c=>c.name));
   assert.ok(r.guess.cards.every(c=>c.length&&c.length!=='Unknown'));
   assert.equal(r.guess.mine,undefined);
   assert.equal(Boolean(r.guess.hint),ai==='easy');
@@ -3526,4 +3545,86 @@ test('An owner can open a wager room to spectators without exposing stakes or en
  assert.equal(spectator.spectator,true);
  assert.ok(spectator.room.players.every(p=>p.stake===null));
  await f.json(b,krApi+'?watch='+r.code,{action:'ready',ready:true},403);
+});
+
+test('Harder or Easier votes select the full catalog, including cards beyond the opening page',async t=>{
+ const f=krFixture(t),[a,b]=f.users;
+ let r=await f.room(false,'guess');
+ r=(await f.act(a,'configure',r,{rounds:10,tier:-2})).room;
+ await f.act(b,'ready',r,{ready:true},400);
+ await f.act(a,'vote',r,{tier:-2},400);
+ for(const u of f.users)r=(await f.act(u,'vote',r,{tier:-1})).room;
+ assert.deepEqual(r.guess.votes,[-1,-1]);
+ r=(await f.act(b,'style',r,{style:3})).room;
+ assert.equal(r.players[1].style,3);assert.equal(r.players[1].level,40);
+ r=await f.start(r);
+ assert.equal(r.guess.tier,-1);assert.ok(r.guess.total>300000);
+ const cardId=10565740;
+ assert.ok(!r.guess.cards.some(c=>c.id===cardId));
+ r=(await f.act(a,'choose',r,{cardId})).room;
+ assert.equal(r.guess.secretCard.name,'Bloodbath');
+ assert.equal((await f.act(b)).room.guess.secretCard,undefined);
+ const result=(await f.act(b,'guess',r,{cardId})).room;
+ assert.equal(result.winner,b.id);assert.equal(result.guess.attempt.id,cardId);
+});
+
+test('Orb Roulette keeps scans private, rejects stale moves and handles the four-seat pot once',async t=>{
+ const f=krFixture(t,4),[a,b,c,d]=f.users,[row]=await tradePool('Easy');
+ for(const u of f.users)f.card(u,row,2,1);
+ let r=await f.room(true,'orb');
+ r=(await f.act(a,'visibility',r,{listed:false,allowWatch:true})).room;
+ r=await f.start(r);
+ assert.equal(r.phase,'pulse');
+ const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
+ raw.core.seat=0;raw.core.bag=['yellow','red','red','red'];
+ raw.players[0].items=['scan','amp','drink','heal'];
+ raw.players[1].hp=2;raw.players[2].hp=1;raw.players[3].hp=1;
+ f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
+ await f.act(b,'pulse',r,{target:a.id},403);
+ const first=r;
+ r=(await f.act(a,'use',r,{slot:0})).room;
+ assert.equal(r.orb.scan,'yellow');
+ assert.deepEqual(r.orb.counts,[3,1]);
+ await f.act(a,'use',first,{slot:1},409);
+ const visitor=f.player('spectator',40);
+ for(const res of [await f.act(b),await f.json(visitor,krApi+'?watch='+r.code)]){
+  assert.equal(res.room.orb.scan,undefined);
+  assert.equal(res.room.orb.log[0].color,undefined);
+  assert.equal(res.room.core,undefined);
+ }
+ r=(await f.act(a,'pulse',r,{target:a.id})).room;
+ assert.equal(r.orb.actor,a.id);assert.equal(r.orb.scan,undefined);assert.equal(r.players[0].hp,4);
+ r=(await f.act(a,'use',r,{slot:1})).room;
+ assert.equal(r.orb.amp,true);
+ r=(await f.act(a,'pulse',r,{target:b.id})).room;
+ assert.equal(r.players[1].hp,0);assert.equal(r.orb.actor,c.id);
+ r=(await f.act(c,'pulse',r,{target:c.id})).room;
+ r=(await f.act(d,'pulse',r,{target:d.id})).room;
+ assert.equal(r.winner,a.id);assert.equal(r.keys,2);
+ await f.act(a);await f.act(b);
+ assert.deepEqual(f.users.map(u=>f.owned(u,row[0]).copies),[5,1,1,1]);
+});
+
+test('Solo orbs support one to three AI rivals, single-use tools, skipped turns, and capped recovery',async t=>{
+ const f=krFixture(t,1),[a]=f.users;
+ for(const bots of [0,4,1.5])await f.act(a,'solo',null,{kind:'orb',bots},400);
+ for(const bots of [1,2,3]){
+  let r=(await f.act(a,'solo',null,{kind:'orb',bots})).room;
+  assert.equal(r.players.length,bots+1);
+  const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
+  raw.core.bag=['red','yellow','red'];raw.players[0].hp=2;
+  raw.players[0].items=['cuffs','heal','drink','amp'];
+  f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
+  const target=r.players[1].id;
+  r=(await f.act(a,'use',r,{slot:0,target})).room;
+  assert.equal(r.players[1].bound,true);
+  await f.act(a,'use',r,{slot:0,target},400);
+  r=(await f.act(a,'use',r,{slot:1})).room;
+  assert.equal(r.players[0].hp,3);
+  r=(await f.act(a,'use',r,{slot:2})).room;
+  assert.deepEqual(r.orb.counts,[1,1]);
+  r=(await f.act(a,'pulse',r,{target})).room;
+  assert.equal(r.orb.actor,r.players[2]?.id||a.id);assert.equal(r.players[1].bound,false);
+  await f.act(a,'leave',r);
+ }
 });

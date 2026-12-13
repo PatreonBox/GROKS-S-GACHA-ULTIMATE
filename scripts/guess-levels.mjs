@@ -1,23 +1,39 @@
-// Keep a full pool of distinct, real cards even when the thumbnail is remote.
-import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,readdirSync,mkdirSync,rmSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {DatabaseSync} from 'node:sqlite';
 import {difficulties} from '../web/drop-access.js';
-const json=filename=>JSON.parse(readFileSync(new URL('../web/data/'+filename+'.json',import.meta.url)));
-const files=['stars/auto','stars/easy','stars/normal','stars/hard','stars/harder','stars/insane','lists/easy','lists/medium','lists/hard','lists/insane'];
-const pools=files.map(json);
-pools.push(json('demons').map(d=>[d.id,d.name,d.publisher,0,0,0,'Extreme Demon',10,
- d.stats?.[4]||d.tags?.find(t=>/^(XL|Long|Medium|Short|Tiny|Platformer)$/.test(t))||'']));
-const board=[],ids=new Set();
-for(const [tier,rows] of pools.entries()){
- const names=new Set(),pool=[];
- for(const [id,title,author,,,,difficulty,,length] of rows){
-  const name=title.trim(),key=name.toLowerCase().replace(/[^a-z0-9]/g,'');
-  if(!Number.isSafeInteger(id)||!author?.trim()||key.length<3||name.length>28||difficulty!==difficulties[tier]||names.has(key)||ids.has(id))continue;
-  names.add(key);ids.add(id);
-  const local=existsSync(new URL('../web/assets/shots/'+id+'.webp',import.meta.url));
-  pool.push({id,name,creator:author.trim(),difficulty,length:length||'Unknown',...(local?{local:true}:{})});
+
+export function buildGuessIndex(){
+ const tiers=[...difficulties,'Impossible','Unrated'];
+ const decks=tiers.map(()=>[]),ids=new Set();
+ const local=new Set(readdirSync('web/assets/shots').map(x=>parseInt(x)));
+ function add([id,name,creator,,,,difficulty,,length]){
+  const tier=tiers.indexOf(difficulty);
+  if(!Number.isSafeInteger(id)||ids.has(id)||tier<0)return;
+  ids.add(id);
+  decks[tier].push([id,name?.trim()||'Level '+id,creator?.trim()||'Anonymous',length||'Unlisted',+local.has(id)]);
  }
- if(pool.length<180)throw Error('Insufficient cards for '+difficulties[tier]);
- board.push(...pool.sort((a,b)=>Number(!!b.local)-Number(!!a.local)).slice(0,180));
+ const read=k=>JSON.parse(readFileSync('web/data/'+k+'.json','utf8'));
+ for(const d of read('demons'))add([d.id,d.name,d.publisher,0,0,0,'Extreme Demon',10,d.stats?.[4]||d.tags?.find(t=>/^(XL|Long|Medium|Short|Tiny|Platformer)$/.test(t))]);
+ for(const file of ['lists/insane','lists/hard','lists/medium','lists/easy','stars/auto','stars/easy','stars/normal','stars/hard','stars/harder','stars/insane','impossible'])
+  for(const row of read(file))add(row);
+ for(const file of readdirSync('web/data').filter(n=>/^catalog-\d+\.gz$/.test(n)).sort())
+  for(const row of JSON.parse(gunzipSync(readFileSync('web/data/'+file))))add(row);
+ mkdirSync('dist/server',{recursive:true});
+ const target='dist/server/guess.sqlite';
+ rmSync(target,{force:true});
+ const db=new DatabaseSync(target);
+ db.exec('PRAGMA journal_mode=OFF; BEGIN; CREATE TABLE cards(id INTEGER PRIMARY KEY,tier INTEGER,name TEXT,creator TEXT,length TEXT,local INTEGER,title TEXT,slot INTEGER)');
+ const save=db.prepare('INSERT INTO cards VALUES(?,?,?,?,?,?,?,?)');
+ const sort=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+ let slot=0;
+ decks.forEach((deck,i)=>{
+  deck.sort((a,b)=>b[4]-a[4]||sort.compare(a[1],b[1])||a[0]-b[0]);
+  for(const [id,name,creator,length,local] of deck)
+   save.run(id,i,name,creator,length,local,name.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),slot++);
+  writeFileSync('web/data/picks-'+i+'.json',JSON.stringify(deck));
+ });
+ db.exec('CREATE INDEX by_slot ON cards(slot); CREATE INDEX by_title ON cards(title,tier); CREATE INDEX by_tier ON cards(tier,slot); COMMIT');
+ db.close();
+ console.log(ids.size+' unique levels in Harder or Easier');
 }
-writeFileSync(new URL('../server/guess-levels.json',import.meta.url),'[\n'+board.map(c=>JSON.stringify(c)).join(',\n')+'\n]\n');
-console.log(board.length+' picks for '+pools.length+' difficulties');

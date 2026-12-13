@@ -1,3 +1,4 @@
+import './update-log.js';
 import {movableTabs} from './main-tabs.js';
 import {levelRating,levelFaceMarkup,levelDifficultyMarkup} from './level-ratings.js';
 import {compactStat} from './display-numbers.js';

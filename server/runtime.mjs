@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {timingSafeEqual} from 'node:crypto';
-import {statSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -43,7 +43,11 @@ const deletionTimer=discord&&setInterval(()=>{
 },60*60*1000).unref();
 const reports=createBugReports(sqlite,{apiKey:process.env.RESEND_API_KEY,from:process.env.BUG_REPORT_FROM,to:process.env.BUG_REPORT_TO});
 const reportTimer=reports.start();
-const maintenance=sqlite.prepare('SELECT locked_at, generation FROM game_maintenance WHERE id=1');
+const maintenance=sqlite.prepare('SELECT locked_at,generation,release_id,notice,notice_until FROM game_maintenance WHERE id=1');
+// Advance the existing refresh counter exactly once per changed bundle, even across restarts.
+const build=readFileSync(new URL('../dist/server/version',import.meta.url),'utf8');
+sqlite.prepare(`UPDATE game_maintenance SET generation=generation+CASE WHEN release_id IS NOT NULL OR EXISTS(SELECT 1 FROM game_profiles) THEN 1 ELSE 0 END,
+  release_id=?,notice=NULL,notice_until=NULL WHERE id=1 AND release_id IS NOT ?`).run(build,build);
 const lockGame=sqlite.prepare('UPDATE game_maintenance SET locked_at=? WHERE id=1 AND locked_at IS NULL');
 const openGame=sqlite.prepare('UPDATE game_maintenance SET locked_at=NULL WHERE id=1');
 const refreshGame=sqlite.prepare('UPDATE game_maintenance SET generation=generation+1 WHERE id=1');
@@ -61,7 +65,8 @@ const arenaTimer=setInterval(()=>{
  settleInactivePvp(DB).catch(error=>console.error('Arena deadline update failed:',error.message));
 },4000).unref();
 const maintenanceResponse=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
-const maintenanceState=({locked_at,generation})=>({locked:locked_at!==null,generation});
+const maintenanceState=({locked_at,generation,notice,notice_until})=>({locked:locked_at!==null,generation,
+ ...(notice&&notice_until>Date.now()?{notice,until:notice_until}:{})});
 function manageMaintenance(request,url,owner){
  if(!owner)return maintenanceResponse({error:'Owner access required.'},403);
  if(request.method==='GET')return maintenanceResponse(maintenanceState(maintenance.get()));
@@ -74,6 +79,11 @@ function manageMaintenance(request,url,owner){
   if(lockGame.run(now).changes)arenaAccess.abort();
  }
  else if(action==='refresh')refreshGame.run();
+ else if(action==='warn'||action==='clear'){
+  const notice=(url.searchParams.get('text')||'').trim().replace(/[\p{Cc}\p{Cf}]/gu,' ');
+  if(action==='warn'&&(!notice||notice.length>160))return maintenanceResponse({error:'Use 1–160 characters.'},400);
+  sqlite.prepare('UPDATE game_maintenance SET notice=?,notice_until=? WHERE id=1').run(action==='warn'?notice:null,now+600000);
+ }
  else if(action==='open'){
   const {locked_at:lockedAt}=maintenance.get();
   if(lockedAt!==null){
@@ -167,6 +177,7 @@ const server=http.createServer(async(req,res)=>{
    const ban=account&&!restricted&&activeBan(banFor.get('discord:'+account.id));
    response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
+   response.headers.set('X-GD-Build',build);
   }else if(restricted&&!publicPageAsset)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();

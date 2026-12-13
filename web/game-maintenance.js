@@ -6,7 +6,23 @@ function reloadGame(){
 export function monitorGameAccess({wasBanned,onBan}){
  const dialog=document.getElementById('maintenanceGate');
  const signIn=dialog.querySelector('a');
- let generation,locking=false,checking=false,reloading=false,timer;
+ const warning=document.createElement('aside');
+ warning.className='update-warning';warning.setAttribute('role','status');warning.hidden=true;
+ document.body.append(warning);
+ function showNotice(message){
+  warning.hidden=!message;warning.textContent=message||'';
+  const parent=[...document.querySelectorAll('dialog[open]')].at(-1)||document.body;
+  if(parent!==warning.parentNode)parent.append(warning);
+ }
+ function restart(){
+  reloading=true;
+  const screen=document.createElement('dialog');
+  screen.className='update-screen gd-list-board';
+  screen.innerHTML='<h2>GD Kingdom is updating</h2><p>The new version is ready. Restarting…</p><progress></progress>';
+  document.body.append(screen);screen.oncancel=e=>e.preventDefault();screen.showModal();
+  setTimeout(reloadGame,1800);
+ }
+ let release,generation,locking=false,checking=false,reloading=false,timer;
  async function check(){
   if(checking||reloading)return;
   clearTimeout(timer);
@@ -18,7 +34,13 @@ export function monitorGameAccess({wasBanned,onBan}){
    if(!response.ok)return;
    const access=await response.json();
    const {locked,generation:next,owner,signedIn,restricted,banned}=access;
-   if(restricted||!owner&&(generation!==undefined&&generation!==next||locking&&!locked||wasBanned()&&!banned)){
+   const current=response.headers.get('X-GD-Build');
+   if(generation!==undefined&&generation!==next||release&&current&&current!==release){
+    restart();return;
+   }
+   release=current;
+   showNotice(locked?'GD Kingdom is updating. Play will resume automatically.':access.notice);
+   if(restricted||!owner&&(locking&&!locked||wasBanned()&&!banned)){
     reloading=true;
     reloadGame();
     return;

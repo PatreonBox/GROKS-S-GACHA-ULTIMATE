@@ -255,7 +255,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
     '<p>'+drill.goal+'</p><b>'+gdText(maxed?'Drill mastered':gain,'gold')+'</b>'+
     detail+(resumeMerge?resume:
      '<button class="outline drill-start" data-drill="'+id+'" '+(injured?'disabled':'')+'>'+ico('gamePlay')+gdText(injured?'Recovering':mastered?'Play for best':maxed?'Train for XP':'Play '+drill.name)+newBadge(drillGuideId(id))+'</button>')+
-    (merge||id==='saw'?'<button class="outline tool-link" data-store="'+id+'" '+(merge&&(resumeMerge||!wallet.trainingShop?.completed)?'disabled title="Bank your score to shop"':'')+'>'+ico('shopBag')+gdText('Shop')+' · '+fmt(wallet.trainingShop?.[merge?'points':'clears']||0)+(merge?' pts':' clears')+'</button>':'')+'</article>';
+    (merge||id==='saw'?'<button class="outline tool-link" data-store="'+id+'" '+(merge&&(resumeMerge||!wallet.trainingShop?.completed)?'disabled data-reason="End the game first! Finish Level Difficulty to bank your points." title="End the game first!"':'')+'>'+ico('shopBag')+gdText('Shop')+' · '+fmt(wallet.trainingShop?.[merge?'points':'clears']||0)+(merge?' pts':' clears')+'</button>':'')+'</article>';
   }).join('');
   return '<section class="training-panel gd-list-board"><div class="training-hero">'+playableCard({...c,...squadPrint(c)},coverSource,{stats:s,classes:'training-print'})+
    '<div class="trainee-copy"><span class="gym-kicker training-tier"><img src="'+face(c.row[6])+'" alt="">'+gdText(c.row[6]+(s.stage&&s.stage!==c.row[6]?' · '+s.stage:''))+

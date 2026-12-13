@@ -96,6 +96,7 @@ export function ico(k){
  if(k==='antimatter')return '<img class="gd-ui-icon" src="/card-art/antimatter-shard.webp" alt="" aria-hidden="true">';
  if(k==='left'||k==='right'||k==='up'||k==='down')return '<img class="gd-ui-icon gd-arrow-'+k+'" src="/assets/ui/nav-arrow.webp" alt="" aria-hidden="true">';
  if(Object.hasOwn(uiArt,k))return '<img class="gd-ui-icon" src="/assets/ui/'+uiArt[k]+'.webp" alt="" aria-hidden="true">';
+ if(k==='shield')return '<img class="gd-ui-icon" src="/orb/shield.png" alt="">';
  if(k==='manaOrbs')return '<img class="gd-ui-icon" src="/assets/kingdom/mana-orbs.webp" alt="" aria-hidden="true">';
  if(k==='coin')return '<img class="gd-ui-icon" src="/assets/packs/coin.png" alt="" aria-hidden="true">';
  if(k==='star')return ratingIcon();

@@ -16,7 +16,7 @@ export function standings(sql,id,kind,weekly,now=Date.now()){
  let rank=0;
  const rows=list.slice(0,30).map((r,i)=>{
   if(i===0||list[i-1].score>r.score)rank=i+1;
-  return {rank,name:r.name,score:r.score,self:r.player_id===id};
+  return {rank,id:r.player_id,name:r.name,score:r.score,self:r.player_id===id};
  });
  const best=list.find(p=>p.player_id===id)?.score||0;
  return {rows,total:list.length,best,weekly,rank:best?1+list.filter(r=>r.score>best).length:null};

@@ -294,12 +294,12 @@ export function setupGameAdmin(sound){
   launch:command=>exchange('/api/game?view=launch-reset',command?{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)
   }:{}),
-  maintenance:action=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action}):''),{
+  maintenance:(action,text)=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action,...(text?{text}:{})}):''),{
    method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
   }),run:async(action,args)=>{
   const cards=action.startsWith('admin.cards.');
   const data=await gameCommand(action,args,cards?'admin-cards':'changed');
-  if(cards||['admin.adjust','admin.arena.infiniteCharge','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
+  if(cards||['admin.adjust','admin.arena.infiniteCharge','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.training.unlock','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
    document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
   return data;
  }});

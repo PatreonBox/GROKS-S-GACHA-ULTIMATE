@@ -307,7 +307,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
  const testing=action==='admin.kingdom.finish';
  const testOpening=action==='admin.gacha.open';
  const cardAdmin=action==='admin.cards.grant'||action==='admin.cards.max';
- const unlockAdmin=action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
+ const unlockAdmin=action==='admin.training.unlock'||action==='admin.cubes.unlock'||action==='admin.achievements.unlock';
  const chargeControl=action==='admin.arena.infiniteCharge';
  const admin=chargeControl||action==='admin.adjust'||action==='admin.reset'||testing||kingdomControls||testOpening||cardAdmin||unlockAdmin;
  const reset=action==='admin.reset';
@@ -394,6 +394,12 @@ async function play(db,session,command,getPool,hasArt,administrator){
     try{result=action==='admin.kingdom.max'?maxKingdom(wallet,now):toggleKingdomRage(wallet,args.enabled,now)}
     catch(e){reject(e.message)}
    }else if(testing)result=finishAdminConstruction(wallet,now);
+   else if(action==='admin.training.unlock'){
+    const store=wallet.trainingShop??={};
+    Object.assign(store,{undo:2,hammer:2,bigger:1,boost:1,enabled:true,shield:1,shieldOn:true,completed:true});
+    if(wallet.difficultyRun?.seq===0)delete wallet.difficultyRun;
+    result={total:5};
+   }
    else if(action==='admin.cubes.unlock')result=unlockAllCubes(wallet);
    else if(action==='admin.achievements.unlock'){
     const unlocked=updateAchievements(wallet,{unlockAll:true},now).length;

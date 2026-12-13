@@ -37,6 +37,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   '<b data-undo-left aria-label="Uses left">1</b></button>'+
   '<button class="outline" type="button" data-hammer disabled>'+ico('hammer')+gdText('Hammer')+'<b>0</b></button>'+
   '<button class="outline" type="button" data-bigger disabled>'+ico('zoomIn')+gdText('+1 Bigger')+'<b>0</b></button>'+
+  '<button class="outline" type="button" data-end-round>'+ico('exit')+gdText('End game')+'</button>'+
   '<button class="outline" type="button" data-drop-shop disabled>'+ico('shopBag')+gdText('Shop')+'<span></span></button></div>'+
   '<p class="difficulty-milestone" data-difficulty-milestone></p>'+
   '<div class="difficulty-outcome" data-difficulty-outcome aria-live="polite" hidden></div>'+
@@ -86,7 +87,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   }).join('');
  }
  function finishMarkup(result){
-  const rows=[['Final score',format(result.score)]];
+  const rows=[['Final score',format(result.score)],[result.early?'Banked · 70%':'Banked · 100%',format(result.banked??result.score)+' pts']];
   if(result.growth){
    rows.push(['Card XP','+'+format(result.growth.xp)],
     ['Card level',String(result.growth.before)+(result.growth.after===result.growth.before?'':' → '+result.growth.after)],
@@ -122,7 +123,14 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   hammer.title='Tap a face through Hard Demon. Using a tool starts a new undo history.';
   hammer.setAttribute('aria-pressed',String(smashing));
   field.toggleAttribute('data-smashing',smashing);
+  const end=get('[data-end-round]');
+  end.hidden=!!receipt||!!full;end.disabled=!run?.seq||busy||!!failed;
+  end.dataset.reason=run?.seq?'Wait for this move to finish.':'Drop a face first!';
   shop.disabled=!receipt||busy;
+  shop.dataset.reason='End the game first!';
+  hammer.dataset.reason=!run?.hammers?'No Hammer charges. Upgrade in the Shop after your run.':'Finish this move first.';
+  bigger.dataset.reason=run?.boostLeft?run.boostLeft+' boosted drops left.':'No size boost. Upgrade in the Shop after your run.';
+  undo.dataset.reason=run?.undos?'Make two more drops to undo.':'No rewinds left.';
   shop.title=receipt?'Buy permanent upgrades':'Bank your score before shopping';
   shop.querySelector('span').textContent=format(wallet?.trainingShop?.points)+' pts';
   setGdText(drop,'Drop'+(run&&!receipt?' '+difficultyFaces[run.tier].name:''));
@@ -299,6 +307,22 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
    if(!event.repeat)dropFace();
   }
  });
+ const end=get('[data-end-round]');
+ end.onclick=()=>{
+  if(busy||receipt||!run?.seq)return;
+  const confirm=document.createElement('dialog');
+  confirm.className='training-store';
+  confirm.innerHTML='<section class="gd-list-board"><h2>'+gdText('End game?','gold')+'</h2>'+
+   '<p>Bank 70% now ('+format(Math.floor(run.board.score*7/10))+' points). A spill banks 100%. Save &amp; Exit keeps this board for later.</p>'+
+   '<div class="kr-actions"><button class="outline">'+gdText('Keep playing')+'</button><button class="primary">'+gdText('End game')+'</button></div></section>';
+  document.body.append(confirm);confirm.onclose=()=>confirm.remove();
+  confirm.onclick=e=>{
+   if(!e.target.closest('button'))return;
+   confirm.close();
+   if(e.target.closest('.primary')&&!busy&&!receipt)void send('finish',{token:run.token,seq:run.seq,early:true});
+  };
+  confirm.showModal();
+ };
  shop.onclick=()=>{if(receipt&&!busy)trainingShop('spike',wallet,sound,next=>{wallet=next;render()})};
  hammer.onclick=()=>{smashing=!smashing;status=smashing?'Tap a face up to Hard Demon. Tap Hammer again to cancel.':'';render()};
  bigger.onclick=()=>useTool('bigger');
