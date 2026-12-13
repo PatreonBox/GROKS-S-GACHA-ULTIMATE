@@ -4716,7 +4716,7 @@ test('According to B uses moving bees and staggered structures in a full 3× fli
 });
 
 test('Achievements use server progress including legacy collections, training and trilogies',async()=>{
- assert.equal(achievements.length,69);
+ assert.equal(achievements.length,76);
  assert.equal(new Set(achievements.map(item=>item.id)).size,achievements.length);
  const stages=achievements.flatMap(item=>item.stages);
  assert(stages.length>150);
@@ -4860,7 +4860,7 @@ test('Badge materials follow the stage count and added stages preserve earned mi
 });
 
 test('New badge tracks have distinct art and count only actual multi-mode progress',()=>{
- assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,64);
+ assert.equal(new Set(achievements.map(item=>item.icon||item.symbol)).size,71);
  for(const badge of achievements.filter(item=>!item.icon)){
   const sprite={crown:'crown',battle:'arena-swords',aim:'search-lens'}[badge.symbol];
   if(sprite)assert.ok(ico(badge.symbol).includes('/assets/ui/'+sprite+'.webp'));
@@ -6844,5 +6844,29 @@ test('Shielded Run costs 200 clears and protects once per run independently of B
    if(run.event?.quality==='shield'){saved++;assert.equal(run.shield,false);assert.equal(run.failed,false)}
   }
   assert.equal(saved,Number(shield));assert.ok(run.failed);
+ }
+});
+
+test('All three launch codes pay exactly once per account including parallel and mixed-case retries',async()=>{
+ const f=fixture(),a=await f.open(),b=await f.open();
+ for(const p of [a,b])f.store(p.id,w=>{w.playerXp=playerXpAt(3);w.demonBanner={};w.demonKeys=70;w.gems=2.5});
+ const claim=(p,code)=>f.command(p,'mine.code',{code});
+ for(const [code,keys,gems,coins] of [['Release',10,20,5000],['Sry4delay',20,0,0],['Delaysucks',20,0,0]]){
+  const before=await f.wallet(a);
+  const res=await Promise.all([claim(a,code),claim(a,' '+code.toUpperCase()+' ')]);
+  assert.equal(res.filter(r=>r.status===200).length,1);
+  const after=await f.wallet(a);
+  assert.deepEqual([after.demonKeys-before.demonKeys,after.gems-before.gems,after.coins-before.coins],[keys,gems,coins]);
+  assert.notEqual((await claim(a,code)).status,200);
+  assert.equal((await claim(b,code)).status,200);
+ }
+ assert.equal((await f.wallet(b)).demonKeys,120);
+});
+test('New minigames have five progressive badge tiers with a final Diamond',()=>{
+ for(const kind of ['orb','guess','krillion','words','wordle','minesweeper','nonogram']){
+  const item=achievements.find(x=>x.id==='mini-'+kind);
+  assert.equal(item.stages.length,5);
+  assert.equal(item.stages.at(-1).material,'Diamond');
+  assert.ok(item.goal>=60);
  }
 });

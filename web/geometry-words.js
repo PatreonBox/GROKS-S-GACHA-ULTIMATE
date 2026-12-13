@@ -79,6 +79,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
    }
    if(!dialog.open)return;
    if(action!=='hint')letters='';mode=nextMode;state=result;offset=state.now-Date.now();render();
+   if(!state.done&&!sheet.open){dialog.tabIndex=-1;dialog.focus({preventScroll:true})}
    if(action==='guess')sound.playGameReady(result.won?'gdComplete':'portalBloop2',{level:.55},()=>dialog.open);
   }catch(e){note.textContent=e.message}finally{busy=false}
  }
@@ -94,13 +95,16 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   else return;
   render();
  }
- dialog.addEventListener('keydown',event=>{
+ // Next word removes the focused result button. Keep keyboard input scoped to the top game.
+ function keyDown(event){
+  if(!dialog.open||dialog!==Array.from(document.querySelectorAll('dialog[open]')).at(-1)||event.isComposing)return;
   if(sheet.open||event.altKey||event.ctrlKey||event.metaKey||state?.done)return;
   if(/^(Enter|Backspace|[a-zA-Z])$/.test(event.key)){
    if(event.key==='Enter'&&event.target.closest('button:not([data-key])')&&!letters)return;
-   event.preventDefault();type(event.key);
+   event.preventDefault();event.stopPropagation();type(event.key);
   }
- });
+ }
+ window.addEventListener('keydown',keyDown,true);
  dialog.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button)return;
@@ -111,6 +115,6 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   if(d.mode&&(!state||d.mode!==mode))send('open',d.mode);
   if('nextWord'in d)send(mode==='daily'?'open':'next','endless');
  });
- dialog.addEventListener('close',()=>{clearInterval(timer);music.destroy();dialog.remove()},{once:true});
+ dialog.addEventListener('close',()=>{window.removeEventListener('keydown',keyDown,true);clearInterval(timer);music.destroy();dialog.remove()},{once:true});
  send('open');return dialog;
 }

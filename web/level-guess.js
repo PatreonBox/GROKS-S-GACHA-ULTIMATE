@@ -4,7 +4,7 @@ import {difficulties} from './drop-access.js';
 import {esc,button} from './krillion-ui.js';
 
 export const guessGuide=`<details class="kr-help"><summary>Rules &amp; rewards</summary>
- <p>Work together to identify one secret level in ten minutes. The Haver picks a card. Only the Guesser types questions, and the Haver can answer Yes, No or Maybe.</p>
+ <p>Work together to identify one secret level in ten minutes. The Haver picks a card. Guessers take turns asking questions. The Haver answers Yes, No or Maybe. You share one final guess.</p>
  <p>The Guesser can make one final guess at any point after the pick. Use up the last question and only that guess remains. A miss or timeout ends the match. A win earns each player up to 2 Demon Keys, with a daily limit of 5 each.</p></details>`;
 const face=d=>`<img class="guess-face" src="${cardFace(d)}" alt="">`;
 

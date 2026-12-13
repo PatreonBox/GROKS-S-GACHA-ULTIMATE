@@ -374,7 +374,8 @@ if (typeof document !== 'undefined') {
   url.searchParams.delete('discord');
   const until=Number(url.searchParams.get('discord_retry_at'));
   url.searchParams.delete('discord_retry_at');
-  if(authError)authError.textContent=error==='cooldown'&&Number.isFinite(until)&&until>Date.now()&&until<=Date.now()+4*24*60*60*1000?
+  if(authError)authError.textContent=error==='too_new'?'Your Discord account must be at least 21 days old to play GD Kingdom.':
+   error==='cooldown'&&Number.isFinite(until)&&until>Date.now()&&until<=Date.now()+4*24*60*60*1000?
    'You can create another account with this Discord account after '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(until)+'.':
    error==='cancelled'?'Discord sign-in was cancelled.':'Discord sign-in could not finish. Try again.';
  }

@@ -818,3 +818,40 @@ test('Orb seats face inward across the table and targets skip eliminated or depa
  players[3].hp=0;players[0].out=true;
  assert.deepEqual(order(),['b']);
 });
+
+test('Cuffs and Amplify cannot stack across item actions, refills or a retained turn',()=>{
+ const [a,b,c]=[{id:'a'},{id:'b',bot:true},{id:'c',bot:true}],room={solo:true,players:[a,b,c]};
+ startOrbs(room,0);room.core.bag=['yellow','yellow','red','yellow','red','yellow'];
+ a.items=['cuffs','cuffs','amp','amp','drink','drink'];
+ const use=(slot,target='b')=>orbMove(room,a,{action:'use',slot,target},mixMs);
+ use(0);use(2);use(4);use(5);
+ assert.throws(()=>use(1,'c'),/once per turn/);
+ assert.throws(()=>use(3),/once per turn/);
+ room.core.bag=['yellow'];
+ orbMove(room,a,{action:'pulse',target:'a'},mixMs);
+ assert.equal(room.core.amp,false);
+ assert.equal(orbView(room,'a').usedCuffs,true);
+ assert.equal(orbView(room,'a').usedAmp,true);
+ const now=room.core.readyAt;
+ assert.throws(()=>orbMove(room,a,{action:'use',slot:3},now),/once per turn/);
+ assert.equal(a.items[3],'amp');
+ orbMove(room,a,{action:'pulse',target:'c'},now);
+ assert.equal(orbView(room,'a').actor,'c');
+ assert.equal(orbView(room,'a').usedCuffs,false);
+ assert.equal(orbView(room,'a').usedAmp,false);
+ assert.equal(b.bound,false);
+});
+
+import {buildShortfalls,buildGate} from '../web/build-feedback.js';
+test('Build feedback reports the missing amount for each resource and unlocks after earning it',()=>{
+ const price={coins:1500000,mana:500,gems:6},have={coins:1250000,mana:0,gems:5.5};
+ assert.deepEqual(buildShortfalls(price,have).map(r=>r.text),['Need 250,000 more coins','Need 500 more Mana','Need 0.5 more gems']);
+ assert.equal(buildShortfalls({mana:30},{mana:29.999})[0].text,'Need 0.01 more Mana');
+ const button={dataset:{},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+ assert.equal(buildGate(button,price,have,'Tower Level 2 required'),true);
+ assert.match(button.title,/Tower Level 2 required.*500 more Mana/);
+ assert.equal(buildGate(button,price,price),false);
+ assert.equal(button.title,undefined);
+ assert.equal(button.dataset.buildBlocked,undefined);
+ assert.equal(buildGate(button,price,price,'No free lots'),true);
+});

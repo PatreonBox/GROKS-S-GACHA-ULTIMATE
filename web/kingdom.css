@@ -561,3 +561,62 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .kingdom-frame.inside-house>.kingdom-graphics:not([hidden]){display:block!important;grid-area:1/1;top:12px}
 .kingdom-frame.inside-house>.kingdom-loading:not([hidden]){display:grid!important;grid-area:1/1}
 @media(max-width:560px){.kingdom-frame:not(.inside-house)>.kingdom-graphics{top:85px}}
+
+/* Keep the costs, action and level visible. Details live behind the info icon. */
+.kingdom-build-menu .build-menu-header h2,.kingdom-build-menu .build-upgrades h3,
+.build-option-info header,.kingdom-upgrade header,.kingdom-upgrade header strong{
+ display:flex;align-items:center;gap:7px;min-width:0;
+}
+.build-menu-header h2>img,.build-upgrades h3>img{width:1.2em;height:1.2em;object-fit:contain}
+.build-storage summary img,.kingdom-upgrade header strong img{width:1.35em;height:1.35em;object-fit:contain;vertical-align:middle}
+.kingdom-build-menu .build-catalog:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kingdom-build-menu .build-production:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.kingdom-build-menu .build-catalog button{padding:5px;min-height:44px;gap:5px;font-size:.84rem;flex-wrap:wrap}
+.kingdom-build-menu .build-catalog button[aria-pressed=true],.kingdom-build-menu [data-trail-follow][aria-pressed=true]{
+ --gd-plate:var(--gd-green);--gd-ink:#152900;--gd-letter-shadow:0 1px #eeffb9;
+}
+.kingdom-build-menu .build-catalog button[aria-pressed=false]{--gd-plate:var(--gd-blue)}
+.kingdom-build-menu .build-catalog button[aria-pressed=true] img{filter:drop-shadow(0 1px 1px #142410)}
+.kingdom-build-menu .build-catalog img,.kingdom-build-menu .build-rating img{height:24px;width:24px}
+.kingdom-build-menu .build-catalog small{display:none}
+.build-option-info header,.kingdom-upgrade header{justify-content:space-between}
+.build-option-info header{align-self:stretch}
+.kingdom-upgrade header strong{font-size:.94rem;line-height:1.15}
+.kingdom-upgrade header strong b{white-space:nowrap;color:#a8eafe;font-size:.8rem}
+.kingdom-upgrade header:has([data-upgrade-name][hidden]){position:absolute;top:4px;right:5px}
+.kingdom-detail .kingdom-upgrade{position:relative;padding-right:43px}
+.kingdom-build-menu .land-expansion>div:first-child{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+body button.build-info{
+ display:inline-grid;place-items:center;vertical-align:middle;cursor:pointer;flex:none;
+ width:34px;height:34px;min-width:34px;min-height:34px;padding:2px;border:none;box-shadow:none;background:transparent;
+}
+body button.build-info img{width:29px;height:29px;object-fit:contain}
+body button.build-info:hover img{filter:brightness(1.18)}
+.kingdom-upgrade [data-upgrade-cost] span:not(.gd-text-label){
+ padding:3px 5px;border-radius:5px;background:#071429;gap:3px;color:#e6fbff;font-weight:750;
+}
+.kingdom-upgrade [data-upgrade-cost] span.gd-text-label{display:block}
+.kingdom-upgrade [data-upgrade-cost] span.build-low,.build-option-info .build-price.build-low,
+.land-expansion [data-build-blocked] span{color:#ffb4a7;background:#501b22}
+.kingdom-upgrade [data-upgrade-cost] img{width:18px;height:18px}
+.kingdom-upgrade>div{gap:7px}
+.build-upgrades .kingdom-upgrade{align-content:start;background:#102243;border:1px solid #5488be;box-shadow:0 3px #091023}
+.kingdom-upgrade [data-upgrade-object]{min-height:38px}
+body button[data-build-blocked]{cursor:pointer;--gd-plate:var(--gd-gray);--gd-ink:white;--gd-letter-shadow:0 1px 2px #16101d,0 0 2px #201126}
+.kingdom-build-menu .kingdom-upgrade button[data-upgrade-object]:not([data-build-blocked]){--gd-plate:var(--gd-blue)}
+.kingdom-build-menu .build-viewport>span{width:fit-content;margin:auto;background:#06122cb8;padding:2px 8px;border-radius:5px;color:#ecfcff}
+.kingdom-build-menu [data-build-notice]{color:#ffe0b8}
+.kingdom-build-menu [data-lots-available]{font-size:.85rem}
+body button[data-build-blocked]::before{content:"";display:inline-block;width:1.05em;height:1.05em;margin-right:4px;vertical-align:-.14em;background:url("/assets/ui/gold-lock.webp") center/contain no-repeat}
+.build-feedback section{display:grid;gap:8px}
+.build-feedback section p{white-space:pre-line}
+.build-feedback section p:has(img){display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:5px 8px;padding:9px;border-radius:8px;background:#421921;color:#ffd4bc;border:1px solid #fc9372}
+.build-feedback section img{width:25px;height:25px;object-fit:contain}
+.build-feedback section small{font-variant-numeric:tabular-nums;color:#fff}
+@media(max-width:680px){
+ .kingdom-build-menu .build-catalog:not(.build-production){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kingdom-build-menu .build-production button{font-size:.76rem}
+ .kingdom-build-menu .build-menu-header h2{font-size:clamp(15px,5vw,21px)}
+ .kingdom-build-menu .build-option-info header{grid-column:1/-1}
+ .kingdom-build-menu .build-option-info header h3{font-size:1.3rem}
+}

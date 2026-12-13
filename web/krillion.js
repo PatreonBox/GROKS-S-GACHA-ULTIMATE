@@ -1,10 +1,12 @@
+import {roleDraw} from './role-draw.js';
+import {gameConfirm} from './game-confirm.js';
 import {seatKeys} from './arcade-receipt.js';
 import {mountRace,raceGuide} from './word-race.js';
 import {mountOrb,orbGuide} from './orb-table.js';
 import {guessGuide,guessScene,guessGrid} from './level-guess.js';
 import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
-import {setup,profileStyle,colorPortraits,scoreRows,roomRows,button,roster,lobby,picker,challenge,stats,results,recap,help} from './krillion-ui.js';
+import {setup,colorPortraits,scoreRows,roomRows,button,roster,lobby,picker,challenge,stats,results,recap,help} from './krillion-ui.js';
 import {drawCourse,jumps,cue,zone} from './krillion-track.js';
 import {readWallet} from './pack-engine.js';
 import {resetClock} from './arcade-hub.js';
@@ -27,6 +29,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   <div class="kr-main"><p>Connecting…</p></div>
   <footer><span>${ico('demonKey')}<span class="kr-daily"></span></span> <span>Reset in <time></time></span></footer></div>`;
  document.body.append(dialog);dialog.showModal();
+ const revealRole=roleDraw(dialog,sound);
  let warmed=false;
  const find=sel=>dialog.querySelector(sel),main=find('.kr-main'),error=find('.kr-error');
  let data,dispose,offset=0,revisionKey='',pollController,again,waiting=false,page,term='',refreshed='',jumped='',busy=false;
@@ -40,7 +43,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  function clock(){
   const r=data?.room,remaining=find('.kr-seconds');
   if(remaining&&r){
-   const left=Math.max(0,(r.deadline-Math.max(time(),r.orb?.readyAt||0))/1000),sec=Math.ceil(left);
+   const left=Math.max(0,(r.deadline-Math.max(time(),r.orb?.readyAt||0,r.draw?.until||0))/1000),sec=Math.ceil(left);
    if(remaining.dataset.seconds!==String(sec)){
     remaining.dataset.seconds=sec;
     remaining.innerHTML=gdText(clockLabel(sec),'gold');
@@ -122,7 +125,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   const daily=find('.kr-daily');
   daily.textContent=data.keys+(kind==='words'?' / 10 keys left':' / 5 keys left')+(['words','guess'].includes(kind)?'':' · '+data.remaining+' / 3 wagers left');
   const info=find('.kr-meta');
-  const label=r?.phase==='lobby'?'Lobby · '+r.players.length+'/'+(r.maxPlayers??(r.kind==='guess'?2:4)):
+  const label=r?.quick&&r.phase==='lobby'?'Matchmaking':r?.phase==='lobby'?'Lobby · '+r.players.length+'/'+(r.maxPlayers??(r.kind==='guess'?2:4)):
    r?.phase==='pulse'?'Stage '+r.orb.round+' / 3':r?.phase==='duel'?'Tiebreak':r?.phase==='finished'?'Results':r?.kind==='guess'?
    r.phase==='choose'?'Pick a level':(r.rounds-r.guess.clues.length-Number(r.phase==='reply'))+' questions left':
    r?.race?'Round '+r.race.round+' / '+r.rounds:r?'Jump '+(r.index+1)+' / '+r.rounds:'';
@@ -130,7 +133,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    info.dataset.label=label;
    info.innerHTML=r?`<b>${gdText(data.spectator?'Watching':r.solo?'Solo':r.kind==='guess'?'Team':r.wager?'Card wager':'Friendly')}</b>
     <strong>${r.kind==='words'?ico(r.phase==='lobby'?'roomSeats':r.phase==='finished'?'goldCup':'roomFlag'):''}${gdText(label)}</strong>
-    ${r.phase==='finished'?'':'<span class="kr-clock">' + ico('roomTime') + '<span class="kr-seconds"></span></span>'}`:'';
+    ${r.phase==='finished'||(r.quick&&r.phase==='lobby')?'':'<span class="kr-clock">' + ico('roomTime') + '<span class="kr-seconds"></span></span>'}`:'';
   }
   clock();
   const row=find('.kr-roster'),notice=find('.kr-notice');
@@ -284,17 +287,17 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    const p=r.players.find(p=>p.id===packet.you);
    focusState=p?.away||false;syncFocus();
   }
-  render();
+  render();revealRole(r,time());
  }
  async function send(action,extra={}){
   if(waiting||!dialog.open)return;
   cancelPoll();waiting=true;error.textContent='';
   const r=data?.room;
   try{
-   let packet=await call('?kind='+kind,action?{action,kind,style:profileStyle(),code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
+   let packet=await call('?kind='+kind,action?{action,kind,code:r?.code,turn:r?.turn,terms:r?.terms,...extra}:null);
    const previous=packet.room;
    if(!data&&!action&&previous&&(previous.kind!==kind||mode==='solo'||mode==='host'||mode==='watch')){
-    if(!previous.solo&&previous.phase!=='finished'&&!window.confirm(previous.wager&&previous.phase!=='lobby'?'Changing games forfeits your wager. Leave the current match?':'Leave your current room to open this game?')){
+    if(!previous.solo&&previous.phase!=='finished'&&!await gameConfirm(previous.wager&&previous.phase!=='lobby'?'Changing games forfeits your wager. Leave the current match?':'Leave your current room to open this game?')){
      dialog.close();return;
     }
     const left=await call('',{action:'leave',code:previous.code,turn:previous.turn,confirm:true});
@@ -348,6 +351,9 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    event.preventDefault();find('[data-kr="close"]').click();
   }
  });
+ dialog.addEventListener('cancel',event=>{
+  if(data?.room?.quick&&data.room.phase==='lobby'){event.preventDefault();send('leave')}
+ });
  dialog.addEventListener('close',()=>{
   race?.destroy();orbTable?.destroy();index?.terminate();music.destroy();recordFocus(true,true);dispose?.();clearInterval(timer);cancelPoll();
   for(const [el,event,fn] of listeners)el.removeEventListener(event,fn);
@@ -355,12 +361,6 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  },{once:true});
  dialog.addEventListener('change',async e=>{
   if(e.target.matches('[data-tier-vote]'))return send('vote',{tier:Number(e.target.value)});
-  if(e.target.matches('[data-style]')){
-   const style=Number(e.target.value);
-   try{localStorage.setItem('fun.cardStyle',String(style))}catch{}
-   if(data.room)return send('style',{style});
-   return;
-  }
   if(e.target.name==='wager')find('[name=allowWatch]').checked=!e.target.checked;
   if(e.target.matches('select[data-guess-filter]'))return updateGrid(e.target);
   if(!e.target.matches('[data-room-rounds]'))return;
@@ -408,7 +408,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  });
  function rules(){
   if(kind==='words')return Object.fromEntries(['minutes','maxPlayers','rounds'].map(k=>[k,Number(find('[name='+k+']')?.value)]));
-  return {rounds:Number(find('[name=rounds]')?.value||5),tier:Number(find('[name=tier]')?.value??-1),hostRole:find('[name=hostRole]')?.value};
+  return {rounds:Number(find('[name=rounds]')?.value||5),tier:Number(find('[name=tier]')?.value??-1),hostRole:kind==='guess'?'random':undefined};
  }
  dialog.addEventListener('error',event=>{
   const image=event.target;
@@ -446,7 +446,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(manage&&!waiting&&!data?.spectator){
    const {manage:action,target}=manage.dataset;
    const member=data.room.players.find(p=>p.id===target);
-   if(action==='unban'||window.confirm(action==='ban'?'Ban '+member.name+' from this room? They cannot join or watch.':'Kick '+member.name+' from this room? They can join again.'))
+   if(action==='unban'||await gameConfirm(action==='ban'?'Ban '+member.name+' from this room? They cannot join or watch.':'Kick '+member.name+' from this room? They can join again.'))
     return send(action,{target});
    return;
   }
@@ -468,13 +468,14 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   const btn=e.target.closest('button[data-kr]');
   if(!btn)return;
   const act=btn.dataset.kr,r=data?.room;
+  if(act==='close'&&r?.quick&&r.phase==='lobby')return send('leave');
   if(act==='close'&&(data?.spectator||!(playing(r)&&r.wager))){dialog.close();return}
   if(act==='previous-levels'||act==='next-levels'){
    draft.page+=act==='previous-levels'?-1:1;return updateGrid();
   }
   if(data?.spectator)return;
   if(act==='forfeit'||act==='close'){
-   if(window.confirm(r.wager?'Forfeit your card and leave? You cannot rejoin.':'Leave this match? You cannot rejoin.'))return send('leave',{confirm:true});
+   if(await gameConfirm(r.wager?'Forfeit your card and leave? You cannot rejoin.':'Leave this match? You cannot rejoin.'))return send('leave',{confirm:true});
    return;
   }
   if(waiting||busy)return;

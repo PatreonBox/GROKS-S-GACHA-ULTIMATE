@@ -146,10 +146,10 @@ body .kr-dialog:has([data-orb-root]) .kr-extras>.kr-help[open]{position:absolute
 .orb-load{font-size:clamp(18px,2.3vw,34px)}
 .orb-samples,.orb-totals{display:flex;align-items:center;justify-content:center;gap:calc(var(--dot)*.32)}
 .orb-samples{margin:.9em 0;height:var(--dot)}
-.orb-samples i{position:relative;width:var(--dot);height:var(--dot);border:2px solid white;border-radius:50%;box-sizing:border-box;box-shadow:0 0 0 3px #061126,0 0 17px currentColor,inset 0 -5px #20000044;background:radial-gradient(circle at 35% 23%,white,transparent 21%),currentColor;animation:orb-mix-dot var(--mix-time) var(--mix-offset) both}
-.orb-samples .live{color:#ff2545}.orb-samples .blank{color:#ffcd19}
-.orb-samples i:after{position:absolute;content:"";inset:32%;background:#6a0418;transform:rotate(45deg)}
-.orb-samples .blank:after{border-radius:100%;background:none;border:2px solid #a05d11}
+.orb-samples i{width:var(--dot);height:var(--dot);background:center/contain no-repeat;animation:orb-mix-dot var(--mix-time) var(--mix-offset) both}
+.orb-samples .live{background-image:url(/arcade-art/custom/ring_02.png);filter:drop-shadow(0 0 .36em #ff233f)}
+.orb-samples .blank{background-image:url(/arcade-art/custom/ring_01.png);filter:drop-shadow(0 0 .36em #ffce20)}
+.orb-impact{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 42%,var(--flare) 125%)}
 .orb-totals{gap:1.4em;font:900 clamp(18px,min(2.1vw,4dvh),31px) Barlow,sans-serif;color:#ff737e}
 .orb-totals span+span{color:#ffe35b}
 .orb-mixing{font-weight:800;color:#86fff3;animation:orb-mix-caption var(--mix-time) var(--mix-offset) both}
@@ -167,7 +167,7 @@ body .kr-dialog:has([data-orb-root]) .kr-extras>.kr-help[open]{position:absolute
 .orb-table.flat .orb-flat{display:block;position:absolute;width:85%;height:47%;top:24%;left:7.5%;border:7px double #d79c3f;border-radius:50%;background:radial-gradient(ellipse,#213852,#051528)}
 .orb-flat button{position:absolute;transform:translate(-50%,-50%);border-radius:7px;background:#0d2046;color:white;border:2px solid #92aae0}
 .orb-flat button img{display:block;margin:auto;width:clamp(34px,6vw,84px)}
-.orb-flat i{position:absolute;top:45%;left:103%;border-radius:100%;width:30px;height:30px;background:#32ff86;box-shadow:0 0 15px #23eb8a;border:2px solid white}
+.orb-flat i{position:absolute;top:45%;left:103%;border-radius:100%;width:30px;height:30px;background:center/contain url(/arcade-art/custom/gravJumpRing_01.png);filter:drop-shadow(0 0 8px #23eb8a)}
 @media(max-width:950px){
  .orb-deck .orb-command{flex-direction:column;gap:6px}
  .orb-actions{flex:auto;width:100%}

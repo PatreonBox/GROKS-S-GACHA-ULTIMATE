@@ -146,6 +146,7 @@ function privateResponse(request,url,account){
  if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html')){
   const reason=url.searchParams.get('discord');
   const notice=url.searchParams.has('account_deleted')?'Your account was deleted. You can create another account with this Discord account in 3 days.':
+   reason==='too_new'?'Your Discord account must be at least 21 days old to play GD Kingdom.':
    reason==='cooldown'?'Wait until the 3-day cooldown ends to create a game account with this Discord account.':
    reason==='failed'?'This sign-in is invalid or expired. Close any old sign-in tabs before starting again.':
    reason==='cancelled'?'You cancelled sign-in on Discord.':'';

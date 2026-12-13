@@ -80,7 +80,14 @@ function begin(sql,room,bank,now){
  if(room.kind==='guess')return startGuess(room,now);
  if(room.wager)lockWagers(sql,room.players,now);
  if(room.wager)sql.prepare('UPDATE krillion_seats SET seen_at=? WHERE code=?').run(now,room.code);
- if(room.kind==='orb')return startOrbs(room,now);
+ if(room.kind==='orb'){
+  startOrbs(room,now);
+  if(!room.solo){
+   room.draw={id:room.players[room.core.seat].id,role:'First turn',at:now,until:now+3700};
+   room.core.readyAt+=3700;room.deadline+=3700;
+  }
+  return;
+ }
  room.prompts=deck(sql,room,bank);room.index=0;room.history=[];ask(sql,room,now);
 }
 const ranked=group=>group.map(p=>p.ft);
@@ -182,7 +189,7 @@ function packet(sql,r,id,bank,now,spectator=false,knownBoard,kind){
   ...(wager?{leaves:p.leaves,away:p.away}:{})
  }));
  const question=phase==='question'?describe(bank.get(r.prompts[index])):undefined;
- return {...base,room:{kind:r.kind||'krillion',maxPlayers:r.maxPlayers,minutes:r.minutes,race:raceView(r,spectator?null:id),orb:r.kind==='orb'?orbView(r,id,spectator):undefined,guess:r.kind==='guess'?guessView(r,id,knownBoard):undefined,code,phase,deadline,revision,solo,wager,host,terms,players,turn,question,index,rounds:r.prompts?.length??r.rounds??5,
+ return {...base,room:{draw:r.draw,quick:!!r.quick,kind:r.kind||'krillion',maxPlayers:r.maxPlayers,minutes:r.minutes,race:raceView(r,spectator?null:id),orb:r.kind==='orb'?orbView(r,id,spectator):undefined,guess:r.kind==='guess'?guessView(r,id,knownBoard):undefined,code,phase,deadline,revision,solo,wager,host,terms,players,turn,question,index,rounds:r.prompts?.length??r.rounds??5,
   listed:!!r.listed,allowWatch:mayWatch(r),friendsOnly:!!r.friendsOnly,ai:r.ai,
   bans:r.host===id&&phase==='lobby'?r.bans:undefined,
   comparison:!spectator&&r.finishedAt?comparison(sql,id,r.players.find(p=>p.id===id)?.ft||0,r.finishedAt):undefined,
@@ -212,14 +219,31 @@ function forfeit(sql,r,p,now){
 function operate(sql,r,id,cmd,bank,now){
  const action=cmd.action;
  if(!r){
-  if(!['host','solo','join'].includes(action))reject('This room closed. Open the game again.',409);
+  if(!['host','solo','join','quick'].includes(action))reject('This room closed. Open the game again.',409);
   const p=player(sql,id);
   if(Number.isInteger(cmd.style)&&cmd.style>=0&&cmd.style<5)p.style=cmd.style;
-  if(action==='join'){
+  if(action==='quick'){
+   // This runs inside the same immediate transaction as a seat insert. Only
+   // unlisted, fresh, opt-in queues are eligible. A code never joins a queue.
+   const kind=['orb','guess','words'].includes(cmd.kind)?cmd.kind:'krillion';
+   const match=sql.prepare(`SELECT game FROM krillion_rooms WHERE phase='lobby' AND deadline>?
+    AND json_extract(game,'$.quick')=1 AND json_extract(game,'$.kind')=?
+    AND json_array_length(game,'$.players')=1 ORDER BY json_extract(game,'$.queuedAt'),code LIMIT 1`).get(now,kind);
+   if(match){
+    r=JSON.parse(match.game);
+    if(r.host===id)reject('Already searching.');
+    r.players.push(p);r.players.forEach(q=>q.ready=true);
+    begin(sql,r,bank,now);
+   }else{
+    r=operate(sql,null,id,{kind,action:'host',listed:false,allowWatch:false,hostRole:'random',rounds:kind==='words'?3:kind==='guess'?10:5},bank,now);
+    r.quick=true;r.queuedAt=now;r.deadline=now+30000;persist(sql,r);return r;
+   }
+  }else if(action==='join'){
    const code=String(cmd.code||'').trim().toUpperCase();
    const row=sql.prepare("SELECT game FROM krillion_rooms WHERE code=? AND phase='lobby' AND deadline>?").get(code,now);
    if(!row)reject('No open room with that code.',404);
    r=JSON.parse(row.game);
+   if(r.quick)reject('Use Quick match to find a partner.',403);
    if((cmd.kind||'krillion')!==(r.kind||'krillion'))reject('This code belongs to a different Fun game.');
    if(r.kind==='guess'&&!r.hostRole)reject('That room is from an older game. Create a new room.',409);
    if(!permitted(sql,r,id))reject('This room is closed to you.',403);
@@ -268,7 +292,9 @@ function operate(sql,r,id,cmd,bank,now){
   resetReady(r);persist(sql,r);return null;
  }
  if(r.phase==='finished')return r;
+ if(r.draw?.until>now&&r.kind==='guess')reject('Wait for the role draw.',409);
  if(lobby){
+  if(r.quick)reject('Cancel the search to change settings.',409);
   if(cmd.terms!==r.terms)reject('The room changed. Review the new lineup.',409);
   if(['kick','ban','unban','visibility','configure'].includes(action)&&r.host!==id)reject('Only the host can manage this room.',403);
   if(action==='kick'||action==='ban'){
@@ -362,6 +388,10 @@ export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard){
   sql.prepare('DELETE FROM krillion_rooms WHERE code=?').run(r.code);wake(r.code);r=null;
  }else if(r&&r.deadline<=now)r=advance(sql,r,bank,now);
  else if(cmd)r=operate(sql,r,id,cmd,bank,now);
+ else if(r?.quick&&r.phase==='lobby'){
+  r.deadline=now+30000;
+  sql.prepare('UPDATE krillion_rooms SET deadline=?,game=? WHERE code=?').run(r.deadline,JSON.stringify(r),r.code);
+ }
  return packet(sql,r,id,bank,now,false,knownBoard);
 }
 

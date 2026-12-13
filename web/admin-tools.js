@@ -1,3 +1,4 @@
+import {gameConfirm} from './game-confirm.js';
 import {compactStat,currencyLimit,exactAmount} from './display-numbers.js';
 import {housePlan,kingdomStats,maxTowerLevel} from './kingdom-rules.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
@@ -328,8 +329,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  launchButton.addEventListener('click',async()=>{
   if(!review?.available||!gameAccess?.locked)return;
   const warning=`This permanently clears all ${review.count} saves, including yours, plus cards, currency, kingdoms, rankings, matches and rewards. Accounts and access restrictions stay in place.`;
-  if(!window.confirm(warning+' Continue?'))return;
-  const phrase=window.prompt('To use the one-time launch reset, type RESET ALL PLAYTEST SAVES');
+  if(!await gameConfirm(warning+' Continue?'))return;
+  const phrase=await gameConfirm('To use the one-time launch reset, type RESET ALL PLAYTEST SAVES','Reset',true);
   if(phrase!=='RESET ALL PLAYTEST SAVES'){showStatus('Reset cancelled.');return}
   setBusy(true);
   try{
@@ -549,8 +550,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   }catch(error){showStatus(error.message,true)}
   finally{setBusy(false)}
  }
- maxButton.onclick=()=>{
-  if(window.confirm('Max your Kingdom and fill every building slot? Buildings may move to fit. Each house gets a resident playing GD. This changes your save.'))controlKingdom('max',{});
+ maxButton.onclick=async()=>{
+  if(await gameConfirm('Max your Kingdom and fill every building slot? Buildings may move to fit. Each house gets a resident playing GD. This changes your save.'))controlKingdom('max',{});
  };
  rageButton.onclick=()=>controlKingdom('rage',{enabled:currentWallet?.kingdom?.rageEnabled===false});
  kingdomFinish.addEventListener('click',async()=>{

@@ -45,6 +45,9 @@ export function newWallet() {
  return {coins:startingCoins,coinEconomyVersion,upgradeVersion,gems:10,luck:0,bonus:0,pending:null,playerXp:0,cubeCatalogVersion,equippedCube:starterCube.id};
 }
 const levelId = value => Number.isSafeInteger(value)&&value>0;
+const launchCodes={
+ release:{amount:5000,gems:20,keys:10},sry4delay:{amount:0,gems:0,keys:20},delaysucks:{amount:0,gems:0,keys:20}
+};
 const key = value => typeof value==='string'&&value.length>0&&value.length<=80;
 const within = (value,min,max) => Number.isSafeInteger(value)&&value>=min&&value<=max;
 const tidalAttemptVersions=new Map([[tidalVideoMode,tidalVideoVersion],['video-wave-outro',9],['video-timed-wave',8],['video-shoreline',7],['video-contact',6]]);
@@ -245,7 +248,14 @@ const rules={
   const skill=buyMineSkill(w,args.id,now);
   awardPlayerXp(w,skill.purchaseXp);
  }},
- 'mine.code':{run:({w,args})=>{requireRule(key(args.code),'Enter a valid code.');return {amount:grantCoinCode(w,args.code)};}},
+ 'mine.code':{run:({w,args})=>{requireRule(key(args.code),'Enter a valid code.');const code=args.code.trim().toLowerCase();
+  if(!Object.hasOwn(launchCodes,code))return {amount:grantCoinCode(w,code)};
+  if(w.redeemedCodes?.[code])throw Error('You’ve already redeemed this code.');
+  const {amount,gems,keys}=launchCodes[code];
+  if(changeCoins(w,amount)!==amount||rewardDemonKeys(w,keys)!==keys)throw Error('Make room in your wallet before redeeming.');
+  w.gems=gemBalance(gemTenths(w.gems||0)+10*gems);
+  (w.redeemedCodes??={})[code]=true;
+  return {amount,gems,keys};}},
  'cube.equip':{run:({w,args,now})=>{
   requireRule(key(args.id),'Choose a cube.');
   if(w.equippedCube!==args.id)for(const home of computerHouses(w)){

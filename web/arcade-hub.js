@@ -22,7 +22,7 @@ export const arcadePuzzleGames=[
 import {remixes} from './remixes.js';
 export function arcadeTabs(category){
  const totals={'geometry-dash':remixes.length,puzzle:arcadePuzzleGames.length,fun:3};
- return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category"><button class="outline arcade-shop-link" data-arcade-shop>'+ico('shopBag')+gdText('Shop')+'</button>'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
+ return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category"><button class="outline arcade-shop-link" data-arcade-shop>'+ico('shopBag')+gdText('Customize')+'</button>'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
   '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'"><img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+'<small>'+totals[id]+' games</small></button>').join('')+'</div>';
 }
 function sprite(category,index){
@@ -52,7 +52,7 @@ export function arcadeFeatured(game,difficulty,wallet){
   <div class="kr-menu"><button class="primary" data-arcade-play="daily">${ico('gamePlay')}${gdText('Daily')} ${ico('demonKey')} +2</button>
   <button class="outline" data-arcade-play="endless">${ico('roomRepeat')}${gdText('Endless')} ${ico('demonKey')} +1</button>
   <button class="outline" data-krillion="host" data-fun-kind="words">${ico('hostRoom')}${gdText('Host race')}</button>
-  <button class="outline" data-krillion="join" data-fun-kind="words">${ico('slidePause')}${gdText('Join or resume')}</button>
+  <button class="outline" data-krillion="join" data-fun-kind="words">${ico('slidePause')}${gdText('Join or matchmaking')}</button>
   <button class="outline" data-krillion="watch" data-fun-kind="words">${ico('search')}${gdText('Spectate')}</button></div>
   <p class="mini-reward-window">${ico('demonKey')}${arcadeKeysLeft(wallet,'wordle')} / 10 Demon Keys left today · ${keyTimer()}</p></div>`;
  return '<div class="arcade-featured" data-feature="'+game.id+'"><div class="remix-preview arcade-featured-art">'+gameArt(game)+

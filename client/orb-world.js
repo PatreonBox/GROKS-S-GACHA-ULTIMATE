@@ -216,6 +216,8 @@ export async function orbWorld(canvas,actions){
  const grip=group(center),cuff=flat(0x8cecff);
  for(const side of [-1,1]){
   const hand=group(grip,side*.9,-.40,.03);hand.rotation.z=side*.46;
+  box(hand,black,0,-.42,.50,.40,.38,1.12,.075);
+  box(hand,cuff,0,-.42,.93,.45,.42,.16,.05);
   box(hand,black,0,-.34,0,.51,.27,.62,.065);
   box(hand,cuff,0,-.28,0,.54,.12,.65,.04);
   box(hand,edge,0,.02,0,.45,.5,.55,.08);
@@ -411,6 +413,8 @@ export async function orbWorld(canvas,actions){
   lampLight.intensity=32*intensity;beam.uniforms.strength.value=.09*intensity;
   bulbGlow.material.opacity=.82*intensity;bulbMat.color.setScalar(intensity);
   ambient.intensity=.29+.29*intensity;front.intensity=.5+.42*intensity;
+  const kick=!steady&&pulse?smooth(age/.27)*(1-smooth((age-.3)/.67)):0;
+  camera.zoom=1+kick*(lethal?.18:blast?.125:.075);
   projectView(now);
   if(!steady){camera.position.x+=power*Math.sin(t*80)*.08;camera.position.y+=power*Math.cos(t*91)*.08}
   const activeColor=age<1.3&&move?.action==='scan'?(age<.46?'green':o.scan||'green'):
@@ -431,7 +435,15 @@ export async function orbWorld(canvas,actions){
   const size=collect?.90:mixing&&!passing?.9-.29*k:.61;
   center.scale.setScalar(size*(1+.022*Math.sin(t*3.8)+.12*Math.max(0,Math.sin(ease(elapsed*3)*Math.PI))));
   grip.visible=!collect&&arc<.55&&packet.room.phase!=='finished';
-  grip.rotation.x=high*-.85;grip.rotation.z=steady?0:Math.sin(t*2.2)*.05;
+  // Cancel the camera-facing parent rotation. Wrists extend toward the actual seat.
+  const holder=passing&&k<.5?move.actor:o.actor;
+  const handSeat=targets.find(v=>v.id===holder);
+  if(handSeat){
+   cuff.color.set(tierColors[targets.indexOf(handSeat)]);
+   const seat=handSeat.base.position,anchor=passing&&k<.5?origin:hold;
+   const yaw=Math.atan2(seat.x-anchor.x,seat.z-anchor.z);
+   grip.rotation.set(.12+.36*kick,spin+yaw,steady?0:Math.sin(t*2.2)*.055,'YXZ');
+  }
   pulseLight.position.copy(center.position);pulseLight.position.y+=.25;
   trail.forEach((v,i)=>{
    const u=k-.035*(i+1);

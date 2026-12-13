@@ -1,3 +1,4 @@
+import {updateAchievements} from './progression.mjs';
 import bank from './word-bank.json' with {type:'json'};
 import english from './english-guesses.json' with {type:'json'};
 import {safeWord} from './word-safety.mjs';
@@ -70,7 +71,9 @@ export function playWords(sql,player,cmd,now=Date.now()){
   game.done=game.won||game.guesses.length>=7;
   if(game.won){
    game.keys=creditArcadeKeys(wallet,'wordle',daily?2:1,now);
-   if(game.keys)sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?')
+   wallet.arcadeWins??={};wallet.arcadeWins.wordle=(wallet.arcadeWins.wordle||0)+1;
+   updateAchievements(wallet,{},now);
+   sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?')
     .run(serializeWallet(wallet),now,player);
   }
  }
@@ -126,6 +129,7 @@ export function resolveWordRound(sql,r,now,solver){
   const w=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(winner).wallet);
   w.arcadeWins??={};w.arcadeWins.words=(w.arcadeWins.words||0)+1;
   r.keys=creditArcadeKeys(w,'wordle',1,now);
+  updateAchievements(w,{},now);
   sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?').run(serializeWallet(w),now,winner);
  }
  return {winner,reason:'Most rounds won'};

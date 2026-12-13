@@ -1,3 +1,4 @@
+import {buildGate,buildNotice,buildShortfalls} from './build-feedback.js';
 import {compactStat} from './display-numbers.js';
 import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
 import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
@@ -120,7 +121,8 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   }else{
    if(house.computer)return 'This house already has a computer.';
    if(computerHouses(wallet).length>=computerLimit(plot.tower.level,wallet.kingdom))return 'All computer slots are filled.';
-   if(wallet.coins<computerCost.coins||plot.mana<computerCost.mana)return 'You need more coins or Mana.';
+   const missing=buildShortfalls(computerCost,{coins:wallet.coins,mana:plot.mana});
+   if(missing.length)return missing.map(item=>item.text).join(' · ');
   }
   return '';
  }
@@ -144,7 +146,8 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    meter.value=Math.max(0,(now-site.startedAt)/Math.max(1,site.endsAt-site.startedAt));
    time.textContent='Builders working · '+seconds+'s remaining';
    action('skip').textContent='Finish now · '+compactStat(gems)+(gems===1?' gem':' gems');
-   action('skip').disabled=working||!gems||state().wallet.gems<gems;
+   action('skip').disabled=working||!gems;
+   buildGate(action('skip'),{gems},state().wallet);
   }else{
    meter.value=plan.full?1:plan.progress;
    const status=pc.broken?'Production stopped':plan.full?'Storage full. Collect Stars to resume.':
@@ -200,8 +203,9 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   empty.firstElementChild.textContent=owned<capacity?'No computer installed in this house.':
    plot.tower.level<3?'Computer slot filled. Tower Level 3 unlocks another.':'Both Kingdom computer slots are filled.';
   action('buy').hidden=owned>=capacity;action('buy').textContent='Place computer · '+costText(computerCost);
-  const canPay=cost=>wallet.coins>=cost.coins&&plot.mana>=cost.mana;
-  action('buy').disabled=working||Boolean(house.upgrade)||!canPay(computerCost);
+  const funds={coins:wallet.coins,mana:plot.mana};
+  action('buy').disabled=working||Boolean(house.upgrade);
+  buildGate(action('buy'),computerCost,funds);
   if(resident){
    options(inspector,people.map(r=>new Option(r.name,r.id)),resident.id);
    inspector.closest('label').hidden=people.length<2;
@@ -225,9 +229,11 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
     action(key).hidden=!isGameOwner()||!pc.playing||pc.calm||!!broken;
    }
    action('replay').hidden=action('repair').hidden=!broken;
-   action('repair').textContent='Repair · '+costText(price);action('repair').disabled=working||!canPay(price);
+   action('repair').textContent='Repair · '+costText(price);action('repair').disabled=working;
+   buildGate(action('repair'),price,funds);
    action('upgrade').hidden=busy||Boolean(broken)||pc.level===2;
-   action('upgrade').disabled=working||Boolean(house.upgrade)||!canPay(computerUpgradeCost);
+   action('upgrade').disabled=working||Boolean(house.upgrade);
+   buildGate(action('upgrade'),computerUpgradeCost,funds);
    action('upgrade').innerHTML='Upgrade to Level 2 · '+costText(computerUpgradeCost)+' · '+ico('clock')+' '+computerBuildMs[1]/1000+'s';
    action('position').hidden=busy;action('relocate').hidden=busy||!plot.houses.some(h=>h.id!==house.id&&!h.computer&&!h.upgrade);
   }
@@ -246,7 +252,8 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    placementNotice.classList.toggle('placement-error',Boolean(error||message.textContent));
    placeLabel.textContent=draft.source?'Confirm':'Build';
    action('place').setAttribute('aria-label',draft.source?'Confirm computer position':'Build computer here');
-   action('place').disabled=working||Boolean(error);
+   const low=buildGate(action('place'),draft.source?{}:computerCost,funds);
+   action('place').disabled=working||Boolean(error&&!low);
    for(const cell of panel.querySelectorAll('[data-room-cell]'))cell.setAttribute('aria-pressed',String(+cell.dataset.roomCell===draft.cell));
   }
   placement.hidden=!draft;
@@ -285,7 +292,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   try{
    const {wallet,result}=await gameCommand(name,args);applyWallet(wallet);if(disposed)return;
    if(after)after();message.textContent=typeof success==='function'?success(result):success;
-  }catch(error){if(!disposed)message.textContent=error.message;}
+  }catch(error){if(!disposed){message.textContent=error.message;buildNotice(error.message,sound);}}
   finally{working=false;if(!disposed)refresh();}
  }
  function handleClick(el){

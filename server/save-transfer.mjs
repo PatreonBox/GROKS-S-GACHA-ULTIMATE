@@ -139,7 +139,9 @@ export function applySaveTransfer(wallet,records,{old,cards,skipped},now){
   bonus:count(old.bonus,old.upgradeVersion===upgradeVersion?upgrades.bonus.max:100)
  });
  for(const field of ['coins','gems','luck','bonus'])wallet[field]=Math.max(wallet[field],prior[field]);
- if(old.redeemedCodes?.john===true)(wallet.redeemedCodes??={}).john=true;
+ for(const code of ['john','release','sry4delay','delaysucks']){
+  if(old.redeemedCodes?.[code]===true)(wallet.redeemedCodes??={})[code]=true;
+ }
  transferMine(wallet,old,now);
  const cubes={cubeCatalogVersion:old.cubeCatalogVersion,equippedCube:old.equippedCube,
   ownedCubes:Array.isArray(old.ownedCubes)?old.ownedCubes:[]};

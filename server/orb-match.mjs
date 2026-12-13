@@ -61,6 +61,9 @@ function refill(r,now){
 }
 function next(r,now){
  const o=r.core;
+ // A private scan, a refill or a blank on self keeps the same turn.
+ // Passing ends it even if a cuff skips the only opponent.
+ o.usedCuffs=false;o.usedAmp=false;
  for(let i=0;i<r.players.length*2;i++){
   o.seat=(o.seat+1)%r.players.length;
   const p=r.players[o.seat];
@@ -107,13 +110,15 @@ export function orbMove(r,p,cmd,now){
    if(p.scan)reject('You have already scanned this orb.');
    p.scan=pulse;
   }else if(item==='amp'){
-   if(o.amp)reject('The core is already charged.');
+   if(o.amp||o.usedAmp)reject('Amplify is limited to once per turn.');
+   o.usedAmp=true;
    o.amp=true;
   }else if(item==='drink'){
    detail.color=pulse;detail.burp=random(10)===0;reveal();
   }else if(item==='cuffs'){
+   if(o.usedCuffs)reject('Cuffs are limited to once per turn.');
    if(!r.solo||!target?.bot||target.bound)reject('Choose an unbound AI cube.');
-   target.bound=true;detail.target=target.id;
+   o.usedCuffs=true;target.bound=true;detail.target=target.id;
   }else if(item==='heal'){
    if(o.cycle>=3||p.hp<=1||p.hp>=4)reject('Heal only works at 2 or 3 HP before round 3.');
    p.hp++;
@@ -143,7 +148,7 @@ export function orbTimeout(r,now){
  if(p.bot){
   const tool=p.hp>1&&p.hp<4&&o.cycle<3&&p.items.includes('heal')?'heal':
    !known&&p.items.includes('scan')?'scan':
-   known==='red'&&!o.amp&&p.items.includes('amp')?'amp':null;
+   known==='red'&&!o.amp&&!o.usedAmp&&p.items.includes('amp')?'amp':null;
   if(tool)return orbMove(r,p,{action:'use',slot:p.items.indexOf(tool)},now);
  }
  return orbMove(r,p,{action:'pulse',target:known==='yellow'?p.id:rival.id},now);
@@ -152,7 +157,7 @@ export function orbView(r,id,spectator){
  const o=r.core;
  if(!o)return;
  const own=spectator?null:r.players.find(p=>p.id===id);
- return {actor:r.players[o.seat].id,round:Math.min(3,o.cycle),cycle:o.cycle,readyAt:o.readyAt,amp:o.amp,
+ return {actor:r.players[o.seat].id,round:Math.min(3,o.cycle),cycle:o.cycle,readyAt:o.readyAt,amp:o.amp,usedCuffs:!!o.usedCuffs,usedAmp:!!o.usedAmp,
   counts:colors.map(color=>o.bag.filter(c=>c===color).length),seq:o.seq,log:o.log,
   items:own?.items,scan:own?.scan};
 }

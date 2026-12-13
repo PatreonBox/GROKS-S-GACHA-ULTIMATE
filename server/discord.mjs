@@ -12,6 +12,12 @@ const sessionSeconds=30*24*60*60;
 const secret=()=>randomBytes(32).toString('hex');
 const hash=(value,encoding='hex')=>createHash('sha256').update(value).digest(encoding);
 const snowflake=value=>typeof value==='string'&&/^\d{17,20}$/.test(value);
+// Use the creation timestamp in Discord's verified user ID, including on existing sessions.
+export function discordAgeEligible(id,now=Date.now()){
+ if(!snowflake(id))return false;
+ const created=Number(BigInt(id)>>22n)+1420070400000;
+ return created<=now-21*86400000;
+}
 const displayText=value=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,80):'';
 const defaultAvatar=(id,discriminator)=>/^[0-9]{4}$/.test(discriminator)?Number(discriminator)%5:Number((BigInt(id)>>22n)%6n);
 const cookie=(name,value,maxAge)=>name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+maxAge;
@@ -215,6 +221,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    const {id,username,global_name,avatar,discriminator}=await profile.json();
    const handle=displayText(username);
    if(!snowflake(id)||!handle)return failed('failed');
+   if(!discordAgeEligible(id))return failed('too_new');
    if(ownerOnlyDiscordId!==null&&id!==ownerOnlyDiscordId&&!allowTester?.(id,handle))return failed('restricted');
    if(boundAccount&&boundAccount.id!==id)return failed('mismatch');
    const blocked=recreationBlocked(id);
@@ -263,7 +270,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    FROM game_discord_sessions s
    LEFT JOIN game_discord_profiles p ON p.discord_id=s.discord_id WHERE s.token_hash=? AND s.expires_at>?`)
    .get(hash(token),Date.now());
-  if(!row)return null;
+  if(!row||!discordAgeEligible(row.discord_id))return null;
   const avatarUrl=row.avatar_hash?`https://cdn.discordapp.com/avatars/${row.discord_id}/${row.avatar_hash}.webp?size=128`:
    `https://cdn.discordapp.com/embed/avatars/${row.default_avatar_index??defaultAvatar(row.discord_id)}.png`;
   return {id:row.discord_id,profile:{name:row.display_name||null,username:row.username||null,avatarUrl,

@@ -55,7 +55,7 @@ export function revealSpacing(difficulty,tier,rank,odds,id,audioEnabled=true){
  return Math.max(280,Math.round((length+(remix?memeCues[remix.cue][1]+.06:0)+.04)*1000));
 }
 const asset='/assets/audio/arcade-v3.mp3';
-const gameSamples={cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-death.mp3?v=2',gdAchievement:'/assets/audio/gd-achievement.mp3',arcade:'/assets/audio/gd-minigames.mp3',mint:'/assets/audio/gd-mint.mp3',ui:'/assets/audio/soft-ui-tap.mp3',packTear:'/assets/audio/pack-paper-tear.mp3',
+const gameSamples={buildError:'/assets/audio/build-error.mp3',cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-death.mp3?v=2',gdAchievement:'/assets/audio/gd-achievement.mp3',arcade:'/assets/audio/gd-minigames.mp3',mint:'/assets/audio/gd-mint.mp3',ui:'/assets/audio/soft-ui-tap.mp3',packTear:'/assets/audio/pack-paper-tear.mp3',
  gdComplete:'/arcade-audio/gd-level-complete.mp3',gachaRegular:'/arcade-audio/level-complete.mp3',
  gachaVeryRare:'/reveal-media/results/very-rare.mp3',
  gachaGood:'/reveal-media/results/good.mp3',gachaOkay:'/reveal-media/results/okay.mp3',
@@ -82,6 +82,7 @@ const gameSamples={cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audi
  arenaPhysical:'/campaign-sfx/gd-arena-physical.mp3',
  expFly:'/assets/audio/exp-fly.mp3',levelSingle:'/assets/audio/player-level-up.mp3',levelMulti:'/assets/audio/player-level-multi.mp3',levelMilestone:'/assets/audio/player-level-milestone.mp3'};
 const gameCues={
+ buildError:[[0,.39],'injury','ui','buildError'],
  gdkninja:[[0,null],null,'gameMove','gdkninja'],
  gdkretro:[[0,null],null,'gameMove','gdkretro'],
  gdkpad:[[0,null],null,'gameMove','gdkpad'],
@@ -857,7 +858,7 @@ export function createPackSound(){
  }
  function listenForUiTaps(){
   const controls='button:not(:disabled),a[href],summary,select:not(:disabled),input[type=checkbox]:not(:disabled),input[type=radio]:not(:disabled)';
-  const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,.runner-modal,.drill-modal,[data-tear],[data-drill-lane-sound],[aria-disabled="true"],[data-level-locked]');
+  const uiControl=target=>target.closest?.(controls)&&!target.closest('#mineHit,.turn-handle,.runner-modal,.drill-modal,[data-tear],[data-drill-lane-sound],[aria-disabled="true"],[data-level-locked],[data-build-blocked]');
   let latestTap=0;
   function navigationTap(){
    const ticket=++latestTap,epoch=audioEpoch,loading=prepareGame('ui');

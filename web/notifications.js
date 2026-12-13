@@ -64,6 +64,7 @@ export function setupNotifications({load,mark,membershipResult}){
  function paintMembership(){
   check.hidden=!discordAccount||verified;
   invite.hidden=verified;
+  document.body.classList.toggle('discord-member',verified);
   const flag='gdk-discord-joined:'+username;
   if(!verified||tabFlag(flag)){
    clearTimeout(confirmTimer);confirmTimer=undefined;

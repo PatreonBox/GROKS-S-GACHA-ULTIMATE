@@ -169,6 +169,18 @@ export const achievements=[
   [[33,'Insane Demon','Platinum'],[36,'Extreme Demon','Diamond']],goal=>'Clear '+n(goal)+' of the '+campaignStages.length+' campaign stages.',{symbol:'crown'}),
  extendTrack('Battle','campaign-master','Three Stars Strong','masteries',[[3,'Normal'],[15,'Insane'],[30,'Extreme Demon']],
   [[33,'Extreme Demon','Platinum'],[36,'Extreme Demon','Radiant']],goal=>'Earn all three medals on '+n(goal)+' campaign '+plural(goal,'stage')+'.',{icon:'/assets/gd-star.png'}),
+ // Long-form goals use validated wins, including wins past the daily key cap.
+ ...[
+  ['orb','Last Light',80,'Win','Orb Roulette matches','/arcade-art/custom/gravJumpRing_01.png'],
+  ['guess','Master Sleuth',75,'Solve','secret levels in Harder or Easier','/arcade-art/custom/GJ_sMagicIcon.png'],
+  ['krillion','Sky High',100,'Win','GDKrillion matches with a positive score','/arcade-art/collectibles/GJ_starsIcon_001.png'],
+  ['words','Photo Finish',60,'Win','Word Races with at least one solve','/arcade-art/room/GJ_timeIcon.png'],
+  ['wordle','Letter Perfect',180,'Solve','Geometry Wordle puzzles','/arcade-art/custom/secretCoin_01.png'],
+  ['minesweeper','Safe Passage',200,'Clear','Minesweeper boards','/arcade-art/custom/lavaShardSmall.png'],
+  ['nonogram','Pixel Architect',150,'Solve','Nonogram boards','/arcade-art/custom/shard0201ShardSmall.png']
+ ].map(([id,title,total,verb,objective,icon])=>track('Battle','mini-'+id,title,'mini-'+id,
+  [[3,'Normal'],[Math.round(total*.15),'Harder'],[Math.round(total*.4),'Insane'],[Math.round(total*.7),'Hard Demon','Platinum'],[total,'Extreme Demon','Diamond']],
+  goal=>verb+' '+n(goal)+' '+objective+'.',{href:'#battle/arcade',icon})),
  track('Battle','arcade-clears','Remix Royalty','remixes',[[2,'Normal'],[3,'Harder'],[4,'Insane Demon']],
   goal=>'Reach 100% in '+n(goal)+' different featured arcade '+plural(goal,'level')+'.',{href:'#battle/arcade',symbol:'aim'}),
  track('Battle','demon-arena','Demon Rounds','demonWins',[[5,'Hard'],[50,'Insane'],[250,'Hard Demon']],
@@ -279,6 +291,7 @@ export function achievementProgress(wallet,now=Date.now()){
   masteries:campaign.filter(record=>medalCount(record)===3).length,
   extremeCampaign:extremes.filter(Boolean).length,extremeMasteries:extremes.filter(record=>medalCount(record)===3).length,
   tidalWave:wallet.remixBest?.[tidalVideoId]||0,
+  ...Object.fromEntries(Object.entries(wallet.arcadeWins||{}).map(([id,wins])=>['mini-'+id,wins])),
   remixes:Object.values(wallet.remixBest||{}).filter(score=>score===100).length,
   drillLevels:training.reduce((sum,card)=>sum+drills.reduce((total,key)=>total+(card[key]||0),0),0),
   trainedCards:training.filter(card=>cardGrowth(card).level>1||drills.some(key=>card[key]>0)).length,

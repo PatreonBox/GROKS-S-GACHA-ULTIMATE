@@ -7,6 +7,24 @@ const clean=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
 // Answers depend only on the rival's own card. Unknown properties get Maybe.
 export function replyToQuestion(card,raw){
  const text=raw.toLowerCase(),test=condition=>condition?'Yes':'No';
+ const top=text.match(/\btop\s*#?\s*([0-9,]+)\s*(\+|or worse|or lower|or below)?/);
+ if(top&&/\d/.test(top[1])){
+  if(!card.position)return 'Maybe';
+  const limit=Number(top[1].replaceAll(',',''));
+  return test(top[2]?card.position>=limit:card.position<=limit);
+ }
+ const order=text.match(/\b(above|below|higher than|lower than|ranked|rank)\s*#?\s*(\d+)/);
+ if(order){
+  if(!card.position)return 'Maybe';
+  const n=Number(order[2]);
+  return test(/above|higher/.test(order[1])?card.position<n:/below|lower/.test(order[1])?card.position>n:card.position===n);
+ }
+ const byId=text.match(/\bid\s*(?:is )?(over|under|greater than|less than|above|below|starts with|ends with|[<>])\s*(\d+)/);
+ if(byId){
+  const [,op,digits]=byId;
+  if(op.endsWith('with'))return test(op.startsWith('starts')?String(card.id).startsWith(digits):String(card.id).endsWith(digits));
+  return test(/over|greater|above|>/.test(op)?card.id>Number(digits):card.id<Number(digits));
+ }
  const tier=[...difficulties].reverse().find(d=>new RegExp('\\b'+d.toLowerCase()+'\\b').test(text));
  const comparison=text.match(/\b(harder than|easier than|above|below|higher than|lower than) (?:an? )?(.+?)(?: level)?[?!., ]*$/);
  if(comparison){
@@ -32,7 +50,7 @@ export function replyToQuestion(card,raw){
  if(/multiple words|a space/.test(text))return test(/\s/.test(attr));
  const by=text.match(/(?:by|creator|publisher) (?:is )?([a-z0-9]+)/);
  if(by)return test(clean(card.creator)===by[1]);
- if(card.length==='Unknown'&&/length|tiny|short|medium(?! demon)|long|xl|platformer/.test(text))return 'Maybe';
+ if(['Unknown','Unlisted'].includes(card.length)&&/length|tiny|short|medium(?! demon)|long|xl|platformer/.test(text))return 'Maybe';
  const length=text.match(/\b(tiny|short|medium|long|xl|platformer)\b(?! demon)/);
  if(length)return test(card.length.toLowerCase()===length[1]);
  if(tier)return test(card.difficulty===tier);

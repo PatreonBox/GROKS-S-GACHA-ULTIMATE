@@ -620,11 +620,13 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    if(submit.disabled)return;
    submit.disabled=true;
    try{
-    const {wallet:next,amount}=await redeemCoinCode(byId('codeValue').value);
-    const ticket=rewards.reserve('coins',amount);
+    const {wallet:next,amount,gems=0,keys=0}=await redeemCoinCode(byId('codeValue').value);
+    const prizes=[['coins',amount,'coins'],['gems',gems,'gems'],['demonKeys',keys,'Demon Keys']].filter(([,n])=>n>0);
+    const tickets=prizes.map(([key,n])=>rewards.reserve(key,n));
     const origin=submit.getBoundingClientRect().width?rewardOrigin(submit):rewardOrigin(byId('walletLink'));
-    applyWallet(next);code.close();rewards.launch(ticket,origin,{front:true});
-    announce('Code redeemed · +'+number(amount)+' coins');
+    applyWallet(next);code.close();
+    for(const ticket of tickets)rewards.launch(ticket,origin,{front:true});
+    announce('Code redeemed · '+prizes.map(([,n,label])=>'+'+number(n)+' '+label).join(' · '));
    }catch(error){if(submit.isConnected)setText('codeFeedback',error.message)}finally{submit.disabled=false}
   };
  }

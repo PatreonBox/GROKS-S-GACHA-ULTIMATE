@@ -4,11 +4,11 @@ export const profileCategories={banner:'Banners',frame:'Frames',font:'Fonts'};
 const banners=[
  ['Bloodbath','level-10565740'],['ReTraY','level-6508283'],['B','level-34085027'],
  ['ISpy','level-89886591'],['Nine Circles','level-4284013'],['Quanteuse Processing','level-117692518'],
- ['Acu','level-61079355'],['poocu','level-75867791'],['Circuit Board','circuit-backdrop'],
- ['Observatory','observatory-backdrop'],['Crystal Facets','facets-backdrop'],['Orb Roulette','orb']
+ ['Acu','level-61079355'],['poocu','level-75867791'],['Tidal Wave','../assets/shots/86407629'],
+ ['LIMBO','../assets/shots/86084399'],['Amethyst','../assets/shots/119550490'],['Orb Roulette','orb']
 ];
 const frames=['Glacier','Blaze','Star Rail','Amethyst','Laser Grid','Honeycomb','Storm','Toxic','Aurora','Crossfire','Royal Guard','Solar Crown'];
-const fonts=['Bungee','Orbitron','Audiowide','Russo One','Luckiest Guy','Black Ops One','Rubik Mono One','Oxanium','Sigmar','Press Start 2P'];
+const fonts=['Bungee','Orbitron','Audiowide','Russo One','Luckiest Guy','Black Ops One','Rubik Mono One','Oxanium','Sigmar','Press Start 2P','GD Font'];
 const prices=[
  ['mana',1000,'Common'],['gems',50,'Common'],['demonKeys',12,'Rare'],
  ['mana',2500,'Rare'],['gems',125,'Epic'],['demonKeys',30,'Epic'],
@@ -18,7 +18,7 @@ const prices=[
 const badges=['','Clear a GD level','Complete an Army trilogy','Earn 25 Saw Run clears'];
 export const cosmetics=Object.entries({banner:banners,frame:frames,font:fonts}).flatMap(([type,list])=>
  list.map((entry,index)=>{
-  const [currency,price,rarity]=prices[index],name=type==='banner'?entry[0]:entry;
+  const [currency,price,rarity]=type==='font'&&index===10?['mana',1500,'Rare']:prices[index],name=type==='banner'?entry[0]:entry;
   return {type,index,id:type+'-'+index,name,art:type==='banner'?entry[1]:null,currency,price,
    badge:currency==='badge'?badges[price]:'',rarity};
  }));

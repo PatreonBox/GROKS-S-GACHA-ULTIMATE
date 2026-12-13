@@ -23,7 +23,7 @@ export function commandReward(action,args,result,wallet,before) {
    gems=result?.gems>0;
    xp=wallet.playerXp>before.playerXp;
    break;
-  case 'mine.code': coins=result?.amount||0;break;
+  case 'mine.code': coins=result?.amount||0;gems=result?.gems>0;keys ||= result?.keys>0;break;
   case 'card.sellRipped': coins=result?.paid||0;break;
   case 'daily.reward.claim':
    coins=result.coins||0;

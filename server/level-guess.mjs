@@ -21,7 +21,7 @@ function library(){
  return catalog={byId,bySlot,titles,brief,range:t=>t===-1?all:summary.find(a=>a.tier===t)};
 }
 function cardRow(row){
- if(row)return {id:row.id,name:row.name,creator:row.creator,length:row.length,difficulty:tiers[row.tier],local:!!row.local};
+ if(row)return {id:row.id,name:row.name,creator:row.creator,length:row.length,difficulty:tiers[row.tier],local:!!row.local,position:row.position||undefined};
 }
 const lookup=id=>Number.isSafeInteger(id)?cardRow(library().byId.get(id)):undefined;
 function contains(r,id){
@@ -32,8 +32,10 @@ function contains(r,id){
 export function configureGuess(r,{rounds=10,tier=-1,hostRole='haver'}){
  if(!Number.isInteger(rounds)||rounds<5||rounds>15)reject('Choose 5 to 15 questions.');
  if(!Number.isInteger(tier)||tier<(r.solo?-1:-2)||tier>=difficulties.length)reject('Choose a valid difficulty.');
- if(!['haver','guesser'].includes(hostRole))reject('Choose Haver or Guesser.');
+ if(!['haver','guesser','random'].includes(hostRole))reject('Choose Haver or Guesser.');
  if(tier!==r.tier)r.votes={};
+ if(hostRole!=='random'&&r.players?.length>2)reject('Group play requires a random Haver.');
+ r.maxPlayers=!r.solo&&hostRole==='random'?4:2;
  r.rounds=rounds;r.tier=tier;r.hostRole=r.solo?'guesser':hostRole;
 }
 export function voteTier(r,id,tier){
@@ -42,6 +44,12 @@ export function voteTier(r,id,tier){
 }
 
 function roles(r){
+ if(r.hostRole==='random'){
+  if(!r.draw)return {guesser:null,haver:null};
+  const haver=r.draw.id;
+  const guessers=r.players.filter(p=>p.id!==haver&&!p.out);
+  return {haver,guesser:guessers[r.clues.length%guessers.length]?.id};
+ }
  const guest=r.players.find(p=>p.id!==r.host)?.id;
  return r.hostRole==='guesser'?{guesser:r.host,haver:guest}:{haver:r.host,guesser:guest};
 }
@@ -49,12 +57,16 @@ function phase(r,key){
  r.phase=key;r.turn=crypto.randomUUID();
 }
 export function startGuess(r,now){
- if(r.players.length!==2||r.wager)reject('This game needs one Haver and one Guesser.');
+ if(r.players.length<2||r.players.length>(r.maxPlayers||2)||r.wager)reject('This game needs one Haver and one Guesser.');
+ if(r.hostRole==='random'){
+  r.draw={id:r.players[random(r.players.length)].id,role:'Haver',at:now,until:now+3700};
+  now=r.draw.until;
+ }
  r.deadline=now+600_000;r.history=[];r.clues=[];
  r.boardId=crypto.randomUUID();
  if(r.tier===-2){
   const votes=r.players.map(p=>r.votes?.[p.id]);
-  if(votes.some(v=>v==null))reject('Both players must vote before starting.');
+  if(votes.some(v=>v==null))reject('All players must vote before starting.');
   r.tier=votes[random(votes.length)];
  }
  const db=library(),range=db.range(r.tier);

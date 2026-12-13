@@ -41,6 +41,7 @@ export function finishPuzzle({w,args:{token,answer},now}){
  const won=game==='minesweeper'?wonMines(run,answer):answer===nonogramPuzzle(difficulty,category,index).solution.join('');
  if(!won)throw Error('The puzzle is not complete.');
  delete w.puzzleRun;
+ w.arcadeWins??={};w.arcadeWins[game]=(w.arcadeWins[game]||0)+1;
  const demonKeys=creditArcadeKeys(w,game,puzzlePayout[difficulty],now);
  return {demonKeys,keysRemaining:arcadeKeysLeft(w,game,now)};
 }

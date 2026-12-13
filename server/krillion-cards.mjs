@@ -1,3 +1,4 @@
+import {updateAchievements} from './progression.mjs';
 import {editionOf} from '../web/card-copies.js';
 import {activeBan} from './ban-status.mjs';
 import {reject} from './game-http.mjs';
@@ -88,14 +89,14 @@ export function awardMatch(db,room,winner,now){
   const wallet=normalizeWallet(JSON.parse(record.wallet));
   const version=record.revision+1;
   if(won&&(room.kind==='guess'?room.finalPick===room.secret&&!!room.finalPick:room.kind==='orb'||p.ft>0)){
-   if(room.kind==='orb'){
-    wallet.arcadeWins??={};wallet.arcadeWins.orb=(wallet.arcadeWins.orb||0)+1;
-   }
+   const game=room.kind||'krillion';
+   wallet.arcadeWins??={};wallet.arcadeWins[game]=(wallet.arcadeWins[game]||0)+1;
    const average=p.ft/(room.prompts?.length||5);
    const keys=average>=80?3:average>=50?2:1;
    const amount=creditArcadeKeys(wallet,room.kind||'krillion',room.kind==='guess'?2:room.kind==='orb'?(room.solo?1:2):keys,now);
    if(room.boardId)(room.teamKeys??={})[p.id]=amount;
    if(p.id===winner)room.keys=amount;
+   updateAchievements(wallet,{},now);
   }
   if(room.wager){
    const records=db.prepare('SELECT card FROM game_cards WHERE player_id=?').all(p.id).map(x=>JSON.parse(x.card));

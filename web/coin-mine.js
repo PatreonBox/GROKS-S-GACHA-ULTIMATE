@@ -490,6 +490,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<p>Tap to earn coins. Your machines can store up to '+mineAwayLimit/3_600_000+' hours of earnings while you’re away.</p><p class="mine-tap-bonus" data-tap-bonus></p>'+
    '<div class="mine-links"><button type="button" class="outline" data-mine-stats>'+ico('chart')+gdText('Stats')+'</button><button type="button" class="outline" id="codeEntry">'+gdText('Enter code')+'</button>'+
    '<button type="button" class="primary" data-tree-jump>'+ico('skillTree')+' '+gdText('Skill tree')+'</button></div>'+
+   '<a class="mine-codes-invite" href="https://discord.gg/j8wr2JjGQb" target="_blank" rel="noopener noreferrer">Join our discord server for codes!</a>'+
    '</div><div class="mine-scene"><canvas class="mine-model" aria-hidden="true"></canvas><div class="mine-rings"></div><div class="mine-platform"></div><div class="mine-cursors" data-cursors aria-hidden="true"></div>'+
    '<button type="button" class="mine-hit" id="mineHit" aria-label="Mine one coin"><span class="mine-token">'+coin+'</span><i class="mine-aim" aria-hidden="true" hidden></i></button>'+
    '<div class="mine-tap-effects" aria-hidden="true"></div><div class="mine-increment" data-mine-gain aria-hidden="true"></div>'+

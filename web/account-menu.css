@@ -272,7 +272,14 @@
 
 .account-actions,.profile-roles{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 .account-actions{border-top:1px solid #3a4459;padding-top:12px;margin-top:8px}
-.account-actions form{margin:0 0 0 auto}
+.account-actions form{margin:0;flex-basis:100%;text-align:left}
+#gameSignOut button{margin:0}
+#deleteAccountForm{--gd-board-surface:#632624;box-shadow:0 0 0 2px #f56055,0 4px #1e0909}
+#deleteAccountForm .danger-zone{color:#ff9f99;font:900 1rem Barlow,sans-serif;letter-spacing:.09em;text-transform:uppercase;text-shadow:0 2px 1px #390408;margin-bottom:6px}
+#deleteAccountForm h3,#deleteAccountForm button span{color:#ff6262;-webkit-text-stroke:2.4px #290707;paint-order:stroke fill;font-weight:900;text-shadow:0 2px 0 #250000}
+#deleteAccountForm h3{font-size:1.45rem}
+#deleteAccountForm button{--gd-plate:linear-gradient(#59202c,#29070d);font-size:1.05rem}
+#deleteAccountForm button:enabled{box-shadow:0 0 0 2px #ff6868}
 .account-actions form button{color:#ffb1b1}
 .profile-roles{margin-top:6px;gap:4px 8px}
 .profile-role{display:inline-flex;align-items:center;gap:4px;color:#e7e4f6;font-weight:700;font-size:.8rem}
@@ -285,3 +292,15 @@
 .admin-player-reset .admin-ban-buttons{align-items:end;flex-wrap:wrap}
 .admin-player-reset label{display:grid;gap:4px;min-width:0}
 .admin-player-reset input{width:8em;min-height:42px;padding:5px 8px;background:#1b1422;border:1px solid #ae6b72;border-radius:5px;color:#fff}
+
+.mine-codes-invite{display:inline-block;margin-top:12px;color:#b3ffff;text-underline-offset:4px;font-weight:800}
+.discord-member .mine-codes-invite{display:none}
+body dialog.game-confirm{position:fixed;inset:0;margin:auto;height:fit-content;width:min(91vw,510px);max-height:85dvh;text-align:center;color:#fff4d5;--gd-board-pad:32px 24px;z-index:10000}
+.game-confirm::backdrop{background:#010716bd}
+.game-confirm form{display:grid;gap:16px}
+.game-confirm h2,.game-confirm p{margin:0}
+.game-confirm p{overflow-wrap:anywhere;font-size:1.13rem;line-height:1.38}
+.game-confirm h2,.game-confirm form div{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+.game-confirm h2 img{width:36px;height:36px;object-fit:contain}
+.game-confirm form button{min-width:36%;min-height:44px}
+.game-confirm input{min-width:0;padding:9px;background:#061329;border:2px solid #87dcff;color:white;border-radius:8px}

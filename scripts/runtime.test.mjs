@@ -1172,7 +1172,7 @@ test('a thumbnail that times out during download returns a recoverable response'
 
 test('Discord friend discovery binds optional consent to the current session and lists game friends only',async t=>{
  const {sqlite}=openGameDatabase(':memory:');t.after(()=>sqlite.close());
- const user='1580000000000000001',friend='1580000000000000002',blocked='1580000000000000003';
+ const user='1480000000000000001',friend='1480000000000000002',blocked='1480000000000000003';
  const insert=sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)');
  for(const [id,label] of [[user,'Player'],[friend,'Friend'],[blocked,'Blocked']])insert.run(id,label,label);
  let signedAs=user,scope='identify relationships.read',calls=0;
@@ -1181,7 +1181,7 @@ test('Discord friend discovery binds optional consent to the current session and
   if(url.endsWith('/users/@me'))return Response.json({id:signedAs,username:'Player'});
   assert.equal(url,'https://discord.com/api/v10/users/@me/relationships');
   assert.equal(options.headers.Authorization,'Bearer fixture');calls++;
-  return Response.json([{id:friend,type:1},{id:blocked,type:2},{id:'1580000000000000011',type:1}]);
+  return Response.json([{id:friend,type:1},{id:blocked,type:2},{id:'1480000000000000011',type:1}]);
  });
  const session='3'.repeat(64),cookie='__Host-gdlb-discord-session='+session;
  sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)')
@@ -1209,7 +1209,7 @@ test('Discord friend discovery binds optional consent to the current session and
 
 test('Discord PKCE sign-in claims the online guest save once',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
- const clientId='1570000000000000000',userId='1580000000000000000';
+ const clientId='1570000000000000000',userId='1480000000000000000';
  const to=path=>new URL(path,publicOrigin);
  let authorization,exchanges=0;
  const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId},async(url,options)=>{
@@ -1295,7 +1295,7 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
 test('Discord account deletion removes the save and sessions, and blocks recreation for three days',async t=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
  t.after(()=>sqlite.close());
- const user='1580000000000000021',friend='1580000000000000022';
+ const user='1480000000000000021',friend='1480000000000000022';
  const player=crypto.randomUUID(),other=crypto.randomUUID(),guest=crypto.randomUUID(),match=crypto.randomUUID();
  const makeProfile=sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)');
  const makeDiscord=sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)');
@@ -1374,8 +1374,8 @@ test('Discord account deletion removes the save and sessions, and blocks recreat
 
 test('private Discord sign-in accepts the configured owner only',async()=>{
  const {sqlite}=openGameDatabase(':memory:');
- const ownerId='1580000000000000001';
- let discordId='1580000000000000002';
+ const ownerId='1480000000000000001';
+ let discordId='1480000000000000002';
  const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId:'1570000000000000000',ownerOnlyDiscordId:ownerId},async url=>
   Response.json(url.endsWith('/oauth2/token')?{access_token:'fixture-token'}:{id:discordId,username:'fixture'}));
  const request=(path,cookie)=>new Request(new URL(path,publicOrigin),{headers:cookie?{Cookie:cookie}:undefined});
@@ -1392,16 +1392,24 @@ test('private Discord sign-in accepts the configured owner only',async()=>{
   assert.equal(denied.headers.getSetCookie().length,1);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_discord_sessions').get().count,0);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_discord_profiles').get().count,0);
+  const fresh=String(BigInt(Date.now()-1420070400000)<<22n);
+  discordId=fresh;
+  const tooNew=await signIn();
+  assert.equal(new URL(tooNew.headers.get('Location')).searchParams.get('discord'),'too_new');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_discord_sessions').get().count,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_discord_profiles').get().count,0);
   discordId=ownerId;
   const allowed=await signIn();
   const session=allowed.headers.getSetCookie()[1].split(';')[0];
   assert.equal(auth.account(request('/',session)).id,ownerId);
+  sqlite.prepare('UPDATE game_discord_sessions SET discord_id=?').run(fresh);
+  assert.equal(auth.account(request('/',session)),null);
  }finally{sqlite.close();}
 });
 
 test('legacy Discord profiles refresh without signing the game session out or switching accounts',async()=>{
  const {sqlite}=openGameDatabase(':memory:');
- const clientId='1570000000000000000',userId='1580000000000000000';
+ const clientId='1570000000000000000',userId='1480000000000000000';
  const token='f'.repeat(64);
  const session='__Host-gdlb-discord-session='+token;
  sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)')
@@ -1434,7 +1442,7 @@ test('legacy Discord profiles refresh without signing the game session out or sw
   assert.equal(updated.headers.getSetCookie().length,1);
   assert.deepEqual(account().profile,{name:'Legacy Fixture',username:'legacy-fixture',
    avatarUrl:'https://cdn.discordapp.com/embed/avatars/4.png'});
-  discordId='1580000000000000001';
+  discordId='1480000000000000001';
   const wrongAccount=await finish(begin());
   assert.equal(new URL(wrongAccount.headers.get('location')).searchParams.get('discord_profile'),'mismatch');
   assert.equal(account().id,userId);
@@ -1445,7 +1453,7 @@ test('legacy Discord profiles refresh without signing the game session out or sw
 
 test('the official Discord membership grants 15 keys once and adds an unread notice',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
- const clientId='1570000000000000000',userId='1580000000000000000';
+ const clientId='1570000000000000000',userId='1480000000000000000';
  let accountId=userId,member=false,memberChecks=0;
  const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId,guildId:officialGuildId},async(url,options)=>{
   if(url.endsWith('/oauth2/token'))return Response.json({access_token:'fixture-token'});
@@ -1504,7 +1512,7 @@ test('the official Discord membership grants 15 keys once and adds an unread not
   assert.equal((await read('/api/game',next)).wallet.demonKeys,45);
   assert.equal((await read('/api/game?view=notifications',next)).unread,1);
   assert.equal(memberChecks,1);
-  accountId='1580000000000000001';
+  accountId='1480000000000000001';
   const existingMember=await finish(run(request('/signin-with-discord')));
   const otherSession=existingMember.headers.getSetCookie()[1].split(';')[0];
   assert.equal((await read('/api/game',otherSession)).discordMembershipVerified,false);
@@ -1517,7 +1525,7 @@ test('the official Discord membership grants 15 keys once and adds an unread not
 });
 
 test('profile badges use verified guild roles and refresh after role changes',async()=>{
- const id='1580000000000000000',owner='1580000000000000001',role='1580000000000000002';
+ const id='1480000000000000000',owner='1480000000000000001',role='1480000000000000002';
  let time=0,count=0,assigned=[role],fail=false;
  const roles=createRoleLookup({token:'test',guildId:officialGuildId,ownerId:owner},async(url,options)=>{
   assert.equal(options.headers.Authorization,'Bot test');
@@ -1540,9 +1548,9 @@ test('profile badges use verified guild roles and refresh after role changes',as
 });
 
 test('Discord VIP+ displays as the higher profile tier and refreshes when removed',async()=>{
- const member='1580000000000000000',owner='1580000000000000001';
- const directory=[{id:'1580000000000000002',name:'VIP'},{id:'1580000000000000003',name:'VIP+ 🏅'},
-  {id:'1580000000000000004',name:'✨ GDK VIP Plus'},{id:'1580000000000000005',name:'Early Supporter'}];
+ const member='1480000000000000000',owner='1480000000000000001';
+ const directory=[{id:'1480000000000000002',name:'VIP'},{id:'1480000000000000003',name:'VIP+ 🏅'},
+  {id:'1480000000000000004',name:'✨ GDK VIP Plus'},{id:'1480000000000000005',name:'Early Supporter'}];
  const [vip,plus,alias,supporter]=directory.map(role=>role.id);
  let time=0,assigned=[plus,supporter];
  const lookup=createRoleLookup({token:'test',guildId:officialGuildId,ownerId:owner},async url=>{
@@ -1565,7 +1573,7 @@ test('Discord VIP+ displays as the higher profile tier and refreshes when remove
 
 test('Discord membership ignores Bug Hunter roles and preserves historical badges and balances',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
- const userId='1580000000000000000',clientId='1570000000000000000',roleId='1580000000000000001';
+ const userId='1480000000000000000',clientId='1570000000000000000',roleId='1480000000000000001';
  const api='https://discord.com/api/v10';
  let memberChecks=0;
  const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId,guildId:officialGuildId},async(url,{headers}={})=>{
@@ -1622,7 +1630,7 @@ test('Discord membership ignores Bug Hunter roles and preserves historical badge
 
 test('trade notifications persist, stay private, and count new events after marking read',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
- const buyer='1580000000000000001',seller='1580000000000000002';
+ const buyer='1480000000000000001',seller='1480000000000000002';
  const call=(id,path,body,origin=publicOrigin)=>worker.fetch(new Request(new URL(path,publicOrigin),{
   method:body?'POST':'GET',...(body?{headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)}:{})
  }),{DB,guestOnly:true,discordEnabled:true,discordUser:id});
@@ -1660,7 +1668,7 @@ test('trade notifications persist, stay private, and count new events after mark
 
 test('bug reports require sign-in and valid details and deliver once to the configured inbox',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
- const userId='1580000000000000001';
+ const userId='1480000000000000001';
  const outbox=[];
  const {submit,deliver}=createBugReports(sqlite,{apiKey:'fixture',from:'reports@example.com',to:'owner@example.com'},
   async(url,request)=>{outbox.push({url,request});return Response.json({id:'accepted'});});
@@ -1708,7 +1716,7 @@ test('bug reports require sign-in and valid details and deliver once to the conf
 
 test('owner save adjustments are idempotent and private on player rankings',async()=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
- const adminId='1580000000000000001',memberId='1580000000000000002';
+ const adminId='1480000000000000001',memberId='1480000000000000002';
  const call=(id,path='/api/game',body=null,adminDiscordId=adminId)=>worker.fetch(new Request(publicOrigin+path,{
   method:body?'POST':'GET',headers:body?{Origin:publicOrigin,'Content-Type':'application/json'}:undefined,
   body:body?JSON.stringify(body):undefined
@@ -1896,7 +1904,7 @@ test('Railway keeps Discord responses in memory until the correct browser return
     return Response.json({access_token:'fixture'});
    }
    assert.equal(url,'https://discord.com/api/v10/users/@me');
-   return Response.json({id:'1580000000000000001',username:'player'});
+   return Response.json({id:'1480000000000000001',username:'player'});
   });
  const call=(path,cookie='')=>{
   const req=new Request(origin+path,{headers:{Cookie:cookie}});
@@ -1981,7 +1989,7 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
 test('only the owner can lock play and issue refreshes, and the lock survives a restart',async()=>{
  const volume=await mkdtemp(join(tmpdir(),'gd-maintenance-'));
  const filename=join(volume,'gd-lvl-battles.sqlite');
- const ownerId='1580000000000000001',memberId='1580000000000000002',clientId='1570000000000000000';
+ const ownerId='1480000000000000001',memberId='1480000000000000002',clientId='1570000000000000000';
  const port=await unusedPort(),base='http://127.0.0.1:'+port,variables={GAME_ADMIN_DISCORD_ID:ownerId,GAME_OWNER_ONLY:'0'};
  const {sqlite}=openGameDatabase(filename);
  const now=Date.now(),playerId=crypto.randomUUID();
@@ -2046,7 +2054,7 @@ test('only the owner can lock play and issue refreshes, and the lock survives a 
 test('owner-only access and hidden player rankings can be lifted without changing saves',async()=>{
  const volume=await mkdtemp(join(tmpdir(),'gd-private-mode-'));
  const {sqlite}=openGameDatabase(join(volume,'gd-lvl-battles.sqlite'));
- const ownerId='1580000000000000001',memberId='1580000000000000002',clientId='1570000000000000000';
+ const ownerId='1480000000000000001',memberId='1480000000000000002',clientId='1570000000000000000';
  const playerId=crypto.randomUUID(),now=Date.now(),port=await unusedPort(),base='http://127.0.0.1:'+port;
  const variables={GAME_ADMIN_DISCORD_ID:ownerId,GDK_PROFILE_API_KEY:'ab'.repeat(32),GAME_PLAYER_LEADERBOARD_HIDDEN:'1'};
  const session=(id,token)=>{
@@ -2157,7 +2165,7 @@ test('Owner playtest invitations grant and revoke live access, persist on the vo
  const volume=await mkdtemp(join(tmpdir(),'gd-playtest-invites-'));
  const filename=join(volume,'gd-lvl-battles.sqlite');
  const port=await unusedPort(),base='http://127.0.0.1:'+port,client='1570000000000000000';
- const [owner,original,invitee,stranger]=['1580000000000000001','1580000000000000002','1580000000000000003','1580000000000000004'];
+ const [owner,original,invitee,stranger]=['1480000000000000001','1480000000000000002','1480000000000000003','1480000000000000004'];
  const variables={GAME_ADMIN_DISCORD_ID:owner,GAME_OWNER_ONLY:'1',GAME_PRIVATE_TESTERS:'legacy_handle'};
  const cookie=(id,token)=>[id,'__Host-gdlb-discord-session='+token];
  const sessions=new Map([owner,original,invitee,stranger].map((id,i)=>cookie(id,String(i+1).repeat(64))));
@@ -2287,13 +2295,13 @@ test('the Discord profile bridge requires its key and respects every showcase pr
 function tradeFixture(t){
  const {DB,sqlite}=openGameDatabase(':memory:');
  t.after(()=>sqlite.close());
- const adminDiscordId='1590000000000000000',insertPlayer=sqlite.prepare(
+ const adminDiscordId='1490000000000000000',insertPlayer=sqlite.prepare(
   'INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)');
  const insertDiscord=sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)');
  const insertCard=sqlite.prepare('INSERT INTO game_cards(player_id,level_id,card) VALUES(?,?,?)');
  let players=0;
  const player=(username,level=15,{admin=false,wallet={}}={})=>{
-  const account={id:crypto.randomUUID(),discord:admin?adminDiscordId:String(1590000000000000000n+BigInt(++players))};
+  const account={id:crypto.randomUUID(),discord:admin?adminDiscordId:String(1490000000000000000n+BigInt(++players))};
   insertPlayer.run(account.id,'discord:'+account.discord,JSON.stringify({...newWallet(),playerXp:playerXpAtLevel(level),...wallet}),Date.now());
   insertDiscord.run(account.discord,username,username[0].toUpperCase()+username.slice(1));
   return account;
@@ -3123,12 +3131,12 @@ test('Discord invitations only pay once per new identity, cap at ten and notify 
   assert.equal(finish.headers.getSetCookie().length,2);
  }
  await signup(old.discord);await signup(a.discord);
- await signup('1620000000000000001','invalid');await signup('1620000000000000001');
+ await signup('1520000000000000001','invalid');await signup('1520000000000000001');
  assert.equal((await status(a)).invited,0);
- await signup('1620000000000000002');await signup('1620000000000000002');
+ await signup('1520000000000000002');await signup('1520000000000000002');
  assert.equal(wallet().demonKeys,before+10);
  assert.equal((await status(a)).invited,1);
- for(let i=3;i<=12;i++)await signup(String(1620000000000000000n+BigInt(i)));
+ for(let i=3;i<=12;i++)await signup(String(1520000000000000000n+BigInt(i)));
  assert.equal(wallet().demonKeys,before+100);
  assert.equal((await status(a)).invited,10);
  const notes=await f.json(a,'/api/game?view=notifications');
@@ -3862,4 +3870,77 @@ test('Geometry Wordle accepts dictionary guesses without adding them to GD answe
   await send('ReBaR',1,400);
   assert.equal((await send('CRANE',1)).guesses.length,2);
  }
+});
+
+import {discordAgeEligible} from '../server/discord.mjs';
+test('Discord age gate admits exactly 21 days and rejects younger, invalid and future IDs',()=>{
+ const now=Date.UTC(2026,11,13),days=21*86400000;
+ const id=t=>String((BigInt(t-1420070400000)<<22n)+4194303n);
+ assert.equal(discordAgeEligible(id(now-days),now),true);
+ assert.equal(discordAgeEligible(id(now-days+1),now),false);
+ assert.equal(discordAgeEligible(id(now+1000),now),false);
+ for(const x of [null,'',42,'invalid'])assert.equal(discordAgeEligible(x,now),false);
+});
+test('Rival checks ranked level thresholds and declines unknown rankings',async()=>{
+ const {replyToQuestion:reply}=await import('../server/guess-rival.mjs');
+ const card={position:167,id:1019221};
+ assert.equal(reply(card,'Is it top 1100?'),'Yes');
+ assert.equal(reply(card,'is it top 150+?'),'Yes');
+ assert.equal(reply(card,'Top 150?'),'No');
+ assert.equal(reply(card,'ranked above #200?'),'Yes');
+ assert.equal(reply({},'Top 50?'),'Maybe');
+ assert.equal(reply(card,'ID starts with 101?'),'Yes');
+});
+for(const kind of ['orb','guess','words','krillion'])test('Quick match pairs only opt-in players in '+kind,async t=>{
+ const f=krFixture(t,3),[a,b,c]=f.users;
+ const wait=(await f.act(a,'quick',null,{kind,wager:true})).room;
+ assert.equal(wait.phase,'lobby');assert.ok(wait.quick);assert.equal(wait.wager,false);
+ await f.act(b,'join',wait,{kind},403);
+ const other=(await f.act(c,'quick',null,{kind:kind==='orb'?'guess':'orb'})).room;
+ assert.notEqual(other.code,wait.code);
+ await f.act(c,'leave',other);
+ const match=(await f.act(b,'quick',null,{kind})).room;
+ assert.notEqual(match.phase,'lobby');assert.equal(match.code,wait.code);
+ assert.deepEqual(match.players.map(p=>p.id),[a.id,b.id]);
+ assert.equal(match.wager,false);
+ const host=(await f.act(a)).room;
+ assert.deepEqual(host.draw,match.draw);
+ if(kind==='orb')assert.equal(match.draw.id,match.orb.actor);
+ if(kind==='guess')assert.equal(match.draw.id,match.guess.haver);
+});
+test('Four players share a Haver draw, rotate questions and keep the secret private',async t=>{
+ const f=krFixture(t,4),[a,...guests]=f.users,kind='guess';
+ let r=(await f.act(a,'host',null,{kind,hostRole:'random'})).room;
+ for(const p of guests)r=(await f.act(p,'join',r,{kind})).room;
+ r=await f.start(r);
+ const haver=f.users.find(p=>p.id===r.draw.id),guessers=f.users.filter(p=>p!==haver);
+ const cardId=r.guess.cards[0].id;
+ await f.act(haver,'choose',r,{cardId},409);
+ f.sqlite.prepare("UPDATE krillion_rooms SET game=json_set(game,'$.draw.until',0) WHERE code=?").run(r.code);
+ r=(await f.act(haver,'choose',r,{cardId})).room;
+ for(const p of guessers){
+  assert.equal(r.guess.guesser,p.id);
+  r=(await f.act(p,'ask',r,{text:'Does the name start with Z?'})).room;
+  assert.equal(r.guess.secretCard,undefined);
+  r=(await f.act(haver,'reply',r,{reply:'No'})).room;
+ }
+ assert.equal(r.guess.guesser,guessers[0].id);
+ r=(await f.act(guessers[0],'guess',r,{cardId})).room;
+ assert.equal(r.phase,'finished');
+ assert.equal(Object.keys(r.guess.rewards).length,4);
+});
+test('Endless Wordle continues badge progress after reaching the key cap',async t=>{
+ const f=krFixture(t),[p]=f.users,url='/api/game?view=geometry-words';
+ const play=data=>f.json(p,url,{mode:'endless',...data});
+ let state=await play({action:'open'});
+ for(let n=0;n<11;n++){
+  const {answer}=JSON.parse(f.sqlite.prepare("SELECT state FROM word_games WHERE player_id=? AND mode='endless'").get(p.id).state);
+  const solved=await play({action:'guess',attempt:0,token:state.token,word:answer});
+  assert.equal(solved.keys,n<10?1:0);
+  state=await play({action:'next',token:solved.token,attempt:1});
+  assert.notEqual(state.token,solved.token);assert.equal(state.guesses.length,0);
+ }
+ const w=JSON.parse(f.sqlite.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(p.id).wallet);
+ assert.equal(w.arcadeWins.wordle,11);
+ assert.ok(w.achievements['mini-wordle:1']);
 });

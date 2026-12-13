@@ -1,3 +1,4 @@
+import {gdText} from './gd-text.js';
 import {lookClasses} from './profile-cosmetics.js';
 import {compactStat} from './display-numbers.js';
 import {arenaRank,leaderboardTrophy,trophyIcon} from './pvp-ranks.js';
@@ -98,7 +99,7 @@ export function playerBoard(spotlight,standings,localCover){
   const {arcade:a,army:b}=stats;
   if(a)statItems.push(['GD clears',full(a.clears)],['Endless best',full(a.seconds)+' s'],['Saw Run clears',full(a.saw)],['Merge best',full(a.merge)],['Word race wins',full(a.wordWins)],['Orb wins',full(a.orbWins)]);
   if(b)statItems.push(['Army stages cleared',full(b.stages)],['Army trilogies cleared',full(b.trilogies)]);
-  profileBody.innerHTML='<div class="ranked-profile-heading '+lookClasses(stats.look)+'">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+esc(row.alias)+'</strong>'+
+  profileBody.innerHTML='<div class="ranked-profile-heading '+lookClasses(stats.look)+'">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+(stats.look?.font==='font-10'?gdText(row.alias):esc(row.alias))+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    (row.place?'<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span>':'')+'</div>'+
    profileBadges(stats.badges)+(tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>

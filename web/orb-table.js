@@ -7,13 +7,13 @@ import {gdText} from './gd-text.js';
 
 const tools={
  scan:['Blue scan','See the next color privately. The charge stays in the core.'],
- amp:['Amplify','Fuse the black orb with the core. Your next red pulse deals 2 HP. Yellow spends the boost.'],
+ amp:['Amplify','Once per turn. Your next red pulse deals 2 HP. Yellow spends the boost.'],
  drink:['Heliopolis','Discard and reveal one charge. Keep your turn.'],
- cuffs:['Cuffs','Select a rival first. That AI cube skips its next turn. Solo only.'],
+ cuffs:['Cuffs','Select an AI rival to skip its next turn. Once per turn, solo only.'],
  heal:['Recovery','Restore 1 HP. Works at 2 or 3 HP in stage 2.']
 };
 export const orbGuide=`<details class="kr-help"><summary>How to play &amp; rewards</summary>
- <p>The mix shows the live and blank counts before each load. Pick a rival on the table or below it. Pulse self or pulse the highlighted rival. Red is live and costs the target 1 HP. Yellow is blank and safe. A yellow on yourself gives you another turn. The timer plays for you if it runs out.</p>
+ <p>The mix shows the live and blank counts before each load. Pick a rival on the table or below it. Pulse self or pulse the highlighted rival. Red is live and costs the target 1 HP. Yellow is blank and safe. A blank on yourself keeps this turn. Use Cuffs and Amplify once each per turn. Other items can be used again when eligible. The timer plays for you if it runs out.</p>
  <p>Tap a pad to use it before your pulse. Start with no items. Draw two on the second load and four on every load from stage 3. You keep unused items, including duplicates, up to eight. Recovery shuts down in stage 3. After five loads, every charge is red.</p>
  ${Object.values(tools).map(([name,info])=>`<p><b>${name}</b> · ${info}</p>`).join('')}
  <p>Win 1 Demon Key solo or 2 with players, up to 5 a day. Only multiplayer rooms can wager cards. The last cube standing takes the pot.</p>
@@ -54,7 +54,7 @@ function effects(sound){
  };
 }
 const alive=p=>p&&!p.out&&p.hp>0;
-const hearts=n=>`<span class="orb-hearts" aria-label="${n} of 4 HP">${[0,1,2,3].map(i=>`<img src="/orb/${i<n?'heart':'spent'}.png" alt="">`).join('')}</span>`;
+const hearts=(n,round)=>`<span class="orb-hearts" aria-label="${n} of 4 HP">${[0,1,2,3].map(i=>`<img src="/orb/${i<n?'full.svg':n<=1||round>=3?'empty.svg':'spent.png'}" alt="">`).join('')}</span>`;
 const descriptions={scan:'scanned the core privately',amp:'charged a pink pulse',heal:'recovered 1 HP',skip:'skipped a turn'};
 function line(e,name){
  const actor=name(e.actor),target=name(e.target);
@@ -69,7 +69,7 @@ export function mountOrb(root,{send,sound}){
  const remaining=()=>Math.max(0,ready-performance.now());
  const audio=effects(sound);
  root.innerHTML=`<div class="orb-table"><canvas aria-label="Orb table. Tap a rival to select them or tap an item."></canvas>
-   <div class="orb-flat"></div><div class="orb-mix" role="status" hidden></div></div>
+   <div class="orb-flat"></div><div class="orb-impact"></div><div class="orb-mix" role="status" hidden></div></div>
   <div class="orb-top"><div class="orb-seats"></div><div class="orb-hud">
    <div class="orb-counts"></div><div class="orb-read" aria-live="polite"></div>
    <label class="orb-view">View <select aria-label="Camera view"></select></label></div></div>
@@ -98,6 +98,8 @@ export function mountOrb(root,{send,sound}){
   if(!canMove())return;
   const o=packet.room.orb,key=o.items?.[i],me=seat(packet.you);
   if(!key)return;
+  if(key==='cuffs'&&o.usedCuffs)return tip('Already cuffed a rival this turn.');
+  if(key==='amp'&&o.usedAmp)return tip('Already amplified this turn.');
   if(key==='cuffs'&&(!seat(selected)?.bot||seat(selected)?.bound))return tip('Select an unbound rival cube first.');
   if(key==='heal'&&(me.hp<=1||me.hp>=4||o.round>=3))return tip(tools.heal[1]);
   if(key==='amp'&&o.amp)return tip('The core is already pink.');
@@ -170,7 +172,7 @@ export function mountOrb(root,{send,sound}){
   const myTurn=o.actor===you&&!spectator,me=seat(you),active=canMove();
   const last=o.log.at(-1),label=finished?'Match complete':remaining()?'Loading':myTurn?'Your turn':name(o.actor)+'’s turn';
   get('.orb-seats').innerHTML=r.players.map(p=>`<article class="card-tone-${p.style||0} ${p.id===o.actor&&!finished?'current':''} ${selected===p.id&&active?'aimed':''} ${!alive(p)?'lost':''}">
-   ${profileCard(p,p.id===you)}${hearts(p.hp)}
+   ${profileCard(p,p.id===you)}${hearts(p.hp,o.round)}
    ${r.wager&&!spectator?`<small>${esc(p.stake?.title)}${p.away?' · Away':''} · ${p.leaves} focus losses</small>`:''}
    ${!alive(p)?'<b>'+gdText(p.out?'Left':'Out')+'</b>':p.bound?'<b>Cuffed</b>':''}
   </article>`).join('');
@@ -178,7 +180,7 @@ export function mountOrb(root,{send,sound}){
   get('.orb-counts').innerHTML=`<b>${o.counts[0]} live</b><b>${o.counts[1]} blank</b><b>Stage ${o.round} · ${o.items?.filter(Boolean).length??0}/8</b>`;
   get('.orb-read').innerHTML=(o.scan?`<b class="${o.scan}">Only you · ${o.scan}</b>`:'')+(o.amp?'<b>Pink · 2×</b>':'');
   get('.orb-turn').innerHTML=`<strong>${label}</strong> ${last?line(last,name):myTurn&&!remaining()?'Blank on self keeps your turn.':''}`;
-  get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>!k?'':`<button data-pad="${i}" class="outline pad-${k}" ${!active||!k?'disabled':''} title="${tools[k]?.[1]||''}">${gdText(tools[k]?.[0]||'Used')}</button>`).join('');
+  get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>!k?'':`<button data-pad="${i}" class="outline pad-${k}" ${!active||(k==='cuffs'&&o.usedCuffs)||(k==='amp'&&(o.amp||o.usedAmp))||(k==='heal'&&(me.hp<=1||me.hp>=4||o.round>=3))||(k==='scan'&&o.scan)?'disabled':''} title="${tools[k]?.[1]||''}">${gdText(tools[k]?.[0]||'Used')}</button>`).join('');
   tip('');
   flatTable();
   get('.orb-command').innerHTML=finished?`<div class="orb-result">
@@ -211,6 +213,17 @@ export function mountOrb(root,{send,sound}){
     ready=performance.now()+ms;reveal(o,ms);
    }
    if(move){
+    if(move.action==='pulse'){
+     const hit=move.damage>0,lethal=hit&&!alive(seat(move.target));
+     const flash=get('.orb-impact');
+     flash.style.setProperty('--flare',hit?'#ff1533':'#ffd529');
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      flash.getAnimations().forEach(a=>a.cancel());
+      flash.animate([{opacity:0},{opacity:hit?.9:.52,offset:.30},{opacity:0}],{duration:940});
+     }
+     sound.playGameReady?.('portalBloop2',{level:.5},()=>!closed);
+     if(lethal)sound.playGameReady?.('battleDeath',{level:.82},()=>!closed);
+    }
     audio.event(move);locked=true;clearTimeout(unlock);
     unlock=setTimeout(()=>{locked=false;draw()},move.action==='drink'?1160:move.action==='pulse'?passMs:730);
    }

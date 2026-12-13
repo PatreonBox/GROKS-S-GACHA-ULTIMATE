@@ -1,3 +1,4 @@
+import {gameConfirm} from './game-confirm.js';
 import {cardRarities,rarityBadge} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
 import {gameCommand,gameRead} from './game-client.js';
@@ -117,11 +118,11 @@ export function createGachaAnnouncements({enc,applyWallet}){
   }
 
   screen.share.onchange=()=>change('sharing',{enabled:screen.share.checked});
-  screen.clear.onclick=()=>{
-   if(window.confirm(coinPack?'Remove your shared Coin Pack pulls?':'Remove all your shared pulls?'))change('remove',{});
+  screen.clear.onclick=async()=>{
+   if(await gameConfirm(coinPack?'Remove your shared Coin Pack pulls?':'Remove all your shared pulls?'))change('remove',{});
   };
-  screen.clearAll.onclick=()=>{
-   if(window.confirm(coinPack?'Remove all shared Coin Pack pulls for everyone?':'Clear all shared pulls for everyone?'))change('remove',{all:true});
+  screen.clearAll.onclick=async()=>{
+   if(await gameConfirm(coinPack?'Remove all shared Coin Pack pulls for everyone?':'Clear all shared pulls for everyone?'))change('remove',{all:true});
   };
   screen.list.onclick=event=>{
    const button=event.target.closest('[data-remove-announcement]');
