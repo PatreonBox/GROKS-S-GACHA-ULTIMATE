@@ -1,7 +1,7 @@
 import {audioPercent,onAudioLevels} from './audio-levels.js';
 import {button,profileCard,colorPortraits,esc} from './krillion-ui.js';
 import {applyCubeFace} from './cube-appearance.js';
-import {mixMs,passMs} from './orb-timing.js';
+import {mixMs,mixSamples} from './orb-timing.js';
 import {seatAngles,rivalsInOrder} from './orb-seats.js';
 import {gdText} from './gd-text.js';
 
@@ -39,16 +39,19 @@ function effects(sound){
  }
  play('lights');
  return {
-  event(e){
-   if(e.action==='pulse'){
-    play('lights');
-    play(e.damage?e.amp?'overload':'charge'+(1+Math.floor(Math.random()*3)):'blank',280);
-   }else if(e.action==='drink'){
-    play('sip');play('glass',1050);
-    if(e.burp)play('burp',1360,.8+Math.random()*.5);
-   }else if(e.action==='heal'){play('inhale');play('exhale',900)}
+  begin(e){
+   if(e.action==='pulse')play('lights',0,e.endsAt-e.startedAt>2200?.87:1);
+   else if(e.action==='drink')play('sip');
+   else if(e.action==='heal')play('inhale');
    else if(e.action==='scan'||e.action==='amp')play(e.action==='scan'?'scan':'merge');
    else if(e.action==='cuffs')play('lights',0,1.27);
+  },
+  impact(e){
+   if(e.action==='pulse')play(e.damage?e.amp?'overload':'charge'+(1+Math.floor(Math.random()*3)):'blank');
+   else if(e.action==='drink'){
+    play('glass');
+    if(e.burp)play('burp',320,.8+Math.random()*.5);
+   }else if(e.action==='heal')play('exhale');
   },
   destroy(){stop();document.removeEventListener('visibilitychange',sync);timers.forEach(clearTimeout);for(const a of playing)a.pause();playing.clear()}
  };
@@ -64,8 +67,10 @@ function line(e,name){
  return actor+' '+descriptions[e.action];
 }
 export function mountOrb(root,{send,sound}){
- let packet,selected,scene,closed=false,lastSeq,locked=false,unlock,view,cycle=0,ready=0;
- let mixTimer,passTimer;
+ let packet,selected,scene,closed=false,lastSeq,view,cycle=0,ready=0;
+ let passTimer,dealReady=0;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const dealRemaining=()=>Math.max(0,dealReady-performance.now());
  const remaining=()=>Math.max(0,ready-performance.now());
  const audio=effects(sound);
  root.innerHTML=`<div class="orb-table"><canvas aria-label="Orb table. Tap a rival to select them or tap an item."></canvas>
@@ -82,7 +87,7 @@ export function mountOrb(root,{send,sound}){
  if(footer)layout.observe(footer);
  const seat=id=>packet.room.players.find(p=>p.id===id);
  const name=id=>esc(seat(id)?.name||'Cube');
- const canMove=()=>!locked&&!remaining()&&!packet.spectator&&packet.room.phase==='pulse'&&packet.room.orb.actor===packet.you;
+ const canMove=()=>!packet.room.orb.pending&&!remaining()&&!packet.spectator&&packet.room.phase==='pulse'&&packet.room.orb.actor===packet.you;
  const tip=t=>get('.orb-tip').textContent=t;
  function hover(i){
   if(!canMove())return;
@@ -110,7 +115,7 @@ export function mountOrb(root,{send,sound}){
   if(closed)return;
   const world=await mod.orbWorld(get('canvas'),{choose,use,hover});
   if(closed){world.destroy();return}
-  scene=world;scene.update(packet,null,selected,view,remaining());get('.orb-table').classList.add('loaded');
+  scene=world;scene.update(packet,null,selected,view,dealRemaining());get('.orb-table').classList.add('loaded');
  }).catch(e=>{if(!closed){get('.orb-table').classList.add('flat');flatTable();console.warn('Orb table in fallback mode',e)}});
  root.addEventListener('click',e=>{
   const el=e.target.closest('button');
@@ -143,20 +148,38 @@ export function mountOrb(root,{send,sound}){
  }
  function reveal(o,ms){
   const mix=get('.orb-mix'),[red,yellow]=o.counts;
-  clearTimeout(mixTimer);clearTimeout(passTimer);
-  mix.hidden=true;
+  mix.hidden=true;mix.replaceChildren();
+  dealReady=performance.now()+ms;
   if(!ms)return;
-  // Public counts are grouped by color. No hidden order is sent to the browser.
-  const dots=Array.from({length:red+yellow},(_,i)=>`<i class="${i<red?'live':'blank'}" style="--i:${i};--off:${i-(red+yellow-1)/2};--spin:${i%2?1:-1}"></i>`).join('');
+  const samples=mixSamples(o.counts);
   mix.innerHTML=`<div class="orb-deal"><div class="orb-load">${gdText('Load '+o.cycle,'gold')}</div>
-   <div class="orb-samples" aria-hidden="true">${dots}</div>
+   <div class="orb-samples" aria-hidden="true">${samples.map(dot=>'<i class="'+dot.kind+'"></i>').join('')}</div>
    <div class="orb-totals"><span>${red} live</span><span>${yellow} blank</span></div>
-   <div class="orb-mixing">Shuffling</div></div>`;
+   <div class="orb-mixing">${gdText('Shuffling')}</div></div>`;
   mix.style.setProperty('--mix-time',mixMs+'ms');
   mix.style.setProperty('--mix-offset',(ms-mixMs)+'ms');
   mix.hidden=false;
-  mixTimer=setTimeout(()=>{mix.hidden=true},Math.max(0,ms-420));
-  passTimer=setTimeout(()=>{if(!closed){ready=0;draw()}},ms+20);
+  if(reduced.matches)return;
+  // % translations follow the actual icon width, including on rotation.
+  mix.querySelectorAll('.orb-samples i').forEach((dot,i)=>{
+   const path=[],frame=(offset,slot,lift=0,scale=1,opacity=1,easing='ease-in-out')=>path.push({
+    offset,opacity,transform:`translate(${(slot-i)*132}%,${lift}%) scale(${scale})`,easing
+   });
+   frame(0,i,32,.64,0);frame(.12,i);frame(.31,i,0,1,1,'linear');
+   let from=i;
+   samples[i].steps.forEach((to,n)=>{
+    // Opposite halves of an ellipse keep the two rings apart at every frame.
+    const dir=to-from;
+    if(dir)for(let k=1;k<8;k++){
+     const angle=Math.PI*k/8,lift=dir*Math.sin(angle);
+     frame(.31+(n+k/8)*.1,from+dir*(1-Math.cos(angle))/2,lift*59,1+lift*(dir>0?.04:.14),1,'linear');
+    }
+    frame(.31+(n+1)*.1,to,0,1,1,'linear');
+    from=to;
+   });
+   frame(.745,from);frame(.865,from,16,.56,0);frame(1,from,16,.56,0);
+   dot.animate(path,{duration:mixMs,delay:ms-mixMs,fill:'both'});
+  });
  }
  function commands(you,o,active){
   const rivals=rivalsInOrder(packet.room.players,you);
@@ -170,8 +193,9 @@ export function mountOrb(root,{send,sound}){
  function draw(){
   const {room:r,you,spectator}=packet,o=r.orb,finished=r.phase==='finished';
   const myTurn=o.actor===you&&!spectator,me=seat(you),active=canMove();
-  const last=o.log.at(-1),label=finished?'Match complete':remaining()?'Loading':myTurn?'Your turn':name(o.actor)+'’s turn';
-  get('.orb-seats').innerHTML=r.players.map(p=>`<article class="card-tone-${p.style||0} ${p.id===o.actor&&!finished?'current':''} ${selected===p.id&&active?'aimed':''} ${!alive(p)?'lost':''}">
+  const wind=o.pending,loading=dealRemaining()>0;
+  const last=o.log.at(-1),label=finished?'Match complete':wind?wind.action==='pulse'?'Charging…':tools[wind.action][0]:loading?'Loading':remaining()?'':myTurn?'Your turn':name(o.actor)+'’s turn';
+  get('.orb-seats').innerHTML=r.players.map(p=>`<article class="card-tone-${p.style||0} ${p.id===o.actor&&!finished?'current':''} ${selected===p.id&&active?'aimed':''} ${!alive(p)?'lost':''} ${wind?.target===p.id?'charging':''}">
    ${profileCard(p,p.id===you)}${hearts(p.hp,o.round)}
    ${r.wager&&!spectator?`<small>${esc(p.stake?.title)}${p.away?' · Away':''} · ${p.leaves} focus losses</small>`:''}
    ${!alive(p)?'<b>'+gdText(p.out?'Left':'Out')+'</b>':p.bound?'<b>Cuffed</b>':''}
@@ -179,7 +203,15 @@ export function mountOrb(root,{send,sound}){
   colorPortraits(get('.orb-seats'),r.players);
   get('.orb-counts').innerHTML=`<b>${o.counts[0]} live</b><b>${o.counts[1]} blank</b><b>Stage ${o.round} · ${o.items?.filter(Boolean).length??0}/8</b>`;
   get('.orb-read').innerHTML=(o.scan?`<b class="${o.scan}">Only you · ${o.scan}</b>`:'')+(o.amp?'<b>Pink · 2×</b>':'');
-  get('.orb-turn').innerHTML=`<strong>${label}</strong> ${last?line(last,name):myTurn&&!remaining()?'Blank on self keeps your turn.':''}`;
+  const message=wind?name(wind.actor)+(wind.target?' → '+name(wind.target):''):last?line(last,name):myTurn&&!remaining()?'Blank on self keeps your turn.':'';
+  const turn=get('.orb-turn');
+  turn.innerHTML=`<strong>${label}</strong> ${message}`;
+  turn.classList.toggle('winding',!!wind);
+  if(wind){
+   const duration=wind.endsAt-wind.startedAt;
+   turn.style.setProperty('--wind',duration+'ms');
+   turn.style.setProperty('--elapsed',Math.min(0,wind.startedAt-packet.now)+'ms');
+  }
   get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>!k?'':`<button data-pad="${i}" class="outline pad-${k}" ${!active||(k==='cuffs'&&o.usedCuffs)||(k==='amp'&&(o.amp||o.usedAmp))||(k==='heal'&&(me.hp<=1||me.hp>=4||o.round>=3))||(k==='scan'&&o.scan)?'disabled':''} title="${tools[k]?.[1]||''}">${gdText(tools[k]?.[0]||'Used')}</button>`).join('');
   tip('');
   flatTable();
@@ -207,28 +239,35 @@ export function mountOrb(root,{send,sound}){
    const latest=lastSeq!=null&&o.seq>lastSeq?[...o.log].reverse().find(e=>e.action!=='skip'&&e.seq>lastSeq):null;
    const move=latest?.action==='scan'&&latest.actor!==data.you?null:latest;
    lastSeq=o.seq;
+   const ms=r.phase==='finished'?0:Math.max(0,(o.readyAt||0)-data.now);
+   ready=performance.now()+ms;
+   clearTimeout(passTimer);
    if(cycle!==o.cycle||r.phase==='finished'){
-    cycle=o.cycle;
-    const ms=r.phase==='finished'?0:Math.max(0,(o.readyAt||0)-data.now);
-    ready=performance.now()+ms;reveal(o,ms);
+    cycle=o.cycle;reveal(o,o.shuffling===false?0:ms);
    }
+   if(ms)passTimer=setTimeout(()=>{
+    if(!closed){ready=0;get('.orb-mix').hidden=true;draw()}
+   },ms+16);
+   if(o.pending&&prior?.room.turn!==r.turn&&data.now-o.pending.startedAt<500)audio.begin(o.pending);
    if(move){
     if(move.action==='pulse'){
      const hit=move.damage>0,lethal=hit&&!alive(seat(move.target));
      const flash=get('.orb-impact');
      flash.style.setProperty('--flare',hit?'#ff1533':'#ffd529');
-     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     if(!reduced.matches){
       flash.getAnimations().forEach(a=>a.cancel());
-      flash.animate([{opacity:0},{opacity:hit?.9:.52,offset:.30},{opacity:0}],{duration:940});
+      flash.animate([{opacity:0},{opacity:hit?.9:.52,offset:.10},{opacity:0}],{duration:850});
      }
      sound.playGameReady?.('portalBloop2',{level:.5},()=>!closed);
      if(lethal)sound.playGameReady?.('battleDeath',{level:.82},()=>!closed);
     }
-    audio.event(move);locked=true;clearTimeout(unlock);
-    unlock=setTimeout(()=>{locked=false;draw()},move.action==='drink'?1160:move.action==='pulse'?passMs:730);
+    audio.impact(move);
    }
-   scene?.update(data,move,selected,view,remaining());draw();
+   scene?.update(data,move,selected,view,dealRemaining());draw();
+   if(move?.action==='pulse'&&r.phase==='finished'&&!reduced.matches){
+    get('.orb-result')?.animate([{visibility:'hidden',opacity:0,transform:'translateY(12px)'},{visibility:'visible',opacity:1,transform:'none'}],{duration:340,delay:840,fill:'backwards'});
+   }
   },
-  destroy(){closed=true;layout.disconnect();clearTimeout(unlock);clearTimeout(mixTimer);clearTimeout(passTimer);scene?.destroy();audio.destroy()}
+  destroy(){closed=true;layout.disconnect();clearTimeout(passTimer);scene?.destroy();audio.destroy()}
  };
 }

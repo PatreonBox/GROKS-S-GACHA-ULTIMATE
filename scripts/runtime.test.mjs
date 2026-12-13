@@ -3697,7 +3697,21 @@ test('Harder or Easier votes select the full catalog, including cards beyond the
  assert.equal(result.winner,b.id);assert.equal(result.guess.attempt.id,cardId);
 });
 
+// Exercise the real deadline transition rather than editing a resolved room.
+async function playOrb(t,f,user,action,r,options){
+ const start=(await f.act(user,action,r,options)).room;
+ assert.equal(start.orb.pending.actor,user.id);
+ assert.equal(start.deadline,start.orb.pending.endsAt);
+ assert.ok(start.deadline>Date.now());
+ t.mock.timers.setTime(start.deadline);
+ const done=(await f.act(user)).room;
+ assert.equal(done.orb.pending,undefined);
+ if(done.phase==='pulse')t.mock.timers.setTime(done.orb.readyAt);
+ return done;
+}
+
 test('Orb Roulette keeps scans private, rejects stale moves and handles the four-seat pot once',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
  const f=krFixture(t,4),[a,b,c,d]=f.users,[row]=await tradePool('Easy');
  for(const u of f.users)f.card(u,row,2,1);
  let r=await f.room(true,'orb');
@@ -3711,7 +3725,7 @@ test('Orb Roulette keeps scans private, rejects stale moves and handles the four
  f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
  await f.act(b,'pulse',r,{target:a.id},403);
  const first=r;
- r=(await f.act(a,'use',r,{slot:0})).room;
+ r=await playOrb(t,f,a,'use',r,{slot:0});
  assert.equal(r.orb.scan,'yellow');
  assert.deepEqual(r.orb.counts,[3,1]);
  await f.act(a,'use',first,{slot:1},409);
@@ -3721,20 +3735,21 @@ test('Orb Roulette keeps scans private, rejects stale moves and handles the four
   assert.equal(res.room.orb.log[0].color,undefined);
   assert.equal(res.room.core,undefined);
  }
- r=(await f.act(a,'pulse',r,{target:a.id})).room;
+ r=await playOrb(t,f,a,'pulse',r,{target:a.id});
  assert.equal(r.orb.actor,a.id);assert.equal(r.orb.scan,undefined);assert.equal(r.players[0].hp,4);
- r=(await f.act(a,'use',r,{slot:1})).room;
+ r=await playOrb(t,f,a,'use',r,{slot:1});
  assert.equal(r.orb.amp,true);
- r=(await f.act(a,'pulse',r,{target:b.id})).room;
+ r=await playOrb(t,f,a,'pulse',r,{target:b.id});
  assert.equal(r.players[1].hp,0);assert.equal(r.orb.actor,c.id);
- r=(await f.act(c,'pulse',r,{target:c.id})).room;
- r=(await f.act(d,'pulse',r,{target:d.id})).room;
+ r=await playOrb(t,f,c,'pulse',r,{target:c.id});
+ r=await playOrb(t,f,d,'pulse',r,{target:d.id});
  assert.equal(r.winner,a.id);assert.equal(r.keys,2);
  await f.act(a);await f.act(b);
  assert.deepEqual(f.users.map(u=>f.owned(u,row[0]).copies),[5,1,1,1]);
 });
 
 test('Solo orbs support one to three AI rivals, single-use tools, skipped turns, and capped recovery',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
  const f=krFixture(t,1),[a]=f.users;
  for(const bots of [0,4,1.5])await f.act(a,'solo',null,{kind:'orb',bots},400);
  for(const bots of [1,2,3]){
@@ -3745,14 +3760,14 @@ test('Solo orbs support one to three AI rivals, single-use tools, skipped turns,
   raw.players[0].items=['cuffs','heal','drink','amp'];
   f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
   const target=r.players[1].id;
-  r=(await f.act(a,'use',r,{slot:0,target})).room;
+  r=await playOrb(t,f,a,'use',r,{slot:0,target});
   assert.equal(r.players[1].bound,true);
   await f.act(a,'use',r,{slot:0,target},400);
-  r=(await f.act(a,'use',r,{slot:1})).room;
+  r=await playOrb(t,f,a,'use',r,{slot:1});
   assert.equal(r.players[0].hp,3);
-  r=(await f.act(a,'use',r,{slot:2})).room;
+  r=await playOrb(t,f,a,'use',r,{slot:2});
   assert.deepEqual(r.orb.counts,[1,1]);
-  r=(await f.act(a,'pulse',r,{target})).room;
+  r=await playOrb(t,f,a,'pulse',r,{target});
   assert.equal(r.orb.actor,r.players[2]?.id||a.id);assert.equal(r.players[1].bound,false);
   await f.act(a,'leave',r);
  }
@@ -3762,6 +3777,7 @@ import {dealItems} from '../server/orb-match.mjs';
 import {racePoints} from '../server/geometry-words.mjs';
 
 test('Orb stages draw with replacement, keep unused slots and refill after the eighth slot is used',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
  const pool=['drink','scan'],pick=()=>1;
  let slots=dealItems([],1,pool,pick);
  assert.deepEqual(slots,Array(8).fill(null));
@@ -3780,13 +3796,14 @@ test('Orb stages draw with replacement, keep unused slots and refill after the e
   const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
   raw.core.readyAt=0;raw.core.bag=['yellow'];
   f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
-  r=(await f.act(a,'pulse',r,{target:a.id})).room;
+  r=await playOrb(t,f,a,'pulse',r,{target:a.id});
   assert.equal(r.orb.items.filter(Boolean).length,count);
  }
+ t.mock.timers.setTime(r.orb.readyAt-1);
  await f.act(a,'pulse',r,{target:a.id},409);
  f.sqlite.prepare("UPDATE krillion_rooms SET game=json_set(game,'$.core.readyAt',0) WHERE code=?").run(r.code);
  await f.act(a,'use',r,{slot:8},400);
- r=(await f.act(a,'use',r,{slot:7,target:r.players[1].id})).room;
+ r=await playOrb(t,f,a,'use',r,{slot:7,target:r.players[1].id});
  assert.equal(r.orb.items[7],null);
 });
 test('Five-seat word race keeps words private, stops at the first solve and rejects late guesses',async t=>{

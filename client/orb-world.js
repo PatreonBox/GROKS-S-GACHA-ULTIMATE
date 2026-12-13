@@ -1,5 +1,5 @@
 import {seatAngles} from '../web/orb-seats.js';
-import {passMs} from '../web/orb-timing.js';
+import {passMs,dealMs} from '../web/orb-timing.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -271,7 +271,7 @@ export async function orbWorld(canvas,actions){
  const burst=group(table);
  const shards=Array.from({length:34},(_,i)=>mesh(burst,unit,i%3?rune:ivory));
  const fly=group(table),ray=new T.Raycaster(),pointer=new T.Vector2();
- let packet,move,started,hover=-1,closed=false,selected,fx=false,frame;
+ let packet,move,started,windStart=0,hover=-1,closed=false,selected,fx=false,frame;
  const point=new V(),from=new V(),to=new V(),dock=new V(0,1.08,0),origin=new V(),hold=new V();
  const forward=new V(),eye=new V(),faceCam=new T.Quaternion(),worldQ=new T.Quaternion();
  const smooth=x=>ease(x)**2*(3-2*ease(x));
@@ -358,34 +358,42 @@ export async function orbWorld(canvas,actions){
   rack.rotation.y=angles[players.findIndex(p=>p.id===data.you)]||0;
   rack.visible=!data.spectator;
   selected=id;packet=data;
-  if(event){
+  const wind=o.pending;
+  if(wind){
+   windStart=now-(data.now-wind.startedAt);
+   move=null;fx=false;lethal=false;fly.clear();
+   if(items[wind.action]){
+    fly.add(items[wind.action].clone());
+    const old=pads[wind.slot];
+    if(old&&wind.actor===data.you)from.copy(old.base.position).applyAxisAngle(up,rack.rotation.y);
+    else from.copy(targets.find(t=>t.id===wind.actor)?.base.position||dock);
+    from.y=.62;
+    to.copy(center.position);
+    if(wind.action==='cuffs'){
+     to.copy(targets.find(t=>t.id===wind.target)?.base.position||dock);
+     to.y+=.91;
+    }
+   }
+  }else if(event){
    move=event;started=now;fx=true;fly.clear();
    const target=targets.find(t=>t.id===event.target);
    lethal=event.action==='pulse'&&!!target&&!target.alive;
    if(lethal)ash.color.set(players.find(p=>p.id===event.target)?.cube?.palette?.primary||tierColors[targets.indexOf(target)]);
    to.copy(target?.base.position||center.position);if(target)to.y+=.91;
-   if(items[event.action]){
-    fly.add(items[event.action].clone());
-    const old=pads[event.slot];
-    if(old&&event.actor===data.you)from.copy(old.base.position).applyAxisAngle(up,rack.rotation.y);
-    else from.copy(targets.find(t=>t.id===event.actor)?.base.position||dock);
-    from.y=.62;
-    if(event.action!=='cuffs')to.copy(center.position);
-   }
   }
   if(changed||o.actor!==before?.actor||r.phase==='finished'){
    origin.copy(center.position);
    if(!packet||!before)origin.copy(dock);
    dealEnd=now+delay;
-   passStart=now+(event?425:0);
+   passStart=now+(event?550:0);
    passEnd=event?now+passMs:now;
-   arrival=delay?Math.max(now,dealEnd-620):0;
+   arrival=delay?Math.max(now,dealEnd-dealMs):0;
    if(r.phase==='finished')hold.copy(dock);
    else socket(o.actor,hold);
    cuff.color.set(tierColors[players.findIndex(p=>p.id===o.actor)]??0xfff1c0);
   }
   pads.forEach((p,i)=>{
-   const key=o.items?.[i];
+   const key=wind&&wind.actor===data.you&&wind.slot===i?null:o.items?.[i];
    if(key===p.key)return;
    p.item?.removeFromParent();p.key=key;p.item=key?items[key].clone():null;
    if(p.item)p.base.add(p.item);
@@ -405,36 +413,39 @@ export async function orbWorld(canvas,actions){
   frame=requestAnimationFrame(animate);
   if(!packet||document.hidden)return;
   const t=now*.001,age=fx?(now-started)*.001:3,o=packet.room.orb;
-  const pulse=move?.action==='pulse',blast=pulse&&move.damage>0,elapsed=age-.3;
+  const wind=o.pending,charging=wind?.action==='pulse';
+  const progress=wind?ease((now-windStart)/(wind.endsAt-wind.startedAt)):0;
+  const tension=charging?smooth(progress):0;
+  const pulse=move?.action==='pulse',blast=pulse&&move.damage>0,elapsed=age;
+  const swell=tension*(steady?1:.83+.17*Math.cos(2*tau*(1-progress)**.8));
   const power=blast&&elapsed>0?Math.exp(-elapsed*6)*(move.amp?1.4:1):0;
   lamp.rotation.z=.04*Math.sin(t*1.11);rotor.rotation.y=t*.24;
   dust.rotation.y=.025*t;dust.position.y=Math.sin(t*.44)*.19;
-  const intensity=age<.29&&pulse?.1:1+.04*Math.sin(t*16)+power;
+  const intensity=1-.72*tension+(steady?0:.04*Math.sin(t*16)+power);
   lampLight.intensity=32*intensity;beam.uniforms.strength.value=.09*intensity;
   bulbGlow.material.opacity=.82*intensity;bulbMat.color.setScalar(intensity);
   ambient.intensity=.29+.29*intensity;front.intensity=.5+.42*intensity;
-  const kick=!steady&&pulse?smooth(age/.27)*(1-smooth((age-.3)/.67)):0;
-  camera.zoom=1+kick*(lethal?.18:blast?.125:.075);
+  const kick=steady?0:charging?tension:pulse?1-smooth(age/.72):0;
+  camera.zoom=1+kick*.115;
   projectView(now);
   if(!steady){camera.position.x+=power*Math.sin(t*80)*.08;camera.position.y+=power*Math.cos(t*91)*.08}
-  const activeColor=age<1.3&&move?.action==='scan'?(age<.46?'green':o.scan||'green'):
-   age<.8&&move?.color?move.color:o.amp?'pink':o.scan||'green';
+  const activeColor=age<.82&&move?.color?move.color:o.amp?'pink':o.scan||'green';
   const tint=colors[activeColor];
   for(const key in balls)balls[key].visible=key===activeColor;
   rune.color.set(blast&&move.amp&&age<.88?colors.pink:tint);pulseLight.color.copy(rune.color);
-  pulseLight.intensity=7+Math.sin(t*3)*1.6+power*54;
+  pulseLight.intensity=7+Math.sin(t*3)*1.6+swell*15+(steady?0:power*54);
   const mixing=now<dealEnd,collect=mixing&&now<arrival;
   const passing=passEnd>now&&passEnd>passStart;
-  const k=passing?smooth((now-passStart)/(passEnd-passStart)):mixing?smooth((now-arrival)/620):1;
+  const k=passing?smooth((now-passStart)/(passEnd-passStart)):mixing?smooth((now-arrival)/dealMs):1;
   const source=passing?origin:dock,destination=passing&&mixing?dock:hold;
   center.position.lerpVectors(source,destination,steady?Number(k>.5):k);
   const arc=steady?0:Math.sin(k*Math.PI);
   center.position.y+=arc*1.07+(steady?0:.047*Math.sin(t*2.2));
   center.rotation.y=-spin;
   arcs.rotation.set(-.52,.11*Math.cos(t),t+(collect?(now-dealEnd)*.004:0));
-  const size=collect?.90:mixing&&!passing?.9-.29*k:.61;
-  center.scale.setScalar(size*(1+.022*Math.sin(t*3.8)+.12*Math.max(0,Math.sin(ease(elapsed*3)*Math.PI))));
-  grip.visible=!collect&&arc<.55&&packet.room.phase!=='finished';
+  const size=passing&&mixing?.61+.29*k:mixing?.9-.29*k:.61;
+  center.scale.setScalar(size*(1+.022*Math.sin(t*3.8)+(steady?0:.22*swell+.22*kick*Number(pulse))));
+  grip.visible=(!collect||passing&&k<.5)&&arc<.55&&packet.room.phase!=='finished';
   // Cancel the camera-facing parent rotation. Wrists extend toward the actual seat.
   const holder=passing&&k<.5?move.actor:o.actor;
   const handSeat=targets.find(v=>v.id===holder);
@@ -462,15 +473,15 @@ export async function orbWorld(canvas,actions){
    if(!v.id)return;
    v.base.visible=high>.6||Math.cos(v.angle+spin)<.87;
    v.marker.visible=v.alive&&v.id===o.actor&&packet.room.phase!=='finished';v.marker.rotation.y=t*2.5;
-   const aimed=v.id===selected&&v.alive&&o.actor===packet.you&&!packet.spectator&&!mixing&&packet.room.phase==='pulse';
+   const aimed=charging?wind.target===v.id:!wind&&v.id===selected&&v.alive&&o.actor===packet.you&&!packet.spectator&&!mixing&&!passing&&packet.room.phase==='pulse';
    if(aimed&&v.base.visible){
     focus.visible=true;focus.quaternion.copy(faceCam);
     focus.position.copy(v.base.position);focus.position.y+=.95;
     forward.subVectors(eye,focus.position).normalize();focus.position.addScaledVector(forward,.82);
-    focus.scale.setScalar(1.09+.035*Math.sin(t*5));
+    focus.scale.setScalar(1.09+.035*Math.sin(t*5)-.12*swell);
    }
    v.frame.color.set(!v.alive?0x27304c:aimed?0xffdb46:v.side.color);
-   v.cube.visible=v.alive||lethal&&move.target===v.id&&age<.3;
+   v.cube.visible=v.alive;
    v.cube.position.y=.878+.025*Math.sin(t*3+i);
    v.cube.rotation.z=Math.sin(t*1.6+i)*.034;
    v.cube.rotation.x=move?.target===v.id?-power*.51:0;
@@ -493,22 +504,22 @@ export async function orbWorld(canvas,actions){
    f.rotation.set(i+elapsed*4,a+elapsed*3,i+elapsed*6);
    f.scale.setScalar((.075+(i%6)*.044)*(1-elapsed/1.03));
   });
-  fly.visible=age<.68&&fly.children.length>0;
+  fly.visible=!!wind&&progress<1&&fly.children.length>0;
   if(fly.visible){
-   const k=ease(age/.65);
+   const k=smooth(progress);
    fly.position.lerpVectors(from,to,k);fly.position.y+=Math.sin(k*Math.PI)*.84;
    fly.scale.setScalar(1+.65*Math.sin(k*Math.PI)-k**6);
-   fly.rotation.z=k*(move.action==='drink'?2.28:tau);
+   fly.rotation.z=steady?0:k*(wind.action==='drink'?2.28:tau);
   }
-  streak.visible=pulse&&age>.14&&age<.46;
+  streak.visible=pulse&&age<.24;
   if(streak.visible){
-   point.lerpVectors(center.position,to,ease((age-.14)*5));
+   point.lerpVectors(center.position,to,ease(age*12+.32));
    direction.subVectors(point,center.position);
    streak.scale.set(move.amp?2:1,direction.length(),move.amp?2:1);
    streak.position.lerpVectors(center.position,point,.5);
    streak.quaternion.setFromUnitVectors(up,direction.normalize());
   }
-  burst.visible=!lethal&&age>.3&&age<1.03;
+  burst.visible=!lethal&&age<.73;
   if(burst.visible){
    burst.position.copy(to);
    const k=ease(elapsed/.73),reach=blast?(move.amp?2.4:1.6):.94;

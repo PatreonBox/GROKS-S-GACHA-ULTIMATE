@@ -1,4 +1,4 @@
-import {mixMs,revealDelay} from '../web/orb-timing.js';
+import {mixMs,passMs,windupMs} from '../web/orb-timing.js';
 import {reject} from './game-http.mjs';
 import {cubeCatalog,cubeWithColors} from '../web/cube-catalog.js';
 
@@ -24,10 +24,10 @@ function log(r,action,actor,props={}){
  o.log.push({seq:++o.seq,action,actor,...props});
  if(o.log.length>8)o.log.shift();
 }
-function arm(r,now,retain=false){
+function arm(r,now,budget=35000){
  const o=r.core,p=r.players[o.seat];
  r.turn=nextId();
- r.deadline=Math.max(now,o.readyAt||0)+(p.bot?2400:retain?Math.max(6500,r.deadline-now):35000);
+ r.deadline=Math.max(now,o.readyAt||0)+(p.bot?2400:budget);
 }
 export function rivalCube(players){
  const choices=cubeCatalog.filter(c=>players.every(p=>p.cube?.kit!==c.kit));
@@ -47,7 +47,8 @@ export function dealItems(previous,phase,pool,pick=random){
 function refill(r,now){
  const o=r.core;
  o.cycle++;
- o.readyAt=now+mixMs+revealDelay(o.cycle);
+ o.readyAt=Math.max(now,o.readyAt||0)+mixMs;
+ o.shuffling=true;
  const phase=Math.min(3,o.cycle);
  // The final circuit builds pressure until one cube remains.
  const red=o.cycle>5?6:phase+Math.ceil(active(r).length/2);
@@ -88,57 +89,81 @@ function finish(r){
  if(left.length===1)return {winner:left[0].id,reason:'Last cube glowing!'};
 }
 export function offlineOrb(r,p,now){
- const result=finish(r);
- if(!result&&r.players[r.core.seat]===p){r.core.amp=false;next(r,now)}
+ const result=finish(r),o=r.core;
+ if(result||o.pending?.actor===p.id||o.pending?.target===p.id){
+  delete o.pending;
+  if(!result&&r.players[o.seat]!==p)arm(r,now,o.budget);
+  delete o.budget;
+ }
+ if(!result&&r.players[o.seat]===p){o.amp=false;next(r,now)}
  return result;
 }
 export function orbMove(r,p,cmd,now){
  const o=r.core;
  if(r.phase!=='pulse'||!alive(p)||p!==r.players[o.seat])reject('Wait for your turn.',403);
- if(now<o.readyAt)reject('The orb is still shuffling.',409);
+ if(o.pending)reject('Wait for the orb to resolve.',409);
+ if(now<o.readyAt)reject('Wait for the orb to finish passing or shuffling.',409);
  const target=r.players.find(t=>t.id===cmd.target&&alive(t));
+ const slot=cmd.slot;
+ let action=cmd.action;
+ if(action==='use'){
+  if(!Number.isInteger(slot)||slot<0||slot>7||!p.items[slot])reject('Choose an unused item.');
+  action=p.items[slot];
+  if(action==='scan'&&p.scan)reject('You have already scanned this orb.');
+  if(action==='amp'&&(o.amp||o.usedAmp))reject('Amplify is limited to once per turn.');
+  if(action==='cuffs'){
+   if(o.usedCuffs)reject('Cuffs are limited to once per turn.');
+   if(!r.solo||!target?.bot||target.bound)reject('Choose an unbound AI cube.');
+  }
+  if(action==='heal'&&(o.cycle>=3||p.hp<=1||p.hp>=4))reject('Heal only works at 2 or 3 HP before round 3.');
+ }else if(action!=='pulse'||!target)reject('Pick yourself or a glowing cube.');
+ const aim=action==='pulse'||action==='cuffs'?target:p;
+ const duration=windupMs(action,p,aim,o.amp,o.bag.length);
+ if(!Number.isFinite(duration))reject('Unknown item.');
+ // Reserve the turn, but leave the bag, scans, health and winnings untouched.
+ // The existing room deadline wakes every player at impact, even after a reload.
+ o.shuffling=false;
+ o.budget=Math.max(6500,r.deadline-now);
+ o.pending={action,actor:p.id,startedAt:now,endsAt:now+duration};
+ if(action==='pulse'||action==='cuffs')o.pending.target=aim.id;
+ if(action!=='pulse')o.pending.slot=slot;
+ r.turn=nextId();r.deadline=o.pending.endsAt;
+}
+function resolveOrb(r,now){
+ const o=r.core,{action,actor,slot,target:id,endsAt}=o.pending;
+ if(now<endsAt)return;
+ const p=r.players[o.seat],target=r.players.find(t=>t.id===id),budget=o.budget;
+ delete o.pending;delete o.budget;
  const pulse=o.bag[0];
  const reveal=()=>{
   o.bag.shift();
   for(const player of r.players)delete player.scan;
  };
- if(cmd.action==='use'){
-  const i=cmd.slot;
-  if(!Number.isInteger(i)||i<0||i>7||!p.items[i])reject('Choose an unused item.');
-  const item=p.items[i],detail={slot:i};
-  if(item==='scan'){
-   if(p.scan)reject('You have already scanned this orb.');
-   p.scan=pulse;
-  }else if(item==='amp'){
-   if(o.amp||o.usedAmp)reject('Amplify is limited to once per turn.');
-   o.usedAmp=true;
-   o.amp=true;
-  }else if(item==='drink'){
-   detail.color=pulse;detail.burp=random(10)===0;reveal();
-  }else if(item==='cuffs'){
-   if(o.usedCuffs)reject('Cuffs are limited to once per turn.');
-   if(!r.solo||!target?.bot||target.bound)reject('Choose an unbound AI cube.');
-   o.usedCuffs=true;target.bound=true;detail.target=target.id;
-  }else if(item==='heal'){
-   if(o.cycle>=3||p.hp<=1||p.hp>=4)reject('Heal only works at 2 or 3 HP before round 3.');
-   p.hp++;
-  }else reject('Unknown item.');
-  p.items[i]=null;
-  log(r,item,p.id,detail);
+ if(action!=='pulse'){
+  const detail={slot};
+  if(action==='scan')p.scan=pulse;
+  if(action==='amp'){o.usedAmp=true;o.amp=true}
+  if(action==='drink'){detail.color=pulse;detail.burp=random(10)===0;reveal()}
+  if(action==='cuffs'){o.usedCuffs=true;target.bound=true;detail.target=target.id}
+  if(action==='heal')p.hp++;
+  p.items[slot]=null;
+  log(r,action,actor,detail);
+  o.readyAt=now+(!o.bag.length?passMs:action==='drink'?800:550);
   if(!o.bag.length)refill(r,now);
-  arm(r,now,true);return;
+  arm(r,now,budget);return;
  }
- if(cmd.action!=='pulse'||!target)reject('Pick yourself or a glowing cube.');
  const damage=pulse==='red'?(o.amp?2:1):0;
  target.hp=Math.max(0,target.hp-damage);
  log(r,'pulse',p.id,{target:target.id,color:pulse,damage,amp:o.amp});
  reveal();o.amp=false;
+ o.readyAt=now+passMs;
  const result=finish(r);
  if(result)return result;
  if(!o.bag.length)refill(r,now);
  if(target===p&&!damage)arm(r,now);else next(r,now);
 }
 export function orbTimeout(r,now){
+ if(r.core.pending)return resolveOrb(r,now);
  const o=r.core,p=r.players[o.seat];
  // AI sees only public totals and the result of its own scan.
  const count=o.bag.filter(c=>c==='red').length;
@@ -157,7 +182,7 @@ export function orbView(r,id,spectator){
  const o=r.core;
  if(!o)return;
  const own=spectator?null:r.players.find(p=>p.id===id);
- return {actor:r.players[o.seat].id,round:Math.min(3,o.cycle),cycle:o.cycle,readyAt:o.readyAt,amp:o.amp,usedCuffs:!!o.usedCuffs,usedAmp:!!o.usedAmp,
+ return {actor:r.players[o.seat].id,round:Math.min(3,o.cycle),cycle:o.cycle,readyAt:o.readyAt,shuffling:o.shuffling,pending:r.phase==='pulse'?o.pending:undefined,amp:o.amp,usedCuffs:!!o.usedCuffs,usedAmp:!!o.usedAmp,
   counts:colors.map(color=>o.bag.filter(c=>c===color).length),seq:o.seq,log:o.log,
   items:own?.items,scan:own?.scan};
 }

@@ -11,6 +11,13 @@ import {ico} from './icons.js';
 
 import {compactStat,exactAmount} from './display-numbers.js';
 const percent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1});
+export function seasonBanner(){
+ return `<div class="pvp-season-crest">
+  <span aria-hidden="true">${ico('arena')}</span>
+  <div><strong>${ico('star')}${gdText('Season 1','gold')}${ico('star')}</strong><time>${seasonStatus()}</time></div>
+  <span aria-hidden="true">${trophyIcon(arenaRanks.at(-1))}</span>
+ </div>`;
+}
 export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
  const dialog=document.createElement('dialog');
  dialog.className='pvp-lobby-dialog';
@@ -40,16 +47,19 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
  async function openRanks(stats){
   const currentRank=arenaRank(stats.elo),champion=arenaRanks.at(-1);
   const current=show('Ranks and Elo',`<section class="pvp-season-info">
-    <div>${trophyIcon(champion)}${gdText('Season 1','gold')} <time>${seasonStatus()}</time></div>
+    ${seasonBanner()}
     <p>14 Dec 2026, 10 PM – 28 Dec 2026, 10 PM (UTC+7)</p>
     <p data-payout>Complete all three placements. Your final rank sets your automatic payout.</p>
     </section>`+'<p class="pvp-dialog-intro">Champion starts at <strong>'+compactStat(champion.start)+' Elo</strong>. The rating cap is <strong>'+compactStat(eloCap)+' Elo</strong>.</p>'+
    '<p data-rank-sample role="status">Loading ranked player distribution…</p>'+
-   '<div class="pvp-rank-table"><table><thead><tr><th scope="col">Rank</th><th scope="col">Elo range</th><th scope="col">Demon Keys</th><th scope="col">Gems</th><th scope="col">Players</th></tr></thead><tbody>'+
+   `<div class="pvp-rank-table"><table><thead><tr><th scope="col">Rank</th><th scope="col">Elo<span> range</span></th>
+    <th scope="col" aria-label="Demon Keys" title="Demon Keys">${ico('demonKey')}<span>Demon Keys</span></th>
+    <th scope="col" aria-label="Gems" title="Gems"><img src="/assets/packs/gem.png" alt=""><span>Gems</span></th>
+    <th scope="col" aria-label="Players" title="Players">${ico('players')}<span>Players</span></th></tr></thead><tbody>`+
    arenaRanks.map((rank,i)=>{
     const {keys,gems}=seasonPrize(rank);
     const high=arenaRanks[i+1]?arenaRanks[i+1].start-1:eloCap;
-    return '<tr'+(rank===currentRank?' class="is-current" aria-current="true"':'')+
+    return '<tr data-rank-color="'+rank.color+'"'+(rank===currentRank?' class="is-current" aria-current="true"':'')+
      (rank.division===1||rank.champion?' data-rank-family-start':'')+(rank.champion?' data-arena-champion':'')+'><th scope="row">'+trophyIcon(rank)+'<span>'+rank.name+'</span></th>'+
      '<td>'+exactAmount(rank.start)+'–'+exactAmount(high)+'</td>'+
      '<td class="season-keys">'+ico('demonKey')+' '+keys+'</td><td class="season-gems">'+(gems?'<img src="/assets/packs/gem.png" alt=""> '+exactAmount(gems):'—')+'</td><td data-rank-start="'+rank.start+'"><span>—</span></td></tr>';

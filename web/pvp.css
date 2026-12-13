@@ -54,16 +54,41 @@
 .pvp-lobby-dialog>header h2{margin:0;font:800 1.8rem/1.1 var(--game-font)}
 .pvp-dialog-intro,[data-rank-sample],.pvp-editor-status{margin:.7rem 1.2rem;color:#c8d5e8;line-height:1.35}
 .pvp-editor-status:empty{display:none}
-.pvp-rank-table{padding:.15rem 1rem .9rem}
-.pvp-rank-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:left}
-.pvp-rank-table th,.pvp-rank-table td{padding:.5rem .65rem;border-bottom:1px solid #35415a}
-.pvp-rank-table tr[data-rank-family-start]:not(:first-child)>*{border-top:2px solid #53627d}
-.pvp-rank-table thead{color:#b9c9df}.pvp-rank-table tbody th{font-weight:750}
+.pvp-rank-table{padding:.15rem 1rem .9rem;overflow:auto}
+.pvp-rank-table table{width:100%;border-spacing:0;border-collapse:separate;font-variant-numeric:tabular-nums;text-align:left}
+.pvp-rank-table th,.pvp-rank-table td{padding:.5rem .54rem}
+.pvp-rank-table thead img{display:none}\n.pvp-rank-table thead th{border-radius:0;background:#391d19;color:#ffdb8e;font-size:.92em}
+.pvp-rank-table thead th:first-child{border-radius:7px 0 0 7px}
+.pvp-rank-table thead th:last-child{border-radius:0 7px 7px 0}
 .pvp-rank-table td:last-child,.pvp-rank-table thead th:last-child{text-align:right}
-.pvp-rank-table tr.is-current{background:#244657;box-shadow:inset 3px 0 #9cdfff}
-.pvp-rank-table td[data-rank-start]{background:linear-gradient(to left,#95d7f828 var(--rank-share,0%),transparent var(--rank-share,0%));min-width:5rem}
-.pvp-rank-table [data-arena-champion]{color:#ffebad;background:#7150123b}
-.pvp-rank-table [data-arena-champion].is-current{background:#71501270;box-shadow:inset 3px 0 #ffe39e}
+.pvp-rank-table [data-rank-color=gray]{--tier:#bec4da}
+.pvp-rank-table [data-rank-color=violet]{--tier:#b493ff}
+.pvp-rank-table [data-rank-color=pink]{--tier:#ff93e8}
+.pvp-rank-table [data-rank-color=teal]{--tier:#55e4da}
+.pvp-rank-table [data-rank-color=coral]{--tier:#ff8879}
+.pvp-rank-table [data-rank-color=emerald]{--tier:#68eb92}
+.pvp-rank-table [data-rank-color=bronze]{--tier:#fcaa72}
+.pvp-rank-table [data-rank-color=silver]{--tier:#e4eefa}
+.pvp-rank-table [data-rank-color=gold]{--tier:#ffd455}
+.pvp-rank-table [data-rank-color=diamond]{--tier:#65dfff}
+.pvp-rank-table tbody tr{--row:color-mix(in srgb,var(--tier) 12%,#14152b)}
+.pvp-rank-table tbody tr:nth-child(even){--row:color-mix(in srgb,var(--tier) 7%,#14152b)}
+.pvp-rank-table tbody tr>*{background-color:var(--row);background-clip:padding-box}
+.pvp-rank-table tbody th{font-weight:750;box-shadow:inset 4px 0 var(--tier);color:color-mix(in srgb,var(--tier) 69%,white)}
+.pvp-rank-table [data-rank-family-start]>*{border-top:8px solid transparent}
+.pvp-rank-table [data-rank-family-start]>th{border-top-left-radius:9px 15px}
+.pvp-rank-table [data-rank-family-start]>td:last-child{border-top-right-radius:9px 15px}
+.pvp-rank-table tbody tr:is(:last-child,:has(+[data-rank-family-start]))>th{border-bottom-left-radius:9px}
+.pvp-rank-table tbody tr:is(:last-child,:has(+[data-rank-family-start]))>td:last-child{border-bottom-right-radius:9px}
+.pvp-rank-table tbody tr[data-arena-champion]{--row:#533420}
+.pvp-rank-table tbody tr.is-current{--row:color-mix(in srgb,var(--tier) 34%,#071335)}
+.pvp-rank-table tbody tr.is-current>*{box-shadow:inset 0 2px var(--tier),inset 0 -2px var(--tier);color:white}
+.pvp-rank-table tbody tr.is-current th{box-shadow:inset 5px 0 var(--tier),inset 0 2px var(--tier),inset 0 -2px var(--tier)}
+.pvp-rank-table tbody tr.is-current td:last-child{box-shadow:inset -2px 0 var(--tier),inset 0 2px var(--tier),inset 0 -2px var(--tier)}
+.pvp-rank-table td[data-rank-start]{background-image:linear-gradient(to left,#a4e7ff28 var(--rank-share,0%),transparent var(--rank-share,0%));min-width:5rem}
+.pvp-rank-table :is(.season-keys,.season-gems){white-space:nowrap;color:#ffedb0}
+.pvp-rank-table .season-gems{color:#a3ffff}
+.pvp-rank-table td img{width:22px;height:22px;object-fit:contain;vertical-align:middle}
 .pvp-rank-cup{position:relative;container-type:inline-size}
 .pvp-rank-cup>img,.players-podium .pvp-rank-cup>img{border:0;border-radius:0;display:block;width:100%;height:100%;object-fit:contain}
 .pvp-rank-cup>img[data-rank-art="fallback"].trophy-gold{filter:sepia(1) saturate(3)}
@@ -139,10 +164,7 @@
  .pvp-lobby-dialog .pvp-slot-card .pvp-editor-type{font-size:.71rem;gap:.18rem}
  .pvp-lobby-dialog .pvp-slot-card .pvp-editor-type>span{white-space:normal}
  .pvp-slot-card .pvp-editor-type img{width:.78rem;height:.78rem}
- .pvp-squad-list{grid-template-columns:1fr}.pvp-rank-table th,.pvp-rank-table td{padding:.48rem .3rem}
- .pvp-rank-table table{font-size:.875rem}
- .pvp-rank-table tbody th,.pvp-rank-table td:nth-child(2){white-space:nowrap}
- .pvp-rank-table td[data-rank-start]{min-width:0}.pvp-rank-table{padding-inline:.65rem}
+ .pvp-squad-list{grid-template-columns:1fr}
 }
 
 .pvp-rank-up {
@@ -347,4 +369,19 @@
  .squad-editor .pvp-squad-filters [data-auto]{align-self:end}
  .squad-editor>footer{gap:.35rem;padding:.5rem .72rem}
  .squad-editor>footer button{padding-inline:.6rem}
+}
+
+@media(max-width:620px){
+ .pvp-lobby-dialog .pvp-rank-table table{font-size:clamp(11px,2.95vw,14px)}
+ .pvp-lobby-dialog .pvp-rank-table{padding:0 5px 10px}
+ .pvp-rank-table th,.pvp-rank-table td{padding:8px 2px}
+ .pvp-rank-table tbody th,.pvp-rank-table thead th:first-child{padding-left:7px}
+ .pvp-rank-table td[data-rank-start],.pvp-rank-table thead th:last-child{min-width:0;padding-right:5px}
+ .pvp-rank-table td img{width:1.25em;height:1.25em}
+ .pvp-rank-table .pvp-trophy{width:1.4em;height:1.3em;margin-right:.15em}
+}
+@media(max-width:460px){
+ .pvp-rank-table td img,.pvp-rank-table thead span{display:none}
+ .pvp-rank-table thead img{display:inline-block;vertical-align:middle;object-fit:contain;width:18px;height:18px}
+ .pvp-rank-table td:nth-child(2),.pvp-rank-table tbody th{white-space:normal}
 }

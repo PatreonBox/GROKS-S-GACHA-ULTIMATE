@@ -16,9 +16,11 @@ if(button){
    ['chart','Economy & Kingdom','Run the Coin Mine, unlock gem upgrades, collect cubes and build your kingdom.'],
    ['star','Progression','Earn achievements, check rankings and showcase your best cards on your profile.']
   ];
-  dialog.innerHTML=`<header><h2>${gdText('Update logs')}</h2><button aria-label="Close">${ico('exit')}</button></header>
-   <div class="update-banner"><img src="/assets/gd-kingdom-castle.webp" alt=""><div>${gdText('GD Kingdom','gold')}<b>${gdText('Release · v1.0')}</b></div></div>
-   <section>${features.map(([icon,name,desc])=>`<article>${ico(icon)}<div><strong>${gdText(name)}</strong><p>${desc}</p></div></article>`).join('')}</section>`;
+  dialog.innerHTML=`<header><h2>${gdText('Update logs')}</h2><b>v${version}</b><button aria-label="Close">${ico('exit')}</button></header>
+   <div class="update-body" tabindex="0" role="region" aria-label="Release notes">
+    <img class="update-banner" src="/assets/release-v1.webp" width="2020" height="832" alt="GDK Release!">
+    <section>${features.map(([icon,name,desc])=>`<article><span>${ico(icon)}</span><div><strong>${gdText(name)}</strong><p>${desc}</p></div></article>`).join('')}</section>
+   </div>`;
   dialog.querySelector('button').onclick=()=>dialog.close();
   dialog.onclose=()=>dialog.remove();
   document.body.append(dialog);dialog.showModal();badge.hidden=true;

@@ -43,14 +43,15 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  function clock(){
   const r=data?.room,remaining=find('.kr-seconds');
   if(remaining&&r){
-   const left=Math.max(0,(r.deadline-Math.max(time(),r.orb?.readyAt||0,r.draw?.until||0))/1000),sec=Math.ceil(left);
+   const wind=r.orb?.pending;
+   const left=Math.max(0,(r.deadline-Math.max(time(),r.orb?.readyAt||0,r.draw?.until||0))/1000),sec=wind?'…':Math.ceil(left);
    if(remaining.dataset.seconds!==String(sec)){
     remaining.dataset.seconds=sec;
-    remaining.innerHTML=gdText(clockLabel(sec),'gold');
+    remaining.innerHTML=gdText(wind?'...':clockLabel(sec),'gold');
     remaining.parentElement.classList.toggle('urgent',sec<=5);
    }
    const max=({question:25,reveal:9,lobby:600,duel:15,choose:600,ask:600,reply:600,pulse:35,race:r.minutes*60,intermission:5})[r.phase];
-   remaining.parentElement.style.setProperty('--left',Math.min(1,left/max));
+   remaining.parentElement.style.setProperty('--left',wind?Math.min(1,left*1000/(wind.endsAt-wind.startedAt)):Math.min(1,left/max));
   }
   find('time').textContent=resetClock(time());
  }

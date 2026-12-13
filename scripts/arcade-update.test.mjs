@@ -776,8 +776,8 @@ test('Arcade pickup credits the correct recipient once and does not mutate a wal
  }finally{globalThis.innerHeight=old;globalThis.innerWidth=oldWidth}
 });
 
-import {shuffle,startOrbs,orbMove,orbView} from '../server/orb-match.mjs';
-import {mixMs,passMs} from '../web/orb-timing.js';
+import {shuffle,startOrbs,orbMove,orbView,orbTimeout,offlineOrb} from '../server/orb-match.mjs';
+import {mixMs,passMs,mixSamples} from '../web/orb-timing.js';
 import {seatAngles,rivalsInOrder} from '../web/orb-seats.js';
 
 test('Orb shuffle can reach every permutation and keeps the order private throughout each reveal',()=>{
@@ -801,10 +801,17 @@ test('Orb shuffle can reach every permutation and keeps the order private throug
  room.core.bag=['yellow','red'];
  orbMove(room,a,pulse('a'),mixMs);
  assert.equal(orbView(room,'a').actor,'a');
- orbMove(room,a,pulse('b'),mixMs+1200);
+ const firstImpact=room.deadline;
+ assert.throws(()=>orbMove(room,a,pulse('b'),mixMs+50),/resolve/);
+ orbTimeout(room,firstImpact);
+ assert.throws(()=>orbMove(room,a,pulse('b'),firstImpact+10),/passing/);
+ orbMove(room,a,pulse('b'),room.core.readyAt);
+ const secondImpact=room.deadline;
+ assert.equal(b.hp,4);
+ orbTimeout(room,secondImpact);
  assert.equal(b.hp,3);
  assert.equal(orbView(room,'a').actor,'b');
- assert.equal(room.core.readyAt,mixMs*2+1200+passMs);
+ assert.equal(room.core.readyAt,secondImpact+passMs+mixMs);
  assert.equal(room.deadline,room.core.readyAt+2400);
  for(const p of room.players)assert.equal(p.items.filter(Boolean).length,2);
 });
@@ -823,12 +830,16 @@ test('Cuffs and Amplify cannot stack across item actions, refills or a retained 
  const [a,b,c]=[{id:'a'},{id:'b',bot:true},{id:'c',bot:true}],room={solo:true,players:[a,b,c]};
  startOrbs(room,0);room.core.bag=['yellow','yellow','red','yellow','red','yellow'];
  a.items=['cuffs','cuffs','amp','amp','drink','drink'];
- const use=(slot,target='b')=>orbMove(room,a,{action:'use',slot,target},mixMs);
+ const use=(slot,target='b')=>{
+  orbMove(room,a,{action:'use',slot,target},room.core.readyAt);
+  orbTimeout(room,room.deadline);
+ };
  use(0);use(2);use(4);use(5);
  assert.throws(()=>use(1,'c'),/once per turn/);
  assert.throws(()=>use(3),/once per turn/);
  room.core.bag=['yellow'];
- orbMove(room,a,{action:'pulse',target:'a'},mixMs);
+ orbMove(room,a,{action:'pulse',target:'a'},room.core.readyAt);
+ orbTimeout(room,room.deadline);
  assert.equal(room.core.amp,false);
  assert.equal(orbView(room,'a').usedCuffs,true);
  assert.equal(orbView(room,'a').usedAmp,true);
@@ -836,6 +847,7 @@ test('Cuffs and Amplify cannot stack across item actions, refills or a retained 
  assert.throws(()=>orbMove(room,a,{action:'use',slot:3},now),/once per turn/);
  assert.equal(a.items[3],'amp');
  orbMove(room,a,{action:'pulse',target:'c'},now);
+ orbTimeout(room,room.deadline);
  assert.equal(orbView(room,'a').actor,'c');
  assert.equal(orbView(room,'a').usedCuffs,false);
  assert.equal(orbView(room,'a').usedAmp,false);
@@ -854,4 +866,48 @@ test('Build feedback reports the missing amount for each resource and unlocks af
  assert.equal(button.title,undefined);
  assert.equal(button.dataset.buildBlocked,undefined);
  assert.equal(buildGate(button,price,price,'No free lots'),true);
+});
+
+test('Orb windup depends on health, never on the concealed outcome, and survives reconnect',()=>{
+ const start=(hp,color)=>{
+  const room={solo:true,players:[{id:'a'},{id:'b',bot:true}]};
+  startOrbs(room,0);
+  room.core.bag=[color,color==='red'?'yellow':'red','red'];
+  room.players[1].hp=hp;
+  orbMove(room,room.players[0],{action:'pulse',target:'b'},mixMs);
+  return JSON.parse(JSON.stringify(room));
+ };
+ const high=start(4,'yellow'),low=start(1,'yellow'),hit=start(1,'red');
+ assert.ok(low.deadline>high.deadline+1000);
+ assert.deepEqual(orbView(low,null,true),orbView(hit,null,true));
+ assert.equal(orbView(hit,'a').pending.color,undefined);
+ assert.equal(orbView(hit,'a').seq,0);
+ assert.equal(orbTimeout(hit,hit.deadline-1),undefined);
+ assert.equal(hit.players[1].hp,1);
+ assert.equal(orbTimeout(hit,hit.deadline).winner,'a');
+ assert.equal(hit.players[1].hp,0);
+ orbTimeout(low,low.deadline);
+ assert.equal(low.players[1].hp,1);
+ assert.equal(low.core.log.length,1);
+ assert.equal(low.deadline,low.core.readyAt+2400);
+ orbTimeout(low,low.deadline);
+ assert.equal(low.core.pending.actor,'b');
+ assert.equal(low.core.log.length,1);
+ const departing=high.players[1];departing.out=true;
+ assert.equal(offlineOrb(high,departing,mixMs+10).winner,'a');
+ assert.equal(high.core.pending,undefined);
+});
+
+test('Shuffle samples keep every count and use distinct slots for all four exchanges',()=>{
+ for(const counts of [[2,3],[3,3],[4,2],[5,1],[6,0]]){
+  const dots=mixSamples(counts,()=>.38);
+  const order=dots.map((_,i)=>i);
+  assert.equal(dots.filter(dot=>dot.kind==='live').length,counts[0]);
+  assert.equal(dots.filter(dot=>dot.kind==='blank').length,counts[1]);
+  for(let i=0;i<4;i++){
+   const step=dots.map(dot=>dot.steps[i]);
+   assert.deepEqual([...step].sort(),order);
+   assert.notDeepEqual(step,i?dots.map(dot=>dot.steps[i-1]):order);
+  }
+ }
 });
