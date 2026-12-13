@@ -1,20 +1,26 @@
 // IDs are permanent. Prices and milestone eligibility are checked at purchase time.
 export const profileCategories={banner:'Banners',frame:'Frames',font:'Fonts'};
+// Keep the order stable for existing purchases, including retired remix artwork.
 const banners=[
- ['Crimson gates','level-10565740'],['Deep current','level-6508283'],['Factory lights','level-34085027'],
- ['Prism storm','level-89886591'],['Twin signals','level-4284013'],['Sea glass','level-117692518'],
- ['Midnight run','level-61079355'],['Hive mind','level-75867791'],['Circuit break','circuit-backdrop'],
- ['Starlight','observatory-backdrop'],['Amethyst','facets-backdrop'],['Green core','orb']
+ ['Bloodbath','level-10565740'],['ReTraY','level-6508283'],['B','level-34085027'],
+ ['ISpy','level-89886591'],['Nine Circles','level-4284013'],['Quanteuse Processing','level-117692518'],
+ ['Acu','level-61079355'],['poocu','level-75867791'],['Circuit Board','circuit-backdrop'],
+ ['Observatory','observatory-backdrop'],['Crystal Facets','facets-backdrop'],['Orb Roulette','orb']
 ];
-const frames=['Ice shards','Blaze','Star rail','Amethyst','Laser grid','Honeycomb','Storm','Toxic','Aurora','Crossfire','Royal guard','Solar crown'];
+const frames=['Glacier','Blaze','Star Rail','Amethyst','Laser Grid','Honeycomb','Storm','Toxic','Aurora','Crossfire','Royal Guard','Solar Crown'];
 const fonts=['Bungee','Orbitron','Audiowide','Russo One','Luckiest Guy','Black Ops One','Rubik Mono One','Oxanium','Sigmar','Press Start 2P'];
-const prices=[['mana',75],['gems',8],['demonKeys',3],['mana',200],['gems',15],['demonKeys',6],['mana',400],['gems',30],['demonKeys',10],['badge',1],['badge',2],['badge',3]];
+const prices=[
+ ['mana',1000,'Common'],['gems',50,'Common'],['demonKeys',12,'Rare'],
+ ['mana',2500,'Rare'],['gems',125,'Epic'],['demonKeys',30,'Epic'],
+ ['mana',5000,'Legendary'],['gems',250,'Legendary'],['demonKeys',60,'Legendary'],
+ ['badge',1,'Rare'],['badge',2,'Epic'],['badge',3,'Legendary']
+];
 const badges=['','Clear a GD level','Complete an Army trilogy','Earn 25 Saw Run clears'];
 export const cosmetics=Object.entries({banner:banners,frame:frames,font:fonts}).flatMap(([type,list])=>
  list.map((entry,index)=>{
-  const [currency,price]=prices[index],name=type==='banner'?entry[0]:entry;
+  const [currency,price,rarity]=prices[index],name=type==='banner'?entry[0]:entry;
   return {type,index,id:type+'-'+index,name,art:type==='banner'?entry[1]:null,currency,price,
-   badge:currency==='badge'?badges[price]:'',rarity:['Common','Rare','Epic','Achievement'][Math.floor(index/3)]};
+   badge:currency==='badge'?badges[price]:'',rarity};
  }));
 export const armySeriesCleared=w=>Object.values(w.armySeries||{}).filter(n=>(n&7)===7).length;
 export const courseClears=w=>Object.values(w.remixBest||{}).filter(n=>n===100).length;

@@ -1,8 +1,8 @@
-import {gdText} from './gd-text.js';
+import {gdText,setGdText} from './gd-text.js';
 import {button,profileCard,colorPortraits,esc} from './krillion-ui.js';
 
 export const raceGuide=`<details class="kr-help"><summary>Race rules &amp; rewards</summary>
-<p>Guess the same GD level or creator in seven tries. Green means right spot. Yellow means right letter in another spot. Your rivals see only colors. The first correct word stops the round.</p>
+<p>Guess the same GD level or creator in seven tries. You can also guess common five-letter English words. Green means right spot. Yellow means right letter in another spot. Your rivals see only colors. The first correct word stops the round.</p>
 <p>Out of time or guesses? Your best row scores 2 per green and 1 per yellow. Equal positive scores share the round. Most rounds wins. Solve at least one word and win outright for 1 Demon Key, shared with the 10 daily puzzle keys for Wordle.</p></details>`;
 const keys=['QWERTYUIOP','ASDFGHJKL','+ZXCVBNM-'];
 const labels={'+':'Enter','-':'⌫'};
@@ -15,7 +15,10 @@ function paint(el,board,draft){
   const row=Math.floor(i/5),j=i%5,record=board.rows[row],cell=tiles[i];
   const letter=record?.word?.[j]||(row===board.rows.length?draft[j]:'')||'';
   const mark=record?.marks[j]||(letter?'typing':'');
-  if(cell.textContent!==letter)cell.textContent=letter;
+  if(cell.dataset.gdValue!==letter){
+   if(letter)setGdText(cell,letter);
+   else{cell.replaceChildren();cell.dataset.gdValue=''}
+  }
   if(cell.className!==mark)cell.className=mark;
  }
 }
@@ -41,7 +44,7 @@ export function mountRace(root,{send,sound}){
       ${finished?`<h3>${r.winner?esc(player(r.winner)?.name)+' wins the match!':'Match tied'}</h3>${r.keys?'+'+r.keys+' Demon Key · '+esc(player(r.winner).name):''}
        ${button(spectator?'close':'leave','Return to puzzles',true)}`:'Next word in a moment…'}</div>`}
      ${mine?grid():''}
-     <div class="race-keys">${live?keys.map(row=>'<div>'+[...row].map(k=>`<button type="button" data-letter="${k}">${labels[k]||k}</button>`).join('')+'</div>').join(''):''}</div>
+     <div class="race-keys">${live?keys.map(row=>'<div>'+[...row].map(k=>`<button type="button" data-letter="${k}" aria-label="${k==='-'?'Delete':labels[k]||k}">${gdText(k==='-'?'Del':labels[k]||k)}</button>`).join('')+'</div>').join(''):''}</div>
      <small class="race-note" aria-live="polite"></small>
     </div></div>`;
    colorPortraits(root,[...side,...(mine?[player(you)]:[])]);

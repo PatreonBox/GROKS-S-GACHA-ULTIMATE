@@ -13,9 +13,9 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
  dialog.className='gd-words arcade-game-dialog';dialog.setAttribute('aria-label','Geometry Wordle');
  dialog.innerHTML=`<header class="arcade-game-header"><h2>${gdText('Geometry Wordle','gold')}</h2>
   <div class="arcade-options">${arcadeSettingsButton}<button class="iconbtn" data-exit aria-label="Back to puzzles">${ico('exit')}</button></div></header>
-  <div class="words-frame"><aside><div class="words-select">${['daily','endless'].map(m=>`<button class="outline" data-mode="${m}">${gdText(m)}</button>`).join('')}</div>
+  <div class="words-frame"><aside><div class="words-select">${['daily','endless'].map(m=>`<button class="outline" data-mode="${m}">${ico(m==='daily'?'roomTime':'roomRepeat')}${gdText(m)}</button>`).join('')}</div>
   <details${matchMedia('(min-width:741px) and (min-height:650px)').matches?' open':''}><summary>${gdText('How to play')}</summary>
-  <p>Find the five-letter level or creator in seven guesses. After three guesses, tap Hint to reveal the first letter.</p>
+  <p>Find the five-letter GD level or creator in seven guesses. Common English words are allowed too. After three guesses, tap Hint to reveal the first letter.</p>
   <div><b class="hit">✓</b> Right spot</div><div><b class="near">↔</b> Different spot</div><div><b class="absent">×</b> No more copies</div>
   <p>Daily wins give 2 keys. Endless wins give 1. Both share a limit of 10 keys per UTC day.</p></details>
   <div class="words-credit"></div></aside>
@@ -48,7 +48,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   hint.disabled=!!initial||done||guesses.length<3;
   hint.title=guesses.length<3?'Unlock after three guesses':'Reveal the first letter';
   hint.hidden=done||!!initial;
-  get('.words-credit').innerHTML=`${ico('demonKey')} ${state.left}/10 left · Reset in <time></time>`;updateClock();
+  get('.words-credit').innerHTML=`${ico('demonKey')} ${state.left}/10 left ${ico('roomTime')} Reset in <time></time>`;updateClock();
   get('.words-board').innerHTML=Array.from({length:7},(_,n)=>{
    const entry=guesses[n],text=entry?.word||(n===guesses.length&&!done?letters:'');
    return Array.from({length:5},(_,i)=>{
@@ -59,7 +59,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   }).join('');
   for(const button of keys.querySelectorAll('button'))button.className=colors[button.dataset.key]||'';
   keys.hidden=done;
-  note.textContent=done?(won?'Correct! +'+state.keys+' Demon Keys':'The answer was '+answer):'Guess '+(guesses.length+1)+' / 7';
+  note.textContent=done?(won?state.keys?'Correct! +'+state.keys+' Demon '+(state.keys===1?'Key':'Keys'):'Correct! Daily key limit reached':'The answer was '+answer):'Guess '+(guesses.length+1)+' / 7';
   get('.words-over').innerHTML=done?`<strong>${gdText(answer,'gold')}</strong>
    <span>GD level ID ${id}</span><button class="primary" data-next-word>${gdText(mode==='daily'?'Play endless':'Next word')}</button>`:'';
  }
@@ -73,7 +73,10 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
     if(response.status===409){busy=false;return send('open',nextMode)}
     throw Error(result.error||'Could not load your board.');
    }
-   if(result.won&&action==='guess')readWallet().then(applyWallet).catch(()=>{});
+   if(result.won&&action==='guess'){
+    readWallet().then(wallet=>applyWallet(wallet,result.keys,note,'word/'+result.token))
+     .catch(()=>{if(dialog.open)note.textContent='Win saved. Reopen Mini Games to update your balance.'});
+   }
    if(!dialog.open)return;
    if(action!=='hint')letters='';mode=nextMode;state=result;offset=state.now-Date.now();render();
    if(action==='guess')sound.playGameReady(result.won?'gdComplete':'portalBloop2',{level:.55},()=>dialog.open);

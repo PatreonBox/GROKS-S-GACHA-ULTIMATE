@@ -1,8 +1,9 @@
+import {safeWord} from '../server/word-safety.mjs';
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {difficulties} from '../web/drop-access.js';
 const data=new URL('../web/data/',import.meta.url),entries=new Map(),extras=new Set();
-const allowed=w=>/^[A-Z]{5}$/.test(w)&&!/(.)\1\1/.test(w)&&!/(FUCK|SHIT|KILLU|BITCH|CUNT|NIGG|NAZI|WHORE|DICKS|PUSSY|TITTY|RAP(E|I)|SLUT|PORN|HENT[A-Z]|SEX|PENIS|HITLR|FAGG|ASSHO|IDIOT|METHS|JIHAD|BOOBS)/.test(w);
+const allowed=w=>safeWord(w)&&!/(.)\1\1/.test(w);
 function load(rows){
  for(const [id,title,creator,,downloads,,difficulty,,length] of rows){
   if(!difficulties.includes(difficulty))continue;

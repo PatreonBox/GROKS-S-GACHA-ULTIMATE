@@ -1,5 +1,8 @@
 import {audioPercent,onAudioLevels} from './audio-levels.js';
 import {button,profileCard,colorPortraits,esc} from './krillion-ui.js';
+import {applyCubeFace} from './cube-appearance.js';
+import {mixMs,passMs} from './orb-timing.js';
+import {seatAngles,rivalsInOrder} from './orb-seats.js';
 import {gdText} from './gd-text.js';
 
 const tools={
@@ -10,7 +13,7 @@ const tools={
  heal:['Recovery','Restore 1 HP. Works at 2 or 3 HP in stage 2.']
 };
 export const orbGuide=`<details class="kr-help"><summary>How to play &amp; rewards</summary>
- <p>Pick your own cube or a rival, then tap Pulse. Red costs the target 1 HP. Yellow is safe. A yellow on yourself gives you another turn. The timer plays for you if it runs out.</p>
+ <p>The mix shows the live and blank counts before each load. Pick a rival on the table or below it. Pulse self or pulse the highlighted rival. Red is live and costs the target 1 HP. Yellow is blank and safe. A yellow on yourself gives you another turn. The timer plays for you if it runs out.</p>
  <p>Tap a pad to use it before your pulse. Start with no items. Draw two on the second load and four on every load from stage 3. You keep unused items, including duplicates, up to eight. Recovery shuts down in stage 3. After five loads, every charge is red.</p>
  ${Object.values(tools).map(([name,info])=>`<p><b>${name}</b> · ${info}</p>`).join('')}
  <p>Win 1 Demon Key solo or 2 with players, up to 5 a day. Only multiplayer rooms can wager cards. The last cube standing takes the pot.</p>
@@ -61,25 +64,35 @@ function line(e,name){
  return actor+' '+descriptions[e.action];
 }
 export function mountOrb(root,{send,sound}){
- let packet,selected,scene,closed=false,lastSeq,locked=false,unlock;
+ let packet,selected,scene,closed=false,lastSeq,locked=false,unlock,view,cycle=0,ready=0;
+ let mixTimer,passTimer;
+ const remaining=()=>Math.max(0,ready-performance.now());
  const audio=effects(sound);
- root.innerHTML=`<div class="orb-seats"></div>
-  <div class="orb-table"><canvas aria-label="Orb table. Select a cube or an item."></canvas><div class="orb-counts"></div>
-   <div class="orb-read" aria-live="polite"></div><div class="orb-turn"></div></div>
-  <div class="orb-buttons"></div><div class="orb-tip" role="status"></div>
-  <div class="orb-command"></div>`;
+ root.innerHTML=`<div class="orb-table"><canvas aria-label="Orb table. Tap a rival to select them or tap an item."></canvas>
+   <div class="orb-flat"></div><div class="orb-mix" role="status" hidden></div></div>
+  <div class="orb-top"><div class="orb-seats"></div><div class="orb-hud">
+   <div class="orb-counts"></div><div class="orb-read" aria-live="polite"></div>
+   <label class="orb-view">View <select aria-label="Camera view"></select></label></div></div>
+  <div class="orb-deck"><div class="orb-turn"></div><div class="orb-buttons"></div>
+   <div class="orb-tip" role="status"></div><div class="orb-command"></div></div>`;
  const get=s=>root.querySelector(s);
+ // Account for wrapped controls, touch safe areas and changes after a win.
+ const footer=root.closest('.kr-dialog')?.querySelector('.kr-extras');
+ const layout=new ResizeObserver(()=>{get('.orb-deck').style.bottom=(footer.offsetHeight+7)+'px'});
+ if(footer)layout.observe(footer);
  const seat=id=>packet.room.players.find(p=>p.id===id);
  const name=id=>esc(seat(id)?.name||'Cube');
- const canMove=()=>!locked&&!packet.spectator&&packet.room.phase==='pulse'&&packet.room.orb.actor===packet.you;
+ const canMove=()=>!locked&&!remaining()&&!packet.spectator&&packet.room.phase==='pulse'&&packet.room.orb.actor===packet.you;
  const tip=t=>get('.orb-tip').textContent=t;
  function hover(i){
+  if(!canMove())return;
   const tool=tools[packet.room.orb.items?.[i]];
-  if(tool)tip(tool[1]);
+  tip(tool?tool[1]:'');
  }
  function choose(id){
-  if(!canMove()||!alive(seat(id)))return;
+  if(!canMove()||id===packet.you||!alive(seat(id)))return;
   selected=id;draw();scene?.select(id);
+  if(root.matches(':focus-within'))[...root.querySelectorAll('.orb-targets button')].find(el=>el.dataset.aim===id)?.focus({preventScroll:true});
  }
  function use(i){
   if(!canMove())return;
@@ -95,54 +108,114 @@ export function mountOrb(root,{send,sound}){
   if(closed)return;
   const world=await mod.orbWorld(get('canvas'),{choose,use,hover});
   if(closed){world.destroy();return}
-  scene=world;scene.update(packet,null,selected);get('.orb-table').classList.add('loaded');
- }).catch(e=>{if(!closed){get('.orb-table').classList.add('flat');console.warn('Orb table in fallback mode',e)}});
+  scene=world;scene.update(packet,null,selected,view,remaining());get('.orb-table').classList.add('loaded');
+ }).catch(e=>{if(!closed){get('.orb-table').classList.add('flat');flatTable();console.warn('Orb table in fallback mode',e)}});
  root.addEventListener('click',e=>{
   const el=e.target.closest('button');
   if(!el)return;
   if(el.hasAttribute('data-aim'))choose(el.dataset.aim);
   if(el.hasAttribute('data-pad'))use(Number(el.dataset.pad));
-  if(el.hasAttribute('data-pulse')&&canMove()&&alive(seat(selected)))send('pulse',{target:selected});
+  if(el.hasAttribute('data-pulse')&&canMove()){
+   const target=el.dataset.pulse==='self'?packet.you:selected;
+   if(alive(seat(target)))send('pulse',{target});
+  }
  });
  for(const type of ['pointerover','focusin'])root.addEventListener(type,e=>{
   const pad=e.target.closest('[data-pad]');
   if(pad)hover(Number(pad.dataset.pad));
  });
+ for(const type of ['pointerout','focusout'])root.addEventListener(type,e=>{
+  if(e.target.closest('[data-pad]'))tip('');
+ });
+ const picker=get('.orb-view select');
+ picker.onchange=()=>{view=picker.value;scene?.setView(view);flatTable()};
+ function flatTable(){
+  if(!packet||!get('.orb-table').classList.contains('flat'))return;
+  const {room:r}=packet,angles=seatAngles(r.players.length);
+  const angle=angles[r.players.findIndex(p=>p.id===view)]||0;
+  get('.orb-flat').innerHTML=r.players.map((p,i)=>{
+   if(!alive(p))return '';
+   const a=angles[i]-angle;
+   return `<button data-aim="${esc(p.id)}" style="left:${50+36*Math.sin(a)}%;top:${50+37*Math.cos(a)}%" class="${p.id===selected&&canMove()?'aimed':''}"><img src="${esc(p.cube.icon)}" alt="">${esc(p.name)}${p.id===r.orb.actor?'<i></i>':''}</button>`;
+  }).join('');
+ }
+ function reveal(o,ms){
+  const mix=get('.orb-mix'),[red,yellow]=o.counts;
+  clearTimeout(mixTimer);clearTimeout(passTimer);
+  mix.hidden=true;
+  if(!ms)return;
+  // Public counts are grouped by color. No hidden order is sent to the browser.
+  const dots=Array.from({length:red+yellow},(_,i)=>`<i class="${i<red?'live':'blank'}" style="--i:${i};--off:${i-(red+yellow-1)/2};--spin:${i%2?1:-1}"></i>`).join('');
+  mix.innerHTML=`<div class="orb-deal"><div class="orb-load">${gdText('Load '+o.cycle,'gold')}</div>
+   <div class="orb-samples" aria-hidden="true">${dots}</div>
+   <div class="orb-totals"><span>${red} live</span><span>${yellow} blank</span></div>
+   <div class="orb-mixing">Shuffling</div></div>`;
+  mix.style.setProperty('--mix-time',mixMs+'ms');
+  mix.style.setProperty('--mix-offset',(ms-mixMs)+'ms');
+  mix.hidden=false;
+  mixTimer=setTimeout(()=>{mix.hidden=true},Math.max(0,ms-420));
+  passTimer=setTimeout(()=>{if(!closed){ready=0;draw()}},ms+20);
+ }
+ function commands(you,o,active){
+  const rivals=rivalsInOrder(packet.room.players,you);
+  const chips=rivals.map(p=>`<button type="button" data-aim="${esc(p.id)}" aria-pressed="${p.id===selected}" aria-label="Target ${esc(p.name)}" ${active?'':'disabled'}>
+    <img src="${esc(p.cube.icon)}" alt=""><span>${esc(p.name)}</span>${p.id===selected?'<i>✓</i>':''}</button>`).join('');
+  const disabled=active?'':'disabled',power=o.amp?' ×2':'';
+  return `<div class="orb-targets" role="group" aria-label="Choose a rival"><strong>${rivals.length>1?'Choose target':'Target'}</strong>${chips}</div>
+    <div class="orb-actions"><button type="button" class="outline" data-pulse="self" ${disabled}>${gdText('Pulse self')}${power}</button>
+    <button type="button" class="primary" data-pulse="rival" ${disabled}>${gdText('Pulse')} <span>${name(selected)}</span>${power}</button></div>`;
+ }
  function draw(){
   const {room:r,you,spectator}=packet,o=r.orb,finished=r.phase==='finished';
   const myTurn=o.actor===you&&!spectator,me=seat(you),active=canMove();
-  const last=o.log.at(-1),label=finished?'Match complete':myTurn?'Your turn':name(o.actor)+'’s turn';
+  const last=o.log.at(-1),label=finished?'Match complete':remaining()?'Loading':myTurn?'Your turn':name(o.actor)+'’s turn';
   get('.orb-seats').innerHTML=r.players.map(p=>`<article class="card-tone-${p.style||0} ${p.id===o.actor&&!finished?'current':''} ${selected===p.id&&active?'aimed':''} ${!alive(p)?'lost':''}">
    ${profileCard(p,p.id===you)}${hearts(p.hp)}
    ${r.wager&&!spectator?`<small>${esc(p.stake?.title)}${p.away?' · Away':''} · ${p.leaves} focus losses</small>`:''}
-   ${!alive(p)?'<b>'+gdText(p.out?'Left':'Out')+'</b>':active?`<button data-aim="${esc(p.id)}" aria-pressed="${selected===p.id}" class="${selected===p.id?'primary':'outline'}">${gdText(selected===p.id?'Selected':p.id===you?'Self':'Target')}</button>`:p.bound?'<b>Cuffed</b>':''}
+   ${!alive(p)?'<b>'+gdText(p.out?'Left':'Out')+'</b>':p.bound?'<b>Cuffed</b>':''}
   </article>`).join('');
   colorPortraits(get('.orb-seats'),r.players);
-  get('.orb-counts').innerHTML=`<b>${o.counts[0]} red</b><b>${o.counts[1]} yellow</b><b>Stage ${o.round} · ${o.items?.filter(Boolean).length??0}/8</b>`;
+  get('.orb-counts').innerHTML=`<b>${o.counts[0]} live</b><b>${o.counts[1]} blank</b><b>Stage ${o.round} · ${o.items?.filter(Boolean).length??0}/8</b>`;
   get('.orb-read').innerHTML=(o.scan?`<b class="${o.scan}">Only you · ${o.scan}</b>`:'')+(o.amp?'<b>Pink · 2×</b>':'');
-  get('.orb-turn').innerHTML=`<strong>${label}</strong> ${last?line(last,name):'Select a cube, then pulse.'}`;
+  get('.orb-turn').innerHTML=`<strong>${label}</strong> ${last?line(last,name):myTurn&&!remaining()?'Blank on self keeps your turn.':''}`;
   get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>!k?'':`<button data-pad="${i}" class="outline pad-${k}" ${!active||!k?'disabled':''} title="${tools[k]?.[1]||''}">${gdText(tools[k]?.[0]||'Used')}</button>`).join('');
-  tip(finished?'':o.round===1?'Stage 1 · Count the charges. You’ll draw two items on the next load.':!alive(me)||spectator?'Watching the table':!myTurn?'Wait for your turn. Select a player card to open their profile.':'Use an item or pick a target. Yellow on yourself keeps the turn.');
+  tip('');
+  flatTable();
   get('.orb-command').innerHTML=finished?`<div class="orb-result">
    <strong>${gdText(r.winner?you===r.winner?'You win!':'Last cube standing':'Match void','gold')}</strong>
    <p>${r.winner?name(r.winner)+(r.keys?' · +'+r.keys+' Demon Key'+(r.keys===1?'':'s'):'')+(r.wager?' · Won the '+r.players.length+'-card pot':''):esc(r.reason)}</p>
    ${r.solo?button('replay','Play again',true):''} ${button(spectator?'close':'leave','Return to Fun')}</div>`:
-   active?`<button class="primary" data-pulse ${selected?'':'disabled'}>${gdText(o.amp?'Pulse ×2':'Pulse')} · ${selected===you?'Self':name(selected)}</button>`:'';
+   myTurn&&alive(me)?commands(you,o,active):'';
+  for(const chip of root.querySelectorAll('.orb-targets button')){
+   const player=seat(chip.dataset.aim);
+   if(player?.cube)applyCubeFace(chip.querySelector('img'),player.cube);
+  }
  }
  return {
   update(data){
+   const prior=packet;
    packet=data;
-   const o=data.room.orb;
-   if(!alive(seat(selected)))selected=data.room.players.find(p=>alive(p)&&p.id!==data.you)?.id||data.you;
+   const r=data.room,o=r.orb;
+   if(!prior||prior.room.code!==r.code){
+    view=data.spectator?'overhead':data.you;
+    picker.innerHTML=r.players.map(p=>`<option value="${esc(p.id)}">${p.id===data.you?'My seat':esc(p.name)}</option>`).join('')+'<option value="overhead">Overhead</option>';
+    picker.value=view;cycle=0;lastSeq=undefined;
+   }
+   if(!alive(seat(selected))||selected===data.you)selected=rivalsInOrder(r.players,data.you)[0]?.id;
    const latest=lastSeq!=null&&o.seq>lastSeq?[...o.log].reverse().find(e=>e.action!=='skip'&&e.seq>lastSeq):null;
    const move=latest?.action==='scan'&&latest.actor!==data.you?null:latest;
    lastSeq=o.seq;
+   if(cycle!==o.cycle||r.phase==='finished'){
+    cycle=o.cycle;
+    const ms=r.phase==='finished'?0:Math.max(0,(o.readyAt||0)-data.now);
+    ready=performance.now()+ms;reveal(o,ms);
+   }
    if(move){
     audio.event(move);locked=true;clearTimeout(unlock);
-    unlock=setTimeout(()=>{locked=false;draw()},move.action==='drink'?1160:730);
+    unlock=setTimeout(()=>{locked=false;draw()},move.action==='drink'?1160:move.action==='pulse'?passMs:730);
    }
-   scene?.update(data,move,selected);draw();
+   scene?.update(data,move,selected,view,remaining());draw();
   },
-  destroy(){closed=true;clearTimeout(unlock);scene?.destroy();audio.destroy()}
+  destroy(){closed=true;layout.disconnect();clearTimeout(unlock);clearTimeout(mixTimer);clearTimeout(passTimer);scene?.destroy();audio.destroy()}
  };
 }

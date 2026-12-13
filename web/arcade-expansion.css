@@ -174,11 +174,11 @@ body .kr-dialog .kr-scroll{height:calc(100dvh - 2 * var(--gd-rail-height));max-h
 .gd-words .words-keys [data-key]:not([class=hit],[class=near],[class=absent],[data-key=Enter],[data-key=Backspace]){background:#e6edf6;box-shadow:inset 0 -4px #abbad0,inset 0 3px white,0 2px #081932}
 .gd-words .words-keys [data-key].absent{background:#485166;box-shadow:inset 0 -4px #292e42,0 2px #081932}
 .gd-words .words-board{width:min(95%,calc((100dvh - 232px - 19dvh)*.71),440px);min-width:min(94%,157px)}
-.gd-words .words-board b{font-size:clamp(14px,3.4dvh,32px)}
+.gd-words .words-board b{font-size:clamp(17px,min(4dvh,10vw),38px)}
 .gd-words .words-board b .gd-text-art{font-size:inherit}
-.gd-words .words-keys button[data-key]:not([class~="near"],[class~="hit"],[class~="absent"],[data-key=Enter],[data-key=Backspace]) .gd-text-art{filter:brightness(.25);text-shadow:none}
-.gd-words .words-keys [data-key] .gd-text-art{font-size:clamp(12px,2.25dvh,21px)}
-.gd-words .words-keys [data-key=Enter] .gd-text-art{font-size:clamp(10px,1.7dvh,16px)}
+.gd-words .words-keys button[data-key]:not([class~="near"],[class~="hit"],[class~="absent"],[data-key=Enter],[data-key=Backspace]) .gd-text-art{filter:brightness(.61);text-shadow:none}
+.gd-words .words-keys [data-key] .gd-text-art{font-size:clamp(16px,min(3.05dvh,5vw),28px)}
+.gd-words .words-keys [data-key=Enter] .gd-text-art{font-size:clamp(10px,min(2.15dvh,2.9vw),20px)}
 .gd-words .words-frame section{padding-block:10px}
 @media(max-width:740px){
  .arcade-hub [data-feature=wordle] .wordle-art{left:63%;right:2%}

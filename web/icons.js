@@ -87,7 +87,15 @@ const uiArt={
  volume:'sound-on',muted:'sound-off',x:'close',exit:'exit',coinMine:'coin-mine',
  playerXp:'player-xp',minigames:'mini-games',gamePlay:'game-play',skillTree:'skill-tree',settings:'settings'
 };
+// Cropped at the native texture rectangles from the supplied GJ GameSheets 03 and 04.
+const arcadeArt={
+ roomFlag:'GJ_flagIcon',roomTime:'GJ_timeIcon',roomSeats:'GJ_sFriendsIcon',roomFriends:'accountBtn_friends',
+ profileFace:'GJ_profileButton',goldCup:'GJ_featuredIcon',silverCup:'GJ_trophyIcon',
+ roomStar:'GJ_starsIcon',roomRepeat:'GJ_attemptsIcon',royalCrown:'gj_dailyCrown'
+};
 export function ico(k){
+ if(k==='hostRoom')return '<img class="gd-ui-icon" src="/arcade-art/host-room.png" alt="">';
+ if(Object.hasOwn(arcadeArt,k))return '<img class="gd-ui-icon" src="/arcade-art/room/'+arcadeArt[k]+'.png" alt="">';
  const art={fire:'/interface-art/mine/gd/fire.webp',hammer:'/arcade-art/collectibles/GJ_hammerIcon_001.png',chart:'/assets/ui/economy-chart.png'};
  if(Object.hasOwn(art,k))return '<img class="gd-ui-icon" src="'+art[k]+'" alt="" aria-hidden="true">';
  if(k==='kingdom')return '<img class="gd-ui-icon" src="/interface-art/branding/winter-castle.webp" alt="" aria-hidden="true">';

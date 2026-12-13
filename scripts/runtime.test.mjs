@@ -220,6 +220,8 @@ test('The ship covers the bottom of its rider and the death burst expands into s
  assert(draws[0][3]/draws[1][3]>.47&&draws[0][3]/draws[1][3]<.51);
  assert.equal(draws[0][1]+draws[0][3]/2,draws[1][1]+draws[1][3]/2);
  assert(draws[0][2]<draws[1][2]&&draws[0][2]+draws[0][4]>draws[1][2]);
+ const face={width:128,height:128};drawArcadeShip(ctx,hull,face);
+ assert.equal(draws[2][0],face);assert.deepEqual(draws[2].slice(1),draws[0].slice(1));
  const [x,y]=shipTrailPoint({x:50,y:120,angle:0});
  assert.ok(x>31&&x<34&&y>124&&y<128);
  drawArcadeDeath(ctx,{x,y,age:.04});
@@ -3695,7 +3697,7 @@ test('Orb Roulette keeps scans private, rejects stale moves and handles the four
  r=await f.start(r);
  assert.equal(r.phase,'pulse');
  const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
- raw.core.seat=0;raw.core.bag=['yellow','red','red','red'];
+ raw.core.readyAt=0;raw.core.seat=0;raw.core.bag=['yellow','red','red','red'];
  raw.players[0].items=['scan','amp','drink','heal'];
  raw.players[1].hp=2;raw.players[2].hp=1;raw.players[3].hp=1;
  f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
@@ -3731,7 +3733,7 @@ test('Solo orbs support one to three AI rivals, single-use tools, skipped turns,
   let r=(await f.act(a,'solo',null,{kind:'orb',bots})).room;
   assert.equal(r.players.length,bots+1);
   const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
-  raw.core.bag=['red','yellow','red'];raw.players[0].hp=2;
+  raw.core.readyAt=0;raw.core.bag=['red','yellow','red'];raw.players[0].hp=2;
   raw.players[0].items=['cuffs','heal','drink','amp'];
   f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
   const target=r.players[1].id;
@@ -3768,11 +3770,13 @@ test('Orb stages draw with replacement, keep unused slots and refill after the e
  assert.deepEqual(r.orb.items,Array(8).fill(null));
  for(const count of [2,6,8]){
   const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
-  raw.core.bag=['yellow'];
+  raw.core.readyAt=0;raw.core.bag=['yellow'];
   f.sqlite.prepare('UPDATE krillion_rooms SET game=? WHERE code=?').run(JSON.stringify(raw),r.code);
   r=(await f.act(a,'pulse',r,{target:a.id})).room;
   assert.equal(r.orb.items.filter(Boolean).length,count);
  }
+ await f.act(a,'pulse',r,{target:a.id},409);
+ f.sqlite.prepare("UPDATE krillion_rooms SET game=json_set(game,'$.core.readyAt',0) WHERE code=?").run(r.code);
  await f.act(a,'use',r,{slot:8},400);
  r=(await f.act(a,'use',r,{slot:7,target:r.players[1].id})).room;
  assert.equal(r.orb.items[7],null);
@@ -3790,7 +3794,9 @@ test('Five-seat word race keeps words private, stops at the first solve and reje
  assert.equal(r.race.answer,undefined);assert.equal(r.race.used,undefined);
  const state=()=>JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
  const first=state().race.answer;
- const testWord=first==='GRIEF'?'LIMBO':'GRIEF';
+ const testWord='REBAR';
+ await f.act(b,'word',r,{word:'BITCH',attempt:0},400);
+ await f.act(b,'word',r,{word:'ZXYQX',attempt:0},400);
  r=(await f.act(b,'word',r,{word:testWord,attempt:0})).room;
  assert.equal(r.race.boards[1].rows[0].word,testWord);
  for(const x of [await f.act(a),await f.json(watcher,krApi+'?watch='+r.code)]){
@@ -3823,15 +3829,37 @@ test('Word race timeout uses each player’s best row and shares a positive tie'
  assert.deepEqual(r.race.results,[a.id,b.id]);assert.equal(r.race.boards[0].best,1);
 });
 test('Shop transactions validate prices, badges and privacy on the server',async t=>{
- const f=krFixture(t),[a,b]=f.users;
+ const f=krFixture(t),[b]=f.users;
+ const a=f.player('shoptest',40,{wallet:{gems:52,kingdom:{mana:5000},demonKeys:12}});
  const order=(id,buy,status=200)=>f.command(a,'profile.cosmetic',{id,type:'banner',buy,price:0},status);
  await order('banner-1',false,400);await order('banner-10',true,400);
  assert.equal((await order('banner-1',true)).wallet.gems,2);
  assert.equal((await order('banner-1',true)).wallet.gems,2);
+ await order('banner-4',true,400);
+ const afterAcu=(await order("banner-6",true)).wallet;
+ assert.equal(afterAcu.kingdom.mana,0);
+ assert.equal((await order("banner-2",true)).wallet.demonKeys,afterAcu.demonKeys-12);
+ await order('banner-1',false);
  const view=()=>f.json(b,'/api/players?player='+a.id+'&source=social');
  assert.equal((await view()).stats.look.banner,'banner-1');
  await f.command(a,'profile.privacy',{shareArmy:false,shareArcade:false});
  const publicView=(await view()).stats;
  assert.equal(publicView.army,undefined);assert.equal(publicView.arcade,undefined);
  assert.ok((await f.json(a,'/api/game?view=profile')).profile.army);
+});
+
+test('Geometry Wordle accepts dictionary guesses without adding them to GD answers or using turns on rejected guesses',async t=>{
+ const f=krFixture(t),[u]=f.users,path='/api/game?view=geometry-words';
+ for(const mode of ['daily','endless']){
+  const {token}=await f.json(u,path,{mode,action:'open'});
+  const send=(word,attempt,status)=>f.json(u,path,{mode,action:'guess',token,word,attempt},status);
+  for(const word of ['SHITZ','FUCKS','NUDES','POOPY','QXZQX','AAA','A B C'])await send(word,0,400);
+  const first=await send('rebar',0);
+  assert.equal(first.guesses.length,1);
+  assert.equal(first.guesses[0].word,'REBAR');
+  assert.equal(first.guesses[0].marks.length,5);
+  assert.equal(first.done,false);
+  await send('ReBaR',1,400);
+  assert.equal((await send('CRANE',1)).guesses.length,2);
+ }
 });

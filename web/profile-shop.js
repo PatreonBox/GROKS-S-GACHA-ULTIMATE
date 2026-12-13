@@ -8,6 +8,9 @@ import {profileCategories,cosmetics,ownsLook,equippedLook,lookClasses,balance} f
 
 const currency={gems:'<img class="gd-ui-icon" src="/assets/packs/gem.png" alt="Gems">',mana:ico('manaOrbs'),demonKeys:ico('demonKey')};
 const names={gems:'gems',mana:'mana',demonKeys:'Demon Keys'};
+const rarityIcons={Classic:'profileFace',Common:'roomStar',Rare:'silverCup',Epic:'goldCup',Legendary:'royalCrown'};
+const rarityTag=rarity=>`<span class="look-rarity" data-rarity="${rarity}">${ico(rarityIcons[rarity])}${rarity}</span>`;
+const amount=n=>n.toLocaleString('en-US');
 export function openStyleShop(wallet,sound,apply){
  const dialog=document.createElement('dialog');
  dialog.className='style-shop gd-list-board';
@@ -15,7 +18,7 @@ export function openStyleShop(wallet,sound,apply){
  dialog.innerHTML=`<header><h2>${gdText('Profile shop','gold')}</h2><div class="style-funds"></div><button data-back aria-label="Close">${ico('exit')}</button></header>
  <div class="studio-body"><section class="studio-left">
   <div class="preview-label">${gdText('Your player card')}</div><div class="shop-card"><img alt=""><div><b></b><small>Level ${playerProgress(wallet.playerXp).level}</small></div></div>
-  <h3></h3><p class="look-description"></p>
+  <div class="selected-rarity"></div><h3></h3><p class="look-description"></p>
   <button class="primary" data-purchase></button><p role="status" aria-live="polite"></p>
  </section><section class="studio-stock"><nav></nav><div class="style-grid"></div></section></div>`;
  const find=s=>dialog.querySelector(s);
@@ -28,24 +31,30 @@ export function openStyleShop(wallet,sound,apply){
  function show(){
   const current=equippedLook(wallet),item=cosmetics.find(x=>x.id===selected);
   const active=(current[type]??null)===selected,owned=!item||ownsLook(wallet,item);
-  const price=item&&!item.badge?item.price+' '+names[item.currency]:'';
+  const price=item&&!item.badge?amount(item.price)+' '+names[item.currency]:'';
   find('.style-funds').innerHTML=Object.keys(currency).map(k=>`<span title="${names[k]}">${currency[k]} ${balance(wallet,k).toLocaleString()}</span>`).join('');
   find('.shop-card').className='shop-card '+lookClasses({...current,[type]:selected});
+  find('.selected-rarity').innerHTML=rarityTag(item?.rarity||'Classic');
   find('h3').innerHTML=gdText(item?.name||'Classic','gold');
-  find('.look-description').textContent=active?'Equipped on your profile and player cards.':owned?'Unlocked · Ready to wear':item.badge||item.rarity+' · '+price;
+  find('.look-description').textContent=active?'Equipped on your profile and player cards.':owned?'Unlocked · Ready to wear':item.badge||price;
   button.innerHTML=gdText(active?'Equipped':owned?'Equip':item.badge?'Achievement':'Buy & equip');
+  if(!owned&&!item.badge&&balance(wallet,item.currency)<item.price){
+   find('.look-description').textContent=price+' · Need '+amount(Math.ceil((item.price-balance(wallet,item.currency))*10)/10)+' more';
+  }
   button.setAttribute('aria-disabled',String(active||Boolean(!owned&&(item.badge||balance(wallet,item.currency)<item.price))));
   for(const el of grid.children)el.setAttribute('aria-pressed',String((el.dataset.item||null)===selected));
  }
  function catalogue(){
   const current=equippedLook(wallet);
   find('nav').innerHTML=Object.entries(profileCategories).map(([id,label])=>`<button class="${type===id?'primary':'outline'}" data-type="${id}">${gdText(label)}</button>`).join('');
-  grid.innerHTML=[{id:null,name:'Classic'},...cosmetics.filter(i=>i.type===type)].map(item=>{
+  grid.innerHTML=[{id:null,name:'Classic',rarity:'Classic'},...cosmetics.filter(i=>i.type===type)].map(item=>{
    const owned=!item.id||ownsLook(wallet,item);
-   const action=(current[type]??null)===item.id?'Equipped':owned?'Owned':item.badge?'Achievement':currency[item.currency]+item.price;
-   return `<button class="look-option" data-item="${item.id||''}"><span class="look-swatch ${lookClasses({[type]:item.id})}"><b>${type==='font'?'Groksy':'◆'}</b></span>
-    <span>${item.name}</span><small>${action}</small></button>`;
+   const action=(current[type]??null)===item.id?'Equipped':owned?'Owned':item.badge?'Achievement':currency[item.currency]+'<span>'+amount(item.price)+'</span>';
+   return `<button class="look-option" data-item="${item.id||''}" data-rarity="${item.rarity}"><span class="look-swatch ${lookClasses({[type]:item.id})}">${type==='font'?'<b></b>':''}</span>
+    <span class="look-title">${item.name}</span>${rarityTag(item.rarity)}<small>${action}</small></button>`;
   }).join('');
+  // Usernames are plain text. The banner and frame swatches show the artwork alone.
+  for(const sample of grid.querySelectorAll('.look-swatch b'))sample.textContent=name;
   show();
  }
  dialog.addEventListener('click',async e=>{
@@ -63,7 +72,7 @@ export function openStyleShop(wallet,sound,apply){
   const buy=!!item&&!ownsLook(wallet,item);
   if(buy&&item.badge){note.textContent=item.badge+' to unlock this.';return}
   if(buy&&balance(wallet,item.currency)<item.price){note.textContent='You need more '+names[item.currency]+'.';return}
-  if(buy&&!confirm('Unlock '+item.name+' for '+item.price+' '+names[item.currency]+'?'))return;
+  if(buy&&!confirm('Unlock '+item.name+' for '+amount(item.price)+' '+names[item.currency]+'?'))return;
   busy=true;
   try{
    const response=await gameCommand('profile.cosmetic',{type,id:selected,buy});

@@ -53,3 +53,9 @@ The supplied GD-Decompiled snapshot documents the player's contact fields and bo
 The eleven selectable Army skies are Ultraviolet Shoals, Molten Circuit, Classic Blue, Amethyst Cave, Stormfall, Sunlit Surf, Orbital Void, Golden Temple, Purple Factory, Crystal Skyline and Foundry Skyline.
 
 Card difficulty portraits use the supplied UHD Demons in Between artwork by Krintop, with the tier mapping and frame definitions from [Demons in Between](https://github.com/hiimjasmine00/DemonsInBetween). The portrait and colored GDDL tile use the rounded [GD Demon Ladder](https://gdladder.com/) rating (Diversion and community contributors, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Featured, Epic, Legendary and Mythic treatments use GD rating metadata from [GDHistory](https://history.geometrydash.eu/), the ladder and the [rated-level archive](https://huggingface.co/datasets/yusp48/geometry-dash-levels).
+
+## Arcade controls and dictionary
+
+The clock, flag, friends, profile, attempts, large key, star, trophy and crown sprites under `web/arcade-art/room` are frames from the supplied GJ_GameSheet03 and GJ_GameSheet04 UHD atlases. The Word Race example uses GD Kingdom's existing lettering and scored tiles.
+
+The English guess list is a filtered subset of SCOWL via Debian hunspell-en-us. The attribution and license are in `server/english-guesses-LICENSE.txt`. Run `node scripts/english-guesses.mjs /usr/share/hunspell/en_US` to regenerate guesses offline. The separate GD catalogue supplies answers.

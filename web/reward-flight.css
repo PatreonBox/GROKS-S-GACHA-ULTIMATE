@@ -15,3 +15,15 @@
  padding:0;border:0;border-radius:0;background:none;font-size:clamp(14px,3.6vw,22px);
 }
 .inspect-status .coin-sale-receipt{font-size:clamp(.81rem,2.4vw,1.08rem)}
+
+/* A fixed destination keeps the key count clear of the pause and exit controls. */
+.reward-layer.arcade-pickup{z-index:2147483647}
+.reward-layer.arcade-pickup .reward-meters{right:auto;left:max(16px,env(safe-area-inset-left));justify-items:start}
+.reward-layer.arcade-pickup .reward-meter[data-kind=demonKeys]{
+ padding:7px 14px 7px 10px;gap:10px;border:2px solid #82eaff;border-radius:12px;
+ background:linear-gradient(#263b5d,#0a1732);box-shadow:0 0 0 2px #040a1e,0 5px #020818,0 0 15px #30afff91;
+ color:#fff;font:900 clamp(18px,2vw,24px)/1.1 Barlow,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 2px 2px black;
+ transform-origin:left top
+}
+.reward-layer.arcade-pickup .reward-meter[data-kind=demonKeys] img{width:48px;height:34px}
+.reward-layer.arcade-pickup .reward-meter[data-kind=demonKeys].key-landed{color:#ffea78;border-color:#fff08a;box-shadow:0 0 0 2px #291310,0 5px #020818,0 0 23px #ffcf4eab}

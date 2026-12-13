@@ -17,7 +17,7 @@ export const arcadePuzzleGames=[
   accent:'#8ce7ff',sizes:['5 × 5','10 × 10','15 × 15'],mount:mountNonogram},
  {id:'minesweeper',title:'Minesweeper',mode:'Mine hunt',description:'Read the faces, flag the mines and open every safe tile. Your first tap is always safe.',
   accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','30 × 16 · 99 mines'],mount:mountMinesweeper},
- {id:'wordle',title:'Geometry Wordle',mode:'Word puzzle',description:'Find the five-letter GD level or creator. Play the daily challenge or keep going with 3,000 names in endless mode.',accent:'#b1fe77'}
+ {id:'wordle',title:'Geometry Wordle',mode:'Word puzzle',description:'Guess a GD level or creator in seven tries. Five-letter English words count as guesses too.',accent:'#b1fe77'}
 ];
 import {remixes} from './remixes.js';
 export function arcadeTabs(category){
@@ -50,10 +50,10 @@ export function arcadeFeatured(game,difficulty,wallet){
  if(game.id==='wordle')return `<div class="arcade-featured" data-feature="wordle"><div class="remix-preview arcade-featured-art">${gameArt(game)}
   <div class="remix-poster-copy"><small>Five letters · Seven guesses</small><h2>${gdText(title,'gold')}</h2><p>${description}</p></div></div>
   <div class="kr-menu"><button class="primary" data-arcade-play="daily">${ico('gamePlay')}${gdText('Daily')} ${ico('demonKey')} +2</button>
-  <button class="outline" data-arcade-play="endless">${gdText('Endless')} ${ico('demonKey')} +1</button>
-  <button class="outline" data-krillion="host" data-fun-kind="words">${ico('gamePlay')}${gdText('Host race')}</button>
+  <button class="outline" data-arcade-play="endless">${ico('roomRepeat')}${gdText('Endless')} ${ico('demonKey')} +1</button>
+  <button class="outline" data-krillion="host" data-fun-kind="words">${ico('hostRoom')}${gdText('Host race')}</button>
   <button class="outline" data-krillion="join" data-fun-kind="words">${ico('slidePause')}${gdText('Join or resume')}</button>
-  <button class="outline" data-krillion="watch" data-fun-kind="words">${gdText('Spectate')}</button></div>
+  <button class="outline" data-krillion="watch" data-fun-kind="words">${ico('search')}${gdText('Spectate')}</button></div>
   <p class="mini-reward-window">${ico('demonKey')}${arcadeKeysLeft(wallet,'wordle')} / 10 Demon Keys left today · ${keyTimer()}</p></div>`;
  return '<div class="arcade-featured" data-feature="'+game.id+'"><div class="remix-preview arcade-featured-art">'+gameArt(game)+
   '<div class="remix-poster-copy"><small>'+game.mode+'</small><h2>'+gdText(title,'gold')+'</h2><p>'+description+'</p></div></div>'+
@@ -135,7 +135,7 @@ export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
      report('Saving win…');
      try{
       const {result:reward,wallet}=await gameCommand('puzzle.finish',{token:run.token,answer},'changed',{requestId});
-      applyWallet(wallet);
+      applyWallet(wallet,reward.demonKeys,board,requestId);
       report('Board clear! +'+reward.demonKeys+' Demon '+(reward.demonKeys===1?'Key':'Keys')+' · '+reward.keysRemaining+' / 10 left today');
      }catch(e){
       if(!root.contains(board))return;

@@ -31,6 +31,7 @@ import {cardFace as face,cardStat,frameTint,playableCard} from './card-frame.js'
 import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './arena-console.js';
 
 import {remixes,findRemix,findPlayableRemix,keyTarget,remixKeyReward} from './remixes.js';
+import {createArcadeReceipt} from './arcade-receipt.js';
 import {arcadeKeysLeft} from './arcade-keys.js';
 import {keyTimer,resetClock,arcadeCategories,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
@@ -59,6 +60,7 @@ const coin='<img src="/assets/packs/coin.png" class="battle-coin" alt="coins">';
 const colors=cardCategories.map(frameTint);
 const payoutRange=t=>arenas[t-1].map(amount=>short(coinReward(amount))).join('–');
 export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet,announce,onGuide}){
+ const arcadeReceipt=createArcadeReceipt({applyWallet,rewards,sound});
  let gym=false,arcadePage=false,trainee=0,trainingPicker=null,trainingGame=null;
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',squadEditor=null;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
@@ -627,7 +629,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    arcadeCategory=d.arcadeCategory;sound.play('select');render(el);return;
   }
   if(arcadePage&&(arcadeCategory==='fun'||d.funKind==='words')&&d.krillion&&!runner?.open){
-   runner=openKrillion({sound,mode:d.krillion,kind:d.funKind,applyWallet});
+   runner=openKrillion({sound,mode:d.krillion,kind:d.funKind,applyWallet:arcadeReceipt});
    runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)refreshCollection()},{once:true});
    return;
   }
@@ -642,7 +644,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   if(arcadePage&&'arcadePlay'in d&&selectedArcadeGame()&&!runner?.open){
    const game=selectedArcadeGame();
-   runner=openArcadeGame(game,{mode:d.arcadePlay,difficulty:arcadeLevels.get(game.id)||'normal',sound,applyWallet});
+   runner=openArcadeGame(game,{mode:d.arcadePlay,difficulty:arcadeLevels.get(game.id)||'normal',sound,applyWallet:arcadeReceipt});
    runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)render();if(visible&&arcadePage)root.querySelector('[data-arcade-play]')?.focus({preventScroll:true});},{once:true});
    return;
   }
@@ -657,7 +659,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const settle=command=>async(token,proof)=>{
     const {wallet:next,result}=await command(token,proof);
     if(result?.survivedSeconds!==undefined)arcadeRankings.refresh();
-    applyWallet(next);if(visible&&!playback)render();return result;
+    const origin=runner?.querySelector('.runner-frame,.tidal-frame,canvas');
+    arcadeReceipt(next,result?.demonKeys,origin,'remix/'+token+'/'+(result?.verifiedTicks??'result'));
+    if(visible&&!playback)render();return result;
    };
    const open=stage.id===tidalVideoId&&d.runner==='normal'?openTidalVideo:openRunner;
    runner=open(stage,{sound,avatar:equippedCube(wallet),mode:d.runner,onStart:mode=>startRemix(stage.id,mode),

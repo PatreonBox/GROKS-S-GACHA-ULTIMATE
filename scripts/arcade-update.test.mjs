@@ -723,3 +723,98 @@ test('Arena UHD effects choose different sprites and movement for gear, fire and
  assert.equal(new Set([...marks.values()].map(stamps=>stamps[0][0])).size,4);
  assert.notDeepEqual(marks.get('gear')[3].slice(2,4),marks.get('water')[3].slice(2,4));
 });
+
+import {cosmetics,orderLook} from '../web/profile-cosmetics.js';
+import {seatKeys,createArcadeReceipt} from '../web/arcade-receipt.js';
+import {safeWord} from '../server/word-safety.mjs';
+import english from '../server/english-guesses.json' with {type:'json'};
+import wordBank from '../server/word-bank.json' with {type:'json'};
+
+test('Shop level names, price floors, rarities and existing ownership remain consistent',()=>{
+ const banners=cosmetics.filter(c=>c.type==='banner');
+ assert.deepEqual(banners.slice(0,8).map(b=>b.name),['Bloodbath','ReTraY','B','ISpy','Nine Circles','Quanteuse Processing','Acu','poocu']);
+ assert.equal(banners[6].currency,'mana');
+ assert.equal(banners[6].price,5000);
+ for(const item of cosmetics){
+  assert.ok(['Common','Rare','Epic','Legendary'].includes(item.rarity));
+  if(!item.badge)assert.ok(item.price>=({mana:1000,gems:50,demonKeys:11})[item.currency]);
+  const w={cardStyle:{owned:[item.id]},kingdom:{mana:0},demonKeys:0,gems:0};
+  orderLook(w,{type:item.type,id:item.id,buy:true},assert.ok);
+  assert.equal(w.cardStyle[item.type],item.id);
+  assert.equal(w.gems+w.demonKeys+w.kingdom.mana,0);
+ }
+});
+test('Server word bank allows safe dictionary guesses and keeps all 3000 answers tied to a GD entry',()=>{
+ const words=new Set(english.split(' '));
+ assert.ok(words.size>6000);
+ for(const w of ['REBAR','SLATE','CRANE','APPLE','LIGHT','GRAPE','SHARE','BLOCK','CLASS','RAPID'])assert.ok(words.has(w),w);
+ for(const w of words)assert.ok(safeWord(w));
+ assert.equal(wordBank.answers.length,3000);
+ for(const [word,type,id] of wordBank.answers){
+  assert.ok(safeWord(word)&&word!=='REBAR'&&['Level','Creator'].includes(type)&&id>0);
+ }
+});
+test('Arcade pickup credits the correct recipient once and does not mutate a wallet',()=>{
+ for(const kind of ['words','orb','krillion']){
+  const room={kind,phase:'finished',winner:'b',keys:2};
+  assert.equal(seatKeys({room,you:'a'}),0);
+  assert.equal(seatKeys({room,you:'b'}),2);
+  assert.equal(seatKeys({room,you:'b',spectator:true}),0);
+ }
+ const room={kind:'guess',phase:'finished',winner:'a',keys:2,guess:{rewards:{a:2,b:1,c:0}}};
+ assert.equal(seatKeys({room,you:'b'}),1);
+ assert.equal(seatKeys({room,you:'c'}),0);
+ assert.equal(seatKeys({room:{...room,phase:'lobby'},you:'a'}),0);
+ const log=[],wallet=Object.freeze({demonKeys:89});
+ const receive=createArcadeReceipt({applyWallet:w=>log.push(w.demonKeys),sound:{keyReward:()=>log.push('sound')},
+  rewards:{reserve:(k,n)=>{log.push([k,n]);return n},launch:(ticket,origin,options)=>{assert.ok(options.front&&options.arcade);log.push(ticket);options.onLand()}}});
+ const old=globalThis.innerHeight,oldWidth=globalThis.innerWidth;
+ try{
+  globalThis.innerHeight=900;globalThis.innerWidth=1200;
+  receive(wallet,2,null,'won');receive(wallet,2,null,'won');receive(wallet,0,null,'no');
+  assert.deepEqual(log,[['demonKeys',2],89,2,'sound',89,89]);
+ }finally{globalThis.innerHeight=old;globalThis.innerWidth=oldWidth}
+});
+
+import {shuffle,startOrbs,orbMove,orbView} from '../server/orb-match.mjs';
+import {mixMs,passMs} from '../web/orb-timing.js';
+import {seatAngles,rivalsInOrder} from '../web/orb-seats.js';
+
+test('Orb shuffle can reach every permutation and keeps the order private throughout each reveal',()=>{
+ const outcomes=new Set();
+ for(let i=0;i<3;i++)for(let j=0;j<2;j++){
+  const picks=[i,j];
+  outcomes.add(shuffle([1,2,3],()=>picks.shift()).join(''));
+ }
+ assert.equal(outcomes.size,6);
+ const a={id:'a'},b={id:'b',bot:true},room={solo:true,players:[a,b]};
+ startOrbs(room,0);
+ assert.equal(room.deadline,mixMs+35000);
+ for(const spectator of [true,false]){
+  const visible=orbView(room,'a',spectator);
+  assert.equal(visible.bag,undefined);
+  assert.deepEqual(visible.counts,[2,3]);
+  assert.equal(visible.readyAt,mixMs);
+ }
+ const pulse=target=>({action:'pulse',target});
+ assert.throws(()=>orbMove(room,a,pulse('b'),mixMs-1),/shuffling/);
+ room.core.bag=['yellow','red'];
+ orbMove(room,a,pulse('a'),mixMs);
+ assert.equal(orbView(room,'a').actor,'a');
+ orbMove(room,a,pulse('b'),mixMs+1200);
+ assert.equal(b.hp,3);
+ assert.equal(orbView(room,'a').actor,'b');
+ assert.equal(room.core.readyAt,mixMs*2+1200+passMs);
+ assert.equal(room.deadline,room.core.readyAt+2400);
+ for(const p of room.players)assert.equal(p.items.filter(Boolean).length,2);
+});
+
+test('Orb seats face inward across the table and targets skip eliminated or departed rivals',()=>{
+ assert.deepEqual(seatAngles(4),[0,-Math.PI/2,Math.PI,Math.PI/2]);
+ assert.deepEqual(seatAngles(2),[0,Math.PI]);
+ const players=['a','b','c','d'].map(id=>({id,hp:4}));
+ const order=()=>rivalsInOrder(players,'c').map(p=>p.id);
+ assert.deepEqual(order(),['d','a','b']);
+ players[3].hp=0;players[0].out=true;
+ assert.deepEqual(order(),['b']);
+});

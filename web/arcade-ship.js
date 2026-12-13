@@ -1,7 +1,7 @@
 import {flightPalette} from './arcade-effects.js';
 
 const width=38,height=width*88/149,left=-width/2,top=-8;
-const cockpit={x:0,y:3.8,size:18.7};
+const cockpit={x:0,y:0,size:18.7};
 const exhaust={x:left+1,y:top+height*.64};
 const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
 const outline=[8,12,20];
@@ -34,9 +34,10 @@ export function shipTrailPoint({x,y,angle,mini}){
 
 export function drawArcadeShip(ctx,ship,cube,skin){
  const {primary,secondary,glow}=flightPalette(skin),{x,y,size}=cockpit;
- if(cube?.naturalWidth&&cube.naturalHeight){
-  const fit=size/Math.max(cube.naturalWidth,cube.naturalHeight);
-  const w=cube.naturalWidth*fit,h=cube.naturalHeight*fit;
+ const iw=cube?.naturalWidth??cube?.width,ih=cube?.naturalHeight??cube?.height;
+ if(iw&&ih){
+  const fit=size/Math.max(iw,ih);
+  const w=iw*fit,h=ih*fit;
   ctx.drawImage(cube,x-w/2,y-h,w,h);
  }else{
   ctx.fillStyle=primary;ctx.fillRect(x-size/2,y-size,size,size);

@@ -1,12 +1,21 @@
 import bank from './word-bank.json' with {type:'json'};
+import english from './english-guesses.json' with {type:'json'};
+import {safeWord} from './word-safety.mjs';
 import {reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 import {playerProgress} from '../web/player-progression.js';
 import {featureLevel} from '../web/level-access.js';
 import {arcadeKeysLeft,creditArcadeKeys} from '../web/arcade-keys.js';
 
-const byWord=new Map(bank.answers.map(([word,category,id,difficulty])=>[word,{category,id,difficulty}]));
-const answers=[...byWord.keys()],allowed=new Set([...answers,...bank.extras.split(' ')]);
+const byWord=new Map(bank.answers.filter(([word])=>safeWord(word)).map(([word,category,id,difficulty])=>[word,{category,id,difficulty}]));
+const answers=[...byWord.keys()],allowed=new Set([...answers,...bank.extras.split(' '),...english.split(' ')].filter(safeWord));
+function validateGuess(value,used){
+ if(typeof value!=='string'||!/^[a-zA-Z]{5}$/.test(value))reject('Enter five letters.');
+ const word=value.toUpperCase();
+ if(!allowed.has(word))reject('Try another five-letter English word, GD level or creator.');
+ if(used.includes(word))reject('You already tried that word.');
+ return word;
+}
 const dayMs=86400000;
 export function colorGuess(answer,word){
  const spare=[...answer],marks=Array(5).fill('absent');
@@ -55,10 +64,7 @@ export function playWords(sql,player,cmd,now=Date.now()){
  }
  if(action==='guess'){
   if(game.done)reject('This word is complete.',409);
-  if(typeof cmd.word!=='string'||!/^[a-zA-Z]{5}$/.test(cmd.word))reject('Enter five letters.');
-  const word=cmd.word.toUpperCase();
-  if(!allowed.has(word))reject('No matching GD word. Try another level or creator.');
-  if(game.guesses.includes(word))reject('You already tried that word.');
+  const word=validateGuess(cmd.word,game.guesses);
   game.guesses.push(word);
   game.won=word===game.answer;
   game.done=game.won||game.guesses.length>=7;
@@ -94,9 +100,9 @@ export function startWordRound(sql,r,now){
 export function raceView(r,viewer){
  const race=r.race;
  if(!race)return;
- const {category,difficulty}=byWord.get(race.answer);
+ const {category,difficulty}=byWord.get(race.answer)??{category:'GD',difficulty:'5 letters'};
  return {category,difficulty,round:race.used.length,results:race.results,
-  answer:r.phase==='race'?undefined:race.answer,
+  answer:r.phase==='race'?undefined:safeWord(race.answer)?race.answer:'Retired',
   boards:r.players.map(p=>({id:p.id,wins:p.wins,best:p.best,rows:p.rows.map(word=>({
    word:p.id===viewer?word:undefined,marks:colorGuess(race.answer,word)
   }))}))};
@@ -126,10 +132,7 @@ export function resolveWordRound(sql,r,now,solver){
 }
 export function raceGuess(sql,r,p,cmd,now){
  if(cmd.action!=='word'||r.phase!=='race'||p.rows.length>=7||cmd.attempt!==p.rows.length)reject('This guess has already closed.',409);
- if(typeof cmd.word!=='string'||!/^[a-zA-Z]{5}$/.test(cmd.word))reject('Enter five letters.');
- const word=cmd.word.toUpperCase();
- if(!allowed.has(word))reject('Try a five-letter GD level or creator.');
- if(p.rows.includes(word))reject('You already tried that word.');
+ const word=validateGuess(cmd.word,p.rows);
  p.rows.push(word);
  p.best=Math.max(p.best,racePoints(colorGuess(r.race.answer,word)));
  if(word===r.race.answer)return resolveWordRound(sql,r,now,p);

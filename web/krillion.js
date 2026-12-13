@@ -1,3 +1,4 @@
+import {seatKeys} from './arcade-receipt.js';
 import {mountRace,raceGuide} from './word-race.js';
 import {mountOrb,orbGuide} from './orb-table.js';
 import {guessGuide,guessScene,guessGrid} from './level-guess.js';
@@ -39,7 +40,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  function clock(){
   const r=data?.room,remaining=find('.kr-seconds');
   if(remaining&&r){
-   const left=Math.max(0,(r.deadline-time())/1000),sec=Math.ceil(left);
+   const left=Math.max(0,(r.deadline-Math.max(time(),r.orb?.readyAt||0))/1000),sec=Math.ceil(left);
    if(remaining.dataset.seconds!==String(sec)){
     remaining.dataset.seconds=sec;
     remaining.innerHTML=gdText(clockLabel(sec),'gold');
@@ -128,8 +129,8 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(info.dataset.label!==label){
    info.dataset.label=label;
    info.innerHTML=r?`<b>${gdText(data.spectator?'Watching':r.solo?'Solo':r.kind==='guess'?'Team':r.wager?'Card wager':'Friendly')}</b>
-    <strong>${gdText(label)}</strong>
-    ${r.phase==='finished'?'':'<span class="kr-clock"><img src="/assets/ui/history-clock.webp" alt=""><span class="kr-seconds"></span></span>'}`:'';
+    <strong>${r.kind==='words'?ico(r.phase==='lobby'?'roomSeats':r.phase==='finished'?'goldCup':'roomFlag'):''}${gdText(label)}</strong>
+    ${r.phase==='finished'?'':'<span class="kr-clock">' + ico('roomTime') + '<span class="kr-seconds"></span></span>'}`:'';
   }
   clock();
   const row=find('.kr-roster'),notice=find('.kr-notice');
@@ -181,6 +182,14 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   const active=playing(r),reveal=r.phase==='reveal';
   const row='<div class="kr-roster"></div>';
   const watcher=data.spectator;
+  if(r.phase==='finished'&&!watcher&&refreshed!==r.code){
+   refreshed=r.code;
+   const keys=seatKeys(data),receipt=['room',you,r.code,r.deadline].join('/');
+   readWallet().then(wallet=>{
+    const origin=main.querySelector('.race-verdict,.kr-result,.orb-result,.guess-result')||main;
+    applyWallet(wallet,keys,origin,receipt);
+   }).catch(()=>{refreshed='';if(dialog.open)error.textContent='Match saved. Reopen Mini Games to update your balance.'});
+  }
   const controls=watcher?button('close','Stop watching'):(r.wager?'':button('close','Minimize'))+button('forfeit',r.wager?'Forfeit wager':'Leave match');
   if(!sameScene)draft={...draft,text:'',chosen:null};
   if(r.phase==='lobby'){
@@ -193,7 +202,6 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    }
    find('[data-race-nav]').innerHTML=active?controls:'';
    race.update(data);status();
-   if(!active&&!watcher&&refreshed!==r.code){refreshed=r.code;readWallet().then(applyWallet).catch(()=>{})}
    return;
   }
   if(r.kind==='orb'&&r.orb){
@@ -203,13 +211,11 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    }
    find('[data-orb-nav]').innerHTML=active?controls:'';
    orbTable.update(data);
-   if(r.phase==='finished'&&!watcher&&refreshed!==r.code){refreshed=r.code;readWallet().then(applyWallet).catch(()=>{})}
    status();return;
   }
   if(r.kind==='guess'){
    main.innerHTML=row+guessScene(data,draft)+'<div class="kr-notice"></div><div class="kr-extras">'+(active?controls:'')+guessGuide+'</div>';
    if(active&&!index)updateGrid();
-   if(r.phase==='finished'&&!watcher&&refreshed!==r.code){refreshed=r.code;readWallet().then(applyWallet).catch(()=>{})}
    status();return;
   }
   if(!watcher&&!warmed){
@@ -253,10 +259,6 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
     jumped=r.turn;
     const distance=r.history.at(-1).scores.find(s=>s.id===you).distance;
     sound.playGameReady(cue(distance),{level:.78,recordedOnly:true},()=>dialog.open&&data?.room?.turn===r.turn);
-   }
-   if(r.phase==='finished'&&refreshed!==r.code){
-    refreshed=r.code;
-    readWallet().then(applyWallet).catch(()=>{});
    }
    if(!settings.open&&!matchMedia('(pointer: coarse)').matches){
     find('input[name="answer"]')?.focus({preventScroll:true});

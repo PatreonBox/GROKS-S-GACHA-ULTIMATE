@@ -1,14 +1,20 @@
+import {mixMs,revealDelay} from '../web/orb-timing.js';
 import {reject} from './game-http.mjs';
 import {cubeCatalog,cubeWithColors} from '../web/cube-catalog.js';
 
-const random=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+// Rejection sampling avoids modulo bias at every Fisher–Yates step.
+function random(n){
+ const limit=2**32-2**32%n,draw=new Uint32Array(1);
+ do{crypto.getRandomValues(draw)}while(draw[0]>=limit);
+ return draw[0]%n;
+}
 const alive=p=>!p.out&&p.hp>0;
 const active=r=>r.players.filter(alive);
 const nextId=()=>crypto.randomUUID();
 const colors=['red','yellow'];
-function shuffle(list){
+export function shuffle(list,pick=random){
  for(let i=list.length-1;i>0;i--){
-  const j=random(i+1);
+  const j=pick(i+1);
   [list[i],list[j]]=[list[j],list[i]];
  }
  return list;
@@ -21,7 +27,7 @@ function log(r,action,actor,props={}){
 function arm(r,now,retain=false){
  const o=r.core,p=r.players[o.seat];
  r.turn=nextId();
- r.deadline=now+(p.bot?2400:retain?Math.max(6500,r.deadline-now):35000);
+ r.deadline=Math.max(now,o.readyAt||0)+(p.bot?2400:retain?Math.max(6500,r.deadline-now):35000);
 }
 export function rivalCube(players){
  const choices=cubeCatalog.filter(c=>players.every(p=>p.cube?.kit!==c.kit));
@@ -38,9 +44,10 @@ export function dealItems(previous,phase,pool,pick=random){
  }
  return slots;
 }
-function refill(r){
+function refill(r,now){
  const o=r.core;
  o.cycle++;
+ o.readyAt=now+mixMs+revealDelay(o.cycle);
  const phase=Math.min(3,o.cycle);
  // The final circuit builds pressure until one cube remains.
  const red=o.cycle>5?6:phase+Math.ceil(active(r).length/2);
@@ -71,7 +78,7 @@ export function startOrbs(r,now){
  if(r.players.length<2||r.players.length>4)reject('Orb Roulette needs two to four cubes.');
  r.phase='pulse';r.core={cycle:0,seq:0,seat:r.solo?0:random(r.players.length),log:[],amp:false};
  for(const p of r.players){p.hp=4;p.bound=false;p.items=[]}
- refill(r);arm(r,now);
+ refill(r,now);arm(r,now);
 }
 function finish(r){
  const left=active(r);
@@ -85,6 +92,7 @@ export function offlineOrb(r,p,now){
 export function orbMove(r,p,cmd,now){
  const o=r.core;
  if(r.phase!=='pulse'||!alive(p)||p!==r.players[o.seat])reject('Wait for your turn.',403);
+ if(now<o.readyAt)reject('The orb is still shuffling.',409);
  const target=r.players.find(t=>t.id===cmd.target&&alive(t));
  const pulse=o.bag[0];
  const reveal=()=>{
@@ -112,7 +120,7 @@ export function orbMove(r,p,cmd,now){
   }else reject('Unknown item.');
   p.items[i]=null;
   log(r,item,p.id,detail);
-  if(!o.bag.length)refill(r);
+  if(!o.bag.length)refill(r,now);
   arm(r,now,true);return;
  }
  if(cmd.action!=='pulse'||!target)reject('Pick yourself or a glowing cube.');
@@ -122,7 +130,7 @@ export function orbMove(r,p,cmd,now){
  reveal();o.amp=false;
  const result=finish(r);
  if(result)return result;
- if(!o.bag.length)refill(r);
+ if(!o.bag.length)refill(r,now);
  if(target===p&&!damage)arm(r,now);else next(r,now);
 }
 export function orbTimeout(r,now){
@@ -144,7 +152,7 @@ export function orbView(r,id,spectator){
  const o=r.core;
  if(!o)return;
  const own=spectator?null:r.players.find(p=>p.id===id);
- return {actor:r.players[o.seat].id,round:Math.min(3,o.cycle),cycle:o.cycle,amp:o.amp,
+ return {actor:r.players[o.seat].id,round:Math.min(3,o.cycle),cycle:o.cycle,readyAt:o.readyAt,amp:o.amp,
   counts:colors.map(color=>o.bag.filter(c=>c===color).length),seq:o.seq,log:o.log,
   items:own?.items,scan:own?.scan};
 }

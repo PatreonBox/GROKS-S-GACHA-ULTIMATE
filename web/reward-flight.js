@@ -6,7 +6,7 @@ import {gdText} from './gd-text.js';
 const currencies={
  gems:{file:'gem',label:'Gems',badge:'gemLink',count:'gemCount',tint:'#9ae8ff'},
  coins:{file:'coin',label:'Coins',badge:'walletLink',count:'walletCount',tint:'#ffdf7e'},
- demonKeys:{src:'/assets/ui/demon-key.svg',label:'Demon Keys',badge:'demonKeyLink',count:'demonKeyCount',tint:'#a9dafa'},
+ demonKeys:{src:'/arcade-art/room/GJ_bigKey.png',label:'Demon Keys',badge:'demonKeyLink',count:'demonKeyCount',tint:'#a9dafa'},
  stars:{src:'/assets/gd-star.png',label:'Stars',badge:'kingdomStarBadge',count:'kingdomStarCount',tint:'#ffdc54'},
  mana:{src:'/assets/kingdom/mana-orbs.webp',label:'Mana',badge:'kingdomManaBadge',count:'kingdomManaCount',tint:'#79ecff'}
 };
@@ -85,7 +85,8 @@ export function createRewardFlight(format=headerAmount){
    if(el.title!==title)el.title=title;
   }
   const counter=meters.get(kind)?.counter;
-  if(counter&&counter.textContent!==label)counter.textContent=label;
+  const meterLabel=kind==='demonKeys'?exactAmount(value):label;
+  if(counter&&counter.textContent!==meterLabel)counter.textContent=meterLabel;
  }
  function balance(wallet){for(const kind of Object.keys(totals))if(Object.hasOwn(wallet,kind)){totals[kind]=wallet[kind]??0;paint(kind)}}
  function settle(ticket){
@@ -109,9 +110,14 @@ export function createRewardFlight(format=headerAmount){
   glint??=glintArt();
  }
  function topLayer(dialog){
-  if(dialog===coveringDialog)return;
+  if(dialog===coveringDialog&&layer.isConnected)return;
+  if(!dialog&&!layer.isConnected)document.body.append(layer);
   coveringDialog=dialog;
-  if(!dialog||typeof layer.showPopover!=='function')return;
+  if(!dialog)return;
+  if(typeof layer.showPopover!=='function'){
+   if(layer.parentNode!==dialog)dialog.append(layer);
+   return;
+  }
   if(layer.matches(':popover-open'))layer.hidePopover();
   layer.setAttribute('popover','manual');layer.showPopover();
  }
@@ -129,7 +135,9 @@ export function createRewardFlight(format=headerAmount){
   // separately from the animation and wallet updates.
   nextLayout=now+layoutCadence;
   const dialog=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
-  topLayer(dialog);
+  const arcade=bursts.some(b=>b.arcade);
+  layer.classList.toggle('arcade-pickup',arcade);
+  topLayer(dialog||(arcade?document.body:null));
   const active=new Map();
   for(const {kind,force} of bursts)active.set(kind,active.get(kind)||force);
   const floating=[];
@@ -155,6 +163,7 @@ export function createRewardFlight(format=headerAmount){
    changed.add(b.kind);
    b.onLand?.();
   }
+  if(b.arcade)badge?.classList.add('key-landed');
   if(b.streamed){
    const now=performance.now();
    if(now-lastCoinPulse<205)return;
@@ -236,7 +245,11 @@ export function createRewardFlight(format=headerAmount){
   }
   for(const kind of changed)paint(kind);
   if(bursts.length||queuedCoin)raf=requestAnimationFrame(frame);
-  else {raf=0;removeTimer=setTimeout(cleanup,Array.from(meters.values()).some(meter=>!meter.badge.hidden)?650:80)}
+  else {
+   raf=0;
+   const hold=layer.classList.contains('arcade-pickup')?1800:[...meters.values()].some(m=>!m.badge.hidden)?650:80;
+   removeTimer=setTimeout(cleanup,hold);
+  }
  }
  function cleanup(){
   clearTimeout(removeTimer);cancelAnimationFrame(raf);raf=0;layer?.remove();layer=canvas=ctx=meterStack=coveringDialog=null;width=height=nextLayout=0;
@@ -258,7 +271,7 @@ export function createRewardFlight(format=headerAmount){
   setup();
   if(!raf)raf=requestAnimationFrame(frame);
  }
- function launch(ticket,origin,{small=false,front=false,streamed=false,onLand}={}){
+ function launch(ticket,origin,{small=false,front=false,streamed=false,arcade=false,onLand}={}){
   if(!tickets.has(ticket))return;
   const amount=ticket.units/10,count=streamed?1:rewardSpriteCount(ticket.kind,amount);
   if(!count||document.hidden||!origin){settle(ticket);return}
@@ -268,11 +281,11 @@ export function createRewardFlight(format=headerAmount){
   const from=origin.getBoundingClientRect?rewardOrigin(origin):origin;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const spread=Math.min(26+count*5,innerWidth*.15);
-  const size=streamed?18:amount<1?13+5*amount:18+Math.min(6,Math.log2(amount+1));
+  const size=arcade?34:streamed?18:amount<1?13+5*amount:18+Math.min(6,Math.log2(amount+1));
   const sprites=Array.from({length:count},(_,i)=>({
    dx:(count>1?(i/(count-1)-.5)*spread*2:0)+(Math.random()-.5)*18,
    drop:12+Math.random()*26,kick:24+Math.random()*44,lift:24+Math.random()*88,
-   size:size*(.89+.22*Math.random()),twist:(Math.random()-.5)*1.6,phase:Math.random()*6,delay:i*15+Math.random()*22
+   size:size*(.89+.22*Math.random()),twist:(Math.random()-.5)*1.6,phase:Math.random()*6,delay:i*(arcade?95:15)+Math.random()*22
   }));
   // Settle the oldest flights when overlapping claims fill the screen.
   if(!streamed){
@@ -283,7 +296,8 @@ export function createRewardFlight(format=headerAmount){
     occupied-=old.sprites.length;settle(old.ticket);bursts.splice(i,1);
    }
   }
-  bursts.push({ticket,kind:ticket.kind,small,streamed,force:front,from,sprites,reduce,onLand,label:streamed?'':'+'+format(amount),at:performance.now()});
+  if(arcade)meters.get(ticket.kind)?.badge.classList.remove('key-landed');
+  bursts.push({ticket,kind:ticket.kind,small,streamed,arcade,force:front,from,sprites,reduce,onLand,label:streamed?'':'+'+format(amount),at:performance.now()});
   if(!raf)raf=requestAnimationFrame(frame);
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});

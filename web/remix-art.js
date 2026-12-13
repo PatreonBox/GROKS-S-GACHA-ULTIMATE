@@ -3,7 +3,7 @@ import {VIEW_HEIGHT as H,CEILING,FLOOR,beatPlatformY,tunnelAt,hazardsBetween,bee
 import {drillSprites} from './drill-sprites.js';
 import {arcadeCutout,arcadeSprites} from './arcade-sprites.js';
 import {starterCube} from './cube-catalog.js';
-import {arcadeCubePortrait} from './arcade-cube-art.js';
+import {arcadeCubePortrait,arcadeShipRider} from './arcade-cube-art.js';
 import {drawWave,drawWaveTrail} from './remix-wave.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
 import {arcadeExitPose,drawArcadeClear,drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
@@ -105,7 +105,8 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   remix.art||arenaScenePath(remix.levelId??remix.id)||'/assets/shots/'+remix.id+'.webp'),onReady);
  const normalBlock=image('/arcade-art/normal-block.webp',onReady);
  const ship=course.mode==='ship'||Boolean(course.dualAt),ball=course.mode==='ball',ufo=course.mode==='ufo';
- const icon=ball?image(arcadeSprites.ball,onReady):course.mode==='wave'&&!ship?null:arcadeCubePortrait(skin,onReady,{glow:!ship&&!ufo});
+ const icon=ship?arcadeShipRider(skin,onReady):ball?image(arcadeSprites.ball,onReady):
+  course.mode==='wave'?null:arcadeCubePortrait(skin,onReady,{glow:!ufo});
  const waveSprite=course.mode==='wave'?createTidalWaveSprite(skin,onReady):null;
  const rings=remix.mark==='RINGS';
  let paintedShip,paintedUfo,pinkOrb,bee,wallTiles,ringTiles,miniTiles;
