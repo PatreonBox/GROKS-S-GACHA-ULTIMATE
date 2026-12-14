@@ -1,4 +1,4 @@
-import {invitationPanel} from './invites.js';
+import {invitationPanel,waitingCounter} from './invites.js';
 import {setupMusic} from './player.js';
 import {festival,premiere} from './festival.js';
 import {clearOldRuns} from './opening.js';
@@ -8,7 +8,7 @@ const url=new URL(location.href),params=url.searchParams;
 params.delete('enter');
 const preview=params.has('preview'),music=setupMusic(preview),draw=festival(music);
 
-const invites=invitationPanel(params);
+const invites=invitationPanel(params),presence=waitingCounter();
 const welcome=el('earlyWelcome');
 let greeted=false;
 function greet(access){
@@ -105,11 +105,17 @@ function launch(src){
   if(!preview)music.start(null);
  });
 }
+function retireCountdown(access){
+ presence(0);
+ invites(false,access);
+ if(welcome.open){welcome.close();music.suspend(false)}
+}
 function showCountdown(access){
  const {releaseAt,serverNow}=access;
  clearTimeout(tick);
  const waiting=Number.isFinite(releaseAt)&&Number.isFinite(serverNow)&&releaseAt>serverNow;
  if(!waiting){
+  retireCountdown(access);
   let returning=false;
   if(!preview)try{
    returning=releaseAt&&sessionStorage.getItem('gdk.justOpened')===String(releaseAt);
@@ -134,6 +140,7 @@ function showCountdown(access){
  const end=performance.now()+releaseAt-serverNow;
  function paint(){
   const remaining=end-performance.now(),s=Math.max(0,Math.ceil(remaining/1000));
+  if(s)presence(welcome.open?0:s,access);
   const phase=s<=10?'final':s<=60?'minute':s<=3600?'hour':'ice';
   document.body.dataset.stage=phase;
   if(s<=60&&el('victory').preload==='none')el('victory').preload='auto';
@@ -145,7 +152,11 @@ function showCountdown(access){
   music.stage(phase,s!==lastSeconds&&s>0);lastSeconds=s;draw(phase,s);
   if(s)tick=setTimeout(paint,Math.max(25,remaining-(s-1)*1000+2));
   else if(preview)launch(clip);
-  else start();
+  else{
+   // Retire countdown controls immediately even if the opening check is slow.
+   retireCountdown(access);
+   start();
+  }
  }
  paint();
  return true;
@@ -186,7 +197,7 @@ async function start(){
   delete document.body.dataset.checking;
   clearOldRuns(access);
   const countdown=showCountdown(access);
-  if(!welcome.open)invites(countdown,access);
+  if(countdown&&!welcome.open)invites(true,access);
   el('rehearse').hidden=!access.owner;
   el('tester').hidden=!countdown||signedIn;
   el('tester').href=loginURL();

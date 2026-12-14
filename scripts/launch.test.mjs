@@ -1,6 +1,7 @@
 import {createDiscordAuth,officialGuildId} from '../server/discord.mjs';
 import {countdownInvites,inviteDetails} from '../server/referrals.mjs';
 import {grantDiscordKeyBonus,playerNotifications} from '../server/game-notifications.mjs';
+import {launchHype} from '../web/title/invites.js';
 import {impact} from '../web/title/celebration.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,6 +56,40 @@ test('A real opening clears playtest progress only, exactly once across restarts
  assert.equal(scheduleLaunch(DB,opening,()=>now+200).check(),false);
  assert.equal(value().coins,31415);
 });
+test('Opening resets owner, testers and ordinary saves across multiple pages, including scores',t=>{
+ const {DB,sqlite,count,row}=fixture(t);
+ const insert=sqlite.prepare(`INSERT INTO game_profiles(player_id,owner,revision,wallet,updated_at,ranking_xp,
+  collection_power,power_version,collection_rep,last_request,leaderboard_excluded) VALUES(?,?,6,?,1,42000,1200,10,30,'request',?)`);
+ const score=sqlite.prepare("INSERT INTO game_arcade_scores VALUES(?,'training','saw',80,12)");
+ const wallet=JSON.stringify({...newWallet(),coins:45000,playerXp:42000,demonKeys:800,kingdom:{tower:{level:3}},
+  tutorial:{phase:'done'},campaign:{one:true},achievements:{all:true},arcadeWins:{wordle:20},puzzleRun:{token:'old'}});
+ for(let i=0;i<205;i++){
+  const id=i?'player-'+i:'owner';
+  insert.run(id,'discord:'+id,wallet,Number(i===0));
+  score.run(id);
+ }
+ let now=opening-1;
+ const launch=scheduleLaunch(DB,opening,()=>now);
+ assert.equal(launch.check(),false);
+ assert.equal(count('game_arcade_scores'),205);
+ now=opening;
+ assert.equal(launch.check(),true);
+ assert.equal(count('game_profiles'),206);
+ assert.equal(count('game_arcade_scores'),0);
+ const players=sqlite.prepare("SELECT * FROM game_profiles WHERE player_id!='test'").all();
+ assert.equal(players.length,205);
+ for(const player of players){
+  assert.deepEqual(JSON.parse(player.wallet),{...newWallet(),cardsRevision:7});
+  assert.equal(player.revision,7);
+  assert.equal(player.ranking_xp,0);
+  assert.equal(player.collection_power,null);
+  assert.equal(player.collection_rep,null);
+  assert.equal(player.power_version,0);
+  assert.equal(player.last_request,null);
+ }
+ assert.equal(row("SELECT leaderboard_excluded FROM game_profiles WHERE player_id='owner'").leaderboard_excluded,1);
+});
+
 test('If any step fails even the receipt rolls back and the next request retries',t=>{
  const {DB,count,value,sqlite}=fixture(t);
  let now=opening-900;
@@ -271,6 +306,15 @@ test('Countdown Discord verification saves 15 keys once, independent of referral
  assert.equal(scheduleLaunch(DB,opening,()=>now+2).check(),false);
  assert.equal((await verify(joined.session)).result,'verified');
  assert.equal((await grantDiscordKeyBonus(DB,profile(friend),friend,now+3)).keyBonus,undefined);
+});
+
+test('Countdown hype changes at the exact thresholds and expires at opening',()=>{
+ for(const [seconds,base] of [[3601,12],[3600,17],[601,17],[600,21],[1,21]]){
+  assert.equal(launchHype(seconds,0),base);
+  assert.equal(launchHype(seconds,4),base+4);
+ }
+ assert.equal(launchHype(0,12),0);
+ assert.equal(launchHype(-1,12),0);
 });
 
 test('Countdown presence counts visible browsers and signed-in accounts once and expires stale tabs',async t=>{

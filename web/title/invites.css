@@ -5,6 +5,11 @@
  background:linear-gradient(#164077,#06163b);box-shadow:0 0 0 .12em #05132e,0 .22em #041032;text-shadow:0 .12em #030c22}
 #waiting:before{content:"";width:.61em;aspect-ratio:1;border-radius:50%;background:#8eff60;box-shadow:0 0 .53em #67ff63}
 #waitingTotal{color:#baff70}
+.launchScore{display:inline-flex;align-items:center;gap:.32em;border-left:.1em solid #84ccff85;padding-left:.55em;margin-left:.22em;color:#ffe677}
+.launchScore img{width:1.37em;height:1.37em;object-fit:contain}
+@media(max-width:760px) and (orientation:portrait){
+ .launchMeta{flex-direction:column;gap:.52em}
+}
 @media(max-width:650px){
  .launchMeta{gap:.42em}
  #launch .launchMeta:has(#waiting:not([hidden])) time{font-size:min(.68em,2.93vw);letter-spacing:.01em}

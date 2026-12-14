@@ -3,24 +3,38 @@ const format=code=>code.toUpperCase().match(/.{1,5}/g).join('-');
 const handle=row=>row.username?'@'+row.username:'Private player';
 const normalize=text=>text.trim().replace(/[\s-]/g,'').toLowerCase();
 
-function waitingCounter(){
+const eligible=auth=>auth.launchReset==='scheduled'&&!auth.banned;
+
+// Only the event score gets the countdown boost. Presence is always a head count.
+export function launchHype(seconds,online){
+ return seconds>0?online+(seconds<=600?21:seconds<=3600?17:12):0;
+}
+export function waitingCounter(){
  const badge=el('waiting'),label=el('waitingTotal');
- const base=12;
- let enabled=false,view='',timer;
+ const score=el('launchHype');
+ let seconds=0,online=null,view='',timer;
+ function paint(){
+  if(!seconds||online===null){badge.hidden=true;return}
+  const next=launchHype(seconds,online).toLocaleString('en-US');
+  if(score.textContent!==next)score.textContent=next;
+  badge.hidden=false;
+ }
  async function ping(key){
   let delay=10000;
   try{
    const response=await fetch('/api/launch-presence?view='+key,{
     method:'POST',cache:'no-store',signal:AbortSignal.timeout(5000)
    });
-   if(response.status===204){delay=2000;return}
-   if(!response.ok)throw Error();
+   if(response.status===204)delay=2000;
+   if(!response.ok||response.status===204)throw Error();
    const {waiting}=await response.json();
-   if(view!==key||!Number.isSafeInteger(waiting)||waiting<0)return;
-   label.textContent=(base+waiting).toLocaleString('en-US');
-   badge.hidden=false;
+   if(view!==key)return;
+   if(!Number.isSafeInteger(waiting)||waiting<0)throw Error();
+   online=waiting;
+   label.textContent=waiting.toLocaleString('en-US');
+   paint();
   }catch{
-   if(view===key)badge.hidden=true;
+   if(view===key){online=null;paint()}
   }finally{
    if(view===key)timer=setTimeout(()=>ping(key),delay);
   }
@@ -28,25 +42,25 @@ function waitingCounter(){
  function leave(){
   if(!view)return;
   const key=view;
-  view='';clearTimeout(timer);badge.hidden=true;
+  view='';clearTimeout(timer);online=null;badge.hidden=true;
+  label.textContent=score.textContent='';
   try{navigator.sendBeacon('/api/launch-presence?left=1&view='+key)}catch{}
  }
  function sync(){
-  if(!enabled||document.hidden)return leave();
-  if(!view&&crypto.randomUUID){
-   if(!label.textContent)label.textContent=String(base);
-   badge.hidden=false;
-   view=crypto.randomUUID();ping(view);
-  }
+  if(!seconds||document.hidden)return leave();
+  if(!view&&crypto.randomUUID){view=crypto.randomUUID();ping(view)}
+  paint();
  }
  document.addEventListener('visibilitychange',sync);
  window.addEventListener('pagehide',leave);
  window.addEventListener('pageshow',sync);
- return show=>{enabled=show;sync()};
+ return (remaining,auth)=>{
+  seconds=remaining>0&&eligible(auth)?remaining:0;
+  sync();
+ };
 }
 
 export function invitationPanel(params){
- const presence=waitingCounter();
  const hub=el('inviteHub'),sheet=el('inviteSheet'),code=el('inviteCode'),entry=el('inviteEntry');
  const form=el('inviteForm'),notice=el('inviteStatus'),toast=el('inviteReward');
  const initial=params.get('invites'),ref=params.get('ref');
@@ -181,8 +195,7 @@ export function invitationPanel(params){
  hub.onclick=open;
  return (countdown,auth)=>{
   const changed=signedIn!==auth.signedIn||!active;
-  active=countdown&&auth.launchReset==='scheduled'&&!auth.banned;
-  presence(active);
+  active=countdown&&eligible(auth);
   hub.hidden=discord.hidden=!active;signedIn=auth.signedIn;
   if(!active){
    clearTimeout(timer);fetching?.abort();toast.hidden=true;
