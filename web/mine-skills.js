@@ -49,6 +49,7 @@ const layers=[
   run(scratchArt,'cycle','Scratch Cycle','overdrive',100_000_000,['scratch',20],{doubles:['scratch','mint'],workMs:minutes(30)},'2× Scratch and Shopkeeper output'),
   make('tools','prismdies','Prism Dies','resonance',180_000_000,['foundry',2],{doubles:['press','spider','mint']},'2× Saw Press, Spider Grab and Shopkeeper output')
  ],
+ [run('/interface-art/invest/user.png','gdInvest','GDInvest','cycle',150_000_000,['scratch',20],{workMs:minutes(30)},'Unlock the global market. Trade six assets with your coins.')],
  [
   hit('orbs','pulsedriver','Pulse Driver','prismtap',630_000_000,['reactor',25],{tap:460,tapRateBp:40},'+460 coins and 0.4% of base machine output per tap'),
   run('moon','nightshift','Night Shift',['cycle','prismdies'],1_350_000_000,['foundry',10],{rate:100},'+100% machine income'),
@@ -117,13 +118,15 @@ const positions={
  titan:[82,7.15,92,2.93], overdrive:[50,7.28,77,3.27], resonance:[19,8.2,28,4.48], prismtap:[82,8.55,91,4.4],
  cycle:[49,8.73,63,4.41], prismdies:[16,9.62,45,4.44], pulsedriver:[82,9.97,92,5.85], nightshift:[50,10.07,45,5.92],
  fusion:[16,11.04,27,5.91], echo:[82,11.35,76,5.91], refraction:[48,11.55,60,5.76], embercrew:[19,12.44,11,6.35],
- precision:[54,12.93,62,7.25], moonprint:[18,13.83,29,7.25], parallel:[48,14.45,44,7.29], counterweight:[82,13.83,77,7.31],
+ gdInvest:[63,10.01,77,4.54], precision:[54,12.93,62,7.25], moonprint:[18,13.83,29,7.25], parallel:[48,14.45,44,7.29], counterweight:[82,13.83,77,7.31],
  archive:[17,15.23,12,8.04], mirrorpress:[49,15.95,36,8.69], kinetic:[83,15.23,92,7.23], vaultseal:[17,16.64,14,9.55],
  catalyst:[49,17.37,52,8.73], shockwave:[83,16.66,90,8.68], secondwind:[17,18.05,29,10.03], tempered:[82,18.1,71,9.41],
  seismic:[48,18.83,49,10.19], feedback:[17,19.52,24,11.58], royaldies:[82,19.56,87,10.54], goldenstrike:[49,20.33,58,11.59],
  mintengine:[20,21.08,39,12.65], grandforge:[79,21.11,77,12.28],
 };
 export const mineSkills=layers.flat().map(skill=>{
- const [x,row,wideX,wideRow]=positions[skill.id];
+ const [x,baseRow,wideX,wideRow]=positions[skill.id];
+ // In the narrow three-column tree the investment branch needs its own row.
+ const row=baseRow>=10.07?baseRow+1.22:baseRow;
  return {...skill,x,row,wideX,wideRow,purchaseXp:Math.min(120,10+Math.floor(6*Math.log10(skill.price)))};
 });

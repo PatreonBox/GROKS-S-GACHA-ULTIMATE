@@ -130,18 +130,10 @@
 .mine-unlock p{margin:0;color:#ffe5bd;font-size:clamp(11px,1.3vw,14px)}
 .mine-goal{display:grid;align-content:center;gap:10px}
 .mine-goal h2{margin-bottom:7px}
-.mine-goal label{display:block;margin-bottom:4px;color:#ffe1b7;font-size:clamp(11px,1.3vw,14px)}
-.mine-goal-controls{display:flex;flex-wrap:wrap;gap:7px}
-.mine-goal-controls input,dialog.coin-code input{
+dialog.coin-code input{
  color:#fff2d7;background:#4b291b;border:2px solid #c68b50;border-radius:6px;min-height:42px;
  min-width:8ch;width:14ch;max-width:100%;padding:6px 8px;font:normal 16px/1.2 var(--gd-print-font);
 }
-.mine-goal-controls input[aria-invalid=true]{border-color:#ff9c97}
-.mine-goal-controls button{min-height:42px;padding:5px 9px;font-size:clamp(11px,1.4vw,15px)}
-.mine-goal-summary{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;font-size:clamp(11px,1.3vw,14px)}
-.mine-goal-summary[hidden],.mine-goal-summary [hidden],.mine-goal-summary span:empty{display:none}
-.mine-goal-summary strong{color:#ffe08d}
-.mine-goal-summary span,.mine-goal-summary small{color:#ffe4bd}
 .mine-dashboard progress{
  appearance:none;display:block;box-sizing:border-box;width:100%;height:13px;
  border:2px solid #fff1e2;border-radius:10px;background:#361b12;box-shadow:0 0 0 1px #35180f;overflow:hidden;

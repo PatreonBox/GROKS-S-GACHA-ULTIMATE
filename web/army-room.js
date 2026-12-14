@@ -1,6 +1,7 @@
 import {gameCommand,gameRead} from './game-client.js';
 import {ico} from './icons.js';
 import {playableCard} from './card-frame.js';
+import {libraryButton,openSongs} from './music-picker.js';
 import {laneAudio} from './lane-audio.js';
 import {gdText} from './gd-text.js';
 import {armySeries,armyTrialIds,findArmySeries,seriesCleared,seriesKeyPlan,seriesStageGems,seriesFinaleReward,seriesUnlocked,startArmyBattle} from './army-trilogy.js';
@@ -66,7 +67,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  function build(){
   root.innerHTML=`<div class="lane-shell">
    ${battleNavigation('army',playerProgress(wallet().playerXp).level)}
-   <div class="lane-title"><h2>${gdText('Army Mode')}</h2><span class="lane-heading"></span></div>
+   <div class="lane-title"><h2>${gdText('Army Mode')}</h2><span class="lane-heading"></span>${libraryButton}</div>
    <div class="lane-stage">
     <div class="lane-hud">
      <div class="lane-bank"><div>${ico('coin')}<strong class="lane-cash"></strong></div><span class="lane-meter"><i></i></span><small class="lane-rate"></small></div>
@@ -503,6 +504,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const b=e.target.closest('button');
   if(!b||!open||b.disabled)return;
   const d=b.dataset;
+  if('openSongs'in d){openSongs('army',root);return}
   if(d.lane==='audio'){sound.toggle();return}
   if(d.lane==='continue-series'){$('dialog').close();group=laneTier(series);listSeries();return}
   if(d.lane==='continue-battle'){$('dialog').close();launch();return}
@@ -554,6 +556,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(open)document.addEventListener('gdlb-game-sound',syncAudio);
   else document.removeEventListener('gdlb-game-sound',syncAudio);
   if(!open){
+   root.dispatchEvent(new Event('close'));
    checkpointNow();audio.dispose();revision++;cancelAnimationFrame(frame);observer?.disconnect();$('dialog')?.close();field?.dispose();field=null;
    root.replaceChildren();return;
   }

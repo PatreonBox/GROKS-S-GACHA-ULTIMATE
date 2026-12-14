@@ -1,0 +1,52 @@
+.music-folder,.song-folder,.music-folder>span:first-child{display:inline-flex;align-items:center;justify-content:center}
+.music-folder>span:first-child,.song-folder{width:49px;height:43px;flex:none;background:url(/interface-art/music-folder.png) 50% 9%/145% auto no-repeat;border-radius:38%;filter:drop-shadow(1px 2px 0 #170c24)}
+body button.music-folder{gap:8px;min-height:53px;padding:4px 14px;font-size:16px;--gd-plate:var(--gd-violet)}
+.mix-selected{font:600 14px system-ui;color:#fff1a8;text-align:center}
+.mix-track[hidden]{display:none!important}
+dialog.song-picker.gd-list-board{--gd-board-surface:linear-gradient(165deg,#6b4c90,#2a2452);width:min(710px,97vw);max-width:98vw;max-height:94dvh;overflow:hidden;background:var(--gd-board-surface);border:none;padding:clamp(17px,3.6vw,30px);color:white}
+.song-picker[open]{display:flex;flex-direction:column;gap:10px}
+.song-picker::backdrop{background:#0a071a9e}
+.song-picker .gi-top{padding:0}
+.song-picker .gi-top h2{font-size:clamp(16px,4vw,28px)}
+.song-picker .iconbtn{margin-left:auto}
+.song-filters,.song-choices{display:grid;gap:10px;grid-template-columns:1.3fr 1fr}
+.song-filters label{display:grid;gap:6px;min-width:0;color:#f1dfff;font:16px var(--gd-print-font)}
+.song-filters select{width:100%;min-width:0;max-width:100%;height:40px;padding:5px 18px 5px 9px;color:white;background-color:#302449;border:2px solid #ba94d5;border-radius:8px;font:600 14px system-ui}
+.song-current{font:600 15px system-ui;color:#fff08d}
+.song-picker .song-list{overflow:auto;overscroll-behavior:contain;border-radius:9px;background:#1a1335af;padding:0 10px 10px;scrollbar-color:#cf8af7 #231742;min-height:60px}
+.song-picker h3{position:sticky;top:0;z-index:1;color:#9df9ff;background:#231845;font:18px var(--gd-print-font);margin:0 -10px 6px;padding:10px}
+.song-picker button[data-song-id]{display:flex;align-items:center;gap:9px;padding:8px 11px;min-height:45px;background:#40386b;border:2px solid #7567a4;color:white;border-radius:8px;text-align:left;box-shadow:inset 0 -3px #19152e66;font:700 15px system-ui}
+.song-picker .song-list button{width:100%;margin-bottom:6px}
+.song-picker button[data-song-id][aria-pressed=true]{background:#2d6339;border-color:#bcff63}
+.song-picker button[data-song-id] i{margin-left:auto;flex:none}
+.song-picker button[data-song-id] img{width:23px}
+.song-picker button[data-song-id] small{color:#f5edff}
+.song-picker p{margin:0;color:#f8dfff;font:500 13px system-ui}
+.drop-pad{display:contents}
+.drop-pad [data-direction]{display:none}
+.drill-touch button[data-direction]::before,.runner-touch::before,.drop-pad [data-direction]::before{content:"";width:39px;height:33px;display:inline-block;vertical-align:middle;margin-right:6px;background:url('/interface-art/move.png') center/contain no-repeat}
+.drill-touch button[data-direction=right]::before,.drop-pad [data-direction=right]::before{transform:scaleX(-1)}
+.drill-touch button[data-direction=jump]::before,.runner-touch::before{background-image:url('/interface-art/jump.png')}
+@media(pointer:coarse),(max-width:770px){
+ .difficulty-controls .drop-pad{display:flex;gap:6px;grid-column:1/-1;flex:1 1 100%;min-width:0}
+ .difficulty-game .difficulty-console .drop-pad button[data-direction]{display:grid;place-items:center;min-width:45px;min-height:43px;touch-action:none;padding:4px;user-select:none}
+ .drop-pad button[data-direction]::before{margin:0}
+ .drop-pad [data-difficulty-drop]{flex-grow:3}
+ .drill-touch button[data-direction]::before,.runner-touch::before{width:31px;height:27px}
+ .drill-touch,.runner-touch{align-items:center!important}
+}
+@media(max-width:520px),(max-height:540px){
+ .song-picker[open]{gap:6px}
+ .song-picker button[data-song-id] small{display:none}
+ .song-filters label{font-size:12px}
+ .song-picker button[data-song-id],.song-filters select,.song-current{font-size:13px}
+ .song-picker .iconbtn img{width:34px}
+ .song-picker .gi-top{gap:5px}
+}
+@media(max-height:470px){
+ .song-picker .gi-top h2{font-size:15px}.song-picker .song-folder,.song-picker p{display:none}
+ .song-picker .gi-top{position:absolute;right:18px;top:17px}.song-picker .gi-top h2{display:none}
+ .song-picker .song-filters{margin-right:45px}.song-picker .song-filters label{font-size:0;gap:0}
+ .song-picker .song-filters select{height:34px}
+ .song-picker button[data-song-id]{min-height:36px}
+}

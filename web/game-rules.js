@@ -313,7 +313,7 @@ const rules={
  }},
  'profile.cosmetic':{run:({w,args})=>orderLook(w,args,requireRule)},
  'profile.privacy':{run:({w,args})=>{
-  const setting={hidden:'profileHidden',shareKingdom:'shareKingdom',shareBestCard:'shareBestCard',shareBadges:'shareBadges',shareArcade:'shareArcade',shareArmy:'shareArmy'};
+  const setting={hidden:'profileHidden',shareKingdom:'shareKingdom',shareBestCard:'shareBestCard',shareBadges:'shareBadges',shareArcade:'shareArcade',shareArmy:'shareArmy',shareInvest:'shareInvest',shareEconomy:'shareEconomy'};
   const entries=Object.entries(args);
   requireRule(entries.length&&entries.every(([key,value])=>Object.hasOwn(setting,key)&&typeof value==='boolean'),'Choose a profile visibility setting.');
   for(const [key,value] of entries){

@@ -12,7 +12,7 @@ export function laneAudio(sound){
  }
  function begin(lane){
   dispose();active=lane;hurtAt=koAt=0;prepare();
-  track=arcadeTrack('music/uphill',sound);track.play();
+  track=arcadeTrack('music/uphill',sound,'army');track.play();
  }
  function clip(name,level,pan=0,lane=active){
   if(sound.enabled)sound.playGameReady(name,{level,pan,recordedOnly:true},()=>active===lane);

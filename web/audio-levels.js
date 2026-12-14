@@ -1,7 +1,7 @@
 const testAudio=typeof location!=='undefined'&&new URLSearchParams(location.search).has('gd-test');
 const preferenceStorage=()=>testAudio?sessionStorage:localStorage;
 const storageKey='gdlb.audioLevels';
-const defaultPercent=key=>key==='music'?44:50;
+const defaultPercent=key=>key==='music'?30:50;
 const changes=new EventTarget();
 const valid=value=>Number.isInteger(value)&&value>=0&&value<=100;
 function readLevels(){

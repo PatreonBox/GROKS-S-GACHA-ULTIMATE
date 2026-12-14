@@ -1,3 +1,5 @@
+import {libraryButton,openSongs} from './music-picker.js';
+import {songName} from './soundtracks.js';
 import {audioPercent,onAudioLevels,setAudioPercent,toggleAudioChannel} from './audio-levels.js';
 import {ico} from './icons.js';
 import {gdText,setGdText} from './gd-text.js';
@@ -26,15 +28,17 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
   <button class="iconbtn" type="button" data-close-settings aria-label="Close settings">${ico('x')}</button></div>
   <button type="button" class="primary" data-enable hidden>${gdText('Enable sound')}</button>
   ${row('music','Music')}${row('sfx','Sound effects')}
-  ${music?`<section class="mix-track">
-   <div>${ico('musicNote')} ${gdText(playlist?music.title:'Soundtrack')}</div>
-   ${playlist?`<div class="mix-picks">${music.titles.map((title,i)=>`<button type="button" data-song="${i}" aria-pressed="false"><span>${i+1}</span>${title}</button>`).join('')}</div>
-    <label class="mix-option"><input type="checkbox" data-repeat>Loop this song</label>`:`<strong>${music.titles[0]}</strong>`}
+  ${music?libraryButton+'<div class="mix-selected"></div>':''}
+  ${playlist?`<section class="mix-track">
+   <div>${ico('musicNote')} ${gdText(music.title)}</div>
+   <div class="mix-picks">${music.titles.map((title,i)=>`<button type="button" data-song="${i}" aria-pressed="false"><span>${i+1}</span>${title}</button>`).join('')}</div>
+    <label class="mix-option"><input type="checkbox" data-repeat>Loop this song</label>
    </section>`:''}
   ${onMotion?`<label class="mix-option"><input type="checkbox" data-motion>${gdText('Reduce motion')}</label><p>Keep the cup still and turn off merge flashes.</p>`:''}
   ${matchTime?'<p data-match-time></p>':''}
   <button type="button" class="primary" data-done>${gdText('Done')}</button>`;
  const find=s=>sheet.querySelector(s);
+ if(music)find('[data-open-songs]').onclick=()=>openSongs(music.mode,sheet);
  const shortcuts=owner.querySelectorAll('[data-music-toggle]');
  const sliders=[...sheet.querySelectorAll('[data-gain]')];
  const ac=new AbortController();
@@ -57,7 +61,9 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
    mute.innerHTML=ico((key==='music'?'music':'audio')+(enabled?'On':'Off'));
    mute.setAttribute('aria-label',(enabled?'Mute ':'Unmute ')+input.getAttribute('aria-label'));
   }
+  if(music)find('.mix-selected').textContent=songName(music.mode);
   if(playlist){
+   find('.mix-track').hidden=music.custom;
    for(const btn of sheet.querySelectorAll('[data-song]'))btn.setAttribute('aria-pressed',String(+btn.dataset.song===music.index));
    find('[data-repeat]').checked=music.repeat;
   }
@@ -84,8 +90,8 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
  if(playlist){
   for(const btn of sheet.querySelectorAll('[data-song]'))btn.onclick=()=>music.select(+btn.dataset.song);
   find('[data-repeat]').onchange=()=>music.toggleRepeat();
-  music.onChange(sync);
  }
+ music?.onChange(sync);
  if(onMotion){
   const toggle=find('[data-motion]');
   toggle.checked=prefersSteadyCup();

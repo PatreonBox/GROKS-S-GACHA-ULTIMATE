@@ -1281,7 +1281,7 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
   insert.run(player_id,6508283,JSON.stringify({copies:0}));
   const stats=request('/api/game?view=profile',sessionCookie);
   assert.deepEqual((await (await worker.fetch(stats,configure(stats))).json()).profile,
-   {arcade:{clears:0,seconds:0,merge:0,saw:0,wordWins:0,orbWins:0},army:{trilogies:0,stages:0},look:{},rep:0,repPlace:1,badges:[],coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:campaignStages.length});
+   {invest:{locked:true},mine:0,arcade:{clears:0,seconds:0,merge:0,saw:0,wordWins:0,orbWins:0},army:{trilogies:0,stages:0},look:{},rep:0,repPlace:1,badges:[],coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:campaignStages.length});
   assert.equal((await (await game(sessionCookie)).json()).wallet.coins,150);
   for(let i=0;i<2;i++){
    const guide=new Request(to('/api/game'),{method:'POST',headers:{Cookie:sessionCookie,
@@ -2098,7 +2098,7 @@ test('owner-only access and hidden player rankings can be lifted without changin
   for(const asset of ['/title/credits.css','/title/art/ice.png','/assets/ui/close.webp','/interface-art/kingdom-panel.svg']){
    assert.equal((await read(asset)).status,200,asset);
   }
-  for(const url of ['/title/background.mp4','/title/dominating-boss.mp3']){
+  for(const url of ['/title/background.mp4','/title/dominating-boss.mp3','/arcade-audio/music/gdk-menu.mp3']){
    const range=await read(url,null,{Range:'bytes=0-9'});
    assert.equal(range.status,206);
    assert.equal((await range.arrayBuffer()).byteLength,10);
@@ -2976,9 +2976,9 @@ test('private tester seats bind to verified Discord identities and rankings show
  }finally{sqlite.close();}
 });
 
-test('music defaults to 44% and effects to 50% and can be adjusted independently all the way to silence',()=>{
+test('music defaults to 30% and effects to 50% and can be adjusted independently all the way to silence',()=>{
  const original=[audioPercent('music'),audioPercent('sfx')];let events=0;
- assert.deepEqual(original,[44,50]);
+ assert.deepEqual(original,[30,50]);
  const stop=onAudioLevels(()=>events++);
  try{
   setAudioPercent('sfx',25);setAudioPercent('music',0);

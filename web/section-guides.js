@@ -22,7 +22,7 @@ export const sectionGuides={
  ]},
  'demon-banners':{title:'Demon Banners',art:'/assets/faces/demon-hard.webp',steps:[
   ['Start with 30 Demon Keys','Open the Standard chest with one Demon Key, then flip its five cards. Earn keys from campaign clears and achievements. Draw rewards save as soon as you open a chest.'],
-  ['Unlock stronger banners','At Level '+features.demonSpecial.level+', Special costs two keys per draw and lets you feature a level. At Level '+features.demonPro.level+', Pro costs five keys and gives up to 20× odds for Legendary through Apex.'],
+  ['Unlock stronger banners','At Level '+features.demonSpecial.level+', Special costs two keys per draw and gives your chosen level 20× featured weight. At Level '+features.demonPro.level+', Pro costs five keys and gives up to 10× odds for Legendary through Apex.'],
   ['Check the guarantees','Each banner has separate '+demonPity.legendary+'- and '+demonPity.mythic+'-draw guarantees. Standard starts at Legendary and Mythic, with both rarities rising one step per banner tier.'],
   ['Review past openings','Open Gacha History to revisit completed pulls, including guaranteed cards and foils.']
  ]},
@@ -58,7 +58,8 @@ export const sectionGuides={
   ['Merge in batches','Use Multi-merge or Merge all to work through eligible duplicate pairs, strongest first.']
  ]},
  'coin-mine':{title:'Coin mine',art:'/assets/ui/coin-mine.webp',steps:[
-  ['Earn coins','Tap the coin to earn directly. Buy machines to build passive income.'],
+  ['Earn coins','Tap the coin to earn directly. Buy machines to build passive income up to 2 billion coins per second.'],
+  ['Try GDInvest','After Scratch Cycle, unlock GDInvest for 150 million coins. Open the invest app to trade at the same prices as everyone else. Watch your fees and returns in Portfolio.'],
   ['Collect after a break','Your machines store up to five hours of coins while you’re away. AFK Rewards shows what you earned when you return.']
  ]},
  'gem-upgrades':{title:'Gem upgrades',art:features.upgrades.art,steps:[
@@ -106,6 +107,7 @@ export const sectionGuides={
   ['Beat your best','Earn card XP and drill upgrades. Use How to Play inside each game for its controls.']
  ]},
  'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
+  ['Music Library','Open the gear in a game or pause menu to choose a soundtrack. Each game remembers your choice on this device.'],
   ['Geometry Dash','Tidal Wave, Bloodbath, B, and LIMBO have Normal and Endless courses with their own controls.'],
   ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Solve a daily or endless Geometry Wordle with seven guesses.'],
   ['Fun','In GDKrillion, rare answers launch your cube higher. Play solo or share a room code with up to three friends. Highest total wins. In Harder or Easier, the Haver picks a level. The Guesser asks questions and makes one final guess in ten minutes.'],

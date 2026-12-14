@@ -42,6 +42,9 @@
 #armyRoom .lane-pan button,#armyRoom .lane-x{display:grid;place-items:center;width:clamp(32px,3.2vw,48px);aspect-ratio:1;min-height:0;height:auto;background:none;border:0;padding:0;box-shadow:none;cursor:pointer}
 .lane-pan button img,.lane-x img{display:block;width:100%;height:100%;object-fit:contain}
 .lane-pan [data-lane=right] img{transform:scaleX(-1)}
+@media(pointer:coarse),(max-width:770px){
+ .lane-pan :is([data-lane=left],[data-lane=right]) img{content:url('/interface-art/move.png')}
+}
 .lane-pan [data-lane=audio]{margin-left:7px}
 .lane-stage[data-camera=wide]+.lane-health [data-lane=wide] img,.lane-stage[data-camera=follow]+.lane-health [data-lane=follow] img{filter:drop-shadow(0 0 4px #fbff87)}
 .lane-pan button:hover img,.lane-x:hover img{filter:brightness(1.2)}

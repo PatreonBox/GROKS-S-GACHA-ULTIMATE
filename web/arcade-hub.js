@@ -69,7 +69,7 @@ const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplet
  flag:['placeFlag',.8],reveal:['uiTap',.54],line:['drillPerfect',.42]};
 export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
  if(game.id==='wordle')return openWordGame({sound,applyWallet,mode});
- const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound);
+ const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound,game.id);
  dialog.className='arcade-game-dialog arcade-puzzle-dialog '+game.id+'-dialog';
  dialog.setAttribute('aria-labelledby','arcadeGameTitle');
  dialog.innerHTML=`<header class="arcade-game-header">

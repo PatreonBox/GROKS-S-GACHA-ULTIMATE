@@ -1,4 +1,6 @@
-import {musicVolume,onAudioLevels} from './audio-levels.js';
+import {addSongButton} from './music-picker.js';
+import {selection,findSong} from './soundtracks.js';
+import {audioPercent,musicVolume,onAudioLevels} from './audio-levels.js';
 import {setGdText} from './gd-text.js';
 
 const audioFile=file=>file.size>0&&(/^audio\//i.test(file.type)||/\.(mp3|m4a|wav|ogg|oga|flac|aac|opus|weba)$/i.test(file.name));
@@ -29,6 +31,24 @@ export function setupBackgroundMusic(sound){
  const loop=el('loop'),status=el('status'),audio=new Audio(),otherMusic=new Set();
  let tracks=[],selected=null,url=null,playing=false,notice='',db,loading,busy=false,generation=0;
  const repeat=el('repeat');
+ const menu=new Audio();
+ menu.preload='none';menu.loop=true;
+ addSongButton(dialog.querySelector('.music-library-actions'),dialog,'menu');
+ let menuSrc,menuBlocked=false;
+ function menuSync(){
+  const choice=selection('menu'),src=findSong(choice==='default'?'music/gdk-menu':choice)?.src;
+  const allowed=['','#menu','#leaderboard'].includes(location.hash)&&!document.hidden&&!otherMusic.size&&!playing&&sound.enabled&&audioPercent('music')>0;
+  if(!src||!allowed){menu.pause();return}
+  if(menuSrc!==src){menu.src=src;menuSrc=src}
+  menu.volume=audioPercent('music')/100;
+  if(menu.paused)menu.play().then(()=>{menuBlocked=false}).catch(e=>{menuBlocked=e.name==='NotAllowedError'});
+ }
+ for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{if(menuBlocked)menuSync()});
+ window.addEventListener('hashchange',menuSync);
+ document.addEventListener('gdk-song-change',menuSync);
+ document.addEventListener('gdk-section',menuSync);
+ window.addEventListener('pagehide',()=>menu.pause());
+
  try{loop.checked=localStorage.getItem(loopKey)==='on';repeat.checked=localStorage.getItem(repeatKey)==='on';}catch{}
  audio.loop=repeat.checked;
  repeat.onchange=()=>{
@@ -79,6 +99,7 @@ export function setupBackgroundMusic(sound){
    playing&&selected?'Playing '+title(selected.file):available?'Ready to play.':'Import MP3s or other audio files from this device.');
  }
  function sync(){
+  menuSync();
   audio.volume=mix?1:musicVolume(1);
   const request=++generation;
   if(!selected||!playing||document.hidden||otherMusic.size||!sound.enabled||!musicVolume(1))audio.pause();
@@ -175,6 +196,6 @@ export function setupBackgroundMusic(sound){
  document.addEventListener('gdlb-game-sound',sync);
  document.addEventListener('visibilitychange',sync);
  window.addEventListener('pagehide',()=>{generation++;audio.pause();});
- window.addEventListener('pageshow',sync);
+ window.addEventListener('pageshow',sync);menuSync();
  paint();
 }

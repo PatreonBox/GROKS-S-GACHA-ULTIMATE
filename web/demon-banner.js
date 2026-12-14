@@ -31,10 +31,10 @@ function bannerDifficultyWeight(index,category,level){
  if(weight===undefined)return 1;
  return level===undefined?weight:Math.round(weight*difficultyDropScale(difficulties.indexOf(category),level));
 }
-export const featuredOddsMultiplier=10;
+export const featuredOddsMultiplier=20;
 export const bannerSlideDifficulties=Object.freeze(difficulties.slice(1));
 export const keyBannerLevelCap=100;
-export const proOddsMultiplier=20;
+export const proOddsMultiplier=10;
 export const bannerLevelMultiplier=level=>1+Math.max(0,Math.min(keyBannerLevelCap,level))*.006;
 
 export function bannerGuarantees(id){

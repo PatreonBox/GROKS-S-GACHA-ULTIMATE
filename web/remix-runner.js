@@ -1,3 +1,4 @@
+import {arcadeTrack} from './arcade-track.js';
 import {musicButton} from './arcade-settings.js';
 import {drillSprites} from './drill-sprites.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
@@ -68,8 +69,9 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  let launch=0,ticks=0,trace=[],traceStart=0,token=null,keyFinale,finalSave;
  let interval=0,keysRemaining=0,nextCheckpoint=Infinity,keysEarned=0,xpEarned=0,checkpointSave;
  const loopMusic=musicTrack!=='future-funk'&&(course.musicLoop||!course.musicSync);
+ const alternative=arcadeTrack(null,sound,breakwater?'breakwater':'gd-'+remix.id);
  const music=remixMusic(musicTrack,sound,dialog.querySelector('[data-music]'),()=>phase==='running',
-  {loop:loopMusic,continuous:limbo,excerpt:course.musicExcerpt});
+  {loop:loopMusic,continuous:limbo,excerpt:course.musicExcerpt,alternative});
  const background=course.videoBackdrop&&!reduced?
   arcadeBackdropVideo(course.videoBackdrop,course.videoLead,!ball):null;
  if(course.videoBackdrop){
@@ -94,7 +96,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  const guide=installMinigameGuide(dialog,guideInfo,pause);
  let pausedFrom='running',pendingKey=null;
  const leave=()=>{if(endless)sendEndlessResult();exitLevel();};
- const gamePause=mountArcadePause(dialog,{sound,pause,resume,retry:restart,leave,exit:leave,
+ const gamePause=mountArcadePause(dialog,{sound,music:alternative,pause,resume,retry:restart,leave,exit:leave,
   pauseRetry:resultPanel.pauseRetry,leaveLabel:endless?'Save and leave':'Leave'});
  function resize(){
   if(closed)return;
@@ -222,7 +224,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  function finish(won,key=null){
   const died=!won&&phase!=='paused';
   const finishMusic=won&&musicTrack==='future-funk'&&!endless&&music?.playing;
-  if(!finishMusic)music?.pause();
+  alternative.pause();if(!finishMusic)music?.pause();
   keyFinale?.close();keyFinale=null;
   phase=won?'won':'lost';gamePause.running(false);pad.hidden=true;resetInput();buttons.replaceChildren();
   if(won){clearAt=performance.now();resultPanel.clear();}
@@ -358,7 +360,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  function songProgress(){return s.time+(practice?course.finale/course.speed:0);}
  function running(){
   waveHistory.length=0;pendingWaveCrash=false;lastInputAt=performance.now();
-  phase='running';gamePause.running(true);pad.hidden=false;buttons.replaceChildren();
+  phase='running';alternative.play();gamePause.running(true);pad.hidden=false;buttons.replaceChildren();
   message.textContent=s.dual&&!course.dualWave?'Hold to bring the ships together. Release to spread them apart.':
    course.mode==='wave'&&s.gravity<0?'Hold to dive. Release to climb.':(launch?'Get ready. ':'')+instruction+orbHint;
   if(course.musicSync)music?.start({seek:remixMusicTime(course,songProgress())});else music?.start();
@@ -395,7 +397,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
    }else setGdText(readout,'0%');
    practice=isPractice;s=newAttempt(course,practice?course.finale:0);resetInput();
    if(endless)setGdText(readout,endlessProgress());
-   music?.reset();
+   alternative.rewind();music?.reset();
    pendingKey=null;
    if(limbo)keyFinale=openLimboFinale(viewport,session.keySeed,(slot,won)=>{
     if(phase==='paused')pendingKey=[won,slot];else finish(won,slot);
@@ -411,7 +413,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  function pause(){
   if(phase!=='running'&&phase!=='key')return;
   if(pendingWaveCrash){pendingWaveCrash=false;finish(false);return;}
-  music?.pause();pausedFrom=phase;
+  alternative.pause();music?.pause();pausedFrom=phase;
   phase='paused';gamePause.running(false);pad.hidden=true;resetInput();cancelAnimationFrame(frame);
   message.textContent='Paused';background?.update(songProgress(),false,reduced);limboBackdrop?.update(s.time,false);
   buttons.replaceChildren();gamePause.show();
@@ -469,7 +471,7 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
  dialog.addEventListener('close',()=>{
   closed=true;resultPanel.reset();
   if(endless)sendEndlessResult();
-  keyFinale?.close();limboBackdrop?.close();background?.close();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop({finishEffects:true});
+  keyFinale?.close();limboBackdrop?.close();background?.close();alternative.destroy();music?.close();input.dispose();observer.disconnect();cancelAnimationFrame(frame);sound.stop({finishEffects:true});
   document.removeEventListener('visibilitychange',hidden);dialog.remove();
  },{once:true});
  resize();message.textContent=breakwater?instruction:

@@ -340,8 +340,8 @@ if (typeof document !== 'undefined') {
  setupPlayerMenu({loadStats:()=>gameRead('profile'),loadShowcase:()=>gameRead('profile-showcase'),
   searchCards:q=>gameRead('profile-card-search',{q}),saveShowcase:(kind,ids)=>gameCommand('profile.'+kind,{ids}),sendReport:body=>submit('/api/game/report',body),deleteAccount,
   loadSettings:async()=>{
-   const {profileHidden,shareKingdom,shareArcade,shareArmy,rareRevealMinimum}=await gameRead('wallet');
-   return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,shareArcade:shareArcade!==false,shareArmy:shareArmy!==false,rareRevealMinimum};
+   const {profileHidden,shareKingdom,shareArcade,shareArmy,shareInvest,shareEconomy,rareRevealMinimum}=await gameRead('wallet');
+   return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,shareArcade:shareArcade!==false,shareArmy:shareArmy!==false,shareInvest:shareInvest===true,shareEconomy:shareEconomy!==false,rareRevealMinimum};
   },savePrivacy:settings=>gameCommand('profile.privacy',settings),
   saveRareReveal:async minimum=>{
    const {wallet}=await gameCommand('settings.rare-reveal',{minimum},'settings');

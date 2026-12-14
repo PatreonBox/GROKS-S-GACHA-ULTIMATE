@@ -1,3 +1,5 @@
+import {mineWalletRate} from '../web/mine-economy.js';
+import {marketView,fillOrder,profilePortfolio} from './gd-invest.mjs';
 import {armySeries} from '../web/army-trilogy.js';
 import {publicGameStats,equippedLook} from '../web/profile-cosmetics.js';
 import {maxKingdom,toggleKingdomRage} from './kingdom-admin.mjs';
@@ -187,7 +189,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
  const cachedRep=position?.repUnits??record.collection_rep;
  const records=!powerIsCurrent(record)||cachedRep==null?await inventory(db,record.player_id):null;
  return {...publicGameStats(wallet),look:equippedLook(wallet),badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
-  coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
+  mine:mineWalletRate(wallet),coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
   ...(showBadges&&record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
   power:powerIsCurrent(record)?record.collection_power:collectionPower(records,wallet),
@@ -205,6 +207,7 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
  const battleGuard=['army.begin','arena.begin'].includes(action)?` AND NOT EXISTS(
   SELECT 1 FROM game_pvp_players q JOIN game_pvp_matches m ON m.id=q.match_id
   WHERE q.player_id=game_profiles.player_id AND m.finished=0)`:'';
+ const quoteGuard=action==='invest.trade'?' AND (SELECT tick FROM game_market WHERE id=1)=?':'';
  const editionUpdates=editions.length?JSON.stringify(editions):null;
  const editionGuard=editionUpdates?` AND NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN game_card_editions s
   ON s.level_id=json_extract(e.value,'$.id') AND s.finish=json_extract(e.value,'$.finish')
@@ -213,9 +216,13 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
  const statements=[db.prepare(`UPDATE game_profiles SET wallet=?, revision=?, last_request=?,updated_at=?,
   leaderboard_excluded=MAX(leaderboard_excluded,?),collection_rep=?,collection_power=?,power_version=?,ranking_xp=?
   WHERE player_id=? AND owner=? AND revision=? AND ${unbannedSql()}
-   AND NOT EXISTS(SELECT 1 FROM game_requests WHERE player_id=? AND request_id=?)`+transferGuard+editionGuard+battleGuard)
+   AND NOT EXISTS(SELECT 1 FROM game_requests WHERE player_id=? AND request_id=?)`+transferGuard+editionGuard+battleGuard+quoteGuard)
   .bind(serializeWallet(wallet),version,writeId,now,Number(admin),rep,power,rankingVersion,wallet.playerXp||0,
-   id,owner,record.revision,id,requestId,...(transferId?[transferId]:[]),...(editionUpdates?[editionUpdates]:[]))];
+   id,owner,record.revision,id,requestId,...(transferId?[transferId]:[]),...(editionUpdates?[editionUpdates]:[]),...(quoteGuard?[result.tick]:[]))];
+ if(quoteGuard&&!announcementAdmin)statements.push(db.prepare(`INSERT INTO game_market_holdings(player_id,symbol,units)
+  SELECT ?,?,? WHERE ${guard} ON CONFLICT(player_id,symbol) DO UPDATE SET units=excluded.units`)
+  .bind(id,result.symbol,wallet.invest.positions[result.symbol]?.units||0,id,version,writeId));
+ if(reset)statements.push(db.prepare('DELETE FROM game_market_holdings WHERE player_id=? AND '+guard).bind(id,id,version,writeId));
  if(editionUpdates)statements.push(db.prepare(`INSERT INTO game_card_editions(level_id,finish,last_number)
   SELECT json_extract(value,'$.id'),json_extract(value,'$.finish'),json_extract(value,'$.next')
   FROM json_each(?) WHERE ${guard} ON CONFLICT(level_id,finish) DO UPDATE SET last_number=excluded.last_number`)
@@ -374,6 +381,8 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(reset){
    wallet=resetWallet(wallet,resetKingdom,now);
    result={reset:true,resetKingdom};
+  }else if(action==='invest.trade'){
+   result=await fillOrder(db,wallet,args,now);
   }else if(passiveMine){
    if(action==='mine.return')result=reserveAwayMine(wallet,now,args.awayMs);
    else if(action==='mine.afk.claim'){
@@ -738,6 +747,8 @@ export function gameRoutes(readJson,hasArt){
      if(!current||activeBan(current)||current.player_id!==target)reject('This player profile is unavailable.',404);
      if(currentWallet.profileHidden&&!player.mine)reject('This player keeps their profile private.',403);
      const allowed=await socialPrivacy(db,viewer?.player_id,target,currentWallet);
+     if(player.mine||currentWallet.shareInvest===true)stats.invest=await profilePortfolio(db,currentWallet);
+     if(!player.mine&&currentWallet.shareEconomy===false){delete stats.coins;delete stats.gems;delete stats.mine;}
      if(!player.mine&&currentWallet.shareArmy===false)delete stats.army;
      if(!player.mine&&currentWallet.shareArcade===false)delete stats.arcade;
      if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}
@@ -765,6 +776,7 @@ export function gameRoutes(readJson,hasArt){
      ...(env.discordUser?{discordMembershipVerified:bonus.verified,discordKeyBonusClaimed:bonus.claimed}:{}),
      ...(bonus.keyBonus?{keyBonus:bonus.keyBonus}:{})},200,session.cookie);
    }
+   if(view==='invest')return json({invest:await marketView(db,normalizeWallet(JSON.parse(record.wallet)))});
    if(view==='kingdom-visitors'){const clock=Date.now();return json({'kingdom-visitors':{clock,...kingdomVisitors(JSON.parse(record.wallet),clock)}});}
    if(view==='army-run')return json({'army-run':JSON.parse(record.wallet).armyRun??null});
    if(view==='daily-rewards'){
@@ -826,9 +838,9 @@ export function gameRoutes(readJson,hasArt){
      ORDER BY title COLLATE NOCASE,level_id LIMIT 40`).bind(record.player_id,term,term).all();
     return json({'profile-card-search':results});
    }
-   if(view==='profile')return json({profile:await profileStats(db,record,await getCollectibleIds(),{
+   if(view==='profile')return json({profile:{...await profileStats(db,record,await getCollectibleIds(),{
     adminOwner,discordOnly:requiresSignIn,admin,discordRoles:env.discordRoles,testRankingOwners:env.testRankingOwners,rankHidden:env.playerLeaderboardHidden&&!env.testRankingOwners
-   })});
+   }),invest:await profilePortfolio(db,JSON.parse(record.wallet))}});
    reject('Unknown save view.');
   }catch(error){
    if(error instanceof GameRequestError)return json({error:error.message,...error.details},error.status);

@@ -1,3 +1,5 @@
+import {addSongButton} from './music-picker.js';
+import {statTabs} from './stat-tabs.js';
 import {demonSubtiersEnabled,setDemonSubtiers} from './visual-settings.js';
 import {setupProfileShowcase} from './profile-editor.js';
 import {compactStat,exactAmount} from './display-numbers.js';
@@ -47,6 +49,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
  const settings=document.getElementById('playerSettings'),privacy=settings.querySelectorAll('[data-profile-privacy]');
  const rareReveal=document.getElementById('rareRevealMinimum'),settingsStatus=document.getElementById('playerSettingsStatus');
  const settingsControls=[...privacy,rareReveal];
+ addSongButton(settings.querySelector('.audio-mix'),settings,'menu');
  const deletion=document.getElementById('deleteAccountForm'),username=deletion.elements.username;
  const deleteButton=deletion.querySelector('[type="submit"]'),deleteStatus=deletion.querySelector('[data-delete-account-status]');
  let deleting=false;
@@ -154,7 +157,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    globalRank.dataset.place=values.rank??'';
    globalRank.hidden=Boolean(values.rankHidden);
    document.getElementById('playerRepPlace').textContent=values.repPlace?'Rep rank #'+compactStat(values.repPlace):values.privateRank?'Private rank':'Unranked';
-   showcase.showStats(values);
+   statTabs(stats,values);showcase.showStats(values);
    statsStatus.textContent='';
   }catch(error){if(request===statsRequest)statsStatus.textContent=error.message;}
  });

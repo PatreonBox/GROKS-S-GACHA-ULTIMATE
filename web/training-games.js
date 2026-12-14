@@ -26,7 +26,7 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
  const drill=drillTypes[kind],forge=kind==='spike',saw=kind==='saw',portal=kind==='endurance';
  const dialog=document.createElement('dialog');
  dialog.className='drill-modal';dialog.style.setProperty('--drill',drill.color);dialog.setAttribute('aria-label',drill.name);
- const music=saw||portal?arcadeTrack(saw?'sonic-wave-full':'music/unity',sound):null;
+ const music=arcadeTrack(saw?'sonic-wave-full':portal?'music/unity':'music/creo-flow',sound,kind);
  const labels=forge?['Hold to charge']:saw?['Left','Right']:laneNames;
  dialog.innerHTML='<div class="drill-rail"><div><span>'+gdText('Endless training')+'</span><h2>'+gdText(drill.name)+'</h2><p class="drill-level"></p></div><div class="minigame-actions">'+arcadeSettingsButton+arcadePauseButton+helpButton+'<button type="button" data-exit aria-label="Close training">'+ico('exit')+'</button></div></div>'+
   '<div class="drill-stage"><canvas tabindex="0" aria-label="'+drill.name+' 3D playfield"></canvas><div class="drill-readout"><b data-score></b><span data-speed></span><span data-best></span></div>'+
@@ -290,6 +290,10 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
  }
  for(const padButton of pad.querySelectorAll('button')){
   const index=Number(padButton.dataset.lane);
+  const direction=labels[index];
+  padButton.setAttribute('aria-label',direction);
+  if(direction==='Left'||direction==='Right')padButton.dataset.direction=direction.toLowerCase();
+  else if(forge)padButton.dataset.direction='jump';
   padButton.onpointerdown=e=>{
    if(phase!=='running'||e.button!==0)return;
    e.preventDefault();canvas.focus({preventScroll:true});padButton.setPointerCapture(e.pointerId);

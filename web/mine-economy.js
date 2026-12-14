@@ -14,8 +14,12 @@ const doubleMilestones=3;
 const latePriceStarts=75;
 const latePriceTransition=20;
 const earlyPriceGrowth=1.13;
-const latePriceGrowth=1.04;
-const mineProductionVersion=3;
+const latePriceGrowth=1.025;
+const mineProductionVersion=4;
+export const maxMineRate=2_000_000_000;
+// Soft progression from 24 million to a fully upgraded mine including badges.
+const bendAt=24_000_000;
+const exponent=Math.log(maxMineRate/bendAt)/Math.log(107_297_450_431.2/bendAt);
 const machinePriceMultiplier=5,machineOutputMultiplier=4;
 export const mineVersion=mine=>mine?.productionVersion||1;
 const minePrice=base=>Math.ceil(coinPrice(base)*13/10);
@@ -81,26 +85,18 @@ export function mineRate(mine,boost=0,version=mineProductionVersion){
  const skills=boughtSkills(mine);
  const ratesPerSecond=mineMachines.reduce((sum,machine)=>sum+Math.round(machineOutput(mine,machine,skills,version)*2*coinDivisor),0);
  const bonus=skills.reduce((sum,skill)=>sum+((version<3?legacyRateBoosts[skill.id]:skill.rate)||0),0);
- return Math.floor(ratesPerSecond*(100+bonus)/100*(100+boost)/100)/(2*coinDivisor);
+ const raw=ratesPerSecond*(100+bonus)/100*(100+boost)/100/(2*coinDivisor);
+ // Also apply the ceiling to unsettled v3 intervals, including away storage.
+ const adjusted=raw<=bendAt?raw:bendAt*(raw/bendAt)**exponent;
+ return Math.min(maxMineRate,Math.floor((adjusted+1e-7)*2*coinDivisor)/(2*coinDivisor));
 }
 export const mineWalletRate=wallet=>mineRate(wallet.mine,achievementBoost(wallet,'mine'));
-export function mineSavingsGoal(wallet,target,coins=wallet.coins){
- if(!Number.isSafeInteger(target)||target<1)return null;
- const remaining=Math.max(0,roundCoins(target-coins)),rate=mineWalletRate(wallet);
- const seconds=remaining===0?0:rate?Math.ceil(Math.round(remaining*coinDivisor)*2/Math.round(rate*2*coinDivisor)):null;
- return {remaining,seconds};
-}
 export function mineUnlockProgress(mine){
  const machine=mineMachines.find(item=>!machineOwned(mine,item.id));
  if(!machine)return null;
  const required=byId.get(machine.id).parent||null,need=machine.after||0;
  const owned=required?machineOwned(mine,required.id):0;
  return {machine,required,owned,need,cost:machinePriceAt(machine,0),ready:owned>=need};
-}
-export function mineNextMachine(mine){
- const unlock=mineUnlockProgress(mine);
- if(unlock)return unlock.ready?unlock.machine:unlock.required;
- return mineMachines.findLast(machine=>machineOwned(mine,machine.id)<mineLevelCap);
 }
 export function mineMachineLock(mine,id){
  const machine=byId.get(id);
@@ -175,7 +171,7 @@ function mineState(wallet,now){
 function machinePriceAt(machine,owned){
  const early=Math.min(owned,latePriceStarts),late=Math.max(0,owned-latePriceStarts);
  const transition=Math.min(late,latePriceTransition);
- // Ease the purchase-to-purchase growth from 13% to 4% across the transition.
+ // Ease the purchase-to-purchase growth from 13% to 2.5% across the transition.
  const earlyGrowthRemaining=transition*(1-transition/(2*latePriceTransition));
  const growth=earlyPriceGrowth**early*latePriceGrowth**late*(earlyPriceGrowth/latePriceGrowth)**earlyGrowthRemaining;
  return machinePriceMultiplier*minePrice(Math.ceil(machine.price*growth));

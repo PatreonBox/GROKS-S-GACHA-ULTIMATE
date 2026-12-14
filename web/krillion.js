@@ -37,7 +37,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  let ping=0;
  const time=()=>Date.now()+offset;
  const clockLabel=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
- const music=arcadeTrack(kind==='words'?'puzzles':'fun',sound);
+ const music=arcadeTrack(kind==='words'?'puzzles':'fun',sound,kind);
  const settings=mountArcadeSettings(dialog,{music,sound,matchTime:()=>playing(data?.room)?clockLabel(Math.max(0,Math.ceil((data.room.deadline-time())/1000))):''});
  music.play();
  function clock(){

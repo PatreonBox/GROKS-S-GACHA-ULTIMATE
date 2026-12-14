@@ -288,6 +288,7 @@ function setSection(route){
  const selected=readRoute(route);
  if(section!==selected.section||activeTier!==selected.tier)$('results').replaceChildren();
  section=selected.section;activeTier=selected.tier;
+ document.dispatchEvent(new Event('gdk-section'));
  clearTimeout(timer);
  const topSection=section==='battle'&&activeTier==='arcade'?'arcade':section==='stars'||section==='demons'||section==='saved'?'leaderboard':section;
  document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('active',b.dataset.tab===topSection);if(b.dataset.tab===topSection)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});

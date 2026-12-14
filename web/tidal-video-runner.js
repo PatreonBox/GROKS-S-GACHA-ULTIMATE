@@ -1,3 +1,4 @@
+import {arcadeTrack} from './arcade-track.js';
 import {watchGameMusic} from './game-music-focus.js';
 import {arcadeExitSound,mountArcadeResult} from './arcade-result.js';
 import {arcadePauseButton,mountArcadePause} from './arcade-pause.js';
@@ -143,10 +144,12 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  let playClock=createTidalRunClock(),pendingImpact=false;
  let history=tidalFlightHistory();
  const trailPoint=(x,y)=>keepWavePoint(trail,x,y,tidalX);
- const gamePause=mountArcadePause(dialog,{sound,pause,resume:play,retry:start,leave:exitLevel,exit:exitLevel,
+ const alternative=arcadeTrack(null,sound,'gd-86407629');
+ alternative.onChange(syncAudio);
+ const gamePause=mountArcadePause(dialog,{sound,music:alternative,pause,resume:play,retry:start,leave:exitLevel,exit:exitLevel,
   pauseRetry:resultPanel.pauseRetry});
  function syncAudio(){
-  video.muted=!sound.enabled||!musicVolume(1);
+  video.muted=alternative.custom||!sound.enabled||!musicVolume(1);
   video.volume=primingAudio?0:musicVolume(1);
  }
  function paint(now=performance.now(),mediaTime=run.tick*tidalStep){
@@ -190,6 +193,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  function show(next,message){
   const waiting=next==='loading'||next==='buffering';
   phase=next;resultPanel.loading(waiting?message:'');output.textContent=waiting?'':message;back.hidden=next!=='crash'&&next!=='clear';
+  if(next==='running')alternative.play();else alternative.pause();
   gamePause.running(next==='running');
   action.hidden=next==='running'||next==='paused'||waiting;
   updateControls();
@@ -394,7 +398,7 @@ export function openTidalVideo(remix,{avatar=starterCube,sound,onStart,onResult}
  dialog.querySelector('[data-tidal-close]').onclick=exitLevel;
  dialog.addEventListener('close',()=>{
   closed=true;resultPanel.reset();stopFrame();input.dispose();
-  unwatchMusic();unwatchVolume();document.removeEventListener('gdlb-game-sound',syncAudio);
+  alternative.destroy();unwatchMusic();unwatchVolume();document.removeEventListener('gdlb-game-sound',syncAudio);
   document.removeEventListener('visibilitychange',visibilityChanged);
   video.pause();video.removeAttribute('src');video.load();dialog.remove();
   if(recordingUrl)URL.revokeObjectURL(recordingUrl);

@@ -1,3 +1,4 @@
+import {openInvest} from './invest-app.js';
 import {compactStat} from './display-numbers.js';
 import {gdText,setGdText} from './gd-text.js';
 import {ico} from './icons.js';
@@ -7,8 +8,8 @@ import {rewardOrigin} from './reward-flight.js';
 import {formatCoins,roundCoins} from './coin-economy.js';
 import {
  mineDiscovery,mineMachines,mineSkills,mineMilestone,mineLevelCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
- mineMachineRate,mineMachineLock,mineSkill,mineMilestoneProgress,mineUnlockProgress,mineTapBonus,mineNextMachine,
- mineEarnings,mineSavingsGoal,mineWorkLabel,quoteMachine,quoteMineSkill
+ mineMachineRate,mineMachineLock,mineSkill,mineMilestoneProgress,mineUnlockProgress,mineTapBonus,
+ mineEarnings,mineWorkLabel,quoteMachine,quoteMineSkill
 } from './mine-economy.js';
 
 const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
@@ -24,7 +25,6 @@ const modeTitle=mode=>mode==='max'?'Max':'×'+mode;
 const text=(element,value)=>{if(element.textContent!==value)element.textContent=value};
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const goalKey='gdlb.mine-goal';
 
 function machineCard(machine){
  return '<article class="mine-machine" hidden data-machine="'+machine.id+'" style="--machine:'+machine.color+'">'+
@@ -81,16 +81,9 @@ function cursors(count){
   return '<i data-cursor-angle="'+angle+'" style="--angle:'+angle+'deg;--ring:'+ring+';--swing:'+duration+'s;--delay:'+delay.toFixed(3)+'s"><b><img src="'+cursor+'" alt=""></b></i>';
  }).join('');
 }
-function goalTime(seconds){
- if(seconds<60)return seconds+'s';
- const minutes=Math.ceil(seconds/60);
- if(minutes<60)return minutes+'m';
- if(minutes<1440){
-  const rest=minutes%60;
-  return Math.floor(minutes/60)+'h'+(rest?' '+rest+'m':'');
- }
- const hours=Math.ceil(minutes/60),rest=hours%24;
- return number(Math.floor(hours/24))+'d'+(rest?' '+rest+'h':'');
+function contribution(mine,id,rate){
+ const base=mineMachines.reduce((total,m)=>total+mineMachineRate(mine,m.id),0);
+ return base?rate*mineMachineRate(mine,id)/base:0;
 }
 function setPrice(button,label,disabled,price,title,gemCost=0){
  const key=[label,price,title,gemCost].join('|');
@@ -108,34 +101,10 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
  let gainTimer=0,tapTotal=0,balancePulse,coinFrame=0,lastFrame=0,tapSequence=0,cursorJab;
  let branchFrame=0,treeMark='',studio;
  let balanceShown,balanceFrom,balanceTarget,balanceAt=0,balanceFrame=0,balanceTimer=0,project=false,purchased=false;
- let goal='';
- try{goal=localStorage.getItem(goalKey)||''}catch{}
  const motion=['x','y','turn','squash'].map(()=>({offset:0,speed:0}));
  const pendingTaps=[];
  let tapTimer=0,sendingTaps=false;
  const active=()=>root?.isConnected;
- function paintGoal(){
-  if(!active()||!wallet)return;
-  const target=view.goalInput.valueAsNumber;
-  const estimate=view.goalInput.validity.valid&&mineSavingsGoal(wallet,target,coins);
-  view.goalSummary.hidden=!estimate;
-  view.goalInput.setAttribute('aria-invalid',String(!view.goalInput.validity.valid));
-  if(!estimate)return;
-  const {remaining,seconds}=estimate;
-  view.goalProgress.max=target;
-  view.goalProgress.value=Math.min(coins,target);
-  text(view.goalRemaining,remaining?formatCoins(remaining)+' coins to go':'Goal reached');
-  text(view.goalEta,remaining?(seconds===null?'Requires passive income':'About '+goalTime(seconds)+' at your current rate'):'');
-  view.goalCap.hidden=seconds===null||seconds<=mineAwayLimit/1000;
- }
- function saveGoal(){
-  const input=view.goalInput;
-  if(input.validity.valid){
-   goal=input.value;
-   try{if(goal)localStorage.setItem(goalKey,goal);else localStorage.removeItem(goalKey)}catch{}
-  }
-  paintGoal();
- }
  function paintUnlock(){
   const unlock=mineUnlockProgress(wallet.mine);
   const unknown=unlock&&(!unlock.ready||coins<unlock.cost);
@@ -296,7 +265,6 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    text(view.income,'+'+number(increment)+' mined');
   }
   paintPurchases();
-  paintGoal();
   if(wallet)paintUnlock();
  }
  function setWallet(next){
@@ -319,16 +287,23 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    const level=machineOwned(mine,machine.id);
    element.classList.toggle('machine-locked',!!mineMachineLock(mine,machine.id));
    text(owned,number(level)+' owned');
-   text(output,rateLabel(level?mineMachineRate(mine,machine.id):machine.rate)+' coins/s'+(level?'':' each'));
+   text(output,rateLabel(level?contribution(mine,machine.id,rate):machine.rate)+' coins/s'+(level?'':' each'));
    const next=mineMilestoneProgress(level);
-   text(milestone,next?(next.bonus===2?'2× output':'+'+rateLabel((next.bonus-1)*100)+'% output')+' at '+next.target:'Max owned');
+   text(milestone,next?(next.bonus===2?'2× base output':'+'+rateLabel((next.bonus-1)*100)+'% base output')+' at '+next.target:'Max owned');
    progress.max=next?.target||1;
    progress.value=next?.count??1;
   }
-  const nextMachine=mineNextMachine(mine);
-  view.goalShortcut.disabled=!nextMachine;
-  view.goalShortcut.title=nextMachine?'Use the next purchase price':'All machines maxed';
-  paintGoal();
+  const unlocked=skillOwned(mine,'gdInvest');
+  const nextSkill=id=>{
+   const missing=mineSkill(id).parents.find(parent=>!skillOwned(mine,parent));
+   return missing?nextSkill(missing):id;
+  };
+  const target=unlocked?'open':nextSkill('gdInvest');
+  if(view.trade.dataset.active!==target){
+   view.trade.dataset.active=target;
+   view.trade.innerHTML=unlocked?'<p>Global market · 2 companies and 4 crypto assets</p><button class="primary" data-invest>'+gdText('Open invest app')+'</button>':
+    '<p>'+ico('lock')+gdText('Locked','gold')+' · Unlock GDInvest upgrade!</p><p>Requires Scratch Cycle and 150M coins</p><button class="outline" data-invest-skill>'+gdText(target==='gdInvest'?'Find upgrade':'Find '+mineSkill(target).name)+'</button>';
+  }
   paintUnlock();
   paintTree();
   paintPurchases();
@@ -472,8 +447,8 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    <button class="outline" data-dismiss aria-label="Close">${ico('exit')}</button></header>
    <dl>${cells.map(([icon,label,value])=>`<div><dt>${ico(icon)}${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
    <h3>${gdText('Machine output','gold')}</h3>
-   ${crew.length?`<dl>${crew.map(m=>`<div><dt><img src="${m.art}" alt="">${m.name} ×${machineOwned(mine,m.id)}</dt><dd>${rateLabel(mineMachineRate(mine,m.id))} / s</dd></div>`).join('')}</dl>
-   <p>Individual rates exclude global bonuses.</p>`:'<p>Buy your first machine to earn while you play.</p>'}</section>`;
+   ${crew.length?`<dl>${crew.map(m=>`<div><dt><img src="${m.art}" alt="">${m.name} ×${machineOwned(mine,m.id)}</dt><dd>${rateLabel(contribution(mine,m.id,rate))} / s</dd></div>`).join('')}</dl>
+   <p>Includes shared bonuses and late-game scaling. Total machine income caps at 2B coins/s.</p>`:'<p>Buy your first machine to earn while you play.</p>'}</section>`;
   document.body.append(panel);
   panel.querySelector('button').onclick=()=>panel.close();
   panel.onclose=()=>panel.remove();panel.showModal();
@@ -498,13 +473,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    '<div class="mine-goals"><section class="mine-unlock" aria-labelledby="mineUnlockTitle"><h2 id="mineUnlockTitle">'+gdText('Next machine')+'</h2>'+
    '<div class="mine-unlock-heading"><span class="mine-inspector-art" data-mine-next-art></span><strong data-mine-next-name></strong></div>'+
    '<p data-mine-next-detail></p><progress max="1" value="0" aria-label="Next machine unlock"></progress></section>'+
-   '<section class="mine-goal" aria-labelledby="mineGoalTitle"><div class="mine-goal-edit"><h2 id="mineGoalTitle">'+gdText('Savings goal')+'</h2>'+
-   '<label for="mineGoalAmount">Target balance</label><div class="mine-goal-controls">'+
-   '<input id="mineGoalAmount" type="number" inputmode="numeric" min="1" max="'+Number.MAX_SAFE_INTEGER+'" step="1" placeholder="Coins">'+
-   '<button type="button" class="outline" data-mine-goal-next disabled>'+gdText('Use next price')+'</button></div></div>'+
-   '<div class="mine-goal-summary" data-mine-goal-summary hidden><strong data-mine-goal-left></strong><span data-mine-goal-eta></span>'+
-   '<progress max="1" aria-label="Savings goal progress"></progress><small data-mine-goal-cap hidden>Collect during longer goals to keep earning past the '+mineAwayLimit/3_600_000+'-hour storage limit.</small>'+
-   '</div></section></div>'+
+   '<section class="mine-goal"><h2><img src="/interface-art/invest/user.png" alt="">'+gdText('GDInvest')+'</h2><div data-mine-invest></div></section></div>'+
    '<section class="mine-machinery"><div class="mine-section-head"><div><h2>'+gdText('Machines')+'</h2><p>Boost output every '+mineMilestone+' machines of a kind.</p></div>'+
    '<div class="mine-quantity" role="group" aria-label="Machine purchase quantity">'+modes.map(value=>'<button type="button" data-mine-mode="'+value+'" aria-pressed="'+(value===mode)+'">'+gdText(modeTitle(value))+'</button>').join('')+'</div></div>'+
    '<div class="mine-machine-grid">'+mineMachines.map(machineCard).join('')+'</div></section>'+
@@ -520,8 +489,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    tapBonus:by('[data-tap-bonus]'),hit:by('#mineHit'),
    cursors:by('[data-cursors]'),workers:by('[data-workers]'),scene:by('.mine-scene'),tree:by('.mine-tree'),
    token:by('.mine-token'),effects:by('.mine-tap-effects'),
-   goalInput:by('#mineGoalAmount'),goalShortcut:by('[data-mine-goal-next]'),goalSummary:by('[data-mine-goal-summary]'),
-   goalProgress:by('.mine-goal progress'),goalRemaining:by('[data-mine-goal-left]'),goalEta:by('[data-mine-goal-eta]'),goalCap:by('[data-mine-goal-cap]'),
+   trade:by('[data-mine-invest]'),
    nextArt:by('[data-mine-next-art]'),nextName:by('[data-mine-next-name]'),nextDetail:by('[data-mine-next-detail]'),nextProgress:by('.mine-unlock progress'),
    machines:mineMachines.map(machine=>{
     const element=by('[data-machine="'+machine.id+'"]'),item=selector=>element.querySelector(selector);
@@ -541,8 +509,6 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    if(active())drawBranches(view.branches,view.nodes,wallet?.mine,selected);
   });
   resize.observe(view.map);
-  view.goalInput.value=goal;
-  view.goalInput.oninput=saveGoal;
   const aim=view.hit.querySelector('.mine-aim');
   view.hit.onpointermove=event=>{
    if(event.pointerType!=='mouse'||reducedMotion())return;
@@ -559,9 +525,10 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    if(button.id==='codeEntry'){onCode();return}
    const data=button.dataset;
    if('mineStats'in data){showStats();return}
-   if('mineGoalNext'in data){
-    const machine=mineNextMachine(wallet.mine);
-    if(machine){view.goalInput.value=quoteMachine(wallet,machine.id).cost;saveGoal()}
+   if('invest'in data){view.market=openInvest(applyWallet,sound);return}
+   if('investSkill'in data){
+    selected=view.trade.dataset.active;paintTree();paintPurchases();
+    view.nodes.find(n=>n.skill.id===selected)?.button.scrollIntoView({block:'center',inline:'center'});
     return;
    }
    if(data.buyMachine||data.buySkill){buy(button);return}
@@ -578,7 +545,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   if(next)setWallet(next);else paintTree();
  }
  function leave(){
-  view?.stats?.close();
+  view?.stats?.close();view?.market?.close();
   clearTimeout(gainTimer);tapTotal=0;balancePulse?.cancel();balancePulse=null;
   clearTimeout(balanceTimer);cancelAnimationFrame(balanceFrame);
   balanceTimer=balanceFrame=0;balanceShown=balanceTarget=undefined;project=false;

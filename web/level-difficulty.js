@@ -32,7 +32,9 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   '<div><span>'+gdText('Best')+'</span><strong data-difficulty-best></strong></div></div>'+
   '<div class="difficulty-queue"><span>'+gdText('Next')+'</span><div data-difficulty-next aria-label="Next two faces"></div></div>'+
   '<div class="difficulty-controls" id="difficultyControls">'+
+  '<div class="drop-pad"><button type="button" data-direction="left" aria-label="Aim left"></button>'+
   '<button class="bt-primary" type="button" data-difficulty-drop disabled>'+gdText('Drop')+'</button>'+
+  '<button type="button" data-direction="right" aria-label="Aim right"></button></div>'+
   '<button class="outline" type="button" data-difficulty-undo disabled>'+ico('retry')+gdText('Undo 2 Drops')+
   '<b data-undo-left aria-label="Uses left">1</b></button>'+
   '<button class="outline" type="button" data-hammer disabled>'+ico('hammer')+gdText('Hammer')+'<b>0</b></button>'+
@@ -65,7 +67,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
  let seen=-1,queued='',status='',milestonePlayed=0,burstRevision=0;
  let nextBurstAt=0,comboUntil=0;
  const mergedPairs=new Set();
- const music=arcadeTrack('music/creo-flow',sound);
+ const music=arcadeTrack('music/creo-flow',sound,'spike');
  let steady=prefersSteadyCup();
  mountArcadeSettings(dialog,{music,sound,onMotion(value){
   steady=value;
@@ -299,11 +301,28 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   pointer=null;moveAim(event);dropFace();
  });
  field.addEventListener('pointercancel',()=>{pointer=null;});
+ function nudge(direction){
+  if(drop.disabled||guide.open||!dialog.open)return;
+  aim=Math.max(0,Math.min(difficultyWidth,aim+direction*10));redraw();
+ }
+ for(const b of dialog.querySelectorAll('.drop-pad [data-direction]')){
+  const direction=b.dataset.direction==='left'?-1:1;
+  let timer;
+  const stop=()=>clearInterval(timer);
+  b.onpointerdown=e=>{
+   if(e.button!==0)return;
+   e.preventDefault();b.setPointerCapture(e.pointerId);stop();nudge(direction);
+   timer=setInterval(()=>nudge(direction),90);
+  };
+  b.onclick=e=>{if(!e.detail)nudge(direction)};
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;
+  dialog.addEventListener('close',stop,{once:true});
+ }
  field.addEventListener('keydown',event=>{
   if(drop.disabled||guide.open)return;
   if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(event.code)){
    event.preventDefault();
-   aim=Math.max(0,Math.min(difficultyWidth,aim+(['ArrowLeft','KeyA'].includes(event.code)?-10:10)));redraw();
+   nudge(['ArrowLeft','KeyA'].includes(event.code)?-1:1);
   }else if(['Space','Enter','ArrowDown'].includes(event.code)){
    event.preventDefault();
    if(!event.repeat)dropFace();

@@ -59,7 +59,7 @@ import {rewardEndlessRemix,endlessMilestones} from '../web/remix-endless.js';
 import {campaignStages,campaignStageLabel,campaignBounty,campaignFirstCoins,campaignMasterCoins,campaignKeyReward,campaignKnockoutCoins,campaignRewardVersion,configureCampaignBattle,stageUnlocked,stageFor,settleCampaignClear} from '../web/campaign.js';
 import {campaignOutcome,campaignView} from '../web/campaign-view.js';
 import {createMergePlanner,extremeOdds,extremeStage,extremeTable,levelRewardTenths,mergeOdds,mergeRewardTenths} from '../web/card-economy.js';
-import {creditMineTaps,mineAwayLimit,mineCheckpointMs,mineEarnings,mineMachines,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineNextMachine,mineSavingsGoal,mineSkill,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,quoteMineSkill,settleMine} from '../web/mine-economy.js';
+import {creditMineTaps,mineAwayLimit,mineCheckpointMs,mineEarnings,mineMachines,mineMachineRate,mineMachineLock,mineMilestoneProgress,mineSkill,mineSkillRequirements,mineSkills,mineTapBonus,mineTapPower,mineUnlockProgress,mineWalletRate,quoteMachine,quoteMineSkill,settleMine} from '../web/mine-economy.js';
 import {reserveAwayMine} from '../web/afk-mine.js';
 import {coinEconomyVersion,coinReward,roundCoins,startingCoins} from '../web/coin-economy.js';
 import {playerProgress,playerXpAtLevel as playerXpAt,packPlayerXp,packXpAllowance} from '../web/player-progression.js';
@@ -1284,7 +1284,7 @@ test('mine milestones double at 20 and the extra branches have prerequisites',()
  assert.equal(mineMachineRate(mine,'mint'),19*26);
  mine.machines.mint=20;
  assert.equal(mineMachineRate(mine,'mint'),20*26*2);
- assert.equal(mineSkills.length,46);
+ assert.equal(mineSkills.length,47);
  assert.equal(mineSkills.filter(skill=>skill.gemCost>0).length,6);
  assert.equal(achievementById('mine-skills:5').goal,33);
  assert.equal(achievements.find(item=>item.id==='mine-skills').stages.at(-1).goal,mineSkills.length);
@@ -1315,12 +1315,13 @@ test('Mine crew and tap skills scale active mining and retain fractional credit 
  assert.equal(mineTapBonus(mine),flat+highBonus);
 });
 
-test('Mine output and collected coins continue scaling beyond the previous ceiling',()=>{
+test('High-output mines slow down smoothly and settle the same rate they advertise',()=>{
  const now=10_000,wallet={coins:0,mine:{collectedAt:now,productionVersion:3,
   machines:{foundry:200},skills:{fusion:true,parallel:true}}};
- assert.equal(mineWalletRate(wallet),528_000_000);
- assert.equal(settleMine(wallet,now+2000).coins,1_056_000_000);
- assert.equal(wallet.coins,1_056_000_000);
+ const rate=mineWalletRate(wallet);
+ assert.ok(rate>1e6&&rate<528_000_000);
+ assert.equal(settleMine(wallet,now+2000).coins,rate*2);
+ assert.equal(wallet.coins,rate*2);
 });
 
 test('A gem-priced Mine skill requires both currencies and charges a retried request only once',async t=>{
@@ -1410,16 +1411,24 @@ test('advanced mine skills require online production even when the player has en
  assert.deepEqual(mineSkillRequirements(wallet.mine,final.id),[]);
 });
 
-test('Mine savings goals use remaining balance and passive rate, with the next machine respecting prerequisites',()=>{
- const wallet={coins:10.6,mine:{machines:{cursor:1},skills:{}}};
- assert.deepEqual(mineSavingsGoal(wallet,11),{remaining:.4,seconds:2});
- assert.deepEqual(mineSavingsGoal(wallet,11,11),{remaining:0,seconds:0});
- assert.deepEqual(mineSavingsGoal({coins:10},11),{remaining:1,seconds:null});
- assert.equal(mineSavingsGoal(wallet,0),null);
- assert.equal(mineSavingsGoal(wallet,Number.MAX_SAFE_INTEGER+1),null);
- assert.equal(mineNextMachine(wallet.mine).id,'cursor');
- wallet.mine.machines.cursor=12;
- assert.equal(mineNextMachine(wallet.mine).id,'press');
+test('GDInvest requires a working midgame mine and unlocks once, without boosting production',()=>{
+ const w={coins:150_000_000, mine:{machines:{cursor:1},skills:{}}};
+ assert.equal(mineUnlockProgress(w.mine).required.id,'cursor');
+ w.mine.machines.cursor=12;
+ assert.equal(mineUnlockProgress(w.mine).machine.id,'press');
+ const quote=()=>quoteMineSkill(w,'gdInvest');
+ assert.equal(quote().requirements.length,3);
+ assert.equal(quote().affordable,false);
+ w.mine.skills.cycle=true;
+ w.mine.machines.scratch=20;
+ w.mine.workMs=1_799_999;
+ assert.equal(quote().affordable,false);
+ w.mine.workMs++;
+ assert.equal(quote().affordable,true);
+ const rate=mineWalletRate(w);
+ w.mine.skills.gdInvest=true;
+ assert.equal(quote().affordable,false);
+ assert.equal(mineWalletRate(w),rate);
 });
 
 test('Mine purchases initialize missing machine and skill maps in older saves',async t=>{
@@ -1563,7 +1572,7 @@ test('player level starts at zero and pack experience credits each opening once'
  const f=fixture(),player=await f.open();
  assert.deepEqual(playerProgress(0),{level:0,xp:0,goal:100,total:0,ratio:0});
  assert.equal(playerProgress(120).level,1);
- assert.equal(playerProgress(120).goal,130);
+ assert.equal(playerProgress(120).goal,169);
  assert.equal(playerProgress(120).total,120);
  assert.equal((await f.wallet(player)).playerXp,0);
  assert.equal((await f.command(player,'pack.buy',{packId:'common',quantity:1})).status,400);
@@ -3283,7 +3292,7 @@ test('the campaign API applies the finale coin cap, including knockouts and thre
  const finale=await win(stageFor(30));
  assert.equal(finale.campaignReceipt.clearPrize,179_861_333_334);
  assert.equal(finale.campaignReceipt.masteryPrize,20_000_000_000);
- assert.equal(finale.campaignReceipt.demonKeys,100_000_000);
+ assert.equal(finale.campaignReceipt.demonKeys,100);
  assert.equal(finale.earned,200_000_000_000);
  assert.equal((await f.wallet(player)).coins,before+finale.earned);
  const replay=(await win(stageFor(30))).campaignReceipt;
@@ -3875,7 +3884,7 @@ test('campaign replay victory reports the total after the final one-coin adjustm
 test('the final campaign stage pays its scaled prize once and preserves active legacy battles',()=>{
  const keys=[2,2,2,3,4,5,5,5,6,10];
  assert.equal(campaignStages.length,37);
- for(const stage of campaignStages)assert.equal(campaignKeyReward(stage),stage.part?10**Math.max(0,stage.part-2):keys[stage.tier-1]);
+ for(const stage of campaignStages)assert.equal(campaignKeyReward(stage),stage.part?[1,1,3,5,8,12,18,25,40,100][stage.part-1]:keys[stage.tier-1]);
  assert.match(stageFor(30).captain,/grief/i);
  const w={coins:80};
  const battle={campaign:10,campaignRewardVersion:2,seq:15,earned:80,enemies:[{hp:0,bounty:100}]};
@@ -5316,7 +5325,7 @@ test('Difficulty and rank-band odds match the saved draw, its focus, its guarant
   assert.ok(Math.abs(saved.rollPercent-legendary[1].adjusted*finishPercent('holo')/100)<1e-12);
   const peers=catalogue.buckets[4].pools.get('Extreme Demon').rows.length;
   assert.ok(Math.abs(saved.baseCardPercent-saved.basePercent/peers)<1e-12);
-  assert.ok(Math.abs(saved.adjustedCardPercent-saved.rollPercent/peers*(id==='special'?10:1))<1e-12);
+  assert.ok(Math.abs(saved.adjustedCardPercent-saved.rollPercent/peers*(id==='special'?20:1))<1e-12);
  }
  const nearGuarantee={...wallet,demonBanner:{pity:{standard:{legendary:49,mythic:0}}}};
  const run=rollDemonBanner('standard',1,nearGuarantee,{catalogue},()=>0);
@@ -5424,8 +5433,8 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
   assert.equal(standard.reduce((total,group)=>total+group.weight,0),72_000_000);
   assert.equal(pro.reduce((total,group)=>total+group.weight,0),72_000_000);
   const premium=standard.slice(4,-1).reduce((sum,tier)=>sum+tier.weight,0);
-  if(20*premium+pro.at(-1).weight<=71_280_000){
-   for(const tier of standard.slice(4,-1))assert.equal(pro[tier.index].weight,20*tier.weight);
+  if(10*premium+pro.at(-1).weight<=71_280_000){
+   for(const tier of standard.slice(4,-1))assert.equal(pro[tier.index].weight,10*tier.weight);
   }else{
    assert.equal(pro.slice(4).reduce((sum,tier)=>sum+tier.weight,0),71_280_000);
    assert.ok(pro.every(tier=>tier.index<=dropAccess(level).rarity?tier.weight>0:tier.weight===0));
@@ -5459,13 +5468,13 @@ test('Demon banner groups, feature gates, key prices and pity are server-proven'
  assert.equal(natural.rows[0][0],focused[0]);
  const cardForFocusTicket=ticket=>rollDemonBanner('special',1,fullWallet,prepared,
   cap=>cap===firstPool.length?ticket:0).rows[0][0];
- assert.equal(cardForFocusTicket(9),focused[0]);
- assert.notEqual(cardForFocusTicket(10),focused[0]);
- assert.ok(Math.abs(target.drawPercents[0]/natural.drawPercents[0]-10)<1e-10);
+ assert.equal(cardForFocusTicket(19),focused[0]);
+ assert.notEqual(cardForFocusTicket(20),focused[0]);
+ assert.ok(Math.abs(target.drawPercents[0]/natural.drawPercents[0]-20)<1e-10);
  const apex=catalogue.groups.at(-2)[0];
  const apexChance=rollDemonBanner('special',1,fullWallet,{catalogue,selection:{card:apex}},()=>0).drawPercents[0];
  const featuredApex=rollDemonBanner('special',1,fullWallet,{catalogue,selection:{card:apex},target:apex},()=>0).drawPercents[0];
- assert.ok(Math.abs(featuredApex/apexChance-10)<1e-10);
+ assert.ok(Math.abs(featuredApex/apexChance-20)<1e-10);
 
  const f=fixture(),player=await f.open(),pull=(banner,quantity,id=crypto.randomUUID())=>f.command(player,'demon.pull',{banner,quantity},id);
  assert.equal((await pull('special',1)).status,400);
@@ -5726,7 +5735,7 @@ test('Banner previews cover ten difficulties and use eligible levels with art',a
    assert.equal(row[6],categories[index]);
    assert.equal(row[1],name);
    assert.ok(standardWeight>0&&proWeight>0);
-   if(cardRarity(row).index>=4)assert.ok(Math.abs(proWeight/standardWeight-20)<1e-8);
+   if(cardRarity(row).index>=4)assert.ok(Math.abs(proWeight/standardWeight-10)<1e-8);
    const art=new URL('../web/assets/shots/'+id,import.meta.url);
    assert.ok(['.webp','.avif'].some(extension=>fs.existsSync(new URL(art.href+extension))));
   }
@@ -7097,4 +7106,95 @@ test('starter draws can be split across visits without repeating the Insane or c
  assert.equal(rest.wallet.demonKeys-(rest.wallet.achievementKeysPaid||0),first.wallet.demonKeys-(first.wallet.achievementKeysPaid||0)-9);
  assert.equal((await f.command(player,'demon.pull',{banner:'standard',quantity:8})).status,400);
  assert.ok(!(await pull(1)).opening.starter);
+});
+
+test('GDInvest locks, validates, settles once, and shares prices and demand between profiles',async t=>{
+ const now=1_800_000_000_000;
+ t.mock.timers.enable({apis:['Date'],now});
+ const f=fixture(),a=await f.open(),b=await f.open();
+ const market=p=>f.call('/api/game?view=invest',p);
+ assert.equal((await market(a)).status,403);
+ assert.equal((await f.command(a,'invest.trade',{})).status,403);
+ const skill=mineSkill('gdInvest');
+ for(const p of [a,b]){
+  f.store(p.id,w=>{w.playerXp=playerXpAt(15);w.coins=skill.price+10_000_000;
+   w.mine={skills:{cycle:true},machines:{scratch:20},workMs:skill.workMs,collectedAt:now,productionVersion:4};});
+  assert.equal((await f.command(p,'mine.skill',{id:'gdInvest'})).status,200);
+ }
+ const read=async p=>(await (await market(p)).json()).invest;
+ const [before,other]=await Promise.all([read(a),read(b)]);
+ assert.deepEqual(before.quotes,other.quotes);
+ assert.equal(Object.keys(before.quotes).length,6);
+ for(const q of Object.values(before.quotes))assert.ok(q.prices.length===241&&q.prices.every(n=>Number.isSafeInteger(n)&&n>0));
+ const order={tick:before.tick,side:'buy',symbol:'GDK',units:10};
+ const trade=(args,id)=>f.command(a,'invest.trade',{...order,...args},id);
+ for(const args of [{symbol:'__proto__'},{side:'sell'},{price:1},{units:-1},{units:1.5},{units:'2'},{units:1e7},{units:1e12},{tick:order.tick-1}])
+  {const res=await trade(args);assert.ok([400,409].includes(res.status),JSON.stringify([args,res.status]));}
+ const id=crypto.randomUUID(),placed=await Promise.all([trade({},id),trade({},id)]);
+ for(const r of placed)assert.equal(r.status,200);
+ const {result}=await placed[0].json();
+ assert.equal(result.price,before.quotes.GDK.prices.at(-1));
+ assert.equal(result.total,result.price*10+Math.ceil(result.price*10/400));
+ const after=await read(a);
+ assert.equal(after.coins,before.coins-result.total);
+ assert.equal(after.book.positions.GDK.units,10);
+ assert.equal(after.book.orders,1);
+ assert.equal((await read(b)).book.orders,undefined);
+ assert.equal((await trade({})).status,429);
+ t.mock.timers.setTime(now+30000);
+ assert.equal((await trade({})).status,409);
+ const update=await read(b);
+ assert.equal(update.quotes.GDK.held,10);
+ assert.deepEqual(update.quotes,(await read(a)).quotes);
+ assert.deepEqual(update.quotes.GDK.prices.slice(0,-1),before.quotes.GDK.prices.slice(1));
+ const sell=async units=>trade({tick:update.tick,side:'sell',units});
+ assert.equal((await sell(11)).status,400);
+ const partial=(await (await sell(4)).json()).result;
+ t.mock.timers.setTime(now+32000);
+ const left=(await (await sell(6)).json()).result;
+ const book=(await read(a)).book;
+ assert.deepEqual(book.positions,{});
+ assert.equal(book.realized,partial.total+left.total-result.total);
+ assert.equal(book.orders,3);
+ assert.equal(f.sqlite.prepare('SELECT units FROM game_market_holdings WHERE player_id=?').get(a.id).units,0);
+});
+
+test('GDInvest stays private by default, economy privacy removes server fields, ledger stays private',async()=>{
+ const f=fixture(),p=await f.open(),v=await f.open();
+ f.store(p.id,w=>{w.playerXp=playerXpAt(14);w.mine={skills:{gdInvest:true}};w.invest={orders:1,history:[{}],positions:{SLV:{units:4,cost:30000}}};});
+ const lookup=async()=> (await (await f.call('/api/players?player='+p.id,v)).json()).stats;
+ assert.equal((await lookup()).invest,undefined);
+ assert.equal((await f.command(p,'profile.privacy',{shareInvest:true,shareEconomy:false})).status,200);
+ const stats=await lookup();
+ assert.equal(stats.coins,undefined);assert.equal(stats.gems,undefined);assert.equal(stats.mine,undefined);
+ assert.equal(stats.invest.positions[0].units,4);
+ assert.equal(stats.invest.history,undefined);
+ assert.equal((await f.command(p,'profile.privacy',{shareInvest:false})).status,200);
+ assert.equal((await lookup()).invest,undefined);
+});
+
+test('The post-tutorial XP curve and endgame mine stay in bounds online and away',()=>{
+ assert.deepEqual([1,2,20].map(playerXpAt),[100,269,14920]);
+ const w={coins:0,mine:{collectedAt:1000,productionVersion:4,machines:Object.fromEntries(mineMachines.map(m=>[m.id,200])),
+  skills:Object.fromEntries(mineSkills.map(s=>[s.id,true]))},achievementBonusBp:{mine:1130}};
+ assert.ok(mineWalletRate(w)>1.999e9&&mineWalletRate(w)<=2e9);
+ w.achievementBonusBp.mine=100000;
+ assert.equal(mineWalletRate(w),2e9);
+ assert.equal(settleMine(w,1000+mineAwayLimit).coins,36e12);
+});
+
+test('market rollout preserves player levels, threshold edges and leaderboard XP in existing saves',async()=>{
+ const f=fixture(),p=await f.open();
+ const sql=fs.readFileSync(new URL('../drizzle/0038_invest.sql',import.meta.url),'utf8').split('--> statement-breakpoint')[0];
+ for(const [oldXp,expected,level] of [[0,0,0],[99,99,0],[100,100,1],[229,268,1],[230,269,2],[11499,14919,19],[11500,14920,20]]){
+  f.store(p.id,w=>{w.playerXp=oldXp;w.keys=71});
+  f.sqlite.prepare('UPDATE game_profiles SET ranking_xp=? WHERE player_id=?').run(oldXp,p.id);
+  f.sqlite.exec(sql);
+  const r=f.sqlite.prepare('SELECT wallet,ranking_xp FROM game_profiles WHERE player_id=?').get(p.id);
+  const wallet=JSON.parse(r.wallet);
+  assert.equal(wallet.playerXp,expected);
+  assert.equal(r.ranking_xp,expected);
+  assert.equal(playerProgress(wallet.playerXp).level,level);
+  assert.equal(wallet.keys,71);
+ }
 });

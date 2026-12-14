@@ -1,3 +1,4 @@
+import {statTabs} from './stat-tabs.js';
 import {profileActions} from './friends-views.js';
 import {gdText} from './gd-text.js';
 import {lookClasses} from './profile-cosmetics.js';
@@ -127,13 +128,16 @@ export function playerBoard(spotlight,standings,localCover){
  }
  function drawProfile(row,stats,showcases,contact){
   profile=row;
-  const tabs=[['stats','Stats'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
+  const tabs=[['stats','Player info'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
    ...(showcases.bestCard?[['best-card','Card Showcase']]:[])];
   const elo=stats.arena?.elo||0,rank=arenaRank(elo);
   const statItems=[['Arena rank',trophyIcon(rank)+rank.name+' · '+profileAmount(elo)+' Elo'],['Level',full(stats.level)],['Rep',profileAmount(stats.rep)+' pts'+(stats.repPlace?' · #'+compactStat(stats.repPlace):'')],['Collection power',profileAmount(stats.power)],['Total cards',profileAmount(stats.copies)],
-   ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)],['Coins',profileAmount(stats.coins)],['Gems',profileAmount(stats.gems)]];
+   ['Campaign clears',full(stats.campaignClears)+' / '+full(stats.campaignTotal)]];
+  if(stats.coins!==undefined)statItems.push(['Coins',profileAmount(stats.coins),'Economy'],['Gems',profileAmount(stats.gems),'Economy'],['Mine coins / s',profileAmount(stats.mine),'Economy']);
   const {arcade:a,army:b}=stats;
+  const firstArcade=statItems.length;
   if(a)statItems.push(['GD clears',full(a.clears)],['Endless best',full(a.seconds)+' s'],['Saw Run clears',full(a.saw)],['Merge best',full(a.merge)],['Word race wins',full(a.wordWins)],['Orb wins',full(a.orbWins)]);
+  const firstArmy=statItems.length;
   if(b)statItems.push(['Army stages cleared',full(b.stages)],['Army trilogies cleared',full(b.trilogies)]);
   profileBody.innerHTML='<div class="ranked-profile-heading '+lookClasses(stats.look)+'">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+(stats.look?.font==='font-10'?gdText(row.alias):esc(row.alias))+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
@@ -142,8 +146,9 @@ export function playerBoard(spotlight,standings,localCover){
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+profileAmount(stats.unique)+' / '+profileAmount(stats.collectible)+
    '</dd><progress aria-label="Card collection progress" value="'+stats.unique+'" max="'+(stats.collectible||1)+'"></progress></div>'+
-   statItems.map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
+   statItems.map(([name,value,group],i)=>'<div data-group="'+(group||(i>=firstArmy?'Army':i>=firstArcade?'Mini Games':'Overview'))+'"><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
    (row.mine?'<button type="button" class="outline" data-edit-showcase>Edit showcase</button>':'')+'<div data-profile-showcase hidden></div>';
+  statTabs(profileBody.querySelector('[data-profile-summary]'),stats);
   const actions=profileBody.querySelector('[data-contact]');
   if(actions)actions.onclick=event=>{
    const trigger=event.target.closest('[data-social-action]');

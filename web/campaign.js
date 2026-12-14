@@ -104,7 +104,7 @@ const extremeStages=extremeEncounters.map((stage,index)=>{
  return {...stage,chapterName:'Extreme Demon Ascent',tier:10,part:index+1,
   number:regularStages.length+index+1,turns:18-Math.floor(scheduleIndex/2),
   charge:stage.charge??(scheduleIndex<3?3:2),shield:scheduleIndex>=3?(6+(scheduleIndex-3)*2)/100:0,openCast:scheduleIndex>=6,
-  clearCoins:stage.maxCoins-masterCoins-firstBounties,masterCoins,keys:10**scheduleIndex};
+  clearCoins:stage.maxCoins-masterCoins-firstBounties,masterCoins,keys:[1,1,3,5,8,12,18,25,40,100][index]};
 });
 export const campaignStages=[...regularStages,...extremeStages];
 const chapterKeyRewards=[2,2,2,3,4,5,5,5,6,10];

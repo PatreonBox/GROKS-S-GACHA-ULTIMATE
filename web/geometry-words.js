@@ -9,7 +9,7 @@ export const wordLetters=()=>'<div class="word-display" aria-hidden="true">'+[..
  '<b class="'+['hit','absent','near','hit','hit'][i]+'">'+gdText(letter)+'</b>').join('')+'</div>';
 
 export function openWordGame({sound,applyWallet,mode='daily'}){
- const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound);
+ const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound,'wordle');
  dialog.className='gd-words arcade-game-dialog';dialog.setAttribute('aria-label','Geometry Wordle');
  dialog.innerHTML=`<header class="arcade-game-header"><h2>${gdText('Geometry Wordle','gold')}</h2>
   <div class="arcade-options">${arcadeSettingsButton}<button class="iconbtn" data-exit aria-label="Back to puzzles">${ico('exit')}</button></div></header>

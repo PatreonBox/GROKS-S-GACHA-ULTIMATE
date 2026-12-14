@@ -10,11 +10,14 @@ if(button){
   const dialog=document.createElement('dialog');
   dialog.className='update-log gd-list-board';dialog.setAttribute('aria-label','Update logs');
   const features=[
+   ['chart','GDInvest','Unlock the shared market after Scratch Cycle. Buy and sell six assets, check your returns, and choose whether to share your portfolio.'],
+   ['gamePlay','Music Library','Choose a track for each game in Settings. Pick Default for the original soundtrack or Off for silence.'],
+   ['demonKey','Demon Keys','My emotions awards 100 keys on the first clear. Special gives your chosen card 20× weight. Pro boosts Legendary through Apex by up to 10×.'],
    ['gamePlay','Mini Games','Try Orb Roulette with up to three opponents, team up for Harder or Easier, or work through the daily puzzles.'],
    ['demonKey','Cards & trading','Open packs, train your levels, complete collections and trade individual card copies.'],
    ['crown','Battle Mode','Build your Army, clear trilogies, and challenge other players in the Arena.'],
-   ['chart','Economy & Kingdom','Run the Coin Mine, unlock gem upgrades, collect cubes and build your kingdom.'],
-   ['star','Progression','Earn achievements, check rankings and showcase your best cards on your profile.']
+   ['chart','Economy & Kingdom','Build up to 2 billion coins per second in the Coin Mine, unlock gem upgrades, collect cubes and build your kingdom.'],
+   ['star','Progression','The tutorial gets you to Level 1. Later levels take about 30% more XP. Existing players keep their levels.']
   ];
   dialog.innerHTML=`<header><h2>${gdText('Update logs')}</h2><b>v${version}</b><button aria-label="Close">${ico('exit')}</button></header>
    <div class="update-body" tabindex="0" role="region" aria-label="Release notes">

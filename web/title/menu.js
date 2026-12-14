@@ -5,7 +5,7 @@ const url=new URL(location.href),params=url.searchParams;
 params.delete('enter');
 let saved={};
 try{saved=JSON.parse(localStorage.getItem('gdk-menu'))||{}}catch{}
-volume.value=Number.isFinite(saved.volume)?saved.volume:40;
+volume.value=Number.isFinite(saved.volume)?saved.volume:30;
 music.checked=saved.music!==false;
 video.checked=saved.video??!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const enabled=()=>music.checked&&+volume.value>0;
@@ -33,10 +33,10 @@ const save=()=>{
 };
 mute.onclick=()=>{
  music.checked=!enabled();
- if(music.checked&&!+volume.value)volume.value=40;
+ if(music.checked&&!+volume.value)volume.value=30;
  save();
 };
-music.onchange=()=>{if(music.checked&&!+volume.value)volume.value=40;save()};
+music.onchange=()=>{if(music.checked&&!+volume.value)volume.value=30;save()};
 video.onchange=save;
 volume.oninput=()=>{music.checked=+volume.value>0;save()};
 song.onplaying=()=>{el('unlock').hidden=true};

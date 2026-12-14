@@ -25,8 +25,12 @@ export function awardPackXp(wallet,packId,count,now,perDraw=packPlayerXp(packId)
  return {xp,capped:count-packs};
 }
 
-// Thresholds cost five sixths of the previous curve. Stored lifetime XP keeps its original value.
-export const playerXpAtLevel=level=>Math.ceil((120*level+17*level*(level-1)+level*(level-1)*(2*level-1)/3)*5/6);
+// Level 1 stays at 100. The same integer transform migrates saves in 0038.
+const originalGoal=level=>Math.ceil((120*level+17*level*(level-1)+level*(level-1)*(2*level-1)/3)*5/6);
+export function playerXpAtLevel(level){
+ const xp=originalGoal(level);
+ return xp<=100?xp:100+Math.ceil((xp-100)*13/10);
+}
 export function playerProgress(totalXp){
  const total=Number.isSafeInteger(totalXp)&&totalXp>0?totalXp:0;
  let low=0,high=1;
