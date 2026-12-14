@@ -92,10 +92,10 @@ export function ordersView(b,actor,target,enc,objectives=[]){
   '<h3>Jump orb links</h3><p>Attack to prime an enemy for two turns. Land a different teammate’s signature on that enemy to add 35% ATK damage and trigger the orb. Another basic attack replaces the orb.</p>'+
   '<ul class="orb-rules">'+rules+'</ul><p>'+(orb?'The selected target holds the '+linkOrbs[orb.role].name+'. ':'')+'Allies take turns in squad order. Select an enemy to aim your next move.</p></section>':'';
  return '<dialog class="orders-sheet battle-orders" aria-labelledby="battleOrdersTitle">'+
-  '<header class="orders-head"><h2 id="battleOrdersTitle">'+gdText(active?'Tactics & log':'Battle log')+'</h2><button type="button" class="outline" data-close-orders>'+ico('x')+' '+gdText('Close')+'</button></header>'+
+  '<header class="orders-head"><h2 id="battleOrdersTitle">'+gdText(active?'Tactics & log':'Battle log')+'</h2><button type="button" class="iconbtn" aria-label="Close" data-close-orders>'+ico('x')+'</button></header>'+
   (active?'<nav class="order-tabs" aria-label="Battle notes">'+
-   '<button type="button" class="outline" data-orders-pane="log" aria-controls="ordersLog" aria-pressed="true">Battle log · '+b.seq+'</button>'+
-   '<button type="button" class="outline" data-orders-pane="tactics" aria-controls="ordersTactics" aria-pressed="false">Tactics</button></nav>':'')+
+   '<button type="button" class="outline" data-orders-pane="log" aria-controls="ordersLog" aria-pressed="true">'+gdText('Battle log · '+b.seq)+'</button>'+
+   '<button type="button" class="outline" data-orders-pane="tactics" aria-controls="ordersTactics" aria-pressed="false">'+gdText('Tactics')+'</button></nav>':'')+
   '<div class="orders-body"><section data-orders-panel="log" id="ordersLog"><p>'+b.seq+' '+(b.seq===1?'turn':'turns')+' played</p>'+log+'</section>'+tactics+'</div></dialog>';
 }
 
@@ -103,6 +103,6 @@ export function techniqueView(b,actor,enc){
  const card=b.allies[actor],loadout=battleLoadout(b,card);
  return '<dialog class="orders-sheet signature-library" aria-label="'+enc(card.name+' move library')+'">'+
   '<div class="orders-head"><div><small>'+enc(card.name)+' · Card Lv '+card.level+'</small><h2>'+gdText('Move library')+'</h2></div>'+
-  '<button class="outline" data-close-orders>'+ico('x')+' '+gdText('Close')+'</button></div>'+
+  '<button class="iconbtn" aria-label="Close" data-close-orders>'+ico('x')+'</button></div>'+
   cardMoveDetails(card,enc,{loadout,cost:slot=>tacticDescription(b,card,slot.id).cost})+'</dialog>';
 }

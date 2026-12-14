@@ -9,16 +9,36 @@
 <video aria-hidden="true" id="reel" loop muted playsinline preload="metadata" src="/title/background.mp4"></video>
 <audio id="song" loop preload="metadata" src="/title/dominating-boss.mp3"></audio>
 <div id="sky" aria-hidden="true">
- <div class="charms"><i></i><i></i><i></i><i></i></div>
+ <svg width="0" height="0" aria-hidden="true" class="sprite-defs"><defs>
+  <pattern id="links" width="1" height="0.0625" viewBox="0 58 78 96" preserveAspectRatio="none" overflow="hidden">
+   <image href="/title/art/chain.png" width="78" height="278"/>
+  </pattern>
+  <symbol id="flake" viewBox="-26 -26 52 52"><g stroke="currentColor" fill="none" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+   <path id="arm" d="M0-23V23 M-6-17 0-11 6-17 M-6 17 0 11 6 17"/>
+   <use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/>
+  </g></symbol>
+ </defs></svg>
+ <div class="flurries"><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg></div>
+ <div class="charms"><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i></div>
  <div class="drift"></div><div class="ice"></div><div class="floor"></div>
 </div>
 <header>
+ <a href="/signin-with-discord" class="text" id="tester" hidden><img src="/assets/ui/discord.webp" alt="">Tester sign-in</a>
  <button class="text" id="unlock" hidden>Tap for music</button>
  <button id="mute" class="round" aria-label="Mute music"><img alt="" src="/assets/ui/music-on.webp"></button>
  <button id="settings" class="round" aria-label="Menu settings" aria-haspopup="dialog"><img alt="" src="/assets/ui/settings-cog.webp"></button>
 </header>
 <main>
  <h1><span aria-hidden="true"></span><img src="/interface-art/branding/winter-logo.webp" alt="GD Kingdom" fetchpriority="high"></h1>
+ <section id="launch" hidden aria-label="GD Kingdom release">
+  <h2>Kingdom opens in</h2>
+  <div role="timer" aria-live="off" class="timer">
+   <div><b id="hours">00</b>Hours</div><strong>:</strong>
+   <div><b id="minutes">00</b>Minutes</div><strong>:</strong>
+   <div><b id="seconds">00</b>Seconds</div>
+  </div>
+  <time id="opens"></time>
+ </section>
  <div class="actions">
   <p id="maintenanceGate" hidden>Updating GD Kingdom…</p>
   <p role="status" id="notice">Checking account…</p>

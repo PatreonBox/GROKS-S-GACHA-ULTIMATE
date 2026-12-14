@@ -57,6 +57,7 @@ async function exchange(url, options) {
  if(sandbox)return sandbox.request(url,options);
  const response = await fetch(url, {cache:'no-store', credentials:'same-origin', ...options});
  const result = await response.json().catch(() => ({}));
+ if(url==='/api/game'&&response.headers.get('x-gdk-launch-film')==='1')result.launchFilm=true;
  if(result.maintenance)checkGameAccess?.();
  if(result.banned&&!response.ok){
   opening=null;

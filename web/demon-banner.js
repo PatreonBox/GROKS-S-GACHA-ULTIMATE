@@ -298,7 +298,26 @@ export async function standardCardBaseOdds(getPool,id){
  return bannerDistribution(odds,catalogue).chance(cardRarity(row,row[10]||0).index,row);
 }
 
-export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},random=randomBelow){
+// A single Insane in the first chest, even when the ten draws are split
+// across visits. Keep the starter distribution out of all regular banners.
+function starterCards(catalogue,first,random){
+ const common=[],insane=[];
+ for(const row of catalogue.levels.values()){
+  if(row[6]==='Insane')insane.push(row);
+  else if(['Auto','Easy','Normal'].includes(row[6]))common.push(row);
+ }
+ if(!common.length||!insane.length)throw Error('Starter cards are unavailable. Please retry.');
+ const special=first?random(5):-1;
+ const counts=new Map();
+ for(const row of common)counts.set(row[6],(counts.get(row[6])||0)+1);
+ return index=>{
+  const rare=index===special,pool=rare?insane:common;
+  const row=pool[random(pool.length)],percent=first&&index<5?(rare?20:80):100;
+  return {row,chance:percent/pool.length,difficulty:rare?percent:percent*counts.get(row[6])/pool.length};
+ };
+}
+
+export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection,starter=false},random=randomBelow){
  const banner=demonBanners[id],level=playerProgress(wallet.playerXp).level,access=dropAccess(level);
  if(target&&!dropEligible(target,access))throw Error('That featured level is locked. '+dropAccessSummary(level));
  if(selection?.card&&!dropEligible(selection.card,access))throw Error('This card is locked. '+dropAccessSummary(level));
@@ -321,14 +340,27 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   return true;
  });
  const rows=[],sizes=[],holos=[],antimatters=[],drawPercents=[],drawDifficultyPercents=[],drawRarityPercents=[],drawBaseGroupPercents=[],drawGroupPercents=[],drawBaseCardPercents=[],guarantees=[];
- const bonus=Math.round(bonusChance(wallet.bonus)*100);
+ const pickStarter=starter&&starterCards(catalogue,wallet.tutorial.draws===0,random);
+ const bonus=starter?0:Math.round(bonusChance(wallet.bonus)*100);
  for(let draw=0;draw<quantity;draw++){
   const size=bonus>0&&random(10000)<bonus?6:5;
   let topIndex=0;
   const due=goals.findLast(goal=>pity[goal.counter]+1>=goal.limit),floor=due?.rarity.index??0;
-  if(due)guarantees.push({draw,tier:due.rarity.id});
+  if(due&&!starter)guarantees.push({draw,tier:due.rarity.id});
   sizes.push(size);
   for(let slot=0;slot<size;slot++){
+   if(pickStarter){
+    const {row,chance,difficulty}=pickStarter(rows.length);
+    const rank=cardRarity(row,row[10]||0).index;
+    topIndex=Math.max(topIndex,rank);
+    rows.push(row);
+    drawPercents.push(chance);
+    drawBaseCardPercents.push(chance);
+    drawDifficultyPercents.push(difficulty);
+    drawRarityPercents.push(row[6]==='Insane'?20:draw===0&&wallet.tutorial.draws===0?80:100);
+    drawGroupPercents.push(difficulty);drawBaseGroupPercents.push(difficulty);
+    continue;
+   }
    const first=slot===0,min=first?floor:0,table=tables.get(min),{weights,total}=table;
    let ticket=random(total),tier=odds[min];
    for(const candidate of odds.slice(min)){
@@ -377,7 +409,7 @@ export function rollDemonBanner(id,quantity,wallet,{catalogue,target,selection},
   if(selectedFinish==='antimatter')antimatters.unshift(0);
   drawPercents[0]=chance*finishPercent(selectedFinish)/100;
  }
- return {packId:banner.packId,banner:id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,drawRarityPercents,drawBaseGroupPercents,drawGroupPercents,drawBaseCardPercents,
+ return {...(starter?{starter:true}:{}),packId:banner.packId,banner:id,quantity,rows,sizes,holos,antimatters,drawPercents,drawDifficultyPercents,drawRarityPercents,drawBaseGroupPercents,drawGroupPercents,drawBaseCardPercents,
   finishVersion,packOddsVersion,oddsVersion:rankOddsVersion,luckAtPurchase:luck,luckOverrideAtPurchase:wallet.luckOverride,
   keyCost:bannerPrice(id,quantity),targetId:target?.[0],playerLevelAtPurchase:level,pity,guarantees};
 }

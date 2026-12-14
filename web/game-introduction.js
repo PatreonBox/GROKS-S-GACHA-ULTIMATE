@@ -8,6 +8,7 @@ export function createSectionGuides(trigger){
  dialog.className='help-sheet section-guide';
  dialog.setAttribute('aria-labelledby','sectionGuideTitle');
  document.body.append(dialog);
+ const coached=new Set();
  let current,opened,opener,frame,locked=false;
 
  function dismiss(){
@@ -32,7 +33,11 @@ export function createSectionGuides(trigger){
  function offer(){
   cancelAnimationFrame(frame);
   frame=requestAnimationFrame(()=>{
-   if(document.body.dataset.account==='ready'&&!document.documentElement.dataset.levelUpPending&&!document.body.hasAttribute('data-tutorial-active')&&current&&!locked&&!sectionGuides[current].onDemand&&!seenGuide(current))show();
+   if(!current||locked)return;
+   // Don't reopen a second set of instructions for a page taught on this visit.
+   // The info button still works, and pages outside the tour keep their guides.
+   if(document.body.hasAttribute('data-tutorial-active')){coached.add(current);return;}
+   if(document.body.dataset.account==='ready'&&!document.documentElement.dataset.levelUpPending&&!coached.has(current)&&!sectionGuides[current].onDemand&&!seenGuide(current))show();
   });
  }
  function select(id,{locked:isLocked=false}={}){

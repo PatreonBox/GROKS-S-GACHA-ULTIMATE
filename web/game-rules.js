@@ -1,7 +1,7 @@
 import {orderLook} from './profile-cosmetics.js';
 import {beginPuzzle,finishPuzzle} from './puzzle-rules.js';
 import {creditArcadeKeys} from './arcade-keys.js';
-import {startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
+import {tutorialDraws,startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
 import {handleOwnedCopy} from './card-handling.js';
 import {anchorCopy,copyProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
 import {armyPrint,squadFinishes,squadPrint} from './squad-print.js';
@@ -112,7 +112,7 @@ function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,pre
 }
 
 function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mintSerial){
- const definition=demonBanners[banner];
+ const definition=demonBanners[banner],maxRequested=quantity==='max';
  requireLevel(wallet,definition.level,definition.name+' Demon banner');
  initDemonKeys(wallet);
  if(quantity==='max'){
@@ -123,7 +123,10 @@ function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mi
  if(quantity===50)requireLevel(wallet,featureLevel('bulk'),'50-draw pulls');
  const keyCost=bannerPrice(banner,quantity);
  requireRule(wallet.demonKeys>=keyCost,'You need '+keyCost+' Demon Keys for these draws.');
- const pull=rollDemonBanner(banner,quantity,wallet,prepared);
+ const starter=wallet.tutorial?.phase==='pull';
+ if(starter)requireRule(banner==='standard'&&(quantity===1||quantity===tutorialDraws-wallet.tutorial.draws)&&quantity<=tutorialDraws-wallet.tutorial.draws,'Choose one Standard draw or finish your starter draws.');
+ else requireRule([1,10,50].includes(quantity)||maxRequested,'Choose 1, 10, 50, or Max draws.');
+ const pull=rollDemonBanner(banner,quantity,wallet,{...prepared,starter});
  wallet.demonKeys-=keyCost;
  saveDemonOpening(wallet,records,changes,pull,now,mintSerial);
  tutorialPull(wallet,banner,quantity);
@@ -355,7 +358,7 @@ const rules={
  'demon.keys.buy':{run:({w,args,now})=>buyDemonKeys(w,args,now)},
  'demon.keys.claim':{run:({w})=>claimDemonKeys(w)},
  'demon.pull':{cards:true,prepare:async (args,getPool)=>{
-  requireRule(args.quantity==='max'||[1,10,50].includes(args.quantity),'Choose 1, 10, 50, or Max draws.');
+  requireRule(args.quantity==='max'||within(args.quantity,1,tutorialDraws)||args.quantity===50,'Choose 1, 10, 50, or Max draws.');
   return prepareDemonPull(args,getPool);
  },run:({w,records,changes,args,prepared,now,mintSerial})=>awardDemonPull(w,records,changes,args,prepared,now,mintSerial)},
  'admin.gacha.open':{cards:true,prepare:prepareDemonTest,run:({w,records,changes,args,prepared,now})=>{

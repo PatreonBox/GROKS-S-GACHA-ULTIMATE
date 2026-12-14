@@ -1,5 +1,6 @@
 import {chargeCardBack,flipTouchCard,touchCardSurfaces} from './card-flip-light.js';
 import {ico} from './icons.js';
+import {gdText} from './gd-text.js';
 import {cardRarities} from './card-rarity.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
 import {finishLabels} from './card-finishes.js';
@@ -55,19 +56,19 @@ function sceneMarkup(config,step,total,bulkCount,hasOpenAll,trapdoor){
   '<div class="chest-fallback-glow"></div>'+
   (trapdoor?'<div class="chest-trapdoor" data-trapdoor><i></i><i></i></div>':'')+
   '<div class="chest-fallback-formation" data-count="'+layout.length+'">'+sprites+'</div></div><div class="chest-shade"></div></div>'+
-  '<header class="chest-head"><div><h2 id="chestRevealTitle">'+config.name+'</h2>'+
+  '<header class="chest-head"><div><h2 id="chestRevealTitle">'+gdText(config.name)+'</h2>'+
   (bulkCount>1?'<p>'+bulkCount+' chests opened together</p>':total>1?'<p>Draw '+step+' of '+total+'</p>':'')+
   '<p class="chest-graphics-note" role="status" hidden></p>'+
   '</div></header>'+
   '<section class="chest-content" hidden inert aria-label="Cards in this opening"><p class="chest-hint">Flip each card to reveal it</p>'+
   '<div class="chest-cards"></div><nav class="chest-pages" aria-label="Opening pages" hidden>'+
-  '<button type="button" class="outline" data-chest-prev>Previous cards</button>'+
-  '<span role="status"></span><button type="button" class="outline" data-chest-more>Next cards</button></nav></section>'+
+  '<button type="button" class="outline" data-chest-prev>' + gdText('Previous cards') + '</button>'+
+  '<span role="status"></span><button type="button" class="outline" data-chest-more>' + gdText('Next cards') + '</button></nav></section>'+
   '<footer class="chest-actions"><span class="chest-count" hidden></span><div class="chest-buttons">'+
   '<button type="button" class="outline" data-chest-mute></button>'+
-  (hasOpenAll?'<button type="button" class="outline" data-chest-open-all>Open all chests</button>':'')+
-  '<button type="button" class="outline" data-chest-flip-all title="Reveal every card at once" hidden>Flip all</button>'+
-  '<button type="button" class="outline" data-chest-skip>Skip opening</button>'+
+  (hasOpenAll?'<button type="button" class="outline" data-chest-open-all>' + gdText('Open all chests') + '</button>':'')+
+  '<button type="button" class="outline" data-chest-flip-all title="Reveal every card at once" hidden>' + gdText('Flip all') + '</button>'+
+  '<button type="button" class="outline" data-chest-skip>' + gdText('Skip opening') + '</button>'+
   '<button type="button" class="primary" data-chest-next disabled hidden>Continue</button></div></footer>'+
   '<div class="chest-live" aria-live="polite" role="status"></div>';
 }
@@ -85,10 +86,10 @@ function cardMarkup({html,id,difficulty,rank:levelRank,rarity,mystery,finish='st
    '<div class="chest-card-front"'+(up?'':' inert aria-hidden="true"')+'>'+html+'</div></div></div>');
 }
 
-export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,onSkip,onOpenAll,onFlipAll,sound,toggleSound,observeArt,step=1,total=1,bulkCount=1,initialFlipped=[],protectedDraws=false}){
+export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,onSkip,onOpenAll,onFlipAll,sound,toggleSound,observeArt,step=1,total=1,bulkCount=1,initialFlipped=[],starter=false,protectedDraws=false}){
  const config=trims[tier]||trims.standard,rarity=highestRarity(cards),timePlan=chestTimeline(rarity),still=reducedMotion();
  const bulk=bulkCount>1,finalHand=bulk||step>=total;
- const protectedHand=protectedChestRarity(rarity),blockSkip=protectedHand||protectedDraws;
+ const protectedHand=protectedChestRarity(rarity),blockSkip=starter||protectedHand||protectedDraws;
  const dialog=document.createElement('dialog'),prior=document.activeElement;
  dialog.className='chest-reveal';dialog.dataset.tier=tier;dialog.dataset.rarity=rarity;
  dialog.dataset.phase='cinematic';
@@ -100,6 +101,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  dialog.innerHTML=sceneMarkup(config,step,total,bulkCount,Boolean(onOpenAll),Boolean(timePlan.descent)&&!still);
  const get=selector=>dialog.querySelector(selector);
  const canvas=get('canvas'),skipButton=get('[data-chest-skip]'),trapdoor=get('.chest-trapdoor');
+ if(starter)skipButton.remove();
  const graphicsNotice=get('.chest-graphics-note');
  const fallbackBoxes=[...dialog.querySelectorAll('.chest-fallback-box')];
  const fallbackKey=get('.chest-fallback-key'),fallbackGlow=get('.chest-fallback-glow');
@@ -172,7 +174,10 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
   count.hidden=!ready||finished;
   mute.hidden=finished;skipButton.hidden=blockSkip||finished||bulk&&complete;
   next.hidden=!ready;
-  next.textContent=finished?'Click anywhere to continue':bulk?'See pull results':'Continue';
+  const label=finished?'Click anywhere to continue':bulk?'See pull results':'Continue';
+  if(next.dataset.label!==label){
+   next.dataset.label=label;next.innerHTML=gdText(label);
+  }
   for(const button of buttons)button.disabled=!ready||flipped.has(Number(button.dataset.chestCard))||flipping||submitting;
   if(openAll)openAll.disabled=flipping||submitting||protectedHand&&!ready;
   flipAll.hidden=!ready||flipped.size===cards.length;

@@ -1,27 +1,43 @@
+/* Keep the map and the live battle in full color behind the coach. */
 .tutorial-coach{
- position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));
- z-index:1021;width:min(355px,calc(100vw - 24px));max-height:42dvh;overflow:auto;
- background:#512b1b;border:3px solid #201c19;border-top-color:#8bd132;border-bottom-color:#36c8cb;border-radius:8px;
- padding:9px 12px 12px;color:#fff4d9;box-shadow:inset 0 1px #f4a46d50,0 5px 16px #000a;
- font:13px/1.35 system-ui,sans-serif;
+ position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));
+ z-index:1021;box-sizing:border-box;width:min(clamp(410px,33vw,560px),calc(100vw - 24px));max-height:45dvh;overflow:auto;
+ background:#874323 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;
+ padding:18px 22px 21px;color:#fff4d9;border-radius:10px;box-shadow:0 6px 0 #180f12bb,0 10px 24px #0006;
+ font:clamp(15px,1.02vw,19px)/1.35 var(--gd-print-font);text-align:left;text-transform:none;letter-spacing:normal;
 }
 .tutorial-coach[hidden]{display:none}
-.tutorial-coach[data-tutorial-top]{bottom:auto;top:max(10px,env(safe-area-inset-top))}
-.tutorial-coach[data-tutorial-left]{right:auto;left:max(12px,env(safe-area-inset-left))}
-.tutorial-coach[data-tutorial-in-dialog]{max-height:36dvh}
-.tutorial-coach header{display:flex;align-items:center;justify-content:space-between;gap:7px}
-.tutorial-coach header>span{display:flex;align-items:center;gap:6px;color:#ffe488}
-.tutorial-coach header img{width:22px;height:22px}
-.tutorial-coach h2{margin:5px 0;color:#fff;font-size:20px;line-height:1.14}
-.tutorial-coach p{margin:5px 0 11px}
-.tutorial-coach .tutorial-collapse{font-size:10px;min-height:25px;padding:2px 6px;--gd-plate:var(--gd-brown)}
-.tutorial-coach .tutorial-actions{display:flex;justify-content:space-between;gap:7px}
-.tutorial-coach .tutorial-actions button{min-height:38px;padding:4px 9px;font-size:13px}
-.tutorial-coach .tutorial-step-action{margin:3px 0 8px;color:#f4ffae;font-size:11px}
+.tutorial-coach[data-tutorial-top]{bottom:auto;top:max(14px,env(safe-area-inset-top))}
+.tutorial-coach[data-tutorial-left]{right:auto;left:max(14px,env(safe-area-inset-left))}
+.tutorial-coach[data-tutorial-in-dialog]{max-height:39dvh}
+.tutorial-coach header{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0;background:none;border:0}
+.tutorial-coach header>span{display:flex;align-items:center;gap:8px;color:#ffe488;margin-right:auto;font-size:.92em}
+.tutorial-coach header img{width:26px;height:26px}
+.tutorial-coach header button.iconbtn{background:none!important;border:none!important;box-shadow:none!important;width:32px;height:32px;min-height:0;padding:0}
+.tutorial-coach h2{margin:8px 0;color:#fff;font-size:clamp(21px,1.7vw,30px);line-height:1.15}
+.tutorial-coach p{margin:7px 0;color:#fff3da;font-size:1em;text-wrap:pretty;text-shadow:0 2px #40200e}
+.tutorial-coach .tutorial-collapse{font-size:12px;min-height:32px;padding:4px 10px;--gd-plate:var(--gd-gray)}
+.tutorial-coach .tutorial-actions{display:flex;justify-content:center;gap:7px;margin:15px 0 1px}
+.tutorial-coach .tutorial-actions button{min-height:48px;padding:7px 22px;font-size:16px;min-width:60%}
+.tutorial-coach .tutorial-step-action{margin:12px 0 0;background:#532614;border-radius:6px;padding:8px 10px;text-align:center;font-size:.95em}
+.tutorial-coach[data-hero]{
+ width:min(630px,94vw);inset:50% auto auto 50%;max-height:92dvh;transform:translate(-50%,-50%);
+ padding:clamp(18px,2.4vw,34px);font-size:clamp(16px,1.3vw,21px);text-align:center;
+}
+.tutorial-coach[data-hero] h2{font-size:clamp(25px,3.1vw,40px);margin:18px 0 12px;text-wrap:balance}
+.tutorial-coach[data-hero] p{line-height:1.5;text-wrap:balance}
+.tutorial-coach[data-hero] .tutorial-actions button{font-size:clamp(18px,1.5vw,24px);min-height:56px}
+.tutorial-prize{isolation:isolate;display:grid;place-items:center;position:relative;margin:18px auto;height:min(18vh,140px)}
+.tutorial-prize::before{content:"";position:absolute;z-index:-1;aspect-ratio:1;height:165%;background:repeating-conic-gradient(#ffed748a 0deg 9deg,transparent 10deg 20deg);mask-image:radial-gradient(black 0%,transparent 70%);animation:gift-spin 13s linear infinite}
+.tutorial-prize img{width:auto!important;height:min(15vh,118px)!important;max-width:70%;object-fit:contain;filter:drop-shadow(0 6px 1px #3b2019) drop-shadow(0 0 17px #fafba8);animation:gift-pop .7s both}
+.tutorial-coach[data-gift] h2{animation:gift-pop .56s .15s both}
+@keyframes gift-spin{to{transform:rotate(1turn)}}
+@keyframes gift-pop{0%{opacity:0;transform:scale(.25) rotate(-14deg)}60%{opacity:1;transform:scale(1.14) rotate(4deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.tutorial-coach[data-gift] *,.tutorial-prize::before{animation:none!important}}
 .tutorial-pointer{display:contents;pointer-events:none}
 .tutorial-pointer[hidden]{display:none}
 .tutorial-spotlight{position:fixed;z-index:1020;box-sizing:border-box;border-radius:7px;outline:3px solid #ceff78;outline-offset:2px;
- box-shadow:0 0 0 140vmax #05081068,inset 0 0 13px #b3ec6047,0 0 18px 5px #bcf0548a}
+ box-shadow:inset 0 0 13px #b3ec6047,0 0 18px 5px #bcf0548a}
 .tutorial-pointer img{position:fixed;z-index:1022;width:38px;height:38px;object-fit:contain;
  transform:translate(-50%,-50%) rotate(var(--pointer-angle,0deg));filter:drop-shadow(0 3px 2px #161701);
  animation:tutorial-point .84s ease-in-out infinite alternate}
@@ -32,20 +48,25 @@
 }
 [data-tutorial-retreat]{opacity:.76}
 .tutorial-confirm h2{max-width:26ch;text-wrap:balance;font-size:clamp(18px,3vw,25px)}
-@media(max-width:600px){
- .tutorial-coach{width:calc(100vw - 22px);max-height:39dvh;padding:6px 9px;font-size:12px}
+@media(max-width:720px),(max-height:550px){
+ .tutorial-coach{width:min(365px,calc(100vw - 26px));max-height:40dvh;padding:12px 15px;font-size:14px;right:12px;bottom:12px}
+ .tutorial-coach .tutorial-step-action{padding:5px;margin-top:6px}
+ .tutorial-coach header img{width:22px;height:22px}
+ .tutorial-coach .tutorial-actions{margin-top:8px}
+ .tutorial-coach p{margin:4px 0}
+ .tutorial-coach h2{margin:3px 0}
  .tutorial-coach h2{font-size:17px}
 }
 .pvp-tutorial-lesson{
  position:relative;z-index:1021;box-sizing:border-box;
  display:grid;justify-items:start;gap:4px;
- border:1px solid #5d9b98;border-radius:6px;background:#11292d;color:#dcfffc;padding:7px 9px;font:12px/1.2 system-ui,sans-serif;
+ border-radius:8px;background:#874323 url('/interface-art/kingdom-panel.svg') center/100% 100%;color:#fff6dc;padding:14px 17px;font:clamp(14px,1.1vw,17px)/1.3 var(--gd-print-font);
 }
 .pvp-tutorial-lesson>div{min-width:0}
 .pvp-tutorial-lesson small,.pvp-tutorial-lesson strong{display:block;margin-bottom:2px}
 .pvp-tutorial-lesson small{color:#fff0a3}
 .pvp-tutorial-lesson p{margin:2px 0}
-.pvp-tutorial-lesson button{justify-self:end;min-height:28px;padding-block:3px}
+.pvp-tutorial-lesson button{justify-self:end;min-height:40px;padding-block:6px}
 @media(max-width:720px) and (orientation:portrait){
  .pvp-tutorial-lesson{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px}
 }
@@ -58,3 +79,33 @@ body[data-in-battle] .sandbox-banner{
  width:max-content;max-width:calc(100vw - 16px);border:1px solid #5fa9af;border-radius:5px;box-shadow:0 3px 10px #000a;
 }
 body[data-in-battle] .sandbox-banner>span{display:none}
+
+body .section-guide.help-sheet{width:min(820px,96vw)}
+body .section-guide .guide-primary{min-width:155px;min-height:50px;font-size:18px}
+body .section-guide-steps p{font-size:clamp(15px,1.32vw,19px)}
+body .gdk-film[open]{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;max-width:none;padding:0;background:#050912;border:none;display:grid;place-items:center}
+.gdk-film video{width:100%;height:100dvh;object-fit:contain}
+.gdk-film button{position:absolute;right:20px;top:22px}
+
+/* Let the log scroll separately from its hint. Keep combat actions uncovered. */
+body dialog.battle-orders .tutorial-coach[data-tutorial-in-dialog]{
+ position:static;flex:none;max-height:29dvh;width:calc(100% - 24px);margin:0 auto 12px;
+ padding:12px 18px;font-size:14px;box-shadow:none
+}
+.battle-orders .tutorial-coach h2{display:none}
+.battle-orders .tutorial-coach p{font:inherit;color:#fff3da;margin:4px 0}
+.battle-orders .tutorial-step-action{padding:4px;margin-top:5px}
+.tutorial-pointer img[hidden]{display:none}
+.live-arena:has(>.tutorial-coach[data-turn-tip]:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+.live-arena>.tutorial-coach[data-turn-tip]{
+ position:static;display:flex;flex:none;align-items:center;justify-content:center;gap:12px;
+ width:min(100%,1050px);padding:10px 18px;font-size:14px;margin:3px auto;box-shadow:none
+}
+.live-arena>.tutorial-coach[data-turn-tip][hidden]{display:none}
+.live-arena>.tutorial-coach[data-turn-tip] header{flex:none}
+.live-arena>.tutorial-coach[data-turn-tip] p{margin:0;text-align:center}
+.live-arena>.tutorial-coach[data-turn-tip] :is(h2,.tutorial-step-action){display:none}
+@media(max-width:720px),(max-height:520px){
+ .live-arena>.tutorial-coach[data-turn-tip]{font-size:12px;padding:8px 14px;gap:6px}
+ .live-arena>.tutorial-coach[data-turn-tip] header>span{display:none}
+}

@@ -440,6 +440,16 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
    notes.push(actor.name+' linked the '+effect.name.toLowerCase()+'.');
   }
  }
+ // In Campaign a knockout cancels that card's skill. A surviving teammate
+ // can answer with its own basic attack, never the eliminated card's skill.
+ if(b.campaign&&!b.enemies[intent.index].hp&&!interrupted&&!intent.staggered){
+  const replacement=active(b.enemies,intent.index+1);
+  if(replacement>=0){
+   notes.push(b.enemies[replacement].name+' stepped in to attack.');
+   intent.index=replacement;
+   intent.charged=false;
+  }
+ }
  const caster=b.enemies[intent.index];
  if(b.enemies.every(u=>!u.hp)){
   b.status='won';
@@ -459,7 +469,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
     emit('interrupt','enemies',intent.index,0,{name:'Staggered'});notes.push(caster.name+' staggered and missed its attack.');
    }else{
     if(intent.charged)caster.readyAt=seq+arenaSkillsFor(caster).cooldown;
-    const pressure=b.tutorial?.61:b.campaignRewardVersion>=8?1:.72+.039*b.tier;
+    const pressure=b.campaignRewardVersion>=8?1:.72+.039*b.tier;
     let scale=pressure*(move==='guard'?.29:1);
     if(b.remix===86407629&&b.seq%3===0)scale*=.5;
     cast('enemies',intent.index,intent.aim,intent.charged,scale);

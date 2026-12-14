@@ -62,7 +62,7 @@ body>main h1 img{width:min(77vw,48dvh,540px);filter:drop-shadow(0 9px #06123791)
 body>main h1 span{position:absolute;inset:-28%;background:url('/title/art/rays.png') center/contain no-repeat;opacity:.22;animation:spin 48s linear infinite;z-index:-1}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes arrive{from{opacity:0;transform:scale(.81) translateY(6vh)}to{opacity:1;transform:none}}
-.charms i{position:absolute;top:-2px;width:clamp(12px,2vmin,26px);height:23vh;left:7%;transform-origin:top center;background:url('/title/art/chain.png') center bottom/100% auto repeat-y;filter:drop-shadow(0 3px 2px #00102aae);animation:sway 5s ease-in-out infinite alternate}
+.charms i{position:absolute;top:-2px;width:clamp(12px,2vmin,26px);height:23vh;left:7%;transform-origin:top center;filter:drop-shadow(0 3px 2px #00102aae);animation:sway 5s ease-in-out infinite alternate}
 .charms i:after{position:absolute;content:"";top:calc(100% - .3vmin);width:clamp(45px,8vmin,110px);aspect-ratio:1;left:50%;translate:-50%;background:url('/title/art/shard.png') center/contain no-repeat;filter:drop-shadow(0 0 11px #57e4ffad)}
 .charms i:nth-child(2){left:16%;height:12vh;animation-delay:-3s}
 .charms i:nth-child(2):after,.charms i:nth-child(4):after{background-image:url('/title/art/star.png');width:clamp(34px,6vmin,84px);filter:drop-shadow(0 0 12px #ffc32e88)}
@@ -116,4 +116,56 @@ dialog:not(.gdk-book) small{color:#ffe2ae;display:block}
 }
 @media(prefers-reduced-motion:reduce){
  body>main,body>main h1 span,.charms i,.drift,.drift:before,.drift:after{animation:none}
+}
+
+/* Only the interlocking middle of the sprite repeats. The mounting cap stays offscreen. */
+.charms i svg{position:absolute;bottom:0;left:0;width:100%;height:auto;filter:brightness(1.34)}
+.flurries svg{position:absolute;left:var(--x);top:-8vh;width:clamp(16px,3vmin,36px);aspect-ratio:1;color:#c2f5ff;opacity:.74;filter:drop-shadow(0 0 6px #6cf);animation:flake-drift var(--speed) linear infinite;animation-delay:var(--delay)}
+.flurries svg:nth-child(3n){width:clamp(10px,1.8vmin,22px);opacity:.86}
+.flurries svg:nth-child(4n){width:clamp(28px,5vmin,56px);opacity:.46}
+@keyframes flake-drift{0%{transform:translate(-2vw,0) rotate(0deg)}52%{transform:translate(2vw,56vh) rotate(150deg)}100%{transform:translate(-1vw,116vh) rotate(320deg)}}
+@media(prefers-reduced-motion:reduce){.flurries svg{animation-play-state:paused}}
+.flurries svg:nth-child(1){--x:4%;--speed:12s;--delay:-1s}
+.flurries svg:nth-child(2){--x:14%;--speed:17s;--delay:-12s}
+.flurries svg:nth-child(3){--x:24%;--speed:13s;--delay:-5s}
+.flurries svg:nth-child(4){--x:81%;--speed:18s;--delay:-16s}
+.flurries svg:nth-child(5){--x:87%;--speed:14s;--delay:-9s}
+.flurries svg:nth-child(6){--x:94%;--speed:19s;--delay:-2s}
+.flurries svg:nth-child(7){--x:31%;--speed:15s;--delay:-13s}
+.flurries svg:nth-child(8){--x:17%;--speed:20s;--delay:-6s}
+.flurries svg:nth-child(9){--x:68%;--speed:16s;--delay:-17s}
+.flurries svg:nth-child(10){--x:76%;--speed:12s;--delay:-10s}
+.flurries svg:nth-child(11){--x:9%;--speed:17s;--delay:-3s}
+.flurries svg:nth-child(12){--x:96%;--speed:13s;--delay:-14s}
+
+#tester{background:linear-gradient(#48bdff 48%,#1684ed 49%,#0a61cf);box-shadow:inset 0 -4px #034294,0 3px #030b1d;outline:2px solid #fff;border:3px solid #08112c;border-radius:12px;min-height:48px;padding:6px 14px 9px;font-size:clamp(13px,2.1vmin,21px)}
+#tester img{width:1.65em}
+#launch{font-size:clamp(15px,2.55vmin,28px);text-shadow:0 .12em #090823;position:relative}
+#launch h2{font-size:1.1em;letter-spacing:.07em;color:#fff19c;margin:0 auto .36em;-webkit-text-stroke:.16em #071325;paint-order:stroke fill}
+#launch time{display:block;font-size:.85em;margin:.68em auto 0;color:#e1f8ff;letter-spacing:.035em}
+.timer{display:flex;align-items:center;justify-content:center;gap:.47em;line-height:1.07}
+.timer div{display:grid;gap:.24em;min-width:5.1em;padding:.43em .32em .55em;box-sizing:content-box;background:linear-gradient(#1c467f 0%,#0b295a 49%,#07173f 50%,#13296a);border:.12em solid white;box-shadow:0 0 0 .15em #071431,inset 0 .17em #64cefe9c,inset 0 -.2em #040833,0 .3em #070721,0 0 1.2em #0098ff88;color:#8bf9ff;font-size:.84em;border-radius:.55em}
+.timer strong,.timer b{font-weight:normal;color:white;paint-order:stroke fill;-webkit-text-stroke:.115em #06162a;text-shadow:0 .06em #00112c}
+.timer strong{font-size:1.75em}
+.timer b{font-size:3.25em;color:#ccff38}
+body[data-countdown]>main{gap:clamp(9px,1.65vh,20px)}
+body[data-countdown]>main h1 img{width:min(66vw,38dvh,475px)}
+body[data-countdown] .actions{gap:8px}
+body[data-countdown] .actions .play{font-size:clamp(18px,3.25vmin,31px)}
+body[data-countdown] .actions:not(:has(:is(#notice,#maintenanceGate,#retry,#continue,#switch,form):not([hidden]))){display:none}
+@media(max-width:650px){
+ body[data-countdown]>header{flex-wrap:wrap;gap:8px}
+ body[data-countdown] #unlock{order:5;font-size:11px;min-height:25px;padding:6px}
+ body[data-countdown] #tester{font-size:12px;padding-inline:8px}
+ #launch{font-size:clamp(11px,4.6vw,20px)}
+}
+@media(max-height:560px) and (orientation:landscape){
+ body[data-countdown] main{display:grid;grid-template-columns:40% 56%;gap:5px 2%}
+ body[data-countdown] main h1{grid-row:1/3}
+ body[data-countdown] main h1 img{width:min(36vw,52dvh)}
+ body[data-countdown] main .actions{grid-column:2;gap:3px}
+ body[data-countdown] #launch{font-size:clamp(10px,min(2.3vw,4.3dvh),18px)}
+ body[data-countdown]:has(#continue:not([hidden])) #launch{font-size:clamp(10px,3.15dvh,15px)}
+ body[data-countdown] .session-tools .text{font-size:10px}
+ body[data-countdown] #identity{display:none}
 }

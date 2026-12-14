@@ -106,15 +106,47 @@ function showAccounts({accounts,limit},signedIn){
  try{localStorage.setItem('gdk-active-slot',active?.slot||(signedIn?'active':'signed-out'))}catch{}
 }
 window.addEventListener('storage',event=>{if(event.key==='gdk-active-slot')location.reload()});
+let tick=0,nextCheck=0,requestId=0;
+function showCountdown(releaseAt,serverNow){
+ clearTimeout(tick);
+ const waiting=Number.isFinite(releaseAt)&&Number.isFinite(serverNow)&&releaseAt>serverNow;
+ document.body.toggleAttribute('data-countdown',waiting);
+ el('launch').hidden=!waiting;
+ if(!waiting)return false;
+ const date=new Date(releaseAt);
+ el('opens').dateTime=date.toISOString();
+ el('opens').textContent=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).format(date)+' UTC+7';
+ // Count from the server timestamp, independent of the device clock.
+ const end=performance.now()+releaseAt-serverNow;
+ function paint(){
+  const remaining=end-performance.now(),s=Math.max(0,Math.ceil(remaining/1000));
+  [Math.floor(s/3600),Math.floor(s/60)%60,s%60].forEach((n,i)=>{
+   el(['hours','minutes','seconds'][i]).textContent=String(n).padStart(2,'0');
+  });
+  if(s)tick=setTimeout(paint,Math.max(40,remaining-(s-1)*1000+5));
+  else tick=setTimeout(start,180);
+ }
+ paint();
+ return true;
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!el('launch').hidden)start();
+});
 async function start(){
+ const id=++requestId;
+ clearTimeout(nextCheck);
  const notice=el('notice');
  try{
   const response=await fetch('/api/access',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
-  const {signedIn,restricted,locked}=await response.json();
+  const {signedIn,restricted,locked,releaseAt,serverNow}=await response.json();
+  if(id!==requestId)return;
+  const countdown=showCountdown(releaseAt,serverNow);
+  el('tester').hidden=!countdown||signedIn;
+  el('tester').href=loginURL();
   el('maintenanceGate').hidden=!locked;
   el('retry').hidden=true;
-  if(locked)setTimeout(start,10000);
+  if(locked||countdown)nextCheck=setTimeout(start,locked?10000:60000);
   const reason=params.get('discord');
   let message=Object.hasOwn(notices,reason)?notices[reason]:'';
   if(params.has('account_deleted'))message='Account deleted. You can start again in 3 days.';
@@ -132,11 +164,13 @@ async function start(){
    }
   }else{
    el('login').href=loginURL();
-   el('login').hidden=el('help').hidden=false;
+   el('login').hidden=el('help').hidden=countdown;
   }
   const slots=await fetch('/api/auth/discord/accounts',{cache:'no-store',signal:AbortSignal.timeout(8000)}).catch(()=>null);
-  if(slots?.ok)showAccounts(await slots.json(),signedIn);
+  if(slots?.ok&&id===requestId)showAccounts(await slots.json(),signedIn);
  }catch{
+  if(id!==requestId)return;
+  nextCheck=setTimeout(start,10000);
   notice.textContent='Couldn’t check your account. Check your connection.';
   notice.hidden=el('retry').hidden=false;
  }

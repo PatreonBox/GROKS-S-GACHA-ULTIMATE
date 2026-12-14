@@ -116,7 +116,12 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    return '<div style="--pity-color:'+rarity.color+'"><b>'+label+'</b><span>'+copy+'</span><div class="gd-meter"><progress max="'+limit+
     '" value="'+(level<unlock?0:used)+'" aria-label="'+label+' guarantee"></progress></div></div>';
   }).join('');
-  const purchases=controls.querySelector('.banner-draw-actions'),buttons=[1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])].map(value=>{
+  const starter=wallet?.tutorial?.phase==='pull'&&banner==='standard',remaining=starter?10-wallet.tutorial.draws:0;
+  controls.querySelector('.drop-access-note').hidden=starter;
+  controls.querySelector('[data-banner-action="odds"]').hidden=starter;
+  if(starter)controls.querySelector('.banner-pity').innerHTML='<div><b>'+gdText('Starter draws')+'</b><span>'+wallet.tutorial.draws+' / 10</span><div class="gd-meter"><progress max="10" value="'+wallet.tutorial.draws+'"></progress></div></div>';
+  const quantities=starter?(remaining>1?[1,remaining]:[1]):[1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])];
+  const purchases=controls.querySelector('.banner-draw-actions'),buttons=quantities.map(value=>{
    const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
    const disabled=operation||!wallet||locked||bulk||keys<cost;
    const label=value==='max'?'Open Max · '+format(total):'Open '+value;
@@ -124,7 +129,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
     (bulk?lockBadge(featureLevel('bulk')):'<span>'+gdText(label)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
-  controls.querySelector('.banner-note').textContent=status||(locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
+  controls.querySelector('.banner-note').textContent=status||(starter?(remaining===10?'One Insane card in your first chest. All other starter cards are Auto, Easy or Normal.':'Finish your starter draws one at a time or all together.'):locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
  }
  function featured(){
   if(banner!=='special')return '';

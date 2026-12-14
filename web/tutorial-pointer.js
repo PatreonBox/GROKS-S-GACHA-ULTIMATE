@@ -23,7 +23,7 @@ export function createTutorialPointer(){
  layer.innerHTML='<i class="tutorial-spotlight"></i><img src="'+arrowArt+'" alt="" width="42" height="42">';
  const frame=layer.firstElementChild,arrow=layer.lastElementChild;
  let target;
- function update(next,host=document.body,{scroll=false}={}){
+ function update(next,host=document.body,{scroll=false,arrowVisible=true}={}){
   if(next!==target){
    target?.removeAttribute('data-tutorial-highlight');target=next;
    if(target)target.setAttribute('data-tutorial-highlight','');
@@ -39,13 +39,17 @@ export function createTutorialPointer(){
   if(layer.hidden)return;
   const {left,top,right,bottom,width,height}=box,x=left+width/2,y=top+height/2;
   Object.assign(frame.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+  arrow.hidden=!arrowVisible;
+  if(!arrowVisible)return;
   const choices=[
    {space:innerWidth-right,x:right+30,y,angle:0},
    {space:left,x:left-30,y,angle:180},
    {space:top,x,y:top-29,angle:-90},
    {space:innerHeight-bottom,x,y:bottom+29,angle:90}
   ];
-  const point=choices.find(({space})=>space>=55)||choices.reduce((best,choice)=>choice.space>best.space?choice:best);
+  // Keep the arrow off neighboring choices such as Open 1 and Open 10.
+  const clear=({x,y,space})=>space>=55&&!document.elementFromPoint(x,y)?.closest('button,a,input,select,[role="button"]');
+  const point=choices.find(clear)||choices.find(({space})=>space>=55)||choices.reduce((best,choice)=>choice.space>best.space?choice:best);
   arrow.style.left=Math.max(18,Math.min(innerWidth-18,point.x))+'px';
   arrow.style.top=Math.max(18,Math.min(innerHeight-18,point.y))+'px';
   arrow.style.setProperty('--pointer-angle',point.angle+'deg');

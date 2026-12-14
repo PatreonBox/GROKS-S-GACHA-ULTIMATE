@@ -4036,3 +4036,40 @@ test('browser accounts verify switches, isolate browsers, and enforce five activ
   assert.equal((await list()).accounts.length,5);
  }finally{sqlite.close();}
 });
+
+test('scheduled launch shows a countdown, admits testers and opens on server time without restart',async()=>{
+ const volume=await mkdtemp(join(tmpdir(),'gd-scheduled-launch-'));
+ const port=await unusedPort(),base='http://127.0.0.1:'+port;
+ const {sqlite}=openGameDatabase(join(volume,'gd-lvl-battles.sqlite'));
+ const owner='1480000000000000001',member='1480000000000000002',tester='1480000000000000003';
+ const session=(id,token)=>{
+  sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)')
+   .run(createHash('sha256').update(token).digest('hex'),id,Date.now()+600000);
+  return '__Host-gdlb-discord-session='+token;
+ };
+ const user=session(member,'b'.repeat(64)),invited=session(tester,'c'.repeat(64));
+ sqlite.prepare('INSERT INTO game_playtest_access(target,discord_id,enabled) VALUES(?,?,1)').run(tester,tester);
+ sqlite.close();
+ let child;
+ const read=(path,cookie)=>fetch(base+path,{headers:cookie?{Cookie:cookie}:{},redirect:'manual'});
+ try{
+  const release=Date.now()+4000;
+  child=await launch(port,volume,'1570000000000000000',{GAME_ADMIN_DISCORD_ID:owner,GAME_OWNER_ONLY:'1',GAME_RELEASE_AT:new Date(release).toISOString()});
+  const access=await (await read('/api/access')).json();
+  assert.equal(access.releaseAt,release);
+  assert.ok(access.serverNow<release);
+  assert.ok(access.restricted);
+  assert.equal((await read('/')).status,200);
+  assert.equal((await read('/?enter=1',user)).status,403);
+  assert.equal((await read('/?enter=1',invited)).status,200);
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,release-Date.now())+30));
+  const opened=await (await read('/api/access',user)).json();
+  assert.ok(opened.serverNow>=release);
+  assert.ok(!opened.restricted);
+  assert.equal((await read('/?enter=1',user)).status,200);
+  assert.match(await (await read('/',user)).text(),/title\/menu\.js/);
+ }finally{
+  if(child)await stop(child);
+  await rm(volume,{recursive:true,force:true});
+ }
+});

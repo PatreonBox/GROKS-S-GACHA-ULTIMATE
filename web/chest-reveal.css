@@ -203,3 +203,18 @@ dialog.chest-reveal{
 @media(prefers-reduced-motion:reduce){
  .chest-reveal *,.chest-reveal .chest-card-back::before{animation:none!important;transition:none!important}
 }
+
+body .chest-reveal .chest-buttons button:is(.primary,.outline),body .chest-reveal .chest-pages button{
+ font:clamp(13px,1.05vw,18px)/1.1 var(--gd-print-font);
+ min-height:46px;color:white;padding:8px 14px;
+ text-shadow:0 2px #19121c,1px 0 #19121c,-1px 0 #19121c,0 -1px #19121c
+}
+body .chest-reveal .chest-buttons button[data-chest-mute]{padding:0}
+body .chest-reveal .chest-buttons :is([data-chest-flip-all],[data-chest-open-all]){--gd-plate:var(--gd-blue)}
+body .chest-reveal .chest-buttons button[data-chest-next]:enabled{--gd-plate:var(--gd-green);min-height:50px}
+@media(max-width:620px){
+ body .chest-reveal .chest-buttons{gap:5px}
+ body .chest-reveal .chest-buttons button:is(.primary,.outline),body .chest-reveal .chest-pages button{
+  padding:6px 9px;min-height:44px;font-size:12px
+ }
+}

@@ -3774,20 +3774,28 @@ test('the starter tutorial grants one ten-pull gift and requires an actual Campa
  assert.equal((await f.command(player,'tutorial.next',{step:0})).status,400);
  const pulled=await command('demon.pull',{banner:'standard',quantity:10});
  assert.equal(pulled.opening.quantity,10);
+ assert.equal(pulled.opening.starter,true);
+ assert.equal(pulled.opening.rows.length,50);
+ assert.equal(pulled.opening.rows.filter(row=>row[6]==='Insane').length,1);
+ assert.ok(pulled.opening.rows.every(row=>['Auto','Easy','Normal','Insane'].includes(row[6])));
  assert.equal(pulled.wallet.tutorial.phase,'squad');
  assert.equal(pulled.wallet.playerXp,0);
  assert.ok(pulled.wallet.tutorial.pendingXp>=50);
- const ids=[...new Set(pulled.opening.rows.map(row=>row[0]))].slice(0,4);
+ const lead=pulled.opening.rows.find(row=>row[6]==='Insane')[0];
+ const ids=[...new Set([lead,...pulled.opening.rows.map(row=>row[0])])].slice(0,4);
  await command('arena.squad',{ids,finishes:{}});
  f.store(player.id,w=>{w.playerXp=0});
  let {wallet:{battle}}=await command('arena.begin',{ids,tier:1,remixId:null,campaign:true});
  assert.equal(battle.tutorial,true);
+ assert.equal(battle.allies[0].level,1);
  assert.equal((await f.command(player,'arena.move',{id:battle.id,seq:0,move:'retreat',target:0})).status,400);
  for(let turn=0;turn<15&&battle.status==='active';turn++){
   const target=battle.enemies.findIndex(card=>card.hp);
   ({wallet:{battle}}=await command('arena.move',{id:battle.id,seq:battle.seq,move:'strike',target}));
  }
  assert.equal(battle.status,'won');
+ assert.ok(battle.damageTaken>0,'surviving Campaign rivals fight back');
+ await command('arena.leave',{id:battle.id});
  let wallet=await f.wallet(player);
  assert.equal(wallet.playerXp,playerXpAt(1));
  assert.equal(wallet.tutorial.phase,'tour');
@@ -7065,4 +7073,28 @@ test('Every Extreme and Impossible card uses a finite attack period and resolves
   periods.add(unit.period);
  }
  assert.ok(periods.size>2);
+});
+
+test('starter draws can be split across visits without repeating the Insane or changing standard pulls',async()=>{
+ const f=fixture(),player=await f.open('split-starter-draws');
+ const run=async (action,args={})=>{
+  const response=await f.command(player,action,args);
+  assert.equal(response.status,200,action);
+  return response.json();
+ };
+ const pull=quantity=>run('demon.pull',{banner:'standard',quantity});
+ await run('disclaimer.confirm',{version:disclaimerVersion});
+ await run('tutorial.start');
+ const first=await pull(1);
+ assert.equal(first.opening.rows.filter(row=>row[6]==='Insane').length,1);
+ assert.equal(first.wallet.tutorial.draws,1);
+ assert.equal((await f.command(player,'demon.pull',{banner:'standard',quantity:10})).status,400);
+ await run('tutorial.start');
+ const next=await pull(1),rest=await pull(8);
+ assert.equal(next.wallet.tutorial.draws,2);
+ assert.ok([...next.opening.rows,...rest.opening.rows].every(row=>['Auto','Easy','Normal'].includes(row[6])));
+ assert.equal(rest.wallet.tutorial.phase,'squad');
+ assert.equal(rest.wallet.demonKeys-(rest.wallet.achievementKeysPaid||0),first.wallet.demonKeys-(first.wallet.achievementKeysPaid||0)-9);
+ assert.equal((await f.command(player,'demon.pull',{banner:'standard',quantity:8})).status,400);
+ assert.ok(!(await pull(1)).opening.starter);
 });

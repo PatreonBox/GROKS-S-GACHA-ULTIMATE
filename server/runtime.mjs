@@ -42,11 +42,15 @@ if(callbackOrigin!==publicUrl.origin&&callbackOrigin!==legacy?.origin){
 const {DB,sqlite}=openGameDatabase(join(directory,'gd-lvl-battles.sqlite'));
 const adminDiscordId=process.env.GAME_ADMIN_DISCORD_ID||'';
 const discordRoles=createRoleLookup({token:process.env.GAME_DISCORD_ROLE_LOOKUP_TOKEN,guildId:officialGuildId,ownerId:adminDiscordId});
-const ownerOnly=process.env.GAME_OWNER_ONLY==='1';
+// A scheduled launch is opt-in. Unscheduled private servers stay private.
+const releaseAt=process.env.GAME_RELEASE_AT?Date.parse(process.env.GAME_RELEASE_AT):null;
+if(releaseAt!==null&&(!Number.isFinite(releaseAt)||!process.env.DISCORD_CLIENT_ID))throw Error('A scheduled launch requires a valid release time and Discord sign-in.');
+const privateAccess=()=>releaseAt===null?process.env.GAME_OWNER_ONLY==='1':Date.now()<releaseAt;
+const trailerReady=Boolean(statSync(join('dist','music','launch-trailer.mp4'),{throwIfNoEntry:false})?.size);
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,callbackOrigin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
- friendSuggestions:process.env.DISCORD_FRIEND_SUGGESTIONS==='1',ownerOnlyDiscordId:ownerOnly?adminDiscordId:null,allowTester:testers.verify});
+ friendSuggestions:process.env.DISCORD_FRIEND_SUGGESTIONS==='1',ownerOnlyDiscordId:adminDiscordId,allowTester:(id,handle)=>!privateAccess()||testers.verify(id,handle)});
 discord?.clearExpiredDeletions();
 const deletionTimer=discord&&setInterval(()=>{
  try{discord.clearExpiredDeletions();}
@@ -190,6 +194,7 @@ const server=http.createServer(async(req,res)=>{
   const owner=Boolean(account&&/^\d{17,20}$/.test(adminDiscordId)&&account.id===adminDiscordId);
   const discordEntry=discord&&(request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback','/api/auth/discord/accounts'].includes(url.pathname)||
    request.method==='POST'&&['/api/auth/discord/logout','/api/auth/discord/delete-account'].includes(url.pathname));
+  const ownerOnly=privateAccess();
   const denied=()=>ownerOnly&&!discordEntry&&!owner&&!testers.allowed(account?.id);
   const botProfile=url.pathname==='/api/discord/profile';
   const restricted=denied();
@@ -214,11 +219,16 @@ const server=http.createServer(async(req,res)=>{
    const state=maintenanceState(maintenance.get());
    const ban=account&&!restricted&&activeBan(banFor.get('discord:'+account.id));
    response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account),
+    ...(releaseAt!==null?{releaseAt,serverNow:Date.now()}:{}),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
    response.headers.set('X-GD-Build',build);
   }else if((discord||ownerOnly)&&['GET','HEAD'].includes(req.method)&&['/','/index.html'].includes(url.pathname)&&
            (!account||restricted||url.searchParams.get('enter')!=='1')){
    response=await titleScreen(request,restricted,account);
+   // The public countdown is a real landing page. Gameplay remains access controlled.
+   if(releaseAt&&ownerOnly&&restricted&&!account&&!url.searchParams.has('enter')){
+    response=new Response(response.body,{status:200,headers:response.headers});
+   }
   }else if(restricted&&!publicPageAsset)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
@@ -244,6 +254,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(res.destroyed)return;
   const outputHeaders=Object.fromEntries(response.headers);
+  if(trailerReady&&!ownerOnly&&!restricted&&account&&url.pathname==='/api/game')outputHeaders['x-gdk-launch-film']='1';
   if(ownerOnly)outputHeaders['cache-control']='private, no-store';
   const cookies=response.headers.getSetCookie();
   if(cookies.length)outputHeaders['set-cookie']=cookies;

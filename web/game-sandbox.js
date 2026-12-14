@@ -10,7 +10,7 @@ import {gdText} from './gd-text.js';
 import {openPvpPractice,practiceCatalogue} from './pvp-practice.js';
 
 const tests={
- welcome:['New player tutorial','#gacha/demon'],
+ welcome:['New player tutorial','#menu'],
  campaign:['First Campaign battle','#battle/campaign'],
  tour:['Level 1 feature tour','#gacha/collection'],
  combat:['Move unlocks and shields','#battle/arena'],

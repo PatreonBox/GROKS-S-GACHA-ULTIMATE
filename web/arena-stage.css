@@ -797,3 +797,26 @@ body .live-arena .camera-tools [data-camera="level"][aria-pressed="true"]{--gd-p
 .card-move-detail.is-locked small{color:#ffdb9a}
 .training-moves{display:flex;flex-wrap:wrap;gap:5px 8px;margin:4px 0 8px}
 .training-moves>span{padding:4px 7px;border:1px solid #79924e;border-radius:3px;background:#283126;color:#cef3a9;font-size:12px}
+
+/* Single sprite, without a second button plate behind the X. */
+body .orders-sheet .orders-head [data-close-orders]{
+ --dismiss-size:clamp(44px,4vw,52px);flex:none;display:block;
+ width:var(--dismiss-size)!important;height:var(--dismiss-size)!important;min-width:0!important;min-height:0!important;
+ padding:0!important;
+ border:none!important;box-shadow:none!important;background:none!important;filter:drop-shadow(0 3px 0 #26160f99)
+}
+.orders-sheet .orders-head [data-close-orders] :is(img,svg){width:var(--dismiss-size)!important;height:var(--dismiss-size)!important;object-fit:contain}
+#battleRoom .outcome-actions{display:grid;gap:11px;width:100%;padding:4px 0 6px;align-self:stretch}
+#battleRoom .outcome-actions button,#battleRoom .battle-entry-actions [data-start],body .level-up-continue{
+ min-height:clamp(49px,6.8vh,68px);font-size:clamp(15px,1.12vw,20px);padding:9px 13px
+}
+#battleRoom .outcome-actions button{width:100%;justify-content:center;line-height:1.15;margin:0}
+#battleRoom .outcome-actions button .gd-text-art{font-size:1em}
+#battleRoom .outcome-actions button[data-finish]{--gd-plate:var(--gd-blue)}
+#battleRoom .outcome-actions button[data-finish] img{width:1.4em;height:1.4em}
+@media(max-height:560px){
+ #battleRoom .outcome-actions{gap:7px}
+ #battleRoom .outcome-actions button{min-height:41px;font-size:14px;padding:6px}
+}
+
+#arcBody .pull-continue{min-width:clamp(140px,16vw,225px);min-height:52px;font-size:clamp(16px,1.24vw,20px)}

@@ -839,7 +839,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   chestScene=openChestReveal({
    tier:pull.banner,cards,step:index+1,total:pull.quantity,bulkCount:bulk?remaining:1,sound,toggleSound,observeArt,
    initialFlipped:hand.flatMap((item,i)=>seenCards.has(item.drawIndex)?[i]:[]),
-   protectedDraws:hasProtectedDraw(pull,index),
+   starter:!!pull.starter,protectedDraws:hasProtectedDraw(pull,index),
    shouldPlayCutscene:i=>automaticRevealTier(hand[i]),
    onCard:async (i,source,cinematic)=>{
     const item=hand[i],scene=cinematic&&openRare(item,{source});
@@ -866,7 +866,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    drawChest(opening);return;
   }
   if(skip){
-   if(hasProtectedDraw(pull,index))return;
+   if(pull.starter||hasProtectedDraw(pull,index))return;
    const best=unopenedChestCards(pull,index).find(item=>{const tier=automaticRevealTier(item);return tier&&!tier.buildup&&!opening.seenCards.has(item.drawIndex)});
    if(best&&!opening.seenRare.has(best.drawIndex))await openRare(best)?.done;
   }
@@ -978,7 +978,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   ].join('');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+number(last.playerLevelAtPurchase)+' and ':'';
   const luckAtDraw=last.luckOverrideAtPurchase==null?'Luck level '+number(last.luckAtPurchase??0):pct(last.luckOverrideAtPurchase)+' testing Luck';
-  const odds=(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+luckAtDraw+'. '+
+  const odds=last.starter?'Starter draws include one Insane card in the first chest. Luck and foil bonuses apply to regular draws.':(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+luckAtDraw+'. '+
    (banner?(last.drawBaseGroupPercents?'Base and applied luck odds use the card’s difficulty or rank band. Select a card for its exact odds, including its focus or guarantee.':'This opening shows its originally recorded odds.'):'Base uses zero Luck. Ranked Extremes and vault cards use individual odds.')+' Foil odds include the finish roll.';
   body.innerHTML='<section class="brownbox result-sheet" aria-labelledby="pullResultTitle"><div class="result-scroll"><div class="result-content">'+
    '<div class="draw-summary"><header class="draw-heading"><div class="draw-emblem">'+emblem+'</div><div><p class="draw-source">'+
@@ -987,8 +987,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    (best?'<div class="draw-best">'+faceIcon(best.row[6])+'<div><span class="draw-best-label">'+gdText('Rarest pull','gold')+'</span><strong>'+
     gdText(bestRank+best.row[1])+'</strong></div><div class="draw-best-tier">'+rarityBadge(cardRarity(best.row,best.row[10]||0))+
     '<div class="result-odds"><span>'+enc(rollScope(best))+'</span>'+(best.percent>0?
-     (Number.isFinite(best.basePercent)?'<span>'+gdText('Base')+' '+formatDrawOdds(best.basePercent)+'</span>':'')+
-     '<span>'+gdText(Number.isFinite(best.basePercent)?'Applied luck':'Recorded')+' '+formatDrawOdds(best.rollPercent??best.percent)+'</span>':'')+'</div></div></div>':'')+
+     (!last.starter&&Number.isFinite(best.basePercent)?'<span>'+gdText('Base')+' '+formatDrawOdds(best.basePercent)+'</span>':'')+
+     '<span>'+gdText(last.starter?'Starter odds':Number.isFinite(best.basePercent)?'Applied luck':'Recorded')+' '+formatDrawOdds(best.rollPercent??best.percent)+'</span>':'')+'</div></div></div>':'')+
    (rewards?'<p class="draw-rewards">'+rewards+'</p>':'')+
    '<div class="draw-details"><ul class="draw-counts" aria-label="Cards by difficulty">'+
    [...counts].map(([difficulty,count])=>'<li>'+faceIcon(difficulty)+enc(difficulty)+' <b>×'+number(count)+'</b></li>').join('')+'</ul>'+
@@ -997,7 +997,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    '<p>'+odds+'</p></div></div><div class="result-card-grid"></div>'+
    (entries.length>30?'<div class="paging" aria-label="Pull results pages"><button type="button" data-result-prev>Previous cards</button><span role="status"></span><button type="button" data-result-next>Next cards</button></div>':'')+
    '</div></div><div class="result-actions"><a class="outline" href="#gacha/collection">'+gdText('My cards')+'</a><a class="'+(historyEntry?'primary':'outline')+'" href="#gacha/history">'+
-   gdText(historyEntry?'Back to history':'Gacha history')+'</a>'+(historyEntry?'':'<a class="primary" href="'+shopLink+'">'+gdText('Continue')+'</a>')+'</div></section>';
+   gdText(historyEntry?'Back to history':'Gacha history')+'</a>'+(historyEntry?'':'<a class="primary pull-continue" href="'+shopLink+'">'+gdText('Continue')+'</a>')+'</div></section>';
   body.querySelector('#pullResultTitle').focus({preventScroll:true});
   const grid=body.querySelector('.result-card-grid');
   const previous=body.querySelector('[data-result-prev]'),next=body.querySelector('[data-result-next]');

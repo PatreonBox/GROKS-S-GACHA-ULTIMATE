@@ -278,6 +278,7 @@ function syncBattleRoute(){
 }
 function setSection(route){
  const active=arcade?.battleRoute;
+ if(!active&&tutorial&&!tutorial.acceptRoute(route))return;
  document.body.toggleAttribute('data-in-battle',Boolean(active));
  if(active&&route!==active){
   window.history.replaceState(window.history.state,'','#'+active);
@@ -585,6 +586,33 @@ function changePage(delta){if(delta>0&&!nextPage||page+delta<0)return;if(section
 $('nextPage').onclick=()=>changePage(1);$('prevPage').onclick=()=>changePage(-1);
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!dailyRewardsPage()&&!playerRanks()&&!['gacha','economy','battle','kingdom','trading','progression'].includes(section)&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus()}});
 window.addEventListener('hashchange',()=>seed&&setSection(location.hash.slice(1)));
+// Optional release clip. An absent or broken movie never blocks entry.
+async function showLaunchFilm(){
+ const dialog=document.createElement('dialog');
+ dialog.className='gdk-film';dialog.setAttribute('aria-label','GD Kingdom trailer');
+ dialog.innerHTML='<video playsinline controls preload="auto"></video><button class="outline" type="button">'+gdText('Skip trailer')+'</button>';
+ document.body.append(dialog);
+ const player=dialog.querySelector('video');
+ player.volume=.4;
+ let saved=false;
+ const mark=()=>{
+  if(saved)return;
+  saved=true;
+  gameCommand('guide.seen',{id:'launch-film'},null).catch(()=>{});
+ };
+ return new Promise(resolve=>{
+  const timeout=setTimeout(()=>dialog.close(),15000);
+  player.oncanplay=()=>clearTimeout(timeout);
+  player.onplaying=mark;
+  player.onended=player.onerror=()=>dialog.close();
+  dialog.oncancel=mark;
+  dialog.querySelector('button').onclick=()=>{mark();dialog.close()};
+  dialog.onclose=()=>{clearTimeout(timeout);player.pause();player.removeAttribute('src');dialog.remove();resolve()};
+  dialog.showModal();
+  player.src='/title/launch-trailer.mp4';
+  player.play().catch(e=>{if(e.name!=='NotAllowedError')dialog.close()});
+ });
+}
 async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);heroImages=new Set(seed.heroImages||seed.featured.map(x=>x.row[0]));initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">'+ico('retry')+' Retry</button>';$('retryInit').onclick=init}}
 window.addEventListener('storage',event=>{
  if(event.key==='gdk-active-slot')location.replace('/');
@@ -604,11 +632,15 @@ async function start(){
   bootStep('cards','Loading cards…');
   const wallet=await confirmGameDisclaimer(session.wallet,version=>gameCommand('disclaimer.confirm',{version}));
   if(!wallet)return;
+  if(session.launchFilm&&!wallet.tutorial&&!wallet.playerXp&&!wallet.guideSeen?.includes('launch-film')){
+   await showLaunchFilm();
+  }
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
   setGuideProgress(wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
   tutorial=createStarterTutorial({
    wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce
   });
+  if(tutorial.fresh)history.replaceState(history.state,'','#menu');
   guides=createSectionGuides($('gameGuide'));
   arcade=createPackRoom({
    sound,rewards:rewardFlights,initialWallet:wallet,levelCover:cover,

@@ -60,7 +60,7 @@
    <strong id="sceneTitle"></strong>
    <script>
    {
-    const scenes=['Tower Meadow','Diamond Ridge','Timber Lodge','Starlight Fountain','Campfire Grove','Snowbound Hall','Frostspire','Moonlit Mine','Golden Springs','Pine Cottage'];
+    const scenes=['Tower Meadow','Diamond Ridge','Sunset Village','Starlight Fountain','Campfire Grove','Guardian Treasure','Spike Workshop','Amethyst Vault','Frostspire','Midnight Treasury'];
     let bag=[];
     try{bag=JSON.parse(sessionStorage.getItem('gdk-scenes'))}catch{}
     if(!Array.isArray(bag)||!bag.length||!bag.every(i=>Number.isInteger(i)&&scenes[i]))bag=scenes.map((_,i)=>i);

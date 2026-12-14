@@ -28,14 +28,6 @@ export function prepareTutorialBattle(wallet,battle,isFirstStage){
  if(!isFirstStage||!['squad','battle'].includes(wallet.tutorial?.phase))return;
  wallet.tutorial.phase='battle';
  battle.tutorial=true;
- const attack=Math.min(...battle.allies.map(card=>card.attack));
- const hp=Math.min(...battle.allies.map(card=>card.maxHp));
- for(const [index,card] of battle.enemies.entries()){
-  const scale=index===0?1.4:.83;
-  card.hp=card.maxHp=Math.max(1,Math.min(card.maxHp,Math.round(attack*scale)));
-  card.attack=Math.max(1,Math.min(card.attack,Math.round(hp*.075)));
-  if(index===1)card.shield=Math.round(card.maxHp*.12);
- }
 }
 
 export function tutorialVictory(wallet,battle){
