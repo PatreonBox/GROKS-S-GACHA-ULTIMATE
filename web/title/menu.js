@@ -221,6 +221,13 @@ async function start(){
     }
    }catch{}
   }
+  const greeting=el('friendWelcome');
+  greeting.hidden=preview||locked||access.banned||!document.querySelector('meta[name="gdk-invite"]')||
+   Boolean(access.releaseAt&&access.serverNow<access.releaseAt);
+  if(!greeting.hidden){
+   el('friendHandle').textContent=greeting.dataset.inviter?'@'+greeting.dataset.inviter:'A friend';
+   greeting.classList.toggle('returning',signedIn);
+  }
   const countdown=showCountdown(access);
   if(countdown&&!welcome.open)invites(true,access);
   el('rehearse').hidden=!access.owner;
@@ -231,8 +238,6 @@ async function start(){
   if((locked||countdown)&&!el('premiere').open)nextCheck=setTimeout(start,locked?10000:60000);
   const reason=params.get('discord');
   let message=Object.hasOwn(notices,reason)?notices[reason]:'';
-  if(!message&&!signedIn&&!locked&&!countdown&&document.querySelector('meta[name="gdk-invite"]'))
-   message='Friend invite! Get +3 Demon Keys on your first Discord sign-in.';
   if(params.has('account_deleted'))message='Account deleted. You can start again in 3 days.';
   if(signedIn&&restricted&&!countdown)message=notices.restricted;
   notice.textContent=message;

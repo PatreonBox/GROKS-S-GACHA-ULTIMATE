@@ -9,7 +9,7 @@ import worker,{launchFilm,releaseMusic,scheduleLaunch,settleSeason,settleInactiv
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
-import {countdownInvites,inviteAvailable} from './referrals.mjs';
+import {countdownInvites,inviteHost} from './referrals.mjs';
 import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
 import {activeBan,banResponse} from './ban-status.mjs';
@@ -147,8 +147,8 @@ const titleAssets=new Set([
  ...['green','blue','gray'].map(name=>'/assets/ui/buttons/plate-'+name+'.webp'),
  ...['close','trade-arrows','players','exit','discord','music-on','music-off','game-play','settings-cog','card-index-book'].map(name=>'/assets/ui/'+name+'.webp')
 ]);
-// Only the static template is shared. Render previews without cookies, player
-// names or arbitrary query parameters, keeping the invite on the shared URL.
+// Only the static template is shared. Keep the public handle out of the
+// social preview and never reflect arbitrary query parameters.
 let titleTemplate;
 async function titleScreen(request,restricted,account){
  if(!titleTemplate){
@@ -168,7 +168,7 @@ async function titleScreen(request,restricted,account){
  headers.set('Referrer-Policy','same-origin');
  if(restricted)headers.set('X-Robots-Tag','noindex, nofollow');
  const code=new URL(request.url).searchParams.get('ref')?.replace(/[-\s]/g,'').toLowerCase();
- const invite=/^[a-f0-9]{20}$/.test(code||'')&&inviteAvailable(sqlite,code,launch?.status==='scheduled');
+ const invite=/^[a-f0-9]{20}$/.test(code||'')&&inviteHost(sqlite,code,launch?.status==='scheduled');
  const url=publicUrl.origin+'/'+(invite?'?ref='+code:'');
  const title=invite?'GDKingdom | Friend Invite · +3 Demon Keys':'GDKingdom | A Geometry Dash Fan Game';
  const description='Gather all the levels (Including Easy-Insane and ILL Levels!) Fight with them, Play minigames with your friends! Multiplayer, Grow your kingdom!';
@@ -183,7 +183,8 @@ async function titleScreen(request,restricted,account){
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${image}">
 ${invite?'<meta name="gdk-invite" content="available">':''}`;
- const html=page.html.replace('</title>',()=>'</title>\n'+preview);
+ let html=page.html.replace('</title>',()=>'</title>\n'+preview);
+ if(invite?.username)html=html.replace('data-inviter=""',()=>`data-inviter="${invite.username}"`);
  return new Response(request.method==='HEAD'?null:html,{headers,status:restricted?(account?403:401):page.status});
 }
 function privateResponse(request,url,account){

@@ -19,6 +19,8 @@ export function premiere(music,access,{preview,celebration,ending},done){
  const dialog=byId('premiere'),welcome=byId('welcome'),film=byId('trailer'),cinema=byId('cinema');
  const skip=byId('skip'),audio=byId('filmAudio'),finish=byId('filmFinish'),enter=byId('filmContinue');
  const prompt=byId('filmPrompt'),watch=byId('filmWatch'),status=byId('filmStatus');
+ const greeting=byId('friendWelcome'),inviteWatch=byId('inviteWatch');
+ let inviting=!preview&&access.premiere&&!greeting.hidden;
  let started=false,finished=false,sending=false,closed=false,failed=false,optional=access.premiere==='optional';
  let stop=()=>{},deadline,slowTimer,retryStart,firstRequest,resumeAt=ending?67.1:0,furthest=resumeAt;
  let src=preview&&new URLSearchParams(location.search).get('quality')==='hd'?full:film.getAttribute('src')||source();
@@ -89,9 +91,12 @@ export function premiere(music,access,{preview,celebration,ending},done){
  function phases(){
   if(preview||closed||!access.releaseAt)return;
   const age=access.serverNow-access.releaseAt+performance.now()-anchor;
-  if(age>=86400000){close();return}
+  if(age>=86400000){
+   if(inviting){location.reload();return}
+   close();return;
+  }
   optional=age>=43200000;
-  skip.hidden=!optional||finished||!started;
+  skip.hidden=!optional||finished||(!started&&!inviting);
   clearTimeout(deadline);
   deadline=setTimeout(phases,Math.max(10,(optional?86400000:43200000)-age+5));
  }
@@ -151,14 +156,14 @@ export function premiere(music,access,{preview,celebration,ending},done){
    else problem();
   });
  }
- function load(){
+ function load(fromClick=false){
   failed=false;++playSerial;clearInterval(startBuffer);clearTimeout(slowTimer);
   const seek=()=>{if(resumeAt>0&&Math.abs(film.currentTime-resumeAt)>.1)film.currentTime=resumeAt};
   film.onloadedmetadata=seek;
   film.preload='auto';
   if(film.getAttribute('src')!==src||film.error)film.src=src;
   else if(film.readyState>=1)seek();
-  if(ending||/iPhone|iPad/.test(navigator.userAgent)){
+  if(fromClick||ending||/iPhone|iPad/.test(navigator.userAgent)){
    attempt();return;
   }
   // Let the browser accumulate a lead before decoding. Never wait indefinitely
@@ -180,13 +185,35 @@ export function premiere(music,access,{preview,celebration,ending},done){
  }
  function play(){
   if(started||closed)return;
-  started=true;stop();
+  stop();
   if(!access.premiere){close();return}
   welcome.hidden=true;cinema.hidden=false;skip.hidden=!optional;skip.disabled=false;
+  skip.onclick=()=>complete('skip');
+  const fromInvite=Boolean(inviting);
+  if(inviting&&inviteWatch.hidden){
+   // Show the inviter even when the browser would allow autoplay. Only
+   // register the viewing clock when the visitor chooses to play the film.
+   audio.hidden=true;
+   cinema.classList.add('invited');
+   cinema.prepend(byId('sky'),greeting);
+   inviteWatch.hidden=false;
+   inviteWatch.onclick=()=>{if(!sending)play()};
+   inviteWatch.focus({preventScroll:true});
+   prepareTrailer();
+   return;
+  }
+  if(inviting){
+   inviting=false;
+   document.querySelector('body>header').before(byId('sky'));
+   cinema.classList.remove('invited');
+   greeting.hidden=inviteWatch.hidden=true;
+   audio.hidden=false;
+  }
+  started=true;
   film.controls=false;film.volume=music.level()||.5;film.muted=!music.level();
   setAudio();
   audio.onclick=()=>{film.muted=!film.muted;setAudio();if(film.paused)attempt()};
-  skip.onclick=()=>complete('skip');enter.onclick=()=>complete('continue');
+  enter.onclick=()=>complete('continue');
   watch.onclick=()=>{if(failed)load();else attempt()};
   film.oncontextmenu=event=>event.preventDefault();
   film.onratechange=()=>{if(film.playbackRate!==1)film.playbackRate=1};
@@ -220,7 +247,7 @@ export function premiere(music,access,{preview,celebration,ending},done){
   film.onended=checkEnd;
   // Register the start before playback, including on browsers requiring a tap.
   register();
-  load();
+  load(fromInvite);
  }
  const anchor=performance.now();
  document.addEventListener('visibilitychange',visibility);

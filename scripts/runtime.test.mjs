@@ -3221,6 +3221,13 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
  sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
   .run('host','discord:1520000000000000001',JSON.stringify(newWallet()),Date.now());
  sqlite.prepare('INSERT INTO game_invite_codes(player_id,code) VALUES(?,?)').run('host',code);
+ const addAccount=sqlite.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)');
+ addAccount.run('1520000000000000001','cube_host','Host');
+ const privateCode='abcde0123456789abcdf';
+ sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
+  .run('hidden','discord:1520000000000000002',JSON.stringify({...newWallet(),profileHidden:true}),Date.now());
+ sqlite.prepare('INSERT INTO game_invite_codes(player_id,code) VALUES(?,?)').run('hidden',privateCode);
+ addAccount.run('1520000000000000002','private_host','Invisible');
  sqlite.close();
  let child;
  try{
@@ -3242,12 +3249,18 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
   const invite=await read('/?ref='+code+'&extra=ignore-this');
   assert.ok(invite.includes('property="og:url" content="'+publicOrigin+'/?ref='+code+'"'));
   assert.match(invite,/og:title" content="[^"]+\+3 Demon Keys/);
+  assert.match(invite,/data-inviter="cube_host"/);
+  assert.doesNotMatch(invite.split('</head>')[0],/cube_host/);
+  const hidden=await read('/?ref='+privateCode+'&inviter=spoofed');
+  assert.match(hidden,/name="gdk-invite" content="available"/);
+  assert.doesNotMatch(hidden,/private_host|spoofed|1520000000000000002/);
+  assert.match(hidden,/data-inviter=""/);
   assert.doesNotMatch(invite,/ignore-this|1520000000000000001/);
   for(const path of ['/','/?ref=%22%3Eignore-this','/?ref=ffffffffffffffffffff']){
    const home=await read(path);
    assert.ok(home.includes('property="og:url" content="'+publicOrigin+'/"'));
    assert.match(home,/og:title" content="GDKingdom \| A Geometry Dash Fan Game"/);
-   assert.doesNotMatch(home,/ignore-this|og:title" content="[^"]+3 Demon Keys/);
+   assert.doesNotMatch(home,/ignore-this|cube_host|private_host|name="gdk-invite"|og:title" content="[^"]+3 Demon Keys/);
   }
   const image=await fetch(base+'/title/kingdom-share.jpg');
   assert.equal(image.status,200);

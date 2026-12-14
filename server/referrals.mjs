@@ -42,13 +42,18 @@ function playerFor(sql,id,now,invited=false){
  return uuid;
 }
 
-export function inviteAvailable(sql,code,countdown){
- const row=sql.prepare(`SELECT p.banned_at,p.banned_until FROM game_invite_codes c JOIN game_profiles p USING(player_id)
+export function inviteHost(sql,code,countdown){
+ const row=sql.prepare(`SELECT p.banned_at,p.banned_until,
+  CASE WHEN json_extract(p.wallet,'$.profileHidden')=1 THEN NULL ELSE d.username END AS username
+  FROM game_invite_codes c JOIN game_profiles p USING(player_id)
+  LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
   WHERE c.code=? AND p.owner LIKE 'discord:%' AND (SELECT COUNT(*) FROM game_invite_signups s
    WHERE s.inviter_id=p.player_id AND (s.launch_reward=1 OR ?=0))<?`).get(code,Number(countdown),maximum);
- return !!row&&!activeBan(row);
+ if(!row||activeBan(row))return null;
+ // Only a public Discord handle may be shown to a visitor with the link.
+ return {username:/^[a-z0-9_.]{2,32}$/i.test(row.username||'')?row.username:null};
 }
-export const validCountdownCode=(sql,code)=>inviteAvailable(sql,code,true);
+export const validCountdownCode=(sql,code)=>!!inviteHost(sql,code,true);
 
 // This runs in the sign-in transaction, including when no code was supplied.
 export function registerCountdown(sql,id,now){
