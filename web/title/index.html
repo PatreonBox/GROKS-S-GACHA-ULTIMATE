@@ -4,28 +4,50 @@
 <title>GD Kingdom</title>
 <link rel="icon" href="/interface-art/branding/winter-icon.png">
 <link rel="preload" href="/interface-art/kingdom-print.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/title/menu.css"><script defer src="/title/menu.js"></script>
+<link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><script defer src="/title/menu.js"></script>
 </head><body>
 <video aria-hidden="true" id="reel" loop muted playsinline preload="metadata" src="/title/background.mp4"></video>
 <audio id="song" loop preload="metadata" src="/title/dominating-boss.mp3"></audio>
+<div id="sky" aria-hidden="true">
+ <div class="charms"><i></i><i></i><i></i><i></i></div>
+ <div class="drift"></div><div class="ice"></div><div class="floor"></div>
+</div>
 <header>
+ <button class="text" id="unlock" hidden>Tap for music</button>
  <button id="mute" class="round" aria-label="Mute music"><img alt="" src="/assets/ui/music-on.webp"></button>
  <button id="settings" class="round" aria-label="Menu settings" aria-haspopup="dialog"><img alt="" src="/assets/ui/settings-cog.webp"></button>
 </header>
 <main>
- <h1><img src="/interface-art/branding/winter-logo.webp" alt="GD Kingdom" fetchpriority="high"></h1>
+ <h1><span aria-hidden="true"></span><img src="/interface-art/branding/winter-logo.webp" alt="GD Kingdom" fetchpriority="high"></h1>
  <div class="actions">
   <p id="maintenanceGate" hidden>Updating GD Kingdom…</p>
   <p role="status" id="notice">Checking account…</p>
-  <a class="play" href="/?enter=1" id="continue" hidden><img alt="" src="/assets/ui/game-play.webp">Continue</a>
+  <a class="play" href="/?enter=1" id="continue" hidden><img alt="" src="/assets/ui/game-play.webp">Enter GDK</a>
   <a class="play login" href="/signin-with-discord" id="login" hidden><img alt="" src="/assets/ui/discord.webp">Sign in with Discord</a>
   <button class="play" id="retry" hidden>Retry</button>
-  <button id="help" class="text" hidden>Sign-in help</button>
-  <form action="/api/auth/discord/logout" method="post" hidden><button class="text">Sign out</button></form>
+  <div id="identity" hidden></div>
+  <div class="session-tools">
+  <button id="switch" aria-haspopup="dialog" class="text" hidden><img src="/assets/ui/trade-arrows.webp" alt="">Switch accounts</button>
+  <button id="help"  class="text" hidden>Sign-in help</button>
+  <form action="/api/auth/discord/logout" method="post" hidden><button class="text"><img alt="" src="/assets/ui/exit.webp">Sign out</button></form>
+  </div>
  </div>
 </main>
-<footer><a href="/credits"><img src="/assets/ui/card-index-book.webp" alt="">Credits &amp; terms</a></footer>
-<dialog id="options" aria-labelledby="options-heading">
+<footer><a href="/credits" id="credits" aria-haspopup="dialog"><img src="/assets/ui/card-index-book.webp" alt="">Credits &amp; terms</a></footer>
+<dialog id="accountList" aria-labelledby="accountsTitle">
+ <button type="button" data-close aria-label="Close accounts"><img src="/assets/ui/close.webp" alt=""></button>
+ <h2 id="accountsTitle">Switch accounts</h2>
+ <p id="slots"></p><div id="accounts"></div>
+ <a class="play login" id="add" href="/signin-with-discord?switch=1"><img src="/assets/ui/discord.webp" alt="">Add account</a>
+ <small>Choose the same account on Discord. Unused slots expire after 30 days.</small>
+</dialog>
+<dialog id="book" class="gdk-book" aria-labelledby="book-heading">
+ <div class="book-title"><img src="/assets/ui/card-index-book.webp" alt=""><h1 id="book-heading">Credits &amp; Terms</h1>
+ <button type="button" data-book-close aria-label="Close credits"><img src="/assets/ui/close.webp" alt=""></button></div>
+ <div class="book-scroll" tabindex="0">Loading…</div>
+</dialog>
+<dialog id="options"  aria-labelledby="options-heading">
+ <button type="button" data-close aria-label="Close settings"><img src="/assets/ui/close.webp" alt=""></button>
  <h2 id="options-heading">Menu settings</h2>
  <label for="volume">Music <output for="volume" id="level"></output></label>
  <input type="range" min="0" max="100" value="40" id="volume">
@@ -35,6 +57,7 @@
  <form method="dialog"><button class="play">Done</button></form>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-heading">
+ <button type="button" data-close aria-label="Close help"><img src="/assets/ui/close.webp" alt=""></button>
  <h2 id="guide-heading">Sign-in help</h2>
  <p>Use a Discord account that’s at least 21 days old. Sign in only on discord.com and approve access to return here.</p>
  <p>Your Discord ID links your save. Your name and avatar appear on your profile. Joining the server is optional.</p>

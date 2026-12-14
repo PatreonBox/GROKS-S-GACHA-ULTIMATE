@@ -117,16 +117,19 @@ const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
 const titleAssets=new Set([
- '/credits','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3',
- '/interface-art/kingdom-print.woff2','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',
- ...['discord','music-on','music-off','game-play','settings-cog','card-index-book'].map(name=>'/assets/ui/'+name+'.webp')
+ '/credits','/title/credits.css','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3',
+ '/interface-art/kingdom-panel.svg','/interface-art/kingdom-print.woff2','/assets/gd-star.png','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',
+ ...['chain','shard','star','rays','ice'].map(name=>'/title/art/'+name+'.png'),
+ ...['green','blue','gray'].map(name=>'/assets/ui/buttons/plate-'+name+'.webp'),
+ ...['close','trade-arrows','players','exit','discord','music-on','music-off','game-play','settings-cog','card-index-book'].map(name=>'/assets/ui/'+name+'.webp')
 ]);
 async function titleScreen(request,restricted,account){
  const page=await worker.fetch(new Request(new URL('/title/index.html',request.url),{method:request.method}),{});
  const headers=new Headers(page.headers);
  headers.set('Cache-Control','private, no-store');
  headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'");
- headers.set('Referrer-Policy','no-referrer');
+ // Keep the same-origin POST origin for the logout form, and omit external referrers.
+ headers.set('Referrer-Policy','same-origin');
  if(restricted)headers.set('X-Robots-Tag','noindex, nofollow');
  return new Response(page.body,{headers,status:restricted?(account?403:401):page.status});
 }
@@ -185,7 +188,7 @@ const server=http.createServer(async(req,res)=>{
   const request=new Request(url,{method:req.method,headers,signal,...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})});
   const account=discord?.account(request);
   const owner=Boolean(account&&/^\d{17,20}$/.test(adminDiscordId)&&account.id===adminDiscordId);
-  const discordEntry=discord&&(request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback'].includes(url.pathname)||
+  const discordEntry=discord&&(request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback','/api/auth/discord/accounts'].includes(url.pathname)||
    request.method==='POST'&&['/api/auth/discord/logout','/api/auth/discord/delete-account'].includes(url.pathname));
   const denied=()=>ownerOnly&&!discordEntry&&!owner&&!testers.allowed(account?.id);
   const botProfile=url.pathname==='/api/discord/profile';

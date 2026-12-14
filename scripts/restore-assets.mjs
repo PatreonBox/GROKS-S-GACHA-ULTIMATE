@@ -36,6 +36,10 @@ function expandStarLists(bundle,root) {
 
 export function restoreAssets(root) {
  const bundle=new URL('media/',root);
+ const title=new URL('title/',bundle);
+ const film=Buffer.concat(readdirSync(title).filter(name=>/^part-[0-9]{2}$/.test(name)).sort().map(name=>readFileSync(new URL(name,title))));
+ if(createHash('sha256').update(film).digest('hex')!==readFileSync(new URL('sha256.txt',title),'utf8').trim())throw Error('Incomplete title video.');
+ writeFileSync(new URL('web/title/background.mp4',root),film);
  const checksum=new URL('sha256.txt',bundle);
  if(!existsSync(checksum))return;
  const parts=readdirSync(bundle).filter(name=>/^part-[0-9]{2}$/.test(name)).sort();

@@ -9,3 +9,6 @@ web/fonts/*
 !web/fonts/arcade/
 *.sqlite*
 preview-saves/
+
+# Assembled from media/title at build time
+web/title/background.mp4

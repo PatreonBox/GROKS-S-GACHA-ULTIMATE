@@ -239,9 +239,9 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  friends?.setAccount(Boolean(!sandbox&&signedIn&&!locked&&accountProvider==='discord'),wallet);
  notifications?.setAccount({signedIn:Boolean(!sandbox&&signedIn&&!locked),discord:!sandbox&&accountProvider==='discord'&&!locked,
   username:playerProfile?.username,membershipVerified:discordMembershipVerified,keyBonusClaimed:discordKeyBonusClaimed});
- document.getElementById('accountGate').hidden=!locked;
+ document.getElementById('accountGate').hidden=!locked&&!document.body.dataset.boot;
  document.getElementById('gameMain').hidden=locked||waitingForDisclaimer;
- document.getElementById('gameGateLoading').hidden=true;
+ document.getElementById('gameGateLoading').hidden=locked||!document.body.dataset.boot;
  document.getElementById('gameAuthRetry').hidden=true;
  if(locked)for(const dialog of document.querySelectorAll('dialog[open]:not(#maintenanceGate)'))dialog.close();
  renderPlayerProgress(locked?null:wallet,saveRevision);

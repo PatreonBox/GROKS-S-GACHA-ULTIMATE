@@ -7,6 +7,8 @@ export const officialGuildId='1575128305231859732';
 const callback='/api/auth/discord/callback';
 const flowCookie='__Host-gdlb-discord-flow';
 const sessionCookie='__Host-gdlb-discord-session';
+const browserCookie='__Host-gdk-browser';
+const accountLimit=5;
 const flowSeconds=600;
 const sessionSeconds=30*24*60*60;
 const secret=()=>randomBytes(32).toString('hex');
@@ -104,21 +106,53 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
   if(token)sqlite.prepare('DELETE FROM game_discord_sessions WHERE token_hash=?').run(hash(token));
  };
 
+ // A browser key remembers only a list of names. Every switch still goes through
+ // Discord, the age check and the invite list before replacing the active session.
+ const pruneSlots=now=>sqlite.prepare('DELETE FROM game_browser_accounts WHERE last_verified<=?').run(now-sessionSeconds*1000);
+ function hasSpace(key,id){
+  const {n}=sqlite.prepare('SELECT COUNT(*) n FROM game_browser_accounts WHERE browser_hash=? AND discord_id<>?').get(key,id);
+  return n<accountLimit;
+ }
+ function rememberLogin(key,id,now){
+  sqlite.prepare(`INSERT INTO game_browser_accounts(browser_hash,discord_id,slot,last_verified)
+   SELECT ?,discord_id,?,? FROM game_discord_profiles WHERE discord_id=?
+   ON CONFLICT(browser_hash,discord_id) DO UPDATE SET last_verified=excluded.last_verified`)
+   .run(key,secret(),now,id);
+ }
+ function accountList(request){
+  const current=account(request),browser=cookieValue(request,browserCookie)||secret(),key=hash(browser),now=Date.now();
+  pruneSlots(now);
+  // Include logins made before account slots were introduced.
+  if(current&&hasSpace(key,current.id))rememberLogin(key,current.id,now);
+  const rows=sqlite.prepare(`SELECT s.slot,p.username,p.display_name,p.discord_id FROM game_browser_accounts s
+   JOIN game_discord_profiles p USING(discord_id) WHERE browser_hash=? ORDER BY last_verified DESC`).all(key);
+  const accounts=rows.map(row=>({slot:row.slot,username:row.username,name:row.display_name,active:current?.id===row.discord_id}));
+  return Response.json({accounts,limit:accountLimit},{headers:{'Cache-Control':'private, no-store','Set-Cookie':cookie(browserCookie,browser,sessionSeconds)}});
+ }
+
  function begin(request,url,profileSessionHash=null,automatic=false,membershipCheck=false,friendsCheck=false){
   const token=secret(),state=secret(),verifier=secret(),now=Date.now();
+  const browser=cookieValue(request,browserCookie)||secret(),key=hash(browser);
+  const selected=!profileSessionHash&&url.searchParams.get('slot');
+  const targetId=selected&&sqlite.prepare('SELECT discord_id FROM game_browser_accounts WHERE browser_hash=? AND slot=? AND last_verified>?')
+   .get(key,selected,now-sessionSeconds*1000)?.discord_id;
+  if(selected&&!targetId)return redirect(origin+'/?discord=slot_expired');
   const ref=url.searchParams.get('ref');
   const referral=!profileSessionHash&&!account(request)&&/^[0-9a-f]{20}$/.test(ref||'')?ref:null;
   const prior=cookieValue(request,flowCookie);
   if(prior&&relayed)takeResult(prior,new URLSearchParams());
   sqlite.prepare('DELETE FROM game_discord_flows WHERE expires_at<=? OR token_hash=?').run(now,prior?hash(prior):'');
-  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check,referral_code)
-   VALUES(?,?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
-   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck),Number(friendsCheck),referral);
+  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check,referral_code,browser_hash,selected_account)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
+   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck),Number(friendsCheck),referral,profileSessionHash?null:key,targetId||null);
   const target=new URL(issuer+'/oauth2/authorize');
   target.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
    scope:friendsCheck?'identify relationships.read':membershipCheck?'identify guilds.members.read':'identify',state,code_challenge:hash(verifier,'base64url'),code_challenge_method:'S256'});
   if(automatic)target.searchParams.set('prompt','none');
-  return redirect(target.toString(),[cookie(flowCookie,token,flowSeconds)]);
+  if(!profileSessionHash&&(selected||url.searchParams.has('switch')))target.searchParams.set('prompt','consent');
+  const cookies=[cookie(flowCookie,token,flowSeconds)];
+  if(!profileSessionHash)cookies.push(cookie(browserCookie,browser,sessionSeconds));
+  return redirect(target.toString(),cookies);
  }
 
  function beginProfileRefresh(request,url){
@@ -184,7 +218,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
  async function finish(request,url){
   const token=cookieValue(request,flowCookie),result=takeResult(token,url.searchParams);
   const flow=token&&result&&sqlite.prepare(
-   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check,referral_code'
+   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check,referral_code,browser_hash,selected_account'
   ).get(hash(token),result.stateHash,Date.now());
   const next=new URL(flow?.return_to||'/#gacha',origin);
   const profileSession=flow?.profile_session_hash;
@@ -222,6 +256,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    const handle=displayText(username);
    if(!snowflake(id)||!handle)return failed('failed');
    if(!discordAgeEligible(id))return failed('too_new');
+   if(flow.selected_account&&flow.selected_account!==id)return failed('mismatch');
    if(ownerOnlyDiscordId!==null&&id!==ownerOnlyDiscordId&&!allowTester?.(id,handle))return failed('restricted');
    if(boundAccount&&boundAccount.id!==id)return failed('mismatch');
    const blocked=recreationBlocked(id);
@@ -240,12 +275,20 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    const session=secret(),now=Date.now();
    sqlite.exec('BEGIN IMMEDIATE');
    try{
-    if(!profileSession)recordSignup(sqlite,inviteIdentity(id),id,flow.referral_code,now);
+    if(!profileSession){
+     const key=flow.browser_hash;
+     const browser=cookieValue(request,browserCookie);
+     if(!key||browser&&hash(browser)!==key){sqlite.exec('ROLLBACK');return failed('slot_expired');}
+     pruneSlots(now);
+     if(!hasSpace(key,id)){sqlite.exec('ROLLBACK');return failed('account_limit');}
+     recordSignup(sqlite,inviteIdentity(id),id,flow.referral_code,now);
+    }
     sqlite.prepare(`INSERT INTO game_discord_profiles(discord_id,username,display_name,avatar_hash,default_avatar_index)
      VALUES(?,?,?,?,?) ON CONFLICT(discord_id) DO UPDATE SET username=excluded.username,
      display_name=excluded.display_name,avatar_hash=excluded.avatar_hash,default_avatar_index=excluded.default_avatar_index`)
      .run(id,handle,displayText(global_name)||handle,avatarHash,defaultAvatar(id,discriminator));
     if(!profileSession){
+     rememberLogin(flow.browser_hash,id,now);
      sqlite.prepare('DELETE FROM game_discord_sessions WHERE expires_at<=?').run(now);
      sqlite.prepare('INSERT INTO game_discord_sessions(token_hash,discord_id,expires_at) VALUES(?,?,?)').run(hash(session),id,now+sessionSeconds*1000);
      removeSession(accountToken(request));
@@ -281,6 +324,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
   account,friendDirectory,receiveRegisteredCallback,clearExpiredDeletions:deletion.cleanup,
   user:request=>account(request)?.id??null,
   handle(request,url){
+   if(url.pathname==='/api/auth/discord/accounts'&&request.method==='GET')return accountList(request);
    if(url.pathname==='/signin-with-discord'&&request.method==='GET')return begin(request,url);
    if(url.pathname===callback&&request.method==='GET')return finish(request,url);
    if(url.pathname==='/api/auth/discord/profile'&&request.method==='POST')return beginProfileRefresh(request,url);

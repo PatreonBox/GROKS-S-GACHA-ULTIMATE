@@ -1959,7 +1959,11 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   child=await launch(new URL(base).port,volume,clientId);
   const page=await (await fetch(base)).text();
   assert.match(page,/id="login"/);
-  assert.match(page,/id="continue" hidden/);
+  assert.match(page,/id="continue" hidden[^>]*>[^<]*<img[^>]*>Enter GDK/);
+  assert.match(page,/id="switch"/);
+  assert.match(page,/id="book" class="gdk-book"/);
+  assert.match(page,/data-book-close/);
+  assert.ok(!page.includes('\\n'));
   assert.match(page,/id="reel" loop muted playsinline/);
   assert.match(page,/id="volume"/);
   assert.match(page,/Sign-in help/);
@@ -1974,6 +1978,8 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   assert.equal(credits.status,200);
   assert.match(credits.headers.get('content-type'),/^text\/html/);
   const creditsPage=await credits.text();
+  assert.match(creditsPage,/class="gdk-book"/);
+  assert.match(creditsPage,/aria-label="Back to GD Kingdom"/);
   assert.match(creditsPage,/RobTop Games and Robert Topala/);
   assert.match(creditsPage,/mailto:hongjinmog4@gmail\.com/);
   assert.match(creditsPage,/I will take them down right away![\s\S]*?<h3>Terms of Play<\/h3>/);
@@ -2087,6 +2093,11 @@ test('owner-only access and hidden player rankings can be lifted without changin
   assert.match(gatePage,/discord\.com/);
   assert.doesNotMatch(gatePage,/Private playtest|id="gameMain"/);
   assert.match(gatePage,/\/title\/menu.js/);
+  assert.equal(gate.headers.get('referrer-policy'),'same-origin');
+  assert.deepEqual(await (await read('/api/auth/discord/accounts')).json(),{accounts:[],limit:5});
+  for(const asset of ['/title/credits.css','/title/art/ice.png','/assets/ui/close.webp','/interface-art/kingdom-panel.svg']){
+   assert.equal((await read(asset)).status,200,asset);
+  }
   for(const url of ['/title/background.mp4','/title/dominating-boss.mp3']){
    const range=await read(url,null,{Range:'bytes=0-9'});
    assert.equal(range.status,206);
@@ -3976,4 +3987,52 @@ test('Endless Wordle continues badge progress after reaching the key cap',async 
  const w=JSON.parse(f.sqlite.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(p.id).wallet);
  assert.equal(w.arcadeWins.wordle,11);
  assert.ok(w.achievements['mini-wordle:1']);
+});
+
+test('browser accounts verify switches, isolate browsers, and enforce five active slots',async()=>{
+ const {sqlite}=openGameDatabase(':memory:');
+ let discordId;
+ const auth=createDiscordAuth(sqlite,{origin:publicOrigin,clientId:'1570000000000000000'},async url=>
+  Response.json(url.endsWith('/oauth2/token')?{access_token:'fixture-token'}:{id:discordId,username:'player'+discordId.slice(-1)}));
+ const cookies=new Map();
+ async function visit(path,store=cookies){
+  const url=new URL(path,publicOrigin);
+  const request=new Request(url,{headers:{Cookie:[...store].map(([key,value])=>key+'='+value).join('; ')}});
+  const result=await auth.handle(request,url);
+  for(const header of result.headers.getSetCookie()){
+   const [key,value]=header.split(';')[0].split('=');
+   if(value)store.set(key,value);else store.delete(key);
+  }
+  return result;
+ }
+ const list=async store=>(await visit('/api/auth/discord/accounts',store)).json();
+ async function signIn(num,slot){
+  discordId='148000000000000000'+num;
+  const begin=await visit('/signin-with-discord'+(slot?'?switch=1&slot='+slot:''));
+  const target=new URL(begin.headers.get('Location'));
+  if(slot)assert.equal(target.searchParams.get('prompt'),'consent');
+  const end=await visit('/api/auth/discord/callback?'+new URLSearchParams({state:target.searchParams.get('state'),code:'fixture-code'}));
+  return new URL(end.headers.get('Location')).searchParams.get('discord');
+ }
+ try{
+  assert.deepEqual(await list(),{accounts:[],limit:5});
+  for(let n=1;n<=5;n++)assert.equal(await signIn(n),null);
+  const {accounts}=await list();
+  assert.equal(accounts.length,5);
+  assert.ok(!JSON.stringify(accounts).includes(discordId));
+  const first=accounts.find(row=>row.username==='player1');
+  assert.equal(await signIn(6),'account_limit');
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM game_discord_profiles').get().n,5);
+  assert.equal(await signIn(3,first.slot),'mismatch');
+  assert.equal((await list()).accounts.find(row=>row.active).username,'player5');
+  const other=new Map();
+  assert.equal((await list(other)).accounts.length,0);
+  const foreign=await visit('/signin-with-discord?slot='+first.slot,other);
+  assert.equal(new URL(foreign.headers.get('Location')).searchParams.get('discord'),'slot_expired');
+  assert.equal(await signIn(1,first.slot),null);
+  assert.equal((await list()).accounts.find(row=>row.active).username,'player1');
+  sqlite.prepare('UPDATE game_browser_accounts SET last_verified=1 WHERE discord_id=?').run('1480000000000000002');
+  assert.equal(await signIn(6),null);
+  assert.equal((await list()).accounts.length,5);
+ }finally{sqlite.close();}
 });

@@ -1,0 +1,29 @@
+@font-face{font-family:"Kingdom Print";src:url("/interface-art/kingdom-print.woff2") format("woff2");font-display:swap}
+.book-page{background:#0b1327;margin:0}
+body .gdk-book {
+ box-sizing:border-box;position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;
+ margin:0;overflow:hidden;isolation:isolate;border:0;border-radius:0;padding:16px 9px 18px;
+ background:#834425 url("/interface-art/kingdom-panel.svg") center/100% 100% no-repeat;
+ color:#fff2d4;text-align:left;font:normal clamp(14px,1.5vw,18px)/1.58 "Kingdom Print",sans-serif;
+}
+body .gdk-book:is(main,[open]){display:grid;grid-template-rows:auto minmax(0,1fr)}
+body .gdk-book .book-title{
+ display:flex;align-items:center;gap:clamp(8px,1.5vw,22px);padding:clamp(9px,1.3vh,18px) clamp(12px,3vw,60px);background:#501d1144;
+ border-bottom:3px solid #532b16;box-shadow:0 2px #ffcc7066;min-height:0
+}
+body .gdk-book .book-title h1{color:white;filter:none;line-height:1.18;letter-spacing:.04em;flex:1;font-size:clamp(19px,3vw,42px);margin:0;text-shadow:0 .11em #26150c;-webkit-text-stroke:.1em #1f110c;paint-order:stroke fill}
+body .gdk-book .book-title :is(button,a),body .gdk-book .book-title>img{display:block;flex:none;width:clamp(40px,5.4vw,64px);aspect-ratio:1;min-height:0;padding:0;background:none;border:0;box-shadow:none}
+body .gdk-book .book-title :is(button,a) img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px #31160bbb)}
+body .gdk-book .book-title :is(button,a):hover{filter:brightness(1.13)}
+body .gdk-book .book-scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#fff0ca #4e2816;outline:none;padding:clamp(12px,2vw,30px)}
+body .gdk-book .game-credits-copy{max-width:1120px;margin:auto;overflow-wrap:anywhere}
+body .gdk-book :is(h3,h4,p){font:inherit;margin:0}
+body .gdk-book .game-credits-copy>p{text-align:center;font-size:1.14em;margin:0 auto 1em;color:white}
+body .gdk-book .game-credits-copy>p strong{color:#b7ff4c}
+body .gdk-book .game-credits-copy>:is(section,aside){background:#482211aa;box-shadow:inset 0 2px #1f100966,0 2px #ffa54966;border:0;margin:0 0 12px;border-radius:12px;padding:clamp(14px,2vw,26px)}
+body .gdk-book .game-credits-copy :is(h3,h4){line-height:1.25;font-size:1.38em;color:#ffdd60;margin-bottom:8px;text-shadow:0 2px #271809}
+body .gdk-book .game-credits-copy h4{font-size:1.12em;color:white}
+body .gdk-book .game-credits-copy a{color:#90efff;text-decoration:underline;text-underline-offset:.18em}
+body .gdk-book .game-credits-copy em{font-style:normal}
+body .gdk-book .game-terms-copy section{padding:14px 0;border-top:2px solid #f5ba6738}
+@media(max-width:480px){body .gdk-book .book-title>img{display:none}}

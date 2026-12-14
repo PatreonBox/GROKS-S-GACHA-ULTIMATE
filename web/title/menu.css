@@ -48,3 +48,72 @@ dialog .play{margin:24px auto 0;font-size:1.15rem;min-width:7em}
  .actions{max-width:50vw}
  .play{min-width:0}
 }
+
+/* The film stays behind the ice and the title's sharp foreground artwork. */
+#reel{filter:blur(clamp(5px,.64vw,13px)) saturate(1.35);transform:scale(1.065)}
+body:after{background:radial-gradient(ellipse at 50% 40%,#21e9ff33,#06174955 56%,#020b27cf),linear-gradient(#0215310a,#06306c32 48%,#06102a9c)}
+#sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+body>header,main,footer{position:relative;z-index:1}
+body>header{padding:max(12px,2vmin) max(16px,3vmin);min-height:0}
+body>footer{padding:8px 0 max(16px,4.5dvh);min-height:0}
+body>main{gap:clamp(12px,2.25dvh,28px);animation:arrive .86s cubic-bezier(.2,.86,.32,1.18) both}
+body>main h1{pointer-events:none;position:relative;isolation:isolate;filter:none}
+body>main h1 img{width:min(77vw,48dvh,540px);filter:drop-shadow(0 9px #06123791) drop-shadow(0 0 18px #16ecff69)}
+body>main h1 span{position:absolute;inset:-28%;background:url('/title/art/rays.png') center/contain no-repeat;opacity:.22;animation:spin 48s linear infinite;z-index:-1}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes arrive{from{opacity:0;transform:scale(.81) translateY(6vh)}to{opacity:1;transform:none}}
+.charms i{position:absolute;top:-2px;width:clamp(12px,2vmin,26px);height:23vh;left:7%;transform-origin:top center;background:url('/title/art/chain.png') center bottom/100% auto repeat-y;filter:drop-shadow(0 3px 2px #00102aae);animation:sway 5s ease-in-out infinite alternate}
+.charms i:after{position:absolute;content:"";top:calc(100% - .3vmin);width:clamp(45px,8vmin,110px);aspect-ratio:1;left:50%;translate:-50%;background:url('/title/art/shard.png') center/contain no-repeat;filter:drop-shadow(0 0 11px #57e4ffad)}
+.charms i:nth-child(2){left:16%;height:12vh;animation-delay:-3s}
+.charms i:nth-child(2):after,.charms i:nth-child(4):after{background-image:url('/title/art/star.png');width:clamp(34px,6vmin,84px);filter:drop-shadow(0 0 12px #ffc32e88)}
+.charms i:nth-child(3){left:auto;right:15%;height:19vh;animation-delay:-4s}
+.charms i:nth-child(4){left:auto;right:22%;height:9vh;animation-delay:-1s}
+@keyframes sway{from{rotate:-5deg}to{rotate:5deg}}
+.floor,.ice{position:absolute;inset:auto 0 0;height:clamp(15px,3dvh,36px)}
+.floor{background:repeating-linear-gradient(90deg,#92fcff 0 2px,transparent 2px 54px),linear-gradient(#23caea,#0d59bd 28%,#052568);border-top:3px solid #adfaff;box-shadow:0 -2px 16px #1fd6ff,inset 0 4px #38faff5e}
+.ice{bottom:clamp(15px,3dvh,36px);height:clamp(22px,5.5vmin,75px);background:url('/title/art/ice.png') left bottom/auto 100% repeat-x;filter:drop-shadow(0 0 7px #00dfff);mask-image:linear-gradient(90deg,#000,transparent 36% 64%,#000)}
+.drift,.drift:before,.drift:after{position:absolute;inset:-180px 0;content:"";background:radial-gradient(2px 2px at 22% 44%,white,transparent),radial-gradient(3.5px 3.5px at 88% 62%,#a8faff,transparent),radial-gradient(1.5px 1.5px at 61% 4%,white,transparent);background-size:243px 178px;animation:snow 13s linear infinite}
+.drift:before{animation-duration:19s;left:63px;opacity:.66}
+.drift:after{animation-duration:7s;left:-120px;opacity:.79}
+@keyframes snow{to{background-position:24px 178px}}
+.actions{gap:clamp(8px,1.4dvh,16px)}
+.actions .play{background:#63c418 url('/assets/ui/buttons/plate-green.webp') center/156% 156% no-repeat;font-size:clamp(1.3rem,4.1vmin,2.3rem);box-shadow:inset 0 .13em #fff7,inset 0 -.18em #00171f55,0 .2em #06091b,0 .35em .4em #02112490}
+.actions .login,#add{font-size:clamp(.92rem,min(4.35vw,3.4vmin),1.8rem);background:#1588ea url('/assets/ui/buttons/plate-blue.webp') center/156% 156% no-repeat}
+#identity{margin-top:4px;color:#ffe974;text-shadow:0 2px #1b0c06;max-width:min(80vw,390px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.session-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.session-tools .text,footer a,#unlock{font-size:clamp(12px,1.9vmin,18px);gap:6px;padding:6px 12px;color:#fff;background:#04132dc9;border:1px solid #78d5ff6b;border-radius:10px;min-height:39px}
+.session-tools img{width:1.45em;height:1.45em;object-fit:contain}
+#unlock{color:#ffeb79}
+dialog:not(.gdk-book){background:#814021 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;border:none;padding:39px 28px 34px;border-radius:12px;box-shadow:0 8px 0 #05112c99;overflow:auto}
+dialog:not(.gdk-book) h2{font-size:clamp(19px,4vw,27px);margin:0 34px 20px 0;text-align:left;text-shadow:0 3px #311605;color:#ffec72}
+dialog:not(.gdk-book) [data-close]{position:absolute;right:19px;top:26px;background:none;border:0;padding:0}
+dialog:not(.gdk-book) [data-close] img{width:42px;display:block;filter:drop-shadow(0 3px #240d0688)}
+dialog:not(.gdk-book) small{color:#ffe2ae;display:block}
+#slots{text-align:center}
+#accounts{display:grid;gap:6px}
+#accounts>*{display:flex;align-items:center;text-decoration:none;gap:10px;padding:12px 10px;color:white;background:#472519b8;border:2px solid #d59558;border-radius:8px}
+#accounts strong{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#accounts span{color:#9feeff;font-size:.82em}
+#accounts div{border-color:#a4ec39}
+#accounts div span{color:#baff59}
+#add{font-size:1rem;min-width:0}
+#continue{min-width:min(82vw,11.75em)}
+@media(max-height:550px) and (orientation:landscape){#continue{min-width:min(44vw,11.75em)}}
+#accountList small{margin-top:16px;text-align:center;font-size:.78em}
+@media(max-width:760px){
+ .charms i:nth-child(3),.charms i:nth-child(4){display:none}
+ .charms i:nth-child(1){height:15vh}
+ .charms i:nth-child(2){height:8vh;left:21%}
+ body>footer{padding-bottom:max(25px,5dvh)}
+}
+@media(max-height:550px) and (orientation:landscape){
+ body>main h1 img{width:min(31vw,55dvh)}
+ body>header{padding:5px 12px}
+ .charms i{display:none}
+ body>footer{padding:4px 0 19px}
+ .session-tools .text{padding:5px 7px;min-height:33px}
+ .actions{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ body>main,body>main h1 span,.charms i,.drift,.drift:before,.drift:after{animation:none}
+}

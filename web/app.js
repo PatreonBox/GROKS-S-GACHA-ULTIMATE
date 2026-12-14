@@ -26,7 +26,7 @@ import {createDailyRewards} from './daily-rewards.js';
 import {tierNames, starTiers, readRoute, loadTier, browseTier} from './demon-tiers.js';
 import {gameSession,gameCommand,setupGameAdmin} from './game-client.js';
 import {confirmGameDisclaimer} from './game-disclaimer.js';
-import {gameCreditsAndTerms} from './game-credits.js';
+import {creditsPanel} from './game-credits.js';
 import {createStarterTutorial} from './starter-tutorial.js';
 import {createSectionGuides} from './game-introduction.js';
 import {setGuideProgress} from './guide-progress.js';
@@ -550,9 +550,12 @@ function showSecretDetails(row,cardInfo){
  levelBattleDetails(row,cardInfo);
 }
 function showCredits(){
- currentDetails=null;
- $('detail').innerHTML='<div class="modalbody aboutbody"><h2 id="modalTitle">'+gdText('Credits & Terms')+'</h2>'+gameCreditsAndTerms()+'</div>';
- openModal();
+ const book=document.createElement('dialog');
+ book.className='gdk-book';book.setAttribute('aria-labelledby','book-heading');
+ book.innerHTML=creditsPanel();
+ book.querySelector('[data-book-close]').onclick=()=>book.close();
+ book.addEventListener('close',()=>book.remove(),{once:true});
+ document.body.append(book);book.showModal();
 }
 $('close').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}});
 document.addEventListener('click',e=>{
@@ -583,12 +586,22 @@ $('nextPage').onclick=()=>changePage(1);$('prevPage').onclick=()=>changePage(-1)
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!dailyRewardsPage()&&!playerRanks()&&!['gacha','economy','battle','kingdom','trading','progression'].includes(section)&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus()}});
 window.addEventListener('hashchange',()=>seed&&setSection(location.hash.slice(1)));
 async function init(){try{const r=await fetch('/data/start.json');if(!r.ok)throw Error('init');seed=await r.json();localImages=new Set(seed.images);heroImages=new Set(seed.heroImages||seed.featured.map(x=>x.row[0]));initialRows=seed.top;storeRows(initialRows);storeRows(seed.featured.map(x=>x.row));storeRows([...saved.values()].filter(r=>!rowMap.has(r[0])));refreshSaves();changeLayout(layout==='grid'?'grid':'list');if(!location.hash||location.hash==='#leaderboard'){render(initialRows.slice(0,20),seed.indexed,true,'index');$('retry').hidden=true}setSection(location.hash.slice(1));demons().catch(()=>{})}catch{$('resultMeta').textContent='Could not open the index.';$('results').innerHTML='<button class="outline" id="retryInit">'+ico('retry')+' Retry</button>';$('retryInit').onclick=init}}
+window.addEventListener('storage',event=>{
+ if(event.key==='gdk-active-slot')location.replace('/');
+});
+function bootStep(stage,message){
+ document.body.dataset.boot=stage;
+ $('bootStatus').textContent=message;
+}
 async function start(){
+ bootStep('session','Checking your account…');
+ $('gameAuthError').textContent='';
  $('gameAuthRetry').hidden=true;
  $('gameGateLoading').hidden=false;
  try{
   const session=await gameSession();
-  if(session.banned||session.requiresSignIn&&!session.signedIn)return;
+  if(session.banned||session.requiresSignIn&&!session.signedIn){delete document.body.dataset.boot;return;}
+  bootStep('cards','Loading cards…');
   const wallet=await confirmGameDisclaimer(session.wallet,version=>gameCommand('disclaimer.confirm',{version}));
   if(!wallet)return;
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
@@ -608,8 +621,18 @@ async function start(){
    root:$('dailyRewards'),entry:$('dailyRewardsEntry'),applyWallet:arcade.applyWallet,openPull:arcade.openPull,rewards:rewardFlights
   });
   await Promise.all([arcade.mineReady,Promise.race([cardRanks,new Promise(resolve=>setTimeout(resolve,1500))])]);
-  await init();tutorial.show();
+  bootStep('index','Opening your kingdom…');
+  await init();
+  bootStep('ready','Ready!');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   await new Promise(resolve=>setTimeout(resolve,245));
+  }
+  delete document.body.dataset.boot;
+  $('accountGate').hidden=document.body.dataset.account==='ready';
+  if($('accountGate').hidden)tutorial.show();
  }catch(error){
+  delete document.body.dataset.boot;
+  $('accountGate').hidden=false;
   $('gameGateLoading').hidden=true;
   $('gameAuthError').textContent=error.message;
   $('gameAuthRetry').hidden=false;
