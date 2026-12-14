@@ -52,14 +52,15 @@ export async function playerNotifications(db,player,body){
  }
  const {results}=await db.prepare(`WITH unread AS (
   SELECT COUNT(*) AS count FROM game_notifications WHERE player_id=? AND read_at IS NULL
- ) SELECT unread.count AS unread,n.id,CASE WHEN n.referral_bonus=3 THEN 'invite-gift'
+ ) SELECT unread.count AS unread,n.id,CASE WHEN n.friend_event IS NOT NULL THEN n.friend_event WHEN n.referral_bonus=3 THEN 'invite-gift'
   WHEN n.referral_bonus>0 THEN 'referral' ELSE n.kind END AS kind,n.trade_id,n.created_at,n.read_at,
   CASE WHEN n.referral_bonus>0 THEN CASE WHEN json_extract(p.wallet,'$.profileHidden')=1 THEN NULL ELSE d.username END
    ELSE COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias) END AS player_name
   FROM unread LEFT JOIN game_notifications n ON n.player_id=?
   LEFT JOIN game_trades t ON t.trade_id=n.trade_id
   LEFT JOIN game_invite_signups i ON i.notification_id=n.id AND i.inviter_id=n.player_id
-  LEFT JOIN game_profiles p ON p.player_id=CASE WHEN n.referral_bonus>0 THEN i.friend_id WHEN t.sender_id=n.player_id THEN t.recipient_id ELSE t.sender_id END
+  LEFT JOIN game_profiles p ON p.player_id=CASE WHEN n.friend_event IS NOT NULL THEN n.friend_actor
+   WHEN n.referral_bonus>0 THEN i.friend_id WHEN t.sender_id=n.player_id THEN t.recipient_id ELSE t.sender_id END
   LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
   LEFT JOIN game_scores s ON p.player_id=s.player_id
   ORDER BY n.id DESC LIMIT ?`).bind(player,player,pageSize).all();

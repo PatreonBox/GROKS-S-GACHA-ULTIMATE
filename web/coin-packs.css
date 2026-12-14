@@ -25,13 +25,13 @@
 .coin-pack-shop .pack-choice[data-level-locked] .level-lock{grid-column:2;grid-row:2;align-self:start;min-height:0;margin:0;border:0;background:none;color:#ffe0ac;padding:0;font-size:clamp(16px,1.5vw,21px);gap:.3em;line-height:1.2;white-space:nowrap}
 .coin-pack-shop .pack-choice[data-level-locked] .level-lock img{width:1.05em;height:1.05em}
 .coin-pack-shop :is(.shop-display,.odds-panel){
- min-width:0;margin:0;border:solid transparent;border-width:15px 8px 16px;border-radius:8px;
+ min-width:0;margin:0;border:solid transparent;border-width:16px 8px 17px;border-radius:0;
  background:var(--gd-panel-art) center / 100% 100% no-repeat border-box;
  box-shadow:0 3px #2c190f,0 7px 16px #0d071944;
 }
 .coin-pack-shop .shop-display{grid-template-columns:minmax(0,1fr) minmax(0,.99fr);gap:clamp(9px,1.7vw,24px);padding:clamp(7px,1.3vw,17px)}
 .coin-pack-shop .foil-stage{
- min-height:clamp(365px,33vw,475px);min-width:0;border:2px solid #492c20;border-radius:8px;
+ min-height:clamp(365px,33vw,475px);min-width:0;border:2px solid #492c20;border-radius:2px;
  background:radial-gradient(ellipse at 46% 40%,var(--ink),#171a35);overflow:hidden;isolation:isolate;
  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--foil) 48%,transparent);
 }
@@ -302,7 +302,7 @@ body:has(#packReveal[open]) .xp-notice{inset:auto 0 max(12px,env(safe-area-inset
 .coin-pack-feed{min-width:0;position:relative}
 .coin-pack-feed .gacha-announcements{
  position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;min-width:0;margin:0;box-sizing:border-box;
- --gd-board-pad:14px;font:16px/1.15 var(--game-font);padding:12px 13px
+ --gd-board-pad:calc(var(--gd-rail-height) + 9px) calc(var(--gd-rail-width) + 5px);font:16px/1.15 var(--game-font);padding:var(--gd-board-pad)
 }
 .coin-pack-feed .gacha-announcements .station-heading h2{font:19px/1.14 var(--gd-print-font);margin:0}
 .coin-pack-feed .gacha-announcements>p{margin:6px 0 9px}
@@ -310,7 +310,7 @@ body:has(#packReveal[open]) .xp-notice{inset:auto 0 max(12px,env(safe-area-inset
 .coin-pack-feed .announcement-tools label{flex:1 1 100%;gap:5px}
 .coin-pack-feed .announcement-tools button.outline,.coin-pack-feed .announcement-remove.outline{font-size:12px;min-height:30px;padding:4px 8px}
 .coin-pack-feed [data-announcement-rows]{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
-.coin-pack-feed .announcement-entry{padding:7px;gap:4px 7px}
+.coin-pack-feed .announcement-entry{padding:7px;gap:4px 7px;border-radius:2px}
 .coin-pack-feed .announcement-card>strong{font-size:14px}
 .coin-pack-feed .announcement-card,.coin-pack-feed .announcement-player{gap:2px}
 .coin-odds-row .odds-panel{min-height:316px;box-sizing:border-box}

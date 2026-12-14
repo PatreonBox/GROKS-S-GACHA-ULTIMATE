@@ -13,6 +13,7 @@ import {newWallet,prepareGameAction} from '../web/game-rules.js';
 import {hasAcceptedDisclaimer} from '../web/disclaimer-rules.js';
 import {unlockAllCubes} from '../web/cube-catalog.js';
 import {recordPlaytime} from './playtime.mjs';
+import {updatePresence} from './presence.mjs';
 import {campaignStages,stageCleared} from '../web/campaign.js';
 import {claimAwayMine,reserveAwayMine} from '../web/afk-mine.js';
 import {mineEarnings,settleMine} from '../web/mine-economy.js';
@@ -645,9 +646,15 @@ export function gameRoutes(readJson,hasArt){
     return json(wallet?{...clock,wallet:visibleWallet(wallet),...account}:clock);
    }
    if(url.pathname==='/api/game'&&view==='notifications'){
-    const record=owner&&await profile(db,session.owner,false);
+    const record=owner&&await one(db,'SELECT player_id FROM game_profiles WHERE owner=?',session.owner);
     if(!record)reject('Sign in to open notifications.',401);
-    return json(await playerNotifications(db,record.player_id,request.method==='POST'?await readBody(request,1024):null));
+    const body=request.method==='POST'?await readBody(request,6000):null;
+    if(body?.presence){
+     const presence=await updatePresence(db,record.player_id,body.presence);
+     if(presence.left)return json(presence);
+     return json({...await playerNotifications(db,record.player_id),presence});
+    }
+    return json(await playerNotifications(db,record.player_id,body));
    }
    if(url.pathname==='/api/admin/players'){
     if(!admin)reject('Admin tools are unavailable for this account.',403);

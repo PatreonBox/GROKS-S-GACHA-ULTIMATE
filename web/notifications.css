@@ -101,3 +101,52 @@ body:has(dialog:modal) #gameMusic{visibility:hidden}
  .save-status .game-quick-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;max-width:100%;gap:3px}
  .save-status .game-quick-tools>.iconbtn{flex:none}
 }
+
+/* The inset outline keeps the dots legible on light or dark player artwork. */
+gdk-status,#presencePicker i[data-status]{
+ display:inline-block;flex:none;box-sizing:border-box;position:relative;
+ width:18px;height:18px;border:2px solid #101622;border-radius:50%;
+ background:linear-gradient(#dae0e9 0 24%,#98a3b5 32% 60%,#637086 90%);
+ box-shadow:inset 0 1.5px #ffffff9c,0 0 0 1px #ffffffda,0 2px 0 1px #0d1124;
+}
+gdk-status{
+ position:absolute;right:2px;bottom:2px;z-index:3;width:clamp(11px,35%,18px);height:auto;aspect-ratio:1;
+}
+gdk-status:not([data-status]){opacity:0}
+#openPlayerProfile .player-avatar{overflow:visible}
+#openPlayerProfile .player-avatar img{border-radius:50%}
+#openPlayerProfile gdk-status{right:0;bottom:0}
+gdk-status[hidden],#presencePicker[hidden]{display:none}
+gdk-status[data-status=online],#presencePicker i[data-status=online]{background:linear-gradient(#caff6e,#6aee21 36%,#1fc508 60%,#198d03)}
+gdk-status[data-status=dnd],#presencePicker i[data-status=dnd]{background:linear-gradient(#ff8372,#ff3323 36%,#ee1712 60%,#b60505)}
+:is(gdk-status,#presencePicker i)[data-status=dnd]::after{
+ content:"";position:absolute;inset:39% 12%;min-height:2px;background:white;border-radius:1px;box-shadow:0 1px #950a02;
+}
+#presencePicker{background:#472519a8;padding:11px 12px 7px;border:2px solid #532e1b;box-shadow:inset 0 1px #f1bc7b52;margin:10px 0}
+.presence-options{display:grid;gap:10px;grid-template-columns:1fr 1.55fr 1fr}
+#presencePicker button.outline{
+ display:flex;align-items:center;justify-content:center;min-width:0;gap:9px;
+ font:clamp(12px,1.4vw,17px)/1.2 var(--gd-print-font);padding:8px 4px;min-height:42px;
+}
+#presencePicker button[aria-pressed=true]{background:#116fe4 url('/assets/ui/buttons/plate-blue.webp') center/156% 156% no-repeat;color:white;border-color:#fff}
+#presenceHint{display:block;text-align:center;font:600 13px/1.35 system-ui,sans-serif;color:#ffe2b4;margin-top:8px}
+#gameNotifications .notification-item,#gameNotifications .notification-list,.player-dialog .social-people>li{border-radius:2px}
+body button.notification-item.friend-toast{
+ position:fixed;z-index:12000;inset:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto auto;
+ width:min(365px,calc(100vw - 24px));max-height:180px;padding:12px;overflow:hidden;
+ border:solid transparent;border-width:16px 8px 17px;border-radius:0;
+ background:var(--gd-panel-art) center/100% 100% no-repeat border-box;
+ color:white;box-shadow:0 4px #160d0bcc,0 9px 18px #13071080;
+ font:16px/1.25 var(--gd-print-font);animation:notice-drop .2s ease-out;
+}
+body .friend-toast .notification-detail b{color:#fff68a;text-shadow:0 2px #200a07}
+body .friend-toast .notification-detail small{font:600 14px/1.35 system-ui,sans-serif}
+.friend-toast time{display:none}
+@keyframes notice-drop{from{opacity:0;transform:translateY(-12px)}}
+@media(max-width:600px){
+ #presencePicker{padding:9px 6px 5px}
+ .presence-options{gap:6px}
+ #presencePicker button.outline{flex-direction:column;gap:5px;padding:7px 2px;font-size:clamp(10px,3vw,14px)}
+ #presenceHint{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){body button.notification-item.friend-toast{animation:none}}

@@ -1,3 +1,4 @@
+import {presenceIcon} from './presence.js';
 import {statTabs} from './stat-tabs.js';
 import {profileActions} from './friends-views.js';
 import {gdText} from './gd-text.js';
@@ -14,7 +15,7 @@ import {bugHunterBadge} from './bug-hunter-badge.js';
 const full=n=>n.toLocaleString('en-US');
 const profileAmount=value=>'<span title="'+full(value)+'" aria-label="'+full(value)+'">'+compactStat(value)+'</span>';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const avatar=row=>'<span class="rank-avatar">'+(row.avatar?'<img src="'+esc(row.avatar)+'" alt="" loading="lazy">':'')+'<b aria-hidden="true">'+esc(row.alias.slice(0,1).toUpperCase())+'</b></span>';
+const avatar=row=>'<span class="rank-avatar">'+(row.avatar?'<img src="'+esc(row.avatar)+'" alt="" loading="lazy">':'')+'<b aria-hidden="true">'+esc(row.alias.slice(0,1).toUpperCase())+'</b>'+presenceIcon(row.id)+'</span>';
 const power=row=>'<strong title="'+full(row.power)+' power">'+compactStat(row.power)+'</strong>';
 const placeMarker=row=>'<span class="rank-marker">'+trophyIcon(leaderboardTrophy(row.place,row.population))+
  '<span class="rank-number">#'+compactStat(row.place)+'</span></span>';

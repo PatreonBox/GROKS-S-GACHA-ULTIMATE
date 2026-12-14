@@ -156,12 +156,19 @@ async function updateSettings(db,id,settings){
 }
 async function changeRelation(db,id,other,action){
  const [a,b]=pair(id,other),now=Date.now();
+ // Both statements run on the same connection in one transaction. A retry
+ // that did not change the relationship must not send another notification.
+ const notice=kind=>db.prepare(`INSERT INTO game_notifications(player_id,kind,created_at,friend_actor,friend_event)
+  SELECT ?,'discord-key-bonus',?,?,? WHERE changes()=1`).bind(other,now,id,kind);
  if(action==='request'){
   // Repeated clicks leave one request. A reciprocal request is mutual acceptance.
-  const {meta}=await db.prepare(`INSERT INTO game_friendships(player_a,player_b,requested_by,accepted,updated_at)
+  const request=db.prepare(`INSERT INTO game_friendships(player_a,player_b,requested_by,accepted,updated_at)
    SELECT ?,?,?,0,? WHERE EXISTS(SELECT 1 FROM game_profiles WHERE player_id=? AND ${unbannedSql()} AND COALESCE(json_extract(wallet,'$.social.requests'),1)<>0)
    ON CONFLICT(player_a,player_b) DO UPDATE SET accepted=1,updated_at=excluded.updated_at
-   WHERE game_friendships.accepted=0 AND game_friendships.requested_by<>excluded.requested_by`).bind(a,b,id,now,other).run();
+   WHERE game_friendships.accepted=0 AND game_friendships.requested_by<>excluded.requested_by`).bind(a,b,id,now,other);
+  const [{meta}]=await db.batch([request,db.prepare(`INSERT INTO game_notifications(player_id,kind,created_at,friend_actor,friend_event)
+   SELECT ?,'discord-key-bonus',?,?,CASE WHEN accepted=1 THEN 'friend-accepted' ELSE 'friend-request' END
+   FROM game_friendships WHERE player_a=? AND player_b=? AND changes()=1`).bind(other,now,id,a,b)]);
   if(!meta.changes&&!await one(db,'SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=?',a,b))reject('This player has turned off friend requests.',403);
   return;
  }
@@ -169,7 +176,8 @@ async function changeRelation(db,id,other,action){
  if(!Object.hasOwn(conditions,action))reject('Unknown friend action.');
  const update=action==='accept'?'UPDATE game_friendships SET accepted=1,updated_at=?':'DELETE FROM game_friendships';
  const args=[...(action==='accept'?[now]:[]),a,b,...(action==='remove'?[]:[id])];
- const result=await db.prepare(update+' WHERE player_a=? AND player_b=? AND '+conditions[action]).bind(...args).run();
+ const event={accept:'friend-accepted',decline:'friend-declined',cancel:'friend-cancelled',remove:'friend-removed'}[action];
+ const [result]=await db.batch([db.prepare(update+' WHERE player_a=? AND player_b=? AND '+conditions[action]).bind(...args),notice(event)]);
  if(!result.meta.changes)reject('This friendship has changed. Refresh your friends list.',409);
 }
 // Validate both directions in the statement that reads or writes a message.

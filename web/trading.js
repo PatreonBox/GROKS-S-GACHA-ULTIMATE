@@ -1,3 +1,4 @@
+import {presenceIcon} from './presence.js';
 import {copyLabel,conditionNames} from './card-copies.js';
 import {guardEditorClose} from './unsaved-changes.js';
 import {gdText} from './gd-text.js';
@@ -29,7 +30,7 @@ const balancePercent=gap=>tradeNumber(Math.ceil(gap*10)/10)+'%';
 const time=ms=>'<time datetime="'+new Date(ms).toISOString()+'">'+esc(date.format(ms))+'</time>';
 const textStatus=message=>'<p class="trade-empty">'+esc(message)+'</p>';
 const avatar=person=>'<span class="trade-player-initial" aria-hidden="true">'+(person.avatar?'<img src="'+esc(person.avatar)+'" alt="" referrerpolicy="no-referrer">':'')+
- esc(Array.from(person.name)[0]?.toUpperCase()||'?')+'</span>';
+ esc(Array.from(person.name)[0]?.toUpperCase()||'?')+presenceIcon(person.id)+'</span>';
 const accountName=person=>person.username?'@'+person.username:'';
 const playerHandle=person=>person.username?'<small>@'+esc(person.username)+'</small>':'';
 const playerIdentity=person=>avatar(person)+'<span class="trade-player-name"><strong>'+esc(person.name)+'</strong>'+playerHandle(person)+'</span>';

@@ -158,6 +158,14 @@
    <div><strong data-player-name>Discord profile</strong><small data-player-handle>Discord</small><div data-player-roles></div><div data-player-bug-hunter></div></div>
    <a href="#leaderboard/players" class="profile-rank" id="playerGlobalRank" hidden><small>Global rank</small><b></b></a>
   </div>
+  <section id="presencePicker" hidden aria-label="My status">
+   <div class="presence-options" role="group" aria-label="Choose status">
+    <button type="button" class="outline" data-mode="online"><i data-status="online"></i>Online</button>
+    <button type="button" class="outline" data-mode="dnd"><i data-status="dnd"></i>Do Not Disturb</button>
+    <button type="button" class="outline" data-mode="offline"><i data-status="offline"></i>Offline</button>
+   </div>
+   <small id="presenceHint" role="status"></small>
+  </section>
   <form id="playerProfileRefresh" class="player-profile-refresh" method="post" action="/api/auth/discord/profile" hidden>
    <p class="player-form-note" id="playerProfileRefreshNote">Load your name and avatar from the Discord account linked to this save.</p>
    <button class="outline" type="submit">Update Discord profile</button>

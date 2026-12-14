@@ -1,3 +1,4 @@
+import {presenceIcon} from './presence.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {features} from './level-access.js';
@@ -12,7 +13,7 @@ export function tabBar(current,friendCount,pending){
  return tabs.map(([tab,label,key])=>'<button type="button" class="outline" data-social-tab="'+tab+'" aria-pressed="'+(tab===current)+'">'+art(key)+gdText(label)+count(tab==='friends'?friendCount:tab==='requests'?pending:0)+'</button>').join('');
 }
 const identity=p=>'<span class="social-identity"><strong>'+escape(p.name)+'</strong><small>'+(p.username?'@'+escape(p.username)+' · ':'')+'Level '+Number(p.level||1)+'</small></span>';
-const avatar=p=>'<span class="social-avatar" aria-hidden="true">'+escape(Array.from(p.name||'?')[0].toUpperCase())+(p.avatar?'<img alt="" src="'+escape(p.avatar)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'</span>';
+const avatar=p=>'<span class="social-avatar" aria-hidden="true">'+escape(Array.from(p.name||'?')[0].toUpperCase())+(p.avatar?'<img alt="" src="'+escape(p.avatar)+'" loading="lazy" referrerpolicy="no-referrer">':'')+presenceIcon(p.id)+'</span>';
 export const button=(action,label,icon='',options='')=>'<button type="button" class="outline" data-social-action="'+action+'" '+options+'>'+(icon?art(icon):'')+gdText(label)+'</button>';
 const socialId=p=>'data-player="'+escape(p.id)+'"';
 const iconButton=(action,label,icon,id,disabled=false)=>'<button type="button" '+(disabled?'disabled ':'')+'class="social-icon-action sheet-control" data-social-action="'+action+'" data-player="'+escape(id)+'" title="'+escape(label)+'" aria-label="'+escape(label)+'">'+art(icon)+'</button>';

@@ -1,7 +1,13 @@
 import {ico} from './icons.js';
+import {setupPresence} from './presence.js';
 import {demonKeyDiscordBonus} from './demon-keys.js';
 
 const kindContent={
+ 'friend-request':['Friend request','requests',name=>(name||'A player')+' sent you a friend request.'],
+ 'friend-accepted':['Friend added','friends',name=>(name||'A player')+' accepted your friend request.'],
+ 'friend-declined':['Request declined','remove',name=>(name||'A player')+' declined your friend request.'],
+ 'friend-cancelled':['Request cancelled','remove',name=>(name||'A player')+' cancelled their friend request.'],
+ 'friend-removed':['Friend removed','remove',name=>(name||'A player')+' is no longer on your friends list.'],
  'invite-gift':['Welcome gift','demonKey',()=>'+3 Demon Keys for joining through a friend’s invite.'],
  'referral':['Friend joined','demonKey',name=>'+10 Demon Keys for inviting '+(name?'@'+name:'a new player')+'.'],
  'trade-request':['New trade request','exchange',name=>(name||'A player')+' sent you a trade offer.'],
@@ -35,7 +41,10 @@ function noticeItem(notice){
  link.dataset.unread=String(!notice.read);
  if(notice.tradeId)link.href='#trading/trade/'+notice.tradeId;
  else link.type='button';
- link.innerHTML='<i class="notification-kind" aria-hidden="true">'+ico(icon)+'</i><span class="notification-detail"><b></b><small></small><time></time></span>'+(!notice.read?'<mark aria-label="Unread"></mark>':'');
+ const social=notice.kind.startsWith('friend-');
+ if(social)link.dataset.friends=notice.kind==='friend-request'?'requests':'friends';
+ const art=social?'<img src="/interface-art/friends/'+icon+'.png" alt="">':ico(icon);
+ link.innerHTML='<i class="notification-kind" aria-hidden="true">'+art+'</i><span class="notification-detail"><b></b><small></small><time></time></span>'+(!notice.read?'<mark aria-label="Unread"></mark>':'');
  link.querySelector('b').textContent=heading;
  link.querySelector('small').textContent=description(notice.playerName);
  const at=new Date(notice.createdAt),time=link.querySelector('time');
@@ -44,7 +53,7 @@ function noticeItem(notice){
  return item;
 }
 
-export function setupNotifications({load,mark,membershipResult}){
+export function setupNotifications({load,mark,membershipResult,openFriends,leave}){
  const panel=document.getElementById('gameNotifications'),bell=document.getElementById('notificationBell');
  const badge=document.getElementById('notificationUnread'),list=document.getElementById('notificationList');
  const readAll=document.getElementById('readNotifications'),status=document.getElementById('notificationsStatus');
@@ -58,6 +67,22 @@ export function setupNotifications({load,mark,membershipResult}){
  let confirmTimer,username='';
  let result=membershipResult;
  const hide=()=>{if(panel.matches(':popover-open'))panel.hidePopover();};
+ const presence=setupPresence(refresh,leave);
+ let toast,timer,queued=false;
+ function dismiss(){clearTimeout(timer);toast?.remove();toast=null}
+ function announce(next){
+  if(presence.quiet()){dismiss();return}
+  if(!seenData||document.hidden||panel.matches(':popover-open')||document.querySelector('dialog[open]'))return;
+  const recent=next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&n.kind.startsWith('friend-'));
+  if(!recent)return;
+  dismiss();
+  toast=noticeItem(recent).firstElementChild;
+  toast.classList.add('friend-toast');
+  toast.setAttribute('aria-live','polite');
+  toast.onclick=()=>{markRead({id:recent.id});openFriends(toast.dataset.friends);dismiss()};
+  document.body.append(toast);
+  timer=setTimeout(dismiss,5500);
+ }
  function membershipAction(){
   const params=new URLSearchParams({return_to:'/'+(location.hash||'#gacha')});
   check.action='/api/auth/discord/membership?'+params;
@@ -113,21 +138,29 @@ export function setupNotifications({load,mark,membershipResult}){
   status.textContent=error||result==='verified'&&(claimed?'Discord membership verified. Your 15 keys are in your wallet.':'Discord membership verified. You need space in your wallet for 15 keys.')||
    messages[result]||(!seenData?'Loading notifications…':state.list.length?'':'No notifications yet.');
  }
- async function refresh(){
-  if(!account||document.hidden||loading||changing)return;
-  const version=serial;
+ async function refresh(choice){
+  if(!account||document.hidden)return;
+  if((loading||changing)&&!choice){queued=true;return}
+  const version=++serial;
   loading=true;
   try{
-   const next=await load();
+   const packet=presence.packet(choice);
+   const next=await load(packet);
    if(version!==serial||!account)return;
+   if(packet)presence.apply(next.presence,packet.watch);
+   announce(next);
    state=next;seenData=true;paint();showStatus();
   }catch{
    if(version===serial&&account&&!seenData)showStatus('Notifications could not load. Open the bell again to retry.');
-  }finally{loading=false;}
+  }finally{
+   if(version===serial)loading=false;
+   if(!loading&&!changing&&queued){queued=false;refresh()}
+  }
  }
  async function markRead(payload){
   if(!account||changing)return;
   changing=true;
+  loading=false;
   const version=++serial;
   paint();
   try{
@@ -139,6 +172,7 @@ export function setupNotifications({load,mark,membershipResult}){
   }finally{
    changing=false;
    paint();
+   if(queued){queued=false;refresh()}
   }
  }
  function position(){
@@ -148,7 +182,7 @@ export function setupNotifications({load,mark,membershipResult}){
   panel.style.setProperty('--notice-right',Math.max(10,viewport.clientWidth-bounds.right)+'px');
   panel.style.setProperty('--notice-height',Math.max(120,viewport.clientHeight-top-10)+'px');
  }
- panel.addEventListener('beforetoggle',event=>{if(event.newState==='open'){position();showStatus();refresh();}});
+ panel.addEventListener('beforetoggle',event=>{if(event.newState==='open'){dismiss();position();showStatus();refresh();}});
  panel.addEventListener('toggle',()=>{bell.setAttribute('aria-expanded',String(panel.matches(':popover-open')));});
  list.addEventListener('click',event=>{
   const link=event.target.closest('[data-notice-id]');
@@ -156,10 +190,11 @@ export function setupNotifications({load,mark,membershipResult}){
   result=null;
   if(link.dataset.unread==='true')markRead({id:Number(link.dataset.noticeId)});
   if(link.matches('a'))hide();
+  if(link.dataset.friends){hide();openFriends(link.dataset.friends)}
  });
  readAll.addEventListener('click',()=>{result=null;markRead({through:state.list[0]?.id});});
  check.addEventListener('submit',membershipAction);
- document.addEventListener('visibilitychange',()=>refresh());
+ document.addEventListener('visibilitychange',()=>document.hidden?dismiss():refresh());
  window.addEventListener('focus',()=>refresh());
  window.addEventListener('resize',()=>{if(panel.matches(':popover-open'))position();});
  return {refresh,setAccount({signedIn,discord,username:handle,membershipVerified,keyBonusClaimed}){
@@ -169,6 +204,7 @@ export function setupNotifications({load,mark,membershipResult}){
    username=handle||'';
   }
   discordAccount=nextDiscord;
+  presence.setActive(nextDiscord);
   if(typeof membershipVerified==='boolean')verified=membershipVerified;
   if(typeof keyBonusClaimed==='boolean')claimed=keyBonusClaimed;
   paintMembership();
@@ -176,11 +212,11 @@ export function setupNotifications({load,mark,membershipResult}){
   account=signedIn;
   bell.hidden=!account;
   if(!account){
-   serial++;clearInterval(pollId);hide();state=empty();seenData=false;paint();
+   serial++;loading=queued=false;clearInterval(pollId);dismiss();hide();state=empty();seenData=false;paint();
    return;
   }
   refresh();
-  pollId=setInterval(refresh,30_000);
+  pollId=setInterval(refresh,15_000);
   if(result&&result!=='not-member')queueMicrotask(()=>{if(account&&!panel.matches(':popover-open'))panel.showPopover();});
  }};
 }

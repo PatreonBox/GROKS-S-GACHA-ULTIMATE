@@ -2397,6 +2397,67 @@ function tradeFixture(t){
 }
 const tradeLine=(row,finish='standard',count=1)=>({id:row[0],finish,count});
 
+test('Friend alerts follow actual requests, replies, cancellations and removals exactly once',async t=>{
+ const f=tradeFixture(t),a=f.player('violet'),b=f.player('green'),c=f.player('blue');
+ const act=(from,to,action,status=200)=>f.json(from,'/api/social',{action,player:to.id},status);
+ const inbox=(who,body)=>f.json(who,'/api/game?view=notifications',body);
+ await act(a,b,'request');await act(a,b,'request');
+ const first=await inbox(b);
+ assert.equal(first.unread,1);
+ assert.equal(first.list[0].kind,'friend-request');
+ assert.equal(first.list[0].playerName,'Violet');
+ assert.equal((await inbox(c,{id:first.list[0].id})).unread,0);
+ assert.equal((await inbox(b)).unread,1);
+ await act(a,b,'accept',409);
+ await act(b,a,'decline');await act(b,a,'decline',409);
+ assert.equal((await inbox(b)).unread,0);
+ assert.deepEqual((await inbox(a)).list.map(n=>n.kind),['friend-declined']);
+ await act(a,b,'request');await act(a,b,'cancel');
+ assert.equal((await inbox(b)).list[0].kind,'friend-cancelled');
+ assert.equal((await inbox(b)).unread,1);
+ await act(a,b,'request');await act(b,a,'accept');
+ assert.equal((await inbox(a)).list[0].kind,'friend-accepted');
+ await act(b,a,'remove');
+ assert.equal((await inbox(a)).list[0].kind,'friend-removed');
+ await act(a,b,'request');await act(b,a,'request');
+ assert.deepEqual((await inbox(a)).list.map(n=>n.kind),['friend-accepted','friend-removed','friend-accepted','friend-declined']);
+ assert.equal((await inbox(a,{through:(await inbox(a)).list[0].id})).unread,0);
+ await f.json(c,'/api/social',{action:'settings',settings:{requests:false}});
+ await act(a,c,'request',403);
+ assert.equal((await inbox(c)).unread,0);
+});
+
+test('Online status tracks live tabs, persists DND without losing alerts and respects offline and private profiles',async t=>{
+ const f=tradeFixture(t),a=f.player('sun'),b=f.player('rain'),c=f.player('fog',15,{wallet:{profileHidden:true}});
+ const route='/api/game?view=notifications',first=crypto.randomUUID(),second=crypto.randomUUID(),viewer=crypto.randomUUID();
+ const ping=(who,tab,params={},status=200)=>f.json(who,route,{presence:{active:true,tab,...params}},status);
+ const read=async()=> (await ping(b,viewer,{watch:[a.id,c.id]})).presence.statuses;
+ assert.deepEqual(await read(),{});
+ await ping(c,first);await ping(a,first);await ping(a,second);
+ assert.deepEqual(await read(),{[a.id]:'online'});
+ await ping(a,first,{active:false});
+ assert.equal((await read())[a.id],'online');
+ await ping(a,second,{mode:'dnd'});
+ assert.deepEqual(await read(),{[a.id]:'dnd'});
+ await f.json(b,'/api/social',{action:'request',player:a.id});
+ assert.equal((await ping(a,second)).unread,1);
+ await ping(a,second,{active:false});
+ assert.deepEqual(await read(),{});
+ assert.equal((await ping(a,first)).presence.mode,'dnd');
+ await ping(a,first,{mode:'offline'});
+ await ping(a,second);
+ assert.deepEqual(await read(),{});
+ await ping(a,second,{mode:'online'});
+ await ping(a,second,{mode:'other'},400);
+ await ping(a,second,{watch:['invalid']},400);
+ await ping(a,second,{watch:Array(101).fill(b.id)},400);
+ assert.equal((await f.call(a,route,{presence:{active:true,tab:second,mode:'dnd'}},'https://elsewhere.example')).status,403);
+ assert.deepEqual(await read(),{[a.id]:'online'});
+ f.sqlite.prepare('UPDATE game_presence_tabs SET seen=? WHERE player_id=?').run(Date.now()-61000,a.id);
+ assert.deepEqual(await read(),{});
+ assert.equal(f.sqlite.prepare('SELECT revision FROM game_profiles WHERE player_id=?').get(a.id).revision,0);
+});
+
 test('profile, inventory and trade reads follow independent social visibility and revoked friendships',async t=>{
  const f=tradeFixture(t),owner=f.player('collector',15,{wallet:{achievements:{'mine-100':1}}}),viewer=f.player('visitor');
  const [a,b]=await tradePool('Easy');

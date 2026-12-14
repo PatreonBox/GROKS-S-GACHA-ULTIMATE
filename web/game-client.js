@@ -330,6 +330,7 @@ if (typeof document !== 'undefined') {
   read:params=>exchange('/api/social?'+new URLSearchParams(params),{signal:AbortSignal.timeout(12000)}),
   write:async body=>{
    const result=await exchange('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+   if(['request','accept','decline','cancel','remove'].includes(body.action))notifications?.refresh();
    updates?.postMessage('social');
    return result;
   },
@@ -357,12 +358,20 @@ if (typeof document !== 'undefined') {
  const membershipResult=url.searchParams.get('discord_membership');
  const status=document.getElementById('gameSaveNotice');
  const noticeRoute='/api/game?view=notifications';
- notifications=setupNotifications({membershipResult,load:()=>exchange(noticeRoute,{signal:AbortSignal.timeout(10_000)}),mark:body=>queue(async()=>{
+ notifications=setupNotifications({membershipResult,openFriends:target=>friends.open(target),
+  leave:presence=>navigator.sendBeacon(noticeRoute,new Blob([JSON.stringify({presence})],{type:'application/json'})),
+  load:async presence=>{
+   const data=await exchange(noticeRoute,{signal:AbortSignal.timeout(10_000),...(presence?{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({presence})
+   }:{})});
+   if(presence?.mode)updates?.postMessage('notifications');
+   return data;
+  },mark:body=>queue(async()=>{
   const data=await submit(noticeRoute,body);
   updates?.postMessage('notifications');
   return data;
  })});
- onOtherTab(event=>{if(['notifications','trade'].includes(event.data))notifications.refresh();});
+ onOtherTab(event=>{if(['notifications','trade','social'].includes(event.data))notifications.refresh();});
  if(membershipResult)url.searchParams.delete('discord_membership');
  if(url.searchParams.get('save')==='local')url.searchParams.delete('save');
  const authError=document.getElementById('gameAuthError');

@@ -290,7 +290,7 @@ export function setupFriends({read,write,challenge}){
   if(action==='trade'&&p){dialog.close();location.hash='trading/player/'+encodeURIComponent(p.id);}
  });
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();schedule();}});
- return {refresh,setAccount(active,wallet){
+ return {open,refresh,setAccount(active,wallet){
   if(wallet)level=playerProgress(wallet.playerXp).level;
   if(signed===active)return;
   signed=active;revision++;
