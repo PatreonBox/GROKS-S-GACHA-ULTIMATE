@@ -1,3 +1,7 @@
+import {createDiscordAuth} from '../server/discord.mjs';
+import {countdownInvites,inviteDetails} from '../server/referrals.mjs';
+import {playerNotifications} from '../server/game-notifications.mjs';
+import {impact} from '../web/title/celebration.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -107,4 +111,80 @@ test('The 14-track launch mix ships in full. New recordings archive without dupl
  archiveLaunchMix();archiveLaunchMix();
  assert.equal(songs.length,old+10);
  for(const {src} of releaseMusic)assert.equal(songs.filter(s=>s.src===src).length,1);
+});
+
+test('The launch emblem follows the victory recording through the gold finale',()=>{
+ assert.equal(impact(0),0);
+ assert.ok(impact(.405)>impact(.39));
+ assert.equal(impact(5.787),1);
+ assert.equal(impact(6.5),0);
+ assert.deepEqual(readFileSync('dist/music/opening-victory.mp3'),readFileSync('web/title/opening-victory.mp3'));
+});
+
+test('Countdown invites use verified new sign-ins and pay the same ten slots once across launch',async t=>{
+ const {DB,sqlite,row}=fixture(t);
+ let now=opening-30000,current;
+ const launch=scheduleLaunch(DB,opening,()=>now);
+ const origin='https://test.example',uid=i=>String(1480000000000000000n+BigInt(i));
+ const auth=createDiscordAuth(sqlite,{origin,clientId:'1570000000000000000',ownerOnlyDiscordId:uid(90),
+  allowTester:()=>now>=opening,countdownActive:()=>launch.status==='scheduled'},async url=>
+  Response.json(url.endsWith('/oauth2/token')?{access_token:'fixture'}:{id:current,username:'cube_'+current.slice(-2)}));
+ const go=request=>auth.handle(request,new URL(request.url));
+ async function signin(i,query='?countdown=1',browser=''){
+  current=uid(i);
+  const begin=go(new Request(origin+'/signin-with-discord'+query,{headers:{cookie:browser}}));
+  const next=new URL(begin.headers.get('Location'));
+  if(next.origin===origin)return {params:next.searchParams};
+  const state=next.searchParams.get('state');
+  const cookies=begin.headers.getSetCookie().map(c=>c.split(';')[0]);
+  const finish=await go(new Request(origin+'/api/auth/discord/callback?'+new URLSearchParams({state,code:'fixture-code'}),
+   {headers:{cookie:cookies.join('; ')}}));
+  return {params:new URL(finish.headers.get('Location')).searchParams,browser:cookies[1]};
+ }
+ assert.equal((await signin(0,'')).params.get('discord'),'restricted');
+ const host=await signin(0);
+ assert.equal(host.params.get('invites'),'open');
+ const info=()=>countdownInvites(sqlite,uid(0));
+ const {code}=info(),query='?ref='+code.toUpperCase().match(/.{1,5}/g).join('-');
+ assert.match(code,/^[a-f0-9]{20}$/);
+ const account=()=>row("SELECT * FROM game_profiles WHERE owner='discord:"+uid(0)+"'");
+ const player=account().player_id,before=account().wallet;
+ assert.equal((await signin(12,'?ref=invalid')).params.get('invites'),'invalid');
+ assert.equal((await signin(13,query,host.browser)).params.get('invites'),'unused');
+ assert.equal((await signin(0,query)).params.get('invites'),'unused');
+ await signin(14);
+ assert.equal((await signin(14,query)).params.get('invites'),'unused');
+ for(let i=1;i<=10;i++){
+  assert.equal((await signin(i,query)).params.get('invites'),'joined');
+  if(i===1)assert.equal((await signin(i,query)).params.get('invites'),'unused');
+  assert.equal(info().earned,i*10);
+ }
+ assert.equal((await signin(11,query)).params.get('invites'),'invalid');
+ assert.equal(info().friends.length,10);
+ assert.equal(account().wallet,before);
+ assert.ok(info().friends.every(f=>f.paidAt===null&&f.keys===10&&f.username.startsWith('cube_')));
+ assert.equal((await playerNotifications(DB,player)).unread,0);
+ sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.profileHidden',1) WHERE owner=?").run('discord:'+uid(5));
+ assert.equal(info().friends.filter(f=>f.username===null).length,1);
+ now=opening;
+ sqlite.exec("CREATE TRIGGER fail_receipt BEFORE INSERT ON game_notifications BEGIN SELECT RAISE(ABORT,'fail receipt'); END");
+ assert.throws(()=>launch.check(),/fail receipt/);
+ assert.equal(account().wallet,before);
+ assert.ok(info().friends.every(f=>f.paidAt===null));
+ sqlite.exec('DROP TRIGGER fail_receipt');
+ assert.equal(launch.check(),true);
+ assert.equal(JSON.parse(account().wallet).demonKeys,130);
+ const live=await inviteDetails(DB,account());
+ assert.equal(live.code,code);
+ assert.equal(live.earned,100);
+ assert.ok(live.friends.every(f=>f.paidAt===opening));
+ const messages=await playerNotifications(DB,player);
+ assert.equal(messages.unread,10);
+ assert.ok(messages.list.every(m=>m.kind==='referral'));
+ assert.ok(messages.list.some(m=>m.playerName==='cube_10'));
+ assert.ok(messages.list.every(m=>m.playerName!=='cube_05'));
+ await signin(11,query);
+ assert.equal(scheduleLaunch(DB,opening,()=>now).check(),false);
+ assert.equal(JSON.parse(account().wallet).demonKeys,130);
+ assert.equal((await playerNotifications(DB,player)).unread,10);
 });

@@ -1,3 +1,4 @@
+import {grantLaunchInvites} from './referrals.mjs';
 import {reject} from './game-http.mjs';
 import {newWallet} from '../web/game-rules.js';
 import {serializeWallet} from './wallet-storage.mjs';
@@ -11,7 +12,7 @@ const gameplay=[
  'arena_season_results','arena_seasons','game_pvp_players','game_pvp_matches',
  'game_trade_items','game_trades','game_merge_results','game_merge_history',
  'game_gacha_announcements','game_gacha_history','game_cards','game_card_editions',
- 'game_requests','arena_scores','game_scores','game_notifications','game_invite_signups','game_invite_codes'
+ 'game_requests','arena_scores','game_scores','game_notifications'
 ];
 
 export function launchReset(sql,command){
@@ -30,7 +31,15 @@ export function launchReset(sql,command){
  return {available:false,count};
 }
 
-function clearPlaytestProgress(sql,now){
+function clearPlaytestProgress(sql,now,openingNow=false){
+ if(openingNow){
+  // Keep shared links valid through the cutover. Only verified countdown
+  // reservations belong to the live game. Historical playtest referrals do not.
+  sql.exec(`UPDATE game_invite_signups SET inviter_id=NULL,friend_id=NULL,joined_at=NULL,paid_at=NULL,notification_id=NULL
+   WHERE launch_reward=0 AND inviter_id IS NOT NULL`);
+ }else{
+  sql.exec('DELETE FROM game_invite_signups; DELETE FROM game_invite_codes');
+ }
  for(const table of gameplay)sql.exec('DELETE FROM '+table);
  sql.exec('UPDATE game_discord_key_bonus SET redeemed_at=NULL');
  // Rebuild from starter values. Carry forward only privacy and display choices.
@@ -47,6 +56,7 @@ function clearPlaytestProgress(sql,now){
   for(const {player_id,revision,wallet} of page){
    const before=JSON.parse(wallet),fresh=newWallet();
    for(const key of keep)if(Object.hasOwn(before,key))fresh[key]=before[key];
+   if(openingNow)grantLaunchInvites(sql,player_id,fresh,now);
    fresh.cardsRevision=revision+1;
    update.run(serializeWallet(fresh),now,player_id);
    cursor=player_id;
@@ -77,7 +87,7 @@ export function scheduleLaunch(DB,releaseAt,clock=Date.now){
    if(now<opening)return null;
    const claimed=sql.prepare('UPDATE launch_schedule SET completed_at=? WHERE release_at=? AND completed_at IS NULL').run(now,opening);
    if(!claimed.changes||!sql.prepare('INSERT OR IGNORE INTO launch_marker(id,completed) VALUES(1,?)').run(now).changes)return false;
-   clearPlaytestProgress(sql,now);
+   clearPlaytestProgress(sql,now,true);
    return true;
   });
   if(changed!==null)status='complete';

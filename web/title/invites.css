@@ -1,0 +1,63 @@
+#inviteHub{margin:1.03em auto .18em;display:flex;align-items:center;justify-content:center;gap:.55em;
+ padding:.43em .68em .62em;color:white;text-shadow:0 .12em #07112c;
+ font-size:clamp(13px,2.02vmin,23px);letter-spacing:.025em;
+ background:linear-gradient(#b35cff,#9525e9 48%,#7714be 50%,#520a9b);
+ box-shadow:inset 0 .14em #f5b2ff,inset 0 -.22em #41036a,0 0 0 .14em white,0 .4em #071237;
+ border:.18em solid #0a0c28;border-radius:.64em;paint-order:stroke fill;-webkit-text-stroke:.11em #1d0931}
+#inviteHub img{width:2.1em;filter:drop-shadow(0 2px #12052d)}
+#inviteShort{background:#28054f99;border-radius:.42em;color:#fff579;padding:.28em .5em;font-size:.9em}
+#inviteSheet{width:min(94vw,510px);max-height:92dvh;color:#fff4d5;font-size:clamp(14px,1.92vmin,18px);text-align:left;scrollbar-width:thin}
+#inviteSheet h2{font-size:1.5em;paint-order:stroke fill;-webkit-text-stroke:.16em #1d0d0d}
+#inviteSheet h3{font-size:1.1em;margin:.9em 0 .35em;color:#ffdf65;text-shadow:0 2px #42190f}
+#inviteSheet p,#inviteSheet small{font-size:.88em;line-height:1.45}
+#inviteSheet small{margin-top:.6em}
+#inviteSheet label{margin-top:.74em;margin-bottom:.24em}
+#inviteSheet input{background:#31192a;border:2px solid #d9975b;border-radius:8px;padding:.72em .5em;
+ color:#fff;width:100%;min-width:0;text-align:left;font:bold clamp(12px,2vmin,15px)/1.3 monospace;cursor:text}
+#inviteSheet input::placeholder{color:#dfa779}
+#inviteSheet #inviteCode{color:#90feff;letter-spacing:.02em}
+.inviteField{display:flex;align-items:center;gap:.5em}
+.inviteField button{background:linear-gradient(#279dff 50%,#0172df 51%);white-space:nowrap;border-radius:7px;
+ box-shadow:inset 0 -4px #063f97,0 0 0 2px white,0 5px #300f0c;border:2px solid #071227;
+ font-size:.84em;padding:.68em .7em .84em;color:white;text-shadow:0 2px #081736}
+#inviteSheet .play{width:100%;padding-inline:6px;font-size:1em;min-width:0}
+#inviteStatus{color:#b3ff77}
+#inviteStatus:empty{display:none}
+#inviteSheet .inviteBonus,#inviteReward{display:flex;align-items:center;gap:.8em;text-shadow:0 .11em #0b0e28;
+ color:#ffef7c;background:linear-gradient(#392377,#201050);padding:.78em;border-radius:12px;border:2px solid #ebb054}
+#inviteSheet .inviteBonus img,#inviteReward img{width:3.3em;filter:drop-shadow(0 .2em #090825)}
+#inviteSheet .inviteBonus small{margin:.18em 0 0;color:white}
+.inviteTotals{display:flex;justify-content:space-between;color:#cfff84;margin-top:1em}
+#inviteProgress{display:block;appearance:none;background:#221429;border:2px solid #120921;border-radius:1em;
+ outline:2px solid #fff6e9;width:100%;height:.83em;margin:.5em 0 .95em;overflow:hidden;--fire:#70ef20;--spark:#eaff65}
+#inviteNames{list-style:none;margin:0;padding:0}
+#inviteNames li{background:#3918238a;display:flex;justify-content:space-between;gap:.5em;padding:.58em .7em;border-radius:8px;margin:.35em 0}
+#inviteNames span{overflow-wrap:anywhere}
+#inviteNames b{white-space:nowrap;font-weight:400;color:#bbff76}
+#inviteReward{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:7dvh;
+ width:max-content;max-width:91vw;box-shadow:0 5px 0 #160638,0 0 28px #ffb72380;font-size:clamp(13px,2.2vmin,21px)}
+#inviteReward div{min-width:0}
+#inviteReward strong{display:block;overflow-wrap:anywhere;color:white;margin-bottom:.23em}
+@media(prefers-reduced-motion:no-preference){#inviteReward{animation:keyArrival .4s cubic-bezier(.15,.9,.32,1.5)}}
+@keyframes keyArrival{from{opacity:0;translate:0 2em;scale:.85}to{opacity:1;translate:0 0;scale:1}}
+@media(min-height:561px){
+ body[data-countdown]:has(#inviteHub:not([hidden]))>main{gap:1.35dvh}
+ body[data-countdown]:has(#inviteHub:not([hidden])):has(#switch:not([hidden]))>main h1 img{width:min(60vw,34dvh,450px)}
+ body[data-countdown]:has(#inviteHub:not([hidden])):has(#continue:not([hidden]))>main h1 img{width:min(57vw,28.5dvh,400px)}
+}
+@media(max-width:650px){
+ #inviteSheet{padding:32px 21px 26px}
+ #inviteSheet input{font-size:clamp(10px,3.09vw,14px)}
+ #inviteSheet #inviteCode{letter-spacing:0}
+ #inviteHub{font-size:clamp(11px,3.5vw,15px)}
+ body[data-countdown]:has(#inviteHub:not([hidden])):has(#continue:not([hidden]))>main{gap:9px}
+}
+@media(max-height:740px) and (orientation:portrait){
+ body[data-countdown]:has(#inviteHub:not([hidden])):has(#continue:not([hidden]))>main h1 img{width:min(44vw,22dvh)}
+ body[data-countdown]:has(#inviteHub:not([hidden]))>main .actions{gap:6px}
+ body[data-countdown]:has(#inviteHub:not([hidden])) #identity{display:none}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #inviteHub{font-size:clamp(10px,2.85dvh,14px)}
+ body[data-countdown]:has(#inviteHub:not([hidden])):has(#continue:not([hidden])) #launch{font-size:clamp(10px,2.85dvh,16px)}
+}

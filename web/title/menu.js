@@ -1,3 +1,4 @@
+import {invitationPanel} from './invites.js';
 import {setupMusic} from './player.js';
 import {festival,premiere} from './festival.js';
 import {clearOldRuns} from './opening.js';
@@ -5,8 +6,9 @@ import {clearOldRuns} from './opening.js';
 const el=id=>document.getElementById(id);
 const url=new URL(location.href),params=url.searchParams;
 params.delete('enter');
-const preview=params.has('preview'),music=setupMusic(preview),draw=festival();
+const preview=params.has('preview'),music=setupMusic(preview),draw=festival(music);
 
+const invites=invitationPanel(params);
 for(const button of document.querySelectorAll('[data-close],[data-book-close]'))button.onclick=()=>button.closest('dialog').close();
 el('settings').onclick=()=>el('options').showModal();
 el('help').onclick=()=>el('guide').showModal();
@@ -41,8 +43,9 @@ function loginURL(slot){
  const next=new URL('/signin-with-discord',location.origin);
  next.searchParams.set('return_to','/'+(location.hash||'#menu'));
  if(slot)next.searchParams.set('slot',slot);
+ if(slot!==undefined&&!el('inviteHub').hidden)next.searchParams.set('countdown','1');
  if(slot!==undefined)next.searchParams.set('switch','1');
- if(params.has('ref'))next.searchParams.set('ref',params.get('ref'));
+ if(params.has('ref')&&slot===undefined)next.searchParams.set('ref',params.get('ref').replace(/[-\s]/g,''));
  return next.href;
 }
 function showAccounts({accounts,limit},signedIn){
@@ -107,6 +110,7 @@ function showCountdown(access){
   const remaining=end-performance.now(),s=Math.max(0,Math.ceil(remaining/1000));
   const phase=s<=10?'final':s<=60?'minute':s<=3600?'hour':'ice';
   document.body.dataset.stage=phase;
+  if(s<=60&&el('victory').preload==='none')el('victory').preload='auto';
   el('launch').querySelector('h2').textContent=({ice:'Kingdom opens in',hour:'The final hour',minute:'The final minute',final:s?'Get ready!':'Opening…'})[phase];
   el('fuse').hidden=s>60;el('fuse').value=s;
   [Math.floor(s/3600),Math.floor(s/60)%60,s%60].forEach((n,i)=>{
@@ -155,6 +159,7 @@ async function start(){
   if(id!==requestId)return;
   clearOldRuns(access);
   const countdown=showCountdown(access);
+  invites(countdown,access);
   el('rehearse').hidden=!access.owner;
   el('tester').hidden=!countdown||signedIn;
   el('tester').href=loginURL();
@@ -164,14 +169,14 @@ async function start(){
   const reason=params.get('discord');
   let message=Object.hasOwn(notices,reason)?notices[reason]:'';
   if(params.has('account_deleted'))message='Account deleted. You can start again in 3 days.';
-  if(signedIn&&restricted)message=notices.restricted;
+  if(signedIn&&restricted&&!countdown)message=notices.restricted;
   notice.textContent=message;
   notice.hidden=!message;
   el('login').hidden=el('help').hidden=el('continue').hidden=true;
   document.querySelector('.actions form').hidden=!signedIn;
   if(signedIn){
    if(!restricted&&!locked){
-    const destination=new URL(url);destination.searchParams.set('enter','1');
+    const destination=new URL(url);destination.searchParams.delete('invites');destination.searchParams.delete('ref');destination.searchParams.set('enter','1');
     el('continue').href=destination.href;
     el('continue').onclick=event=>{event.preventDefault();location.replace(destination.href)};
     el('continue').hidden=false;

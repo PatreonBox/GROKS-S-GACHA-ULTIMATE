@@ -8,6 +8,7 @@ import worker,{releaseMusic,scheduleLaunch,settleSeason,settleInactivePvp,settle
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
+import {countdownInvites} from './referrals.mjs';
 import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
 import {activeBan,banResponse} from './ban-status.mjs';
@@ -50,6 +51,7 @@ const trailerReady=Boolean(statSync(join('dist','music','launch-trailer.mp4'),{t
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,callbackOrigin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
+ countdownActive:(now=Date.now())=>{checkLaunch();return launch?.status==='scheduled'&&now<releaseAt},
  friendSuggestions:process.env.DISCORD_FRIEND_SUGGESTIONS==='1',ownerOnlyDiscordId:adminDiscordId,allowTester:(id,handle)=>!privateAccess()||testers.verify(id,handle)});
 discord?.clearExpiredDeletions();
 const deletionTimer=discord&&setInterval(()=>{
@@ -135,7 +137,7 @@ const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
 const titleAssets=new Set([
- ...releaseMusic.map(track=>track.src),'/title/lineup.js','/title/opening.js','/title/player.js','/title/festival.js','/title/festival.css',
+ ...releaseMusic.map(track=>track.src),'/title/lineup.js','/title/opening.js','/title/player.js','/title/festival.js','/title/festival.css','/title/invites.js','/title/invites.css','/title/celebration.js','/title/opening-victory.mp3','/assets/ui/demon-key.svg',
  '/credits','/title/credits.css','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3','/arcade-audio/music/gdk-menu.mp3',
  '/interface-art/kingdom-panel.svg','/interface-art/kingdom-print.woff2','/assets/gd-star.png','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',
  ...['chain','shard','star','rays','ice'].map(name=>'/title/art/'+name+'.png'),
@@ -241,11 +243,16 @@ const server=http.createServer(async(req,res)=>{
     ...(launch?{launchReset:launch.status}:{}),...(!ownerOnly&&trailerReady?{trailerReady:true}:{}),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
    response.headers.set('X-GD-Build',build);
+  }else if(url.pathname==='/api/launch-invites'&&request.method==='GET'&&launch?.status==='scheduled'){
+   // An authenticated countdown account can see only its own invitation
+   // list. No tester flag is granted and the gameplay gate remains unchanged.
+   const invites=account&&countdownInvites(sqlite,account.id);
+   response=invites?maintenanceResponse(invites):privateResponse(request,url,account);
   }else if((discord||ownerOnly)&&['GET','HEAD'].includes(req.method)&&['/','/index.html'].includes(url.pathname)&&
            (!account||restricted||url.searchParams.get('enter')!=='1')){
    response=await titleScreen(request,restricted,account);
    // The public countdown is a real landing page. Gameplay remains access controlled.
-   if(releaseAt&&ownerOnly&&restricted&&!account&&!url.searchParams.has('enter')){
+   if(releaseAt&&ownerOnly&&restricted&&(!account||launch?.status==='scheduled')&&!url.searchParams.has('enter')){
     response=new Response(response.body,{status:200,headers:response.headers});
    }
   }else if(restricted&&!publicPageAsset)response=privateResponse(request,url,account);

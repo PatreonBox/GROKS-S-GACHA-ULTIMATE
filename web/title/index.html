@@ -4,10 +4,11 @@
 <title>GD Kingdom</title>
 <link rel="icon" href="/interface-art/branding/winter-icon.png">
 <link rel="preload" href="/interface-art/kingdom-print.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><link rel="stylesheet" href="/title/festival.css"><script type="module" src="/title/menu.js"></script>
+<link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><link rel="stylesheet" href="/title/festival.css"><link rel="stylesheet" href="/title/invites.css"><script type="module" src="/title/menu.js"></script>
 </head><body>
 <video aria-hidden="true" id="reel" loop muted playsinline preload="metadata" src="/title/background.mp4"></video>
 <audio id="song" loop preload="metadata" src="/title/dominating-boss.mp3"></audio>
+<audio id="victory" preload="none" src="/title/opening-victory.mp3"></audio>
 <div id="sky" aria-hidden="true">
  <svg width="0" height="0" aria-hidden="true" class="sprite-defs"><defs>
   <pattern id="links" width="1" height="0.0625" viewBox="0 58 78 96" preserveAspectRatio="none" overflow="hidden">
@@ -44,6 +45,7 @@
   </div>
   <progress hidden id="fuse" max="60" value="60" aria-label="Seconds left"></progress>
   <time id="opens"></time>
+  <button id="inviteHub" hidden aria-haspopup="dialog"><img src="/assets/ui/demon-key.svg" alt="">Invite friends <span id="inviteShort">+10 keys each</span></button>
  </section>
  <div class="actions">
   <p id="maintenanceGate" hidden>Updating GD Kingdom…</p>
@@ -60,6 +62,38 @@
  </div>
 </main>
 <footer><a href="/credits" id="credits" aria-haspopup="dialog"><img src="/assets/ui/card-index-book.webp" alt="">Credits &amp; terms</a></footer>
+<dialog id="inviteSheet" aria-labelledby="inviteHeading">
+ <button type="button" data-close aria-label="Close invites"><img src="/assets/ui/close.webp" alt=""></button>
+ <h2 id="inviteHeading">Invite friends</h2>
+ <div class="inviteBonus"><img src="/assets/ui/demon-key.svg" alt=""><span>+10 Demon Keys per friend<small>10 friends max · 100 keys total</small></span></div>
+ <p id="inviteStatus" role="status"></p>
+ <form id="inviteForm">
+  <p>Sign in for your invite link. Share it with new players to earn keys when the kingdom opens.</p>
+  <label for="inviteEntry">Friend’s code (optional)</label>
+  <input id="inviteEntry" type="text" autocomplete="off" spellcheck="false" maxlength="30" placeholder="XXXXX-XXXXX-XXXXX-XXXXX">
+  <small>Only your first Discord sign-in counts. Your inviter can see your username. Gameplay opens at launch.</small>
+  <button type="submit" class="play login"><img src="/assets/ui/discord.webp" alt="">Sign in with Discord</button>
+ </form>
+ <div id="inviteInfo" hidden>
+  <div class="inviteTotals"><span id="inviteCount"></span><span id="inviteTotal"></span></div>
+  <progress id="inviteProgress" value="0" max="10" aria-label="Friends invited"></progress>
+  <label for="inviteCode">Your referral code</label>
+  <div class="inviteField"><input id="inviteCode" readonly><button id="copyInviteCode">Copy</button></div>
+  <div id="inviteSharing">
+   <label for="inviteLink">Invite link</label>
+   <div class="inviteField"><input id="inviteLink" readonly><button id="copyInviteLink">Copy link</button></div>
+  </div>
+  <p id="inviteFull" hidden>All 100 keys earned!</p>
+  <small>Keys arrive automatically at launch. New friends must use your link or code on their first Discord sign-in.</small>
+  <h3>Friends who joined</h3>
+  <ul id="inviteNames"></ul>
+  <p id="noFriends">Your first invite is worth 10 keys.</p>
+ </div>
+</dialog>
+<aside id="inviteReward" role="status" hidden>
+ <img src="/assets/ui/demon-key.svg" alt="">
+ <div><strong id="rewardName"></strong><span id="rewardAmount"></span></div>
+</aside>
 <dialog id="accountList" aria-labelledby="accountsTitle">
  <button type="button" data-close aria-label="Close accounts"><img src="/assets/ui/close.webp" alt=""></button>
  <h2 id="accountsTitle">Switch accounts</h2>
@@ -100,10 +134,11 @@
 <dialog id="premiere" aria-label="Kingdom opening">
  <canvas id="sparks" aria-hidden="true"></canvas>
  <div id="welcome">
-  <img src="/interface-art/branding/winter-logo.webp" alt="GD Kingdom">
-  <h2>The kingdom is open!</h2>
+  <div id="gateEmblem"><img src="/interface-art/branding/winter-logo.webp" alt="GD Kingdom"></div>
+  <div id="gateRibbon"><h2><img src="/title/art/star.png" alt="">The kingdom is open!<img src="/title/art/star.png" alt=""></h2></div>
   <button class="text" id="dismiss">Continue</button>
  </div>
+ <button class="text" id="cheerSound" hidden>Play with sound</button>
  <video id="trailer" hidden controls playsinline></video>
  <button class="text" id="skip" hidden>Skip trailer</button>
 </dialog>

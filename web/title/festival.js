@@ -1,3 +1,4 @@
+import {celebrate} from './celebration.js';
 // The decorative clock follows the castle layout. Time itself comes from the
 // access response in menu.js, never from rendered frames or the device clock.
 const el=id=>document.getElementById(id);
@@ -68,8 +69,9 @@ function ring(c,x,y,r,t,phase,seconds){
  }
 }
 
-export function festival(){
+export function festival(music){
  const {ctx:c,fit}=surface(el('festival'));
+ const bars=[...document.querySelectorAll('.bars i')];
  const logo=document.querySelector('main h1 img');
  const stars=Array.from({length:96},()=>[Math.random(),Math.random(),Math.random(),Math.random()]);
  let phase,seconds,updated=0,id=0,prev=-1e4,rect;
@@ -80,7 +82,10 @@ export function festival(){
    prev=now;
    const t=motion.matches?0:now/1000,w=innerWidth,h=innerHeight;
    if(!rect||now-updated>250){rect=logo.getBoundingClientRect();updated=now}
-   const cx=rect.x+rect.width*.5,cy=rect.y+rect.height*.54,r=Math.min(w*.38,rect.width*.385);
+   const beat=motion.matches?0:music.beat(now);
+   logo.style.scale=String(1+.055*beat);
+   for(const [i,bar] of bars.entries())bar.style.transform='scaleY('+(.25+.75*beat*(1-Math.abs(2-i)*.15))+')';
+   const cx=rect.x+rect.width*.5,cy=rect.y+rect.height*.54,r=Math.min(w*.38,logo.offsetWidth*.385)*(1+beat*.045);
    c.clearRect(0,0,w,h);
    if(r>0)ring(c,cx,cy,r,t,phase,seconds);
    const hot=phase==='minute'||phase==='final',scale=phase==='final'?2:1;
@@ -112,7 +117,7 @@ export function festival(){
  document.addEventListener('visibilitychange',draw);
  return (next,s)=>{
   if(!next){
-   phase='';cancelAnimationFrame(id);id=0;c.clearRect(0,0,innerWidth,innerHeight);
+   logo.style.scale='';phase='';cancelAnimationFrame(id);id=0;c.clearRect(0,0,innerWidth,innerHeight);
    return;
   }
   if(seconds!==s&&s<=10){
@@ -127,54 +132,21 @@ export function festival(){
  };
 }
 
-function fireworks(){
- const {ctx:c,fit}=surface(el('sparks'));
- const palette=['#fef59f','#fff','#5ffffe','#ff67c0','#baff34','#ffb528'];
- const sparks=[];
- let frame=0,previous=performance.now(),next=0;
- function paint(now){
-  const w=innerWidth,h=innerHeight,dt=Math.min(.045,(now-previous)/1000);
-  previous=now;
-  c.clearRect(0,0,w,h);
-  if(now>=next){
-   next=now+260;
-   const x=w*(.07+Math.random()*.86),y=h*(.09+Math.random()*.57),i=Math.floor(Math.random()*6);
-   for(let k=0;k<72;k++){
-    const a=tau*k/72,v=(.08+Math.random()*.3)*Math.min(w,h);
-    sparks.push({x,y,vx:v*Math.cos(a),vy:v*Math.sin(a),life:.7+Math.random()*.64,color:palette[k%3?i:(i+1)%6]});
-   }
-  }
-  c.globalCompositeOperation='lighter';
-  for(let i=sparks.length-1;i>=0;i--){
-   const p=sparks[i];
-   p.life-=dt;
-   if(p.life<=0){sparks.splice(i,1);continue}
-   p.vy+=155*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
-   c.globalAlpha=Math.min(1,p.life*1.5);c.fillStyle=c.strokeStyle=p.color;
-   c.lineWidth=1.8;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x-p.vx*.052,p.y-p.vy*.052);c.stroke();
-   star(c,p.x,p.y,3.6*p.life);
-  }
-  frame=requestAnimationFrame(paint);
- }
- if(!motion.matches)frame=requestAnimationFrame(paint);
- addEventListener('resize',fit);
- return ()=>{cancelAnimationFrame(frame);removeEventListener('resize',fit)};
-}
-
 export function premiere(music,src,preview,done){
  const dialog=el('premiere'),film=el('trailer'),welcome=el('welcome'),skip=el('skip');
  for(const prior of document.querySelectorAll('dialog[open]'))prior.close();
  dialog.showModal();welcome.hidden=false;film.hidden=skip.hidden=true;
- const stop=fireworks();
- let timer,deadline;
+ music.suspend(true);
+ let deadline,started=false;
  const mark=()=>{
   if(!preview)try{sessionStorage.setItem('gdk.launch.film','seen')}catch{}
  };
  const close=()=>{if(dialog.open)dialog.close()};
  function play(){
-  clearTimeout(timer);
+  if(started||!dialog.open)return;
+  started=true;stop();
   if(!src){close();return}
-  stop();music.suspend(true);welcome.hidden=true;skip.hidden=film.hidden=false;
+  welcome.hidden=true;skip.hidden=film.hidden=false;
   film.src=src;film.volume=music.level();film.muted=!film.volume;
   film.onplaying=mark;film.onended=film.onerror=close;
   deadline=setTimeout(close,20000);
@@ -186,10 +158,9 @@ export function premiere(music,src,preview,done){
  skip.onclick=()=>{mark();close()};
  dialog.oncancel=()=>{if(!film.hidden)mark()};
  dialog.onclose=()=>{
-  clearTimeout(timer);clearTimeout(deadline);stop();film.onplaying=film.onerror=film.onended=null;
+  clearTimeout(deadline);stop();film.onplaying=film.onerror=film.onended=null;
   film.pause();film.removeAttribute('src');film.load();
   done();music.suspend(false);
  };
- music.fanfare();
- timer=setTimeout(play,motion.matches?1800:src?3900:5400);
+ const stop=celebrate(music.level(),motion,play);
 }

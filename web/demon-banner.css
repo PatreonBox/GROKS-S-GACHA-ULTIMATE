@@ -463,3 +463,6 @@ body .arc-heading .arc-nav .gacha-tab-alert{position:absolute;right:4px;top:2px;
  body .arc-heading .arc-nav .nav-short .gd-text-art{font-size:clamp(10px,2.7vw,13px)}
  body .arc-heading .arc-nav .gacha-tab-art>:not(.nav-alert){width:19px;height:19px;object-fit:contain}
 }
+
+.gacha-invite .invite-friends{list-style:none;margin:8px 0 0;padding:0}
+.gacha-invite .invite-friends li{margin-top:5px;padding:8px;border-radius:6px;background:#3317248a;color:#fff3c9}

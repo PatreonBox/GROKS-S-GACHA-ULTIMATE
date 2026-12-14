@@ -42,9 +42,14 @@ export function createGachaAnnouncements({enc,applyWallet}){
    invite.hidden=!data.invite;
    if(data.invite){
     const {code,invited,maximum}=data.invite;
-    invite.querySelector('strong').textContent=invited+' / '+maximum+' invited';
+    invite.querySelector('strong').textContent=invited+' / '+maximum+' invited · '+data.invite.earned+' / 100 keys';
     invite.querySelector('code').textContent=code;
-    invite.querySelector('input').value=location.origin+'/signin-with-discord?ref='+code;
+    invite.querySelector('input').value=location.origin+'/?ref='+code;
+    invite.querySelector('.invite-friends').replaceChildren(...(data.invite.friends||[]).map(row=>{
+     const li=document.createElement('li');
+     li.textContent=(row.username?'@'+row.username:'Private player')+' · +'+row.keys+' Demon Keys'+(row.paidAt?'':' at launch');
+     return li;
+    }));
    }
    screen.share.checked=data.sharing;
    screen.clear.disabled=!data.entries.some(item=>item.mine);
@@ -78,7 +83,7 @@ export function createGachaAnnouncements({enc,applyWallet}){
    '<button type="button" class="primary" data-invite-open aria-expanded="false">'+gdText('Invite a friend')+'</button>'+
    '<div hidden><p>Only first-time Discord sign-ins count. Earn up to 100 keys.</p>'+
    '<p>Referral code <code></code></p><input readonly aria-label="Your invite link">'+
-   '<button type="button" class="outline" data-copy-invite>Copy link</button><span role="status"></span></div></section>';
+   '<button type="button" class="outline" data-copy-invite>Copy link</button><span role="status"></span><ul class="invite-friends"></ul></div></section>';
   const select=selector=>host.querySelector(selector);
   const screen={coinPack,controller:new AbortController(),list:select('[data-announcement-rows]'),share:select('[data-announcement-share]'),
    clear:select('[data-announcement-clear]'),clearAll:select('[data-announcement-clear-all]'),status:select('[data-announcement-status]')};

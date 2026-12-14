@@ -1,4 +1,4 @@
-import {recordSignup} from './referrals.mjs';
+import {recordSignup,registerCountdown,validCountdownCode} from './referrals.mjs';
 import {createHash,randomBytes} from 'node:crypto';
 import {accountDeletion} from './account-deletion.mjs';
 
@@ -50,7 +50,7 @@ function authorizationResult(params){
  return {stateHash:hash(state),code,cancelled};
 }
 
-export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester,friendSuggestions=false},send=fetch){
+export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,guildId,ownerOnlyDiscordId=null,allowTester,countdownActive=()=>false,friendSuggestions=false},send=fetch){
  if(!clientId)return null;
  if(!snowflake(clientId))throw Error('DISCORD_CLIENT_ID must be a Discord application ID.');
  if(guildId&&!snowflake(guildId))throw Error('The official Discord server must have a valid ID.');
@@ -137,14 +137,16 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
   const targetId=selected&&sqlite.prepare('SELECT discord_id FROM game_browser_accounts WHERE browser_hash=? AND slot=? AND last_verified>?')
    .get(key,selected,now-sessionSeconds*1000)?.discord_id;
   if(selected&&!targetId)return redirect(origin+'/?discord=slot_expired');
-  const ref=url.searchParams.get('ref');
+  const ref=url.searchParams.get('ref')?.replace(/[-\s]/g,'').toLowerCase();
+  const countdown=!profileSessionHash&&countdownActive()&&(url.searchParams.get('countdown')==='1'||!!ref);
   const referral=!profileSessionHash&&!account(request)&&/^[0-9a-f]{20}$/.test(ref||'')?ref:null;
+  if(countdown&&ref&&(!referral||!validCountdownCode(sqlite,referral)))return redirect(origin+'/?invites=invalid');
   const prior=cookieValue(request,flowCookie);
   if(prior&&relayed)takeResult(prior,new URLSearchParams());
   sqlite.prepare('DELETE FROM game_discord_flows WHERE expires_at<=? OR token_hash=?').run(now,prior?hash(prior):'');
-  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check,referral_code,browser_hash,selected_account)
-   VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
-   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck),Number(friendsCheck),referral,profileSessionHash?null:key,targetId||null);
+  sqlite.prepare(`INSERT INTO game_discord_flows(token_hash,state_hash,verifier,return_to,expires_at,profile_session_hash,membership_check,friends_check,referral_code,browser_hash,selected_account,countdown)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(hash(token),hash(state),verifier,destination(url.searchParams.get('return_to')),
+   now+flowSeconds*1000,profileSessionHash,Number(membershipCheck),Number(friendsCheck),referral,profileSessionHash?null:key,targetId||null,Number(countdown));
   const target=new URL(issuer+'/oauth2/authorize');
   target.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,response_type:'code',
    scope:friendsCheck?'identify relationships.read':membershipCheck?'identify guilds.members.read':'identify',state,code_challenge:hash(verifier,'base64url'),code_challenge_method:'S256'});
@@ -218,7 +220,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
  async function finish(request,url){
   const token=cookieValue(request,flowCookie),result=takeResult(token,url.searchParams);
   const flow=token&&result&&sqlite.prepare(
-   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check,referral_code,browser_hash,selected_account'
+   'DELETE FROM game_discord_flows WHERE token_hash=? AND state_hash=? AND expires_at>? RETURNING verifier,return_to,profile_session_hash,membership_check,friends_check,referral_code,browser_hash,selected_account,countdown'
   ).get(hash(token),result.stateHash,Date.now());
   const next=new URL(flow?.return_to||'/#gacha',origin);
   const profileSession=flow?.profile_session_hash;
@@ -257,7 +259,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    if(!snowflake(id)||!handle)return failed('failed');
    if(!discordAgeEligible(id))return failed('too_new');
    if(flow.selected_account&&flow.selected_account!==id)return failed('mismatch');
-   if(ownerOnlyDiscordId!==null&&id!==ownerOnlyDiscordId&&!allowTester?.(id,handle))return failed('restricted');
+   if(ownerOnlyDiscordId!==null&&id!==ownerOnlyDiscordId&&!allowTester?.(id,handle)&&!(flow.countdown&&countdownActive()))return failed('restricted');
    if(boundAccount&&boundAccount.id!==id)return failed('mismatch');
    const blocked=recreationBlocked(id);
    if(blocked)return blocked;
@@ -272,7 +274,9 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    if(nowBlocked)return nowBlocked;
    if(profileSession&&!account(request))return failed('failed');
    const avatarHash=typeof avatar==='string'&&/^(?:a_)?[a-f0-9]{32}$/.test(avatar)?avatar:null;
-   const session=secret(),now=Date.now();
+   // Recheck the release boundary after async Discord requests, before
+   // taking the SQLite write lock. A late callback gets a normal live reward.
+   const session=secret(),now=Date.now(),waiting=countdownActive(now);
    sqlite.exec('BEGIN IMMEDIATE');
    try{
     if(!profileSession){
@@ -281,7 +285,11 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
      if(!key||browser&&hash(browser)!==key){sqlite.exec('ROLLBACK');return failed('slot_expired');}
      pruneSlots(now);
      if(!hasSpace(key,id)){sqlite.exec('ROLLBACK');return failed('account_limit');}
-     recordSignup(sqlite,inviteIdentity(id),id,flow.referral_code,now);
+     const credited=recordSignup(sqlite,inviteIdentity(id),id,flow.referral_code,now,waiting,key);
+     if(waiting){
+      registerCountdown(sqlite,id,now);
+      if(flow.countdown)next.searchParams.set('invites',flow.referral_code?(credited?'joined':'unused'):'open');
+     }
     }
     sqlite.prepare(`INSERT INTO game_discord_profiles(discord_id,username,display_name,avatar_hash,default_avatar_index)
      VALUES(?,?,?,?,?) ON CONFLICT(discord_id) DO UPDATE SET username=excluded.username,

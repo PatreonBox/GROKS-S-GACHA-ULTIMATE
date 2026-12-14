@@ -9,6 +9,27 @@ export function setupMusic(preview){
  music.checked=saved.music!==false;
  video.checked=saved.video??!matchMedia('(prefers-reduced-motion: reduce)').matches;
  let key='',mix=false,slot=0,resume=0,lastWrite=-1,failed=0,hold=false,phase='',context,wet,output;
+ let analyser,bins,floor=0,pulse=0,previous=0;
+ // Compare the bass transient to the recent level, so a loud, sustained
+ // chord doesn't keep the logo enlarged. No extra audio output path.
+ function beat(now){
+  if(!analyser||hold||song.paused||!enabled()||context.state!=='running'){
+   previous=floor=pulse=0;return 0;
+  }
+  analyser.getFloatFrequencyData(bins);
+  const lo=Math.max(1,Math.ceil(38*analyser.fftSize/context.sampleRate));
+  const hi=Math.ceil(200*analyser.fftSize/context.sampleRate);
+  let power=0;
+  for(let i=lo;i<=hi;i++)power+=10**(bins[i]/10);
+  const energy=Math.sqrt(power);
+  const dt=Math.min(160,now-previous);
+  if(!previous||now-previous>450)floor=energy;
+  previous=now;
+  floor+=(energy-floor)*(1-Math.exp(-dt/330));
+  const attack=Math.min(1,Math.max(0,(energy-floor*1.09)/(.008+floor*.84)));
+  pulse=Math.max(attack,pulse*Math.exp(-dt/112));
+  return pulse;
+ }
  const enabled=()=>music.checked&&+volume.value>0;
  const level=()=>enabled()?+volume.value/100:0;
  function room(){
@@ -33,6 +54,8 @@ export function setupMusic(preview){
    output.connect(context.destination);
    const source=context.createMediaElementSource(song);
    source.connect(output);
+   analyser=context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.26;
+   bins=new Float32Array(analyser.frequencyBinCount);source.connect(analyser);
    source.connect(convolver).connect(wet).connect(output);
    tone();
   }catch{}
@@ -151,7 +174,7 @@ export function setupMusic(preview){
    else if(changed&&next==='minute')chime([330,494,660]);
    else if(changed&&next==='hour')chime([392,587]);
   },
-  fanfare(){chime([392,494,587,784,988,1175,1568])},
+  beat,
   level,
   suspend(value){hold=value;sync()}
  };
