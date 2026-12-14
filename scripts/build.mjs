@@ -19,7 +19,14 @@ if(process.argv.includes('--refresh-aredl')){
  const previous=new Map(JSON.parse(fs.readFileSync(snapshot,'utf8')).map(row=>[row.uuid,row]));
  try{
   const current=await fetchDemonList();
-  fs.writeFileSync(snapshot,JSON.stringify(current.map(row=>({...previous.get(row.uuid),...row}))));
+  // The ranking feed can omit gameplay tags or return tag objects instead of names.
+  const merged=current.map(row=>{
+   const saved=previous.get(row.uuid);
+   const tags=(Array.isArray(row.tags)?row.tags:[]).map(t=>typeof t==='string'?t:t?.name)
+    .filter(t=>typeof t==='string'&&t.trim()).map(t=>t.trim());
+   return {...saved,...row,tags:tags.length?tags:saved?.tags??[]};
+  });
+  fs.writeFileSync(snapshot,JSON.stringify(merged));
  }catch(error){console.warn('Using the bundled AREDL rankings:',error.message)}
 }
 await prepareDiscoveryIndex(source);

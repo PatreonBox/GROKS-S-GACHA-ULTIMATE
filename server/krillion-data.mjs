@@ -13,21 +13,23 @@ async function build(read){
  const sort=rows=>rows.slice().sort((a,b)=>(b[4]||0)-(a[4]||0));
  const titles=rows=>sort(rows).map(r=>r[1]);
  const ranked=extreme.slice().sort((a,b)=>(b.stats?.[1]||0)-(a.stats?.[1]||0));
- const extremes=ranked.map(r=>r.name),tag=t=>ranked.filter(r=>r.tags?.includes(t)).map(r=>r.name);
+ const extremes=ranked.map(r=>r.name),tag=t=>ranked.filter(r=>Array.isArray(r.tags)&&r.tags.includes(t)).map(r=>r.name);
  const all=sort([...stars.flat(),...easy,...medium,...hard,...insane,...ranked.map(r=>[r.id,r.name,r.publisher,0,r.stats?.[1]])]);
  const questions=new Map();
  function add(id,level,topic,text,answers,aliases={}){
   const names=new Map();
   for(const raw of answers){
-   if(!raw||raw.length>64)continue;
+   if(typeof raw!=='string'||!raw||raw.length>64)continue;
    const key=norm(raw);
    if(key&&!names.has(key))names.set(key,raw.trim());
   }
+  // This bank is shared by all room modes. A sparse category must not block
+  // Word Race, Orb Roulette, Harder or Easier, or the other trivia prompts.
+  if(names.size<3)return;
   const keys=[...names.keys()];
   const weights=keys.map((_,i)=>1/Math.pow(i+1,1.12)),sum=weights.reduce((a,b)=>a+b,0);
   const index=new Map(keys.map((k,i)=>[k,i]));
   for(const [raw,canonical] of Object.entries(aliases))if(names.has(norm(canonical)))index.set(norm(raw),index.get(norm(canonical)));
-  if(keys.length<3)throw Error('GDKrillion catalog missing '+topic);
   questions.set(id,{id,level,topic,text,keys,names,index,prior:weights.map(n=>n/sum)});
  }
  const main=['Stereo Madness','Back on Track','Polargeist','Clubstep','Deadlocked','Theory of Everything 2','Dash','Fingerdash','Jumper','Cycles','Electroman Adventures','Time Machine','Blast Processing','Theory of Everything','Clutterfunk','Hexagon Force','Dry Out',"Can't Let Go",'Base After Base','xStep','Geometrical Dominator','Electrodynamix'];

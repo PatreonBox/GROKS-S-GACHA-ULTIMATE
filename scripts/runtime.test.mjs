@@ -3378,6 +3378,16 @@ function krFixture(t,n=2){
  return {...f,act,users,room,start,play};
 }
 
+test('Missing gameplay tags only disable underfilled GDKrillion prompts',async()=>{
+ const bank=await questionBank(path=>{
+  const rows=JSON.parse(readFileSync(new URL('../web'+path,import.meta.url)));
+  return path==='/data/demons.json'?rows.map((row,i)=>({...row,tags:i<2?['Wave']:[]})):rows;
+ });
+ assert.equal(bank.has('wave'),false);
+ assert.ok(bank.has('main')&&bank.has('extremes'));
+ assert.ok(bank.size>=30);
+ for(const q of bank.values())assert.ok(q.keys.length>=3);
+});
 test('GDKrillion suggests only conservative typo matches, has 72 prompts and reserves the rare recording',async()=>{
  const b=await krBank,q=b.get('main');
  assert.equal(b.size,72);
