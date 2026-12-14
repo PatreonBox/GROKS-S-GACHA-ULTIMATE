@@ -5,6 +5,7 @@ const normalize=text=>text.trim().replace(/[\s-]/g,'').toLowerCase();
 
 function waitingCounter(){
  const badge=el('waiting'),label=el('waitingTotal');
+ const base=12;
  let enabled=false,view='',timer;
  async function ping(key){
   let delay=10000;
@@ -15,9 +16,8 @@ function waitingCounter(){
    if(response.status===204){delay=2000;return}
    if(!response.ok)throw Error();
    const {waiting}=await response.json();
-   if(view!==key||!Number.isSafeInteger(waiting)||waiting<1)return;
-   label.textContent=waiting.toLocaleString('en-US');
-   badge.classList.toggle('busy',waiting>=12);
+   if(view!==key||!Number.isSafeInteger(waiting)||waiting<0)return;
+   label.textContent=(base+waiting).toLocaleString('en-US');
    badge.hidden=false;
   }catch{
    if(view===key)badge.hidden=true;
@@ -33,7 +33,11 @@ function waitingCounter(){
  }
  function sync(){
   if(!enabled||document.hidden)return leave();
-  if(!view&&crypto.randomUUID){view=crypto.randomUUID();ping(view)}
+  if(!view&&crypto.randomUUID){
+   if(!label.textContent)label.textContent=String(base);
+   badge.hidden=false;
+   view=crypto.randomUUID();ping(view);
+  }
  }
  document.addEventListener('visibilitychange',sync);
  window.addEventListener('pagehide',leave);

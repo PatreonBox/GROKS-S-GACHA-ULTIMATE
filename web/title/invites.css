@@ -5,8 +5,6 @@
  background:linear-gradient(#164077,#06163b);box-shadow:0 0 0 .12em #05132e,0 .22em #041032;text-shadow:0 .12em #030c22}
 #waiting:before{content:"";width:.61em;aspect-ratio:1;border-radius:50%;background:#8eff60;box-shadow:0 0 .53em #67ff63}
 #waitingTotal{color:#baff70}
-#waiting.busy{border-color:#ffe35a;box-shadow:0 0 0 .12em #291947,0 .22em #190934,0 0 .88em #ffd74387}
-#waiting.busy #waitingTotal{color:#ffe65d}
 @media(max-width:650px){
  .launchMeta{gap:.42em}
  #launch .launchMeta:has(#waiting:not([hidden])) time{font-size:min(.68em,2.93vw);letter-spacing:.01em}
