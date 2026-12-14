@@ -978,7 +978,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   ].join('');
   const purchaseLevel=Number.isInteger(last.playerLevelAtPurchase)?'player level '+number(last.playerLevelAtPurchase)+' and ':'';
   const luckAtDraw=last.luckOverrideAtPurchase==null?'Luck level '+number(last.luckAtPurchase??0):pct(last.luckOverrideAtPurchase)+' testing Luck';
-  const odds=last.starter?'Starter draws include one Insane card in the first chest. Luck and foil bonuses apply to regular draws.':(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+luckAtDraw+'. '+
+  const odds=last.starter?'Starter draws use their own odds. Luck and foil bonuses apply to regular draws.':(last.adminTest?'Test opening. ':'')+'Per card at '+purchaseLevel+luckAtDraw+'. '+
    (banner?(last.drawBaseGroupPercents?'Base and applied luck odds use the card’s difficulty or rank band. Select a card for its exact odds, including its focus or guarantee.':'This opening shows its originally recorded odds.'):'Base uses zero Luck. Ranked Extremes and vault cards use individual odds.')+' Foil odds include the finish roll.';
   body.innerHTML='<section class="brownbox result-sheet" aria-labelledby="pullResultTitle"><div class="result-scroll"><div class="result-content">'+
    '<div class="draw-summary"><header class="draw-heading"><div class="draw-emblem">'+emblem+'</div><div><p class="draw-source">'+

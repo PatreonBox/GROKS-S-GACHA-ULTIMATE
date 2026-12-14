@@ -647,7 +647,7 @@ async function start(){
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
   setGuideProgress(wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));
   tutorial=createStarterTutorial({
-   wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce
+   wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce,sound
   });
   if(tutorial.fresh)history.replaceState(history.state,'','#menu');
   guides=createSectionGuides($('gameGuide'));

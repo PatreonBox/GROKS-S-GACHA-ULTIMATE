@@ -6,15 +6,16 @@ import {createTutorialPointer} from './tutorial-pointer.js';
 const shown=(selector,within=document)=>selector&&[...within.querySelectorAll(selector)].find(element=>element.getClientRects().length>0);
 const gacha='.tab[data-tab="gacha"]',battleTab='.tab[data-tab="battle"]';
 const enemy='#battleRoom [data-team="enemies"] button[data-unit]:enabled';
+const claimAll='button[data-claim="all"]:enabled';
 const tour=[
- ['Level 1','You reached Level 1! Find your XP bar here after battles and chest openings. Next, look up your Insane card.','#playerProgress'],
- ['My Cards','See your collection, search by level name and open a card to inspect its moves.','[data-gacha-tab="collection"]','gacha/collection','#cardSearch'],
- ['History','Each entry keeps the cards from a draw together. You can come back here to check a pull.','[data-gacha-tab="history"]','gacha/history','.history-switch'],
- ['Card Index','Find the levels you still need and claim gems for discoveries.','[data-gacha-tab="index"]','gacha/index','[data-gacha-tab="index"]'],
- ['Progression','Check the unlocks ahead. Reach Level 8 to play in the Arena and equip new cubes.','#progressionTab','progression','.progression-player'],
- ['Menu','Find the level lists and player rankings here. You can return to this menu from any tab.','#mainMenuTab','menu','#mainMenuTab'],
- ['Your profile','Your rank, badges and favorite cards appear on your profile. Open it to see what other players see.','#openPlayerProfile','playerProfile','.player-profile-heading'],
- ['Settings','Adjust music, messages and profile visibility here. You can change these anytime.','#openPlayerSettings','playerSettings','.audio-mix']
+ ['Level 1','Battles and chests earn XP.'],
+ ['My Cards','Tap a card to see its moves.','[data-gacha-tab="collection"]','gacha/collection'],
+ ['History','Revisit your past draws here.','[data-gacha-tab="history"]','gacha/history'],
+ ['Card Index','Discover new cards to earn gems.','[data-gacha-tab="index"]','gacha/index'],
+ ['Progression','Reach Level 8 to unlock the Arena.','#progressionTab','progression'],
+ ['Menu','Find level lists and rankings here.','#mainMenuTab','menu'],
+ ['Your profile','Show off your rank, badges and cards.','#openPlayerProfile','playerProfile'],
+ ['Settings','Change your music and privacy here.','#openPlayerSettings','playerSettings']
 ];
 
 export function confirmTutorialSkip(){
@@ -22,7 +23,7 @@ export function confirmTutorialSkip(){
   const dialog=document.createElement('dialog');
   dialog.className='battle-retreat tutorial-confirm';
   dialog.setAttribute('aria-labelledby','tutorial-skip-title');
-  dialog.innerHTML='<h2 id="tutorial-skip-title">'+gdText('Are you sure you want to skip this IMPORTANT tutorial?')+'</h2>'+
+  dialog.innerHTML='<h2 id="tutorial-skip-title">'+gdText('Skip the tutorial?')+'</h2>'+
    '<div><button type="button" class="primary" data-keep-tutorial autofocus>'+gdText('Keep learning')+'</button>'+
    '<button type="button" class="outline" data-confirm-skip>'+gdText('Skip tutorial')+'</button></div>';
   document.body.append(dialog);
@@ -33,11 +34,14 @@ export function confirmTutorialSkip(){
  });
 }
 
-export function createStarterTutorial({wallet:initial,command,applyWallet,announce}){
+export function createStarterTutorial({wallet:initial,command,applyWallet,announce,sound}){
  const panel=document.createElement('aside'),pointer=createTutorialPointer();
  panel.className='tutorial-coach';panel.setAttribute('aria-labelledby','tutorial-coach-title');panel.hidden=true;
- document.body.append(panel);
- let wallet=initial,enabled=false,frame=0,seenBattle,focusTarget,pending=false,lastKey='',stepAction;
+ const shade=document.createElement('div');
+ shade.className='tutorial-shade';shade.setAttribute('aria-hidden','true');
+ document.body.append(shade,panel);
+ let wallet=initial,enabled=false,frame=0,seenBattle,focusTarget,pending=false,lastKey='',currentStep;
+ let lastWarning=-Infinity;
  let minimized=false,targetPicked=false,logOpened=false,seekTarget=false,reward=false;
  const fresh=tutorialEligible(initial);
  let route=fresh?'menu':location.hash.slice(1);
@@ -49,6 +53,14 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
  updateOffer();
  // Block unrelated deep links as well as stray taps. The current page and
  // the actual results of an opening remain valid while a command is saving.
+ function blocked(){
+  minimized=false;requestRender(true);
+  const now=performance.now();
+  if(now-lastWarning<550)return;
+  lastWarning=now;
+  announce('Finish the tutorial first!');
+  sound.playGameReady('buildError',{level:.65,recordedOnly:true});
+ }
  function acceptRoute(next){
   const state=wallet.tutorial,phase=state?.phase;
   const allowed=new Set([route]);
@@ -64,23 +76,27 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
   }
   if(enabled&&active()&&!allowed.has(next)){
    history.replaceState(history.state,'','#'+route);
-   requestRender(true);return false;
+   blocked();return false;
   }
   route=next;return true;
  }
  function specification(open){
   const state=wallet.tutorial,battle=wallet.battle,phase=state?.phase;
-  if(!phase)return {part:'Your first quest',title:'Welcome to GD Kingdom',hero:true,
-   text:'Open ten chests, build a squad and take on your first Campaign rivals. You’ll get 10 Demon Keys to start.',
-   action:'Start tutorial',run:async()=>{await send('tutorial.start');reward=true;}};
+  if(!phase)return {part:'Your first quest',title:'Welcome to GDKingdom',hero:true,
+   text:'Open chests. Build a squad. Win your first battle!',
+   action:'Start tutorial',run:async()=>{
+    sound.prepareGame('keys');
+    await send('tutorial.start');
+    reward=true;sound.keyReward();
+   }};
   if(reward)return {part:'Starter reward',title:'+10 Demon Keys',hero:true,gift:true,
-   text:'The keys are in your wallet. Each one opens a Standard chest with five cards.',
+   text:'1 key opens 1 Standard chest.',
    action:'Got it',run:()=>{reward=false}};
   // The real chest controls handle manual opening, Open all and Flip all.
   if(open?.matches('#packReveal,.chest-reveal'))return null;
   if((phase==='pull'||phase==='squad')&&location.hash==='#gacha/results'){
    return {part:'Starter draws  '+state.draws+' / 10',title:'Your new cards',
-    text:phase==='pull'?'Your cards are saved. Continue to the banner when you’re ready for your next draw.':'Check your cards, then continue to the main tabs. You’ll pick a squad for your first battle.',
+    text:phase==='pull'?'Keep opening chests.':'Time to build your squad!',
     focus:'#arcBody a.primary[href="#gacha"]',task:'Tap Continue',allow:'[data-result-next],[data-result-prev],.result-card-grid'};
   }
   if(phase==='pull'){
@@ -88,62 +104,72 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
    const step={part:'Starter draws  '+state.draws+' / 10',title:'Demon Banners'};
    if(!shown('.demon-gacha')){
     const sub=shown('[data-gacha-tab="banners"]');
-    return {...step,focus:sub?'[data-gacha-tab="banners"]':gacha,task:sub?'Choose Demon Banners':'Tap Gacha',
-     text:sub?'Go back to the Standard banner to use your remaining keys.':'The key icon opens Gacha. This is where you spend Demon Keys to collect level cards.'};
+    return {...step,focus:sub?'[data-gacha-tab="banners"]':gacha,task:sub?'Choose Demon Banners':'Tap Gacha',action:'Do it for me',
+     text:'Use your keys to collect cards.'};
    }
-   if(!shown('.demon-gacha[data-demon-banner="standard"]'))return {...step,focus:'[data-select-banner="standard"]',task:'Choose Standard',text:'This banner costs one key per chest.'};
-   return {...step,title:'Open at your pace',focus:'[data-banner-quantity="'+remaining+'"]:enabled',allow:'[data-banner-quantity]:enabled',
+   if(!shown('.demon-gacha[data-demon-banner="standard"]'))return {...step,focus:'[data-select-banner="standard"]',task:'Choose Standard',action:'Do it for me',text:'This banner costs one key per chest.'};
+   return {...step,title:'Open your chests',focus:'[data-banner-quantity="'+remaining+'"]:enabled',allow:'[data-banner-quantity]:enabled',
     task:remaining===1?'Open your last starter chest':'Open 1 or open '+remaining,
-    text:(state.draws?'You have '+remaining+' draws left. ':'One Insane card is waiting in your first chest. ')+'Flip cards one by one or use Flip All. You can open the chests together too.'};
+    text:'Flip one card at a time or use Flip All.'};
   }
   if((phase==='battle'||phase==='squad')&&open?.classList.contains('squad-editor')){
    const picked=open.querySelectorAll('[data-remove]').length;
    return {part:'Squad  '+picked+' / 4',title:picked?'Set the order':'Pick your fighters',dialog:open,
     focus:picked?'[data-squad-save]:enabled':'[data-pvp-pick]:enabled',
     task:picked?'Add more or save your squad':'Choose a card',
-    text:picked?'Your cards act from left to right. Bring up to four so another fighter can take over if one falls.':'Look for the Insane card you just pulled. Check HP for survival and ATK for damage.'};
+    text:picked?'Pick up to 4. They act left to right.':'Check HP and ATK before choosing.'};
   }
   const finish='#battleRoom .outcome-actions button[data-finish]:enabled';
-  if((phase==='tour'||phase==='battle')&&open?.id==='levelUp')return {part:'Victory',title:'Level up!',text:'Check your rewards before you go back to the campaign.',dialog:open,focus:'[data-continue-level]:enabled',task:'Continue'};
+  if((phase==='tour'||phase==='battle')&&open?.id==='levelUp')return {part:'Victory',title:'Level up!',text:'Collect your rewards.',dialog:open,focus:'[data-continue-level]:enabled',task:'Continue'};
   if(open?.matches('.battle-orders,.signature-library')){
    const finished=battle?.status!=='active';
    return {part:'Battle notes',title:finished?'Check the result':'Read the turn',dialog:open,
-    text:finished?'See the final turns here. Close the log to find Return to Campaign.':'Check who dealt damage. Try Tactics to preview your next move.',
+    text:finished?'Check the last turn.':'See who dealt damage this turn.',
     focus:'[data-close-orders]:enabled',task:'Close with the red X'};
   }
   if((phase==='battle'||phase==='tour')&&shown(finish)&&battle?.status!=='active'){
    const lost=battle?.status==='lost';
    return {part:'Campaign',title:lost?'Regroup':'Stage cleared!',focus:finish,allow:'#battleRoom [data-orders]',task:'Tap Return to Campaign',
-    text:lost?'Review the battle log, then return to swap cards or retry Stage 1.':'Your stars and rewards are saved. Return to the map to see your progress and finish the tour.'};
+    text:lost?'Swap cards or try again.':'Your rewards are saved.'};
   }
   if(phase==='squad'||phase==='battle'&&battle?.status!=='active'){
    const step={part:'Campaign',title:'Build your squad'};
    const edit='#battleRoom .battle-entry-actions [data-edit]:enabled',start='#battleRoom [data-start]:enabled';
-   if(!shown('#battleRoom'))return {...step,focus:battleTab,task:'Tap Battle Mode',text:'Your cards are ready. Battle Mode opens the Campaign map, where each stage has its own star goals.'};
-   if(phase==='battle'&&shown(start))return {...step,title:'Stage 1',text:'Read the three goals. A quick win with your whole squad standing earns all three stars.',task:'Tap Enter Stage',focus:start,allow:'#battleRoom [data-edit]'};
+   if(!shown('#battleRoom'))return {...step,focus:battleTab,task:'Tap Battle Mode',action:'Do it for me',text:'Start with the Campaign.'};
+   if(phase==='battle'&&shown(start))return {...step,title:'Stage 1',text:'Win fast and keep everyone alive.',task:'Tap Enter Stage',focus:start,allow:'#battleRoom [data-edit]'};
    return {...step,focus:shown(edit)?edit:'#battleRoom [data-edit]:enabled',allow:'#battleRoom [data-edit]',
-    text:'Pick the cards that will fight in Stage 1. A team of four gives you more chances to survive.',task:'Tap Edit Squad'};
+    text:'Pick up to 4 cards for Stage 1.',task:'Tap Edit Squad'};
   }
   if(phase==='battle'){
    const step={part:'Stage 1',allow:enemy};
-   if(!battle.seq&&!targetPicked)return {...step,focus:enemy,task:'Tap any standing rival',title:'Choose a target',text:'Your squad is on the bottom. Pick a rival above it. The Up Next marker shows who plans to attack.'};
-   if(!battle.seq)return {...step,focus:'#battleRoom [data-move="strike"]:enabled',task:'Tap Attack',title:'Build charge',text:'A basic hit adds one charge. Save it for a Signature or spend it to stop an enemy cast.'};
-   if(!logOpened)return {...step,title:'See what happened',focus:'#battleRoom [data-orders]:enabled',task:'Open Tactics & Log',text:'Read both sides of the turn. If you knock out the attacker, another rival can step in with a basic hit.'};
+   if(!battle.seq&&!targetPicked)return {...step,focus:enemy,task:'Tap any standing rival',title:'Choose a target',text:'Your squad is on the bottom.'};
+   if(!battle.seq)return {...step,focus:'#battleRoom [data-move="strike"]:enabled',task:'Tap Attack',title:'Build charge',text:'Attack to gain 1 charge.'};
+   if(!logOpened)return {...step,title:'See what happened',focus:'#battleRoom [data-orders]:enabled',task:'Open Tactics & Log',text:'Review the last turn.'};
    return {...step,turnTip:true,title:'Take the lead',focus:'#battleRoom .live-intent',task:'Choose your moves',allow:enemy+',#battleRoom [data-move],#battleRoom [data-orders],#battleRoom [data-move-library]',
-    text:'Protect Ally softens a hit. Break Cast stops a charged attack. Watch Enemy Intent and defeat all four rivals.'};
+    text:'Protect Ally reduces damage. Break Cast stops a charged attack.'};
   }
   if(phase!=='tour')return null;
   const step=state.step,data=tour[step];
   if(!data)return null;
-  const [title,text,control,page,focus]=data,part='Kingdom tour  '+(step+1)+' / '+tour.length;
+  const [title,text,,page]=data,part='Kingdom tour  '+(step+1)+' / '+tour.length;
   const dialog=step>=6&&document.getElementById(page)?.open?document.getElementById(page):null;
-  if(step>=1&&step<=3&&!shown(control)){
-   return {part,title,text:'Your cards, past pulls and Card Index are all under Gacha.',focus:gacha,task:'Tap Gacha'};
-  }
-  if(step>0&&(step>=6?!dialog:location.hash!=='#'+page))return {part,title,text,focus:control,task:'Open '+title};
-  return {part,title,text,dialog,focus,allow:step===1?'.collection-binder':null,
-   action:['Find my cards','Find my history','Find the index','Check unlocks','Find the menu','Find my profile','Find settings','Finish tutorial'][step],
-   run:async()=>{await send('tutorial.next',{step});if(dialog?.open)dialog.close();}};
+  // A resumed step may need to open its page first. Only advance once it is visible.
+  const here=step===0||(step>=6?!!dialog:location.hash==='#'+page);
+  const destination=here?tour[step+1]:data;
+  const advance=async()=>{
+   await send('tutorial.next',{step});
+   if(dialog?.open)dialog.close();
+  };
+  if(!destination)return {part,title,text,dialog,action:'Finish tutorial',run:advance};
+  const [name,,selector]=destination;
+  const viaGacha=selector.startsWith('[data-gacha-tab')&&!shown(selector);
+  const next=viaGacha?gacha:selector;
+  const canClaim=here&&step===3&&shown(claimAll);
+  return {part,title,text,dialog,focus:canClaim?claimAll:dialog?null:next,
+   task:canClaim?'Claim All':'Open '+(viaGacha?'Gacha':name),
+   allow:here&&step===1?'.collection-binder':null,
+   advance:here?next:null,action:'Do it for me',
+   run:here?advance:null};
  }
  function position(target){
   const rect=target?.getBoundingClientRect();
@@ -174,22 +200,29 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
   panel.toggleAttribute('data-tutorial-in-dialog',!!permitted);
   panel.toggleAttribute('data-hero',!!state.hero);
   panel.toggleAttribute('data-gift',!!state.gift);
-  stepAction=state.run;
-  const key=[state.part,state.title,state.text,state.task,state.focus,state.action,pending,minimized].join('|');
+  currentStep=state;
+  const key=[state.part,state.title,state.text,state.task,state.focus,state.action,minimized].join('|');
   const changed=key!==lastKey;
   if(changed){
    lastKey=key;
+   panel.scrollTop=0;
    const folded=minimized&&!state.hero;
    const focused=document.activeElement?.dataset?.tutorialControl;
    panel.innerHTML='<header><span>'+ico('largeInfo')+gdText(state.part)+'</span>'+
     (!permitted?'<button type="button" class="iconbtn" data-tutorial-control="settings" aria-label="Settings">'+ico('accountSettings')+'</button>':'')+
     (state.hero?'':'<button type="button" class="outline tutorial-collapse" data-tutorial-control="fold" aria-expanded="'+!folded+'">'+gdText(folded?'Show':'Hide')+'</button>')+'</header>'+
-    (folded?'':(state.gift?'<div class="tutorial-prize">'+ico('demonKey')+'</div>':'')+
+    (folded?'':(state.gift?'<div class="tutorial-prize" aria-hidden="true">'+ico('demonKey')+
+      Array.from({length:10},(_,i)=>'<i style="--ray:'+i*36+'deg"></i>').join('')+'</div>':'')+
      '<h2 id="tutorial-coach-title" aria-live="polite">'+gdText(state.title,state.gift?'gold':'white')+'</h2><p>'+state.text+'</p>'+
-     (state.task?'<div class="tutorial-step-action">'+gdText(state.task,'gold')+'</div>':'')+
-     (state.action?'<div class="tutorial-actions"><button type="button" class="primary" data-tutorial-control="next" '+(pending?'disabled':'')+'>'+gdText(state.action)+'</button></div>':''));
+     (state.task||state.action?'<div class="tutorial-actions">'+
+      (state.task?'<div class="tutorial-step-action">'+gdText(state.task,'gold')+'</div>':'')+
+      (state.action?'<button type="button" class="primary" data-tutorial-control="next">'+gdText(state.action)+'</button>':'')+'</div>':''));
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    panel.animate([{opacity:.3,scale:'.92'},{opacity:1,scale:'1.025',offset:.7},{scale:'1'}],{duration:260,easing:'ease-out'});
    if(focused)panel.querySelector('[data-tutorial-control="'+focused+'"]:enabled')?.focus({preventScroll:true});
   }
+  const action=panel.querySelector('[data-tutorial-control="next"]');
+  if(action&&action.disabled!==pending)action.disabled=pending;
   const target=shown(state.focus,parent);
   pointer.update(target,parent,{scroll:!minimized&&!!target&&(seekTarget||focusTarget!==target&&(!state.turnTip||changed)),arrowVisible:!state.turnTip});
   position(target);
@@ -203,30 +236,44 @@ export function createStarterTutorial({wallet:initial,command,applyWallet,announ
  async function send(action,args={}){
   const {wallet:updated}=await command(action,args);applyWallet(updated);return updated;
  }
- panel.addEventListener('click',async event=>{
+ async function perform(state){
+  if(pending||!state?.action)return;
+  pending=true;requestRender();
+  let next;
+  try{
+   if(state.run)await state.run();
+   next=state.advance||state.focus;
+  }
+  catch(err){announce(err.message)}
+  finally{pending=false;requestRender(true)}
+  // The real control handles routing, opening native dialogs and respecting page locks.
+  if(next&&specification(currentDialog())?.focus===next)shown(next)?.click();
+ }
+ panel.addEventListener('click',event=>{
   const control=event.target.closest('[data-tutorial-control]')?.dataset.tutorialControl;
   if(!control||pending)return;
   if(control==='fold'){minimized=!minimized;requestRender(!minimized);return;}
   if(control==='settings'){document.getElementById('openPlayerSettings').click();return;}
-  pending=true;requestRender();
-  try{await stepAction?.()}
-  catch(err){announce(err.message)}
-  finally{pending=false;requestRender(true)}
+  // An optional claim uses the real reward button and stays on the index.
+  if(currentStep?.focus===claimAll)shown(claimAll)?.click();
+  else perform(currentStep);
  });
- // Leave real modal controls and audio available. A wrong tap just points
- // back to the current objective, without covering or darkening the game.
  window.addEventListener('click',event=>{
   if(!enabled||!active())return;
   const el=event.target;
   if(panel.contains(el)||el.closest('dialog[open],.sandbox-banner,#openPlayerSettings,#gameMusic,#gameSound,[data-bsound]'))return;
   const state=specification(currentDialog());
+  if(!pending&&state?.advance&&el.closest(state.advance)){
+   event.preventDefault();event.stopImmediatePropagation();
+   perform(state);return;
+  }
   if(!pending&&state&&((state.focus&&el.closest(state.focus))||(state.allow&&el.closest(state.allow)))){
    if(el.closest(enemy))targetPicked=true;
    if(el.closest('#battleRoom [data-orders]'))logOpened=true;
    requestRender();return;
   }
   if(!el.closest('button,a,input,select,textarea,[role="button"],[tabindex]'))return;
-  event.preventDefault();event.stopImmediatePropagation();minimized=false;requestRender(true);
+  event.preventDefault();event.stopImmediatePropagation();blocked();
  },true);
  const observer=new MutationObserver(entries=>{
   if(!active()||entries.every(entry=>panel.contains(entry.target)||pointer.owns(entry.target)))return;

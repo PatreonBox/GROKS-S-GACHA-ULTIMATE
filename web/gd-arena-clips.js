@@ -75,10 +75,11 @@ export const gdShieldCues={
  shieldDeflect:[.80,.746], // Shield Metal Deflect, GD SFX 1464
 };
 // Trimmed and level-matched from the Geometry Dash SFX library.
+const fastWhoosh=[0.050,0.400]; // GD SFX 19241 · Fast Whoosh With Swish Element 01
 export const gdArenaPhysical={
- cutAir:[0.050,0.400], // GD SFX 19241 · Fast Whoosh With Swish Element 01
+ cutAir:fastWhoosh,
  railPass:[0.520,0.720], // GD SFX 20777 · Bullet Whiz-by Short 01
- beamCut:[1.310,0.930], // GD SFX 6073 · Beam 01
+ beamCut:fastWhoosh,
  steelSnap:[2.310,0.540], // GD SFX 3313 · Metallic Handling Slam 01
  coldMetal:[2.920,0.530], // GD SFX 10696 · Metallic Impact 03
  hardStop:[3.520,0.800], // GD SFX 4293 · Rock Impact 01B

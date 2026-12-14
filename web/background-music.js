@@ -52,7 +52,7 @@ export function setupBackgroundMusic(sound){
  });
  function menuSync(){
   const choice=selection('menu'),src=findSong(choice==='default'?'music/gdk-menu':choice)?.src;
-  const allowed=['','#menu','#leaderboard'].includes(location.hash)&&!otherMusic.size&&!playing&&sound.enabled&&audioPercent('music')>0;
+  const allowed=!otherMusic.size&&!playing&&sound.enabled&&audioPercent('music')>0;
   if(!src||!allowed){menu.pause();return}
   if(menuSrc!==src){menu.src=src;menuSrc=src}
   menu.volume=audioPercent('music')/100;
@@ -123,7 +123,7 @@ export function setupBackgroundMusic(sound){
     if(request!==generation||error.name==='AbortError')return;
     playing=false;
     notice=error.name==='NotAllowedError'?'Press Play to start your playlist.':'This file could not be played. Choose another track.';
-    paint();
+    menuSync();paint();
    });
   }
   paint();showTrack();
@@ -201,7 +201,7 @@ export function setupBackgroundMusic(sound){
  audio.addEventListener('ended',()=>{if(playing)advance(true);});
  audio.addEventListener('error',()=>{
   if(!url||!audio.error)return;
-  playing=false;notice='This file could not be played. Choose another track.';paint();
+  playing=false;notice='This file could not be played. Choose another track.';menuSync();paint();
  });
  document.addEventListener('gdlb-game-music',({detail:{source,active}})=>{
   if(active)otherMusic.add(source);else otherMusic.delete(source);

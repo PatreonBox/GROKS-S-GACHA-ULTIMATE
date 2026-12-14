@@ -1,7 +1,15 @@
-/* Keep the map and the live battle in full color behind the coach. */
+/* Full-size introductions have a black backdrop. Hints leave the game visible. */
+.tutorial-shade{display:none}
+body:has(>.tutorial-coach[data-hero]:not([hidden]))>.tutorial-shade{
+ display:block;position:fixed;inset:0;background:#000;z-index:1019;touch-action:none
+}
+body[data-tutorial-active] dialog[open]::backdrop,
+body dialog:is(.tutorial-confirm,.pvp-tutorial-intro,.section-guide)::backdrop{background:#000;backdrop-filter:none}
+body[data-tutorial-active] .toast{z-index:1030;max-width:94vw;width:max-content;text-align:center;font:17px/1.3 var(--gd-print-font)}
+body[data-tutorial-active]:has(.tutorial-coach:not([hidden],[data-tutorial-top])) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 .tutorial-coach{
  position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));
- z-index:1021;box-sizing:border-box;width:min(clamp(410px,33vw,560px),calc(100vw - 24px));max-height:45dvh;overflow:auto;
+ z-index:1021;box-sizing:border-box;width:min(410px,calc(100vw - 24px));max-height:45dvh;overflow:auto;
  background:#874323 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;
  padding:18px 22px 21px;color:#fff4d9;border-radius:10px;box-shadow:0 6px 0 #180f12bb,0 10px 24px #0006;
  font:clamp(15px,1.02vw,19px)/1.35 var(--gd-print-font);text-align:left;text-transform:none;letter-spacing:normal;
@@ -17,32 +25,43 @@
 .tutorial-coach h2{margin:8px 0;color:#fff;font-size:clamp(21px,1.7vw,30px);line-height:1.15}
 .tutorial-coach p{margin:7px 0;color:#fff3da;font-size:1em;text-wrap:pretty;text-shadow:0 2px #40200e}
 .tutorial-coach .tutorial-collapse{font-size:12px;min-height:32px;padding:4px 10px;--gd-plate:var(--gd-gray)}
-.tutorial-coach .tutorial-actions{display:flex;justify-content:center;gap:7px;margin:15px 0 1px}
-.tutorial-coach .tutorial-actions button{min-height:48px;padding:7px 22px;font-size:16px;min-width:60%}
-.tutorial-coach .tutorial-step-action{margin:12px 0 0;background:#532614;border-radius:6px;padding:8px 10px;text-align:center;font-size:.95em}
+.tutorial-coach .tutorial-actions{display:flex;align-items:stretch;justify-content:center;gap:9px;margin:12px 0 1px}
+.tutorial-coach .tutorial-actions button{min-height:44px;padding:7px 16px;font-size:16px;min-width:60%}
+.tutorial-coach .tutorial-step-action{flex:1;display:grid;place-items:center;background:#532614;border-radius:6px;padding:8px;text-align:center;font-size:.95em}
+.tutorial-coach .tutorial-step-action+button{min-width:0;width:44%;padding:6px;font-size:14px}
 .tutorial-coach[data-hero]{
  width:min(630px,94vw);inset:50% auto auto 50%;max-height:92dvh;transform:translate(-50%,-50%);
  padding:clamp(18px,2.4vw,34px);font-size:clamp(16px,1.3vw,21px);text-align:center;
 }
-.tutorial-coach[data-hero] h2{font-size:clamp(25px,3.1vw,40px);margin:18px 0 12px;text-wrap:balance}
+.tutorial-coach[data-hero] h2{font-size:clamp(25px,3.1vw,40px);margin:18px auto 12px;text-wrap:balance;max-width:13em}
 .tutorial-coach[data-hero] p{line-height:1.5;text-wrap:balance}
 .tutorial-coach[data-hero] .tutorial-actions button{font-size:clamp(18px,1.5vw,24px);min-height:56px}
 .tutorial-prize{isolation:isolate;display:grid;place-items:center;position:relative;margin:18px auto;height:min(18vh,140px)}
 .tutorial-prize::before{content:"";position:absolute;z-index:-1;aspect-ratio:1;height:165%;background:repeating-conic-gradient(#ffed748a 0deg 9deg,transparent 10deg 20deg);mask-image:radial-gradient(black 0%,transparent 70%);animation:gift-spin 13s linear infinite}
 .tutorial-prize img{width:auto!important;height:min(15vh,118px)!important;max-width:70%;object-fit:contain;filter:drop-shadow(0 6px 1px #3b2019) drop-shadow(0 0 17px #fafba8);animation:gift-pop .7s both}
+.tutorial-prize i{position:absolute;width:12px;height:12px;background:#fffad0;box-shadow:0 0 10px 3px #ffcd22;
+ opacity:0;animation:gift-sparks .8s .22s ease-out both}
+@keyframes gift-sparks{
+ 0%{opacity:0;transform:rotate(var(--ray)) translateY(-20px) scale(.3)}
+ 28%{opacity:1}
+ to{opacity:0;transform:rotate(var(--ray)) translateY(calc(-1 * min(15vh,115px))) scale(.2) rotate(135deg)}
+}
 .tutorial-coach[data-gift] h2{animation:gift-pop .56s .15s both}
 @keyframes gift-spin{to{transform:rotate(1turn)}}
 @keyframes gift-pop{0%{opacity:0;transform:scale(.25) rotate(-14deg)}60%{opacity:1;transform:scale(1.14) rotate(4deg)}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.tutorial-coach[data-gift] *,.tutorial-prize::before{animation:none!important}}
 .tutorial-pointer{display:contents;pointer-events:none}
 .tutorial-pointer[hidden]{display:none}
-.tutorial-spotlight{position:fixed;z-index:1020;box-sizing:border-box;border-radius:7px;outline:3px solid #ceff78;outline-offset:2px;
- box-shadow:inset 0 0 13px #b3ec6047,0 0 18px 5px #bcf0548a}
-.tutorial-pointer img{position:fixed;z-index:1022;width:38px;height:38px;object-fit:contain;
+.tutorial-spotlight{position:fixed;z-index:1020;box-sizing:border-box;border-radius:7px;outline:3px solid #eeff8d;outline-offset:2px;
+ box-shadow:inset 0 0 13px #b3ec6047,0 0 0 6px #243600,0 0 19px 7px #bcf054b8}
+.tutorial-spotlight.is-small::after{content:"";position:absolute;inset:-7px;border-radius:12px;border:3px solid #fff681;animation:target-pulse 1.15s ease-out infinite}
+@keyframes target-pulse{to{inset:-18px;opacity:0}}
+.tutorial-pointer img{position:fixed;z-index:1022;width:40px;height:40px;object-fit:contain;
  transform:translate(-50%,-50%) rotate(var(--pointer-angle,0deg));filter:drop-shadow(0 3px 2px #161701);
  animation:tutorial-point .84s ease-in-out infinite alternate}
+.tutorial-spotlight.is-small~img{width:32px;height:32px}
 @keyframes tutorial-point{to{transform:translate(-50%,-50%) rotate(var(--pointer-angle,0deg)) translateX(-7px)}}
-@media(prefers-reduced-motion:reduce){.tutorial-pointer img{animation:none}}
+@media(prefers-reduced-motion:reduce){.tutorial-pointer img,.tutorial-spotlight.is-small::after{animation:none}}
 [data-tutorial-highlight]{
  scroll-margin:28px;outline:2px solid #d1ff82!important;outline-offset:2px!important;
 }
@@ -50,12 +69,20 @@
 .tutorial-confirm h2{max-width:26ch;text-wrap:balance;font-size:clamp(18px,3vw,25px)}
 @media(max-width:720px),(max-height:550px){
  .tutorial-coach{width:min(365px,calc(100vw - 26px));max-height:40dvh;padding:12px 15px;font-size:14px;right:12px;bottom:12px}
- .tutorial-coach .tutorial-step-action{padding:5px;margin-top:6px}
+ .tutorial-coach .tutorial-step-action{padding:5px}
+ .tutorial-coach .tutorial-step-action+button{font-size:12px}
  .tutorial-coach header img{width:22px;height:22px}
  .tutorial-coach .tutorial-actions{margin-top:8px}
  .tutorial-coach p{margin:4px 0}
  .tutorial-coach h2{margin:3px 0}
  .tutorial-coach h2{font-size:17px}
+}
+@media(max-height:470px){
+ .tutorial-coach:not([data-hero]){max-height:48dvh;padding-block:10px}
+ .tutorial-coach:not([data-hero]) .tutorial-actions{margin-top:5px}
+ .tutorial-coach[data-hero]{padding:14px 22px}
+ .tutorial-coach[data-hero] h2,.tutorial-prize{margin:5px auto}
+ .tutorial-coach[data-hero] .tutorial-actions button{min-height:44px}
 }
 .pvp-tutorial-lesson{
  position:relative;z-index:1021;box-sizing:border-box;
@@ -104,7 +131,7 @@ body dialog.battle-orders .tutorial-coach[data-tutorial-in-dialog]{
 .live-arena>.tutorial-coach[data-turn-tip][hidden]{display:none}
 .live-arena>.tutorial-coach[data-turn-tip] header{flex:none}
 .live-arena>.tutorial-coach[data-turn-tip] p{margin:0;text-align:center}
-.live-arena>.tutorial-coach[data-turn-tip] :is(h2,.tutorial-step-action){display:none}
+.live-arena>.tutorial-coach[data-turn-tip] :is(h2,.tutorial-actions){display:none}
 @media(max-width:720px),(max-height:520px){
  .live-arena>.tutorial-coach[data-turn-tip]{font-size:12px;padding:8px 14px;gap:6px}
  .live-arena>.tutorial-coach[data-turn-tip] header>span{display:none}

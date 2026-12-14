@@ -20,8 +20,8 @@ function visibleRect(target,host){
 export function createTutorialPointer(){
  const layer=document.createElement('div');layer.className='tutorial-pointer';layer.hidden=true;
  layer.setAttribute('aria-hidden','true');
- layer.innerHTML='<i class="tutorial-spotlight"></i><img src="'+arrowArt+'" alt="" width="42" height="42">';
- const frame=layer.firstElementChild,arrow=layer.lastElementChild;
+ layer.innerHTML='<i class="tutorial-spotlight"></i>'+('<img src="'+arrowArt+'" alt="" width="42" height="42">').repeat(3);
+ const frame=layer.firstElementChild,arrows=layer.querySelectorAll('img');
  let target;
  function update(next,host=document.body,{scroll=false,arrowVisible=true}={}){
   if(next!==target){
@@ -39,20 +39,36 @@ export function createTutorialPointer(){
   if(layer.hidden)return;
   const {left,top,right,bottom,width,height}=box,x=left+width/2,y=top+height/2;
   Object.assign(frame.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
-  arrow.hidden=!arrowVisible;
-  if(!arrowVisible)return;
+  const small=width<96||height<=56;
+  frame.classList.toggle('is-small',small);
   const choices=[
-   {space:innerWidth-right,x:right+30,y,angle:0},
-   {space:left,x:left-30,y,angle:180},
-   {space:top,x,y:top-29,angle:-90},
-   {space:innerHeight-bottom,x,y:bottom+29,angle:90}
+   {space:innerWidth-right,x:right+33,y,angle:0},
+   {space:left,x:left-33,y,angle:180},
+   {space:top,x,y:top-33,angle:-90},
+   {space:innerHeight-bottom,x,y:bottom+33,angle:90}
   ];
-  // Keep the arrow off neighboring choices such as Open 1 and Open 10.
-  const clear=({x,y,space})=>space>=55&&!document.elementFromPoint(x,y)?.closest('button,a,input,select,[role="button"]');
-  const point=choices.find(clear)||choices.find(({space})=>space>=55)||choices.reduce((best,choice)=>choice.space>best.space?choice:best);
-  arrow.style.left=Math.max(18,Math.min(innerWidth-18,point.x))+'px';
-  arrow.style.top=Math.max(18,Math.min(innerHeight-18,point.y))+'px';
-  arrow.style.setProperty('--pointer-angle',point.angle+'deg');
+  // Keep extra arrows off neighboring controls, especially Open 1 and Open 10.
+  const clear=({x,y,space})=>space>=55&&!document.elementFromPoint(x,y)?.closest('button,a,input,select,[role="button"],.tutorial-coach');
+  const points=arrowVisible?choices.filter(clear).slice(0,small?3:2):[];
+  if(arrowVisible&&!points.length)points.push(choices.reduce((best,p)=>p.space>best.space?p:best));
+  // In tight button rows, point a pair inwards from the available side.
+  if(small&&points.length===1){
+   const p=points[0],angle=p.angle*Math.PI/180;
+   const cx=p.angle%180?Math.max(37,Math.min(innerWidth-37,p.x)):p.x;
+   const cy=p.angle%180?p.y:Math.max(37,Math.min(innerHeight-37,p.y));
+   const pair=[-1,1].map(sign=>({
+    x:cx-sign*19*Math.sin(angle),y:cy+sign*19*Math.cos(angle),angle:p.angle+sign*9
+   }));
+   if(pair.every(a=>a.x>=16&&a.x<=innerWidth-16&&a.y>=16&&a.y<=innerHeight-16))points.splice(0,1,...pair);
+  }
+  arrows.forEach((arrow,i)=>{
+   const point=points[i];
+   arrow.hidden=!point;
+   if(!point)return;
+   arrow.style.left=Math.max(21,Math.min(innerWidth-21,point.x))+'px';
+   arrow.style.top=Math.max(21,Math.min(innerHeight-21,point.y))+'px';
+   arrow.style.setProperty('--pointer-angle',point.angle+'deg');
+  });
  }
  return {update,hide:()=>update(null),owns:element=>layer.contains(element)};
 }

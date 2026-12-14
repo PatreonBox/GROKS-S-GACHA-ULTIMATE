@@ -2,7 +2,7 @@ import {impossibleCategory} from './impossible-cards.js';
 import {bannerChestAsset} from './chest-motion.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
 import {nextLevelImage} from './level-art.js';
-import {gdText} from './gd-text.js';
+import {gdText,setGdText} from './gd-text.js';
 import {demonBanners,bannerGuarantees,bannerPity,bannerPrice,maxBannerDraws,featuredOddsMultiplier,proOddsMultiplier} from './demon-banner.js';
 import {demonKeyDailyStock,demonKeyPrice,demonKeyStock,keyLimit} from './demon-keys.js';
 import {gemTenths} from './card-economy.js';
@@ -117,6 +117,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
     '" value="'+(level<unlock?0:used)+'" aria-label="'+label+' guarantee"></progress></div></div>';
   }).join('');
   const starter=wallet?.tutorial?.phase==='pull'&&banner==='standard',remaining=starter?10-wallet.tutorial.draws:0;
+  setGdText(controls.querySelector('.banner-pull-heading h3'),starter?'Standard chests':'Guaranteed pulls');
   controls.querySelector('.drop-access-note').hidden=starter;
   controls.querySelector('[data-banner-action="odds"]').hidden=starter;
   if(starter)controls.querySelector('.banner-pity').innerHTML='<div><b>'+gdText('Starter draws')+'</b><span>'+wallet.tutorial.draws+' / 10</span><div class="gd-meter"><progress max="10" value="'+wallet.tutorial.draws+'"></progress></div></div>';
@@ -129,7 +130,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
     (bulk?lockBadge(featureLevel('bulk')):'<span>'+gdText(label)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
-  controls.querySelector('.banner-note').textContent=status||(starter?(remaining===10?'One Insane card in your first chest. All other starter cards are Auto, Easy or Normal.':'Finish your starter draws one at a time or all together.'):locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
+  controls.querySelector('.banner-note').textContent=status||(starter?'Each chest costs 1 Demon Key.':locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
  }
  function featured(){
   if(banner!=='special')return '';
@@ -153,7 +154,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    (banner==='pro'?'<div class="banner-twenty">Up to <strong>'+proOddsMultiplier+'×</strong> Legendary–Apex odds</div>':'')+'</div>'+
    '<img class="banner-chest" src="'+bannerChestAsset(banner,banner==='pro'?'closed':'banner')+'" alt="" decoding="async">'+
    featured()+'</div>'+bannerCarouselMarkup()+'</section>'+
-   '<section class="banner-pull-controls gd-list-board" aria-label="Opening controls"><div class="banner-pull-heading"><h3>'+gdText('Guaranteed pulls')+'</h3>'+
+   '<section class="banner-pull-controls gd-list-board" aria-label="Opening controls"><div class="banner-pull-heading"><h3></h3>'+
    '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+gdText('Odds & pity')+'</button>'+
     (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+gdText('Test opening')+'</button>':'')+'</div>'+
    '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div><p class="banner-note" role="status"></p></section></div>';
