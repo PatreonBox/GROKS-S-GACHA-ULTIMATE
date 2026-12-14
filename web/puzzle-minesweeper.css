@@ -1,8 +1,7 @@
 .minefield{
- display:grid;grid-template-columns:minmax(180px,235px) minmax(0,1fr);gap:clamp(12px,2vw,21px);align-items:start;
+ display:grid;align-items:start;
  color:#ebf7ff;min-width:0
 }
-.minefield[data-size="9"]{max-width:810px;margin-inline:auto}
 .minefield-guide,.minefield-play{
  min-width:0;border:1px solid #537389;border-radius:8px;background:#101e2f;box-shadow:0 3px 0 #0a101b
 }
@@ -79,8 +78,6 @@
 }
 @keyframes minefield-burst{to{transform:translate(var(--mine-dx),var(--mine-dy)) rotate(100deg) scale(.22);opacity:0}}
 @media(max-width:720px){
- .minefield{grid-template-columns:minmax(0,1fr)}
- .minefield-play{grid-row:1}
  .minefield-legend{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:456px){
@@ -88,7 +85,6 @@
  .minefield-actions button{flex:1 0 auto;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){.minefield-burst{display:none}}
-.minesweeper-dialog .arcade-game-header,.minesweeper-dialog .arcade-outcome{color:#0c2542}
 .minesweeper-dialog .minefield :is(.minefield-guide,.minefield-play){
  padding:10px;background:#f9fcffe8;border:2px solid #244263;box-shadow:0 3px #8799af;color:#102640
 }
@@ -100,13 +96,6 @@
  width:fit-content;max-width:100%;margin-inline:auto;box-sizing:border-box;
  background:#99b5c9;padding:4px;border-color:#446483
 }
-@media(min-width:900px){
- .arcade-game-dialog.minesweeper-dialog:has(.minefield[data-size="9"]){max-width:880px}
- .arcade-game-dialog.minesweeper-dialog:has(.minefield[data-size="16"]){max-width:clamp(930px,calc(100dvh + 85px),1320px)}
- .arcade-game-dialog.minesweeper-dialog.hide-info:has(.minefield[data-size="16"]){max-width:clamp(690px,calc(100dvh - 165px),1060px)}
-}
-.minesweeper-dialog .minefield-grid{--mine-cell:clamp(25px,min((100cqw - 17px)/var(--mine-columns) - 1px,(100dvh - 268px)/16),61px)}
-.minesweeper-dialog .minefield[data-size="9"] .minefield-grid{--mine-cell:clamp(25px,min((100cqw - 17px)/9 - 1px,(100dvh - 246px)/9),74px)}
 .minesweeper-dialog .minefield-cell{
  font:normal calc(.64*var(--mine-cell))/1 "Apple Color Emoji","Segoe UI Emoji",sans-serif;text-shadow:none;color:#111;
  background:linear-gradient(150deg,#fff,#ccdeeb);border:2px solid;border-color:white #7995af #7995af white;box-shadow:inset 0 0 0 1px #d7e8f2;
@@ -119,8 +108,6 @@
 .minefield.with-numbers .minefield-number{position:static;text-shadow:none;color:#10244a;font-size:calc(.65*var(--mine-cell))}
 .minefield .minefield-actions button[aria-pressed=true]{--gd-plate:var(--gd-green);outline:2px solid #042449}
 @media(max-width:720px){
- .minesweeper-dialog .minefield-guide{grid-row:1}
- .minesweeper-dialog .minefield-play{grid-row:auto}
  .minesweeper-dialog .minefield .minefield-actions{flex:1;gap:6px}
  .minesweeper-dialog .minefield .minefield-actions button{padding:5px 6px;font-size:11px;min-height:40px}
  .minesweeper-dialog .minefield .minefield-actions .gd-ui-icon{width:14px}
@@ -142,3 +129,107 @@
 .minesweeper-dialog.dark-mine .minefield.with-numbers .minefield-number{color:#adfaff}
 .minesweeper-dialog.dark-mine .minefield-cell:is([data-state=triggered],[data-state=wrong]){background:#ff7385}
 .minesweeper-dialog.dark-mine .minefield-cell[data-state=mine]{background:#afdbff}
+
+/* The dialog fills the viewport. Only the board and its side panels have a width limit. */
+body dialog.arcade-game-dialog.minesweeper-dialog[open]{
+ --rail:clamp(228px,20vw,330px);--gap:clamp(10px,1vw,20px);
+ --stage:min(100%,calc(100dvh + var(--rail) * 2 - 132px));
+ display:flex;flex-direction:column;align-items:center;max-width:100%;width:100%;margin:auto;
+ padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+ border:0;outline:none;background-color:#073567;
+ background-image:linear-gradient(155deg,#056ddfde,#063194f0 60%,#001552f5),url('/arcade-art/circles.png');
+ background-size:cover;color:#fff
+}
+body dialog.arcade-game-dialog.minesweeper-dialog.dark-mine[open]{
+ background-image:linear-gradient(#032452ac,#030e29d9),url('/arcade-art/circuit-backdrop.webp')
+}
+body dialog.minesweeper-dialog[open]:is(.zoom-board,:has(.minefield[data-size="30"])){--stage:100%}
+body dialog.minesweeper-dialog[open] :is(.arcade-game-header,[data-arcade-game-root]){flex:none;width:var(--stage);min-width:0}
+body dialog.minesweeper-dialog[open] .arcade-game-header{color:#fff;font-family:var(--gd-print-font);text-shadow:0 2px 1px #05183c}
+body dialog.minesweeper-dialog[open] .arcade-game-header strong{color:#ffed83}
+body dialog.minesweeper-dialog[open] .arcade-outcome{color:#ecfbff;font:normal clamp(12px,1vw,16px)/1.4 var(--gd-print-font);text-shadow:0 2px #0c2255;margin:6px 0 12px}
+.minesweeper-dialog[open]:not(.dark-mine) .key-clock time{color:#95ffeb}
+.minesweeper-dialog .minefield{
+ grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);gap:var(--gap);align-items:start;
+ grid-template-areas:"ranks play guide"
+}
+.minesweeper-dialog.hide-info .minefield{grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-areas:"ranks play ."}
+.minesweeper-dialog .minefield-play{grid-area:play}
+.minesweeper-dialog .minefield-guide{grid-area:guide;max-height:max(350px,calc(100dvh - 113px));overflow:auto;scrollbar-width:thin}
+.minesweeper-dialog .minefield .minefield-play{
+ border:3px solid #fff;box-shadow:0 0 0 3px #071532,0 5px 0 2px #0412348c,inset 0 0 0 2px #224270;
+ border-radius:12px;padding:clamp(8px,1vw,13px)
+}
+.minesweeper-dialog .minefield .minefield-guide{border:2px solid #e9ffff;box-shadow:0 0 0 2px #03132b,0 4px #091535}
+.minesweeper-dialog .minefield-guide h3,.minesweeper-dialog .minefield-guide h4{font-size:clamp(16px,1.3vw,22px)}
+.minesweeper-dialog .minefield-guide h3 img{width:23px;height:23px}
+.minesweeper-dialog .minefield-guide .puzzle-testing{font:14px var(--gd-print-font);text-align:center}
+.minesweeper-dialog .puzzle-testing:not([hidden]){display:grid;grid-template-columns:1fr 1fr}
+.minesweeper-dialog .puzzle-testing strong{grid-column:1/-1}
+.minesweeper-dialog .puzzle-testing button{font-size:12px;padding:4px}
+.minesweeper-dialog .minefield-tools{align-items:stretch;gap:5px;justify-content:space-between}
+.minesweeper-dialog .minefield-actions{flex:1 1 auto;flex-wrap:nowrap;justify-content:end;gap:5px}
+.minesweeper-dialog .minefield-actions button{padding:5px clamp(4px,.45vw,10px);font-size:clamp(12px,2.2cqw,16px);white-space:nowrap}
+.minesweeper-dialog .minefield-actions [data-mine-numbers]{--gd-plate:var(--gd-blue)}
+.minesweeper-dialog .minefield-actions [data-mine-mode]{--gd-plate:var(--gd-violet)}
+.minesweeper-dialog .minefield-score{font-family:var(--gd-print-font);padding:3px 6px}
+.minesweeper-dialog .minefield-score strong{font:normal 16px/1.15 var(--gd-print-font)}
+.minesweeper-dialog .minefield-status{text-align:center;margin-top:6px}
+.minesweeper-dialog .minefield .arcade-rankings{
+ grid-area:ranks;margin:0;--gd-rail-width:12px;--gd-rail-height:15px;
+ padding:23px 19px;color:#fff2d7;min-width:0
+}
+.minesweeper-dialog .arcade-rankings header{gap:7px;justify-content:center}
+.minesweeper-dialog .arcade-rankings header>img{width:clamp(30px,2.9vw,46px)}
+.minesweeper-dialog .arcade-rankings h3{font-size:clamp(14px,1.28vw,22px)}
+.minesweeper-dialog .arcade-rankings header p{font-size:12px;font-weight:700}
+.minesweeper-dialog .minefield-rank{margin:9px 0;padding:8px 3px;border-radius:6px;background:#451c10aa;color:#a8ff52;text-align:center;font:15px var(--gd-print-font);text-shadow:0 2px #191407}
+.minefield-rank:empty{display:none}
+.minesweeper-dialog .arcade-rankings-results ol{max-block-size:clamp(180px,calc(100dvh - 284px),736px);grid-auto-rows:clamp(39px,5.6dvh,52px)}
+.minesweeper-dialog .arcade-rankings-results li{font-size:clamp(13px,.98vw,17px);gap:5px;padding:4px;grid-template-columns:2.15em 27px minmax(0,1fr) auto}
+.minesweeper-dialog .arcade-rankings-results li:first-child{border-color:#efcb54}
+.minesweeper-dialog .arcade-rank-score{font-size:1.06em}
+.minesweeper-dialog .arcade-rankings-results p{text-align:center;font-size:15px}
+.minesweeper-dialog .minefield-grid{
+ --mine-rows:16;--mine-cell:clamp(21px,min((100cqw - 16px) / var(--mine-columns) - 1px,(100dvh - 253px) / var(--mine-rows)),72px)
+}
+.minesweeper-dialog .minefield[data-size="9"] .minefield-grid{--mine-rows:9}
+.minesweeper-dialog.zoom-board .minefield-scroll{max-height:max(210px,calc(100dvh - 258px))}
+@container(max-width:555px){
+ .minesweeper-dialog .minefield-grid{--mine-cell:clamp(21px,min((100cqw - 16px) / var(--mine-columns) - 1px,(100dvh - 280px) / var(--mine-rows)),72px)}
+ .minesweeper-dialog .minefield-tools{display:grid;grid-template-columns:1fr 1fr}
+ .minesweeper-dialog .minefield-score{display:flex;gap:6px;justify-content:center}
+ .minesweeper-dialog .minefield-actions{display:grid;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ .minesweeper-dialog .minefield-actions button{justify-content:center;white-space:normal;padding:4px}
+}
+@media(min-width:961px){
+ .minesweeper-dialog .minefield[data-size="30"]{--rail:clamp(210px,17vw,310px)}
+ .minesweeper-dialog:not(.zoom-board) .minefield[data-size="30"] .minefield-grid{--mine-cell:max(16px,min((100cqw - 16px)/30 - 1px,(100dvh - 253px)/16))}
+ .minesweeper-dialog.hide-info.zoom-board .minefield{
+  grid-template-columns:var(--rail) minmax(0,1fr);grid-template-areas:"ranks play"
+ }
+}
+@media(max-width:960px){
+ body dialog.arcade-game-dialog.minesweeper-dialog[open]{--stage:100%}
+ .minesweeper-dialog .minefield,.minesweeper-dialog.hide-info .minefield{
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"play play" "ranks guide";row-gap:14px
+ }
+ .minesweeper-dialog.hide-info .minefield{grid-template-areas:"play play" "ranks ranks"}
+ .minesweeper-dialog .arcade-rankings-results ol{max-height:264px}
+ .minesweeper-dialog .minefield-guide{max-height:none}
+ .minesweeper-dialog .arcade-game-header{gap:5px;flex-wrap:wrap}
+}
+@media(max-width:720px){
+ .minesweeper-dialog .minefield,.minesweeper-dialog.hide-info .minefield{grid-template-columns:minmax(0,1fr);grid-template-areas:"play" "guide" "ranks"}
+ .minesweeper-dialog.hide-info .minefield{grid-template-areas:"play" "ranks"}
+ body dialog.minesweeper-dialog[open] .arcade-game-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ body dialog.minesweeper-dialog[open] .arcade-game-header h2{font-size:clamp(13px,4vw,21px);max-width:100%;grid-column:1;grid-row:1}
+ body dialog.minesweeper-dialog[open] .arcade-game-header strong{grid-column:2;grid-row:1;width:auto;font-size:12px}
+ body dialog.minesweeper-dialog[open] .arcade-options{grid-column:3;grid-row:1;justify-content:end;gap:2px}
+ body dialog.minesweeper-dialog[open] .arcade-game-header .outline{font-size:12px;padding:4px 8px;min-height:36px}
+ .minesweeper-dialog [data-mine-theme]{grid-column:2;grid-row:2}
+ .minesweeper-dialog .arcade-game-header [data-zoom]{grid-column:3;grid-row:2}
+ .minesweeper-dialog .minefield-grid{--mine-cell:clamp(25px,calc((100cqw - 16px) / var(--mine-columns) - 1px),58px)}
+ .minesweeper-dialog .minefield-guide{grid-row:2}
+ .minesweeper-dialog .minefield .minefield-play{grid-row:1}
+}

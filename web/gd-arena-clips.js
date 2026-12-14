@@ -98,3 +98,23 @@ export const gdArenaPhysical={
  heavySwing:[15.330,0.590], // GD SFX 19179 · Metallic Heavy Deep 01
  gateSlide:[15.990,1.000], // GD SFX 10676 · Large Sliding Hatch Close 01
 };
+
+// Offsets and lengths in kingdom-battle.mp3, followed by source item IDs.
+export const kingdomBattleClips={
+ retryTape:[0.1000,1.4600], // 210694555
+ trapChomp:[1.6600,1.5312], // 80774876
+ doorSlam:[3.2912,1.3500], // 51865813
+ voidPull:[4.7412,1.6969], // 11062463
+ geodeShatter:[6.5382,1.1200], // 196816768
+ fireWall:[7.7582,1.9900], // 288997502
+ airFlyby:[9.8482,1.3000], // 126766494
+ orbitBounce:[11.2482,1.1200], // 224174677
+ arcticBreak:[12.4682,0.9800], // 90866873
+ nullGlitch:[13.5482,0.8800], // 200781471
+ sonarPing:[14.5282,1.2500], // 10885343
+ bloopRoar:[15.8782,2.1943], // 264505089
+ stageClear:[18.1724,2.5000], // 317028101
+ bossWin:[20.7724,3.7000], // 78755214
+ battleBonus:[24.5724,2.0000], // 66555725
+ gameOver:[26.6724,1.3700], // 250101713
+};

@@ -82,7 +82,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function wakeBattleAudio(event){
   sound.unlock(event);
   if(!gym&&!arcadePage&&wallet?.battle?.status==='active'){
-   sound.preloadCampaignAttacks();sound.preloadCombatSupport();sound.prepareGame('combatVictory');
+   sound.preloadCampaignAttacks();sound.preloadCombatSupport();
   }
  }
  for(const event of ['click','keydown','pointerdown'])root.addEventListener(event,wakeBattleAudio,true);
@@ -102,8 +102,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    else rewards.settle(ticket);
   }
   if(presenting){
-   if(match.status==='lost')sound.play('loss');
-   if(match.status==='won')sound.playGameReady('combatVictory',{level:.82,recordedOnly:true},()=>visible&&wallet?.battle?.id===match.id);
+   if(match.status==='lost'||match.status==='won'){
+    const stage=stageForBattle(match);
+    const boss=match.remix||stage?.variant==='Hard'||stage?.id===campaignStages.at(-1).id;
+    const cue=match.status==='lost'?'gameOver':boss?'bossWin':match.campaignReceipt?.mastered?'battleBonus':'stageClear';
+    sound.playGameReady(cue,{level:.75},()=>visible&&wallet?.battle?.id===match.id);
+   }
    if(receipt)sound.claimReward({...receipt,coin});
   }
  }
@@ -644,7 +648,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   if(arcadePage&&'arcadePlay'in d&&selectedArcadeGame()&&!runner?.open){
    const game=selectedArcadeGame();
-   runner=openArcadeGame(game,{mode:d.arcadePlay,difficulty:arcadeLevels.get(game.id)||'normal',sound,applyWallet:arcadeReceipt});
+   runner=openArcadeGame(game,{mode:d.arcadePlay,difficulty:arcadeLevels.get(game.id)||'normal',sound,arcadeRankings,applyWallet:arcadeReceipt});
    runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)render();if(visible&&arcadePage)root.querySelector('[data-arcade-play]')?.focus({preventScroll:true});},{once:true});
    return;
   }

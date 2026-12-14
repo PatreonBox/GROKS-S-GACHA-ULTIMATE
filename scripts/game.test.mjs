@@ -39,7 +39,7 @@ import {paintLightFlyby,paintLimboShuffle,paintTidalAttack} from '../web/arena-f
 import {arenaUltimates} from '../web/arena-ultimates.js';
 import {paintUltimateCast} from '../web/ultimate-sprites.js';
 import {arenaSoundFor} from '../web/arena-sounds.js';
-import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues,gdArenaPhysical} from '../web/gd-arena-clips.js';
+import {gdArenaCore,gdArenaElements,gdArenaStings,gdBloopCues,gdArenaPhysical,kingdomBattleClips} from '../web/gd-arena-clips.js';
 import {moveArt,skillArtwork} from '../web/combat-arts.js';
 import {personalSignatureChoices} from '../web/extreme-signatures.js';
 import {arenaLoadout} from '../web/arena-loadout.js';
@@ -2099,6 +2099,19 @@ test('Town Visits are available through two stars and future tiers keep distinct
  assert.equal(kingdomStats({kingdom:{houses:houses.slice(0,17),towerLevel:5}}).stars,2);
 });
 
+test('Max Rage targets one standing cube, fades naturally and accepts no global switch',async()=>{
+ const {maxResidentRage,residentRage}=await import('../web/kingdom-computer.js');
+ const wallet={kingdom:{houses:[{id:'a',level:3,resident:'cube',roommate:'visitor:0'}],stayingVisitorSlots:[0]}};
+ const now=120000;
+ assert.throws(()=>maxResidentRage(wallet,{enabled:true},now));
+ assert.throws(()=>maxResidentRage(wallet,{houseId:'a',resident:'visitor:38'},now));
+ maxResidentRage(wallet,{houseId:'a',resident:'visitor:0'},now);
+ assert.equal(residentRage(wallet,'visitor:0',now),100);
+ assert.equal(residentRage(wallet,'cube',now),0);
+ assert.equal(residentRage(wallet,'visitor:0',now+18000),99);
+ assert.equal(residentRage(wallet,'visitor:0',now+1800000),0);
+});
+
 test('house computers charge once, track the assigned player, and keep partial Star cycles through upgrades, storage and moves',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
@@ -3593,7 +3606,7 @@ test('admin PvP practice offers the draw pools in every finish and runs a local 
 
 test('the first ten ranked Arena cards use distinct sprite cinematics and contact soundtracks',()=>{
  assert.deepEqual([...arenaUltimates.keys()],[...topDemonAttacks.keys()].slice(0,10));
- const effects={...gdArenaCore,...gdArenaElements,...gdBloopCues,...gdArenaPhysical},scores=new Set();
+ const effects={...gdArenaCore,...gdArenaElements,...gdBloopCues,...gdArenaPhysical,...kingdomBattleClips},scores=new Set();
  for(const [id,scene] of topDemonAttacks){
   const event={arenaScene:id,signature:true,kind:'pulse',art:scene.art};
   const score=arenaSoundFor(event),basic=arenaSoundFor({...event,signature:false});
@@ -3691,7 +3704,7 @@ test('each Extended List and Impossible card has its own playable Arena kit, spr
  const impossible=await pool('Impossible'),cards=[...extended,...impossible];
  assert.equal(extended.length,75);assert.equal(impossible.length,10);
  const names=[new Set(),new Set(),new Set()];
- const sounds={...gdArenaCore,...gdArenaElements,...gdArenaPhysical};
+ const sounds={...gdArenaCore,...gdArenaElements,...gdArenaPhysical,...kingdomBattleClips};
  const rivals=(await pool('Easy')).slice(0,4),random=()=>.5;
  const isSprite=tile=>tile==='prism'||propSprite(tile)||motifSprite(tile)||ultimateSprite(tile)||signatureSprite(tile)||arenaSprite(tile)!==arenaSprite('prism');
  for(const row of cards){

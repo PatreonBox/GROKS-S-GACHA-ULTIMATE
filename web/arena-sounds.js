@@ -6,20 +6,23 @@ import {isRatchetBreach} from './ratchet-breach.js';
 
 // Charge, lead-in, release, contact, accent, tail, and optional soundtrack excerpt.
 const scores=new Map([
- [149992717,['rewind','switchDry','phaseGlitch','hardStop','subDrop','coldMetal','grief']],
- [148598469,['coldMetal','chain','heavySwing','steelSnap','slam','gateSlide']],
- [127323087,['undertow','mechanism','gateSlide','hardStop','debris','chain']],
- [119544028,['subDrop','rewind','warmCharge','resonantHit','deepWater','undertow']],
- [119550490,['mineral','glassShear','cutAir','glass','crystal','debris','amethyst']],
- [126242564,['emberRush','fireRush','heavySwing','boom','stone','emberRush']],
+ [149992717,['retryTape','switchDry','phaseGlitch','hardStop','subDrop','coldMetal','grief']],
+ [148598469,['coldMetal','chain','heavySwing','trapChomp','slam',null]],
+ [127323087,['undertow','mechanism','switchDry','doorSlam','debris',null]],
+ [119544028,['voidPull',null,'cutAir','subDrop','deepWater',null]],
+ [119550490,['mineral',null,'cutAir','geodeShatter','debris',null,'amethyst']],
+ [126242564,['emberRush',null,'fireWall','boom','stone',null]],
  [86407629,['undertow','warmCharge','railPass','shoreRoll','deepWater','waterSlap','tidal']],
- [142896409,['warmCharge','spark','beamCut','electric','plasma','coldMetal']],
- [133175713,['softRelay','switchDry','cutAir','resonantHit','glassShear','warmCharge']],
- [144988390,['iceCast','glassShear','cutAir','iceBreak','glass','mineral']]
+ [142896409,['switchDry','spark','airFlyby','steelSnap','plasma',null]],
+ [133175713,['softRelay',null,'cutAir','orbitBounce','glassShear',null]],
+ [144988390,['iceCast',null,'cutAir','arcticBreak','glassShear',null]]
 ]);
 const tracks=new Map([[117692518,'blast'],[138781722,'killstealer'],[110534288,'baseAfterBase'],[107805281,'menace']]);
 
 const featured=new Map([
+ [109780665,[
+  {release:'switchDry',hit:'hardStop'},
+  {charge:'nullGlitch',release:'cutAir',hit:'lock'}]],
  [5098465,[
   {release:'railPass',hit:'steelSnap',accent:'glassShear'},
   {charge:'jetThrust',build:'switchDry',release:'cutAir',hit:'coldMetal',accent:'beamCut',tail:'gateSlide'}]],
@@ -108,9 +111,9 @@ export function arenaSoundFor(event){
  const scene=arenaAttackScene(id,moveSlot),ultimate=arenaUltimateFor(event);
  if(isRatchetBreach(event))return {charge:'mechanism',build:'switchDry',release:'heavySwing',hit:'steelSnap',accent:'coldMetal'};
  if(id===bloopId||event.sourceCard===bloopId){
-  if(!signature)return {release:'bloopPing',hit:'waterSlap'};
+  if(!signature)return {release:'sonarPing',hit:'waterSlap'};
   if(kind==='follow')return {hit:'waterSlap'};
-  return {charge:'bloopCall',build:'bloopPing',release:'shoreRoll',hit:'bloopBite',accent:'bloopDepth',tail:'undertow'};
+  return {charge:'bloopRoar',build:'sonarPing',release:'shoreRoll',hit:'bloopBite',accent:'bloopDepth',tail:'undertow'};
  }
  if(ultimate){
   const [charge,build,release,hit,accent,tail,music]=scores.get(id);

@@ -847,6 +847,46 @@ test('Gacha and Kingdom rewards play their recorded samples with the intended re
  }finally{Object.assign(globalThis,previous);}
 });
 
+test('Kingdom ambience keeps music focus through tab switches, crossfades and browser suspension',async()=>{
+ const {kingdomAmbience}=await import('../web/kingdom-ambience.js');
+ const previous={window:globalThis.window,document:globalThis.document,Audio:globalThis.Audio,
+  requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};
+ const tracks=[],focus=[],frames=new Map();let next=0;
+ class Track extends EventTarget{
+  constructor(src){super();this.src=src;this.paused=true;tracks.push(this);}
+  play(){this.paused=false;return Promise.resolve();}
+  pause(){this.paused=true;}
+  removeAttribute(){}
+  load(){}
+ }
+ const doc=Object.assign(new EventTarget(),{hidden:false}),sound={enabled:true};
+ doc.addEventListener('gdlb-game-music',e=>focus.push(e.detail.active));
+ const hide=hidden=>{doc.hidden=hidden;doc.dispatchEvent(new Event('visibilitychange'));};
+ Object.assign(globalThis,{document:doc,window:new EventTarget(),Audio:Track,
+  requestAnimationFrame(fn){frames.set(++next,fn);return next;},cancelAnimationFrame(id){frames.delete(id);}});
+ let scene;
+ try{
+  scene=kingdomAmbience(sound);
+  const [day,night]=tracks;
+  hide(true);hide(false);
+  assert.ok(!day.paused&&day.volume>0&&night.paused);
+  scene.setNight(true);assert.equal(frames.size,1);
+  hide(true);assert.equal(frames.size,0);
+  assert.ok(day.paused&&!night.paused&&night.volume>0);
+  night.pause();hide(false);
+  assert.ok(!night.paused&&day.paused);
+  hide(true);scene.setNight(false);hide(false);
+  assert.ok(!day.paused&&night.paused);
+  assert.deepEqual(focus,[true]);
+  sound.enabled=false;doc.dispatchEvent(new Event('gdlb-game-sound'));
+  assert.ok(day.paused&&night.paused);
+  sound.enabled=true;doc.dispatchEvent(new Event('gdlb-game-sound'));
+  scene.dispose();scene=null;hide(false);
+  assert.deepEqual(focus,[true,false,true,false]);
+  assert.ok(day.paused&&night.paused);
+ }finally{scene?.dispose();Object.assign(globalThis,previous);}
+});
+
 test('Trusted input resumes game audio after autoplay blocks a background attempt',async t=>{
  const previous={window:globalThis.window,document:globalThis.document};
  const activation={hasBeenActive:false,isActive:false},pending=[],clips=[];
@@ -1015,7 +1055,7 @@ test('Campaign backgrounds and combat audio are served as seekable media',async(
   'retray','dream-signal','rage-quit','spooky-light','through-time','infernal-arena',
   'outerspace','ghost-town','mind-control','magmatic-sanctuary','payload','scarlet-surge','unity'
  ].map(name=>['/campaign-media/'+name+'.mp4','video/mp4']);
- for(const [path,type] of [...clips,['/campaign-sfx/campaign-attacks.mp3','audio/mpeg'],['/campaign-sfx/support.mp3','audio/mpeg'],['/campaign-sfx/reactions.mp3','audio/mpeg']]){
+ for(const [path,type] of [...clips,['/campaign-sfx/campaign-attacks.mp3','audio/mpeg'],['/campaign-sfx/kingdom-battle.mp3','audio/mpeg'],['/campaign-sfx/support.mp3','audio/mpeg'],['/campaign-sfx/reactions.mp3','audio/mpeg']]){
   const response=await worker.fetch(new Request(publicOrigin+path,{headers:{Range:'bytes=0-31'}}));
   assert.equal(response.status,206,path);
   assert.equal(response.headers.get('content-type'),type);
@@ -3175,14 +3215,14 @@ test('Discord invitations only pay once per new identity, cap at ten and notify 
  assert.equal(notes.list.filter(item=>item.kind==='referral'&&!item.read).length,10);
 });
 
-test('Max Kingdom restores stored property, fills valid lots once, seats four players and controls rage',async t=>{
+test('Max Kingdom restores stored property, fills valid lots once, seats four players and targets one resident for Max Rage',async t=>{
  const {kingdomStats,buildingPlacementError}=await import('../web/kingdom-rules.js');
  const {residentRage,computerPlan}=await import('../web/kingdom-computer.js');
  const f=tradeFixture(t),member=f.player('guest'),owner=f.player('owner',35,{admin:true,wallet:{kingdom:{
   houses:[{id:'home',kind:'house',x:7,z:1,rotation:0,level:1,builtAt:Date.now()}],
   storage:[{id:'stored',kind:'forge',level:1,storedMana:42,collectedAt:Date.now()}]}}});
  await f.command(member,'admin.kingdom.max',{},403);
- await f.command(member,'admin.kingdom.rage',{enabled:false},403);
+ await f.command(member,'admin.kingdom.rage',{houseId:'home',resident:'cube'},403);
  const first=await f.command(owner,'admin.kingdom.max',{});
  const second=await f.command(owner,'admin.kingdom.max',{});
  const plot=kingdomStats(second.wallet);
@@ -3193,14 +3233,19 @@ test('Max Kingdom restores stored property, fills valid lots once, seats four pl
  assert.equal(new Set(plot.houses.map(h=>h.computer.resident)).size,4);
  for(const home of plot.houses)assert.ok(home.computer.level===2&&home.level===4&&home.computer.playing);
  for(const b of plot.buildings)assert.equal(buildingPlacementError(plot.buildings.filter(other=>other!==b),b,plot.land.bounds,plot.trees),'');
- const calm=await f.command(owner,'admin.kingdom.rage',{enabled:false});
- for(const home of calm.wallet.kingdom.houses){
-  home.computer.safeMs=1;
-  assert.ok(computerPlan(home,Date.now()+5000).playing);
-  assert.equal(residentRage(calm.wallet,home.resident),0);
- }
- const lively=await f.command(owner,'admin.kingdom.rage',{enabled:true});
- assert.ok(lively.wallet.kingdom.houses.every(h=>!h.computer.calm&&h.computer.playing));
+ const [target,other]=plot.houses;
+ const args={houseId:target.id,resident:target.resident};
+ await f.command(owner,'admin.kingdom.rage',{enabled:false},400);
+ await f.command(owner,'admin.kingdom.rage',{...args,resident:other.resident},400);
+ const angry=await f.command(owner,'admin.kingdom.rage',args);
+ assert.equal(angry.result.rage,100);
+ assert.equal(residentRage(angry.wallet,target.resident,angry.wallet.kingdomClock),100);
+ assert.ok(residentRage(angry.wallet,other.resident,angry.wallet.kingdomClock)<100);
+ assert.deepEqual(angry.wallet.kingdom.houses[1].computer,other.computer);
+ const pc=angry.wallet.kingdom.houses[0].computer;
+ assert.equal(pc.safeMs,target.computer.safeMs);
+ assert.ok(!pc.broken&&computerPlan(angry.wallet.kingdom.houses[0],angry.wallet.kingdomClock).playing);
+ assert.equal(angry.wallet.kingdom.rageEnabled,undefined);
 });
 
 test('Puzzle wins validate server boards, enforce separate daily caps, and exclude previews',async t=>{
@@ -3223,6 +3268,12 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
   assert.equal(result.demonKeys,amount);
   await f.command(player,'puzzle.finish',body,400);
  }
+ const path='/api/game?view=arcade-rankings&mode=puzzle&course=minesweeper';
+ const ranks=async()=> (await f.json(player,path))['arcade-rankings'];
+ f.player('private',20,{wallet:{profileHidden:true,arcadeWins:{minesweeper:40}}});
+ const leader=f.player('champion',20,{wallet:{arcadeWins:{minesweeper:3}}});
+ assert.deepEqual((await ranks()).rows.map(r=>r.id),[leader.id]);
+ await f.json(player,path.replace('minesweeper','unknown'),undefined,400);
  const {seed,token}=await begin(player,'minesweeper','hard');
  await f.command(player,'puzzle.finish',{token,answer:[0]},400);
  const board=createMinefield('hard'),answer=[0];
@@ -3231,6 +3282,10 @@ test('Puzzle wins validate server boards, enforce separate daily caps, and exclu
   if(board.counts[cell]>=0&&board.tiles[cell]===0){answer.push(cell*2);revealMinefieldCell(board,cell);}
  }
  assert.equal((await f.command(player,'puzzle.finish',{token,answer})).result.demonKeys,3);
+ await f.command(player,'puzzle.finish',{token,answer},400);
+ const updated=await ranks();
+ assert.equal(updated.myRank,2);
+ assert.deepEqual(updated.rows.map(r=>[r.score,r.mine]),[[3,false],[1,true]]);
 });
 
 import {questionBank,matchAnswer,suggestAnswer,scoreAnswer} from '../server/krillion-data.mjs';

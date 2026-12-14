@@ -1,8 +1,7 @@
 import {buildingPlacementError,buildingSpecs,kingdomStats,lastLandLevel,maxTowerLevel,forgeLimit,forgePlan,
  houseUpgrades,campfireUpgrades,settleKingdomConstruction} from '../web/kingdom-rules.js';
 import {spikeKind,spikeDamage} from '../web/kingdom-defences.js';
-import {stopHouseSession,playHouseComputer,visitorResident,computerPlan,collectHouseStars,settleHouseComputers,
- setComputerRage,prepareMaxComputer} from '../web/kingdom-computer.js';
+import {stopHouseSession,playHouseComputer,visitorResident,computerPlan,collectHouseStars,prepareMaxComputer} from '../web/kingdom-computer.js';
 import {availableVisitorSlots,visitorEligible} from '../web/kingdom-visitor-catalog.js';
 import {settleKingdomVisitors} from './kingdom-visitors.mjs';
 
@@ -79,17 +78,10 @@ export function maxKingdom(wallet,now){
    for(const other of houses)if(other.roommate===next)delete other.roommate;
    home.resident=next;residents.delete(next);
   }
-  prepareMaxComputer(home,now,kingdom.rageEnabled!==false);
+  prepareMaxComputer(home,now);
   const args={houseId:home.id};
   if(computerPlan(home,now).full)collectHouseStars(wallet,args,now);
   playHouseComputer(wallet,{...args,resident:home.resident,playing:true},now);
  }
  return {buildings:placed.length,computers:houses.length};
-}
-
-export function toggleKingdomRage(wallet,enabled,now){
- if(typeof enabled!=='boolean')throw Error('Choose whether to allow rage.');
- settleHouseComputers(wallet,now);
- setComputerRage(wallet,enabled,now);
- return {enabled};
 }

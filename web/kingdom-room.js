@@ -11,7 +11,11 @@ import {gdText} from './gd-text.js';
 const number=value=>Math.abs(value)>=1000?compactStat(value):value.toLocaleString('en-US',{maximumFractionDigits:2});
 const button=(action,label)=>'<button type="button" class="outline" data-furnish="'+action+'">'+label+'</button>';
 const iconButton=(action,icon,label)=>'<button type="button" data-furnish="'+action+'" title="'+label+'" aria-label="'+label+'">'+ico(icon)+'</button>';
-const tab=(action,icon,label)=>button(action,ico(icon)+'<span>'+label+'</span>');
+const monitor='<svg class="desk-icon" viewBox="0 0 44 38" aria-hidden="true" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round">'+
+ '<path fill="#fff5d5" d="M17 22h10v9h8v5H9v-5h8z"/><rect x="2" y="2" width="40" height="27" rx="4" fill="#e5f8ff"/>'+
+ '<rect x="6" y="6" width="32" height="19" rx="2" fill="#00a2eb"/><path fill="#52eeff" stroke="none" d="M8 8h24L8 18z"/>'+
+ '<path fill="#a6ff23" d="M15 9h14v14H15z"/><path d="M19 12v3m6-3v3m-7 4h8"/></svg>';
+const tab=(action,icon,label)=>button(action,(icon==='computer'?monitor:ico(icon))+'<span>'+label+'</span>');
 const stat=(key,icon,label)=>'<div title="'+label+'"><dt class="gd-text-label">'+label+'</dt><dd>'+icon+'<b data-room-stat="'+key+'"></b></dd></div>';
 const costText=cost=>number(cost.coins)+' coins + '+cost.mana+' Mana';
 const rageLabel=value=>value<25?'Calm':value<50?'Focused':value<75?'Frustrated':value<95?'Fuming':'Furious';
@@ -20,26 +24,28 @@ export const interiorControls='<section class="kingdom-room-panel" aria-label="H
  '<nav class="room-inspectors" aria-label="Inspect">'+tab('house','house','House')+tab('resident','residents','Resident')+tab('computer','computer','Computer')+'</nav>'+
  '<section data-pane="house"><dl class="room-house-stats" aria-label="House stats">'+stat('capacity',ico('residents'),'Residents')+
  stat('hp','<img src="/card-art/heart.webp" alt="">','House HP')+stat('rating',ico('star'),'Kingdom rating')+stat('floor',ico('grid'),'Floor slots')+'</dl>'+
- '<p class="room-furniture" data-room-furniture>'+ico('computer')+'<span data-room-contents></span></p><p data-room-occupancy hidden></p>'+
+ '<p data-room-occupancy hidden></p>'+
  '<label><span class="room-slot-heading">Resident 1<small data-room-location="resident"></small></span><select data-room-resident="resident"></select></label>'+
- '<label data-room-roommate><span class="room-slot-heading">Resident 2<small data-room-location="roommate"></small></span><select data-room-resident="roommate"></select></label></section>'+
+ '<label data-room-roommate><span class="room-slot-heading">Resident 2<small data-room-location="roommate"></small></span><select data-room-resident="roommate"></select></label>'+
+ '<button type="button" class="outline room-furniture" data-furnish="desk">'+monitor+'<span><b data-room-desk></b><small data-room-contents></small></span></button></section>'+
  '<section data-pane="resident" hidden><label>Inspect resident<select data-room-inspect-resident></select></label><h3 data-resident-name></h3><p data-resident-stats></p><label><span data-mood-label></span>'+
- '<progress data-mood max="100" aria-label="Resident rage"></progress></label><div class="room-actions">'+button('resident-play','Play GD')+'</div></section>'+
+ '<progress data-mood max="100" aria-label="Resident rage"></progress></label><div class="room-actions">'+button('resident-play','Play GD')+
+ '<button type="button" class="outline" data-furnish="max-rage" hidden>'+gdText('Max Rage')+'</button></div></section>'+
  '<section data-pane="computer" hidden><div data-pc-empty><p></p><div class="room-actions">'+button('buy','Place computer')+'</div></div>'+
  '<div data-pc-installed><h3 data-pc-name></h3><p data-pc-condition></p><label>Player<select data-room-pc-player></select></label><p data-room-rate></p>'+
  '<progress data-room-meter max="1" aria-label="Production progress"></progress><small data-room-time></small>'+
  '<div class="room-actions">'+button('play','Play GD')+button('collect','Collect Stars')+button('skip','Finish now')+button('replay','Watch the smash')+
- button('desk-slam','Rage now')+button('screen-smash','Screen smash')+button('keys-smash','Keyboard smash')+
+ button('screen-smash','Preview screen smash')+button('keys-smash','Preview key smash')+
  button('repair','Repair computer')+button('position','Move desk')+button('upgrade','Upgrade computer')+button('relocate','Move to another house')+'</div></div></section>'+
- '<section data-pane="placement" hidden><h3>'+gdText('Floor tiles')+'</h3><div class="room-cells" role="group" aria-label="Desk position"></div></section>'+
- '<p class="room-feedback" role="status" data-room-message></p></section>'+
- '<div class="room-placement-hud" aria-label="Indoor placement" hidden>'+
- '<div class="room-placement-guide"><strong data-room-placement-title></strong><small data-room-placement-cost></small>'+
- '<p data-room-placement-notice>Choose a floor tile, then confirm.</p></div>'+
+ '<section data-pane="placement" hidden><h3 data-room-placement-title></h3><small data-room-placement-cost></small>'+
+ '<div class="room-cells" role="group" aria-label="Desk position"></div>'+
+ '<p data-room-placement-notice></p>'+
  '<div class="room-placement-actions" role="group" aria-label="Placement controls">'+
- '<button type="button" data-furnish="cancel" aria-label="Cancel placement" title="Cancel placement">'+ico('x')+'<span>Cancel</span></button>'+
- '<button type="button" data-furnish="rotate" aria-label="Rotate 90 degrees" title="Rotate 90°"><span class="room-turn" aria-hidden="true">↻</span></button>'+
- '<button type="button" data-furnish="place">'+ico('check')+'<span data-room-place-label>Build</span></button></div></div>'+
+ '<button class="outline" type="button" data-furnish="cancel" aria-label="Cancel placement" title="Cancel placement">'+ico('x')+'</button>'+
+ '<button class="outline" type="button" data-furnish="rotate" aria-label="Rotate 90 degrees" title="Rotate 90°"><span class="room-turn" aria-hidden="true">↻</span>90°</button>'+
+ '<button class="outline" type="button" data-furnish="place">'+ico('check')+'<span data-room-place-label>Build</span></button></div></section>'+
+ '<p class="room-feedback" role="status" data-room-message></p></section>'+
+ '<div class="room-placement-hud" hidden><strong data-placement-marker></strong></div>'+
  '<div class="room-camera" role="group" aria-label="Room camera">'+iconButton('pan','pan','Pan camera')+iconButton('in','zoomIn','Zoom in')+
  iconButton('out','zoomOut','Zoom out')+iconButton('reset','aim','Reset view')+'</div>';
 export const interiorChooser='<dialog class="kingdom-room-chooser" aria-label="Choose a house"><header><h2>'+gdText('Choose a house')+'</h2>'+
@@ -53,7 +59,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
  const placement=get('.room-placement-hud'),placementTitle=get('[data-room-placement-title]'),placementCost=get('[data-room-placement-cost]');
  const placementNotice=get('[data-room-placement-notice]'),placeLabel=get('[data-room-place-label]');
  let houseId=null,pane='house',draft=null,moveSource,working=false,disposed=false,pan=false,replay=null,lastDamage,lastDrawnRage,inspected,preferredPlayer;
- let placementPosition,slamAt;
+ let placementPosition,rageBurst;
  const state=()=>getState();
  const activeHouse=()=>state().plot.houses.find(h=>h.id===houseId);
  const label=house=>'GD House '+(state().plot.houses.findIndex(h=>h.id===house.id)+1);
@@ -94,7 +100,8 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   state().world?.setInterior({house:{...house,level:housePlan(house,clock()).level},cell:draft?.cell??pc?.cell??null,rotation:draft?.rotation??pc?.rotation??0,
    level:source?.computer?.level??pc?.construction?.level??pc?.level??1,occupants,player,
    playing:!draft&&Boolean(plan?.playing),placing:Boolean(draft),construction:!draft&&pc?.construction,
-   broken:!draft&&pc?.broken,replay:!draft&&replay,rage:lastDrawnRage,calm:pc?.calm,slamAt});
+   broken:!draft&&pc?.broken,replay:!draft&&replay,rage:lastDrawnRage,rageBurst:!draft&&rageBurst,
+   slamAt:!draft&&rageBurst&&rageBurst.resident===actor?rageBurst.startedAt:undefined});
  }
  function positionPlacement(point){
   if(!draft)return;
@@ -130,10 +137,11 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const house=activeHouse();if(!house)return;
   const pc=house.computer,now=clock(),id=playerFor(house),resident=findResident(inspected);
   if(pc?.playing&&residentRage(state().wallet,computerResident(house),now)!==lastDrawnRage)preview();
+  if(rageBurst&&Date.now()-rageBurst.startedAt>=2400){rageBurst=null;preview();}
   if(replay&&Date.now()-replay.startedAt>=3800){replay=null;preview();}
   if(pane==='resident'&&resident){
    const rage=residentRage(state().wallet,resident.id,now);
-   get('[data-mood-label]').textContent='Rage '+rage+'% · '+rageLabel(rage);get('[data-mood]').value=rage;
+   get('[data-mood-label]').textContent='Rage '+rage+'% · '+rageLabel(rage);get('[data-mood]').value=rage;get('[data-mood]').classList.toggle('furious',rage>=95);
   }
   if(pane!=='computer'||!pc||draft)return;
   const plan=computerPlan(house,now,id),who=findResident(id),site=pc.construction;
@@ -196,8 +204,11 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   get('[data-room-stat="hp"]').textContent=hp.hp;
   get('[data-room-stat="rating"]').textContent='+'+houseStars(hp.level);
   get('[data-room-stat="floor"]').textContent=cells.length;
-  get('[data-room-furniture]').hidden=!pc;
-  if(pc)get('[data-room-contents]').textContent=computerRoomSummary(pc);
+  get('[data-room-desk]').textContent=pc?'Manage computer':owned<capacity?'Place computer':'Computer slots full';
+  get('[data-room-contents]').textContent=pc?computerRoomSummary(pc):owned<capacity?costText(computerCost):owned+' / '+capacity+' in use';
+  action('desk').disabled=working||Boolean(!pc&&house.upgrade);
+  action('max-rage').hidden=!isGameOwner()||!resident||!inside.includes(resident.id);
+  action('max-rage').disabled=working;
   const empty=get('[data-pc-empty]');
   empty.hidden=Boolean(pc);get('[data-pc-installed]').hidden=!pc;
   empty.firstElementChild.textContent=owned<capacity?'No computer installed in this house.':
@@ -222,11 +233,11 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    playerInput.closest('label').hidden=assigned.length<2;
    get('[data-pc-name]').textContent='Computer · Level '+pc.level+' ('+(pc.level===2?60:30)+' Hz)';
    get('[data-pc-condition]').textContent=busy?(pc.construction.level===1?'Installing the workstation':'Upgrading the workstation'):broken?
-    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):pc.calm?'Working · Rage and damage off':'Working · 1 in 1,000 smash chance per minute played';
+    (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):'Working · 1 in 1,000 smash chance per minute played';
    action('play').hidden=busy||Boolean(broken);action('play').textContent=pc.playing?'Stop playing':'Play GD';
    action('play').disabled=working||!player;action('skip').hidden=!busy;
-   for(const key of ['desk-slam','screen-smash','keys-smash']){
-    action(key).hidden=!isGameOwner()||!pc.playing||pc.calm||!!broken;
+   for(const key of ['screen-smash','keys-smash']){
+    action(key).hidden=!isGameOwner()||!pc.playing||!!broken;
    }
    action('replay').hidden=action('repair').hidden=!broken;
    action('repair').textContent='Repair · '+costText(price);action('repair').disabled=working;
@@ -242,13 +253,16 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    const grid=get('.room-cells');
    if(grid.childElementCount!==cells.length)grid.replaceChildren(...[...cells].sort((a,b)=>a.z-b.z||a.x-b.x).map(cell=>{
     const tile=document.createElement('button');
-    tile.type='button';tile.className='outline';tile.dataset.roomCell=cell.id;tile.textContent=cell.label;
+    tile.type='button';tile.className='outline';tile.dataset.roomCell=cell.id;tile.textContent=String(cell.id+1);
+    tile.title=cell.label;tile.setAttribute('aria-label','Tile '+(cell.id+1)+', '+cell.label);
     return tile;
    }));
    placementTitle.textContent=draft.source?'Move computer':'Place computer';
+   get('[data-placement-marker]').textContent=(cells[draft.cell]?.label||'Select tile')+' · '+(draft.rotation*90)+'°';
    placementCost.hidden=Boolean(draft.source);
    placementCost.innerHTML=costText(computerCost)+' · '+ico('clock')+' '+computerBuildMs[0]/1000+'s';
-   placementNotice.textContent=working?'Saving placement…':error||message.textContent||'Choose a floor tile, then confirm.';
+   placementNotice.textContent=working?'Saving placement…':error||message.textContent||'Pick a tile in the room or on the grid.';
+   placementNotice.toggleAttribute('data-tile-hint',!working&&!error&&!message.textContent);
    placementNotice.classList.toggle('placement-error',Boolean(error||message.textContent));
    placeLabel.textContent=draft.source?'Confirm':'Build';
    action('place').setAttribute('aria-label',draft.source?'Confirm computer position':'Build computer here');
@@ -256,21 +270,21 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    action('place').disabled=working||Boolean(error&&!low);
    for(const cell of panel.querySelectorAll('[data-room-cell]'))cell.setAttribute('aria-pressed',String(+cell.dataset.roomCell===draft.cell));
   }
-  placement.hidden=!draft;
+  message.hidden=Boolean(draft);placement.hidden=!draft;
   for(const id of ['exit','cancel','rotate','position','relocate'])action(id).disabled=working;
   preview();tick();
  }
  function open(id,placing=false,source,focus='house'){
   const house=state().plot.houses.find(h=>h.id===id);if(!house)return;
-  if(houseId!==id){pan=false;replay=null;slamAt=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
+  if(houseId!==id){pan=false;replay=null;rageBurst=null;inspected=undefined;preferredPlayer=undefined;lastDamage=house.computer?.broken?.at;}
   houseId=id;pane=focus;draft=placing?{source,cell:house.computer?.cell??1,rotation:house.computer?.rotation??0}:null;
-  message.textContent='';panel.hidden=false;frame.classList.add('inside-house');
+  message.textContent='';panel.hidden=false;panel.scrollTop=0;frame.classList.add('inside-house');
   if(placing)positionPlacement(null);
   action('pan').setAttribute('aria-pressed',String(pan));refresh();state().world?.panMode(pan);
   (placing?action('cancel'):action('exit')).focus({preventScroll:true});
  }
  function close(){
-  houseId=null;draft=null;replay=null;slamAt=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
+  houseId=null;draft=null;replay=null;rageBurst=null;panel.hidden=true;placement.hidden=true;frame.classList.remove('inside-house');
   state().world?.setInterior(null);
  }
  function choose(source){
@@ -310,6 +324,23 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    return true;
   }
   if(working)return true;
+  if(key==='desk'){
+   if(!house.computer&&!action('buy').hidden)open(houseId,true);
+   else{pane='computer';message.textContent='';refresh();}
+   return true;
+  }
+  if(key==='max-rage'){
+   if(!isGameOwner()||!present(house).includes(inspected))return true;
+   const resident=inspected,id=houseId;
+   command('admin.kingdom.rage',{houseId:id,resident},'Max Rage!',()=>{
+    if(houseId!==id)return;
+    replay=null;
+    const burst={resident,startedAt:Date.now()};rageBurst=burst;
+    const seated=house.computer?.playing&&computerResident(house)===resident;
+    setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&rageBurst===burst&&!draft),seated?940:400);
+   });
+   return true;
+  }
   if(['house','resident','computer'].includes(key)){pane=key;message.textContent='';refresh();return true;}
   if(key==='buy'||key==='position'){open(houseId,true,house.computer?houseId:undefined);return true;}
   if(key==='relocate'){choose(houseId);return true;}
@@ -322,13 +353,12 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(key==='play'||key==='resident-play')togglePlay(house,key==='resident-play'?inspected:playerFor(house));
   if(key==='upgrade')command('kingdom.computer.upgrade',{houseId},'Computer upgrade started.');
   if(key==='repair')command('kingdom.computer.repair',{houseId,at:house.computer.broken.at},'Computer repaired.',()=>{replay=null;});
-  if(['desk-slam','screen-smash','keys-smash'].includes(key)&&isGameOwner()&&house.computer?.playing&&!house.computer.calm){
+  if(['screen-smash','keys-smash'].includes(key)&&isGameOwner()&&house.computer?.playing){
    const resident=computerResident(house);
-   replay=null;slamAt=null;
-   if(key==='desk-slam')slamAt=Date.now();
-   else startReplay({seed:Date.now()%100000,resident,actor:house.computer.actor,level:2,damage:key==='screen-smash'?'screen':'keyboard'});
-   const take=slamAt||replay.startedAt;
-   setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&activeHouse()===house&&(slamAt||replay?.startedAt)===take),key==='desk-slam'?940:700);
+   rageBurst=null;
+   startReplay({seed:Date.now()%100000,resident,actor:house.computer.actor,level:2,damage:key==='screen-smash'?'screen':'keyboard'});
+   const take=replay;
+   setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&activeHouse()===house&&replay===take),700);
    preview();message.textContent='Trailer preview · No damage saved.';return true;
   }
   if(key==='replay'){startReplay(house.computer.broken);preview();}
@@ -356,7 +386,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(working)return;
   if(draft){if(hit?.kind==='cell')chooseCell(hit.cell);return;}
   if(hit?.kind==='resident'&&hit.id)inspected=hit.id;
-  pane=hit?.kind==='resident'?'resident':hit?.kind==='computer'?'computer':'house';message.textContent='';refresh();
+  panel.scrollTop=0;pane=hit?.kind==='resident'?'resident':hit?.kind==='computer'?'computer':'house';message.textContent='';refresh();
  }
  for(const input of residentInputs)input.onchange=()=>command('kingdom.house.assign',{houseId,slot:input.dataset.roomResident,resident:input.value||null},'House assignment saved.');
  inspector.onchange=()=>{inspected=inspector.value;refresh();};

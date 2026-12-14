@@ -67,7 +67,7 @@ export function arcadeFeatured(game,difficulty,wallet){
 
 const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.52],
  flag:['placeFlag',.8],reveal:['uiTap',.54],line:['drillPerfect',.42]};
-export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
+export function openArcadeGame(game,{mode,difficulty,sound,arcadeRankings,applyWallet}){
  if(game.id==='wordle')return openWordGame({sound,applyWallet,mode});
  const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound,game.id);
  dialog.className='arcade-game-dialog arcade-puzzle-dialog '+game.id+'-dialog';
@@ -121,7 +121,7 @@ export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
    const session=await gameSession();
    const {result:run}=await gameCommand('puzzle.begin',{game:game.id,difficulty,category},null);
    if(!dialog.open)return;
-   let assisted=false,done=false;
+   let assisted=false,done=false,refreshScores;
    const report=message=>{if(dialog.open&&root.contains(board))result.textContent=message};
    result.textContent=run.keysRemaining+' / 10 Demon Keys available today';
    const board=document.createElement('div');
@@ -136,6 +136,7 @@ export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
      try{
       const {result:reward,wallet}=await gameCommand('puzzle.finish',{token:run.token,answer},'changed',{requestId});
       applyWallet(wallet,reward.demonKeys,board,requestId);
+      refreshScores?.();
       report('Board clear! +'+reward.demonKeys+' Demon '+(reward.demonKeys===1?'Key':'Keys')+' · '+reward.keysRemaining+' / 10 left today');
      }catch(e){
       if(!root.contains(board))return;
@@ -167,6 +168,10 @@ export function openArcadeGame(game,{mode,difficulty,sound,applyWallet}){
     });
    }
    cleanup=game.mount(board,{run,difficulty,playSound,start,finish,testing});
+   if(game.id==='minesweeper'&&arcadeRankings){
+    board.querySelector('.minefield').insertAdjacentHTML('afterbegin',arcadeRankings.minesweeper());
+    refreshScores=arcadeRankings.mount(board);
+   }
   }catch(e){
    root.textContent=e.message+' ';
    const retry=document.createElement('button');retry.className='outline';retry.textContent='Try again';

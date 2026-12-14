@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {makeComputerConstruction} from './tower-construction.js';
 import {makeHouse} from './kingdom-model.js';
 import {makeResident} from './kingdom-cubes.js';
-import {makeKingdomComputer,animateKingdomComputer,computerSmashSeconds,computerDismountAt} from '../web/kingdom-computer-art.js';
+import {makeEmotion,makeKingdomComputer,animateKingdomComputer,computerSmashSeconds,computerDismountAt} from '../web/kingdom-computer-art.js';
 import {houseGeometry,houseRoomCells} from '../web/kingdom-house-layout.js';
 
 const baseHouse=houseGeometry(1);
@@ -51,12 +51,12 @@ function makePlacementGrid(){
   for(const cell of cells){
    const x=(cell.x/width+1)*dx+4,y=(cell.z-depth/2-back)/depth*dz+4;
    const w=dx-8,h=dz-8,active=cell.id===selected;
-   ctx.fillStyle=active?'rgba(88,236,199,.36)':'rgba(19,54,61,.23)';
-   ctx.strokeStyle=active?'#afffec':'rgba(232,249,232,.68)';ctx.lineWidth=active?5:2;
+   ctx.fillStyle=active?'rgba(157,255,34,.41)':'rgba(0,98,202,.24)';
+   ctx.strokeStyle=active?'#d3ff5a':'rgba(232,249,255,.85)';ctx.lineWidth=active?5:2;
    ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.fill();ctx.stroke();
-   ctx.fillStyle=active?'#153e3d':'rgba(19,35,42,.85)';
+   ctx.fillStyle=active?'#143208':'#06245d';
    ctx.beginPath();ctx.roundRect(x+8,y+h-45,42,35,5);ctx.fill();
-   ctx.fillStyle=active?'#c4ffe9':'#f2f9ef';ctx.font='bold 24px system-ui, sans-serif';
+   ctx.fillStyle=active?'#cdff43':'#fff';ctx.font='24px "Kingdom Print", sans-serif';
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(cell.id+1),x+29,y+h-27);
   }
   texture.needsUpdate=true;
@@ -100,8 +100,8 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  const gridPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-positionGrid.grid.position.y);
  const hitRay=new THREE.Ray(),inverse=new THREE.Matrix4(),hitBox=new THREE.Box3(),hitPoint=new THREE.Vector3();
  const actors=Array.from({length:2},()=>{
-  const actor={...makeResident(),standing:new THREE.Group(),id:null};
-  scene.add(actor.standing);actor.standing.add(actor.resident);actor.resident.visible=false;
+  const actor={...makeResident(),standing:new THREE.Group(),anger:makeEmotion('anger'),id:null};
+  scene.add(actor.standing);actor.standing.add(actor.resident,actor.anger);actor.resident.visible=false;
   return actor;
  });
  const standingSpots=actors.map(()=>new THREE.Vector3());
@@ -181,7 +181,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
    controls.target.copy(viewBeforeReplay.target);camera.position.copy(viewBeforeReplay.position);
    camera.zoom=viewBeforeReplay.zoom;camera.updateProjectionMatrix();controls.update();viewBeforeReplay=null;
   }
-  playing=Boolean(state.playing&&player?.skin?.id);visual.rage=Number(state.rage)||0;visual.calm=state.calm;visual.slamAt=state.slamAt;
+  playing=Boolean(state.playing&&player?.skin?.id);visual.rage=Number(state.rage)||0;visual.rageBurst=state.rageBurst;visual.slamAt=state.slamAt;
   const hasComputer=Boolean(deskCell),nextComputer=level===2?2:1;
   if(hasComputer&&stationLevel!==nextComputer){
    for(const actor of actors)actor.standing.add(actor.resident);
@@ -229,7 +229,7 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
  function positionResident(actor,entry,spot,seat,dismountTime,seconds,reducedMotion){
   const visible=Boolean(entry?.skin?.id);
   actor.id=visible?entry.id:null;
-  actor.resident.visible=visible;
+  actor.resident.visible=visible;actor.anger.visible=false;
   if(!visible){
    if(actor.resident.parent!==actor.standing)actor.standing.add(actor.resident);
    return;
@@ -246,7 +246,21 @@ export function createHouseInterior(renderer,canvas=renderer.domElement,clock=Da
   const breath=reducedMotion?0:Math.sin(seconds*2.5+spot.x);
   body.scale.set(1-breath*.007,1+breath*.009,1-breath*.007);
   body.rotation.set(0,reducedMotion?0:.115*Math.sin(seconds*.75),0);
-  body.position.set(0,-(body.userData.restBounds?.min.y??-.5)*body.scale.y,0);
+  const burst=visual.rageBurst;
+  const p=burst?.resident===entry.id?(Date.now()-burst.startedAt)/2400:1;
+  let jump=0;
+  if(p>=0&&p<1){
+   const strength=reducedMotion?0:Math.min(1,(1-p)*3);
+   const hop=Math.min(2,p*3);
+   jump=4*(hop%1)*(1-hop%1)*strength*(hop<1 ? .55 : .36);
+   body.rotation.z=.17*Math.sin(44*p)*strength;
+   body.scale.y+=.18*jump-.18*strength*Math.exp(-Math.pow((p-.34)*28,2));
+   body.scale.x=1/Math.sqrt(body.scale.y);
+   actor.anger.visible=true;actor.anger.position.set(.64,1.44+jump,.18);
+   actor.anger.scale.setScalar(3.9+.65*Math.sin(29*p)*strength);
+   actor.anger.rotation.z=.22*Math.sin(24*p)*strength;
+  }
+  body.position.set(0,jump-(body.userData.restBounds?.min.y??-.5)*body.scale.y,0);
  }
  function updateRoom(seconds,reducedMotion){
   const now=clock(),replayTime=replay?(Date.now()-replay.startedAt)/1000:Infinity;

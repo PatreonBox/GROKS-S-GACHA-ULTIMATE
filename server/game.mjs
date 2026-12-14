@@ -2,7 +2,8 @@ import {mineWalletRate} from '../web/mine-economy.js';
 import {marketView,fillOrder,profilePortfolio} from './gd-invest.mjs';
 import {armySeries} from '../web/army-trilogy.js';
 import {publicGameStats,equippedLook} from '../web/profile-cosmetics.js';
-import {maxKingdom,toggleKingdomRage} from './kingdom-admin.mjs';
+import {maxKingdom} from './kingdom-admin.mjs';
+import {maxResidentRage} from '../web/kingdom-computer.js';
 import {inviteDetails} from './referrals.mjs';
 import {activeFeedCopies} from '../web/card-feeding.js';
 import {recordPackPresence,validPackTab} from '../web/pack-stock.js';
@@ -408,7 +409,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
     }
     result={enabled:args.enabled};
    }else if(kingdomControls){
-    try{result=action==='admin.kingdom.max'?maxKingdom(wallet,now):toggleKingdomRage(wallet,args.enabled,now)}
+    try{result=action==='admin.kingdom.max'?maxKingdom(wallet,now):maxResidentRage(wallet,args,now)}
     catch(e){reject(e.message)}
    }else if(testing)result=finishAdminConstruction(wallet,now);
    else if(action==='admin.training.unlock'){

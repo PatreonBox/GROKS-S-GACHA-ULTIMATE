@@ -258,7 +258,7 @@ function makeGlass(x,y,z,w,h,upgraded){
  mesh.name='computer-glass';mesh.position.set(x,y,z);return mesh;
 }
 
-function makeEmotion(type){
+export function makeEmotion(type){
  const part=furnitureParts();
  if(type==='anger'){
   for(let i=0;i<4;i++){

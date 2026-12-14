@@ -465,93 +465,124 @@ body:has(#gameMain:not([hidden]) > #kingdomRoom:not([hidden])) > footer{display:
 .kingdom-star-currency img{height:17px;width:17px;object-fit:contain}
 .kingdom-star-currency b{color:#ffdf83;font-variant-numeric:tabular-nums}
 .kingdom-detail [data-production-time]{display:block;margin:3px 0;color:#b9dce3;font-variant-numeric:tabular-nums}
-.kingdom-frame.inside-house{display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,320px);background:#131c29}
+.kingdom-frame.inside-house{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,23vw,360px);grid-template-rows:minmax(0,1fr);background:#131c29}
 .kingdom-frame.inside-house>canvas{grid-area:1/1;min-width:0;min-height:0;cursor:pointer}
-.kingdom-frame.inside-house>:not(canvas,.kingdom-room-panel,.room-placement-hud){display:none!important}
-.kingdom-room-panel{grid-area:1/2;padding:clamp(12px,1.6vw,22px);min-width:0;min-height:0;overflow:auto;color:#eff7f8;background:linear-gradient(155deg,#22343f,#151c2b 65%);border-left:1px solid #436475}
-.kingdom-room-panel h2,.kingdom-room-chooser h2{font:800 clamp(20px,2vw,29px)/1.05 var(--game-font);margin:0}
-.kingdom-room-panel h3{margin:12px 0 2px;font-size:1rem}
-.room-heading,.kingdom-room-chooser header{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-bottom:14px}
+.kingdom-frame.inside-house>:not(canvas,.kingdom-room-panel,.room-placement-hud,.room-camera){display:none!important}
+.kingdom-room-panel,.kingdom-room-chooser{
+ --game-font:var(--gd-print-font);font:14px/1.4 var(--game-font);
+ color:#fff4d6;text-shadow:0 2px #421c0e;letter-spacing:.01em
+}
+.kingdom-room-panel{
+ grid-area:1/2;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+ padding:12px;border:solid transparent;border-width:16px 8px 17px;
+ background:var(--gd-panel-art) center / 100% 100% no-repeat border-box;box-shadow:-3px 0 6px #140a0880;
+ scrollbar-width:thin;scrollbar-color:#ffc95c #47200f
+}
+.kingdom-room-panel [hidden],.room-placement-hud[hidden]{display:none!important}
+.room-heading,.kingdom-room-chooser header{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:12px}
 .room-heading>div{min-width:0}
-.room-heading [data-room-level]{display:block;margin-top:4px;color:#ffdf94;font-size:.85rem}
-.room-heading button[data-furnish="exit"],.kingdom-room-chooser button[data-furnish="close-chooser"]{
- display:grid;place-items:center;flex:none;width:48px;height:48px;padding:2px;border:0;background:transparent;
+.room-heading h2,.kingdom-room-chooser h2{font:800 clamp(21px,1.65vw,26px)/1.05 var(--game-font);margin:0}
+.room-heading [data-room-level]{display:block;margin-top:3px;color:#ffdf6a;font-size:14px}
+.room-heading button[data-furnish=exit],.kingdom-room-chooser button[data-furnish=close-chooser]{
+ display:grid;place-items:center;flex:none;width:44px;height:44px;padding:2px;border:0;background:transparent
 }
-.room-heading [data-furnish="exit"] img,.kingdom-room-chooser [data-furnish="close-chooser"] img{width:100%;height:100%;object-fit:contain}
-.room-house-stats{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;margin:0 0 8px}
-.room-house-stats dd{display:flex;align-items:center;gap:4px;margin:0;font-size:.94rem;font-variant-numeric:tabular-nums}
-.room-house-stats dd :is(img,svg){display:block;width:21px;height:21px;object-fit:contain;flex:none}
-.room-house-stats dd svg{color:#c6d4df}
+.room-heading [data-furnish=exit] img,.kingdom-room-chooser [data-furnish=close-chooser] img{width:100%;height:100%;object-fit:contain}
+.room-inspectors,.room-cells,.room-placement-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.room-inspectors{margin:0 0 14px}
+body #kingdomRoom .kingdom-room-panel :is(.outline,nav button),body .kingdom-room-chooser .outline{
+ font:normal 14px/1.27 var(--gd-print-font);padding:9px 8px;min-height:43px;min-width:0;
+ color:white;text-shadow:-1px 0 #24152c,1px 0 #24152c,0 -1px #24152c,0 2px #24152c;
+ display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;
+}
+body #kingdomRoom .kingdom-room-panel .room-inspectors button{flex-direction:column;gap:4px;padding:6px 0 8px;font-size:clamp(10px,.76vw,12px);--gd-plate:var(--gd-blue)}
+.room-inspectors :is(img,svg){width:33px;height:27px;object-fit:contain}
+body #kingdomRoom .room-inspectors [data-furnish=computer]{--gd-plate:var(--gd-violet)}
+body #kingdomRoom .kingdom-room-panel :is(.room-inspectors,.room-cells) [aria-pressed=true]{--gd-plate:var(--gd-green)}
+body #kingdomRoom .kingdom-room-panel button[data-build-blocked]{--gd-plate:var(--gd-gray)}
+body #kingdomRoom .kingdom-room-panel button:disabled{filter:grayscale(.82) brightness(.75);cursor:default}
+.kingdom-room-panel [data-pane]{
+ padding:11px;border-radius:10px;background:#4d210e99;box-shadow:inset 0 2px 2px #3414047a,0 1px #ffbe7a78
+}
+.kingdom-room-panel h3{margin:0 0 6px;color:white;font:normal 18px/1.23 var(--game-font);overflow-wrap:anywhere}
+.kingdom-room-panel p{margin:6px 0 10px}
+.kingdom-room-panel small,.kingdom-room-panel p,.kingdom-room-panel label{font-size:13px}
+.room-house-stats{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 11px;padding-bottom:10px;border-bottom:2px solid #361b1080}
+.room-house-stats dd{display:flex;align-items:center;flex-direction:column;gap:4px;margin:0;color:#fff;font-size:16px}
+.room-house-stats dd :is(img,svg){display:block;width:24px;height:24px;object-fit:contain;color:#6cfaff}
 .room-slot-heading{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
-.room-slot-heading small{color:#a7c2cc}
-.kingdom-room-panel label{display:grid;gap:5px;color:#c5d5e1;font-size:.87rem}
-.kingdom-room-panel label[hidden]{display:none}
-.kingdom-room-panel label+label{margin-top:8px}
-.kingdom-room-panel select{width:100%;padding:7px;background:#142032;color:#f5fbff;border:1px solid #4e687d;border-radius:6px}
-.kingdom-room-panel progress,.kingdom-detail .gem-production{width:100%;height:9px;accent-color:#77dbc8}
-.kingdom-room-panel [data-room-time]{display:block;margin-top:5px;color:#abc8d3;font-variant-numeric:tabular-nums}
-.room-actions,.room-cells{display:flex;gap:6px;flex-wrap:wrap}
-.room-actions:not(:empty){margin:8px 0}
-.room-actions button,.room-heading button,.room-cells button{min-height:34px;padding:5px 9px}
-.room-cells{display:grid;grid-template-columns:repeat(3,1fr);margin:9px 0}
-.room-cells [aria-pressed="true"]{background:#285f57;border-color:#a2eed7;color:#e0fff1}
-.room-placement-hud[hidden]{display:none}
-.room-placement-hud{
- grid-area:1/1;position:relative;z-index:3;min-width:0;min-height:0;pointer-events:none
+.room-slot-heading small,.kingdom-room-panel [data-room-time]{color:#ffdc60;font-size:12px}
+.kingdom-room-panel label{display:grid;gap:5px;color:#fff}
+.kingdom-room-panel label+label{margin-top:10px}
+body #kingdomRoom .kingdom-room-panel select{
+ width:100%;min-width:0;min-height:42px;padding:8px 28px 8px 10px;cursor:pointer;font:14px/1.3 var(--game-font);
+ background-color:#34190f;color:#fff3c4;border:2px solid #ce8b48;border-radius:8px;box-shadow:inset 0 3px #1507027a,0 2px #30190f
 }
-.room-placement-guide{
- position:absolute;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);
- display:grid;gap:3px;padding:7px 13px;text-align:center;color:#f3f8f4;
- background:#15232ce8;border:1px solid #7a9f95;border-radius:10px;box-shadow:0 3px 10px #0c172963
-}
-.room-placement-guide strong{font:800 1.2rem/1.05 var(--game-font)}
-.room-placement-guide small{color:#ffdf8d;font-size:.8rem}
-.room-placement-guide p{margin:0;color:#d7e8e4;font-size:.78rem}
-.room-placement-guide .placement-error{color:#ffb5a8}
-.room-placement-actions{
+.kingdom-room-panel progress{width:100%;height:16px;accent-color:#43deff}
+.kingdom-detail .gem-production{width:100%;height:9px;accent-color:#77dbc8}
+.kingdom-room-panel [data-mood]{accent-color:#ffa728}
+.kingdom-room-panel [data-mood].furious{accent-color:#ff4936;filter:drop-shadow(0 0 4px #ff6b00)}
+.kingdom-room-panel [data-room-time]{display:block;margin:4px 0 0}
+body #kingdomRoom .kingdom-room-panel .room-furniture{margin-top:14px;--gd-plate:var(--gd-blue);gap:9px;width:100%;text-align:left}
+.room-furniture .desk-icon{width:38px;flex:none}
+.room-furniture small{display:block;font-size:11px;margin-top:3px;color:#dbfaff}
+.room-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.room-actions button{flex:1 1 100%;--gd-plate:var(--gd-blue)}
+.room-actions [data-furnish=play],.room-actions [data-furnish=collect]{flex-basis:45%}
+.room-actions :is([data-furnish=play],[data-furnish=resident-play],[data-furnish=place],[data-furnish=buy],[data-furnish=repair]){--gd-plate:var(--gd-green)}
+.room-actions :is([data-furnish=collect],[data-furnish=upgrade]){--gd-plate:var(--gd-orange)}
+.room-actions :is([data-furnish=skip],[data-furnish=relocate]){--gd-plate:var(--gd-violet)}
+.room-actions :is([data-furnish=keys-smash],[data-furnish=screen-smash]){order:1;--gd-plate:var(--gd-gray)}
+body #kingdomRoom .kingdom-room-panel .room-actions [data-furnish=max-rage]{--gd-plate:var(--gd-orange);--gd-face-tint:#ff5746;font-size:18px}
+body #kingdomRoom .room-actions [data-furnish=upgrade]{flex-wrap:wrap}
+.room-actions :is(img,svg),[data-room-placement-cost] :is(img,svg){width:16px;height:16px;vertical-align:middle}
+.room-cells{margin:12px 0}
+body #kingdomRoom .kingdom-room-panel .room-cells button{--gd-plate:var(--gd-blue);font-size:19px;padding:4px}
+body #kingdomRoom .kingdom-room-panel .room-cells button[aria-pressed=true]{color:#fffab5;border-color:#fff884;outline:2px solid #ffb500}
+.room-placement-hud{grid-area:1/1;position:relative;z-index:2;min-width:0;min-height:0;pointer-events:none;overflow:hidden}
+.room-placement-hud strong{
  position:absolute;left:clamp(min(7rem,50%),var(--placement-x,50%),max(50%,calc(100% - 7rem)));
- top:clamp(102px,calc(var(--placement-y,100%) + 38px),calc(100% - 68px));transform:translate(-50%,-50%);
- display:flex;gap:4px;width:max-content;padding:4px;background:#141c28ed;border:1px solid #78a094;border-radius:10px;
- box-shadow:0 5px 13px #0c1828a6;pointer-events:auto
+ top:clamp(25px,calc(var(--placement-y,0%) + 35px),max(25px,calc(100% - 91px)));transform:translate(-50%,-50%);
+ width:max-content;max-width:100%;padding:6px 12px;border:2px solid #e4ffbc;border-radius:9px;
+ background:#152111ed;box-shadow:0 2px 0 #110816;font:14px/1.25 var(--gd-print-font);color:#bdff54;text-align:center
 }
-.room-placement-actions button{
- display:flex;gap:4px;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 9px;
- border:1px solid #7a9caa;border-radius:7px;color:#edf8fa;background:linear-gradient(#46616d,#243b46);
- box-shadow:inset 0 1px #ffffff33;font:800 .78rem/1.1 var(--game-font);cursor:pointer
-}
-.room-placement-actions button[data-furnish="place"]{color:#152a17;background:linear-gradient(#b5f288,#6dbe54);border-color:#c8ff9e}
-.room-placement-actions button[data-furnish="cancel"]{color:#fff1ea;background:linear-gradient(#b85c54,#883b3b);border-color:#ffa693}
-.room-placement-actions button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.room-placement-actions button:disabled{opacity:.55;cursor:default}
-.room-placement-actions svg{width:18px;height:18px;flex:none}
-.room-placement-actions .room-turn{font-size:1.35rem;line-height:1}
-.room-feedback{font-size:.85rem;color:#badbd5;margin:7px 0}
+.room-placement-actions{grid-template-columns:44px 1fr 1.45fr}
+.room-placement-actions [data-furnish=cancel] img{width:38px;height:38px}
+body #kingdomRoom .kingdom-room-panel [data-furnish=cancel]{padding:1px;background:transparent;border:none;box-shadow:none}
+.room-placement-actions :is(img,svg){width:18px;height:18px;object-fit:contain}
+.room-placement-actions .room-turn{font:900 22px/1 sans-serif}
+.room-placement-actions [data-furnish=place]{--gd-plate:var(--gd-green)}
+.room-placement-actions [data-furnish=rotate]{--gd-plate:var(--gd-violet)}
+.kingdom-room-panel [data-room-placement-cost],.kingdom-room-panel .room-feedback{color:#ffdb5d}
+.kingdom-room-panel .placement-error{color:#ffb699}
 .room-feedback:empty{display:none}
-.kingdom-room-chooser{padding:20px;width:min(390px,calc(100vw - 24px));color:#eef9f7;background:#1a2837;border:1px solid #578578;border-radius:12px}
+.kingdom-room-chooser{padding:18px;width:min(400px,calc(100vw - 24px))}
 .kingdom-room-chooser::backdrop{background:#090e17bc}
-[data-room-houses]{display:grid;gap:8px}
-[data-room-houses] button{text-align:left;min-height:42px}
-@media(max-width:700px) and (orientation:portrait),(max-width:480px){
- .kingdom-frame.inside-house{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(100px,1fr) auto}
- .kingdom-room-panel{grid-area:2/1;max-height:46dvh;padding:10px 13px;border-left:0;border-top:1px solid #436475}
- .room-heading{margin-bottom:7px}.kingdom-room-panel select{font-size:16px}
-}
-@media(max-width:480px){
- .room-placement-guide{top:7px;padding:6px 9px}
- .room-placement-actions{top:clamp(95px,calc(var(--placement-y,100%) + 33px),calc(100% - 77px))}
+[data-room-houses]{display:grid;gap:9px}
+[data-room-houses] button:not(:disabled){--gd-plate:var(--gd-blue)}
+@media(max-width:700px) and (orientation:portrait),(max-width:535px){
+ .kingdom-frame.inside-house{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ .kingdom-room-panel{grid-area:2/1;max-height:45dvh;padding:5px 9px}
+ .room-heading,.room-inspectors,.room-house-stats{margin-bottom:6px}
+ .room-heading>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .room-house-stats dd{flex-direction:row;justify-content:center}
+ .room-house-stats{padding-bottom:6px}
+ .kingdom-room-panel [data-pane]{padding:7px}
+ body #kingdomRoom .kingdom-room-panel select{font-size:16px}
+ body #kingdomRoom .kingdom-room-panel .room-inspectors button{min-height:42px;padding:4px}
+ .room-inspectors :is(img,svg){height:21px}
+ .room-cells{margin:7px 0}
+ body #kingdomRoom .kingdom-room-panel .room-cells button{min-height:35px;font-size:16px}
+ .kingdom-room-panel:has([data-pane=placement]:not([hidden])) .room-heading{display:none}
+ .kingdom-room-panel [data-pane=placement] h3{display:inline-block;margin:0 6px 0 0;font-size:15px}
+ .kingdom-room-panel [data-pane=placement] p{font-size:11px;margin:4px 0 7px}
+ .kingdom-room-panel [data-pane=placement] [data-tile-hint]{display:none}
+ .kingdom-room-panel:has([data-pane=placement]:not([hidden])){max-height:49dvh}
+ .room-placement-hud strong{top:21px;left:50%;font-size:12px}
 }
 .room-camera{display:none}
 .kingdom-frame.inside-house>.room-camera{display:flex!important;grid-area:1/1;align-self:end;justify-self:center;position:relative;z-index:2;gap:2px;margin:8px;padding:3px;background:#142332e8;border:1px solid #4f716e;border-radius:9px}
 .room-camera button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:6px;color:#e0f4f3}
 .room-camera svg{width:24px;height:24px}
-.room-inspectors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0 0 12px}
-.room-inspectors button{display:flex;flex-direction:column;gap:3px;min-height:48px;padding:3px 0;border:1px solid transparent;background:transparent;color:#e0e9ef;font-size:.78rem}
-.room-inspectors :is(img,svg){width:26px;height:24px;object-fit:contain}
-.room-inspectors svg{color:#a3e0ed}
-.room-inspectors [aria-pressed=true],.room-camera [aria-pressed=true]{background:#275953;border-color:#7fdac4}
-.room-inspectors button:disabled{opacity:.48}
-.kingdom-room-panel [data-pane] p{margin:8px 0;font-size:.91rem}
-.kingdom-room-panel [data-mood]{accent-color:#f6a04f}
 .kingdom-frame.inside-house canvas{touch-action:none;cursor:grab}
 .kingdom-frame.inside-house canvas:active{cursor:grabbing}
 .kingdom-upgrade [data-skip-construction]:not([hidden]){display:inline-flex;justify-self:start;align-items:center;gap:.4em}

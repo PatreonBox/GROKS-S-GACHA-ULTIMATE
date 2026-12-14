@@ -74,8 +74,9 @@ function sessionRage(pc,now){
  return Math.round(Math.min(99,Math.max(0,wave(seconds)+(pc.startRage-wave(0))*Math.exp(-seconds/40))));
 }
 export function residentRage(wallet,resident,now=Date.now()){
- if(!resident||wallet.kingdom?.rageEnabled===false)return 0;
+ if(!resident)return 0;
  const key=actorKey(wallet,resident),house=housesOf(wallet).find(h=>h.computer?.playing&&h.computer.actor===key),pc=house?.computer;
+ if(wallet.kingdom?.residentMoods?.[key]?.burstUntil>now)return 100;
  if(pc?.playing&&pc.actor===key&&Number.isFinite(pc.sessionStart)){
   const plan=computerPlan(house,now);
   if(plan.stopAt!==null&&now>=plan.stopAt){
@@ -88,7 +89,7 @@ export function residentRage(wallet,resident,now=Date.now()){
 }
 function startSession(wallet,house,now,resident=computerResident(house)){
  const pc=house.computer,key=actorKey(wallet,resident);
- pc.resident=resident;pc.calm=wallet.kingdom.rageEnabled===false;
+ pc.resident=resident;pc.calm=false;
  pc.actor=key;pc.startRage=cool(wallet.kingdom.residentMoods?.[key],now);
  pc.sessionStart=now;pc.sessionSeed=Math.floor(random()*2**30);pc.playing=true;pc.since=now;
 }
@@ -145,6 +146,16 @@ export function stopHouseSession(house,now,wallet){
 }
 export function settleHouseComputers(wallet,now){
  const changed=[];
+ // Retire the old test switch. Bank protected time before normal play resumes.
+ if(wallet.kingdom&&Object.hasOwn(wallet.kingdom,'rageEnabled')){
+  for(const home of computerHouses(wallet)){
+   const pc=home.computer;
+   if(!pc.calm)continue;
+   if(pc.playing){bank(wallet,home,now);pc.startRage=0;pc.sessionStart=now;}
+   pc.calm=false;changed.push(home.id);
+  }
+  delete wallet.kingdom.rageEnabled;
+ }
  for(const house of housesOf(wallet)){
   const pc=house.computer;
   if(!pc)continue;
@@ -258,19 +269,23 @@ export function collectHouseStars(wallet,{houseId},now){
  return {houseId,earned};
 }
 
-export function prepareMaxComputer(house,now,enabled){
+export function prepareMaxComputer(house,now){
  const pc=house.computer??={cell:1,rotation:0,work:0,stored:0};
  if(pc.broken||!Number.isFinite(pc.safeMs)||!pc.safeMs)newDamageClock(pc);
  delete pc.broken;delete pc.construction;delete pc.waitingForClaim;
- Object.assign(pc,{level:2,playing:false,since:now,calm:!enabled});
+ Object.assign(pc,{level:2,playing:false,since:now,calm:false});
 }
-export function setComputerRage(wallet,enabled,now){
- const kingdom=wallet.kingdom??={};
- for(const house of computerHouses(wallet)){
-  const pc=house.computer;
-  if(pc.playing)bank(wallet,house,now);
-  pc.calm=!enabled;
-  if(pc.playing){pc.startRage=0;pc.sessionStart=now}
+// Admin action only. Rage changes mood, never the damage clock or Stars.
+export function maxResidentRage(wallet,{houseId,resident},now){
+ const home=houseOnPlot(wallet,houseId);
+ if(!arrived(wallet,resident))throw Error('Choose a current resident.');
+ const assigned=housesOf(wallet).find(h=>houseResidents(h).includes(resident));
+ if(assigned&&assigned!==home)throw Error('That resident lives in another house.');
+ settleHouseComputers(wallet,now);
+ const key=actorKey(wallet,resident),pc=home.computer;
+ (wallet.kingdom.residentMoods??={})[key]={at:now,value:100,burstUntil:now+4000};
+ if(pc?.playing&&pc.actor===key){
+  pc.startRage=100;pc.sessionStart=now;
  }
- kingdom.rageEnabled=enabled;
+ return {houseId,resident,rage:100};
 }
