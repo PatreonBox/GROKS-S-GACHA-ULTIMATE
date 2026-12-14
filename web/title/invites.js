@@ -143,7 +143,7 @@ export function invitationPanel(params){
   const {invited,earned,maximum,bonus,friends}=data;
   if(previous?.code===data.code&&previous.invited<invited)announce(data,invited-previous.invited);
   if(!previous){
-   if(data.referred)notice.textContent='Invite accepted! Your friend earned 10 Demon Keys.';
+   if(data.referred)notice.textContent='Invite accepted! You get +3 Demon Keys and your friend gets +10 at launch.';
    else if(initial==='unused'||ref)notice.textContent='Only a new player’s first Discord sign-in can count.';
    else notice.textContent='';
   }

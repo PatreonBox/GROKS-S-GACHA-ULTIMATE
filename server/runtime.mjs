@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {brotliDecompressSync} from 'node:zlib';
 import {timingSafeEqual} from 'node:crypto';
 import {readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
@@ -8,7 +9,7 @@ import worker,{launchFilm,releaseMusic,scheduleLaunch,settleSeason,settleInactiv
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
-import {countdownInvites} from './referrals.mjs';
+import {countdownInvites,inviteAvailable} from './referrals.mjs';
 import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
 import {activeBan,banResponse} from './ban-status.mjs';
@@ -138,6 +139,7 @@ const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
 const titleAssets=new Set([
+ '/title/kingdom-share.jpg',
  ...releaseMusic.map(track=>track.src),'/title/launch-trailer.mp4','/title/launch-mobile.mp4','/title/launch-lite.mp4','/title/launch-hd.mp4','/title/premiere.js','/title/premiere.css','/title/lineup.js','/title/opening.js','/title/player.js','/title/festival.js','/title/festival.css','/title/invites.js','/title/invites.css','/title/celebration.js','/title/opening-victory.mp3','/assets/ui/demon-key.svg',
  '/credits','/title/credits.css','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3','/arcade-audio/music/gdk-menu.mp3',
  '/interface-art/kingdom-panel.svg','/interface-art/kingdom-print.woff2','/assets/gd-star.png','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',
@@ -145,16 +147,44 @@ const titleAssets=new Set([
  ...['green','blue','gray'].map(name=>'/assets/ui/buttons/plate-'+name+'.webp'),
  ...['close','trade-arrows','players','exit','discord','music-on','music-off','game-play','settings-cog','card-index-book'].map(name=>'/assets/ui/'+name+'.webp')
 ]);
+// Only the static template is shared. Render previews without cookies, player
+// names or arbitrary query parameters, keeping the invite on the shared URL.
+let titleTemplate;
 async function titleScreen(request,restricted,account){
- const page=await worker.fetch(new Request(new URL('/title/index.html',request.url),{method:request.method}),{});
+ if(!titleTemplate){
+  const page=await worker.fetch(new Request(new URL('/title/index.html',request.url)),{});
+  const bytes=Buffer.from(await page.arrayBuffer());
+  const html=(page.headers.get('Content-Encoding')==='br'?brotliDecompressSync(bytes):bytes).toString('utf8');
+  titleTemplate={headers:page.headers,status:page.status,html};
+ }
+ const page=titleTemplate;
  const headers=new Headers(page.headers);
+ headers.delete('Content-Encoding');
+ headers.delete('Content-Length');
  headers.set('Cache-Control','private, no-store');
  // The membership POST redirects to Discord for explicit consent.
  headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self' blob:; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self' https://discord.com/oauth2/authorize");
  // Keep the same-origin POST origin for the logout form, and omit external referrers.
  headers.set('Referrer-Policy','same-origin');
  if(restricted)headers.set('X-Robots-Tag','noindex, nofollow');
- return new Response(page.body,{headers,status:restricted?(account?403:401):page.status});
+ const code=new URL(request.url).searchParams.get('ref')?.replace(/[-\s]/g,'').toLowerCase();
+ const invite=/^[a-f0-9]{20}$/.test(code||'')&&inviteAvailable(sqlite,code,launch?.status==='scheduled');
+ const url=publicUrl.origin+'/'+(invite?'?ref='+code:'');
+ const title=invite?'You’re invited to GDKingdom':'GDKingdom | Play online';
+ const description=invite?'Join with this invite on your first Discord sign-in to get 3 Demon Keys. Your friend gets 10.':
+  'Collect Geometry Dash level cards, trade with friends, battle rivals and build your own kingdom.';
+ const image=publicUrl.origin+'/title/kingdom-share.jpg';
+ const preview=`<meta name="description" content="${description}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${image}">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${description}">
+<meta name="twitter:image" content="${image}">
+${invite?'<meta name="gdk-invite" content="available">':''}`;
+ const html=page.html.replace('</title>',()=>'</title>\n'+preview);
+ return new Response(request.method==='HEAD'?null:html,{headers,status:restricted?(account?403:401):page.status});
 }
 function privateResponse(request,url,account){
  const status=account?403:401;

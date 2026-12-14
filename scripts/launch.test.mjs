@@ -293,7 +293,7 @@ test('Countdown Discord verification saves 15 keys once, independent of referral
  assert.equal(countdownInvites(sqlite,friend).discordVerified,true);
  now=opening;
  assert.equal(launch.check(),true);
- for(const [who,total] of [[id,55],[friend,45]]){
+ for(const [who,total] of [[id,55],[friend,48]]){
   const live=profile(who);
   const results=await Promise.all([1,2,3].map(()=>grantDiscordKeyBonus(DB,live,who,now)));
   assert.deepEqual(results.flatMap(r=>r.keyBonus?[r.keyBonus]:[]),[{keys:15}]);
@@ -302,6 +302,7 @@ test('Countdown Discord verification saves 15 keys once, independent of referral
   const notes=await playerNotifications(DB,live.player_id);
   assert.equal(notes.list.filter(n=>n.kind==='discord-key-bonus').length,1);
   assert.equal(notes.list.filter(n=>n.kind==='referral').length,who===id?1:0);
+  assert.equal(notes.list.filter(n=>n.kind==='invite-gift').length,who===friend?1:0);
  }
  assert.equal(scheduleLaunch(DB,opening,()=>now+2).check(),false);
  assert.equal((await verify(joined.session)).result,'verified');

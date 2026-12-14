@@ -2,6 +2,7 @@ import {ico} from './icons.js';
 import {demonKeyDiscordBonus} from './demon-keys.js';
 
 const kindContent={
+ 'invite-gift':['Welcome gift','demonKey',()=>'+3 Demon Keys for joining through a friend’s invite.'],
  'referral':['Friend joined','demonKey',name=>'+10 Demon Keys for inviting '+(name?'@'+name:'a new player')+'.'],
  'trade-request':['New trade request','exchange',name=>(name||'A player')+' sent you a trade offer.'],
  'trade-accepted':['Trade accepted','check',name=>(name||'The other player')+' accepted your trade.'],

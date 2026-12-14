@@ -4,7 +4,7 @@ import {newWallet} from '../web/game-rules.js';
 import {rewardDemonKeys,keyLimit,initDemonKeys} from '../web/demon-keys.js';
 import {one} from './game-http.mjs';
 
-const maximum=10,bonus=10;
+const maximum=10,bonus=10,friendBonus=3;
 const codeForPlayer=()=>crypto.randomUUID().replaceAll('-','').slice(0,20);
 const friendsQuery=`SELECT CASE WHEN json_extract(p.wallet,'$.profileHidden')=1 THEN NULL ELSE d.username END AS username,
  s.joined_at AS joinedAt,s.paid_at AS paidAt
@@ -30,22 +30,25 @@ export async function inviteDetails(db,record){
  return details(data.code,results);
 }
 
-function playerFor(sql,id,now){
+function playerFor(sql,id,now,invited=false){
  const owner='discord:'+id;
  const player=sql.prepare('SELECT player_id FROM game_profiles WHERE owner=?').get(owner);
  if(player)return player.player_id;
- const uuid=crypto.randomUUID();
+ const uuid=crypto.randomUUID(),wallet=newWallet();
+ if(invited)rewardDemonKeys(wallet,friendBonus);
  sql.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
-  .run(uuid,owner,serializeWallet(newWallet()),now);
+  .run(uuid,owner,serializeWallet(wallet),now);
+ if(invited)receipt(sql,uuid,now,friendBonus);
  return uuid;
 }
 
-export function validCountdownCode(sql,code){
+export function inviteAvailable(sql,code,countdown){
  const row=sql.prepare(`SELECT p.banned_at,p.banned_until FROM game_invite_codes c JOIN game_profiles p USING(player_id)
   WHERE c.code=? AND p.owner LIKE 'discord:%' AND (SELECT COUNT(*) FROM game_invite_signups s
-   WHERE s.inviter_id=p.player_id AND s.launch_reward=1)<?`).get(code,maximum);
+   WHERE s.inviter_id=p.player_id AND (s.launch_reward=1 OR ?=0))<?`).get(code,Number(countdown),maximum);
  return !!row&&!activeBan(row);
 }
+export const validCountdownCode=(sql,code)=>inviteAvailable(sql,code,true);
 
 // This runs in the sign-in transaction, including when no code was supplied.
 export function registerCountdown(sql,id,now){
@@ -68,16 +71,23 @@ export function countdownInvites(sql,id){
   referred:!!sql.prepare('SELECT 1 FROM game_invite_signups WHERE friend_id=? AND inviter_id IS NOT NULL AND launch_reward=1').get(player)};
 }
 
+function receipt(sql,player,now,amount){
+ return sql.prepare(`INSERT INTO game_notifications(player_id,kind,created_at,referral_bonus)
+  VALUES(?,'discord-key-bonus',?,?)`).run(player,now,amount).lastInsertRowid;
+}
 function notify(sql,player,identity,now){
- const receipt=sql.prepare(`INSERT INTO game_notifications(player_id,kind,created_at,referral_bonus)
-  VALUES(?,'discord-key-bonus',?,?)`).run(player,now,bonus);
+ const notification=receipt(sql,player,now,bonus);
  sql.prepare('UPDATE game_invite_signups SET paid_at=?,notification_id=? WHERE identity_hash=?')
-  .run(now,receipt.lastInsertRowid,identity);
+  .run(now,notification,identity);
 }
 
 // Called within the opening transaction, on a fresh wallet. No reward is
 // spendable in the playtest and a rollback also removes its notification.
 export function grantLaunchInvites(sql,player,wallet,now){
+ if(sql.prepare('SELECT 1 FROM game_invite_signups WHERE friend_id=? AND inviter_id IS NOT NULL AND launch_reward=1').get(player)){
+  rewardDemonKeys(wallet,friendBonus);
+  receipt(sql,player,now,friendBonus);
+ }
  const pending=sql.prepare(`SELECT identity_hash FROM game_invite_signups
   WHERE inviter_id=? AND launch_reward=1 AND paid_at IS NULL ORDER BY joined_at LIMIT 10`).all(player);
  for(const row of pending){
@@ -111,7 +121,7 @@ export function recordSignup(sql,identity,id,code,now,countdown=false,browser=nu
    .run(serializeWallet(wallet),now,inviter.player_id);
   notify(sql,inviter.player_id,identity,now);
  }
- const friend=playerFor(sql,id,now);
+ const friend=playerFor(sql,id,now,!countdown);
  sql.prepare('UPDATE game_invite_signups SET inviter_id=?,friend_id=?,joined_at=?,launch_reward=? WHERE identity_hash=?')
   .run(inviter.player_id,friend,now,Number(countdown),identity);
  return true;

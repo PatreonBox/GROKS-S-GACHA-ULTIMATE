@@ -231,6 +231,8 @@ async function start(){
   if((locked||countdown)&&!el('premiere').open)nextCheck=setTimeout(start,locked?10000:60000);
   const reason=params.get('discord');
   let message=Object.hasOwn(notices,reason)?notices[reason]:'';
+  if(!message&&!signedIn&&!locked&&!countdown&&document.querySelector('meta[name="gdk-invite"]'))
+   message='Friend invite! Get +3 Demon Keys on your first Discord sign-in.';
   if(params.has('account_deleted'))message='Account deleted. You can start again in 3 days.';
   if(signedIn&&restricted&&!countdown)message=notices.restricted;
   notice.textContent=message;

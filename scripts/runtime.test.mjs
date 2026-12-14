@@ -3213,7 +3213,44 @@ test('touch springs back while deliberate folds and tears wear only the chosen p
  assert.equal(f.owned(owner,id).prints['standard:u1'],undefined);
 });
 
-test('Discord invitations only pay once per new identity, cap at ten and notify the inviter',async t=>{
+test('Public link previews keep valid referrals and never echo arbitrary query fields',async()=>{
+ const volume=await mkdtemp(join(tmpdir(),'gd-preview-'));
+ const port=await unusedPort(),base='http://127.0.0.1:'+port;
+ const {sqlite}=openGameDatabase(join(volume,'gd-lvl-battles.sqlite'));
+ const code='abcde0123456789abcde';
+ sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
+  .run('host','discord:1520000000000000001',JSON.stringify(newWallet()),Date.now());
+ sqlite.prepare('INSERT INTO game_invite_codes(player_id,code) VALUES(?,?)').run('host',code);
+ sqlite.close();
+ let child;
+ try{
+  child=await launch(port,volume,'1570000000000000000');
+  const read=async path=>{
+   const response=await fetch(base+path,{headers:{'User-Agent':'Discordbot'}});
+   assert.equal(response.status,200);
+   return response.text();
+  };
+  const invite=await read('/?ref='+code+'&extra=ignore-this');
+  assert.ok(invite.includes('property="og:url" content="'+publicOrigin+'/?ref='+code+'"'));
+  assert.match(invite,/og:description" content="[^"]+3 Demon Keys/);
+  assert.doesNotMatch(invite,/ignore-this|1520000000000000001/);
+  for(const path of ['/','/?ref=%22%3Eignore-this','/?ref=ffffffffffffffffffff']){
+   const home=await read(path);
+   assert.ok(home.includes('property="og:url" content="'+publicOrigin+'/"'));
+   assert.ok(home.includes('property="og:image" content="'+publicOrigin+'/title/kingdom-share.jpg"'));
+   assert.doesNotMatch(home,/ignore-this|og:description" content="[^"]+3 Demon Keys/);
+  }
+  const image=await fetch(base+'/title/kingdom-share.jpg');
+  assert.equal(image.status,200);
+  assert.equal(image.headers.get('content-type'),'image/jpeg');
+  assert.equal(Buffer.from(await image.arrayBuffer()).readUInt16BE(0),0xffd8);
+ }finally{
+  if(child)await stop(child);
+  await rm(volume,{recursive:true,force:true});
+ }
+});
+
+test('Discord invitations only pay once per new identity, cap at ten and notify both players',async t=>{
  const f=tradeFixture(t),a=f.player('inviter'),old=f.player('existing');
  const status=async who=>(await f.json(who,'/api/game?view=gacha-announcements'))['gacha-announcements'].invite;
  const {code}=await status(a);
@@ -3237,11 +3274,19 @@ test('Discord invitations only pay once per new identity, cap at ten and notify 
  await signup('1520000000000000001','invalid');await signup('1520000000000000001');
  assert.equal((await status(a)).invited,0);
  await signup('1520000000000000002');await signup('1520000000000000002');
+ const friend={discord:'1520000000000000002'};
+ const keys=async discord=>(await f.json({discord},'/api/game')).wallet.demonKeys;
+ assert.equal(await keys(friend.discord),33);
+ assert.equal(await keys('1520000000000000001'),30);
+ const gifts=await f.json(friend,'/api/game?view=notifications');
+ assert.equal(gifts.list.filter(item=>item.kind==='invite-gift'&&!item.read).length,1);
  assert.equal(wallet().demonKeys,before+10);
  assert.equal((await status(a)).invited,1);
  for(let i=3;i<=12;i++)await signup(String(1520000000000000000n+BigInt(i)));
  assert.equal(wallet().demonKeys,before+100);
  assert.equal((await status(a)).invited,10);
+ assert.equal(await keys('1520000000000000011'),33);
+ assert.equal(await keys('1520000000000000012'),30);
  const notes=await f.json(a,'/api/game?view=notifications');
  assert.equal(notes.list.filter(item=>item.kind==='referral'&&!item.read).length,10);
 });

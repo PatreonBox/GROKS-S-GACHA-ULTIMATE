@@ -79,7 +79,7 @@ export function createGachaAnnouncements({enc,applyWallet}){
    '<button type="button" class="outline" data-announcement-clear-all hidden>'+gdText('Clear all')+'</button></div>'+
    '<div data-announcement-rows></div><p role="status" data-announcement-status>Loading announcements…</p></section>'+
    '<section class="gacha-invite gd-list-board" hidden><h3>'+ico('demonKey')+gdText('Invite a friend')+'</h3>'+
-   '<p>Invite a friend from your link to earn +10 Free Demon Keys!</p><strong></strong>'+
+   '<p>When a new friend joins through your link, you get +10 Demon Keys and they get +3!</p><strong></strong>'+
    '<button type="button" class="primary" data-invite-open aria-expanded="false">'+gdText('Invite a friend')+'</button>'+
    '<div hidden><p>Only first-time Discord sign-ins count. Earn up to 100 keys.</p>'+
    '<p>Referral code <code></code></p><input readonly aria-label="Your invite link">'+
