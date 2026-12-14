@@ -4,13 +4,17 @@ import {one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 
 const pageSize=30;
-const bonusRecord=(db,id)=>one(db,'SELECT redeemed_at FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL',id);
+const bonusRecord=(db,id)=>one(db,`SELECT redeemed_at,EXISTS(SELECT 1 FROM launch_schedule WHERE completed_at IS NULL) AS waiting
+ FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL`,id);
 export const hasBugHunterBadge=async(db,id)=>Boolean(await one(db,
  'SELECT 1 FROM game_discord_bug_hunters WHERE discord_id=? AND verified_at IS NOT NULL',id));
 
 export async function grantDiscordKeyBonus(db,record,id,now=Date.now()){
  const bonus=await bonusRecord(db,id);
  if(!bonus||bonus.redeemed_at!==null)return {record,verified:Boolean(bonus),claimed:Boolean(bonus)};
+ // A tester may still open a playtest wallet. Keep the reservation for
+ // the first live wallet read instead of spending it before the reset.
+ if(bonus.waiting)return {record,verified:true,claimed:false};
  const owner='discord:'+id;
  for(let attempt=0;attempt<4&&record&&!activeBan(record,now);attempt++){
   const wallet=JSON.parse(record.wallet);

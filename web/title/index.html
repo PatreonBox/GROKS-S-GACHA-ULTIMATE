@@ -43,8 +43,14 @@
    <div><b id="seconds">00</b>Seconds</div>
   </div>
   <progress hidden id="fuse" max="60" value="60" aria-label="Seconds left"></progress>
-  <time id="opens"></time>
-  <button id="inviteHub" hidden aria-haspopup="dialog"><img src="/assets/ui/demon-key.svg" alt="">Invite friends <span id="inviteShort">+10 keys each</span></button>
+  <div class="launchMeta">
+   <time id="opens"></time>
+   <span id="waiting" hidden><span id="waitingTotal"></span> waiting</span>
+  </div>
+  <div class="launchRewards">
+   <button id="inviteHub" hidden aria-haspopup="dialog"><img src="/assets/ui/demon-key.svg" alt="">Invite friends <span id="inviteShort">+10 keys each</span></button>
+   <button id="discordHub" hidden aria-haspopup="dialog"><img src="/assets/ui/discord.webp" alt="">Official Discord <span id="discordShort">+15 Demon Keys</span></button>
+  </div>
  </section>
  <div class="actions">
   <p id="maintenanceGate" hidden>Updating GD Kingdom…</p>
@@ -68,6 +74,18 @@
   <p id="earlyMessage">TYSM for being in my server!<br>Anyway, here’s <strong>GDK</strong>. <span>Just press <strong>Enter</strong> to join!</span></p>
   <button class="play" id="welcomeEnter" type="button" autofocus><img alt="" src="/assets/ui/game-play.webp">Enter GDK</button>
  </div>
+</dialog>
+<dialog id="discordSheet" aria-labelledby="discordHeading">
+ <button type="button" data-close aria-label="Close Discord rewards"><img src="/assets/ui/close.webp" alt=""></button>
+ <h2 id="discordHeading">Official Discord</h2>
+ <div class="inviteBonus"><img src="/assets/ui/demon-key.svg" alt=""><span>+15 Demon Keys<small>Once per Discord account</small></span></div>
+ <p id="discordStatus" role="status"></p>
+ <a class="play login" href="https://discord.gg/j8wr2JjGQb" target="_blank" rel="noopener noreferrer"><img src="/assets/ui/discord.webp" alt=""><span id="serverAction">Join server</span></a>
+ <form id="discordForm" method="post" action="/api/auth/discord/membership?countdown=1&amp;return_to=/%23menu">
+  <p>Already a member? Verify with the same Discord account you use for GD Kingdom.</p>
+  <button type="submit" id="verifyDiscord" class="play">Verify membership</button>
+  <small>Discord will ask to check your membership. Your keys arrive when you enter the game after launch.</small>
+ </form>
 </dialog>
 <dialog id="inviteSheet" aria-labelledby="inviteHeading">
  <button type="button" data-close aria-label="Close invites"><img src="/assets/ui/close.webp" alt=""></button>

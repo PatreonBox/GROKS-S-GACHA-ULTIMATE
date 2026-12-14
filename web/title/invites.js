@@ -3,10 +3,59 @@ const format=code=>code.toUpperCase().match(/.{1,5}/g).join('-');
 const handle=row=>row.username?'@'+row.username:'Private player';
 const normalize=text=>text.trim().replace(/[\s-]/g,'').toLowerCase();
 
+function waitingCounter(){
+ const badge=el('waiting'),label=el('waitingTotal');
+ let enabled=false,view='',timer;
+ async function ping(key){
+  let delay=10000;
+  try{
+   const response=await fetch('/api/launch-presence?view='+key,{
+    method:'POST',cache:'no-store',signal:AbortSignal.timeout(5000)
+   });
+   if(response.status===204){delay=2000;return}
+   if(!response.ok)throw Error();
+   const {waiting}=await response.json();
+   if(view!==key||!Number.isSafeInteger(waiting)||waiting<1)return;
+   label.textContent=waiting.toLocaleString('en-US');
+   badge.classList.toggle('busy',waiting>=12);
+   badge.hidden=false;
+  }catch{
+   if(view===key)badge.hidden=true;
+  }finally{
+   if(view===key)timer=setTimeout(()=>ping(key),delay);
+  }
+ }
+ function leave(){
+  if(!view)return;
+  const key=view;
+  view='';clearTimeout(timer);badge.hidden=true;
+  try{navigator.sendBeacon('/api/launch-presence?left=1&view='+key)}catch{}
+ }
+ function sync(){
+  if(!enabled||document.hidden)return leave();
+  if(!view&&crypto.randomUUID){view=crypto.randomUUID();ping(view)}
+ }
+ document.addEventListener('visibilitychange',sync);
+ window.addEventListener('pagehide',leave);
+ window.addEventListener('pageshow',sync);
+ return show=>{enabled=show;sync()};
+}
+
 export function invitationPanel(params){
+ const presence=waitingCounter();
  const hub=el('inviteHub'),sheet=el('inviteSheet'),code=el('inviteCode'),entry=el('inviteEntry');
  const form=el('inviteForm'),notice=el('inviteStatus'),toast=el('inviteReward');
  const initial=params.get('invites'),ref=params.get('ref');
+ const discord=el('discordHub'),panel=el('discordSheet'),verify=el('discordForm'),status=el('discordStatus');
+ const membership=params.get('discord_membership');
+ const responses={
+  'not-member':'Join the GD Kingdom server first, then come back and verify.',
+  pending:'Finish the server rules in Discord, then verify again.',
+  mismatch:'Choose the same Discord account you signed in with.',
+  cancelled:'Verification cancelled. You can try again.',
+  unavailable:'Discord couldn’t confirm your membership. Try again in a moment.',
+  failed:'Verification expired. Please try again.'
+ };
  let active=false,signedIn=false,opened=false,timer,fetching,previous,hide;
  const link=value=>location.origin+'/?ref='+value;
  if(ref)entry.value=ref.slice(0,30);
@@ -19,6 +68,41 @@ export function invitationPanel(params){
  }
  el('copyInviteCode').onclick=()=>copy(code,'Code copied!');
  el('copyInviteLink').onclick=()=>copy(el('inviteLink'),'Invite link copied!');
+ function showDiscord(){
+  if(!active)return;
+  if(!panel.open)panel.showModal();
+  refresh();
+ }
+ discord.onclick=showDiscord;
+ function paintDiscord(verified,loading=false){
+  // The OAuth return URL is only a hint. Only the signed-in player's
+  // server receipt can switch this button to the saved state.
+  panel.classList.toggle('verified',verified);
+  discord.classList.toggle('verified',verified);
+  el('discordShort').textContent=verified?'15 keys saved':'+15 Demon Keys';
+  el('serverAction').textContent=verified?'Open server':'Join server';
+  verify.hidden=verified||loading;
+  el('verifyDiscord').textContent=signedIn?'Verify membership':'Sign in & verify';
+  const message=loading?'Checking your reward…':
+   verified?'Verified! Your 15 Demon Keys are saved. Enter the game after launch to collect them.':
+   signedIn&&Object.hasOwn(responses,membership)?responses[membership]:
+   'Join the official GD Kingdom server, then return here to verify.';
+  if(status.textContent!==message)status.textContent=message;
+ }
+ verify.onsubmit=event=>{
+  const target=new URL('/api/auth/discord/membership',location.origin);
+  target.searchParams.set('countdown','1');
+  target.searchParams.set('return_to','/#menu');
+  const referral=normalize(entry.value);
+  if(!signedIn&&referral){
+   if(!/^[a-f0-9]{20}$/.test(referral)){
+    event.preventDefault();panel.close();open();entry.focus();
+    notice.textContent='Check your friend’s code or clear it before signing in.';return;
+   }
+   target.searchParams.set('ref',referral);
+  }
+  verify.action=target.href;
+ };
  form.onsubmit=event=>{
   event.preventDefault();
   const ref=normalize(entry.value);
@@ -46,6 +130,7 @@ export function invitationPanel(params){
    else notice.textContent='';
   }
   previous=data;
+  paintDiscord(data.discordVerified===true);
   el('inviteInfo').hidden=false;
   el('inviteShort').textContent=invited===maximum?'100 / 100 keys':invited+' / '+maximum+' friends';
   el('inviteCount').textContent=invited+' / '+maximum+' friends';
@@ -76,6 +161,7 @@ export function invitationPanel(params){
   }catch{
    if(!controller.signal.aborted){
     notice.textContent='Couldn’t load invites. Retrying…';notice.dataset.retry='1';
+    if(!previous)status.textContent='Couldn’t load your reward. Retrying…';
    }
   }finally{
    fetching=null;
@@ -92,22 +178,31 @@ export function invitationPanel(params){
  return (countdown,auth)=>{
   const changed=signedIn!==auth.signedIn||!active;
   active=countdown&&auth.launchReset==='scheduled'&&!auth.banned;
-  hub.hidden=!active;signedIn=auth.signedIn;
+  presence(active);
+  hub.hidden=discord.hidden=!active;signedIn=auth.signedIn;
   if(!active){
    clearTimeout(timer);fetching?.abort();toast.hidden=true;
    if(sheet.open)sheet.close();
+   if(panel.open)panel.close();
    return;
   }
   form.hidden=signedIn;
   if(changed){
+   paintDiscord(false,signedIn);
    previous=null;el('inviteInfo').hidden=true;
    el('inviteShort').textContent=signedIn?'My invites':'+10 keys each';
    notice.textContent=signedIn?'Loading invites…':initial==='invalid'?'That code is invalid or full. Check it with your friend.':'';
    refresh();
   }
-  if(!opened&&(initial||ref)){
-   opened=true;open();
-   if(initial){const url=new URL(location.href);url.searchParams.delete('invites');history.replaceState(history.state,'',url)}
+  if(!opened&&(membership||initial||ref)){
+   opened=true;
+   if(membership)showDiscord();else open();
+   if(initial||membership){
+    params.delete('discord_membership');
+    const url=new URL(location.href);
+    url.searchParams.delete('invites');url.searchParams.delete('discord_membership');
+    history.replaceState(history.state,'',url);
+   }
   }
  };
 }

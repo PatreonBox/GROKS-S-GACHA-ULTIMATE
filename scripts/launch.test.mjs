@@ -1,6 +1,6 @@
-import {createDiscordAuth} from '../server/discord.mjs';
+import {createDiscordAuth,officialGuildId} from '../server/discord.mjs';
 import {countdownInvites,inviteDetails} from '../server/referrals.mjs';
-import {playerNotifications} from '../server/game-notifications.mjs';
+import {grantDiscordKeyBonus,playerNotifications} from '../server/game-notifications.mjs';
 import {impact} from '../web/title/celebration.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -187,4 +187,120 @@ test('Countdown invites use verified new sign-ins and pay the same ten slots onc
  assert.equal(scheduleLaunch(DB,opening,()=>now).check(),false);
  assert.equal(JSON.parse(account().wallet).demonKeys,130);
  assert.equal((await playerNotifications(DB,player)).unread,10);
+});
+
+test('Countdown Discord verification saves 15 keys once, independent of referral rewards',async t=>{
+ const {DB,sqlite,count}=fixture(t);
+ const origin='https://test.example',id='1480000000000000071',friend='1480000000000000072';
+ let now=opening-30000,current=id,mode='absent',checks=0;
+ const launch=scheduleLaunch(DB,opening,()=>now);
+ const auth=createDiscordAuth(sqlite,{origin,clientId:'1570000000000000000',guildId:officialGuildId,
+  ownerOnlyDiscordId:'1480000000000000090',allowTester:()=>now>=opening,countdownActive:()=>launch.status==='scheduled'},
+  async url=>{
+   if(url.endsWith('/oauth2/token'))return Response.json({access_token:'fixture'});
+   if(url.endsWith('/users/@me'))return Response.json({id:current,username:'member'+current.slice(-2)});
+   assert.equal(url,'https://discord.com/api/v10/users/@me/guilds/'+officialGuildId+'/member');
+   checks++;
+   if(mode==='absent'||mode==='offline')return new Response(null,{status:mode==='absent'?404:503});
+   return Response.json({joined_at:'2026-11-27T12:00:00Z',pending:mode==='pending',user:{id:mode==='wrong'?friend:current}});
+  });
+ const run=(path,headers,method='GET')=>{
+  const req=new Request(origin+path,{method,headers});
+  return auth.handle(req,new URL(req.url));
+ };
+ const route='/api/auth/discord/membership?countdown=1&return_to=/%23menu';
+ async function verify(cookie='',ref=''){
+  const start=run(route+(ref?'&ref='+ref:''),{cookie,origin},'POST');
+  const url=new URL(start.headers.get('location'));
+  assert.equal(url.searchParams.get('scope'),'identify guilds.members.read');
+  const cookies=start.headers.getSetCookie().map(c=>c.split(';')[0]);
+  const result=await run('/api/auth/discord/callback?state='+url.searchParams.get('state')+'&code=test',
+   {cookie:[cookie,...cookies].filter(Boolean).join('; ')});
+  const params=new URL(result.headers.get('location')).searchParams;
+  return {result:params.get('discord_membership'),invites:params.get('invites'),
+   session:cookie||result.headers.getSetCookie().find(c=>c.startsWith('__Host-gdlb-discord-session='))?.split(';')[0]};
+ }
+ assert.equal(run(route,{origin:'https://other.example'},'POST').status,403);
+ const first=await verify();
+ assert.equal(first.result,'not-member');
+ assert.ok(first.session);
+ assert.equal(first.invites,null);
+ const info=()=>countdownInvites(sqlite,id);
+ assert.equal(info().discordVerified,false);
+ for(const [state,expected] of [['pending','pending'],['offline','unavailable'],['wrong','unavailable']]){
+  mode=state;
+  assert.equal((await verify(first.session)).result,expected);
+  assert.equal(count('game_discord_key_bonus'),0);
+ }
+ mode='joined';current=friend;
+ assert.equal((await verify(first.session)).result,'mismatch');
+ assert.equal(count('game_discord_key_bonus'),0);
+ current=id;
+ assert.equal((await verify(first.session)).result,'verified');
+ assert.equal(info().discordVerified,true);
+ const after=checks;
+ assert.equal((await verify(first.session)).result,'verified');
+ assert.equal(checks,after);
+ assert.equal(count('game_discord_key_bonus'),1);
+ const profile=who=>sqlite.prepare('SELECT * FROM game_profiles WHERE owner=?').get('discord:'+who);
+ const record=profile(id);
+ const before=await grantDiscordKeyBonus(launch.database,record,id,now);
+ assert.equal(before.claimed,false);
+ assert.equal(profile(id).wallet,record.wallet);
+ assert.equal(count('game_notifications'),0);
+ // An existing server member can sign in and verify in a single step, even
+ // on a first visit with a friend's referral code.
+ current=friend;
+ const joined=await verify('',info().code);
+ assert.equal(joined.result,'verified');
+ assert.equal(joined.invites,'joined');
+ assert.equal(info().earned,10);
+ assert.equal(countdownInvites(sqlite,friend).discordVerified,true);
+ now=opening;
+ assert.equal(launch.check(),true);
+ for(const [who,total] of [[id,55],[friend,45]]){
+  const live=profile(who);
+  const results=await Promise.all([1,2,3].map(()=>grantDiscordKeyBonus(DB,live,who,now)));
+  assert.deepEqual(results.flatMap(r=>r.keyBonus?[r.keyBonus]:[]),[{keys:15}]);
+  assert.equal(JSON.parse(profile(who).wallet).demonKeys,total);
+  assert.equal((await grantDiscordKeyBonus(DB,profile(who),who,now+1)).keyBonus,undefined);
+  const notes=await playerNotifications(DB,live.player_id);
+  assert.equal(notes.list.filter(n=>n.kind==='discord-key-bonus').length,1);
+  assert.equal(notes.list.filter(n=>n.kind==='referral').length,who===id?1:0);
+ }
+ assert.equal(scheduleLaunch(DB,opening,()=>now+2).check(),false);
+ assert.equal((await verify(joined.session)).result,'verified');
+ assert.equal((await grantDiscordKeyBonus(DB,profile(friend),friend,now+3)).keyBonus,undefined);
+});
+
+test('Countdown presence counts visible browsers and signed-in accounts once and expires stale tabs',async t=>{
+ const {sqlite}=fixture(t),origin='https://test.example';
+ const auth=createDiscordAuth(sqlite,{origin,clientId:'1570000000000000000'});
+ const tab=crypto.randomUUID(),second=crypto.randomUUID(),other=crypto.randomUUID();
+ const cookie=()=>auth.handle(new Request(origin+'/api/auth/discord/accounts'),new URL(origin+'/api/auth/discord/accounts'))
+  .headers.getSetCookie()[0].split(';')[0];
+ const a=cookie(),b=cookie(),c=cookie();
+ const post=(cookie,view,id,now=0,left=false,site=origin)=>{
+  const url=new URL('/api/launch-presence?view='+view+(left?'&left=1':''),origin);
+  const req=new Request(url,{method:'POST',headers:{Cookie:cookie,Origin:site}});
+  return auth.presence(req,url,id,now);
+ };
+ const total=async(...args)=>(await post(...args).json()).waiting;
+ assert.equal(post('',tab).status,204);
+ assert.equal(post(a,tab,null,0,false,'https://other.example').status,403);
+ assert.equal(post(a,'bad').status,400);
+ assert.equal(await total(a,tab),1);
+ assert.equal(await total(a,second),1);
+ assert.equal(await total(b,other),2);
+ assert.equal(await total(a,tab,null,1000,true),2);
+ assert.equal(await total(a,second,null,1000,true),1);
+ assert.equal(await total(b,other,null,2000,true),0);
+ const id='1480000000000000008';
+ assert.equal(await total(a,tab,id,3000),1);
+ assert.equal(await total(b,second,id,4000),1);
+ assert.equal(await total(c,other,null,5000),2);
+ assert.equal(await total(a,tab,id,15000),2);
+ assert.equal(await total(a,tab,id,25000),2);
+ assert.equal(await total(a,tab,id,35000),1);
+ assert.equal(await total(a,tab,id,35010,true),0);
 });

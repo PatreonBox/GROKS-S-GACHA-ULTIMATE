@@ -30,6 +30,50 @@ function cookieValue(request,name){
  const value=request.headers.get('cookie')?.split(';').map(part=>part.trim()).find(part=>part.startsWith(prefix))?.slice(prefix.length);
  return /^[a-f0-9]{64}$/.test(value||'')?value:null;
 }
+
+// The countdown runs on the single game server. Keep short-lived tab
+// leases in memory and count the same account (or guest browser) once.
+function waitingRoom(origin){
+ const views=new Map(),people=new Map();
+ function remove(key){
+  const view=views.get(key);
+  if(!view)return;
+  views.delete(key);
+  const rest=people.get(view.person)-1;
+  if(rest)people.set(view.person,rest);else people.delete(view.person);
+ }
+ function expire(now){
+  // Renewals go to the back of the Map, so stop at the first live entry.
+  for(const [key,view] of views){
+   if(view.until>now)break;
+   remove(key);
+  }
+ }
+ let cleanup;
+ return (request,url,id,now=Date.now())=>{
+  if(request.method!=='POST'||request.headers.get('origin')!==origin)return new Response(null,{status:403});
+  const tab=url.searchParams.get('view');
+  if(!/^[a-f0-9-]{36}$/.test(tab||''))return new Response(null,{status:400});
+  const browser=cookieValue(request,browserCookie);
+  const headers={'Cache-Control':'private, no-store'};
+  // The title's account list issues this HttpOnly cookie even for guests.
+  // Wait for that response on a first visit, never count a raw page hit.
+  if(!browser&&!id)return new Response(null,{status:204,headers});
+  const client=hash(browser||'account:'+id),key=client+tab;
+  expire(now);
+  remove(key);
+  if(!url.searchParams.has('left')&&views.size<50000){
+   const person=id?hash('account:'+id):client;
+   views.set(key,{person,until:now+30000});
+   people.set(person,(people.get(person)||0)+1);
+   if(!cleanup)cleanup=setInterval(()=>{
+    expire(Date.now());
+    if(!views.size){clearInterval(cleanup);cleanup=null}
+   },30000).unref();
+  }
+  return Response.json({waiting:people.size},{headers});
+ };
+}
 function redirect(location,cookies=[]){
  const headers=new Headers({Location:location,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
  for(const value of cookies)headers.append('Set-Cookie',value);
@@ -138,7 +182,8 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    .get(key,selected,now-sessionSeconds*1000)?.discord_id;
   if(selected&&!targetId)return redirect(origin+'/?discord=slot_expired');
   const ref=url.searchParams.get('ref')?.replace(/[-\s]/g,'').toLowerCase();
-  const countdown=!profileSessionHash&&countdownActive()&&(url.searchParams.get('countdown')==='1'||!!ref);
+  const countdown=(!profileSessionHash||membershipCheck)&&countdownActive()&&
+   (url.searchParams.get('countdown')==='1'||!!ref);
   const referral=!profileSessionHash&&!account(request)&&/^[0-9a-f]{20}$/.test(ref||'')?ref:null;
   if(countdown&&ref&&(!referral||!validCountdownCode(sqlite,referral)))return redirect(origin+'/?invites=invalid');
   const prior=cookieValue(request,flowCookie);
@@ -172,6 +217,9 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
  function beginMembershipCheck(request,url){
   if(request.headers.get('origin')!==origin)return new Response('Open the game to check Discord membership.',{status:403});
   const active=account(request);
+  // Only an explicit countdown verification can combine first sign-in and
+  // membership consent. A signed-in player stays bound to the same session.
+  if(!active&&url.searchParams.get('countdown')==='1'&&countdownActive())return begin(request,url,null,false,true);
   if(!active)return redirect(origin+destination(url.searchParams.get('return_to')));
   return begin(request,url,hash(accountToken(request)),false,true);
  }
@@ -212,7 +260,6 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
    const member=await response.json();
    if(typeof member.joined_at!=='string'||(member.user&&member.user.id!==id))return 'unavailable';
    if(member.pending)return 'pending';
-   sqlite.prepare('INSERT OR IGNORE INTO game_discord_key_bonus(discord_id,verified_at) VALUES(?,?)').run(id,Date.now());
    return 'verified';
   }catch{return 'unavailable';}
  }
@@ -288,9 +335,12 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
      const credited=recordSignup(sqlite,inviteIdentity(id),id,flow.referral_code,now,waiting,key);
      if(waiting){
       registerCountdown(sqlite,id,now);
-      if(flow.countdown)next.searchParams.set('invites',flow.referral_code?(credited?'joined':'unused'):'open');
+      if(flow.countdown&&(!flow.membership_check||flow.referral_code))next.searchParams.set('invites',flow.referral_code?(credited?'joined':'unused'):'open');
      }
     }
+    // Save the single membership receipt only after all session, account
+    // and browser checks pass. The normal wallet grant consumes it once.
+    if(membership==='verified')sqlite.prepare('INSERT OR IGNORE INTO game_discord_key_bonus(discord_id,verified_at) VALUES(?,?)').run(id,now);
     sqlite.prepare(`INSERT INTO game_discord_profiles(discord_id,username,display_name,avatar_hash,default_avatar_index)
      VALUES(?,?,?,?,?) ON CONFLICT(discord_id) DO UPDATE SET username=excluded.username,
      display_name=excluded.display_name,avatar_hash=excluded.avatar_hash,default_avatar_index=excluded.default_avatar_index`)
@@ -303,11 +353,8 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
     }
     sqlite.exec('COMMIT');
    }catch(error){sqlite.exec('ROLLBACK');throw error}
-   if(profileSession){
-    if(membershipOnly)next.searchParams.set('discord_membership',membership||'unavailable');
-    return redirect(next.href,[clearFlow()]);
-   }
-   if(membership==='not-member')next.searchParams.set('discord_membership',membership);
+   if(flow.membership_check)next.searchParams.set('discord_membership',membership||'unavailable');
+   if(profileSession)return redirect(next.href,[clearFlow()]);
    return redirect(next.href,[clearFlow(),cookie(sessionCookie,session,sessionSeconds)]);
   }catch{
    return failed('failed');
@@ -330,6 +377,7 @@ export function createDiscordAuth(sqlite,{origin,callbackOrigin=origin,clientId,
 
  return {
   account,friendDirectory,receiveRegisteredCallback,clearExpiredDeletions:deletion.cleanup,
+  presence:waitingRoom(origin),
   user:request=>account(request)?.id??null,
   handle(request,url){
    if(url.pathname==='/api/auth/discord/accounts'&&request.method==='GET')return accountList(request);

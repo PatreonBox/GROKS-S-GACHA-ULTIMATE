@@ -148,7 +148,8 @@ async function titleScreen(request,restricted,account){
  const page=await worker.fetch(new Request(new URL('/title/index.html',request.url),{method:request.method}),{});
  const headers=new Headers(page.headers);
  headers.set('Cache-Control','private, no-store');
- headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self' blob:; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'");
+ // The membership POST redirects to Discord for explicit consent.
+ headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self' blob:; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self' https://discord.com/oauth2/authorize");
  // Keep the same-origin POST origin for the logout form, and omit external referrers.
  headers.set('Referrer-Policy','same-origin');
  if(restricted)headers.set('X-Robots-Tag','noindex, nofollow');
@@ -243,6 +244,12 @@ const server=http.createServer(async(req,res)=>{
     ...(launch?{launchReset:launch.status}:{}),...(!ownerOnly&&trailerReady?{trailerReady:true}:{}),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
    response.headers.set('X-GD-Build',build);
+  }else if(url.pathname==='/api/launch-presence'&&launch?.status==='scheduled'){
+   response=discord.presence(request,url,account?.id,serverNow);
+  }else if(url.pathname==='/api/auth/discord/membership'&&request.method==='POST'&&
+           url.searchParams.get('countdown')==='1'&&launch?.status==='scheduled'){
+   const ban=account&&activeBan(banFor.get('discord:'+account.id));
+   response=ban?maintenanceResponse(banResponse(ban),403):await discord.handle(request,url);
   }else if(url.pathname==='/api/launch-invites'&&request.method==='GET'&&launch?.status==='scheduled'){
    // An authenticated countdown account can see only its own invitation
    // list. No tester flag is granted and the gameplay gate remains unchanged.

@@ -64,6 +64,7 @@ export function countdownInvites(sql,id){
  }
  const player=account.player_id;
  return {...details(account.code,sql.prepare(friendsQuery).all(player,1)),
+  discordVerified:!!sql.prepare('SELECT 1 FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL').get(id),
   referred:!!sql.prepare('SELECT 1 FROM game_invite_signups WHERE friend_id=? AND inviter_id IS NOT NULL AND launch_reward=1').get(player)};
 }
 
