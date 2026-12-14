@@ -608,7 +608,9 @@ async function showLaunchFilm(){
   player.onended=player.onerror=()=>dialog.close();
   dialog.oncancel=mark;
   dialog.querySelector('button').onclick=()=>{mark();dialog.close()};
-  dialog.onclose=()=>{clearTimeout(timeout);player.pause();player.removeAttribute('src');dialog.remove();resolve()};
+  const hold=active=>document.dispatchEvent(new CustomEvent('gdlb-game-music',{detail:{source:'opening-film',active}}));
+  hold(true);
+  dialog.onclose=()=>{clearTimeout(timeout);player.pause();player.removeAttribute('src');dialog.remove();hold(false);resolve()};
   dialog.showModal();
   player.src='/title/launch-trailer.mp4';
   player.play().catch(e=>{if(e.name!=='NotAllowedError')dialog.close()});
@@ -634,7 +636,13 @@ async function start(){
   const wallet=await confirmGameDisclaimer(session.wallet,version=>gameCommand('disclaimer.confirm',{version}));
   if(!wallet)return;
   if(session.launchFilm&&!wallet.tutorial&&!wallet.playerXp&&!wallet.guideSeen?.includes('launch-film')){
-   await showLaunchFilm();
+   let justSeen=false;
+   try{
+    justSeen=sessionStorage.getItem('gdk.launch.film')==='seen';
+    sessionStorage.removeItem('gdk.launch.film');
+   }catch{}
+   if(justSeen)await gameCommand('guide.seen',{id:'launch-film'},null).catch(()=>{});
+   else await showLaunchFilm();
   }
   const cardRanks=cardPool('Extreme Demon').then(indexCardRanks).catch(()=>{});
   setGuideProgress(wallet.guideSeen,id=>gameCommand('guide.seen',{id},null).catch(()=>{}));

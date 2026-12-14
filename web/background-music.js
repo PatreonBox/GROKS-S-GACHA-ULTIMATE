@@ -34,10 +34,25 @@ export function setupBackgroundMusic(sound){
  const menu=new Audio();
  menu.preload='none';menu.loop=true;
  addSongButton(dialog.querySelector('.music-library-actions'),dialog,'menu');
- let menuSrc,menuBlocked=false;
+ let menuSrc,menuBlocked=false,lastSecond=-1;
+ const menuKey='gdk.game.menu.resume';
+ function checkpoint(){
+  if(!menuSrc||!menu.currentTime||menu.readyState<1)return;
+  try{sessionStorage.setItem(menuKey,JSON.stringify({src:menuSrc,time:menu.currentTime}))}catch{}
+ }
+ menu.addEventListener('timeupdate',()=>{
+  if(lastSecond===Math.floor(menu.currentTime))return;
+  lastSecond=Math.floor(menu.currentTime);checkpoint();
+ });
+ menu.addEventListener('loadedmetadata',()=>{
+  try{
+   const point=JSON.parse(sessionStorage.getItem(menuKey));
+   if(point?.src===menuSrc&&Number.isFinite(point.time)&&point.time>0&&point.time<menu.duration)menu.currentTime=point.time;
+  }catch{}
+ });
  function menuSync(){
   const choice=selection('menu'),src=findSong(choice==='default'?'music/gdk-menu':choice)?.src;
-  const allowed=['','#menu','#leaderboard'].includes(location.hash)&&!document.hidden&&!otherMusic.size&&!playing&&sound.enabled&&audioPercent('music')>0;
+  const allowed=['','#menu','#leaderboard'].includes(location.hash)&&!otherMusic.size&&!playing&&sound.enabled&&audioPercent('music')>0;
   if(!src||!allowed){menu.pause();return}
   if(menuSrc!==src){menu.src=src;menuSrc=src}
   menu.volume=audioPercent('music')/100;
@@ -47,7 +62,7 @@ export function setupBackgroundMusic(sound){
  window.addEventListener('hashchange',menuSync);
  document.addEventListener('gdk-song-change',menuSync);
  document.addEventListener('gdk-section',menuSync);
- window.addEventListener('pagehide',()=>menu.pause());
+ window.addEventListener('pagehide',()=>{checkpoint();menu.pause()});
 
  try{loop.checked=localStorage.getItem(loopKey)==='on';repeat.checked=localStorage.getItem(repeatKey)==='on';}catch{}
  audio.loop=repeat.checked;
@@ -102,7 +117,7 @@ export function setupBackgroundMusic(sound){
   menuSync();
   audio.volume=mix?1:musicVolume(1);
   const request=++generation;
-  if(!selected||!playing||document.hidden||otherMusic.size||!sound.enabled||!musicVolume(1))audio.pause();
+  if(!selected||!playing||otherMusic.size||!sound.enabled||!musicVolume(1))audio.pause();
   else if(audio.paused){
    audio.play().catch(error=>{
     if(request!==generation||error.name==='AbortError')return;

@@ -73,6 +73,10 @@ function collect(dir){
  }
 }
 collect('web');
+// Reassemble the large source recording without re-encoding any audio.
+const fullSong='release-something-different.mp3';
+fs.writeFileSync('dist/music/'+fullSong,Buffer.concat([0,1].map(i=>fs.readFileSync('audio-source/something-different.mp3.part'+i))));
+assets['/arcade-audio/music/'+fullSong]=[types['.mp3'],'file',fullSong];
 assets['/credits']=['text/html; charset=utf-8','br',brotliCompressSync(Buffer.from(publicCreditsPage())).toString('base64')];
 for(const [route,source] of await sceneBundles(true)){
  assets[route]=['text/javascript','br',brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}).toString('base64')];
@@ -82,6 +86,8 @@ import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
 import {gameRoutes} from './server/game.mjs';
+export {scheduleLaunch} from './server/launch-reset.mjs';
+export {releaseMusic} from './web/title/lineup.js';
 export {settleSeason} from './server/arena-season.mjs';
 export {settleInactivePvp} from './server/pvp-arena.mjs';
 const assets=__GD_ASSETS__;

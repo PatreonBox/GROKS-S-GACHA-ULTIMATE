@@ -332,6 +332,9 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
  }
+ const rehearsal=document.createElement('a');
+ rehearsal.className='outline';rehearsal.href='/?preview=65';rehearsal.target='_blank';rehearsal.rel='noopener';
+ rehearsal.textContent='Preview launch locally';accessControls.append(rehearsal);
  const launchButton=document.createElement('button');
  launchButton.type='button';
  launchButton.className='outline admin-danger';
@@ -362,6 +365,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    if(gameAccess.notice)accessStatus.textContent+=' · '+gameAccess.notice;
    launchButton.remove();
    review=await launch();
+   if(review.scheduled)accessStatus.textContent+=' · Automatic playtest reset scheduled for '+new Date(review.scheduled).toLocaleString();
    if(review.available){
     launchButton.disabled=!gameAccess.locked;
     launchButton.textContent=gameAccess.locked?`Launch reset · ${review.count} saves · one use`:'Launch reset · lock game first';

@@ -4,7 +4,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import worker,{settleSeason,settleInactivePvp,settleKrillion} from '../dist/server/index.js';
+import worker,{releaseMusic,scheduleLaunch,settleSeason,settleInactivePvp,settleKrillion} from '../dist/server/index.js';
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
@@ -69,15 +69,29 @@ const refreshGame=sqlite.prepare('UPDATE game_maintenance SET generation=generat
 const banFor=sqlite.prepare('SELECT banned_at,banned_until FROM game_profiles WHERE owner=?');
 const extendDeadlines=sqlite.prepare('UPDATE game_pvp_matches SET deadline=deadline+?, revision=revision+1 WHERE finished=0');
 let arenaAccess=new AbortController();
+const launch=scheduleLaunch(DB,releaseAt);
+function checkLaunch(){
+ if(launch?.check()){
+  arenaAccess.abort();
+  arenaAccess=new AbortController();
+  console.log('GD Kingdom opening reset completed.');
+ }
+}
+function runOpening(){
+ try{checkLaunch()}catch(error){console.error('Opening reset pending:',error.message)}
+ if(launch?.status==='scheduled')setTimeout(runOpening,Math.max(1000,Math.min(2147483647,releaseAt-Date.now()))).unref();
+}
+runOpening();
 function seasonSweep(){
- try{settleSeason(DB)}catch(error){console.error('Season payout failed:',error.message)}
+ try{checkLaunch();settleSeason(launch?.database??DB)}catch(error){console.error('Season payout failed:',error.message)}
 }
 seasonSweep();
 const seasonTimer=setInterval(seasonSweep,15000).unref();
 const arenaTimer=setInterval(()=>{
  if(maintenance.get().locked_at!==null)return;
- settleKrillion(DB).catch(error=>console.error('GDKrillion deadline failed:',error.message));
- settleInactivePvp(DB).catch(error=>console.error('Arena deadline update failed:',error.message));
+ try{checkLaunch()}catch{return}
+ settleKrillion(launch?.database??DB).catch(error=>console.error('GDKrillion deadline failed:',error.message));
+ settleInactivePvp(launch?.database??DB).catch(error=>console.error('Arena deadline update failed:',error.message));
 },4000).unref();
 const maintenanceResponse=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 const maintenanceState=({locked_at,generation,notice,notice_until})=>({locked:locked_at!==null,generation,
@@ -121,6 +135,7 @@ const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
 const titleAssets=new Set([
+ ...releaseMusic.map(track=>track.src),'/title/lineup.js','/title/opening.js','/title/player.js','/title/festival.js','/title/festival.css',
  '/credits','/title/credits.css','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3','/arcade-audio/music/gdk-menu.mp3',
  '/interface-art/kingdom-panel.svg','/interface-art/kingdom-print.woff2','/assets/gd-star.png','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',
  ...['chain','shard','star','rays','ice'].map(name=>'/title/art/'+name+'.png'),
@@ -131,7 +146,7 @@ async function titleScreen(request,restricted,account){
  const page=await worker.fetch(new Request(new URL('/title/index.html',request.url),{method:request.method}),{});
  const headers=new Headers(page.headers);
  headers.set('Cache-Control','private, no-store');
- headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'");
+ headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self' blob:; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'");
  // Keep the same-origin POST origin for the logout form, and omit external referrers.
  headers.set('Referrer-Policy','same-origin');
  if(restricted)headers.set('X-Robots-Tag','noindex, nofollow');
@@ -194,7 +209,10 @@ const server=http.createServer(async(req,res)=>{
   const owner=Boolean(account&&/^\d{17,20}$/.test(adminDiscordId)&&account.id===adminDiscordId);
   const discordEntry=discord&&(request.method==='GET'&&['/signin-with-discord','/api/auth/discord/callback','/api/auth/discord/accounts'].includes(url.pathname)||
    request.method==='POST'&&['/api/auth/discord/logout','/api/auth/discord/delete-account'].includes(url.pathname));
-  const ownerOnly=privateAccess();
+  const serverNow=Date.now();
+  const ownerOnly=releaseAt===null?privateAccess():serverNow<releaseAt;
+  checkLaunch();
+  const requestDB=launch?.database??DB;
   const denied=()=>ownerOnly&&!discordEntry&&!owner&&!testers.allowed(account?.id);
   const botProfile=url.pathname==='/api/discord/profile';
   const restricted=denied();
@@ -219,7 +237,8 @@ const server=http.createServer(async(req,res)=>{
    const state=maintenanceState(maintenance.get());
    const ban=account&&!restricted&&activeBan(banFor.get('discord:'+account.id));
    response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account),
-    ...(releaseAt!==null?{releaseAt,serverNow:Date.now()}:{}),
+    ...(releaseAt!==null?{releaseAt,serverNow}:{}),
+    ...(launch?{launchReset:launch.status}:{}),...(!ownerOnly&&trailerReady?{trailerReady:true}:{}),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
    response.headers.set('X-GD-Build',build);
   }else if((discord||ownerOnly)&&['GET','HEAD'].includes(req.method)&&['/','/index.html'].includes(url.pathname)&&
@@ -238,7 +257,7 @@ const server=http.createServer(async(req,res)=>{
    url.pathname==='/api/pvp'&&['ranks','friendly'].includes(view)||
    url.pathname==='/api/game'&&['profile','arcade-rankings'].includes(view));
   response??=await discord?.handle(request,url)??await worker.fetch(request,{
-   DB,guestOnly:true,discordFriendStatus:friends?.status,discordFriendIds:()=>friends?.ids||[],discordRoles,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
+   DB:requestDB,guestOnly:true,discordFriendStatus:friends?.status,discordFriendIds:()=>friends?.ids||[],discordRoles,discordEnabled:Boolean(discord),discordUser:account?.id,discordProfile:account?.profile,
    ...(showTestDirectory?testers.directory(adminDiscordId):{}),
    managePlaytest:discord&&((target,grant)=>{
     if(target)testers.change(target,grant,adminDiscordId);

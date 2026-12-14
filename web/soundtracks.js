@@ -1,3 +1,4 @@
+import {releaseMusic} from './title/lineup.js';
 import {remixes} from './remixes.js';
 import {remixTracks,remixTrackSource} from './remix-media.js';
 
@@ -50,3 +51,9 @@ export function chooseSong(mode,id){
  document.dispatchEvent(new CustomEvent('gdk-song-change',{detail:{mode}}));
 }
 export const songName=mode=>findSong(selection(mode))?.title||(selection(mode)==='off'?'Off':'Default · '+defaultLabel(mode));
+
+export function archiveLaunchMix(){
+ if(findSong('music/release-news'))return;
+ for(const song of releaseMusic)if(!findSong(song.id))songs.push({...song,genre:'Launch archive'});
+ document.dispatchEvent(new CustomEvent('gdk-song-change',{detail:{mode:'menu'}}));
+}

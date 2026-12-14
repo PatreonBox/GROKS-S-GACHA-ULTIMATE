@@ -4,7 +4,7 @@
 <title>GD Kingdom</title>
 <link rel="icon" href="/interface-art/branding/winter-icon.png">
 <link rel="preload" href="/interface-art/kingdom-print.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><script defer src="/title/menu.js"></script>
+<link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><link rel="stylesheet" href="/title/festival.css"><script type="module" src="/title/menu.js"></script>
 </head><body>
 <video aria-hidden="true" id="reel" loop muted playsinline preload="metadata" src="/title/background.mp4"></video>
 <audio id="song" loop preload="metadata" src="/title/dominating-boss.mp3"></audio>
@@ -18,11 +18,16 @@
    <use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/>
   </g></symbol>
  </defs></svg>
+ <canvas id="festival"></canvas>
  <div class="flurries"><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg><svg><use href="#flake"/></svg></div>
  <div class="charms"><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i><i><svg viewBox="0 0 78 1536"><rect width="78" height="1536" fill="url(#links)"/></svg></i></div>
  <div class="drift"></div><div class="ice"></div><div class="floor"></div>
 </div>
 <header>
+ <div id="radio" hidden>
+  <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  <div><span id="slot"></span><div id="track"></div><progress id="elapsed" max="1" value="0" aria-label="Track progress"></progress></div>
+ </div>
  <a href="/signin-with-discord" class="text" id="tester" hidden><img src="/assets/ui/discord.webp" alt="">Tester sign-in</a>
  <button class="text" id="unlock" hidden>Tap for music</button>
  <button id="mute" class="round" aria-label="Mute music"><img alt="" src="/assets/ui/music-on.webp"></button>
@@ -37,6 +42,7 @@
    <div><b id="minutes">00</b>Minutes</div><strong>:</strong>
    <div><b id="seconds">00</b>Seconds</div>
   </div>
+  <progress hidden id="fuse" max="60" value="60" aria-label="Seconds left"></progress>
   <time id="opens"></time>
  </section>
  <div class="actions">
@@ -71,7 +77,8 @@
  <h2 id="options-heading">Menu settings</h2>
  <label for="volume">Music <output for="volume" id="level"></output></label>
  <input type="range" min="0" max="100" value="30" id="volume">
- <small>Dominating Boss</small>
+ <small id="trackInfo">Dominating Boss</small>
+ <a hidden id="rehearse" class="text" href="/?preview=65">Preview launch locally</a>
  <label><input type="checkbox" id="music"> Play music</label>
  <label><input type="checkbox" id="video"> Play background video</label>
  <form method="dialog"><button class="play">Done</button></form>
@@ -83,5 +90,21 @@
  <p>Your Discord ID links your save. Your name and avatar appear on your profile. Joining the server is optional.</p>
  <p>GD Kingdom is an unofficial Geometry Dash fan game by Groksy.</p>
  <form method="dialog"><button class="play">Got it</button></form>
+</dialog>
+<aside hidden id="rehearsal" aria-label="Local preview">
+ <strong>Local preview</strong>
+ <button data-jump="3605">1h 05s</button><button data-jump="65">1m 05s</button><button data-jump="10">10s</button><button data-jump="0">Launch</button>
+ <button id="choose">Add trailer</button><input hidden type="file" accept="video/*" id="movie">
+ <a href="/">Exit</a>
+</aside>
+<dialog id="premiere" aria-label="Kingdom opening">
+ <canvas id="sparks" aria-hidden="true"></canvas>
+ <div id="welcome">
+  <img src="/interface-art/branding/winter-logo.webp" alt="GD Kingdom">
+  <h2>The kingdom is open!</h2>
+  <button class="text" id="dismiss">Continue</button>
+ </div>
+ <video id="trailer" hidden controls playsinline></video>
+ <button class="text" id="skip" hidden>Skip trailer</button>
 </dialog>
 </body></html>

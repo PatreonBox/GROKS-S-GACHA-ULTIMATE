@@ -33,7 +33,7 @@ export function arcadeTrack(name,sound,mode){
   audio.volume=musicVolume(.68);
   // Off also suppresses a device playlist while this game owns the sound.
   setGameMusicActive(events,active&&override==='off');
-  if(!source||!active||document.hidden||!sound.enabled||!audio.volume){audio.pause();return}
+  if(!source||!active||!sound.enabled||!audio.volume){audio.pause();return}
   if(audio.paused)audio.play().catch(e=>{if(!closed&&next===source&&e.name==='NotAllowedError')blocked=true});
  }
  function save(){

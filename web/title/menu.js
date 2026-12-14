@@ -1,52 +1,11 @@
-'use strict';
+import {setupMusic} from './player.js';
+import {festival,premiere} from './festival.js';
+import {clearOldRuns} from './opening.js';
+
 const el=id=>document.getElementById(id);
-const song=el('song'),reel=el('reel'),mute=el('mute'),volume=el('volume'),video=el('video'),music=el('music');
 const url=new URL(location.href),params=url.searchParams;
 params.delete('enter');
-let saved={};
-try{saved=JSON.parse(localStorage.getItem('gdk-menu'))||{}}catch{}
-volume.value=Number.isFinite(saved.volume)?saved.volume:30;
-music.checked=saved.music!==false;
-video.checked=saved.video??!matchMedia('(prefers-reduced-motion: reduce)').matches;
-const enabled=()=>music.checked&&+volume.value>0;
-function syncMedia(){
- const on=enabled();
- song.volume=volume.value/100;
- el('level').textContent=volume.value+'%';
- mute.firstElementChild.src='/assets/ui/music-'+(on?'on':'off')+'.webp';
- mute.title=on?'Mute music':'Play music';
- mute.setAttribute('aria-label',mute.title);
- mute.setAttribute('aria-pressed',String(on));
- if(!on||document.hidden){
-  song.pause();el('unlock').hidden=true;
- }else if(song.paused){
-  song.play().catch(error=>{
-   if(error.name==='NotAllowedError'&&enabled()&&song.paused)el('unlock').hidden=false;
-  });
- }
- if(!video.checked||document.hidden)reel.pause();
- else if(reel.paused)reel.play().catch(()=>{});
-}
-const save=()=>{
- try{localStorage.setItem('gdk-menu',JSON.stringify({music:music.checked,volume:+volume.value,video:video.checked}))}catch{}
- syncMedia();
-};
-mute.onclick=()=>{
- music.checked=!enabled();
- if(music.checked&&!+volume.value)volume.value=30;
- save();
-};
-music.onchange=()=>{if(music.checked&&!+volume.value)volume.value=30;save()};
-video.onchange=save;
-volume.oninput=()=>{music.checked=+volume.value>0;save()};
-song.onplaying=()=>{el('unlock').hidden=true};
-document.addEventListener('visibilitychange',syncMedia);
-window.addEventListener('pagehide',()=>{song.pause();reel.pause()});
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-for(const event of ['pointerdown','pointerup','keydown','click'])document.addEventListener(event,e=>{
- if(!mute.contains(e.target)&&song.paused&&enabled())syncMedia();
-},{passive:true});
-syncMedia();
+const preview=params.has('preview'),music=setupMusic(preview),draw=festival();
 
 for(const button of document.querySelectorAll('[data-close],[data-book-close]'))button.onclick=()=>button.closest('dialog').close();
 el('settings').onclick=()=>el('options').showModal();
@@ -105,32 +64,84 @@ function showAccounts({accounts,limit},signedIn){
  // A different verified login in another tab must not leave an old game open.
  try{localStorage.setItem('gdk-active-slot',active?.slot||(signedIn?'active':'signed-out'))}catch{}
 }
-window.addEventListener('storage',event=>{if(event.key==='gdk-active-slot')location.reload()});
-let tick=0,nextCheck=0,requestId=0;
-function showCountdown(releaseAt,serverNow){
+window.addEventListener('storage',event=>{if(!preview&&event.key==='gdk-active-slot')location.reload()});
+let tick=0,nextCheck=0,requestId=0,waitingFor=0,played=false,clip='',lastSeconds;
+function launch(src){
+ played=true;
+ clearTimeout(tick);
+ draw('',0);music.stage('');
+ delete document.body.dataset.stage;
+ premiere(music,src,preview,()=>{
+  document.body.removeAttribute('data-countdown');
+  el('launch').hidden=true;
+  if(!preview)music.start(null);
+ });
+}
+function showCountdown(access){
+ const {releaseAt,serverNow}=access;
  clearTimeout(tick);
  const waiting=Number.isFinite(releaseAt)&&Number.isFinite(serverNow)&&releaseAt>serverNow;
- document.body.toggleAttribute('data-countdown',waiting);
- el('launch').hidden=!waiting;
- if(!waiting)return false;
+ if(!waiting){
+  let returning=false;
+  if(!preview)try{
+   returning=releaseAt&&sessionStorage.getItem('gdk.justOpened')===String(releaseAt);
+   sessionStorage.removeItem('gdk.justOpened');
+  }catch{}
+  if(!played&&releaseAt&&serverNow>=releaseAt&&(waitingFor===releaseAt||returning)){
+   launch(access.trailerReady?'/title/launch-trailer.mp4':'');
+  }else if(!el('premiere').open){
+   music.start(null);draw('',0);music.stage('');
+   document.body.removeAttribute('data-countdown');delete document.body.dataset.stage;el('launch').hidden=true;
+  }
+  return false;
+ }
+ waitingFor=releaseAt;
+ document.body.setAttribute('data-countdown','');el('launch').hidden=false;
+ music.start(releaseAt);
  const date=new Date(releaseAt);
  el('opens').dateTime=date.toISOString();
  el('opens').textContent=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Bangkok',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).format(date)+' UTC+7';
- // Count from the server timestamp, independent of the device clock.
+ // Anchor to an authoritative snapshot instead of subtracting timer ticks.
  const end=performance.now()+releaseAt-serverNow;
  function paint(){
   const remaining=end-performance.now(),s=Math.max(0,Math.ceil(remaining/1000));
+  const phase=s<=10?'final':s<=60?'minute':s<=3600?'hour':'ice';
+  document.body.dataset.stage=phase;
+  el('launch').querySelector('h2').textContent=({ice:'Kingdom opens in',hour:'The final hour',minute:'The final minute',final:s?'Get ready!':'Opening…'})[phase];
+  el('fuse').hidden=s>60;el('fuse').value=s;
   [Math.floor(s/3600),Math.floor(s/60)%60,s%60].forEach((n,i)=>{
    el(['hours','minutes','seconds'][i]).textContent=String(n).padStart(2,'0');
   });
-  if(s)tick=setTimeout(paint,Math.max(40,remaining-(s-1)*1000+5));
-  else tick=setTimeout(start,180);
+  music.stage(phase,s!==lastSeconds&&s>0);lastSeconds=s;draw(phase,s);
+  if(s)tick=setTimeout(paint,Math.max(25,remaining-(s-1)*1000+2));
+  else if(preview)launch(clip);
+  else start();
  }
  paint();
  return true;
 }
+function rehearse(){
+ document.body.setAttribute('data-preview','');
+ el('rehearsal').hidden=false;el('notice').hidden=true;
+ const jump=seconds=>{
+  played=false;lastSeconds=undefined;
+  const releaseAt=Date.parse('2026-12-14T22:00:00+07:00');
+  if(!seconds){music.start(releaseAt);launch(clip);return}
+  showCountdown({releaseAt,serverNow:releaseAt-seconds*1000});
+ };
+ for(const b of document.querySelectorAll('[data-jump]'))b.onclick=()=>jump(Number(b.dataset.jump));
+ el('choose').onclick=()=>el('movie').click();
+ el('movie').onchange=()=>{
+  const file=el('movie').files[0];if(!file)return;
+  if(clip)URL.revokeObjectURL(clip);
+  clip=URL.createObjectURL(file);
+  el('choose').textContent='Trailer ready';el('choose').title=file.name;
+ };
+ const seconds=Number(params.get('preview')||65);
+ jump(Number.isInteger(seconds)&&seconds>=0&&seconds<=86400?seconds:65);
+}
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&!el('launch').hidden)start();
+ if(!preview&&!document.hidden&&!el('launch').hidden&&!el('premiere').open)start();
 });
 async function start(){
  const id=++requestId;
@@ -139,9 +150,12 @@ async function start(){
  try{
   const response=await fetch('/api/access',{cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw Error();
-  const {signedIn,restricted,locked,releaseAt,serverNow}=await response.json();
+  const access=await response.json();
+  const {signedIn,restricted,locked}=access;
   if(id!==requestId)return;
-  const countdown=showCountdown(releaseAt,serverNow);
+  clearOldRuns(access);
+  const countdown=showCountdown(access);
+  el('rehearse').hidden=!access.owner;
   el('tester').hidden=!countdown||signedIn;
   el('tester').href=loginURL();
   el('maintenanceGate').hidden=!locked;
@@ -175,4 +189,5 @@ async function start(){
   notice.hidden=el('retry').hidden=false;
  }
 }
-start();
+if(preview)rehearse();
+else start();
