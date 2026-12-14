@@ -754,7 +754,8 @@ export function gameRoutes(readJson,hasArt){
      if(!player.mine&&currentWallet.shareArcade===false)delete stats.arcade;
      if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}
      const contact=await profileContact(db,viewer,{...record,wallet:current.wallet});
-     return json({player,stats,...(contact?{contact}:{}),showcases:{kingdom:shareKingdom&&(player.mine||currentWallet.shareKingdom!==false),bestCard:allowed.flexes&&stats.copies>0}});
+     const canManage=Boolean(admin&&viewer&&viewer.player_id!==target&&record.owner.startsWith('discord:'));
+     return json({player,stats,...(canManage?{canManage:true}:{}),...(contact?{contact}:{}),showcases:{kingdom:shareKingdom&&(player.mine||currentWallet.shareKingdom!==false),bestCard:allowed.flexes&&stats.copies>0}});
     }
     return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading',env.testRankingOwners,env.pendingTestInvites);
    }

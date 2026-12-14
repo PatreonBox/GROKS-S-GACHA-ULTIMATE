@@ -6,7 +6,8 @@ export const tradeLevel=featureLevel('trading');
 export const tradeLevelNotice='Only level '+tradeLevel+'+ people can trade.';
 export const tradeCardLimit=20;
 export const tradeCounterMessageLimit=280;
-export const tradeMaxGap=25;
+// Measure the gap against the larger bundle. A 4:1 trade is allowed in either direction.
+export const tradeMaxGap=75;
 export const marketDays=30;
 export const marketMinPairs=5;
 const finishPremium={standard:1,holo:3,antimatter:9};

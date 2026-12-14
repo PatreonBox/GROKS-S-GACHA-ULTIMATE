@@ -24,7 +24,7 @@ const exactPoints=units=>(units/1000).toLocaleString(undefined,{maximumFractionD
 const ownsLevel=card=>card.recipientOwnsCard??card.recipientKnown;
 const visibleDiscoveries=cards=>tradeDiscoveries(cards,ownsLevel).map((card,index)=>
  typeof ownsLevel(card)==='boolean'?card:cards[index]);
-const balanceLabel='Both sides must be within '+tradeMaxGap+'% in trade value.';
+const balanceLabel='The smaller offer must be worth at least '+(100-tradeMaxGap)+'% of the larger one.';
 const balancePercent=gap=>tradeNumber(Math.ceil(gap*10)/10)+'%';
 const time=ms=>'<time datetime="'+new Date(ms).toISOString()+'">'+esc(date.format(ms))+'</time>';
 const textStatus=message=>'<p class="trade-empty">'+esc(message)+'</p>';
@@ -183,8 +183,8 @@ function createRoom(room,cover,syncWallet,tradeId,partnerId){
   const hasBoth=draft.give.size>0&&draft.get.size>0,balance=tradeBalance(give,get);
   const label=content.querySelector('[data-trade-balance]');
   label.dataset.balanced=hasBoth?String(balance.allowed):'';
-  label.textContent=!hasBoth?balanceLabel:balance.allowed?'Balanced · '+balancePercent(balance.gap)+' apart':
-   'Add at least '+tradePoints(balance.shortfall)+' to '+(give<get?'your offer':'your request')+' to reach the '+tradeMaxGap+'% limit.';
+  label.textContent=!hasBoth?balanceLabel:balance.allowed?'Trade allowed · '+balancePercent(balance.gap)+' apart':
+   'Add at least '+exactPoints(balance.shortfall)+' to '+(give<get?'your offer':'your request')+' to reach the '+tradeMaxGap+'% limit.';
   content.querySelector('[data-propose]').disabled=busy||!hasBoth||!balance.allowed;
   const note=content.querySelector('[data-counter-message]');
   if(note)note.disabled=busy;

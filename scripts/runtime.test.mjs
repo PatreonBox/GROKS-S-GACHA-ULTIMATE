@@ -2582,12 +2582,37 @@ test('Older receipts use dated evidence for duplicate labels and keep unknown di
  assert.ok(legacyMoveDetails.includes('<b>'+old.get[0].signature+'</b>'));
 });
 
+test('A four-to-one trade can be sent and accepted in either direction',async t=>{
+ const f=tradeFixture(t),[card]=await tradePool('Easy');
+ for(const reverse of [false,true]){
+  const a=f.player('standard_'+reverse),b=f.player('holo_'+reverse);
+  f.card(a,card,3);f.card(b,card,4,4);
+  const [from,to]=reverse?[b,a]:[a,b];
+  const propose=(count,status)=>{
+   const standard=tradeLine(card,'standard',count),holo=tradeLine(card,'holo',4);
+   return f.send(from,'propose',{player:to.id,offered:[reverse?holo:standard],requested:[reverse?standard:holo]},status);
+  };
+  await propose(2,409);
+  const {trade}=await propose(3,200);
+  assert.equal((await f.send(to,'accept',{id:trade.id})).trade.status,'completed');
+  assert.equal(f.owned(a,card[0]).holoCopies,4);
+  assert.equal(f.owned(b,card[0]).copies,3);
+ }
+});
+
 test('Trade values block lopsided requests and recheck saved offers before any transfer',async t=>{
  const f=tradeFixture(t),a=f.player('balance_a'),b=f.player('balance_b');
  const [give,get]=await tradePool('Easy'),[rare]=await tradePool('Extreme Demon');
  f.card(a,give,2);f.card(b,get,3);f.card(b,rare,1,0,1);
- assert.deepEqual(tradeBalance(75,100),{allowed:true,gap:25,shortfall:0});
- assert.deepEqual(tradeBalance(100,74),{allowed:false,gap:26,shortfall:1});
+ for(const [give,get] of [[2500,10000],[10000,2500]]){
+  assert.deepEqual(tradeBalance(give,get),{allowed:true,gap:75,shortfall:0});
+ }
+ for(const [give,get] of [[2499,10000],[10000,2499],[2500,10001]]){
+  const result=tradeBalance(give,get);
+  assert.equal(result.allowed,false);
+  assert.equal(result.shortfall,1);
+ }
+ assert.equal(tradeBalance(0,10000).allowed,false);
  assert.equal(tradeSearchTerm(' balance_b '),'@balance_b');
  assert.equal(tradeSearchTerm(b.discord),b.discord);
  assert.equal(tradeSearchTerm('<@!'+b.discord+'>'),b.discord);
@@ -2595,14 +2620,14 @@ test('Trade values block lopsided requests and recheck saved offers before any t
  assert.deepEqual((await f.read(a,'find',{q:'balance_b'})).players.map(player=>player.id),[b.id]);
  const args={player:b.id,offered:[tradeLine(give,'standard',2)],requested:[tradeLine(get,'standard',2)]};
  const attempted=await f.send(a,'propose',{...args,requested:[{...tradeLine(rare,'antimatter'),basePower:0,market:{value:0}}]},409);
- assert.match(attempted.error,/within 25% in trade value/);
+ assert.match(attempted.error,/within 75% in trade value/);
  const {trade}=await f.send(a,'propose',args);
  assert.equal(trade.expiresAt-trade.createdAt,48*86_400_000);
  assert.deepEqual(readRoute('#trading/trade/'+trade.id),{section:'trading',tier:'trading',trade:trade.id});
  const stale=[{...trade.get[0],id:rare[0],count:1,finish:'antimatter',paperCopies:[{key:'antimatter:u1'}]}];
  f.sqlite.prepare('UPDATE game_trades SET requested=? WHERE trade_id=?').run(JSON.stringify(stale),trade.id);
  const rejected=await f.send(b,'accept',{id:trade.id},409);
- assert.match(rejected.error,/within 25% in trade value/);
+ assert.match(rejected.error,/within 75% in trade value/);
  assert.equal(f.owned(a,give[0]).copies,2);
  assert.equal(f.owned(b,rare[0]).antimatterCopies,1);
  assert.equal((await f.read(b,'detail',{id:trade.id})).trade.status,'pending');
@@ -2772,6 +2797,12 @@ test('Only the configured owner can set another player’s level and coins or ba
  const path='/api/admin/players',change=(account,id,action,amount,status,requestId=crypto.randomUUID())=>
   f.json(account,path,{id,action,amount,requestId},status);
  await f.json(a,path+'?q=player',undefined,403);
+ const profile='/api/players?player='+a.id;
+ assert.equal((await f.json(owner,profile)).canManage,true);
+ assert.equal((await f.json(owner,profile+'&source=social')).canManage,true);
+ assert.equal((await f.json(b,profile)).canManage,undefined);
+ assert.equal((await f.json(a,profile)).canManage,undefined);
+ assert.equal((await f.json(owner,path+'?q='+a.id)).players[0].id,a.id);
  await change(a,b.id,'ban',undefined,403);
  await change(owner,owner.id,'ban',undefined,400);
  await f.json(owner,path,{id:a.id,action:'ban',requestId:crypto.randomUUID()},403,'https://other.example');

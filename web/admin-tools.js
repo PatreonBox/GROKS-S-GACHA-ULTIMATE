@@ -385,9 +385,18 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  for(const trigger of document.querySelectorAll('[data-open-admin]')){
   trigger.addEventListener('click',()=>open(trigger.dataset.openAdmin,trigger));
  }
- document.getElementById('rankedProfile')?.addEventListener('click',event=>{
+ document.getElementById('rankedProfile')?.addEventListener('click',async event=>{
   const trigger=event.target.closest('[data-manage-player]');
-  if(trigger&&!busy&&canOpen())open('players',trigger,trigger.dataset.managePlayer);
+  if(!trigger||busy||trigger.disabled)return;
+  if(!canOpen()){
+   trigger.disabled=true;
+   try{await loadWallet();}
+   catch{trigger.textContent='Retry management';return;}
+   finally{trigger.disabled=false;}
+  }
+  if(!trigger.closest('dialog[open]')||busy)return;
+  if(!canOpen()){trigger.remove();return;}
+  open('players',trigger,trigger.dataset.managePlayer);
  });
  for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.addEventListener('click',()=>{
   if(busy)return;

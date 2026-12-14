@@ -1,6 +1,5 @@
 import {statTabs} from './stat-tabs.js';
 import {profileActions} from './friends-views.js';
-import {isGameOwner} from './game-client.js';
 import {gdText} from './gd-text.js';
 import {lookClasses} from './profile-cosmetics.js';
 import {compactStat} from './display-numbers.js';
@@ -127,7 +126,7 @@ export function playerBoard(spotlight,standings,localCover){
    for(const slot of [panel,spotlight,reload])slot.removeAttribute('aria-busy');
   }
  }
- function drawProfile(row,stats,showcases,contact){
+ function drawProfile(row,stats,showcases,contact,canManage){
   profile=row;
   const tabs=[['stats','Player info'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
    ...(showcases.bestCard?[['best-card','Card Showcase']]:[])];
@@ -151,7 +150,7 @@ export function playerBoard(spotlight,standings,localCover){
    (row.mine?'<button type="button" class="outline" data-edit-showcase>Edit showcase</button>':'')+'<div data-profile-showcase hidden></div>';
   statTabs(profileBody.querySelector('[data-profile-summary]'),stats);
   const actions=profileBody.querySelector('[data-contact]');
-  if(actions&&!row.mine&&isGameOwner()){
+  if(canManage&&!row.mine){
    const manage=document.createElement('button');
    manage.type='button';
    manage.className='outline';
@@ -160,7 +159,7 @@ export function playerBoard(spotlight,standings,localCover){
    manage.setAttribute('aria-haspopup','dialog');
    manage.setAttribute('aria-label','Manage player');
    manage.innerHTML='<img src="/assets/ui/roles/admin.webp" alt="">'+gdText('Manage player');
-   actions.append(manage);
+   dialog.querySelector('[data-close-ranked-profile]').before(manage);
   }
   if(actions)actions.onclick=event=>{
    const trigger=event.target.closest('[data-social-action]');
@@ -224,6 +223,7 @@ export function playerBoard(spotlight,standings,localCover){
  });
  dialog.addEventListener('close',()=>{
   profileRevision++;showcaseRevision++;
+  dialog.querySelector('[data-manage-player]')?.remove();
   clearVisit();profile=null;
   delete dialog.dataset.profileView;
   profileBody.replaceChildren();
@@ -237,8 +237,8 @@ export function playerBoard(spotlight,standings,localCover){
   profileBody.textContent='Loading player profile…';dialog.showModal();
   try{
    profileSource=entry.dataset.profileSource==='social'?'&source=social':'';
-   const {player,stats,showcases,contact}=await getPlayers('?player='+encodeURIComponent(entry.dataset.rankedProfile)+profileSource);
-   if(request===profileRevision&&dialog.open)drawProfile(player,stats,showcases,contact);
+   const {player,stats,showcases,contact,canManage}=await getPlayers('?player='+encodeURIComponent(entry.dataset.rankedProfile)+profileSource);
+   if(request===profileRevision&&dialog.open)drawProfile(player,stats,showcases,contact,canManage);
   }catch(error){if(request===profileRevision&&dialog.open)profileBody.textContent=error.message}
  });
  dialog.querySelector('[data-close-ranked-profile]').onclick=()=>dialog.close();

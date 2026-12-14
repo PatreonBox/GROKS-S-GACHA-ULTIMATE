@@ -80,6 +80,15 @@ function collect(dir){
  }
 }
 collect('web');
+// Make each browser module resolve to a single URL tied to its contents. This
+// includes nested imports (e.g. trade-rules.js), even if the entry JS is cached.
+const versioned=route=>route+'?v='+createHash('sha256').update(assets[route][2]).digest('hex').slice(0,16);
+const imports=Object.fromEntries(Object.keys(assets).filter(route=>route.endsWith('.js')).map(route=>[route,versioned(route)]));
+const page=fs.readFileSync('web/index.html','utf8')
+ .replace('</head>','<script type="importmap">'+JSON.stringify({imports}).replaceAll('<','\\u003c')+'</script></head>')
+ .replace(/href="(\/[^"]+\.css)"/g,(match,route)=>assets[route]?'href="'+versioned(route)+'"':match)
+ .replace('src="/app.js"','src="'+imports['/app.js']+'"');
+assets['/index.html'][2]=brotliCompressSync(Buffer.from(page),{params:{[constants.BROTLI_PARAM_QUALITY]:6}}).toString('base64');
 // The host serves seekable files from disk. Verify every segment before shipping.
 for(const [prefix,name,checksum] of [
  ['lite','launch-lite.mp4','b15c6b53331439d037a1614bb736c5c63ff86f6d55e64438fa835479360fba67'],
