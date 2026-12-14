@@ -1962,6 +1962,9 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   assert.match(page,/id="continue" hidden[^>]*>[^<]*<img[^>]*>Enter GDK/);
   assert.match(page,/id="switch"/);
   assert.match(page,/id="book" class="gdk-book"/);
+  assert.match(page,/<dialog id="earlyWelcome" aria-labelledby="earlyHello" aria-describedby="earlyMessage">/);
+  assert.match(page,/id="welcomeEnter" type="button" autofocus><img[^>]+>Enter GDK/);
+  assert.doesNotMatch(page,/Tap for music/);
   assert.match(page,/data-book-close/);
   assert.ok(!page.includes('\\n'));
   assert.match(page,/id="reel" loop muted playsinline/);

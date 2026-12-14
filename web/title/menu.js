@@ -9,6 +9,31 @@ params.delete('enter');
 const preview=params.has('preview'),music=setupMusic(preview),draw=festival(music);
 
 const invites=invitationPanel(params);
+const welcome=el('earlyWelcome');
+let greeted=false;
+function greet(access){
+ if(greeted)return;
+ greeted=true;
+ const stamp=String(access.releaseAt);
+ if(preview){
+  if(params.get('welcome')!=='1')return;
+ }else{
+  try{if(localStorage.getItem('gdk.earlyWelcome')===stamp)return}catch{}
+ }
+ // Load the right track while the menu is covered. Keep playback inside
+ // the user's click (including native keyboard activation of the button).
+ music.suspend(true);
+ welcome.oncancel=event=>event.preventDefault();
+ welcome.onclick=()=>{
+  if(!welcome.open)return;
+  welcome.close();
+  music.suspend(false);
+  if(preview)return;
+  try{localStorage.setItem('gdk.earlyWelcome',stamp)}catch{}
+  invites(true,access);
+ };
+ welcome.showModal();
+}
 for(const button of document.querySelectorAll('[data-close],[data-book-close]'))button.onclick=()=>button.closest('dialog').close();
 el('settings').onclick=()=>el('options').showModal();
 el('help').onclick=()=>el('guide').showModal();
@@ -98,6 +123,7 @@ function showCountdown(access){
   }
   return false;
  }
+ greet(access);
  waitingFor=releaseAt;
  document.body.setAttribute('data-countdown','');el('launch').hidden=false;
  music.start(releaseAt);
@@ -157,9 +183,10 @@ async function start(){
   const access=await response.json();
   const {signedIn,restricted,locked}=access;
   if(id!==requestId)return;
+  delete document.body.dataset.checking;
   clearOldRuns(access);
   const countdown=showCountdown(access);
-  invites(countdown,access);
+  if(!welcome.open)invites(countdown,access);
   el('rehearse').hidden=!access.owner;
   el('tester').hidden=!countdown||signedIn;
   el('tester').href=loginURL();
@@ -192,7 +219,8 @@ async function start(){
   nextCheck=setTimeout(start,10000);
   notice.textContent='Couldn’t check your account. Check your connection.';
   notice.hidden=el('retry').hidden=false;
+  delete document.body.dataset.checking;
  }
 }
-if(preview)rehearse();
+if(preview){delete document.body.dataset.checking;rehearse()}
 else start();

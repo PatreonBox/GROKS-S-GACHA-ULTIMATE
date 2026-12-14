@@ -9,6 +9,7 @@ export function setupMusic(preview){
  music.checked=saved.music!==false;
  video.checked=saved.video??!matchMedia('(prefers-reduced-motion: reduce)').matches;
  let key='',mix=false,slot=0,resume=0,lastWrite=-1,failed=0,hold=false,phase='',context,wet,output;
+ let blocked=false;
  let analyser,bins,floor=0,pulse=0,previous=0;
  // Compare the bass transient to the recent level, so a loud, sustained
  // chord doesn't keep the logo enlarged. No extra audio output path.
@@ -81,18 +82,23 @@ export function setupMusic(preview){
   if(preview||!key||resume||song.error)return;
   try{localStorage.setItem(key,JSON.stringify({slot,time:song.currentTime}))}catch{}
  }
+ function updateMusicButton(){
+  const on=enabled(),retry=on&&(blocked||song.error);
+  mute.firstElementChild.src=retry?'/assets/ui/game-play.webp':'/assets/ui/music-'+(on?'on':'off')+'.webp';
+  mute.title=retry||!on?'Play music':'Mute music';
+  mute.setAttribute('aria-label',mute.title);
+  mute.setAttribute('aria-pressed',String(on&&!retry));
+ }
  function sync(){
-  const on=enabled();
   song.volume=level();tone();
   el('level').textContent=volume.value+'%';
-  mute.firstElementChild.src='/assets/ui/music-'+(on?'on':'off')+'.webp';
-  mute.title=on?'Mute music':'Play music';
-  mute.setAttribute('aria-label',mute.title);
-  mute.setAttribute('aria-pressed',String(on));
-  if(!on||hold){song.pause();el('unlock').hidden=true}
-  else if(song.paused&&!song.error&&(key||navigator.userActivation?.isActive)){
+  updateMusicButton();
+  if(!enabled()||hold)song.pause();
+  else if(key&&song.paused&&!song.error){
    song.play().catch(error=>{
-    if(error.name==='NotAllowedError'&&enabled()&&!hold&&song.paused)el('unlock').hidden=false;
+    if(error.name==='NotAllowedError'&&enabled()&&!hold&&song.paused){
+     blocked=true;updateMusicButton();
+    }
    });
   }
   if(!video.checked||document.hidden||hold)reel.pause();
@@ -122,10 +128,10 @@ export function setupMusic(preview){
  song.onended=()=>{if(mix)advance()};
  song.onerror=()=>{
   if(mix&&++failed<releaseMusic.length)advance();
-  else{el('unlock').textContent='Retry music';el('unlock').hidden=!enabled()}
+  else updateMusicButton();
  };
  song.onplaying=()=>{
-  failed=0;el('unlock').hidden=true;el('unlock').textContent='Tap for music';
+  failed=0;blocked=false;updateMusicButton();
   el('radio').classList.add('playing');room();
  };
  song.onpause=()=>{el('radio').classList.remove('playing');remember()};
@@ -138,6 +144,10 @@ export function setupMusic(preview){
   sync();
  }
  mute.onclick=()=>{
+  if(enabled()&&(blocked||song.error)){
+   if(song.error){failed=0;load(slot)}else sync();
+   return;
+  }
   music.checked=!enabled();
   if(music.checked&&!+volume.value)volume.value=30;
   save();
@@ -145,17 +155,15 @@ export function setupMusic(preview){
  music.onchange=()=>{if(music.checked&&!+volume.value)volume.value=30;save()};
  video.onchange=save;
  volume.oninput=()=>{music.checked=+volume.value>0;save()};
- el('unlock').onclick=()=>{if(song.error){failed=0;load(slot)}else sync()};
  document.addEventListener('visibilitychange',()=>{remember();sync()});
  window.addEventListener('pagehide',()=>{remember();hold=true;song.pause();reel.pause()});
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  for(const event of ['pointerdown','pointerup','keydown','click'])document.addEventListener(event,e=>{
-  if(!enabled()||hold||mute.contains(e.target))return;
+  if(!key||!enabled()||hold||mute.contains(e.target))return;
   if(song.paused)sync();
   room();
  },{passive:true});
- // A gesture may arrive before the account response. Otherwise play the
- // correct track as soon as that response identifies the event.
+ // Wait for the server to identify the event before starting audio.
  sync();
  return {
   start(event){

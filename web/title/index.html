@@ -5,7 +5,7 @@
 <link rel="icon" href="/interface-art/branding/winter-icon.png">
 <link rel="preload" href="/interface-art/kingdom-print.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><link rel="stylesheet" href="/title/festival.css"><link rel="stylesheet" href="/title/invites.css"><script type="module" src="/title/menu.js"></script>
-</head><body>
+</head><body data-checking>
 <video aria-hidden="true" id="reel" loop muted playsinline preload="metadata" src="/title/background.mp4"></video>
 <audio id="song" loop preload="metadata" src="/title/dominating-boss.mp3"></audio>
 <audio id="victory" preload="none" src="/title/opening-victory.mp3"></audio>
@@ -30,7 +30,6 @@
   <div><span id="slot"></span><div id="track"></div><progress id="elapsed" max="1" value="0" aria-label="Track progress"></progress></div>
  </div>
  <a href="/signin-with-discord" class="text" id="tester" hidden><img src="/assets/ui/discord.webp" alt="">Tester sign-in</a>
- <button class="text" id="unlock" hidden>Tap for music</button>
  <button id="mute" class="round" aria-label="Mute music"><img alt="" src="/assets/ui/music-on.webp"></button>
  <button id="settings" class="round" aria-label="Menu settings" aria-haspopup="dialog"><img alt="" src="/assets/ui/settings-cog.webp"></button>
 </header>
@@ -62,6 +61,14 @@
  </div>
 </main>
 <footer><a href="/credits" id="credits" aria-haspopup="dialog"><img src="/assets/ui/card-index-book.webp" alt="">Credits &amp; terms</a></footer>
+<dialog id="earlyWelcome" aria-labelledby="earlyHello" aria-describedby="earlyMessage">
+ <div class="greeting">
+  <div class="welcomeStars" aria-hidden="true"><img alt="" src="/title/art/star.png"><img alt="" src="/title/art/star.png"><img alt="" src="/title/art/star.png"></div>
+  <h2 id="earlyHello">Hi, you’re early <span>:D</span></h2>
+  <p id="earlyMessage">TYSM for being in my server!<br>Anyway, here’s <strong>GDK</strong>. <span>Just press <strong>Enter</strong> to join!</span></p>
+  <button class="play" id="welcomeEnter" type="button" autofocus><img alt="" src="/assets/ui/game-play.webp">Enter GDK</button>
+ </div>
+</dialog>
 <dialog id="inviteSheet" aria-labelledby="inviteHeading">
  <button type="button" data-close aria-label="Close invites"><img src="/assets/ui/close.webp" alt=""></button>
  <h2 id="inviteHeading">Invite friends</h2>

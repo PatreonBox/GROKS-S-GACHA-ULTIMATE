@@ -81,9 +81,8 @@ body>main h1 span{position:absolute;inset:-28%;background:url('/title/art/rays.p
 .actions .login,#add{font-size:clamp(.92rem,min(4.35vw,3.4vmin),1.8rem);background:#1588ea url('/assets/ui/buttons/plate-blue.webp') center/156% 156% no-repeat}
 #identity{margin-top:4px;color:#ffe974;text-shadow:0 2px #1b0c06;max-width:min(80vw,390px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .session-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
-.session-tools .text,footer a,#unlock{font-size:clamp(12px,1.9vmin,18px);gap:6px;padding:6px 12px;color:#fff;background:#04132dc9;border:1px solid #78d5ff6b;border-radius:10px;min-height:39px}
+.session-tools .text,footer a{font-size:clamp(12px,1.9vmin,18px);gap:6px;padding:6px 12px;color:#fff;background:#04132dc9;border:1px solid #78d5ff6b;border-radius:10px;min-height:39px}
 .session-tools img{width:1.45em;height:1.45em;object-fit:contain}
-#unlock{color:#ffeb79}
 dialog:not(.gdk-book){background:#814021 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;border:none;padding:39px 28px 34px;border-radius:12px;box-shadow:0 8px 0 #05112c99;overflow:auto}
 dialog:not(.gdk-book) h2{font-size:clamp(19px,4vw,27px);margin:0 34px 20px 0;text-align:left;text-shadow:0 3px #311605;color:#ffec72}
 dialog:not(.gdk-book) [data-close]{position:absolute;right:19px;top:26px;background:none;border:0;padding:0}
@@ -155,7 +154,6 @@ body[data-countdown] .actions .play{font-size:clamp(18px,3.25vmin,31px)}
 body[data-countdown] .actions:not(:has(:is(#notice,#maintenanceGate,#retry,#continue,#switch,form):not([hidden]))){display:none}
 @media(max-width:650px){
  body[data-countdown]>header{flex-wrap:wrap;gap:8px}
- body[data-countdown] #unlock{order:5;font-size:11px;min-height:25px;padding:6px}
  body[data-countdown] #tester{font-size:12px;padding-inline:8px}
  #launch{font-size:clamp(11px,4.6vw,20px)}
 }
@@ -169,3 +167,36 @@ body[data-countdown] .actions:not(:has(:is(#notice,#maintenanceGate,#retry,#cont
  body[data-countdown] .session-tools .text{font-size:10px}
  body[data-countdown] #identity{display:none}
 }
+
+/* Keep the controls covered until we know whether this is an early visit. */
+body[data-checking]:before{background:#010309;z-index:3;pointer-events:auto}
+body[data-checking]:after{z-index:4;content:"GD Kingdom";display:grid;place-items:center;color:#9efaff;background:none;font-size:clamp(22px,4vmin,46px)}
+body:has(#earlyWelcome[open]){overflow:hidden}
+#earlyWelcome{inset:0;max-width:none;max-height:none;width:100%;height:100dvh;margin:0;
+ padding:max(20px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom));border-radius:0;
+ background:transparent;box-shadow:none;cursor:pointer;touch-action:manipulation}
+#earlyWelcome::backdrop{background:#000d;backdrop-filter:blur(6px)}
+#earlyWelcome[open]{display:grid;justify-items:center;align-items:safe center}
+.greeting{width:100%;font-size:clamp(14px,min(4.25vw,3.35dvh),34px);text-shadow:0 .13em #03030e;line-height:1.35;letter-spacing:.025em}
+.welcomeStars{display:flex;align-items:center;justify-content:center;gap:.36em;margin:0 auto .68em}
+.welcomeStars:before,.welcomeStars:after{content:"";height:.095em;width:4em;background:linear-gradient(90deg,transparent,#ffda63);border-radius:.2em}
+.welcomeStars:after{transform:scaleX(-1)}
+.welcomeStars img{width:1.34em;filter:drop-shadow(0 0 .36em #ffb3197a);transform:rotate(-15deg)}
+.welcomeStars img:nth-child(2){width:2.25em;transform:translateY(-.22em)}
+.welcomeStars img:last-child{transform:rotate(15deg)}
+#earlyWelcome h2{font-size:min(1.89em,6.9vw);font-weight:400;line-height:1.15;letter-spacing:.025em;text-align:center;
+ color:#ffe971;text-shadow:0 .075em #a34109,0 .15em #160c07,0 0 .5em #ffaa2526;
+ margin:0 0 .56em;paint-order:stroke fill;-webkit-text-stroke:.12em #0e0814}
+#earlyHello span,#earlyMessage strong{color:#76f8ff;font-weight:400;text-shadow:0 .087em #084671}
+#earlyMessage{font:inherit;line-height:1.54;text-align:center;margin:0 auto;text-wrap:balance;paint-order:stroke fill;-webkit-text-stroke:.14em #020414}
+@media(max-width:800px) and (orientation:portrait){
+ #earlyMessage span{display:block}
+}
+#welcomeEnter{font-size:1.48em;min-width:min(80vw,10.5em);margin:1.12em auto 0;line-height:1.2;
+ box-shadow:inset 0 .12em #ffffff85,inset 0 -.18em #13371466,0 .2em #03101a,0 .25em 1.3em #76ff241f}
+@media(prefers-reduced-motion:no-preference){
+ #earlyWelcome[open] .greeting{animation:welcomeIn .4s cubic-bezier(.17,.89,.32,1.22)}
+ #earlyWelcome[open] .welcomeStars img{animation:float 3.2s ease-in-out infinite}
+ #earlyWelcome[open] .welcomeStars img:nth-child(2){animation-delay:-1.25s}
+}
+@keyframes welcomeIn{from{opacity:0;transform:translateY(.7em) scale(.94)}}
