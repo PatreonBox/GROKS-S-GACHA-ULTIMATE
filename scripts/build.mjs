@@ -75,6 +75,7 @@ function collect(dir){
 collect('web');
 // The host serves seekable files from disk. Verify every segment before shipping.
 for(const [prefix,name,checksum] of [
+ ['lite','launch-lite.mp4','b15c6b53331439d037a1614bb736c5c63ff86f6d55e64438fa835479360fba67'],
  ['full','launch-trailer.mp4','18943738725e301ca5ab55e8259cff55766696fda978a59d3fa0086a2d7058f0'],
  ['mobile','launch-mobile.mp4','22ac8a68781c04347a44bb12c31b1c4bc7c521e352ac0e00baede1fed4c617d5']
 ]){
@@ -85,6 +86,10 @@ for(const [prefix,name,checksum] of [
  fs.writeFileSync('dist/music/'+name,film);
  assets['/title/'+name]=['video/mp4','file',name];
 }
+// Existing countdown tabs still request the original URL. Keep these on the
+// lighter stream too, with an explicit full-resolution route for replays.
+assets['/title/launch-hd.mp4']=assets['/title/launch-trailer.mp4'];
+assets['/title/launch-trailer.mp4']=assets['/title/launch-mobile.mp4'];
 // Reassemble the large source recording without re-encoding any audio.
 const fullSong='release-something-different.mp3';
 fs.writeFileSync('dist/music/'+fullSong,Buffer.concat([0,1].map(i=>fs.readFileSync('audio-source/something-different.mp3.part'+i))));

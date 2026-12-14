@@ -1,7 +1,7 @@
 import {invitationPanel,waitingCounter} from './invites.js';
 import {setupMusic} from './player.js';
 import {festival} from './festival.js';
-import {premiere} from './premiere.js';
+import {premiere,prepareTrailer} from './premiere.js';
 import {clearOldRuns} from './opening.js';
 
 const el=id=>document.getElementById(id);
@@ -160,6 +160,7 @@ function showCountdown(access){
   if(s)presence(welcome.open?0:s,access);
   const phase=s<=10?'final':s<=60?'minute':s<=3600?'hour':'ice';
   document.body.dataset.stage=phase;
+  if(s>0&&s<=25)prepareTrailer();
   if(s<=60&&el('victory').preload==='none')el('victory').preload='auto';
   el('launch').querySelector('h2').textContent=({ice:'Kingdom opens in',hour:'The final hour',minute:'The final minute',final:s?'Get ready!':'Opening…'})[phase];
   el('fuse').hidden=s>60;el('fuse').value=s;

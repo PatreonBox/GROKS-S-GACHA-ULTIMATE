@@ -42,3 +42,9 @@ body:has(#premiere[open]){overflow:hidden}
  #cinema #filmContinue{font-size:3cqw}
  #filmSignIn{font-size:max(12px,1.65cqw)}
 }
+
+/* Retire the animated menu layers, including filters and full-screen snow. */
+body:has(#premiere[open]) > :is(#sky,header,main,footer,#reel,#rehearsal),
+body:has(#premiere[open])::before,body:has(#premiere[open])::after{display:none!important}
+#premiere::backdrop{background:#01050d;backdrop-filter:none}
+#premiere:has(#cinema:not([hidden])) #sparks{display:none}

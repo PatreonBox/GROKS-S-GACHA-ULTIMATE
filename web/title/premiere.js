@@ -1,7 +1,18 @@
 import {celebrate} from './celebration.js';
 
 const byId=id=>document.getElementById(id);
-const full='/title/launch-trailer.mp4',small='/title/launch-mobile.mp4';
+const full='/title/launch-hd.mp4',small='/title/launch-mobile.mp4',lite='/title/launch-lite.mp4';
+function source(){
+ const net=navigator.connection;
+ if(net?.saveData||net?.downlink<3.6||/^(slow-)?2g$|^3g$/.test(net?.effectiveType))return lite;
+ return small;
+}
+export function prepareTrailer(){
+ const video=byId('trailer');
+ if(video.hasAttribute('src'))return;
+ video.preload='auto';
+ video.src=source();
+}
 const endCard=68.4;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 export function premiere(music,access,{preview,celebration,ending},done){
@@ -10,7 +21,9 @@ export function premiere(music,access,{preview,celebration,ending},done){
  const prompt=byId('filmPrompt'),watch=byId('filmWatch'),status=byId('filmStatus');
  let started=false,finished=false,sending=false,closed=false,failed=false,optional=access.premiere==='optional';
  let stop=()=>{},deadline,slowTimer,retryStart,firstRequest,resumeAt=ending?67.1:0,furthest=resumeAt;
- let src=matchMedia('(max-width: 960px)').matches||navigator.connection?.saveData||/^(slow-)?2g$|^3g$/.test(navigator.connection?.effectiveType)?small:full;
+ let src=preview&&new URLSearchParams(location.search).get('quality')==='hd'?full:film.getAttribute('src')||source();
+ let buffering=0,startBuffer,playSerial=0,monitor=0;
+ if(celebration&&access.premiere)prepareTrailer();
  for(const prior of document.querySelectorAll('dialog[open]'))prior.close();
  music.suspend(true);
  welcome.hidden=!celebration;cinema.hidden=celebration;
@@ -29,6 +42,7 @@ export function premiere(music,access,{preview,celebration,ending},done){
  }
  function close(){
   if(closed)return;
+  clearInterval(startBuffer);clearInterval(monitor);
   closed=true;clearTimeout(retryStart);clearTimeout(slowTimer);clearTimeout(deadline);stop();
   document.removeEventListener('visibilitychange',visibility);
   document.removeEventListener('keydown',guard,true);
@@ -104,37 +118,65 @@ export function premiere(music,access,{preview,celebration,ending},done){
   finish.hidden=false;enter.focus({preventScroll:true});
  }
  function stalled(){
+  if(closed||finished||failed||document.hidden)return;
   clearTimeout(slowTimer);
+  const playing=furthest>0&&!ending;
+  if(playing)buffering++;
   slowTimer=setTimeout(()=>{
-   if(!finished&&!closed&&prompt.hidden){
-    message('Loading trailer…');
-    slowTimer=setTimeout(()=>{if(!closed&&!finished&&film.readyState<3)problem()},12000);
-   }
-  },1450);
+   if(closed||finished||failed||document.hidden||!prompt.hidden||film.readyState>=3)return;
+   message('Buffering…');
+   if(src!==lite){problem();return}
+   slowTimer=setTimeout(()=>{if(!document.hidden&&film.readyState<3)problem()},12000);
+  },playing?(buffering>1?450:1350):4200);
  }
  function problem(){
   if(closed||finished||failed)return;
-  clearTimeout(slowTimer);
+  clearTimeout(slowTimer);clearInterval(startBuffer);
   resumeAt=Math.max(furthest,Math.min(film.currentTime||0,endCard));
-  if(src===full){src=small;load();return}
+  furthest=resumeAt;
+  if(src!==lite){
+   src=src===full?small:lite;
+   load();return;
+  }
   failed=true;film.pause();message('Trailer interrupted');showPrompt('Retry');
  }
  function attempt(){
   if(closed||finished)return;
+  clearInterval(startBuffer);
+  const serial=++playSerial;
   prompt.hidden=true;message();stalled();
   film.play().catch(error=>{
-   if(closed||finished||error.name==='AbortError')return;
+   if(closed||finished||serial!==playSerial||error.name==='AbortError')return;
    if(error.name==='NotAllowedError')showPrompt(furthest>1&&!ending?'Resume':'Watch trailer');
    else problem();
   });
  }
  function load(){
-  failed=false;
-  film.onloadedmetadata=()=>{
-   if(resumeAt>0)film.currentTime=resumeAt;
-  };
-  film.src=src;
-  attempt();
+  failed=false;++playSerial;clearInterval(startBuffer);clearTimeout(slowTimer);
+  const seek=()=>{if(resumeAt>0&&Math.abs(film.currentTime-resumeAt)>.1)film.currentTime=resumeAt};
+  film.onloadedmetadata=seek;
+  film.preload='auto';
+  if(film.getAttribute('src')!==src||film.error)film.src=src;
+  else if(film.readyState>=1)seek();
+  if(ending||/iPhone|iPad/.test(navigator.userAgent)){
+   attempt();return;
+  }
+  // Let the browser accumulate a lead before decoding. Never wait indefinitely
+  // on browsers that suspend preload until play() is called.
+  const since=performance.now();
+  function ready(){
+   if(closed||failed||finished){clearInterval(startBuffer);return}
+   const elapsed=performance.now()-since;
+   let ahead=0;
+   for(let i=0;i<film.buffered.length;i++){
+    if(film.buffered.start(i)<=resumeAt+.15)ahead=Math.max(ahead,film.buffered.end(i)-resumeAt);
+   }
+   if(ahead>=Math.min(5,film.duration-resumeAt-.1)||elapsed>6000){
+    if(elapsed>6000&&ahead<3.5&&ahead>0&&src===small){problem();return}
+    attempt();
+   }else if(elapsed>450)message('Loading trailer…');
+  }
+  startBuffer=setInterval(ready,120);ready();
  }
  function play(){
   if(started||closed)return;
@@ -160,7 +202,17 @@ export function premiere(music,access,{preview,celebration,ending},done){
    prompt.hidden=true;clearTimeout(slowTimer);message();
    register();
   };
-  film.onwaiting=stalled;
+  film.onwaiting=()=>{if(!film.paused)stalled()};
+  // Avoid repeated short stalls and step down on devices struggling to decode.
+  let sample=null;
+  monitor=setInterval(()=>{
+   if(closed||finished||failed||document.hidden||film.paused||film.seeking||src===lite)return;
+   const q=film.getVideoPlaybackQuality?.();
+   const dropped=q&&sample&&q.totalVideoFrames-sample.frames>30&&
+    (q.droppedVideoFrames-sample.dropped)/(q.totalVideoFrames-sample.frames)>.14;
+   if(q)sample={frames:q.totalVideoFrames,dropped:q.droppedVideoFrames};
+   if(buffering>=3||dropped){buffering=0;sample=null;problem()}
+  },2200);
   film.onpause=()=>{
    if(!document.hidden&&!failed&&!film.ended&&!finished&&!film.error)showPrompt('Resume');
   };
