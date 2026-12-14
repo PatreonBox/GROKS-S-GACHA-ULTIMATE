@@ -288,6 +288,7 @@ body #playersPage .rank-back{
 .lookup-result .rank-avatar{width:36px;height:36px;flex:none}
 .lookup-hits nav{display:flex;align-items:center;justify-content:center;gap:12px}
 #rankedProfile [data-contact]{margin:12px 0}
+#rankedProfile [data-manage-player]{--gd-plate:var(--gd-orange)}
 #rankedProfile [data-contact] button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
 #rankedProfile [data-contact] img,.social-settings legend img{width:26px;height:26px;object-fit:contain;vertical-align:middle}
 .social-settings legend img{margin-inline-end:7px}

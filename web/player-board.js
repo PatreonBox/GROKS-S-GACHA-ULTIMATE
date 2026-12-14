@@ -1,5 +1,6 @@
 import {statTabs} from './stat-tabs.js';
 import {profileActions} from './friends-views.js';
+import {isGameOwner} from './game-client.js';
 import {gdText} from './gd-text.js';
 import {lookClasses} from './profile-cosmetics.js';
 import {compactStat} from './display-numbers.js';
@@ -150,6 +151,17 @@ export function playerBoard(spotlight,standings,localCover){
    (row.mine?'<button type="button" class="outline" data-edit-showcase>Edit showcase</button>':'')+'<div data-profile-showcase hidden></div>';
   statTabs(profileBody.querySelector('[data-profile-summary]'),stats);
   const actions=profileBody.querySelector('[data-contact]');
+  if(actions&&!row.mine&&isGameOwner()){
+   const manage=document.createElement('button');
+   manage.type='button';
+   manage.className='outline';
+   manage.dataset.managePlayer=row.id;
+   manage.setAttribute('aria-controls','adminTools');
+   manage.setAttribute('aria-haspopup','dialog');
+   manage.setAttribute('aria-label','Manage player');
+   manage.innerHTML='<img src="/assets/ui/roles/admin.webp" alt="">'+gdText('Manage player');
+   actions.append(manage);
+  }
   if(actions)actions.onclick=event=>{
    const trigger=event.target.closest('[data-social-action]');
    if(trigger&&!trigger.disabled)document.dispatchEvent(new CustomEvent('gdk-contact',{detail:{

@@ -293,7 +293,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(link.hash===location.hash)window.dispatchEvent(new HashChangeEvent('hashchange'));
  });
  panel.querySelector('[data-close-admin]').addEventListener('click',()=>panel.close());
- async function open(pane,trigger){
+ async function open(pane,trigger,playerId){
   if(!canOpen()||panel.open)return;
   const previousDialog=trigger?.closest('dialog[open]');
   if(previousDialog)previousDialog.close();
@@ -303,6 +303,11 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   panel.showModal();
   panel.querySelector('.player-dialog-body').scrollTop=0;
   if(pane==='players'){
+   if(playerId){
+    search.reset();
+    edit.reset();
+    return lookupPlayers(playerId,true);
+   }
    if(!matchMedia('(pointer:coarse)').matches)search.elements.query.focus();
    return;
   }
@@ -380,6 +385,10 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  for(const trigger of document.querySelectorAll('[data-open-admin]')){
   trigger.addEventListener('click',()=>open(trigger.dataset.openAdmin,trigger));
  }
+ document.getElementById('rankedProfile')?.addEventListener('click',event=>{
+  const trigger=event.target.closest('[data-manage-player]');
+  if(trigger&&!busy&&canOpen())open('players',trigger,trigger.dataset.managePlayer);
+ });
  for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.addEventListener('click',()=>{
   if(busy)return;
   selectPane(tab.dataset.adminTab);
@@ -401,19 +410,30 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   digits='';
   open('mine');
  });
- search.addEventListener('submit',async event=>{
+ search.addEventListener('submit',event=>{
   event.preventDefault();
-  const term=search.elements.query.value.trim();
-  if(!term||busy)return;
-  setBusy(true);showStatus('Searching…');showTarget(null);
+  lookupPlayers(search.elements.query.value.trim());
+ });
+ async function lookupPlayers(term,direct=false){
+  if(!term||busy||!canOpen())return;
+  setBusy(true);showStatus(direct?'Loading player…':'Searching…');showTarget(null);
   players=[];showResults();
   try{
    const data=await searchPlayers(term);
+   if(!panel.open||!canOpen())return;
+   if(direct){
+    const player=data.players.find(item=>item.id===term);
+    if(!player){showStatus('This player is no longer available.',true);return;}
+    showTarget(player);
+    showStatus('');
+    target.querySelector('.admin-target-heading').scrollIntoView({block:'nearest'});
+    return;
+   }
    players=data.players;showResults();
    showStatus(players.length?'':'No matching player.');
   }catch(error){showStatus(error.message,true);}
   finally{setBusy(false);}
- });
+ }
  edit.elements.field.addEventListener('change',playerAmountLimits);
  edit.addEventListener('submit',event=>{
   event.preventDefault();
