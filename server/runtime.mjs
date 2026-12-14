@@ -170,11 +170,11 @@ async function titleScreen(request,restricted,account){
  const code=new URL(request.url).searchParams.get('ref')?.replace(/[-\s]/g,'').toLowerCase();
  const invite=/^[a-f0-9]{20}$/.test(code||'')&&inviteAvailable(sqlite,code,launch?.status==='scheduled');
  const url=publicUrl.origin+'/'+(invite?'?ref='+code:'');
- const title=invite?'You’re invited to GDKingdom':'GDKingdom | Play online';
- const description=invite?'Join with this invite on your first Discord sign-in to get 3 Demon Keys. Your friend gets 10.':
-  'Collect Geometry Dash level cards, trade with friends, battle rivals and build your own kingdom.';
+ const title=invite?'GDKingdom | Friend Invite · +3 Demon Keys':'GDKingdom | A Geometry Dash Fan Game';
+ const description='Gather all the levels (Including Easy-Insane and ILL Levels!) Fight with them, Play minigames with your friends! Multiplayer, Grow your kingdom!';
  const image=publicUrl.origin+'/title/kingdom-share.jpg';
  const preview=`<meta name="description" content="${description}">
+<meta property="og:site_name" content="${publicUrl.hostname}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${url}">

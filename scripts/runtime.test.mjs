@@ -3228,17 +3228,26 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
   const read=async path=>{
    const response=await fetch(base+path,{headers:{'User-Agent':'Discordbot'}});
    assert.equal(response.status,200);
-   return response.text();
+   const html=await response.text();
+   const description='Gather all the levels (Including Easy-Insane and ILL Levels!) Fight with them, Play minigames with your friends! Multiplayer, Grow your kingdom!';
+   assert.ok(html.includes('property="og:site_name" content="'+new URL(publicOrigin).hostname+'"'));
+   for(const field of ['description','og:description','twitter:description']){
+    assert.ok(html.includes('="'+field+'" content="'+description+'"'));
+   }
+   for(const field of ['og:image','twitter:image']){
+    assert.ok(html.includes('="'+field+'" content="'+publicOrigin+'/title/kingdom-share.jpg"'));
+   }
+   return html;
   };
   const invite=await read('/?ref='+code+'&extra=ignore-this');
   assert.ok(invite.includes('property="og:url" content="'+publicOrigin+'/?ref='+code+'"'));
-  assert.match(invite,/og:description" content="[^"]+3 Demon Keys/);
+  assert.match(invite,/og:title" content="[^"]+\+3 Demon Keys/);
   assert.doesNotMatch(invite,/ignore-this|1520000000000000001/);
   for(const path of ['/','/?ref=%22%3Eignore-this','/?ref=ffffffffffffffffffff']){
    const home=await read(path);
    assert.ok(home.includes('property="og:url" content="'+publicOrigin+'/"'));
-   assert.ok(home.includes('property="og:image" content="'+publicOrigin+'/title/kingdom-share.jpg"'));
-   assert.doesNotMatch(home,/ignore-this|og:description" content="[^"]+3 Demon Keys/);
+   assert.match(home,/og:title" content="GDKingdom \| A Geometry Dash Fan Game"/);
+   assert.doesNotMatch(home,/ignore-this|og:title" content="[^"]+3 Demon Keys/);
   }
   const image=await fetch(base+'/title/kingdom-share.jpg');
   assert.equal(image.status,200);
