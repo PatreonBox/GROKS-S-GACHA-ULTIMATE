@@ -54,10 +54,10 @@ function collect(dir){
   const file=path.join(dir,item.name);if(item.isDirectory()){collect(file);continue}
   let route='/'+path.relative('web',file).split(path.sep).join('/');
   // Full songs stay on disk. The server opens just the requested range.
-  if(route.startsWith('/arcade-audio/music/')&&route.endsWith('.mp3')){
+  if((route.startsWith('/arcade-audio/music/')&&route.endsWith('.mp3'))||['/title/background.mp4','/title/dominating-boss.mp3'].includes(route)){
    fs.mkdirSync('dist/music',{recursive:true});
    fs.copyFileSync(file,path.join('dist/music',item.name));
-   assets[route]=['audio/mpeg','file',item.name];
+   assets[route]=[types[path.extname(route)],'file',item.name];
    continue;
   }
   let data=fs.readFileSync(file);

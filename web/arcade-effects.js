@@ -16,6 +16,17 @@ export function flightPalette(skin){
  return {primary,secondary:palette?.secondary??accent(primary),glow:palette?.glowEnabled?palette.glow:null};
 }
 
+// Apply the selected glow before drawing any component, including cockpit riders.
+// Canvas shadow radii use device pixels, independent of the current transform.
+export function applyIconGlow(ctx,skin){
+ const {glow}=flightPalette(skin);
+ if(!glow)return;
+ const matrix=ctx.getTransform?.();
+ const scale=matrix?Math.hypot(matrix.a,matrix.b):1;
+ ctx.shadowColor=glow;
+ ctx.shadowBlur=Math.min(22,Math.max(5,scale*5));
+}
+
 export function drawFlightTrail(ctx,points,{skin,scroll,length,width,tip,fadeLength=length,sharp=false,opacity=1}){
  if(!points.length||tip[0]<=points[0][0])return;
  const [headX]=tip,tailX=Math.max(points[0][0],headX-length);

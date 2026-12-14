@@ -1,3 +1,4 @@
+import {profileActions} from './friends-views.js';
 import {gdText} from './gd-text.js';
 import {lookClasses} from './profile-cosmetics.js';
 import {compactStat} from './display-numbers.js';
@@ -32,12 +33,47 @@ async function getPlayers(query=''){
  if(!response.ok||!result)throw Error(result?.error||'Player profiles are temporarily unavailable.');
  return result;
 }
+function playerSearch(slot,compact){
+ const search=document.createElement('section');
+ search.className='player-lookup';
+ search.innerHTML='<form role="search">'+ico('search')+
+  '<input type="search" maxlength="100" autocomplete="off" aria-label="Find a player" placeholder="'+(compact?'Find a player':'Search by name, username or Discord ID')+'">'+
+  '<button type="button" aria-label="Clear search" hidden>'+ico('x')+'</button></form><div class="lookup-hits" aria-live="polite" hidden></div>';
+ slot.before(search);
+ const form=search.querySelector('form'),input=form.querySelector('input'),clear=form.querySelector('button'),hits=search.lastElementChild;
+ let timer,version=0;
+ function lookup(page=0,immediate=false){
+  clearTimeout(timer);
+  const q=input.value.trim().replace(/^@/,''),request=++version;
+  hits.hidden=clear.hidden=!q;
+  slot.hidden=!!q;
+  if(!compact)slot.nextElementSibling.hidden=!!q;
+  hits.textContent=q?'Searching…':'';
+  if(!q)return;
+  timer=setTimeout(async()=>{
+   try{
+    const {rows,matches,playerLeaderboardHidden}=await getPlayers('?q='+encodeURIComponent(q)+'&page='+page);
+    if(request!==version)return;
+    if(!rows.length){hits.textContent=playerLeaderboardHidden?'Rankings are hidden.':'No matching players.';return;}
+    const pages=Math.ceil(matches/50);
+    hits.innerHTML=rows.map(row=>'<button class="ranked-entry lookup-result"'+entry(row)+'>'+avatar(row)+'<b>'+player(row)+'</b><strong>#'+full(row.place)+'</strong></button>').join('')+
+     (pages>1?'<nav><button class="outline" data-by="-1" aria-label="Previous results" '+(!page?'disabled':'')+'>'+ico('left')+'</button> '+(page+1)+' / '+pages+' <button class="outline" data-by="1" aria-label="Next results" '+(page+1===pages?'disabled':'')+'>'+ico('right')+'</button></nav>':'');
+    hits.scrollTop=0;
+    hits.onclick=e=>{const b=e.target.closest('[data-by]');if(b&&!b.disabled)lookup(page+Number(b.dataset.by),true)};
+   }catch{if(request===version)hits.textContent='Search unavailable. Press Enter to retry.';}
+  },immediate?0:240);
+ }
+ form.onsubmit=e=>{e.preventDefault();lookup(0,true)};
+ input.oninput=()=>lookup();
+ clear.onclick=()=>{input.value='';lookup();input.focus()};
+}
 export function playerBoard(spotlight,standings,localCover){
  let page=0,view=null,profileRevision=0,showcaseRevision=0,profile,profileSource='',disposeVisit,rankings;
  const panel=standings.querySelector('[data-player-rows]');
  const reload=standings.querySelector('[data-reload-ranks]'),status=standings.querySelector('[data-rank-status]');
  const pager=document.createElement('nav');pager.className='pvp-pager';pager.setAttribute('aria-label','Leaderboard pages');panel.after(pager);
  pager.onclick=event=>{const button=event.target.closest('[data-page]');if(button){page=Number(button.dataset.page);load();}};
+ playerSearch(panel,false);playerSearch(spotlight,true);
  const main=standings.closest('main'),rendered=new Map();
  const dialog=document.getElementById('rankedProfile'),profileBody=dialog.querySelector('[data-ranked-body]');
  const refresh=rankingRefresh(30_000,()=>Boolean(view&&!main.hidden),load);
@@ -89,7 +125,7 @@ export function playerBoard(spotlight,standings,localCover){
    for(const slot of [panel,spotlight,reload])slot.removeAttribute('aria-busy');
   }
  }
- function drawProfile(row,stats,showcases){
+ function drawProfile(row,stats,showcases,contact){
   profile=row;
   const tabs=[['stats','Stats'],...(showcases.kingdom?[['kingdom','Visit Kingdom']]:[]),
    ...(showcases.bestCard?[['best-card','Card Showcase']]:[])];
@@ -102,12 +138,19 @@ export function playerBoard(spotlight,standings,localCover){
   profileBody.innerHTML='<div class="ranked-profile-heading '+lookClasses(stats.look)+'">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+(stats.look?.font==='font-10'?gdText(row.alias):esc(row.alias))+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    (row.place?'<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span>':'')+'</div>'+
-   profileBadges(stats.badges)+(tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
+   (contact?profileActions(contact):'')+profileBadges(stats.badges)+(tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+profileAmount(stats.unique)+' / '+profileAmount(stats.collectible)+
    '</dd><progress aria-label="Card collection progress" value="'+stats.unique+'" max="'+(stats.collectible||1)+'"></progress></div>'+
    statItems.map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
    (row.mine?'<button type="button" class="outline" data-edit-showcase>Edit showcase</button>':'')+'<div data-profile-showcase hidden></div>';
+  const actions=profileBody.querySelector('[data-contact]');
+  if(actions)actions.onclick=event=>{
+   const trigger=event.target.closest('[data-social-action]');
+   if(trigger&&!trigger.disabled)document.dispatchEvent(new CustomEvent('gdk-contact',{detail:{
+    person:contact.person,action:trigger.dataset.socialAction,trigger
+   }}));
+  };
  }
  function clearVisit(){
   disposeVisit?.();
@@ -177,8 +220,8 @@ export function playerBoard(spotlight,standings,localCover){
   profileBody.textContent='Loading player profile…';dialog.showModal();
   try{
    profileSource=entry.dataset.profileSource==='social'?'&source=social':'';
-   const {player,stats,showcases}=await getPlayers('?player='+encodeURIComponent(entry.dataset.rankedProfile)+profileSource);
-   if(request===profileRevision&&dialog.open)drawProfile(player,stats,showcases);
+   const {player,stats,showcases,contact}=await getPlayers('?player='+encodeURIComponent(entry.dataset.rankedProfile)+profileSource);
+   if(request===profileRevision&&dialog.open)drawProfile(player,stats,showcases,contact);
   }catch(error){if(request===profileRevision&&dialog.open)profileBody.textContent=error.message}
  });
  dialog.querySelector('[data-close-ranked-profile]').onclick=()=>dialog.close();

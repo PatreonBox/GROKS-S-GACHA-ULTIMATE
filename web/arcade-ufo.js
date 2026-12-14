@@ -1,4 +1,4 @@
-import {flightPalette} from './arcade-effects.js';
+import {flightPalette,applyIconGlow} from './arcade-effects.js';
 
 export function createUfoPaint(image,skin){
  const {primary,secondary}=flightPalette(skin);
@@ -25,7 +25,8 @@ export function createUfoPaint(image,skin){
 }
 
 export function drawArcadeUfo(ctx,sprite,skin,cube){
- const {primary,secondary,glow}=flightPalette(skin);
+ applyIconGlow(ctx,skin);
+ const {primary,secondary}=flightPalette(skin);
  if(cube?.naturalWidth){
   ctx.save();
   ctx.beginPath();ctx.ellipse(0,1,13,14,0,0,2*Math.PI);ctx.clip();
@@ -34,7 +35,6 @@ export function drawArcadeUfo(ctx,sprite,skin,cube){
   ctx.drawImage(cube,-w/2,4-h,w,h);
   ctx.restore();
  }
- if(glow){ctx.shadowColor=glow;ctx.shadowBlur=6;}
  if(sprite){ctx.drawImage(sprite,-17,-14,34,30);return;}
  ctx.beginPath();ctx.arc(0,1,12,Math.PI,2*Math.PI);
  ctx.save();ctx.globalAlpha*=.43;ctx.fillStyle=secondary;ctx.fill();ctx.restore();

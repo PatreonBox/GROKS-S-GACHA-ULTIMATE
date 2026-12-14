@@ -27,7 +27,7 @@
 .headwrap #saveCount{color:#ff91c6;line-height:1}
 
 .combat-links .feature-shortcut{gap:5px;font-weight:800;border-color:color-mix(in srgb,var(--feature) 59%,#56627d);background:color-mix(in srgb,var(--feature) 16%,#182034);color:#f3f7ff;min-height:43px}.combat-links .feature-shortcut svg{flex:none;width:15px;height:15px;color:var(--feature)}
-.training-shortcut{--feature:#65e5c6}.arcade-shortcut{--feature:#6dc7ff}.army-shortcut{--feature:#c5a1f7}.combat-links .feature-shortcut:hover{background:color-mix(in srgb,var(--feature) 29%,#182034)}
+.training-shortcut{--feature:#65e5c6}.arcade-shortcut{--feature:#6dc7ff}.army-shortcut{--feature:#ffc75f}.combat-links .feature-shortcut:hover{background:color-mix(in srgb,var(--feature) 29%,#182034)}
 .battle-tabs [data-mode="remix"]{display:inline-flex;align-items:center;gap:5px}.battle-tabs [data-mode="remix"]:not([aria-pressed="true"]){color:#c2f2ff;border-color:#4d819e}
 .drill-choice .drill-start{display:inline-flex;align-items:center;gap:7px;min-height:42px;color:#f0f4ff;background:color-mix(in srgb,var(--drill) 20%,#1c202e);border-color:color-mix(in srgb,var(--drill) 61%,#46475a)}.remix-play{display:inline-flex;align-items:center;gap:8px}
 .head-tools .site-guide{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:36px;padding-inline:8px;font-weight:800;white-space:nowrap}
@@ -201,16 +201,16 @@ body[data-account="locked"] .account-credit{display:block}
  background:#0c1b2bd6;
 }
 .account-tutorial summary{cursor:pointer;color:#e9f4ff;font-size:17px;font-weight:800}
-.account-tutorial summary:focus-visible{outline:2px solid #c4a3ff;outline-offset:4px}
+.account-tutorial summary:focus-visible{outline:2px solid #ffe068;outline-offset:4px}
 .account-tutorial ol{display:grid;gap:12px;margin:14px 0 2px;padding-left:22px}
 .account-tutorial li::marker{color:#8de9fc}
-.account-tutorial li::marker,.section-guide-steps li::marker{color:#c9b4ff;font-weight:800}
+.account-tutorial li::marker,.section-guide-steps li::marker{color:#ffe169;font:normal 1em var(--gd-print-font)}
 .account-tutorial li b{color:#edf0ff}
 .account-tutorial li p{margin:3px 0 0;color:#bcb8cf;font-size:14px}
 .site-guide i,.minigame-help .gd-ui-icon{display:inline-grid;place-items:center;width:1.22em;height:1.22em;object-fit:contain}
 .arena-help{color:#e5d5ff;font-weight:800}
 .section-guide .help-header h2{flex:1}
-.section-guide-steps{display:grid;gap:14px;margin:0;padding:18px 22px 18px 43px}
+.section-guide-steps{font-family:var(--gd-print-font);display:grid;gap:14px;margin:0;padding:18px 22px 18px 43px}
 .section-guide-steps strong{color:#fff5dd;font-size:clamp(13px,2vw,18px)}
 .section-guide-steps p{margin:3px 0 0;color:#fff0dc;font-size:clamp(13px,1.75vw,16px);line-height:1.42}
 .section-guide .help-footer{justify-content:flex-end}

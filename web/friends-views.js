@@ -17,18 +17,36 @@ export const button=(action,label,icon='',options='')=>'<button type="button" cl
 const socialId=p=>'data-player="'+escape(p.id)+'"';
 const iconButton=(action,label,icon,id,disabled=false)=>'<button type="button" '+(disabled?'disabled ':'')+'class="social-icon-action sheet-control" data-social-action="'+action+'" data-player="'+escape(id)+'" title="'+escape(label)+'" aria-label="'+escape(label)+'">'+art(icon)+'</button>';
 export const playerButton=p=>'<button type="button" class="social-person" data-social-action="player" '+socialId(p)+'>'+avatar(p)+identity(p)+'</button>';
-export function playerRow(p){
+export function chatStatus(p,mine='friends'){
+ if(mine==='private'||p.messages==='private')return 'Messages off';
+ if(p.relation!=='friend'&&(mine!=='anyone'||p.messages!=='anyone'))return 'Friends only';
+ return '';
+}
+function messageButton(p,mine){
+ const reason=chatStatus(p,mine);
+ return button('chat',reason||'Message','messages',socialId(p)+(reason?' disabled title="Both players must allow messages"':''));
+}
+export function profileActions({person:p,messages}){
+ const id=socialId(p);
+ const follow=p.relation==='friend'?button('player','Friends','friends',id):
+  p.relation==='incoming'?button('accept','Accept','requests',id)+button('decline','Decline','remove',id):
+  p.relation==='outgoing'?button('cancel','Cancel request','remove',id):
+  button('request',p.requests?'Add friend':'Requests off','requests',id+(p.requests?'':' disabled'));
+ return '<div class="social-actions" data-contact>'+messageButton(p,messages)+follow+
+  button('inventory','Cards','savedFolder',id+(p.visibility.inventory?'':' disabled'))+'</div>';
+}
+export function playerRow(p,mine){
  const id=socialId(p);
  let control='';
- if(p.relation==='friend')control=iconButton('chat','Message '+p.name,'messages',p.id)+count(p.unread);
+ if(p.relation==='friend'||p.conversation)control=iconButton('chat',chatStatus(p,mine)||'Message '+p.name,'messages',p.id,!!chatStatus(p,mine))+count(p.unread);
  else if(p.relation==='outgoing')control=button('cancel','Cancel request','',id);
  else if(p.relation==='incoming')control=button('accept','Accept','check',id)+button('decline','Decline','',id);
  else control=iconButton('request',p.requests===false?'Not accepting friend requests':'Send friend request to '+p.name,'requests',p.id,p.requests===false);
  return '<li>'+playerButton(p)+'<span class="social-row-actions">'+control+'</span></li>';
 }
-export const playerList=players=>'<ul class="social-people">'+players.map(playerRow).join('')+'</ul>';
+export const playerList=(players,mine)=>'<ul class="social-people">'+players.map(p=>playerRow(p,mine)).join('')+'</ul>';
 export const back=()=>button('back','Back','left');
-export function friendCard(p,level,challenge){
+export function friendCard(p,level,challenge,mine){
  const id=socialId(p),friend=p.relation==='friend',pending=challenge.outgoing.find(x=>x.player===p.id)||challenge.incoming.find(x=>x.player===p.id);
  const tradeLocked=Math.min(level,p.level)<features.trading.level,duelLocked=Math.min(level,p.level)<features.pvp.level;
  const trade=button('trade',tradeLocked?'Trade · Lv '+features.trading.level:'Trade','trade',id+(tradeLocked?' disabled':''));
@@ -37,7 +55,7 @@ export function friendCard(p,level,challenge){
  return '<div class="social-subhead">'+back()+'</div><div class="social-player-head">'+avatar(p)+identity(p)+'</div>'+
   '<div class="social-actions"><button type="button" class="outline" data-ranked-profile="'+escape(p.id)+'" data-profile-source="social">'+art('players')+gdText('Player profile')+'</button>'+
   button('inventory','Card inventory','savedFolder',id+(p.visibility?.inventory===false?' disabled title="Inventory is private"':''))+
-  (friend?button('chat','Message','messages',id)+trade+duel+
+  messageButton(p,mine)+(friend?trade+duel+
    button('army','Army PvP · Coming soon','lock','disabled')+
    iconButton('remove','Remove '+p.name+' from friends','remove',p.id):p.relation==='incoming'?button('accept','Accept request','requests',id)+button('decline','Decline','',id):p.relation==='outgoing'?button('cancel','Cancel request','remove',id):button('request',p.requests===false?'Requests closed':'Add friend','requests',id+(p.requests===false?' disabled title="Not accepting friend requests"':'')))+'</div>';
 }
@@ -53,13 +71,15 @@ export function requestsView(overview,challenge){
 }
 export function settingsView(settings){
  const setting=(key,label)=>'<label class="social-setting"><span>'+escape(label)+'</span><select data-social-setting="'+key+'">'+
- ['anyone','friends','private'].map(choice=>'<option value="'+choice+'" '+(choice===settings[key]?'selected':'')+'>'+({anyone:'Anyone',friends:'Friends',private:'Private'}[choice])+'</option>').join('')+'</select></label>';
+ ['anyone','friends','private'].map(choice=>'<option value="'+choice+'" '+(choice===settings[key]?'selected':'')+'>'+((key==='messages'?{anyone:'Everyone',friends:'Friends',private:'Off'}:{anyone:'Anyone',friends:'Friends',private:'Private'})[choice])+'</option>').join('')+'</select></label>';
  return '<fieldset class="social-settings"><legend>'+gdText('Friend requests')+'</legend><label class="social-setting"><span>Allow friend requests</span><input type="checkbox" data-social-setting="requests" '+(settings.requests?'checked':'')+'></label></fieldset>'+
+ '<fieldset class="social-settings"><legend>'+art('messages')+gdText('Messages')+'</legend>'+setting('messages','Allow messages from')+
+ '<small>Both players need Everyone to chat before adding each other.</small></fieldset>'+
  '<fieldset class="social-settings"><legend>'+gdText('Who can see')+'</legend>'+setting('flexes','My card showcase')+setting('badges','My achievement badges')+setting('inventory','My full card inventory')+'</fieldset>';
 }
 export function findView(term){
  return '<form class="social-search" data-social-search><label for="socialFind">Find a player</label><div><input type="search" id="socialFind" maxlength="80" value="'+escape(term)+'" placeholder="Name, username or Discord ID" required>'+
- '<button type="submit" class="primary">'+gdText('Search')+'</button></div></form><div data-social-results></div><section class="social-section" data-social-suggestions><h3>'+gdText('Discord friends')+'</h3><div>'+note('Loading suggestions…')+'</div></section>';
+ '<button type="submit" class="primary">'+ico('search')+gdText('Search')+'</button></div></form><div data-social-results></div><section class="social-section" data-social-suggestions><h3>'+gdText('Discord friends')+'</h3><div>'+note('Loading suggestions…')+'</div></section>';
 }
 export function discordResults(data){
  const ready=data.discordStatus==='ready',available=ready||data.discordStatus==='connect';

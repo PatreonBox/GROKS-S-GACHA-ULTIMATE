@@ -1,9 +1,9 @@
 import {playerProgress} from './player-progression.js';
 import {features} from './level-access.js';
 import {gdText} from './gd-text.js';
-import {art,button,chatView,discordResults,escape,findView,friendCard,inventoryView,note,playerList,requestsView,settingsView,tabBar} from './friends-views.js';
+import {art,button,chatStatus,chatView,discordResults,escape,findView,friendCard,inventoryView,note,playerList,requestsView,settingsView,tabBar} from './friends-views.js';
 
-const fresh=()=>({friends:[],incoming:[],outgoing:[],unread:0,settings:null});
+const fresh=()=>({friends:[],chats:[],incoming:[],outgoing:[],unread:0,settings:null});
 const emptyChallenges=()=>({incoming:[],outgoing:[],matchId:null});
 const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
 const display=(node,html)=>{if(node&&node._socialHtml!==html){node.innerHTML=html;node._socialHtml=html;}};
@@ -22,9 +22,9 @@ export function setupFriends({read,write,challenge}){
  function say(text='',error=false){status.textContent=text;status.dataset.error=String(error);}
  function remember(list){for(const item of list)players.set(item.id,item);}
  function applyOverview(data){
-  for(const list of [overview.friends,overview.incoming,overview.outgoing])for(const p of list)players.set(p.id,{...p,relation:'none',unread:0});
-  overview=data;known=true;
-  for(const list of [data.friends,data.incoming,data.outgoing])remember(list);
+  for(const list of [overview.friends,overview.incoming,overview.outgoing,overview.chats])for(const p of list)players.set(p.id,{...p,relation:'none',unread:0});
+  overview={chats:[],...data};known=true;
+  for(const list of [data.friends,data.incoming,data.outgoing,overview.chats])remember(list);
   if(person)person=players.get(person.id)||person;
  }
  function paintCounts(){
@@ -45,10 +45,12 @@ export function setupFriends({read,write,challenge}){
   if(!known){display(content,note('Loading friends…')+button('retry','Refresh','retry'));return;}
   if(view==='friends'){
    const invites=duels.matchId?button('arena','Join card battle','arena'):duels.incoming.length?button('requests','Card battle invites','arena'):'';
-   display(content,invites+(overview.friends.length?playerList(overview.friends):'<div class="social-empty">'+art('friends')+note('Your friends will appear here.')+button('add','Find a friend','requests')+'</div>'));
+   const inbox=overview.chats.length?'<section class="social-section"><h3>'+gdText('Messages')+'</h3>'+
+    playerList(overview.chats.map(p=>({...p,conversation:true})),overview.settings.messages)+'</section><h3>'+gdText('Friends')+'</h3>':'';
+   display(content,invites+inbox+(overview.friends.length?playerList(overview.friends,overview.settings.messages):'<div class="social-empty">'+art('friends')+note('Your friends will appear here.')+button('add','Find a friend','requests')+'</div>'));
   }else if(view==='requests')display(content,requestsView(overview,duels));
   else if(view==='settings')display(content,settingsView(overview.settings));
-  else if(view==='player')display(content,friendCard(person,level,duels));
+  else if(view==='player')display(content,friendCard(person,level,duels,overview.settings.messages));
   else if(view==='add'){
    if(!content.querySelector('[data-social-search]'))display(content,findView(search));
    paintFind();
@@ -100,8 +102,11 @@ export function setupFriends({read,write,challenge}){
    if(!signed||version!==revision)return;
    if(matches.status==='fulfilled')duels=matches.value;
    if(roster.status==='rejected')throw roster.reason;
+   const wasFriend=person?.relation==='friend';
    applyOverview(roster.value);
-   if(dialog.open&&(view==='chat'||tab==='friends'&&['player','inventory'].includes(view))&&!overview.friends.some(p=>p.id===person?.id)){
+   if(dialog.open&&view==='chat'&&chatStatus(person,overview.settings.messages)){
+    navigate('friends');say('Messages are off or limited to friends.');
+   }else if(dialog.open&&wasFriend&&tab==='friends'&&['player','inventory'].includes(view)&&person?.relation!=='friend'){
     navigate('friends');say('This player is no longer on your friends list.');
    }else if(dialog.open&&view==='inventory'&&person?.visibility?.inventory===false){
     navigate('player',person);say('This inventory is private.');
@@ -157,6 +162,7 @@ export function setupFriends({read,write,challenge}){
    }
   }catch(error){
    if(active===epoch){
+    if([403,404].includes(error.status)){thread.clear();navigate('friends');say(error.message,true);return;}
     if(log.querySelector('ol'))display(log.querySelector('[data-social-earlier]'),button('mail-retry','Retry','retry'));
     say(error.message,true);
    }
@@ -239,6 +245,16 @@ export function setupFriends({read,write,challenge}){
   catch(error){if(active===epoch){delete content._socialHtml;paint();say(error.message,true);}}
   finally{writing=false;for(const field of fields)field.disabled=false;}
  }
+ document.addEventListener('gdk-contact',event=>{
+  if(!signed||writing)return;
+  const {person:p,action,trigger}=event.detail;
+  trigger.closest('dialog').close();
+  if(!dialog.open)dialog.showModal();
+  remember([p]);roomFrom=tab='friends';
+  navigate(action==='inventory'||action==='chat'?action:'player',p);
+  if(relationActions.has(action))mutate(action,trigger);
+  else refresh();
+ });
  launcher.addEventListener('click',()=>open());
  document.querySelector('[data-open-social-settings]').addEventListener('click',()=>open('settings'));
  dialog.querySelector('[data-social-close]').onclick=()=>dialog.close();

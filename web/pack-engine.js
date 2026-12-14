@@ -79,9 +79,15 @@ const godlySecretTickets=version=>version<6?100:Math.round(impossiblePercent*TIC
 export const packQuantities=[1,10,packStockLimit];
 export const upgradeVersion=1;
 export const upgrades={
- luck:{name:'Gacha Luck',max:luckCap/luckStep,price:75,step:.5},
- bonus:{name:'Extra Gacha Card',max:320,price:62.5,step:.5},
+ luck:{name:'Gacha Luck',max:luckCap/luckStep,price:10,total:15000},
+ bonus:{name:'Extra Gacha Card',max:320,price:20,total:10000},
 };
+// Keep a running total in tenths so buying in batches never changes the price.
+const upgradeCosts=Object.fromEntries(Object.entries(upgrades).map(([key,{price,total,max}])=>{
+ const first=gemTenths(price),last=2*gemTenths(total)/max-first,costs=[0];
+ for(let i=0;i<max;i++)costs.push(costs[i]+Math.round(first+(last-first)*i/(max-1)));
+ return [key,costs];
+}));
 const percentPerLevel=luckStep;
 export function upgradePercent(key,level=0){
  return Math.max(0,Math.min(upgrades[key].max,Number(level)||0))*percentPerLevel;
@@ -98,7 +104,7 @@ export function normalizeWallet(wallet){
   // Values above the former purchasable limit came from the owner's override.
   if(luck<=500){
    wallet.luck=Math.min(luck,upgrades.luck.max);
-   refund=Math.max(0,oldCostTenths(25,6,0,luck)-gemTenths(wallet.luck*upgrades.luck.price));
+   refund=Math.max(0,oldCostTenths(25,6,0,luck)-gemTenths(wallet.luck*75 /* historical conversion rate */));
   }
   // The previous bonus curve started at 5%. Round up to preserve its effect.
   const priorChance=bonus>0&&bonus<=50?Math.round((5+(bonus-1)*45/49)*100)/100:bonus;
@@ -112,9 +118,8 @@ export function normalizeWallet(wallet){
 }
 export function quoteUpgrade(key,level,gems,mode=1){
  if(!Object.hasOwn(upgrades,key)||![1,10,'max'].includes(mode)||!Number.isSafeInteger(level)||level<0)return {count:0,cost:0,affordable:false};
- const {max,price,step}=upgrades[key],remaining=Math.max(0,max-level),budget=gemTenths(gems);
- const priceAtLevel=gemTenths(price)+gemTenths(step)*level,rise=gemTenths(step);
- const costFor=count=>count*priceAtLevel+rise*count*(count-1)/2;
+ const remaining=Math.max(0,upgrades[key].max-level),budget=gemTenths(gems),prices=upgradeCosts[key];
+ const costFor=count=>count?prices[level+count]-prices[level]:0;
  let count=Math.min(remaining,mode==='max'?remaining:mode);
  if(mode==='max'){
   let lowest=0;

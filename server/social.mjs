@@ -6,7 +6,7 @@ const pair=(a,b)=>a<b?[a,b]:[b,a];
 const all=async(db,sql,...values)=>(await db.prepare(sql).bind(...values).all()).results;
 const pageSize=30;
 const scopes=['anyone','friends','private'];
-const settingKeys=['requests','flexes','badges','inventory'];
+const settingKeys=['requests','flexes','badges','inventory','messages'];
 const accepted='SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=? AND accepted=1';
 export async function areFriends(db,a,b){
  return Boolean(a&&b&&a!==b&&await one(db,accepted,...pair(a,b)));
@@ -14,7 +14,7 @@ export async function areFriends(db,a,b){
 
 function preferences(w){
  const s=w.social||{};
- return {requests:s.requests!==false,flexes:s.flexes??(w.shareBestCard===false?'private':'anyone'),
+ return {requests:s.requests!==false,messages:s.messages??'friends',flexes:s.flexes??(w.shareBestCard===false?'private':'anyone'),
   badges:s.badges??(w.shareBadges===false?'private':'anyone'),inventory:s.inventory??'anyone'};
 }
 function visibility(wallet,self,friend){
@@ -29,7 +29,8 @@ export async function socialPrivacy(db,viewer,target,wallet){
   wallet=JSON.parse(record.wallet);
  }
  const self=viewer===target;
- const friend=!self&&Object.values(preferences(wallet)).includes('friends')&&await areFriends(db,viewer,target);
+ const settings=preferences(wallet);
+ const friend=!self&&['flexes','badges','inventory'].some(key=>settings[key]==='friends')&&await areFriends(db,viewer,target);
  return visibility(wallet,self,friend);
 }
 
@@ -55,9 +56,14 @@ function accountScope(env){
 }
 function relation(row,id){return row.accepted?'friend':!row.requested_by?'none':row.requested_by===id?'outgoing':'incoming';}
 function playerEntry(row,id){
- const rel=relation(row,id),wallet=JSON.parse(row.wallet);
+ const rel=relation(row,id),wallet=JSON.parse(row.wallet),settings=preferences(wallet);
  return {...directoryPlayer(row),relation:rel,unread:row.unread||0,
-  requests:preferences(wallet).requests,visibility:visibility(wallet,row.player_id===id,rel==='friend')};
+  requests:settings.requests,messages:settings.messages,visibility:visibility(wallet,row.player_id===id,rel==='friend')};
+}
+export async function profileContact(db,viewer,record){
+ if(!viewer||record.player_id===viewer.player_id||record.owner.startsWith('guest:'))return null;
+ const row=await one(db,'SELECT accepted,requested_by FROM game_friendships WHERE player_a=? AND player_b=?',...pair(viewer.player_id,record.player_id));
+ return {person:playerEntry({...record,...row},viewer.player_id),messages:preferences(JSON.parse(viewer.wallet)).messages};
 }
 const joinRelationship=`LEFT JOIN game_friendships f ON f.player_a=min(p.player_id,?) AND f.player_b=max(p.player_id,?)`;
 const friendDirectory=`FROM game_friendships f JOIN game_profiles p ON p.player_id=CASE f.player_a WHEN ? THEN f.player_b ELSE f.player_a END
@@ -79,11 +85,25 @@ async function overview(db,id,env){
   ${friendDirectory} AND ${scope.sql}
   ORDER BY unread DESC,${nameOrder}`,id,id,id,...scope.values);
  const own=await one(db,`SELECT ${publicWallet} AS wallet FROM game_profiles p WHERE player_id=?`,id);
- const result={friends:[],incoming:[],outgoing:[],settings:preferences(JSON.parse(own.wallet)),unread:0};
+ const result={friends:[],chats:[],incoming:[],outgoing:[],settings:preferences(JSON.parse(own.wallet)),unread:0};
  for(const row of rows){
   const entry=playerEntry(row,id);
+  if(entry.messages==='private'||result.settings.messages==='private')entry.unread=0;
   result[entry.relation==='friend'?'friends':entry.relation].push(entry);
   result.unread+=entry.unread;
+ }
+ if(result.settings.messages==='anyone'){
+  // Pending requests can also be open conversations. Count each unread message once.
+  const chats=await all(db,`SELECT ${publicFields},f.accepted,f.requested_by,m.unread ${directory} ${joinRelationship}
+   JOIN (SELECT CASE WHEN player_a=? THEN player_b ELSE player_a END AS contact,
+      MAX(id) AS latest,SUM(sender<>? AND read_at IS NULL) AS unread
+     FROM game_direct_messages WHERE player_a=? OR player_b=? GROUP BY contact) m ON m.contact=p.player_id
+   WHERE COALESCE(f.accepted,0)=0 AND json_extract(p.wallet,'$.social.messages')='anyone'
+    AND ${scope.sql} ORDER BY m.latest DESC`,id,id,id,id,id,id,...scope.values);
+  for(const row of chats){
+   const entry=playerEntry(row,id);
+   result.chats.push(entry);result.unread+=entry.unread;
+  }
  }
  return result;
 }
@@ -152,17 +172,25 @@ async function changeRelation(db,id,other,action){
  const result=await db.prepare(update+' WHERE player_a=? AND player_b=? AND '+conditions[action]).bind(...args).run();
  if(!result.meta.changes)reject('This friendship has changed. Refresh your friends list.',409);
 }
+// Validate both directions in the statement that reads or writes a message.
+// Old wallets retain friends-only delivery until their owners change it.
+const messagePolicy=alias=>`coalesce(json_extract(${alias}.wallet,'$.social.messages'),'friends')`;
+const allowedChat=`SELECT 1 FROM game_profiles a JOIN game_profiles b ON b.player_id<>a.player_id
+ WHERE a.player_id=? AND b.player_id=? AND ${unbannedSql('a')} AND ${unbannedSql('b')}
+ AND ${messagePolicy('a')} IN ('friends','anyone') AND ${messagePolicy('b')} IN ('friends','anyone')
+ AND ((${messagePolicy('a')}='anyone' AND ${messagePolicy('b')}='anyone')
+  OR EXISTS(SELECT 1 FROM game_friendships f WHERE f.player_a=a.player_id AND f.player_b=b.player_id AND f.accepted=1))`;
 const messageFields='id,sender,text,created_at AS createdAt';
 async function messages(db,id,other,url){
- if(!await areFriends(db,id,other))reject('Add each other as friends to open messages.',403);
+ if(!await one(db,allowedChat,...pair(id,other)))reject('Messages are off or limited to friends.',403);
  const before=url.searchParams.get('before');
  if(before!==null&&(!/^\d+$/.test(before)||!Number.isSafeInteger(Number(before))||Number(before)<1))reject('Choose a valid message page.');
  const [a,b]=pair(id,other);
  const rows=await all(db,`SELECT ${messageFields} FROM game_direct_messages WHERE player_a=? AND player_b=?
-   AND id<? AND EXISTS(${accepted}) ORDER BY id DESC LIMIT ?`,a,b,before?Number(before):Number.MAX_SAFE_INTEGER,a,b,pageSize+1);
+   AND id<? AND EXISTS(${allowedChat}) ORDER BY id DESC LIMIT ?`,a,b,before?Number(before):Number.MAX_SAFE_INTEGER,a,b,pageSize+1);
  const list=rows.slice(0,pageSize).reverse();
  if(list.length&&!before){
-  await db.prepare(`UPDATE game_direct_messages SET read_at=? WHERE player_a=? AND player_b=? AND sender=? AND read_at IS NULL AND id<=? AND EXISTS(${accepted})`)
+  await db.prepare(`UPDATE game_direct_messages SET read_at=? WHERE player_a=? AND player_b=? AND sender=? AND read_at IS NULL AND id<=? AND EXISTS(${allowedChat})`)
    .bind(Date.now(),a,b,other,list.at(-1).id,a,b).run();
  }
  return {messages:list,hasMore:rows.length>pageSize};
@@ -173,13 +201,13 @@ async function sendMessage(db,id,other,body){
  if(!text||text.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(text))reject('Write a message between 1 and 1,000 characters.');
  const [a,b]=pair(id,other),now=Date.now();
  const saved=await one(db,`INSERT INTO game_direct_messages(player_a,player_b,sender,request_id,text,created_at)
-  SELECT ?,?,?,?,?,? WHERE EXISTS(${accepted}) ON CONFLICT(sender,request_id) DO NOTHING
+  SELECT ?,?,?,?,?,? WHERE EXISTS(${allowedChat}) ON CONFLICT(sender,request_id) DO NOTHING
   RETURNING ${messageFields}`,a,b,id,body.requestId,text,now,a,b);
  if(saved)return {message:saved};
  const message=await one(db,`SELECT ${messageFields} FROM game_direct_messages
-  WHERE sender=? AND request_id=? AND player_a=? AND player_b=? AND EXISTS(${accepted})`,id,body.requestId,a,b,a,b);
+  WHERE sender=? AND request_id=? AND player_a=? AND player_b=? AND EXISTS(${allowedChat})`,id,body.requestId,a,b,a,b);
  if(!message){
-  if(!await areFriends(db,id,other))reject('Add each other as friends to send messages.',403);
+  if(!await one(db,allowedChat,...pair(id,other)))reject('Messages are off or limited to friends.',403);
   reject('This message has changed. Send it again.',409);
  }
  if(text!==message.text)reject('This message request was already used.',409);

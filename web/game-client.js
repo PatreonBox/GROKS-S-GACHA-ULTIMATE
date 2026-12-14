@@ -67,7 +67,7 @@ async function exchange(url, options) {
   document.getElementById('gameAuthError').textContent='Your session has expired. Sign in again to continue.';
   renderAccount({signedIn:false,accountProvider:'discord',requiresSignIn:true});
  }
- if (!response.ok) throw Error(result.error || 'The game server is unavailable. Try again.');
+ if (!response.ok) throw Object.assign(Error(result.error || 'The game server is unavailable. Try again.'),{status:response.status});
  return result;
 }
 
@@ -223,7 +223,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  if(!canAdmin&&adminPanel.open)adminPanel.close();
  document.getElementById('gameBannedLogout').hidden=!(banned&&accountProvider==='discord');
  document.getElementById('gameGateIntro').hidden=Boolean(banned);
- document.getElementById('gameSignInGuide').hidden=Boolean(banned);
+ document.getElementById('gameSignInGuide').hidden=Boolean(banned||signedIn);
  if(banned){
   const ends=Number.isFinite(bannedUntil)?' Access resumes '+new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(bannedUntil)+'.':'';
   document.getElementById('gameAuthError').textContent=error+ends;

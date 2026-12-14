@@ -2211,10 +2211,10 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
 
 test('gacha upgrade prices increase linearly and bulk buys use the same price as individual levels',async()=>{
  const f=fixture(),player=await f.open();
- f.store(player.id,w=>{w.playerXp=playerXpAt(10);w.gems=115420;});
+ f.store(player.id,w=>{w.playerXp=playerXpAt(10);w.gems=25000;});
  const buy=(key,expectedLevel,mode)=>f.command(player,'upgrade.buy',{key,expectedLevel,mode});
- let balance=115420;
- for(const [key,cap,price,total,maximum] of [['luck',400,75,69900,100],['bonus',320,62.5,45520,80]]){
+ let balance=25000;
+ for(const [key,cap,price,total,maximum] of [['luck',400,10,15000,100],['bonus',320,20,10000,80]]){
   assert.deepEqual(quoteUpgrade(key,0,balance,'max'),{count:cap,cost:total,affordable:true});
   for(let level=0;level<=cap;level++)assert.equal(upgradePercent(key,level),level*.25);
   assert.equal(upgradePercent(key,cap+1),maximum);
@@ -2224,7 +2224,13 @@ test('gacha upgrade prices increase linearly and bulk buys use the same price as
    const response=await buy(key,level,mode);
    assert.equal(response.status,200);
    const {wallet}=await response.json();
-   balance-=count*(price+.5*level)+.25*count*(count-1);
+   let spent=0;
+   for(let i=level;i<level+count;i++){
+    const single=quoteUpgrade(key,i,total,1).cost;
+    assert.equal(single,Math.round(10*(price+(2*total/cap-2*price)*i/(cap-1)))/10);
+    spent+=Math.round(single*10);
+   }
+   balance=(Math.round(balance*10)-spent)/10;
    assert.equal(wallet[key],level+count);
    assert.equal(wallet.gems,balance);
    assert.equal((await buy(key,level,mode)).status,400);

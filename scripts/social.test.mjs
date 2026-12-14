@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {gameRoutes} from '../server/game.mjs';
-import {socialPrivacy} from '../server/social.mjs';
+import {findPlayer} from '../server/player-directory.mjs';
+import {socialPrivacy,profileContact} from '../server/social.mjs';
 import {openGameDatabase} from '../server/sqlite.mjs';
 import {newWallet} from '../web/game-rules.js';
 import {playerXpAtLevel} from '../web/player-progression.js';
@@ -129,7 +130,7 @@ test('Concurrent settings and retried messages preserve distinct choices and a s
  const {call,sqlite,player}=fixture(t),a=player('Ana'),b=player('Ben');
  await Promise.all([call(a,'',{action:'settings',settings:{badges:'friends',requests:false}}),
   call(a,'',{action:'settings',settings:{inventory:'private'}})]);
- assert.deepEqual((await call(a)).settings,{badges:'friends',requests:false,flexes:'anyone',inventory:'private'});
+ assert.deepEqual((await call(a)).settings,{badges:'friends',requests:false,flexes:'anyone',inventory:'private',messages:'friends'});
  await call(a,'',{action:'request',player:b.id});await call(b,'',{action:'accept',player:a.id});
  const send={action:'message',player:a.id,text:'One delivery',requestId:crypto.randomUUID()};
  const copies=await Promise.all([call(b,'',send),call(b,'',send),call(b,'',send)]);
@@ -142,4 +143,45 @@ test('Concurrent settings and retried messages preserve distinct choices and a s
  const thread=await call(a,'?view=messages&player='+b.id);
  assert.deepEqual(thread.messages.map(m=>m.id),[copies[0].message.id]);
  assert.equal((await call(a)).unread,0);
+});
+
+test('Messages require mutual permission, show non-friends in the inbox and respect Off immediately',async t=>{
+ const {call,player}=fixture(t),a=player('Anna'),b=player('Benny'),c=player('Caro');
+ const setting=(who,messages,status)=>call(who,'',{action:'settings',settings:{messages}},status);
+ const send=(who,p,status)=>call(who,'',{action:'message',requestId:crypto.randomUUID(),text:'hey',player:p.id},status);
+ const read=(who,p,status)=>call(who,'?view=messages&player='+p.id,undefined,status);
+ await setting(a,'sometimes',400);
+ await setting(a,'anyone');
+ await send(a,b,403);await send(b,a,403);
+ await setting(b,'anyone');
+ await send(a,b);await send(a,b);
+ assert.equal((await call(c)).unread,0);
+ await read(c,b,403);
+ const inbox=await call(b);
+ assert.deepEqual(inbox.chats.map(p=>[p.id,p.unread]),[[a.id,2]]);
+ assert.equal(inbox.unread,2);
+ assert.equal((await read(b,a)).messages.length,2);
+ assert.equal((await call(b)).unread,0);
+ await send(b,a);
+ await call(a,'',{action:'request',player:b.id});
+ assert.equal((await call(a)).unread,1);
+ await call(b,'',{action:'accept',player:a.id});
+ assert.equal((await call(a)).chats.length,0);
+ assert.equal((await call(a)).unread,1);
+ await setting(b,'private');
+ await send(a,b,403);await send(b,a,403);await read(a,b,403);
+ assert.equal((await call(a)).unread,0);
+ await setting(b,'friends');await send(a,b);
+});
+test('Player search preserves rank, excludes hidden profiles and returns profile actions',async t=>{
+ const {call,player,DB}=fixture(t),a=player('Anna'),b=player('Bluejay'),c=player('Blueberry',{profileHidden:true});
+ const board=query=>call(a,query,undefined,200,{},'players');
+ const original=(await board('')).rows.find(p=>p.id===b.id);
+ const result=await board('?q=%40bLuE');
+ assert.equal(result.matches,1);
+ assert.equal(result.rows[0].id,b.id);
+ assert.equal(result.rows[0].place,original.place);
+ assert.equal((await board('?q='+b.discord)).rows[0].id,b.id);
+ assert.equal((await board('?q='+c.id)).matches,0);
+ assert.equal((await profileContact(DB,await findPlayer(DB,a.id),await findPlayer(DB,b.id))).person.relation,'none');
 });

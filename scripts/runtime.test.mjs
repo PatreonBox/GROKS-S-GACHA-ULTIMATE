@@ -210,6 +210,15 @@ test('The flat wave uses its sprite and the equipped cube colors carry through t
  assert.equal(strokes[1][1],0);
 });
 
+test('Equipped glow covers the rider and the hull and respects the off switch',()=>{
+ const glow='#25ddec';
+ for(const glowEnabled of [true,false]){
+  const halos=[],ctx={drawImage(){halos.push(this.shadowColor)}};
+  drawArcadeShip(ctx,{},{width:128,height:128},{palette:{glowEnabled,glow}});
+  assert.deepEqual(halos,glowEnabled?[glow,glow]:[undefined,undefined]);
+ }
+});
+
 test('The ship covers the bottom of its rider and the death burst expands into solid square particles',()=>{
  const hull={},cube={naturalWidth:120,naturalHeight:120},draws=[],quads=[];
  const ctx={globalAlpha:1,drawImage(...args){draws.push(args)},
@@ -1949,18 +1958,17 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
  try{
   child=await launch(new URL(base).port,volume,clientId);
   const page=await (await fetch(base)).text();
-  assert.match(page,/id="brandName">Geometry Dash Kingdom<\/strong>/);
-  assert.doesNotMatch(page.match(/<header>[\s\S]*?<\/header>/)[0],/Made by Groksnfp/);
-  assert.match(page,/<section class="account-gate"[\s\S]*?<small class="account-credit">Made by Groksnfp<\/small>\s*<\/section>/);
-  assert.match(page,/id="accountGate"/);
-  assert.match(page,/class="discord-signin"/);
-  assert.match(page,/class="discord-symbol"/);
-  assert.match(page,/<summary>How to log in with Discord<\/summary>/);
-  assert.match(page,/<h1 id="gameGateTitle"><img src="\/interface-art\/branding\/winter-logo\.webp"[^>]+alt="GD Kingdom"/);
+  assert.match(page,/id="login"/);
+  assert.match(page,/id="continue" hidden/);
+  assert.match(page,/id="reel" loop muted playsinline/);
+  assert.match(page,/id="volume"/);
+  assert.match(page,/Sign-in help/);
+  assert.match(page,/src="\/interface-art\/branding\/winter-logo\.webp"/);
+  assert.doesNotMatch(await (await fetch(base+'/?enter=1')).text(),/id="gameMain"/);
   const logo=await fetch(base+'/interface-art/branding/winter-logo.webp');
   assert.equal(logo.status,200);
   assert.equal(logo.headers.get('content-type'),'image/webp');
-  assert.match(page,/<main id="gameMain" hidden>/);
+  assert.doesNotMatch(page,/id="gameMain"/);
   assert.match(page,/href="\/credits"/);
   const credits=await fetch(base+'/credits');
   assert.equal(credits.status,200);
@@ -2077,8 +2085,15 @@ test('owner-only access and hidden player rankings can be lifted without changin
   const gatePage=await gate.text();
   assert.match(gatePage,/unofficial Geometry Dash fan game/);
   assert.match(gatePage,/discord\.com/);
-  assert.doesNotMatch(gatePage,/<(?:script|form|input|iframe)\b/i);
-  assert.match(gatePage,/GD Kingdom is temporarily private.[\s\S]*Owner sign-in with Discord/);
+  assert.doesNotMatch(gatePage,/Private playtest|id="gameMain"/);
+  assert.match(gatePage,/\/title\/menu.js/);
+  for(const url of ['/title/background.mp4','/title/dominating-boss.mp3']){
+   const range=await read(url,null,{Range:'bytes=0-9'});
+   assert.equal(range.status,206);
+   assert.equal((await range.arrayBuffer()).byteLength,10);
+  }
+  assert.equal((await read('/?enter=1')).status,401);
+  assert.equal((await read('/?enter=1',memberSession)).status,403);
   assert.match(gatePage,/src="\/interface-art\/branding\/winter-logo\.webp"/);
   assert.equal((await read('/interface-art/branding/winter-logo.webp')).headers.get('content-type'),'image/webp');
   assert.equal((await read('/interface-art/branding/winter-icon.png')).headers.get('content-type'),'image/png');
@@ -2091,7 +2106,8 @@ test('owner-only access and hidden player rankings can be lifted without changin
   const opened=await read('/',ownerSession);
   assert.equal(opened.status,200);
   assert.equal(opened.headers.get('Cache-Control'),'private, no-store');
-  assert.match(await opened.text(),/id="gameMain"/);
+  assert.match(await opened.text(),/id="continue"/);
+  assert.match(await (await read('/?enter=1',ownerSession)).text(),/id="gameMain"/);
   assert.equal((await read('/app.js',ownerSession)).status,200);
   const board=await read('/api/players',ownerSession);
   assert.equal(board.status,200);

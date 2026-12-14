@@ -513,7 +513,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    const next=maxed?'Max level':effectLabel(level+1);
    return '<article class="upgrade-card upgrade-'+key+' gd-reward-box" aria-labelledby="upgrade-'+key+'-title"><div class="upgrade-title">'+
     '<img src="/reward-media/'+icon+'.webp" alt=""><div><h3 id="upgrade-'+key+'-title" tabindex="-1">'+gdText(item.name)+'</h3><small>'+
-    gdText('Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+gdText('Upgrades by 0.25% each!')+'</p>'+
+    gdText('Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+gdText('+0.25% per level · '+number(item.total)+' gems total')+'</p>'+
     '<div class="up-effect"><div><small>'+gdText(key==='luck'?'Luck bonus':'Extra card odds')+'</small><strong>'+gdText(effectLabel(level),'gold')+'</strong></div>'+
     '<div><small>'+gdText(maxed?'Status':'Next level')+'</small><strong>'+gdText(next)+'</strong></div></div>'+
     '<div class="xp-track upgrade-meter" role="progressbar" aria-label="'+item.name+' level" aria-valuenow="'+level+'" aria-valuemin="0" aria-valuemax="'+item.max+

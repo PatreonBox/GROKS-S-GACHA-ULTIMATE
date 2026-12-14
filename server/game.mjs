@@ -34,7 +34,7 @@ import {adminArenaRank,pvpArena,arenaStats,arenaDistribution,arenaQueueCount,has
 import {trading} from './trading.mjs';
 import {friendlyMatches} from './friendly-matches.mjs';
 import {directoryPlayer,findPlayer} from './player-directory.mjs';
-import {social,socialPrivacy} from './social.mjs';
+import {social,socialPrivacy,profileContact} from './social.mjs';
 import {achievementById,trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,needsAchievementSeed,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
@@ -741,7 +741,8 @@ export function gameRoutes(readJson,hasArt){
      if(!player.mine&&currentWallet.shareArmy===false)delete stats.army;
      if(!player.mine&&currentWallet.shareArcade===false)delete stats.arcade;
      if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}
-     return json({player,stats,showcases:{kingdom:shareKingdom&&(player.mine||currentWallet.shareKingdom!==false),bestCard:allowed.flexes&&stats.copies>0}});
+     const contact=await profileContact(db,viewer,{...record,wallet:current.wallet});
+     return json({player,stats,...(contact?{contact}:{}),showcases:{kingdom:shareKingdom&&(player.mine||currentWallet.shareKingdom!==false),bestCard:allowed.flexes&&stats.copies>0}});
     }
     return await standings(request,db,session,chatgpt,adminOwner,requiresSignIn,request.method==='GET'&&view==='trading',env.testRankingOwners,env.pendingTestInvites);
    }
@@ -866,6 +867,11 @@ async function standings(request,db,session,accountSignIn,adminOwner,discordOnly
  }
  let page=Math.max(0,Math.min(100000,parseInt(new URL(request.url).searchParams.get('page'),10)||0));
  const options={adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record?.player_id||'',inventory};
+ const q=(new URL(request.url).searchParams.get('q')||'').trim().replace(/^@/,'').slice(0,100);
+ if(q&&request.method==='GET'){
+  const rows=await playerStandings(db,{...options,q,page});
+  return json({rows,page,matches:rows[0]?.matches||0});
+ }
  let rows=await playerStandings(db,{...options,page});
  if(page&&!rows.length){page=0;rows=await playerStandings(db,options);}
  return json({rows,page,...(testRankingOwners&&invited?.length?{invited}:{}),population:rows[0]?.population||0,signedIn:session.signedIn,canPost,legacyProgress,privateProfile});

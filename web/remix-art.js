@@ -6,7 +6,7 @@ import {starterCube} from './cube-catalog.js';
 import {arcadeCubePortrait,arcadeShipRider} from './arcade-cube-art.js';
 import {drawWave,drawWaveTrail} from './remix-wave.js';
 import {createTidalWaveSprite} from './tidal-wave-art.js';
-import {arcadeExitPose,drawArcadeClear,drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
+import {applyIconGlow,arcadeExitPose,drawArcadeClear,drawArcadeDeath,drawFlightTrail} from './arcade-effects.js';
 import {createShipPaint,drawArcadeShip,shipTrailPoint} from './arcade-ship.js';
 import {createUfoPaint,drawArcadeUfo} from './arcade-ufo.js';
 import {arenaScenePath} from './arena-scenes.js';
@@ -534,6 +534,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   }
   if(ball){
    ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);
+   applyIconGlow(ctx,skin);
    const r=s.radius*1.12;
    if(icon?.naturalWidth)ctx.drawImage(icon,-r,-r,2*r,2*r);
    else circle(ctx,0,0,r,'#f4f1ff','#1c254d',2);
@@ -543,7 +544,7 @@ export function createRemixArt(ctx,remix,course,onReady,skin=starterCube){
   ctx.globalAlpha=s.opacity??1;
   ctx.save();ctx.translate(at,s.y);ctx.rotate(s.angle);
   const scale=(s.mini?.66:1)*(remix.mark==='8 BIT'?1.23:1);
-  ctx.scale(scale,scale);ctx.shadowColor=skin.color;ctx.shadowBlur=11;
+  ctx.scale(scale,scale);applyIconGlow(ctx,skin);
   if(icon?.naturalWidth){
    const size=course.cubePhysics?.groundHalf?2*course.cubePhysics.groundHalf:22;
    const fit=size/Math.max(icon.naturalWidth,icon.naturalHeight);

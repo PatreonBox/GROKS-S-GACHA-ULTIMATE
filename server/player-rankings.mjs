@@ -94,7 +94,7 @@ export function discordAvatar(row){
 const rankingsQuery=(where,testing)=>`WITH ranked AS (
   SELECT p.player_id,p.collection_power AS power,p.collection_rep AS repUnits,p.ranking_xp AS xp,
    COALESCE(${testing?"NULLIF(d.username,''),":''}NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias,'Player ' || substr(p.player_id,-4)) AS alias,
-   d.discord_id,d.avatar_hash,d.default_avatar_index,json_extract(p.wallet,'$.profileHidden') AS profile_hidden,
+   d.username,d.display_name,s.alias AS score_alias,d.discord_id,d.avatar_hash,d.default_avatar_index,json_extract(p.wallet,'$.profileHidden') AS profile_hidden,
    RANK() OVER (ORDER BY p.collection_rep DESC) AS repPlace,COUNT(*) OVER() AS population,ROW_NUMBER() OVER (ORDER BY p.collection_power DESC,p.ranking_xp DESC,p.player_id) AS place
   FROM game_profiles p
   LEFT JOIN game_discord_profiles d ON p.owner='discord:' || d.discord_id
@@ -124,6 +124,16 @@ export async function rankedPlayer(db,options,target){
 
 export async function playerStandings(db,options){
  const first=1+50*(options.page||0);
+ if(options.q){
+  const {q,playerId}=options;
+  // Search after ranking, keeping global places and the normal board's eligibility rules.
+  const hits=await selectRanked(db,options,` SELECT *,player_id=? AS mine,COUNT(*) OVER() AS matches FROM ranked
+   WHERE (profile_hidden IS NOT 1 OR player_id=?) AND
+   (instr(lower(alias),lower(?)) OR instr(lower(username),lower(?)) OR instr(lower(display_name),lower(?))
+    OR instr(lower(score_alias),lower(?)) OR discord_id=? OR player_id=?)
+   ORDER BY place LIMIT 50 OFFSET ?`,playerId,playerId,q,q,q,q,q,q,first-1);
+  return hits.map(row=>({...rankedRow(row),matches:row.matches}));
+ }
  const rows=await selectRanked(db,options,' SELECT *,player_id=? AS mine FROM ranked WHERE place BETWEEN ? AND ? OR (?=1 AND player_id=?) ORDER BY place',options.playerId,first,first+49,first,options.playerId);
  return rows.map(rankedRow);
 }

@@ -116,45 +116,23 @@ function manageMaintenance(request,url,owner){
 const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
-const gateLogo='/interface-art/branding/winter-logo.webp',gateIcon='/interface-art/branding/winter-icon.png';
-const privatePage=(hasTesters,restricted,notice)=>`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GD Kingdom · Private playtest</title><link rel="icon" type="image/png" href="${gateIcon}"><style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:grid;place-items:center;padding:1rem;color:#f4fbff;background:radial-gradient(ellipse at top,#183a62,#090e20 76%);font:1rem/1.5 system-ui,sans-serif}
-main{width:min(100%,31rem);padding:clamp(1rem,4vw,2rem);background:#101e38;border:1px solid #3e7299;border-radius:1.4rem;box-shadow:0 1rem 3rem #04091d66}
-header{display:flex;align-items:center;gap:1rem}h1,p{margin:0}h1{font-size:clamp(1.4rem,6vw,2rem);line-height:1.2}
-header img{width:clamp(3.8rem,15vw,5.6rem);height:auto}small{font-weight:750;letter-spacing:.09em;color:#80edff;text-transform:uppercase}
-p{margin-top:.85rem;color:#d8e7fb}strong{color:#fff}aside{margin:1.1rem 0;padding:1rem;border-radius:.8rem;background:#09142a;font-size:.95rem}aside p:first-child{margin:0}
-.notice{color:#ffde88}a{color:#93eaff;text-underline-offset:.2em}a:focus-visible{outline:3px solid #ffd45e;outline-offset:4px}
-.play{display:block;text-decoration:none;background:#a6ed64;color:#132514;padding:.8rem .5rem;border-radius:.65rem;border-bottom:4px solid #64a541;font-weight:800;text-align:center}
-.play:hover{background:#c1ff83}footer{text-align:center;margin-top:1rem;font-size:.9rem}
-</style></head><body><main>
-<header><img src="${gateLogo}" width="600" height="600" alt=""><div><small>Private playtest</small><h1>GD Kingdom</h1></div></header>
-<p>Collect level cards and build a kingdom in this unofficial Geometry Dash fan game by Groksy. GD Kingdom is independent of RobTop Games and Discord.</p>
-<p><strong>${privateMessage}</strong> ${hasTesters?'Only invited testers and the owner can play.':'Only the owner can play.'}</p>
-${notice?'<p class="notice" role="status">'+notice+'</p>':''}${restricted?'<p class="notice">A playtest invitation is required for this Discord account.</p>':''}
-<aside aria-label="Sign-in information"><p><strong>What you share</strong></p>
-<p>We use your Discord ID to find your save and your name and avatar for your player profile. Server membership is optional.</p>
-<p>Sign in on <strong>discord.com</strong>. Our server on Railway returns you here. GD Kingdom never asks for passwords, login codes or downloads.</p></aside>
-<a class="play" href="/signin-with-discord">${hasTesters?'Tester sign-in with Discord':'Owner sign-in with Discord'}</a>
-<footer><a href="/credits">Credits, contact and terms</a></footer></main></body></html>`;
-
+const titleAssets=new Set([
+ '/credits','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3',
+ '/interface-art/kingdom-print.woff2','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',
+ ...['discord','music-on','music-off','game-play','settings-cog','card-index-book'].map(name=>'/assets/ui/'+name+'.webp')
+]);
+async function titleScreen(request,restricted,account){
+ const page=await worker.fetch(new Request(new URL('/title/index.html',request.url),{method:request.method}),{});
+ const headers=new Headers(page.headers);
+ headers.set('Cache-Control','private, no-store');
+ headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'");
+ headers.set('Referrer-Policy','no-referrer');
+ if(restricted)headers.set('X-Robots-Tag','noindex, nofollow');
+ return new Response(page.body,{headers,status:restricted?(account?403:401):page.status});
+}
 function privateResponse(request,url,account){
  const status=account?403:401;
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
- if(['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||url.pathname==='/index.html')){
-  const reason=url.searchParams.get('discord');
-  const notice=url.searchParams.has('account_deleted')?'Your account was deleted. You can create another account with this Discord account in 3 days.':
-   reason==='too_new'?'Your Discord account must be at least 21 days old to play GD Kingdom.':
-   reason==='cooldown'?'Wait until the 3-day cooldown ends to create a game account with this Discord account.':
-   reason==='failed'?'This sign-in is invalid or expired. Close any old sign-in tabs before starting again.':
-   reason==='cancelled'?'You cancelled sign-in on Discord.':'';
-  headers['Content-Security-Policy']="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
-  headers['Referrer-Policy']='no-referrer';
-  const html=request.method==='GET'?privatePage(testers.roster(adminDiscordId).length>0,Boolean(account)||reason==='restricted',notice):null;
-  return new Response(html,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
- }
  return new Response(request.method==='HEAD'?null:JSON.stringify({error:privateMessage}),{
   status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}
  });
@@ -212,7 +190,7 @@ const server=http.createServer(async(req,res)=>{
   const denied=()=>ownerOnly&&!discordEntry&&!owner&&!testers.allowed(account?.id);
   const botProfile=url.pathname==='/api/discord/profile';
   const restricted=denied();
-  const publicPageAsset=['GET','HEAD'].includes(req.method)&&[gateLogo,gateIcon,'/credits'].includes(url.pathname);
+  const publicPageAsset=['GET','HEAD'].includes(req.method)&&titleAssets.has(url.pathname);
   if(botProfile&&!restricted){
    const authorization=Buffer.from(request.headers.get('authorization')||'');
    if(!botAuthorization||authorization.length!==botAuthorization.length||!timingSafeEqual(authorization,botAuthorization)){
@@ -235,6 +213,9 @@ const server=http.createServer(async(req,res)=>{
    response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
    response.headers.set('X-GD-Build',build);
+  }else if((discord||ownerOnly)&&['GET','HEAD'].includes(req.method)&&['/','/index.html'].includes(url.pathname)&&
+           (!account||restricted||url.searchParams.get('enter')!=='1')){
+   response=await titleScreen(request,restricted,account);
   }else if(restricted&&!publicPageAsset)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
