@@ -101,7 +101,7 @@ export function setupMusic(preview){
     }
    });
   }
-  if(!video.checked||document.hidden||hold)reel.pause();
+  if(!key||!video.checked||document.hidden||hold)reel.pause();
   else if(reel.paused)reel.play().catch(()=>{});
  }
  function seek(){

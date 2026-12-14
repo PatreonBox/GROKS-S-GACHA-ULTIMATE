@@ -1,5 +1,6 @@
 import http from 'node:http';
-import {brotliDecompressSync} from 'node:zlib';
+import {brotliDecompressSync,gzip} from 'node:zlib';
+import {promisify} from 'node:util';
 import {timingSafeEqual} from 'node:crypto';
 import {readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
@@ -15,6 +16,16 @@ import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
 import {activeBan,banResponse} from './ban-status.mjs';
 
+// Limit compression to completed game JSON. Authentication, cookies, raw
+// media and long-poll waiting time are unaffected.
+const compress=promisify(gzip);
+const jsonRoutes=new Set(['/api/game','/api/players','/api/trades','/api/social','/api/pvp','/api/krillion']);
+function acceptsGzip(header){
+ return header?.split(',').some(part=>{
+  const [name,quality]=part.trim().toLowerCase().split(/\s*;\s*/);
+  return name==='gzip'&&(quality===undefined||Number(quality.replace(/^q\s*=\s*/,''))>0);
+ });
+}
 const port=Number(process.env.PORT||8080);
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('PORT must be a valid port.');
 const railway=Boolean(process.env.RAILWAY_ENVIRONMENT_ID);
@@ -172,6 +183,7 @@ async function titleScreen(request,restricted,account){
  const headers=new Headers(page.headers);
  headers.delete('Content-Encoding');
  headers.delete('Content-Length');
+ headers.delete('ETag');
  headers.set('Cache-Control','private, no-store');
  // The membership POST redirects to Discord for explicit consent.
  headers.set('Content-Security-Policy',"default-src 'none'; media-src 'self' blob:; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self' https://discord.com/oauth2/authorize");
@@ -339,6 +351,22 @@ const server=http.createServer(async(req,res)=>{
   if(ownerOnly)outputHeaders['cache-control']='private, no-store';
   const cookies=response.headers.getSetCookie();
   if(cookies.length)outputHeaders['set-cookie']=cookies;
+  if(jsonRoutes.has(url.pathname)&&response.status===200&&response.body&&req.method!=='HEAD'&&
+     !cookies.length&&!outputHeaders['content-encoding']&&outputHeaders['content-type']?.startsWith('application/json')){
+   outputHeaders.vary=outputHeaders.vary?outputHeaders.vary+', Accept-Encoding':'Accept-Encoding';
+   if(acceptsGzip(req.headers['accept-encoding'])){
+    const plain=Buffer.from(await response.arrayBuffer());
+    let payload=plain;
+    if(plain.length>=768&&!res.destroyed){
+     const zipped=await compress(plain,{level:2}).catch(()=>null);
+     if(zipped&&zipped.length<plain.length){payload=zipped;outputHeaders['content-encoding']='gzip'}
+    }
+    if(res.destroyed)return;
+    outputHeaders['content-length']=String(payload.length);
+    res.writeHead(response.status,outputHeaders);
+    res.end(payload);return;
+   }
+  }
   res.writeHead(response.status,outputHeaders);
   if(response.body)await pipeline(Readable.fromWeb(response.body),res);
   else res.end();

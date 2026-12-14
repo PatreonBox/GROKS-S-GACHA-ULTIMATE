@@ -1,3 +1,4 @@
+import {brotliDecompressSync,gunzipSync} from 'node:zlib';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -606,6 +607,47 @@ test('Tidal Wave clears the playable outro and still verifies earlier recordings
  }
 });
 
+test('Packed assets keep original bytes, cache by hash and resume only the matching recording',async()=>{
+ const get=(path,headers={},method='GET')=>worker.fetch(new Request(publicOrigin+path,{headers,method}));
+ const path='/game-client.js',js=await get(path);
+ const tag=js.headers.get('etag');
+ assert.match(tag,/^"[0-9a-f]{24}"$/);
+ assert.deepEqual(brotliDecompressSync(await js.arrayBuffer()),readFileSync(new URL('../web'+path,import.meta.url)));
+ const next=await get(path,{'If-None-Match':'"old", W/'+tag});
+ assert.equal(next.status,304);
+ assert.equal(next.body,null);
+ assert.match((await get(path+'?v='+tag.slice(1,-1),{},'HEAD')).headers.get('cache-control'),/immutable/);
+ assert.doesNotMatch((await get(path+'?v=old',{},'HEAD')).headers.get('cache-control'),/immutable/);
+ const data=await get('/data/demons.json');
+ assert.deepEqual(gunzipSync(await data.arrayBuffer()),readFileSync(new URL('../web/data/demons.json',import.meta.url)));
+ for(const url of ['/campaign-sfx/gd-arena-elements.mp3','/title/dominating-boss.mp3']){
+  const file=readFileSync(new URL('../web'+url,import.meta.url));
+  const head=await get(url,{},'HEAD');
+  assert.equal(Number(head.headers.get('content-length')),file.length);
+  assert.equal(head.body,null);
+  const range=await get(url,{Range:'bytes=7-158','If-Range':head.headers.get('etag')});
+  assert.equal(range.status,206);
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()),file.subarray(7,159));
+  const fresh=await get(url,{Range:'bytes=7-158','If-Range':'"stale"'});
+  assert.equal(fresh.status,200);
+  assert.deepEqual(Buffer.from(await fresh.arrayBuffer()),file);
+  assert.equal((await get(url,{Range:'bytes='+file.length+'-'})).status,416);
+ }
+});
+
+test('Public thumbnails use cacheable paths and still support existing clients',async t=>{
+ t.mock.method(globalThis,'fetch',async url=>{
+  assert.equal(url,'https://levelthumbs.prevter.me/thumbnail/1314/high');
+  return new Response(new Uint8Array([41,42]),{headers:{'Content-Type':'image/webp'}});
+ });
+ for(const suffix of ['.webp','']){
+  const image=await worker.fetch(new Request(publicOrigin+'/api/thumbnail/1314/high'+suffix));
+  assert.equal(image.status,200);
+  assert.match(image.headers.get('cache-control'),/public/);
+  assert.deepEqual(Array.from(await image.bytes()),[41,42]);
+ }
+});
+
 test('The versioned death cue serves the uploaded MP3 through the game media route',async()=>{
  const path='/assets/audio/gd-death.mp3',file=readFileSync(new URL('../web'+path,import.meta.url));
  const response=await worker.fetch(new Request(publicOrigin+path+'?v=2'));
@@ -627,7 +669,7 @@ test('Each Extreme Demon has a distinct first-choice video and level-specific ar
  assert.deepEqual(sources.filter(url=>url.startsWith('https://i.ytimg.com/')),[
   'https://i.ytimg.com/vi/Xl4stg-bsxk/maxresdefault.jpg','https://i.ytimg.com/vi/Xl4stg-bsxk/mqdefault.jpg'
  ]);
- assert.ok(sources.includes('/api/thumbnail/13519/high'));
+ assert.ok(sources.includes('/api/thumbnail/13519/high.webp'));
 });
 
 test('Known card backs restore paper for every rarity and level art for Demons',()=>{
@@ -2187,6 +2229,37 @@ test('owner-only access and hidden player rankings can be lifted without changin
   await stop(child);
   await rm(volume,{recursive:true,force:true});
  }
+});
+
+test('Large game responses compress without caching saves or changing the wallet',async()=>{
+ const volume=await mkdtemp(join(tmpdir(),'gd-zip-'));
+ const port=await unusedPort();
+ let child;
+ try{
+  child=await launch(port,volume);
+  const first=await fetch('http://127.0.0.1:'+port+'/api/game');
+  const cookie=first.headers.get('set-cookie').split(';')[0];
+  assert.equal(first.headers.get('content-encoding'),null);
+  await first.arrayBuffer();
+  const wallet=encoding=>new Promise((resolve,reject)=>{
+   const req=httpRequest({host:'127.0.0.1',port,path:'/api/game',headers:{cookie,'Accept-Encoding':encoding}},res=>{
+    const chunks=[];
+    res.on('data',chunk=>chunks.push(chunk));
+    res.on('error',reject);
+    res.on('end',()=>resolve({body:Buffer.concat(chunks),headers:res.headers}));
+   });
+   req.on('error',reject);req.end();
+  });
+  const plain=await wallet('gzip;q=0, identity'),zipped=await wallet('br, gzip');
+  assert.equal(plain.headers['content-encoding'],undefined);
+  assert.match(zipped.headers.vary,/Accept-Encoding/);
+  assert.equal(zipped.headers['cache-control'],'private, no-store');
+  assert.equal(zipped.headers['content-encoding'],'gzip');
+  assert.ok(zipped.body.length<plain.body.length);
+  const a=JSON.parse(plain.body),b=JSON.parse(gunzipSync(zipped.body));
+  assert.equal(a.wallet.demonKeys,b.wallet.demonKeys);
+  assert.equal(a.saveRevision,b.saveRevision);
+ }finally{await stop(child);await rm(volume,{recursive:true,force:true})}
 });
 
 test('the HTTP server keeps the wallet and cards across a restart',async()=>{

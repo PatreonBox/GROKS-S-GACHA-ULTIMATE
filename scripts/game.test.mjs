@@ -1017,11 +1017,11 @@ test('Cube 133 uses the reference palette for the catalog and old equipped portr
 
 test('large level previews try HD before compact images and preserve the dedicated Impossible art',()=>{
  const id=28420508,local='/assets/shots/'+id+'.webp',sources=levelImageSources(id,'high',local);
- assert.equal(sources[0],'/api/thumbnail/28420508/high');
+ assert.equal(sources[0],'/api/thumbnail/28420508/high.webp');
  assert.match(sources[1],/\/high$/);
  assert.equal(sources[2],local);
  assert.equal(levelImageSources(id,'small',local)[0],local);
- assert.equal(new Set(levelImageSources(id,'small','/api/thumbnail/'+id+'/small')).size,2);
+ assert.equal(new Set(levelImageSources(id,'small','/api/thumbnail/'+id+'/small.webp')).size,2);
  const image={src:sources[0],getAttribute(){return this.src}};
  for(const url of sources.slice(1)){assert.ok(nextLevelImage(image,sources));assert.equal(image.src,url)}
  assert.match(image.src,/\/small$/);assert.equal(nextLevelImage(image,sources),false);
@@ -1046,7 +1046,7 @@ test('Arena stages and modes have bundled scenery and battle cards prefer the sh
  }
  assert.equal(cardImageSources(29394058,'arena','/assets/shots/29394058.webp')[0],'/arena-scenes/29394058.avif');
  assert.deepEqual(cardImageSources(3150,'arena','/assets/shots/3150.webp').slice(0,2),
-  ['/api/thumbnail/3150/high','/assets/shots/3150.webp']);
+  ['/api/thumbnail/3150/high.webp','/assets/shots/3150.webp']);
  assert.deepEqual(cardImageSources(2100000001,'arena','/assets/shots/1.webp'),['/assets/impossible/1.avif']);
 });
 

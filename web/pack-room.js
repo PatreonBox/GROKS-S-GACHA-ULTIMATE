@@ -3,7 +3,7 @@ import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
 import {conditionNames,copyCondition,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
-import {cardImageSources,levelImageSources,nextLevelImage} from './level-art.js';
+import {cardImageSources,levelImageSources,nextLevelImage,thumbnailPath} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
 import {gdText,setGdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
@@ -128,7 +128,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    image.src=cardImageSources(id,'high',localCover(id))[0];
   }
  }
- const coverSource=id=>impossibleCover(id)||localCover(id)||'/api/thumbnail/'+id+'/small';
+ const coverSource=id=>impossibleCover(id)||localCover(id)||thumbnailPath(id,'small');
  const battle=createBattleRoom({root:byId('battleRoom'),sound,rewards,coverSource,enc,applyWallet,announce,onGuide});
  const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel,getTraining:()=>wallet?.training,
   onBattleChange:active=>{pvpActive=active;battleChanged()}});

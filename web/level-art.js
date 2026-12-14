@@ -1,11 +1,15 @@
 import {impossibleCover} from './impossible-cards.js';
 import {arenaScenePath} from './arena-scenes.js';
 
+// Stable image paths let the CDN reuse public art across players. Keep the
+// original provider as the fallback, and prefer local prints as before.
+export const thumbnailPath=(id,size)=>'/api/thumbnail/'+id+'/'+size+'.webp';
+
 export function levelImageSources(id,size,local=''){
  const secret=impossibleCover(id);
  if(secret)return [secret];
- const proxy='/api/thumbnail/'+id+'/',direct='https://levelthumbs.prevter.me/thumbnail/'+id+'/';
- const sources=size==='high'?[proxy+'high',direct+'high',local,proxy+'small',direct+'small']:[local,proxy+size,direct+size];
+ const direct='https://levelthumbs.prevter.me/thumbnail/'+id+'/';
+ const sources=size==='high'?[thumbnailPath(id,'high'),direct+'high',local,thumbnailPath(id,'small'),direct+'small']:[local,thumbnailPath(id,size),direct+size];
  return [...new Set(sources.filter(Boolean))];
 }
 

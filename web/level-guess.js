@@ -1,3 +1,4 @@
+import {thumbnailPath} from './level-art.js';
 import {cardFace} from './card-print.js';
 import {gdText} from './gd-text.js';
 import {difficulties} from './drop-access.js';
@@ -10,7 +11,7 @@ const face=d=>`<img class="guess-face" src="${cardFace(d)}" alt="">`;
 
 const nameOf=tier=>difficulties[tier]||'All tiers';
 function tile(c,action,highlight){
- const source=c.local?'/assets/shots/'+c.id+'.webp':'/api/thumbnail/'+c.id+'/small';
+ const source=c.local?'/assets/shots/'+c.id+'.webp':thumbnailPath(c.id,'small');
  return `<button type="button" class="guess-card${highlight?' mine':''}${c.crossed?' crossed':''}" data-guess-id="${c.id}" ${action?'data-card-choice="'+c.id+'"':''} aria-label="${esc(c.name)} · ${esc(c.creator)} · ${c.difficulty}">
   <img class="guess-art" loading="lazy" decoding="async" src="${source}" data-fallback="${cardFace(c.difficulty)}" alt="">
   <span>${face(c.difficulty)} ${esc(c.name)}</span><small>${esc(c.creator)} · ${esc(c.length)}<br>#${c.id}</small></button>`;

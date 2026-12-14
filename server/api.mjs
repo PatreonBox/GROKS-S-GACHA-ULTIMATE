@@ -76,7 +76,7 @@ export async function api(request){
  try{
   const video=pathname.match(/^\/api\/demon-videos\/([1-9]\d{0,11})\/(extreme|demon)$/);
   if(video)return json(await demonVideos(Number(video[1]),video[2]==='extreme'));
-  const thumb=pathname.match(/^\/api\/thumbnail\/(\d{1,12})\/(small|high)$/);
+  const thumb=pathname.match(/^\/api\/thumbnail\/(\d{1,12})\/(small|high)(?:\.webp)?$/);
   if(thumb){
    const image=await fetch('https://levelthumbs.prevter.me/thumbnail/'+thumb[1]+'/'+thumb[2],{headers:{Accept:'image/webp,image/*','User-Agent':'GD-Lvl-battles/1.0'},signal:AbortSignal.timeout(11000),cf:{cacheTtl:86400,cacheEverything:true}});
    const type=image.headers.get('Content-Type');
@@ -85,7 +85,7 @@ export async function api(request){
     return json({error:'No thumbnail'},404);
    }
    const bytes=await image.arrayBuffer();
-   return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}});
+   return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'public, max-age=86400, s-maxage=604800','Content-Length':String(bytes.byteLength),'X-Content-Type-Options':'nosniff'}});
   }
   if(pathname==='/api/demons')return json(await fetchDemonList());
   if(pathname!=='/api/levels')return json({error:'Unknown route'},404);

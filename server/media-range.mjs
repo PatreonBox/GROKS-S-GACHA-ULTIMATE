@@ -1,5 +1,6 @@
 export function mediaResponse(request,data,headers){
- const out=new Headers(headers),size=data.size??data.length,range=request.headers.get('Range');
+ const out=new Headers(headers),size=data.size??data.length,validator=request.headers.get('If-Range');
+ const range=!validator||validator===out.get('ETag')?request.headers.get('Range'):null;
  out.set('Accept-Ranges','bytes');
  let start=0,end=size-1,status=200;
  if(range){

@@ -32,7 +32,27 @@ if(process.argv.includes('--refresh-aredl')){
 await prepareDiscoveryIndex(source);
 await buildGuessIndex();
 const types={'.jpg':'image/jpeg','.glb':'model/gltf-binary','.mp3':'audio/mpeg','.ogg':'audio/ogg','.mp4':'video/mp4','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.avif':'image/avif','.png':'image/png','.svg':'image/svg+xml'};
-const assets={};
+// Only the route index goes into the JS bundle. A single read-only file lets
+// Node serve ranges without parsing, retaining or decoding the asset library.
+fs.mkdirSync('dist/server',{recursive:true});
+fs.mkdirSync('dist/music',{recursive:true});
+const assets={},archive=fs.openSync('dist/server/assets.pack','w');
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex').slice(0,24);
+let offset=0;
+function pack(route,type,encoding,bytes){
+ const start=offset;
+ for(let written=0;written<bytes.length;){
+  const n=fs.writeSync(archive,bytes,written,bytes.length-written);
+  if(!n)throw Error('Could not write '+route);
+  written+=n;
+ }
+ offset+=bytes.length;
+ assets[route]=[type,encoding,start,bytes.length,digest(bytes)];
+}
+function musicFile(route,type,name){
+ const file='dist/music/'+name;
+ assets[route]=[type,'file',name,fs.statSync(file).size,digest(fs.readFileSync(file))];
+}
 function encodeNumbers(values,increasing=false){
  let last=0;
  const bytes=[];
@@ -62,11 +82,11 @@ function collect(dir){
   let route='/'+path.relative('web',file).split(path.sep).join('/');
   // Full songs stay on disk. The server opens just the requested range.
   if((route.startsWith('/arcade-audio/music/')&&route.endsWith('.mp3'))||['/title/background.mp4','/title/opening-victory.mp3','/title/dominating-boss.mp3','/title/launch-trailer.mp4','/title/launch-mobile.mp4'].includes(route)){
-   fs.mkdirSync('dist/music',{recursive:true});
    fs.copyFileSync(file,path.join('dist/music',item.name));
-   assets[route]=[types[path.extname(route)],'file',item.name];
+   musicFile(route,types[path.extname(route)],item.name);
    continue;
   }
+  if(route==='/index.html')continue; // Packed once after generating the import map.
   let data=fs.readFileSync(file);
   if(route.endsWith('.gz')){route=route.slice(0,-3)+'.json';data=gunzipSync(data)}
   if(route.startsWith('/data/catalog-')){
@@ -76,19 +96,23 @@ function collect(dir){
   const gameData=/^\/data\/(?:picks-|stars\/|lists\/|demons\.json$|impossible\.json$)/.test(route);
   if(gameData)data=gzipSync(data,{level:9});
   else if(textual)data=brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:route.startsWith('/data/catalog-')?11:ext==='.json'?9:6}});
-  assets[route]=[types[ext],gameData?'gzip':textual?'br':null,data.toString('base64')];
+  pack(route,types[ext],gameData?'gzip':textual?'br':null,data);
  }
 }
 collect('web');
+pack('/credits','text/html; charset=utf-8','br',brotliCompressSync(Buffer.from(publicCreditsPage())));
+for(const [route,source] of await sceneBundles(true)){
+ pack(route,'text/javascript','br',brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}));
+}
 // Make each browser module resolve to a single URL tied to its contents. This
 // includes nested imports (e.g. trade-rules.js), even if the entry JS is cached.
-const versioned=route=>route+'?v='+createHash('sha256').update(assets[route][2]).digest('hex').slice(0,16);
+const versioned=route=>route+'?v='+assets[route][4];
 const imports=Object.fromEntries(Object.keys(assets).filter(route=>route.endsWith('.js')).map(route=>[route,versioned(route)]));
 const page=fs.readFileSync('web/index.html','utf8')
  .replace('</head>','<script type="importmap">'+JSON.stringify({imports}).replaceAll('<','\\u003c')+'</script></head>')
  .replace(/href="(\/[^"]+\.css)"/g,(match,route)=>assets[route]?'href="'+versioned(route)+'"':match)
  .replace('src="/app.js"','src="'+imports['/app.js']+'"');
-assets['/index.html'][2]=brotliCompressSync(Buffer.from(page),{params:{[constants.BROTLI_PARAM_QUALITY]:6}}).toString('base64');
+pack('/index.html',types['.html'],'br',brotliCompressSync(Buffer.from(page),{params:{[constants.BROTLI_PARAM_QUALITY]:6}}));
 // The host serves seekable files from disk. Verify every segment before shipping.
 for(const [prefix,name,checksum] of [
  ['lite','launch-lite.mp4','b15c6b53331439d037a1614bb736c5c63ff86f6d55e64438fa835479360fba67'],
@@ -98,9 +122,8 @@ for(const [prefix,name,checksum] of [
  const pieces=fs.readdirSync('media/launch').filter(key=>key.startsWith(prefix+'-')).sort();
  const film=Buffer.concat(pieces.map(key=>fs.readFileSync('media/launch/'+key)));
  if(createHash('sha256').update(film).digest('hex')!==checksum)throw Error('Incomplete launch film: '+name);
- fs.mkdirSync('dist/music',{recursive:true});
  fs.writeFileSync('dist/music/'+name,film);
- assets['/title/'+name]=['video/mp4','file',name];
+ musicFile('/title/'+name,'video/mp4',name);
 }
 // Existing countdown tabs still request the original URL. Keep these on the
 // lighter stream too, with an explicit full-resolution route for replays.
@@ -109,11 +132,8 @@ assets['/title/launch-trailer.mp4']=assets['/title/launch-mobile.mp4'];
 // Reassemble the large source recording without re-encoding any audio.
 const fullSong='release-something-different.mp3';
 fs.writeFileSync('dist/music/'+fullSong,Buffer.concat([0,1].map(i=>fs.readFileSync('audio-source/something-different.mp3.part'+i))));
-assets['/arcade-audio/music/'+fullSong]=[types['.mp3'],'file',fullSong];
-assets['/credits']=['text/html; charset=utf-8','br',brotliCompressSync(Buffer.from(publicCreditsPage())).toString('base64')];
-for(const [route,source] of await sceneBundles(true)){
- assets[route]=['text/javascript','br',brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}).toString('base64')];
-}
+musicFile('/arcade-audio/music/'+fullSong,types['.mp3'],fullSong);
+fs.closeSync(archive);
 const entry=`
 import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
@@ -125,17 +145,16 @@ export {releaseMusic} from './web/title/lineup.js';
 export {settleSeason} from './server/arena-season.mjs';
 export {settleInactivePvp} from './server/pvp-arena.mjs';
 const assets=__GD_ASSETS__;
-function decode(value){
- if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(value);
- const str=atob(value),raw=new Uint8Array(str.length);
- for(let i=0;i<str.length;i++)raw[i]=str.charCodeAt(i);
- return raw;
+const packed=openAsBlob(new URL('./assets.pack',import.meta.url));
+async function assetBlob(data){
+ if(data[1]==='file')return openAsBlob(new URL('../music/'+encodeURIComponent(data[2]),import.meta.url));
+ return (await packed).slice(data[2],data[2]+data[3]);
 }
 import {sweepRooms} from './server/krillion.mjs';
 const catalogReader=async path=>{
  const data=assets[path];
  if(!data||data[1]!=='gzip')throw Error('Game catalog is unavailable.');
- const stream=new Blob([decode(data[2])]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const stream=(await assetBlob(data)).stream().pipeThrough(new DecompressionStream('gzip'));
  return new Response(stream).json();
 };
 export const settleKrillion=db=>sweepRooms(db,catalogReader);
@@ -149,23 +168,26 @@ export default {async fetch(request,env){
  if(key.endsWith('.webp')&&!Object.hasOwn(assets,key))key=key.slice(0,-5)+'.avif';
  const data=Object.prototype.hasOwnProperty.call(assets,key)?assets[key]:null;
  if(!data)return new Response('Page not found',{status:404});
- const head={'Content-Type':data[0],'Cache-Control':key.startsWith('/assets/')||key.startsWith('/fonts/')?'public, max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'};
- if(data[1]==='file'){
-  if(key.startsWith('/title/launch-'))head['Cache-Control']='public, max-age=86400';
-  const song=await openAsBlob(new URL('../music/'+data[2],import.meta.url));
-  return mediaResponse(request,song,head);
- }
+ const media=/\\.(mp3|ogg|mp4)$/.test(key);
+ const immutable=u.searchParams.get('v')===data[4];
+ const policy=immutable?'public, max-age=31536000, immutable':
+  media?'public, max-age=604800':
+  /\\.(avif|webp|jpg|png|woff2|svg|glb)$/.test(key)?'public, max-age=86400':'no-cache';
+ const tag='"'+data[4]+'"';
+ const head={'Content-Type':data[0],'Cache-Control':policy,'ETag':tag,'X-Content-Type-Options':'nosniff'};
+ const match=request.headers.get('If-None-Match');
+ if(match&&(request.method==='GET'||request.method==='HEAD')&&match.split(',').some(item=>{
+  const token=item.trim();return token==='*'||token===tag||token==='W/'+tag;
+ }))return new Response(null,{status:304,headers:head});
+ if(media)return mediaResponse(request,await assetBlob(data),head);
  if(data[1])head['Content-Encoding']=data[1];
- const mediaAsset=/\\.(mp3|ogg|mp4)$/.test(key);
- const raw=request.method!=='HEAD'||mediaAsset?decode(data[2]):null;
- if(mediaAsset)return mediaResponse(request,raw,head);
- return new Response(raw,{headers:head,encodeBody:'manual'});
+ head['Content-Length']=String(data[3]);
+ return new Response(request.method==='HEAD'?null:await assetBlob(data),{headers:head,encodeBody:'manual'});
 }};
 `;
 const result=await build({stdin:{contents:entry,resolveDir:root,sourcefile:'worker.mjs'},bundle:true,
  format:'esm',platform:'browser',external:['node:fs','node:sqlite'],target:'es2023',minify:true,write:false});
 const worker=result.outputFiles[0].text.replace('__GD_ASSETS__',()=>JSON.stringify(assets));
-fs.mkdirSync('dist/server',{recursive:true});
 fs.writeFileSync('dist/server/index.js',worker);
 const releaseHash=createHash('sha256').update(worker).update(fs.readFileSync('server/runtime.mjs'));
 for(const name of fs.readdirSync('drizzle').filter(name=>name.endsWith('.sql')).sort())releaseHash.update(name).update(fs.readFileSync('drizzle/'+name));

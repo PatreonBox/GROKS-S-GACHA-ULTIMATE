@@ -1,3 +1,4 @@
+import {thumbnailPath} from './level-art.js';
 import {paperModel} from './paper-model.js';
 import {bindTurntable} from './pack-model.js';
 import {packAmbience} from './pack-hand.js';
@@ -51,7 +52,7 @@ export function showBestCard(root,card,localCover){
  const previous=root.querySelector('.profile-paper-fragments');
  if(previous)printSize?.unobserve(previous);
  if(!card){root.textContent='No cards to showcase yet.';return}
- const image=impossibleCover(card.id)||card.art||localCover(card.id)||'/api/thumbnail/'+card.id+'/small';
+ const image=impossibleCover(card.id)||card.art||localCover(card.id)||thumbnailPath(card.id,'small');
  const mode=Object.hasOwn(finishLabels,card.finish)?card.finish:'standard';
  const finish=finishLabels[mode],mark=mode==='standard'?'':ico(mode)+' ';
  const rarity=cardRarity(card),rank=displayCardRank(card);
