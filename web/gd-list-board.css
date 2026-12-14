@@ -6,7 +6,8 @@
   min-width: 0;
   box-sizing: border-box;
   border: 0;
-  border-radius: 0;
+  /* Mode-specific surfaces must never clip the square cabinet end caps. */
+  border-radius: 0 !important;
   padding: var(--gd-board-pad, clamp(23px, 2.3vw, 32px));
   color: #fff3d8;
   background: var(--gd-board-surface, #864928);

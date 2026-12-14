@@ -10,6 +10,7 @@ import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
 import {countdownInvites,inviteHost} from './referrals.mjs';
+import {deliverThanksGifts} from './game-notifications.mjs';
 import {privateTesters} from './private-testers.mjs';
 import {createBugReports} from './bug-reports.mjs';
 import {activeBan,banResponse} from './ban-status.mjs';
@@ -86,6 +87,16 @@ function runOpening(){
  if(launch?.status==='scheduled')setTimeout(runOpening,Math.max(1000,Math.min(2147483647,releaseAt-Date.now()))).unref();
 }
 runOpening();
+function sendThanks(){
+ try{
+  const {paid,pending}=deliverThanksGifts(DB);
+  if(paid||pending)console.log('Thanks for playing! Gifts credited:',paid,'pending:',pending);
+  if(!pending)return;
+ }catch(error){console.error('Thanks gift payout failed:',error.message)}
+ // Retry only when a wallet is at capacity or the transaction rolled back.
+ setTimeout(sendThanks,60000).unref();
+}
+sendThanks();
 function seasonSweep(){
  try{checkLaunch();settleSeason(launch?.database??DB)}catch(error){console.error('Season payout failed:',error.message)}
 }

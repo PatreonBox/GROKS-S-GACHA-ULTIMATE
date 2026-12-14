@@ -283,7 +283,7 @@ body:has(#battleRoom:not([hidden]) .live-arena){overflow:hidden}
 #battleRoom :is(.training-panel,.training-empty){
  --training-pad:clamp(12px,2vw,25px);
  border:solid transparent;border-width:16px 8px 17px;
- background:var(--gd-panel-art) center / 100% 100% no-repeat border-box;
+ border-radius:0;background:var(--gd-panel-art) center / 100% 100% no-repeat border-box;
  color:#fff9e7;
 }
 .training-hero{grid-template-columns:minmax(90px,160px) minmax(0,1fr) auto}

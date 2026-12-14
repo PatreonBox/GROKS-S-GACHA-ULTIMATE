@@ -93,7 +93,7 @@ body:not([data-account="ready"])>header{display:none}
 .account-card{
  width:min(94vw,520px);padding:clamp(14px,2vh,22px) clamp(18px,3vw,32px);box-sizing:border-box;
  color:white;background:#874323 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;
- border-radius:12px;filter:drop-shadow(0 5px 0 #03071f77);
+ border-radius:0;filter:drop-shadow(0 5px 0 #03071f77);
 }
 #sceneTitle,.account-gate #gameGateLoading{
  font:normal clamp(16px,2.6vh,26px)/1.16 var(--gd-print-font);

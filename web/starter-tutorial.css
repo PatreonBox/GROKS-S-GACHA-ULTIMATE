@@ -11,7 +11,7 @@ body[data-tutorial-active]:has(.tutorial-coach:not([hidden],[data-tutorial-top])
  position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));
  z-index:1021;box-sizing:border-box;width:min(410px,calc(100vw - 24px));max-height:45dvh;overflow:auto;
  background:#874323 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;
- padding:18px 22px 21px;color:#fff4d9;border-radius:10px;box-shadow:0 6px 0 #180f12bb,0 10px 24px #0006;
+ padding:18px 22px 21px;color:#fff4d9;border-radius:0;box-shadow:0 6px 0 #180f12bb,0 10px 24px #0006;
  font:clamp(15px,1.02vw,19px)/1.35 var(--gd-print-font);text-align:left;text-transform:none;letter-spacing:normal;
 }
 .tutorial-coach[hidden]{display:none}
@@ -87,7 +87,7 @@ body[data-tutorial-active]:has(.tutorial-coach:not([hidden],[data-tutorial-top])
 .pvp-tutorial-lesson{
  position:relative;z-index:1021;box-sizing:border-box;
  display:grid;justify-items:start;gap:4px;
- border-radius:8px;background:#874323 url('/interface-art/kingdom-panel.svg') center/100% 100%;color:#fff6dc;padding:14px 17px;font:clamp(14px,1.1vw,17px)/1.3 var(--gd-print-font);
+ border-radius:0;background:#874323 url('/interface-art/kingdom-panel.svg') center/100% 100%;color:#fff6dc;padding:14px 17px;font:clamp(14px,1.1vw,17px)/1.3 var(--gd-print-font);
 }
 .pvp-tutorial-lesson>div{min-width:0}
 .pvp-tutorial-lesson small,.pvp-tutorial-lesson strong{display:block;margin-bottom:2px}

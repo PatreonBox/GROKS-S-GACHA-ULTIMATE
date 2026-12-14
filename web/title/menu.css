@@ -83,7 +83,7 @@ body>main h1 span{position:absolute;inset:-28%;background:url('/title/art/rays.p
 .session-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
 .session-tools .text,footer a{font-size:clamp(12px,1.9vmin,18px);gap:6px;padding:6px 12px;color:#fff;background:#04132dc9;border:1px solid #78d5ff6b;border-radius:10px;min-height:39px}
 .session-tools img{width:1.45em;height:1.45em;object-fit:contain}
-dialog:not(.gdk-book){background:#814021 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;border:none;padding:39px 28px 34px;border-radius:12px;box-shadow:0 8px 0 #05112c99;overflow:auto}
+dialog:not(.gdk-book){background:#814021 url('/interface-art/kingdom-panel.svg') center/100% 100% no-repeat;border:none;padding:39px 28px 34px;border-radius:0;box-shadow:0 8px 0 #05112c99;overflow:auto}
 dialog:not(.gdk-book) h2{font-size:clamp(19px,4vw,27px);margin:0 34px 20px 0;text-align:left;text-shadow:0 3px #311605;color:#ffec72}
 dialog:not(.gdk-book) [data-close]{position:absolute;right:19px;top:26px;background:none;border:0;padding:0}
 dialog:not(.gdk-book) [data-close] img{width:42px;display:block;filter:drop-shadow(0 3px #240d0688)}

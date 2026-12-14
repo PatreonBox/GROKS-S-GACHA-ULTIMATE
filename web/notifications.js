@@ -3,6 +3,7 @@ import {setupPresence} from './presence.js';
 import {demonKeyDiscordBonus} from './demon-keys.js';
 
 const kindContent={
+ 'thanks-for-playing':['Thanks for playing!','demonKey',()=>'+10 Demon Keys added to your wallet.'],
  'friend-request':['Friend request','requests',name=>(name||'A player')+' sent you a friend request.'],
  'friend-accepted':['Friend added','friends',name=>(name||'A player')+' accepted your friend request.'],
  'friend-declined':['Request declined','remove',name=>(name||'A player')+' declined your friend request.'],
@@ -68,18 +69,23 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
  let result=membershipResult;
  const hide=()=>{if(panel.matches(':popover-open'))panel.hidePopover();};
  const presence=setupPresence(refresh,leave);
- let toast,timer,queued=false;
+ let toast,timer,queued=false,shownGift;
  function dismiss(){clearTimeout(timer);toast?.remove();toast=null}
  function announce(next){
   if(presence.quiet()){dismiss();return}
-  if(!seenData||document.hidden||panel.matches(':popover-open')||document.querySelector('dialog[open]'))return;
-  const recent=next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&n.kind.startsWith('friend-'));
+  if(document.hidden||panel.matches(':popover-open')||document.querySelector('dialog[open]'))return;
+  const recent=(seenData&&next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&n.kind.startsWith('friend-')))||
+   next.list.find(n=>n.kind==='thanks-for-playing'&&!n.read&&n.id!==shownGift&&!tabFlag('gdk-thanks:'+n.id));
   if(!recent)return;
+  if(recent.kind==='thanks-for-playing'){
+   shownGift=recent.id;
+   tabFlag('gdk-thanks:'+recent.id,true);
+  }
   dismiss();
   toast=noticeItem(recent).firstElementChild;
   toast.classList.add('friend-toast');
   toast.setAttribute('aria-live','polite');
-  toast.onclick=()=>{markRead({id:recent.id});openFriends(toast.dataset.friends);dismiss()};
+  toast.onclick=()=>{markRead({id:recent.id});if(toast.dataset.friends)openFriends(toast.dataset.friends);dismiss()};
   document.body.append(toast);
   timer=setTimeout(dismiss,5500);
  }

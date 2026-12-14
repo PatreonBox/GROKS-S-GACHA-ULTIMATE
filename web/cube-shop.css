@@ -13,7 +13,7 @@
  align-items:center;gap:clamp(10px,2.5vw,27px);
  padding:clamp(16px,2.7vw,31px);
  border:solid transparent;border-width:15px 8px;
- border-radius:9px;background:var(--gd-panel-art) center / 100% 100% no-repeat border-box;
+ border-radius:0;background:var(--gd-panel-art) center / 100% 100% no-repeat border-box;
  box-shadow:0 4px 0 #160e15;
 }
 .cube-shop-info{min-width:0;display:grid;justify-items:start;gap:10px}

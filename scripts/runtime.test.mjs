@@ -16,6 +16,7 @@ import {privateTesters} from '../server/private-testers.mjs';
 import {audioPercent,musicVolume,onAudioLevels,setAudioPercent} from '../web/audio-levels.js';
 import {createBugReports} from '../server/bug-reports.mjs';
 import {openGameDatabase} from '../server/sqlite.mjs';
+import {deliverThanksGifts,playerNotifications} from '../server/game-notifications.mjs';
 import {cardCategories,coinPackCards,createCardPool,packs} from '../web/pack-engine.js';
 import {ico} from '../web/icons.js';
 import {cardFace,packArt} from '../web/pack-model.js';
@@ -2396,6 +2397,50 @@ function tradeFixture(t){
  return {sqlite,player,call,json,read,send,command,card,owned};
 }
 const tradeLine=(row,finish='standard',count=1)=>({id:row[0],finish,count});
+
+test('Thanks for playing gives existing saves ten keys exactly once, including offline and legacy wallets',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'gdk-gift-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const file=join(dir,'game.sqlite');
+ const before=openGameDatabase(file).sqlite;
+ // Recreate a database immediately before the gift migration.
+ before.exec("DROP TABLE game_thanks_gifts; DELETE FROM game_schema_migrations WHERE name='0042_thanks_for_playing.sql'");
+ const save=(sql,id,wallet)=>sql.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)')
+  .run(id,'discord:'+id,JSON.stringify(wallet),123);
+ const current={...newWallet(),demonKeys:7,demonBanner:{pity:{elite:3}},pending:{cards:[3]},profileHidden:true};
+ save(before,'active',current);
+ save(before,'offline',{...newWallet(),campaign:{1:true}});
+ save(before,'full',{...newWallet(),demonKeys:Number.MAX_SAFE_INTEGER,demonBanner:{}});
+ before.close();
+ const {DB,sqlite}=openGameDatabase(file);
+ save(sqlite,'late',newWallet());
+ const read=(db,id)=>JSON.parse(db.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(id).wallet);
+ sqlite.exec("CREATE TEMP TRIGGER fail_notice BEFORE INSERT ON game_notifications BEGIN SELECT RAISE(ABORT,'receipt failure'); END");
+ assert.throws(()=>deliverThanksGifts(DB),/receipt failure/);
+ assert.deepEqual(read(sqlite,'active'),current);
+ sqlite.exec('DROP TRIGGER fail_notice');
+ assert.deepEqual(deliverThanksGifts(DB),{paid:2,pending:1});
+ assert.deepEqual(read(sqlite,'active'),{...current,demonKeys:17});
+ assert.equal(read(sqlite,'offline').demonKeys,50);
+ assert.equal(read(sqlite,'full').demonKeys,Number.MAX_SAFE_INTEGER);
+ assert.equal((await playerNotifications(DB,'full')).unread,0);
+ const inbox=await playerNotifications(DB,'active');
+ assert.equal(inbox.unread,1);
+ assert.equal(inbox.list[0].kind,'thanks-for-playing');
+ assert.equal((await playerNotifications(DB,'active',{id:inbox.list[0].id})).unread,0);
+ sqlite.exec("DELETE FROM game_notifications WHERE player_id='active'; UPDATE game_profiles SET wallet=json_set(wallet,'$.demonKeys',5) WHERE player_id='full'");
+ sqlite.close();
+ const again=openGameDatabase(file);
+ t.after(()=>again.sqlite.close());
+ assert.deepEqual(deliverThanksGifts(again.DB),{paid:1,pending:0});
+ assert.deepEqual(deliverThanksGifts(again.DB),{paid:0,pending:0});
+ assert.equal(read(again.sqlite,'full').demonKeys,15);
+ assert.equal(read(again.sqlite,'active').demonKeys,17);
+ assert.equal(read(again.sqlite,'offline').demonKeys,50);
+ assert.deepEqual(read(again.sqlite,'late'),newWallet());
+ assert.equal((await playerNotifications(again.DB,'late')).unread,0);
+ assert.equal((await playerNotifications(again.DB,'offline')).unread,1);
+});
 
 test('Friend alerts follow actual requests, replies, cancellations and removals exactly once',async t=>{
  const f=tradeFixture(t),a=f.player('violet'),b=f.player('green'),c=f.player('blue');

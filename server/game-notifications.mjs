@@ -4,6 +4,28 @@ import {one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 
 const pageSize=30;
+// The receipt, not the presence of an inbox item, prevents a second payment.
+export function deliverThanksGifts(db,now=Date.now()){
+ return db.immediate(sql=>{
+  const due=sql.prepare('SELECT player_id FROM game_thanks_gifts WHERE paid_at IS NULL').all();
+  const find=sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?');
+  const credit=sql.prepare(`UPDATE game_profiles SET wallet=json_set(wallet,'$.demonKeys',?,'$.demonBanner',json(?)),
+    revision=revision+1 WHERE player_id=?`);
+  // As with invite rewards, specialize the existing non-trade notification via its receipt.
+  const notice=sql.prepare("INSERT INTO game_notifications(player_id,kind,created_at) VALUES(?,'discord-key-bonus',?)");
+  const receipt=sql.prepare('UPDATE game_thanks_gifts SET paid_at=?,notification_id=? WHERE player_id=?');
+  let paid=0;
+  for(const {player_id:id} of due){
+   const wallet=JSON.parse(find.get(id).wallet);
+   if(rewardDemonKeys(wallet,10)!==10)continue;
+   credit.run(wallet.demonKeys,JSON.stringify(wallet.demonBanner),id);
+   receipt.run(now,notice.run(id,now).lastInsertRowid,id);
+   paid++;
+  }
+  return {paid,pending:due.length-paid};
+ });
+}
+
 const bonusRecord=(db,id)=>one(db,`SELECT redeemed_at,EXISTS(SELECT 1 FROM launch_schedule WHERE completed_at IS NULL) AS waiting
  FROM game_discord_key_bonus WHERE discord_id=? AND verified_at IS NOT NULL`,id);
 export const hasBugHunterBadge=async(db,id)=>Boolean(await one(db,
@@ -52,11 +74,13 @@ export async function playerNotifications(db,player,body){
  }
  const {results}=await db.prepare(`WITH unread AS (
   SELECT COUNT(*) AS count FROM game_notifications WHERE player_id=? AND read_at IS NULL
- ) SELECT unread.count AS unread,n.id,CASE WHEN n.friend_event IS NOT NULL THEN n.friend_event WHEN n.referral_bonus=3 THEN 'invite-gift'
+ ) SELECT unread.count AS unread,n.id,CASE WHEN gift.notification_id IS NOT NULL THEN 'thanks-for-playing'
+  WHEN n.friend_event IS NOT NULL THEN n.friend_event WHEN n.referral_bonus=3 THEN 'invite-gift'
   WHEN n.referral_bonus>0 THEN 'referral' ELSE n.kind END AS kind,n.trade_id,n.created_at,n.read_at,
   CASE WHEN n.referral_bonus>0 THEN CASE WHEN json_extract(p.wallet,'$.profileHidden')=1 THEN NULL ELSE d.username END
    ELSE COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias) END AS player_name
   FROM unread LEFT JOIN game_notifications n ON n.player_id=?
+  LEFT JOIN game_thanks_gifts gift ON gift.notification_id=n.id
   LEFT JOIN game_trades t ON t.trade_id=n.trade_id
   LEFT JOIN game_invite_signups i ON i.notification_id=n.id AND i.inviter_id=n.player_id
   LEFT JOIN game_profiles p ON p.player_id=CASE WHEN n.friend_event IS NOT NULL THEN n.friend_actor

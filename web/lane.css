@@ -49,7 +49,7 @@
 .lane-stage[data-camera=wide]+.lane-health [data-lane=wide] img,.lane-stage[data-camera=follow]+.lane-health [data-lane=follow] img{filter:drop-shadow(0 0 4px #fbff87)}
 .lane-pan button:hover img,.lane-x:hover img{filter:brightness(1.2)}
 .lane-pan button:active,.lane-x:active{transform:scale(.9)}
-.lane-tray{display:grid;grid-template-columns:1fr minmax(0, min(75%,82svh,860px)) 1fr;gap:12px;background:var(--gd-panel-art) center/100% 100% no-repeat;padding:22px 16px 23px;border-radius:9px;margin:9px 0 11px;box-shadow:0 3px #160c0a}
+.lane-tray{display:grid;grid-template-columns:1fr minmax(0, min(75%,82svh,860px)) 1fr;gap:12px;background:var(--gd-panel-art) center/100% 100% no-repeat;padding:22px 16px 23px;border-radius:0;margin:9px 0 11px;box-shadow:0 3px #160c0a}
 .lane-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .lane-shell .lane-slot,.lane-shell .lane-switch,.lane-shell .lane-income,.lane-shell .lane-roster button{
  min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -99,7 +99,7 @@
 .lane-shell :is(.lane-chapters,.lane-series-list,.lane-tiers) button:disabled{opacity:.7}
 .lane-shell :is(.lane-chapters,.lane-series-list,.lane-tiers) span{min-width:0;overflow-wrap:anywhere;flex:1}
 .lane-shell :is(.lane-chapters,.lane-series-list,.lane-tiers) small{display:block;color:#ffdfa4;font-size:.82em;margin-top:3px}
-#armyRoom .lane-dialog{width:min(1080px,96vw);max-width:96vw;max-height:91svh;overflow:hidden;background:var(--gd-panel-art) center/100% 100% no-repeat;padding:0;border:solid transparent;border-width:16px 8px 17px;color:white;overscroll-behavior:contain}
+#armyRoom .lane-dialog{width:min(1080px,96vw);max-width:96vw;max-height:91svh;overflow:hidden;background:var(--gd-panel-art) center/100% 100% no-repeat;padding:0;border:solid transparent;border-width:16px 8px 17px;border-radius:0;color:white;overscroll-behavior:contain}
 #armyRoom .lane-dialog[open]{display:flex;flex-direction:column}
 .lane-dialog-body{overflow:auto;min-height:0;padding:0 18px 18px;overscroll-behavior:contain}
 .lane-roster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}

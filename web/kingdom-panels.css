@@ -18,7 +18,7 @@ body :is(.daily-menu-entry, .daily-rewards, .players-podium, .player-ranks-table
  dialog.kingdom-guest-index, dialog.kingdom-resident-preview, dialog.army-series-picker, dialog.help-sheet, dialog.coin-code, dialog#dialog) {
  border: solid transparent;
  border-width: 16px 8px 17px;
- border-radius: 0;
+ border-radius: 0 !important;
  background: var(--gd-panel-art) center / 100% 100% no-repeat border-box;
  box-shadow: 0 3px 0 #130e0c, 0 8px 20px #07071059;
  color: #fff9ef;
