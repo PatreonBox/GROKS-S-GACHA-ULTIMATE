@@ -33,7 +33,7 @@ import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './ar
 import {remixes,findRemix,findPlayableRemix,keyTarget,remixKeyReward} from './remixes.js';
 import {createArcadeReceipt} from './arcade-receipt.js';
 import {arcadeKeysLeft} from './arcade-keys.js';
-import {keyTimer,resetClock,arcadeCategories,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
+import {keyTimer,resetClock,arcadeCategories,arcadeCategoryLevel,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
 import {openRunner} from './remix-runner.js';
 import {openTidalVideo} from './tidal-video-runner.js';
@@ -129,6 +129,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function setWallet(w){
   wallet=w;
   playerLevel=playerProgress(w.playerXp).level;
+  if(playerLevel<arcadeCategoryLevel(arcadeCategory))arcadeCategory='geometry-dash';
   if(!visible)return;
   if(playback&&w.battle?.id===playback.id&&w.battle.seq<=playback.seq){
    wallet={...w,battle:playback.committed};
@@ -347,12 +348,12 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  function remixArtwork(level){return enc(level.art||coverSource(level.levelId??level.id));}
  function arcadeLobby(){
   const game=selectedArcadeGame(),geometry=arcadeCategory==='geometry-dash';
-  if(arcadeCategory==='fun')return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="fun">'+arcadeTabs('fun')+krillionFeature()+'</section>';
+  if(arcadeCategory==='fun')return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="fun">'+arcadeTabs('fun',playerLevel)+krillionFeature()+'</section>';
   const legacy=geometry?remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(!game&&level.id===selection.id)+'" style="--course-color:'+level.color+'">'+
    '<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+remixArtwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join(''):'';
   const games=(geometry?[]:arcadePuzzleGames).map(choice=>arcadeTile(choice,choice===game)).join('');
   return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="'+arcadeCategory+'" style="--remix:'+(game?.accent||selection.color)+'">'+
-   arcadeTabs(arcadeCategory)+'<div class="mini-course-grid arcade-course-grid" aria-label="'+arcadeCategories[arcadeCategory].name+' games">'+legacy+games+'</div>'+
+   arcadeTabs(arcadeCategory,playerLevel)+'<div class="mini-course-grid arcade-course-grid" aria-label="'+arcadeCategories[arcadeCategory].name+' games">'+legacy+games+'</div>'+
    (game?arcadeFeatured(game,arcadeLevels.get(game.id)||'normal',wallet):remixPicker(selection))+'</section>';
  }
  function lobby(){
@@ -630,15 +631,17 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    campaignTier=Number(d.stage);sound.play('select');render(el);return;
   }
   if(arcadePage&&Object.hasOwn(arcadeCategories,d.arcadeCategory)&&d.arcadeCategory!==arcadeCategory){
+   if(playerLevel<arcadeCategoryLevel(d.arcadeCategory))return;
    arcadeCategory=d.arcadeCategory;sound.play('select');render(el);return;
   }
   if(arcadePage&&(arcadeCategory==='fun'||d.funKind==='words')&&d.krillion&&!runner?.open){
+   if(playerLevel<arcadeCategoryLevel(d.funKind==='words'?'puzzle':'fun'))return;
    runner=openKrillion({sound,mode:d.krillion,kind:d.funKind,applyWallet:arcadeReceipt});
    runner.addEventListener('close',()=>{runner=null;if(visible&&arcadePage)refreshCollection()},{once:true});
    return;
   }
   if(arcadePage&&d.arcadeGame){
-   if(arcadeCategory!=='puzzle')return;
+   if(arcadeCategory!=='puzzle'||playerLevel<arcadeCategoryLevel('puzzle'))return;
    const game=arcadePuzzleGames.find(choice=>choice.id===d.arcadeGame);
    if(game){puzzleChoice=game;sound.play('select');render(el);}
    return;

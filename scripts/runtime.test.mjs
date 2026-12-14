@@ -3293,6 +3293,36 @@ import {balanced as stakesBalance} from '../server/krillion-cards.mjs';
 import {cue as jumpCue,climb} from '../web/krillion-track.js';
 const krBank=questionBank(path=>JSON.parse(readFileSync(new URL('../web'+path,import.meta.url))));
 const krApi='/api/krillion';
+test('Puzzle games and word races unlock at 5, Fun games at 8',async t=>{
+ const f=tradeFixture(t),four=f.player('four',4),five=f.player('five',5),seven=f.player('seven',7),eight=f.player('eight',8);
+ for(const game of ['nonogram','minesweeper']){
+  const args={game,difficulty:'easy'};
+  assert.match((await f.command(four,'puzzle.begin',args,400)).error,/Level 5/);
+  await f.command(f.player(game,5),'puzzle.begin',args);
+ }
+ assert.match((await f.command(four,'puzzle.finish',{},400)).error,/Level 5/);
+ assert.match((await f.command(f.player('preview',4,{admin:true}),'puzzle.preview',{},400)).error,/Level 5/);
+ for(const mode of ['daily','endless']){
+  const url='/api/game?view=geometry-words',cmd={mode,action:'open'};
+  await f.json(four,url,cmd,403);
+  await f.json(five,url,cmd);
+ }
+ await f.json(four,krApi,{action:'host',kind:'words'},403);
+ await f.json(five,krApi+'?kind=words');
+ const race=(await f.json(five,krApi,{action:'host',kind:'words'})).room;
+ await f.json(seven,krApi,{action:'join',kind:'words',code:race.code});
+ for(const kind of ['krillion','orb','guess']){
+  const under=f.player(kind+'under',7);
+  for(const action of ['solo','quick','host'])
+   assert.match((await f.json(under,krApi,{action,kind},403)).error,/Level 8/);
+  await f.json(under,krApi+'?kind='+kind+'&browse=join',undefined,403);
+  const host=kind==='guess'?eight:f.player(kind,8);
+  const lobby=(await f.json(host,krApi,{action:'host',kind})).room;
+  await f.json(under,krApi,{action:'join',kind,code:lobby.code},403);
+  await f.json(under,krApi,{action:'join',kind:'words',code:lobby.code},400);
+  await f.json(under,krApi+'?watch='+lobby.code+'&kind=words',undefined,403);
+ }
+});
 function krFixture(t,n=2){
  const f=tradeFixture(t);
  const users=Array.from({length:n},(_,i)=>f.player('runner'+i,40));
@@ -3688,6 +3718,42 @@ test('Solo clues distinguish word counts, creator letters, grade comparisons and
   ['Is it harder than an Insane Demon?','Yes'],['Is it above Auto?','Yes'],['Is it a hard demon?','No'],
   ['Is it XL?','Yes'],['Does it end with a vowel?','No'],['Is the music good?','Maybe']
  ])assert.equal(replyToQuestion(card,question),answer,question);
+});
+test('Solo rival understands inclusive ranges, demon shorthand and complete creator names',async()=>{
+ const {replyToQuestion:reply}=await import('../server/guess-rival.mjs');
+ const {difficulties}=await import('../web/drop-access.js');
+ const card={id:102030,name:'The Last 7',creator:'Space-UK 2',difficulty:'Harder',length:'Long'};
+ for(const [i,difficulty] of difficulties.entries()){
+  const level={...card,difficulty};
+  for(const q of ['Easy-Insane?','Is it Easy – Insane?','Between Easy and Insane?','Insane to Easy?'])
+   assert.equal(reply(level,q),i>=1&&i<=5?'Yes':'No',difficulty+' '+q);
+  for(const [j,alias] of ['ED','MD','HD','ID','Extreme'].entries())
+   assert.equal(reply(level,'Is it an '+alias+'?'),i===6+j?'Yes':'No',difficulty+' '+alias);
+ }
+ for(const [question,expected] of [
+  ['Is it an extreme?','No'],['Is it a demon?','No'],['insane demon or extreme?','No'],
+  ['Is it Hard or harder?','Yes'],['Is it easier than an ED?','Yes'],['Harder than Hard?','Yes'],
+  ['Is it a hard demon?','No'],['Is it at most Normal?','No'],['Is it non-demon?','Yes'],
+  ['Is it by Space UK 2?','Yes'],['Creator:spaceuk2?','Yes'],['Did Space-UK 2 create it?','Yes'],
+  ['Is Space-UK 2 the creator?','Yes'],['Is the creator Space?','No'],['Creator starts with SP?','Yes'],
+  ['Does the creator’s name end with 2?','Yes'],['Does the creator contain uk?','Yes'],
+  ['Does the name contain Last?','Yes'],['Is the first letter of the creator S?','Yes'],
+  ['Does the creator have a K in their name?','Yes'],['Does it start with A or T?','Yes'],
+  ['Does the creator start with letter S?','Yes'],['Is the level ID six digits?','Yes'],
+  ['Is the ID above 100,000?','Yes'],['Is it XL?','No']
+ ])assert.equal(reply(card,question),expected,question);
+ assert.equal(reply({...card,creator:'EndLevel'},'Is the creator EndLevel?'),'Yes');
+ assert.equal(reply({...card,creator:'Unknown'},'Is it by Space UK 2?'),'Maybe');
+});
+test('Harder or Easier accepts short clues in a real solo turn',async t=>{
+ const f=krFixture(t,1),[u]=f.users;
+ let r=(await f.act(u,'solo',null,{kind:'guess',tier:4,rounds:10,ai:'normal'})).room;
+ for(const [text,expected] of [['Easy–Insane?','Yes'],['Is it an Extreme?','No'],['ED?','No'],['HD?','No'],['ID?','No']]){
+  r=(await f.act(u,'ask',r,{text})).room;
+  assert.equal(r.guess.clues.at(-1).answer,expected,text);
+ }
+ await f.act(u,'ask',r,{text:'Z?'},400);
+ await f.act(u,'ask',r,{text:'<ED>'},400);
 });
 test('Solo AI is the Haver with 150+ choices per tier, timed hints and one recorded guess per game',async t=>{
  const f=krFixture(t,1),[u]=f.users;

@@ -45,7 +45,8 @@ export function playWords(sql,player,cmd,now=Date.now()){
  const row=sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(player);
  if(!row)reject('Open your save first.',401);
  const wallet=JSON.parse(row.wallet);
- if(playerProgress(wallet.playerXp).level<featureLevel('arcade'))reject('Unlock Mini Games first.',403);
+ const required=featureLevel('puzzle');
+ if(playerProgress(wallet.playerXp).level<required)reject('Reach Level '+required+' to play Puzzle Mini Games.',403);
  const day=Math.floor(now/dayMs),daily=mode==='daily';
  const saved=sql.prepare('SELECT state FROM word_games WHERE player_id=? AND mode=?').get(player,mode);
  let game=saved&&JSON.parse(saved.state);

@@ -58,7 +58,7 @@ export function guessScene(data,draft){
    (haver?'<div class="kr-actions">'+['Yes','No','Maybe'].map(v=>button('reply-'+v,v,v==='Yes')).join('')+'</div>':'Waiting for '+name(g.haver)+'…');
  }else if(guesser){
   action=left?heading('Ask a question')+`<form data-kr-form="ask">
-   <input aria-label="Question" placeholder="Does it start with A?" maxlength="150" value="${esc(draft.text)}" required>
+   <input aria-label="Question" placeholder="${r.solo?'Easy–Insane?':'Does it start with A?'}" maxlength="150" value="${esc(draft.text)}" required>
    <button class="primary">${gdText('Ask')}</button></form>`:heading('Final guess');
   action+='<p>Choose a card when you’re ready. You get one guess.</p>';
  }else action=heading(left?'Waiting for a question':'Final guess')+`<p>${name(g.guesser)} is ${left?'studying the board':'making the final guess'}.</p>`;

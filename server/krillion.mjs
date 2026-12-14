@@ -57,9 +57,13 @@ function persist(sql,room){
   .run(room.code,room.phase,room.deadline,room.revision,JSON.stringify(room));
  wake(room.code);
 }
-function player(sql,id){
+function requireGameLevel(wallet,kind){
+ const puzzle=kind==='words',required=featureLevel(puzzle?'puzzle':'fun');
+ if(playerProgress(wallet.playerXp).level<required)reject('Reach Level '+required+' to play '+(puzzle?'Puzzle':'Fun')+' Mini Games.',403);
+}
+function player(sql,id,kind){
  const r=playerRow(sql,id),w=JSON.parse(r.wallet);
- if(playerProgress(w.playerXp).level<featureLevel('arcade'))reject('Reach Level '+featureLevel('arcade')+' to play Mini Games.',403);
+ requireGameLevel(w,kind);
  const profile=sql.prepare(`SELECT display_name,username FROM game_discord_profiles WHERE discord_id=?`).get(r.owner.slice(8));
  return {id,look:equippedLook(w),level:playerProgress(w.playerXp).level,style:0,name:profile?.display_name||profile?.username||'Player '+id.slice(0,4),cube:equippedCube(w),ready:false,ft:0,away:false,leaves:0};
 }
@@ -220,7 +224,7 @@ function operate(sql,r,id,cmd,bank,now){
  const action=cmd.action;
  if(!r){
   if(!['host','solo','join','quick'].includes(action))reject('This room closed. Open the game again.',409);
-  const p=player(sql,id);
+  const p=player(sql,id,cmd.kind);
   if(Number.isInteger(cmd.style)&&cmd.style>=0&&cmd.style<5)p.style=cmd.style;
   if(action==='quick'){
    // This runs inside the same immediate transaction as a seat insert. Only
@@ -376,6 +380,8 @@ function operate(sql,r,id,cmd,bank,now){
 export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard){
  const row=rowFor(sql,id);
  let r=row?JSON.parse(row.game):null;
+ // Existing seats use the stored game type. Always allow players to leave.
+ if(r&&cmd&&cmd.action!=='leave')requireGameLevel(JSON.parse(playerRow(sql,id).wallet),r.kind);
  if(r?.players.find(p=>p.id===id)?.out){
   if(cmd)reject('You left this match. Wait for settlement before joining another.',409);
   return {...packet(sql,null,id,bank,now),forfeited:true};
@@ -397,17 +403,24 @@ export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard){
 
 export async function krillionRequest(db,record,request,url,body,readJson){
  if(!db.immediate)reject('GDKrillion requires the game server.',503);
- if(!body&&url.searchParams.get('cards')==='1')return stakeChoices(db,record,url);
+ if(!body&&url.searchParams.get('cards')==='1'){
+  requireGameLevel(JSON.parse(record.wallet),'krillion');
+  return stakeChoices(db,record,url);
+ }
  const id=record.player_id,kind=['guess','orb','words'].includes(url.searchParams.get('kind'))?url.searchParams.get('kind'):'krillion';
  if(!body&&(url.searchParams.has('board')||url.searchParams.has('browse'))){
   return db.immediate(sql=>{
-   player(sql,id);
+   requireGameLevel(JSON.parse(playerRow(sql,id).wallet),kind);
    return url.searchParams.has('board')?standings(sql,id,kind,url.searchParams.get('board')==='week'):
     directory(sql,id,kind,url.searchParams.get('browse')==='watch');
   });
  }
  if(!body&&!url.searchParams.has('watch')&&!url.searchParams.has('after')){
-  const free=db.immediate(sql=>rowFor(sql,id)?null:packet(sql,null,id,null,Date.now(),false,undefined,kind));
+  const free=db.immediate(sql=>{
+   if(rowFor(sql,id))return null;
+   requireGameLevel(JSON.parse(playerRow(sql,id).wallet),kind);
+   return packet(sql,null,id,null,Date.now(),false,undefined,kind);
+  });
   if(free)return free;
  }
  const bank=await questionBank(readJson);
@@ -418,9 +431,9 @@ export async function krillionRequest(db,record,request,url,body,readJson){
   const read=sql=>{
    const seat=rowFor(sql,id);
    if(seat&&seat.phase!=='finished')reject('Leave your own room before spectating.',403);
-   player(sql,id);
    const record=sql.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(watch);
    const room=record&&JSON.parse(record.game);
+   requireGameLevel(JSON.parse(playerRow(sql,id).wallet),room?.kind);
    if(!room||!mayWatch(room)||!permitted(sql,room,id)||room.kind==='guess'&&!room.hostRole||room.players.some(p=>p.id===id))reject('This match is closed to spectators.',403);
    return room;
   };

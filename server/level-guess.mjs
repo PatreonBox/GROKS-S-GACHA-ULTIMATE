@@ -1,4 +1,4 @@
-import {replyToQuestion} from './guess-rival.mjs';
+import {isDifficultyClue,replyToQuestion} from './guess-rival.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {difficulties} from '../web/drop-access.js';
 import {reject} from './game-http.mjs';
@@ -80,15 +80,15 @@ function validateQuestion(r,raw){
  if(typeof raw!=='string'||raw.length>150)reject('Ask a question in 150 characters or fewer.');
  const text=raw.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim();
  const compact=normalize(text);
- if(compact.length<3)reject('Type a question first.');
+ if(compact.length<3&&!isDifficultyClue(text))reject('Type a question first.');
  if(/https?:|www\.|discord\.gg|@\w|[<>]/i.test(text))reject('Keep questions about the card. Links, mentions and markup are disabled.');
  // Check the entire board, never just the secret, so errors cannot reveal it.
  const subject=text.replace(/^(?:is (?:the (?:level|card|name)|it|your (?:level|card))|could it be|did you (?:pick|choose))\s+/i,'');
  const candidate=normalize(subject);
- const clue=normalize(subject.replace(/^(?:an?|the)\s+/i,''));
+ const clue=subject.replace(/^(?:an?|the)\s+/i,'');
  // A title like "Creator" is also a legitimate clue word. Match named
  // guesses rather than blocking any question containing that substring.
- if(!clueWords.has(clue)&&library().titles.get(candidate,r.tier,r.tier))
+ if(!clueWords.has(normalize(clue))&&!isDifficultyClue(clue)&&library().titles.get(candidate,r.tier,r.tier))
   reject('Use your final guess to name a level.',422);
  return text;
 }

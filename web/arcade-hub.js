@@ -8,6 +8,8 @@ import {arcadeKeysLeft,puzzlePayout} from './arcade-keys.js';
 import {nonogramPuzzle,inks} from './puzzle-nonogram-data.js';
 import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
+import {featureLevel} from './level-access.js';
+import {lockAttributes,lockBadge} from './level-lock.js';
 
 export const arcadeDifficulties=['easy','normal','hard'];
 const label=value=>value[0].toUpperCase()+value.slice(1);
@@ -20,10 +22,15 @@ export const arcadePuzzleGames=[
  {id:'wordle',title:'Geometry Wordle',mode:'Word puzzle',description:'Guess a GD level or creator in seven tries. Five-letter English words count as guesses too.',accent:'#b1fe77'}
 ];
 import {remixes} from './remixes.js';
-export function arcadeTabs(category){
+export const arcadeCategoryLevel=id=>featureLevel(id==='geometry-dash'?'arcade':id);
+export function arcadeTabs(category,playerLevel){
  const totals={'geometry-dash':remixes.length,puzzle:arcadePuzzleGames.length,fun:3};
- return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category"><button class="outline arcade-shop-link" data-arcade-shop>'+ico('shopBag')+gdText('Customize')+'</button>'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>
-  '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'"><img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+'<small>'+totals[id]+' games</small></button>').join('')+'</div>';
+ return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category"><button class="outline arcade-shop-link" data-arcade-shop>'+ico('shopBag')+gdText('Customize')+'</button>'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>{
+  const level=arcadeCategoryLevel(id);
+  const detail=playerLevel<level?lockBadge(level):'<small>'+totals[id]+' games</small>';
+  return '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'"'+lockAttributes(level,playerLevel)+'>'+
+   '<img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+detail+'</button>';
+ }).join('')+'</div>';
 }
 function sprite(category,index){
  const {solution,colors,size}=nonogramPuzzle('normal',category,index);

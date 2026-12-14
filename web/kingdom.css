@@ -521,7 +521,8 @@ body #kingdomRoom .kingdom-room-panel select{
 .kingdom-detail .gem-production{width:100%;height:9px;accent-color:#77dbc8}
 .kingdom-room-panel [data-mood]{accent-color:#ffa728}
 .kingdom-room-panel [data-mood].furious{accent-color:#ff4936;filter:drop-shadow(0 0 4px #ff6b00)}
-.kingdom-room-panel [data-room-time]{display:block;margin:4px 0 0}
+#kingdomRoom .room-production{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+#kingdomRoom small.room-production{margin:4px 0 0;color:#ffdc60;font-size:12px}
 body #kingdomRoom .kingdom-room-panel .room-furniture{margin-top:14px;--gd-plate:var(--gd-blue);gap:9px;width:100%;text-align:left}
 .room-furniture .desk-icon{width:38px;flex:none}
 .room-furniture small{display:block;font-size:11px;margin-top:3px;color:#dbfaff}
@@ -533,7 +534,14 @@ body #kingdomRoom .kingdom-room-panel .room-furniture{margin-top:14px;--gd-plate
 .room-actions :is([data-furnish=skip],[data-furnish=relocate]){--gd-plate:var(--gd-violet)}
 .room-actions :is([data-furnish=keys-smash],[data-furnish=screen-smash]){order:1;--gd-plate:var(--gd-gray)}
 body #kingdomRoom .kingdom-room-panel .room-actions [data-furnish=max-rage]{--gd-plate:var(--gd-orange);--gd-face-tint:#ff5746;font-size:18px}
-body #kingdomRoom .room-actions [data-furnish=upgrade]{flex-wrap:wrap}
+body #kingdomRoom .kingdom-room-panel .room-actions :is([data-furnish=upgrade],[data-furnish=buy],[data-furnish=repair],[data-furnish=collect]){
+ flex-direction:column;gap:4px
+}
+#kingdomRoom .room-cost{display:inline-flex;align-items:center;justify-content:center;gap:5px 12px;flex-wrap:wrap;max-width:100%}
+#kingdomRoom .room-actions .room-cost{padding:3px 9px;background:#371b1466;border-radius:7px;font-size:.93em}
+#kingdomRoom .room-value:not([hidden]){display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#kingdomRoom .room-value :is(img,svg){width:clamp(16px,1.3em,22px);height:clamp(16px,1.3em,22px);object-fit:contain;flex:none}
+#kingdomRoom .room-furniture .room-cost{justify-content:flex-start;font-size:13px}
 .room-actions :is(img,svg),[data-room-placement-cost] :is(img,svg){width:16px;height:16px;vertical-align:middle}
 .room-cells{margin:12px 0}
 body #kingdomRoom .kingdom-room-panel .room-cells button{--gd-plate:var(--gd-blue);font-size:19px;padding:4px}

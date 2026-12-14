@@ -68,7 +68,7 @@ const gatedActions={
  'trade.settings':'trading',
  'upgrade.buy':'upgrades','card.feed':'training','drill.begin':'training',
  'profile.cosmetic':'arcade','training.shop':'training','difficulty.tool':'training','difficulty.begin':'training','difficulty.drop':'training','difficulty.sync':'training','difficulty.undo':'training','difficulty.finish':'training',
- 'card.merge':'merge','puzzle.begin':'arcade','puzzle.finish':'arcade','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
+ 'card.merge':'merge','puzzle.begin':'puzzle','puzzle.finish':'puzzle','puzzle.preview':'puzzle','remix.begin':'arcade','remix.finale':'arcade','remix.checkpoint':'arcade','army.begin':'army'
 };
 const randomUnit = () => randomBelow(0x100000000)/0x100000000;
 async function allPools(getPool,categories) {
