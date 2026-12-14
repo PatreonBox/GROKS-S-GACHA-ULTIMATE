@@ -1965,6 +1965,8 @@ test('Railway serves the welcome guide and requires Discord for gameplay',async(
   assert.match(page,/data-book-close/);
   assert.ok(!page.includes('\\n'));
   assert.match(page,/id="reel" loop muted playsinline/);
+  assert.match(page,/<audio id="song" loop [^>]*src="\/title\/dominating-boss\.mp3"/);
+  assert.doesNotMatch(page,/gdk-menu\.mp3/);
   assert.match(page,/id="volume"/);
   assert.match(page,/Sign-in help/);
   assert.match(page,/src="\/interface-art\/branding\/winter-logo\.webp"/);

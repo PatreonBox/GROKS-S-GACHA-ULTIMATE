@@ -80,7 +80,7 @@ const notices={
 };
 function loginURL(slot){
  const next=new URL('/signin-with-discord',location.origin);
- next.searchParams.set('return_to','/'+(location.hash||'#gacha'));
+ next.searchParams.set('return_to','/'+(location.hash||'#menu'));
  if(slot)next.searchParams.set('slot',slot);
  if(slot!==undefined)next.searchParams.set('switch','1');
  if(params.has('ref'))next.searchParams.set('ref',params.get('ref'));
