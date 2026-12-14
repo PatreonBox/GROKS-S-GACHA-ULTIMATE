@@ -348,3 +348,57 @@ test('Countdown presence counts visible browsers and signed-in accounts once and
  assert.equal(await total(a,tab,id,35000),1);
  assert.equal(await total(a,tab,id,35010,true),0);
 });
+
+import {launchFilm,premiereMode,filmEndCard} from '../server/launch-film.mjs';
+test('Premiere uses server time at opening, twelve hours and one day',()=>{
+ const hour=3600000;
+ assert.equal(premiereMode(null,opening),null);
+ assert.equal(premiereMode(opening,opening-1),null);
+ assert.equal(premiereMode(opening,opening),'required');
+ assert.equal(premiereMode(opening,opening+12*hour-1),'required');
+ assert.equal(premiereMode(opening,opening+12*hour),'optional');
+ assert.equal(premiereMode(opening,opening+24*hour-1),'optional');
+ assert.equal(premiereMode(opening,opening+24*hour),null);
+});
+
+test('Premiere requires a full viewing, survives a refresh and follows the correct Discord account',async t=>{
+ const {sqlite,count}=fixture(t),origin='https://game.test';
+ const film=launchFilm(sqlite,opening,origin),alice={id:'alice'},bob={id:'bob'};
+ let cookie='';
+ const act=(action,at,user,source=origin)=>film.respond(new Request(origin+'/api/launch-film?action='+action,{
+  method:'POST',headers:{'X-GDK-Premiere':'1',origin:source,cookie}
+ }),user,opening+at);
+ const state=(user,at=0)=>film.viewer(new Request(origin+'/?enter=1',{headers:{cookie}}),user,opening+at);
+ const end=filmEndCard*1000;
+ assert.equal(act('start',-1).status,400);
+ assert.equal(act('start',0,null,'https://elsewhere.test').status,403);
+ assert.equal(act('continue',end).status,409);
+ const first=act('start',0);
+ assert.equal(first.status,200);
+ cookie=first.headers.get('set-cookie').split(';')[0];
+ assert.equal(state().mode,'required');
+ assert.equal(act('skip',1000).status,403);
+ assert.equal(act('continue',end-1).status,409);
+ assert.equal(state(null,end).mode,'required');
+ assert.equal(act('continue',end).status,200);
+ assert.equal(state(null,end),null);
+ assert.equal(state(alice,end),null);
+ assert.equal(state(bob,end).mode,'required');
+ cookie='';
+ assert.equal(state(alice,end+1000),null);
+ assert.equal(act('skip',43200000,bob).status,200);
+ assert.equal(state(bob,43200001),null);
+ assert.equal(state(null,86400000),null);
+ assert.equal(count('launch_film'),0);
+});
+test('Starting the premiere twice does not unlock or restart the viewing clock',t=>{
+ const {sqlite}=fixture(t),origin='https://game.test';
+ const film=launchFilm(sqlite,opening,origin),account={id:'player'};
+ const act=(action,at)=>film.respond(new Request(origin+'/api/launch-film?action='+action,{method:'POST',
+  headers:{'X-GDK-Premiere':'1',origin}}),account,opening+at);
+ assert.equal(act('start',0).status,200);
+ assert.equal(act('start',30000).status,200);
+ assert.equal(act('continue',30000).status,409);
+ assert.equal(act('continue',filmEndCard*1000).status,200);
+ assert.equal(film.viewer(new Request(origin),account,opening+75000),null);
+});

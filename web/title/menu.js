@@ -1,6 +1,7 @@
 import {invitationPanel,waitingCounter} from './invites.js';
 import {setupMusic} from './player.js';
-import {festival,premiere} from './festival.js';
+import {festival} from './festival.js';
+import {premiere} from './premiere.js';
 import {clearOldRuns} from './opening.js';
 
 const el=id=>document.getElementById(id);
@@ -93,16 +94,31 @@ function showAccounts({accounts,limit},signedIn){
  try{localStorage.setItem('gdk-active-slot',active?.slot||(signedIn?'active':'signed-out'))}catch{}
 }
 window.addEventListener('storage',event=>{if(!preview&&event.key==='gdk-active-slot')location.reload()});
-let tick=0,nextCheck=0,requestId=0,waitingFor=0,played=false,clip='',lastSeconds;
-function launch(src){
+let tick=0,nextCheck=0,requestId=0,waitingFor=0,played=false,lastSeconds;
+function enterGame(){
+ const destination=new URL(url);
+ for(const key of ['invites','ref','preview','discord'])destination.searchParams.delete(key);
+ destination.searchParams.set('enter','1');
+ return destination.href;
+}
+function launch(access,celebration=false){
  played=true;
- clearTimeout(tick);
+ clearTimeout(tick);clearTimeout(nextCheck);
  draw('',0);music.stage('');
  delete document.body.dataset.stage;
- premiere(music,src,preview,()=>{
+ premiere(music,access,{preview,celebration,ending:preview&&params.get('preview')==='ending'},()=>{
   document.body.removeAttribute('data-countdown');
   el('launch').hidden=true;
-  if(!preview)music.start(null);
+  if(preview){
+   if(['trailer','ending','optional'].includes(params.get('preview')))location.replace('/');
+   return;
+  }
+  if(!access.premiere){music.start(null);return}
+  if(access.signedIn)location.replace(enterGame());
+  else{
+   try{sessionStorage.setItem('gdk.filmLogin',String(access.releaseAt))}catch{}
+   location.assign(loginURL());
+  }
  });
 }
 function retireCountdown(access){
@@ -121,8 +137,9 @@ function showCountdown(access){
    returning=releaseAt&&sessionStorage.getItem('gdk.justOpened')===String(releaseAt);
    sessionStorage.removeItem('gdk.justOpened');
   }catch{}
-  if(!played&&releaseAt&&serverNow>=releaseAt&&(waitingFor===releaseAt||returning)){
-   launch(access.trailerReady?'/title/launch-trailer.mp4':'');
+  const opening=releaseAt&&serverNow>=releaseAt&&serverNow-releaseAt<86400000&&(waitingFor===releaseAt||returning);
+  if(!played&&!access.locked&&!access.banned&&(access.premiere||opening)){
+   launch(access,Boolean(opening));
   }else if(!el('premiere').open){
    music.start(null);draw('',0);music.stage('');
    document.body.removeAttribute('data-countdown');delete document.body.dataset.stage;el('launch').hidden=true;
@@ -151,7 +168,7 @@ function showCountdown(access){
   });
   music.stage(phase,s!==lastSeconds&&s>0);lastSeconds=s;draw(phase,s);
   if(s)tick=setTimeout(paint,Math.max(25,remaining-(s-1)*1000+2));
-  else if(preview)launch(clip);
+  else if(preview)launch({premiere:'required'},true);
   else{
    // Retire countdown controls immediately even if the opening check is slow.
    retireCountdown(access);
@@ -167,17 +184,16 @@ function rehearse(){
  const jump=seconds=>{
   played=false;lastSeconds=undefined;
   const releaseAt=Date.parse('2026-12-14T22:00:00+07:00');
-  if(!seconds){music.start(releaseAt);launch(clip);return}
+  if(!seconds){music.start(releaseAt);launch({premiere:'required'},true);return}
   showCountdown({releaseAt,serverNow:releaseAt-seconds*1000});
  };
  for(const b of document.querySelectorAll('[data-jump]'))b.onclick=()=>jump(Number(b.dataset.jump));
- el('choose').onclick=()=>el('movie').click();
- el('movie').onchange=()=>{
-  const file=el('movie').files[0];if(!file)return;
-  if(clip)URL.revokeObjectURL(clip);
-  clip=URL.createObjectURL(file);
-  el('choose').textContent='Trailer ready';el('choose').title=file.name;
- };
+ const sample=params.get('preview');
+ if(['trailer','ending','optional'].includes(sample)){
+  el('rehearsal').hidden=true;
+  launch({premiere:sample==='optional'?'optional':'required',signedIn:true});
+  return;
+ }
  const seconds=Number(params.get('preview')||65);
  jump(Number.isInteger(seconds)&&seconds>=0&&seconds<=86400?seconds:65);
 }
@@ -196,6 +212,14 @@ async function start(){
   if(id!==requestId)return;
   delete document.body.dataset.checking;
   clearOldRuns(access);
+  if(!access.premiere&&signedIn&&!restricted&&!locked&&!access.banned&&access.releaseAt&&access.serverNow>=access.releaseAt){
+   try{
+    if(sessionStorage.getItem('gdk.filmLogin')===String(access.releaseAt)){
+     sessionStorage.removeItem('gdk.filmLogin');
+     location.replace(enterGame());return;
+    }
+   }catch{}
+  }
   const countdown=showCountdown(access);
   if(countdown&&!welcome.open)invites(true,access);
   el('rehearse').hidden=!access.owner;
@@ -203,7 +227,7 @@ async function start(){
   el('tester').href=loginURL();
   el('maintenanceGate').hidden=!locked;
   el('retry').hidden=true;
-  if(locked||countdown)nextCheck=setTimeout(start,locked?10000:60000);
+  if((locked||countdown)&&!el('premiere').open)nextCheck=setTimeout(start,locked?10000:60000);
   const reason=params.get('discord');
   let message=Object.hasOwn(notices,reason)?notices[reason]:'';
   if(params.has('account_deleted'))message='Account deleted. You can start again in 3 days.';
@@ -214,7 +238,7 @@ async function start(){
   document.querySelector('.actions form').hidden=!signedIn;
   if(signedIn){
    if(!restricted&&!locked){
-    const destination=new URL(url);destination.searchParams.delete('invites');destination.searchParams.delete('ref');destination.searchParams.set('enter','1');
+    const destination=new URL(enterGame());
     el('continue').href=destination.href;
     el('continue').onclick=event=>{event.preventDefault();location.replace(destination.href)};
     el('continue').hidden=false;

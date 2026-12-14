@@ -1,4 +1,3 @@
-import {celebrate} from './celebration.js';
 // The decorative clock follows the castle layout. Time itself comes from the
 // access response in menu.js, never from rendered frames or the device clock.
 const el=id=>document.getElementById(id);
@@ -132,35 +131,3 @@ export function festival(music){
  };
 }
 
-export function premiere(music,src,preview,done){
- const dialog=el('premiere'),film=el('trailer'),welcome=el('welcome'),skip=el('skip');
- for(const prior of document.querySelectorAll('dialog[open]'))prior.close();
- dialog.showModal();welcome.hidden=false;film.hidden=skip.hidden=true;
- music.suspend(true);
- let deadline,started=false;
- const mark=()=>{
-  if(!preview)try{sessionStorage.setItem('gdk.launch.film','seen')}catch{}
- };
- const close=()=>{if(dialog.open)dialog.close()};
- function play(){
-  if(started||!dialog.open)return;
-  started=true;stop();
-  if(!src){close();return}
-  welcome.hidden=true;skip.hidden=film.hidden=false;
-  film.src=src;film.volume=music.level();film.muted=!film.volume;
-  film.onplaying=mark;film.onended=film.onerror=close;
-  deadline=setTimeout(close,20000);
-  film.oncanplay=()=>clearTimeout(deadline);
-  film.play().catch(e=>{if(e.name!=='NotAllowedError')close()});
- }
- el('dismiss').textContent=src?'Play trailer':preview?'Back to preview':'Enter GDK';
- el('dismiss').onclick=play;
- skip.onclick=()=>{mark();close()};
- dialog.oncancel=()=>{if(!film.hidden)mark()};
- dialog.onclose=()=>{
-  clearTimeout(deadline);stop();film.onplaying=film.onerror=film.onended=null;
-  film.pause();film.removeAttribute('src');film.load();
-  done();music.suspend(false);
- };
- const stop=celebrate(music.level(),motion,play);
-}

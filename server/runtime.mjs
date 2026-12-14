@@ -4,7 +4,7 @@ import {readFileSync,statSync} from 'node:fs';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import worker,{releaseMusic,scheduleLaunch,settleSeason,settleInactivePvp,settleKrillion} from '../dist/server/index.js';
+import worker,{launchFilm,releaseMusic,scheduleLaunch,settleSeason,settleInactivePvp,settleKrillion} from '../dist/server/index.js';
 import {openGameDatabase} from './sqlite.mjs';
 import {createDiscordAuth,officialGuildId} from './discord.mjs';
 import {createRoleLookup} from './discord-roles.mjs';
@@ -48,6 +48,7 @@ const releaseAt=process.env.GAME_RELEASE_AT?Date.parse(process.env.GAME_RELEASE_
 if(releaseAt!==null&&(!Number.isFinite(releaseAt)||!process.env.DISCORD_CLIENT_ID))throw Error('A scheduled launch requires a valid release time and Discord sign-in.');
 const privateAccess=()=>releaseAt===null?process.env.GAME_OWNER_ONLY==='1':Date.now()<releaseAt;
 const trailerReady=Boolean(statSync(join('dist','music','launch-trailer.mp4'),{throwIfNoEntry:false})?.size);
+const film=releaseAt!==null&&trailerReady?launchFilm(sqlite,releaseAt,publicUrl.origin):null;
 const playerLeaderboardHidden=process.env.GAME_PLAYER_LEADERBOARD_HIDDEN==='1';
 const testers=privateTesters(sqlite,process.env.GAME_PRIVATE_TESTERS);
 const discord=createDiscordAuth(sqlite,{origin:publicUrl.origin,callbackOrigin,clientId:process.env.DISCORD_CLIENT_ID,guildId:officialGuildId,
@@ -137,7 +138,7 @@ const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
 const titleAssets=new Set([
- ...releaseMusic.map(track=>track.src),'/title/lineup.js','/title/opening.js','/title/player.js','/title/festival.js','/title/festival.css','/title/invites.js','/title/invites.css','/title/celebration.js','/title/opening-victory.mp3','/assets/ui/demon-key.svg',
+ ...releaseMusic.map(track=>track.src),'/title/launch-trailer.mp4','/title/launch-mobile.mp4','/title/premiere.js','/title/premiere.css','/title/lineup.js','/title/opening.js','/title/player.js','/title/festival.js','/title/festival.css','/title/invites.js','/title/invites.css','/title/celebration.js','/title/opening-victory.mp3','/assets/ui/demon-key.svg',
  '/credits','/title/credits.css','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3','/arcade-audio/music/gdk-menu.mp3',
  '/interface-art/kingdom-panel.svg','/interface-art/kingdom-print.woff2','/assets/gd-star.png','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',
  ...['chain','shard','star','rays','ice'].map(name=>'/title/art/'+name+'.png'),
@@ -235,13 +236,17 @@ const server=http.createServer(async(req,res)=>{
    const state=maintenanceState(maintenance.get());
    if(state.locked)return maintenanceResponse({error:'GD Kingdom is temporarily locked for maintenance.',maintenance:true,...state},503);
   };
+  const landing=['/','/index.html'].includes(url.pathname);
+  const needsFilm=film&&(landing||url.pathname==='/api/access'||url.pathname==='/api/game')&&film.viewer(request,account,serverNow);
   let response;
-  if(url.pathname==='/api/access'&&request.method==='GET'){
+  if(url.pathname==='/api/launch-film'&&film){
+   response=film.respond(request,account,serverNow);
+  }else if(url.pathname==='/api/access'&&request.method==='GET'){
    const state=maintenanceState(maintenance.get());
    const ban=account&&!restricted&&activeBan(banFor.get('discord:'+account.id));
    response=maintenanceResponse({...state,locked:state.locked&&!owner,owner,signedIn:Boolean(account),
     ...(releaseAt!==null?{releaseAt,serverNow}:{}),
-    ...(launch?{launchReset:launch.status}:{}),...(!ownerOnly&&trailerReady?{trailerReady:true}:{}),
+    ...(launch?{launchReset:launch.status}:{}),...(needsFilm?{premiere:needsFilm.mode}:{}),
     ...(restricted?{restricted:true}:{}),...(ban?banResponse(ban):{})});
    response.headers.set('X-GD-Build',build);
   }else if(url.pathname==='/api/launch-presence'&&launch?.status==='scheduled'){
@@ -256,12 +261,14 @@ const server=http.createServer(async(req,res)=>{
    const invites=account&&countdownInvites(sqlite,account.id);
    response=invites?maintenanceResponse(invites):privateResponse(request,url,account);
   }else if((discord||ownerOnly)&&['GET','HEAD'].includes(req.method)&&['/','/index.html'].includes(url.pathname)&&
-           (!account||restricted||url.searchParams.get('enter')!=='1')){
+           (!account||restricted||needsFilm||url.searchParams.get('enter')!=='1')){
    response=await titleScreen(request,restricted,account);
    // The public countdown is a real landing page. Gameplay remains access controlled.
    if(releaseAt&&ownerOnly&&restricted&&(!account||launch?.status==='scheduled')&&!url.searchParams.has('enter')){
     response=new Response(response.body,{status:200,headers:response.headers});
    }
+  }else if(needsFilm&&account&&url.pathname==='/api/game'){
+   response=maintenanceResponse({error:'Watch the launch trailer first.',premiere:needsFilm.mode},403);
   }else if(restricted&&!publicPageAsset)response=privateResponse(request,url,account);
   else if(url.pathname==='/api/admin/maintenance')response=manageMaintenance(request,url,owner);
   else if(lockedApi)response=lockResponse();
@@ -287,7 +294,6 @@ const server=http.createServer(async(req,res)=>{
   }
   if(res.destroyed)return;
   const outputHeaders=Object.fromEntries(response.headers);
-  if(trailerReady&&!ownerOnly&&!restricted&&account&&url.pathname==='/api/game')outputHeaders['x-gdk-launch-film']='1';
   if(ownerOnly)outputHeaders['cache-control']='private, no-store';
   const cookies=response.headers.getSetCookie();
   if(cookies.length)outputHeaders['set-cookie']=cookies;

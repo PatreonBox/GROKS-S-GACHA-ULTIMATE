@@ -4,7 +4,7 @@
 <title>GD Kingdom</title>
 <link rel="icon" href="/interface-art/branding/winter-icon.png">
 <link rel="preload" href="/interface-art/kingdom-print.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><link rel="stylesheet" href="/title/festival.css"><link rel="stylesheet" href="/title/invites.css"><script type="module" src="/title/menu.js"></script>
+<link rel="stylesheet" href="/title/menu.css"><link rel="stylesheet" href="/title/credits.css"><link rel="stylesheet" href="/title/festival.css"><link rel="stylesheet" href="/title/invites.css"><link rel="stylesheet" href="/title/premiere.css"><script type="module" src="/title/menu.js"></script>
 </head><body data-checking>
 <video aria-hidden="true" id="reel" loop muted playsinline preload="metadata" src="/title/background.mp4"></video>
 <audio id="song" loop preload="metadata" src="/title/dominating-boss.mp3"></audio>
@@ -155,10 +155,10 @@
 <aside hidden id="rehearsal" aria-label="Local preview">
  <strong>Local preview</strong>
  <button data-jump="3605">1h 05s</button><button data-jump="65">1m 05s</button><button data-jump="10">10s</button><button data-jump="0">Launch</button>
- <button id="choose">Add trailer</button><input hidden type="file" accept="video/*" id="movie">
+ <a href="/?preview=trailer">Trailer</a> <a href="/?preview=ending">Ending</a>
  <a href="/">Exit</a>
 </aside>
-<dialog id="premiere" aria-label="Kingdom opening">
+<dialog id="premiere" closedby="none" aria-label="Kingdom opening">
  <canvas id="sparks" aria-hidden="true"></canvas>
  <div id="welcome">
   <div id="gateEmblem"><img src="/interface-art/branding/winter-logo.webp" alt="GD Kingdom"></div>
@@ -166,7 +166,21 @@
   <button class="text" id="dismiss">Continue</button>
  </div>
  <button class="text" id="cheerSound" hidden>Play with sound</button>
- <video id="trailer" hidden controls playsinline></video>
- <button class="text" id="skip" hidden>Skip trailer</button>
+ <div id="cinema" hidden>
+  <div id="filmFrame">
+   <video id="trailer" playsinline preload="none" disablepictureinpicture disableremoteplayback aria-label="GDKingdom launch trailer"></video>
+   <div id="filmFinish" hidden>
+    <div class="play-call">Play Now</div>
+    <button type="button" class="film-green" id="filmContinue">Continue</button>
+    <span id="filmSignIn" hidden>Sign in with Discord</span>
+   </div>
+  </div>
+  <div id="filmActions">
+   <button class="round" id="filmAudio" type="button" aria-label="Turn sound on"><img alt="" src="/assets/ui/music-on.webp"></button>
+   <button class="text" id="skip" type="button" hidden>Skip trailer</button>
+  </div>
+  <div id="filmPrompt" hidden><button type="button" class="film-green" id="filmWatch">Watch trailer</button></div>
+  <div id="filmStatus" role="status" hidden></div>
+ </div>
 </dialog>
 </body></html>

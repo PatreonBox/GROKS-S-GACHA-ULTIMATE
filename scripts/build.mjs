@@ -54,7 +54,7 @@ function collect(dir){
   const file=path.join(dir,item.name);if(item.isDirectory()){collect(file);continue}
   let route='/'+path.relative('web',file).split(path.sep).join('/');
   // Full songs stay on disk. The server opens just the requested range.
-  if((route.startsWith('/arcade-audio/music/')&&route.endsWith('.mp3'))||['/title/background.mp4','/title/opening-victory.mp3','/title/dominating-boss.mp3','/title/launch-trailer.mp4'].includes(route)){
+  if((route.startsWith('/arcade-audio/music/')&&route.endsWith('.mp3'))||['/title/background.mp4','/title/opening-victory.mp3','/title/dominating-boss.mp3','/title/launch-trailer.mp4','/title/launch-mobile.mp4'].includes(route)){
    fs.mkdirSync('dist/music',{recursive:true});
    fs.copyFileSync(file,path.join('dist/music',item.name));
    assets[route]=[types[path.extname(route)],'file',item.name];
@@ -73,6 +73,18 @@ function collect(dir){
  }
 }
 collect('web');
+// The host serves seekable files from disk. Verify every segment before shipping.
+for(const [prefix,name,checksum] of [
+ ['full','launch-trailer.mp4','18943738725e301ca5ab55e8259cff55766696fda978a59d3fa0086a2d7058f0'],
+ ['mobile','launch-mobile.mp4','22ac8a68781c04347a44bb12c31b1c4bc7c521e352ac0e00baede1fed4c617d5']
+]){
+ const pieces=fs.readdirSync('media/launch').filter(key=>key.startsWith(prefix+'-')).sort();
+ const film=Buffer.concat(pieces.map(key=>fs.readFileSync('media/launch/'+key)));
+ if(createHash('sha256').update(film).digest('hex')!==checksum)throw Error('Incomplete launch film: '+name);
+ fs.mkdirSync('dist/music',{recursive:true});
+ fs.writeFileSync('dist/music/'+name,film);
+ assets['/title/'+name]=['video/mp4','file',name];
+}
 // Reassemble the large source recording without re-encoding any audio.
 const fullSong='release-something-different.mp3';
 fs.writeFileSync('dist/music/'+fullSong,Buffer.concat([0,1].map(i=>fs.readFileSync('audio-source/something-different.mp3.part'+i))));
@@ -86,6 +98,7 @@ import {openAsBlob} from 'node:fs';
 import {api} from './server/api.mjs';
 import {mediaResponse} from './server/media-range.mjs';
 import {gameRoutes} from './server/game.mjs';
+export {launchFilm} from './server/launch-film.mjs';
 export {scheduleLaunch} from './server/launch-reset.mjs';
 export {releaseMusic} from './web/title/lineup.js';
 export {settleSeason} from './server/arena-season.mjs';
@@ -117,6 +130,7 @@ export default {async fetch(request,env){
  if(!data)return new Response('Page not found',{status:404});
  const head={'Content-Type':data[0],'Cache-Control':key.startsWith('/assets/')||key.startsWith('/fonts/')?'public, max-age=86400':'no-cache','X-Content-Type-Options':'nosniff'};
  if(data[1]==='file'){
+  if(key.startsWith('/title/launch-'))head['Cache-Control']='public, max-age=86400';
   const song=await openAsBlob(new URL('../music/'+data[2],import.meta.url));
   return mediaResponse(request,song,head);
  }
