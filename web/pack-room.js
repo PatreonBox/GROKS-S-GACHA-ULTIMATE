@@ -351,7 +351,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   routeLocked=routeIsLocked(next)&&battleRoute()!=='battle/'+(next==='battle'?'arena':next);
   const classic=['battle','campaign','training','arcade'].includes(next),combat=classic||next==='army'||next==='pvp',home=next==='kingdom',trading=next==='trading';
   root.hidden=!view||!routeLocked&&(combat||home);
-  battle.show(classic&&!routeLocked,classic?next:undefined,options.trainingCard);
+  battle.show(classic&&!routeLocked,classic?next:undefined,options.trainingCard,options.activity);
   multiplayer.show(next==='pvp'&&!routeLocked);
   army.show(next==='army'&&!routeLocked);
   cubes.show(false);kingdom.show(home&&!routeLocked);

@@ -246,3 +246,125 @@ test('Card Index renders every category and counts claimed and unclaimed Vault d
  await show('index');
  assert.match(area.innerHTML,/id="cardIndexTitle"/);
 });
+
+test('Every quest objective links to a real game screen and the new routes preserve card links',async()=>{
+ const {questDestination}=await import('../web/community.js');
+ const {readRoute}=await import('../web/demon-tiers.js');
+ for(const key of new Set(questBank.flat())){
+  const destination=questDestination({key});
+  assert.ok(destination?.route,key);
+  const {section,tier,activity}=readRoute(destination.route);
+  assert.ok(['economy','battle','gacha','kingdom'].includes(section),key);
+  const detail=destination.route.split('/')[2];
+  if(detail)assert.equal(activity,detail,key);
+  assert.ok(tier);
+ }
+ assert.deepEqual(readRoute('#battle/training/1234'),{section:'battle',tier:'training',trainingCard:1234});
+ assert.equal(readRoute('battle/training/anything').activity,undefined);
+ assert.equal(readRoute('battle/arcade/drills').activity,undefined);
+ assert.equal(questDestination({key:'nonogram'}).route,'battle/arcade/nonogram');
+ assert.equal(questDestination({key:'puzzles'}).route,'battle/arcade/puzzle');
+ assert.equal(questDestination({key:'faces'}).route,'battle/training/spike');
+ assert.equal(questDestination({key:'packs'}).route,'gacha/packs');
+ assert.equal(questDestination({key:'duo',remaining:'endurance'}).route,'battle/training/endurance');
+});
+
+function questFixture(keys){
+ const w={...newWallet(),playerXp:playerXpAtLevel(40)};
+ syncQuests(w,'test',start);
+ const goals=keys.map(key=>({key,value:0,target:20}));
+ w.questBook.daily.list=[{rank:2,goals}];
+ const update=(action,args={},result={},change=()=>{})=>{
+  const before=questStart(w,'test',start);
+  change();
+  questFinish(w,before,action,args,result);
+ };
+ return {w,update,goals:Object.fromEntries(goals.map(g=>[g.key,g])),
+  view:()=>questView(w.questBook).daily.list[0]};
+}
+
+test('Active quest IDs, partial progress, claims and existing rewards survive upgrades',()=>{
+ const {w,goals,view}=questFixture(['puzzles','packs']);
+ goals.puzzles.value=19;
+ const original=JSON.stringify(w.questBook);
+ const q=view();
+ assert.equal(q.name,'Crack the safe');
+ assert.equal(q.goals[0].value,19);
+ assert.equal(q.id,'daily-'+Math.floor(start/dayMs)+'-0');
+ assert.deepEqual(q.reward,{xp:12,gems:3,keys:0});
+ assert.throws(()=>claimQuest(w,q.id));
+ syncQuests(w,'test',start+1000);
+ assert.equal(JSON.stringify(w.questBook),original);
+ goals.puzzles.value=goals.packs.value=20;
+ claimQuest(w,q.id);
+ assert.equal(view().claimed,true);
+ assert.throws(()=>claimQuest(w,q.id));
+});
+
+test('One-run challenges, different trainees, perfect sections and the two-course challenge',()=>{
+ const {update,goals,view}=questFixture(['peak','faces','perfect','precision','duo','rotation']);
+ goals.duo.target=2;
+ for(const score of [5,3,7])update('difficulty.finish',{},{score});
+ assert.equal(goals.peak.value,7);
+ assert.equal(goals.faces.value,15);
+ const train=(id,kind,score,accuracy,perfect)=>update('drill.finish',{},{id,kind,score,accuracy,perfect});
+ train(1,'saw',3,100,3);
+ train(1,'saw',2,100,2);
+ train(2,'endurance',0,0,0);
+ assert.equal(goals.perfect.value,5);
+ assert.equal(goals.precision.value,1);
+ assert.equal(goals.rotation.value,1);
+ assert.equal(goals.duo.value,1);
+ assert.equal(view().goals.find(g=>g.key==='duo').remaining,'endurance');
+ assert.ok(!JSON.stringify(view()).includes('seen'));
+ train(2,'endurance',4,88,2);
+ assert.equal(goals.duo.value,2);
+ assert.equal(goals.rotation.value,2);
+ assert.equal(goals.duo.seen,undefined);
+});
+
+test('Puzzle, remix and pull challenges credit distinct outcomes and exclude test openings',()=>{
+ const {w,update,goals}=questFixture(['unmarked','gallery','tour','halfway','creators','constellation','colors']);
+ for(const answer of [[2,5,6],[2,4,6]]){
+  w.puzzleRun={game:'minesweeper'};
+  update('puzzle.finish',{answer},{},()=>delete w.puzzleRun);
+ }
+ assert.equal(goals.unmarked.value,1);
+ for(const category of ['faces','faces','currency']){
+  w.puzzleRun={game:'nonogram',category};
+  update('puzzle.finish',{},{},()=>delete w.puzzleRun);
+ }
+ assert.equal(goals.gallery.value,2);
+ for(const [id,percent] of [[1,24],[2,25],[2,49],[3,50]]){
+  w.remixRun={id};update('remix.finish',{},{percent},()=>delete w.remixRun);
+ }
+ assert.equal(goals.tour.value,2);
+ assert.equal(goals.halfway.value,1);
+ const rows=[[1,'A','Aster',0,0,0,'Hard',4],[2,'B','ASTER',0,0,0,'Normal',3,'Platformer'],[3,'C','Cosmo',0,0,0,'Hard',5]];
+ const open=adminTest=>update('pack.buy',{},{},()=>{w.lastPull={id:crypto.randomUUID(),rows,opened:1,adminTest};});
+ open(true);assert.equal(goals.creators.value,0);
+ open(false);open(false);
+ assert.equal(goals.constellation.value,18);
+ assert.equal(goals.creators.value,2);
+ assert.equal(goals.colors.value,2);
+});
+
+test('Consecutive moves are tied to one encounter, and army receipts cannot count twice',()=>{
+ const {w,goals,update}=questFixture(['counter','clean','rainbow','closer','army','chapters']);
+ const allies=['Easy','Hard','Insane','Insane'].map(difficulty=>({difficulty,hp:10}));
+ const step=(move,status='active')=>update('arena.move',{move},{},()=>{w.battle.seq++;w.battle.status=status;});
+ w.battle={id:'a',seq:0,kills:0,status:'active',allies};
+ step('guard');step('pulse');step('strike');step('guard');
+ w.battle.id='b';step('strike');
+ assert.equal(goals.counter.value,0);
+ step('guard');step('strike');step('pulse','won');
+ for(const key of ['counter','clean','rainbow','closer'])assert.equal(goals[key].value,1,key);
+ for(const chapter of [1,1,2]){
+  const id=crypto.randomUUID();
+  w.armyRun={id,tier:1,chapter,map:'space'};
+  update('army.finish',{id},{status:'won'},()=>delete w.armyRun);
+  update('army.finish',{id},{status:'won'});
+ }
+ assert.equal(goals.army.value,3);
+ assert.equal(goals.chapters.value,2);
+});

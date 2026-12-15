@@ -101,7 +101,7 @@ body dialog.club-confirm{width:min(470px,95vw);height:auto;padding:36px;overflow
 .quest-reset b{margin-left:auto}
 .quest-list,.club-roster,.club-cards{display:grid;gap:11px}
 .quest-card,.club-roster article,.club-form,.benefit-grid article,.club-chat,.club-cards>div{border:2px solid #c2834e;border-radius:6px;background:#48251b;box-shadow:0 3px #321817;padding:14px}
-.quest-card{--face:#5af1fc;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:15px;background:linear-gradient(112deg,#1d3364,#111b39);border-color:#4e7ca5;border-left:5px solid var(--face);padding:12px}
+.quest-card{--face:#5af1fc;display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:10px 15px;background:linear-gradient(112deg,#1d3364,#111b39);border-color:#4e7ca5;border-left:5px solid var(--face);padding:12px}
 .quest-card[data-rank="1"]{--face:#82ff4f}
 .quest-card[data-rank="2"]{--face:#ffd44c}
 .quest-card[data-rank="3"]{--face:#ff783e}
@@ -116,8 +116,23 @@ body dialog.club-confirm{width:min(470px,95vw);height:auto;padding:36px;overflow
 .quest-goal>div{grid-column:1/-1;height:9px;background:#091223;box-shadow:0 0 0 1px #7997ae,inset 0 2px #0007;border-radius:3px;overflow:hidden}
 .quest-goal i{display:block;height:100%;background:repeating-linear-gradient(115deg,#27b7fd 0 12px,#2cdbff 12px 24px);box-shadow:inset 0 2px #ffffff80}
 [data-ready=true] .quest-goal i,[data-unlocked=true] .quest-goal i{background:#83ef2e}
-.quest-loot{display:grid;justify-items:end;gap:12px;min-width:157px}
-.quest-loot button{width:100%}
+.quest-face{grid-row:1/3}
+.quest-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.quest-heading .prize{font-size:15px;gap:10px}
+.quest-step,.quest-objectives{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.quest-step+.quest-step{margin-top:12px}
+.quest-step .quest-goal{margin-top:0;align-items:center;row-gap:6px}
+.quest-step[data-done=true] i{background:#83ef2e}
+.quest-step[data-done=true] b{color:#b3ff65}
+.quest-objectives button{margin:4px 4px 6px 18px;min-width:154px}
+body .community-dialog .quest-step button[data-act=visit]{
+ flex-direction:row-reverse;gap:7px;padding:6px 10px;font-size:14px;white-space:nowrap;
+ color:white;background:linear-gradient(#50d6ff 0 9%,#25aaff 10% 48%,#0783ec 49% 88%,#0459be 89%);
+ border:2px solid #08172b;border-radius:6px;box-shadow:0 0 0 2px white,0 4px 0 2px #070e20;
+ text-shadow:-1px 0 #072643,1px 0 #072643,0 -1px #072643,0 2px #072643
+}
+body .community-dialog .quest-step button[data-act=visit]:hover{filter:brightness(1.13)}
+body .community-dialog .quest-step button[data-act=visit]:active{transform:translateY(2px)}
 .prize,.club-value,.club-stats,.club-stats>span,.benefit-daily,.benefit-grid h3,.permission-row,.club-roster article span{display:flex;align-items:center;gap:6px}
 .prize,.club-stats,.benefit-daily,.club-price{flex-wrap:wrap;gap:12px;color:#ffe589}
 .club-value,.club-stats>span{white-space:nowrap}
@@ -212,8 +227,14 @@ body dialog.club-confirm{width:min(470px,95vw);height:auto;padding:36px;overflow
  .community-content,.pin-layout{padding:4px}
  .quest-list{gap:8px}
  .quest-card{grid-template-columns:55px minmax(0,1fr);gap:9px;padding:9px}
- .quest-loot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:13px}
- .quest-loot button{width:auto}
+ .quest-face{grid-row:1}
+ .quest-heading{display:grid;gap:5px}
+ .quest-heading .prize{font-size:13px}
+ .quest-objectives{grid-column:1/-1}
+ .quest-step,.quest-objectives{grid-template-columns:minmax(0,1fr)}
+ .quest-objectives button{justify-self:end;margin:9px 3px 4px 0;min-width:130px}
+ body .community-dialog .quest-step button[data-act=visit]{font-size:12px;min-height:34px}
+ .quest-step+.quest-step{padding-top:10px;border-top:1px solid #45628b}
  .quest-face img{width:40px;height:40px}
  .quest-face,.quest-goal,.quest-goal b{font-size:12px}
  .quest-reset{font-size:12px}

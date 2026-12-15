@@ -24,6 +24,10 @@ export function readRoute(hash) {
   if ((page==='leaderboard'||page==='battle')&&slug==='players')return {section:'leaderboard',tier:'players'};
   if (page === 'battle') {
    const mode=slug==='easy'?'arena':slug;
+   if((mode==='arcade'&&['geometry-dash','puzzle','minesweeper','nonogram'].includes(detail))||
+      (mode==='training'&&['drills','feed','spike','saw','endurance'].includes(detail))){
+    return {section:'battle',tier:mode,activity:detail};
+   }
    if(mode==='training'&&/^[1-9]\d*$/.test(detail)&&Number.isSafeInteger(Number(detail))){
     return {section:'battle',tier:mode,trainingCard:Number(detail)};
    }

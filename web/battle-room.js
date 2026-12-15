@@ -163,11 +163,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   owned=list.sort((a,b)=>{const x=stats.get(a.id),y=stats.get(b.id);return y.tier-x.tier||y.maxHp+y.attack-x.maxHp-x.attack||a.row[1].localeCompare(b.row[1])});
   loaded=true;if(!playback)render();
  }
- function show(on,next='campaign',trainingCard){
+ let activityFocus;
+ function show(on,next='campaign',trainingCard,activity){
   if(visible&&!on)rememberLobby();
   const changed=battleView!==next;
   battleView=next;gym=next==='training';arcadePage=next==='arcade';
   if(on&&['campaign','battle'].includes(next)){sound.preloadCampaignAttacks();sound.preloadCombatSupport();}
+  activityFocus=on&&(gym||arcadePage)?activity:null;
   const route=on&&gym?trainingCard||null:null;
   if(route!==feedRoute){
    feedPicker?.closeWarning();feedRoute=route;pendingFeed=route;
@@ -177,7 +179,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   if(on&&gym)markGuide(newAreas.training);
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
   if(on&&visible&&changed){trainingGame?.close();runner?.close();if(playback)finishPlayback();if(squadEditor?.open)squadEditor.close();feedback='';render()}
-  if(visible===on){if(on&&gym&&pendingFeed&&loaded)render();return}visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();if(playback)finishPlayback()}
+  if(visible===on){if(on&&!changed&&loaded&&(gym&&pendingFeed||activityFocus))render();return}visible=on;root.hidden=!on;clearInterval(loop);if(!on){trainingGame?.close();runner?.close();if(playback)finishPlayback()}
   if(!on){campaignBackdrop.detach();campaignBackdrop.cancelPreparation();root.querySelector(':is(.orders-sheet,.battle-retreat)[open]')?.close();if(squadEditor?.open)squadEditor.close();feedback='';lastScreen='';return}
   loaded=false;collectionError=false;clockVersion='';lastInjured=Object.values(wallet?.injuries||{}).filter(n=>n>Date.now()).length;
   sound.preload();render();refreshCollection();loop=setInterval(timer,1000);
@@ -509,6 +511,25 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  }
  function render(selectedControl){
   if(!visible||arcadePage&&runner?.open)return;
+  // The route can arrive before the wallet on a cold load. Resolve once
+  // the player's unlocks and collection are known, before building the lobby.
+  let targetSelector;
+  if(activityFocus&&wallet&&loaded){
+   const activity=activityFocus;
+   activityFocus=null;
+   if(arcadePage){
+    const choice=arcadePuzzleGames.find(game=>game.id===activity);
+    const category=choice?'puzzle':activity;
+    if(['puzzle','geometry-dash'].includes(category)&&playerLevel>=arcadeCategoryLevel(category)){
+     arcadeCategory=category;
+     if(category==='puzzle')puzzleChoice=choice||arcadePuzzleGames[0];
+     targetSelector='.arcade-hub';
+    }
+   }else if(gym){
+    targetSelector={feed:'.card-feeding',drills:'.drill-library',spike:'[data-discipline="spike"]',
+     saw:'[data-discipline="saw"]',endurance:'[data-discipline="endurance"]'}[activity];
+   }
+  }
   const encounter=wallet?.battle;
   const encounterView=encounter?.campaign?'campaign':'battle';
   const live=Boolean(encounter&&loaded&&battleView===encounterView);
@@ -542,6 +563,13 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   if(activeLink)root.querySelector('.battle-navigation [data-battle-link="'+activeLink+'"]')?.focus({preventScroll:true});
   restoreLobby(screen,anchor);
+  if(targetSelector&&!live){
+   const target=root.querySelector(targetSelector);
+   if(target&&targetSelector==='.card-feeding')feedPicker.open();
+   if(target)requestAnimationFrame(()=>{
+    if(target.isConnected)target.scrollIntoView({behavior:'instant',block:'start'});
+   });
+  }
   if(live){
    bindArenaCamera(root,camera);
    const liveArena=root.querySelector('.live-arena');

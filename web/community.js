@@ -34,14 +34,46 @@ const empty=text=>`<div class="club-empty">${icon('shield')}<h3>${gdText(text,'g
 const percent=(n,total)=>Math.min(100,Math.floor(100*n/Math.max(1,total)));
 const bar=(name,n,goal)=>`<div class="quest-goal"><span>${esc(name)}</span><b title="${n.toLocaleString()} / ${goal.toLocaleString()}">${compactStat(n)} / ${compactStat(goal)}</b>
  <div><i style="width:${percent(n,goal)}%"></i></div></div>`;
+// Only these game routes are valid destinations. Never navigate to a URL
+// supplied by a quest response or start an activity on the player's behalf.
+const destinations=new Map();
+for(const [keys,place,route] of [
+ ['time xp moves strike pulse guard break ko campaign clean counter closer rainbow','Campaign','battle/campaign'],
+ ['arena','Arena','battle/arena'],['army armyKills series chapters','Army','battle/army'],
+ ['taps coins','Coin Mine','economy/mine'],['mana gems stars','Kingdom','kingdom'],
+ ['packs prints foil creators colors constellation','Coin Packs','gacha/packs'],
+ ['demon','Demon Banners','gacha'],['merge','Merge Station','gacha/merge'],
+ ['feed','Card Feeding','battle/training/feed'],['faces stacks peak','Level Difficulty','battle/training/spike'],
+ ['drill perfect rotation precision duo','Training Drills','battle/training/drills'],
+ ['saw','Saw Run','battle/training/saw'],['endurance','Portal of Confusion','battle/training/endurance'],
+ ['minesweeper unmarked','Minesweeper','battle/arcade/minesweeper'],
+ ['nonogram gallery','Nonogram','battle/arcade/nonogram'],
+ ['puzzles','Puzzle Games','battle/arcade/puzzle'],
+ ['arcade remix clear keys tour halfway','Geometry Dash','battle/arcade/geometry-dash']
+])for(const key of keys.split(' '))destinations.set(key,{place,route});
+
+export function questDestination(goal){
+ return destinations.get(goal.remaining||goal.key);
+}
+function questSteps(q){
+ const steps=q.goals.map(g=>{
+  const done=g.value>=g.target,where=questDestination(g);
+  const jump=done||!where?'':action('visit','Take me there','right',false,
+   `data-key="${esc(g.remaining||g.key)}" title="Open ${where.place}" aria-label="Take me there — ${where.place}"`);
+  return `<div class="quest-step" data-done="${done}">${bar(g.label,g.value,g.target)}${jump}</div>`;
+ }).join('');
+ const claim=q.ready?action('claim',q.claimed?'Claimed':'Claim',q.claimed?'check':'claim',!q.claimed,
+  `data-quest="${esc(q.id)}" ${q.claimed?'disabled':''}`):'';
+ return `<article class="quest-card" data-rank="${q.rank}" data-ready="${q.ready}" data-claimed="${q.claimed}">
+  <div class="quest-face"><img src="${cardFace(q.rank===5?'Hard Demon':q.difficulty)}" alt="">${esc(q.difficulty)}</div>
+  <div class="quest-heading"><h3>${esc(q.name)}</h3>${reward(q.reward)}</div>
+  <div class="quest-objectives"><div>${steps}</div>${claim}</div></article>`;
+}
 function questList(data,page){
  const {list,reset}=data.quests[page];
  return `<div class="quest-reset">${icon('clock')} Resets <time data-reset="${reset}"></time>
   <b>${list.filter(q=>q.claimed).length} / ${list.length} claimed</b></div>
-  <div class="quest-list">${list.map(q=>`<article class="quest-card" data-rank="${q.rank}" data-ready="${q.ready}" data-claimed="${q.claimed}">
-   <div class="quest-face"><img src="${cardFace(q.rank===5?'Hard Demon':q.difficulty)}" alt="">${q.difficulty}</div>
-   <div><h3>${esc(q.name)}</h3>${q.goals.map(g=>bar(g.label,g.value,g.target)).join('')}</div>
-   <div class="quest-loot">${reward(q.reward)}${action('claim',q.claimed?'Claimed':q.ready?'Claim':'In progress',q.claimed?'check':q.ready?'claim':null,q.ready&&!q.claimed,`data-quest="${q.id}" ${q.ready&&!q.claimed?'':'disabled'}`)}</div></article>`).join('')}</div>`;
+  <div class="quest-list">${list.map(questSteps).join('')}</div>`;
 }
 function browse(data,q){
  return `<form data-form="search" class="club-find"><label class="community-search">${icon('search')}<input name="q" aria-label="Find a clan" value="${esc(q)}" maxlength="40" placeholder="Find a clan"></label>
@@ -175,7 +207,8 @@ export function openCommunity(panel,call,sound){
   if(page==='chat'&&now>=nextPoll)poll();
   if(deadline&&$('time')){
    const secs=Math.max(0,Math.ceil((deadline-now)/1000));
-   $('time').textContent='in '+Math.floor(secs/3600)+'h '+Math.floor(secs/60)%60+'m '+secs%60+'s';
+   const days=Math.floor(secs/86400);
+   $('time').textContent='in '+(days?days+'d ':'')+Math.floor(secs/3600)%24+'h '+Math.floor(secs/60)%60+'m '+secs%60+'s';
    if(!secs){deadline=0;run();}
   }
  }
@@ -213,6 +246,8 @@ export function openCommunity(panel,call,sound){
  box.onclick=async e=>{
   const button=e.target.closest('[data-act]');
   if(!button)return;
+  // Modal tabs are local. The main navigation also listens for data-tab clicks.
+  e.stopPropagation();
   const {act,id,tab:section,quest,role,day}=button.dataset;
   if(act==='close')return box.close();
   if(busy)return;
@@ -226,6 +261,14 @@ export function openCommunity(panel,call,sound){
    page=id===c?.id?'benefits':'detail';paint();return;
   }
   if(act==='manage'){member=c.members.find(m=>m.id===id);page='manage';paint();return;}
+  if(act==='visit'&&quests){
+   const destination=destinations.get(button.dataset.key);
+   if(!destination)return;
+   sound?.play?.('select');
+   box.close();
+   location.hash=destination.route;
+   return;
+  }
   if(act==='claim')return run('claim',{quest},page,'Quest reward collected!');
   if(act==='collect')return run('claim',{day:Number(day)},page,'Daily benefits collected!');
   if(act==='join')return run('join',{clan:id},'home','Joined clan!');
