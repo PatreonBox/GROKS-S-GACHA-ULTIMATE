@@ -143,14 +143,14 @@ export function invitationPanel(params){
   const {invited,earned,maximum,bonus,friends}=data;
   if(previous?.code===data.code&&previous.invited<invited)announce(data,invited-previous.invited);
   if(!previous){
-   if(data.referred)notice.textContent='Invite accepted! You get +3 Demon Keys and your friend gets +10 at launch.';
+   if(data.referred)notice.textContent='Invite accepted! You get +5 Demon Keys and your friend gets +25 at launch.';
    else if(initial==='unused'||ref)notice.textContent='Only a new player’s first Discord sign-in can count.';
    else notice.textContent='';
   }
   previous=data;
   paintDiscord(data.discordVerified===true);
   el('inviteInfo').hidden=false;
-  el('inviteShort').textContent=invited===maximum?'100 / 100 keys':invited+' / '+maximum+' friends';
+  el('inviteShort').textContent=invited===maximum?'250 / 250 keys':invited+' / '+maximum+' friends';
   el('inviteCount').textContent=invited+' / '+maximum+' friends';
   el('inviteTotal').textContent=earned+' / '+maximum*bonus+' keys';
   el('inviteProgress').value=invited;
@@ -207,7 +207,7 @@ export function invitationPanel(params){
   if(changed){
    paintDiscord(false,signedIn);
    previous=null;el('inviteInfo').hidden=true;
-   el('inviteShort').textContent=signedIn?'My invites':'+10 keys each';
+   el('inviteShort').textContent=signedIn?'My invites':'+25 keys each';
    notice.textContent=signedIn?'Loading invites…':initial==='invalid'?'That code is invalid or full. Check it with your friend.':'';
    refresh();
   }

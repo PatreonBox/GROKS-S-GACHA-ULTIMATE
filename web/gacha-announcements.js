@@ -42,7 +42,7 @@ export function createGachaAnnouncements({enc,applyWallet}){
    invite.hidden=!data.invite;
    if(data.invite){
     const {code,invited,maximum}=data.invite;
-    invite.querySelector('strong').textContent=invited+' / '+maximum+' invited · '+data.invite.earned+' / 100 keys';
+    invite.querySelector('strong').textContent=invited+' / '+maximum+' invited · '+data.invite.earned+' / 250 keys';
     invite.querySelector('code').textContent=code;
     invite.querySelector('input').value=location.origin+'/?ref='+code;
     invite.querySelector('.invite-friends').replaceChildren(...(data.invite.friends||[]).map(row=>{
@@ -79,9 +79,9 @@ export function createGachaAnnouncements({enc,applyWallet}){
    '<button type="button" class="outline" data-announcement-clear-all hidden>'+gdText('Clear all')+'</button></div>'+
    '<div data-announcement-rows></div><p role="status" data-announcement-status>Loading announcements…</p></section>'+
    '<section class="gacha-invite gd-list-board" hidden><h3>'+ico('demonKey')+gdText('Invite a friend')+'</h3>'+
-   '<p>When a new friend joins through your link, you get +10 Demon Keys and they get +3!</p><strong></strong>'+
+   '<p>When a new friend joins through your link, you get +25 Demon Keys and they get +5!</p><strong></strong>'+
    '<button type="button" class="primary" data-invite-open aria-expanded="false">'+gdText('Invite a friend')+'</button>'+
-   '<div hidden><p>Only first-time Discord sign-ins count. Earn up to 100 keys.</p>'+
+   '<div hidden><p>Only first-time Discord sign-ins count. Earn up to 250 keys.</p>'+
    '<p>Referral code <code></code></p><input readonly aria-label="Your invite link">'+
    '<button type="button" class="outline" data-copy-invite>Copy link</button><span role="status"></span><ul class="invite-friends"></ul></div></section>';
   const select=selector=>host.querySelector(selector);

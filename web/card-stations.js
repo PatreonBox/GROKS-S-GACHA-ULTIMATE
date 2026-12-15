@@ -1,8 +1,7 @@
 import {compactStat} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {ico,ratingLabel} from './icons.js';
-import {impossibleCategory,impossibleCount,impossibleTier,godlyImpossibleOneIn,bannerImpossibleOneIn} from './impossible-cards.js';
-import {dropUnlocks} from './drop-access.js';
+import {impossibleCategory,impossibleCount,impossibleTier} from './impossible-cards.js';
 import {cardCategories,difficulties,readIndex,pool,claimIndex,claimAllIndex} from './pack-engine.js';
 import {levelRewardTenths,extremeTable} from './card-economy.js';
 
@@ -135,10 +134,9 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    (t?categoryPayout(t,progress[t].claimable):'')+'</div><div class="collection-tools"><input type="search" id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div></section>';
  }
  function vaultEntry(claimable){
-  const found=all.filter(c=>c.row[6]===impossibleCategory).length;
   const label='Secret vault · '+found+' of '+impossibleCount+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
   return '<a class="vault-entry" href="#gacha/vault" aria-label="'+label+'"><span class="vault-sigil" aria-hidden="true">?</span>'+
-   '<span><strong>'+gdText('??? Secret vault')+'</strong><small>'+gdText('Level '+dropUnlocks.at(-1).level+'+')+' · Demon banners and Godly packs · '+found+' / '+impossibleCount+' discovered</small></span>'+
+   '<span><strong>'+gdText('??? Secret vault')+'</strong><small>'+gdText('Only available after level 28+')+'</small></span>'+
    (claimable?indexClaimBadge(claimable):'')+'</a>';
  }
  function vault(){
@@ -146,8 +144,8 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   const claimable=pending(impossibleTier);
   const perCard=levelRewardTenths(impossibleTier,0,0);
   return '<section class="vault" aria-label="Secret vault">'+
-   '<div class="vault-head"><div><a class="outline" href="#gacha/index">Card index</a><h2>???</h2><p>Secret vault</p></div>'+
-   '<div class="vault-progress"><b>'+discovered.length+' / '+impossibleCount+' discovered</b><span>Base odds per eligible pull at Level '+dropUnlocks.at(-1).level+'+ · Standard and Special: 1 in '+compactStat(bannerImpossibleOneIn('standard'))+' · Pro: 1 in '+compactStat(bannerImpossibleOneIn('pro'))+' · Godly packs (shop Level 30): 1 in '+compactStat(godlyImpossibleOneIn)+' · With Luck, up to 1 in 40K on Pro and 1 in 90K on other chests.</span>'+
+   '<div class="vault-head"><div><a class="outline" href="#gacha/index">'+gdText('Card index')+'</a><h2>'+gdText('???')+'</h2><p>'+gdText('Secret vault')+'</p></div>'+
+   '<div class="vault-progress"><b>'+gdText(discovered.length+' / '+impossibleCount+' discovered')+'</b><span>'+gdText('Only available after level 28+')+'</span>'+
    categoryPayout(impossibleTier,claimable.length)+'</div></div>'+
    '<div class="vault-grid">'+Array.from({length:impossibleCount},(_,i)=>{
     const slot=i+1,c=slots.get(slot);

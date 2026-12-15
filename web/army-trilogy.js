@@ -7,7 +7,7 @@ import {difficulties} from './pack-engine.js';
 import {bandFor,gemTenths,gemBalance} from './card-economy.js';
 import {armyStrength} from './army-series-strength.js';
 import {seriesData} from './army-series-data.js';
-import {changeCoins,coinReward} from './coin-economy.js';
+import {earnCoins,coinReward} from './coin-economy.js';
 import {rewardDemonKeys} from './demon-keys.js';
 
 export const armySignatureVersion=2;
@@ -152,7 +152,7 @@ export function grantArmyLoot(wallet,battle){
  const first=status==='won'&&!(seriesKey?seriesCleared(wallet,seriesKey,chapter):chapterCleared(wallet,tier,chapter));
  const seriesComplete=Boolean(first&&series&&chapter===2);
  const prize=seriesComplete?seriesFinaleReward(series,battle.tacticsVersion,battle.rewardVersion):{coins:0,gems:0,demonKeys:0};
- const coins=changeCoins(wallet,earned+prize.coins),gems=first?(series?seriesStageGems(series,chapter,battle.rewardVersion):chapterGems(tier,chapter))+prize.gems:0;
+ const coins=earnCoins(wallet,earned+prize.coins),gems=first?(series?seriesStageGems(series,chapter,battle.rewardVersion):chapterGems(tier,chapter))+prize.gems:0;
  const keyPlan=first&&series?seriesKeyPlan(wallet,series,battle.rewardVersion):null;
  const demonKeys=keyPlan?rewardDemonKeys(wallet,keyPlan.stages[chapter]+(seriesComplete?keyPlan.finale:0)):0;
  wallet.gems=gemBalance(gemTenths(wallet.gems)+gemTenths(gems));

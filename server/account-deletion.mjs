@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {activeBan} from './ban-status.mjs';
 import {GameRequestError,reject} from './game-http.mjs';
 
-const recreationDelay=3*24*60*60*1000;
+const recreationDelay=7*24*60*60*1000;
 const maxConfirmationBytes=1024;
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 

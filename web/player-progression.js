@@ -17,10 +17,10 @@ export function packXpAllowance(wallet,now=Date.now()){
 export function awardPackXp(wallet,packId,count,now,perDraw=packPlayerXp(packId)){
  const recent=recentPackOpenings(wallet,now);
  const packs=Math.min(count,packXpLimit-recent.length);
- const xp=packs*perDraw;
+ let xp=packs*perDraw;
  if(xp>0){
   wallet.packXpOpenings=recent.concat(Array(packs).fill(now));
-  awardPlayerXp(wallet,xp);
+  xp=awardPlayerXp(wallet,xp)??xp;
  }
  return {xp,capped:count-packs};
 }
@@ -51,7 +51,13 @@ export function awardPlayerXp(wallet,amount){
   lesson.pendingXp=Math.min(Number.MAX_SAFE_INTEGER,(lesson.pendingXp||0)+Math.floor(amount));
   return;
  }
+ if(wallet.clanBonus?.xp){
+  const extra=Math.floor(amount)*wallet.clanBonus.xp+(wallet.clanXpCarry||0);
+  wallet.clanXpCarry=extra%100;
+  amount+=Math.floor(extra/100);
+ }
  wallet.playerXp=Math.min(Number.MAX_SAFE_INTEGER,(wallet.playerXp||0)+Math.floor(amount));
+ return Math.floor(amount);
 }
 
 export function minePlayerXp(wallet,taps,now){

@@ -4,7 +4,7 @@ import {newWallet} from '../web/game-rules.js';
 import {rewardDemonKeys,keyLimit,initDemonKeys} from '../web/demon-keys.js';
 import {one} from './game-http.mjs';
 
-const maximum=10,bonus=10,friendBonus=3;
+const maximum=10,bonus=25,friendBonus=5;
 const codeForPlayer=()=>crypto.randomUUID().replaceAll('-','').slice(0,20);
 const friendsQuery=`SELECT CASE WHEN json_extract(p.wallet,'$.profileHidden')=1 THEN NULL ELSE d.username END AS username,
  s.joined_at AS joinedAt,s.paid_at AS paidAt

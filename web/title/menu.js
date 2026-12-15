@@ -58,7 +58,7 @@ el('credits').onclick=async event=>{
 
 const notices={
  too_new:'Your Discord account must be at least 21 days old.',
- cooldown:'You can create a new save 3 days after deleting your account.',
+ cooldown:'You can create a new save 7 days after deleting your account.',
  cancelled:'Sign-in cancelled.',failed:'Sign-in expired. Please try again.',
  restricted:'This account needs an invitation. Try a different Discord account.',
  account_limit:'This browser has five accounts. Choose a saved account to sign in.',
@@ -238,7 +238,7 @@ async function start(){
   if((locked||countdown)&&!el('premiere').open)nextCheck=setTimeout(start,locked?10000:60000);
   const reason=params.get('discord');
   let message=Object.hasOwn(notices,reason)?notices[reason]:'';
-  if(params.has('account_deleted'))message='Account deleted. You can start again in 3 days.';
+  if(params.has('account_deleted'))message='Account deleted. You can start again in 7 days.';
   if(signedIn&&restricted&&!countdown)message=notices.restricted;
   notice.textContent=message;
   notice.hidden=!message;

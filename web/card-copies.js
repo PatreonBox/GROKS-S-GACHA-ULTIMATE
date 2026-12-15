@@ -66,6 +66,11 @@ export function copyProgress(card,w,key){
  const progress=key===leadCopy(card)?w.training?.[card.id]:card.prints?.[key]?.training;
  return copyXpFloor(card,key,progress);
 }
+// Combat snapshots can carry a temporary bonus. Never write it to a print or trade.
+export function combatProgress(card,w,key){
+ const progress=copyProgress(card,w,key);
+ return w.clanBonus?.power?{...progress,clanPower:w.clanBonus.power}:progress;
+}
 export function maxOwnedCopyLevels(card,w){
  const xp=xpAt(cardLevelCap(card.row[6])),progress=w.training?.[card.id];
  const changed=!(progress?.xp>=xp);

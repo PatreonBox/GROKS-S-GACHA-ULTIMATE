@@ -5,7 +5,7 @@ import {combatTarget,weakDamageBonus} from './combat-status.js';
 import {defeatFromHit} from './arena-defeat.js';
 import {remixPhysicsVersion} from './remix-physics.js';
 import {finishCombatMultiplier} from './card-finishes.js';
-import {conditionMultiplier,copyCondition,copyProgress,finishOf} from './card-copies.js';
+import {conditionMultiplier,copyCondition,combatProgress,finishOf} from './card-copies.js';
 import {addCardXP,cardGrowth,cardLevelCap,drillCardXpPerClear,legacyCardLevelCap,xpAt} from './card-growth.js';
 import {difficulties} from './drop-access.js';
 import {gameCommand} from './game-client.js';
@@ -21,7 +21,7 @@ import {difficultyPointsPerUpgrade,extremeDifficultyLevel,illDifficultyLevel} fr
 import {arenaSkillsFor,technique,hasOpening,signatureCost,remainingCooldown,trainingOf,trainingCapacity,drillTypes,drillUpgradeUnits,drillUnitsPerClear,legacyDrillCap,execution,mirroredSkill} from './card-skills.js';
 import {arenaAttackScenes} from './arena-move-catalog.js';
 import {allyEffects,castConditions,effectTargets} from './signature-rules.js';
-import {changeCoins,coinReward,roundCoins} from './coin-economy.js';
+import {earnCoins,coinReward,roundCoins} from './coin-economy.js';
 
 export const arenas=[
  [4,20],[32,64],[120,200],[600,1000],[2000,3600],
@@ -96,7 +96,7 @@ export function statsFor(row,progress,version=combatStatsVersion,finish='standar
  const hpOffset=Math.round(ceilingOffset*late/Math.max(1,lateCap)),attackOffset=Math.round(hpOffset/3);
  const finishFactor=version>=finishStatsVersion?finishCombatMultiplier(finish):1;
  const paperFactor=version>=conditionStatsVersion?conditionMultiplier(condition):1;
- const scale=amount=>Math.round(amount*finishFactor*paperFactor);
+ const scale=amount=>Math.round(Math.round(amount*finishFactor*paperFactor)*(100+(progress?.clanPower||0))/100);
  const maxHp=scale(Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate))+hpOffset);
  const attack=scale(Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate))-attackOffset);
  return {tier,maxHp,attack,level:growth.level,levelHp:maxHp-scale(trainedHp),levelAttack:attack-scale(trainedAttack),
@@ -104,7 +104,7 @@ export function statsFor(row,progress,version=combatStatsVersion,finish='standar
   ...(stage?{stage:stage.name,hpCap:scale(maximumHp+ceilingOffset),attackCap:scale(maximumAttack-Math.round(ceilingOffset/3))}:{})};
 }
 export function ownedPrintStats(card,wallet,key){
- return statsFor(card.row,copyProgress(card,wallet,key),undefined,finishOf(key),copyCondition(card,key));
+ return statsFor(card.row,combatProgress(card,wallet,key),undefined,finishOf(key),copyCondition(card,key));
 }
 function fighter(row,enemy,training,print){
  const stats=statsFor(row,training,undefined,print?.finish,print?.paper?.condition),maxHp=enemy?Math.round(stats.maxHp*.96):stats.maxHp;
@@ -240,7 +240,7 @@ export function playTurn(wallet,id,seq,move,target,now=Date.now(),random=Math.ra
    u.defeat=credit.defeat=defeatFromHit(extra,rawDamage-amount,u.maxHp);
    if(side==='enemies'){
     const reward=b.campaign?campaignKnockoutCoins(b,u):b.economyVersion>=3?coinReward(u.bounty):u.bounty;
-    const bounty=changeCoins(wallet,reward);
+    const bounty=earnCoins(wallet,reward);
     b.kills++;
     b.earned=roundCoins(b.earned+bounty);
     if(source){

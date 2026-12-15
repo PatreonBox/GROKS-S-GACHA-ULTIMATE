@@ -1,5 +1,5 @@
 import {compactStat} from './display-numbers.js';
-import {changeCoins} from './coin-economy.js';
+import {earnCoins} from './coin-economy.js';
 
 const slowerXpVersion=7;
 export const campaignRewardVersion=8;
@@ -194,7 +194,7 @@ export function settleCampaignClear(w,b,survivors){
  if(mastered)record.masteryPrize=masteryPrize;
  else if(prior?.masteryPrize!==undefined)record.masteryPrize=prior.masteryPrize;
  w.campaign[b.campaign]=record;
- const coins=changeCoins(w,clearPrize+masteryPrize+bountyBonus);
+ const coins=earnCoins(w,clearPrize+masteryPrize+bountyBonus);
  b.earned+=coins;
  b.campaignReceipt={first,mastered,earnedMedals,coins,clearPrize,masteryPrize,bountyBonus,survivors,tempo:b.seq<=stage.turns,medals:medalCount(record)};
 }

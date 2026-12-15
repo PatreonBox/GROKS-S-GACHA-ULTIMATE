@@ -143,12 +143,13 @@ export function playerBoard(spotlight,standings,localCover){
   profileBody.innerHTML='<div class="ranked-profile-heading '+lookClasses(stats.look)+'">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+(stats.look?.font==='font-10'?gdText(row.alias):esc(row.alias))+'</strong>'+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    (row.place?'<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span>':'')+'</div>'+
+   (row.mine?'<button type="button" class="primary edit-pins" data-edit-showcase>'+ico('paintbrush')+gdText('Edit Showcase')+'</button>':'')+
    (contact?profileActions(contact):'')+profileBadges(stats.badges)+(tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
     '<button type="button" class="outline" data-profile-view="'+id+'" aria-pressed="'+(id==='stats')+'">'+title+'</button>').join('')+'</div>':'')+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+profileAmount(stats.unique)+' / '+profileAmount(stats.collectible)+
    '</dd><progress aria-label="Card collection progress" value="'+stats.unique+'" max="'+(stats.collectible||1)+'"></progress></div>'+
    statItems.map(([name,value,group],i)=>'<div data-group="'+(group||(i>=firstArmy?'Army':i>=firstArcade?'Mini Games':'Overview'))+'"><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
-   (row.mine?'<button type="button" class="outline" data-edit-showcase>Edit showcase</button>':'')+'<div data-profile-showcase hidden></div>';
+   '<div data-profile-showcase hidden></div>';
   statTabs(profileBody.querySelector('[data-profile-summary]'),stats);
   const actions=profileBody.querySelector('[data-contact]');
   if(canManage&&!row.mine){

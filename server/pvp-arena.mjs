@@ -1,5 +1,5 @@
 import {unbannedSql} from './ban-status.mjs';
-import {copyProgress,preferredCopy} from '../web/card-copies.js';
+import {combatProgress,preferredCopy} from '../web/card-copies.js';
 import {squadFinishes,squadPrint} from '../web/squad-print.js';
 import {isUuid,one,reject} from './game-http.mjs';
 import {arenaRank,arenaRanks,eloCap,placementCount} from '../web/pvp-ranks.js';
@@ -110,7 +110,7 @@ async function deckFor(db,record,row,{inventory,getPool}){
   const copy=owned.get(id);
   if(copy){
    const print=squadPrint(copy,finishes?.[id]);
-   const training=copyProgress(copy,wallet,preferredCopy(copy,print.finish));
+   const training=combatProgress(copy,wallet,preferredCopy(copy,print.finish));
    chosen.set(id,{...arenaCard(copy.row,training,false,print.finish,print.paper?.condition),...print});
   }
   if(chosen.size===4)break;

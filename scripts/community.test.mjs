@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync,mkdtempSync,rmSync,readdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {openGameDatabase} from '../server/sqlite.mjs';
+import {communityRequest,expansion,tiers,comingSoon} from '../server/community.mjs';
+import {newWallet} from '../web/game-rules.js';
+import {questBank,questStart,questFinish,questView,syncQuests,dayMs,claimQuest} from '../server/quests.mjs';
+import {playerXpAtLevel,awardPlayerXp} from '../web/player-progression.js';
+import {mineEarnings,creditMineTaps,mineWalletRate} from '../web/mine-economy.js';
+import {ownedPrintStats} from '../web/battle-engine.js';
+import {collectionPower} from '../server/player-rankings.mjs';
+import {createRoleLookup} from '../server/discord-roles.mjs';
+import worker from '../dist/server/index.js';
+
+const start=Date.UTC(2026,11,14,10),admin='1490000000000000000',url='https://geodashkingdom.com';
+function world(t){
+ const {sqlite:s,DB}=openGameDatabase(':memory:');
+ t.after(()=>s.close());
+ const add=(name,level=16,elo=0,power=0,gems=1000000)=>{
+  const id=crypto.randomUUID(),discord=String(BigInt(admin)+BigInt(s.prepare('SELECT count(*) n FROM game_profiles').get().n));
+  const owner='discord:'+discord,w={...newWallet(),coins:2e8,gems,demonKeys:10,demonBanner:{},playerXp:playerXpAtLevel(level)};
+  s.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at,ranking_xp,collection_power) VALUES(?,?,?,?,?,?)').run(id,owner,JSON.stringify(w),start,w.playerXp,power);
+  s.prepare('INSERT INTO game_discord_profiles(discord_id,username,display_name) VALUES(?,?,?)').run(discord,name,name);
+  s.prepare('INSERT INTO game_pvp_players(player_id,elo) VALUES(?,?)').run(id,elo);
+  const cmd=(op='read',args={},now=start)=>DB.immediate(sql=>communityRequest(sql,owner,{panel:'clans',op,...args},now));
+  const wallet=()=>JSON.parse(s.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(id).wallet);
+  const post=async(path,body,status=200)=>{
+   const res=await worker.fetch(new Request(url+path,{method:body?'POST':'GET',headers:body?{Origin:url,'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined}),
+    {DB,guestOnly:true,discordEnabled:true,discordUser:discord,adminDiscordId:admin});
+   const json=await res.json();assert.equal(res.status,status,JSON.stringify(json).slice(0,240));return json;
+  };
+  return {id,cmd,wallet,post};
+ };
+ return {add,s};
+}
+
+test('Community route verifies the owner for reads and writes. Profile picks stay scoped to owned prints',async t=>{
+ const {add,s}=world(t),a=add('Owner',35),b=add('Visitor');
+ const path='/api/game?view=community';
+ for(const panel of ['quests','clans']){
+  assert.equal((await b.post(path,{panel,op:'read',admin:true},403)).error,comingSoon);
+  assert.equal((await b.post(path,{panel,op:'create',name:'Cheat',visibility:'public'},403)).error,comingSoon);
+ }
+ assert.equal((await a.post(path,{panel:'quests'})).quests.daily.list.length,6);
+ const made=await a.post(path,{panel:'clans',op:'create',name:'Skybound',visibility:'public'});
+ assert.equal(made.wallet.clanBonus.tier,0);
+ assert.equal(made.wallet.questBook,undefined);
+ assert.equal(b.wallet().clanBonus,undefined);
+ const id=123456;
+ s.prepare('INSERT INTO game_cards VALUES(?,?,?)').run(a.id,id,JSON.stringify({id,copies:1,row:[id,'Blue ridge','Creator','','','','Easy',2]}));
+ const find='/api/game?view=profile-card-search&q=creator';
+ assert.equal((await a.post(find))['profile-card-search'].items[0].title,'Blue ridge');
+ assert.deepEqual((await b.post(find))['profile-card-search'].items,[]);
+ const args={cards:[id],badges:[],flexes:'friends',badgeAudience:'private'};
+ const action='profile.showcase';
+ await a.post('/api/game',{action,args,requestId:crypto.randomUUID()});
+ assert.equal(a.wallet().social.flexes,'friends');
+ assert.equal(a.wallet().shareBadges,false);
+ await b.post('/api/game',{action,args,requestId:crypto.randomUUID()},400);
+ assert.equal(b.wallet().showcaseCards,undefined);
+});
+
+test('Clan access, membership costs, promotion boundaries, chat and ownership are transactional',t=>{
+ const {add}=world(t),a=add('A'),b=add('B',36),c=add('C',45),d=add('D',15),poor=add('Poor',24,0,0,1499);
+ const options={name:'Starlight',visibility:'private',level:30};
+ assert.throws(()=>poor.cmd('create',options));assert.equal(poor.wallet().coins,2e8);
+ assert.throws(()=>d.cmd('create',options));
+ const clan=a.cmd('create',options).clan.id;
+ assert.deepEqual([a.wallet().coins,a.wallet().gems,a.wallet().demonKeys],[1e8,998500,7]);
+ assert.equal(b.cmd().list.length,0);
+ assert.throws(()=>b.cmd('join',{clan}));
+ a.cmd('invite',{clan,player:'B'});assert.equal(b.cmd().list[0].invited,true);
+ assert.equal(b.cmd('join',{clan}).clan.count,2);
+ assert.throws(()=>b.cmd('expand',{clan,capacity:10}));
+ assert.throws(()=>b.cmd('settings',{clan,visibility:'public'}));
+ a.cmd('role',{clan,player:b.id,role:'trusted'});
+ b.cmd('invite',{clan,player:c.id});c.cmd('join',{clan});
+ assert.throws(()=>b.cmd('kick',{clan,player:c.id}));
+ a.cmd('role',{clan,player:b.id,role:'moderator'});
+ b.cmd('settings',{clan,visibility:'invite',elo:100});
+ assert.throws(()=>b.cmd('role',{clan,player:c.id,role:'coowner'}));
+ assert.throws(()=>b.cmd('kick',{clan,player:a.id}));
+ const chat={clan,message:'gg!',requestId:crypto.randomUUID()};
+ b.cmd('chat',chat);b.cmd('chat',chat);
+ assert.equal(a.cmd('chat',{clan}).chat.length,1);
+ assert.throws(()=>poor.cmd('chat',{clan}));
+ a.cmd('role',{clan,player:b.id,role:'coowner'});
+ b.cmd('role',{clan,player:c.id,role:'moderator'});
+ assert.throws(()=>b.cmd('role',{clan,player:c.id,role:'coowner'}));
+ assert.equal(b.cmd('expand',{clan,capacity:10}).clan.capacity,20);
+ assert.throws(()=>b.cmd('expand',{clan,capacity:10}));
+ assert.equal(b.wallet().gems,999000);
+ assert.throws(()=>a.cmd('leave',{clan}));
+ a.cmd('transfer',{clan,player:b.id,confirm:'Starlight'});
+ assert.equal(b.cmd().clan.role,'owner');
+ b.cmd('kick',{clan,player:c.id});
+ assert.equal(c.wallet().clanBonus,undefined);
+ a.cmd('leave',{clan});assert.equal(a.wallet().clanBonus,undefined);
+ b.cmd('leave',{clan,confirm:'Starlight'});assert.equal(b.cmd().clan,null);
+ assert.deepEqual([10,20,30,40,50,149,150].map(n=>expansion(n)?.gems),[1000,2000,3000,5000,7000,7000,undefined]);
+});
+
+test('Each clan tier uses three permanent totals, grants once per UTC day and removes bonuses on exit',t=>{
+ const {add,s}=world(t),a=add('A',16),b=add('B',34,2000,1e9),c=add('C',200,6500,29e9),d=add('D',250,13500,170e9);
+ const clan=a.cmd('create',{name:'Glacier',visibility:'public'}).clan.id;
+ const day=Math.floor(start/dayMs);
+ assert.equal(a.wallet().clanBonus.tier,0);
+ assert.throws(()=>a.cmd('claim',{clan,day}));
+ for(const [i,m] of [b,c,d].entries()){
+  assert.equal(m.cmd('join',{clan}).clan.tier,i+1);
+  assert.equal(a.wallet().clanBonus.power,tiers[i+1].boost);
+  const w=a.wallet(),at=start+i*dayMs;
+  a.cmd('claim',{clan,day:day+i},at);
+  assert.equal(a.wallet().gems,w.gems+tiers[i+1].gems);
+  assert.equal(a.wallet().demonKeys,w.demonKeys+tiers[i+1].keys);
+  assert.throws(()=>a.cmd('claim',{clan,day:day+i},at));
+ }
+ const w=a.wallet(),prior=w.playerXp;
+ awardPlayerXp(w,100);assert.equal(w.playerXp-prior,115);
+ assert.equal(creditMineTaps(w,110),125);
+ const print={id:12345,row:[12345,'Test','Tester',0,0,0,'Easy',2],copies:1};
+ const base=ownedPrintStats(print,{},'standard'),boosted=ownedPrintStats(print,w,'standard');
+ assert.equal(boosted.maxHp,Math.round(base.maxHp*1.26));assert.equal(boosted.attack,Math.round(base.attack*1.26));
+ assert.equal(collectionPower([print],w),collectionPower([print],{}));
+ w.mine={machines:{cursor:10},collectedAt:start,productionVersion:5};
+ assert.ok(Math.abs(mineEarnings(w,start+220000).coins-220*mineWalletRate(w))<.11);
+ d.cmd('leave',{clan});assert.equal(a.wallet().clanBonus.tier,2);
+ s.prepare('DELETE FROM game_profiles WHERE player_id=?').run(a.id);
+ assert.equal(b.wallet().clanBonus,undefined);
+});
+
+test('Adaptive quest rotation and immutable period claims include a level zero save',()=>{
+ assert.ok(new Set(questBank.map(g=>g.slice().sort().join('/'))).size>=150);
+ const w=newWallet();
+ const q=questView(syncQuests(w,'a',start));
+ assert.equal(q.daily.list.length,6);assert.equal(q.weekly.list.length,3);
+ assert.deepEqual(q.daily.list.map(item=>item.rank),[0,1,2,3,4,5]);
+ assert.deepEqual(questView(syncQuests(w,'a',start+dayMs)).weekly,q.weekly);
+ assert.notEqual(questView(syncQuests(w,'a',start+7*dayMs)).weekly.list[0].id,q.weekly.list[0].id);
+ const miner={...newWallet(),playerXp:playerXpAtLevel(40),mine:{machines:{cursor:125},collectedAt:start,productionVersion:5}};
+ let goal;
+ for(let i=0;!goal&&i<500;i++){
+  delete miner.questBook;syncQuests(miner,'miner'+i,start);
+  goal=miner.questBook.daily.list.find(q=>q.goals.some(g=>g.key==='coins'));
+ }
+ assert.ok(goal.goals.find(g=>g.key==='coins').target>=mineWalletRate(miner)*30);
+ const state=miner.questBook.daily.list[0];state.goals=[{key:'taps',target:10,value:0}];
+ const before=questStart(miner,'miner',start);
+ questFinish(miner,before,'mine.tap',{count:1000},{accepted:7,gain:5});
+ assert.equal(state.goals[0].value,7);
+ const id=questView(miner.questBook).daily.list[0].id;
+ assert.throws(()=>claimQuest(miner,id));
+ questFinish(miner,before,'mine.tap',{count:3},{accepted:3,gain:2});
+ claimQuest(miner,id);assert.throws(()=>claimQuest(miner,id));
+ assert.throws(()=>claimQuest(miner,q.daily.list[0].id));
+});
+
+test('New quests ignore stockpiled coins and include placed kingdom buildings',()=>{
+ const w={...newWallet(),playerXp:playerXpAtLevel(40),mine:{machines:{cursor:125},collectedAt:start-3600000,productionVersion:5},
+  kingdom:{forges:[{}],gemMines:[{}],houses:[{computer:{}}]}};
+ const found=new Set();
+ for(let i=0;i<400;i++){
+  delete w.questBook;
+  for(const group of Object.values(syncQuests(w,'miner'+i,start)))
+   for(const item of group.list)for(const goal of item.goals)found.add(goal.key);
+ }
+ for(const key of ['mana','stars','gems'])assert.ok(found.has(key),key);
+ const coin={key:'coins',target:1e15,value:0};
+ w.questBook.daily.list[0].goals=[coin];
+ const before=questStart(w,'miner',start);
+ assert.ok(before.mine.coins>0);
+ w.mine.collectedAt=start;
+ questFinish(w,before,'mine.tap',{}, {accepted:1,gain:4});
+ assert.equal(coin.value,4);
+ const next=questStart(w,'miner',start+60000);
+ w.mine.collectedAt=start+60000;
+ questFinish(w,next,'mine.collect',{});
+ assert.equal(coin.value,4+next.mine.coins);
+});
+
+test('Five paid invites add 75 exactly once. Pending invites and unrelated saves stay untouched',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'gdk-adjust-')),path=join(dir,'game.db');
+ t.after(()=>rmSync(dir,{force:true,recursive:true}));
+ const s=new DatabaseSync(path);
+ s.exec('CREATE TABLE game_schema_migrations(name TEXT PRIMARY KEY)');
+ for(const file of readdirSync('drizzle').filter(n=>n.endsWith('.sql')&&n<'0043').sort()){
+  s.exec(readFileSync('drizzle/'+file,'utf8'));s.prepare('INSERT INTO game_schema_migrations VALUES(?)').run(file);
+ }
+ for(const id of ['host','other'])s.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,0)').run(id,id,JSON.stringify({...newWallet(),demonKeys:80,demonBanner:{}}));
+ for(let i=0;i<6;i++)s.prepare("INSERT INTO game_invite_signups(identity_hash,inviter_id,paid_at) VALUES(?,'host',?)").run('invite'+i,i===5?null:start);
+ s.close();
+ for(let i=0;i<2;i++){
+  const {sqlite}=openGameDatabase(path);
+  assert.equal(JSON.parse(sqlite.prepare("SELECT wallet FROM game_profiles WHERE player_id='host'").get().wallet).demonKeys,155);
+  assert.equal(JSON.parse(sqlite.prepare("SELECT wallet FROM game_profiles WHERE player_id='other'").get().wallet).demonKeys,80);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM game_notifications WHERE referral_bonus=75').get().n,1);
+  sqlite.close();
+ }
+});
+
+test('Discord role lookup recognizes stylized tags and refreshes a removed role',async()=>{
+ let clock=0;
+ const lookup=createRoleLookup({token:'fixture',guildId:'1'},async url=>Response.json(url.includes('/members/')?
+  {roles:clock?['b']:['a','b'],user:{id:admin}}:{roles:[{name:'▶ YouTuber',id:'a'},{name:'Bug Hunter',id:'b'}]}),()=>clock);
+ assert.deepEqual((await lookup(admin)).badges,['youtuber','bug-hunter']);
+ clock+=46000;assert.deepEqual((await lookup(admin)).badges,['bug-hunter']);
+});

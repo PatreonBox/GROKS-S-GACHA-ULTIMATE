@@ -1,7 +1,7 @@
 import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
-import {conditionNames,copyCondition,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
+import {conditionNames,copyCondition,combatProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount,formatPackPrice} from './display-numbers.js';
 import {cardImageSources,levelImageSources,nextLevelImage,thumbnailPath} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
@@ -334,8 +334,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  const isEconomy=()=>['mine','upgrades','cubes','soon'].includes(view);
  function sectionNav(){
   const economy=isEconomy(),category=economy?'economy':'gacha';
+  const clanEntry='<button type="button" data-community="clans" aria-label="Clans, Lvl 16+, coming soon" aria-haspopup="dialog">'+
+   '<img src="/community-art/shield.webp" alt=""><span>'+gdText('Clans')+' <small>Lvl 16+</small></span>'+
+   '<img class="community-new" src="/community-art/new.png" alt="New"></button>';
   const links=tabLinks.filter(([id])=>['mine','upgrades','cubes','soon'].includes(id)===economy);
-  return '<nav class="arc-nav" data-group="'+category+'" aria-label="'+(economy?'Economy':'Gacha')+' sections">'+links.map(([key,name,short,icon])=>'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#'+category+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art"><span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+
+  return '<nav class="arc-nav" data-group="'+category+'" aria-label="'+(economy?'Economy':'Gacha')+' sections">'+links.map(([key,name,short,icon])=>(key==='soon'?clanEntry:'')+'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#'+category+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art"><span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+
    (key!=='cubes'&&featureLevel(key)?lockBadge(featureLevel(key),locked(key)):'')+'</a>').join('')+'</nav>';
  }
  function page(next,options={}){
@@ -637,7 +640,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const size=deal?'high':'small',shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
   const key=record&&(copy||leadCopy(record));
-  const combat=statsFor(row,key?copyProgress(record,wallet||{},key):undefined,undefined,shownFinish,key?copyCondition(record,key):paper?.condition);
+  const combat=statsFor(row,key?combatProgress(record,wallet||{},key):undefined,undefined,shownFinish,key?copyCondition(record,key):paper?.condition);
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
    (antimatter?'<span class="antimatter-label">'+ico('antimatter')+' Antimatter'+(antimatterCopies>1?' ×'+antimatterCopies:'')+'</span>':'')+
@@ -693,12 +696,12 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
      if(sold&&!data.result.card.copies)announce('Copy sold',{coins:paid});
      return data;
     },
-    onDetails:(c,key)=>openLevel(c.row,{serials:c.serials,serial:editionOf(key),owned:{playerLevel,training:copyProgress(c,wallet,key),finish:finishOf(key)}})
+    onDetails:(c,key)=>openLevel(c.row,{serials:c.serials,serial:editionOf(key),owned:{playerLevel,training:combatProgress(c,wallet,key),finish:finishOf(key)}})
    });
    return;
   }
   openLevel(row,{serials:owned?.serials,serial:Number(button.dataset.serial),odds:button.querySelector('.game-card-odds')?.title,finish:button.dataset.finish,
-   owned:owned&&{playerLevel,training:copyProgress(owned,wallet||{},leadCopy(owned)),finish:finishOf(leadCopy(owned))}});
+   owned:owned&&{playerLevel,training:combatProgress(owned,wallet||{},leadCopy(owned)),finish:finishOf(leadCopy(owned))}});
  }
  function observeArt(parent){
   const selector='img.scene-shot:not([data-card-artwork])';

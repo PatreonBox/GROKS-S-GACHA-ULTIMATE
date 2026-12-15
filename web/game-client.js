@@ -1,5 +1,6 @@
 import {packPresenceMs} from './pack-stock.js';
 import {renderPlayerMenu,setupPlayerMenu} from './account-menu.js';
+import {buildNotice} from './build-feedback.js';
 import {setupAdminTools} from './admin-tools.js';
 import {monitorGameAccess} from './game-maintenance.js';
 import {renderPlayerProgress} from './player-progress-view.js';
@@ -218,6 +219,8 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  banState=banned?banKey(bannedUntil):null;
  discordRequired=Boolean(requiresSignIn);
  canAdmin=Boolean(signedIn&&admin&&!banned);
+ const questLabel=document.querySelector('[data-quest-label]');
+ if(questLabel)questLabel.textContent=canAdmin?'View quests':'Coming soon';
  for(const button of document.querySelectorAll('[data-open-admin]'))button.hidden=!canAdmin;
  const adminPanel=document.getElementById('adminTools');
  if(!canAdmin&&adminPanel.open)adminPanel.close();
@@ -287,7 +290,31 @@ function deleteAccount(username){
  });
 }
 
+async function communityCall(input){
+ const request=async()=>{
+  const data=await exchange('/api/game?view=community',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(input),signal:AbortSignal.timeout(12000)});
+  if(data.wallet){
+   document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
+   updates?.postMessage('changed');
+  }
+  return data;
+ };
+ return input.op==='chat'?request():queue(request);
+}
 export function setupGameAdmin(sound){
+ document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-community]');
+  if(!button)return;
+  event.preventDefault();
+  if(!canAdmin){buildNotice('Coming soon in 110 Members in our server!',sound);return;}
+  button.disabled=true;
+  try{
+   const {openCommunity}=await import('./community.js');
+   openCommunity(button.dataset.community,communityCall,sound);
+  }catch(error){buildNotice(error.message,sound);}
+  finally{button.disabled=false;}
+ });
  setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
   launch:command=>exchange('/api/game?view=launch-reset',command?{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)
@@ -338,7 +365,7 @@ if (typeof document !== 'undefined') {
  });
  onOtherTab(event=>{if(event.data==='social')friends.refresh();});
  setupPlayerMenu({loadStats:()=>gameRead('profile'),loadShowcase:()=>gameRead('profile-showcase'),
-  searchCards:q=>gameRead('profile-card-search',{q}),saveShowcase:(kind,ids)=>gameCommand('profile.'+kind,{ids}),sendReport:body=>submit('/api/game/report',body),deleteAccount,
+  searchCards:(q,page)=>gameRead('profile-card-search',{q,page}),saveShowcase:draft=>gameCommand('profile.showcase',draft),sendReport:body=>submit('/api/game/report',body),deleteAccount,
   loadSettings:async()=>{
    const {profileHidden,shareKingdom,shareArcade,shareArmy,shareInvest,shareEconomy,rareRevealMinimum}=await gameRead('wallet');
    return {hidden:Boolean(profileHidden),shareKingdom:shareKingdom!==false,shareArcade:shareArcade!==false,shareArmy:shareArmy!==false,shareInvest:shareInvest===true,shareEconomy:shareEconomy!==false,rareRevealMinimum};
@@ -377,7 +404,7 @@ if (typeof document !== 'undefined') {
  const authError=document.getElementById('gameAuthError');
  if(url.searchParams.has('account_deleted')){
   url.searchParams.delete('account_deleted');
-  if(authError)authError.textContent='Your account was deleted. You can create another account with this Discord account in 3 days.';
+  if(authError)authError.textContent='Your account was deleted. You can create another account with this Discord account in 7 days.';
  }
  if(error){
   url.searchParams.delete('discord');

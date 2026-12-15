@@ -1,0 +1,248 @@
+/* The public entry points share the existing square GD cabinet rails. */
+body .daily-pair{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(8px,1.25vw,20px);margin:0 0 18px}
+body .daily-pair:has(#dailyRewardsEntry[hidden]){display:none}
+body .daily-pair .daily-menu-entry{position:relative;display:flex;align-items:center;min-width:0;gap:clamp(7px,1.2vw,18px);margin:0;padding:25px clamp(22px,2.3vw,34px);border-radius:0;background:linear-gradient(#a15b2f,#6b361f);color:#fff2cd;font-family:var(--game-font);box-shadow:0 4px #291105}
+body .daily-pair .daily-menu-entry:hover{filter:brightness(1.1)}
+body .daily-pair .daily-menu-status{white-space:nowrap;color:#ffe3bb;font:400 clamp(11px,1.2vw,17px)/1.2 var(--game-font)}
+body .daily-pair .daily-menu-entry[data-ready=true] .daily-menu-status{color:#bcff68}
+.daily-pair .daily-menu-status img{width:1.55em;object-fit:contain}
+body .daily-pair .daily-menu-copy strong{font-size:clamp(18px,2.1vw,32px)}
+body .daily-pair .daily-emblem,.quest-scroll{width:clamp(44px,5vw,68px);height:clamp(44px,5vw,68px);object-fit:contain}
+.quest-scroll{position:relative;display:inline-block;flex:none}
+.quest-scroll::before{content:"";display:block;position:absolute;inset:-50%;background:url('/community-art/quests.png') center/100% 100% no-repeat;clip-path:polygon(24% 39%,24% 30%,27% 25%,32% 23%,48% 25%,68% 23%,72% 24%,74% 32%,74% 56%,72% 69%,70% 74%,64% 75%,46% 74%,32% 75%,27% 73%,25% 67%,28% 58%,34% 55%,35% 42%,28% 42%)}
+body img.community-new{position:absolute;top:-8px;right:-5px;width:clamp(27px,2.8vw,43px);height:auto;pointer-events:none;z-index:2;transform:rotate(9deg)}
+body .daily-pair img.community-new{right:6px;top:3px}
+body .arc-heading .arc-nav[data-group=economy]:has([data-community]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+body .arc-nav [data-community=clans]{cursor:pointer;position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;background:linear-gradient(#34d6ff 0%,#0d82fa 50%,#0468e8 51%,#0648ba);box-shadow:inset 0 3px #ffffff7a,inset 0 -4px #09277d,0 0 0 2px #0c081b,0 0 0 4px white,0 5px 0 2px #111;background-clip:padding-box;color:white;border:1px solid #101329;border-radius:7px;font:400 clamp(11px,1.15vw,17px)/1 var(--game-font)}
+body .arc-nav [data-community=clans]>img:first-child{width:1.55em;height:1.55em}
+body .arc-nav [data-community=clans] small{color:#fff4a3;text-shadow:1px 2px #122050;white-space:nowrap}
+body .arc-nav [data-community=clans]:hover{filter:brightness(1.15)}
+body .profile-roles .role-youtuber{color:#ff575c!important;text-shadow:0 2px #630d13,-1px -1px #270e17,1px -1px #270e17;font:400 1rem/1 var(--game-font)}
+body .profile-roles .role-bug-hunter{color:#b5f657!important}
+body .profile-roles img,.bug-hunter-badge img{object-fit:contain}
+body :is(#playerProfile,#rankedProfile) .edit-pins{margin:12px 0 10px;min-height:52px;width:min(100%,365px);font-size:clamp(18px,2vw,25px);display:flex;justify-content:center;gap:10px;align-items:center}
+body .edit-pins img{height:1.5em;width:1.5em}
+body :is(#playerProfile,#rankedProfile) .profile-earned-badges li{border:2px solid #69a6d6;background:linear-gradient(#263a64,#101c3c);box-shadow:0 3px #120b21;padding:5px 12px}
+body :is(#playerProfile,#rankedProfile) .profile-earned-badges .achievement-badge{--badge-size:48px}
+body .vault .vault-progress .gd-text-art{font-size:clamp(14px,1.3vw,21px)}
+
+/* Shared modal frame. Inner lists scroll without moving the rail or close control. */
+body dialog.community-dialog{--gd-board-surface:linear-gradient(#a05b31,#6c361f);width:min(1050px,97vw);max-width:97vw;height:min(830px,94dvh);max-height:94dvh;padding:26px 27px 25px;margin:auto;overflow:hidden;font:400 16px/1.35 var(--game-font);color:#fff1d3;text-align:left;text-shadow:0 2px 1px #371a1b;box-sizing:border-box}
+body dialog.community-dialog[open]{display:flex;flex-direction:column;gap:12px}
+body dialog.community-dialog::backdrop{background:#070512c9;backdrop-filter:blur(4px)}
+.community-dialog :is(h2,h3,p,ol,ul){margin:0;padding:0}
+.community-dialog :is(h2,h3){line-height:1.15;color:white;font-family:var(--game-font);overflow-wrap:anywhere}
+.community-dialog h2{font-size:clamp(24px,3vw,35px);display:flex;align-items:center;gap:12px}
+.community-dialog h3{font-size:clamp(17px,2vw,22px)}
+.community-dialog :is(header,footer,.community-tools,.club-find,.club-price,.benefit-head,.quest-reset,.banner-choices){display:flex;align-items:center;flex-wrap:wrap;gap:12px;flex:none}
+body .community-dialog>header{position:static;background:none;border:0;box-shadow:none;padding:2px 0 0;flex-wrap:nowrap;width:auto}
+.community-dialog>header small{color:#ffdf81;font-size:14px}
+.community-dialog>header button{margin-left:auto;padding:0;flex:none;width:44px;height:44px}
+.community-dialog>header button img{width:100%;height:100%}
+.community-dialog>header .quest-scroll{width:40px;height:40px}
+.community-dialog input,.community-dialog select{min-width:0;max-width:100%;padding:10px;border-radius:5px;border:2px solid #d69750;background:#29191b;color:#fff5e0;font:400 16px/1.2 var(--game-font);box-sizing:border-box}
+.community-dialog input::placeholder{opacity:1;color:#e1b795}
+.community-dialog [aria-pressed=true].outline,.community-dialog :is(.primary,.outline){font:400 16px/1.15 var(--game-font);min-height:41px;padding:7px 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.community-dialog :is(.gd-ui-icon,.demon-key-icon){width:1.5em;height:1.5em;object-fit:contain;vertical-align:middle}
+.community-dialog button:disabled{cursor:default;opacity:.62}
+.community-dialog :is(button,input,select):focus-visible{outline:3px solid #6ff9ff;outline-offset:3px}
+.community-dialog .community-tools{padding:5px;gap:13px}
+.community-tools label,.community-dialog footer :last-child.primary,.community-dialog footer>button:last-child,.club-price>button{margin-left:auto}
+body .community-dialog .community-tools [aria-pressed=true]{background:linear-gradient(#cbff36 48%,#75cf13 49%);color:#183100;box-shadow:inset 0 -4px #468f0d,0 0 0 2px #150d04,0 0 0 4px white,0 5px 0 3px #21102a;text-shadow:none}
+.community-dialog footer{padding:3px 5px;flex-wrap:nowrap}
+.community-dialog [role=status]{min-width:0;font-size:15px;color:#ffdfa4}
+.community-dialog[aria-busy=true] :is(.community-content,.community-tools){pointer-events:none;opacity:.75}
+.community-content,.pin-layout{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#ffd56b #341929;padding:6px}
+.community-content{display:flex;flex-direction:column;gap:14px}
+.community-content>*{flex-shrink:0}
+.community-dialog .community-search{min-width:0;display:flex;align-items:center;gap:8px;border:2px solid #e4a559;border-radius:6px;background:#29191b;padding:0 10px}
+.community-dialog .community-search input{width:100%;background:none;border:0;padding-left:0}
+.community-dialog .community-search:focus-within{border-color:#8bf5ff}
+.community-dialog .community-search input:focus{outline:0}
+.community-search,.club-find>input{flex:1}
+body dialog.club-confirm{width:min(470px,95vw);height:auto;padding:36px;overflow:auto}
+.club-confirm form{display:grid;gap:20px}
+.club-confirm input{width:100%}
+.club-confirm label{overflow-wrap:anywhere}
+.pin-layout{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(245px,1fr);gap:12px;overflow:hidden}
+.pin-library,.pin-order{min-height:0;display:flex;flex-direction:column;gap:10px}
+.pin-library>.community-search{flex:none}
+.pin-order{background:#48251c;padding:12px;border:2px solid #bd7744}
+.pin-grid,.pin-order ol{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#ffd56b #341929}
+.pin-grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:10px;align-content:start;padding:3px}
+.pin-grid[data-kind=badges]{grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
+.pin-choice,.pin-order li{position:relative;min-width:0;display:flex;flex-direction:column;background:linear-gradient(145deg,#2c4988,#15223b);border:2px solid #659dd4;border-radius:6px;text-align:left;padding:6px;color:white;box-shadow:0 3px #221118;gap:4px;font:400 15px/1.2 var(--game-font)}
+.pin-choice:hover,.pin-choice[aria-pressed=true],.pin-order li.swapping{border-color:#bfff38;background:linear-gradient(#487b2a,#164832)}
+.pin-choice b,.pin-choice small,.pin-order button>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.pin-choice>small{color:#c0defa;font:600 13px/1.3 system-ui}
+.pin-choice>i{position:absolute;top:5px;right:5px;min-width:26px;height:26px;background:#0a1e38;border-radius:5px;display:grid;place-items:center;color:#d2ff64;font-style:normal}
+.pin-print{position:relative;display:block;width:100%;aspect-ratio:16/10;overflow:hidden;background:#102244}
+.pin-print>img{width:100%;height:100%;object-fit:cover}
+.pin-print>span,.pin-print>small{display:flex;align-items:center;gap:3px;position:absolute;left:0;top:0;background:#0a0728dd;padding:3px;font-size:11px;line-height:1}
+.pin-print>span img{width:18px;height:18px;object-fit:contain}
+.pin-print>small{top:auto;bottom:0;left:auto;right:0;color:#ffe46f}
+.pin-order ol{display:grid;gap:9px;margin-bottom:auto}
+.pin-order li{padding:4px}
+.pin-order li.pin-auto{padding:14px;color:#acdcff}
+.pin-order li button{color:white;font:400 14px/1.2 var(--game-font);text-align:left;border:0;box-shadow:none;border-radius:4px;background:#0c193b96;padding:3px;display:flex;align-items:center;min-width:0;gap:5px}
+.pin-order button>em{font-style:normal;color:#ffdd62}
+.pin-order li button:hover{background:#204b83}
+.pin-order .pin-print{width:63px;flex:none}
+.pin-order .pin-print :is(span,small),.pin-order button>small{display:none}
+.pin-order li>div,.pin-pages{display:flex;justify-content:center;align-items:center;gap:9px}
+.pin-order li>div button{width:32px;height:27px;justify-content:center}
+.pin-pages{font-size:14px;flex:none}
+.pin-choice .profile-earned-badges,.pin-order .profile-earned-badges{margin:0;gap:0}
+.pin-choice .profile-earned-badges li,.pin-order .profile-earned-badges li{display:flex;flex-direction:row;border:0;box-shadow:none;background:none;font-size:13px;padding:2px 16px 2px 1px}
+.pin-choice .achievement-badge{--badge-size:50px}
+
+/* Quest rows and clan interiors */
+.community-dialog .quest-reset{color:#ffdc89;gap:7px}
+.quest-reset b{margin-left:auto}
+.quest-list,.club-roster,.club-cards{display:grid;gap:11px}
+.quest-card,.club-roster article,.club-form,.benefit-grid article,.club-chat,.club-cards>div{border:2px solid #c2834e;border-radius:6px;background:#48251b;box-shadow:0 3px #321817;padding:14px}
+.quest-card{--face:#5af1fc;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:15px;background:linear-gradient(112deg,#1d3364,#111b39);border-color:#4e7ca5;border-left:5px solid var(--face);padding:12px}
+.quest-card[data-rank="1"]{--face:#82ff4f}
+.quest-card[data-rank="2"]{--face:#ffd44c}
+.quest-card[data-rank="3"]{--face:#ff783e}
+.quest-card[data-rank="4"]{--face:#fe68ed}
+.quest-card[data-rank="5"]{--face:#ff4444}
+.quest-card[data-ready=true]{border-color:#aff34f}
+.quest-card[data-claimed=true]{opacity:.74}
+.quest-face{display:grid;place-items:center;color:var(--face);gap:5px;font-size:14px}
+.quest-face img{width:50px;height:50px;object-fit:contain;filter:drop-shadow(0 3px #050b14)}
+.quest-goal{display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:7px;row-gap:4px;margin-top:10px;color:#e3f3ff;font-size:14px}
+.quest-goal b{color:#ffe07e;font-size:14px}
+.quest-goal>div{grid-column:1/-1;height:9px;background:#091223;box-shadow:0 0 0 1px #7997ae,inset 0 2px #0007;border-radius:3px;overflow:hidden}
+.quest-goal i{display:block;height:100%;background:repeating-linear-gradient(115deg,#27b7fd 0 12px,#2cdbff 12px 24px);box-shadow:inset 0 2px #ffffff80}
+[data-ready=true] .quest-goal i,[data-unlocked=true] .quest-goal i{background:#83ef2e}
+.quest-loot{display:grid;justify-items:end;gap:12px;min-width:157px}
+.quest-loot button{width:100%}
+.prize,.club-value,.club-stats,.club-stats>span,.benefit-daily,.benefit-grid h3,.permission-row,.club-roster article span{display:flex;align-items:center;gap:6px}
+.prize,.club-stats,.benefit-daily,.club-price{flex-wrap:wrap;gap:12px;color:#ffe589}
+.club-value,.club-stats>span{white-space:nowrap}
+.club-stats{gap:8px 20px;font-size:15px}
+.club-hero,[data-banner]{--b1:#244692;--b2:#12183e;--banner-tint:#21346d;background:linear-gradient(120deg,transparent 55%,#ffffff0c 55% 68%,transparent 68%),linear-gradient(104deg,var(--b1),var(--b2) 72%,var(--banner-tint))}
+[data-banner=aurora]{--b1:#13877d;--b2:#32286f}
+[data-banner=ice]{--b1:#1874ba;--b2:#054161}
+[data-banner=volcano]{--b1:#bc4a11;--b2:#490a2e}
+[data-banner=galaxy]{--b1:#9533ce;--b2:#29074b}
+[data-banner=sunrise]{--b1:#d76d00;--b2:#951e52}
+[data-banner=emerald]{--b1:#068047;--b2:#063334}
+.club-hero{position:relative;display:grid;grid-template-columns:85px minmax(0,1fr) auto;align-items:center;gap:15px;padding:14px;border:3px solid #6cd4ff;box-shadow:0 4px #08102d,inset 0 3px #ffffff40;border-radius:7px}
+.club-hero>img{width:100%;filter:drop-shadow(0 4px #080627)}
+.club-hero h3{font-size:clamp(24px,3vw,36px);color:#fff;text-shadow:0 3px #10152e;margin:4px 0 10px}
+.club-hero p{margin-bottom:9px;color:#c1eeff;overflow-wrap:anywhere}
+.club-hero small,.club-roster small{color:#9debff;font-size:14px}
+.community-dialog .benefit-link,.community-dialog .member-link{border:none;background:transparent;box-shadow:none;padding:2px;font:400 16px/1.1 var(--game-font);color:white;overflow-wrap:anywhere}
+.community-dialog .benefit-link{display:grid;justify-items:center;gap:7px}
+.tier-medal{display:inline-grid;width:74px;place-items:center;font-size:23px;flex:none}
+.tier-medal>*{grid-area:1/1}
+.tier-medal img{width:100%;filter:drop-shadow(0 3px #180c14)}
+.tier-medal .gd-text-art{position:relative;z-index:1;line-height:1}
+.community-dialog .member-link{display:flex;align-items:center;gap:8px;text-align:left;font-size:19px}
+.member-link .gd-ui-icon{width:15px}
+.club-roster article{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:14px;align-items:center}
+.club-roster article:nth-child(odd){background:#60301f}
+.club-roster article>div{min-width:0}
+.club-entry,.club-empty{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px}
+.club-empty{flex-direction:column;padding:30px;color:#ffdfb6}
+.club-empty img.gd-ui-icon{width:110px;height:110px}
+.club-find{padding:3px;flex-wrap:nowrap}
+.club-fields,.benefit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.club-fields label,.club-form,.club-confirm label{display:grid;gap:8px;min-width:0}
+.club-form{gap:18px;padding:18px}
+.club-form p,.club-wide{color:#ffdeba}
+.club-wide{grid-column:1/-1}
+.club-min{grid-template-columns:repeat(4,minmax(0,1fr))}
+.club-price{border-top:1px solid #dc9556;padding:15px 4px 4px}
+.banner-choices label{display:flex;align-items:center;gap:4px;padding:9px;box-shadow:0 0 0 1px #79c6ff;cursor:pointer}
+.banner-choices input{accent-color:#66ef07}
+.benefit-grid article{background:linear-gradient(#223453,#15223a);border-color:#668bb5}
+.benefit-grid [data-active=true]{border-color:#bbfc4f;background:linear-gradient(#265d42,#143845)}
+.benefit-grid h3{margin-bottom:12px}
+.benefit-grid h3 small{font-size:13px;color:#b8e6ff;margin-left:auto}
+.benefit-grid [data-unlocked=true] small{color:#c9f87b}
+.benefit-daily{margin:14px 0;padding:10px;background:#080f2077;border-radius:4px}
+.permission-row{gap:20px}
+.permission-row button{flex:0 0 185px}
+.community-content .club-chat{flex:1;min-height:140px;overflow:auto;background:#26171b}
+.club-chat article{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:9px;border-bottom:1px solid #865944}
+.club-chat article p{width:100%;font:600 17px/1.4 system-ui;white-space:pre-wrap;overflow-wrap:anywhere}
+.club-chat article small{color:#bcdaef}
+.club-chat button[data-act]{margin-left:auto;font-size:12px}
+@media(max-width:800px){
+ body .daily-pair .daily-menu-entry{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;padding:24px 20px}
+ body .daily-pair .daily-menu-copy strong{font-size:clamp(13px,2.65vw,20px)}
+ body .daily-pair .daily-menu-status{grid-column:2;margin:0;white-space:normal;text-align:left}
+ .daily-pair .daily-emblem,.daily-pair .quest-scroll{grid-row:span 2}
+ .club-roster article{grid-template-columns:repeat(3,minmax(0,1fr));font-size:14px;gap:6px}
+ .club-roster article>div{grid-column:1/-1}
+ .club-hero{grid-template-columns:55px minmax(0,1fr) auto;gap:7px;padding:10px}
+ .club-hero .club-stats{gap:4px 8px;font-size:13px}
+ .benefit-grid,.club-fields{grid-template-columns:1fr}
+ .club-min{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pin-layout{grid-template-columns:minmax(0,1.5fr) minmax(185px,1fr)}
+ .pin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body .arc-heading .arc-nav[data-group=economy]:has([data-community]){gap:9px}
+}
+@media(max-width:620px){
+ body .daily-pair{gap:5px}
+ body .daily-pair .daily-menu-entry{grid-template-columns:1fr;justify-items:center;padding:19px 12px;text-align:center;gap:3px}
+ body .daily-pair .daily-menu-status{grid-column:1;font-size:11px}
+ body .daily-pair .daily-menu-status img{width:14px}
+ body .daily-pair .daily-menu-copy strong{font-size:clamp(11px,3.2vw,17px)}
+ body .daily-pair .daily-emblem,body .quest-scroll{height:35px;width:35px}
+ body .arc-heading .arc-nav[data-group=economy]:has([data-community]){grid-template-columns:repeat(6,minmax(0,1fr))}
+ body .arc-heading .arc-nav[data-group=economy]:has([data-community])>*{grid-column:span 2}
+ body .arc-heading .arc-nav[data-group=economy]:has([data-community])>:nth-last-child(-n+2){grid-column:span 3}
+ body .arc-nav [data-community=clans]{min-height:48px}
+ body dialog.community-dialog{font-size:14px;padding:20px 16px;height:96dvh;max-height:96dvh;gap:7px}
+ .community-dialog>header small{display:none}
+ .community-dialog>header button{width:34px;height:34px}
+ .community-dialog :is(.outline,.primary),.community-dialog .community-tools [aria-pressed=true].outline{font-size:13px;min-height:34px;padding:5px 8px}
+ .community-dialog .community-tools{gap:10px}
+ .community-dialog footer{gap:9px;flex-wrap:wrap}
+ .community-dialog [role=status]{font-size:12px;flex:1}
+ .community-tools label{margin-left:0;display:flex;align-items:center;gap:6px}
+ .community-tools select{font-size:14px;padding:4px 8px}
+ .community-content,.pin-layout{padding:4px}
+ .quest-list{gap:8px}
+ .quest-card{grid-template-columns:55px minmax(0,1fr);gap:9px;padding:9px}
+ .quest-loot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+ .quest-loot button{width:auto}
+ .quest-face img{width:40px;height:40px}
+ .quest-face,.quest-goal,.quest-goal b{font-size:12px}
+ .quest-reset{font-size:12px}
+ .pin-layout{display:flex;flex-direction:column-reverse;gap:8px}
+ .pin-order{padding:6px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px}
+ .pin-order ol{display:flex;grid-column:1/-1;padding-bottom:6px}
+ .pin-order li{flex:0 0 143px}
+ .pin-order li.pin-auto{flex:1;padding:7px;font-size:13px}
+ .pin-order button[data-auto]{grid-column:2;grid-row:1;min-height:25px;font-size:11px}
+ .pin-order .pin-print{width:40px}
+ .pin-order h3{font-size:14px}
+ .pin-library{flex:1}
+ .pin-choice{font-size:13px}
+ .pin-print>span{font-size:9px}
+ .club-hero{grid-template-columns:minmax(0,1fr) auto}
+ .club-hero>img{display:none}
+ .club-hero h3{font-size:21px}
+ .tier-medal{width:55px;font-size:18px}
+ .community-dialog .benefit-link{font-size:12px}
+ .club-roster article,.club-form,.club-cards>div,.benefit-grid article{padding:10px}
+ .club-roster article span{font-size:12px}
+ .club-roster article>button{grid-column:1/-1}
+ .permission-row{gap:10px;display:grid;grid-template-columns:1fr}
+ .benefit-grid .club-stats{font-size:13px;gap:6px}
+}
+@media(max-height:510px){
+ .community-dialog .pin-layout{display:grid;grid-template-columns:minmax(0,1fr) 38%;overflow:auto}
+ .community-dialog .pin-order,.community-dialog .pin-library{display:flex;height:100%;flex-direction:column}
+ .community-dialog .pin-order ol{display:grid}
+ body dialog.community-dialog{gap:4px;max-height:99dvh}
+ .community-dialog h2{font-size:21px}
+ .community-dialog>header button{height:30px;width:30px}
+ .community-dialog .community-tools button{font-size:12px;min-height:30px;padding:3px 8px}
+}
+

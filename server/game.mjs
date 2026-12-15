@@ -33,6 +33,8 @@ import {bestCardShowcase,kingdomShowcase,showcaseCards} from './player-showcases
 import {GameRequestError,one,reject,isUuid} from './game-http.mjs';
 import {launchReset} from './launch-reset.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
+import {comingSoon,communityRequest,refreshTier} from './community.mjs';
+import {questStart,questFinish} from './quests.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
 import {adminArenaRank,pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
 import {trading} from './trading.mjs';
@@ -154,7 +156,7 @@ async function savePackPresence(db,owner,{tab,visible}){
 }
 
 function visibleWallet(wallet){
- const {tapLimit,minePlayerXp,drills,remixRun,puzzleRun,armyRun,armyReceipt,difficultyRun,playtimeSession,...review}=wallet;
+ const {questBook,tapLimit,minePlayerXp,drills,remixRun,puzzleRun,armyRun,armyReceipt,difficultyRun,playtimeSession,...review}=wallet;
  const feedReservations=activeFeedCopies(wallet);
  const now=Date.now();
  const difficultyResume=difficultyRun?.seq>0?{id:difficultyRun.cardId,name:difficultyRun.name,score:difficultyRun.board.score}:null;
@@ -192,7 +194,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
  const records=!powerIsCurrent(record)||cachedRep==null?await inventory(db,record.player_id):null;
  return {...publicGameStats(wallet),look:equippedLook(wallet),badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
   mine:mineWalletRate(wallet),coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
-  ...(showBadges&&record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
+  ...(showBadges&&!roles?.badges?.includes('bug-hunter')&&record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
   power:powerIsCurrent(record)?record.collection_power:collectionPower(records,wallet),
   campaignTotal:campaignStages.length,
@@ -373,6 +375,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const changes=new Map(),now=Date.now(),priorRewards=beforeReward(wallet);
   if(['army.begin','arena.begin'].includes(action)&&await hasArenaMatch(db,record.player_id))
    reject('Retreat or finish your active PvP match first.',409);
+  const track=administrator&&!admin?questStart(wallet,record.player_id,now):null;
   const priorOpening=wallet.lastPull?.id,priorRemix=wallet.remixRun;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish','difficulty.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
@@ -468,6 +471,9 @@ async function play(db,session,command,getPool,hasArt,administrator){
    power=collectionPower(records,wallet,changes);
    if(changes.size||!powerIsCurrent(record))rep=updatedCollectionRep(records,changes,powerIsCurrent(record)?rep:null);
   }
+  if(track)questFinish(wallet,track,action,args,result);
+  if(administrator&&(reset||wallet.clanBonus&&(power!==record.collection_power||!passiveMine)))
+   db.immediate(sql=>refreshTier(sql,record.player_id,wallet,power,now));
   const opening=wallet.lastPull?.id!==priorOpening?wallet.lastPull:undefined;
   const editions=await editionDraft?.resolve(db,changes,opening,
    action==='card.merge'?wallet.lastMerge:null);
@@ -636,6 +642,15 @@ export function gameRoutes(readJson,hasArt){
    }
    if(isTransfer&&!account.browserSaveTransfer)reject('Browser save imports are closed. Use your online save.',403);
    const session=await identity(request,db,initial,owner);
+   if(url.pathname==='/api/game'&&view==='community'){
+    if(!admin)reject(comingSoon,403);
+    if(request.method!=='POST')reject('Method not supported.',405);
+    const input=await readBody(request,4096);
+    if(!input||typeof input!=='object'||Array.isArray(input))reject('Choose a preview.');
+    const data=db.immediate(sql=>communityRequest(sql,owner,input));
+    if(data.wallet)data.wallet=visibleWallet(data.wallet);
+    return json(data);
+   }
    if(url.pathname==='/api/game'&&view==='pack-presence'){
     if(request.method!=='POST')reject('Method not supported.',405);
     return json(await savePackPresence(db,session.owner,await readBody(request,1024)));
@@ -837,15 +852,21 @@ export function gameRoutes(readJson,hasArt){
     const wallet=JSON.parse(record.wallet),cards=await profileCards(await inventory(db,record.player_id),wallet);
     const earned=earnedProfileBadges(wallet);
     return json({'profile-showcase':{cards,cardIds:(wallet.showcaseCards||[]).filter(id=>cards.some(card=>card.id===id)),
-     badgeIds:wallet.showcaseBadges||[],badges:selectedProfileBadges(wallet,earned),earned,shareBadges:wallet.shareBadges!==false}});
+     badgeIds:wallet.showcaseBadges||[],badges:selectedProfileBadges(wallet,earned),earned,shareBadges:wallet.shareBadges!==false,
+     flexes:wallet.social?.flexes??(wallet.shareBestCard===false?'private':'anyone'),
+     badgeAudience:wallet.social?.badges??(wallet.shareBadges===false?'private':'anyone')}});
    }
    if(view==='profile-card-search'){
-    const term=(url.searchParams.get('q')||'').trim().slice(0,100);
-    const {results}=await db.prepare(`SELECT level_id AS id,json_extract(card,'$.row[1]') AS title
-     FROM game_cards WHERE player_id=? AND json_extract(card,'$.copies')>0
-     AND (instr(lower(json_extract(card,'$.row[1]')),lower(?))>0 OR CAST(level_id AS TEXT)=?)
-     ORDER BY title COLLATE NOCASE,level_id LIMIT 40`).bind(record.player_id,term,term).all();
-    return json({'profile-card-search':results});
+    const term=(url.searchParams.get('q')||'').trim().slice(0,100).toLowerCase();
+    const page=Math.max(0,Math.min(5000,parseInt(url.searchParams.get('page'),10)||0));
+    const {results}=await db.prepare(`SELECT level_id AS id,json_extract(card,'$.row[1]') AS title,
+     json_extract(card,'$.row[2]') AS creator,json_extract(card,'$.row[6]') AS difficulty,
+     json_extract(card,'$.copies') AS copies,json_extract(card,'$.holoCopies') AS holo,
+     json_extract(card,'$.antimatterCopies') AS antimatter FROM game_cards WHERE player_id=? AND copies>0
+     AND (?='' OR instr(lower(title),?)>0 OR instr(lower(creator),?)>0 OR instr(lower(difficulty),?)>0 OR CAST(level_id AS TEXT)=?)
+     ORDER BY title COLLATE NOCASE,level_id LIMIT 25 OFFSET ?`).bind(record.player_id,term,term,term,term,term.replace(/^#/,''),24*page).all();
+    return json({'profile-card-search':{more:results.length>24,items:results.slice(0,24).map(row=>({...row,
+     title:row.title||'Level '+row.id,...(hasArt(row.id)?{art:'/assets/shots/'+row.id+'.webp'}:{})}))}});
    }
    if(view==='profile')return json({profile:{...await profileStats(db,record,await getCollectibleIds(),{
     adminOwner,discordOnly:requiresSignIn,admin,discordRoles:env.discordRoles,testRankingOwners:env.testRankingOwners,rankHidden:env.playerLeaderboardHidden&&!env.testRankingOwners

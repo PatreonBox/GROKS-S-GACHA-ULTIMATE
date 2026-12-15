@@ -1,6 +1,6 @@
 import {achievementBoost} from './achievement-boosts.js';
 import {gemBalance,gemTenths} from './card-economy.js';
-import {changeCoins,coinDivisor,coinLimit,coinPrice,roundCoins} from './coin-economy.js';
+import {earnCoins,changeCoins,coinDivisor,coinLimit,coinPrice,roundCoins} from './coin-economy.js';
 import {mineIcon,mineSkills,scratchArt} from './mine-skills.js';
 
 export {mineSkills};
@@ -66,7 +66,7 @@ export function creditMineTaps(wallet,count){
  // Carry fractions of a tenth so eleven single taps pay the same as a batch.
  const credit=count*(coinDivisor+tapBonusTenths(wallet.mine))*10+(wallet.mineTapCarry||0);
  wallet.mineTapCarry=credit%11;
- return changeCoins(wallet,Math.floor(credit/11)/coinDivisor);
+ return earnCoins(wallet,Math.floor(credit/11)/coinDivisor);
 }
 const ownRequirement=(machine,count)=>'Own '+count+' '+(count===1?machine.name:machine.plural||machine.name+'s');
 
@@ -101,7 +101,7 @@ function baseMineRate(mine,boost,version){
 export function mineRate(mine,boost=0,version=mineProductionVersion){
  return baseMineRate(mine,boost,version)*(version<5?1:mineIncomeRatio);
 }
-export const mineWalletRate=wallet=>mineRate(wallet.mine,achievementBoost(wallet,'mine'));
+export const mineWalletRate=wallet=>mineRate(wallet.mine,achievementBoost(wallet,'mine'))*((100+(wallet.clanBonus?.coins||0))/100);
 export function mineUnlockProgress(mine){
  const machine=mineMachines.find(item=>!machineOwned(mine,item.id));
  if(!machine)return null;
@@ -154,8 +154,9 @@ export function mineEarnings(wallet,now=Date.now()){
  const unitsPerRemainder=unitsPerTenth/1000;
  const partial=rate*(elapsed%periodMs)*(unitsPerTenth/periodMs)+Math.round((mine.remainder||0)*unitsPerRemainder);
  const tenths=rate*periods+Math.floor(partial/unitsPerTenth);
- const coins=roundCoins(Math.min(coinLimit-wallet.coins,tenths/coinDivisor));
- return {coins,elapsed,remainder:(partial%unitsPerTenth)/unitsPerRemainder};
+ const extra=tenths*(wallet.clanBonus?.coins||0)+(mine.clanCarry||0);
+ const coins=roundCoins(Math.min(coinLimit-wallet.coins,(tenths+Math.floor(extra/100))/coinDivisor));
+ return {coins,elapsed,...(extra?{clanCarry:extra%100}:{}),remainder:(partial%unitsPerTenth)/unitsPerRemainder};
 }
 export function checkpointProduction(wallet,now,receipt,{online=true}={}){
  const mine=wallet.mine;
@@ -165,6 +166,7 @@ export function checkpointProduction(wallet,now,receipt,{online=true}={}){
   }
   mine.collectedAt=now;
   mine.remainder=receipt.remainder;
+  if(receipt.clanCarry!==undefined)mine.clanCarry=receipt.clanCarry;
   mine.productionVersion=mineProductionVersion;
  }
 }

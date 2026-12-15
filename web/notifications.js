@@ -9,8 +9,9 @@ const kindContent={
  'friend-declined':['Request declined','remove',name=>(name||'A player')+' declined your friend request.'],
  'friend-cancelled':['Request cancelled','remove',name=>(name||'A player')+' cancelled their friend request.'],
  'friend-removed':['Friend removed','remove',name=>(name||'A player')+' is no longer on your friends list.'],
- 'invite-gift':['Welcome gift','demonKey',()=>'+3 Demon Keys for joining through a friend’s invite.'],
- 'referral':['Friend joined','demonKey',name=>'+10 Demon Keys for inviting '+(name?'@'+name:'a new player')+'.'],
+ 'invite-adjustment':['Invite bonus increased','demonKey',(_,n)=>'+'+n+' Demon Keys for '+(n/15)+' previous invite'+(n===15?'':'s')+'. Each is now worth 25 keys.'],
+ 'invite-gift':['Welcome gift','demonKey',(_,n=5)=>'+'+n+' Demon Keys for joining through a friend’s invite.'],
+ 'referral':['Friend joined','demonKey',(name,n=25)=>'+'+n+' Demon Keys for inviting '+(name?'@'+name:'a new player')+'.'],
  'trade-request':['New trade request','exchange',name=>(name||'A player')+' sent you a trade offer.'],
  'trade-accepted':['Trade accepted','check',name=>(name||'The other player')+' accepted your trade.'],
  'trade-declined':['Trade declined','cross',name=>(name||'The other player')+' declined your trade.'],
@@ -47,7 +48,7 @@ function noticeItem(notice){
  const art=social?'<img src="/interface-art/friends/'+icon+'.png" alt="">':ico(icon);
  link.innerHTML='<i class="notification-kind" aria-hidden="true">'+art+'</i><span class="notification-detail"><b></b><small></small><time></time></span>'+(!notice.read?'<mark aria-label="Unread"></mark>':'');
  link.querySelector('b').textContent=heading;
- link.querySelector('small').textContent=description(notice.playerName);
+ link.querySelector('small').textContent=description(notice.playerName,notice.amount);
  const at=new Date(notice.createdAt),time=link.querySelector('time');
  time.dateTime=at.toISOString();time.textContent=timeFormat.format(at);
  item.append(link);

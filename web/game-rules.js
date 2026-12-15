@@ -3,7 +3,7 @@ import {beginPuzzle,finishPuzzle} from './puzzle-rules.js';
 import {creditArcadeKeys} from './arcade-keys.js';
 import {tutorialDraws,startTutorial,tutorialPull,prepareTutorialBattle,tutorialVictory,finishTutorialStep,skipTutorial} from './tutorial-rules.js';
 import {handleOwnedCopy} from './card-handling.js';
-import {anchorCopy,copyProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
+import {anchorCopy,combatProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
 import {armyPrint,squadFinishes,squadPrint} from './squad-print.js';
 import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
@@ -303,6 +303,14 @@ const rules={
   awardPlayerXp(w,towerExperience(tower.level));
   return {tower};
  }},
+ 'profile.showcase':{cards:true,run:({w,records,args})=>{
+  const {cards,badges,flexes,badgeAudience}=args;
+  requireRule([flexes,badgeAudience].every(v=>['private','anyone','friends'].includes(v)),'Choose who may see your showcase.');
+  saveShowcaseIds(w,'showcaseCards',cards,new Set(records.filter(c=>c.copies>0).map(c=>c.id)),cardShowcaseLimit);
+  saveShowcaseIds(w,'showcaseBadges',badges,new Set(earnedProfileBadges(w).map(b=>b.id)),badgeShowcaseLimit);
+  w.social={...w.social,flexes,badges:badgeAudience};
+  w.shareBestCard=flexes!=='private';w.shareBadges=badgeAudience!=='private';
+ }},
  'profile.cards':{cards:true,run:({w,records,args})=>{
   const owned=new Set(records.filter(card=>card.copies>0).map(card=>card.id));
   saveShowcaseIds(w,'showcaseCards',args.ids,owned,cardShowcaseLimit);
@@ -461,7 +469,7 @@ const rules={
   requireRule(!campaign||stageUnlocked(w,tier),'Clear the previous campaign stage first.');
   requireRule(enemies.length===4&&enemies.every(Boolean),'The opposing squad could not load.');
   w.squad=[...ids];
-  const training=Object.fromEntries(ids.map(id=>[id,copyProgress(owned.get(id),w,preferredCopy(owned.get(id),w.squadFinishes?.[id]))]));
+  const training=Object.fromEntries(ids.map(id=>[id,combatProgress(owned.get(id),w,preferredCopy(owned.get(id),w.squadFinishes?.[id]))]));
   const prints=Object.fromEntries(ids.map(id=>[id,squadPrint(owned.get(id),w.squadFinishes?.[id])]));
   w.battle=makeBattle(allies,enemies,campaign?stageFor(tier).tier:tier,randomUnit,training,prints,{campaign});
   w.squadFinishes=Object.fromEntries(w.battle.allies.map(unit=>[unit.id,unit.finish]));

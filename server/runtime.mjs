@@ -193,7 +193,7 @@ async function titleScreen(request,restricted,account){
  const code=new URL(request.url).searchParams.get('ref')?.replace(/[-\s]/g,'').toLowerCase();
  const invite=/^[a-f0-9]{20}$/.test(code||'')&&inviteHost(sqlite,code,launch?.status==='scheduled');
  const url=publicUrl.origin+'/'+(invite?'?ref='+code:'');
- const title=invite?'GDKingdom | Friend Invite · +3 Demon Keys':'GDKingdom | A Geometry Dash Fan Game';
+ const title=invite?'GDKingdom | Friend Invite · +5 Demon Keys':'GDKingdom | A Geometry Dash Fan Game';
  const description='Gather all the levels (Including Easy-Insane and ILL Levels!) Fight with them, Play minigames with your friends! Multiplayer, Grow your kingdom!';
  const image=publicUrl.origin+'/title/kingdom-share.jpg';
  const preview=`<meta name="description" content="${description}">

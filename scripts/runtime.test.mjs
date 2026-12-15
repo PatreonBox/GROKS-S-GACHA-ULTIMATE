@@ -1384,7 +1384,7 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
  }finally{sqlite.close();}
 });
 
-test('Discord account deletion removes the save and sessions, and blocks recreation for three days',async t=>{
+test('Discord account deletion removes the save and sessions, and blocks recreation for seven days',async t=>{
  const {DB,sqlite}=openGameDatabase(':memory:');
  t.after(()=>sqlite.close());
  const user='1480000000000000021',friend='1480000000000000022';
@@ -1426,8 +1426,8 @@ test('Discord account deletion removes the save and sessions, and blocks recreat
  assert.equal(lookup(token).id,user);
  const start=Date.now(),deleted=await remove('fixture.user');
  assert.equal(deleted.status,200);
- const {availableAt}=await deleted.json(),threeDays=3*24*60*60*1000;
- assert.ok(availableAt>=start+threeDays&&availableAt<=Date.now()+threeDays);
+ const {availableAt}=await deleted.json(),sevenDays=7*24*60*60*1000;
+ assert.ok(availableAt>=start+sevenDays&&availableAt<=Date.now()+sevenDays);
  assert.ok(deleted.headers.getSetCookie().every(cookie=>cookie.includes('Max-Age=0')));
  assert.equal(lookup(token),null);
  assert.equal(lookup(backup),null);
@@ -3427,7 +3427,7 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
   };
   const invite=await read('/?ref='+code+'&extra=ignore-this');
   assert.ok(invite.includes('property="og:url" content="'+publicOrigin+'/?ref='+code+'"'));
-  assert.match(invite,/og:title" content="[^"]+\+3 Demon Keys/);
+  assert.match(invite,/og:title" content="[^"]+\+5 Demon Keys/);
   assert.match(invite,/data-inviter="cube_host"/);
   assert.doesNotMatch(invite.split('</head>')[0],/cube_host/);
   const hidden=await read('/?ref='+privateCode+'&inviter=spoofed');
@@ -3439,7 +3439,7 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
    const home=await read(path);
    assert.ok(home.includes('property="og:url" content="'+publicOrigin+'/"'));
    assert.match(home,/og:title" content="GDKingdom \| A Geometry Dash Fan Game"/);
-   assert.doesNotMatch(home,/ignore-this|cube_host|private_host|name="gdk-invite"|og:title" content="[^"]+3 Demon Keys/);
+   assert.doesNotMatch(home,/ignore-this|cube_host|private_host|name="gdk-invite"|og:title" content="[^"]+5 Demon Keys/);
   }
   const image=await fetch(base+'/title/kingdom-share.jpg');
   assert.equal(image.status,200);
@@ -3477,16 +3477,16 @@ test('Discord invitations only pay once per new identity, cap at ten and notify 
  await signup('1520000000000000002');await signup('1520000000000000002');
  const friend={discord:'1520000000000000002'};
  const keys=async discord=>(await f.json({discord},'/api/game')).wallet.demonKeys;
- assert.equal(await keys(friend.discord),33);
+ assert.equal(await keys(friend.discord),35);
  assert.equal(await keys('1520000000000000001'),30);
  const gifts=await f.json(friend,'/api/game?view=notifications');
  assert.equal(gifts.list.filter(item=>item.kind==='invite-gift'&&!item.read).length,1);
- assert.equal(wallet().demonKeys,before+10);
+ assert.equal(wallet().demonKeys,before+25);
  assert.equal((await status(a)).invited,1);
  for(let i=3;i<=12;i++)await signup(String(1520000000000000000n+BigInt(i)));
- assert.equal(wallet().demonKeys,before+100);
+ assert.equal(wallet().demonKeys,before+250);
  assert.equal((await status(a)).invited,10);
- assert.equal(await keys('1520000000000000011'),33);
+ assert.equal(await keys('1520000000000000011'),35);
  assert.equal(await keys('1520000000000000012'),30);
  const notes=await f.json(a,'/api/game?view=notifications');
  assert.equal(notes.list.filter(item=>item.kind==='referral'&&!item.read).length,10);

@@ -9,6 +9,16 @@ export const coinReward=amount=>roundCoins(amount*coinRewardRatio);
 export const validCoinAmount=value=>Number.isFinite(value)&&value>=0&&value<=coinLimit&&roundCoins(value)===value;
 export {compactStat as formatCoins} from './display-numbers.js';
 
+// Rewards only. Trades, refunds, admin grants and stored AFK balances are exact.
+export function earnCoins(wallet,amount){
+ if(wallet.clanBonus?.coins&&amount>0){
+  const extra=Math.round(amount*coinDivisor)*wallet.clanBonus.coins+(wallet.clanCoinCarry||0);
+  wallet.clanCoinCarry=extra%100;
+  amount+=Math.floor(extra/100)/coinDivisor;
+ }
+ return changeCoins(wallet,amount);
+}
+
 export function changeCoins(wallet,amount){
  const before=wallet.coins||0;
  wallet.coins=roundCoins(Math.min(coinLimit,before+amount));

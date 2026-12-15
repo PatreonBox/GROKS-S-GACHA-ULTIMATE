@@ -192,12 +192,12 @@ test('Countdown invites use verified new sign-ins and pay the same ten slots onc
  for(let i=1;i<=10;i++){
   assert.equal((await signin(i,query)).params.get('invites'),'joined');
   if(i===1)assert.equal((await signin(i,query)).params.get('invites'),'unused');
-  assert.equal(info().earned,i*10);
+  assert.equal(info().earned,i*25);
  }
  assert.equal((await signin(11,query)).params.get('invites'),'invalid');
  assert.equal(info().friends.length,10);
  assert.equal(account().wallet,before);
- assert.ok(info().friends.every(f=>f.paidAt===null&&f.keys===10&&f.username.startsWith('cube_')));
+ assert.ok(info().friends.every(f=>f.paidAt===null&&f.keys===25&&f.username.startsWith('cube_')));
  assert.equal((await playerNotifications(DB,player)).unread,0);
  sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.profileHidden',1) WHERE owner=?").run('discord:'+uid(5));
  assert.equal(info().friends.filter(f=>f.username===null).length,1);
@@ -208,10 +208,10 @@ test('Countdown invites use verified new sign-ins and pay the same ten slots onc
  assert.ok(info().friends.every(f=>f.paidAt===null));
  sqlite.exec('DROP TRIGGER fail_receipt');
  assert.equal(launch.check(),true);
- assert.equal(JSON.parse(account().wallet).demonKeys,130);
+ assert.equal(JSON.parse(account().wallet).demonKeys,280);
  const live=await inviteDetails(DB,account());
  assert.equal(live.code,code);
- assert.equal(live.earned,100);
+ assert.equal(live.earned,250);
  assert.ok(live.friends.every(f=>f.paidAt===opening));
  const messages=await playerNotifications(DB,player);
  assert.equal(messages.unread,10);
@@ -220,7 +220,7 @@ test('Countdown invites use verified new sign-ins and pay the same ten slots onc
  assert.ok(messages.list.every(m=>m.playerName!=='cube_05'));
  await signin(11,query);
  assert.equal(scheduleLaunch(DB,opening,()=>now).check(),false);
- assert.equal(JSON.parse(account().wallet).demonKeys,130);
+ assert.equal(JSON.parse(account().wallet).demonKeys,280);
  assert.equal((await playerNotifications(DB,player)).unread,10);
 });
 
@@ -289,11 +289,11 @@ test('Countdown Discord verification saves 15 keys once, independent of referral
  const joined=await verify('',info().code);
  assert.equal(joined.result,'verified');
  assert.equal(joined.invites,'joined');
- assert.equal(info().earned,10);
+ assert.equal(info().earned,25);
  assert.equal(countdownInvites(sqlite,friend).discordVerified,true);
  now=opening;
  assert.equal(launch.check(),true);
- for(const [who,total] of [[id,55],[friend,48]]){
+ for(const [who,total] of [[id,70],[friend,50]]){
   const live=profile(who);
   const results=await Promise.all([1,2,3].map(()=>grantDiscordKeyBonus(DB,live,who,now)));
   assert.deepEqual(results.flatMap(r=>r.keyBonus?[r.keyBonus]:[]),[{keys:15}]);

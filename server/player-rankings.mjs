@@ -27,6 +27,8 @@ export function strongestOwnedPrint(card,wallet){
  return {stats,power,key};
 }
 export function collectionPower(records,wallet,changes=new Map()){
+ // Tier thresholds always use permanent collection power.
+ if(wallet.clanBonus)wallet={...wallet,clanBonus:null};
  const owned=new Map(records.map(card=>[card.id,card]));
  for(const [id,card] of changes)owned.set(id,card);
  let power=0;

@@ -5,6 +5,8 @@ const roleNames={
  dev:['dev','developer','game developer'],
  mod:['mod','moderator','head moderator'],
  'trial-mod':['trial mod','trial moderator'],
+ youtuber:['YouTuber','YouTube','YT','GDK YouTuber','GD Kingdom YouTuber','YouTube Creator','Verified YouTuber'],
+ 'bug-hunter':['Bug Hunter','GDK Bug Hunter'],
  helper:['helper','staff helper'],
  'cc1-winner':['cc1 winner','cc 1 winner','creator contest 1 winner'],
  'comm-figure':['community figure','community figurehead'],
@@ -36,7 +38,7 @@ export function createRoleLookup({token,guildId,ownerId},send=fetch,now=Date.now
   if(guild?.expires>now()||retryGuildAt>now())return guild;
   inFlightGuild??=read('').then(value=>{
    if(!Array.isArray(value?.roles))throw Error('Missing role directory');
-   guild={owner:value.owner_id,byId:new Map(value.roles.map(role=>[role.id,roleBadge(role.name)])),expires:now()+600_000};
+   guild={owner:value.owner_id,byId:new Map(value.roles.map(role=>[role.id,roleBadge(role.name)])),expires:now()+120_000};
    return guild;
   }).catch(()=>{retryGuildAt=now()+30_000;return guild}).finally(()=>{inFlightGuild=null});
   return inFlightGuild;
@@ -64,7 +66,7 @@ export function createRoleLookup({token,guildId,ownerId},send=fetch,now=Date.now
   if(members.size>=512)members.delete(members.keys().next().value);
   const entry={expires:Infinity};
   entry.value=lookup(id).then(result=>{
-   entry.expires=now()+(result.unavailable?30_000:300_000);
+   entry.expires=now()+(result.unavailable?30_000:45_000);
    return result;
   });
   members.set(id,entry);
