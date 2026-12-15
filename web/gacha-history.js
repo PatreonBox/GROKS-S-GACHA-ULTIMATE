@@ -1,11 +1,10 @@
-import {compactStat} from './display-numbers.js';
+import {compactStat,formatPackPrice} from './display-numbers.js';
 import {bannerChestAsset} from './chest-motion.js';
 import {cardRarity,rarityBadge} from './card-rarity.js';
 import {finishLabels} from './card-finishes.js';
 import {demonBanners} from './demon-banner.js';
 import {packs} from './pack-engine.js';
 import {packArt,cardFace} from './pack-model.js';
-import {formatCoins} from './coin-economy.js';
 import {ico} from './icons.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
@@ -27,7 +26,7 @@ export function createGachaHistory({enc}){
   const banner=demonBanners[item.banner],pack=packs.find(pack=>pack.id===item.packId)||packs[0];
   const art=banner?bannerChestAsset(banner.id,'closed'):packArt(pack);
   const cost=item.dailyRewardDay?'Day '+item.dailyRewardDay:item.keyCost>0?number(item.keyCost)+' Demon Keys':
-   item.coinCost>0?formatCoins(item.coinCost)+' coins':'';
+   item.coinCost>0?formatPackPrice(item.coinCost)+' coins':'';
   const unit=banner?'draw':'pack',amount=number(item.quantity)+' '+unit+(item.quantity===1?'':'s')+' · '+number(item.cards)+' cards';
   const best=item.best,rarity=best&&cardRarity(best.row,best.row[10]||0);
   return '<li><a class="history-entry" href="#gacha/history/'+enc(item.id)+'"><img class="history-art" src="'+art+'" alt="">'+

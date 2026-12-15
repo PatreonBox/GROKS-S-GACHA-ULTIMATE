@@ -2,6 +2,7 @@ const oddsNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const nearOneNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:6});
 const wholeNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
 const fullNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
+const priceDigits=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
 const combatNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const units=['','K','M','B','T','Q','Qi','Sx','Sp','Oc','No'];
 const ones=['','U','D','T','Qa','Qi','Sx','Sp','O','N'];
@@ -40,6 +41,8 @@ export function compactStat(value,smallFormat=fullNumber,largeFormat=fullNumber)
  const unit=magnitude(value);
  return largeFormat.format(value/1000**unit)+suffix(unit);
 }
+// Show the exact unit price or total even when a pack purchase is abbreviated.
+export const formatPackPrice=value=>compactStat(value,fullNumber,priceDigits);
 export const compactCombatStat=value=>compactStat(value,fullNumber,combatNumber);
 
 export function combatLogText(line){

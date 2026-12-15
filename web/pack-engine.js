@@ -18,28 +18,38 @@ export {difficulties} from './drop-access.js';
 export const cardCategories=[...difficulties,impossibleCategory];
 // Percentages follow the same Auto-to-Extreme order as difficulties.
 export const packs=[
- {id:'common',price:50,color:'#82eddf',dark:'#144c58',
-  base:[59,23,12,4.75,1,.23,.018,.002,0,0,0]},
- {id:'uncommon',price:350,color:'#adf06a',dark:'#365730',
-  base:[8,25,43,16,5.5,2.35,.14,.01,0,0,0]},
- {id:'rare',price:4000,color:'#65baff',dark:'#1c477e',
-  base:[.5,3,15.5,49,25,6.5,.48,.02,0,0,0]},
- {id:'super-rare',price:50000,color:'#ef97ff',dark:'#603278',
-  base:[0,0,1,8,25,64,1.98,.02,0,0,0]},
- {id:'epic',price:300000,color:'#ffcb65',dark:'#805124',
-  base:[0,0,0,0,2,24,67,6.95,.05,0,0]},
- {id:'legendary',price:1500000,color:'#cbabff',dark:'#53457a',
-  base:[0,0,0,0,0,1,22,69,7.98,.02,0]},
- {id:'mythic',price:30000000,color:'#efac7e',dark:'#7a4226',
-  base:[0,0,0,0,0,0,1,20,69,9.9,.1]},
- {id:'godly',price:450000000,color:'#ffedaa',dark:'#8a652e',
-  base:[0,0,0,0,0,0,0,1,23,71.99,4.01]},
+ {id:'common',price:75,color:'#82eddf',dark:'#144c58',
+  base:[59,23,12,4.75,1,.234,.0144,.0016,0,0,0]},
+ {id:'uncommon',price:525,color:'#adf06a',dark:'#365730',
+  base:[8,25,43,16,5.5,2.38,.112,.008,0,0,0]},
+ {id:'rare',price:6000,color:'#65baff',dark:'#1c477e',
+  base:[.5,3,15.5,49,25,6.6,.384,.016,0,0,0]},
+ {id:'super-rare',price:75000,color:'#ef97ff',dark:'#603278',
+  base:[0,0,1,8,25,64.4,1.584,.016,0,0,0]},
+ {id:'epic',price:450000,color:'#ffcb65',dark:'#805124',
+  base:[0,0,0,0,2,36,56,5.96,.04,0,0]},
+ {id:'legendary',price:2250000,color:'#cbabff',dark:'#53457a',
+  base:[0,0,0,0,0,16,18.7,58.5,6.783,.017,0]},
+ {id:'mythic',price:45000000,color:'#efac7e',dark:'#7a4226',
+  base:[0,0,0,0,0,10,.9,18,62.1,8.91,.09]},
+ {id:'godly',price:675000000,color:'#ffedaa',dark:'#8a652e',
+  base:[0,0,0,0,0,5,0,.95,21.85,68.39,3.81]},
 ].map(pack=>({...pack,name:coinPackNames[pack.id]}));
 
 const progressivePackOddsVersion=12;
-export const packOddsVersion=13;
+export const packOddsVersion=14;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
+const packBasesV13={
+ 'common':[59,23,12,4.75,1,.23,.018,.002,0,0,0],
+ 'uncommon':[8,25,43,16,5.5,2.35,.14,.01,0,0,0],
+ 'rare':[.5,3,15.5,49,25,6.5,.48,.02,0,0,0],
+ 'super-rare':[0,0,1,8,25,64,1.98,.02,0,0,0],
+ 'epic':[0,0,0,0,2,24,67,6.95,.05,0,0],
+ 'legendary':[0,0,0,0,0,1,22,69,7.98,.02,0],
+ 'mythic':[0,0,0,0,0,0,1,20,69,9.9,.1],
+ 'godly':[0,0,0,0,0,0,0,1,23,71.99,4.01],
+};
 const packBasesV4={
  'common':[50,28,14,5.75,1.9,.30,.045,.005,0,0,0],
  'uncommon':[8,21,32,23,11,4.75,.23,.02,0,0,0],
@@ -137,7 +147,8 @@ export function quoteUpgrade(key,level,gems,mode=1){
 // Quantize the cumulative probabilities, keeping a ticket for each eligible difficulty.
 // The UI and sampler use the same integer table, including at maximum luck.
 export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,playerLevel,luckOverride}={}){
- const base=version===1?legacyPackBases[pack.id]:version===2&&pack.id==='mythic'?mythicBaseV2:version<=3?packBasesV3[pack.id]:version===4?packBasesV4[pack.id]:pack.base;
+ const base=version===1?legacyPackBases[pack.id]:version===2&&pack.id==='mythic'?mythicBaseV2:version<=3?packBasesV3[pack.id]:
+  version===4?packBasesV4[pack.id]:version<=13?packBasesV13[pack.id]:pack.base;
  const extra=version<=3?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(luckLevel)||0))/100:
   version<=8?Math.max(0,Math.min(500,Number(luckLevel)||0))/500:
   version>=10&&Number.isFinite(luckOverride)?luckOverride/100:packRerollChance(luckLevel);

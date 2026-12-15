@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {test} from 'node:test';
-import {compactStat,combatLogText,formatDrawOdds} from '../web/display-numbers.js';
+import {compactStat,combatLogText,formatDrawOdds,formatPackPrice} from '../web/display-numbers.js';
 import {sectionGuideId,sectionGuides} from '../web/section-guides.js';
 import {Group,Texture} from 'three';
 import {makeLandscape} from '../client/kingdom-model.js';
@@ -189,7 +189,7 @@ test('pack purchase commits the debit, cards, and receipt together',async()=>{
  assert.deepEqual(pulls[0],pulls[1]);
  assert.equal(pulls[0].opened,pulls[0].quantity);
  const paid=await f.wallet(session);
- assert.equal(paid.coins,100);
+ assert.equal(paid.coins,75);
  assert.equal(paid.pending,null);
  assert.equal(paid.lastPull.id,pulls[0].id);
  assert.equal(nonAchievementXp(paid),playerXpAt(2)+5);
@@ -203,10 +203,20 @@ test('pack purchase commits the debit, cards, and receipt together',async()=>{
  assert.equal(complete.demonKeysToClaim,undefined);
 });
 
-test('each early coin pack charges the advertised price',async()=>{
+test('pack shelf and receipt prices stay exact for every available quantity',()=>{
+ const units={'':1,K:1e3,M:1e6,B:1e9};
+ for(const pack of packs)for(let count=1;count<=packStockLimit;count++){
+  const price=pack.price*count;
+  const [,amount,suffix]=/^([0-9.]+)([KMB]?)$/.exec(formatPackPrice(price));
+  assert.equal(Math.round(Number(amount)*units[suffix]),price);
+ }
+});
+
+test('each coin pack charges its advertised price and rejects a one-coin shortfall',async()=>{
  const f=fixture(),player=await f.open();
- for(const [packId,price] of [['common',50],['uncommon',350],['rare',4000],['super-rare',50000]]){
-  f.store(player.id,w=>{w.coins=price-1;w.playerXp=playerXpAt(8)});
+ assert.deepEqual(packs.map(p=>p.price),[75,525,6000,75_000,450_000,2_250_000,45_000_000,675_000_000]);
+ for(const {id:packId,price} of packs){
+  f.store(player.id,w=>{w.coins=price-1;w.playerXp=playerXpAt(30)});
   const buy=()=>f.command(player,'pack.buy',{packId,quantity:1});
   assert.equal((await buy()).status,400);
   f.store(player.id,w=>{w.coins=price});
@@ -279,7 +289,7 @@ test('Gacha history saves completed openings once, paginates equal timestamps an
   f.command(player,'pack.advance',{id:pending.id,opened:2},key)));
  for(const response of finished)assert.equal(response.status,200);
  const [pack]= (await first()).entries;
- assert.deepEqual([pack.id,pack.quantity,pack.cards,pack.coinCost],[pending.id,2,8,100]);
+ assert.deepEqual([pack.id,pack.quantity,pack.cards,pack.coinCost],[pending.id,2,8,150]);
  assert.ok(pack.openedAt>0);
  const detail=await first('&opening='+pending.id);
  assert.equal(detail.opening.opened,2);
@@ -1576,7 +1586,7 @@ test('player level starts at zero and pack experience credits each opening once'
  assert.equal(playerProgress(120).total,120);
  assert.equal((await f.wallet(player)).playerXp,0);
  assert.equal((await f.command(player,'pack.buy',{packId:'common',quantity:1})).status,400);
- f.store(player.id,w=>{w.coins=500;w.playerXp=playerXpAt(2)});
+ f.store(player.id,w=>{w.coins=750;w.playerXp=playerXpAt(2)});
  const bought=await f.command(player,'pack.buy',{packId:'common',quantity:10}).then(r=>r.json());
  assert.equal(nonAchievementXp(bought.wallet),playerXpAt(2)+50);
  assert.equal(bought.wallet.pending,null);
@@ -2297,7 +2307,7 @@ test('sign-in claims a verified guest save and preserves its cards',async()=>{
  assert((await signIn.json()).signedIn);
  assert.match(signIn.headers.get('set-cookie'),/Max-Age=0/);
  const synced=await f.wallet({subject:'fixture-account'});
- assert.equal(synced.coins,100);
+ assert.equal(synced.coins,75);
  const {cards}=await f.call('/api/game?view=cards',{subject:'fixture-account'}).then(res=>res.json());
  assert.equal(cards.reduce((sum,card)=>sum+card.copies,0),4);
 });
@@ -3333,6 +3343,41 @@ test('an old Insane clear cannot skip the rest of the chapter',async()=>{
  assert.deepEqual((await f.wallet(player)).campaign[6],{firstVersion:2,tempo:true,squad:false});
 });
 
+test('coin packs reduce Demon odds while paid Mythic openings retain their original rates',async()=>{
+ const demonTickets=odds=>odds.slice(6,11).reduce((sum,tier)=>sum+tier.weight,0);
+ for(const pack of packs)for(const luck of [0,200,500]){
+  const previous=oddsFor(pack,luck,{playerLevel:30,version:13});
+  const current=oddsFor(pack,luck,{playerLevel:30});
+  assert.ok(demonTickets(current)<demonTickets(previous),pack.name);
+  assert.equal(current[11]?.weight,previous[11]?.weight);
+ }
+ const pack=packs.find(p=>p.name==='Mythic');
+ assert.equal(demonTickets(oddsFor(pack,0,{playerLevel:19,version:13})),990_000);
+ assert.equal(demonTickets(oddsFor(pack,0,{playerLevel:19})),840_000);
+ const [row]=await pool('Medium Demon');
+ const [saved]=orderedPull({packId:pack.id,packOddsVersion:13,playerLevelAtPurchase:19,luckAtPurchase:0,rows:[row]});
+ assert.equal(saved.difficultyPercent,69);
+});
+
+test('level 19 Mythic Open Max caps old stock and debits only the 30 packs delivered',async()=>{
+ const f=fixture(),player=await f.open(),pack=packs.find(p=>p.name==='Mythic');
+ f.store(player.id,w=>{
+  w.playerXp=playerXpAt(19);w.coins=100_000_000;w.luck=w.bonus=0;
+  w.packStock={version:2,quantity:98,at:Date.now(),progress:0,leases:{}};
+ });
+ const buy=quantity=>f.command(player,'pack.buy',{packId:pack.id,quantity});
+ assert.equal((await buy(31)).status,400);
+ const response=await buy('max');
+ assert.equal(response.status,200);
+ const {wallet,opening}=await response.json();
+ assert.equal(opening.quantity,30);
+ assert.equal(opening.rows.length,120);
+ assert.equal(opening.coinCost,67_500_000);
+ assert.equal(wallet.coins,32_500_000);
+ assert.equal(wallet.packStock.quantity,0);
+ assert.equal((await buy(1)).status,400);
+});
+
 test('coin pack difficulties progress from Auto to Insane Demon at every Luck level',()=>{
  const peaks=['Auto','Normal','Hard','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon'];
  for(const [i,pack] of packs.entries())for(let luck=0;luck<=500;luck++){
@@ -3350,18 +3395,19 @@ test('coin pack difficulties progress from Auto to Insane Demon at every Luck le
 test('Godly deals varied Demon difficulties, preserves the secret and keeps historical pull odds',async()=>{
  const godly=packs.at(-1),wallet={playerXp:playerXpAt(30),bonus:0,luck:0};
  const chance=luck=>oddsFor(godly,luck).slice(8).map(tier=>tier.percent);
- assert.deepEqual(chance(0),[23,71.99,4.009,.001]);
- assert.deepEqual(chance(200),[14.375,79.1854,534014/90000,100/90000]);
+ assert.deepEqual(chance(0),[21.85,68.39,3.809,.001]);
+ assert.deepEqual(oddsFor(godly,0,{version:13}).slice(8).map(tier=>tier.percent),[23,71.99,4.009,.001]);
+ assert.deepEqual(chance(200),[1315097/90000,6893404/90000,507718/90000,100/90000]);
  assert.deepEqual(oddsFor(godly,250,{version:8}).slice(8).map(tier=>tier.percent),[14.375,79.1854,5.9336,.001]);
- assert.deepEqual(chance(500),[5.75,86.3808,707228/90000,100/90000]);
+ assert.deepEqual(chance(500),[663694/90000,7631708/90000,672636/90000,100/90000]);
  assert.deepEqual(chance(10000),chance(500));
  assert.equal(oddsFor(godly,0,{version:5}).at(-1).percent,.01);
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
- const tickets=[239_999,240_000,999_989,999_990];
+ const tickets=[277_999,278_000,999_989,999_990];
  const run=rollPacks(godly,1,wallet,pools,n=>n===9_000_000?9*tickets.shift():n===10_000?9999:0);
  assert.equal(run.packOddsVersion,packOddsVersion);
  assert.deepEqual(run.rows.map(row=>row[6]),['Hard Demon','Insane Demon','Extreme Demon','Impossible']);
- assert.deepEqual(run.drawDifficultyPercents,[23,71.99,4.009,.001]);
+ assert.deepEqual(run.drawDifficultyPercents,chance(0));
  const extreme=run.rows[2];
  const actual=orderedPull(run,null,pools[10]).find(item=>item.row===extreme);
  for(const [version,expected] of [[3,99.99],[4,34.99]]){
@@ -5410,7 +5456,7 @@ test('paid Pro banner draws can reach each advertised guarantee at its unlock le
 test('Open Max unlocks at level 7 for both packs and partial Demon Key draws',async()=>{
  const f=fixture(),player=await f.open();
  const setLevel=level=>f.store(player.id,w=>{w.playerXp=playerXpAt(level);w.coins=100000;w.demonKeys=23});
- for(const [action,args,count] of [['demon.pull',{banner:'standard',quantity:'max'},23],['pack.buy',{packId:'common',quantity:'max'},99]]){
+ for(const [action,args,count] of [['demon.pull',{banner:'standard',quantity:'max'},23],['pack.buy',{packId:'common',quantity:'max'},30]]){
   setLevel(6);
   const blocked=await f.command(player,action,args);
   assert.equal(blocked.status,400);assert.match((await blocked.json()).error,/Level 7/);
@@ -5548,7 +5594,7 @@ test('achievement keys from an existing wallet are added automatically on refres
  assert.deepEqual(data.map(result=>result.achievementKeysReleased||0).sort(),[0,9]);
 });
 
-test('99 shared packs refill in one online minute or ten offline minutes without doubling across tabs',async t=>{
+test('30 shared packs refill in one online minute or ten offline minutes without doubling across tabs',async t=>{
  const start=Date.now();
  t.mock.timers.enable({apis:['Date'],now:start});
  const f=fixture(),player=await f.open(),another=await f.open(),tab=crypto.randomUUID(),otherTab=crypto.randomUUID();
@@ -5560,20 +5606,20 @@ test('99 shared packs refill in one online minute or ten offline minutes without
   assert.equal((await f.call('/api/game?view=pack-presence',{...player,body:{tab,visible}})).status,200);
  }
  const [common,uncommon]=packs;
- assert.equal(packStockLimit,99);
- assert.equal((await buy('common',100)).status,400);
+ assert.equal(packStockLimit,30);
+ for(const count of [31,99,100])assert.equal((await buy('common',count)).status,400);
  const first=(await (await buy('common',25)).json()).wallet;
- assert.equal(first.lastPull.quantity,25);assert.equal(first.packStock.quantity,74);
+ assert.equal(first.lastPull.quantity,25);assert.equal(first.packStock.quantity,5);
  assert.equal(first.coins,balance-25*common.price);
  assert.equal(first.pending,null);
- assert.equal((await buy('uncommon',75)).status,400);
+ assert.equal((await buy('uncommon',6)).status,400);
  const second=(await (await buy('uncommon','max')).json()).wallet;
- assert.equal(second.lastPull.quantity,74);assert.equal(second.lastPull.rows.length,296);
- assert.equal(second.coins,first.coins-74*uncommon.price);
+ assert.equal(second.lastPull.quantity,5);assert.equal(second.lastPull.rows.length,20);
+ assert.equal(second.coins,first.coins-5*uncommon.price);
  assert.equal(second.packStock.quantity,0);
  assert.equal(second.pending,null);
- assert.equal((await f.wallet(player)).lastPull.playerXpCappedPacks,49);
- assert.equal(packAvailability(await f.wallet(another),start).quantity,99);
+ assert.equal(second.lastPull.playerXpCappedPacks||0,0);
+ assert.equal(packAvailability(await f.wallet(another),start).quantity,30);
  await presence(tab,true,25_000);
  await presence(otherTab,true,35_000);
  await presence(tab,false,49_000);
@@ -5587,9 +5633,9 @@ test('99 shared packs refill in one online minute or ten offline minutes without
  t.mock.timers.setTime(start+packRestockMs+offlinePackRestockMs);
  assert.equal(packAvailability(await f.wallet(player)).quantity,2);
  t.mock.timers.setTime(start+100*offlinePackRestockMs);
- assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:99,nextAt:0});
- const full=(await (await buy('common',99)).json()).wallet;
- assert.equal(full.lastPull.quantity,99);
+ assert.deepEqual(packAvailability(await f.wallet(player)),{quantity:30,nextAt:0});
+ const full=(await (await buy('common',30)).json()).wallet;
+ assert.equal(full.lastPull.quantity,30);
  assert.equal(full.pending,null);
  // A previously paid opening still accepts the old quantity at its final step.
  const oldCard=(await pool('Auto'))[0],oldId=crypto.randomUUID();
@@ -5599,18 +5645,19 @@ test('99 shared packs refill in one online minute or ten offline minutes without
 });
 
 test('Older shared and per-tier stock migrates to the current limit and keeps refill progress',()=>{
- const start=3_600_000,rate=offlinePackRestockMs,wallet={packStock:{
-  common:{quantity:0,nextAt:start+3*packRestockMs,interval:3*packRestockMs},
-  uncommon:{quantity:0,nextAt:start+3*packRestockMs,interval:3*packRestockMs}
- }};
- assert.deepEqual(packAvailability(wallet,start),{quantity:90,nextAt:start+rate});
- assert.deepEqual(packAvailability(wallet,start+rate-1),{quantity:90,nextAt:start+rate});
- assert.deepEqual(packAvailability(wallet,start+rate),{quantity:91,nextAt:start+2*rate});
- assert.deepEqual(packAvailability(wallet,start+10*rate),{quantity:99,nextAt:0});
+ const start=3_600_000,rate=offlinePackRestockMs;
+ const tier=quantity=>({quantity,nextAt:start+3*packRestockMs,interval:3*packRestockMs});
+ const wallet={packStock:{common:tier(0),uncommon:tier(0),rare:tier(0),'super-rare':tier(0),epic:tier(15)}};
+ assert.deepEqual(packAvailability(wallet,start),{quantity:15,nextAt:start+rate});
+ assert.deepEqual(packAvailability(wallet,start+rate-1),{quantity:15,nextAt:start+rate});
+ assert.deepEqual(packAvailability(wallet,start+rate),{quantity:16,nextAt:start+2*rate});
+ assert.deepEqual(packAvailability(wallet,start+15*rate),{quantity:30,nextAt:0});
+ const partial={packStock:{version:2,quantity:12,at:start,progress:rate/2,leases:{}}};
+ assert.deepEqual(packAvailability(partial,start),{quantity:12,nextAt:start+rate/2});
  const shared={packStock:{quantity:4,nextAt:start+packRestockMs}};
  assert.deepEqual(packAvailability(shared,start+2*rate),{quantity:6,nextAt:start+3*rate});
- assert.deepEqual(packAvailability({packStock:{quantity:145,nextAt:start+packRestockMs}},start),{quantity:99,nextAt:0});
- assert.deepEqual(packAvailability({packStock:{version:2,quantity:100,at:start,progress:0,leases:{}}},start),{quantity:99,nextAt:0});
+ assert.deepEqual(packAvailability({packStock:{quantity:145,nextAt:start+packRestockMs}},start),{quantity:30,nextAt:0});
+ assert.deepEqual(packAvailability({packStock:{version:2,quantity:99,at:start,progress:0,leases:{}}},start),{quantity:30,nextAt:0});
 });
 
 test('Special banner picker browses every eligible level without exposing hidden levels',async()=>{
@@ -5708,7 +5755,7 @@ test('Coin packs hold back new difficulty and rank odds while preserving saved o
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
  const pack=packs.find(pack=>pack.id==='epic');
  const quote=(playerLevel,version)=>oddsFor(pack,0,{playerLevel,version})[8].percent;
- assert.deepEqual([7,8,9,10,11,12,28].map(level=>quote(level)),[0,.005,.011,.021,.034,.05,.05]);
+ assert.deepEqual([7,8,9,10,11,12,28].map(level=>quote(level)),[0,.004,.0088,.0168,.0272,.04,.04]);
  const oldPercent=quote(8,11);
  assert.ok(oldPercent>quote(8));
  const opening=rollPacks(pack,1,{playerXp:playerXpAt(8),luck:0,bonus:0},pools,n=>n-1);
@@ -5923,9 +5970,10 @@ test('Exotic and higher editions mint unique serials across simultaneous pulls, 
  const f=fixture(),a=await f.open('serial-player-a'),b=await f.open('serial-player-b');
  const godly=packs.find(pack=>pack.id==='godly');
  for(const {id} of [a,b])f.store(id,w=>{w.playerXp=playerXpAt(30);w.coins=godly.price;});
+ const extremeTicket=oddsFor(godly,0,{playerLevel:30}).slice(0,10).reduce((sum,tier)=>sum+tier.weight,0);
  let coinRolls=0;
  t.mock.method(crypto,'getRandomValues',array=>{
-  array.fill(array instanceof Uint32Array&&coinRolls++%3===0?9*959_900:0);
+  array.fill(array instanceof Uint32Array&&coinRolls++%3===0?extremeTicket:0);
   return array;
  });
  const action={packId:godly.id,quantity:1},requestId=crypto.randomUUID();

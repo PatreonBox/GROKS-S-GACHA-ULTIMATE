@@ -2,7 +2,7 @@ import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
 import {conditionNames,copyCondition,copyProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
-import {formatDrawOdds,compactStat,exactAmount} from './display-numbers.js';
+import {formatDrawOdds,compactStat,exactAmount,formatPackPrice} from './display-numbers.js';
 import {cardImageSources,levelImageSources,nextLevelImage,thumbnailPath} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
 import {gdText,setGdText} from './gd-text.js';
@@ -49,7 +49,7 @@ import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
 import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
 import {demonBanners} from './demon-banner.js';
 import {packAvailability,packStockLimit} from './pack-stock.js';
-import {formatCoins,roundCoins} from './coin-economy.js';
+import {roundCoins} from './coin-economy.js';
 import {cardRarities,cardRarity,rarityBadge} from './card-rarity.js';
 import {createMergeStation} from './merge-station.js';
 import {createMergeHistory} from './merge-history.js';
@@ -427,7 +427,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const shelf=packs.map(p=>{
    const needed=packLevels[p.id];
    return '<button class="pack-choice" data-choose="'+p.id+'" aria-pressed="'+(p===pack)+'"'+lockAttributes(needed,playerLevel)+
-    ' style="'+colors(p)+'"><i class="pack-product-art"><img src="'+packArt(p)+'" alt=""></i><span><strong>'+gdText(p.name)+'</strong><small>'+coin+number(p.price)+'</small></span>'+
+    ' style="'+colors(p)+'"><i class="pack-product-art"><img src="'+packArt(p)+'" alt=""></i><span><strong>'+gdText(p.name)+'</strong><small>'+coin+formatPackPrice(p.price)+'</small></span>'+
     (needed?lockBadge(needed,playerLevel<needed):'')+'</button>';
   }).join('');
   const quantityButtons=[1,10,...(locked('bulk')?[]:['max'])].map(q=>'<button type="button" data-qty="'+q+'">'+gdText(q==='max'?'Max':q+' '+plural(q))+' <small data-pack-size="'+q+'"></small></button>').join('');
@@ -588,7 +588,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }
   buy.disabled=busy||!wallet||lockedPack||!count||count>availability.quantity||cost>displayedCoins;
   buy.innerHTML=busy?'Preparing cards…':lockedPack?lockBadge(requirement):
-   '<b>'+gdText('Pull '+count+' '+plural(count))+'</b><span>'+coin+number(cost)+'</span>';
+   '<b>'+gdText('Pull '+count+' '+plural(count))+'</b><span>'+coin+formatPackPrice(cost)+'</span>';
   byId('buyHint').innerHTML=walletError?enc(walletError):!wallet?'Loading wallet…':
    lockedPack?'Reach Level '+requirement+' for '+selected.name+' packs.':!availability.quantity?'Refills 1 pack per minute online or every 10 minutes away.':count>availability.quantity?'Wait for more stock or choose a smaller pull.':!count||cost>displayedCoins?'You need more coins. '+
     (locked('mine')?'Earn coins in Battle mode.':'<a href="#economy/mine">Visit the mine</a>'):'';
