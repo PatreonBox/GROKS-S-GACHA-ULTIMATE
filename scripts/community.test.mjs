@@ -208,3 +208,41 @@ test('Discord role lookup recognizes stylized tags and refreshes a removed role'
  assert.deepEqual((await lookup(admin)).badges,['youtuber','bug-hunter']);
  clock+=46000;assert.deepEqual((await lookup(admin)).badges,['bug-hunter']);
 });
+
+test('Card Index renders every category and counts claimed and unclaimed Vault discoveries separately',async t=>{
+ const {cardStations}=await import('../web/card-stations.js');
+ const {createCardPool,difficulties}=await import('../web/pack-engine.js');
+ const loadPool=createCardPool(path=>JSON.parse(readFileSync('web'+path,'utf8')));
+ const area={innerHTML:'',textContent:''};
+ const previous=globalThis.document;
+ globalThis.document={getElementById:id=>id==='arcBody'?area:null};
+ t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
+ const records=[];
+ const station=cardStations({enc:String,faceIcon:String,card:()=>'<b>Owned</b>',gem:'Gem',levelCover:()=>'',
+  loadCards:async()=>records,loadPool});
+ const show=async view=>{
+  area.textContent='';area.innerHTML='';
+  await station.show(view,{});
+  assert.equal(area.textContent,'');
+ };
+ await show('index');
+ assert.match(area.innerHTML,/Secret vault · 0 of 10 discovered"/);
+ const [a,b]=await loadPool('Impossible');
+ records.push({id:a[0],row:a,copies:0,indexReward:150},{id:b[0],row:b,copies:1});
+ for(const diff of difficulties){
+  const [row]=await loadPool(diff);
+  records.push({id:row[0],row,copies:1});
+ }
+ await show('index');
+ assert.match(area.innerHTML,/Secret vault · 2 of 10 discovered · 1 gem reward to claim/);
+ for(const i of difficulties.keys()){
+  await area.onclick({target:{closest:()=>({dataset:{category:String(i)}})}});
+  assert.ok(area.innerHTML.includes('data-category="'+i+'" aria-pressed="true"'));
+  assert.match(area.innerHTML,/index-entry found/);
+ }
+ await show('vault');
+ assert.equal(area.innerHTML.match(/vault-unlocked/g).length,2);
+ assert.equal(area.innerHTML.match(/vault-shell/g).length,8);
+ await show('index');
+ assert.match(area.innerHTML,/id="cardIndexTitle"/);
+});

@@ -18,14 +18,14 @@ function indexClaimBadge(count){
 
 const claimGroups=['','Easy Levels','Normal Levels','Hard Levels','Harder Levels','Insane Levels','Easy Demons','Medium Demons','Hard Demons','Insane Demons','Extremes','Impossibles'];
 
-export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWallet,openLevel,announce}){
- let current=null,all=[],pools=[],wallet=null,revision=0,category=0,filter='',status='all',page=0,busy=false;
+export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWallet,openLevel,announce,loadCards=readIndex,loadPool=pool}){
+ let current=null,all=[],vaultCards=[],pools=[],wallet=null,revision=0,category=0,filter='',status='all',page=0,busy=false;
  const own=new Map();
  let visit=0;
  const gems=n=>compactStat(n/10);
  function valueFor(t,row){return levelRewardTenths(t,row[10],t===10?extremeTable(pools[t]).last:0)}
  function pending(t){
-  const rows=t===impossibleTier?all.filter(c=>c.row[6]===impossibleCategory).map(c=>c.row):pools[t];
+  const rows=t===impossibleTier?vaultCards.map(c=>c.row):pools[t];
   return rows.filter(row=>{const c=own.get(row[0]);return c&&c.indexReward===undefined&&valueFor(t,row)>0});
  }
  function body(){return document.getElementById('arcBody')}
@@ -47,8 +47,10 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   const area=body();if(!area)return;
   if(!area.firstElementChild)area.innerHTML=loadingMarkup('Loading cards…');
   try{
-   const [records,lists]=await Promise.all([readIndex(),view==='vault'?pools:Promise.all(difficulties.map(pool))]);
-   if(token!==revision||body()!==area)return;all=records;pools=lists;own.clear();records.forEach(c=>own.set(c.id,c));render();
+   const [records,lists]=await Promise.all([loadCards(),view==='vault'?pools:Promise.all(difficulties.map(loadPool))]);
+   if(token!==revision||body()!==area)return;
+   all=records;pools=lists;vaultCards=records.filter(c=>c.row[6]===impossibleCategory);
+   own.clear();records.forEach(c=>own.set(c.id,c));render();
   }catch(e){if(token===revision)area.textContent=e.message}
  }
  function render(){
@@ -95,7 +97,7 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
   });
   const priority=r=>{const c=own.get(r[0]);return c?(c.indexReward===undefined?0:1):2};
   records.sort((a,b)=>priority(a)-priority(b));
-  const pages=Math.max(1,Math.ceil(records.length/24));page=Math.min(page,pages-1);
+  const pages=Math.max(1,Math.ceil(records.length/24));page=Math.max(0,Math.min(page,pages-1));
   return '<div class="index-list">'+records.slice(page*24,page*24+24).map(row=>{
    const id=row[0],c=own.get(id),rarity=cardRarity(row);
    const state=!c?'Undiscovered':c.everAntimatter?ico('antimatter')+' Antimatter':c.everHolo?ico('holo')+' Holo':'';
@@ -134,18 +136,18 @@ export function cardStations({enc,faceIcon,gem,card,levelCover,rewards,applyWall
    (t?categoryPayout(t,progress[t].claimable):'')+'</div><div class="collection-tools"><input type="search" id="indexTerm" aria-label="Search index" placeholder="Search this category" value="'+enc(filter)+'"><select id="indexShow" aria-label="Index filter">'+[['all','All levels'],['ready','Ready to claim'],['found','Discovered'],['missing','Undiscovered'],['holo','Holo discoveries'],['antimatter','Antimatter discoveries']].map(([v,n])=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="discovered-list">'+entries()+'</div></section>';
  }
  function vaultEntry(claimable){
-  const label='Secret vault · '+found+' of '+impossibleCount+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
+  const label='Secret vault · '+vaultCards.length+' of '+impossibleCount+' discovered'+(claimable?' · '+indexClaimLabel(claimable):'');
   return '<a class="vault-entry" href="#gacha/vault" aria-label="'+label+'"><span class="vault-sigil" aria-hidden="true">?</span>'+
    '<span><strong>'+gdText('??? Secret vault')+'</strong><small>'+gdText('Only available after level 28+')+'</small></span>'+
    (claimable?indexClaimBadge(claimable):'')+'</a>';
  }
  function vault(){
-  const discovered=all.filter(c=>c.row[6]===impossibleCategory),slots=new Map(discovered.map(c=>[c.row[10],c]));
+  const slots=new Map(vaultCards.map(c=>[c.row[10],c]));
   const claimable=pending(impossibleTier);
   const perCard=levelRewardTenths(impossibleTier,0,0);
   return '<section class="vault" aria-label="Secret vault">'+
    '<div class="vault-head"><div><a class="outline" href="#gacha/index">'+gdText('Card index')+'</a><h2>'+gdText('???')+'</h2><p>'+gdText('Secret vault')+'</p></div>'+
-   '<div class="vault-progress"><b>'+gdText(discovered.length+' / '+impossibleCount+' discovered')+'</b><span>'+gdText('Only available after level 28+')+'</span>'+
+   '<div class="vault-progress"><b>'+gdText(vaultCards.length+' / '+impossibleCount+' discovered')+'</b><span>'+gdText('Only available after level 28+')+'</span>'+
    categoryPayout(impossibleTier,claimable.length)+'</div></div>'+
    '<div class="vault-grid">'+Array.from({length:impossibleCount},(_,i)=>{
     const slot=i+1,c=slots.get(slot);
