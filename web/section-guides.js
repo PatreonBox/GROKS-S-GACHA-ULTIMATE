@@ -58,7 +58,7 @@ export const sectionGuides={
   ['Merge in batches','Use Multi-merge or Merge all to work through eligible duplicate pairs, strongest first.']
  ]},
  'coin-mine':{title:'Coin mine',art:'/assets/ui/coin-mine.webp',steps:[
-  ['Earn coins','Tap the coin to earn directly. Buy machines to build passive income up to 2 billion coins per second.'],
+  ['Earn coins','Tap the coin to earn directly. Buy machines to build passive income up to about 1.82 billion coins per second.'],
   ['Try GDInvest','After Scratch Cycle, unlock GDInvest for 150 million coins. Open the invest app to trade at the same prices as everyone else. Watch your fees and returns in Portfolio.'],
   ['Collect after a break','Your machines store up to five hours of coins while you’re away. AFK Rewards shows what you earned when you return.']
  ]},

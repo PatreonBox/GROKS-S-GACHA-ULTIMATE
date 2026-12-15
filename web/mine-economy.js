@@ -15,24 +15,28 @@ const latePriceStarts=75;
 const latePriceTransition=20;
 const earlyPriceGrowth=1.13;
 const latePriceGrowth=1.025;
-const mineProductionVersion=4;
-export const maxMineRate=2_000_000_000;
+const mineProductionVersion=5;
+const priorMaxRate=2_000_000_000;
+const priorPeriodMs=2000,currentPeriodMs=2200;
+const unitsPerTenth=22_000; // Common multiple of both periods, in milliseconds.
+export const mineIncomeRatio=priorPeriodMs/currentPeriodMs;
+export const maxMineRate=priorMaxRate*mineIncomeRatio;
 // Soft progression from 24 million to a fully upgraded mine including badges.
 const bendAt=24_000_000;
-const exponent=Math.log(maxMineRate/bendAt)/Math.log(107_297_450_431.2/bendAt);
+const exponent=Math.log(priorMaxRate/bendAt)/Math.log(107_297_450_431.2/bendAt);
 const machinePriceMultiplier=5,machineOutputMultiplier=4;
 export const mineVersion=mine=>mine?.productionVersion||1;
 const minePrice=base=>Math.ceil(coinPrice(base)*13/10);
 
 export const mineMachines=[
- {id:'cursor',name:'Auto Cursor',price:1.5,rate:.05,xp:2,color:'#8deef1',art:mineIcon('hand'),action:'Adds one tenth of a coin per tap for every 4 owned, up to 80.'},
+ {id:'cursor',name:'Auto Cursor',price:1.5,rate:.05,xp:2,color:'#8deef1',art:mineIcon('hand'),action:'Adds about 0.09 coins per tap for every 4 owned, up to 80.'},
  {id:'press',name:'Saw Press',plural:'Saw Presses',price:14,rate:.6,xp:4,color:'#ffca7e',art:'/assets/training/saw-1-9.webp',action:'Cuts and stamps fresh coins.',after:12},
  {id:'spider',name:'Spider Grab',price:72,rate:2.2,xp:6,color:'#d5aaff',art:'/card-art/backs/spider.webp',action:'Moves coins from the press into your tray.',after:10},
  {id:'mint',name:'Shopkeeper',price:280,rate:6.5,xp:8,color:'#ff9faf',art:mineIcon('shopkeeper'),action:'Sells coins and unlocks mint upgrades.',after:10},
  {id:'scratch',name:'Scratch',plural:'Scratch units',price:1650,rate:27.5,xp:10,color:'#7fe3dd',art:scratchArt,action:'Polishes loose metal into coins for the shop.',after:12},
  {id:'reactor',name:'Crystal Reactor',price:10500,rate:145,xp:14,color:'#7cf5c3',art:mineIcon('crystal'),action:'Powers advanced tapping and automation.',after:12},
  {id:'foundry',name:'Demon Foundry',plural:'Demon Foundries',price:1100000,rate:7500,xp:20,color:'#ff9091',art:'/assets/faces/demon-extreme.webp',action:'Mints large batches and opens the final skill rows.',after:14}
-].map(machine=>({...machine,legacyRate:machine.rate,rate:machine.rate*machineOutputMultiplier}));
+].map(machine=>({...machine,legacyRate:machine.rate,rate:machine.rate*machineOutputMultiplier*mineIncomeRatio}));
 
 // Finish an interval that began on the previous balance at its original rates.
 const legacyRateBoosts={clockwork:25,redial:10,shifts:50,relay:20,receipts:30,overdrive:125,
@@ -51,14 +55,18 @@ function tapBonusTenths(mine){
  const crew=Math.min(20,Math.floor(machineOwned(mine,'cursor')/4));
  const flat=skills.reduce((sum,skill)=>sum+Math.round((skill.tap||0)*coinDivisor),crew);
  const production=skills.reduce((sum,skill)=>sum+(skill.tapRateBp||0),0);
- const fromProduction=production?mineRate(mine)*production/10_000:0;
+ // The entire tap, including its production component, is scaled just once.
+ const fromProduction=production?baseMineRate(mine,0,mineProductionVersion)*production/10_000:0;
  return flat+Math.floor(fromProduction*coinDivisor);
 }
-export const mineTapBonus=mine=>tapBonusTenths(mine)/coinDivisor;
-export const mineTapPower=mine=>1+mineTapBonus(mine);
+export const mineTapBonus=mine=>tapBonusTenths(mine)/11;
+export const mineTapPower=mine=>(coinDivisor+tapBonusTenths(mine))/11;
 export function creditMineTaps(wallet,count){
  if(!count)return 0;
- return changeCoins(wallet,count*(coinDivisor+tapBonusTenths(wallet.mine))/coinDivisor);
+ // Carry fractions of a tenth so eleven single taps pay the same as a batch.
+ const credit=count*(coinDivisor+tapBonusTenths(wallet.mine))*10+(wallet.mineTapCarry||0);
+ wallet.mineTapCarry=credit%11;
+ return changeCoins(wallet,Math.floor(credit/11)/coinDivisor);
 }
 const ownRequirement=(machine,count)=>'Own '+count+' '+(count===1?machine.name:machine.plural||machine.name+'s');
 
@@ -75,12 +83,12 @@ function machineOutput(mine,machine,skills,version){
  const count=machineOwned(mine,machine.id);
  const doubles=skills.filter(skill=>(version<3?legacyMachineBoosts[skill.id]:skill.doubles)?.includes(machine.id)).length;
  const milestone=version<2?2**Math.floor(count/mineMilestone):mineMilestoneMultiplier(count);
- return (version<3?machine.legacyRate:machine.rate)*count*milestone*2**doubles;
+ return machine.legacyRate*(version<3?1:machineOutputMultiplier)*count*milestone*2**doubles;
 }
 export function mineMachineRate(mine,id,version=mineProductionVersion){
- return machineOutput(mine,byId.get(id),boughtSkills(mine),version);
+ return machineOutput(mine,byId.get(id),boughtSkills(mine),version)*(version<5?1:mineIncomeRatio);
 }
-export function mineRate(mine,boost=0,version=mineProductionVersion){
+function baseMineRate(mine,boost,version){
  if(!mine)return 0;
  const skills=boughtSkills(mine);
  const ratesPerSecond=mineMachines.reduce((sum,machine)=>sum+Math.round(machineOutput(mine,machine,skills,version)*2*coinDivisor),0);
@@ -88,7 +96,10 @@ export function mineRate(mine,boost=0,version=mineProductionVersion){
  const raw=ratesPerSecond*(100+bonus)/100*(100+boost)/100/(2*coinDivisor);
  // Also apply the ceiling to unsettled v3 intervals, including away storage.
  const adjusted=raw<=bendAt?raw:bendAt*(raw/bendAt)**exponent;
- return Math.min(maxMineRate,Math.floor((adjusted+1e-7)*2*coinDivisor)/(2*coinDivisor));
+ return Math.min(priorMaxRate,Math.floor((adjusted+1e-7)*2*coinDivisor)/(2*coinDivisor));
+}
+export function mineRate(mine,boost=0,version=mineProductionVersion){
+ return baseMineRate(mine,boost,version)*(version<5?1:mineIncomeRatio);
 }
 export const mineWalletRate=wallet=>mineRate(wallet.mine,achievementBoost(wallet,'mine'));
 export function mineUnlockProgress(mine){
@@ -130,19 +141,21 @@ export function quoteMineSkill(wallet,id,coins=wallet.coins){
  return {skill,owned,requirements,gemCost,coinsShort,gemsShort,affordable:!owned&&!requirements.length&&!coinsShort&&!gemsShort};
 }
 
-// Rates use twentieths of a coin. Two seconds convert that rate to tenths,
-// and a half-step remainder preserves both the smaller rates and old saves.
+// The same number of tenths now takes 2.2 seconds instead of 2. A shared
+// denominator preserves fractional credit across the change in production rate.
 export function mineEarnings(wallet,now=Date.now()){
  const mine=wallet.mine;
  if(!mine?.collectedAt)return {coins:0,elapsed:0,remainder:0};
  const elapsed=Math.min(mineAwayLimit,Math.max(0,now-mine.collectedAt));
  // Pay the already-started collection interval at its original rate once.
- const rate=Math.round(mineRate(mine,achievementBoost(wallet,'mine'),mineVersion(mine))*2*coinDivisor);
- const periods=Math.floor(elapsed/2000);
- const partial=rate*(elapsed%2000)+2*(mine.remainder||0);
- const tenths=rate*periods+Math.floor(partial/2000);
+ const version=mineVersion(mine),periodMs=version<5?priorPeriodMs:currentPeriodMs;
+ const rate=Math.round(baseMineRate(mine,achievementBoost(wallet,'mine'),version)*2*coinDivisor);
+ const periods=Math.floor(elapsed/periodMs);
+ const unitsPerRemainder=unitsPerTenth/1000;
+ const partial=rate*(elapsed%periodMs)*(unitsPerTenth/periodMs)+Math.round((mine.remainder||0)*unitsPerRemainder);
+ const tenths=rate*periods+Math.floor(partial/unitsPerTenth);
  const coins=roundCoins(Math.min(coinLimit-wallet.coins,tenths/coinDivisor));
- return {coins,elapsed,remainder:(partial%2000)/2};
+ return {coins,elapsed,remainder:(partial%unitsPerTenth)/unitsPerRemainder};
 }
 export function checkpointProduction(wallet,now,receipt,{online=true}={}){
  const mine=wallet.mine;

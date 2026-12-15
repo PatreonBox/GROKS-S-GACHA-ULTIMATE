@@ -7,7 +7,7 @@ import {mineCoin,purchaseMineMachine,purchaseMineSkill} from './pack-engine.js';
 import {rewardOrigin} from './reward-flight.js';
 import {formatCoins,roundCoins} from './coin-economy.js';
 import {
- mineDiscovery,mineMachines,mineSkills,mineMilestone,mineLevelCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
+ mineIncomeRatio,maxMineRate,mineDiscovery,mineMachines,mineSkills,mineMilestone,mineLevelCap,mineAwayLimit,mineTapBatch,mineWalletRate,mineTapPower,machineOwned,skillOwned,
  mineMachineRate,mineMachineLock,mineSkill,mineMilestoneProgress,mineUnlockProgress,mineTapBonus,
  mineEarnings,mineWorkLabel,quoteMachine,quoteMineSkill
 } from './mine-economy.js';
@@ -17,7 +17,7 @@ const gem='<img class="gd-gem" src="/assets/packs/gem.png" alt="">';
 const ratePrecision=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const balancePrecision=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
 const balanceLabel=value=>value<100_000?balancePrecision.format(value):formatCoins(value);
-const rateLabel=value=>compactStat(value,ratePrecision);
+const rateLabel=value=>compactStat(value,ratePrecision,ratePrecision);
 const cursor=mineMachines[0].art;
 const number=compactStat;
 const modes=[1,10,'max'];
@@ -199,7 +199,8 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    view.inspector.style.setProperty('--node',unknown?'#aab1c4':skill.color);
    view.skillArt.innerHTML=unknown?gdText('?'):nodeArt(skill);
    setGdText(view.skillName,unknown?'???':skill.name);
-   setGdText(view.skillEffect,unknown?'Unlock the connected upgrades to reveal this skill.':skill.description);
+   const description=skill.tap?skill.description.replace(/\+[\d,.]+ coins/, '+'+ratePrecision.format(skill.tap*mineIncomeRatio)+' coins'):skill.description;
+   setGdText(view.skillEffect,unknown?'Unlock the connected upgrades to reveal this skill.':description);
   }
   if(changed||view.selected!==selected){
    view.selected=selected;
@@ -448,7 +449,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
    <dl>${cells.map(([icon,label,value])=>`<div><dt>${ico(icon)}${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
    <h3>${gdText('Machine output','gold')}</h3>
    ${crew.length?`<dl>${crew.map(m=>`<div><dt><img src="${m.art}" alt="">${m.name} ×${machineOwned(mine,m.id)}</dt><dd>${rateLabel(contribution(mine,m.id,rate))} / s</dd></div>`).join('')}</dl>
-   <p>Includes shared bonuses and late-game scaling. Total machine income caps at 2B coins/s.</p>`:'<p>Buy your first machine to earn while you play.</p>'}</section>`;
+   <p>Includes shared bonuses and late-game scaling. Total machine income caps at ${ratePrecision.format(maxMineRate/1e9)}B coins/s.</p>`:'<p>Buy your first machine to earn while you play.</p>'}</section>`;
   document.body.append(panel);
   panel.querySelector('button').onclick=()=>panel.close();
   panel.onclose=()=>panel.remove();panel.showModal();

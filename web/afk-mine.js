@@ -7,13 +7,17 @@ export function machineStorage(wallet,coins=0,version){
  const machines=mineMachines.filter(machine=>mine?.machines?.[machine.id]>0);
  const weights=machines.map(machine=>mineMachineRate(mine,machine.id,version));
  const weight=weights.reduce((sum,n)=>sum+n,0);
- const capacity=mineRate(mine,achievementBoost(wallet,'mine'),version)*mineAwayLimit/1000;
- // Round cumulative shares so fractional machines add up to the exact receipt.
+ // The server has already capped the interval at five hours. Include any
+ // fraction carried from the preceding interval in the last payable tenth.
+ const limit=mineRate(mine,achievementBoost(wallet,'mine'),version)*mineAwayLimit/1000;
+ const capacity=Math.max(coins,roundCoins(limit));
  let cumulative=0,allocated=0,storage=0;
  return machines.map((machine,index)=>{
   cumulative+=weights[index];
   const fraction=cumulative/weight;
-  const next=roundCoins(coins*fraction),nextStorage=roundCoins(capacity*fraction);
+  // Split the payout using the rounded capacities so no row clips a tenth.
+  const nextStorage=roundCoins(capacity*fraction);
+  const next=capacity?roundCoins(coins*(nextStorage/capacity)):0;
   const row={id:machine.id,coins:roundCoins(next-allocated),capacity:roundCoins(nextStorage-storage)};
   allocated=next;storage=nextStorage;
   return row;

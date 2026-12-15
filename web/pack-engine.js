@@ -19,27 +19,37 @@ export const cardCategories=[...difficulties,impossibleCategory];
 // Percentages follow the same Auto-to-Extreme order as difficulties.
 export const packs=[
  {id:'common',price:75,color:'#82eddf',dark:'#144c58',
-  base:[59,23,12,4.75,1,.234,.0144,.0016,0,0,0]},
+  base:[33.33,28,22,13,3.67,0,0,0,0,0,0]},
  {id:'uncommon',price:525,color:'#adf06a',dark:'#365730',
-  base:[8,25,43,16,5.5,2.38,.112,.008,0,0,0]},
+  base:[0,23,33.33,25,16,2.67,0,0,0,0,0]},
  {id:'rare',price:6000,color:'#65baff',dark:'#1c477e',
-  base:[.5,3,15.5,49,25,6.6,.384,.016,0,0,0]},
+  base:[0,0,30,33.33,30,6.27,.4,0,0,0,0]},
  {id:'super-rare',price:75000,color:'#ef97ff',dark:'#603278',
-  base:[0,0,1,8,25,64.4,1.584,.016,0,0,0]},
+  base:[0,0,0,32.6,32.8,33,1.584,.016,0,0,0]},
  {id:'epic',price:450000,color:'#ffcb65',dark:'#805124',
-  base:[0,0,0,0,2,36,56,5.96,.04,0,0]},
+  base:[0,0,0,0,19,22,33.33,25.63,.04,0,0]},
  {id:'legendary',price:2250000,color:'#cbabff',dark:'#53457a',
-  base:[0,0,0,0,0,16,18.7,58.5,6.783,.017,0]},
+  base:[0,0,0,0,0,29,30,33.33,7.653,.017,0]},
  {id:'mythic',price:45000000,color:'#efac7e',dark:'#7a4226',
-  base:[0,0,0,0,0,10,.9,18,62.1,8.91,.09]},
+  base:[0,0,0,0,0,0,26,29,33.33,11.58,.09]},
  {id:'godly',price:675000000,color:'#ffedaa',dark:'#8a652e',
-  base:[0,0,0,0,0,5,0,.95,21.85,68.39,3.81]},
+  base:[0,0,0,0,0,0,0,29.7,33.16,33.33,3.81]},
 ].map(pack=>({...pack,name:coinPackNames[pack.id]}));
 
 const progressivePackOddsVersion=12;
-export const packOddsVersion=14;
+export const packOddsVersion=15;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
+const packBasesV14={
+ 'common':[59,23,12,4.75,1,.234,.0144,.0016,0,0,0],
+ 'uncommon':[8,25,43,16,5.5,2.38,.112,.008,0,0,0],
+ 'rare':[.5,3,15.5,49,25,6.6,.384,.016,0,0,0],
+ 'super-rare':[0,0,1,8,25,64.4,1.584,.016,0,0,0],
+ 'epic':[0,0,0,0,2,36,56,5.96,.04,0,0],
+ 'legendary':[0,0,0,0,0,16,18.7,58.5,6.783,.017,0],
+ 'mythic':[0,0,0,0,0,10,.9,18,62.1,8.91,.09],
+ 'godly':[0,0,0,0,0,5,0,.95,21.85,68.39,3.81],
+};
 const packBasesV13={
  'common':[59,23,12,4.75,1,.23,.018,.002,0,0,0],
  'uncommon':[8,25,43,16,5.5,2.35,.14,.01,0,0,0],
@@ -142,13 +152,31 @@ export function quoteUpgrade(key,level,gems,mode=1){
  return {count,cost:cost/10,affordable:count>0&&cost<=budget};
 }
 
+// Limit concentration after level gates and Luck. Keep the rare end of the
+// distribution intact wherever possible, with the vault reserved separately.
+function spreadPackOdds(odds,total){
+ const active=odds.filter((tier,i)=>tier.weight>0&&i!==impossibleTier);
+ const cap=Math.ceil(total/3);
+ if(active.length<3||active.every(tier=>tier.weight<=cap))return odds;
+ let remaining=total-(odds[impossibleTier]?.weight||0),overflow=0;
+ for(let i=active.length-1;i>=0;i--){
+  const tier=active[i],wanted=tier.weight+overflow;
+  // Leave one ticket per lower tier and never more than they can hold.
+  tier.weight=Math.max(remaining-i*cap,Math.min(wanted,cap,remaining-i));
+  tier.percent=tier.weight/(total/100);
+  overflow=wanted-tier.weight;
+  remaining-=tier.weight;
+ }
+ return odds;
+}
+
 // Earned Luck adds at most one roll. Admin overrides can add more or keep the lower roll.
 // Older openings used their own conversion from upgrade levels to extra rolls.
 // Quantize the cumulative probabilities, keeping a ticket for each eligible difficulty.
 // The UI and sampler use the same integer table, including at maximum luck.
 export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,playerLevel,luckOverride}={}){
  const base=version===1?legacyPackBases[pack.id]:version===2&&pack.id==='mythic'?mythicBaseV2:version<=3?packBasesV3[pack.id]:
-  version===4?packBasesV4[pack.id]:version<=13?packBasesV13[pack.id]:pack.base;
+  version===4?packBasesV4[pack.id]:version<=13?packBasesV13[pack.id]:version===14?packBasesV14[pack.id]:pack.base;
  const extra=version<=3?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(luckLevel)||0))/100:
   version<=8?Math.max(0,Math.min(500,Number(luckLevel)||0))/500:
   version>=10&&Number.isFinite(luckOverride)?luckOverride/100:packRerollChance(luckLevel);
@@ -180,13 +208,14 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
   extreme.weight-=reserved;extreme.percent=extreme.weight/(total/100);
   odds.push({category:impossibleCategory,weight:reserved,percent:100*reserved/total});
  }
+ const finish=table=>version>=15&&extra>=0&&extra<=1?spreadPackOdds(table,total):table;
  if(playerLevel!==undefined){
   const {tier}=dropAccess(playerLevel,version);
   if(version>=progressivePackOddsVersion){
    const scales=odds.map((_,i)=>i===impossibleTier?Number(i<=tier):difficultyDropScale(i,playerLevel));
    const available=odds.map(({weight},i)=>weight&&scales[i]?Math.max(1,Math.round(weight*scales[i])):0);
    const reserve=total-available.reduce((sum,weight)=>sum+weight,0);
-   if(!reserve)return odds;
+   if(!reserve)return finish(odds);
    // Route the unearned tickets to established difficulties without amplifying a new unlock.
    const established=available.map((weight,i)=>scales[i]===1&&i!==impossibleTier?weight:0);
    const existing=established.reduce((sum,weight)=>sum+weight,0);
@@ -195,7 +224,7 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
     :proportionalWeights(available,total);
    // Odds can be requested for a pack the player cannot purchase yet.
    if(!available.some(Boolean))weights[tier]=total;
-   return odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/(total/100)}));
+   return finish(odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/(total/100)})));
   }
   if(tier<odds.length-1){
    const allowed=odds.map(({weight},i)=>i<=tier?weight:0);
@@ -204,7 +233,7 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
    return odds.map(({category},i)=>({category,weight:weights[i],percent:weights[i]/(total/100)}));
   }
  }
- return odds;
+ return finish(odds);
 }
 
 export function extremeReferenceTickets(luck=0,{secrets=true,version=packOddsVersion}={}){

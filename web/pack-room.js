@@ -474,7 +474,9 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(table.dataset.rollOdds===stamp)return;
   table.dataset.rollOdds=stamp;
   const odds=oddsFor(selected,luck,{playerLevel,luckOverride:override}),raw=oddsFor(selected,0,{playerLevel}),peak=mostLikelyDifficulty(odds);
-  byId('packDropAccess').innerHTML=gdText(nextRarityUnlockText(playerLevel)+(dropAccess(playerLevel).fullList?'':' New tiers start rare and improve over four levels.'));
+  const active=odds.filter(tier=>tier.weight>0);
+  const range=active.length>1?active[0].category+' to '+active.at(-1).category:active[0].category;
+  byId('packDropAccess').innerHTML=gdText(range+' · '+nextRarityUnlockText(playerLevel)+(dropAccess(playerLevel).fullList?'':' New tiers improve over four levels.'));
   table.dataset.peak=peak.category;
   previewArtwork(byId('foilStage'),odds,peak.category);
   const row=o=>'<tr><th scope="row">'+faceIcon(o.category)+' '+enc(o.category)+'</th><td>'+formatDrawOdds(raw[cardCategories.indexOf(o.category)].percent)+'</td><td>'+formatDrawOdds(o.percent)+'</td></tr>';
