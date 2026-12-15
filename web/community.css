@@ -1,7 +1,7 @@
-/* The public entry points share the existing square GD cabinet rails. */
+/* Both entries use the original .daily-menu-entry frame from kingdom-panels.css. */
 body .daily-pair{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(8px,1.25vw,20px);margin:0 0 18px}
 body .daily-pair:has(#dailyRewardsEntry[hidden]){display:none}
-body .daily-pair .daily-menu-entry{position:relative;display:flex;align-items:center;min-width:0;gap:clamp(7px,1.2vw,18px);margin:0;padding:25px clamp(22px,2.3vw,34px);border-radius:0;background:linear-gradient(#a15b2f,#6b361f);color:#fff2cd;font-family:var(--game-font);box-shadow:0 4px #291105}
+body .daily-pair .daily-menu-entry{position:relative;display:flex;align-items:center;min-width:0;gap:clamp(7px,1.2vw,18px);margin:0;padding:clamp(8px,1vw,13px) clamp(11px,1.5vw,24px)}
 body .daily-pair .daily-menu-entry:hover{filter:brightness(1.1)}
 body .daily-pair .daily-menu-status{white-space:nowrap;color:#ffe3bb;font:400 clamp(11px,1.2vw,17px)/1.2 var(--game-font)}
 body .daily-pair .daily-menu-entry[data-ready=true] .daily-menu-status{color:#bcff68}
@@ -9,9 +9,9 @@ body .daily-pair .daily-menu-entry[data-ready=true] .daily-menu-status{color:#bc
 body .daily-pair .daily-menu-copy strong{font-size:clamp(18px,2.1vw,32px)}
 body .daily-pair .daily-emblem,.quest-scroll{width:clamp(44px,5vw,68px);height:clamp(44px,5vw,68px);object-fit:contain}
 .quest-scroll{position:relative;display:inline-block;flex:none}
-.quest-scroll::before{content:"";display:block;position:absolute;inset:-50%;background:url('/community-art/quests.png') center/100% 100% no-repeat;clip-path:polygon(24% 39%,24% 30%,27% 25%,32% 23%,48% 25%,68% 23%,72% 24%,74% 32%,74% 56%,72% 69%,70% 74%,64% 75%,46% 74%,32% 75%,27% 73%,25% 67%,28% 58%,34% 55%,35% 42%,28% 42%)}
+.quest-scroll::before{content:"";display:block;position:absolute;inset:-54% -51% -48% -45%;background:url('/community-art/quests.png') center/100% 100% no-repeat;clip-path:polygon(25.93% 30.7%,26.85% 28.07%,28.7% 26.32%,31.48% 25.09%,35.19% 25.88%,41.67% 27.37%,49.07% 27.89%,56.48% 27.19%,66.2% 25.44%,68.52% 27.19%,70.74% 31.58%,71.3% 35.96%,70.74% 43.86%,69.44% 50%,67.59% 56.4%,70.37% 58.33%,71.67% 61.4%,71.3% 66.67%,70% 70.18%,68.06% 71.93%,59.26% 70.88%,48.15% 70.61%,41.67% 71.05%,34.26% 72.46%,31.48% 71.23%,29.63% 67.54%,29.17% 64.04%,30.56% 58.77%,33.33% 50.88%,34.91% 44.74%,34.63% 40.35%,30.09% 40.53%,28.15% 39.12%,26.48% 36.67%,25.74% 33.33%)}
 body img.community-new{position:absolute;top:-8px;right:-5px;width:clamp(27px,2.8vw,43px);height:auto;pointer-events:none;z-index:2;transform:rotate(9deg)}
-body .daily-pair img.community-new{right:6px;top:3px}
+body .daily-pair img.community-new{right:4px;top:-13px;width:clamp(23px,2.2vw,34px)}
 body .arc-heading .arc-nav[data-group=economy]:has([data-community]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 body .arc-nav [data-community=clans]{cursor:pointer;position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;background:linear-gradient(#34d6ff 0%,#0d82fa 50%,#0468e8 51%,#0648ba);box-shadow:inset 0 3px #ffffff7a,inset 0 -4px #09277d,0 0 0 2px #0c081b,0 0 0 4px white,0 5px 0 2px #111;background-clip:padding-box;color:white;border:1px solid #101329;border-radius:7px;font:400 clamp(11px,1.15vw,17px)/1 var(--game-font)}
 body .arc-nav [data-community=clans]>img:first-child{width:1.55em;height:1.55em}
@@ -27,7 +27,7 @@ body :is(#playerProfile,#rankedProfile) .profile-earned-badges .achievement-badg
 body .vault .vault-progress .gd-text-art{font-size:clamp(14px,1.3vw,21px)}
 
 /* Shared modal frame. Inner lists scroll without moving the rail or close control. */
-body dialog.community-dialog{--gd-board-surface:linear-gradient(#a05b31,#6c361f);width:min(1050px,97vw);max-width:97vw;height:min(830px,94dvh);max-height:94dvh;padding:26px 27px 25px;margin:auto;overflow:hidden;font:400 16px/1.35 var(--game-font);color:#fff1d3;text-align:left;text-shadow:0 2px 1px #371a1b;box-sizing:border-box}
+body dialog.community-dialog{--game-font:var(--gd-print-font);--gd-board-surface:linear-gradient(#a05b31,#6c361f);width:min(1050px,97vw);max-width:97vw;height:min(830px,94dvh);max-height:94dvh;padding:26px 27px 25px;margin:auto;overflow:hidden;font:400 16px/1.35 var(--game-font);color:#fff1d3;text-align:left;text-shadow:0 2px 1px #371a1b;box-sizing:border-box}
 body dialog.community-dialog[open]{display:flex;flex-direction:column;gap:12px}
 body dialog.community-dialog::backdrop{background:#070512c9;backdrop-filter:blur(4px)}
 .community-dialog :is(h2,h3,p,ol,ul){margin:0;padding:0}
@@ -171,11 +171,14 @@ body dialog.club-confirm{width:min(470px,95vw);height:auto;padding:36px;overflow
 .club-chat article p{width:100%;font:600 17px/1.4 system-ui;white-space:pre-wrap;overflow-wrap:anywhere}
 .club-chat article small{color:#bcdaef}
 .club-chat button[data-act]{margin-left:auto;font-size:12px}
-@media(max-width:800px){
- body .daily-pair .daily-menu-entry{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;padding:24px 20px}
+@media(min-width:621px) and (max-width:980px){body .daily-pair .daily-menu-copy{justify-self:start}}
+@media(max-width:980px){
+ body .daily-pair .daily-menu-entry{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;padding:9px 12px}
  body .daily-pair .daily-menu-copy strong{font-size:clamp(13px,2.65vw,20px)}
  body .daily-pair .daily-menu-status{grid-column:2;margin:0;white-space:normal;text-align:left}
  .daily-pair .daily-emblem,.daily-pair .quest-scroll{grid-row:span 2}
+}
+@media(max-width:800px){
  .club-roster article{grid-template-columns:repeat(3,minmax(0,1fr));font-size:14px;gap:6px}
  .club-roster article>div{grid-column:1/-1}
  .club-hero{grid-template-columns:55px minmax(0,1fr) auto;gap:7px;padding:10px}
@@ -188,9 +191,9 @@ body dialog.club-confirm{width:min(470px,95vw);height:auto;padding:36px;overflow
 }
 @media(max-width:620px){
  body .daily-pair{gap:5px}
- body .daily-pair .daily-menu-entry{grid-template-columns:1fr;justify-items:center;padding:19px 12px;text-align:center;gap:3px}
- body .daily-pair .daily-menu-status{grid-column:1;font-size:11px}
- body .daily-pair .daily-menu-status img{width:14px}
+ body .daily-pair .daily-menu-entry{grid-template-columns:1fr;justify-items:center;padding:6px 3px;text-align:center;gap:3px}
+ body .daily-pair .daily-menu-status{grid-column:1;font-size:clamp(8px,2.32vw,11px);gap:2px;white-space:nowrap;text-align:center}
+ body .daily-pair .daily-menu-status img{width:1.35em}
  body .daily-pair .daily-menu-copy strong{font-size:clamp(11px,3.2vw,17px)}
  body .daily-pair .daily-emblem,body .quest-scroll{height:35px;width:35px}
  body .arc-heading .arc-nav[data-group=economy]:has([data-community]){grid-template-columns:repeat(6,minmax(0,1fr))}
