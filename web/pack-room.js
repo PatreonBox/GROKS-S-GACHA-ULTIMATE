@@ -1,7 +1,7 @@
 import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
-import {conditionNames,copyCondition,combatProgress,leadCopy,editionOf,finishOf} from './card-copies.js';
+import {conditionNames,copyCondition,combatProgress,leadCopy,editionOf,finishOf,favoriteCopies} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount,formatPackPrice} from './display-numbers.js';
 import {cardImageSources,levelImageSources,nextLevelImage,thumbnailPath} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
@@ -412,7 +412,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(view==='cubes'){byId('arcBody').append(cubeRoot);cubes.show(true)}
   if(view==='upgrades'){sound.prepareGame('gdUpgrade');renderUpgrades()}
   if(view==='collection'){
-   byId('arcBody').innerHTML='<section class="collection-binder gd-list-board" aria-labelledby="binderTitle"><div class="collection-head"><h2 id="binderTitle"><img src="/assets/ui/my-cards-backpack.webp" alt="">'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+gdText('Merge duplicates')+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option><option value="favorites">Favorites only</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Cards sort by rarity, then finish, then draw odds at your current level and luck. All packs averages your unlocked pack types.</p><div id="binderResults"></div></section>';
+   byId('arcBody').innerHTML='<section class="collection-binder gd-list-board" aria-labelledby="binderTitle"><div class="collection-head"><h2 id="binderTitle"><img src="/assets/ui/my-cards-backpack.webp" alt="">'+gdText('My cards')+'</h2><a class="outline" data-merge-link'+lockAttributes(featureLevel('merge'),playerLevel,'#gacha/merge')+'>'+unlockIcon(features.merge)+gdText('Merge duplicates')+lockBadge(featureLevel('merge'),locked('merge'))+'</a><span id="ownedTotal"></span></div><div class="collection-tools"><input id="cardSearch" type="search" placeholder="Search your cards" aria-label="Search your cards" maxlength="80"><select id="cardCategory" aria-label="Card difficulty"><option value="all">All difficulties</option>'+cardCategories.map(d=>'<option>'+d+'</option>').join('')+'</select><select id="cardSort" aria-label="Sort your cards"><option value="recent">Recently pulled</option><option value="difficulty">Hardest first</option><option value="rarity">Rarest first</option><option value="copies">Most copies</option><option value="favorites">Favorites only</option><option value="locked">Locked only</option></select><select id="rarityPack" aria-label="Pack used for rarity" hidden><option value="all">All packs equally</option>'+packs.map(p=>'<option value="'+p.id+'">'+p.name+' pack</option>').join('')+'</select></div><p id="rarityHint" class="rarity-hint" hidden>Cards sort by rarity, then finish, then draw odds at your current level and luck. All packs averages your unlocked pack types.</p><div id="binderResults"></div></section>';
    byId('cardSearch').value=filter;byId('cardCategory').value=category;byId('cardSort').value=collectionSort;
    byId('rarityPack').value=rarityPack;
    byId('rarityPack').onchange=e=>{rarityPack=e.target.value;collectionPage=0;binder()};
@@ -635,6 +635,19 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    }catch(error){if(submit.isConnected)setText('codeFeedback',error.message)}finally{submit.disabled=false}
   };
  }
+ function binderCopy(record){
+  const lead=leadCopy(record);
+  const keys=collectionSort==='favorites'?favoriteCopies(record):collectionSort==='locked'?record.lockedCopies:null;
+  return keys?.length&&!keys.includes(lead)?keys[0]:lead;
+ }
+ function protectionBadge(record){
+  const locked=record?.lockedCopies?.length;
+  if(!locked)return '';
+  const stars=favoriteCopies(record).length;
+  const label=(stars?number(stars)+' starred · ':'')+number(locked)+' locked';
+  return '<span class="favorite-pin" role="img" aria-label="'+label+'" title="'+label+'">'+
+   (stars?'<span>'+ico('star')+number(stars)+'</span>':'')+'<span>'+ico('lock')+number(locked)+'</span></span>';
+ }
  function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,copy,paper,record,collection=false}={}){
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const size=deal?'high':'small',shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
@@ -663,6 +676,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   return '<button type="button" class="level-card game-card collectible-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
    (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+' data-finish="'+shownFinish+'"'+
    damage.attrs+' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+';'+damage.cutout+'">'+
+   (collection?protectionBadge(record):'')+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    collectibleFront({id,title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
     rarity,...combat,edition,artClass:'scene-shot',artSize:size,localCover:localCover(id),eager:deal,flags,finishes,odds,collection})+damage.art+'</button>';
@@ -671,8 +685,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   sound.play('inspect');
   if(owned){
    if(Object.values(owned.prints||{}).some(print=>print.condition===3))sound.prepareSaleSound();
-   (record?.lockedCopies?.length?'<span class="favorite-pin" title="Protected copies">'+ico('lock')+record.lockedCopies.length+'</span>':'')+
-   openCardInspector({record:owned,wallet:()=>wallet,cover:localCover,sound,
+   openCardInspector({record:owned,initialCopy:binderCopy(owned),wallet:()=>wallet,cover:localCover,sound,
     command:async(action,args,origin)=>{
      const sold=action==='card.sellRipped';
      let data;
@@ -681,6 +694,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
       if(/collection changed|no longer in your collection/i.test(error.message)){
        const [latest,inventory]=await Promise.all([readWallet(),readCollection()]);
        cards=inventory;applyWallet(latest);if(view==='collection')binder(args.id);
+       error.latestCopy={wallet:latest,card:inventory.find(c=>c.id===args.id)};
       }
       throw error;
      }
@@ -738,7 +752,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function binder(changedCard){
   if(view!=='collection')return;
-  const q=filter.trim().toLowerCase(),sorted=cards.filter(c=>(collectionSort!=='favorites'||c.lockedCopies?.length)&&(category==='all'||c.row[6]===category)&&(!q||String(c.id)===q||c.row[1].toLowerCase().includes(q)||(c.row[2]||'').toLowerCase().includes(q)));
+  const q=filter.trim().toLowerCase(),sorted=cards.filter(c=>(collectionSort!=='favorites'||favoriteCopies(c).length)&&(collectionSort!=='locked'||c.lockedCopies?.length)&&(category==='all'||c.row[6]===category)&&(!q||String(c.id)===q||c.row[1].toLowerCase().includes(q)||(c.row[2]||'').toLowerCase().includes(q)));
   const rarity=collectionSort==='rarity';
   const packPicker=byId('rarityPack');
   packPicker.hidden=!rarity;byId('rarityHint').hidden=!rarity;
@@ -769,7 +783,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   setGdText(byId('ownedTotal'),number(cards.length)+' unique · '+number(cards.reduce((n,c)=>n+c.copies,0))+' cards');
   const result=byId('binderResults'),visible=sorted.slice(collectionPage*collectionPageSize,(collectionPage+1)*collectionPageSize);
   const print=c=>{
-   const copy=leadCopy(c);
+   const copy=binderCopy(c);
    return card(c.row,{record:c,copy,paper:c.prints?.[copy],copies:c.copies,holoCopies:c.holoCopies||0,
     antimatterCopies:c.antimatterCopies||0,serials:c.serials,drawChance:rarity?chances.get(c.id):null,collection:true});
   };

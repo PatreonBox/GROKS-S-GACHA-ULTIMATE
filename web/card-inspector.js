@@ -1,7 +1,7 @@
 import {tradePoints as points} from './trade-card-view.js';
 import {formatCoins} from './coin-economy.js';
 import {finishLabels} from './card-finishes.js';
-import {isFavorite,copyCondition,conditionNames,copyProgress,copyPages,copyLabel,leadCopy,hasCopy,finishOf,flexStrength,tearThreshold,paperPullForce,remainingPercent,printValue} from './card-copies.js';
+import {isFavorite,isLocked,copyCondition,conditionNames,copyProgress,copyPages,copyLabel,leadCopy,hasCopy,finishOf,flexStrength,tearThreshold,paperPullForce,remainingPercent,printValue} from './card-copies.js';
 import {mintUnits,rippedSaleCoins} from './card-handling.js';
 import {statsFor} from './battle-engine.js';
 import {gdText} from './gd-text.js';
@@ -13,7 +13,7 @@ import {touchCardSurfaces} from './card-flip-light.js';
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const angleOf=(dx,dy)=>Math.round(Math.atan2(dy,dx)*180/Math.PI);
-export function openCardInspector({record,wallet,cover,command,onDetails,onClose,sound}){
+export function openCardInspector({record,initialCopy,wallet,cover,command,onDetails,onClose,sound}){
  const dialog=document.createElement('dialog');
  dialog.className='player-dialog card-inspector';
  dialog.setAttribute('aria-label','Inspect owned card');
@@ -24,14 +24,17 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   '<button type="button" class="outline" data-zoom="1" aria-label="Zoom in">+</button><button type="button" class="outline" data-reset>'+gdText('Reset view')+'</button></div></div>'+
   '<section class="inspect-info"><h3 data-name></h3><p class="inspect-facts" data-facts></p><div class="inspect-copy-row" hidden><label>Choose copy <select data-copy></select></label>'+
   '<button type="button" class="outline" data-page="-1" aria-label="Previous copies">‹</button><button type="button" class="outline" data-page="1" aria-label="Next copies">›</button></div>'+
-  '<p data-value></p><div class="favorite-controls"><button type="button" class="outline" data-favorite aria-pressed="false"></button><small data-protection></small></div><div class="inspect-actions"><button type="button" class="primary" data-use></button><button type="button" class="outline" data-level>'+gdText('Level details')+'</button>'+
+  '<p data-value></p><div class="favorite-controls" role="group" aria-label="Copy protection">'+
+  '<button type="button" class="outline" data-favorite aria-label="Favorite this copy" aria-pressed="false"></button>'+
+  '<button type="button" class="outline" data-lock aria-label="Lock this copy" aria-pressed="false"><span class="copy-padlock" aria-hidden="true"></span><span data-lock-label></span></button>'+
+  '<small data-protection></small></div><div class="inspect-actions"><button type="button" class="primary" data-use></button><button type="button" class="outline" data-level>'+gdText('Level details')+'</button>'+
   '<button type="button" class="outline" data-mode aria-pressed="false">'+gdText('Touch')+'</button>'+
   '<button type="button" class="outline" data-break aria-pressed="false">'+gdText('Break card')+'</button><button type="button" class="outline" data-sell hidden></button></div>'+
   '<p class="inspect-wear" data-wear></p>'+
   '<p class="inspect-tip" data-tip></p><p class="inspect-status" role="status" aria-live="polite"></p></section></div>';
  document.body.append(dialog);
  const $=sel=>dialog.querySelector(sel),stage=$('.paper-stage'),orbit=$('.paper-orbit'),selector=$('[data-copy]'),model=paperModel(orbit);
- let card=record,w=wallet(),key=leadCopy(card),page=0,mode='turn',pending=false,question=null;
+ let card=record,w=wallet(),key=hasCopy(card,initialCopy)?initialCopy:leadCopy(card),page=0,mode='turn',pending=false,question=null;
  let stiffness=1,yaw=0,pitch=0,zoom=1,gesture=null,preview=null,frame=0,keyStart=null;
  const status=msg=>{$('.inspect-status').textContent=msg;};
  const state=()=>card.prints?.[key]||{};
@@ -85,7 +88,7 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   selector.replaceChildren(...keys.map(k=>{
    const opt=document.createElement('option');opt.value=k;opt.selected=k===key;
    const level=statsFor(card.row,copyProgress(card,w,k)).level;
-   opt.textContent=(isFavorite(card,k)?'★ Locked · ':'')+copyLabel(k)+' · '+finishLabels[finishOf(k)]+' · Lv '+level+' · '+conditionNames[copyCondition(card,k)];
+   opt.textContent=(isFavorite(card,k)?'★ Locked · ':isLocked(card,k)?'Locked · ':'')+copyLabel(k)+' · '+finishLabels[finishOf(k)]+' · Lv '+level+' · '+conditionNames[copyCondition(card,k)];
    return opt;
   }));
   for(const b of dialog.querySelectorAll('[data-page]')){
@@ -97,11 +100,15 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
   const mark=state(),condition=mark.condition||0,active=key===leadCopy(card),level=statsFor(card.row,copyProgress(card,w,key)).level;
   $('[data-name]').textContent=card.row[1];$('[data-facts]').textContent=finishLabels[finishOf(key)]+' · '+copyLabel(key)+' · Lv '+level+' · '+conditionNames[condition];
   const value=printValue(mintUnits(card,finishOf(key)),condition);
-  const locked=isFavorite(card,key),favorite=$('[data-favorite]');
-  if(locked&&mode==='break')mode='turn';
-  favorite.setAttribute('aria-pressed',String(locked));
-  favorite.innerHTML=(locked?ico('lock'):ico('star'))+gdText(locked?'Unlock favorite':'Favorite & lock');
-  $('[data-protection]').textContent=locked?'This copy is protected from sales, fusion, feeding, breaking and trades.':'Protect this copy and keep the other copies available.';
+  const locked=isLocked(card,key),starred=isFavorite(card,key),favorite=$('[data-favorite]'),lock=$('[data-lock]');
+  if(locked&&mode==='break'){mode='turn';gesture=null;keyStart=null;cancelAnimationFrame(spring);}
+  favorite.setAttribute('aria-pressed',String(starred));
+  favorite.title=starred?'Remove star and keep locked':'Favorite and lock this copy';
+  favorite.innerHTML=(starred?ico('star'):'<img class="empty-star" src="/interface-art/arena/empty-star.webp" alt="">')+gdText(starred?'Starred':'Favorite');
+  lock.setAttribute('aria-pressed',String(locked));
+  lock.title=locked?'Unlock this copy':'Lock this copy';
+  $('[data-lock-label]').innerHTML=gdText(locked?'Locked':'Unlocked');
+  $('[data-protection]').textContent=locked?'Protected from sales, merges, feeding, breaking and trades.':'Star to favorite and lock, or lock without a star.';
   $('[data-break]').disabled=locked;$('[data-sell]').disabled=locked;
   const sale=condition===3?formatCoins(rippedSaleCoins(card,key))+' coins':'';
   $('[data-value]').textContent=(sale?'Sale value '+sale:'Trade value '+points(value))+(condition?' ('+remainingPercent[condition]+'% of mint)':'');
@@ -133,7 +140,14 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
    if(!hasCopy(card,key)){key=leadCopy(card);page=0;mode='turn';preview=null;}
    if(!card.copies){dialog.close();return response;}
    return response;
-  }catch(e){status(e.message||'Could not save this change.');return false;}
+  }catch(e){
+   if(e.latestCopy){
+    if(!hasCopy(e.latestCopy.card,key)){dialog.close();return false;}
+    card=e.latestCopy.card;w=e.latestCopy.wallet;mode='turn';
+    status('Collection updated. Check this copy and try again.');
+   }else status(e.message||'Could not save this change.');
+   return false;
+  }
   finally{pending=false;preview=null;dialog.removeAttribute('aria-busy');dialog.querySelector('.inspect-layout').inert=false;if(dialog.open)draw();}
  }
  async function handleDrag(g){
@@ -290,9 +304,15 @@ export function openCardInspector({record,wallet,cover,command,onDetails,onClose
    cancelAnimationFrame(spring);preview=null;gesture=null;draw();status('');stage.focus({preventScroll:true});return;
   }
   if(b.hasAttribute('data-favorite')){
-   const locked=!isFavorite(card,key);
-   if(!locked&&!await confirmAction('Unlock favorite?',copyLabel(key)+' will be available to sell, trade, feed or fuse.','Unlock','Keep locked'))return;
-   if(await save('card.favorite',{locked}))status(locked?'Favorite saved. This copy is locked.':'Favorite removed. Copy unlocked.');
+   const favorite=!isFavorite(card,key);
+   if(await save('card.favorite',{locked:true,favorite}))status(favorite?'Starred and locked.':'Star removed. This copy stays locked.');
+   return;
+  }
+  if(b.hasAttribute('data-lock')){
+   const locked=!isLocked(card,key);
+   if(!locked&&!await confirmAction(isFavorite(card,key)?'Unlock and remove star?':'Unlock this copy?',
+    copyLabel(key)+' will be available to sell, trade, break, feed or merge.','Unlock','Keep locked'))return;
+   if(await save('card.favorite',{locked,favorite:false}))status(locked?'This copy is locked.':'This copy is unlocked.');
    return;
   }
   if(b.hasAttribute('data-use')){if(await save('card.selectCopy'))status('This copy is active for training.');return;}

@@ -1,7 +1,7 @@
 import {compactStat} from './display-numbers.js';
 import {combatPower,statsFor} from './battle-engine.js';
 import {addCardXP,cardGrowth,feedXP,spareCopies} from './card-growth.js';
-import {availableStock,isFavorite,finishOf,leadCopy,takeCopies} from './card-copies.js';
+import {availableStock,isLocked,finishOf,leadCopy,takeCopies} from './card-copies.js';
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {difficulties} from './drop-access.js';
 import {impossibleCategory,impossibleTier} from './impossible-cards.js';
@@ -53,7 +53,7 @@ export function feedingOptions(records,wallet,target,onlySpares=true,now=Date.no
   const quote=feedQuote(card,targetValue),training=wallet.training?.[card.id];
   ranking.push({id:card.id,power:combatPower(statsFor(card.row,training,undefined,finishOf(leadCopy(card))))});
   const keep=Math.max(onlySpares?1:0,reserved.get(card.id)||0);
-  const trainingStandard=card.id===target.id&&finishOf(leadCopy(target))==='standard'&&!isFavorite(card,leadCopy(target))?1:0;
+  const trainingStandard=card.id===target.id&&finishOf(leadCopy(target))==='standard'&&!isLocked(card,leadCopy(target))?1:0;
   quote.available=Math.max(0,Math.min(copiesByFinish(availableStock(card)).standard-trainingStandard,card.copies-keep));
   if(quote.eligible&&quote.available)options.push({id:card.id,card,quote});
  }

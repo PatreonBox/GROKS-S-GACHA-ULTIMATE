@@ -70,7 +70,7 @@ export function snapshotBundle(bundle,cards,wallet,minimum,now,reserved){
   if(!record||copiesByFinish(record)[finish]<count)reject('A card or finish is no longer available in this quantity.',409);
   const held=reserved?.[index]?.paperCopies?.map(p=>p.key)??chosen;
   const ripped=rippedCopies(record,finish);
-  if(held?.some(key=>record.lockedCopies?.includes(key))||count>tradableCopies(record,finish)&&record.lockedCopies?.some(key=>finishOf(key)===finish))reject('A favorite copy is locked. Choose a different copy.',409);
+  if(held?.some(key=>record.lockedCopies?.includes(key))||count>tradableCopies(record,finish)&&record.lockedCopies?.some(key=>finishOf(key)===finish))reject('This copy is locked. Choose a different copy.',409);
   const keys=held??picksToSpend(record,finish,count,{excluded:ripped});
   if(keys.length!==count||keys.some(key=>ripped.has(key)))reject('Ripped copies cannot be traded.',409);
   if(new Set(keys).size!==count||keys.some(key=>finishOf(key)!==finish||!hasCopy(record,key)))reject('The selected copy is no longer available. Create a new offer.',409);

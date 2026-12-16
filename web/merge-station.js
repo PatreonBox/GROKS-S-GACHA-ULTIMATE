@@ -49,7 +49,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    const route=plan(item.row),difficulty=item.row[6],tier=difficulties.indexOf(difficulty);
    const until=wallet.injuries?.[item.id]||0;
    if(until>now)expiry=Math.min(expiry,until);
-   const reason=availableCount(item)<2?'Favorites locked':difficulty===impossibleCategory?'Vault card':until>now?'Recovering':
+   const reason=availableCount(item)<2?'Copies locked':difficulty===impossibleCategory?'Vault card':until>now?'Recovering':
     mergeBlocked(item,wallet,now)?'In battle':!route.near.length?'No higher result':'';
    const current=tier===10&&route.position&&item.row[10]!==route.position?{...item,row:item.row.with(10,route.position)}:item;
    return {card:current,route,tier,reason,pairs:Math.floor(availableCount(item)/2),reward:mergeRewardTenths(tier,route.position)};

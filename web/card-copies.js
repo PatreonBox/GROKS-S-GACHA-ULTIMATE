@@ -43,7 +43,11 @@ export function hasCopy(card,key){
 }
 // Favorites belong to a physical print. The sparse list keeps unnumbered
 // ranges compact and never marks later pulls of the same level as protected.
-export const isFavorite=(card,key)=>card?.lockedCopies?.includes(key)??false;
+// Older saves marked every locked print as a favorite. Only store a separate
+// list when a player has also protected some copies without starring them.
+export const favoriteCopies=card=>card?.favoriteCopies??card?.lockedCopies??[];
+export const isFavorite=(card,key)=>favoriteCopies(card).includes(key);
+export const isLocked=(card,key)=>card?.lockedCopies?.includes(key)??false;
 export const availableCount=card=>card.copies-(card.lockedCopies?.length||0);
 export function availableStock(card){
  if(!card.lockedCopies?.length)return card;
@@ -54,11 +58,14 @@ export function availableStock(card){
  }
  return stock;
 }
-export function setFavorite(card,key,locked){
- if(!hasCopy(card,key)||typeof locked!=='boolean')throw Error('Choose an owned copy to favorite.');
- const next=new Set(card.lockedCopies);
- if(locked)next.add(key);else next.delete(key);
- if(next.size)card.lockedCopies=[...next];else delete card.lockedCopies;
+export function setFavorite(card,key,locked,favorite=locked){
+ if(!hasCopy(card,key)||typeof locked!=='boolean'||typeof favorite!=='boolean'||(favorite&&!locked))
+  throw Error('Choose an owned copy. Favorites must stay locked.');
+ const locks=new Set(card.lockedCopies),stars=new Set(favoriteCopies(card));
+ if(locked)locks.add(key);else locks.delete(key);
+ if(favorite)stars.add(key);else stars.delete(key);
+ if(locks.size)card.lockedCopies=[...locks];else delete card.lockedCopies;
+ if(stars.size===locks.size)delete card.favoriteCopies;else card.favoriteCopies=[...stars];
 }
 function firstPrint(card,finish){
  const serials=numbers(card,finish);
@@ -267,7 +274,7 @@ export function takeCopies(card,w,f,count,{keys,protect,keepLegacyTraining=false
  const stock=shelf(card,f),old=leadCopy(card),serials=numbers(card,f);
  let runs=stock.runs,removedSerials;
  if(keys){
-  if(keys.some(k=>isFavorite(card,k)))throw Error('Unlock this favorite before using it.');
+  if(keys.some(k=>isLocked(card,k)))throw Error('Unlock the protected copy or favorite before using it.');
   if(keys.length!==count||new Set(keys).size!==count||keys.some(k=>finishOf(k)!==f||!hasCopy(card,k)||k===protect))throw Error('The selected copy is unavailable.');
   const cuts=keys.filter(k=>!editionOf(k)).map(k=>Number(k.split(':u')[1])).sort((a,b)=>a-b);
   runs=runs.flatMap(([a,b])=>{const out=[];for(const n of cuts){if(n<a||n>b)continue;if(a<n)out.push([a,n-1]);a=n+1;}if(a<=b)out.push([a,b]);return out});

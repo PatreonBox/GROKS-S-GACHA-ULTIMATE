@@ -4751,3 +4751,40 @@ test('Orb effects start on the audio clock, warm once, deduplicate the local cha
   audio.destroy();assert.equal(stops.length,7);
  }finally{Object.assign(globalThis,globals)}
 });
+
+test('card protection keeps legacy stars, separate locks and sibling copies consistent after reloading',async t=>{
+ const f=tradeFixture(t),player=f.player('binder',31),row=(await tradePool('Easy'))[0],id=row[0];
+ f.card(player,row,4);
+ const a='standard:u1',b='standard:u2',c='standard:u3';
+ const {favoriteCopies,isFavorite,isLocked,availableCount}=await import('../web/card-copies.js');
+ let revision=0;
+ async function save(copy,locked,favorite,status=200){
+  const data=await f.command(player,'card.favorite',{id,copy,locked,favorite,revision},status);
+  if(status===200)revision=data.wallet.cardsRevision;
+  const fresh=(await f.json(player,'/api/game?view=cards')).cards.find(card=>card.id===id);
+  if(status===200)assert.deepEqual(fresh.lockedCopies,data.result.card.lockedCopies);
+  return fresh;
+ }
+ let card=await save(a,true);
+ assert.ok(isFavorite(card,a)&&isLocked(card,a));
+ card=await save(b,true,false);
+ assert.deepEqual(favoriteCopies(card),[a]);
+ assert.ok(isLocked(card,b)&&!isFavorite(card,b)&&!isLocked(card,c));
+ assert.equal(availableCount(card),2);
+ for(const action of ['card.sellRipped','card.break','card.bend']){
+  const {error}=await f.command(player,action,{id,copy:b,revision,confirmed:true},400);
+  assert.match(error,/locked/i);
+ }
+ card=await save(b,false,true,400);
+ assert.ok(isLocked(card,b));
+ card=await save(a,true,false);
+ assert.deepEqual(favoriteCopies(card),[]);
+ assert.equal(availableCount(card),2);
+ card=await save(b,true,true);
+ assert.deepEqual(favoriteCopies(card),[b]);
+ card=await save(a,false,false);
+ assert.ok(!isLocked(card,a)&&isFavorite(card,b)&&isLocked(card,b));
+ card=await save(b,false,false);
+ assert.deepEqual(favoriteCopies(card),[]);
+ assert.equal(availableCount(card),4);
+});
