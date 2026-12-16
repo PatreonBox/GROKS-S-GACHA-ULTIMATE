@@ -169,6 +169,28 @@ const titleAssets=new Set([
  ...['green','blue','gray'].map(name=>'/assets/ui/buttons/plate-'+name+'.webp'),
  ...['close','trade-arrows','players','exit','discord','music-on','music-off','game-play','settings-cog','card-index-book'].map(name=>'/assets/ui/'+name+'.webp')
 ]);
+// Use the configured origin even on invite links and legacy host redirects.
+const home=publicUrl.origin+'/';
+const siteInfo=JSON.stringify({
+ '@context':'https://schema.org','@type':'WebSite',url:home,name:'GD Kingdom',
+ alternateName:['GDKingdom','Geo Dash Kingdom','GDK','Geometry Dash Kingdom']
+});
+const verification=process.env.GOOGLE_SITE_VERIFICATION?.trim();
+const verificationTag=/^[A-Za-z0-9_-]+$/.test(verification||'')
+ ?`<meta name="google-site-verification" content="${verification}">`:'';
+function searchFile(request,path,privateMode){
+ const robots=path==='/robots.txt';
+ const body=robots
+  ? 'User-agent: *\nAllow: /api/access$\nDisallow: /api/\nDisallow: /signin-with-discord\n'+(privateMode?'':'Sitemap: '+home+'sitemap.xml\n')
+  : `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+ <url><loc>${home}</loc></url>
+ <url><loc>${home}credits</loc></url>
+</urlset>`;
+ return new Response(request.method==='HEAD'?null:body,{headers:{
+  'Content-Type':(robots?'text/plain':'application/xml')+'; charset=utf-8','Cache-Control':'no-cache'
+ }});
+}
 // Only the static template is shared. Keep the public handle out of the
 // social preview and never reflect arbitrary query parameters.
 let titleTemplate;
@@ -196,7 +218,10 @@ async function titleScreen(request,restricted,account){
  const title=invite?'GDKingdom | Friend Invite · +5 Demon Keys':'GDKingdom | A Geometry Dash Fan Game';
  const description='Gather all the levels (Including Easy-Insane and ILL Levels!) Fight with them, Play minigames with your friends! Multiplayer, Grow your kingdom!';
  const image=publicUrl.origin+'/title/kingdom-share.jpg';
- const preview=`<meta name="description" content="${description}">
+ const preview=`<link rel="canonical" href="${home}">
+${verificationTag}
+<script type="application/ld+json">${siteInfo}</script>
+<meta name="description" content="Play GD Kingdom (GDK), a free Geometry Dash fan game. Open packs, collect level cards, trade with friends and compete in multiplayer battles and minigames.">
 <meta property="og:site_name" content="${publicUrl.hostname}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
@@ -293,7 +318,9 @@ const server=http.createServer(async(req,res)=>{
   const landing=['/','/index.html'].includes(url.pathname);
   const needsFilm=film&&(landing||url.pathname==='/api/access'||url.pathname==='/api/game')&&film.viewer(request,account,serverNow);
   let response;
-  if(url.pathname==='/api/launch-film'&&film){
+  if(['GET','HEAD'].includes(req.method)&&(url.pathname==='/robots.txt'||(url.pathname==='/sitemap.xml'&&!ownerOnly))){
+   response=searchFile(request,url.pathname,ownerOnly);
+  }else if(url.pathname==='/api/launch-film'&&film){
    response=film.respond(request,account,serverNow);
   }else if(url.pathname==='/api/access'&&request.method==='GET'){
    const state=maintenanceState(maintenance.get());
@@ -348,6 +375,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(res.destroyed)return;
   const outputHeaders=Object.fromEntries(response.headers);
+  if(url.pathname==='/title/index.html')outputHeaders['x-robots-tag']='noindex';
   if(ownerOnly)outputHeaders['cache-control']='private, no-store';
   const cookies=response.headers.getSetCookie();
   if(cookies.length)outputHeaders['set-cookie']=cookies;

@@ -59,6 +59,9 @@ body>footer{padding:8px 0 max(16px,4.5dvh);min-height:0}
 body>main{gap:clamp(12px,2.25dvh,28px);animation:arrive .86s cubic-bezier(.2,.86,.32,1.18) both}
 body>main h1{pointer-events:none;position:relative;isolation:isolate;filter:none}
 body>main h1 img{width:min(77vw,48dvh,540px);filter:drop-shadow(0 9px #06123791) drop-shadow(0 0 18px #16ecff69)}
+@media(max-height:700px) and (min-height:551px){
+ body:not([data-countdown])>main:has(#login:not([hidden])) h1 img{width:min(77vw,37dvh)}
+}
 body>main h1 span{position:absolute;inset:-28%;background:url('/title/art/rays.png') center/contain no-repeat;opacity:.22;animation:spin 48s linear infinite;z-index:-1}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes arrive{from{opacity:0;transform:scale(.81) translateY(6vh)}to{opacity:1;transform:none}}
@@ -77,6 +80,8 @@ body>main h1 span{position:absolute;inset:-28%;background:url('/title/art/rays.p
 .drift:after{animation-duration:7s;left:-120px;opacity:.79}
 @keyframes snow{to{background-position:24px 178px}}
 .actions{gap:clamp(8px,1.4dvh,16px)}
+.game-intro{margin:0 0 .25em;max-width:min(86vw,32em);font:clamp(14px,2vmin,18px)/1.35 Kingdom,sans-serif;text-wrap:balance;color:#fff;text-shadow:0 2px 2px #031436,0 0 6px #031436}
+body[data-countdown] .game-intro,.actions:has(:is(#continue,#friendWelcome,#maintenanceGate):not([hidden])) .game-intro{display:none}
 .actions .play{background:#63c418 url('/assets/ui/buttons/plate-green.webp') center/156% 156% no-repeat;font-size:clamp(1.3rem,4.1vmin,2.3rem);box-shadow:inset 0 .13em #fff7,inset 0 -.18em #00171f55,0 .2em #06091b,0 .35em .4em #02112490}
 .actions .login,#add{font-size:clamp(.92rem,min(4.35vw,3.4vmin),1.8rem);background:#1588ea url('/assets/ui/buttons/plate-blue.webp') center/156% 156% no-repeat}
 #identity{margin-top:4px;color:#ffe974;text-shadow:0 2px #1b0c06;max-width:min(80vw,390px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}

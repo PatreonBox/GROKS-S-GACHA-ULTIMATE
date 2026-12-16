@@ -3417,7 +3417,13 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
    const html=await response.text();
    const description='Gather all the levels (Including Easy-Insane and ILL Levels!) Fight with them, Play minigames with your friends! Multiplayer, Grow your kingdom!';
    assert.ok(html.includes('property="og:site_name" content="'+new URL(publicOrigin).hostname+'"'));
-   for(const field of ['description','og:description','twitter:description']){
+   assert.match(html,/<meta name="description" content="Play GD Kingdom \(GDK\)[^"]*Geometry Dash/);
+   assert.ok(html.includes('<link rel="canonical" href="'+publicOrigin+'/">'));
+   const site=JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+   assert.equal(site.url,publicOrigin+'/');
+   assert.equal(site.name,'GD Kingdom');
+   for(const name of ['GDK','GDKingdom','Geo Dash Kingdom'])assert.ok(site.alternateName.includes(name));
+   for(const field of ['og:description','twitter:description']){
     assert.ok(html.includes('="'+field+'" content="'+description+'"'));
    }
    for(const field of ['og:image','twitter:image']){
@@ -3425,6 +3431,12 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
    }
    return html;
   };
+  const robots=await fetch(base+'/robots.txt');
+  assert.equal(robots.status,200);
+  assert.ok((await robots.text()).includes('Sitemap: '+publicOrigin+'/sitemap.xml'));
+  const map=await fetch(base+'/sitemap.xml');
+  assert.match(map.headers.get('content-type'),/^application\/xml/);
+  assert.deepEqual([...(await map.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]),[publicOrigin+'/',publicOrigin+'/credits']);
   const invite=await read('/?ref='+code+'&extra=ignore-this');
   assert.ok(invite.includes('property="og:url" content="'+publicOrigin+'/?ref='+code+'"'));
   assert.match(invite,/og:title" content="[^"]+\+5 Demon Keys/);
