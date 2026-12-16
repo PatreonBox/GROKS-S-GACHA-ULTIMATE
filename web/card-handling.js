@@ -1,5 +1,5 @@
 import {changeCoins,coinsFromSalePoints,coinLimit} from './coin-economy.js';
-import {bendPaper,handlePaperGesture,chooseCopy,copyCondition,finishOf,hasCopy,printValue,takeCopies} from './card-copies.js';
+import {isFavorite,setFavorite,bendPaper,handlePaperGesture,chooseCopy,copyCondition,finishOf,hasCopy,printValue,takeCopies} from './card-copies.js';
 import {combatPower,statsFor} from './battle-engine.js';
 import {tradeUnits} from './trade-rules.js';
 
@@ -9,6 +9,13 @@ export function handleOwnedCopy(action,{w,records,args,changes,now}){
  const card=records.find(item=>item.id===args.id);
  if(!hasCopy(card,args.copy))throw Error('This copy is no longer in your collection.');
  if(!Number.isSafeInteger(args.revision)||args.revision!==(w.cardsRevision||0))throw Error('Your collection changed. Reopen the viewer to see the current copy.');
+ if(action==='favorite'){
+  setFavorite(card,args.copy,args.locked);
+  changes.set(card.id,card);
+  return {card,paid:0};
+ }
+ if(isFavorite(card,args.copy)&&['bend','break','sell'].includes(action))
+  throw Error('This favorite is locked. Unlock the copy first.');
  if(Object.values(w.drills||{}).some(d=>d.id===card.id)||w.armyRun?.players?.some(p=>p.row?.[0]===card.id)||
   (w.battle?.status==='active'&&w.battle.allies.some(p=>p.id===card.id))||(w.injuries?.[card.id]||0)>now)
   throw Error('Finish this card’s activity or recovery before changing it.');

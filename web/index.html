@@ -166,6 +166,7 @@
    <div><strong data-player-name>Discord profile</strong><small data-player-handle>Discord</small><div data-player-roles></div><div data-player-bug-hunter></div></div>
    <a href="#leaderboard/players" class="profile-rank" id="playerGlobalRank" hidden><small>Global rank</small><b></b></a>
   </div>
+  <div class="profile-highlights"><div>
   <button type="button" id="editMyShowcase" class="primary edit-pins" aria-haspopup="dialog"><i data-icon="paintbrush"></i><span data-gd-title>Edit Showcase</span></button>
   <section id="presencePicker" hidden aria-label="My status">
    <div class="presence-options" role="group" aria-label="Choose status">
@@ -184,6 +185,7 @@
    <button type="button" class="outline" id="selfStatsTab" aria-pressed="true">Player info</button>
    <button type="button" class="outline" id="selfShowcaseTab" aria-pressed="false">Card Showcase</button>
   </div>
+  </div><section class="profile-cube" aria-label="Equipped cube"></section></div>
   <section id="selfShowcase" hidden></section>
   <dl class="player-stats" id="playerStats" hidden>
    <div class="player-collection-stat">
@@ -359,9 +361,11 @@
     </div>
     <div data-admin-luck="player"></div>
     <form id="adminPlayerAdjustment" class="admin-form">
-     <label>Action <select name="field"><option value="level">Set level</option><option value="coins">Set coins</option><option value="demonKeys">Give Demon Keys</option></select></label>
-     <label>Amount <input name="amount" type="number" inputmode="numeric" min="0" step="1" required></label>
+     <label>Action <select name="field"><option value="level">Set level</option><option value="coins">Set coins</option><option value="mana">Set Mana Orbs</option><option value="gems">Set diamonds</option><option value="demonKeys">Give Demon Keys</option><option value="setKeys">Set Demon Keys</option><option value="campaign">Clear one stage</option><option value="campaignThrough">Clear through stage</option><option value="army">Set completed trilogies</option><option value="armyChapter">Set trilogy chapters</option><option value="mine">Set Coin Mine machines</option></select></label>
+     <label data-edit-detail hidden><span></span><select name="detail" disabled></select></label>
+     <label><span data-amount-label>Amount</span><input name="amount" type="number" inputmode="numeric" min="0" step="1" required></label>
      <button type="submit" class="primary">Apply</button>
+     <small data-progress-note></small>
     </form>
     <div class="admin-ban-actions">
      <div class="admin-ban-bar">

@@ -4,7 +4,7 @@ import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,
 import {cardRarity,rarityGroupLabel} from './card-rarity.js';
 import {impossibleCategory,impossibleCount,impossibleTier,impossiblePercent,vaultTickets} from './impossible-cards.js';
 import {finishVersion,finishPercent,rollFinish,bestFinish,finishAt,finishOrder} from './card-finishes.js';
-import {anchorCopy,takeCopies} from './card-copies.js';
+import {anchorCopy,takeCopies,availableCount,availableStock} from './card-copies.js';
 import {gameRead,gameCommand} from './game-client.js';
 import {changeCoins,coinLimit,normalizeCoinWallet} from './coin-economy.js';
 import {packStockLimit} from './pack-stock.js';
@@ -453,14 +453,15 @@ export function orderedPull(run,packIndex=null,legacyExtremes){
 }
 
 export function mergeBlocked(card,w,now=Date.now()){
- if(card.row[6]===impossibleCategory)return true;
+ if(card.row[6]===impossibleCategory||availableCount(card)<2)return true;
  if((w.injuries?.[card.id]||0)>now)return true;
  return w.battle?.status==='active'&&w.battle.allies.some(u=>u.id===card.id);
 }
 export const strongestMergeFirst=(a,b)=>compareMergeStrength(a.row,b.row,cardCategories);
 
 function fusePair(w,source,dest,promotionSteps,now,mintSerial){
- const first=finishAt(source,0),finish=finishAt(source,1);
+ const spendable=availableStock(source);
+ const first=finishAt(spendable,0),finish=finishAt(spendable,1);
  const consumingAll=source.copies===2;
  const legacyTraining=consumingAll?w.training?.[source.id]:null;
  if(first===finish)takeCopies(source,w,finish,2,{keepLegacyTraining:true});
@@ -494,13 +495,13 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs,expectedR
  const collection=new Map(records.map(c=>[c.id,c])),changed=new Map(),outcomes=new Map();
  const groups=new Map(),selected=id==null?null:collection.get(id);
  if(expectedRevision!==undefined&&expectedRevision!==(w.cardsRevision||0))throw Error('Your cards changed. Review the merge again.');
- if(id!=null&&(!selected||selected.copies!==expectedCopies||!Number.isInteger(pairs)||pairs<1||pairs*2>selected.copies)){
-  throw Error('Your duplicates changed. Choose the pair count again.');
+ if(id!=null&&(!selected||selected.copies!==expectedCopies||!Number.isInteger(pairs)||pairs<1||pairs*2>availableCount(selected))){
+  throw Error('Your duplicates changed. Choose the pair count again. Favorites stay locked.');
  }
  const ready=c=>c.copies>=2&&!mergeBlocked(c,w,now)&&plan(c.row).near.length;
  if(selected&&!ready(selected))throw Error('This pair cannot merge while it is recovering, in battle, or at the top of its group.');
  const queue=selected?[selected]:records.filter(ready).sort((a,b)=>strongestMergeFirst(b,a));
- if(!selected&&expectedReady!==undefined&&expectedReady!==queue.reduce((n,c)=>n+Math.floor(c.copies/2),0)){
+ if(!selected&&expectedReady!==undefined&&expectedReady!==queue.reduce((n,c)=>n+Math.floor(availableCount(c)/2),0)){
   throw Error('Your ready pairs changed. Review the merge again.');
  }
  const queued=new Set(queue.map(c=>c.id));

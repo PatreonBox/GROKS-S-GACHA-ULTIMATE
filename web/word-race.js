@@ -19,7 +19,11 @@ function paint(el,board,draft){
    if(letter)setGdText(cell,letter);
    else{cell.replaceChildren();cell.dataset.gdValue=''}
   }
-  if(cell.className!==mark)cell.className=mark;
+  if(cell.className!==mark){
+   if(mark==='typing'&&letter&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    cell.animate([{transform:'scale(.82)'},{transform:'scale(1.08)'},{transform:'none'}],{duration:135});
+   cell.className=mark;
+  }
  }
 }
 export function mountRace(root,{send,sound}){
@@ -95,7 +99,8 @@ export function mountRace(root,{send,sound}){
   if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||!root.isConnected||e.target.closest('input,select,textarea')||e.target.closest('dialog')!==root.closest('dialog'))return;
   if(e.key==='Enter'&&e.target.closest('button:not([data-letter])'))return;
   if(!/^(Enter|Backspace|[a-zA-Z])$/.test(e.key))return;
-  e.preventDefault();press(e.key==='Enter'?'+':e.key==='Backspace'?'-':e.key.toUpperCase());
+  e.preventDefault();if(e.repeat&&e.key!=='Backspace')return;
+  press(e.key==='Enter'?'+':e.key==='Backspace'?'-':e.key.toUpperCase());
  }
  root.addEventListener('click',e=>{
   const key=e.target.closest('button[data-letter]');if(key)press(key.dataset.letter);

@@ -236,7 +236,8 @@ body [data-tab=arcade]{--gd-plate:var(--gd-blue)}
 .guess-controls .guess-selection,.guess-controls .guess-secret{background:#122039;padding:9px;color:#ffe692;border:1px solid #e9b456;border-radius:8px;overflow-wrap:anywhere}
 .guess-controls .guess-question,.guess-log article{overflow-wrap:anywhere}
 .kr-dialog .guess-selection .kr-actions{margin-top:8px}
-.kr-dialog .guess-art.no-shot{object-fit:contain;background:radial-gradient(#37507d,#121f3b);padding:5px;box-sizing:border-box}
+.kr-dialog .guess-art.no-shot{object-fit:contain;background:radial-gradient(#37507d99,#121f3bbf),url('/arcade-art/circuit-backdrop.webp') center/cover;padding:5px;box-sizing:border-box}
+.kr-dialog .guess-card:has(.guess-rank) .guess-art.no-shot{object-position:85% center;height:clamp(64px,9dvh,108px)}
 .guess-end .guess-card{width:min(280px,100%);margin:12px auto}
 .guess-end .guess-card .guess-art{height:130px}
 .kr-dialog .kr-job{display:block;margin-top:4px}
@@ -265,3 +266,7 @@ body [data-tab=arcade]{--gd-plate:var(--gd-blue)}
  .kr-menu:has([data-krillion=solo]){grid-template-columns:repeat(2,minmax(0,1fr))}
  .kr-menu:has([data-krillion=solo]) button img{width:25px;height:25px}
 }
+
+.kr-dialog .guess-order{margin:4px 0 10px;color:#ffdc65;font-size:.94em;text-align:center}
+.kr-dialog .guess-card .guess-rank{position:absolute;top:6px;left:6px;padding:3px 6px;border-radius:4px;max-width:calc(100% - 12px);font:bold 12px/1.2 system-ui;background:#070928ed;color:#fff18c;border:1px solid #ffffff70;font-variant-numeric:tabular-nums}
+.kr-dialog .guess-pages select{max-width:8em;min-height:36px;font-size:1em}

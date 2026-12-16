@@ -55,6 +55,9 @@ export function revealSpacing(difficulty,tier,rank,odds,id,audioEnabled=true){
  return Math.max(280,Math.round((length+(remix?memeCues[remix.cue][1]+.06:0)+.04)*1000));
 }
 const asset='/assets/audio/arcade-v3.mp3';
+// Trim only the quiet lead-ins in the supplied Orb clips, in seconds.
+const orbOffsets={lights:.024,blank:.046,charge1:.081,charge2:.006,charge3:.021,overload:.025,
+ merge:.023,sip:.09,inhale:.065,glass:0,burp:.047,exhale:.48,scan:.061};
 const gameSamples={armyOof:'/arcade-audio/army-ko.mp3',armyHurt:'/arcade-audio/army-hurt.mp3',
  buildError:'/assets/audio/build-error.mp3',cardChomp:'/reward-media/card-chomp.mp3',gdPlay:'/assets/audio/gd-play.mp3',gdDeath:'/assets/audio/gd-death.mp3?v=2',gdAchievement:'/assets/audio/gd-achievement.mp3',arcade:'/assets/audio/gd-minigames.mp3',mint:'/assets/audio/gd-mint.mp3',ui:'/assets/audio/soft-ui-tap.mp3',packTear:'/assets/audio/pack-paper-tear.mp3',
  gdComplete:'/arcade-audio/gd-level-complete.mp3',gachaRegular:'/arcade-audio/level-complete.mp3',
@@ -181,7 +184,7 @@ const channels={
 const levelImpact={unlockGauntlet:1.60,levelSingle:.24,levelMulti:.16,levelMilestone:.40};
 const musicLanes=new Set(['levelMusic','rareMusic','rareBed','chest','arenaMusic']);
 const pageLanes=new Set(['achievement','claim','keys','mana','quit','unlock','navigation','levelMusic','xp','level']);
-const limits={feed:1,discovery:1,menu:1,pack:1,paper:2,land:2,cardFace:1,mergeFace:4,dropFace:1,cardFoil:1,gachaResult:1,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,mana:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,xp:1,attack:2,impact:2,campaignMove:2,campaignImpact:3,combatSupport:3,combatReaction:1,combatCountdown:1,arenaSfx:5,arenaMusic:1,saleSfx:2,stinger:1,meme:1,gameMove:2,gamePortal:1,drillLane:1,gameStart:1,gameOutcome:1,levelMusic:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3,merge:1};
+const limits={orb:4,feed:1,discovery:1,menu:1,pack:1,paper:2,land:2,cardFace:1,mergeFace:4,dropFace:1,cardFoil:1,gachaResult:1,accent:2,bonus:2,reward:1,achievement:1,claim:1,keys:1,mana:1,quit:1,unlock:1,coin:2,coinTap:5,coinDrop:1,level:1,xp:1,attack:2,impact:2,campaignMove:2,campaignImpact:3,combatSupport:3,combatReaction:1,combatCountdown:1,arenaSfx:5,arenaMusic:1,saleSfx:2,stinger:1,meme:1,gameMove:2,gamePortal:1,drillLane:1,gameStart:1,gameOutcome:1,levelMusic:1,ui:1,navigation:1,rareMusic:1,rareBed:1,chest:1,chestEffect:3,merge:1};
 
 export function createPackSound(){
  let enabled=true,ctx=null,master=null,buffer=null,bytes=null,decoding=null,resuming=null;
@@ -332,6 +335,25 @@ export function createPackSound(){
    gameLoading.set(bank,loading);
   }
   return gameLoading.get(bank);
+ }
+ function prepareOrb(full=false){
+  const samples=Object.keys(orbOffsets).slice(0,full?undefined:6);
+  return Promise.all([...samples.map(k=>prepareGame('orb/'+k,'/orb/'+k+'.mp3')),
+   prepareGame('portalBloop2'),prepareGame('gdDeath')]);
+ }
+ function playOrb(key,rate=1,delay=0){
+  if(!enabled||document.hidden||!Object.hasOwn(orbOffsets,key))return false;
+  const track=gameBuffers.get('orb/'+key),offset=orbOffsets[key];
+  // Never enqueue a late transient. Prime missing samples for the next turn.
+  if(ctx?.state!=='running'||!track||track.duration<=offset){
+   prepareGame('orb/'+key,'/orb/'+key+'.mp3');return false;
+  }
+  cueSerial++;
+  emitClip(track,[offset,track.duration-offset],'orb',rate,0,.55,0,delay);
+  return true;
+ }
+ function stopOrb(){
+  for(const voice of voices)if(voice.lane==='orb')fadeOut(voice);
  }
  function preparePackTear(){
   return ctx?prepareGame('packTear'):preloadGame('packTear');
@@ -914,5 +936,5 @@ export function createPackSound(){
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll()});
  window.addEventListener('pagehide',stopAll);
- return {get enabled(){return enabled},get generation(){return generation},preload,unlock,stop,toggle,play,prepareGame,preparePackTear,createPackTearSound,playGame,playGameStart,playGameReady,playLevelCharge,playXpGain,preloadCampaignAttacks,playCampaignAttack,preloadCombatSupport,playCombatSupport,playArenaCue,prepareSaleSound,playSaleSound,connectMusicElement,preloadLevelMusic,prepareLevelMusic,playLevelMusic,coinReward,keyReward,claimReward,listenForUiTaps,sweep,land,prepareGachaResult,prepareCardFaces,playCardFace,playCardFinish,playBatchReveal,stopCardFaces,score,stopScore,prepareRevealTrack,playRevealTrack,playRevealBed,preloadChestEffects,prepareChestEffects,playChestEffect,prepareChestRarity,playChestRarity,stopChestAudio,prepareMergeAudio,playMergeEffect};
+ return {get enabled(){return enabled},get generation(){return generation},preload,unlock,stop,toggle,play,prepareGame,prepareOrb,playOrb,stopOrb,preparePackTear,createPackTearSound,playGame,playGameStart,playGameReady,playLevelCharge,playXpGain,preloadCampaignAttacks,playCampaignAttack,preloadCombatSupport,playCombatSupport,playArenaCue,prepareSaleSound,playSaleSound,connectMusicElement,preloadLevelMusic,prepareLevelMusic,playLevelMusic,coinReward,keyReward,claimReward,listenForUiTaps,sweep,land,prepareGachaResult,prepareCardFaces,playCardFace,playCardFinish,playBatchReveal,stopCardFaces,score,stopScore,prepareRevealTrack,playRevealTrack,playRevealBed,preloadChestEffects,prepareChestEffects,playChestEffect,prepareChestRarity,playChestRarity,stopChestAudio,prepareMergeAudio,playMergeEffect};
 }

@@ -807,9 +807,9 @@ test('Orb shuffle can reach every permutation and keeps the order private throug
  assert.throws(()=>orbMove(room,a,pulse('b'),firstImpact+10),/passing/);
  orbMove(room,a,pulse('b'),room.core.readyAt);
  const secondImpact=room.deadline;
- assert.equal(b.hp,4);
+ assert.equal(b.hp,5);
  orbTimeout(room,secondImpact);
- assert.equal(b.hp,3);
+ assert.equal(b.hp,4);
  assert.equal(orbView(room,'a').actor,'b');
  assert.equal(room.core.readyAt,secondImpact+passMs+mixMs);
  assert.equal(room.deadline,room.core.readyAt+2400);
@@ -910,4 +910,29 @@ test('Shuffle samples keep every count and use distinct slots for all four excha
    assert.notDeepEqual(step,i?dots.map(dot=>dot.steps[i-1]):order);
   }
  }
+});
+
+test('all Orb Roulette seats start at five and recovery heals four to five only',()=>{
+ for(const size of [2,3,4]){
+  const players=Array.from({length:size},(_,i)=>({id:String(i),hp:1,bot:i>0}));
+  const r={solo:true,players},p=players[0],use={action:'use',slot:0};
+  startOrbs(r,0);
+  assert.ok(players.every(x=>x.hp===5));
+  p.items=['heal'];assert.throws(()=>orbMove(r,p,use,r.core.readyAt),/Recovery/);
+  p.hp=4;orbMove(r,p,use,r.core.readyAt);orbTimeout(r,r.deadline);
+  assert.equal(p.hp,5);
+ }
+});
+
+test('all Orb Roulette items have a name, short effect, slot and shipped icon',async()=>{
+ const {itemButton}=await import('../web/orb-table.js');
+ const names={scan:'Blue scan',drink:'Heliopolis',amp:'Amplify',cuffs:'Cuffs',heal:'Recovery'};
+ for(const [key,name] of Object.entries(names)){
+  const html=itemButton(key,2,true,{round:2},{hp:4});
+  assert.ok(html.includes('<b>'+name+'</b>'));assert.match(html,/<small>[^<]+<\/small>/);
+  assert.ok(html.includes('Slot 3, '+name));assert.ok(!html.includes('disabled'));
+  assert.ok(readFileSync('web'+html.match(/src="([^"]+)"/)[1]).length>0);
+ }
+ assert.match(itemButton('heal',0,true,{round:2},{hp:5}),/disabled[\s\S]+Full HP/);
+ assert.match(itemButton('heal',0,true,{round:3},{hp:4}),/disabled[\s\S]+Recovery off/);
 });

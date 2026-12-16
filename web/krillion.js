@@ -7,7 +7,7 @@ import {guessGuide,guessScene,guessGrid} from './level-guess.js';
 import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
 import {setup,colorPortraits,scoreRows,roomRows,button,roster,lobby,picker,challenge,stats,results,recap,help} from './krillion-ui.js';
-import {drawCourse,jumps,cue,zone} from './krillion-track.js';
+import {drawCourse,jumps,cue,climb,courseMarkup} from './krillion-track.js';
 import {readWallet} from './pack-engine.js';
 import {resetClock} from './arcade-hub.js';
 import {gdText} from './gd-text.js';
@@ -29,18 +29,20 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   <div class="kr-main"><p>Connecting…</p></div>
   <footer><span>${ico('demonKey')}<span class="kr-daily"></span></span> <span>Reset in <time></time></span></footer></div>`;
  document.body.append(dialog);dialog.showModal();
+ if(kind==='orb')sound.prepareOrb();
  const revealRole=roleDraw(dialog,sound);
  let warmed=false;
  const find=sel=>dialog.querySelector(sel),main=find('.kr-main'),error=find('.kr-error');
  let data,dispose,offset=0,revisionKey='',pollController,again,waiting=false,page,term='',refreshed='',jumped='',busy=false;
  let focusState=false,lastSent=Promise.resolve(),tabAway=!document.hasFocus();
- let ping=0;
+ let ping=0,retries=0;
  const time=()=>Date.now()+offset;
  const clockLabel=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
  const music=arcadeTrack(kind==='words'?'puzzles':'fun',sound,kind);
  const settings=mountArcadeSettings(dialog,{music,sound,matchTime:()=>playing(data?.room)?clockLabel(Math.max(0,Math.ceil((data.room.deadline-time())/1000))):''});
  music.play();
  function clock(){
+  if(document.hidden)return;
   const r=data?.room,remaining=find('.kr-seconds');
   if(remaining&&r){
    const wind=r.orb?.pending;
@@ -53,12 +55,14 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    const max=({question:25,reveal:9,lobby:600,duel:15,choose:600,ask:600,reply:600,pulse:35,race:r.minutes*60,intermission:5})[r.phase];
    remaining.parentElement.style.setProperty('--left',wind?Math.min(1,left*1000/(wind.endsAt-wind.startedAt)):Math.min(1,left/max));
   }
-  find('time').textContent=resetClock(time());
+  const reset=find('time'),label=resetClock(time());
+  if(reset.textContent!==label)reset.textContent=label;
  }
  const timer=setInterval(clock,250);clock();
  async function call(query='',body,signal){
   const loaded=data?.room?.guess;
-  if(loaded?.boardId&&loaded.cards)query+=(query?'&':'?')+'knownBoard='+encodeURIComponent(loaded.boardId);
+  const known=loaded?.boardId&&(!loaded.legacy||loaded.cards)?loaded.boardId:'static-v2';
+  query+=(query?'&':'?')+'knownBoard='+encodeURIComponent(known);
   const start=performance.now();
   const response=await fetch(endpoint+query,{method:body?'POST':'GET',cache:'no-store',signal,
    ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -70,10 +74,10 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    failure.suggestion=packet.suggestion;
    throw failure;
   }
-  if(packet.now){
+  if(packet.now&&!signal?.aborted&&dialog.open){
    const elapsed=Math.max(1,performance.now()-start-(packet.waited||0));
    ping=Math.round(ping ? .65*ping+.35*elapsed : elapsed);
-   offset=packet.now+elapsed/2-Date.now();
+   offset=packet.now+Math.min(1000,elapsed/2)-Date.now();
    find('.kr-connection').textContent=ping+' ms';
   }
   return packet;
@@ -109,15 +113,21 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   again=setTimeout(async()=>{
    const controller=pollController=new AbortController();
    try{
-    const packet=await call('?after='+r.revision+'&code='+r.code+(watchCode?'&watch='+encodeURIComponent(watchCode):''),null,controller.signal);
+    const packet=await call('?brief=1&after='+r.revision+'&code='+r.code+(watchCode?'&watch='+encodeURIComponent(watchCode):''),null,controller.signal);
     if(controller.signal.aborted||!dialog.open)return;
+    retries=0;
+    if(packet.unchanged){
+     // Never treat an unchanged-room heartbeat as a lost seat.
+     packet.room={...r,deadline:packet.deadline};
+    }
     accept(packet);
     if(!packet.room&&r.phase==='lobby')error.textContent='Your lobby seat is no longer available. The host may have removed you or the room expired.';
     poll();
    }catch(e){
     if(controller.signal.aborted||!dialog.open)return;
     if(watchCode&&e.closed){showError(e);find('.kr-connection').textContent='Closed';return}
-    find('.kr-connection').textContent='Reconnecting…';poll(1300);
+    find('.kr-connection').textContent='Reconnecting…';
+    poll(Math.min(8000,1000*2**Math.min(retries++,3))+Math.random()*280);
    }
   },ms);
  }
@@ -214,7 +224,8 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
     orbTable=mountOrb(find('[data-orb-root]'),{send,sound});
    }
    find('[data-orb-nav]').innerHTML=active?controls:'';
-   orbTable.update(data);
+   // Use the same transit-adjusted clock for the charge, 3D table and HUD.
+   orbTable.update({...data,now:Math.max(data.now,time())});
    status();return;
   }
   if(r.kind==='guess'){
@@ -226,14 +237,8 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    warmed=true;
    jumps.forEach((name,i)=>setTimeout(()=>{if(dialog.open&&playing(data?.room))sound.prepareGame(name)},i*160+80));
   }
-  const height=me?.ft??Math.max(...r.players.map(p=>p.ft));
-  const completed=r.history?.length||0;
-  const average=completed?height/completed:0;
-  const course=`<div class="kr-course">
-   <div class="kr-height"><span>${gdText(watcher?'Leader':'Total')}</span> <strong>${gdText(height+' ft','gold')}</strong></div>
-   <canvas aria-label="Total height in feet. ${r.players.map((p,i)=>(p.id===you?'You':'P'+(i+1))+' '+p.ft).join(', ')}"></canvas>
-   <div class="kr-average">${completed?zone(average)+' · '+Number(average.toFixed(1))+' ft average':'Every jump adds to your height'}</div>
-  </div>`;
+  const animate=reveal&&jumped!==r.turn;
+  const course=courseMarkup(r,you,animate);
   {
    let body;
    if(watcher){
@@ -257,11 +262,10 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
      }
     });
    }
-   const animate=reveal&&jumped!==r.turn;
-   dispose=drawCourse(find('canvas'),r,you,animate);
+   dispose=drawCourse(find('.kr-course canvas'),r,you,animate);
+   if(animate)jumped=r.turn;
    if(animate&&!watcher){
-    jumped=r.turn;
-    const distance=r.history.at(-1).scores.find(s=>s.id===you).distance;
+    const distance=climb(r)[r.players.indexOf(me)].gain;
     sound.playGameReady(cue(distance),{level:.78,recordedOnly:true},()=>dialog.open&&data?.room?.turn===r.turn);
    }
    if(!settings.open&&!matchMedia('(pointer: coarse)').matches){
@@ -343,7 +347,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    if(!res.ok)throw Error('Focus update failed.');
   }).catch(()=>{if(!closing&&dialog.open)showError('Could not send focus status. Check your connection.')});
  }
- function syncFocus(){recordFocus(document.hidden||tabAway)}
+ function syncFocus(){recordFocus(document.hidden||tabAway);clock()}
  const blurred=()=>{tabAway=true;syncFocus()},focused=()=>{tabAway=false;syncFocus()};
  const listeners=[[window,'blur',blurred],[window,'focus',focused],[document,'visibilitychange',syncFocus],[window,'pagehide',blurred]];
  for(const [el,event,fn] of listeners)el.addEventListener(event,fn);
@@ -363,6 +367,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
  dialog.addEventListener('change',async e=>{
   if(e.target.matches('[data-tier-vote]'))return send('vote',{tier:Number(e.target.value)});
   if(e.target.name==='wager')find('[name=allowWatch]').checked=!e.target.checked;
+  if(e.target.matches('[data-guess-page]')){draft.page=Number(e.target.value);return updateGrid()}
   if(e.target.matches('select[data-guess-filter]'))return updateGrid(e.target);
   if(!e.target.matches('[data-room-rounds]'))return;
   const select=e.target;
@@ -384,7 +389,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   const key='guess.marks.'+boardId;
   let actions=[];
   try{actions=JSON.parse(sessionStorage.getItem(key)||'[]')}catch{}
-  const worker=index=new Worker('/guess-search.js',{type:'module'});
+  const worker=index=new Worker('/guess-search.js?v=2',{type:'module'});
   worker.onmessage=({data:v})=>{
    if(index!==worker)return;
    if(v.save){try{sessionStorage.setItem(key,JSON.stringify(v.save))}catch{}return}
@@ -393,7 +398,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    if(grid)grid.innerHTML=guessGrid(data,draft);
   };
   worker.onerror=()=>worker.onmessage({data:{failed:true}});
-  worker.postMessage({state,start:{tier:g.tier,legacy:g.legacy?g.cards:null,actions}});
+  worker.postMessage({state,start:{tier:g.tier,legacy:g.legacy?g.cards:null,archive:g.archive,actions}});
  }
  function cross(change){
   if(draft.result?.loading)return;

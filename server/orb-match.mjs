@@ -1,4 +1,4 @@
-import {mixMs,passMs,windupMs} from '../web/orb-timing.js';
+import {orbMaxHp,canRecover,mixMs,passMs,windupMs} from '../web/orb-timing.js';
 import {reject} from './game-http.mjs';
 import {cubeCatalog,cubeWithColors} from '../web/cube-catalog.js';
 
@@ -81,7 +81,7 @@ export function addRivals(r,count=1){
 export function startOrbs(r,now){
  if(r.players.length<2||r.players.length>4)reject('Orb Roulette needs two to four cubes.');
  r.phase='pulse';r.core={cycle:0,seq:0,seat:r.solo?0:random(r.players.length),log:[],amp:false};
- for(const p of r.players){p.hp=4;p.bound=false;p.items=[]}
+ for(const p of r.players){p.hp=orbMaxHp;p.bound=false;p.items=[]}
  refill(r,now);arm(r,now);
 }
 function finish(r){
@@ -115,7 +115,7 @@ export function orbMove(r,p,cmd,now){
    if(o.usedCuffs)reject('Cuffs are limited to once per turn.');
    if(!r.solo||!target?.bot||target.bound)reject('Choose an unbound AI cube.');
   }
-  if(action==='heal'&&(o.cycle>=3||p.hp<=1||p.hp>=4))reject('Heal only works at 2 or 3 HP before round 3.');
+  if(action==='heal'&&!canRecover(p.hp,o.cycle))reject('Recovery works at 2–4 HP before round 3.');
  }else if(action!=='pulse'||!target)reject('Pick yourself or a glowing cube.');
  const aim=action==='pulse'||action==='cuffs'?target:p;
  const duration=windupMs(action,p,aim,o.amp,o.bag.length);
@@ -171,7 +171,7 @@ export function orbTimeout(r,now){
  const rival=active(r).filter(q=>q!==p).sort((a,b)=>a.hp-b.hp)[0];
  if(!rival)return finish(r);
  if(p.bot){
-  const tool=p.hp>1&&p.hp<4&&o.cycle<3&&p.items.includes('heal')?'heal':
+  const tool=canRecover(p.hp,o.cycle)&&p.items.includes('heal')?'heal':
    !known&&p.items.includes('scan')?'scan':
    known==='red'&&!o.amp&&!o.usedAmp&&p.items.includes('amp')?'amp':null;
   if(tool)return orbMove(r,p,{action:'use',slot:p.items.indexOf(tool)},now);

@@ -51,11 +51,18 @@ export function tradeCard(row,finish,wallet,progress=wallet?.training?.[row[0]],
   moves,basic:moves[0].name,signature:moves[1].name,signatureDetail:moves[1].detail};
 }
 
+function unavailableCopies(card,finish){
+ const blocked=new Set(card.lockedCopies?.filter(key=>finishOf(key)===finish));
+ for(const [key,mark] of Object.entries(card.prints||{})){
+  if(mark.condition===3&&finishOf(key)===finish&&hasCopy(card,key))blocked.add(key);
+ }
+ return blocked;
+}
 function rippedCopies(card,finish){
  return new Set(Object.entries(card.prints||{}).filter(([key,mark])=>finishOf(key)===finish&&mark.condition===3&&hasCopy(card,key)).map(([key])=>key));
 }
 export function tradableCopies(card,finish){
- return card?copiesByFinish(card)[finish]-rippedCopies(card,finish).size:0;
+ return card?copiesByFinish(card)[finish]-unavailableCopies(card,finish).size:0;
 }
 export function snapshotBundle(bundle,cards,wallet,minimum,now,reserved){
  return bundle.map(({id,finish,count,keys:chosen},index)=>{
@@ -63,6 +70,7 @@ export function snapshotBundle(bundle,cards,wallet,minimum,now,reserved){
   if(!record||copiesByFinish(record)[finish]<count)reject('A card or finish is no longer available in this quantity.',409);
   const held=reserved?.[index]?.paperCopies?.map(p=>p.key)??chosen;
   const ripped=rippedCopies(record,finish);
+  if(held?.some(key=>record.lockedCopies?.includes(key))||count>tradableCopies(record,finish)&&record.lockedCopies?.some(key=>finishOf(key)===finish))reject('A favorite copy is locked. Choose a different copy.',409);
   const keys=held??picksToSpend(record,finish,count,{excluded:ripped});
   if(keys.length!==count||keys.some(key=>ripped.has(key)))reject('Ripped copies cannot be traded.',409);
   if(new Set(keys).size!==count||keys.some(key=>finishOf(key)!==finish||!hasCopy(record,key)))reject('The selected copy is no longer available. Create a new offer.',409);
@@ -109,7 +117,7 @@ export async function browseCollection(db,playerId,wallet,{term,minimum,difficul
   const card=JSON.parse(saved),locked=lockedForTrade(wallet,card.id,now);
   return Object.entries(copiesByFinish(card)).flatMap(([type,count])=>{
    if(!count||finish&&type!==finish)return [];
-   const excluded=rippedCopies(card,type),owned=count-excluded.size;
+   const excluded=unavailableCopies(card,type),owned=count-excluded.size;
    if(owned<=0)return [];
    const keys=picksToSpend(card,type,tradeCardLimit,{excluded,skip:(copyPage||0)*tradeCardLimit});
    const paperCopies=keys.map(key=>copySnapshot(card,wallet,key));

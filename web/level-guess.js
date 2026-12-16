@@ -11,9 +11,12 @@ const face=d=>`<img class="guess-face" src="${cardFace(d)}" alt="">`;
 
 const nameOf=tier=>difficulties[tier]||'All tiers';
 function tile(c,action,highlight){
- const source=c.local?'/assets/shots/'+c.id+'.webp':thumbnailPath(c.id,'small');
- return `<button type="button" class="guess-card${highlight?' mine':''}${c.crossed?' crossed':''}" data-guess-id="${c.id}" ${action?'data-card-choice="'+c.id+'"':''} aria-label="${esc(c.name)} · ${esc(c.creator)} · ${c.difficulty}">
-  <img class="guess-art" loading="lazy" decoding="async" src="${source}" data-fallback="${cardFace(c.difficulty)}" alt="">
+ const rank=c.order&&c.rating?(c.difficulty==='Extreme Demon'?'List #'+c.rating:'Tier '+Number(c.rating.toFixed(2))):'';
+ const offline=!c.local&&globalThis.document?.documentElement?.hasAttribute('data-offline-preview');
+ const source=c.local?'/assets/shots/'+c.id+'.webp':offline?cardFace(c.difficulty):thumbnailPath(c.id,'small');
+ return `<button type="button" class="guess-card${highlight?' mine':''}${c.crossed?' crossed':''}" data-guess-id="${c.id}" ${action?'data-card-choice="'+c.id+'"':''} aria-label="${esc(c.name)} · ${esc(c.creator)} · ${c.difficulty}${rank?' · '+rank:''}">
+  <img class="guess-art${offline?' no-shot':''}" loading="lazy" decoding="async" src="${source}" data-fallback="${cardFace(c.difficulty)}" alt="">
+  ${rank?'<b class="guess-rank">'+c.order+' · '+rank+'</b>':''}
   <span>${face(c.difficulty)} ${esc(c.name)}</span><small>${esc(c.creator)} · ${esc(c.length)}<br>#${c.id}</small></button>`;
 }
 function canPick(r,id,spectator){
@@ -27,7 +30,8 @@ export function guessGrid({room:r,you,spectator},draft){
  const action=(key,label,off=false)=>`<button type="button" class="${key==='mode'&&draft.cross?'primary':'outline'}" data-cross="${key}" ${off||loading?'disabled':''}>${gdText(label)}</button>`;
  return `<div class="kr-actions guess-mark">${action('mode',draft.cross?'Cross mode on':'Cross mode')}${action('mark','Cross matches',!count)}${action('restore','Restore matches',!marked||!count)}${action('undo','Undo',!v.undo)}${action('reset','Reset',!marked)}</div>
   <div class="kr-actions guess-pages">${button('previous-levels','Prev',false,!page)}
-  <span>${page+1} / ${pages} · ${count.toLocaleString()} found · ${marked.toLocaleString()} crossed${loading?' · Loading…':''}</span>${button('next-levels','Next',false,page+1>=pages)}</div>
+  <select data-guess-page aria-label="Jump to page" ${loading?'disabled':''}>${Array.from({length:pages},(_,i)=>'<option value="'+i+'" '+(i===page?'selected':'')+'>'+(i+1)+' / '+pages+'</option>').join('')}</select>
+  <span>${count.toLocaleString()} found · ${marked.toLocaleString()} crossed${loading?' · Loading…':''}</span>${button('next-levels','Next',false,page+1>=pages)}</div>
   <div class="guess-hand ${draft.cross?'marking':''}">${cards.map(c=>
    tile(c,canPick(r,you,spectator)&&!c.crossed,c.id===(draft.chosen||g.mine))).join('')||'<p>No levels match these filters.</p>'}</div>`;
 }
@@ -73,6 +77,7 @@ export function guessScene(data,draft){
   <div class="guess-log" aria-label="Question history">${[...g.clues].reverse().map((entry,i)=>`<article><strong>${g.clues.length-i}.</strong> ${esc(entry.text)} <b>${esc(entry.answer)}</b></article>`).join('')}</div>
  </div>
  <section class="guess-deck"><h3>${gdText(nameOf(g.tier))} · ${(g.total||0).toLocaleString()} cards</h3>
+ ${!g.legacy&&!g.archive&&(g.tier===-1||nameOf(g.tier).endsWith(' Demon'))?'<p class="guess-order">500 most downloaded ranked levels per Demon tier · Easiest to hardest</p>':''}
  <div class="guess-filters">
   <input type="search" aria-label="Filter levels" placeholder="Name, creator or ID" data-guess-filter="filter" value="${esc(draft.filter)}">
   ${g.tier===-1?filterBy(g,draft,'difficulty','All difficulties',difficulties):''}

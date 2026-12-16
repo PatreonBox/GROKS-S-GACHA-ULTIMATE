@@ -1,6 +1,7 @@
 import {addSongButton} from './music-picker.js';
 import {statTabs} from './stat-tabs.js';
 import {demonSubtiersEnabled,setDemonSubtiers} from './visual-settings.js';
+import {showProfileCube} from './profile-cube.js';
 import {setupProfileShowcase} from './profile-editor.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {ico} from './icons.js';
@@ -131,6 +132,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
 
  document.getElementById('openPlayerProfile').addEventListener('click',async()=>{
   showcase.reset();
+  profile.querySelector('.profile-cube').replaceChildren();
   hunterBadge.replaceChildren();roles.replaceChildren();
   globalRank.hidden=true;
   statsStatus.textContent='Loading your stats…';
@@ -139,6 +141,7 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   try{
    const values=await loadStats();
    if(request!==statsRequest||!profile.open)return;
+   showProfileCube(profile.querySelector('.profile-cube'),values.cube);
    roles.innerHTML=profileRoles(values.roles);
    if(values.bugHunter)hunterBadge.innerHTML=bugHunterBadge();
    for(const entry of stats.querySelectorAll('[data-player-stat]')){

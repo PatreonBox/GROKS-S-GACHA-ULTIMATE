@@ -5,11 +5,11 @@ const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
 const pageSize=12,entries=[];
 let state={},filters=[],loading=true,failed=false;
 const crosses=new Set();
-function append([id,name,creator,length,local],tier){
- const entry=[id,name,creator,length,local,tier];
+function append([id,name,creator,length,local,rating],tier,order){
+ const entry=[id,name,creator,length,local,tier,rating,order];
  entries.push(entry);
 }
-const card=([id,name,creator,length,local,tier])=>({id,name,creator,length,local,difficulty:tiers[tier]});
+const card=([id,name,creator,length,local,tier,rating,order])=>({id,name,creator,length,local,difficulty:tiers[tier],rating,order});
 function match({filter,initial,length,difficulty}){
  const q=fold((filter||'').trim());
  const tier=tiers.indexOf(difficulty);
@@ -35,7 +35,12 @@ function respond(){
  const cards=matches.slice(page*pageSize,page*pageSize+pageSize).map(item=>({...card(item),crossed:crosses.has(item[0])}));
  postMessage({cards,page,pages,count:matches.length,marked:crosses.size,total:entries.length,failed,loading,undo:!!filters.length});
 }
-async function collect({tier,legacy,actions}){
+async function readDeck(key){
+ const response=await fetch('/data/picks-'+key+'.json?v=2');
+ if(!response.ok)throw Error();
+ return response.json();
+}
+async function collect({tier,legacy,archive,actions}){
  try{
   if(legacy)for(const c of legacy)append([c.id,c.name,c.creator,c.length,c.local],tiers.indexOf(c.difficulty));
   else{
@@ -43,11 +48,11 @@ async function collect({tier,legacy,actions}){
    for(let i=0;i<list.length;i+=3){
     const group=list.slice(i,i+3);
     const decks=await Promise.all(group.map(async n=>{
-     const response=await fetch('/data/picks-'+n+'.json');
-     if(!response.ok)throw Error();
-     return response.json();
+     const deck=await readDeck(n);
+     if(archive&&tiers[n].endsWith(' Demon'))deck.push(...await readDeck('archive-'+n));
+     return deck;
     }));
-    decks.forEach((rows,k)=>{for(const entry of rows)append(entry,group[k])});
+    decks.forEach((rows,k)=>{rows.forEach((entry,j)=>append(entry,group[k],archive?null:j+1))});
     if(i+3<list.length)respond();
    }
   }

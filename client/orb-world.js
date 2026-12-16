@@ -199,7 +199,7 @@ export async function orbWorld(canvas,actions){
   const o=mesh(arcs,new T.TorusGeometry(.965,.027,7,40,1.47),rune);
   o.rotation.z=tau*i/3;
  }
- const items={scan:orb('blue',.338),amp:orb('black',.338),drink:model(drink,.89),cuffs:model(cuffs,1.05),heal:model(heal,1)};
+ const items={scan:orb('blue',.404),amp:orb('black',.404),drink:model(drink,1.05),cuffs:model(cuffs,1.19),heal:model(heal,1.16)};
  items.cuffs.rotation.x=2.15;
  items.heal.children[0].rotation.y=-1.31;
  // Center each prop on its actual mesh bounds, regardless of the GLB pivot.
@@ -467,7 +467,7 @@ export async function orbWorld(canvas,actions){
     p.item.position.y=(p.item.userData.rest??(.55+Math.sin(t*2.4+i)*.03))+(i===hover?.1:0);
     p.item.rotation.y=.23*Math.sin(t*1.55+i);
    }
-   p.accent.color.set(hover===i&&p.item?0xffea77:p.item?0x4de6df:0x304963);
+   p.accent.color.set(hover===i&&p.item?0xffea77:p.item?({scan:0x33dfff,amp:0xff61c9,drink:0xffce4a,cuffs:0xc8bdff,heal:0x68ff85})[p.key]:0x304963);
   });
   targets.forEach((v,i)=>{
    if(!v.id)return;

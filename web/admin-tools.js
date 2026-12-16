@@ -3,7 +3,9 @@ import {compactStat,currencyLimit,exactAmount} from './display-numbers.js';
 import {housePlan,kingdomStats,maxTowerLevel} from './kingdom-rules.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {maxPlayerLevel,playerProgress} from './player-progression.js';
-import {mineEarnings} from './mine-economy.js';
+import {mineEarnings,mineLevelCap,mineMachines} from './mine-economy.js';
+import {seriesData} from './army-series-data.js';
+import {campaignStages} from './campaign.js';
 import {coinLimit,formatCoins,roundCoins} from './coin-economy.js';
 import {keyLimit} from './demon-keys.js';
 import {upgradePercent} from './pack-engine.js';
@@ -59,6 +61,13 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
  const amountRules={coins:{min:0,max:coinLimit,step:.1},
   demonKeys:{min:1,max:keyLimit,step:1},
   level:{min:0,max:maxPlayerLevel,step:1},
+  mana:{min:0,max:Number.MAX_SAFE_INTEGER,step:1},
+  setKeys:{min:0,max:keyLimit,step:1},
+  campaign:{min:1,max:campaignStages.length,step:1},
+  campaignThrough:{min:1,max:campaignStages.length,step:1},
+  army:{min:0,max:seriesData.length,step:1},
+  armyChapter:{min:0,max:3,step:1},
+  mine:{min:0,max:mineLevelCap,step:1},
   gems:{min:0,max:currencyLimit,step:.1}};
  const panel=document.getElementById('adminTools');
  if(!panel)return;
@@ -168,7 +177,8 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(!player)return;
   target.querySelector('[data-admin-target-name]').textContent=player.name+(player.username?' · @'+player.username:'');
   target.querySelector('[data-admin-target-meta]').textContent='Level '+compactStat(player.level,format)+' · '+formatCoins(player.coins)+
-   ' coins · '+compactStat(player.demonKeys,format)+' Demon Keys';
+   ' coins · '+compactStat(player.demonKeys,format)+' Demon Keys · '+format.format(player.mana)+' Mana Orbs · '+
+   format.format(player.gems)+' diamonds · '+player.campaign+'/'+campaignStages.length+' campaign · '+player.army+' trilogies';
   const banned=isBanned(player);
   banState.dataset.active=String(banned);
   banState.textContent=banned?(player.bannedUntil?'Banned until '+date.format(player.bannedUntil):'Permanently banned'):'No active ban';
@@ -176,10 +186,43 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   playerLuck.show(player);
   playerAmountLimits();
  }
+ const detail=edit.elements.detail,note=edit.querySelector('[data-progress-note]');
+ function progressNote(){
+  if(!selected)return;
+  const field=edit.elements.field.value,n=edit.elements.amount.valueAsNumber;
+  const stage=campaignStages[n-1],through=field==='campaignThrough';
+  let message='';
+  if(field.startsWith('campaign')){
+   const unpaid=stage&&(through?campaignStages.slice(0,n):[stage]).filter(s=>!selected.mastered.includes(s.number));
+   message=stage?('Stage '+n+' · '+stage.name+' · '+(unpaid.length?
+    'Award missing clear and mastery rewards for '+unpaid.length+' stage'+(unpaid.length===1?'':'s')+'.':'Already mastered. No new rewards.')):
+    'Enter a stage number from 1 to '+campaignStages.length+'.';
+  }else if(field==='army')message='0–'+seriesData.length+' completed trilogies. Adds easiest first or removes hardest first. No battle payouts.';
+  else if(field==='armyChapter')message='0 resets this trilogy. 3 completes it. No battle payouts.';
+  else if(field==='mine')message='Choose 0–'+mineLevelCap+' machines. Uncollected earnings keep their previous rate.';
+  else if(field==='demonKeys')message='Adds to the current balance of '+format.format(selected.demonKeys)+' keys.';
+  else message='Replaces the current value for '+selected.name+'.';
+  note.textContent=message;
+ }
  function playerAmountLimits(){
   const field=edit.elements.field.value,input=edit.elements.amount;
-  Object.assign(input,amountRules[field],{inputMode:field==='coins'?'decimal':'numeric'});
-  if(selected)input.value=field==='demonKeys'?'':selected[field];
+  Object.assign(input,amountRules[field],{inputMode:amountRules[field].step<1?'decimal':'numeric'});
+  const options=field==='mine'?[...mineMachines.map(m=>[m.id,m.name]),['all','All machines']]:
+   field==='armyChapter'?[...seriesData].sort((a,b)=>a[1].localeCompare(b[1])):[];
+  const previous=detail.value;
+  detail.disabled=detail.parentElement.hidden=!options.length;
+  detail.parentElement.querySelector('span').textContent=field==='mine'?'Machine':'Trilogy';
+  detail.replaceChildren(...options.map(([id,name])=>new Option(name,id)));
+  if(options.some(([id])=>id===previous))detail.value=previous;
+  edit.querySelector('[data-amount-label]').textContent=field.startsWith('campaign')?'Stage number':
+   field==='armyChapter'?'Chapters':field==='army'?'Trilogies':field==='mine'?'Owned':'Amount';
+  if(!selected)return;
+  const key=detail.value;
+  input.value=field==='demonKeys'?'':field==='setKeys'?selected.demonKeys:
+   field.startsWith('campaign')?(campaignStages.find(s=>!selected.mastered.includes(s.number))?.number??campaignStages.length):
+   field==='mine'?(key==='all'?'':selected.machines[key]):field==='armyChapter'?
+   [1,2,4].filter(b=>selected.trilogies[key]&b).length:selected[field];
+  progressNote();
  }
  function showResults(){
   results.replaceChildren(...players.map(player=>{
@@ -207,6 +250,13 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    const {player}=await moderate(id,operation,parameters);
    players=players.map(item=>item.id===id?player:item);
    showTarget(player);showResults();
+   const receipt=player.change;
+   if(operation.startsWith('campaign')&&receipt){
+    const r=receipt.rewards;
+    showStatus(player.name+' · '+receipt.awarded+(receipt.awarded===1?' stage':' stages')+' rewarded · +'+format.format(r.coins)+' coins · +'+
+     format.format(r.xp)+' XP · +'+format.format(r.keys)+' keys · +'+format.format(r.gems)+' diamonds.');
+    return;
+   }
    showStatus(operation==='ban'?player.name+(player.bannedUntil?' is banned until '+date.format(player.bannedUntil):' is permanently banned')+'.':
     operation==='unban'?player.name+' was unbanned.':
     operation==='luck'?(parameters.amount===null?'Restored earned Luck for '+player.name+'.':player.name+' now uses '+percent(parameters.amount)+' Gacha Luck.'):
@@ -444,9 +494,18 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   finally{setBusy(false);}
  }
  edit.elements.field.addEventListener('change',playerAmountLimits);
- edit.addEventListener('submit',event=>{
+ detail.addEventListener('change',playerAmountLimits);
+ edit.elements.amount.addEventListener('input',progressNote);
+ edit.addEventListener('submit',async event=>{
   event.preventDefault();
-  changePlayer(edit.elements.field.value,{amount:edit.elements.amount.valueAsNumber});
+  if(!selected||busy)return;
+  const player=selected,field=edit.elements.field,operation=field.value;
+  const args={amount:edit.elements.amount.valueAsNumber};
+  if(operation==='mine')args.machine=detail.value;
+  if(operation==='armyChapter')args.series=detail.value;
+  const what=field.selectedOptions[0].textContent+(detail.disabled?'':' · '+detail.selectedOptions[0].textContent);
+  if(!await gameConfirm(player.name+' — '+what+' · '+format.format(args.amount)+'? '+note.textContent,'Apply'))return;
+  if(player===selected&&!busy&&canOpen())changePlayer(operation,args);
  });
  function closePlayerReset(){
   playerReset.hidden=true;playerReset.reset();resetPlayer.setAttribute('aria-expanded','false');

@@ -38,6 +38,19 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   }
  }
  const timer=setInterval(updateClock,1000);
+ sound.prepareGame('portalBloop2');sound.prepareGame('gdComplete');
+ // Typing touches only the live row. Keep revealed tiles and keyboard focus.
+ function writeLetters(){
+  const cells=get('.words-board').children,start=state.guesses.length*5;
+  for(let i=0;i<5;i++){
+   const cell=cells[start+i],letter=letters[i]||'';
+   if(!cell||cell.dataset.draft===letter)continue;
+   cell.dataset.draft=letter;cell.className=letter?'written':'';
+   cell.innerHTML=letter?gdText(letter):'';
+   cell.setAttribute('aria-label',letter||'empty');
+  }
+  note.textContent='Guess '+(state.guesses.length+1)+' of 7';
+ }
  function render(){
   const {category,difficulty,initial,guesses,won,done,answer,id}=state,colors={},priority=['absent','near','hit'];
   for(const button of dialog.querySelectorAll('[data-mode]'))button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
@@ -80,7 +93,15 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
    if(!dialog.open)return;
    if(action!=='hint')letters='';mode=nextMode;state=result;offset=state.now-Date.now();render();
    if(!state.done&&!sheet.open){dialog.tabIndex=-1;dialog.focus({preventScroll:true})}
-   if(action==='guess')sound.playGameReady(result.won?'gdComplete':'portalBloop2',{level:.55},()=>dialog.open);
+   if(action==='guess'){
+    const from=(result.guesses.length-1)*5;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     for(let i=0;i<5;i++)get('.words-board').children[from+i]?.animate(
+      [{transform:'scaleY(.12)'},{transform:'scaleY(1.08)'},{transform:'scaleY(1)'}],
+      {duration:235,delay:i*58,fill:'backwards'});
+    }
+    sound.playGameReady(result.won?'gdComplete':'portalBloop2',{level:.55},()=>dialog.open&&state===result);
+   }
   }catch(e){note.textContent=e.message}finally{busy=false}
  }
  function type(key){
@@ -93,7 +114,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   if(key==='Backspace')letters=letters.slice(0,-1);
   else if(/^[a-zA-Z]$/.test(key)&&letters.length<5)letters+=key.toUpperCase();
   else return;
-  render();
+  writeLetters();
  }
  // Next word removes the focused result button. Keep keyboard input scoped to the top game.
  function keyDown(event){
@@ -101,7 +122,8 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
   if(sheet.open||event.altKey||event.ctrlKey||event.metaKey||state?.done)return;
   if(/^(Enter|Backspace|[a-zA-Z])$/.test(event.key)){
    if(event.key==='Enter'&&event.target.closest('button:not([data-key])')&&!letters)return;
-   event.preventDefault();event.stopPropagation();type(event.key);
+   event.preventDefault();event.stopPropagation();
+   if(!event.repeat||event.key==='Backspace')type(event.key);
   }
  }
  window.addEventListener('keydown',keyDown,true);

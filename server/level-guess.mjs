@@ -12,11 +12,11 @@ let catalog;
 function library(){
  if(catalog)return catalog;
  const db=new DatabaseSync('dist/server/guess.sqlite',{readOnly:true});
- const summary=db.prepare('SELECT tier,MIN(slot) start,count(*) size FROM cards GROUP BY tier').all();
- const all={start:0,size:summary.reduce((s,row)=>s+row.size,0)};
+ const summary=db.prepare('SELECT tier,MIN(slot) start,count(slot) size,count(*) original FROM cards GROUP BY tier').all();
+ const all={start:0,size:summary.reduce((s,row)=>s+row.size,0),original:summary.reduce((s,row)=>s+row.original,0)};
  const byId=db.prepare('SELECT * FROM cards WHERE id=?');
  const bySlot=db.prepare('SELECT id FROM cards WHERE slot=?');
- const titles=db.prepare('SELECT 1 FROM cards WHERE title=? AND (?=-1 OR tier=?) LIMIT 1');
+ const titles=db.prepare('SELECT 1 FROM cards WHERE title=? AND (?=-1 OR tier=?) AND (?=0 OR slot IS NOT NULL) LIMIT 1');
  const brief=db.prepare('SELECT * FROM cards WHERE slot>=? ORDER BY slot LIMIT ?');
  return catalog={byId,bySlot,titles,brief,range:t=>t===-1?all:summary.find(a=>a.tier===t)};
 }
@@ -26,8 +26,8 @@ function cardRow(row){
 const lookup=id=>Number.isSafeInteger(id)?cardRow(library().byId.get(id)):undefined;
 function contains(r,id){
  if(r.picks)return r.picks.includes(id);
- const card=lookup(id);
- return card&&(r.tier===-1||card.difficulty===tiers[r.tier]);
+ const row=Number.isSafeInteger(id)&&library().byId.get(id);
+ return row&&(!r.rankedDeck||row.slot!==null)&&(r.tier===-1||row.tier===r.tier);
 }
 export function configureGuess(r,{rounds=10,tier=-1,hostRole='haver'}){
  if(!Number.isInteger(rounds)||rounds<5||rounds>15)reject('Choose 5 to 15 questions.');
@@ -63,7 +63,7 @@ export function startGuess(r,now){
   now=r.draw.until;
  }
  r.deadline=now+600_000;r.history=[];r.clues=[];
- r.boardId=crypto.randomUUID();
+ r.boardId=crypto.randomUUID();r.rankedDeck=true;
  if(r.tier===-2){
   const votes=r.players.map(p=>r.votes?.[p.id]);
   if(votes.some(v=>v==null))reject('All players must vote before starting.');
@@ -88,7 +88,7 @@ function validateQuestion(r,raw){
  const clue=subject.replace(/^(?:an?|the)\s+/i,'');
  // A title like "Creator" is also a legitimate clue word. Match named
  // guesses rather than blocking any question containing that substring.
- if(!clueWords.has(normalize(clue))&&!isDifficultyClue(clue)&&library().titles.get(candidate,r.tier,r.tier))
+ if(!clueWords.has(normalize(clue))&&!isDifficultyClue(clue)&&library().titles.get(candidate,r.tier,r.tier,+!!r.rankedDeck))
   reject('Use your final guess to name a level.',422);
  return text;
 }
@@ -134,11 +134,13 @@ export function guessView(r,id,knownBoard){
   if(r.ai==='easy')hint='Starts with '+card.name[0]+' · '+card.name.length+' characters'+(r.clues.length>=3?' · by '+card.creator:'');
   else if(r.ai==='normal'&&r.clues.length>=4)hint=card.name.length+' characters, including spaces';
  }
- const ready=r.boardId&&knownBoard!==r.boardId;
+ // The browser worker reads the shared gzip decks. Older clients still
+ // receive their initial preview and legacy hand-picked boards keep their IDs.
+ const ready=r.boardId&&knownBoard!==r.boardId&&(knownBoard!=='static-v2'||r.picks);
  const range=r.boardId&&!r.picks?library().range(r.tier):null;
  const visible=finished||id===haver;
  return {guesser,haver,votes:r.players.map(p=>r.votes?.[p.id]??null),hostRole:r.hostRole,tier:r.tier,clues:r.clues||[],pending:r.pending,hint,
-  boardId:r.boardId,total:range?.size??r.picks?.length,legacy:!!r.picks,
+  boardId:r.boardId,total:range?(r.rankedDeck?range.size:range.original):r.picks?.length,legacy:!!r.picks,archive:!!range&&!r.rankedDeck,
   cards:!ready?undefined:r.picks?r.picks.map(lookup).filter(Boolean):library().brief.all(range.start,Math.min(192,range.size)).map(cardRow),
   secretCard:visible?card:undefined,attempt:finished?lookup(r.finalPick):undefined,
   ...(id===haver?{mine:r.secret}:{}),...(finished?{revealed:r.secret,finalPick:r.finalPick,rewards:r.teamKeys}:{})};

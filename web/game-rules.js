@@ -173,7 +173,15 @@ export function finalizeOpening(wallet,run,now){
  wallet.pending=null;
 }
 
-async function arenaSetup({tier,remixId,campaign},getPool) {
+export function creditArenaProgress(w,battle,previousXp=0){
+ if(battle.campaignReceipt?.first){
+  const keys=rewardDemonKeys(w,campaignKeyReward(stageForBattle(battle)));
+  battle.campaignReceipt.demonKeys=keys;
+  w.campaign[battle.campaign].demonKeys=keys;
+ }
+ awardPlayerXp(w,arenaPlayerXp(battle)-previousXp);
+}
+export async function arenaSetup({tier,remixId,campaign},getPool) {
  requireRule(typeof campaign==='boolean'&&Number.isSafeInteger(tier)&&(campaign?stageFor(tier):within(tier,1,10)),'Choose a battle difficulty.');
  const remix=findPlayableRemix(remixId);
  requireRule(remixId==null||remix&&remix.tier===tier&&!campaign,'Choose a valid remix arena.');
@@ -413,6 +421,7 @@ const rules={
  'card.touch':{cards:true,run:ctx=>handleOwnedCopy('touch',ctx)},
  'card.break':{cards:true,run:ctx=>handleOwnedCopy('break',ctx)},
  'card.bend':{cards:true,run:ctx=>handleOwnedCopy('bend',ctx)},
+ 'card.favorite':{cards:true,run:ctx=>handleOwnedCopy('favorite',ctx)},
  'card.selectCopy':{cards:true,run:ctx=>handleOwnedCopy('select',ctx)},
  'card.sellRipped':{cards:true,run:ctx=>handleOwnedCopy('sell',ctx)},
  'card.feed':{cards:true,run:({w,records,changes,args,now})=>{
@@ -489,12 +498,7 @@ const rules={
   const previousXp=arenaPlayerXp(w.battle);
   requireRule(actor==null||actor===w.battle?.turn,'This ally is waiting for its turn.');
   const battle=playTurn(w,id,seq,move,target,now,randomUnit);
-  if(battle.campaignReceipt?.first){
-   const keys=rewardDemonKeys(w,campaignKeyReward(stageForBattle(battle)));
-   battle.campaignReceipt.demonKeys=keys;
-   w.campaign[battle.campaign].demonKeys=keys;
-  }
-  awardPlayerXp(w,arenaPlayerXp(battle)-previousXp);
+  creditArenaProgress(w,battle,previousXp);
   tutorialVictory(w,battle);
  }},
  'arena.technique':{run:()=>requireRule(false,'Card moves are fixed. Level up the card to unlock them.')},

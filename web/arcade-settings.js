@@ -15,7 +15,7 @@ export const prefersSteadyCup=()=>{
 };
 function row(key,label){
  return `<div class="mix-row">
-  <button type="button" data-mute="${key}"></button>
+  <button type="button" data-mute="${key}" aria-pressed="false"></button>
   <label><span>${gdText(label)}<output></output></span>
    <input type="range" aria-label="${label}" data-gain="${key}" min="0" max="100"></label></div>`;
 }
@@ -40,6 +40,7 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
  const find=s=>sheet.querySelector(s);
  if(music)find('[data-open-songs]').onclick=()=>openSongs(music.mode,sheet);
  const shortcuts=owner.querySelectorAll('[data-music-toggle]');
+ let previousFocus;
  const sliders=[...sheet.querySelectorAll('[data-gain]')];
  const ac=new AbortController();
  let interval;
@@ -58,6 +59,8 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
    input.style.setProperty('--filled',value+'%');
    input.parentNode.querySelector('output').textContent=value+'%';
    const mute=find('[data-mute="'+key+'"]');
+   mute.setAttribute('aria-pressed',String(!enabled));
+   input.setAttribute('aria-valuetext',enabled?value+' percent':'Muted');
    mute.innerHTML=ico((key==='music'?'music':'audio')+(enabled?'On':'Off'));
    mute.setAttribute('aria-label',(enabled?'Mute ':'Unmute ')+input.getAttribute('aria-label'));
   }
@@ -74,6 +77,7 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
  }
  function open(){
   if(!owner.open||sheet.open)return;
+  previousFocus=document.activeElement;
   onOpen?.();
   document.body.append(sheet);
   sync();displayTime();sheet.showModal();
@@ -111,7 +115,11 @@ export function mountArcadeSettings(owner,{music,sound,onOpen,onMotion,matchTime
  const unwatch=onAudioLevels(sync);
  document.addEventListener('gdlb-game-sound',sync,{signal:ac.signal});
  find('[data-done]').onclick=find('[data-close-settings]').onclick=()=>sheet.close();
- sheet.onclose=()=>{clearInterval(interval);sheet.remove()};
+ sheet.onclose=()=>{
+  clearInterval(interval);sheet.remove();
+  if(owner.open&&previousFocus?.isConnected&&!owner.querySelector('dialog[open]'))
+   previousFocus.focus({preventScroll:true});
+ };
  owner.addEventListener('close',()=>{
   clearInterval(interval);ac.abort();unwatch();
   if(sheet.open)sheet.close();

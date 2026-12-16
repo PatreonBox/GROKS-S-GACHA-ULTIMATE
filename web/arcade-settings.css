@@ -51,3 +51,9 @@ body dialog.mix-sheet{
 @media(max-height:480px){
  body dialog button.game-gear{width:32px;height:32px}
 }
+
+body dialog :is(.game-gear,.arcade-pause-button,[data-mute],[data-done],[data-kr],[data-guess-id],[data-pad],[data-pulse],[data-letter],[data-key]):focus-visible{
+ outline:3px solid #fff98a;outline-offset:2px
+}
+body .mix-sheet [data-mute],body .mix-sheet button,body dialog .game-gear{touch-action:manipulation}
+.mix-sheet input[type=range]:focus-visible{outline:3px solid #fff98a;outline-offset:5px}

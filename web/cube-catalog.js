@@ -47,12 +47,12 @@ const kitAdditions=[
  ['35','Rare','machine-count:2'],['98','Rare','kingdom-visits:2'],['111','Rare','card-demon-easy:discovery:2'],
  ['121','Rare','land-first:2'],['123','Rare','tree-removal'],['127','Rare','saw-focus:2'],['100','Rare','full-squad-wins:2'],
  ['133','Epic','card-demon-medium:discovery:3'],['139','Epic','tower-3'],['181','Epic','trade-first:2'],
- ['232','Epic','trained-roster:2'],['291','Epic','mine-1m'],['371','Legendary','gem-upgrade-pair:2'],
+ ['232','Epic','trained-roster:2'],['291','Epic','mine-1m'],['371','Legendary','gem-upgrade-pair:2'],['376','Legendary',8000],
  ['409','Legendary','three-drill-levels:2'],['458','Legendary','arena-knockouts'],['459','Legendary','army-trilogy:30'],
  ['483','Mythic','extreme-apex-index'],['308','Mythic','no-lifer']
 ];
 const kitFace=kit=>'/cube-faces/kit-'+kit+'.webp';
-export const hasCustomCubeSprite=cube=>cube.kit==='133'||cube.kit==='308';
+export const hasCustomCubeSprite=cube=>cube.kit==='133'||cube.kit==='308'||cube.kit==='376';
 export const cubeSilhouetteUrl=cube=>'/assets/cube-silhouettes/'+cube.kit+'.png';
 const previousAchievements={'232':'army-one:2'};
 

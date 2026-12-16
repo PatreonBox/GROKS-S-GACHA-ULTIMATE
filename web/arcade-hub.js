@@ -88,7 +88,9 @@ export function openArcadeGame(game,{mode,difficulty,sound,arcadeRankings,applyW
   <div class="arcade-outcome"><span role="status"></span> · ${keyTimer()}</div><div data-arcade-game-root></div>`;
  const root=dialog.querySelector('[data-arcade-game-root]'),result=dialog.querySelector('.arcade-outcome [role=status]');
  const clock=dialog.querySelector('[data-key-reset]');
- const ticking=setInterval(()=>{clock.textContent=resetClock()},1000);
+ const ticking=setInterval(()=>{if(!document.hidden)clock.textContent=resetClock()},1000);
+ const effects=game.id==='minesweeper'?['placeFlag','ui']:['portalBloop1','portalBloop2','arenaCore'];
+ for(const bank of effects)sound.prepareGame(bank);
  dialog.querySelector('[data-arcade-close]').onclick=()=>dialog.close();
  const theme=dialog.querySelector('[data-mine-theme]');
  if(theme){
@@ -116,9 +118,10 @@ export function openArcadeGame(game,{mode,difficulty,sound,arcadeRankings,applyW
  }
  info(matchMedia('(max-width:720px)').matches);
  toggle.onclick=()=>info(!dialog.classList.contains('hide-info'));
+ let pulse=0;
  const playSound=kind=>{
-  const cue=cues[kind];
-  if(cue&&dialog.open)sound.playGameReady(cue[0],{level:cue[1]},()=>dialog.open);
+  const cue=cues[kind],stamp=++pulse;
+  if(cue&&dialog.open)sound.playGameReady(cue[0],{level:cue[1]},()=>dialog.open&&(stamp===pulse||kind==='win'));
  };
  let cleanup;
  async function start(category){

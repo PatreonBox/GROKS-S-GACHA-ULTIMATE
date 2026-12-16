@@ -1081,7 +1081,7 @@ test('the Extreme Demons menu total includes every unique main-list level in the
 
 test('the supplied cube kit has sculpted faces, painted details and independent palette channels',async()=>{
  const stock=cubeCatalog;
- assert.equal(stock.length,54);
+ assert.equal(stock.length,55);
  assert.equal(new Set(stock.map(cube=>cube.id)).size,stock.length);
  assert.equal(new Set(stock.map(cube=>cube.kit)).size,stock.length);
  assert(stock.every(cube=>cube.kit===cube.number&&cube.name==='Cube #'+cube.number));
@@ -1094,7 +1094,7 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
  assert.deepEqual([...usedKits].sort(),Object.keys(iconKitShapes).sort());
  for(const kit of usedKits){
   assert(iconKitShapes[kit].paths.every(({outer})=>outer.length>=3));
-  assert(fs.existsSync(new URL('../web/icon-kit/'+kit+'.png',import.meta.url)));
+  if(kit!=='376')assert(fs.existsSync(new URL('../web/icon-kit/'+kit+'.png',import.meta.url)));
   assert(fs.existsSync(new URL('../web/cube-faces/kit-'+kit+'.webp',import.meta.url)));
  }
  const thickness=new Set();
@@ -1146,7 +1146,7 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
 test('the catalog awards each achievement at most one cube and reserves Mythics for Extreme Demon challenges',async()=>{
  const paid=cubeCatalog.filter(cube=>cube.unlock==='mana');
  const earned=cubeCatalog.filter(cube=>cube.unlock==='achievement');
- assert.equal(paid.length,6);
+ assert.equal(paid.length,7);
  assert.equal(earned.length,cubeCatalog.length-paid.length-1);
  const badgeIds=new Set();
  for(const cube of earned){

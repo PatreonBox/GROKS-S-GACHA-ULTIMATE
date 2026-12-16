@@ -1,4 +1,6 @@
 // The next seat's clock starts after the impact, hand-off and any new load.
+export const orbMaxHp=5;
+export const canRecover=(hp,stage)=>stage<3&&hp>1&&hp<orbMaxHp;
 export const passMs=1350;
 export const mixMs=4900;
 export const dealMs=650;
@@ -6,7 +8,7 @@ export const dealMs=650;
 // Only public pre-move information affects the wait. A red and a yellow
 // charge at the same table must give exactly the same cues.
 export function windupMs(action,actor,target,amp,left){
- const risk=(4-(target?.hp??actor.hp))*360+(target!==actor?(4-actor.hp)*120:0);
+ const risk=(orbMaxHp-(target?.hp??actor.hp))*360+(target!==actor?(orbMaxHp-actor.hp)*120:0);
  if(action==='pulse'){
   const critical=target.hp<=(amp?2:1);
   return 1150+risk+(critical?380:0)+(amp?240:0)+(left<=2?180:0);

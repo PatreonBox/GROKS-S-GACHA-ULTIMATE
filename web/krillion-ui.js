@@ -1,3 +1,4 @@
+import {orbMaxHp} from './orb-timing.js';
 import {lookClasses} from './profile-cosmetics.js';
 import {difficulties} from './drop-access.js';
 import {gdText} from './gd-text.js';
@@ -52,7 +53,7 @@ export function krillionFeature(){
     <div class="kr-name">${gdText('Harder or Easier?','gold')}</div>
     <p>The Haver picks a level. Guessers take turns asking questions. Find the secret card together in ten minutes.</p></div>
    <div class="guess-artwork" aria-hidden="true">
-    ${[[34221069,'hard','Glitch'],[10565740,'demon-extreme','Bloodbath'],[13519,'demon-easy','The Nightmare']].map(([id,face,title])=>`<div style="background-image:linear-gradient(transparent,#01030ff0),url('/assets/shots/${id}.webp')"><img src="/assets/faces/${face}.webp" alt="">${gdText(title)}</div>`).join('')}
+    ${[[34221069,'hard','Glitch'],[13519,'demon-easy','The Nightmare'],[10565740,'demon-extreme','Bloodbath']].map(([id,face,title])=>`<div style="background-image:linear-gradient(transparent,#01030ff0),url('/assets/shots/${id}.webp')"><img src="/assets/faces/${face}.webp" alt="">${gdText(title)}</div>`).join('')}
    </div>
   </div>
   <div class="kr-menu">
@@ -63,6 +64,7 @@ export function krillionFeature(){
   </div>`;
 }
 export const help=`<details class="kr-help"><summary>Jump guide &amp; rewards</summary>
+ <p>The camera follows your cube. Arrows show the gap in feet to players above or below the screen. Spectators follow the leader.</p>
  <p>You have 25 seconds per question. Every jump adds to your height. Skipping or missing keeps you on the same platform. Rarity starts with catalog estimates and adjusts to players’ first answers. Everyone in the round uses the same odds. The percentages show each player’s first answer to that question.</p>
  <p>Some small answer sets top out below 100 ft. Only an exact match can reach <b>1 in Geodashillion</b> at 100 ft. A close spelling match can appear after you submit. Choose it to fill the box, then lock in your answer.</p>
  <p>Finish solo or win with at least one valid answer to earn a Demon Key. Average 50 ft per prompt for two keys or 80 ft for three. You can earn five per UTC day. Extreme Demon starts at an 80 ft average.</p></details>`;
@@ -97,6 +99,7 @@ function guessSettings({tier=-1}={},count=10,solo=false){
  const select=(title,name,opts,value)=>`<label class="kr-count">${ico(({tier:'roomStar',rounds:'roomFlag'})[name])}${title}
   <select name="${name}">${opts.map(([v,label])=>`<option value="${v}" ${v===value?'selected':''}>${label}</option>`).join('')}</select></label>`;
  return `<div class="guess-settings">
+ <p>Demon tiers each have 500 popular ranked levels, from easiest to hardest.</p>
  ${solo?'':'<p>Random Haver · Coin flip with two players, spin the wheel with three or four.</p>'}
  ${select('Difficulty','tier',solo?tierChoices:[[-2,'Player vote'],...tierChoices],tier)}
  ${select('Questions','rounds',Array.from({length:11},(_,i)=>[i+5,i+5]),count)}
@@ -170,7 +173,7 @@ export function roster({room:r,you,spectator}){
   const self=p.id===you,locked=r.phase==='reveal'?p.next:p.answered;
   const state=p.out?'Left match':r.phase==='lobby'?p.ready?'Ready':'Not ready':r.phase==='finished'?r.winner&&(p.id===r.winner||r.kind==='guess')?'Winner':'':r.phase==='duel'&&!r.contenders.includes(p.id)?'Watching':locked?'Locked':'';
   return `<div class="kr-person card-tone-${p.style||0} ${self?'kr-self':''}" style="--player:var(--runner-${i})">
-   <div class="kr-person-top">${profileCard(p,self)}<span>${r.phase==='lobby'?p.id===r.host?'<img src="/assets/ui/crown.webp" alt=""> '+gdText('Host','gold'):'':r.kind==='guess'?' ':r.kind==='orb'?gdText(p.hp+' HP','gold'):gdText(p.ft+' ft','gold')}</span></div>
+   <div class="kr-person-top">${profileCard(p,self)}<span>${r.phase==='lobby'?p.id===r.host?'<img src="/assets/ui/crown.webp" alt=""> '+gdText('Host','gold'):'':r.kind==='guess'?' ':r.kind==='orb'?gdText(p.hp+' HP','gold'):gdText((r.kind==='krillion'?'P'+(i+1)+' · ':'')+p.ft+' ft','gold')}</span></div>
    ${r.kind==='guess'?'<small class="kr-job">'+gdText(!r.guess.haver?'Drawing roles':p.id===r.guess.haver?'Haver':p.id===r.guess.guesser?'Guesser':'Teammate','gold')+'</small>':''}
    ${r.phase==='lobby'&&!spectator&&r.host===you&&!self?`<div class="kr-actions kr-manage"><button class="outline" data-manage="kick" data-target="${esc(p.id)}">Kick</button><button class="outline" data-manage="ban" data-target="${esc(p.id)}">Ban</button></div>`:''}
    ${state?'<small class="kr-state">'+state+'</small>':''}
@@ -188,7 +191,7 @@ export function lobby({room:r,you}){
  return `<div class="kr-lobby">
   <div class="kr-invite">
    <div class="kr-actions"><span>${gdText('Room code')}</span><strong class="kr-code">${r.code}</strong>${button('copy','Copy')}</div>
-   ${r.kind==='words'?`<div class="race-summary"><span>${ico('roomFlag')}${r.rounds} ${r.rounds===1?'round':'rounds'}</span><span>${ico('roomTime')}${r.minutes} min</span><span>${ico('roomSeats')}${r.players.length}/${r.maxPlayers} players</span></div>`:r.kind==='orb'?gdText('4 HP'):r.kind==='guess'?'':r.host===you?countControl(r.rounds,true):'<b>'+gdText(r.rounds+' prompt'+(r.rounds===1?'':'s'))+'</b>'}
+   ${r.kind==='words'?`<div class="race-summary"><span>${ico('roomFlag')}${r.rounds} ${r.rounds===1?'round':'rounds'}</span><span>${ico('roomTime')}${r.minutes} min</span><span>${ico('roomSeats')}${r.players.length}/${r.maxPlayers} players</span></div>`:r.kind==='orb'?gdText(orbMaxHp+' HP'):r.kind==='guess'?'':r.host===you?countControl(r.rounds,true):'<b>'+gdText(r.rounds+' prompt'+(r.rounds===1?'':'s'))+'</b>'}
   </div>
   ${r.kind==='guess'?`<p>${r.guess.tier===-2?'Player vote':difficulties[r.guess.tier]||'All tiers'} · ${r.rounds} questions · 10 minutes</p>`:''}
   ${r.guess?.tier===-2?vote(r,you):''}

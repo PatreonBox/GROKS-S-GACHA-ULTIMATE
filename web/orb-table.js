@@ -1,19 +1,28 @@
-import {audioPercent,onAudioLevels} from './audio-levels.js';
 import {button,profileCard,colorPortraits,esc} from './krillion-ui.js';
 import {applyCubeFace} from './cube-appearance.js';
-import {mixMs,mixSamples} from './orb-timing.js';
+import {orbMaxHp,canRecover,mixMs,mixSamples,windupMs} from './orb-timing.js';
 import {seatAngles,rivalsInOrder} from './orb-seats.js';
 import {gdText} from './gd-text.js';
 
 const tools={
- scan:['Blue scan','See the next color privately. The charge stays in the core.'],
- amp:['Amplify','Once per turn. Your next red pulse deals 2 HP. Yellow spends the boost.'],
- drink:['Heliopolis','Discard and reveal one charge. Keep your turn.'],
- cuffs:['Cuffs','Select an AI rival to skip its next turn. Once per turn, solo only.'],
- heal:['Recovery','Restore 1 HP. Works at 2 or 3 HP in stage 2.']
+ scan:['Blue scan','See the next color privately. The charge stays in the core.','Peek at next orb','/interface-art/arena/blue-orb.webp'],
+ amp:['Amplify','Once per turn. Your next red pulse deals 2 HP. Yellow spends the boost.','Double damage','/interface-art/arena/pink-orb.webp'],
+ drink:['Heliopolis','Discard and reveal one charge. Keep your turn.','Discard orb','/orb/bottle-icon.svg'],
+ cuffs:['Cuffs','Select an AI rival to skip its next turn. Once per turn, solo only.','Skip AI turn','/orb/cuffs-icon.svg'],
+ heal:['Recovery','Restore 1 HP. Works at 2–4 HP in stage 2.','Heal 1 HP','/orb/full.svg']
 };
+export function itemButton(k,i,active,o,me){
+ if(!k||!Object.hasOwn(tools,k))return '';
+ const [name,explanation,detail,art]=tools[k];
+ const reason=k==='cuffs'&&o.usedCuffs?'Used this turn':k==='amp'&&(o.amp||o.usedAmp)?'Already active':
+  k==='heal'&&!canRecover(me.hp,o.round)?(o.round>=3?'Recovery off':me.hp>=orbMaxHp?'Full HP':'Need 2 HP'):
+  k==='scan'&&o.scan?'Scanned':'';
+ return `<button type="button" data-pad="${i}" class="outline pad-${k}" ${!active||reason?'disabled':''}
+  aria-label="Slot ${i+1}, ${name}, ${reason||detail}" title="${explanation}">
+  <img src="${art}" alt=""><span><b>${name}</b><small>${reason||detail}</small></span><i>${i+1}</i></button>`;
+}
 export const orbGuide=`<details class="kr-help"><summary>How to play &amp; rewards</summary>
- <p>The mix shows the live and blank counts before each load. Pick a rival on the table or below it. Pulse self or pulse the highlighted rival. Red is live and costs the target 1 HP. Yellow is blank and safe. A blank on yourself keeps this turn. Use Cuffs and Amplify once each per turn. Other items can be used again when eligible. The timer plays for you if it runs out.</p>
+ <p>Every cube starts with ${orbMaxHp} HP. The mix shows the live and blank counts before each load. Pick a rival on the table or below it. Pulse self or pulse the highlighted rival. Red is live and costs the target 1 HP. Yellow is blank and safe. A blank on yourself keeps this turn. Use Cuffs and Amplify once each per turn. Other items can be used again when eligible. The timer plays for you if it runs out.</p>
  <p>Tap a pad to use it before your pulse. Start with no items. Draw two on the second load and four on every load from stage 3. You keep unused items, including duplicates, up to eight. Recovery shuts down in stage 3. After five loads, every charge is red.</p>
  ${Object.values(tools).map(([name,info])=>`<p><b>${name}</b> · ${info}</p>`).join('')}
  <p>Win 1 Demon Key solo or 2 with players, up to 5 a day. Only multiplayer rooms can wager cards. The last cube standing takes the pot.</p>
@@ -23,41 +32,46 @@ export const orbGuide=`<details class="kr-help"><summary>How to play &amp; rewar
  <a href="https://sketchfab.com/3d-models/handcuffs-a208763e2eba4de4ace12977843313e4" target="_blank" rel="noopener">Handcuffs by polarb</a> ·
  <a href="https://sketchfab.com/3d-models/cigarette-low-poly-502485ef22814166b395211895036b5f" target="_blank" rel="noopener">Cigarette Low Poly by pixelAlp</a></p></details></details>`;
 
-function effects(sound){
- const playing=new Set(),timers=[];
- const sync=()=>{for(const a of playing)a.volume=sound.enabled&&!document.hidden?audioPercent('sfx')*.0055:0};
- const stop=onAudioLevels(sync);
- document.addEventListener('visibilitychange',sync);
- function play(key,delay=0,pitch=1){
-  timers.push(setTimeout(()=>{
-   if(!sound.enabled||!audioPercent('sfx')||document.hidden)return;
-   const a=new Audio('/orb/'+key+'.mp3');
-   a.preservesPitch=false;a.playbackRate=pitch;
-   playing.add(a);sync();a.onended=()=>playing.delete(a);
-   a.play().catch(()=>playing.delete(a));
-  },delay));
- }
- play('lights');
+export function orbEffects(sound){
+ const warm=()=>{if(!document.hidden&&sound.enabled)sound.prepareOrb(true)};
+ warm();
+ document.addEventListener('gdlb-game-sound',warm);
+ document.addEventListener('visibilitychange',warm);
+ let localTarget=null;
+ const play=(key,rate=1,delay=0)=>sound.playOrb(key,rate,delay);
+ const charge=ms=>{
+  if(!play('lights',ms>2200?.87:1))sound.playGame('portalBloop2',{level:.42,recordedOnly:true});
+ };
  return {
-  begin(e){
-   if(e.action==='pulse')play('lights',0,e.endsAt-e.startedAt>2200?.87:1);
-   else if(e.action==='drink')play('sip');
+  press(target,ms){
+   if(localTarget!==null)return false;
+   localTarget=target;charge(ms);return true;
+  },
+  release(){localTarget=null},
+  begin(e,you){
+   if(e.action==='pulse'){
+    if(e.actor!==you||e.target!==localTarget)charge(e.endsAt-e.startedAt);
+   }else if(e.action==='drink')play('sip');
    else if(e.action==='heal')play('inhale');
    else if(e.action==='scan'||e.action==='amp')play(e.action==='scan'?'scan':'merge');
-   else if(e.action==='cuffs')play('lights',0,1.27);
+   else if(e.action==='cuffs')play('lights',1.27);
   },
   impact(e){
    if(e.action==='pulse')play(e.damage?e.amp?'overload':'charge'+(1+Math.floor(Math.random()*3)):'blank');
    else if(e.action==='drink'){
     play('glass');
-    if(e.burp)play('burp',320,.8+Math.random()*.5);
+    if(e.burp)play('burp',.8+Math.random()*.5,.32);
    }else if(e.action==='heal')play('exhale');
   },
-  destroy(){stop();document.removeEventListener('visibilitychange',sync);timers.forEach(clearTimeout);for(const a of playing)a.pause();playing.clear()}
+  destroy(){
+   document.removeEventListener('gdlb-game-sound',warm);
+   document.removeEventListener('visibilitychange',warm);
+   sound.stopOrb();
+  }
  };
 }
 const alive=p=>p&&!p.out&&p.hp>0;
-const hearts=(n,round)=>`<span class="orb-hearts" aria-label="${n} of 4 HP">${[0,1,2,3].map(i=>`<img src="/orb/${i<n?'full.svg':n<=1||round>=3?'empty.svg':'spent.png'}" alt="">`).join('')}</span>`;
+const hearts=(n,round)=>`<span class="orb-hearts" aria-label="${n} of ${orbMaxHp} HP">${Array.from({length:orbMaxHp},(_,i)=>`<img src="/orb/${i<n?'full.svg':n<=1||round>=3?'empty.svg':'spent.png'}" alt="">`).join('')}</span>`;
 const descriptions={scan:'scanned the core privately',amp:'charged a pink pulse',heal:'recovered 1 HP',skip:'skipped a turn'};
 function line(e,name){
  const actor=name(e.actor),target=name(e.target);
@@ -72,7 +86,7 @@ export function mountOrb(root,{send,sound}){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const dealRemaining=()=>Math.max(0,dealReady-performance.now());
  const remaining=()=>Math.max(0,ready-performance.now());
- const audio=effects(sound);
+ const audio=orbEffects(sound);
  root.innerHTML=`<div class="orb-table"><canvas aria-label="Orb table. Tap a rival to select them or tap an item."></canvas>
    <div class="orb-flat"></div><div class="orb-impact"></div><div class="orb-mix" role="status" hidden></div></div>
   <div class="orb-top"><div class="orb-seats"></div><div class="orb-hud">
@@ -106,7 +120,7 @@ export function mountOrb(root,{send,sound}){
   if(key==='cuffs'&&o.usedCuffs)return tip('Already cuffed a rival this turn.');
   if(key==='amp'&&o.usedAmp)return tip('Already amplified this turn.');
   if(key==='cuffs'&&(!seat(selected)?.bot||seat(selected)?.bound))return tip('Select an unbound rival cube first.');
-  if(key==='heal'&&(me.hp<=1||me.hp>=4||o.round>=3))return tip(tools.heal[1]);
+  if(key==='heal'&&!canRecover(me.hp,o.round))return tip(tools.heal[1]);
   if(key==='amp'&&o.amp)return tip('The core is already pink.');
   if(key==='scan'&&o.scan)return tip('Your private scan is already visible.');
   send('use',{slot:i,target:selected});
@@ -124,7 +138,12 @@ export function mountOrb(root,{send,sound}){
   if(el.hasAttribute('data-pad'))use(Number(el.dataset.pad));
   if(el.hasAttribute('data-pulse')&&canMove()){
    const target=el.dataset.pulse==='self'?packet.you:selected;
-   if(alive(seat(target)))send('pulse',{target});
+   if(!alive(seat(target)))return;
+   const o=packet.room.orb;
+   // Match the public wind-up only. Color, damage and any outcome still
+   // arrive in a new authoritative event and play with the impact flash.
+   const ms=windupMs('pulse',seat(packet.you),seat(target),o.amp,o.counts[0]+o.counts[1]);
+   if(audio.press(target,ms))send('pulse',{target}).finally(audio.release);
   }
  });
  for(const type of ['pointerover','focusin'])root.addEventListener(type,e=>{
@@ -212,7 +231,7 @@ export function mountOrb(root,{send,sound}){
    turn.style.setProperty('--wind',duration+'ms');
    turn.style.setProperty('--elapsed',Math.min(0,wind.startedAt-packet.now)+'ms');
   }
-  get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>!k?'':`<button data-pad="${i}" class="outline pad-${k}" ${!active||(k==='cuffs'&&o.usedCuffs)||(k==='amp'&&(o.amp||o.usedAmp))||(k==='heal'&&(me.hp<=1||me.hp>=4||o.round>=3))||(k==='scan'&&o.scan)?'disabled':''} title="${tools[k]?.[1]||''}">${gdText(tools[k]?.[0]||'Used')}</button>`).join('');
+  get('.orb-buttons').innerHTML=finished||spectator?'':o.items.map((k,i)=>itemButton(k,i,active,o,me)).join('');
   tip('');
   flatTable();
   get('.orb-command').innerHTML=finished?`<div class="orb-result">
@@ -248,7 +267,7 @@ export function mountOrb(root,{send,sound}){
    if(ms)passTimer=setTimeout(()=>{
     if(!closed){ready=0;get('.orb-mix').hidden=true;draw()}
    },ms+16);
-   if(o.pending&&prior?.room.turn!==r.turn&&data.now-o.pending.startedAt<500)audio.begin(o.pending);
+   if(o.pending&&prior?.room.turn!==r.turn&&data.now-o.pending.startedAt<500)audio.begin(o.pending,data.you);
    if(move){
     if(move.action==='pulse'){
      const hit=move.damage>0,lethal=hit&&!alive(seat(move.target));
@@ -258,8 +277,8 @@ export function mountOrb(root,{send,sound}){
       flash.getAnimations().forEach(a=>a.cancel());
       flash.animate([{opacity:0},{opacity:hit?.9:.52,offset:.10},{opacity:0}],{duration:850});
      }
-     sound.playGameReady?.('portalBloop2',{level:.5},()=>!closed);
-     if(lethal)sound.playGameReady?.('battleDeath',{level:.82},()=>!closed);
+     sound.playGame('portalBloop2',{level:.5,recordedOnly:true});
+     if(lethal)sound.playGame('battleDeath',{level:.82,recordedOnly:true});
     }
     audio.impact(move);
    }

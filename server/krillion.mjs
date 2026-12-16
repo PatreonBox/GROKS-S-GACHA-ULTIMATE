@@ -183,9 +183,13 @@ function advance(sql,r,bank,now){
  persist(sql,r);return r;
 }
 
-function packet(sql,r,id,bank,now,spectator=false,knownBoard,kind){
+function packet(sql,r,id,bank,now,spectator=false,knownBoard,kind,after){
  const base={now,remaining:playsLeft(sql,id,now),keys:arcadeKeysLeft(JSON.parse(playerRow(sql,id).wallet),(r?.kind??kind)==='words'?'wordle':(r?.kind??kind)||'krillion',now),you:id,spectator};
  if(!r)return {...base,room:null};
+ // A timed-out long poll needs only fresh clocks and limits. Check the
+ // actual room and seat first, even on a poll that supplied a revision.
+ if(after&&after.code===r.code&&after.revision===r.revision&&r.phase!=='finished')
+  return {...base,unchanged:true,deadline:r.deadline};
  const {code,phase,deadline,revision,solo,wager,host,terms,index,turn,history,contenders,duel,lastDuel,winner,reason,keys}=r;
  const players=r.players.map(p=>({
   id:p.id,name:p.name,level:p.level,look:p.look,style:p.style,bot:!!p.bot,hp:p.hp,bound:p.bound,cube:p.cube,ready:p.ready,ft:p.ft,out:!!p.out,stake:spectator?null:stakeView(sql,p.stake,id),
@@ -377,7 +381,7 @@ function operate(sql,r,id,cmd,bank,now){
  persist(sql,r);return r;
 }
 
-export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard){
+export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard,after){
  const row=rowFor(sql,id);
  let r=row?JSON.parse(row.game):null;
  // Existing seats use the stored game type. Always allow players to leave.
@@ -398,7 +402,7 @@ export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard){
   r.deadline=now+30000;
   sql.prepare('UPDATE krillion_rooms SET deadline=?,game=? WHERE code=?').run(r.deadline,JSON.stringify(r),r.code);
  }
- return packet(sql,r,id,bank,now,false,knownBoard);
+ return packet(sql,r,id,bank,now,false,knownBoard,undefined,after);
 }
 
 export async function krillionRequest(db,record,request,url,body,readJson){
@@ -426,6 +430,8 @@ export async function krillionRequest(db,record,request,url,body,readJson){
  const bank=await questionBank(readJson);
  const knownBoard=url.searchParams.get('knownBoard');
  const watch=url.searchParams.get('watch')?.trim().toUpperCase();
+ const after=!body&&url.searchParams.has('after')&&url.searchParams.get('brief')==='1'?
+  {code:url.searchParams.get('code'),revision:Number(url.searchParams.get('after'))}:null;
  if(watch){
   if(body)reject('Spectators cannot play.',403);
   const read=sql=>{
@@ -440,7 +446,7 @@ export async function krillionRequest(db,record,request,url,body,readJson){
   const current=db.immediate(read),start=Date.now();
   if(current.phase!=='finished'&&current.revision===Number(url.searchParams.get('after')))
    await wait(watch,Math.min(9000,current.deadline-start),request.signal);
-  return {...db.immediate(sql=>packet(sql,read(sql),id,bank,Date.now(),true,knownBoard)),waited:Date.now()-start};
+  return {...db.immediate(sql=>packet(sql,read(sql),id,bank,Date.now(),true,knownBoard,undefined,after)),waited:Date.now()-start};
  }
  let waited=0;
  if(!body&&url.searchParams.has('after')){
@@ -451,7 +457,7 @@ export async function krillionRequest(db,record,request,url,body,readJson){
    waited=Date.now()-start;
   }
  }
- return {...db.immediate(sql=>transition(sql,id,body,bank,Date.now(),knownBoard)),waited};
+ return {...db.immediate(sql=>transition(sql,id,body,bank,Date.now(),knownBoard,after)),waited};
 }
 export async function sweepRooms(db,readJson){
  const now=Date.now();

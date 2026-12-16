@@ -176,7 +176,7 @@ export function settleMine(wallet,now=Date.now()){
  checkpointProduction(wallet,now,receipt);
  return receipt;
 }
-function mineState(wallet,now){
+export function mineState(wallet,now){
  const mine=wallet.mine??={collectedAt:now,remainder:0,productionVersion:mineProductionVersion};
  mine.machines??={};
  mine.skills??={};

@@ -304,3 +304,10 @@ body dialog.game-confirm{position:fixed;inset:0;margin:auto;height:fit-content;w
 .game-confirm h2 img{width:36px;height:36px;object-fit:contain}
 .game-confirm form button{min-width:36%;min-height:44px}
 .game-confirm input{min-width:0;padding:9px;background:#061329;border:2px solid #87dcff;color:white;border-radius:8px}
+
+#adminPlayerAdjustment [hidden]{display:none!important}
+#adminPlayerAdjustment [data-edit-detail]{grid-column:1/-1;grid-row:1}
+#adminPlayerAdjustment [data-progress-note]{grid-column:1/-1;line-height:1.4;color:#a9e6ff}
+#adminPlayerAdjustment label,#adminPlayerAdjustment select{min-width:0;max-width:100%}
+#adminTarget [data-admin-target-meta]{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+@media(max-width:620px){#adminPlayerAdjustment [data-edit-detail]{grid-row:auto}}

@@ -1,7 +1,7 @@
 import {compactStat} from './display-numbers.js';
 import {combatPower,statsFor} from './battle-engine.js';
 import {addCardXP,cardGrowth,feedXP,spareCopies} from './card-growth.js';
-import {finishOf,leadCopy,takeCopies} from './card-copies.js';
+import {availableStock,isFavorite,finishOf,leadCopy,takeCopies} from './card-copies.js';
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {difficulties} from './drop-access.js';
 import {impossibleCategory,impossibleTier} from './impossible-cards.js';
@@ -21,7 +21,7 @@ export function feedQuote(source,targetValue){
  // Relative combat power drives close matches. A small tier-based share gives
  // weaker cards some value while low-tier copies can still be worth zero.
  const xp=eligible?Math.floor(baseXP*(ratio**2+.044*(1-ratio)**2)):0;
- return {eligible,value,xp,available:spareCopies(source),valuable:value*100>=targetValue*feedWarningPercent};
+ return {eligible,value,xp,available:Math.min(spareCopies(source),copiesByFinish(availableStock(source)).standard),valuable:value*100>=targetValue*feedWarningPercent};
 }
 
 // Army and drill run snapshots are private. The picker only needs the slots in use.
@@ -53,8 +53,8 @@ export function feedingOptions(records,wallet,target,onlySpares=true,now=Date.no
   const quote=feedQuote(card,targetValue),training=wallet.training?.[card.id];
   ranking.push({id:card.id,power:combatPower(statsFor(card.row,training,undefined,finishOf(leadCopy(card))))});
   const keep=Math.max(onlySpares?1:0,reserved.get(card.id)||0);
-  const trainingStandard=card.id===target.id&&finishOf(leadCopy(target))==='standard'?1:0;
-  quote.available=Math.max(0,Math.min(copiesByFinish(card).standard-trainingStandard,card.copies-keep));
+  const trainingStandard=card.id===target.id&&finishOf(leadCopy(target))==='standard'&&!isFavorite(card,leadCopy(target))?1:0;
+  quote.available=Math.max(0,Math.min(copiesByFinish(availableStock(card)).standard-trainingStandard,card.copies-keep));
   if(quote.eligible&&quote.available)options.push({id:card.id,card,quote});
  }
  ranking.sort((a,b)=>b.power-a.power||a.id-b.id);

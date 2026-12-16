@@ -16,7 +16,7 @@ export function mountNonogram(root,{run,playSound,start,testing,finish}){
   <p>Choose a color, then tap or drag to paint. Colors are never filled automatically.</p>
   <p>Each clue gives a run of that color. Leave a gap between runs of the same color. Different colors can touch. Zero means empty.</p>
   <p>Tap again to erase. Right-click or choose Cross to mark an empty square.</p>
-  <p>Use arrows to move, number keys to pick paint, Space to paint and X to cross.</p>
+  <p>Use arrows to move, number keys to pick paint, Space to paint and X to cross. Undo with Ctrl+Z or ⌘Z.</p>
   <label>Collection<select aria-label="Next collection" data-collection>
    <option value="">Surprise me</option>${Object.entries(nonogramCategories).map(([key,item])=>`<option value="${key}">${item.label}</option>`).join('')}
   </select></label>
@@ -113,12 +113,20 @@ export function mountNonogram(root,{run,playSound,start,testing,finish}){
   e.preventDefault();
   const i=Number(button.dataset.cell),value=e.button===2?-1:color;
   button.focus({preventScroll:true});board.setPointerCapture(e.pointerId);remember();
-  drag={id:e.pointerId,value:state[i]===value?0:value};paintCell(i,drag.value);
+  drag={id:e.pointerId,previous:i,value:state[i]===value?0:value};paintCell(i,drag.value);
  };
  board.onpointermove=e=>{
   if(drag?.id!==e.pointerId)return;
   const button=document.elementFromPoint(e.clientX,e.clientY)?.closest('.nonogram-cell');
-  if(button&&board.contains(button))paintCell(Number(button.dataset.cell),drag.value);
+  if(!button||!board.contains(button)){drag.previous=null;return}
+  // Fill skipped cells on a fast horizontal or vertical brush stroke.
+  const i=Number(button.dataset.cell),from=drag.previous,value=drag.value;
+  drag.previous=i;
+  if(from!==null&&i!==from&&(Math.floor(from/size)===Math.floor(i/size)||i%size===from%size)){
+   const step=Math.sign(i-from)*(i%size===from%size?size:1);
+   for(let at=from+step;at!==i;at+=step)paintCell(at,value);
+  }
+  paintCell(i,value);
  };
  board.onlostpointercapture=board.onpointercancel=board.onpointerup=()=>{drag=null};
  board.onclick=e=>{if((e.detail===0||e.pointerType==='touch'&&root.closest('.zoom-board'))&&e.target.matches('button'))select(Number(e.target.dataset.cell),color)};
@@ -127,7 +135,13 @@ export function mountNonogram(root,{run,playSound,start,testing,finish}){
   cells[focus].tabIndex=-1;focus=Number(e.target.dataset.cell);cells[focus].tabIndex=0;
  };
  board.onkeydown=e=>{
+  if(e.isComposing||e.altKey)return;
   const key=e.key.toLowerCase();
+  if(e.ctrlKey||e.metaKey){
+   if(key==='z'&&!e.shiftKey){e.preventDefault();if(!e.repeat)tool('undo').click()}
+   return;
+  }
+  if(e.repeat&&!key.startsWith('arrow')){e.preventDefault();return}
   if(key==='x'||key==='f'||key==='backspace')select(focus,key==='x'?-1:key==='f'?color:0);
   else if(Number(key)>0&&Number(key)<paint.length)choose(Number(key));
   else if(key.startsWith('arrow')){

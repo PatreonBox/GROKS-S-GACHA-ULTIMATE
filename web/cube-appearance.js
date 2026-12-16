@@ -47,11 +47,23 @@ export function paintIconPixels(mask,colors){
  return result;
 }
 
+// The supplied CRT sprite has a light shell and a dark phosphor screen.
+// Read it directly so its factory palette preserves every original pixel.
+export function crtFacePixels(source,colors){
+ const pixels=new Uint8ClampedArray(source),shell=rgb(colors.primary),screen=rgb(colors.secondary);
+ for(let i=0;i<pixels.length;i+=4){
+  const y=source[i];
+  if(y<12||!pixels[i+3])continue;
+  const ink=y<90?screen:shell,reference=y<90?176:255;
+  for(let channel=0;channel<3;channel++)pixels[i+channel]=source[i+channel]*ink[channel]/reference;
+ }
+ return pixels;
+}
 export function cubeFaceCanvas(cube){
  return remember(faces,faceKey(cube),async()=>{
-  const source=await sourcePixels('/icon-kit/'+cube.kit+'.png');
+  const source=await sourcePixels(cube.kit==='376'?cube.icon:'/icon-kit/'+cube.kit+'.png');
   const canvas=canvasFor(source.width,source.height);
-  const pixels=paintIconPixels(source.data,paletteOf(cube));
+  const pixels=(cube.kit==='376'?crtFacePixels:paintIconPixels)(source.data,paletteOf(cube));
   canvas.getContext('2d').putImageData(new ImageData(pixels,source.width,source.height),0,0);
   return canvas;
  });

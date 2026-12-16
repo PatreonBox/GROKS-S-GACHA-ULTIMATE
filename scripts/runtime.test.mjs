@@ -29,7 +29,7 @@ import {cardRarities} from '../web/card-rarity.js';
 import {impossibleCover} from '../web/impossible-cards.js';
 import {thumbnailSources} from '../web/demon-back.js';
 import {api as levelApi} from '../server/api.mjs';
-import {cubeCatalog,cubeSilhouetteUrl} from '../web/cube-catalog.js';
+import {cubeCatalog,cubeSilhouetteUrl,equippedCube} from '../web/cube-catalog.js';
 import {mysteryCubeIcon} from '../web/cube-appearance.js';
 import {newWallet} from '../web/game-rules.js';
 import {campaignStages} from '../web/campaign.js';
@@ -1364,7 +1364,7 @@ test('Discord PKCE sign-in claims the online guest save once',async()=>{
   insert.run(player_id,6508283,JSON.stringify({copies:0}));
   const stats=request('/api/game?view=profile',sessionCookie);
   assert.deepEqual((await (await worker.fetch(stats,configure(stats))).json()).profile,
-   {invest:{locked:true},mine:0,arcade:{clears:0,seconds:0,merge:0,saw:0,wordWins:0,orbWins:0},army:{trilogies:0,stages:0},look:{},rep:0,repPlace:1,badges:[],coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:campaignStages.length});
+   {cube:equippedCube({}),invest:{locked:true},mine:0,arcade:{clears:0,seconds:0,merge:0,saw:0,wordWins:0,orbWins:0},army:{trilogies:0,stages:0},look:{},rep:0,repPlace:1,badges:[],coins:150,gems:10,unique:2,copies:3,level:0,rank:1,population:1,arena:{elo:0,wins:0,losses:0,placements:0},privateRank:false,power:0,collectible:catalog.size,campaignClears:0,campaignTotal:campaignStages.length});
   assert.equal((await (await game(sessionCookie)).json()).wallet.coins,150);
   for(let i=0;i<2;i++){
    const guide=new Request(to('/api/game'),{method:'POST',headers:{Cookie:sessionCookie,
@@ -3856,6 +3856,9 @@ test('Harder or Easier is a two-person team with private selection, one Guesser,
  assert.equal(r.guess.haver,b.id);assert.equal(r.guess.guesser,a.id);
  assert.equal(r.wager,false);assert.equal(r.rounds,5);
  assert.ok(cards.length>150&&cards.every(c=>c.difficulty==='Extreme Demon'));
+ assert.equal(r.guess.total,500);
+ const excluded=(await tradePool('Extreme Demon')).toSorted((a,b)=>(a[4]||0)-(b[4]||0))[0][0];
+ await f.act(b,'choose',r,{cardId:excluded},400);
  const cardId=cards[0].id;
  await f.act(a,'choose',r,{cardId},403);
  r=(await f.act(b,'choose',r,{cardId})).room;
@@ -4125,7 +4128,7 @@ test('An owner can open a wager room to spectators without exposing stakes or en
  await f.json(b,krApi+'?watch='+r.code,{action:'ready',ready:true},403);
 });
 
-test('Harder or Easier votes select the full catalog, including cards beyond the opening page',async t=>{
+test('Harder or Easier votes select all curated tiers, including cards beyond the opening page',async t=>{
  const f=krFixture(t),[a,b]=f.users;
  let r=await f.room(false,'guess');
  r=(await f.act(a,'configure',r,{rounds:10,tier:-2})).room;
@@ -4138,8 +4141,8 @@ test('Harder or Easier votes select the full catalog, including cards beyond the
  r=await f.start(r);
  assert.equal(r.guess.tier,-1);const menu=new Set();
  for(const tier of ['Auto','Easy','Normal','Hard','Harder','Insane','Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon'])
-  for(const row of await tradePool(tier))menu.add(row[0]);
- assert.equal(r.guess.total,menu.size);
+  if(!tier.endsWith(' Demon'))for(const row of await tradePool(tier))menu.add(row[0]);
+ assert.equal(r.guess.total,menu.size+5*500);
  const cardId=10565740;
  assert.ok(!r.guess.cards.some(c=>c.id===cardId));
  r=(await f.act(a,'choose',r,{cardId})).room;
@@ -4188,7 +4191,7 @@ test('Orb Roulette keeps scans private, rejects stale moves and handles the four
   assert.equal(res.room.core,undefined);
  }
  r=await playOrb(t,f,a,'pulse',r,{target:a.id});
- assert.equal(r.orb.actor,a.id);assert.equal(r.orb.scan,undefined);assert.equal(r.players[0].hp,4);
+ assert.equal(r.orb.actor,a.id);assert.equal(r.orb.scan,undefined);assert.equal(r.players[0].hp,5);
  r=await playOrb(t,f,a,'use',r,{slot:1});
  assert.equal(r.orb.amp,true);
  r=await playOrb(t,f,a,'pulse',r,{target:b.id});
@@ -4206,7 +4209,7 @@ test('Solo orbs support one to three AI rivals, single-use tools, skipped turns,
  for(const bots of [0,4,1.5])await f.act(a,'solo',null,{kind:'orb',bots},400);
  for(const bots of [1,2,3]){
   let r=(await f.act(a,'solo',null,{kind:'orb',bots})).room;
-  assert.equal(r.players.length,bots+1);
+  assert.equal(r.players.length,bots+1);assert.ok(r.players.every(p=>p.hp===5));
   const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(r.code).game);
   raw.core.readyAt=0;raw.core.bag=['red','yellow','red'];raw.players[0].hp=2;
   raw.players[0].items=['cuffs','heal','drink','amp'];
@@ -4497,4 +4500,254 @@ test('scheduled launch shows a countdown, admits testers and opens on server tim
   if(child)await stop(child);
   await rm(volume,{recursive:true,force:true});
  }
+});
+
+test('owner sets resources, mine counts and army progress without affecting a different player',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',42,{admin:true}),a=f.player('alpha',21),other=f.player('other',20),path='/api/admin/players';
+ const edit=async(action,amount,args={},status=200,actor=owner)=>(await f.json(actor,path,{id:a.id,action,amount,requestId:crypto.randomUUID(),...args},status)).player;
+ for(const action of ['mana','gems','setKeys','campaign','campaignThrough','army','armyChapter','mine'])await edit(action,1,{},403,other);
+ await edit('mana',-1,{},400);await edit('gems',1.01,{},400);await edit('setKeys',.5,{},400);
+ await edit('army',100000,{},400);await edit('armyChapter',4,{series:'apocalyptic'},400);
+ await edit('mine',201,{machine:'all'},400);await edit('mine',1,{machine:'unknown'},400);
+ assert.equal((await edit('mana',8000)).mana,8000);
+ assert.equal((await edit('gems',10.5)).gems,10.5);
+ assert.equal((await edit('setKeys',77)).demonKeys,77);
+ assert.equal((await edit('demonKeys',3)).demonKeys,80);
+ const trilogy=await edit('armyChapter',2,{series:'apocalyptic'});
+ assert.equal(trilogy.trilogies.apocalyptic,3);assert.equal(trilogy.army,0);
+ assert.equal((await edit('armyChapter',3,{series:'apocalyptic'})).army,1);
+ assert.equal((await edit('army',4)).army,4);assert.equal((await edit('army',1)).army,1);
+ assert.equal((await edit('mine',35,{machine:'cursor'})).machines.cursor,35);
+ const {machines}=await edit('mine',11,{machine:'all'});
+ assert.ok(Object.values(machines).length>5&&Object.values(machines).every(n=>n===11));
+ const wallet=(await f.json(a)).wallet;
+ assert.equal(wallet.kingdom.mana,8000);assert.equal(wallet.mine.machines.cursor,11);
+ assert.equal((await f.json(other)).wallet.mine?.machines?.cursor,undefined);
+});
+test('campaign grants every displayed stage with XP, keys and mastery only once',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',42,{admin:true}),a=f.player('runner',20),path='/api/admin/players';
+ const edit=async(action,amount,status=200,requestId=crypto.randomUUID())=>(await f.json(owner,path,{id:a.id,action,amount,requestId},status)).player;
+ await edit('campaign',0,400);await edit('campaignThrough',campaignStages.length+1,400);
+ const req=crypto.randomUUID(),n=campaignStages.find(s=>s.number!==s.id).number;
+ const once=await edit('campaign',n,200,req);
+ assert.equal(once.campaign,1);assert.deepEqual(once.mastered,[n]);assert.equal(once.change.awarded,1);
+ const prize=once.change.rewards;
+ assert.ok(prize.xp>0&&prize.coins>0&&prize.keys>0);
+ const before=(await f.json(a)).wallet;
+ assert.ok(before.campaign[campaignStages[n-1].id].squad&&before.campaign[campaignStages[n-1].id].tempo);
+ assert.deepEqual((await edit('campaign',n,200,req)).change,once.change);
+ await edit('campaign',n-1,409,req);
+ const repeat=await edit('campaign',n);
+ assert.equal(repeat.change.awarded,0);assert.deepEqual(repeat.change.rewards,{coins:0,xp:0,keys:0,gems:0});
+ const after=(await f.json(a)).wallet;
+ for(const k of ['coins','playerXp','demonKeys','gems'])assert.equal(before[k],after[k]);
+ const all=await edit('campaignThrough',campaignStages.length);
+ assert.equal(all.change.awarded,campaignStages.length-1);assert.equal(all.mastered.length,campaignStages.length);
+ assert.ok(all.change.rewards.xp>1000&&all.change.rewards.keys>=100);
+ assert.equal((await edit('campaignThrough',campaignStages.length)).change.awarded,0);
+});
+test('an existing non-mastered win pays just its outstanding mastery',async t=>{
+ const f=tradeFixture(t),owner=f.player('owner',42,{admin:true}),a=f.player('runner',20,{wallet:{campaign:{1:{turns:40,tempo:false,squad:true,survivors:3,demonKeys:2,clearPrize:60}}}});
+ const {player}=await f.json(owner,'/api/admin/players',{id:a.id,action:'campaign',amount:1,requestId:crypto.randomUUID()});
+ const record=(await f.json(a)).wallet.campaign[1];
+ assert.equal(record.clearPrize,60);assert.equal(record.demonKeys,2);assert.ok(record.tempo&&record.masteryPrize>0);
+ assert.equal(player.change.rewards.coins,record.masteryPrize);assert.ok(player.change.rewards.xp>0);
+});
+test('Cube 376 is Legendary, costs 8000 once, and profiles show the saved colors',async t=>{
+ const f=tradeFixture(t),viewer=f.player('viewer',31),a=f.player('owner',30,{wallet:{kingdom:{mana:8001}}});
+ const c=cubeCatalog.find(c=>c.kit==='376');
+ assert.equal(c.rarity,'Legendary');assert.equal(c.price,8000);
+ await f.command(viewer,'cube.equip',{id:c.id,price:0},400);
+ const bought=await f.command(a,'cube.equip',{id:c.id,price:0});
+ assert.equal(bought.wallet.kingdom.mana,1);assert.ok(bought.result.purchased);
+ assert.equal((await f.command(a,'cube.equip',{id:c.id})).wallet.kingdom.mana,1);
+ const profile=()=>f.json(viewer,'/api/players?player='+a.id+'&source=social');
+ assert.equal((await profile()).stats.cube.id,c.id);
+ const colors={primary:'#112244',secondary:'#afff12',glow:'#123456',glowEnabled:true};
+ await f.command(a,'cube.colors',{id:c.id,...colors});
+ assert.deepEqual((await profile()).stats.cube.palette,colors);
+});
+test('a single locked duplicate survives selling, selected merges and merge all',async t=>{
+ const f=tradeFixture(t),player=f.player('collector',31),row=(await tradePool('Easy'))[0],id=row[0];
+ f.card(player,row,5);
+ const copy='standard:u5',args={id,copy,locked:true,revision:0};
+ const locked=await f.command(player,'card.favorite',args);
+ const revision=locked.wallet.cardsRevision;
+ assert.deepEqual(f.owned(player,id).lockedCopies,[copy]);
+ await f.command(player,'card.favorite',{...args,locked:false},400);
+ await f.command(player,'card.favorite',{...args,copy:'standard:u9',revision},400);
+ for(const action of ['card.sellRipped','card.break','card.bend']){
+  const {error}=await f.command(player,action,{id,copy,revision,confirmed:true},400);
+  assert.match(error,/favorite/i);
+ }
+ await f.command(player,'card.merge',{id,pairs:1,expectedCopies:5,expectedRevision:revision});
+ const saved=f.owned(player,id);assert.equal(saved.copies,3);assert.deepEqual(saved.lockedCopies,[copy]);
+ const merged=await f.command(player,'card.merge',{});
+ const {hasCopy}=await import('../web/card-copies.js');
+ assert.equal(f.owned(player,id).copies,1);assert.ok(hasCopy(f.owned(player,id),copy));
+ await f.command(player,'card.favorite',{id,copy,revision:merged.wallet.cardsRevision,locked:false});
+ assert.equal(f.owned(player,id).lockedCopies,undefined);
+});
+test('locked regular and serial prints cannot be consumed or transferred by a stale offer',async t=>{
+ const {setFavorite,availableStock,takeCopies,picksToSpend,hasCopy}=await import('../web/card-copies.js');
+ const {snapshotBundle,tradableCopies}=await import('../server/trade-cards.mjs');
+ const [row]=await tradePool('Harder'),id=row[0],card={row,id,copies:12,holoCopies:2,antimatterCopies:1,serials:{standard:[1,2],holo:[9]}};
+ const stock=new Map([[id,card]]),w=newWallet(),bundle=[tradeLine(row)];
+ const held=snapshotBundle(bundle,stock,w,1,Date.now());
+ const keys=['standard:u1','standard:u4','standard:u7','standard:s2','holo:s9','antimatter:u1'];
+ for(const k of keys)setFavorite(card,k,true);
+ assert.throws(()=>snapshotBundle(bundle,stock,w,1,Date.now(),held),/locked/);
+ assert.equal(tradableCopies(card,'standard'),5);
+ assert.deepEqual(availableStock(card),{copies:6,holoCopies:1,antimatterCopies:0});
+ const expected=picksToSpend(card,'standard',9);
+ assert.equal(expected.length,5);assert.ok(expected.every(k=>!keys.includes(k)));
+ assert.throws(()=>takeCopies(card,w,'standard',1,{keys:['standard:s2']}),/favorite/);
+ assert.throws(()=>takeCopies(card,w,'standard',6),/protected/);
+ takeCopies(card,w,'standard',2);takeCopies(card,w,'standard',3);takeCopies(card,w,'holo',1);
+ for(const k of keys)assert.ok(hasCopy(card,k),k);
+ assert.equal(card.copies,6);assert.deepEqual(picksToSpend(card,'standard',1),[]);
+});
+
+test('feeding skips locked duplicates and respects an already protected training copy',async()=>{
+ const {feedingOptions}=await import('../web/card-feeding.js');
+ const {setFavorite,leadCopy,takeCopies,hasCopy}=await import('../web/card-copies.js');
+ const cards=(await tradePool('Easy')).slice(0,2).map(row=>({id:row[0],row,copies:4,holoCopies:0,antimatterCopies:0}));
+ const w=newWallet();
+ for(const card of cards)setFavorite(card,leadCopy(card),true);
+ setFavorite(cards[1],'standard:u3',true);
+ const choices=feedingOptions(cards,w,cards[0],true);
+ for(const [i,card] of cards.entries()){
+  const option=choices.find(entry=>entry.id===card.id);
+  assert.equal(option.quote.available,i?2:3);
+  takeCopies(card,w,'standard',option.quote.available,{protect:i?null:leadCopy(card)});
+  assert.ok(card.lockedCopies.every(key=>hasCopy(card,key)));
+ }
+});
+
+import {courseWindow,focusLane,flightTime,jumpFrame,lanePosition,skyline} from '../web/krillion-track.js';
+import {orbEffects} from '../web/orb-table.js';
+import {DatabaseSync as DeckDatabase} from 'node:sqlite';
+import {transition as updateArcadeRoom} from '../server/krillion.mjs';
+import {guessMove as moveOnBoard,guessView as viewBoard} from '../server/level-guess.mjs';
+import {rankedDeck} from './guess-levels.mjs';
+
+test('The local camera keeps a 190 ft lead offscreen on either side and a nearby rival at scale',()=>{
+ const players=[{id:'a',ft:10},{id:'b',ft:200},{id:'c',ft:14},{id:'d',ft:2999,out:true}];
+ assert.equal(focusLane(players,'a'),0);
+ assert.equal(focusLane(players,'b'),1);
+ assert.equal(focusLane(players,'viewer'),1);
+ for(const h of [144,215,360,540,985]){
+  const a=courseWindow(h,10),b=courseWindow(h,200),size=h*.16;
+  assert.equal(a.scale,b.scale);
+  assert.equal(a.y(10),b.y(200));
+  assert.ok(Math.abs(a.y(10)-a.y(200)-190*a.scale)<1e-8);
+  assert.equal(lanePosition(a,200,10,h,size).edge,'above');
+  assert.equal(lanePosition(a,200,10,h,size).gap,190);
+  assert.equal(lanePosition(b,10,200,h,size).edge,'below');
+  assert.equal(lanePosition(b,10,200,h,size).gap,-190);
+  assert.equal(lanePosition(a,14,10,h,size).edge,null);
+  assert.equal(lanePosition(b,201,200,h,size).edge,null);
+ }
+});
+test('GDKrillion jumps launch, rotate, crest and settle on the exact server result without losing the local runner',()=>{
+ for(let gain=0;gain<=100;gain++){
+  const route={from:40,to:40+gain,gain},duration=flightTime(gain);
+  let max=0,prev=0;
+  for(let ms=0;ms<=duration+300;ms+=5){
+   const f=jumpFrame(route,ms),y=courseWindow(168,f.focus).y(f.feet);
+   max=Math.max(max,f.feet);assert.ok(f.focus>=prev&&f.focus<=route.to);
+   assert.ok(y>40&&y<155&&f.stretch>.65);
+   prev=f.focus;
+  }
+  const final=jumpFrame(route,Infinity);
+  assert.equal(final.feet,route.to);assert.equal(final.stretch,1);assert.equal(final.angle,0);
+  if(gain){assert.ok(max>route.to+3);assert.ok(jumpFrame(route,duration*.7).angle>0)}
+  else assert.equal(max,route.to);
+ }
+ assert.equal(new Set([0,75,175,300,500,800,1200,1800,2500].map(n=>skyline(n)[1])).size,9);
+ assert.equal(skyline(3000)[1],'Zenith');
+});
+test('The five 500-card decks agree with SQLite and use downloads before difficulty, keeping packs intact',async()=>{
+ const db=new DeckDatabase('dist/server/guess.sqlite',{readOnly:true});
+ try{
+  const seen=new Set();
+  const selected=db.prepare('SELECT id FROM cards WHERE tier=? AND slot IS NOT NULL ORDER BY slot');
+  for(const [i,d] of ['Easy Demon','Medium Demon','Hard Demon','Insane Demon','Extreme Demon'].entries()){
+   // One level can straddle two source lists when its rating changes.
+   const rows=(await tradePool(d)).filter(([id])=>!seen.has(id)&&seen.add(id)),n=i+6,field=i===4?10:11;
+   const best=rows.filter(r=>Number.isFinite(r[field])&&r[field]>0)
+    .sort((a,b)=>(b[4]||0)-(a[4]||0)||(b[5]||0)-(a[5]||0)||a[0]-b[0]).slice(0,500);
+   const load=key=>JSON.parse(readFileSync(new URL('../web/data/picks-'+key+'.json',import.meta.url)));
+   const deck=load(n),ids=deck.map(r=>r[0]);
+   assert.ok(rows.length>500);
+   assert.equal(ids.length,500);assert.equal(new Set(ids).size,500);
+   assert.equal(load('archive-'+n).length+500,rows.length);
+   assert.deepEqual(new Set(ids),new Set(best.map(r=>r[0])));
+   assert.deepEqual(ids,selected.all(n).map(c=>c.id));
+   for(let j=1;j<deck.length;j++)assert.ok((i===4?-1:1)*(deck[j][5]-deck[j-1][5])>=0);
+  }
+  assert.equal(db.prepare('SELECT count(*) n FROM cards WHERE tier>=6 AND slot IS NOT NULL').get().n,2500);
+ }finally{db.close()}
+ const d='Easy Demon',row=(id,downloads,likes,rating)=>[id,'','',0,downloads,likes,d,10,'Long',0,0,rating];
+ const rows=Array.from({length:499},(_,i)=>row(i,50,1,1+i/1000));
+ rows.push(row(500,2,10,1.7),row(501,2,20,2),row(502,300,300,null));
+ assert.deepEqual(rankedDeck(rows,d).map(r=>r[0]),[...Array(499).keys(),501]);
+});
+test('New boards block an excluded card, old rounds keep their original answer, and the worker avoids duplicate data',async t=>{
+ const f=krFixture(t,1),[user]=f.users;
+ const result=await f.json(user,krApi+'?knownBoard=static-v2',{action:'solo',kind:'guess',ai:'normal',tier:6,rounds:10});
+ const {room}=result;
+ assert.equal(room.guess.total,500);assert.equal(room.guess.cards,undefined);
+ const raw=JSON.parse(f.sqlite.prepare('SELECT game FROM krillion_rooms WHERE code=?').get(room.code).game);
+ const archive=JSON.parse(readFileSync(new URL('../web/data/picks-archive-6.json',import.meta.url)));
+ const cmd={action:'guess',cardId:archive[0][0]},me=raw.players.find(p=>p.id===user.id);
+ assert.throws(()=>moveOnBoard(raw,me,cmd),/board/);
+ delete raw.rankedDeck;raw.secret=cmd.cardId;
+ const early=viewBoard(raw,user.id,'static-v2');
+ assert.ok(early.archive);assert.equal(early.total,500+archive.length);
+ assert.equal(early.secretCard,undefined);
+ assert.equal(moveOnBoard(raw,me,cmd).winner,user.id);
+});
+test('Room heartbeats suppress unchanged boards but never suppress a different code or a new revision',async t=>{
+ const f=krFixture(t),[user]=f.users,r=await f.start(await f.room()),bank=await krBank;
+ const read=after=>updateArcadeRoom(f.sqlite,user.id,null,bank,Date.now(),null,after);
+ const brief=read({code:r.code,revision:r.revision}),full=read({code:r.code,revision:r.revision-1});
+ assert.equal(brief.unchanged,true);assert.equal(brief.deadline,r.deadline);
+ assert.equal(brief.room,undefined);assert.equal(brief.keys,full.keys);
+ assert.ok(JSON.stringify(brief).length<JSON.stringify(full).length/2);
+ assert.equal(full.room.turn,r.turn);assert.equal(read({code:'old',revision:r.revision}).room.code,r.code);
+});
+test('Orb effects start on the audio clock, warm once, deduplicate the local charge and cancel on teardown',async t=>{
+ const globals={window:globalThis.window,document:globalThis.document};
+ const clips=[],loads=[],stops=[];
+ const gain=()=>({value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}});
+ globalThis.document=Object.assign(new EventTarget(),{hidden:false});
+ globalThis.window=Object.assign(new EventTarget(),{AudioContext:class{
+  state='running';currentTime=4.5;
+  createDynamicsCompressor(){return {connect(){},threshold:{},knee:{},ratio:{},attack:{},release:{}}}
+  createGain(){return {connect(){},gain:gain()}}
+  createBufferSource(){return {connect(){},playbackRate:{},stop(){stops.push(this.buffer.url)},
+   start(at,offset){clips.push({at,offset,url:this.buffer.url})}}}
+  async decodeAudioData(bytes){return {duration:6,url:new TextDecoder().decode(bytes)}}
+ }});
+ t.mock.method(globalThis,'fetch',async url=>{loads.push(url);return new Response(url)});
+ try{
+  const sound=createPackSound();
+  await Promise.all([sound.prepareOrb(),sound.prepareOrb(true)]);
+  const audio=orbEffects(sound);
+  assert.equal(loads.filter(s=>s.startsWith('/orb/')).length,13);
+  const wind={action:'pulse',actor:'a',target:'b',startedAt:1,endsAt:2001};
+  assert.equal(audio.press('b',2000),true);assert.equal(audio.press('b',2000),false);
+  audio.begin(wind,'a');audio.release();
+  assert.deepEqual(clips,[{at:4.5,offset:.024,url:'/orb/lights.mp3'}]);
+  audio.impact({...wind,damage:0});
+  assert.deepEqual(clips.at(-1),{at:4.5,offset:.046,url:'/orb/blank.mp3'});
+  audio.begin(wind,'b');assert.equal(clips.length,3);
+  audio.impact({...wind,damage:2,amp:true});assert.equal(clips.at(-1).url,'/orb/overload.mp3');
+  audio.impact({...wind,damage:1});assert.match(clips.at(-1).url,/charge[123]\.mp3/);assert.equal(clips.at(-1).at,4.5);
+  audio.impact({action:'drink',burp:true});assert.equal(clips.at(-1).at,4.82);
+  assert.equal(loads.filter(s=>s.startsWith('/orb/')).length,13);
+  globalThis.document.hidden=true;audio.impact(wind);assert.equal(clips.length,7);
+  audio.destroy();assert.equal(stops.length,7);
+ }finally{Object.assign(globalThis,globals)}
 });

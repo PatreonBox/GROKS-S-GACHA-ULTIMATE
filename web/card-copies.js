@@ -41,6 +41,25 @@ export function hasCopy(card,key){
  const n=Number(m[3]);
  return m[2]==='s'?numbers(card,m[1]).includes(n):shelf(card,m[1]).runs.some(([a,b])=>a<=n&&n<=b);
 }
+// Favorites belong to a physical print. The sparse list keeps unnumbered
+// ranges compact and never marks later pulls of the same level as protected.
+export const isFavorite=(card,key)=>card?.lockedCopies?.includes(key)??false;
+export const availableCount=card=>card.copies-(card.lockedCopies?.length||0);
+export function availableStock(card){
+ if(!card.lockedCopies?.length)return card;
+ const stock={copies:availableCount(card),holoCopies:card.holoCopies||0,antimatterCopies:card.antimatterCopies||0};
+ for(const key of card.lockedCopies){
+  const f=finishOf(key);
+  if(f!=='standard')stock[f+'Copies']--;
+ }
+ return stock;
+}
+export function setFavorite(card,key,locked){
+ if(!hasCopy(card,key)||typeof locked!=='boolean')throw Error('Choose an owned copy to favorite.');
+ const next=new Set(card.lockedCopies);
+ if(locked)next.add(key);else next.delete(key);
+ if(next.size)card.lockedCopies=[...next];else delete card.lockedCopies;
+}
 function firstPrint(card,finish){
  const serials=numbers(card,finish);
  let oldest=0;
@@ -207,6 +226,7 @@ export function handlePaperGesture(action,card,w,key,args){
 }
 export function picksToSpend(card,f,count,{excluded=new Set(),skip=0}={}){
  const out=[],stock=shelf(card,f);
+ if(card.lockedCopies?.length)excluded=new Set([...excluded,...card.lockedCopies]);
  // Skip whole stretches of eligible unnumbered stock, even in a very large collection.
  const holes=[...excluded].filter(key=>key.startsWith(f+':u')).map(key=>Number(key.split(':u')[1])).sort((a,b)=>b-a);
  let hole=0;
@@ -247,23 +267,34 @@ export function takeCopies(card,w,f,count,{keys,protect,keepLegacyTraining=false
  const stock=shelf(card,f),old=leadCopy(card),serials=numbers(card,f);
  let runs=stock.runs,removedSerials;
  if(keys){
+  if(keys.some(k=>isFavorite(card,k)))throw Error('Unlock this favorite before using it.');
   if(keys.length!==count||new Set(keys).size!==count||keys.some(k=>finishOf(k)!==f||!hasCopy(card,k)||k===protect))throw Error('The selected copy is unavailable.');
   const cuts=keys.filter(k=>!editionOf(k)).map(k=>Number(k.split(':u')[1])).sort((a,b)=>a-b);
   runs=runs.flatMap(([a,b])=>{const out=[];for(const n of cuts){if(n<a||n>b)continue;if(a<n)out.push([a,n-1]);a=n+1;}if(a<=b)out.push([a,b]);return out});
   removedSerials=keys.map(editionOf).filter(Boolean);
  }else{
-  let remaining=count;const keep=finishOf(protect)===f&&!editionOf(protect)?Number(protect.split(':u')[1]):0;
+  // Split ranges only at protected copies. Never enumerate all identical pulls.
+  const excluded=new Set(card.lockedCopies);
+  if(protect)excluded.add(protect);
+  const protectedIds=[...excluded].filter(k=>k.startsWith(f+':u')).map(k=>Number(k.split(':u')[1])).sort((a,b)=>b-a);
   const kept=[];
+  let remaining=count,hole=0;
   for(let i=runs.length-1;i>=0;i--){
-   const [a,b]=runs[i];
-   if(keep>=a&&keep<=b){
-    const above=Math.min(remaining,b-keep);remaining-=above;
-    const below=Math.min(remaining,keep-a);remaining-=below;
-    kept.push([keep,b-above]);if(a<=keep-1-below)kept.push([a,keep-1-below]);
-   }else{const spent=Math.min(remaining,b-a+1);remaining-=spent;if(a<=b-spent)kept.push([a,b-spent]);}
+   const [lo,end]=runs[i];let hi=end;
+   while(hole<protectedIds.length&&protectedIds[hole]>hi)hole++;
+   while(remaining&&hole<protectedIds.length&&protectedIds[hole]>=lo){
+    const at=protectedIds[hole++],spent=Math.min(hi-at,remaining);
+    remaining-=spent;
+    if(!remaining){hi-=spent;break;}
+    kept.push([at,at]);hi=at-1;
+   }
+   const spent=Math.min(remaining,hi-lo+1);
+   remaining-=spent;
+   if(hi-spent>=lo)kept.push([lo,hi-spent]);
   }
   runs=kept.reverse();
-  removedSerials=remaining?[...serials].filter(n=>keyOf(f,'s',n)!==protect).sort((a,b)=>a<0?(b<0?a-b:-1):b<0?1:b-a).slice(0,remaining):[];
+  removedSerials=remaining?[...serials].filter(n=>!excluded.has(keyOf(f,'s',n))).sort((a,b)=>a<0?(b<0?a-b:-1):b<0?1:b-a).slice(0,remaining):[];
+  if(removedSerials.length!==remaining&&card.lockedCopies?.length)throw Error('Not enough unlocked copies. Favorites are protected.');
   if(removedSerials.length!==remaining)throw Error('Keep the copy you are training.');
  }
  const cut=new Set(removedSerials);

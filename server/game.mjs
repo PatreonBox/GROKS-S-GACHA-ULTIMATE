@@ -11,7 +11,7 @@ import {cardCategories,difficulties,createCardPool,mergeBlocked,normalizeWallet}
 import {coinEconomyVersion,coinLimit,coinsFromSalePoints,normalizeCoinReceipt,roundCoins,validCoinAmount} from '../web/coin-economy.js';
 import {newWallet,prepareGameAction} from '../web/game-rules.js';
 import {hasAcceptedDisclaimer} from '../web/disclaimer-rules.js';
-import {unlockAllCubes} from '../web/cube-catalog.js';
+import {unlockAllCubes,equippedCube} from '../web/cube-catalog.js';
 import {recordPlaytime} from './playtime.mjs';
 import {updatePresence} from './presence.mjs';
 import {campaignStages,stageCleared} from '../web/campaign.js';
@@ -192,7 +192,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
  const position=rankHidden||privateRank?null:knownPosition??await playerPosition(db,{adminOwner,testRankingOwners,discordOnly:Number(discordOnly),playerId:record.player_id,inventory});
  const cachedRep=position?.repUnits??record.collection_rep;
  const records=!powerIsCurrent(record)||cachedRep==null?await inventory(db,record.player_id):null;
- return {...publicGameStats(wallet),look:equippedLook(wallet),badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
+ return {...publicGameStats(wallet),cube:equippedCube(wallet),look:equippedLook(wallet),badges:showBadges?selectedProfileBadges(wallet):[],rep:(cachedRep??collectionRep(records))/1000,repPlace:position?.repPlace??null,
   mine:mineWalletRate(wallet),coins:roundCoins(wallet.coins+mineEarnings(wallet).coins),gems:wallet.gems,...counts,...(roles?{roles}:{}),
   ...(showBadges&&!roles?.badges?.includes('bug-hunter')&&record.owner.startsWith('discord:')&&await hasBugHunterBadge(db,record.owner.slice(8))?{bugHunter:true}:{}),
   level:playerProgress(wallet.playerXp).level,rank:position?.place??null,population:position?.population??0,arena:await arenaStats(db,record.player_id),privateRank,...(rankHidden?{rankHidden:true}:{}),
@@ -379,7 +379,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const priorOpening=wallet.lastPull?.id,priorRemix=wallet.remixRun;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish','difficulty.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
-  const singlePrint=['card.touch','card.break','card.bend','card.selectCopy'].includes(action)&&
+  const singlePrint=['card.favorite','card.touch','card.break','card.bend','card.selectCopy'].includes(action)&&
    powerIsCurrent(record)&&record.collection_power<Number.MAX_SAFE_INTEGER&&record.collection_rep!=null&&
    record.collection_rep<Number.MAX_SAFE_INTEGER&&!needsAchievementSeed(wallet);
   let result,records,priorPrintPower=0;
@@ -674,7 +674,7 @@ export function gameRoutes(readJson,hasArt){
    if(url.pathname==='/api/admin/players'){
     if(!admin)reject('Admin tools are unavailable for this account.',403);
     const record=await profile(db,session.owner,false);
-    return json(await playerModeration(db,record,url,request.method==='POST'?await readBody(request,4096):null));
+    return json(await playerModeration(db,record,url,request.method==='POST'?await readBody(request,4096):null,getPool));
    }
    if(url.pathname==='/api/admin/playtest'){
     if(!admin)reject('Admin tools are unavailable for this account.',403);
@@ -772,6 +772,7 @@ export function gameRoutes(readJson,hasArt){
      const allowed=await socialPrivacy(db,viewer?.player_id,target,currentWallet);
      if(player.mine||currentWallet.shareInvest===true)stats.invest=await profilePortfolio(db,currentWallet);
      if(!player.mine&&currentWallet.shareEconomy===false){delete stats.coins;delete stats.gems;delete stats.mine;}
+     stats.cube=equippedCube(currentWallet);
      if(!player.mine&&currentWallet.shareArmy===false)delete stats.army;
      if(!player.mine&&currentWallet.shareArcade===false)delete stats.arcade;
      if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}

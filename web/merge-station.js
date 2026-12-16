@@ -2,6 +2,7 @@ import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText,setGdText} from './gd-text.js';
 import {difficulties,mergeBlocked,mergeDuplicates,pool,readIndex,readWallet,strongestMergeFirst} from './pack-engine.js';
 import {createMergePlanner,mergeOdds,mergeRollTickets,mergeRewardTenths} from './card-economy.js';
+import {availableStock,availableCount} from './card-copies.js';
 import {finishAt,finishLabels,savedFinish} from './card-finishes.js';
 import {fusionPairHTML,mergeModalHeader,playFusion} from './fusion-show.js';
 import {impossibleCategory} from './impossible-cards.js';
@@ -18,6 +19,7 @@ const duplicateIcon='<img class="merge-duplicate-icon" src="/interface-art/frame
 const dialogArt=['/assets/ui/rewards/blue-box.png','/assets/ui/rewards/corner.png','/assets/ui/pusab-gold.webp','/assets/ui/buttons/wide-green.webp'];
 
 function spentFinishes(card,count){
+ card=availableStock(card);
  const standard=Math.min(count,card.copies-(card.holoCopies||0)-(card.antimatterCopies||0));
  const holo=Math.min(count-standard,card.holoCopies||0);
  return [[standard,'Standard'],[holo,'Holo'],[count-standard-holo,'Antimatter']]
@@ -38,7 +40,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
  const find=selector=>host?.querySelector(selector);
  const selected=()=>options.find(item=>item.card.id===selection);
  function ingredients(item){
-  return [0,1].map(i=>card(item.row,{deal:true,finish:finishAt(item,i)}));
+  return [0,1].map(i=>card(item.row,{deal:true,finish:finishAt(availableStock(item),i)}));
  }
  function buildOptions(){
   const now=Date.now();
@@ -47,10 +49,10 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    const route=plan(item.row),difficulty=item.row[6],tier=difficulties.indexOf(difficulty);
    const until=wallet.injuries?.[item.id]||0;
    if(until>now)expiry=Math.min(expiry,until);
-   const reason=difficulty===impossibleCategory?'Vault card':until>now?'Recovering':
+   const reason=availableCount(item)<2?'Favorites locked':difficulty===impossibleCategory?'Vault card':until>now?'Recovering':
     mergeBlocked(item,wallet,now)?'In battle':!route.near.length?'No higher result':'';
    const current=tier===10&&route.position&&item.row[10]!==route.position?{...item,row:item.row.with(10,route.position)}:item;
-   return {card:current,route,tier,reason,pairs:Math.floor(item.copies/2),reward:mergeRewardTenths(tier,route.position)};
+   return {card:current,route,tier,reason,pairs:Math.floor(availableCount(item)/2),reward:mergeRewardTenths(tier,route.position)};
   }).sort((a,b)=>strongestMergeFirst(a.card,b.card));
   ready=options.filter(item=>!item.reason);
   readyCount=ready.reduce((sum,item)=>sum+item.pairs,0);
@@ -87,7 +89,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
    '<p>'+amount(options.length,'card type')+' · '+pairs(readyCount)+' ready</p></div>'+
    '<button class="outline merge-browse" type="button" data-browse aria-haspopup="dialog">'+mergeArt+gdText('Browse cards')+'</button></div>'+
    '<div class="merge-workbody">'+fusionPairHTML(...ingredients(c))+
-   '<div class="merge-selection"><h3>'+enc(c.row[1])+'</h3><p>'+faceIcon(c.row[6])+enc(caption)+' · '+amount(c.copies,'copy','copies')+'</p>'+
+   '<div class="merge-selection"><h3>'+enc(c.row[1])+'</h3><p>'+faceIcon(c.row[6])+enc(caption)+' · '+amount(c.copies,'copy','copies')+(c.lockedCopies?.length?' · '+c.lockedCopies.length+' locked':'')+'</p>'+
    possibilities(item)+'</div></div>'+
    '<div class="merge-controls"><div class="merge-amount"><div class="merge-pairs"><label for="fuseCount">'+gdText('Pairs')+'</label>'+
    '<input id="fuseCount" type="number" inputmode="numeric" min="1" max="'+item.pairs+'" step="1" value="'+quantity+'" required '+(item.reason?'disabled':'')+'>'+

@@ -302,6 +302,7 @@ export function mountMinesweeper(root,{difficulty,playSound=()=>{},finish,run,st
  grid.addEventListener('keydown',event=>{
   const index=cellIndex(event.target);
   if(index===null)return;
+  if(event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
   if(event.key.toLowerCase()==='f'){
    event.preventDefault();
    if(!event.repeat)mark(index);
@@ -313,9 +314,12 @@ export function mountMinesweeper(root,{difficulty,playSound=()=>{},finish,run,st
   else if(event.key==='ArrowRight'&&col<board.columns-1)next++;
   else if(event.key==='ArrowUp'&&row>0)next-=board.columns;
   else if(event.key==='ArrowDown'&&row<board.rows-1)next+=board.columns;
-  if(!event.key.startsWith('Arrow'))return;
+  if(event.key==='Home')next=index-col;
+  else if(event.key==='End')next=index-col+board.columns-1;
+  else if(!event.key.startsWith('Arrow'))return;
   event.preventDefault();
-  cells[next].focus();
+  cells[next].focus({preventScroll:true});
+  cells[next].scrollIntoView({block:'nearest',inline:'nearest'});
  },{signal});
  cells.forEach((_,index)=>paintCell(index));
  return ()=>{

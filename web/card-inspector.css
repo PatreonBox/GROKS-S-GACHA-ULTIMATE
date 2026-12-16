@@ -88,3 +88,12 @@ body dialog.paper-confirm[open]{width:min(365px,calc(100vw - 20px));height:fit-c
 .game-card[data-torn="1"]{clip-path:polygon(0 0,74% 0,81% 6.6%,83% 6%,89% 12.5%,90% 12%,95% 16.5%,96% 16%,100% 18%,100% 100%,0 100%)}
 .game-card[data-torn="2"]{clip-path:polygon(0 0,100% 0,100% 82%,96% 84%,95% 83.5%,90% 88%,89% 87.5%,83% 94%,81% 93.4%,74% 100%,0 100%)}
 .game-card[data-torn="3"]{clip-path:polygon(0 0,100% 0,100% 100%,26% 100%,19% 93.4%,17% 94%,11% 87.5%,10% 88%,5% 83.5%,4% 84%,0 82%)}
+
+
+.favorite-controls{display:flex;align-items:center;gap:10px;margin:9px 0;flex-wrap:wrap}
+.favorite-controls button[data-favorite]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;flex:1 1 155px}
+.favorite-controls button[aria-pressed=true]{--gd-plate:var(--gd-green);border-color:#ffe377;box-shadow:0 2px 0 #120915,0 0 7px #f9c63077}
+.favorite-controls [data-protection]{flex:1 1 130px;color:#ffe6a4;font-size:13px;line-height:1.22}
+.favorite-controls img{height:21px;width:21px;object-fit:contain}
+.collection-binder .favorite-pin{position:absolute;left:4%;top:19%;z-index:9;display:flex;gap:3px;align-items:center;color:#ffe688;background:#1a1033ee;border:1.5px solid #ffcb4d;border-radius:6px;box-shadow:0 2px #160b20;padding:2px 5px;font-size:clamp(11px,1vw,16px);pointer-events:none}
+.collection-binder .favorite-pin img{width:1.2em;height:1.2em;object-fit:contain}
