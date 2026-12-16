@@ -1,7 +1,7 @@
 import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
-import {conditionNames,copyCondition,combatProgress,leadCopy,editionOf,finishOf,favoriteCopies} from './card-copies.js';
+import {conditionNames,copyCondition,combatProgress,leadCopy,editionOf,finishOf,favoriteCopies,isFavorite,isLocked} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount,formatPackPrice} from './display-numbers.js';
 import {cardImageSources,levelImageSources,nextLevelImage,thumbnailPath} from './level-art.js';
 import {effectiveLuckLevel} from './luck-setting.js';
@@ -640,19 +640,18 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const keys=collectionSort==='favorites'?favoriteCopies(record):collectionSort==='locked'?record.lockedCopies:null;
   return keys?.length&&!keys.includes(lead)?keys[0]:lead;
  }
- function protectionBadge(record){
-  const locked=record?.lockedCopies?.length;
-  if(!locked)return '';
-  const stars=favoriteCopies(record).length;
-  const label=(stars?number(stars)+' starred · ':'')+number(locked)+' locked';
-  return '<span class="favorite-pin" role="img" aria-label="'+label+'" title="'+label+'">'+
-   (stars?'<span>'+ico('star')+number(stars)+'</span>':'')+'<span>'+ico('lock')+number(locked)+'</span></span>';
+ // A stack has one status in the header. Prefer the displayed print and let
+ // clicking the icon open the protected duplicate without changing the active copy.
+ function statusCopy(record,copy){
+  if(!record?.lockedCopies?.length)return null;
+  return isLocked(record,copy)?copy:favoriteCopies(record)[0]??record.lockedCopies[0];
  }
  function card(row,{copies=0,index=0,deal=false,bonus=false,fresh=false,finish='standard',holoCopies=0,antimatterCopies=0,drawChance=null,serial,serials,copy,paper,record,collection=false}={}){
   const [id,title,author]=row,diff=row[6],tier=cardCategories.indexOf(diff),secret=diff===impossibleCategory;
   const size=deal?'high':'small',shownFinish=copy?finishOf(copy):copies?bestFinish({holoCopies,antimatterCopies}):finish;
   const remix=findRemix(id),top=tier===10&&row[10]>0&&row[10]<=25;
   const key=record&&(copy||leadCopy(record));
+  const marked=collection&&statusCopy(record,key);
   const combat=statsFor(row,key?combatProgress(record,wallet||{},key):undefined,undefined,shownFinish,key?copyCondition(record,key):paper?.condition);
   const holo=holoCopies>0||finish==='holo',antimatter=antimatterCopies>0||finish==='antimatter';
   const finishes=(holo||antimatter)?'<span class="finish-labels">'+
@@ -676,16 +675,17 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   return '<button type="button" class="level-card game-card collectible-card '+finishClass(shownFinish)+(secret?' impossible-card':'')+(top?' pinnacle-card':'')+
    (bonus?' bonus-card':'')+(fresh?' new-pull':'')+'" data-card="'+id+'"'+(serial?' data-serial="'+serial+'"':'')+' data-finish="'+shownFinish+'"'+
    damage.attrs+' data-card-rarity="'+rarity.id+'" style="--card-color:'+frameTint(diff)+';--order:'+index+';'+damage.cutout+'">'+
-   (collection?protectionBadge(record):'')+
    (fresh?'<img class="new-sticker" src="/assets/ui/new-sticker.webp" alt="New">':'')+
    collectibleFront({id,title,byline:copies&&odds?'':byline,difficulty:diff,rank:row[10],stars:row[7],platformer:row[8]==='Platformer',
+    protection:marked?(isFavorite(record,marked)?'star':'lock'):null,
     rarity,...combat,edition,artClass:'scene-shot',artSize:size,localCover:localCover(id),eager:deal,flags,finishes,odds,collection})+damage.art+'</button>';
  }
- function inspectCard(button,row,owned){
+ function inspectCard(button,row,owned,fromStatus=false){
   sound.play('inspect');
   if(owned){
    if(Object.values(owned.prints||{}).some(print=>print.condition===3))sound.prepareSaleSound();
-   openCardInspector({record:owned,initialCopy:binderCopy(owned),wallet:()=>wallet,cover:localCover,sound,
+   const copy=binderCopy(owned);
+   openCardInspector({record:owned,initialCopy:fromStatus?statusCopy(owned,copy):copy,wallet:()=>wallet,cover:localCover,sound,
     command:async(action,args,origin)=>{
      const sold=action==='card.sellRipped';
      let data;
@@ -1337,7 +1337,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(b.dataset.card&&view!=='vault'){
    const id=Number(b.dataset.card),owned=view==='collection'?cards.find(c=>c.id===id):null;
    const row=owned?.row||result?.rows.find(r=>r[0]===id);
-   if(row)inspectCard(b,row,owned);
+   if(row)inspectCard(b,row,owned,Boolean(e.target.closest('.favorite-pin')));
   }
  });
  if(initialWallet)applyWallet(initialWallet);

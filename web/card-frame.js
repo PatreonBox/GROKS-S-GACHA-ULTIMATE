@@ -72,7 +72,7 @@ export function cardQuantity(count,css='card-action-tag'){
 }
 
 export function collectibleFront({id,title,byline,difficulty,rank,stars,platformer,rarity,level,maxHp,attack,edition,
- artSize='small',artClass='unit-cover',localCover='',eager=false,flags='',finishes='',odds='',hp,collection=false}){
+ artSize='small',artClass='unit-cover',localCover='',eager=false,flags='',finishes='',odds='',hp,collection=false,protection=null}){
  const name=String(title??''),titleSize=Math.min(10.6,116/Math.max(1,Array.from(name).length));
  const serial=Number.isSafeInteger(edition)&&edition>0?
   '<span class="collectible-serial" title="Serial #'+edition+'"><span class="collectible-serial-caption">Serial</span>'+
@@ -90,7 +90,9 @@ export function collectibleFront({id,title,byline,difficulty,rank,stars,platform
  const tierLabel=rating.demon?(rating.tier?'GDDL tier '+rating.tier:'GDDL tier pending'):'';
  const tierMark=tierLabel?'<span class="printed-gddl-tier" style="--tier-ink:'+levelTierInk(rating.tier)+
   '" title="'+tierLabel+'" aria-label="'+tierLabel+'">'+gdText(rating.tier||'?')+'</span>':'';
- return '<span class="game-card-type">'+face+'<span>'+levelDifficultyMarkup(rating,gdText,escape)+'</span></span>'+
+ const pinLabel=protection==='star'?'Favorite':protection==='lock'?'Locked':'';
+ const pin=collection&&pinLabel?'<span class="favorite-pin" role="img" aria-label="'+pinLabel+'" title="'+pinLabel+'">'+ico(protection)+'</span>':'';
+ return '<span class="game-card-type">'+face+'<span>'+levelDifficultyMarkup(rating,gdText,escape)+'</span>'+pin+'</span>'+
   '<span class="card-art game-card-art">'+shot+status+cardPrintSurface(rarity)+
   (finishes||badge?'<span class="game-card-art-foot">'+finishes+badge+'</span>':'')+
   (flags||serial?'<span class="game-card-flags">'+flags+serial+'</span>':'')+'</span>'+
