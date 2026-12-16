@@ -130,7 +130,7 @@ test('Concurrent settings and retried messages preserve distinct choices and a s
  const {call,sqlite,player}=fixture(t),a=player('Ana'),b=player('Ben');
  await Promise.all([call(a,'',{action:'settings',settings:{badges:'friends',requests:false}}),
   call(a,'',{action:'settings',settings:{inventory:'private'}})]);
- assert.deepEqual((await call(a)).settings,{badges:'friends',requests:false,flexes:'anyone',inventory:'private',messages:'friends'});
+ assert.deepEqual((await call(a)).settings,{badges:'friends',requests:false,flexes:'anyone',inventory:'private',messages:'friends',clanInvites:'anyone',roomChat:'anyone',clanProfile:'anyone'});
  await call(a,'',{action:'request',player:b.id});await call(b,'',{action:'accept',player:a.id});
  const send={action:'message',player:a.id,text:'One delivery',requestId:crypto.randomUUID()};
  const copies=await Promise.all([call(b,'',send),call(b,'',send),call(b,'',send)]);

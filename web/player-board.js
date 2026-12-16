@@ -1,3 +1,4 @@
+import {clanIcon} from './clan-frames.js';
 import {presenceIcon} from './presence.js';
 import {statTabs} from './stat-tabs.js';
 import {showProfileCube} from './profile-cube.js';
@@ -142,6 +143,7 @@ export function playerBoard(spotlight,standings,localCover){
   const firstArmy=statItems.length;
   if(b)statItems.push(['Army stages cleared',full(b.stages)],['Army trilogies cleared',full(b.trilogies)]);
   profileBody.innerHTML='<div class="ranked-profile-heading '+lookClasses(stats.look)+'">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+(stats.look?.font==='font-10'?gdText(row.alias):esc(row.alias))+'</strong>'+
+   (stats.clan?'<span class="profile-clan"><img src="'+clanIcon(stats.clanIcon)+'" alt="Clan" > '+esc(stats.clan)+'</span>':'')+
    profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    (row.place?'<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span>':'')+'</div>'+
    '<div class="profile-highlights"><div>'+(row.mine?'<button type="button" class="primary edit-pins" data-edit-showcase>'+ico('paintbrush')+gdText('Edit Showcase')+'</button>':'')+

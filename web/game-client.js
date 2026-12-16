@@ -305,7 +305,7 @@ function deleteAccount(username){
 
 async function communityCall(input){
  const request=async()=>{
-  const data=await exchange('/api/game?view=community',{method:'POST',headers:{'Content-Type':'application/json'},
+  const data=await exchange('/api/game?view=community'+(input.upload?'&upload=1':''),{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(input),signal:AbortSignal.timeout(12000)});
   if(data.wallet){
    document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
@@ -372,6 +372,7 @@ if (typeof document !== 'undefined') {
  window.addEventListener('online',()=>schedulePackPresence());
  window.addEventListener('offline',closePackPresence);
  friends=setupFriends({
+  inviteClan:(clan,player)=>communityCall({op:'invite',panel:'clans',clan,player}),
   read:params=>exchange('/api/social?'+new URLSearchParams(params),{signal:AbortSignal.timeout(12000)}),
   write:async body=>{
    const result=await exchange('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});

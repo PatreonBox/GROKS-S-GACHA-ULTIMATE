@@ -1,3 +1,7 @@
+import {contribute} from '../server/clan-quests.mjs';
+import {roomChat} from '../server/krillion.mjs';
+import {seriesData} from '../web/army-series-data.js';
+import {finishDailyGame} from '../server/quests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync,mkdtempSync,rmSync,readdirSync} from 'node:fs';
@@ -81,7 +85,8 @@ test('Clan access, membership costs, promotion boundaries, chat and ownership ar
  b.cmd('invite',{clan,player:c.id});c.cmd('join',{clan});
  assert.throws(()=>b.cmd('kick',{clan,player:c.id}));
  a.cmd('role',{clan,player:b.id,role:'moderator'});
- b.cmd('settings',{clan,visibility:'invite',elo:100});
+ assert.throws(()=>b.cmd('settings',{clan,visibility:'invite',elo:100}));
+ a.cmd('settings',{clan,visibility:'invite',elo:100});
  assert.throws(()=>b.cmd('role',{clan,player:c.id,role:'coowner'}));
  assert.throws(()=>b.cmd('kick',{clan,player:a.id}));
  const chat={clan,message:'gg!',requestId:crypto.randomUUID()};
@@ -518,4 +523,177 @@ test('signed-in players can open quests without gaining owner permissions, and d
  assert.equal(response.quests.daily.refreshAt,response.serverNow+refreshMs);
  await quests({op:'refresh',quest:response.quests.weekly.list[0].id},409);
  await call('/api/admin/players',{action:'mana',amount:300,id,requestId:crypto.randomUUID()},403);
+});
+
+test('Daily objectives require separate scores, the right game and an unfinished trilogy',()=>{
+ const w={...newWallet(),playerXp:playerXpAtLevel(35)};
+ const daily=syncQuests(w,'goals',start).daily;
+ const goals=[['suika',2],['sawClears',200],['wordle',1],['krillion',1],['trilogy',1]]
+  .map(([key,target],i)=>(daily.list[i].goals=[{key,target,value:0}])[0]);
+ const run=(action,result)=>questFinish(w,questStart(w,'goals',start),action,{},result);
+ for(const score of [4000,1199])run('difficulty.finish',{score});
+ run('drill.finish',{kind:'endurance',score:200});
+ run('drill.finish',{kind:'saw',score:126});
+ assert.deepEqual(goals.map(g=>g.value),[1,126,0,0,0]);
+ run('difficulty.finish',{score:1200});
+ run('drill.finish',{kind:'saw',score:74});
+ for(const key of ['wordle','krillion']){
+  assert.equal(finishDailyGame(w,'goals',key,start),true);
+  assert.equal(finishDailyGame(w,'goals',key,start),false);
+ }
+ const key=seriesData[0][0];
+ w.armySeries={[key]:3};w.armyRun={seriesKey:key,id:'one',chapter:2};
+ const before=questStart(w,'goals',start);
+ w.armySeries[key]=7;
+ const finish=b=>questFinish(w,b,'army.finish',{id:'one'},{status:'won'});
+ assert.equal(finish(before).trilogy,1);
+ assert.equal(finish(questStart(w,'goals',start)).trilogy,undefined);
+ assert.deepEqual(goals.map(g=>g.value),[2,200,1,1,1]);
+ const cleared=Object.fromEntries(seriesData.map(([k])=>[k,7]));
+ let normal=false;
+ for(let i=0;i<90;i++){
+  const v={...newWallet(),playerXp:playerXpAtLevel(i<45?35:6),dailyGames:w.dailyGames,...(i<45?{armySeries:cleared}:{})};
+  for(const q of syncQuests(v,'post'+i,start).daily.list){
+   const g=q.goals[0];
+   assert.ok(!['feed','trilogy','wordle','krillion','constellation'].includes(g.key));
+   if(q.rank===1&&g.key==='prints'){assert.equal(g.target,100);normal=true}
+  }
+ }
+ assert.equal(normal,true);
+});
+
+const createClan=(a,name='Comets')=>a.cmd('create',{name,visibility:'public',motto:'Together 💀',description:'Arcade team'}).clan.id;
+const inbox=async a=>(await a.post('/api/game?view=notifications')).list;
+const privacy=(s,a,settings)=>s.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.social',json(?)) WHERE player_id=?").run(JSON.stringify(settings),a.id);
+
+test('Clan icon is owner only, charges exactly 500 and respects profile visibility',async t=>{
+ const {add,s}=world(t),a=add('Founder'),b=add('Officer'),d=add('Reader');
+ const clan=createClan(a);
+ b.cmd('join',{clan});a.cmd('role',{clan,player:b.id,role:'coowner'});
+ const design={clan,frame:'',from:'#1271af',to:'#243ba9',custom:false,revision:0,gems:500,keys:0,icon:'weekly'};
+ const gems=a.wallet().gems;
+ assert.throws(()=>b.cmd('customize',design),/owner/);
+ assert.throws(()=>a.cmd('customize',{...design,gems:0}),/cost/);
+ assert.throws(()=>a.cmd('customize',{...design,icon:'bad'}),/icon/);
+ assert.equal(a.wallet().gems,gems);
+ assert.equal(a.cmd('customize',design).clan.design.icon,'weekly');
+ assert.throws(()=>a.cmd('customize',design),/changed/);
+ assert.equal(a.wallet().gems,gems-500);
+ assert.equal(d.cmd().list[0].config.motto,'Together 💀');
+ const getProfile=()=>d.post('/api/players?source=social&player='+b.id);
+ const profile=async()=>(await getProfile()).stats;
+ assert.equal((await getProfile()).contact.person.acceptsClan,false);
+ assert.equal((await profile()).clan,'Comets');assert.equal((await profile()).clanIcon,'weekly');
+ privacy(s,b,{clanProfile:'friends'});
+ assert.equal((await profile()).clan,undefined);
+ s.prepare('INSERT INTO game_friendships VALUES(?,?,?,1,?)').run(...[b.id,d.id].sort(),d.id,start);
+ assert.equal((await profile()).clan,'Comets');
+ privacy(s,b,{clanProfile:'private'});
+ assert.equal((await b.post('/api/game?view=profile')).profile.clan,'Comets');
+ assert.equal((await profile()).clanIcon,undefined);assert.equal((await profile()).clan,undefined);
+ s.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.demonKeys',30) WHERE player_id=?").run(b.id);
+ const frame={...design,frame:'lava',revision:1,keys:20};
+ assert.throws(()=>b.cmd('customize',{...frame,custom:true,upload:'R0lGODlh',rules:true,gems:2000}),/GIF/);
+ const was=b.wallet().gems;
+ b.cmd('customize',frame);
+ assert.equal(b.wallet().gems,was-500);assert.equal(b.wallet().demonKeys,10);
+ b.cmd('customize',{...frame,revision:2,gems:0,keys:0,frame:''});
+ b.cmd('customize',{...frame,revision:3,gems:0,keys:0});
+ assert.equal(b.wallet().gems,was-500);assert.equal(b.wallet().demonKeys,10);
+ assert.equal(d.cmd().list[0].design.frame,'lava');
+});
+
+test('Benefit and roster notices reach the correct players, with 48h lockouts and permanent clan bans',async t=>{
+ const {add}=world(t),a=add('Captain',30,1000,6e8),b=add('Pilot',25,1000,6e8),c=add('Crew');
+ const clan=createClan(a);
+ b.cmd('join',{clan});c.cmd('join',{clan});
+ a.cmd();b.cmd();
+ a.cmd('role',{clan,player:b.id,role:'moderator'});
+ const before=await inbox(b);
+ assert.equal(before.filter(n=>n.kind==='clan-bonus').length,1);
+ assert.match(before.find(n=>n.kind==='clan-rank').clanDetail,/Pilot was promoted/);
+ b.cmd('ban',{clan,player:c.id});
+ assert.match((await inbox(a)).find(n=>n.kind==='clan-team').clanDetail,/Crew was banned/);
+ assert.equal((await inbox(c))[0].kind,'clan-ban');
+ a.cmd('kick',{clan,player:b.id});
+ assert.equal((await inbox(b))[0].kind,'clan-kick');
+ const after=start+2*dayMs;
+ for(const player of [b,c]){
+  assert.equal(player.cmd().cooldown.untilMs,after);
+  assert.throws(()=>player.cmd('join',{clan},after-1),/48 hours/);
+  assert.throws(()=>player.cmd('create',{name:'Bypass',visibility:'public'},after-1),/48 hours/);
+ }
+ assert.throws(()=>c.cmd('join',{clan},after),/permanently/);
+ assert.equal(b.cmd('join',{clan},after).clan.id,clan);
+ b.cmd('leave',{clan},after);
+ assert.throws(()=>b.cmd('join',{clan},after+dayMs),/48 hours/);
+});
+
+test('Clan invitations respect privacy, friendship and declines',async t=>{
+ const {s,add}=world(t),a=add('Captain'),b=add('Guest');
+ const clan=a.cmd('create',{name:'Hidden',visibility:'private'}).clan.id;
+ const invite=()=>a.cmd('invite',{clan,player:'Guest'});
+ privacy(s,b,{clanInvites:'private'});assert.throws(invite,/limits/);
+ privacy(s,b,{clanInvites:'friends'});assert.throws(invite,/limits/);
+ s.prepare('INSERT INTO game_friendships VALUES(?,?,?,1,?)').run(...[a.id,b.id].sort(),a.id,start);
+ invite();
+ assert.equal((await inbox(b))[0].kind,'clan-invite');
+ assert.equal(b.cmd().list[0].invited,true);
+ b.cmd('dismiss',{clan});assert.equal(b.cmd().list.length,0);
+ assert.throws(invite,/Already invited/);
+});
+
+test('Real command receipts advance only in-clan counters once per command',async t=>{
+ const {add}=world(t),a=add('Founder',34),b=add('Newcomer',34);
+ createClan(a);
+ const tap={action:'mine.tap',requestId:crypto.randomUUID(),args:{count:10}};
+ const pack={action:'pack.buy',requestId:crypto.randomUUID(),args:{packId:'common',quantity:1}};
+ await b.post('/api/game',tap);
+ const clan=a.cmd().clan.id;
+ b.cmd('join',{clan});
+ const values=()=>a.cmd().clan.missions[0].goals.map(g=>g.value);
+ assert.deepEqual(values(),[2,0,0]);
+ const first=await a.post('/api/game',tap);
+ const gained=values()[1];assert.ok(gained>0);
+ await a.post('/api/game',tap);
+ assert.equal(values()[1],gained);
+ const receipt=await a.post('/api/game',pack);
+ await a.post('/api/game',pack);
+ assert.equal(values()[2],receipt.opening.rows.length);
+ assert.ok(first.wallet.clanBonus);
+});
+
+test('Clan quest awards reach the current roster once and relay starts after Go viral',async t=>{
+ const {add,s}=world(t),players=Array.from({length:9},(_,i)=>add('Pilot'+i)),[a]=players;
+ const clan=createClan(a);
+ const act=delta=>contribute(s,a.id,null,delta,start);
+ for(const player of players.slice(1,7))player.cmd('join',{clan});
+ act({coins:3e11,prints:1e4,suika:20,sawClears:2000});
+ assert.equal(a.cmd().clan.missions[1].locked,true);
+ const balances=players.map(p=>p.wallet().gems);
+ players[7].cmd('join',{clan});
+ assert.equal(a.cmd().clan.missions[1].goals[0].value,0);
+ players[8].cmd('join',{clan});
+ for(const [i,p] of players.entries())assert.equal(p.wallet().gems,balances[i]+(i<8?60:0));
+ act({suika:19,sawClears:2000});assert.equal(a.cmd().clan.missions[1].completedAt,null);
+ act({suika:1});act({suika:1});
+ for(const [i,p] of players.entries())assert.equal(p.wallet().gems,balances[i]+(i<8?60:0)+80);
+ assert.equal((await inbox(players[3])).filter(n=>n.kind==='clan-relay').length,1);
+});
+
+test('Room chat verifies a live seat, restricts past messages to recipients and deduplicates retries',t=>{
+ const {add,s}=world(t),[a,b,c]=['Pilot','Co-pilot','Other'].map(n=>add(n));
+ const code='ABCDEF',game={code,phase:'lobby',players:[a,b,c].map((p,i)=>({id:p.id,name:'P'+i}))};
+ s.prepare('INSERT INTO krillion_rooms VALUES(?,?,?,?,?)').run(code,'lobby',start+60000,1,JSON.stringify(game));
+ const seat=s.prepare('INSERT INTO krillion_seats(player_id,code) VALUES(?,?)');
+ for(const m of [a,b])seat.run(m.id,code);
+ const send={code,message:'Hello 💀',requestId:crypto.randomUUID()};
+ const chat=(p,cmd={code})=>roomChat(s,p.id,cmd,start);
+ assert.throws(()=>chat(c),/multiplayer/);
+ privacy(s,b,{roomChat:'friends'});assert.throws(()=>chat(a,send),/No other/);
+ s.prepare('INSERT INTO game_friendships VALUES(?,?,?,1,?)').run(...[a.id,b.id].sort(),a.id,start);
+ chat(a,send);chat(a,send);assert.equal(chat(b).rows.length,1);
+ seat.run(c.id,code);assert.equal(chat(c).rows.length,0);
+ privacy(s,b,{roomChat:'private'});assert.equal(chat(b).disabled,true);
+ assert.throws(()=>chat(c,{code:'wrong'}),/multiplayer/);
 });

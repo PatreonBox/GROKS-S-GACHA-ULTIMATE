@@ -1,3 +1,4 @@
+import {finishDailyGame} from './quests.mjs';
 import {updateAchievements} from './progression.mjs';
 import {editionOf} from '../web/card-copies.js';
 import {activeBan} from './ban-status.mjs';
@@ -85,8 +86,11 @@ export function awardMatch(db,room,winner,now){
  }
  for(const {p,record} of entrants){
   const won=p.id===winner||Boolean(room.boardId&&winner&&!p.out);
-  if(!won&&!room.wager)continue;
+  const climb=(!room.kind||room.kind==='krillion')&&!p.out&&room.prompts?.length>=5&&
+   room.history?.length===room.prompts.length&&room.history.filter(h=>h.scores?.some(s=>s.id===p.id&&s.distance>0)).length>=3;
+  if(!won&&!room.wager&&!climb)continue;
   const wallet=normalizeWallet(JSON.parse(record.wallet));
+  if(climb)finishDailyGame(wallet,p.id,'krillion',now);
   const version=record.revision+1;
   if(won&&(room.kind==='guess'?room.finalPick===room.secret&&!!room.finalPick:room.kind==='orb'||p.ft>0)){
    const game=room.kind||'krillion';

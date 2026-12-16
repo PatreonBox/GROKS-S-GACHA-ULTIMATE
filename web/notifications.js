@@ -4,6 +4,18 @@ import {demonKeyDiscordBonus} from './demon-keys.js';
 
 const openWiki=target=>document.dispatchEvent(new CustomEvent('gdk-open-wiki',{detail:target}));
 const kindContent={
+ 'clan-team':['Clan roster','kingdom',(name,_,detail)=>name+' · '+detail],
+ 'clan-rank':['Clan roles','crown',(name,_,detail)=>name+' · '+detail],
+ 'clan-bonus':['Clan benefits','star',(name,_,detail)=>name+' · '+detail],
+ 'clan-update':['Clan updated','kingdom',(name,_,detail)=>name+' · '+detail],
+ 'clan-invite':['Clan invitation','kingdom',name=>name+' invited you. Review the invitation in Clans.'],
+ 'clan-viral':['Go viral complete','demonKey',name=>name+' earned you 30 Demon Keys and 60 diamonds.'],
+ 'clan-relay':['Arcade relay complete','demonKey',name=>name+' earned you 40 Demon Keys and 80 diamonds.'],
+ 'clan-kick':['Removed from clan','lock',name=>'You were removed from '+name+'. You can join another clan after 48 hours.'],
+ 'clan-ban':['Banned from clan','lock',name=>'You cannot rejoin '+name+'. Other clans unlock after 48 hours.'],
+ 'clan-leave':['Left clan','kingdom',name=>'You left '+name+'. You can join another clan after 48 hours.'],
+ 'clan-closed':['Clan banned','lock',name=>name+' was banned. You can join another clan after 48 hours.'],
+ 'clan-disband':['Clan disbanded','kingdom',name=>name+' disbanded. Clan access returns after 48 hours.'],
  'wiki-launch':['The GD Kingdom Wiki is here!','book',()=> 'Find cards, share a guide or ask for help. Tap to explore!'],
  'wiki-reply':['Someone replied in the Wiki','book',()=> 'Open the discussion to see the reply.'],
  'wiki-solved':['Your answer helped a player!','book',()=> 'Your reply was marked as the solution.'],
@@ -45,6 +57,7 @@ function noticeItem(notice){
  link.className='notification-item';
  link.dataset.noticeId=notice.id;
  link.dataset.unread=String(!notice.read);
+ if(notice.kind.startsWith('clan-'))link.dataset.community='clans';
  if(notice.wikiTarget)link.dataset.wiki=notice.wikiTarget;
  if(notice.tradeId)link.href='#trading/trade/'+notice.tradeId;
  else link.type='button';
@@ -53,7 +66,7 @@ function noticeItem(notice){
  const art=notice.wikiTarget?'<img src="/assets/ui/card-index-book.webp" alt="">':social?'<img src="/interface-art/friends/'+icon+'.png" alt="">':ico(icon);
  link.innerHTML='<i class="notification-kind" aria-hidden="true">'+art+'</i><span class="notification-detail"><b></b><small></small><time></time></span>'+(!notice.read?'<mark aria-label="Unread"></mark>':'');
  link.querySelector('b').textContent=heading;
- link.querySelector('small').textContent=description(notice.playerName,notice.amount);
+ link.querySelector('small').textContent=description(notice.playerName,notice.amount,notice.clanDetail);
  const at=new Date(notice.createdAt),time=link.querySelector('time');
  time.dateTime=at.toISOString();time.textContent=timeFormat.format(at);
  item.append(link);
@@ -209,7 +222,7 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
   if(!link)return;
   result=null;
   if(link.dataset.unread==='true')markRead({id:Number(link.dataset.noticeId)});
-  if(link.matches('a'))hide();
+  if(link.matches('a')||link.dataset.community)hide();
   if(link.dataset.wiki){hide();openWiki(link.dataset.wiki)}
   if(link.dataset.friends){hide();openFriends(link.dataset.friends)}
  });

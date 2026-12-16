@@ -6,7 +6,7 @@ const pair=(a,b)=>a<b?[a,b]:[b,a];
 const all=async(db,sql,...values)=>(await db.prepare(sql).bind(...values).all()).results;
 const pageSize=30;
 const scopes=['anyone','friends','private'];
-const settingKeys=['requests','flexes','badges','inventory','messages'];
+const settingKeys=['requests','flexes','badges','inventory','messages','clanInvites','roomChat','clanProfile'];
 const accepted='SELECT 1 FROM game_friendships WHERE player_a=? AND player_b=? AND accepted=1';
 export async function areFriends(db,a,b){
  return Boolean(a&&b&&a!==b&&await one(db,accepted,...pair(a,b)));
@@ -14,7 +14,7 @@ export async function areFriends(db,a,b){
 
 function preferences(w){
  const s=w.social||{};
- return {requests:s.requests!==false,messages:s.messages??'friends',flexes:s.flexes??(w.shareBestCard===false?'private':'anyone'),
+ return {requests:s.requests!==false,clanInvites:s.clanInvites??'anyone',clanProfile:s.clanProfile??'anyone',roomChat:s.roomChat??'anyone',messages:s.messages??'friends',flexes:s.flexes??(w.shareBestCard===false?'private':'anyone'),
   badges:s.badges??(w.shareBadges===false?'private':'anyone'),inventory:s.inventory??'anyone'};
 }
 function visibility(wallet,self,friend){
@@ -40,7 +40,8 @@ const publicWallet=`json_object('playerXp',json_extract(p.wallet,'$.playerXp'),
  'shareBestCard',CASE WHEN json_extract(p.wallet,'$.shareBestCard')=0 THEN json('false') ELSE json('true') END,
  'shareBadges',CASE WHEN json_extract(p.wallet,'$.shareBadges')=0 THEN json('false') ELSE json('true') END)`;
 const publicFields=`p.player_id,substr(p.owner,9) AS discord_id,d.username,d.display_name,d.avatar_hash,
- d.default_avatar_index,s.alias,${publicWallet} AS wallet`;
+ d.default_avatar_index,s.alias,${publicWallet} AS wallet,
+ EXISTS(SELECT 1 FROM game_clan_members WHERE player=p.player_id) joined_clan`;
 const directory=` FROM game_profiles p
  LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
  LEFT JOIN game_scores s ON p.player_id=s.player_id`;
@@ -58,12 +59,26 @@ function relation(row,id){return row.accepted?'friend':!row.requested_by?'none':
 function playerEntry(row,id){
  const rel=relation(row,id),wallet=JSON.parse(row.wallet),settings=preferences(wallet);
  return {...directoryPlayer(row),relation:rel,unread:row.unread||0,
-  requests:settings.requests,messages:settings.messages,visibility:visibility(wallet,row.player_id===id,rel==='friend')};
+  requests:settings.requests,messages:settings.messages,
+  acceptsClan:!row.joined_clan&&(settings.clanInvites==='anyone'||settings.clanInvites==='friends'&&rel==='friend'),
+  visibility:visibility(wallet,row.player_id===id,rel==='friend')};
 }
+// Read membership, friendship and the player's sharing preference on the same snapshot.
+export function visibleClan(db,viewer,target){
+ return one(db,`SELECT c.name,json_extract(a.design,'$.icon') icon FROM game_profiles p JOIN game_clan_members m ON m.player=p.player_id
+  JOIN game_clans c ON c.id=m.clan LEFT JOIN game_clan_designs a ON a.clan=c.id WHERE p.player_id=? AND (p.player_id=? OR (
+   coalesce(json_extract(p.wallet,'$.profileHidden'),0)=0 AND json_extract(c.settings,'$.visibility')<>'private' AND (
+   coalesce(json_extract(p.wallet,'$.social.clanProfile'),'anyone')='anyone' OR
+   (json_extract(p.wallet,'$.social.clanProfile')='friends' AND EXISTS(
+     SELECT 1 FROM game_friendships WHERE player_a=min(?,?) AND player_b=max(?,?) AND accepted=1)))))`,
+  target,viewer??null,viewer??null,target,viewer??null,target);
+}
+const invitingClan=(db,id)=>one(db,`SELECT clan FROM game_clan_members WHERE player=? AND role<>'member'`,id);
 export async function profileContact(db,viewer,record){
  if(!viewer||record.player_id===viewer.player_id||record.owner.startsWith('guest:'))return null;
- const row=await one(db,'SELECT accepted,requested_by FROM game_friendships WHERE player_a=? AND player_b=?',...pair(viewer.player_id,record.player_id));
- return {person:playerEntry({...record,...row},viewer.player_id),messages:preferences(JSON.parse(viewer.wallet)).messages};
+ const row=await one(db,`SELECT accepted,requested_by,EXISTS(SELECT 1 FROM game_clan_members WHERE player=?) joined_clan
+  FROM (SELECT 1) LEFT JOIN game_friendships ON player_a=? AND player_b=?`,record.player_id,...pair(viewer.player_id,record.player_id));
+ return {person:playerEntry({...record,...row},viewer.player_id),clan:(await invitingClan(db,viewer.player_id))?.clan,messages:preferences(JSON.parse(viewer.wallet)).messages};
 }
 const joinRelationship=`LEFT JOIN game_friendships f ON f.player_a=min(p.player_id,?) AND f.player_b=max(p.player_id,?)`;
 const friendDirectory=`FROM game_friendships f JOIN game_profiles p ON p.player_id=CASE f.player_a WHEN ? THEN f.player_b ELSE f.player_a END
@@ -85,7 +100,7 @@ async function overview(db,id,env){
   ${friendDirectory} AND ${scope.sql}
   ORDER BY unread DESC,${nameOrder}`,id,id,id,...scope.values);
  const own=await one(db,`SELECT ${publicWallet} AS wallet FROM game_profiles p WHERE player_id=?`,id);
- const result={friends:[],chats:[],incoming:[],outgoing:[],settings:preferences(JSON.parse(own.wallet)),unread:0};
+ const result={clan:(await invitingClan(db,id))?.clan,friends:[],chats:[],incoming:[],outgoing:[],settings:preferences(JSON.parse(own.wallet)),unread:0};
  for(const row of rows){
   const entry=playerEntry(row,id);
   if(entry.messages==='private'||result.settings.messages==='private')entry.unread=0;
@@ -153,6 +168,15 @@ async function updateSettings(db,id,settings){
  if('badges' in settings)patch.shareBadges=settings.badges!=='private';
  await db.prepare(`UPDATE game_profiles SET wallet=json_patch(wallet,?),revision=revision+1,updated_at=? WHERE player_id=? AND ${unbannedSql()}`)
   .bind(JSON.stringify(patch),Date.now(),id).run();
+ if(settings.clanInvites&&settings.clanInvites!=='anyone'){
+  db.immediate(sql=>{
+   sql.prepare(`DELETE FROM game_clan_invites WHERE player=? AND (?='private' OR NOT EXISTS(
+    SELECT 1 FROM game_friendships WHERE player_a=min(player,sender) AND player_b=max(player,sender) AND accepted=1))`)
+    .run(id,settings.clanInvites);
+   sql.prepare(`DELETE FROM game_notifications WHERE player_id=? AND clan_event='clan-invite'
+    AND NOT EXISTS(SELECT 1 FROM game_clan_invites WHERE player=player_id AND clan=clan_ref)`).run(id);
+  });
+ }
 }
 async function changeRelation(db,id,other,action){
  const [a,b]=pair(id,other),now=Date.now();

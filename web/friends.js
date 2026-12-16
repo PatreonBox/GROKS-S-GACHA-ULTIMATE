@@ -1,3 +1,4 @@
+import {emojiInput} from './emojis.js';
 import {playerProgress} from './player-progression.js';
 import {features} from './level-access.js';
 import {gdText} from './gd-text.js';
@@ -9,7 +10,7 @@ const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'shor
 const display=(node,html)=>{if(node&&node._socialHtml!==html){node.innerHTML=html;node._socialHtml=html;}};
 const relationActions=new Set(['request','accept','decline','cancel','remove']);
 
-export function setupFriends({read,write,challenge}){
+export function setupFriends({read,write,challenge,inviteClan}){
  const dialog=document.getElementById('friendsDialog'),launcher=document.getElementById('openFriends');
  const tabs=dialog.querySelector('.friends-tabs'),content=dialog.querySelector('.friends-content'),status=dialog.querySelector('.friends-status');
  let signed=false,level=1,known=false,overview=fresh(),duels=emptyChallenges(),players=new Map();
@@ -50,7 +51,7 @@ export function setupFriends({read,write,challenge}){
    display(content,invites+inbox+(overview.friends.length?playerList(overview.friends,overview.settings.messages):'<div class="social-empty">'+art('friends')+note('Your friends will appear here.')+button('add','Find a friend','requests')+'</div>'));
   }else if(view==='requests')display(content,requestsView(overview,duels));
   else if(view==='settings')display(content,settingsView(overview.settings));
-  else if(view==='player')display(content,friendCard(person,level,duels,overview.settings.messages));
+  else if(view==='player')display(content,friendCard(person,level,duels,overview.settings.messages,overview.clan));
   else if(view==='add'){
    if(!content.querySelector('[data-social-search]'))display(content,findView(search));
    paintFind();
@@ -74,7 +75,7 @@ export function setupFriends({read,write,challenge}){
   if(view==='add')loadSuggestions();
   if(view==='chat'){
    thread=new Map();earlier=false;messageKey=null;draftText='';
-   display(content,chatView(person));paintMessages(false);loadMessages();
+   display(content,chatView(person));emojiInput(content.querySelector("#socialMessage"));paintMessages(false);loadMessages();
   }
   if(view==='inventory'){
    if(from!=='inventory'){inventoryPage=0;inventoryTerm='';}
@@ -173,7 +174,7 @@ export function setupFriends({read,write,challenge}){
   if(!text||writing||!person)return;
   const user=person.id,active=epoch;
   if(draftText!==text){messageKey=crypto.randomUUID();draftText=text;}
-  form.querySelector('button').disabled=writing=true;
+  form.querySelector('button[type=submit]').disabled=writing=true;
   try{
    const data=await write({action:'message',player:user,text,requestId:messageKey});
    if(active!==epoch)return;
@@ -181,7 +182,7 @@ export function setupFriends({read,write,challenge}){
    if(form.elements.message.value.trim()===text)form.reset();
    paintMessages(false);say();form.elements.message.focus({preventScroll:true});
   }catch(error){if(active===epoch)say(error.message,true);}
-  finally{writing=false;form.querySelector('button').disabled=false;}
+  finally{writing=false;form.querySelector('button[type=submit]').disabled=false;}
  }
  async function loadInventory(){
   const version=++queryVersion,slot=content.querySelector('[data-inventory-cards]');
@@ -245,9 +246,22 @@ export function setupFriends({read,write,challenge}){
   catch(error){if(active===epoch){delete content._socialHtml;paint();say(error.message,true);}}
   finally{writing=false;for(const field of fields)field.disabled=false;}
  }
+ async function sendClanInvite(trigger){
+  if(trigger.disabled)return;
+  trigger.disabled=true;
+  const label=trigger.innerHTML;
+  try{
+   await inviteClan(trigger.dataset.inviteClan,trigger.dataset.player);
+   trigger.textContent='Invite sent';
+  }catch(e){
+   trigger.textContent=e.message;
+   setTimeout(()=>{trigger.innerHTML=label;trigger.disabled=false},3000);
+  }
+ }
  document.addEventListener('gdk-contact',event=>{
   if(!signed||writing)return;
   const {person:p,action,trigger}=event.detail;
+  if(action==='clan-invite')return sendClanInvite(trigger);
   trigger.closest('dialog').close();
   if(!dialog.open)dialog.showModal();
   remember([p]);roomFrom=tab='friends';
@@ -276,6 +290,7 @@ export function setupFriends({read,write,challenge}){
   const tabBtn=event.target.closest('[data-social-tab]');if(tabBtn){navigate(tabBtn.dataset.socialTab);refresh();return;}
   const el=event.target.closest('[data-social-action]');if(!el||el.disabled)return;
   const action=el.dataset.socialAction,p=players.get(el.dataset.player)||person;
+  if(action==='clan-invite')return sendClanInvite(el);
   if(action==='remove'){confirmRemoval(p,el);return;}
   if(relationActions.has(action)||action==='invite'||action.startsWith('duel-')){mutate(action,el);return;}
   if(['player','chat','inventory'].includes(action)&&p){navigate(action,p);return;}

@@ -1,3 +1,4 @@
+import {finishDailyGame} from './quests.mjs';
 import {updateAchievements} from './progression.mjs';
 import bank from './word-bank.json' with {type:'json'};
 import english from './english-guesses.json' with {type:'json'};
@@ -74,6 +75,9 @@ export function playWords(sql,player,cmd,now=Date.now()){
    game.keys=creditArcadeKeys(wallet,'wordle',daily?2:1,now);
    wallet.arcadeWins??={};wallet.arcadeWins.wordle=(wallet.arcadeWins.wordle||0)+1;
    updateAchievements(wallet,{},now);
+  }
+  if(daily&&game.done)finishDailyGame(wallet,player,'wordle',now);
+  if(game.won||daily&&game.done){
    sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?')
     .run(serializeWallet(wallet),now,player);
   }

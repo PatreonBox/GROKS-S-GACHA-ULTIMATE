@@ -95,3 +95,19 @@ body .social-settings-link{margin-top:10px}
  body .friends-content .social-row-actions button.outline{padding:4px;gap:2px}
  .social-identity small{font-size:.76rem}
 }
+
+.profile-clan{display:inline-flex;align-items:center;gap:6px;color:#ffec8e;font-size:.94rem;overflow-wrap:anywhere;min-width:0;max-width:100%;text-shadow:0 2px #111}
+.profile-clan img{width:24px;height:26px;object-fit:contain}
+.emoji-wrap{display:flex;flex:1;align-items:stretch;gap:6px;min-width:0}
+.emoji-wrap>input,.emoji-wrap>textarea{min-width:0;width:0;flex:1}
+body dialog button.emoji-launch{padding:2px;display:grid;place-content:center;box-sizing:border-box;border:2px solid #95c8ee;box-shadow:0 2px #071426;min-width:36px;width:36px;border-radius:7px;background:linear-gradient(#295590,#132b5a);font:22px system-ui;cursor:pointer}
+body dialog .emoji-panel:popover-open{position:fixed;inset:auto;width:min(355px,96vw);height:min(325px,51dvh);display:flex;flex-direction:column;box-sizing:border-box;padding:10px;gap:8px;border-radius:12px;background:#0a1b34;border:2px solid #86cfff;box-shadow:0 5px 22px #0009;color:#edfbff;overflow:hidden;margin:0;font:600 14px system-ui;z-index:999}
+body dialog .emoji-panel[data-compact=true]{height:auto;width:min(304px,96vw)}
+.emoji-panel>div:first-child{display:flex;gap:5px}
+body dialog .emoji-panel :is(input,select){font:600 13px system-ui;background:#162f50;color:white;padding:6px;width:50%;min-width:0;box-sizing:border-box;border:1px solid #78c3ff;border-radius:5px}
+.emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(35px,1fr));overflow:auto;overscroll-behavior:contain;align-content:start;gap:2px;scrollbar-width:thin}
+body dialog .emoji-grid button{display:flex;align-items:center;justify-content:center;min-height:36px;min-width:0;padding:1px 3px;box-shadow:none;background:transparent;border:none;border-radius:5px;font:23px system-ui;cursor:pointer;color:white;text-shadow:none}
+.emoji-panel[data-compact=true] .emoji-grid{grid-template-columns:minmax(0,1fr)}
+body dialog .emoji-panel[data-compact=true] .emoji-grid button{justify-content:flex-start;gap:9px}
+.emoji-grid span{font:600 15px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body dialog .emoji-grid button:is([aria-selected=true],:hover,:focus-visible){background:#225387}

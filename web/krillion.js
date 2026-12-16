@@ -1,3 +1,4 @@
+import {mountRoomChat} from './room-chat.js';
 import {roleDraw} from './role-draw.js';
 import {gameConfirm} from './game-confirm.js';
 import {seatKeys} from './arcade-receipt.js';
@@ -30,6 +31,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   <footer><span>${ico('demonKey')}<span class="kr-daily"></span></span> <span>Reset in <time></time></span></footer></div>`;
  document.body.append(dialog);dialog.showModal();
  if(kind==='orb')sound.prepareOrb();
+ const chat=mountRoomChat(dialog,call);
  const revealRole=roleDraw(dialog,sound);
  let warmed=false;
  const find=sel=>dialog.querySelector(sel),main=find('.kr-main'),error=find('.kr-error');
@@ -278,6 +280,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
   if(!dialog.open)return;
   const old=data?.room,r=packet.room;
   if(old&&r?.code===old.code&&r.revision<old.revision)return;
+  chat(packet);
   if(r?.guess?.boardId&&old?.guess?.boardId===r.guess.boardId)r.guess.cards??=old.guess.cards;
   if(r?.code!==old?.code)draft={text:'',page:0};
   if(old&&r?.code===old.code&&old.revision===r.revision){

@@ -1,3 +1,4 @@
+import {clanIcon} from './clan-frames.js';
 import {addSongButton} from './music-picker.js';
 import {statTabs} from './stat-tabs.js';
 import {demonSubtiersEnabled,setDemonSubtiers} from './visual-settings.js';
@@ -143,6 +144,11 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
    if(request!==statsRequest||!profile.open)return;
    showProfileCube(profile.querySelector('.profile-cube'),values.cube);
    roles.innerHTML=profileRoles(values.roles);
+   if(values.clan){
+    const badge=document.createElement('span'),image=document.createElement('img');
+    badge.className='profile-clan';image.alt='Clan';image.src=clanIcon(values.clanIcon);
+    badge.append(image,document.createTextNode(values.clan));roles.prepend(badge);
+   }
    if(values.bugHunter)hunterBadge.innerHTML=bugHunterBadge();
    for(const entry of stats.querySelectorAll('[data-player-stat]')){
     const value=entry.dataset.playerStat.split(".").reduce((obj,key)=>obj?.[key],values)||0,total=values[entry.dataset.playerTotal];

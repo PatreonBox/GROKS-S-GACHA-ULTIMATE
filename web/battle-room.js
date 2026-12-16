@@ -520,7 +520,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(arcadePage){
     const choice=arcadePuzzleGames.find(game=>game.id===activity);
     const category=choice?'puzzle':activity;
-    if(['puzzle','geometry-dash'].includes(category)&&playerLevel>=arcadeCategoryLevel(category)){
+    if(['puzzle','geometry-dash','fun'].includes(category)&&playerLevel>=arcadeCategoryLevel(category)){
      arcadeCategory=category;
      if(category==='puzzle')puzzleChoice=choice||arcadePuzzleGames[0];
      targetSelector='.arcade-hub';

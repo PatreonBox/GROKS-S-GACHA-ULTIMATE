@@ -27,13 +27,14 @@ function messageButton(p,mine){
  const reason=chatStatus(p,mine);
  return button('chat',reason||'Message','messages',socialId(p)+(reason?' disabled title="Both players must allow messages"':''));
 }
-export function profileActions({person:p,messages}){
+const clanInvite=(p,clan)=>clan&&p.acceptsClan&&p.level>=16?button('clan-invite','Invite to clan','kingdom',socialId(p)+' data-invite-clan="'+escape(clan)+'"'):'';
+export function profileActions({person:p,messages,clan}){
  const id=socialId(p);
  const follow=p.relation==='friend'?button('player','Friends','friends',id):
   p.relation==='incoming'?button('accept','Accept','requests',id)+button('decline','Decline','remove',id):
   p.relation==='outgoing'?button('cancel','Cancel request','remove',id):
   button('request',p.requests?'Add friend':'Requests off','requests',id+(p.requests?'':' disabled'));
- return '<div class="social-actions" data-contact>'+messageButton(p,messages)+follow+
+ return '<div class="social-actions" data-contact>'+messageButton(p,messages)+follow+clanInvite(p,clan)+
   button('inventory','Cards','savedFolder',id+(p.visibility.inventory?'':' disabled'))+'</div>';
 }
 export function playerRow(p,mine){
@@ -47,7 +48,7 @@ export function playerRow(p,mine){
 }
 export const playerList=(players,mine)=>'<ul class="social-people">'+players.map(p=>playerRow(p,mine)).join('')+'</ul>';
 export const back=()=>button('back','Back','left');
-export function friendCard(p,level,challenge,mine){
+export function friendCard(p,level,challenge,mine,clan){
  const id=socialId(p),friend=p.relation==='friend',pending=challenge.outgoing.find(x=>x.player===p.id)||challenge.incoming.find(x=>x.player===p.id);
  const tradeLocked=Math.min(level,p.level)<features.trading.level,duelLocked=Math.min(level,p.level)<features.pvp.level;
  const trade=button('trade',tradeLocked?'Trade · Lv '+features.trading.level:'Trade','trade',id+(tradeLocked?' disabled':''));
@@ -56,7 +57,7 @@ export function friendCard(p,level,challenge,mine){
  return '<div class="social-subhead">'+back()+'</div><div class="social-player-head">'+avatar(p)+identity(p)+'</div>'+
   '<div class="social-actions"><button type="button" class="outline" data-ranked-profile="'+escape(p.id)+'" data-profile-source="social">'+art('players')+gdText('Player profile')+'</button>'+
   button('inventory','Card inventory','savedFolder',id+(p.visibility?.inventory===false?' disabled title="Inventory is private"':''))+
-  messageButton(p,mine)+(friend?trade+duel+
+  messageButton(p,mine)+clanInvite(p,clan)+(friend?trade+duel+
    button('army','Army PvP · Coming soon','lock','disabled')+
    iconButton('remove','Remove '+p.name+' from friends','remove',p.id):p.relation==='incoming'?button('accept','Accept request','requests',id)+button('decline','Decline','',id):p.relation==='outgoing'?button('cancel','Cancel request','remove',id):button('request',p.requests===false?'Requests closed':'Add friend','requests',id+(p.requests===false?' disabled title="Not accepting friend requests"':'')))+'</div>';
 }
@@ -72,10 +73,11 @@ export function requestsView(overview,challenge){
 }
 export function settingsView(settings){
  const setting=(key,label)=>'<label class="social-setting"><span>'+escape(label)+'</span><select data-social-setting="'+key+'">'+
- ['anyone','friends','private'].map(choice=>'<option value="'+choice+'" '+(choice===settings[key]?'selected':'')+'>'+((key==='messages'?{anyone:'Everyone',friends:'Friends',private:'Off'}:{anyone:'Anyone',friends:'Friends',private:'Private'})[choice])+'</option>').join('')+'</select></label>';
+ ['anyone','friends','private'].map(choice=>'<option value="'+choice+'" '+(choice===settings[key]?'selected':'')+'>'+((['messages','clanInvites','roomChat'].includes(key)?{anyone:'Everyone',friends:'Friends',private:'Off'}:{anyone:'Anyone',friends:'Friends',private:'Private'})[choice])+'</option>').join('')+'</select></label>';
  return '<fieldset class="social-settings"><legend>'+gdText('Friend requests')+'</legend><label class="social-setting"><span>Allow friend requests</span><input type="checkbox" data-social-setting="requests" '+(settings.requests?'checked':'')+'></label></fieldset>'+
  '<fieldset class="social-settings"><legend>'+art('messages')+gdText('Messages')+'</legend>'+setting('messages','Allow messages from')+
- '<small>Both players need Everyone to chat before adding each other.</small></fieldset>'+
+ setting('roomChat','Multiplayer chat')+'<small>Set direct messages to Everyone to chat with non-friends who also allow it.</small></fieldset>'+
+ '<fieldset class="social-settings"><legend>'+gdText('Clans')+'</legend>'+setting('clanInvites','Allow clan invites from')+setting('clanProfile','Who can see my clan')+'</fieldset>'+
  '<fieldset class="social-settings"><legend>'+gdText('Who can see')+'</legend>'+setting('flexes','My card showcase')+setting('badges','My achievement badges')+setting('inventory','My full card inventory')+'</fieldset>';
 }
 export function findView(term){

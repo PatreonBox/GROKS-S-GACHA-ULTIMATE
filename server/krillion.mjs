@@ -10,7 +10,7 @@ import {equippedCube} from '../web/cube-catalog.js';
 import {playerProgress} from '../web/player-progression.js';
 import {featureLevel} from '../web/level-access.js';
 import {arcadeKeysLeft} from '../web/arcade-keys.js';
-import {reject} from './game-http.mjs';
+import {reject,isUuid} from './game-http.mjs';
 
 const lobbyMs=600_000,questionMs=25_000,revealMs=9_000,duelMs=15_000;
 const signals=new Map();
@@ -405,6 +405,38 @@ export function transition(sql,id,cmd,bank,now=Date.now(),knownBoard,after){
  return packet(sql,r,id,bank,now,false,knownBoard,undefined,after);
 }
 
+// Chat is separate from game revisions so typing or receiving a message never
+// resets a turn, a Wordle draft, a wager, or a countdown.
+export function roomChat(sql,id,cmd,now=Date.now()){
+ const row=rowFor(sql,id),r=row&&JSON.parse(row.game),me=r?.players.find(p=>p.id===id&&!p.out&&!p.bot);
+ if(!me||r.solo||r.code!==cmd.code||r.phase==='finished'&&r.deadline<=now)reject('Join a multiplayer room to chat.',403);
+ const prefs=sql.prepare(`SELECT m.player_id id,coalesce(json_extract(p.wallet,'$.social.roomChat'),'anyone') scope,
+  EXISTS(SELECT 1 FROM game_friendships WHERE player_a=min(m.player_id,?) AND player_b=max(m.player_id,?) AND accepted=1) friend
+  FROM krillion_seats m JOIN game_profiles p ON m.player_id=p.player_id WHERE m.code=?`).all(id,id,r.code);
+ const own=prefs.find(p=>p.id===id)?.scope;
+ if(own==='private')return {disabled:true,rows:[]};
+ const audience=prefs.filter(p=>p.id!==id&&p.scope!=='private'&&(p.friend||own==='anyone'&&p.scope==='anyone')&&
+  r.players.some(member=>member.id===p.id&&!member.out)).map(p=>p.id);
+ if(cmd.message!==undefined){
+  if(typeof cmd.message!=='string'||!isUuid(cmd.requestId))reject('Invalid room message.');
+  const text=cmd.message.trim();
+  if(!text||text.length>240||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(text))reject('Use up to 240 characters.');
+  if(!audience.length)reject('No other players have chat enabled for you.',409);
+  const sent=sql.prepare('SELECT * FROM game_room_messages WHERE player=? AND request_id=?').get(id,cmd.requestId);
+  if(sent&&(sent.body!==text||sent.code!==r.code))reject('Send a new message.',409);
+  if(!sent){
+   const last=sql.prepare('SELECT sent FROM game_room_messages WHERE code=? AND player=? ORDER BY id DESC LIMIT 1').get(r.code,id);
+   if(last&&now-last.sent<900)reject('Wait a second before sending again.',429);
+   sql.prepare('INSERT INTO game_room_messages(code,player,name,body,sent,request_id,audience) VALUES(?,?,?,?,?,?,?)')
+    .run(r.code,id,me.name,text,now,cmd.requestId,JSON.stringify(audience));
+   sql.prepare('DELETE FROM game_room_messages WHERE code=? AND id IN (SELECT id FROM game_room_messages WHERE code=? ORDER BY id DESC LIMIT -1 OFFSET 50)').run(r.code,r.code);
+  }
+ }
+ const rows=sql.prepare(`SELECT id,player,name,body,sent FROM game_room_messages WHERE code=? AND
+  (player=? OR (player IN (SELECT value FROM json_each(?)) AND ? IN (SELECT value FROM json_each(audience)))) ORDER BY id`)
+  .all(r.code,id,JSON.stringify(audience),id);
+ return {rows,scope:own,count:audience.length};
+}
 export async function krillionRequest(db,record,request,url,body,readJson){
  if(!db.immediate)reject('GDKrillion requires the game server.',503);
  if(!body&&url.searchParams.get('cards')==='1'){
@@ -412,6 +444,7 @@ export async function krillionRequest(db,record,request,url,body,readJson){
   return stakeChoices(db,record,url);
  }
  const id=record.player_id,kind=['guess','orb','words'].includes(url.searchParams.get('kind'))?url.searchParams.get('kind'):'krillion';
+ if(body?.action==='room-chat')return db.immediate(sql=>roomChat(sql,id,body));
  if(!body&&(url.searchParams.has('board')||url.searchParams.has('browse'))){
   return db.immediate(sql=>{
    requireGameLevel(JSON.parse(playerRow(sql,id).wallet),kind);

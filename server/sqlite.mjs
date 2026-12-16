@@ -37,9 +37,12 @@ export function openGameDatabase(filename) {
    const statement=sqlite.prepare(sql);
    return {run:()=>({meta:statement.run(...args)}),all:()=>({results:statement.all(...args)})};
   }}},
-  async batch(queries){
+  async batch(queries,afterWrites){
    sqlite.exec('BEGIN IMMEDIATE');
-   try{const results=queries.map(query=>query.run());sqlite.exec('COMMIT');return results;}
+   try{const results=queries.map(query=>query.run());
+    // Optional synchronous effects must commit or roll back with the winning write.
+    if(afterWrites?.(sqlite,results)?.then)throw Error('A synchronous transaction cannot await work.');
+    sqlite.exec('COMMIT');return results;}
    catch(error){sqlite.exec('ROLLBACK');throw error;}
   }
  };

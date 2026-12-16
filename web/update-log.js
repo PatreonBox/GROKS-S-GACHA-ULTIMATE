@@ -7,7 +7,10 @@ const sections=[
  ['Added',[
   ['/community-art/quests.png','Daily quests'],
   ['/arcade-art/room/gj_weeklyCrown.png','Weekly quests'],
-  ['/community-art/shield.webp','Clans'],
+  ['/community-art/shield.webp','Clans and clan quests'],
+  ['/arcade-art/room/gj_eventCrown.png','Clan icons, banners and frames'],
+  ['/interface-art/friends/messages.png','Room chat and emojis'],
+  ['players','Clan invites and privacy'],
   ['/assets/ui/card-index-book.webp','Kingdom Wiki'],
   ['lock','Card locks and favorites'],
   ['/cube-faces/kit-376.webp','Cube 376'],

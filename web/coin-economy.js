@@ -19,10 +19,19 @@ export function earnCoins(wallet,amount){
  return changeCoins(wallet,amount);
 }
 
+// Track gross receipts during a verified command, even if it also spends coins.
+// Only server-tracked wallets have an entry. Never persist this counter.
+const receipts=new WeakMap();
+export function trackCoinReceipts(wallet){
+ receipts.set(wallet,0);
+ return ()=>roundCoins(receipts.get(wallet));
+}
 export function changeCoins(wallet,amount){
  const before=wallet.coins||0;
  wallet.coins=roundCoins(Math.min(coinLimit,before+amount));
- return roundCoins(wallet.coins-before);
+ const credited=roundCoins(wallet.coins-before);
+ if(credited>0&&receipts.has(wallet))receipts.set(wallet,receipts.get(wallet)+credited);
+ return credited;
 }
 
 export const coinsFromSalePoints=units=>Math.max(.1,roundCoins(units/1000));

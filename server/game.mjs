@@ -1,3 +1,6 @@
+import {bannerResponse} from './clan-art.mjs';
+import {trackCoinReceipts} from '../web/coin-economy.js';
+import {contribute} from './clan-quests.mjs';
 import {mineWalletRate} from '../web/mine-economy.js';
 import {marketView,marketControls,fillOrder,profilePortfolio} from './gd-invest.mjs';
 import {armySeries} from '../web/army-trilogy.js';
@@ -40,7 +43,7 @@ import {adminArenaRank,pvpArena,arenaStats,arenaDistribution,arenaQueueCount,has
 import {trading} from './trading.mjs';
 import {friendlyMatches} from './friendly-matches.mjs';
 import {directoryPlayer,findPlayer} from './player-directory.mjs';
-import {social,socialPrivacy,profileContact} from './social.mjs';
+import {social,socialPrivacy,profileContact,visibleClan} from './social.mjs';
 import {achievementById,trainingLevels} from '../web/progression-rules.js';
 import {achievementActionEvents,achievementStatistics,needsAchievementSeed,refreshAchievementWallet,seedAchievements,updateAchievements} from './progression.mjs';
 import {playerModeration} from './player-moderation.mjs';
@@ -204,7 +207,7 @@ async function profileStats(db,record,collectibleIds,{adminOwner,discordOnly,adm
   campaignClears:campaignStages.reduce((count,stage)=>count+Number(stageCleared(wallet,stage.id)),0)};
 }
 
-async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups,arcadeScore,announcementAdmin=false}){
+async function commit(db,{owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,transferId,admin=false,reset=false,editions=[],opening,mergeGroups,arcadeScore,contribution,announcementAdmin=false}){
  const id=record.player_id,version=record.revision+1;
  // Concurrent retries share a request ID. Only the winning write may update cards.
  const writeId=crypto.randomUUID();
@@ -258,7 +261,9 @@ async function commit(db,{owner,record,wallet,changes,requestId,action,fingerpri
    AND (created_at<? OR COALESCE(json_extract(result,'$.action'),'') NOT IN ('demon.keys.buy','daily.reward.claim'))`)
    .bind(id,now-receiptLifetime,now-dailyReceiptLifetime)
  );
- const [change]=await db.batch(statements);
+ const [change]=await db.batch(statements,contribution?(sql,[write])=>{
+  if(write.meta.changes===1)contribute(sql,id,wallet,contribution,now);
+ }:undefined);
  return Number(change.meta.changes)===1;
 }
 
@@ -379,6 +384,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(['army.begin','arena.begin'].includes(action)&&await hasArenaMatch(db,record.player_id))
    reject('Retreat or finish your active PvP match first.',409);
   const track=session.signedIn&&!admin?questStart(wallet,record.player_id,now):null;
+  const income=track&&wallet.clanBonus?trackCoinReceipts(wallet):null;
   const priorOpening=wallet.lastPull?.id,priorRemix=wallet.remixRun;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish','difficulty.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
@@ -474,7 +480,15 @@ async function play(db,session,command,getPool,hasArt,administrator){
    power=collectionPower(records,wallet,changes);
    if(changes.size||!powerIsCurrent(record))rep=updatedCollectionRep(records,changes,powerIsCurrent(record)?rep:null);
   }
-  if(track)questFinish(wallet,track,action,args,result);
+  const events=track&&questFinish(wallet,track,action,args,result);
+  let contribution;
+  if(income){
+   // Earnings only. Market proceeds and old AFK reserves are not new coins.
+   const coins=action==='invest.trade'||action==='mine.afk.claim'?0:
+    income()+(action==='mine.return'?Math.max(0,result.reserved||0):0);
+   const {prints=0,sawClears=0,suika=0}=events;
+   if(coins||prints||sawClears||suika)contribution={coins,prints,sawClears,suika};
+  }
   const changedClan=session.signedIn&&(reset||wallet.clanBonus&&(power!==record.collection_power||!passiveMine))&&
    db.immediate(sql=>refreshTier(sql,record.player_id,wallet,power,now));
   const opening=wallet.lastPull?.id!==priorOpening?wallet.lastPull:undefined;
@@ -493,7 +507,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(action==='difficulty.finish')arcadeScore={mode:'training',course:difficultyMergeCourse,score:result.score};
   if(['remix.finish','remix.checkpoint'].includes(action)&&priorRemix?.mode==='endless')
    arcadeScore={mode:'endless',course:String(priorRemix.id),score:result.survivedSeconds};
-  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore,announcementAdmin:administrator})){
+  if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore,contribution,announcementAdmin:administrator})){
    if(changedClan)db.immediate(sql=>syncMembers(sql,changedClan,now));
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward,opening};
   }
@@ -664,12 +678,16 @@ export function gameRoutes(readJson,hasArt){
     const input=request.method==='POST'?await readBody(request,1024):undefined;
     return json(await marketControls(db,input));
    }
+   if(url.pathname==='/api/game'&&view==='clan-banner'&&request.method==='GET'){
+    if(!session.signedIn)reject('Sign in to view clan banners.',401);
+    return db.immediate(sql=>bannerResponse(sql,url.searchParams.get('image'),owner,admin));
+   }
    if(url.pathname==='/api/game'&&view==='community'){
     if(!session.signedIn)reject('Sign in to open quests and clans.',401);
     if(request.method!=='POST')reject('Method not supported.',405);
-    const input=await readBody(request,4096);
+    const input=await readBody(request,url.searchParams.has('upload')?225000:4096);
     if(!input||typeof input!=='object'||Array.isArray(input))reject('Choose Quests or Clans.');
-    const data=db.immediate(sql=>communityRequest(sql,owner,input));
+    const data=db.immediate(sql=>communityRequest(sql,owner,input,Date.now(),admin));
     if(data.wallet)data.wallet=visibleWallet(data.wallet);
     return json(data);
    }
@@ -799,6 +817,8 @@ export function gameRoutes(readJson,hasArt){
      if(!player.mine&&currentWallet.shareArmy===false)delete stats.army;
      if(!player.mine&&currentWallet.shareArcade===false)delete stats.arcade;
      if(!allowed.badges){stats.badges=[];delete stats.roles;delete stats.bugHunter;}
+     const clan=await visibleClan(db,viewer?.player_id,target);
+     if(clan){stats.clan=clan.name;stats.clanIcon=clan.icon}
      const contact=await profileContact(db,viewer,{...record,wallet:current.wallet});
      const canManage=Boolean(admin&&viewer&&viewer.player_id!==target&&record.owner.startsWith('discord:'));
      return json({player,stats,...(canManage?{canManage:true}:{}),...(contact?{contact}:{}),showcases:{kingdom:shareKingdom&&(player.mine||currentWallet.shareKingdom!==false),bestCard:allowed.flexes&&stats.copies>0}});
@@ -892,9 +912,12 @@ export function gameRoutes(readJson,hasArt){
     return json({'profile-card-search':{more:results.length>24,items:results.slice(0,24).map(row=>({...row,
      title:row.title||'Level '+row.id,...(hasArt(row.id)?{art:'/assets/shots/'+row.id+'.webp'}:{})}))}});
    }
-   if(view==='profile')return json({profile:{...await profileStats(db,record,await getCollectibleIds(),{
+   if(view==='profile'){
+    const clan=await visibleClan(db,record.player_id,record.player_id);
+    return json({profile:{...await profileStats(db,record,await getCollectibleIds(),{
     adminOwner,discordOnly:requiresSignIn,admin,discordRoles:env.discordRoles,testRankingOwners:env.testRankingOwners,rankHidden:env.playerLeaderboardHidden&&!env.testRankingOwners
-   }),invest:await profilePortfolio(db,JSON.parse(record.wallet))}});
+    }),...(clan?{clan:clan.name,clanIcon:clan.icon}:{}),invest:await profilePortfolio(db,JSON.parse(record.wallet))}});
+   }
    reject('Unknown save view.');
   }catch(error){
    if(error instanceof GameRequestError)return json({error:error.message,...error.details},error.status);
