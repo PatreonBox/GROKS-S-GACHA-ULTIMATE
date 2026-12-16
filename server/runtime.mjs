@@ -161,7 +161,7 @@ const profileKey=process.env.GDK_PROFILE_API_KEY?.trim()||'';
 const botAuthorization=/^[a-f0-9]{64}$/.test(profileKey)?Buffer.from('Bearer '+profileKey):null;
 const privateMessage='GD Kingdom is temporarily private.';
 const titleAssets=new Set([
- '/title/kingdom-share.jpg',
+ '/favicon.ico','/title/kingdom-share.jpg',
  ...releaseMusic.map(track=>track.src),'/title/launch-trailer.mp4','/title/launch-mobile.mp4','/title/launch-lite.mp4','/title/launch-hd.mp4','/title/premiere.js','/title/premiere.css','/title/lineup.js','/title/opening.js','/title/player.js','/title/festival.js','/title/festival.css','/title/invites.js','/title/invites.css','/title/celebration.js','/title/opening-victory.mp3','/assets/ui/demon-key.svg',
  '/credits','/title/credits.css','/title/menu.css','/title/menu.js','/title/background.mp4','/title/dominating-boss.mp3','/arcade-audio/music/gdk-menu.mp3',
  '/interface-art/kingdom-panel.svg','/interface-art/kingdom-print.woff2','/assets/gd-star.png','/interface-art/branding/winter-logo.webp','/interface-art/branding/winter-icon.png',

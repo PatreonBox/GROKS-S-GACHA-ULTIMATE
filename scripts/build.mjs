@@ -100,6 +100,20 @@ function collect(dir){
  }
 }
 collect('web');
+// Keep the conventional fallback in sync with the site's PNG. An ICO can
+// contain the original PNG bytes verbatim, with a single directory entry.
+const icon=fs.readFileSync('web/interface-art/branding/winter-icon.png');
+const side=icon.readUInt32BE(16);
+if(side!==icon.readUInt32BE(20)||side!==96)throw Error('Expected a 96x96 castle favicon.');
+const ico=Buffer.alloc(22);
+ico.writeUInt16LE(1,2); // icon
+ico.writeUInt16LE(1,4); // one image
+ico[6]=ico[7]=side;
+ico.writeUInt16LE(1,10);
+ico.writeUInt16LE(32,12);
+ico.writeUInt32LE(icon.length,14);
+ico.writeUInt32LE(ico.length,18);
+pack('/favicon.ico','image/x-icon',null,Buffer.concat([ico,icon]));
 pack('/credits','text/html; charset=utf-8','br',brotliCompressSync(Buffer.from(publicCreditsPage())));
 for(const [route,source] of await sceneBundles(true)){
  pack(route,'text/javascript','br',brotliCompressSync(source,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}));
@@ -172,7 +186,7 @@ export default {async fetch(request,env){
  const immutable=u.searchParams.get('v')===data[4];
  const policy=immutable?'public, max-age=31536000, immutable':
   media?'public, max-age=604800':
-  /\\.(avif|webp|jpg|png|woff2|svg|glb)$/.test(key)?'public, max-age=86400':'no-cache';
+  /\\.(avif|webp|jpg|png|ico|woff2|svg|glb)$/.test(key)?'public, max-age=86400':'no-cache';
  const tag='"'+data[4]+'"';
  const head={'Content-Type':data[0],'Cache-Control':policy,'ETag':tag,'X-Content-Type-Options':'nosniff'};
  const match=request.headers.get('If-None-Match');

@@ -31,6 +31,7 @@ export function creditsPanel(standalone=false){
 export function publicCreditsPage(){
  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1"><title>Credits &amp; Terms · GD Kingdom</title>
- <link rel="icon" href="/interface-art/branding/winter-icon.png"><link rel="stylesheet" href="/title/credits.css"></head>
+ <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="96x96" href="/interface-art/branding/winter-icon.png"><link rel="stylesheet" href="/title/credits.css"></head>
  <body class="book-page"><main class="gdk-book">${creditsPanel(true)}</main></body></html>`;
 }

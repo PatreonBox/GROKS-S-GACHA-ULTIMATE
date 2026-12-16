@@ -3431,6 +3431,14 @@ test('Public link previews keep valid referrals and never echo arbitrary query f
    }
    return html;
   };
+  const favicon=await fetch(base+'/favicon.ico',{headers:{'User-Agent':'Googlebot-Image/1.0'}});
+  assert.equal(favicon.status,200);
+  assert.equal(favicon.headers.get('content-type'),'image/x-icon');
+  const icon=Buffer.from(await favicon.arrayBuffer());
+  assert.equal(icon.readUInt16LE(2),1);
+  assert.equal(icon.readUInt16LE(4),1);
+  const png=await fetch(base+'/interface-art/branding/winter-icon.png');
+  assert.deepEqual(icon.subarray(icon.readUInt32LE(18)),Buffer.from(await png.arrayBuffer()));
   const robots=await fetch(base+'/robots.txt');
   assert.equal(robots.status,200);
   assert.ok((await robots.text()).includes('Sitemap: '+publicOrigin+'/sitemap.xml'));
