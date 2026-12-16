@@ -7222,7 +7222,7 @@ test('GDInvest locks, validates, settles once, and shares prices and demand betw
  const [before,other]=await Promise.all([read(a),read(b)]);
  assert.deepEqual(before.quotes,other.quotes);
  assert.equal(Object.keys(before.quotes).length,6);
- for(const q of Object.values(before.quotes))assert.ok(q.prices.length===241&&q.prices.every(n=>Number.isSafeInteger(n)&&n>0));
+ for(const q of Object.values(before.quotes))assert.ok(q.prices.length===721&&q.prices.every(n=>Number.isSafeInteger(n)&&n>0));
  const order={tick:before.tick,side:'buy',symbol:'GDK',units:10};
  const trade=(args,id)=>f.command(a,'invest.trade',{...order,...args},id);
  for(const args of [{symbol:'__proto__'},{side:'sell'},{price:1},{units:-1},{units:1.5},{units:'2'},{units:1e7},{units:1e12},{tick:order.tick-1}])
@@ -7238,7 +7238,7 @@ test('GDInvest locks, validates, settles once, and shares prices and demand betw
  assert.equal(after.book.orders,1);
  assert.equal((await read(b)).book.orders,undefined);
  assert.equal((await trade({})).status,429);
- t.mock.timers.setTime(now+30000);
+ t.mock.timers.setTime(now+10000);
  assert.equal((await trade({})).status,409);
  const update=await read(b);
  assert.equal(update.quotes.GDK.held,10);
@@ -7247,13 +7247,110 @@ test('GDInvest locks, validates, settles once, and shares prices and demand betw
  const sell=async units=>trade({tick:update.tick,side:'sell',units});
  assert.equal((await sell(11)).status,400);
  const partial=(await (await sell(4)).json()).result;
- t.mock.timers.setTime(now+32000);
+ t.mock.timers.setTime(now+12000);
  const left=(await (await sell(6)).json()).result;
  const book=(await read(a)).book;
  assert.deepEqual(book.positions,{});
  assert.equal(book.realized,partial.total+left.total-result.total);
  assert.equal(book.orders,3);
  assert.equal(f.sqlite.prepare('SELECT units FROM game_market_holdings WHERE player_id=?').get(a.id).units,0);
+});
+
+test('GDInvest controls are owner-only, bounded, replay safe, public during events and expiring',async t=>{
+ const now=1_800_000_000_000;
+ t.mock.timers.enable({apis:['Date'],now});
+ const discord='123456789012345678',account={discordUser:discord,adminDiscordId:discord};
+ const f=fixture(account),p=await f.open();
+ const api=(body,from)=>f.call('/api/game?view=admin-market',{...p,body,from});
+ const cmd={symbol:'POB',direction:'up',strength:2,minutes:2,revision:null,requestId:crypto.randomUUID()};
+ const quotes=async()=> (await (await f.call('/api/game?view=invest',p)).json()).invest.quotes;
+ f.store(p.id,w=>{w.playerXp=playerXpAt(15);w.mine={skills:{gdInvest:true}}});
+ const before=await quotes();
+ assert.equal((await api(cmd,'https://other.example')).status,403);
+ const initial=await (await api()).json();
+ assert.equal(initial.rows.length,6);
+ for(const bad of [{symbol:'xxx'},{direction:'bad'},{direction:'clear'},{strength:3},{strength:-1},{minutes:60},{revision:1},{requestId:''},{price:1}]){
+  assert.equal((await api({...cmd,...bad})).status,400);
+ }
+ const action=async body=>{
+  const r=await api(body);assert.equal(r.status,200);
+  return (await r.json()).rows.find(r=>r.symbol===cmd.symbol);
+ };
+ const row=await action(cmd);
+ assert.equal(row.price,before.POB.prices.at(-1));
+ assert.equal(row.event.end-row.event.start,12);
+ assert.equal(row.revision,cmd.requestId);
+ const during=await quotes();
+ assert.deepEqual(during.POB.event,row.event);
+ assert.deepEqual(during.POB.prices,before.POB.prices);
+ assert.equal('revision' in during.POB,false);
+ assert.deepEqual(during.RBY,before.RBY);
+ t.mock.timers.setTime(now+10000);
+ assert.deepEqual((await action(cmd)).event,row.event);
+ assert.equal((await api({...cmd,requestId:crypto.randomUUID()})).status,409);
+ t.mock.timers.setTime(now+120000);
+ assert.equal((await quotes()).POB.event,undefined);
+ assert.equal((await action(cmd)).event,undefined);
+ const wild=await action({...cmd,revision:row.revision,direction:'wild',requestId:crypto.randomUUID()});
+ const down=await action({...cmd,revision:wild.revision,direction:'down',requestId:crypto.randomUUID()});
+ assert.equal(down.event.direction,'down');
+ const stop={symbol:'POB',direction:'clear',requestId:crypto.randomUUID(),revision:down.revision};
+ assert.equal((await action(stop)).event,undefined);
+ assert.equal((await quotes()).POB.event,undefined);
+ account.discordUser='123456789012345679';
+ await f.open();
+ assert.equal((await api()).status,403);
+ assert.equal((await api(cmd)).status,403);
+});
+
+test('GDInvest preserves the old two-hour chart and last price on upgrade',async()=>{
+ const {exchange}=await import('../server/gd-invest.mjs');
+ const {listings}=await import('../web/invest-rules.js');
+ const f=fixture(),now=1_800_000_000_000;
+ const old=Object.fromEntries(listings.map(({symbol,base})=>[symbol,{prices:Array.from({length:241},(_,i)=>base+i),held:2,momentum:0}]));
+ f.sqlite.prepare('INSERT INTO game_market(id,tick,quotes) VALUES(1,?,?)').run(now/30000,JSON.stringify(old));
+ const market=await exchange(f.DB,now);
+ assert.equal(market.tick,now/10000);
+ for(const {symbol} of listings){
+  const a=market.quotes[symbol];
+  assert.equal(a.prices.length,721);
+  assert.deepEqual(a.prices.filter((v,i)=>i%3===0),old[symbol].prices);
+  assert.equal(a.held,2);
+ }
+ assert.deepEqual(await exchange(f.DB,now+9999),market);
+ const later=await exchange(f.DB,now+86400000);
+ assert.equal(later.quotes.SLV.prices.length,721);
+});
+
+test('GDInvest steers prices gradually and keeps big swings within guardrails',async()=>{
+ const {advanceMarket}=await import('../server/market-motion.mjs');
+ const {listings}=await import('../web/invest-rules.js');
+ const steer=direction=>{
+  const quotes={GDK:{prices:[52000],momentum:0,event:{direction,strength:2,start:0,end:12}}};
+  advanceMarket(quotes,1,12,{},()=>.5);
+  assert.equal(quotes.GDK.event,undefined);
+  return quotes.GDK.prices;
+ };
+ const up=steer('up'),down=steer('down');
+ assert.ok(up.at(-1)>78000&&down.at(-1)<31000);
+ assert.ok(up[1]<55500&&down[1]>48500);
+ let seed=42;
+ const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
+ const quotes={};
+ let rallies=0,dips=0,steady=0;
+ for(let batch=0;batch<120;batch++){
+  advanceMarket(quotes,batch*720+1,720,{},rng);
+  for(const {symbol,base,volatility} of listings){
+   const a=quotes[symbol].prices;
+   assert.ok(a.every((price,i)=>price>=base*.3&&price<=base*3&&(!i||Math.abs(price-a[i-1])<=(.045+2*volatility)*a[i-1]+.501)));
+   for(let i=90;i<=720;i+=90){
+    if(symbol==='POB'&&a[i]/a[i-90]>=1.5)rallies++;
+    if(symbol==='POB'&&a[i]/a[i-90]<=.5)dips++;
+    if(symbol==='GDK'&&a[i]/a[i-90]>=1.5)steady++;
+   }
+  }
+ }
+ assert.ok(rallies>15&&rallies<150&&dips>0&&steady<rallies);
 });
 
 test('GDInvest stays private by default, economy privacy removes server fields, ledger stays private',async()=>{

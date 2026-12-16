@@ -1,47 +1,75 @@
-import {one,reject} from './game-http.mjs';
-import {listings,marketInterval,orderTotal,positionLimit,portfolio} from '../web/invest-rules.js';
+import {one,reject,isUuid} from './game-http.mjs';
+import {listings,marketInterval,marketSamples,eventMinutes,eventDirections,eventStrengths,orderTotal,positionLimit,portfolio} from '../web/invest-rules.js';
 import {skillOwned,settleMine} from '../web/mine-economy.js';
 import {changeCoins} from '../web/coin-economy.js';
+import {advanceMarket} from './market-motion.mjs';
 
-const samples=241;
-function advance(quotes,steps,held){
- // Server-only shocks, a common market factor, momentum and soft mean reversion.
- // Even all the holders together can shift fair value by at most 4%.
- const words=crypto.getRandomValues(new Uint32Array(steps*(listings.length*2+1)));
- let i=0;
- const noise=()=>words[i++]/2**31-1;
- for(let t=0;t<steps;t++){
-  const market=noise();
-  for(const {symbol,base,volatility} of listings){
-   const q=quotes[symbol]??={prices:[base],momentum:0};
-   const prev=q.prices.at(-1);
-   q.held=held[symbol]||0;
-   const anchor=base*(1+.04*Math.tanh(q.held/(positionLimit*4)));
-   q.momentum=q.momentum*.82+volatility*noise()*.26;
-   const shift=(anchor/prev-1)*.022+q.momentum+volatility*(.45*market+.9*noise());
-   const limit=volatility*2;
-   q.prices.push(Math.max(Math.round(.55*base),Math.min(Math.round(1.6*base),Math.round(prev*(1+Math.max(-limit,Math.min(limit,shift)))))));
-  }
+// Keep every old 30-second close and the most recent fill price. Interpolate
+// only the historical graph, never fills, unit counts or cost bases.
+function restore(quotes,tick){
+ if(!quotes.GDK)return null;
+ if(quotes.GDK.stepMs===marketInterval)return tick;
+ const multiple=30000/marketInterval;
+ for(const {symbol} of listings){
+  const q=quotes[symbol],prev=q.prices;
+  q.prices=[prev[0]];
+  for(let i=1;i<prev.length;i++)for(let j=1;j<=multiple;j++)
+   q.prices.push(Math.round(prev[i-1]+(prev[i]-prev[i-1])*j/multiple));
  }
- for(const q of Object.values(quotes))q.prices=q.prices.slice(-samples);
+ return tick*multiple;
 }
 
-// One persisted series for every account. A tick needs no timer or open app.
-// Competing readers discard their candidate unless they win the compare-and-swap.
-export async function exchange(db,now=Date.now()){
+// Compare the quotes too. An owner event can be saved between two reads
+// without changing the current price or invalidating a pending order.
+export async function exchange(db,now=Date.now(),command=null){
  const tick=Math.floor(now/marketInterval);
- for(let tries=0;tries<4;tries++){
+ for(let tries=0;tries<6;tries++){
   const row=await one(db,'SELECT tick,quotes FROM game_market WHERE id=1');
   const quotes=row?JSON.parse(row.quotes):{};
-  if(row&&row.tick>=tick)return {tick:row.tick,quotes};
-  const {results}=await db.prepare('SELECT symbol,sum(units) AS units FROM game_market_holdings GROUP BY symbol').bind().all();
-  advance(quotes,row?Math.min(samples,tick-row.tick):samples-1,Object.fromEntries(results.map(r=>[r.symbol,r.units])));
+  const previous=row?restore(quotes,row.tick):null;
+  if(!command&&previous!==null&&previous>=tick&&quotes.GDK.stepMs===marketInterval)
+   return {tick:previous,quotes};
+  const current=Math.max(previous??tick,tick);
+  const steps=previous===null?marketSamples-1:Math.min(marketSamples,current-previous);
+  if(steps){
+   const {results}=await db.prepare('SELECT symbol,sum(units) AS units FROM game_market_holdings GROUP BY symbol').bind().all();
+   advanceMarket(quotes,current-steps+1,steps,Object.fromEntries(results.map(r=>[r.symbol,r.units])));
+  }
+  quotes.GDK.stepMs=marketInterval;
+  if(command){
+   const {symbol,direction,strength,minutes,requestId,revision}=command;
+   const q=quotes[symbol];
+   if(q.revision!==requestId){
+    if(revision!==(q.revision??null))reject('This listing changed. Refresh the market controls.',409);
+    if(direction==='clear')delete q.event;
+    else q.event={direction,strength,start:current,end:current+minutes*60000/marketInterval};
+    q.revision=requestId;
+   }
+  }
   const json=JSON.stringify(quotes);
-  const result=row?await db.prepare('UPDATE game_market SET tick=?,quotes=? WHERE id=1 AND tick=?').bind(tick,json,row.tick).run():
-   await db.prepare('INSERT OR IGNORE INTO game_market(id,tick,quotes) VALUES(1,?,?)').bind(tick,json).run();
-  if(result.meta.changes===1)return {tick,quotes};
+  const result=row?await db.prepare('UPDATE game_market SET tick=?,quotes=? WHERE id=1 AND tick=? AND quotes=?').bind(current,json,row.tick,row.quotes).run():
+   await db.prepare('INSERT OR IGNORE INTO game_market(id,tick,quotes) VALUES(1,?,?)').bind(current,json).run();
+  if(result.meta.changes===1)return {tick:current,quotes};
  }
  reject('Market refreshing. Try again.',409);
+}
+
+export async function marketControls(db,input){
+ if(input!==undefined){
+  if(!input||typeof input!=='object'||Array.isArray(input))reject('Choose a market event.');
+  const {symbol,direction,minutes,strength,requestId,revision}=input;
+  const clear=direction==='clear';
+  const allowed=clear?['symbol','direction','requestId','revision']:['symbol','direction','requestId','revision','minutes','strength'];
+  if(!listings.some(item=>item.symbol===symbol)||!isUuid(requestId)||!(revision===null||isUuid(revision))||
+     !clear&&(typeof direction!=='string'||!Object.hasOwn(eventDirections,direction)||!eventMinutes.includes(minutes)||
+      !Number.isInteger(strength)||strength<0||strength>=eventStrengths.length)||
+     Object.keys(input).some(k=>!allowed.includes(k)))reject('Choose a listing, direction, strength and duration.');
+ }
+ const {tick,quotes}=await exchange(db,Date.now(),input);
+ return {tick,rows:listings.map(({symbol})=>{
+  const {prices,revision,event}=quotes[symbol];
+  return {symbol,price:prices.at(-1),revision:revision??null,event};
+ })};
 }
 function checkAccess(w){
  if(!skillOwned(w.mine,'gdInvest'))reject('Unlock GDInvest upgrade!',403);
@@ -51,7 +79,7 @@ export async function marketView(db,w){
  const {tick,quotes}=await exchange(db);
  const now=Date.now();settleMine(w,now);
  return {tick,now,next:(tick+1)*marketInterval,quotes:Object.fromEntries(listings.map(({symbol})=>{
-  const {prices,held}=quotes[symbol];return [symbol,{prices,held}];
+  const {prices,held,event}=quotes[symbol];return [symbol,{prices,held,event}];
  })),coins:w.coins,book:w.invest||{}};
 }
 export async function profilePortfolio(db,w){

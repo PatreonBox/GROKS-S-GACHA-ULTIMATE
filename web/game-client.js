@@ -316,6 +316,8 @@ export function setupGameAdmin(sound){
   finally{button.disabled=false;}
  });
  setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
+  market:command=>command?queue(()=>submit('/api/game?view=admin-market',command)):
+   exchange('/api/game?view=admin-market',{signal:AbortSignal.timeout(10000)}),
   launch:command=>exchange('/api/game?view=launch-reset',command?{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)
   }:{}),

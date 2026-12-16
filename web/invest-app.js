@@ -2,7 +2,7 @@ import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {gameCommand,gameRead} from './game-client.js';
 import {compactStat} from './display-numbers.js';
-import {listings,orderTotal,portfolio,positionLimit,marketInterval} from './invest-rules.js';
+import {listings,orderTotal,portfolio,positionLimit,marketInterval,marketRanges,eventDirections,eventStrengths} from './invest-rules.js';
 
 const image=item=>`<img src="${item.icon}" alt="">`;
 const number=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
@@ -15,23 +15,26 @@ function points(values,w,h){
  const hi=Math.max(...values),lo=Math.min(...values);
  return values.map((v,i)=>[+(w*i/(values.length-1)).toFixed(2),+(h-(hi===lo?h/2:h*(v-lo)/(hi-lo))).toFixed(2)].join(',')).join(' ');
 }
-function ticker(item,prices,selected){
- const values=prices.slice(-31),last=values.at(-1),diff=change(last,values[0]);
+function ticker(item,{prices,event},selected,range){
+ const values=prices.slice(-range),last=values.at(-1),diff=change(last,values[0]);
  return `<button class="gi-asset" data-symbol="${item.symbol}" aria-pressed="${selected}">
-  ${image(item)}<span>${item.name}<small>${item.symbol} · ${item.type}</small></span>
+  ${image(item)}<span>${item.name}<small>${item.symbol} · ${item.type}</small>${event?'<em>'+eventDirections[event.direction]+'</em>':''}</span>
   <svg class="gi-${tone(diff)}" viewBox="-2 -2 84 36" aria-hidden="true"><polyline points="${points(values,80,32)}"/></svg>
   <b>${number(last)}<small class="gi-${tone(diff)}">${pct(diff)}</small></b></button>`;
 }
 function chart(item,values,tick,held){
  const last=values.at(-1),diff=change(last,values[0]),high=Math.max(...values),low=Math.min(...values);
  const path=points(values,600,194);
+ const y=n=>high===low?97:194*(high-n)/(high-low);
  return `<div class="gi-chart-title">${image(item)}<h3>${gdText(item.name)}</h3>
   <strong>${number(last)} <small class="gi-${tone(diff)}">${pct(diff)}</small></strong></div>
   <div class="gi-plot gi-${tone(diff)}">
   <svg viewBox="0 -8 600 212" preserveAspectRatio="none" role="img" aria-label="${item.name}, low ${low}, high ${high}, last ${last} coins">
    <defs><linearGradient id="gi-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".45"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
    <path d="M0 0H600M0 97H600M0 194H600M150 0V194M300 0V194M450 0V194" stroke="#aaddff30" fill="none"/>
+   <line x1="0" y1="${y(values[0])}" x2="600" y2="${y(values[0])}" stroke="#fff9" stroke-dasharray="5 5"/>
    <polygon points="0,202 ${path} 600,202" fill="url(#gi-fill)"/><polyline points="${path}"/>
+   <circle cx="600" cy="${y(last)}" r="4.5" stroke="#fff" stroke-width="2" fill="currentColor"/>
   </svg>
   <span>${number(high)}</span><span>${number((high+low)/2)}</span><span>${number(low)}</span>
   <output hidden></output></div>
@@ -60,18 +63,19 @@ export function openInvest(applyWallet,sound){
   <strong data-gi-time>Connecting…</strong><button class="iconbtn" aria-label="Close GDInvest" data-close>${ico('x')}</button></div>
   <div class="gi-scroll"><div class="gi-nav">${['Market','Portfolio','Activity'].map(tab=>`<button class="outline" data-page="${tab}">${gdText(tab)}</button>`).join('')}<b data-gi-cash></b></div>
   <div data-gi-market><div class="gi-quotes"></div><div class="gi-main">
-  <div class="gi-ranges">${[[31,'15 min'],[121,'1 hour'],[241,'2 hours']].map(([n,t])=>`<button data-range="${n}">${t}</button>`).join('')}</div>
+  <div class="gi-ranges">${marketRanges.map(([n,t])=>`<button data-range="${n}">${t}</button>`).join('')}</div>
+  <p data-gi-event hidden></p>
   <div data-chart></div>
   <div class="gi-order"><div data-position></div><div class="gi-fields"><label>Units <input type="number" min="1" step="1" value="1" inputmode="numeric"></label>
    <button data-qty="10">10%</button><button data-qty="50">50%</button><button data-qty="100">Max buy</button><button data-qty="owned">All held</button></div>
    <div class="gi-execute"><button class="primary" data-side="buy"></button><button class="outline" data-side="sell"></button></div></div>
   </div></div><div data-gi-report hidden></div>
   <p role="status"></p>
-  <details><summary>How the global market works</summary><p>Everyone trades at the same server price. Prices move every 30 seconds with market trends, individual swings and a small influence from global holdings. Crypto usually moves faster. The first chart uses simulated price history.</p>
+  <details><summary>How the global market works</summary><p>Everyone trades at the same server price. Prices move every ${marketInterval/1000} seconds. Global demand, momentum and occasional bursts move each listing. Crypto usually swings further. A marked owner event can push a price up or down or increase volatility. The direction is never guaranteed. The dashed line marks the start of the selected period. A new market begins with simulated history.</p>
   <p>Orders fill immediately with a 0.25% fee rounded up, included in both quotes. Max buy uses your available coins. All held selects your full position. Limit of 10M units per asset. Only game coins are used.</p></details></div>`;
  document.body.append(dialog);dialog.showModal();
  const q=s=>dialog.querySelector(s),status=q('[role=status]'),input=q('input');
- let data,asset=listings[0],page='Market',range=31,deadline=0,busy=false,loading=false,timer,request;
+ let data,asset=listings[0],page='Market',range=marketRanges[1][0],deadline=0,busy=false,loading=false,timer,request;
  const price=()=>data.quotes[asset.symbol].prices.at(-1);
  const owned=()=>data.book.positions?.[asset.symbol]?.units||0;
  function maximum(){
@@ -101,9 +105,15 @@ export function openInvest(applyWallet,sound){
    ${image(listings.find(s=>s.symbol===r.symbol))}<div>${r.side==='sell'?'Sold':'Bought'} ${number(r.units)} ${r.symbol}<small>${new Date(r.at).toLocaleString()} · ${number(r.price)} each</small></div>
    <div>${number(r.total)} coins<small>Fee ${number(r.fee)} ${r.side==='sell'?' · P&amp;L '+gain(r.profit):''}</small></div></div>`).join('')||'<p>No trades yet.</p>');return;
   }
-  q('.gi-quotes').innerHTML=listings.map(item=>ticker(item,data.quotes[item.symbol].prices,item===asset)).join('');
+  q('.gi-quotes').innerHTML=listings.map(item=>ticker(item,data.quotes[item.symbol],item===asset,range)).join('');
   for(const b of dialog.querySelectorAll('[data-range]'))b.setAttribute('aria-pressed',String(+b.dataset.range===range));
   const series=data.quotes[asset.symbol],values=series.prices.slice(-range);
+  const event=series.event,notice=q('[data-gi-event]');
+  notice.hidden=!event;
+  if(event){
+   const seconds=(event.end-data.tick)*marketInterval/1000;
+   notice.textContent='Owner event · '+eventStrengths[event.strength]+' '+eventDirections[event.direction].toLowerCase()+' · '+(seconds>=60?Math.floor(seconds/60)+'m ':'')+(seconds%60?seconds%60+'s ':'')+'left';
+  }
   q('[data-chart]').innerHTML=chart(asset,values,data.tick,series.held);
   const plot=q('.gi-plot svg'),label=q('.gi-plot output');
   plot.onpointermove=e=>{
@@ -117,13 +127,14 @@ export function openInvest(applyWallet,sound){
   preview();
  }
  async function refresh(){
-  if(busy||loading||!dialog.open)return;
-  loading=true;clearTimeout(timer);
+  if(busy||loading||!dialog.open||document.hidden)return;
+  loading=true;clearTimeout(timer);preview();
+  const started=Date.now();
   request=new AbortController();
   try{
-   const snapshot=await gameRead('invest',{},request.signal);
+   const snapshot=await gameRead('invest',{},AbortSignal.any([request.signal,AbortSignal.timeout(10000)]));
    if(!dialog.open)return;
-   data=snapshot;deadline=Date.now()+snapshot.next-snapshot.now;
+   data=snapshot;deadline=Date.now()+snapshot.next-snapshot.now-(Date.now()-started)/2;
    if(status.dataset.error){status.textContent='';delete status.dataset.error}
   }catch(error){deadline=0;status.textContent=error.message+' Retrying…';status.dataset.error='1'}
   finally{
@@ -161,11 +172,14 @@ export function openInvest(applyWallet,sound){
  };
  const time=q('[data-gi-time]');
  const countdown=setInterval(()=>{
+  if(document.hidden)return;
   const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
   time.textContent=remaining?'Global · '+remaining+'s':loading?'Syncing…':'Reconnecting…';
-  if(!remaining&&data)preview();
+  if(!remaining&&data&&q('[data-side]:enabled'))preview();
  },500);
- dialog.onclose=()=>{clearTimeout(timer);clearInterval(countdown);request?.abort();dialog.remove()};
+ const visibility=()=>{if(document.hidden)clearTimeout(timer);else refresh()};
+ document.addEventListener('visibilitychange',visibility);
+ dialog.onclose=()=>{document.removeEventListener('visibilitychange',visibility);clearTimeout(timer);clearInterval(countdown);request?.abort();dialog.remove()};
  render();refresh();
  return dialog;
 }

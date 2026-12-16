@@ -1,3 +1,4 @@
+import {setupMarketAdmin} from './market-admin.js';
 import {gameConfirm} from './game-confirm.js';
 import {compactStat,currencyLimit,exactAmount} from './display-numbers.js';
 import {housePlan,kingdomStats,maxTowerLevel} from './kingdom-rules.js';
@@ -57,7 +58,7 @@ function luckControls(root,save){
  },busy(value){blocked=value;syncControls();}};
 }
 
-export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,playtest,maintenance,launch,arena}){
+export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,moderate,playtest,maintenance,launch,arena,market}){
  const amountRules={coins:{min:0,max:coinLimit,step:.1},
   demonKeys:{min:1,max:keyLimit,step:1},
   level:{min:0,max:maxPlayerLevel,step:1},
@@ -168,9 +169,11 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   accessControls.disabled=value||!gameAccess;
   paintKingdom();
  }
+ const marketPane=setupMarketAdmin(panel,market,canOpen);
  function selectPane(name){
   for(const tab of panel.querySelectorAll('[data-admin-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.adminTab===name));
   for(const pane of panel.querySelectorAll('[data-admin-pane]'))pane.hidden=pane.dataset.adminPane!==name;
+  marketPane(name);
  }
  function showTarget(player){
   selected=player;target.hidden=!player;closeBanForm();closePlayerReset();
@@ -455,7 +458,7 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   if(tab.dataset.adminTab==='maintenance')updateAccess();
   else if(tab.dataset.adminTab==='playtest')updateTesters();
   else if(tab.dataset.adminTab==='arena')loadArena();
-  else if(tab.dataset.adminTab!=='players')loadBalances();
+  else if(!['players','market'].includes(tab.dataset.adminTab))loadBalances();
  });
  setInterval(()=>{if(panel.open&&!kingdomEdit.closest('section').hidden)paintKingdom();},1000);
  window.addEventListener('keydown',event=>{

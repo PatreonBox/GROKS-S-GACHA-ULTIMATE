@@ -88,3 +88,29 @@ body .player-dialog .player-stats>.gi-portfolio{background:#112647;border:2px so
 body .player-dialog .gi-portfolio dd{display:block;font-size:16px}
 body .player-dialog .gi-portfolio dt{margin-bottom:10px}
 #playerSettings .profile-sharing{display:grid;gap:8px}
+.gi-asset em,.gi-dialog [data-gi-event]{color:#ffe679;background:#523949;font:800 12px/1.4 system-ui;border-radius:5px;padding:2px 6px}
+.gi-asset em{display:block;width:fit-content;margin:3px auto 0 0}
+.gi-dialog [data-gi-event]{padding:6px 10px;text-align:center;border:1px solid #d89054}
+.gi-ranges{flex-wrap:wrap}
+#adminTools .gi-listings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-block:12px}
+#adminTools [data-ticker]{display:grid;grid-template-columns:32px auto;gap:2px 9px;align-items:center;justify-items:start;border-radius:9px;padding:10px;background:#112340;border:2px solid #547cb3;color:#ecf6ff;font:700 15px/1.3 system-ui}
+#adminTools [data-ticker] img{width:32px;height:32px;object-fit:contain;grid-row:1/3}
+#adminTools [data-ticker] span{color:#ffe785;font-size:14px}
+#adminTools [data-ticker] small{grid-column:1/-1;text-align:left;color:#bbd5ec;font-size:12px}
+#adminTools [data-ticker][aria-pressed=true]{background:#1b504e;border-color:#b7ff59}
+#adminTools [data-ticker][data-live] small{color:#ffe47d}
+.gi-control fieldset{min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px;margin:0;background:#081c35;border:1px solid #456ba1;border-radius:9px}
+.gi-control label{display:grid;gap:6px;font-size:15px}
+.gi-control select{min-width:0;width:100%;border:2px solid #547db3;border-radius:7px;background:#112548;color:#fff;padding:7px;font-size:16px}
+.gi-control :is(div,p){grid-column:1/-1;margin:0}
+.gi-control div{display:flex;gap:10px;flex-wrap:wrap}
+.gi-control button{flex:1;min-height:42px;font-size:15px}
+#adminTools [data-admin-pane=market] [role=status]{color:#ffe785}
+@media(max-width:560px){
+ #adminTools .gi-listings{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gi-control fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gi-control label:first-child{grid-column:1/-1}
+ .gi-dialog .gi-ranges{gap:4px;justify-content:stretch}
+ .gi-dialog .gi-ranges button{flex:1;padding-inline:2px}
+ .gi-asset em{margin-inline:auto}
+}

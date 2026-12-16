@@ -1,5 +1,5 @@
 import {mineWalletRate} from '../web/mine-economy.js';
-import {marketView,fillOrder,profilePortfolio} from './gd-invest.mjs';
+import {marketView,marketControls,fillOrder,profilePortfolio} from './gd-invest.mjs';
 import {armySeries} from '../web/army-trilogy.js';
 import {publicGameStats,equippedLook} from '../web/profile-cosmetics.js';
 import {maxKingdom} from './kingdom-admin.mjs';
@@ -642,6 +642,11 @@ export function gameRoutes(readJson,hasArt){
    }
    if(isTransfer&&!account.browserSaveTransfer)reject('Browser save imports are closed. Use your online save.',403);
    const session=await identity(request,db,initial,owner);
+   if(url.pathname==='/api/game'&&view==='admin-market'){
+    if(!admin)reject('Only the game owner can manage market events.',403);
+    const input=request.method==='POST'?await readBody(request,1024):undefined;
+    return json(await marketControls(db,input));
+   }
    if(url.pathname==='/api/game'&&view==='community'){
     if(!admin)reject(comingSoon,403);
     if(request.method!=='POST')reject('Method not supported.',405);
