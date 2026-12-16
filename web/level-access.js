@@ -19,6 +19,7 @@ export const features={
  army:{level:8,name:'Army mode',href:'#battle/army',icon:'battle',detail:'Deploy a squad in real-time battles.'},
  cubes:{level:8,name:'Cube shop',href:'#economy/cubes',icon:'box',art:'/assets/ui/cube-shop-bag.webp',detail:'Buy cubes with Mana Orbs earned in your Kingdom.'},
  upgrades:{level:10,name:'Gem Upgrades',href:'#economy/upgrades',icon:'spark',art:'/assets/ui/gem-upgrades.png',detail:'Upgrade Gacha Luck and your chance to draw an extra card.'},
+ clans:{level:10,name:'Clans',href:'#economy/mine',art:'/community-art/shield.webp',detail:'Join or create a clan in Economy.'},
  trading:{level:15,name:'Trading',href:'#trading',icon:'trade',detail:'Find players and exchange cards at Level 15.'},
  towerExpansion:{level:15,name:'Tower Level 3',href:'#kingdom',icon:'tower',detail:'Complete the Tower Level 2 buildings and upgrade your three-lot Kingdom.'},
  demonPro:{level:7,name:'Pro Demon banner',href:'#gacha/demon',icon:'demon',art:'/assets/faces/demon-hard.webp',detail:'Spend five Demon Keys per draw for higher premium rarity odds.'}

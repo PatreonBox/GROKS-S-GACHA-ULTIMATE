@@ -123,9 +123,23 @@ export function designer(node,c,hero,confirm,save,fail){
  };
  apply.onclick=async()=>{
   const request=payment;
-  const items=[icon!==current?'icon ('+iconGems+' gems)':'',request.keys?'frame ('+frameGems+' gems and '+frameKeys+' Demon Keys)':'',request.upload?'image ('+bannerGems.toLocaleString('en-US')+' gems)':''].filter(Boolean);
-  const warning=request.upload?' This replaces the saved image. Inappropriate banners can get your clan banned. Only upload images you have permission to use.':'';
-  if(await confirm((items.length?'Buy '+items.join(' + ')+' for '+request.gems.toLocaleString('en-US')+' gems'+(request.keys?' and '+request.keys+' Demon Keys':'')+'?':'Apply this style for free?')+warning))save(request);
+  const items=[];
+  if(request.icon!==current)items.push(['icon',clanIcons.find(([id])=>id===request.icon)[1]]);
+  if(request.keys)items.push(['frame',frames.find(([id])=>id===request.frame)[1]]);
+  if(request.upload)items.push(['banner','Custom banner']);
+  const title=!items.length?'Apply style':items.length>1?'Buy style':'Buy '+items[0][0];
+  const preview=document.createElement('div');
+  preview.className='clan-sample';
+  preview.style.cssText=$('.clan-preview .club-hero').style.cssText;
+  preview.dataset.banner=c.config.banner||'';
+  const emblem=$('.clan-preview .club-hero>img').cloneNode();
+  const caption=document.createElement('b');
+  caption.textContent=items.map(([,label])=>label).join(' + ')||c.name;
+  preview.append(emblem,caption);
+  preview.insertAdjacentHTML('beforeend',trim(request.frame));
+  const warning=request.upload?'This replaces your saved image. Only upload images you can use. Inappropriate banners can get your clan banned.':'';
+  if(await confirm(warning,{title,preview,art:items.length?'shopBag':'paintbrush',
+   cost:request,accept:items.length?'Buy':'Apply'}))save(request);
  };
  display();
  return ()=>{loadId++;bitmap?.close();bitmap=null};

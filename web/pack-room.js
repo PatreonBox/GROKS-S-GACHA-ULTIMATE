@@ -338,7 +338,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  const isEconomy=()=>['mine','upgrades','cubes','soon'].includes(view);
  function clanStatus(){
-  return wallet?.clanBonus?'My clan':playerLevel<16?'Lv '+playerLevel+' / 16':'Find a clan';
+  return wallet?.clanBonus?'My clan':playerLevel<features.clans.level?'Lv '+playerLevel+' / '+features.clans.level:'Find a clan';
  }
  function sectionNav(){
   const economy=isEconomy(),category=economy?'economy':'gacha';

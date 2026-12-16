@@ -1,3 +1,4 @@
+import {features} from './level-access.js';
 import {emojiInput} from './emojis.js';
 import {clanIcon} from './clan-frames.js';
 import {designer,bannerStyle,bannerPath,trim} from './clan-designer.js';
@@ -6,6 +7,7 @@ import {gdText} from './gd-text.js';
 import {compactStat} from './display-numbers.js';
 import {cardFace} from './card-print.js';
 
+const clanLevel=features.clans.level;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=name=>name==='mail'?'<img class="gd-ui-icon" src="/interface-art/friends/messages.png" alt="">':name==='gem'?'<img class="gd-ui-icon" src="/assets/packs/gem.png" alt="Gems">':
  name==='shield'||name==='clock'?`<img class="gd-ui-icon" src="/community-art/${name}.${name==='shield'?'webp':'png'}" alt="">`:ico(name);
@@ -96,7 +98,7 @@ function joinButton(c,data){
  if(c.id===data.clan?.id)return action('home','My clan','right',true);
  if(data.clan)return '';
  const reason=data.cooldown?'On cooldown':c.count>=c.capacity?'Full':!c.invited&&c.config.visibility!=='public'?'Invite only':
-  data.level<16?'Level '+data.level+' / 16':c.missing?.length?'Requirements unmet':'';
+  data.level<clanLevel?'Level '+data.level+' / '+clanLevel:c.missing?.length?'Requirements unmet':'';
  return action('join',reason||(c.invited?'Accept invite':'Join'),reason?'lock':null,!reason,
   `data-id="${c.id}" ${reason?'disabled':''}`);
 }
@@ -104,7 +106,7 @@ function browse(data,q){
  return `${!data.clan&&data.cooldown?cooldownNote:''}<form data-form="search" class="club-find"><label class="community-search">${icon('search')}<input name="q" aria-label="Find a clan" value="${esc(q)}" maxlength="40" placeholder="Find a clan"></label>
   <button class="primary">Search</button></form>
   <div class="club-cards">${data.list.map(c=>`<div>${hero(c)}<div class="club-entry">
-   <span>${Object.keys(minima).filter(k=>c.config[k]).map(k=>'<span class="'+(c.missing?.includes(k)?'club-unmet':'')+'">'+minima[k]+' '+compactStat(c.config[k])+'+</span>').join(' · ')||(data.level<16?'Unlocks at level 16':c.config.visibility==='public'?'Open to join':'Invitation required')}</span>
+   <span>${Object.keys(minima).filter(k=>c.config[k]).map(k=>'<span class="'+(c.missing?.includes(k)?'club-unmet':'')+'">'+minima[k]+' '+compactStat(c.config[k])+'+</span>').join(' · ')||(data.level<clanLevel?'Unlocks at level '+clanLevel:c.config.visibility==='public'?'Open to join':'Invitation required')}</span>
    ${flag(c)}${c.invited&&!data.clan?action('dismiss','Decline',null,false,`data-id="${c.id}"`):''}${joinButton(c,data)}
   </div></div>`).join('')||empty(q?'No matching clans':'No clans yet')}</div>`;
 }
@@ -144,7 +146,7 @@ function clanForm(c,level){
  <h3>${gdText('Entry requirements','gold')}</h3>
  <div class="club-fields club-min">${Object.entries(minima).map(([k,title])=>`<label>${title}<input type="number" name="${k}" min="0" step="1" value="${config[k]||0}" required></label>`).join('')}</div>
  <div class="club-price">${edit?'':label(1500,'gem')+label(100000000,'coin')+label(3,'demonKey')}
- <button class="primary" ${level<16&&!edit?'disabled':''}>${gdText(edit?'Save settings':level<16?'Unlocks at level 16':'Create clan')}</button></div>
+ <button class="primary" ${level<clanLevel&&!edit?'disabled':''}>${gdText(edit?'Save settings':level<clanLevel?'Unlocks at level '+clanLevel:'Create clan')}</button></div>
  ${edit?'':'<p>Start with 10 member slots. The creation fee is paid from your game wallet.</p>'}</form>`;
 }
 function settingsPage(data){
@@ -163,13 +165,23 @@ function manage(c,m){
  ${above>=3?Object.keys(roleNames).slice(0,above).map(role=>`<div class="permission-row">${action('role',roleNames[role],null,role===m.role,`data-role="${role}" ${role===m.role?'disabled':''}`)}<span>${permissions[role]}</span></div>`).join(''):''}
  <footer>${action('kick','Kick','exit')}${action('ban','Ban','lock')}${above===4?action('transfer','Transfer ownership','crown'):''}</footer></section>`;
 }
-function confirmAction(text,required=''){
+function costRow({gems,keys,coins}){
+ const prices=[[gems,'gem','gems'],[coins,'coin','coins'],[keys,'demonKey','Demon Keys']]
+  .filter(([amount])=>amount).map(([amount,key,name])=>`<span title="${name}">${icon(key)}${key==='coin'?compactStat(amount):amount.toLocaleString('en-US')}<span class="gd-text-label"> ${name}</span></span>`);
+ return `<div class="confirm-cost">${prices.length?prices.join(''):'Free'}</div>`;
+}
+function confirmAction(text,{required='',title='Confirm',art='shield',accept='Confirm',cost,preview}={}){
  return new Promise(resolve=>{
   const box=document.createElement('dialog');
   box.className='gd-list-board community-dialog club-confirm';
-  box.innerHTML=`<form method="dialog"><h2>${gdText('Confirm','gold')}</h2><p>${esc(text)}</p>
+  box.setAttribute('aria-labelledby','clubConfirmTitle');
+  box.innerHTML=`<form method="dialog"><h2 id="clubConfirmTitle">${icon(art)}${gdText(title,'gold')}</h2>
+   ${cost?costRow(cost):''}${text?`<p>${esc(text)}</p>`:''}
    ${required?`<label>Type ${esc(required)} to confirm<input autocomplete="off" required></label>`:''}
-   <footer><button class="outline" value="cancel" formnovalidate autofocus>Cancel</button><button class="primary" value="yes">Confirm</button></footer></form>`;
+   <footer><button type="button" class="outline" value="cancel" autofocus>${icon('cross')}Cancel</button>
+   <button type="submit" class="primary" value="yes">${icon('check')}${esc(accept)}</button></footer></form>`;
+  if(preview)box.querySelector('h2').after(preview);
+  box.querySelector('[value=cancel]').onclick=()=>box.close('cancel');
   box.onclose=()=>{const ok=box.returnValue==='yes'&&(!required||box.querySelector('input').value===required);box.remove();resolve(ok);};
   box.querySelector('input')?.addEventListener('input',e=>e.target.setCustomValidity(e.target.value===required?'':'Enter the exact clan name.'));
   document.body.append(box);box.showModal();
@@ -311,7 +323,8 @@ export function openCommunity(panel,call,sound){
   if(op==='chat')return run('chat',{...values,requestId:crypto.randomUUID()});
   if(op==='invite')return run('invite',values,'home','Invite saved for 7 days.');
   for(const name in minima)values[name]=Number(values[name]);
-  if(op==='create'&&!await confirmAction('Spend 1,500 gems, 100 million coins and 3 Demon Keys to create '+values.name+'?'+warning))return;
+  if(op==='create'&&!await confirmAction('Create '+values.name+'?'+warning,
+   {title:'Create clan',cost:{gems:1500,coins:100000000,keys:3},accept:'Create'}))return;
   run(op,values,'home',op==='create'?'Clan created!':'Settings saved.');
  };
  box.onclick=async e=>{
@@ -329,12 +342,12 @@ export function openCommunity(panel,call,sound){
   if(act==='style'){page='style';paint();return}
   if(act==='dismiss')return run(act,{clan:id},'browse','Invitation declined.');
   if(act==='flag-banner'){
-   if(await confirmAction('Report this banner for inappropriate content?'))run(act,{image:id},page,'Report sent.');
+   if(await confirmAction('Report this banner for inappropriate content?',{art:'roomFlag',accept:'Report'}))run(act,{image:id},page,'Report sent.');
    return;
   }
   if(act==='ban-clan'||act==='clear-report'){
    const r=data.reports.find(row=>row.image===id),ban=act==='ban-clan';
-   if(r&&await confirmAction(ban?'Permanently disband '+r.name+' and block its name? All members will have a 48-hour wait.':'Dismiss the reports for this image?',ban?r.name:''))run(act,{image:id,confirm:r.name},'reports','Report resolved.');
+   if(r&&await confirmAction(ban?'Permanently disband '+r.name+' and block its name? All members will have a 48-hour wait.':'Dismiss the reports for this image?',{required:ban?r.name:'',art:'roomFlag',accept:ban?'Ban':'Dismiss'}))run(act,{image:id,confirm:r.name},'reports','Report resolved.');
    return;
   }
   if(section==='missions')return run('read',{},section);
@@ -356,7 +369,7 @@ export function openCommunity(panel,call,sound){
    const item=data.quests.daily.list.find(q=>q.id===quest);
    if(!item||item.refreshAt==null||data.quests.daily.refreshAt>serverTime())return;
    const warning=item.goals.some(g=>g.value>0)?' Progress on this quest will reset.':'';
-   if(await confirmAction('Replace '+item.name+' with another '+item.difficulty+' quest?'+warning+' Your next refresh will be ready in 6 hours.'))
+   if(await confirmAction('Replace '+item.name+' with another '+item.difficulty+' quest?'+warning+' Your next refresh will be ready in 6 hours.',{art:'retry',accept:'Refresh'}))
     run('refresh',{quest},'daily','Quest replaced!');
    return;
   }
@@ -364,24 +377,24 @@ export function openCommunity(panel,call,sound){
   if(act==='collect')return run('claim',{day:Number(day)},page,'Daily benefits collected!');
   if(act==='join'){
    const name=data.list.find(row=>row.id===id)?.name;
-   if(name&&await confirmAction('Join '+name+'?'+warning))run('join',{clan:id},'home','Joined clan!');
+   if(name&&await confirmAction('Join '+name+'?'+warning,{accept:'Join'}))run('join',{clan:id},'home','Joined clan!');
    return;
   }
   if(act==='remove-message')return run(act,{messageId:Number(id)},'chat','Message removed.');
   if(act==='expand'){
-   if(await confirmAction('Spend '+c.expand.gems.toLocaleString()+' of your gems for '+c.expand.slots+' more slots?'))run('expand',{capacity:c.capacity},'settings','Member limit increased.');
+   if(await confirmAction('Add '+c.expand.slots+' member slots?',{title:'Expand clan',art:'players',cost:{gems:c.expand.gems},accept:'Buy'}))run('expand',{capacity:c.capacity},'settings','Member limit increased.');
    return;
   }
   if(act==='leave'){
    const disband=c.role==='owner';
-   if(await confirmAction((disband?'Disband this clan and delete its chat? Creation costs cannot be refunded.':'Leave this clan and lose its benefits?')+warning,disband?c.name:''))run(act,{confirm:c.name},'browse','You left the clan.');
+   if(await confirmAction((disband?'Disband this clan and delete its chat? Creation costs cannot be refunded.':'Leave this clan and lose its benefits?')+warning,{required:disband?c.name:'',art:'exit',accept:disband?'Disband':'Leave'}))run(act,{confirm:c.name},'browse','You left the clan.');
    return;
   }
   if(!member||!['kick','ban','transfer','role'].includes(act))return;
   const text=act==='ban'?'Permanently ban '+member.name+'? They cannot rejoin this clan and must wait 48 hours to join another.':
    act==='kick'?'Kick '+member.name+'? They must wait 48 hours to join or create a clan.':act==='transfer'?'Make '+member.name+' owner? You will become co-owner.':
    'Make '+member.name+' a '+roleNames[role]+'? '+permissions[role];
-  if(await confirmAction(text,act==='transfer'?c.name:''))run(act,{player:member.id,role,confirm:c.name},'home','Roster updated.');
+  if(await confirmAction(text,{required:act==='transfer'?c.name:'',art:act==='transfer'?'crown':act==='ban'?'lock':'players'}))run(act,{player:member.id,role,confirm:c.name},'home','Roster updated.');
  };
  const interval=setInterval(tick,1000);
  box.onclose=()=>{clearInterval(interval);release?.();box.remove();};

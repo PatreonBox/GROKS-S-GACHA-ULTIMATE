@@ -1,3 +1,4 @@
+import {features,unlockedBetween} from './level-access.js';
 import {drillGuide} from './minigame-guide.js';
 import {catalogue} from './wiki-data.js';
 import {artwork as ART} from './wiki-art.js';
@@ -14,7 +15,7 @@ export function mountWiki({shadow,session,request,initial,go,close,sound,refresh
  const vault=session.owned.length>0;
  const D={...catalogue,drill:catalogue.drill.map(d=>({...d,...drillGuide(d.type,d)})),list:[...session.owned,...catalogue.list],
   cardCategories:catalogue.cardCategories.slice(0,vault?12:11),cardRarities:catalogue.cardRarities.slice(0,vault?13:12),
-  unlocks:catalogue.unlocks.filter(u=>vault||u.difficulty!=='Impossible')};
+  unlocks:unlockedBetween(0,Infinity).filter(u=>u!==features.soon&&(vault||u.difficulty!=='Impossible'))};
  const send=body=>request({...body,request:crypto.randomUUID()});
  let current=initial||'home',visit=0;
 const $=s=>root.querySelector(s), $$=s=>Array.from(root.querySelectorAll(s));
@@ -83,7 +84,7 @@ page('quests',0,'Quests','quests','quests','Claim up to 8 dailies and 2 weeklies
  ])+heading('Weekly quests')+para('Choose two of three Insane or Demon quests. Each includes two goals and an active-day target. Weeklies reset on Monday at 00:00 UTC. You can’t refresh them.')+
  heading('Demon Keys')+table(['Difficulty','Daily','Weekly'],[['Easy','3','–'],['Normal','4','–'],['Hard','5','–'],['Harder','8','–'],['Insane','10','50'],['Demon','15','80']])+
  note('Level bonus','XP and diamonds rise 1% per level after Level 1, up to 40%. Weeklies pay 10× the daily XP and diamonds for the same difficulty. Key amounts stay fixed.'),'daily-rewards achievements clans','daily weekly reroll refresh timers rewards keys');
-page('clans',6,'Clans','crown','clans','Find a clan under Economy. Join or create one at Level 16.',heading('Find your clan')+steps([
+page('clans',6,'Clans','crown','clans','Find a clan under Economy. Join or create one at Level '+features.clans.level+'.',heading('Find your clan')+steps([
  ['Check the requirements','Compare your level, Arena Elo, card power and tower level with the clan requirements. An invitation is required for private and invite-only clans.'],
  ['Join or create','Joining is free. Creating a clan costs 100 million coins, 1,500 diamonds and 3 Demon Keys. You can belong to one clan at a time.'],
  ['Meet your clan','Use My clan to see members, Chat to make plans and Benefits to check your next tier.']
@@ -221,7 +222,7 @@ page('faq',7,'Help & FAQ','help','menu','Quick answers about saves, missing rewa
  ['Why did I stop getting keys?','Mini Games have separate limits. Check the remaining balance inside that game. A first-clear campaign prize only pays once. Daily calendar claims advance once per UTC day.'],
  ['Why can’t I sell or merge a card?','Inspect the exact print for a star or padlock. Removing a star keeps the lock on. Check any active squad, offer or wager using the copy before unlocking it.'],
  ['Why did a trade price change?','GDInvest quotes update every ten seconds. An expired quote fails instead of filling at a new price. Read the new total before retrying and check Activity for the last completed fill.'],
- ['Where are quests and clans?','Open Quests on the main menu. Find Clans under Economy. You can browse before Level 16, then join or start your own clan.'],
+ ['Where are quests and clans?','Open Quests on the main menu. Find Clans under Economy. Browse anytime. Join or start your own clan at Level '+features.clans.level+'.'],
  ['Where did my cards go?','Sign in with the same Discord account. Check Gacha History, then clear any Favorites, Locked or difficulty filter in My Cards. Check Merge History and trade History before buying again.'],
  ['What if a screen stops responding?','Finish or reconnect to any live match first. Save and exit a supported drill. Reload the game once and check your balance and history. For a repeatable bug, include the device, screen, time and last action in the bug report. Keep account tokens private.'],
  ['How does the wiki use my account?','Your game sign-in saves bookmarks and checked goals across devices. Guides, questions and replies use your player identity. The server checks your current collection before showing a private card. A wiki edit never changes your cards, balance or level.']

@@ -1,3 +1,4 @@
+import {features} from '../web/level-access.js';
 import {designFor,customize,reportBanner,reports} from './clan-art.mjs';
 import {clanMissions,clanNotice,contribute,broadcastClan} from './clan-quests.mjs';
 import {unbannedSql} from './ban-status.mjs';
@@ -217,7 +218,7 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
   }else if(op==='create'||op==='join'){
    if(mine)reject('Leave your current clan first.',409);
    if(cooldown(sql,id,now))reject('Wait 48 hours after leaving a clan before joining or creating one.',409);
-   if(level<16)reject('Clans unlock at level 16.',403);
+   if(level<features.clans.level)reject('Clans unlock at level '+features.clans.level+'.',403);
    let clan;
    if(op==='create'){
     const name=clean(body.name,24,3),config=settings(body,0);
@@ -291,7 +292,7 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
      FROM game_profiles p LEFT JOIN game_discord_profiles d ON p.owner='discord:'||d.discord_id
      WHERE (p.player_id=? OR d.username=? COLLATE NOCASE) AND p.owner NOT LIKE 'guest:%' AND ${unbannedSql('p')}`).get(username,username);
     if(!invitee||current(sql,invitee.id)||banned(sql,clan,invitee.id)||cooldown(sql,invitee.id,now)||
-     playerProgress(invitee.xp).level<16)reject('That player cannot join right now.',409);
+     playerProgress(invitee.xp).level<features.clans.level)reject('That player cannot join right now.',409);
     if(!inviteAllowed(sql,invitee.id,id,invitee.scope))reject('This player limits clan invites.',403);
     if(info.count>=info.capacity)reject('Clan is full.',409);
     if(sql.prepare(`SELECT 1 FROM game_clan_invites WHERE clan=? AND player=? AND expires>?`).get(clan,invitee.id,now)||

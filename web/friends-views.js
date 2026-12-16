@@ -5,7 +5,7 @@ import {features} from './level-access.js';
 
 export const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const spriteNames=new Set(['friends','requests','messages','remove']);
-export const art=(key)=>spriteNames.has(key)?'<img class="social-sprite" alt="" src="/interface-art/friends/'+key+'.png">':ico(key);
+export const art=(key)=>key==='clans'?'<img class="gd-ui-icon" src="'+features.clans.art+'" alt="">':spriteNames.has(key)?'<img class="social-sprite" alt="" src="/interface-art/friends/'+key+'.png">':ico(key);
 export const count=value=>value?'<b class="social-count">'+(value>99?'99+':value)+'</b>':'';
 export const note=value=>'<p class="social-note">'+escape(value)+'</p>';
 const tabs=[['friends','Friends','friends'],['add','Add friends','requests'],['requests','Requests','tradeIncoming'],['settings','Settings','settingsCog']];
@@ -27,7 +27,7 @@ function messageButton(p,mine){
  const reason=chatStatus(p,mine);
  return button('chat',reason||'Message','messages',socialId(p)+(reason?' disabled title="Both players must allow messages"':''));
 }
-const clanInvite=(p,clan)=>clan&&p.acceptsClan&&p.level>=16?button('clan-invite','Invite to clan','kingdom',socialId(p)+' data-invite-clan="'+escape(clan)+'"'):'';
+const clanInvite=(p,clan)=>clan&&p.acceptsClan&&p.level>=features.clans.level?button('clan-invite','Invite to clan','clans',socialId(p)+' data-invite-clan="'+escape(clan)+'"'):'';
 export function profileActions({person:p,messages,clan}){
  const id=socialId(p);
  const follow=p.relation==='friend'?button('player','Friends','friends',id):

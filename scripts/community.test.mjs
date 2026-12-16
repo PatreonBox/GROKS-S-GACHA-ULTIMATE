@@ -1,3 +1,4 @@
+import {unlockedBetween} from '../web/level-access.js';
 import {contribute} from '../server/clan-quests.mjs';
 import {roomChat} from '../server/krillion.mjs';
 import {seriesData} from '../web/army-series-data.js';
@@ -46,7 +47,7 @@ test('Signed-in players can use community features. Profile picks stay scoped to
  const path='/api/game?view=community';
  assert.equal((await b.post(path,{panel:'quests',op:'read'})).quests.daily.list.length,5);
  assert.equal((await b.post(path,{panel:'clans',op:'read'})).list.length,0);
- const low=add('New player',12);
+ const low=add('New player',9);
  await low.post(path,{panel:'clans',op:'create',name:'Test',visibility:'public',admin:true},403);
  await b.post('/api/game?view=admin-market',{},403);
  assert.equal((await a.post(path,{panel:'quests'})).quests.daily.list.length,5);
@@ -68,8 +69,23 @@ test('Signed-in players can use community features. Profile picks stay scoped to
  assert.equal(b.wallet().showcaseCards,undefined);
 });
 
+test('Level 10 unlocks clan creation, invites and joining while preserving clan-specific requirements',t=>{
+ const {add}=world(t),nine=add('Scout',9),owner=add('Leader',10),ten=add('Newcomer',10),other=add('Visitor',10);
+ assert.ok(unlockedBetween(9,10).some(u=>u.name==='Clans'));
+ assert.throws(()=>nine.cmd('create',{name:'Early',visibility:'public'}),/level 10/);
+ const clan=owner.cmd('create',{name:'Daybreak',visibility:'public'}).clan.id;
+ assert.equal(nine.cmd().list[0].name,'Daybreak');
+ assert.throws(()=>nine.cmd('join',{clan}),/level 10/);
+ assert.throws(()=>owner.cmd('invite',{clan,player:nine.id}),/cannot join/);
+ owner.cmd('invite',{clan,player:ten.id});
+ assert.equal(ten.cmd().list[0].invited,true);
+ assert.equal(ten.cmd('join',{clan}).clan.id,clan);
+ owner.cmd('settings',{clan,visibility:'public',level:12});
+ assert.throws(()=>other.cmd('join',{clan}),/requirements/);
+});
+
 test('Clan access, membership costs, promotion boundaries, chat and ownership are transactional',t=>{
- const {add}=world(t),a=add('A'),b=add('B',36),c=add('C',45),d=add('D',15),poor=add('Poor',24,0,0,1499);
+ const {add}=world(t),a=add('A'),b=add('B',36),c=add('C',45),d=add('D',9),poor=add('Poor',24,0,0,1499);
  const options={name:'Starlight',visibility:'private',level:30};
  assert.throws(()=>poor.cmd('create',options));assert.equal(poor.wallet().coins,2e8);
  assert.throws(()=>d.cmd('create',options));

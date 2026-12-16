@@ -60,10 +60,46 @@ body .community-dialog .community-tools [aria-pressed=true]{background:linear-gr
 .community-dialog .community-search:focus-within{border-color:#8bf5ff}
 .community-dialog .community-search input:focus{outline:0}
 .community-search,.club-find>input{flex:1}
-body dialog.club-confirm{width:min(470px,95vw);height:auto;padding:36px;overflow:auto}
-.club-confirm form{display:grid;gap:20px}
+/* Keep the confirmation centered at its intrinsic height, even on the mobile hall layout. */
+body dialog.community-dialog.club-confirm{
+ position:fixed;inset:0;width:min(428px,94vw);height:fit-content;min-height:0;max-height:94dvh;
+ padding:calc(var(--gd-rail-height) + 5px) calc(var(--gd-rail-width) + 5px);overflow:hidden
+}
+.club-confirm form{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-height:0;margin:0;
+ overflow:auto;overscroll-behavior:contain;padding:3px 9px 9px;text-align:center;overflow-wrap:anywhere
+}
+.community-dialog.club-confirm h2{justify-content:center;font-size:clamp(20px,5.5vw,27px);gap:9px}
+.club-confirm h2 .gd-ui-icon{width:1.26em;height:1.26em}
+.club-confirm p{font-size:clamp(13px,3.4vw,15px);line-height:1.45;text-wrap:pretty}
 .club-confirm input{width:100%}
 .club-confirm label{overflow-wrap:anywhere}
+.clan-sample{
+ position:relative;display:flex;align-items:center;justify-content:center;gap:12px;
+ margin:5px 3px 1px;padding:13px 18px;min-height:65px;
+ border:2px solid #6cd4ff;border-radius:6px;box-shadow:0 3px #160a11,inset 0 2px #ffffff33;
+ color:#fff;text-shadow:0 2px 2px #04091e,0 0 5px #04091e;font-size:clamp(16px,4vw,20px)
+}
+.clan-sample>img{width:36px;height:37px;object-fit:contain;filter:drop-shadow(0 2px #04091e)}
+.clan-sample .clan-trim{--size:28px}
+.confirm-cost{display:flex;justify-content:center;gap:8px 22px;align-items:center;flex-wrap:wrap;
+ padding:7px 10px;background:#321b15a8;border-radius:7px;box-shadow:inset 0 2px 3px #24110c85,0 1px #dc9860;
+ color:#ffe493;font-size:clamp(16px,4vw,20px)}
+.confirm-cost>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.confirm-cost .demon-key-icon{width:1.8em}
+.community-dialog.club-confirm footer{margin:0;padding:3px 0 0;gap:16px;border:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.community-dialog.club-confirm footer button{width:100%;margin:0;min-width:0;min-height:40px;padding:5px 4px}
+@media(max-width:410px){
+ .club-confirm form{padding-inline:6px;gap:12px}
+ .club-confirm .confirm-cost{column-gap:12px;padding:7px 4px}
+ .community-dialog.club-confirm footer button{font-size:clamp(11px,3.35vw,14px)}
+}
+@media(max-height:400px){
+ .club-confirm form{gap:9px}
+ .community-dialog.club-confirm h2{font-size:21px}
+ .club-confirm .clan-sample{min-height:56px;padding-block:8px}
+ .club-confirm .confirm-cost{padding-block:4px;font-size:16px}
+}
 .pin-layout{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(245px,1fr);gap:12px;overflow:hidden}
 .pin-library,.pin-order{min-height:0;display:flex;flex-direction:column;gap:10px}
 .pin-library>.community-search{flex:none}
