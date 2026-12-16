@@ -77,10 +77,10 @@ page('start',0,'First steps','start','menu','From a fresh account to your first 
 page('quests',0,'Quests','quests','quests','Claim up to 8 dailies and 2 weeklies. Open the board to see your progress and reset times.',
  heading('Daily quests')+steps([
  ['Pick a quest','The board shows up to five at once. Follow the shortcut by an objective to open its game.'],
- ['Refresh one slot','Refresh replaces that quest at the same difficulty and resets its progress. The slot has its own six-hour timer, even after a claim or a daily reset.'],
+ ['Use your refresh','Choose one unfinished daily to replace at the same difficulty. Only that quest loses progress. You can hold one refresh. It returns six hours after use, even across the daily reset.'],
  ['Claim your reward','Claim a completed quest to make room for another. Daily claims reset at 00:00 UTC.']
  ])+heading('Weekly quests')+para('Choose two of three Insane or Demon quests. Each includes two goals and an active-day target. Weeklies reset on Monday at 00:00 UTC. You can’t refresh them.')+
- heading('Demon Keys')+table(['Difficulty','Daily','Weekly'],[['Easy','5','–'],['Normal','10','–'],['Hard','15','–'],['Harder','18','–'],['Insane','22','50'],['Demon','30','80']])+
+ heading('Demon Keys')+table(['Difficulty','Daily','Weekly'],[['Easy','3','–'],['Normal','4','–'],['Hard','5','–'],['Harder','8','–'],['Insane','10','50'],['Demon','15','80']])+
  note('Level bonus','XP and diamonds rise 1% per level after Level 1, up to 40%. Weeklies pay 10× the daily XP and diamonds for the same difficulty. Key amounts stay fixed.'),'daily-rewards achievements clans','daily weekly reroll refresh timers rewards keys');
 page('clans',6,'Clans','crown','clans','Find a clan under Economy. Join or create one at Level 16.',heading('Find your clan')+steps([
  ['Check the requirements','Compare your level, Arena Elo, card power and tower level with the clan requirements. An invitation is required for private and invite-only clans.'],

@@ -66,7 +66,7 @@ function questSteps(q){
   action('claim',q.claimed?'Claimed':'Claim',q.claimed?'check':'claim',!q.claimed,
    `data-quest="${esc(q.id)}" ${q.claimed?'disabled':''}`):'';
  const refresh=q.refreshAt==null?'':action('reroll','<span>Refresh</span>','retry',false,
-  `data-quest="${esc(q.id)}" data-until="${q.refreshAt}" title="Replace only this quest at the same difficulty" aria-label="Refresh ${esc(q.name)}"`);
+  `data-quest="${esc(q.id)}" title="Replace only this quest at the same difficulty" aria-label="Refresh ${esc(q.name)}"`);
  return `<article class="quest-card" data-rank="${q.rank}" data-ready="${q.ready}" data-claimed="${q.claimed||q.locked}">
   <div class="quest-face"><img src="${cardFace(q.rank===5?'Hard Demon':q.difficulty)}" alt="">${esc(q.difficulty)}</div>
   <div class="quest-heading"><h3>${esc(q.name)}</h3>${reward(q.reward)}${refresh}</div>
@@ -76,7 +76,7 @@ function questList(data,page){
  const {list,reset,claimed,limit}=data.quests[page];
  const tip=claimed>=limit?'All rewards claimed for this '+(page==='weekly'?'week':'day')+'!':
   page==='weekly'?'Claim any 2 of 3. A battle turn, mine tap or game counts toward a play day.':
-  'Each slot refreshes separately every 6 hours. Claim to reveal more quests.';
+  '<span data-refresh-stock></span>';
  return `<div class="quest-reset">${icon('clock')} Resets <time data-reset="${reset}"></time>
   <b>${claimed} / ${limit} claimed</b></div>
   <p class="quest-tip">${tip}</p>
@@ -230,11 +230,13 @@ export function openCommunity(panel,call,sound){
   const secs=Math.max(0,Math.ceil((deadline-now)/1000));
   const days=Math.floor(secs/86400);
   $('time').textContent='in '+(days?days+'d ':'')+Math.floor(secs/3600)%24+'h '+Math.floor(secs/60)%60+'m '+secs%60+'s';
-  for(const button of box.querySelectorAll('[data-act="reroll"]')){
-   const left=Math.max(0,Math.ceil((Number(button.dataset.until)-now)/1000));
-   button.disabled=left>0;
-   const label=left?[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':'):'Refresh';
-   if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label;
+  const stock=$('[data-refresh-stock]');
+  if(stock){
+   const left=Math.max(0,Math.ceil((data.quests.daily.refreshAt-now)/1000));
+   const clock=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':');
+   const label=left?'Refresh 0/1 · Next in '+clock:'Refresh 1/1 · Replace one quest every 6 hours.';
+   if(stock.textContent!==label)stock.textContent=label;
+   for(const button of box.querySelectorAll('[data-act="reroll"]'))button.disabled=left>0;
   }
   if(!secs){deadline=0;run();}
  }
@@ -303,9 +305,9 @@ export function openCommunity(panel,call,sound){
   }
   if(act==='reroll'&&quests){
    const item=data.quests.daily.list.find(q=>q.id===quest);
-   if(!item||item.refreshAt==null||item.refreshAt>serverTime())return;
+   if(!item||item.refreshAt==null||data.quests.daily.refreshAt>serverTime())return;
    const warning=item.goals.some(g=>g.value>0)?' Progress on this quest will reset.':'';
-   if(await confirmAction('Replace '+item.name+' with another '+item.difficulty+' quest?'+warning+' Only this slot will have a 6-hour cooldown.'))
+   if(await confirmAction('Replace '+item.name+' with another '+item.difficulty+' quest?'+warning+' Your next refresh will be ready in 6 hours.'))
     run('refresh',{quest},'daily','Quest replaced!');
    return;
   }

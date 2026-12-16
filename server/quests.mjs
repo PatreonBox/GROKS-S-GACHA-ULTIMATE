@@ -152,7 +152,7 @@ function newDaily(w,group,rank,now,previous){
  if(!pool.length)pool=questBank.filter(keys=>keys.length===1&&eligible(w,keys)&&!previous?.goals.some(g=>g.key===keys[0]));
  const ids=pick(group,pool);
  const goals=ids.map(key=>({key,target:targetFor(w,key,rank,ids.length===2?.6:1),value:0}));
- return {rank,goals,serial:group.next++,started:now,refreshAt:previous?.refreshAt||0};
+ return {rank,goals,serial:group.next++,started:now};
 }
 
 // Weekly totals are cumulative. Avoid one-run records, finite collections
@@ -244,12 +244,15 @@ export function syncQuests(w,id,now){
   const prior=state[period];
   if(prior?.start!==start||prior.format!==2){
    state[period]=makeBoard(w,id,start,weekly,now,prior?.start===start?prior:null);
-   if(!weekly&&prior?.start!==start)state.daily.list.forEach((q,i)=>{
-    const until=prior?.list[i]?.refreshAt;
-    if(until>now)q.refreshAt=until;
-   });
   }
   const group=state[period],time=elapsed(w);
+  if(!weekly&&group.refreshAt==null){
+   // Migrate per-slot timers once. The latest use also carries across midnight.
+   const until=prior?.refreshAt??Math.max(0,...(prior?.list??[]).map(q=>q.refreshAt||0),prior?.reserve?.refreshAt||0);
+   group.refreshAt=until>now?until:0;
+   for(const q of group.list)delete q.refreshAt;
+   if(group.reserve)delete group.reserve.refreshAt;
+  }
   group.level=playerProgress(w.playerXp).level;
   if(group.clock!==time){
    advance(group,{time:Math.min(Math.max(0,time-group.clock),now-start*dayMs)/60000});
@@ -365,18 +368,19 @@ export function questReward(rank,weekly,level=1){
  const percent=100+levelBonus(level),factor=weekly?10:1;
  const xp=Math.round([8,16,24,36,52,80][rank]*percent/100);
  const tenths=Math.round([1,2,3,5,8,12][rank]*percent/10);
- const keys=weekly?(rank===5?80:50):[5,10,15,18,22,30][rank];
+ const keys=weekly?(rank===5?80:50):[3,4,5,8,10,15][rank];
  return {xp:xp*factor,gems:gemBalance(tenths*factor),keys};
 }
 export function questView(state){
  return Object.fromEntries(Object.entries(state).map(([period,group])=>{
   const weekly=period==='weekly',capped=capReached(group);
   return [period,{reset:(group.start+(weekly?7:1))*dayMs,limit:limitFor(weekly),
+   ...(!weekly?{refreshAt:group.refreshAt}:{}),
    claimed:group.claimed,level:group.level,bonus:levelBonus(group.level),list:group.list.map((q,index)=>({
     id:questId(group,q,index),rank:q.rank,difficulty:difficulties[q.rank],name:q.title||questName(q.goals),
     claimed:!!q.claimed,locked:!q.claimed&&capped,ready:complete(q)&&(!capped||!!q.claimed),
     reward:q.paid||questReward(q.rank,weekly,group.level),
-    ...(!weekly&&!q.claimed&&!complete(q)&&!capped?{refreshAt:q.refreshAt||0}:{}),
+    ...(!weekly&&!q.claimed&&!complete(q)&&!capped?{refreshAt:group.refreshAt}:{}),
     goals:q.goals.map(g=>({key:g.key,label:g.key==='activeDays'?'Play on different days':bank[g.key].label,
      target:g.target,value:Math.floor(g.value),
      ...(g.key==='duo'&&g.value===1?{remaining:g.seen?.includes('saw')?'endurance':'saw'}:{})}))
@@ -399,10 +403,9 @@ export function refreshQuest(w,id,now=Date.now()){
  const {group,index,q}=findQuest(w,id,now);
  if(group.weekly)reject('Only daily quests can be refreshed.',409);
  if(complete(q))reject('Collect this reward instead.',409);
- if(q.refreshAt>now)reject('This quest is still on cooldown.',409);
- const replacement=newDaily(w,group,q.rank,now,q);
- replacement.refreshAt=now+refreshMs;
- group.list[index]=replacement;
+ if(group.refreshAt>now)reject('Daily refresh is still on cooldown.',409);
+ group.list[index]=newDaily(w,group,q.rank,now,q);
+ group.refreshAt=now+refreshMs;
 }
 export function claimQuest(w,id,now=Date.now()){
  const {group,index,q}=findQuest(w,id,now);
@@ -415,7 +418,7 @@ export function claimQuest(w,id,now=Date.now()){
  for(const board of Object.values(w.questBook))board.level=playerProgress(w.playerXp).level;
  group.claimed++;
  if(!group.weekly&&group.reserve){
-  group.list[index]={...group.reserve,refreshAt:q.refreshAt||0};delete group.reserve;
+  group.list[index]=group.reserve;delete group.reserve;
  }else if(!group.weekly&&group.claimed+group.list.filter(item=>!item.claimed).length<dailyLimit){
   group.list[index]=newDaily(w,group,dailyRank(group),now,q);
  }

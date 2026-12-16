@@ -294,7 +294,7 @@ test('Active quest IDs, partial progress, claims and existing rewards survive up
  assert.equal(q.name,'Crack the safe');
  assert.equal(q.goals[0].value,19);
  assert.equal(q.id,'daily-'+Math.floor(start/dayMs)+'-0');
- assert.deepEqual(q.reward,{xp:33,gems:4.2,keys:15});
+ assert.deepEqual(q.reward,{xp:33,gems:4.2,keys:5});
  assert.throws(()=>claimQuest(w,q.id,start+1000));
  syncQuests(w,'test',start+1000);
  assert.equal(JSON.stringify(w.questBook),original);
@@ -377,24 +377,27 @@ test('daily XP doubles before the level bonus, weekly values scale tenfold, keys
   const scale=1+Math.min(40,Math.max(0,level-1))/100;
   for(const [i,base] of [4,8,12,18,26,40].entries()){
    const reward=questReward(i,false,level);
-   assert.equal(reward.keys,[5,10,15,18,22,30][i]);
+   assert.equal(reward.keys,[3,4,5,8,10,15][i]);
    assert.equal(reward.xp,Math.round(2*base*scale));
    assert.equal(reward.gems,Math.round([10,20,30,50,80,120][i]*scale)/10);
    if(i>=4)assert.deepEqual(questReward(i,true,level),{xp:10*reward.xp,gems:Math.round(reward.gems*10),keys:i===4?50:80});
   }
  }
 });
-test('individual daily refresh lasts six hours, persists through refills, saves and midnight',()=>{
+test('one shared daily refresh lasts six hours, persists through refills, saves and midnight',()=>{
  const w={...newWallet(),playerXp:playerXpAtLevel(26)},now=start+13*3600000;
  const view=()=>questView(w.questBook).daily.list;
  syncQuests(w,'refresh',now);
- const initial=view();
+ const initial=view(),original=structuredClone(w.questBook.daily.list);
  refreshQuest(w,initial[1].id,now);
  const next=view();
- assert.deepEqual(next.filter((_,i)=>i!==1),initial.filter((_,i)=>i!==1));
+ const others=list=>list.filter((_,i)=>i!==1);
+ assert.deepEqual(others(w.questBook.daily.list),others(original));
+ assert.equal(questView(w.questBook).daily.refreshAt,now+refreshMs);
+ assert.ok(next.every(q=>q.refreshAt===now+refreshMs));
  assert.equal(next[1].rank,initial[1].rank);assert.notEqual(next[1].id,initial[1].id);
  assert.notEqual(next[1].name,initial[1].name);assert.equal(next[1].refreshAt,now+21600000);
- refreshQuest(w,initial[3].id,now+2);
+ assert.throws(()=>refreshQuest(w,initial[3].id,now+2),/cooldown/);
  assert.throws(()=>refreshQuest(w,initial[1].id,now+20));
  assert.throws(()=>refreshQuest(w,next[1].id,now+20),/cooldown/);
  assert.throws(()=>refreshQuest(w,questView(w.questBook).weekly.list[0].id,now),/daily/);
@@ -409,6 +412,30 @@ test('individual daily refresh lasts six hours, persists through refills, saves 
  assert.throws(()=>refreshQuest(w,id,now+refreshMs-1),/cooldown/);
  refreshQuest(w,id,now+refreshMs);
  assert.throws(()=>refreshQuest(w,view()[3].id,now+refreshMs),/cooldown/);
+});
+test('existing daily boards keep progress, past payments and the latest slot cooldown without stacking',()=>{
+ const w={...newWallet(),playerXp:playerXpAtLevel(30)};
+ const {daily}=syncQuests(w,'old-slots',start);
+ delete daily.refreshAt;
+ daily.list[0].refreshAt=start+5000;
+ daily.list[2].refreshAt=start+60000;
+ daily.list[2].goals[0].value=1;
+ daily.claimed=4;
+ const paid={xp:103,gems:15.5,keys:30};
+ Object.assign(daily.list[4],{claimed:true,paid});
+ const ids=questView(w.questBook).daily.list.map(q=>q.id);
+ const board=questView(syncQuests(w,'old-slots',start+10000)).daily;
+ assert.equal(board.refreshAt,start+60000);
+ assert.equal(board.claimed,4);
+ assert.deepEqual(board.list.map(q=>q.id),ids);
+ assert.equal(board.list[2].goals[0].value,1);
+ assert.deepEqual(board.list[4].reward,paid);
+ assert.equal(board.list[0].reward.keys,3);
+ assert.throws(()=>refreshQuest(w,ids[0],start+59999),/cooldown/);
+ const later=start+2*refreshMs+60000;
+ syncQuests(w,'old-slots',later);
+ refreshQuest(w,ids[0],later);
+ assert.throws(()=>refreshQuest(w,ids[1],later+1),/cooldown/);
 });
 test('daily and weekly limits enforce eight and two even on replays and simultaneous completions',()=>{
  const w={...newWallet(),playerXp:playerXpAtLevel(42),demonBanner:{},demonKeys:0};
@@ -487,6 +514,8 @@ test('signed-in players can open quests without gaining owner permissions, and d
  await quests(cmd,409);
  assert.deepEqual((await quests()).quests,response.quests);
  await quests({op:'refresh',quest:response.quests.daily.list[1].id},409);
+ await quests({op:'refresh',quest:response.quests.daily.list[2].id},409);
+ assert.equal(response.quests.daily.refreshAt,response.serverNow+refreshMs);
  await quests({op:'refresh',quest:response.quests.weekly.list[0].id},409);
  await call('/api/admin/players',{action:'mana',amount:300,id,requestId:crypto.randomUUID()},403);
 });

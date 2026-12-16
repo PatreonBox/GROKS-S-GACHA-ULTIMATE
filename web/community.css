@@ -271,7 +271,7 @@ body .community-dialog .quest-step button[data-act=visit]:active{transform:trans
 }
 
 
-/* Keep the replacement and its timer inside the slot that owns them. */
+/* One shared timer above the list, one action per eligible quest. */
 .community-dialog .quest-tip{font-size:14px;line-height:1.35;color:#ffe1b6;margin-top:-6px}
 .community-dialog .quest-scale{margin-left:auto;color:#ffdf81;text-align:right;font-size:14px}
 .quest-heading h3{flex:1 1 175px}
@@ -282,7 +282,7 @@ body .community-dialog .quest-heading [data-act=reroll]{
  text-shadow:0 2px #291238;white-space:nowrap
 }
 body .community-dialog .quest-heading [data-act=reroll]:enabled:hover{filter:brightness(1.14)}
-body .community-dialog .quest-heading [data-act=reroll]:disabled{opacity:1;color:#ffe6a2;background:#2d3a57;box-shadow:0 0 0 2px #829ac4}
+body .community-dialog .quest-heading [data-act=reroll]:disabled{display:none}
 .community-dialog .club-entry .club-unmet{color:#ffb196;text-decoration:underline}
 @media(max-width:620px){
  .community-dialog .quest-heading{display:flex;gap:6px 10px}
