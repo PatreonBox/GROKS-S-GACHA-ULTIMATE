@@ -1,3 +1,4 @@
+import {lowDetail,pixelRatio} from '../web/render-quality.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -15,7 +16,7 @@ export function coinMineStudio(canvas,coinTarget){
  const host=canvas.parentElement,reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let renderer;
  try{
-  renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
+  renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:!lowDetail(),powerPreference:'low-power'});
  }catch{return null}
  renderer.setClearColor(0,0);
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.05,12);
@@ -36,7 +37,7 @@ export function coinMineStudio(canvas,coinTarget){
  function size(){
   const width=canvas.clientWidth,height=canvas.clientHeight,diameter=coinTarget.offsetWidth;
   if(!width||!height||!diameter)return false;
-  const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(420000/(width*height)));
+  const ratio=Math.min(pixelRatio(),1.5,Math.sqrt(420000/(width*height)));
   renderer.setDrawingBufferSize(width,height,ratio);
   camera.left=-width/diameter/2;camera.right=-camera.left;
   camera.top=height/diameter/2;camera.bottom=-camera.top;camera.updateProjectionMatrix();

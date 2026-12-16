@@ -1,3 +1,4 @@
+import {settleSafeKeys} from './clan-safe.mjs';
 import {bannerResponse} from './clan-art.mjs';
 import {trackCoinReceipts} from '../web/coin-economy.js';
 import {contribute} from './clan-quests.mjs';
@@ -381,6 +382,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    return {...saved,wallet:visibleWallet(saved.wallet),result,reward:receipt?.reward,opening};
   }
   const changes=new Map(),now=Date.now(),priorRewards=beforeReward(wallet);
+  settleSafeKeys(wallet,now);
   if(['army.begin','arena.begin'].includes(action)&&await hasArenaMatch(db,record.player_id))
    reject('Retreat or finish your active PvP match first.',409);
   const track=session.signedIn&&!admin?questStart(wallet,record.player_id,now):null;
@@ -837,7 +839,7 @@ export function gameRoutes(readJson,hasArt){
     // First settle the arriving tab's mine interval at the rate it earned.
     // Achievement refresh can award an income boost and checkpoint the mine.
     const initialWallet=initial&&request.headers.get('X-Mine-Visit')==='1'?normalizeWallet(JSON.parse(bonus.record.wallet)):null;
-    const saved=initialWallet?.mine?.collectedAt&&!initialWallet.pending?{wallet:initialWallet,saveRevision:bonus.record.revision}:
+    const saved=initialWallet?.mine?.collectedAt&&!initialWallet.pending&&!(initialWallet.clanBonus?.nextKeyAt<=Date.now())?{wallet:initialWallet,saveRevision:bonus.record.revision}:
      await refreshAchievementWallet(db,bonus.record);
     const arenaMatchActive=Boolean(owner&&await hasArenaMatch(db,record.player_id));
     return json({...saved,wallet:{...visibleWallet(saved.wallet),activePvpMatch:arenaMatchActive},...account,arenaMatchActive,

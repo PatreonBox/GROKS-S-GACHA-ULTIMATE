@@ -1,3 +1,4 @@
+import {earnGems} from '../web/card-economy.js';
 import {arenaRank,placementCount} from '../web/pvp-ranks.js';
 import {seasonOne,seasonPrize} from '../web/arena-season.js';
 import {gemBalance,gemTenths} from '../web/card-economy.js';
@@ -36,7 +37,7 @@ export function settleSeason(db,now=Date.now()){
    initDemonKeys(wallet);
    const total=gemTenths(wallet.gems)+gemTenths(gems);
    if(wallet.demonKeys>keyLimit-keys||gemTenths(gemBalance(total))!==total)continue;
-   wallet.gems=gemBalance(total);rewardDemonKeys(wallet,keys);
+   earnGems(wallet,gemTenths(gems));rewardDemonKeys(wallet,keys);
    update.run(serializeWallet(wallet),now,row.player_id);
    pay.run(now,season,row.player_id);
    if(++paid===100)break;

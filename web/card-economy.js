@@ -105,8 +105,8 @@ export function mergeRewardTenths(tier,rank){
  return tier===10?extremeMergeRewards[bandFor(rank>0?rank:Infinity)]:mergeRewards[tier]??0;
 }
 export const mergeRollTickets=1000;
-export function mergeOdds({next,twoAhead}){
- const one=next.length?50:0,two=twoAhead?.length?8:0;
+export function mergeOdds({next,twoAhead},promotion=0){
+ const one=next.length?50*(100+promotion)/100:0,two=twoAhead?.length?8*(100+promotion)/100:0;
  return {same:mergeRollTickets-one-two,one,two};
 }
 const duration={Tiny:0,Short:1,Medium:2,Long:3,XL:4,Platformer:2};
@@ -162,4 +162,16 @@ const planners=new WeakMap();
 export function mergeRoutes(row,pools,diffs){
  if(!planners.has(pools))planners.set(pools,createMergePlanner(pools,diffs));
  return planners.get(pools)(row);
+}
+
+// Rewards only. Keep sub-tenth gem gains until they can be paid.
+export function earnGems(w,tenths){
+ const rate=w.clanBonus?.gems;
+ if(rate&&tenths>0){
+  const extra=tenths*rate+(w.clanGemCarry||0);
+  w.clanGemCarry=extra%100;
+  tenths+=Math.floor(extra/100);
+ }
+ w.gems=gemBalance(gemTenths(w.gems||0)+tenths);
+ return tenths;
 }

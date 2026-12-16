@@ -2,8 +2,23 @@ import {gdText} from './gd-text.js';
 import {ico} from './icons.js';
 import {drillSprites} from './drill-sprites.js';
 
-const version='1.1',readKey='gdkingdom.readRelease';
+const version='1.2',readKey='gdkingdom.readRelease';
 const sections=[
+ ['Added',[
+  ['/community-art/safe.png','Clan Safe'],
+  ['star','Star Upgrades'],
+  ['kingdom','Tower Level 5'],
+  ['house','New houses, computers and visitors'],
+  ['demonKey','Custom draws and Draw Again'],
+  ['settings','Low detail and Ultra performance']
+ ]],
+ ['Updated',[
+  ['pvp','Four-card PvP squads'],
+  ['/community-art/shield.webp','Clan Elo goals'],
+  ['profileFace','3D cube textures']
+ ]]
+];
+const v11=[
  ['Added',[
   ['/community-art/quests.png','Daily quests'],
   ['/arcade-art/room/gj_weeklyCrown.png','Weekly quests'],
@@ -57,6 +72,7 @@ if(button){
    <button type="button" aria-label="Close">${ico('exit')}</button></header>
    <div class="update-body" tabindex="0" role="region" aria-label="Release notes">
     ${sections.map(([name,rows])=>`<section><h3>${gdText(name,'gold')}</h3>${entries(rows)}</section>`).join('')}
+    <details><summary>${gdText('Update 1.1')}</summary>${entries(v11.flatMap(([,rows])=>rows))}</details>
     <details><summary>${gdText('Update 1.0')}</summary><img class="update-banner" src="/assets/release-v1.webp" width="2020" height="832" loading="lazy" alt="GD Kingdom launch">${entries(previous)}</details>
    </div>`;
   dialog.querySelector('button').onclick=()=>dialog.close();

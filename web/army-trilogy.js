@@ -1,3 +1,4 @@
+import {earnGems} from './card-economy.js';
 import {gameCommand} from './game-client.js';
 import {armyFrame,armySpeed,armyTacticsVersion,draftRivals,makeArmyBattle,mixedSquad,stepArmy} from './army-battle.js';
 import {armyEncounterVersion,cardStrengthVersion,encounterAbility,equipEncounterAbility} from './army-encounters.js';
@@ -153,10 +154,10 @@ export function grantArmyLoot(wallet,battle){
  const first=newlyCleared&&!(seriesKey&&(wallet.armyPaidChapters?.[seriesKey]&(1<<chapter)));
  const seriesComplete=Boolean(first&&series&&chapter===2);
  const prize=seriesComplete?seriesFinaleReward(series,battle.tacticsVersion,battle.rewardVersion):{coins:0,gems:0,demonKeys:0};
- const coins=earnCoins(wallet,earned+prize.coins),gems=first?(series?seriesStageGems(series,chapter,battle.rewardVersion):chapterGems(tier,chapter))+prize.gems:0;
+ const coins=earnCoins(wallet,earned+prize.coins),baseGems=first?(series?seriesStageGems(series,chapter,battle.rewardVersion):chapterGems(tier,chapter))+prize.gems:0;
  const keyPlan=first&&series?seriesKeyPlan(wallet,series,battle.rewardVersion):null;
  const demonKeys=keyPlan?rewardDemonKeys(wallet,keyPlan.stages[chapter]+(seriesComplete?keyPlan.finale:0)):0;
- wallet.gems=gemBalance(gemTenths(wallet.gems)+gemTenths(gems));
+ const gems=earnGems(wallet,gemTenths(baseGems))/10;
  if(newlyCleared&&series){
   if(first){wallet.armySeriesKeys??={};wallet.armySeriesKeys[seriesKey]=keyPlan.earned+demonKeys;}
   wallet.armySeries??={};

@@ -1,3 +1,4 @@
+import {lowDetail} from './render-quality.js';
 export const rewardParticles='<canvas class="reward-particles" aria-hidden="true"></canvas>';
 
 let stamps;
@@ -16,7 +17,7 @@ const palettes={
 // Loose particles are untextured quads. Save the sheet's glint and rings for the impact.
 export function playRewardParticles(canvas,kind){
  const noop=()=>{};
- if(!canvas?.getContext||typeof requestAnimationFrame!=='function'||matchMedia('(prefers-reduced-motion: reduce)').matches)return noop;
+ if(!canvas?.getContext||typeof requestAnimationFrame!=='function'||(lowDetail()||matchMedia('(prefers-reduced-motion: reduce)').matches))return noop;
  const ctx=canvas.getContext('2d');
  if(!ctx)return noop;
  prepareStamps();

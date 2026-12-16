@@ -84,7 +84,7 @@ const eligibleSql='COALESCE(json_extract(p.wallet,\'$.playerXp\'),0)>=?';
 export const freeCombatSql=`COALESCE(json_extract(p.wallet,'$.battle.status'),'')<>'active'
  AND json_extract(p.wallet,'$.armyRun.id') IS NULL`;
 const searchingSql=`q.queued_at IS NOT NULL AND q.seen_at>=? AND q.match_id IS NULL
- AND json_extract(q.deck,'$[0].statsVersion')=${duelStatsVersion}
+ AND json_array_length(q.deck)=4 AND json_extract(q.deck,'$[0].statsVersion')=${duelStatsVersion}
  AND ${unbannedSql('p')} AND ${eligibleSql} AND ${freeCombatSql}`;
 function requireArena(wallet){
  if(!eligible(wallet))reject(features.pvp.name+' unlocks at Level '+features.pvp.level+'.',403);
@@ -115,7 +115,7 @@ async function deckFor(db,record,row,{inventory,getPool}){
   }
   if(chosen.size===4)break;
  }
- if(savedIds?.length&&chosen.size)return [...chosen.values()];
+ if(savedIds)return [...chosen.values()];
  if(chosen.size<4){
   for(const row of await getPool('Easy')){
    if(!chosen.has(row[0]))chosen.set(row[0],arenaCard(row,null,true));
@@ -254,8 +254,8 @@ export async function pvpArena(db,record,body,services,watch){
  if(command==='squad'){
   if(row.match_id||row.queued_at!==null)reject('Finish your match or cancel matchmaking to edit your squad.',409);
   const ids=body.ids;
-  if(!Array.isArray(ids)||ids.length<1||ids.length>4||ids.some(id=>!Number.isSafeInteger(id)||id<=0)||new Set(ids).size!==ids.length)
-   reject('Choose one to four different owned cards.');
+  if(!Array.isArray(ids)||ids.length!==4||ids.some(id=>!Number.isSafeInteger(id)||id<=0)||new Set(ids).size!==ids.length)
+   reject('Equip four different cards for PvP.');
   const owned=await ownedCards(db,id,services.inventory);
   if(ids.some(id=>!owned.has(id)))reject('Every selected card must be in your collection.');
   let finishes;
@@ -271,6 +271,7 @@ export async function pvpArena(db,record,body,services,watch){
   if(wallet.battle?.status==='active'||wallet.armyRun)reject('Retreat or finish your active battle first.',409);
   if(practice&&row.placements>=placementCount)reject('Practice placements are already complete.',409);
   const deck=await deckFor(db,record,row,services);
+  if(deck.length!==4)reject('Equip four different cards for PvP.',409);
   const account=await one(db,"SELECT username FROM game_discord_profiles WHERE 'discord:'||discord_id=?",record.owner);
   const alias=account?.username||(await one(db,'SELECT alias FROM game_scores WHERE player_id=?',id))?.alias||'Player '+id.slice(-4);
   const queued=await db.prepare(`UPDATE game_pvp_players SET deck=?,strength=?,alias=?,seen_at=?,queued_at=?
@@ -288,12 +289,15 @@ export async function pvpArena(db,record,body,services,watch){
  if(command==='leave')await db.prepare('UPDATE game_pvp_players SET queued_at=NULL WHERE player_id=? AND match_id IS NULL').bind(id).run();
  row=await player(db,id);
  if(row.queued_at!==null&&!row.match_id){
-  if(JSON.parse(row.deck||'[]')[0]?.statsVersion===duelStatsVersion){
+  const queuedDeck=JSON.parse(row.deck||'[]');
+  if(queuedDeck.length===4&&queuedDeck[0]?.statsVersion===duelStatsVersion){
    await db.prepare('UPDATE game_pvp_players SET seen_at=? WHERE player_id=? AND match_id IS NULL AND queued_at=?').bind(now,id,row.queued_at).run();
   }else{
    // Rebuild a pre-update search before its cards can enter a new match.
    const deck=await deckFor(db,record,row,services);
-   await db.prepare(`UPDATE game_pvp_players SET deck=?,strength=?,seen_at=?
+   if(deck.length!==4){
+    await db.prepare('UPDATE game_pvp_players SET queued_at=NULL WHERE player_id=? AND match_id IS NULL AND queued_at=?').bind(id,row.queued_at).run();
+   }else await db.prepare(`UPDATE game_pvp_players SET deck=?,strength=?,seen_at=?
     WHERE player_id=? AND match_id IS NULL AND queued_at=? AND deck IS ?`)
     .bind(JSON.stringify(deck),squadStrength(deck),now,id,row.queued_at,row.deck).run();
   }

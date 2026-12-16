@@ -1,5 +1,5 @@
 // Slot numbers are permanent save IDs. The server reveals the creator at discovery.
-export const kingdomRatingCap=2;
+export const kingdomRatingCap=3.5;
 
 const slots=[
  // Rarity, Kingdom rating, lifetime Stars, playing bonus.

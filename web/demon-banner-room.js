@@ -85,6 +85,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  let body,wallet,banner='standard',page='',target,dialog,operation=false,admin=false;
  let serverClock=Date.now(),receivedAt=performance.now();
  let status='',visit=0;
+ const customCounts=new Map();
  window.addEventListener('pagehide',()=>{visit++;closeDialog()});
  const carousel=createBannerCarousel({gachaArt,load:()=>gameRead('banner-levels')});
  const playerLevel=()=>playerProgress(wallet?.playerXp).level;
@@ -105,9 +106,23 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
  const config=()=>demonBanners[banner];
  const controller=()=>body?.querySelector('.banner-pull-controls');
  const canPull=()=>playerLevel()>=config().level;
+ function updateCount(editing=false){
+  const form=controller()?.querySelector('[data-custom-draw]');
+  if(!form||form.hidden)return;
+  const input=form.elements.count,submit=form.querySelector('[type=submit]'),max=maxBannerDraws(wallet,banner);
+  input.max=max;input.disabled=operation||!max;
+  const raw=editing?input.value:customCounts.get(banner)??1;
+  const count=!max?0:editing&&raw===''?'':Math.min(max,Math.max(1,Math.floor(Number(raw)||1)));
+  if(input.value!==String(count))input.value=count;
+  if(count)customCounts.set(banner,count);
+  form.querySelector('[data-fill-max]').disabled=operation||!max;
+  form.querySelector('[data-fill-max]').textContent='Max '+max;
+  submit.disabled=operation||!count;
+  submit.innerHTML=gdText('Draw')+currency(demonKeyIcon,exactAmount(bannerPrice(banner,count)));
+ }
  function renderControls(){
   const controls=controller();if(!controls)return;
-  const pity=bannerPity(wallet,banner),level=playerLevel(),keys=available(),locked=!canPull(),max=wallet?maxBannerDraws(wallet,banner):0;
+  const pity=bannerPity(wallet,banner),level=playerLevel(),keys=available(),locked=!canPull();
   controls.querySelector('.banner-pity').innerHTML=bannerGuarantees(banner).map(({counter,rarity,limit,unlock})=>{
    const label=rarity.label+'+',used=Math.max(0,Math.min(pity[counter],limit-1));
    const due=level>=unlock&&used===limit-1;
@@ -121,15 +136,18 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   controls.querySelector('.drop-access-note').hidden=starter;
   controls.querySelector('[data-banner-action="odds"]').hidden=starter;
   if(starter)controls.querySelector('.banner-pity').innerHTML='<div><b>'+gdText('Starter draws')+'</b><span>'+wallet.tutorial.draws+' / 10</span><div class="gd-meter"><progress max="10" value="'+wallet.tutorial.draws+'"></progress></div></div>';
-  const quantities=starter?(remaining>1?[1,remaining]:[1]):[1,10,50,...(level>=featureLevel('bulk')&&max>=11&&max<=49?['max']:[])];
+  const quantities=starter?(remaining>1?[1,remaining]:[1]):[1,10,50];
   const purchases=controls.querySelector('.banner-draw-actions'),buttons=quantities.map(value=>{
-   const total=value==='max'?max:value,cost=bannerPrice(banner,total),bulk=value===50&&level<featureLevel('bulk');
+   const cost=bannerPrice(banner,value),bulk=value===50&&level<featureLevel('bulk');
    const disabled=operation||!wallet||locked||bulk||keys<cost;
-   const label=value==='max'?'Open Max · '+format(total):'Open '+value;
+   const label='Open '+value;
    return '<button type="button" class="primary banner-draw" data-banner-quantity="'+value+'"'+(disabled?' disabled':'')+'>'+
     (bulk?lockBadge(featureLevel('bulk')):'<span>'+gdText(label)+'</span>'+currency(demonKeyIcon,format(cost)))+'</button>';
    }).join('');
   if(purchases.innerHTML!==buttons)purchases.innerHTML=buttons;
+  const custom=controls.querySelector('[data-custom-draw]');
+  custom.hidden=starter||locked||level<featureLevel('bulk');
+  updateCount(document.activeElement===custom.elements.count);
   controls.querySelector('.banner-note').textContent=status||(starter?'Each chest costs 1 Demon Key.':locked?'Reach Level '+config().level+' to open this banner.':keys<config().cost?'Get Demon Keys in the Key Shop.':'');
  }
  function featured(){
@@ -157,7 +175,9 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    '<section class="banner-pull-controls gd-list-board" aria-label="Opening controls"><div class="banner-pull-heading"><h3></h3>'+
    '<button type="button" class="outline" data-banner-action="odds">'+ico('info')+gdText('Odds & pity')+'</button>'+
     (admin?'<button type="button" class="outline" data-banner-action="admin">'+ico('spark')+gdText('Test opening')+'</button>':'')+'</div>'+
-   '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div><p class="banner-note" role="status"></p></section></div>';
+   '<p class="drop-access-note">'+gdText(nextRarityUnlockText(playerLevel()))+'</p><div class="banner-pity"></div><div class="banner-draw-actions"></div>'+
+   '<form data-custom-draw hidden><label>'+gdText('Custom')+'<input aria-label="Custom draw count" name="count" type="number" min="1" step="1" inputmode="numeric" required></label>'+
+   '<button type="button" data-fill-max class="outline">Max</button><button class="primary banner-draw" type="submit"></button></form><p class="banner-note" role="status"></p></section></div>';
  }
  function shopMarkup(){
   return '<section class="demon-key-shop gd-list-board"><div class="demon-key-header"><div><h2>'+gdText('Key Shop')+'</h2><p>Demon Keys open all three banners.</p></div>'+
@@ -416,6 +436,10 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
    if(tab.disabled)return;
    banner=tab.dataset.selectBanner;status='';sound.play('select');render();body.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});return;
   }
+  if(e.target.closest('[data-fill-max]')){
+   const field=controller().querySelector('[data-custom-draw] input');
+   field.value=maxBannerDraws(wallet,banner);updateCount(true);return;
+  }
   const button=e.target.closest('[data-banner-action],[data-banner-quantity]');if(!button||button.disabled)return;
   const action=button.dataset.bannerAction,quantity=button.dataset.bannerQuantity;
   if(quantity){
@@ -429,6 +453,14 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   }
  }
  function submit(e){
+  if(e.target.matches('[data-custom-draw]')){
+   e.preventDefault();
+   if(e.target.hidden||operation)return;
+   updateCount(true);
+   const quantity=e.target.elements.count.valueAsNumber;
+   if(quantity>0)transact('demon.pull',{banner,quantity,...(banner==='special'&&target?{targetId:target[0]}:{})});
+   return;
+  }
   if(!e.target.matches('[data-key-purchase]'))return;
   e.preventDefault();
   const quantity=e.target.elements.quantity.valueAsNumber;
@@ -438,7 +470,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   show(host,view,initial,owner){
    body=host;page=view;wallet=initial;admin=owner;status='';
    syncClock(initial);
-   body.onclick=click;body.onsubmit=submit;body.oninput=()=>{if(page==='keys')renderShop()};
+   body.onclick=click;body.onsubmit=submit;body.oninput=e=>{if(page==='keys')renderShop();else if(e.target.closest('[data-custom-draw]'))updateCount(true)};
    render();
   },
   setWallet(next){

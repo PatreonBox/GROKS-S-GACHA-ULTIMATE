@@ -1,3 +1,4 @@
+import {earnGems} from '../web/card-economy.js';
 import {rewardDemonKeys} from '../web/demon-keys.js';
 import {gemTenths,gemBalance} from '../web/card-economy.js';
 import {serializeWallet} from './wallet-storage.mjs';
@@ -59,7 +60,7 @@ export function contribute(sql,id,wallet,delta,now){
   const inCommand=member.player===id&&!!wallet;
   const w=inCommand?wallet:JSON.parse(member.wallet);
   rewardDemonKeys(w,reward.keys);
-  w.gems=gemBalance(gemTenths(w.gems)+10*reward.gems);
+  earnGems(w,10*reward.gems);
   save.run(serializeWallet(w),inCommand?0:1,now,member.player);
   clanNotice(sql,member.player,clan,event,now);
  }

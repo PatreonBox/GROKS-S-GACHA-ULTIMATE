@@ -1,3 +1,4 @@
+import {lowDetail,pixelRatio} from '../web/render-quality.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {tintPackBack} from '../web/pack-back-color.js';
@@ -60,7 +61,7 @@ export function packStudio(){
  const canvas=document.createElement('canvas');
  canvas.className='pack-model-canvas';canvas.setAttribute('aria-hidden','true');
  let renderer;
- try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})}
+ try{renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:!lowDetail(),powerPreference:'low-power'})}
  catch{return {show(){}}}
  renderer.setClearColor(0,0);
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,16);
@@ -210,7 +211,7 @@ export function packStudio(){
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if(!width||!height||!hostWidth||!hostHeight)return false;
   const preview=state.mode==='preview';
-  const ratio=Math.min(devicePixelRatio||1,preview?1.6:2.25,Math.sqrt((preview?480_000:1_600_000)/(width*height)));
+  const ratio=Math.min(pixelRatio(),preview?1.6:2.25,Math.sqrt((preview?480_000:1_600_000)/(width*height)));
   if(width!==bufferWidth||height!==bufferHeight||ratio!==bufferRatio){
    renderer.setDrawingBufferSize(width,height,ratio);bufferWidth=width;bufferHeight=height;bufferRatio=ratio;
   }

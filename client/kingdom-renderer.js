@@ -1,3 +1,4 @@
+import {lowDetail} from '../web/render-quality.js';
 import * as THREE from 'three';
 import {Projector} from 'three/addons/renderers/Projector.js';
 import {graphicsLayer} from '../web/graphics-view.js';
@@ -5,7 +6,7 @@ import {graphicsLayer} from '../web/graphics-view.js';
 // Both renderers use the same camera, transforms and raycast targets. Dropping
 // small scenery details on the CPU keeps placement and resident picks aligned.
 export function kingdomRenderer(canvas,options={}){
- const attributes={alpha:Boolean(options.alpha),antialias:true,depth:true,stencil:false,powerPreference:'low-power'};
+ const attributes={alpha:Boolean(options.alpha),antialias:!lowDetail(),depth:true,stencil:false,powerPreference:'low-power'};
  let hardware=null,context=null,software=null,layer=null,graphics='',closed=false;
  let width=canvas.width,height=canvas.height,ratio=1,lastScene,lastCamera,nextAttempt=0,failures=0;
  const view={domElement:canvas,shadowMap:{},get software(){return graphics!=='webgl';},

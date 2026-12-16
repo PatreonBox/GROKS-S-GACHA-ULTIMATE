@@ -1,3 +1,4 @@
+import {safeLevels,safeTier,safeLimit} from './clan-safe.js';
 import {features} from './level-access.js';
 import {emojiInput} from './emojis.js';
 import {clanIcon} from './clan-frames.js';
@@ -9,11 +10,12 @@ import {cardFace} from './card-print.js';
 
 const clanLevel=features.clans.level;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const icon=name=>name==='mail'?'<img class="gd-ui-icon" src="/interface-art/friends/messages.png" alt="">':name==='gem'?'<img class="gd-ui-icon" src="/assets/packs/gem.png" alt="Gems">':
+const safeArt='<img class="safe-art" src="/community-art/safe.png" alt="">';
+const icon=name=>name==='safe'?safeArt:name==='mail'?'<img class="gd-ui-icon" src="/interface-art/friends/messages.png" alt="">':name==='gem'?'<img class="gd-ui-icon" src="/assets/packs/gem.png" alt="Gems">':
  name==='shield'||name==='clock'?`<img class="gd-ui-icon" src="/community-art/${name}.${name==='shield'?'webp':'png'}" alt="">`:ico(name);
 const label=(n,key)=>`<span class="club-value" title="${n.toLocaleString('en-US')}">${icon(key)} ${compactStat(n)}</span>`;
 const action=(key,text,art,primary=false,attr='')=>`<button type="button" class="${primary?'primary':'outline'}" data-act="${key}" ${attr}>${art?icon(art):''}${text}</button>`;
-const tab=(key,text,art,on)=>action('tab',text,art,on,`data-tab="${key}" aria-pressed="${on}"`);
+const tab=(key,text,art,on)=>action('tab',key==='safe'?gdText(text):text,art,on,`data-tab="${key}" aria-pressed="${on}"`);
 const nametag=m=>`<button type="button" class="member-link" data-ranked-profile="${esc(m.id)}" data-profile-source="social">${esc(m.name)} ${ico('right')}</button>`;
 const reward=r=>`<span class="prize">${r.xp?label(r.xp,'playerXp'):''}${r.gems?label(r.gems,'gem'):''}${r.keys?label(r.keys,'demonKey'):''}</span>`;
 const roleNames={member:'Member',trusted:'Trusted member',moderator:'Moderator',coowner:'Co-owner',owner:'Owner'};
@@ -117,6 +119,34 @@ function members(c){
   ${rank(c.role)>=2&&rank(m.role)<rank(c.role)?action('manage','Manage','settingsCog',false,`data-id="${m.id}"`):''}
  </article>`).join('')}</div>`;
 }
+const safeAssets={health:'/card-art/heart.webp',attack:'/card-art/sword.webp',luck:'/reward-media/gacha-luck.webp',merge:'/assets/ui/merge-cards.png'};
+const safeSymbol=key=>safeAssets[key]?`<img src="${safeAssets[key]}" alt="">`:icon(key==='training'?'buildTools':key);
+const safeMax=(coins,goal)=>coins<goal?coins:goal;
+function safeSheet(c,w){
+ const total=BigInt(c.safeCoins),tier=safeTier(total),next=safeLevels[tier],coins=BigInt(Math.floor(w.coins));
+ const upcoming=safeLevels.slice(tier,tier+3);
+ const active=safeLevels.slice(0,tier).filter((item,i)=>!safeLevels.slice(i+1,tier).some(l=>l.icon===item.icon));
+ return `<div class="safe-sheet">
+  <section class="safe-header">
+   <div class="safe-mark">${safeArt}${gdText('Clan Safe','gold')}</div>
+   <div class="safe-meter"><h3>${gdText(next?'Level '+tier:'Max level','gold')}<span>${icon('coin')} ${total.toLocaleString('en-US')}</span></h3>
+   ${next?bar('Next level',Number(total),Number(next.goal)):'All benefits unlocked'}
+   ${w.nextKeyAt?`<span class="safe-key">${icon('demonKey')} Next key in <b data-key-left></b></span>`:''}</div>
+  </section>
+  ${next?`<form class="safe-form" data-form="deposit">
+   <label for="safeCoins">${icon('coin')} ${compactStat(w.coins)} available</label>
+   <input id="safeCoins" name="amount" autocomplete="off" inputmode="numeric" placeholder="Whole coins" maxlength="23" required>
+   <button type="button" class="outline" data-act="fill-safe" title="Contribute up to the next level" data-amount="${safeMax(coins,next.goal-total)}">Fill goal</button>
+   <button class="primary" type="submit" ${coins<1n?'disabled':''}>${icon('coin')} Contribute</button>
+  </form>
+  <div class="safe-road">${upcoming.map(({name,icon:key,goal},i)=>`<article class="safe-step">
+    <h3>${gdText('Level '+(tier+i+1),i?'white':'gold')} <small>${['Next','Later',icon('lock')+' Locked'][i]}</small></h3>
+    <div class="safe-perk">${safeSymbol(key)}<b>${esc(name)}</b></div>
+    <div class="safe-price">${icon('coin')}${compactStat(Number(goal))}</div></article>`).join('')}</div>`:''}
+  ${tier?`<details class="safe-active" ${next?'':'open'}><summary>Active benefits · ${active.length}</summary><div>${active.map(({icon:key,name})=>`<span>${safeSymbol(key)} ${esc(name.replace(/\d+% → /,'+'))}</span>`).join('')}</div></details>`:
+  '<p>Everyone in the clan can contribute. Each reward applies to all current members.</p>'}
+ </div>`;
+}
 function benefitSheet(c,tiers,own,day){
  return `<div class="benefit-head">${action(own?'home':'back','Back','left')}<h3>${esc(c.name)} · Clan benefits</h3>
  ${own&&c.tier>0?action('collect',c.claimed?'Collected':'Collect daily','claim',!c.claimed,`data-day="${day}" ${c.claimed?'disabled':''}`):''}</div>
@@ -205,7 +235,7 @@ export function openCommunity(panel,call,sound){
   release?.();release=null;
   const c=data.clan;
   const tabs=quests?[['daily','Daily','clock'],['weekly','Weekly','achievements']]:
-   [...(c?[['home','My clan','shield'],['missions','Quests','achievements'],['chat','Chat','mail'],['benefits','Benefits','star'],['settings','Settings','settingsCog']]:[]),
+   [...(c?[['home','My clan','shield'],['missions','Quests','achievements'],['chat','Chat','mail'],['benefits','Benefits','star'],['safe','Clan Safe','safe'],['settings','Settings','settingsCog']]:[]),
     ['browse','Search','search'],...(!c?[['create','Create','addCopy']]:[]),...(data.reports?.length?[['reports','Reports','info']]:[])];
   if(!tabs.some(([key])=>key===page)&&!['manage','detail'].includes(page)&&!(page==='style'&&c&&rank(c.role)>=3))page=tabs[0][0];
   $('nav').innerHTML=tabs.map(([id,title,art])=>tab(id,title,art,page===id||page==='style'&&id==='settings')).join('');
@@ -227,6 +257,7 @@ export function openCommunity(panel,call,sound){
   else if(page==='home')content.innerHTML=hero(c)+
     (rank(c.role)>=3?action('style','Customize clan','paintbrush',true):flag(c))+
     (rank(c.role)>=1?'<form class="club-find" data-form="invite"><input name="player" required maxlength="64" placeholder="Discord username or player ID" aria-label="Invite player"><button class="primary">Invite</button></form>':'')+members(c);
+  else if(page==='safe')content.innerHTML=safeSheet(c,data.safeWallet);
   else if(page==='benefits')content.innerHTML=benefitSheet(c,data.tiers,true,data.day);
   else if(page==='manage')content.innerHTML=manage(c,member);
   else if(page==='settings')content.innerHTML=settingsPage(data);
@@ -266,6 +297,12 @@ export function openCommunity(panel,call,sound){
   if(page==='chat'&&Date.now()>=nextPoll)poll();
   if(page==='missions'&&Date.now()>=missionPoll){missionPoll=Date.now()+20000;run()}
   if(!quests){
+   const counter=$('[data-key-left]');
+   if(page==='safe'&&counter){
+    const left=Math.max(0,Math.ceil((data.safeWallet.nextKeyAt-serverTime())/1000));
+    counter.textContent=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':');
+    if(!left&&Date.now()>=nextPoll&&!$('#safeCoins')?.value){nextPoll=Date.now()+10000;run();}
+   }
    const wait=$('[data-wait]');
    if(wait){
     const left=Math.ceil((data.cooldown.untilMs-serverTime())/1000);
@@ -303,14 +340,14 @@ export function openCommunity(panel,call,sound){
     data=response;receivedAt=performance.now();
     if(goto)page=goto;
     paint();
-    if(op==='claim'||op==='collect')sound?.playGameReady?.('gdAchievement',{level:.55});
+    if(op==='claim'||op==='collect'||op==='deposit')sound?.playGameReady?.('gdAchievement',{level:.55});
    }
    const paid=response.paid;
    notice.textContent=paid?'Claimed! +'+paid.xp+' XP · +'+paid.gems+' diamonds · +'+paid.keys+' keys':message;
   }catch(e){
    fail(e);
    // A second tab may have replaced or claimed this ID. Re-read once without retrying the mutation.
-   if(quests&&op!=='read'&&box.open)queueMicrotask(()=>run('read',{},page,e.message));
+   if((quests||op==='deposit')&&op!=='read'&&box.open)queueMicrotask(()=>run('read',{},page,e.message));
    else if(quests&&box.open)notice.append(' ',document.createRange().createContextualFragment(action('refresh','Retry','retry')));
   }
   finally{busy=false;box.removeAttribute('aria-busy');if(!quests||deadline>serverTime())tick();}
@@ -319,6 +356,16 @@ export function openCommunity(panel,call,sound){
   event.preventDefault();
   if(busy)return;
   const form=event.target,op=form.dataset.form,values=Object.fromEntries(new FormData(form));
+  if(op==='deposit'){
+   const amount=values.amount.trim().replace(/,/g,'');
+   if(!/^[1-9][0-9]{0,17}$/.test(amount))return fail(Error('Enter a whole coin amount.'));
+   const expected=data.clan.safeCoins;
+   if(BigInt(amount)>BigInt(Math.floor(data.safeWallet.coins)))return fail(Error('You need more coins.'));
+   if(BigInt(expected)+BigInt(amount)>safeLimit)return fail(Error('That exceeds the final goal.'));
+   if(await confirmAction('Give '+BigInt(amount).toLocaleString('en-US')+' coins to '+data.clan.name+'? Contributions are permanent.',{title:'Clan Safe',art:'safe',accept:'Contribute'}))
+    await run('deposit',{amount,expected},'safe','Coins deposited!');
+   return;
+  }
   if(op==='search'){q=values.q;return run();}
   if(op==='chat')return run('chat',{...values,requestId:crypto.randomUUID()});
   if(op==='invite')return run('invite',values,'home','Invite saved for 7 days.');
@@ -351,6 +398,7 @@ export function openCommunity(panel,call,sound){
    return;
   }
   if(section==='missions')return run('read',{},section);
+  if(act==='fill-safe'){$('#safeCoins').value=button.dataset.amount;return;}
   if(act==='tab'||act==='home'||act==='back'){page=section||(act==='back'?'browse':'home');paint();return;}
   if(act==='benefits'){
    target=data.list.find(item=>item.id===id);

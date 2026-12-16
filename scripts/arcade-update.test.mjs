@@ -692,13 +692,13 @@ test('Quanteuse Processing has a navigable 1.4-block gap at normal speed',()=>{
  assert.equal(result,'clear');
 });
 
-test('Town Visits above two stars stay locked even with a legacy resident slot',()=>{
+test('Town Visits above 3.5 stars stay locked even with a legacy resident slot',()=>{
  const home={id:'home',level:4};
- const wallet={kingdom:{houses:[home],stayingVisitorSlots:[6,7,9,16]}};
+ const wallet={kingdom:{houses:[home],stayingVisitorSlots:[6,7,9,12,16]}};
  const assign=slot=>assignHouseResident(wallet,{houseId:home.id,resident:'visitor:'+slot},0);
- for(const slot of [7,9,16])assert.throws(()=>assign(slot),/resident staying/);
+ for(const slot of [12,16])assert.throws(()=>assign(slot),/resident staying/);
  assert.equal(home.resident,undefined);
- assert.equal(assign(6).resident,'visitor:6');
+ assert.equal(assign(9).resident,'visitor:9');
 });
 
 test('arena impact lines land on the actual secondary targets after contact',()=>{

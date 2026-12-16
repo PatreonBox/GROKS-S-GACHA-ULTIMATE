@@ -1,3 +1,4 @@
+import {lowDetail} from './render-quality.js';
 import {openInvest} from './invest-app.js';
 import {compactStat} from './display-numbers.js';
 import {gdText,setGdText} from './gd-text.js';
@@ -24,7 +25,7 @@ const modes=[1,10,'max'];
 const modeTitle=mode=>mode==='max'?'Max':'×'+mode;
 const text=(element,value)=>{if(element.textContent!==value)element.textContent=value};
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
-const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion=()=>(lowDetail()||matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 function machineCard(machine){
  return '<article class="mine-machine" hidden data-machine="'+machine.id+'" style="--machine:'+machine.color+'">'+
@@ -209,7 +210,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
   }
  }
  function animateUnlock(id){
-  if(!active()||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(!active()||(lowDetail()||matchMedia('(prefers-reduced-motion: reduce)').matches))return;
   const node=view.nodes.find(item=>item.skill.id===id)?.button;
   node?.animate([{transform:'translate(-50%,-50%) scale(.87)'},{transform:'translate(-50%,-50%) scale(1.14)'},{transform:'translate(-50%,-50%) scale(1)'}],{duration:580,easing:'ease-out'});
   if(node){
@@ -421,7 +422,7 @@ export function createCoinMine({sound,rewards,applyWallet,announce,onCode}){
     animateUnlock(skill);
    }
    sound.playGameReady('gdUpgrade',{level:.78});
-   if(button.isConnected&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   if(button.isConnected&&!(lowDetail()||matchMedia('(prefers-reduced-motion: reduce)').matches)){
     button.closest(id?'article':'.mine-inspector').animate?.([{filter:'brightness(1.5)'},{filter:'brightness(1)'}],{duration:320});
    }
   }catch(error){announce(error.message)}

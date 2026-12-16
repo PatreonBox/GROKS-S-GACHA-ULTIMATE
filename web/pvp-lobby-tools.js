@@ -98,13 +98,13 @@ export function createPvpLobbyTools({coverSource,enc,getTraining,onSave}){
 
  function openSquad(deck,{practice=false,rival=false}={}){
   if(squad?.open)return;
-  const training=getTraining?.()||{};
+  const wallet=getTraining?.()||{};
   squad=openSquadEditor({
    title:rival?'Edit rival test squad':practice?'Edit your test squad':'Edit PvP squad',
-   initial:deck.filter(card=>!card.loan),coverSource,enc,
+   minimum:practice?1:4,initial:deck.filter(card=>!card.loan),coverSource,enc,
    loadCards:async()=>[...await (practice?gameRead('practice-catalog'):readCollection())].sort(strongestMergeFirst),
    statsFor:(card,finish)=>practice?statsFor(card.row,maxPracticeProgress(card.row),undefined,finish):
-    ownedPrintStats(card,{training},preferredCopy(card,finish)),
+    ownedPrintStats(card,wallet,preferredCopy(card,finish)),
    onSave:async(ids,finishes)=>onSave(await arenaRequest({action:'squad',ids,finishes,...(rival?{side:'rival'}:{})})),
    onClose:()=>{squad=null;}
   });

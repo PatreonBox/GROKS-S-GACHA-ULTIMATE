@@ -1,4 +1,4 @@
-import {buildingPlacementError,buildingSpecs,kingdomStats,lastLandLevel,maxTowerLevel,forgeLimit,forgePlan,
+import {buildingPlacementError,buildingSpecs,kingdomStats,lastLandLevel,maxTowerLevel,forgeLimit,campfireLimit,forgePlan,
  houseUpgrades,campfireUpgrades,settleKingdomConstruction} from '../web/kingdom-rules.js';
 import {spikeKind,spikeDamage} from '../web/kingdom-defences.js';
 import {stopHouseSession,playHouseComputer,visitorResident,computerPlan,collectHouseStars,prepareMaxComputer} from '../web/kingdom-computer.js';
@@ -34,11 +34,11 @@ export function maxKingdom(wallet,now){
  delete kingdom.towerConstruction;
  const plot=kingdomStats(wallet,now),placed=[];
  const targets=[
-  ['houses','house',plot.tower.limit,houseUpgrades.length+1,[[-7,-7],[0,-7],[7,-7],[8,0]]],
+  ['houses','house',plot.tower.limit,houseUpgrades.length+1,[[-7,-7],[0,-7],[7,-7],[8,0],[-2,13]]],
   ['forges','forge',forgeLimit(maxTowerLevel),2,[[-8,-1],[-8,4]]],
   ['gemMines','gem-mine',1,1,[[3.5,0]]],
-  ['campfires','campfire',1,campfireUpgrades.length+1,[[0,4]]],
-  ['defences',spikeKind,plot.tower.defenceLimit,spikeDamage.length,[[-10,8],[-4,8],[4,8],[10,8]]]
+  ['campfires','campfire',campfireLimit(maxTowerLevel),campfireUpgrades.length+1,[[0,4],[5,4]]],
+  ['defences',spikeKind,plot.tower.defenceLimit,spikeDamage.length,[[-10,8],[-4,8],[4,8],[10,8],[12,-6]]]
  ];
  const storage=kingdom.storage??=[];
  for(const [field,kind,cap,level,positions] of targets){

@@ -1,3 +1,4 @@
+import {ultraPerformance} from './render-quality.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {roundCoins} from './coin-economy.js';
 import {gdText} from './gd-text.js';
@@ -279,7 +280,7 @@ export function createRewardFlight(format=headerAmount){
   artwork[ticket.kind]??=rewardArt(ticket.kind);
   if(!destinations.has(ticket.kind)||front)nextLayout=0;
   const from=origin.getBoundingClientRect?rewardOrigin(origin):origin;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce=(ultraPerformance()||matchMedia('(prefers-reduced-motion: reduce)').matches);
   const spread=Math.min(26+count*5,innerWidth*.15);
   const size=arcade?34:streamed?18:amount<1?13+5*amount:18+Math.min(6,Math.log2(amount+1));
   const sprites=Array.from({length:count},(_,i)=>({

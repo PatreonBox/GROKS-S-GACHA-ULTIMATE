@@ -5,7 +5,7 @@ import {updateGraphicsNotice} from './graphics-view.js';
 import {cubeAppearanceKey,cubeRarities,equippedCube,visitorCube} from './cube-catalog.js';
 import {applyCubeFace} from './cube-appearance.js';
 import {campaignStages} from './campaign.js';
-import {computerCost,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
+import {computerCost,computerHz,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentRage,residentBonus,visitorResident} from './kingdom-computer.js';
 import {houseResidentCapacity,houseResidents} from './kingdom-house-layout.js';
 import {createResidentPreview,residentPreviewMarkup,residentSilhouette,residentStatus} from './kingdom-resident-preview.js';
 import {availableVisitorSlots,kingdomRatingCap,visitorAvailable,visitorSlots} from './kingdom-visitor-catalog.js';
@@ -13,7 +13,7 @@ import {createRoomControls,interiorChooser,interiorControls} from './kingdom-roo
 import {ico} from './icons.js';
 import {kingdomAmbience} from './kingdom-ambience.js';
 import {gameCommand,gameRead,showAward} from './game-client.js';
-import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorWelcomeMs} from './kingdom-rules.js';
+import {buildingSpecs,buildingPlacementError,buildingLimitError,campfireKind,campfirePlan,campfireLimit,forgeLimit,towerRequirements,forgeMinimum,forgePlan,forgeStored,forgeUpgrade,forgeWelcomeMana,gemMine,gemMineBuildError,gemMinePlan,houseExpansionError,housePlan,houseStars,houseUpgrades,kingdomDaylight,kingdomStats,lastLandLevel,manaIcon,towerExperience,towerSkipCost,visitorWelcomeMs} from './kingdom-rules.js';
 import {treePlan} from './kingdom-forest.js';
 import {kingdomSuggestions,kingdomSuggestionStatus,recommendedKingdomUpgrade} from './kingdom-suggestions.js';
 import {spikeIcon,spikeKind,spikePlan,spikeStars} from './kingdom-defences.js';
@@ -114,7 +114,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
  const balances=()=>({coins,mana:plot.mana,gems:wallet?.gems});
  const purchaseCost=kind=>({coins:priceFor(kind),mana:kind==='computer'?computerCost.mana:kind===mineKind?gemMine.mana:0});
  const purchaseProblem=kind=>kind==='computer'?
-  (computerHouses(wallet).length>=computerLimit(plot.tower.level,wallet.kingdom)?(plot.tower.level<3?'Computer slots full. Tower Level 3 unlocks a second computer.':'Both computer slots are filled.'):
+  (computerHouses(wallet).length>=computerLimit(plot.tower.level,wallet.kingdom)?(plot.tower.level<3?'Computer slots full. Tower Level 3 unlocks a second computer.':plot.tower.level<5?'Tower Level 5 opens a third computer.':'All computer slots are filled.'):
    !plot.houses.some(h=>!h.upgrade&&!h.computer)?'Build an available GD House first.':
    ''):kind===mineKind?gemMineBuildError(plot):
   kind===spikeKind&&plot.defenceLots>=plot.tower.defenceLimit?'All defence slots are claimed.':
@@ -127,7 +127,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    const missing=towerRequirements(plot).filter(r=>r.value<r.goal).map(r=>r.goal>1?r.value+'/'+r.goal+' '+r.unit:r.unit);
    const needsLevel=playerProgress(wallet?.playerXp).level<required;
    const unmet=[...(needsLevel?['Lvl '+required+'+']:[]),...(missing.length?['Requires '+missing.join(', ')]:[])].join(' · ');
-   return {level,construction,unmet,required:needsLevel?required:0,missing:missing.join(', '),next:next&&{coins:next.price,mana:next.mana,buildMs:next.buildMs,benefit:next.limit+' house lots · +'+next.xp+' XP'}};
+   return {level,construction,unmet,required:needsLevel?required:0,missing:missing.join(', '),next:next&&{coins:next.price,mana:next.mana,buildMs:next.buildMs,benefit:(level===4?'5 houses · 2 campfires · 3 computers · ':' '+next.limit+' house lots · ')+'+'+next.xp+' XP'}};
   }
   const building=buildingFor(id);
   if(!building||building.kind===mineKind)return null;
@@ -324,7 +324,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
    ui.playResident.dataset.house=context.id;
    ui.playResident.textContent=context.computer?.playing?'Stop playing GD':'Play GD';
   }
-  if(computer)ui.state.textContent='Level '+computer.computer.level+' · '+(computer.computer.level===1?'30':'60')+' Hz';
+  if(computer)ui.state.textContent='Level '+computer.computer.level+' · '+computerHz(computer.computer.level)+' Hz';
   if(guest)ui.description.textContent=(guest.feat?guest.feat+' · ':'')+'+'+guest.skillBonus+'% Star production';
   if(guest||selection==='cube'){
    const resident=guest?visitorResident(guest.slot):'cube',rage=residentRage(wallet,resident,clock());
@@ -759,7 +759,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.lotMeter.value=lots;
   ui.lotMeter.setAttribute('aria-label',defence?'Defence slots claimed':'House lots claimed');
   if(buildingKind==='forge'||buildingKind===campfireKind){
-   const forge=buildingKind==='forge',cap=forge?forgeLimit(tower.level):tower.level>=2?1:0,used=forge?forges.length:plot.campfires.length;
+   const forge=buildingKind==='forge',cap=forge?forgeLimit(tower.level):campfireLimit(tower.level),used=forge?forges.length:plot.campfires.length;
    ui.capacityLabel.textContent=forge?'Mana Forge slots':'Campfire slots';ui.limits.textContent=used+' / '+cap+' placed';
    ui.available.textContent=!forge&&!cap?'Tower Lv. 2 required':Math.max(0,cap-used)+' available';
    if(!cap)ui.limits.textContent='';
@@ -809,7 +809,7 @@ export function createKingdom(root,sound,applyWallet,rewards){
   ui.landPrice.textContent=land.nextPrice===null?'':amount(land.nextPrice);
   let hint='';
   if(house&&full)hint=houses.length<tower.limit?'Place your stored houses to unlock the next tower upgrade.':!tower.next?'All house lots are full.':playerLevel<required?'Reach player Level '+required+' to expand your tower.':
-   tower.next.limit===tower.limit?'Complete the Tower Level 2 buildings to advance.':'Upgrade your tower to open '+(tower.next.limit-tower.limit)+' more house lots.';
+   tower.next.limit===tower.limit?'Complete the Tower Level 2 buildings to advance.':'Upgrade your tower to open '+(tower.next.limit-tower.limit)+' more house lot'+(tower.next.limit-tower.limit===1?'.':'s.');
   else if(problem&&buildingKind!==campfireKind)hint=problem;
   else if(!world&&!blocked)hint='The 3D plot is unavailable.';
   const notice=upgrading?'Starting upgrade…':expanding?'Expanding your plot…':ui.buildNotice.dataset.notice||hint;

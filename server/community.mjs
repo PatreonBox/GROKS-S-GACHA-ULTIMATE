@@ -1,3 +1,6 @@
+import {earnGems} from '../web/card-economy.js';
+import {deposit,safeBalance,safeBonuses,settleSafeKeys} from './clan-safe.mjs';
+import {safeTier} from '../web/clan-safe.js';
 import {features} from '../web/level-access.js';
 import {designFor,customize,reportBanner,reports} from './clan-art.mjs';
 import {clanMissions,clanNotice,contribute,broadcastClan} from './clan-quests.mjs';
@@ -14,9 +17,9 @@ import {dayMs,syncQuests,questView,claimQuest,refreshQuest} from './quests.mjs';
 
 export const tiers=[
  {level:0,elo:0,power:0,xp:2,coins:3,keys:0,gems:0,boost:0},
- {level:50,elo:2000,power:1e9,xp:5,coins:5,keys:0,gems:20,boost:10},
- {level:250,elo:8500,power:30e9,xp:8,coins:10,keys:10,gems:50,boost:18},
- {level:500,elo:22000,power:200e9,xp:15,coins:25,keys:20,gems:120,boost:26}
+ {level:50,elo:500,power:1e9,xp:5,coins:5,keys:0,gems:20,boost:10},
+ {level:250,elo:4000,power:30e9,xp:8,coins:10,keys:10,gems:50,boost:18},
+ {level:500,elo:12000,power:200e9,xp:15,coins:25,keys:20,gems:120,boost:26}
 ];
 const roles=['member','trusted','moderator','coowner','owner'];
 const stats=['level','elo','power','tower'];
@@ -49,12 +52,13 @@ function totals(members){
  for(const m of members)for(const k in total)total[k]+=m[k];
  return total;
 }
-function applyTier(w,tier,now){
- if((w.clanBonus?.tier??-1)===tier)return;
+function applyTier(w,tier,now,safe=0){
+ if((w.clanBonus?.tier??-1)===tier&&(w.clanBonus?.safe||0)===safe)return;
+ settleSafeKeys(w,now);
  settleMine(w,now);
  if(tier<0){delete w.clanBonus;return;}
  const {xp,coins,boost:power}=tiers[tier];
- w.clanBonus={tier,xp,coins,power};
+ w.clanBonus=safeBonuses(w,{tier,xp,coins,power},safe,now);
 }
 // Use unboosted power, including the in-flight change that has not committed yet.
 export function refreshTier(sql,id,w,power,now){
@@ -62,8 +66,9 @@ export function refreshTier(sql,id,w,power,now){
  if(!clan)return applyTier(w,-1,now);
  const members=roster(sql,clan);
  Object.assign(members.find(m=>m.id===id),{level:playerProgress(w.playerXp).level,power:power||0});
- const tier=threshold(totals(members)),changed=w.clanBonus?.tier!==tier;
- applyTier(w,tier,now);
+ const tier=threshold(totals(members)),safe=safeTier(safeBalance(sql,clan));
+ const changed=w.clanBonus?.tier!==tier||(w.clanBonus?.safe||0)!==safe;
+ applyTier(w,tier,now,safe);
  if(changed)return clan;
 }
 function save(sql,player,w,now){
@@ -74,6 +79,7 @@ function save(sql,player,w,now){
 // The clan_exit trigger then removes the bonus atomically with membership.
 function settleDeparture(sql,id,w,now){
  if(!w.clanBonus)return;
+ settleSafeKeys(w,now);
  settleMine(w,now);
  save(sql,id,w,now);
 }
@@ -81,15 +87,16 @@ export function syncMembers(sql,clan,now){
  const members=roster(sql,clan),tier=threshold(totals(members));
  // Compare the last announced tier with the committed roster. A read or retry
  // never sends a second notification for the same tier.
- const prior=sql.prepare('SELECT benefit_tier FROM game_clan_progress WHERE clan=?').get(clan);
+ const prior=sql.prepare('SELECT benefit_tier,safe_coins FROM game_clan_progress WHERE clan=?').get(clan);
+ const safe=safeTier(prior?.safe_coins||0);
  if(prior&&prior.benefit_tier!==tier){
   sql.prepare('UPDATE game_clan_progress SET benefit_tier=? WHERE clan=?').run(tier,clan);
   broadcastClan(sql,clan,'bonus','Benefits '+(prior.benefit_tier<tier?'leveled up to ':'changed to ')+'Level '+tier+'.',now);
  }
  for(const m of members){
   const w=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(m.id).wallet);
-  if(w.clanBonus?.tier===tier)continue;
-  applyTier(w,tier,now);save(sql,m.id,w,now);
+  if(w.clanBonus?.tier===tier&&(w.clanBonus?.safe||0)===safe)continue;
+  applyTier(w,tier,now,safe);save(sql,m.id,w,now);
  }
 }
 function settings(body,level){
@@ -134,7 +141,7 @@ function describe(sql,row,player,now,full=false){
  const invited=!!sql.prepare('SELECT 1 FROM game_clan_invites WHERE clan=? AND player=? AND expires>?').get(row.id,player,now);
  const missions=full?clanMissions(sql,row.id,members.length):undefined;
  return {id:row.id,name:row.name,capacity:row.capacity,config,design,total,tier,invited,count:members.length,
-  ...(full?{members,missions,role:members.find(m=>m.id===player)?.role,expand:expansion(row.capacity),
+  ...(full?{members,missions,safeCoins:safeBalance(sql,row.id),role:members.find(m=>m.id===player)?.role,expand:expansion(row.capacity),
    claimed:!!sql.prepare('SELECT 1 FROM game_clan_rewards WHERE player=? AND day>=?').get(player,Math.floor(now/dayMs))}:{})};
 }
 function deduct(w,gems,coins=0,keys=0){
@@ -167,6 +174,7 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
  }
  const w=normalizeWallet(JSON.parse(row.wallet));
  if(w.pending)reject('Finish your pack opening first.',409);
+ if(mine&&settleSafeKeys(w,now))save(sql,id,w,now);
  const level=playerProgress(w.playerXp).level;
  let view;
  if(panel==='quests'){
@@ -257,6 +265,13 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
     if(rank===4){
      sql.prepare('DELETE FROM game_clans WHERE id=?').run(clan);
     }else sql.prepare('DELETE FROM game_clan_members WHERE player=?').run(id);
+   }else if(op==='deposit'){
+    const next=deposit(sql,clan,w,body);
+    save(sql,id,w,now);
+    if(next>safeTier(info.safeCoins)){
+     syncMembers(sql,clan,now);
+     broadcastClan(sql,clan,'bonus','Clan Safe reached Level '+next+'. New benefits are active.',now);
+    }
    }else if(op==='customize'){
     permit(rank>=3);
     const d=info.design;
@@ -283,7 +298,7 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
     const reward=tiers[info.tier];
     if(info.claimed||!reward.gems||body.day!==day)reject('Check your current daily benefits.',409);
     sql.prepare('INSERT OR REPLACE INTO game_clan_rewards VALUES(?,?)').run(id,day);
-    w.gems=gemBalance(gemTenths(w.gems)+10*reward.gems);
+    earnGems(w,10*reward.gems);
     rewardDemonKeys(w,reward.keys);save(sql,id,w,now);
    }else if(op==='invite'){
     permit(rank>=1);
@@ -349,6 +364,10 @@ export function communityRequest(sql,owner,body,now=Date.now(),admin=false){
  const updated=sql.prepare('SELECT revision,wallet FROM game_profiles WHERE player_id=?').get(id);
  if(updated.revision!==row.revision&&!(panel==='quests'&&op==='read')){
   view.wallet=JSON.parse(updated.wallet);view.saveRevision=updated.revision;
+ }
+ if(view.clan){
+  const currentWallet=view.wallet||w;
+  view.safeWallet={coins:currentWallet.coins,nextKeyAt:currentWallet.clanBonus?.nextKeyAt};
  }
  return view;
 }

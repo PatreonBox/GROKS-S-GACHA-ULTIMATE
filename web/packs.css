@@ -382,3 +382,9 @@ position:fixed;inset:0;margin:0;padding:0;width:100%;height:100dvh;max-width:non
 .card-gallery .game-card[data-paper-cutout]{
  mask-image:var(--paper-cutout);mask-mode:alpha;mask-position:center;mask-repeat:no-repeat;mask-size:100% 100%;
 }
+
+.star-upgrades{margin-top:26px;padding-top:20px;border-top:2px solid #91c1ff59}
+.star-upgrades .gd-rating-icon{width:1.4em;height:1.4em;object-fit:contain}
+.star-upgrades .upgrade-heading .gem-balance{border-color:#e8b049;background:#50341e}
+.star-upgrades .upgrade-title img{filter:drop-shadow(0 3px 2px #100c37)}
+.star-upgrades .upgrade-meter i{background:linear-gradient(#fff596 15%,#ffcf31 50%,#ffae15 51%,#e88c00 100%)}

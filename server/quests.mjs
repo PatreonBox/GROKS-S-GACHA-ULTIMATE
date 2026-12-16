@@ -1,3 +1,4 @@
+import {earnGems} from '../web/card-economy.js';
 import {seriesData} from '../web/army-series-data.js';
 import {mineWalletRate,mineTapPower,mineEarnings} from '../web/mine-economy.js';
 import {playerProgress,awardPlayerXp} from '../web/player-progression.js';
@@ -471,7 +472,7 @@ export function claimQuest(w,id,now=Date.now()){
  const {group,index,q}=findQuest(w,id,now);
  if(!complete(q))reject('This reward is not available.',409);
  const prize=questReward(q.rank,group.weekly,levelOf(w));
- w.gems=gemBalance(gemTenths(w.gems)+gemTenths(prize.gems));
+ prize.gems=earnGems(w,gemTenths(prize.gems))/10;
  rewardDemonKeys(w,prize.keys);
  awardPlayerXp(w,prize.xp);
  q.claimed=true;q.paid=prize;

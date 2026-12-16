@@ -1,3 +1,4 @@
+import {lowDetail,pixelRatio} from '../web/render-quality.js';
 import {
  AmbientLight,Color,DirectionalLight,Group,Mesh,MeshBasicMaterial,MeshStandardMaterial,
  OrthographicCamera,PlaneGeometry,Scene,SphereGeometry,SRGBColorSpace,TextureLoader,TorusGeometry,WebGLRenderer
@@ -5,9 +6,9 @@ import {
 import {difficultyFaces,difficultySideRoom,difficultySpillFloor,difficultyWidth} from '../web/level-difficulty-physics.js';
 
 export function difficultyWorld(canvas,onPrint){
- const renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
+ const renderer=new WebGLRenderer({canvas,alpha:true,antialias:!lowDetail(),powerPreference:'low-power'});
  renderer.setClearColor(0,0);
- renderer.setPixelRatio(Math.min(1.65,devicePixelRatio||1));
+ renderer.setPixelRatio(Math.min(1.65,pixelRatio()));
  const scene=new Scene(),camera=new OrthographicCamera(-difficultySideRoom,difficultyWidth+difficultySideRoom,difficultySpillFloor,0,1,1600);
  camera.position.z=720;
  const key=new DirectionalLight(0xe5f7ff,2.15),rim=new DirectionalLight(0x5aa3ec,1.0);

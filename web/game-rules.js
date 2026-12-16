@@ -1,3 +1,4 @@
+import {earnGems} from './card-economy.js';
 import {orderLook} from './profile-cosmetics.js';
 import {beginPuzzle,finishPuzzle} from './puzzle-rules.js';
 import {creditArcadeKeys} from './arcade-keys.js';
@@ -5,7 +6,7 @@ import {tutorialDraws,startTutorial,tutorialPull,prepareTutorialBattle,tutorialV
 import {handleOwnedCopy} from './card-handling.js';
 import {anchorCopy,combatProgress,maxOwnedCopyLevels,preferredCopy} from './card-copies.js';
 import {armyPrint,squadFinishes,squadPrint} from './squad-print.js';
-import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,quoteUpgrade,randomBelow,
+import {cardCategories,difficulties,packs,rollPacks,upgrades,upgradeVersion,upgradeBalance,quoteUpgrade,randomBelow,
  grantCoinCode,applyFeeding,fuseCollection} from './pack-engine.js';
 import {createMergePlanner,extremeTable,gemTenths,gemBalance,levelRewardTenths} from './card-economy.js';
 import {starterCube,cubeCatalogVersion,claimCube,ownsCube,saveCubeColors} from './cube-catalog.js';
@@ -35,7 +36,7 @@ import {computerHouses,computerResident,stopHouseSession,enterHouse,repairHouseC
 import {validTradeMinimum} from './trade-rules.js';
 import {earnedProfileBadges,cardShowcaseLimit,badgeShowcaseLimit,saveShowcaseIds} from './profile-showcase-rules.js';
 import {achievementBoost} from './achievement-boosts.js';
-import {bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTest,rollDemonBanner} from './demon-banner.js';
+import {bannerDrawLimit,bannerPrice,demonBanners,maxBannerDraws,prepareDemonPull,prepareDemonTest,rollDemonBanner} from './demon-banner.js';
 import {buyDemonKeys,claimDemonKeys,initDemonKeys,rewardDemonKeys} from './demon-keys.js';
 import {packAvailability,packStockLimit,pendingPackLimit,spendPackStock} from './pack-stock.js';
 import {validRevealMinimum} from './rare-reveal-tiers.js';
@@ -112,20 +113,19 @@ function awardPack(wallet,records,changes,pack,quantity,pools,now,mintSerial,pre
 }
 
 function awardDemonPull(wallet,records,changes,{banner,quantity},prepared,now,mintSerial){
- const definition=demonBanners[banner],maxRequested=quantity==='max';
+ const definition=demonBanners[banner];
  requireLevel(wallet,definition.level,definition.name+' Demon banner');
  initDemonKeys(wallet);
  if(quantity==='max'){
   requireLevel(wallet,featureLevel('bulk'),'Open Max');
   quantity=maxBannerDraws(wallet,banner);
  }
- requireRule([1,10,50].includes(quantity)||within(quantity,2,49),'You need more Demon Keys for this draw.');
- if(quantity===50)requireLevel(wallet,featureLevel('bulk'),'50-draw pulls');
+ requireRule(within(quantity,1,bannerDrawLimit),'You need more Demon Keys for this draw.');
  const keyCost=bannerPrice(banner,quantity);
  requireRule(wallet.demonKeys>=keyCost,'You need '+keyCost+' Demon Keys for these draws.');
  const starter=wallet.tutorial?.phase==='pull';
  if(starter)requireRule(banner==='standard'&&(quantity===1||quantity===tutorialDraws-wallet.tutorial.draws)&&quantity<=tutorialDraws-wallet.tutorial.draws,'Choose one Standard draw or finish your starter draws.');
- else requireRule([1,10,50].includes(quantity)||maxRequested,'Choose 1, 10, 50, or Max draws.');
+ else if(quantity!==1&&quantity!==10)requireLevel(wallet,featureLevel('bulk'),'Custom draws');
  const pull=rollDemonBanner(banner,quantity,wallet,{...prepared,starter});
  wallet.demonKeys-=keyCost;
  saveDemonOpening(wallet,records,changes,pull,now,mintSerial);
@@ -374,7 +374,7 @@ const rules={
  'demon.keys.buy':{run:({w,args,now})=>buyDemonKeys(w,args,now)},
  'demon.keys.claim':{run:({w})=>claimDemonKeys(w)},
  'demon.pull':{cards:true,prepare:async (args,getPool)=>{
-  requireRule(args.quantity==='max'||within(args.quantity,1,tutorialDraws)||args.quantity===50,'Choose 1, 10, 50, or Max draws.');
+  requireRule(args.quantity==='max'||within(args.quantity,1,bannerDrawLimit),'Choose 1 to '+bannerDrawLimit+' draws.');
   return prepareDemonPull(args,getPool);
  },run:({w,records,changes,args,prepared,now,mintSerial})=>awardDemonPull(w,records,changes,args,prepared,now,mintSerial)},
  'admin.gacha.open':{cards:true,prepare:prepareDemonTest,run:({w,records,changes,args,prepared,now})=>{
@@ -412,11 +412,18 @@ const rules={
   const level=w[id]||0;
   requireRule(level<upgrades[id].max,'This upgrade is at its maximum.');
   requireRule(level===expectedLevel,'Your upgrade level changed. Check the new price.');
-  const {count,cost,affordable}=quoteUpgrade(id,level,w.gems,mode);
-  requireRule(affordable,'You need more gems.');
-  w.gems=(gemTenths(w.gems)-gemTenths(cost))/10;
+  const balance=upgradeBalance(w,id),stars=upgrades[id].stars;
+  const {count,cost,affordable}=quoteUpgrade(id,level,balance,mode);
+  requireRule(affordable,stars?'You need more Stars.':'You need more gems.');
+  const left=(gemTenths(balance)-gemTenths(cost))/10;
+  if(stars){
+   w.kingdom.stars=left;
+   w.trainingRevision=(w.trainingRevision||0)+1;
+  }else{
+   w.gems=left;
+   awardPlayerXp(w,4*count);
+  }
   w[id]=level+count;
-  awardPlayerXp(w,4*count);
  }},
  'card.touch':{cards:true,run:ctx=>handleOwnedCopy('touch',ctx)},
  'card.break':{cards:true,run:ctx=>handleOwnedCopy('break',ctx)},
@@ -451,7 +458,7 @@ const rules={
   }
   if(!count&&all)return {gems:0,count:0};
   requireRule(count,'There are no unclaimed gems for those levels.');
-  w.gems=gemBalance(gemTenths(w.gems)+tenths);
+  tenths=earnGems(w,tenths);
   awardPlayerXp(w,count);
   return {gems:tenths/10,count};
  }},

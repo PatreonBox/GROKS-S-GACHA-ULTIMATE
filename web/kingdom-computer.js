@@ -6,13 +6,16 @@ import {visitorAvailable,visitorSlots} from './kingdom-visitor-catalog.js';
 
 export const computerCost={coins:30_000,mana:60};
 export const computerUpgradeCost={coins:45_000,mana:90};
+export const computerCosts=[computerCost,computerUpgradeCost,{coins:90_000,mana:180,towerLevel:5}];
+export const computerHz=level=>[30,60,120][level-1]||30;
+export const computerInvestment=pc=>pc?computerCosts.slice(0,pc.construction?.level||pc.level||1).reduce((sum,t)=>sum+t.coins,0):0;
 export const computerStorageMinutes=180;
 const computerStorageMs=computerStorageMinutes*60_000;
 const workPerStar=60_000*100;
 const housesOf=wallet=>wallet?.kingdom?.houses??[];
 const allHouses=wallet=>[...housesOf(wallet),...(wallet?.kingdom?.storage??[]).filter(b=>(b.kind||'house')==='house')];
 export const computerHouses=wallet=>allHouses(wallet).filter(house=>house.computer);
-export const computerLimit=(towerLevel,kingdom)=>kingdom?.trailerMode?4:towerLevel>=3?2:1;
+export const computerLimit=(towerLevel,kingdom)=>kingdom?.trailerMode?5:towerLevel>=5?3:towerLevel>=3?2:1;
 export const computerResident=house=>house?.computer?.resident??house?.resident??house?.roommate??null;
 export const visitorResident=slot=>'visitor:'+slot;
 export function computerRoomSummary(computer){
@@ -20,7 +23,7 @@ export function computerRoomSummary(computer){
  const {level,construction,broken}=computer;
  const condition=construction?(construction.level===level?'Installing':'Upgrading to Level '+construction.level):
   broken?'Needs repair':'';
- return 'Computer · Level '+level+' · '+(level===2?60:30)+' Hz'+(condition?' · '+condition:'');
+ return 'Computer · Level '+level+' · '+computerHz(level)+' Hz'+(condition?' · '+condition:'');
 }
 
 function residentSlot(resident){
@@ -53,10 +56,10 @@ function cellPosition(house,cell,rotation){
   throw Error('Choose a cell and a quarter-turn on the house floor.');
  return {cell,rotation};
 }
-export const computerBuildMs=[10_000,20_000];
+export const computerBuildMs=[10_000,20_000,40_000];
 export const smashChance=.001;
 export function repairCost(level){
- const cost=level===2?computerUpgradeCost:computerCost;
+ const cost=computerCosts[level-1];
  return {coins:cost.coins/5,mana:cost.mana/5};
 }
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
@@ -96,7 +99,7 @@ function startSession(wallet,house,now,resident=computerResident(house)){
 export function computerPlan(house,now=Date.now(),resident=computerResident(house)){
  const pc=house?.computer;
  if(!pc)return null;
- const bonus=residentBonus(resident),base=pc.level===2?2:1,unitsPerMs=base*(100+bonus);
+ const bonus=residentBonus(resident),base=pc.level===3?3:pc.level===2?2:1,unitsPerMs=base*(100+bonus);
  const active=Boolean(resident&&pc.playing&&!pc.construction&&!pc.broken&&Number.isFinite(pc.since));
  const capacityWork=computerStorageMs*unitsPerMs;
  const savedWork=(pc.stored||0)*workPerStar+(pc.work||0);
@@ -194,7 +197,7 @@ export function placeHouseComputer(wallet,{houseId,cell,rotation=0,sourceHouseId
   if(house.computer)throw Error('This house already has a computer.');
   const limit=computerLimit(wallet.kingdom?.towerLevel,wallet.kingdom);
   if(computerHouses(wallet).length>=limit)
-   throw Error(limit===1?'One computer available. Tower Level 3 opens a second slot.':'Both computer slots are filled.');
+   throw Error(limit===1?'One computer available. Tower Level 3 opens a second slot.':limit===2?'Both computer slots are filled. Tower Level 5 opens a third.':'All computer slots are filled.');
   pay(wallet,computerCost);
   house.computer={...spot,level:1,playing:false,since:now,work:0,stored:0,construction:{level:1,startedAt:now,endsAt:now+computerBuildMs[0]}};
   newDamageClock(house.computer);
@@ -245,10 +248,12 @@ export function upgradeHouseComputer(wallet,{houseId},now){
  const house=houseOnPlot(wallet,houseId),pc=installed(house);
  ready(pc);
  if(house.upgrade)throw Error('Finish the house upgrade before starting this one.');
- if(pc.level!==1)throw Error('This computer is already Level 2.');
- pay(wallet,computerUpgradeCost);stopHouseSession(house,now,wallet);
- pc.construction={level:2,startedAt:now,endsAt:now+computerBuildMs[1]};
- return {houseId,level:2};
+ const next=computerCosts[pc.level],level=pc.level+1;
+ if(!next)throw Error('This computer is already at its maximum level.');
+ if(next.towerLevel&&(wallet.kingdom.towerLevel||1)<next.towerLevel)throw Error('Requires Tower Level '+next.towerLevel+'.');
+ pay(wallet,next);stopHouseSession(house,now,wallet);
+ pc.construction={level,startedAt:now,endsAt:now+computerBuildMs[level-1]};
+ return {houseId,level};
 }
 export function repairHouseComputer(wallet,{houseId,at},now){
  const pc=installed(houseOnPlot(wallet,houseId));
@@ -260,9 +265,9 @@ export function repairHouseComputer(wallet,{houseId,at},now){
 export function collectHouseStars(wallet,{houseId},now){
  const house=houseOnPlot(wallet,houseId),pc=installed(house),earned=computerPlan(house,now).stored;
  if(!earned)throw Error('The next Star is still in progress.');
- const kingdom=wallet.kingdom,balance=(kingdom.stars||0)+earned,total=(kingdom.earnedStars||0)+earned;
- if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(total))throw Error('The Star balance is full.');
- bank(wallet,house,now);pc.stored=0;kingdom.stars=balance;kingdom.earnedStars=total;
+ const kingdom=wallet.kingdom,tenths=Math.round((kingdom.stars||0)*10)+earned*10,total=(kingdom.earnedStars||0)+earned;
+ if(!Number.isSafeInteger(tenths)||!Number.isSafeInteger(total))throw Error('The Star balance is full.');
+ bank(wallet,house,now);pc.stored=0;kingdom.stars=tenths/10;kingdom.earnedStars=total;
  if(pc.waitingForClaim&&computerResident(house)&&!pc.broken&&!pc.construction){
   delete pc.waitingForClaim;startSession(wallet,house,now);
  }
@@ -273,7 +278,7 @@ export function prepareMaxComputer(house,now){
  const pc=house.computer??={cell:1,rotation:0,work:0,stored:0};
  if(pc.broken||!Number.isFinite(pc.safeMs)||!pc.safeMs)newDamageClock(pc);
  delete pc.broken;delete pc.construction;delete pc.waitingForClaim;
- Object.assign(pc,{level:2,playing:false,since:now,calm:false});
+ Object.assign(pc,{level:computerCosts.length,playing:false,since:now,calm:false});
 }
 // Admin action only. Rage changes mood, never the damage clock or Stars.
 export function maxResidentRage(wallet,{houseId,resident},now){

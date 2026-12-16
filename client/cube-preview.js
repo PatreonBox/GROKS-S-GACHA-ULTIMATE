@@ -1,3 +1,4 @@
+import {lowDetail,ultraPerformance} from '../web/render-quality.js';
 import {Box3,Vector3,Color} from 'three';
 import {cubeAppearanceKey,hasCustomCubeSprite} from '../web/cube-catalog.js';
 import {cubeFaceCanvas,cubeGlowCanvas,cubeGlowPadding} from '../web/cube-appearance.js';
@@ -6,7 +7,6 @@ import {softwareRendererFor} from '../web/scene-software.js';
 import {cubeSculpture} from './cube-sculptures.js';
 import {createCubePortraitProjection} from './cube-portrait-projection.js';
 
-const size=280;
 const keyLight=new Vector3(-.51,.71,.59).normalize(),fillLight=new Vector3(.73,.38,.49).normalize();
 
 function studioLight(normal,i){
@@ -27,6 +27,7 @@ async function studioMesh(cube,renderer){
   }
   if(faceGeometry){
    const texture=renderer.imageTexture(await cubeFaceCanvas(cube));
+   if(!texture)throw Error('Cube face unavailable');
    const {position,uv,normal}=faceGeometry.attributes;
    bounds.union(new Box3().setFromBufferAttribute(position));
    for(let i=0;i<position.count;i+=3){
@@ -49,6 +50,7 @@ async function studioMesh(cube,renderer){
 
 // The small depth-buffered renderer keeps all previews 3D with or without WebGL.
 export function createCubePortraitRenderer(){
+ const size=ultraPerformance()?144:lowDetail()?200:280;
  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
  const renderer=softwareRendererFor(canvas);
  if(!renderer)throw Error('Could not create a cube preview surface.');
@@ -56,7 +58,10 @@ export function createCubePortraitRenderer(){
  let cached,appearance;
  async function render(cube,capture,yaw,pitch){
   const key=cubeAppearanceKey(cube);
-  if(appearance!==key){cached=studioMesh(cube,renderer);appearance=key;}
+  if(appearance!==key){
+   appearance=key;
+   cached=studioMesh(cube,renderer).catch(error=>{if(appearance===key)appearance=null;throw error});
+  }
   const {mesh,bounds}=await cached;
   renderer.render(projection(bounds,yaw,pitch).elements,[mesh]);
   return capture();

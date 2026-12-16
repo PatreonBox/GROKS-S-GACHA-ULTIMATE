@@ -1,3 +1,4 @@
+import {lowDetail} from './render-quality.js';
 import {softwareRendererFor} from './scene-software.js';
 import {graphicsLayer} from './graphics-view.js';
 
@@ -310,6 +311,7 @@ function webGLRendererFor(canvas,{antialias,failIfMajorPerformanceCaveat}){
 }
 
 export function rendererFor(canvas,{onGraphicsChange,antialias=true,software=true,failIfMajorPerformanceCaveat=false}={}){
+ antialias=antialias&&!lowDetail();
  const graphics={antialias,failIfMajorPerformanceCaveat};
  const createGL=surface=>webGLRendererFor(surface,graphics)||
   (antialias?webGLRendererFor(surface,{...graphics,antialias:false}):null);

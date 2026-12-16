@@ -1,3 +1,4 @@
+import {qualityMode,setQuality} from './render-quality.js';
 import {clanIcon} from './clan-frames.js';
 import {addSongButton} from './music-picker.js';
 import {statTabs} from './stat-tabs.js';
@@ -85,6 +86,9 @@ export function setupPlayerMenu({loadStats,sendReport,loadSettings,savePrivacy,s
   }
  });
  const sliders=settings.querySelectorAll('[data-volume]');
+ const quality=settings.querySelector('#renderQuality');
+ quality.value=qualityMode();
+ quality.addEventListener('change',()=>setQuality(quality.value));
  const subtiers=settings.querySelector('#demonSubtiers');
  subtiers.checked=demonSubtiersEnabled();
  subtiers.addEventListener('change',()=>setDemonSubtiers(subtiers.checked));

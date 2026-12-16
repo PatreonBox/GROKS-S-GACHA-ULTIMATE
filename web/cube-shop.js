@@ -1,3 +1,4 @@
+import {ultraPerformance} from './render-quality.js';
 import {guardEditorClose} from './unsaved-changes.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
@@ -49,7 +50,7 @@ export function createCubeShop({root,applyWallet,sound,announce}){
   const image=pending.values().next().value;
   pending.delete(image);drawing=true;
   try{
-   const previewRenderer=renderer||await getRenderer();
+   const previewRenderer=ultraPerformance()?null:renderer||await getRenderer();
    if(!shown||!root.contains(image))return;
    const cube=playerCube(wallet,image.dataset.cubePreview),key=cubeAppearanceKey(cube);
    if(!previewRenderer){image.src=await (hasCustomCubeSprite(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube));return;}

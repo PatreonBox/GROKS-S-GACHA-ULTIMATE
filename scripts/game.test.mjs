@@ -1105,14 +1105,14 @@ test('the supplied cube kit has sculpted faces, painted details and independent 
   const frontLevels=new Set();
   if(illustratedKits.has(cube.kit))assert(faceGeometry,cube.kit);
   if(faceGeometry){
-   const {position:body,normal:bodyNormal}=geometry.attributes;
-   assert(Array.from({length:body.count},(_,i)=>i).some(i=>body.getZ(i)<-depth*.40&&bodyNormal.getZ(i)<-.9),cube.kit);
+   const front=Array.from({length:position.count},(_,i)=>position.getZ(i)>0).filter(Boolean).length;
+   assert.ok(front>0&&front*2===position.count,'both caps have textured geometry for '+cube.kit);
   }
   for(let vertex=0;vertex<position.count;vertex++){
    const z=position.getZ(vertex);
    if(z>(faceGeometry?0:depth/2+.02))frontLevels.add(Math.round(z*1000));
    if(uv){
-    assert(z>0&&normal.getZ(vertex)>0,cube.kit);
+    assert(z*normal.getZ(vertex)>0,cube.kit);
     assert(Math.abs(uv.getX(vertex)-(position.getX(vertex)/width+.5))<.000005,cube.kit);
     assert(Math.abs(uv.getY(vertex)-((position.getY(vertex)-centerY)/height+.5))<.000005,cube.kit);
    }
@@ -2092,11 +2092,11 @@ function topResidentPlot(now,houses){
   towerLevel:4,earnedStars:560,
   houses:positions.map(([x,z],i)=>({id:'home'+i,x,z,rotation:0,builtAt:now-600_000,...houses[i],level:4})),
   defences:[[-10,0],[10,0],[0,7],[0,-7]].map(([x,z],i)=>({id:'shooter'+i,kind:spikeKind,x,z,rotation:0,level:5})),
-  visitorSchedule:Array.from({length:visitorSlots.length},()=>now-60_000)
+  visitorSchedule:Array.from({length:7},()=>now-60_000)
  };
 }
 
-test('Town Visits are available through two stars and future tiers keep distinct rating requirements',()=>{
+test('Town Visits are available through 3.5 stars and future tiers keep distinct rating requirements',()=>{
  const houses=[];
  for(let z=-9;z<=10;z++)for(let x=-10;x<=10;x++){
   const spot={x,z,rotation:0};
@@ -2108,19 +2108,19 @@ test('Town Visits are available through two stars and future tiers keep distinct
  assert.equal(top.stars,2);
  assert.deepEqual([1,2,3,4].map(houseResidentCapacity),[1,1,2,2]);
  assert.equal(top.housingCapacity,8);
- assert.deepEqual(availableVisitorSlots.map(slot=>slot.rarity),['Common','Common','Uncommon','Uncommon','Uncommon','Rare','Rare']);
- assert.ok(availableVisitorSlots.every(slot=>visitorEligible(slot,top.stars,48)));
+ assert.deepEqual(availableVisitorSlots.slice(0,7).map(slot=>slot.rarity),['Common','Common','Uncommon','Uncommon','Uncommon','Rare','Rare']);
+ assert.ok(availableVisitorSlots.slice(0,7).every(slot=>visitorEligible(slot,top.stars,48)));
  assert.equal(visitorEligible(visitorSlots[6],top.stars,47),false);
  assert.equal(visitorEligible(visitorSlots[6],1.99,560),false);
  for(const [rarity,minimum] of [['Epic',3],['Legendary',3.5],['Mythic',4]]){
   const slots=visitorSlots.filter(slot=>slot.rarity===rarity);
   assert.equal(Math.min(...slots.map(slot=>slot.stars)),minimum);
-  assert.ok(slots.every(slot=>!visitorEligible(slot,5,560)));
+  assert.ok(slots.every(slot=>visitorEligible(slot,5,560)===(slot.stars<=3.5)));
  }
  const {discoveredVisitors,visitorRefreshAt}=kingdomVisitors({kingdom});
- assert.deepEqual(discoveredVisitors.map(guest=>guest.slot),availableVisitorSlots.map(slot=>slot.slot));
+ assert.deepEqual(discoveredVisitors.map(guest=>guest.slot),availableVisitorSlots.slice(0,7).map(slot=>slot.slot));
  assert.equal(visitorRefreshAt,null);
- assert.equal(kingdomStats({kingdom:{houses:houses.slice(0,17),towerLevel:5}}).stars,2);
+ assert.equal(kingdomStats({kingdom:{houses:houses.slice(0,17),towerLevel:5}}).stars,3.5);
 });
 
 test('Max Rage targets one standing cube, fades naturally and accepts no global switch',async()=>{
@@ -2204,7 +2204,7 @@ test('Housing reconciles crowded legacy plots and Tower Level 3 allows a second 
  });
  const clean=await f.wallet(owner);
  assert.equal(kingdomStats(clean).stars,1.49);
- assert.equal(clean.discoveredVisitors.length,availableVisitorSlots.length);
+ assert.equal(clean.discoveredVisitors.length,7);
  assert.deepEqual(clean.discoveredVisitors.filter(guest=>guest.visiting).map(guest=>guest.slot),[1,2,3,4]);
  assert.equal(clean.discoveredVisitors[0].eligible,true);
  assert.equal(clean.kingdom.houses[0].resident,undefined);
@@ -3432,7 +3432,9 @@ test('Godly deals varied Demon difficulties, preserves the secret and keeps hist
  assert.deepEqual(oddsFor(godly,0,{version:13}).slice(8).map(tier=>tier.percent),[23,71.99,4.009,.001]);
  assert.deepEqual(chance(200),[100/3,100/3,507718/90000,100/90000]);
  assert.deepEqual(oddsFor(godly,250,{version:8}).slice(8).map(tier=>tier.percent),[14.375,79.1854,5.9336,.001]);
- assert.deepEqual(chance(500),[100/3,100/3,672636/90000,100/90000]);
+ assert.deepEqual(chance(400),[100/3,100/3,672636/90000,100/90000]);
+ assert.deepEqual(oddsFor(godly,500,{version:15}).slice(8).map(tier=>tier.percent),chance(400));
+ assert.ok(chance(500)[2]>chance(400)[2]);
  assert.deepEqual(chance(10000),chance(500));
  assert.equal(oddsFor(godly,0,{version:5}).at(-1).percent,.01);
  const pools=await Promise.all([...difficulties,'Impossible'].map(pool));
@@ -6532,7 +6534,7 @@ test('live matchmaking respects rating and squad strength, expires stale queues 
  f.sqlite.close();
 });
 
-test('one-card squads keep their chosen print through saves, campaigns and PvP placements',async()=>{
+test('campaigns accept solo cards but PvP requires four even on legacy saves',async()=>{
  const f=fixture(),user=await f.open('solo-squad-tester');
  const rows=(await pool('Extreme Demon')).slice(0,5),id=rows[0][0];
  f.addCards(user.id,rows);
@@ -6557,11 +6559,16 @@ test('one-card squads keep their chosen print through saves, campaigns and PvP p
  const pvp=body=>f.call('/api/pvp',{...user,body});
  assert.equal((await pvp({action:'squad',ids:[]})).status,400);
  assert.equal((await pvp({action:'squad',ids:[id],finishes:{[id]:'antimatter'}})).status,400);
- assert.equal((await pvp({action:'squad',ids:[id],finishes:{[id]:'holo'}})).status,200);
+ assert.equal((await pvp({action:'squad',ids:[id],finishes:{[id]:'holo'}})).status,400);
+ f.sqlite.prepare('UPDATE game_pvp_players SET squad=? WHERE player_id=?').run(JSON.stringify({ids:[id]}),user.id);
+ assert.equal((await (await pvp()).json()).deck.length,1);
+ for(const action of ['practice','join'])assert.equal((await pvp({action})).status,409);
+ const ids=rows.slice(0,4).map(r=>r[0]);
+ assert.equal((await pvp({action:'squad',ids,finishes:{[id]:'holo'}})).status,200);
  const deck=(await (await pvp()).json()).deck;
- assert.deepEqual(deck.map(({id,finish,edition})=>[id,finish,edition]),[[id,'holo',17]]);
+ assert.deepEqual(deck.map(c=>c.id),ids);
  const placement=(await (await pvp({action:'practice'})).json()).match;
- assert.equal(placement.sides[0].cards.length,1);assert.equal(placement.sides[1].cards.length,1);
+ assert.equal(placement.sides[0].cards.length,4);assert.equal(placement.sides[1].cards.length,4);
  assert.equal(placement.sides[0].cards[0].edition,17);
  f.sqlite.close();
 });
@@ -6577,7 +6584,7 @@ test('Multiplayer opens at Level 8, saves its own ordered squad and reports actu
  const cards=(await pool('Easy')).slice(5,10),ids=cards.map(row=>row[0]);
  f.addCards(a.id,cards);
  f.store(a.id,w=>{w.playerXp=playerXpAt(8);w.squad=ids.slice(0,4);});
- const selected=[ids[4],ids[1]];
+ const selected=[ids[4],ids[1],ids[2],ids[3]];
  const save=await read(a,{action:'squad',ids:selected});assert.equal(save.status,200);
  const deck=(await save.json()).deck;
  assert.deepEqual(deck.map(card=>card.id),selected);
@@ -7590,3 +7597,56 @@ test('Level Difficulty resumes a v6 save with its queued drops, active boost, us
  assert.equal(unused.seq,0);
 });
 
+
+test('Star Upgrades charge the same tenths singly or in bulk and preserve lifetime Stars',async()=>{
+ const f=fixture(),player=await f.open();
+ f.store(player.id,w=>{w.playerXp=playerXpAt(30);w.kingdom={stars:7500.1,earnedStars:7600}});
+ for(const [key,cap,total] of [['starAttack',300,4000],['starHealth',400,3500]]){
+  let prior=0,sum=0;
+  for(let i=0;i<cap;i++){
+   const cost=quoteUpgrade(key,i,total,1).cost;
+   if(i===0)assert.equal(cost,1);
+   assert.ok(cost>=prior);prior=cost;sum+=Math.round(cost*10);
+   assert.equal(upgradePercent(key,i+1),(i+1)/10);
+  }
+  assert.equal(sum,total*10);
+  assert.deepEqual(quoteUpgrade(key,0,total,'max'),{count:cap,cost:total,affordable:true});
+  const result=await f.command(player,'upgrade.buy',{key,mode:'max',expectedLevel:0});
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).wallet[key],cap);
+  assert.equal((await f.command(player,'upgrade.buy',{key,mode:1,expectedLevel:cap})).status,400);
+ }
+ const w=await f.wallet(player);
+ assert.equal(w.kingdom.stars,.1);
+ assert.equal(w.kingdom.earnedStars,7600);
+});
+
+test('Pro draws cap at 200, charge 1000 keys once and support an affordable repeat',async()=>{
+ const f=fixture(),player=await f.open(),id=crypto.randomUUID();
+ f.store(player.id,w=>{w.playerXp=playerXpAt(30);w.demonKeys=1304;});
+ const draw=(quantity,request=crypto.randomUUID())=>f.command(player,'demon.pull',{banner:'pro',quantity},request);
+ assert.equal((await draw(201)).status,400);
+ const result=await draw('max',id),payload=await result.json();
+ assert.equal(result.status,200,payload.error);
+ assert.equal(payload.opening.quantity,200);
+ assert.equal(payload.wallet.lastPull.keyCost,1000);
+ assert.deepEqual((await (await draw('max',id)).json()).opening,payload.opening);
+ const repeat=await (await draw(37)).json();
+ assert.equal(repeat.opening.quantity,37);
+ assert.equal(repeat.wallet.lastPull.keyCost,185);
+});
+
+test('Tower 5 is a timed, double-price upgrade with additional placement slots',async()=>{
+ const {upgradeTower,towerPlan,campfireLimit,houseStars}=await import('../web/kingdom-rules.js');
+ const {computerLimit,computerHz}=await import('../web/kingdom-computer.js');
+ const k={mana:11800,towerLevel:4,houses:[{level:4,computer:{level:2}},{level:4},{},{}],forges:[{level:2},{level:2}]};
+ const w={coins:3360000,kingdom:k},now=1000000;
+ const old=towerPlan({kingdom:{towerLevel:3}}).next,next=towerPlan(w).next;
+ for(const key of ['mana','price','buildMs'])assert.equal(next[key],2*old[key]);
+ upgradeTower(w,4,now);
+ assert.equal(w.coins,0);assert.equal(w.kingdom.mana,0);
+ assert.equal(towerPlan(w,now+next.buildMs-1).level,4);
+ const after=towerPlan(w,now+next.buildMs);
+ assert.deepEqual([after.level,after.limit,after.defenceLimit,campfireLimit(5),computerLimit(5)],[5,5,5,2,3]);
+ assert.equal(houseStars(5),.64);assert.equal(computerHz(3),120);
+});

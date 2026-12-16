@@ -63,6 +63,7 @@ async function accept(db,id,invitation,services){
  const sides=await Promise.all(rows.map(async row=>({
   alias:row.name,elo:row.elo??0,cards:await arenaDeckFor(db,row,row,services)
  })));
+ if(sides.some(side=>side.cards.length!==4))reject('Both players must equip four cards in PvP.',409);
  const first=Math.floor(Math.random()*2),state=newDuel(sides,first);
  state.friendly=true;
  state.tiebreak=1-first;

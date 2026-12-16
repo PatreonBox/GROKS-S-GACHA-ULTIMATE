@@ -1,7 +1,7 @@
 import {buildGate,buildNotice,buildShortfalls} from './build-feedback.js';
 import {compactStat} from './display-numbers.js';
 import {houseRoomCells,houseResidentCapacity,houseResidents,validHouseRoomCell} from './kingdom-house-layout.js';
-import {computerCost,computerUpgradeCost,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
+import {computerCost,computerCosts,computerHz,computerBuildMs,computerHouses,computerLimit,computerPlan,computerResident,computerRoomSummary,residentBonus,residentRage,repairCost,visitorResident} from './kingdom-computer.js';
 import {housePlan,houseStars,towerSkipCost} from './kingdom-rules.js';
 import {playerCube} from './cube-catalog.js';
 import {gameCommand,isGameOwner} from './game-client.js';
@@ -44,7 +44,7 @@ export const interiorControls='<section class="kingdom-room-panel" aria-label="H
  '<div class="room-actions">'+button('play','Play GD')+button('collect','<span>Collect</span>'+roomValue('star','<span data-room-collect></span>','Stars'))+
  button('skip','Finish now '+roomValue('gem','<span data-room-skip></span>','Gems'))+button('replay','Watch the smash')+
  button('screen-smash','Preview screen smash')+button('keys-smash','Preview key smash')+
- button('repair','Repair computer')+button('position','Move desk')+button('upgrade','<span>Upgrade to Level 2</span>'+roomCost(computerUpgradeCost,computerBuildMs[1]))+button('relocate','Move to another house')+'</div></div></section>'+
+ button('repair','Repair computer')+button('position','Move desk')+button('upgrade','Upgrade')+button('relocate','Move to another house')+'</div></div></section>'+
  '<section data-pane="placement" hidden><h3 data-room-placement-title></h3><small data-room-placement-cost>'+roomCost(computerCost,computerBuildMs[0])+'</small>'+
  '<div class="room-cells" role="group" aria-label="Desk position"></div>'+
  '<p data-room-placement-notice></p>'+
@@ -226,7 +226,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   const empty=get('[data-pc-empty]');
   empty.hidden=Boolean(pc);get('[data-pc-installed]').hidden=!pc;
   empty.firstElementChild.textContent=owned<capacity?'No computer installed in this house.':
-   plot.tower.level<3?'Computer slot filled. Tower Level 3 unlocks another.':'Both Kingdom computer slots are filled.';
+   plot.tower.level<3?'Computer slot filled. Tower Level 3 unlocks another.':plot.tower.level<5?'Tower Level 5 unlocks a third computer.':'All computer slots are filled.';
   action('buy').hidden=owned>=capacity;
   const funds={coins:wallet.coins,mana:plot.mana};
   action('buy').disabled=working||Boolean(house.upgrade);
@@ -245,7 +245,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    const busy=Boolean(pc.construction),broken=pc.broken,price=repairCost(pc.level);
    options(playerInput,assigned.map(id=>findResident(id)).filter(Boolean).map(r=>new Option(r.name,r.id)),player,working||pc.playing||pc.waitingForClaim||busy);
    playerInput.closest('label').hidden=assigned.length<2;
-   get('[data-pc-name]').textContent='Computer · Level '+pc.level+' ('+(pc.level===2?60:30)+' Hz)';
+   get('[data-pc-name]').textContent='Computer · Level '+pc.level+' ('+computerHz(pc.level)+' Hz)';
    get('[data-pc-condition]').textContent=busy?(pc.construction.level===1?'Installing the workstation':'Upgrading the workstation'):broken?
     (broken.damage==='screen'?'Screen smashed':'Keyboard smashed')+' · '+((broken.resident==='cube'?replayActor(broken)?.name:findResident(broken.resident,true)?.name)||'Resident'):'Working · 1 in 1,000 smash chance per minute played';
    action('play').hidden=busy||Boolean(broken);action('play').textContent=pc.playing?'Stop playing':'Play GD';
@@ -256,9 +256,14 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
    action('replay').hidden=action('repair').hidden=!broken;
    action('repair').innerHTML='<span>Repair</span>'+roomCost(price);action('repair').disabled=working;
    buildGate(action('repair'),price,funds);
-   action('upgrade').hidden=busy||Boolean(broken)||pc.level===2;
-   action('upgrade').disabled=working||Boolean(house.upgrade);
-   buildGate(action('upgrade'),computerUpgradeCost,funds);
+   const next=computerCosts[pc.level],upgrade=action('upgrade');
+   upgrade.hidden=busy||Boolean(broken)||!next;
+   if(next){
+    const locked=plot.tower.level<next.towerLevel;
+    upgrade.disabled=working||Boolean(house.upgrade)||locked;
+    upgrade.innerHTML=locked?'Requires Tower Level '+next.towerLevel:'<span>Upgrade to Level '+(pc.level+1)+'</span>'+roomCost(next,computerBuildMs[pc.level]);
+    buildGate(upgrade,locked?{}:next,funds);
+   }
    action('position').hidden=busy;action('relocate').hidden=busy||!plot.houses.some(h=>h.id!==house.id&&!h.computer&&!h.upgrade);
   }
   if(draft){
@@ -368,7 +373,7 @@ export function createRoomControls(root,{getState,applyWallet,select,clock,sound
   if(['screen-smash','keys-smash'].includes(key)&&isGameOwner()&&house.computer?.playing){
    const resident=computerResident(house);
    rageBurst=null;
-   startReplay({seed:Date.now()%100000,resident,actor:house.computer.actor,level:2,damage:key==='screen-smash'?'screen':'keyboard'});
+   startReplay({seed:Date.now()%100000,resident,actor:house.computer.actor,level:house.computer.level,damage:key==='screen-smash'?'screen':'keyboard'});
    const take=replay;
    setTimeout(()=>sound?.playGameReady('gdDeath',{level:.6},()=>!disposed&&activeHouse()===house&&replay===take),700);
    preview();message.textContent='Trailer preview · No damage saved.';return true;

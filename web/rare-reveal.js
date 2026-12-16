@@ -1,3 +1,4 @@
+import {ultraPerformance} from './render-quality.js';
 import {ico} from './icons.js';
 import {rareLevelTrack} from './rare-level-tracks.js';
 import {cardBackMark,cardStockEdges} from './card-print.js';
@@ -8,7 +9,7 @@ import {touchCardSurfaces} from './card-flip-light.js';
 export {rareTiers,revealTier};
 
 const bedSource=tier=>'/reveal-media/beds/'+tier.effect+'.mp3';
-const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion=()=>(ultraPerformance()||matchMedia('(prefers-reduced-motion: reduce)').matches);
 let worldRequest;
 function loadWorld(){
  if(!worldRequest)worldRequest=import('/rare-reveal-world.js').catch(()=>{worldRequest=null;return null});

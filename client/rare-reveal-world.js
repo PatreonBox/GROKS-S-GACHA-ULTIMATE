@@ -1,3 +1,4 @@
+import {lowDetail,pixelRatio} from '../web/render-quality.js';
 import * as THREE from 'three';
 
 const tau=Math.PI*2;
@@ -305,7 +306,7 @@ function impactShards(parent,geometry,ink,accent,count,rng){
 }
 
 export function createRareRevealWorld(canvas,tier){
- const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
+ const context=canvas.getContext('webgl2',{alpha:true,antialias:!lowDetail(),powerPreference:'low-power'});
  if(!context)return null;
  const renderer=new THREE.WebGLRenderer({canvas,context,alpha:true});
  renderer.setClearColor(0x000000,0);
@@ -332,7 +333,7 @@ export function createRareRevealWorld(canvas,tier){
   if(!w||!h||disposed||context.isContextLost())return false;
   if(width!==w||height!==h){
    width=w;height=h;camera.aspect=w/h;camera.updateProjectionMatrix();
-   renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.45,Math.sqrt(2_150_000/(w*h))));
+   renderer.setPixelRatio(Math.min(pixelRatio(),1.45,Math.sqrt(2_150_000/(w*h))));
    renderer.setSize(w,h,false);nebula.aspect.value=w/h;
   }
   const time=age/1000,charge=ease(clamp(age/tier.hit)),impact=(age-tier.hit)/1000;

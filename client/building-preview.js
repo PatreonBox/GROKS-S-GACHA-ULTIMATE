@@ -1,10 +1,11 @@
+import {pixelRatio} from '../web/render-quality.js';
 import * as THREE from 'three';
 import {kingdomRenderer} from './kingdom-renderer.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 
 export function createBuildingPreview(canvas,building){
  const renderer=kingdomRenderer(canvas,{alpha:true});
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.8));
+ renderer.setPixelRatio(Math.min(pixelRatio(),1.8));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.12;

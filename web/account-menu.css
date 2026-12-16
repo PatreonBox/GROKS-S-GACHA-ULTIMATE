@@ -311,3 +311,11 @@ body dialog.game-confirm{position:fixed;inset:0;margin:auto;height:fit-content;w
 #adminPlayerAdjustment label,#adminPlayerAdjustment select{min-width:0;max-width:100%}
 #adminTarget [data-admin-target-meta]{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
 @media(max-width:620px){#adminPlayerAdjustment [data-edit-detail]{grid-row:auto}}
+
+.visual-quality{flex-wrap:wrap}
+.visual-quality span{flex:1 1 180px}
+#renderQuality{font:inherit;font-size:15px;max-width:100%;border:2px solid #8ab9ed;border-radius:7px;padding:6px 9px;color:white;background:#162945}
+html:is([data-quality=low],[data-quality=ultra]) dialog::backdrop{backdrop-filter:none!important}
+html:is([data-quality=low],[data-quality=ultra]) :is(.reward-particles,.pack-ambience,.kingdomMotes){display:none!important}
+html[data-quality=ultra] :is(.gd-ui-icon,.gd-text-art,.gd-text-art img,.demon-key-icon){filter:none!important}
+html[data-quality=ultra] :is(.arc-nav button,.arc-heading,.pack-card,.club-form,.benefit-grid article){transition:none!important}

@@ -1,3 +1,4 @@
+import {earnGems} from './card-economy.js';
 import {cardGrowth} from './card-growth.js';
 import {gemTenths,gemBalance} from './card-economy.js';
 import {machineOwned,mineMachines,mineRate,mineSkills,settleMine,skillOwned} from './mine-economy.js';
@@ -380,7 +381,7 @@ export function updateAchievements(wallet,{records,changes,discoveryDifficulties
   keys+=stage.keys;
   gems+=stage.gems||0;
  }
- if(gems)wallet.gems=gemBalance(gemTenths(wallet.gems||0)+gems*10);
+ if(gems)gems=earnGems(wallet,gems*10)/10;
  wallet.achievementRewardXp=(wallet.achievementRewardXp||0)+xp;
  awardPlayerXp(wallet,xp);
  const balance=wallet.demonKeysToClaim||0;

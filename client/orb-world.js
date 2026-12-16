@@ -1,3 +1,4 @@
+import {lowDetail,pixelRatio} from '../web/render-quality.js';
 import {seatAngles} from '../web/orb-seats.js';
 import {passMs,dealMs} from '../web/orb-timing.js';
 import * as T from 'three';
@@ -13,8 +14,8 @@ const tierColors=[0x80ffff,0xff7660,0xb47bff,0xffc958];
 export async function orbWorld(canvas,actions){
  const loader=new GLTFLoader();
  const [cores,drink,heal,cuffs]=await Promise.all(['cores','bottle','heal','cuffs'].map(async key=>(await loader.loadAsync('/orb/'+key+'.glb')).scene));
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
- renderer.setPixelRatio(Math.min(1.6,window.devicePixelRatio));
+ const renderer=new T.WebGLRenderer({canvas,antialias:!lowDetail(),alpha:false,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(1.6,pixelRatio()));
  renderer.outputColorSpace=T.SRGBColorSpace;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,2,.08,50);
  scene.background=new T.Color(0x090c1d);scene.fog=new T.FogExp2(0x0a1026,.031);

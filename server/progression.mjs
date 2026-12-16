@@ -1,3 +1,4 @@
+import {settleSafeKeys} from './clan-safe.mjs';
 import {requireUnbanned,unbannedSql} from './ban-status.mjs';
 import {achievementById,achievementVersion,bannerAchievementStat,updateAchievements as applyAchievementRewards} from '../web/progression-rules.js';
 import {finalizeOpening} from '../web/game-rules.js';
@@ -84,7 +85,7 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
   requireUnbanned(record);
   const prior=JSON.parse(record.wallet),walletMigration=needsCoinNormalization(prior)||needsUpgradeMigration(prior);
   const wallet=normalizeWallet(prior),seed=needsAchievementSeed(wallet);
-  const keyMigration=initDemonKeys(wallet);
+  const keyMigration=initDemonKeys(wallet),safeKeys=settleSafeKeys(wallet,now);
   const construction=settleKingdomHouseLife(wallet,now);
   const residentsChanged=settleKingdomVisitors(wallet,now);
   const kingdomChanged=residentsChanged||construction.computers.length>0||construction.stored.length>0||construction.trees.length>0;
@@ -106,7 +107,7 @@ export async function refreshAchievementWallet(db,record,now=Date.now()){
   const achievementKeysReleased=(wallet.achievementKeysPaid||0)-priorKeys;
   const changed=(wallet.achievementRewardXp||0)!==originalXp||achievementKeysReleased>0;
   // Untouched brand-new profiles only need the migration the first time they play.
-  if(!pending&&!kingdomChanged&&!walletMigration&&!keyMigration&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
+  if(!pending&&!kingdomChanged&&!walletMigration&&!keyMigration&&!safeKeys&&!changed&&(!seed||record.revision===0))return {wallet,saveRevision:record.revision};
   const version=record.revision+1,token=crypto.randomUUID();
   const save=db.prepare(`UPDATE game_profiles SET wallet=?,revision=?,last_request=?,updated_at=?,ranking_xp=?
    WHERE player_id=? AND owner=? AND revision=? AND ${unbannedSql()}`)

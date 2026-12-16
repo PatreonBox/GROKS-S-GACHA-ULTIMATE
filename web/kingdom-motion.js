@@ -1,6 +1,7 @@
+import {lowDetail} from './render-quality.js';
 // Short, capped compositor animations. No idle game loop or pointer tracking.
 const active=new Set();
-const calm=()=>document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm=()=>lowDetail()||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const colors=['#ffe45e','#a6ff4b','#6befff','#f9ffff'];
 let last=-Infinity;
 export function spark(target,layer=document.body){

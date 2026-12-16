@@ -1,6 +1,6 @@
 import {compactStat} from './display-numbers.js';
 import {combatPower,statsFor} from './battle-engine.js';
-import {addCardXP,cardGrowth,feedXP,spareCopies} from './card-growth.js';
+import {addCardXP,trainingXP,cardGrowth,feedXP,spareCopies} from './card-growth.js';
 import {availableStock,isLocked,finishOf,leadCopy,takeCopies} from './card-copies.js';
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {difficulties} from './drop-access.js';
@@ -127,7 +127,7 @@ export function applyFeeding(wallet,records,args,changes=new Map(),now=Date.now(
   takeCopies(source,wallet,'standard',used,{protect:id===targetId?leadCopy(source):null});
   changes.set(id,source);
  }
- const xp=addCardXP(progress,plan.xp,difficulty);
+ const xp=addCardXP(progress,trainingXP(wallet,plan.xp),difficulty);
  wallet.training??={};
  wallet.training[targetId]=progress;
  wallet.trainingRevision=(wallet.trainingRevision||0)+1;

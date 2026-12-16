@@ -1,16 +1,17 @@
+import {ultraPerformance} from './render-quality.js';
 import {chargeCardBack} from './card-flip-light.js';
 import {paperScars} from './paper-scars.js';
 import {openCardInspector} from './card-inspector.js';
 import {conditionNames,copyCondition,combatProgress,leadCopy,editionOf,finishOf,favoriteCopies,isFavorite,isLocked} from './card-copies.js';
 import {formatDrawOdds,compactStat,exactAmount,formatPackPrice} from './display-numbers.js';
 import {cardImageSources,levelImageSources,nextLevelImage,thumbnailPath} from './level-art.js';
-import {effectiveLuckLevel} from './luck-setting.js';
+import {effectiveLuckLevel,effectiveLuckPercent} from './luck-setting.js';
 import {gdText,setGdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
 import {headerAmount,rewardOrigin} from './reward-flight.js';
 import {cardStations,indexClaimLabel} from './card-stations.js';
 import {extremeTable,extremeOdds,extremeBandOdds,bandNames,stageNames,compareMergeStrength} from './card-economy.js';
-import {packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,extremeReferenceTickets,coinPackCards,handFor,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,upgradePercent,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
+import {upgradeBalance,packs,difficulties,cardCategories,oddsFor,mostLikelyDifficulty,extremeReferenceTickets,coinPackCards,handFor,openingHandSize,openingHandOffset,comparePullRarity,inventoryOdds,readWallet,readCollection,buyPack,collectMineIncome,redeemCoinCode,onOtherTab,upgrades,quoteUpgrade,upgradePercent,bonusChance,purchaseUpgrade,orderedPull,pool} from './pack-engine.js';
 import {ico} from './icons.js';
 import {collectibleFront,frameTint,cardQuantity} from './card-frame.js';
 import {firstCardSerial} from './card-serials.js';
@@ -47,7 +48,7 @@ import {markGuide,newAreas,seenGuide} from './guide-progress.js';
 import {gameCommand,gameRead,showAward} from './game-client.js';
 import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
 import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
-import {demonBanners} from './demon-banner.js';
+import {demonBanners,bannerPrice,maxBannerDraws} from './demon-banner.js';
 import {packAvailability,packStockLimit} from './pack-stock.js';
 import {roundCoins} from './coin-economy.js';
 import {cardRarities,cardRarity,rarityBadge} from './card-rarity.js';
@@ -74,7 +75,7 @@ const coin='<img class="gd-coin" src="/assets/packs/coin.png" alt="">';
 const faceIcon=label=>'<img class="p-face" src="'+cardFace(label)+'" alt="">';
 const colors=p=>'--foil:'+p.color+';--ink:'+p.dark;
 const setText=(sel,text)=>{const el=byId(sel);if(el)el.textContent=text};
-const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Gem Upgrades','Gems','spark'],['cubes','Cube shop','Cubes','box'],['soon','Coming soon','Soon','clock']];
+const tabLinks=[['banners','Demon Banners','Banners','flame'],['shop','Coin Packs','Packs','coin'],['collection','My cards','Cards','grid'],['history','History','History','clock'],['index','Card index','Index','list'],['merge','Merge station','Merge','grid'],['mine','Coin mine','Mine','mine'],['upgrades','Upgrades','Upgrades','spark'],['cubes','Cube shop','Cubes','box'],['soon','Coming soon','Soon','clock']];
 const tabArt={banners:'/assets/faces/demon-hard.webp',collection:'/assets/ui/my-cards-backpack.webp',index:'/assets/ui/card-index-book.webp'};
 const tabVisit=key=>'gacha-tab-'+key+'-1';
 const plural=n=>n===1?'pack':'packs';
@@ -130,7 +131,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  const coverSource=id=>impossibleCover(id)||localCover(id)||thumbnailPath(id,'small');
  const battle=createBattleRoom({root:byId('battleRoom'),sound,rewards,coverSource,enc,applyWallet,announce,onGuide});
- const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel,getTraining:()=>wallet?.training,
+ const multiplayer=createPvpRoom({root:byId('pvpRoom'),sound,coverSource,enc,getLevel:()=>playerLevel,getTraining:()=>wallet,
   onBattleChange:active=>{pvpActive=active;battleChanged()}});
  function battleRoute(){
   if(pvpActive||multiplayer.routeLocked)return 'battle/pvp';
@@ -210,8 +211,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   keyLink.title=exactAmount(keys)+' Demon Keys';
   keyLink.setAttribute('aria-label',keyLink.title+'. Open Key Shop');
   refreshCoins(true,pans);
-  byId('gemLink').title=exactAmount(w.gems)+' gems'+(locked('upgrades')?' · Gem Upgrades at Level '+featureLevel('upgrades'):'');
-  byId('gemLink').setAttribute('aria-label',byId('gemLink').title+(locked('upgrades')?'':'. Open Gem Upgrades'));
+  byId('gemLink').title=exactAmount(w.gems)+' gems'+(locked('upgrades')?' · Upgrades at Level '+featureLevel('upgrades'):'');
+  byId('gemLink').setAttribute('aria-label',byId('gemLink').title+(locked('upgrades')?'':'. Open Upgrades'));
   if(view==='upgrades'&&!routeLocked)renderUpgrades();
   if(view==='results')resultsPage();
   refreshActivity();onWallet(w);
@@ -301,7 +302,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    collection:activity?.latest>(wallet.collectionSeenThrough||0)?'New cards':'',
    merge:activity?.mergeReady?'Merge ready':'',
    mine:canBuyMachine||canBuySkill?'Unlock ready':'',
-   upgrades:Object.keys(upgrades).some(id=>quoteUpgrade(id,wallet[id]||0,wallet.gems).affordable)?'Upgrade ready':'',
+   upgrades:Object.keys(upgrades).some(id=>quoteUpgrade(id,wallet[id]||0,upgradeBalance(wallet,id)).affordable)?'Upgrade ready':'',
    cubes:!locked('kingdom')&&cubeCatalog.some(cube=>cube.unlock==='mana'&&!ownsCube(wallet,cube.id)&&(wallet.kingdom?.mana||0)>=cube.price)?'Cube available':''
   };
  }
@@ -494,7 +495,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   const group=(label,rows)=>'<table class="pack-rate-table"><thead><tr><th>'+gdText(label)+'</th><th>'+gdText('Base')+'</th><th>'+gdText('Applied luck')+'</th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
   table.innerHTML=group('Star levels',odds.slice(0,6))+group('Demons',odds.slice(6));
   byId('packPeak').innerHTML='<span>Most likely</span> '+faceIcon(peak.category)+peak.category+' <b>'+formatDrawOdds(peak.percent)+'</b>';
-  setText('luckStatus',override!=null?pct(override)+' reroll · testing':luck?pct(upgradePercent('luck',luck))+' Luck reroll':'No Luck reroll');
+  setText('luckStatus',override!=null?pct(override)+' reroll · testing':luck?pct(effectiveLuckPercent(wallet))+' Luck reroll':'No Luck reroll');
   const dest=byId('rankOdds');
   dest.closest('details').hidden=odds[10].weight===0;
   if(!odds[10].weight)return;
@@ -512,29 +513,34 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  function renderUpgrades(restore){
   const body=byId('arcBody');if(!body)return;
   if(!wallet){body.innerHTML=loadingMarkup('Loading upgrades…');return}
-  const tiles=Object.entries(upgrades).map(([key,item])=>{
+  function panel(stars){
+  const currency=stars?'Stars':'gems',symbol=stars?ico('star'):gem;
+  const tiles=Object.entries(upgrades).filter(([,item])=>!!item.stars===stars).map(([key,item])=>{
    const level=Math.min(wallet[key]||0,item.max),maxed=level===item.max;
    const effectLabel=n=>pct(upgradePercent(key,n));
-   const icon=key==='luck'?'gacha-luck':'extra-card';
+   const icon=stars?'/card-art/'+(key==='starHealth'?'heart':'sword')+'.webp':'/reward-media/'+(key==='luck'?'gacha-luck':'extra-card')+'.webp';
    const buttons=[[1,'Upgrade'],[10,'×10'],['max','Max']].map(([mode,label])=>{
-    const {count,cost,affordable}=quoteUpgrade(key,level,wallet.gems,mode);
-    const title=(mode===1?label:'Upgrade '+label)+' · '+item.name+(count?' · '+count+' '+(count===1?'level':'levels')+' for '+number(cost)+' gems':' · '+(maxed?'Max level':'Not enough gems'));
+    const {count,cost,affordable}=quoteUpgrade(key,level,upgradeBalance(wallet,key),mode);
+    const title=(mode===1?label:'Upgrade '+label)+' · '+item.name+(count?' · '+count+' '+(count===1?'level':'levels')+' for '+exactAmount(cost)+' '+currency:' · '+(maxed?'Max level':'Not enough '+currency));
     return '<button type="button" class="primary sheet-control gd-sprite-button upgrade-buy" data-upgrade="'+key+'" data-upgrade-mode="'+mode+
      '" aria-label="'+title+'" title="'+title+'" '+(!affordable||upgrading?'disabled':'')+'>'+gdText(label)+
-     (count?'<span class="upgrade-price">'+gem+gdText(number(cost),'gold')+'</span>':'')+'</button>';
+     (count?'<span class="upgrade-price">'+symbol+gdText(exactAmount(cost),'gold')+'</span>':'')+'</button>';
    }).join('');
    const next=maxed?'Max level':effectLabel(level+1);
    return '<article class="upgrade-card upgrade-'+key+' gd-reward-box" aria-labelledby="upgrade-'+key+'-title"><div class="upgrade-title">'+
-    '<img src="/reward-media/'+icon+'.webp" alt=""><div><h3 id="upgrade-'+key+'-title" tabindex="-1">'+gdText(item.name)+'</h3><small>'+
-    gdText('Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+gdText('+0.25% per level · '+number(item.total)+' gems total')+'</p>'+
-    '<div class="up-effect"><div><small>'+gdText(key==='luck'?'Luck bonus':'Extra card odds')+'</small><strong>'+gdText(effectLabel(level),'gold')+'</strong></div>'+
+    '<img src="'+icon+'" alt=""><div><h3 id="upgrade-'+key+'-title" tabindex="-1">'+gdText(item.name)+'</h3><small>'+
+    gdText('Level '+number(level)+' / '+item.max)+'</small></div></div><p>'+gdText((stars?'+0.1%':'+0.25%')+' per level · '+exactAmount(item.total)+' '+currency+' total')+'</p>'+
+    '<div class="up-effect"><div><small>'+gdText(stars?(key==='starHealth'?'Health bonus':'Attack bonus'):key==='luck'?'Luck bonus':'Extra card odds')+'</small><strong>'+gdText(effectLabel(level),'gold')+'</strong></div>'+
     '<div><small>'+gdText(maxed?'Status':'Next level')+'</small><strong>'+gdText(next)+'</strong></div></div>'+
     '<div class="xp-track upgrade-meter" role="progressbar" aria-label="'+item.name+' level" aria-valuenow="'+level+'" aria-valuemin="0" aria-valuemax="'+item.max+
     '" style="--xp-fill:'+100*level/item.max+'%"><i></i></div><div class="gem-buy-actions">'+buttons+'</div></article>';
   }).join('');
-  body.innerHTML='<section class="upgrade-panel" aria-labelledby="gem-upgrades-title" aria-busy="'+upgrading+'"><div class="upgrade-heading"><h2 id="gem-upgrades-title">'+
-   gdText('Gem upgrades')+'</h2><strong class="gem-balance">'+gem+gdText(number(wallet.gems)+' gems','gold')+'</strong></div>'+
-   '<div class="upgrade-grid">'+tiles+'</div><p class="upgrade-help">Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.</p></section>';
+  const prefix=stars?'star':'gem',amount=stars?wallet.kingdom?.stars||0:wallet.gems;
+  return '<section class="upgrade-panel '+prefix+'-upgrades" aria-labelledby="'+prefix+'-upgrades-title" aria-busy="'+upgrading+'"><div class="upgrade-heading"><h2 id="'+prefix+'-upgrades-title">'+
+   gdText(stars?'Star upgrades':'Gem upgrades')+'</h2><strong class="gem-balance">'+symbol+gdText(exactAmount(amount)+' '+currency,'gold')+'</strong></div>'+
+   '<div class="upgrade-grid">'+tiles+'</div><p class="upgrade-help">'+(stars?'Earn Stars from <a href="#kingdom">Kingdom computers</a>. Spending keeps your lifetime total.':'Earn gems from the <a href="#gacha/index">card index</a> and <a href="#gacha/merge">merges</a>.')+'</p></section>';
+  }
+  body.innerHTML=panel(false)+panel(true);
   if(restore){
    const button=body.querySelector('[data-upgrade="'+restore.key+'"][data-upgrade-mode="'+restore.mode+'"]:enabled');
    (button||byId('upgrade-'+restore.key+'-title'))?.focus({preventScroll:true});
@@ -861,7 +867,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  function drawChest(opening){
   const {pull,index,bulk,seenCards}=opening,remaining=pull.quantity-index;
   const hand=bulk?unopenedChestCards(pull,index):pullCards(pull,index);
-  const cards=hand.map(item=>({html:card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item}),
+  const cards=hand.map(item=>({get html(){return card(item.row,{deal:true,fresh:item.fresh,bonus:item.bonus,finish:item.finish,serial:item.serial,drawChance:item})},
    id:item.row[0],title:item.row[1],difficulty:item.row[6],rank:item.row[10],finish:item.finish,mystery:isMystery(item),rarity:cardRarity(item.row,item.row[10])}));
   prepareRareReveal(hand.slice(0,10),sound,wallet?.rareRevealMinimum);
   chestScene=openChestReveal({
@@ -903,7 +909,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
  }
  function showPullResults(pull){
   displayedPull=pull;
-  location.hash='#gacha/results';
+  if(view==='results')resultsPage();else location.hash='#gacha/results';
  }
  function preparePullOdds(pull){
   if(pull.drawPercents||(pull.oddsVersion??1)<2||rankedPool||!pull.rows.some(row=>row[6]==='Extreme Demon'))return Promise.resolve();
@@ -1026,6 +1032,31 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    (entries.length>30?'<div class="paging" aria-label="Pull results pages"><button type="button" data-result-prev>Previous cards</button><span role="status"></span><button type="button" data-result-next>Next cards</button></div>':'')+
    '</div></div><div class="result-actions"><a class="outline" href="#gacha/collection">'+gdText('My cards')+'</a><a class="'+(historyEntry?'primary':'outline')+'" href="#gacha/history">'+
    gdText(historyEntry?'Back to history':'Gacha history')+'</a>'+(historyEntry?'':'<a class="primary pull-continue" href="'+shopLink+'">'+gdText('Continue')+'</a>')+'</div></section>';
+  if(banner&&!historyEntry&&!last.starter&&!last.adminTest&&wallet){
+   const repeatCount=Math.min(last.quantity,maxBannerDraws(wallet,last.banner));
+   if(repeatCount&&(playerLevel>=featureLevel('bulk')||[1,10].includes(repeatCount))){
+    const again=document.createElement('button');
+    again.type='button';again.className='primary repeat-draw';
+    const cost=bannerPrice(last.banner,repeatCount);
+    again.innerHTML=gdText('Draw '+repeatCount+' again')+demonKeyIcon+gdText(exactAmount(cost));
+    again.setAttribute('aria-label','Draw '+repeatCount+' '+banner.name+' again for '+cost+' Demon Keys');
+    body.querySelector('.result-actions').prepend(again);
+    again.onclick=async()=>{
+     if(again.disabled||!again.isConnected||chestRun)return;
+     again.disabled=true;
+     try{
+      const {wallet:next,opening}=await gameCommand('demon.pull',{banner:last.banner,quantity:repeatCount,
+       ...(last.targetId?{targetId:last.targetId}:{})},'demon.pull');
+      const inResults=again.isConnected&&view==='results';
+      applyWallet(next);
+      if(inResults&&view==='results'){sound.play('buy');begin(opening)}
+     }catch(error){
+      failure(error);await sync();
+      if(again.isConnected)again.disabled=false;
+     }
+    };
+   }
+  }
   body.querySelector('#pullResultTitle').focus({preventScroll:true});
   const grid=body.querySelector('.result-card-grid');
   const previous=body.querySelector('[data-result-prev]'),next=body.querySelector('[data-result-next]');
@@ -1114,7 +1145,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }});
   releaseTear=()=>{stopFollowing();stopTear()};
  }
- const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const reduced=()=>(ultraPerformance()||window.matchMedia('(prefers-reduced-motion: reduce)').matches);
  const printedItem=(item,i)=>({
   ...item,rarity:cardRarity(item.row,item.row[10]),mystery:isMystery(item),
   html:card(item.row,{index:i,deal:true,bonus:item.bonus,fresh:item.fresh,finish:item.finish,serial:item.serial,drawChance:item})

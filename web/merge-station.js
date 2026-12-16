@@ -63,7 +63,7 @@ export function createMergeStation({enc,gem,card,faceIcon,rewards,applyWallet,so
   const {route,tier}=item;
   if(item.reason)return '<p class="merge-lock">'+ico('lock')+' '+enc(item.reason)+'</p>';
   const results=route.near.slice().reverse().map(row=>'<li>'+(tier===10?'<b>#'+exactAmount(row[10])+'</b> ':'')+enc(row[1])+'</li>').join('');
-  const odds=mergeOdds(route);
+  const odds=mergeOdds(route,wallet?.clanBonus?.merge);
   const percent=n=>(100*n/mergeRollTickets).toLocaleString('en-US')+'%';
   const rates=tier===10?'':[percent(odds.same)+' same '+(tier<6?'star group':'difficulty'),
    odds.one?percent(odds.one)+' '+difficulties[tier+1]:'',odds.two?percent(odds.two)+' '+difficulties[tier+2]:''].filter(Boolean).join(' · ');

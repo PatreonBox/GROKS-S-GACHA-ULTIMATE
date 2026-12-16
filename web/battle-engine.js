@@ -1,3 +1,4 @@
+import {trainingXP} from './card-growth.js';
 import {tutorialRetreatMessage} from './tutorial-rules.js';
 import {arenaLoadout,fixedMoveVersion} from './arena-loadout.js';
 import {wardShield} from './combat-shield.js';
@@ -97,11 +98,13 @@ export function statsFor(row,progress,version=combatStatsVersion,finish='standar
  const finishFactor=version>=finishStatsVersion?finishCombatMultiplier(finish):1;
  const paperFactor=version>=conditionStatsVersion?conditionMultiplier(condition):1;
  const scale=amount=>Math.round(Math.round(amount*finishFactor*paperFactor)*(100+(progress?.clanPower||0))/100);
- const maxHp=scale(Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate))+hpOffset);
- const attack=scale(Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate))-attackOffset);
- return {tier,maxHp,attack,level:growth.level,levelHp:maxHp-scale(trainedHp),levelAttack:attack-scale(trainedAttack),
-  role:titles[role],recovery:60+24*tier,drillCap,training,hpGain:scale(trainedHp)-scale(rawHp),attackGain:scale(trainedAttack)-scale(rawAttack),
-  ...(stage?{stage:stage.name,hpCap:scale(maximumHp+ceilingOffset),attackCap:scale(maximumAttack-Math.round(ceilingOffset/3))}:{})};
+ const health=n=>Math.round(scale(n)*(1000+clamp(progress?.starHealth||0,0,400)+10*(progress?.clanHealth||0))/1000);
+ const damage=n=>Math.round(scale(n)*(1000+clamp(progress?.starAttack||0,0,300)+10*(progress?.clanAttack||0))/1000);
+ const maxHp=health(Math.round(Math.min(hpCap,Math.round(trainedHp*(1+early*.028)))*(1+late*hpRate))+hpOffset);
+ const attack=damage(Math.round(Math.min(attackCap,Math.round(trainedAttack*(1+early*.034)))*(1+late*attackRate))-attackOffset);
+ return {tier,maxHp,attack,level:growth.level,levelHp:maxHp-health(trainedHp),levelAttack:attack-damage(trainedAttack),
+  role:titles[role],recovery:60+24*tier,drillCap,training,hpGain:health(trainedHp)-health(rawHp),attackGain:damage(trainedAttack)-damage(rawAttack),
+  ...(stage?{stage:stage.name,hpCap:health(maximumHp+ceilingOffset),attackCap:damage(maximumAttack-Math.round(ceilingOffset/3))}:{})};
 }
 export function ownedPrintStats(card,wallet,key){
  return statsFor(card.row,combatProgress(card,wallet,key),undefined,finishOf(key),copyCondition(card,key));
@@ -523,7 +526,7 @@ function advanceTraining(w,{id,kind,cap,difficulty},{units,xp,legacyLevels,minim
   else if(current.drillCredit)delete current.drillCredit[kind];
  }
  const milestoneXp=xpAt(Math.min(minimumLevel,cardLevelCap(difficulty)))-(current.xp||0);
- const growth=addCardXP(current,Math.max(xp,milestoneXp),difficulty);
+ const growth=addCardXP(current,Math.max(trainingXP(w,xp),milestoneXp),difficulty);
  w.training??={};
  const previous=w.training[id];
  w.training[id]={...current};

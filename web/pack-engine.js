@@ -1,3 +1,4 @@
+import {earnGems} from './card-economy.js';
 import {coinPackNames} from './coin-pack-tiers.js';
 export {applyFeeding} from './card-feeding.js';
 import {pickExtreme,extremeOdds,compareMergeStrength,mergeOdds,mergeRollTickets,mergeRewardTenths,extremeTable,gemTenths,gemBalance,rankOddsVersion} from './card-economy.js';
@@ -37,7 +38,7 @@ export const packs=[
 ].map(pack=>({...pack,name:coinPackNames[pack.id]}));
 
 const progressivePackOddsVersion=12;
-export const packOddsVersion=15;
+export const packOddsVersion=16;
 export const coinPackCards=4;
 // Older openings can still reconstruct odds if they predate stored per-card probabilities.
 const packBasesV14={
@@ -101,19 +102,32 @@ export const upgradeVersion=1;
 export const upgrades={
  luck:{name:'Gacha Luck',max:luckCap/luckStep,price:10,total:15000},
  bonus:{name:'Extra Gacha Card',max:320,price:20,total:10000},
+ starHealth:{name:'Card Health',max:400,price:1,total:3500,stars:true},
+ starAttack:{name:'Card Attack',max:300,price:1,total:4000,stars:true},
 };
 // Keep a running total in tenths so buying in batches never changes the price.
 const upgradeCosts=Object.fromEntries(Object.entries(upgrades).map(([key,{price,total,max}])=>{
  const first=gemTenths(price),last=2*gemTenths(total)/max-first,costs=[0];
- for(let i=0;i<max;i++)costs.push(costs[i]+Math.round(first+(last-first)*i/(max-1)));
+ // For linear Star prices, award rounding tenths to the largest fractions.
+ // This preserves the exact advertised total and keeps each step monotone.
+ const line=Array.from({length:max},(_,i)=>first+(last-first)*i/(max-1));
+ const prices=line.map(Math.round);
+ if(upgrades[key].stars){
+  const floor=line.map(Math.floor),extra=gemTenths(total)-floor.reduce((a,b)=>a+b,0);
+  const order=line.map((v,i)=>({i,f:v-floor[i]})).sort((a,b)=>b.f-a.f||b.i-a.i);
+  for(const {i} of order.slice(0,extra))floor[i]++;
+  prices.splice(0,max,...floor);
+ }
+ for(let i=0;i<max;i++)costs.push(costs[i]+prices[i]);
  return [key,costs];
 }));
 const percentPerLevel=luckStep;
 export function upgradePercent(key,level=0){
- return Math.max(0,Math.min(upgrades[key].max,Number(level)||0))*percentPerLevel;
+ const n=Math.max(0,Math.min(upgrades[key].max,Number(level)||0));
+ return upgrades[key].stars?n/10:n*percentPerLevel;
 }
 export const bonusChance=level=>upgradePercent('bonus',level);
-export const packRerollChance=level=>upgradePercent('luck',level)/100;
+export const packRerollChance=level=>Math.min(luckCap+25,Math.max(0,(level||0)*luckStep))/100;
 
 export const needsUpgradeMigration=wallet=>(wallet.upgradeVersion||0)<upgradeVersion;
 const oldCostTenths=(start,step,first,count)=>count*(start+step*first)+step*count*(count-1)/2;
@@ -136,6 +150,7 @@ export function normalizeWallet(wallet){
  }
  return normalizeCoinWallet(wallet);
 }
+export const upgradeBalance=(wallet,key)=>upgrades[key].stars?wallet.kingdom?.stars||0:wallet.gems;
 export function quoteUpgrade(key,level,gems,mode=1){
  if(!Object.hasOwn(upgrades,key)||![1,10,'max'].includes(mode)||!Number.isSafeInteger(level)||level<0)return {count:0,cost:0,affordable:false};
  const remaining=Math.max(0,upgrades[key].max-level),budget=gemTenths(gems),prices=upgradeCosts[key];
@@ -179,7 +194,8 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
   version===4?packBasesV4[pack.id]:version<=13?packBasesV13[pack.id]:version===14?packBasesV14[pack.id]:pack.base;
  const extra=version<=3?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(luckLevel)||0))/100:
   version<=8?Math.max(0,Math.min(500,Number(luckLevel)||0))/500:
-  version>=10&&Number.isFinite(luckOverride)?luckOverride/100:packRerollChance(luckLevel);
+  version>=10&&Number.isFinite(luckOverride)?luckOverride/100:
+  version<16?upgradePercent('luck',luckLevel)/100:packRerollChance(luckLevel);
  const rerolls=Math.abs(extra),whole=Math.floor(rerolls),fraction=rerolls-whole;
  const pickSide=cdf=>cdf**whole*(1-fraction*(1-cdf));
  const boosted=version>=13&&secrets&&pack.id==='godly';
@@ -208,7 +224,7 @@ export function oddsFor(pack,luckLevel=0,{secrets=true,version=packOddsVersion,p
   extreme.weight-=reserved;extreme.percent=extreme.weight/(total/100);
   odds.push({category:impossibleCategory,weight:reserved,percent:100*reserved/total});
  }
- const finish=table=>version>=15&&extra>=0&&extra<=1?spreadPackOdds(table,total):table;
+ const finish=table=>version>=15&&extra>=0&&(extra<=1||version>=16&&!Number.isFinite(luckOverride))?spreadPackOdds(table,total):table;
  if(playerLevel!==undefined){
   const {tier}=dropAccess(playerLevel,version);
   if(version>=progressivePackOddsVersion){
@@ -521,7 +537,9 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs,expectedR
  while(queue.length&&(!selected||count<pairs)){
   const source=queue.pop();queued.delete(source.id);
   const tier=difficulties.indexOf(source.row[6]),routes=plan(source.row);
-  const {one,two}=mergeOdds(routes),roll=one||two?random(mergeRollTickets):mergeRollTickets;
+  const multiplier=w.clanBonus?.merge?10:1;
+  const {one,two}=mergeOdds(routes,w.clanBonus?.merge);
+  const roll=one||two?random(mergeRollTickets*multiplier)/multiplier:mergeRollTickets;
   const promotionSteps=roll<two?2:roll<two+one?1:0;
   const choices=promotionSteps===2?routes.twoAhead:promotionSteps===1?routes.next:routes.near;
   const row=choices[random(choices.length)],dest=collection.get(row[0])||{id:row[0],row,copies:0,holoCopies:0};
@@ -556,7 +574,7 @@ export function fuseCollection(w,records,plan,{id,expectedCopies,pairs,expectedR
  const produced=[...outcomes.values()];
  const foilCount=produced.reduce((sum,item)=>sum+(item.finish!=='standard'?item.count:0),0);
  const highlights=produced.sort((a,b)=>strongestMergeFirst(a,b)||finishOrder[b.finish]-finishOrder[a.finish]).slice(0,12);
- w.gems=gemBalance(gemTenths(w.gems)+earnedTenths);
+ earnedTenths=earnGems(w,earnedTenths);
  w.lastMerge={...best,gems:earnedTenths/10,count,promotions,doublePromotions,foilCount,highlights};
  return {changed,preview,groups:[...groups.values()]};
 }

@@ -4,7 +4,8 @@ const sizes=[
  [baseSize.width,baseSize.depth,3.26],
  [3.32,2.91,3.31],
  [3.56,3.56,3.86],
- [4.02,4.29,4.16]
+ [4.02,4.29,4.16],
+ [4.50,5.04,4.48]
 ];
 
 const geometry=sizes.map(([width,depth,height],index)=>{
@@ -28,7 +29,8 @@ const roomLayouts=[
  {width:.8,depth:.92,rows:[['Back',-.46],['Front',.46]]},
  {width:.84,depth:.96,rows:[['Back',-.48],['Front',.48]]},
  {width:.92,depth:.70,rows:[['Back',-.70],['Front',.70],['Middle',0]]},
- {width:1.04,depth:.70,rows:[['Back',-1.05],['Front',1.05],['Rear middle',-.35],['Front middle',.35]]}
+ {width:1.04,depth:.70,rows:[['Back',-1.05],['Front',1.05],['Rear middle',-.35],['Front middle',.35]]},
+ {width:1.14,depth:.68,rows:[['Back',-1.36],['Front',1.36],['Rear middle',-.68],['Front middle',.68],['Center',0]]}
 ];
 const roomCells=roomLayouts.map(({width,depth,rows})=>rows.flatMap(([row,z],index)=>columns.map((column,col)=>({
  id:index*columns.length+col,label:row+' '+column.toLowerCase(),x:(col-1)*width,z,width,depth

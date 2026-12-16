@@ -1,6 +1,7 @@
+import {earnGems} from './card-economy.js';
 import {compactStat} from './display-numbers.js';
 import {houseGeometry,houseResidentCapacity} from './kingdom-house-layout.js';
-import {settleHouseComputers,stopHouseSession,computerCost,computerLimit,computerUpgradeCost} from './kingdom-computer.js';
+import {settleHouseComputers,stopHouseSession,computerLimit,computerInvestment} from './kingdom-computer.js';
 import {kingdomRatingCap} from './kingdom-visitor-catalog.js';
 export {visitorSlots} from './kingdom-visitor-catalog.js';
 import {kingdomForest,treeWithin,treePlan} from './kingdom-forest.js';
@@ -19,8 +20,9 @@ export const gemMine={towerLevel:2,coins:coinPrice(15_000),mana:800,interval:300
 export const visitorWelcomeMs=20_000;
 export const houseUpgrades=[{mana:30,buildMs:10_000,stars:.02},
  {coins:coinPrice(100_000),mana:200,buildMs:30_000,stars:.03,towerLevel:2},
- {coins:coinPrice(200_000),mana:400,buildMs:60_000,stars:.09,towerLevel:4}];
-const houseHp=[150,220,310,430];
+  {coins:coinPrice(200_000),mana:400,buildMs:60_000,stars:.09,towerLevel:4},
+ {coins:coinPrice(400_000),mana:800,buildMs:120_000,stars:.20,towerLevel:5}];
+const houseHp=[150,220,310,430,580];
 export const houseStars=level=>(30+houseUpgrades.slice(0,level-1).reduce((sum,tier)=>sum+Math.round(tier.stars*100),0))/100;
 export const forgeUpgrade={coins:coinPrice(100_000),mana:300,buildMs:30_000,towerLevel:2};
 export const towerUpgradeMana=550;
@@ -32,6 +34,7 @@ export const campfireUpgrades=[
  {towerLevel:3,coins:12_500,mana:80,buildMs:20_000},
  {towerLevel:4,coins:25_000,mana:160,buildMs:40_000}
 ];
+export const campfireLimit=level=>level>=5?2:level>=2?1:0;
 export const forgeLimit=level=>level>=4?2:1;
 export function campfirePlan(fire,now=Date.now()){
  const site=fire.upgrade,construction=site&&site.endsAt>now?site:null;
@@ -41,9 +44,9 @@ export function campfirePlan(fire,now=Date.now()){
 export function buildingLimitError(kind,plot,restore=false){
  if(kind!=='forge'&&kind!==campfireKind)return '';
  if(kind===campfireKind&&plot.tower.level<2)return 'Campfire requires Tower Level 2.';
- const placed=kind==='forge'?plot.forges.length:plot.campfires.length,limit=kind==='forge'?forgeLimit(plot.tower.level):1;
+ const placed=kind==='forge'?plot.forges.length:plot.campfires.length,limit=kind==='forge'?forgeLimit(plot.tower.level):campfireLimit(plot.tower.level);
  if(placed>=limit)return kind==='forge'&&limit===1?'One Mana Forge allowed. A second unlocks at Tower Level 4.':
-  kind==='forge'?'Both Mana Forge slots are filled.':'Your Kingdom already has its Campfire.';
+  kind==='forge'?'Both Mana Forge slots are filled.':limit===1?'Your Kingdom already has its Campfire. A second unlocks at Tower Level 5.':'Both Campfire slots are filled.';
  if(!restore&&plot.storage.filter(item=>item.kind===kind).length+placed>=limit)return 'Place your stored '+(kind==='forge'?'Mana Forge':'Campfire')+' back on the plot.';
  return '';
 }
@@ -58,6 +61,10 @@ export function towerRequirements({tower,houses,forges,gemMines,defences,campfir
  if(tower.level===3)requirements.push({value:advancedHomes,goal:2,unit:'Level 2 GD Houses'},
   {value:forges.filter(forge=>forgePlan(forge,now).level>=2).length,goal:1,unit:'Level 2 Mana Forge'},
   {value:defences.filter(defence=>spikePlan(defence,now).level>=2).length,goal:1,unit:'Level 2 Spike Shooter'});
+ if(tower.level===4)requirements.push(
+  {value:houses.filter(h=>housePlan(h,now).level>=4).length,goal:2,unit:'Level 4 GD Houses'},
+  {value:forges.filter(f=>forgePlan(f,now).level>=2).length,goal:2,unit:'Level 2 Mana Forges'},
+  {value:houses.filter(h=>h.computer?.level>=2&&!h.computer.construction).length,goal:1,unit:'Level 2 Computer'});
  return requirements;
 }
 export const buildingSpecs={
@@ -104,12 +111,12 @@ export function updateKingdomTrail(wallet,{points,follow}){
  kingdom.trail=trail;
  return {trail:kingdomTrail(wallet)};
 }
-export const maxTowerLevel=4;
+export const maxTowerLevel=5;
 const towerTiers=[
  {limit:2,price:0,hp:1000},{limit:3,price:coinPrice(60_000),mana:towerUpgradeMana,buildMs:90_000,xp:150,hp:1500},
  {limit:3,price:coinPrice(120_000),mana:2900,buildMs:240_000,xp:600,hp:2200},
  {limit:4,price:coinPrice(1_120_000),mana:5900,buildMs:420_000,xp:1000,hp:3000},
- {limit:17,price:coinPrice(7_500_000),mana:500,hp:4000}
+ {limit:5,price:coinPrice(2_240_000),mana:11_800,buildMs:840_000,xp:1600,hp:4000}
 ];
 const historicalTowerPrices=[0,50_000,100_000,1_000_000,7_500_000];
 export const towerExperience=level=>towerTiers[level-1]?.xp||0;
@@ -217,7 +224,7 @@ export function kingdomStats(wallet,now=Date.now()){
   const upgrade=kind===spikeKind?spikeInvestment(building):building.upgradeCoinInvestment??(
    (kind==='forge'&&(building.level===2||building.upgrade)?previousCoinPrice(forgeUpgrade.coins):0)+
    (kind==='house'?houseUpgradeInvestment(building):0));
-  const furniture=building.computer?computerCost.coins+((building.computer.level===2||building.computer.construction?.level===2)?computerUpgradeCost.coins:0):0;
+  const furniture=computerInvestment(building.computer);
   return sum+base+upgrade+furniture;
  },0)+towerInvestment(wallet?.kingdom,tower.construction?.level??tower.level)+landInvestment(wallet?.kingdom,land.level);
  return {houses,forges,gemMines,defences,campfires,storage,buildings,tower,land,stars,value,houseLots,defenceLots,now,housingCapacity:kingdomHousingCapacity(houses,now),removedTrees,treeClearings,trail:kingdomTrail(wallet),
@@ -284,7 +291,7 @@ export function settleKingdomHouseLife(wallet,now){
  // Retain investments and bank production if an older layout exceeds the new placed limits.
  if(wallet.kingdom){
   const level=towerPlan(wallet,now).level;
-  for(const [records,limit] of [[kingdomForges(wallet),forgeLimit(level)],[kingdomCampfires(wallet),level>=2?1:0]]){
+  for(const [records,limit] of [[kingdomForges(wallet),forgeLimit(level)],[kingdomCampfires(wallet),campfireLimit(level)]]){
    for(const building of records.slice(limit)){
     if(building.upgrade)continue;
     storeKingdomBuilding(wallet,building.id,now);stored.push(building.id);
@@ -534,8 +541,7 @@ export function collectGemMine(wallet,id,now){
  mine.collectedAt=now;
  mine.productionMs=progress;
  delete mine.storedGems;
- wallet.gems=gemBalance(balance);
- return {id,earned};
+ return {id,earned:earnGems(wallet,earned*10)/10};
 }
 
 function buildingRecords(kingdom,kind){

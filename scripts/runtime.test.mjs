@@ -1862,7 +1862,7 @@ test('owner save adjustments are idempotent and private on player rankings',asyn
   assert.equal(funded.wallet.kingdom.mana,2600);
   const staged=await (await command(adminId,'admin.adjust',{field:'tower',mode:'set',amount:2})).json();
   assert.equal(staged.wallet.kingdom.towerLevel,2);
-  assert.equal((await command(adminId,'admin.adjust',{field:'tower',mode:'set',amount:5})).status,400);
+  assert.equal((await command(adminId,'admin.adjust',{field:'tower',mode:'set',amount:6})).status,400);
   const state=staged.wallet,now=Date.now();
   state.kingdom.towerConstruction={level:3,startedAt:now,endsAt:now+180_000};
   sqlite.prepare('UPDATE game_profiles SET wallet=? WHERE player_id=?').run(JSON.stringify(state),owner);
@@ -3523,12 +3523,12 @@ test('Max Kingdom restores stored property, fills valid lots once, seats four pl
  const first=await f.command(owner,'admin.kingdom.max',{});
  const second=await f.command(owner,'admin.kingdom.max',{});
  const plot=kingdomStats(second.wallet);
- assert.equal(plot.buildings.length,12);assert.equal(plot.storage.length,0);
+ assert.equal(plot.buildings.length,15);assert.equal(plot.storage.length,0);
  assert.deepEqual(plot.buildings.map(b=>b.id),kingdomStats(first.wallet).buildings.map(b=>b.id));
  assert.equal(plot.houses[0].id,'home');assert.equal(plot.forges[0].id,'stored');
- assert.equal(plot.tower.level,4);assert.equal(plot.land.level,5);
- assert.equal(new Set(plot.houses.map(h=>h.computer.resident)).size,4);
- for(const home of plot.houses)assert.ok(home.computer.level===2&&home.level===4&&home.computer.playing);
+ assert.equal(plot.tower.level,5);assert.equal(plot.land.level,5);
+ assert.equal(new Set(plot.houses.map(h=>h.computer.resident)).size,5);
+ for(const home of plot.houses)assert.ok(home.computer.level===3&&home.level===5&&home.computer.playing);
  for(const b of plot.buildings)assert.equal(buildingPlacementError(plot.buildings.filter(other=>other!==b),b,plot.land.bounds,plot.trees),'');
  const [target,other]=plot.houses;
  const args={houseId:target.id,resident:target.resident};

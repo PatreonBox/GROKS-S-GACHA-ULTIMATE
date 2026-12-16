@@ -48,8 +48,8 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
  }
  function lobby(){
   if(data.sandboxPractice)return practiceLobby();
-  const queued=data.status==='queued',s=data.stats,placing=s.placements<placementCount;
-  const play=queued?action('leave',gdText('Cancel search')):action('join',pending==='join'?gdText('Joining search…'):ico('pvp')+gdText('Find a player'),true);
+  const queued=data.status==='queued',incomplete=data.deck.length!==4,s=data.stats,placing=s.placements<placementCount;
+  const play=queued?action('leave',gdText('Cancel search')):action('join',pending==='join'?gdText('Joining search…'):ico('pvp')+gdText('Find a player'),true,incomplete);
   const edit='<button type="button" class="outline pvp-edit-action" data-pvp="edit" aria-haspopup="dialog" '+
    (queued?'disabled title="Cancel matchmaking to edit your squad"':pending?'disabled':'')+'>'+ico('players')+gdText('Edit squad')+'</button>';
   return '<div class="pvp-lobby"><div class="pvp-lobby-main"><div class="pvp-emblem" aria-hidden="true">'+ico('pvp')+'</div><h1>'+gdText(features.pvp.name,'gold')+'</h1><p>'+
@@ -58,11 +58,11 @@ export function createPvpRoom({root,sound,coverSource,enc,getLevel,getTraining,o
    (queued?'<strong class="pvp-search" role="status">Searching for a rival…</strong><p>Matching by Elo and squad strength.</p>':'')+
    '<div class="pvp-lobby-actions">'+play+edit+'</div>'+
    (!queued?'<div class="pvp-practice-action">'+action('learn',gdText('Learn PvP'))+
-    (placing?action('practice',gdText(pending==='practice'?'Starting practice…':'Practice placement')):'')+'</div>':'')+
+    (placing?action('practice',gdText(pending==='practice'?'Starting practice…' :'Practice placement'),false,incomplete):'')+'</div>':'')+
    (!queued&&placing?'<small class="pvp-placement-help">Live and practice matches count toward your first three placements.</small>':'')+
    '</div><aside>'+standing(s)+'</aside></div><section class="pvp-panel squad-station gd-list-board"><div class="bt-title"><h2>'+ico('players')+gdText('Your squad','gold')+'</h2><span>'+gdText(data.deck.length+' / 4 ready')+'</span></div>'+
    '<div class="pvp-grid">'+data.deck.map(card).join('')+
-   '</div><p>'+(queued?'Cancel matchmaking to edit your squad.':data.deck.some(card=>card.loan)?'Starter loans are available until you save your own team.':'Cards take turns in this order.')+'</p></section>';
+   '</div><p>'+(queued?'Cancel matchmaking to edit your squad.':incomplete?'Equip four different cards to play PvP.':data.deck.some(card=>card.loan)?'Starter loans are available until you save your own team.':'Cards take turns in this order.')+'</p></section>';
  }
  function tick(){
   const season=root.querySelector('.pvp-season-label time');

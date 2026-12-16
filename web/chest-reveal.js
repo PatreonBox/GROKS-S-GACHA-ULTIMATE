@@ -1,3 +1,4 @@
+import {ultraPerformance} from './render-quality.js';
 import {chargeCardBack,flipTouchCard,touchCardSurfaces} from './card-flip-light.js';
 import {ico} from './icons.js';
 import {gdText} from './gd-text.js';
@@ -13,7 +14,7 @@ const trims={
  pro:{name:'Pro Chest',accent:'#e4adff'}
 };
 const rarityOrder=cardRarities.map(({id})=>id);
-const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion=()=>(ultraPerformance()||matchMedia('(prefers-reduced-motion: reduce)').matches);
 const cardsPerPage=10;
 const sceneLoadLimit=1450;
 const highestRarity=cards=>cards.reduce((best,{rarity})=>

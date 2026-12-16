@@ -86,9 +86,10 @@ export function bannerPity(wallet,id){
  return {legendary:pity?.legendary||0,mythic:pity?.mythic||0};
 }
 
+export const bannerDrawLimit=200;
 export function maxBannerDraws(wallet,id){
  if(!Object.hasOwn(demonBanners,id))return 0;
- const cap=playerProgress(wallet.playerXp).level>=featureLevel('bulk')?50:49;
+ const cap=playerProgress(wallet.playerXp).level>=featureLevel('bulk')?bannerDrawLimit:10;
  return Math.max(0,Math.min(cap,Math.floor((wallet.demonKeys||0)/demonBanners[id].cost)));
 }
 

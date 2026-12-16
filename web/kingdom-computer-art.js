@@ -130,13 +130,13 @@ function makeKeyboard(parts,x,upgraded,damaged=false){
  }else box(keys,x-.035,.502,z+.039,.124,.014,.019);
 }
 
-function makeMonitor(parts,upgraded){
+function makeMonitor(parts,upgraded,pro){
  const {box,add,cylinder}=parts;
  const x=upgraded?-.12:0,centreY=upgraded?.767:.814;
  const front=upgraded?-.038:-.045;
  const w=upgraded?.522:.492,h=upgraded?.407:.367;
  const displayW=upgraded?.420:.377,displayH=upgraded?.297:.257;
- const casing=upgraded?'#cfceba':plastic;
+ const casing=pro?'#15213b':upgraded?'#cfceba':plastic;
  if(!upgraded){
   // The starter's drive enclosure doubles as the monitor plinth.
   box(aged,x,.477,-.204,.574,.031,.383,.006);
@@ -149,6 +149,24 @@ function makeMonitor(parts,upgraded){
   for(let i=0;i<9;i++)box('#8a8874',x-.23+.012*i,.536,.001,.005,.029,.007);
   cylinder(aged,x,.597,-.213,.106,.139,.025);
   cylinder(casing,x,.619,-.206,.084,.093,.025);
+ }else if(pro){
+  // Slim display, pedestal, vented case and two individually rimmed fans.
+  box('#16213b',x,.477,-.202,.31,.034,.21,.012);
+  box('#344364',x,.555,-.18,.079,.17,.052,.006);
+  box('#243154',.286,.69,-.207,.185,.439,.346,.012);
+  box('#101932',.286,.69,-.031,.17,.42,.014,.005);
+  for(const [y,color] of [[.61,'#42ebff'],[.775,'#b178ff']]){
+   cylinder(color,.286,y,-.017,.074,.074,.011,Math.PI/2,20);
+   cylinder('#111832',.286,y,-.010,.062,.062,.009,Math.PI/2,20);
+   for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    add(new THREE.BoxGeometry(.018,.041,.006),'#5c76aa',.286+Math.sin(a)*.034,y+Math.cos(a)*.034,-.004,0,0,-a+.4);
+   }
+   cylinder(color,.286,y,-.001,.018,.018,.005,Math.PI/2);
+  }
+  box('#42ebff',.286,.886,-.02,.10,.01,.01);
+  box(casing,x,centreY,front-.025,w+.019,h+.009,.06,.012);
+  box('#22e7ff',x,centreY-h/2+.012,front+.015,.28,.009,.006);
  }else{
   box('#adae9d',x,.479,-.202,.294,.035,.247,.010);
   cylinder('#a7a995',x,.529,-.216,.092,.067,.086);
@@ -170,13 +188,13 @@ function makeMonitor(parts,upgraded){
   for(let i=0;i<5;i++)box('#939786',towerX+.086,.702,-.282+i*.019,.003,.085,.008);
  }
  // The narrow, inset rear cap and its bevel distinguish the CRT from a flat panel.
- add(shell([[w*.54,h*.64,.028,-.343,.009],[w*.64,h*.76,.024,-.306,.006],
+ if(!pro)add(shell([[w*.54,h*.64,.028,-.343,.009],[w*.64,h*.76,.024,-.306,.006],
   [w*.97,h*.96,.022,-.103],[w,h,.018,-.039],[w,h,.018,0]]),casing,x,centreY,front);
  const glassY=centreY+.014;
  add(shell([[w,h,.018,0],[w-.010,h-.010,.016,.010],[displayW+.019,displayH+.019,.015,.012,.014],
-  [displayW,displayH,.012,.003,.014]],false),upgraded?'#d5d3c1':lightPlastic,x,centreY,front);
+  [displayW,displayH,.012,.003,.014]],false),pro?'#293759':upgraded?'#d5d3c1':lightPlastic,x,centreY,front);
  box('#414c49',x,glassY,front+.002,displayW+.003,displayH+.003,.007,.004);
- for(const side of [-1,1])for(let i=0;i<6;i++){
+ if(!pro)for(const side of [-1,1])for(let i=0;i<6;i++){
   // Vents sit on the wide front portion of the moulding.
   box('#8c8e7e',x+side*(w/2-.003),centreY+h*.19-i*.018,front-.058,.005,.006,.034);
  }
@@ -294,12 +312,15 @@ export function makeKingdomComputer(level=1){
  const keys=furnitureParts(),monitor=furnitureParts(),chair=furnitureParts();
  makeChair(chair,seatX,upgraded);
  makeKeyboard(keys,seatX,upgraded);
- const screen=makeMonitor(monitor,upgraded);
+ const screen=makeMonitor(monitor,upgraded,level===3);
+ if(level===3){
+  for(let i=0;i<5;i++)parts.box(['#4bfaff','#3283ff','#974aff','#eb64dc','#ff9278'][i],(i-2)*.18,.449,.231,.18,.013,.012);
+ }
  const seat=new THREE.Group();seat.name='computer-seat';
  seat.position.set(seatX,upgraded?.315:.288,.36);
  seat.rotation.y=Math.PI;seat.scale.setScalar(.26);
- station.name=upgraded?'Tower PC workstation':'Brick PC workstation';
- station.userData.level=upgraded?2:1;
+ station.name=level===3?'Prism workstation':upgraded?'Tower PC workstation':'Brick PC workstation';
+ station.userData.level=level;
  station.add(parts.finish('computer-furniture'),chair.finish('computer-chair'),keys.finish('computer-keyboard'),
   monitor.finish('computer-unit'),screen,seat,makeRageSparks());
  for(const type of ['anger','joy','stress']){
@@ -404,7 +425,7 @@ function sit(body,seat,pose){
 
 function damageRig(station,rig){
  if(rig.damage)return rig.damage;
- const upgraded=station.userData.level===2,x=rig.seat.position.x;
+ const upgraded=station.userData.level>=2,x=rig.seat.position.x;
  const screen=rig.screen,w=upgraded?.420:.377,h=upgraded?.297:.257;
  const glass=furnitureParts(),keys=furnitureParts();
  glass.box('#13252b',0,0,0,w-.003,h-.003,.008,.003);
@@ -593,7 +614,7 @@ export function animateKingdomComputer(station,body,seconds,seed=0,reducedMotion
  }
  sit(body,rig.seat,pose);
  const won=positive.has(reaction),quiet=restrained.has(reaction);
- const refresh=station.userData.level===1?30:60;
+ const refresh=station.userData.level===3?120:station.userData.level===1?30:60;
  screen.gameClock=reducedMotion?0:Math.floor(Math.min(playLength,local)*refresh)/refresh;
  screen.outcome=reaction&&!reducedMotion?gate(p,0,.78)*(won?1:-1):0;
  const show=Boolean(reaction)&&!reducedMotion&&p>.11&&p<.86;

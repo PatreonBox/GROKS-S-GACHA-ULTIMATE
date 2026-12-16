@@ -30,3 +30,12 @@ export function addCardXP(progress,amount,difficulty){
  if(earned>0)progress.xp=prior.xp+earned;
  return {before:prior.level,after:cardGrowth(progress,difficulty).level,xp:earned};
 }
+
+// Keep fractional Training XP across short drills.
+export function trainingXP(wallet,xp){
+ const bonus=wallet.clanBonus?.training;
+ if(!bonus||!xp)return xp;
+ const credit=xp*bonus+(wallet.clanTrainingCarry||0);
+ wallet.clanTrainingCarry=credit%100;
+ return xp+Math.floor(credit/100);
+}

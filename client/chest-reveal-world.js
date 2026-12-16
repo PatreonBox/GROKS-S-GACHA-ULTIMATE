@@ -1,3 +1,4 @@
+import {lowDetail,pixelRatio} from '../web/render-quality.js';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -326,12 +327,12 @@ function disposeScene(scene){
 export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
  const template=chestTemplates.get(tier);
  if(!template)return null;
- const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
+ const context=canvas.getContext('webgl2',{alpha:true,antialias:!lowDetail(),powerPreference:'low-power'});
  if(!context)return null;
  const renderer=new THREE.WebGLRenderer({canvas,context,alpha:true});
  renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+ renderer.shadowMap.enabled=!lowDetail();renderer.shadowMap.type=THREE.PCFShadowMap;
  const scene=new THREE.Scene(),rig=group(scene);
  const {colors,hint}=palettes(tier,rarity),cave=protectedChestRarity(rarity);
  const layout=chestFormation(chestCount),five=layout.length===5;
@@ -400,7 +401,7 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
   if(disposed||context.isContextLost())return false;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return false;
-  const ratio=Math.min(devicePixelRatio||1,1.40,Math.sqrt(1_950_000/(w*h)));
+  const ratio=Math.min(pixelRatio(),1.40,Math.sqrt(1_950_000/(w*h)));
   if(width!==w||height!==h||pixelRatio!==ratio){
    width=w;height=h;view.aspect=w/h;view.updateProjectionMatrix();
    pixelRatio=ratio;renderer.setPixelRatio(ratio);

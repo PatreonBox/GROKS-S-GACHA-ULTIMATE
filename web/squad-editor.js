@@ -9,7 +9,7 @@ import {ico} from './icons.js';
 const pageSize=12;
 const labels={standard:'Normal',holo:'Holo',antimatter:'Antimatter'};
 
-export function openSquadEditor({title,initial,loadCards,coverSource,enc,statsFor,available=()=>true,onSave,onClose}){
+export function openSquadEditor({title,initial,loadCards,coverSource,enc,statsFor,minimum=1,available=()=>true,onSave,onClose}){
  const dialog=document.createElement('dialog');
  dialog.className='pvp-lobby-dialog squad-editor';
  dialog.setAttribute('aria-label',title);
@@ -28,7 +28,7 @@ export function openSquadEditor({title,initial,loadCards,coverSource,enc,statsFo
  const save=dialog.querySelector('[data-squad-save]'),auto=dialog.querySelector('[data-auto]');
  let cards=[],byId=new Map(),draft=[],baseline='',loaded=false,saving=false,page=0;
  const key=()=>JSON.stringify(draft);
- const canSave=()=>loaded&&draft.length>0&&draft.every(({id})=>available(id));
+ const canSave=()=>loaded&&draft.length>=minimum&&draft.every(({id})=>available(id));
  const requestClose=guardEditorClose(dialog,()=>({
   subject:'squad',busy:saving,dirty:loaded&&key()!==baseline,allowDiscard:true,save:saveTeam
  }));
@@ -66,7 +66,7 @@ export function openSquadEditor({title,initial,loadCards,coverSource,enc,statsFo
   }).join('')+'</div>'+(matches.length?'':'<p>'+gdText('No matching owned cards.')+'</p>')+
    (pages>1?'<div class="pvp-pager"><button type="button" class="outline" data-squad-page="-1" '+(!page?'disabled':'')+'>'+gdText('Previous')+'</button>'+
    '<span>'+gdText((page+1)+' / '+pages)+'</span><button type="button" class="outline" data-squad-page="1" '+(page+1>=pages?'disabled':'')+'>'+gdText('Next')+'</button></div>':'');
-  setGdText(count,draft.length+' / 4 equipped');
+  setGdText(count,draft.length+' / 4 equipped'+(minimum===4&&draft.length<4?' · Need 4':''));
   save.disabled=!canSave()||saving;auto.disabled=!cards.some(card=>available(card.id))||saving;
   if(restoreFocus)dialog.querySelector(restoreFocus)?.focus({preventScroll:true});
  }
@@ -97,7 +97,7 @@ export function openSquadEditor({title,initial,loadCards,coverSource,enc,statsFo
  });
  async function saveTeam(){
   if(saving||!dialog.open)return;
-  if(!canSave()){setGdText(status,'Choose at least one ready card.');return;}
+  if(!canSave()){setGdText(status,minimum===4?'Equip four different cards.':'Choose at least one ready card.');return;}
   saving=true;save.disabled=true;auto.disabled=true;setGdText(status,'Saving squad…');
   try{
    await onSave(draft.map(p=>p.id),Object.fromEntries(draft.map(p=>[p.id,p.finish])));

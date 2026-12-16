@@ -713,3 +713,66 @@ test('Room chat verifies a live seat, restricts past messages to recipients and 
  privacy(s,b,{roomChat:'private'});assert.equal(chat(b).disabled,true);
  assert.throws(()=>chat(c,{code:'wrong'}),/multiplayer/);
 });
+
+test('Clan Safe deposits are exact, shared, capped and scoped to membership',async t=>{
+ const {safeLevels,safeKeyMs,safeTier}=await import('../web/clan-safe.js');
+ const {earnGems,mergeOdds}=await import('../web/card-economy.js');
+ const {trainingXP}=await import('../web/card-growth.js');
+ const {effectiveLuckPercent}=await import('../web/luck-setting.js');
+ const {add,s}=world(t),a=add('Owner',25,499,1e9),b=add('Friend',25,1),c=add('Guest');
+ const clan=a.cmd('create',{name:'Sunrise',visibility:'public'}).clan.id;
+ assert.deepEqual(tiers.map(t=>t.elo),[0,500,4000,12000]);
+ assert.equal(b.cmd('join',{clan}).clan.tier,1);
+ const give=(player,amount,expected='0')=>player.cmd('deposit',{clan,amount,expected});
+ for(const amount of [0,'0','-1','0.1','3e2','200000001',null])assert.throws(()=>give(b,amount));
+ assert.throws(()=>give(c,'1'));
+ const first=give(b,'999999');
+ assert.equal(first.clan.safeCoins,'999999');
+ assert.equal(first.safeWallet.coins,199000001);
+ assert.throws(()=>give(a,'500'));
+ assert.equal(a.wallet().clanBonus.safe,undefined);
+ give(a,'1','999999');
+ assert.equal(b.wallet().clanBonus.xp,8);
+ assert.equal(a.wallet().coins,99999999);
+ let total=1000000n;
+ for(const [i,{goal}] of safeLevels.entries()){
+  assert.equal(safeTier(goal-1n),i);
+  assert.equal(safeTier(goal),i+1);
+  if(!i)continue;
+  const amount=String(goal-total);
+  s.prepare('UPDATE game_profiles SET wallet=? WHERE player_id=?').run(JSON.stringify({...a.wallet(),coins:Number(amount)}),a.id);
+  const result=give(a,amount,String(total));
+  assert.equal(result.clan.safeCoins,String(goal));
+  assert.equal(result.wallet.coins,0);
+  assert.equal(b.wallet().clanBonus.safe,i+1);
+  assert.equal(b.wallet().clanBonus.attack,i>=10?15:i>=6?5:1);
+  total=goal;
+ }
+ assert.throws(()=>give(b,'1',String(total)));
+ const w=b.wallet(),baseGems=w.gems,prior=w.playerXp;
+ assert.equal(w.clanBonus.coins,15);
+ assert.equal(earnGems(w,1000),1030);
+ assert.equal(w.gems,baseGems+103);
+ assert.equal(trainingXP(w,100),105);
+ assert.equal(effectiveLuckPercent(w),25);
+ assert.equal(mergeOdds({next:[1],twoAhead:[2]},w.clanBonus.merge).two,8.8);
+ awardPlayerXp(w,100);assert.equal(w.playerXp-prior,108);
+ const card={id:1234,row:[1234,'Level','Test',0,0,0,'Insane',9],copies:2};
+ for(const key of ['standard','holo']){
+  const base=ownedPrintStats(card,{clanBonus:{power:10}},key);
+  const enhanced=ownedPrintStats(card,w,key);
+  assert.equal(enhanced.attack,Math.round(base.attack*115/100));
+  assert.equal(enhanced.maxHp,Math.round(base.maxHp*104/100));
+ }
+ const at=start+safeKeyMs*2;
+ b.cmd('read',{},start+safeKeyMs-1);
+ assert.equal(b.wallet().demonKeys,w.demonKeys);
+ b.cmd('read',{},at);b.cmd('read',{},at);
+ assert.equal(b.wallet().demonKeys,w.demonKeys+2);
+ c.cmd('join',{clan},at);
+ assert.equal(c.wallet().clanBonus.nextKeyAt,at+safeKeyMs);
+ b.cmd('leave',{clan},at);
+ assert.equal(b.wallet().clanBonus,undefined);
+ b.cmd('read',{},at+safeKeyMs);
+ assert.equal(b.wallet().demonKeys,w.demonKeys+2);
+});

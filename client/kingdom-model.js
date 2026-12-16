@@ -562,6 +562,31 @@ export function makeTower(level=1){
  for(const side of [-1,1])meshAt(coat,new THREE.BoxGeometry(.054,.56,.049),gold,side*.318,0,.042);
 
  const crown=addition(5,'lantern-crown');
+ const lapis=material('#25306a',{metalness:.3}),crystal=material('#70f6ff',{emissive:'#0fbfff',emissiveIntensity:.73,flatShading:true});
+ // The Level 5 observatory sits above the existing stone corbels.
+ cylinder(crown,1.36,1.46,.14,lapis,0,4.87,0,16);
+ for(const y of [4.79,4.95])cylinder(crown,1.48,1.48,.044,gold,0,y,0,16);
+ for(let i=0;i<8;i++){
+  const angle=tau*i/8;
+  const crest=new THREE.Group();crest.rotation.y=angle;crown.add(crest);
+  meshAt(crest,new THREE.OctahedronGeometry(.155),gold,0,4.9,1.46).scale.set(1,1.5,.5);
+  meshAt(crest,new THREE.OctahedronGeometry(.099),crystal,0,4.9,1.505).scale.set(1,1.5,.52);
+ }
+ // A brass armillary dial on the gate, with separate hands and hour markers.
+ cylinder(crown,.512,.512,.12,gold,0,3.48,1.1,24).rotation.x=Math.PI/2;
+ cylinder(crown,.439,.439,.13,lapis,0,3.48,1.115,24).rotation.x=Math.PI/2;
+ for(let i=0;i<12;i++){
+  const a=tau*i/12;
+  meshAt(crown,new THREE.BoxGeometry(.05,i%3?.07:.14,.033),i%3?gold:crystal,Math.sin(a)*.35,3.48+Math.cos(a)*.35,1.193).rotation.z=-a;
+ }
+ for(const [a,l] of [[1,.31],[-1.04,.23]])meshAt(crown,new THREE.BoxGeometry(.04,l,.034),glow,Math.sin(a)*l/2,3.48+Math.cos(a)*l/2,1.219).rotation.z=-a;
+ meshAt(crown,new THREE.OctahedronGeometry(.068),crystal,0,3.48,1.244);
+ for(const side of [-1,1]){
+  const x=1.13*side;
+  cylinder(crown,.275,.405,.12,gold,x,4.27,.44,8);
+  meshAt(crown,new THREE.OctahedronGeometry(.19),crystal,x,5.40,.44).scale.y=1.7;
+  meshAt(crown,new THREE.TorusGeometry(.245,.025,6,20),gold,x,5.39,.44).rotation.x=side*.46;
+ }
  cylinder(crown,.77,.95,.15,gold,0,5.78,0);
  for(let i=0;i<4;i++){
   const angle=Math.PI/4+i*Math.PI/2,x=Math.sin(angle)*.79,z=Math.cos(angle)*.79;
@@ -599,7 +624,7 @@ function woodGrain(seed,light,shadow){
 }
 
 export function makeHouse(level=1,{cutaway=false}={}){
- const geometry=houseGeometry(level),upgraded=geometry.level>=2,manor=geometry.level>=3,estate=geometry.level===4;
+ const geometry=houseGeometry(level),upgraded=geometry.level>=2,manor=geometry.level>=3,estate=geometry.level>=4,palace=geometry.level===5;
  const {size:{width,depth},entry:houseEntry}=houseGeometry(1);
  const house=new THREE.Group(),positions=new Map(),cutawayBatches=new Map(),walls=new Map();
  house.scale.set(geometry.scaleX,1,geometry.scaleZ);
@@ -610,7 +635,7 @@ export function makeHouse(level=1,{cutaway=false}={}){
  const pale=material(upgraded?'#fae5b9':'#d6be98',{map:boards});
  const stepStone=material(estate?'#8f8e93':'#9c9687',{flatShading:true}),mortar=material(estate?'#c4bdb4':'#b4a894');
  const dark=material('#43352e'),iron=material('#4f4b43',{metalness:.28});
- const roofColors=estate?['#43586d','#516984','#5b6485','#374961']:manor?['#258393','#36748f','#42a1b0','#285d78']:
+ const roofColors=palace?['#163769','#147398','#2d91aa','#155781']:estate?['#43586d','#516984','#5b6485','#374961']:manor?['#258393','#36748f','#42a1b0','#285d78']:
   upgraded?['#73472f','#9c6340','#af7647','#835d41']:['#594f3e','#6c5d47'];
  const roof=roofColors.map(color=>material(color,{map:boards,bumpMap:boards,bumpScale:.025}));
  const lit=material('#ffcf80',{emissive:'#dc7431',emissiveIntensity:.38});
@@ -776,7 +801,7 @@ export function makeHouse(level=1,{cutaway=false}={}){
   return house;
  }
  rearWindow(false);
- const ridge=estate?3.22:manor?3.06:upgraded?2.80:2.50,rise=ridge-1.66,slope=rise/1.53;
+ const ridge=palace?3.41:estate?3.22:manor?3.06:upgraded?2.80:2.50,rise=ridge-1.66,slope=rise/1.53;
  function gable(z,back){
   const vertices=[-1.39,0,0,1.39,0,0,0,rise,0];
   const geo=new THREE.BufferGeometry();
@@ -874,6 +899,24 @@ export function makeHouse(level=1,{cutaway=false}={}){
    }
    block(trim,0,3.5,.14,.075,.39,.079);
    block(panels,0,1.73,1.41,1.58,.095,.38);
+   if(palace){
+    const prism=material('#6fedff',{emissive:'#09bfff',emissiveIntensity:.56});
+    // Leaded glass cupola with a gold finial and matching porch lamps.
+    block(panels,0,3.35,-.32,.66,.16,.64);
+    block(copper,0,3.44,-.32,.71,.06,.68);
+    block(prism,0,3.65,-.32,.52,.4,.49);
+    for(const side of [-1,1]){
+     for(const z of [-.56,-.08])block(timber,.26*side,3.65,z,.055,.42,.045);
+     block(roof[0],.2*side,3.99,-.32,.55,.11,.77,-side*.57);
+     block(copper,.2*side,3.99,.075,.55,.048,.027,-side*.57);
+     block(copper,1.23*side,1.67,1.30,.035,.27,.03);
+     block(prism,1.23*side,1.50,1.31,.12,.12,.10,Math.PI/4);
+    }
+    block(copper,0,3.87,-.32,.63,.065,.57);
+    block(copper,0,4.24,-.32,.067,.28,.062);
+    block(prism,0,4.39,-.32,.119,.119,.095,Math.PI/4);
+    for(const x of [-.56,-.28,0,.28,.56])block(copper,x,1.73,1.61,.08,.08,.022,Math.PI/4);
+   }
   }
  }
  finishWalls();

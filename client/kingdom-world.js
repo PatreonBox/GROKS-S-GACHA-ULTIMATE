@@ -1,3 +1,4 @@
+import {lowDetail,pixelRatio,ultraPerformance} from '../web/render-quality.js';
 import {houseGeometry,houseResidentCapacity,houseResidents} from '../web/kingdom-house-layout.js';
 import * as THREE from 'three';
 import {kingdomRenderer} from './kingdom-renderer.js';
@@ -99,7 +100,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.13;
- renderer.shadowMap.enabled=true;
+ renderer.shadowMap.enabled=!lowDetail();
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  const scene=new THREE.Scene();
  scene.fog=new THREE.Fog(frameColor,26,98);
@@ -423,7 +424,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  function resize(){
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if(!width||!height)return;
-  const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1450000/(width*height)));
+  const ratio=Math.min(pixelRatio(),1.5,Math.sqrt(1450000/(width*height)));
   if(Math.abs(renderRatio-ratio)>.01){renderRatio=ratio;renderer.setPixelRatio(ratio);}
   camera.aspect=width/height;camera.updateProjectionMatrix();
   renderer.setSize(width,height,false);interior?.invalidate();
@@ -895,7 +896,7 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  function render(now){
   frame=0;
   if(document.hidden||!inView||disposed||previewOpen||residentIndexOpen)return;
-  if(last&&now-last<(renderer.software?80:1000/45-1)){frame=requestAnimationFrame(render);return;}
+  if(last&&now-last<(renderer.software?80:1000/(ultraPerformance()?20:lowDetail()?30:45)-1)){frame=requestAnimationFrame(render);return;}
   const walkTime=last?Math.min(.25,(now-last)/1000):0;
   const delta=Math.min(renderer.software ? .16 : .05,walkTime);
   last=now;elapsed+=delta;

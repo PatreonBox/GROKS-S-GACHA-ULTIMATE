@@ -62,8 +62,9 @@ export const sectionGuides={
   ['Try GDInvest','After Scratch Cycle, unlock GDInvest for 150 million coins. Open the invest app to trade at the same prices as everyone else. Watch your fees and returns in Portfolio.'],
   ['Collect after a break','Your machines store up to five hours of coins while you’re away. AFK Rewards shows what you earned when you return.']
  ]},
- 'gem-upgrades':{title:'Gem upgrades',art:features.upgrades.art,steps:[
+ 'gem-upgrades':{title:'Upgrades',art:features.upgrades.art,steps:[
   ['Spend your gems at Level 10','Gacha Luck improves natural pull odds. Extra Gacha Card gives each pack or draw a chance to deal one extra card.'],
+  ['Spend Stars','Collect Stars from Kingdom computers. Each level adds 0.1% to every card, up to 40% health and 30% attack. Spending Stars keeps your lifetime total.'],
   ['Choose a purchase size','Check the cost before buying one level, ten levels, or the most you can afford.']
  ]},
  'cube-shop':{title:'Cube shop',art:features.cubes.art,steps:[
@@ -77,8 +78,8 @@ export const sectionGuides={
    ['Place a building','Open Build Mode to preview a building and check its cost. Choose a clear spot, then press E or Place. Press R to rotate and Q to cancel.'],
    ['Draw a trail','In Build Mode, choose Draw trail and drag across the ground. Save it to replace the existing pavement. Follow trail controls how residents roam.'],
    ['Collect mana','Build a Mana Forge and wait for the blue bubble. Click the bubble to add its stored mana to your Kingdom.'],
-  ['Furnish a house','Choose Computer under Production in Build Mode. Pick an available GD House and a floor tile for the desk. Assign a resident and press Play GD to earn Stars. Tower Level 3 unlocks a second computer.'],
-  ['Attract visitors','Each creator needs the Kingdom rating and lifetime Stars shown in the Residents Index, plus a free housing slot. Level 1 and 2 houses hold one resident. Level 3 and 4 houses hold two.']
+  ['Furnish a house','Choose Computer under Production in Build Mode. Pick an available GD House and a floor tile for the desk. Assign a resident and press Play GD to earn Stars. Tower Level 3 unlocks a second computer and Tower Level 5 unlocks a third.'],
+  ['Attract visitors','Each creator needs the Kingdom rating and lifetime Stars shown in the Residents Index, plus a free housing slot. Level 1 and 2 houses hold one resident. Houses at Level 3 or higher hold two.']
  ]},
  'battle-campaign':{title:'Battle campaign',art:'/assets/faces/demon-extreme.webp',steps:[
   ['Build your squad','Choose one to four different cards from your collection. Start at the earliest unlocked campaign stage.'],
@@ -86,7 +87,7 @@ export const sectionGuides={
   ['Clear the objectives','Each of the ten chapters has an Easy, Medium and Hard encounter. Win to unlock the next fight and earn 10 Demon Keys on its first clear.']
  ]},
  'arena-multiplayer':{title:features.pvp.name,art:'/assets/ui/pvp-globe.webp',onDemand:true,steps:[
-  ['Find a player','Use Edit squad to choose and order up to four cards. Starter loans are available until you save your own team. Find a player matches by Elo and squad strength from your first placement.'],
+  ['Find a player','Use Edit squad to choose and order four different cards. Starter loans are available until you save your own team. Find a player matches by Elo and squad strength from your first placement.'],
   ['Complete your placements','Your first three matches count as placements. You can face a live rival or choose Practice placement against a computer opponent.'],
   ['Take your turn','Choose an enemy and strike for one charge, guard for two, or spend two on a signature. Your surviving cards take turns in squad order. You have three minutes to act on your turn.'],
   ['Earn Elo','Defeat the opposing squad to win. Your opponent’s rating and the health remaining on both sides affect the Elo shown after the match.']
