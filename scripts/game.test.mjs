@@ -2714,7 +2714,7 @@ test('Portal training keeps accelerating through gravity flips and banks legacy 
  const f=fixture();
  const row=(await pool('Easy'))[0];
  const seed=42;
- for(const version of [2,portalDrillVersion]){
+ for(const version of [2,3,portalDrillVersion]){
   const player=await f.open();
   f.store(player.id,w=>{w.playerXp=playerXpAt(4)});
   f.addCards(player.id,[row]);
@@ -6985,9 +6985,9 @@ test('Bigger balls covers ten consecutive drops including previews, undo restore
  assert.throws(()=>undoDifficultyFaces(wallet,run,now),/two more drops/);
 });
 
-test('Saw Run boost ramps triple speed and alternate single and paired moving decks',async()=>{
+test('Saw Run boost ramps respect the 700% ceiling and alternate single and paired moving decks',async()=>{
  const {sawTerrainAt,moveSawOverTerrain,sawDeckSupports,twinPlatforms,sawObstaclePosition}=await import('../web/saw-run-terrain.js');
- for(const seed of [0,3,19,211])for(const boost of [true,false])for(const time of [0,80,260]){
+ for(const seed of [0,3,19,211])for(const boost of [true,false])for(const time of [0,80,260,420]){
   const run=makeDrill('saw',seededRandom(seed),sawDrillVersion,boost);
   run.time=time;
   const floor=d=>sawTerrainAt(d,run.trackSeed,run.version);
@@ -6998,7 +6998,7 @@ test('Saw Run boost ramps triple speed and alternate single and paired moving de
   let peak=0;
   for(let i=0;i<280&&run.sawBoostLandedAt===undefined;i++){
    const {speed}=activeDrillPace(run),at=run.dist+speed*drillStep;
-   if(i>0)assert.equal(speed,activeDrillPace({...run,launchAt:undefined}).speed*3);
+   if(i>0)assert.equal(speed,Math.min(390*7,activeDrillPace({...run,launchAt:undefined}).speed*3));
    run.time+=drillStep;
    assert.ok(moveSawOverTerrain(run,at,drillStep,speed));
    run.dist=at;
@@ -7393,3 +7393,200 @@ test('market rollout preserves player levels, threshold edges and leaderboard XP
   assert.equal(wallet.keys,71);
  }
 });
+
+function wikiFixture(){
+ const account={discordUser:'122223333444455550',adminDiscordId:'122223333444455550'};
+ const f=fixture(account);
+ const as=i=>{account.discordUser=account.adminDiscordId.slice(0,-1)+i};
+ const enter=async i=>{as(i);return f.open()};
+ async function api(i,action,payload={},status=200){
+  as(i);
+  const response=await f.call('/api/game?view=wiki',{body:{action,request:crypto.randomUUID(),...payload}});
+  const data=await response.json();assert.equal(response.status,status,action+' '+JSON.stringify(data).slice(0,260));
+  return data;
+ }
+ const notices=async i=>{as(i);return (await f.call('/api/game?view=notifications&wiki=1')).json()};
+ return {f,enter,as,api,notices};
+}
+test('Kingdom Wiki uses the game identity, announces once and separates account saves',async()=>{
+ const {enter,api,notices,f}=wikiFixture();
+ const a=await enter(0);await enter(1);
+ assert.equal((await api(0,'boot')).me.admin,true);
+ assert.equal((await api(1,'boot')).me.admin,false);
+ const launch=await notices(1);assert.ok(launch.list.find(n=>n.kind==='wiki-launch'&&n.wikiTarget==='home'));
+ assert.equal((await notices(1)).list.filter(n=>n.kind==='wiki-launch').length,1);
+ await api(1,'save',{topic:'cube/459',on:true});await api(1,'task',{index:3,on:true});
+ const state=await api(1,'boot');assert.deepEqual(state.saved,['cube/459']);assert.equal(state.tasks,8);
+ const other=await api(0,'boot');assert.deepEqual(other.saved,[]);assert.equal(other.tasks,0);
+ await api(1,'post',{topic:'help',author:a.id,text:'Pretending to be someone else'},400);
+ await api(1,'post',{topic:'help',text:'<svg onload="bad()">'},400);
+ await api(1,'protect',{topic:'cards',on:true},403);
+ await api(1,'read',{topic:'card/99999999999'},404);
+ const guest=fixture(),g=await guest.open();
+ assert.equal((await guest.call('/api/game?view=wiki',{...g,body:{action:'boot'}})).status,401);
+ assert.equal((await f.call('/api/game?view=wiki',{body:{action:'boot'},from:'https://other.invalid'})).status,403);
+});
+test('Kingdom Wiki checks exact ILL ownership for every request and revokes the last copy',async()=>{
+ const {enter,api,f,notices}=wikiFixture();await enter(0);const a=await enter(1),b=await enter(2);
+ const [first,second]=await pool('Impossible'),topic='card/'+first[0];
+ f.addCards(a.id,[first]);f.addCards(b.id,[second]);
+ assert.deepEqual((await api(1,'boot')).owned.map(r=>r[0]),[first[0]]);
+ assert.equal((await api(1,'boot')).owned[0][1],first[1]);
+ const x=await api(1,'post',{topic,text:'Private thread',question:true});const post=x.posts[0].id;
+ await api(1,'save',{topic,on:true});
+ await api(1,'edit',{topic,intro:'Our guide',body:'How we use this level in a squad.',reason:'Team play',base:0});
+ for(const n of [0,2]){
+  for(const action of ['read','save','post','edit','history','vote','accept','report','remove','protect','restore','redact']){
+   await api(n,action,{topic,post,on:true,text:'This must stay private'},404);
+  }
+  const results=await api(n,'boot');assert.ok(!JSON.stringify(results).includes(first[1]));
+  assert.deepEqual(results.questions,[]);assert.deepEqual(results.recent,[]);
+ }
+ await api(0,'read',{topic:'secret-vault'},404);
+ await api(1,'post',{topic:'cards',text:'Look at '+first[1]},400);
+ f.addCards(b.id,[first]);
+ assert.equal((await api(2,'read',{topic})).posts[0].text,'Private thread');
+ await api(2,'post',{topic,parent:post,text:'I have this one too.'});
+ assert.ok(!(await notices(1)).list.some(n=>n.wikiTarget?.includes(topic)));
+ f.sqlite.prepare("UPDATE game_cards SET card=json_set(card,'$.copies',0) WHERE player_id=? AND level_id=?").run(a.id,first[0]);
+ await api(1,'read',{topic},404);await api(1,'post',{topic,text:'Can I still post?'},404);
+ assert.deepEqual((await api(1,'boot')).saved,[]);assert.deepEqual((await api(1,'check')).owned,[]);
+ f.sqlite.prepare("DELETE FROM game_cards WHERE player_id=? AND level_id=?").run(a.id,first[0]);
+ await api(1,'history',{topic},404);
+});
+test('Kingdom Wiki allows edits, handles stale versions, restores and moderates',async()=>{
+ const {enter,api}=wikiFixture();await enter(0);await enter(1);await enter(2);
+ const initial={base:0,title:'My first guide',intro:'Squad ideas',body:'How to make your first squad.',reason:'Testing'};
+ const {topic}=await api(1,'create',initial);
+ const second=await api(2,'edit',{...initial,topic,base:1,reason:'Update',body:'One more approach to building a squad.'});
+ assert.equal(second.version,2);
+ await api(1,'edit',{...initial,topic,base:1},409);
+ const history=await api(1,'history',{topic});assert.deepEqual(history.history.map(r=>r.version),[2,1]);
+ assert.equal((await api(1,'restore',{topic,base:2,version:1})).edit.body,initial.body);
+ await api(2,'report',{topic,post:0});
+ assert.equal((await api(0,'boot')).flags.length,1);
+ await api(0,'protect',{topic,on:true});
+ await api(2,'edit',{...initial,topic,base:3},403);
+ await api(0,'hide',{topic,on:true});
+ await api(1,'read',{topic},404);assert.deepEqual((await api(1,'boot')).articles,[]);
+ await api(0,'hide',{topic,on:false});
+ assert.equal((await api(2,'read',{topic})).version,3);
+});
+test('Kingdom Wiki routes replies and accepted answers, rejects spoofing and duplicate actions',async()=>{
+ const {api,enter,notices}=wikiFixture();await enter(0);await enter(1);await enter(2);
+ const topic='cube/459',payload={topic,question:true,text:'How do I earn it?',request:crypto.randomUUID()};
+ const parent=(await api(1,'post',payload)).posts[0].id;
+ assert.equal((await api(1,'post',payload)).posts.length,1);
+ assert.equal((await api(2,'boot')).questions[0].id,parent);
+ const post=(await api(2,'post',{topic,parent,text:'Clear 30 different Army trilogies.'})).posts[0].id;
+ assert.ok((await notices(1)).list.some(n=>n.kind==='wiki-reply'&&n.wikiTarget===topic+'~'+parent));
+ await api(2,'accept',{topic,post},403);
+ await api(1,'vote',{topic,post,on:true});
+ await api(1,'accept',{topic,post});
+ assert.ok((await notices(2)).list.some(n=>n.kind==='wiki-solved'));
+ assert.equal((await api(1,'boot')).questions.length,0);
+ await api(1,'remove',{topic,post},403);
+ await api(0,'remove',{topic,post});
+ assert.equal((await api(1,'boot')).questions.length,1);
+});
+
+
+test('Level Difficulty cushions a clean landing, settles and keeps the presentation out of the saved board',()=>{
+ const b=newDifficultyBoard(),hits=[];
+ spawnDifficultyFace(b,0,210);
+ const server=copyDifficultyBoard(b);
+ let rebound=0,landingTick=0;
+ for(let i=0;i<180&&!b.sleeping;i++){
+  stepDifficultyBoard(b,1,null,{onImpact:(...hit)=>hits.push(hit)});
+  const p=b.pieces[0];
+  if(hits.length){
+   landingTick||=b.tick;
+   rebound=Math.max(rebound,difficultyHeight-difficultyFaces[p.tier].radius-p.y);
+  }
+ }
+ assert.equal(hits.length,1);
+ assert.deepEqual(hits[0].slice(0,3),[1,0,-1]);
+ assert.equal(landingTick,75);
+ assert.ok(rebound>16&&rebound<20);
+ assert.ok(b.sleeping&&b.tick<=150);
+ stepDifficultyBoard(server,180);
+ assert.deepEqual(b,server);
+ assert.equal(b.score,0);
+ assert.equal(b.pieces[0].x,210);
+});
+
+test('Level Difficulty tips a straight tower without steering a normal pair or handing out merges',()=>{
+ let b=newDifficultyBoard();
+ for(const tier of [0,1,2])b=simulateDifficultyDrop(b,tier,210).board;
+ assert.equal(b.score,0);
+ assert.equal(b.pieces.length,3);
+ assert.ok(b.sleeping&&b.pieces.every(p=>p.y>450));
+ assert.ok(b.pieces.some(p=>p.x<190)&&b.pieces.some(p=>p.x>230));
+ const single=simulateDifficultyDrop(newDifficultyBoard(),0,210).board;
+ const hit=simulateDifficultyDrop(single,0,210);
+ assert.equal(hit.merges.length,1);
+ assert.equal(hit.board.pieces[0].x,210);
+ const miss=simulateDifficultyDrop(single,0,237);
+ assert.equal(miss.board.score,0);
+ assert.equal(miss.board.pieces.length,2);
+});
+
+test('Level Difficulty preserves high-speed contacts and limits extreme rebounds without changing the tick rate',()=>{
+ const b=copyDifficultyBoard({...newDifficultyBoard(),sleeping:false,serial:2,
+  pieces:[{id:1,tier:0,x:100,y:200,vy:21},{id:2,tier:0,x:125,y:210}]});
+ const events=[];
+ stepDifficultyBoard(b,1,e=>events.push(e));
+ assert.equal(b.tick,1);
+ assert.equal(events.length,1);
+ assert.equal(b.score,1);
+ const hard=copyDifficultyBoard({...newDifficultyBoard(),sleeping:false,serial:1,
+  pieces:[{id:1,tier:0,x:15,y:497,vy:21}]});
+ stepDifficultyBoard(hard,1);
+ const p=hard.pieces[0];
+ assert.ok(Math.abs(p.vy+2.6)<1e-9);
+ assert.ok(p.y<=difficultyHeight-13);
+ stepDifficultyBoard(hard,160);
+ assert.ok(hard.sleeping&&!hard.overflow);
+ assert.equal(hard.pieces[0].x,15);
+});
+
+test('Level Difficulty agrees across render rates during rapid drops, including contacts and chain reactions',()=>{
+ const live=newDifficultyBoard(),result=newDifficultyBoard(),events=[],expected=[];
+ let impacts=0;
+ const cycle=[0,0,1,3,1,3,4,1,2,0,0,1,2,3,2,4,1,1,3,0,5,3];
+ for(let i=0;i<60;i++){
+  const x=i<4?210:i%5===0?difficultyWidth:i%7===0?0:(i*127)%difficultyWidth;
+  for(const b of [live,result])spawnDifficultyFace(b,cycle[i%cycle.length],x);
+  for(const duration of [2,5,8,1,3,21])stepDifficultyBoard(live,duration,e=>events.push(e),{onImpact:()=>impacts++});
+  stepDifficultyBoard(result,40,e=>expected.push(e));
+  assert.deepEqual(live,result);
+  assert.deepEqual(events,expected);
+  if(live.overflow)break;
+ }
+ assert.ok(impacts>0&&events.length>3);
+ assert.ok(events.every((event,i)=>!i||event.tick-events[i-1].tick>=17));
+ assert.equal(live.score,events.reduce((v,e)=>v+e.points,0));
+});
+
+test('Level Difficulty resumes a v6 save with its queued drops, active boost, used tools and undo history intact',async()=>{
+ const {openDifficultyRun,placeDifficultyFace,updateDifficultyRun,verifyDifficultyRun,undoDifficultyFaces}=await import('../web/level-difficulty-run.js');
+ const row=(await pool('Easy'))[0],card={row,id:row[0]},wallet={trainingShop:{bigger:1,hammer:2,undo:2}};
+ const run=openDifficultyRun(wallet,card,0);
+ Object.assign(run,{version:6,bigger:0,boostLeft:9,undos:2,hammers:1});
+ placeDifficultyFace(wallet,run,185,0,()=>0);
+ placeDifficultyFace(wallet,run,215,400,()=>0);
+ run.board.score=35;
+ const saved=structuredClone(run);
+ updateDifficultyRun(run,card,1500);
+ assert.equal(run.version,difficultyMergeVersion);
+ assert.notEqual(saved.token,run.token);
+ assert.throws(()=>verifyDifficultyRun(wallet,saved.token,saved.seq));
+ assert.deepEqual({...run,version:6,simulatedAt:400,token:saved.token},saved);
+ const undo=undoDifficultyFaces(wallet,run,1500);
+ assert.deepEqual([undo.undos,undo.hammers,undo.bigger,undo.boostLeft],[1,1,0,9]);
+ assert.deepEqual(undo.board.pieces,[]);
+ const unused=openDifficultyRun({},card,0);unused.version=6;
+ updateDifficultyRun(unused,card,900);
+ assert.equal(unused.seq,0);
+});
+

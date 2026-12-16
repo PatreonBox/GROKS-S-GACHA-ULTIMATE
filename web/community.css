@@ -270,3 +270,32 @@ body .community-dialog .quest-step button[data-act=visit]:active{transform:trans
  .community-dialog .community-tools button{font-size:12px;min-height:30px;padding:3px 8px}
 }
 
+
+/* Keep the replacement and its timer inside the slot that owns them. */
+.community-dialog .quest-tip{font-size:14px;line-height:1.35;color:#ffe1b6;margin-top:-6px}
+.community-dialog .quest-scale{margin-left:auto;color:#ffdf81;text-align:right;font-size:14px}
+.quest-heading h3{flex:1 1 175px}
+body .community-dialog .quest-heading [data-act=reroll]{
+ font-size:13px;min-height:33px;min-width:117px;padding:4px 9px;gap:6px;margin:2px 4px 4px 3px;
+ color:#fff;background:linear-gradient(#ce88ff 0 10%,#a942ed 11% 48%,#8721d0 49% 86%,#5e129e 87%);
+ border-radius:5px;border:2px solid #1b1129;box-shadow:0 0 0 2px white,0 4px 0 2px #070e20;
+ text-shadow:0 2px #291238;white-space:nowrap
+}
+body .community-dialog .quest-heading [data-act=reroll]:enabled:hover{filter:brightness(1.14)}
+body .community-dialog .quest-heading [data-act=reroll]:disabled{opacity:1;color:#ffe6a2;background:#2d3a57;box-shadow:0 0 0 2px #829ac4}
+.community-dialog .club-entry .club-unmet{color:#ffb196;text-decoration:underline}
+@media(max-width:620px){
+ .community-dialog .quest-heading{display:flex;gap:6px 10px}
+ .community-dialog .quest-heading h3{flex:1 1 100%}
+ .community-dialog .quest-heading .prize{font-size:12px;gap:7px}
+ .community-dialog .quest-tip,.community-dialog .quest-scale{font-size:12px}
+ .community-dialog footer:has(.quest-scale){flex-wrap:wrap;gap:5px}
+ body .community-dialog .quest-heading [data-act=reroll]{font-size:12px;min-width:104px}
+ .community-dialog .quest-step .quest-goal{grid-template-columns:minmax(0,1fr) auto}
+ .quest-step .quest-goal span{overflow-wrap:anywhere}
+}
+
+body .arc-nav button[data-community=clans]>.clan-nav-title{display:flex;align-items:center;justify-content:center;min-height:1.1em;max-width:100%;font-size:1.03em}
+body .arc-nav button[data-community=clans]>small{display:block;line-height:1.1;font-size:.79em;letter-spacing:0}
+body .arc-nav button[data-community=clans]>.clan-nav-title>.gd-text-art{max-width:100%}
+body .arc-nav button[data-community=clans]>small{font-family:var(--gd-print-font);font-size:clamp(10px,.88vw,14px)}

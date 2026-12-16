@@ -1,4 +1,4 @@
-import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion} from './saw-run-physics.js';
+import {sawRunContact,sawRunGate,sawRunVersion,firstSawRunVersion,extendedSawRunVersion} from './saw-run-physics.js';
 import {sawTerrainAt,sawDeckHeight,moveSawOverTerrain,terrainSawRunVersion,segmentedSawRunVersion,openDeckSawRunVersion,bankedSawRunVersion,twinSawRunVersion} from './saw-run-terrain.js';
 
 export const drillLanes=[-152,0,152];
@@ -12,7 +12,8 @@ export const sawWheelHeight=34;
 export const sawWheelDepth=12;
 export const sawMinHalfGap=sawRadius+25;
 export const gravityPortals=['yellow','green','blue'];
-export const portalDrillVersion=3;
+const extendedPortalVersion=4;
+export const portalDrillVersion=extendedPortalVersion;
 export const sawWeaveVersion=2;
 export const sawDrillVersion=sawRunVersion;
 export const drillVersion=kind=>kind==='saw'?sawDrillVersion:kind==='endurance'?portalDrillVersion:1;
@@ -22,28 +23,51 @@ const spawns={spike:335,saw:390,endurance:365};
 const limit=(value,low,high)=>Math.min(high,Math.max(low,value));
 const slowTime=elapsed=>Math.min(elapsed,105);
 
-export function drillPace(kind,elapsed,version){
+// Older Portal runs kept adding distance, but the camera divided it back out
+// once 2.4 seconds of track filled the screen. Use that visible speed as 1x.
+const oldPortalCeiling=drillDepth/2.4;
+export const portalSpeedLimit=oldPortalCeiling*2.5;
+export const sawSpeedLimit=spawns.saw*7;
+const sawCruise=spawns.saw*5.5;
+const portalRampSeconds=330;
+const extendedPortal=(kind,version)=>kind==='endurance'&&version>=extendedPortalVersion;
+function portalSpeed(elapsed){
+ if(elapsed<=105)return spawns.endurance+4.3*elapsed;
+ if(elapsed>=portalRampSeconds)return portalSpeedLimit;
+ // Match the opening slope, accelerate through the middle, then ease into the cap.
+ const start=spawns.endurance+4.3*105,duration=portalRampSeconds-105,t=(elapsed-105)/duration;
+ return start+(portalSpeedLimit-start)*t*t*(3-2*t)+4.3*duration*t*(1-t)**2;
+}
+function sawSpeed(elapsed,boostStart){
+ const raw=spawns.saw*(boostStart?2.5:1.15)+elapsed*7.2;
+ return raw<=sawCruise?raw:Math.min(sawSpeedLimit,sawCruise+(raw-sawCruise)*.5);
+}
+
+export function drillPace(kind,elapsed,version=kind==='endurance'?portalDrillVersion:undefined){
  const seconds=slowTime(elapsed),chase=kind==='saw'&&version>=4;
  const terrain=kind==='saw'&&version>=terrainSawRunVersion;
  const banks=kind==='saw'&&version>=bankedSawRunVersion;
  const speedLimit=version>=openDeckSawRunVersion?spawns.saw*5/1.30:1180;
+ const portal=extendedPortal(kind,version);
+ const late=portal?limit((elapsed-105)/(portalRampSeconds-105),0,1):0;
  return {
-  speed:banks?Math.min(spawns.saw*5,spawns.saw*1.15+elapsed*7.2):
+  speed:portal?portalSpeed(elapsed):banks&&version>=extendedSawRunVersion?sawSpeed(elapsed,false):
+   banks?Math.min(spawns.saw*5,spawns.saw*1.15+elapsed*7.2):
    chase?Math.min(speedLimit,spawns.saw+elapsed*8.1)*(version>=segmentedSawRunVersion?1.30:terrain?1.2:1):spawns[kind]+elapsed*4.3,
   interval:banks?Math.max(1.06,1.63-seconds*.0054):chase?Math.max(.90,1.46-seconds*.0056):
-   (kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068),
+   (kind==='spike'?1.70:1.53)-seconds*(kind==='spike'?.0058:.0068)-late*.196,
   opening:kind==='saw'?Math.max(sawMinHalfGap,126-elapsed*.68):kind==='spike'?.142-seconds*.00087:69-seconds*.24,
   strike:.55-seconds*.0024
  };
 }
 function coursePace(run){
  const pace=drillPace(run.kind,run.time,run.version);
- if(run.boostStart)pace.speed=Math.min(spawns.saw*5,spawns.saw*2.5+run.time*7.2);
+ if(run.boostStart)pace.speed=run.version>=extendedSawRunVersion?sawSpeed(run.time,true):Math.min(spawns.saw*5,spawns.saw*2.5+run.time*7.2);
  return pace;
 }
 export function activeDrillPace(run){
  const pace=coursePace(run);
- if(run.launchAt!==undefined)pace.speed*=3;
+ if(run.launchAt!==undefined)pace.speed=run.version>=extendedSawRunVersion?Math.min(sawSpeedLimit,pace.speed*3):pace.speed*3;
  // Keep the fixed inverted speed for older runs until their replay is banked.
  if(run.kind==='endurance'&&run.inverted&&run.version===2)pace.speed=spawns.endurance;
  return pace;
@@ -53,7 +77,9 @@ export function sawPassage(gate,opening,edge=sawTrackEdge){
 }
 export const drillAccuracy=({score,perfect,failed})=>Math.round((100*perfect+65*(score-perfect))/(score+Number(Boolean(failed))||1));
 // Reframe distant gates once the run outgrows the default two-second sightline.
-export const drillViewScale=speed=>Math.min(1,drillDepth/(speed*2.4));
+export const drillViewScale=(speed,run)=>extendedPortal(run?.kind,run?.version)?1:Math.min(1,drillDepth/(speed*2.4));
+// Let distant rings appear earlier without slowing the track under the cube.
+export const drillSightline=(speed,run)=>extendedPortal(run.kind,run.version)?Math.max(drillDepth,speed*1.8):drillDepth;
 
 function nextGate(run,distance,speed){
  const {kind,random,serial,gates}=run,previous=gates.at(-1);
@@ -83,7 +109,7 @@ export function makeDrill(kind,random=Math.random,version=kind==='endurance'?por
 }
 function fillCourse(run){
  const {speed,interval}=coursePace(run);
- const horizon=run.dist+drillDepth/drillViewScale(speed);
+ const horizon=run.dist+drillSightline(speed,run)/drillViewScale(speed,run);
  while(run.gates.at(-1).distance<horizon){
   const last=run.gates.at(-1);
   run.serial++;
@@ -203,6 +229,6 @@ export function stepDrill(run,dt,axis=0){
  run.dist=at;
  const oldest=run.gates[0],chase=run.kind==='saw'&&run.version>=4;
  const lastRow=chase?oldest.rows.at(-1).distance:oldest.distance;
- if((!chase||oldest.cleared)&&lastRow<run.dist-230/drillViewScale(pace.speed))run.gates.shift();
+ if((!chase||oldest.cleared)&&lastRow<run.dist-230/drillViewScale(pace.speed,run))run.gates.shift();
  fillCourse(run);
 }

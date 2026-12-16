@@ -2,7 +2,8 @@ import {sawObstaclePosition,sawTerrainAt,terrainSawRunVersion,segmentedSawRunVer
 
 export const firstSawRunVersion=3;
 const straightSawRunVersion=5;
-export const sawRunVersion=shuttleSawRunVersion;
+export const extendedSawRunVersion=shuttleSawRunVersion+1;
+export const sawRunVersion=extendedSawRunVersion;
 export const sawRunCourse='saw-run';
 export const sawRunBlade={halfWidth:9,halfLength:31};
 export const sawRunXpScale=(kind,version)=>kind==='saw'&&version>=openDeckSawRunVersion?5/7:1;
@@ -51,11 +52,21 @@ function obstacleGroup(run,index,distance,speed){
  const segmented=run.version>=segmentedSawRunVersion;
  const depth=type==='rotor'?204:type==='laser'?46:38;
  const double=['chicane','switchback','portico'].includes(type);
- const secondRow=double?Math.max(166,speed*(banks?.85:openDeck?.68:segmented?.57:.39)):0;
+ let secondRow=double?Math.max(166,speed*(banks?.85:openDeck?.68:segmented?.57:.39)):0;
  if(run.version>=terrainSawRunVersion){
   const reach=depth/2+sawRunBlade.halfLength,previous=run.gates.at(-1)?.rows.at(-1);
   if(previous)distance=Math.max(distance,previous.distance+previous.depth/2+sawRunBlade.halfLength+speed*(banks?.78:segmented?.64:.53)+reach);
-  distance=sawObstaclePosition(distance,run.trackSeed,reach,secondRow,type==='rotor',run.version);
+  // At high speed a pair can span an entire sector. Place the first wall
+  // without waiting for both walls to fit on one uninterrupted stretch.
+  if(run.version>=extendedSawRunVersion&&speed>1500){
+   const clearance=speed*.24;
+   distance=sawObstaclePosition(distance,run.trackSeed,reach,0,type==='rotor',run.version,clearance);
+   if(secondRow){
+    const second=sawObstaclePosition(distance+secondRow,run.trackSeed,reach,0,false,run.version,clearance);
+    // A ramp or bridge can take the place of the second turn.
+    secondRow=second-distance<=speed*1.22?second-distance:0;
+   }
+  }else distance=sawObstaclePosition(distance,run.trackSeed,reach,secondRow,type==='rotor',run.version);
  }
  const rows=[{distance,type,direction,phase,depth}];
  if(type==='rotor'&&segmented)rows[0].span=sawRunRoad(distance,run.trackSeed,run.version).edge/218;

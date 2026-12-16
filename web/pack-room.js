@@ -183,6 +183,11 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(typeof w.activePvpMatch==='boolean')pvpActive=w.activePvpMatch;
   if(Number.isFinite(w.kingdomClock))serverClockOffset=w.kingdomClock-Date.now();
   playerLevel=playerProgress(w.playerXp).level;
+  const clans=root.querySelector('[data-community="clans"]');
+  if(clans){
+   clans.querySelector('small').textContent=clanStatus();
+   clans.setAttribute('aria-label','Clans · '+clanStatus());
+  }
   if(first||previousLevel!==playerLevel||keptKingdom!==hasKeptKingdom(wallet)){
    if(locked('bulk')&&quantity==='max')quantity=1;
    if(view==='shop'&&byId('buyPack')&&(previousLevel<featureLevel('bulk'))!==locked('bulk'))shop();
@@ -332,10 +337,13 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   }).catch(()=>{if(request===activityRequest){activityKey='';activityRetryAt=Date.now()+15000;}});
  }
  const isEconomy=()=>['mine','upgrades','cubes','soon'].includes(view);
+ function clanStatus(){
+  return wallet?.clanBonus?'My clan':playerLevel<16?'Lv '+playerLevel+' / 16':'Find a clan';
+ }
  function sectionNav(){
   const economy=isEconomy(),category=economy?'economy':'gacha';
-  const clanEntry='<button type="button" data-community="clans" aria-label="Clans, Lvl 16+, coming soon" aria-haspopup="dialog">'+
-   '<img src="/community-art/shield.webp" alt=""><span>'+gdText('Clans')+' <small>Lvl 16+</small></span>'+
+  const clanEntry='<button type="button" data-community="clans" aria-label="Clans · '+clanStatus()+'" aria-haspopup="dialog">'+
+   '<img src="/community-art/shield.webp" alt=""><span class="clan-nav-title">'+gdText('Clans')+'</span><small>'+clanStatus()+'</small>'+
    '<img class="community-new" src="/community-art/new.png" alt="New"></button>';
   const links=tabLinks.filter(([id])=>['mine','upgrades','cubes','soon'].includes(id)===economy);
   return '<nav class="arc-nav" data-group="'+category+'" aria-label="'+(economy?'Economy':'Gacha')+' sections">'+links.map(([key,name,short,icon])=>(key==='soon'?clanEntry:'')+'<a data-gacha-tab="'+key+'" '+(view===key||view==='vault'&&key==='index'||['keys','banner-test'].includes(view)&&key==='banners'?'aria-current="page"':'')+' href="#'+category+(key==='banners'?'':key==='shop'?'/packs':'/'+key)+'"><span class="gacha-tab-art"><span class="gacha-tab-alert nav-alert" aria-hidden="true" hidden></span>'+(tabArt[key]?'<img class="unlock-icon" src="'+tabArt[key]+'" alt="">':features[key]?.art?unlockIcon(features[key]):ico(icon))+'</span><span class="nav-label">'+gdText(name)+'</span><span class="nav-short" aria-hidden="true">'+gdText(short)+'</span>'+

@@ -159,6 +159,7 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   sound.playGameReady(name,options,()=>dialog.open&&!document.hidden);
  }
  function clearBursts(){
+  art.clearImpacts();
   bursts=[];nextBurstAt=0;comboUntil=0;combo.hidden=true;burstRevision++;mergedPairs.clear();
  }
  function merge(event,now){
@@ -196,14 +197,20 @@ export function openLevelDifficulty({cardId,sound,command,onClose}){
   const moving=live&&(!receipt||live.overflow)&&!live.sleeping&&count>0;
   if(count>0)simAt=count===25?now:simAt+count*difficultyTickMs;
   const merges=live?.serial,spilled=live?.overflow;
-  if(moving)stepDifficultyBoard(live,count,event=>merge(event,now),{settleSpill:true});
+  if(moving){
+   const endTick=live.tick+count;
+   stepDifficultyBoard(live,count,event=>merge(event,now),{
+    settleSpill:true,
+    onImpact:steady?undefined:(id,nx,ny,speed)=>art.impact(id,nx,ny,speed,now-(endTick-live.tick)*difficultyTickMs)
+   });
+  }
   if(live?.overflow&&run&&!run.board.overflow&&!busy&&!failed&&now>=nextSync){
    nextSync=now+320;void send('sync',{token:run.token,seq:run.seq});
   }
   const animating=bursts.length>0;
   if(animating||!combo.hidden)updateBursts(now);
   if(spilled!==live?.overflow||merges!==live?.serial||drop.disabled&&run&&!busy&&!receipt&&!failed&&!live?.overflow&&now>=nextDrop)render();
-  else if(moving||animating||art.reframing)redraw(now);
+  else if(moving||animating||art.animating)redraw(now);
   frame=requestAnimationFrame(loop);
  }
  async function send(action,args,requestId=crypto.randomUUID()){

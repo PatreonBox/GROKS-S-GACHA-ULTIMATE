@@ -437,7 +437,7 @@ body .arc-heading .arc-nav[data-group=gacha]{grid-template-columns:repeat(6,minm
 .update-screen{width:min(94vw,650px);max-height:90dvh;overflow:auto;margin:auto;padding:20px;background:#854622;border-radius:12px;box-shadow:0 12px 65px #000b}
 .update-screen::backdrop,.update-log::backdrop{background:#020717db}
 dialog.update-log.gd-list-board{
- --gd-board-surface:linear-gradient(#061332fa 0 68px,#04122a78 106px,#04122a96 86%,#03102bde),url('/assets/release-v1-back.webp') center/cover no-repeat;
+ --gd-board-surface:linear-gradient(#071437f7 0 68px,#10386de8 140px,#09204af2 90%,#061437fa),url('/training-art/bg-01.png') center/cover no-repeat;
  --gd-board-pad:calc(var(--gd-rail-height) + 5px) calc(var(--gd-rail-width) + 7px);
  width:min(96vw,740px);max-width:none;max-height:92dvh;overflow:hidden;margin:auto;
  background:var(--gd-board-surface);box-shadow:0 12px 65px #000b
@@ -448,28 +448,30 @@ dialog.update-log[open]{display:flex;flex-direction:column}
 .update-log header button{border:0;background:none;padding:0;margin-left:auto;cursor:pointer;border-radius:8px}
 .update-log header button:focus-visible{outline:2px solid #cfff70;outline-offset:2px}
 .update-log header img{display:block;width:42px}
-.update-log header b{padding:2px 9px;background:#07142cd9;border:1px solid #bbeffe;border-radius:6px;color:#cfff73}
-.update-log h2,.update-log p{margin:0}
-.update-log h2{font-size:clamp(20px,4vw,30px);filter:drop-shadow(0 2px #0a1226)}
+.update-log header>img{width:50px;height:52px;object-fit:contain}
+.update-log h2,.update-log p,.update-log h3{margin:0}
+.update-log h2{display:flex;align-items:center;gap:.25em;font-size:clamp(22px,5vw,34px);filter:drop-shadow(0 2px #0a1226)}
+.update-log h3{display:flex;gap:12px;align-items:center;font-size:clamp(15px,3.55vw,19px);padding:10px 3px 8px}
+.update-log h3::after{content:'';flex:1;height:2px;background:linear-gradient(90deg,#ffdc62ad,transparent)}
 .update-body{overflow:auto;overscroll-behavior:contain;padding:3px 6px 8px;scrollbar-width:thin;scrollbar-color:#93eaff #07132c}
-.update-banner{display:block;width:100%;height:auto;box-sizing:border-box;border:2px solid #eefbff;border-radius:9px;box-shadow:0 0 0 2px #041327,0 4px 0 2px #020e21}
-.update-log section{margin-top:13px;display:grid;gap:7px}
-.update-log article{--accent:#9dfb53;padding:8px 14px;line-height:1.34;background:linear-gradient(110deg,#0e2448ef,#070f25de);
- border:1px solid #90d1fc69;border-left:4px solid var(--accent);border-radius:9px;box-shadow:0 3px #02091fa6}
-.update-log article:nth-child(2){--accent:#68e7ff}
-.update-log article:nth-child(3){--accent:#ffaf42}
-.update-log article:nth-child(4){--accent:#dc8fff}
-.update-log article:nth-child(5){--accent:#ffe150}
-.update-log article>span{display:grid;place-items:center;width:42px;height:42px;flex:none;background:#00052887;border-radius:9px;border:1px solid var(--accent)}
-.update-log article>span :is(img,svg){width:32px;height:32px;object-fit:contain}
-.update-log article strong{font-size:clamp(16px,3.6vw,20px)}
-.update-log p{font-size:clamp(13px,3.1vw,15px);color:#daedff;text-wrap:pretty}
+.update-banner{display:block;width:100%;height:auto;box-sizing:border-box;border-radius:8px}
+.update-log section{margin-bottom:9px}
+.update-log article{padding:9px 12px;line-height:1.28;background:#091933f5;border-inline:1px solid #90d1fc4f}
+.update-log article:nth-child(odd){background:#10284af5}
+.update-log article+article{border-top:1px solid #90d1fc2e}
+.update-log article:first-of-type{border-radius:9px 9px 0 0;border-top:1px solid #90d1fc4f}
+.update-log article:last-of-type{border-radius:0 0 9px 9px;border-bottom:1px solid #90d1fc4f}
+.update-log article>span{display:grid;place-items:center;width:46px;height:46px;flex:none}
+.update-log article>span :is(img,svg){width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 1px #030b1e)}
+.update-log article strong{display:block;font-size:clamp(15px,3.7vw,18px);margin-bottom:3px}
+.update-log p{font:600 clamp(14px,3.3vw,16px)/1.36 var(--game-font);color:#daeaff;text-wrap:pretty}
+.update-log summary{cursor:pointer;padding:12px 4px;font-size:16px}
 @media(max-width:500px){
  .update-log header{gap:6px;padding-inline:3px}
- .update-log header img{width:34px}
- .update-log header b{padding:1px 6px;font-size:13px}
- .update-log article{padding:9px;gap:9px}
- .update-log article>span{width:32px;height:32px}
- .update-log article>span :is(img,svg){width:25px;height:25px}
+ .update-log header img{width:34px;height:36px;object-fit:contain}
+ .update-log article{padding:9px 7px;gap:8px}
+ .update-log article>span{width:34px;height:36px}
+ .update-log article>span :is(img,svg){width:31px;height:31px}
+ .update-body{padding-inline:1px 3px}
 }
 [data-warning-text]{width:min(80vw,400px);padding:7px}

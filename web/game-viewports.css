@@ -50,7 +50,19 @@
 .drill-actions button:first-child,.runner-buttons button:first-child{background:var(--drill,var(--remix));color:#111722}
 .drill-readout{inset:8px 9px auto;font-size:clamp(11px,1.55vw,14px);z-index:1}
 .drill-readout>*{padding:5px 8px;border:1px solid #6c83a676;border-radius:5px;background:#11182be3;white-space:nowrap}
-.drill-readout b{color:#f5fbff}.drill-readout [data-speed]{color:var(--drill)}
+.drill-readout b{color:#f5fbff}
+.drill-readout [data-speed]{position:relative;color:var(--drill)}
+.drill-readout [data-speed]::after{
+ content:'';position:absolute;inset:auto 3px 0;height:3px;
+ border-radius:2px;background:var(--drill);box-shadow:0 0 6px var(--drill);
+ transform-origin:left;transform:scaleX(var(--pace,0))
+}
+.drill-readout [data-speed].launch{--drill:#ff8ae5;border-color:var(--drill)}
+.drill-readout [data-speed].at-limit{--drill:#ffdc51;background:#422754;border-color:var(--drill)}
+@media(prefers-reduced-motion:no-preference){
+ .drill-readout [data-speed]::after{transition:transform .12s linear}
+}
+@media(max-width:420px){.drill-readout{inset-inline:5px;gap:3px;font-size:clamp(9px,2.55vw,11px)}}
 .scene-graphics-note{
  position:absolute;z-index:3;left:9px;bottom:9px;max-width:calc(100% - 18px);margin:0;
  padding:5px 8px;color:#ffe1a8;background:#162131ed;border:1px solid #d7b77c80;

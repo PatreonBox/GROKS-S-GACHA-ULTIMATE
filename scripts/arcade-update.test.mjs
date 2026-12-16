@@ -19,7 +19,7 @@ import {arcadeBeatAt} from '../web/arcade-rhythm.js';
 import {breakwaterCourse,stepBreakwaterWave} from '../web/breakwater-course.js';
 import {sawRunCamera} from '../web/saw-run-camera.js';
 import {paintSawRun,sawViewHeight} from '../web/saw-run-view.js';
-import {activeDrillGate,drillPace,drillStep,makeDrill,sawRadius,stepDrill} from '../web/drill-physics.js';
+import {activeDrillGate,activeDrillPace,drillPace,drillStep,drillSightline,drillViewScale,makeDrill,portalDrillVersion,sawRadius,stepDrill} from '../web/drill-physics.js';
 import {sawRunGate,sawRunBarriers,sawRunContact,sawRunRoad,sawRunRotor,sawRunVersion} from '../web/saw-run-physics.js';
 import {bankedSawRunVersion,moveSawOverTerrain,openDeckSawRunVersion,sawBridgePose,sawBridgeSupports,sawDeckHeight,sawDeckSupports,sawTerrainAt} from '../web/saw-run-terrain.js';
 import {drillInput,replayDrill,replayEndlessRemix,replayRemix,seededRandom} from '../web/game-replay.js';
@@ -565,14 +565,15 @@ test('The terrain Saw Run banks rotor clears and older Saw Run sessions still re
  }
 });
 
-test('Saw Run gives earlier obstacles more room before reaching 500 percent',()=>{
+test('Saw Run retains its opening pace, moving obstacles and old 500 percent replay ceiling',()=>{
  const run=makeDrill('saw',()=>.32,sawRunVersion),pace=drillPace('saw',0,run.version);
  const fast=drillPace('saw',90,run.version);assert.ok(fast.speed>pace.speed&&fast.interval<pace.interval);
  assert.ok(pace.speed<drillPace('saw',0,openDeckSawRunVersion).speed);
  assert.ok(fast.speed<drillPace('saw',90,openDeckSawRunVersion).speed);
  assert.ok(fast.interval>drillPace('saw',90,openDeckSawRunVersion).interval);
- assert.equal(drillPace('saw',240,run.version).speed/drillPace('saw',0).speed,5);
- assert.equal(drillPace('saw',300,run.version).speed,drillPace('saw',240,run.version).speed);
+ assert.equal(drillPace('saw',240,11).speed/drillPace('saw',0).speed,5);
+ assert.equal(drillPace('saw',300,11).speed,drillPace('saw',240,11).speed);
+ assert.ok(drillPace('saw',300,run.version).speed>drillPace('saw',240,run.version).speed);
  const gate=sawRunGate({...run,serial:5},300,pace.speed);
  assert.deepEqual(gate.rows.map(r=>r.type),['switchback','switchback']);
  assert.equal(gate.rows[0].direction,-gate.rows[1].direction);
@@ -935,4 +936,84 @@ test('all Orb Roulette items have a name, short effect, slot and shipped icon',a
  }
  assert.match(itemButton('heal',0,true,{round:2},{hp:5}),/disabled[\s\S]+Full HP/);
  assert.match(itemButton('heal',0,true,{round:3},{hp:4}),/disabled[\s\S]+Recovery off/);
+});
+
+test('Portal accelerates through the old camera limit, keeps open lanes reachable and replays past the cap',()=>{
+ const kind='endurance',version=portalDrillVersion,seed=361,run=makeDrill(kind,seededRandom(seed),version);
+ const session={kind,version,seed,start:0};
+ const old=drillPace(kind,400,3).speed,oldVisible=old*drillViewScale(old,{kind,version:3});
+ const at=s=>drillPace(kind,s,version);
+ assert.equal(at(105).speed,drillPace(kind,105,3).speed);
+ assert.ok(at(250).interval<at(105).interval&&at(330).interval<at(250).interval);
+ assert.equal(at(330).speed,oldVisible*2.5);
+ assert.equal(at(330).speed,at(3600).speed);
+ assert.equal(drillViewScale(at(330).speed,run),1);
+ assert.ok(drillSightline(at(330).speed,run)>=at(330).speed*1.8);
+ let prior=0,trace=[],previousGate,aimAt=0,shortest=10,cleared=0;
+ for(let tick=0;tick<360*120;tick++){
+  const speed=activeDrillPace(run).speed,gate=activeDrillGate(run);
+  assert.ok(speed>=prior&&speed<=oldVisible*2.5);
+  prior=speed;
+  if(gate!==previousGate){
+   previousGate=gate;aimAt=tick+34;
+  }
+  if(aimAt===tick){
+   const lane=gate.lanes[0],move=run.inverted?2-lane:lane;
+   drillInput(run,'lane',move);trace.push([tick,'lane',move]);
+  }
+  stepDrill(run,drillStep);
+  assert.ok(!run.failed,'ordinary two-lane switches must work after the gravity flip');
+  if(run.event){shortest=Math.min(shortest,run.time-cleared);cleared=run.time}
+  if((tick+1)%3600===0){
+   const proof={ticks:tick+1,from:session.checkpoint?.ticks??0,trace};
+   const saved=replayDrill(session,proof,proof.ticks*drillStep*1000);
+   assert.equal(saved.run.score,run.score);
+   assert.equal(saved.run.dist,run.dist);
+   assert.equal(saved.run.inverted,run.inverted);
+   session.checkpoint=JSON.parse(JSON.stringify(saved));trace=[];
+  }
+ }
+ assert.ok(shortest>.55&&shortest<.62&&run.score>400);
+});
+
+test('Saw Run halves acceleration at 550% and caps starts and launches at 700% without changing saved courses',()=>{
+ for(const boost of [false,true]){
+  const saw=makeDrill('saw',seededRandom(33),sawRunVersion,boost);
+  const at=(time,launchAt,version=sawRunVersion)=>activeDrillPace({...saw,time,version,launchAt}).speed;
+  const knee=(390*5.5-at(0))/7.2,limit=knee+390*1.5/3.6;
+  assert.equal(at(0),390*(boost?2.5:1.15));
+  assert.equal(at(knee),2145);
+  assert.equal(at(knee)-at(knee-10),72);
+  assert.equal(at(knee+10)-at(knee),36);
+  assert.ok(at(limit-.1)<2730);
+  assert.equal(at(limit),2730);
+  assert.equal(at(3600),2730);
+  assert.equal(at(3600,1),2730);
+  assert.equal(at(3600,undefined,11),1950);
+  assert.equal(at(3600,1,11),5850);
+ }
+});
+
+test('Fast Saw Run walls avoid launch gaps, decks and long waits for paired walls',()=>{
+ for(const speed of [1650,1950,2145,2400,2550,2700,2730]){
+  let paired=0;
+  for(let seed=0;seed<16;seed++){
+   const run=makeDrill('saw',seededRandom(seed),sawRunVersion);
+   for(let i=0;i<50;i++){
+    const last=run.gates.at(-1).rows.at(-1);
+    run.serial++;
+    const gate=sawRunGate(run,last.distance+speed*1.06,speed);
+    assert.ok(gate.distance-last.distance<speed*5,'do not skip long stretches of track');
+    if(gate.rows.length===2)paired++;
+    for(const row of gate.rows){
+     const floor=sawTerrainAt(row.distance,run.trackSeed,run.version);
+     assert.ok(floor.deck);
+     for(const gap of [floor.hole,floor.bridge])if(gap)
+      assert.ok(row.distance<gap.start-speed*.24||row.distance>gap.end+speed*.24);
+    }
+    run.gates.push(gate);
+   }
+  }
+  assert.ok(paired>0);
+ }
 });

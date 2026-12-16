@@ -17,12 +17,14 @@ const drillGuides={
   ['Continue later','Every drop is saved to your account. Choose Save & Exit to return to the same board later.']
  ]},
  saw:{keys:['A','D','←','→'],touch:'Drag the saw or hold a Left or Right button.',tips:[
-  ['Roll into the ramps','Gold arrows launch you. Pink arrows add a speed boost. Steer in the air to line up your landing.'],
+  ['Roll into the ramps','Gold arrows launch you. Pink arrows boost you up to 3×. Steer in the air to line up your landing.'],
+  ['Reach 700%','Speed builds more slowly past 550%. Even a boost stops at 700%.'],
   ['Ride the rails','Follow a sliding deck across the gap. Some bridges have only one moving deck.'],
   ['Read the track ahead','Go around orange-rimmed holes. Follow the center stripes across banked decks, then look ahead for switchbacks.']
  ]},
  endurance:{keys:['A','D','←','→'],touch:'Use the lane buttons or tap the playfield.',tips:[
   ['Thread a lit portal','Look for the glowing portal rings on the track. Press left or right once to move one lane.'],
+  ['Look one ring ahead','The gates come closer together for five and a half minutes. At top speed, plan the next lane before you cross.'],
   ['Watch your gravity','The track keeps speeding up through every flip. Right moves you left and Left moves you right while upside down.']
  ],portals:[['Yellow','Flip upside down'],['Green','Toggle gravity'],['Blue','Return upright']]}
 };

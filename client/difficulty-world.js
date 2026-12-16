@@ -51,8 +51,11 @@ export function difficultyWorld(canvas,onPrint){
    const {group,face,map}=model;
    const shape=map.image?map.image.height/map.image.width:1;
    face.scale.set(1.52,1.52*shape,1);
-   group.position.set(x,difficultySpillFloor-y,0);group.rotation.z=-angle;
-   group.scale.setScalar(radius*(piece.scale??1));
+   const size=radius*(piece.scale??1),axis=piece.axis??angle,stretch=piece.stretch??1;
+   group.position.set(x,difficultySpillFloor-y,0);
+   group.rotation.z=-axis;
+   group.scale.set(size*stretch,size/stretch,size);
+   face.rotation.z=axis-angle;
   }
   for(const [id,model] of meshes){
    if(active.has(id))continue;

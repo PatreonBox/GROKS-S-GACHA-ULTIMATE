@@ -26,8 +26,15 @@ export function createSectionGuides(trigger){
    '<h2 id="sectionGuideTitle">'+gdText(guide.title)+'</h2><button type="button" class="help-close" aria-label="Close help">'+ico('x')+'</button></div>'+
    (locked?'<p class="guide-locked-note">The unlock level is shown on this page. You can check upcoming unlocks in Progression.</p>':'')+
    '<ol class="section-guide-steps">'+guide.steps.map(([title,instruction])=>'<li><strong>'+gdText(title)+'</strong><p>'+instruction+'</p></li>').join('')+'</ol>'+
-   '<div class="help-footer"><button type="button" class="guide-primary" autofocus>'+gdText('Got it')+'</button></div>';
+   '<div class="help-footer"><button type="button" class="guide-primary" data-read-wiki>'+gdText('Open Wiki')+'</button><button type="button" class="guide-primary" autofocus>'+gdText('Got it')+'</button></div>';
   for(const control of dialog.querySelectorAll('button'))control.onclick=dismiss;
+  const wiki=dialog.querySelector('[data-read-wiki]');
+  wiki.hidden=document.getElementById('kingdomWikiButton')?.hidden!==false;
+  wiki.onclick=()=>{
+   const topic=current;
+   dismiss();
+   document.dispatchEvent(new CustomEvent('gdk-open-wiki',{detail:topic}));
+  };
   dialog.showModal();
  }
  function offer(){

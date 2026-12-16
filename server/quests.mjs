@@ -87,7 +87,7 @@ const stories={
 };
 const pairs=Object.keys(stories).map(key=>key.split(' '));
 function questName(goals){
- const [first,second]=goals.map(g=>g.key);
+ const [first,second]=goals.map(g=>g.key).filter(key=>key!=='activeDays');
  if(!second)return bank[first].name;
  return stories[first+' '+second]||bank[first].name+' · '+bank[second].name;
 }
@@ -101,54 +101,156 @@ const sets=[
 export const questBank=Object.keys(bank).map(id=>[id]).concat(pairs);
 for(const [left,right] of sets)for(const a of left.split(' '))for(const b of right.split(' '))if(!stories[a+' '+b])questBank.push([a,b]);
 const elapsed=w=>w.achievementProgress?.playtimeMs||0;
-function roll(w,id,start,weekly,now){
- const level=Math.max(1,playerProgress(w.playerXp).level);
- const choices=questBank.filter(ids=>ids.every(key=>bank[key].level<=level&&bank[key].available(w)));
+export const dailyLimit=8,weeklyLimit=2,refreshMs=6*3600000;
+const dailySlots=5;
+const complete=q=>q.goals.every(g=>g.value>=g.target);
+const limitFor=weekly=>weekly?weeklyLimit:dailyLimit;
+const levelOf=w=>Math.max(1,playerProgress(w.playerXp).level);
+const capReached=group=>group.claimed>=limitFor(group.weekly);
+const questId=(group,q,index)=>(group.weekly?'weekly':'daily')+'-'+group.start+'-'+(q.serial??index);
+function seedFor(id,start,weekly){
  let seed=2166136261;
  for(const c of id+'|'+start+'|'+weekly)seed=Math.imul(seed^c.charCodeAt(0),16777619);
- const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed>>>0;};
- const used=new Set(),rate=mineWalletRate(w),tap=mineTapPower(w.mine);
- const ranks=weekly?[2,4,5]:[0,1,2,3,4,5];
- const list=ranks.map(rank=>{
-  const combo=weekly||rank>=2&&random()%2===0;
-  const size=combo?2:1;
-  let pool=choices.filter(ids=>ids.length===size&&!ids.some(x=>used.has(x)));
-  // Reserve a daily single and a themed pair for the new mechanics. Prefer
-  // named combinations on the other days without excluding the original bank.
-  if(!weekly&&rank===1)pool=choices.filter(ids=>ids.length===1&&featured.has(ids[0])&&!used.has(ids[0]));
-  if(weekly||rank===3||combo&&random()%3!==0){
-   const themed=choices.filter(ids=>stories[ids.join(' ')]&&!ids.some(x=>used.has(x)));
-   const fresh=themed.filter(ids=>ids.some(x=>featured.has(x)));
-   if(fresh.length&&(rank===3||weekly&&rank===2))pool=fresh;
-   else if(themed.length)pool=themed;
-  }
-  if(!pool.length)pool=choices.filter(ids=>ids.length===1&&!used.has(ids[0]));
-  if(!pool.length)pool=choices;
-  const ids=pool[random()%pool.length];
-  const goals=ids.map(key=>{
-   used.add(key);
-   const t=bank[key],factor=(weekly?4:1)*(ids.length===2?.6:1);
-   let target=t.targets[rank]*factor;
-   // Unique collections and single-run records cannot scale like repeat counts.
-   const ceiling={tour:3,gallery:4,colors:4,rotation:8,chapters:10,creators:100};
-   if(ceiling[key])target=Math.min(ceiling[key],Math.max(2,target));
-   if(key==='duo')target=2;
-   if(key==='peak')target=t.targets[rank]*(weekly?1.4:1);
-   if(key==='coins')target*=Math.max(rate,tap*.55);
-   if(key==='xp')target*=1+Math.min(1.5,level/35);
-   return {key,target:Math.max(1,Math.ceil(target)),value:0};
+ return seed>>>0;
+}
+function pick(group,pool){
+ let seed=group.seed||1;
+ seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;group.seed=seed>>>0;
+ return pool[group.seed%pool.length];
+}
+const ceilings={tour:3,gallery:4,colors:4,rotation:8,chapters:10,creators:100};
+function targetFor(w,key,rank,multiplier){
+ let target=bank[key].targets[rank]*multiplier;
+ if(ceilings[key])target=Math.min(ceilings[key],Math.max(2,target));
+ if(key==='duo')target=2;
+ if(key==='peak')target=bank[key].targets[rank]*(multiplier>1?1.4:1);
+ if(key==='coins')target*=Math.max(mineWalletRate(w),mineTapPower(w.mine)*.55);
+ if(key==='xp')target*=1+Math.min(1.5,levelOf(w)/35);
+ return Math.max(1,Math.ceil(target));
+}
+function eligible(w,keys){
+ const level=levelOf(w);
+ return keys.every(key=>bank[key].level<=level&&bank[key].available(w));
+}
+function newDaily(w,group,rank,now,previous){
+ const active=group.list.filter(q=>!q.claimed);
+ if(previous)active.push(previous);
+ if(group.reserve)active.push(group.reserve);
+ const used=new Set(active.flatMap(q=>q.goals.map(g=>g.key)));
+ const choices=questBank.filter(keys=>!keys.some(key=>used.has(key))&&eligible(w,keys));
+ const singles=choices.filter(keys=>keys.length===1);
+ const combos=choices.filter(keys=>keys.length===2);
+ let pool=singles;
+ if(rank===1)pool=singles.filter(([key])=>featured.has(key));
+ if(rank>=2&&combos.length&&(rank>=3||pick(group,[false,true]))){
+  const themed=combos.filter(keys=>stories[keys.join(' ')]);
+  pool=themed.length&&pick(group,[true,true,false])?themed:combos;
+ }
+ if(!pool.length)pool=singles.length?singles:choices;
+ // A low-level player can run short of unused tasks. Never repeat the
+ // outgoing objective, even when the rest of the board uses every other key.
+ if(!pool.length)pool=questBank.filter(keys=>keys.length===1&&eligible(w,keys)&&!previous?.goals.some(g=>g.key===keys[0]));
+ const ids=pick(group,pool);
+ const goals=ids.map(key=>({key,target:targetFor(w,key,rank,ids.length===2?.6:1),value:0}));
+ return {rank,goals,serial:group.next++,started:now,refreshAt:previous?.refreshAt||0};
+}
+
+// Weekly totals are cumulative. Avoid one-run records, finite collections
+// and milestones a veteran account can no longer earn.
+const expeditions=[
+ ['Hold the capital','moves',115,185,'ko',40,65],
+ ['Break the siege','strike',60,96,'campaign',15,24],
+ ['Guardians of the gate','guard',22,35,'pulse',24,40],
+ ['Cover to cover','packs',55,90,'prints',240,400],
+ ['Training camp','drill',24,40,'perfect',38,65],
+ ['Face factory','faces',3200,5600,'stacks',15,24],
+ ['Gold rush','taps',1800,3000,'coins',14400,25200],
+ ['Beyond the drop','remix',24,40,'halfway',10,18],
+ ['The puzzle vault','nonogram',9,15,'minesweeper',8,13],
+ ['Behind enemy lines','army',15,24,'armyKills',100,180],
+ ['Road to glory','arena',14,22,'ko',60,100],
+ ['Demon hunter','demon',15,25,'packs',50,85]
+];
+function activeDays(group,rank,now){
+ const remaining=group.start+7-Math.floor(now/dayMs);
+ return {key:'activeDays',target:Math.max(1,Math.min(remaining,rank===5?6:5)),value:0};
+}
+function newWeek(w,group,now){
+ const pool=expeditions.filter(([,a,,,b])=>eligible(w,[a,b]));
+ const used=new Set();
+ for(const rank of [4,pick(group,[4,5]),5]){
+  const distinct=pool.filter(([,a,,,b])=>!used.has(a)&&!used.has(b));
+  const entry=pick(group,distinct.length?distinct:pool);
+  pool.splice(pool.indexOf(entry),1);
+  const goals=[1,4].map(i=>{
+   const key=entry[i];used.add(key);
+   const total=entry[i+(rank===5?2:1)];
+   const target=key==='coins'?Math.ceil(total*Math.max(mineWalletRate(w),mineTapPower(w.mine)*.55)):total;
+   return {key,target:Math.max(1,target),value:0};
   });
-  return {rank,goals};
- });
- return {start,list,clock:elapsed(w),rolledAt:now};
+  goals.push(activeDays(group,rank,now));
+  group.list.push({title:entry[0],serial:group.next++,rank,goals});
+ }
+}
+function dailyRank(group){
+ const used=new Set(group.list.map(q=>q.rank));
+ const missing=[0,1,2,3,4,5].filter(rank=>!used.has(rank));
+ return pick(group,missing.length?missing:[0,1,2,3,4,5]);
+}
+function makeBoard(w,id,start,weekly,now,old){
+ const group={format:2,weekly,start,seed:seedFor(id,start,weekly),next:0,claimed:0,list:[],
+  clock:elapsed(w),rolledAt:now,level:levelOf(w)};
+ if(old){
+  // Retain IDs, counters and earned rewards. A sixth unfinished daily
+  // stays in reserve until the first slot opens, even if already complete.
+  group.clock=old.clock??group.clock;
+  group.rolledAt=old.rolledAt??group.rolledAt;
+  group.next=old.list.length;
+  group.claimed=Math.min(limitFor(weekly),old.list.filter(q=>q.claimed).length);
+  const previous=old.list.map((q,serial)=>({...q,serial}));
+  if(weekly){
+   group.list=previous.map((q,i)=>{
+    q.rank=Math.max(q.rank,i===2?5:4);
+    if(!q.claimed&&!complete(q)&&!capReached(group)){
+     for(const g of q.goals)g.target=Math.max(g.target,targetFor(w,g.key,q.rank,5));
+     q.goals.push(activeDays(group,q.rank,now));
+    }
+    return q;
+   });
+  }else{
+   const pending=previous.filter(q=>!q.claimed);
+   if(pending.length>dailySlots){
+    const priority=q=>q.goals.reduce((n,g)=>n+g.value/g.target,0)/q.goals.length;
+    const last=pending.reduce((a,b)=>priority(a)<priority(b)?a:b);
+    group.reserve=last;
+    pending.splice(pending.indexOf(last),1);
+   }
+   group.list=pending;
+   while(group.list.length<Math.min(dailySlots,dailyLimit-group.claimed)){
+    group.list.push(newDaily(w,group,dailyRank(group),now));
+   }
+  }
+ }else if(weekly)newWeek(w,group,now);
+ else{
+  for(const rank of [0,1,pick(group,[2,3]),4,5])group.list.push(newDaily(w,group,rank,now));
+ }
+ return group;
 }
 export function syncQuests(w,id,now){
  const day=Math.floor(now/dayMs);
  const state=w.questBook??={};
  for(const period of ['daily','weekly']){
   const weekly=period==='weekly',start=weekly?day-(day+3)%7:day;
-  if(state[period]?.start!==start)state[period]=roll(w,id,start,weekly,now);
+  const prior=state[period];
+  if(prior?.start!==start||prior.format!==2){
+   state[period]=makeBoard(w,id,start,weekly,now,prior?.start===start?prior:null);
+   if(!weekly&&prior?.start!==start)state.daily.list.forEach((q,i)=>{
+    const until=prior?.list[i]?.refreshAt;
+    if(until>now)q.refreshAt=until;
+   });
+  }
   const group=state[period],time=elapsed(w);
+  group.level=playerProgress(w.playerXp).level;
   if(group.clock!==time){
    advance(group,{time:Math.min(Math.max(0,time-group.clock),now-start*dayMs)/60000});
    group.clock=time;
@@ -156,10 +258,15 @@ export function syncQuests(w,id,now){
  }
  return state;
 }
-function advance(group,events){
+function advance(group,events,collection){
+ if(capReached(group))return;
  for(const item of group.list)if(!item.claimed)for(const goal of item.goals){
   if(goal.value>=goal.target)continue;
-  const amount=events[goal.key];
+  let amount=events[goal.key];
+  if(collection&&goal.key==='coins'){
+   const active=Math.max(0,collection.now-(item.started??group.rolledAt));
+   amount*=Math.min(1,active/collection.mine.elapsed);
+  }
   if(goal.key==='counter'&&events.turn){
    const {id,seq,move}=events.turn;
    if(move==='strike'&&goal.guard?.id===id&&goal.guard?.seq===seq-1)goal.value++;
@@ -241,43 +348,76 @@ export function questFinish(w,before,action,args,result={}){
  if(action==='kingdom.collect')e.mana=r.earned;
  if(action==='kingdom.computer.collect')e.stars=r.earned;
  if(action==='kingdom.gem-mine.collect')e.gems=r.earned;
+ if(e.taps||e.prints||e.moves||e.armyKills||e.army||e.arcade||e.stacks||e.drill||e.merge||e.feed||e.mana||e.stars||e.gems)
+  e.activeDays=[Math.floor(before.now/dayMs)];
  for(const group of Object.values(w.questBook)){
   // An overnight collection may overlap only part of a new quest period.
   if(w.mine?.collectedAt!==before.at&&before.mine.elapsed>0){
-   const fraction=Math.min(1,Math.max(0,before.now-(group.rolledAt??group.start*dayMs))/before.mine.elapsed);
-   advance(group,{coins:before.mine.coins*fraction});
+   advance(group,{coins:before.mine.coins},before);
   }
   advance(group,e);
  }
 }
-function reward(rank,weekly){
- const factor=weekly?3:1;
- return {xp:[4,8,12,18,26,40][rank]*factor,gems:[1,2,3,5,8,12][rank]*factor,keys:[0,0,0,1,1,2][rank]*factor};
+// Scale the doubled daily XP and base diamonds by 1% per level, up to 40%.
+// A weekly pays ten whole daily rewards at the same level. Keys stay fixed.
+const levelBonus=level=>Math.min(40,Math.max(0,level-1));
+export function questReward(rank,weekly,level=1){
+ const percent=100+levelBonus(level),factor=weekly?10:1;
+ const xp=Math.round([8,16,24,36,52,80][rank]*percent/100);
+ const tenths=Math.round([1,2,3,5,8,12][rank]*percent/10);
+ const keys=weekly?(rank===5?80:50):[5,10,15,18,22,30][rank];
+ return {xp:xp*factor,gems:gemBalance(tenths*factor),keys};
 }
-const complete=q=>q.goals.every(g=>g.value>=g.target);
 export function questView(state){
  return Object.fromEntries(Object.entries(state).map(([period,group])=>{
-  const weekly=period==='weekly';
-  return [period,{reset:(group.start+(weekly?7:1))*dayMs,list:group.list.map((q,index)=>({
-   id:period+'-'+group.start+'-'+index,rank:q.rank,difficulty:difficulties[q.rank],name:questName(q.goals),
-   claimed:!!q.claimed,ready:complete(q),reward:reward(q.rank,weekly),
-   goals:q.goals.map(g=>({key:g.key,label:bank[g.key].label,target:g.target,value:Math.floor(g.value),
-    ...(g.key==='duo'&&g.value===1?{remaining:g.seen?.includes('saw')?'endurance':'saw'}:{})}))
-  }))}];
+  const weekly=period==='weekly',capped=capReached(group);
+  return [period,{reset:(group.start+(weekly?7:1))*dayMs,limit:limitFor(weekly),
+   claimed:group.claimed,level:group.level,bonus:levelBonus(group.level),list:group.list.map((q,index)=>({
+    id:questId(group,q,index),rank:q.rank,difficulty:difficulties[q.rank],name:q.title||questName(q.goals),
+    claimed:!!q.claimed,locked:!q.claimed&&capped,ready:complete(q)&&(!capped||!!q.claimed),
+    reward:q.paid||questReward(q.rank,weekly,group.level),
+    ...(!weekly&&!q.claimed&&!complete(q)&&!capped?{refreshAt:q.refreshAt||0}:{}),
+    goals:q.goals.map(g=>({key:g.key,label:g.key==='activeDays'?'Play on different days':bank[g.key].label,
+     target:g.target,value:Math.floor(g.value),
+     ...(g.key==='duo'&&g.value===1?{remaining:g.seen?.includes('saw')?'endurance':'saw'}:{})}))
+   }))}];
  }));
 }
-export function claimQuest(w,id){
- for(const [period,group] of Object.entries(w.questBook)){
-  const i=group.list.findIndex((_,index)=>period+'-'+group.start+'-'+index===id);
-  if(i<0)continue;
-  const q=group.list[i];
-  if(q.claimed||!complete(q))reject('This reward is not available.',409);
-  const prize=reward(q.rank,period==='weekly');
-  w.gems=gemBalance(gemTenths(w.gems)+10*prize.gems);
-  rewardDemonKeys(w,prize.keys);
-  awardPlayerXp(w,prize.xp);
-  q.claimed=true;
-  return;
+function findQuest(w,id,now){
+ for(const group of Object.values(w.questBook)){
+  const index=group.list.findIndex((q,i)=>questId(group,q,i)===id);
+  if(index<0)continue;
+  if(now>=(group.start+(group.weekly?7:1))*dayMs)break;
+  if(capReached(group))reject(group.weekly?'Weekly limit reached.':'Daily limit reached.',409);
+  const q=group.list[index];
+  if(q.claimed)reject('This quest has already been claimed.',409);
+  return {group,index,q};
  }
  reject('This quest has refreshed.',409);
+}
+export function refreshQuest(w,id,now=Date.now()){
+ const {group,index,q}=findQuest(w,id,now);
+ if(group.weekly)reject('Only daily quests can be refreshed.',409);
+ if(complete(q))reject('Collect this reward instead.',409);
+ if(q.refreshAt>now)reject('This quest is still on cooldown.',409);
+ const replacement=newDaily(w,group,q.rank,now,q);
+ replacement.refreshAt=now+refreshMs;
+ group.list[index]=replacement;
+}
+export function claimQuest(w,id,now=Date.now()){
+ const {group,index,q}=findQuest(w,id,now);
+ if(!complete(q))reject('This reward is not available.',409);
+ const prize=questReward(q.rank,group.weekly,levelOf(w));
+ w.gems=gemBalance(gemTenths(w.gems)+gemTenths(prize.gems));
+ rewardDemonKeys(w,prize.keys);
+ awardPlayerXp(w,prize.xp);
+ q.claimed=true;q.paid=prize;
+ for(const board of Object.values(w.questBook))board.level=playerProgress(w.playerXp).level;
+ group.claimed++;
+ if(!group.weekly&&group.reserve){
+  group.list[index]={...group.reserve,refreshAt:q.refreshAt||0};delete group.reserve;
+ }else if(!group.weekly&&group.claimed+group.list.filter(item=>!item.claimed).length<dailyLimit){
+  group.list[index]=newDaily(w,group,dailyRank(group),now,q);
+ }
+ return prize;
 }

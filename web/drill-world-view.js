@@ -139,7 +139,7 @@ export function createDrillViewport(canvas,stage,avatar=starterCube,onForgeConta
   if(model)model.camera=matrix;
   if(sawRun)paintSawRun(mesh,run,pose,pace,camera,sprites,{reduced:reduce.matches,deathAge});
   else{
-   travel+=Math.max(0,run.dist-lastDistance)*drillViewScale(pace.speed);
+   travel+=Math.max(0,run.dist-lastDistance)*drillViewScale(pace.speed,run);
    lastDistance=run.dist;
    paintDrillPlatform(mesh,renderer.imageTexture(panelImage,{repeat:true}),travel,floor);
    paintDrillWorld(mesh,run,reduce.matches,sprites,{actor:model,strike,clock,deathAge});

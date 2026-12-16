@@ -33,7 +33,7 @@ import {bestCardShowcase,kingdomShowcase,showcaseCards} from './player-showcases
 import {GameRequestError,one,reject,isUuid} from './game-http.mjs';
 import {launchReset} from './launch-reset.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
-import {comingSoon,communityRequest,refreshTier} from './community.mjs';
+import {communityRequest,refreshTier,syncMembers} from './community.mjs';
 import {questStart,questFinish} from './quests.mjs';
 import {beforeReward,commandReward} from './reward-cues.mjs';
 import {adminArenaRank,pvpArena,arenaStats,arenaDistribution,arenaQueueCount,hasArenaMatch} from './pvp-arena.mjs';
@@ -47,6 +47,9 @@ import {playerModeration} from './player-moderation.mjs';
 import {clearPlayerProgress,resetWallet,resetKingdomOption} from './save-reset.mjs';
 import {arcadeRankings,writeArcadeScore} from './arcade-rankings.mjs';
 import {difficultyMergeCourse} from '../web/level-difficulty-physics.js';
+import {welcomeWiki,wikiRequest} from './kingdom-wiki.mjs';
+import {statsFor as wikiStats} from '../web/battle-engine.js';
+import {levelRewardTenths as wikiIndexPrize} from '../web/card-economy.js';
 import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
@@ -375,7 +378,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   const changes=new Map(),now=Date.now(),priorRewards=beforeReward(wallet);
   if(['army.begin','arena.begin'].includes(action)&&await hasArenaMatch(db,record.player_id))
    reject('Retreat or finish your active PvP match first.',409);
-  const track=administrator&&!admin?questStart(wallet,record.player_id,now):null;
+  const track=session.signedIn&&!admin?questStart(wallet,record.player_id,now):null;
   const priorOpening=wallet.lastPull?.id,priorRemix=wallet.remixRun;
   const trainingVersion=wallet.trainingRevision,battleWasActive=wallet.battle?.status==='active',trainingAction=['card.feed','drill.finish','difficulty.finish'].includes(action);
   const editionDraft=administrator?null:draftCardEditions();
@@ -472,7 +475,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
    if(changes.size||!powerIsCurrent(record))rep=updatedCollectionRep(records,changes,powerIsCurrent(record)?rep:null);
   }
   if(track)questFinish(wallet,track,action,args,result);
-  if(administrator&&(reset||wallet.clanBonus&&(power!==record.collection_power||!passiveMine)))
+  const changedClan=session.signedIn&&(reset||wallet.clanBonus&&(power!==record.collection_power||!passiveMine))&&
    db.immediate(sql=>refreshTier(sql,record.player_id,wallet,power,now));
   const opening=wallet.lastPull?.id!==priorOpening?wallet.lastPull:undefined;
   const editions=await editionDraft?.resolve(db,changes,opening,
@@ -491,6 +494,7 @@ async function play(db,session,command,getPool,hasArt,administrator){
   if(['remix.finish','remix.checkpoint'].includes(action)&&priorRemix?.mode==='endless')
    arcadeScore={mode:'endless',course:String(priorRemix.id),score:result.survivedSeconds};
   if(await commit(db,{owner:session.owner,record,wallet,changes,requestId,action,fingerprint,result,reward,now,power,rep,admin,reset,editions,opening,mergeGroups,arcadeScore,announcementAdmin:administrator})){
+   if(changedClan)db.immediate(sql=>syncMembers(sql,changedClan,now));
    return {wallet:visibleWallet(wallet),saveRevision:record.revision+1,result,reward,opening};
   }
  }
@@ -530,7 +534,14 @@ async function transferSave(db,session,body,getPool){
 
 export function gameRoutes(readJson,hasArt){
  const getPool=createCardPool(readJson);
- let collectibleIds,mergePlanner;
+ let collectibleIds,mergePlanner,vault;
+ async function wikiData(topic){
+  if(!vault) vault=new Map((await getPool('Impossible')).map(row=>{
+   const {maxHp,attack,role}=wikiStats(row);
+   return [row[0],[row[0],row[1],row[2],11,12,row[10],maxHp,attack,role,wikiIndexPrize(11,0,0)/10,28]];
+  }));
+  return {secrets:vault,cardIds:typeof topic==='string'&&topic.startsWith('card/')?await getCollectibleIds():new Set()};
+ }
  function getCollectibleIds(){
   collectibleIds??=Promise.all(cardCategories.map(getPool)).then(pools=>{
    const ids=new Set();
@@ -642,16 +653,22 @@ export function gameRoutes(readJson,hasArt){
    }
    if(isTransfer&&!account.browserSaveTransfer)reject('Browser save imports are closed. Use your online save.',403);
    const session=await identity(request,db,initial,owner);
+   if(url.pathname==='/api/game'&&view==='wiki'){
+    if(!session.signedIn)reject('Sign in to open the wiki.',401);
+    if(request.method!=='POST')reject('Choose a wiki action.',405);
+    const input=await readBody(request,24576),source=await wikiData(input?.topic);
+    return json(db.immediate(sql=>wikiRequest(sql,session.owner,admin,input,source)));
+   }
    if(url.pathname==='/api/game'&&view==='admin-market'){
     if(!admin)reject('Only the game owner can manage market events.',403);
     const input=request.method==='POST'?await readBody(request,1024):undefined;
     return json(await marketControls(db,input));
    }
    if(url.pathname==='/api/game'&&view==='community'){
-    if(!admin)reject(comingSoon,403);
+    if(!session.signedIn)reject('Sign in to open quests and clans.',401);
     if(request.method!=='POST')reject('Method not supported.',405);
     const input=await readBody(request,4096);
-    if(!input||typeof input!=='object'||Array.isArray(input))reject('Choose a preview.');
+    if(!input||typeof input!=='object'||Array.isArray(input))reject('Choose Quests or Clans.');
     const data=db.immediate(sql=>communityRequest(sql,owner,input));
     if(data.wallet)data.wallet=visibleWallet(data.wallet);
     return json(data);
@@ -669,6 +686,7 @@ export function gameRoutes(readJson,hasArt){
     const record=owner&&await one(db,'SELECT player_id FROM game_profiles WHERE owner=?',session.owner);
     if(!record)reject('Sign in to open notifications.',401);
     const body=request.method==='POST'?await readBody(request,6000):null;
+    if(url.searchParams.get('wiki')==='1')welcomeWiki(db,record.player_id);
     if(body?.presence){
      const presence=await updatePresence(db,record.player_id,body.presence);
      if(presence.left)return json(presence);

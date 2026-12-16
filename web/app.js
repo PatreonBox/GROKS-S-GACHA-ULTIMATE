@@ -4,6 +4,8 @@ import {levelRating,levelFaceMarkup,levelDifficultyMarkup} from './level-ratings
 import {compactStat} from './display-numbers.js';
 import {createBoardFilter} from './board-filter.js';
 import {levelImageSources,nextLevelImage} from './level-art.js';
+import {installKingdomMotion} from './kingdom-motion.js';
+import {installWiki} from './wiki-launcher.js';
 import {gdText} from './gd-text.js';
 import {cardFace,cardPrintSurface,indexCardModes} from './card-print.js';
 import {impossibleCategory,impossibleCover} from './impossible-cards.js';
@@ -81,6 +83,8 @@ const sound=createPackSound();
 setupBackgroundMusic(sound);
 setupGameAdmin(sound);
 sound.listenForUiTaps();
+installKingdomMotion();
+installWiki(sound);
 // Touch browsers can defer :active until release. Show the press as soon as the finger lands.
 let pressedControl=null;
 function releaseTouchControl(){

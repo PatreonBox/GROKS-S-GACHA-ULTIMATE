@@ -74,7 +74,7 @@ export async function playerNotifications(db,player,body){
  }
  const {results}=await db.prepare(`WITH unread AS (
   SELECT COUNT(*) AS count FROM game_notifications WHERE player_id=? AND read_at IS NULL
- ) SELECT unread.count AS unread,n.id,CASE WHEN gift.notification_id IS NOT NULL THEN 'thanks-for-playing'
+ ) SELECT unread.count AS unread,n.id,n.wiki_target,CASE WHEN n.wiki_event IS NOT NULL THEN n.wiki_event WHEN gift.notification_id IS NOT NULL THEN 'thanks-for-playing'
   WHEN n.friend_event IS NOT NULL THEN n.friend_event WHEN n.referral_bonus IN (3,5) THEN 'invite-gift'
   WHEN n.referral_bonus>=15 AND n.referral_bonus%15=0 THEN 'invite-adjustment'
   WHEN n.referral_bonus>0 THEN 'referral' ELSE n.kind END AS kind,n.referral_bonus,n.trade_id,n.created_at,n.read_at,
@@ -90,6 +90,6 @@ export async function playerNotifications(db,player,body){
   LEFT JOIN game_scores s ON p.player_id=s.player_id
   ORDER BY n.id DESC LIMIT ?`).bind(player,player,pageSize).all();
  return {unread:results[0]?.unread||0,list:results.filter(row=>row.id!==null).map(row=>({
-  id:row.id,kind:row.kind,...(row.referral_bonus?{amount:row.referral_bonus}:{}),tradeId:row.trade_id,createdAt:row.created_at,read:row.read_at!==null,playerName:row.player_name
+  id:row.id,kind:row.kind,...(row.wiki_target?{wikiTarget:row.wiki_target}:{}),...(row.referral_bonus?{amount:row.referral_bonus}:{}),tradeId:row.trade_id,createdAt:row.created_at,read:row.read_at!==null,playerName:row.player_name
  }))};
 }

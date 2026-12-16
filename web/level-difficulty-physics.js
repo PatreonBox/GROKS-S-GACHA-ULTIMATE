@@ -1,4 +1,4 @@
-export const difficultyMergeVersion=6;
+export const difficultyMergeVersion=7;
 export const difficultyMergeCourse='level-difficulty';
 export const difficultyWidth=420;
 export const difficultyHeight=516;
@@ -64,37 +64,44 @@ export function spawnDifficultyFace(board,tier,x){
  board.sleeping=false;board.quiet=0;board.combo=0;
 }
 
-function wallImpulse(p,nx,ny,r){
- const normal=nx*p.vx+ny*p.vy;
- if(normal>=0)return;
- const bounce=normal<-1.2?1.18:1;
- p.vx-=nx*normal*bounce;p.vy-=ny*normal*bounce;
- const friction=clamp(-(p.vy*nx-p.vx*ny-p.spin*r)/3,normal*.53,-normal*.53);
- p.vx-=ny*friction;p.vy+=nx*friction;p.spin-=friction*2/r;
+// Units are pixels per 10 ms tick. Resting contacts absorb the last bit of
+// motion. A clean hit springs back, with a ceiling even after a very long fall.
+function rebound(speed,elasticity,limit){
+ return Math.min(limit,speed*elasticity*clamp((speed-1.35)/4,0,1));
 }
 
-function rim(p,x,direction,r){
+function wallImpulse(p,nx,ny,r,onImpact){
+ const normal=nx*p.vx+ny*p.vy;
+ if(normal>=0)return;
+ const impulse=-normal+rebound(-normal,ny===-1?.205:.18,2.6);
+ p.vx+=nx*impulse;p.vy+=ny*impulse;
+ const friction=clamp(-(p.vy*nx-p.vx*ny-p.spin*r)/3,normal*.53,-normal*.53);
+ p.vx-=ny*friction;p.vy+=nx*friction;p.spin-=friction*2/r;
+ if(-normal>2.7)onImpact?.(p.id,nx,ny,-normal);
+}
+
+function rim(p,x,direction,r,onImpact){
  const above=Math.max(0,difficultyLine-p.y);
  const reach=Math.sqrt(Math.max(0,r*r-above*above));
  if(direction*(p.x-x)>=reach)return;
  p.x=x+direction*reach;
- wallImpulse(p,direction*reach/r,-above/r,r);
+ wallImpulse(p,direction*reach/r,-above/r,r,onImpact);
 }
 
-function cup(p){
+function cup(p,onImpact){
  const r=difficultyFaces[p.tier].radius;
  p.side??=cupSide(p.x);
  // A disk can change sides only with its full diameter above the open rim.
  if(p.y+r<=difficultyLine){p.side=cupSide(p.x);return;}
  if(p.side){
-  rim(p,p.side<0?0:difficultyWidth,p.side,r);
+  rim(p,p.side<0?0:difficultyWidth,p.side,r,onImpact);
   return;
  }
- rim(p,0,1,r);rim(p,difficultyWidth,-1,r);
+ rim(p,0,1,r,onImpact);rim(p,difficultyWidth,-1,r,onImpact);
  // Resolve from the original side even if a stacked contact pushed the center through the slab.
  if(p.y>difficultyHeight-r){
   p.y=difficultyHeight-r;
-  wallImpulse(p,0,-1,r);
+  wallImpulse(p,0,-1,r,onImpact);
  }
 }
 
@@ -105,20 +112,35 @@ export function repairDifficultyBoard(source){
  return board;
 }
 
-function separate(a,b,nx,ny,overlap,ra,rb){
+function separate(a,b,nx,ny,overlap,ra,rb,onImpact){
  const wa=1/(ra*ra),wb=1/(rb*rb),weight=wa+wb,shift=overlap/weight;
  a.x-=nx*shift*wa;a.y-=ny*shift*wa;b.x+=nx*shift*wb;b.y+=ny*shift*wb;
  const dx=b.vx-a.vx,dy=b.vy-a.vy,closing=dx*nx+dy*ny;
  if(closing>=0)return;
- const normal=-closing*(closing<-1.45?1.13:1)/weight;
+ const normal=(-closing+rebound(-closing,.16,2.1))/weight;
  const slip=dy*nx-dx*ny-a.spin*ra-b.spin*rb;
  const tangent=clamp(-slip/(3*weight),-normal*.46,normal*.46);
  const ix=nx*normal-ny*tangent,iy=ny*normal+nx*tangent;
  a.vx-=ix*wa;a.vy-=iy*wa;b.vx+=ix*wb;b.vy+=iy*wb;
  a.spin-=tangent*wa*2/ra;b.spin-=tangent*wb*2/rb;
+ if(onImpact&&closing< -2.7){
+  const speed=-closing/weight;
+  onImpact(a.id,-nx,-ny,speed*wa);
+  onImpact(b.id,nx,ny,speed*wb);
+ }
 }
 
-function contacts(board,onMerge){
+// Three exactly collinear disks otherwise stay on a mathematical knife edge
+// indefinitely. Tilt only the incoming contact normal by about one degree.
+// The same impulse acts on both disks. No random kicks or change to drop X.
+function columnHit(pieces,top,base){
+ if(top.vy-base.vy<.8||top.tier===base.tier&&top.tier!==illFace)return false;
+ const r=difficultyFaces[base.tier].radius;
+ return pieces.some(p=>p.x===base.x&&p.y>base.y&&p.side===base.side&&
+  p.y-base.y<=r+difficultyFaces[p.tier].radius+.5);
+}
+
+function contacts(board,onMerge,onImpact){
  const {pieces}=board;
  for(let i=0;i<pieces.length;i++){
   const a=pieces[i],ra=difficultyFaces[a.tier].radius;
@@ -145,31 +167,44 @@ function contacts(board,onMerge){
     break;
    }
    const d=Math.sqrt(d2);
-   separate(a,b,d?dx/d:0,d?dy/d:1,reach-d,ra,rb);
+   let nx=d?dx/d:0,ny=d?dy/d:1;
+   if(dx===0&&dy!==0&&columnHit(pieces,dy<0?b:a,dy<0?a:b)){
+    nx=(a.id+b.id)%2?.02:-.02;
+    ny*=Math.sqrt(1-nx*nx);
+   }
+   separate(a,b,nx,ny,reach-d,ra,rb,onImpact);
   }
  }
 }
 
 const hasSpilled=p=>p.side!==0&&p.y-difficultyFaces[p.tier].radius>difficultyHeight+22;
 
-export function stepDifficultyBoard(board,count,onMerge,{settleSpill=false}={}){
+export function stepDifficultyBoard(board,count,onMerge,{settleSpill=false,onImpact}={}){
  for(let step=0;step<count&&!board.sleeping&&(!board.overflow||settleSpill);step++){
   board.tick++;
   const serial=board.serial;
+  let slices=1;
   for(const p of board.pieces){
-   p.vy=Math.min(21,p.vy+.166);
+   p.vy=clamp(p.vy+.166,-5,21);
    // Rolling resistance is strongest where a face rests on the floor.
    const r=difficultyFaces[p.tier].radius;
    const grounded=p.side===0&&p.y+r>=difficultyHeight-.5&&Math.abs(p.vy)<1;
-   p.vx*=grounded?.938:.992;
-   p.spin=clamp(p.spin*(grounded?.90:.958),-2.4/r,2.4/r);
-   p.x+=p.vx;p.y+=p.vy;p.angle=(p.angle+p.spin)%turn;
+   p.vx=clamp(p.vx*(grounded?.948:.992),-8,8);
+   p.spin=clamp(p.spin*(grounded?.92:.968),-2.4/r,2.4/r);
+   if(p.vx*p.vx+p.vy*p.vy>13*13)slices=2;
   }
-  for(let pass=0;pass<5;pass++){
-   for(const p of board.pieces)cup(p);
-   contacts(board,onMerge);
+  // Resolve fast falls in half steps so a tiny face cannot skip a contact.
+  // The clock, drag, gravity and merge cooldown still advance only once.
+  for(let slice=0;slice<slices;slice++){
+   for(const p of board.pieces){
+    p.x+=p.vx/slices;p.y+=p.vy/slices;p.angle=(p.angle+p.spin/slices)%turn;
+   }
+   for(let pass=0;pass<5;pass++){
+    for(const p of board.pieces)cup(p,onImpact);
+    contacts(board,onMerge,onImpact);
+   }
+   for(const p of board.pieces)cup(p,onImpact);
   }
-  for(const p of board.pieces)cup(p);
   board.overflow||=board.pieces.some(hasSpilled);
   if(board.overflow&&settleSpill){
    for(let i=board.pieces.length-1;i>=0;i--){

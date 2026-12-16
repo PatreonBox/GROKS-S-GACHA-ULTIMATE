@@ -5,9 +5,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {openGameDatabase} from '../server/sqlite.mjs';
-import {communityRequest,expansion,tiers,comingSoon} from '../server/community.mjs';
+import {communityRequest,expansion,tiers} from '../server/community.mjs';
 import {newWallet} from '../web/game-rules.js';
-import {questBank,questStart,questFinish,questView,syncQuests,dayMs,claimQuest} from '../server/quests.mjs';
+import {questBank,questStart,questFinish,questView,syncQuests,dayMs,claimQuest,questReward,refreshQuest,refreshMs} from '../server/quests.mjs';
 import {playerXpAtLevel,awardPlayerXp} from '../web/player-progression.js';
 import {mineEarnings,creditMineTaps,mineWalletRate} from '../web/mine-economy.js';
 import {ownedPrintStats} from '../web/battle-engine.js';
@@ -37,14 +37,15 @@ function world(t){
  return {add,s};
 }
 
-test('Community route verifies the owner for reads and writes. Profile picks stay scoped to owned prints',async t=>{
+test('Signed-in players can use community features. Profile picks stay scoped to owned prints',async t=>{
  const {add,s}=world(t),a=add('Owner',35),b=add('Visitor');
  const path='/api/game?view=community';
- for(const panel of ['quests','clans']){
-  assert.equal((await b.post(path,{panel,op:'read',admin:true},403)).error,comingSoon);
-  assert.equal((await b.post(path,{panel,op:'create',name:'Cheat',visibility:'public'},403)).error,comingSoon);
- }
- assert.equal((await a.post(path,{panel:'quests'})).quests.daily.list.length,6);
+ assert.equal((await b.post(path,{panel:'quests',op:'read'})).quests.daily.list.length,5);
+ assert.equal((await b.post(path,{panel:'clans',op:'read'})).list.length,0);
+ const low=add('New player',12);
+ await low.post(path,{panel:'clans',op:'create',name:'Test',visibility:'public',admin:true},403);
+ await b.post('/api/game?view=admin-market',{},403);
+ assert.equal((await a.post(path,{panel:'quests'})).quests.daily.list.length,5);
  const made=await a.post(path,{panel:'clans',op:'create',name:'Skybound',visibility:'public'});
  assert.equal(made.wallet.clanBonus.tier,0);
  assert.equal(made.wallet.questBook,undefined);
@@ -136,8 +137,10 @@ test('Adaptive quest rotation and immutable period claims include a level zero s
  assert.ok(new Set(questBank.map(g=>g.slice().sort().join('/'))).size>=150);
  const w=newWallet();
  const q=questView(syncQuests(w,'a',start));
- assert.equal(q.daily.list.length,6);assert.equal(q.weekly.list.length,3);
- assert.deepEqual(q.daily.list.map(item=>item.rank),[0,1,2,3,4,5]);
+ assert.equal(q.daily.list.length,5);assert.equal(q.weekly.list.length,3);
+ const ranks=q.daily.list.map(item=>item.rank);
+ assert.ok([2,3].includes(ranks[2]));
+ assert.deepEqual(ranks,[0,1,ranks[2],4,5]);
  assert.deepEqual(questView(syncQuests(w,'a',start+dayMs)).weekly,q.weekly);
  assert.notEqual(questView(syncQuests(w,'a',start+7*dayMs)).weekly.list[0].id,q.weekly.list[0].id);
  const miner={...newWallet(),playerXp:playerXpAtLevel(40),mine:{machines:{cursor:125},collectedAt:start,productionVersion:5}};
@@ -152,10 +155,10 @@ test('Adaptive quest rotation and immutable period claims include a level zero s
  questFinish(miner,before,'mine.tap',{count:1000},{accepted:7,gain:5});
  assert.equal(state.goals[0].value,7);
  const id=questView(miner.questBook).daily.list[0].id;
- assert.throws(()=>claimQuest(miner,id));
+ assert.throws(()=>claimQuest(miner,id,start));
  questFinish(miner,before,'mine.tap',{count:3},{accepted:3,gain:2});
- claimQuest(miner,id);assert.throws(()=>claimQuest(miner,id));
- assert.throws(()=>claimQuest(miner,q.daily.list[0].id));
+ claimQuest(miner,id,start);assert.throws(()=>claimQuest(miner,id,start));
+ assert.throws(()=>claimQuest(miner,q.daily.list[0].id,start));
 });
 
 test('New quests ignore stockpiled coins and include placed kingdom buildings',()=>{
@@ -291,14 +294,14 @@ test('Active quest IDs, partial progress, claims and existing rewards survive up
  assert.equal(q.name,'Crack the safe');
  assert.equal(q.goals[0].value,19);
  assert.equal(q.id,'daily-'+Math.floor(start/dayMs)+'-0');
- assert.deepEqual(q.reward,{xp:12,gems:3,keys:0});
- assert.throws(()=>claimQuest(w,q.id));
+ assert.deepEqual(q.reward,{xp:33,gems:4.2,keys:15});
+ assert.throws(()=>claimQuest(w,q.id,start+1000));
  syncQuests(w,'test',start+1000);
  assert.equal(JSON.stringify(w.questBook),original);
  goals.puzzles.value=goals.packs.value=20;
- claimQuest(w,q.id);
- assert.equal(view().claimed,true);
- assert.throws(()=>claimQuest(w,q.id));
+ claimQuest(w,q.id,start+1000);
+ assert.equal(w.questBook.daily.claimed,1);assert.notEqual(view().id,q.id);
+ assert.throws(()=>claimQuest(w,q.id,start+1000));
 });
 
 test('One-run challenges, different trainees, perfect sections and the two-course challenge',()=>{
@@ -367,4 +370,123 @@ test('Consecutive moves are tied to one encounter, and army receipts cannot coun
  }
  assert.equal(goals.army.value,3);
  assert.equal(goals.chapters.value,2);
+});
+
+test('daily XP doubles before the level bonus, weekly values scale tenfold, keys are flat',()=>{
+ for(const level of [0,1,10,20,41,100,500]){
+  const scale=1+Math.min(40,Math.max(0,level-1))/100;
+  for(const [i,base] of [4,8,12,18,26,40].entries()){
+   const reward=questReward(i,false,level);
+   assert.equal(reward.keys,[5,10,15,18,22,30][i]);
+   assert.equal(reward.xp,Math.round(2*base*scale));
+   assert.equal(reward.gems,Math.round([10,20,30,50,80,120][i]*scale)/10);
+   if(i>=4)assert.deepEqual(questReward(i,true,level),{xp:10*reward.xp,gems:Math.round(reward.gems*10),keys:i===4?50:80});
+  }
+ }
+});
+test('individual daily refresh lasts six hours, persists through refills, saves and midnight',()=>{
+ const w={...newWallet(),playerXp:playerXpAtLevel(26)},now=start+13*3600000;
+ const view=()=>questView(w.questBook).daily.list;
+ syncQuests(w,'refresh',now);
+ const initial=view();
+ refreshQuest(w,initial[1].id,now);
+ const next=view();
+ assert.deepEqual(next.filter((_,i)=>i!==1),initial.filter((_,i)=>i!==1));
+ assert.equal(next[1].rank,initial[1].rank);assert.notEqual(next[1].id,initial[1].id);
+ assert.notEqual(next[1].name,initial[1].name);assert.equal(next[1].refreshAt,now+21600000);
+ refreshQuest(w,initial[3].id,now+2);
+ assert.throws(()=>refreshQuest(w,initial[1].id,now+20));
+ assert.throws(()=>refreshQuest(w,next[1].id,now+20),/cooldown/);
+ assert.throws(()=>refreshQuest(w,questView(w.questBook).weekly.list[0].id,now),/daily/);
+ for(const goal of w.questBook.daily.list[1].goals)goal.value=goal.target;
+ assert.throws(()=>refreshQuest(w,next[1].id,now+30),/Collect/);
+ claimQuest(w,next[1].id,now+30);
+ assert.equal(view()[1].refreshAt,now+refreshMs);
+ w.questBook=JSON.parse(JSON.stringify(w.questBook));
+ syncQuests(w,'refresh',now+refreshMs-1);
+ const id=view()[1].id;
+ assert.equal(w.questBook.daily.claimed,0);
+ assert.throws(()=>refreshQuest(w,id,now+refreshMs-1),/cooldown/);
+ refreshQuest(w,id,now+refreshMs);
+ assert.throws(()=>refreshQuest(w,view()[3].id,now+refreshMs),/cooldown/);
+});
+test('daily and weekly limits enforce eight and two even on replays and simultaneous completions',()=>{
+ const w={...newWallet(),playerXp:playerXpAtLevel(42),demonBanner:{},demonKeys:0};
+ const board=syncQuests(w,'limits',start);
+ for(const period of ['weekly','daily']){
+  const total=period==='weekly'?2:8,seen=new Set();
+  for(let i=0;i<total;i++){
+   const group=board[period];
+   for(const item of group.list)for(const g of item.goals)g.value=g.target;
+   const {list,claimed,limit}=questView(board)[period];
+   assert.equal(list.length,period==='weekly'?3:5);assert.equal(limit,total);assert.equal(claimed,i);
+   const q=list.find(item=>!item.claimed);
+   assert.ok(!seen.has(q.id));seen.add(q.id);
+   const old=w.demonKeys;
+   assert.deepEqual(claimQuest(w,q.id,start),q.reward);
+   assert.equal(w.demonKeys-old,q.reward.keys);
+   assert.throws(()=>claimQuest(w,q.id,start));
+  }
+  const end=questView(board)[period];
+  assert.equal(end.claimed,total);
+  assert.ok(end.list.every(item=>item.claimed||item.locked));
+  for(const item of end.list)assert.throws(()=>claimQuest(w,item.id,start),/limit/);
+ }
+ assert.equal(questView(syncQuests(w,'limits',start+dayMs)).daily.claimed,0);
+ assert.equal(questView(w.questBook).weekly.claimed,2);
+ assert.equal(questView(syncQuests(w,'limits',start+7*dayMs)).weekly.claimed,0);
+});
+test('only Insane and Demon weeklies with verified distinct play days and late entry',()=>{
+ for(const level of [0,3,13,41])for(let seed=0;seed<25;seed++){
+  const w={...newWallet(),playerXp:playerXpAtLevel(level)};
+  const {list}=syncQuests(w,'week'+seed,start).weekly;
+  assert.equal(new Set(list.map(q=>q.title)).size,3);
+  for(const q of list){
+   assert.ok([4,5].includes(q.rank));
+   assert.equal(q.goals.length,3);
+   assert.equal(q.goals.at(-1).target,q.rank===4?5:6);
+  }
+  const tap=day=>questFinish(w,questStart(w,'week'+seed,start+day*dayMs),'mine.tap',{count:1},{accepted:1,gain:1});
+  tap(0);tap(0);assert.equal(list[0].goals.at(-1).value,1);
+  for(let day=1;day<=5;day++)tap(day);
+  assert.ok(list.every(q=>q.goals.at(-1).value===q.goals.at(-1).target));
+ }
+ assert.ok(syncQuests(newWallet(),'sun',start+6*dayMs).weekly.list.every(q=>q.goals.at(-1).target===1));
+});
+test('legacy boards retain unfinished dailies, paid counts and partially earned goals',()=>{
+ const w=newWallet(),day=Math.floor(start/dayMs);
+ const old=Array.from({length:6},(_,i)=>({rank:i,goals:[{key:'moves',value:i,target:10}]}));
+ w.questBook={daily:{start:day,list:old},weekly:{start:day,list:structuredClone(old.slice(1,4))}};
+ w.questBook.weekly.list[0].claimed=true;
+ const b=syncQuests(w,'legacy',start);
+ assert.equal(b.daily.list.length,5);assert.ok(b.daily.reserve);
+ assert.equal(b.weekly.claimed,1);assert.ok(b.weekly.list.every(q=>q.rank>=4));
+ const last=b.daily.reserve.serial;
+ const q=b.daily.list[0];q.goals[0].value=10;
+ claimQuest(w,questView(b).daily.list[0].id,start);
+ assert.equal(b.daily.list[0].serial,last);assert.equal(b.daily.list[0].goals[0].value,last);
+ assert.equal(b.daily.claimed,1);
+ assert.throws(()=>claimQuest(w,questView(b).weekly.list[0].id,start),/already/);
+});
+
+test('signed-in players can open quests without gaining owner permissions, and daily changes persist across tabs',async t=>{
+ const {sqlite,DB}=openGameDatabase(':memory:');t.after(()=>sqlite.close());
+ const discord='1490000001111111001',id=crypto.randomUUID();
+ const wallet={...newWallet(),playerXp:playerXpAtLevel(35)};
+ sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at,ranking_xp) VALUES(?,?,?,?,?)')
+  .run(id,'discord:'+discord,JSON.stringify(wallet),Date.now(),wallet.playerXp);
+ const call=async(path,body,status=200)=>{
+  const result=await worker.fetch(new Request(url+path,{method:'POST',headers:{Origin:url,'Content-Type':'application/json'},body:JSON.stringify(body)}),
+   {DB,guestOnly:true,discordEnabled:true,discordUser:discord,adminDiscordId:admin});
+  assert.equal(result.status,status);return result.json();
+ };
+ const quests=(args={},code=200)=>call('/api/game?view=community',{panel:'quests',...args},code);
+ const before=await quests();
+ const cmd={op:'refresh',quest:before.quests.daily.list[1].id};
+ const response=await quests(cmd);
+ await quests(cmd,409);
+ assert.deepEqual((await quests()).quests,response.quests);
+ await quests({op:'refresh',quest:response.quests.daily.list[1].id},409);
+ await quests({op:'refresh',quest:response.quests.weekly.list[0].id},409);
+ await call('/api/admin/players',{action:'mana',amount:300,id,requestId:crypto.randomUUID()},403);
 });

@@ -2,7 +2,11 @@ import {ico} from './icons.js';
 import {setupPresence} from './presence.js';
 import {demonKeyDiscordBonus} from './demon-keys.js';
 
+const openWiki=target=>document.dispatchEvent(new CustomEvent('gdk-open-wiki',{detail:target}));
 const kindContent={
+ 'wiki-launch':['The GD Kingdom Wiki is here!','book',()=> 'Find cards, share a guide or ask for help. Tap to explore!'],
+ 'wiki-reply':['Someone replied in the Wiki','book',()=> 'Open the discussion to see the reply.'],
+ 'wiki-solved':['Your answer helped a player!','book',()=> 'Your reply was marked as the solution.'],
  'thanks-for-playing':['Thanks for playing!','demonKey',()=>'+10 Demon Keys added to your wallet.'],
  'friend-request':['Friend request','requests',name=>(name||'A player')+' sent you a friend request.'],
  'friend-accepted':['Friend added','friends',name=>(name||'A player')+' accepted your friend request.'],
@@ -41,11 +45,12 @@ function noticeItem(notice){
  link.className='notification-item';
  link.dataset.noticeId=notice.id;
  link.dataset.unread=String(!notice.read);
+ if(notice.wikiTarget)link.dataset.wiki=notice.wikiTarget;
  if(notice.tradeId)link.href='#trading/trade/'+notice.tradeId;
  else link.type='button';
  const social=notice.kind.startsWith('friend-');
  if(social)link.dataset.friends=notice.kind==='friend-request'?'requests':'friends';
- const art=social?'<img src="/interface-art/friends/'+icon+'.png" alt="">':ico(icon);
+ const art=notice.wikiTarget?'<img src="/assets/ui/card-index-book.webp" alt="">':social?'<img src="/interface-art/friends/'+icon+'.png" alt="">':ico(icon);
  link.innerHTML='<i class="notification-kind" aria-hidden="true">'+art+'</i><span class="notification-detail"><b></b><small></small><time></time></span>'+(!notice.read?'<mark aria-label="Unread"></mark>':'');
  link.querySelector('b').textContent=heading;
  link.querySelector('small').textContent=description(notice.playerName,notice.amount);
@@ -75,9 +80,12 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
  function announce(next){
   if(presence.quiet()){dismiss();return}
   if(document.hidden||panel.matches(':popover-open')||document.querySelector('dialog[open]'))return;
-  const recent=(seenData&&next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&n.kind.startsWith('friend-')))||
+  if(document.body.hasAttribute('data-boot')||document.getElementById('gameMain').hidden)return;
+  const recent=next.list.find(n=>n.wikiTarget&&!n.read&&!tabFlag('gdk-wiki:'+n.id))||
+   (seenData&&next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&n.kind.startsWith('friend-')))||
    next.list.find(n=>n.kind==='thanks-for-playing'&&!n.read&&n.id!==shownGift&&!tabFlag('gdk-thanks:'+n.id));
   if(!recent)return;
+  if(recent.wikiTarget)tabFlag('gdk-wiki:'+recent.id,true);
   if(recent.kind==='thanks-for-playing'){
    shownGift=recent.id;
    tabFlag('gdk-thanks:'+recent.id,true);
@@ -86,7 +94,7 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
   toast=noticeItem(recent).firstElementChild;
   toast.classList.add('friend-toast');
   toast.setAttribute('aria-live','polite');
-  toast.onclick=()=>{markRead({id:recent.id});if(toast.dataset.friends)openFriends(toast.dataset.friends);dismiss()};
+  toast.onclick=()=>{markRead({id:recent.id});if(toast.dataset.friends)openFriends(toast.dataset.friends);if(recent.wikiTarget)openWiki(recent.wikiTarget);dismiss()};
   document.body.append(toast);
   timer=setTimeout(dismiss,5500);
  }
@@ -189,6 +197,11 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
   panel.style.setProperty('--notice-right',Math.max(10,viewport.clientWidth-bounds.right)+'px');
   panel.style.setProperty('--notice-height',Math.max(120,viewport.clientHeight-top-10)+'px');
  }
+ const tryWelcome=()=>{
+  if(account&&state.list.some(n=>n.wikiTarget&&!n.read&&!tabFlag('gdk-wiki:'+n.id)))announce(state);
+ };
+ new MutationObserver(tryWelcome).observe(document.body,{attributes:true,attributeFilter:['data-boot']});
+ document.addEventListener('close',()=>setTimeout(tryWelcome,250),true);
  panel.addEventListener('beforetoggle',event=>{if(event.newState==='open'){dismiss();position();showStatus();refresh();}});
  panel.addEventListener('toggle',()=>{bell.setAttribute('aria-expanded',String(panel.matches(':popover-open')));});
  list.addEventListener('click',event=>{
@@ -197,6 +210,7 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
   result=null;
   if(link.dataset.unread==='true')markRead({id:Number(link.dataset.noticeId)});
   if(link.matches('a'))hide();
+  if(link.dataset.wiki){hide();openWiki(link.dataset.wiki)}
   if(link.dataset.friends){hide();openFriends(link.dataset.friends)}
  });
  readAll.addEventListener('click',()=>{result=null;markRead({through:state.list[0]?.id});});

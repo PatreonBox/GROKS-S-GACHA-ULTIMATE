@@ -38,7 +38,7 @@ const bar=(name,n,goal)=>`<div class="quest-goal"><span>${esc(name)}</span><b ti
 // supplied by a quest response or start an activity on the player's behalf.
 const destinations=new Map();
 for(const [keys,place,route] of [
- ['time xp moves strike pulse guard break ko campaign clean counter closer rainbow','Campaign','battle/campaign'],
+ ['time xp activeDays moves strike pulse guard break ko campaign clean counter closer rainbow','Campaign','battle/campaign'],
  ['arena','Arena','battle/arena'],['army armyKills series chapters','Army','battle/army'],
  ['taps coins','Coin Mine','economy/mine'],['mana gems stars','Kingdom','kingdom'],
  ['packs prints foil creators colors constellation','Coin Packs','gacha/packs'],
@@ -58,29 +58,44 @@ export function questDestination(goal){
 function questSteps(q){
  const steps=q.goals.map(g=>{
   const done=g.value>=g.target,where=questDestination(g);
-  const jump=done||!where?'':action('visit','Take me there','right',false,
+  const jump=done||q.locked||!where?'':action('visit','Take me there','right',false,
    `data-key="${esc(g.remaining||g.key)}" title="Open ${where.place}" aria-label="Take me there — ${where.place}"`);
   return `<div class="quest-step" data-done="${done}">${bar(g.label,g.value,g.target)}${jump}</div>`;
  }).join('');
- const claim=q.ready?action('claim',q.claimed?'Claimed':'Claim',q.claimed?'check':'claim',!q.claimed,
-  `data-quest="${esc(q.id)}" ${q.claimed?'disabled':''}`):'';
- return `<article class="quest-card" data-rank="${q.rank}" data-ready="${q.ready}" data-claimed="${q.claimed}">
+ const claim=q.locked?action('locked','Limit reached','lock',false,'disabled'):q.ready?
+  action('claim',q.claimed?'Claimed':'Claim',q.claimed?'check':'claim',!q.claimed,
+   `data-quest="${esc(q.id)}" ${q.claimed?'disabled':''}`):'';
+ const refresh=q.refreshAt==null?'':action('reroll','<span>Refresh</span>','retry',false,
+  `data-quest="${esc(q.id)}" data-until="${q.refreshAt}" title="Replace only this quest at the same difficulty" aria-label="Refresh ${esc(q.name)}"`);
+ return `<article class="quest-card" data-rank="${q.rank}" data-ready="${q.ready}" data-claimed="${q.claimed||q.locked}">
   <div class="quest-face"><img src="${cardFace(q.rank===5?'Hard Demon':q.difficulty)}" alt="">${esc(q.difficulty)}</div>
-  <div class="quest-heading"><h3>${esc(q.name)}</h3>${reward(q.reward)}</div>
+  <div class="quest-heading"><h3>${esc(q.name)}</h3>${reward(q.reward)}${refresh}</div>
   <div class="quest-objectives"><div>${steps}</div>${claim}</div></article>`;
 }
 function questList(data,page){
- const {list,reset}=data.quests[page];
+ const {list,reset,claimed,limit}=data.quests[page];
+ const tip=claimed>=limit?'All rewards claimed for this '+(page==='weekly'?'week':'day')+'!':
+  page==='weekly'?'Claim any 2 of 3. A battle turn, mine tap or game counts toward a play day.':
+  'Each slot refreshes separately every 6 hours. Claim to reveal more quests.';
  return `<div class="quest-reset">${icon('clock')} Resets <time data-reset="${reset}"></time>
-  <b>${list.filter(q=>q.claimed).length} / ${list.length} claimed</b></div>
+  <b>${claimed} / ${limit} claimed</b></div>
+  <p class="quest-tip">${tip}</p>
   <div class="quest-list">${list.map(questSteps).join('')}</div>`;
+}
+function joinButton(c,data){
+ if(c.id===data.clan?.id)return action('home','My clan','right',true);
+ if(data.clan)return '';
+ const reason=c.count>=c.capacity?'Full':!c.invited&&c.config.visibility!=='public'?'Invite only':
+  data.level<16?'Level '+data.level+' / 16':c.missing?.length?'Requirements unmet':'';
+ return action('join',reason||(c.invited?'Accept invite':'Join'),reason?'lock':null,!reason,
+  `data-id="${c.id}" ${reason?'disabled':''}`);
 }
 function browse(data,q){
  return `<form data-form="search" class="club-find"><label class="community-search">${icon('search')}<input name="q" aria-label="Find a clan" value="${esc(q)}" maxlength="40" placeholder="Find a clan"></label>
   <button class="primary">Search</button></form>
   <div class="club-cards">${data.list.map(c=>`<div>${hero(c)}<div class="club-entry">
-   <span>${Object.keys(minima).filter(k=>c.config[k]).map(k=>minima[k]+' '+compactStat(c.config[k])+'+').join(' · ')||'Level 16+'}</span>
-   ${c.id===data.clan?.id?action('home','My clan','right',true):!data.clan?action('join',c.invited?'Accept invite':'Join',null,true,`data-id="${c.id}" ${(!c.invited&&c.config.visibility!=='public')||c.count>=c.capacity||data.level<16?'disabled':''}`):''}
+   <span>${Object.keys(minima).filter(k=>c.config[k]).map(k=>'<span class="'+(c.missing?.includes(k)?'club-unmet':'')+'">'+minima[k]+' '+compactStat(c.config[k])+'+</span>').join(' · ')||(data.level<16?'Unlocks at level 16':c.config.visibility==='public'?'Open to join':'Invitation required')}</span>
+   ${joinButton(c,data)}
   </div></div>`).join('')||empty(q?'No matching clans':'No clans yet')}</div>`;
 }
 function members(c){
@@ -91,7 +106,7 @@ function members(c){
  </article>`).join('')}</div>`;
 }
 function benefitSheet(c,tiers,own,day){
- return `<div class="benefit-head">${action('back','Back','left')}<h3>${esc(c.name)} · Clan benefits</h3>
+ return `<div class="benefit-head">${action(own?'home':'back','Back','left')}<h3>${esc(c.name)} · Clan benefits</h3>
  ${own&&c.tier>0?action('collect',c.claimed?'Collected':'Collect daily','claim',!c.claimed,`data-day="${day}" ${c.claimed?'disabled':''}`):''}</div>
  <div class="benefit-grid">${tiers.map((t,i)=>`<article data-unlocked="${c.tier>=i}" data-active="${c.tier===i}">
  <h3>${badge(i)}${gdText('Level '+i,'gold')}<small>${c.tier===i?'Active':c.tier>i?'Reached':'Locked'}</small></h3>
@@ -112,7 +127,7 @@ function clanForm(c,level){
  <div class="club-fields club-min">${Object.entries(minima).map(([k,title])=>`<label>${title}<input type="number" name="${k}" min="0" step="1" value="${config[k]||0}" required></label>`).join('')}</div>
  ${c?.tier>=2?`<h3>${gdText('Clan banner','gold')}</h3><div class="banner-choices">${Object.entries(presets).map(([k,name])=>`<label data-banner="${k}"><input type="radio" name="banner" value="${k}" ${config.banner===k?'checked':''}>${name}</label>`).join('')}</div><label>Banner colors <input type="color" name="color" value="${esc(config.color||'#2847ac')}"></label>`:''}
  <div class="club-price">${edit?'':label(1500,'gem')+label(100000000,'coin')+label(3,'demonKey')}
- <button class="primary" ${level<16&&!edit?'disabled':''}>${gdText(edit?'Save settings':level<16?'Lvl 16+':'Create clan')}</button></div>
+ <button class="primary" ${level<16&&!edit?'disabled':''}>${gdText(edit?'Save settings':level<16?'Unlocks at level 16':'Create clan')}</button></div>
  ${edit?'':'<p>Start with 10 member slots. The creation fee is paid from your game wallet.</p>'}</form>`;
 }
 function settingsPage(data){
@@ -144,17 +159,17 @@ function confirmAction(text,required=''){
  });
 }
 export function openCommunity(panel,call,sound){
- if(document.querySelector('#communityPreview[open]'))return;
+ if(document.querySelector('#gameCommunity[open]'))return;
  const box=document.createElement('dialog'),quests=panel==='quests';
- box.id='communityPreview';box.className='gd-list-board community-dialog';
+ box.id='gameCommunity';box.className='gd-list-board community-dialog';
  box.setAttribute('aria-label',quests?'Quests':'Clans');
  box.innerHTML=`<header><h2>${quests?'<span class="quest-scroll"></span>':icon('shield')}${gdText(quests?'Quests':'Clans')}</h2>
- <small>Owner preview</small><button type="button" class="iconbtn" data-act="close" aria-label="Close">${ico('x')}</button></header>
+ <small>${quests?'Challenge board':'Clan hall'}</small><button type="button" class="iconbtn" data-act="close" aria-label="Close">${ico('x')}</button></header>
  <nav class="community-tools"></nav><div class="community-content">Loading…</div>
- <footer><span role="status"></span>${action('refresh','Refresh','retry')}</footer>`;
+ <footer><span role="status"></span>${quests?'<span class="quest-scale"></span>':action('refresh','Refresh','retry')}</footer>`;
  document.body.append(box);box.showModal();
  const $=s=>box.querySelector(s),content=$('.community-content'),notice=$('[role=status]');
- let data,page=quests?'daily':'',lastPage='',q='',target,member,busy=false,chatLoading=false,nextPoll=0,deadline=0;
+ let data,page=quests?'daily':'',lastPage='',q='',target,member,busy=false,chatLoading=false,nextPoll=0,deadline=0,receivedAt=0,chatVersion=0;
  const fail=e=>{notice.textContent=e.message;sound?.playGameReady?.('buildError',{level:.7});};
  function paint(){
   const c=data.clan;
@@ -163,7 +178,11 @@ export function openCommunity(panel,call,sound){
     ['browse','Search','search'],...(!c?[['create','Create','addCopy']]:[])];
   if(!tabs.some(([key])=>key===page)&&!['manage','detail'].includes(page))page=tabs[0][0];
   $('nav').innerHTML=tabs.map(([id,title,art])=>tab(id,title,art,page===id)).join('');
-  if(quests)content.innerHTML=questList(data,page);
+  if(quests){
+   content.innerHTML=questList(data,page);
+   const board=data.quests[page];
+   $('.quest-scale').textContent='Lv '+board.level+' · +'+board.bonus+'% XP & diamonds';
+  }
   else if(page==='browse')content.innerHTML=browse(data,q);
   else if(page==='create')content.innerHTML=clanForm(null,data.level);
   else if(page==='detail')content.innerHTML=benefitSheet(target,data.tiers,false);
@@ -176,7 +195,7 @@ export function openCommunity(panel,call,sound){
   else if(page==='chat'){
    content.innerHTML=`<div class="club-chat" role="log" aria-live="polite"></div>
     <form data-form="chat" class="club-find"><input name="message" required maxlength="240" placeholder="Message your clan" aria-label="Message"><button class="primary">Send</button></form>`;
-   poll();
+   nextPoll=0;if(!busy)poll();
   }
   deadline=Number($('time')?.dataset.reset||0);
   if(page!==lastPage)content.scrollTop=0;
@@ -187,7 +206,7 @@ export function openCommunity(panel,call,sound){
   const log=$('.club-chat');
   if(!log)return;
   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<44;
-  const key=rows.map(row=>row.id).join(',');
+  const key=JSON.stringify(rows.map(row=>[row.id,row.sent,row.body]));
   if(log.dataset.key===key)return;
   log.dataset.key=key;
   log.innerHTML=rows.map(row=>`<article>${nametag({name:row.name,id:row.player})}<small>${new Date(row.sent).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small>
@@ -195,42 +214,55 @@ export function openCommunity(panel,call,sound){
   if(bottom)log.scrollTop=log.scrollHeight;
  }
  async function poll(){
-  if(chatLoading||page!=='chat'||!box.open||document.hidden)return;
+  if(busy||chatLoading||page!=='chat'||!box.open||document.hidden)return;
+  const version=chatVersion;
   chatLoading=true;nextPoll=Date.now()+7000;
-  try{const response=await call({panel,op:'chat',clan:data.clan.id});if(!busy&&page==='chat')history(response.chat);}
-  catch(e){if(page==='chat')notice.textContent=e.message;}
+  try{const response=await call({panel,op:'chat',clan:data.clan.id});if(!busy&&page==='chat'&&version===chatVersion)history(response.chat);}
+  catch(e){if(page==='chat'&&version===chatVersion)notice.textContent=e.message;}
   finally{chatLoading=false;}
  }
+ const serverTime=()=>data?.serverNow!=null?data.serverNow+performance.now()-receivedAt:Date.now();
  function tick(){
   if(!box.open||document.hidden||busy)return;
-  const now=Date.now();
-  if(page==='chat'&&now>=nextPoll)poll();
-  if(deadline&&$('time')){
-   const secs=Math.max(0,Math.ceil((deadline-now)/1000));
-   const days=Math.floor(secs/86400);
-   $('time').textContent='in '+(days?days+'d ':'')+Math.floor(secs/3600)%24+'h '+Math.floor(secs/60)%60+'m '+secs%60+'s';
-   if(!secs){deadline=0;run();}
+  if(page==='chat'&&Date.now()>=nextPoll)poll();
+  if(!quests||!deadline)return;
+  const now=serverTime();
+  const secs=Math.max(0,Math.ceil((deadline-now)/1000));
+  const days=Math.floor(secs/86400);
+  $('time').textContent='in '+(days?days+'d ':'')+Math.floor(secs/3600)%24+'h '+Math.floor(secs/60)%60+'m '+secs%60+'s';
+  for(const button of box.querySelectorAll('[data-act="reroll"]')){
+   const left=Math.max(0,Math.ceil((Number(button.dataset.until)-now)/1000));
+   button.disabled=left>0;
+   const label=left?[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':'):'Refresh';
+   if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label;
   }
+  if(!secs){deadline=0;run();}
  }
  async function run(op='read',values={},goto='',message=''){
   if(busy)return;
-  busy=true;notice.textContent='';box.setAttribute('aria-busy','true');
+  busy=true;chatVersion++;notice.textContent='';box.setAttribute('aria-busy','true');
   try{
    const response=await call({panel,op,q,clan:data?.clan?.id,...values});
    if(!box.open)return;
    if(op==='chat'){
     history(response.chat);
     const field=$('[name=message]');
-    if(field){field.value='';field.focus();}
+    if(field){if(field.value===values.message)field.value='';field.focus();}
    }else{
-    data=response;
+    data=response;receivedAt=performance.now();
     if(goto)page=goto;
     paint();
     if(op==='claim'||op==='collect')sound?.playGameReady?.('gdAchievement',{level:.55});
    }
-   notice.textContent=message;
-  }catch(e){fail(e);}
-  finally{busy=false;box.removeAttribute('aria-busy');if(deadline>Date.now())tick();}
+   const paid=response.paid;
+   notice.textContent=paid?'Claimed! +'+paid.xp+' XP · +'+paid.gems+' diamonds · +'+paid.keys+' keys':message;
+  }catch(e){
+   fail(e);
+   // A second tab may have replaced or claimed this ID. Re-read once without retrying the mutation.
+   if(quests&&op!=='read'&&box.open)queueMicrotask(()=>run('read',{},page,e.message));
+   else if(quests&&box.open)notice.append(' ',document.createRange().createContextualFragment(action('refresh','Retry','retry')));
+  }
+  finally{busy=false;box.removeAttribute('aria-busy');if(deadline>serverTime())tick();}
  }
  box.onsubmit=async event=>{
   event.preventDefault();
@@ -267,6 +299,14 @@ export function openCommunity(panel,call,sound){
    sound?.play?.('select');
    box.close();
    location.hash=destination.route;
+   return;
+  }
+  if(act==='reroll'&&quests){
+   const item=data.quests.daily.list.find(q=>q.id===quest);
+   if(!item||item.refreshAt==null||item.refreshAt>serverTime())return;
+   const warning=item.goals.some(g=>g.value>0)?' Progress on this quest will reset.':'';
+   if(await confirmAction('Replace '+item.name+' with another '+item.difficulty+' quest?'+warning+' Only this slot will have a 6-hour cooldown.'))
+    run('refresh',{quest},'daily','Quest replaced!');
    return;
   }
   if(act==='claim')return run('claim',{quest},page,'Quest reward collected!');

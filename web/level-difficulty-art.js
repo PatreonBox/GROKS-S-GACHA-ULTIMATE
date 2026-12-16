@@ -4,6 +4,17 @@ import {arenaParticleAtlas} from './arena-particles.js';
 const ratioLimit=1.65;
 const glows=['#a9defe','#81ddff','#9ef66d','#ffe78c','#ffb664','#e9b7ff','#f0acff','#fff281','#ffc973','#ff8ddb','#ffcb7b','#c6a6ff'];
 export const difficultyBurstDuration=event=>event.combo>1?1060:780;
+const impactMs=165;
+
+// Stretch along the tangent as the normal compresses. The contact point
+// stays anchored and the actual colliders, aim and saved board stay circular.
+function impactPose(piece,hit,elapsed){
+ const t=Math.max(0,(elapsed-hit.at)/impactMs);
+ const wave=t<.2?Math.sin(t*Math.PI*2.5):Math.cos((t-.2)*Math.PI*1.5)*((1-t)/.8)**2;
+ const squeeze=wave*hit.amount;
+ const offset=squeeze*difficultyFaces[piece.tier].radius;
+ return {...piece,x:piece.x-hit.nx*offset,y:piece.y-hit.ny*offset,axis:hit.axis,stretch:1-squeeze};
+}
 
 function shadedToken(face){
  const token=document.createElement('canvas');
@@ -59,6 +70,13 @@ function drawBurst(ctx,event,elapsed,smoke){
 export function createDifficultyArt(field){
  const canvas=field.querySelector('.difficulty-ink'),modelCanvas=field.querySelector('.difficulty-model');
  const ctx=canvas.getContext('2d'),sprites=difficultyFaces.map(shadedToken);
+ const impacts=new Map();
+ function impact(id,nx,ny,speed,at){
+  if(speed<1.8)return;
+  const last=impacts.get(id),amount=Math.min(.08,speed*.0065);
+  if(last&&at-last.at<55&&amount<=last.amount)return;
+  impacts.set(id,{nx,ny,axis:Math.atan2(ny,nx),amount,at});
+ }
  let previous,world,closed=false,lastFrame=null,reframing=false;
  const view={left:-difficultySideRoom,width:difficultySceneWidth,top:0,bottom:difficultySpillFloor};
  const smoke=new Image();
@@ -70,8 +88,10 @@ export function createDifficultyArt(field){
   return sprite;
  });
  function token(piece,opacity=1){
-  const {x,y,tier,angle,scale=1}=piece,{radius}=difficultyFaces[tier],print=prints[tier];
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.globalAlpha=opacity;
+  const {x,y,tier,angle,scale=1,stretch=1,axis=angle}=piece,{radius}=difficultyFaces[tier],print=prints[tier];
+  ctx.save();ctx.translate(x,y);ctx.rotate(axis);ctx.scale(scale*stretch,scale/stretch);
+  if(axis!==angle)ctx.rotate(angle-axis);
+  ctx.globalAlpha=opacity;
   ctx.drawImage(sprites[tier],-radius,-radius,radius*2,radius*2);
   if(print.naturalWidth){
    const w=radius*1.53,h=w*print.naturalHeight/print.naturalWidth;
@@ -122,7 +142,13 @@ export function createDifficultyArt(field){
    if(q>=.4&&!state.pieces.some(piece=>piece.id===event.id))
     token({...event,angle:0,scale},.76*(1-q));
   }
-  const pieces=grow.size?state.pieces.map(p=>grow.has(p.id)?{...p,scale:grow.get(p.id)}:p):state.pieces;
+  if(state.steady)impacts.clear();
+  for(const [id,hit] of impacts)if(state.elapsed-hit.at>=impactMs)impacts.delete(id);
+  const pieces=grow.size||impacts.size?state.pieces.map(p=>{
+   const hit=impacts.get(p.id);
+   const pose=hit?impactPose(p,hit,state.elapsed):p;
+   return grow.has(p.id)?{...pose,scale:grow.get(p.id)}:pose;
+  }):state.pieces;
   let modeled=false;
   if(world){
    try{modeled=world.draw(pieces,w,h,view);}catch{fallback();}
@@ -157,7 +183,8 @@ export function createDifficultyArt(field){
   world=difficultyWorld(modelCanvas,()=>{if(previous)draw(previous);});
   if(previous)draw(previous);
  }).catch(()=>{});
- return {draw,get reframing(){return reframing},worldY:fraction=>view.top+fraction*(view.bottom-view.top),worldX:fraction=>view.left+fraction*view.width,destroy(){
+ return {draw,impact,clearImpacts(){impacts.clear()},get animating(){return reframing||impacts.size>0},
+  worldY:fraction=>view.top+fraction*(view.bottom-view.top),worldX:fraction=>view.left+fraction*view.width,destroy(){
   closed=true;resize.disconnect();modelCanvas.removeEventListener('webglcontextlost',contextLost);fallback();
  }};
 }

@@ -6,9 +6,8 @@ import {gemBalance,gemTenths} from '../web/card-economy.js';
 import {changeCoins} from '../web/coin-economy.js';
 import {settleMine} from '../web/mine-economy.js';
 import {playerProgress} from '../web/player-progression.js';
-import {dayMs,syncQuests,questView,claimQuest} from './quests.mjs';
+import {dayMs,syncQuests,questView,claimQuest,refreshQuest} from './quests.mjs';
 
-export const comingSoon='Coming soon in 110 Members in our server!';
 export const tiers=[
  {level:0,elo:0,power:0,xp:2,coins:3,keys:0,gems:0,boost:0},
  {level:50,elo:2000,power:1e9,xp:5,coins:5,keys:0,gems:20,boost:10},
@@ -59,13 +58,22 @@ export function refreshTier(sql,id,w,power,now){
  if(!clan)return applyTier(w,-1,now);
  const members=roster(sql,clan);
  Object.assign(members.find(m=>m.id===id),{level:playerProgress(w.playerXp).level,power:power||0});
- applyTier(w,threshold(totals(members)),now);
+ const tier=threshold(totals(members)),changed=w.clanBonus?.tier!==tier;
+ applyTier(w,tier,now);
+ if(changed)return clan;
 }
 function save(sql,player,w,now){
  sql.prepare('UPDATE game_profiles SET wallet=?,ranking_xp=?,revision=revision+1,updated_at=? WHERE player_id=?')
   .run(serializeWallet(w),w.playerXp||0,now,player);
 }
-function syncMembers(sql,clan,now){
+// Settle the departing member while their previous mine rate is still valid.
+// The clan_exit trigger then removes the bonus atomically with membership.
+function settleDeparture(sql,id,w,now){
+ if(!w.clanBonus)return;
+ settleMine(w,now);
+ save(sql,id,w,now);
+}
+export function syncMembers(sql,clan,now){
  const members=roster(sql,clan),tier=threshold(totals(members));
  for(const m of members){
   const w=JSON.parse(sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(m.id).wallet);
@@ -107,7 +115,7 @@ function deduct(w,gems,coins=0,keys=0){
 }
 const current=(sql,id)=>sql.prepare('SELECT c.*,m.role FROM game_clan_members m JOIN game_clans c ON m.clan=c.id WHERE m.player=?').get(id);
 
-// Called only after authenticated game owner verification, inside BEGIN IMMEDIATE.
+// Requires community access and a signed-in player, inside BEGIN IMMEDIATE.
 export function communityRequest(sql,owner,body,now=Date.now()){
  const {panel,op='read'}=body;
  const row=sql.prepare('SELECT player_id,revision,wallet,collection_power FROM game_profiles WHERE owner=?').get(owner);
@@ -135,13 +143,17 @@ export function communityRequest(sql,owner,body,now=Date.now()){
  if(panel==='quests'){
   const before=JSON.stringify(w.questBook);
   const state=syncQuests(w,id,now);
-  if(op==='claim')claimQuest(w,body.quest);
+  const priorTier=w.clanBonus?.tier;
+  let paid;
+  if(op==='claim')paid=claimQuest(w,body.quest,now);
+  else if(op==='refresh')refreshQuest(w,body.quest,now);
   else if(op!=='read')reject('Unknown quest action.');
   if(before!==JSON.stringify(state)){
    if(mine)refreshTier(sql,id,w,row.collection_power,now);
    save(sql,id,w,now);
+   if(mine&&priorTier!==w.clanBonus?.tier)syncMembers(sql,mine.id,now);
   }
-  view={quests:questView(state)};
+  view={quests:questView(state),serverNow:now,...(paid?{paid}:{})};
  }else if(panel==='clans'){
   if(op==='create'||op==='join'){
    if(mine)reject('Leave your current clan first.',409);
@@ -171,8 +183,9 @@ export function communityRequest(sql,owner,body,now=Date.now()){
    const clan=mine.id,rank=roles.indexOf(mine.role),info=describe(sql,mine,id,now,true);
    if(op==='leave'){
     if(rank===4&&info.count>1)reject('Transfer ownership before leaving.',409);
+    if(rank===4&&body.confirm!==mine.name)reject('Type the clan name to disband.');
+    settleDeparture(sql,id,w,now);
     if(rank===4){
-     if(body.confirm!==mine.name)reject('Type the clan name to disband.');
      sql.prepare('DELETE FROM game_clans WHERE id=?').run(clan);
     }else sql.prepare('DELETE FROM game_clan_members WHERE player=?').run(id);
    }else if(op==='settings'){
@@ -200,6 +213,8 @@ export function communityRequest(sql,owner,body,now=Date.now()){
     const target=info.members.find(m=>m.id===body.player);
     permit(rank>=2&&target&&roles.indexOf(target.role)<rank);
     if(op==='kick'){
+     const departing=sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(target.id);
+     settleDeparture(sql,target.id,JSON.parse(departing.wallet),now);
      sql.prepare('DELETE FROM game_clan_members WHERE player=?').run(target.id);
     }else if(op==='transfer'){
      permit(rank===4&&body.confirm===mine.name);
@@ -218,15 +233,19 @@ export function communityRequest(sql,owner,body,now=Date.now()){
   }
   const joined=current(sql,id);
   const clan=joined?describe(sql,joined,id,now,true):null;
-  if(clan&&op==='read'&&w.clanBonus?.tier!==clan.tier){
-   applyTier(w,clan.tier,now);save(sql,id,w,now);
-  }
+  if(clan&&op==='read'&&w.clanBonus?.tier!==clan.tier)syncMembers(sql,clan.id,now);
   const search=clean(body.q??'',40);
   const list=sql.prepare(`SELECT c.* FROM game_clans c LEFT JOIN game_clan_invites i ON c.id=i.clan AND i.player=? AND i.expires>?
-   WHERE (json_extract(c.settings,'$.visibility')!='private' OR i.player IS NOT NULL OR c.owner=?)
-   AND instr(lower(c.name),lower(?))>0 ORDER BY i.expires DESC,c.created_at DESC LIMIT 30`).all(id,now,id,search);
-  view={player:id,level,day,tiers,clan,list:list.map(item=>describe(sql,item,id,now))};
- }else reject('Unknown preview.');
+   WHERE (json_extract(c.settings,'$.visibility')!='private' OR i.player IS NOT NULL OR c.id=?)
+   AND instr(lower(c.name),lower(?))>0 ORDER BY i.expires DESC,c.created_at DESC LIMIT 30`).all(id,now,clan?.id??'',search);
+  const me={level,power:row.collection_power||0,tower:w.kingdom?.towerLevel||1,
+   elo:sql.prepare('SELECT elo FROM game_pvp_players WHERE player_id=?').get(id)?.elo||0};
+  view={player:id,level,day,tiers,clan,list:list.map(item=>{
+   const card=describe(sql,item,id,now);
+   const missing=stats.filter(key=>me[key]<card.config[key]);
+   return {...card,missing};
+  })};
+ }else reject('Choose Quests or Clans.');
  const updated=sql.prepare('SELECT revision,wallet FROM game_profiles WHERE player_id=?').get(id);
  if(updated.revision!==row.revision&&!(panel==='quests'&&op==='read')){
   view.wallet=JSON.parse(updated.wallet);view.saveRevision=updated.revision;

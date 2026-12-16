@@ -146,23 +146,23 @@ export function sawDeckSupports(floor,distance,x,run){
 }
 
 // Reserve the takeoff, all possible landing points and enough room to see the next obstacle.
-export function sawObstaclePosition(distance,seed,reach,secondRow,flat,version=terrainSawRunVersion){
+export function sawObstaclePosition(distance,seed,reach,secondRow,flat,version=terrainSawRunVersion,clearance=0){
  for(;;){
   let end=distance+secondRow+reach;
   for(let sector=Math.floor((distance-reach)/length);sector*length<=end;sector++){
    const {points,gap}=sectorPiece(sector,seed,version);
    const bridge=bridgeIn(sector,seed,version);
-   const lead=bridge?.twin?900:140,exit=bridge?.twin?815:210;
+   const lead=bridge?.twin?900:Math.max(140,clearance),exit=bridge?.twin?815:Math.max(210,clearance);
    if(bridge&&end>=bridge.start-lead&&distance-reach<bridge.end+exit){
     distance=bridge.end+exit+reach;end=distance+secondRow+reach;
    }
    const hole=laneHole(sector,seed,version);
-   if(hole&&end>=hole.start-162&&distance-reach<hole.end+210){
-    distance=hole.end+210+reach;end=distance+secondRow+reach;
+   if(hole&&end>=hole.start-Math.max(162,clearance)&&distance-reach<hole.end+Math.max(210,clearance)){
+    distance=hole.end+Math.max(210,clearance)+reach;end=distance+secondRow+reach;
    }
    if(gap===undefined)continue;
    const launch=sector*length+points[gap][0],clear=launch+(sectorPiece(sector,seed,version).boost?flightLength+1320:version>=segmentedSawRunVersion?1450:1160);
-   if(end<launch-232||distance-reach>=clear)continue;
+   if(end<launch-Math.max(232,clearance)||distance-reach>=clear)continue;
    distance=clear+reach;end=distance+secondRow+reach;
   }
   if(!flat)return distance;

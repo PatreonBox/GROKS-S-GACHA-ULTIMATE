@@ -28,12 +28,18 @@ export function updateDifficultyRun(run,card,now){
    run.board=migrate(run.board);
    for(const snapshot of run.history)snapshot.board=migrate(snapshot.board);
   }
-  run.undos=run.undone?0:1;
-  run.hammers=run.bigger=run.boostLeft=0;
-  delete run.undone;
+  if(run.version<6){
+   run.undos=run.undone?0:1;
+   run.hammers=run.bigger=run.boostLeft=0;
+   delete run.undone;
+   run.seq++;
+  }else{
+   // Version 6 already has tools and rewind history. Invalidate old clients
+   // without consuming a move, unlocking an early finish or resetting charges.
+   run.token=crypto.randomUUID();
+  }
   run.simulatedAt=now;
   run.version=difficultyMergeVersion;
-  run.seq++;
  }
  if(card){run.levelCap=cardLevelCap(card.row[6]);run.masteryCap=trainingCapacity(card.row);}
 }

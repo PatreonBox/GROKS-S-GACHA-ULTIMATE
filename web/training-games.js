@@ -7,7 +7,7 @@ import {createDrillViewport} from './drill-world-view.js';
 import {drillTypes} from './card-skills.js';
 import {starterCube} from './cube-catalog.js';
 import {helpButton,installMinigameGuide,drillGuide} from './minigame-guide.js';
-import {activeDrillGate,activeDrillPace,drillPace,drillStep,drillVersion,makeDrill,stepDrill} from './drill-physics.js';
+import {activeDrillGate,activeDrillPace,drillPace,sawSpeedLimit,portalSpeedLimit,drillStep,drillVersion,makeDrill,stepDrill} from './drill-physics.js';
 
 import {seededRandom,drillInput} from './game-replay.js';
 
@@ -17,7 +17,7 @@ import {compactStat as compact} from './display-numbers.js';
 const leftKeys=new Set(['ArrowLeft','KeyA']),rightKeys=new Set(['ArrowRight','KeyD']);
 const instructions={
  spike:'Hold Space or Charge. Release at the gold notch when the wall enters range.',
- saw:'Use A/D to steer or your mouse!',
+ saw:'Steer with A/D, the arrow keys or your pointer.',
  endurance:'Use A/D or tap Left, Center or Right to cross through a lit portal.'
 };
 import {arcadeSettingsButton} from './arcade-settings.js';
@@ -43,6 +43,9 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
  const field=dialog.querySelector('.drill-stage'),actions=dialog.querySelector('.drill-actions'),label=dialog.querySelector('.drill-foot strong');
  field.dataset.drill=kind;
  const pad=dialog.querySelector('.drill-touch'),banner=dialog.querySelector('[data-banner]'),score=dialog.querySelector('[data-score]'),speed=dialog.querySelector('[data-speed]'),record=dialog.querySelector('[data-best]');
+ const speedLimit=saw?sawSpeedLimit:portal?portalSpeedLimit:Infinity;
+ const baseSpeed=drillPace(kind,0).speed;
+ let lastPercent=-1;
  const meter=dialog.querySelector('.forge-charge'),meterLabel=dialog.querySelector('[data-forge-state]');
  const gravity=dialog.querySelector('[data-gravity]');
  const summary=dialog.querySelector('.drill-summary');
@@ -80,11 +83,19 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
   }
   const pace=activeDrillPace(run),gate=activeDrillGate(run);
   setGdText(score,compact(run.score)+' cleared');
-  setGdText(speed,Math.round(pace.speed/drillPace(kind,0).speed*100)+'% speed');
+  const percent=Math.floor(pace.speed/baseSpeed*100+1e-7);
+  const capped=pace.speed>=speedLimit;
+  if(percent!==lastPercent||speed.classList.contains('at-limit')!==capped){
+   lastPercent=percent;
+   setGdText(speed,percent+(capped?'% MAX':'% speed'));
+   speed.classList.toggle('at-limit',capped);
+   if(!forge)speed.style.setProperty('--pace',Math.min(1,pace.speed/speedLimit).toFixed(4));
+  }
+  if(saw)speed.classList.toggle('launch',run.launchAt!==undefined);
   setGdText(record,'Best '+compact(Math.max(best,run.score)));
   if(gravity){
    gravity.hidden=!run.inverted||phase!=='running';
-   speed.hidden=record.hidden=phase==='running';
+   record.hidden=phase==='running'&&field.clientWidth<360;
   }
   const inRange=(gate.distance-run.dist)/pace.speed<=pace.strike;
   if(forge){
@@ -96,7 +107,7 @@ export function openDrill({kind,getWallet,applyWallet,name,best=0,sound,onStart,
   }
   let caption='';
   if(phase==='saving'&&bankReason==='crash')caption=run.failure==='fall'?'Saw you later!':portal&&run.inverted?'Clamped!':'Run ended';
-  else if(phase==='running'&&run.launchAt!==undefined)caption='3x Boost!';
+  else if(phase==='running'&&run.launchAt!==undefined)caption=capped?'Max speed!':'3x Boost!';
   else if(phase==='running'&&run.time-flashAt<.45&&run.lastGate)caption=run.lastGate.quality==='perfect'?'Perfect':'Clear';
   banner.hidden=!caption;
   if(caption)setGdText(banner,caption);

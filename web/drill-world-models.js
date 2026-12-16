@@ -1,7 +1,7 @@
 import {paintDrillDeath} from './drill-appearance.js';
 import {drawDrillBlock} from './drill-block.js';
 import {drawDrillSpike} from './drill-spike.js';
-import {activeDrillPace,drillDepth,drillLanes,drillPace,drillViewScale,portalSlot,sawEdge,sawPassage,sawRadius,sawWallSize,sawWheelDepth,sawWheelHeight} from './drill-physics.js';
+import {activeDrillPace,drillSightline,drillLanes,drillViewScale,portalSlot,sawEdge,sawPassage,sawRadius,sawWallSize,sawWheelDepth,sawWheelHeight} from './drill-physics.js';
 
 import {forgeImpactAge,paintForgeFracture,paintForgeHammer} from './drill-forge-effects.js';
 
@@ -90,12 +90,12 @@ function forgeGate(g,gate,y,run,next,pace,texture,strike,clock,reduce){
 }
 export function paintDrillWorld(g,run,reduce=false,sprites={},visual={}){
  const {kind,time,x}=run,pace=activeDrillPace(run),speed=pace.speed;
- const depthScale=drillViewScale(drillPace(kind,time).speed);
+ const depthScale=drillViewScale(speed,run),depth=drillSightline(speed,run);
  const {strike,actor,deathAge}=visual,clock=visual.clock??time;
  let next=true;
  for(const gate of run.gates){
   const y=(run.dist-gate.distance)*depthScale;
-  if(y<-drillDepth)continue;
+  if(y<-depth)continue;
   if(kind==='saw')sawGate(g,gate,y,pace.opening,sawEdge(run),sprites);
   if(kind==='endurance')laneGate(g,gate,y,sprites.portals,gate.inverted??run.inverted,sprites.spike);
   if(kind==='spike')forgeGate(g,gate,y,run,next,pace,sprites.spike,strike,clock,reduce);

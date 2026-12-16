@@ -15,7 +15,7 @@ const updates = typeof window !== 'undefined' && typeof BroadcastChannel === 'fu
 let opening;
 let legacy;
 let discordRequired=false;
-let canAdmin=false;
+let canAdmin=false,canCommunity=false;
 export const isGameOwner=()=>canAdmin;
 let banState=null;
 let notifications;
@@ -98,6 +98,16 @@ export function gameSession() {
    .catch(error => { opening = null; throw error; });
  }
  return opening;
+}
+
+export async function wikiAction(body,signal){
+ await gameSession();
+ if(sandbox||banState)throw Error('Sign in to GD Kingdom to open the wiki.');
+ const timeout=AbortSignal.timeout(15000);
+ const data=await exchange('/api/game?view=wiki',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+  signal:signal?AbortSignal.any([signal,timeout]):timeout});
+ if(body.request)updates?.postMessage('wiki');
+ return data;
 }
 
 export async function gameRead(view,params={},signal) {
@@ -219,8 +229,10 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  banState=banned?banKey(bannedUntil):null;
  discordRequired=Boolean(requiresSignIn);
  canAdmin=Boolean(signedIn&&admin&&!banned);
+ canCommunity=Boolean(signedIn&&!locked&&!sandbox);
+ if(!canCommunity)document.getElementById('gameCommunity')?.close();
  const questLabel=document.querySelector('[data-quest-label]');
- if(questLabel)questLabel.textContent=canAdmin?'View quests':'Coming soon';
+ if(questLabel)questLabel.textContent=canCommunity?'View quests':'Sign in';
  for(const button of document.querySelectorAll('[data-open-admin]'))button.hidden=!canAdmin;
  const adminPanel=document.getElementById('adminTools');
  if(!canAdmin&&adminPanel.open)adminPanel.close();
@@ -237,6 +249,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
   if(!packStockKnown){packPresenceVersion++;clearTimeout(packPresenceTimer);}
   else if(!hadStock)schedulePackPresence();
  }
+ document.getElementById('kingdomWikiButton').hidden=!signedIn||locked||!!sandbox;
  document.body.dataset.account=locked?'locked':'ready';
  if(wallet||locked)enablePlaytime?.(Boolean(!locked&&!waitingForDisclaimer&&wallet&&!sandbox&&!Object.hasOwn(wallet.achievements||{},noLiferAchievement)));
  friends?.setAccount(Boolean(!sandbox&&signedIn&&!locked&&accountProvider==='discord'),wallet);
@@ -302,18 +315,21 @@ async function communityCall(input){
  };
  return input.op==='chat'?request():queue(request);
 }
+export async function showCommunity(panel,sound){
+ if(!canCommunity){buildNotice('Sign in to open quests and clans.',sound);return;}
+ try{
+  const {openCommunity}=await import('./community.js');
+  if(canCommunity)openCommunity(panel,communityCall,sound);
+ }catch(error){buildNotice(error.message,sound);}
+}
 export function setupGameAdmin(sound){
  document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-community]');
   if(!button)return;
   event.preventDefault();
-  if(!canAdmin){buildNotice('Coming soon in 110 Members in our server!',sound);return;}
   button.disabled=true;
-  try{
-   const {openCommunity}=await import('./community.js');
-   openCommunity(button.dataset.community,communityCall,sound);
-  }catch(error){buildNotice(error.message,sound);}
-  finally{button.disabled=false;}
+  try{await showCommunity(button.dataset.community,sound)}
+  finally{button.disabled=false}
  });
  setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
   market:command=>command?queue(()=>submit('/api/game?view=admin-market',command)):
@@ -386,7 +402,7 @@ if (typeof document !== 'undefined') {
  const profileError=url.searchParams.get('discord_profile');
  const membershipResult=url.searchParams.get('discord_membership');
  const status=document.getElementById('gameSaveNotice');
- const noticeRoute='/api/game?view=notifications';
+ const noticeRoute='/api/game?view=notifications&wiki=1';
  notifications=setupNotifications({membershipResult,openFriends:target=>friends.open(target),
   leave:presence=>navigator.sendBeacon(noticeRoute,new Blob([JSON.stringify({presence})],{type:'application/json'})),
   load:async presence=>{
