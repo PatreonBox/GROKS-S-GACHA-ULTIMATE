@@ -100,6 +100,20 @@ function collect(dir){
  }
 }
 collect('web');
+// Analysis runs locally after the match. Never send the game to an engine API.
+const analysisPath='/owner/analysis/';
+const analysis=await build({entryPoints:['client/game-analysis.js'],bundle:true,write:false,
+ platform:'browser',format:'esm',target:'es2022',minify:true});
+pack(analysisPath+'moves.js','text/javascript','br',brotliCompressSync(analysis.outputFiles[0].contents));
+for(const ext of ['js','wasm']){
+ const file='stockfish-18-lite-single.'+ext;
+ pack(analysisPath+file,ext==='js'?'text/javascript':'application/wasm',null,fs.readFileSync('node_modules/stockfish/src/'+file));
+}
+pack(analysisPath+'licenses.txt','text/plain; charset=utf-8',null,Buffer.from([
+ 'Stockfish.js 18 Lite Single · https://github.com/nmrugg/stockfish.js/tree/v18.0.0',
+ fs.readFileSync('node_modules/stockfish/AUTHORS','utf8'),fs.readFileSync('node_modules/stockfish/Copying.txt','utf8'),
+ 'chess.js 1.4.0',fs.readFileSync('node_modules/chess.js/LICENSE','utf8')
+].join('\n')));
 // Keep the conventional fallback in sync with the site's PNG. An ICO can
 // contain the original PNG bytes verbatim, with a single directory entry.
 const icon=fs.readFileSync('web/interface-art/branding/winter-icon.png');
@@ -192,7 +206,12 @@ export default {async fetch(request,env){
  if(key.endsWith('.webp')&&!Object.hasOwn(assets,key))key=key.slice(0,-5)+'.avif';
  const canManage=env?.discordEnabled&&/^[0-9]{17,20}$/.test(env.adminDiscordId||'')&&env.discordUser===env.adminDiscordId;
  if(key==='/index.html'&&canManage)key='/owner/index.html';
- if(ownerRoute(key)&&!canManage)return new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
+ const unavailable=()=>new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
+ if(ownerRoute(key)&&!canManage)return unavailable();
+ if(key.startsWith('/owner/analysis/')){
+  const match=env.DB?.immediate(sql=>sql.prepare("SELECT json_extract(state,'$.game.end.at') AS finished FROM game_board_matches JOIN game_profiles USING(player_id) WHERE owner=?").get('discord:'+env.discordUser));
+  if(!match?.finished)return unavailable();
+ }
  const data=Object.prototype.hasOwnProperty.call(assets,key)?assets[key]:null;
  if(!data)return new Response('Page not found',{status:404});
  const media=/\\.(mp3|ogg|mp4)$/.test(key);

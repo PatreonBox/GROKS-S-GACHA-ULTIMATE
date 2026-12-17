@@ -12,3 +12,13 @@ export const names={p:'Cube',n:'Robot',b:'Wave',r:'Spider',q:'Swing Copter',k:'C
 export const roles={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen',k:'King'};
 export const orbGoal=5;
 export const bonusSeconds=clock=>clocks[clock][1]<=120?2:clocks[clock][1]<=300?4:8;
+
+// Move history replays the same targets as the authoritative game.
+const gates=['d4e5','c5f4','c4f5','e4d5','b4g5','f3c6','g4b5','d3e6','b5g4','c3f6','e3d6','b3g6'];
+export function placeOrbs(game,board){
+ for(let i=0;i<gates.length;i++){
+  const pair=gates[game.gate++%gates.length].match(/../g);
+  if(pair.every(s=>!board.get(s))){game.orbs=pair;return}
+ }
+ game.orbs=board.board().flatMap((row,r)=>row.map((p,f)=>!p&&r>=2&&r<=5?'abcdefgh'[f]+(8-r):null)).filter(Boolean).slice(0,2);
+}

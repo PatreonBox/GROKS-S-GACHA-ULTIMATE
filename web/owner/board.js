@@ -1,3 +1,4 @@
+import {annotations,moveRows} from './notation.js';
 import {pieceArt,geloIcon} from './pieces.js';
 import {names,roles,clocks,rivals,orbGoal,bonusSeconds} from './rules.js';
 import {equippedCube} from '../cube-catalog.js';
@@ -92,6 +93,8 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  const fx=makeSounds(dialog,sound),listeners=new AbortController(),voice=createVoice();
  const opts={mode:'classic',side:'w',clock:'3+2',difficulty};
  const q=sel=>dialog.querySelector(sel);
+ const grades=annotations(dialog);
+ let returnView='setup';
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let state,match,pos={},cells=new Map(),selected,busy=false,queued=false,flipped=false,view='setup',pending,expired=false;
  let clockMark=0,serverNow=0,lastTick=11,muted=false,drag=null,dialogSheet=null;
@@ -111,11 +114,17 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   problem.hidden=false;problem.textContent=error.message+' ';
   const retry=document.createElement('button');retry.className='outline';retry.textContent='Sync board';retry.onclick=()=>request('read');problem.append(retry);
  }
- function squares(bottom,preview=false){
-  const initial=pieces(startFen),list=bottom==='w'?squareList:[...squareList].reverse();
+ function squares(bottom,preview=false,frame=null,last=null,ply=0){
+  const initial=pieces(frame?.fen||startFen),list=bottom==='w'?squareList:[...squareList].reverse();
   return `<div class="gh-frame" data-theme="${theme}"><div class="gh-board" ${preview?'aria-hidden="true"':'role="group" aria-label="Chessboard"'}>${list.map((sq,i)=>{
    const content=(i%8===0?'<small class="gh-rank">'+sq[1]+'</small>':'')+(i>=56?'<small class="gh-file">'+sq[0]+'</small>':'');
-   const cell=' class="gh-tile '+((i+(i>>3))%2?'gh-dark':'')+(preview&&opts.mode==='orbs'&&['d4','e5'].includes(sq)?' gh-orb':'')+'"';
+   const cell=' class="gh-tile '+((i+(i>>3))%2?'gh-dark':'')+((frame?frame.orbs.includes(sq):preview&&opts.mode==='orbs'&&['d4','e5'].includes(sq))?' gh-orb':'')+'"';
+   if(frame){
+    const key=initial[sq],piece=key?glyph(key,'',match.cubes?.[key[0]]||'1'):'';
+    const lean=key?.[1]==='b'?bishopLean({moves:match.moves.slice(0,ply+1)},sq,bottom):0;
+    const highlight=sq===last.from||sq===last.to?' data-trace':'';
+    return '<div data-square="'+sq+'" style="--lean:'+lean+'deg"'+highlight+cell+'>'+content+piece+'</div>';
+   }
    if(preview)return '<div'+cell+'>'+content+(initial[sq]?glyph(initial[sq],'',initial[sq][0]===bottom?cube:'1'):'')+'</div>';
    return '<button type="button" data-sq="'+sq+'"'+cell+'>'+content+'</button>';
   }).join('')}</div></div>`;
@@ -134,7 +143,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   root.innerHTML=`<div class="gh-setup gh-layout">
    <div class="gh-preview">${squares(bottom,true)}</div>
    <div class="gh-panel">
-    <div class="gh-record"><strong>${geloIcon()}${gdText(rating+' Gelo','gold')}</strong><span>${wins} wins · ${draws} draws · ${losses} losses</span></div>
+    <div class="gh-record"><strong>${geloIcon()}${gdText(rating+' Gelo','gold')}</strong>${match?.end&&match.moves.length?'<button class="gh-last-review" data-review>Last review</button>':'<span>'+wins+' wins · '+draws+' draws · '+losses+' losses</span>'}</div>
     <div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>
     <div class="gh-field"><h3>Game mode</h3><div class="gh-switch">${option('mode','classic','Classic',opts.mode)}${option('mode','orbs','<i class="gh-jump"></i>Orb Race',opts.mode)}</div>
      <p>${mode?'Land on orbs for +'+bonusSeconds(opts.clock)+'s. Collect five or checkmate to win.':'Checkmate the king to win. Tap a piece to see its moves.'}</p></div>
@@ -172,7 +181,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   }
  }
  function controls(){
-  return '<div class="gh-tools"><button data-guide>'+ico('info')+' Pieces</button><button data-history>'+ico('roomTime')+' Moves</button>'+
+  return '<div class="gh-tools"><button data-guide>'+ico('info')+' Pieces</button><button data-history>'+ico('roomTime')+(match.end&&match.moves.length?' Review':' Moves')+'</button>'+
    (match.end?(guest?'<button data-back>Close</button>':'<button data-new>New game</button>'):'<button data-resign>'+ico('roomFlag')+' Resign</button>')+'</div>';
  }
  function board(){
@@ -204,10 +213,22 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  }
  function movesLog(){
   const log=q('.gh-log section');if(!log)return;
-  const moves=match.moves;
-  log.innerHTML=moves.map((m,i)=>(i%2?'':'<b>'+(1+i/2)+'</b>')+'<span>'+m.san+(m.orb?' ◆':'')+'</span>').join('')||
-   '<p>Tap a piece, then a highlighted square. You can also drag.</p>';
+  if(!match.moves.length)log.innerHTML='<p>Tap a piece, then a highlighted square. You can also drag.</p>';
+  else if(match.end)grades.list(match,log);
+  else moveRows(log,match.moves);
   log.scrollTop=log.scrollHeight;
+ }
+ function gameReview(index){
+  if(!match?.end||!match.moves.length)return;
+  dialogSheet?.close();
+  if(view==='review'){grades.choose(index);return}
+  returnView=view;view='review';label.textContent='Game review';
+  const bottom=flipped?other(match.side):match.side;
+  grades.review(match,root,index,(frame,move,ply)=>squares(bottom,true,frame,move,ply));
+ }
+ function closeReview(){
+  grades.leave();
+  if(returnView==='setup')setup();else board();
  }
  function draw(){
   const last=match.moves.at(-1);
@@ -349,8 +370,9 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   const e=match.end;
   const sub=sheet(title(e),`<div class="gh-end">${geloIcon(e.delta)}<strong>${e.reason}</strong>
    <b>${state.rating} Gelo <em class="${e.delta<0?'gh-minus':''}">${signed(e.delta)}</em></b><p></p>
-   ${guest?'':match.opponent?'<button class="primary" data-new>New challenge</button>':'<button class="primary" data-again>Rematch</button><button class="outline" data-new>Change settings</button>'}
-   <button class="outline" data-dismiss>Review board</button></div>`);
+   ${match.moves.length?'<button class="primary" data-review>Game review</button><small data-analysis-status>Analyzing moves…</small>':''}
+   ${guest?'':match.opponent?'<button class="primary" data-new>New challenge</button>':'<button class="outline" data-again>Rematch</button><button class="outline" data-new>Change settings</button>'}
+   <button class="outline" data-dismiss>View board</button></div>`);
   sub.querySelector('p').textContent=foe()+' · '+theirRating()+' Gelo';
   sub.querySelector('.gh-end [data-dismiss]').onclick=()=>sub.close();
  }
@@ -406,6 +428,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
     invite=data.invite;clockMark=received;serverNow=data.now;waiting();return;
    }
    const g=data.game,reset=!!g&&(!prev||prev!==g.id);
+   if(reset)grades.stop();
    if(!g||!guest&&g.end&&(view==='setup'||view==='waiting'||op==='cancel')){
     state=data;match=g;setup();return;
    }
@@ -508,8 +531,15 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    sheet('Pieces',cards.map(id=>'<div class="gh-guide">'+glyph('w'+id)+'<div><strong>'+names[id]+' · '+roles[id]+'</strong><p>'+motion[id]+'</p></div></div>').join('')+
    '<p>Tap a piece and a square, or drag to move. In Orb Race, land on a glowing orb to collect it and gain time. Both orbs move after a pickup. Five orbs or checkmate wins.</p><p>Gelo changes after each game based on the strength of your opponent. Clocks keep running while you read.</p>');return
   }
+  if('closeReview'in d){closeReview();return}
+  if('retryAnalysis'in d){grades.retry();return}
+  if('ply'in d){gameReview(Number(d.ply));return}
+  if('review'in d||'history'in d&&match?.end&&match.moves.length){gameReview();return}
   if('history'in d){
-   const sub=sheet('Moves','<div class="gh-moves">'+(match.moves.map((m,i)=>(i%2?'':'<b>'+(1+i/2)+'</b>')+'<span>'+m.san+(m.orb?' ◆':'')+'</span>').join('')||'No moves yet.')+'</div>');
+   const sub=sheet('Moves','<div class="gh-moves"></div>');
+   const rows=sub.querySelector('.gh-moves');
+   if(match.moves.length)moveRows(rows,match.moves);
+   else rows.textContent='No moves yet.';
    sub.scrollTop=sub.scrollHeight;return;
   }
   if('voice'in d){banter=!banter;speak();return}
@@ -553,6 +583,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
   }
  };
  function leave(){
+  if(view==='review'){closeReview();return}
   if(view==='waiting'){dialog.close();return}
   if(!match||match.end||view!=='board'){dialog.close();return}
   const sub=sheet('Leave board?','<p>The clock keeps running. '+(guest?'Use the same invitation link':'Open Ghess again')+' to resume.</p><button class="outline" data-leave>Leave</button> <button class="primary" data-stay>Stay</button>');

@@ -297,3 +297,98 @@ body dialog.gh-sheet .gh-tools button[data-resign]{filter:hue-rotate(127deg)}
 @media(prefers-reduced-motion:reduce){
  .gh-sheet *{animation:none!important;transition:none!important}
 }
+
+/* Game review. Keep the two scorebook columns aligned across all screen sizes. */
+.gh-log:has(.gh-graded)>:is(div,section){
+ grid-template-columns:2.1em repeat(2,minmax(0,1fr));align-items:center;gap:5px 6px;padding:7px 8px;scrollbar-gutter:stable
+}
+.gh-log:has(.gh-graded)>div{flex:none;font:700 16px/1.2 Barlow,system-ui,sans-serif;overflow:hidden}
+.gh-log:has(.gh-graded)>div b{font-size:0}
+.gh-log:has(.gh-graded)>div b::after{content:"#";font-size:15px}
+.gh-graded>b{font:600 14px Barlow,sans-serif}
+body dialog.gh-sheet button[data-ply]{
+ all:unset;box-sizing:border-box;cursor:pointer;display:flex;min-width:0;align-items:center;justify-content:flex-start;
+ padding:5px clamp(5px,.6vw,10px);gap:8px;min-height:46px;background:#20488869;color:white;text-align:left;border-radius:7px;
+ border:1px solid #9dd7ff1c;font:400 clamp(14px,1.25vw,20px)/1.16 'Russo One',sans-serif
+}
+body dialog.gh-sheet button[data-ply]:hover{background:#295c9a}
+body dialog.gh-sheet button[data-ply][aria-current]{background:#215d9f;border-color:#70ebff;box-shadow:inset 0 0 0 1px #70ebff}
+body dialog.gh-sheet button[data-ply]>span{min-width:0;overflow-wrap:anywhere}
+body dialog.gh-sheet button[data-ply] small{display:block;margin-top:2px;color:#bce4ff;letter-spacing:0;font:700 clamp(12px,.96vw,15px)/1.12 Barlow,system-ui,sans-serif}
+body dialog.gh-sheet :is(.gh-mark,.gh-dot){
+ position:relative;display:grid;place-items:center;flex:none;width:var(--diameter,26px);aspect-ratio:1;box-sizing:border-box;
+ color:#fff;background:linear-gradient(105deg,#ffffff35,transparent 55%,#0002),var(--mark,#163471);
+ border:2px solid #070e25;border-radius:50%;box-shadow:0 0 0 1px #fff,0 2px 2px #0008;font-style:normal;line-height:1
+}
+body dialog.gh-sheet .gh-dot{background:#294d83;border:none;box-shadow:none;color:#bbe7ff}
+body dialog.gh-sheet .gh-mark b{
+ color:#fff;font:400 calc(var(--diameter,26px) * .63)/1 'Russo One',sans-serif;
+ -webkit-text-stroke:1.7px #07112b;paint-order:stroke fill;letter-spacing:-.055em;text-shadow:0 1px 0 #081126;translate:-.02em 0
+}
+body dialog.gh-sheet .gh-mark img{width:81%;height:81%;object-fit:contain;filter:drop-shadow(0 1px 0 #091026)}
+body dialog.gh-sheet .gh-mark[data-grade=Book] img{width:72%;height:72%}
+body dialog.gh-sheet .gh-mark[data-grade=Good] b{font-family:system-ui,sans-serif;font-weight:1000}
+body dialog.gh-sheet .gh-mark[data-grade=Forced] b{font-family:system-ui,sans-serif;font-weight:1000}
+body dialog.gh-sheet .gh-mark:is([data-grade=Blunder],[data-grade=Brilliant],[data-grade=Inaccuracy]) b{font-size:calc(var(--diameter,26px) * .52)}
+.gh-analysis.gh-panel{box-sizing:border-box;height:min(880px,var(--side));min-height:374px;gap:clamp(8px,1.5dvh,16px);padding:clamp(11px,1.25vw,22px)}
+.gh-replay .gh-log{display:flex;min-height:0}
+.gh-review-top,.gh-explanation>div,.gh-pager{display:flex;align-items:center;gap:8px}
+.gh-review-top{color:#a8eaff;font-size:16px}
+.gh-review-top [data-analysis-status]{margin-right:auto}
+body dialog.gh-sheet :is(.gh-review-top button,.gh-pager button,.gh-last-review){
+ all:unset;box-sizing:border-box;cursor:pointer;min-width:40px;padding:0 11px;min-height:36px;text-align:center;border-radius:8px;
+ font:400 15px 'Russo One',sans-serif;color:white;background:linear-gradient(#5298ee,#2463b6);
+ border:2px solid #afdcff;box-shadow:0 2px #030e35,inset 0 -3px #061a4640;text-shadow:0 1px 2px #03102e
+}
+body dialog.gh-sheet .gh-review-top button[hidden]{display:none}
+body dialog.gh-sheet .gh-pager button{min-height:38px;font:700 23px/1 system-ui,sans-serif;padding:0 6px}
+body dialog.gh-sheet .gh-pager button:disabled{opacity:.42;cursor:default}
+.gh-pager span{flex:1;text-align:center;white-space:nowrap;color:#f2fbff;font:400 16px 'Russo One',sans-serif}
+.gh-explanation{background:#081b4fbd;border:1px solid #76c5ff4d;border-radius:9px;padding:11px 13px;--diameter:34px}
+.gh-explanation>div{gap:10px}
+.gh-explanation>div>b{font:400 clamp(16px,1.46vw,23px)/1.15 'Russo One',sans-serif;color:#ffeb84}
+.gh-explanation>div span{margin-left:auto;color:#cbeaff;font-size:15px}
+.gh-explanation p{font:600 16px/1.25 Barlow,system-ui,sans-serif;color:#e2f1ff;margin:8px 0 0}
+.gh-explanation strong{color:#93ffbb}
+.gh-analysis-info{color:#c1deff;font-size:13px;text-align:center}
+.gh-analysis-info a{color:#99f6ff;text-decoration:underline}
+.gh-replay .gh-position{width:100%;aspect-ratio:1;display:grid;place-items:center;margin:auto}
+body dialog.gh-sheet .gh-board .gh-tile[data-trace]{background-color:#e6fa76}
+body dialog.gh-sheet .gh-board .gh-dark[data-trace]{background-color:#a7d559}
+body dialog.gh-sheet .gh-position .gh-mark{--diameter:clamp(22px,calc(var(--side)*.05),46px);position:absolute;z-index:4;right:-4%;top:-5%}
+.gh-end [data-analysis-status]{color:#aeeeff;font-size:14px}
+@media(max-width:950px) and (orientation:portrait),(max-width:559px){
+ .gh-replay{gap:10px;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - var(--head) - 2.25 * var(--pad) - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:496px}
+ .gh-replay .gh-position{width:min(100%,max(185px,min(50dvh,100dvh - 382px)))}
+ .gh-replay .gh-analysis{width:100%;height:100%;min-height:0;padding:9px;gap:8px}
+ .gh-analysis-info{font-size:11px}
+ .gh-explanation{padding:7px 9px;--diameter:26px}
+ .gh-explanation p{font-size:14px;line-height:1.16;margin:5px 0 0}
+ body dialog.gh-sheet .gh-position .gh-mark{--diameter:clamp(16px,4.75vw,30px)}
+ body dialog.gh-sheet .gh-pager button{min-height:34px}
+ body dialog.gh-sheet .gh-review-top button{min-height:32px}
+ .gh-pager{gap:5px}
+}
+@media(max-height:620px) and (orientation:landscape) and (min-width:560px){
+ .gh-replay .gh-analysis{min-height:0;height:calc(100dvh - var(--head) - 2.3 * var(--pad));gap:5px;padding:7px}
+ .gh-review-top{font-size:13px}
+ .gh-explanation{--diameter:23px;padding:5px 7px}
+ .gh-explanation p{font-size:13px;margin-top:3px;line-height:1.15}
+ .gh-explanation>div b{font-size:15px}
+ .gh-explanation>div span{font-size:13px}
+ body dialog.gh-sheet :is(.gh-review-top button,.gh-pager button){min-height:29px;min-width:32px}
+ .gh-analysis-info{font-size:11px}
+}
+@media(max-width:700px),(max-height:620px){
+ body dialog.gh-sheet button[data-ply]{--diameter:22px;gap:6px;padding:4px 6px;font-size:14px;min-height:41px}
+ .gh-log:has(.gh-graded)>:is(div,section){padding:5px;gap:4px;grid-template-columns:1.6rem repeat(2,minmax(0,1fr))}
+ .gh-log:has(.gh-graded)>div{font-size:14px}
+ body dialog.gh-sheet button[data-ply] small{font-size:12px}
+}
+@media(max-height:660px) and (orientation:portrait),(max-height:360px) and (orientation:landscape){
+ .gh-replay .gh-analysis{gap:4px;padding:7px}
+ .gh-replay .gh-analysis-info{font-size:10px}
+ .gh-replay .gh-explanation{padding:5px 8px;--diameter:22px}
+ .gh-replay .gh-explanation p{font-size:13px;margin-top:3px}
+ .gh-replay .gh-explanation>div>b{font-size:15px}
+}

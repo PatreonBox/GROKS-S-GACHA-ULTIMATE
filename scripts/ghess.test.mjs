@@ -1,3 +1,5 @@
+import {replay,parseLine,gradeMove,labels} from '../client/move-grades.js';
+import {evaluate,reviewRecord} from '../client/game-analysis.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {brotliDecompressSync} from 'node:zlib';
@@ -254,4 +256,116 @@ test('Ladder starts at 400 once for legacy game saves and rolls a strength in ea
    assert.ok(s.bots[difficulty]>=min&&s.bots[difficulty]<=max);
   }
  }
+});
+
+test('Review only replays finished legal games and validates opening, mate, miss, forced move and blunder grades',async()=>{
+ const uci=(cp,...pv)=>({cp,pv,depth:12});
+ assert.equal(new Set(labels).size,12);
+ assert.equal(parseLine('info depth 10 multipv 2 score cp -26 nodes 8839 pv d7d5 c4d5').cp,-26);
+ assert.equal(parseLine('info depth 12 multipv 1 score mate -3 pv f3e5 e8e7').cp,-29997);
+ assert.equal(parseLine('info depth 12 score cp 15 upperbound pv c7c6'),null);
+ assert.throws(()=>replay(play(fresh(),'e2e4')),/Finish/);
+ const game=play(fresh(),'f2f3 e7e5 g2g4 d8h4');
+ assert.throws(()=>replay({...game,fen:'wrong'}),/incomplete/);
+ const record=replay(game);
+ const loss=await gradeMove(record,2,[uci(-65,'b1c3')],[uci(29999,'d8h4')]);
+ assert.equal(loss.label,'Blunder');
+ assert.equal(loss.alternative,'Nc3');
+ assert.match(loss.reason,/Qh4#/);
+ assert.equal((await gradeMove(record,3,[uci(29999,'d8h4')],[])).label,'Checkmate');
+ const missed=replay({...play(fresh(),'f2f3 e7e5 g2g4 a7a5'),end:{reason:'Resignation',winner:'w'}});
+ assert.equal((await gradeMove(missed,3,[uci(29999,'d8h4')],[uci(45,'b1c3')])).label,'Miss');
+ const legalMate=replay(play(fresh(),'e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 b1c3 g7g6 f3e5 g4d1 c4f7 e8e7 c3d5'));
+ assert.equal((await gradeMove(legalMate,0,[uci(40,'e2e4')],[uci(-20,'e7e5')])).label,'Book');
+ assert.equal((await gradeMove(legalMate,11,[uci(-29999,'e8e7')],[uci(29999,'c3d5')])).label,'Forced');
+ assert.equal(legalMate.moves.at(-1).san,'Nd5#');
+});
+
+test('Review uses the side to move and centipawn loss to distinguish close and damaging alternatives',async()=>{
+ const uci=(cp,...pv)=>({cp,pv,depth:12});
+ const sample=replay({...play(fresh(),'e2e4 a7a6'),end:{reason:'Time out',winner:'b'}});
+ // Isolate evaluation thresholds from named openings.
+ sample.moves[1].book=null;
+ for(const [label,cp] of [['Excellent',15],['Good',44],['Inaccuracy',106],['Mistake',235],['Blunder',450]]){
+  const grade=await gradeMove(sample,1,[uci(0,'c7c5')],[uci(cp,'d2d4')]);
+  assert.equal(grade.label,label);
+  assert.equal(grade.whiteAfter,cp);
+  assert.equal(grade.alternative,'c5');
+ }
+ assert.equal((await gradeMove(sample,1,[uci(0,'a7a6')],[uci(0,'d2d4')])).label,'Best');
+ assert.equal((await gradeMove(sample,1,[uci(50,'a7a6'),uci(-250,'c7c5')],[uci(-40,'d2d4')])).label,'Great');
+ // A genuine queen sacrifice on b8 in the Opera Game.
+ const opera=play(fresh(),'e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8');
+ const grade=await gradeMove(replay(opera),30,[uci(29998,'b3b8','d7b8','d1d8'),uci(100,'d1d7')],[uci(-29999,'d7b8')]);
+ assert.equal(grade.label,'Brilliant');
+ assert.deepEqual(grade.variation,['Qb8+','Nxb8','Rd8#']);
+});
+
+test('A finished review grades both columns exactly once and can resume a stopped game',async()=>{
+ const game=play(fresh(),'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d7d5 e4d5 c6a5');
+ assert.throws(()=>reviewRecord(game),/Complete/);
+ const known=reviewRecord({...game,end:{at:1,reason:'Resignation',winner:'w'}});
+ assert.ok(known.grades.every(g=>g.label==='Book'));
+ await evaluate(known,new AbortController().signal,()=>assert.fail(),()=>assert.fail('No search for known lines'));
+ const finished=play(fresh(),'f2f3 e7e5 g2g4 d8h4');
+ const initial=JSON.stringify(finished),record=reviewRecord(finished);
+ const received=[],controller=new AbortController();
+ let stopped=0;
+ const fake=()=>({ready:async()=>{},close(){stopped++},search:async moves=>{
+  const line=['e2e4','e7e5','b1c3','d8h4'][moves.length];
+  return [{cp:moves.length===3?29999:20,depth:12,pv:[line]}];
+ }});
+ await evaluate(record,controller.signal,i=>{received.push(i);controller.abort()},fake).catch(e=>assert.equal(e.name,'AbortError'));
+ assert.equal(stopped,1);
+ assert.equal(reviewRecord(finished),record);
+ await evaluate(record,new AbortController().signal,i=>received.push(i),fake);
+ assert.deepEqual(received,[0,1,2]);
+ assert.deepEqual(record.moves.map(m=>m.color),['w','b','w','b']);
+ assert.deepEqual(record.grades.map(g=>g.label),['Book','Best','Blunder','Checkmate']);
+ assert.equal(JSON.stringify(finished),initial);
+ assert.equal(stopped,2);
+});
+test('Legacy orb matches rebuild the scored squares and grade the pickup that wins',async()=>{
+ const game=play(fresh({mode:'orbs'}),'d2d4 c7c5 c2c4');
+ const record=replay({...game,end:{at:2,reason:'Resignation',winner:'w'}});
+ assert.deepEqual(record.frames.map(f=>[f.score.w,f.score.b]),[[0,0],[1,0],[1,1],[2,1]]);
+ assert.ok(record.moves.every(m=>!m.book));
+ assert.deepEqual(record.frames[3].orbs,game.orbs);
+ record.frames[2].score.w=4;record.frames[3].score.w=5;
+ const verdict=await gradeMove(record,2,[{cp:10,pv:['e2e4'],depth:11}],[{cp:20,pv:['b8c6']}]);
+ assert.equal(verdict.label,'Best');assert.equal(verdict.wonRace,true);
+});
+test('Analysis can only be fetched for a completed owner game and never from the public page',async t=>{
+ const {fetch}=await accounts(t),url='/api/game?view=ghess';
+ const call=async input=>{const response=await fetch(owner,url,input);assert.equal(response.status,200);return response.json()};
+ const paths=['moves.js','stockfish-18-lite-single.js','stockfish-18-lite-single.wasm','licenses.txt'].map(p=>'/owner/analysis/'+p);
+ assert.doesNotMatch(await content(await fetch(normal,'/')),/stockfish|owner\/analysis/i);
+ const start=await call({op:'start',previous:null,...opts});
+ for(const path of paths)assert.equal((await fetch(owner,path)).status,404);
+ const {game}=await call({op:'move',id:start.game.id,ply:0,from:'e2',to:'e4'});
+ await call({op:'resign',id:game.id,ply:2});
+ for(const path of paths){
+  for(const who of [normal,undefined])assert.equal((await fetch(who,path)).status,404);
+  const res=await fetch(owner,path);
+  assert.equal(res.status,200);
+  assert.match(res.headers.get('cache-control'),/no-store/);
+  assert.equal(res.headers.get('vary'),'Cookie');
+  if(path.endsWith('.wasm'))assert.equal(res.headers.get('content-type'),'application/wasm');
+ }
+ await call({op:'start',previous:game.id,...opts});
+ for(const path of paths)assert.equal((await fetch(owner,path)).status,404);
+});
+
+test('Named opening positions cover transpositions without hiding major errors',async()=>{
+ const ended=moves=>replay({...play(fresh(),moves),end:{at:1,reason:'Resignation',winner:'w'}});
+ const defense=ended('e2e4 b8c6');
+ assert.match(defense.moves[1].book,/Nimzowitsch Defense/);
+ const top=[{cp:10,pv:['e7e5'],depth:12}];
+ const next=[{cp:22,pv:['d2d4'],depth:12}];
+ assert.equal((await gradeMove(defense,1,top,next)).label,'Book');
+ assert.equal((await gradeMove(defense,1,top,[{cp:29999,pv:['d2d4']}])).label,'Blunder');
+ const a=ended('e2e4 e7e5 g1f3 b8c6 f1b5');
+ const b=ended('g1f3 b8c6 e2e4 e7e5 f1b5');
+ assert.equal(a.moves[4].book,b.moves[4].book);
+ assert.match(b.moves[4].book,/Ruy Lopez/);
 });

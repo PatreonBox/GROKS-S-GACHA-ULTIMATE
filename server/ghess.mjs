@@ -1,19 +1,11 @@
 import {Worker} from 'node:worker_threads';
 import {Chess} from 'chess.js';
-import {clocks,rivals,orbGoal,bonusSeconds} from '../web/owner/rules.js';
+import {clocks,rivals,orbGoal,bonusSeconds,placeOrbs} from '../web/owner/rules.js';
 import {equippedLook} from '../web/profile-cosmetics.js';
 import {equippedCube} from '../web/cube-catalog.js';
 import {isUuid,reject} from './game-http.mjs';
 const other=c=>c==='w'?'b':'w';
 const newState=()=>({version:2,rating:400,bots:Object.fromEntries(Object.entries(rivals).map(([id,r])=>[id,r.rating])),wins:0,losses:0,draws:0,game:null});
-const gates=['d4e5','c5f4','c4f5','e4d5','b4g5','f3c6','g4b5','d3e6','b5g4','c3f6','e3d6','b3g6'];
-function placeOrbs(game,board){
- for(let i=0;i<gates.length;i++){
-  const pair=gates[game.gate++%gates.length].match(/../g);
-  if(pair.every(s=>!board.get(s))){game.orbs=pair;return}
- }
- game.orbs=board.board().flatMap((row,r)=>row.map((p,f)=>!p&&r>=2&&r<=5?'abcdefgh'[f]+(8-r):null)).filter(Boolean).slice(0,2);
-}
 function settings({clock,difficulty,side,mode}){
  if(typeof clock!=='string'||typeof difficulty!=='string'||!Object.hasOwn(clocks,clock)||!Object.hasOwn(rivals,difficulty)||
   !['classic','orbs'].includes(mode)||!['w','b','random'].includes(side))reject('Choose a side, game and clock.');

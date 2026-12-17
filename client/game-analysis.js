@@ -1,0 +1,102 @@
+import {replay,parseLine,gradeMove} from './move-grades.js';
+
+function stockfish(signal){
+ const worker=new Worker('/owner/analysis/stockfish-18-lite-single.js');
+ let waiting=null,stopped=false;
+ function close(){
+  if(stopped)return;
+  stopped=true;
+  signal.removeEventListener('abort',close);
+  worker.terminate();
+  waiting?.reject(new DOMException('Review closed','AbortError'));
+ }
+ signal.addEventListener('abort',close,{once:true});
+ worker.onmessage=event=>{
+  for(const line of String(event.data).split('\n')){
+   if(!waiting)return;
+   const value=waiting.read(line.trim());
+   if(value!==undefined)waiting.resolve(value);
+  }
+ };
+ worker.onerror=e=>{
+  e.preventDefault();
+  waiting?.reject(Error('Stockfish failed to load.'));
+  close();
+ };
+ function command(text,read,timeout=20000){
+  return new Promise((resolve,reject)=>{
+   if(stopped||signal.aborted)return reject(Error('Review interrupted.'));
+   const timer=setTimeout(()=>finish(reject,Error('Analysis timed out.')),timeout);
+   function finish(fn,arg){clearTimeout(timer);waiting=null;fn(arg)}
+   waiting={read,resolve:v=>finish(resolve,v),reject:e=>finish(reject,e)};
+   worker.postMessage(text);
+  });
+ }
+ return {close,
+  async ready(){
+   await command('uci',line=>line==='uciok'?true:undefined,45000);
+   worker.postMessage('setoption name Hash value 16');
+   worker.postMessage('setoption name MultiPV value 2');
+   worker.postMessage('ucinewgame');
+   await command('isready',line=>line==='readyok'?true:undefined);
+  },
+  async search(prefix,allowed){
+   const byDepth=new Map();
+   worker.postMessage('position startpos'+(prefix.length?' moves '+prefix.join(' '):''));
+   const limit=allowed.length?'24000 movetime 230 searchmoves '+allowed.join(' '):'46000 movetime 360';
+   return command('go depth 12 nodes '+limit,line=>{
+    if(line.startsWith('bestmove ')){
+     const best=line.split(' ')[1],rows=[...byDepth.values()].reverse();
+     const matching=rows.filter(row=>row[0]?.pv[0]===best);
+     const complete=matching.find(row=>row[1]&&row[0].pv[0]!==row[1].pv[0]);
+     return (complete||matching[0]||rows.find(row=>row[0])||[]).filter(Boolean);
+    }
+    const pv=parseLine(line);
+    if(!pv)return;
+    if(!byDepth.has(pv.depth))byDepth.set(pv.depth,[]);
+    byDepth.get(pv.depth)[pv.rank-1]=pv;
+   });
+  }
+ };
+}
+
+// A saved match is immutable once finished. Keep only its review in this tab.
+// Book and checkmate marks are certain even before the engine starts.
+let cached;
+export function reviewRecord(game){
+ if(!game.end)throw Error('Complete the game first.');
+ if(cached&&cached.game.id===game.id&&cached.game.fen===game.fen&&cached.game.end.at===game.end.at)return cached;
+ const record=replay(game);
+ record.lines=new Map();
+ record.grades=record.moves.map(m=>{
+  if(m.san.endsWith('#'))return {label:'Checkmate',reason:'The king is in check with no legal escape.'};
+  if(m.knownPrefix)return {label:'Book',reason:m.book+' · This move is part of a known opening.'};
+  return null;
+ });
+ return cached=record;
+}
+export async function evaluate(record,signal,onGrade,connect=stockfish){
+ if(signal.aborted||record.grades.every(Boolean))return;
+ const engine=connect(signal),notation=record.moves.map(m=>m.uci);
+ try{
+  await engine.ready();
+  async function analyze(index,only=[]){
+   if(signal.aborted)throw new DOMException('Review closed','AbortError');
+   if(!only.length&&record.lines.has(index))return record.lines.get(index);
+   const result=await engine.search(notation.slice(0,index),only);
+   if(!only.length&&result.length)record.lines.set(index,result);
+   return result;
+  }
+  const draws=['Stalemate','Insufficient material','50-move rule','Threefold repetition','Move limit'];
+  for(let i=0;i<notation.length;i++){
+   if(record.grades[i])continue;
+   const before=await analyze(i);
+   const terminal=i===notation.length-1&&draws.includes(record.game.end.reason);
+   const after=terminal?[]:await analyze(i+1);
+   const verdict=await gradeMove(record,i,before,after,analyze);
+   if(signal.aborted)return;
+   record.grades[i]=verdict;
+   onGrade(i);
+  }
+ }finally{engine.close()}
+}
