@@ -21,7 +21,8 @@ export function feedQuote(source,targetValue){
  // Relative combat power drives close matches. A small tier-based share gives
  // weaker cards some value while low-tier copies can still be worth zero.
  const original=eligible?Math.floor(baseXP*(ratio**2+.044*(1-ratio)**2)):0;
- const xp=Math.round(original*1.25);
+ // Increase the previous per-copy award by 20%, including its rounding.
+ const xp=Math.round(Math.round(original*1.25)*1.2);
  return {eligible,value,xp,available:Math.min(spareCopies(source),copiesByFinish(availableStock(source)).standard),valuable:value*100>=targetValue*feedWarningPercent};
 }
 

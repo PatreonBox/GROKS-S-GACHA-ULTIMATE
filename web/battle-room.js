@@ -277,7 +277,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    }).join('')+'</div><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+gdText(cap+' levels per drill')+'</b></div><small>'+gdText(trainingLabel(t))+'</small></div>'+controls+
    '</div><div data-card-growth></div></section>'+arcadeRankings.training()+'<div class="drill-library">'+drills+
-   '</div><p class="training-note">Drills give card XP up to Level 20. Feed spare cards to go higher. Drill mastery can still increase.</p>';
+   '</div><p class="training-note">Drills earn XP up to each card’s limit (up to Level '+trainingLevelCap+'). Feed spare cards for extra XP.</p>';
  }
  function withTrainingStats(result,card,kind){
   if(!result.progress||!card)return result;

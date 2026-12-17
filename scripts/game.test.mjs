@@ -521,7 +521,7 @@ test('card feeding scales XP, leaves ineffective copies intact, and preserves sp
  f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
  const asSpare=row=>({row,copies:2});
  const worth=feedValue(target),same=feedQuote(asSpare(target),worth),less=feedQuote(asSpare(weaker),worth);
- assert.equal(same.xp,50);
+ assert.equal(same.xp,60);
  assert.ok(less.eligible&&less.xp>0&&less.xp<25*less.value/worth);
  assert.equal(feedQuote(asSpare(cheap),worth).xp,0);
  assert.equal(feedQuote(asSpare(light),worth).xp,1);
@@ -529,14 +529,14 @@ test('card feeding scales XP, leaves ineffective copies intact, and preserves sp
   const row=[...extreme];row[10]=rank;
   return feedQuote(asSpare(row),worth).xp;
  });
- assert.deepEqual(rankedXP,[1031,1083,1135,1186,1238,1289,1341,1393]);
+ assert.deepEqual(rankedXP,[1237,1300,1362,1423,1486,1547,1609,1672]);
  assert.equal(feedQuote(asSpare(target),worth*20).eligible,true);
  assert.equal(feedQuote(asSpare(target),worth*20+1).eligible,true);
  assert.equal(feedQuote(asSpare(cheap),feedValue(extreme)).xp,0);
  const window=(await pool('Impossible')).find(row=>row[1]==='Open Window');
  const grief=(await pool('Extreme Demon')).find(row=>row[10]===1);
  const [insane]=await pool('Insane');
- assert.deepEqual([cheap,weaker,insane,grief].map(row=>feedQuote(asSpare(row),feedValue(window)).xp),[0,1,5,1001]);
+ assert.deepEqual([cheap,weaker,insane,grief].map(row=>feedQuote(asSpare(row),feedValue(window)).xp),[0,1,6,1201]);
  assert.equal(feedQuote(asSpare(target),worth*.4).valuable,true);
  assert.equal(feedQuote(asSpare(target),worth*.4+1).valuable,false);
  const remaining=async id=>{
@@ -2601,7 +2601,7 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
   const {result,wallet}=await res.json();
   assert.equal(result.score,merged.board.score);
   assert.equal(wallet.trainingShop.points,result.score);
-  assert.equal(result.growth.after,20);
+  assert.equal(result.growth.after,50);
   assert.equal(result.progress.spike,65);
   assert.equal(wallet.difficultyResume,null);
  }
@@ -2644,7 +2644,7 @@ test('Level Difficulty migrates a saved drop queue and awards ILL only after two
  const {result}=await (await send('finish',{token:fresh.token,seq:merged.seq})).json();
  assert.equal(result.score,710+difficultyFaces[illFace].points);
  assert.equal(result.progress.spike,100);
- assert.equal(result.growth.after,20);
+ assert.equal(result.growth.after,50);
 });
 
 test('Difficulty allows high stacks and only ends when a face falls away from the open cup',()=>{

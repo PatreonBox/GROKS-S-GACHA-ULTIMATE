@@ -2,7 +2,7 @@ import {difficulties} from './drop-access.js';
 import {impossibleCategory} from './impossible-cards.js';
 
 export const legacyCardLevelCap=20;
-export const trainingLevelCap=20;
+export const trainingLevelCap=50;
 const caps=new Map(difficulties.map((difficulty,tier)=>[difficulty,[5,20,20,20,25,25,30,35,40,45,50][tier]]));
 caps.set(impossibleCategory,50);
 export const cardLevelCap=difficulty=>caps.get(difficulty)??50;

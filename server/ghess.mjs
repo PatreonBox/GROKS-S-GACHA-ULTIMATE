@@ -1,9 +1,11 @@
 import {Worker} from 'node:worker_threads';
 import {Chess} from 'chess.js';
 import {clocks,rivals,orbGoal,bonusSeconds} from '../web/owner/rules.js';
-import {reject} from './game-http.mjs';
+import {equippedLook} from '../web/profile-cosmetics.js';
+import {equippedCube} from '../web/cube-catalog.js';
+import {isUuid,reject} from './game-http.mjs';
 const other=c=>c==='w'?'b':'w';
-const newState=()=>({rating:1000,bots:Object.fromEntries(Object.entries(rivals).map(([id,r])=>[id,r.rating])),wins:0,losses:0,draws:0,game:null});
+const newState=()=>({version:2,rating:400,bots:Object.fromEntries(Object.entries(rivals).map(([id,r])=>[id,r.rating])),wins:0,losses:0,draws:0,game:null});
 const gates=['d4e5','c5f4','c4f5','e4d5','b4g5','f3c6','g4b5','d3e6','b5g4','c3f6','e3d6','b3g6'];
 function placeOrbs(game,board){
  for(let i=0;i<gates.length;i++){
@@ -12,12 +14,23 @@ function placeOrbs(game,board){
  }
  game.orbs=board.board().flatMap((row,r)=>row.map((p,f)=>!p&&r>=2&&r<=5?'abcdefgh'[f]+(8-r):null)).filter(Boolean).slice(0,2);
 }
-export function startMatch(state,{clock,difficulty,side,mode},now){
- if(state.game&&!state.game.end)reject('Finish the current game first.',409);
+function settings({clock,difficulty,side,mode}){
  if(typeof clock!=='string'||typeof difficulty!=='string'||!Object.hasOwn(clocks,clock)||!Object.hasOwn(rivals,difficulty)||
-  !['classic','orbs'].includes(mode)||!['w','b','random'].includes(side))reject('Choose a bot, side, game and clock.');
+  !['classic','orbs'].includes(mode)||!['w','b','random'].includes(side))reject('Choose a side, game and clock.');
+ return {clock,difficulty,side,mode};
+}
+export function startMatch(state,options,now,opponent=null){
+ if(state.game&&!state.game.end)reject('Finish the current game first.',409);
+ const {clock,difficulty,side,mode}=settings(options);
+ if(!opponent){
+  const [low,high]=rivals[difficulty].range;
+  // Aim near the player, but vary each new rival within the selected band.
+  const target=Math.min(high,Math.max(low,state.rating));
+  const rolled=low+Math.random()*(high-low);
+  state.bots[difficulty]=Math.round(.50*rolled+.3*target+.2*Math.max(low,Math.min(high,state.bots[difficulty])));
+ }
  const time=1000*clocks[clock][1],board=new Chess();
- const game=state.game={id:crypto.randomUUID(),difficulty,side:side==='random'?(Math.random()<.5?'w':'b'):side,mode,clock,
+ const game=state.game={id:crypto.randomUUID(),difficulty,opponent,side:side==='random'?(Math.random()<.5?'w':'b'):side,mode,clock,
   ms:{w:time,b:time},turn:'w',since:now,moves:[],fen:board.fen(),orbs:[],gate:0,score:{w:0,b:0}};
  if(mode==='orbs')placeOrbs(game,board);
  return game;
@@ -26,10 +39,12 @@ function finish(state,winner,reason,now){
  const g=state.game;
  if(g.end)return;
  const won=winner===g.side,result=!winner?0.5:won?1:0;
- const rival=state.bots[g.difficulty],expected=1/(1+10**((rival-state.rating)/400));
+ const rival=g.opponent?.rating??state.bots[g.difficulty],expected=1/(1+10**((rival-state.rating)/400));
  const change=Math.round(32*(result-expected));
  const delta=Math.max(100-state.rating,Math.min(rival-100,won?Math.max(1,change):winner?Math.min(-1,change):change));
- state.rating+=delta;state.bots[g.difficulty]-=delta;
+ state.rating+=delta;
+ if(g.opponent)g.opponent.rating-=delta;
+ else state.bots[g.difficulty]-=delta;
  state[!winner?'draws':won?'wins':'losses']++;
  g.end={winner,reason,delta,at:now};
 }
@@ -74,12 +89,12 @@ function snapshot(state,now){
   board.moves({verbose:true}).map(({from,to,promotion})=>from+to+(promotion||'')):[]};
 }
 const searches=new Map();
-function think(g){
+function think(g,rating){
  const key=g.id+'/'+g.moves.length;
  if(searches.has(key))return searches.get(key);
  const {fen,difficulty,orbs,score}=g;
  const task=new Promise((resolve,rejectTask)=>{
-  const thread=new Worker(new URL('./ghess-ai.mjs',import.meta.url),{workerData:{ghess:{fen,difficulty,orbs,score}},execArgv:[]});
+  const thread=new Worker(new URL('./ghess-ai.mjs',import.meta.url),{workerData:{ghess:{fen,difficulty,orbs,score,rating}},execArgv:[]});
   const max=setTimeout(()=>{thread.terminate();rejectTask(Error('Search timed out'))},4000);
   thread.once('message',resolve);
   thread.once('error',rejectTask);
@@ -88,21 +103,97 @@ function think(g){
  searches.set(key,task);
  return task;
 }
-// Lock only while committing a transition. A second tab or a retried POST cannot double-score.
-function transition(db,owner,input,reply){
+const unavailable=()=>reject('Page not found.',404);
+function load(row){
+ const state=row.state?JSON.parse(row.state):newState();
+ // Seed the new ladder once. Preserve pre-release game history and results.
+ if(state.version!==2){
+  settle(state,Date.now());
+  Object.assign(state,{version:2,rating:400,bots:newState().bots});
+ }
+ return state;
+}
+function save(sql,id,state){
+ sql.prepare('INSERT INTO game_board_matches(player_id,state) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET state=excluded.state')
+  .run(id,JSON.stringify(state));
+}
+function player(sql,id,profile,rating){
+ const {wallet}=sql.prepare('SELECT wallet FROM game_profiles WHERE player_id=?').get(id);
+ const name=String(profile?.name||profile?.username||'Player').slice(0,40);
+ const avatarUrl=profile?.avatarUrl?.startsWith('https://cdn.discordapp.com/')?profile.avatarUrl:null;
+ const inventory=JSON.parse(wallet);
+ return {id,rating,name,avatarUrl,cube:equippedCube(inventory).kit,look:equippedLook(inventory)};
+}
+function byId(sql,id){
+ return load(sql.prepare('SELECT state FROM game_board_matches WHERE player_id=?').get(id)||{});
+}
+// Commit both perspectives atomically, including the inverse rating change.
+// The opponent's stats can transition only once from playing to finished.
+function mirror(sql,state,me,otherState){
+ const g=state.game;
+ if(g.end&&!otherState.game?.end){
+  otherState.rating=g.opponent.rating;
+  otherState[!g.end.winner?'draws':g.end.winner===g.side?'losses':'wins']++;
+ }
+ otherState.game={...g,side:other(g.side),opponent:{...me,rating:state.rating}};
+ if(g.end)otherState.game.end={...g.end,delta:-g.end.delta};
+ save(sql,g.opponent.id,otherState);
+}
+function challenge(sql,auth,id,state,input,now){
+ if(!isUuid(input.code))unavailable();
+ const room=sql.prepare('SELECT r.* FROM game_board_rooms r JOIN game_profiles p ON p.player_id=r.host WHERE code=? AND p.owner=?').get(input.code,auth.adminOwner);
+ if(!room||room.host===id||room.guest&&room.guest!==id||room.expires<=now)unavailable();
+ const {options,host}=JSON.parse(room.settings);
+ if(input.op==='preview')return {joined:room.guest===id,host:host.name,clock:options.clock,mode:options.mode};
+ if(room.guest)return snapshot(state,now);
+ const hostState=byId(sql,room.host);
+ if(hostState.game&&!hostState.game.end||state.game&&!state.game.end)reject('A game is already in progress.',409);
+ const guest=player(sql,id,auth.profile,state.rating);
+ const game=startMatch(hostState,options,now,guest);
+ game.cubes={[game.side]:host.cube,[other(game.side)]:guest.cube};
+ // Keep the claimed link usable for reconnection during play. A new game revokes it.
+ sql.prepare('UPDATE game_board_rooms SET guest=?,expires=? WHERE host=? AND guest IS NULL').run(id,now+86400000,room.host);
+ save(sql,room.host,hostState);
+ mirror(sql,hostState,host,state);
+ return snapshot(state,now);
+}
+function transition(db,owner,input,auth,reply){
  return db.immediate(sql=>{
   const row=sql.prepare('SELECT player_id,state FROM game_profiles LEFT JOIN game_board_matches USING(player_id) WHERE owner=?').get(owner);
-  if(!row)reject('Open your account first.',401);
-  const state=row.state?JSON.parse(row.state):newState(),now=Date.now();
-  const wasOver=Boolean(state.game?.end);
+  if(!row)unavailable();
+  const id=row.player_id,state=load(row),now=Date.now(),g=state.game;
+  if(input.op==='preview'||input.op==='join')return challenge(sql,auth,id,state,input,now);
+  const room=sql.prepare('SELECT * FROM game_board_rooms WHERE host=? OR guest=?').get(id,id);
+  if(!auth.admin&&(!room||room.expires<=now||room.guest!==id||g?.opponent?.id!==room.host||
+   !['read','poll','move','resign'].includes(input.op)))unavailable();
+  const waiting=room&&!room.guest&&room.expires>now;
+  if(input.op==='cancel'){
+   if(waiting&&room.code===input.code)sql.prepare('DELETE FROM game_board_rooms WHERE host=?').run(id);
+   else if(waiting)reject('Open the current invite.',409);
+  }else if(waiting){
+   if(!['read','poll'].includes(input.op))reject('Cancel the current invite first.',409);
+   return {invite:{code:room.code,expires:room.expires,...JSON.parse(room.settings).options},now};
+  }
+  const wasOver=!!g?.end;
   settle(state,now);
-  const g=state.game;
   if(reply){
-   if(g&&!g.end&&g.id===reply.id&&g.moves.length===reply.ply&&g.turn!==g.side)applyMove(state,reply.move,now);
-  }else if(input.op==='start'){
-   if((g?.id||null)!==input.previous)reject('The board has changed. Reopen the game.',409);
-   // Surface a timeout just discovered on the server before accepting a rematch.
-   if(!g||!g.end||wasOver)startMatch(state,input,now);
+   if(g&&!g.end&&!g.opponent&&g.id===reply.id&&g.moves.length===reply.ply&&g.turn!==g.side)applyMove(state,reply.move,now);
+  }else if(input.op==='start'||input.op==='invite'){
+   if((g?.id||null)!==input.previous)reject('The board has changed. Sync the game.',409);
+   if(g&&!g.end)reject('Finish the current game first.',409);
+   if(!g||wasOver){
+    sql.prepare('DELETE FROM game_board_rooms WHERE host=?').run(id);
+    const me=player(sql,id,auth.profile,state.rating);
+    if(input.op==='invite'){
+     const options=settings(input),code=crypto.randomUUID(),expires=now+600000;
+     sql.prepare('INSERT INTO game_board_rooms(host,code,settings,expires) VALUES (?,?,?,?)')
+      .run(id,code,JSON.stringify({host:me,options}),expires);
+     save(sql,id,state);
+     return {invite:{code,expires,...options},now};
+    }
+    const game=startMatch(state,input,now);
+    game.cubes={[game.side]:me.cube};
+   }
   }else if(input.op==='move'||input.op==='resign'){
    if(!g||g.id!==input.id||g.moves.length!==input.ply)reject('The board has changed. Sync the game.',409);
    if(!g.end){
@@ -110,16 +201,53 @@ function transition(db,owner,input,reply){
     else if(g.turn!==g.side)reject('Wait for your turn.',409);
     else applyMove(state,input,now);
    }
-  }else if(input.op!=='read')reject('Unknown action.');
-  const data=JSON.stringify(state);
-  if(data!==row.state)sql.prepare('INSERT INTO game_board_matches(player_id,state) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET state=excluded.state').run(row.player_id,data);
+  }else if(!['read','poll','cancel'].includes(input.op))reject('Unknown action.');
+  if(input.op==='poll'&&g&&!g.end&&g.id===input.id&&input.ply===g.moves.length)return {unchanged:true,now};
+  if(JSON.stringify(state)!==row.state){
+   if(g===state.game&&g?.opponent&&!wasOver){
+    const partner=byId(sql,g.opponent.id);
+    if(partner.game?.id!==g.id||partner.game.end||partner.game.opponent?.id!==id)reject('That match has closed.',409);
+    mirror(sql,state,partner.game.opponent,partner);
+    if(g.end)sql.prepare('UPDATE game_board_rooms SET expires=MIN(expires,?) WHERE host=? OR guest=?').run(now+1800000,id,id);
+   }
+   save(sql,id,state);
+  }
   return snapshot(state,now);
  });
 }
-export async function boardRequest(db,owner,input){
+// Long-poll an unchanged match outside the transaction. A move wakes both
+// browsers immediately, and a periodic reread covers restarts and disconnects.
+const watchers=new Map();
+function notify(key){
+ for(const wake of watchers.get(key)||[])wake();
+}
+function waitForChange(key,signal){
+ return new Promise(resolve=>{
+  const group=watchers.get(key)||new Set();
+  if(group.size>=8||signal?.aborted){resolve();return}
+  const timer=setTimeout(wake,6500);
+  function wake(){
+   clearTimeout(timer);signal?.removeEventListener('abort',wake);
+   group.delete(wake);if(!group.size)watchers.delete(key);
+   resolve();
+  }
+  group.add(wake);watchers.set(key,group);
+  signal?.addEventListener('abort',wake,{once:true});
+ });
+}
+export async function boardRequest(db,owner,input,auth){
  if(!input||typeof input!=='object')reject('Choose a game.');
- const current=transition(db,owner,input),g=current.game;
- if(!g||g.end||g.turn===g.side)return current;
- const move=await think(g);
- return transition(db,owner,input,{id:g.id,ply:g.moves.length,move});
+ let current=transition(db,owner,input,auth);
+ if(input.op==='poll'&&(current.unchanged||current.invite&&current.invite.code===input.code)){
+  await waitForChange(current.unchanged?input.id:input.code,auth.signal);
+  current=transition(db,owner,input,auth);
+ }
+ const g=current.game;
+ if(input.op==='join'||input.op==='cancel')notify(input.code);
+ if(g?.opponent&&(input.op==='move'||g.end))notify(g.id);
+ if(!g||g.opponent||g.end||g.turn===g.side)return current;
+ const thinkTime=g.ms[g.turn]-(current.now-g.since);
+ const pause=thinkTime<6000?0:clocks[g.clock][1]<=120?425:850;
+ const [move]=await Promise.all([think(g,current.bots[g.difficulty]),new Promise(resolve=>setTimeout(resolve,pause))]);
+ return transition(db,owner,input,auth,{id:g.id,ply:g.moves.length,move});
 }

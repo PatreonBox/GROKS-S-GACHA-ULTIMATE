@@ -1,5 +1,7 @@
-import {pieceSVG} from './pieces.js';
+import {pieceArt,geloIcon} from './pieces.js';
 import {names,roles,clocks,rivals,orbGoal,bonusSeconds} from './rules.js';
+import {equippedCube} from '../cube-catalog.js';
+import {createVoice} from './banter.js';
 import {gdText} from '../gd-text.js';
 import {ico} from '../icons.js';
 import {gameSession} from '../game-client.js';
@@ -24,7 +26,6 @@ const format=ms=>{
  const s=Math.ceil(Math.max(ms,0)/1000);
  return ms>0&&ms<10000?'0:0'+(Math.floor(ms/100)/10).toFixed(1):Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 };
-const glyph=(key,extra='')=>'<span class="gh-man '+extra+'" data-piece="'+key+'">'+pieceSVG(key[1],key[0])+'</span>';
 const other=c=>c==='w'?'b':'w';
 const sideName=c=>c==='w'?'White':'Black';
 const option=(prop,value,label,current)=>'<button type="button" data-setting="'+prop+'" data-choice="'+value+'" aria-pressed="'+(current===value)+'">'+label+'</button>';
@@ -33,7 +34,7 @@ const motion={p:'One forward, two on its first move. Captures diagonally.',n:'Tw
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function makeSounds(dialog,sound){
  let muted=false;const tracks={};
- for(const key of ['move','mate']){
+ for(const key of ['move','mate','capture']){
   const clip=new Audio('/owner/'+key+'.mp3');clip.preload='auto';clip.load();tracks[key]=clip;
  }
  const allowed=()=>dialog.open&&!document.hidden&&!muted&&sound.enabled&&audioPercent('sfx')>0;
@@ -51,77 +52,171 @@ function makeSounds(dialog,sound){
  return {play,toggle(){muted=!muted;if(muted)stop();return muted}};
 }
 
-export async function mountBoard(dialog,{difficulty,sound}){
+const surfaces={gd:'GD',classic:'Classic',wood:'Wood'};
+function preferredBoard(){
+ try{const value=localStorage.getItem('gdk-board-theme');if(Object.hasOwn(surfaces,value))return value}catch{}
+ return 'gd';
+}
+function bishopLean(g,square,bottom){
+ const last=g?.moves.findLast(m=>m.to===square);
+ if(last?.piece!=='b')return 0;
+ return (last.to[0]>last.from[0]?25:-25)*(bottom==='w'?1:-1);
+}
+function threats(position,from,to,side,promotion){
+ const king=Object.keys(position).find(key=>position[key]===other(side)+'k');
+ if(!king)return {};
+ const board={...position,[to]:promotion?side+promotion:position[from]};
+ delete board[from];
+ const result={};
+ for(const [sq,man] of Object.entries(board)){
+  if(man[0]!==side)continue;
+  const dx=king.charCodeAt(0)-sq.charCodeAt(0),dy=king[1]-sq[1],a=Math.abs(dx),b=Math.abs(dy);
+  if(man[1]==='p'&&a===1&&dy===(side==='w'?1:-1)||man[1]==='n'&&a*b===2)return {check:true};
+  if(!(a===b&&'bq'.includes(man[1])||(!a||!b)&&'rq'.includes(man[1])))continue;
+  const blockers=[];
+  for(let i=1;i<Math.max(a,b);i++){
+   const at=String.fromCharCode(sq.charCodeAt(0)+i*Math.sign(dx))+(+sq[1]+i*Math.sign(dy));
+   if(board[at])blockers.push(board[at]);
+  }
+  if(!blockers.length)return {check:true};
+  if(sq===to&&blockers.length===1&&blockers[0]===other(side)+'q')result.pin=true;
+ }
+ return result;
+}
+const expandIcon='<svg viewBox="0 0 24 24" width="25" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>';
+export async function mountBoard(dialog,{difficulty='normal',sound,guest=false}){
  const session=await gameSession();
  if(!dialog.open)return;
  const profile=session.playerProfile||{},style=lookClasses(equippedLook(session.wallet||{}));
- const fx=makeSounds(dialog,sound),listeners=new AbortController();
+ const cube=equippedCube(session.wallet||{}).kit;
+ const fx=makeSounds(dialog,sound),listeners=new AbortController(),voice=createVoice();
  const opts={mode:'classic',side:'w',clock:'3+2',difficulty};
  const q=sel=>dialog.querySelector(sel);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let state,match,pos={},cells=new Map(),selected,busy=false,queued=false,flipped=false,view='setup',pending,expired=false;
  let clockMark=0,serverNow=0,lastTick=11,muted=false,drag=null,dialogSheet=null;
- dialog.innerHTML='<div class="gh-wrap"><header class="gh-head"><button data-back class="gh-icon" aria-label="Back to Games">'+ico('exit')+'</button><h2>'+gdText('Ghess!','gold')+'</h2><span data-clock-kind></span><button data-sound class="gh-icon" aria-label="Toggle chess sounds">'+ico('volume')+'</button></header><div class="gh-content"></div><div class="gh-problem" role="alert" hidden></div></div>';
+ let opponent='bot',theme=preferredBoard(),invite,banter=true,line='',polling=false,nextPoll=0;
+ const glyph=(key,extra='',kit)=>'<span class="gh-man '+extra+'" data-piece="'+key+'">'+pieceArt(key[1],key[0],kit??(view==='board'?match?.cubes?.[key[0]]:cube))+'</span>';
+ const botName=()=>rivals[match.difficulty].level;
+ const foe=()=>match.opponent?.name||botName();
+ const theirRating=()=>match.opponent?.rating??state.bots[match.difficulty];
+ const controlsFull=document.fullscreenEnabled&&!document.fullscreenElement?'<button data-full class="gh-icon" aria-label="Toggle full screen">'+expandIcon+'</button>':'';
+ dialog.innerHTML=`<div class="gh-wrap"><header class="gh-head"><button data-back class="gh-icon" aria-label="Back to Games">${ico('exit')}</button><h2>${gdText('Ghess!','gold')}</h2><span data-clock-kind></span>
+  <div class="gh-quick">${controlsFull}<button data-sound class="gh-icon" aria-label="Toggle chess sounds">${ico('volume')}</button></div></header>
+  <div class="gh-content"></div><div class="gh-problem" role="alert" hidden></div></div>`;
  const root=q('.gh-content'),problem=q('.gh-problem'),label=q('[data-clock-kind]');
  const announce=message=>{const el=q('[data-status]');if(el)el.textContent=message};
- const delay=()=>reduced?0:175;
+ const delay=()=>reduced?0:205;
  function report(error){
   problem.hidden=false;problem.textContent=error.message+' ';
   const retry=document.createElement('button');retry.className='outline';retry.textContent='Sync board';retry.onclick=()=>request('read');problem.append(retry);
  }
+ function squares(bottom,preview=false){
+  const initial=pieces(startFen),list=bottom==='w'?squareList:[...squareList].reverse();
+  return `<div class="gh-frame" data-theme="${theme}"><div class="gh-board" ${preview?'aria-hidden="true"':'role="group" aria-label="Chessboard"'}>${list.map((sq,i)=>{
+   const content=(i%8===0?'<small class="gh-rank">'+sq[1]+'</small>':'')+(i>=56?'<small class="gh-file">'+sq[0]+'</small>':'');
+   const cell=' class="gh-tile '+((i+(i>>3))%2?'gh-dark':'')+(preview&&opts.mode==='orbs'&&['d4','e5'].includes(sq)?' gh-orb':'')+'"';
+   if(preview)return '<div'+cell+'>'+content+(initial[sq]?glyph(initial[sq],'',initial[sq][0]===bottom?cube:'1'):'')+'</div>';
+   return '<button type="button" data-sq="'+sq+'"'+cell+'>'+content+'</button>';
+  }).join('')}</div></div>`;
+ }
+ function themeRow(){
+  return '<div class="gh-switch gh-themes">'+Object.entries(surfaces).map(([key,title])=>option('theme',key,'<i data-theme="'+key+'"></i>'+title,theme)).join('')+'</div>';
+ }
+ function clockText(id){
+  const [type,seconds,inc]=clocks[id];
+  return type+' · '+seconds/60+' min'+(inc?' + '+inc+'s':'');
+ }
  function setup(){
-  view='setup';label.textContent='Geometry Chess';
+  view='setup';invite=null;pending=null;label.textContent='Geometry Chess';
   const {rating,wins,losses,draws}=state;
-  const mode=opts.mode==='orbs';
-  root.innerHTML=`<div class="gh-setup"><div class="gh-billboard"><div>${glyph('bn','gh-hero-n')}${glyph('wk','gh-hero-k')}</div>
-    <div><strong>${gdText(rating+' Gelo')}</strong><p>${wins} wins · ${draws} draws · ${losses} losses</p></div></div>
-   <div class="gh-field"><h3>Mode</h3><div class="gh-switch">${option('mode','classic',gdText('Classic'),opts.mode)}${option('mode','orbs',gdText('Orb Race'),opts.mode)}</div>
-   <p>${mode?'Land on an orb for +'+bonusSeconds(opts.clock)+' seconds. Collect five or checkmate to win.':'Standard chess with castling, en passant and all four promotions.'}</p></div>
-   <div class="gh-field"><h3>Opponent</h3><div class="gh-switch">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level)+'<small>'+b.name+' · '+state.bots[id]+'</small>',opts.difficulty)).join('')}</div></div>
-   <div class="gh-field"><h3>Clock</h3><div class="gh-switch gh-presets">${Object.entries(clocks).map(([id,[type]])=>option('clock',id,'<small>'+type+'</small><b>'+id+'</b>',opts.clock)).join('')}</div></div>
-   <div class="gh-field"><h3>Play as</h3><div class="gh-switch gh-sides">${['w','random','b'].map(c=>option('side',c,(c==='random'?'':glyph(c+'p'))+(c==='random'?'Random':sideName(c)),opts.side)).join('')}</div></div>
-   <div class="gh-start"><button class="outline" data-guide aria-label="Piece guide">${ico('info')}</button><button type="button" class="primary" data-begin>${ico('gamePlay')}${gdText('Play')}</button></div>
-  </div>`;
+  const mode=opts.mode==='orbs',friend=opponent==='friend',bottom=opts.side==='b'?'b':'w';
+  root.innerHTML=`<div class="gh-setup gh-layout">
+   <div class="gh-preview">${squares(bottom,true)}</div>
+   <div class="gh-panel">
+    <div class="gh-record"><strong>${geloIcon()}${gdText(rating+' Gelo','gold')}</strong><span>${wins} wins · ${draws} draws · ${losses} losses</span></div>
+    <div class="gh-switch gh-vs">${option('opponent','bot',ico('gamePlay')+'Play a bot',opponent)}${option('opponent','friend',ico('roomFriends')+'Invite a friend',opponent)}</div>
+    ${friend?'<p class="gh-info">Send a private link to one friend. Your clock starts when they accept. Both players earn or lose Gelo.</p>':
+      `<div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>`}
+    <div class="gh-field"><h3>Game mode</h3><div class="gh-switch">${option('mode','classic','Classic',opts.mode)}${option('mode','orbs','<i class="gh-jump"></i>Orb Race',opts.mode)}</div>
+     <p>${mode?'Land on orbs for +'+bonusSeconds(opts.clock)+'s. Collect five or checkmate to win.':'Checkmate the king to win. Tap a piece to see its moves.'}</p></div>
+    <div class="gh-field"><h3>Board style</h3>${themeRow()}</div>
+    <div class="gh-field"><h3>Play as</h3><div class="gh-switch gh-sides">${['w','random','b'].map(c=>option('side',c,c==='random'?'Random':glyph(c+'p')+sideName(c),opts.side)).join('')}</div></div>
+    <button type="button" class="gh-clock-select" data-clocks>${ico('roomTime')}<span>${clockText(opts.clock)}</span><small>Change</small></button>
+    <div class="gh-start"><button class="gh-icon" data-guide aria-label="How to play">${ico('info')}</button><button type="button" data-begin>${ico(friend?'roomFriends':'gamePlay')}${gdText(friend?'Create link':'Play')}</button></div>
+   </div></div>`;
+ }
+ function waiting(){
+  view='waiting';label.textContent=clockText(invite.clock);
+  const link=new URL('/?enter=1#challenge/'+invite.code,location.origin);
+  root.innerHTML=`<div class="gh-wait gh-panel">${ico('roomFriends')}<h2>${gdText('Invite a friend','gold')}</h2>
+    <p>Give this link to one friend. The first person to accept plays ${invite.side==='random'?'a random side':sideName(other(invite.side))}.</p>
+    <input readonly aria-label="Private invite link"><button data-copy>Copy link</button>
+    <p role="status">Waiting for your friend · <span data-expiry></span></p>
+    <button class="outline" data-cancel>Cancel invite</button></div>`;
+  q('input').value=link.href;tick();
  }
  function bar(side){
   const human=side===match.side,bot=rivals[match.difficulty];
-  return `<div class="gh-player ${human?style:'gh-bot'}" data-side="${side}">
-   <div class="gh-face">${glyph(side+'k')}${!human?'<img src="/assets/faces/'+bot.art+'.webp" alt="">':''}</div>
-   <div class="gh-person"><strong></strong><small>${human?state.rating:state.bots[match.difficulty]} Gelo</small></div>
+  return `<div class="gh-player ${human?style:match.opponent?lookClasses(match.opponent.look):'gh-bot'}" data-side="${side}">
+   <div class="gh-face">${glyph(side+'p')}${!human&&!match.opponent?'<img src="/assets/faces/'+bot.art+'.webp" alt="">':''}</div>
+   <div class="gh-person"><strong></strong><small>${geloIcon()}<span></span></small></div>
    <div class="gh-score"></div><time></time></div>`;
  }
  function setNames(){
-  for(const line of root.querySelectorAll('[data-side]')){
-   const human=line.dataset.side===match.side;
-   line.querySelector('strong').textContent=human?profile.name||profile.username||'You':rivals[match.difficulty].name;
-   if(human&&profile.avatarUrl){
-    const img=new Image();img.alt='';img.src=profile.avatarUrl;img.onerror=()=>img.remove();line.querySelector('.gh-face').append(img);
+  for(const row of root.querySelectorAll('[data-side]')){
+   const human=row.dataset.side===match.side;
+   row.querySelector('strong').textContent=human?profile.name||profile.username||'You':foe();
+   const avatar=human?profile.avatarUrl:match.opponent?.avatarUrl;
+   if(avatar){
+    const img=new Image();img.alt='';img.src=avatar;img.onerror=()=>img.remove();row.querySelector('.gh-face').append(img);
    }
   }
  }
  function controls(){
-  return '<div class="gh-tools"><button data-guide class="outline">'+ico('info')+' Pieces</button><button data-history class="outline">'+ico('roomTime')+' Moves</button>'+
-   (match.end?'<button data-new class="primary">New game</button>':'<button class="outline" data-resign>'+ico('roomFlag')+' Resign</button>')+'</div>';
+  return '<div class="gh-tools"><button data-guide>'+ico('info')+' Pieces</button><button data-history>'+ico('roomTime')+' Moves</button>'+
+   (match.end?(guest?'<button data-back>Close</button>':'<button data-new>New game</button>'):'<button data-resign>'+ico('roomFlag')+' Resign</button>')+'</div>';
  }
  function board(){
-  view='board';selected=null;
+  view='board';selected=null;invite=null;
   const bottom=flipped?other(match.side):match.side;
-  const squares=bottom==='w'?squareList:[...squareList].reverse();
-  label.textContent=clocks[match.clock][0]+' · '+match.clock;
-  root.innerHTML=`<div class="gh-match">${bar(other(bottom))}
-   <div class="gh-frame"><div class="gh-board" role="group" aria-label="Chessboard">${squares.map((sq,i)=>
-    '<button type="button" data-sq="'+sq+'" class="gh-tile '+((i+(i>>3))%2?'gh-dark':'')+'">'+(i%8===0?'<small class="gh-rank">'+sq[1]+'</small>':'')+(i>=56?'<small class="gh-file">'+sq[0]+'</small>':'')+'</button>').join('')}</div></div>
-   ${bar(bottom)}<div class="gh-strip"><div><strong data-status role="status"></strong><small data-detail></small></div>
-    <button class="gh-icon" data-flip aria-label="Flip board">${ico('roomRepeat')}</button></div>
-   ${controls()}</div>`;
+  label.textContent=clockText(match.clock);
+  root.innerHTML=`<div class="gh-match gh-layout">
+   ${squares(bottom)}
+   <div class="gh-panel">
+    ${bar(other(bottom))}
+    ${match.opponent?'<div class="gh-online"><span>Private match</span><button data-report>Report cheating</button></div>':
+     '<div class="gh-talk"><span data-chat aria-live="polite"></span><button data-voice aria-label="Toggle bot chat"></button></div>'}
+    <div class="gh-log"><div><b>Moves</b><span>White</span><span>Black</span></div><section></section></div>
+    <div class="gh-strip"><div><strong data-status role="status"></strong><small data-detail></small></div>
+     <button class="gh-icon" data-flip aria-label="Flip board">${ico('roomRepeat')}</button></div>
+    ${bar(bottom)}
+    ${controls()}
+   </div></div>`;
   setNames();cells=new Map(Array.from(root.querySelectorAll('[data-sq]'),el=>[el.dataset.sq,el]));
-  draw();refresh();
+  draw();refresh();speak();
+ }
+ function speak(text){
+  if(match.opponent)return;
+  if(text!==undefined)line=text;
+  const el=q('[data-chat]');if(!el)return;
+  const toggle=q('[data-voice]');toggle.textContent=banter?'Mute':'Chat on';
+  el.textContent=banter?(line||'Thinking…'):'Bot chat off';
+  if(text&&banter&&!reduced)el.animate([{opacity:.1,transform:'translateX(-5px)'},{opacity:1,transform:'none'}],160);
+ }
+ function movesLog(){
+  const log=q('.gh-log section');if(!log)return;
+  const moves=match.moves;
+  log.innerHTML=moves.map((m,i)=>(i%2?'':'<b>'+(1+i/2)+'</b>')+'<span>'+m.san+(m.orb?' ◆':'')+'</span>').join('')||
+   '<p>Tap a piece, then a highlighted square. You can also drag.</p>';
+  log.scrollTop=log.scrollHeight;
  }
  function draw(){
   const last=match.moves.at(-1);
   for(const [sq,cell] of cells){
    const man=pos[sq],old=cell.querySelector('.gh-man');
    if(old?.dataset.piece!==man){old?.remove();if(man)cell.insertAdjacentHTML('beforeend',glyph(man))}
+   if(man?.[1]==='b')cell.style.setProperty('--lean',bishopLean(match,sq,flipped?other(match.side):match.side)+'deg');
    cell.classList.toggle('gh-was',last?.from===sq||last?.to===sq);
    cell.classList.toggle('gh-check',state.check&&man===match.turn+'k');
    cell.classList.toggle('gh-orb',match.orbs.includes(sq)&&!man);
@@ -137,30 +232,39 @@ export async function mountBoard(dialog,{difficulty,sound}){
    cell.classList.toggle('gh-target',!!valid&&!pos[key]);cell.classList.toggle('gh-capture',!!valid&&!!pos[key]);
    cell.setAttribute('aria-pressed',String(key===sq));
   }
-  if(sq)announce(names[pos[sq][1]]+' · '+roles[pos[sq][1]]);
+  if(sq){
+   announce(names[pos[sq][1]]+' · '+roles[pos[sq][1]]);
+   q('[data-detail]').textContent=state.legal.some(m=>m.startsWith(sq))?motion[pos[sq][1]]:'No legal moves. Try another piece.';
+  }
   else if(match)status();
  }
  function status(){
   const g=match,last=g.moves.at(-1),isMine=g.turn===g.side;
-  const text=g.end?title(g.end):pending||!isMine?rivals[g.difficulty].name+' is thinking…':state.check?'Check! Your move':'Your move';
+  const text=g.end?title(g.end):pending||!isMine?g.opponent?'Their move':botName()+' is thinking…':state.check?'Check! Protect your king':'Your move';
   announce(text);
   const strip=q('[data-detail]');
   if(strip)strip.textContent=g.end?g.end.reason+' · '+signed(g.end.delta)+' Gelo':
-   (g.mode==='orbs'?'Orb Race · +'+bonusSeconds(g.clock)+'s per orb':'Classic')+(last?'   /   '+last.san:'   /   '+sideName(g.side)+' pieces');
+   (g.mode==='orbs'?'First to five orbs · +'+bonusSeconds(g.clock)+'s each':sideName(g.side)+' pieces')+(last?' · '+roles[last.piece]+' to '+last.to:' · White moves first');
  }
  function refresh(){
   if(!match||view!=='board')return;
   for(const row of root.querySelectorAll('[data-side]')){
    const side=row.dataset.side;
    row.dataset.moving=String(!match.end&&side===(pending?other(match.side):match.turn));
-   row.querySelector('small').textContent=(side===match.side?state.rating:state.bots[match.difficulty])+' Gelo';
+   row.querySelector('small span:last-child').textContent=(side===match.side?state.rating:theirRating())+' Gelo';
    const taken=match.moves.filter(m=>m.color===side&&m.captured);
    row.querySelector('.gh-score').innerHTML=match.mode==='orbs'?'<i></i>'+match.score[side]+' / '+orbGoal:
     taken.slice(-4).map(m=>glyph(other(side)+m.captured)).join('');
   }
-  status();tick();
+  movesLog();status();tick();
  }
  function tick(){
+  if(view==='waiting'){
+   const remaining=invite.expires-(serverNow+performance.now()-clockMark);
+   const el=q('[data-expiry]');if(el)el.textContent=format(remaining);
+   if(remaining<=0&&!busy&&!document.hidden)request('read');
+   return;
+  }
   if(view!=='board'||!match||!dialog.open||document.hidden)return;
   const elapsed=Math.max(0,serverNow+performance.now()-clockMark-match.since);
   for(const row of root.querySelectorAll('[data-side]')){
@@ -182,14 +286,19 @@ export async function mountBoard(dialog,{difficulty,sound}){
    const cell=cells.get(a),node=cell.querySelector('.gh-man'),dest=cells.get(b);
    if(!node)return;
    const victim=dest.querySelector('.gh-man');
+   if(man[1]==='b'){
+    const sign=flipped?match.side==='w'?-1:1:match.side==='w'?1:-1;
+    dest.style.setProperty('--lean',sign*(b[0]>a[0]?25:-25)+'deg');
+   }
    if(victim&&!reduced){
+    victim.classList.add('gh-victim');
     victim.animate([{opacity:1},{opacity:0,scale:.4,rotate:'18deg'}],{duration:140,fill:'forwards'}).finished.then(()=>victim.remove()).catch(()=>{});
    }else victim?.remove();
    const origin=cell.getBoundingClientRect(),end=dest.getBoundingClientRect();
    dest.append(node);pos[b]=pos[a];delete pos[a];
    if(!skip&&!reduced){
     const dx=origin.x-end.x,dy=origin.y-end.y;
-    node.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate('+dx*.38+'px,'+(dy*.38-(man[1]==='n'?16:4))+'px) scale(1.06)'},{transform:'none'}],{duration:170,easing:'ease-out'});
+    node.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate('+dx*.38+'px,'+(dy*.38-(man[1]==='n'?16:4))+'px) scale(1.06)'},{transform:'none'}],{duration:195,easing:'ease-out'});
    }
   }
   const capture=pos[to]||man[1]==='p'&&from[0]!==to[0];
@@ -203,7 +312,22 @@ export async function mountBoard(dialog,{difficulty,sound}){
    target.querySelectorAll('.gh-man').forEach(el=>el.remove());
    target.insertAdjacentHTML('beforeend',glyph(pos[to]));
   }
-  fx.play('move',capture?.81:1);
+  fx.play('move');
+  if(capture)fx.play('capture');
+  if(!reduced){
+   const count=capture||move.promotion?16:6,unit=target.offsetWidth;
+   const colors=move.promotion?['#fff5b1','#ffbb1d']:capture?['white','#ffde40','#ff6633']:['#51f9ff','#fff'];
+   const burst=document.createElement('div');burst.className='gh-burst';target.append(burst);
+   for(let i=0;i<count;i++){
+    const dot=document.createElement('i'),angle=(i+Math.random()*.7)*Math.PI*2/count;
+    const distance=(.23+Math.random()*.29)*(capture?1.75:1)*unit;
+    dot.style.background=colors[i%colors.length];
+    burst.append(dot);
+    dot.animate([{opacity:1,transform:'scale(.5)'},{opacity:1,offset:.3},{opacity:0,transform:'translate('+Math.cos(angle)*distance+'px,'+Math.sin(angle)*distance+'px) rotate(170deg) scale(.2)'}],
+     {duration:capture?430:340,delay:dragged?0:90,fill:'both',easing:'ease-out'});
+   }
+   setTimeout(()=>burst.remove(),580);
+  }
   if(move.orb||match.orbs.includes(to)){
    fx.play('portalBloop2',1.15);target.classList.remove('gh-orb');
    if(!reduced){
@@ -225,30 +349,74 @@ export async function mountBoard(dialog,{difficulty,sound}){
  function title(end){return !end.winner?'Draw':end.winner===match.side?'You win!':'Defeat'}
  function finished(){
   const e=match.end;
-  const sub=sheet(title(e),`<div class="gh-end">${glyph((e.winner||match.side)+'k')}<strong>${e.reason}</strong><b>${state.rating} Gelo <em>${signed(e.delta)}</em></b><p>${rivals[match.difficulty].name} · ${state.bots[match.difficulty]} Gelo</p>
-  <button class="primary" data-again>${gdText('Rematch')}</button><button class="outline" data-new>Change settings</button><button class="outline" data-dismiss>Review board</button></div>`);
+  const sub=sheet(title(e),`<div class="gh-end">${geloIcon(e.delta)}<strong>${e.reason}</strong>
+   <b>${state.rating} Gelo <em class="${e.delta<0?'gh-minus':''}">${signed(e.delta)}</em></b><p></p>
+   ${guest?'':match.opponent?'<button class="primary" data-new>New challenge</button>':'<button class="primary" data-again>Rematch</button><button class="outline" data-new>Change settings</button>'}
+   <button class="outline" data-dismiss>Review board</button></div>`);
+  sub.querySelector('p').textContent=foe()+' · '+theirRating()+' Gelo';
   sub.querySelector('.gh-end [data-dismiss]').onclick=()=>sub.close();
  }
- async function request(op,extra={}){
+ function reportMatch(){
+  const target=match.opponent.id,id=match.id;
+  const sub=sheet('Report cheating','<form class="gh-report"><label>What happened?<textarea required minlength="8" maxlength="430" rows="4" placeholder="Tell us what you saw"></textarea></label><p role="status">This sends the match ID and your description for review.</p><button class="primary">Send report</button></form>');
+  const form=sub.querySelector('form'),send=form.querySelector('button');
+  form.onsubmit=async e=>{
+   e.preventDefault();if(send.disabled)return;send.disabled=true;
+   try{
+    const details='Ghess '+id+' · '+form.querySelector('textarea').value;
+    const res=await fetch('/api/game?view=fair-play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'report',target,details})});
+    const result=await res.json();
+    if(!result.received)throw Error(result.error||'Unable to save your report.');
+    form.textContent='Report received. Thank you.';
+   }catch(error){form.querySelector('p').textContent=error.message;send.disabled=false}
+  };
+ }
+ async function send(op,extra={}){
+  const id=match?.id,ply=match?.moves.length||0;
+  const res=await fetch('/api/game?view=ghess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,previous:id||null,id,ply,...extra}),signal:AbortSignal.timeout(12000)});
+  const data=await res.json();
+  if(!res.ok)throw Object.assign(Error(data.error||'Board unavailable.'),{status:res.status});
+  return data;
+ }
+ async function poll(){
+  if(polling||busy||document.hidden||performance.now()<nextPoll||!dialog.open||
+    !(view==='waiting'||view==='board'&&match?.opponent&&!match.end))return;
+  polling=true;
+  const previous=match,room=invite;
+  try{
+   const data=await send('poll',{code:room?.code});
+   if(!dialog.open||previous!==match||room!==invite||busy)return;
+   if(data.unchanged||data.invite?.code&&data.invite.code===invite?.code){
+    clockMark=performance.now();serverNow=data.now;problem.hidden=true;
+   }else await request('sync',{},data);
+  }catch(error){
+   if(dialog.open&&!busy&&previous===match&&room===invite)report(error);
+  }finally{
+   nextPoll=performance.now()+(problem.hidden?50:1800);
+   polling=false;
+  }
+ }
+ async function request(op,extra={},snapshot){
   if(busy){if(op==='read')queued=true;return}
   busy=true;problem.hidden=true;dialog.setAttribute('aria-busy','true');
-  const prev=match?.id,ply=match?.moves.length||0;
-  const started=performance.now();
+  const prev=match?.id,ply=match?.moves.length||0,started=performance.now();
   try{
-   const res=await fetch('/api/game?view=ghess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,previous:prev||null,id:prev,ply,...extra}),signal:AbortSignal.timeout(12000)});
-   const data=await res.json();
-   if(!res.ok)throw Object.assign(Error(data.error||'Board unavailable.'),{status:res.status});
+   const data=snapshot||await send(op,extra);
    if(!dialog.open)return;
-   const g=data.game;
-   const reset=op==='start'||g&&(!prev||prev!==g.id);
-   if(!g||op==='read'&&(!prev||view==='setup')&&g.end){
+   const received=performance.now();
+   if(data.invite){
+    invite=data.invite;clockMark=received;serverNow=data.now;waiting();return;
+   }
+   const g=data.game,reset=!!g&&(!prev||prev!==g.id);
+   if(!g||!guest&&g.end&&(view==='setup'||view==='waiting'||op==='cancel')){
     state=data;match=g;setup();return;
    }
-   if(op==='move'&&performance.now()-started<delay())await sleep(delay()-(performance.now()-started));
+   if(op==='move'&&received-started<delay())await sleep(delay()-(received-started));
    if(!dialog.open)return;
    const showEnd=g.end&&(!match?.end||prev!==g.id);
+   if(reset&&!g.opponent)line=voice(g,data.bots[g.difficulty],'hello');
    if(op==='start'&&g.moves.length===1&&g.side==='b'){
-    state=data;match=g;pos=pieces(startFen);flipped=false;clockMark=performance.now();serverNow=data.now;
+    state=data;match=g;pos=pieces(startFen);flipped=false;clockMark=received;serverNow=data.now;
     board();moveGraphic(g.moves[0]);await sleep(delay());
     if(!dialog.open)return;
    }
@@ -258,12 +426,14 @@ export async function mountBoard(dialog,{difficulty,sound}){
     if(!dialog.open)return;
    }
    if(drag)cancelDrag();
-   pending=null;clockMark=performance.now();serverNow=data.now;
+   pending=null;clockMark=received;serverNow=data.now;nextPoll=0;
    expired=false;lastTick=11;state=data;match=g;pos=pieces(g.fen);
    if(reset)flipped=false;
+   opponent=g.opponent?'friend':'bot';
    Object.assign(opts,{difficulty:g.difficulty,side:g.side,mode:g.mode,clock:g.clock});
    if(reset||view!=='board'||g.end){board()}else{draw();refresh()}
    if(showEnd){
+    if(!g.opponent)speak(voice(g,theirRating(),'end'));
     if(g.end.reason==='Checkmate')fx.play('mate');
     else fx.play(g.end.winner===g.side?'gdUnlocked':'portalBloop1');
     finished();
@@ -286,7 +456,12 @@ export async function mountBoard(dialog,{difficulty,sound}){
    select(null);
    const ms=Math.max(0,match.ms[match.side]-(serverNow+performance.now()-clockMark-match.since));
    pending={...match.ms,[match.side]:ms,at:performance.now()};refresh();
-   const m={from,to,promotion};moveGraphic(m,dragged);request('move',m);
+   const m={from,to,promotion};
+   if(!match.opponent&&banter){
+    const reply=voice(match,theirRating(),'move',{...m,piece:pos[from][1],captured:pos[to]?.[1],orb:match.orbs.includes(to),time:ms,...threats(pos,from,to,match.side,promotion)});
+    if(reply)speak(reply);
+   }
+   moveGraphic(m,dragged);request('move',m);
   };
   if(valid.length===1)return commit();
   const sub=sheet('Promote',`<div class="gh-promotion">${valid.map(m=>'<button class="outline" data-promote="'+m[4]+'">'+glyph(match.side+m[4])+roles[m[4]]+'</button>').join('')}</div>`);
@@ -340,9 +515,39 @@ export async function mountBoard(dialog,{difficulty,sound}){
    const sub=sheet('Moves','<div class="gh-moves">'+(match.moves.map((m,i)=>(i%2?'':'<b>'+(1+i/2)+'</b>')+'<span>'+m.san+(m.orb?' ◆':'')+'</span>').join('')||'No moves yet.')+'</div>');
    sub.scrollTop=sub.scrollHeight;return;
   }
+  if('voice'in d){banter=!banter;speak();return}
+  if('full'in d){
+   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+   else document.documentElement.requestFullscreen().catch(()=>{});
+   return;
+  }
+  if('report'in d){reportMatch();return}
   if(busy)return;
-  if(d.setting){opts[d.setting]=d.choice;setup();q('[data-setting="'+d.setting+'"][data-choice="'+d.choice+'"]').focus({preventScroll:true});return}
-  if('begin'in d||'again'in d){dialogSheet?.close();request('start',opts);return}
+  if('clocks'in d){
+   const sub=sheet('Choose a clock','<p>Each player starts with the same time. A bonus adds seconds after every move.</p><div class="gh-switch gh-presets">'+Object.entries(clocks).map(([id,[type,seconds,plus]])=>option('clock',id,'<b>'+type+'</b><span>'+seconds/60+' min</span><small>'+(plus?'+'+plus+' sec per move':'No bonus')+'</small>',opts.clock)).join('')+'</div>');
+   sub.querySelector('[aria-pressed=true]').focus();return;
+  }
+  if('copy'in d){
+   const input=q('input');
+   if(!navigator.clipboard){input.select();b.textContent='Select and copy link';return}
+   input.select();
+   navigator.clipboard?.writeText(input.value).then(()=>{b.textContent='Link copied!'}).catch(()=>{b.textContent='Select and copy link'});
+   return;
+  }
+  if('cancel'in d){request('cancel',{code:invite.code});return}
+  if(d.setting){
+   if(d.setting==='theme'){
+    theme=d.choice;
+    try{localStorage.setItem('gdk-board-theme',theme)}catch{}
+   }else if(d.setting==='opponent')opponent=d.choice;
+   else opts[d.setting]=d.choice;
+   if(d.setting==='clock')dialogSheet?.close();
+   const scroll=dialog.scrollTop;
+   setup();dialog.scrollTop=scroll;
+   q(d.setting==='clock'?'[data-clocks]':'[data-setting="'+d.setting+'"][data-choice="'+d.choice+'"]')?.focus({preventScroll:true});
+   return;
+  }
+  if('begin'in d||'again'in d){dialogSheet?.close();request(opponent==='friend'?'invite':'start',opts);return}
   if('flip'in d){flipped=!flipped;board();return}
   if('new'in d){dialogSheet?.close();setup();return}
   if('resign'in d){
@@ -352,14 +557,15 @@ export async function mountBoard(dialog,{difficulty,sound}){
   }
  };
  function leave(){
+  if(view==='waiting'){dialog.close();return}
   if(!match||match.end||view!=='board'){dialog.close();return}
-  const sub=sheet('Leave board?','<p>The clock keeps running. Open Ghess again to resume this game.</p><button class="outline" data-leave>Leave</button> <button class="primary" data-stay>Stay</button>');
+  const sub=sheet('Leave board?','<p>The clock keeps running. '+(guest?'Use the same invitation link':'Open Ghess again')+' to resume.</p><button class="outline" data-leave>Leave</button> <button class="primary" data-stay>Stay</button>');
   sub.querySelector('[data-leave]').onclick=()=>{sub.close();dialog.close()};
   sub.querySelector('[data-stay]').onclick=()=>sub.close();
  }
  dialog.oncancel=e=>{if(e.target===dialog){e.preventDefault();leave()}};
- const ticker=setInterval(tick,90);
+ const ticker=setInterval(tick,100),sync=setInterval(poll,150);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='board'&&!match.end)request('read')},{signal:listeners.signal});
- dialog.addEventListener('close',()=>{listeners.abort();clearInterval(ticker);dialogSheet?.close();cancelDrag()},{once:true});
+ dialog.addEventListener('close',()=>{listeners.abort();clearInterval(ticker);clearInterval(sync);if(controlsFull&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});dialogSheet?.close();cancelDrag()},{once:true});
  await request('read');
 }

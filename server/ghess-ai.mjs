@@ -1,6 +1,6 @@
 import {Chess} from 'chess.js';
 import {parentPort,workerData} from 'node:worker_threads';
-import {orbGoal} from '../web/owner/rules.js';
+import {orbGoal,rivals} from '../web/owner/rules.js';
 
 const value={p:100,n:320,b:335,r:500,q:920,k:0};
 const square=i=>'abcdefgh'[i&7]+(8-(i>>4));
@@ -8,10 +8,12 @@ const centrality=i=>7-Math.abs((i&7)-3.5)-Math.abs((i>>4)-3.5);
 
 // Only the search worker uses the pinned 1.4.0 generator's numeric moves.
 // Public Chess.move validates the final choice on the server before saving.
-export function chooseBot({fen,difficulty,orbs=[],score={w:0,b:0},budget},random=Math.random){
+export function chooseBot({fen,difficulty,orbs=[],score={w:0,b:0},budget,rating},random=Math.random){
  const game=new Chess(fen),start=performance.now();
  const hard=difficulty==='hard',easy=difficulty==='easy';
- const deadline=start+(budget??(hard?650:easy?70:165));
+ const [min,max]=rivals[difficulty].range;
+ const skill=Math.max(0,Math.min(1,((rating??rivals[difficulty].rating)-min)/(max-min)));
+ const deadline=start+(budget??(hard?340+skill*450:easy?70:110+skill*150));
  const legal=game._moves();
  if(!legal.length)return null;
  const coord=m=>({from:square(m.from),to:square(m.to),...(m.promotion?{promotion:m.promotion}:{})});
@@ -29,7 +31,7 @@ export function chooseBot({fen,difficulty,orbs=[],score={w:0,b:0},budget},random
  }
  if(easy){
   const picks=order(legal);
-  return coord(random()<.45?picks[0]:picks[Math.floor(random()*picks.length)]);
+  return coord(random()<.25+.5*skill?picks[0]:picks[Math.floor(random()*picks.length)]);
  }
  const stop=Symbol('budget');let nodes=0;
  function search(depth,alpha,beta,ply,armed){
@@ -56,7 +58,7 @@ export function chooseBot({fen,difficulty,orbs=[],score={w:0,b:0},budget},random
   return best;
  }
  let best=order(legal)[0];
- for(let depth=1;depth<=(hard?5:2);depth++){
+ for(let depth=1;depth<=(hard?4+Math.round(skill*2):skill>.65?3:2);depth++){
   let top=-Infinity,choice=best;
   try{
    for(const m of order(legal,best)){
@@ -65,7 +67,7 @@ export function chooseBot({fen,difficulty,orbs=[],score={w:0,b:0},budget},random
     let result;
     try{
      result=points>45000?points:points-search(depth-1,-Infinity,hard?points-top:Infinity,1,!reward(m));
-     if(!hard)result+=random()*55;
+     result+=random()*(hard?14*(1-skill):100-80*skill);
     }finally{game._undoMove()}
     if(result>top){top=result;choice=m}
    }

@@ -22,13 +22,14 @@ function play(s,line){
 }
 test('Classic chess validates both kings, scores checkmate once and preserves total Gelo',()=>{
  const s=fresh();
+ const bot=s.bots.normal;
  assert.throws(()=>play(s,'e2e5'),/legal/);
  const g=play(s,'f2f3 e7e5 g2g4 d8h4');
  assert.equal(g.end.reason,'Checkmate');
  assert.equal(g.end.winner,'b');
  assert.equal(s.losses,1);
- assert.ok(s.rating<1000&&s.bots.normal>1100);
- assert.equal(s.rating+s.bots.normal,2100);
+ assert.ok(s.rating<1000&&s.bots.normal>bot);
+ assert.equal(s.rating+s.bots.normal,1000+bot);
  play(s,'d2d3');
  assert.equal(s.losses,1);
  const win=fresh({side:'b'});
@@ -64,11 +65,14 @@ test('Orb Race moves the pair, adds bonus time and stops at five',()=>{
  assert.equal(g.end.winner,'w');
 });
 test('Card drills cap their own award, never lower fed cards, and blank cube faces are rejected',()=>{
- for(const before of [xpAt(20)-1,xpAt(20),xpAt(26)+4]){
+ for(const before of [xpAt(50)-1,xpAt(50)]){
   const w={training:{a:{xp:before,drillsVersion:1}},drills:{t:{id:'a',kind:'spike',capacity:40,rewardVersion:3}},clanBonus:{training:50}};
   grantTraining(w,'t',8,100000,'Extreme Demon',100);
-  assert.equal(w.training.a.xp,Math.max(xpAt(20),before));
+  assert.equal(w.training.a.xp,Math.max(xpAt(50),before));
  }
+ const w={training:{a:{xp:xpAt(26)+4,drillsVersion:1}},drills:{t:{id:"a",kind:"spike",capacity:40,rewardVersion:3}}};
+ grantTraining(w,"t",8,100000,"Extreme Demon",100);
+ assert.ok(w.training.a.xp>xpAt(26)+4);
  assert.equal(visibleFace(Uint8Array.of(255,255,255,0)),false);
  assert.equal(visibleFace(Uint8Array.of(0,0,0,255)),true);
 });
@@ -93,7 +97,7 @@ test('Owner panel, commands, game, music-free board resources and server data st
  const publicHtml=await content(await fetch(normal,'/'));
  assert.doesNotMatch(publicHtml,/id="adminTools"|data-open-admin|admin-market|market-admin\.js|\/owner\/|ghess/i);
  assert.match(await content(await fetch(owner,'/')),/id="adminTools"/);
- for(const path of ['/admin-tools.js','/market-admin.js','/owner/index.html','/owner/games.js','/owner/board.js','/owner/pieces.js','/owner/board.css','/owner/move.mp3','/owner/mate.mp3']){
+ for(const path of ['/admin-tools.js','/market-admin.js','/owner/index.html','/owner/games.js','/owner/board.js','/owner/pieces.js','/owner/board.css','/owner/banter.js','/owner/art/bq.webp','/owner/art/gain.webp','/owner/capture.mp3','/owner/move.mp3','/owner/mate.mp3']){
   assert.equal((await fetch(normal,path)).status,404,path);
   const res=await fetch(owner,path);
   assert.equal(res.status,200,path);
@@ -145,4 +149,73 @@ test('Profile reports are limited and privately reviewed. Last active respects o
  assert.equal((await updatePresence(DB,me,check,300000)).away[target],3);
  await updatePresence(DB,target,{...presence,mode:'offline'},310000);
  assert.equal((await updatePresence(DB,me,check,430000)).away,undefined);
+});
+test('Private invitations bind both seats, forbid outsiders and score both players exactly once',async t=>{
+ const {fetch,DB,id}=await accounts(t);
+ const endpoint='/api/game?view=ghess',stranger='10000000000000003';
+ await fetch(stranger,'/api/game');
+ async function post(who,body,status=200){
+  const res=await fetch(who,endpoint,body),result=await res.json();
+  assert.equal(res.status,status,result.error);
+  return result;
+ }
+ const invite=async()=> (await post(owner,{...opts,op:'invite',previous:null})).invite;
+ await post(normal,{...opts,op:'invite',previous:null},404);
+ const cancelled=await invite();
+ await post(owner,{op:'cancel',code:cancelled.code});
+ await post(normal,{op:'join',code:cancelled.code},404);
+ const expired=await invite();
+ DB.immediate(sql=>sql.prepare('UPDATE game_board_rooms SET expires=0').run());
+ await post(normal,{op:'join',code:expired.code},404);
+ const {code}=await invite();
+ await post(owner,{op:'join',code},404);
+ assert.equal((await post(normal,{op:'preview',code})).joined,false);
+ assert.equal((await fetch(normal,'/owner/board.js')).status,404);
+ const watching=post(owner,{op:'poll',code});
+ const b=await post(normal,{op:'join',code});
+ assert.equal((await watching).game.id,b.game.id);
+ assert.equal(b.game.side,'b');
+ assert.equal(b.game.opponent.id,id(owner));
+ assert.equal(b.legal.length,0);
+ assert.equal(b.rating,400);
+ assert.equal((await post(normal,{op:'join',code})).game.id,b.game.id);
+ await post(stranger,{op:'join',code},404);
+ await post(stranger,{op:'read'},404);
+ await post(normal,{...opts,op:'start',previous:null},404);
+ assert.equal((await fetch(normal,'/owner/board.js')).status,200);
+ for(const path of ['/owner/index.html','/market-admin.js','/admin-tools.js'])assert.equal((await fetch(normal,path)).status,404);
+ const move=(ply,from,to)=>({op:'move',id:b.game.id,ply,from,to});
+ await post(normal,move(0,'e2','e4'),409);
+ const waitingForWhite=post(normal,{op:'poll',id:b.game.id,ply:0});
+ await post(owner,move(0,'f2','f3'));
+ assert.equal((await waitingForWhite).game.moves[0].san,'f3');
+ await post(owner,move(0,'f2','f3'),409);
+ await post(normal,move(1,'e7','e5'));
+ await post(owner,move(2,'g2','g4'));
+ const winner=await post(normal,move(3,'d8','h4'));
+ const loser=await post(owner,{op:'read'});
+ assert.equal(winner.game.end.reason,'Checkmate');
+ assert.equal(winner.game.end.delta,16);
+ assert.equal(loser.game.end.delta,-16);
+ assert.equal(loser.game.fen,winner.game.fen);
+ assert.equal(loser.rating+winner.rating,800);
+ assert.equal((await post(normal,{op:'resign',id:b.game.id,ply:4})).wins,1);
+ assert.equal((await post(owner,{op:'read'})).losses,1);
+ await post(owner,{...opts,op:'start',previous:b.game.id});
+ assert.equal((await fetch(normal,'/owner/board.js')).status,404);
+ await post(normal,{op:'read'},404);
+});
+test('Ladder starts at 400 once for legacy game saves and rolls a strength in each difficulty band',async t=>{
+ const {fetch,DB,id}=await accounts(t);
+ DB.immediate(sql=>sql.prepare('INSERT INTO game_board_matches VALUES(?,?)').run(id(owner),JSON.stringify({rating:972,game:null,wins:0,draws:0,losses:1})));
+ const state=await (await fetch(owner,'/api/game?view=ghess',{op:'read'})).json();
+ assert.equal(state.rating,400);assert.equal(state.losses,1);
+ for(const [difficulty,{range:[min,max]}] of Object.entries(rivals)){
+  const s={...state,bots:{...state.bots}};
+  for(let i=0;i<15;i++){
+   s.game=null;
+   startMatch(s,{...opts,difficulty},Date.now());
+   assert.ok(s.bots[difficulty]>=min&&s.bots[difficulty]<=max);
+  }
+ }
 });

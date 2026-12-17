@@ -192,7 +192,13 @@ export default {async fetch(request,env){
  if(key.endsWith('.webp')&&!Object.hasOwn(assets,key))key=key.slice(0,-5)+'.avif';
  const canManage=env?.discordEnabled&&/^[0-9]{17,20}$/.test(env.adminDiscordId||'')&&env.discordUser===env.adminDiscordId;
  if(key==='/index.html'&&canManage)key='/owner/index.html';
- if(ownerRoute(key)&&!canManage)return new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store'}});
+ if(ownerRoute(key)&&!canManage){
+  // A seated guest can load only the board bundle. Admin tools and owner HTML stay private.
+  const boardFile=key.startsWith('/owner/art/')||['games.js','board.js','board.css','rules.js','pieces.js','banter.js','move.mp3','mate.mp3','capture.mp3'].some(name=>key==='/owner/'+name);
+  const guest=boardFile&&env?.discordEnabled&&env.discordUser&&env.adminDiscordId&&env.DB.immediate(sql=>
+   sql.prepare('SELECT 1 FROM game_board_rooms r JOIN game_profiles g ON g.player_id=r.guest JOIN game_profiles h ON h.player_id=r.host WHERE g.owner=? AND h.owner=? AND r.expires>?').get('discord:'+env.discordUser,'discord:'+env.adminDiscordId,Date.now()));
+  if(!guest)return new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store'}});
+ }
  const data=Object.prototype.hasOwnProperty.call(assets,key)?assets[key]:null;
  if(!data)return new Response('Page not found',{status:404});
  const media=/\\.(mp3|ogg|mp4)$/.test(key);
