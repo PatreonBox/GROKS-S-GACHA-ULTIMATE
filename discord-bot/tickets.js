@@ -8,11 +8,14 @@ import {
   setupTicketPanel, ticketOverwrites, updateRoomPanel,
 } from './ticket-panel.js';
 import { ticketLifetime } from './ticket-store.js';
+import { copyScreenshots, editPrefix, formId, readReport, reportPrefix, ticketForm } from './ticket-form.js';
 
 const ephemeral = { flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
 const sweepInterval = 10_000;
 const creationGrace = 120_000;
 const confirmationLifetime = 60_000;
+const draftLifetime = 10 * 60_000;
+const usePanel = 'Use the current **Open ticket** button in #tickets.';
 
 async function fetchChannel(guild, id) {
   try {
@@ -45,6 +48,7 @@ export class SupportTickets {
     this.store = store;
     this.now = clock;
     this.operations = new Map();
+    this.drafts = new Map();
     this.nextSetup = 0;
   }
 
@@ -107,15 +111,51 @@ export class SupportTickets {
     if (ticket?.message_id === message.id) this.store.displayed.run(null, null, ticket.id);
   }
 
-  async open(interaction) {
+  showForm(interaction) {
+    const { guild, user, customId } = interaction;
+    const panel = this.store.panel.get(guild.id);
+    const reply = (content) => interaction.reply({ ...ephemeral, content });
+    if (user.bot || !panel || interaction.channelId !== panel.channel_id) return reply(usePanel);
+    const draft = this.drafts.get(guild.id + ':' + user.id);
+    const editing = customId.startsWith(editPrefix);
+    if (editing) {
+      if (draft?.id !== customId || draft.panel !== panel.message_id || this.now() >= draft.expires) {
+        return reply('This draft expired. ' + usePanel);
+      }
+    } else if (interaction.message?.id !== panel.message_id) return reply(usePanel);
+    const previous = this.store.byOwner.get(guild.id, user.id);
+    if (previous && !previous.channel_id) return reply('Your ticket is being created. Check back in a moment.');
+    if (previous && guild.channels.cache.has(previous.channel_id)) {
+      return reply(previous.close_reason ? 'Your ticket is closing. Try again in a moment.' :
+        `You already have an open ticket in <#${previous.channel_id}>.`);
+    }
+    // The modal itself must be the initial response to the button.
+    return interaction.showModal(ticketForm(panel, user.id, editing ? draft.report : undefined));
+  }
+
+  retryReport(interaction, panel, report, error) {
+    const key = interaction.guild.id + ':' + interaction.user.id;
+    const id = editPrefix + interaction.id;
+    const draft = { id, panel: panel.message_id, report, expires: this.now() + draftLifetime };
+    this.drafts.set(key, draft);
+    setTimeout(() => {
+      if (this.drafts.get(key) === draft) this.drafts.delete(key);
+    }, draftLifetime).unref();
+    const button = new ButtonBuilder().setCustomId(id).setLabel('Edit report').setStyle(ButtonStyle.Primary);
+    return interaction.editReply({
+      content: `**Ticket not opened**\n${error}\nYour text is saved for 10 minutes. Reattach any screenshots when you edit.`,
+      components: [new ActionRowBuilder().addComponents(button)], allowedMentions: { parse: [] },
+    });
+  }
+
+  async submit(interaction) {
     await interaction.deferReply(ephemeral);
     const guild = interaction.guild;
     const panel = this.store.panel.get(guild.id);
-    if (!panel || interaction.channelId !== panel.channel_id || interaction.message.id !== panel.message_id) {
-      return interaction.editReply('Open a ticket from the current support panel in #tickets.');
-    }
-    if (interaction.user.bot) return interaction.editReply('Only server members can open support tickets.');
     const owner = interaction.user.id;
+    if (interaction.user.bot || !panel || interaction.channelId !== panel.channel_id ||
+        interaction.customId !== formId(panel, owner)) return interaction.editReply(usePanel);
+    // A second form may have been submitted, or a channel deleted, while this one was open.
     const previous = this.store.byOwner.get(guild.id, owner);
     if (previous) {
       if (!previous.channel_id) return interaction.editReply('Your ticket is being created. Check back in a moment.');
@@ -124,11 +164,26 @@ export class SupportTickets {
         `You already have an open ticket: <#${channel.id}>.`);
       this.store.remove.run(previous.id);
     }
-    const ticket = this.store.reserve.get(guild.id, owner, panel.category_id, this.now());
+    const { report, images, error } = readReport(interaction.fields);
+    const retry = (reason) => this.retryReport(interaction, panel, report, reason);
+    if (error) return retry(error);
+    if (images.length && !guild.members.me.permissions.has(P.AttachFiles)) {
+      return retry('I need the Attach Files permission to include screenshots. You can submit without images for now.');
+    }
+    let files;
+    try {
+      files = await copyScreenshots(images);
+    } catch {
+      return retry('I couldn’t read a screenshot. Use PNG, JPG, WebP or GIF files up to 8 MB each, or submit without images.');
+    }
+    const ticket = this.store.reserve.get(guild.id, owner, panel.category_id, this.now(), JSON.stringify(report));
     if (!ticket) {
       const existing = this.store.byOwner.get(guild.id, owner);
       return interaction.editReply(existing?.channel_id ? `Your ticket: <#${existing.channel_id}>.` : 'Your ticket is being created.');
     }
+    this.drafts.delete(guild.id + ':' + owner);
+    let missingImages = false;
+    let pending = false;
     const channel = await this.withTicket(ticket.id, async () => {
       let created;
       try {
@@ -144,14 +199,26 @@ export class SupportTickets {
         throw error;
       }
       this.store.attach.run(created.id, ticket.id);
-      await this.refresh(created, this.store.byId.get(ticket.id)).catch(reportError);
+      const row = this.store.byId.get(ticket.id);
+      try {
+        await this.refresh(created, row, files);
+      } catch (error) {
+        reportError(error);
+        missingImages = files.length > 0;
+        // A rejected upload must not hide the report. The regular sweep also
+        // retries undelivered summaries after network failures or a restart.
+        try { await this.refresh(created, row); }
+        catch (retryError) { reportError(retryError); pending = true; }
+      }
       return created;
     });
-    return interaction.editReply(`🎟️ Your private ticket is ready: <#${channel.id}>.`);
+    const status = pending ? 'I saved your report and will retry posting it.' : 'Your report is with the GDK team.';
+    const note = missingImages ? ' Please check the ticket and add any missing screenshots there.' : '';
+    return interaction.editReply(`🎟️ ${status} Continue in <#${channel.id}>.${note}`);
   }
 
-  async refresh(channel, ticket) {
-    const message = await updateRoomPanel(channel, ticket);
+  async refresh(channel, ticket, files) {
+    const message = await updateRoomPanel(channel, ticket, files);
     this.store.displayed.run(message.id, ticket.last_activity, ticket.id);
   }
 
@@ -252,8 +319,12 @@ function reportError(error) {
   console.error('GDK support tickets:', error instanceof ServerSetupError ? error.message : error.code ?? error.message);
 }
 
-export async function ticketButton(interaction, tickets) {
+export async function ticketInteraction(interaction, tickets) {
   if (!tickets) return interaction.reply({ ...ephemeral, content: 'Ticket storage is temporarily unavailable. Try again shortly.' });
-  if (interaction.customId === openTicketId) return tickets.open(interaction);
+  if (interaction.isModalSubmit()) {
+    if (interaction.customId.startsWith(reportPrefix)) return tickets.submit(interaction);
+    return interaction.reply({ ...ephemeral, content: usePanel });
+  }
+  if (interaction.customId === openTicketId || interaction.customId.startsWith(editPrefix)) return tickets.showForm(interaction);
   if (interaction.customId.startsWith(confirmCloseId) || interaction.customId.startsWith(cancelCloseId)) return tickets.answerClose(interaction);
 }

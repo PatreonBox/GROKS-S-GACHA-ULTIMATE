@@ -9,7 +9,7 @@ import { markNewMemberUnverified, removeVerificationChat, runVerification, sendW
 import { roleGuidePagePrefix, showRoleGuidePage, syncRoleRequirements } from './role-requirements.js';
 import { syncRulesPanel } from './rules.js';
 import { ServerSetupError } from './server-setup.js';
-import { SupportTickets, ticketButton } from './tickets.js';
+import { SupportTickets, ticketInteraction } from './tickets.js';
 
 const token = process.env.DISCORD_TOKEN?.trim();
 const guildId = process.env.DISCORD_GUILD_ID?.trim();
@@ -193,8 +193,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await runGdkCommand(interaction, gameUrl.href, chatProgress);
     } else if (interaction.isChatInputCommand() && interaction.commandName === 'gdk-mod') {
       await runGdkModCommand(interaction, tickets);
-    } else if (interaction.isButton() && interaction.customId.startsWith('gdk:ticket:')) {
-      await ticketButton(interaction, tickets);
+    } else if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith('gdk:ticket:')) {
+      await ticketInteraction(interaction, tickets);
     } else if (interaction.isButton() && interaction.customId === verificationButtonId) {
       await runVerification(interaction);
     } else if (interaction.isButton() && interaction.customId.startsWith(roleGuidePagePrefix)) {

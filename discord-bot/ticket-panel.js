@@ -4,6 +4,7 @@ import {
 } from 'discord.js';
 import { postOrUpdatePanel, ServerSetupError } from './server-setup.js';
 import { ticketLifetime } from './ticket-store.js';
+import { topics } from './ticket-form.js';
 
 export const openTicketId = 'gdk:ticket:open';
 export const confirmCloseId = 'gdk:ticket:confirm:';
@@ -24,16 +25,17 @@ export function isTicketStaff(member) {
 }
 
 export function ticketOverwrites(guild, ownerId) {
+  const files = ownerId && guild.members.me.permissions.has(P.AttachFiles) ? [P.AttachFiles] : [];
   const threadPermissions = [P.CreatePublicThreads, P.CreatePrivateThreads].filter((permission) =>
     guild.members.me.permissions.has(permission));
   const overwrites = [
     { id: guild.id, type: OverwriteType.Role, deny: [P.ViewChannel, ...threadPermissions] },
-    { id: guild.members.me.id, type: OverwriteType.Member, allow: [...conversation, P.EmbedLinks] },
+    { id: guild.members.me.id, type: OverwriteType.Member, allow: [...conversation, P.EmbedLinks, ...files] },
   ];
   for (const role of guild.roles.cache.values()) {
     if (isStaffRole(role)) overwrites.push({ id: role.id, type: OverwriteType.Role, allow: conversation });
   }
-  if (ownerId) overwrites.push({ id: ownerId, type: OverwriteType.Member, allow: conversation });
+  if (ownerId) overwrites.push({ id: ownerId, type: OverwriteType.Member, allow: [...conversation, ...files] });
   return overwrites;
 }
 
@@ -75,8 +77,12 @@ export async function setupTicketPanel(guild, store) {
   });
   const button = new ButtonBuilder().setCustomId(openTicketId).setLabel('Open ticket').setEmoji('🎟️').setStyle(ButtonStyle.Primary);
   const embed = new EmbedBuilder().setColor(0x24b7b0).setTitle('🎟️ GDKingdom Support')
-    .setDescription('Need help with the game or the server? Open a private channel with the moderation team.')
-    .addFields({ name: 'Before you open a ticket', value: 'You can have **one open ticket** at a time. Tickets close after **24 hours without a reply** from you or staff.' })
+    .setDescription('Need help with GDK or the Discord server? Press **Open ticket** to tell the team what happened.')
+    .addFields(
+      { name: '📝 What to include', value: 'Pick a topic, add a short title and describe the issue. You can attach up to **3 screenshots**.' },
+      { name: '🔒 Private support', value: 'Only you and staff can see your ticket. Your channel opens when you submit the form. Please keep passwords and login codes out of your report.' },
+      { name: '⏳ One ticket at a time', value: 'Your ticket closes after **24 hours** without a reply from you or staff.' },
+    )
     .setFooter({ text: panelFooter });
   const panel = await postOrUpdatePanel(entrance, (m) => m.embeds.some((e) => e.footer?.text === panelFooter), {
     embeds: [embed], components: [new ActionRowBuilder().addComponents(button)], allowedMentions: { parse: [] },
@@ -88,16 +94,34 @@ export async function setupTicketPanel(guild, store) {
 export function roomName(id) { return `ticket-${String(id).padStart(4, '0')}`; }
 export function roomTopic(ticket) { return `GDK support ticket #${ticket.id} · Member ${ticket.owner_id}`; }
 
+function plainText(value) {
+  // Keep user text from formatting the bot's response or disguising links.
+  return value.replace(/([\\`*_~|<>\[\]()#])/g, '\\$1').replaceAll('@', '@\u200b');
+}
+
 export function roomPayload(ticket) {
   const ends = Math.floor((ticket.last_activity + ticketLifetime) / 1000);
-  const embed = new EmbedBuilder().setColor(0x24b7b0).setTitle(`🎟️ Support ticket #${String(ticket.id).padStart(4, '0')}`)
-    .setDescription(`<@${ticket.owner_id}>, tell the team what happened and what you need help with. You can reply here to keep the ticket open.`)
-    .addFields({ name: '⏳ Closes for inactivity', value: `<t:${ends}:R> · <t:${ends}:f>\nEach message from you or staff restarts the 24-hour timer.` })
+  const number = String(ticket.id).padStart(4, '0');
+  const embed = new EmbedBuilder().setColor(0x24b7b0);
+  if (ticket.report) {
+    const { topic, title, description } = JSON.parse(ticket.report);
+    const item = topics.find((entry) => entry.value === topic) ?? topics.at(-1);
+    embed.setColor(item.color).setAuthor({ name: `GDKingdom Support  •  #${number}` })
+      .setTitle(plainText(title)).setDescription(plainText(description))
+      .addFields(
+        { name: 'Topic', value: `${item.emoji} ${item.label}`, inline: true },
+        { name: 'Opened by', value: `<@${ticket.owner_id}>`, inline: true },
+      );
+  } else {
+    embed.setTitle(`🎟️ Support ticket #${number}`)
+      .setDescription(`<@${ticket.owner_id}>, tell the team what happened and what you need help with. You can reply here to keep the ticket open.`);
+  }
+  embed.addFields({ name: '⏳ Closes for inactivity', value: `<t:${ends}:R> · <t:${ends}:f>\nEach message from you or staff restarts the 24-hour timer.` })
     .setFooter({ text: ticketFooter });
   return { embeds: [embed], allowedMentions: { parse: [] } };
 }
 
-export async function updateRoomPanel(channel, ticket) {
+export async function updateRoomPanel(channel, ticket, files = []) {
   const payload = roomPayload(ticket);
   if (ticket.message_id) {
     try {
@@ -106,7 +130,9 @@ export async function updateRoomPanel(channel, ticket) {
       if (error.code !== 10008) throw error; // Discord's Unknown Message.
     }
   }
-  const panel = await postOrUpdatePanel(channel, (m) => m.embeds.some((e) => e.footer?.text === ticketFooter), payload);
+  if (files.length) payload.files = files;
+  const panel = await postOrUpdatePanel(channel, (m) => m.embeds.some((e) => e.footer?.text === ticketFooter),
+    payload, { keepAttachments: true });
   if (!panel.pinned && panel.pinnable) {
     await panel.pin('Keep the support timer easy to find').catch((error) => console.warn('Could not pin ticket timer.', error.code ?? error.name));
   }

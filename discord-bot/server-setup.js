@@ -37,11 +37,11 @@ export function assertManageableRole(role) {
 
 const pendingPanelPosts = new Map();
 
-export function postOrUpdatePanel(channel, isPanel, payload) {
+export function postOrUpdatePanel(channel, isPanel, payload, options) {
   const pending = pendingPanelPosts.get(channel.id);
   if (pending) return pending;
 
-  const post = savePanel(channel, isPanel, payload).finally(() => pendingPanelPosts.delete(channel.id));
+  const post = savePanel(channel, isPanel, payload, options).finally(() => pendingPanelPosts.delete(channel.id));
   pendingPanelPosts.set(channel.id, post);
   return post;
 }
@@ -77,7 +77,7 @@ function panelIsCurrent(panel, payload) {
     matchesAuthoredValue(panel.components.map((component) => component.toJSON()), components, attachments);
 }
 
-async function savePanel(channel, isPanel, payload) {
+async function savePanel(channel, isPanel, payload, { keepAttachments = false } = {}) {
   const guild = channel.guild;
   const botMember = guild.members.me ?? await guild.members.fetchMe();
   const permissions = channel.permissionsFor(botMember);
@@ -104,7 +104,7 @@ async function savePanel(channel, isPanel, payload) {
     throw new ServerSetupError(`Give GDK AI Attach Files in #${channel.name} to post the banner.`);
   }
   if (panel) {
-    const update = { ...payload, attachments: [] };
+    const update = keepAttachments ? { ...payload } : { ...payload, attachments: [] };
     if (payload.flags === MessageFlags.IsComponentsV2 && panel.embeds.length) {
       update.embeds = [];
     }

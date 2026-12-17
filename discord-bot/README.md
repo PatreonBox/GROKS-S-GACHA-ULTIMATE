@@ -37,11 +37,13 @@ The role guide describes the staff review for **Artist** and the YouTube thresho
 
 ### Support tickets
 
-Click **Open ticket** in **#tickets** to start a private conversation with moderators. A member can have one open ticket. Clicking again links to the same channel. GDK AI uses the existing entrance and creates a **Tickets** category for temporary rooms. The opening message shows the local closing time and a live countdown. Replies from either side reset it to 24 hours. The bot pins the timer when it has **Pin Messages**.
+Click **Open ticket** in **#tickets**. Choose a topic, write a title (5–96 characters) and describe what happened (20–1,600 characters). You can attach up to three PNG, JPG, WebP or GIF screenshots of up to 8 MB each. Remove private details before submitting. If the form needs a correction, **Edit report** restores the text for up to 10 minutes while the bot is running. Reattach any images you want to include.
 
-Staff can run **`/gdk-mod close-ticket`** inside a ticket, then choose **Close ticket** or **Keep open** on the private confirmation. Manual closure and inactivity closure delete the temporary channel. Discord's audit log records the closing reason. The bot stores IDs and times in its existing SQLite database and checks Discord history for missed replies before expiring a ticket.
+GDK AI creates a private room only after it accepts the report. The opening message shows the topic, title, description, member, screenshots and a live countdown. Replies from either side reset the timer to 24 hours. A member can have one open ticket. Clicking again links to the same channel. The bot pins the report when it has **Pin Messages**.
 
-Give GDK AI **Manage Channels**, **View Channel**, **Read Message History**, **Send Messages**, and **Embed Links** on its server role. It uses these permissions to create private rooms and post their timers. Discord administrators and the server owner have access. The bot also admits the **Moderator**, **Administrator**, and **Head-Admin** roles and staff roles with **Moderate Members**. If a named staff role lacks that permission, give it access to **/gdk-mod** in Discord's integration settings.
+Staff can run **`/gdk-mod close-ticket`** inside a ticket, then choose **Close ticket** or **Keep open** on the private confirmation. Manual closure and inactivity closure delete the temporary channel. Discord's audit log records the closing reason. The bot stores the report text, IDs and times in SQLite until the ticket closes. It sends screenshots to the private channel and keeps them out of SQLite. It checks Discord history for missed replies before expiring a ticket.
+
+Give GDK AI **Manage Channels**, **View Channel**, **Read Message History**, **Send Messages**, and **Embed Links** on its server role. Enable **Attach Files** for screenshots. Discord administrators and the server owner have access. The bot also admits the **Moderator**, **Administrator**, and **Head-Admin** roles and staff roles with **Moderate Members**. If a named staff role lacks that permission, give it access to **/gdk-mod** in Discord's integration settings.
 
 | Command | What it does |
 | --- | --- |
