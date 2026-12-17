@@ -210,6 +210,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  }
  function makeAvailable(){
   if(closed)return;
+  updateGraphicsNotice(graphicsNotice,'');
   dialog.dataset.phase='cards';content.hidden=false;content.inert=false;
   status();
   live.textContent=cards.length+' face-down cards ready to flip.';
@@ -438,7 +439,7 @@ export function openChestReveal({tier,cards,shouldPlayCutscene,onCard,advance,on
  function startScene(module,pending=false){
   if(closed)return;
   if(start!==undefined){
-   if(!world){attachWorld(module);if(!world)showFallback('software');else wake();}
+   if(!world&&dialog.dataset.phase==='cinematic'){attachWorld(module);if(!world)showFallback('software');else wake();}
    return;
   }
   dialog.dataset.stage=timePlan.descent?'descent':'drop';

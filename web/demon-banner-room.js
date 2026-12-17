@@ -225,7 +225,7 @@ export function createDemonBannerRoom({sound,applyWallet,begin,gachaArt,onError}
   if(page==='keys')renderShop();
   else{
    renderControls();
-   if(banner==='pro')prepareChestReveal(banner);
+   prepareChestReveal(banner);
    if(wallet)carousel.setProfile(carouselProfile());
    carousel.mount(body.querySelector('.demon-hero'),banner);
   }

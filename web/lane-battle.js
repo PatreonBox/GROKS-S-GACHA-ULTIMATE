@@ -20,9 +20,28 @@ export function laneGroups(wallet){
 }
 export const laneUnlocked=(wallet,series,chapter)=>seriesUnlocked(wallet,series.key,chapter)&&laneGroups(wallet)[laneTier(series)-1].open;
 
+// Follow the actual unlock rule, including partial trilogies and optional replays.
+export function nextArmyStage(wallet,current){
+ const groups=laneGroups(wallet),tier=laneTier(current);
+ function next(series){
+  const chapter=series.stages.findIndex((_,i)=>!((wallet?.armySeries?.[series.key]||0)&(1<<i)));
+  if(chapter>=0&&seriesUnlocked(wallet,series.key,chapter))return {series,chapter,tier:laneTier(series)};
+ }
+ if(!groups[tier-1].open)return;
+ const stage=next(current);
+ if(stage)return stage;
+ const eligible=groups.filter(g=>g.open&&g.complete<g.list.length);
+ // When a difficulty opens, show its first unfinished trilogy. If still
+ // short of the threshold, stay in this group. Never recommend a locked tab.
+ const group=eligible.find(g=>g.tier>tier)||eligible.find(g=>g.tier===tier)||eligible.at(-1);
+ if(!group)return;
+ const options=group.list.filter(s=>(wallet?.armySeries?.[s.key]&7)!==7);
+ return next(options.find(s=>wallet?.armySeries?.[s.key]&7)||options[0]);
+}
+
 export const laneHz=20, laneLength=1920, laneTimeout=laneHz*210, flowSlot=10;
 // Server and client replay the exact economy captured when the run started.
-export const laneVersion=5;
+export const laneVersion=6;
 const orderLimit=version=>version>=5?2000:300;
 export const startCash=version=>version===1?350:version===2?225:300;
 export const cashPerSecond=(level,version=laneVersion)=>version>=5?[44,62,83,110,145,185,235][level-1]:version===1?40+18*(level-1):version===2?40+20*(level-1):80+35*(level-1);
@@ -49,7 +68,15 @@ function pricePrint(row,stats,premium){
  const cooldown=2*Math.round(14+cost/28+(ranged?4:0)+((seed>>>8)%13));
  return {cost,cooldown};
 }
-export function laneCard(card,version=laneVersion){
+// Only player deployments gain the extra power. Keep costs, income, and
+// enemy stats intact, and use the old thresholds on already-issued runs.
+function eliteBoost(row){
+ if(row[6]===impossibleCategory)return [7,10,15];
+ if(row[6]!=='Extreme Demon')return [1,0,0];
+ const rank=row[10]>0?row[10]:Infinity;
+ return rank<=10?[6,8,12]:rank<=150?[5,5,8]:[4,3,5];
+}
+export function laneCard(card,version=laneVersion,player=true){
  const {row,training,finish,condition}=card;
  const kit=version>=5&&(row[6]==='Extreme Demon'||row[6]===impossibleCategory)?arenaSkillsFor(row):skillsFor(row);
  const stats=armyStats(row,training,kit,undefined,finish,condition);
@@ -71,6 +98,13 @@ export function laneCard(card,version=laneVersion){
  const hp=Math.round((ranged?155:239)*power),attack=Math.round((ranged?51:43)*(power+Math.log2(stats.attack/stats.maxHp*3.2)*.38));
  const unit={id:row[0],name:row[1],row,art:kit.basicArt,finish,condition,edition:card.edition,paper:card.paper,tier,level,style,cost,cooldown,hp,maxHp:hp,attack,
   speed:3.8+(row[0]%7)*.25,reach:version===1?(ranged?215:53):(ranged?278:122),period:ranged?27:21};
+ const [minimum,hpBonus,attackBonus]=version>=6&&player?eliteBoost(row):[1,0,0];
+ unit.flow=Math.max(minimum,requiredFlow(cost,version));
+ if(attackBonus){
+  unit.hp=unit.maxHp=Math.round(hp*(100+hpBonus)/100);
+  unit.attack=Math.round(attack*(100+attackBonus)/100);
+  unit.boost={hp:hpBonus,attack:attackBonus};
+ }
  if(version>=5){
   Object.assign(unit,{kit,role:stats.role,ready:0,next:0,locked:0,kills:0,y:0,vx:0,vy:0,shield:0});
   unit.period=Math.round(lanePeriod(unit)*laneHz);
@@ -89,7 +123,7 @@ export function makeLane(run){
  const pressure=(.68+.055*difficulty+.105*run.chapter+(series?.challenge.fraction||0)*.3)*(1-spacing*(.038+.009*run.chapter));
  const deck=run.players.map(card=>laneCard(card,version));
  const enemies=run.rivals.map((card,i)=>{
-  const boss=i===run.rivals.length-1,unit=laneCard(card,version);
+  const boss=i===run.rivals.length-1,unit=laneCard(card,version,false);
   const hp=Math.round(unit.hp*pressure*(boss?2.55:1));
   return {...unit,hp,maxHp:hp,boss,side:1,x:laneLength-40,speed:unit.speed*.79,
    attack:Math.round(unit.attack*pressure*(boss?1.36:.94)),timer:0,hit:0,
@@ -117,7 +151,7 @@ export function makeLane(run){
 export function canOrder(s,slot){
  if(s.status!=='fighting'||s.orders.length>=orderLimit(s.version)||!Number.isInteger(slot))return false;
  if(slot===flowSlot)return (s.version<5||s.tick>=s.flowReady)&&s.cash>=flowCost(s.flow,s.version);
- return slot>=0&&slot<s.deck.length&&s.ready[slot]<=s.tick&&s.cash>=s.deck[slot].cost&&s.deck[slot].cost<=cashLimit(s.flow,s.version)&&s.units.length<20;
+ return slot>=0&&slot<s.deck.length&&s.ready[slot]<=s.tick&&s.cash>=s.deck[slot].cost&&s.deck[slot].flow<=s.flow&&s.deck[slot].cost<=cashLimit(s.flow,s.version)&&s.units.length<20;
 }
 export function laneOrder(s,slot){
  if(!canOrder(s,slot))return false;
@@ -160,7 +194,7 @@ export function stepLane(s,animate=false){
     }
     const signature=u.boss&&s.tick>=(u.nextSignature||0)&&s.series?.stages[s.chapter].ability;
     if(signature)u.nextSignature=s.tick+Math.round(signature.cooldown*laneHz);
-    if(animate)s.effects.push({at:s.tick,from:u.x,to:target.x,side:u.side,damage,
+    if(animate)s.effects.push({source:u,victim:target,at:s.tick,from:u.x,to:target.x,side:u.side,damage,
      sourceCard:u.id,art:signature?.art||u.art,signature:signature?.name,
      ranged:u.style==='Ranged',boss:!!u.boss,ko:alive&&!target.hp,tower:target===tower,
      bounty:alive&&!target.hp&&target.side===1?65+9*target.tier:0});
@@ -284,7 +318,7 @@ function stepSiege(s,animate){
  for(const {u,target,tower} of strikes){
   if(!target.hp)continue;
   u.timer=u.period;u.fire=s.tick;
-  const base={at:s.tick,from:u.x,side:u.side,sourceCard:u.id,ranged:u.style==='Ranged',boss:!!u.boss};
+  const base={source:u,at:s.tick,from:u.x,side:u.side,sourceCard:u.id,ranged:u.style==='Ranged',boss:!!u.boss};
   if(tower){
    const damage=Math.min(target.hp,u.attack);
    target.hit=s.tick;target.hp-=damage;
@@ -302,7 +336,7 @@ function stepSiege(s,animate){
     }
    }else if(e.kind==='hit'){
     e.target.hit=s.tick;
-    if(animate)s.effects.push({...base,to:e.x,damage:e.amount,art:e.art,signature:named,visual:event.visual,
+    if(animate)s.effects.push({...base,victim:e.target,to:e.x,damage:e.amount,art:e.art,signature:named,visual:event.visual,
      scene:event.scene,slot:event.moveSlot,cinematic:event.cinematic,seed:event.seed,shield:e.shield,ko:!e.target.hp&&e.amount>0,bounty:!e.target.hp&&e.target.side===1?65+9*e.target.tier:0});
     named=null;
    }else if(animate){

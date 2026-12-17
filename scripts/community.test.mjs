@@ -235,6 +235,61 @@ test('Discord role lookup recognizes stylized tags and refreshes a removed role'
  clock+=46000;assert.deepEqual((await lookup(admin)).badges,['bug-hunter']);
 });
 
+test('GDK Booster grants 50 keys and one inbox receipt independently of Discord membership',async t=>{
+ const {DB,sqlite}=openGameDatabase(':memory:');
+ t.after(()=>sqlite.close());
+ const id='1480000000000000101',other='1480000000000000102';
+ const lookup=createRoleLookup({token:'fixture',guildId:'1'},async path=>{
+  if(!path.includes('/members/'))return Response.json({roles:[{id:'a',name:'🚀 GDK Booster'},{id:'b',name:'Supporter'}]});
+  const member=path.split('/').at(-1);
+  return Response.json({user:{id:member},roles:member===id?['a']:['b']});
+ });
+ const read=async (discordUser,view='wallet',presence=false)=>{
+  const response=await worker.fetch(new Request(url+'/api/game?view='+view,presence?{
+   method:'POST',headers:{Origin:url,'Content-Type':'application/json'},body:JSON.stringify({presence:{tab:crypto.randomUUID(),active:true}})
+  }:{}),{DB,guestOnly:true,discordEnabled:true,discordUser,discordRoles:lookup});
+  assert.equal(response.status,200);
+  return response.json();
+ };
+ const start=await read(id),baseline=await read(other);
+ const [one,two]=await Promise.all([read(id,'notifications',true),read(id,'notifications')]);
+ assert.equal((one.keyBonus?.keys||0)+(two.keyBonus?.keys||0),50);
+ assert.equal((await read(id)).wallet.demonKeys,start.wallet.demonKeys+50);
+ const inbox=await read(id,'notifications');
+ assert.equal(inbox.list.filter(n=>n.kind==='booster-gift'&&!n.read).length,1);
+ assert.equal(inbox.keyBonus,undefined);
+ assert.equal((await read(other,'notifications')).keyBonus,undefined);
+ assert.equal((await read(other)).wallet.demonKeys,baseline.wallet.demonKeys);
+ sqlite.prepare('INSERT INTO game_discord_key_bonus(discord_id,verified_at) VALUES(?,?)').run(id,Date.now());
+ assert.equal((await read(id)).wallet.demonKeys,start.wallet.demonKeys+65);
+ assert.equal((await read(id,'notifications')).list.filter(n=>n.kind==='discord-key-bonus').length,1);
+ const {grantBoosterGift}=await import('../server/game-notifications.mjs');
+ sqlite.exec('DELETE FROM game_notifications');
+ const row=sqlite.prepare('SELECT player_id FROM game_profiles WHERE owner=?').get('discord:'+id);
+ assert.equal(await grantBoosterGift(DB,row.player_id,id,lookup,Date.now()+3600000),undefined);
+ assert.equal((await read(id)).wallet.demonKeys,start.wallet.demonKeys+65);
+});
+
+test('Booster gift retries Discord outages, validates the linked save and respects a full wallet',async t=>{
+ const {grantBoosterGift}=await import('../server/game-notifications.mjs');
+ const {DB,sqlite}=openGameDatabase(':memory:');
+ t.after(()=>sqlite.close());
+ const id='1480000000000000210',player=crypto.randomUUID(),wallet={...newWallet(),demonBanner:{},demonKeys:Number.MAX_SAFE_INTEGER-5};
+ sqlite.prepare('INSERT INTO game_profiles(player_id,owner,wallet,updated_at) VALUES(?,?,?,?)').run(player,'discord:'+id,JSON.stringify(wallet),start);
+ const claim=(n,lookup,who=player)=>grantBoosterGift(DB,who,id,lookup,start+n*360000);
+ const active=createRoleLookup({token:'test',guildId:'1'},async path=>Response.json(path.includes('/members/')?
+  {roles:[],user:{id},premium_since:'2026-11-01T01:02:03Z'}:{roles:[]}));
+ assert.equal(await claim(0,()=>{throw Error('Offline')}),undefined);
+ assert.equal(await claim(1,async()=>({badges:['booster'],unavailable:true})),undefined);
+ assert.equal(await claim(2,active),undefined);
+ sqlite.prepare("UPDATE game_profiles SET wallet=json_set(wallet,'$.demonKeys',18)").run();
+ assert.equal(await claim(3,active,crypto.randomUUID()),undefined);
+ assert.deepEqual(await claim(4,active),{keys:50});
+ assert.equal(await claim(5,active),undefined);
+ assert.equal(sqlite.prepare("SELECT json_extract(wallet,'$.demonKeys') n FROM game_profiles").get().n,68);
+ assert.equal(sqlite.prepare('SELECT count(*) n FROM game_booster_gifts').get().n,1);
+});
+
 test('Card Index renders every category and counts claimed and unclaimed Vault discoveries separately',async t=>{
  const {cardStations}=await import('../web/card-stations.js');
  const {createCardPool,difficulties}=await import('../web/pack-engine.js');
@@ -317,7 +372,7 @@ test('Active quest IDs, partial progress, claims and existing rewards survive up
  assert.equal(q.name,'Crack the safe');
  assert.equal(q.goals[0].value,19);
  assert.equal(q.id,'daily-'+Math.floor(start/dayMs)+'-0');
- assert.deepEqual(q.reward,{xp:33,gems:4.2,keys:5});
+ assert.deepEqual(q.reward,{xp:52,gems:4.2,keys:5});
  assert.throws(()=>claimQuest(w,q.id,start+1000));
  syncQuests(w,'test',start+1000);
  assert.equal(JSON.stringify(w.questBook),original);
@@ -396,12 +451,12 @@ test('Consecutive moves are tied to one encounter, and army receipts cannot coun
 });
 
 test('daily XP doubles before the level bonus, weekly values scale tenfold, keys are flat',()=>{
- for(const level of [0,1,10,20,41,100,500]){
+ for(const level of [0,1,10,20,32,41,42,100,500]){
   const scale=1+Math.min(40,Math.max(0,level-1))/100;
   for(const [i,base] of [4,8,12,18,26,40].entries()){
    const reward=questReward(i,false,level);
    assert.equal(reward.keys,[3,4,5,8,10,15][i]);
-   assert.equal(reward.xp,Math.round(2*base*scale));
+   assert.equal(reward.xp,Math.round(2*base*(100+3*Math.max(0,level-1))/100));
    assert.equal(reward.gems,Math.round([10,20,30,50,80,120][i]*scale)/10);
    if(i>=4)assert.deepEqual(questReward(i,true,level),{xp:10*reward.xp,gems:Math.round(reward.gems*10),keys:i===4?50:80});
   }
@@ -476,8 +531,8 @@ test('Quest receipts match the actual payout across a level up, clan carry and a
  save(w);
  const quest=a.cmd('read',{panel}).quests.daily.list[0].id;
  const result=a.cmd('claim',{panel,quest}),after=a.wallet();
- assert.deepEqual(result.paid,{xp:97,gems:14.3,keys:15});
- assert.deepEqual(result.bonus,{level:16,percent:15,deferred:false,xp:12,gems:1.8,clanXp:5,clanGems:.5});
+ assert.deepEqual(result.paid,{xp:122,gems:14.3,keys:15});
+ assert.deepEqual(result.bonus,{level:16,percent:45,gemPercent:15,deferred:false,xp:36,gems:1.8,clanXp:6,clanGems:.5});
  assert.equal(after.playerXp,w.playerXp+result.paid.xp);
  assert.equal(after.gems,w.gems+result.paid.gems);
  assert.equal(after.demonKeys,w.demonKeys+result.paid.keys);

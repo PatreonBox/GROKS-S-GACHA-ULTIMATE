@@ -9,6 +9,7 @@ export const demonKeyRestockMs=24*60*60*1000;
 export const keyLimit=Number.MAX_SAFE_INTEGER;
 export const legacyCampaignKeyReward=10;
 export const demonKeyDiscordBonus=15;
+export const boosterKeys=50;
 
 export function initDemonKeys(wallet){
  if(wallet.demonBanner)return false;

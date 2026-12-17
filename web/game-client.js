@@ -410,6 +410,15 @@ if (typeof document !== 'undefined') {
    const data=await exchange(noticeRoute,{signal:AbortSignal.timeout(10_000),...(presence?{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({presence})
    }:{})});
+   if(data.keyBonus?.keys){
+    showAward(data);
+    // Read the committed wallet in command order. Never add keys on the client.
+    queue(async()=>{
+     const wallet=await gameRead('wallet');
+     document.dispatchEvent(new CustomEvent('gdlb-settings-wallet',{detail:wallet}));
+     updates?.postMessage('changed');
+    }).catch(()=>{});
+   }
    if(presence?.mode)updates?.postMessage('notifications');
    return data;
   },mark:body=>queue(async()=>{

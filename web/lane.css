@@ -312,3 +312,49 @@ body:has(.lane-shell.lane-playing){overflow:hidden}
 }
 #armyRoom .card-art-status>span{display:none}
 #armyRoom .lane-collection :is(.game-card-byline,.game-card-meta,.game-card-stats){font-family:var(--gd-print-font)}
+
+/* The same next-stage marker follows the player from the clear screen to setup. */
+#armyRoom .lane-path{
+ display:flex;align-items:center;gap:12px;margin:7px 0 13px;padding:9px 12px;text-align:left;
+ border:2px solid #87ded1;border-radius:10px;background:linear-gradient(#193856,#10233d);
+ box-shadow:inset 0 -3px #09182e,0 2px #080d1b;font:normal clamp(15px,1.22vw,18px)/1.2 var(--game-font)
+}
+.lane-path>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.lane-path b,.lane-path span{display:block}
+.lane-path b{color:#affb73}
+.lane-path span+span{margin-top:6px;color:#ffdf89}
+#armyRoom .lane-path .lane-btn{flex:none;font-size:clamp(11px,1.2vw,16px);padding:7px;min-height:35px}
+#armyRoom .lane-next-title{font-size:clamp(16px,2vw,24px)}
+#armyRoom button.lane-point:enabled{border-color:#ffea69;box-shadow:0 0 0 2px #38201c,0 0 0 4px #ffe660,0 4px 8px #140613}
+#armyRoom .lane-series-list button.lane-point{background:linear-gradient(#628c23,#285417)}
+#armyRoom .lane-series-list button.lane-point small,#armyRoom .lane-stock .lane-boost{color:#c3ff85}
+#armyRoom .lane-stage .lane-effects{z-index:3}
+.lane-prints .army-print-plane{will-change:transform}
+@media(prefers-reduced-motion:no-preference){
+ #armyRoom button.lane-point:enabled{animation:lane-next .75s ease-in-out alternate 4}
+ @keyframes lane-next{to{filter:brightness(1.26)}}
+}
+@media(max-width:520px),(max-height:760px){
+ #armyRoom .lane-path{padding:7px 8px;gap:7px;margin:6px 0 10px}
+ .lane-summary{padding-top:6px;font-size:15px}
+ .lane-summary header{font-size:1.07em}
+ .lane-summary small{margin-bottom:8px}
+ .lane-summary .lane-medals{margin:5px 0}
+ .lane-summary .lane-medals img{width:32px;height:32px}
+ .lane-summary .lane-loot{margin:6px 0;padding:8px 4px;gap:6px}
+}
+@media(max-height:510px) and (min-width:550px){
+ #armyRoom .lane-report .player-dialog-head{padding:3px 12px}
+ #armyRoom .lane-report .lane-clear{width:min(56%,260px);margin:4px auto 0}
+ #armyRoom .lane-report .lane-dialog-body{padding:0 11px 7px}
+ #armyRoom .lane-report .lane-path{font-size:13px;margin:3px 0 6px}
+ #armyRoom .lane-report .lane-summary{font-size:13px}
+ #armyRoom .lane-report .lane-summary small{margin:0}
+ #armyRoom .lane-report .lane-summary .lane-btn{min-height:32px;padding:5px}
+ #armyRoom .lane-report{width:min(750px,96vw)}
+ .lane-summary:has(.lane-path){display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:center}
+ .lane-summary>*{grid-column:1}
+ .lane-summary .lane-next-title{grid-column:2;grid-row:1}
+ .lane-summary .lane-path{grid-column:2;grid-row:2/5}
+ .lane-summary .lane-actions{grid-column:2;grid-row:5}
+}

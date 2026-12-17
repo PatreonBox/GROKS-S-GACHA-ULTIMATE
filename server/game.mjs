@@ -54,7 +54,7 @@ import {difficultyMergeCourse} from '../web/level-difficulty-physics.js';
 import {welcomeWiki,wikiRequest} from './kingdom-wiki.mjs';
 import {statsFor as wikiStats} from '../web/battle-engine.js';
 import {levelRewardTenths as wikiIndexPrize} from '../web/card-economy.js';
-import {grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
+import {grantBoosterGift,grantDiscordKeyBonus,hasBugHunterBadge,playerNotifications} from './game-notifications.mjs';
 import {bannerOddsBreakdown,bannerShowcaseLevels,browseDemonTargets,demonTargetSearch,standardCardBaseOdds} from '../web/demon-banner.js';
 import {draftCardEditions} from './card-editions.mjs';
 import {demonKeyRestockMs,keyLimit,releaseAchievementKeys,rewardDemonKeys} from '../web/demon-keys.js';
@@ -707,12 +707,11 @@ export function gameRoutes(readJson,hasArt){
     if(!record)reject('Sign in to open notifications.',401);
     const body=request.method==='POST'?await readBody(request,6000):null;
     if(url.searchParams.get('wiki')==='1')welcomeWiki(db,record.player_id);
-    if(body?.presence){
-     const presence=await updatePresence(db,record.player_id,body.presence);
-     if(presence.left)return json(presence);
-     return json({...await playerNotifications(db,record.player_id),presence});
-    }
-    return json(await playerNotifications(db,record.player_id,body));
+    const presence=body?.presence?await updatePresence(db,record.player_id,body.presence):null;
+    if(presence?.left)return json(presence);
+    const keyBonus=(!body||presence)?await grantBoosterGift(db,record.player_id,env.discordUser,env.discordRoles):null;
+    return json({...await playerNotifications(db,record.player_id,presence?null:body),
+     ...(presence?{presence}:{}),...(keyBonus?{keyBonus}:{})});
    }
    if(url.pathname==='/api/admin/players'){
     if(!admin)reject('Admin tools are unavailable for this account.',403);

@@ -167,7 +167,7 @@ export function playCardTurn(root,before,after,sound,onFinish,onBounty){
   }
   if(score.charge)gdSound(score.charge,origin,ultimate?.52:.36);
   const launch=reduce?.30:ultimate?.launch??.55;
-  later(Math.round(impact*launch),()=>gdSound(score.release,origin,ultimate?.65:.49,1,score.charge?undefined:fallback));
+  later(Math.round(impact*launch),()=>gdSound(score.release,origin,ultimate?.65:.49,1,fallback));
   if(reduce)return;
   if(score.build)later(Math.round(impact*.29),()=>gdSound(score.build,origin,.34,.96));
   if(score.beats)for(let n=0;n<score.beats.count;n++){

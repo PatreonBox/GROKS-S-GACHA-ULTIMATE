@@ -396,15 +396,15 @@ export function createChestRevealWorld(canvas,tier,rarity,chestCount=1){
  const keyTip=v(.925,0,0),rotatedTip=v();
  const projectedMouth=v();
  const cardOrigins=[];
- let width=0,height=0,pixelRatio=0,disposed=false;
+ let width=0,height=0,appliedRatio=0,disposed=false;
  function draw(ms,timePlan,phase){
   if(disposed||context.isContextLost())return false;
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h)return false;
   const ratio=Math.min(pixelRatio(),1.40,Math.sqrt(1_950_000/(w*h)));
-  if(width!==w||height!==h||pixelRatio!==ratio){
+  if(width!==w||height!==h||appliedRatio!==ratio){
    width=w;height=h;view.aspect=w/h;view.updateProjectionMatrix();
-   pixelRatio=ratio;renderer.setPixelRatio(ratio);
+   appliedRatio=ratio;renderer.setPixelRatio(ratio);
    renderer.setSize(w,h,false);
   }
   const t=ms/1000,{descent,landing,keyStart,openStart,open}=timePlan;

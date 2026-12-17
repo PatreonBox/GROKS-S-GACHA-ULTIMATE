@@ -1,4 +1,5 @@
 import {arenaAtlas,arenaSprite,motifAtlas,motifSprite,spriteCell,signatureAtlas,signatureSprite,signatureCell,ultimateAtlas,ultimateSprite,propAtlas,propSprite,propCell} from './arena-sprites.js';
+import {attackFinish,paintAttackFinish,prepareAttackParticles} from './attack-particles.js';
 import {schoolArt} from './combat-arts.js';
 import {paintBasicContact,paintCombatContact,paintDemonCast,paintRankedBasic} from './demon-cast.js';
 import {arenaAttackScene} from './arena-move-catalog.js';
@@ -43,7 +44,7 @@ function preload(source,clear){
 }
 
 export function prepareArenaSprites(){
- loadArenaParticles();
+ loadArenaParticles();prepareAttackParticles();
  atlas??=preload(arenaAtlas,()=>{atlas=null});
  rankedAtlas??=preload(signatureAtlas,()=>{rankedAtlas=null});
  heroAtlas??=preload(ultimateAtlas,()=>{heroAtlas=null});
@@ -60,7 +61,7 @@ function stamp(ctx,name,x,y,height,opacity=1,angle=0,width=height){
  if(!image?.naturalWidth||opacity<=0)return;
  const [col,row]=prop||motif||hero||ranked||arenaSprite(name);
  ctx.save();
- ctx.globalAlpha=progress(opacity);
+ ctx.globalAlpha*=progress(opacity);
  ctx.translate(x,y);ctx.rotate(angle);
  ctx.drawImage(image,col*cell,row*cell,cell,cell,-width/2,-height/2,width,height);
  ctx.restore();
@@ -145,7 +146,7 @@ function paintDefeat(ctx,particle,hit,q){
  paintArenaBurst(particle,{...hit,angle:hit.phase,fragmentsOnly:true},q);
 }
 
-export function combatEffects(field){
+export function combatEffects(field,{lane=false}={}){
  prepareArenaSprites();
  const canvas=document.createElement('canvas');
  canvas.className='combat-fx combat-sprites';
@@ -156,7 +157,7 @@ export function combatEffects(field){
  const particle=drawArenaParticle.bind(null,ctx);
  const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
  field.append(canvas);
- let traces=[],charges=[],impacts=[],frame=0,sizeDirty=true,width=0,height=0,ratio=0,castCount=0;
+ let traces=[],charges=[],impacts=[],finishes=[],frame=0,sizeDirty=true,width=0,height=0,ratio=0,castCount=0;
  const sizeObserver=new ResizeObserver(()=>{sizeDirty=true});
  sizeObserver.observe(field);
  function resize(){
@@ -170,6 +171,7 @@ export function combatEffects(field){
   ctx.setTransform(dpr,0,0,dpr,0,0);
  }
  function paintSpotlight(item,q){
+  if(lane)return;
   const {a,b,at,scene}=item;
   if(!item.spotlight){
    const x=(a.x+b.x)/2,y=(a.y+b.y)/2,radius=Math.max(width*.55,height*.57,100);
@@ -187,9 +189,11 @@ export function combatEffects(field){
   traces=traces.filter(item=>now<item.start+item.ms);
   charges=charges.filter(item=>now<item.start+item.ms);
   impacts=impacts.filter(item=>now<item.start+item.ms);
+  finishes=finishes.filter(item=>now<item.start+item.ms);
   for(const item of charges)paintCharge(ctx,particle,item,progress((now-item.start)/item.ms));
   for(const item of traces){
    const phase=progress((now-item.start)/item.ms);
+   ctx.save();ctx.globalAlpha=progress((1-phase)*6);
    if(item.ratchet)paintRatchetBreach(ctx,item,phase);
    else if(item.level===86407629&&props?.naturalWidth)paintTidalAttack(ctx,paintSprite,item,phase);
    else if(item.level===5098465&&props?.naturalWidth)paintLightFlyby(ctx,paintSprite,item,phase);
@@ -209,6 +213,7 @@ export function combatEffects(field){
     }
     else paintFlight(ctx,item,phase);
    }
+   ctx.restore();
    if(!motion?.matches){
     const showcase=item.ratchet||item.bloop||item.level===86407629||item.level===5098465||item.level===86084399;
     if(!showcase)paintArenaWake(particle,item,phase);
@@ -224,11 +229,21 @@ export function combatEffects(field){
    const q=progress((now-item.start)/item.ms);
    if(item.mode)paintDefeat(ctx,particle,item,q);else paintImpact(ctx,paintSprite,particle,item,q);
   }
-  frame=traces.length||charges.length||impacts.length?requestAnimationFrame(loop):0;
+  if(!motion?.matches)for(const item of finishes)paintAttackFinish(ctx,item,(now-item.start)/item.ms);
+  frame=traces.length||charges.length||impacts.length||finishes.length?requestAnimationFrame(loop):0;
  }
  function enqueue(queue,item){
-  if(queue.length>=8)queue.shift();
-  queue.push({...item,start:performance.now()});
+  // Preserve in-flight attacks under load and reserve the last slots for specials.
+  if(queue.length>=(item.large||item.heavy?16:12))return;
+  const start=performance.now();
+  queue.push({...item,start});
+  if(queue===traces&&!motion?.matches&&finishes.length<20){
+   const {scene,level,art,angle,profile,large:heavy}=item;
+   const point=scene?.impact?.[0]==='bless'?item.a:item.b;
+   finishes.push({...point,angle,heavy,size:Math.min(lane?80:110,item.size),
+    ink:scene?.color||profile.inks[0],finish:attackFinish(level,art),
+    start:start+item.at*item.ms,ms:heavy?600:435});
+  }
   if(!frame)frame=requestAnimationFrame(loop);
  }
  const isBloop=event=>event.arenaScene===bloopId||event.sourceCard===bloopId;
@@ -258,7 +273,7 @@ export function combatEffects(field){
   const art=artFor(event);
   const basic=basicFor(event,art);
   enqueue(traces,{a,b,art,ms,at:combatTraceContact,size:basic?size*1.20:size,targets:[],scene,angle,basic,
-   level:event.arenaScene,bloop:isBloop(event),ratchet:isRatchetBreach(event),profile:profile(event,art,basic?.pattern??scene?.impact[0])});
+   level:event.arenaScene??event.sourceCard,bloop:isBloop(event),ratchet:isRatchetBreach(event),profile:profile(event,art,basic?.pattern??scene?.impact[0])});
  }
  function cast(a,b,event,{duration,at},cardWidth,targets=[]){
   const art=signatureSprites[event.visual]||signatureSprites[event.cinematic]||artFor(event);
@@ -268,7 +283,7 @@ export function combatEffects(field){
   const bloop=isBloop(event),ratchet=isRatchetBreach(event);
   const size=ultimate||bloop||scene?.grand?Math.max(62,Math.min(157,cardWidth*1.04)):
    scene?Math.max(42,Math.min(118,cardWidth*.81)):Math.max(43,Math.min(108,cardWidth*.76));
-  enqueue(traces,{a,b,art,ms:duration,at,size,targets,large:true,scene,angle,ultimate,bloop,ratchet,level:event.arenaScene,slot:event.moveSlot,
+  enqueue(traces,{a,b,art,ms:duration,at,size,targets,large:true,scene,angle,ultimate,bloop,ratchet,level:event.arenaScene??event.sourceCard,slot:event.moveSlot,
    contactFx:!ratchet&&Boolean(scene&&scene.impact[0]!=='bless'),profile:profile(event,bloop?'wave':scene?.art??art,scene?.impact[0])});
  }
  function impact(point,event,cardWidth,origin,maxHp){
@@ -291,7 +306,16 @@ export function combatEffects(field){
   enqueue(impacts,{...point,size,kind,heavy,phase,hero,basic,art,bloop:isBloop(event),ratchet:isRatchetBreach(event),
    profile:profile(event,art,basic?.pattern??scene?.impact[0],kind),ms:heavy?465:390});
  }
- return {launch,cast,charge,impact,stop(){
+ // Called only by the moving Army camera. A projectile and its impact
+ // share points, so move each coordinate once, including lingering debris.
+ function shift(dx){
+  if(!dx)return;
+  const points=new Set([...charges,...impacts,...finishes]);
+  for(const trace of traces){points.add(trace.a);points.add(trace.b)}
+  for(const hit of impacts)if(hit.focus)points.add(hit.focus);
+  for(const p of points)p.x+=dx;
+ }
+ return {launch,cast,charge,impact,shift,stop(){
   cancelAnimationFrame(frame);sizeObserver.disconnect();canvas.remove();
  }};
 }

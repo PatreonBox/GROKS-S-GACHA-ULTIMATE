@@ -3021,7 +3021,7 @@ test('Army trilogies show less inflated coin rewards and add Demon Keys only on 
   const battle=beginArmyRun(run),legacy=beginArmyRun({...run,tacticsVersion:undefined,encounterVersion:undefined});
   assert.equal(battle.teams[1].at(-1).kit.signatureName,series.stages[0].ability.name);
   assert.ok(battle.teams[1].every((unit,i)=>unit.bounty<=legacy.teams[1][i].bounty));
-  assert.equal(run.laneVersion,5);
+  assert.equal(run.laneVersion,6);
   const lane=makeLane(run);
   while(lane.status==='fighting'){
    if(!laneOrder(lane,0)&&lane.flow<7)laneOrder(lane,10);
@@ -7110,11 +7110,81 @@ test('New minigames have five progressive badge tiers with a final Diamond',()=>
  }
 });
 
+test('Army guidance recommends only open chapters and handles the last trilogy',async()=>{
+ const {nextArmyStage,laneUnlocked}=await import('../web/lane-battle.js');
+ const wallet={armySeries:{}},first=armySeries[0];
+ wallet.armySeries[first.key]=3;
+ assert.equal(nextArmyStage(wallet,first).chapter,2);
+ wallet.armySeries[first.key]=7;
+ const normal=nextArmyStage(wallet,first);
+ assert.equal(normal.tier,2);
+ assert.equal(normal.series.name,'Hexagon HyperDrive');
+ assert.equal(normal.chapter,0);
+ const groups=laneGroups(wallet);
+ for(const g of groups.slice(0,5))for(const series of g.list)wallet.armySeries[series.key]=7;
+ const [a,b]=groups[5].list;
+ wallet.armySeries[a.key]=7;wallet.armySeries[b.key]=1;
+ let next=nextArmyStage(wallet,a);
+ assert.equal(next.series,b);assert.equal(next.chapter,1);
+ const visited=new Set();
+ while(next){
+  const {series,chapter}=next,key=series.key+'/'+chapter;
+  assert.ok(!visited.has(key)&&laneUnlocked(wallet,series,chapter),key);
+  visited.add(key);
+  wallet.armySeries[series.key]|=1<<chapter;
+  next=nextArmyStage(wallet,series);
+ }
+ assert.ok(armySeries.every(s=>wallet.armySeries[s.key]===7));
+});
+
+test('Army elite Flow gates and stats affect new player deployments only',async()=>{
+ const rows=await pool('Extreme Demon'),series=armySeries[0];
+ const roster=[...rows.filter(r=>[6,7,8,11,151].includes(r[10])),(await pool('Impossible'))[0]];
+ assert.equal(roster.length,6);
+ for(const row of roster){
+  const card={row},run={seriesKey:series.key,chapter:0,towerLevel:5,players:[card],rivals:[card]};
+  const s=makeLane(run),prev=makeLane({...run,laneVersion:5}),unit=s.deck[0],old=prev.deck[0];
+  const [flow,hp,atk]=row[6]==='Impossible'?[7,10,15]:row[10]<=10?[6,8,12]:row[10]===11?[5,5,8]:[4,3,5];
+  assert.equal(unit.flow,flow);
+  assert.equal(unit.cost,old.cost);
+  assert.equal(unit.maxHp,Math.round(old.maxHp*(100+hp)/100));
+  assert.equal(unit.attack,Math.round(old.attack*(100+atk)/100));
+  assert.equal(s.enemies[0].attack,prev.enemies[0].attack);
+  assert.equal(s.enemies[0].hp,prev.enemies[0].hp);
+  s.cash=cashLimit(flow-1);s.flow=flow-1;
+  assert.equal(laneOrder(s,0),false);
+  s.flow=flow;s.cash=cashLimit(flow);
+  assert.ok(laneOrder(s,0));
+  assert.equal(laneOrder(s,0),false);
+  prev.flow=requiredFlow(old.cost);prev.cash=old.cost;
+  assert.ok(laneOrder(prev,0));
+ }
+});
+
+test('Army and PvP use distinct GD impacts with recorded release and hit clips',async()=>{
+ const {attackFinish}=await import('../web/attack-particles.js');
+ const {laneMove,contactTicks}=await import('../web/lane-feedback.js');
+ const clips={...gdArenaCore,...gdArenaElements,...gdBloopCues,...gdArenaPhysical,...kingdomBattleClips};
+ const styles=new Set();
+ for(const [id,scene] of arenaAttackScenes){
+  styles.add(attackFinish(id,scene.art).join('/'));
+  for(const slot of ['strike','pulse','ultimate']){
+   const f={sourceCard:id,slot,signature:slot!=='strike',art:scene.art,damage:1};
+   const move=laneMove(f),sound=arenaSoundFor(move);
+   assert.ok(contactTicks(f)>0&&contactTicks(f)<12);
+   assert.equal(move.arenaScene,id);
+   assert.ok(clips[sound.release]&&clips[sound.hit],id+' '+slot);
+  }
+ }
+ assert.ok(styles.size>=115);
+ assert.deepEqual([126242564,86407629,142896409].map(id=>attackFinish(id)[0]),['embers','spray','rail']);
+});
+
 test('Live Army Flow takes time, cannot be rushed and replays the same cooldown',()=>{
  const series=armySeries[0],starter={row:series.stages[0].row};
  const run={seriesKey:series.key,chapter:0,towerLevel:5,players:[starter],rivals:[starter]};
  const s=makeLane(run);
- assert.equal(s.version,5);
+ assert.equal(s.version,6);
  assert.equal(flowCost(1),380);
  for(let i=0;i<99;i++)stepLane(s);
  assert.equal(s.cash,450);

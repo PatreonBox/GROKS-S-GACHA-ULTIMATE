@@ -1,6 +1,6 @@
 import {ico} from './icons.js';
 import {setupPresence} from './presence.js';
-import {demonKeyDiscordBonus} from './demon-keys.js';
+import {boosterKeys,demonKeyDiscordBonus} from './demon-keys.js';
 
 const openWiki=target=>document.dispatchEvent(new CustomEvent('gdk-open-wiki',{detail:target}));
 const kindContent={
@@ -31,6 +31,7 @@ const kindContent={
  'trade-request':['New trade request','exchange',name=>(name||'A player')+' sent you a trade offer.'],
  'trade-accepted':['Trade accepted','check',name=>(name||'The other player')+' accepted your trade.'],
  'trade-declined':['Trade declined','cross',name=>(name||'The other player')+' declined your trade.'],
+ 'booster-gift':['Thanks for boosting GDK!','demonKey',()=>'You received '+boosterKeys+' Demon Keys for boosting our Discord server.'],
  'discord-key-bonus':['Discord membership reward','demonKey',()=>demonKeyDiscordBonus+' Demon Keys were added to your wallet.']
 };
 const messages={
@@ -88,6 +89,7 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
  let result=membershipResult;
  const hide=()=>{if(panel.matches(':popover-open'))panel.hidePopover();};
  const presence=setupPresence(refresh,leave);
+ const gift=n=>n.kind==='thanks-for-playing'||n.kind==='booster-gift';
  let toast,timer,queued=false,shownGift;
  function dismiss(){clearTimeout(timer);toast?.remove();toast=null}
  function announce(next){
@@ -96,10 +98,10 @@ export function setupNotifications({load,mark,membershipResult,openFriends,leave
   if(document.body.hasAttribute('data-boot')||document.getElementById('gameMain').hidden)return;
   const recent=next.list.find(n=>n.wikiTarget&&!n.read&&!tabFlag('gdk-wiki:'+n.id))||
    (seenData&&next.list.find(n=>n.id>(state.list[0]?.id||0)&&!n.read&&n.kind.startsWith('friend-')))||
-   next.list.find(n=>n.kind==='thanks-for-playing'&&!n.read&&n.id!==shownGift&&!tabFlag('gdk-thanks:'+n.id));
+   next.list.find(n=>gift(n)&&!n.read&&n.id!==shownGift&&!tabFlag('gdk-thanks:'+n.id));
   if(!recent)return;
   if(recent.wikiTarget)tabFlag('gdk-wiki:'+recent.id,true);
-  if(recent.kind==='thanks-for-playing'){
+  if(gift(recent)){
    shownGift=recent.id;
    tabFlag('gdk-thanks:'+recent.id,true);
   }

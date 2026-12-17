@@ -34,7 +34,8 @@ function showClaim(board,sound,{paid,bonus={}},quest,period){
   <div><small>${period==='weekly'?'Weekly':'Daily'} · ${esc(quest.difficulty)}</small>${esc(quest.name)}</div>`:
   icon('shield')+'Daily gift · Clan level '+bonus.tier;
  const extras=[
-  ['Level '+bonus.level+' (+'+bonus.percent+'%)',bonus.xp,bonus.gems],
+  ['Lv '+bonus.level+' · +'+bonus.percent+'% XP',bonus.xp,0],
+  ['Lv '+bonus.level+' · +'+(bonus.gemPercent??bonus.percent)+'% diamonds',0,bonus.gems],
   [bonus.clanXp?'Clan bonus':'Clan Safe',bonus.clanXp,bonus.clanGems]
  ].filter(([,xp,gems])=>xp||gems).map(([name,xp,gems])=>`<div><span>${name}</span><b>${[
   xp?'+'+xp+' XP':'',gems?'+'+gems+' '+icon('gem'):''
@@ -282,7 +283,7 @@ export function openCommunity(panel,call,sound){
   if(quests){
    content.innerHTML=questList(data,page);
    const board=data.quests[page];
-   $('.quest-scale').textContent='Lv '+board.level+' · +'+board.bonus+'% XP & diamonds';
+   $('.quest-scale').textContent='Lv '+board.level+' · +'+board.bonus+'% XP · +'+(board.gemBonus??board.bonus)+'% diamonds';
   }
   else if(page==='browse')content.innerHTML=browse(data,q);
   else if(page==='create')content.innerHTML=data.cooldown?cooldownNote:clanForm(null,data.level);

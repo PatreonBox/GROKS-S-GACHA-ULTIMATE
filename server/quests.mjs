@@ -421,13 +421,14 @@ export function finishDailyGame(w,id,key,now){
  advance(state.weekly,{activeDays:[day]});
  return true;
 }
-// Scale the doubled daily XP and base diamonds by 1% per level, up to 40%.
+// Each level after the first adds 3% XP. Diamonds keep their existing 1% rate and cap.
 // A weekly pays ten whole daily rewards at the same level. Keys stay fixed.
-const levelBonus=level=>Math.min(40,Math.max(0,level-1));
+const xpBonus=level=>3*Math.max(0,level-1);
+const gemBonus=level=>Math.min(40,Math.max(0,level-1));
 export function questReward(rank,weekly,level=1){
- const percent=100+levelBonus(level),factor=weekly?10:1;
- const xp=Math.round([8,16,24,36,52,80][rank]*percent/100);
- const tenths=Math.round([1,2,3,5,8,12][rank]*percent/10);
+ const factor=weekly?10:1;
+ const xp=Math.round([8,16,24,36,52,80][rank]*(100+xpBonus(level))/100);
+ const tenths=Math.round([1,2,3,5,8,12][rank]*(100+gemBonus(level))/10);
  const keys=weekly?(rank===5?80:50):[3,4,5,8,10,15][rank];
  return {xp:xp*factor,gems:gemBalance(tenths*factor),keys};
 }
@@ -436,7 +437,7 @@ export function questView(state){
   const weekly=period==='weekly',capped=capReached(group);
   return [period,{reset:(group.start+(weekly?7:1))*dayMs,limit:limitFor(weekly),
    ...(!weekly?{refreshAt:group.refreshAt}:{}),
-   claimed:group.claimed,level:group.level,bonus:levelBonus(group.level),list:group.list.map((q,index)=>({
+   claimed:group.claimed,level:group.level,bonus:xpBonus(group.level),gemBonus:gemBonus(group.level),list:group.list.map((q,index)=>({
     id:questId(group,q,index),rank:q.rank,difficulty:difficulties[q.rank],name:q.title||questName(q.goals),
     claimed:!!q.claimed,locked:!q.claimed&&capped,ready:complete(q)&&(!capped||!!q.claimed),
     reward:q.paid||questReward(q.rank,weekly,group.level),
@@ -480,7 +481,7 @@ export function claimQuest(w,id,now=Date.now()){
  const deferred=awardPlayerXp(w,scaled.xp)==null;
  const xp=deferred?w.tutorial.pendingXp-pending:w.playerXp-before;
  const paid={xp,gems:gems/10,keys};
- const bonus={level,percent:levelBonus(level),deferred,
+ const bonus={level,percent:xpBonus(level),gemPercent:gemBonus(level),deferred,
   xp:Math.max(0,Math.min(xp,scaled.xp)-base.xp),gems:(gemTenths(scaled.gems)-gemTenths(base.gems))/10,
   clanXp:Math.max(0,xp-scaled.xp),clanGems:(gems-gemTenths(scaled.gems))/10};
  q.claimed=true;q.paid=paid;

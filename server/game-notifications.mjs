@@ -1,5 +1,5 @@
 import {activeBan,unbannedSql} from './ban-status.mjs';
-import {demonKeyDiscordBonus,keyLimit,rewardDemonKeys,initDemonKeys} from '../web/demon-keys.js';
+import {boosterKeys,demonKeyDiscordBonus,keyLimit,rewardDemonKeys,initDemonKeys} from '../web/demon-keys.js';
 import {one,reject} from './game-http.mjs';
 import {serializeWallet} from './wallet-storage.mjs';
 
@@ -63,6 +63,42 @@ export async function grantDiscordKeyBonus(db,record,id,now=Date.now()){
  return {record,verified:true,claimed:false};
 }
 
+// Check from the background inbox refresh so Discord latency cannot hold up
+// gameplay. The cache only limits role requests. The receipt enforces one gift.
+const boosterChecks=new WeakMap();
+export async function grantBoosterGift(db,player,id,lookup,now=Date.now()){
+ if(!lookup||!/^\d{17,20}$/.test(id||''))return;
+ let checks=boosterChecks.get(db);
+ if(!checks){checks=new Map();boosterChecks.set(db,checks)}
+ if(checks.get(id)>now)return;
+ if(checks.size>=4096)checks.delete(checks.keys().next().value);
+ checks.set(id,now+300_000);
+ if(await one(db,'SELECT 1 FROM game_booster_gifts WHERE discord_id=?',id))return;
+ let roles;
+ try{roles=await lookup(id)}catch{roles=null}
+ if(!roles||roles.unavailable){checks.set(id,now+45_000);return}
+ if(!roles.badges?.includes('booster'))return;
+
+ // Re-read under the write lock after Discord returns. Only the authenticated
+ // account can receive a gift, even across tab races, resets and role changes.
+ return db.immediate(sql=>{
+  const owner='discord:'+id;
+  const row=sql.prepare(`SELECT wallet FROM game_profiles
+   WHERE player_id=? AND owner=? AND ${unbannedSql()}
+    AND NOT EXISTS(SELECT 1 FROM game_booster_gifts WHERE discord_id=?)
+    AND NOT EXISTS(SELECT 1 FROM launch_schedule WHERE completed_at IS NULL)`).get(player,owner,id);
+  if(!row)return;
+  const w=JSON.parse(row.wallet);
+  if(rewardDemonKeys(w,boosterKeys)!==boosterKeys)return;
+  sql.prepare('UPDATE game_profiles SET wallet=?,revision=revision+1,updated_at=? WHERE player_id=?')
+   .run(serializeWallet(w),Date.now(),player);
+  const notice=sql.prepare("INSERT INTO game_notifications(player_id,kind,created_at) VALUES(?,'discord-key-bonus',?)").run(player,now);
+  sql.prepare('INSERT INTO game_booster_gifts(discord_id,paid_at,notification_id) VALUES(?,?,?)')
+   .run(id,now,notice.lastInsertRowid);
+  return {keys:boosterKeys};
+ });
+}
+
 export async function playerNotifications(db,player,body){
  if(body){
   const {through,id}=body;
@@ -75,6 +111,7 @@ export async function playerNotifications(db,player,body){
  const {results}=await db.prepare(`WITH unread AS (
   SELECT COUNT(*) AS count FROM game_notifications WHERE player_id=? AND read_at IS NULL
  ) SELECT unread.count AS unread,n.id,n.wiki_target,n.clan_name,n.clan_detail,CASE WHEN n.clan_event IS NOT NULL THEN n.clan_event WHEN n.wiki_event IS NOT NULL THEN n.wiki_event WHEN gift.notification_id IS NOT NULL THEN 'thanks-for-playing'
+  WHEN boost.notification_id IS NOT NULL THEN 'booster-gift'
   WHEN n.friend_event IS NOT NULL THEN n.friend_event WHEN n.referral_bonus IN (3,5) THEN 'invite-gift'
   WHEN n.referral_bonus>=15 AND n.referral_bonus%15=0 THEN 'invite-adjustment'
   WHEN n.referral_bonus>0 THEN 'referral' ELSE n.kind END AS kind,n.referral_bonus,n.trade_id,n.created_at,n.read_at,
@@ -82,6 +119,7 @@ export async function playerNotifications(db,player,body){
    ELSE COALESCE(NULLIF(d.display_name,''),NULLIF(d.username,''),s.alias) END AS player_name
   FROM unread LEFT JOIN game_notifications n ON n.player_id=?
   LEFT JOIN game_thanks_gifts gift ON gift.notification_id=n.id
+  LEFT JOIN game_booster_gifts boost ON boost.notification_id=n.id
   LEFT JOIN game_trades t ON t.trade_id=n.trade_id
   LEFT JOIN game_invite_signups i ON i.notification_id=n.id AND i.inviter_id=n.player_id
   LEFT JOIN game_profiles p ON p.player_id=CASE WHEN n.friend_event IS NOT NULL THEN n.friend_actor

@@ -11,7 +11,7 @@ import {playerProgress} from './player-progression.js';
 import {cardFace} from './card-print.js';
 import {cardRarities,cardRarity} from './card-rarity.js';
 import {armyPrint} from './squad-print.js';
-import {startCash,requiredFlow,canOrder,cashLimit,cashPerSecond,flowCost,laneCard,laneGroups,laneHz,laneOrder,laneTier,laneTimeout,laneUnlocked,makeLane,recoverLane,stepLane} from './lane-battle.js';
+import {startCash,nextArmyStage,canOrder,cashLimit,cashPerSecond,flowCost,laneCard,laneGroups,laneHz,laneOrder,laneTier,laneTimeout,laneUnlocked,makeLane,recoverLane,stepLane} from './lane-battle.js';
 import {createLaneField} from './lane-field.js';
 
 const checkpoint=id=>'gdk-lane:'+id;
@@ -37,6 +37,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  let countdown=0,lastNumber=0;
  const seconds=c=>(c.cooldown/laneHz).toFixed(1)+' s';
  const unitLabel=c=>enc(c.name)+' · Lv '+c.level+' · '+c.style+' · '+c.hp+' HP · '+c.attack+' ATK · '+c.cost+' GD · Respawn '+seconds(c)+
+  ' · Flow '+c.flow+(c.boost?' · Army bonus +'+c.boost.hp+'% HP, +'+c.boost.attack+'% ATK':'')+
   ' · '+(c.period/laneHz).toFixed(2)+' s per attack'+(c.kit?' · '+enc(c.kit.signatureName)+' ('+c.kit.cooldown+' s) · '+enc(c.kit.detail||''):'');
  const printed=unit=>'<div class="lane-portrait" style="--lane-emblem:url('+cardFace(difficulties[Math.min(10,unit.tier)])+')">'+playableCard(unit,coverSource,{eager:true,artSize:'arena'})+'</div>';
  const set=(el,label)=>{if(el.textContent!==label)el.textContent=label};
@@ -62,7 +63,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
  },true);
  function say(s){if(open)$('.lane-feedback').textContent=s}
  function paint(){
-  if(open)field?.draw(lane,series,lane?.towerLevel||wallet().kingdom?.towerLevel||1,chapter);
+  if(open)field?.draw(lane,series,lane?.towerLevel||wallet().kingdom?.towerLevel||1,chapter,remainder*laneHz/1000);
  }
  function build(){
   root.innerHTML=`<div class="lane-shell">
@@ -99,6 +100,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    <div class="lane-actions">${button('select','Select trilogy','lane-violet')}${button('equip','Equip army')}${button('start','Start battle','lane-go')}${button('retreat','Retreat','lane-red')}${button('retry','Retry save','lane-go')}</div>
    <p class="lane-feedback" role="status"></p>
    <div class="lane-progress"><strong></strong><span></span></div>
+   <div class="lane-path" hidden></div>
    <div class="lane-chapters"></div>
    <p class="lane-guide">Break the rival tower to win. Reinforcements keep coming, and the boss returns on a timer. Clear all three stages to finish a trilogy.</p>
    <dialog class="player-dialog lane-dialog" aria-label="Army setup">
@@ -116,13 +118,31 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   save('gdk-lane-stage',[series.key,chapter]);
   field?.autopan(true);
  }
+ function routeName(next){
+  return next.series.challenge.order+'-'+(next.chapter+1)+' · '+enc(next.series.stages[next.chapter].name);
+ }
+ function guide(next,report=false){
+  if(!next)return '<b>Every trilogy cleared!</b> You can replay any stage.';
+  const {tier,series:target}=next;
+  const text=target===series?'Next stage':'Next · '+difficulties[tier];
+  const steps=target===series?'Press Next stage to continue.':
+   'Open Select trilogy, pick '+enc(target.name===target.stages[next.chapter].name?'the highlighted trilogy':target.name)+', then press Start battle.';
+  return face(tier)+'<div><b>'+text+'</b><span>'+routeName(next)+'</span>'+
+   (report?'<span>'+steps+'</span>':'')+'</div>';
+ }
  function stage(){
   if(!open)return;
   const part=series.stages[chapter],number=series.challenge.order;
-  $('.lane-heading').innerHTML=face(part.tier)+`<b>${number}-${chapter+1} · ${enc(part.name)}</b> <small>${difficulties[part.tier]}</small>`;
+  $('.lane-heading').innerHTML=face(part.tier)+`<b>${number}-${chapter+1} · ${enc(part.name)}</b> <small>Boss · ${difficulties[part.tier]}</small>`;
   $('.lane-wave img').src=cardFace(difficulties[part.tier]);
   $('.lane-wave img').alt=difficulties[part.tier];
   const count=complete(wallet(),series),g=laneGroups(wallet())[laneTier(series)-1];
+  const path=$('.lane-path'),next=nextArmyStage(wallet(),series);
+  path.hidden=!!run||!!previous||count===0;
+  at('select').classList.toggle('lane-point',count===3&&!!next);
+  at('start').classList.toggle('lane-point',count>0&&next?.series===series&&next.chapter===chapter);
+  if(!path.hidden)path.innerHTML=guide(next)+(next?.series!==series&&next?button('continue-series','Show me','lane-go'):
+   next&&next.chapter!==chapter?button('pick-stage','Select','lane-go'):'');
   $('.lane-progress strong').textContent=series.name+' · '+count+'/3 stages cleared';
   $('.lane-progress span').textContent=!g.open?'Locked':g.tier===10?g.complete+' Extreme trilogies cleared':g.complete>=g.needed?difficulties[g.tier+1]+' unlocked':
    `Clear ${g.needed-g.complete} more ${difficulties[g.tier]} ${g.needed-g.complete===1?'trilogy':'trilogies'} to unlock ${difficulties[g.tier+1]}`;
@@ -150,8 +170,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   $('.lane-slots').innerHTML=Array.from({length:5},(_,i)=>{
    const n=row*5+i,c=cards[n];
    if(!c)return `<button type="button" class="lane-slot lane-vacant" data-slot="${n}" ${locked()?'disabled':''}>${sprite('add')}Slot ${n+1}</button>`;
-   const need=requiredFlow(c.cost,lane?.version);
-   const description=unitLabel(c)+(need>1?' · Flow '+need:'');
+   const need=c.flow;
+   const description=unitLabel(c);
    return `<button type="button" class="lane-slot" title="${description}" aria-label="${description}" data-slot="${n}">
     ${printed(c)}<span class="lane-price">${ico('coin')}${ico('clock')}<strong></strong></span>
     ${need>1?`<span class="lane-required">${ico('lock')}Flow ${need}</span>`:''}<i class="lane-ready"></i></button>`;
@@ -200,8 +220,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const cd=lane?Math.max(0,lane.ready[i]-lane.tick):0;
    el.querySelector('.lane-ready').style.transform='scaleX('+(cd/card.cooldown)+')';
    const chip=el.querySelector('.lane-required');
-   if(chip&&chip.hidden!==(card.cost<=cap))chip.hidden=card.cost<=cap;
-   el.classList.toggle('cap-locked',card.cost>cap);
+   if(chip&&chip.hidden!==(card.flow<=flow))chip.hidden=card.flow<=flow;
+   el.classList.toggle('cap-locked',card.flow>flow);
    el.classList.toggle('cooling',cd>0);
    set(el.querySelector('.lane-price strong'),cd?(Math.ceil(cd*10/laneHz)/10).toFixed(1)+' s':card.cost+' GD');
   });
@@ -251,14 +271,27 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   $('.lane-dialog-body').innerHTML=html;$('.lane-dialog-body').scrollTop=0;
   if(!d.open)d.showModal();
  }
- function listSeries(){
+ function listSeries(guided=false){
+  const next=nextArmyStage(wallet(),series);
+  if(guided&&next)group=next.tier;
   const groups=laneGroups(wallet()),g=groups[group-1];
   const earlier=groups.find(s=>s.complete<s.needed);
-  dialog('Select trilogy',`<p>Destroy the rival tower. Each stage’s featured card returns until a tower falls. Clear all three stages of a trilogy to count it toward the next difficulty.</p>
+  dialog('Select trilogy',`<p>${guided&&next?'Choose the highlighted trilogy to continue.':'Destroy the rival tower. Clear all three stages to count a trilogy toward the next difficulty.'}</p>
    <div class="lane-tiers">${groups.map(a=>`<button data-group="${a.tier}" aria-pressed="${a.tier===group}">${face(a.tier)}<span>${difficulties[a.tier]}<small>${a.open?a.complete+' / '+a.list.length:'Locked'}</small></span></button>`).join('')}</div>
    <p class="lane-hint">${!g.open?`${difficulties[earlier.tier]} · ${earlier.complete} of ${earlier.needed} required trilogies complete. Reach 30% to unlock ${difficulties[earlier.tier+1]}.`:
     group===10?'Last difficulty · '+g.complete+' cleared':`Clear ${g.needed} of ${g.list.length} trilogies (30%) to unlock ${difficulties[group+1]}. ${g.complete} cleared.`}</p>
    <div class="lane-series-list">${g.list.map(s=>`<button data-series="${s.challenge.order-1}" ${g.open?'':'disabled'} aria-pressed="${s===series}">${art(s.stages[2].row[0])}<span><b>${s.challenge.order}. ${enc(s.name)}</b><small>${complete(wallet(),s)} / 3 cleared</small></span></button>`).join('')}</div>`);
+  if(!next)return;
+  $('[data-group="'+next.tier+'"]').classList.add('lane-point');
+  if(group!==next.tier)return;
+  const destination=$('[data-series="'+(next.series.challenge.order-1)+'"]');
+  destination.classList.add('lane-point');
+  destination.querySelector('small').innerHTML='Next · Stage '+next.series.challenge.order+'-'+(next.chapter+1);
+  if(guided){
+   $('.lane-hint').innerHTML='Select '+enc(next.series.name)+', then press Start battle.';
+   destination.focus({preventScroll:true});
+   destination.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
  }
  const printCache=new Map();
  function candidate(c){
@@ -331,7 +364,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const available=alive(c.id)&&used<c.copies&&equipped.length<10;
    return `<button type="button" data-add="${page*12+i}" title="${unitLabel(unit)}" ${available?'':'disabled'}>${printed(unit)}
     <span class="lane-stock">${price(unit)}
-     <small>${unit.style} · ${(unit.period/laneHz).toFixed(2)} SPA</small>
+     <small>Flow ${unit.flow} · ${unit.style} · ${(unit.period/laneHz).toFixed(2)} SPA</small>
+     ${unit.boost?`<small class="lane-boost">+${unit.boost.hp}% HP · +${unit.boost.attack}% ATK included</small>`:''}
      <small class="lane-skill">${enc(unit.kit.signatureName)} · ${unit.kit.cooldown}s</small>
      <small>${alive(c.id)?used+' / '+c.copies+' equipped':'Recovering'}</small></span></button>`;
   }).join('')||'<p>No matching cards.</p>';
@@ -363,7 +397,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   while(remainder>=1000/laneHz&&lane.status==='fighting'){
    remainder-=1000/laneHz;
    const next=lane.next;
-   stepLane(lane,true);audio.tick(lane);changed=true;
+   field.snapshot();stepLane(lane,true);audio.tick(lane);changed=true;
    if(lane.lastBoss===lane.tick||lane.next!==next&&lane.next===lane.enemies.length){
     const el=$('.lane-callout');
     el.dataset.end=String(lane.tick+48);el.hidden=false;el.innerHTML=gdText('Boss wave','gold')+' '+enc(lane.enemies.at(-1).name);
@@ -378,9 +412,26 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    const callout=$('.lane-callout');
    if(lane.tick===Number(callout.dataset.end))callout.hidden=true;
   }
-  if(changed){paint();hud()}
+  if(changed)hud();
+  paint();
   if(now-lastWrite>1500){checkpointNow();lastWrite=now}
-  if(lane.status!=='fighting'){finish();return}
+  if(lane.status!=='fighting'){
+   if(!lane.effects.length){finish();return}
+   // Let the last strike land before replacing the field. No extra orders
+   // or simulation frames are included in the server replay.
+   checkpointNow();at('retreat').disabled=true;$('dialog').close();
+   let heard=0;
+   function settle(time){
+    if(!open||!lane||busy)return;
+    remainder=time-now;
+    const elapsed=Math.floor(remainder*laneHz/1000);
+    while(heard<Math.min(7,elapsed))audio.tick(lane,lane.tick+(++heard));
+    paint();
+    if(remainder>=730)finish();
+    else frame=requestAnimationFrame(settle);
+   }
+   frame=requestAnimationFrame(settle);return;
+  }
   frame=requestAnimationFrame(tick);
  }
  function start(runData,fresh=false){
@@ -398,22 +449,22 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
    }else lane=makeLane(run);
   }catch{lane=makeLane(run)}
   busy=false;prev=remainder=0;
-  audio.begin(lane);lastNumber=0;countdown=fresh?performance.now()+2340:0;
+  field.prepare();audio.begin(lane);lastNumber=0;countdown=fresh?performance.now()+2340:0;
   $('.lane-countdown').hidden=$('.lane-callout').hidden=true;
   onBattleChange?.();stage();field?.autopan(false);
   // Wait for battle routing to hide the navigation before aligning the HUD.
   requestAnimationFrame(()=>{
    if(open&&run===runData&&lane?.status==='fighting')$('.lane-stage')?.scrollIntoView({block:'start',behavior:'instant'});
   });
-  const minFlow=Math.min(...lane.deck.map(c=>requiredFlow(c.cost,lane.version)));
+  const minFlow=Math.min(...lane.deck.map(c=>c.flow));
   say(minFlow>1?'Your first card needs Flow '+minFlow+'. Upgrade Flow on the left to increase your GD cap.':'Tap a card or press 1–5 to deploy. Upgrade Flow for more income and a higher cap. Break the rival tower to win.');
   if(lane.status!=='fighting')finish();
   else frame=requestAnimationFrame(tick);
  }
  async function launch(confirmed=false){
   if(locked()||!equipped.length||!laneUnlocked(wallet(),series,chapter))return;
-  if(deck.every(c=>c.cost>cashLimit(1))&&!confirmed){
-   const need=Math.min(...deck.map(c=>requiredFlow(c.cost)));
+  if(deck.every(c=>c.flow>1)&&!confirmed){
+   const need=Math.min(...deck.map(c=>c.flow));
    dialog('No starter',`<p>Your first card needs Flow ${need}. Pick a starter to defend while you upgrade the bank.</p>
     <div class="lane-actions">${button('starters','Find starter','lane-go')}${button('play-anyway','Start anyway')}</div>`);
    return;
@@ -453,7 +504,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   audio.result(closed?'retreated':result.status);
   onBattleChange?.();
   if(open&&(!closed||currency.length)){
-   const next=won&&step<2?'Next stage':won?'Select trilogy':'Try again';
+   const destination=won?nextArmyStage(w,series):null;
+   const next=won&&step<2?'Next stage':won&&destination?'Show me':won?'Select trilogy':'Try again';
    const action=won&&step===2?'continue-series':'continue-battle';
    dialog(title,`<div class="lane-summary">
     <header>${face(part.tier)}<strong>${series.challenge.order}-${step+1} · ${enc(part.name)}</strong></header>
@@ -461,6 +513,8 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
     <div>${result.totalDefeated??result.defeated} rivals defeated · ${time}</div>
     <div class="lane-loot">${currency.map(k=>money(k,result[k])).join('')}${result.playerXpEarned?'<strong>+'+result.playerXpEarned+' XP</strong>':''}${!currency.length&&!result.playerXpEarned?'Defeat a rival to earn rewards.':''}</div>
     <small>${won?result.first?'First clear bonus included':'Stage replay · First clear bonus already claimed':'Try a low-cost defender while you upgrade Flow.'}</small>
+    ${won&&step===2?'<div class="lane-next-title">'+gdText('Trilogy complete!','gold')+'</div><div class="lane-path">'+guide(destination,true)+'</div>':
+     won?'<div class="lane-path">'+guide({series,chapter:step+1,tier:laneTier(series)})+'</div>':''}
     <div class="lane-actions">${button('close','Back')}${button(action,next,'lane-go')}</div></div>`,true);
   }
   for(const [kind,ticket] of tickets){
@@ -490,7 +544,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   if(!lane||busy||countdown||!laneOrder(lane,i))return;
   keepHudVisible();checkpointNow();hud();paint();audio.command(lane,i);
   if(i===10){
-   const unlocked=lane.deck.filter(c=>requiredFlow(c.cost,lane.version)===lane.flow).map(c=>c.name);
+   const unlocked=lane.deck.filter(c=>c.flow===lane.flow).map(c=>c.name);
    say(unlocked.length?'Flow '+lane.flow+' · Now available once funded — '+unlocked.join(', '):'Flow '+lane.flow+' · +'+cashPerSecond(lane.flow,lane.version)+' GD per second');
   }
  }
@@ -506,7 +560,7 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   const d=b.dataset;
   if('openSongs'in d){openSongs('army',root);return}
   if(d.lane==='audio'){sound.toggle();return}
-  if(d.lane==='continue-series'){$('dialog').close();group=laneTier(series);listSeries();return}
+  if(d.lane==='continue-series'&&!locked()){group=laneTier(series);listSeries(true);return}
   if(d.lane==='continue-battle'){$('dialog').close();launch();return}
   if(d.lane==='retreat'&&!busy&&(previous||lane?.status==='fighting')){
    dialog('Retreat?',`<p>End this battle without clearing the stage? You keep rewards for defeated rivals.</p><div class="lane-actions">${button('close','Keep fighting')}${button('confirm','Retreat','lane-red')}</div>`);return;
@@ -531,9 +585,16 @@ export function createArmyRoom({root,sound,coverSource,enc,getWallet,applyWallet
   }
   if(d.lane==='play-anyway'){$('dialog').close();launch(true);return}
   if(d.lane==='reset-filters'){$('.lane-filters').reset();filterCards();return}
-  if(d.lane==='select'){group=laneTier(series);listSeries()}
+  if(d.lane==='select'){group=laneTier(series);listSeries(complete(wallet(),series)===3)}
   if(d.group){group=+d.group;listSeries()}
-  if(d.series!=null){choose(armySeries[+d.series]);$('dialog').close();stage();say('Pick a stage and start your battle.')}
+  if(d.series!=null||d.lane==='pick-stage'){
+   const target=d.series!=null?armySeries[+d.series]:series;
+   if(!target||!laneUnlocked(wallet(),target,0))return;
+   choose(target);$('dialog').close();stage();
+   say('Stage '+series.challenge.order+'-'+(chapter+1)+' selected. Press Start battle to play.');
+   at('start').classList.add('lane-point');
+   at('start').focus({preventScroll:true});at('start').scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   if(d.stageLane!=null){choose(series,+d.stageLane);stage()}
   if(d.lane==='equip'||d.slot!=null)equip();
   if(d.lane==='next'||d.lane==='prev'){page+=d.lane==='next'?1:-1;showCards()}
