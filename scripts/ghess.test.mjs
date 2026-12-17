@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {brotliDecompressSync} from 'node:zlib';
 import worker from '../dist/server/index.js';
 import {openGameDatabase} from '../server/sqlite.mjs';
-import {startMatch,applyMove} from '../server/ghess.mjs';
+import {startMatch,applyMove,boardRequest} from '../server/ghess.mjs';
 import {clocks,rivals} from '../web/owner/rules.js';
 import {updatePresence} from '../server/presence.mjs';
 import {grantTraining} from '../web/battle-engine.js';
@@ -150,13 +150,14 @@ test('Profile reports are limited and privately reviewed. Last active respects o
  await updatePresence(DB,target,{...presence,mode:'offline'},310000);
  assert.equal((await updatePresence(DB,me,check,430000)).away,undefined);
 });
-test('Private invitations bind both seats, forbid outsiders and score both players exactly once',async t=>{
+test('Isolated multiplayer rules still bind seats and score each match once while HTTP invitations are disabled',async t=>{
  const {fetch,DB,id}=await accounts(t);
- const endpoint='/api/game?view=ghess',stranger='10000000000000003';
+ const stranger='10000000000000003';
  await fetch(stranger,'/api/game');
  async function post(who,body,status=200){
-  const res=await fetch(who,endpoint,body),result=await res.json();
-  assert.equal(res.status,status,result.error);
+  const auth={admin:who===owner,adminOwner:'discord:'+owner};
+  const result=boardRequest(DB,'discord:'+who,body,auth);
+  if(status!==200)return assert.rejects(result,err=>err.status===status);
   return result;
  }
  const invite=async()=> (await post(owner,{...opts,op:'invite',previous:null})).invite;
@@ -182,7 +183,7 @@ test('Private invitations bind both seats, forbid outsiders and score both playe
  await post(stranger,{op:'join',code},404);
  await post(stranger,{op:'read'},404);
  await post(normal,{...opts,op:'start',previous:null},404);
- assert.equal((await fetch(normal,'/owner/board.js')).status,200);
+ assert.equal((await fetch(normal,'/owner/board.js')).status,404);
  for(const path of ['/owner/index.html','/market-admin.js','/admin-tools.js'])assert.equal((await fetch(normal,path)).status,404);
  const move=(ply,from,to)=>({op:'move',id:b.game.id,ply,from,to});
  await post(normal,move(0,'e2','e4'),409);
@@ -205,6 +206,41 @@ test('Private invitations bind both seats, forbid outsiders and score both playe
  assert.equal((await fetch(normal,'/owner/board.js')).status,404);
  await post(normal,{op:'read'},404);
 });
+test('The owner-only release rejects old invitation links, guest seats and assumed roles',async t=>{
+ const {fetch,DB,id}=await accounts(t);
+ const endpoint='/api/game?view=ghess';
+ assert.doesNotMatch(await content(await fetch(normal,'/')),/match-invite|\/owner\/|ghess/i);
+ assert.doesNotMatch(await content(await fetch(normal,'/app.js')),/match-invite|openChallenge/);
+ assert.doesNotMatch(await content(await fetch(owner,'/owner/board.js')),/option\('opponent'|'Create link'/);
+ const code=crypto.randomUUID(),adminOwner='discord:'+owner;
+ const legacy=(who,input)=>boardRequest(DB,'discord:'+who,input,{admin:who===owner,adminOwner});
+ const room=(await legacy(owner,{op:'invite',...opts,previous:null})).invite;
+ const guest=await legacy(normal,{op:'join',code:room.code});
+ for(const op of ['preview','join','unlock','invite','read','poll','start','move','resign','cancel']){
+  const body={...opts,op,id:guest.game.id,code:room.code,ply:0,admin:true,solo:false,adminOwner,owner,discordUser:owner};
+  assert.equal((await fetch(undefined,endpoint,body)).status,401);
+  assert.equal((await fetch(normal,endpoint,body)).status,404,op);
+ }
+ for(const op of ['invite','join','preview','poll','cancel'])
+  assert.equal((await fetch(owner,endpoint,{...opts,op,code,solo:false})).status,404);
+ for(const path of ['/match-invite.js','/owner/index.html','/owner/board.js','/owner/board.css','/owner/games.js','/owner/art/bq.webp','/owner/move.mp3']){
+  for(const account of [undefined,normal]){
+   const response=await fetch(account,path+'?v=1');
+   assert.equal(response.status,404,path);
+   assert.match(response.headers.get('cache-control'),/no-store/);
+  }
+ }
+ const state=await (await fetch(owner,endpoint,{op:'read'})).json();
+ assert.equal(state.game.end.delta,0);
+ assert.equal(state.rating,400);
+ const old=DB.immediate(sql=>JSON.parse(sql.prepare('SELECT state FROM game_board_matches WHERE player_id=?').get(id(normal)).state));
+ assert.equal(old.game.end.delta,0);
+ assert.equal(old.rating,400);
+ const next=await (await fetch(owner,endpoint,{op:'start',...opts,previous:state.game.id})).json();
+ assert.equal(next.legal.length,20);
+ assert.equal((await fetch(normal,'/api/game')).status,200);
+});
+
 test('Ladder starts at 400 once for legacy game saves and rolls a strength in each difficulty band',async t=>{
  const {fetch,DB,id}=await accounts(t);
  DB.immediate(sql=>sql.prepare('INSERT INTO game_board_matches VALUES(?,?)').run(id(owner),JSON.stringify({rating:972,game:null,wins:0,draws:0,losses:1})));

@@ -162,8 +162,22 @@ function transition(db,owner,input,auth,reply){
   const row=sql.prepare('SELECT player_id,state FROM game_profiles LEFT JOIN game_board_matches USING(player_id) WHERE owner=?').get(owner);
   if(!row)unavailable();
   const id=row.player_id,state=load(row),now=Date.now(),g=state.game;
+  // Private release. Old room links cannot unlock seats or stall the owner.
+  if(auth.solo){
+   if(!auth.admin||owner!==auth.adminOwner||!['read','start','move','resign'].includes(input.op))unavailable();
+   if(g?.opponent&&!g.end){
+    // A legacy two-player game cannot continue under this policy. Preserve
+    // the moves and both ratings without awarding wins or charging a loss.
+    const partner=byId(sql,g.opponent.id);
+    g.end={at:now,reason:'Match closed',winner:null,delta:0};
+    if(partner.game?.id===g.id&&!partner.game.end){
+     partner.game.end={...g.end};
+     save(sql,g.opponent.id,partner);
+    }
+   }
+  }
   if(input.op==='preview'||input.op==='join')return challenge(sql,auth,id,state,input,now);
-  const room=sql.prepare('SELECT * FROM game_board_rooms WHERE host=? OR guest=?').get(id,id);
+  const room=auth.solo?null:sql.prepare('SELECT * FROM game_board_rooms WHERE host=? OR guest=?').get(id,id);
   if(!auth.admin&&(!room||room.expires<=now||room.guest!==id||g?.opponent?.id!==room.host||
    !['read','poll','move','resign'].includes(input.op)))unavailable();
   const waiting=room&&!room.guest&&room.expires>now;

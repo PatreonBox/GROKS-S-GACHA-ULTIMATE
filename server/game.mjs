@@ -678,9 +678,10 @@ export function gameRoutes(readJson,hasArt){
     return json(db.immediate(sql=>wikiRequest(sql,session.owner,admin,input,source)));
    }
    if(url.pathname==='/api/game'&&view==='ghess'){
-    if(!env.discordUser||!adminOwner)reject('Page not found.',404);
+    if(!env.discordUser)reject('Sign in to GDK to play.',401);
+    if(!admin||!env.discordEnabled)reject('Page not found.',404);
     if(request.method!=='POST')reject('Method not supported.',405);
-    return json(await boardRequest(db,owner,await readBody(request,1024),{admin,adminOwner,profile:env.discordProfile,signal:request.signal}));
+    return json(await boardRequest(db,owner,await readBody(request,1024),{admin,adminOwner,profile:env.discordProfile,signal:request.signal,solo:true}));
    }
    if(url.pathname==='/api/game'&&view==='fair-play'){
     if(!session.signedIn)reject('Sign in to report a player.',401);

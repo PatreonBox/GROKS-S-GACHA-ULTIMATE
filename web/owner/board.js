@@ -95,7 +95,7 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let state,match,pos={},cells=new Map(),selected,busy=false,queued=false,flipped=false,view='setup',pending,expired=false;
  let clockMark=0,serverNow=0,lastTick=11,muted=false,drag=null,dialogSheet=null;
- let opponent='bot',theme=preferredBoard(),invite,banter=true,line='',polling=false,nextPoll=0;
+ let theme=preferredBoard(),invite,banter=true,line='',polling=false,nextPoll=0;
  const glyph=(key,extra='',kit)=>'<span class="gh-man '+extra+'" data-piece="'+key+'">'+pieceArt(key[1],key[0],kit??(view==='board'?match?.cubes?.[key[0]]:cube))+'</span>';
  const botName=()=>rivals[match.difficulty].level;
  const foe=()=>match.opponent?.name||botName();
@@ -130,20 +130,18 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
  function setup(){
   view='setup';invite=null;pending=null;label.textContent='Geometry Chess';
   const {rating,wins,losses,draws}=state;
-  const mode=opts.mode==='orbs',friend=opponent==='friend',bottom=opts.side==='b'?'b':'w';
+  const mode=opts.mode==='orbs',bottom=opts.side==='b'?'b':'w';
   root.innerHTML=`<div class="gh-setup gh-layout">
    <div class="gh-preview">${squares(bottom,true)}</div>
    <div class="gh-panel">
     <div class="gh-record"><strong>${geloIcon()}${gdText(rating+' Gelo','gold')}</strong><span>${wins} wins · ${draws} draws · ${losses} losses</span></div>
-    <div class="gh-switch gh-vs">${option('opponent','bot',ico('gamePlay')+'Play a bot',opponent)}${option('opponent','friend',ico('roomFriends')+'Invite a friend',opponent)}</div>
-    ${friend?'<p class="gh-info">Send a private link to one friend. Your clock starts when they accept. Both players earn or lose Gelo.</p>':
-      `<div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>`}
+    <div class="gh-switch gh-difficulty">${Object.entries(rivals).map(([id,b])=>option('difficulty',id,'<img src="/assets/faces/'+b.art+'.webp" alt="">'+gdText(b.level),opts.difficulty)).join('')}</div>
     <div class="gh-field"><h3>Game mode</h3><div class="gh-switch">${option('mode','classic','Classic',opts.mode)}${option('mode','orbs','<i class="gh-jump"></i>Orb Race',opts.mode)}</div>
      <p>${mode?'Land on orbs for +'+bonusSeconds(opts.clock)+'s. Collect five or checkmate to win.':'Checkmate the king to win. Tap a piece to see its moves.'}</p></div>
     <div class="gh-field"><h3>Board style</h3>${themeRow()}</div>
     <div class="gh-field"><h3>Play as</h3><div class="gh-switch gh-sides">${['w','random','b'].map(c=>option('side',c,c==='random'?'Random':glyph(c+'p')+sideName(c),opts.side)).join('')}</div></div>
     <button type="button" class="gh-clock-select" data-clocks>${ico('roomTime')}<span>${clockText(opts.clock)}</span><small>Change</small></button>
-    <div class="gh-start"><button class="gh-icon" data-guide aria-label="How to play">${ico('info')}</button><button type="button" data-begin>${ico(friend?'roomFriends':'gamePlay')}${gdText(friend?'Create link':'Play')}</button></div>
+    <div class="gh-start"><button class="gh-icon" data-guide aria-label="How to play">${ico('info')}</button><button type="button" data-begin>${ico('gamePlay')}${gdText('Play')}</button></div>
    </div></div>`;
  }
  function waiting(){
@@ -429,7 +427,6 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    pending=null;clockMark=received;serverNow=data.now;nextPoll=0;
    expired=false;lastTick=11;state=data;match=g;pos=pieces(g.fen);
    if(reset)flipped=false;
-   opponent=g.opponent?'friend':'bot';
    Object.assign(opts,{difficulty:g.difficulty,side:g.side,mode:g.mode,clock:g.clock});
    if(reset||view!=='board'||g.end){board()}else{draw();refresh()}
    if(showEnd){
@@ -539,15 +536,14 @@ export async function mountBoard(dialog,{difficulty='normal',sound,guest=false})
    if(d.setting==='theme'){
     theme=d.choice;
     try{localStorage.setItem('gdk-board-theme',theme)}catch{}
-   }else if(d.setting==='opponent')opponent=d.choice;
-   else opts[d.setting]=d.choice;
+   }else opts[d.setting]=d.choice;
    if(d.setting==='clock')dialogSheet?.close();
    const scroll=dialog.scrollTop;
    setup();dialog.scrollTop=scroll;
    q(d.setting==='clock'?'[data-clocks]':'[data-setting="'+d.setting+'"][data-choice="'+d.choice+'"]')?.focus({preventScroll:true});
    return;
   }
-  if('begin'in d||'again'in d){dialogSheet?.close();request(opponent==='friend'?'invite':'start',opts);return}
+  if('begin'in d||'again'in d){dialogSheet?.close();request('start',opts);return}
   if('flip'in d){flipped=!flipped;board();return}
   if('new'in d){dialogSheet?.close();setup();return}
   if('resign'in d){

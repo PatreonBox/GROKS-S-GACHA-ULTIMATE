@@ -601,7 +601,6 @@ function bootStep(stage,message){
  document.body.dataset.boot=stage;
  $('bootStatus').textContent=message;
 }
-const privateChallenge=/^#challenge\/([a-f0-9-]{36})$/i.exec(location.hash)?.[1];
 async function start(){
  bootStep('session','Checking your account…');
  $('gameAuthError').textContent='';
@@ -618,7 +617,7 @@ async function start(){
   tutorial=createStarterTutorial({
    wallet,command:gameCommand,applyWallet:wallet=>arcade.applyWallet(wallet),announce,sound
   });
-  if(tutorial.fresh||privateChallenge)history.replaceState(history.state,'','#menu');
+  if(tutorial.fresh||location.hash.startsWith('#challenge/'))history.replaceState(history.state,'','#menu');
   guides=createSectionGuides($('gameGuide'));
   arcade=createPackRoom({
    sound,rewards:rewardFlights,initialWallet:wallet,levelCover:cover,
@@ -639,12 +638,7 @@ async function start(){
   }
   delete document.body.dataset.boot;
   $('accountGate').hidden=document.body.dataset.account==='ready';
-  if($('accountGate').hidden){
-   if(privateChallenge){
-    const {openChallenge}=await import('./match-invite.js');
-    await openChallenge(privateChallenge,sound);
-   }else tutorial.show();
-  }
+  if($('accountGate').hidden)tutorial.show();
  }catch(error){
   delete document.body.dataset.boot;
   $('accountGate').hidden=false;
