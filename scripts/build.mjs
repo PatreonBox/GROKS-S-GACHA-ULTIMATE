@@ -121,12 +121,21 @@ for(const [route,source] of await sceneBundles(true)){
 // Make each browser module resolve to a single URL tied to its contents. This
 // includes nested imports (e.g. trade-rules.js), even if the entry JS is cached.
 const versioned=route=>route+'?v='+assets[route][4];
-const imports=Object.fromEntries(Object.keys(assets).filter(route=>route.endsWith('.js')).map(route=>[route,versioned(route)]));
-const page=fs.readFileSync('web/index.html','utf8')
+const ownerRoute=route=>route.startsWith('/owner/')||['/admin-tools.js','/market-admin.js'].includes(route);
+for(const owner of [false,true]){
+ const imports=Object.fromEntries(Object.keys(assets).filter(route=>route.endsWith('.js')&&(owner||!ownerRoute(route))).map(route=>[route,versioned(route)]));
+ let template=fs.readFileSync('web/index.html','utf8');
+ if(!owner){
+  const start=template.indexOf('<dialog class="player-dialog admin-dialog"'),end=template.indexOf('</template>',start);
+  if(start<0||end<0)throw Error('Owner controls must be separated from the game page.');
+  template=(template.slice(0,start)+template.slice(end+11)).replace(/<button [^>]*data-open-admin=.*?<\/button>/g,'');
+ }
+ const page=template
  .replace('</head>','<script type="importmap">'+JSON.stringify({imports}).replaceAll('<','\\u003c')+'</script></head>')
  .replace(/href="(\/[^"]+\.css)"/g,(match,route)=>assets[route]?'href="'+versioned(route)+'"':match)
  .replace('src="/app.js"','src="'+imports['/app.js']+'"');
-pack('/index.html',types['.html'],'br',brotliCompressSync(Buffer.from(page),{params:{[constants.BROTLI_PARAM_QUALITY]:6}}));
+ pack(owner?'/owner/index.html':'/index.html',types['.html'],'br',brotliCompressSync(Buffer.from(page),{params:{[constants.BROTLI_PARAM_QUALITY]:6}}));
+}
 // The host serves seekable files from disk. Verify every segment before shipping.
 for(const [prefix,name,checksum] of [
  ['lite','launch-lite.mp4','b15c6b53331439d037a1614bb736c5c63ff86f6d55e64438fa835479360fba67'],
@@ -159,6 +168,7 @@ export {releaseMusic} from './web/title/lineup.js';
 export {settleSeason} from './server/arena-season.mjs';
 export {settleInactivePvp} from './server/pvp-arena.mjs';
 const assets=__GD_ASSETS__;
+const ownerRoute=${ownerRoute.toString()};
 const packed=openAsBlob(new URL('./assets.pack',import.meta.url));
 async function assetBlob(data){
  if(data[1]==='file')return openAsBlob(new URL('../music/'+encodeURIComponent(data[2]),import.meta.url));
@@ -180,11 +190,14 @@ export default {async fetch(request,env){
  const path=u.pathname==='/'?'/index.html':u.pathname;
  let key=path==='/assets/audio/arcade-v2.mp3'?'/assets/audio/arcade-v3.mp3':path.startsWith('/assets/faces/')&&path.endsWith('.png')?path.slice(0,-4)+'.webp':path;
  if(key.endsWith('.webp')&&!Object.hasOwn(assets,key))key=key.slice(0,-5)+'.avif';
+ const canManage=env?.discordEnabled&&/^[0-9]{17,20}$/.test(env.adminDiscordId||'')&&env.discordUser===env.adminDiscordId;
+ if(key==='/index.html'&&canManage)key='/owner/index.html';
+ if(ownerRoute(key)&&!canManage)return new Response('Page not found',{status:404,headers:{'Cache-Control':'private, no-store'}});
  const data=Object.prototype.hasOwnProperty.call(assets,key)?assets[key]:null;
  if(!data)return new Response('Page not found',{status:404});
  const media=/\\.(mp3|ogg|mp4)$/.test(key);
  const immutable=u.searchParams.get('v')===data[4];
- const policy=immutable?'public, max-age=31536000, immutable':
+ const policy=ownerRoute(key)||key==='/index.html'?'private, no-store':immutable?'public, max-age=31536000, immutable':
   media?'public, max-age=604800':
   /\\.(avif|webp|jpg|png|ico|woff2|svg|glb)$/.test(key)?'public, max-age=86400':'no-cache';
  const tag='"'+data[4]+'"';
@@ -200,10 +213,11 @@ export default {async fetch(request,env){
 }};
 `;
 const result=await build({stdin:{contents:entry,resolveDir:root,sourcefile:'worker.mjs'},bundle:true,
- format:'esm',platform:'browser',external:['node:fs','node:sqlite'],target:'es2023',minify:true,write:false});
+ format:'esm',platform:'browser',external:['node:fs','node:sqlite','node:worker_threads'],target:'es2023',minify:true,write:false});
 const worker=result.outputFiles[0].text.replace('__GD_ASSETS__',()=>JSON.stringify(assets));
 fs.writeFileSync('dist/server/index.js',worker);
-const releaseHash=createHash('sha256').update(worker).update(fs.readFileSync('server/runtime.mjs'));
+await build({entryPoints:['server/ghess-ai.mjs'],bundle:true,platform:'node',format:'esm',target:'node24',outfile:'dist/server/ghess-ai.mjs'});
+const releaseHash=createHash('sha256').update(fs.readFileSync('dist/server/ghess-ai.mjs')).update(worker).update(fs.readFileSync('server/runtime.mjs'));
 for(const name of fs.readdirSync('drizzle').filter(name=>name.endsWith('.sql')).sort())releaseHash.update(name).update(fs.readFileSync('drizzle/'+name));
 fs.writeFileSync('dist/server/version',releaseHash.digest('hex').slice(0,20));
 console.log('Bundled '+Object.keys(assets).length+' routes.');

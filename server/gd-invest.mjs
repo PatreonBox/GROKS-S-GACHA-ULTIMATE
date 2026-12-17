@@ -79,7 +79,7 @@ export async function marketView(db,w){
  const {tick,quotes}=await exchange(db);
  const now=Date.now();settleMine(w,now);
  return {tick,now,next:(tick+1)*marketInterval,quotes:Object.fromEntries(listings.map(({symbol})=>{
-  const {prices,held,event}=quotes[symbol];return [symbol,{prices,held,event}];
+  const {prices,held}=quotes[symbol];return [symbol,{prices,held}];
  })),coins:w.coins,book:w.invest||{}};
 }
 export async function profilePortfolio(db,w){

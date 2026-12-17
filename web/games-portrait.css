@@ -1,0 +1,77 @@
+/* Keep visit notices small, with a short highlight instead of a flashing control. */
+:is(.headwrap nav .tab,.battle-mode-link,.feature-shortcut,.arcade-category-tabs button,[data-arcade-game]){position:relative}
+body .first-flash:not([hidden]){display:grid;place-items:center;position:absolute;z-index:5;inset:1px 2px auto auto;width:17px;height:17px;box-sizing:border-box;border-radius:50%;border:1.6px solid #1c0a08;background:linear-gradient(#ff8462,#f43519 55%,#bd180b);box-shadow:0 0 0 1px #fff7b2,0 2px 2px #0009;color:white;text-shadow:0 1px 1px #531500;font:1000 13px/1 system-ui;pointer-events:none;animation:visit-ping 2.7s ease-in-out infinite}
+body .first-flash::after,body .first-flash::before{content:none!important}
+body .first-flash[hidden]{display:none!important}
+@keyframes visit-ping{0%,24%,100%{filter:brightness(1)}11%{filter:brightness(1.55);scale:1.12}}
+@media(prefers-reduced-motion:reduce){body .first-flash{animation:none!important}}
+.ranked-profile-identity small[data-last-active]{font:700 13px/1.2 system-ui;color:#fff7d9;text-shadow:0 1px 2px #000}
+body .player-fair-play{font-size:.78rem;padding:7px 10px}
+body dialog.fair-play-report{width:min(410px,94vw);padding:22px;box-sizing:border-box}
+.fair-play-report textarea{display:block;box-sizing:border-box;width:100%;font:500 16px/1.45 system-ui;padding:10px;resize:vertical;margin-top:10px;border-radius:6px;color:white;background:#181b2c}
+.fair-play-report footer{display:flex;gap:10px;justify-content:end;padding:0}
+#fairPlayQueue{margin-bottom:14px}
+#fairPlayQueue article{overflow-wrap:anywhere;margin-bottom:10px}
+@media(orientation:portrait) and (max-width:760px){
+ body .headwrap nav .tab .first-flash:not([hidden]){width:14px;height:14px;font-size:11px;inset:1px 0 auto auto}
+ body .arcade-hub .arcade-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 41px;gap:6px;align-items:stretch;margin-bottom:10px}
+ body .arcade-hub .arcade-category-tabs button{min-width:0;min-height:59px;flex-direction:column;gap:4px;font-size:clamp(9px,2.6vw,14px);padding:4px 1px}
+ body .arcade-hub .arcade-category-tabs .gd-ui-icon{width:23px;height:23px}
+ body .arcade-hub .arcade-category-tabs button small:not(.level-lock){display:none}
+ body .arcade-hub .arcade-category-tabs .arcade-shop-link{order:4}
+ body .arcade-hub .arcade-shop-link .gd-text-art{display:none}
+ body .arcade-hub .arcade-shop-link img{width:25px;height:25px}
+ body .arcade-hub[data-arcade-pane=puzzle] .arcade-course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+ body .arcade-hub .arcade-course-grid button[data-arcade-game]{height:84px;min-height:0;min-width:0;display:flex;align-items:end;justify-content:center;padding:0 3px 7px;overflow:visible}
+ body .arcade-hub .arcade-course-grid button[data-arcade-game]>span{max-width:100%;padding:0;text-align:center}
+ body .arcade-hub .arcade-course-grid button[data-arcade-game] small{display:none}
+ body .arcade-hub .arcade-course-grid button[data-arcade-game] strong{font-size:clamp(10px,2.85vw,16px);line-height:1.2;white-space:normal;text-align:center}
+ body .arcade-hub .arcade-course-grid button[data-arcade-game] .puzzle-art{inset:3px 10% auto;height:49px}
+ body .arcade-hub .arcade-course-grid button[data-arcade-game]:last-child:nth-child(odd){grid-column:1/-1}
+ body .arcade-hub[data-arcade-pane=puzzle] .arcade-featured-art{min-height:115px;padding:13px;box-sizing:border-box}
+ body .arcade-hub[data-arcade-pane=puzzle] .arcade-featured-art .puzzle-art{inset:9px 8px auto auto;width:29%;height:41px}
+ body .arcade-hub[data-arcade-pane=puzzle] .arcade-featured-art .remix-poster-copy{padding:0;max-width:100%}
+ body .arcade-hub[data-arcade-pane=puzzle] .remix-poster-copy h2{font-size:clamp(14px,4.3vw,22px);max-width:72%;margin:4px 0 12px}
+ body .arcade-hub[data-arcade-pane=puzzle] .remix-poster-copy p{font-size:14px;line-height:1.32;margin:0}
+ body .arcade-hub .arcade-launch{align-items:stretch;gap:8px}
+ body .arcade-hub .arcade-difficulties button{min-height:64px}
+ body .arcade-hub .arcade-difficulties button img{height:24px;width:24px}
+ body .arcade-hub .arcade-difficulties button small{font-size:10px}
+ body .arcade-hub .arcade-launch .game-play-button{min-height:44px}
+ body .arcade-hub .mini-reward-window{font-size:12px}
+ body .ranked-profile-identity{gap:4px}
+ body .profile-showcase-nav{display:flex;flex-wrap:wrap;gap:7px}
+ body .profile-showcase-nav button{flex:1 1 84px;min-width:0;min-height:43px;padding:5px;font-size:12px}
+ body .cube-equipped{max-width:100%;min-width:0;box-sizing:border-box}
+ body .feed-actions{display:flex;flex-wrap:wrap;gap:7px}
+ body .feed-actions button{flex:1 1 90px;min-width:0}
+}
+@media(orientation:portrait) and (max-width:760px){
+ body .save-status{gap:5px;padding-block:6px}
+ body .save-status #playerProgress{display:grid;grid-template-columns:22px max-content minmax(48px,1fr) max-content;align-items:center;gap:6px;max-width:100%;min-height:28px;flex:1 0 100%;font-size:13px}
+ body .save-status #playerProgress>:is(img,b,.xp-track,strong){grid-area:auto}
+ body .save-status #playerProgress .xp-track{width:100%;margin:0;height:13px;box-sizing:border-box}
+ body .save-status #playerProgress .player-xp-mark{width:21px}
+ body .save-status .game-quick-tools{width:100%;justify-content:space-between;gap:4px}
+ body .save-status .game-quick-tools .game-credits-button{flex:1 0 auto;min-width:0;min-height:38px;padding:6px 3px;font-size:clamp(10px,2.78vw,14px)}
+ body .save-status .game-quick-tools #kingdomWikiButton img{width:19px;height:19px}
+ body .save-status .game-quick-tools button.iconbtn{width:38px;height:40px}
+ body .save-status .game-quick-tools #nowPlaying:not([hidden]){flex-basis:100%;max-width:100%;height:18px;justify-content:center;font-size:12px}
+ body .game-quick-tools .update-log-link img{width:11px;top:-3px;right:0}
+ body .arcade-hub[data-arcade-pane=geometry-dash] .arcade-course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ body .arcade-hub .arcade-course-grid button[data-remix-id]{min-width:0;min-height:69px;height:72px;position:relative}
+ body .arcade-hub .arcade-course-grid button[data-remix-id] strong{font-size:clamp(11px,3.15vw,16px)}
+}
+@media(max-width:365px){
+ body .save-status .game-quick-tools #kingdomWikiButton img{display:none}
+ body .save-status .game-quick-tools .game-credits-button{font-size:9px}
+ body .save-status .game-quick-tools button.iconbtn{width:35px}
+}
+body :is(.drill-start,.mini-mode-grid h3,[data-remix-id]){position:relative}
+body .mini-mode-grid h3 .first-flash{position:relative;display:inline-grid;vertical-align:middle;inset:auto;margin-right:5px}
+@media(orientation:portrait) and (max-width:760px){
+ body .save-status .game-quick-tools .game-credits-button.update-log-link:has(img:not([hidden])){padding-right:11px}
+ body .save-status .game-quick-tools .update-log-link img{width:9px;right:1px;top:-5px}
+ body button.notification-item.friend-toast{font-size:13px;padding:6px 9px;border-width:10px 6px;gap:7px}
+ body .friend-toast .notification-detail small{font-size:12px;line-height:1.25}
+}

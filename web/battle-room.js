@@ -11,7 +11,7 @@ import {squadPrint} from './squad-print.js';
 import {compactStat,exactAmount} from './display-numbers.js';
 import {gdText} from './gd-text.js';
 import {loadingMarkup} from './loading.js';
-import {cardGrowth,drillCardXpPerClear} from './card-growth.js';
+import {cardGrowth,trainingLevelCap} from './card-growth.js';
 import {krillionFeature,openKrillion} from './krillion.js';
 import {gameCommand} from './game-client.js';
 import {createFeedPicker} from './card-feed-picker.js';
@@ -33,7 +33,7 @@ import {consoleView,intentView,lockCommands,ordersView,techniqueView} from './ar
 import {remixes,findRemix,findPlayableRemix,keyTarget,remixKeyReward} from './remixes.js';
 import {createArcadeReceipt} from './arcade-receipt.js';
 import {arcadeKeysLeft} from './arcade-keys.js';
-import {keyTimer,resetClock,arcadeCategories,arcadeCategoryLevel,arcadeDifficulties,arcadeFeatured,arcadePuzzleGames,arcadeTabs,arcadeTile,openArcadeGame} from './arcade-hub.js';
+import {keyTimer,resetClock,arcadeCategories,arcadeCategoryLevel,arcadeDifficulties,arcadeFeatured,puzzleChoices,arcadeTabs,arcadeTile,gameAlert,openArcadeGame} from './arcade-hub.js';
 import {endlessKeyInterval,endlessKeyStatus,endlessKeyLimit,endlessKeyResetHours} from './remix-endless.js';
 import {openRunner} from './remix-runner.js';
 import {openTidalVideo} from './tidal-video-runner.js';
@@ -64,8 +64,9 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
  let gym=false,arcadePage=false,trainee=0,trainingPicker=null,trainingGame=null;
  let visible=false,wallet=null,owned=[],loaded=false,loadId=0,tier=1,target=0,knownBattle='',squadEditor=null;
  let collectionError=false,busy=false,feedback='',loop=null,lastInjured=0,clockVersion='';
+ const modesForVisit=new Set(['campaign','pvp','army','battle']);
  let battleView='campaign',lastScreen='',campaignTier=0,selection=null,runner=null,playback=null,stopPlayback=null;
- let arcadeCategory='geometry-dash',puzzleChoice=arcadePuzzleGames[0];
+ let arcadeCategory='geometry-dash',puzzleChoice=puzzleChoices()[0];
  const arcadeLevels=new Map();
  const selectedArcadeGame=()=>arcadeCategory==='puzzle'?puzzleChoice:null;
  let playerLevel=0,feedPicker=null,feedRoute=null,pendingFeed=null;
@@ -176,6 +177,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    if(route){trainingPicker?.dialog.close();trainee=route}
   }
   if(!on||!gym){trainingPicker?.dialog.close();feedPicker?.closeWarning();feedPicker=null}
+  if(on&&modesForVisit.has(battleView))markGuide('mode-'+battleView);
   if(on&&gym)markGuide(newAreas.training);
   if(on&&arcadePage){selection??=remixes[0];markGuide(newAreas.remix)}
   if(on&&visible&&changed){trainingGame?.close();runner?.close();if(playback)finishPlayback();if(squadEditor?.open)squadEditor.close();feedback='';render()}
@@ -248,7 +250,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const controls='<button type="button" class="bt-primary training-pick-launch" data-training-pick aria-haspopup="dialog">'+ico('search')+gdText('Choose card')+'</button>';
   const drills=Object.entries(drillTypes).map(([id,drill])=>{
    const merge=id==='spike',resumeMerge=merge&&saved;
-   const maxed=t[id]>=cap,mastered=maxed&&cardGrowth(t,c.row[6]).maxed,injured=!healthy(c.id);
+   const progress=cardGrowth(t,c.row[6]),maxed=t[id]>=cap,mastered=maxed&&(progress.maxed||progress.level>=trainingLevelCap),injured=!healthy(c.id);
    const next=statsFor(c.row,{...t,[id]:Math.min(cap,t[id]+1)},undefined,finish,condition);
    const unit=id==='endurance'?'0.1s durability':'1 '+drill.reward;
    const points=id==='endurance'?next.maxHp-s.maxHp:next.attack-s.attack;
@@ -275,7 +277,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    }).join('')+'</div><div class="trained-stats"><b>'+cardStat('hp',s.maxHp)+'</b><b>'+
    cardStat('attack',s.attack)+'</b><b>'+gdText(cap+' levels per drill')+'</b></div><small>'+gdText(trainingLabel(t))+'</small></div>'+controls+
    '</div><div data-card-growth></div></section>'+arcadeRankings.training()+'<div class="drill-library">'+drills+
-   '</div><p class="training-note">Saw Run and Portal of Confusion earn '+drillCardXpPerClear+' card XP per clear plus an accuracy bonus.</p>';
+   '</div><p class="training-note">Drills give card XP up to Level 20. Feed spare cards to go higher. Drill mastery can still increase.</p>';
  }
  function withTrainingStats(result,card,kind){
   if(!result.progress||!card)return result;
@@ -352,8 +354,8 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const game=selectedArcadeGame(),geometry=arcadeCategory==='geometry-dash';
   if(arcadeCategory==='fun')return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="fun">'+arcadeTabs('fun',playerLevel)+krillionFeature()+'</section>';
   const legacy=geometry?remixes.map(level=>'<button type="button" data-remix-id="'+level.id+'" aria-pressed="'+(!game&&level.id===selection.id)+'" style="--course-color:'+level.color+'">'+
-   '<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+remixArtwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join(''):'';
-  const games=(geometry?[]:arcadePuzzleGames).map(choice=>arcadeTile(choice,choice===game)).join('');
+   gameAlert(level.id,!game&&level.id===selection.id)+'<img class="scene-shot" data-id="'+(level.levelId??level.id)+'" src="'+remixArtwork(level)+'" loading="lazy" alt=""><span><small>'+level.mode+'</small><strong>'+enc(level.level)+'</strong></span></button>').join(''):'';
+  const games=(geometry?[]:puzzleChoices()).map(choice=>arcadeTile(choice,choice===game)).join('');
   return '<section class="remix-browser mini-game-browser arcade-hub gd-list-board" data-arcade-pane="'+arcadeCategory+'" style="--remix:'+(game?.accent||selection.color)+'">'+
    arcadeTabs(arcadeCategory,playerLevel)+'<div class="mini-course-grid arcade-course-grid" aria-label="'+arcadeCategories[arcadeCategory].name+' games">'+legacy+games+'</div>'+
    (game?arcadeFeatured(game,arcadeLevels.get(game.id)||'normal',wallet):remixPicker(selection))+'</section>';
@@ -518,11 +520,11 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
    const activity=activityFocus;
    activityFocus=null;
    if(arcadePage){
-    const choice=arcadePuzzleGames.find(game=>game.id===activity);
+    const choice=puzzleChoices().find(game=>game.id===activity);
     const category=choice?'puzzle':activity;
     if(['puzzle','geometry-dash','fun'].includes(category)&&playerLevel>=arcadeCategoryLevel(category)){
      arcadeCategory=category;
-     if(category==='puzzle')puzzleChoice=choice||arcadePuzzleGames[0];
+     if(category==='puzzle')puzzleChoice=choice||puzzleChoices()[0];
      targetSelector='.arcade-hub';
     }
    }else if(gym){
@@ -548,7 +550,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   const key=screen===lastScreen&&['stage','remix-id','runner','arcade-category','arcade-game','arcade-difficulty','arcade-play'].find(attr=>previous?.hasAttribute('data-'+attr));
   const anchor=key?{selector:'[data-'+key+'="'+CSS.escape(previous.getAttribute('data-'+key))+'"]',top:previous.getBoundingClientRect().top}:null;
   rememberLobby();
-  const heading=live?'':'<div class="bt-heading"><h1>'+gdText(gym?'Upgrades':arcadePage?'Mini Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1></div>'+
+  const heading=live?'':'<div class="bt-heading"><h1>'+gdText(gym?'Upgrades':arcadePage?'Games':battleView==='campaign'?'Battle campaign':'Arena')+'</h1></div>'+
    battleNavigation(battleView,playerLevel);
   const content=collectionError&&!loaded?'<p>Your squad could not load. <button class="outline" data-retry-collection>'+ico('retry')+' Try again</button></p>':
    !wallet||!loaded?loadingMarkup('Loading your squad…'):gym?training():match?arena(match):lobby();
@@ -670,7 +672,7 @@ export function createBattleRoom({root,sound,rewards,coverSource,enc,applyWallet
   }
   if(arcadePage&&d.arcadeGame){
    if(arcadeCategory!=='puzzle'||playerLevel<arcadeCategoryLevel('puzzle'))return;
-   const game=arcadePuzzleGames.find(choice=>choice.id===d.arcadeGame);
+   const game=puzzleChoices().find(choice=>choice.id===d.arcadeGame);
    if(game){puzzleChoice=game;sound.play('select');render(el);}
    return;
   }

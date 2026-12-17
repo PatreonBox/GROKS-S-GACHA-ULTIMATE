@@ -175,7 +175,7 @@ export async function visitKingdom(root,plot,alias){
   }
   if(changed)paint();
  }
- paint();tick();
+ try{paint();tick()}catch(error){world.dispose();throw error}
  const timer=setInterval(tick,1000);
  const cameraTools=scene.querySelector('.kingdom-controls');
  const panButton=cameraTools.querySelector('[data-visit-camera="pan"]');

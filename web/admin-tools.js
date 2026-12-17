@@ -72,6 +72,26 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
   gems:{min:0,max:currencyLimit,step:.1}};
  const panel=document.getElementById('adminTools');
  if(!panel)return;
+ const reports=panel.querySelector('#fairPlayQueue');
+ async function loadReports(id){
+  if(!canOpen()||!reports.open)return;
+  const body=reports.querySelector('div');
+  body.textContent='Loading…';
+  try{
+   const res=await fetch('/api/game?view=fair-play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(id?{op:'review',id}:{op:'list'})});
+   const result=await res.json();
+   if(!result.reports)throw Error(result.error||'Unavailable');
+   body.textContent=result.reports.length?'':'No outstanding reports.';
+   for(const r of result.reports){
+    const line=document.createElement('article'),text=document.createElement('p'),view=document.createElement('button'),done=document.createElement('button');
+    text.textContent=r.name+' · '+new Date(r.created).toLocaleString()+' — '+r.reason;
+    view.textContent='View player';view.type='button';view.className='outline';view.onclick=()=>lookupPlayers(r.target,true);
+    done.textContent='Mark reviewed';done.type='button';done.className='primary';done.onclick=()=>loadReports(r.id);
+    line.append(text,view,done);body.append(line);
+   }
+  }catch(e){body.textContent=e.message;}
+ }
+ reports.ontoggle=()=>loadReports();
  const status=document.getElementById('adminToolsStatus');
  const cardStatus=panel.querySelector('[data-admin-card-status]');
  const adjustment=document.getElementById('adminAdjustment'),reset=document.getElementById('adminReset');
@@ -670,4 +690,35 @@ export function setupAdminTools({sound,canOpen,loadWallet,run,searchPlayers,mode
    location.reload();
   }catch(error){showStatus(error.message,true);setBusy(false);}
  });
+}
+
+// Loaded after an authenticated owner session. Public pages have no tools panel.
+export function mountOwnerTools({sound,canAdmin,gameRead,gameCommand,submit,exchange,queue,updates}){
+const searchAdminPlayers=term=>exchange('/api/admin/players?'+new URLSearchParams({q:term}),{signal:AbortSignal.timeout(15000)});
+const runPlayerAdmin=(id,action,parameters)=>queue(()=>submit('/api/admin/players',{id,action,...parameters,requestId:crypto.randomUUID()}));
+const playtestRoute='/api/admin/playtest';
+const runPlaytestAdmin=change=>change?queue(()=>submit(playtestRoute,change)):exchange(playtestRoute,{signal:AbortSignal.timeout(10000)});
+const adminArenaRoute='/api/game?view=admin-arena';
+const runArenaAdmin=elo=>elo===undefined?exchange(adminArenaRoute):queue(async()=>{
+ const data=await submit(adminArenaRoute,{elo,requestId:crypto.randomUUID()});
+ updates?.postMessage('arena-rating');
+ document.dispatchEvent(new Event('gdlb-arena-rating-changed'));
+ return data;
+});
+
+ setupAdminTools({sound,canOpen:canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
+  market:command=>command?queue(()=>submit('/api/game?view=admin-market',command)):
+   exchange('/api/game?view=admin-market',{signal:AbortSignal.timeout(10000)}),
+  launch:command=>exchange('/api/game?view=launch-reset',command?{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)
+  }:{}),
+  maintenance:(action,text)=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action,...(text?{text}:{})}):''),{
+   method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
+  }),run:async(action,args)=>{
+  const cards=action.startsWith('admin.cards.');
+  const data=await gameCommand(action,args,cards?'admin-cards':'changed');
+  if(cards||['admin.adjust','admin.army.complete','admin.arena.infiniteCharge','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.training.unlock','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
+   document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
+  return data;
+ }});
 }

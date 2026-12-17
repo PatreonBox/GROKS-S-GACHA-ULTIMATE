@@ -20,18 +20,26 @@ export async function updatePresence(db,player,input,now=Date.now()){
  ];
  if(mode)updates.push(db.prepare(`INSERT INTO game_presence_modes(player_id,mode) VALUES(?,?)
   ON CONFLICT(player_id) DO UPDATE SET mode=excluded.mode`).bind(player,mode));
+ // Neither invisible time nor activity on a hidden profile becomes public later.
+ updates.push(db.prepare(`INSERT INTO game_last_active(player_id,minute)
+  SELECT p.player_id,? FROM game_profiles p LEFT JOIN game_presence_modes m ON p.player_id=m.player_id
+  WHERE p.player_id=? AND coalesce(m.mode,'online')<>'offline' AND coalesce(json_extract(p.wallet,'$.profileHidden'),0)=0
+  ON CONFLICT(player_id) DO UPDATE SET minute=excluded.minute WHERE minute<excluded.minute`).bind(Math.floor(now/60000),player));
  await db.batch(updates);
  const own=await one(db,'SELECT mode FROM game_presence_modes WHERE player_id=?',player);
- const statuses={};
+ const statuses={},away={};
  if(watch.length){
-  // Only report a public status. Never send a last-seen timestamp or a hidden preference.
-  const {results}=await db.prepare(`SELECT p.player_id,COALESCE(m.mode,'online') AS mode
+  const {results}=await db.prepare(`SELECT p.player_id,COALESCE(m.mode,'online') AS mode,a.minute,
+   EXISTS(SELECT 1 FROM game_presence_tabs t WHERE t.player_id=p.player_id AND t.seen>?) AS connected
    FROM game_profiles p LEFT JOIN game_presence_modes m ON p.player_id=m.player_id
+   LEFT JOIN game_last_active a ON p.player_id=a.player_id
    WHERE p.player_id IN (SELECT value FROM json_each(?)) AND ${unbannedSql('p')}
-    AND COALESCE(json_extract(p.wallet,'$.profileHidden'),0)=0 AND COALESCE(m.mode,'online')<>'offline'
-    AND EXISTS(SELECT 1 FROM game_presence_tabs t WHERE t.player_id=p.player_id AND t.seen>?)`)
-   .bind(JSON.stringify(watch),cutoff).all();
-  for(const row of results)statuses[row.player_id]=row.mode;
+    AND COALESCE(json_extract(p.wallet,'$.profileHidden'),0)=0 AND COALESCE(m.mode,'online')<>'offline'`)
+   .bind(cutoff,JSON.stringify(watch)).all();
+  for(const row of results){
+   if(row.connected)statuses[row.player_id]=row.mode;
+   else if(row.minute!=null)away[row.player_id]=Math.max(1,Math.floor(now/60000)-row.minute);
+  }
  }
- return {mode:own?.mode||'online',statuses};
+ return {mode:own?.mode||'online',statuses,...(Object.keys(away).length?{away}:{})};
 }

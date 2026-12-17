@@ -1,7 +1,7 @@
 import {lowDetail,ultraPerformance} from '../web/render-quality.js';
 import {Box3,Vector3,Color} from 'three';
 import {cubeAppearanceKey,hasCustomCubeSprite} from '../web/cube-catalog.js';
-import {cubeFaceCanvas,cubeGlowCanvas,cubeGlowPadding} from '../web/cube-appearance.js';
+import {cubeFaceCanvas,cubeGlowCanvas,cubeGlowPadding,visibleFace} from '../web/cube-appearance.js';
 import {createGeometry} from '../web/scene-gl.js';
 import {softwareRendererFor} from '../web/scene-software.js';
 import {cubeSculpture} from './cube-sculptures.js';
@@ -27,7 +27,7 @@ async function studioMesh(cube,renderer){
   }
   if(faceGeometry){
    const texture=renderer.imageTexture(await cubeFaceCanvas(cube));
-   if(!texture)throw Error('Cube face unavailable');
+   if(!texture||!visibleFace(texture.source))throw Error('Cube face unavailable');
    const {position,uv,normal}=faceGeometry.attributes;
    bounds.union(new Box3().setFromBufferAttribute(position));
    for(let i=0;i<position.count;i+=3){

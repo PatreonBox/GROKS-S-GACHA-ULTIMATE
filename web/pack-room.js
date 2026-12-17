@@ -45,7 +45,7 @@ import {lockAttributes,lockBadge,lockedPage,setLevelLock,unlockIcon} from './lev
 import {machineOwned,mineCheckpointMs,mineEarnings,mineMachineLock,mineMachines,mineSkills,quoteMachine,quoteMineSkill} from './mine-economy.js';
 import {createPvpRoom} from './pvp-room.js';
 import {markGuide,newAreas,seenGuide} from './guide-progress.js';
-import {gameCommand,gameRead,showAward} from './game-client.js';
+import {gameCommand,gameRead,showAward,isGameOwner} from './game-client.js';
 import {createDemonBannerRoom,demonKeyIcon} from './demon-banner-room.js';
 import {openChestReveal,prepareChestReveal} from './chest-reveal.js';
 import {demonBanners,bannerPrice,maxBannerDraws} from './demon-banner.js';
@@ -322,6 +322,8 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
    link.setAttribute('aria-label',lockedTab?'Locked until Level '+required:hidden?label:label+' · '+notice);
    badge.hidden=hidden;
    badge.title=hidden?'':notice;
+   badge.classList.toggle('first-flash',unvisited&&!hidden);
+   if(unvisited&&!hidden)badge.textContent='!';else badge.textContent='';
   }
  }
  function refreshActivity(){
@@ -384,7 +386,7 @@ export function createPackRoom({localCover,levelCover,openLevel,announce,onGuide
   if(tabLinks.some(([key])=>key===destination))markGuide(tabVisit(destination));
   root.innerHTML='<div class="arc-heading"><h1>'+gdText(isEconomy()?'Economy':'Gacha')+'</h1><div class="arc-nav-tools">'+sectionNav()+'</div></div><div id="arcBody"></div>';
   if(['banners','keys','banner-test'].includes(view)){
-   const owner=!byId('openAdminTools').hidden,host=byId('arcBody');
+   const owner=isGameOwner(),host=byId('arcBody');
    if(view==='keys')banners.show(host,view,wallet,owner);
    else{
     prepareChestReveal();sound.preloadChestEffects();

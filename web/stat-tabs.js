@@ -12,7 +12,7 @@ export function statTabs(container,info){
   report.innerHTML='<dt>'+gdText('Investment portfolio','gold')+'</dt><dd>'+portfolioMarkup(info.invest)+'</dd>';
   container.append(report);entries.push(report);
  }
- const groups=['Overview','Economy','GDInvest','Mini Games','Army'].filter(name=>entries.some(n=>(n.dataset.group||'Overview')===name));
+ const groups=['Overview','Economy','GDInvest','Games','Army'].filter(name=>entries.some(n=>(n.dataset.group||'Overview')===name));
  if(groups.length<2)return;
  const nav=document.createElement('div');
  nav.className='gi-stat-nav profile-showcase-nav';nav.setAttribute('role','group');nav.setAttribute('aria-label','Player statistics');

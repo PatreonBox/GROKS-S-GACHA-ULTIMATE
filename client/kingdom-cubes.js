@@ -11,6 +11,19 @@ function setMap(material,canvas){
  material.needsUpdate=true;
 }
 
+async function faceArt(cube){
+ try{return await cubeFaceCanvas(cube)}
+ catch{
+  const img=new Image();
+  img.src=cube.icon;
+  await img.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  canvas.getContext('2d').drawImage(img,0,0);
+  return canvas;
+ }
+}
+
 function addGlow(model,canvas,width,height,centerY,depth){
  const padding=2*cubeGlowPadding;
  const w=width*canvas.width/(canvas.width-padding),h=height*canvas.height/(canvas.height-padding);
@@ -41,7 +54,7 @@ export function makeKingdomCube(cube,{glowCanvas,faceCanvas}={}){
   let live=true;
   finish.addEventListener('dispose',()=>{live=false;});
   if(faceCanvas)setMap(finish,faceCanvas);
-  else cubeFaceCanvas(cube).then(canvas=>{if(live)setMap(finish,canvas);}).catch(()=>{});
+  else faceArt(cube).then(canvas=>{if(live)setMap(finish,canvas);}).catch(()=>{});
  }
  if(cube.palette?.glowEnabled){
   let live=true;
@@ -53,7 +66,7 @@ export function makeKingdomCube(cube,{glowCanvas,faceCanvas}={}){
 }
 
 export async function cubeSurfaceCanvases(cube){
- const [faceCanvas,glowCanvas]=await Promise.all([cubeFaceProfile(cube.kit)?cubeFaceCanvas(cube):null,cubeGlowCanvas(cube)]);
+ const [faceCanvas,glowCanvas]=await Promise.all([cubeFaceProfile(cube.kit)?faceArt(cube):null,cubeGlowCanvas(cube).catch(()=>null)]);
  return {faceCanvas,glowCanvas};
 }
 

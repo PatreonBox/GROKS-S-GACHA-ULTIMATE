@@ -88,7 +88,7 @@ export function openWordGame({sound,applyWallet,mode='daily'}){
    }
    if(result.won&&action==='guess'){
     readWallet().then(wallet=>applyWallet(wallet,result.keys,note,'word/'+result.token))
-     .catch(()=>{if(dialog.open)note.textContent='Win saved. Reopen Mini Games to update your balance.'});
+     .catch(()=>{if(dialog.open)note.textContent='Win saved. Reopen Games to update your balance.'});
    }
    if(!dialog.open)return;
    if(action!=='hint')letters='';mode=nextMode;state=result;offset=state.now-Date.now();render();

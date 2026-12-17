@@ -636,7 +636,7 @@ const rules={
  }},
  'remix.finish':{run:({w,args:{token,proof},now})=>{
   const run=w.remixRun;
-  requireRule(key(token)&&run?.token===token,'Start a new Mini Games attempt.');
+  requireRule(key(token)&&run?.token===token,'Start a new Games attempt.');
   const remix=findRemix(run.id);
   if(run.mode==='endless'){
    const priorBest=w.remixEndlessBest?.[run.id]||0;

@@ -13,6 +13,7 @@ import {makeResourceBubble,makeManaForge} from './mana-forge-model.js';
 import {makeGemMine} from './gem-mine-model.js';
 import {makeSpikeProjectile,makeSpikeShooter,makeSpikeTarget} from './spike-shooter-model.js';
 import {buildingSpecs,campfireKind,campfirePlan,forgeMinimum,forgePlan,gemMinePlan,housePlan,kingdomBounds,kingdomDaylight,kingdomPhaseDuration,kingdomTrail,manaIcon,maxTrailPoints,plotTrees,visitorWelcomeMs} from '../web/kingdom-rules.js';
+import {houseUpgrades,campfireUpgrades} from '../web/kingdom-rules.js';
 import {spikeIcon,spikeKind,spikePlan} from '../web/kingdom-defences.js';
 import {kingdomNavigation} from './kingdom-navigation.js';
 import {createKingdomWalker} from './kingdom-walkers.js';
@@ -123,8 +124,8 @@ export function createKingdomWorld({canvas,cube,clock=Date.now,productionLabels,
  const tower=makeTower(),owner=makeResident(),trailMesh=makeKingdomTrail();
  const spikeTexture=loader.load(spikeIcon);spikeTexture.colorSpace=THREE.SRGBColorSpace;
  const defences=[1,2,3,4,5].map(level=>makeSpikeShooter(level,spikeTexture));
- const fireModels=[1,2,3,4].map(level=>makeCampfire(level));
- const houseModels=[1,2,3,4].map(level=>makeHouse(level));
+ const fireModels=Array.from({length:campfireUpgrades.length+1},(_,i)=>makeCampfire(i+1));
+ const houseModels=Array.from({length:houseUpgrades.length+1},(_,i)=>makeHouse(i+1));
  const models={house:houseModels[0],forge:makeManaForge(),'gem-mine':makeGemMine(),[spikeKind]:defences[0],[campfireKind]:fireModels[0]};
  let workstationPreview,interior,interiorActive=false;
  const playingResidents=new Map(),occupants=new Map(),buildingSites=new Map();

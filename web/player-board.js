@@ -144,7 +144,7 @@ export function playerBoard(spotlight,standings,localCover){
   if(b)statItems.push(['Army stages cleared',full(b.stages)],['Army trilogies cleared',full(b.trilogies)]);
   profileBody.innerHTML='<div class="ranked-profile-heading '+lookClasses(stats.look)+'">'+avatar(row)+'<div class="ranked-profile-identity"><strong>'+(stats.look?.font==='font-10'?gdText(row.alias):esc(row.alias))+'</strong>'+
    (stats.clan?'<span class="profile-clan"><img src="'+clanIcon(stats.clanIcon)+'" alt="Clan" > '+esc(stats.clan)+'</span>':'')+
-   profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
+   '<small data-last-active></small>'+profileRoles(stats.roles)+(stats.bugHunter?bugHunterBadge():'')+'</div>'+
    (row.place?'<span class="profile-rank" data-place="'+row.place+'"><small>Global rank</small><b>'+placeMarker(row)+'</b></span>':'')+'</div>'+
    '<div class="profile-highlights"><div>'+(row.mine?'<button type="button" class="primary edit-pins" data-edit-showcase>'+ico('paintbrush')+gdText('Edit Showcase')+'</button>':'')+
    (contact?profileActions(contact):'')+profileBadges(stats.badges)+(tabs.length>1?'<div class="profile-showcase-nav" role="group" aria-label="Profile views">'+tabs.map(([id,title])=>
@@ -152,11 +152,18 @@ export function playerBoard(spotlight,standings,localCover){
    '</div><section class="profile-cube" aria-label="Equipped cube"></section></div>'+
    '<dl class="player-stats" data-profile-summary><div class="player-collection-stat"><dt>Unique cards discovered</dt><dd>'+profileAmount(stats.unique)+' / '+profileAmount(stats.collectible)+
    '</dd><progress aria-label="Card collection progress" value="'+stats.unique+'" max="'+(stats.collectible||1)+'"></progress></div>'+
-   statItems.map(([name,value,group],i)=>'<div data-group="'+(group||(i>=firstArmy?'Army':i>=firstArcade?'Mini Games':'Overview'))+'"><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
+   statItems.map(([name,value,group],i)=>'<div data-group="'+(group||(i>=firstArmy?'Army':i>=firstArcade?'Games':'Overview'))+'"><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>'+
    '<div data-profile-showcase hidden></div>';
   showProfileCube(profileBody.querySelector('.profile-cube'),stats.cube);
   statTabs(profileBody.querySelector('[data-profile-summary]'),stats);
   const actions=profileBody.querySelector('[data-contact]');
+  if(contact&&!row.mine){
+   const report=document.createElement('button');
+   report.className='outline player-fair-play';
+   report.textContent='Report cheating';
+   report.onclick=()=>reportPlayer(row);
+   profileBody.querySelector('.profile-highlights > div').append(report);
+  }
   if(canManage&&!row.mine){
    const manage=document.createElement('button');
    manage.type='button';
@@ -174,6 +181,28 @@ export function playerBoard(spotlight,standings,localCover){
     person:contact.person,action:trigger.dataset.socialAction,trigger
    }}));
   };
+ }
+ function reportPlayer(row){
+  const sheet=document.createElement('dialog');
+  sheet.className='player-dialog fair-play-report';
+  sheet.innerHTML='<form><h2>Report cheating</h2><label>What happened in your game with '+esc(row.alias)+'?'+
+   '<textarea required minlength="8" maxlength="500" rows="4" placeholder="Game, time and what you saw"></textarea></label>'+
+   '<p role="status">Only the owner can review this report.</p><footer><button class="outline" type="button">Cancel</button><button class="primary">Send report</button></footer></form>';
+  const status=sheet.querySelector('p'),send=sheet.querySelector('.primary'),cancel=sheet.querySelector('.outline');
+  sheet.addEventListener('close',()=>sheet.remove(),{once:true});
+  cancel.onclick=()=>sheet.close();
+  sheet.querySelector('form').onsubmit=async event=>{
+   event.preventDefault();if(send.disabled)return;
+   send.disabled=true;
+   try{
+    const response=await fetch('/api/game?view=fair-play',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({op:'report',target:row.id,details:sheet.querySelector('textarea').value})});
+    const result=await response.json();
+    if(!result.received)throw Error(result.error||'Could not save the report.');
+    status.textContent='Report received. Thanks for the details.';send.hidden=true;cancel.textContent='Done';
+   }catch(e){status.textContent=e.message;send.disabled=false}
+  };
+  document.body.append(sheet);sheet.showModal();
  }
  function clearVisit(){
   disposeVisit?.();

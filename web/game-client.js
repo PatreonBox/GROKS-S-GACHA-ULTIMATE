@@ -1,7 +1,8 @@
 import {packPresenceMs} from './pack-stock.js';
 import {renderPlayerMenu,setupPlayerMenu} from './account-menu.js';
 import {buildNotice} from './build-feedback.js';
-import {setupAdminTools} from './admin-tools.js';
+let adminSound,ownerSetup,privateGame;
+export const extraPuzzle=()=>canAdmin?privateGame:null;
 import {monitorGameAccess} from './game-maintenance.js';
 import {renderPlayerProgress} from './player-progress-view.js';
 import {setupNotifications} from './notifications.js';
@@ -92,6 +93,13 @@ export function gameSession() {
      data=sandbox.session;
     }
     renderAccount(data);
+    if(canAdmin&&document.getElementById('adminTools')){
+     ownerSetup??=import('./admin-tools.js').then(m=>m.mountOwnerTools({
+      sound:adminSound,canAdmin:()=>canAdmin,gameRead,gameCommand,submit,exchange,queue,updates
+     })).catch(e=>{ownerSetup=null;console.error('Owner tools unavailable',e)});
+     await ownerSetup;
+     if(!sandbox)privateGame=await import('./owner/games.js').then(m=>m.boardGame).catch(()=>null);
+    }
     showAward(data);
     return data;
    })
@@ -185,18 +193,6 @@ export function tradeCommand(action,args){
   return data;
  });
 }
-const searchAdminPlayers=term=>exchange('/api/admin/players?'+new URLSearchParams({q:term}),{signal:AbortSignal.timeout(15000)});
-const runPlayerAdmin=(id,action,parameters)=>queue(()=>submit('/api/admin/players',{id,action,...parameters,requestId:crypto.randomUUID()}));
-const playtestRoute='/api/admin/playtest';
-const runPlaytestAdmin=change=>change?queue(()=>submit(playtestRoute,change)):exchange(playtestRoute,{signal:AbortSignal.timeout(10000)});
-const adminArenaRoute='/api/game?view=admin-arena';
-const runArenaAdmin=elo=>elo===undefined?exchange(adminArenaRoute):queue(async()=>{
- const data=await submit(adminArenaRoute,{elo,requestId:crypto.randomUUID()});
- updates?.postMessage('arena-rating');
- document.dispatchEvent(new Event('gdlb-arena-rating-changed'));
- return data;
-});
-
 function saveLinks(provider) {
  const link=document.getElementById('gameAccount');
  if(!link||!provider)return;
@@ -235,7 +231,7 @@ function renderAccount({signedIn,accountProvider,requiresSignIn,wallet,playerPro
  if(questLabel)questLabel.textContent=canCommunity?'View quests':'Sign in';
  for(const button of document.querySelectorAll('[data-open-admin]'))button.hidden=!canAdmin;
  const adminPanel=document.getElementById('adminTools');
- if(!canAdmin&&adminPanel.open)adminPanel.close();
+ if(!canAdmin&&adminPanel?.open)adminPanel.close();
  document.getElementById('gameBannedLogout').hidden=!(banned&&accountProvider==='discord');
  document.getElementById('gameGateIntro').hidden=Boolean(banned);
  document.getElementById('gameSignInGuide').hidden=Boolean(banned||signedIn);
@@ -331,21 +327,7 @@ export function setupGameAdmin(sound){
   try{await showCommunity(button.dataset.community,sound)}
   finally{button.disabled=false}
  });
- setupAdminTools({sound,canOpen:()=>canAdmin,loadWallet:()=>gameRead('wallet'),searchPlayers:searchAdminPlayers,moderate:runPlayerAdmin,playtest:runPlaytestAdmin,arena:runArenaAdmin,
-  market:command=>command?queue(()=>submit('/api/game?view=admin-market',command)):
-   exchange('/api/game?view=admin-market',{signal:AbortSignal.timeout(10000)}),
-  launch:command=>exchange('/api/game?view=launch-reset',command?{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)
-  }:{}),
-  maintenance:(action,text)=>exchange('/api/admin/maintenance'+(action?'?'+new URLSearchParams({action,...(text?{text}:{})}):''),{
-   method:action?'POST':'GET',signal:AbortSignal.timeout(10000)
-  }),run:async(action,args)=>{
-  const cards=action.startsWith('admin.cards.');
-  const data=await gameCommand(action,args,cards?'admin-cards':'changed');
-  if(cards||['admin.adjust','admin.army.complete','admin.arena.infiniteCharge','admin.kingdom.max','admin.kingdom.rage','admin.kingdom.finish','admin.training.unlock','admin.cubes.unlock','admin.achievements.unlock'].includes(action))
-   document.dispatchEvent(new CustomEvent('gdlb-admin-wallet',{detail:data.wallet}));
-  return data;
- }});
+ adminSound=sound;
 }
 
 if (typeof document !== 'undefined') {

@@ -19,14 +19,14 @@ export const ballFlipVelocity=(tier,legacy=false)=>
  (tier===3?11.230032*gdFrameRate:gdCubePhysics.velocity)*(legacy?.6:.3);
 
 // Flight velocities are relative to gravity, including the asymmetric caps.
-export function gdFlightVelocity(velocity,dt,gravity,mini,ufo,held=false,braking=1){
+export function gdFlightVelocity(velocity,dt,gravity,mini,ufo,held=false,braking=1,lightShip=false){
  const size=mini?.85:1;
- const acceleration=flightGravity*(ufo?.6:held?-.4:.48)/size;
+ const acceleration=flightGravity*(ufo?.6:lightShip?(held?-.415:.36):held?-.4:.48)/size;
  const relative=velocity*gravity;
  // Brake only while the ship is travelling against the input.
  const brakingTime=relative*acceleration<0?Math.min(dt,Math.abs(relative/(acceleration*braking))):0;
  const next=relative+acceleration*(dt+brakingTime*(braking-1));
- return gravity*Math.max(-8*gdFrameRate/size,Math.min(6.4*gdFrameRate/size,next));
+ return gravity*Math.max(-(lightShip?6.75:8)*gdFrameRate/size,Math.min((lightShip?5.7:6.4)*gdFrameRate/size,next));
 }
 export const gdUfoImpulse=mini=>(mini?8*.85:7)*gdFrameRate;
 export const gdBallSpin=tier=>(120*Math.PI/180)/(.2*(tier===3?.6657693:1));

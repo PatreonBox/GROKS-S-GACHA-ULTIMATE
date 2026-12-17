@@ -10,7 +10,7 @@ export function setupMarketAdmin(panel,call,canOpen){
  panel.querySelector('[data-admin-tab="maintenance"]').before(tab);
  panel.querySelector('[data-admin-pane="maintenance"]').before(pane);
  pane.innerHTML=`<h3>${gdText('GDInvest','gold')} · Market events</h3>
-  <p>Choose a listing. Events start on the next quote and everyone can see them. Each asset can have one event at a time.</p>
+  <p>Events start on the next quote. Players see price changes. Only you can see event details. Each asset can have one event at a time.</p>
   <div class="gi-listings"></div>
   <form class="gi-control"><fieldset disabled>
    <label>Direction<select name="direction">${Object.entries(eventDirections).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')}</select></label>

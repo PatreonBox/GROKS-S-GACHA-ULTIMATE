@@ -71,7 +71,7 @@ export const sectionGuides={
   ['Pick a cube','Browse the catalog for Mana Orb prices and achievement rewards. Open the listed achievement to see exactly how to earn its cube.'],
   ['Collect Mana Orbs at Level 8','Unlock the Kingdom, build a Mana Forge under Production in Build Mode, and select its blue bubble to collect Mana Orbs.'],
   ['Choose your colors','Select Customize on an owned cube to change its Primary and Secondary colors or add a colored glow.'],
-  ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Mini Games.']
+  ['Equip it','Your equipped cube explores your Kingdom and appears in supported training drills and Games.']
  ]},
  'kingdom':{title:'Your Kingdom',art:'/interface-art/branding/winter-castle.webp',steps:[
   ['Look around','Drag to orbit the plot, use WASD or Pan to move around, and zoom with the scroll wheel, pinch, or the on-screen buttons.'],
@@ -107,7 +107,7 @@ export const sectionGuides={
   ['Choose a card and drill','Merge faces in Level Difficulty to train spikes, weave gates to train saws, or thread portals to train durability.'],
   ['Beat your best','Earn card XP and drill upgrades. Use How to Play inside each game for its controls.']
  ]},
- 'meme-levels':{title:'Mini Games',art:'/assets/ui/mini-games.webp',steps:[
+ 'meme-levels':{title:'Games',art:'/assets/ui/mini-games.webp',steps:[
   ['Music Library','Open the gear in a game or pause menu to choose a soundtrack. Each game remembers your choice on this device.'],
   ['Geometry Dash','Tidal Wave, Bloodbath, B, and LIMBO have Normal and Endless courses with their own controls.'],
   ['Puzzle','Use clues to reveal images in Nonogram, or read difficulty faces to find safe tiles in Minesweeper. Solve a daily or endless Geometry Wordle with seven guesses.'],

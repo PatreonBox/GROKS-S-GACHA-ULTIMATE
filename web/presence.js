@@ -8,7 +8,11 @@ export function setupPresence(refresh,leave){
  const picker=document.getElementById('presencePicker'),hint=document.getElementById('presenceHint');
  const buttons=picker.querySelectorAll('[data-mode]');
  let active=false,mode=null,timer,busy=false,joined=false;
- function draw(node,value){
+ function draw(node,value,minutes){
+  const elapsed=minutes<60?minutes+'m':minutes<1440?Math.floor(minutes/60)+'h':Math.floor(minutes/1440)+'d';
+  const label=minutes?'Last active '+elapsed+' ago':labels[value];
+  const caption=node.closest('.ranked-profile-heading')?.querySelector('[data-last-active]');
+  if(caption)caption.textContent=label||'';
   if(!value){
    node.removeAttribute('data-status');
    node.removeAttribute('title');
@@ -18,9 +22,9 @@ export function setupPresence(refresh,leave){
   }
   node.hidden=false;
   node.dataset.status=value;
-  node.title=labels[value];
+  node.title=label;
   node.setAttribute('role','img');
-  node.setAttribute('aria-label',labels[value]);
+  node.setAttribute('aria-label',label);
  }
  function update(){
   if(!active)return;
@@ -40,7 +44,7 @@ export function setupPresence(refresh,leave){
    if(!isIntersecting||!target.isConnected){visible.delete(target);continue}
    visible.add(target);
    const data=cache.get(target.dataset.id);
-   draw(target,data?.value);
+   draw(target,data?.value,data?.minutes);
    if(!data||Date.now()-data.at>15000)schedule();
   }
  });
@@ -61,8 +65,8 @@ export function setupPresence(refresh,leave){
   mode=data.mode;
   const at=Date.now();
   for(const [id,entry] of cache)if(at-entry.at>60000)cache.delete(id);
-  for(const id of watch)cache.set(id,{at,value:data.statuses[id]||'offline'});
-  for(const node of visible)draw(node,cache.get(node.dataset.id)?.value);
+  for(const id of watch)cache.set(id,{at,value:data.statuses[id]||'offline',minutes:data.away?.[id]});
+  for(const node of visible)draw(node,cache.get(node.dataset.id)?.value,cache.get(node.dataset.id)?.minutes);
   update();
  }
  picker.addEventListener('click',async event=>{

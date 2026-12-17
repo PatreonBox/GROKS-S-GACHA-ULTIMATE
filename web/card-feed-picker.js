@@ -28,9 +28,9 @@ export function createFeedPicker({card,enc,onFeed}){
   '<div class="feed-summary" aria-live="polite"><span data-selection></span><span data-stat-gains></span></div>'+
   '<p data-error role="alert"></p></div><div id="cardFeedOptions" class="card-feed-picker" hidden>'+
   '<div class="feed-spares-head"><h4>'+gdText('Feed cards')+'</h4><label class="feed-spares-switch"><input type="checkbox" data-only-spares checked>'+gdText('Only spare cards')+'</label></div>'+
-  '<p class="feed-hint" data-copy-hint></p>'+
+  '<button class="outline feed-button" data-auto-level type="button">Select spares for next level</button><p class="feed-hint" data-copy-hint></p>'+
   '<div class="card-feed-tools"><label class="feed-search">'+ico('search')+'<input type="search" data-query aria-label="Search feed cards" placeholder="Search cards"></label>'+
-  '<select data-filter aria-label="Filter feed cards"><option value="all">All standard cards</option><option value="xp">Earns XP</option><option value="selected">Selected</option></select></div>'+
+  '<select data-filter aria-label="Filter feed cards"><option value="all">All standard cards</option><option value="xp" selected>Earns XP</option><option value="selected">Selected</option></select></div>'+
   '<div class="card-feed-list" data-list></div>'+
   '<nav class="card-feed-pages" aria-label="Feed card pages"><button type="button" class="outline" data-page="-1" aria-label="Previous page">'+ico('left')+'</button><span data-pages></span><button type="button" class="outline" data-page="1" aria-label="Next page">'+ico('right')+'</button></nav>'+
   '</div><dialog class="feed-warning" aria-labelledby="feedWarningTitle"><header><img src="/assets/ui/new-alert.webp" alt=""><h3 id="feedWarningTitle">'+gdText('Review feed')+'</h3></header>'+
@@ -72,6 +72,7 @@ export function createFeedPicker({card,enc,onFeed}){
   submit.disabled=saving||!plan.consumed;
   bulk.disabled=saving||growth.maxed||!options.some(option=>option.quote.xp>0);
   spares.disabled=saving;
+  el('[data-auto-level]').disabled=saving||growth.maxed||!spares.checked||!options.some(o=>o.quote.xp&&!o.quote.valuable&&!o.rank&&o.card.copies>1);
   for(const row of list.querySelectorAll('[data-spare]')){
    const id=Number(row.dataset.spare),count=qty(id),option=byId.get(id);
    if(!option.quote.eligible)continue;
@@ -152,7 +153,7 @@ export function createFeedPicker({card,enc,onFeed}){
    const option=byId.get(id),max=option?limit(option):0;
    if(max)selected.set(id,Math.min(count,max));else selected.delete(id);
   }
-  el('[data-copy-hint]').textContent=spares.checked?'Keeps one copy of each card. Cards worth 0 XP stay in your collection.':
+  el('[data-copy-hint]').textContent=spares.checked?'The shortcut skips your top 15 and valuable cards. Review the selection before feeding.':
    'Last standard copies can be spent. Foils, active teams, and cards worth 0 XP stay protected.';
   expand(expanded);renderList();
  }
@@ -200,6 +201,15 @@ export function createFeedPicker({card,enc,onFeed}){
   const row=event.target.closest('[data-spare]');
   if(event.target.matches('input')&&row)event.target.value=qty(Number(row.dataset.spare));
  });
+ // Preview only. This shortcut never picks singletons, top-15 cards or high-value prints.
+ el('[data-auto-level]').onclick=()=>{
+  if(saving||!spares.checked||growth.maxed)return;
+  selected.clear();
+  const safe=allFeedLines(options.filter(o=>!o.quote.valuable&&!o.rank&&o.card.copies>1));
+  const plan=planFeeding(growth.remaining,safe);
+  for(const item of plan.items)selected.set(item.id,item.count);
+  query.value='';filter.value='selected';page=0;renderList();
+ };
  toggle.onclick=()=>expand(!expanded);
  submit.onclick=()=>requestFeed(false);
  bulk.onclick=()=>requestFeed(true);

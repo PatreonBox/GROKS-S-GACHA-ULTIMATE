@@ -208,11 +208,14 @@ export function openRunner(remix,{sound,onStart,onResult,onCheckpoint,mode='norm
   }
  }
  function stepParticles(dt){
-  for(let i=particles.length-1;i>=0;i--){
+  let live=0;
+  for(let i=0;i<particles.length;i++){
    const p=particles[i];p.life-=dt;
-   if(p.life<=0){particles.splice(i,1);continue}
+   if(p.life<=0)continue;
    p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;
+   particles[live++]=p;
   }
+  particles.length=live;
  }
  function control(kind,value=null){
   runnerInput(s,kind,value);

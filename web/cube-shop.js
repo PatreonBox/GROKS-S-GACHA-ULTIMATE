@@ -56,7 +56,9 @@ export function createCubeShop({root,applyWallet,sound,announce}){
    if(!previewRenderer){image.src=await (hasCustomCubeSprite(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube));return;}
    if(!portraits.has(key)){
     if(portraits.size>=96)portraits.delete(portraits.keys().next().value);
-    portraits.set(key,await previewRenderer.portrait(cube));
+    const url=await previewRenderer.portrait(cube).catch(()=>hasCustomCubeSprite(cube)?cubeSpriteUrl(cube):cubeFaceUrl(cube));
+    if(!url||url==='data:,')return;
+    portraits.set(key,url);
    }
    if(!shown||!root.contains(image))return;
    image.src=portraits.get(key);image.dataset.sculpted='';

@@ -1,4 +1,4 @@
-import {trainingXP} from './card-growth.js';
+import {trainingXP,trainingLevelCap} from './card-growth.js';
 import {tutorialRetreatMessage} from './tutorial-rules.js';
 import {arenaLoadout,fixedMoveVersion} from './arena-loadout.js';
 import {wardShield} from './combat-shield.js';
@@ -525,8 +525,13 @@ function advanceTraining(w,{id,kind,cap,difficulty},{units,xp,legacyLevels,minim
   if(remaining)(current.drillCredit??={})[kind]=remaining;
   else if(current.drillCredit)delete current.drillCredit[kind];
  }
- const milestoneXp=xpAt(Math.min(minimumLevel,cardLevelCap(difficulty)))-(current.xp||0);
- const growth=addCardXP(current,Math.max(trainingXP(w,xp),milestoneXp),difficulty);
+ // Limit new drill XP only. A previously fed card keeps all of its levels.
+ const saved=cardGrowth(current,difficulty).xp;
+ const limit=Math.min(trainingLevelCap,cardLevelCap(difficulty));
+ const room=Math.max(0,xpAt(limit)-saved);
+ const milestoneXp=xpAt(Math.min(minimumLevel,limit))-saved;
+ const award=room?Math.min(room,Math.max(trainingXP(w,xp),milestoneXp)):0;
+ const growth=addCardXP(current,award,difficulty);
  w.training??={};
  const previous=w.training[id];
  w.training[id]={...current};

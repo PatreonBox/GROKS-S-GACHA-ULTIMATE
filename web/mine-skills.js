@@ -72,11 +72,11 @@ const layers=[
   run('crown','archive','Golden Archive',['parallel','moonprint'],285_000_000_000,['foundry',48],
    {tap:2400,rate:250,workMs:minutes(150)},'+2,400 coins per tap and +250% machine income'),
   make('gear','mirrorpress','Mirror Press','parallel',98_000_000_000,['press',40],
-   {doubles:['press','reactor'],rate:65,gemCost:5},'2× Saw Press and Crystal Reactor output and +65% machine income')
+   {doubles:['press','reactor'],rate:65,gemCost:75},'2× Saw Press and Crystal Reactor output and +65% machine income')
  ],
  [
   hit('spark','kinetic','Kinetic Strike','counterweight',145_000_000_000,['cursor',60],
-   {tap:6000,tapRateBp:45,gemCost:8},'+6,000 coins and 0.45% of base machine output per tap'),
+   {tap:6000,tapRateBp:45,gemCost:120},'+6,000 coins and 0.45% of base machine output per tap'),
   run('crown','vaultseal','Royal Reserve','archive',1_450_000_000_000,['foundry',60],
    {tap:5000,rate:225,workMs:minutes(180)},'+5,000 coins per tap and +225% machine income'),
   make(scratchArt,'catalyst','Scratch Catalyst','mirrorpress',210_000_000_000,['scratch',45],
@@ -86,9 +86,9 @@ const layers=[
   hit('pad','shockwave','Shockwave','kinetic',420_000_000_000,['foundry',44],
    {tap:9000,tapRateBp:50},'+9,000 coins and 0.5% of base machine output per tap'),
   run('clock','secondwind','Second Wind','vaultseal',600_000_000_000,['foundry',62],
-   {rate:150,gemCost:10},'+150% machine income'),
+   {rate:150,gemCost:150},'+150% machine income'),
   make('fire','tempered','Tempered Foundry',['catalyst','shockwave'],720_000_000_000,['foundry',52],
-   {doubles:['reactor','foundry'],gemCost:12},'2× Crystal Reactor and Demon Foundry output')
+   {doubles:['reactor','foundry'],gemCost:180},'2× Crystal Reactor and Demon Foundry output')
  ],
  [
   hit('crystal','seismic','Seismic Tap',['shockwave','secondwind'],1_000_000_000_000,['foundry',54],
@@ -100,9 +100,9 @@ const layers=[
  ],
  [
   hit('spark','goldenstrike','Golden Strike','seismic',2_400_000_000_000,['cursor',72],
-   {tap:25000,tapRateBp:75,gemCost:15},'+25,000 coins and 0.75% of base machine output per tap'),
+   {tap:25000,tapRateBp:75,gemCost:225},'+25,000 coins and 0.75% of base machine output per tap'),
   run('crystal','mintengine','Mint Engine',['feedback','goldenstrike'],3_150_000_000_000,['reactor',75],
-   {rate:200,gemCost:20},'+200% machine income'),
+   {rate:200,gemCost:300},'+200% machine income'),
   make('crown','grandforge','Grand Forge',['royaldies','goldenstrike'],4_000_000_000_000,['foundry',75],
    {doubles:['foundry'],rate:100},'2× Demon Foundry output and +100% machine income')
  ]

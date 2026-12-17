@@ -30,7 +30,8 @@ const referenceFlightVersion=27;
 const landingVersion=28;
 const gentleBallVersion=29;
 const ninePortalsVersion=29;
-export const remixPhysicsVersion=ninePortalsVersion;
+const lightShipVersion=30;
+export const remixPhysicsVersion=lightShipVersion;
 export const remixStep=(remix,version=remixPhysicsVersion)=>
  version>=referenceFlightVersion||remix?.mode==='cube'&&version>=referenceMotionVersion?gdStep:STEP;
 export const endlessPickupInterval=10,endlessPickupLimit=10;
@@ -1828,6 +1829,7 @@ function stepRunner(s,course,remix,dt,speed=course.speed){
    if(runway&&s.held)s.waveSteered=true;
    s.vy=coastsOnRunway(course,s,s.held,beforeX)?0:runnerWaveVelocity(course,s.held,s.mini,speed,s.gravity);
   }
+  else if(course.waveVersion>=lightShipVersion)s.vy=gdFlightVelocity(s.vy,dt,s.gravity,s.mini,false,s.held,2.12,true);
   else if(reference)s.vy=gdFlightVelocity(s.vy,dt,s.gravity,s.mini,false,s.held,edgeLandings?shipBraking:1);
   else s.vy=clamp(s.vy+(s.held?(course.legacy?-920:-890):730)*dt,-225,235);
   s.y+=s.vy*dt;

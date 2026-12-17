@@ -521,7 +521,7 @@ test('card feeding scales XP, leaves ineffective copies intact, and preserves sp
  f.store(player.id,w=>{w.playerXp=playerXpAt(8)});
  const asSpare=row=>({row,copies:2});
  const worth=feedValue(target),same=feedQuote(asSpare(target),worth),less=feedQuote(asSpare(weaker),worth);
- assert.equal(same.xp,40);
+ assert.equal(same.xp,50);
  assert.ok(less.eligible&&less.xp>0&&less.xp<25*less.value/worth);
  assert.equal(feedQuote(asSpare(cheap),worth).xp,0);
  assert.equal(feedQuote(asSpare(light),worth).xp,1);
@@ -529,14 +529,14 @@ test('card feeding scales XP, leaves ineffective copies intact, and preserves sp
   const row=[...extreme];row[10]=rank;
   return feedQuote(asSpare(row),worth).xp;
  });
- assert.deepEqual(rankedXP,[825,866,908,949,990,1031,1073,1114]);
+ assert.deepEqual(rankedXP,[1031,1083,1135,1186,1238,1289,1341,1393]);
  assert.equal(feedQuote(asSpare(target),worth*20).eligible,true);
  assert.equal(feedQuote(asSpare(target),worth*20+1).eligible,true);
  assert.equal(feedQuote(asSpare(cheap),feedValue(extreme)).xp,0);
  const window=(await pool('Impossible')).find(row=>row[1]==='Open Window');
  const grief=(await pool('Extreme Demon')).find(row=>row[10]===1);
  const [insane]=await pool('Insane');
- assert.deepEqual([cheap,weaker,insane,grief].map(row=>feedQuote(asSpare(row),feedValue(window)).xp),[0,1,4,801]);
+ assert.deepEqual([cheap,weaker,insane,grief].map(row=>feedQuote(asSpare(row),feedValue(window)).xp),[0,1,5,1001]);
  assert.equal(feedQuote(asSpare(target),worth*.4).valuable,true);
  assert.equal(feedQuote(asSpare(target),worth*.4+1).valuable,false);
  const remaining=async id=>{
@@ -1354,7 +1354,7 @@ test('A gem-priced Mine skill requires both currencies and charges a retried req
  const f=fixture(),player=await f.open();
  const coins=skill.price+123.5;
  f.store(player.id,w=>{
-  w.coins=coins;w.gems=4.9;w.playerXp=playerXpAt(8);
+  w.coins=coins;w.gems=74.9;w.playerXp=playerXpAt(8);
   w.mine={collectedAt:now,productionVersion:3,machines:{press:40},skills:{parallel:true}};
  });
  const quote=quoteMineSkill(await f.wallet(player),skill.id);
@@ -1367,11 +1367,11 @@ test('A gem-priced Mine skill requires both currencies and charges a retried req
  assert.match((await denied.json()).error,/0\.1 more gems/);
  const before=await f.wallet(player);
  assert.equal(before.coins,coins);
- assert.equal(before.gems,4.9);
+ assert.equal(before.gems,74.9);
  assert.equal(before.mine.skills.mirrorpress,undefined);
- f.store(player.id,w=>{w.coins=skill.price-.1;w.gems=5.4;});
+ f.store(player.id,w=>{w.coins=skill.price-.1;w.gems=75.4;});
  assert.equal((await buy()).status,400);
- assert.equal((await f.wallet(player)).gems,5.4);
+ assert.equal((await f.wallet(player)).gems,75.4);
  f.store(player.id,w=>{w.coins=coins;});
  const request=crypto.randomUUID();
  for(const response of await Promise.all([buy(request),buy(request)])){
@@ -2251,9 +2251,9 @@ test('feature and pack gates derive from player XP and cannot be opened early',a
  assert.equal(ready.pending,null);
  assert.deepEqual([2,4,5,7,8,10,14,20,30],[packLevels.rare,featureLevel('arcade'),featureLevel('merge'),featureLevel('bulk'),featureLevel('kingdom'),featureLevel('upgrades'),packLevels.legendary,packLevels.mythic,packLevels.godly]);
  assert.equal(featureLevel('puzzle'),5);
- assert.ok(unlockedBetween(4,5).some(item=>item.name==='Puzzle Mini Games'));
+ assert.ok(unlockedBetween(4,5).some(item=>item.name==='Puzzle Games'));
  assert.equal(featureLevel('fun'),8);
- assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Epic · Hard Demon','Fun Mini Games','Kingdom','Arena','PVP Arena','Army mode','Cube shop','Legendary pack']);
+ assert.deepEqual(unlockedBetween(7,8).map(item=>item.name),['Epic · Hard Demon','Fun Games','Kingdom','Arena','PVP Arena','Army mode','Cube shop','Legendary pack']);
  assert.deepEqual([levelCue(1,2),levelCue(1,3),levelCue(4,5),levelCue(3,6),levelCue(9,11)],
   ['levelSingle','levelMulti','levelMilestone','levelMilestone','levelMilestone']);
 });
@@ -2601,7 +2601,7 @@ test('Level Difficulty grants the Extreme Demon milestone once and ranks only ba
   const {result,wallet}=await res.json();
   assert.equal(result.score,merged.board.score);
   assert.equal(wallet.trainingShop.points,result.score);
-  assert.equal(result.growth.after,50);
+  assert.equal(result.growth.after,20);
   assert.equal(result.progress.spike,65);
   assert.equal(wallet.difficultyResume,null);
  }
@@ -2644,7 +2644,7 @@ test('Level Difficulty migrates a saved drop queue and awards ILL only after two
  const {result}=await (await send('finish',{token:fresh.token,seq:merged.seq})).json();
  assert.equal(result.score,710+difficultyFaces[illFace].points);
  assert.equal(result.progress.spike,100);
- assert.equal(result.growth.after,50);
+ assert.equal(result.growth.after,20);
 });
 
 test('Difficulty allows high stacks and only ends when a face falls away from the open cup',()=>{
@@ -4653,7 +4653,7 @@ test('Bloodbath narrows the 3× passage by 0.22 blocks and replays a full ship c
   if(reference){
    const release=newAttempt(layout);
    advanceRunner(release,layout,remix,step);
-   assert.ok(Math.abs(release.vy-.9582*3600*.48*step)<1e-9);
+   assert.ok(Math.abs(release.vy-.9582*3600*.36*step)<1e-9);
    for(const held of [true,false]){
     const previous=makeCourse(remix,{version:27});
     const oldShip=newAttempt(previous),newShip=newAttempt(layout);
@@ -7343,7 +7343,7 @@ test('GDInvest locks, validates, settles once, and shares prices and demand betw
  assert.equal(f.sqlite.prepare('SELECT units FROM game_market_holdings WHERE player_id=?').get(a.id).units,0);
 });
 
-test('GDInvest controls are owner-only, bounded, replay safe, public during events and expiring',async t=>{
+test('GDInvest controls are owner-only, bounded, replay safe, private during events and expiring',async t=>{
  const now=1_800_000_000_000;
  t.mock.timers.enable({apis:['Date'],now});
  const discord='123456789012345678',account={discordUser:discord,adminDiscordId:discord};
@@ -7368,7 +7368,7 @@ test('GDInvest controls are owner-only, bounded, replay safe, public during even
  assert.equal(row.event.end-row.event.start,12);
  assert.equal(row.revision,cmd.requestId);
  const during=await quotes();
- assert.deepEqual(during.POB.event,row.event);
+ assert.deepEqual(Object.keys(during.POB).sort(),['held','prices']);
  assert.deepEqual(during.POB.prices,before.POB.prices);
  assert.equal('revision' in during.POB,false);
  assert.deepEqual(during.RBY,before.RBY);

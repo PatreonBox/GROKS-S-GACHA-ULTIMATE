@@ -1,5 +1,5 @@
 import {hammerMaxTier} from './training-upgrades.js';
-import {cardLevelCap} from './card-growth.js';
+import {cardLevelCap,trainingLevelCap} from './card-growth.js';
 import {trainingCapacity} from './card-skills.js';
 import {copyDifficultyBoard,difficultyDropMs,difficultyMergeVersion,difficultyTickMs,difficultyWidth,extremeDifficultyLevel,extremeFace,highestDropFace,illDifficultyLevel,illFace,newDifficultyBoard,repairDifficultyBoard,spawnDifficultyFace,stepDifficultyBoard} from './level-difficulty-physics.js';
 
@@ -53,7 +53,7 @@ export function difficultyRunView(run,wallet,now,merges=[]){
   next:[queuedTier(run,1),queuedTier(run,2)],seen:wallet.difficultySeen??1,best:wallet.difficultyBest??0,
   undos:run.undos,undone:!run.undos,canUndo:run.undos>0&&run.history.length>=2,
   hammers:run.hammers,bigger:run.bigger,boostLeft:run.boostLeft,extreme:run.extremeAt!==undefined,ill,
-  level:Math.min(goal,run.levelCap),mastery:Math.min(goal,run.masteryCap)
+  level:Math.min(goal,run.levelCap,trainingLevelCap),mastery:Math.min(goal,run.masteryCap)
  };
 }
 

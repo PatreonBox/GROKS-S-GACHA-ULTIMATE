@@ -6,11 +6,14 @@
     "preview": "npm run build && node scripts/preview.mjs",
     "dev": "node --use-env-proxy scripts/dev.mjs",
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test scripts/game.test.mjs scripts/runtime.test.mjs scripts/social.test.mjs scripts/arcade-update.test.mjs scripts/launch.test.mjs scripts/community.test.mjs",
+    "test": "npm run build && node --test scripts/game.test.mjs scripts/runtime.test.mjs scripts/social.test.mjs scripts/arcade-update.test.mjs scripts/launch.test.mjs scripts/community.test.mjs scripts/ghess.test.mjs",
     "start": "node server/runtime.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",
     "three": "0.179.1"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0"
   }
 }

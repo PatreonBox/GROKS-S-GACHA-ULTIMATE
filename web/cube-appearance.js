@@ -27,12 +27,19 @@ function canvasFor(width,height){
  canvas.width=width;canvas.height=height;
  return canvas;
 }
+export function visibleFace(data){
+ for(let i=3;i<data.length;i+=4)if(data[i]>=64)return true;
+ return false;
+}
 function sourcePixels(path){
  return remember(sources,path,async()=>{
   const image=new Image();image.src=path;await image.decode();
-  const paint=canvasFor(image.naturalWidth,image.naturalHeight).getContext('2d');
+  const paint=canvasFor(image.naturalWidth,image.naturalHeight).getContext('2d',{willReadFrequently:true});
   paint.drawImage(image,0,0);
-  return paint.getImageData(0,0,image.naturalWidth,image.naturalHeight);
+  const pixels=paint.getImageData(0,0,image.naturalWidth,image.naturalHeight);
+  // If a context was reclaimed while decoding, never cache a transparent face.
+  if(!visibleFace(pixels.data))throw Error('Cube artwork unavailable.');
+  return pixels;
  });
 }
 

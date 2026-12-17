@@ -21,4 +21,16 @@ export function markGuide(id){
 }
 
 export const newAreas={training:'training-portals-1',remix:'meme-arcade-soundtracks-3',kingdom:'kingdom-starter-1'};
-export function newBadge(id){return seenGuide(id)?'':'<span class="feature-new nav-alert"><span class="gd-text-label">New</span></span>'}
+export function newBadge(id){return seenGuide(id)?'':'<i class="first-flash" aria-label="Unvisited">!</i>'}
+
+export function markMainSection(current,blocked){
+ if(!blocked)markGuide('nav-'+current);
+ for(const item of document.querySelectorAll('.headwrap nav [data-tab]')){
+  const key='nav-'+item.dataset.tab;
+  const old=item.querySelector('[data-visit-dot]');
+  if(item.dataset.tab==='kingdom'||seenGuide(key)||item.hasAttribute('data-level-locked')||item.dataset.tab===current){
+   old?.remove();continue;
+  }
+  if(!old)item.insertAdjacentHTML('beforeend','<i class="first-flash" data-visit-dot title="Unvisited" aria-label="Unvisited">!</i>');
+ }
+}

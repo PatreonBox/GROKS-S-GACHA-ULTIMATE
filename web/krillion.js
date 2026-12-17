@@ -204,7 +204,7 @@ export function openKrillion({mode,sound,applyWallet,kind='krillion'}){
    readWallet().then(wallet=>{
     const origin=main.querySelector('.race-verdict,.kr-result,.orb-result,.guess-result')||main;
     applyWallet(wallet,keys,origin,receipt);
-   }).catch(()=>{refreshed='';if(dialog.open)error.textContent='Match saved. Reopen Mini Games to update your balance.'});
+   }).catch(()=>{refreshed='';if(dialog.open)error.textContent='Match saved. Reopen Games to update your balance.'});
   }
   const controls=watcher?button('close','Stop watching'):(r.wager?'':button('close','Minimize'))+button('forfeit',r.wager?'Forfeit wager':'Leave match');
   if(!sameScene)draft={...draft,text:'',chosen:null};

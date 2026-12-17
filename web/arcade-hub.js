@@ -3,7 +3,8 @@ import {mountMinesweeper} from './puzzle-minesweeper.js';
 import {mountNonogram} from './puzzle-nonogram.js';
 import {arcadeSettingsButton,mountArcadeSettings} from './arcade-settings.js';
 import {arcadeTrack} from './arcade-track.js';
-import {gameCommand,gameSession} from './game-client.js';
+import {markGuide,seenGuide} from './guide-progress.js';
+import {gameCommand,gameSession,extraPuzzle} from './game-client.js';
 import {arcadeKeysLeft,puzzlePayout} from './arcade-keys.js';
 import {nonogramPuzzle,inks} from './puzzle-nonogram-data.js';
 import {gdText} from './gd-text.js';
@@ -21,15 +22,21 @@ export const arcadePuzzleGames=[
   accent:'#ffcc77',sizes:['9 × 9 · 10 mines','16 × 16 · 40 mines','30 × 16 · 99 mines'],mount:mountMinesweeper},
  {id:'wordle',title:'Geometry Wordle',mode:'Word puzzle',description:'Guess a GD level or creator in seven tries. Five-letter English words count as guesses too.',accent:'#b1fe77'}
 ];
+export const puzzleChoices=()=>extraPuzzle()?[...arcadePuzzleGames,extraPuzzle()]:arcadePuzzleGames;
+export function gameAlert(id,active){
+ const key='played-'+id;
+ if(active)markGuide(key);
+ return seenGuide(key)?'':'<i class="first-flash" title="Unvisited" aria-label="Unvisited">!</i>';
+}
 import {remixes} from './remixes.js';
 export const arcadeCategoryLevel=id=>featureLevel(id==='geometry-dash'?'arcade':id);
 export function arcadeTabs(category,playerLevel){
- const totals={'geometry-dash':remixes.length,puzzle:arcadePuzzleGames.length,fun:3};
- return '<div class="arcade-category-tabs" role="group" aria-label="Mini Games category"><button class="outline arcade-shop-link" data-arcade-shop>'+ico('shopBag')+gdText('Customize')+'</button>'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>{
+ const totals={'geometry-dash':remixes.length,puzzle:puzzleChoices().length,fun:3};
+ return '<div class="arcade-category-tabs" role="group" aria-label="Games category"><button class="outline arcade-shop-link" data-arcade-shop>'+ico('shopBag')+gdText('Customize')+'</button>'+Object.entries(arcadeCategories).map(([id,{name,icon}])=>{
   const level=arcadeCategoryLevel(id);
   const detail=playerLevel<level?lockBadge(level):'<small>'+totals[id]+' games</small>';
   return '<button class="outline" type="button" data-arcade-category="'+id+'" aria-pressed="'+(category===id)+'"'+lockAttributes(level,playerLevel)+'>'+
-   '<img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+detail+'</button>';
+   '<img class="gd-ui-icon" src="/arcade-art/'+icon+'" alt="">'+gdText(name)+detail+(playerLevel<level?'':gameAlert(id,category===id))+'</button>';
  }).join('')+'</div>';
 }
 function sprite(category,index){
@@ -38,12 +45,12 @@ function sprite(category,index){
   '<rect width="1" height="1" x="'+i%size+'" y="'+Math.floor(i/size)+'" fill="'+inks[colors[color-1]][1]+'"/>':'').join('')+'</svg>';
 }
 const pictures=sprite('currency',2)+sprite('cubes',0)+sprite('currency',0);
-const gameArt=game=>'<div class="puzzle-art '+game.id+'-art" aria-hidden="true">'+(game.id==='wordle'?wordLetters():game.id==='nonogram'?pictures:
+const gameArt=game=>game.art||'<div class="puzzle-art '+game.id+'-art" aria-hidden="true">'+(game.id==='wordle'?wordLetters():game.id==='nonogram'?pictures:
  '<b>🚩</b><img src="/arcade-art/mine.webp" alt="">')+'</div>';
 
 export function arcadeTile(game,active){
  return '<button type="button" data-arcade-game="'+game.id+'" aria-pressed="'+active+'" style="--course-color:'+game.accent+'">'+
-  gameArt(game)+'<span><small>'+game.mode+'</small><strong>'+game.title+'</strong></span></button>';
+  gameArt(game)+gameAlert(game.id,active)+'<span><small>'+game.mode+'</small><strong>'+game.title+'</strong></span></button>';
 }
 export function resetClock(now=Date.now()){
  const left=86400-Math.floor(now/1000)%86400;
@@ -53,6 +60,7 @@ export function keyTimer(){
  return '<span class="key-clock" title="Midnight UTC">Reset in <time data-key-reset>'+resetClock()+'</time></span>';
 }
 export function arcadeFeatured(game,difficulty,wallet){
+ if(game.feature)return game.feature(difficulty,wallet);
  const {title,description,sizes}=game;
  if(game.id==='wordle')return `<div class="arcade-featured" data-feature="wordle"><div class="remix-preview arcade-featured-art">${gameArt(game)}
   <div class="remix-poster-copy"><small>Five letters · Seven guesses</small><h2>${gdText(title,'gold')}</h2><p>${description}</p></div></div>
@@ -75,6 +83,7 @@ export function arcadeFeatured(game,difficulty,wallet){
 const cues={mark:['portalBloop1',.54],clear:['portalBloop2',.48],win:['gdComplete',.68],error:['gdDeath',.52],
  flag:['placeFlag',.8],reveal:['uiTap',.54],line:['drillPerfect',.42]};
 export function openArcadeGame(game,{mode,difficulty,sound,arcadeRankings,applyWallet}){
+ if(game.open&&game===extraPuzzle())return game.open({difficulty,sound});
  if(game.id==='wordle')return openWordGame({sound,applyWallet,mode});
  const dialog=document.createElement('dialog'),music=arcadeTrack('puzzles',sound,game.id);
  dialog.className='arcade-game-dialog arcade-puzzle-dialog '+game.id+'-dialog';
@@ -84,7 +93,7 @@ export function openArcadeGame(game,{mode,difficulty,sound,arcadeRankings,applyW
   <h2 id="arcadeGameTitle">${gdText(game.title)}</h2><strong>${label(difficulty)}</strong>
   ${game.id==='minesweeper'?'<button type="button" class="outline" data-mine-theme></button>':''}
   <button type="button" class="outline" data-zoom aria-pressed="false">Zoom</button>
-  <div class="arcade-options">${arcadeSettingsButton}<button type="button" class="iconbtn" data-arcade-close aria-label="Back to Mini Games">${ico('exit')}</button></div></header>
+  <div class="arcade-options">${arcadeSettingsButton}<button type="button" class="iconbtn" data-arcade-close aria-label="Back to Games">${ico('exit')}</button></div></header>
   <div class="arcade-outcome"><span role="status"></span> · ${keyTimer()}</div><div data-arcade-game-root></div>`;
  const root=dialog.querySelector('[data-arcade-game-root]'),result=dialog.querySelector('.arcade-outcome [role=status]');
  const clock=dialog.querySelector('[data-key-reset]');

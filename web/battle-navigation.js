@@ -17,7 +17,7 @@ function modeLink(key,level,current,compact){
  const {name,href,level:required=0,notice}=modes[key],locked=level<required;
  const className=compact?'outline feature-shortcut '+key+'-shortcut arena-activity':'battle-mode-link';
  const label=locked?'Locked until Level '+required:name;
- const badge=locked?lockBadge(required):notice?newBadge(notice):'';
+ const badge=locked?lockBadge(required):key===current?'':newBadge(notice||'mode-'+key);
  return '<a class="'+className+'" data-battle-link="'+key+'"'+lockAttributes(required,level,href)+
   (key===current?' aria-current="page"':'')+(locked||compact?' aria-label="'+label+'" title="'+label+'"':'')+'>'+
   (compact&&!locked?badge:'')+unlockIcon(modes[key])+'<span class="feature-label">'+(!compact&&!locked?badge:'')+gdText(name)+'</span>'+(locked?badge:'')+'</a>';

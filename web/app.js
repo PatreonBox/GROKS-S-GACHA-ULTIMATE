@@ -1,3 +1,4 @@
+import {markMainSection} from './guide-progress.js';
 import './update-log.js';
 import {movableTabs} from './main-tabs.js';
 import {levelRating,levelFaceMarkup,levelDifficultyMarkup} from './level-ratings.js';
@@ -304,6 +305,7 @@ function setSection(route){
  const inArcade=['gacha','economy','battle','kingdom','trading','progression'].includes(section);
  document.querySelector('.board').hidden=inArcade||playerRanks()||onRewards;
  const blocked=arcade.page(section==='battle'?(activeTier==='arena'?'battle':activeTier):inArcade?activeTier:null,selected);
+ markMainSection(topSection,blocked);
  dailyRewards.show(onRewards?'rewards':onMenu?'menu':null);
  guides.select(sectionGuideId(section,activeTier),{locked:Boolean(blocked)});
  arcade.activateAfkRewards();

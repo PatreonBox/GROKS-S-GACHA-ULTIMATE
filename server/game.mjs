@@ -1,3 +1,4 @@
+import {boardRequest} from './ghess.mjs';
 import {settleSafeKeys} from './clan-safe.mjs';
 import {bannerResponse} from './clan-art.mjs';
 import {trackCoinReceipts} from '../web/coin-economy.js';
@@ -17,6 +18,7 @@ import {newWallet,prepareGameAction} from '../web/game-rules.js';
 import {hasAcceptedDisclaimer} from '../web/disclaimer-rules.js';
 import {unlockAllCubes,equippedCube} from '../web/cube-catalog.js';
 import {recordPlaytime} from './playtime.mjs';
+import {playerReports} from './player-reports.mjs';
 import {updatePresence} from './presence.mjs';
 import {campaignStages,stageCleared} from '../web/campaign.js';
 import {claimAwayMine,reserveAwayMine} from '../web/afk-mine.js';
@@ -674,6 +676,17 @@ export function gameRoutes(readJson,hasArt){
     if(request.method!=='POST')reject('Choose a wiki action.',405);
     const input=await readBody(request,24576),source=await wikiData(input?.topic);
     return json(db.immediate(sql=>wikiRequest(sql,session.owner,admin,input,source)));
+   }
+   if(url.pathname==='/api/game'&&view==='ghess'){
+    if(!admin)reject('Page not found.',404);
+    if(request.method!=='POST')reject('Method not supported.',405);
+    return json(await boardRequest(db,owner,await readBody(request,1024)));
+   }
+   if(url.pathname==='/api/game'&&view==='fair-play'){
+    if(!session.signedIn)reject('Sign in to report a player.',401);
+    if(request.method!=='POST')reject('Method not supported.',405);
+    const input=await readBody(request,4096);
+    return json(db.immediate(sql=>playerReports(sql,owner,admin,input)));
    }
    if(url.pathname==='/api/game'&&view==='admin-market'){
     if(!admin)reject('Only the game owner can manage market events.',403);
